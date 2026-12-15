@@ -1,0 +1,71 @@
+{
+  "sound_and_movie_volume_pan": {
+    "volume_db_hundredths": {
+      "0": -10000,
+      "1": -9632,
+      "32": -3612,
+      "64": -2408,
+      "128": -1204,
+      "192": -499,
+      "255": -6,
+      "256": 0,
+      "300": 0
+    },
+    "pan_db_hundredths": {
+      "-1": 0,
+      "0": -10000,
+      "64": -2408,
+      "128": -1204,
+      "256": 0,
+      "384": 1204,
+      "448": 2408,
+      "512": 10000,
+      "600": 0
+    }
+  },
+  "fps_input_mouse": {
+    "fps": {
+      "ret": 0,
+      "target_fps_5966d0": 60,
+      "skip_enabled_5966d4": 1,
+      "prev_fps_7e0330": 59,
+      "prev_draw_fps_7e0334": 58,
+      "timestamp_7e01ac": 12345
+    },
+    "input": {
+      "ret": 0,
+      "key_59676c": 1,
+      "pad_7e0358": 0,
+      "mouse_596770": 1,
+      "cursor_show_59675c": 1,
+      "cursor_cmd_7e05dc": 1
+    },
+    "mouse": {
+      "ret": 0,
+      "idle_time_596768": 3000,
+      "cursor_show_59675c": 0,
+      "cursor_cmd_7e05dc": 2
+    }
+  },
+  "movieinfo_ymvinfo_taskinfo": {
+    "movieinfo_volume": 180,
+    "ymvinfo": {
+      "NUM": 120,
+      "SX": 640,
+      "SY": 480,
+      "FPS": 30
+    },
+    "taskinfo_current_line": 777,
+    "taskinfo_gosub_root_line0": 333
+  },
+  "fileinfo": {
+    "exists_slash_normalized": {
+      "ret": 0,
+      "val": 1
+    },
+    "missing": {
+      "ret": 0,
+      "val": 0
+    }
+  }
+}

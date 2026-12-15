@@ -185,6 +185,10 @@ def main():
         ("cgend_handler", "instruction(0x437374)", 0x437400, game_map.instruction(0x437400)),
         ("cginfo_handler", "following_function(0x4374f8)", 0x437600, game_map.following_function(0x4374F8)[1]),
         ("cginfo_value_read", "instruction(0x44d3c8)", 0x44D3C8, game_map.instruction(0x44D3C8)),
+        # The 2014 file-system layer rewrote the VFS lookup body (no shape pair): FILEINFO's
+        # distinct direct call targets pair in first-call order, three of them independently
+        # (`game_map.handler_callees` requires such a witness).
+        ("vfs_lookup", "handler_callees(0x43ab60)[0x43ba95]", 0x43BA95, game_map.handler_callees(0x43AB60)[0x43BA95]),
     ):
         derived[key] = {"sdk": f"{sdk:#x}", "rule": rule, "game": f"{game:#x}", "ok": bool(game)}
     # Keyword numbers a handler reads through `arg_types[kw]`: the 2014 CGINFO handler reads the
@@ -208,6 +212,8 @@ def main():
         ("frame_pace", 0x412644), ("fullscreen_menu", 0x412748), ("window_present", 0x40F424),
         ("fps_draw_inc", 0x412858), ("dirty_clear_tree", 0x412864), ("compose", 0x421911),
         ("ea_flush", 0x426C74), ("masked_kernel", 0x402F40), ("scheduler_rerun", 0x404598),
+        ("sound_volume", 0x41C418), ("movie_volume", 0x4440D4), ("sound_pan", 0x41C588),
+        ("path_resolver", 0x45646C),
     ):
         rec = byte_map.get(f"{sdk:#x}") or {}
         game = rec.get("game")

@@ -1749,7 +1749,7 @@ Scope and non-goals for this layer:
 | C3 | `CGINFO[ONMOUSE*]` hit testing | P0 | **Closed `[U]`** (game build identical, `SET/SET2` keywords 22/23) | `p0_cginfo_vectors.json`, `p0_cginfo_vectors_game{,_diff}.json` |
 | C4 | `VARACT`/`VARINFO`/`SAVE` arrays/strings | P1 | **Closed `[U]`** | `p1_var_save_vectors.json` |
 | C5 | `WORD`/`FONTINFO`/`MATH`/`MATH3D`/`WINDOWINFO` | P1 | **Closed `[U]`** (game build: WORD/FONTINFO/MATH/WINDOWINFO identical, MATH3D differs by the 1.28 position scale only) | `p1_word_font_math_win_vectors.json`, `p1_math3d_and_blends_vectors.json`, `p1_word_font_math_win_vectors_game{,_diff}.json` |
-| C6 | Volume/pan, `FPS`/`INPUT`/`MOUSE`, `MOVIEINFO`/`YMVINFO`/`TASKINFO`/`FILEINFO` | P2 | **Closed `[U]`** | `p2_system_media_vectors.json` |
+| C6 | Volume/pan, `FPS`/`INPUT`/`MOUSE`, `MOVIEINFO`/`YMVINFO`/`TASKINFO`/`FILEINFO` | P2 | **Closed `[U]`** (game build identical, 4/4 suites; 2014 status-code VFS lookup) | `p2_system_media_vectors.json`, `p2_system_media_vectors_game{,_diff}.json` |
 | C7 | `DIALOG` / `_` text-out & `WINDOW` / `WINDOWINFO` | P0 | **Closed `[U]`** | `p0_dialog_underscore_vectors.json`, `p0_window_vectors.json` |
 | C8 | Decoder range kinds, float-typed integer keywords, LET compound operators, loop limits ≤ −2 | P0 | **Closed `[U]`** (range kinds 1–28 on both sides of every bound, the nine FLT operators through `0x43ed98`, LOOPEND/IFBREAK/ELSE/IFBLEND/RETURN on their real handlers) | `p0_arg_range_vectors.json`, `p0_flow_let_ops_vectors.json`, `flow_sequence_vectors.json`, `let_command_vectors.json` |
 
@@ -2576,7 +2576,22 @@ the SDK build.
   0x7e0acc`.
 - `TASKINFO[LINE]` returns the current frame's source line (`ctx+0x450[d]`); `LINE0` returns the root
   frame's line.
-- `FILEINFO[EXIST]` normalises `/` to `\` and returns `1`/`0` from the file lookup at `0x43ba95`.
+- `FILEINFO[EXIST]` normalises `/` to `\` and returns `1`/`0` from the file lookup at `0x43ba95`
+  (`0x43b704` on the game build — see below).
+
+Game build (`p2_system_media_vectors_game.json`, `run_p2_system_media.py --game`: 4/4 suites leaf-identical
+to the SDK run): the volume/pan helpers (`0x41c418→0x41c8d0`, `0x41c588→0x41ca40`, `0x4440d4→0x444f70`)
+and the SYSTEM / SYSTEMINFO / MOUSE / MOVIE / TASK / YMV handlers (`0x43dba0→0x43e87c`,
+`0x43ea14→0x43f6f0`, `0x443374→0x4440a4`, `0x44449c→0x445338`, `0x449f8c→0x44b2e0` = game command 80,
+`0x451414→0x452950` = game command 94) behave as above. The 2014 `FILEINFO` handler (`0x43ab60→0x43ac20`)
+keeps the 0.474 keyword structure, but its lookup changed convention with the 2014 file-system layer:
+`0x43b704` receives the script's path with its forward slashes in ECX (EAX and EDX are two output
+buffers; it folds `\` to `/` itself) and returns a status code in which only `0` means present — the
+handler writes `1` on `0` and `0` on `1` or `-1`, whereas 0.474 passes the backslash path in EAX and
+treats any non-zero result as present. The script-visible `EXIST` result is the same; the probe models
+each convention. The lookup body has no shape pair, so its twin comes from the handler's own direct
+call targets paired in first-call order (`game_map.handler_callees`; three of the four pairs are
+witnessed independently) — recorded as `derived.vfs_lookup` in `sdk_game_address_check.json`.
 
 ### 15.7 x87 control word of the running engine [S, U]
 

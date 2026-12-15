@@ -564,3 +564,38 @@ def instruction_operands(sdk_site):
     import re
 
     return [int(x, 16) for x in re.findall(r"0x[0-9a-f]+", step[2])], step[1], step[2]
+
+
+def handler_callees(sdk_handler):
+    """`{sdk_callee: game_callee}` for the distinct direct call targets of a table-paired handler,
+    paired in first-call order (the handler structure is the same); at least one callee must be
+    independently paired (shape/byte record, IAT name or derived twin) to witness the order."""
+    from map_normalized import function_starts
+
+    sdk, game = _images()
+    game_fn = handler(sdk_handler)
+
+    def extent(img, va):
+        following = [x for x in sorted(function_starts(img)) if x > va]
+        return following[0] if following else va + 0x2000
+
+    def targets(img, va):
+        steps = _disasm(img, va, extent(img, va) - va)
+        seen = []
+        for _, m, o, _ in steps:
+            if m == "call" and o.startswith("0x4") and int(o, 16) not in seen:
+                seen.append(int(o, 16))
+        return seen
+    s_t, g_t = targets(sdk, sdk_handler), targets(game, game_fn)
+    if len(s_t) != len(g_t):
+        raise KeyError(f"handler {sdk_handler:#x}: {len(s_t)} callees vs {len(g_t)} in the twin {game_fn:#x}")
+    pairs = dict(zip(s_t, g_t))
+    byte_map, norm_map, _ = maps()
+    witnessed = 0
+    for s, g in pairs.items():
+        rec = (byte_map.get(f"{s:#x}") or {}).get("game") or (norm_map.get(f"{s:#x}") or {}).get("game")
+        if rec and int(rec, 16) == g:
+            witnessed += 1
+    if not witnessed:
+        raise KeyError(f"handler {sdk_handler:#x}: no callee pair witnessed")
+    return pairs

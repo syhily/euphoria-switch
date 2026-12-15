@@ -990,9 +990,14 @@ mod tests {
         assert_eq!(get(&evidence, "compositor_img.FLAG.sdk"), "\"0x7e\"");
         assert_eq!(get(&evidence, "compositor_img.FLAG.harness"), "\"0x86\"");
         // Dispatcher-only handlers derived from a paired neighbour (shape-verified by game_map).
-        assert_eq!(get(&evidence, "summary.derived_total"), "3");
-        assert_eq!(get(&evidence, "summary.derived"), "3");
-        for key in ["cgend_handler", "cginfo_handler", "cginfo_value_read"] {
+        assert_eq!(get(&evidence, "summary.derived_total"), "4");
+        assert_eq!(get(&evidence, "summary.derived"), "4");
+        for key in [
+            "cgend_handler",
+            "cginfo_handler",
+            "cginfo_value_read",
+            "vfs_lookup",
+        ] {
             assert_eq!(
                 get(&evidence, &format!("derived.{key}.ok")),
                 "true",
@@ -1006,8 +1011,8 @@ mod tests {
         // Keyword numbers the handlers read through arg_types: CGINFO's LET/SET/SET2 moved one
         // keyword later in the 2014 runtime (the port identifies keywords by name, so this is a
         // harness concern; the game evidence is recorded with the game numbers).
-        assert_eq!(get(&evidence, "summary.paired_total"), "25");
-        assert_eq!(get(&evidence, "summary.paired"), "25");
+        assert_eq!(get(&evidence, "summary.paired_total"), "29");
+        assert_eq!(get(&evidence, "summary.paired"), "29");
         for name in [
             "dxdraw_presenter",
             "d3d_presenter",
@@ -1034,6 +1039,10 @@ mod tests {
             "ea_flush",
             "masked_kernel",
             "scheduler_rerun",
+            "sound_volume",
+            "movie_volume",
+            "sound_pan",
+            "path_resolver",
         ] {
             assert_eq!(
                 get(&evidence, &format!("paired.{name}.ok")),

@@ -12,11 +12,7 @@ pub fn pan_hundredths_db(pan: i64) -> i64 {
     }
     let db = ((gauge as f64 / 256.0).log10() * 4000.0).round() as i64;
     let db = db.clamp(-PAN_FULL, 0);
-    if pan > 256 {
-        -db
-    } else {
-        db
-    }
+    if pan > 256 { -db } else { db }
 }
 
 pub fn pan_gains(pan: i64) -> (f32, f32) {
@@ -252,5 +248,55 @@ mod tests {
             checked += 1;
         }
         assert_eq!(checked, 9);
+    }
+
+    /// `p2_system_media_vectors_game.json` against the SDK run: SOUND/MOVIE volume & pan, FPS,
+    /// INPUT, MOUSE, MOVIEINFO, YMVINFO, TASKINFO and FILEINFO are identical on the game build
+    /// (its VFS lookup is a status-code API taking the raw path in ECX — the probe models that;
+    /// every twin is the address check's handler-table entry).
+    #[test]
+    fn system_media_vectors_are_identical_on_the_game_build() {
+        let sdk = rows(include_str!(
+            "../../../../reverse/evidence/p2_system_media_vectors.flat.tsv"
+        ));
+        let game = rows(include_str!(
+            "../../../../reverse/evidence/p2_system_media_vectors_game.flat.tsv"
+        ));
+        assert_eq!(sdk.len(), game.len());
+        for (path, value) in &sdk {
+            assert_eq!(get(&game, path), value, "{path}");
+        }
+        let diff = rows(include_str!(
+            "../../../../reverse/evidence/p2_system_media_vectors_game_diff.flat.tsv"
+        ));
+        assert_eq!(get(&diff, "differing_leaves"), "0");
+        assert_eq!(get(&diff, "identical_cases"), "4");
+        let check = rows(include_str!(
+            "../../../../reverse/evidence/sdk_game_address_check.flat.tsv"
+        ));
+        for (twin, cmd) in [
+            ("system", "23"),
+            ("systeminfo", "35"),
+            ("mouse", "55"),
+            ("movie", "58"),
+            ("task", "79"),
+            ("ymv", "93"),
+            ("fileinfo", "16"),
+        ] {
+            assert_eq!(
+                get(&diff, &format!("twins.{twin}")),
+                get(&check, &format!("handlers.{cmd}.game"))
+            );
+        }
+        for twin in ["sound_volume", "movie_volume", "sound_pan", "path_resolver"] {
+            assert_eq!(
+                get(&diff, &format!("twins.{twin}")),
+                get(&check, &format!("paired.{twin}.game"))
+            );
+        }
+        assert_eq!(
+            get(&diff, "twins.vfs_lookup"),
+            get(&check, "derived.vfs_lookup.game")
+        );
     }
 }

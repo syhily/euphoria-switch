@@ -1024,6 +1024,12 @@
    "ok": true,
    "rule": "instruction(0x44d3c8)",
    "sdk": "0x44d3c8"
+  },
+  "vfs_lookup": {
+   "game": "0x43b704",
+   "ok": true,
+   "rule": "handler_callees(0x43ab60)[0x43ba95]",
+   "sdk": "0x43ba95"
   }
  },
  "evaluators": {
@@ -1885,6 +1891,16 @@
    "ok": true,
    "sdk": "0x402f40"
   },
+  "movie_volume": {
+   "game": "0x444f70",
+   "ok": true,
+   "sdk": "0x4440d4"
+  },
+  "path_resolver": {
+   "game": "0x4585f4",
+   "ok": true,
+   "sdk": "0x45646c"
+  },
   "pre_tick": {
    "game": "0x4123e4",
    "ok": true,
@@ -1909,6 +1925,16 @@
    "game": "0x404648",
    "ok": true,
    "sdk": "0x404598"
+  },
+  "sound_pan": {
+   "game": "0x41ca40",
+   "ok": true,
+   "sdk": "0x41c588"
+  },
+  "sound_volume": {
+   "game": "0x41c8d0",
+   "ok": true,
+   "sdk": "0x41c418"
   },
   "taskend_unlink": {
    "game": "0x44b268",
@@ -1944,8 +1970,8 @@
   "crt_total": 5,
   "data": 35,
   "data_total": 38,
-  "derived": 3,
-  "derived_total": 3,
+  "derived": 4,
+  "derived_total": 4,
   "evaluators": 16,
   "evaluators_total": 16,
   "handlers": 89,
@@ -1954,8 +1980,8 @@
   "kernels_total": 4,
   "keywords": 3,
   "keywords_total": 3,
-  "paired": 25,
-  "paired_total": 25,
+  "paired": 29,
+  "paired_total": 29,
   "workers": 7,
   "workers_total": 7
  },
