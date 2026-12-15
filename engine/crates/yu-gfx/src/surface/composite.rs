@@ -1,6 +1,7 @@
 use std::cell::{OnceCell, RefCell};
 use std::rc::{Rc, Weak};
 
+use super::kernels::RowKernel;
 use super::{FrozenAsset, FrozenFill, FrozenSurface, PixelStorage, SizeU32, Texture};
 use crate::{BlendMode, FilterMode, Layer, TextureFilter};
 
@@ -169,6 +170,8 @@ struct Input {
     surface: FrozenSurface,
     mode: BlendMode,
     alpha: u8,
+    raw_alpha: i16,
+    pixel_alpha: bool,
     flip: (bool, bool),
     filter: FilterMode,
     src: (u32, u32),
@@ -206,6 +209,8 @@ impl Composite {
         filters: TextureFilter,
         transition: Option<TransitionInput>,
     ) -> Option<()> {
+        let raw_alpha = layer.alpha;
+        let pixel_alpha = layer.alpha_aware;
         let alpha = if transition.is_some() {
             ((f64::from(layer.alpha.clamp(0, 256)) * 255.0) / 256.0).round() as u8
         } else {
@@ -213,7 +218,6 @@ impl Composite {
         };
         let mode = layer.blend.engine_effective();
         let ((sx, sy), covered) = match &surface {
-            _ if mode != BlendMode::Normal && extent == surface.canvas() => ((0, 0), extent),
             FrozenSurface::Fill(fill)
                 if mode == BlendMode::Normal
                     && mul255(fill.rgba[3], alpha) == 0
@@ -284,6 +288,8 @@ impl Composite {
             surface,
             mode,
             alpha,
+            raw_alpha,
+            pixel_alpha,
             flip,
             filter,
             src: (sx, sy),
@@ -359,6 +365,8 @@ impl Composite {
             dst: (x, y),
             size,
             alpha,
+            raw_alpha,
+            pixel_alpha,
             mode,
             flip,
             filter,
@@ -385,11 +393,8 @@ impl Composite {
                 if flip.1 {
                     py = i64::from(extent.height) - 1 - py;
                 }
-                let pixel = |x: u32, y: u32| {
-                    surface
-                        .pixel(i64::from(sx + x), i64::from(sy + y))
-                        .unwrap_or([0; 4])
-                };
+                let pixel =
+                    |x: u32, y: u32| surface.pixel(i64::from(x), i64::from(y)).unwrap_or([0; 4]);
                 if filter == FilterMode::Point {
                     let x = ((2 * px + 1) * i64::from(covered.width)
                         / (2 * i64::from(extent.width))) as u32;
@@ -429,9 +434,24 @@ impl Composite {
                     (sum >> 32).min(255) as u8
                 })
             };
+            let cropped = matches!(&surface, FrozenSurface::Asset(asset)
+                if asset.origin != (0, 0) || asset.canvas != asset.covered);
+            let mut mm3 = [0; 4];
             for row in 0..size.height {
                 let offset = ((y + row) as usize * dst.width as usize + x as usize) * 4;
                 let line = &mut dst.rgba[offset..offset + count];
+                if cropped && mode != BlendMode::Normal && transition.is_none() {
+                    let mut kernel =
+                        RowKernel::new(mode, raw_alpha, pixel_alpha, offset, size.width as usize)
+                            .with_mm3(mm3);
+                    for (column, px) in line.chunks_exact_mut(4).enumerate() {
+                        let src = sample(column as u32, row);
+                        let out = kernel.blend((*px).try_into().unwrap(), src);
+                        px.copy_from_slice(&out);
+                    }
+                    mm3 = kernel.mm3();
+                    continue;
+                }
                 if transition.is_some()
                     || flip != (false, false)
                     || mode != BlendMode::Normal

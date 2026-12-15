@@ -5349,6 +5349,17 @@ impl GfxState {
         x2: Option<f64>,
         y2: Option<f64>,
     ) {
+        let source_flag = self
+            .nodes
+            .get(source)
+            .and_then(|node| match &node.layer.texture {
+                TextureRef::Asset(key) => Some(self.resident_assets.has_alpha_channel(key)),
+                _ => None,
+            });
+        if let Some(flag) = source_flag {
+            let layer = Arc::make_mut(&mut self.nodes.get_mut(source).expect("source node").layer);
+            layer.alpha_aware = flag;
+        }
         let source_missing = !self.nodes.contains_key(source);
         let source_is_group = self.nodes.get(source).is_some_and(|n| n.layer.is_group());
         let blank_if_source_missing = kind == CopyKind::Copy2
@@ -11847,6 +11858,66 @@ mod alpha_zero_leaf_tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn non_normal_composite_uses_cropped_asset_origin() {
+        let mut state = state();
+        let path = LayerId::new(b"crop");
+        state.create_image(&path, TextureRef::SolidBlack1x1, None);
+        let mut layer = state.layer(&path).unwrap().clone();
+        layer.blend = BlendMode::Add;
+        layer.alpha = 256;
+        let pixels = crate::surface::Texture {
+            width: 2,
+            height: 2,
+            rgba: vec![
+                10, 20, 30, 255, 40, 50, 60, 255, 70, 80, 90, 255, 100, 110, 120, 255,
+            ],
+        };
+        let asset = crate::FrozenAsset::from_pixels(
+            std::rc::Rc::from(b"crop".as_slice()),
+            std::rc::Rc::new(pixels),
+        )
+        .unwrap();
+        let surface = crate::FrozenSurface::Asset(asset).copy_region(
+            CopyRegion::Partial {
+                x: Some(1),
+                y: Some(0),
+                x2: Some(1),
+                y2: Some(1),
+            },
+            SizeU32 {
+                width: 1,
+                height: 2,
+            },
+        );
+        let mut composite = crate::surface::composite::Composite::new(
+            SizeU32 {
+                width: 1,
+                height: 2,
+            },
+            [0; 4],
+        );
+        composite
+            .push(
+                surface,
+                SizeU32 {
+                    width: 1,
+                    height: 2,
+                },
+                0,
+                0,
+                &layer,
+                TextureFilter::unknown(),
+                None,
+            )
+            .unwrap();
+        let output = composite
+            .finish(&crate::surface::composite::PendingCache::default())
+            .unwrap();
+        assert_eq!(output.pixel(0, 0), Some([40, 50, 60, 255]));
+        assert_eq!(output.pixel(0, 1), Some([100, 110, 120, 255]));
     }
 
     /// `merge_copy_vectors.json` `copy2_freeze` (real CGACT handler): `COPY2` copies the pixels

@@ -316,6 +316,7 @@ struct Model {
     linear: bool,
     group_alpha: i64,
     mode: i64,
+    cropped: bool,
     transition: Option<(i64, i64)>,
     mask: Option<[[u8; 4]; 4]>,
     screen_group: Option<PanelChild>,
@@ -346,6 +347,7 @@ impl Model {
             linear: false,
             group_alpha: 256,
             mode: 0,
+            cropped: false,
             transition: None,
             mask: None,
             screen_group: None,
@@ -475,6 +477,7 @@ impl Model {
                 y,
                 z,
             } => {
+                self.cropped = false;
                 let pixels = bitmap_fixture(rgb);
                 if screen {
                     self.tile = Some((x, y));
@@ -496,6 +499,7 @@ impl Model {
             }
             FreezePicture(screen, rect) => {
                 if screen {
+                    self.cropped = true;
                     self.execute(Copy(1, 1, false, rect))?;
                 } else {
                     let child = self.children[1].as_mut()?;
@@ -636,6 +640,7 @@ impl Model {
             }
             Transition(_, t, ta) | GroupTransition(_, t, ta) => self.transition = Some((t, ta)),
             ScreenTile(x, y) => {
+                self.cropped = false;
                 self.tile = Some((x, y));
                 let mut pixels = [0, 0, 0, 255].repeat(4);
                 pixels[..4].copy_from_slice(&[128, 128, 128, 0]);
@@ -656,6 +661,7 @@ impl Model {
                 for (dst, src) in grid.iter_mut().zip(tile.chunks_exact(4)) {
                     *dst = src.try_into().unwrap();
                 }
+                let mut mm3 = [0; 4];
                 for (n, dst) in pixels.chunks_exact_mut(4).enumerate() {
                     if !affine::contains_sized(
                         x,
@@ -689,7 +695,20 @@ impl Model {
                         );
                         transition::reference(dst, &source, &mask, t, ta, self.alpha[1]);
                     } else {
-                        blend::reference(dst, &source, self.alpha[1], self.mode);
+                        if self.cropped && self.mode != 0 {
+                            blend::reference_crop(
+                                dst,
+                                &source,
+                                self.alpha[1],
+                                self.mode,
+                                n % w,
+                                n / w,
+                                w,
+                                &mut mm3,
+                            );
+                        } else {
+                            blend::reference(dst, &source, self.alpha[1], self.mode);
+                        }
                     }
                 }
                 if let ScreenCopyRegion(_, rect) = step {
@@ -873,6 +892,7 @@ impl Model {
                 self.scale = (1, 1);
             }
             Create(i) => {
+                self.cropped = false;
                 self.scale_bases[i] = None;
                 self.sizes[i] = (w, h);
                 self.layers[i] = Some(fixture(w, h, self.asset_seeds[i], i));
@@ -1649,10 +1669,10 @@ impl Runner {
         let pixels = bitmap_fixture(color);
         self.soft
             .textures_mut()
-            .insert_rgba(b"glyph", 2, 2, pixels.concat());
+            .insert_rgba_with_alpha_channel(b"glyph", 2, 2, pixels.concat());
         if let Some(gpu) = &mut self.gpu {
             gpu.textures_mut()
-                .insert_rgba(b"glyph", 2, 2, pixels.concat());
+                .insert_rgba_with_alpha_channel(b"glyph", 2, 2, pixels.concat());
         }
     }
 

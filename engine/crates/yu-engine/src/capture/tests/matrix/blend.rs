@@ -1,6 +1,30 @@
 use super::*;
+use yu_gfx::surface::kernels::RowKernel;
 
 const MODES: [i64; 7] = [1, 2, 3, 5, 6, 7, 9];
+
+pub(super) fn reference_crop(
+    dst: &mut [u8],
+    src: &[u8],
+    layer: i64,
+    mode: i64,
+    x: usize,
+    y: usize,
+    width: usize,
+    mm3: &mut [u32; 4],
+) {
+    let mut kernel = RowKernel::new(
+        yu_gfx::BlendMode::from_code(mode).unwrap(),
+        layer as i16,
+        true,
+        (y * width + x) * 4,
+        width,
+    )
+    .with_mm3(*mm3);
+    let out = kernel.blend(dst.try_into().unwrap(), src.try_into().unwrap());
+    dst.copy_from_slice(&out);
+    *mm3 = kernel.mm3();
+}
 
 pub(super) fn reference(dst: &mut [u8], src: &[u8], layer: i64, mode: i64) {
     if mode == 0 {
