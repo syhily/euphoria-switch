@@ -130,7 +130,7 @@ def main():
     print(f"render dirty vectors{SUFFIX}: {len(out)}/{len(out)} passed")
     if GAME:
         sdk = json.loads((EVIDENCE_ROOT / "render_dirty_vectors.json").read_text())
-        report = {key: {"identical": sdk[key] == value} for key, value in out.items() if key != "twins"}
+        report = {key: {"identical": sdk[key] == json.loads(json.dumps(value))} for key, value in out.items() if key != "twins"}
         report["identical_cases"] = sum(1 for r in report.values() if r["identical"])
         (EVIDENCE_ROOT / "render_dirty_vectors_game_diff.json").write_text(json.dumps(report, indent=1) + "\n")
         print(f"dirty vectors game vs sdk: {report['identical_cases']}/{len(report) - 1} identical")

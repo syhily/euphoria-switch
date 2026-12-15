@@ -1,0 +1,21 @@
+{
+ "same_tick_repeated_e": {
+  "identical": true
+ },
+ "normal_cgact_no_flush": {
+  "identical": true
+ },
+ "frame_flush_preorder": {
+  "identical": true
+ },
+ "group_cgact_early_flush": {
+  "identical": true
+ },
+ "file_rebind_keeps_pending": {
+  "identical": true
+ },
+ "cgend_release_path": {
+  "identical": true
+ },
+ "identical_cases": 6
+}

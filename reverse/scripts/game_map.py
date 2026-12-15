@@ -62,3 +62,15 @@ def displacement(sdk_va, disp, source=None):
 
 def displacements(sdk_va, disps, source=None):
     return {d: displacement(sdk_va, d, source) for d in disps}
+
+
+def paired(sdk_va, sdk_disp, game_disp, source=None):
+    """Whether `sdk_disp -> game_disp` is an operand pair of `source` (default: `sdk_va`'s function)
+    or of any mapped function. For fields whose numeric displacement is shared by several structs
+    (a displacement alone is ambiguous) this confirms a stated rule instead of deriving it."""
+    key = f"{sdk_disp:#x}"
+    rec = record(source if source is not None else sdk_va)
+    if (rec.get("operands") or {}).get(key) == f"{game_disp:#x}":
+        return True
+    _, _, union = maps()
+    return f"{game_disp:#x}" in union.get(key, set())

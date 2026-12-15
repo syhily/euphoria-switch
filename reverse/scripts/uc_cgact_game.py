@@ -257,7 +257,12 @@ class GamePixels:
             u.mem_write(p, b"\xcc" * max(n, 1))
             self.calls.append(("malloc", n, p))
             self.ret(p)
-        elif a in (G["free"], G["dirty"]):
+        elif a == G["dirty"]:
+            # E/A flush boundary (0x408320): the group CGACT path flushes pending E/A per layer.
+            e = u.reg_read(UC_X86_REG_EAX)
+            self.flush_order.append(next((n for n, p in self.LAYERS.items() if p == e), hex(e)))
+            self.ret(0)
+        elif a == G["free"]:
             self.ret()
         elif a in (G["dispatcher"], G["size"], G["rectpaint"], G["merge"], G["merge2"], G["resize"]):
             img = self.r32(self.LAYERS["A"] + 0x34)
@@ -268,16 +273,14 @@ class GamePixels:
         elif a == G["pathnorm"] and bytes(u.mem_read(u.reg_read(UC_X86_REG_EDX), 2)) == b"A/":
             u.mem_write(u.reg_read(UC_X86_REG_EAX), b"A\0")
             self.ret(1)
-        elif a == G["dirty"] and False:
-            self.ret(0)
         elif a == G["loader"]:
             self.file_rebinds.append(u.reg_read(UC_X86_REG_EAX))
             img = u.reg_read(UC_X86_REG_EAX)
             buf = 0x14400000 + len(self.file_rebinds) * 0x100
             u.mem_write(buf, b"\x21" * 16)
-            self.e.p32(img + 0x70, 2)
-            self.e.p32(img + 0x74, 2)
-            self.e.p32(img + 0x90, buf)
+            self.e.p32(img + self.W, 2)
+            self.e.p32(img + self.H, 2)
+            self.e.p32(img + self.BUF, buf)
             self.ret(0)
         elif a == G["release"]:
             obj = u.reg_read(UC_X86_REG_EAX)
@@ -352,3 +355,91 @@ class GamePixels:
         h = self.r32(img + self.H)
         p = self.r32(img + self.BUF)
         return {"w": w, "h": h, "ptr": hex(p), "pixels": [tuple(self.u.mem_read(p + i * 4, 4)) for i in range(w * h)], "flag7e": self.u.mem_read(img + self.FLAG, 1)[0]}
+
+    # E/A lifecycle fields (SDK 0x78 live_a, 0x7a T, 0x7c TA, 0x81 live_e, 0x82 pending_e,
+    # 0x83 pending_e_flag, 0x84 pending_a, 0x86 pending_a_flag) move +8 like the other image
+    # fields; every pair is confirmed against the generator's pairs of the flush worker (0x426c74)
+    # and the CG handler (0x42041c) at import. The 1-argument flush entry is the byte-identical
+    # stub in front of the mapped flush worker (0x426c70 -> 0x426730).
+    LIVE_A, T, TA, LIVE_E, PEND_E, PEND_E_FLAG, PEND_A, PEND_A_FLAG = (0x80, 0x82, 0x84, 0x89, 0x8A, 0x8B, 0x8C, 0x8E)
+    FLUSH_ENTRY = None
+
+    def ea(self, name):
+        img = self.r32(self.LAYERS[name] + 0x34)
+        u8 = lambda o: self.u.mem_read(img + o, 1)[0]
+        u16 = lambda o: struct.unpack("<H", self.u.mem_read(img + o, 2))[0]
+        return {
+            "live_e": u8(self.LIVE_E), "pending_e": u8(self.PEND_E), "pending_e_flag": u8(self.PEND_E_FLAG),
+            "live_a": u16(self.LIVE_A), "pending_a": u16(self.PEND_A), "pending_a_flag": u8(self.PEND_A_FLAG),
+        }
+
+    def set_ea(self, name, e=1, a=256, pe=0, pa=0, pef=0, paf=0):
+        img = self.r32(self.LAYERS[name] + 0x34)
+        self.u.mem_write(img + self.LIVE_E, bytes([e]))
+        self.u.mem_write(img + self.LIVE_A, struct.pack("<H", a))
+        self.u.mem_write(img + self.PEND_E, bytes([pe]))
+        self.u.mem_write(img + self.PEND_A, struct.pack("<H", pa))
+        self.u.mem_write(img + self.PEND_E_FLAG, bytes([pef]))
+        self.u.mem_write(img + self.PEND_A_FLAG, bytes([paf]))
+
+    def run_cmd(self, addr, cmd, args):
+        """The SDK harness's `CG.run_cmd`: real records and decoder for command index `cmd`
+        through an arbitrary handler entry (`addr`)."""
+        recs, expr = bytearray(), bytearray()
+        for a in args:
+            kw, v = a[0], a[1]
+            op = a[2] if len(a) > 2 else 0
+            off = len(expr)
+            if len(a) > 3 and a[3] is not None:
+                typ = a[3]
+                raw = v if isinstance(v, bytes) else b"\x4c\x08\x00" + struct.pack("<q", v)
+            elif isinstance(v, bytes):
+                typ, raw = 1, v + b"\0"
+            else:
+                typ, raw = 0, b"\x4c\x08\x00" + struct.pack("<q", v)
+            expr += raw
+            recs += struct.pack("<BBHII", kw, op, typ, len(raw), off)
+        self.u.mem_write(self.DATA + 0x100, b"\0" * 0x100)
+        for a in args:
+            self.u.mem_write(self.DATA + 0x100 + a[0], bytes([1 if isinstance(a[1], bytes) else 0]))
+        self.e.p32(self.DATA + 0x500 + cmd * 4, self.DATA + 0x100)
+        self.e.p32(self.DATA + 0x600 + cmd * 4, self.DATA + 0x200)
+        self.u.mem_write(self.DATA + 0x1000, bytes(expr))
+        self.u.mem_write(self.DATA + 0x2000, bytes(recs))
+        self.e.p32(self.CTX + 0x8018, self.DATA + 0x3000)
+        self.e.p32(self.CTX + 0x801C, self.DATA + 0x4000)
+        self.e.p32(self.CTX + 0x8020, self.DATA + 0x1000)
+        self.u.mem_write(self.DATA + 0x3000, bytes([len(args)]))
+        self.e.p32(self.DATA + 0x4000, self.DATA + 0x2000)
+        self.e.p32(self.CTX + 0x8010, 0)
+        self.e.p32(G["pc"], 0)
+        self.u.mem_write(G["arg_int"], b"\0" * 0x1000)
+        self.u.mem_write(G["arg_str"], b"\0" * 0x400)
+        self.lookup_names = []
+        self.calls = []
+        self.next_alloc = 0x14000000
+        self.e.cdecl(addr, [])
+        return self.u.reg_read(UC_X86_REG_EAX)
+
+    def flush(self, root):
+        first = root if root in self.LAYERS.values() else self.r32(root)
+        self.flush_order = []
+        self.e.cdecl(self.FLUSH_ENTRY, [first])
+
+
+def _confirm_ea_pairs():
+    import game_map
+    from map_sdk_to_game import GAME_EXE, Image
+    from common import SDK_EXE
+
+    for sdk, game in zip((0x78, 0x7A, 0x7C, 0x81, 0x82, 0x83, 0x84, 0x86, 0x90),
+                         (GamePixels.LIVE_A, GamePixels.T, GamePixels.TA, GamePixels.LIVE_E, GamePixels.PEND_E,
+                          GamePixels.PEND_E_FLAG, GamePixels.PEND_A, GamePixels.PEND_A_FLAG, GamePixels.BUF)):
+        assert game_map.paired(0x426C74, sdk, game) or game_map.paired(0x42041c, sdk, game), (hex(sdk), hex(game))
+    body = game_map.game_function(0x426C74)
+    GamePixels.FLUSH_ENTRY = body - 4
+    sdk_img, game_img = Image(SDK_EXE), Image(GAME_EXE)
+    assert sdk_img.bytes(0x426C70, 4) == game_img.bytes(GamePixels.FLUSH_ENTRY, 4), "flush entry stub"
+
+
+_confirm_ea_pairs()
