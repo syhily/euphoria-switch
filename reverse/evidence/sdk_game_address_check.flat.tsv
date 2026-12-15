@@ -462,6 +462,18 @@ data.sw2.0.harness	"0x597050"
 data.sw2.0.labelled_sdk	["0x596050"]
 data.sw2.0.ok	true
 data.sw2.0.sdk_candidates	["0x596050"]
+derived.cgend_handler.game	"0x436f14"
+derived.cgend_handler.ok	true
+derived.cgend_handler.rule	"instruction(0x437374)"
+derived.cgend_handler.sdk	"0x437400"
+derived.cginfo_handler.game	"0x437114"
+derived.cginfo_handler.ok	true
+derived.cginfo_handler.rule	"following_function(0x4374f8)"
+derived.cginfo_handler.sdk	"0x437600"
+derived.cginfo_value_read.game	"0x44e6ec"
+derived.cginfo_value_read.ok	true
+derived.cginfo_value_read.rule	"instruction(0x44d3c8)"
+derived.cginfo_value_read.sdk	"0x44d3c8"
 kernels.merge_kernels.0.generated	"0x402668"
 kernels.merge_kernels.0.harness	"0x402668"
 kernels.merge_kernels.0.ok	true
@@ -488,6 +500,8 @@ summary.compositor_job	10
 summary.compositor_job_total	10
 summary.data	32
 summary.data_total	38
+summary.derived	3
+summary.derived_total	3
 summary.kernels	4
 summary.kernels_total	4
 summary.workers	7

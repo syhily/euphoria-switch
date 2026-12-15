@@ -160,6 +160,19 @@ def main():
         assert getattr(twin, key) == got, f"uc_compositor_game.{key} moved; update COMPOSITOR_IMG"
         compositor_img[key] = {"sdk": f"{sdk:#x}", "harness": f"{got:#x}", "paired": sorted(pairs.get(f"{sdk:#x}", set())),
                                "ok": f"{got:#x}" in pairs.get(f"{sdk:#x}", set())}
+    # Handlers only the dispatcher's branch chain reaches (no call target, so not in the function
+    # index): derived from a paired neighbour by instruction index / "function after the final ret",
+    # each derivation verifying the normalized shape (`game_map.instruction` / `following_function`
+    # raise otherwise). The EA sequence suite runs on these; its diff report must record the same.
+    import game_map
+
+    derived = {}
+    for key, rule, sdk, game in (
+        ("cgend_handler", "instruction(0x437374)", 0x437400, game_map.instruction(0x437400)),
+        ("cginfo_handler", "following_function(0x4374f8)", 0x437600, game_map.following_function(0x4374F8)[1]),
+        ("cginfo_value_read", "instruction(0x44d3c8)", 0x44D3C8, game_map.instruction(0x44D3C8)),
+    ):
+        derived[key] = {"sdk": f"{sdk:#x}", "rule": rule, "game": f"{game:#x}", "ok": bool(game)}
     summary = {
         "code": sum(1 for v in code.values() if v["ok"]), "code_total": len(code),
         "kernels": sum(1 for v in kernels.values() for e in v if e["ok"]), "kernels_total": sum(len(v) for v in kernels.values()),
@@ -168,15 +181,18 @@ def main():
         "compositor_code": sum(1 for v in compositor.values() if v["ok"]), "compositor_code_total": len(compositor),
         "compositor_job": sum(1 for v in compositor_job.values() if v["ok"]), "compositor_job_total": len(compositor_job),
         "compositor_img": sum(1 for v in compositor_img.values() if v["ok"]), "compositor_img_total": len(compositor_img),
+        "derived": sum(1 for v in derived.values() if v["ok"]), "derived_total": len(derived),
     }
     out = {"summary": summary, "code": code, "kernels": kernels, "workers": workers, "data": data,
-           "compositor_code": compositor, "compositor_job": compositor_job, "compositor_img": compositor_img}
+           "compositor_code": compositor, "compositor_job": compositor_job, "compositor_img": compositor_img,
+           "derived": derived}
     (EVIDENCE_ROOT / "sdk_game_address_check.json").write_text(json.dumps(out, indent=1, sort_keys=True) + "\n")
     print(json.dumps(summary))
     bad = [k for k, v in code.items() if not v["ok"]] + [f"worker {k}" for k, v in workers.items() if not v["ok"]] + [k for k, v in data.items() for e in v if not e["ok"]]
     bad += [f"compositor {k}" for k, v in compositor.items() if not v["ok"]]
     bad += [f"compositor job {k}" for k, v in compositor_job.items() if not v["ok"]]
     bad += [f"compositor img {k}" for k, v in compositor_img.items() if not v["ok"]]
+    bad += [f"derived {k}" for k, v in derived.items() if not v["ok"]]
     print("unpaired:", bad)
     return 0 if not bad else 1
 

@@ -12376,294 +12376,332 @@ mod alpha_zero_leaf_tests {
         assert_eq!(get(&diff, "identical_cases"), "6");
     }
 
-    /// `ea_sequence_vectors.json` (real CG / CGACT / CGINFO handlers and the frame flush): CGINFO
-    /// reads the live E/A while a normal CGACT leaves the pending values alone; relative `A+=30`
-    /// is based on the live alpha (two writes both give pending 230, CGINFO still 200, 230 after
-    /// the flush); COPY keeps the target's pending E and takes the source's live alpha; `A`/`Z`
-    /// writes on a missing layer create nothing and load nothing.
+    /// `ea_sequence_vectors.json` (real CG / CGACT / CGINFO handlers and the frame flush) and its
+    /// game-build twin `ea_sequence_vectors_game.json` (CGINFO handler derived as the function
+    /// after the mapped release function, CGEND as an instruction of the mapped sub-dispatcher,
+    /// the CGINFO value-read site as an instruction of its mapped function;
+    /// `ea_sequence_vectors_game_diff.json`: all nine scenarios identical): CGINFO reads the live
+    /// E/A while a normal CGACT leaves the pending values alone; relative `A+=30` is based on the
+    /// live alpha (two writes both give pending 230, CGINFO still 200, 230 after the flush); COPY
+    /// keeps the target's pending E and takes the source's live alpha; `A`/`Z` writes on a missing
+    /// layer create nothing and load nothing.
     #[test]
     fn ea_sequence_matches_0474_vectors() {
         use crate::test_evidence::{get, int, nested_u8, rows};
-        let evidence = rows(include_str!(
-            "../../../../reverse/evidence/ea_sequence_vectors.flat.tsv"
-        ));
-        let command = |name: &str, params: &[&str]| yu_format::yscm::Command {
-            name: name.into(),
-            argc: params.len() as u8,
-            args: params
-                .iter()
-                .map(|n| yu_format::yscm::Arg {
-                    name: (*n).into(),
-                    flag: u8::from(matches!(*n, "ID" | "ID2" | "FILE")),
-                    kind: 0,
-                })
-                .collect(),
-        };
-        let table = ParamTable::new(
-            YscmTable::from_format(yu_format::yscm::CommandTable {
-                version: 474,
-                commands: vec![
-                    command("CG", &["ID", "E", "A", "FILE", "Z", "X", "Y"]),
-                    command("CGACT", &["ID", "ID2", "SET", "RECTPAINT3", "COPY"]),
-                    command("CGINFO", &["ID", "E", "A"]),
-                ],
-                messages: Vec::new(),
-                key_table: Box::new([0; yu_format::yscm::KEY_TABLE_BYTES]),
-            })
-            .unwrap(),
-        );
-        let slot = |cmd: &str, n: &str| {
-            table
-                .params(cmd)
-                .unwrap()
-                .iter()
-                .position(|p| p.name == n)
-                .unwrap() as u8
-        };
-        let cgact = |state: &mut GfxState, args: &[(&str, Value)]| {
-            let args: Vec<ArgValue> = args
-                .iter()
-                .map(|(k, v)| ArgValue::new(slot("CGACT", k), v.clone()))
-                .collect();
-            state.consume_events(&[VmEvent::DomainCall {
-                frame: 1,
-                domain: Domain::Graphics,
-                name: "CGACT".into(),
-                args,
-                script: None,
-                pc: None,
-            }]);
-        };
-        let cg = |state: &mut GfxState, id: &[u8], params: &[(&str, EngineValue, bool)]| {
-            state.apply_cg_resolved(
-                id,
-                None,
-                &params
+        for evidence in [
+            rows(include_str!(
+                "../../../../reverse/evidence/ea_sequence_vectors.flat.tsv"
+            )),
+            rows(include_str!(
+                "../../../../reverse/evidence/ea_sequence_vectors_game.flat.tsv"
+            )),
+        ] {
+            let command = |name: &str, params: &[&str]| yu_format::yscm::Command {
+                name: name.into(),
+                argc: params.len() as u8,
+                args: params
                     .iter()
-                    .map(|(k, v, o)| (std::rc::Rc::from(*k), v.clone(), *o))
-                    .collect::<Vec<_>>(),
-            );
-        };
-        let info = |state: &GfxState, id: &[u8], field: &str| -> i64 {
-            match state
-                .query_info(
-                    "CGINFO",
-                    &[
-                        ArgValue::new(slot("CGINFO", "ID"), Value::Str(id.to_vec())),
-                        ArgValue::new(slot("CGINFO", field), Value::Int(1)),
+                    .map(|n| yu_format::yscm::Arg {
+                        name: (*n).into(),
+                        flag: u8::from(matches!(*n, "ID" | "ID2" | "FILE")),
+                        kind: 0,
+                    })
+                    .collect(),
+            };
+            let table = ParamTable::new(
+                YscmTable::from_format(yu_format::yscm::CommandTable {
+                    version: 474,
+                    commands: vec![
+                        command("CG", &["ID", "E", "A", "FILE", "Z", "X", "Y"]),
+                        command("CGACT", &["ID", "ID2", "SET", "RECTPAINT3", "COPY"]),
+                        command("CGINFO", &["ID", "E", "A"]),
                     ],
-                )
-                .unwrap()
-            {
-                Value::Int(v) => v,
-                other => panic!("{other:?}"),
-            }
-        };
-        let intv = |v: i64| EngineValue::Int(v);
+                    messages: Vec::new(),
+                    key_table: Box::new([0; yu_format::yscm::KEY_TABLE_BYTES]),
+                })
+                .unwrap(),
+            );
+            let slot = |cmd: &str, n: &str| {
+                table
+                    .params(cmd)
+                    .unwrap()
+                    .iter()
+                    .position(|p| p.name == n)
+                    .unwrap() as u8
+            };
+            let cgact = |state: &mut GfxState, args: &[(&str, Value)]| {
+                let args: Vec<ArgValue> = args
+                    .iter()
+                    .map(|(k, v)| ArgValue::new(slot("CGACT", k), v.clone()))
+                    .collect();
+                state.consume_events(&[VmEvent::DomainCall {
+                    frame: 1,
+                    domain: Domain::Graphics,
+                    name: "CGACT".into(),
+                    args,
+                    script: None,
+                    pc: None,
+                }]);
+            };
+            let cg = |state: &mut GfxState, id: &[u8], params: &[(&str, EngineValue, bool)]| {
+                state.apply_cg_resolved(
+                    id,
+                    None,
+                    &params
+                        .iter()
+                        .map(|(k, v, o)| (std::rc::Rc::from(*k), v.clone(), *o))
+                        .collect::<Vec<_>>(),
+                );
+            };
+            let info = |state: &GfxState, id: &[u8], field: &str| -> i64 {
+                match state
+                    .query_info(
+                        "CGINFO",
+                        &[
+                            ArgValue::new(slot("CGINFO", "ID"), Value::Str(id.to_vec())),
+                            ArgValue::new(slot("CGINFO", field), Value::Int(1)),
+                        ],
+                    )
+                    .unwrap()
+                {
+                    Value::Int(v) => v,
+                    other => panic!("{other:?}"),
+                }
+            };
+            let intv = |v: i64| EngineValue::Int(v);
 
-        // cg_cginfo_cgact_flush
-        let mut state = GfxState::new(table.clone(), GfxConfig::new(Viewport::new(16, 16)));
-        let a = add(&mut state, "A", 256, 0);
-        cg(
-            &mut state,
-            b"A",
-            &[("E", intv(0), false), ("A", intv(128), false)],
-        );
-        cgact(
-            &mut state,
-            &[
-                ("ID", Value::Str(b"A".to_vec())),
-                ("SET", Value::Int(0x8080)),
-                ("RECTPAINT3", Value::Int(1)),
-            ],
-        );
-        let base = "cg_cginfo_cgact_flush";
-        assert_eq!(
-            info(&state, b"A", "E"),
-            int(get(&evidence, &format!("{base}.before_flush.live_e")))
-        );
-        assert_eq!(
-            info(&state, b"A", "A"),
-            int(get(&evidence, &format!("{base}.before_flush.live_a")))
-        );
-        {
+            // cg_cginfo_cgact_flush
+            let mut state = GfxState::new(table.clone(), GfxConfig::new(Viewport::new(16, 16)));
+            let a = add(&mut state, "A", 256, 0);
+            cg(
+                &mut state,
+                b"A",
+                &[("E", intv(0), false), ("A", intv(128), false)],
+            );
+            cgact(
+                &mut state,
+                &[
+                    ("ID", Value::Str(b"A".to_vec())),
+                    ("SET", Value::Int(0x8080)),
+                    ("RECTPAINT3", Value::Int(1)),
+                ],
+            );
+            let base = "cg_cginfo_cgact_flush";
+            assert_eq!(
+                info(&state, b"A", "E"),
+                int(get(&evidence, &format!("{base}.before_flush.live_e")))
+            );
+            assert_eq!(
+                info(&state, b"A", "A"),
+                int(get(&evidence, &format!("{base}.before_flush.live_a")))
+            );
+            {
+                let layer = &state.nodes[&a].layer;
+                assert_eq!(
+                    i64::from(layer.pending_visible),
+                    int(get(&evidence, &format!("{base}.pending.pending_e")))
+                );
+                assert_eq!(
+                    i64::from(layer.pending_visible_dirty),
+                    int(get(&evidence, &format!("{base}.pending.pending_e_flag")))
+                );
+                assert_eq!(
+                    i64::from(layer.pending_alpha),
+                    int(get(&evidence, &format!("{base}.pending.pending_a")))
+                );
+                assert_eq!(
+                    i64::from(layer.pending_alpha_dirty),
+                    int(get(&evidence, &format!("{base}.pending.pending_a_flag")))
+                );
+            }
+            state.on_event(&VmEvent::FrameEnd { frame: 1 });
+            assert_eq!(
+                info(&state, b"A", "E"),
+                int(get(&evidence, &format!("{base}.after_flush.live_e")))
+            );
+            assert_eq!(
+                info(&state, b"A", "A"),
+                int(get(&evidence, &format!("{base}.after_flush.live_a")))
+            );
+            assert_eq!(
+                get(&evidence, &format!("{base}.flush_order")).trim(),
+                "[\"A\"]"
+            );
+
+            // relative_alpha_uses_live
+            let mut state = GfxState::new(table.clone(), GfxConfig::new(Viewport::new(16, 16)));
+            let a = add(&mut state, "A", 200, 0);
+            for _ in 0..2 {
+                cg(&mut state, b"A", &[("A", intv(30), true)]);
+            }
+            let base = "relative_alpha_uses_live";
             let layer = &state.nodes[&a].layer;
             assert_eq!(
-                i64::from(layer.pending_visible),
-                int(get(&evidence, &format!("{base}.pending.pending_e")))
-            );
-            assert_eq!(
-                i64::from(layer.pending_visible_dirty),
-                int(get(&evidence, &format!("{base}.pending.pending_e_flag")))
-            );
-            assert_eq!(
                 i64::from(layer.pending_alpha),
-                int(get(&evidence, &format!("{base}.pending.pending_a")))
+                int(get(
+                    &evidence,
+                    &format!("{base}.after_two_writes.pending_a")
+                ))
             );
             assert_eq!(
                 i64::from(layer.pending_alpha_dirty),
-                int(get(&evidence, &format!("{base}.pending.pending_a_flag")))
+                int(get(
+                    &evidence,
+                    &format!("{base}.after_two_writes.pending_a_flag")
+                ))
             );
-        }
-        state.on_event(&VmEvent::FrameEnd { frame: 1 });
-        assert_eq!(
-            info(&state, b"A", "E"),
-            int(get(&evidence, &format!("{base}.after_flush.live_e")))
-        );
-        assert_eq!(
-            info(&state, b"A", "A"),
-            int(get(&evidence, &format!("{base}.after_flush.live_a")))
-        );
-        assert_eq!(
-            get(&evidence, &format!("{base}.flush_order")).trim(),
-            "[\"A\"]"
-        );
+            assert_eq!(
+                i64::from(layer.alpha),
+                int(get(&evidence, &format!("{base}.after_two_writes.live_a")))
+            );
+            assert_eq!(
+                info(&state, b"A", "A"),
+                int(get(&evidence, &format!("{base}.cginfo_before_flush")))
+            );
+            state.on_event(&VmEvent::FrameEnd { frame: 1 });
+            assert_eq!(
+                info(&state, b"A", "A"),
+                int(get(&evidence, &format!("{base}.after_flush.live_a")))
+            );
+            assert_eq!(
+                int(get(&evidence, &format!("{base}.after_flush.live_a"))),
+                230
+            );
 
-        // relative_alpha_uses_live
-        let mut state = GfxState::new(table.clone(), GfxConfig::new(Viewport::new(16, 16)));
-        let a = add(&mut state, "A", 200, 0);
-        for _ in 0..2 {
-            cg(&mut state, b"A", &[("A", intv(30), true)]);
-        }
-        let base = "relative_alpha_uses_live";
-        let layer = &state.nodes[&a].layer;
-        assert_eq!(
-            i64::from(layer.pending_alpha),
-            int(get(
-                &evidence,
-                &format!("{base}.after_two_writes.pending_a")
-            ))
-        );
-        assert_eq!(
-            i64::from(layer.pending_alpha_dirty),
-            int(get(
-                &evidence,
-                &format!("{base}.after_two_writes.pending_a_flag")
-            ))
-        );
-        assert_eq!(
-            i64::from(layer.alpha),
-            int(get(&evidence, &format!("{base}.after_two_writes.live_a")))
-        );
-        assert_eq!(
-            info(&state, b"A", "A"),
-            int(get(&evidence, &format!("{base}.cginfo_before_flush")))
-        );
-        state.on_event(&VmEvent::FrameEnd { frame: 1 });
-        assert_eq!(
-            info(&state, b"A", "A"),
-            int(get(&evidence, &format!("{base}.after_flush.live_a")))
-        );
-        assert_eq!(
-            int(get(&evidence, &format!("{base}.after_flush.live_a"))),
-            230
-        );
-
-        // cg_alpha_operator_matrix
-        for i in 0.. {
-            let base = format!("cg_alpha_operator_matrix.operators.{i}");
-            if !evidence
-                .iter()
-                .any(|(path, _)| path == &format!("{base}.operator"))
-            {
-                break;
+            // cg_alpha_operator_matrix
+            for i in 0.. {
+                let base = format!("cg_alpha_operator_matrix.operators.{i}");
+                if !evidence
+                    .iter()
+                    .any(|(path, _)| path == &format!("{base}.operator"))
+                {
+                    break;
+                }
+                let op = int(get(&evidence, &format!("{base}.operator"))) as u8;
+                let expected = int(get(&evidence, &format!("{base}.pending_a")));
+                let mut state = GfxState::new(table.clone(), GfxConfig::new(Viewport::new(16, 16)));
+                let a = add(&mut state, "A", 200, 0);
+                let mut arg =
+                    ArgValue::new(slot("CG", "A"), Value::Int(if op == 2 { -30 } else { 30 }));
+                arg.offset = matches!(op, 1 | 2);
+                arg.compound = op;
+                state.apply_cg_parts(b"A", None, &[arg], 1, None, None);
+                assert_eq!(i64::from(state.nodes[&a].layer.pending_alpha), expected);
+                assert_eq!(state.nodes[&a].layer.alpha, 200, "operator {op}");
             }
-            let op = int(get(&evidence, &format!("{base}.operator"))) as u8;
-            let expected = int(get(&evidence, &format!("{base}.pending_a")));
             let mut state = GfxState::new(table.clone(), GfxConfig::new(Viewport::new(16, 16)));
             let a = add(&mut state, "A", 200, 0);
-            let mut arg =
-                ArgValue::new(slot("CG", "A"), Value::Int(if op == 2 { -30 } else { 30 }));
-            arg.offset = matches!(op, 1 | 2);
-            arg.compound = op;
+            let mut arg = ArgValue::new(slot("CG", "A"), Value::Int(0));
+            arg.compound = 4;
             state.apply_cg_parts(b"A", None, &[arg], 1, None, None);
-            assert_eq!(i64::from(state.nodes[&a].layer.pending_alpha), expected);
-            assert_eq!(state.nodes[&a].layer.alpha, 200, "operator {op}");
-        }
-        let mut state = GfxState::new(table.clone(), GfxConfig::new(Viewport::new(16, 16)));
-        let a = add(&mut state, "A", 200, 0);
-        let mut arg = ArgValue::new(slot("CG", "A"), Value::Int(0));
-        arg.compound = 4;
-        state.apply_cg_parts(b"A", None, &[arg], 1, None, None);
-        assert_eq!(i64::from(state.nodes[&a].layer.pending_alpha), 200);
+            assert_eq!(i64::from(state.nodes[&a].layer.pending_alpha), 200);
 
-        // copy_keeps_target_pending_e
-        let mut state = GfxState::new(table.clone(), GfxConfig::new(Viewport::new(16, 16)));
-        let a = add(&mut state, "A", 200, 0);
-        let b = add(&mut state, "B", 256, 1);
-        cg(&mut state, b"B", &[("E", intv(0), false)]);
-        cgact(
-            &mut state,
-            &[
-                ("ID", Value::Str(b"A".to_vec())),
-                ("ID2", Value::Str(b"B".to_vec())),
-                ("COPY", Value::Int(1)),
-            ],
-        );
-        let base = "copy_keeps_target_pending_e";
-        let layer = &state.nodes[&b].layer;
-        assert_eq!(
-            i64::from(layer.pending_visible),
-            int(get(&evidence, &format!("{base}.B.pending_e")))
-        );
-        assert_eq!(
-            i64::from(layer.pending_visible_dirty),
-            int(get(&evidence, &format!("{base}.B.pending_e_flag")))
-        );
-        assert_eq!(
-            info(&state, b"B", "E"),
-            nested_u8(get(&evidence, &format!("{base}.info_B")))[0] as i64
-        );
-        assert_eq!(
-            info(&state, b"B", "A"),
-            nested_u8(get(&evidence, &format!("{base}.info_B")))[1] as i64
-        );
-        assert_eq!(
-            nested_u8(get(&evidence, &format!("{base}.B_pixels"))),
-            nested_u8(get(&evidence, &format!("{base}.A_pixels"))),
-            "the pixels come from the source"
-        );
-        assert_eq!(
-            nested_u8(get(&evidence, &format!("{base}.A_pixels"))),
-            [[1u8, 2, 3, 4]; 4].concat()
-        );
-
-        // cg_missing_layer_no_creation
-        for i in 0.. {
-            let base = format!("cg_missing_layer_no_creation.cases.{i}");
-            if !evidence.iter().any(|(p, _)| p == &format!("{base}.return")) {
-                break;
-            }
-            assert_eq!(int(get(&evidence, &format!("{base}.return"))), 0);
-            assert_eq!(
-                int(get(&evidence, &format!("{base}.loads"))),
-                0,
-                "no loader call"
-            );
-            let args = nested_u8(get(&evidence, &format!("{base}.args")));
-            let mut params: Vec<(&str, EngineValue, bool)> = Vec::new();
-            for &kw in &args[1..] {
-                // kw 2 = A, kw 5 = Z
-                params.push((if kw == 2 { "A" } else { "Z" }, intv(0), false));
-            }
+            // copy_keeps_target_pending_e
             let mut state = GfxState::new(table.clone(), GfxConfig::new(Viewport::new(16, 16)));
-            let before = state.nodes.len();
-            cg(&mut state, b"X", &params);
-            assert_eq!(
-                state.nodes.len(),
-                before,
-                "{base}: A and Z do not create a node"
+            let a = add(&mut state, "A", 200, 0);
+            let b = add(&mut state, "B", 256, 1);
+            cg(&mut state, b"B", &[("E", intv(0), false)]);
+            cgact(
+                &mut state,
+                &[
+                    ("ID", Value::Str(b"A".to_vec())),
+                    ("ID2", Value::Str(b"B".to_vec())),
+                    ("COPY", Value::Int(1)),
+                ],
             );
-            assert!(
-                state.preload_pending.is_empty(),
-                "{base}: nothing is loaded"
+            let base = "copy_keeps_target_pending_e";
+            let layer = &state.nodes[&b].layer;
+            assert_eq!(
+                i64::from(layer.pending_visible),
+                int(get(&evidence, &format!("{base}.B.pending_e")))
+            );
+            assert_eq!(
+                i64::from(layer.pending_visible_dirty),
+                int(get(&evidence, &format!("{base}.B.pending_e_flag")))
+            );
+            assert_eq!(
+                info(&state, b"B", "E"),
+                nested_u8(get(&evidence, &format!("{base}.info_B")))[0] as i64
+            );
+            assert_eq!(
+                info(&state, b"B", "A"),
+                nested_u8(get(&evidence, &format!("{base}.info_B")))[1] as i64
+            );
+            assert_eq!(
+                nested_u8(get(&evidence, &format!("{base}.B_pixels"))),
+                nested_u8(get(&evidence, &format!("{base}.A_pixels"))),
+                "the pixels come from the source"
+            );
+            assert_eq!(
+                nested_u8(get(&evidence, &format!("{base}.A_pixels"))),
+                [[1u8, 2, 3, 4]; 4].concat()
+            );
+
+            // cg_missing_layer_no_creation
+            for i in 0.. {
+                let base = format!("cg_missing_layer_no_creation.cases.{i}");
+                if !evidence.iter().any(|(p, _)| p == &format!("{base}.return")) {
+                    break;
+                }
+                assert_eq!(int(get(&evidence, &format!("{base}.return"))), 0);
+                assert_eq!(
+                    int(get(&evidence, &format!("{base}.loads"))),
+                    0,
+                    "no loader call"
+                );
+                let args = nested_u8(get(&evidence, &format!("{base}.args")));
+                let mut params: Vec<(&str, EngineValue, bool)> = Vec::new();
+                for &kw in &args[1..] {
+                    // kw 2 = A, kw 5 = Z
+                    params.push((if kw == 2 { "A" } else { "Z" }, intv(0), false));
+                }
+                let mut state = GfxState::new(table.clone(), GfxConfig::new(Viewport::new(16, 16)));
+                let before = state.nodes.len();
+                cg(&mut state, b"X", &params);
+                assert_eq!(
+                    state.nodes.len(),
+                    before,
+                    "{base}: A and Z do not create a node"
+                );
+                assert!(
+                    state.preload_pending.is_empty(),
+                    "{base}: nothing is loaded"
+                );
+            }
+            assert_eq!(int(get(&evidence, "cgend_id_release_path.return")), 0);
+            assert_eq!(
+                int(get(&evidence, "cgend_id_release_path.refcount_after")),
+                0
             );
         }
-        assert_eq!(int(get(&evidence, "cgend_id_release_path.return")), 0);
-        assert_eq!(
-            int(get(&evidence, "cgend_id_release_path.refcount_after")),
-            0
-        );
+        let diff = rows(include_str!(
+            "../../../../reverse/evidence/ea_sequence_vectors_game_diff.flat.tsv"
+        ));
+        for case in [
+            "cg_cginfo_cgact_flush",
+            "relative_alpha_uses_live",
+            "group_cgact_flushes_before_operation",
+            "copy_keeps_target_pending_e",
+            "file_rebind_keeps_pending",
+            "resize_keeps_pending",
+            "cg_alpha_operator_matrix",
+            "cgend_id_release_path",
+            "cg_missing_layer_no_creation",
+        ] {
+            assert_eq!(get(&diff, &format!("{case}.identical")), "true", "{case}");
+        }
+        assert_eq!(get(&diff, "identical_cases"), "9");
+        // The handler twins the suite ran on are the generator-derived ones of the address check.
+        let check = rows(include_str!(
+            "../../../../reverse/evidence/sdk_game_address_check.flat.tsv"
+        ));
+        for (twins, derived) in [
+            ("twins.cginfo", "derived.cginfo_handler.game"),
+            ("twins.cgend", "derived.cgend_handler.game"),
+            ("twins.info_read", "derived.cginfo_value_read.game"),
+        ] {
+            assert_eq!(get(&diff, twins), get(&check, derived), "{twins}");
+        }
     }
 
     /// `cgact_command_vectors.json` (real CGACT handler): coordinates without an operation

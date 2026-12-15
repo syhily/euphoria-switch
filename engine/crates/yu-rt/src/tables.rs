@@ -990,6 +990,20 @@ mod tests {
         );
         assert_eq!(get(&evidence, "compositor_img.FLAG.sdk"), "\"0x7e\"");
         assert_eq!(get(&evidence, "compositor_img.FLAG.harness"), "\"0x86\"");
+        // Dispatcher-only handlers derived from a paired neighbour (shape-verified by game_map).
+        assert_eq!(get(&evidence, "summary.derived_total"), "3");
+        assert_eq!(get(&evidence, "summary.derived"), "3");
+        for key in ["cgend_handler", "cginfo_handler", "cginfo_value_read"] {
+            assert_eq!(
+                get(&evidence, &format!("derived.{key}.ok")),
+                "true",
+                "{key}"
+            );
+            assert_ne!(
+                get(&evidence, &format!("derived.{key}.sdk")),
+                get(&evidence, &format!("derived.{key}.game"))
+            );
+        }
         let unpaired = [
             ("code", "eval_flt"),
             ("data", "kw_names"),

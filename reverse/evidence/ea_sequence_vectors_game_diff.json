@@ -1,0 +1,40 @@
+{
+ "cg_cginfo_cgact_flush": {
+  "identical": true
+ },
+ "relative_alpha_uses_live": {
+  "identical": true
+ },
+ "group_cgact_flushes_before_operation": {
+  "identical": true
+ },
+ "copy_keeps_target_pending_e": {
+  "identical": true
+ },
+ "file_rebind_keeps_pending": {
+  "identical": true
+ },
+ "resize_keeps_pending": {
+  "identical": true
+ },
+ "cg_alpha_operator_matrix": {
+  "identical": true
+ },
+ "cgend_id_release_path": {
+  "identical": true
+ },
+ "cg_missing_layer_no_creation": {
+  "identical": true
+ },
+ "identical_cases": 9,
+ "twins": {
+  "cg_handler": "0x420900",
+  "cgend": "0x436f14",
+  "cginfo": "0x437114",
+  "info_read": "0x44e6ec",
+  "sse_slots": [
+   "0x5b44ec",
+   "0x5b44f0"
+  ]
+ }
+}

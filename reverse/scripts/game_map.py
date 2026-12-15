@@ -74,3 +74,99 @@ def paired(sdk_va, sdk_disp, game_disp, source=None):
         return True
     _, _, union = maps()
     return f"{game_disp:#x}" in union.get(key, set())
+
+
+# --- Instruction-level derivation -------------------------------------------------------------
+#
+# Handlers that only the dispatcher's branch chain reaches are not call targets, so the
+# generators' function index may not list them. Two derivations from a *paired* neighbour keep
+# them generator-backed instead of hand-noted:
+#   * `instruction(sdk_va)`: the game address of the instruction at index `i` of the function that
+#     contains `sdk_va`, provided the paired function's normalized shape agrees up to `i`;
+#   * `following_function(sdk_fn)`: the function that starts right after `sdk_fn`'s final `ret`
+#     (skipping alignment padding) pairs with the one after the twin's `ret`, provided both
+#     prologues have the same normalized shape.
+
+_INSTRUCTION_CACHE = {}
+
+
+def _disasm(img, start, n=0x1000):
+    from capstone import CS_ARCH_X86, CS_MODE_32, Cs
+
+    md = Cs(CS_ARCH_X86, CS_MODE_32)
+    return [(ins.address, ins.mnemonic, ins.op_str, ins.size) for ins in md.disasm(img.bytes(start, n), start)]
+
+
+def _normalized_step(mnemonic, op_str):
+    """Mnemonic plus operand kinds with every number wildcarded (the shape the matcher uses)."""
+    import re
+
+    return (mnemonic, tuple(re.sub(r"0x[0-9a-f]+|-[0-9a-f]+", "#", part) for part in op_str.split(", ")))
+
+
+def _images():
+    if "images" not in _CACHE:
+        from common import SDK_EXE
+        from map_sdk_to_game import GAME_EXE, Image
+
+        _CACHE["images"] = (Image(SDK_EXE), Image(GAME_EXE))
+    return _CACHE["images"]
+
+
+def _containing_record(sdk_va, span=0x1000):
+    """The paired record with the largest start at or below `sdk_va` (within `span` bytes): the
+    stream decoded from that start must list `sdk_va` as an instruction boundary, which the
+    callers check — a tail-jump function and the handler the dispatcher reaches after it form
+    one continuous stream, exactly as the matcher's `shape()` saw it."""
+    byte_map, norm_map, _ = maps()
+    best = None
+    for key, rec in list(byte_map.items()) + list(norm_map.items()):
+        start = int(key, 16)
+        if start > sdk_va or start + span <= sdk_va or not rec.get("game"):
+            continue
+        if best is None or start > best[0]:
+            best = (start, rec)
+    if best is None:
+        raise KeyError(f"{sdk_va:#x} has no paired function start within {span:#x} bytes below it")
+    return best
+
+
+def instruction(sdk_va):
+    start, rec = _containing_record(sdk_va)
+    game_start = int(rec["game"], 16)
+    sdk, game = _images()
+    key = (start, game_start)
+    if key not in _INSTRUCTION_CACHE:
+        _INSTRUCTION_CACHE[key] = (_disasm(sdk, start), _disasm(game, game_start))
+    s_ins, g_ins = _INSTRUCTION_CACHE[key]
+    for i, (s, g) in enumerate(zip(s_ins, g_ins)):
+        if s[0] == sdk_va:
+            if _normalized_step(s[1], s[2]) != _normalized_step(g[1], g[2]):
+                raise KeyError(f"instruction {sdk_va:#x} (index {i} of {start:#x}) has a different shape in the twin")
+            return g[0]
+    raise KeyError(f"{sdk_va:#x} is not an instruction boundary of {start:#x}")
+
+
+def _after_ret(ins):
+    """The first instruction after the function's final `ret`, skipping alignment padding."""
+    i = next(i for i, step in enumerate(ins) if step[1] == "ret")
+    end = ins[i][0] + ins[i][3]
+    j = i + 1
+    while j < len(ins) and ins[j][1] in ("nop", "int3"):
+        j += 1
+    return (ins[j][0] if j < len(ins) else end), end
+
+
+def following_function(sdk_fn, prologue=8):
+    start, rec = _containing_record(sdk_fn) if sdk_fn not in maps()[0] and sdk_fn not in maps()[1] else (sdk_fn, record(sdk_fn))
+    game_start = int(rec["game"], 16)
+    sdk, game = _images()
+    s_ins = _disasm(sdk, start)
+    g_ins = _disasm(game, game_start)
+    s_next, _ = _after_ret(s_ins)
+    g_next, _ = _after_ret(g_ins)
+    s_shape = [_normalized_step(s[1], s[2]) for s in _disasm(sdk, s_next)[:prologue]]
+    g_shape = [_normalized_step(g[1], g[2]) for g in _disasm(game, g_next)[:prologue]]
+    if s_shape != g_shape:
+        raise KeyError(f"the functions after {start:#x}/{game_start:#x} ({s_next:#x}/{g_next:#x}) have different prologues")
+    return s_next, g_next
