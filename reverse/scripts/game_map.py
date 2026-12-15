@@ -653,3 +653,23 @@ def operand_pairs(sdk_start, game_start, n=0x2000):
             paired(s_hi, g_hi)  # a direct call facing an indirect one pairs nothing
         s_lo, g_lo = s_hi + 1, g_hi + 1
     return {k: sorted(v) for k, v in pairs.items()}
+
+
+def instruction_displacement(sdk_site, sdk_disp):
+    """The game displacement of the memory operand at the instruction paired with `sdk_site`,
+    provided that instruction's own displacement is `sdk_disp` (a struct field witnessed by one
+    lockstep-paired instruction, e.g. the CG dispatcher's image copy for X/Y)."""
+    from capstone import CS_ARCH_X86, CS_MODE_32, Cs
+    from capstone.x86 import X86_OP_MEM
+
+    sdk, game = _images()
+    md = Cs(CS_ARCH_X86, CS_MODE_32)
+    md.detail = True
+    site = instruction(sdk_site)
+    s_ins = next(md.disasm(sdk.bytes(sdk_site, 16), sdk_site))
+    g_ins = next(md.disasm(game.bytes(site, 16), site))
+    s_d = [op.mem.disp & 0xFFFFFFFF for op in s_ins.operands if op.type == X86_OP_MEM]
+    g_d = [op.mem.disp & 0xFFFFFFFF for op in g_ins.operands if op.type == X86_OP_MEM]
+    if s_d.count(sdk_disp) != 1 or len(g_d) != len(s_d):
+        raise KeyError(f"{sdk_site:#x}: operands {s_d} vs {g_d} do not witness {sdk_disp:#x}")
+    return g_d[s_d.index(sdk_disp)]

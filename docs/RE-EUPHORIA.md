@@ -452,7 +452,7 @@ decoded-integer `A=value` is type word `0x0000` and `A+=n` is `0x0100`. Earlier 
   references to their keyword slots) — they are no-ops in this version.
 - Property writes (E, A, X, Y, MODE, DXBUF/DXDRAW, F*) go straight into the image object; moving a
   layer calls the dirty-rect routine on the old rectangle. `X`/`Y` are 64-bit fields (`img+0x60`,
-  `+0x68`) updated through `0x426f14(old, value, op)`: op 0 assigns, 1 adds, 2 subtracts, 3 is
+  `+0x68`; `+0x68`/`+0x70` on the game build, §15.1b) updated through `0x426f14(old, value, op)`: op 0 assigns, 1 adds, 2 subtracts, 3 is
   `__allmul`, 4 is `__alldiv` with **`/= 0` leaving the property unchanged**; the value is the
   already-converted int64 of §4.1. `Z`/`SX`/`SY`/`E`/`A`/`T`/`TA`/`MODE` additionally pass the
   decoder range kinds 2/20/20/3/12/12/12/11 before the handler runs (§4.1). The same `0x426f14`
@@ -1759,7 +1759,7 @@ Scope and non-goals for this layer:
 | C5 | `WORD`/`FONTINFO`/`MATH`/`MATH3D`/`WINDOWINFO` | P1 | **Closed `[U]`** (game build: WORD/FONTINFO/MATH/WINDOWINFO identical, MATH3D differs by the 1.28 position scale only) | `p1_word_font_math_win_vectors.json`, `p1_math3d_and_blends_vectors.json`, `p1_word_font_math_win_vectors_game{,_diff}.json` |
 | C6 | Volume/pan, `FPS`/`INPUT`/`MOUSE`, `MOVIEINFO`/`YMVINFO`/`TASKINFO`/`FILEINFO` | P2 | **Closed `[U]`** (game build identical, 4/4 suites; 2014 status-code VFS lookup) | `p2_system_media_vectors.json`, `p2_system_media_vectors_game{,_diff}.json` |
 | C7 | `DIALOG` / `_` text-out & `WINDOW` / `WINDOWINFO` | P0 | **Closed `[U]`** (game build identical: DIALOG/`_` 3/3, WINDOW/WINDOWINFO 3/3) | `p0_dialog_underscore_vectors.json`, `p0_window_vectors.json`, `p0_window_vectors_game{,_diff}.json` |
-| C8 | Decoder range kinds, float-typed integer keywords, LET compound operators, loop limits ≤ −2 | P0 | **Closed `[U]`** (range kinds 1–28 on both sides of every bound, the nine FLT operators through `0x43ed98`, LOOPEND/IFBREAK/ELSE/IFBLEND/RETURN on their real handlers) | `p0_arg_range_vectors.json`, `p0_flow_let_ops_vectors.json`, `flow_sequence_vectors.json`, `let_command_vectors.json` |
+| C8 | Decoder range kinds, float-typed integer keywords, LET compound operators, loop limits ≤ −2 | P0 | **Closed `[U]`** (range kinds 1–28 on both sides of every bound, the nine FLT operators through `0x43ed98`, LOOPEND/IFBREAK/ELSE/IFBLEND/RETURN on their real handlers; range kinds and float keywords identical on the game build, 2/2) | `p0_arg_range_vectors.json`, `p0_arg_range_vectors_game{,_diff}.json`, `p0_flow_let_ops_vectors.json`, `flow_sequence_vectors.json`, `let_command_vectors.json` |
 
 ```sh
 # 1. Regenerate and verify the render and command Unicorn suites (from repo root)
@@ -2205,8 +2205,11 @@ prologue changed (CGACT entry `0x426a20`, decoder `0x420415`, lookup `0x423145`,
 evaluators `0x41dd74/0x41dda4/0x41de24`, engine init `0x4032f8`/`0x454f2c`, worker loop `0x41cfc0`,
 nearest worker `0x41dad0`, RESIZE `0x436b21`, MERGE/MERGE2 `0x4355a4/0x435b44`, release `0x43700c`)
 were located by matching their bodies from a small offset and confirmed by the paired operands. Two
-facts the run established that static comparison had not: the **game image struct shifts `w/h/alpha/
-flag/E` by +8** (`+0x78/+0x7c/+0x80/+0x86/+0x89`; the buffer pointer stays at `+0x90`, §2), and the
+facts the run established that static comparison had not: the **game image struct shifts `X/Y/w/h/alpha/
+flag/E` by +8** (`X/Y` at `+0x68/+0x70` — the CG dispatcher's struct copy `0x42abb3/0x42abbf →
+0x42a653/0x42a65f` is the witness, `game_map.instruction_displacement` — then
+`+0x78/+0x7c/+0x80/+0x86/+0x89`; the fields up to the refcount at `+0x50` and the buffer pointer at
+`+0x90` stay, §2), and the
 game evaluator dispatch is `call *0x7e45e4(,type,4)` while the startup fills slot 19 (`0x7e4630`)
 with `0x41dd40` (the string evaluator). The same run also corrected two rows of the §1 map (lookup
 `0x423145`, loader `0x423650`).
@@ -2235,7 +2238,7 @@ All graphics conclusions now have a verified game-build counterpart:
 | 7 | COPY attributes / COLOR | `COPY` (op 6) copies image + live E/A, x/y, second alpha, pending A, flags and both file names; clears `+0x9c`; does **not** copy pending E or the GPU texture. `CGINFO[COLOR]` returns `B \| G<<8 \| R<<16` from `img->0x90`, −1 out of bounds. | COPY attribute timing and COLOR packing/−1 are implemented. | Consistent; Euphoria uses neither COPY nor RID. |
 | 9 | LET compound operators | Op table `0x7e09f8` / `0x7e0a1c`: `= += -= *= /= %= &= \|= ^=`; `x /= 0` and `x %= 0` leave the variable untouched; an INT target meets the truncated int64 RHS; a FLT target does IEEE-double `= += -= *= /=` (process control word 0x027F, §15.6) and int64 `%= &= \|= ^=` on both operands truncated; `0.1 %= 0.2` raises #DE in the engine. | `compound` / `compound_div_rem` / `compound_bitwise` and `int_compound_op`, unit-tested against `p0_flow_let_ops_vectors.json` (`let_compound_ops_match_the_0474_operator_table`); the port keeps the value on the #DE input | **Fixed** (was `0` on divide by zero and float `fmod`; FLT `&= \|= ^=` were `Unimplemented`). |
 | 10 | Keyword range kinds (§4.1) | Decoder rejects out-of-range integer keywords with `0x18a88/0x18a92/0x18a9c/0x18aa6` before the handler runs. | Not enforced (no correct-play effect); documented | Documented. |
-| 11 | Float-typed integer keywords | x87 truncation toward zero, `i64::MIN` when not representable (`0x41d8c0`, §15.3a); `CG X/Y` are int64 fields (`img+0x60/0x68`, the harness reads the low dword, so `2500000000.0` shows as −1794967296). | `trunc_f64_to_i64` at every conversion (`yu-rt` evaluator, store, typed params, MATH3D; `yu-gfx::int_arg`, fast `CG` and the general `apply_layer_params` path through `kw_int`) | **Fixed** (`yu-gfx` dropped non-integral floats; `Z` rounded; the general path kept fractional `X`/`Y` and rejected fractional `A`/`T`; both paths replay `cg.float_args`). |
+| 11 | Float-typed integer keywords | x87 truncation toward zero, `i64::MIN` when not representable (`0x41d8c0`, §15.3a); `CG X/Y` are int64 fields (`img+0x60/0x68` — `+0x68/+0x70` on the game build — the harness reads the low dword, so `2500000000.0` shows as −1794967296). | `trunc_f64_to_i64` at every conversion (`yu-rt` evaluator, store, typed params, MATH3D; `yu-gfx::int_arg`, fast `CG` and the general `apply_layer_params` path through `kw_int`) | **Fixed** (`yu-gfx` dropped non-integral floats; `Z` rounded; the general path kept fractional `X`/`Y` and rejected fractional `A`/`T`; both paths replay `cg.float_args`). |
 | 8 | MODE 0–18 | Exact scalar/MMX integer kernels in §8.2.3, executed on both runtimes; the game build changes per-pixel Normal `A<256`/`A>=256` and full-effect Screen. | Soft ships `RowKernel` with `KernelBuild::Game` (exact on both evidence sets). GPU Normal MMX now uses the clean game per-channel formula; other GPU modes retain the fixed-function reduction. | **Soft closed on both runtimes; GPU reopened**: Normal MMX has the fixed-pipeline ±1 rounding residual, other modes and the first-row `mm3` entry state remain open. |
 | 12 | Compound `*=` / `/=` on command arguments | `0x426f14` applies `= += -= *= /=` (`__allmul` / `__alldiv`, `/= 0` keeps the value) to the live property (`ea_sequence_vectors.json` `cg_alpha_operator_matrix`). | `ArgValue::compound` preserves the operator through interpreted and compiled CG; `apply_layer_params` evaluates against the live property, clamps afterward and preserves `/= 0`. `ea_sequence_matches_0474_vectors` covers all five operators and zero division. | **Fixed for CG** (other domains remain explicit unsupported pending their own evidence). |
 | 13 | Text cell that does not fit | `0x405d88` rejects a glyph cell whose `x + size − 1 > w − 1` (or y) as a whole — no partial right/bottom write (`bno_command_vectors.json` `right_edge_rejects_whole_cell`); X < 0 is clamped to 0 by the command. | `ImageGlyph::paint` and `GlyphImage::draw_onto` check right/bottom endpoints before writing and reject the whole cell; both axes and unchanged destinations are covered. | **Fixed**. |

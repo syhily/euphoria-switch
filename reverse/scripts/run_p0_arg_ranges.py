@@ -22,15 +22,49 @@ An error makes the decoder report it (0x45cb10) and return -1: the whole command
 """
 import json
 import struct
+import sys
 
 from unicorn import UcError
 from unicorn.x86_const import UC_X86_REG_EAX, UC_X86_REG_ESP
 
 from common import EVIDENCE_ROOT
-from uc_cmd import CmdHarness
+from uc_cmd import CmdHarness, GAME, handler_for, write_diff
 from uc_cg import CG
 from run_p0_dialog_underscore import DialogUnderscoreHarness
 from run_p0_window import WindowHarness
+
+if GAME:
+    import game_map
+    import uc_cmd
+    from uc_cgact_game import G
+    from uc_cgact_game import GamePixels as CgBase
+
+    # The 2014 image struct shifts every field from X on by +8 (the CG dispatcher's struct copy
+    # is the witness: 0x42abb3/0x42abbf -> X +0x68, Y +0x70); w/h/alpha/flag/E follow (GamePixels).
+    X_OFF, Y_OFF = game_map.instruction_displacement(0x42ABB3, 0x60), game_map.instruction_displacement(0x42ABBF, 0x68)
+    PEND_A_OFF = CgBase.PEND_A
+    CG_HANDLER, Z_UNLINK = handler_for(0x42041C), game_map.game_function(0x429ECC)
+    LAYER_ROOT = game_map.union_displacement(0x7E04A4, lambda c: True)
+    PC, ARG_INT, ARG_STR = G["pc"], G["arg_int"], G["arg_str"]
+    EVAL_TABLE = uc_cmd.EVAL_TABLE  # the game's own startup evaluator table
+    WAIT, DIALOG, SOUND, VARACT, FPS, FONT, LOAD, SAVE, MOUSE, WINDOW = (
+        handler_for(a) for a in (0x44E460, 0x438B9C, 0x446474, 0x44C094, 0x43DBA0, 0x43C830, 0x43F52C, 0x444DA8, 0x443374, 0x44E4F0)
+    )
+    TIMER_A, TIMER_B, FPS_TARGET = (game_map.union_displacement(a, lambda c: True) for a in (0x7E01A8, 0x7E01B0, 0x5966D0))
+    TIME_IAT = game_map.iat_slot(0x56D3DC)
+else:
+    X_OFF, Y_OFF, PEND_A_OFF = 0x60, 0x68, 0x84
+    CG_HANDLER, Z_UNLINK, LAYER_ROOT = 0x42041C, 0x429ECC, 0x7E04A4
+    PC, ARG_INT, ARG_STR = 0x7E04D8, 0x660280, 0x660B00
+    EVAL_TABLE = (
+        (0x7E0630, 0x41D890), (0x7E0634, 0x41D890), (0x7E0638, 0x41D8C0), (0x7E063C, 0x41D890),
+        (0x7E0640, 0x41D8C0), (0x7E0644, 0x41D914), (0x7E0648, 0x41D914), (0x7E064C, 0x41D940),
+        (0x7E0650, 0x41D914), (0x7E0654, 0x41D940), (0x7E0658, 0x41D940), (0x7E065C, 0x41D940),
+        (0x7E0660, 0x41D940), (0x7E0664, 0x41D940),
+    )
+    WAIT, DIALOG, SOUND, VARACT, FPS, FONT, LOAD, SAVE, MOUSE, WINDOW = (0x44E460, 0x438B9C, 0x446474, 0x44C094, 0x43DBA0, 0x43C830, 0x43F52C, 0x444DA8, 0x443374, 0x44E4F0)
+    TIMER_A, TIMER_B, FPS_TARGET, TIME_IAT = 0x7E01A8, 0x7E01B0, 0x5966D0, 0x56D3DC
+SUFFIX = "_game" if GAME else ""
 
 CG_KINDS = {1: 3, 2: 12, 5: 2, 6: 20, 7: 20, 8: 21, 9: 21, 10: 10, 11: 3, 12: 3, 13: 3, 23: 12, 24: 25, 25: 5, 27: 12, 28: 3, 33: 12, 35: 12, 36: 11, 37: 3}
 WAIT_KINDS = {0: 1, 1: 1}
@@ -44,42 +78,39 @@ MOUSE_KINDS = {0: 4, 1: 1, 5: 26, 6: 27}
 WINDOW_KINDS = {0: 28}
 
 
-class CgRangeHarness(CG):
+class CgRangeHarness(CgBase if GAME else CG):
     def __init__(self):
         super().__init__()
         self.errors = []
-        self.e.p32(0x5B34EC, 0)
-        self.e.p32(0x5B34F0, 0)
-        self.e.cdecl(0x403254, [])
+        if not GAME:
+            self.e.p32(0x5B34EC, 0)
+            self.e.p32(0x5B34F0, 0)
+            self.e.cdecl(0x403254, [])
         # Real startup evaluator table (decomp.c:35687-35697); the CGACT base only installs 0x41d890.
-        for off, fn in (
-            (0x7E0630, 0x41D890), (0x7E0634, 0x41D890), (0x7E0638, 0x41D8C0), (0x7E063C, 0x41D890),
-            (0x7E0640, 0x41D8C0), (0x7E0644, 0x41D914), (0x7E0648, 0x41D914), (0x7E064C, 0x41D940),
-            (0x7E0650, 0x41D914), (0x7E0654, 0x41D940), (0x7E0658, 0x41D940), (0x7E065C, 0x41D940),
-            (0x7E0660, 0x41D940), (0x7E0664, 0x41D940),
-        ):
-            self.e.p32(off, fn)
+        for slot, fn in EVAL_TABLE:
+            self.e.p32(slot, fn)
         self.setup_layer("A", 4, 4, [(1, 2, 3, 4)] * 16)
         self.set_ea("A", e=1, a=256)
         root = self.DATA + 0x2E100
         self.e.p32(root, self.LAYERS["A"])
-        self.e.p32(0x7E04A4, root)
-        # Error reporting (0x45cb10 callers) dereferences the command/keyword name tables.
-        cmd_names = self.DATA + 0x26000
-        kw_names = self.DATA + 0x26400
-        dummy_s = self.DATA + 0x26800
-        self.u.mem_write(cmd_names, b"\0" * 0x400)
-        self.u.mem_write(kw_names, b"\0" * 0x400)
-        self.u.mem_write(dummy_s, b"CG\x00")
-        for i in range(128):
-            self.e.p32(cmd_names + i * 4, dummy_s)
-            self.e.p32(kw_names + i * 4, cmd_names)
-        self.e.p32(0x7E04E0, cmd_names)
-        self.e.p32(0x7E04E4, kw_names)
+        self.e.p32(LAYER_ROOT, root)
+        if not GAME:
+            # Error reporting (0x45cb10 callers) dereferences the command/keyword name tables.
+            cmd_names = self.DATA + 0x26000
+            kw_names = self.DATA + 0x26400
+            dummy_s = self.DATA + 0x26800
+            self.u.mem_write(cmd_names, b"\0" * 0x400)
+            self.u.mem_write(kw_names, b"\0" * 0x400)
+            self.u.mem_write(dummy_s, b"CG\x00")
+            for i in range(128):
+                self.e.p32(cmd_names + i * 4, dummy_s)
+                self.e.p32(kw_names + i * 4, cmd_names)
+            self.e.p32(0x7E04E0, cmd_names)
+            self.e.p32(0x7E04E4, kw_names)
         self.u.mem_write(self.DATA + 0x200, b"\0" * 0x100)
         for kw, kind in CG_KINDS.items():
             self.u.mem_write(self.DATA + 0x200 + kw, bytes([kind]))
-        self.e.p32(self.DATA + 0x600 + 1 * 4, self.DATA + 0x200)
+        self.e.p32(self.DATA + 0x600 + (game_map.game_command(1) if GAME else 1) * 4, self.DATA + 0x200)
         self.img = self.r32(self.LAYERS["A"] + 0x34)
 
     def run_cmd(self, addr, cmd, args):
@@ -104,8 +135,9 @@ class CgRangeHarness(CG):
             recs += struct.pack("<BBHII", kw, op, typ, len(raw), off)
         self.u.mem_write(self.DATA + 0x100, b"\0" * 0x100)
         self.u.mem_write(self.DATA + 0x100, b"\x01")  # kw 0 = ID is a string keyword
-        self.e.p32(self.DATA + 0x500 + cmd * 4, self.DATA + 0x100)
-        self.e.p32(self.DATA + 0x600 + cmd * 4, self.DATA + 0x200)
+        table_id = game_map.game_command(cmd) if GAME else cmd
+        self.e.p32(self.DATA + 0x500 + table_id * 4, self.DATA + 0x100)
+        self.e.p32(self.DATA + 0x600 + table_id * 4, self.DATA + 0x200)
         self.u.mem_write(self.DATA + 0x1000, bytes(expr))
         self.u.mem_write(self.DATA + 0x2000, bytes(recs))
         self.e.p32(self.CTX + 0x8018, self.DATA + 0x3000)
@@ -114,9 +146,9 @@ class CgRangeHarness(CG):
         self.u.mem_write(self.DATA + 0x3000, bytes([len(args)]))
         self.e.p32(self.DATA + 0x4000, self.DATA + 0x2000)
         self.e.p32(self.CTX + 0x8010, 0)
-        self.e.p32(0x7E04D8, 0)
-        self.u.mem_write(0x660280, b"\0" * 0x1000)
-        self.u.mem_write(0x660B00, b"\0" * 0x400)
+        self.e.p32(PC, 0)
+        self.u.mem_write(ARG_INT, b"\0" * 0x1000)
+        self.u.mem_write(ARG_STR, b"\0" * 0x400)
         self.lookup_names = []
         self.calls = []
         self.next_alloc = 0x14000000
@@ -124,12 +156,12 @@ class CgRangeHarness(CG):
         return self.u.reg_read(UC_X86_REG_EAX)
 
     def code(self, u, a, s, d):
-        if a == 0x429Ecc:
+        if a == Z_UNLINK:
             # CG[Z=...] unlink + tail reinsertion needs a real sibling list (§8.2); only the
             # decoder's range check is under test here.
             self.ret(0)
             return
-        if a == 0x45CB10:
+        if not GAME and a == 0x45CB10:
             esp = u.reg_read(UC_X86_REG_ESP)
             self.errors.append(self.r32(esp + 4))
             self.ret(0)
@@ -140,11 +172,11 @@ class CgRangeHarness(CG):
         img = self.img
         i32 = lambda off: struct.unpack("<i", self.u.mem_read(img + off, 4))[0]
         u16 = lambda off: struct.unpack("<H", self.u.mem_read(img + off, 2))[0]
-        return {"x": i32(0x60), "y": i32(0x68), "pendA": u16(0x84)}
+        return {"x": i32(X_OFF), "y": i32(Y_OFF), "pendA": u16(PEND_A_OFF)}
 
     def cg(self, kw, raw, typ, op=0):
         self.errors = []
-        ret = self.run_cmd(0x42041C, 1, [(0, b"A\0"), (kw, raw, op, typ)])
+        ret = self.run_cmd(CG_HANDLER, 1, [(0, b"A\0"), (kw, raw, op, typ)])
         return {"ret": ret, **self.fields(), "errors": [hex(e) for e in self.errors]}
 
 
@@ -198,7 +230,7 @@ def case_cg():
     r = c.cg(3, i64(77), 0)
     assert r["x"] == 77
     c.errors = []
-    ret = c.run_cmd(0x42041C, 1, [(0, b"A\0"), (3, 77 + 1), (2, 999)])
+    ret = c.run_cmd(CG_HANDLER, 1, [(0, b"A\0"), (3, 77 + 1), (2, 999)])
     skipped = {"ret": ret, **c.fields(), "errors": [hex(e) for e in c.errors]}
     assert skipped["x"] == 77 and skipped["errors"] == ["0x18a88"] and skipped["pendA"] == 0, skipped
     out["range"]["X=78,A=999 (whole command skipped)"] = skipped
@@ -226,11 +258,11 @@ class TimerHarness(CmdHarness):
 
     def __init__(self):
         super().__init__()
-        self.e.p32(0x7E01A8, 59)
-        self.e.p32(0x7E01B0, 58)
+        self.e.p32(TIMER_A, 59)
+        self.e.p32(TIMER_B, 58)
         time_stub = self.alloc(16, fill=0)
         self.u.mem_write(time_stub, b"\xc3")
-        self.e.p32(0x56D3DC, time_stub)
+        self.e.p32(TIME_IAT, time_stub)
 
     def _hook_code(self, u, a, size, ud):
         if a in (59, 58):
@@ -247,7 +279,7 @@ def case_commands():
     for val in (0, 3, 2147483647, -1):
         h = CmdHarness()
         install_kinds(h, WAIT_KINDS)
-        errors, ret = run_range(h, 0x44E460, 86, [(0, h.pkt_int(val))])
+        errors, ret = run_range(h, WAIT, 86, [(0, h.pkt_int(val))])
         out[f"WAIT FRAME={val}"] = {"ret": ret, "errors": errors}
     assert out["WAIT FRAME=-1"] == rejected(0x18A92)
     assert out["WAIT FRAME=2147483647"]["errors"] == []
@@ -262,7 +294,7 @@ def case_commands():
         h.mb_calls.clear()
         install_kinds(h, DIALOG_KINDS)
         errors, ret = run_range(
-            h, 0x438B9C, 0x0A,
+            h, DIALOG, 0x0A,
             [(0, h.pkt_str("C"), 0, 1), (1, h.pkt_str("B"), 0, 1), (kw, h.pkt_int(val))],
             kw_types={0: 1, 1: 1, 9: 1},
         )
@@ -281,7 +313,7 @@ def case_commands():
     ):
         h = CmdHarness()
         install_kinds(h, SOUND_KINDS)
-        out[f"SOUND {name}={val}"] = dict(zip(("errors", "ret"), run_range(h, 0x446474, 72, [(kw, h.pkt_int(val))])))
+        out[f"SOUND {name}={val}"] = dict(zip(("errors", "ret"), run_range(h, SOUND, 72, [(kw, h.pkt_int(val))])))
     for key in ("SOUND VOLUME=257", "SOUND VOLUME=-1", "SOUND PAN=513", "SOUND PAN=-1"):
         assert out[key] == rejected(0x18A88), (key, out[key])
     assert out["SOUND VOLUME=256"]["errors"] == [] and out["SOUND PAN=512"]["errors"] == []
@@ -299,7 +331,7 @@ def case_commands():
         if kw in (4, 5):
             args.append((3, h.pkt_int(1)))
         args.append((kw, h.pkt_int(val)))
-        errors, ret = run_range(h, 0x44C094, 84, args)
+        errors, ret = run_range(h, VARACT, 84, args)
         out[f"VARACT {name}={val}"] = {"ret": ret, "errors": errors}
     for key in ("VARACT PUSH=-1", "VARACT POP=-1", "VARACT POS=0", "VARACT DIMSIZE=0"):
         assert out[key] == rejected(0x18A92), (key, out[key])
@@ -310,8 +342,8 @@ def case_commands():
     for val in (1, 256, 0, 257):
         h = TimerHarness()
         install_kinds(h, FPS_KINDS)
-        errors, ret = run_range(h, 0x43DBA0, 23, [(0, h.pkt_int(val))])
-        out[f"FPS SET={val}"] = {"ret": ret, "errors": errors, "target_fps_5966d0": h.r32(0x5966D0)}
+        errors, ret = run_range(h, FPS, 23, [(0, h.pkt_int(val))])
+        out[f"FPS SET={val}"] = {"ret": ret, "errors": errors, "target_fps_5966d0": h.r32(FPS_TARGET)}
     assert out["FPS SET=0"] == {**rejected(0x18A88), "target_fps_5966d0": 60}
     assert out["FPS SET=257"]["errors"] == ["0x18a88"]
     assert out["FPS SET=1"]["target_fps_5966d0"] == 1
@@ -325,7 +357,7 @@ def case_commands():
     ):
         h = CmdHarness()
         install_kinds(h, FONT_KINDS)
-        errors, ret = run_range(h, 0x43C830, 21, [(kw, h.pkt_int(val))])
+        errors, ret = run_range(h, FONT, 21, [(kw, h.pkt_int(val))])
         out[f"FONT {name}={val}"] = {"ret": ret, "errors": errors}
     for key in ("FONT SX=257", "FONT SX=0", "FONT SY=300"):
         assert out[key] == rejected(0x18A88), (key, out[key])
@@ -335,7 +367,7 @@ def case_commands():
     assert out["FONT COLOR2=16777215"]["errors"] == []
 
     # LOAD (cmd 40) / SAVE (cmd 69): DNO kind 16 (1..1024)
-    for cmd_id, addr, name in ((40, 0x43F52C, "LOAD"), (69, 0x444DA8, "SAVE")):
+    for cmd_id, addr, name in ((40, LOAD, "LOAD"), (69, SAVE, "SAVE")):
         for val in (1, 1024, 0, 1025):
             h = CmdHarness()
             install_kinds(h, SLOT_KINDS)
@@ -349,7 +381,7 @@ def case_commands():
     for kw, name, val in ((5, "X", 1023), (5, "X", 1024), (5, "X", -1), (6, "Y", 767), (6, "Y", 768)):
         h = WindowHarness()
         install_kinds(h, MOUSE_KINDS)
-        errors, ret = run_range(h, 0x443374, 55, [(kw, h.pkt_int(val))])
+        errors, ret = run_range(h, MOUSE, 55, [(kw, h.pkt_int(val))])
         out[f"MOUSE {name}={val}"] = {"ret": ret, "errors": errors}
     assert out["MOUSE X=1024"] == rejected(0x18A88)
     assert out["MOUSE X=-1"]["errors"] == ["0x18a88"]
@@ -360,7 +392,7 @@ def case_commands():
     for val in (0, 3, 4, -1):
         h = WindowHarness()
         install_kinds(h, WINDOW_KINDS)
-        errors, ret = run_range(h, 0x44E4F0, 87, [(0, h.pkt_int(val))])
+        errors, ret = run_range(h, WINDOW, 87, [(0, h.pkt_int(val))])
         out[f"WINDOW NO={val}"] = {"ret": ret, "errors": errors}
     assert out["WINDOW NO=4"] == rejected(0x18B5A)
     assert out["WINDOW NO=-1"] == rejected(0x18B64)
@@ -376,10 +408,17 @@ def main():
         "cg": case_cg(),
         "commands": case_commands(),
     }
-    dst = EVIDENCE_ROOT / "p0_arg_range_vectors.json"
+    dst = EVIDENCE_ROOT / f"p0_arg_range_vectors{SUFFIX}.json"
     with dst.open("w") as f:
         json.dump(out, f, indent=2)
     print(json.dumps(out, indent=2))
+    if GAME:
+        write_diff(
+            "p0_arg_range_vectors",
+            out,
+            {"cg": CG_HANDLER, "wait": WAIT, "dialog": DIALOG, "sound": SOUND, "varact": VARACT, "fps": FPS, "font": FONT,
+             "load": LOAD, "save": SAVE, "mouse": MOUSE, "window": WINDOW},
+        )
     print(f"p0 arg range vectors: 2/2 suites passed -> {dst}")
 
 

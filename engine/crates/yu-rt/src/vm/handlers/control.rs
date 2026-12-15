@@ -992,6 +992,54 @@ mod if_break_tests {
         }
     }
 
+    /// `p0_arg_range_vectors_game.json` against the SDK run: the decoder's keyword range kinds
+    /// (1–28 on both sides of every bound, through WAIT/DIALOG/SOUND/VARACT/FPS/FONT/LOAD/SAVE/
+    /// MOUSE/WINDOW) and the float-typed integer keywords of `CG` are identical on the game build
+    /// (decoder `0x41ff31 -> 0x420415`; the 2014 image struct moves X/Y to `+0x68/+0x70` and the
+    /// pending alpha to `+0x8c`, which the probe reads). Every twin is the address check's
+    /// handler-table entry.
+    #[test]
+    fn arg_range_vectors_are_identical_on_the_game_build() {
+        use crate::test_evidence::{get, rows};
+        let sdk = rows(include_str!(
+            "../../../../../../reverse/evidence/p0_arg_range_vectors.flat.tsv"
+        ));
+        let game = rows(include_str!(
+            "../../../../../../reverse/evidence/p0_arg_range_vectors_game.flat.tsv"
+        ));
+        assert_eq!(sdk.len(), game.len());
+        for (path, value) in &sdk {
+            assert_eq!(get(&game, path), value, "{path}");
+        }
+        let diff = rows(include_str!(
+            "../../../../../../reverse/evidence/p0_arg_range_vectors_game_diff.flat.tsv"
+        ));
+        assert_eq!(get(&diff, "differing_leaves"), "0");
+        assert_eq!(get(&diff, "identical_cases"), "2");
+        let check = rows(include_str!(
+            "../../../../../../reverse/evidence/sdk_game_address_check.flat.tsv"
+        ));
+        for (twin, cmd) in [
+            ("cg", "1"),
+            ("wait", "86"),
+            ("dialog", "10"),
+            ("sound", "72"),
+            ("varact", "84"),
+            ("fps", "23"),
+            ("font", "21"),
+            ("load", "40"),
+            ("save", "69"),
+            ("mouse", "55"),
+            ("window", "87"),
+        ] {
+            assert_eq!(
+                get(&diff, &format!("twins.{twin}")),
+                get(&check, &format!("handlers.{cmd}.game")),
+                "{twin}"
+            );
+        }
+    }
+
     /// `p0_arg_range_vectors.json` `commands.WAIT FRAME=…` (real handler `0x44e460`): the return
     /// value is 0 for `FRAME=0` (continue) and 0xffffffff (yield) for any non-zero frame count.
     /// `FRAME=-1` raises the decoder range error `0x18a92`, which the port does not enforce

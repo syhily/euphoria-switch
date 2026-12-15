@@ -1,0 +1,24 @@
+{
+ "cg": {
+  "identical": true
+ },
+ "commands": {
+  "identical": true
+ },
+ "identical_cases": 2,
+ "differing_leaves": 0,
+ "leaves": [],
+ "twins": {
+  "cg": "0x420900",
+  "wait": "0x44f784",
+  "dialog": "0x438ad0",
+  "sound": "0x4473ac",
+  "varact": "0x44d3b8",
+  "fps": "0x43e87c",
+  "font": "0x43d50c",
+  "load": "0x440208",
+  "save": "0x445ccc",
+  "mouse": "0x4440a4",
+  "window": "0x44f814"
+ }
+}

@@ -1,0 +1,549 @@
+{
+  "cg": {
+    "float_args": {
+      "X=28.7": {
+        "ret": 0,
+        "x": 28,
+        "y": 0,
+        "pendA": 0,
+        "errors": []
+      },
+      "X=-28.7": {
+        "ret": 0,
+        "x": -28,
+        "y": 0,
+        "pendA": 0,
+        "errors": []
+      },
+      "X=0.999": {
+        "ret": 0,
+        "x": 0,
+        "y": 0,
+        "pendA": 0,
+        "errors": []
+      },
+      "X=-0.999": {
+        "ret": 0,
+        "x": 0,
+        "y": 0,
+        "pendA": 0,
+        "errors": []
+      },
+      "X=2500000000.0": {
+        "ret": 0,
+        "x": -1794967296,
+        "y": 0,
+        "pendA": 0,
+        "errors": []
+      },
+      "X=-2500000000.0": {
+        "ret": 0,
+        "x": 1794967296,
+        "y": 0,
+        "pendA": 0,
+        "errors": []
+      },
+      "Y=7.5": {
+        "ret": 0,
+        "x": 1794967296,
+        "y": 7,
+        "pendA": 0,
+        "errors": []
+      },
+      "A=100.6": {
+        "ret": 0,
+        "x": 1794967296,
+        "y": 7,
+        "pendA": 100,
+        "errors": []
+      },
+      "A=256.9": {
+        "ret": 0,
+        "x": 1794967296,
+        "y": 7,
+        "pendA": 256,
+        "errors": []
+      },
+      "A=256.0": {
+        "ret": 0,
+        "x": 1794967296,
+        "y": 7,
+        "pendA": 256,
+        "errors": []
+      },
+      "Z=10.5": {
+        "ret": 0,
+        "x": 1794967296,
+        "y": 7,
+        "pendA": 256,
+        "errors": []
+      }
+    },
+    "range": {
+      "A=256": {
+        "ret": 0,
+        "x": 1794967296,
+        "y": 7,
+        "pendA": 256,
+        "errors": []
+      },
+      "A=0": {
+        "ret": 0,
+        "x": 1794967296,
+        "y": 7,
+        "pendA": 0,
+        "errors": []
+      },
+      "A=257": {
+        "ret": 4294967295,
+        "x": 1794967296,
+        "y": 7,
+        "pendA": 0,
+        "errors": [
+          "0x18a88"
+        ]
+      },
+      "A=-1": {
+        "ret": 4294967295,
+        "x": 1794967296,
+        "y": 7,
+        "pendA": 0,
+        "errors": [
+          "0x18a88"
+        ]
+      },
+      "A=300": {
+        "ret": 4294967295,
+        "x": 1794967296,
+        "y": 7,
+        "pendA": 0,
+        "errors": [
+          "0x18a88"
+        ]
+      },
+      "Z=1": {
+        "ret": 0,
+        "x": 1794967296,
+        "y": 7,
+        "pendA": 0,
+        "errors": []
+      },
+      "Z=0": {
+        "ret": 4294967295,
+        "x": 1794967296,
+        "y": 7,
+        "pendA": 0,
+        "errors": [
+          "0x18a92"
+        ]
+      },
+      "Z=-5": {
+        "ret": 4294967295,
+        "x": 1794967296,
+        "y": 7,
+        "pendA": 0,
+        "errors": [
+          "0x18a92"
+        ]
+      },
+      "Z=10000000": {
+        "ret": 0,
+        "x": 1794967296,
+        "y": 7,
+        "pendA": 0,
+        "errors": []
+      },
+      "MODE=18": {
+        "ret": 0,
+        "x": 1794967296,
+        "y": 7,
+        "pendA": 0,
+        "errors": []
+      },
+      "MODE=19": {
+        "ret": 4294967295,
+        "x": 1794967296,
+        "y": 7,
+        "pendA": 0,
+        "errors": [
+          "0x18a88"
+        ]
+      },
+      "MODE=-1": {
+        "ret": 4294967295,
+        "x": 1794967296,
+        "y": 7,
+        "pendA": 0,
+        "errors": [
+          "0x18a88"
+        ]
+      },
+      "E=0": {
+        "ret": 0,
+        "x": 1794967296,
+        "y": 7,
+        "pendA": 0,
+        "errors": []
+      },
+      "E=1": {
+        "ret": 0,
+        "x": 1794967296,
+        "y": 7,
+        "pendA": 0,
+        "errors": []
+      },
+      "E=2": {
+        "ret": 4294967295,
+        "x": 1794967296,
+        "y": 7,
+        "pendA": 0,
+        "errors": [
+          "0x18a88"
+        ]
+      },
+      "E=-1": {
+        "ret": 4294967295,
+        "x": 1794967296,
+        "y": 7,
+        "pendA": 0,
+        "errors": [
+          "0x18a88"
+        ]
+      },
+      "SX=8193": {
+        "ret": 4294967295,
+        "x": 1794967296,
+        "y": 7,
+        "pendA": 0,
+        "errors": [
+          "0x18a88"
+        ]
+      },
+      "X=9999": {
+        "ret": 0,
+        "x": 9999,
+        "y": 7,
+        "pendA": 0,
+        "errors": []
+      },
+      "X=-500": {
+        "ret": 0,
+        "x": -500,
+        "y": 7,
+        "pendA": 0,
+        "errors": []
+      },
+      "Y=-500": {
+        "ret": 0,
+        "x": -500,
+        "y": -500,
+        "pendA": 0,
+        "errors": []
+      },
+      "SX=8192 (decoder accepts, handler rejects 0x18794)": {
+        "ret": 4294967295,
+        "x": -500,
+        "y": -500,
+        "pendA": 0,
+        "errors": [
+          "0x18794"
+        ]
+      },
+      "X=78,A=999 (whole command skipped)": {
+        "ret": 4294967295,
+        "x": 77,
+        "y": -500,
+        "pendA": 0,
+        "errors": [
+          "0x18a88"
+        ]
+      }
+    }
+  },
+  "commands": {
+    "WAIT FRAME=0": {
+      "ret": 0,
+      "errors": []
+    },
+    "WAIT FRAME=3": {
+      "ret": 4294967295,
+      "errors": []
+    },
+    "WAIT FRAME=2147483647": {
+      "ret": 4294967295,
+      "errors": []
+    },
+    "WAIT FRAME=-1": {
+      "ret": 4294967295,
+      "errors": [
+        "0x18a92"
+      ]
+    },
+    "DIALOG DEFBUTTON=1": {
+      "ret": 0,
+      "errors": [],
+      "message_box_called": true
+    },
+    "DIALOG DEFBUTTON=3": {
+      "ret": 0,
+      "errors": [],
+      "message_box_called": true
+    },
+    "DIALOG DEFBUTTON=4": {
+      "ret": 4294967295,
+      "errors": [
+        "0x18a88"
+      ],
+      "message_box_called": false
+    },
+    "DIALOG DEFBUTTON=0": {
+      "ret": 4294967295,
+      "errors": [
+        "0x18a88"
+      ],
+      "message_box_called": false
+    },
+    "DIALOG ICON=4": {
+      "ret": 0,
+      "errors": [],
+      "message_box_called": true
+    },
+    "DIALOG ICON=5": {
+      "ret": 4294967295,
+      "errors": [
+        "0x18a88"
+      ],
+      "message_box_called": false
+    },
+    "DIALOG INPUTLIMIT=256": {
+      "ret": 0,
+      "errors": [],
+      "message_box_called": true
+    },
+    "DIALOG INPUTLIMIT=257": {
+      "ret": 4294967295,
+      "errors": [
+        "0x18a88"
+      ],
+      "message_box_called": false
+    },
+    "SOUND VOLUME=256": {
+      "errors": [],
+      "ret": 0
+    },
+    "SOUND VOLUME=257": {
+      "errors": [
+        "0x18a88"
+      ],
+      "ret": 4294967295
+    },
+    "SOUND VOLUME=-1": {
+      "errors": [
+        "0x18a88"
+      ],
+      "ret": 4294967295
+    },
+    "SOUND PAN=512": {
+      "errors": [],
+      "ret": 0
+    },
+    "SOUND PAN=513": {
+      "errors": [
+        "0x18a88"
+      ],
+      "ret": 4294967295
+    },
+    "SOUND PAN=-1": {
+      "errors": [
+        "0x18a88"
+      ],
+      "ret": 4294967295
+    },
+    "VARACT PUSH=0": {
+      "ret": 0,
+      "errors": []
+    },
+    "VARACT PUSH=-1": {
+      "ret": 4294967295,
+      "errors": [
+        "0x18a92"
+      ]
+    },
+    "VARACT POP=0": {
+      "ret": 0,
+      "errors": []
+    },
+    "VARACT POP=-1": {
+      "ret": 4294967295,
+      "errors": [
+        "0x18a92"
+      ]
+    },
+    "VARACT POS=1": {
+      "ret": 0,
+      "errors": []
+    },
+    "VARACT POS=0": {
+      "ret": 4294967295,
+      "errors": [
+        "0x18a92"
+      ]
+    },
+    "VARACT DIMSIZE=0": {
+      "ret": 4294967295,
+      "errors": [
+        "0x18a92"
+      ]
+    },
+    "FPS SET=1": {
+      "ret": 0,
+      "errors": [],
+      "target_fps_5966d0": 1
+    },
+    "FPS SET=256": {
+      "ret": 0,
+      "errors": [],
+      "target_fps_5966d0": 256
+    },
+    "FPS SET=0": {
+      "ret": 4294967295,
+      "errors": [
+        "0x18a88"
+      ],
+      "target_fps_5966d0": 60
+    },
+    "FPS SET=257": {
+      "ret": 4294967295,
+      "errors": [
+        "0x18a88"
+      ],
+      "target_fps_5966d0": 60
+    },
+    "FONT SX=257": {
+      "ret": 4294967295,
+      "errors": [
+        "0x18a88"
+      ]
+    },
+    "FONT SX=0": {
+      "ret": 4294967295,
+      "errors": [
+        "0x18a88"
+      ]
+    },
+    "FONT SY=300": {
+      "ret": 4294967295,
+      "errors": [
+        "0x18a88"
+      ]
+    },
+    "FONT COLOR=16777215": {
+      "ret": null,
+      "errors": []
+    },
+    "FONT COLOR=16777216": {
+      "ret": 4294967295,
+      "errors": [
+        "0x18aa6"
+      ]
+    },
+    "FONT COLOR2=16777215": {
+      "ret": null,
+      "errors": []
+    },
+    "FONT COLOR2=16777216": {
+      "ret": 4294967295,
+      "errors": [
+        "0x18a9c"
+      ]
+    },
+    "LOAD DNO=1": {
+      "ret": null,
+      "errors": []
+    },
+    "LOAD DNO=1024": {
+      "ret": null,
+      "errors": []
+    },
+    "LOAD DNO=0": {
+      "ret": 4294967295,
+      "errors": [
+        "0x18a88"
+      ]
+    },
+    "LOAD DNO=1025": {
+      "ret": 4294967295,
+      "errors": [
+        "0x18a88"
+      ]
+    },
+    "SAVE DNO=1": {
+      "ret": null,
+      "errors": []
+    },
+    "SAVE DNO=1024": {
+      "ret": null,
+      "errors": []
+    },
+    "SAVE DNO=0": {
+      "ret": 4294967295,
+      "errors": [
+        "0x18a88"
+      ]
+    },
+    "SAVE DNO=1025": {
+      "ret": 4294967295,
+      "errors": [
+        "0x18a88"
+      ]
+    },
+    "MOUSE X=1023": {
+      "ret": null,
+      "errors": []
+    },
+    "MOUSE X=1024": {
+      "ret": 4294967295,
+      "errors": [
+        "0x18a88"
+      ]
+    },
+    "MOUSE X=-1": {
+      "ret": 4294967295,
+      "errors": [
+        "0x18a88"
+      ]
+    },
+    "MOUSE Y=767": {
+      "ret": null,
+      "errors": []
+    },
+    "MOUSE Y=768": {
+      "ret": 4294967295,
+      "errors": [
+        "0x18a88"
+      ]
+    },
+    "WINDOW NO=0": {
+      "ret": 0,
+      "errors": []
+    },
+    "WINDOW NO=3": {
+      "ret": 4294967295,
+      "errors": [
+        "0x18bc8"
+      ]
+    },
+    "WINDOW NO=4": {
+      "ret": 4294967295,
+      "errors": [
+        "0x18b5a"
+      ]
+    },
+    "WINDOW NO=-1": {
+      "ret": 4294967295,
+      "errors": [
+        "0x18b64"
+      ]
+    }
+  }
+}
