@@ -1902,19 +1902,46 @@ fn apply_image_pixels(
             .and_then(|value| value.as_int())
             .unwrap_or(0);
 
+        let target_base = match contents.get(target).cloned() {
+            Some(content) => content,
+            None => resolve_target_base(
+                ctx,
+                frame,
+                layers,
+                textures,
+                gpu,
+                targets,
+                target,
+                bases,
+                target_fallback,
+                image.target_base.as_ref(),
+                None,
+            )?,
+        };
         let f = (blend.clamp(0, 255) as u32) + 1;
-        if to.width == 0 || to.height == 0 {
+        if target_base.width == 0 || target_base.height == 0 || to.width == 0 || to.height == 0 {
             return Ok(());
         }
 
-        if to.is_identity() && (f >= 256 || source.tex.id == to.tex.id) {
-            let content = finish_content(surfaces, to.tex.clone(), to.width, to.height, None, None);
+        let target_size = (target_base.width, target_base.height);
+        if to.is_identity()
+            && target_size == (to.width, to.height)
+            && (f >= 256 || source.tex.id == to.tex.id)
+        {
+            let content = finish_content(
+                surfaces,
+                to.tex.clone(),
+                to.width,
+                to.height,
+                target_base.display,
+                None,
+            );
             surfaces.set_content(target, content.clone());
             contents.insert(target.clone(), content);
             surfaces.stats_mut().transitions_elided += 1;
             return Ok(());
         }
-        let out = surfaces.acquire(ctx, to.width, to.height, "transition surface")?;
+        let out = surfaces.acquire(ctx, target_size.0, target_size.1, "transition surface")?;
 
         if tuning.trans_debug {
             log::warn!(
@@ -1935,11 +1962,18 @@ fn apply_image_pixels(
             .ensure_lerp_pipeline(ctx)
             .map_err(|d| d.code.to_string())?;
         let bind = pipelines
-            .create_lerp_bind_group(ctx, &source.tex.view, &to.tex.view, f)
+            .create_lerp_bind_group(ctx, &source.tex.view, &to.tex.view, f, target_size.0)
             .map_err(|diag| diag.code.to_string())?;
         writes.fullscreen(&out, bind, AuxPipeline::Lerp);
         surfaces.stats_mut().surface_passes += 1;
-        let content = finish_content(surfaces, out, to.width, to.height, None, None);
+        let content = finish_content(
+            surfaces,
+            out,
+            target_size.0,
+            target_size.1,
+            target_base.display,
+            None,
+        );
         surfaces.set_content(target, content.clone());
         contents.insert(target.clone(), content);
         return Ok(());

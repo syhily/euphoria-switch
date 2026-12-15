@@ -39,7 +39,7 @@ fn load_or_zero(t: texture_2d<f32>, p: vec2<i32>) -> vec4<f32> {
     return textureLoad(t, p, 0);
 }
 
-fn transition_pixel(a: vec4<f32>, b: vec4<f32>, weight: i32) -> vec4<f32> {
+fn transition_pixel(a: vec4<f32>, b: vec4<f32>, weight: i32, scalar_tail: bool) -> vec4<f32> {
     var out = vec4<i32>();
     for (var c = 0u; c < 4u; c++) {
         let av = i32(a[c]);
@@ -49,7 +49,7 @@ fn transition_pixel(a: vec4<f32>, b: vec4<f32>, weight: i32) -> vec4<f32> {
             bv + (((av - bv) * (256 - weight)) >> 8),
             weight > 128,
         );
-        if (weight == 128) {
+        if (weight == 128 && !scalar_tail) {
             out[c] = (av + bv + 1) >> 1;
         }
     }
@@ -70,7 +70,12 @@ fn fs_main(@builtin(position) frag: vec4<f32>) -> @location(0) vec4<f32> {
     if (u.mode == 0u) {
         let a = round(textureLoad(t_from, sp, 0) * 255.0);
         let b = round(load_or_zero(t_to, sp) * 255.0);
-        return transition_pixel(a, b, clamp(u.progress, 0, 255) + 1);
+        let base_dim = vec2<i32>(textureDimensions(t_base));
+        let x_start = max(u.dx, 0);
+        let x_end = min(u.dx + from_dim.x, base_dim.x);
+        let rect_width = x_end - x_start;
+        let scalar_tail = rect_width % 2 == 1 && p.x == x_end - 1;
+        return transition_pixel(a, b, clamp(u.progress, 0, 255) + 1, scalar_tail);
     }
 
     // TRANSITION2 端点:原样拷贝(含 alpha)。

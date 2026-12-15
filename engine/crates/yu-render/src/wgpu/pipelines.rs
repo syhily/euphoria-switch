@@ -1030,8 +1030,9 @@ impl PipelineCache {
         from: &wgpu::TextureView,
         to: &wgpu::TextureView,
         f: u32,
+        output_width: u32,
     ) -> Result<wgpu::BindGroup, Diag> {
-        let values: [u32; 4] = [f, 0, 0, 0];
+        let values: [u32; 4] = [f, output_width, 0, 0];
         let buffer = wgpu::util::DeviceExt::create_buffer_init(
             &ctx.device,
             &wgpu::util::BufferInitDescriptor {
