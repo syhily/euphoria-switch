@@ -136,3 +136,96 @@ impl ImageGlyph<'_> {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// `reverse/evidence/bno_command_vectors.json` (real `CGACT[TEXT]` blits on an 8×8 layer):
+    /// DRAWMODE 0 writes the whole cell (ink from SET with alpha 255, one bits opaque black),
+    /// DRAWMODE 1 writes only the ink pixels, and a negative X is clamped to 0 by the command's
+    /// coordinate clamp. The port's glyph paint is the same pixel rule given such a cell image.
+    /// The engine rejects an 8×8 cell at X=1 on an 8×8 destination as a whole; the port clips
+    /// per pixel instead (RE-EUPHORIA.md §15 residual).
+    #[test]
+    fn text_cell_paint_matches_the_0474_blits() {
+        use crate::test_evidence::{get, int, nested_u8, rows};
+        let evidence = rows(include_str!(
+            "../../../../../reverse/evidence/bno_command_vectors.flat.tsv"
+        ));
+        // `[index, [B, G, R, A]]`: the controlled DIB has its single ink pixel at (0, 0).
+        let ink_bgra = {
+            let v = nested_u8(get(&evidence, "default_drawmode0_full_cell.ink_pixel"));
+            assert_eq!(v[0], 0);
+            [v[1], v[2], v[3], v[4]]
+        };
+        let bg_bgra = {
+            let v = nested_u8(get(&evidence, "default_drawmode0_full_cell.non_ink_pixel"));
+            [v[1], v[2], v[3], v[4]]
+        };
+        let ink = [ink_bgra[2], ink_bgra[1], ink_bgra[0], ink_bgra[3]];
+        let bg = [bg_bgra[2], bg_bgra[1], bg_bgra[0], bg_bgra[3]];
+        let image = TextImage {
+            asset: Vec::new(),
+            cell: None,
+            width: 0,
+            height: 0,
+            tint: None,
+        };
+        let cell = |background: Option<[u8; 4]>| Texture {
+            width: 8,
+            height: 8,
+            rgba: (0..64)
+                .flat_map(|i| {
+                    if i == 0 {
+                        ink
+                    } else {
+                        background.unwrap_or([0; 4])
+                    }
+                })
+                .collect(),
+        };
+        let destination = |fill: [u8; 4]| vec![fill[0], fill[1], fill[2], fill[3]].repeat(64);
+        let changed = |before: &[u8], after: &[u8]| -> usize {
+            before
+                .chunks_exact(4)
+                .zip(after.chunks_exact(4))
+                .filter(|(a, b)| a != b)
+                .count()
+        };
+
+        // DRAWMODE 0: the whole cell.
+        let src = cell(Some(bg));
+        let glyph = ImageGlyph::new(&image, &src).unwrap();
+        let before = destination([10, 20, 30, 40]);
+        let mut dst = before.clone();
+        assert!(glyph.paint(&mut dst, 8, 8, 0, 0));
+        assert_eq!(
+            changed(&before, &dst),
+            int(get(&evidence, "default_drawmode0_full_cell.changed_count")) as usize
+        );
+        assert_eq!(&dst[..4], &ink);
+        assert!(dst[4..].chunks_exact(4).all(|p| p == bg));
+
+        // DRAWMODE 1: ink only, other pixels untouched.
+        let src = cell(None);
+        let glyph = ImageGlyph::new(&image, &src).unwrap();
+        let before = destination([10, 20, 30, 40]);
+        let mut dst = before.clone();
+        assert!(glyph.paint(&mut dst, 8, 8, 0, 0));
+        assert_eq!(changed(&before, &dst), 1);
+        assert_eq!(&dst[..4], &ink);
+        assert_eq!(&dst[4..], &before[4..]);
+
+        // X = -1 is clamped to 0 by the CGACT coordinate clamp before the blit (TEXT is outside
+        // the raw-region keyword set), so the glyph paint itself only ever sees X >= 0.
+        assert_eq!(
+            int(get(&evidence, "negative_x_clamped_to_zero.coordinate")),
+            0
+        );
+        assert_eq!(
+            get(&evidence, "right_edge_rejects_whole_cell.unchanged"),
+            "true"
+        );
+    }
+}

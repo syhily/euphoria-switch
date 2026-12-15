@@ -4069,27 +4069,19 @@ impl GfxState {
                 }
                 "X" => {
                     let v = match &a.value {
-                        Value::Int(i) => *i,
-                        Value::Float(f) => trunc_f64_to_i64(*f),
+                        Value::Int(i) => *i as f64,
+                        Value::Float(f) => trunc_f64_to_i64(*f) as f64,
                         Value::Str(_) => return FastCg::Miss,
                     };
-                    x = if a.offset {
-                        f64::from(v.wrapping_add(x as i64) as i32)
-                    } else {
-                        f64::from(v as i32)
-                    };
+                    x = if a.offset { x + v } else { v };
                 }
                 "Y" => {
                     let v = match &a.value {
-                        Value::Int(i) => *i,
-                        Value::Float(f) => trunc_f64_to_i64(*f),
+                        Value::Int(i) => *i as f64,
+                        Value::Float(f) => trunc_f64_to_i64(*f) as f64,
                         Value::Str(_) => return FastCg::Miss,
                     };
-                    y = if a.offset {
-                        f64::from(v.wrapping_add(y as i64) as i32)
-                    } else {
-                        f64::from(v as i32)
-                    };
+                    y = if a.offset { y + v } else { v };
                 }
                 "Z" => {
                     let n = match &a.value {
@@ -4960,11 +4952,13 @@ impl GfxState {
         }
 
         if !params.is_empty() {
+            // `cgact_command_vectors.json` `clamp_without_operation`: the handler looks the ID
+            // up, clamps the coordinates internally and returns 0 — a no-op, not an error.
             self.push_diag(
                 "CGACT",
-                error::unimplemented(
+                error::verbose(
                     error::code::IMAGEOP_UNSUPPORTED,
-                    "CGACT without action arguments (attributes/coords only) is not evidenced",
+                    "CGACT without action arguments: coordinates only, nothing to do",
                 ),
             );
         }
@@ -10014,8 +10008,6 @@ fn apply_layer_params(
             EngineValue::Str(_) => None,
         }
     };
-    // `img+0x60/0x68` are int32 fields: the handler stores the low 32 bits of the int64.
-    let i32_field = |v: i64| f64::from(v as i32);
 
     let mut affine_touched = false;
 
@@ -10040,12 +10032,9 @@ fn apply_layer_params(
 
             "X" => match kw_int(value) {
                 Some(n) => {
-                    let v = i32_field(n);
-                    layer.transform.x = if *offset {
-                        i32_field(layer.transform.x as i64 + n)
-                    } else {
-                        v
-                    }
+                    // `img+0x60/0x64` is an int64 field updated through `0x426f14`.
+                    let v = n as f64;
+                    layer.transform.x = if *offset { layer.transform.x + v } else { v };
                 }
                 None => diags.push(error::recoverable(
                     error::code::ARG_TYPE,
@@ -10054,12 +10043,8 @@ fn apply_layer_params(
             },
             "Y" => match kw_int(value) {
                 Some(n) => {
-                    let v = i32_field(n);
-                    layer.transform.y = if *offset {
-                        i32_field(layer.transform.y as i64 + n)
-                    } else {
-                        v
-                    }
+                    let v = n as f64;
+                    layer.transform.y = if *offset { layer.transform.y + v } else { v };
                 }
                 None => diags.push(error::recoverable(
                     error::code::ARG_TYPE,
@@ -11962,8 +11947,9 @@ mod alpha_zero_leaf_tests {
 
     /// `p0_arg_range_vectors.json` `cg.float_args` (real `CG` handler `0x42041c` with type-2
     /// float records): every numeric keyword is an integer keyword, so the decoder truncates the
-    /// double toward zero before the handler, which stores `X`/`Y` into int32 fields
-    /// (`2500000000.0` → −1794967296) and `A` as the pending alpha (`100.6` → 100, `256.9` → 256).
+    /// double toward zero before the handler, which stores `X`/`Y` into the int64 fields
+    /// (`img+0x60/0x68`; the harness reads the low dword, so `2500000000.0` shows as −1794967296)
+    /// and `A` as the pending alpha (`100.6` → 100, `256.9` → 256).
     /// Both port paths are checked: the fast `E/A/X/Y/Z` path (`apply_cg_parts`) and the general
     /// one (`apply_cg_resolved` → `apply_layer_params`), each replaying the cumulative sequence.
     #[test]
@@ -12040,14 +12026,15 @@ mod alpha_zero_leaf_tests {
             );
             for (name, state, id) in [("fast", &fast, &id), ("general", &slow, &slow_id)] {
                 let layer = &state.nodes[id].layer;
+                let low_dword = |v: f64| (v as i64) as i32 as i64;
                 assert_eq!(
-                    layer.transform.x,
-                    int(get(&evidence, &format!("{base}.x"))) as f64,
+                    low_dword(layer.transform.x),
+                    int(get(&evidence, &format!("{base}.x"))),
                     "{label} ({name} path) x"
                 );
                 assert_eq!(
-                    layer.transform.y,
-                    int(get(&evidence, &format!("{base}.y"))) as f64,
+                    low_dword(layer.transform.y),
+                    int(get(&evidence, &format!("{base}.y"))),
                     "{label} ({name} path) y"
                 );
                 assert_eq!(
@@ -12363,6 +12350,789 @@ mod alpha_zero_leaf_tests {
         };
         let tex = state.frozen_surface(id).expect("frozen copy").to_texture();
         assert_eq!((tex.width, tex.height), (1, 1));
+        assert!(state.diagnostics().is_empty(), "{:?}", state.diagnostics());
+    }
+
+    /// `ea_lifecycle_vectors.json` (real CG / CGACT handlers and the frame flush): a repeated
+    /// `CG[E=0]` in the same tick keeps the live E; a normal-image CGACT does not flush pending
+    /// E/A; the frame flush applies the pending E/A of the whole tree in preorder and clears the
+    /// flags; a group-ID CGACT flushes early; a FILE rebind keeps the pending values.
+    #[test]
+    fn ea_lifecycle_matches_0474_vectors() {
+        use crate::test_evidence::{get, int, nested_u8, rows};
+        use yu_rt::event::{ArgValue, Domain, VmEvent};
+        let evidence = rows(include_str!(
+            "../../../../reverse/evidence/ea_lifecycle_vectors.flat.tsv"
+        ));
+        let command = |name: &str, params: &[&str]| yu_format::yscm::Command {
+            name: name.into(),
+            argc: params.len() as u8,
+            args: params
+                .iter()
+                .map(|n| yu_format::yscm::Arg {
+                    name: (*n).into(),
+                    flag: u8::from(matches!(*n, "ID" | "ID2" | "FILE")),
+                    kind: 0,
+                })
+                .collect(),
+        };
+        let table = ParamTable::new(
+            YscmTable::from_format(yu_format::yscm::CommandTable {
+                version: 474,
+                commands: vec![
+                    command("CG", &["ID", "E", "A", "FILE", "X", "Y", "Z", "SX", "SY"]),
+                    command("CGACT", &["ID", "ID2", "SET", "RECTPAINT3"]),
+                ],
+                messages: Vec::new(),
+                key_table: Box::new([0; yu_format::yscm::KEY_TABLE_BYTES]),
+            })
+            .unwrap(),
+        );
+        let slot = |cmd: &str, n: &str| {
+            table
+                .params(cmd)
+                .unwrap()
+                .iter()
+                .position(|p| p.name == n)
+                .unwrap() as u8
+        };
+        let cgact = |state: &mut GfxState, args: &[(&str, Value)]| {
+            let args: Vec<ArgValue> = args
+                .iter()
+                .map(|(k, v)| ArgValue::new(slot("CGACT", k), v.clone()))
+                .collect();
+            state.consume_events(&[VmEvent::DomainCall {
+                frame: 1,
+                domain: Domain::Graphics,
+                name: "CGACT".into(),
+                args,
+                script: None,
+                pc: None,
+            }]);
+        };
+        let cg = |state: &mut GfxState, id: &[u8], params: &[(&str, EngineValue)]| {
+            state.apply_cg_resolved(
+                id,
+                None,
+                &params
+                    .iter()
+                    .map(|(k, v)| (std::rc::Rc::from(*k), v.clone(), false))
+                    .collect::<Vec<_>>(),
+            );
+        };
+        let intv = |v: i64| EngineValue::Int(v);
+        let id = |name: &str| LayerId::new(format!(":/W0/{name}").into_bytes());
+
+        // same_tick_repeated_e
+        let mut state = GfxState::new(table.clone(), GfxConfig::new(Viewport::new(16, 16)));
+        let a = add(&mut state, "A", 256, 0);
+        for _ in 0..2 {
+            cg(&mut state, b"A", &[("E", intv(0))]);
+        }
+        let layer = &state.nodes[&a].layer;
+        assert_eq!(
+            i64::from(layer.visible),
+            int(get(&evidence, "same_tick_repeated_e.live_e"))
+        );
+        assert_eq!(
+            i64::from(layer.pending_visible),
+            int(get(&evidence, "same_tick_repeated_e.pending_e"))
+        );
+        assert_eq!(
+            i64::from(layer.pending_visible_dirty),
+            int(get(&evidence, "same_tick_repeated_e.flag"))
+        );
+
+        // normal_cgact_no_flush
+        let mut state = GfxState::new(table.clone(), GfxConfig::new(Viewport::new(16, 16)));
+        let a = add(&mut state, "A", 256, 0);
+        cg(&mut state, b"A", &[("E", intv(0)), ("A", intv(128))]);
+        cgact(
+            &mut state,
+            &[
+                ("ID", Value::Str(b"A".to_vec())),
+                ("SET", Value::Int(1)),
+                ("RECTPAINT3", Value::Int(1)),
+            ],
+        );
+        let base = "normal_cgact_no_flush";
+        let layer = &state.nodes[&a].layer;
+        assert_eq!(
+            i64::from(layer.pending_visible),
+            int(get(&evidence, &format!("{base}.pending_e")))
+        );
+        assert_eq!(
+            i64::from(layer.pending_visible_dirty),
+            int(get(&evidence, &format!("{base}.pending_e_flag")))
+        );
+        assert_eq!(
+            i64::from(layer.pending_alpha),
+            int(get(&evidence, &format!("{base}.pending_a")))
+        );
+        assert_eq!(
+            i64::from(layer.pending_alpha_dirty),
+            int(get(&evidence, &format!("{base}.pending_a_flag")))
+        );
+        assert_eq!(
+            i64::from(layer.visible),
+            int(get(&evidence, &format!("{base}.live_e")))
+        );
+        assert_eq!(
+            i64::from(layer.alpha),
+            int(get(&evidence, &format!("{base}.live_a")))
+        );
+
+        // frame_flush_preorder and group_cgact_early_flush: A/ with children B and C.
+        let tree = |state: &mut GfxState| {
+            cg(
+                state,
+                b"A/",
+                &[
+                    ("X", intv(0)),
+                    ("Y", intv(0)),
+                    ("SX", intv(2)),
+                    ("SY", intv(2)),
+                ],
+            );
+            for name in ["B", "C"] {
+                let path = format!("A/{name}");
+                cg(
+                    state,
+                    path.as_bytes(),
+                    &[
+                        ("FILE", EngineValue::Str(b"img".to_vec())),
+                        ("X", intv(0)),
+                        ("Y", intv(0)),
+                    ],
+                );
+            }
+        };
+        let pending = |state: &mut GfxState, name: &str, e: Option<i64>, a: i64| {
+            let path = if name == "A" {
+                "A/".to_string()
+            } else {
+                format!("A/{name}")
+            };
+            let mut params = Vec::new();
+            if let Some(e) = e {
+                params.push(("E", intv(e)));
+            }
+            params.push(("A", intv(a)));
+            cg(state, path.as_bytes(), &params);
+        };
+        for (key, early) in [
+            ("frame_flush_preorder", false),
+            ("group_cgact_early_flush", true),
+        ] {
+            let mut state = GfxState::new(table.clone(), GfxConfig::new(Viewport::new(16, 16)));
+            tree(&mut state);
+            // The early-flush case starts with C's live E at 0 (the harness writes the field).
+            if early {
+                cg(&mut state, b"A/C", &[("E", intv(0))]);
+                state.flush_pending_ea();
+            }
+            pending(&mut state, "A", Some(0), 128);
+            pending(&mut state, "B", Some(0), 64);
+            pending(&mut state, "C", None, 32);
+            if early {
+                cgact(
+                    &mut state,
+                    &[
+                        ("ID", Value::Str(b"A/".to_vec())),
+                        ("RECTPAINT3", Value::Int(1)),
+                    ],
+                );
+            } else {
+                state.on_event(&VmEvent::FrameEnd { frame: 1 });
+            }
+            let order: Vec<String> = get(&evidence, &format!("{key}.order"))
+                .trim()
+                .trim_start_matches('[')
+                .trim_end_matches(']')
+                .split(',')
+                .map(|s| s.trim().trim_matches('"').to_string())
+                .collect();
+            // The group-ID CGACT flushes the tree and then the group once more after its own operation.
+            let expected_order: Vec<String> = if early {
+                vec!["A", "B", "C", "A"]
+            } else {
+                vec!["A", "B", "C"]
+            }
+            .into_iter()
+            .map(String::from)
+            .collect();
+            assert_eq!(order, expected_order, "{key}: preorder");
+            for (i, name) in ["A", "B", "C"].iter().enumerate() {
+                let layer_path = if *name == "A" {
+                    path::normalize(b"A/", None, true).path
+                } else {
+                    path::normalize(format!("A/{name}").as_bytes(), None, false).path
+                };
+                let layer = &state.nodes[&layer_path].layer;
+                let base = format!("{key}.live.{i}");
+                assert_eq!(
+                    i64::from(layer.visible),
+                    int(get(&evidence, &format!("{base}.live_e"))),
+                    "{key} {name} live E"
+                );
+                assert_eq!(
+                    i64::from(layer.alpha),
+                    int(get(&evidence, &format!("{base}.live_a"))),
+                    "{key} {name} live A"
+                );
+                assert_eq!(
+                    i64::from(layer.pending_visible_dirty),
+                    int(get(&evidence, &format!("{base}.pending_e_flag"))),
+                    "{key} {name} E flag"
+                );
+                assert_eq!(
+                    i64::from(layer.pending_alpha_dirty),
+                    int(get(&evidence, &format!("{base}.pending_a_flag"))),
+                    "{key} {name} A flag"
+                );
+            }
+        }
+        assert_eq!(
+            get(&evidence, "frame_flush_preorder.pending_flags_cleared"),
+            "true"
+        );
+
+        // file_rebind_keeps_pending
+        let mut state = GfxState::new(table.clone(), GfxConfig::new(Viewport::new(16, 16)));
+        let a = add(&mut state, "A", 256, 0);
+        cg(&mut state, b"A", &[("E", intv(0)), ("A", intv(128))]);
+        cg(
+            &mut state,
+            b"A",
+            &[("FILE", EngineValue::Str(b"x".to_vec()))],
+        );
+        let layer = &state.nodes[&a].layer;
+        assert_eq!(
+            i64::from(layer.pending_visible),
+            int(get(&evidence, "file_rebind_keeps_pending.pending_e"))
+        );
+        assert_eq!(
+            i64::from(layer.pending_alpha),
+            int(get(&evidence, "file_rebind_keeps_pending.pending_a"))
+        );
+        assert!(layer.pending_visible_dirty && layer.pending_alpha_dirty);
+        assert_eq!(
+            nested_u8(get(&evidence, "file_rebind_keeps_pending.new_pixels")),
+            vec![0x21; 16],
+            "the loader stub returns 0x21 pixels"
+        );
+        assert_eq!(get(&evidence, "cgend_release_path.buffer_kept"), "true");
+        assert_eq!(int(get(&evidence, "cgend_release_path.refcount")), 1);
+    }
+
+    /// `ea_sequence_vectors.json` (real CG / CGACT / CGINFO handlers and the frame flush): CGINFO
+    /// reads the live E/A while a normal CGACT leaves the pending values alone; relative `A+=30`
+    /// is based on the live alpha (two writes both give pending 230, CGINFO still 200, 230 after
+    /// the flush); COPY keeps the target's pending E and takes the source's live alpha; `A`/`Z`
+    /// writes on a missing layer create nothing and load nothing.
+    #[test]
+    fn ea_sequence_matches_0474_vectors() {
+        use crate::test_evidence::{get, int, nested_u8, rows};
+        let evidence = rows(include_str!(
+            "../../../../reverse/evidence/ea_sequence_vectors.flat.tsv"
+        ));
+        let command = |name: &str, params: &[&str]| yu_format::yscm::Command {
+            name: name.into(),
+            argc: params.len() as u8,
+            args: params
+                .iter()
+                .map(|n| yu_format::yscm::Arg {
+                    name: (*n).into(),
+                    flag: u8::from(matches!(*n, "ID" | "ID2" | "FILE")),
+                    kind: 0,
+                })
+                .collect(),
+        };
+        let table = ParamTable::new(
+            YscmTable::from_format(yu_format::yscm::CommandTable {
+                version: 474,
+                commands: vec![
+                    command("CG", &["ID", "E", "A", "FILE", "Z", "X", "Y"]),
+                    command("CGACT", &["ID", "ID2", "SET", "RECTPAINT3", "COPY"]),
+                    command("CGINFO", &["ID", "E", "A"]),
+                ],
+                messages: Vec::new(),
+                key_table: Box::new([0; yu_format::yscm::KEY_TABLE_BYTES]),
+            })
+            .unwrap(),
+        );
+        let slot = |cmd: &str, n: &str| {
+            table
+                .params(cmd)
+                .unwrap()
+                .iter()
+                .position(|p| p.name == n)
+                .unwrap() as u8
+        };
+        let cgact = |state: &mut GfxState, args: &[(&str, Value)]| {
+            let args: Vec<ArgValue> = args
+                .iter()
+                .map(|(k, v)| ArgValue::new(slot("CGACT", k), v.clone()))
+                .collect();
+            state.consume_events(&[VmEvent::DomainCall {
+                frame: 1,
+                domain: Domain::Graphics,
+                name: "CGACT".into(),
+                args,
+                script: None,
+                pc: None,
+            }]);
+        };
+        let cg = |state: &mut GfxState, id: &[u8], params: &[(&str, EngineValue, bool)]| {
+            state.apply_cg_resolved(
+                id,
+                None,
+                &params
+                    .iter()
+                    .map(|(k, v, o)| (std::rc::Rc::from(*k), v.clone(), *o))
+                    .collect::<Vec<_>>(),
+            );
+        };
+        let info = |state: &GfxState, id: &[u8], field: &str| -> i64 {
+            match state
+                .query_info(
+                    "CGINFO",
+                    &[
+                        ArgValue::new(slot("CGINFO", "ID"), Value::Str(id.to_vec())),
+                        ArgValue::new(slot("CGINFO", field), Value::Int(1)),
+                    ],
+                )
+                .unwrap()
+            {
+                Value::Int(v) => v,
+                other => panic!("{other:?}"),
+            }
+        };
+        let intv = |v: i64| EngineValue::Int(v);
+
+        // cg_cginfo_cgact_flush
+        let mut state = GfxState::new(table.clone(), GfxConfig::new(Viewport::new(16, 16)));
+        let a = add(&mut state, "A", 256, 0);
+        cg(
+            &mut state,
+            b"A",
+            &[("E", intv(0), false), ("A", intv(128), false)],
+        );
+        cgact(
+            &mut state,
+            &[
+                ("ID", Value::Str(b"A".to_vec())),
+                ("SET", Value::Int(0x8080)),
+                ("RECTPAINT3", Value::Int(1)),
+            ],
+        );
+        let base = "cg_cginfo_cgact_flush";
+        assert_eq!(
+            info(&state, b"A", "E"),
+            int(get(&evidence, &format!("{base}.before_flush.live_e")))
+        );
+        assert_eq!(
+            info(&state, b"A", "A"),
+            int(get(&evidence, &format!("{base}.before_flush.live_a")))
+        );
+        {
+            let layer = &state.nodes[&a].layer;
+            assert_eq!(
+                i64::from(layer.pending_visible),
+                int(get(&evidence, &format!("{base}.pending.pending_e")))
+            );
+            assert_eq!(
+                i64::from(layer.pending_visible_dirty),
+                int(get(&evidence, &format!("{base}.pending.pending_e_flag")))
+            );
+            assert_eq!(
+                i64::from(layer.pending_alpha),
+                int(get(&evidence, &format!("{base}.pending.pending_a")))
+            );
+            assert_eq!(
+                i64::from(layer.pending_alpha_dirty),
+                int(get(&evidence, &format!("{base}.pending.pending_a_flag")))
+            );
+        }
+        state.on_event(&VmEvent::FrameEnd { frame: 1 });
+        assert_eq!(
+            info(&state, b"A", "E"),
+            int(get(&evidence, &format!("{base}.after_flush.live_e")))
+        );
+        assert_eq!(
+            info(&state, b"A", "A"),
+            int(get(&evidence, &format!("{base}.after_flush.live_a")))
+        );
+        assert_eq!(
+            get(&evidence, &format!("{base}.flush_order")).trim(),
+            "[\"A\"]"
+        );
+
+        // relative_alpha_uses_live
+        let mut state = GfxState::new(table.clone(), GfxConfig::new(Viewport::new(16, 16)));
+        let a = add(&mut state, "A", 200, 0);
+        for _ in 0..2 {
+            cg(&mut state, b"A", &[("A", intv(30), true)]);
+        }
+        let base = "relative_alpha_uses_live";
+        let layer = &state.nodes[&a].layer;
+        assert_eq!(
+            i64::from(layer.pending_alpha),
+            int(get(
+                &evidence,
+                &format!("{base}.after_two_writes.pending_a")
+            ))
+        );
+        assert_eq!(
+            i64::from(layer.pending_alpha_dirty),
+            int(get(
+                &evidence,
+                &format!("{base}.after_two_writes.pending_a_flag")
+            ))
+        );
+        assert_eq!(
+            i64::from(layer.alpha),
+            int(get(&evidence, &format!("{base}.after_two_writes.live_a")))
+        );
+        assert_eq!(
+            info(&state, b"A", "A"),
+            int(get(&evidence, &format!("{base}.cginfo_before_flush")))
+        );
+        state.on_event(&VmEvent::FrameEnd { frame: 1 });
+        assert_eq!(
+            info(&state, b"A", "A"),
+            int(get(&evidence, &format!("{base}.after_flush.live_a")))
+        );
+        assert_eq!(
+            int(get(&evidence, &format!("{base}.after_flush.live_a"))),
+            230
+        );
+
+        // copy_keeps_target_pending_e
+        let mut state = GfxState::new(table.clone(), GfxConfig::new(Viewport::new(16, 16)));
+        let a = add(&mut state, "A", 200, 0);
+        let b = add(&mut state, "B", 256, 1);
+        cg(&mut state, b"B", &[("E", intv(0), false)]);
+        cgact(
+            &mut state,
+            &[
+                ("ID", Value::Str(b"A".to_vec())),
+                ("ID2", Value::Str(b"B".to_vec())),
+                ("COPY", Value::Int(1)),
+            ],
+        );
+        let base = "copy_keeps_target_pending_e";
+        let layer = &state.nodes[&b].layer;
+        assert_eq!(
+            i64::from(layer.pending_visible),
+            int(get(&evidence, &format!("{base}.B.pending_e")))
+        );
+        assert_eq!(
+            i64::from(layer.pending_visible_dirty),
+            int(get(&evidence, &format!("{base}.B.pending_e_flag")))
+        );
+        assert_eq!(
+            info(&state, b"B", "E"),
+            nested_u8(get(&evidence, &format!("{base}.info_B")))[0] as i64
+        );
+        assert_eq!(
+            info(&state, b"B", "A"),
+            nested_u8(get(&evidence, &format!("{base}.info_B")))[1] as i64
+        );
+        assert_eq!(
+            nested_u8(get(&evidence, &format!("{base}.B_pixels"))),
+            nested_u8(get(&evidence, &format!("{base}.A_pixels"))),
+            "the pixels come from the source"
+        );
+        assert_eq!(
+            nested_u8(get(&evidence, &format!("{base}.A_pixels"))),
+            [[1u8, 2, 3, 4]; 4].concat()
+        );
+
+        // cg_missing_layer_no_creation
+        for i in 0.. {
+            let base = format!("cg_missing_layer_no_creation.cases.{i}");
+            if !evidence.iter().any(|(p, _)| p == &format!("{base}.return")) {
+                break;
+            }
+            assert_eq!(int(get(&evidence, &format!("{base}.return"))), 0);
+            assert_eq!(
+                int(get(&evidence, &format!("{base}.loads"))),
+                0,
+                "no loader call"
+            );
+            let args = nested_u8(get(&evidence, &format!("{base}.args")));
+            let mut params: Vec<(&str, EngineValue, bool)> = Vec::new();
+            for &kw in &args[1..] {
+                // kw 2 = A, kw 5 = Z
+                params.push((if kw == 2 { "A" } else { "Z" }, intv(0), false));
+            }
+            let mut state = GfxState::new(table.clone(), GfxConfig::new(Viewport::new(16, 16)));
+            let before = state.nodes.len();
+            cg(&mut state, b"X", &params);
+            assert_eq!(
+                state.nodes.len(),
+                before,
+                "{base}: A and Z do not create a node"
+            );
+            assert!(
+                state.preload_pending.is_empty(),
+                "{base}: nothing is loaded"
+            );
+        }
+        assert_eq!(int(get(&evidence, "cgend_id_release_path.return")), 0);
+        assert_eq!(
+            int(get(&evidence, "cgend_id_release_path.refcount_after")),
+            0
+        );
+    }
+
+    /// `cgact_command_vectors.json` (real CGACT handler): coordinates without an operation
+    /// only look the layer up; with an operation they stay raw (a reversed region then writes
+    /// nothing and leaves the transparency flag alone); only the highest-priority operation
+    /// runs — `SIZE` beats `MEIDO` and `RECTPAINT3`, `MEIDO` beats `RECTPAINT3` — and a reversed
+    /// `RECTPAINT3` writes nothing but sets the flag.
+    #[test]
+    fn cgact_command_vectors_match_0474_handler() {
+        use crate::test_evidence::{get, int, nested_u8, rows};
+        use yu_rt::event::{ArgValue, Domain, VmEvent};
+        let evidence = rows(include_str!(
+            "../../../../reverse/evidence/cgact_command_vectors.flat.tsv"
+        ));
+        let params = [
+            "ID",
+            "ID2",
+            "SET",
+            "X",
+            "Y",
+            "X2",
+            "Y2",
+            "SX",
+            "SY",
+            "SIZE",
+            "MEIDO",
+            "RECTPAINT3",
+            "MERGE2",
+            "COPY2",
+        ];
+        let table = ParamTable::new(
+            YscmTable::from_format(yu_format::yscm::CommandTable {
+                version: 474,
+                commands: vec![yu_format::yscm::Command {
+                    name: "CGACT".into(),
+                    argc: params.len() as u8,
+                    args: params
+                        .iter()
+                        .map(|n| yu_format::yscm::Arg {
+                            name: (*n).into(),
+                            flag: u8::from(matches!(*n, "ID" | "ID2")),
+                            kind: 0,
+                        })
+                        .collect(),
+                }],
+                messages: Vec::new(),
+                key_table: Box::new([0; yu_format::yscm::KEY_TABLE_BYTES]),
+            })
+            .unwrap(),
+        );
+        let slot = |n: &str| {
+            table
+                .params("CGACT")
+                .unwrap()
+                .iter()
+                .position(|p| p.name == n)
+                .unwrap() as u8
+        };
+        let act = |state: &mut GfxState, args: &[(&str, Value)]| {
+            let args: Vec<ArgValue> = args
+                .iter()
+                .map(|(k, v)| ArgValue::new(slot(k), v.clone()))
+                .collect();
+            state.consume_events(&[VmEvent::DomainCall {
+                frame: 1,
+                domain: Domain::Graphics,
+                name: "CGACT".into(),
+                args,
+                script: None,
+                pc: None,
+            }]);
+        };
+        let fill = nested_u8(get(&evidence, "rectpaint3_reversed_region.pixels"))[..4]
+            .try_into()
+            .unwrap();
+        let fresh = || {
+            let mut state = GfxState::new(table.clone(), GfxConfig::new(Viewport::new(16, 16)));
+            let a = add(&mut state, "A", 256, 0);
+            let b = add(&mut state, "B", 256, 1);
+            for id in [&a, &b] {
+                let l = Arc::make_mut(&mut state.nodes.get_mut(id).expect("layer").layer);
+                l.fill = Some(fill);
+                l.kind = LayerKind::Image {
+                    size: Some(SizeU32 {
+                        width: 2,
+                        height: 2,
+                    }),
+                };
+            }
+            (state, a, b)
+        };
+        let lookups = |path: &str| -> Vec<String> {
+            get(&evidence, path)
+                .trim()
+                .trim_start_matches('[')
+                .trim_end_matches(']')
+                .split(',')
+                .map(|s| s.trim().trim_matches('"').to_string())
+                .collect()
+        };
+        let raw = [-5i64, 99, -7, 88];
+
+        // clamp_without_operation: ID(A) X Y X2 Y2 — only a lookup, nothing else.
+        let (mut state, a, _) = fresh();
+        act(
+            &mut state,
+            &[
+                ("ID", Value::Str(b"A".to_vec())),
+                ("X", Value::Int(raw[0])),
+                ("Y", Value::Int(raw[1])),
+                ("X2", Value::Int(raw[2])),
+                ("Y2", Value::Int(raw[3])),
+            ],
+        );
+        assert_eq!(lookups("clamp_without_operation.lookups"), vec!["A"]);
+        assert!(state.image_log.is_empty());
+        assert!(
+            state
+                .diagnostics()
+                .iter()
+                .all(|d| d.severity != "Unimplemented"),
+            "a no-op, not an unsupported command: {:?}",
+            state.diagnostics()
+        );
+
+        // raw_reversed_region_with_operation: the coordinates stay raw and MERGE2 writes nothing.
+        let (mut state, a, b) = fresh();
+        act(
+            &mut state,
+            &[
+                ("ID", Value::Str(b"A".to_vec())),
+                ("ID2", Value::Str(b"B".to_vec())),
+                ("X", Value::Int(raw[0])),
+                ("Y", Value::Int(raw[1])),
+                ("X2", Value::Int(raw[2])),
+                ("Y2", Value::Int(raw[3])),
+                ("MERGE2", Value::Int(1)),
+            ],
+        );
+        let snapshots: Vec<Vec<i64>> = get(
+            &evidence,
+            "raw_reversed_region_with_operation.coordinate_snapshots",
+        )
+        .trim()
+        .trim_start_matches('[')
+        .trim_end_matches(']')
+        .split("],[")
+        .map(|group| {
+            group
+                .split(',')
+                .map(|v| v.parse().expect("coordinate"))
+                .collect()
+        })
+        .collect();
+        assert_eq!(
+            snapshots.last().unwrap(),
+            &raw.to_vec(),
+            "the coordinates stay raw"
+        );
+        assert_eq!(
+            int(get(&evidence, "raw_reversed_region_with_operation.flag7e")),
+            0
+        );
+        assert!(!state.nodes[&a].layer.alpha_aware, "the flag stays clear");
+        let _ = b;
+
+        // size_is_terminal: SET + SIZE SX=4 SY=4 + MEIDO + RECTPAINT3 run SIZE only.
+        let (mut state, a, _) = fresh();
+        act(
+            &mut state,
+            &[
+                ("ID", Value::Str(b"A".to_vec())),
+                ("SET", Value::Int(0x00808080)),
+                ("SIZE", Value::Int(1)),
+                ("SX", Value::Int(4)),
+                ("SY", Value::Int(4)),
+                ("MEIDO", Value::Int(1)),
+                ("RECTPAINT3", Value::Int(1)),
+            ],
+        );
+        assert_eq!(lookups("size_is_terminal.lookups"), vec!["A"]);
+        // The SIZE runs on the layer surface in place; nothing else leaves a trace.
+        assert!(
+            state.image_log.is_empty(),
+            "no deferred operation: {:?}",
+            state
+                .image_log
+                .iter()
+                .map(|op| op.action.name())
+                .collect::<Vec<_>>()
+        );
+        assert_eq!(
+            state.nodes[&a].layer.image_size(),
+            Some(SizeU32 {
+                width: 4,
+                height: 4
+            }),
+            "SIZE SX=4 SY=4"
+        );
+        assert!(
+            !state.nodes[&a].layer.alpha_aware,
+            "RECTPAINT3 never ran, so no flag"
+        );
+
+        // meido_is_terminal_over_rectpaint: SET + MEIDO + RECTPAINT3 run MEIDO only.
+        let (mut state, a, _) = fresh();
+        act(
+            &mut state,
+            &[
+                ("ID", Value::Str(b"A".to_vec())),
+                ("SET", Value::Int(0x00808080)),
+                ("MEIDO", Value::Int(1)),
+                ("RECTPAINT3", Value::Int(1)),
+            ],
+        );
+        let ops: Vec<&str> = state.image_log.iter().map(|op| op.action.name()).collect();
+        assert_eq!(ops, vec!["meido"], "only the MEIDO dispatcher");
+        assert_eq!(
+            state.nodes[&a].layer.image_size(),
+            Some(SizeU32 {
+                width: 2,
+                height: 2
+            })
+        );
+        assert!(
+            !state.nodes[&a].layer.alpha_aware,
+            "RECTPAINT3 never ran, so no flag"
+        );
+
+        // rectpaint3_reversed_region: pixels unchanged, flag set.
+        let (mut state, a, _) = fresh();
+        act(
+            &mut state,
+            &[
+                ("ID", Value::Str(b"A".to_vec())),
+                ("SET", Value::Int(0x00010203)),
+                ("X", Value::Int(1)),
+                ("Y", Value::Int(1)),
+                ("X2", Value::Int(0)),
+                ("Y2", Value::Int(0)),
+                ("RECTPAINT3", Value::Int(1)),
+            ],
+        );
+        assert_eq!(int(get(&evidence, "rectpaint3_reversed_region.flag7e")), 1);
+        assert!(
+            state.nodes[&a].layer.alpha_aware,
+            "the flag follows the command"
+        );
         assert!(state.diagnostics().is_empty(), "{:?}", state.diagnostics());
     }
 }

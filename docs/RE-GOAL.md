@@ -32,6 +32,8 @@
 
 **进度（2026-12-15，证据消费者批次 3）**：链接检查 44 → 26 个 stem 已被 Rust 读取。新接入：`merge_copy_vectors`（MERGE2 从 (X,Y) 到右/下边缘的区域、源 alpha 128 走双 alpha 内核、COPY2 冻结）、`merge_overflow_vectors`（0x402514 标量 alpha、0x402340 直调探针——端口在 S=256 时走 0x402444 而非双 alpha 内核，与分发一致；S>256 行为解码器禁止的输入，端口保持 clamp）、`render_boundary_vectors`（RESIZE 增量、SIZE2 退化尺寸、RECTPAINT 裁剪/反向区域、2×3 旋转、COPY2 区域窗口）。手抄的 merge dispatch 用例（yu-gfx `reverse_engineered_kernel_vectors`、yu-engine 矩阵模型 `reverse_engineered_merge_vectors`/`direct_dual_alpha_probe…`）改为按 (kernel, dst, src, D, S) 查 `merge_golden_full.tsv`。修正端口偏差：RECTPAINT 反向区域此前被预检判为 unsupported 而跳过整条命令（引擎不报错、不写像素、RECTPAINT2/3 仍置标志）；"整层覆盖"此前只认坐标缺省，显式 (0,0)-(w-1,h-1) 现同样视为整层（RECTPAINT2 alpha 255 清标志）。记录的偏差：反向 COPY2 区域引擎存回绕尺寸 `0xfffffffe`，端口取 1×1 角像素。
 
+**进度（2026-12-15，证据消费者批次 4）**：链接检查 44 → 31 个 stem 已被 Rust 读取。新接入：`ea_lifecycle_vectors`（同 tick 重复 E、普通 CGACT 不刷新、帧刷新前序、组 ID CGACT 提前刷新 A,B,C,A、FILE 重绑保留 pending）、`ea_sequence_vectors`（CGINFO 读 live、相对 A 基于 live、COPY 保留目标 pending E、A/Z 写缺失层不建节点；`cg_alpha_operator_matrix`）、`cgact_command_vectors`（无操作坐标仅查层——端口此前报 unsupported，改为 verbose 空操作；带操作时坐标保持原值；SIZE/MEIDO 终结优先级；反向 RECTPAINT3 置标志）、`cgact_matrix_vectors`（RESIZE 5 例、SIZE2（分发器在 `0x5b34ec==0` 时走直连内核＝Legacy profile）、3×3@90°、MEIDO/SAIDO/AKARUSA/REVERSE、TRANSITION 63/127/200 与 ID→ID2→ID3）、`bno_command_vectors`（TEXT 单元格像素规则、9 次描边 blit 顺序——端口 `composite_offsets` 已改为 x=+1,0,−1 / y=−1,0,+1）。修正：X/Y 为 int64 字段（撤回上一批的 int32 回绕；harness 只读低 32 位）。新残留 §15 #12 `*=`/`/=` 复合运算（`ArgValue` 无算子字段，被用户 WIP 字面量冻结，现报未实现并跳过）、#13 文字单元越界整格拒绝（端口逐像素裁剪）。
+
 ### Ⅱ · 游戏版二进制全量执行（预计 3–4 轮）
 
 范围：用 `map_sdk_to_game.py` + `uc_cgact_game.py` 的模式，把所有命令级套件搬到 `euphoriaHD.exe` 上重跑。

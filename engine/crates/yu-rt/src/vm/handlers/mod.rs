@@ -373,6 +373,18 @@ impl Vm {
             }
             if let Ok(v) = self.eval_window(st, w) {
                 let comp = w.rec.slot >> 8;
+                // `0x426f14` applies `= += -= *= /=` (op 3 `__allmul`, op 4 `__alldiv`, `/= 0`
+                // keeps the value) to the live property. `ArgValue` carries only the increment
+                // flag, so `+=`/`-=` compose here; `*=`/`/=` need the live value at apply time and
+                // are reported instead of being applied as an increment (RE-EUPHORIA.md §15).
+                if matches!(comp, 3 | 4) {
+                    self.report_unimplemented_variant(
+                        &cmd.name,
+                        "compound",
+                        "compound *= /= on a command argument needs the live property                          (0x426f14); the argument is skipped",
+                    );
+                    continue;
+                }
                 let (value, offset) = compose_window_arg(comp, v);
                 let mut arg = ArgValue::new(w.rec.kind, value);
                 arg.offset = offset;

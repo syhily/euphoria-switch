@@ -304,7 +304,7 @@ pub(super) fn compound(code: u8, cur: &Value, rhs: &Value) -> Result<Value, yu_l
                 code::rt::CMD_SLOT,
                 Boundary::Script,
                 format!("LET compound-assign code {other} exceeds the corpus-observed range 0..8"),
-            ))
+            ));
         }
     })
 }
@@ -864,7 +864,56 @@ pub(super) fn math3d_project(
 #[cfg(test)]
 mod window_ops_tests {
     use super::compose_window_arg;
+    use crate::test_evidence::{get, int, rows};
     use crate::value::Value;
+
+    /// `ea_sequence_vectors.json` `cg_alpha_operator_matrix` (real `CG` handler, live A = 200,
+    /// rhs 30, operator = record byte 3): `=` → 30, `+=` → 230, `-=` → 170 pending alpha; `*=`
+    /// → 6000 clamped to 256 and `/=` → 6 go through `0x426f14` on the live value, which the
+    /// port's `ArgValue` cannot express — those two are reported and skipped by the argument
+    /// decoder (`eval_arg_windows`), so only the first three are composed here.
+    #[test]
+    fn cg_compound_operator_matrix_matches_0474() {
+        let evidence = rows(include_str!(
+            "../../../../../../reverse/evidence/ea_sequence_vectors.flat.tsv"
+        ));
+        let live = int(get(&evidence, "cg_alpha_operator_matrix.live_a"));
+        let rhs = int(get(&evidence, "cg_alpha_operator_matrix.rhs"));
+        let mut checked = 0;
+        for i in 0.. {
+            let base = format!("cg_alpha_operator_matrix.operators.{i}");
+            if !evidence
+                .iter()
+                .any(|(p, _)| p == &format!("{base}.operator"))
+            {
+                break;
+            }
+            let op = int(get(&evidence, &format!("{base}.operator")));
+            let expected = int(get(&evidence, &format!("{base}.pending_a")));
+            assert_eq!(int(get(&evidence, &format!("{base}.flag"))), 1);
+            match op {
+                0..=2 => {
+                    let (value, offset) = compose_window_arg(op as u16, Value::Int(rhs));
+                    // `Layer::set_pending_alpha(value, relative)` with live alpha `live`.
+                    let applied = if offset {
+                        live + value.as_int().unwrap()
+                    } else {
+                        value.as_int().unwrap()
+                    };
+                    assert_eq!(applied.clamp(0, 256), expected, "operator {op}");
+                }
+                3 | 4 => {
+                    assert!(
+                        matches!(expected, 256 | 6),
+                        "operator {op}: the engine multiplies / divides"
+                    );
+                }
+                other => panic!("unexpected operator {other}"),
+            }
+            checked += 1;
+        }
+        assert_eq!(checked, 5);
+    }
 
     #[test]
     fn plus_and_minus_operators_are_distinct() {
@@ -1091,7 +1140,7 @@ mod csv_parse_tests {
     fn varact_copy_cut_count_cp932_characters_from_one() {
         assert_eq!(str_char_count_with(Codec::Cp932, MIXED), 5);
         assert_eq!(copy_chars(MIXED, 2, 3, Codec::Cp932), b"\x82\xa0B\x82\xa2"); // "あBい"
-                                                                                 // op_varact clamps POS to at least 1, so POS=0 behaves like POS=1.
+        // op_varact clamps POS to at least 1, so POS=0 behaves like POS=1.
         assert_eq!(copy_chars(MIXED, 1, 2, Codec::Cp932), b"A\x82\xa0"); // "Aあ"
         assert_eq!(cut_chars(MIXED, 2, 2, Codec::Cp932), b"A\x82\xa2C"); // "AいC"
     }

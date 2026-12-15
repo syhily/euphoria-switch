@@ -246,10 +246,13 @@ impl TextDraw {
             return (out, 1);
         }
         if self.set < 11 {
+            // The blit order of `0x405544` (`bno_command_vectors.json` `outline.coordinates`):
+            // x runs +d, 0, −d and y runs −d, 0, +d inside it, so the fill cell is the fifth
+            // pass and the four passes after it are (0,+d), (−d,−d), (−d,0), (−d,+d).
             let step = self.set.max(1) as i32;
             let mut n = 0;
-            for dy in [-step, 0, step] {
-                for dx in [-step, 0, step] {
+            for dx in [step, 0, -step] {
+                for dy in [-step, 0, step] {
                     out[n] = (dx, dy);
                     n += 1;
                 }
@@ -334,6 +337,55 @@ mod tests {
             size_y: 12,
             ..TextStyle::default()
         }
+    }
+
+    /// `reverse/evidence/bno_command_vectors.json` `outline` (real `CGACT[TEXT]` with SET=1 on an
+    /// 8×8 cell): nine blits in the recorded order, the fill cell fifth.
+    #[test]
+    fn outline_pass_order_matches_the_0474_blits() {
+        use crate::test_evidence::{get, int, rows};
+        let evidence = rows(include_str!(
+            "../../../../reverse/evidence/bno_command_vectors.flat.tsv"
+        ));
+        let recorded: Vec<(i32, i32)> = get(&evidence, "outline.coordinates")
+            .trim()
+            .trim_start_matches('[')
+            .trim_end_matches(']')
+            .split("],[")
+            .map(|pair| {
+                let (x, y) = pair.split_once(',').expect("pair");
+                (
+                    x.trim().parse::<u32>().unwrap() as i32,
+                    y.trim().parse::<u32>().unwrap() as i32,
+                )
+            })
+            .collect();
+        let mut d = TextDraw {
+            target: LayerId::new(b"T".to_vec()),
+            bytes: vec![b'A'],
+            codec: yu_format::Codec::Cp932,
+            x: 0,
+            y: 0,
+            style: style(),
+            set: 1,
+            bno: None,
+            image: None,
+        };
+        let (off, n) = d.composite_offsets();
+        assert_eq!(n, 9);
+        assert_eq!(
+            &off[..9],
+            &recorded[..],
+            "x runs +1, 0, -1; y runs -1, 0, +1 inside it"
+        );
+        assert_eq!(int(get(&evidence, "outline.blit_calls")), 9);
+        assert_eq!(int(get(&evidence, "outline.changed_count")), 64);
+        assert_eq!(
+            get(&evidence, "default_drawmode0_full_cell.default_address").trim_matches('"'),
+            "0x45c1cb"
+        );
+        assert_eq!(int(get(&evidence, "two_glyph_advance.advance")), 8);
+        assert_eq!(int(get(&evidence, "two_glyph_advance.blit_calls")), 2);
     }
 
     #[test]

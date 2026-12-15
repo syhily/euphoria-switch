@@ -204,8 +204,8 @@ window has no `CAPTION`). Every other kind is read from the `0x56d7bc` jump tabl
 The port does not enforce these ranges: a value outside its kind never occurs in correct play (the
 original would stop with an engine error), so the port keeps executing the command. It does apply
 the conversion: `yu-gfx::int_arg`, the fast `CG` path, the general `apply_layer_params` path (every
-numeric keyword goes through `kw_int`; `X`/`Y` then keep the low 32 bits like `img+0x60/0x68`) and
-every script-visible float-to-int conversion in `yu-rt` use the x87 rule
+numeric keyword goes through `kw_int`) and every script-visible float-to-int conversion in `yu-rt`
+use the x87 rule
 (`float_typed_integer_keywords_truncate_toward_zero` replays `cg.float_args` through both paths).
 
 ## 5. Main loop, WAIT and the text engine [S, U]
@@ -432,7 +432,12 @@ decoded-integer `A=value` is type word `0x0000` and `A+=n` is `0x0100`. Earlier 
   `+0x68`) updated through `0x426f14(old, value, op)`: op 0 assigns, 1 adds, 2 subtracts, 3 is
   `__allmul`, 4 is `__alldiv` with **`/= 0` leaving the property unchanged**; the value is the
   already-converted int64 of §4.1. `Z`/`SX`/`SY`/`E`/`A`/`T`/`TA`/`MODE` additionally pass the
-  decoder range kinds 2/20/20/3/12/12/12/11 before the handler runs (§4.1).
+  decoder range kinds 2/20/20/3/12/12/12/11 before the handler runs (§4.1). The same `0x426f14`
+  operator applies to the pending alpha (`ea_sequence_vectors.json` `cg_alpha_operator_matrix`, live
+  A = 200, rhs 30): `=` → 30, `+=` → 230, `-=` → 170, `*=` → 6000 clamped to 256, `/=` → 6.
+  **Port gap:** `ArgValue` carries only an increment flag, so `+=`/`-=` are composed in the
+  decoder (`compose_window_arg`); a `*=`/`/=` on a command argument is reported as unimplemented and
+  skipped instead of being applied as an increment (§15).
 
 ### 7.1a E/A pending-to-live state machine [S]
 
@@ -644,6 +649,10 @@ Wrapper-layer findings that the kernel vectors cannot show:
 - `SIZE` (kw 20) and `SIZE4` (kw 23) update the target dimensions and allocation, but their setup
   returns before the row worker when `0x5966f4 == 0`; the new buffer keeps its `0xCC` prefill. Worker
   execution itself is covered by the direct-entry vectors (default-path and kernel suites).
+- `CGACT` with coordinates but no operation is a no-op: the handler looks ID up, clamps the
+  coordinates to the layer internally and returns 0 (`cgact_command_vectors.json`
+  `clamp_without_operation`); with an operation present the coordinates stay raw
+  (`raw_reversed_region_with_operation`). The port reports it as a verbose no-op.
 - `MERGE` / `MERGE2` treat ID as source and ID2 as target, blend only `(X,Y)` through the target's
   right/bottom edges, and ignore X2/Y2. Transparent source pixels leave the target unchanged; with
   target alpha 128 and source alpha 128 the first pixel is `(149,86,56,192)`.
@@ -1327,8 +1336,12 @@ non-reachability cannot be claimed without a full official trace.
 - **Coordinates and bounds [U]:** TEXT is outside the 12-keyword raw-region set, so X=-1 clamps to 0.
   An 8×8 cell at X=1 on an 8×8 destination is rejected as a whole; there is no partial right-edge write.
   Two one-byte glyphs at requested width 16 produced advances of 8, placing their ink at x=0 and x=8.
-  SET=1 selects nine passes (eight directional outline passes plus fill); the observed order and boundary
-  results are in `reverse/evidence/bno_command_vectors.json`.
+  SET=1 selects nine passes (eight directional outline passes plus fill); the blit order is
+  x = +1, 0, −1 with y = −1, 0, +1 inside it, so the fill cell is the fifth pass and the four passes
+  after it are (0,+1), (−1,−1), (−1,0), (−1,+1) (`bno_command_vectors.json` `outline.coordinates`;
+  the port's `TextDraw::composite_offsets` follows it). **Port gap:** the engine rejects a cell that
+  does not fit the layer as a whole (`0x405d88`: `x + size − 1 > w − 1` → no write); the port clips
+  glyphs per pixel (§15).
 
 - `TEXT` (kw 57): per-character loop at `0x428990` calling `0x405544` → `0x43d4c8` (GDI `TextOutA`
   into a per-font 1-bpp `size×size` DIB section, ink bounding box measured) → `0x405d88`/`0x4078f0`
@@ -2167,8 +2180,10 @@ All graphics conclusions now have a verified game-build counterpart:
 | 7 | COPY attributes / COLOR | `COPY` (op 6) copies image + live E/A, x/y, second alpha, pending A, flags and both file names; clears `+0x9c`; does **not** copy pending E or the GPU texture. `CGINFO[COLOR]` returns `B \| G<<8 \| R<<16` from `img->0x90`, −1 out of bounds. | COPY attribute timing and COLOR packing/−1 are implemented. | Consistent; Euphoria uses neither COPY nor RID. |
 | 9 | LET compound operators | Op table `0x7e09f8` / `0x7e0a1c`: `= += -= *= /= %= &= \|= ^=`; `x /= 0` and `x %= 0` leave the variable untouched; an INT target meets the truncated int64 RHS; a FLT target does IEEE-double `= += -= *= /=` (process control word 0x027F, §15.6) and int64 `%= &= \|= ^=` on both operands truncated; `0.1 %= 0.2` raises #DE in the engine. | `compound` / `compound_div_rem` / `compound_bitwise` and `int_compound_op`, unit-tested against `p0_flow_let_ops_vectors.json` (`let_compound_ops_match_the_0474_operator_table`); the port keeps the value on the #DE input | **Fixed** (was `0` on divide by zero and float `fmod`; FLT `&= \|= ^=` were `Unimplemented`). |
 | 10 | Keyword range kinds (§4.1) | Decoder rejects out-of-range integer keywords with `0x18a88/0x18a92/0x18a9c/0x18aa6` before the handler runs. | Not enforced (no correct-play effect); documented | Documented. |
-| 11 | Float-typed integer keywords | x87 truncation toward zero, `i64::MIN` when not representable (`0x41d8c0`, §15.3a); `CG X/Y` then keep the low 32 bits (`2500000000.0` → −1794967296). | `trunc_f64_to_i64` at every conversion (`yu-rt` evaluator, store, typed params, MATH3D; `yu-gfx::int_arg`, fast `CG` and the general `apply_layer_params` path through `kw_int`, with the int32 wrap on `X`/`Y`) | **Fixed** (`yu-gfx` dropped non-integral floats; `Z` rounded; the general path kept fractional `X`/`Y` and rejected fractional `A`/`T`; both paths replay `cg.float_args`). |
+| 11 | Float-typed integer keywords | x87 truncation toward zero, `i64::MIN` when not representable (`0x41d8c0`, §15.3a); `CG X/Y` are int64 fields (`img+0x60/0x68`, the harness reads the low dword, so `2500000000.0` shows as −1794967296). | `trunc_f64_to_i64` at every conversion (`yu-rt` evaluator, store, typed params, MATH3D; `yu-gfx::int_arg`, fast `CG` and the general `apply_layer_params` path through `kw_int`) | **Fixed** (`yu-gfx` dropped non-integral floats; `Z` rounded; the general path kept fractional `X`/`Y` and rejected fractional `A`/`T`; both paths replay `cg.float_args`). |
 | 8 | MODE 0–18 | CPU scene compositor (`0x421911`) blends every mode linearly in `eff_alpha = tex_a * layer_a` (`lerp(dst, blend(dst, src), eff_alpha)`, `p1_math3d_and_blends_vectors.json`). Unused `DXDRAW` (`0x40d040`) maps 0/1/2/3/5/6/7/9 to D3D9 fixed-function blend states and 4/8/10–18 to pixel shaders [?]. | `yu-gfx::surface::blend_pixel`, `quad.wgsl`, `pipelines.rs`, and `soft/render.rs` use linear `eff_alpha` (`SRC_MODE=1` for Screen/Exclusion/Lighten/Subtract, `SRC_MODE=2` for Multiply/Darken), matching `0x421911` to ±1 LSB. | Consistent with `0x421911`. Euphoria literal sites use MODE=0 and MODE=5 (`es_opsnow.yst`), plus dynamic table reads in `es_button`/`es_sprite`. |
+| 12 | Compound `*=` / `/=` on command arguments | `0x426f14` applies `= += -= *= /=` (`__allmul` / `__alldiv`, `/= 0` keeps the value) to the live property (`ea_sequence_vectors.json` `cg_alpha_operator_matrix`). | `ArgValue` has only the increment flag (frozen by the user's in-progress `vm/plan.rs` / `vm.rs` literals): `+=`/`-=` are composed in the decoder; `*=`/`/=` are reported as unimplemented and skipped rather than applied as an increment (`eval_arg_windows`). | **Open** (needs a `compound` field on `ArgValue` once the AOT WIP lands; `cg_compound_operator_matrix_matches_0474` pins the three expressible operators). |
+| 13 | Text cell that does not fit | `0x405d88` rejects a glyph cell whose `x + size − 1 > w − 1` (or y) as a whole — no partial right/bottom write (`bno_command_vectors.json` `right_edge_rejects_whole_cell`); X < 0 is clamped to 0 by the command. | `ImageGlyph::paint` / `GlyphImage::draw_onto` clip per pixel, so an overhanging glyph is drawn partially. | **Open** (visual only when a glyph overhangs its text layer; the outline blit order itself now matches). |
 
 ### 15.3 Expression evaluator and remaining kernels
 
