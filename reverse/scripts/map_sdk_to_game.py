@@ -38,6 +38,8 @@ SDK_FUNCTIONS = [
     0x4599F8,  # D3D presenter sampler/state programming (sampler suite)
     0x445B34,  # SAVE slot serializer (thumbnail branch)
     0x45C7D4,  # image constructor (transition-mask suite)
+    0x41208C, 0x408618, 0x412644, 0x412748, 0x40F424, 0x412858, 0x412864,  # frame loop stages (frame-timing suite)
+    0x403F2C,  # frame entry (frame-timing suite)
 ]
 
 

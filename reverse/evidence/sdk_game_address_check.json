@@ -308,6 +308,7 @@
    "harness": "0x90",
    "ok": true,
    "paired": [
+    "0x7e4234",
     "0x8",
     "0x90"
    ],
@@ -341,6 +342,7 @@
    "harness": "0x7c",
    "ok": true,
    "paired": [
+    "0x54",
     "0x74",
     "0x78",
     "0x7c"
@@ -1048,10 +1050,20 @@
    "ok": true,
    "sdk": "0x44d3c8"
   },
+  "compose": {
+   "game": "0x421ecd",
+   "ok": true,
+   "sdk": "0x421911"
+  },
   "d3d_presenter": {
    "game": "0x45ba18",
    "ok": true,
    "sdk": "0x4599f8"
+  },
+  "dirty_clear_tree": {
+   "game": "0x412bbc",
+   "ok": true,
+   "sdk": "0x412864"
   },
   "dirty_propagate": {
    "game": "0x408670",
@@ -1063,10 +1075,50 @@
    "ok": true,
    "sdk": "0x40d040"
   },
+  "ea_flush": {
+   "game": "0x426734",
+   "ok": true,
+   "sdk": "0x426c74"
+  },
+  "fps_draw_inc": {
+   "game": "0x412bb0",
+   "ok": true,
+   "sdk": "0x412858"
+  },
+  "frame_entry": {
+   "game": "0x403fdc",
+   "ok": true,
+   "sdk": "0x403f2c"
+  },
+  "frame_pace": {
+   "game": "0x41299c",
+   "ok": true,
+   "sdk": "0x412644"
+  },
+  "fullscreen_menu": {
+   "game": "0x412aa0",
+   "ok": true,
+   "sdk": "0x412748"
+  },
+  "image_ctor": {
+   "game": "0x45e9c4",
+   "ok": true,
+   "sdk": "0x45c7d4"
+  },
   "init": {
    "game": "0x4032f8",
    "ok": true,
    "sdk": "0x403254"
+  },
+  "masked_kernel": {
+   "game": "0x402fe4",
+   "ok": true,
+   "sdk": "0x402f40"
+  },
+  "pre_tick": {
+   "game": "0x4123e4",
+   "ok": true,
+   "sdk": "0x41208c"
   },
   "release": {
    "game": "0x43700c",
@@ -1083,6 +1135,11 @@
    "ok": true,
    "sdk": "0x404208"
   },
+  "scheduler_rerun": {
+   "game": "0x404648",
+   "ok": true,
+   "sdk": "0x404598"
+  },
   "taskend_unlink": {
    "game": "0x44b268",
    "ok": true,
@@ -1092,6 +1149,16 @@
    "game": "0x426628",
    "ok": true,
    "sdk": "0x426b68"
+  },
+  "window_compose": {
+   "game": "0x408968",
+   "ok": true,
+   "sdk": "0x408618"
+  },
+  "window_present": {
+   "game": "0x40f780",
+   "ok": true,
+   "sdk": "0x40f424"
   }
  },
  "summary": {
@@ -1111,8 +1178,8 @@
   "kernels_total": 4,
   "keywords": 3,
   "keywords_total": 3,
-  "paired": 12,
-  "paired_total": 12,
+  "paired": 25,
+  "paired_total": 25,
   "workers": 7,
   "workers_total": 7
  },

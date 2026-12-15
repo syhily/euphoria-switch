@@ -1,0 +1,30 @@
+{
+ "normal_frame": {
+  "identical": true
+ },
+ "rerun_flag_0x7e06c0": {
+  "identical": true
+ },
+ "frame_skip_0x5b3600": {
+  "identical": true
+ },
+ "group_sxsy_early_commit_and_compose": {
+  "identical": true
+ },
+ "identical_cases": 4,
+ "twins": {
+  "pre_tick_0x41208c": "0x4123e4",
+  "vm_scheduler_0x404208": "0x4042b8",
+  "ea_flush_0x426c74": "0x426734",
+  "window_compose_0x408618": "0x408968",
+  "frame_pace_0x412644": "0x41299c",
+  "fullscreen_menu_0x412748": "0x412aa0",
+  "window_present_0x40f424": "0x40f780",
+  "fps_draw_inc_0x412858": "0x412bb0",
+  "dirty_clear_tree_0x412864": "0x412bbc",
+  "frame_entry": "0x403fdc",
+  "blit": "0x40f894",
+  "compose": "0x421ecd",
+  "window_table": "0x7e46a0"
+ }
+}

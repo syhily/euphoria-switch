@@ -189,7 +189,11 @@ def main():
         ("dxdraw_presenter", 0x40D040), ("d3d_presenter", 0x4599F8), ("cg_sub_dispatcher", 0x437374),
         ("cginfo_value_read", 0x44D3C8), ("scheduler_loop", 0x404208), ("taskend_unlink", 0x449F14),
         ("dirty_propagate", 0x408320), ("touch", 0x426B68), ("release", 0x4374F8), ("cg_handler", 0x42041C),
-        ("init", 0x403254), ("save_serializer", 0x445B34),
+        ("init", 0x403254), ("save_serializer", 0x445B34), ("image_ctor", 0x45C7D4),
+        ("frame_entry", 0x403F2C), ("pre_tick", 0x41208C), ("window_compose", 0x408618),
+        ("frame_pace", 0x412644), ("fullscreen_menu", 0x412748), ("window_present", 0x40F424),
+        ("fps_draw_inc", 0x412858), ("dirty_clear_tree", 0x412864), ("compose", 0x421911),
+        ("ea_flush", 0x426C74), ("masked_kernel", 0x402F40), ("scheduler_rerun", 0x404598),
     ):
         rec = byte_map.get(f"{sdk:#x}") or {}
         game = rec.get("game")

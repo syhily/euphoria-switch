@@ -13132,6 +13132,36 @@ mod alpha_zero_leaf_tests {
         assert_eq!(int(get(&evidence, "frame_skip_0x5b3600.next_skip_flag")), 0);
     }
 
+    /// `render_frame_timing_vectors_game.json` against the SDK run: every leaf identical (the
+    /// frame loop on the game build — stage order, the rerun flag, E/A flush before compose, the
+    /// blit pixel, the dirty-clear walk, the frame-skip case and the group `SX` early compose).
+    #[test]
+    fn frame_timing_vectors_are_identical_on_the_game_build() {
+        use crate::test_evidence::{get, rows};
+        let sdk = rows(include_str!(
+            "../../../../reverse/evidence/render_frame_timing_vectors.flat.tsv"
+        ));
+        let game = rows(include_str!(
+            "../../../../reverse/evidence/render_frame_timing_vectors_game.flat.tsv"
+        ));
+        assert_eq!(sdk.len(), game.len());
+        for (path, value) in &sdk {
+            assert_eq!(get(&game, path), value, "{path}");
+        }
+        let diff = rows(include_str!(
+            "../../../../reverse/evidence/render_frame_timing_vectors_game_diff.flat.tsv"
+        ));
+        for case in [
+            "normal_frame",
+            "rerun_flag_0x7e06c0",
+            "frame_skip_0x5b3600",
+            "group_sxsy_early_commit_and_compose",
+        ] {
+            assert_eq!(get(&diff, &format!("{case}.identical")), "true", "{case}");
+        }
+        assert_eq!(get(&diff, "identical_cases"), "4");
+    }
+
     /// `render_residual_vectors_game.json` against the SDK run: the CGINFO COLOR cases are
     /// identical; the SAVE thumbnail differs only in the zlib-compressed size of the 112x84
     /// thumbnail (the 2014 image header copied into the slot carries the +8 field layout, so the
