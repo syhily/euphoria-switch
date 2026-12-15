@@ -505,3 +505,33 @@ def handler_slots():
     mapped = {game_command(c) for c, _ in sdk_rows}
     extra = [(cmd, fn) for cmd, fn in game_rows if cmd not in mapped]
     return rows, extra
+
+
+def transitive_pairs(sdk_fn, depth=1, _seen=None):
+    """Operand pairs of a paired function and of the callees reached through its mapped call
+    sites (recursively `depth` levels): the globals a handler's helpers read."""
+    from map_normalized import function_starts
+
+    _seen = _seen if _seen is not None else set()
+    sdk, game = _images()
+    starts = sorted(function_starts(sdk))
+    game_fn = handler(sdk_fn) if sdk_fn in handler_table() else game_function(sdk_fn)
+    pairs = {k: set(v) for k, v in function_pairs(sdk_fn, game_fn).items()}
+    if depth <= 0 or sdk_fn in _seen:
+        return pairs
+    _seen.add(sdk_fn)
+    rec = record(sdk_fn) if sdk_fn in maps()[0] or sdk_fn in maps()[1] else None
+    end = min([x for x in starts if x > sdk_fn] or [sdk_fn + 0x2000])
+    for step in _disasm(sdk, sdk_fn, end - sdk_fn):
+        if step[1] != "call" or not step[2].startswith("0x"):
+            continue
+        callee = int(step[2], 16)
+        try:
+            site = instruction(step[0])
+            game_callee = next(int(g[2], 16) for g in _disasm(game, game_fn, 0x2000) if g[0] == site and g[1] == "call")
+            if callee not in _seen:
+                for k, v in transitive_pairs(callee, depth - 1, _seen).items():
+                    pairs.setdefault(k, set()).update(v)
+        except (KeyError, StopIteration):
+            continue
+    return pairs

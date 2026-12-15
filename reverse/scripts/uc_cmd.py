@@ -12,6 +12,9 @@ like with like.
 import struct
 import sys
 from unicorn.x86_const import UC_X86_REG_EAX, UC_X86_REG_ESP
+from common import EVIDENCE_ROOT
+
+import json
 
 GAME = "--game" in sys.argv
 if GAME:
@@ -220,3 +223,38 @@ class CmdHarness(Compositor):
         self.errors = []
         self.e.cdecl(addr, [])
         return self.u.reg_read(UC_X86_REG_EAX)
+
+
+def handler_for(sdk_handler):
+    """A command handler's address on the selected build (the game's command table twin)."""
+    if GAME:
+        return game_map.handler(sdk_handler)
+    return sdk_handler
+
+
+def write_diff(stem, out, twins=None, skip_report_keys=()):
+    """Write `<stem>_game.json` + `<stem>_game_diff.json` for a finished --game suite run:
+    every top-level case compared leaf by leaf with the SDK run."""
+    sdk = json.loads((EVIDENCE_ROOT / f"{stem}.json").read_text())
+    diffs = []
+
+    def walk(path, a, b):
+        if isinstance(a, dict) and isinstance(b, dict):
+            for key in a:
+                walk(f"{path}.{key}" if path else key, a[key], b[key])
+        elif isinstance(a, list) and isinstance(b, list) and len(a) == len(b) and any(isinstance(x, dict) for x in a):
+            for i, (x, y) in enumerate(zip(a, b)):
+                walk(f"{path}.{i}", x, y)
+        elif a != b:
+            diffs.append({"path": path, "sdk": a, "game": b})
+
+    for key, value in out.items():
+        walk(key, sdk[key], json.loads(json.dumps(value, ensure_ascii=False)))
+    report = {key: {"identical": sdk[key] == json.loads(json.dumps(value, ensure_ascii=False))} for key, value in out.items()}
+    report["identical_cases"] = sum(1 for r in report.values() if r["identical"])
+    report["differing_leaves"] = len(diffs)
+    report["leaves"] = diffs
+    if twins:
+        report["twins"] = {k: hex(v) for k, v in twins.items()}
+    (EVIDENCE_ROOT / f"{stem}_game_diff.json").write_text(json.dumps(report, indent=1, ensure_ascii=False) + "\n")
+    print(f"{stem} game vs sdk: {report['identical_cases']}/{len(out)} cases identical, {len(diffs)} differing leaves")
