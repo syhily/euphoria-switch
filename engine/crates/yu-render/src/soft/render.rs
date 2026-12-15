@@ -2928,7 +2928,7 @@ mod tests {
     }
 
     #[test]
-    fn blend_screen_matches_0474_cpu_compositor_linear_alpha() {
+    fn blend_screen_keeps_the_gpu_fixed_function_contract() {
         let dst = [100, 150, 200, 255];
         assert_eq!(
             blend_pixel(dst, [255, 255, 255, 0], 255, 0, BlendMode::Screen),
@@ -2941,7 +2941,9 @@ mod tests {
             [178, 203, 228, 255]
         );
 
-        // Matches 0x421911 CPU compositor (p1_math3d_and_blends_vectors.json): linear eff_a, not A^2.
+        // `blend_pixel` is the GPU fixed-function contract (SRC_MODE stage reduction + blend
+        // state), not the 0.474 CPU kernel: the soft backend draws through `kernels::RowKernel`
+        // (RE-EUPHORIA.md §8.2.3 / §15). These values pin the contract itself.
         assert_eq!(
             blend_pixel(
                 [0, 0, 0, 0],
@@ -2963,7 +2965,7 @@ mod tests {
     }
 
     #[test]
-    fn blend_multiply_and_exclusion_match_0474_cpu_compositor_linear_alpha() {
+    fn blend_multiply_and_exclusion_keep_the_gpu_fixed_function_contract() {
         assert_eq!(
             blend_pixel(
                 [100, 100, 100, 255],

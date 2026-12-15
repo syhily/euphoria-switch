@@ -109,7 +109,36 @@ def main():
         assert got == exp, (px, got, exp)
         rev_checked += 4
 
+    # 4. SAIDO (0x42fce8): every SET 0..256 on the shared sample pixels plus the saturation
+    #    boundary pixel (10,100,250,7) from RE-EUPHORIA.md §7.8, then 250 random pixels.
+    saido_samples = {}
+    saido_checked = 0
+    saido_px = [(0, 64, 128, 7), (127, 128, 255, 200), (10, 100, 250, 0), (255, 0, 1, 255)]
+    for sv in range(257):
+        got = run_kernel(e, 0x42FCE8, saido_px, 2, 2, 0, 0, 1, 1, sv)
+        saido_samples[str(sv)] = [list(x) for x in got]
+        saido_checked += len(saido_px)
+    saido_boundary = {}
+    for sv in (0, 1, 32, 64, 127, 128, 129, 130, 192, 200, 254, 255, 256):
+        px = [(10, 100, 250, 7), (250, 100, 10, 7), (0, 0, 0, 255), (255, 255, 255, 255)]
+        got = run_kernel(e, 0x42FCE8, px, 2, 2, 0, 0, 1, 1, sv)
+        saido_boundary[str(sv)] = [list(x) for x in got]
+        saido_checked += len(px)
+    for _ in range(250):
+        sv = rng.randrange(0, 257)
+        px = [(rng.randrange(256), rng.randrange(256), rng.randrange(256), rng.randrange(256)) for _ in range(4)]
+        got = run_kernel(e, 0x42FCE8, px, 2, 2, 0, 0, 1, 1, sv)
+        saido_samples.setdefault("random", []).append({"set": sv, "in": [list(x) for x in px], "out": [list(x) for x in got]})
+        saido_checked += 4
+
     out = {
+        "saida_note": "saido.samples[set] = the four shared sample pixels after the kernel; saido.boundary[set] = (10,100,250,7),(250,100,10,7),black,white; saido.samples.random = 250 random (set, pixels, out) triples (BGRA)",
+        "saido": {
+            "pixels_verified": saido_checked,
+            "kernel": "0x42fce8",
+            "samples": saido_samples,
+            "boundary": saido_boundary,
+        },
         "meido": {
             "pixels_verified": meido_checked,
             "formula": "out[c] = (c + (((255 - c)*max(v-128,0)) >> 7) - ((c*max(128-v,0)) >> 7)) & 0xFF; v = SET byte per B/G/R channel",
@@ -132,7 +161,7 @@ def main():
     with dst.open("w") as f:
         json.dump(out, f, indent=2)
     print(json.dumps(out, indent=2))
-    print(f"p0 tone kernels: MEIDO={meido_checked}, AKARUSA={akarusa_checked}, REVERSE={rev_checked} pixels exact -> {dst}")
+    print(f"p0 tone kernels: SAIDO={saida_checked if False else saido_checked}, MEIDO={meido_checked}, AKARUSA={akarusa_checked}, REVERSE={rev_checked} pixels exact -> {dst}")
 
 
 if __name__ == "__main__":

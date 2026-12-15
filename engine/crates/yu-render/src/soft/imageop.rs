@@ -1024,30 +1024,43 @@ mod extent_tests {
         assert_eq!(t.rgba, before);
     }
 
+    /// `reverse/evidence/p0_tone_kernel_vectors.json` `meido.samples` (real `0x42ef58`): the
+    /// four shared sample pixels after each edge SET. The engine stores BGRA and `SET` is
+    /// `0xRRGGBB`; the port's texture is RGBA, so every pixel is swapped on the way in and out.
     #[test]
     fn meido_matches_0474_unicorn_vectors() {
-        let mut t = Texture {
-            width: 1,
-            height: 1,
-            rgba: vec![100, 100, 100, 255],
+        use crate::test_evidence::{get, nested_u8, rows};
+        let evidence = rows(include_str!(
+            "../../../../../reverse/evidence/p0_tone_kernel_vectors.flat.tsv"
+        ));
+        let to_rgba = |bgra: &[u8]| -> Vec<u8> {
+            bgra.chunks_exact(4)
+                .flat_map(|px| [px[2], px[1], px[0], px[3]])
+                .collect()
         };
-        apply_meido(&mut t, 0x00ff_ff00);
-        // 0x42ef58: R/G lerp toward 255 with hi=127 (100 + (155*127>>7) = 253); B lo=128 -> 0.
-        assert_eq!(px(&t, 0, 0), [253, 253, 0, 255]);
-
-        // Direct BGRA->RGBA check from p0_tone_kernel_vectors.json (SET=0xFFFFFF, 0x4080C0).
-        let mut t2 = Texture {
-            width: 4,
-            height: 1,
-            rgba: vec![
-                128, 64, 0, 7, 255, 128, 127, 200, 250, 100, 10, 0, 1, 0, 255, 255,
-            ],
-        };
-        apply_meido(&mut t2, 0x00ff_ffff);
-        assert_eq!(
-            t2.rgba,
-            vec![254, 253, 253, 7, 255, 254, 254, 200, 254, 253, 253, 0, 253, 253, 255, 255]
-        );
+        let sample = [
+            [0u8, 64, 128, 7],
+            [127, 128, 255, 200],
+            [10, 100, 250, 0],
+            [255, 0, 1, 255],
+        ];
+        let mut checked = 0;
+        for key in [
+            "0x0", "0x10101", "0x4080c0", "0x7f7f7f", "0x808080", "0x818181", "0xffffff",
+            "0xff0080", "0xff40",
+        ] {
+            let set = i64::from_str_radix(key.trim_start_matches("0x"), 16).unwrap();
+            let mut t = Texture {
+                width: 2,
+                height: 2,
+                rgba: to_rgba(&sample.iter().flatten().copied().collect::<Vec<u8>>()),
+            };
+            apply_meido(&mut t, set);
+            let want = to_rgba(&nested_u8(get(&evidence, &format!("meido.samples.{key}"))));
+            assert_eq!(t.rgba, want, "SET={key}");
+            checked += 4;
+        }
+        assert_eq!(checked, 36);
     }
 
     #[test]

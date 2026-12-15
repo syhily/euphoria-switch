@@ -2097,63 +2097,82 @@ mod tests {
             .collect()
     }
 
+    /// `reverse/evidence/p1_var_save_vectors.json` `varact_arrays` (real VARACT DIMSIZE / PUSH /
+    /// POP on int and string arrays): the resulting values after each command.
     #[test]
     fn dimsize_grow_zero_fills_and_shrink_truncates_per_0474() {
+        let evidence = crate::test_evidence::rows(include_str!(
+            "../../../../reverse/evidence/p1_var_save_vectors.flat.tsv"
+        ));
+        let get = |path: &str| crate::test_evidence::get(&evidence, path);
+        let values = |path: &str| -> Vec<i64> { crate::test_evidence::ints(get(path)) };
         let mut store = VariableStore::new();
         let r = VarRef::new(VarSpace::At, 1003);
         store.declare(r, ElemType::Int, &[4], &Value::Int(0));
         for (i, v) in [10, 20, 30, 40].into_iter().enumerate() {
             store.write(r, &[i as i64], &Value::Int(v)).unwrap();
         }
-        store.resize_1d(r, 6).unwrap();
-        assert_eq!(ints(&store, r, 6), vec![10, 20, 30, 40, 0, 0]);
-        store.resize_1d(r, 3).unwrap();
-        assert_eq!(ints(&store, r, 3), vec![10, 20, 30]);
-        assert!(store.read(r, &[3]).is_err());
+        let grow = "varact_arrays.dimsize_grow_4_to_6";
+        let dims = values(&format!("{grow}.dims"));
+        store.resize_1d(r, dims[0] as usize).unwrap();
+        assert_eq!(
+            ints(&store, r, dims[0] as usize),
+            values(&format!("{grow}.values"))
+        );
+        let shrink = "varact_arrays.dimsize_shrink_to_3";
+        let dims = values(&format!("{shrink}.dims"));
+        store.resize_1d(r, dims[0] as usize).unwrap();
+        assert_eq!(
+            ints(&store, r, dims[0] as usize),
+            values(&format!("{shrink}.values"))
+        );
+        assert!(store.read(r, &[dims[0]]).is_err());
     }
 
     #[test]
     fn push_pop_shift_and_zero_the_endpoint_per_0474() {
+        let evidence = crate::test_evidence::rows(include_str!(
+            "../../../../reverse/evidence/p1_var_save_vectors.flat.tsv"
+        ));
+        let get = |path: &str| crate::test_evidence::get(&evidence, path).to_string();
         let mut store = VariableStore::new();
         let r = VarRef::new(VarSpace::At, 1004);
-        store.declare(r, ElemType::Int, &[4], &Value::Int(0));
-        for (i, v) in [10, 20, 30, 40].into_iter().enumerate() {
-            store.write(r, &[i as i64], &Value::Int(v)).unwrap();
+        for (key, push) in [("push_int_pos1", true), ("pop_int_pos1", false)] {
+            store.declare(r, ElemType::Int, &[4], &Value::Int(0));
+            for (i, v) in [10, 20, 30, 40].into_iter().enumerate() {
+                store.write(r, &[i as i64], &Value::Int(v)).unwrap();
+            }
+            store.shift_1d(r, 1, push).unwrap();
+            assert_eq!(
+                ints(&store, r, 4),
+                crate::test_evidence::ints(&get(&format!("varact_arrays.{key}.state.values"))),
+                "{key}"
+            );
         }
-        store.shift_1d(r, 1, true).unwrap();
-        assert_eq!(ints(&store, r, 4), vec![10, 0, 20, 30]);
-        store.declare(r, ElemType::Int, &[4], &Value::Int(0));
-        for (i, v) in [10, 20, 30, 40].into_iter().enumerate() {
-            store.write(r, &[i as i64], &Value::Int(v)).unwrap();
-        }
-        store.shift_1d(r, 1, false).unwrap();
-        assert_eq!(ints(&store, r, 4), vec![10, 30, 40, 0]);
-
         let s = VarRef::new(VarSpace::Dollar, 1005);
-        store.declare(s, ElemType::Str, &[3], &Value::Str(Vec::new()));
-        for (i, v) in [b"aa".to_vec(), b"bb".to_vec(), b"cc".to_vec()]
-            .into_iter()
-            .enumerate()
-        {
-            store.write(s, &[i as i64], &Value::Str(v)).unwrap();
+        for (key, push) in [("push_str_pos0", true), ("pop_str_pos0", false)] {
+            store.declare(s, ElemType::Str, &[3], &Value::Str(Vec::new()));
+            for (i, v) in [b"aa".to_vec(), b"bb".to_vec(), b"cc".to_vec()]
+                .into_iter()
+                .enumerate()
+            {
+                store.write(s, &[i as i64], &Value::Str(v)).unwrap();
+            }
+            store.shift_1d(s, 0, push).unwrap();
+            let raw = get(&format!("varact_arrays.{key}.values"));
+            let want: Vec<Vec<u8>> = raw
+                .trim_matches(|c| c == '[' || c == ']')
+                .split(',')
+                .map(|cell| {
+                    cell.trim()
+                        .trim_matches('"')
+                        .chars()
+                        .map(|c| c as u8)
+                        .collect()
+                })
+                .collect();
+            assert_eq!(strs(&store, s, 3), want, "{key}");
         }
-        store.shift_1d(s, 0, true).unwrap();
-        assert_eq!(
-            strs(&store, s, 3),
-            vec![Vec::<u8>::new(), b"aa".to_vec(), b"bb".to_vec()]
-        );
-        store.declare(s, ElemType::Str, &[3], &Value::Str(Vec::new()));
-        for (i, v) in [b"aa".to_vec(), b"bb".to_vec(), b"cc".to_vec()]
-            .into_iter()
-            .enumerate()
-        {
-            store.write(s, &[i as i64], &Value::Str(v)).unwrap();
-        }
-        store.shift_1d(s, 0, false).unwrap();
-        assert_eq!(
-            strs(&store, s, 3),
-            vec![b"bb".to_vec(), b"cc".to_vec(), Vec::<u8>::new()]
-        );
     }
 
     #[test]

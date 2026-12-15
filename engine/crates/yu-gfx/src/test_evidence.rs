@@ -51,6 +51,25 @@ pub(crate) fn ints(value: &str) -> Vec<i64> {
         .collect()
 }
 
+/// Every integer token of a (possibly nested) JSON array, in order, as bytes — pixel rows such
+/// as `[[20,40,60,255],[...]]`.
+pub(crate) fn nested_u8(value: &str) -> Vec<u8> {
+    let mut out = Vec::new();
+    let mut token = String::new();
+    for ch in value.chars() {
+        if ch.is_ascii_digit() || ch == '-' {
+            token.push(ch);
+        } else if !token.is_empty() {
+            out.push(token.parse().expect("byte"));
+            token.clear();
+        }
+    }
+    if !token.is_empty() {
+        out.push(token.parse().expect("byte"));
+    }
+    out
+}
+
 pub(crate) fn floats(value: &str) -> Vec<f64> {
     let inner = value.trim().trim_start_matches('[').trim_end_matches(']');
     if inner.trim().is_empty() {

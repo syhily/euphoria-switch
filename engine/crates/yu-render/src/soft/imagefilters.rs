@@ -511,20 +511,71 @@ mod tests {
         }
     }
 
+    /// `reverse/evidence/p0_tone_kernel_vectors.json` `saido` (real `0x42fce8`): every SET 0..256
+    /// on the four shared sample pixels, the saturation boundary pixels and 250 random pixels.
     #[test]
     fn saido_matches_0474_real_kernel_vectors() {
-        for (set, expected) in [
-            (0, [120, 120, 120, 7]),
-            (127, [248, 100, 10, 7]),
-            (128, [250, 100, 10, 7]),
-            (129, [251, 99, 9, 7]),
-            (200, [254, 99, 6, 7]),
-            (255, [254, 99, 6, 7]),
-        ] {
-            let mut texture = solid(1, 1, [250, 100, 10, 7]);
-            apply_saido(&mut texture, set);
-            assert_eq!(texture.rgba, expected, "SET={set}");
+        use crate::test_evidence::{get, nested_u8, rows};
+        let evidence = rows(include_str!(
+            "../../../../../reverse/evidence/p0_tone_kernel_vectors.flat.tsv"
+        ));
+        let texture = |pixels: &[i64]| {
+            let mut rgba = Vec::new();
+            for px in pixels.chunks(4) {
+                rgba.extend(px.iter().map(|v| *v as u8));
+            }
+            Texture {
+                width: 2,
+                height: 2,
+                rgba,
+            }
+        };
+        let sample: [[u8; 4]; 4] = [
+            [0, 64, 128, 7],
+            [127, 128, 255, 200],
+            [10, 100, 250, 0],
+            [255, 0, 1, 255],
+        ];
+        let mut t = Texture {
+            width: 2,
+            height: 2,
+            rgba: sample.iter().flatten().copied().collect(),
+        };
+        let mut checked = 0;
+        for set in 0..=256 {
+            apply_saido(&mut t, set);
+            let want = nested_u8(get(&evidence, &format!("saido.samples.{set}")));
+            assert_eq!(t.rgba, want, "SET={set}");
+            t.rgba = sample.iter().flatten().copied().collect();
+            checked += 4;
         }
+        for set in [0, 1, 32, 64, 127, 128, 129, 130, 192, 200, 254, 255, 256] {
+            let mut t = texture(&[
+                10, 100, 250, 7, 250, 100, 10, 7, 0, 0, 0, 255, 255, 255, 255, 255,
+            ]);
+            apply_saido(&mut t, set);
+            let want = nested_u8(get(&evidence, &format!("saido.boundary.{set}")));
+            assert_eq!(t.rgba, want, "boundary SET={set}");
+            checked += 4;
+        }
+        for i in crate::test_evidence::children(&evidence, "saido.samples.random") {
+            let case = format!("saido.samples.random.{i}");
+            let set = crate::test_evidence::int(get(&evidence, &format!("{case}.set")));
+            let mut t = texture(
+                &nested_u8(get(&evidence, &format!("{case}.in")))
+                    .iter()
+                    .map(|v| i64::from(*v))
+                    .collect::<Vec<_>>(),
+            );
+            apply_saido(&mut t, set);
+            let want = nested_u8(get(&evidence, &format!("{case}.out")));
+            assert_eq!(t.rgba, want, "{case}");
+            checked += 4;
+        }
+        assert_eq!(
+            checked,
+            crate::test_evidence::int(get(&evidence, "saido.pixels_verified")) as usize
+        );
     }
 
     fn reference_saido(pixel: [u8; 4], set: i32) -> [u8; 4] {
