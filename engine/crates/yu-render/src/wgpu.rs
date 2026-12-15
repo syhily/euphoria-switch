@@ -1340,10 +1340,15 @@ impl WgpuRenderer {
                 let draw = &pass.draws[index];
                 let (pipeline, pipe_kind) = match &draw.kind {
                     passes::DrawKind::Quad => (pipelines.pipeline(draw.blend, false), 0u8),
+                    passes::DrawKind::QuadPixel => (pipelines.normal_pixel_pipeline(), 1u8),
                     passes::DrawKind::GroupQuad => (pipelines.pipeline(draw.blend, true), 4u8),
                     passes::DrawKind::TransitionPsc { .. } => {
                         (pipelines.psc_pipeline(draw.blend), 2)
                     }
+                    passes::DrawKind::TransitionMaskNormal { pass, .. } => (
+                        pipelines.transition_mask_normal_pipeline(*pass),
+                        12 + *pass as u8,
+                    ),
                     passes::DrawKind::TransitionPsd { .. } => {
                         (pipelines.psd_pipeline(draw.blend), 3)
                     }
@@ -1374,13 +1379,16 @@ impl WgpuRenderer {
                 }
                 let bind = match &draw.kind {
                     passes::DrawKind::TransitionPsc { bind_index }
+                    | passes::DrawKind::TransitionMaskNormal { bind_index, .. }
                     | passes::DrawKind::TransitionPsd { bind_index } => {
                         &plan.transition_bind_groups[*bind_index as usize]
                     }
                     passes::DrawKind::Aux { bind_index, .. } => {
                         &plan.aux_bind_groups[*bind_index as usize]
                     }
-                    passes::DrawKind::Quad | passes::DrawKind::GroupQuad => pipelines
+                    passes::DrawKind::Quad
+                    | passes::DrawKind::QuadPixel
+                    | passes::DrawKind::GroupQuad => pipelines
                         .bind_group(draw.texture_id, draw.filter)
                         .ok_or_else(|| {
                             Diag::fatal(device::code::TARGET, yu_log::Boundary::Platform)
@@ -1392,15 +1400,16 @@ impl WgpuRenderer {
                 };
                 let bind_key = match &draw.kind {
                     passes::DrawKind::TransitionPsc { bind_index }
+                    | passes::DrawKind::TransitionMaskNormal { bind_index, .. }
                     | passes::DrawKind::TransitionPsd { bind_index } => {
                         (u64::MAX - u64::from(*bind_index), draw.filter)
                     }
                     passes::DrawKind::Aux { bind_index, .. } => {
                         (u64::MAX / 2 - u64::from(*bind_index), draw.filter)
                     }
-                    passes::DrawKind::Quad | passes::DrawKind::GroupQuad => {
-                        (draw.texture_id, draw.filter)
-                    }
+                    passes::DrawKind::Quad
+                    | passes::DrawKind::QuadPixel
+                    | passes::DrawKind::GroupQuad => (draw.texture_id, draw.filter),
                 };
                 if current_bind != Some(bind_key) {
                     render_pass.set_bind_group(0, bind, &[]);

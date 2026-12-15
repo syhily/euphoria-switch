@@ -34,10 +34,17 @@ pub(crate) enum PlannedTarget {
 pub(crate) enum DrawKind {
     Quad,
 
+    QuadPixel,
+
     GroupQuad,
 
     TransitionPsc {
         bind_index: u32,
+    },
+
+    TransitionMaskNormal {
+        bind_index: u32,
+        pass: usize,
     },
 
     #[allow(dead_code)]
@@ -362,7 +369,17 @@ impl Planner<'_> {
         };
         let filter = pick_filter(self.frame, from.1, from.2, width, height);
 
-        let ok = self.pipelines.ensure_psc_pipeline(self.ctx, blend)?;
+        let per_channel =
+            !layer.alpha_aware && layer.alpha >= 256 && transition.ta > 0 && transition.ta < 256;
+        let ok = if per_channel {
+            self.pipelines
+                .ensure_transition_mask_normal_pipeline(self.ctx, 0)?
+                && self
+                    .pipelines
+                    .ensure_transition_mask_normal_pipeline(self.ctx, 1)?
+        } else {
+            self.pipelines.ensure_psc_pipeline(self.ctx, blend)?
+        };
         if !ok {
             self.skip(op, format!("blend.{}", layer.blend.name()));
             return Ok(());
@@ -420,23 +437,36 @@ impl Planner<'_> {
         let draw_w = draw_w * scale_x;
         let draw_h = draw_h * scale_y;
         if draw_w != 0.0 && draw_h != 0.0 {
-            push_quad_uv(
-                self.vertices,
-                self.dst_width,
-                self.dst_height,
-                x,
-                y,
-                draw_w,
-                draw_h,
-                sa,
-                draw_uv,
-            );
-            out.draws.push(Draw {
-                blend,
-                texture_id: from.0,
-                filter,
-                kind: DrawKind::TransitionPsc { bind_index },
-            });
+            for _ in 0..usize::from(per_channel) + 1 {
+                push_quad_uv(
+                    self.vertices,
+                    self.dst_width,
+                    self.dst_height,
+                    x,
+                    y,
+                    draw_w,
+                    draw_h,
+                    sa,
+                    draw_uv,
+                );
+            }
+            if per_channel {
+                for pass in 0..2 {
+                    out.draws.push(Draw {
+                        blend,
+                        texture_id: from.0,
+                        filter,
+                        kind: DrawKind::TransitionMaskNormal { bind_index, pass },
+                    });
+                }
+            } else {
+                out.draws.push(Draw {
+                    blend,
+                    texture_id: from.0,
+                    filter,
+                    kind: DrawKind::TransitionPsc { bind_index },
+                });
+            }
         }
         self.trace_drawn(op);
         self.drawn();
@@ -465,6 +495,11 @@ impl Planner<'_> {
 
         let (scale_x, scale_y) = layer.affine_scale();
         let alpha = fixed_pipeline_alpha(layer.alpha) as f32;
+        let kind = if layer.alpha_aware && blend == BlendMode::Normal {
+            DrawKind::QuadPixel
+        } else {
+            DrawKind::Quad
+        };
         if self.trace_geometry {
             log::trace!(
                 target: "yu-render",
@@ -525,7 +560,7 @@ impl Planner<'_> {
                 (x, y),
                 (draw_w * scale_x, draw_h * scale_y),
                 alpha,
-                DrawKind::Quad,
+                kind,
                 content.uv,
             );
         }
@@ -555,7 +590,7 @@ impl Planner<'_> {
                             f64::from(width) * scale_x,
                             f64::from(height) * scale_y,
                             alpha,
-                            DrawKind::Quad,
+                            kind,
                         )
                     }
                     Err(diag) if diag.code.starts_with("asset.") => {
@@ -589,7 +624,7 @@ impl Planner<'_> {
                             f64::from(width) * scale_x,
                             f64::from(height) * scale_y,
                             alpha,
-                            DrawKind::Quad,
+                            kind,
                         )
                     }
                     Err(diag) if diag.code.starts_with("asset.") => {
@@ -620,7 +655,7 @@ impl Planner<'_> {
                     f64::from(width) * scale_x,
                     f64::from(height) * scale_y,
                     alpha,
-                    DrawKind::Quad,
+                    kind,
                 )
             }
             TextureRef::Offscreen(id) => {
@@ -642,7 +677,7 @@ impl Planner<'_> {
                     f64::from(width) * scale_x,
                     f64::from(height) * scale_y,
                     alpha,
-                    DrawKind::Quad,
+                    kind,
                 )
             }
             TextureRef::Snapshot(copy_id) => {
@@ -661,7 +696,7 @@ impl Planner<'_> {
                         (x, y),
                         (draw_w * scale_x, draw_h * scale_y),
                         alpha,
-                        DrawKind::Quad,
+                        kind,
                         content.uv,
                     );
                 }
@@ -687,7 +722,7 @@ impl Planner<'_> {
                     f64::from(width) * scale_x,
                     f64::from(height) * scale_y,
                     alpha,
-                    DrawKind::Quad,
+                    kind,
                 )
             }
             TextureRef::None => {
@@ -871,16 +906,24 @@ impl Planner<'_> {
         uv: [f32; 4],
     ) -> Result<(), Diag> {
         let opaque_tex = matches!(kind, DrawKind::GroupQuad);
-        if !self
-            .pipelines
-            .ensure_pipeline(self.ctx, blend, opaque_tex)?
-        {
+        let ready = if matches!(kind, DrawKind::QuadPixel) {
+            self.pipelines.ensure_normal_pixel_pipeline(self.ctx)?
+        } else {
+            self.pipelines
+                .ensure_pipeline(self.ctx, blend, opaque_tex)?
+        };
+        if !ready {
             return Err(Diag::fatal(code::TARGET, yu_log::Boundary::Platform)
                 .with_detail(format!("no pipeline built for blend {}", blend.name())));
         }
         self.pipelines
             .ensure_bind_group(self.ctx, texture_id, view, filter)?;
         if width != 0.0 && height != 0.0 {
+            let alpha = if matches!(kind, DrawKind::QuadPixel) {
+                alpha.min(0.999_999) + self.dst_width as f32
+            } else {
+                alpha
+            };
             push_quad_uv(
                 self.vertices,
                 self.dst_width,

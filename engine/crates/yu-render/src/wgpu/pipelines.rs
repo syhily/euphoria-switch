@@ -115,6 +115,7 @@ pub struct PipelineCache {
     shader: wgpu::ShaderModule,
     samplers: [wgpu::Sampler; 2],
     pipelines: BTreeMap<(BlendMode, bool), wgpu::RenderPipeline>,
+    normal_pixel_pipeline: Option<wgpu::RenderPipeline>,
     bind_groups: BTreeMap<(u64, FilterKind), wgpu::BindGroup>,
 
     transition_layout: wgpu::BindGroupLayout,
@@ -122,6 +123,8 @@ pub struct PipelineCache {
 
     transition_psc_shader: wgpu::ShaderModule,
     transition_psc_pipelines: BTreeMap<BlendMode, wgpu::RenderPipeline>,
+    transition_mask_normal_shader: wgpu::ShaderModule,
+    transition_mask_normal_pipelines: [Option<wgpu::RenderPipeline>; 2],
 
     transition_psd_shader: wgpu::ShaderModule,
     transition_psd_pipelines: BTreeMap<BlendMode, wgpu::RenderPipeline>,
@@ -263,6 +266,14 @@ impl PipelineCache {
                 label: Some("yu-backend-wgpu transition psD"),
                 source: wgpu::ShaderSource::Wgsl(crate::wgpu::shaders::TRANSITION_PSD.into()),
             });
+        let transition_mask_normal_shader =
+            ctx.device
+                .create_shader_module(wgpu::ShaderModuleDescriptor {
+                    label: Some("yu-backend-wgpu transition mask normal"),
+                    source: wgpu::ShaderSource::Wgsl(
+                        crate::wgpu::shaders::TRANSITION_MASK_NORMAL.into(),
+                    ),
+                });
         let transition_layout =
             ctx.device
                 .create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
@@ -599,11 +610,14 @@ impl PipelineCache {
             shader,
             samplers,
             pipelines: BTreeMap::new(),
+            normal_pixel_pipeline: None,
             bind_groups: BTreeMap::new(),
             transition_layout,
             transition_pipeline_layout,
             transition_psc_shader,
             transition_psc_pipelines: BTreeMap::new(),
+            transition_mask_normal_shader,
+            transition_mask_normal_pipelines: [None, None],
             transition_psd_shader,
             transition_psd_pipelines: BTreeMap::new(),
             scale_layout,
@@ -662,19 +676,54 @@ impl PipelineCache {
         self.bind_groups.get(&(texture_id, filter))
     }
 
+    pub fn normal_pixel_pipeline(&self) -> Option<&wgpu::RenderPipeline> {
+        self.normal_pixel_pipeline.as_ref()
+    }
+
+    pub fn ensure_normal_pixel_pipeline(&mut self, ctx: &GpuContext) -> Result<bool, Diag> {
+        self.ensure_pipeline_inner(ctx, BlendMode::Normal, false, Some(3))
+    }
+
     pub fn ensure_pipeline(
         &mut self,
         ctx: &GpuContext,
         mode: BlendMode,
         opaque_tex: bool,
     ) -> Result<bool, Diag> {
-        if self.pipelines.contains_key(&(mode, opaque_tex)) {
+        self.ensure_pipeline_inner(ctx, mode, opaque_tex, None)
+    }
+
+    fn ensure_pipeline_inner(
+        &mut self,
+        ctx: &GpuContext,
+        mode: BlendMode,
+        opaque_tex: bool,
+        src_override: Option<u32>,
+    ) -> Result<bool, Diag> {
+        if src_override.is_some() {
+            if self.normal_pixel_pipeline.is_some() {
+                return Ok(true);
+            }
+        } else if self.pipelines.contains_key(&(mode, opaque_tex)) {
             return Ok(true);
         }
-        let Some(blend) = blend_state(mode) else {
-            return Ok(false);
+        let blend = if src_override.is_some() {
+            let component = wgpu::BlendComponent {
+                src_factor: wgpu::BlendFactor::One,
+                dst_factor: wgpu::BlendFactor::OneMinusSrcAlpha,
+                operation: wgpu::BlendOperation::Add,
+            };
+            wgpu::BlendState {
+                color: component,
+                alpha: component,
+            }
+        } else {
+            let Some(blend) = blend_state(mode) else {
+                return Ok(false);
+            };
+            blend
         };
-        let Some(src_mode) = src_mode(mode) else {
+        let Some(src_mode) = src_override.or_else(|| src_mode(mode)) else {
             return Ok(false);
         };
         let constants = [
@@ -748,7 +797,69 @@ impl PipelineCache {
                     cache: None,
                 })
         })?;
-        self.pipelines.insert((mode, opaque_tex), pipeline);
+        if src_override.is_some() {
+            self.normal_pixel_pipeline = Some(pipeline);
+        } else {
+            self.pipelines.insert((mode, opaque_tex), pipeline);
+        }
+        self.total_pipelines_created += 1;
+        Ok(true)
+    }
+
+    pub fn transition_mask_normal_pipeline(&self, pass: usize) -> Option<&wgpu::RenderPipeline> {
+        self.transition_mask_normal_pipelines.get(pass)?.as_ref()
+    }
+
+    pub fn ensure_transition_mask_normal_pipeline(
+        &mut self,
+        ctx: &GpuContext,
+        pass: usize,
+    ) -> Result<bool, Diag> {
+        if pass > 1 {
+            return Ok(false);
+        }
+        if self.transition_mask_normal_pipelines[pass].is_some() {
+            return Ok(true);
+        }
+        let (src_factor, dst_factor) = if pass == 0 {
+            (wgpu::BlendFactor::Zero, wgpu::BlendFactor::Src)
+        } else {
+            (wgpu::BlendFactor::One, wgpu::BlendFactor::One)
+        };
+        let component = wgpu::BlendComponent {
+            src_factor,
+            dst_factor,
+            operation: wgpu::BlendOperation::Add,
+        };
+        let pipeline = ctx.checked(code::TARGET, "transition mask normal pipeline", || {
+            ctx.device
+                .create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+                    multiview_mask: None,
+                    label: Some("yu-backend-wgpu transition mask normal"),
+                    layout: Some(&self.transition_pipeline_layout),
+                    vertex: vertex_state(&self.transition_mask_normal_shader),
+                    primitive: primitive_state(),
+                    depth_stencil: None,
+                    multisample: wgpu::MultisampleState::default(),
+                    fragment: Some(wgpu::FragmentState {
+                        module: &self.transition_mask_normal_shader,
+                        entry_point: Some(if pass == 0 { "fs_main" } else { "fs_add" }),
+                        compilation_options: wgpu::PipelineCompilationOptions::default(),
+                        targets: &[Some(wgpu::ColorTargetState {
+                            format: TARGET_FORMAT,
+                            blend: Some(wgpu::BlendState {
+                                color: component,
+                                alpha: component,
+                            }),
+                            write_mask: wgpu::ColorWrites::RED
+                                .union(wgpu::ColorWrites::GREEN)
+                                .union(wgpu::ColorWrites::BLUE),
+                        })],
+                    }),
+                    cache: None,
+                })
+        })?;
+        self.transition_mask_normal_pipelines[pass] = Some(pipeline);
         self.total_pipelines_created += 1;
         Ok(true)
     }

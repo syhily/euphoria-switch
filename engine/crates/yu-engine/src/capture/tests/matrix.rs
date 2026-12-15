@@ -443,19 +443,23 @@ impl Model {
                     _ => return None,
                 };
                 let (width, height) = self.sizes[i];
-                for (n, pixel) in pixels.chunks_exact(4).enumerate() {
-                    let (dx, dy) = (x + (n % stride) as i64, y + (n / stride) as i64);
-                    if !(0..width as i64).contains(&dx) || !(0..height as i64).contains(&dy) {
-                        continue;
+                let source_height = pixels.len() / (stride * 4);
+                if x + stride as i64 <= width as i64 && y + source_height as i64 <= height as i64 {
+                    for (n, pixel) in pixels.chunks_exact(4).enumerate() {
+                        let (dx, dy) = (x + (n % stride) as i64, y + (n / stride) as i64);
+                        if !(0..width as i64).contains(&dx) || !(0..height as i64).contains(&dy) {
+                            continue;
+                        }
+                        let offset = (dy as usize * width + dx as usize) * 4;
+                        let alpha = f64::from(pixel[3]) / 255.0;
+                        for c in 0..3 {
+                            let old = f64::from(dst[offset + c]);
+                            dst[offset + c] =
+                                (old + (f64::from(pixel[c]) - old) * alpha).round() as u8;
+                        }
+                        dst[offset + 3] = pixel[3]
+                            + (u16::from(dst[offset + 3]) * u16::from(255 - pixel[3]) / 255) as u8;
                     }
-                    let offset = (dy as usize * width + dx as usize) * 4;
-                    let alpha = f64::from(pixel[3]) / 255.0;
-                    for c in 0..3 {
-                        let old = f64::from(dst[offset + c]);
-                        dst[offset + c] = (old + (f64::from(pixel[c]) - old) * alpha).round() as u8;
-                    }
-                    dst[offset + 3] = pixel[3]
-                        + (u16::from(dst[offset + 3]) * u16::from(255 - pixel[3]) / 255) as u8;
                 }
             }
             BitmapEnd => {
@@ -711,16 +715,18 @@ impl Model {
                 let (width, height) = self.sizes[i];
                 let x = x.clamp(0, width as i64 - 1);
                 let y = y.clamp(0, height as i64 - 1);
-                for (n, dst) in pixels.chunks_exact_mut(4).enumerate() {
-                    let dx = (n % width) as i64 - x;
-                    let dy = (n / width) as i64 - y;
-                    let color = match (dx, dy) {
-                        (0, 0) | (1, 1) => [glyph, 85, 170, 128],
-                        (1, 0) => [0; 4],
-                        (0, 1) => [32, 64, 96, 255],
-                        _ => continue,
-                    };
-                    dst.copy_from_slice(&color);
+                if x + 2 <= width as i64 && y + 2 <= height as i64 {
+                    for (n, dst) in pixels.chunks_exact_mut(4).enumerate() {
+                        let dx = (n % width) as i64 - x;
+                        let dy = (n / width) as i64 - y;
+                        let color = match (dx, dy) {
+                            (0, 0) | (1, 1) => [glyph, 85, 170, 128],
+                            (1, 0) => [0; 4],
+                            (0, 1) => [32, 64, 96, 255],
+                            _ => continue,
+                        };
+                        dst.copy_from_slice(&color);
+                    }
                 }
                 debug_assert_eq!(pixels.len(), width * height * 4);
             }

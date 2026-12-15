@@ -112,6 +112,11 @@ impl GlyphImage {
     }
 
     pub fn draw_onto(&self, dst: &mut [u8], dst_w: u32, dst_h: u32, x: i32, y: i32, blend: bool) {
+        if i64::from(x) + i64::from(self.width) > i64::from(dst_w)
+            || i64::from(y) + i64::from(self.height) > i64::from(dst_h)
+        {
+            return;
+        }
         for sy in 0..self.height as i32 {
             let dy = y + sy;
             if dy < 0 || dy >= dst_h as i32 {
@@ -234,5 +239,20 @@ mod tests {
         let mut dst = vec![9, 9, 9, 9];
         img.draw_onto(&mut dst, 1, 1, 0, 0, false);
         assert_eq!(dst, vec![0, 0, 0, 0]);
+    }
+
+    #[test]
+    fn draw_overhang_leaves_destination_unchanged() {
+        let img = GlyphImage {
+            width: 2,
+            height: 2,
+            left: 0,
+            top: 0,
+            advance: 0,
+            rgba: [1, 2, 3, 255].repeat(4),
+        };
+        let mut dst = vec![9, 9, 9, 9];
+        img.draw_onto(&mut dst, 1, 1, 0, 0, false);
+        assert_eq!(dst, vec![9, 9, 9, 9]);
     }
 }

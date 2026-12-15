@@ -4,6 +4,8 @@ pub const TRANSITION_PSC: &str = include_str!("transition_psc.wgsl");
 
 pub const TRANSITION_PSD: &str = include_str!("transition_psd.wgsl");
 
+pub const TRANSITION_MASK_NORMAL: &str = include_str!("transition_mask_normal.wgsl");
+
 pub const SCALE_PSB: &str = include_str!("scale_psb.wgsl");
 
 pub const SCALE_PSA: &str = include_str!("scale_psa.wgsl");

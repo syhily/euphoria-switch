@@ -65,8 +65,11 @@ impl<'a> ImageGlyph<'a> {
     pub fn paint(&self, dst: &mut [u8], w: u32, h: u32, x: i64, y: i64) -> bool {
         let (cx, cy, cw, ch) = self.cell;
         let SizeU32 { width, height } = self.size;
-        let end_x = x.saturating_add(i64::from(width)).min(i64::from(w));
-        let end_y = y.saturating_add(i64::from(height)).min(i64::from(h));
+        let end_x = x.saturating_add(i64::from(width));
+        let end_y = y.saturating_add(i64::from(height));
+        if end_x > i64::from(w) || end_y > i64::from(h) {
+            return false;
+        }
         let mut painted = false;
         for row in y.max(0)..end_y {
             let sy = cy + ((row - y) as u64 * u64::from(ch) / u64::from(height)) as u32;
@@ -145,8 +148,7 @@ mod tests {
     /// DRAWMODE 0 writes the whole cell (ink from SET with alpha 255, one bits opaque black),
     /// DRAWMODE 1 writes only the ink pixels, and a negative X is clamped to 0 by the command's
     /// coordinate clamp. The port's glyph paint is the same pixel rule given such a cell image.
-    /// The engine rejects an 8×8 cell at X=1 on an 8×8 destination as a whole; the port clips
-    /// per pixel instead (RE-EUPHORIA.md §15 residual).
+    /// The engine rejects an 8×8 cell at X=1 or Y=1 on an 8×8 destination as a whole.
     #[test]
     fn text_cell_paint_matches_the_0474_blits() {
         use crate::test_evidence::{get, int, nested_u8, rows};
@@ -227,5 +229,10 @@ mod tests {
             get(&evidence, "right_edge_rejects_whole_cell.unchanged"),
             "true"
         );
+        for (x, y) in [(1, 0), (0, 1)] {
+            let mut dst = before.clone();
+            assert!(!glyph.paint(&mut dst, 8, 8, x, y));
+            assert_eq!(dst, before, "overhanging cell at ({x}, {y})");
+        }
     }
 }
