@@ -233,6 +233,10 @@ impl WgpuRenderer {
 
     pub fn queue_warm_uploads(&mut self, keys: Vec<Vec<u8>>) {
         self.warm_uploads.clear();
+        if self.tuning.warm_upload_budget_us == 0 {
+            self.warm_requests = Default::default();
+            return;
+        }
         self.warm_requests = keys.into_iter();
         self.refill_warm_requests();
     }
@@ -251,6 +255,14 @@ impl WgpuRenderer {
         }
     }
 
+    fn warm_time_allowed(budget_us: u64, elapsed: std::time::Duration) -> bool {
+        budget_us > 0 && elapsed.as_micros() < u128::from(budget_us)
+    }
+
+    fn warm_bytes_allowed(max_bytes: usize, bytes: usize) -> bool {
+        bytes <= max_bytes
+    }
+
     fn warm_one_texture(&mut self) {
         self.refill_warm_requests();
         let Some(key) = self.warm_uploads.pop_front() else {
@@ -260,6 +272,17 @@ impl WgpuRenderer {
             return;
         }
         if self.textures.try_promote_for_upload(&key) {
+            let within_budget = self
+                .textures
+                .resolve_shared(&key)
+                .map(|texture| {
+                    Self::warm_bytes_allowed(self.tuning.warm_upload_max_bytes, texture.rgba.len())
+                })
+                .unwrap_or(true);
+            if !within_budget {
+                log::debug!(target:"yu-render", "warm upload skipped: byte budget exceeded");
+                return;
+            }
             if let Err(error) = self
                 .gpu_textures
                 .ensure_asset(&self.ctx, &mut self.textures, &key)
@@ -808,7 +831,7 @@ impl WgpuRenderer {
             self.tuning,
         )?;
         if (!self.warm_uploads.is_empty() || self.warm_requests.len() > 0)
-            && started.elapsed().as_millis() < 2
+            && Self::warm_time_allowed(self.tuning.warm_upload_budget_us, started.elapsed())
         {
             self.warm_one_texture();
         }
@@ -1555,6 +1578,46 @@ mod tests {
         PassTarget, ScreenSnapshot, TextureRef,
     };
     use yu_vfs::{Codec, MemSource};
+
+    #[test]
+    fn warm_budget_covers_off_default_saturation_and_overflow() {
+        use std::time::Duration;
+        assert!(!WgpuRenderer::warm_time_allowed(0, Duration::ZERO));
+        assert!(WgpuRenderer::warm_time_allowed(
+            2_000,
+            Duration::from_micros(1_999)
+        ));
+        assert!(!WgpuRenderer::warm_time_allowed(
+            2_000,
+            Duration::from_micros(2_000)
+        ));
+        assert!(!WgpuRenderer::warm_time_allowed(
+            2_000,
+            Duration::from_micros(2_001)
+        ));
+        assert!(WgpuRenderer::warm_bytes_allowed(usize::MAX, 4));
+        assert!(WgpuRenderer::warm_bytes_allowed(4, 4));
+        assert!(!WgpuRenderer::warm_bytes_allowed(4, 5));
+        assert!(!WgpuRenderer::warm_bytes_allowed(0, 1));
+    }
+
+    #[test]
+    fn warm_upload_off_and_oversize_skip_real_requests() {
+        let mut renderer = test_renderer();
+        renderer.textures.set_prefetch_enabled(true);
+        renderer.tuning.warm_upload_budget_us = 0;
+        renderer.queue_warm_uploads(vec![b"asset".to_vec()]);
+        assert!(renderer.warm_uploads.is_empty());
+        assert_eq!(renderer.warm_requests.len(), 0);
+
+        renderer.textures.insert_rgba(b"asset", 2, 2, vec![0; 16]);
+        renderer.tuning.warm_upload_budget_us = 2_000;
+        renderer.tuning.warm_upload_max_bytes = 4;
+        renderer.queue_warm_uploads(vec![b"asset".to_vec()]);
+        renderer.warm_one_texture();
+        assert!(renderer.warm_uploads.is_empty());
+        assert!(renderer.gpu_textures.asset_id(b"asset").is_none());
+    }
 
     fn test_renderer() -> WgpuRenderer {
         let textures = TextureStore::new(

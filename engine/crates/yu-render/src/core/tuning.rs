@@ -54,6 +54,10 @@ pub struct RenderTuning {
 
     pub pipeline_prewarm: bool,
 
+    pub warm_upload_budget_us: u64,
+
+    pub warm_upload_max_bytes: usize,
+
     pub png_backend: PngBackend,
 
     pub asset_timing: bool,
@@ -95,6 +99,8 @@ impl Default for RenderTuning {
             text_gpu: true,
             font_fallback: false,
             pipeline_prewarm: true,
+            warm_upload_budget_us: 2_000,
+            warm_upload_max_bytes: usize::MAX,
             png_backend: PngBackend::Image,
             asset_timing: false,
             tick_split: false,
