@@ -1,0 +1,27 @@
+{
+ "startup_cpu_levels": {
+  "identical": true
+ },
+ "size2_cpu_feature_0": {
+  "identical": true
+ },
+ "size2_cpu_feature_1": {
+  "identical": true
+ },
+ "size4_divide_pointer": {
+  "identical": true
+ },
+ "size4_pavgb_pointer": {
+  "identical": true
+ },
+ "identical_cases": 5,
+ "compared_cases": 5,
+ "differing_leaves": 0,
+ "leaves": [],
+ "twins": {
+  "size2_sse": "0x410f8c",
+  "size2_plain": "0x4103a4",
+  "size4_worker": "0x41d4e0",
+  "pavgb": "0x5b44cc"
+ }
+}

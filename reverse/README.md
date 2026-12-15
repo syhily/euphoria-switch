@@ -24,9 +24,11 @@ python scripts/run_flow_vectors.py
 python scripts/run_load_vectors.py
 python scripts/run_ea_vectors.py
 python scripts/run_merge_copy_vectors.py
+python scripts/run_merge_copy_vectors.py --game   # MERGE2 opaque region / dual-alpha kernel dispatch / COPY2 frozen copy on game/euphoriaHD.exe -> merge_copy_vectors_game.json + _diff.json
 python scripts/merge_overflow.py
 python scripts/run_scheduler_vectors.py
 python scripts/run_default_paths.py
+python scripts/run_default_paths.py --game   # startup CPU levels, SIZE2 setup per CPU feature byte, SIZE4 worker kernel per pointer on game/euphoriaHD.exe -> default_paths_game.json + _diff.json
 python scripts/run_reachability_vectors.py
 python scripts/run_rotation_vectors.py
 python scripts/run_cgact_matrix.py
@@ -81,6 +83,7 @@ python scripts/run_p2_system_media.py --game   # SOUND/MOVIE volume & pan / FPS 
 python scripts/run_p0_window.py --game   # WINDOW (caption / A,E / FLASH / SX,SY,WSX,WSY / window-0 constraints) and WINDOWINFO (defaults, secondary windows, missing-window queries) on game/euphoriaHD.exe (handler operands via game_map.operand_pairs, Win32 import slots by name) -> p0_window_vectors_game.json + _diff.json
 python scripts/run_p0_arg_ranges.py --game   # decoder keyword range kinds 1-28 (WAIT/DIALOG/SOUND/VARACT/FPS/FONT/LOAD/SAVE/MOUSE/WINDOW) and float-typed CG keywords on game/euphoriaHD.exe -> p0_arg_range_vectors_game.json + _diff.json
 python scripts/run_rectpaint_flag.py  # transparency flag after each RECTPAINT variant -> evidence/rectpaint_flag_vectors.json (also cpu_blend_transition.tsv from run_cpu_blend_grid.py: CGACT TRANSITION kernel for every SET)
+python scripts/run_rectpaint_flag.py --game   # the RECTPAINT transparency-flag cases on game/euphoriaHD.exe (0x42ba64 -> 0x42b528) -> rectpaint_flag_vectors_game.json + _diff.json
 python scripts/flatten_evidence.py   # evidence/*.json -> <name>.flat.tsv (path<TAB>value) for Rust include_str! readers
 python scripts/check_evidence_links.py   # non-zero when an evidence file has no Rust consumer or a 0474/unicorn test carries hand-copied expectations
 ```

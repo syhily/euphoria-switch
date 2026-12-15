@@ -673,3 +673,12 @@ def instruction_displacement(sdk_site, sdk_disp):
     if s_d.count(sdk_disp) != 1 or len(g_d) != len(s_d):
         raise KeyError(f"{sdk_site:#x}: operands {s_d} vs {g_d} do not witness {sdk_disp:#x}")
     return g_d[s_d.index(sdk_disp)]
+
+
+def same_address(sdk_va, n=0x40):
+    """`sdk_va` itself, after verifying the game carries the same bytes at the same address
+    (the CRT / MMX helpers at the start of `.text`: pavgb, the divide kernel, memcpy...)."""
+    sdk, game = _images()
+    if sdk.bytes(sdk_va, n) != game.bytes(sdk_va, n):
+        raise KeyError(f"{sdk_va:#x} is not byte-identical at the same address on the game")
+    return sdk_va

@@ -375,6 +375,41 @@ mod tests {
         }
     }
 
+    /// `merge_copy_vectors_game.json` against the SDK run: the MERGE2 opaque region, the
+    /// dual-alpha kernel dispatch and COPY2's frozen copy are identical on the game build
+    /// (merge `0x435ac4 -> 0x4355a4`, merge2 `0x43605c -> 0x435b44`, the kernels
+    /// `0x402444 -> 0x4024c8`, `0x402340 -> 0x4023c4`, the copy kernel `0x42bc48 -> 0x42b718`;
+    /// the kernel trace keeps its 0.474 labels).
+    #[test]
+    fn merge_copy_vectors_are_identical_on_the_game_build() {
+        use crate::test_evidence::{get, rows};
+        let sdk = rows(include_str!(
+            "../../../../../reverse/evidence/merge_copy_vectors.flat.tsv"
+        ));
+        let game = rows(include_str!(
+            "../../../../../reverse/evidence/merge_copy_vectors_game.flat.tsv"
+        ));
+        assert_eq!(sdk.len(), game.len());
+        for (path, value) in &sdk {
+            assert_eq!(get(&game, path), value, "{path}");
+        }
+        let diff = rows(include_str!(
+            "../../../../../reverse/evidence/merge_copy_vectors_game_diff.flat.tsv"
+        ));
+        assert_eq!(get(&diff, "differing_leaves"), "0");
+        assert_eq!(get(&diff, "identical_cases"), "3");
+        let check = rows(include_str!(
+            "../../../../../reverse/evidence/sdk_game_address_check.flat.tsv"
+        ));
+        for (twin, name) in [("merge", "merge"), ("merge2", "merge2")] {
+            assert_eq!(
+                get(&diff, &format!("twins.{twin}")),
+                get(&check, &format!("code.{name}.generated")),
+                "{twin}"
+            );
+        }
+    }
+
     /// `merge_copy_vectors.json` (real CGACT handler `0x435ac4` → row kernels): `MERGE2` from
     /// (X,Y) to the target's right/bottom edge — the opaque 4x4 case changes exactly the
     /// indices `5,6,7,9,10,11,13,14,15` with the source pixel, through the S = 256 kernel

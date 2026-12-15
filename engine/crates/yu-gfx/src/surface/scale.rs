@@ -237,6 +237,31 @@ mod tests {
         );
     }
 
+    /// `default_paths_game.json` against the SDK run: the startup CPU levels (which pointer the
+    /// init installs for SIZE4), the SIZE2 setup chosen per CPU feature byte and the SIZE4 worker
+    /// kernel per pointer are identical on the game build (setups `0x410c34 -> 0x410f8c`,
+    /// `0x41004c -> 0x4103a4`, worker `0x41cffc -> 0x41d4e0`; the divide / pavgb helpers are
+    /// byte-identical at the same addresses).
+    #[test]
+    fn default_paths_are_identical_on_the_game_build() {
+        use crate::test_evidence::{get, rows};
+        let sdk = rows(include_str!(
+            "../../../../../reverse/evidence/default_paths.flat.tsv"
+        ));
+        let game = rows(include_str!(
+            "../../../../../reverse/evidence/default_paths_game.flat.tsv"
+        ));
+        assert_eq!(sdk.len(), game.len());
+        for (path, value) in &sdk {
+            assert_eq!(get(&game, path), value, "{path}");
+        }
+        let diff = rows(include_str!(
+            "../../../../../reverse/evidence/default_paths_game_diff.flat.tsv"
+        ));
+        assert_eq!(get(&diff, "differing_leaves"), "0");
+        assert_eq!(get(&diff, "identical_cases"), "5");
+    }
+
     /// `reverse/evidence/cgact_pixels.tsv` rows `size2_fx_*` (real CGACT entry with the threaded
     /// worker): an 8x1 ramp scaled to 1x1 / 3x1 from a fractional start, so the `f` weight of the
     /// hundredth axis selects the tap. The fixture, the command and the expected pixels all come

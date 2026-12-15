@@ -425,6 +425,20 @@ class GamePixels:
         self.e.cdecl(self.FLUSH_ENTRY, [first])
 
 
+class GameCGAct(GamePixels):
+    """The plain `uc_cgact.CGAct` configuration on the game build: worker gate off, both yscfg
+    switches off and the CPU feature flags cleared (what the SDK harness starts from), so the
+    suites written against `CGAct` compare like with like (the worker path is `GamePixels`)."""
+
+    def __init__(self):
+        super().__init__()
+        self.e.p32(G["sw1"], 0)
+        self.e.p32(G["sw2"], 0)
+        self.e.p32(G["cpu_sse"], 0)
+        self.e.p32(G["cpu_sse"] + 4, 0)
+        self.e.p32(G["gate"], 0)
+
+
 def _confirm_ea_pairs():
     import game_map
     from map_sdk_to_game import GAME_EXE, Image

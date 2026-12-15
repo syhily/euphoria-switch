@@ -1,0 +1,12 @@
+opaque_region.identical	true
+dual_alpha_dispatch.identical	true
+copy2_freeze.identical	true
+identical_cases	3
+compared_cases	3
+differing_leaves	0
+leaves	[]
+twins.merge	"0x4355a4"
+twins.merge2	"0x435b44"
+twins.copy_kernel	"0x42b718"
+twins.merge_kernel	"0x4023c4"
+twins.merge_kernel2	"0x4024c8"

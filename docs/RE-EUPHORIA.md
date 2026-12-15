@@ -846,7 +846,10 @@ and the model that first wraps to signed 32 bits: after `>>16`, the two differ o
 `reverse/evidence/merge_overflow_vectors.json`. Implementations may use a wider intermediate; wrapping
 the product before the final `>>16` produces the same observable byte.
 
-Complete-command vectors in `reverse/evidence/merge_copy_vectors.json` close the wrapper layer:
+Complete-command vectors in `reverse/evidence/merge_copy_vectors.json` close the wrapper layer (all
+three identical on the game build, `merge_copy_vectors_game.json`: merge `0x435ac4 → 0x4355a4`,
+merge2 `0x43605c → 0x435b44`, kernels `0x402444 → 0x4024c8` / `0x402340 → 0x4023c4`, the copy
+kernel `0x42bc48 → 0x42b718`):
 
 - Command direction is **ID source → ID2 target** for both MERGE2 and COPY2; the earlier "ID2 source"
   description was wrong.
@@ -884,7 +887,8 @@ Complete-command vectors in `reverse/evidence/merge_copy_vectors.json` close the
 mode 1 (`RECTPAINT`): `px = (colour & 0xFFFFFF) | 0xFF000000`; mode 2 (`RECTPAINT2`): `px[3] = colour`
 (alpha only); mode 3 (`RECTPAINT3`): `px = colour`. The transparency flag (`img+0x7e`) follows the
 command (`reverse/evidence/rectpaint_flag_vectors.json`, real handler on a 2x2 layer with the flag
-initially clear and set; port `state.rs::paint_flag`): `RECTPAINT` leaves it untouched;
+initially clear and set — all 12 cases identical on the game build, `rectpaint_flag_vectors_game.json`,
+`0x42ba64 → 0x42b528` with the flag at `img+0x86`; port `state.rs::paint_flag`): `RECTPAINT` leaves it untouched;
 `RECTPAINT2` with alpha 255 clears it when the whole layer is covered and sets it for a partial
 region; `RECTPAINT2` with any other alpha and `RECTPAINT3` always set it. (Earlier text said modes
 2/3 "clear when the whole layer becomes opaque" without the mode-1 exception; the port marked all
@@ -1137,8 +1141,10 @@ the MMX2 `pavgb` kernel `0x4016d8`. Executing `0x403254` with configuration byte
 (1,1) installs `0x40171c`, `0x4016d8` and `0x4016d8` respectively (`default_paths.json`); with host
 CPU detection and both configuration bytes set, the routine reaches level 3.
 
-Dynamic path checks (`reverse/evidence/default_paths.json`) execute the real SIZE2 dispatcher and the
-real SIZE4 worker into a probe at the kernel entry: CPU feature 0 selects `0x41004c`, feature 1 selects
+Dynamic path checks (`reverse/evidence/default_paths.json`; identical on the game build,
+`default_paths_game.json` — setups `0x410c34 → 0x410f8c`, `0x41004c → 0x4103a4`, worker
+`0x41cffc → 0x41d4e0`, job block `+0x1da0`, the divide / pavgb helpers byte-identical at the same
+addresses) execute the real SIZE2 dispatcher and the real SIZE4 worker into a probe at the kernel entry: CPU feature 0 selects `0x41004c`, feature 1 selects
 `0x410c34`; a `0x5b34cc` value of `0x40171c` reaches the divide kernel and `0x4016d8` reaches pavgb.
 The Switch port therefore has a concrete deterministic contract: default to the threaded SIZE2 and
 pavgb SIZE4 paths, matching normal modern-Windows execution, with legacy paths only under an explicit

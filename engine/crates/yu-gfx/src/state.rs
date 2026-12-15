@@ -10643,6 +10643,36 @@ mod rectpaint_flag_tests {
         assert_eq!(checked, 12);
     }
 
+    /// `rectpaint_flag_vectors_game.json` against the SDK run: the transparency flag after every
+    /// RECTPAINT variant (12 cases, both initial flag states) is identical on the game build
+    /// (`0x42ba64 -> 0x42b528`; the flag lives at `img+0x86` there, `+0x7e` on 0.474).
+    #[test]
+    fn rectpaint_flag_vectors_are_identical_on_the_game_build() {
+        use crate::test_evidence::{get, rows};
+        let sdk = rows(include_str!(
+            "../../../../reverse/evidence/rectpaint_flag_vectors.flat.tsv"
+        ));
+        let game = rows(include_str!(
+            "../../../../reverse/evidence/rectpaint_flag_vectors_game.flat.tsv"
+        ));
+        assert_eq!(sdk.len(), game.len());
+        for (path, value) in &sdk {
+            assert_eq!(get(&game, path), value, "{path}");
+        }
+        let diff = rows(include_str!(
+            "../../../../reverse/evidence/rectpaint_flag_vectors_game_diff.flat.tsv"
+        ));
+        assert_eq!(get(&diff, "differing_leaves"), "0");
+        assert_eq!(get(&diff, "identical_cases"), "1");
+        let check = rows(include_str!(
+            "../../../../reverse/evidence/sdk_game_address_check.flat.tsv"
+        ));
+        assert_eq!(
+            get(&check, "code.rectpaint.generated"),
+            get(&diff, "twins.rectpaint")
+        );
+    }
+
     /// `render_boundary_vectors_game.json` against the SDK run: every leaf identical (RESIZE
     /// crops, ROTATION, SIZE2, RECTPAINT clipping/flag, COPY2 cases on the game build's
     /// handlers) and the diff report says so for all 21 cases.
