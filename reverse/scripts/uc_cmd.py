@@ -1,8 +1,52 @@
 #!/usr/bin/env python3
-"""Reusable Unicorn command-level harness with real variable store & expression evaluator."""
+"""Reusable Unicorn command-level harness with real variable store & expression evaluator.
+
+`--game` on the command line of a suite script selects the game build (`euphoriaHD.exe`): the
+harness extends the compositor twin and every address — evaluator table, CRT hooks, variable
+store, IAT slot, dummy name tables — comes from the generated maps (`game_map`), including the
+evaluator functions the matchers cannot pair (the float evaluator's body changed), which are
+read from the game's own startup code (`game_map.startup_eval_table`). The string-evaluator
+slots mirror the SDK harness's choice (every slot -> the string evaluator) so runs compare
+like with like.
+"""
 import struct
+import sys
 from unicorn.x86_const import UC_X86_REG_EAX, UC_X86_REG_ESP
-from uc_compositor import Compositor
+
+GAME = "--game" in sys.argv
+if GAME:
+    import game_map
+    from uc_compositor_game import Compositor
+    from uc_cgact_game import G
+
+    _table = game_map.startup_eval_table()
+    EVAL_TABLE = [(_table[o][0], _table[o][2]) for o in sorted(_table) if o < 0x7E066C]
+    STR_EVAL = _table[0x7E067C][2]
+    VARS_SLOT, FREE_IAT = game_map.displacement(0x421911, 0x7E04CC), game_map.indirect_call_slot(0x56D210)
+    OP_NEW, OP_DELETE = game_map.game_function(0x4603D0), game_map.instruction(0x4603DE)
+    ERROR_DIALOGS = tuple(G["errors"]) + tuple(game_map.displacement(0x429F19, a) for a in (0x45CB40, 0x45CB70, 0x45CB9C, 0x40CB98))
+    GETPTD, BUF_ALLOC = game_map.call_target(0x466072), game_map.call_target(0x4632F2, 0x4616D5)
+    PC, ARG_INT, LVALUE_A, LVALUE_B, ARG_STR, RESULT_FLAG = G["pc"], G["arg_int"], G["lvalue_a"], G["lvalue_b"], G["arg_str"], game_map.displacement(0x41D2F8, 0x7981C0)
+    CMD_NAMES, KW_NAMES = G["cmd_names"], G["kw_names"]
+else:
+    from uc_compositor import Compositor
+
+    EVAL_TABLE = [
+        (0x7E0630, 0x41D890), (0x7E0634, 0x41D890), (0x7E0638, 0x41D8C0), (0x7E063C, 0x41D890),
+        (0x7E0640, 0x41D8C0), (0x7E0644, 0x41D914), (0x7E0648, 0x41D914), (0x7E064C, 0x41D940),
+        (0x7E0650, 0x41D914), (0x7E0654, 0x41D940), (0x7E0658, 0x41D940), (0x7E065C, 0x41D940),
+        (0x7E0660, 0x41D940), (0x7E0664, 0x41D940),
+    ]
+    STR_EVAL = 0x41D85C
+    VARS_SLOT, FREE_IAT = 0x7E04CC, 0x56D210
+    OP_NEW, OP_DELETE = 0x4603D0, 0x4603DE
+    ERROR_DIALOGS = (0x45CB10, 0x45CB40, 0x45CB70, 0x45CB9C, 0x40CB98)
+    GETPTD, BUF_ALLOC = 0x466072, 0x4632F2
+    PC, ARG_INT, LVALUE_A, LVALUE_B, ARG_STR, RESULT_FLAG = 0x7E04D8, 0x660280, 0x6605A0, 0x660740, 0x660B00, 0x7981C0
+    CMD_NAMES, KW_NAMES = 0x7E04E0, 0x7E04E4
+# The SDK harness points all five string-evaluator slots at the string evaluator; the game
+# slots are consecutive with the startup-written ones (0x7e0670 -> 0x7e4624), the first one below.
+STR_EVAL_SLOTS = tuple(_table[0x7E0670][0] - 4 + 4 * i for i in range(5)) if GAME else tuple(0x7E066C + i * 4 for i in range(5))
 
 
 class CmdHarness(Compositor):
@@ -12,30 +56,15 @@ class CmdHarness(Compositor):
         self.PTD = self.alloc(0x100, fill=0)    # MSVC CRT per-thread data (_getptd)
         free_stub = 0x0F0003C0                   # CRT free() IAT slot (callee cleans one arg)
         self.u.mem_write(free_stub, b"\xc2\x04\x00")
-        self.e.p32(0x56D210, free_stub)
-        self.e.p32(0x7E04CC, self.VARS)
+        self.e.p32(FREE_IAT, free_stub)
+        self.e.p32(VARS_SLOT, self.VARS)
         self.errors = []
-        # Real startup evaluator table (decomp.c:35687-35697).
-        for off, fn in (
-            (0x7E0630, 0x41D890),
-            (0x7E0634, 0x41D890),
-            (0x7E0638, 0x41D8C0),
-            (0x7E063C, 0x41D890),
-            (0x7E0640, 0x41D8C0),
-            (0x7E0644, 0x41D914),
-            (0x7E0648, 0x41D914),
-            (0x7E064C, 0x41D940),
-            (0x7E0650, 0x41D914),
-            (0x7E0654, 0x41D940),
-            (0x7E0658, 0x41D940),
-            (0x7E065C, 0x41D940),
-            (0x7E0660, 0x41D940),
-            (0x7E0664, 0x41D940),
-        ):
+        # Real startup evaluator table (decomp.c:35687-35697; the game build's own startup code).
+        for off, fn in EVAL_TABLE:
             self.e.p32(off, fn)
-        for i in range(5):
-            self.e.p32(0x7E066C + i * 4, 0x41D85C)
-        # Initialize 0x7e04e0/0x7e04e4 dummy command/keyword name pointers so error paths don't fault.
+        for i, off in enumerate(STR_EVAL_SLOTS):
+            self.e.p32(off, STR_EVAL if GAME else 0x41D85C)
+        # Initialize the dummy command/keyword name pointers so error paths don't fault.
         cmd_names = self.alloc(0x400, fill=0)
         kw_names = self.alloc(0x400, fill=0)
         dummy_s = self.alloc(16, fill=0)
@@ -43,27 +72,27 @@ class CmdHarness(Compositor):
         for i in range(128):
             self.e.p32(cmd_names + i * 4, dummy_s)
             self.e.p32(kw_names + i * 4, cmd_names)
-        self.e.p32(0x7E04E0, cmd_names)
-        self.e.p32(0x7E04E4, kw_names)
+        self.e.p32(CMD_NAMES, cmd_names)
+        self.e.p32(KW_NAMES, kw_names)
 
     def _hook_code(self, u, a, size, ud):
-        if a == 0x4603D0:  # operator new(size)
+        if a == OP_NEW:  # operator new(size)
             esp = u.reg_read(UC_X86_REG_ESP)
             n = self.r32(esp + 4)
             self._ret(self.alloc(n, fill=0))
             return
-        if a == 0x4603DE:  # operator delete(ptr)
+        if a == OP_DELETE:  # operator delete(ptr)
             self._ret(0)
             return
-        if a in (0x45CB10, 0x45CB40, 0x45CB70, 0x45CB9C, 0x40CB98):
+        if a in ERROR_DIALOGS:
             esp = u.reg_read(UC_X86_REG_ESP)
             self.errors.append((hex(a), self.r32(esp + 4)))
             self._ret(0)
             return
-        if a == 0x466072:  # MSVC CRT _getptd()
+        if a == GETPTD:  # MSVC CRT _getptd()
             self._ret(self.PTD)
             return
-        if a == 0x4632F2:  # MSVC CRT buffer allocator used by 0x4616d5 (size in [esp+4])
+        if a == BUF_ALLOC:  # MSVC CRT buffer allocator used by 0x4616d5 (size in [esp+4])
             esp = u.reg_read(UC_X86_REG_ESP)
             self._ret(self.alloc(max(self.r32(esp + 4), 1), fill=0))
             return
@@ -179,12 +208,12 @@ class CmdHarness(Compositor):
         self.u.mem_write(self.DATA + 0x3000, bytes([len(args)]))
         self.e.p32(self.DATA + 0x4000, self.DATA + 0x2000)
         self.e.p32(self.CTX + 0x8010, 0)
-        self.e.p32(0x7E04D8, 0)
-        self.u.mem_write(0x660280, b"\x00" * 0x1000)
-        self.u.mem_write(0x6605A0, b"\x00" * 0x400)
-        self.u.mem_write(0x660740, b"\x00" * 0x400)
-        self.u.mem_write(0x660B00, b"\x00" * 0x400)
-        self.u.mem_write(0x7981C0, b"\x00")
+        self.e.p32(PC, 0)
+        self.u.mem_write(ARG_INT, b"\x00" * 0x1000)
+        self.u.mem_write(LVALUE_A, b"\x00" * 0x400)
+        self.u.mem_write(LVALUE_B, b"\x00" * 0x400)
+        self.u.mem_write(ARG_STR, b"\x00" * 0x400)
+        self.u.mem_write(RESULT_FLAG, b"\x00")
         self.errors = []
         self.e.cdecl(addr, [])
         return self.u.reg_read(UC_X86_REG_EAX)

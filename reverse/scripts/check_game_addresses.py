@@ -67,7 +67,12 @@ def load(name):
 
 
 def main():
+    import game_map
+
     byte_map, norm_map = load("sdk_game_map.json"), load("sdk_game_map_normalized.json")
+    # Evaluators the matchers cannot pair (the float evaluator's body changed) are read from the
+    # game's own startup code: `{sdk evaluator: game evaluator}`.
+    startup_eval = {sdk_fn: game_fn for _, sdk_fn, game_fn in game_map.startup_eval_table().values()}
     code = {}
     for key, sdk in CODE.items():
         got = G.get(key)
@@ -84,6 +89,8 @@ def main():
                 # Several game functions share the SDK prologue; the harness address is one of
                 # the generator's candidates (the others are listed so the tie can be broken).
                 src, ok = "shape-candidate", True
+            elif got and startup_eval.get(sdk) == got:
+                game, src, ok = f"{got:#x}", "startup-table", True
         code[key] = {"sdk": f"{sdk:#x}", "generated": game, "harness": f"{got:#x}" if got else None,
                      "source": src, "ok": ok, "candidates": rec.get("prefix_matches")}
     kernels = {}
@@ -105,6 +112,10 @@ def main():
             reverse.setdefault(g, set()).add(s)
     # Every data address the game harness writes must be the game side of some absolute operand
     # of a mapped SDK function; the SDK candidates are recorded so a label can be checked.
+    # The evaluator table bases (never written by the startup themselves) sit one slot below the
+    # first startup-written slot in both builds: dispatch 0x7e0630 -> 0x7e45e4, streval 0x7e066c -> 0x7e4620.
+    table = game_map.startup_eval_table()
+    adjacent = {"dispatch": (0x7E0630, table[0x7E0634][0] - 4), "streval": (0x7E066C, table[0x7E0670][0] - 4)}
     data = {}
     for key, got in G.items():
         if key in CODE or key in KERNELS or key in ("errors",):
@@ -117,9 +128,13 @@ def main():
             candidates = reverse.get(f"{got:#x}", set())
             expected = DATA.get(key)
             expected = expected if isinstance(expected, tuple) else ((expected,) if expected else ())
+            ok = bool(candidates) and (not expected or any(f"{e:#x}" in candidates for e in expected))
+            if not ok and key in adjacent and got == adjacent[key][1]:
+                candidates = {f"{adjacent[key][0]:#x}"}  # derived: one slot below the startup-written one
+                ok = True
             data[key].append({"harness": f"{got:#x}", "sdk_candidates": sorted(candidates),
                               "labelled_sdk": [f"{e:#x}" for e in expected if e],
-                              "ok": bool(candidates) and (not expected or any(f"{e:#x}" in candidates for e in expected))})
+                              "ok": ok})
     workers = {}
     for job, got in __import__("uc_cgact_game").WORKERS.items():
         sdk = {0x0B: 0x41D5EC, 0x15: 0x41D2F8, 0x29: 0x41CFFC, 0x65: 0x41CF04, 0x66: 0x41CDC4, 0x67: 0x41CCCC, 0x68: 0x41CB9C}[job]
@@ -164,7 +179,6 @@ def main():
     # index): derived from a paired neighbour by instruction index / "function after the final ret",
     # each derivation verifying the normalized shape (`game_map.instruction` / `following_function`
     # raise otherwise). The EA sequence suite runs on these; its diff report must record the same.
-    import game_map
 
     derived = {}
     for key, rule, sdk, game in (
@@ -200,6 +214,24 @@ def main():
         if not game:
             game = (norm_map.get(f"{sdk:#x}") or {}).get("game")
         paired[name] = {"sdk": f"{sdk:#x}", "game": game, "ok": game is not None}
+    # The command harness (uc_cmd.py --game): evaluator dispatch table as the game's own startup
+    # writes it (the float evaluator's body changed, so the matchers cannot pair it), and the CRT
+    # helpers reached through mapped call sites (their bodies differ between the CRTs).
+    evaluators = {}
+    for sdk_slot, (game_slot, sdk_fn, game_fn) in sorted(game_map.startup_eval_table().items()):
+        evaluators[f"{sdk_slot:#x}"] = {"sdk": f"{sdk_fn:#x}", "game": f"{game_fn:#x}", "game_slot": f"{game_slot:#x}", "ok": bool(game_fn)}
+    crt = {}
+    for name, derive in (
+        ("operator_new", lambda: game_map.game_function(0x4603D0)),
+        ("operator_delete", lambda: game_map.instruction(0x4603DE)),
+        ("getptd", lambda: game_map.call_target(0x466072)),
+        ("buffer_allocator", lambda: game_map.call_target(0x4632F2, 0x4616D5)),
+        ("free_iat", lambda: game_map.indirect_call_slot(0x56D210)),
+    ):
+        try:
+            crt[name] = {"game": f"{derive():#x}", "ok": True}
+        except KeyError as e:
+            crt[name] = {"game": None, "ok": False, "error": str(e)}
     summary = {
         "code": sum(1 for v in code.values() if v["ok"]), "code_total": len(code),
         "kernels": sum(1 for v in kernels.values() for e in v if e["ok"]), "kernels_total": sum(len(v) for v in kernels.values()),
@@ -211,10 +243,12 @@ def main():
         "derived": sum(1 for v in derived.values() if v["ok"]), "derived_total": len(derived),
         "keywords": sum(1 for v in keywords.values() if v["ok"]), "keywords_total": len(keywords),
         "paired": sum(1 for v in paired.values() if v["ok"]), "paired_total": len(paired),
+        "evaluators": sum(1 for v in evaluators.values() if v["ok"]), "evaluators_total": len(evaluators),
+        "crt": sum(1 for v in crt.values() if v["ok"]), "crt_total": len(crt),
     }
     out = {"summary": summary, "code": code, "kernels": kernels, "workers": workers, "data": data,
            "compositor_code": compositor, "compositor_job": compositor_job, "compositor_img": compositor_img,
-           "derived": derived, "keywords": keywords, "paired": paired}
+           "derived": derived, "keywords": keywords, "paired": paired, "evaluators": evaluators, "crt": crt}
     (EVIDENCE_ROOT / "sdk_game_address_check.json").write_text(json.dumps(out, indent=1, sort_keys=True) + "\n")
     print(json.dumps(summary))
     bad = [k for k, v in code.items() if not v["ok"]] + [f"worker {k}" for k, v in workers.items() if not v["ok"]] + [k for k, v in data.items() for e in v if not e["ok"]]
@@ -223,6 +257,7 @@ def main():
     bad += [f"compositor img {k}" for k, v in compositor_img.items() if not v["ok"]]
     bad += [f"derived {k}" for k, v in derived.items() if not v["ok"]]
     bad += [f"paired {k}" for k, v in paired.items() if not v["ok"]]
+    bad += [f"crt {k}" for k, v in crt.items() if not v["ok"]]
     print("unpaired:", bad)
     return 0 if not bad else 1
 

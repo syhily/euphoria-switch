@@ -954,11 +954,10 @@ mod tests {
             "../../../../reverse/evidence/sdk_game_address_check.flat.tsv"
         ));
         assert_eq!(get(&evidence, "summary.code_total"), "28");
-        assert_eq!(
-            get(&evidence, "summary.code"),
-            "27",
-            "only the float evaluator is unpaired"
-        );
+        assert_eq!(get(&evidence, "summary.code"), "28");
+        // The float evaluator (body changed in 2014) is the one code entry the matchers cannot
+        // pair: its twin comes from the game's own startup code.
+        assert_eq!(get(&evidence, "code.eval_flt.source"), "\"startup-table\"");
         assert_eq!(get(&evidence, "summary.kernels"), "4");
         assert_eq!(get(&evidence, "summary.workers"), "7");
         // The compositor twin (`uc_compositor_game.py`): every entry point, job-block field and
@@ -1042,6 +1041,24 @@ mod tests {
                 "{name}"
             );
         }
+        // Evaluator dispatch table as the game's own startup writes it and the CRT helpers the
+        // command harness hooks (float evaluator 0x41d940 -> 0x41de24 is only reachable this way).
+        assert_eq!(get(&evidence, "summary.evaluators_total"), "16");
+        assert_eq!(get(&evidence, "summary.evaluators"), "16");
+        assert_eq!(get(&evidence, "evaluators.0x7e064c.game"), "\"0x41de24\"");
+        assert_eq!(get(&evidence, "evaluators.0x7e0648.game"), "\"0x41ddf8\"");
+        assert_eq!(get(&evidence, "evaluators.0x7e0670.game"), "\"0x41dc28\"");
+        assert_eq!(get(&evidence, "evaluators.0x7e067c.game"), "\"0x41dd40\"");
+        assert_eq!(get(&evidence, "summary.crt"), "5");
+        for name in [
+            "operator_new",
+            "operator_delete",
+            "getptd",
+            "buffer_allocator",
+            "free_iat",
+        ] {
+            assert_eq!(get(&evidence, &format!("crt.{name}.ok")), "true", "{name}");
+        }
         // The D3D presenter's twin is the byte-identical body at 0x45ba18 (the hand note
         // 0x45bb20 was a mid-function address).
         assert_eq!(get(&evidence, "paired.d3d_presenter.game"), "\"0x45ba18\"");
@@ -1056,12 +1073,9 @@ mod tests {
             assert_eq!(get(&evidence, &format!("keywords.{name}.ok")), "true");
         }
         let unpaired = [
-            ("code", "eval_flt"),
             ("data", "kw_names"),
             ("data", "kw_types"),
             ("data", "kw_strs"),
-            ("data", "dispatch"),
-            ("data", "streval"),
             ("data", "result_i64"),
         ];
         let mut seen: Vec<(&str, &str)> = Vec::new();

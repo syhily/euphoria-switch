@@ -40,6 +40,7 @@ SDK_FUNCTIONS = [
     0x45C7D4,  # image constructor (transition-mask suite)
     0x41208C, 0x408618, 0x412644, 0x412748, 0x40F424, 0x412858, 0x412864,  # frame loop stages (frame-timing suite)
     0x403F2C,  # frame entry (frame-timing suite)
+    0x466072, 0x4632F2, 0x4616D5, 0x4603D0,  # CRT _getptd / buffer allocator / its caller / operator new (command harness)
 ]
 
 

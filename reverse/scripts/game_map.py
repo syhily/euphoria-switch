@@ -225,3 +225,99 @@ def derived_displacement(pairs, disp, choose=None):
         if len(got) != 1:
             raise KeyError(f"displacement {key}: chooser left {got}")
     return int(got[0], 16)
+
+
+def call_target(sdk_callee, caller=None):
+    """The game twin of `sdk_callee` as the target of a mapped call site: a `call sdk_callee`
+    instruction inside a paired function (the record's `calls` pairs map call sites), mapped with
+    `instruction()` and resolved. CRT helpers whose bodies changed between the runtimes are
+    still reachable this way."""
+    byte_map, norm_map, _ = maps()
+    sdk, game = _images()
+    candidates = [caller] if caller else []
+    if not candidates:
+        for key, rec in list(byte_map.items()) + list(norm_map.items()):
+            if rec.get("game"):
+                candidates.append(int(key, 16))
+    for start in candidates:
+        try:
+            rec = record(start)
+        except KeyError:
+            continue
+        s_ins = _disasm(sdk, start, 0x1000)
+        for step in s_ins:
+            if step[1] == "call" and step[2] == f"{sdk_callee:#x}":
+                try:
+                    site = instruction(step[0])
+                except KeyError:
+                    break  # the streams diverged before this site; this caller cannot vouch for it
+                g_ins = _disasm(game, int(rec["game"], 16), 0x1000)
+                for g in g_ins:
+                    if g[0] == site:
+                        if g[1] != "call":
+                            raise KeyError(f"call site {step[0]:#x} maps to a {g[1]}")
+                        return int(g[2], 16)
+    raise KeyError(f"no paired call site of {sdk_callee:#x}")
+
+
+def indirect_call_slot(sdk_slot, caller=None):
+    """The game IAT/vtable slot of `call dword ptr [sdk_slot]`, through a mapped call site."""
+    byte_map, norm_map, _ = maps()
+    sdk, game = _images()
+    candidates = [caller] if caller else []
+    if not candidates:
+        for key, rec in list(byte_map.items()) + list(norm_map.items()):
+            if rec.get("game"):
+                candidates.append(int(key, 16))
+    for start in candidates:
+        try:
+            rec = record(start)
+        except KeyError:
+            continue
+        for step in _disasm(sdk, start, 0x1000):
+            if step[1] == "call" and step[2] == f"dword ptr [{sdk_slot:#x}]":
+                try:
+                    site = instruction(step[0])
+                except KeyError:
+                    break
+                for g in _disasm(game, int(rec["game"], 16), 0x1000):
+                    if g[0] == site:
+                        text = g[2].removeprefix("dword ptr [").rstrip("]")
+                        return int(text, 16)
+    raise KeyError(f"no paired indirect call site through {sdk_slot:#x}")
+
+
+def startup_eval_table():
+    """The evaluator dispatch tables as the game's own startup writes them: from the instruction
+    paired with the SDK startup's first `mov reg, imm` (0x458da9), every `mov reg, imm` /
+    `mov [slot], reg` pair until the next `call`, as `{sdk_slot: (game_slot, sdk_fn, game_fn)}`."""
+    sdk, game = _images()
+    site = instruction(0x458DA9)
+    regs_s, regs_g, table = {}, {}, {}
+    for s, g in zip(_disasm(sdk, 0x458DA9, 0x100), _disasm(game, site, 0x100)):
+        if s[1] == "call":
+            break
+        if s[1] != g[1]:
+            raise KeyError("startup evaluator-table streams diverge")
+        if s[1] == "mov":
+            s_ops, g_ops = s[2].split(", "), g[2].split(", ")
+            if len(s_ops) == 2 and s_ops[1].startswith("0x") and not s_ops[0].startswith("dword"):
+                regs_s[s_ops[0]], regs_g[g_ops[0]] = int(s_ops[1], 16), int(g_ops[1], 16)
+            elif len(s_ops) == 2 and s_ops[0].startswith("dword ptr ["):
+                slot = int(s_ops[0].removeprefix("dword ptr [").rstrip("]"), 16)
+                gslot = int(g_ops[0].removeprefix("dword ptr [").rstrip("]"), 16)
+                if s_ops[1].startswith("0x"):
+                    table[slot] = (gslot, int(s_ops[1], 16), int(g_ops[1], 16))
+                else:
+                    table[slot] = (gslot, regs_s[s_ops[1]], regs_g[g_ops[1]])
+    return table
+
+
+def union_displacement(disp, choose):
+    """The game side of `disp` over every mapped function's operand pairs, `choose(candidates)`
+    picking the one meant (for numbers several structs share)."""
+    candidates = {int(c, 16) for c in maps()[2].get(f"{disp:#x}", set())}
+    got = [c for c in candidates if choose(c)]
+    if len(got) != 1:
+        raise KeyError(f"displacement {disp:#x}: chooser left {sorted(hex(c) for c in got)} of {sorted(hex(c) for c in candidates)}")
+    return got[0]

@@ -45,11 +45,11 @@
   },
   "eval_flt": {
    "candidates": [],
-   "generated": null,
+   "generated": "0x41de24",
    "harness": "0x41de24",
-   "ok": false,
+   "ok": true,
    "sdk": "0x41d940",
-   "source": "shape"
+   "source": "startup-table"
   },
   "eval_int": {
    "candidates": null,
@@ -510,6 +510,28 @@
    "sdk": "0x7914a0"
   }
  },
+ "crt": {
+  "buffer_allocator": {
+   "game": "0x4656c2",
+   "ok": true
+  },
+  "free_iat": {
+   "game": "0x570214",
+   "ok": true
+  },
+  "getptd": {
+   "game": "0x467e7b",
+   "ok": true
+  },
+  "operator_delete": {
+   "game": "0x4627be",
+   "ok": true
+  },
+  "operator_new": {
+   "game": "0x4627b0",
+   "ok": true
+  }
+ },
  "data": {
   "arg_int": [
    {
@@ -647,8 +669,10 @@
     "labelled_sdk": [
      "0x7e0630"
     ],
-    "ok": false,
-    "sdk_candidates": []
+    "ok": true,
+    "sdk_candidates": [
+     "0x7e0630"
+    ]
    }
   ],
   "ev_done": [
@@ -940,8 +964,10 @@
     "labelled_sdk": [
      "0x7e066c"
     ],
-    "ok": false,
-    "sdk_candidates": []
+    "ok": true,
+    "sdk_candidates": [
+     "0x7e066c"
+    ]
    }
   ],
   "sw1": [
@@ -987,6 +1013,104 @@
    "ok": true,
    "rule": "instruction(0x44d3c8)",
    "sdk": "0x44d3c8"
+  }
+ },
+ "evaluators": {
+  "0x7e0634": {
+   "game": "0x41dd74",
+   "game_slot": "0x7e45e8",
+   "ok": true,
+   "sdk": "0x41d890"
+  },
+  "0x7e0638": {
+   "game": "0x41dda4",
+   "game_slot": "0x7e45ec",
+   "ok": true,
+   "sdk": "0x41d8c0"
+  },
+  "0x7e063c": {
+   "game": "0x41dd74",
+   "game_slot": "0x7e45f0",
+   "ok": true,
+   "sdk": "0x41d890"
+  },
+  "0x7e0640": {
+   "game": "0x41dda4",
+   "game_slot": "0x7e45f4",
+   "ok": true,
+   "sdk": "0x41d8c0"
+  },
+  "0x7e0648": {
+   "game": "0x41ddf8",
+   "game_slot": "0x7e45fc",
+   "ok": true,
+   "sdk": "0x41d914"
+  },
+  "0x7e064c": {
+   "game": "0x41de24",
+   "game_slot": "0x7e4600",
+   "ok": true,
+   "sdk": "0x41d940"
+  },
+  "0x7e0650": {
+   "game": "0x41ddf8",
+   "game_slot": "0x7e4604",
+   "ok": true,
+   "sdk": "0x41d914"
+  },
+  "0x7e0654": {
+   "game": "0x41de24",
+   "game_slot": "0x7e4608",
+   "ok": true,
+   "sdk": "0x41d940"
+  },
+  "0x7e065c": {
+   "game": "0x41de24",
+   "game_slot": "0x7e4610",
+   "ok": true,
+   "sdk": "0x41d940"
+  },
+  "0x7e0660": {
+   "game": "0x41de24",
+   "game_slot": "0x7e4614",
+   "ok": true,
+   "sdk": "0x41d940"
+  },
+  "0x7e0664": {
+   "game": "0x41de24",
+   "game_slot": "0x7e4618",
+   "ok": true,
+   "sdk": "0x41d940"
+  },
+  "0x7e0668": {
+   "game": "0x41de24",
+   "game_slot": "0x7e461c",
+   "ok": true,
+   "sdk": "0x41d940"
+  },
+  "0x7e0670": {
+   "game": "0x41dc28",
+   "game_slot": "0x7e4624",
+   "ok": true,
+   "sdk": "0x41d744"
+  },
+  "0x7e0674": {
+   "game": "0x41dc28",
+   "game_slot": "0x7e4628",
+   "ok": true,
+   "sdk": "0x41d744"
+  },
+  "0x7e0678": {
+   "game": "0x41dc28",
+   "game_slot": "0x7e462c",
+   "ok": true,
+   "sdk": "0x41d744"
+  },
+  "0x7e067c": {
+   "game": "0x41dd40",
+   "game_slot": "0x7e4630",
+   "ok": true,
+   "sdk": "0x41d85c"
   }
  },
  "kernels": {
@@ -1162,7 +1286,7 @@
   }
  },
  "summary": {
-  "code": 27,
+  "code": 28,
   "code_total": 28,
   "compositor_code": 8,
   "compositor_code_total": 8,
@@ -1170,10 +1294,14 @@
   "compositor_img_total": 14,
   "compositor_job": 10,
   "compositor_job_total": 10,
-  "data": 32,
+  "crt": 5,
+  "crt_total": 5,
+  "data": 34,
   "data_total": 38,
   "derived": 3,
   "derived_total": 3,
+  "evaluators": 16,
+  "evaluators_total": 16,
   "kernels": 4,
   "kernels_total": 4,
   "keywords": 3,
