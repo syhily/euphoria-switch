@@ -74,8 +74,6 @@ pub struct GfxCapture {
     eager: bool,
 
     pub missing_pixels: u64,
-
-    pub snapshot_replays: u64,
 }
 
 impl GfxCapture {
@@ -91,7 +89,6 @@ impl GfxCapture {
 
             eager: true,
             missing_pixels: 0,
-            snapshot_replays: 0,
         }
     }
 
@@ -265,24 +262,6 @@ impl GfxCapture {
         self.pixels.insert(id, base.clone());
         Some(base)
     }
-
-    fn replay_snapshot(&mut self, id: CopyId, state: &GfxState) -> Option<MirrorPixels> {
-        let frame = state.frame();
-        self.soft.set_last_screen(self.last_screen.clone());
-        self.soft.render_frame(&frame);
-        let Some(surface) = self.soft.snapshot_surface_arc(id) else {
-            log::warn!(
-                target: "yu-engine",
-                "[caption] soft replay did not materialize snapshot {}",
-                id.0
-            );
-            return None;
-        };
-        let mirror = MirrorPixels::Surface(surface);
-        self.pixels.insert(id, mirror.clone());
-        self.snapshot_replays += 1;
-        Some(mirror)
-    }
 }
 
 impl LayerCapture for GfxCapture {
@@ -305,14 +284,13 @@ impl LayerCapture for GfxCapture {
             TextureRef::Snapshot(copy_id) => {
                 let mirror = self
                     .snapshot_pixels(*copy_id)
-                    .or_else(|| self.chain_snapshot(*copy_id, state))
-                    .or_else(|| self.replay_snapshot(*copy_id, state));
+                    .or_else(|| self.chain_snapshot(*copy_id, state));
                 if mirror.is_none() {
                     self.wanted.insert(*copy_id);
                     self.missing_pixels += 1;
                     log::warn!(
                         target: "yu-engine",
-                        "[caption] snapshot {} pixels not materialized (readback + replay failed); deferred",
+                        "[caption] snapshot {} pixels not materialized (readback + copy chain failed); deferred",
                         copy_id.0
                     );
                 }
@@ -898,7 +876,6 @@ mod tests {
         let mut renderer = SoftRenderer::new(glyph_store());
         renderer.render_frame(&frame);
         assert_eq!(renderer.snapshot_surface(id).unwrap().rgba, expected);
-        assert_eq!(capture.snapshot_replays, 0);
     }
 
     #[test]
@@ -1327,7 +1304,6 @@ mod tests {
             check(b"second", second),
             check(b"crop", [blue, blue, red, clear].concat()),
         ];
-        assert_eq!(capture.snapshot_replays, 0);
         assert!(gfx.copies().is_empty() && gfx.images().is_empty());
         gfx.consume_events(&[
             VmEvent::FrameEnd { frame: 1 },
@@ -1461,7 +1437,6 @@ mod tests {
             assert_eq!(image.rgba, expected);
             assert_eq!(renderer.snapshot_surface(id).unwrap().rgba, expected);
         }
-        assert_eq!(capture.snapshot_replays, 0);
     }
 
     #[test]
@@ -1565,7 +1540,6 @@ mod tests {
             let image = capture.capture(&gfx, id).unwrap().unwrap();
             assert_eq!(image.rgba, expected, "SAVE ID={id:?}");
         }
-        assert_eq!(capture.snapshot_replays, 0);
         assert!(gfx.images().is_empty(), "solid fills must not be replayed");
         assert!(
             gfx.copies().is_empty(),
@@ -1798,7 +1772,6 @@ mod tests {
                 color.repeat(2)
             );
         }
-        assert_eq!(capture.snapshot_replays, 0);
         assert!(gfx.copies().is_empty());
     }
 
@@ -1954,7 +1927,6 @@ mod tests {
             );
         }
         assert!(gfx.images().is_empty() && gfx.copies().is_empty());
-        assert_eq!(capture.snapshot_replays, 0);
         let mut renderer = SoftRenderer::new(store);
         renderer.render_frame(&gfx.frame());
         for (id, expected) in ids.into_iter().zip(transform_expected()) {
@@ -2118,7 +2090,6 @@ mod tests {
             assert_eq!(capture.capture(&gfx, key).unwrap().unwrap().rgba, expected);
         }
         assert!(gfx.images().is_empty() && gfx.copies().is_empty());
-        assert_eq!(capture.snapshot_replays, 0);
         renderer.render_frame(&gfx.frame());
         for (id, expected) in ids.into_iter().zip(partial_expected()) {
             assert_eq!(renderer.snapshot_surface(id).unwrap().rgba, expected);
@@ -2151,7 +2122,6 @@ mod tests {
             assert_eq!(renderer.snapshot_surface(id).unwrap().rgba, expected);
         }
         assert!(gfx.images().is_empty() && gfx.copies().is_empty());
-        assert_eq!(capture.snapshot_replays, 0);
         let table = screen_copy_table();
         let info = |key| {
             gfx.query_info(
@@ -2196,7 +2166,6 @@ mod tests {
             assert_eq!(capture.capture(&gfx, name).unwrap().unwrap().rgba, expected);
         }
         assert!(gfx.copies().is_empty());
-        assert_eq!(capture.snapshot_replays, 0);
     }
 
     #[test]
@@ -2762,7 +2731,6 @@ mod tests {
             capture.capture(&gfx, b"saved").unwrap().unwrap().rgba,
             expected
         );
-        assert_eq!(capture.snapshot_replays, 0);
         assert!(gfx.copies().is_empty() && gfx.images().is_empty());
         let saved = gfx
             .layer(&yu_gfx::path::normalize(b"saved", None, false).path)
@@ -2905,7 +2873,6 @@ mod tests {
             capture.capture(&gfx, b"saved").unwrap().unwrap().rgba,
             expected
         );
-        assert_eq!(capture.snapshot_replays, 0);
         assert!(gfx.copies().is_empty() && gfx.images().is_empty());
         let saved = gfx
             .layer(&yu_gfx::path::normalize(b"saved", None, false).path)
@@ -3037,7 +3004,6 @@ mod tests {
             capture.capture(&gfx, b"saved").unwrap().unwrap().rgba,
             expected
         );
-        assert_eq!(capture.snapshot_replays, 0);
     }
 
     #[test]
@@ -4289,7 +4255,6 @@ mod tests {
                     gfx.copies()
                 );
                 assert_eq!(image.rgba, expected, "rect={rect:?}, source={source:?}");
-                assert_eq!(capture.snapshot_replays, 0);
             }
         });
     }
@@ -4323,7 +4288,6 @@ mod tests {
         let image = capture.capture(&gfx, b"SECOND").unwrap().unwrap();
         assert_eq!((image.width, image.height), (1, 2));
         assert_eq!(image.rgba, [[255, 0, 0, 128], [0, 0, 255, 255]].concat());
-        assert_eq!(capture.snapshot_replays, 0);
     }
 
     #[test]
@@ -4409,6 +4373,24 @@ mod tests {
         assert_eq!((image.width, image.height), (4, 4));
         assert_eq!(&image.rgba[..4], [200, 100, 50, 255]);
         assert_eq!(*calls.borrow(), 1);
+    }
+
+    #[test]
+    fn screen_copy_without_frozen_readback_defers_instead_of_replaying() {
+        let mut store = TextureStore::new(
+            Box::new(MemSource::new(Codec::Cp932)),
+            Codec::Cp932,
+            Vec::new(),
+        );
+        store.insert_rgba(b"placeholder", 1, 1, vec![200, 100, 50, 255]);
+        let mut capture = GfxCapture::new(store, SharedMem::new(Codec::Cp932));
+        capture.set_eager(false);
+        let gfx = screen_copy_state();
+        let id = gfx.copies()[0].id;
+
+        assert!(capture.capture(&gfx, b"THUMB").expect("capture").is_none());
+        assert_eq!(capture.missing_pixels, 1);
+        assert!(capture.observe(&gfx.frame()).contains(&id));
     }
 
     #[test]

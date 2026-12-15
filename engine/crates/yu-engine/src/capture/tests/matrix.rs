@@ -1949,9 +1949,6 @@ impl Runner {
                     _ => return Err((n, Failure::Missing(i))),
                 }
             }
-            if capture.snapshot_replays != 0 {
-                return Err((n, Failure::History(capture.snapshot_replays as usize)));
-            }
             if matches!(step, Render) {
                 frame += 1;
                 gfx.consume_events(&[VmEvent::FrameStart { frame }]);
@@ -2436,7 +2433,6 @@ fn hidden_scaled_surface_uploads_only_when_read() {
             assert_eq!(gpu.read_snapshot(id).unwrap().rgba, expected);
         }
         assert_eq!(capture.capture(&gfx, b"B").unwrap().unwrap().rgba, expected);
-        assert_eq!(capture.snapshot_replays, 0);
     }
 }
 
@@ -2735,7 +2731,6 @@ fn deferred_composite_cases(runner: &mut Runner) {
                     "completed composition retained its input"
                 );
                 assert_eq!(&runner.soft.snapshot_surface(id).unwrap().rgba, expected);
-                assert_eq!(capture.snapshot_replays, 0);
                 gfx.consume_events(&[
                     VmEvent::FrameStart { frame: 2 },
                     event(&runner.table, 2, Show(2, true)),
@@ -4118,7 +4113,6 @@ fn failed_meido_does_not_replay_on_rebound_pixels() {
         capture.capture(&gfx, b"C").unwrap().unwrap().rgba,
         [110, 180, 253, 255]
     );
-    assert_eq!(capture.snapshot_replays, 0);
     assert!(gfx.images().is_empty() && gfx.copies().is_empty());
 }
 

@@ -289,7 +289,6 @@ fn run(unfused: bool, gpu: bool) {
     let end = vm.tick_at(pages.len() as u32 * 16, &InputTimeline::new());
     assert!(end.main_finished && end.errors.is_empty());
     assert!(vm.unimplemented_cmds().is_empty());
-    assert_eq!(capture.snapshot_replays, 0);
 }
 
 #[test]
