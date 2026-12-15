@@ -241,3 +241,4 @@ target/fast/euphoria-perf target/nsp/romfs/game --gpu --scenario title-config,me
 - `screen_contract_key` 直接使用 `invalidate_frame` 推进的输入代际，删除 400 余行 Pass/copy/image/text 哈希实现；同一代际仍复用缓存，`copy_log`/`image_log` 的冻结、依赖与精确重放读者保持不变。`yu-gfx` 82 项、engine capture 92 项及 `yu-render` 43 项通过；发布级随机留待行为稳定后重跑。
 - G054f：CG 的 `*=`/`/=` 在解释和编译路径保留操作码，Gfx 按 live 属性求值后执行原范围钳制，零除保持原值；`ea_sequence_matches_0474_vectors` 覆盖全部五种操作和 `/=0`。`yu-gfx` 82 项、`yu-rt` 251 项、engine 213 项及 workspace 全目标检查通过。
 - G054g：普通/位图字格右下越界整格拒绝，独立 Model 同步。GPU Normal 逐像素路径按目标行选择 MMX/标量并保留 `src_R` 因子；opaque masked Normal 使用逆覆盖目标乘法 + 源覆盖加法两阶段，RGB 写掩码且不写 alpha。`gpu_glyph_copy_pixels`、`gpu_masked_transition_pixels`、全部 36 个 ignored、workspace 单元测试和全目标检查通过。
+- G054h：`FPS[SKIP]` 每 tick 消耗一次，复用旧输出且保留 `last_frame` 与 baked pending；Switch 只在 `report.rendered` 时 present。真实 Engine 用例验证跳过帧后同一新内容仍重新合成；VM 单元测试验证标志一次性清零，workspace 与全目标检查通过。

@@ -12890,9 +12890,8 @@ mod alpha_zero_leaf_tests {
     /// is recomposed — the child's pending A=128 is live right after the command — and resizes
     /// the group to 3×2. The port's group `SX/SY` path calls the same flush
     /// (`flush_pending_ea`); the composed group pixel `(50,50,50,128)` is covered by the
-    /// compositor vectors. The same file's `frame_skip_0x5b3600` (compose skipped for one frame
-    /// while the VM and the flush still run) has no port counterpart: the port composes every
-    /// frame (§15).
+    /// compositor vectors. The same file's `frame_skip_0x5b3600` is covered by the engine's
+    /// `frame_skip_tests`: compose and present are skipped while the VM and flush continue.
     #[test]
     fn group_sxsy_commits_pending_ea_before_compose() {
         use crate::test_evidence::{get, int, nested_u8, rows};

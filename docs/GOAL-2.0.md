@@ -43,7 +43,8 @@
 - G054e 已继续渲染行为收口：TRANSITION 扩展为资产、副本、裁剪、填充、文字、组和屏幕七类来源，GPU 按 ID3 目标行宽处理奇数标量尾；主屏幕组的 RECTPAINT/ROTATION 保持不支持诊断且不破坏可见层。`screen_contract_key` 改用输入代际，删除每次全量 Pass、copy/image 日志和文字哈希，保留日志的冻结与精确重放职责。
 - G054f 已闭合 CG 参数复合写入：`ArgValue` 在解释与编译 CG 中保留操作码，Gfx 按 live 属性执行 `*=`/`/=`，随后应用原范围钳制，`/=0` 保持不变。五种操作码及零除向量通过；其他域仍保留明确的不支持诊断，等待各自逆向证据。
 - G054g 已修正 BNO 字格边界：`ImageGlyph::paint` 与 `GlyphImage::draw_onto` 在任何写入前检查右/下端点，越界整格拒绝并保持目标不变，与 `bno_command_vectors` 一致；独立 Model 同步该规则。GPU Normal 逐像素合成区分 MMX/标量及 `src_R` 因子，opaque masked job 以双阶段逐通道混合关闭该渲染 Open 项。
-- 下一实现项 G054h：继续处理剩余行为 Open 项并完成发布级随机，核验最终报告后执行 Switch 真机验收，再回补原生覆盖、初始化和帧时间目标。
+- G054h 已实现 `FPS[SKIP]`：每次 tick 消耗一次标志，复用旧输出，保留 `last_frame` 与 baked pending，Switch 只呈现实际合成帧；真实 Engine 用例证明跳过帧不清 dirty，下一帧重新合成。当前 RE 中的字格、CG 复合写入、Normal masked 与帧跳过 Open 项均已关闭。
+- 下一实现项 G054i：在当前行为基线完成发布级本地验收与随机，随后执行 Switch 真机验收，再回补原生覆盖、初始化和帧时间目标。
 
 ## 固定范围与证据
 

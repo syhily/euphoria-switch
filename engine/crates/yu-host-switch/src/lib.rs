@@ -347,10 +347,12 @@ pub fn run() -> Result<(), String> {
     let mut next_frame = std::time::Instant::now();
     while !display.quit_requested() && !engine.lifecycle().is_terminal() {
         display.poll_events(&mut engine);
-        let _frame = engine.tick_realtime().map_err(|error| error.to_string())?;
-        let cursor = display.cursor_position();
-        let hand = cursor::pointer_is_hand(engine.last_frame(), cursor);
-        presenter.present(&engine, cursor, hand)?;
+        let frame = engine.tick_realtime().map_err(|error| error.to_string())?;
+        if frame.report.rendered {
+            let cursor = display.cursor_position();
+            let hand = cursor::pointer_is_hand(engine.last_frame(), cursor);
+            presenter.present(&engine, cursor, hand)?;
+        }
         if presenter.requires_frame_pacing() {
             next_frame += frame_interval;
             let now = std::time::Instant::now();

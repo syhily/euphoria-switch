@@ -1333,6 +1333,10 @@ impl Vm {
         self.skip
     }
 
+    pub fn take_skip(&mut self) -> bool {
+        take_skip_flag(&mut self.skip)
+    }
+
     pub fn now_ms(&self) -> u32 {
         self.live_clock.map_or(self.now_ms, |clock| clock.now_ms())
     }
@@ -2996,7 +3000,7 @@ impl Vm {
         self.pending_effects.push(e);
     }
 
-    pub(crate) fn set_fps(&mut self, fps: u32, skip: bool) {
+    pub fn set_fps(&mut self, fps: u32, skip: bool) {
         self.fps = fps;
         self.skip = skip;
     }
@@ -3490,6 +3494,10 @@ fn build_param_plans(yscm: &crate::tables::YscmTable) -> Vec<Vec<(usize, crate::
         .collect()
 }
 
+fn take_skip_flag(skip: &mut bool) -> bool {
+    std::mem::take(skip)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -3500,6 +3508,14 @@ mod tests {
         assert_eq!(st.frames.len(), 1);
         assert_eq!(st.pc, 7);
         assert_eq!(st.script_id, 3);
+    }
+
+    #[test]
+    fn skip_is_consumed_once() {
+        let mut skip = true;
+        assert!(take_skip_flag(&mut skip));
+        assert!(!take_skip_flag(&mut skip));
+        assert!(!skip);
     }
 
     #[test]

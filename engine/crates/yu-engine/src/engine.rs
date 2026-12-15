@@ -1850,6 +1850,7 @@ impl Engine {
 
         let events = vm.take_events();
         self.events_drained += events.len() as u64;
+        let skip_frame = vm.take_skip();
 
         let text_frame = if vm.text_output_mode() == 1 {
             let same = vm.text_layer_id() == self.text_layer_seq.as_slice()
@@ -1985,7 +1986,8 @@ impl Engine {
             .last_frame
             .as_ref()
             .is_some_and(|previous| frame.same_output(previous));
-        let will_render = (self.opts.render && !unchanged) || self.last_render_out.is_none();
+        let will_render = ((self.opts.render && !unchanged) || self.last_render_out.is_none())
+            && (!skip_frame || self.last_render_out.is_none());
 
         if will_render {
             let sweep_started = Instant::now();
@@ -2051,7 +2053,7 @@ impl Engine {
         if let Some(state) = &self.state {
             if rendered_now && self.renderer.is_wgpu() {
                 state.borrow().commit_baked(&report.failed_targets);
-            } else {
+            } else if !skip_frame {
                 state.borrow().discard_baked();
             }
         }
@@ -2124,7 +2126,9 @@ impl Engine {
             sound_slow_seeks: u32::try_from(sound_stats.slow_seeks).unwrap_or(u32::MAX),
         };
         self.accumulate_frame_diags(&frame);
-        self.last_frame = Some(frame);
+        if !skip_frame || rendered_now {
+            self.last_frame = Some(frame);
+        }
         self.last_surface = Some(Arc::clone(&surface));
         self.last_report = out.clone();
         self.last_render = Some(report);
@@ -4122,6 +4126,62 @@ mod input_pulse_tests {
         let frame = timeline.at(9).expect("release frame");
         assert!(frame.is_pressed("KEY_Z"));
         assert!(!frame.is_pressed("MOUSE_D"));
+    }
+}
+
+#[cfg(test)]
+mod frame_skip_tests {
+    use super::*;
+
+    #[test]
+    fn skip_reuses_output_and_preserves_the_dirty_frame() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../game");
+        let project = Project::discover(&root, None).unwrap();
+        let mut opts = EngineOptions::default();
+        opts.backend = Backend::Soft;
+        opts.render = true;
+        let mut engine = Engine::new(project, opts).unwrap();
+        engine.tick().unwrap();
+        let before_frame = engine.last_frame.as_ref().unwrap().frame;
+        let before_surface = engine.last_surface.clone().unwrap();
+
+        engine.vm.as_mut().unwrap().set_fps(60, true);
+        let args = [
+            yu_rt::event::ArgValue::new(0, yu_rt::value::Value::Str(b"SKIP_TEST".to_vec())),
+            yu_rt::event::ArgValue::new(29, yu_rt::value::Value::Str(Vec::new())),
+            yu_rt::event::ArgValue::new(6, yu_rt::value::Value::Int(1)),
+            yu_rt::event::ArgValue::new(7, yu_rt::value::Value::Int(1)),
+            yu_rt::event::ArgValue::new(1, yu_rt::value::Value::Int(1)),
+        ];
+        engine.state.as_ref().unwrap().borrow_mut().apply_cg_parts(
+            b"SKIP_TEST",
+            None,
+            &args,
+            engine.frame,
+            None,
+            None,
+        );
+        let path = yu_gfx::path::normalize(b"SKIP_TEST", None, false).path;
+        assert!(
+            engine
+                .state
+                .as_ref()
+                .unwrap()
+                .borrow()
+                .layer(&path)
+                .is_some(),
+            "the test layer must be created"
+        );
+        let skipped = engine.tick().unwrap();
+        assert!(!skipped.report.rendered);
+        assert_eq!(skipped.surface.rgba, before_surface.rgba);
+        assert_eq!(engine.last_frame.as_ref().unwrap().frame, before_frame);
+        assert!(!engine.vm.as_ref().unwrap().skip());
+        let skipped_contract = engine.state.as_ref().unwrap().borrow().frame();
+        assert!(!skipped_contract.same_output(engine.last_frame.as_ref().unwrap()));
+
+        let next = engine.tick().unwrap();
+        assert!(next.report.rendered, "the skipped frame stays dirty");
     }
 }
 
