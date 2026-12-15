@@ -7060,7 +7060,13 @@ impl GfxState {
             return;
         }
 
-        let region_whole = [x, y, x2, y2].iter().all(Option::is_none);
+        let region_whole = region_covers_whole(
+            self.nodes.get(source).and_then(|n| n.layer.image_size()),
+            x,
+            y,
+            x2,
+            y2,
+        );
         let explicit_target = target.is_some();
         let target = target.or_else(|| Some(source.clone()));
         if action == ImageAction::Rotation
@@ -7094,18 +7100,7 @@ impl GfxState {
             if explicit_target && target.as_ref() != Some(source) {
                 OpStatus::Unimplemented("gfx.imageop.id2.unsupported")
             } else {
-                match rect_paint_precheck(
-                    self.nodes.get(source),
-                    &set,
-                    &set2,
-                    &set_str,
-                    sx,
-                    sy,
-                    x,
-                    y,
-                    x2,
-                    y2,
-                ) {
+                match rect_paint_precheck(self.nodes.get(source), &set, &set2, &set_str, sx, sy) {
                     Ok(()) => OpStatus::Executable,
                     Err(reason) => OpStatus::Unimplemented(reason),
                 }
@@ -8766,7 +8761,17 @@ impl GfxState {
         // The transparency flag follows the command, whatever path later produces the pixels
         // (text chains, baked assets): layers whose ops stay deferred would otherwise keep
         // drawing as opaque.
-        let whole_layer = [op.x, op.y, op.x2, op.y2].iter().all(Option::is_none);
+        let whole_layer = region_covers_whole(
+            op.target
+                .as_ref()
+                .or(Some(&op.source))
+                .and_then(|id| self.nodes.get(id))
+                .and_then(|n| n.layer.image_size()),
+            op.x,
+            op.y,
+            op.x2,
+            op.y2,
+        );
         let flag_effect = paint_flag(&op.action, op.set.as_ref(), whole_layer);
         if let Some(value) = flag_effect {
             if let Some(node) = self.nodes.get_mut(op.target.as_ref().unwrap_or(&op.source)) {
@@ -9414,10 +9419,6 @@ fn rect_paint_precheck(
     set_str: &Option<Vec<u8>>,
     sx: Option<f64>,
     sy: Option<f64>,
-    x: Option<f64>,
-    y: Option<f64>,
-    x2: Option<f64>,
-    y2: Option<f64>,
 ) -> Result<(), &'static str> {
     if set.as_ref().and_then(EngineValue::as_int).is_none() {
         return Err("gfx.imageop.set.missing");
@@ -9432,12 +9433,9 @@ fn rect_paint_precheck(
         return Err("gfx.imageop.sx.unsupported");
     }
     // Partial regions are the common corpus form (`SET+Y+Y2+RECTPAINT2`, 24 sites): the kernel
-    // takes an absent edge as the buffer bound (0x42ba64, RE-EUPHORIA.md §7.7).
-    if let (Some(x), Some(y), Some(x2), Some(y2)) = (x, y, x2, y2) {
-        if x2 < x || y2 < y {
-            return Err("gfx.imageop.region.invalid");
-        }
-    }
+    // takes an absent edge as the buffer bound (0x42ba64, RE-EUPHORIA.md §7.7). A reversed
+    // region (X2 < X or Y2 < Y) is not an error: the handler writes no pixel and still applies
+    // the flag rule (`render_boundary_vectors.json` `rectpaint53_2_2_1_1_*`).
     let node = node.ok_or("gfx.imageop.target.unsupported")?;
     match &node.layer.texture {
         TextureRef::Asset(_)
@@ -9495,6 +9493,29 @@ static IMAGE_ACTIONS: &[(&str, ImageAction)] = &[
     ("RASTER2", ImageAction::Other("raster2")),
     ("RASTER3", ImageAction::Other("raster3")),
 ];
+
+/// Whether a RECTPAINT region covers the whole layer: every absent edge is the buffer bound,
+/// and an explicit region counts as soon as it spans `[0 .. w-1] x [0 .. h-1]`
+/// (`render_boundary_vectors.json` `rectpaint53_0_0_3_3_set0000ff`: alpha 255 over the whole
+/// 4x4 clears the flag). Without a known size only an absent region counts.
+fn region_covers_whole(
+    size: Option<SizeU32>,
+    x: Option<f64>,
+    y: Option<f64>,
+    x2: Option<f64>,
+    y2: Option<f64>,
+) -> bool {
+    match size {
+        None => [x, y, x2, y2].iter().all(Option::is_none),
+        Some(size) => {
+            let last = |v: u32| f64::from(v.saturating_sub(1));
+            x.map_or(true, |v| v.round() <= 0.0)
+                && y.map_or(true, |v| v.round() <= 0.0)
+                && x2.map_or(true, |v| v.round() >= last(size.width))
+                && y2.map_or(true, |v| v.round() >= last(size.height))
+        }
+    }
+}
 
 /// Transparency-flag effect (`img + 0x7e`) of a RECTPAINT variant on the real handler `0x42ba64`
 /// (`reverse/evidence/rectpaint_flag_vectors.json`): RECTPAINT (colour) leaves the flag alone,
@@ -10885,6 +10906,84 @@ mod rectpaint_flag_tests {
         }
         assert_eq!(checked, 12);
     }
+
+    /// `reverse/evidence/render_boundary_vectors.json` `rectpaint*` (real handler, 4x4 layer):
+    /// the flag after each clipped, reversed and whole-cover region, through the same
+    /// `whole_layer` decision the command handler and the image log use. A reversed region
+    /// writes nothing (`changed = []`) and still sets the flag.
+    #[test]
+    fn paint_flag_boundary_regions_match_0474_vectors() {
+        let evidence = rows(include_str!(
+            "../../../../reverse/evidence/render_boundary_vectors.flat.tsv"
+        ));
+        let size = Some(SizeU32 {
+            width: 4,
+            height: 4,
+        });
+        for key in [
+            "rectpaint52_2_2_9_9_set020304",
+            "rectpaint52_-1_-1_2_2_set020304",
+            "rectpaint53_2_2_9_9_set000080",
+            "rectpaint53_2_2_1_1_set000080",
+            "rectpaint54_-1_-1_2_2_set020304",
+            "rectpaint53_0_0_3_3_set0000ff",
+        ] {
+            let fields: Vec<&str> = key.split('_').collect();
+            let action = match fields[0] {
+                "rectpaint52" => ImageAction::RectPaint,
+                "rectpaint53" => ImageAction::RectPaint2,
+                "rectpaint54" => ImageAction::RectPaint3,
+                other => panic!("{other}"),
+            };
+            let region: Vec<i64> = fields[1..5].iter().map(|v| v.parse().unwrap()).collect();
+            let set = i64::from_str_radix(fields[5].trim_start_matches("set"), 16).unwrap();
+            let changed = ints(get(&evidence, &format!("{key}.changed")));
+            if region[2] < region[0] || region[3] < region[1] {
+                assert!(
+                    changed.is_empty(),
+                    "{key}: a reversed region writes nothing"
+                );
+            }
+            let whole = region_covers_whole(
+                size,
+                Some(region[0] as f64),
+                Some(region[1] as f64),
+                Some(region[2] as f64),
+                Some(region[3] as f64),
+            );
+            let flag = paint_flag(&action, Some(&EngineValue::Int(set)), whole);
+            let recorded = int(get(&evidence, &format!("{key}.flag")));
+            match flag {
+                Some(value) => assert_eq!(value, recorded == 1, "{key}"),
+                // The harness layer starts with flag 0; "leave it alone" keeps it 0.
+                None => assert_eq!(recorded, 0, "{key}: RECTPAINT leaves the flag alone"),
+            }
+        }
+        assert!(region_covers_whole(size, None, None, None, None));
+        assert!(!region_covers_whole(
+            size,
+            Some(0.0),
+            Some(0.0),
+            Some(2.0),
+            Some(3.0)
+        ));
+        assert!(!region_covers_whole(
+            size,
+            Some(0.0),
+            Some(0.0),
+            Some(3.0),
+            Some(2.0)
+        ));
+        assert!(region_covers_whole(
+            size,
+            Some(-9.0),
+            Some(-9.0),
+            Some(99.0),
+            Some(99.0)
+        ));
+        assert!(region_covers_whole(None, None, None, None, None));
+        assert!(!region_covers_whole(None, Some(0.0), None, None, None));
+    }
 }
 
 #[cfg(test)]
@@ -11963,5 +12062,307 @@ mod alpha_zero_leaf_tests {
                 );
             }
         }
+    }
+
+    /// `merge_copy_vectors.json` `copy2_freeze` (real CGACT handler): `COPY2` copies the pixels
+    /// into an immutable snapshot of ID2; overwriting, destroying or rebinding the ID source
+    /// afterwards leaves the target unchanged.
+    #[test]
+    fn copy2_freezes_the_copy_independently_of_the_source() {
+        use crate::test_evidence::{get, nested_u8, rows};
+        use yu_rt::event::{ArgValue, Domain, VmEvent};
+        let evidence = rows(include_str!(
+            "../../../../reverse/evidence/merge_copy_vectors.flat.tsv"
+        ));
+        let params = ["ID", "ID2", "COPY", "COPY2"];
+        let table = ParamTable::new(
+            YscmTable::from_format(yu_format::yscm::CommandTable {
+                version: 474,
+                commands: vec![yu_format::yscm::Command {
+                    name: "CGACT".into(),
+                    argc: params.len() as u8,
+                    args: params
+                        .iter()
+                        .map(|n| yu_format::yscm::Arg {
+                            name: (*n).into(),
+                            flag: u8::from(matches!(*n, "ID" | "ID2")),
+                            kind: 0,
+                        })
+                        .collect(),
+                }],
+                messages: Vec::new(),
+                key_table: Box::new([0; yu_format::yscm::KEY_TABLE_BYTES]),
+            })
+            .unwrap(),
+        );
+        let v = nested_u8(get(&evidence, "copy2_freeze.copied_pixel"));
+        let copied = [v[0], v[1], v[2], v[3]];
+        let mut state = GfxState::new(table.clone(), GfxConfig::new(Viewport::new(16, 16)));
+        let a = add(&mut state, "A", 256, 0);
+        let b = add(&mut state, "B", 256, 1);
+        for (id, fill) in [(&a, copied), (&b, [1, 2, 3, 4])] {
+            let l = Arc::make_mut(&mut state.nodes.get_mut(id).expect("layer").layer);
+            l.fill = Some(fill);
+            l.kind = LayerKind::Image {
+                size: Some(SizeU32 {
+                    width: 4,
+                    height: 4,
+                }),
+            };
+        }
+        let slot = |n: &str| {
+            table
+                .params("CGACT")
+                .unwrap()
+                .iter()
+                .position(|p| p.name == n)
+                .unwrap() as u8
+        };
+        state.consume_events(&[VmEvent::DomainCall {
+            frame: 1,
+            domain: Domain::Graphics,
+            name: "CGACT".into(),
+            args: vec![
+                ArgValue::new(slot("ID"), Value::Str(b"A".to_vec())),
+                ArgValue::new(slot("ID2"), Value::Str(b"B".to_vec())),
+                ArgValue::new(slot("COPY2"), Value::Int(1)),
+            ],
+            script: None,
+            pc: None,
+        }]);
+        let TextureRef::Snapshot(id) = state.nodes[&b].layer.texture else {
+            panic!(
+                "COPY2 must leave ID2 on a frozen snapshot: {:?}",
+                state.nodes[&b].layer.texture
+            );
+        };
+        let frozen = state
+            .frozen_surface(id)
+            .expect("frozen copy")
+            .to_texture()
+            .rgba;
+        assert_eq!(frozen.chunks_exact(4).count(), 16);
+        assert!(frozen.chunks_exact(4).all(|p| p == copied));
+        let rebind = |state: &mut GfxState, texture: TextureRef, fill: Option<[u8; 4]>| {
+            let l = Arc::make_mut(&mut state.nodes.get_mut(&a).expect("A").layer);
+            l.texture = texture;
+            l.fill = fill;
+        };
+        assert_eq!(
+            get(&evidence, "copy2_freeze.source_overwrite_ignored"),
+            "true"
+        );
+        rebind(&mut state, TextureRef::SolidBlack1x1, Some([0x99; 4]));
+        assert_eq!(
+            state
+                .frozen_surface(id)
+                .expect("frozen copy")
+                .to_texture()
+                .rgba,
+            frozen
+        );
+        assert_eq!(
+            get(&evidence, "copy2_freeze.source_destroy_ignored"),
+            "true"
+        );
+        rebind(&mut state, TextureRef::None, None);
+        assert_eq!(
+            state
+                .frozen_surface(id)
+                .expect("frozen copy")
+                .to_texture()
+                .rgba,
+            frozen
+        );
+        assert_eq!(
+            get(&evidence, "copy2_freeze.same_name_rebind_ignored"),
+            "true"
+        );
+        rebind(&mut state, TextureRef::SolidBlack1x1, Some([0x77; 4]));
+        assert_eq!(
+            state
+                .frozen_surface(id)
+                .expect("frozen copy")
+                .to_texture()
+                .rgba,
+            frozen
+        );
+        assert_eq!(get(&evidence, "copy2_freeze.site_count"), "90");
+    }
+
+    /// `render_boundary_vectors.json` `copy2_*` (real CGACT COPY2): a region copy keeps the
+    /// inclusive (X,Y)-(X2,Y2) window, clips the overhang to the source, copies a 1x1 layer
+    /// whole, and a reversed region does not fault — the engine stores a degenerate size of
+    /// `w = h = 0xfffffffe` (`x2 - x + 1` in u32) where the port produces a 1x1 copy of the
+    /// clamped corner; no corpus site uses a reversed region.
+    #[test]
+    fn copy2_region_boundaries_match_0474_vectors() {
+        use crate::test_evidence::{get, nested_u8, rows};
+        use yu_rt::event::{ArgValue, Domain, VmEvent};
+        let evidence = rows(include_str!(
+            "../../../../reverse/evidence/render_boundary_vectors.flat.tsv"
+        ));
+        let params = ["ID", "ID2", "X", "Y", "X2", "Y2", "COPY2"];
+        let table = ParamTable::new(
+            YscmTable::from_format(yu_format::yscm::CommandTable {
+                version: 474,
+                commands: vec![yu_format::yscm::Command {
+                    name: "CGACT".into(),
+                    argc: params.len() as u8,
+                    args: params
+                        .iter()
+                        .map(|n| yu_format::yscm::Arg {
+                            name: (*n).into(),
+                            flag: u8::from(matches!(*n, "ID" | "ID2")),
+                            kind: 0,
+                        })
+                        .collect(),
+                }],
+                messages: Vec::new(),
+                key_table: Box::new([0; yu_format::yscm::KEY_TABLE_BYTES]),
+            })
+            .unwrap(),
+        );
+        // The recorded result is the 2x2 window [P10, P11; P14, P15] of the ramp; the port's
+        // uniform-fill source stands in for the ramp, so the window's top-left pixel is it.
+        let v = nested_u8(get(&evidence, "copy2_same_layer_region.state.pixels"));
+        let corner = [v[0], v[1], v[2], v[3]];
+        assert_eq!(v.len(), 16, "a 2x2 window");
+        let size_of = |key: &str| -> (u32, u32) {
+            (
+                get(&evidence, &format!("{key}.state.w")).parse().unwrap(),
+                get(&evidence, &format!("{key}.state.h")).parse().unwrap(),
+            )
+        };
+        let copy = |args: &[(i64, i64, i64, i64)], same_layer: bool| -> GfxState {
+            let mut state = GfxState::new(table.clone(), GfxConfig::new(Viewport::new(16, 16)));
+            let a = add(&mut state, "A", 256, 0);
+            let b = add(&mut state, "B", 256, 1);
+            for (id, fill) in [(&a, corner), (&b, [9; 4])] {
+                let l = Arc::make_mut(&mut state.nodes.get_mut(id).expect("layer").layer);
+                l.fill = Some(fill);
+                l.kind = LayerKind::Image {
+                    size: Some(SizeU32 {
+                        width: 4,
+                        height: 4,
+                    }),
+                };
+            }
+            let slot = |n: &str| {
+                table
+                    .params("CGACT")
+                    .unwrap()
+                    .iter()
+                    .position(|p| p.name == n)
+                    .unwrap() as u8
+            };
+            let mut ev = vec![
+                ArgValue::new(slot("ID"), Value::Str(b"A".to_vec())),
+                ArgValue::new(
+                    slot("ID2"),
+                    Value::Str(if same_layer { b"A" } else { b"B" }.to_vec()),
+                ),
+            ];
+            for (x, y, x2, y2) in args {
+                ev.push(ArgValue::new(slot("X"), Value::Int(*x)));
+                ev.push(ArgValue::new(slot("Y"), Value::Int(*y)));
+                ev.push(ArgValue::new(slot("X2"), Value::Int(*x2)));
+                ev.push(ArgValue::new(slot("Y2"), Value::Int(*y2)));
+            }
+            ev.push(ArgValue::new(slot("COPY2"), Value::Int(1)));
+            state.consume_events(&[VmEvent::DomainCall {
+                frame: 1,
+                domain: Domain::Graphics,
+                name: "CGACT".into(),
+                args: ev,
+                script: None,
+                pc: None,
+            }]);
+            state
+        };
+        for (key, region, same_layer) in [
+            ("copy2_same_layer_region", [(2, 2, 3, 3)], true),
+            ("copy2_overhang_clips_to_source", [(2, 2, 9, 9)], false),
+        ] {
+            let mut state = copy(&region, same_layer);
+            let target = if same_layer {
+                LayerId::new(b":/W0/A".to_vec())
+            } else {
+                LayerId::new(b":/W0/B".to_vec())
+            };
+            let TextureRef::Snapshot(id) = state.nodes[&target].layer.texture else {
+                panic!("{key}: COPY2 leaves a frozen snapshot");
+            };
+            let tex = state.frozen_surface(id).expect("frozen copy").to_texture();
+            assert_eq!((tex.width, tex.height), size_of(key), "{key}");
+            assert!(
+                tex.rgba.chunks_exact(4).all(|p| p == corner),
+                "{key}: the (2,2) corner pixel everywhere"
+            );
+        }
+        // 1x1 layers copy whole.
+        let one = nested_u8(get(&evidence, "copy2_1x1.state.pixels"));
+        let source_one = [one[0], one[1], one[2], one[3]];
+        let mut state = GfxState::new(table.clone(), GfxConfig::new(Viewport::new(16, 16)));
+        let a = add(&mut state, "A", 256, 0);
+        let b = add(&mut state, "B", 256, 1);
+        for (id, fill) in [(&a, source_one), (&b, [1, 2, 3, 4])] {
+            let l = Arc::make_mut(&mut state.nodes.get_mut(id).expect("layer").layer);
+            l.fill = Some(fill);
+            l.kind = LayerKind::Image {
+                size: Some(SizeU32 {
+                    width: 1,
+                    height: 1,
+                }),
+            };
+        }
+        let slot = |n: &str| {
+            table
+                .params("CGACT")
+                .unwrap()
+                .iter()
+                .position(|p| p.name == n)
+                .unwrap() as u8
+        };
+        state.consume_events(&[VmEvent::DomainCall {
+            frame: 1,
+            domain: Domain::Graphics,
+            name: "CGACT".into(),
+            args: vec![
+                ArgValue::new(slot("ID"), Value::Str(b"A".to_vec())),
+                ArgValue::new(slot("ID2"), Value::Str(b"B".to_vec())),
+                ArgValue::new(slot("COPY2"), Value::Int(1)),
+            ],
+            script: None,
+            pc: None,
+        }]);
+        let TextureRef::Snapshot(id) = state.nodes[&b].layer.texture else {
+            panic!("copy2_1x1 onto B: COPY2 leaves a frozen snapshot");
+        };
+        let tex = state.frozen_surface(id).expect("copy").to_texture();
+        assert_eq!((tex.width, tex.height), size_of("copy2_1x1"));
+        assert_eq!(tex.rgba, source_one);
+
+        assert_eq!(get(&evidence, "copy2_reversed_degenerate.fault"), "null");
+        assert_eq!(
+            (
+                get(&evidence, "copy2_reversed_degenerate.w")
+                    .parse::<u32>()
+                    .unwrap(),
+                get(&evidence, "copy2_reversed_degenerate.h")
+                    .parse::<u32>()
+                    .unwrap(),
+            ),
+            (0xffff_fffe, 0xffff_fffe),
+            "the engine keeps the wrapped size; the port clamps to the corner pixel"
+        );
+        let state = copy(&[(3, 3, 0, 0)], false);
+        let TextureRef::Snapshot(id) = state.nodes[&LayerId::new(b":/W0/B".to_vec())].layer.texture
+        else {
+            panic!("reversed region: COPY2 leaves a frozen snapshot");
+        };
+        let tex = state.frozen_surface(id).expect("frozen copy").to_texture();
+        assert_eq!((tex.width, tex.height), (1, 1));
+        assert!(state.diagnostics().is_empty(), "{:?}", state.diagnostics());
     }
 }

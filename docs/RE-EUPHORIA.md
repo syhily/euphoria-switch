@@ -865,7 +865,17 @@ before the buffer (`X=-5, X2=-3`) still paints the first column, one entirely be
 (`X=5, X2=9` on width 4) paints the last, a reversed region paints nothing. The port had rejected
 partial regions as unimplemented; `rect_paint_precheck` accepts them and `paint_axis`
 (`yu-gfx/src/surface.rs`) applies the engine clamping (the shared `clip_axis` keeps its semantics for
-copy/resize regions).
+copy/resize regions). Two further port deviations were closed against `render_boundary_vectors.json`
+(`paint_flag_boundary_regions_match_0474_vectors`, `boundary_vectors_match_the_handlers`): a reversed
+region was still rejected by the precheck as unsupported (the engine runs the command, writes nothing
+and still applies the flag rule), and the "whole layer covered" test for the RECTPAINT2 alpha-255 flag
+only accepted an absent region, whereas an explicit `(0,0)-(w-1,h-1)` region also counts
+(`rectpaint53_0_0_3_3_set0000ff` → flag 0); `region_covers_whole` now decides for the command path
+and the image log. The same file pins RESIZE `(X, X2, Y, Y2)` deltas, SIZE2 degenerate sizes and the
+2×3 rotation canvas through `apply_resize` / `bilinear` / `apply_new`, and the COPY2 region window
+(same layer, overhang clipped to the source, 1×1). One documented deviation remains: a reversed COPY2
+region (`X2 < X`) does not fault in the engine but stores the wrapped size `w = h = 0xfffffffe`
+(`x2 - x + 1` as u32); the port produces a 1×1 copy of the clamped corner. No corpus site uses it.
 
 ### 7.7b RESIZE and the `0x99` virtual-resize flag [S, C, M]
 

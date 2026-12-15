@@ -30,6 +30,8 @@
 
 **进度（2026-12-15，证据消费者批次 2）**：链接检查 44 → 23 个 stem 已被 Rust 读取。新接入：`p0_cginfo_vectors`（onmouse 13 例 + 隐藏/透明层仍答 alpha、basic queries）、`render_state_vectors`（逐条纹理阶段与 TEXTUREFACTOR；修正固定管线模型——Normal 的 stage 1 为 DISABLE、Multiply 的 stage 0 alpha 为 SELECTARG1(TEXTURE)、仅 MODE 0/3/7 写 TEXTUREFACTOR）、`scheduler_vectors` + `flow_sequence_vectors.task_z_insertion`（`0x457c44` 等 Z 追加在旧节点之后，调度尾→头 ⇒ **等优先级后建任务先运行**；端口此前按创建顺序，已修正）、`p0_fpcw_vectors`（CRT 字 0x27f 下表达式为 IEEE double；4×4@45° 旋转向量）、`default_paths`（ScaleProfile ↔ 启动 CPU 级别）、`p0_arg_range_vectors`（`cg.float_args` 走 CG 快/慢两条路径；慢路径此前对 `X/Y` 保留小数、`Z` 四舍五入、`A/T` 拒绝非整数，已统一为 x87 截断并让 `X/Y` 保留 int32 低位；`WAIT FRAME=0`/`TIME=0`/裸 `WAIT` 引擎返回 0 继续执行，端口此前挂起，已修正 `op_wait`）。
 
+**进度（2026-12-15，证据消费者批次 3）**：链接检查 44 → 26 个 stem 已被 Rust 读取。新接入：`merge_copy_vectors`（MERGE2 从 (X,Y) 到右/下边缘的区域、源 alpha 128 走双 alpha 内核、COPY2 冻结）、`merge_overflow_vectors`（0x402514 标量 alpha、0x402340 直调探针——端口在 S=256 时走 0x402444 而非双 alpha 内核，与分发一致；S>256 行为解码器禁止的输入，端口保持 clamp）、`render_boundary_vectors`（RESIZE 增量、SIZE2 退化尺寸、RECTPAINT 裁剪/反向区域、2×3 旋转、COPY2 区域窗口）。手抄的 merge dispatch 用例（yu-gfx `reverse_engineered_kernel_vectors`、yu-engine 矩阵模型 `reverse_engineered_merge_vectors`/`direct_dual_alpha_probe…`）改为按 (kernel, dst, src, D, S) 查 `merge_golden_full.tsv`。修正端口偏差：RECTPAINT 反向区域此前被预检判为 unsupported 而跳过整条命令（引擎不报错、不写像素、RECTPAINT2/3 仍置标志）；"整层覆盖"此前只认坐标缺省，显式 (0,0)-(w-1,h-1) 现同样视为整层（RECTPAINT2 alpha 255 清标志）。记录的偏差：反向 COPY2 区域引擎存回绕尺寸 `0xfffffffe`，端口取 1×1 角像素。
+
 ### Ⅱ · 游戏版二进制全量执行（预计 3–4 轮）
 
 范围：用 `map_sdk_to_game.py` + `uc_cgact_game.py` 的模式，把所有命令级套件搬到 `euphoriaHD.exe` 上重跑。

@@ -94,91 +94,99 @@ impl Model {
     }
 }
 
+fn rgba(text: &str) -> [u8; 4] {
+    text.trim_matches(|c| c == '(' || c == ')')
+        .split(", ")
+        .map(|v| v.parse().unwrap())
+        .collect::<Vec<_>>()
+        .try_into()
+        .unwrap()
+}
+
+/// The official pixel of one `reverse/evidence/merge_golden_full.tsv` row, addressed by kernel
+/// and inputs (every kernel the MERGE / MERGE2 dispatch can select, run on the real SDK code).
+fn golden(kernel: &str, dst: [u8; 4], src: [u8; 4], d: i64, s: i64) -> [u8; 4] {
+    let text = |px: [u8; 4]| format!("({})", px.map(|b| b.to_string()).join(", "));
+    let evidence = include_str!("../../../../../../../reverse/evidence/merge_golden_full.tsv");
+    let line = evidence
+        .lines()
+        .skip(1)
+        .find(|line| {
+            let mut f = line.split('\t');
+            f.next() == Some(kernel)
+                && f.next().is_some()
+                && f.next() == Some(text(dst).as_str())
+                && f.next() == Some(text(src).as_str())
+                && f.next() == Some(d.to_string().as_str())
+                && f.next() == Some(s.to_string().as_str())
+        })
+        .unwrap_or_else(|| panic!("no {kernel} row for dst={dst:?} src={src:?} D={d} S={s}"));
+    rgba(line.split('\t').nth(6).unwrap())
+}
+
+/// The dispatch cases of RE-EUPHORIA.md §7.5, each read from the golden rows: MERGE with an
+/// opaque source, a half-transparent source, an opaque pair and a source alpha of 200; MERGE2
+/// with an opaque source, S = 128 / D = 128, S = 1, and a transparent source onto D = 128.
 #[test]
 fn reverse_engineered_merge_vectors() {
-    let cases = [
-        (
-            false,
-            256,
-            256,
-            [50, 60, 70, 0],
-            [200, 100, 50, 1],
-            [200, 100, 50, 1],
-        ),
-        (
-            false,
-            256,
-            256,
-            [50, 60, 70, 128],
-            [200, 100, 50, 128],
-            [149, 86, 56, 192],
-        ),
-        (
-            false,
-            256,
-            256,
-            [50, 60, 70, 255],
-            [200, 100, 50, 255],
-            [200, 100, 50, 255],
-        ),
-        (
-            false,
-            200,
-            256,
-            [50, 60, 70, 0],
-            [200, 100, 50, 2],
-            [28, 122, 38, 1],
-        ),
-        (
-            true,
-            256,
-            256,
-            [50, 60, 70, 0],
-            [200, 100, 50, 1],
-            [200, 100, 50, 1],
-        ),
-        (
-            true,
-            256,
-            256,
-            [50, 60, 70, 255],
-            [200, 100, 50, 255],
-            [200, 100, 50, 255],
-        ),
-        (
-            true,
-            128,
-            128,
-            [50, 60, 70, 128],
-            [200, 100, 50, 128],
-            [134, 82, 59, 112],
-        ),
-        (
-            true,
-            1,
-            256,
-            [50, 60, 70, 0],
-            [200, 100, 50, 100],
-            [50, 60, 226, 0],
-        ),
-    ];
-    for (second, src, dst, initial, upper, expected) in cases {
+    for (second, src, dst, initial, upper) in [
+        (false, 256, 256, [50, 60, 70, 0], [200, 100, 50, 1]),
+        (false, 256, 256, [50, 60, 70, 128], [200, 100, 50, 128]),
+        (false, 256, 256, [50, 60, 70, 255], [200, 100, 50, 255]),
+        (false, 200, 256, [50, 60, 70, 0], [200, 100, 50, 2]),
+        (true, 256, 256, [50, 60, 70, 0], [200, 100, 50, 1]),
+        (true, 256, 256, [50, 60, 70, 255], [200, 100, 50, 255]),
+        (true, 128, 128, [50, 60, 70, 128], [200, 100, 50, 128]),
+        (true, 1, 256, [50, 60, 70, 0], [200, 100, 50, 100]),
+    ] {
+        let kernel = match (second, src, dst) {
+            (false, 256, _) => "0x4025e4",
+            (false, _, _) => "0x402514",
+            (true, 256, _) => "0x402444",
+            (true, _, _) => "0x402340",
+        };
+        let expected = golden(kernel, initial, upper, dst, src);
         let mut lower = initial;
         blend(&mut lower, &upper, second, src, dst);
         assert_eq!(lower, expected, "second={second} S={src} D={dst}");
     }
 }
 
+/// `reverse/evidence/merge_overflow_vectors.json` `dual_probe` and the golden MERGE2-dual row:
+/// the dual-alpha kernel called directly at D = S = 256 is not what the opaque-source dispatch
+/// produces (`0x402444`).
 #[test]
 fn direct_dual_alpha_probe_is_not_the_opaque_source_dispatch() {
-    for (initial, upper, expected) in [
-        ([50, 60, 70, 255], [200, 100, 50, 255], [199, 99, 51, 255]),
-        ([50, 60, 70, 0], [200, 100, 50, 2], [150, 86, 57, 2]),
+    let overflow =
+        include_str!("../../../../../../../reverse/evidence/merge_overflow_vectors.flat.tsv");
+    let probe = overflow
+        .lines()
+        .find_map(|l| l.strip_prefix("dual_probe\t"))
+        .unwrap_or_else(|| panic!("dual_probe row"));
+    let probe: Vec<i64> = probe
+        .trim()
+        .trim_start_matches('[')
+        .trim_end_matches(']')
+        .split(',')
+        .map(|v| v.parse().unwrap())
+        .collect();
+    let mut probe_px = [0u8; 4];
+    for (slot, v) in probe_px.iter_mut().zip(probe) {
+        *slot = u8::try_from(v).unwrap();
+    }
+    assert_eq!(probe_px, [199, 99, 51, 255], "0x402340 direct, D = S = 256");
+    for (initial, upper, kernel) in [
+        ([50, 60, 70, 255], [200, 100, 50, 255], "0x402340"),
+        ([50, 60, 70, 0], [200, 100, 50, 2], "0x402340"),
     ] {
+        let expected = golden(kernel, initial, upper, 256, 256);
         let mut lower = initial;
         dual(&mut lower, &upper, 256, 256);
-        assert_eq!(lower, expected);
+        assert_eq!(lower, expected, "{kernel} direct");
     }
+    let mut lower = [50, 60, 70, 255];
+    blend(&mut lower, &[200, 100, 50, 255], true, 256, 256);
+    assert_eq!(lower, [200, 100, 50, 255], "the dispatch takes 0x402444");
 }
 
 pub(super) const GLYPH_ALPHA: [i64; 11] = [0, 1, 2, 63, 64, 127, 128, 129, 254, 255, 256];
