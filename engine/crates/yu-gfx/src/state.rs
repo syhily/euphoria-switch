@@ -5711,9 +5711,16 @@ impl GfxState {
         if status == OpStatus::Executable && dest != source {
             self.clear_layer_texts(dest);
         }
+        // 0.474 copies the image's transparency flag with the pixels for every copy kind but
+        // TEXCOPY (`0x42ab47`: `kind != 6` -> `dst->img+0x7e = src->img+0x7e`).
+        let copied_flag = (!matches!(kind, CopyKind::TexCopy | CopyKind::TexSsCopy))
+            .then(|| self.nodes.get(source).is_some_and(|n| n.layer.alpha_aware));
         if let Some(node) = self.nodes.get_mut(dest) {
             let layer = Arc::make_mut(&mut node.layer);
             layer.texture = TextureRef::Snapshot(copy_id);
+            if let Some(flag) = copied_flag {
+                layer.alpha_aware = flag;
+            }
 
             layer.kind = LayerKind::Image { size: None };
             layer.display_rect = Some(copy_id);

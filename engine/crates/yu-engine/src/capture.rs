@@ -2492,20 +2492,34 @@ mod tests {
         // RECTPAINT3 sets the text layer's transparency flag, so the window composites it through
         // the per-pixel Normal kernel: fully opaque pixels lose one step where `src * src_R`
         // crosses a 1/256 boundary (RE-EUPHORIA.md §8.2.3, `cpu_blend_grid.tsv`).
-        let shown = |colour: [u8; 4]| {
-            yu_gfx::surface::kernels::blend_pixel_isolated(
-                OTHER,
-                colour,
-                yu_gfx::BlendMode::Normal,
-                256,
-                true,
-            )
-        };
-        let [ink, paper] = [shown(INK), shown(PAPER)];
+        // The fill and snapshot bases go through RECTPAINT3 in frame 1, which sets the text
+        // layer's transparency flag, so the window composites it through the per-pixel Normal
+        // kernel one row call per screen row (3 px wide: two MMX pixels, a scalar tail; the next
+        // row starts on an odd pixel and takes a scalar head). Fully opaque MMX pixels lose one
+        // step where `src * src_R` crosses a 1/256 boundary (RE-EUPHORIA.md §8.2.3). The asset
+        // base never runs RECTPAINT3 and its opaque fixture is copied exactly; in frames 2 and 3
+        // the recreated `src` layer is opaque again, so the merged glyph cells are exact too.
+        let mut composite = Vec::new();
+        if base == "asset" {
+            composite.extend(original);
+        } else {
+            for (row, cells) in [[INK, PAPER, PAPER], [INK, INK, PAPER]].iter().enumerate() {
+                let mut kernel = yu_gfx::surface::kernels::RowKernel::new(
+                    yu_gfx::BlendMode::Normal,
+                    256,
+                    true,
+                    row * 3 * 4,
+                    3,
+                );
+                for colour in cells {
+                    composite.push(kernel.blend(OTHER, *colour));
+                }
+            }
+        }
         for (frame, expected) in [
-            (1, [ink, paper, paper, ink, ink, paper]),
-            (2, [OTHER, ink, OTHER, OTHER, ink, ink]),
-            (3, [OTHER; 6]),
+            (1, composite),
+            (2, vec![OTHER, INK, OTHER, OTHER, INK, INK]),
+            (3, vec![OTHER; 6]),
         ] {
             if frame > 1 {
                 gfx.consume_events(&[
@@ -2519,11 +2533,12 @@ mod tests {
                 gfx.consume_events(&[VmEvent::FrameEnd { frame }]);
             }
             let (screen, saved) = render(&gfx.frame(), id);
-            assert_eq!(
-                screen.rgba,
-                expected.concat(),
-                "text base {base} frame {frame}"
-            );
+            // The window is presented opaque (`px[3] = 255`), so only the colours are compared.
+            let colours: Vec<u8> = expected
+                .iter()
+                .flat_map(|px| [px[0], px[1], px[2], 255])
+                .collect();
+            assert_eq!(screen.rgba, colours, "text base {base} frame {frame}");
             assert_eq!(
                 saved.rgba,
                 original.concat(),
@@ -3102,7 +3117,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "RE-GOAL.md phase Ⅰ follow-up: RECTPAINT3 on an asset-backed text layer does not set alpha_aware (0x474 sets img+0x7e=1 unconditionally); the fill and snapshot bases pass"]
     fn soft_glyph_copy_pixels() {
         for base in ["asset", "fill", "snapshot"] {
             let mut renderer = SoftRenderer::new(glyph_store());
@@ -4159,10 +4173,13 @@ mod tests {
             let screen = render(&frame, store, &Surface::new(width, 1, [0, 0, 0, 0]));
             for row in cell {
                 let x = row[4] as u32;
-                let want = [row[13] as u8, row[14] as u8, row[15] as u8, row[16] as u8];
+                // The window is presented opaque (`px[3] = 255`, RE-EUPHORIA.md §8.2), so the
+                // alpha the engine leaves in the window buffer is not part of the screen contract.
+                let want = [row[13] as u8, row[14] as u8, row[15] as u8];
+                let got = screen.pixel(x, 0).expect("pixel");
                 assert_eq!(
-                    screen.pixel(x, 0),
-                    Some(want),
+                    &got[..3],
+                    &want[..],
                     "MODE={mode} A={alpha} flag7e={flag7e} x={x}"
                 );
                 checked += 1;
@@ -4172,7 +4189,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "RE-GOAL.md phase Ⅰ follow-up: the CG[FILE] -> TextureStore alpha-channel rule does not reach GfxState's layer yet (the renderer draws the RGBA fixture as an opaque layer); the kernel itself is pinned by yu-gfx surface::kernels tests"]
     fn soft_screen_blend_pixels() {
         check_blend_pixels_soft(|frame, store, pixels| {
             let _ = pixels;

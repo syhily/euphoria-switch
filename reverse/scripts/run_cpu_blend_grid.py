@@ -163,6 +163,7 @@ def run_capture():
              for alpha in ((256, 85) if w == 4 else (0, 85))
              for flag7e in ((0, 1) if w == 4 else (0, 1))]
     for w, src, mode, alpha, flag7e in cases:
+        c.e.p32(s_img + 0x70, w)
         c.u.mem_write(d_buf, b"".join(bytes(p) for p in [(60, 120, 180, 255)] * w))
         c.u.mem_write(s_buf, b"".join(bytes(p) for p in src))
         c.u.mem_write(s_img + 0x78, struct.pack("<h", alpha))

@@ -229,5 +229,22 @@ def check_rows():
     return bad
 
 
+def check_capture():
+    """cpu_blend_capture.tsv: the yu-engine blend scenario. 4-wide rows take the MMX path, the 1-wide
+    rows are scalar tail pixels (count 4 < 8)."""
+    rows = load_tsv("cpu_blend_capture.tsv")
+    bad = n = 0
+    for w, mode, a, f7e, x, *rest in rows:
+        d, s, out = rest[0:4], rest[4:8], rest[8:12]
+        got = blend_row(mode, [d], [s], a, f7e, 0)[0] if w == 1 else blend(mode, d, s, a, f7e, True)
+        n += 1
+        if got != out:
+            bad += 1
+            if bad <= 10:
+                print("capture mismatch", (w, mode, a, f7e, x), out, got)
+    print(f"cpu_blend_capture: {bad} mismatches of {n}")
+    return bad
+
+
 if __name__ == "__main__":
-    sys.exit(1 if check_grid() + check_rows() else 0)
+    sys.exit(1 if check_grid() + check_rows() + check_capture() else 0)
