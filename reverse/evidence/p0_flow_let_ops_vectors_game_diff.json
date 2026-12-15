@@ -1,0 +1,53 @@
+{
+ "loopend": {
+  "identical": true
+ },
+ "if_break_else_ifblend": {
+  "identical": true
+ },
+ "return_without_frame": {
+  "identical": true
+ },
+ "let_ops": {
+  "identical": false
+ },
+ "identical_cases": 3,
+ "compared_cases": 4,
+ "differing_leaves": 1,
+ "leaves": [
+  {
+   "path": "let_ops.float.%=.0.1 %= 0.2.fault",
+   "sdk": [
+    [
+     0,
+     "0x4606c9"
+    ],
+    [
+     8,
+     "0x4606c9"
+    ]
+   ],
+   "game": [
+    [
+     0,
+     "0x462b29"
+    ],
+    [
+     8,
+     "0x462b29"
+    ]
+   ]
+  }
+ ],
+ "twins": {
+  "loopend": "0x4412fc",
+  "else": "0x439490",
+  "ifblend": "0x43f55c",
+  "ifend": "0x43f6a8",
+  "return": "0x445868",
+  "let": "0x43fa74",
+  "taskend_unlink": "0x44b268",
+  "int_op_table": "0x7e49b0",
+  "flt_op_table": "0x7e49d4"
+ }
+}

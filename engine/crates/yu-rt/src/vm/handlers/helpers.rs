@@ -1061,6 +1061,64 @@ mod csv_parse_tests {
         assert_eq!(checked, 9 * 5 + 9 * 13 + 5);
     }
 
+    /// `p0_flow_let_ops_vectors_game.json` against the SDK run: LOOPEND's limit rules
+    /// (only −1 infinite, ≤ −2 once, the IF snapshot on continue), IFBREAK / IFCONTINUE,
+    /// ELSE, IFBLEND (and its depth-0 error), the frame-less RETURN unlink, IFEND at depth 0
+    /// and every LET operator (int and float, including the #DE of `0.1 %= 0.2`) are identical
+    /// on the game build — the operator tables from the game's own initialiser
+    /// (`0x7e49b0` / `0x7e49d4`), the handlers through the command table. The one differing
+    /// leaf is the CRT address of the divide-error site (the CRTs differ); both builds raise
+    /// interrupt 0 at the same two points.
+    #[test]
+    fn flow_let_ops_vectors_are_identical_on_the_game_build() {
+        use crate::test_evidence::{get, rows};
+        let sdk = rows(include_str!(
+            "../../../../../../reverse/evidence/p0_flow_let_ops_vectors.flat.tsv"
+        ));
+        let game = rows(include_str!(
+            "../../../../../../reverse/evidence/p0_flow_let_ops_vectors_game.flat.tsv"
+        ));
+        assert_eq!(sdk.len(), game.len());
+        for (path, value) in &sdk {
+            if path == "let_ops.float.%=.0.1 %= 0.2.fault" {
+                assert_eq!(
+                    get(&game, path),
+                    "[[0,\"0x462b29\"],[8,\"0x462b29\"]]",
+                    "the same two divide errors at the game CRT's remainder routine"
+                );
+                assert_eq!(value.as_str(), "[[0,\"0x4606c9\"],[8,\"0x4606c9\"]]");
+                continue;
+            }
+            assert_eq!(get(&game, path), value, "{path}");
+        }
+        let diff = rows(include_str!(
+            "../../../../../../reverse/evidence/p0_flow_let_ops_vectors_game_diff.flat.tsv"
+        ));
+        assert_eq!(get(&diff, "differing_leaves"), "1");
+        assert_eq!(get(&diff, "leaves.0.path"), "\"let_ops.float.%=.0.1 %= 0.2.fault\"");
+        assert_eq!(get(&diff, "identical_cases"), "3");
+        let check = rows(include_str!(
+            "../../../../../../reverse/evidence/sdk_game_address_check.flat.tsv"
+        ));
+        for (twin, cmd) in [
+            ("loopend", "44"),
+            ("else", "11"),
+            ("ifblend", "31"),
+            ("ifend", "34"),
+            ("return", "62"),
+            ("let", "39"),
+        ] {
+            assert_eq!(
+                get(&diff, &format!("twins.{twin}")),
+                get(&check, &format!("handlers.{cmd}.game")),
+                "{twin}"
+            );
+        }
+        assert_eq!(get(&diff, "twins.taskend_unlink"), get(&check, "paired.taskend_unlink.game"));
+        assert_eq!(get(&diff, "twins.int_op_table"), "\"0x7e49b0\"");
+        assert_eq!(get(&diff, "twins.flt_op_table"), "\"0x7e49d4\"");
+    }
+
     #[test]
     fn comma_inside_quotes_is_not_a_separator() {
         let cells = parse_csv_cells(b"a,\"b,c\"\r\n", Codec::Cp932);

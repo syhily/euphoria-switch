@@ -94,7 +94,7 @@ map pairs 22 bodies and 56 prefixes and the union holds no data↔code pair). `g
 extends this to a handler whose body diverges in the middle (the `WINDOW` handler): call sites pair in
 order and, inside each segment, instructions pair from both ends while the shapes agree; import slots
 pair only by imported name.
-| LET operator functions (int / float) | `0x7e09f8[op]` / `0x7e0a1c[op]` (init `0x45ab74`) | same | §15.3a |
+| LET operator functions (int / float) | `0x7e09f8[op]` / `0x7e0a1c[op]` (init `0x45ab74`) | `0x7e49b0[op]` / `0x7e49d4[op]`, operators `0x41fca4..0x420350` (the game's own initialiser, `game_map.startup_op_table`; identical operator semantics, `p0_flow_let_ops_vectors_game.json`) | §15.3a |
 | CG property compound apply | `0x426f14` | — | §7.1 |
 
 Blend kernel tables (both builds): `T1[d][s] = floor(d*s/255)` at `0x60e880` (kernel index

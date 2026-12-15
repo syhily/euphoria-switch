@@ -682,3 +682,38 @@ def same_address(sdk_va, n=0x40):
     if sdk.bytes(sdk_va, n) != game.bytes(sdk_va, n):
         raise KeyError(f"{sdk_va:#x} is not byte-identical at the same address on the game")
     return sdk_va
+
+
+def startup_op_table():
+    """The LET operator tables as each build's own initialiser writes them: a flat run of
+    `mov [slot], imm32` stores (SDK `0x45ab74`: nine int operators at `0x7e09f8..`, nine float
+    operators at `0x7e0a1c..`). The game run is located through the paired float-table slot and
+    the stores pair by order: `{sdk_slot: (game_slot, sdk_fn, game_fn)}`."""
+    import re
+    import struct
+
+    sdk, game = _images()
+    anchor = union_displacement(0x7E0A1C, lambda c: True)
+
+    def run(img, va):
+        start = va
+        while img.bytes(start - 10, 2) == b"\xc7\x05":
+            start -= 10
+        out = []
+        while img.bytes(start, 2) == b"\xc7\x05":
+            slot, imm = struct.unpack("<II", img.bytes(start + 2, 8))
+            out.append((slot, imm))
+            start += 10
+        return out
+
+    s_stores = run(sdk, 0x45AB74)
+    hits = [m.start() for m in re.finditer(re.escape(b"\xc7\x05" + struct.pack("<I", anchor)), game.text)]
+    if len(hits) != 1:
+        raise KeyError(f"{anchor:#x}: {len(hits)} game stores")
+    g_stores = run(game, game.text_va + hits[0])
+    if len(s_stores) != len(g_stores) or sum(1 for slot, _ in g_stores if slot == anchor) != 1:
+        raise KeyError(f"operator tables: {len(s_stores)} SDK stores vs {len(g_stores)} game stores")
+    table = {}
+    for (s_slot, s_fn), (g_slot, g_fn) in zip(s_stores, g_stores):
+        table[s_slot] = (g_slot, s_fn, g_fn)
+    return table

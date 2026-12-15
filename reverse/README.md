@@ -63,7 +63,7 @@ python scripts/run_p0_arg_ranges.py
 python scripts/run_p1_math3d_and_blends.py
 python scripts/run_p1_math3d_and_blends.py --game   # the blend-mode vectors through the game compositor (0x421911 -> 0x421ecd; MATH3D already runs the game binary) -> p1_math3d_and_blends_vectors_game.json + _diff.json (full-effect Screen differs: 0x4028c4)
 python scripts/run_p0_flow_let_ops.py
-python scripts/run_p0_fpcw.py
+python scripts/run_p0_flow_let_ops.py --game   # LOOPEND / IFBREAK / ELSE / IFBLEND / RETURN / LET int+float operator tables (from the game initialiser) on game/euphoriaHD.exe -> p0_flow_let_ops_vectors_game.json + _diff.json (only the #DE CRT site address differs)python scripts/run_p0_fpcw.py
 python scripts/run_cgact_pixels.py   # SDK + game build (euphoriaHD.exe), rows must be identical
 python scripts/map_sdk_to_game.py    # regenerates evidence/sdk_game_map.json
 python scripts/map_normalized.py      # shape matcher for functions the byte matcher cannot pair -> sdk_game_map_normalized.json

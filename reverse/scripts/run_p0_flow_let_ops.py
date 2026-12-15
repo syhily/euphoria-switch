@@ -16,16 +16,38 @@ RE-EUPHORIA.md walkthrough corrected (§6, §15.3a):
 import json
 import math
 import struct
+import sys
 
 from unicorn import UC_HOOK_INTR
 from unicorn.x86_const import UC_X86_REG_EAX, UC_X86_REG_EIP, UC_X86_REG_ESP, UC_X86_REG_FPCW
 
 from common import EVIDENCE_ROOT
-from uc_flow import Flow
-from uc_let import Let
+from uc_cmd import GAME, handler_for, write_diff
+if GAME:
+    import game_map
+    from uc_let_game import Flow, Let, LET_HANDLER
+    # The LET operator tables as the game's own initialiser writes them; the TASKEND unlink
+    # helper and the task-list pointers through the maps / the TASK handler's operands.
+    OP_TABLE = game_map.startup_op_table()
+    TASKEND = game_map.game_function(0x449F14)
+    _tp = game_map.operand_pairs(0x4484F0, handler_for(0x4484F0), 0x1000)
+    TASK_CUR, TASK_LIST = _tp[0x7E04C8][0], _tp[0x7E04BC][0]
+    LOOPEND, IFBREAK, IFCONT, ELSE, IFBLEND, IFEND, RETURN = (handler_for(a) for a in (0x440620, 0x43E8C0, 0x43E948, 0x439418, 0x43E880, 0x43E9CC, 0x444948))
+else:
+    from uc_flow import Flow
+    from uc_let import Let
+    OP_TABLE, TASKEND, LET_HANDLER = None, 0x449F14, 0x43ED98
+    TASK_CUR, TASK_LIST = 0x7E04C8, 0x7E04BC
+    LOOPEND, IFBREAK, IFCONT, ELSE, IFBLEND, IFEND, RETURN = (0x440620, 0x43E8C0, 0x43E948, 0x439418, 0x43E880, 0x43E9CC, 0x444948)
+SUFFIX = "_game" if GAME else ""
 
 INT_OPS = (0x41F7C0, 0x41F810, 0x41F860, 0x41F8B0, 0x41F90C, 0x41F978, 0x41F9E4, 0x41FA34, 0x41FA84)
 FLT_OPS = (0x41FAD4, 0x41FB24, 0x41FB70, 0x41FBBC, 0x41FC08, 0x41FC68, 0x41FD24, 0x41FDC8, 0x41FE6C)
+
+
+def codes(f):
+    """The engine error codes a probe recorded (the game harness stores (label, code) pairs)."""
+    return [e[1] if isinstance(e, tuple) else e for e in f.errors]
 
 
 class ProbeFlow(Flow):
@@ -33,30 +55,42 @@ class ProbeFlow(Flow):
         super().__init__()
         self.errors = []
         self.unlinks = []
-        # The engine-error reporters dereference the command / keyword name tables.
-        cmd_names = self.DATA + 0x2A000
-        kw_names = self.DATA + 0x2A400
-        dummy = self.DATA + 0x2A800
-        self.u.mem_write(cmd_names, b"\0" * 0x400)
-        self.u.mem_write(kw_names, b"\0" * 0x400)
-        self.u.mem_write(dummy, b"CMD\x00")
-        for i in range(128):
-            self.e.p32(cmd_names + i * 4, dummy)
-            self.e.p32(kw_names + i * 4, cmd_names)
-        self.e.p32(0x7E04E0, cmd_names)
-        self.e.p32(0x7E04E4, kw_names)
+        if not GAME:
+            # The engine-error reporters dereference the command / keyword name tables.
+            cmd_names = self.DATA + 0x2A000
+            kw_names = self.DATA + 0x2A400
+            dummy = self.DATA + 0x2A800
+            self.u.mem_write(cmd_names, b"\0" * 0x400)
+            self.u.mem_write(kw_names, b"\0" * 0x400)
+            self.u.mem_write(dummy, b"CMD\x00")
+            for i in range(128):
+                self.e.p32(cmd_names + i * 4, dummy)
+                self.e.p32(kw_names + i * 4, cmd_names)
+            self.e.p32(0x7E04E0, cmd_names)
+            self.e.p32(0x7E04E4, kw_names)
 
-    def code(self, u, a, s, d):
-        if a == 0x449F14:  # TASKEND / frame-less RETURN: unlink the task node (node in EAX)
+    def _unlink(self, u, a):
+        if a == TASKEND:  # TASKEND / frame-less RETURN: unlink the task node (node in EAX)
             self.unlinks.append(u.reg_read(UC_X86_REG_EAX))
-            self.ret(0)
-            return
-        if a in (0x45CB10, 0x45CB40, 0x45CB70, 0x45CB9C, 0x40CB98):
-            esp = u.reg_read(UC_X86_REG_ESP)
-            self.errors.append(self.r32(esp + 4))
-            self.ret(0)
-            return
-        super().code(u, a, s, d)
+            (self._ret if GAME else self.ret)(0)
+            return True
+        return False
+
+    if GAME:
+        def _hook_code(self, u, a, size, ud):
+            if self._unlink(u, a):
+                return
+            super()._hook_code(u, a, size, ud)
+    else:
+        def code(self, u, a, s, d):
+            if a in (0x45CB10, 0x45CB40, 0x45CB70, 0x45CB9C, 0x40CB98):
+                esp = u.reg_read(UC_X86_REG_ESP)
+                self.errors.append(self.r32(esp + 4))
+                self.ret(0)
+                return
+            if self._unlink(u, a):
+                return
+            super().code(u, a, s, d)
 
 
 class LetOps(Let):
@@ -64,18 +98,21 @@ class LetOps(Let):
 
     def __init__(self):
         super().__init__()
-        for i, fn in enumerate(INT_OPS):
-            self.e.p32(0x7E09F8 + i * 4, fn)
-        for i, fn in enumerate(FLT_OPS):
-            self.e.p32(0x7E0A1C + i * 4, fn)
-        # A float target evaluates the right-hand side through the float evaluator table
-        # `*(0x7e0658 + type*4)` (0x41d940, result in st0).
-        for off in (0x7E0658, 0x7E065C, 0x7E0660, 0x7E0664):
-            self.e.p32(off, 0x41D940)
+        if GAME:
+            for _slot, (g_slot, _s_fn, g_fn) in OP_TABLE.items():
+                self.e.p32(g_slot, g_fn)
+        else:
+            for i, fn in enumerate(INT_OPS):
+                self.e.p32(0x7E09F8 + i * 4, fn)
+            for i, fn in enumerate(FLT_OPS):
+                self.e.p32(0x7E0A1C + i * 4, fn)
+            # A float target evaluates the right-hand side through the float evaluator table
+            # `*(0x7e0658 + type*4)` (0x41d940, result in st0).
+            for off in (0x7E0658, 0x7E065C, 0x7E0660, 0x7E0664):
+                self.e.p32(off, 0x41D940)
         self.slots = {}
         self.intr = []
         self.u.hook_add(UC_HOOK_INTR, self._intr)
-
     def _intr(self, u, intno, ud):
         self.intr.append((intno, hex(u.reg_read(UC_X86_REG_EIP))))
 
@@ -114,9 +151,14 @@ class LetOps(Let):
         self.e.p32(self.CTX + 0x8020, self.DATA + 0x1000)
         self.u.mem_write(self.DATA + 0x3000, b"\x02")
         self.e.p32(self.DATA + 0x4000, self.DATA + 0x2000)
-        self.e.p32(0x7E04D8, 0)
-        self.next_alloc = 0x14000000
-        self.e.cdecl(0x43ED98, [])
+        if GAME:
+            from uc_cmd import PC
+
+            self.e.p32(PC, 0)
+        else:
+            self.e.p32(0x7E04D8, 0)
+            self.next_alloc = 0x14000000
+        self.e.cdecl(LET_HANDLER, [])
         return self.u.reg_read(UC_X86_REG_EAX)
 
 
@@ -132,7 +174,7 @@ def case_loopend():
         f.e.p32(f.CTX + 0x694, 0x3000)
         f.u.mem_write(f.CTX + 0x798, struct.pack("<q", 1))
         f.u.mem_write(f.CTX + 0x998, struct.pack("<q", limit))
-        r = f.execute(0x440620, 44, [])
+        r = f.execute(LOOPEND, 44, [])
         s = f.state()
         s.update(
             counter=f.q64(f.CTX + 0x798),
@@ -156,7 +198,7 @@ def case_loopend():
         f.e.p32(f.CTX + 0x694, 0x3000)
         f.u.mem_write(f.CTX + 0x798, struct.pack("<q", counter))
         f.u.mem_write(f.CTX + 0x998, struct.pack("<q", 3))
-        f.execute(0x440620, 44, [])
+        f.execute(LOOPEND, 44, [])
         s = f.state()
         s["counter"] = f.q64(f.CTX + 0x798)
         if expect_continue:
@@ -170,7 +212,7 @@ def case_loopend():
 def case_if_break_else_blend():
     out = {}
     # IFBREAK n=2 from IF depth 3 with LOOP depth 7: loop depth becomes snapshot[2] = 5.
-    for addr, cmd, name, want_pc, want_if in ((0x43E8C0, 32, "ifbreak", 0x2222, 2), (0x43E948, 33, "ifcontinue", 0x1111, 1)):
+    for addr, cmd, name, want_pc, want_if in ((IFBREAK, 32, "ifbreak", 0x2222, 2), (IFCONT, 33, "ifcontinue", 0x1111, 1)):
         f = ProbeFlow()
         f.u.mem_write(f.CTX + 0x0A, b"\x03")
         f.u.mem_write(f.CTX + 0x550, b"\x07")
@@ -189,14 +231,14 @@ def case_if_break_else_blend():
         f = ProbeFlow()
         f.u.mem_write(f.CTX + 0x0A, b"\x03")
         f.e.p32(f.CTX + 0x154, 0x3333)  # endif_pc[3]
-        r = f.execute(0x439418, 11, [(0, f.i64(cond), 1, None), (0, b"", 0, else_pc)])
+        r = f.execute(ELSE, 11, [(0, f.i64(cond), 1, None), (0, b"", 0, else_pc)])
         s = f.state()
         assert s == {"pc": want_pc, "if_depth": 3, "loop_depth": 0}, s
         out[f"else_cond_{cond}_target_{hex(else_pc)}"] = s
     # ELSE with argc 0 is a no-op.
     f = ProbeFlow()
     f.u.mem_write(f.CTX + 0x0A, b"\x03")
-    r = f.execute(0x439418, 11, [])
+    r = f.execute(ELSE, 11, [])
     assert f.state() == {"pc": 0x100, "if_depth": 3, "loop_depth": 0} and r == 0
     out["else_no_args"] = f.state()
 
@@ -204,18 +246,18 @@ def case_if_break_else_blend():
     f = ProbeFlow()
     f.u.mem_write(f.CTX + 0x0A, b"\x03")
     f.e.p32(f.CTX + 0x154, 0x3333)
-    r = f.execute(0x43E880, 31, [])
+    r = f.execute(IFBLEND, 31, [])
     assert r == 0 and f.state() == {"pc": 0x3333, "if_depth": 3, "loop_depth": 0}
     out["ifblend"] = f.state()
     f = ProbeFlow()
-    r = f.execute(0x43E880, 31, [])
-    assert r == 0xFFFFFFFF and [hex(e) for e in f.errors] == ["0x18bb4"]
-    out["ifblend_depth0"] = {"ret": hex(r), "errors": [hex(e) for e in f.errors]}
+    r = f.execute(IFBLEND, 31, [])
+    assert r == 0xFFFFFFFF and [hex(e) for e in codes(f)] == ["0x18bb4"]
+    out["ifblend_depth0"] = {"ret": hex(r), "errors": [hex(e) for e in codes(f)]}
 
     # IFEND at depth 0 is an error path in this build too (0x43e9ef), not a silent pop.
     f = ProbeFlow()
-    r = f.execute(0x43E9CC, 34, [])
-    out["ifend_depth0"] = {"ret": hex(r), "errors": [hex(e) for e in f.errors], "unlinks": [hex(x) for x in f.unlinks]}
+    r = f.execute(IFEND, 34, [])
+    out["ifend_depth0"] = {"ret": hex(r), "errors": [hex(e) for e in codes(f)], "unlinks": [hex(x) for x in f.unlinks]}
     return out
 
 
@@ -223,30 +265,30 @@ def case_return_without_frame():
     out = {}
     # ctx+8 == 0: the task node is unlinked through the TASKEND helper and -1 is returned.
     f = ProbeFlow()
-    f.e.p32(0x7E04C8, 0x12345678)
-    f.e.p32(0x7E04BC, f.DATA + 0x29000)
+    f.e.p32(TASK_CUR, 0x12345678)
+    f.e.p32(TASK_LIST, f.DATA + 0x29000)
     f.u.mem_write(f.CTX + 0x08, b"\x00")
-    r = f.execute(0x444948, 62, [])
+    r = f.execute(RETURN, 62, [])
     assert r == 0xFFFFFFFF and f.unlinks == [0x12345678], (hex(r), [hex(x) for x in f.unlinks])
     out["no_frame_task_unlinked"] = {"ret": hex(r), "unlinked_node": hex(f.unlinks[0])}
     # ctx+8 != 0: engine error, no unlink.
     f = ProbeFlow()
-    f.e.p32(0x7E04C8, 0x12345678)
-    f.e.p32(0x7E04BC, f.DATA + 0x29000)
+    f.e.p32(TASK_CUR, 0x12345678)
+    f.e.p32(TASK_LIST, f.DATA + 0x29000)
     f.u.mem_write(f.CTX + 0x08, b"\x01")
-    r = f.execute(0x444948, 62, [])
-    out["no_frame_ctx8_set"] = {"ret": hex(r), "errors": [hex(e) for e in f.errors], "unlinks": [hex(x) for x in f.unlinks]}
+    r = f.execute(RETURN, 62, [])
+    out["no_frame_ctx8_set"] = {"ret": hex(r), "errors": [hex(e) for e in codes(f)], "unlinks": [hex(x) for x in f.unlinks]}
     # With a frame the task stays linked and the IF/LOOP depths are not restored.
     f = ProbeFlow()
-    f.e.p32(0x7E04C8, 0x12345678)
-    f.e.p32(0x7E04BC, f.DATA + 0x29000)
+    f.e.p32(TASK_CUR, 0x12345678)
+    f.e.p32(TASK_LIST, f.DATA + 0x29000)
     f.u.mem_write(f.CTX + 0x24D, b"\x01")
     f.e.p32(f.CTX + 0x2D0, 0x2222)
     f.u.mem_write(f.CTX + 0x3D0, b"\x02\x00")
     f.u.mem_write(f.CTX + 0x8028, b"\x02\x00")
     f.u.mem_write(f.CTX + 0x0A, b"\x07")
     f.u.mem_write(f.CTX + 0x550, b"\x08")
-    f.execute(0x444948, 62, [])
+    f.execute(RETURN, 62, [])
     assert f.state() == {"pc": 0x2222, "if_depth": 7, "loop_depth": 8} and not f.unlinks
     out["with_frame_depths_kept"] = dict(f.state(), unlinked=False)
     return out
@@ -347,10 +389,12 @@ def main():
         "return_without_frame": case_return_without_frame(),
         "let_ops": case_let_ops(),
     }
-    dst = EVIDENCE_ROOT / "p0_flow_let_ops_vectors.json"
+    dst = EVIDENCE_ROOT / f"p0_flow_let_ops_vectors{SUFFIX}.json"
     with dst.open("w") as f:
         json.dump(out, f, indent=2)
     print(json.dumps(out, indent=2))
+    if GAME:
+        write_diff("p0_flow_let_ops_vectors", out, {"loopend": LOOPEND, "else": ELSE, "ifblend": IFBLEND, "ifend": IFEND, "return": RETURN, "let": LET_HANDLER, "taskend_unlink": TASKEND, "int_op_table": min(v[0] for v in OP_TABLE.values()), "flt_op_table": OP_TABLE[0x7E0A1C][0]})
     print(f"p0 flow/let ops vectors: 4/4 suites passed -> {dst}")
 
 

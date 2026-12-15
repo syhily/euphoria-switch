@@ -1,0 +1,421 @@
+loopend.loopend_limit_-1_counter_1.pc	257
+loopend.loopend_limit_-1_counter_1.if_depth	3
+loopend.loopend_limit_-1_counter_1.loop_depth	1
+loopend.loopend_limit_-1_counter_1.counter	2
+loopend.loopend_limit_-1_counter_1.limit	-1
+loopend.loopend_limit_-1_counter_1.body	257
+loopend.loopend_limit_-1_counter_1.ret	0
+loopend.loopend_limit_3_counter_1.pc	257
+loopend.loopend_limit_3_counter_1.if_depth	3
+loopend.loopend_limit_3_counter_1.loop_depth	1
+loopend.loopend_limit_3_counter_1.counter	2
+loopend.loopend_limit_3_counter_1.limit	3
+loopend.loopend_limit_3_counter_1.body	257
+loopend.loopend_limit_3_counter_1.ret	0
+loopend.loopend_limit_-2_counter_1.pc	256
+loopend.loopend_limit_-2_counter_1.if_depth	7
+loopend.loopend_limit_-2_counter_1.loop_depth	0
+loopend.loopend_limit_-2_counter_1.counter	0
+loopend.loopend_limit_-2_counter_1.limit	0
+loopend.loopend_limit_-2_counter_1.body	0
+loopend.loopend_limit_-2_counter_1.ret	0
+loopend.loopend_limit_-3_counter_1.pc	256
+loopend.loopend_limit_-3_counter_1.if_depth	7
+loopend.loopend_limit_-3_counter_1.loop_depth	0
+loopend.loopend_limit_-3_counter_1.counter	0
+loopend.loopend_limit_-3_counter_1.limit	0
+loopend.loopend_limit_-3_counter_1.body	0
+loopend.loopend_limit_-3_counter_1.ret	0
+loopend.loopend_limit_-100_counter_1.pc	256
+loopend.loopend_limit_-100_counter_1.if_depth	7
+loopend.loopend_limit_-100_counter_1.loop_depth	0
+loopend.loopend_limit_-100_counter_1.counter	0
+loopend.loopend_limit_-100_counter_1.limit	0
+loopend.loopend_limit_-100_counter_1.body	0
+loopend.loopend_limit_-100_counter_1.ret	0
+loopend.loopend_limit_1_counter_1.pc	256
+loopend.loopend_limit_1_counter_1.if_depth	7
+loopend.loopend_limit_1_counter_1.loop_depth	0
+loopend.loopend_limit_1_counter_1.counter	0
+loopend.loopend_limit_1_counter_1.limit	0
+loopend.loopend_limit_1_counter_1.body	0
+loopend.loopend_limit_1_counter_1.ret	0
+loopend.loopend_limit_0_counter_1.pc	256
+loopend.loopend_limit_0_counter_1.if_depth	7
+loopend.loopend_limit_0_counter_1.loop_depth	0
+loopend.loopend_limit_0_counter_1.counter	0
+loopend.loopend_limit_0_counter_1.limit	0
+loopend.loopend_limit_0_counter_1.body	0
+loopend.loopend_limit_0_counter_1.ret	0
+loopend.loopend_limit_3_counter_3.pc	256
+loopend.loopend_limit_3_counter_3.if_depth	3
+loopend.loopend_limit_3_counter_3.loop_depth	0
+loopend.loopend_limit_3_counter_3.counter	0
+loopend.loopend_limit_3_counter_2.pc	257
+loopend.loopend_limit_3_counter_2.if_depth	3
+loopend.loopend_limit_3_counter_2.loop_depth	1
+loopend.loopend_limit_3_counter_2.counter	3
+if_break_else_ifblend.ifbreak_n2.pc	8738
+if_break_else_ifblend.ifbreak_n2.if_depth	2
+if_break_else_ifblend.ifbreak_n2.loop_depth	5
+if_break_else_ifblend.ifcontinue_n2.pc	4369
+if_break_else_ifblend.ifcontinue_n2.if_depth	1
+if_break_else_ifblend.ifcontinue_n2.loop_depth	5
+if_break_else_ifblend.else_cond_1_target_0x2000.pc	256
+if_break_else_ifblend.else_cond_1_target_0x2000.if_depth	3
+if_break_else_ifblend.else_cond_1_target_0x2000.loop_depth	0
+if_break_else_ifblend.else_cond_0_target_0x2000.pc	8192
+if_break_else_ifblend.else_cond_0_target_0x2000.if_depth	3
+if_break_else_ifblend.else_cond_0_target_0x2000.loop_depth	0
+if_break_else_ifblend.else_cond_0_target_0x0.pc	13107
+if_break_else_ifblend.else_cond_0_target_0x0.if_depth	3
+if_break_else_ifblend.else_cond_0_target_0x0.loop_depth	0
+if_break_else_ifblend.else_no_args.pc	256
+if_break_else_ifblend.else_no_args.if_depth	3
+if_break_else_ifblend.else_no_args.loop_depth	0
+if_break_else_ifblend.ifblend.pc	13107
+if_break_else_ifblend.ifblend.if_depth	3
+if_break_else_ifblend.ifblend.loop_depth	0
+if_break_else_ifblend.ifblend_depth0.ret	"0xffffffff"
+if_break_else_ifblend.ifblend_depth0.errors	["0x18bb4"]
+if_break_else_ifblend.ifend_depth0.ret	"0xffffffff"
+if_break_else_ifblend.ifend_depth0.errors	["0x18bb4"]
+if_break_else_ifblend.ifend_depth0.unlinks	[]
+return_without_frame.no_frame_task_unlinked.ret	"0xffffffff"
+return_without_frame.no_frame_task_unlinked.unlinked_node	"0x12345678"
+return_without_frame.no_frame_ctx8_set.ret	"0xffffffff"
+return_without_frame.no_frame_ctx8_set.errors	["0x18bb4"]
+return_without_frame.no_frame_ctx8_set.unlinks	[]
+return_without_frame.with_frame_depths_kept.pc	8738
+return_without_frame.with_frame_depths_kept.if_depth	7
+return_without_frame.with_frame_depths_kept.loop_depth	8
+return_without_frame.with_frame_depths_kept.unlinked	false
+let_ops.int.=.100 = 7.value	7
+let_ops.int.=.100 = 7.ret	0
+let_ops.int.=.100 = 0.value	0
+let_ops.int.=.100 = 0.ret	0
+let_ops.int.=.100 = -3.value	-3
+let_ops.int.=.100 = -3.ret	0
+let_ops.int.=.-7 = 2.value	2
+let_ops.int.=.-7 = 2.ret	0
+let_ops.int.=.13 = -1.value	-1
+let_ops.int.=.13 = -1.ret	0
+let_ops.int.+=.100 += 7.value	107
+let_ops.int.+=.100 += 7.ret	0
+let_ops.int.+=.100 += 0.value	100
+let_ops.int.+=.100 += 0.ret	0
+let_ops.int.+=.100 += -3.value	97
+let_ops.int.+=.100 += -3.ret	0
+let_ops.int.+=.-7 += 2.value	-5
+let_ops.int.+=.-7 += 2.ret	0
+let_ops.int.+=.13 += -1.value	12
+let_ops.int.+=.13 += -1.ret	0
+let_ops.int.-=.100 -= 7.value	93
+let_ops.int.-=.100 -= 7.ret	0
+let_ops.int.-=.100 -= 0.value	100
+let_ops.int.-=.100 -= 0.ret	0
+let_ops.int.-=.100 -= -3.value	103
+let_ops.int.-=.100 -= -3.ret	0
+let_ops.int.-=.-7 -= 2.value	-9
+let_ops.int.-=.-7 -= 2.ret	0
+let_ops.int.-=.13 -= -1.value	14
+let_ops.int.-=.13 -= -1.ret	0
+let_ops.int.*=.100 *= 7.value	700
+let_ops.int.*=.100 *= 7.ret	0
+let_ops.int.*=.100 *= 0.value	0
+let_ops.int.*=.100 *= 0.ret	0
+let_ops.int.*=.100 *= -3.value	-300
+let_ops.int.*=.100 *= -3.ret	0
+let_ops.int.*=.-7 *= 2.value	-14
+let_ops.int.*=.-7 *= 2.ret	0
+let_ops.int.*=.13 *= -1.value	-13
+let_ops.int.*=.13 *= -1.ret	0
+let_ops.int./=.100 /= 7.value	14
+let_ops.int./=.100 /= 7.ret	0
+let_ops.int./=.100 /= 0.value	100
+let_ops.int./=.100 /= 0.ret	0
+let_ops.int./=.100 /= -3.value	-33
+let_ops.int./=.100 /= -3.ret	0
+let_ops.int./=.-7 /= 2.value	-3
+let_ops.int./=.-7 /= 2.ret	0
+let_ops.int./=.13 /= -1.value	-13
+let_ops.int./=.13 /= -1.ret	0
+let_ops.int.%=.100 %= 7.value	2
+let_ops.int.%=.100 %= 7.ret	0
+let_ops.int.%=.100 %= 0.value	100
+let_ops.int.%=.100 %= 0.ret	0
+let_ops.int.%=.100 %= -3.value	1
+let_ops.int.%=.100 %= -3.ret	0
+let_ops.int.%=.-7 %= 2.value	-1
+let_ops.int.%=.-7 %= 2.ret	0
+let_ops.int.%=.13 %= -1.value	0
+let_ops.int.%=.13 %= -1.ret	0
+let_ops.int.&=.100 &= 7.value	4
+let_ops.int.&=.100 &= 7.ret	0
+let_ops.int.&=.100 &= 0.value	0
+let_ops.int.&=.100 &= 0.ret	0
+let_ops.int.&=.100 &= -3.value	100
+let_ops.int.&=.100 &= -3.ret	0
+let_ops.int.&=.-7 &= 2.value	0
+let_ops.int.&=.-7 &= 2.ret	0
+let_ops.int.&=.13 &= -1.value	13
+let_ops.int.&=.13 &= -1.ret	0
+let_ops.int.|=.100 |= 7.value	103
+let_ops.int.|=.100 |= 7.ret	0
+let_ops.int.|=.100 |= 0.value	100
+let_ops.int.|=.100 |= 0.ret	0
+let_ops.int.|=.100 |= -3.value	-3
+let_ops.int.|=.100 |= -3.ret	0
+let_ops.int.|=.-7 |= 2.value	-5
+let_ops.int.|=.-7 |= 2.ret	0
+let_ops.int.|=.13 |= -1.value	-1
+let_ops.int.|=.13 |= -1.ret	0
+let_ops.int.^=.100 ^= 7.value	99
+let_ops.int.^=.100 ^= 7.ret	0
+let_ops.int.^=.100 ^= 0.value	100
+let_ops.int.^=.100 ^= 0.ret	0
+let_ops.int.^=.100 ^= -3.value	-103
+let_ops.int.^=.100 ^= -3.ret	0
+let_ops.int.^=.-7 ^= 2.value	-5
+let_ops.int.^=.-7 ^= 2.ret	0
+let_ops.int.^=.13 ^= -1.value	-14
+let_ops.int.^=.13 ^= -1.ret	0
+let_ops.float.=.100.5 = 7.0.value	7.0
+let_ops.float.=.100.5 = 7.0.ret	0
+let_ops.float.=.100.5 = 0.0.value	0.0
+let_ops.float.=.100.5 = 0.0.ret	0
+let_ops.float.=.7.5 = 2.5.value	2.5
+let_ops.float.=.7.5 = 2.5.ret	0
+let_ops.float.=.-7.9 = 2.9.value	2.9
+let_ops.float.=.-7.9 = 2.9.ret	0
+let_ops.float.=.1.0 = 4.0.value	4.0
+let_ops.float.=.1.0 = 4.0.ret	0
+let_ops.float.=.-7.9 = -2.9.value	-2.9
+let_ops.float.=.-7.9 = -2.9.ret	0
+let_ops.float.=.0.1 = 0.2.value	0.2
+let_ops.float.=.0.1 = 0.2.ret	0
+let_ops.float.=.123456789.0 = 1.0.value	1.0
+let_ops.float.=.123456789.0 = 1.0.ret	0
+let_ops.float.=.5.0 = -3.0.value	-3.0
+let_ops.float.=.5.0 = -3.0.ret	0
+let_ops.float.=.-5.0 = -3.0.value	-3.0
+let_ops.float.=.-5.0 = -3.0.ret	0
+let_ops.float.=.2.5 = 7.0.value	7.0
+let_ops.float.=.2.5 = 7.0.ret	0
+let_ops.float.=.-2.5 = 7.0.value	7.0
+let_ops.float.=.-2.5 = 7.0.ret	0
+let_ops.float.=.10000000000.0 = 7.0.value	7.0
+let_ops.float.=.10000000000.0 = 7.0.ret	0
+let_ops.float.+=.100.5 += 7.0.value	107.5
+let_ops.float.+=.100.5 += 7.0.ret	0
+let_ops.float.+=.100.5 += 0.0.value	100.5
+let_ops.float.+=.100.5 += 0.0.ret	0
+let_ops.float.+=.7.5 += 2.5.value	10.0
+let_ops.float.+=.7.5 += 2.5.ret	0
+let_ops.float.+=.-7.9 += 2.9.value	-5.0
+let_ops.float.+=.-7.9 += 2.9.ret	0
+let_ops.float.+=.1.0 += 4.0.value	5.0
+let_ops.float.+=.1.0 += 4.0.ret	0
+let_ops.float.+=.-7.9 += -2.9.value	-10.8
+let_ops.float.+=.-7.9 += -2.9.ret	0
+let_ops.float.+=.0.1 += 0.2.value	0.30000000000000004
+let_ops.float.+=.0.1 += 0.2.ret	0
+let_ops.float.+=.123456789.0 += 1.0.value	123456790.0
+let_ops.float.+=.123456789.0 += 1.0.ret	0
+let_ops.float.+=.5.0 += -3.0.value	2.0
+let_ops.float.+=.5.0 += -3.0.ret	0
+let_ops.float.+=.-5.0 += -3.0.value	-8.0
+let_ops.float.+=.-5.0 += -3.0.ret	0
+let_ops.float.+=.2.5 += 7.0.value	9.5
+let_ops.float.+=.2.5 += 7.0.ret	0
+let_ops.float.+=.-2.5 += 7.0.value	4.5
+let_ops.float.+=.-2.5 += 7.0.ret	0
+let_ops.float.+=.10000000000.0 += 7.0.value	10000000007.0
+let_ops.float.+=.10000000000.0 += 7.0.ret	0
+let_ops.float.-=.100.5 -= 7.0.value	93.5
+let_ops.float.-=.100.5 -= 7.0.ret	0
+let_ops.float.-=.100.5 -= 0.0.value	100.5
+let_ops.float.-=.100.5 -= 0.0.ret	0
+let_ops.float.-=.7.5 -= 2.5.value	5.0
+let_ops.float.-=.7.5 -= 2.5.ret	0
+let_ops.float.-=.-7.9 -= 2.9.value	-10.8
+let_ops.float.-=.-7.9 -= 2.9.ret	0
+let_ops.float.-=.1.0 -= 4.0.value	-3.0
+let_ops.float.-=.1.0 -= 4.0.ret	0
+let_ops.float.-=.-7.9 -= -2.9.value	-5.0
+let_ops.float.-=.-7.9 -= -2.9.ret	0
+let_ops.float.-=.0.1 -= 0.2.value	-0.1
+let_ops.float.-=.0.1 -= 0.2.ret	0
+let_ops.float.-=.123456789.0 -= 1.0.value	123456788.0
+let_ops.float.-=.123456789.0 -= 1.0.ret	0
+let_ops.float.-=.5.0 -= -3.0.value	8.0
+let_ops.float.-=.5.0 -= -3.0.ret	0
+let_ops.float.-=.-5.0 -= -3.0.value	-2.0
+let_ops.float.-=.-5.0 -= -3.0.ret	0
+let_ops.float.-=.2.5 -= 7.0.value	-4.5
+let_ops.float.-=.2.5 -= 7.0.ret	0
+let_ops.float.-=.-2.5 -= 7.0.value	-9.5
+let_ops.float.-=.-2.5 -= 7.0.ret	0
+let_ops.float.-=.10000000000.0 -= 7.0.value	9999999993.0
+let_ops.float.-=.10000000000.0 -= 7.0.ret	0
+let_ops.float.*=.100.5 *= 7.0.value	703.5
+let_ops.float.*=.100.5 *= 7.0.ret	0
+let_ops.float.*=.100.5 *= 0.0.value	0.0
+let_ops.float.*=.100.5 *= 0.0.ret	0
+let_ops.float.*=.7.5 *= 2.5.value	18.75
+let_ops.float.*=.7.5 *= 2.5.ret	0
+let_ops.float.*=.-7.9 *= 2.9.value	-22.91
+let_ops.float.*=.-7.9 *= 2.9.ret	0
+let_ops.float.*=.1.0 *= 4.0.value	4.0
+let_ops.float.*=.1.0 *= 4.0.ret	0
+let_ops.float.*=.-7.9 *= -2.9.value	22.91
+let_ops.float.*=.-7.9 *= -2.9.ret	0
+let_ops.float.*=.0.1 *= 0.2.value	0.020000000000000004
+let_ops.float.*=.0.1 *= 0.2.ret	0
+let_ops.float.*=.123456789.0 *= 1.0.value	123456789.0
+let_ops.float.*=.123456789.0 *= 1.0.ret	0
+let_ops.float.*=.5.0 *= -3.0.value	-15.0
+let_ops.float.*=.5.0 *= -3.0.ret	0
+let_ops.float.*=.-5.0 *= -3.0.value	15.0
+let_ops.float.*=.-5.0 *= -3.0.ret	0
+let_ops.float.*=.2.5 *= 7.0.value	17.5
+let_ops.float.*=.2.5 *= 7.0.ret	0
+let_ops.float.*=.-2.5 *= 7.0.value	-17.5
+let_ops.float.*=.-2.5 *= 7.0.ret	0
+let_ops.float.*=.10000000000.0 *= 7.0.value	70000000000.0
+let_ops.float.*=.10000000000.0 *= 7.0.ret	0
+let_ops.float./=.100.5 /= 7.0.value	14.357142857142858
+let_ops.float./=.100.5 /= 7.0.ret	0
+let_ops.float./=.100.5 /= 0.0.value	100.5
+let_ops.float./=.100.5 /= 0.0.ret	0
+let_ops.float./=.7.5 /= 2.5.value	3.0
+let_ops.float./=.7.5 /= 2.5.ret	0
+let_ops.float./=.-7.9 /= 2.9.value	-2.724137931034483
+let_ops.float./=.-7.9 /= 2.9.ret	0
+let_ops.float./=.1.0 /= 4.0.value	0.25
+let_ops.float./=.1.0 /= 4.0.ret	0
+let_ops.float./=.-7.9 /= -2.9.value	2.724137931034483
+let_ops.float./=.-7.9 /= -2.9.ret	0
+let_ops.float./=.0.1 /= 0.2.value	0.5
+let_ops.float./=.0.1 /= 0.2.ret	0
+let_ops.float./=.123456789.0 /= 1.0.value	123456789.0
+let_ops.float./=.123456789.0 /= 1.0.ret	0
+let_ops.float./=.5.0 /= -3.0.value	-1.6666666666666667
+let_ops.float./=.5.0 /= -3.0.ret	0
+let_ops.float./=.-5.0 /= -3.0.value	1.6666666666666667
+let_ops.float./=.-5.0 /= -3.0.ret	0
+let_ops.float./=.2.5 /= 7.0.value	0.35714285714285715
+let_ops.float./=.2.5 /= 7.0.ret	0
+let_ops.float./=.-2.5 /= 7.0.value	-0.35714285714285715
+let_ops.float./=.-2.5 /= 7.0.ret	0
+let_ops.float./=.10000000000.0 /= 7.0.value	1428571428.5714285
+let_ops.float./=.10000000000.0 /= 7.0.ret	0
+let_ops.float.%=.100.5 %= 7.0.value	2.0
+let_ops.float.%=.100.5 %= 7.0.ret	0
+let_ops.float.%=.100.5 %= 0.0.value	100.5
+let_ops.float.%=.100.5 %= 0.0.ret	0
+let_ops.float.%=.7.5 %= 2.5.value	1.0
+let_ops.float.%=.7.5 %= 2.5.ret	0
+let_ops.float.%=.-7.9 %= 2.9.value	-1.0
+let_ops.float.%=.-7.9 %= 2.9.ret	0
+let_ops.float.%=.1.0 %= 4.0.value	1.0
+let_ops.float.%=.1.0 %= 4.0.ret	0
+let_ops.float.%=.-7.9 %= -2.9.value	-1.0
+let_ops.float.%=.-7.9 %= -2.9.ret	0
+let_ops.float.%=.0.1 %= 0.2.fault	[[0,"0x462b29"],[8,"0x462b29"]]
+let_ops.float.%=.0.1 %= 0.2.value	0.1
+let_ops.float.%=.123456789.0 %= 1.0.value	0.0
+let_ops.float.%=.123456789.0 %= 1.0.ret	0
+let_ops.float.%=.5.0 %= -3.0.value	2.0
+let_ops.float.%=.5.0 %= -3.0.ret	0
+let_ops.float.%=.-5.0 %= -3.0.value	-2.0
+let_ops.float.%=.-5.0 %= -3.0.ret	0
+let_ops.float.%=.2.5 %= 7.0.value	2.0
+let_ops.float.%=.2.5 %= 7.0.ret	0
+let_ops.float.%=.-2.5 %= 7.0.value	-2.0
+let_ops.float.%=.-2.5 %= 7.0.ret	0
+let_ops.float.%=.10000000000.0 %= 7.0.value	4.0
+let_ops.float.%=.10000000000.0 %= 7.0.ret	0
+let_ops.float.&=.100.5 &= 7.0.value	4.0
+let_ops.float.&=.100.5 &= 7.0.ret	0
+let_ops.float.&=.100.5 &= 0.0.value	0.0
+let_ops.float.&=.100.5 &= 0.0.ret	0
+let_ops.float.&=.7.5 &= 2.5.value	2.0
+let_ops.float.&=.7.5 &= 2.5.ret	0
+let_ops.float.&=.-7.9 &= 2.9.value	0.0
+let_ops.float.&=.-7.9 &= 2.9.ret	0
+let_ops.float.&=.1.0 &= 4.0.value	0.0
+let_ops.float.&=.1.0 &= 4.0.ret	0
+let_ops.float.&=.-7.9 &= -2.9.value	-8.0
+let_ops.float.&=.-7.9 &= -2.9.ret	0
+let_ops.float.&=.0.1 &= 0.2.value	0.0
+let_ops.float.&=.0.1 &= 0.2.ret	0
+let_ops.float.&=.123456789.0 &= 1.0.value	1.0
+let_ops.float.&=.123456789.0 &= 1.0.ret	0
+let_ops.float.&=.5.0 &= -3.0.value	5.0
+let_ops.float.&=.5.0 &= -3.0.ret	0
+let_ops.float.&=.-5.0 &= -3.0.value	-7.0
+let_ops.float.&=.-5.0 &= -3.0.ret	0
+let_ops.float.&=.2.5 &= 7.0.value	2.0
+let_ops.float.&=.2.5 &= 7.0.ret	0
+let_ops.float.&=.-2.5 &= 7.0.value	6.0
+let_ops.float.&=.-2.5 &= 7.0.ret	0
+let_ops.float.&=.10000000000.0 &= 7.0.value	0.0
+let_ops.float.&=.10000000000.0 &= 7.0.ret	0
+let_ops.float.|=.100.5 |= 7.0.value	103.0
+let_ops.float.|=.100.5 |= 7.0.ret	0
+let_ops.float.|=.100.5 |= 0.0.value	100.0
+let_ops.float.|=.100.5 |= 0.0.ret	0
+let_ops.float.|=.7.5 |= 2.5.value	7.0
+let_ops.float.|=.7.5 |= 2.5.ret	0
+let_ops.float.|=.-7.9 |= 2.9.value	-5.0
+let_ops.float.|=.-7.9 |= 2.9.ret	0
+let_ops.float.|=.1.0 |= 4.0.value	5.0
+let_ops.float.|=.1.0 |= 4.0.ret	0
+let_ops.float.|=.-7.9 |= -2.9.value	-1.0
+let_ops.float.|=.-7.9 |= -2.9.ret	0
+let_ops.float.|=.0.1 |= 0.2.value	0.0
+let_ops.float.|=.0.1 |= 0.2.ret	0
+let_ops.float.|=.123456789.0 |= 1.0.value	123456789.0
+let_ops.float.|=.123456789.0 |= 1.0.ret	0
+let_ops.float.|=.5.0 |= -3.0.value	-3.0
+let_ops.float.|=.5.0 |= -3.0.ret	0
+let_ops.float.|=.-5.0 |= -3.0.value	-1.0
+let_ops.float.|=.-5.0 |= -3.0.ret	0
+let_ops.float.|=.2.5 |= 7.0.value	7.0
+let_ops.float.|=.2.5 |= 7.0.ret	0
+let_ops.float.|=.-2.5 |= 7.0.value	-1.0
+let_ops.float.|=.-2.5 |= 7.0.ret	0
+let_ops.float.|=.10000000000.0 |= 7.0.value	10000000007.0
+let_ops.float.|=.10000000000.0 |= 7.0.ret	0
+let_ops.float.^=.100.5 ^= 7.0.value	99.0
+let_ops.float.^=.100.5 ^= 7.0.ret	0
+let_ops.float.^=.100.5 ^= 0.0.value	100.0
+let_ops.float.^=.100.5 ^= 0.0.ret	0
+let_ops.float.^=.7.5 ^= 2.5.value	5.0
+let_ops.float.^=.7.5 ^= 2.5.ret	0
+let_ops.float.^=.-7.9 ^= 2.9.value	-5.0
+let_ops.float.^=.-7.9 ^= 2.9.ret	0
+let_ops.float.^=.1.0 ^= 4.0.value	5.0
+let_ops.float.^=.1.0 ^= 4.0.ret	0
+let_ops.float.^=.-7.9 ^= -2.9.value	7.0
+let_ops.float.^=.-7.9 ^= -2.9.ret	0
+let_ops.float.^=.0.1 ^= 0.2.value	0.0
+let_ops.float.^=.0.1 ^= 0.2.ret	0
+let_ops.float.^=.123456789.0 ^= 1.0.value	123456788.0
+let_ops.float.^=.123456789.0 ^= 1.0.ret	0
+let_ops.float.^=.5.0 ^= -3.0.value	-8.0
+let_ops.float.^=.5.0 ^= -3.0.ret	0
+let_ops.float.^=.-5.0 ^= -3.0.value	6.0
+let_ops.float.^=.-5.0 ^= -3.0.ret	0
+let_ops.float.^=.2.5 ^= 7.0.value	5.0
+let_ops.float.^=.2.5 ^= 7.0.ret	0
+let_ops.float.^=.-2.5 ^= 7.0.value	-7.0
+let_ops.float.^=.-2.5 ^= 7.0.ret	0
+let_ops.float.^=.10000000000.0 ^= 7.0.value	10000000007.0
+let_ops.float.^=.10000000000.0 ^= 7.0.ret	0
+let_ops.int_target_float_rhs.+=	12
+let_ops.int_target_float_rhs.-=	8
+let_ops.int_target_float_rhs.*=	20
+let_ops.int_target_float_rhs./=	5
+let_ops.int_target_float_rhs.%=	0
