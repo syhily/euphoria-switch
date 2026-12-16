@@ -62,6 +62,16 @@
 
 The bundled Simplified Chinese localization is built from editable JSONL sources. See the [translation guide](docs/translate/README.md) for editing, review commands, terminology, and style.
 
+## Disclaimer
+
+This project is an independent YU-RIS-compatible runtime implementation. It is not affiliated with, authorized by, or endorsed by the developer or publisher of the YU-RIS engine; all related product names and trademarks belong to their respective owners.
+
+This repository does not contain official engine code, game data, save files, or game asset files. Screenshots in the documentation are used only to demonstrate compatibility, and all rights remain with the original game's rights holders. Users must lawfully obtain the game and related assets themselves.
+
+The project is intended for personal study, research, and compatibility testing. Please comply with local laws and the game's license agreement, and do not use it for piracy, unauthorized data distribution, or other infringing purposes.
+
+The software is provided "as is", without warranties of any kind regarding compatibility, stability, or save/data integrity. Use at your own risk.
+
 ## License
 
 [![GPLv3 Logo](https://www.gnu.org/graphics/gplv3-127x51.png)](LICENSE)
