@@ -1,63 +1,69 @@
-# Euphoria Switch
+<p align="center">
+  <img src="switch/icon.jpg" width="256" height="256" alt="Euphoria Switch icon">
+</p>
 
-A native Nintendo Switch port of *Euphoria HD*, built on the YU-RIS engine reimplementation from
-[NotFaceGUI/yuris-kernel](https://github.com/NotFaceGUI/yuris-kernel) (commit `df9d702a7485641bbe364f65849913ae549b52c8`).
+<h1 align="center">Euphoria Switch</h1>
+
+<p align="center">
+  A native Nintendo Switch port of <em>Euphoria HD</em>, built on the YU-RIS engine reimplementation from
+  <a href="https://github.com/NotFaceGUI/yuris-kernel">NotFaceGUI/yuris-kernel</a>.<br>
+  Full Simplified Chinese localization, native controller and touch input, and Horizon system saves.
+</p>
+
+<p align="center">
+  <a href="https://github.com/syhily/euphoria-switch/releases"><img src="https://img.shields.io/github/v/release/syhily/euphoria-switch?include_prereleases&style=for-the-badge&label=release" alt="Release"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/syhily/euphoria-switch?style=for-the-badge" alt="License"></a>
+  <img src="https://img.shields.io/badge/platform-Nintendo%20Switch-e60012?style=for-the-badge" alt="Platform: Nintendo Switch">
+  <img src="https://img.shields.io/badge/build-Docker-2496ED?style=for-the-badge&logo=docker&logoColor=white" alt="Build: Docker">
+  <img src="https://img.shields.io/badge/engine-Rust-orange?style=for-the-badge&logo=rust&logoColor=white" alt="Engine: Rust">
+</p>
 
 ## Features
 
-- Centered, aspect-preserving output in handheld and docked modes.
-- Joy-Con, native Horizon touch input, and an SD-card pointer overlay.
-- Horizon system SaveData; errors and diagnostics in `sdmc:/switch/euphoria/error.txt`.
-- Full Simplified Chinese localization with editable JSONL sources and bundled fonts.
+- **Native Switch output** — centered, aspect-preserving rendering in handheld and docked modes.
+- **Multiple input methods** — Joy-Con, the native Horizon touch screen, and an on-screen pointer overlay.
+- **System saves** — uses Horizon system SaveData; errors and diagnostics go to `sdmc:/switch/euphoria/error.txt`.
+- **Simplified Chinese localization** — bundled fonts with editable JSONL sources under `switch/assets/translate/`.
 
 ## Requirements
 
-- Docker (the build container ships devkitPro and the pinned Rust nightly).
-- `prod.keys` dumped from your own console.
-- A legally obtained Japanese copy of *Euphoria HD* (the repository includes neither game data nor keys).
+- Docker, used by the build container that ships devkitPro and the pinned Rust nightly.
+- `prod.keys`, dumped from your own console, for NSP packaging.
+- A legally obtained Japanese copy of *Euphoria HD*. The repository contains neither game data nor keys.
 
-## Build
+## Quick Start
 
-Put the Japanese runtime files in `game/` (`pac/`, `yscfg.dat`, `yssfs.dat`), then:
+1. Copy the Japanese runtime files into `game/`: `pac/`, `yscfg.dat`, and `yssfs.dat`.
+2. Build the NSP with Docker:
 
-```bash
-SWITCH_KEYSET="$PWD/prod.keys" EUPHORIA_BUNDLE_GAME=1 ./switch/docker-build.sh
-```
+   ```bash
+   SWITCH_KEYSET="$PWD/prod.keys" EUPHORIA_BUNDLE_GAME=1 ./switch/docker-build.sh
+   ```
 
-The result is `dist/euphoria-switch.nsp`. `EUPHORIA_BUNDLE_GAME=0` builds a program-only NSP that
-reads game data from the SD card (`sdmc:/switch/euphoria/game/`).
+3. Grab `dist/euphoria-switch.nsp` and install it on your Switch with a homebrew installer, then launch it from the HOME Menu.
 
-Build mechanics — toolchain, the libc/uam bootstraps, the DKSH shader precompiler and packaging —
-are covered in [docs/BUILD.md](docs/BUILD.md).
+`EUPHORIA_BUNDLE_GAME=1` embeds the game data in the NSP. Set it to `0` for a smaller program-only NSP; in that case copy `game/` to `sdmc:/switch/euphoria/game/` on your SD card.
 
-## Install
-
-Install the NSP with a homebrew installer and launch it from the HOME Menu. Saves use the Switch
-system SaveData interface, not a directory on the SD card. A program-only build needs `game/`
-copied to `sdmc:/switch/euphoria/game/`.
+> No prebuilt NSP is committed to this repository. See [Releases](https://github.com/syhily/euphoria-switch/releases) for published builds and [docs/BUILD.md](docs/BUILD.md) for the full build and packaging flow.
 
 ## Documentation
 
 | Document | Contents |
 | --- | --- |
-| [docs/CONTROLS.md](docs/CONTROLS.md) | Controller, touch and pointer manual. |
-| [docs/CONFIGURATION.md](docs/CONFIGURATION.md) | Optional SD-card tuning files, paths and error log. |
+| [docs/CONTROLS.md](docs/CONTROLS.md) | Controller, touch, and pointer manual. |
+| [docs/CONFIGURATION.md](docs/CONFIGURATION.md) | Optional SD-card tuning files, paths, and the error log. |
 | [docs/BUILD.md](docs/BUILD.md) | Build and packaging: Docker flow, bootstraps, shader precompilation, release output. |
-| [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) | Host development checks, tests, formatting and the performance suite. |
+| [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) | Host development checks, tests, formatting, and the performance suite. |
+| [docs/translate](docs/translate/) | Localization editing rules, glossary, and review guidance. |
 | [docs/SHADER-SMOKE.md](docs/SHADER-SMOKE.md) | Hardware checklist for the precompiled shaders. |
-| [docs/DEKO3D-PORT.md](docs/DEKO3D-PORT.md) | How the deko3d backend replaced the vendored wgpu fork. |
 | [docs/PATCHES-libc.md](docs/PATCHES-libc.md) | The minimal libc patch for aarch64 Horizon. |
-| [docs/translate](docs/translate/) | Localization editing rules, glossary and review guidance. |
 
 ## Localization
 
-See the [translation guide](docs/translate/README.md) for editable JSONL sources, review commands, terminology and style.
+The bundled Simplified Chinese localization is built from editable JSONL sources. See the [translation guide](docs/translate/README.md) for editing, review commands, terminology, and style.
 
 ## License
 
 [![GPLv3 Logo](https://www.gnu.org/graphics/gplv3-127x51.png)](LICENSE)
 
-GPL-3.0-or-later, matching `yuris-kernel`. See `LICENSE` and `NOTICE`. Third-party license texts
-are collected in `switch/assets/licenses/` and packaged as `romfs:/licenses/`. The bundled
-localization carries its own redistribution notice in
-`switch/assets/licenses/Euphoria-Localization-License.txt`.
+GPL-3.0-or-later, matching `yuris-kernel`. See `LICENSE` and `NOTICE`. Third-party license texts are collected in `switch/assets/licenses/` and packaged as `romfs:/licenses/`. The bundled localization carries its own redistribution notice in `switch/assets/licenses/Euphoria-Localization-License.txt`.
