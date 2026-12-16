@@ -256,6 +256,11 @@ class CmdHarness(Compositor):
         self.e.p32(self.DATA + 0x4000, self.DATA + 0x2000)
         self.e.p32(self.CTX + 0x8010, 0)
         self.e.p32(PC, 0)
+        raw_arg_str = bytes(self.u.mem_read(ARG_STR, 0x400))
+        for slot in range(0x100):
+            arg_str = int.from_bytes(raw_arg_str[slot * 4 : slot * 4 + 4], "little")
+            if arg_str:
+                self.free_block(arg_str)
         self.u.mem_write(ARG_INT, b"\x00" * 0x1000)
         self.u.mem_write(LVALUE_A, b"\x00" * 0x400)
         self.u.mem_write(LVALUE_B, b"\x00" * 0x400)

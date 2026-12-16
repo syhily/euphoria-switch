@@ -90,6 +90,8 @@ class Compositor:
         self.u.mem_map(self.NODE_BASE, 0x400000)
         self.u.mem_map(self.HEAP, 0x400000)
         self.next_alloc = self.HEAP
+        self.alloc_sizes = {}
+        self.free_blocks = {}
         self.next_node = self.NODE_BASE
         self.nodes = {}
         self.node_names = {}
@@ -114,8 +116,10 @@ class Compositor:
             b"\x90"
             + b"\x51\x52"
             + b"\x31\xc0"
+            + b"\x50"
             + b"\xff\x15"
             + struct.pack("<I", WORKER_SLOT)
+            + b"\x83\xc4\x04"
             + b"\x5a\x59"
             + b"\xb8\x01\x00\x00\x00"
             + b"\xc2\x04\x00"
@@ -169,11 +173,21 @@ class Compositor:
         )
 
     def alloc(self, n, fill=0x00):
-        p = self.next_alloc
         size = max(n, 1)
-        self.next_alloc = (p + size + 15) & ~15
+        bucket = self.free_blocks.get(size)
+        if bucket:
+            p = bucket.pop()
+        else:
+            p = self.next_alloc
+            self.next_alloc = (p + size + 15) & ~15
+        self.alloc_sizes[p] = size
         self.u.mem_write(p, bytes([fill]) * size)
         return p
+
+    def free_block(self, p):
+        size = self.alloc_sizes.pop(p, None)
+        if size is not None:
+            self.free_blocks.setdefault(size, []).append(p)
 
     def _ret(self, eax=0):
         esp = self.u.reg_read(UC_X86_REG_ESP)
@@ -246,9 +260,12 @@ class Compositor:
             new_p = self.alloc(n, fill=0xCC)
             if old_p:
                 u.mem_write(new_p, bytes(u.mem_read(old_p, min(n, 0x10000))))
+                self.free_block(old_p)
             self._ret(new_p)
             return
         if a == G["free"]:
+            esp = u.reg_read(UC_X86_REG_ESP)
+            self.free_block(self.r32(esp + 4))
             self._ret(0)
             return
         if a == G["pathnorm"]:

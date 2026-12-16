@@ -78,13 +78,14 @@ NODE_CHILD, NODE_LAST, NODE_PREV, NODE_NEXT, NODE_PARENT, NODE_NAME, NODE_Z = (
 TIME_STUB = 0x0F000300
 
 HANDLERS = {}
+CGACT_TEXT_SLOT = None
 
 
 def _install_handlers():
     """`{command name: (command type, handler address)}` from the handler table and the real
     `ysc.ybn`: entry / decoder type n is the file's 0-based index n (CDDA 0, CG 1, CGACT 2).
     """
-    global HANDLERS
+    global HANDLERS, CGACT_TEXT_SLOT
     import game_map
 
     rows, _ = game_map.handler_slots()
@@ -93,6 +94,10 @@ def _install_handlers():
     for cmd, sdk_fn, game_fn in rows:
         if cmd < len(commands) and commands[cmd][0]:
             HANDLERS[commands[cmd][0]] = (cmd, game_fn if GAME else sdk_fn)
+            if commands[cmd][0] == "CGACT":
+                for i, (arg_name, _, _) in enumerate(commands[cmd][1]):
+                    if arg_name == "TEXT":
+                        CGACT_TEXT_SLOT = i
 
 
 class Oracle(CmdHarness):
@@ -119,6 +124,7 @@ class Oracle(CmdHarness):
         self.engine_errors = []
         self.keyword_flags = keyword_flags()
         self.missing_assets = []
+        self.skipped_text = 0
         self.loader_names = []
         self.real_empty_file = True
         self.u.mem_map(0x14400000, 0xABC00000)
@@ -215,6 +221,11 @@ class Oracle(CmdHarness):
         """
         if name not in self.LAYER_COMMANDS:
             return "skipped", [name]
+        if name == "CGACT" and CGACT_TEXT_SLOT is not None:
+            for arg in args:
+                if arg[0] == CGACT_TEXT_SLOT and arg[1] not in (0, 0.0, "", None):
+                    self.skipped_text += 1
+                    return 0, []
         cmd_id, handler = HANDLERS[name]
         flags = self.keyword_flags.get(name, {})
         recs, types = [], {}

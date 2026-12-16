@@ -12,9 +12,12 @@ written for the 2.0 CG pipeline and the AOT compiler. Every statement carries an
 | **[?]** Uncovered | not determined in this pass; listed in §15 |
 
 Port decision: this document is the semantic baseline for the Switch 2.0.0 port. Windows runtime,
-micro-script, screenshot, and GDI differential verification are excluded from the validation plan.
-Static disassembly, Unicorn vectors, independent mathematical references, and fixed game replays are
-the accepted evidence. Remaining `[?]` items only block release when the Euphoria corpus uses them.
+micro-script, screenshot, and GDI differential verification are excluded from the pure-Unicorn
+validation plan. Approved external Windows/Wine reference frames and manually approved screenshot
+anchors are separate supplementary evidence governed by the provenance, storage, approval, and
+tolerance rules of `RE-GOAL.md` Phase Ⅳ extension; they do not replace Unicorn vectors, static
+evidence, or fixed game replays. Remaining `[?]` items only block release when the Euphoria corpus
+uses them.
 
 ## 0. Binaries, versions, hashes
 
@@ -1703,9 +1706,10 @@ apitrace are unnecessary for establishing rendering ground truth:
 
 - **`reverse/scripts/uc_compositor.py`** loads the real 0.474 PE image into Unicorn, runs real startup
   initialization (`0x403254`, `0x453650`, `0x458cd5`), sets worker count `DAT_005966f4 = 1`, and replaces
-  the Win32 `SetEvent` (`*0x56d23c`) and `WaitForSingleObject` (`*0x56d238`) IAT slots with a 17-byte
-  synchronous x86 trampoline that invokes the real worker (`0x41cf04 / 0x41cdc4 / 0x41cccc / 0x41cb9c`)
-  inline.
+  the Win32 `SetEvent` (`*0x56d23c`) and `WaitForSingleObject` (`*0x56d238`) IAT slots with a small
+  synchronous x86 trampoline that saves scratch registers, supplies the job/index stack argument, and
+  invokes the real worker (`0x41cf04 / 0x41cdc4 / 0x41cccc / 0x41cb9c`; also image workers
+  `0x0b`/`0x15`/`0x29` in the oracle) inline.
 - Arbitrary layer trees, Z updates, nested groups, clips, blend modes, and mask transitions run directly
   through the original machine code on macOS in under a second, producing 100% deterministic BGRA
   reference pixels and composition event traces.
@@ -1721,8 +1725,24 @@ Scope and non-goals for this layer:
 - Unused `DXDRAW` (`0x40d040`), `FX..FPY`, `TSX/TSY`, `TRANSITION2`, `RID`, and pixel-shader blend modes
   4/8/10–18 (0 sites in Euphoria) are out of scope.
 - Windows GDI glyph pixel equality and x86 MMX 2-pixel pair vs. odd-tail 1-LSB rounding quirks
-  (`0x4020d4`, `0x401124`) are out of scope, as are Windows VM / Wine / apitrace screenshot differentials
-  or official per-frame command counts.
+  (`0x4020d4`, `0x401124`) are out of scope for the pure-Unicorn loop; approved external
+  Windows/Wine reference frames or manual anchors are separate supplementary evidence (`RE-GOAL.md`
+  Phase Ⅳ extension). Windows VM / Wine / apitrace screenshot differentials and official per-frame
+  command counts are not part of deterministic Unicorn comparison.
+
+**Phase Ⅳ replay harness approximations** (`reverse/scripts/run_p4_replay_oracle.py`, `uc_oracle.py`):
+the recorded-trace oracle executes CG/CGACT/CGEND through real handlers over the root layer tree, but
+its pure-Unicorn approximations are explicit: `CGACT TEXT` is skipped and counted
+(`skipped_text_commands`) because GDI is absent; `CGINFO`, `FONT`, and `FONTINFO` are skipped/not
+compared; path normalization is a rewritten classifier (`0x40ccbc`) covering `:/`, `/`, `:` and relative
+base prefixes with approximate encoding handling; missing assets fall back to the engine 1×1 default
+`(128,128,128,0)` via `ResidentAssets`; `EUPHORIA_PRELOAD_FILE` preloads NUL-separated trace asset keys
+at boot; image jobs run synchronously with index 0; and end-of-frame snapshots are written after
+render/bake; malloc/realloc/free use a harness bump allocator with exact-size free-list reuse and
+released per-command `ARG_STR` buffers rather than the Windows heap (heap placements above
+`0x80000000` are a known harness hazard and are kept out of the mapped working range). Large traces
+stay in the work directory under a retention policy. See `RE-GOAL.md` Phase Ⅳ and its harness-stub
+inventory for the full effect on validation.
 
 #### 8.2.3 Verified rules and port wiring
 

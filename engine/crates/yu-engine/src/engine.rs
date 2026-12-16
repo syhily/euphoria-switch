@@ -1011,6 +1011,18 @@ impl Engine {
                 }
             }
         };
+        if let Some(path) = std::env::var_os("EUPHORIA_PRELOAD_FILE") {
+            if let Ok(raw) = std::fs::read(path) {
+                let keys: Vec<Vec<u8>> = raw
+                    .split(|b| *b == 0)
+                    .filter(|path| !path.is_empty())
+                    .map(<[u8]>::to_vec)
+                    .collect();
+                if !keys.is_empty() {
+                    let _ = renderer.preload_assets(&keys);
+                }
+            }
+        }
         if let Some(bridge) = capture_bridge.as_mut() {
             match &renderer {
                 Renderer::Wgpu { renderer, .. } => {

@@ -560,7 +560,10 @@ impl TextureStore {
     fn insert_cached(&mut self, key: CacheKey, cached: Cached) {
         match &cached.result {
             Ok(pixels) => self.resident_assets.publish(key.clone(), pixels),
-            Err(_) => self.resident_assets.forget(&key),
+            Err(_) => {
+                self.resident_assets.mark_missing(&key);
+                self.resident_assets.forget(&key);
+            }
         }
         self.clock = self.clock.wrapping_add(1);
         let bytes = cached

@@ -4023,8 +4023,21 @@ mod tests {
 
     #[test]
     fn loop_limit_below_minus_one_runs_once_like_the_0474_loopend() {
-        // 0x440620: only limit -1 is infinite; counter >= limit pops for every other limit, so
-        // -2 and below trace exactly like limit 1.
+        let evidence =
+            include_str!("../../../../../reverse/evidence/flow_command_vectors.flat.tsv");
+        let field = |path: &str| {
+            evidence
+                .lines()
+                .find_map(|line| {
+                    line.strip_prefix(path)
+                        .and_then(|rest| rest.strip_prefix('\t'))
+                })
+                .unwrap_or_else(|| panic!("missing {path}"))
+        };
+        assert_eq!(field("loop_-2.limit"), "-2");
+        assert_eq!(field("loop_-2.counter"), "1");
+        assert_eq!(field("loop_-2.pc"), "256");
+        assert_eq!(field("loop_0.limit"), "0");
         for limit in [-2, -3, i64::MIN] {
             let mut st = ExecState::new(0, 0);
             enter_loop(&mut st, 0, 9, limit).unwrap();

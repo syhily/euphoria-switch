@@ -1010,10 +1010,18 @@ impl GfxState {
                 },
             )
             .map(crate::FrozenSurface::Fill),
-            TextureRef::Asset(key) => self
-                .resident_assets
-                .freeze(key)
-                .map(crate::FrozenSurface::Asset),
+            TextureRef::Asset(key) => match self.resident_assets.freeze(key) {
+                Some(asset) => Some(crate::FrozenSurface::Asset(asset)),
+                None if self.resident_assets.is_missing(key) => crate::FrozenFill::new(
+                    SizeU32 {
+                        width: 1,
+                        height: 1,
+                    },
+                    [128, 128, 128, 0],
+                )
+                .map(crate::FrozenSurface::Fill),
+                None => None,
+            },
             TextureRef::Snapshot(id) => self.frozen_surface(*id).cloned(),
             _ => None,
         }
@@ -14882,6 +14890,31 @@ mod p3_static_dynamic_tests {
             },
         );
         state
+    }
+
+    #[test]
+    fn missing_asset_uses_engine_1x1_default_surface() {
+        let mut state = state();
+        let id = LayerId::new(b":/W0/missing".to_vec());
+        state.resident_assets.mark_missing(b"missing");
+        state.create_image(&id, TextureRef::Asset(b"missing".to_vec()), None);
+        let surface = state
+            .layer_surface(&id)
+            .expect("missing asset fallback surface");
+        assert_eq!(
+            surface.size(),
+            SizeU32 {
+                width: 1,
+                height: 1,
+            }
+        );
+        assert_eq!(
+            state.trace_layer_size(&id, &state.nodes[&id].layer),
+            SizeU32 {
+                width: 1,
+                height: 1,
+            }
+        );
     }
 
     fn name(text: &str) -> std::rc::Rc<str> {

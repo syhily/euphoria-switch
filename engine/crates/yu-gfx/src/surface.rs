@@ -587,15 +587,18 @@ impl FrozenSurface {
 pub struct ResidentAssets {
     pixels: Rc<RefCell<FxHashMap<Rc<[u8]>, Weak<Texture>>>>,
     alpha_channels: Rc<RefCell<FxHashSet<Rc<[u8]>>>>,
+    missing: Rc<RefCell<FxHashSet<Rc<[u8]>>>>,
 }
 
 impl ResidentAssets {
     pub fn publish(&self, key: Rc<[u8]>, pixels: &Rc<Texture>) {
+        self.missing.borrow_mut().remove(&key);
         self.pixels.borrow_mut().insert(key, Rc::downgrade(pixels));
     }
 
     pub fn set_alpha_channel(&self, key: Rc<[u8]>, present: bool) {
         if present {
+            self.missing.borrow_mut().remove(&key);
             self.alpha_channels.borrow_mut().insert(key);
         } else {
             self.alpha_channels.borrow_mut().remove(&key);
@@ -609,6 +612,14 @@ impl ResidentAssets {
     pub fn forget(&self, key: &[u8]) {
         self.pixels.borrow_mut().remove(key);
         self.alpha_channels.borrow_mut().remove(key);
+    }
+
+    pub fn mark_missing(&self, key: &[u8]) {
+        self.missing.borrow_mut().insert(Rc::from(key));
+    }
+
+    pub(crate) fn is_missing(&self, key: &[u8]) -> bool {
+        self.missing.borrow().contains(key)
     }
 
     pub(crate) fn freeze(&self, key: &[u8]) -> Option<FrozenAsset> {

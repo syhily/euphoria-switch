@@ -20,8 +20,8 @@ image's texture is reported as `asset:<name>` by the port and `canvas:WxH` / `bl
 oracle; the size and the transparency flag are what both sides know. Output
 `p4_oracle_<scenario>{_game}.json`: per frame the compared layer count and
 a digest of both tables, every divergence with frame / layer / field / both values, the replayed
-command counts per command, the engine error codes raised, missing assets and the first frame at
-which the two sides diverge.
+command counts per command, the engine error codes raised, missing assets, skipped TEXT commands
+(GDI is outside the pure-Unicorn oracle), and the first frame at which the two sides diverge.
 """
 
 import argparse
@@ -227,6 +227,7 @@ def main():
                     }
                 )
     out["missing_assets"] = sorted(set(o.missing_assets))[:50]
+    out["skipped_text_commands"] = o.skipped_text
     out["commands"] = dict(out["commands"])
     out["unhandled"] = dict(out["unhandled"])
     out["faults"] = dict(out["faults"])
