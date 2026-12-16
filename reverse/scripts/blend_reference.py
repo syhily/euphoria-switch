@@ -16,6 +16,7 @@ Row shape (every kernel is called once per row with count = width*4):
   tail  : scalar pixel when count % 8 == 4
 The scalar and MMX paths round differently, so a pixel's result depends on its path.
 """
+
 import csv
 import json
 import sys
@@ -24,7 +25,7 @@ from pathlib import Path
 EVIDENCE = Path(__file__).resolve().parents[1] / "evidence"
 
 SAT = lambda v: 0 if v < 0 else (255 if v > 255 else v)
-HI = lambda a, b: (a * b) >> 16  # pmulhuw
+HI = lambda a, b: (a * b) >> 16
 
 
 def table(mode, d, s):
@@ -48,7 +49,7 @@ def table(mode, d, s):
 
 
 def scalar_lerp(d, t, eff):
-    return d + ((t - d) * eff >> 8)  # sarl
+    return d + ((t - d) * eff >> 8)
 
 
 def mmx_normal_opaque(d, s, a):
@@ -76,7 +77,12 @@ def screen_full_mmx(d, s, carry):
     """0x402840: out = sat(d + max(0, s - P)) with P = hi16(word * s); word = (d<<8)|lo(prev P)
     for B and R (mm0/mm2 hold the previous pair's products), (d<<8) for G and A."""
     prev = carry if carry is not None else [0, 0, 0, 0]
-    words = [(d[0] << 8) | (prev[0] & 0xFF), d[1] << 8, (d[2] << 8) | (prev[1] & 0xFF), d[3] << 8]
+    words = [
+        (d[0] << 8) | (prev[0] & 0xFF),
+        d[1] << 8,
+        (d[2] << 8) | (prev[1] & 0xFF),
+        d[3] << 8,
+    ]
     prod = [HI(words[c], s[c]) for c in range(4)]
     out = [SAT(d[c] + max(0, s[c] - prod[c])) for c in range(4)]
     return out, prod
@@ -84,7 +90,8 @@ def screen_full_mmx(d, s, carry):
 
 def blend(mode, d, s, a, flag7e, mmx, carry=None):
     """d, s: [B, G, R, A]; a: raw layer alpha; flag7e: layer kind; mmx: pixel takes the MMX path;
-    carry: Screen full-effect pair state ([P0, P1] 4-word lists) that the MMX loop never clears."""
+    carry: Screen full-effect pair state ([P0, P1] 4-word lists) that the MMX loop never clears.
+    """
     if a <= 0:
         return list(d)
     full = a >= 256
@@ -92,8 +99,15 @@ def blend(mode, d, s, a, flag7e, mmx, carry=None):
     if mode == 0:
         if not flag7e:
             if full:
-                return list(s)  # 0x401780: copy all four bytes
-            return [mmx_normal_opaque(d[c], s[c], a) if mmx else d[c] + ((s[c] - d[c]) * a >> 8) for c in range(4)]
+                return list(s)
+            return [
+                (
+                    mmx_normal_opaque(d[c], s[c], a)
+                    if mmx
+                    else d[c] + ((s[c] - d[c]) * a >> 8)
+                )
+                for c in range(4)
+            ]
         if mmx:
             return mmx_normal_pixel(d, s, sa, a)
         eff = (sa + 1) if full else (((sa * a) >> 8 & 0xFF) + 1)
@@ -101,7 +115,7 @@ def blend(mode, d, s, a, flag7e, mmx, carry=None):
         for c in range(3):
             out[c] = d[c] + ((s[c] - d[c]) * eff >> 8)
         return out
-    if mode == 1:  # Add: table 0x665c60[d+s] = min(d+s,255)
+    if mode == 1:
         if not flag7e:
             if full:
                 return [SAT(d[c] + s[c]) for c in range(4)]
@@ -109,22 +123,24 @@ def blend(mode, d, s, a, flag7e, mmx, carry=None):
                 return [SAT(d[c] + (s[c] * a >> 8)) for c in range(4)]
             return [scalar_lerp(d[c], min(255, d[c] + s[c]), a) for c in range(4)]
         eff = (sa + 1) if full else ((sa + 1) * a >> 8)
-        return [scalar_lerp(d[c], min(255, d[c] + s[c]), eff) for c in range(3)] + [d[3]]
-    if mode == 2:  # Subtract: src - dst clamped at zero (MMX full: psubusb)
+        return [scalar_lerp(d[c], min(255, d[c] + s[c]), eff) for c in range(3)] + [
+            d[3]
+        ]
+    if mode == 2:
         t = [max(0, s[c] - d[c]) for c in range(4)]
         if not flag7e:
             eff = 256 if full else a
             return [scalar_lerp(d[c], t[c], eff) for c in range(4)]
         eff = (sa + 1) if full else ((sa + 1) * a >> 8)
         return [scalar_lerp(d[c], t[c], eff) for c in range(3)] + [d[3]]
-    if mode == 3:  # Multiply: MMX full effect is d*(s+1)>>8 (pmulhuw, +1 bias), alpha included
+    if mode == 3:
         if not flag7e:
             if full:
                 return [d[c] * (s[c] + 1) >> 8 for c in range(4)]
             return [scalar_lerp(d[c], table(3, d[c], s[c]), a) for c in range(4)]
         eff = (sa + 1) if full else ((sa + 1) * a >> 8)
         return [scalar_lerp(d[c], table(3, d[c], s[c]), eff) for c in range(3)] + [d[3]]
-    if mode == 5:  # Screen
+    if mode == 5:
         if not flag7e:
             if full:
                 if not mmx:
@@ -133,16 +149,19 @@ def blend(mode, d, s, a, flag7e, mmx, carry=None):
             return [scalar_lerp(d[c], table(5, d[c], s[c]), a) for c in range(4)]
         eff = (sa + 1) if full else ((sa + 1) * a >> 8)
         return [scalar_lerp(d[c], table(5, d[c], s[c]), eff) for c in range(3)] + [d[3]]
-    if mode in (4, 6, 7, 8, 9):  # Divide / Lighten / Darken (full: pmaxub/pminub) / Difference / Exclusion: byte loops, alpha included
+    if mode in (4, 6, 7, 8, 9):
         if not flag7e:
             eff = 256 if full else a
             if mode == 8 and not full:
-                # 0x415acc scales the delta through a 16-bit table (0x5ce67e): truncation toward zero,
-                # unlike the sarl of every other scalar kernel.
-                return [d[c] + int((table(mode, d[c], s[c]) - d[c]) * a / 256) for c in range(4)]
+                return [
+                    d[c] + int((table(mode, d[c], s[c]) - d[c]) * a / 256)
+                    for c in range(4)
+                ]
             return [scalar_lerp(d[c], table(mode, d[c], s[c]), eff) for c in range(4)]
         eff = (sa + 1) if full else ((sa + 1) * a >> 8)
-        return [scalar_lerp(d[c], table(mode, d[c], s[c]), eff) for c in range(3)] + [d[3]]
+        return [scalar_lerp(d[c], table(mode, d[c], s[c]), eff) for c in range(3)] + [
+            d[3]
+        ]
     raise ValueError(mode)
 
 
@@ -218,7 +237,14 @@ def check_rows():
     for (mode, a, f7e), by_y in sorted(cells.items()):
         for y, pxs in by_y.items():
             xs = list(range(SX, SX + SW))
-            got = blend_row(mode, [pxs[x][:4] for x in xs], [pxs[x][4:8] for x in xs], a, f7e, (y * W + SX) * 4)
+            got = blend_row(
+                mode,
+                [pxs[x][:4] for x in xs],
+                [pxs[x][4:8] for x in xs],
+                a,
+                f7e,
+                (y * W + SX) * 4,
+            )
             for x, g in zip(xs, got):
                 n += 1
                 if g != pxs[x][8:12]:
@@ -236,7 +262,11 @@ def check_capture():
     bad = n = 0
     for w, mode, a, f7e, x, *rest in rows:
         d, s, out = rest[0:4], rest[4:8], rest[8:12]
-        got = blend_row(mode, [d], [s], a, f7e, 0)[0] if w == 1 else blend(mode, d, s, a, f7e, True)
+        got = (
+            blend_row(mode, [d], [s], a, f7e, 0)[0]
+            if w == 1
+            else blend(mode, d, s, a, f7e, True)
+        )
         n += 1
         if got != out:
             bad += 1

@@ -3,6 +3,7 @@
 1. Real game binary `game/euphoriaHD.exe` MATH3D (0x441a2c) across all 4 branches + INT target vs yu-rt::math3d_project.
 2. Real CPU compositor (0x421911) blend ground-truth for MODE=1,3,5,6,7,9 across A and pixel alpha.
 """
+
 import json
 import math
 import struct
@@ -10,14 +11,17 @@ from pathlib import Path
 import pefile
 from unicorn import UC_HOOK_CODE
 from unicorn.x86_const import UC_X86_REG_EAX, UC_X86_REG_EIP, UC_X86_REG_ESP
-from common import EVIDENCE_ROOT,new_uc
+from common import EVIDENCE_ROOT, new_uc
 from uc_cmd import GAME, write_diff
+
 if GAME:
-    # The blend cases through the game build's CPU compositor (its per-pixel Normal and
-    # full-effect Screen kernels differ from 0.474's, RE-EUPHORIA.md §15.1b).
     import game_map
     from uc_compositor_game import Compositor
-    TWINS = {"compose": game_map.game_function(0x421911), "blend_table_init": game_map.game_function(0x453650)}
+
+    TWINS = {
+        "compose": game_map.game_function(0x421911),
+        "blend_table_init": game_map.game_function(0x453650),
+    }
 else:
     from uc_compositor import Compositor
 
@@ -95,14 +99,14 @@ class EuphoriaMath3dHarness:
         self.u.mem_write(a, struct.pack("<q", v))
 
     def _hook_code(self, u, a, size, ud):
-        if a == 0x420415:  # command arg parser — args pre-loaded in 0x662a40/41 & 0x662340
+        if a == 0x420415:
             esp = u.reg_read(UC_X86_REG_ESP)
             ret = self.r32(esp)
             u.reg_write(UC_X86_REG_ESP, esp + 4)
             u.reg_write(UC_X86_REG_EAX, 0)
             u.reg_write(UC_X86_REG_EIP, ret)
             return
-        if a == 0x45EF50:  # error handler
+        if a == 0x45EF50:
             esp = u.reg_read(UC_X86_REG_ESP)
             ret = self.r32(esp)
             self.errors.append(self.r32(esp + 4))
@@ -121,7 +125,6 @@ class EuphoriaMath3dHarness:
             for i, v in enumerate(vals):
                 self.p64(buf + i * 8, int(v))
             self.p32(desc + 0x30, buf)
-            # MATH3D reads input slots from +0x34 unconditionally, then checks vtype on writeback
             fbuf = self.alloc(len(vals) * 8)
             for i, v in enumerate(vals):
                 self.u.mem_write(fbuf + i * 8, struct.pack("<d", float(v)))
@@ -134,7 +137,6 @@ class EuphoriaMath3dHarness:
         return desc, buf
 
     def run_math3d(self, int_vals, flt_vals, out_vtype=2):
-        # Slot >= 1000 uses direct user-var array path in 0x441a2c
         self.decl_array(1050, 1, int_vals)
         _, out_buf = self.decl_array(1051, out_vtype, flt_vals)
         self.u.mem_write(0x662A40, bytes([1, 2]))
@@ -148,44 +150,49 @@ class EuphoriaMath3dHarness:
         self.u.emu_start(0x441A2C, self.RET, count=10_000_000)
         ret = self.u.reg_read(UC_X86_REG_EAX)
         if out_vtype == 2:
-            out = [struct.unpack("<d", self.u.mem_read(out_buf + i * 8, 8))[0] for i in range(31, 35)]
+            out = [
+                struct.unpack("<d", self.u.mem_read(out_buf + i * 8, 8))[0]
+                for i in range(31, 35)
+            ]
         else:
-            out = [struct.unpack("<q", self.u.mem_read(out_buf + i * 8, 8))[0] for i in range(31, 35)]
+            out = [
+                struct.unpack("<q", self.u.mem_read(out_buf + i * 8, 8))[0]
+                for i in range(31, 35)
+            ]
         return ret, out, self.errors[:]
 
 
 def case_euphoria_math3d():
     h = EuphoriaMath3dHarness()
-    # Non-trivial float array covering all 31 input indices (0..30) + 4 output slots (31..34)
     base_flt = [0.0] * 36
-    base_flt[3] = 40.0    # cam_x
-    base_flt[4] = -25.0   # cam_y
-    base_flt[5] = 30.0    # cam_z
-    base_flt[6] = 120.0   # bg_x
-    base_flt[7] = 80.0    # bg_y
-    base_flt[8] = 10.0    # bg_z
-    base_flt[9] = 16.0    # bg_ox
-    base_flt[10] = 12.0   # bg_oy
-    base_flt[11] = 5.0    # bg_shift_x
-    base_flt[12] = -7.0   # bg_shift_y
-    base_flt[13] = 200.0  # obj_x
-    base_flt[14] = -60.0  # obj_y
-    base_flt[15] = -20.0  # obj_z
-    base_flt[16] = 150.0  # scale_x %
-    base_flt[17] = 80.0   # scale_y %
-    base_flt[18] = 50.0   # pivot_x
-    base_flt[19] = 30.0   # pivot_y
-    base_flt[20] = 75.0   # mx %
-    base_flt[21] = 125.0  # my %
-    base_flt[22] = 15.0   # parent_x
-    base_flt[23] = -10.0  # parent_y
-    base_flt[24] = -50.0  # parent_z
-    base_flt[25] = 8.0    # parent_ox
-    base_flt[26] = 4.0    # parent_oy
-    base_flt[27] = 20.0   # def_z
-    base_flt[28] = 3.5    # shake_x
-    base_flt[29] = -2.5   # shake_y
-    base_flt[30] = 10.0   # shake_z
+    base_flt[3] = 40.0
+    base_flt[4] = -25.0
+    base_flt[5] = 30.0
+    base_flt[6] = 120.0
+    base_flt[7] = 80.0
+    base_flt[8] = 10.0
+    base_flt[9] = 16.0
+    base_flt[10] = 12.0
+    base_flt[11] = 5.0
+    base_flt[12] = -7.0
+    base_flt[13] = 200.0
+    base_flt[14] = -60.0
+    base_flt[15] = -20.0
+    base_flt[16] = 150.0
+    base_flt[17] = 80.0
+    base_flt[18] = 50.0
+    base_flt[19] = 30.0
+    base_flt[20] = 75.0
+    base_flt[21] = 125.0
+    base_flt[22] = 15.0
+    base_flt[23] = -10.0
+    base_flt[24] = -50.0
+    base_flt[25] = 8.0
+    base_flt[26] = 4.0
+    base_flt[27] = 20.0
+    base_flt[28] = 3.5
+    base_flt[29] = -2.5
+    base_flt[30] = 10.0
 
     scenarios = [
         ("tip_mode", [0, 2, 1, 0, 0, 1024, 768, 1]),
@@ -196,12 +203,13 @@ def case_euphoria_math3d():
     results = {}
     for name, iv in scenarios:
         ret, got, errs = h.run_math3d(iv, base_flt, out_vtype=2)
-        exp = list(rust_math3d_project(iv[1], iv[2], iv[4], float(iv[5]), float(iv[6]), iv[7], 1.28, base_flt))
+        exp = list(
+            rust_math3d_project(
+                iv[1], iv[2], iv[4], float(iv[5]), float(iv[6]), iv[7], 1.28, base_flt
+            )
+        )
         diffs = [abs(a - b) for a, b in zip(got, exp)]
         assert ret == 0 and not errs, (name, ret, errs)
-        # Under the process control word (0x027F, common.new_uc) the engine is IEEE double and the
-        # Rust f64 projection is bit-exact; the 1e-5 residuals recorded earlier were the Unicorn
-        # reset word rounding every x87 result to float.
         assert got == exp, (name, got, exp, diffs)
         results[name] = {
             "int_in": iv,
@@ -212,15 +220,14 @@ def case_euphoria_math3d():
             "max_abs_err": max(diffs),
         }
 
-    # Also test FLT passed as an INT array (vtype=1) to observe exact float->int conversion in euphoriaHD.exe!
-    # Choose values giving fractional outputs like +3.7 and -3.7 (via tip_mode: x = f(13)*1.28 - f(18)*f(16)/100).
-    # f(13)=3 -> 3.84; f(14)=-3 -> -3.84; f(16)=100; f(17)=100; f(18)=0; f(19)=0
     int_flt = [0] * 36
     int_flt[13] = 3
     int_flt[14] = -3
     int_flt[16] = 100
     int_flt[17] = 100
-    r_int, got_int, err_int = h.run_math3d([0, 2, 1, 0, 0, 1024, 768, 1], int_flt, out_vtype=1)
+    r_int, got_int, err_int = h.run_math3d(
+        [0, 2, 1, 0, 0, 1024, 768, 1], int_flt, out_vtype=1
+    )
     assert r_int == 0 and not err_int
     assert got_int == [3, -3, 100, 100], got_int
     results["int_array_conversion_pos3_84_neg3_84"] = {
@@ -233,15 +240,35 @@ def case_euphoria_math3d():
 def case_cpu_blend_modes():
     def run_one(mode, f7e, a, sa, dst, src):
         c = Compositor()
-        c.add_node("root", None, 2, 2, is_group=True, pixels=[(0, 0, 0, 255)] * 4, flag7e=0, alpha=256)
-        c.add_node("bg", "root", 2, 2, z=0, pixels=[dst] * 4, flag7e=0, mode=0, alpha=256)
-        c.add_node("fg", "root", 2, 2, z=1, pixels=[(*src, sa)] * 4, flag7e=f7e, mode=mode, alpha=a)
+        c.add_node(
+            "root",
+            None,
+            2,
+            2,
+            is_group=True,
+            pixels=[(0, 0, 0, 255)] * 4,
+            flag7e=0,
+            alpha=256,
+        )
+        c.add_node(
+            "bg", "root", 2, 2, z=0, pixels=[dst] * 4, flag7e=0, mode=0, alpha=256
+        )
+        c.add_node(
+            "fg",
+            "root",
+            2,
+            2,
+            z=1,
+            pixels=[(*src, sa)] * 4,
+            flag7e=f7e,
+            mode=mode,
+            alpha=a,
+        )
         c.mark_full_dirty("root")
         c.compose("root")
         return list(c.pixels("root")[0])
 
     vectors = {}
-    # Key cases: Screen (MODE=5, used by es_opsnow.yst), Multiply (MODE=3), Exclusion (MODE=9), Add (MODE=1), Lighten (6), Darken (7)
     for label, mode, dst, src in (
         ("mode1_add", 1, (100, 150, 200, 255), (80, 120, 200)),
         ("mode3_multiply", 3, (100, 150, 200, 255), (80, 120, 200)),
@@ -253,12 +280,27 @@ def case_cpu_blend_modes():
         ("mode9_exclusion", 9, (100, 150, 200, 255), (80, 120, 200)),
     ):
         rows = []
-        for f7e, a, sa in ((0, 256, 255), (0, 128, 255), (1, 256, 128), (1, 128, 255), (1, 128, 128)):
-            rows.append({
-                "flag7e": f7e, "A": a, "sa": sa,
-                "rgba": run_one(mode, f7e, a, sa, dst, src),
-            })
-        vectors[label] = {"mode": mode, "dst": list(dst), "src_rgb": list(src), "cases": rows}
+        for f7e, a, sa in (
+            (0, 256, 255),
+            (0, 128, 255),
+            (1, 256, 128),
+            (1, 128, 255),
+            (1, 128, 128),
+        ):
+            rows.append(
+                {
+                    "flag7e": f7e,
+                    "A": a,
+                    "sa": sa,
+                    "rgba": run_one(mode, f7e, a, sa, dst, src),
+                }
+            )
+        vectors[label] = {
+            "mode": mode,
+            "dst": list(dst),
+            "src_rgb": list(src),
+            "cases": rows,
+        }
     return vectors
 
 

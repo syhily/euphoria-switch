@@ -2,6 +2,7 @@
 """Game-build twin of the `uc_load.Load` harness (LOAD command suite): the same file-I/O stubs,
 with every stub address the LOAD handler's own call order pairs (`game_map.handler_callees`),
 and the 2014 image layout (+8 from X on; the buffer pointer and the +0x99 flag stay)."""
+
 import struct
 from unicorn.x86_const import UC_X86_REG_ESP
 import game_map
@@ -10,11 +11,65 @@ from uc_cgact_game import GamePixels
 
 LOAD_HANDLER = game_map.handler(0x43F52C)
 _CALLEES = game_map.handler_callees(0x43F52C)
-EXISTS, PATH_RESOLVER, CRT_A, CRT_B, FREE, RELEASE, Z_INSERT, TOUCH, FOPEN, FSEEK, FREAD, DECOMPRESS, PAYLOAD, MALLOC, LAYER_ALLOC, NEW_LAYER, IMAGE_CTOR, REALLOC = (
-    _CALLEES[a] for a in (0x4516C4, 0x45646C, 0x4605E1, 0x4603E9, 0x45FF58, 0x4374F8, 0x457C44, 0x426B58, 0x45FBF2, 0x45FC05, 0x45FCBE, 0x4827B0, 0x482864, 0x45F17C, 0x457BAC, 0x403230, 0x45C78C, 0x45F4C8))
+(
+    EXISTS,
+    PATH_RESOLVER,
+    CRT_A,
+    CRT_B,
+    FREE,
+    RELEASE,
+    Z_INSERT,
+    TOUCH,
+    FOPEN,
+    FSEEK,
+    FREAD,
+    DECOMPRESS,
+    PAYLOAD,
+    MALLOC,
+    LAYER_ALLOC,
+    NEW_LAYER,
+    IMAGE_CTOR,
+    REALLOC,
+) = (
+    _CALLEES[a]
+    for a in (
+        0x4516C4,
+        0x45646C,
+        0x4605E1,
+        0x4603E9,
+        0x45FF58,
+        0x4374F8,
+        0x457C44,
+        0x426B58,
+        0x45FBF2,
+        0x45FC05,
+        0x45FCBE,
+        0x4827B0,
+        0x482864,
+        0x45F17C,
+        0x457BAC,
+        0x403230,
+        0x45C78C,
+        0x45F4C8,
+    )
+)
 LAYER_ROOT = union(0x7E04A4)
-W, H, ALPHA, E, BUF, FLAG = GamePixels.W, GamePixels.H, GamePixels.ALPHA, GamePixels.E, GamePixels.BUF, GamePixels.FLAG
-LIVE_A, LIVE_E, PEND_E, PEND_E_FLAG, PEND_A, PEND_A_FLAG = GamePixels.LIVE_A, GamePixels.LIVE_E, GamePixels.PEND_E, GamePixels.PEND_E_FLAG, GamePixels.PEND_A, GamePixels.PEND_A_FLAG
+W, H, ALPHA, E, BUF, FLAG = (
+    GamePixels.W,
+    GamePixels.H,
+    GamePixels.ALPHA,
+    GamePixels.E,
+    GamePixels.BUF,
+    GamePixels.FLAG,
+)
+LIVE_A, LIVE_E, PEND_E, PEND_E_FLAG, PEND_A, PEND_A_FLAG = (
+    GamePixels.LIVE_A,
+    GamePixels.LIVE_E,
+    GamePixels.PEND_E,
+    GamePixels.PEND_E_FLAG,
+    GamePixels.PEND_A,
+    GamePixels.PEND_A_FLAG,
+)
 
 
 class Load(Flow):
@@ -47,7 +102,11 @@ class Load(Flow):
             return
         if a == FSEEK:
             off, origin = self.r32(esp + 8), self.r32(esp + 12)
-            self.pos = off if origin == 0 else self.pos + off if origin == 1 else len(self.file) - off
+            self.pos = (
+                off
+                if origin == 0
+                else self.pos + off if origin == 1 else len(self.file) - off
+            )
             self._ret(0)
             return
         if a == FREAD:
@@ -99,7 +158,13 @@ class Load(Flow):
     def state(self, name):
         img = self.r32(self.LAYERS[name] + 0x34)
         w, h, p = self.r32(img + W), self.r32(img + H), self.r32(img + BUF)
-        return {"w": w, "h": h, "ptr": hex(p), "pixels": [tuple(self.u.mem_read(p + i * 4, 4)) for i in range(w * h)], "flag7e": self.u.mem_read(img + FLAG, 1)[0]}
+        return {
+            "w": w,
+            "h": h,
+            "ptr": hex(p),
+            "pixels": [tuple(self.u.mem_read(p + i * 4, 4)) for i in range(w * h)],
+            "flag7e": self.u.mem_read(img + FLAG, 1)[0],
+        }
 
     def load(self, args):
         return self.execute(LOAD_HANDLER, 40, args, type_overrides={0: 1, 3: 1})

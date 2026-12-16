@@ -23,9 +23,13 @@ def _load_sdk_sections():
     for s in pe.sections:
         v = base + s.VirtualAddress
         span = max(s.Misc_VirtualSize, s.SizeOfRawData)
-        for p in range((v // 0x1000) * 0x1000, ((v + span) // 0x1000 + 1) * 0x1000, 0x1000):
+        for p in range(
+            (v // 0x1000) * 0x1000, ((v + span) // 0x1000 + 1) * 0x1000, 0x1000
+        ):
             pages.add(p)
-        sections.append((v, image[s.PointerToRawData : s.PointerToRawData + s.SizeOfRawData]))
+        sections.append(
+            (v, image[s.PointerToRawData : s.PointerToRawData + s.SizeOfRawData])
+        )
     runs = []
     for p in sorted(pages):
         if runs and p == runs[-1][1]:
@@ -58,11 +62,12 @@ class _FastEngine(Engine):
         self.uc.mem_write(0x5967B8, b"\x00")
         self.uc.mem_write(0x7E0A64, b"\x00")
 
+
 WORKERS = {
-    0x65: 0x41CF04,  # opaque, no mask
-    0x66: 0x41CDC4,  # opaque + mask (TID/TA)
-    0x67: 0x41CCCC,  # per-pixel alpha, no mask
-    0x68: 0x41CB9C,  # per-pixel alpha + mask (TID/TA)
+    0x65: 0x41CF04,
+    0x66: 0x41CDC4,
+    0x67: 0x41CCCC,
+    0x68: 0x41CB9C,
 }
 
 SET_EVENT_STUB = 0x0F000200
@@ -87,14 +92,13 @@ class Compositor:
 
         self.next_alloc = self.HEAP
         self.next_node = self.NODE_BASE
-        self.nodes = {}       # name -> node ptr
-        self.node_names = {}  # node ptr -> name
-        self.img_names = {}   # img ptr -> name
+        self.nodes = {}
+        self.node_names = {}
+        self.img_names = {}
         self.events = []
         self.trace = deque(maxlen=32)
         self.file_loader = None
 
-        # CPU feature / blend tables via real engine startup routines.
         self.u.mem_write(0x59604C, bytes([1 if cpu_level >= 2 else 0]))
         self.u.mem_write(0x596050, bytes([1 if cpu_level >= 3 else 0]))
         self.e.cdecl(0x403254, [])
@@ -103,28 +107,24 @@ class Compositor:
         self.e.p32(esp, self.e.RET)
         self.e.run(0x458CD5, esp)
 
-        # Single worker thread so 0x421911 populates worker slot 0 and signals SetEvent.
         self.e.p32(0x5966F4, 1)
         self.e.p32(0x792E60, 0x1111)
         self.e.p32(0x792F60, 0x2222)
         self.e.p32(0x793060, 0x3333)
 
-        # Install synchronous SetEvent trampoline and WaitForSingleObject no-op at IAT slots.
         tramp = (
-            b"\x90"                          # nop (hook captures job & writes WORKER_SLOT)
-            b"\x51\x52"                      # push ecx; push edx
-            b"\x31\xc0"                      # xor eax, eax  (worker_index = 0)
-            b"\xff\x15" + struct.pack("<I", WORKER_SLOT)
-            + b"\x5a\x59"                    # pop edx; pop ecx
-            b"\xb8\x01\x00\x00\x00"          # mov eax, 1
-            b"\xc2\x04\x00"                  # ret 4
+            b"\x90"
+            b"\x51\x52"
+            b"\x31\xc0"
+            b"\xff\x15" + struct.pack("<I", WORKER_SLOT) + b"\x5a\x59"
+            b"\xb8\x01\x00\x00\x00"
+            b"\xc2\x04\x00"
         )
         self.u.mem_write(SET_EVENT_STUB, tramp)
         self.u.mem_write(WAIT_OBJ_STUB, b"\x31\xc0\xc2\x08\x00")
         self.e.p32(0x56D23C, SET_EVENT_STUB)
         self.e.p32(0x56D238, WAIT_OBJ_STUB)
 
-        # Script/CG command runtime plumbing (shared with uc_cg / uc_cgact).
         self.e.p32(0x7E04C4, self.CTX)
         for i in range(10):
             self.e.p32(0x7E0630 + i * 4, 0x41D890)
@@ -135,7 +135,7 @@ class Compositor:
         self.e.p32(0x7E04E8, self.DATA + 0x500)
         self.e.p32(0x7E04EC, self.DATA + 0x600)
         self.e.p32(0x7E04B4, self.DATA + 0x300)
-        self.e.p32(0x7E04A4, self.DATA + 0x700)
+        self.e.p32(0x7E04A4, 0)
         self.u.mem_write(self.DATA + 0x100, b"\x00" * 0x200)
 
         self.u.hook_add(UC_HOOK_CODE, self._hook_code)
@@ -156,7 +156,9 @@ class Compositor:
     def cstr(self, a):
         if a == 0:
             return ""
-        return bytes(self.u.mem_read(a, 256)).split(b"\x00")[0].decode("ascii", "replace")
+        return (
+            bytes(self.u.mem_read(a, 256)).split(b"\x00")[0].decode("ascii", "replace")
+        )
 
     def alloc(self, n, fill=0x00):
         p = self.next_alloc
@@ -195,18 +197,22 @@ class Compositor:
             parent_img = self.r32(0x7914B8)
             child_img = self.r32(0x7914BC)
             mask_img = self.r32(0x7914C0) if job in (0x66, 0x68) else 0
-            self.events.append({
-                "job": hex(job),
-                "parent": self.img_names.get(parent_img, hex(parent_img)),
-                "child": self.img_names.get(child_img, hex(child_img)),
-                "mask": self.img_names.get(mask_img, None) if mask_img else None,
-                "src_xy": [self.i32(0x7914A4), self.i32(0x7914A8)],
-                "dst_xy": [self.i32(0x7914AC), self.i32(0x7914B0)],
-                "wh": [self.i32(0x7914A0), self.i32(0x791484)],
-                "mode": self.u.mem_read(child_img + 0x7F, 1)[0],
-                "alpha": struct.unpack("<h", self.u.mem_read(child_img + 0x78, 2))[0],
-                "flag7e": self.u.mem_read(child_img + 0x7E, 1)[0],
-            })
+            self.events.append(
+                {
+                    "job": hex(job),
+                    "parent": self.img_names.get(parent_img, hex(parent_img)),
+                    "child": self.img_names.get(child_img, hex(child_img)),
+                    "mask": self.img_names.get(mask_img, None) if mask_img else None,
+                    "src_xy": [self.i32(0x7914A4), self.i32(0x7914A8)],
+                    "dst_xy": [self.i32(0x7914AC), self.i32(0x7914B0)],
+                    "wh": [self.i32(0x7914A0), self.i32(0x791484)],
+                    "mode": self.u.mem_read(child_img + 0x7F, 1)[0],
+                    "alpha": struct.unpack("<h", self.u.mem_read(child_img + 0x78, 2))[
+                        0
+                    ],
+                    "flag7e": self.u.mem_read(child_img + 0x7E, 1)[0],
+                }
+            )
             return
         if a == 0x0F000100:
             esp = u.reg_read(UC_X86_REG_ESP)
@@ -218,12 +224,12 @@ class Compositor:
             name = self.cstr(u.reg_read(UC_X86_REG_EDX))
             self._ret(self.nodes.get(name, 0))
             return
-        if a == 0x45F17C:  # malloc
+        if a == 0x45F17C:
             esp = u.reg_read(UC_X86_REG_ESP)
             n = self.r32(esp + 4)
             self._ret(self.alloc(n, fill=0xCC))
             return
-        if a == 0x45F4C8:  # realloc(ptr, size)
+        if a == 0x45F4C8:
             esp = u.reg_read(UC_X86_REG_ESP)
             old_p, n = self.r32(esp + 4), self.r32(esp + 8)
             new_p = self.alloc(n, fill=0xCC)
@@ -231,7 +237,7 @@ class Compositor:
                 u.mem_write(new_p, bytes(u.mem_read(old_p, min(n, 0x10000))))
             self._ret(new_p)
             return
-        if a == 0x45F3DF:  # free
+        if a == 0x45F3DF:
             self._ret(0)
             return
         if a == 0x40CCBC:
@@ -306,7 +312,7 @@ class Compositor:
 
         self.e.p32(img + 0x4C, mask_str)
         self.e.p32(img + 0x1F8, fname_str)
-        self.p64(img + 0x50, 1)  # refcount
+        self.p64(img + 0x50, 1)
         self.p64(img + 0x60, x)
         self.p64(img + 0x68, y)
         self.e.p32(img + 0x70, w)
@@ -332,11 +338,10 @@ class Compositor:
             parent = self.nodes[parent_name]
             z_lo = z & 0xFFFFFFFF
             z_hi = (z >> 32) & 0xFFFFFFFF
-            # Real 0x457c44(EAX=parent, EDX=child, [esp+0xc]=z_lo, [esp+0x10]=z_hi)
             self.call_reg(0x457C44, eax=parent, edx=node, stack_args=(0, 0, z_lo, z_hi))
         else:
             self.p64(node + 0x28, z)
-            self.e.p32(self.DATA + 0x700, node)
+            self.e.p32(0x7E04A4, node)
         return node, img
 
     def mark_full_dirty(self, name):
@@ -351,7 +356,6 @@ class Compositor:
         self.u.mem_write(img + 0x48, b"\x01")
         self.u.mem_write(img + 0x49, b"\x01")
         self.u.mem_write(img + 0x4A, b"\x01")
-        # Clear present-dirty bounds so FUN_00422700 initializes cleanly.
         self.p64(img + 0x08, 999999999)
         self.p64(img + 0x10, 999999999)
         self.p64(img + 0x18, -999999999)
@@ -373,7 +377,6 @@ class Compositor:
 
     def change_z(self, name, new_z):
         node = self.nodes[name]
-        # Real CG Z-update path: 0x429ecc(EAX=node, [esp+8]=z_lo, [esp+0xc]=z_hi)
         self.call_reg(
             0x429ECC,
             eax=node,
@@ -416,7 +419,9 @@ class Compositor:
             recs += struct.pack("<BBHII", kw, op, typ, len(raw), off)
         self.u.mem_write(self.DATA + 0x100, b"\x00" * 0x100)
         for a in args:
-            self.u.mem_write(self.DATA + 0x100 + a[0], bytes([1 if isinstance(a[1], bytes) else 0]))
+            self.u.mem_write(
+                self.DATA + 0x100 + a[0], bytes([1 if isinstance(a[1], bytes) else 0])
+            )
         self.e.p32(self.DATA + 0x500 + 1 * 4, self.DATA + 0x100)
         self.e.p32(self.DATA + 0x600 + 1 * 4, self.DATA + 0x200)
         self.u.mem_write(self.DATA + 0x1000, bytes(expr))
@@ -460,7 +465,9 @@ if __name__ == "__main__":
     c = Compositor()
     c.add_node("W", None, 4, 4, is_group=True)
     c.add_node("A", "W", 4, 4, z=10, pixels=[[10, 20, 30, 255]] * 16)
-    c.add_node("B", "W", 2, 2, z=20, x=1, y=1, pixels=[[200, 100, 50, 128]] * 4, flag7e=1)
+    c.add_node(
+        "B", "W", 2, 2, z=20, x=1, y=1, pixels=[[200, 100, 50, 128]] * 4, flag7e=1
+    )
     c.mark_full_dirty("W")
     px, ev = c.compose("W")
     print("order:", c.sibling_order("W"))

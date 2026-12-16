@@ -1,15 +1,23 @@
 #!/usr/bin/env python3
 """P0.3 1,000-case Unicorn kernel differential for CGACT MEIDO (0x42ef58), AKARUSA (0x42bdd8), REVERSE (0x42fc00)."""
+
 import json
 import random
 from common import EVIDENCE_ROOT
 from uc_cmd import GAME, write_diff
 from uc_kernels import Engine, MEIDO, AKARUSA, REVERSE, SAIDO
+
 if GAME:
     import game_map
 
     BLEND_INIT = game_map.game_function(0x453650)
-    TWINS = {"meido": MEIDO, "akarusa": AKARUSA, "reverse": REVERSE, "saido": SAIDO, "blend_init": BLEND_INIT}
+    TWINS = {
+        "meido": MEIDO,
+        "akarusa": AKARUSA,
+        "reverse": REVERSE,
+        "saido": SAIDO,
+        "blend_init": BLEND_INIT,
+    }
 else:
     BLEND_INIT = 0x453650
 SUFFIX = "_game" if GAME else ""
@@ -59,16 +67,29 @@ def run_kernel(e, addr, pixels, w, h, x0, y0, x1, y1, set_val=None):
 
 def main():
     e = Engine()
-    # Initialize DAT_00665be0 clamp table via real startup 0x453650.
     e.cdecl(BLEND_INIT, [])
     rng = random.Random(47403)
 
-    # 1. MEIDO: 1,000 random (pixel, 24-bit RGB SET) + key boundaries.
-    meido_edges = [0x000000, 0x010101, 0x4080C0, 0x7F7F7F, 0x808080, 0x818181, 0xFFFFFF, 0xFF0080, 0x00FF40]
+    meido_edges = [
+        0x000000,
+        0x010101,
+        0x4080C0,
+        0x7F7F7F,
+        0x808080,
+        0x818181,
+        0xFFFFFF,
+        0xFF0080,
+        0x00FF40,
+    ]
     meido_samples = {}
     meido_checked = 0
     for sv in meido_edges:
-        px = [(0, 64, 128, 7), (127, 128, 255, 200), (10, 100, 250, 0), (255, 0, 1, 255)]
+        px = [
+            (0, 64, 128, 7),
+            (127, 128, 255, 200),
+            (10, 100, 250, 0),
+            (255, 0, 1, 255),
+        ]
         got = run_kernel(e, MEIDO, px, 2, 2, 0, 0, 1, 1, sv)
         exp = [ref_meido_pixel(p, sv) for p in px]
         assert got == exp, (hex(sv), got, exp)
@@ -76,17 +97,29 @@ def main():
         meido_checked += len(px)
     for _ in range(250):
         sv = rng.randrange(0, 1 << 24)
-        px = [(rng.randrange(256), rng.randrange(256), rng.randrange(256), rng.randrange(256)) for _ in range(4)]
+        px = [
+            (
+                rng.randrange(256),
+                rng.randrange(256),
+                rng.randrange(256),
+                rng.randrange(256),
+            )
+            for _ in range(4)
+        ]
         got = run_kernel(e, MEIDO, px, 2, 2, 0, 0, 1, 1, sv)
         exp = [ref_meido_pixel(p, sv) for p in px]
         assert got == exp, (hex(sv), px, got, exp)
         meido_checked += 4
 
-    # 2. AKARUSA: all SET 0..256 + 1,000 random pixels + sub-region x0=1 quirk check!
     akarusa_samples = {}
     akarusa_checked = 0
     for sv in (0, 1, 64, 127, 128, 129, 192, 255, 256):
-        px = [(0, 64, 128, 7), (127, 128, 255, 200), (10, 100, 250, 0), (255, 0, 1, 255)]
+        px = [
+            (0, 64, 128, 7),
+            (127, 128, 255, 200),
+            (10, 100, 250, 0),
+            (255, 0, 1, 255),
+        ]
         got = run_kernel(e, AKARUSA, px, 2, 2, 0, 0, 1, 1, sv)
         exp = [ref_akarusa_pixel(p, sv) for p in px]
         assert got == exp, (sv, got, exp)
@@ -94,50 +127,84 @@ def main():
         akarusa_checked += 4
     for _ in range(250):
         sv = rng.randrange(0, 257)
-        px = [(rng.randrange(256), rng.randrange(256), rng.randrange(256), rng.randrange(256)) for _ in range(4)]
+        px = [
+            (
+                rng.randrange(256),
+                rng.randrange(256),
+                rng.randrange(256),
+                rng.randrange(256),
+            )
+            for _ in range(4)
+        ]
         got = run_kernel(e, AKARUSA, px, 2, 2, 0, 0, 1, 1, sv)
         exp = [ref_akarusa_pixel(p, sv) for p in px]
         assert got == exp, (sv, px, got, exp)
         akarusa_checked += 4
 
-    # Check sub-region x0=1 on AKARUSA and REVERSE (tests the `in_ECX * -4` alpha offset in decomp!)
     sub_px = [
-        (10, 20, 30, 11), (40, 50, 60, 22),
-        (70, 80, 90, 33), (100, 110, 120, 44),
+        (10, 20, 30, 11),
+        (40, 50, 60, 22),
+        (70, 80, 90, 33),
+        (100, 110, 120, 44),
     ]
     ak_sub_lo = run_kernel(e, AKARUSA, sub_px, 2, 2, 1, 0, 1, 1, 128)
     ak_sub_hi = run_kernel(e, AKARUSA, sub_px, 2, 2, 1, 0, 1, 1, 64)
     rev_sub = run_kernel(e, REVERSE, sub_px, 2, 2, 1, 0, 1, 1)
 
-    # 3. REVERSE: 1,000 random pixels.
     rev_checked = 0
     for _ in range(250):
-        px = [(rng.randrange(256), rng.randrange(256), rng.randrange(256), rng.randrange(256)) for _ in range(4)]
+        px = [
+            (
+                rng.randrange(256),
+                rng.randrange(256),
+                rng.randrange(256),
+                rng.randrange(256),
+            )
+            for _ in range(4)
+        ]
         got = run_kernel(e, REVERSE, px, 2, 2, 0, 0, 1, 1)
         exp = [ref_reverse_pixel(p) for p in px]
         assert got == exp, (px, got, exp)
         rev_checked += 4
 
-    # 4. SAIDO (0x42fce8): every SET 0..256 on the shared sample pixels plus the saturation
-    #    boundary pixel (10,100,250,7) from RE-EUPHORIA.md §7.8, then 250 random pixels.
     saido_samples = {}
     saido_checked = 0
-    saido_px = [(0, 64, 128, 7), (127, 128, 255, 200), (10, 100, 250, 0), (255, 0, 1, 255)]
+    saido_px = [
+        (0, 64, 128, 7),
+        (127, 128, 255, 200),
+        (10, 100, 250, 0),
+        (255, 0, 1, 255),
+    ]
     for sv in range(257):
         got = run_kernel(e, SAIDO, saido_px, 2, 2, 0, 0, 1, 1, sv)
         saido_samples[str(sv)] = [list(x) for x in got]
         saido_checked += len(saido_px)
     saido_boundary = {}
     for sv in (0, 1, 32, 64, 127, 128, 129, 130, 192, 200, 254, 255, 256):
-        px = [(10, 100, 250, 7), (250, 100, 10, 7), (0, 0, 0, 255), (255, 255, 255, 255)]
+        px = [
+            (10, 100, 250, 7),
+            (250, 100, 10, 7),
+            (0, 0, 0, 255),
+            (255, 255, 255, 255),
+        ]
         got = run_kernel(e, SAIDO, px, 2, 2, 0, 0, 1, 1, sv)
         saido_boundary[str(sv)] = [list(x) for x in got]
         saido_checked += len(px)
     for _ in range(250):
         sv = rng.randrange(0, 257)
-        px = [(rng.randrange(256), rng.randrange(256), rng.randrange(256), rng.randrange(256)) for _ in range(4)]
+        px = [
+            (
+                rng.randrange(256),
+                rng.randrange(256),
+                rng.randrange(256),
+                rng.randrange(256),
+            )
+            for _ in range(4)
+        ]
         got = run_kernel(e, SAIDO, px, 2, 2, 0, 0, 1, 1, sv)
-        saido_samples.setdefault("random", []).append({"set": sv, "in": [list(x) for x in px], "out": [list(x) for x in got]})
+        saido_samples.setdefault("random", []).append(
+            {"set": sv, "in": [list(x) for x in px], "out": [list(x) for x in got]}
+        )
         saido_checked += 4
 
     out = {
@@ -172,7 +239,9 @@ def main():
     print(json.dumps(out, indent=2))
     if GAME:
         write_diff("p0_tone_kernel_vectors", out, TWINS)
-    print(f"p0 tone kernels: SAIDO={saida_checked if False else saido_checked}, MEIDO={meido_checked}, AKARUSA={akarusa_checked}, REVERSE={rev_checked} pixels exact -> {dst}")
+    print(
+        f"p0 tone kernels: SAIDO={saida_checked if False else saido_checked}, MEIDO={meido_checked}, AKARUSA={akarusa_checked}, REVERSE={rev_checked} pixels exact -> {dst}"
+    )
 
 
 if __name__ == "__main__":

@@ -9,6 +9,7 @@ read from the game's own startup code (`game_map.startup_eval_table`). The strin
 slots mirror the SDK harness's choice (every slot -> the string evaluator) so runs compare
 like with like.
 """
+
 import struct
 import sys
 from unicorn.x86_const import UC_X86_REG_EAX, UC_X86_REG_ESP
@@ -25,24 +26,49 @@ if GAME:
     _table = game_map.startup_eval_table()
     EVAL_TABLE = [(_table[o][0], _table[o][2]) for o in sorted(_table) if o < 0x7E066C]
     STR_EVAL = _table[0x7E067C][2]
-    VARS_SLOT, FREE_IAT = game_map.displacement(0x421911, 0x7E04CC), game_map.indirect_call_slot(0x56D210)
+    VARS_SLOT, FREE_IAT = game_map.displacement(
+        0x421911, 0x7E04CC
+    ), game_map.indirect_call_slot(0x56D210)
     OP_NEW, OP_DELETE = game_map.game_function(0x4603D0), game_map.instruction(0x4603DE)
-    ERROR_DIALOGS = tuple(G["errors"]) + tuple(game_map.displacement(0x429F19, a) for a in (0x45CB40, 0x45CB70, 0x45CB9C, 0x40CB98))
-    # Error reporters are recorded under their 0.474 labels so suite evidence compares like with
-    # like (every twin is in the address check's `code.errors` / dispatcher operand pairs).
-    ERROR_LABELS = {game_map.displacement(0x429F19, a): f"{a:#x}" for a in (0x45CB40, 0x45CB70, 0x45CB9C, 0x40CB98)}
+    ERROR_DIALOGS = tuple(G["errors"]) + tuple(
+        game_map.displacement(0x429F19, a)
+        for a in (0x45CB40, 0x45CB70, 0x45CB9C, 0x40CB98)
+    )
+    ERROR_LABELS = {
+        game_map.displacement(0x429F19, a): f"{a:#x}"
+        for a in (0x45CB40, 0x45CB70, 0x45CB9C, 0x40CB98)
+    }
     ERROR_LABELS[G["errors"][0]] = "0x45cb10"
-    GETPTD, BUF_ALLOC = game_map.call_target(0x466072), game_map.call_target(0x4632F2, 0x4616D5)
-    PC, ARG_INT, LVALUE_A, LVALUE_B, ARG_STR, RESULT_FLAG = G["pc"], G["arg_int"], G["lvalue_a"], G["lvalue_b"], G["arg_str"], game_map.displacement(0x41D2F8, 0x7981C0)
+    GETPTD, BUF_ALLOC = game_map.call_target(0x466072), game_map.call_target(
+        0x4632F2, 0x4616D5
+    )
+    PC, ARG_INT, LVALUE_A, LVALUE_B, ARG_STR, RESULT_FLAG = (
+        G["pc"],
+        G["arg_int"],
+        G["lvalue_a"],
+        G["lvalue_b"],
+        G["arg_str"],
+        game_map.displacement(0x41D2F8, 0x7981C0),
+    )
     CMD_NAMES, KW_NAMES = G["cmd_names"], G["kw_names"]
 else:
     from uc_compositor import Compositor
 
     EVAL_TABLE = [
-        (0x7E0630, 0x41D890), (0x7E0634, 0x41D890), (0x7E0638, 0x41D8C0), (0x7E063C, 0x41D890),
-        (0x7E0640, 0x41D8C0), (0x7E0644, 0x41D914), (0x7E0648, 0x41D914), (0x7E064C, 0x41D940),
-        (0x7E0650, 0x41D914), (0x7E0654, 0x41D940), (0x7E0658, 0x41D940), (0x7E065C, 0x41D940),
-        (0x7E0660, 0x41D940), (0x7E0664, 0x41D940),
+        (0x7E0630, 0x41D890),
+        (0x7E0634, 0x41D890),
+        (0x7E0638, 0x41D8C0),
+        (0x7E063C, 0x41D890),
+        (0x7E0640, 0x41D8C0),
+        (0x7E0644, 0x41D914),
+        (0x7E0648, 0x41D914),
+        (0x7E064C, 0x41D940),
+        (0x7E0650, 0x41D914),
+        (0x7E0654, 0x41D940),
+        (0x7E0658, 0x41D940),
+        (0x7E065C, 0x41D940),
+        (0x7E0660, 0x41D940),
+        (0x7E0664, 0x41D940),
     ]
     STR_EVAL = 0x41D85C
     VARS_SLOT, FREE_IAT = 0x7E04CC, 0x56D210
@@ -50,29 +76,36 @@ else:
     ERROR_DIALOGS = (0x45CB10, 0x45CB40, 0x45CB70, 0x45CB9C, 0x40CB98)
     ERROR_LABELS = {}
     GETPTD, BUF_ALLOC = 0x466072, 0x4632F2
-    PC, ARG_INT, LVALUE_A, LVALUE_B, ARG_STR, RESULT_FLAG = 0x7E04D8, 0x660280, 0x6605A0, 0x660740, 0x660B00, 0x7981C0
+    PC, ARG_INT, LVALUE_A, LVALUE_B, ARG_STR, RESULT_FLAG = (
+        0x7E04D8,
+        0x660280,
+        0x6605A0,
+        0x660740,
+        0x660B00,
+        0x7981C0,
+    )
     CMD_NAMES, KW_NAMES = 0x7E04E0, 0x7E04E4
-# The SDK harness points all five string-evaluator slots at the string evaluator; the game
-# slots are consecutive with the startup-written ones (0x7e0670 -> 0x7e4624), the first one below.
-STR_EVAL_SLOTS = tuple(_table[0x7E0670][0] - 4 + 4 * i for i in range(5)) if GAME else tuple(0x7E066C + i * 4 for i in range(5))
+STR_EVAL_SLOTS = (
+    tuple(_table[0x7E0670][0] - 4 + 4 * i for i in range(5))
+    if GAME
+    else tuple(0x7E066C + i * 4 for i in range(5))
+)
 
 
 class CmdHarness(Compositor):
     def __init__(self):
         super().__init__()
-        self.VARS = self.alloc(0x8000, fill=0)  # up to 8192 variable slots
-        self.PTD = self.alloc(0x100, fill=0)    # MSVC CRT per-thread data (_getptd)
-        free_stub = 0x0F0003C0                   # CRT free() IAT slot (callee cleans one arg)
+        self.VARS = self.alloc(0x8000, fill=0)
+        self.PTD = self.alloc(0x100, fill=0)
+        free_stub = 0x0F0003C0
         self.u.mem_write(free_stub, b"\xc2\x04\x00")
         self.e.p32(FREE_IAT, free_stub)
         self.e.p32(VARS_SLOT, self.VARS)
         self.errors = []
-        # Real startup evaluator table (decomp.c:35687-35697; the game build's own startup code).
         for off, fn in EVAL_TABLE:
             self.e.p32(off, fn)
         for i, off in enumerate(STR_EVAL_SLOTS):
             self.e.p32(off, STR_EVAL if GAME else 0x41D85C)
-        # Initialize the dummy command/keyword name pointers so error paths don't fault.
         cmd_names = self.alloc(0x400, fill=0)
         kw_names = self.alloc(0x400, fill=0)
         dummy_s = self.alloc(16, fill=0)
@@ -84,12 +117,12 @@ class CmdHarness(Compositor):
         self.e.p32(KW_NAMES, kw_names)
 
     def _hook_code(self, u, a, size, ud):
-        if a == OP_NEW:  # operator new(size)
+        if a == OP_NEW:
             esp = u.reg_read(UC_X86_REG_ESP)
             n = self.r32(esp + 4)
             self._ret(self.alloc(n, fill=0))
             return
-        if a == OP_DELETE:  # operator delete(ptr)
+        if a == OP_DELETE:
             self._ret(0)
             return
         if a in ERROR_DIALOGS:
@@ -97,10 +130,10 @@ class CmdHarness(Compositor):
             self.errors.append((ERROR_LABELS.get(a, hex(a)), self.r32(esp + 4)))
             self._ret(0)
             return
-        if a == GETPTD:  # MSVC CRT _getptd()
+        if a == GETPTD:
             self._ret(self.PTD)
             return
-        if a == BUF_ALLOC:  # MSVC CRT buffer allocator used by 0x4616d5 (size in [esp+4])
+        if a == BUF_ALLOC:
             esp = u.reg_read(UC_X86_REG_ESP)
             self._ret(self.alloc(max(self.r32(esp + 4), 1), fill=0))
             return
@@ -156,13 +189,18 @@ class CmdHarness(Compositor):
             vals = [self.i64(buf + i * 8) for i in range(total)]
         elif vtype == 2:
             buf = self.r32(desc + 0x34)
-            vals = [struct.unpack("<d", self.u.mem_read(buf + i * 8, 8))[0] for i in range(total)]
+            vals = [
+                struct.unpack("<d", self.u.mem_read(buf + i * 8, 8))[0]
+                for i in range(total)
+            ]
         elif vtype == 3:
             ptrs = self.r32(desc + 0x38)
             vals = []
             for i in range(total):
                 p = self.r32(ptrs + i * 4)
-                vals.append(bytes(self.u.mem_read(p, 512)).split(b"\x00")[0] if p else b"")
+                vals.append(
+                    bytes(self.u.mem_read(p, 512)).split(b"\x00")[0] if p else b""
+                )
         else:
             vals = []
         return {"type": vtype, "dims": dims, "total": total, "values": vals}
@@ -201,13 +239,10 @@ class CmdHarness(Compositor):
             vtype = a[3] if len(a) > 3 else 0
             off = len(expr)
             expr += raw
-            # 12-byte record: {kw u8, unused u8, val_type u8, op u8, len u32, off u32}
             recs += struct.pack("<BBBBII", kw, 0, vtype, op, len(raw), off)
         self.u.mem_write(self.DATA + 0x100, b"\x00" * 0x100)
         for kw, typ in kw_types.items():
             self.u.mem_write(self.DATA + 0x100 + kw, bytes([typ]))
-        # The per-command keyword tables are indexed by the engine's own command number, which
-        # the 2014 set shifted for every command from 77 on (`game_map.game_command`).
         table_id = game_map.game_command(cmd_id) if GAME else cmd_id
         self.e.p32(self.DATA + 0x500 + table_id * 4, self.DATA + 0x100)
         self.e.p32(self.DATA + 0x600 + table_id * 4, self.DATA + 0x200)
@@ -248,7 +283,12 @@ def write_diff(stem, out, twins=None, skip_report_keys=()):
         if isinstance(a, dict) and isinstance(b, dict):
             for key in a:
                 walk(f"{path}.{key}" if path else key, a[key], b[key])
-        elif isinstance(a, list) and isinstance(b, list) and len(a) == len(b) and any(isinstance(x, dict) for x in a):
+        elif (
+            isinstance(a, list)
+            and isinstance(b, list)
+            and len(a) == len(b)
+            and any(isinstance(x, dict) for x in a)
+        ):
             for i, (x, y) in enumerate(zip(a, b)):
                 walk(f"{path}.{i}", x, y)
         elif a != b:
@@ -259,20 +299,38 @@ def write_diff(stem, out, twins=None, skip_report_keys=()):
     for key, value in out.items():
         if key in skipped:
             continue
-        if key not in sdk:  # e.g. a 2014-only command: recorded on the game, absent on 0.474
-            skipped[key] = value.get("skipped", "absent from the SDK run") if isinstance(value, dict) else "absent from the SDK run"
+        if key not in sdk:
+            skipped[key] = (
+                value.get("skipped", "absent from the SDK run")
+                if isinstance(value, dict)
+                else "absent from the SDK run"
+            )
             continue
-        if isinstance(sdk[key], dict) and set(sdk[key]) == {"skipped"}:  # the SDK run recorded the reason
+        if isinstance(sdk[key], dict) and set(sdk[key]) == {"skipped"}:
             skipped[key] = sdk[key]["skipped"]
             continue
         compared += 1
         walk(key, sdk[key], json.loads(json.dumps(value, ensure_ascii=False)))
-    report = {key: {"skipped": skipped[key]} if key in skipped else {"identical": sdk[key] == json.loads(json.dumps(value, ensure_ascii=False))} for key, value in out.items()}
+    report = {
+        key: (
+            {"skipped": skipped[key]}
+            if key in skipped
+            else {
+                "identical": sdk[key]
+                == json.loads(json.dumps(value, ensure_ascii=False))
+            }
+        )
+        for key, value in out.items()
+    }
     report["identical_cases"] = sum(1 for r in report.values() if r.get("identical"))
     report["compared_cases"] = compared
     report["differing_leaves"] = len(diffs)
     report["leaves"] = diffs
     if twins:
         report["twins"] = {k: hex(v) for k, v in twins.items()}
-    (EVIDENCE_ROOT / f"{stem}_game_diff.json").write_text(json.dumps(report, indent=1, ensure_ascii=False) + "\n")
-    print(f"{stem} game vs sdk: {report['identical_cases']}/{compared} cases identical, {len(diffs)} differing leaves{f', {len(skipped)} skipped' if skipped else ''}")
+    (EVIDENCE_ROOT / f"{stem}_game_diff.json").write_text(
+        json.dumps(report, indent=1, ensure_ascii=False) + "\n"
+    )
+    print(
+        f"{stem} game vs sdk: {report['identical_cases']}/{compared} cases identical, {len(diffs)} differing leaves{f', {len(skipped)} skipped' if skipped else ''}"
+    )

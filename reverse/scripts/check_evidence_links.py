@@ -9,6 +9,7 @@ Debt classes:
                 no evidence file (its expectations were typed in by hand)
 Exit status is non-zero when either list is non-empty, so the check can gate a commit.
 """
+
 import re
 import sys
 from pathlib import Path
@@ -16,12 +17,20 @@ from pathlib import Path
 from common import EVIDENCE_ROOT, REVERSE_ROOT
 
 ENGINE = REVERSE_ROOT.parent / "engine" / "crates"
-# Not vectors: corpus scans, reverse-engineering worklists, generator maps, and files whose consumer
-# is a Python suite's own assertion (the game-build TSV is checked row for row by run_cgact_pixels.py).
 SKIP_EVIDENCE = {
-    "SHA256SUMS", "corpus_coverage_audit.json", "corpus", "sdk_game_map.json", "strict-review-summary.json",
-    "target_commands.tsv", "target_sites.tsv", "sd_calls.tsv", "system_lets.tsv", "font_commands.tsv",
-    "RESIZE-VECTORS.txt", "SIZE-VECTORS.txt", "cgact_pixels_game.tsv",
+    "SHA256SUMS",
+    "corpus_coverage_audit.json",
+    "corpus",
+    "sdk_game_map.json",
+    "strict-review-summary.json",
+    "target_commands.tsv",
+    "target_sites.tsv",
+    "sd_calls.tsv",
+    "system_lets.tsv",
+    "font_commands.tsv",
+    "RESIZE-VECTORS.txt",
+    "SIZE-VECTORS.txt",
+    "cgact_pixels_game.tsv",
 }
 
 
@@ -33,54 +42,87 @@ def rust_sources():
 
 
 def main():
-    sources = {path: path.read_text(encoding="utf-8", errors="replace") for path in rust_sources()}
+    sources = {
+        path: path.read_text(encoding="utf-8", errors="replace")
+        for path in rust_sources()
+    }
     included = set()
     for text in sources.values():
-        # rustfmt may break the macro arguments across lines.
-        included.update(re.findall(r'include_(?:str|bytes)!\(\s*"[^"]*evidence/([^"]+)"', text))
+        included.update(
+            re.findall(r'include_(?:str|bytes)!\(\s*"[^"]*evidence/([^"]+)"', text)
+        )
 
-    # A Rust reader of `<stem>.json`, `<stem>.tsv` or the derived `<stem>.flat.tsv`
-    # (flatten_evidence.py) consumes the evidence `<stem>`; the derived files are not listed.
     stems = {}
     for path in EVIDENCE_ROOT.iterdir():
-        if not path.is_file() or path.name in SKIP_EVIDENCE or path.name.endswith(".flat.tsv"):
+        if (
+            not path.is_file()
+            or path.name in SKIP_EVIDENCE
+            or path.name.endswith(".flat.tsv")
+        ):
             continue
         stem = path.name.rsplit(".", 1)[0]
         stems.setdefault(stem, []).append(path.name)
     consumed_stems = set()
     for name in included:
-        stem = name[:-len(".flat.tsv")] if name.endswith(".flat.tsv") else name.rsplit(".", 1)[0]
+        stem = (
+            name[: -len(".flat.tsv")]
+            if name.endswith(".flat.tsv")
+            else name.rsplit(".", 1)[0]
+        )
         consumed_stems.add(stem)
     evidence = sorted(stems)
     no_consumer = [name for name in evidence if name not in consumed_stems]
 
     hand_copied = []
-    test_fn = re.compile(r"\n\s*(?:pub\s+)?fn\s+([a-z0-9_]+)\s*\([^)]*\)\s*(?:->\s*[^{]+)?\{", re.I)
+    test_fn = re.compile(
+        r"\n\s*(?:pub\s+)?fn\s+([a-z0-9_]+)\s*\([^)]*\)\s*(?:->\s*[^{]+)?\{", re.I
+    )
     fn_body = {}
     for path, text in sources.items():
         for match in test_fn.finditer(text):
             start = match.end()
-            nxt = re.search(r"\n\s*#\[(?:test|cfg\(test\))\]|\n\s*fn\s+[a-z0-9_]+\s*\(", text[start:])
-            fn_body[(path, match.group(1))] = text[start:start + (nxt.start() if nxt else len(text))]
+            nxt = re.search(
+                r"\n\s*#\[(?:test|cfg\(test\))\]|\n\s*fn\s+[a-z0-9_]+\s*\(",
+                text[start:],
+            )
+            fn_body[(path, match.group(1))] = text[
+                start : start + (nxt.start() if nxt else len(text))
+            ]
 
     def linked(path, name, depth=0):
         body = fn_body.get((path, name), "")
         if "evidence/" in body:
             return True
         if depth == 0:
-            for callee in set(re.findall(r"\b([a-z][a-z0-9_]*)\(", body)) - {"assert", "assert_eq", "Some", "None", "Ok", "Err", "vec", "format"}:
+            for callee in set(re.findall(r"\b([a-z][a-z0-9_]*)\(", body)) - {
+                "assert",
+                "assert_eq",
+                "Some",
+                "None",
+                "Ok",
+                "Err",
+                "vec",
+                "format",
+            }:
                 if (path, callee) in fn_body and linked(path, callee, 1):
                     return True
         return False
 
-    pattern = re.compile(r"#\[test\][\s\S]*?\n\s*fn\s+([a-z0-9_]*(?:0474|unicorn)[a-z0-9_]*)\s*\(\)\s*\{", re.I)
+    pattern = re.compile(
+        r"#\[test\][\s\S]*?\n\s*fn\s+([a-z0-9_]*(?:0474|unicorn)[a-z0-9_]*)\s*\(\)\s*\{",
+        re.I,
+    )
     for path, text in sources.items():
         for match in pattern.finditer(text):
             if not linked(path, match.group(1)):
                 line = text.count("\n", 0, match.start()) + 1
-                hand_copied.append(f"{path.relative_to(REVERSE_ROOT.parent)}:{line} {match.group(1)}")
+                hand_copied.append(
+                    f"{path.relative_to(REVERSE_ROOT.parent)}:{line} {match.group(1)}"
+                )
 
-    print(f"evidence files: {len(evidence)}; read by Rust: {len(evidence) - len(no_consumer)}")
+    print(
+        f"evidence files: {len(evidence)}; read by Rust: {len(evidence) - len(no_consumer)}"
+    )
     for name in no_consumer:
         print(f"  no-consumer  {name}")
     print(f"0474/unicorn-named tests without an evidence read: {len(hand_copied)}")

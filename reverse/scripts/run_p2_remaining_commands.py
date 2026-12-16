@@ -10,6 +10,7 @@ Commands: S_INT / S_FLT / S_STR (static declarations), END, SAVEEND, MOVIEEND, S
 FLASHEND, SOUNDINFO, MOVIE, YMV, MENU, MENUINFO, LABELINFO, CLIPACT, TRAY, FILEACT, ERROR, FLASHINFO,
 PRODUCT (2014 only: the game's command 99). Output `p2_remaining_commands{_game}.json` and
 `p2_remaining_commands_game_diff.json`."""
+
 import json
 import re
 import struct
@@ -20,35 +21,48 @@ from unicorn.x86_const import UC_X86_REG_EAX, UC_X86_REG_EIP, UC_X86_REG_ESP
 
 from common import EVIDENCE_ROOT, COMMAND_ROOT
 from uc_cmd import GAME, CmdHarness, PC, handler_for, write_diff
+
 if GAME:
     import game_map
+
     GLOBALS = (0x7E4000, 0x7E5000)
-    # game address -> 0.474 address, so the evidence compares like with like
     _union = game_map.maps()[2]
     TO_SDK = {int(g, 16): int(k, 16) for k, gs in _union.items() for g in gs}
     _iat = game_map.iat()[1]
-    PATH_RESOLVER, LABELS = game_map.game_function(0x45646C), game_map.union_displacement(0x7E073C, lambda c: True)
-    LABEL_BUCKETS, LABEL_COUNT, LABEL_HASH = (game_map.union_displacement(0x789340, lambda c: True), game_map.union_displacement(0x7E0738, lambda c: True), game_map.call_target(0x454C84, 0x4499C4))
+    PATH_RESOLVER, LABELS = game_map.game_function(
+        0x45646C
+    ), game_map.union_displacement(0x7E073C, lambda c: True)
+    LABEL_BUCKETS, LABEL_COUNT, LABEL_HASH = (
+        game_map.union_displacement(0x789340, lambda c: True),
+        game_map.union_displacement(0x7E0738, lambda c: True),
+        game_map.call_target(0x454C84, 0x4499C4),
+    )
 else:
     GLOBALS = (0x7E0000, 0x7E1000)
     TO_SDK = {}
     import pefile
 
     from common import SDK_EXE
+
     _iat = {}
     _pe = pefile.PE(str(SDK_EXE), fast_load=True)
-    _pe.parse_data_directories(directories=[pefile.DIRECTORY_ENTRY["IMAGE_DIRECTORY_ENTRY_IMPORT"]])
+    _pe.parse_data_directories(
+        directories=[pefile.DIRECTORY_ENTRY["IMAGE_DIRECTORY_ENTRY_IMPORT"]]
+    )
     for _e in _pe.DIRECTORY_ENTRY_IMPORT:
         for _i in _e.imports:
             if _i.name is not None:
                 _iat[_i.address] = (_e.dll.decode().lower(), _i.name.decode())
-    PATH_RESOLVER, LABELS, LABEL_BUCKETS, LABEL_COUNT, LABEL_HASH = 0x45646C, 0x7E073C, 0x789340, 0x7E0738, 0x454C84
-# the decoder's own bookkeeping (pc and the command counter) is reported separately
+    PATH_RESOLVER, LABELS, LABEL_BUCKETS, LABEL_COUNT, LABEL_HASH = (
+        0x45646C,
+        0x7E073C,
+        0x789340,
+        0x7E0738,
+        0x454C84,
+    )
 BOOKKEEPING = {PC, PC + 4}
 SUFFIX = "_game" if GAME else ""
 
-# corpus keyword sets (reverse/evidence/corpus_coverage_audit.json `commands`), with the keyword
-# layouts of the 0.474 command table; values are representative ints / strings / variables.
 CASES = [
     ("S_INT", 66, [["0", "0"]]),
     ("S_FLT", 65, [["0", "0"]]),
@@ -59,30 +73,119 @@ CASES = [
     ("SOUNDEND", 73, [["ID"]]),
     ("YMVEND", 93, [[]]),
     ("FLASHEND", 18, [[]]),
-    ("SOUNDINFO", 74, [["ID", "PLAY", "LET"], ["ID", "TIME", "LET"], ["ID", "TOTALTIME", "LET"], ["ID", "DATALEFT", "LET"], ["ID", "DATARIGHT", "LET"], ["ID", "EXIST", "LET"]]),
+    (
+        "SOUNDINFO",
+        74,
+        [
+            ["ID", "PLAY", "LET"],
+            ["ID", "TIME", "LET"],
+            ["ID", "TOTALTIME", "LET"],
+            ["ID", "DATALEFT", "LET"],
+            ["ID", "DATARIGHT", "LET"],
+            ["ID", "EXIST", "LET"],
+        ],
+    ),
     ("MOVIE", 56, [["FILE"], ["VOLUME"], ["PLAY"], ["X", "Y", "SX", "SY"]]),
     ("YMV", 92, [["ID", "FRAME"], ["ID", "FILE"]]),
-    ("MENU", 48, [["ID", "NAME", "Z"], ["ID", "NAME", "Z", "CODE"], ["ID", "Z", "E"], ["ID", "Z", "A"], ["ID", "Z", "CHECK"]]),
-    ("MENUINFO", 51, [["LET", "ID", "A"], ["LET", "ID", "NAME"], ["LET", "ID", "EXIST"], ["LET", "ID", "Z"], ["LET", "ID", "E"], ["LET", "ID", "CHECK"], ["LET", "ID", "CODE"]]),
+    (
+        "MENU",
+        48,
+        [
+            ["ID", "NAME", "Z"],
+            ["ID", "NAME", "Z", "CODE"],
+            ["ID", "Z", "E"],
+            ["ID", "Z", "A"],
+            ["ID", "Z", "CHECK"],
+        ],
+    ),
+    (
+        "MENUINFO",
+        51,
+        [
+            ["LET", "ID", "A"],
+            ["LET", "ID", "NAME"],
+            ["LET", "ID", "EXIST"],
+            ["LET", "ID", "Z"],
+            ["LET", "ID", "E"],
+            ["LET", "ID", "CHECK"],
+            ["LET", "ID", "CODE"],
+        ],
+    ),
     ("LABELINFO", 38, [["#", "LET", "EXIST"], ["#", "LET"]]),
     ("CLIPACT", 5, [["TEXT", "SET"], ["TEXT"]]),
     ("TRAY", 83, [["E", "NAME", "ID", "MENUID"], ["E"]]),
-    ("FILEACT", 15, [["FILE"], ["FILE", "FILE2", "COPY"], ["FILE", "DELETE"], ["FILE", "CREATE"], ["FILE", "FOLDER"], ["FILE", "EXEC"], ["FILE", "EXEC2"], ["FILE", "PARAM"], ["FILE", "CGCASH"], ["FILE", "SOUNDCASH"], ["FILE", "ID", "JPG"], ["FILE", "ID", "PNG"], ["FILE", "ID", "BMP"]]),
+    (
+        "FILEACT",
+        15,
+        [
+            ["FILE"],
+            ["FILE", "FILE2", "COPY"],
+            ["FILE", "DELETE"],
+            ["FILE", "CREATE"],
+            ["FILE", "FOLDER"],
+            ["FILE", "EXEC"],
+            ["FILE", "EXEC2"],
+            ["FILE", "PARAM"],
+            ["FILE", "CGCASH"],
+            ["FILE", "SOUNDCASH"],
+            ["FILE", "ID", "JPG"],
+            ["FILE", "ID", "PNG"],
+            ["FILE", "ID", "BMP"],
+        ],
+    ),
     ("ERROR", 13, [["COM_CG"], ["NO"], ["SET"], ["COM_CGACT"], ["COM_CLIPACT"]]),
-    ("FLASHINFO", 19, [["PLAY", "LET"], ["X", "LET"], ["FRAME", "LET"], ["TOTALFRAME", "LET"], ["VAR", "LET"]]),
+    (
+        "FLASHINFO",
+        19,
+        [
+            ["PLAY", "LET"],
+            ["X", "LET"],
+            ["FRAME", "LET"],
+            ["TOTALFRAME", "LET"],
+            ["VAR", "LET"],
+        ],
+    ),
     ("PRODUCT", 99, [["COM", "LET"], ["COM", "LET", "PINT"]]),
 ]
 STR_KEYWORDS = {"FILE", "FILE2", "NAME", "TEXT", "PARAM", "PSTR", "COM", "#"}
-STR_OVERRIDES = {"CLIPACT": {"SET"}}  # CLIPACT[TEXT, SET]: SET carries the clipboard text
-LET_LIKE = {"LET", "EXIST", "PLAY", "TIME", "TOTALTIME", "DATALEFT", "DATARIGHT", "A", "Z", "E", "CHECK", "CODE", "PINT", "FRAME", "TOTALFRAME", "VAR"}
+STR_OVERRIDES = {"CLIPACT": {"SET"}}
+LET_LIKE = {
+    "LET",
+    "EXIST",
+    "PLAY",
+    "TIME",
+    "TOTALTIME",
+    "DATALEFT",
+    "DATARIGHT",
+    "A",
+    "Z",
+    "E",
+    "CHECK",
+    "CODE",
+    "PINT",
+    "FRAME",
+    "TOTALFRAME",
+    "VAR",
+}
 KW_LAYOUT = {}
 
 
 def load_layout():
-    for line in (COMMAND_ROOT / "YSC-GAME-0474.txt").read_text(encoding="utf-8", errors="replace").splitlines():
+    for line in (
+        (COMMAND_ROOT / "YSC-GAME-0474.txt")
+        .read_text(encoding="utf-8", errors="replace")
+        .splitlines()
+    ):
         m = re.match(r"\s*(\d+)\s+([A-Z_0-9]+)\s+\(\s*\d+\)\s*(.*)$", line)
         if m:
-            KW_LAYOUT.setdefault(m.group(2), {k.split(":")[1]: int(k.split(":")[0]) for k in m.group(3).split() if ":" in k})
+            KW_LAYOUT.setdefault(
+                m.group(2),
+                {
+                    k.split(":")[1]: int(k.split(":")[0])
+                    for k in m.group(3).split()
+                    if ":" in k
+                },
+            )
 
 
 class RemainingHarness(CmdHarness):
@@ -93,11 +196,9 @@ class RemainingHarness(CmdHarness):
     def __init__(self):
         super().__init__()
         self.fault = None
-        # one label record ("LBL" at pc 0x4000, script 2) for LABELINFO: {name ptr, name hash,
-        # pc, script u16, depths} in the hash bucket table the lookup `0x4499c4` walks.
         name = self.alloc(16, fill=0)
         self.u.mem_write(name, b"LBL\0")
-        self.e.custom(LABEL_HASH, name, 3, 0, [])  # the lookup hashes strlen(name)
+        self.e.custom(LABEL_HASH, name, 3, 0, [])
         h = self.u.reg_read(UC_X86_REG_EAX)
         table, rec = self.DATA + 0x26000, self.DATA + 0x26100
         self.e.p32(LABELS, table)
@@ -110,7 +211,7 @@ class RemainingHarness(CmdHarness):
         self.u.mem_write(rec + 0xC, struct.pack("<H", 2))
 
     def _hook_code(self, u, a, size, ud):
-        if a == PATH_RESOLVER:  # path resolver / prefix normalizer: the probe has no file system
+        if a == PATH_RESOLVER:
             self._ret(0)
             return
         super()._hook_code(u, a, size, ud)
@@ -118,12 +219,15 @@ class RemainingHarness(CmdHarness):
     def _hook_unmapped(self, u, t, a, sz, v, ud):
         esp = u.reg_read(UC_X86_REG_ESP)
         eip = u.reg_read(UC_X86_REG_EIP)
-        # a `call [iat]` / `call [vtable]` leaves its return address on the stack; the faulting
-        # eip is the (unmapped) callee when the target was read from a slot, else the instruction.
         ret = self.r32(esp)
-        self.fault = {"type": {19: "read", 20: "write", 21: "fetch"}.get(t, str(t)), "addr": hex(a), "eip": hex(eip),
-                      "return_address": hex(ret), "stack": [hex(self.r32(esp + 4 + 4 * i)) for i in range(6)]}
-        return False  # the run aborts here; `run_handler` turns the fault record into the result
+        self.fault = {
+            "type": {19: "read", 20: "write", 21: "fetch"}.get(t, str(t)),
+            "addr": hex(a),
+            "eip": hex(eip),
+            "return_address": hex(ret),
+            "stack": [hex(self.r32(esp + 4 + 4 * i)) for i in range(6)],
+        }
+        return False
 
     def globals_snapshot(self):
         return bytes(self.u.mem_read(GLOBALS[0], GLOBALS[1] - GLOBALS[0]))
@@ -134,9 +238,17 @@ class RemainingHarness(CmdHarness):
         after = bytes(self.u.mem_read(GLOBALS[0], GLOBALS[1] - GLOBALS[0]))
         out = []
         for i in range(0, len(before), 4):
-            b, a = struct.unpack("<I", before[i:i + 4]), struct.unpack("<I", after[i:i + 4])
+            b, a = struct.unpack("<I", before[i : i + 4]), struct.unpack(
+                "<I", after[i : i + 4]
+            )
             if a != b and GLOBALS[0] + i not in BOOKKEEPING:
-                out.append({"addr": hex(TO_SDK.get(GLOBALS[0] + i, GLOBALS[0] + i)), "old": b, "new": a})
+                out.append(
+                    {
+                        "addr": hex(TO_SDK.get(GLOBALS[0] + i, GLOBALS[0] + i)),
+                        "old": b,
+                        "new": a,
+                    }
+                )
         return out
 
     def external_record(self, name):
@@ -146,11 +258,35 @@ class RemainingHarness(CmdHarness):
         f = self.fault
         if f is None:
             return None
-        slot = next((k for k, v in _iat.items() if bytes(self.u.mem_read(k, 4)) == struct.pack("<I", int(f["addr"], 16))), None)
+        slot = next(
+            (
+                k
+                for k, v in _iat.items()
+                if bytes(self.u.mem_read(k, 4)) == struct.pack("<I", int(f["addr"], 16))
+            ),
+            None,
+        )
         imp = f"{_iat[slot][0]}!{_iat[slot][1]}" if slot is not None else None
-        kind = "import" if imp else ("object" if int(f["addr"], 16) < 0x1000 else "unmodelled")
-        args = [("ptr" if 0x100000 <= int(x, 16) < 0x2000000 else int(x, 16)) for x in f["stack"]]
-        return {"kind": kind, "import": imp, "fault": f["type"], "site_offset": int(f["return_address"], 16) - HANDLERS[name] if int(f["return_address"], 16) > 0x400000 else None, "args": args}
+        kind = (
+            "import"
+            if imp
+            else ("object" if int(f["addr"], 16) < 0x1000 else "unmodelled")
+        )
+        args = [
+            ("ptr" if 0x100000 <= int(x, 16) < 0x2000000 else int(x, 16))
+            for x in f["stack"]
+        ]
+        return {
+            "kind": kind,
+            "import": imp,
+            "fault": f["type"],
+            "site_offset": (
+                int(f["return_address"], 16) - HANDLERS[name]
+                if int(f["return_address"], 16) > 0x400000
+                else None
+            ),
+            "args": args,
+        }
 
 
 def build_args(h, layout, kws, strings=()):
@@ -159,7 +295,6 @@ def build_args(h, layout, kws, strings=()):
     var_slots = {}
     positional = 0
     for kw in kws:
-        # S_INT / S_FLT / S_STR take two positional records (kw 0): the variable, then the value.
         idx = int(kw) if kw.isdigit() else layout[kw]
         if kw.isdigit():
             if positional == 0:
@@ -170,11 +305,11 @@ def build_args(h, layout, kws, strings=()):
                 args.append((idx, h.pkt_int(5)))
             positional += 1
             continue
-        if kw == "#":  # the label name: the harness registers one label "LBL"
+        if kw == "#":
             types[idx] = 1
             args.append((idx, h.pkt_str("LBL"), 0, 1))
         elif kw in STR_KEYWORDS or kw in strings:
-            types[idx] = 1  # the keyword's declared type: the decoder evaluates it as a string
+            types[idx] = 1
             args.append((idx, h.pkt_str("test"), 0, 1))
         elif kw in LET_LIKE:
             slot = 1500 + len(var_slots)
@@ -191,12 +326,16 @@ def main():
     out = {}
     for name, cmd, kw_sets in CASES:
         if name not in HANDLERS:
-            out[name] = {"skipped": "2014-only command (the game table's appended command 99)"}
+            out[name] = {
+                "skipped": "2014-only command (the game table's appended command 99)"
+            }
             continue
         res = {}
         for kws in kw_sets:
             h = RemainingHarness()
-            args, types, var_slots = build_args(h, KW_LAYOUT[name], kws, STR_OVERRIDES.get(name, ()))
+            args, types, var_slots = build_args(
+                h, KW_LAYOUT[name], kws, STR_OVERRIDES.get(name, ())
+            )
             before = h.globals_snapshot()
             try:
                 r = h.run_handler(HANDLERS[name], cmd, args, kw_types=types)
@@ -204,25 +343,62 @@ def main():
                 assert h.fault, "fault without a recorded boundary"
                 r = None
             diff = h.global_diff(before)
-            values = {kw: h.read_var(slot)["values"][0] for kw, slot in var_slots.items()}
-            res["+".join(kws) or "(none)"] = {"ret": r, "errors": [list(e) for e in h.errors], "command_counter": h.r32(PC + 4), "global_writes": diff, "global_write_count": len(diff), "vars": values, "external": h.external_record(name)}
+            values = {
+                kw: h.read_var(slot)["values"][0] for kw, slot in var_slots.items()
+            }
+            res["+".join(kws) or "(none)"] = {
+                "ret": r,
+                "errors": [list(e) for e in h.errors],
+                "command_counter": h.r32(PC + 4),
+                "global_writes": diff,
+                "global_write_count": len(diff),
+                "vars": values,
+                "external": h.external_record(name),
+            }
         out[name] = res
         print(name, json.dumps(res)[:400])
     dst = EVIDENCE_ROOT / f"p2_remaining_commands{SUFFIX}.json"
     with dst.open("w") as f:
         json.dump(out, f, indent=2)
     if GAME:
-        write_diff("p2_remaining_commands", out, {n.lower(): HANDLERS[n] for n in HANDLERS})
+        write_diff(
+            "p2_remaining_commands", out, {n.lower(): HANDLERS[n] for n in HANDLERS}
+        )
     print(f"p2 remaining commands: {len(out)} commands -> {dst}")
 
 
-SDK_HANDLERS = {"S_INT": 0x4905C0, "S_FLT": 0x4905C0, "S_STR": 0x4905C0, "END": 0x4394DC, "SAVEEND": 0x44642C, "MOVIEEND": 0x444448, "SOUNDEND": 0x447354, "SOUNDINFO": 0x4474F8, "MOVIE": 0x443B7C, "MENU": 0x4426C8, "MENUINFO": 0x442FCC, "LABELINFO": 0x43EC04, "CLIPACT": 0x438100, "TRAY": 0x44C074, "FILEACT": 0x43957C, "ERROR": 0x45AA4C, "FLASHINFO": 0x43C2B4, "FLASHEND": 0x43C264, "YMVEND": 0x451414, "YMV": 0x4513F0}
+SDK_HANDLERS = {
+    "S_INT": 0x4905C0,
+    "S_FLT": 0x4905C0,
+    "S_STR": 0x4905C0,
+    "END": 0x4394DC,
+    "SAVEEND": 0x44642C,
+    "MOVIEEND": 0x444448,
+    "SOUNDEND": 0x447354,
+    "SOUNDINFO": 0x4474F8,
+    "MOVIE": 0x443B7C,
+    "MENU": 0x4426C8,
+    "MENUINFO": 0x442FCC,
+    "LABELINFO": 0x43EC04,
+    "CLIPACT": 0x438100,
+    "TRAY": 0x44C074,
+    "FILEACT": 0x43957C,
+    "ERROR": 0x45AA4C,
+    "FLASHINFO": 0x43C2B4,
+    "FLASHEND": 0x43C264,
+    "YMVEND": 0x451414,
+    "YMV": 0x4513F0,
+}
 if GAME:
     HANDLERS = {n: handler_for(a) for n, a in SDK_HANDLERS.items()}
-    # The 2014 table appends PRODUCT as command 99 (the 0.474 table has no such command).
     extra = dict(game_map.handler_slots()[1])
     HANDLERS["PRODUCT"] = extra[99]
-    for _site, _sdk in ((0x443BA6, 0x7E050C), (0x443BE6, 0x7E0510), (0x443C26, 0x7E0514), (0x443C66, 0x7E0518)):  # the movie rect reads
+    for _site, _sdk in (
+        (0x443BA6, 0x7E050C),
+        (0x443BE6, 0x7E0510),
+        (0x443C26, 0x7E0514),
+        (0x443C66, 0x7E0518),
+    ):
         TO_SDK.setdefault(game_map.instruction_displacement(_site, _sdk), _sdk)
 else:
     HANDLERS = dict(SDK_HANDLERS)

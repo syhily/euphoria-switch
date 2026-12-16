@@ -20,6 +20,7 @@ selection from the jump table `0x56d7bc`:
 `--game` runs the same table through the 2014 decoder (every command number through
 `game_map.game_command`). Output `p3_decoder_table_vectors{_game}.json` + `_game_diff.json`.
 """
+
 import json
 import struct
 import sys
@@ -29,25 +30,42 @@ from unicorn import UcError
 from unicorn.x86_const import UC_X86_REG_EAX
 
 from common import EVIDENCE_ROOT, WORK_ROOT
-from uc_cmd import GAME, ARG_INT, ARG_STR, LVALUE_A, LVALUE_B, PC, RESULT_FLAG, CmdHarness, write_diff
+from uc_cmd import (
+    GAME,
+    ARG_INT,
+    ARG_STR,
+    LVALUE_A,
+    LVALUE_B,
+    PC,
+    RESULT_FLAG,
+    CmdHarness,
+    write_diff,
+)
+
 if GAME:
     import game_map
     from uc_cgact_game import G
+
     DECODER = G["decoder"]
-    KW_SLOTS = G["arg_types"]  # kw -> 1-based argument slot (0 = absent)
-    # the decoder twin's own operands: the range-check routine reads the min / max arrays and
-    # the dispatch reads the jump table (instruction-level pairs)
+    KW_SLOTS = G["arg_types"]
     MIN_TABLE = game_map.instruction_displacement(0x420149, 0x5965A0)
     MAX_TABLE = game_map.instruction_displacement(0x42013E, 0x596600)
     JUMP_TABLE = game_map.instruction_displacement(0x4200C8, 0x56D7BC)
     WINDOW = game_map.instruction_displacement(0x4200F1, 0x7E06EC)
 else:
     DECODER = 0x41FF31
-    KW_SLOTS = 0x660CA0  # arg_str + 0x1a0
+    KW_SLOTS = 0x660CA0
     MIN_TABLE, MAX_TABLE, JUMP_TABLE, WINDOW = 0x5965A0, 0x596600, 0x56D7BC, 0x7E06EC
 SUFFIX = "_game" if GAME else ""
 PUSH_I64 = b"\x4c\x08\x00"
-ERR_LOW_RANGE, ERR_RANGE, ERR_COLOR2, ERR_COLOR, ERR_WIN_NEG, ERR_WIN_HIGH = 0x18A92, 0x18A88, 0x18A9C, 0x18AA6, 0x18B64, 0x18B5A
+ERR_LOW_RANGE, ERR_RANGE, ERR_COLOR2, ERR_COLOR, ERR_WIN_NEG, ERR_WIN_HIGH = (
+    0x18A92,
+    0x18A88,
+    0x18A9C,
+    0x18AA6,
+    0x18B64,
+    0x18B5A,
+)
 
 
 def parse_ysc(path):
@@ -100,7 +118,7 @@ def decode(h, cmd_id, args, kw_types):
     h.u.mem_write(RESULT_FLAG, b"\0")
     h.errors = []
     try:
-        h.call_reg(DECODER, eax=table_id)  # the handlers pass the command type in eax
+        h.call_reg(DECODER, eax=table_id)
         ret = h.u.reg_read(UC_X86_REG_EAX)
         ret = ret - (1 << 32) if ret & 0x80000000 else ret
     except UcError:
@@ -167,7 +185,11 @@ def in_range(h, kind):
     if kind == 0:
         return 7
     if 3 <= kind <= 23:
-        return lo if lo > 0 else min(1, struct.unpack("<i", h.u.mem_read(MAX_TABLE + kind * 4, 4))[0])
+        return (
+            lo
+            if lo > 0
+            else min(1, struct.unpack("<i", h.u.mem_read(MAX_TABLE + kind * 4, 4))[0])
+        )
     return {1: 0, 2: 1, 24: 0x123456, 25: 0x123456, 26: 0, 27: 0, 28: 0}.get(kind, 0)
 
 
@@ -181,13 +203,24 @@ def main():
     h.e.p32(window + 0x10, 768)
     h.e.p32(WINDOW, window)
     jump = [h.r32(JUMP_TABLE + k * 4) for k in range(29)]
-    out = {"ysc_version": version, "command_count": len(commands), "keyword_count": sum(len(a) for _, a in commands),
-           "jump_table": [hex(x) for x in jump], "window_client": [1024, 768], "commands": []}
-    for cmd_id, (name, args) in enumerate(commands):  # cmd_id = ysc index - 1 (CDDA is 0): CG = 1
+    out = {
+        "ysc_version": version,
+        "command_count": len(commands),
+        "keyword_count": sum(len(a) for _, a in commands),
+        "jump_table": [hex(x) for x in jump],
+        "window_client": [1024, 768],
+        "commands": [],
+    }
+    for cmd_id, (name, args) in enumerate(commands):
         h.u.mem_write(h.DATA + 0x200, b"\0" * 0x100)
         for kw, (_, _, kind) in enumerate(args):
             h.u.mem_write(h.DATA + 0x200 + kw, bytes([kind]))
-        entry = {"cmd_id": cmd_id, "name": name, "kw": [[n, f, k] for n, f, k in args], "used": name in used}
+        entry = {
+            "cmd_id": cmd_id,
+            "name": name,
+            "kw": [[n, f, k] for n, f, k in args],
+            "used": name in used,
+        }
         ret, errors = decode(h, cmd_id, [], {})
         entry["none"] = {"ret": ret, "errors": errors}
         full, types, skipped = [], {}, []
@@ -210,7 +243,13 @@ def main():
                 strs[str(kw)] = h.cstr(p) if p else None
             else:
                 ints[str(kw)] = i64(h, kw)
-        entry["full"] = {"ret": ret, "errors": errors, "var_ref_skipped": skipped, "ints": ints, "strs": strs}
+        entry["full"] = {
+            "ret": ret,
+            "errors": errors,
+            "var_ref_skipped": skipped,
+            "ints": ints,
+            "strs": strs,
+        }
         if entry["used"]:
             rng = {}
             used_kws = set(used[name].get("keywords_used", {}))
@@ -224,37 +263,63 @@ def main():
                 for which, value in (("low", lo), ("high", hi)):
                     if value is None:
                         continue
-                    ret, errors = decode(h, cmd_id, [(kw, PUSH_I64 + struct.pack("<q", value), 0)], {})
+                    ret, errors = decode(
+                        h, cmd_id, [(kw, PUSH_I64 + struct.pack("<q", value), 0)], {}
+                    )
                     cases[which] = {"value": value, "ret": ret, "errors": errors}
                     want = expected_error(kind, which)
                     if want is not None and (name, n) not in SKIP_EXPECT:
-                        assert ret == -1 and errors == [want], (name, n, kind, which, value, ret, [hex(e) for e in errors])
+                        assert ret == -1 and errors == [want], (
+                            name,
+                            n,
+                            kind,
+                            which,
+                            value,
+                            ret,
+                            [hex(e) for e in errors],
+                        )
                 rng[str(kw)] = {"name": n, "kind": kind, **cases}
             entry["range"] = rng
         out["commands"].append(entry)
-    # the structural facts the port is compared against
     assert out["command_count"] == 104 and out["keyword_count"] == 925
     assert sum(1 for c in out["commands"] if c["used"]) == 70
     for c in out["commands"]:
         assert c["none"] == {"ret": 0, "errors": []}, (c["name"], c["none"])
-        assert c["full"]["ret"] == 0 and c["full"]["errors"] == [], (c["name"], c["full"])
+        assert c["full"]["ret"] == 0 and c["full"]["errors"] == [], (
+            c["name"],
+            c["full"],
+        )
         for kw, (n, flag, kind) in enumerate(c["kw"]):
             if str(kw) in c["full"]["ints"]:
-                assert c["full"]["ints"][str(kw)] == in_range(h, kind), (c["name"], n, c["full"]["ints"][str(kw)])
+                assert c["full"]["ints"][str(kw)] == in_range(h, kind), (
+                    c["name"],
+                    n,
+                    c["full"]["ints"][str(kw)],
+                )
             if str(kw) in c["full"]["strs"]:
                 assert c["full"]["strs"][str(kw)] == "S", (c["name"], n)
     dst = EVIDENCE_ROOT / f"p3_decoder_table_vectors{SUFFIX}.json"
     with dst.open("w") as f:
         json.dump(out, f, indent=1)
-    print(f"p3 decoder table: {out['command_count']} commands, {out['keyword_count']} keywords, "
-          f"{sum(len(c.get('range', {})) for c in out['commands'])} range checks -> {dst}")
+    print(
+        f"p3 decoder table: {out['command_count']} commands, {out['keyword_count']} keywords, "
+        f"{sum(len(c.get('range', {})) for c in out['commands'])} range checks -> {dst}"
+    )
     if GAME:
-        write_diff("p3_decoder_table_vectors", out, {"decoder": DECODER, "min_table": MIN_TABLE, "max_table": MAX_TABLE, "jump_table": JUMP_TABLE, "window": WINDOW})
+        write_diff(
+            "p3_decoder_table_vectors",
+            out,
+            {
+                "decoder": DECODER,
+                "min_table": MIN_TABLE,
+                "max_table": MAX_TABLE,
+                "jump_table": JUMP_TABLE,
+                "window": WINDOW,
+            },
+        )
     return out
 
 
-# keyword (command, name) pairs whose documented check differs from the generic kind rule; their
-# observed codes are recorded and asserted by the Rust consumer against the engine's rule.
 SKIP_EXPECT = set()
 
 

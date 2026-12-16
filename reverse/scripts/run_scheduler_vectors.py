@@ -9,6 +9,7 @@ global resolved through the generated maps (`game_map.py`); the task/manager/con
 paired field for field. Output `scheduler_vectors{_game}.json` and
 `scheduler_vectors_game_diff.json`.
 """
+
 import json
 import struct
 import sys
@@ -28,14 +29,38 @@ if GAME:
     UNLINK = game_map.game_function(0x449F14)
     RET0 = {game_map.displacement(0x404208, 0x56D3DC), game_map.game_function(0x404598)}
     QPC = game_map.displacement(0x404208, 0x56D3A0)
-    G_ = {a: game_map.displacement(0x404208, a) for a in (0x7E04C4, 0x7E04C8, 0x7E0158, 0x7E015C, 0x596700, 0x7E0288, 0x7E05E8, 0x7E0274)}
+    G_ = {
+        a: game_map.displacement(0x404208, a)
+        for a in (
+            0x7E04C4,
+            0x7E04C8,
+            0x7E0158,
+            0x7E015C,
+            0x596700,
+            0x7E0288,
+            0x7E05E8,
+            0x7E0274,
+        )
+    }
 else:
     from uc_kernels import Engine
 
     LOOP, UNLINK = 0x404208, 0x449F14
     RET0 = {0x56D3DC, 0x404598}
     QPC = 0x56D3A0
-    G_ = {a: a for a in (0x7E04C4, 0x7E04C8, 0x7E0158, 0x7E015C, 0x596700, 0x7E0288, 0x7E05E8, 0x7E0274)}
+    G_ = {
+        a: a
+        for a in (
+            0x7E04C4,
+            0x7E04C8,
+            0x7E0158,
+            0x7E015C,
+            0x596700,
+            0x7E0288,
+            0x7E05E8,
+            0x7E0274,
+        )
+    }
 SUFFIX = "_game" if GAME else ""
 
 
@@ -137,8 +162,18 @@ def run():
         frame_s = Scheduler()
         frame_M = frame_s.manager(["A", "B", "C"])
         frame_s.p32(frame_s.nodes["B"][1] + 0x8008, wait)
-        passes.append({"wait_before": wait, "order": frame_s.run_loop(frame_M), "wait_after": frame_s.r32(frame_s.nodes["B"][1] + 0x8008)})
-    assert [x["order"] for x in passes] == [["C", "A"], ["C", "B", "A"], ["C", "B", "A"]], passes
+        passes.append(
+            {
+                "wait_before": wait,
+                "order": frame_s.run_loop(frame_M),
+                "wait_after": frame_s.r32(frame_s.nodes["B"][1] + 0x8008),
+            }
+        )
+    assert [x["order"] for x in passes] == [
+        ["C", "A"],
+        ["C", "B", "A"],
+        ["C", "B", "A"],
+    ], passes
     out["wait_frames"] = {"frames": passes}
 
     s = Scheduler()
@@ -146,7 +181,10 @@ def run():
     s.u.mem_write(s.nodes["B"][1] + 9, b"\x01")
     order = s.run_loop(M)
     assert order == ["C", "A"], order
-    out["click_wait"] = {"order": order, "waiting_task_remains_current": s.r32(G_[0x7E04C4]) == s.nodes["B"][1]}
+    out["click_wait"] = {
+        "order": order,
+        "waiting_task_remains_current": s.r32(G_[0x7E04C4]) == s.nodes["B"][1],
+    }
 
     s = Scheduler()
     M = s.manager(["A", "B", "C"])
@@ -157,7 +195,11 @@ def run():
     s.p32(G_[0x7E015C], 0)
     order = s.run_loop(M)
     assert order == ["C", "A"], order
-    out["frame_timestamp_skip"] = {"order": order, "skipped": "B", "global_timestamp": [2, 0]}
+    out["frame_timestamp_skip"] = {
+        "order": order,
+        "skipped": "B",
+        "global_timestamp": [2, 0],
+    }
 
     s = Scheduler()
     M = s.manager(["A", "B", "C"])
@@ -165,7 +207,11 @@ def run():
     s.custom(UNLINK, bnode, 0, 0, [])
     head = s.r32(M)
     first_next = s.r32(head + 0xC)
-    assert head == s.nodes["A"][0] and first_next == s.nodes["C"][0] and s.r32(M + 0x20) == 2
+    assert (
+        head == s.nodes["A"][0]
+        and first_next == s.nodes["C"][0]
+        and s.r32(M + 0x20) == 2
+    )
     out["taskend_unlink"] = {"head": "A", "after_head": "C", "count": 2}
 
     s = Scheduler()
@@ -202,7 +248,11 @@ def run():
     s.markers[0x0F000103] = {nctx: "D", new: "D"}
     order = s.run_loop(M)
     assert order == ["C", "B", "A", "D"], order
-    out["new_task_first_run"] = {"order": order, "insertion": "head", "first_run": "end of the current scheduler pass after older tasks"}
+    out["new_task_first_run"] = {
+        "order": order,
+        "insertion": "head",
+        "first_run": "end of the current scheduler pass after older tasks",
+    }
     return out
 
 
@@ -210,8 +260,11 @@ def main():
     out = run()
     if GAME:
         out["twins"] = {
-            "loop": f"{LOOP:#x}", "taskend_unlink": f"{UNLINK:#x}", "ret0_stubs": sorted(f"{a:#x}" for a in RET0),
-            "qpc_stub": f"{QPC:#x}", "globals": {f"{k:#x}": f"{v:#x}" for k, v in sorted(G_.items())},
+            "loop": f"{LOOP:#x}",
+            "taskend_unlink": f"{UNLINK:#x}",
+            "ret0_stubs": sorted(f"{a:#x}" for a in RET0),
+            "qpc_stub": f"{QPC:#x}",
+            "globals": {f"{k:#x}": f"{v:#x}" for k, v in sorted(G_.items())},
         }
     with open(EVIDENCE_ROOT / f"scheduler_vectors{SUFFIX}.json", "w") as f:
         json.dump(out, f, indent=2)
@@ -219,10 +272,18 @@ def main():
     print(f"scheduler vectors{SUFFIX}: {len(out)}/{len(out)} passed")
     if GAME:
         sdk = json.loads((EVIDENCE_ROOT / "scheduler_vectors.json").read_text())
-        report = {key: {"identical": sdk[key] == json.loads(json.dumps(value))} for key, value in out.items() if key != "twins"}
+        report = {
+            key: {"identical": sdk[key] == json.loads(json.dumps(value))}
+            for key, value in out.items()
+            if key != "twins"
+        }
         report["identical_cases"] = sum(1 for r in report.values() if r["identical"])
-        (EVIDENCE_ROOT / "scheduler_vectors_game_diff.json").write_text(json.dumps(report, indent=1) + "\n")
-        print(f"scheduler vectors game vs sdk: {report['identical_cases']}/{len(report) - 1} identical")
+        (EVIDENCE_ROOT / "scheduler_vectors_game_diff.json").write_text(
+            json.dumps(report, indent=1) + "\n"
+        )
+        print(
+            f"scheduler vectors game vs sdk: {report['identical_cases']}/{len(report) - 1} identical"
+        )
 
 
 if __name__ == "__main__":

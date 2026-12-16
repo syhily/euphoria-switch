@@ -9,6 +9,7 @@ mapped function that uses it (global union over every mapped function as the
 fallback). A missing or ambiguous pair raises, so the matcher gets extended rather
 than a constant being trusted.
 """
+
 import json
 
 from common import EVIDENCE_ROOT
@@ -19,7 +20,9 @@ _CACHE = {}
 def maps():
     if "maps" not in _CACHE:
         byte_map = json.loads((EVIDENCE_ROOT / "sdk_game_map.json").read_text())
-        norm_map = json.loads((EVIDENCE_ROOT / "sdk_game_map_normalized.json").read_text())
+        norm_map = json.loads(
+            (EVIDENCE_ROOT / "sdk_game_map_normalized.json").read_text()
+        )
         union = {}
         for m in (byte_map, norm_map):
             for rec in m.values():
@@ -54,7 +57,9 @@ def displacement(sdk_va, disp, source=None):
     byte_map, norm_map, union = maps()
     key = f"{disp:#x}"
     fn = f"{source if source is not None else sdk_va:#x}"
-    own = {((m.get(fn) or {}).get("operands") or {}).get(key) for m in (byte_map, norm_map)}
+    own = {
+        ((m.get(fn) or {}).get("operands") or {}).get(key) for m in (byte_map, norm_map)
+    }
     own.discard(None)
     if len(own) > 1:
         raise KeyError(f"displacement {key} of {fn}: the maps disagree {sorted(own)}")
@@ -63,7 +68,9 @@ def displacement(sdk_va, disp, source=None):
     candidates = union.get(key, set())
     if len(candidates) == 1:
         return int(next(iter(candidates)), 16)
-    raise KeyError(f"displacement {key} of {fn} is {'unpaired' if not candidates else 'ambiguous: ' + str(sorted(candidates))}")
+    raise KeyError(
+        f"displacement {key} of {fn} is {'unpaired' if not candidates else 'ambiguous: ' + str(sorted(candidates))}"
+    )
 
 
 def displacements(sdk_va, disps, source=None):
@@ -73,7 +80,8 @@ def displacements(sdk_va, disps, source=None):
 def paired(sdk_va, sdk_disp, game_disp, source=None):
     """Whether `sdk_disp -> game_disp` is an operand pair of `source` (default: `sdk_va`'s function)
     or of any mapped function. For fields whose numeric displacement is shared by several structs
-    (a displacement alone is ambiguous) this confirms a stated rule instead of deriving it."""
+    (a displacement alone is ambiguous) this confirms a stated rule instead of deriving it.
+    """
     key = f"{sdk_disp:#x}"
     rec = record(source if source is not None else sdk_va)
     if (rec.get("operands") or {}).get(key) == f"{game_disp:#x}":
@@ -82,17 +90,6 @@ def paired(sdk_va, sdk_disp, game_disp, source=None):
     return f"{game_disp:#x}" in union.get(key, set())
 
 
-# --- Instruction-level derivation -------------------------------------------------------------
-#
-# Handlers that only the dispatcher's branch chain reaches are not call targets, so the
-# generators' function index may not list them. Two derivations from a *paired* neighbour keep
-# them generator-backed instead of hand-noted:
-#   * `instruction(sdk_va)`: the game address of the instruction at index `i` of the function that
-#     contains `sdk_va`, provided the paired function's normalized shape agrees up to `i`;
-#   * `following_function(sdk_fn)`: the function that starts right after `sdk_fn`'s final `ret`
-#     (skipping alignment padding) pairs with the one after the twin's `ret`, provided both
-#     prologues have the same normalized shape.
-
 _INSTRUCTION_CACHE = {}
 
 
@@ -100,14 +97,22 @@ def _disasm(img, start, n=0x1000):
     from capstone import CS_ARCH_X86, CS_MODE_32, Cs
 
     md = Cs(CS_ARCH_X86, CS_MODE_32)
-    return [(ins.address, ins.mnemonic, ins.op_str, ins.size) for ins in md.disasm(img.bytes(start, n), start)]
+    return [
+        (ins.address, ins.mnemonic, ins.op_str, ins.size)
+        for ins in md.disasm(img.bytes(start, n), start)
+    ]
 
 
 def _normalized_step(mnemonic, op_str):
     """Mnemonic plus operand kinds with every number wildcarded (the shape the matcher uses)."""
     import re
 
-    return (mnemonic, tuple(re.sub(r"0x[0-9a-f]+|-[0-9a-f]+", "#", part) for part in op_str.split(", ")))
+    return (
+        mnemonic,
+        tuple(
+            re.sub(r"0x[0-9a-f]+|-[0-9a-f]+", "#", part) for part in op_str.split(", ")
+        ),
+    )
 
 
 def _images():
@@ -133,7 +138,6 @@ def _containing_record(sdk_va, span=0x1000):
         if best is None or start > best[0]:
             best = (start, rec)
     if best is None:
-        # Handlers paired through the command table count as paired starts too.
         try:
             starts = [fn for fn in handler_table() if fn <= sdk_va < fn + span]
         except KeyError:
@@ -141,7 +145,9 @@ def _containing_record(sdk_va, span=0x1000):
         if starts:
             fn = max(starts)
             return fn, {"game": f"{handler(fn):#x}"}
-        raise KeyError(f"{sdk_va:#x} has no paired function start within {span:#x} bytes below it")
+        raise KeyError(
+            f"{sdk_va:#x} has no paired function start within {span:#x} bytes below it"
+        )
     return best
 
 
@@ -156,7 +162,9 @@ def instruction(sdk_va):
     for i, (s, g) in enumerate(zip(s_ins, g_ins)):
         if s[0] == sdk_va:
             if _normalized_step(s[1], s[2]) != _normalized_step(g[1], g[2]):
-                raise KeyError(f"instruction {sdk_va:#x} (index {i} of {start:#x}) has a different shape in the twin")
+                raise KeyError(
+                    f"instruction {sdk_va:#x} (index {i} of {start:#x}) has a different shape in the twin"
+                )
             return g[0]
     raise KeyError(f"{sdk_va:#x} is not an instruction boundary of {start:#x}")
 
@@ -172,7 +180,11 @@ def _after_ret(ins):
 
 
 def following_function(sdk_fn, prologue=8):
-    start, rec = _containing_record(sdk_fn) if sdk_fn not in maps()[0] and sdk_fn not in maps()[1] else (sdk_fn, record(sdk_fn))
+    start, rec = (
+        _containing_record(sdk_fn)
+        if sdk_fn not in maps()[0] and sdk_fn not in maps()[1]
+        else (sdk_fn, record(sdk_fn))
+    )
     game_start = int(rec["game"], 16)
     sdk, game = _images()
     s_ins = _disasm(sdk, start)
@@ -182,7 +194,9 @@ def following_function(sdk_fn, prologue=8):
     s_shape = [_normalized_step(s[1], s[2]) for s in _disasm(sdk, s_next)[:prologue]]
     g_shape = [_normalized_step(g[1], g[2]) for g in _disasm(game, g_next)[:prologue]]
     if s_shape != g_shape:
-        raise KeyError(f"the functions after {start:#x}/{game_start:#x} ({s_next:#x}/{g_next:#x}) have different prologues")
+        raise KeyError(
+            f"the functions after {start:#x}/{game_start:#x} ({s_next:#x}/{g_next:#x}) have different prologues"
+        )
     return s_next, g_next
 
 
@@ -190,27 +204,29 @@ def function_pairs(sdk_start, game_start, n=0x600, window=4):
     """Operand pairs `{sdk: game}` of a derived function pair (not a map record): a lockstep decode
     of both streams pairs every memory displacement and immediate positionally while the
     normalized shapes agree; the first shape mismatch ends the pairing (the handlers the
-    dispatcher chains after this one are twins in the same order, so the stream continues)."""
+    dispatcher chains after this one are twins in the same order, so the stream continues).
+    """
     import re
 
     from map_normalized import shape
 
     sdk, game = _images()
-    lenient = lambda va_img, va: [(m, tuple(op[0] for op in ops)) for m, ops in shape(va_img, va, n, n)[0]]
+    lenient = lambda va_img, va: [
+        (m, tuple(op[0] for op in ops)) for m, ops in shape(va_img, va, n, n)[0]
+    ]
     s_len, g_len = lenient(sdk, sdk_start), lenient(game, game_start)
-    # `shape()` collects every displacement and absolute operand per instruction in order.
     s_abs, g_abs = shape(sdk, sdk_start, n, n)[2], shape(game, game_start, n, n)[2]
     pairs = {}
     i = j = 0
     while i < len(s_len) and j < len(g_len):
         if s_len[i] != g_len[j]:
-            # A register-allocation difference may insert or drop an instruction (the CGINFO
-            # handler's `mov edi, ebx`): resynchronise on the next four matching shapes within
-            # a window of four instructions on either side, otherwise stop pairing.
             hit = None
             for di in range(0, window + 1):
                 for dj in range(0, window + 1):
-                    if s_len[i + di : i + di + 4] == g_len[j + dj : j + dj + 4] and len(s_len[i + di : i + di + 4]) == 4:
+                    if (
+                        s_len[i + di : i + di + 4] == g_len[j + dj : j + dj + 4]
+                        and len(s_len[i + di : i + di + 4]) == 4
+                    ):
                         hit = (di, dj)
                         break
                 if hit:
@@ -264,7 +280,7 @@ def call_target(sdk_callee, caller=None):
                 try:
                     site = instruction(step[0])
                 except KeyError:
-                    break  # the streams diverged before this site; this caller cannot vouch for it
+                    break
                 g_ins = _disasm(game, int(rec["game"], 16), 0x1000)
                 for g in g_ins:
                     if g[0] == site:
@@ -304,7 +320,8 @@ def indirect_call_slot(sdk_slot, caller=None):
 def startup_eval_table():
     """The evaluator dispatch tables as the game's own startup writes them: from the instruction
     paired with the SDK startup's first `mov reg, imm` (0x458da9), every `mov reg, imm` /
-    `mov [slot], reg` pair until the next `call`, as `{sdk_slot: (game_slot, sdk_fn, game_fn)}`."""
+    `mov [slot], reg` pair until the next `call`, as `{sdk_slot: (game_slot, sdk_fn, game_fn)}`.
+    """
     sdk, game = _images()
     site = instruction(0x458DA9)
     regs_s, regs_g, table = {}, {}, {}
@@ -315,8 +332,14 @@ def startup_eval_table():
             raise KeyError("startup evaluator-table streams diverge")
         if s[1] == "mov":
             s_ops, g_ops = s[2].split(", "), g[2].split(", ")
-            if len(s_ops) == 2 and s_ops[1].startswith("0x") and not s_ops[0].startswith("dword"):
-                regs_s[s_ops[0]], regs_g[g_ops[0]] = int(s_ops[1], 16), int(g_ops[1], 16)
+            if (
+                len(s_ops) == 2
+                and s_ops[1].startswith("0x")
+                and not s_ops[0].startswith("dword")
+            ):
+                regs_s[s_ops[0]], regs_g[g_ops[0]] = int(s_ops[1], 16), int(
+                    g_ops[1], 16
+                )
             elif len(s_ops) == 2 and s_ops[0].startswith("dword ptr ["):
                 slot = int(s_ops[0].removeprefix("dword ptr [").rstrip("]"), 16)
                 gslot = int(g_ops[0].removeprefix("dword ptr [").rstrip("]"), 16)
@@ -333,7 +356,9 @@ def union_displacement(disp, choose):
     candidates = {int(c, 16) for c in maps()[2].get(f"{disp:#x}", set())}
     got = [c for c in candidates if choose(c)]
     if len(got) != 1:
-        raise KeyError(f"displacement {disp:#x}: chooser left {sorted(hex(c) for c in got)} of {sorted(hex(c) for c in candidates)}")
+        raise KeyError(
+            f"displacement {disp:#x}: chooser left {sorted(hex(c) for c in got)} of {sorted(hex(c) for c in candidates)}"
+        )
     return got[0]
 
 
@@ -350,7 +375,9 @@ def iat():
 
         def table(path):
             pe = pefile.PE(str(path), fast_load=True)
-            pe.parse_data_directories(directories=[pefile.DIRECTORY_ENTRY["IMAGE_DIRECTORY_ENTRY_IMPORT"]])
+            pe.parse_data_directories(
+                directories=[pefile.DIRECTORY_ENTRY["IMAGE_DIRECTORY_ENTRY_IMPORT"]]
+            )
             out = {}
             for entry in pe.DIRECTORY_ENTRY_IMPORT:
                 dll = entry.dll.decode().lower()
@@ -375,16 +402,6 @@ def iat_slot(sdk_slot):
     return hits[0]
 
 
-# --- Command handler table -------------------------------------------------------------------
-#
-# Both startups fill the command-handler tables with `mov [slot], imm32` instructions (the SDK's
-# static initialiser around 0x4546xx, the game's around 0x4560xx). The tables are indexed by the
-# handler's own `mov eax, cmd_id`, so each game entry's command id is known; the 2014 command set
-# inserts one command (id 77, a 17-keyword handler) and appends another (id 99), so every SDK
-# command from 77 on lives one slot later in the game. Witness: each handler's keyword structure —
-# the sequence of `arg_types[kw]` bytes it tests — is identical (or extended by a few 2014
-# keywords) at the mapped slot.
-
 def handler_table_runs():
     """`(sdk_run, game_run)`, each `{"base", "entries", "writer"}`: the command-handler table is
     the largest cluster of `mov [slot], imm32` stores whose immediates are code addresses — its
@@ -396,8 +413,6 @@ def handler_table_runs():
         for img in (sdk, game):
             writes = _table_writes(img, 0, 0x800000)
             slots = sorted(writes)
-            # A few slots are stored through other instruction forms (gaps of 8..20 bytes):
-            # cluster with that tolerance; the table is the largest cluster.
             clusters, current = [], [slots[0]]
             for slot in slots[1:]:
                 if slot - current[-1] <= 20:
@@ -406,18 +421,36 @@ def handler_table_runs():
                     clusters.append(current)
                     current = [slot]
             clusters.append(current)
-            # The handler table is the cluster whose stores announce their own slot's command id.
+
             def witnessed(cluster):
                 base = cluster[0]
-                return sum(1 for x in cluster if _handler_cmd_id(img, writes[x][1]) == (x - base) // 4)
+                return sum(
+                    1
+                    for x in cluster
+                    if _handler_cmd_id(img, writes[x][1]) == (x - base) // 4
+                )
 
             best = max(clusters, key=witnessed)
-            if witnessed(best) < 50 or sum(witnessed(c) for c in clusters if c is not best) >= 10:
-                raise KeyError(f"handler table cluster not identified (witness {witnessed(best)})")
-            runs.append({"base": best[0], "entries": (best[-1] - best[0]) // 4 + 1, "writer": min(writes[x][0] for x in best), "witnessed": witnessed(best)})
+            if (
+                witnessed(best) < 50
+                or sum(witnessed(c) for c in clusters if c is not best) >= 10
+            ):
+                raise KeyError(
+                    f"handler table cluster not identified (witness {witnessed(best)})"
+                )
+            runs.append(
+                {
+                    "base": best[0],
+                    "entries": (best[-1] - best[0]) // 4 + 1,
+                    "writer": min(writes[x][0] for x in best),
+                    "witnessed": witnessed(best),
+                }
+            )
         _CACHE["handler_runs"] = tuple(runs)
     return _CACHE["handler_runs"]
-INSERTED_COMMANDS = (77,)  # game command ids with no 0.474 counterpart (before the tail)
+
+
+INSERTED_COMMANDS = (77,)
 
 
 def _table_writes(img, lo, hi):
@@ -464,7 +497,8 @@ def _is_subsequence(small, big):
 
 def handler_tables():
     """`(sdk_rows, game_rows)`: `[(cmd_id, handler)]` per table entry in slot order (the table is
-    indexed by command id; every handler that announces `mov eax, cmd_id` agrees with its slot)."""
+    indexed by command id; every handler that announces `mov eax, cmd_id` agrees with its slot).
+    """
     if "handler_tables" not in _CACHE:
         sdk, game = _images()
         out = []
@@ -477,7 +511,9 @@ def handler_tables():
                 cmd = (slot - base) // 4
                 announced = _handler_cmd_id(img, writes[slot][1])
                 if announced is not None and announced != cmd:
-                    raise KeyError(f"handler {writes[slot][1]:#x} in slot {cmd} announces command {announced}")
+                    raise KeyError(
+                        f"handler {writes[slot][1]:#x} in slot {cmd} announces command {announced}"
+                    )
                 rows.append((cmd, writes[slot][1]))
             out.append(rows)
         _CACHE["handler_tables"] = tuple(out)
@@ -498,7 +534,9 @@ def handler_table():
         sdk_rows, game_rows = handler_tables()
         from map_normalized import function_starts
 
-        sdk_starts, game_starts = sorted(function_starts(sdk)), sorted(function_starts(game))
+        sdk_starts, game_starts = sorted(function_starts(sdk)), sorted(
+            function_starts(game)
+        )
 
         def extent(starts, va):
             following = [x for x in starts if x > va]
@@ -509,13 +547,21 @@ def handler_table():
         for cmd, sdk_fn in sdk_rows:
             game_cmd = game_command(cmd)
             game_fn = game_by_cmd[game_cmd]
-            structure = _keyword_structure(sdk, sdk_fn, 0x660CA0, extent(sdk_starts, sdk_fn))
-            got = _keyword_structure(game, game_fn, 0x662A40, extent(game_starts, game_fn))
+            structure = _keyword_structure(
+                sdk, sdk_fn, 0x660CA0, extent(sdk_starts, sdk_fn)
+            )
+            got = _keyword_structure(
+                game, game_fn, 0x662A40, extent(game_starts, game_fn)
+            )
             if len(structure) < 2 and len(got) < 2:
                 verdict = "trivial"
             elif got == structure:
                 verdict = "same"
-            elif len(got) >= len(structure) and len(got) - len(structure) <= 3 and _is_subsequence(structure, got):
+            elif (
+                len(got) >= len(structure)
+                and len(got) - len(structure) <= 3
+                and _is_subsequence(structure, got)
+            ):
                 verdict = "extended"
             elif len(structure) >= len(got) and _is_subsequence(got, structure):
                 verdict = "reduced"
@@ -523,9 +569,13 @@ def handler_table():
                 verdict = "changed"
             structure_verdicts[cmd] = verdict
             table[sdk_fn] = game_fn
-        witnessed = sum(1 for v in structure_verdicts.values() if v in ("same", "extended"))
+        witnessed = sum(
+            1 for v in structure_verdicts.values() if v in ("same", "extended")
+        )
         if witnessed < 40:
-            raise KeyError(f"only {witnessed} handlers witnessed the table alignment: {structure_verdicts}")
+            raise KeyError(
+                f"only {witnessed} handlers witnessed the table alignment: {structure_verdicts}"
+            )
         _CACHE["handlers"] = table
         _CACHE["handler_structure"] = structure_verdicts
     return _CACHE["handlers"]
@@ -575,7 +625,11 @@ def transitive_pairs(sdk_fn, depth=1, _seen=None):
         callee = int(step[2], 16)
         try:
             site = instruction(step[0])
-            game_callee = next(int(g[2], 16) for g in _disasm(game, game_fn, 0x2000) if g[0] == site and g[1] == "call")
+            game_callee = next(
+                int(g[2], 16)
+                for g in _disasm(game, game_fn, 0x2000)
+                if g[0] == site and g[1] == "call"
+            )
             if callee not in _seen:
                 for k, v in transitive_pairs(callee, depth - 1, _seen).items():
                     pairs.setdefault(k, set()).update(v)
@@ -597,7 +651,8 @@ def byte_pair(sdk_fn, disp):
 def handler_callees(sdk_handler):
     """`{sdk_callee: game_callee}` for the distinct direct call targets of a table-paired handler,
     paired in first-call order (the handler structure is the same); at least one callee must be
-    independently paired (shape/byte record, IAT name or derived twin) to witness the order."""
+    independently paired (shape/byte record, IAT name or derived twin) to witness the order.
+    """
     from map_normalized import function_starts
 
     sdk, game = _images()
@@ -614,14 +669,19 @@ def handler_callees(sdk_handler):
             if m == "call" and o.startswith("0x4") and int(o, 16) not in seen:
                 seen.append(int(o, 16))
         return seen
+
     s_t, g_t = targets(sdk, sdk_handler), targets(game, game_fn)
     if len(s_t) != len(g_t):
-        raise KeyError(f"handler {sdk_handler:#x}: {len(s_t)} callees vs {len(g_t)} in the twin {game_fn:#x}")
+        raise KeyError(
+            f"handler {sdk_handler:#x}: {len(s_t)} callees vs {len(g_t)} in the twin {game_fn:#x}"
+        )
     pairs = dict(zip(s_t, g_t))
     byte_map, norm_map, _ = maps()
     witnessed = 0
     for s, g in pairs.items():
-        rec = (byte_map.get(f"{s:#x}") or {}).get("game") or (norm_map.get(f"{s:#x}") or {}).get("game")
+        rec = (byte_map.get(f"{s:#x}") or {}).get("game") or (
+            norm_map.get(f"{s:#x}") or {}
+        ).get("game")
         if rec and int(rec, 16) == g:
             witnessed += 1
     if not witnessed:
@@ -645,7 +705,9 @@ def operand_pairs(sdk_start, game_start, n=0x2000):
     s_seg = [i for i, (m, _) in enumerate(s_ins) if m == "call"]
     g_seg = [i for i, (m, _) in enumerate(g_ins) if m == "call"]
     if len(s_seg) != len(g_seg):
-        raise KeyError(f"{sdk_start:#x}: {len(s_seg)} call sites vs {len(g_seg)} in {game_start:#x}")
+        raise KeyError(
+            f"{sdk_start:#x}: {len(s_seg)} call sites vs {len(g_seg)} in {game_start:#x}"
+        )
     pairs = {}
 
     sdk_iat, game_iat = iat()
@@ -654,7 +716,7 @@ def operand_pairs(sdk_start, game_start, n=0x2000):
         if s_ins[si] != g_ins[gi] or len(s_abs.get(si, ())) != len(g_abs.get(gi, ())):
             return False
         for x, y in zip(s_abs.get(si, ()), g_abs.get(gi, ())):
-            if x in sdk_iat:  # two import slots have one shape: the pair is the imported name's
+            if x in sdk_iat:
                 if (y in game_iat and game_iat[y] == sdk_iat[x]) or y not in game_iat:
                     pairs.setdefault(x, set()).add(y)
                 continue
@@ -667,12 +729,14 @@ def operand_pairs(sdk_start, game_start, n=0x2000):
         while s_lo + i < s_hi and g_lo + i < g_hi and paired(s_lo + i, g_lo + i):
             i += 1
         k = 1
-        # Backwards only in an equal-length segment: a segment the 2014 code lengthened (extra
-        # calls) has no positional anchor at its end.
-        while s_hi - s_lo == g_hi - g_lo and s_hi - k >= s_lo + i and paired(s_hi - k, g_hi - k):
+        while (
+            s_hi - s_lo == g_hi - g_lo
+            and s_hi - k >= s_lo + i
+            and paired(s_hi - k, g_hi - k)
+        ):
             k += 1
         if s_hi < len(s_ins) and g_hi < len(g_ins):
-            paired(s_hi, g_hi)  # a direct call facing an indirect one pairs nothing
+            paired(s_hi, g_hi)
         s_lo, g_lo = s_hi + 1, g_hi + 1
     return {k: sorted(v) for k, v in pairs.items()}
 
@@ -693,16 +757,21 @@ def instruction_displacement(sdk_site, sdk_disp):
     s_d = [op.mem.disp & 0xFFFFFFFF for op in s_ins.operands if op.type == X86_OP_MEM]
     g_d = [op.mem.disp & 0xFFFFFFFF for op in g_ins.operands if op.type == X86_OP_MEM]
     if s_d.count(sdk_disp) != 1 or len(g_d) != len(s_d):
-        raise KeyError(f"{sdk_site:#x}: operands {s_d} vs {g_d} do not witness {sdk_disp:#x}")
+        raise KeyError(
+            f"{sdk_site:#x}: operands {s_d} vs {g_d} do not witness {sdk_disp:#x}"
+        )
     return g_d[s_d.index(sdk_disp)]
 
 
 def same_address(sdk_va, n=0x40):
     """`sdk_va` itself, after verifying the game carries the same bytes at the same address
-    (the CRT / MMX helpers at the start of `.text`: pavgb, the divide kernel, memcpy...)."""
+    (the CRT / MMX helpers at the start of `.text`: pavgb, the divide kernel, memcpy...).
+    """
     sdk, game = _images()
     if sdk.bytes(sdk_va, n) != game.bytes(sdk_va, n):
-        raise KeyError(f"{sdk_va:#x} is not byte-identical at the same address on the game")
+        raise KeyError(
+            f"{sdk_va:#x} is not byte-identical at the same address on the game"
+        )
     return sdk_va
 
 
@@ -729,12 +798,22 @@ def startup_op_table():
         return out
 
     s_stores = run(sdk, 0x45AB74)
-    hits = [m.start() for m in re.finditer(re.escape(b"\xc7\x05" + struct.pack("<I", anchor)), game.text)]
+    hits = [
+        m.start()
+        for m in re.finditer(
+            re.escape(b"\xc7\x05" + struct.pack("<I", anchor)), game.text
+        )
+    ]
     if len(hits) != 1:
         raise KeyError(f"{anchor:#x}: {len(hits)} game stores")
     g_stores = run(game, game.text_va + hits[0])
-    if len(s_stores) != len(g_stores) or sum(1 for slot, _ in g_stores if slot == anchor) != 1:
-        raise KeyError(f"operator tables: {len(s_stores)} SDK stores vs {len(g_stores)} game stores")
+    if (
+        len(s_stores) != len(g_stores)
+        or sum(1 for slot, _ in g_stores if slot == anchor) != 1
+    ):
+        raise KeyError(
+            f"operator tables: {len(s_stores)} SDK stores vs {len(g_stores)} game stores"
+        )
     table = {}
     for (s_slot, s_fn), (g_slot, g_fn) in zip(s_stores, g_stores):
         table[s_slot] = (g_slot, s_fn, g_fn)

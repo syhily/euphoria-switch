@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Corpus-driven (command, keyword_set) coverage audit for Euphoria (YU-RIS 0.474)."""
+
 import json
 import os
 import re
@@ -56,7 +57,11 @@ def parse_ystb(path):
     inst = xor_decrypt(d[0x20:a1])
     aidx = xor_decrypt(d[a1:a2])
     lines = xor_decrypt(d[a3:end])
-    ln = [struct.unpack_from("<I", lines, i * 4)[0] for i in range(count)] if s4 >= count * 4 else [0] * count
+    ln = (
+        [struct.unpack_from("<I", lines, i * 4)[0] for i in range(count)]
+        if s4 >= count * 4
+        else [0] * count
+    )
     return count, inst, aidx, ln
 
 
@@ -94,12 +99,15 @@ def main():
             cmd_totals[cname] += 1
             for _, kname in kws:
                 kw_used_by_cmd[cname][kname] += 1
-            key = "+".join(kn for _, kn in sorted(kws, key=lambda x: x[0])) if kws else "(none)"
+            key = (
+                "+".join(kn for _, kn in sorted(kws, key=lambda x: x[0]))
+                if kws
+                else "(none)"
+            )
             kw_sets_by_cmd[cname][key] += 1
             if (cname, key) not in rep_site:
                 rep_site[(cname, key)] = f"{src_name} pc{pc}/L{ln[pc]}"
 
-    # Commands grouped by current Unicorn evidence status (updated as suites close).
     audit = {
         "scripts_scanned": len(scripts),
         "total_commands": sum(cmd_totals.values()),
@@ -109,7 +117,9 @@ def main():
     for cname, total in cmd_totals.most_common():
         sets = []
         for kset, cnt in kw_sets_by_cmd[cname].most_common():
-            sets.append({"kw_set": kset, "count": cnt, "sample": rep_site[(cname, kset)]})
+            sets.append(
+                {"kw_set": kset, "count": cnt, "sample": rep_site[(cname, kset)]}
+            )
         audit["commands"][cname] = {
             "count": total,
             "keywords_used": dict(kw_used_by_cmd[cname].most_common()),
@@ -121,19 +131,48 @@ def main():
     with dst.open("w") as f:
         json.dump(audit, f, indent=2)
 
-    # Print compact focus report for all non-trivial commands needing audit.
     focus = [
-        "VARACT", "VARINFO", "CGINFO", "FONT", "FONTINFO", "WINDOW", "WINDOWINFO",
-        "SOUND", "SOUNDINFO", "SOUNDEND", "FILEACT", "FILEINFO", "MATH", "MATH3D",
-        "TASK", "TASKINFO", "MOVIE", "MOVIEINFO", "YMV", "YMVINFO", "FPS", "MOUSE", "INPUT",
-        "SAVE", "LOAD", "SAVEEND", "SYSTEM", "DIALOG", "MENU", "MENUINFO",
+        "VARACT",
+        "VARINFO",
+        "CGINFO",
+        "FONT",
+        "FONTINFO",
+        "WINDOW",
+        "WINDOWINFO",
+        "SOUND",
+        "SOUNDINFO",
+        "SOUNDEND",
+        "FILEACT",
+        "FILEINFO",
+        "MATH",
+        "MATH3D",
+        "TASK",
+        "TASKINFO",
+        "MOVIE",
+        "MOVIEINFO",
+        "YMV",
+        "YMVINFO",
+        "FPS",
+        "MOUSE",
+        "INPUT",
+        "SAVE",
+        "LOAD",
+        "SAVEEND",
+        "SYSTEM",
+        "DIALOG",
+        "MENU",
+        "MENUINFO",
     ]
-    print(f"Scanned {len(scripts)} scripts, {sum(cmd_totals.values())} commands, {len(cmd_totals)} distinct commands")
+    print(
+        f"Scanned {len(scripts)} scripts, {sum(cmd_totals.values())} commands, {len(cmd_totals)} distinct commands"
+    )
     for c in focus:
         if c in audit["commands"]:
             entry = audit["commands"][c]
             kws = ", ".join(f"{k}:{v}" for k, v in entry["keywords_used"].items())
-            print(f"  {c:12s} ({entry['count']:4d}, {entry['distinct_kw_sets']:2d} sets): {kws}")
+            print(
+                f"  {c:12s} ({entry['count']:4d}, {entry['distinct_kw_sets']:2d} sets): {kws}"
+            )
     print(f"Wrote {dst}")
 
 

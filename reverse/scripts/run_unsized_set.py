@@ -11,10 +11,12 @@ Scene: root `:/W0` (4x4 set) with `BG` (opaque green, z 0), the set `G` (z 5) an
 2x2) inside `G`. `--game` runs the same scene on game/euphoriaHD.exe.
 Output `unsized_set_vectors{_game}.json` and `unsized_set_vectors_game_diff.json`.
 """
+
 import json
 import sys
 
 from common import EVIDENCE_ROOT
+
 GAME = "--game" in sys.argv
 if GAME:
     from uc_compositor_game import Compositor
@@ -24,11 +26,12 @@ from run_p0_cginfo import CGINFO, CgInfoProbe
 from run_p3_decoder_table import PUSH_I64, str_literal
 from run_screen_copy_timing import run_cgact
 from uc_cmd import CmdHarness, handler_for
+
 if GAME:
     import game_map
-LOOKUP = game_map.game_function(0x422B61) if GAME else 0x422B61  # the real layer lookup / creation
+LOOKUP = game_map.game_function(0x422B61) if GAME else 0x422B61
 SUFFIX = "_game" if GAME else ""
-RED, GREEN = (0, 0, 255, 255), (0, 255, 0, 255)  # BGRA
+RED, GREEN = (0, 0, 255, 255), (0, 255, 0, 255)
 
 
 def scene(set_w, set_h, child_x=0, child_y=0, set_e=1, set_a=256, with_dest=False):
@@ -45,12 +48,34 @@ def scene(set_w, set_h, child_x=0, child_y=0, set_e=1, set_a=256, with_dest=Fals
 
 
 def compose_case(**kw):
-    c = scene(kw.get("set_w", 0), kw.get("set_h", 0), kw.get("child_x", 0), kw.get("child_y", 0), kw.get("set_e", 1), kw.get("set_a", 256))
+    c = scene(
+        kw.get("set_w", 0),
+        kw.get("set_h", 0),
+        kw.get("child_x", 0),
+        kw.get("child_y", 0),
+        kw.get("set_e", 1),
+        kw.get("set_a", 256),
+    )
     px, events = c.compose(":/W0")
-    counts = {"red": sum(1 for p in px if tuple(p) == RED), "green": sum(1 for p in px if tuple(p) == GREEN)}
+    counts = {
+        "red": sum(1 for p in px if tuple(p) == RED),
+        "green": sum(1 for p in px if tuple(p) == GREEN),
+    }
     counts["other"] = 16 - counts["red"] - counts["green"]
-    return {"pixels": counts, "jobs": [{"job": e["job"], "parent": e["parent"], "child": e["child"], "dst_xy": e["dst_xy"], "wh": e["wh"]} for e in events],
-            "set_meta": {"w": c.img_meta("G")["w"], "h": c.img_meta("G")["h"]}}
+    return {
+        "pixels": counts,
+        "jobs": [
+            {
+                "job": e["job"],
+                "parent": e["parent"],
+                "child": e["child"],
+                "dst_xy": e["dst_xy"],
+                "wh": e["wh"],
+            }
+            for e in events
+        ],
+        "set_meta": {"w": c.img_meta("G")["w"], "h": c.img_meta("G")["h"]},
+    }
 
 
 def main():
@@ -71,31 +96,45 @@ def main():
     assert [j["child"] for j in out["sized_4x4"]["jobs"]] == ["A", "G"]
     assert out["sized_2x2_child_1_1"]["pixels"] == {"red": 1, "green": 12, "other": 3}
     assert [j["child"] for j in out["sized_2x2_child_1_1"]["jobs"]] == ["BG", "A", "G"]
-    assert out["sized_2x2_child_outside"]["pixels"] == {"red": 0, "green": 12, "other": 4}
+    assert out["sized_2x2_child_outside"]["pixels"] == {
+        "red": 0,
+        "green": 12,
+        "other": 4,
+    }
     assert [j["child"] for j in out["sized_2x2_child_outside"]["jobs"]] == ["BG", "G"]
 
-    # CGINFO[SX/SY]: the unsized set reports 0 / 0, a sized one its canvas
-    # CGINFO keywords: 0:ID 12:SX 13:SY; the root's name pointer must be NULL for the parent walk
     info = CgInfoProbe()
     info.add_node("W", None, 4, 4, is_group=True)
     info.e.p32(info.nodes["W"] + 0x14, 0)
     info.add_node("G", "W", 0, 0, is_group=True, z=5)
     info.add_node("S", "W", 2, 3, is_group=True, z=6)
     out["cginfo"] = {}
-    for name, layer, kind in (("unsized_sx", "G", 12), ("unsized_sy", "G", 13), ("sized_sx", "S", 12), ("sized_sy", "S", 13)):
+    for name, layer, kind in (
+        ("unsized_sx", "G", 12),
+        ("unsized_sy", "G", 13),
+        ("sized_sx", "S", 12),
+        ("sized_sy", "S", 13),
+    ):
         ret, stores = info.query([(0, layer.encode()), (kind, 1)])
         out["cginfo"][name] = {"ret": ret, "let": stores}
-    assert out["cginfo"]["unsized_sx"]["let"] == [0] and out["cginfo"]["unsized_sy"]["let"] == [0], out["cginfo"]
-    assert out["cginfo"]["sized_sx"]["let"] == [2] and out["cginfo"]["sized_sy"]["let"] == [3], out["cginfo"]
+    assert out["cginfo"]["unsized_sx"]["let"] == [0] and out["cginfo"]["unsized_sy"][
+        "let"
+    ] == [0], out["cginfo"]
+    assert out["cginfo"]["sized_sx"]["let"] == [2] and out["cginfo"]["sized_sy"][
+        "let"
+    ] == [3], out["cginfo"]
 
-    # COPY2 from the unsized set: what the target becomes
     c = scene(0, 0, with_dest=True)
     c.compose(":/W0")
     ret = run_cgact(c, [(0, b"G/"), (1, b"D"), (59, 1)])
     d = c.img_meta("D")
-    out["copy2_from_unsized"] = {"ret": ret, "d_w": d["w"], "d_h": d["h"], "d_pixels": c.pixels("D")[:1]}
-    # A child command whose parent set does not exist is rejected: nothing is created (so a set is
-    # always created explicitly, with or without SX/SY). Real layer lookup, no name stub.
+    out["copy2_from_unsized"] = {
+        "ret": ret,
+        "d_w": d["w"],
+        "d_h": d["h"],
+        "d_pixels": c.pixels("D")[:1],
+    }
+
     class RealLookup(CmdHarness):
         def _hook_code(self, u, a, size, ud):
             if a == LOOKUP:
@@ -106,16 +145,33 @@ def main():
     h = RealLookup()
     h.add_node(":/W0", None, 4, 4, is_group=True)
     h.mark_full_dirty(":/W0")
-    ret = h.run_handler(handler_for(0x42041C), 1, [(0, str_literal(b"G/A")), (29, str_literal(b""))], kw_types={0: 1, 29: 1})
-    out["child_of_missing_set"] = {"ret": ret, "errors": [e[1] for e in h.errors], "root_children": len(h.sibling_order(":/W0"))}
-    assert out["child_of_missing_set"]["ret"] == 0xFFFFFFFF and out["child_of_missing_set"]["root_children"] == 0, out["child_of_missing_set"]
+    ret = h.run_handler(
+        handler_for(0x42041C),
+        1,
+        [(0, str_literal(b"G/A")), (29, str_literal(b""))],
+        kw_types={0: 1, 29: 1},
+    )
+    out["child_of_missing_set"] = {
+        "ret": ret,
+        "errors": [e[1] for e in h.errors],
+        "root_children": len(h.sibling_order(":/W0")),
+    }
+    assert (
+        out["child_of_missing_set"]["ret"] == 0xFFFFFFFF
+        and out["child_of_missing_set"]["root_children"] == 0
+    ), out["child_of_missing_set"]
     dst = EVIDENCE_ROOT / f"unsized_set_vectors{SUFFIX}.json"
     with dst.open("w") as f:
         json.dump(out, f, indent=2)
     print(json.dumps(out, indent=2))
     if GAME:
         from uc_cmd import write_diff
-        write_diff("unsized_set_vectors", out, {"cginfo": CGINFO, "lookup": LOOKUP, "cg": handler_for(0x42041C)})
+
+        write_diff(
+            "unsized_set_vectors",
+            out,
+            {"cginfo": CGINFO, "lookup": LOOKUP, "cg": handler_for(0x42041C)},
+        )
     print(f"unsized set vectors passed -> {dst}")
 
 

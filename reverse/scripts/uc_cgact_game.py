@@ -8,6 +8,7 @@ absolute operands of matched functions instruction by instruction, so no game ad
 guess: function bodies match with only relocations wildcarded, and data addresses come from the
 same instruction index in both builds.
 """
+
 import json
 import struct
 from pathlib import Path
@@ -24,30 +25,77 @@ EVAL_TAGS_GAME = Path(__file__).with_name("eval_tags_game.json")
 GAME_EXE = REVERSE_ROOT.parent / "game" / "euphoriaHD.exe"
 
 G = dict(
-    # CRT
-    zerofill=0x403228, memset=0x401A88, fill32=0x4019A0, memcpy=0x401780,
-    malloc=0x46155C, free=0x4617BF,
-    # engine
-    init=0x4032F8, engine_init=0x454F2C, startup_loop=0x45ACF5, dirty=0x408670, pathnorm=0x40D00C,
-    loader=0x423650, release=0x43700C, cgact=0x426A20, decoder=0x420415, lookup=0x423145,
-    flush=0x426734, dispatcher=0x4299A1, rectpaint=0x42B528, size=0x430308, resize=0x436B21,
-    merge=0x4355A4, merge2=0x435B44, transition=0x435D1C, rotation=0x434544,
-    eval_int=0x41DD74, eval_int2=0x41DDA4, eval_flt=0x41DE24,
+    zerofill=0x403228,
+    memset=0x401A88,
+    fill32=0x4019A0,
+    memcpy=0x401780,
+    malloc=0x46155C,
+    free=0x4617BF,
+    init=0x4032F8,
+    engine_init=0x454F2C,
+    startup_loop=0x45ACF5,
+    dirty=0x408670,
+    pathnorm=0x40D00C,
+    loader=0x423650,
+    release=0x43700C,
+    cgact=0x426A20,
+    decoder=0x420415,
+    lookup=0x423145,
+    flush=0x426734,
+    dispatcher=0x4299A1,
+    rectpaint=0x42B528,
+    size=0x430308,
+    resize=0x436B21,
+    merge=0x4355A4,
+    merge2=0x435B44,
+    transition=0x435D1C,
+    rotation=0x434544,
+    eval_int=0x41DD74,
+    eval_int2=0x41DDA4,
+    eval_flt=0x41DE24,
     errors=(0x45EEF0, 0x45EF20, 0x45EF7C, 0x40CEE8),
-    # data
-    ctx=0x7E4474, pc=0x7E4488, cmd_names=0x7E4490, kw_names=0x7E4494, kw_types=0x7E4498,
-    kw_strs=0x7E449C, rec_types=0x7E4464, rec_strs=0x7E4454,
-    dispatch=0x7E45E4, streval=0x7E4620, evaltags=0x79AC00,
-    arg_types=0x662A40, arg_int=0x662020, arg_str=0x6628A0, result_i64=0x794F00,
-    lvalue_a=0x662340, lvalue_b=0x6624E0,
-    crt_fns=(0x5B4480, 0x5B4484, 0x5B4488, 0x5B448C), merge_fns=(0x5B44D0, 0x5B44D4, 0x5B44D8, 0x5B44DC),
+    ctx=0x7E4474,
+    pc=0x7E4488,
+    cmd_names=0x7E4490,
+    kw_names=0x7E4494,
+    kw_types=0x7E4498,
+    kw_strs=0x7E449C,
+    rec_types=0x7E4464,
+    rec_strs=0x7E4454,
+    dispatch=0x7E45E4,
+    streval=0x7E4620,
+    evaltags=0x79AC00,
+    arg_types=0x662A40,
+    arg_int=0x662020,
+    arg_str=0x6628A0,
+    result_i64=0x794F00,
+    lvalue_a=0x662340,
+    lvalue_b=0x6624E0,
+    crt_fns=(0x5B4480, 0x5B4484, 0x5B4488, 0x5B448C),
+    merge_fns=(0x5B44D0, 0x5B44D4, 0x5B44D8, 0x5B44DC),
     merge_kernels=(0x402668, 0x402598, 0x4024C8, 0x4023C4),
-    gate=0x5976F4, sw1=0x59704C, sw2=0x597050, cpu_sse=0x5B44EC, pavgb=0x5B44CC,
+    gate=0x5976F4,
+    sw1=0x59704C,
+    sw2=0x597050,
+    cpu_sse=0x5B44EC,
+    pavgb=0x5B44CC,
     misc_zero=(0x5977B8, 0x7E4A1C),
-    job=0x793204, ev_go=0x794C00, ev_ready=0x794D00, ev_done=0x794E00,
-    iat_setevent=0x570240, iat_wait=0x57023C,
+    job=0x793204,
+    ev_go=0x794C00,
+    ev_ready=0x794D00,
+    ev_done=0x794E00,
+    iat_setevent=0x570240,
+    iat_wait=0x57023C,
 )
-WORKERS = {0x0B: 0x41DAD0, 0x15: 0x41D7DC, 0x29: 0x41D4E0, 0x65: 0x41D3DC, 0x66: 0x41D290, 0x67: 0x41D18C, 0x68: 0x41D054}
+WORKERS = {
+    0x0B: 0x41DAD0,
+    0x15: 0x41D7DC,
+    0x29: 0x41D4E0,
+    0x65: 0x41D3DC,
+    0x66: 0x41D290,
+    0x67: 0x41D18C,
+    0x68: 0x41D054,
+}
 
 
 class GameEngine:
@@ -60,7 +108,9 @@ class GameEngine:
         for s in self.pe.sections:
             v = base + s.VirtualAddress
             span = max(s.Misc_VirtualSize, s.SizeOfRawData)
-            for p in range((v // 0x1000) * 0x1000, ((v + span) // 0x1000 + 1) * 0x1000, 0x1000):
+            for p in range(
+                (v // 0x1000) * 0x1000, ((v + span) // 0x1000 + 1) * 0x1000, 0x1000
+            ):
                 pages.add(p)
         runs = []
         for p in sorted(pages):
@@ -71,12 +121,17 @@ class GameEngine:
         for a, b in runs:
             self.uc.mem_map(a, b - a)
         for s in self.pe.sections:
-            self.uc.mem_write(base + s.VirtualAddress, image[s.PointerToRawData:s.PointerToRawData + s.SizeOfRawData])
+            self.uc.mem_write(
+                base + s.VirtualAddress,
+                image[s.PointerToRawData : s.PointerToRawData + s.SizeOfRawData],
+            )
         self.STACK = 0x1000000
         self.RET = 0xF000000
         self.uc.mem_map(self.STACK, 0x20000)
         self.uc.mem_map(self.RET, 0x1000)
-        for slot, fn in zip(G["crt_fns"], (G["zerofill"], G["memset"], G["fill32"], G["memcpy"])):
+        for slot, fn in zip(
+            G["crt_fns"], (G["zerofill"], G["memset"], G["fill32"], G["memcpy"])
+        ):
             self.p32(slot, fn)
         for slot, fn in zip(G["merge_fns"], G["merge_kernels"]):
             self.p32(slot, fn)
@@ -154,11 +209,13 @@ class GamePixels:
         self.coords = {}
         self.next_alloc = 0x14000000
         self.lookup_names = []
-        # Modern configuration (§7.8a): CPUID under Unicorn reports MMX/SSE/SSE2, both yscfg switches on.
         self.e.p32(G["sw1"], 1)
         self.e.p32(G["sw2"], 1)
         self.e.cdecl(G["init"], [])
-        assert self.u.mem_read(G["cpu_sse"], 1)[0] == 1 and self.r32(G["pavgb"]) == 0x4016D8
+        assert (
+            self.u.mem_read(G["cpu_sse"], 1)[0] == 1
+            and self.r32(G["pavgb"]) == 0x4016D8
+        )
         self.e.p32(G["gate"], 1)
         self.e.p32(G["ev_go"], 0x1111)
         self.e.p32(G["ev_ready"], 0x2222)
@@ -170,8 +227,14 @@ class GamePixels:
         self.set_event = set_event
         self.u.mem_write(self.ret_stub, b"\xc3")
         trampoline = (
-            b"\x90" + b"\x31\xc0" + b"\x50" + b"\xff\x15" + struct.pack("<I", self.worker_slot)
-            + b"\x83\xc4\x04" + b"\xb8\x01\x00\x00\x00" + b"\xc2\x04\x00"
+            b"\x90"
+            + b"\x31\xc0"
+            + b"\x50"
+            + b"\xff\x15"
+            + struct.pack("<I", self.worker_slot)
+            + b"\x83\xc4\x04"
+            + b"\xb8\x01\x00\x00\x00"
+            + b"\xc2\x04\x00"
         )
         self.u.mem_write(set_event, trampoline)
         self.u.mem_write(wait_obj, b"\x31\xc0\xc2\x08\x00")
@@ -210,7 +273,15 @@ class GamePixels:
         self.u.reg_write(UC_X86_REG_EAX, eax)
 
     def bad(self, u, t, a, sz, v, ud):
-        print("FAULT", t, hex(a), "eip", hex(u.reg_read(UC_X86_REG_EIP)), "trace", list(self.trace))
+        print(
+            "FAULT",
+            t,
+            hex(a),
+            "eip",
+            hex(u.reg_read(UC_X86_REG_EIP)),
+            "trace",
+            list(self.trace),
+        )
         return False
 
     def _worker_hook(self, u, a, size, ud):
@@ -256,19 +327,36 @@ class GamePixels:
             self.calls.append(("malloc", n, p))
             self.ret(p)
         elif a == G["dirty"]:
-            # E/A flush boundary (0x408320): the group CGACT path flushes pending E/A per layer.
             e = u.reg_read(UC_X86_REG_EAX)
-            self.flush_order.append(next((n for n, p in self.LAYERS.items() if p == e), hex(e)))
+            self.flush_order.append(
+                next((n for n, p in self.LAYERS.items() if p == e), hex(e))
+            )
             self.ret(0)
         elif a == G["free"]:
             self.ret()
-        elif a in (G["dispatcher"], G["size"], G["rectpaint"], G["merge"], G["merge2"], G["resize"]):
+        elif a in (
+            G["dispatcher"],
+            G["size"],
+            G["rectpaint"],
+            G["merge"],
+            G["merge2"],
+            G["resize"],
+        ):
             img = self.r32(self.LAYERS["A"] + 0x34)
             current = self.r32(img + self.BUF)
-            item = (hex(a), u.reg_read(UC_X86_REG_EAX), u.reg_read(UC_X86_REG_EDX), u.reg_read(UC_X86_REG_ECX), current)
+            item = (
+                hex(a),
+                u.reg_read(UC_X86_REG_EAX),
+                u.reg_read(UC_X86_REG_EDX),
+                u.reg_read(UC_X86_REG_ECX),
+                current,
+            )
             self.calls.append(item)
             self.op_trace.append(item)
-        elif a == G["pathnorm"] and bytes(u.mem_read(u.reg_read(UC_X86_REG_EDX), 2)) == b"A/":
+        elif (
+            a == G["pathnorm"]
+            and bytes(u.mem_read(u.reg_read(UC_X86_REG_EDX), 2)) == b"A/"
+        ):
             u.mem_write(u.reg_read(UC_X86_REG_EAX), b"A\0")
             self.ret(1)
         elif a == G["loader"]:
@@ -288,9 +376,6 @@ class GamePixels:
             u.mem_write(img + 0x50, struct.pack("<Q", rc & 0xFFFFFFFFFFFFFFFF))
             self.ret(0)
 
-    # Game image struct: w/h/alpha/flag/E live 8 bytes further than in the SDK (+0x78/+0x7c/+0x80/
-    # +0x86/+0x89 instead of +0x70/+0x74/+0x78/+0x7e/+0x81); the buffer pointer stays at +0x90
-    # (paired field accesses of the dispatcher, CGACT entry, MERGE and SIZE handlers).
     W, H, ALPHA, FLAG, E, BUF = 0x78, 0x7C, 0x80, 0x86, 0x89, 0x90
 
     def setup_layer(self, name, w, h, pixels, alpha=256):
@@ -325,7 +410,10 @@ class GamePixels:
             recs += struct.pack("<BBHII", kw, 0, typ, len(raw), off)
         self.u.mem_write(self.DATA + 0x100, b"\0" * 0x100)
         for kw, v in args:
-            self.u.mem_write(self.DATA + 0x100 + kw, bytes([1 if isinstance(v, bytes) else (2 if kw in (5, 6) else 0)]))
+            self.u.mem_write(
+                self.DATA + 0x100 + kw,
+                bytes([1 if isinstance(v, bytes) else (2 if kw in (5, 6) else 0)]),
+            )
         self.u.mem_write(self.DATA + 0x1000, bytes(expr))
         self.u.mem_write(self.DATA + 0x2000, bytes(recs))
         self.e.p32(self.CTX + 0x8018, self.DATA + 0x3000)
@@ -352,14 +440,24 @@ class GamePixels:
         w = self.r32(img + self.W)
         h = self.r32(img + self.H)
         p = self.r32(img + self.BUF)
-        return {"w": w, "h": h, "ptr": hex(p), "pixels": [tuple(self.u.mem_read(p + i * 4, 4)) for i in range(w * h)], "flag7e": self.u.mem_read(img + self.FLAG, 1)[0]}
+        return {
+            "w": w,
+            "h": h,
+            "ptr": hex(p),
+            "pixels": [tuple(self.u.mem_read(p + i * 4, 4)) for i in range(w * h)],
+            "flag7e": self.u.mem_read(img + self.FLAG, 1)[0],
+        }
 
-    # E/A lifecycle fields (SDK 0x78 live_a, 0x7a T, 0x7c TA, 0x81 live_e, 0x82 pending_e,
-    # 0x83 pending_e_flag, 0x84 pending_a, 0x86 pending_a_flag) move +8 like the other image
-    # fields; every pair is confirmed against the generator's pairs of the flush worker (0x426c74)
-    # and the CG handler (0x42041c) at import. The 1-argument flush entry is the byte-identical
-    # stub in front of the mapped flush worker (0x426c70 -> 0x426730).
-    LIVE_A, T, TA, LIVE_E, PEND_E, PEND_E_FLAG, PEND_A, PEND_A_FLAG = (0x80, 0x82, 0x84, 0x89, 0x8A, 0x8B, 0x8C, 0x8E)
+    LIVE_A, T, TA, LIVE_E, PEND_E, PEND_E_FLAG, PEND_A, PEND_A_FLAG = (
+        0x80,
+        0x82,
+        0x84,
+        0x89,
+        0x8A,
+        0x8B,
+        0x8C,
+        0x8E,
+    )
     FLUSH_ENTRY = None
 
     def ea(self, name):
@@ -367,8 +465,12 @@ class GamePixels:
         u8 = lambda o: self.u.mem_read(img + o, 1)[0]
         u16 = lambda o: struct.unpack("<H", self.u.mem_read(img + o, 2))[0]
         return {
-            "live_e": u8(self.LIVE_E), "pending_e": u8(self.PEND_E), "pending_e_flag": u8(self.PEND_E_FLAG),
-            "live_a": u16(self.LIVE_A), "pending_a": u16(self.PEND_A), "pending_a_flag": u8(self.PEND_A_FLAG),
+            "live_e": u8(self.LIVE_E),
+            "pending_e": u8(self.PEND_E),
+            "pending_e_flag": u8(self.PEND_E_FLAG),
+            "live_a": u16(self.LIVE_A),
+            "pending_a": u16(self.PEND_A),
+            "pending_a_flag": u8(self.PEND_A_FLAG),
         }
 
     def set_ea(self, name, e=1, a=256, pe=0, pa=0, pef=0, paf=0):
@@ -390,7 +492,11 @@ class GamePixels:
             off = len(expr)
             if len(a) > 3 and a[3] is not None:
                 typ = a[3]
-                raw = v if isinstance(v, bytes) else b"\x4c\x08\x00" + struct.pack("<q", v)
+                raw = (
+                    v
+                    if isinstance(v, bytes)
+                    else b"\x4c\x08\x00" + struct.pack("<q", v)
+                )
             elif isinstance(v, bytes):
                 typ, raw = 1, v + b"\0"
             else:
@@ -399,7 +505,9 @@ class GamePixels:
             recs += struct.pack("<BBHII", kw, op, typ, len(raw), off)
         self.u.mem_write(self.DATA + 0x100, b"\0" * 0x100)
         for a in args:
-            self.u.mem_write(self.DATA + 0x100 + a[0], bytes([1 if isinstance(a[1], bytes) else 0]))
+            self.u.mem_write(
+                self.DATA + 0x100 + a[0], bytes([1 if isinstance(a[1], bytes) else 0])
+            )
         self.e.p32(self.DATA + 0x500 + cmd * 4, self.DATA + 0x100)
         self.e.p32(self.DATA + 0x600 + cmd * 4, self.DATA + 0x200)
         self.u.mem_write(self.DATA + 0x1000, bytes(expr))
@@ -428,7 +536,8 @@ class GamePixels:
 class GameCGAct(GamePixels):
     """The plain `uc_cgact.CGAct` configuration on the game build: worker gate off, both yscfg
     switches off and the CPU feature flags cleared (what the SDK harness starts from), so the
-    suites written against `CGAct` compare like with like (the worker path is `GamePixels`)."""
+    suites written against `CGAct` compare like with like (the worker path is `GamePixels`).
+    """
 
     def __init__(self):
         super().__init__()
@@ -444,14 +553,29 @@ def _confirm_ea_pairs():
     from map_sdk_to_game import GAME_EXE, Image
     from common import SDK_EXE
 
-    for sdk, game in zip((0x78, 0x7A, 0x7C, 0x81, 0x82, 0x83, 0x84, 0x86, 0x90),
-                         (GamePixels.LIVE_A, GamePixels.T, GamePixels.TA, GamePixels.LIVE_E, GamePixels.PEND_E,
-                          GamePixels.PEND_E_FLAG, GamePixels.PEND_A, GamePixels.PEND_A_FLAG, GamePixels.BUF)):
-        assert game_map.paired(0x426C74, sdk, game) or game_map.paired(0x42041c, sdk, game), (hex(sdk), hex(game))
+    for sdk, game in zip(
+        (0x78, 0x7A, 0x7C, 0x81, 0x82, 0x83, 0x84, 0x86, 0x90),
+        (
+            GamePixels.LIVE_A,
+            GamePixels.T,
+            GamePixels.TA,
+            GamePixels.LIVE_E,
+            GamePixels.PEND_E,
+            GamePixels.PEND_E_FLAG,
+            GamePixels.PEND_A,
+            GamePixels.PEND_A_FLAG,
+            GamePixels.BUF,
+        ),
+    ):
+        assert game_map.paired(0x426C74, sdk, game) or game_map.paired(
+            0x42041C, sdk, game
+        ), (hex(sdk), hex(game))
     body = game_map.game_function(0x426C74)
     GamePixels.FLUSH_ENTRY = body - 4
     sdk_img, game_img = Image(SDK_EXE), Image(GAME_EXE)
-    assert sdk_img.bytes(0x426C70, 4) == game_img.bytes(GamePixels.FLUSH_ENTRY, 4), "flush entry stub"
+    assert sdk_img.bytes(0x426C70, 4) == game_img.bytes(
+        GamePixels.FLUSH_ENTRY, 4
+    ), "flush entry stub"
 
 
 _confirm_ea_pairs()

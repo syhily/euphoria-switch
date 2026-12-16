@@ -1,0 +1,283 @@
+#!/usr/bin/env python3
+"""The phase-IV replay oracle (RE-GOAL.md phase IV): the real engine code keeps the whole layer tree.
+
+`Oracle` is a `CmdHarness` whose layer lookup / creation (`0x422b61`), insertion (`0x457c44`), CG /
+CGACT / CGEND handlers and E/A flush all run for real over the super-root node the compositor
+harness installs; the host only provides what the engine would take from the OS: decoded pixels
+for `FILE=` (the corpus PNGs through Pillow, BGRA, transparency flag from the PNG colour type),
+the clock (`timeGetTime`), allocation and the error dialogs (recorded).
+
+Every command of a `EUPHORIA_COMMAND_TRACE` stream is replayed with literal argument packets
+(`0x4c` integer pushes, `0x4d` string literals) and the keyword types from the real `ysc.ybn`;
+`layers()` returns the tree in the shape of the port's `gfx_snapshot` lines so the two can be
+compared frame by frame.
+"""
+
+import json
+import struct
+import sys
+from pathlib import Path
+
+from unicorn import UC_HOOK_CODE
+
+from common import WORK_ROOT
+from uc_cmd import GAME, CmdHarness, handler_for
+import run_p3_decoder_table as dec
+
+if GAME:
+    import game_map
+    from uc_cgact_game import G
+
+    TIME_IAT = game_map.iat_slot(0x56D3DC)
+else:
+    TIME_IAT = 0x56D3DC
+
+if GAME:
+    from uc_compositor_game import X, Y, W, H, ALPHA, FLAG, MODE, E, BUF
+
+    PEND_E, PEND_E_FLAG, PEND_A, PEND_A_FLAG, MASK, FNAME = (
+        0x8A,
+        0x8B,
+        0x8C,
+        0x8E,
+        0x4C,
+        0x200,
+    )
+else:
+    X, Y, W, H, ALPHA, FLAG, MODE, E, BUF = (
+        0x60,
+        0x68,
+        0x70,
+        0x74,
+        0x78,
+        0x7E,
+        0x7F,
+        0x81,
+        0x90,
+    )
+    PEND_E, PEND_E_FLAG, PEND_A, PEND_A_FLAG, MASK, FNAME = (
+        0x82,
+        0x83,
+        0x84,
+        0x86,
+        0x4C,
+        0x1F8,
+    )
+GROUP = 0x30
+NODE_CHILD, NODE_LAST, NODE_PREV, NODE_NEXT, NODE_PARENT, NODE_NAME, NODE_Z = (
+    0x0,
+    0x4,
+    0x8,
+    0xC,
+    0x10,
+    0x14,
+    0x28,
+)
+TIME_STUB = 0x0F000300
+
+HANDLERS = {}
+
+
+def _install_handlers():
+    """`{command name: (command type, handler address)}` from the handler table and the real
+    `ysc.ybn`: entry / decoder type n is the file's 0-based index n (CDDA 0, CG 1, CGACT 2).
+    """
+    global HANDLERS
+    import game_map
+
+    rows, _ = game_map.handler_slots()
+    _, commands = dec.parse_ysc(WORK_ROOT / "gamefull" / "ysbin" / "ysc.ybn")
+    HANDLERS = {}
+    for cmd, sdk_fn, game_fn in rows:
+        if cmd < len(commands) and commands[cmd][0]:
+            HANDLERS[commands[cmd][0]] = (cmd, game_fn if GAME else sdk_fn)
+
+
+class Oracle(CmdHarness):
+    def __init__(self, assets=None, viewport=(1024, 768)):
+        super().__init__()
+        self.assets = (
+            assets
+            if assets is not None
+            else {
+                **_index_assets(WORK_ROOT / "gamefull" / "cg" / "cg"),
+                **_index_assets(WORK_ROOT / "gamefull" / "cgsys" / "cgsys"),
+            }
+        )
+        self.u.mem_write(TIME_STUB, b"\x31\xc0\xc3")
+        self.e.p32(TIME_IAT, TIME_STUB)
+        self.file_loader = self.load_asset
+        self.engine_errors = []
+        self.keyword_flags = keyword_flags()
+        self.missing_assets = []
+        self.loader_names = []
+        self.real_empty_file = True
+        self.u.mem_map(0x14400000, 0x20000000)
+        self.add_node(":/W0", None, viewport[0], viewport[1], is_group=True)
+        self.mark_full_dirty(":/W0")
+        self.root = self.nodes[":/W0"]
+
+    def _hook_code(self, u, a, size, ud):
+        if a == (game_map.game_function(0x422B61) if GAME else 0x422B61):
+            self.trace.append(hex(a))
+            return
+        if a == (game_map.game_function(0x42306C) if GAME else 0x42306C):
+            from unicorn.x86_const import UC_X86_REG_EDX
+
+            name = self.cstr(u.reg_read(UC_X86_REG_EDX))
+            self.loader_names.append(name)
+            if name == "" and self.real_empty_file:
+                return
+        super()._hook_code(u, a, size, ud)
+
+    def load_asset(self, fname):
+        """(w, h, BGRA pixels, flag7e) for a `FILE=` name; the corpus PNGs decoded by Pillow."""
+        from PIL import Image
+
+        key = fname.replace("\\", "/").lower()
+        path = self.assets.get(key) or self.assets.get(key + ".png")
+        if path is None:
+            if fname:
+                self.missing_assets.append(fname)
+            return 1, 1, [(128, 128, 128, 0)], 0
+        img = Image.open(path)
+        flag7e = (
+            1 if img.mode in ("RGBA", "LA", "PA") or "transparency" in img.info else 0
+        )
+        img = img.convert("RGBA")
+        w, h = img.size
+        rgba = img.tobytes()
+        bgra = bytearray(rgba)
+        bgra[0::4], bgra[2::4] = rgba[2::4], rgba[0::4]
+        pixels = [tuple(bgra[i : i + 4]) for i in range(0, len(bgra), 4)]
+        return w, h, pixels, flag7e
+
+    LAYER_COMMANDS = ("CG", "CGACT", "CGEND")
+
+    def run(self, name, args):
+        """Replay one graphics command: `args` = [(slot, int | str | float [, compound op])] in
+        trace order (the compound op byte of a relative `+=` / `-=` keyword travels in the record).
+        Commands without an effect on the layer table (FONT, FONTINFO, CGINFO queries) return
+        `skipped`; the oracle does not host the font slots or the LET store they write.
+        """
+        if name not in self.LAYER_COMMANDS:
+            return "skipped", [name]
+        cmd_id, handler = HANDLERS[name]
+        flags = self.keyword_flags.get(name, {})
+        recs, types = [], {}
+        for arg in args:
+            slot, value = arg[0], arg[1]
+            op = arg[2] if len(arg) > 2 else 0
+            flag = flags.get(slot, 0)
+            if isinstance(value, str):
+                recs.append(
+                    (slot, dec.str_literal(value.encode("cp932", "replace")), op, 1)
+                )
+                types[slot] = 1
+            else:
+                if isinstance(value, float):
+                    value = int(value)
+                vtype = 1 if flag == 2 else 0
+                recs.append(
+                    (slot, dec.PUSH_I64 + struct.pack("<q", int(value)), op, vtype)
+                )
+                if flag == 2:
+                    types[slot] = 2
+        try:
+            ret = self.run_handler(handler, cmd_id, recs, kw_types=types)
+        except Exception as e:
+            return None, [f"fault:{type(e).__name__}"]
+        return ret, [e[1] for e in self.errors]
+
+    def flush(self):
+        """The frame-start E/A flush of the whole tree (the frame loop's 0x426c74 on the root set)."""
+        self.e.cdecl(
+            game_map.game_function(0x426C70) if GAME else 0x426C70, [self.root]
+        )
+
+    def layers(self):
+        """`{path: [kind, z, alpha, pending_alpha, visible, pending_visible, blend, x, y, w, h, texture, alpha_aware, mask]}`."""
+        out = {}
+
+        def walk(node, prefix):
+            while node:
+                name_ptr = self.r32(node + NODE_NAME)
+                name = self.cstr(name_ptr) if name_ptr else ""
+                path = f"{prefix}/{name}" if name else prefix
+                img = self.r32(node + 0x34)
+                group = self.u.mem_read(node + GROUP, 1)[0]
+                if img:
+                    buf = self.r32(img + BUF)
+                    fname_ptr = self.r32(img + FNAME)
+                    fname = self.cstr(fname_ptr) if fname_ptr else ""
+                    if group:
+                        texture = "none"
+                    elif fname == "" and buf:
+                        texture = (
+                            "black"
+                            if (self.i32(img + W), self.i32(img + H)) == (1, 1)
+                            else f"canvas:{self.i32(img + W)}x{self.i32(img + H)}"
+                        )
+                    else:
+                        texture = f"asset:{fname}"
+                    mask_ptr = self.r32(img + MASK)
+                    out[path] = [
+                        "group" if group else "image",
+                        self.i64(node + NODE_Z),
+                        struct.unpack("<h", self.u.mem_read(img + ALPHA, 2))[0],
+                        struct.unpack("<h", self.u.mem_read(img + PEND_A, 2))[0],
+                        self.u.mem_read(img + E, 1)[0],
+                        self.u.mem_read(img + PEND_E, 1)[0],
+                        self.u.mem_read(img + MODE, 1)[0],
+                        self.i64(img + X),
+                        self.i64(img + Y),
+                        self.i32(img + W),
+                        self.i32(img + H),
+                        texture,
+                        self.u.mem_read(img + FLAG, 1)[0],
+                        self.cstr(mask_ptr) if mask_ptr else None,
+                    ]
+                if group:
+                    walk(self.r32(node + NODE_CHILD), path)
+                node = self.r32(node + NODE_NEXT)
+
+        root_img = self.r32(self.root + 0x34)
+        out[":/W0"] = [
+            "group",
+            self.i64(self.root + NODE_Z),
+            256,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            self.i32(root_img + W),
+            self.i32(root_img + H),
+            "none",
+            0,
+            None,
+        ]
+        walk(self.r32(self.root + NODE_CHILD), ":/W0")
+        return out
+
+
+_install_handlers()
+
+
+def _index_assets(root):
+    index = {}
+    for p in Path(root).rglob("*.png"):
+        rel = p.relative_to(root).as_posix().lower()
+        index[rel[:-4]] = p
+        index[rel] = p
+    return index
+
+
+def keyword_flags():
+    """`{command name: {slot: flag}}` from the real `ysc.ybn`."""
+    _, commands = dec.parse_ysc(WORK_ROOT / "gamefull" / "ysbin" / "ysc.ybn")
+    return {
+        name: {i: flag for i, (_, flag, _) in enumerate(args)}
+        for name, args in commands
+    }

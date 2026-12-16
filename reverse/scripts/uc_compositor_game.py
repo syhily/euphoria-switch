@@ -10,6 +10,7 @@ dispatcher, CGACT entry, MERGE and SIZE handlers): x/y +0x68/+0x70, w/h +0x78/+0
 T +0x82, TA +0x84, flag7e +0x86, mode +0x87, E +0x89; the buffer pointer stays at +0x90 and the
 mask name at +0x4c. The worker job block moved from 0x791464 to 0x793204 with every field paired.
 """
+
 import json
 import struct
 from collections import deque
@@ -20,24 +21,43 @@ from unicorn.x86_const import *
 
 from uc_cgact_game import GAME_EXE, G, WORKERS, EVAL_TAGS_GAME, GameEngine
 
-# Worker job block (SDK 0x791464.. -> game 0x793204.., every field paired by the generators).
 JOB = dict(
-    job=0x793204, w=0x793240, h=0x793224, src_x=0x793244, src_y=0x793248,
-    dst_x=0x79324C, dst_y=0x793250, parent=0x793258, child=0x79325C, mask=0x793260,
+    job=0x793204,
+    w=0x793240,
+    h=0x793224,
+    src_x=0x793244,
+    src_y=0x793248,
+    dst_x=0x79324C,
+    dst_y=0x793250,
+    parent=0x793258,
+    child=0x79325C,
+    mask=0x793260,
 )
-COMPOSE = 0x421EC0        # 3-argument entry of 0x421ecd (twin of 0x421904)
-FLUSH_EA = 0x426730       # 1-argument entry of 0x426734 (twin of 0x426c70)
-INSERT_Z = 0x459DF4       # twin of 0x457c44
-REINSERT_Z = 0x429954     # twin of 0x429ecc
-CG_HANDLER = 0x420900     # twin of 0x42041c
-BLEND_INIT = 0x454F2C     # twin of 0x453650
-STARTUP_LOOP = 0x45ACF5   # twin of 0x458cd5
-REALLOC = 0x4618A8        # twin of 0x45f4c8
-ROOT_SLOT = 0x7E4454    # twin of 0x7e04a4: the address the handlers read the root node from
+COMPOSE = 0x421EC0
+FLUSH_EA = 0x426730
+INSERT_Z = 0x459DF4
+REINSERT_Z = 0x429954
+CG_HANDLER = 0x420900
+BLEND_INIT = 0x454F2C
+STARTUP_LOOP = 0x45ACF5
+REALLOC = 0x4618A8
+ROOT_SLOT = 0x7E4454
 
-# Game image struct field offsets.
 X, Y, W, H, ALPHA, T, TA, FLAG, MODE, E, BUF, MASK, FNAME, REF = (
-    0x68, 0x70, 0x78, 0x7C, 0x80, 0x82, 0x84, 0x86, 0x87, 0x89, 0x90, 0x4C, 0x200, 0x50,
+    0x68,
+    0x70,
+    0x78,
+    0x7C,
+    0x80,
+    0x82,
+    0x84,
+    0x86,
+    0x87,
+    0x89,
+    0x90,
+    0x4C,
+    0x200,
+    0x50,
 )
 
 SET_EVENT_STUB = 0x0F000200
@@ -67,7 +87,6 @@ class Compositor:
         self.trace = deque(maxlen=32)
         self.file_loader = None
 
-        # CPU feature / blend tables via the real startup routines.
         self.u.mem_write(G["sw1"], bytes([1 if cpu_level >= 2 else 0]))
         self.u.mem_write(G["sw2"], bytes([1 if cpu_level >= 3 else 0]))
         self.e.cdecl(G["init"], [])
@@ -76,7 +95,6 @@ class Compositor:
         self.e.p32(esp, self.e.RET)
         self.e.run(STARTUP_LOOP, esp)
 
-        # Single worker thread so the compositor populates worker slot 0 and signals SetEvent.
         self.e.p32(G["gate"], 1)
         self.e.p32(G["ev_go"], 0x1111)
         self.e.p32(G["ev_ready"], 0x2222)
@@ -85,7 +103,8 @@ class Compositor:
             b"\x90"
             + b"\x51\x52"
             + b"\x31\xc0"
-            + b"\xff\x15" + struct.pack("<I", WORKER_SLOT)
+            + b"\xff\x15"
+            + struct.pack("<I", WORKER_SLOT)
             + b"\x5a\x59"
             + b"\xb8\x01\x00\x00\x00"
             + b"\xc2\x04\x00"
@@ -95,7 +114,6 @@ class Compositor:
         self.e.p32(G["iat_setevent"], SET_EVENT_STUB)
         self.e.p32(G["iat_wait"], WAIT_OBJ_STUB)
 
-        # Script/CG command runtime plumbing (shared with uc_cgact_game.GamePixels).
         self.e.p32(G["ctx"], self.CTX)
         for i in range(10):
             self.e.p32(G["dispatch"] + i * 4, G["eval_int"])
@@ -106,7 +124,7 @@ class Compositor:
         self.e.p32(G["kw_types"], self.DATA + 0x500)
         self.e.p32(G["kw_strs"], self.DATA + 0x600)
         self.e.p32(G["rec_types"], self.DATA + 0x300)
-        self.e.p32(ROOT_SLOT, self.DATA + 0x700)
+        self.e.p32(ROOT_SLOT, 0)
         self.u.mem_write(self.DATA + 0x100, b"\x00" * 0x200)
 
         self.u.hook_add(UC_HOOK_CODE, self._hook_code)
@@ -127,7 +145,9 @@ class Compositor:
     def cstr(self, a):
         if a == 0:
             return ""
-        return bytes(self.u.mem_read(a, 256)).split(b"\x00")[0].decode("ascii", "replace")
+        return (
+            bytes(self.u.mem_read(a, 256)).split(b"\x00")[0].decode("ascii", "replace")
+        )
 
     def alloc(self, n, fill=0x00):
         p = self.next_alloc
@@ -144,7 +164,15 @@ class Compositor:
         self.u.reg_write(UC_X86_REG_EAX, eax)
 
     def _hook_unmapped(self, u, access, addr, size, val, ud):
-        print("UNMAPPED", access, hex(addr), "eip", hex(u.reg_read(UC_X86_REG_EIP)), "trace", list(self.trace))
+        print(
+            "UNMAPPED",
+            access,
+            hex(addr),
+            "eip",
+            hex(u.reg_read(UC_X86_REG_EIP)),
+            "trace",
+            list(self.trace),
+        )
         return False
 
     def _hook_code(self, u, a, size, ud):
@@ -157,18 +185,22 @@ class Compositor:
             parent_img = self.r32(JOB["parent"])
             child_img = self.r32(JOB["child"])
             mask_img = self.r32(JOB["mask"]) if job in (0x66, 0x68) else 0
-            self.events.append({
-                "job": hex(job),
-                "parent": self.img_names.get(parent_img, hex(parent_img)),
-                "child": self.img_names.get(child_img, hex(child_img)),
-                "mask": self.img_names.get(mask_img, None) if mask_img else None,
-                "src_xy": [self.i32(JOB["src_x"]), self.i32(JOB["src_y"])],
-                "dst_xy": [self.i32(JOB["dst_x"]), self.i32(JOB["dst_y"])],
-                "wh": [self.i32(JOB["w"]), self.i32(JOB["h"])],
-                "mode": self.u.mem_read(child_img + MODE, 1)[0],
-                "alpha": struct.unpack("<h", self.u.mem_read(child_img + ALPHA, 2))[0],
-                "flag7e": self.u.mem_read(child_img + FLAG, 1)[0],
-            })
+            self.events.append(
+                {
+                    "job": hex(job),
+                    "parent": self.img_names.get(parent_img, hex(parent_img)),
+                    "child": self.img_names.get(child_img, hex(child_img)),
+                    "mask": self.img_names.get(mask_img, None) if mask_img else None,
+                    "src_xy": [self.i32(JOB["src_x"]), self.i32(JOB["src_y"])],
+                    "dst_xy": [self.i32(JOB["dst_x"]), self.i32(JOB["dst_y"])],
+                    "wh": [self.i32(JOB["w"]), self.i32(JOB["h"])],
+                    "mode": self.u.mem_read(child_img + MODE, 1)[0],
+                    "alpha": struct.unpack("<h", self.u.mem_read(child_img + ALPHA, 2))[
+                        0
+                    ],
+                    "flag7e": self.u.mem_read(child_img + FLAG, 1)[0],
+                }
+            )
             return
         if a == 0x0F000100:
             esp = u.reg_read(UC_X86_REG_ESP)
@@ -230,8 +262,26 @@ class Compositor:
         self.u.reg_write(UC_X86_REG_ECX, ecx)
         self.e.run(addr, esp)
 
-    def add_node(self, name, parent_name, w, h, *, z=0, x=0, y=0, e=1, alpha=256, mode=0,
-                 is_group=False, flag7e=0, pixels=None, mask_name="", ta=256, t_param=256):
+    def add_node(
+        self,
+        name,
+        parent_name,
+        w,
+        h,
+        *,
+        z=0,
+        x=0,
+        y=0,
+        e=1,
+        alpha=256,
+        mode=0,
+        is_group=False,
+        flag7e=0,
+        pixels=None,
+        mask_name="",
+        ta=256,
+        t_param=256,
+    ):
         node = self.next_node
         self.next_node += 0x1000
         img = self.alloc(0x600, fill=0)
@@ -274,7 +324,7 @@ class Compositor:
             self.call_reg(INSERT_Z, eax=parent, edx=node, stack_args=(0, 0, z_lo, z_hi))
         else:
             self.p64(node + 0x28, z)
-            self.e.p32(self.DATA + 0x700, node)
+            self.e.p32(ROOT_SLOT, node)
         return node, img
 
     def mark_full_dirty(self, name):
@@ -310,7 +360,11 @@ class Compositor:
 
     def change_z(self, name, new_z):
         node = self.nodes[name]
-        self.call_reg(REINSERT_Z, eax=node, stack_args=(0, new_z & 0xFFFFFFFF, (new_z >> 32) & 0xFFFFFFFF))
+        self.call_reg(
+            REINSERT_Z,
+            eax=node,
+            stack_args=(0, new_z & 0xFFFFFFFF, (new_z >> 32) & 0xFFFFFFFF),
+        )
 
     def sibling_order(self, parent_name):
         p = self.nodes[parent_name]
@@ -348,7 +402,9 @@ class Compositor:
             recs += struct.pack("<BBHII", kw, op, typ, len(raw), off)
         self.u.mem_write(self.DATA + 0x100, b"\x00" * 0x100)
         for a in args:
-            self.u.mem_write(self.DATA + 0x100 + a[0], bytes([1 if isinstance(a[1], bytes) else 0]))
+            self.u.mem_write(
+                self.DATA + 0x100 + a[0], bytes([1 if isinstance(a[1], bytes) else 0])
+            )
         self.e.p32(self.DATA + 0x500 + 1 * 4, self.DATA + 0x100)
         self.e.p32(self.DATA + 0x600 + 1 * 4, self.DATA + 0x200)
         self.u.mem_write(self.DATA + 0x1000, bytes(expr))
@@ -392,7 +448,9 @@ if __name__ == "__main__":
     c = Compositor()
     c.add_node("W", None, 4, 4, is_group=True)
     c.add_node("A", "W", 4, 4, z=10, pixels=[[10, 20, 30, 255]] * 16)
-    c.add_node("B", "W", 2, 2, z=20, x=1, y=1, pixels=[[200, 100, 50, 128]] * 4, flag7e=1)
+    c.add_node(
+        "B", "W", 2, 2, z=20, x=1, y=1, pixels=[[200, 100, 50, 128]] * 4, flag7e=1
+    )
     c.mark_full_dirty("W")
     px, ev = c.compose("W")
     print("order:", c.sibling_order("W"))

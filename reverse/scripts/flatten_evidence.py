@@ -4,6 +4,7 @@ read them without a JSON parser (RE-GOAL.md phase Ⅰ). `path` is the dotted rou
 `value` the compact JSON of the scalar or list (lists parse with the small `ints`/`floats` helpers
 in the Rust test modules). Run after the suites; SHA256SUMS covers the output.
 """
+
 import json
 
 from common import EVIDENCE_ROOT
@@ -28,7 +29,10 @@ def main():
         if path.name in SKIP:
             continue
         obj = json.loads(path.read_text())
-        rows = [(p, json.dumps(v, separators=(",", ":"), ensure_ascii=False)) for p, v in leaves(obj)]
+        rows = [
+            (p, json.dumps(v, separators=(",", ":"), ensure_ascii=False))
+            for p, v in leaves(obj)
+        ]
         dst = path.with_name(path.stem + ".flat.tsv")
         dst.write_text("".join(f"{p}\t{v}\n" for p, v in rows), encoding="utf-8")
         written += 1

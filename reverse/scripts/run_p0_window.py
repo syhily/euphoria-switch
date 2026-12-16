@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """P0 Unicorn vectors for WINDOW (0x44e4f0, cmd 0x57) and WINDOWINFO (0x450130, cmd 0x59)."""
+
 import json
 import struct
 import sys
@@ -11,31 +12,47 @@ if GAME:
     import game_map
 
     WINDOW, WINDOWINFO = handler_for(0x44E4F0), handler_for(0x450130)
-    # The handler's own operand pairs (its 2014 body has extra instructions, so the shape
-    # matcher cannot pair it; `operand_pairs` anchors on the call sites, which pair in order).
     _op = game_map.operand_pairs(0x44E4F0, WINDOW, 0x1000)
     _one = lambda d: next(iter(_op[d])) if len(_op.get(d, ())) == 1 else None
     SCREEN_W, SCREEN_H, LAYERED = _one(0x7E042C), _one(0x7E0430), _one(0x7E01C4)
     FULLSCREEN, FULLSCREEN2 = _one(0x7E0360), _one(0x7E0364)
     WIN_TABLE, HWND_TABLE = _one(0x7E06EC), _one(0x7E0494)
-    assert None not in (SCREEN_W, SCREEN_H, LAYERED, FULLSCREEN, FULLSCREEN2, WIN_TABLE, HWND_TABLE)
-    # Globals read only by functions outside the handler: the window placement helper's own
-    # record (hInstance), the engine-wide pair otherwise.
+    assert None not in (
+        SCREEN_W,
+        SCREEN_H,
+        LAYERED,
+        FULLSCREEN,
+        FULLSCREEN2,
+        WIN_TABLE,
+        HWND_TABLE,
+    )
     HINSTANCE = game_map.displacement(0x45858E, 0x7E0328)
-    DISPLAYNO, RESIZE, CLASS_NAME = (game_map.union_displacement(a, lambda c: True) for a in (0x7E0230, 0x7E0368, 0x65F4C0))
-    # Set speculatively by the SDK harness; no mapped window function reads them on the game.
+    DISPLAYNO, RESIZE, CLASS_NAME = (
+        game_map.union_displacement(a, lambda c: True)
+        for a in (0x7E0230, 0x7E0368, 0x65F4C0)
+    )
     WINDOWED, _UNUSED_7E035C = None, None
     from uc_cgact_game import G
 
     CRT_SLOT, CRT_FILL = G["crt_fns"][0], G["zerofill"]
     I = game_map.iat_slot
-    # Window struct displacements the harness writes/reads must be their own twins.
     for _d in (0x00, 0x0C, 0x10, 0x14, 0x18, 0x1A, 0x1D, 0x2A4, 0x2A8):
-        assert _op.get(_d) in ([_d], None) or game_map.paired(0x44FBAC, _d, _d), (hex(_d), _op.get(_d))
+        assert _op.get(_d) in ([_d], None) or game_map.paired(0x44FBAC, _d, _d), (
+            hex(_d),
+            _op.get(_d),
+        )
 else:
     WINDOW, WINDOWINFO = 0x44E4F0, 0x450130
     SCREEN_W, SCREEN_H, HINSTANCE, DISPLAYNO = 0x7E042C, 0x7E0430, 0x7E0328, 0x7E0230
-    FULLSCREEN, FULLSCREEN2, RESIZE, WINDOWED, _UNUSED_7E035C, LAYERED, CLASS_NAME = 0x7E0360, 0x7E0364, 0x7E0368, 0x7E036C, 0x7E035C, 0x7E01C4, 0x65F4C0
+    FULLSCREEN, FULLSCREEN2, RESIZE, WINDOWED, _UNUSED_7E035C, LAYERED, CLASS_NAME = (
+        0x7E0360,
+        0x7E0364,
+        0x7E0368,
+        0x7E036C,
+        0x7E035C,
+        0x7E01C4,
+        0x65F4C0,
+    )
     WIN_TABLE, HWND_TABLE = 0x7E06EC, 0x7E0494
     CRT_SLOT, CRT_FILL = 0x5B3480, 0x403184
     I = lambda a: a
@@ -55,22 +72,19 @@ class WindowHarness(CmdHarness):
 
     def __init__(self):
         super().__init__()
-        # Real zero-mem function table entry used by 0x458458 / 0x458500
         self.e.p32(CRT_SLOT, CRT_FILL)
-        # Global screen bounds used by WSX/WSY clamping
         self.e.p32(SCREEN_W, 1920)
         self.e.p32(SCREEN_H, 1080)
-        self._p32(HINSTANCE, 0x00400000)  # hInstance
-        self._p32(DISPLAYNO, 0)           # DISPLAYNO
+        self._p32(HINSTANCE, 0x00400000)
+        self._p32(DISPLAYNO, 0)
         self._w8(FULLSCREEN, b"\x00")
         self._w8(FULLSCREEN2, b"\x00")
         self._w8(RESIZE, b"\x00")
-        self._w8(WINDOWED, b"\x01")  # windowed mode
+        self._w8(WINDOWED, b"\x01")
         self._w8(_UNUSED_7E035C, b"\x00")
-        self._w8(LAYERED, b"\x00")  # layered window off
+        self._w8(LAYERED, b"\x00")
         self._w8(CLASS_NAME, b"YURIS_CLASS\x00")
 
-        # Allocate 4 window structs (0..3); only window 0 exists initially
         self.wins = []
         self.hwnd_state = {}
         self.next_hwnd = 0x20000
@@ -81,60 +95,68 @@ class WindowHarness(CmdHarness):
             self.e.p32(HWND_TABLE + i * 4, 0 if i == 0 else 0xFFFFFFFF)
             self.wins.append(w)
 
-        # Initialize window 0 via real 0x458458(this=win0, title)
         init_title = self.alloc(64, fill=0)
-        self.u.mem_write(init_title, "euphoria ＨＤリマスター".encode("cp932") + b"\x00")
+        self.u.mem_write(
+            init_title, "euphoria ＨＤリマスター".encode("cp932") + b"\x00"
+        )
         self.e.p32(self.wins[0] + 0x0C, 1024)
         self.e.p32(self.wins[0] + 0x10, 768)
         self.e.p32(self.wins[0] + 0x2A4, 0x10000)
         self.u.mem_write(self.wins[0] + 0x18, b"\x01")
         self.u.mem_write(self.wins[0] + 0x2A8, b"\x01")
-        # Call real 0x458458(ecx=win0, [esp+4]=title) (callee cleans 4 bytes? check: 0x4584f8 is ret 4 or ret!)
-        # Wait: let's check stack cleanup at 0x4584f8; call safely via wrapper below.
         self.hwnd_state[0x10000] = {
-            "x": 100, "y": 50, "cw": 1024, "ch": 768,
-            "border_l": 8, "border_t": 30, "border_r": 8, "border_b": 8,
-            "style": 0x02CB0000, "exstyle": 0, "iconic": 0, "visible": 1,
+            "x": 100,
+            "y": 50,
+            "cw": 1024,
+            "ch": 768,
+            "border_l": 8,
+            "border_t": 30,
+            "border_r": 8,
+            "border_b": 8,
+            "style": 0x02CB0000,
+            "exstyle": 0,
+            "iconic": 0,
+            "visible": 1,
             "text": "euphoria ＨＤリマスター".encode("cp932"),
         }
-        # Copy initial caption & defaults matching 0x458458
-        self.u.mem_write(self.wins[0] + 0x1D, self.hwnd_state[0x10000]["text"] + b"\x00")
+        self.u.mem_write(
+            self.wins[0] + 0x1D, self.hwnd_state[0x10000]["text"] + b"\x00"
+        )
         self.e.p32(self.wins[0] + 0x14, 256)
-        self.u.mem_write(self.wins[0] + 0x1A, bytes([1, 1, 1]))  # CLOSEMODE=1, MAXMODE=1, MINMODE=1
+        self.u.mem_write(self.wins[0] + 0x1A, bytes([1, 1, 1]))
 
         self.flash_calls = []
         self.show_calls = []
         self.send_text_calls = []
         self.setpos_calls = []
 
-        # Register stdcall IAT stubs
         self._stubs = {}
         self._stub_off = 0
-        self._wire_stdcall(I(0x56D058), 1, self._stub_ret1)              # GetStockObject
-        self._wire_stdcall(I(0x56D204), 1, self._stub_load_library)      # LoadLibraryA
-        self._wire_stdcall(I(0x56D208), 2, self._stub_get_proc_addr)     # GetProcAddress
-        self._wire_stdcall(I(0x56D21C), 1, self._stub_ret1)              # FreeLibrary
-        self._wire_stdcall(I(0x56D270), 2, self._stub_ret0)              # DragAcceptFiles
-        self._wire_stdcall(I(0x56D294), 1, self._stub_ret0)              # SetCursor
-        self._wire_stdcall(I(0x56D2A0), 2, self._stub_ret1)              # LoadCursorA
-        self._wire_stdcall(I(0x56D2AC), 1, self._stub_open_icon)         # OpenIcon
-        self._wire_stdcall(I(0x56D2B0), 1, self._stub_ret1)              # RegisterClassExA
-        self._wire_stdcall(I(0x56D2D0), 6, self._stub_move_window)       # MoveWindow
-        self._wire_stdcall(I(0x56D2D4), 5, self._stub_set_rect)          # SetRect
-        self._wire_stdcall(I(0x56D2D8), 4, self._stub_adjust_rect)       # AdjustWindowRectEx
-        self._wire_stdcall(I(0x56D2F4), 7, self._stub_set_window_pos)    # SetWindowPos
-        self._wire_stdcall(I(0x56D304), 4, self._stub_sys_params)        # SystemParametersInfoA
-        self._wire_stdcall(I(0x56D320), 2, self._stub_ret1)              # LoadIconA
-        self._wire_stdcall(I(0x56D33C), 2, self._stub_get_client_rect)   # GetClientRect
-        self._wire_stdcall(I(0x56D344), 2, self._stub_get_window_rect)   # GetWindowRect
-        self._wire_stdcall(I(0x56D348), 12, self._stub_create_window)    # CreateWindowExA
-        self._wire_stdcall(I(0x56D354), 3, self._stub_set_window_long)   # SetWindowLongA
-        self._wire_stdcall(I(0x56D358), 2, self._stub_get_window_long)   # GetWindowLongA
-        self._wire_stdcall(I(0x56D384), 4, self._stub_send_message)      # SendMessageA
-        self._wire_stdcall(I(0x56D388), 2, self._stub_show_window)       # ShowWindow
-        self._wire_stdcall(I(0x56D38C), 1, self._stub_is_iconic)         # IsIconic
-        self._wire_stdcall(I(0x56D390), 1, self._stub_ret1)              # SetForegroundWindow
-        self._wire_stdcall(I(0x56D3A8), 4, self._stub_ret1)              # PostMessageA
+        self._wire_stdcall(I(0x56D058), 1, self._stub_ret1)
+        self._wire_stdcall(I(0x56D204), 1, self._stub_load_library)
+        self._wire_stdcall(I(0x56D208), 2, self._stub_get_proc_addr)
+        self._wire_stdcall(I(0x56D21C), 1, self._stub_ret1)
+        self._wire_stdcall(I(0x56D270), 2, self._stub_ret0)
+        self._wire_stdcall(I(0x56D294), 1, self._stub_ret0)
+        self._wire_stdcall(I(0x56D2A0), 2, self._stub_ret1)
+        self._wire_stdcall(I(0x56D2AC), 1, self._stub_open_icon)
+        self._wire_stdcall(I(0x56D2B0), 1, self._stub_ret1)
+        self._wire_stdcall(I(0x56D2D0), 6, self._stub_move_window)
+        self._wire_stdcall(I(0x56D2D4), 5, self._stub_set_rect)
+        self._wire_stdcall(I(0x56D2D8), 4, self._stub_adjust_rect)
+        self._wire_stdcall(I(0x56D2F4), 7, self._stub_set_window_pos)
+        self._wire_stdcall(I(0x56D304), 4, self._stub_sys_params)
+        self._wire_stdcall(I(0x56D320), 2, self._stub_ret1)
+        self._wire_stdcall(I(0x56D33C), 2, self._stub_get_client_rect)
+        self._wire_stdcall(I(0x56D344), 2, self._stub_get_window_rect)
+        self._wire_stdcall(I(0x56D348), 12, self._stub_create_window)
+        self._wire_stdcall(I(0x56D354), 3, self._stub_set_window_long)
+        self._wire_stdcall(I(0x56D358), 2, self._stub_get_window_long)
+        self._wire_stdcall(I(0x56D384), 4, self._stub_send_message)
+        self._wire_stdcall(I(0x56D388), 2, self._stub_show_window)
+        self._wire_stdcall(I(0x56D38C), 1, self._stub_is_iconic)
+        self._wire_stdcall(I(0x56D390), 1, self._stub_ret1)
+        self._wire_stdcall(I(0x56D3A8), 4, self._stub_ret1)
         self.flash_stub_va = self._alloc_stdcall(1, self._stub_flash_window_ex)
 
     def _alloc_stdcall(self, nargs, fn):
@@ -187,10 +209,15 @@ class WindowHarness(CmdHarness):
     def _stub_flash_window_ex(self, args):
         p = args[0]
         cb, hwnd, flags, count, timeout = struct.unpack("<5I", self.u.mem_read(p, 20))
-        self.flash_calls.append({
-            "cbSize": cb, "hwnd": hex(hwnd), "dwFlags": flags,
-            "uCount": count, "dwTimeout": timeout,
-        })
+        self.flash_calls.append(
+            {
+                "cbSize": cb,
+                "hwnd": hex(hwnd),
+                "dwFlags": flags,
+                "uCount": count,
+                "dwTimeout": timeout,
+            }
+        )
         return 1
 
     def _stub_set_rect(self, args):
@@ -201,7 +228,6 @@ class WindowHarness(CmdHarness):
     def _stub_adjust_rect(self, args):
         prc, style, menu, exstyle = args
         l, t, r, b = struct.unpack("<4i", self.u.mem_read(prc, 16))
-        # Realistic Win32 frame margins: 8 left/right/bottom, 30 top
         self.u.mem_write(prc, struct.pack("<4i", l - 8, t - 30, r + 8, b + 8))
         return 1
 
@@ -241,15 +267,17 @@ class WindowHarness(CmdHarness):
         x = struct.unpack("<i", struct.pack("<I", x))[0]
         y = struct.unpack("<i", struct.pack("<I", y))[0]
         st = self.hwnd_state[hwnd]
-        if (flags & 0x2) == 0:  # not SWP_NOMOVE
+        if (flags & 0x2) == 0:
             st["x"] = x
             st["y"] = y
-        self.setpos_calls.append({"hwnd": hex(hwnd), "after": after, "x": x, "y": y, "flags": hex(flags)})
+        self.setpos_calls.append(
+            {"hwnd": hex(hwnd), "after": after, "x": x, "y": y, "flags": hex(flags)}
+        )
         return 1
 
     def _stub_sys_params(self, args):
         action, p1, pv, winini = args
-        if action == 0x30:  # SPI_GETWORKAREA
+        if action == 0x30:
             self.u.mem_write(pv, struct.pack("<4i", 0, 0, 1920, 1040))
             return 1
         return 0
@@ -259,10 +287,18 @@ class WindowHarness(CmdHarness):
         hwnd = self.next_hwnd
         self.next_hwnd += 0x10000
         self.hwnd_state[hwnd] = {
-            "x": x, "y": y,
-            "cw": w - 16, "ch": h - 38,
-            "border_l": 8, "border_t": 30, "border_r": 8, "border_b": 8,
-            "style": style, "exstyle": ex, "iconic": 0, "visible": 1,
+            "x": x,
+            "y": y,
+            "cw": w - 16,
+            "ch": h - 38,
+            "border_l": 8,
+            "border_t": 30,
+            "border_r": 8,
+            "border_b": 8,
+            "style": style,
+            "exstyle": ex,
+            "iconic": 0,
+            "visible": 1,
             "text": self._read_cstr(title),
         }
         return hwnd
@@ -270,9 +306,9 @@ class WindowHarness(CmdHarness):
     def _stub_get_window_long(self, args):
         hwnd, idx = args
         st = self.hwnd_state[hwnd]
-        if idx == 0xFFFFFFF0:  # GWL_STYLE (-16)
+        if idx == 0xFFFFFFF0:
             return st["style"]
-        if idx == 0xFFFFFFEC:  # GWL_EXSTYLE (-20)
+        if idx == 0xFFFFFFEC:
             return st["exstyle"]
         return 0
 
@@ -287,7 +323,7 @@ class WindowHarness(CmdHarness):
 
     def _stub_send_message(self, args):
         hwnd, msg, wp, lp = args
-        if msg == 0x0C:  # WM_SETTEXT
+        if msg == 0x0C:
             txt = self._read_cstr(lp)
             self.hwnd_state[hwnd]["text"] = txt
             self.send_text_calls.append({"hwnd": hex(hwnd), "text_hex": txt.hex()})
@@ -296,11 +332,11 @@ class WindowHarness(CmdHarness):
     def _stub_show_window(self, args):
         hwnd, cmd = args
         st = self.hwnd_state[hwnd]
-        if cmd == 6:  # SW_MINIMIZE
+        if cmd == 6:
             st["iconic"] = 1
-        elif cmd == 5:  # SW_SHOW
+        elif cmd == 5:
             st["visible"] = 1
-        elif cmd == 0:  # SW_HIDE
+        elif cmd == 0:
             st["visible"] = 0
         self.show_calls.append({"hwnd": hex(hwnd), "cmd": cmd})
         return 1
@@ -322,34 +358,30 @@ class WindowHarness(CmdHarness):
         else:
             self.decl_var(var_slot, 3, dims=(), init=[b"SENTINEL"])
         r = self.run_handler(
-            WINDOWINFO, 0x59,
+            WINDOWINFO,
+            0x59,
             [(0, self.pkt_int(no)), (1, self.pkt_var(var_slot)), (kw, self.pkt_int(1))],
         )
         return r, self.read_var(var_slot)["values"][0], self.errors[:]
 
 
 def case_window_caption_and_ae():
-    # WINDOW (cmd 0x57, 0x44e4f0) kw:
-    # 0:NO 1:CAPTION(1) 2:A 3:E 4:X 5:Y 6:Z 7:SX 8:SY 9:WSX 10:WSY 11:ACTIVE
-    # 12:FULLSCREENBUTTON 13:FULLSCREEN 14:MINIMIZE 15:MAXIMIZE 16:MAXMODE
-    # 17:MINMODE 18:CLOSEMODE 19:FLASH 20:FLASHTIME 21:CGID(1) ...
-    # WINDOWINFO (cmd 0x59, 0x450130) kw:
-    # 0:NO 1:LET 2:EXIST 3:A 4:E 5:ACTIVE 6:CAPTION 7:X 8:Y 9:Z 10:SX 11:SY
-    # 12:WSX 13:WSY 14:DISPLAYNO 15:FULLSCREEN 16:FULLSCREEN2 17:MINIMIZE
     kw_win = {1: 1, 21: 1, 22: 1, 23: 1, 24: 1}
     h = WindowHarness()
 
-    # 1. Read initial CAPTION from window 0 into STR var (kw 6)
     r0, cap0, e0 = h.win_info(0, 6, 1200, vtype=3)
-    assert r0 == 0 and not e0 and cap0 == "euphoria ＨＤリマスター".encode("cp932"), (r0, cap0, e0)
+    assert r0 == 0 and not e0 and cap0 == "euphoria ＨＤリマスター".encode("cp932"), (
+        r0,
+        cap0,
+        e0,
+    )
 
-    # 2. Reading CAPTION into INT var is a silent no-op (leaves SENTINEL untouched, no error!)
     r_int, cap_int, e_int = h.win_info(0, 6, 1201, vtype=1)
     assert r_int == 0 and not e_int and cap_int == -999, (r_int, cap_int, e_int)
 
-    # 3. Update CAPTION to new CP932 string, read back
     r1 = h.run_handler(
-        WINDOW, 0x57,
+        WINDOW,
+        0x57,
         [(0, h.pkt_int(0)), (1, h.pkt_str("別タイトル"), 0, 1)],
         kw_types=kw_win,
     )
@@ -357,9 +389,9 @@ def case_window_caption_and_ae():
     _, cap1, _ = h.win_info(0, 6, 1200, vtype=3)
     assert cap1 == "別タイトル".encode("cp932"), cap1
 
-    # 4. Empty CAPTION "" falls back to single space " " (0x7e67f4)!
     r2 = h.run_handler(
-        WINDOW, 0x57,
+        WINDOW,
+        0x57,
         [(0, h.pkt_int(0)), (1, h.pkt_str(b""), 0, 1)],
         kw_types=kw_win,
     )
@@ -367,23 +399,29 @@ def case_window_caption_and_ae():
     _, cap2, _ = h.win_info(0, 6, 1200, vtype=3)
     assert cap2 == b" ", cap2
 
-    # 5. A=0 does NOT alter E (visible remains 1!); E=0 alters E without touching A
-    r3 = h.run_handler(WINDOW, 0x57, [(0, h.pkt_int(0)), (2, h.pkt_int(0))], kw_types=kw_win)
+    r3 = h.run_handler(
+        WINDOW, 0x57, [(0, h.pkt_int(0)), (2, h.pkt_int(0))], kw_types=kw_win
+    )
     assert r3 == 0
     _, got_a, _ = h.win_info(0, 3, 1202, vtype=1)
     _, got_e, _ = h.win_info(0, 4, 1202, vtype=1)
     assert got_a == 0 and got_e == 1, (got_a, got_e)
 
-    r4 = h.run_handler(WINDOW, 0x57, [(0, h.pkt_int(0)), (2, h.pkt_int(180)), (3, h.pkt_int(0))], kw_types=kw_win)
+    r4 = h.run_handler(
+        WINDOW,
+        0x57,
+        [(0, h.pkt_int(0)), (2, h.pkt_int(180)), (3, h.pkt_int(0))],
+        kw_types=kw_win,
+    )
     assert r4 == 0
     _, got_a2, _ = h.win_info(0, 3, 1202, vtype=1)
     _, got_e2, _ = h.win_info(0, 4, 1202, vtype=1)
     assert got_a2 == 180 and got_e2 == 0, (got_a2, got_e2)
 
-    # 6. FLASH + FLASHTIME calls FlashWindowEx and returns 0
     h.flash_calls.clear()
     r5 = h.run_handler(
-        WINDOW, 0x57,
+        WINDOW,
+        0x57,
         [(0, h.pkt_int(0)), (19, h.pkt_int(5)), (20, h.pkt_int(250))],
         kw_types=kw_win,
     )
@@ -405,43 +443,56 @@ def case_window_sizing_and_constraints():
     kw_win = {1: 1, 21: 1, 22: 1, 23: 1, 24: 1}
     h = WindowHarness()
 
-    # 1. Partial SX-only and SY-only updates both succeed independently
-    r_sx = h.run_handler(WINDOW, 0x57, [(0, h.pkt_int(0)), (7, h.pkt_int(1280))], kw_types=kw_win)
+    r_sx = h.run_handler(
+        WINDOW, 0x57, [(0, h.pkt_int(0)), (7, h.pkt_int(1280))], kw_types=kw_win
+    )
     assert r_sx == 0 and not h.errors
     _, sx1, _ = h.win_info(0, 10, 1210)
     _, sy1, _ = h.win_info(0, 11, 1210)
     assert sx1 == 1280 and sy1 == 768, (sx1, sy1)
 
-    r_sy = h.run_handler(WINDOW, 0x57, [(0, h.pkt_int(0)), (8, h.pkt_int(720))], kw_types=kw_win)
+    r_sy = h.run_handler(
+        WINDOW, 0x57, [(0, h.pkt_int(0)), (8, h.pkt_int(720))], kw_types=kw_win
+    )
     assert r_sy == 0 and not h.errors
     _, sx2, _ = h.win_info(0, 10, 1210)
     _, sy2, _ = h.win_info(0, 11, 1210)
     assert sx2 == 1280 and sy2 == 720, (sx2, sy2)
 
-    # 2. WSX alone scales client height proportionally: (720 * 640) / 1280 = 360
-    r_wsx = h.run_handler(WINDOW, 0x57, [(0, h.pkt_int(0)), (9, h.pkt_int(640))], kw_types=kw_win)
+    r_wsx = h.run_handler(
+        WINDOW, 0x57, [(0, h.pkt_int(0)), (9, h.pkt_int(640))], kw_types=kw_win
+    )
     assert r_wsx == 0 and not h.errors
     _, wsx1, _ = h.win_info(0, 12, 1210)
     _, wsy1, _ = h.win_info(0, 13, 1210)
     assert wsx1 == 640 and wsy1 == 360, (wsx1, wsy1)
 
-    # 3. WSY alone scales client width proportionally: (1280 * 540) / 720 = 960
-    r_wsy = h.run_handler(WINDOW, 0x57, [(0, h.pkt_int(0)), (10, h.pkt_int(540))], kw_types=kw_win)
+    r_wsy = h.run_handler(
+        WINDOW, 0x57, [(0, h.pkt_int(0)), (10, h.pkt_int(540))], kw_types=kw_win
+    )
     assert r_wsy == 0 and not h.errors
     _, wsx2, _ = h.win_info(0, 12, 1210)
     _, wsy2, _ = h.win_info(0, 13, 1210)
     assert wsx2 == 960 and wsy2 == 540, (wsx2, wsy2)
 
-    # 4. Window 0 constraints: Z=3 -> error 0x18bbe; CLOSEMODE=3 -> error 0x18bbe; CLOSEMODE=2 -> OK
-    r_z3 = h.run_handler(WINDOW, 0x57, [(0, h.pkt_int(0)), (6, h.pkt_int(3))], kw_types=kw_win)
+    r_z3 = h.run_handler(
+        WINDOW, 0x57, [(0, h.pkt_int(0)), (6, h.pkt_int(3))], kw_types=kw_win
+    )
     err_z3 = h.errors[:]
     assert r_z3 == 0xFFFFFFFF and err_z3 == [("0x45cb10", 0x18BBE)], (hex(r_z3), err_z3)
 
-    r_cm3 = h.run_handler(WINDOW, 0x57, [(0, h.pkt_int(0)), (18, h.pkt_int(3))], kw_types=kw_win)
+    r_cm3 = h.run_handler(
+        WINDOW, 0x57, [(0, h.pkt_int(0)), (18, h.pkt_int(3))], kw_types=kw_win
+    )
     err_cm3 = h.errors[:]
-    assert r_cm3 == 0xFFFFFFFF and err_cm3 == [("0x45cb10", 0x18BBE)], (hex(r_cm3), err_cm3)
+    assert r_cm3 == 0xFFFFFFFF and err_cm3 == [("0x45cb10", 0x18BBE)], (
+        hex(r_cm3),
+        err_cm3,
+    )
 
-    r_cm2 = h.run_handler(WINDOW, 0x57, [(0, h.pkt_int(0)), (18, h.pkt_int(2))], kw_types=kw_win)
+    r_cm2 = h.run_handler(
+        WINDOW, 0x57, [(0, h.pkt_int(0)), (18, h.pkt_int(2))], kw_types=kw_win
+    )
     assert r_cm2 == 0 and not h.errors and h.u.mem_read(h.wins[0] + 0x1A, 1)[0] == 2
 
     return {
@@ -459,7 +510,6 @@ def case_secondary_window_and_missing_queries():
     kw_win = {1: 1, 21: 1, 22: 1, 23: 1, 24: 1}
     h = WindowHarness()
 
-    # 1. WINDOWINFO on missing window 3 -> 0 (INT), 0.0 (FLT), "" (STR), NO error!
     r_ex, v_ex, e_ex = h.win_info(3, 2, 1220, vtype=1)
     r_sx, v_sx, e_sx = h.win_info(3, 10, 1221, vtype=1)
     r_fl, v_fl, e_fl = h.win_info(3, 10, 1222, vtype=2)
@@ -469,18 +519,21 @@ def case_secondary_window_and_missing_queries():
     assert r_fl == 0 and not e_fl and v_fl == 0.0
     assert r_st == 0 and not e_st and v_st == b""
 
-    # 2. Creating secondary window 1 without CAPTION -> error 0x18bc8, ret -1
     r_nocap = h.run_handler(
-        WINDOW, 0x57,
+        WINDOW,
+        0x57,
         [(0, h.pkt_int(1)), (7, h.pkt_int(200)), (8, h.pkt_int(150))],
         kw_types=kw_win,
     )
     err_nocap = h.errors[:]
-    assert r_nocap == 0xFFFFFFFF and err_nocap == [("0x45cb10", 0x18BC8)], (hex(r_nocap), err_nocap)
+    assert r_nocap == 0xFFFFFFFF and err_nocap == [("0x45cb10", 0x18BC8)], (
+        hex(r_nocap),
+        err_nocap,
+    )
 
-    # 3. Creating secondary window 1 with CAPTION only -> SX=128, SY=128, A=256, E=1, CLOSEMODE=1, MAXMODE=0, MINMODE=1
     r_w1 = h.run_handler(
-        WINDOW, 0x57,
+        WINDOW,
+        0x57,
         [(0, h.pkt_int(1)), (1, h.pkt_str("Sub1"), 0, 1)],
         kw_types=kw_win,
     )
@@ -495,9 +548,9 @@ def case_secondary_window_and_missing_queries():
     assert (w1_ex, w1_sx, w1_sy, w1_a, w1_e, w1_cap) == (1, 128, 128, 256, 1, b"Sub1")
     assert (w1_cm, w1_max, w1_min) == (1, 0, 1), (w1_cm, w1_max, w1_min)
 
-    # 4. Creating secondary window 2 with explicit SX/SY/X/Y/CLOSEMODE=3 (allowed on NO!=0!)
     r_w2 = h.run_handler(
-        WINDOW, 0x57,
+        WINDOW,
+        0x57,
         [
             (0, h.pkt_int(2)),
             (1, h.pkt_str("Sprite Map View"), 0, 1),
@@ -516,19 +569,41 @@ def case_secondary_window_and_missing_queries():
     _, w2_sy, _ = h.win_info(2, 11, 1226)
     _, w2_cap, _ = h.win_info(2, 6, 1227, vtype=3)
     w2_cm = h.u.mem_read(h.wins[2] + 0x1A, 1)[0]
-    assert (w2_x, w2_y, w2_sx, w2_sy, w2_cap, w2_cm) == (50, 60, 320, 240, b"Sprite Map View", 3)
+    assert (w2_x, w2_y, w2_sx, w2_sy, w2_cap, w2_cm) == (
+        50,
+        60,
+        320,
+        240,
+        b"Sprite Map View",
+        3,
+    )
 
     return {
-        "missing_win3": {"EXIST": v_ex, "SX_int": v_sx, "SX_flt": v_fl, "CAPTION_str": v_st.decode("ascii")},
+        "missing_win3": {
+            "EXIST": v_ex,
+            "SX_int": v_sx,
+            "SX_flt": v_fl,
+            "CAPTION_str": v_st.decode("ascii"),
+        },
         "new_win1_no_caption_err": [hex(r_nocap), hex(err_nocap[0][1])],
         "new_win1_defaults": {
-            "EXIST": w1_ex, "SX": w1_sx, "SY": w1_sy, "A": w1_a, "E": w1_e,
+            "EXIST": w1_ex,
+            "SX": w1_sx,
+            "SY": w1_sy,
+            "A": w1_a,
+            "E": w1_e,
             "CAPTION": w1_cap.decode("ascii"),
-            "CLOSEMODE": w1_cm, "MAXMODE": w1_max, "MINMODE": w1_min,
+            "CLOSEMODE": w1_cm,
+            "MAXMODE": w1_max,
+            "MINMODE": w1_min,
         },
         "new_win2_explicit": {
-            "X": w2_x, "Y": w2_y, "SX": w2_sx, "SY": w2_sy,
-            "CAPTION": w2_cap.decode("ascii"), "CLOSEMODE": w2_cm,
+            "X": w2_x,
+            "Y": w2_y,
+            "SX": w2_sx,
+            "SY": w2_sy,
+            "CAPTION": w2_cap.decode("ascii"),
+            "CLOSEMODE": w2_cm,
         },
     }
 
@@ -544,7 +619,9 @@ def main():
         json.dump(out, f, indent=2)
     print(json.dumps(out, indent=2))
     if GAME:
-        write_diff("p0_window_vectors", out, {"window": WINDOW, "windowinfo": WINDOWINFO})
+        write_diff(
+            "p0_window_vectors", out, {"window": WINDOW, "windowinfo": WINDOWINFO}
+        )
     print(f"p0 window & windowinfo vectors: 3/3 suites passed -> {dst}")
 
 

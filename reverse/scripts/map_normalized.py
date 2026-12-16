@@ -12,6 +12,7 @@ game address and a per-function call map instead of a hand note.
 
 Output: reverse/evidence/sdk_game_map_normalized.json
 """
+
 import json
 import sys
 
@@ -59,9 +60,6 @@ def shape(img, va, n, prefix=PREFIX_INSTRS):
                 else:
                     ops.append(("imm", imm))
             elif op.type == X86_OP_MEM:
-                # Every displacement is a paired operand (absolute data address or struct
-                # field offset such as the game build's +8 image layout): the shape keeps the
-                # addressing mode, the value map carries the pair.
                 disp = op.mem.disp & 0xFFFFFFFF if op.mem.disp else None
                 if disp is not None:
                     absolute.setdefault(index, []).append(disp)
@@ -85,18 +83,29 @@ def function_starts(img):
     end = off + len(img.text)
     prev = None
     for ins in md.disasm(data[off:end], img.text_va):
-        if ins.mnemonic == "call" and ins.operands and ins.operands[0].type == X86_OP_IMM:
+        if (
+            ins.mnemonic == "call"
+            and ins.operands
+            and ins.operands[0].type == X86_OP_IMM
+        ):
             starts.add(ins.operands[0].imm)
-        if prev is not None and (prev.mnemonic.startswith("ret") or prev.mnemonic == "jmp"):
+        if prev is not None and (
+            prev.mnemonic.startswith("ret") or prev.mnemonic == "jmp"
+        ):
             j = ins.address
             k = j - base
             while k < end and data[k] in (0xCC, 0x90, 0x00):
                 k += 1
-            if k > j - base and ((base + k) % 16 == 0 or k - (j - base) >= 16) and base + k < img.text_va + len(img.text):
+            if (
+                k > j - base
+                and ((base + k) % 16 == 0 or k - (j - base) >= 16)
+                and base + k < img.text_va + len(img.text)
+            ):
                 starts.add(base + k)
-            elif k == j - base and (ins.mnemonic == "push" or (ins.mnemonic == "sub" and "esp" in ins.op_str)):
-                # Packed functions: the next function starts right after the ret with a
-                # register push or a stack reservation.
+            elif k == j - base and (
+                ins.mnemonic == "push"
+                or (ins.mnemonic == "sub" and "esp" in ins.op_str)
+            ):
                 starts.add(ins.address)
         prev = ins
     return starts
@@ -108,7 +117,9 @@ def game_function_index(game):
     index = {}
     for start in sorted(starts):
         insns, calls, absolute = shape(game, start, 0x1000)
-        index.setdefault(tuple(insns[:KEY_INSTRS]), []).append((start, insns, calls, absolute))
+        index.setdefault(tuple(insns[:KEY_INSTRS]), []).append(
+            (start, insns, calls, absolute)
+        )
     return index
 
 
@@ -128,37 +139,219 @@ _WANTED = []
 
 def main(argv):
     sdk, game = Image(SDK_EXE), Image(GAME_EXE)
-    wanted = [int(a, 16) for a in argv] if argv else [
-        # compositor chain, dirty tree, E/A flush, Z insert, lookup, mask kernels, presenter
-        0x421911, 0x453650, 0x408320, 0x426B68, 0x457C44, 0x426C74, 0x422B61, 0x403254,
-        0x402F40, 0x4148F8, 0x402A48, 0x40D040, 0x414760, 0x421ECD, 0x429ECC, 0x437600,
-        0x42041C, 0x435AC4, 0x43605C, 0x437019, 0x40CA40, 0x40FC74, 0x41004C, 0x410C34,
-        0x430838, 0x434A64, 0x41D2F8, 0x41D5EC, 0x41CFFC, 0x41CF04, 0x41CDC4, 0x41CCCC, 0x41CB9C,
-    0x429F19, 0x421904, 0x426C70, 0x45F17C, 0x45F4C8,
-    # table-dispatched handlers and eval entries of the twin harness (uc_cgact_game.G)
-    0x426FD4, 0x41D890, 0x41D8C0, 0x41D940, 0x4374F8, 0x45F3DF, 0x40CCBC, 0x42306C,
-    0x41FF31, 0x404208, 0x404598, 0x43D104, 0x450130, 0x437600, 0x440714, 0x440D50, 0x4484F0,
-    0x44E460, 0x44E138, 0x450780, 0x43C830, 0x403660, 0x403788,
-    0x449F14,  # TASKEND unlink (scheduler suite)
-    0x437374, 0x44D3C8,  # CG-family sub-dispatcher (CGEND follows it), CGINFO value read
-    0x4599F8,  # D3D presenter sampler/state programming (sampler suite)
-    0x445B34,  # SAVE slot serializer (thumbnail branch)
-    0x45C7D4,  # image constructor (transition-mask suite)
-    0x41208C, 0x408618, 0x412644, 0x412748, 0x40F424, 0x412858, 0x412864,  # frame loop stages (frame-timing suite)
-    0x403F2C,  # frame entry (frame-timing suite)
-    0x466072, 0x4632F2, 0x4616D5, 0x4603D0,  # CRT _getptd / buffer allocator / its caller / operator new (command harness)
-    0x44E4F0, 0x458458, 0x458500, 0x44D3C8,  # WINDOW handler, window init/destroy, CGINFO value read (window suite)
-    0x44C094, 0x44D9E0, 0x43DBA0, 0x43EA14, 0x443374, 0x44449C, 0x449F8C, 0x451414, 0x438B9C,  # VAR / SAVE / SYSTEM / MEDIA / ... handlers (command suites)
-    0x41C418, 0x43BA95, 0x45646C,  # sound node op / VFS lookup / path resolver (system-media suite)
-    0x44FBAC, 0x44FC24, 0x44FFCD, 0x453578, 0x450040, 0x482864, 0x41360C, 0x44F3E8, 0x44F7A4, 0x450B54, 0x450CA0, 0x450CC8,  # WINDOW handler callees: caption / create / resize / flash / icon (window suite)
-    0x44FDB0, 0x4587BD, 0x45858E, 0x458989, 0x412A6C, 0x412DD0,  # window class registration / create / placement helpers (hInstance, class-name buffer)
-    0x42BC48, 0x410C34, 0x41004C, 0x41CFFC, 0x42B528, 0x42BA64,  # COPY kernel, SIZE2 setups, SIZE4 worker, RECTPAINT entry (merge-copy / default-path suites)
-    0x42EF58, 0x42BDD8, 0x42FC00, 0x42FCE8, 0x4325F4, 0x437D30,  # MEIDO / AKARUSA / REVERSE / SAIDO / SIZE4 / MEIDO-entry kernels (tone-kernel / reachability suites)
-    0x426AF0, 0x433699, 0x4363F4, 0x436860, 0x436758,  # transparent-pixel normalisation (§15.1b item 3); CG layer creation helper (§1); TRANSITION2 kernel, LUT builder, inner blend (§7.6)
-    0x457BAC, 0x4486AD, 0x4495BD, 0x4499C4, 0x4517DC, 0x4517F4, 0x4517C4, 0x4517AE,  # layer alloc / task helpers / input-update function and its three producer entries (VM suites)
-    0x43D4C8, 0x405D88, 0x4078F0, 0x404AFC, 0x43D819, 0x4036BC, 0x4036E4, 0x403694, 0x45CF78,  # text engine: rasterizer / blits / text step / GDI helpers (text suite)
-    0x4134c0, 0x414614, 0x4146fc, 0x418a18, 0x41a118, 0x41a698, 0x41abbe, 0x41aec0, 0x41b090, 0x41b170, 0x41bcd0, 0x41bf1c, 0x41c588, 0x41c984, 0x41ff31, 0x423c28, 0x426fd4, 0x429910, 0x429abf, 0x437d30, 0x438916, 0x438f1a, 0x4392f8, 0x439378, 0x43c6c0, 0x43c830, 0x43d0ef, 0x43e2e5, 0x43ed84, 0x4400b1, 0x4400fd, 0x440714, 0x443b7c, 0x4440d4, 0x444294, 0x444400, 0x44515a, 0x44e0aa, 0x44e4f0, 0x44f3e8, 0x44f7a4, 0x4500b0, 0x450379, 0x450b54, 0x450ca0, 0x450cc8, 0x4513f0, 0x453415, 0x4544ac, 0x454f5c, 0x455404, 0x455bb0, 0x456834, 0x457580, 0x457b34, 0x45b9dc, 0x45ba8c, 0x45bab4, 0x45bb8c, 0x45cdfc,  # functions referencing the window / dialog / system / RNG globals (command suites)
-    ]
+    wanted = (
+        [int(a, 16) for a in argv]
+        if argv
+        else [
+            0x421911,
+            0x453650,
+            0x408320,
+            0x426B68,
+            0x457C44,
+            0x426C74,
+            0x422B61,
+            0x403254,
+            0x402F40,
+            0x4148F8,
+            0x402A48,
+            0x40D040,
+            0x414760,
+            0x421ECD,
+            0x429ECC,
+            0x437600,
+            0x42041C,
+            0x435AC4,
+            0x43605C,
+            0x437019,
+            0x40CA40,
+            0x40FC74,
+            0x41004C,
+            0x410C34,
+            0x430838,
+            0x434A64,
+            0x41D2F8,
+            0x41D5EC,
+            0x41CFFC,
+            0x41CF04,
+            0x41CDC4,
+            0x41CCCC,
+            0x41CB9C,
+            0x429F19,
+            0x421904,
+            0x426C70,
+            0x45F17C,
+            0x45F4C8,
+            0x426FD4,
+            0x41D890,
+            0x41D8C0,
+            0x41D940,
+            0x4374F8,
+            0x45F3DF,
+            0x40CCBC,
+            0x42306C,
+            0x41FF31,
+            0x404208,
+            0x404598,
+            0x43D104,
+            0x450130,
+            0x437600,
+            0x440714,
+            0x440D50,
+            0x4484F0,
+            0x44E460,
+            0x44E138,
+            0x450780,
+            0x43C830,
+            0x403660,
+            0x403788,
+            0x449F14,
+            0x437374,
+            0x44D3C8,
+            0x4599F8,
+            0x445B34,
+            0x45C7D4,
+            0x41208C,
+            0x408618,
+            0x412644,
+            0x412748,
+            0x40F424,
+            0x412858,
+            0x412864,
+            0x403F2C,
+            0x466072,
+            0x4632F2,
+            0x4616D5,
+            0x4603D0,
+            0x44E4F0,
+            0x458458,
+            0x458500,
+            0x44D3C8,
+            0x44C094,
+            0x44D9E0,
+            0x43DBA0,
+            0x43EA14,
+            0x443374,
+            0x44449C,
+            0x449F8C,
+            0x451414,
+            0x438B9C,
+            0x41C418,
+            0x43BA95,
+            0x45646C,
+            0x44FBAC,
+            0x44FC24,
+            0x44FFCD,
+            0x453578,
+            0x450040,
+            0x482864,
+            0x41360C,
+            0x44F3E8,
+            0x44F7A4,
+            0x450B54,
+            0x450CA0,
+            0x450CC8,
+            0x44FDB0,
+            0x4587BD,
+            0x45858E,
+            0x458989,
+            0x412A6C,
+            0x412DD0,
+            0x42BC48,
+            0x410C34,
+            0x41004C,
+            0x41CFFC,
+            0x42B528,
+            0x42BA64,
+            0x42EF58,
+            0x42BDD8,
+            0x42FC00,
+            0x42FCE8,
+            0x4325F4,
+            0x437D30,
+            0x426AF0,
+            0x433699,
+            0x4363F4,
+            0x436860,
+            0x436758,
+            0x457BAC,
+            0x4486AD,
+            0x4495BD,
+            0x4499C4,
+            0x4517DC,
+            0x4517F4,
+            0x4517C4,
+            0x4517AE,
+            0x43D4C8,
+            0x405D88,
+            0x4078F0,
+            0x404AFC,
+            0x43D819,
+            0x4036BC,
+            0x4036E4,
+            0x403694,
+            0x45CF78,
+            0x4134C0,
+            0x414614,
+            0x4146FC,
+            0x418A18,
+            0x41A118,
+            0x41A698,
+            0x41ABBE,
+            0x41AEC0,
+            0x41B090,
+            0x41B170,
+            0x41BCD0,
+            0x41BF1C,
+            0x41C588,
+            0x41C984,
+            0x41FF31,
+            0x423C28,
+            0x426FD4,
+            0x429910,
+            0x429ABF,
+            0x437D30,
+            0x438916,
+            0x438F1A,
+            0x4392F8,
+            0x439378,
+            0x43C6C0,
+            0x43C830,
+            0x43D0EF,
+            0x43E2E5,
+            0x43ED84,
+            0x4400B1,
+            0x4400FD,
+            0x440714,
+            0x443B7C,
+            0x4440D4,
+            0x444294,
+            0x444400,
+            0x44515A,
+            0x44E0AA,
+            0x44E4F0,
+            0x44F3E8,
+            0x44F7A4,
+            0x4500B0,
+            0x450379,
+            0x450B54,
+            0x450CA0,
+            0x450CC8,
+            0x4513F0,
+            0x453415,
+            0x4544AC,
+            0x454F5C,
+            0x455404,
+            0x455BB0,
+            0x456834,
+            0x457580,
+            0x457B34,
+            0x45B9DC,
+            0x45BA8C,
+            0x45BAB4,
+            0x45BB8C,
+            0x45CDFC,
+        ]
+    )
     seen, order = set(), []
     for va in wanted:
         if va not in seen:
@@ -175,60 +368,111 @@ def main(argv):
         rec = {"prefix_instructions": len(insns)}
         hits = []
         for start, g_insns, g_calls, g_abs in index.get(tuple(insns[:KEY_INSTRS]), []):
-            part = next((i for i, (a, b) in enumerate(zip(insns, g_insns)) if a != b), min(len(insns), len(g_insns)))
+            part = next(
+                (i for i, (a, b) in enumerate(zip(insns, g_insns)) if a != b),
+                min(len(insns), len(g_insns)),
+            )
             hits.append((start, g_insns, g_calls, g_abs, part))
         if len(hits) != 1:
-            # A unique 24-instruction prefix is still a pairing when the body diverges further
-            # in (a 2014 code change); record where the shapes part.
             keyed = {}
             for key, entries in index.items():
                 keyed.setdefault(key[:24], []).extend(entries)
             pref = []
             for start, g_insns, g_calls, g_abs in keyed.get(tuple(insns)[:24], []):
-                part = next((i for i, (a, b) in enumerate(zip(insns, g_insns)) if a != b), min(len(insns), len(g_insns)))
+                part = next(
+                    (i for i, (a, b) in enumerate(zip(insns, g_insns)) if a != b),
+                    min(len(insns), len(g_insns)),
+                )
                 pref.append((start, g_insns, g_calls, g_abs, part))
-            # Several SDK functions with one prologue (the four compositor workers) pair with the
-            # same number of game candidates by address order; the caller checks them against
-            # the harness constants.
-            siblings = [v for v in order if v != va and v in sibling_prefix(tuple(insns)[:24], sdk)]
+            siblings = [
+                v
+                for v in order
+                if v != va and v in sibling_prefix(tuple(insns)[:24], sdk)
+            ]
             if 1 < len(pref) == len(siblings) + 1 and len(insns) >= 24:
                 rank = sorted([va] + siblings).index(va)
                 gva = sorted(h[0] for h in pref)[rank]
-                rec.update({"game": f"{gva:#x}", "prefix": 24, "paired_by": "order", "candidates": sorted({hex(h[0]) for h in pref})})
-                print(f"{va:#x} -> {gva:#x} (order pairing among {len(pref)} same-prologue functions)")
+                rec.update(
+                    {
+                        "game": f"{gva:#x}",
+                        "prefix": 24,
+                        "paired_by": "order",
+                        "candidates": sorted({hex(h[0]) for h in pref}),
+                    }
+                )
+                print(
+                    f"{va:#x} -> {gva:#x} (order pairing among {len(pref)} same-prologue functions)"
+                )
                 out[f"{va:#x}"] = rec
                 continue
             if len(pref) == 1 and len(insns) >= 24:
                 gva, g_insns, g_calls, g_abs, part = pref[0]
-                calls = {f"{s:#x}": f"{g:#x}" for (_, s), (_, g) in zip(s_calls, g_calls) if s <= part and g <= part} if len(s_calls) == len(g_calls) else {f"{s:#x}": f"{g:#x}" for (si, s), (gi, g) in zip(s_calls, g_calls) if si == gi and si <= part}
+                calls = (
+                    {
+                        f"{s:#x}": f"{g:#x}"
+                        for (_, s), (_, g) in zip(s_calls, g_calls)
+                        if s <= part and g <= part
+                    }
+                    if len(s_calls) == len(g_calls)
+                    else {
+                        f"{s:#x}": f"{g:#x}"
+                        for (si, s), (gi, g) in zip(s_calls, g_calls)
+                        if si == gi and si <= part
+                    }
+                )
                 operands = {}
                 for i, values in s_abs.items():
-                    if i >= part:  # `part` is the first instruction whose shape differs
+                    if i >= part:
                         continue
                     for k, v in enumerate(values):
                         if i in g_abs and k < len(g_abs[i]):
                             operands[f"{v:#x}"] = f"{g_abs[i][k]:#x}"
-                rec.update({"game": f"{gva:#x}", "diverges_after": part, "prefix": 24, "identical": part >= len(insns), "calls": calls, "operands": operands})
-                print(f"{va:#x} -> {gva:#x} (prefix pairing, shapes part after {part} instructions)")
+                rec.update(
+                    {
+                        "game": f"{gva:#x}",
+                        "diverges_after": part,
+                        "prefix": 24,
+                        "identical": part >= len(insns),
+                        "calls": calls,
+                        "operands": operands,
+                    }
+                )
+                print(
+                    f"{va:#x} -> {gva:#x} (prefix pairing, shapes part after {part} instructions)"
+                )
                 out[f"{va:#x}"] = rec
                 continue
-            rec.update({"game": None, "matches": len(hits), "prefix_matches": sorted({hex(h[0]) for h in pref})})
-            print(f"{va:#x}: no unique shape match ({len(hits)} exact, {len(pref)} prefix)")
+            rec.update(
+                {
+                    "game": None,
+                    "matches": len(hits),
+                    "prefix_matches": sorted({hex(h[0]) for h in pref}),
+                }
+            )
+            print(
+                f"{va:#x}: no unique shape match ({len(hits)} exact, {len(pref)} prefix)"
+            )
         else:
             gva, g_insns, g_calls, g_abs, part = hits[0]
             rec["identical"] = part >= len(insns)
             if not rec["identical"]:
-                rec["diverges_after"] = part  # operands pair up to the first shape difference only
-            calls = {f"{s:#x}": f"{g:#x}" for (_, s), (_, g) in zip(s_calls, g_calls)} if len(s_calls) == len(g_calls) else None
+                rec["diverges_after"] = part
+            calls = (
+                {f"{s:#x}": f"{g:#x}" for (_, s), (_, g) in zip(s_calls, g_calls)}
+                if len(s_calls) == len(g_calls)
+                else None
+            )
             operands = {}
             for i, values in s_abs.items():
-                if i >= part:  # `part` is the first instruction whose shape differs
+                if i >= part:
                     continue
                 for k, v in enumerate(values):
                     if i in g_abs and k < len(g_abs[i]):
                         operands[f"{v:#x}"] = f"{g_abs[i][k]:#x}"
             rec.update({"game": f"{gva:#x}", "calls": calls, "operands": operands})
-            print(f"{va:#x} -> {gva:#x} ({len(insns)} instrs, calls={len(calls) if calls else None}, operands={len(operands)})")
+            print(
+                f"{va:#x} -> {gva:#x} ({len(insns)} instrs, calls={len(calls) if calls else None}, operands={len(operands)})"
+            )
         out[f"{va:#x}"] = rec
     dst = EVIDENCE_ROOT / "sdk_game_map_normalized.json"
     dst.write_text(json.dumps(out, indent=1, sort_keys=True) + "\n")

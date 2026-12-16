@@ -3,6 +3,7 @@
 control flow, input loop): the same descriptor layout, raw record setup and evaluator entries on
 `uc_cmd.CmdHarness`, every address through the generated maps (`game_map`) or the command
 harness's own table (`uc_cgact_game.G`)."""
+
 import struct
 from unicorn.x86_const import UC_X86_REG_EAX, UC_X86_REG_EDX, UC_X86_REG_ESP
 import game_map
@@ -11,13 +12,16 @@ from uc_cgact_game import G
 
 LET_HANDLER = game_map.handler(0x43ED98)
 INT_EVAL, FLT_EVAL = game_map.game_function(0x41D890), G["eval_flt"]
-FLT_SLOT = game_map.startup_eval_table()[0x7E064C][0]  # the SDK's 0x7e064c slot
-LABEL_SLOT = STR_EVAL_SLOTS[3]  # the SDK's 0x7e0678 string-label slot (0x7e066c + 3 * 4)
+FLT_SLOT = game_map.startup_eval_table()[0x7E064C][0]
+LABEL_SLOT = STR_EVAL_SLOTS[3]
 TEXT_CTX = game_map.union_displacement(0x7E0584, lambda c: True)
 LABELS = game_map.union_displacement(0x7E073C, lambda c: True)
 TIME_IAT = game_map.iat_slot(0x56D3DC)
 KW_TYPES, KW_STRS = G["kw_types"], G["kw_strs"]
-TASK_HELPERS = (game_map.handler_callees(0x4484F0)[0x4495BD], game_map.game_function(0x4499C4))
+TASK_HELPERS = (
+    game_map.handler_callees(0x4484F0)[0x4495BD],
+    game_map.game_function(0x4499C4),
+)
 
 
 class Let(CmdHarness):
@@ -34,7 +38,7 @@ class Let(CmdHarness):
         self.TXT = self.DATA + 0x10000
         self.e.p32(TEXT_CTX, self.TXT)
         self.e.p32(self.TXT + 0x38, self.DATA + 0x11000)
-        self.e.p32(self.TXT + 0x3c, self.DATA + 0x12000)
+        self.e.p32(self.TXT + 0x3C, self.DATA + 0x12000)
         d = self.DATA + 0x25000
         self.u.mem_write(d, b"\0" * 0x38)
         self.u.mem_write(d, b"\x01\x01")
@@ -43,10 +47,21 @@ class Let(CmdHarness):
         self.e.p32(d + 0x30, self.DATA + 0x22000)
 
     def ref(self, slot, index=None):
-        raw = bytes([0x56 if index is not None else 0x48]) + b"\x03\x00" + bytes([0x40]) + struct.pack("<H", slot)
+        raw = (
+            bytes([0x56 if index is not None else 0x48])
+            + b"\x03\x00"
+            + bytes([0x40])
+            + struct.pack("<H", slot)
+        )
         if index is not None:
             self.u.mem_write(self.DATA + 0x22000, struct.pack("<q", index) * 1024)
-            raw += b"\x56\x03\x00\x40" + struct.pack("<H", 1000) + b"\x42\x01\x00\x01" + b"\x29\x01\x00\x00" + b"\x29\x01\x00\x00"
+            raw += (
+                b"\x56\x03\x00\x40"
+                + struct.pack("<H", 1000)
+                + b"\x42\x01\x00\x01"
+                + b"\x29\x01\x00\x00"
+                + b"\x29\x01\x00\x00"
+            )
         return raw
 
     def rhs_int(self, v):
@@ -68,7 +83,9 @@ class Let(CmdHarness):
         dest = self.DATA + 0x21000
         self.u.mem_write(self.DATA + 0x20000, raw)
         self.e.cdecl(STR_EVAL, [dest, self.DATA + 0x20000, len(raw)])
-        return bytes(self.u.mem_read(dest, 4096)).split(b"\0")[0], self.u.reg_read(UC_X86_REG_EAX)
+        return bytes(self.u.mem_read(dest, 4096)).split(b"\0")[0], self.u.reg_read(
+            UC_X86_REG_EAX
+        )
 
     def run(self, slot, rhs, rhs_type=1, index=None):
         left = self.ref(slot, index)
@@ -81,7 +98,7 @@ class Let(CmdHarness):
         self.u.mem_write(self.DATA + 0x1000, bytes(expr))
         self.u.mem_write(self.DATA + 0x2000, bytes(recs))
         self.e.p32(self.CTX + 0x8018, self.DATA + 0x3000)
-        self.e.p32(self.CTX + 0x801c, self.DATA + 0x4000)
+        self.e.p32(self.CTX + 0x801C, self.DATA + 0x4000)
         self.e.p32(self.CTX + 0x8020, self.DATA + 0x1000)
         self.u.mem_write(self.DATA + 0x3000, b"\x02")
         self.e.p32(self.DATA + 0x4000, self.DATA + 0x2000)
@@ -92,13 +109,13 @@ class Let(CmdHarness):
 
 class Flow(Let):
     def _hook_code(self, u, a, size, ud):
-        if a == 0xF000600:  # timeGetTime()
+        if a == 0xF000600:
             self._ret(1000)
             return
         if a in TASK_HELPERS:
             self._ret(0)
             return
-        if a == 0xF000100:  # the SDK harness's string-label evaluator stub
+        if a == 0xF000100:
             esp = u.reg_read(UC_X86_REG_ESP)
             dst, src, n = self.r32(esp + 4), self.r32(esp + 8), self.r32(esp + 12)
             b = bytes(u.mem_read(src, n))
@@ -117,13 +134,24 @@ class Flow(Let):
         self.u.mem_write(rec + 0xE, bytes([if_depth, loop_depth]))
         return rec
 
-    def execute(self, addr, cmd, args, raw_mode=False, pc=0x100, string_label=False, type_overrides=None):
+    def execute(
+        self,
+        addr,
+        cmd,
+        args,
+        raw_mode=False,
+        pc=0x100,
+        string_label=False,
+        type_overrides=None,
+    ):
         recs = bytearray()
         expr = bytearray()
         for kw, raw, typ, data in args:
             off = len(expr)
             expr += raw
-            recs += struct.pack("<BBHII", kw, 0, typ, len(raw) if data is None else data, off)
+            recs += struct.pack(
+                "<BBHII", kw, 0, typ, len(raw) if data is None else data, off
+            )
         self.u.mem_write(self.DATA + 0x100, b"\0" * 0x100)
         self.u.mem_write(self.DATA + 0x200, b"\0" * 0x100)
         if raw_mode:
@@ -149,7 +177,7 @@ class Flow(Let):
         self.e.p32(self.CTX + 0x8010, pc)
         self.e.p32(PC, pc)
         self.e.p32(TIME_IAT, 0xF000600)
-        persist = getattr(self, "persist", None)  # the flow-sequence suite keeps allocations
+        persist = getattr(self, "persist", None)
         if persist is not None:
             self.next_alloc = persist
         self.e.cdecl(addr, [])
@@ -164,7 +192,11 @@ class Flow(Let):
         return struct.unpack("<q", self.u.mem_read(a, 8))[0]
 
     def state(self):
-        return {"pc": self.r32(self.CTX + 0x8010), "if_depth": self.u.mem_read(self.CTX + 0xA, 1)[0], "loop_depth": self.u.mem_read(self.CTX + 0x550, 1)[0]}
+        return {
+            "pc": self.r32(self.CTX + 0x8010),
+            "if_depth": self.u.mem_read(self.CTX + 0xA, 1)[0],
+            "loop_depth": self.u.mem_read(self.CTX + 0x550, 1)[0],
+        }
 
 
 _LET_PAIRS = game_map.operand_pairs(0x43ED98, LET_HANDLER, 0x1000)

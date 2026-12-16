@@ -22,7 +22,6 @@
       "classify",
       "lookup",
       "flush",
-      "flush",
       "dirty",
       "compose(in_dl=1)",
       "classify",
@@ -108,7 +107,6 @@
     "steps": [
       "classify",
       "lookup",
-      "flush",
       "flush",
       "compose(in_dl=1)",
       "classify",

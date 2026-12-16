@@ -1,0 +1,67 @@
+{
+ "scenario": "synth",
+ "trace": "/tmp/yure/trace_synth.jsonl",
+ "frames": [
+  {
+   "frame": 1,
+   "port_layers": 4,
+   "oracle_layers": 4,
+   "port_digest": "7c9c629e39a437d8",
+   "oracle_digest": "5deb903bf6a48832",
+   "differences": 0
+  },
+  {
+   "frame": 1,
+   "port_layers": 5,
+   "oracle_layers": 5,
+   "port_digest": "ed2501de8d57b345",
+   "oracle_digest": "894b9c0d093a63f1",
+   "differences": 0
+  },
+  {
+   "frame": 1,
+   "port_layers": 6,
+   "oracle_layers": 6,
+   "port_digest": "0a5e9cc603891dfb",
+   "oracle_digest": "8ed274975edf265e",
+   "differences": 0
+  },
+  {
+   "frame": 2,
+   "port_layers": 5,
+   "oracle_layers": 5,
+   "port_digest": "13f861588bdfb8f5",
+   "oracle_digest": "33d4bb4e2286a680",
+   "differences": 1
+  }
+ ],
+ "divergences": [
+  {
+   "frame": 2,
+   "items": [
+    {
+     "layer": ":/W0/BTN",
+     "field": "z",
+     "port": 7,
+     "oracle": 5
+    }
+   ],
+   "count": 1
+  }
+ ],
+ "known": [],
+ "commands": {
+  "CG": 4,
+  "CGACT": 1,
+  "CGEND": 1
+ },
+ "engine_errors": [],
+ "missing_assets": [
+  "bg/15_honoi"
+ ],
+ "unhandled": {},
+ "faults": {},
+ "frames_compared": 4,
+ "divergent_frames": 1,
+ "first_divergence": 2
+}
