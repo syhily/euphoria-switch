@@ -29,6 +29,8 @@ python scripts/run_p2_remaining_commands.py   # the 21 commands no other suite e
 python scripts/run_p2_remaining_commands.py --game   # the same on game/euphoriaHD.exe (PRODUCT = 2014-only command 99) -> p2_remaining_commands_game.json + _diff.json (FILEACT call-site offsets)
 python scripts/run_screen_copy_timing.py   # CGACT[ID=':/W0/' COPY2=1]: the layer-set CGACT flushes E/A and composes the set synchronously (in_dl=1) before the copy; every handler step by entry address -> screen_copy_timing_vectors.json
 python scripts/run_screen_copy_timing.py --game   # the same on game/euphoriaHD.exe (uc_compositor_game.py, hooks through game_map) -> screen_copy_timing_vectors_game.json + _diff.json
+python scripts/run_p3_decoder_table.py   # the real decoder (0x41ff31, eax = command number) over the real ysc.ybn: every command with no / full arguments, the 70 corpus commands' range-checked keywords below / above their range -> p3_decoder_table_vectors.json
+python scripts/run_p3_decoder_table.py --game   # the same on game/euphoriaHD.exe (decoder 0x420415, jump table 0x5707bc) -> p3_decoder_table_vectors_game.json + _diff.json (jump-table addresses)
 python scripts/run_let_vectors.py
 python scripts/run_let_vectors.py --game   # LET stores (menu / window / KEYLAST / MOUSELAST byte slots, _TEXT slots, mouse-L counter states, INP slot) on game/euphoriaHD.exe -> let_command_vectors_game.json + _diff.json
 python scripts/run_flow_vectors.py

@@ -224,6 +224,19 @@ and `Y` 768 in a 1024×768 window (and −1) → `0x18a88`; `WINDOW NO` 4 → `0
 window has no `CAPTION`). Every other kind is read from the `0x56d7bc` jump table and the
 `min`/`max` arrays after the real startup init (static).
 
+`reverse/evidence/p3_decoder_table_vectors.json` (`run_p3_decoder_table.py`) closes the rest: the
+decoder itself (`eax` = command number) runs over the real `ysc.ybn` for all 104 commands with no
+arguments and with every keyword (string keywords as `0x4d` literal packets, integers as `0x4c`
+push packets, `flag & 2` var-reference keywords omitted): return 0, no error, the slots hold the
+inputs. For the 70 commands Euphoria uses (`corpus_coverage_audit.json`) every range-checked keyword
+the corpus uses — 195 keywords, 360 cases — rejects the value one step below / above its runtime
+range with the kind's code (the jump table `0x56d7bc` and the `min`/`max` arrays `0x5965a0` /
+`0x596600` read after the startup init; kinds 25 and 28 also reject a negative value, kinds 24 and
+26/27 are bounded above only) and returns −1. The decoder assigns argument slots in record order
+(`arg_str + 0x1a0 + kw` holds the 1-based slot, 0 when absent; `arg_int[slot * 8]`, `arg_str[slot * 4]`).
+Game build (`p3_decoder_table_vectors_game.json`, `--game`, decoder `0x420415`, jump table `0x5707bc`):
+every command identical; the jump-table addresses are the one differing leaf.
+
 The port does not enforce these ranges: a value outside its kind never occurs in correct play (the
 original would stop with an engine error), so the port keeps executing the command. It does apply
 the conversion: `yu-gfx::int_arg`, the fast `CG` path, the general `apply_layer_params` path (every
@@ -1838,6 +1851,7 @@ python reverse/scripts/run_p0_fpcw.py
 python reverse/scripts/run_p0_transition2.py
 python reverse/scripts/run_p2_remaining_commands.py
 python reverse/scripts/run_screen_copy_timing.py
+python reverse/scripts/run_p3_decoder_table.py
 python reverse/scripts/run_rotation_vectors.py
 python reverse/scripts/run_cgact_pixels.py
 (cd reverse && shasum -a 256 -c SHA256SUMS)
@@ -2202,6 +2216,11 @@ From `マニュアル/YU-RIS/html/cg/cg.html` and the command reference:
 89 WINDOWEND  90 WINDOWINFO   91 WORD        92 YMV         93 YMVEND      94 YMVINFO     95 _          96 _IFDEF*
 97 _IFNDEF*   98 _IFEND*     99 PRODUCT     100 SYSTEMMODE* 101 COMPILEMODE* 102 RELEASEMODE* 103 PROJECTFOLDER* 104 (error strings)
 ```
+`ysc.ybn` v474 lists `CDDA` first (file index 1); the engine's command number — the handler-table index
+and the decoder's `eax` — is the file index minus one (CG = 1, PRODUCT = 99), the numbering of the table
+above and of `game_map.handler_slots()`. `p3_decoder_table_vectors.json` (`run_p3_decoder_table.py`)
+records the keyword list `[name, flag, kind]` of every command as the real decoder read it; the port's
+`YscmTable` equals all 104 lists (`decoder_table_matches_the_real_decoder_on_every_command`).
 `*` = no runtime handler (NULL slot; compile-time only). Full CGACT keyword indices are in §7.3 order;
 YSCD order: 0 ID, 1 ID2, 2 ID3, 3 ID4, 4 Z2, 5 SET, 6 SET2, 7 SETSTR, 8 X, 9 Y, 10 X2, 11 Y2, 12 SX,
 13 SY, 14 FX, 15 FY, 16 FX2, 17 FY2, 18 FSX, 19 FSY, 20 SIZE, 21 SIZE2, 22 SIZE3, 23 SIZE4, 24 SIZE5,

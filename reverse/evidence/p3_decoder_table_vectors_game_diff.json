@@ -1,0 +1,97 @@
+{
+ "ysc_version": {
+  "identical": true
+ },
+ "command_count": {
+  "identical": true
+ },
+ "keyword_count": {
+  "identical": true
+ },
+ "jump_table": {
+  "identical": false
+ },
+ "window_client": {
+  "identical": true
+ },
+ "commands": {
+  "identical": true
+ },
+ "identical_cases": 5,
+ "compared_cases": 6,
+ "differing_leaves": 1,
+ "leaves": [
+  {
+   "path": "jump_table",
+   "sdk": [
+    "0x0",
+    "0x420168",
+    "0x420168",
+    "0x42013a",
+    "0x42013a",
+    "0x42013a",
+    "0x42013a",
+    "0x42013a",
+    "0x42013a",
+    "0x42013a",
+    "0x42013a",
+    "0x42013a",
+    "0x42013a",
+    "0x42013a",
+    "0x42013a",
+    "0x42013a",
+    "0x42013a",
+    "0x42013a",
+    "0x42013a",
+    "0x42013a",
+    "0x42013a",
+    "0x42013a",
+    "0x42013a",
+    "0x42013a",
+    "0x420128",
+    "0x42011a",
+    "0x420107",
+    "0x4200f1",
+    "0x4200d1"
+   ],
+   "game": [
+    "0x0",
+    "0x42064c",
+    "0x42064c",
+    "0x42061e",
+    "0x42061e",
+    "0x42061e",
+    "0x42061e",
+    "0x42061e",
+    "0x42061e",
+    "0x42061e",
+    "0x42061e",
+    "0x42061e",
+    "0x42061e",
+    "0x42061e",
+    "0x42061e",
+    "0x42061e",
+    "0x42061e",
+    "0x42061e",
+    "0x42061e",
+    "0x42061e",
+    "0x42061e",
+    "0x42061e",
+    "0x42061e",
+    "0x42061e",
+    "0x42060c",
+    "0x4205fe",
+    "0x4205eb",
+    "0x4205d5",
+    "0x4205b5"
+   ]
+  }
+ ],
+ "twins": {
+  "decoder": "0x420415",
+  "min_table": "0x5975a0",
+  "max_table": "0x597600",
+  "jump_table": "0x5707bc",
+  "window": "0x7e46a0"
+ }
+}

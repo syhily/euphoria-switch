@@ -4183,6 +4183,172 @@ mod frame_skip_tests {
         let next = engine.tick().unwrap();
         assert!(next.report.rendered, "the skipped frame stays dirty");
     }
+
+    /// `p3_decoder_table_vectors.json` (the real decoder `0x41ff31` called directly over the real
+    /// `ysc.ybn`, every command number through `game_map.game_command` on the game build): the
+    /// port's parsed command table — every command's name and every keyword's name / flag / range
+    /// kind in order — equals the table the engine decoded with; every command decodes with no
+    /// arguments and with every keyword given (return 0, no error, the integer and string slots
+    /// hold the inputs); for the 70 commands Euphoria uses, every range-checked keyword the corpus
+    /// uses rejects the value below and above its runtime range with the kind's engine error code
+    /// (`0x18a92` kinds 1–2 below the minimum, `0x18a88` kinds 3–23 either side, `0x18a9c` kind 24,
+    /// `0x18aa6` kind 25, `0x18b64` / `0x18b5a` kind 28) and the decoder returns −1. The game build
+    /// is identical except the jump-table addresses (`_game_diff`: 5/6 cases, one leaf).
+    #[test]
+    fn decoder_table_matches_the_real_decoder_on_every_command() {
+        use crate::test_evidence::{children, get, int, ints, rows};
+        let sdk = rows(include_str!(
+            "../../../../reverse/evidence/p3_decoder_table_vectors.flat.tsv"
+        ));
+        let game = rows(include_str!(
+            "../../../../reverse/evidence/p3_decoder_table_vectors_game.flat.tsv"
+        ));
+        for (path, value) in &sdk {
+            if !path.starts_with("jump_table") {
+                assert_eq!(get(&game, path), value, "{path}");
+            }
+        }
+        let diff = rows(include_str!(
+            "../../../../reverse/evidence/p3_decoder_table_vectors_game_diff.flat.tsv"
+        ));
+        assert_eq!(get(&diff, "identical_cases"), "5");
+        assert_eq!(get(&diff, "compared_cases"), "6");
+        assert_eq!(get(&diff, "differing_leaves"), "1");
+        assert_eq!(get(&diff, "leaves.0.path"), "\"jump_table\"");
+        let check = rows(include_str!(
+            "../../../../reverse/evidence/sdk_game_address_check.flat.tsv"
+        ));
+        assert_eq!(
+            get(&diff, "twins.decoder"),
+            get(&check, "code.decoder.generated")
+        );
+        assert_eq!(int(get(&sdk, "ysc_version")), 474);
+        assert_eq!(int(get(&sdk, "command_count")), 104);
+        assert_eq!(int(get(&sdk, "keyword_count")), 925);
+
+        let expected_error = |kind: i64, below: bool| -> Option<i64> {
+            match kind {
+                1 | 2 => below.then_some(0x18a92),
+                3..=23 => Some(0x18a88),
+                24 => (!below).then_some(0x18a9c),
+                25 => (!below).then_some(0x18aa6),
+                26 | 27 => Some(0x18a88),
+                28 => Some(if below { 0x18b64 } else { 0x18b5a }),
+                _ => None,
+            }
+        };
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../game");
+        let project = Project::discover(&root, None).unwrap();
+        let mut opts = EngineOptions::default();
+        opts.backend = Backend::Soft;
+        opts.render = false;
+        let engine = Engine::new(project, opts).unwrap();
+        let table = engine
+            .vm
+            .as_ref()
+            .unwrap()
+            .tables()
+            .boot
+            .yscm
+            .format
+            .clone();
+        let commands = children(&sdk, "commands");
+        assert_eq!(commands.len(), 104);
+        assert_eq!(table.commands.len(), 104);
+        let mut used = 0;
+        let mut range_keywords = 0;
+        let mut range_checks = 0;
+        for (i, cmd) in table.commands.iter().enumerate() {
+            let base = format!("commands.{i}");
+            assert_eq!(int(get(&sdk, &format!("{base}.cmd_id"))), i as i64);
+            assert_eq!(
+                get(&sdk, &format!("{base}.name")),
+                &format!("\"{}\"", cmd.name),
+                "{base}"
+            );
+            // the keyword table as the engine read it: [name, flag, kind] in order
+            let kw_text = format!(
+                "[{}]",
+                cmd.args
+                    .iter()
+                    .map(|a| format!("[\"{}\",{},{}]", a.name, a.flag, a.kind))
+                    .collect::<Vec<_>>()
+                    .join(",")
+            );
+            assert_eq!(get(&sdk, &format!("{base}.kw")), &kw_text, "{base}.kw");
+            assert_eq!(
+                int(get(&sdk, &format!("{base}.none.ret"))),
+                0,
+                "{base}.none"
+            );
+            assert_eq!(get(&sdk, &format!("{base}.none.errors")), "[]");
+            assert_eq!(
+                int(get(&sdk, &format!("{base}.full.ret"))),
+                0,
+                "{base}.full"
+            );
+            assert_eq!(get(&sdk, &format!("{base}.full.errors")), "[]");
+            let has = |path: String| sdk.iter().any(|(k, _)| *k == path);
+            for (j, arg) in cmd.args.iter().enumerate() {
+                if arg.flag & 1 != 0 {
+                    assert_eq!(
+                        get(&sdk, &format!("{base}.full.strs.{j}")),
+                        "\"S\"",
+                        "{base}.strs.{j}"
+                    );
+                } else if arg.flag & 2 == 0 {
+                    assert!(
+                        has(format!("{base}.full.ints.{j}")),
+                        "{base}.ints.{j} decoded"
+                    );
+                } else {
+                    assert!(
+                        ints(get(&sdk, &format!("{base}.full.var_ref_skipped")))
+                            .contains(&(j as i64)),
+                        "{base}: the var-reference keyword {j} is listed as skipped"
+                    );
+                }
+            }
+            if get(&sdk, &format!("{base}.used")) == "true" {
+                used += 1;
+                let ranged = children(&sdk, &format!("{base}.range"));
+                range_keywords += ranged.len();
+                for kw_index in ranged {
+                    let r = format!("{base}.range.{kw_index}");
+                    assert_eq!(
+                        get(&sdk, &format!("{r}.name")),
+                        &format!("\"{}\"", cmd.args[kw_index].name)
+                    );
+                    assert_eq!(
+                        int(get(&sdk, &format!("{r}.kind"))),
+                        i64::from(cmd.args[kw_index].kind)
+                    );
+                    for (which, below) in [("low", true), ("high", false)] {
+                        if has(format!("{r}.{which}.ret")) {
+                            range_checks += 1;
+                            assert_eq!(
+                                int(get(&sdk, &format!("{r}.{which}.ret"))),
+                                -1,
+                                "{r}.{which}"
+                            );
+                            if let Some(code) =
+                                expected_error(i64::from(cmd.args[kw_index].kind), below)
+                            {
+                                assert_eq!(
+                                    ints(get(&sdk, &format!("{r}.{which}.errors"))),
+                                    [code],
+                                    "{r}.{which}"
+                                );
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        assert_eq!(used, 70);
+        assert_eq!(range_keywords, 195);
+        assert_eq!(range_checks, 360);
+    }
 }
 
 #[cfg(test)]
