@@ -1752,9 +1752,13 @@ the recorded-trace oracle executes CG/CGACT/CGEND through real handlers over the
 its pure-Unicorn approximations are explicit: `CGACT TEXT` is skipped and counted
 (`skipped_text_commands`) because GDI is absent; `CGINFO`, `FONT`, and `FONTINFO` are skipped/not
 compared; the ID classifier `0x40ccbc` runs for real with the start-up's path-special table installed
-and names are byte-exact (trace strings `\u00XX` per byte, latin-1 engine strings, CP932 asset keys); missing assets fall back to the engine 1×1 default
+and names are byte-exact (trace strings `\u00XX` per byte, latin-1 engine strings, CP932 asset keys); missing
+assets fall back to the engine 1×1 default
 `(128,128,128,0)` via `ResidentAssets`; `EUPHORIA_PRELOAD_FILE` preloads NUL-separated trace asset keys
-at boot; image jobs run synchronously with index 0; and end-of-frame snapshots are written after
+at boot; image jobs run synchronously with index 0; the kernel harness's 10-million-instruction cap per
+call is lifted for the oracle (`Engine.max_instructions = 0`: a group `CGACT` composes every visible
+child of the set before its operation, and the cap used to stop the handler inside that compose so that
+the operation itself never ran); and end-of-frame snapshots are written after
 render/bake; malloc/realloc/free use a harness bump allocator with exact-size free-list reuse and
 released per-command `ARG_STR` buffers rather than the Windows heap (heap placements above
 `0x80000000` are a known harness hazard and are kept out of the mapped working range). Large traces

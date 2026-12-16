@@ -76,4 +76,6 @@ The software is provided "as is", without warranties of any kind regarding compa
 
 [![GPLv3 Logo](https://www.gnu.org/graphics/gplv3-127x51.png)](LICENSE)
 
-GPL-3.0-or-later, matching `yuris-kernel`. See `LICENSE` and `NOTICE`. Third-party license texts are collected in `switch/assets/licenses/` and packaged as `romfs:/licenses/`. The bundled localization carries its own redistribution notice in `switch/assets/licenses/Euphoria-Localization-License.txt`.
+- GPL-3.0-or-later, matching `yuris-kernel`. See `LICENSE` and `NOTICE`.
+- Third-party license texts are collected in `switch/assets/licenses/` and packaged as `romfs:/licenses/`.
+- The bundled localization carries its own redistribution notice in `switch/assets/licenses/Euphoria-Localization-License.txt`.
