@@ -924,7 +924,7 @@ impl WgpuRenderer {
                     .with_detail("no screen target at frame end")
             })?;
             let t_inside = started.elapsed();
-            let mut out = if streaming {
+            let out = if streaming {
                 self.readback.read(
                     &self.ctx,
                     &screen.texture,

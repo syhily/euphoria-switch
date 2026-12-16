@@ -17,7 +17,14 @@
  "rectpaint3_reversed_region": {
   "identical": true
  },
- "identical_cases": 6,
+ "size_flag_copy_set": {
+  "identical": true
+ },
+ "size_flag_copy_clear": {
+  "identical": true
+ },
+ "identical_cases": 8,
+ "compared_cases": 8,
  "differing_leaves": 0,
  "leaves": [],
  "twins": {

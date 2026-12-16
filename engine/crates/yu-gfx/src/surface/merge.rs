@@ -287,7 +287,6 @@ mod tests {
     /// source onto a D = 128 target.
     #[test]
     fn dispatch_cases_match_their_golden_rows() {
-        let evidence = include_str!("../../../../../reverse/evidence/merge_golden_full.tsv");
         let lookup = golden;
         for (merge2, src_alpha, dst_alpha, initial, upper) in [
             (false, 256, 256, [50, 60, 70, 0], [200, 100, 50, 1]),

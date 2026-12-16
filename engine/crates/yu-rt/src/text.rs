@@ -1301,6 +1301,7 @@ mod tests {
         assert_eq!(get(&diff, "twins.text_step_entry"), "\"0x404860\"");
     }
 
+    #[test]
     fn text_out_fold_and_limits_match_0474_vectors() {
         use crate::test_evidence::{get, rows};
         use crate::value::Value;

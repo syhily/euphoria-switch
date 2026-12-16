@@ -670,7 +670,7 @@ mod tests {
     /// describe the SDK vs game comparison it claims.
     #[test]
     fn game_build_blend_grids_match_the_kernels_and_the_sdk_run() {
-        use crate::test_evidence::{children, get, int, ints, rows};
+        use crate::test_evidence::{get, int, ints, rows};
         let mm3 = rows(include_str!(
             "../../../../../reverse/evidence/cpu_blend_mm3_game.flat.tsv"
         ));

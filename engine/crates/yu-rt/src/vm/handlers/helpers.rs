@@ -972,7 +972,7 @@ mod csv_parse_tests {
         csv_line_count_0466, cut_chars, fullwidth_case, math3d_project, parse_csv_cells,
         parse_csv_cells_lined, str_char_count_with,
     };
-    use crate::test_evidence::{floats, get, ints, rows};
+    use crate::test_evidence::{get, rows};
     use yu_format::Codec;
 
     /// `reverse/evidence/p0_flow_let_ops_vectors.json` `let_ops` (real `0x41f90c`/`0x41f978`

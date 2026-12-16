@@ -1417,6 +1417,35 @@ impl GfxState {
         f
     }
 
+    fn trace_layer_size(&self, id: &LayerId, layer: &Layer) -> SizeU32 {
+        if layer.is_group() {
+            return self.set_canvas_size(id, layer);
+        }
+        if let (Ok(width), Ok(height)) = (
+            self.query_layer_size(layer, true),
+            self.query_layer_size(layer, false),
+        ) {
+            if width > 0 || height > 0 {
+                return SizeU32 {
+                    width: u32::try_from(width).unwrap_or(0),
+                    height: u32::try_from(height).unwrap_or(0),
+                };
+            }
+        }
+        match &layer.texture {
+            TextureRef::Asset(key) => self
+                .resident_assets
+                .freeze(key)
+                .map(|asset| crate::FrozenSurface::Asset(asset).size()),
+            _ => None,
+        }
+        .or_else(|| layer.image_size())
+        .unwrap_or(SizeU32 {
+            width: 1,
+            height: 1,
+        })
+    }
+
     pub fn trace_snapshot(&self) -> String {
         let mut ids: Vec<&LayerId> = self.nodes.keys().collect();
         ids.sort_by(|a, b| a.as_bytes().cmp(b.as_bytes()));
@@ -1426,7 +1455,8 @@ impl GfxState {
             if i > 0 {
                 out.push(',');
             }
-            let size = layer.image_size();
+            let size = self.trace_layer_size(id, layer);
+            let alpha_aware = self.layer_pixel_alpha(layer);
             let texture = match &layer.texture {
                 TextureRef::Asset(name) => {
                     format!("asset:{}", String::from_utf8_lossy(name))
@@ -1454,10 +1484,10 @@ impl GfxState {
                 layer.blend as u8,
                 layer.transform.x,
                 layer.transform.y,
-                size.map_or(0, |s| s.width),
-                size.map_or(0, |s| s.height),
+                size.width,
+                size.height,
                 texture,
-                u8::from(layer.alpha_aware),
+                u8::from(alpha_aware),
                 layer
                     .mask
                     .as_ref()
@@ -4453,8 +4483,6 @@ impl GfxState {
                         }),
                     };
                     layer.fill = Some([128, 128, 128, 0]);
-                    // the engine's FILE='' path leaves the transparency flag clear
-                    // (empty_canvas_flag_vectors.json): job 0x65 blends all four bytes by the layer alpha
                     layer.alpha_aware = false;
                 }
             }
@@ -4632,8 +4660,6 @@ impl GfxState {
         layer.texture = TextureRef::Snapshot(id);
         layer.fill = None;
 
-        // FILE='' keeps the transparency flag clear in the engine: the fill composites like
-        // job 0x65 (empty_canvas_flag_vectors.json)
         layer.alpha_aware = false;
     }
 
@@ -7441,6 +7467,11 @@ impl GfxState {
                 width: w.round() as u32,
                 height: h.round() as u32,
             });
+        let scale_source_alpha = image_action.is_scale()
+            && self
+                .nodes
+                .get(source)
+                .is_some_and(|node| self.layer_pixel_alpha(&node.layer));
         if executable {
             if matches!(image_action, ImageAction::Merge | ImageAction::Merge2)
                 && [sx, sy, x2, y2].iter().all(Option::is_none)
@@ -7509,6 +7540,9 @@ impl GfxState {
                     && size.width * size.height <= 128 * 1024 * 1024 / 4
                     && self.update_surface(dest, None, edit)
                 {
+                    if let Some(node) = self.nodes.get_mut(dest) {
+                        Arc::make_mut(&mut node.layer).alpha_aware = scale_source_alpha;
+                    }
                     self.set_scaled_size(dest, size);
                     return;
                 }
@@ -7623,6 +7657,11 @@ impl GfxState {
         }
 
         if let (Some(t), Some(size)) = (target.as_ref(), scaled_size) {
+            if image_action.is_scale() {
+                if let Some(node) = self.nodes.get_mut(t) {
+                    Arc::make_mut(&mut node.layer).alpha_aware = scale_source_alpha;
+                }
+            }
             self.set_scaled_size(t, size);
         }
         if !executable {
@@ -9759,7 +9798,9 @@ fn region_covers_whole(
 fn paint_flag(action: &ImageAction, set: Option<&EngineValue>, whole_layer: bool) -> Option<bool> {
     let alpha = set.and_then(EngineValue::as_int);
     match action {
-        ImageAction::RectPaint3 => Some(true),
+        ImageAction::RectPaint3 => {
+            Some(alpha.map_or(true, |value| ((value as u32 >> 24) & 0xff) != 0xff))
+        }
         ImageAction::RectPaint2 if alpha == Some(255) => Some(!whole_layer),
         ImageAction::RectPaint2 => Some(true),
 
@@ -10995,7 +11036,7 @@ mod rectpaint_flag_tests {
             }
             checked += 1;
         }
-        assert_eq!(checked, 12);
+        assert_eq!(checked, 14);
     }
 
     /// `rectpaint_flag_vectors_game.json` against the SDK run: the transparency flag after every
@@ -12806,7 +12847,7 @@ mod alpha_zero_leaf_tests {
             ("copy2_same_layer_region", [(2, 2, 3, 3)], true),
             ("copy2_overhang_clips_to_source", [(2, 2, 9, 9)], false),
         ] {
-            let mut state = copy(&region, same_layer);
+            let state = copy(&region, same_layer);
             let target = if same_layer {
                 LayerId::new(b":/W0/A".to_vec())
             } else {
@@ -12964,7 +13005,6 @@ mod alpha_zero_leaf_tests {
                 );
             };
             let intv = |v: i64| EngineValue::Int(v);
-            let id = |name: &str| LayerId::new(format!(":/W0/{name}").into_bytes());
 
             // same_tick_repeated_e
             let mut state = GfxState::new(table.clone(), GfxConfig::new(Viewport::new(16, 16)));
@@ -13587,7 +13627,7 @@ mod alpha_zero_leaf_tests {
 
             // copy_keeps_target_pending_e
             let mut state = GfxState::new(table.clone(), GfxConfig::new(Viewport::new(16, 16)));
-            let a = add(&mut state, "A", 200, 0);
+            add(&mut state, "A", 200, 0);
             let b = add(&mut state, "B", 256, 1);
             cg(&mut state, b"B", &[("E", intv(0), false)]);
             cgact(
@@ -13700,7 +13740,7 @@ mod alpha_zero_leaf_tests {
     /// `RECTPAINT3` writes nothing but sets the flag.
     #[test]
     fn cgact_command_vectors_match_0474_handler() {
-        use crate::test_evidence::{get, int, nested_u8, rows};
+        use crate::test_evidence::{get, int, ints, nested_u8, rows};
         use yu_rt::event::{ArgValue, Domain, VmEvent};
         let evidence = rows(include_str!(
             "../../../../reverse/evidence/cgact_command_vectors.flat.tsv"
@@ -13794,7 +13834,7 @@ mod alpha_zero_leaf_tests {
         let raw = [-5i64, 99, -7, 88];
 
         // clamp_without_operation: ID(A) X Y X2 Y2 — only a lookup, nothing else.
-        let (mut state, a, _) = fresh();
+        let (mut state, _, _) = fresh();
         act(
             &mut state,
             &[
@@ -13940,13 +13980,52 @@ mod alpha_zero_leaf_tests {
             "the flag follows the command"
         );
         assert!(state.diagnostics().is_empty(), "{:?}", state.diagnostics());
+
+        for case in ["size_flag_copy_set", "size_flag_copy_clear"] {
+            let source_flag = int(get(&evidence, &format!("{case}.source_flag7e"))) != 0;
+            let target_flag = int(get(&evidence, &format!("{case}.target_flag7e"))) != 0;
+            assert_eq!(target_flag, source_flag, "{case}");
+            assert_eq!(
+                ints(get(&evidence, &format!("{case}.size"))),
+                vec![4, 4],
+                "{case}"
+            );
+            let (mut state, a, b) = fresh();
+            Arc::make_mut(&mut state.nodes.get_mut(&a).expect("source").layer).alpha_aware =
+                source_flag;
+            Arc::make_mut(&mut state.nodes.get_mut(&b).expect("target").layer).alpha_aware =
+                !source_flag;
+            act(
+                &mut state,
+                &[
+                    ("ID", Value::Str(b"A".to_vec())),
+                    ("ID2", Value::Str(b"B".to_vec())),
+                    ("SX", Value::Int(4)),
+                    ("SY", Value::Int(4)),
+                    ("SIZE", Value::Int(1)),
+                ],
+            );
+            assert_eq!(
+                state.nodes[&b].layer.alpha_aware, target_flag,
+                "{case}: SIZE copies the source transparency flag to the target"
+            );
+            assert_eq!(
+                state.nodes[&b].layer.image_size(),
+                Some(SizeU32 {
+                    width: 4,
+                    height: 4
+                }),
+                "{case}"
+            );
+        }
     }
 
     /// `cgact_command_vectors_game.json` against the SDK run: coordinate clamping with and
-    /// without an operation, COPY2 ID→ID2, SIZE / MEIDO as terminal operations and RECTPAINT3's
-    /// reversed region are identical on the game build (CGACT entry `0x426fd4 -> 0x426a20`, the
-    /// coordinate probes and operation entry points paired through the maps; both harnesses run
-    /// with the worker gate off, so SIZE keeps its allocation prefill).
+    /// without an operation, COPY2 ID→ID2, SIZE / MEIDO as terminal operations, RECTPAINT3's
+    /// reversed region and SIZE's transparency-flag transfer are identical on the game build
+    /// (CGACT entry `0x426fd4 -> 0x426a20`, the coordinate probes and operation entry points
+    /// paired through the maps; both harnesses run with the worker gate off, so SIZE keeps its
+    /// allocation prefill).
     #[test]
     fn cgact_command_vectors_are_identical_on_the_game_build() {
         use crate::test_evidence::{get, rows};
@@ -13964,7 +14043,7 @@ mod alpha_zero_leaf_tests {
             "../../../../reverse/evidence/cgact_command_vectors_game_diff.flat.tsv"
         ));
         assert_eq!(get(&diff, "differing_leaves"), "0");
-        assert_eq!(get(&diff, "identical_cases"), "6");
+        assert_eq!(get(&diff, "identical_cases"), "8");
         let check = rows(include_str!(
             "../../../../reverse/evidence/sdk_game_address_check.flat.tsv"
         ));
@@ -14040,7 +14119,6 @@ mod alpha_zero_leaf_tests {
             ],
         );
         let child = path::normalize(b"G/C", None, false).path;
-        let group = path::normalize(b"G/", None, true).path;
         {
             let l = Arc::make_mut(&mut state.nodes.get_mut(&child).expect("child").layer);
             l.fill = Some([100, 100, 100, 255]);
@@ -14339,7 +14417,7 @@ mod alpha_zero_leaf_tests {
     /// rects, so this pins the rule as a reference only.
     #[test]
     fn dirty_rect_propagation_reference_matches_0474_and_the_game_build() {
-        use crate::test_evidence::{get, int, ints, rows};
+        use crate::test_evidence::{get, ints, rows};
         for evidence in [
             rows(include_str!(
                 "../../../../reverse/evidence/render_dirty_vectors.flat.tsv"
@@ -14356,11 +14434,6 @@ mod alpha_zero_leaf_tests {
                 y2: i32,
             }
             impl Rect {
-                fn valid(self) -> bool {
-                    self.x2 >= self.x
-                        && self.y2 >= self.y
-                        && !(self.x == 0 && self.y == 0 && self.x2 == 0 && self.y2 == 0)
-                }
                 fn union(self, o: Self) -> Self {
                     Self {
                         x: self.x.min(o.x),
@@ -15481,11 +15554,6 @@ mod p3_static_dynamic_tests {
                 script: None,
                 pc: None,
             }]);
-            let target = if matches!(kw, "COPY" | "COPY2") {
-                &b
-            } else {
-                &a
-            };
             if matches!(kw, "COPY" | "COPY2") {
                 let actual = st
                     .layer_surface(&b)

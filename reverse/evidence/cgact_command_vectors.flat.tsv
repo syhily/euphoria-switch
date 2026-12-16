@@ -22,3 +22,9 @@ meido_is_terminal_over_rectpaint.lookups	["A"]
 rectpaint3_reversed_region.pixels	[[10,20,30,40],[50,60,70,80],[90,100,110,120],[130,140,150,160]]
 rectpaint3_reversed_region.flag7e	1
 rectpaint3_reversed_region.operations	["0x429f19","0x42ba64"]
+size_flag_copy_set.source_flag7e	1
+size_flag_copy_set.target_flag7e	1
+size_flag_copy_set.size	[4,4]
+size_flag_copy_clear.source_flag7e	0
+size_flag_copy_clear.target_flag7e	0
+size_flag_copy_clear.size	[4,4]

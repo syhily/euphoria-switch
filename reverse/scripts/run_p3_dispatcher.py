@@ -380,10 +380,23 @@ def cases():
         "A",
         True,
     )
-    for case, w, h in (("akarusa", 4, 4), ("copy2_region", 2, 2), ("alloc_4x2", 4, 2), ("alloc_2x4", 2, 4), ("copy2_region_4x2", 4, 2)):
+    for case, w, h in (
+        ("akarusa", 4, 4),
+        ("copy2_region", 2, 2),
+        ("alloc_4x2", 4, 2),
+        ("alloc_2x4", 2, 4),
+        ("copy2_region_4x2", 4, 2),
+    ):
         r = out[case]
-        assert (r["after"]["w"], r["after"]["h"]) == (w, h), (case, r["after"]["w"], r["after"]["h"])
-        assert r["allocation_sizes"][0] == 4 * w * h + 4 * w + 4, (case, r["allocation_sizes"])
+        assert (r["after"]["w"], r["after"]["h"]) == (w, h), (
+            case,
+            r["after"]["w"],
+            r["after"]["h"],
+        )
+        assert r["allocation_sizes"][0] == 4 * w * h + 4 * w + 4, (
+            case,
+            r["allocation_sizes"],
+        )
     return out
 
 

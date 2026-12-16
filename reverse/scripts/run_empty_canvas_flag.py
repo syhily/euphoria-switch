@@ -83,7 +83,9 @@ def main():
     assert e128["pixels"][0] == [64, 192, 64, 128], e128
     assert [j[0] for j in e256["jobs"] if j[3] == "L"] == ["0x65"], e256
     assert [j[0] for j in e128["jobs"] if j[3] == "L"] == ["0x65"], e128
-    assert [j[0] for j in out["aware_flag_a256"]["jobs"] if j[3] == "L"] == ["0x67"], out
+    assert [j[0] for j in out["aware_flag_a256"]["jobs"] if j[3] == "L"] == [
+        "0x67"
+    ], out
     # the alpha-aware job over green: the 2014 kernel leaves the destination exactly (255), the
     # 0.474 one a +-1 residue (254) — the known build difference of the 0x67 kernel
     aware = (0, 255, 0, 255) if GAME else (0, 254, 0, 254)

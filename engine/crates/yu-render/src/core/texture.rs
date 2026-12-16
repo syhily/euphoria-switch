@@ -549,6 +549,7 @@ impl TextureStore {
         self.resident_assets.clone()
     }
 
+    #[cfg(feature = "backend-wgpu")]
     pub(crate) fn is_current(&self, asset: &yu_gfx::FrozenAsset) -> bool {
         self.cache
             .get(&asset.key)
@@ -1498,16 +1499,17 @@ impl TextureStore {
             let (_, candidate, lookup) = &jobs[0];
             let outcome = match source.open(lookup) {
                 Ok(bytes) => {
+                    let has_alpha = source_has_alpha_channel(&bytes);
                     let result = std::panic::catch_unwind(|| decode_asset(&bytes, tuning))
                         .unwrap_or_else(|_| Err("PNG decode thread panicked".to_string()));
-                    Ok((bytes.len(), result))
+                    Ok((bytes.len(), has_alpha, result))
                 }
                 Err(diag) => Err(diag),
             };
             let elapsed_us = u64::try_from(started.elapsed().as_micros()).unwrap_or(u64::MAX);
             self.decode_us = self.decode_us.saturating_add(elapsed_us);
             match outcome {
-                Ok((read_bytes, result)) => {
+                Ok((read_bytes, has_alpha, result)) => {
                     if tuning.asset_timing {
                         log::warn!(
                             target: "yu-render",
@@ -1516,7 +1518,7 @@ impl TextureStore {
                             read_bytes
                         );
                     }
-                    self.store_preload_result(0, result, &jobs);
+                    self.store_preload_result(0, result, has_alpha, &jobs);
                 }
                 Err(diag) => {
                     let key = &jobs[0].0;
@@ -1545,7 +1547,7 @@ impl TextureStore {
             .min(jobs.len());
         let job_list = jobs.as_slice();
         let next = std::sync::atomic::AtomicUsize::new(0);
-        let mut decoded: Vec<(usize, Result<(usize, Result<Texture, String>), Diag>)> =
+        let mut decoded: Vec<(usize, Result<(usize, bool, Result<Texture, String>), Diag>)> =
             std::thread::scope(|scope| {
                 let mut handles = Vec::new();
                 for _ in 0..workers {
@@ -1561,12 +1563,13 @@ impl TextureStore {
                             let outcome = match source.open(lookup) {
                                 Ok(bytes) => {
                                     let len = bytes.len();
+                                    let has_alpha = source_has_alpha_channel(&bytes);
                                     let result =
                                         std::panic::catch_unwind(|| decode_asset(&bytes, tuning))
                                             .unwrap_or_else(|_| {
                                                 Err("PNG decode thread panicked".to_string())
                                             });
-                                    Ok((len, result))
+                                    Ok((len, has_alpha, result))
                                 }
                                 Err(diag) => Err(diag),
                             };
@@ -1595,9 +1598,9 @@ impl TextureStore {
         decoded.sort_unstable_by_key(|(index, _)| *index);
         for (index, outcome) in decoded {
             match outcome {
-                Ok((bytes, result)) => {
+                Ok((bytes, has_alpha, result)) => {
                     read_bytes = read_bytes.saturating_add(bytes);
-                    self.store_preload_result(index, result, &jobs);
+                    self.store_preload_result(index, result, has_alpha, &jobs);
                 }
                 Err(diag) => {
                     let (key, candidate, _) = &jobs[index];
@@ -1632,6 +1635,7 @@ impl TextureStore {
         &mut self,
         index: usize,
         result: Result<Texture, String>,
+        has_alpha: bool,
         jobs: &[(Vec<u8>, Vec<u8>, LookupKey)],
     ) {
         let (key, candidate, _) = &jobs[index];
@@ -1639,6 +1643,7 @@ impl TextureStore {
             Ok(texture) => {
                 self.decoded += 1;
                 self.decode_bytes = self.decode_bytes.saturating_add(texture.rgba.len() as u64);
+                self.set_alpha_channel(key, has_alpha);
                 Cached {
                     resolved: Some(std::rc::Rc::from(candidate.as_slice())),
                     result: Ok(std::rc::Rc::new(texture)),

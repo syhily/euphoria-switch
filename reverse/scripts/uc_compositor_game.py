@@ -63,6 +63,17 @@ X, Y, W, H, ALPHA, T, TA, FLAG, MODE, E, BUF, MASK, FNAME, REF = (
 SET_EVENT_STUB = 0x0F000200
 WAIT_OBJ_STUB = 0x0F000220
 WORKER_SLOT = 0x0F000280
+IMAGE_WORKERS = {k: v for k, v in WORKERS.items() if k in (0x0B, 0x15, 0x29)}
+CODE_ADDRS = (
+    0x0F000100,
+    0x0F000200,
+    G["lookup"],
+    G["malloc"],
+    REALLOC,
+    G["free"],
+    G["pathnorm"],
+    G["loader"],
+)
 
 
 class Compositor:
@@ -127,8 +138,16 @@ class Compositor:
         self.e.p32(ROOT_SLOT, 0)
         self.u.mem_write(self.DATA + 0x100, b"\x00" * 0x200)
 
-        self.u.hook_add(UC_HOOK_CODE, self._hook_code)
+        self.code_hook_addrs = set()
+        self._hook_addresses(CODE_ADDRS)
         self.u.hook_add(UC_HOOK_MEM_UNMAPPED, self._hook_unmapped)
+
+    def _hook_addresses(self, addrs):
+        for a in addrs:
+            if a is None or a in self.code_hook_addrs:
+                continue
+            self.code_hook_addrs.add(a)
+            self.u.hook_add(UC_HOOK_CODE, self._hook_code, begin=a, end=a)
 
     def r32(self, a):
         return struct.unpack("<I", self.u.mem_read(a, 4))[0]
@@ -179,6 +198,10 @@ class Compositor:
         self.trace.append(hex(a))
         if a == SET_EVENT_STUB:
             job = self.r32(JOB["job"])
+            image_worker = IMAGE_WORKERS.get(job)
+            if image_worker is not None:
+                self.e.p32(WORKER_SLOT, image_worker)
+                return
             if WORKERS.get(job) is None:
                 raise RuntimeError(f"unexpected compositor worker job {hex(job)}")
             self.e.p32(WORKER_SLOT, WORKERS[job])
@@ -294,6 +317,10 @@ class Compositor:
         self.u.mem_write(node, b"\x00" * 0x40)
         self.e.p32(node + 0x14, name_buf)
         self.e.p32(node + 0x18, len(name))
+        self.e.cdecl(0x484C10, [0, name_buf, len(name)])
+        self.e.p32(
+            node + 0x1C, (self.u.reg_read(UC_X86_REG_EAX) & 0x7FFFFFFF) | 0x80000000
+        )
         self.u.mem_write(node + 0x30, bytes([1 if is_group else 0]))
         self.e.p32(node + 0x34, img)
         self.e.p32(img + MASK, mask_str)

@@ -1860,12 +1860,7 @@ impl Engine {
         let events = vm.take_events();
         self.events_drained += events.len() as u64;
         if let Some(trace) = self.command_trace.clone() {
-            use std::io::Write;
-            // the VM drops the oldest quarter of its event buffer when it fills up: the oracle
-            // cannot replay a pass with dropped events, so the count travels with every tick
             let dropped = vm.events_dropped();
-            // `EUPHORIA_COMMAND_TRACE_VM=1` adds the VM's own `command` / `jump` lines (tens of
-            // thousands per frame); the layer-table oracle only needs the lines below
             let vm_lines = std::env::var_os("EUPHORIA_COMMAND_TRACE_VM").is_some();
             if trace.open() {
                 let rest: Vec<yu_rt::event::VmEvent> = events
@@ -1946,7 +1941,7 @@ impl Engine {
             self.last_preload_ms = 0.0;
             self.last_preload_assets = 0;
             self.last_preload_errors = 0;
-        } else if self.renderer.prefetch_enabled() {
+        } else if self.renderer.prefetch_enabled() && self.command_trace.is_none() {
             let started = Instant::now();
             let queued = self.renderer.prefetch_assets(&preloads);
             self.last_preload_ms = started.elapsed().as_secs_f64() * 1000.0;
@@ -2103,6 +2098,14 @@ impl Engine {
                 state.borrow().commit_baked(&report.failed_targets);
             } else if !skip_frame {
                 state.borrow().discard_baked();
+            }
+        }
+        if let Some(trace) = self.command_trace.clone() {
+            if let Some(frame) = trace.take_pending_snapshot() {
+                if let Some(state) = &self.state {
+                    let snapshot = state.borrow().trace_snapshot();
+                    trace.write_snapshot(frame, &snapshot);
+                }
             }
         }
         self.last_screen = screen;
@@ -3599,12 +3602,6 @@ fn font_bytes_has_family(opts: &EngineOptions, family: &str) -> bool {
     })
 }
 
-/// `EUPHORIA_COMMAND_TRACE=<path>`: the phase-IV oracle's input. `TraceHost` wraps the graphics
-/// host, so every graphics command the VM hands over (the boot phase included) is written as a
-/// `domain_call` JSONL line and every frame end is followed by the layer table as the frame left it
-/// (`GfxState::trace_snapshot`); the per-tick tap adds the VM's own events (`command`, `jump`,
-/// `wait`, task and diagnostic lines) with its dropped count. `EUPHORIA_COMMAND_TRACE_FRAMES=<n>`
-/// closes the file after n frames (the first pass of a repeated perf scenario).
 #[derive(Clone)]
 struct TraceSink(Rc<RefCell<TraceSinkInner>>);
 
@@ -3612,6 +3609,7 @@ struct TraceSinkInner {
     file: Option<std::io::BufWriter<std::fs::File>>,
     frame_limit: u64,
     frames: u64,
+    pending_snapshot: Option<u64>,
 }
 
 impl TraceSink {
@@ -3628,6 +3626,7 @@ impl TraceSink {
             file: Some(file),
             frame_limit,
             frames: 0,
+            pending_snapshot: None,
         }))))
     }
 
@@ -3644,6 +3643,25 @@ impl TraceSink {
         }
     }
 
+    fn queue_snapshot(&self, frame: u64) {
+        self.0.borrow_mut().pending_snapshot = Some(frame);
+    }
+
+    fn take_pending_snapshot(&self) -> Option<u64> {
+        self.0.borrow_mut().pending_snapshot.take()
+    }
+
+    fn write_snapshot(&self, frame: u64, snapshot: &str) {
+        if !self.open() {
+            return;
+        }
+        self.write(&format!(
+            "{{\"frame\":{frame},{}",
+            snapshot.trim_start_matches('{')
+        ));
+        self.frame_ended();
+    }
+
     fn frame_ended(&self) {
         use std::io::Write;
         let mut inner = self.0.borrow_mut();
@@ -3656,12 +3674,9 @@ impl TraceSink {
     }
 }
 
-/// Forwards every `GraphicsHost` call to the real host at the same level (the fast `apply_cg` /
-/// `apply_numbered_cg` paths included) and logs the command lines the oracle replays.
 struct TraceHost {
     inner: Box<dyn yu_rt::event::GraphicsHost>,
     sink: TraceSink,
-    state: Rc<RefCell<GfxState>>,
 }
 
 impl TraceHost {
@@ -3687,17 +3702,6 @@ impl TraceHost {
         }]);
         self.sink.write(line.trim_end_matches('\n'));
     }
-
-    fn snapshot(&self, frame: u64) {
-        if !self.sink.open() {
-            return;
-        }
-        let snapshot = self.state.borrow().trace_snapshot();
-        self.sink.write(&format!(
-            "{{\"frame\":{frame},\"kind\":\"gfx_snapshot\",{}",
-            snapshot.trim_start_matches('{')
-        ));
-    }
 }
 
 impl yu_rt::event::GraphicsHost for TraceHost {
@@ -3715,8 +3719,7 @@ impl yu_rt::event::GraphicsHost for TraceHost {
         }
         self.inner.apply_event(ev);
         if let yu_rt::event::VmEvent::FrameEnd { frame, .. } = ev {
-            self.snapshot(*frame);
-            self.sink.frame_ended();
+            self.sink.queue_snapshot(*frame);
         }
     }
 
@@ -4095,7 +4098,6 @@ fn boot(project: &Project, opts: &EngineOptions) -> CliResult<BootBundle> {
         Some(sink) => Box::new(TraceHost {
             inner: Box::new(gfx_host),
             sink,
-            state: state.clone(),
         }),
         None => Box::new(gfx_host),
     };

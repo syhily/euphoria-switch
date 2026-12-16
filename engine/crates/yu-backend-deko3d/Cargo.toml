@@ -26,3 +26,6 @@ wgpu = "31"
 
 [build-dependencies]
 cc = "1"
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(webgl)', 'cfg(deko3d_debug)'] }

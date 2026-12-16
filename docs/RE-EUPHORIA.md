@@ -729,7 +729,10 @@ Wrapper-layer findings that the kernel vectors cannot show:
   runs the kernel (4×4 → 2×2 samples A[0],A[3],A[12],A[15]).
 - `SIZE` (kw 20) and `SIZE4` (kw 23) update the target dimensions and allocation, but their setup
   returns before the row worker when `0x5966f4 == 0`; the new buffer keeps its `0xCC` prefill. Worker
-  execution itself is covered by the direct-entry vectors (default-path and kernel suites).
+  execution itself is covered by the direct-entry vectors (default-path and kernel suites). The
+  `SIZE`…`SIZE5` family copies the source layer's `img+0x7e` transparency flag to the target (or
+  leaves it unchanged when source and target are the same layer), replacing any previous target flag
+  (`cgact_command_vectors.json` `size_flag_copy_set` / `size_flag_copy_clear`).
 - `CGACT` with coordinates but no operation is a no-op: the handler looks ID up, clamps the
   coordinates to the layer internally and returns 0 (`cgact_command_vectors.json`
   `clamp_without_operation`); with an operation present the coordinates stay raw
@@ -738,9 +741,9 @@ Wrapper-layer findings that the kernel vectors cannot show:
   right/bottom edges, and ignore X2/Y2. Transparent source pixels leave the target unchanged; with
   target alpha 128 and source alpha 128 the first pixel is `(149,86,56,192)`.
 - `RECTPAINT` (52) fills RGB from SET with alpha 255; `RECTPAINT2` (53) rewrites only alpha from SET's
-  low byte; `RECTPAINT3` (54) writes SET's RGB with alpha 0. With a non-opaque SET alpha, a normal RECTPAINT2/3
-  sets `img+0x7e`; a reversed region writes no pixels but RECTPAINT2/3 still set the flag, while
-  RECTPAINT leaves it clear.
+  low byte; `RECTPAINT3` (54) writes SET's RGB and alpha byte. With a non-opaque SET alpha, a normal
+  RECTPAINT2/3 sets `img+0x7e`; a reversed region writes no pixels but RECTPAINT2/3 still set the
+  flag, while RECTPAINT leaves it clear. A fully opaque RECTPAINT3 (`SET` alpha 255) clears the flag.
 - `TRANSITION` reads ID=A, ID2=B, ID3=target, leaves A and B unchanged and writes the blended result
   into the target. SET=127 selects f=128, which takes the `pavgb` path and yields `(128,0,128)` for
   A=(0,0,255), B=(255,0,0); the scalar `pmulhw` formula alone would give 127.
@@ -767,7 +770,8 @@ cases the keyword matrix does not cover:
 - `RECTPAINT` clips negative and overhanging regions to the layer bounds; a reversed region writes
   nothing. `RECTPAINT2` with alpha 255 leaves `img+0x7e` clear; alpha 128 sets it even for a reversed
   region. `RECTPAINT3` writes SET's RGB with SET's high byte as the alpha (`cgact_pixels.tsv`
-  `rectpaint3_*`: 0, 255 and 128 from `SET` 0x00020304 / 0xff030201 / 0x7f030204) and sets the flag.
+  `rectpaint3_*`: 0, 255 and 128 from `SET` 0x00020304 / 0xff030201 / 0x7f030204); it sets the flag
+  unless that alpha byte is 255 (fully opaque), which clears it.
 - `COPY2` on the same layer resizes that layer to the region; an overhanging region is clipped to the
   source bounds; a reversed target region yields degenerate dimensions (0xffffffff × 0xfffffffe here)
   instead of a fault, while the same-layer reversed case faults.
@@ -990,16 +994,17 @@ kernel `0x42bc48 → 0x42b718`):
 mode 1 (`RECTPAINT`): `px = (colour & 0xFFFFFF) | 0xFF000000`; mode 2 (`RECTPAINT2`): `px[3] = colour`
 (alpha only); mode 3 (`RECTPAINT3`): `px = colour`. The transparency flag (`img+0x7e`) follows the
 command (`reverse/evidence/rectpaint_flag_vectors.json`, real handler on a 2x2 layer with the flag
-initially clear and set — all 12 cases identical on the game build, `rectpaint_flag_vectors_game.json`,
+initially clear and set — all 14 cases identical on the game build, `rectpaint_flag_vectors_game.json`,
 `0x42ba64 → 0x42b528` with the flag at `img+0x86`; port `state.rs::paint_flag`): `RECTPAINT` leaves it untouched;
 `RECTPAINT2` with alpha 255 clears it when the whole layer is covered and sets it for a partial
-region; `RECTPAINT2` with any other alpha and `RECTPAINT3` always set it. `state.rs::paint_flag`
-applies exactly this rule (RECTPAINT leaves the flag alone).
+region; `RECTPAINT2` with any other alpha and `RECTPAINT3` with an alpha byte below 255 set it;
+`RECTPAINT3` with alpha 255 (fully opaque) clears it. `state.rs::paint_flag` applies exactly this
+rule (RECTPAINT leaves the flag alone).
 
 Executed boundary cases (`render_boundary_vectors.json`): negative and overhanging regions are clipped
 to the layer bounds, a reversed region writes no pixels, `RECTPAINT2` with alpha 255 leaves the flag
 clear and alpha 128 sets it (even for a reversed region), and `RECTPAINT3` writes SET's alpha byte
-(0 for the corpus's `SET` values) and sets the flag.
+(0 for the corpus's `SET` values) and sets the flag unless that alpha byte is 255, which clears it.
 
 **Partial regions [U]** (`cgact_pixels.tsv` `rectpaint2_*`, the common corpus form `SET+Y+Y2+RECTPAINT2`
 at 24 sites): an absent edge is the buffer bound — `X` defaults to 0, `X2` to `w−1`, `Y` to 0, `Y2` to
@@ -1859,7 +1864,7 @@ the §1 and §2 tables.
 | Sound pan out of range | `p < 0` or `p > 512` → centre (0 dB) | `yu-sound/src/mixer.rs` (`pan_hundredths_db`) | **Closed & fixed** |
 | CPU blend modes 0–9 | Exact per-kernel integer semantics (scalar/MMX row paths, alpha-channel handling, Screen pair carry) | Soft: `yu-gfx::surface::kernels::RowKernel` (`soft/render.rs`); GPU: fixed-function `blend_state` + `SRC_MODE` stage reduction (`quad.wgsl`, `pipelines.rs`) — **deviates structurally** for Lighten/Darken at `0<A<256` (`max/min(dst, src·eff)` vs `lerp`), Subtract and the alpha channel, ±1–2 LSB elsewhere | **Soft closed on both runtimes** (`cpu_blend_grid.tsv`, `cpu_blend_rows.tsv`, `cpu_blend_capture.tsv`: 24 316 pixels + the same three `*_game.tsv` on `euphoriaHD.exe`, `cpu_blend_grid_game_diff.json` pinning the 1 098 differing cells to the two changed kernels); GPU contract reopened as a known gap |
 | `MODE=1` Add (`flag7e=1`) vs GPU `SrcAlpha / One / Add` | `dst + ((min(dst+src,255)-dst)*a >> 8)` vs `min(dst + src*a, 255)`: `227` vs `255` at `dst=200,src=200,a=128` | GPU `SrcAlpha / One / Add` | **Explicit port contract** (avoids per-draw dst ping-pong on Switch GPU; reopen only if real Euphoria scenes show visible highlight error). Soft is exact. |
-| `CG[FILE]` transparency flag → `Layer::alpha_aware` | PNG ct 4/6 / 32-bit BMP set `img+0x7e`; RECTPAINT variants / resize follow the real handler (`rectpaint_flag_vectors.json`); COPY/COPY2 copy the flag (`0x42ab47`); `FILE=''` canvases keep the flag clear (`empty_canvas_flag_vectors.json`) | `TextureStore::has_alpha_channel` consulted in `soft::render::draw_layer` and `GfxState::layer_pixel_alpha` for `TextureRef::Asset`; `alpha_aware` for effects/copies; `FILE=''` canvases stay clear | **Closed** (`soft_screen_blend_pixels`, `soft_glyph_copy_pixels`, `empty_canvas_composites_opaque_like_job_0x65`); GfxState-side composites (`surface/composite.rs`) run the game kernels through `RowKernel` with the same flag since G054o |
+| `CG[FILE]` transparency flag → `Layer::alpha_aware` | PNG ct 4/6 / 32-bit BMP set `img+0x7e`; RECTPAINT variants (`rectpaint_flag_vectors.json`), the SIZE family's source-to-target flag copy (`cgact_command_vectors.json`), and resize follow the real handler; COPY/COPY2 copy the flag (`0x42ab47`); `FILE=''` canvases keep the flag clear (`empty_canvas_flag_vectors.json`) | `TextureStore::has_alpha_channel` consulted in `soft::render::draw_layer` and `GfxState::layer_pixel_alpha` for `TextureRef::Asset`; `alpha_aware` for effects/copies; `FILE=''` canvases stay clear | **Closed** (`soft_screen_blend_pixels`, `soft_glyph_copy_pixels`, `empty_canvas_composites_opaque_like_job_0x65`); GfxState-side composites (`surface/composite.rs`) run the game kernels through `RowKernel` with the same flag since G054o |
 | Masked compositor jobs `0x66`/`0x68` (`CG[T/TID/TA]`) | Progress (`img+0x7A`) 0 schedules no job; softness (`img+0x7C`) 0 is a uniform fade, 256 a hard threshold on mask blue; softness 1..255 uses the LUT (`0x767060`, `(raw·A)>>8`, clamped above only). Job `0x66` reads **every** mask channel byte — only for an opaque layer (alpha 256): a layer alpha below 256 takes the alpha job, which like the threshold / uniform paths reads byte 0 (blue) for all channels (`p0_transition_mask_vectors.json` `t128_ta64_a256` per channel vs `t128_ta64_a128` blue-only); neither writes alpha (`render_compositor_vectors` `r2_mask_kernel_notes` `opaque_dst_alpha_200`) | `soft::render::draw_image`, the GfxState group composite and the matrix model: `mask_transition_alpha` per channel when `layer_a >= 256 && 0 < ta < 256`, byte 0 otherwise; `blend_channel_shader`; dst alpha kept (`transition_mask_lut_and_pixels_match_0474`) | **Closed ±1 LSB**: the port folds the LUT weight into a u8 coverage and rounds again (`97` vs `96` at mask R=191, T=128/TA=64); exact kernel arithmetic (0x402f40/0x4148f8) is a residual. The GPU transition shader (`transition_psc.wgsl`) is blue-only (§15) |
 | `MODE=2` Subtract | CPU `0x414cc4` uses `max(src - dst, 0)`; D3D9 `0x40d040` uses `dst*(1-src)` | The CPU paths (`soft` main path since G054j, GfxState composites since G054o) run the CPU kernel through `RowKernel`; `wgpu` matches `0x40d040` (`ZERO / INVSRCCOLOR / REVSUBTRACT`) | **Explicit port contract for the GPU path** (0 sites in Euphoria) |
 | Empty visible group (`ops.is_empty()`) | Clears/draws black `SX×SY` rect into parent | `yu-gfx` omits offscreen pass for empty groups | **Explicit optimization contract** (reopen if any script relies on empty-group black fill) |

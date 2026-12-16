@@ -2,7 +2,8 @@
 """Transparency flag (`img + 0x7e`) after each RECTPAINT variant, on the real CGACT handler
 (`0x42ba64` via `0x426fd4`, uc_cgact.CGAct): RECTPAINT (colour) leaves the flag alone, RECTPAINT2
 with alpha 255 clears it when the whole layer is covered and sets it for a partial region,
-RECTPAINT2 with alpha < 255 and RECTPAINT3 always set it. Output: evidence/rectpaint_flag_vectors.json
+RECTPAINT2 with alpha < 255 and RECTPAINT3 sets it unless SET's alpha byte is 255 (fully opaque), which
+clears it. Output: evidence/rectpaint_flag_vectors.json
 (consumed by yu-gfx state.rs tests through <name>.flat.tsv)."""
 
 import json
@@ -63,6 +64,7 @@ def main():
         cases.append(probe(RECTPAINT2, initial, 128, whole))
         cases.append(probe(RECTPAINT2, initial, 0, whole))
         cases.append(probe(RECTPAINT3, initial, 0x0C2436, whole))
+        cases.append(probe(RECTPAINT3, initial, 0xFF0C2436, whole))
     out = {"cases": cases}
     dst = EVIDENCE_ROOT / f"rectpaint_flag_vectors{'_game' if GAME else ''}.json"
     dst.write_text(json.dumps(out, indent=2) + "\n")

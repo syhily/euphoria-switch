@@ -357,7 +357,7 @@ mod tests {
                 )
             })
             .collect();
-        let mut d = TextDraw {
+        let d = TextDraw {
             target: LayerId::new(b"T".to_vec()),
             bytes: vec![b'A'],
             codec: yu_format::Codec::Cp932,

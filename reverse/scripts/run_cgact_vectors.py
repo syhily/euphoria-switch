@@ -133,6 +133,28 @@ out["rectpaint3_reversed_region"] = {
     "operations": op_labels(c),
 }
 
+FLAG = 0x86 if GAME else 0x7E
+for name, source_flag, target_flag in (
+    ("size_flag_copy_set", 1, 0),
+    ("size_flag_copy_clear", 0, 1),
+):
+    c = CGAct()
+    ia, _ = c.setup_layer("A", 2, 2, P)
+    ib, _ = c.setup_layer("B", 2, 2, Q)
+    c.u.mem_write(ia + FLAG, bytes([source_flag]))
+    c.u.mem_write(ib + FLAG, bytes([target_flag]))
+    r = c.command([(0, b"A"), (1, b"B"), (12, 4), (13, 4), (20, 1)])
+    s = c.state("B")
+    assert r == 0 and s["w"] == 4 and s["h"] == 4 and s["flag7e"] == source_flag, (
+        name,
+        s,
+    )
+    out[name] = {
+        "source_flag7e": source_flag,
+        "target_flag7e": s["flag7e"],
+        "size": [s["w"], s["h"]],
+    }
+
 json.dump(
     out,
     (EVIDENCE_ROOT / f'cgact_command_vectors{"_game" if GAME else ""}.json').open("w"),

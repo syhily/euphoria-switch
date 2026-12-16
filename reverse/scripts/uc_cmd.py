@@ -95,6 +95,7 @@ STR_EVAL_SLOTS = (
 class CmdHarness(Compositor):
     def __init__(self):
         super().__init__()
+        self._hook_addresses((OP_NEW, OP_DELETE, GETPTD, BUF_ALLOC) + ERROR_DIALOGS)
         self.VARS = self.alloc(0x8000, fill=0)
         self.PTD = self.alloc(0x100, fill=0)
         free_stub = 0x0F0003C0

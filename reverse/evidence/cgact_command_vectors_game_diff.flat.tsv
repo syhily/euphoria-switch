@@ -4,7 +4,10 @@ copy2_id_to_id2.identical	true
 size_is_terminal.identical	true
 meido_is_terminal_over_rectpaint.identical	true
 rectpaint3_reversed_region.identical	true
-identical_cases	6
+size_flag_copy_set.identical	true
+size_flag_copy_clear.identical	true
+identical_cases	8
+compared_cases	8
 differing_leaves	0
 leaves	[]
 twins.cgact	"0x426a20"

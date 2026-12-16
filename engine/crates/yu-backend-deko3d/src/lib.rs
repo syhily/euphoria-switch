@@ -393,7 +393,6 @@ struct Swapchain {
     images: Vec<DkImage>,
     queue: DkQueue,
     format: wgt::TextureFormat,
-    size: wgt::Extent3d,
     last_frame: Option<Box<DkFence>>,
 }
 
@@ -416,7 +415,6 @@ pub struct Texture {
     format: wgt::TextureFormat,
     samples: u32,
 
-    size: (u32, u32),
     is_3d: bool,
 
     layers: u32,
@@ -439,8 +437,6 @@ pub struct TextureView {
 
     descriptor: Option<u32>,
     format: wgt::TextureFormat,
-
-    size: (u32, u32),
 }
 
 unsafe impl Send for TextureView {}
@@ -982,7 +978,6 @@ impl hal::Surface for Surface {
             images,
             queue: device.shared.queue,
             format: config.format,
-            size: config.extent,
             last_frame: None,
         });
         Ok(())
@@ -1022,7 +1017,6 @@ impl hal::Surface for Surface {
                 _counted: None,
                 format: c.format,
                 samples: 1,
-                size: (c.size.width, c.size.height),
                 is_3d: false,
                 layers: 1,
                 slot: Some(slot),
@@ -1429,7 +1423,6 @@ impl hal::Device for Device {
             _counted: Some(Counted::new(&live::TEXTURES)),
             format: desc.format,
             samples: desc.sample_count,
-            size: (desc.size.width, desc.size.height),
             is_3d: desc.dimension == wgt::TextureDimension::D3,
             layers: if desc.dimension == wgt::TextureDimension::D3 {
                 1
@@ -1468,7 +1461,6 @@ impl hal::Device for Device {
             view.layerOffset = desc.range.base_array_layer as u16;
             view.layerCount = desc.range.array_layer_count.unwrap_or(0) as u16;
         }
-        let (width, height) = texture.size;
         let storage = wgt::TextureUses::STORAGE_READ_ONLY
             | wgt::TextureUses::STORAGE_WRITE_ONLY
             | wgt::TextureUses::STORAGE_READ_WRITE;
@@ -1486,7 +1478,6 @@ impl hal::Device for Device {
             view,
             descriptor,
             format: desc.format,
-            size: ((width >> mip).max(1), (height >> mip).max(1)),
         })
     }
     unsafe fn destroy_texture_view(&self, view: TextureView) {

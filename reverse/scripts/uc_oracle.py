@@ -32,6 +32,8 @@ if GAME:
 else:
     TIME_IAT = 0x56D3DC
 
+BASE_SLOT = 0x7E4464 if GAME else 0x7E04B4
+
 if GAME:
     from uc_compositor_game import X, Y, W, H, ALPHA, FLAG, MODE, E, BUF
 
@@ -100,9 +102,16 @@ class Oracle(CmdHarness):
             assets
             if assets is not None
             else {
-                **_index_assets(WORK_ROOT / "gamefull" / "cg" / "cg"),
-                **_index_assets(WORK_ROOT / "gamefull" / "cgsys" / "cgsys"),
+                **_index_assets(WORK_ROOT / "gamefull" / "cg" / "cg", "cg/"),
+                **_index_assets(WORK_ROOT / "gamefull" / "cgsys" / "cgsys", "cgsys/"),
             }
+        )
+        self._hook_addresses(
+            (
+                game_map.game_function(0x40CCBC) if GAME else 0x40CCBC,
+                game_map.game_function(0x422B61) if GAME else 0x422B61,
+                game_map.game_function(0x42306C) if GAME else 0x42306C,
+            )
         )
         self.u.mem_write(TIME_STUB, b"\x31\xc0\xc3")
         self.e.p32(TIME_IAT, TIME_STUB)
@@ -112,12 +121,56 @@ class Oracle(CmdHarness):
         self.missing_assets = []
         self.loader_names = []
         self.real_empty_file = True
-        self.u.mem_map(0x14400000, 0x20000000)
-        self.add_node(":/W0", None, viewport[0], viewport[1], is_group=True)
-        self.mark_full_dirty(":/W0")
-        self.root = self.nodes[":/W0"]
+        self.u.mem_map(0x14400000, 0xABC00000)
+        base_buffer = self.alloc(0x100, fill=0)
+        self.u.mem_write(base_buffer, b"W0\0")
+        self.e.p32(BASE_SLOT, base_buffer)
+        self.add_node(":", None, 0, 0, is_group=True)
+        self.add_node("W0", ":", viewport[0], viewport[1], is_group=True)
+        self.sentinel = self.nodes[":"]
+        self.root = self.nodes["W0"]
+        self.nodes[":/W0"] = self.root
+        self.mark_full_dirty("W0")
 
     def _hook_code(self, u, a, size, ud):
+        if a == (game_map.game_function(0x40CCBC) if GAME else 0x40CCBC):
+            from unicorn.x86_const import (
+                UC_X86_REG_EAX,
+                UC_X86_REG_ECX,
+                UC_X86_REG_EDX,
+            )
+
+            dst = u.reg_read(UC_X86_REG_EAX)
+            src = self.cstr(u.reg_read(UC_X86_REG_EDX))
+            base_ptr = u.reg_read(UC_X86_REG_ECX)
+            base = self.cstr(base_ptr) if base_ptr else ""
+            is_dir = src.endswith("/") or src.endswith("\\")
+            s_path = src.replace("\\", "/")
+            while s_path.endswith("/"):
+                s_path = s_path[:-1]
+            if s_path.startswith(":/"):
+                rel = s_path[2:]
+            elif s_path.startswith("/"):
+                rel = s_path[1:]
+            elif s_path.startswith(":"):
+                rel = s_path[1:]
+            elif s_path:
+                rel = f"{base.rstrip('/')}/{s_path}" if base else s_path
+            else:
+                rel = base.rstrip("/")
+            parts = []
+            for seg in rel.split("/"):
+                if seg in ("", "."):
+                    continue
+                if seg == "..":
+                    if parts:
+                        parts.pop()
+                    continue
+                parts.append(seg)
+            out = "/".join(parts)
+            self.u.mem_write(dst, out.encode("ascii", "replace") + b"\0")
+            self._ret(1 if is_dir else 0)
+            return
         if a == (game_map.game_function(0x422B61) if GAME else 0x422B61):
             self.trace.append(hex(a))
             return
@@ -192,6 +245,7 @@ class Oracle(CmdHarness):
     def flush(self):
         """The frame-start E/A flush of the whole tree (the frame loop's 0x426c74 on the root set)."""
         from uc_compositor_game import FLUSH_EA
+
         self.e.cdecl(FLUSH_EA if GAME else 0x426C70, [self.root])
 
     def layers(self):
@@ -240,36 +294,22 @@ class Oracle(CmdHarness):
                     walk(self.r32(node + NODE_CHILD), path)
                 node = self.r32(node + NODE_NEXT)
 
-        root_img = self.r32(self.root + 0x34)
-        out[":/W0"] = [
-            "group",
-            self.i64(self.root + NODE_Z),
-            256,
-            0,
-            1,
-            0,
-            0,
-            0,
-            0,
-            self.i32(root_img + W),
-            self.i32(root_img + H),
-            "none",
-            0,
-            None,
-        ]
-        walk(self.r32(self.root + NODE_CHILD), ":/W0")
+        walk(self.r32(self.sentinel + NODE_CHILD), ":")
         return out
 
 
 _install_handlers()
 
 
-def _index_assets(root):
+def _index_assets(root, prefix=""):
     index = {}
     for p in Path(root).rglob("*.png"):
         rel = p.relative_to(root).as_posix().lower()
         index[rel[:-4]] = p
         index[rel] = p
+        if prefix:
+            index[prefix + rel[:-4]] = p
+            index[prefix + rel] = p
     return index
 
 

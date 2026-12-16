@@ -917,6 +917,10 @@ impl Model {
                     .take()
                     .unwrap_or((self.layers[src].clone()?, self.sizes[src]));
                 self.born(dst);
+                if let Some(flag) = self.asset_alpha[src] {
+                    self.alpha_aware[src] = flag;
+                }
+                self.alpha_aware[dst] = self.alpha_aware[src];
                 self.asset_alpha[dst] = None;
                 if self.layers[dst].is_none() {
                     self.visible[dst] = true;
@@ -1118,7 +1122,7 @@ impl Model {
                         l == 0 && t == 0 && r == w as i64 - 1 && b == h as i64 - 1
                     });
                     self.alpha_aware[i] = match mode {
-                        3 => true,
+                        3 => ((value as u32 >> 24) & 0xff) != 0xff,
                         2 if (value & 0xff) == 255 => !whole_layer,
                         2 => true,
                         _ => self.alpha_aware[i],

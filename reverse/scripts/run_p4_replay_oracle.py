@@ -9,17 +9,16 @@ euphoria-perf <game-root> --scenario <name>` writes every graphics command (`dom
 `graphics`) with its evaluated arguments, the frame boundaries, and after every frame the layer
 table (`gfx_snapshot`) as `GfxState::trace_snapshot` prints it. The oracle (`uc_oracle.Oracle`)
 keeps the real tree — real lookup/creation, insertion, CG / CGACT / CGEND / CGINFO handlers and
-the frame-start E/A flush — over the main window's root set, decodes `FILE=` assets from the
-corpus PNGs and runs every command with literal argument packets. At each `gfx_snapshot` line the
+the frame-start E/A flush — over the root layer tree with its window roots, decodes `FILE=` assets
+from the corpus PNGs and runs every command with literal argument packets. At each `gfx_snapshot` line the
 two layer tables are compared field by field:
 
     kind, z, alpha, pending alpha, visible, pending visible, blend, x, y, w, h, alpha_aware, mask
 
 `texture` is compared for groups only (`none`): the engine keeps no file name on the image, so an
 image's texture is reported as `asset:<name>` by the port and `canvas:WxH` / `black` by the
-oracle; the size and the transparency flag are what both sides know. Known differences are
-reported as such (the port marks `FILE=''` canvases alpha-aware, the engine's own loader leaves
-the flag clear). Output `p4_oracle_<scenario>{_game}.json`: per frame the compared layer count and
+oracle; the size and the transparency flag are what both sides know. Output
+`p4_oracle_<scenario>{_game}.json`: per frame the compared layer count and
 a digest of both tables, every divergence with frame / layer / field / both values, the replayed
 command counts per command, the engine error codes raised, missing assets and the first frame at
 which the two sides diverge.
@@ -96,25 +95,13 @@ def compare(port_rows, mine):
                     )
                     or (a == "black" and (b == "black" or b.startswith("canvas:")))
                     or (a.startswith("offscreen:") and b.startswith("canvas:"))
-                    or (a == "snapshot" and b.startswith("canvas:"))
+                    or (a == "snapshot" and (b == "black" or b.startswith("canvas:")))
                 ):
                     note(path, field, a, b)
                 continue
             if field == "mask":
                 if (a or None) != (b or None):
                     note(path, field, a, b)
-                continue
-            if field == "alpha_aware" and a_row[11] == "black":
-                if a != b:
-                    known.append(
-                        {
-                            "layer": path,
-                            "field": field,
-                            "port": a,
-                            "oracle": b,
-                            "why": "the port marks FILE='' canvases alpha-aware; the engine's loader leaves the flag clear",
-                        }
-                    )
                 continue
             if isinstance(a, (int, float)) and isinstance(b, (int, float)):
                 if float(a) != float(b):
@@ -129,6 +116,7 @@ def main():
     ap.add_argument("--trace", required=True)
     ap.add_argument("--scenario", required=True)
     ap.add_argument("--max-frames", type=int, default=0)
+    ap.add_argument("--game", action="store_true")
     ap.add_argument("--stop-on-divergence", action="store_true")
     ap.add_argument(
         "--evidence",

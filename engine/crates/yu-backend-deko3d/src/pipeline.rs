@@ -28,8 +28,6 @@ pub struct BindGroupLayout {
 
 #[derive(Debug)]
 pub(crate) struct GroupLayout {
-    pub(crate) entries: Arc<[wgt::BindGroupLayoutEntry]>,
-
     pub(crate) slots: Box<[u8]>,
 }
 
@@ -248,7 +246,6 @@ impl super::Device {
         for (g, bgl) in desc.bind_group_layouts.iter().enumerate() {
             let Some(bgl) = *bgl else {
                 groups.push(GroupLayout {
-                    entries: Arc::from(&[][..]),
                     slots: Box::default(),
                 });
                 continue;
@@ -282,10 +279,7 @@ impl super::Device {
                 );
                 counts[kind] += e.count.map_or(1, |c| c.get() as u8);
             }
-            groups.push(GroupLayout {
-                entries: bgl.entries.clone(),
-                slots,
-            });
+            groups.push(GroupLayout { slots });
         }
         PipelineLayout {
             groups: groups.into_boxed_slice(),
