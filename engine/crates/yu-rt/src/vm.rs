@@ -322,15 +322,11 @@ pub struct LoopFrame {
     pub base_a: u8,
 }
 
-/// 0.474 `LOOPEND` (`0x440620`): limit −1 is the only infinite form. Every other limit pops
-/// once `counter >= limit`, so a limit below −1 runs the body exactly once.
 #[inline]
 pub(crate) fn loop_continues(limit: i64, counter: i64) -> bool {
     limit == -1 || counter <= limit
 }
 
-/// A `LOOP` limit below −1 has the same trace as limit 1 (see [`loop_continues`]); storing it
-/// that way keeps every back edge — interpreter, plan and native — on the 0.474 result.
 #[inline]
 pub(crate) fn canonical_loop_limit(limit: i64) -> i64 {
     if limit < -1 {
@@ -1516,22 +1512,22 @@ impl Vm {
     pub fn table_provenance(&self) -> Vec<String> {
         let mut out = vec![
             format!(
-                "ysc: v{} ({} 命令)",
+                "ysc: v{} ({} commands)",
                 self.tables.boot.yscm.version,
                 self.tables.boot.yscm.len()
             ),
             format!(
-                "ysl: v{} ({} 标签)",
+                "ysl: v{} ({} labels)",
                 self.tables.boot.labels.version,
                 self.tables.boot.labels.len()
             ),
             format!(
-                "ysv: v{} ({} 记录)",
+                "ysv: v{} ({} records)",
                 self.tables.boot.vars.version,
                 self.tables.boot.vars.records.len()
             ),
             format!(
-                "yst_list: v{} ({} 条)",
+                "yst_list: v{} ({} entries)",
                 self.tables.boot.scripts.version,
                 self.tables.boot.scripts.len()
             ),
@@ -1542,19 +1538,19 @@ impl Vm {
                 self.tables.boot.config.height
             ),
             format!(
-                "sysvars: {} 项 <- {}",
+                "sysvars: {} entries <- {}",
                 self.tables.boot.sysvars.len(),
                 self.tables.boot.sysvars.source.describe()
             ),
         ];
         if let Some(ycd) = &self.tables.boot.ycd {
             out.push(format!(
-                "ycd: v{} ({} 命令)",
+                "ycd: v{} ({} commands)",
                 ycd.version,
                 ycd.commands.len()
             ));
         } else {
-            out.push("ycd: 不存在(商业发行版;系统变量改用引擎 ABI 表 + ysv 校验)".to_string());
+            out.push("ycd: absent (commercial release; system variables use engine ABI table + ysv validation)".to_string());
         }
         out
     }
@@ -1781,7 +1777,7 @@ impl Vm {
             return Err(diag::recoverable(
                 code::rt::CMD_SLOT,
                 Boundary::Script,
-                format!("DIALOG#{id} 是文本输入框,回答必须带文本(空串用 Some(b\"\"))"),
+                format!("DIALOG#{id} is a text input box; answer must include text (use Some(b\"\") for empty string)"),
             ));
         }
         let request = self.dialogs.remove(pos);
@@ -2478,8 +2474,8 @@ impl Vm {
                     Boundary::Format,
                     format!(
                         "s{} pc={}: window argument {kind} has length={declared} smaller than the record's self-delimiting \
-                         {actual} 字节;已按界定符补读(汉化/重打包遗留元数据,\
-                         见 DIV-RT-068)",
+                         {actual} bytes; padded by delimiter (localization/repack legacy metadata,\
+                         see DIV-RT-068)",
                         script_id, pc
                     ),
                 ));

@@ -180,7 +180,7 @@ pub fn load(
                 for ch in entry.text.chars() {
                     if codec.encode_char(ch).is_none() {
                         detail.push_str(&format!(
-                            "\n  {}: U+{:04X} ({ch:?}) 不能在 {} 中编码",
+                            "\n  {}: U+{:04X} ({ch:?}) cannot be encoded in {}",
                             entry.origin,
                             u32::from(ch),
                             codec.as_str()
@@ -274,7 +274,7 @@ pub fn load(
         units.dedup_by_key(|unit| unit.seq);
         if units.len() != before {
             report.warnings.push(format!(
-                "scenario {file} line {line}: 有重复 seq,保留先出现的 {} 条",
+                "scenario {file} line {line}: duplicate seq; keeping the first {} entries",
                 units.len()
             ));
         }
@@ -317,14 +317,14 @@ fn read_characters(
             .unwrap_or("<character>");
         let Some(script_id) = item.get("script_id").and_then(Value::as_u64) else {
             report.warnings.push(format!(
-                "character {key}: 缺 script_id(旧版导出),角色名替换已跳过"
+                "character {key}: missing script_id (legacy export); character-name replacement skipped"
             ));
             continue;
         };
         let Some(pc) = item.get("pc").and_then(Value::as_u64) else {
-            report
-                .warnings
-                .push(format!("character {key}: 缺 pc(旧版导出),角色名替换已跳过"));
+            report.warnings.push(format!(
+                "character {key}: missing pc (legacy export); character-name replacement skipped"
+            ));
             continue;
         };
         let display_raw = item.get(match_field).and_then(Value::as_str).unwrap_or("");
@@ -346,10 +346,11 @@ fn read_characters(
         } else {
             left.trim().to_string()
         };
-        let script_id = u32::try_from(script_id)
-            .map_err(|_| Failure::runtime(format!("character {key}: script_id 超出 u32")))?;
+        let script_id = u32::try_from(script_id).map_err(|_| {
+            Failure::runtime(format!("character {key}: script_id out of u32 range"))
+        })?;
         let pc = u32::try_from(pc)
-            .map_err(|_| Failure::runtime(format!("character {key}: pc 超出 u32")))?;
+            .map_err(|_| Failure::runtime(format!("character {key}: pc out of u32 range")))?;
         if !display_empty {
             pending.push(Pending {
                 origin: format!("character {key} match"),
@@ -405,24 +406,25 @@ fn read_choices(
         let script_id = item
             .get("script_id")
             .and_then(Value::as_u64)
-            .ok_or_else(|| Failure::runtime(format!("choice {key}: 缺 script_id")))?;
+            .ok_or_else(|| Failure::runtime(format!("choice {key}: missing script_id")))?;
         let pc = item
             .get("pc")
             .and_then(Value::as_u64)
-            .ok_or_else(|| Failure::runtime(format!("choice {key}: 缺 pc")))?;
+            .ok_or_else(|| Failure::runtime(format!("choice {key}: missing pc")))?;
         let arg = item
             .get("arg")
             .and_then(Value::as_u64)
-            .ok_or_else(|| Failure::runtime(format!("choice {key}: 缺 arg")))?;
+            .ok_or_else(|| Failure::runtime(format!("choice {key}: missing arg")))?;
         pending.push(Pending {
             origin: format!("choice {key}"),
             target: PendingTarget::Call {
-                script_id: u32::try_from(script_id)
-                    .map_err(|_| Failure::runtime(format!("choice {key}: script_id 超出 u32")))?,
+                script_id: u32::try_from(script_id).map_err(|_| {
+                    Failure::runtime(format!("choice {key}: script_id out of u32 range"))
+                })?,
                 pc: u32::try_from(pc)
-                    .map_err(|_| Failure::runtime(format!("choice {key}: pc 超出 u32")))?,
+                    .map_err(|_| Failure::runtime(format!("choice {key}: pc out of u32 range")))?,
                 arg: u32::try_from(arg)
-                    .map_err(|_| Failure::runtime(format!("choice {key}: arg 超出 u32")))?,
+                    .map_err(|_| Failure::runtime(format!("choice {key}: arg out of u32 range")))?,
             },
             text: translation,
             codec: entry_codec(item),
@@ -453,16 +455,16 @@ fn read_literals(document: &Value, pending: &mut Vec<Pending>) -> Result<(), Fai
         let number = |field: &str| -> Result<u64, Failure> {
             item.get(field)
                 .and_then(Value::as_u64)
-                .ok_or_else(|| Failure::runtime(format!("literal {key}: 缺 {field}")))
+                .ok_or_else(|| Failure::runtime(format!("literal {key}: missing {field}")))
         };
         let script_id = u32::try_from(number("script_id")?)
-            .map_err(|_| Failure::runtime(format!("literal {key}: script_id 超出 u32")))?;
+            .map_err(|_| Failure::runtime(format!("literal {key}: script_id out of u32 range")))?;
         let pc = u32::try_from(number("pc")?)
-            .map_err(|_| Failure::runtime(format!("literal {key}: pc 超出 u32")))?;
+            .map_err(|_| Failure::runtime(format!("literal {key}: pc out of u32 range")))?;
         let window = u16::try_from(number("window")?)
-            .map_err(|_| Failure::runtime(format!("literal {key}: window 超出 u16")))?;
+            .map_err(|_| Failure::runtime(format!("literal {key}: window out of u16 range")))?;
         let segment = u32::try_from(number("segment")?)
-            .map_err(|_| Failure::runtime(format!("literal {key}: segment 超出 u32")))?;
+            .map_err(|_| Failure::runtime(format!("literal {key}: segment out of u32 range")))?;
         pending.push(Pending {
             origin: key.to_string(),
             target: PendingTarget::Literal {
@@ -501,19 +503,20 @@ fn read_text(
                 let script_id = item
                     .get("script_id")
                     .and_then(Value::as_u64)
-                    .ok_or_else(|| Failure::runtime(format!("word {key}: 缺 script_id")))?;
+                    .ok_or_else(|| Failure::runtime(format!("word {key}: missing script_id")))?;
                 let pc = item
                     .get("pc")
                     .and_then(Value::as_u64)
-                    .ok_or_else(|| Failure::runtime(format!("word {key}: 缺 pc")))?;
+                    .ok_or_else(|| Failure::runtime(format!("word {key}: missing pc")))?;
                 pending.push(Pending {
                     origin: key.to_string(),
                     target: PendingTarget::Word {
                         script_id: u32::try_from(script_id).map_err(|_| {
-                            Failure::runtime(format!("word {key}: script_id 超出 u32"))
+                            Failure::runtime(format!("word {key}: script_id out of u32 range"))
                         })?,
-                        pc: u32::try_from(pc)
-                            .map_err(|_| Failure::runtime(format!("word {key}: pc 超出 u32")))?,
+                        pc: u32::try_from(pc).map_err(|_| {
+                            Failure::runtime(format!("word {key}: pc out of u32 range"))
+                        })?,
                     },
                     text: translation,
                     codec: entry_codec(item),
@@ -523,23 +526,23 @@ fn read_text(
                 let file = item
                     .get("file")
                     .and_then(Value::as_str)
-                    .ok_or_else(|| Failure::runtime(format!("scenario {key}: 缺 file")))?
+                    .ok_or_else(|| Failure::runtime(format!("scenario {key}: missing file")))?
                     .to_string();
                 let line = item
                     .get("line")
                     .and_then(Value::as_u64)
-                    .ok_or_else(|| Failure::runtime(format!("scenario {key}: 缺 line")))?;
+                    .ok_or_else(|| Failure::runtime(format!("scenario {key}: missing line")))?;
                 let seq = item
                     .get("seq")
                     .and_then(Value::as_u64)
-                    .ok_or_else(|| Failure::runtime(format!("scenario {key}: 缺 seq")))?;
+                    .ok_or_else(|| Failure::runtime(format!("scenario {key}: missing seq")))?;
                 let kind = match item.get("kind").and_then(Value::as_str) {
                     Some("macro") => UnitKind::Macro,
                     Some("text") | None => UnitKind::Text,
                     Some(other) => {
-                        report
-                            .warnings
-                            .push(format!("scenario {key}: 未知 kind `{other}`,按 text 处理"));
+                        report.warnings.push(format!(
+                            "scenario {key}: unknown kind `{other}`, treating as text"
+                        ));
                         UnitKind::Text
                     }
                 };
@@ -555,10 +558,10 @@ fn read_text(
                     target: PendingTarget::Scenario {
                         file,
                         line: u32::try_from(line).map_err(|_| {
-                            Failure::runtime(format!("scenario {key}: line 超出 u32"))
+                            Failure::runtime(format!("scenario {key}: line out of u32 range"))
                         })?,
                         seq: u32::try_from(seq).map_err(|_| {
-                            Failure::runtime(format!("scenario {key}: seq 超出 u32"))
+                            Failure::runtime(format!("scenario {key}: seq out of u32 range"))
                         })?,
                         kind,
                         macro_name,
@@ -569,7 +572,7 @@ fn read_text(
             }
             other => report
                 .warnings
-                .push(format!("text {key}: 未知 source `{other}`,已跳过")),
+                .push(format!("text {key}: unknown source `{other}`, skipped")),
         }
     }
     Ok(())

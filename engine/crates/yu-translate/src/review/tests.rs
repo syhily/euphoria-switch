@@ -845,7 +845,7 @@ fn paired_choices_check_work_and_head_separately() -> Result<()> {
     )
     .unwrap_err()
     .to_string()
-    .contains("逐字一致"));
+    .contains("match exactly"));
     Ok(())
 }
 
@@ -1128,7 +1128,7 @@ fn pr_session_scope_and_head_refresh() -> Result<()> {
     assert!(pick(&mut r, json!({"word:s1:pc2":"new"}))
         .unwrap_err()
         .to_string()
-        .contains("已更新"));
+        .contains("updated"));
     pr.info["headRefOid"] = json!(oid);
     let next = public(&Review::build(opt.clone(), None)?);
     assert_eq!(

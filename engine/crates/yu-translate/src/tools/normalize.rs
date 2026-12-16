@@ -18,7 +18,7 @@ pub(crate) fn spacing(s: &str) -> String {
     }
     out
 }
-/// Whether `spacing` would change `s`, without building the result.
+
 pub(crate) fn spacing_needed(s: &str) -> bool {
     let mut prev = ' ';
     s.chars().any(|c| {
@@ -57,7 +57,10 @@ pub(super) fn decision(text: &str) -> Result<String> {
     let t = format(text, true, true);
     for (l, r) in [('“', '”'), ('‘', '’')] {
         if t.contains(l) && t.contains(r) {
-            ensure!(t.matches(l).count() == t.matches(r).count(), "引号不配平");
+            ensure!(
+                t.matches(l).count() == t.matches(r).count(),
+                "unbalanced quotes"
+            );
         }
     }
     Ok(t)
@@ -113,8 +116,8 @@ pub(super) fn run(p: &Project, mut args: Vec<String>) -> Result<i32> {
         changes(pending)?;
     }
     println!(
-        "{}: {count} 条译文, {n} 个文件",
-        if apply { "已修改" } else { "待修改" }
+        "{}: {count} translations, {n} files",
+        if apply { "modified" } else { "needs changes" }
     );
     Ok(i32::from(!apply && count > 0))
 }

@@ -26,10 +26,10 @@ impl Target {
             Some("source") => Ok(Self::Source),
             Some("sync") => Ok(Self::Sync),
             Some("feedback") => Ok(Self::Feedback),
-            Some(_) => bail!("未知提交目标"),
+            Some(_) => bail!("unknown commit target"),
         }
     }
-    // Syncing keeps the selections an adopting review makes, so both share one session.
+
     pub(super) fn session(self) -> &'static str {
         match self {
             Self::Sync => "local",
@@ -80,7 +80,7 @@ pub fn compare(
             continue;
         }
         let Some(local) = scene.pairs.get(k).and_then(|p| p.1).map(|i| &scene.work[i]) else {
-            skipped.push(format!("{k} · 本地主稿无对应条目"));
+            skipped.push(format!("{k} · no corresponding local manuscript entry"));
             continue;
         };
         let current = translation(local);
@@ -116,12 +116,10 @@ pub fn compare(
     offers
 }
 
-/// The reference file that sits next to a manuscript, as Git snapshots name it.
 pub fn reference_name(path: &str, suffix: &str) -> String {
     format!("{}{suffix}", path.strip_suffix(".jsonl").unwrap_or(path))
 }
 
-/// Japanese text of one revision, reusing the working-tree parse when the bytes are the same.
 pub fn japanese(
     snapshot: &corpus::Snapshot,
     name: &str,
@@ -142,14 +140,13 @@ pub fn current(root: &Path, pr: &git::PullRequest) -> Result<()> {
         ["headRefOid", "baseRefName", "headRefName", "url"]
             .iter()
             .all(|&field| live[field] == pr.info[field]),
-        "PR 已更新，请刷新页面；仅变动条目需要重审"
+        "PR was updated; refresh the page; only changed entries need review"
     );
     Ok(())
 }
 
-/// Load the latest head of a PR that moved while its review was open.
 pub fn refresh(opt: &mut Options) -> Result<()> {
-    let pr = opt.pr.clone().context("需要 PR")?;
+    let pr = opt.pr.clone().context("PR required")?;
     #[cfg(test)]
     if Path::new(&pr.url).is_dir() {
         let info = git::live_pr(&opt.root, &pr)?;
@@ -171,20 +168,22 @@ pub fn refresh(opt: &mut Options) -> Result<()> {
         opt.pr = Some(updated);
         return Ok(());
     }
-    let info = git::live_pr(&opt.root, &pr).context("PR 已更新，读取最新版本失败；请重开审校页")?;
-    git::attach_pr(opt, info).context("PR 已更新，载入最新版本失败；请重开审校页")
+    let info = git::live_pr(&opt.root, &pr)
+        .context("PR was updated, failed to read latest version; reopen the review page")?;
+    git::attach_pr(opt, info)
+        .context("PR was updated, failed to load latest version; reopen the review page")
 }
 
 pub fn feedback(root: &Path, pr: &git::PullRequest, p: &Value) -> Result<Value> {
-    let body = p["body"].as_str().context("缺少审校意见")?.trim();
+    let body = p["body"].as_str().context("missing review comment")?.trim();
     ensure!(
         !body.is_empty() && body.chars().count() <= 60000,
-        "审校意见为空或过长"
+        "review comment is empty or too long"
     );
-    let event = p["event"].as_str().context("缺少审校结论")?;
+    let event = p["event"].as_str().context("missing review verdict")?;
     ensure!(
         matches!(event, "COMMENT" | "APPROVE" | "REQUEST_CHANGES"),
-        "未知审校结论"
+        "unknown review verdict"
     );
     current(root, pr)?;
     let mut cmd = std::process::Command::new("gh");
@@ -209,7 +208,10 @@ pub fn feedback(root: &Path, pr: &git::PullRequest, p: &Value) -> Result<Value> 
         .stdout(std::process::Stdio::piped())
         .stderr(std::process::Stdio::piped())
         .spawn()?;
-    serde_json::to_writer(child.stdin.take().context("无法发送意见")?, &payload)?;
+    serde_json::to_writer(
+        child.stdin.take().context("cannot send feedback")?,
+        &payload,
+    )?;
     let result = child.wait_with_output()?;
     ensure!(
         result.status.success(),

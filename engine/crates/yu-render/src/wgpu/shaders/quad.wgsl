@@ -1,18 +1,3 @@
-// 普通图层 quad。
-//
-// SRC_MODE(管线常量,按 0.474 CPU 合成器 `0x421911` 的线性有效 alpha `a = tex_a * layer_a` 映射):
-//   0 = MODE 0/1 (Normal/Add): 源色 T, 由硬件 SrcAlpha 乘以片元 alpha
-//   1 = MODE 2/5/6/9 (Subtract/Screen/Lighten/Exclusion): T * a
-//       (Screen: dst + (1 - dst)*(T*a) = lerp(dst, screen(dst, T), a);
-//        Exclusion: dst + T*a - 2*dst*T*a = lerp(dst, excl(dst, T), a))
-//   2 = MODE 3/7 (Multiply/Darken): T * a + (1 - a)
-//       (Multiply: dst * (T*a + 1 - a) = lerp(dst, dst*T, a))
-//   3 = Normal 逐像素 alpha: 游戏版 0x401d8c/0x4020f8 的逐通道 MMX 内核；
-//       源色预乘，片元 alpha 单独控制目标权重。
-//
-// 普通模式保持未量化的采样值；SRC_MODE=3 按游戏版逐像素 Normal 内核预乘源色，
-// 片元 alpha 单独控制目标权重，仍受固定管线统一舍入影响。
-
 struct VsIn {
     @location(0) position: vec2<f32>,
     @location(1) uv: vec2<f32>,
@@ -26,7 +11,7 @@ struct VsOut {
 };
 
 override SRC_MODE: u32 = 0u;
-/// 1 = 子组 RT:官方 RT alpha 不参与父级合成(EVID-J-08),采样时按不透明。
+
 override OPAQUE_TEX: u32 = 0u;
 
 @vertex

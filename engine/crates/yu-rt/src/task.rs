@@ -327,13 +327,6 @@ impl Scheduler {
         self.nodes.iter().any(|n| n.text_rest)
     }
 
-    /// One display frame. The engine's rerun flag (`[0x7e06c0]`, set by TASK creation at
-    /// `0x448a75`) loops the scheduler `0x404208` again *within the same frame*: a task whose
-    /// context timestamp equals the frame timestamp is skipped, so only tasks that have not run
-    /// yet this frame (the newly created one) run in the second pass, and the E/A flush
-    /// (`0x426c74`) happens once after the last pass (`render_frame_timing_vectors.json`
-    /// `rerun_flag_0x7e06c0`). The extra passes therefore share the frame stamp and the
-    /// `FrameStart`/`FrameEnd` pair.
     pub fn tick_frame(&mut self, exec: &mut dyn TaskExecutor, now_ms: u32) -> ChainReport {
         let mut report = ChainReport {
             profile: self.pump_profile.then(PumpProfile::default),
@@ -424,9 +417,6 @@ impl Scheduler {
     }
 }
 
-/// Engine list order (`0x457c44`): the node goes before the first sibling with a strictly
-/// greater Z, so equal-Z nodes keep creation order head to tail. The scheduler pass walks tail
-/// to head, which this array's order is: descending Z, then newest first.
 fn insert_sorted(nodes: &mut Vec<TaskNode>, node: TaskNode) -> usize {
     let pos = nodes
         .iter()

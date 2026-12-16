@@ -45,7 +45,7 @@ impl Index {
             }
             let n = i + 1;
             let id = format!("{file}:L{n}");
-            ensure!(line.ends_with('|'), "{id} 缺少表格结束符");
+            ensure!(line.ends_with('|'), "{id} table row missing terminator");
             let cells: Vec<_> = line.trim_matches('|').split('|').map(str::trim).collect();
             if !header {
                 ensure!(
@@ -54,23 +54,26 @@ impl Index {
                     } else {
                         cells == ["场景", "类型", "审校要点"]
                     },
-                    "{id} 无效声线表头"
+                    "{id} invalid voice table header"
                 );
                 header = true;
                 continue;
             }
-            ensure!(cells.iter().all(|s| !s.is_empty()), "{id} 声线表存在空字段");
+            ensure!(
+                cells.iter().all(|s| !s.is_empty()),
+                "{id} voice table contains an empty field"
+            );
             let path = source_path(file);
             if profiles {
                 let [name, role, habit, arc, labels] = cells.as_slice() else {
-                    bail!("{id} 角色表需要五列")
+                    bail!("{id} character table needs five columns")
                 };
                 ensure!(
                     self.voices
                         .profiles
                         .insert(name.to_string(), id.clone())
                         .is_none(),
-                    "{id} 重复角色 {name}"
+                    "{id} duplicate character {name}"
                 );
                 for alias in std::iter::once(*name)
                     .chain(labels.split('、').map(str::trim).filter(|s| *s != "—"))
@@ -82,7 +85,7 @@ impl Index {
                                 .aliases
                                 .insert(alias.into(), name.to_string())
                                 .is_none(),
-                        "{id} 名签冲突 {alias}"
+                        "{id} name-tag conflict {alias}"
                     );
                 }
                 self.docs.insert(
@@ -91,16 +94,16 @@ impl Index {
                 );
             } else {
                 let [sid, kind @ ("转折" | "细读"), note] = cells.as_slice() else {
-                    bail!("{id} 逐场声线需要场景、转折或细读、审校要点")
+                    bail!("{id} per-scene voice needs scene, turn or close-reading, and review points")
                 };
                 ensure!(
                     self.voices.profiles.contains_key(section),
-                    "{id} 未登记角色 {section}"
+                    "{id} unregistered character {section}"
                 );
                 ensure!(
                     sid.strip_prefix('s')
                         .is_some_and(|v| v.parse::<u32>().is_ok()),
-                    "{id} 场号无效 {sid}"
+                    "{id} invalid scene number {sid}"
                 );
                 let keys = self.voice_refs(sid, note, &id)?;
                 self.voices
@@ -127,7 +130,7 @@ impl Index {
             let sid = c.get(1).map_or(owner, |s| s.as_str());
             for range in c[2].replace("pc", "").split('、') {
                 let pcs = numbers(range);
-                ensure!(!pcs.is_empty(), "{id} 无效坐标范围 {range}");
+                ensure!(!pcs.is_empty(), "{id} invalid coordinate range {range}");
                 for (i, pc) in pcs.iter().enumerate() {
                     let key = format!("word:{sid}:pc{pc}");
                     if i == 0 || i + 1 == pcs.len() {
@@ -152,11 +155,14 @@ impl Index {
         for sid in self.voices.by_scene.keys() {
             ensure!(
                 self.scenes.contains_key(&sid[1..].parse()?),
-                "逐场声线引用未知场景 {sid}"
+                "per-scene voice references unknown scene {sid}"
             );
         }
         for (k, id) in &self.voices.anchors {
-            ensure!(keys.contains(k.as_str()), "{id} 声线坐标不存在：{k}");
+            ensure!(
+                keys.contains(k.as_str()),
+                "{id} voice coordinate does not exist: {k}"
+            );
         }
         Ok(())
     }
@@ -193,7 +199,7 @@ impl Index {
             .into_iter()
             .map(|name| {
                 let doc = self.voices.profiles.get(name);
-                let summary = doc.map_or("请对照角色例句。", |id| {
+                let summary = doc.map_or("Compare against the character examples.", |id| {
                     self.docs[id]["excerpt"].as_str().unwrap()
                 });
                 let cases = notes.and_then(|m| m.get(name)).map_or(&[][..], Vec::as_slice);

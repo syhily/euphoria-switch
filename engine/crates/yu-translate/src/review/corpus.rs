@@ -79,7 +79,7 @@ pub fn load(
     args.extend(dirs);
     let log = git::text(root, &args)?;
     let mut seen = BTreeSet::new();
-    // A file that repeats the last revision read adds no history for its rows.
+
     let mut last: Option<std::borrow::Cow<corpus::Snapshot>> = None;
     for rev in [head, base].into_iter().chain(log.lines()) {
         if !seen.insert(rev) {

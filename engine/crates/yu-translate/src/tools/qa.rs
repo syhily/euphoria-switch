@@ -224,13 +224,13 @@ pub(super) fn run(p: &Project, mut args: Vec<String>) -> Result<i32> {
     }
     writeln!(
         summary,
-        "- 术语人工复核: {} 条提示（terms.tsv）",
+        "- Manual terminology review: {} hints (terms.tsv)",
         terms.lines().filter(|s| s.starts_with("review\t")).count()
     )?;
     let (examples, addresses) = reports(&docs, &c);
     writeln!(
         summary,
-        "- 例句复核 {}，称呼对读 {}",
+        "- Example review {}, address parallel {}",
         examples.lines().count(),
         addresses.lines().count()
     )?;
@@ -295,17 +295,17 @@ pub(super) fn rules(p: &Project, mut args: Vec<String>) -> Result<i32> {
             c.text
                 .iter()
                 .find(|r| key(r) == key_id)
-                .with_context(|| format!("找不到条目 {key_id}"))
+                .with_context(|| format!("entry not found: {key_id}"))
         };
         let text = val(row(&k)?, "translation");
         let jp = get(&c.jp, &k);
-        println!("{k}\n日文：{jp}\n译文：{text}");
+        println!("{k}\nJapanese: {jp}\nTranslation: {text}");
         for f in catalog.evaluate(&k, jp, text) {
             for t in terms.iter().filter(|t| {
                 t["source"] == f.source && t["doc"] != f.doc && f.level != crate::terms::Level::Hard
             }) {
                 println!(
-                    "默认：{} → {} · {}",
+                    "Default: {} → {} · {}",
                     f.source,
                     val(t, "expected"),
                     val(t, "doc")
@@ -318,10 +318,10 @@ pub(super) fn rules(p: &Project, mut args: Vec<String>) -> Result<i32> {
                 let landing = row(target)?;
                 ensure!(
                     landing["line"].is_u64() && landing["line"] == row(&k)?["line"],
-                    "跨条落点不在同一行"
+                    "cross-entry targets are not on the same line"
                 );
                 let t = val(landing, "translation");
-                println!("同屏落点：{target} · {t}");
+                println!("on-screen target: {target} · {t}");
                 catalog.enforce(target, get(&c.jp, target), t)?;
             }
         }
@@ -329,7 +329,7 @@ pub(super) fn rules(p: &Project, mut args: Vec<String>) -> Result<i32> {
             println!("{id} · {} · {} · {}", spec.title, spec.action, spec.doc);
         }
         for id in docs.recommended(jp) {
-            println!("判例：{id}");
+            println!("decision: {id}");
         }
         return Ok(0);
     }
@@ -337,11 +337,11 @@ pub(super) fn rules(p: &Project, mut args: Vec<String>) -> Result<i32> {
     let check = flag(&mut args, "--check");
     ensure!(
         args.is_empty() && !(check && query.is_some()),
-        "rules [--check | --related 日文]"
+        "rules [--check | --related JAPANESE]"
     );
     let corpus = p.all()?;
     if let Some(q) = query {
-        ensure!(!q.trim().is_empty(), "日文不能为空");
+        ensure!(!q.trim().is_empty(), "Japanese text cannot be empty");
         let groups = catalog.query_groups(&q);
         let mut count = 0;
         for row in &corpus.text {
@@ -369,7 +369,7 @@ pub(super) fn rules(p: &Project, mut args: Vec<String>) -> Result<i32> {
             println!("{k}\t{jp}\t{cn}\t{}", hints.join("；"));
             count += 1;
         }
-        println!("关联译文 {count} 条");
+        println!("related translations: {count}");
     } else {
         docs.check_samples(&corpus.text)?;
         println!("{}", docs.scene_summary());
@@ -379,7 +379,7 @@ pub(super) fn rules(p: &Project, mut args: Vec<String>) -> Result<i32> {
         let mismatches = docs.contract.bindings.mismatches(&choices, &literals);
         ensure!(
             mismatches.is_empty(),
-            "选项与匹配点译文不一致：{mismatches:?}"
+            "option and match-point translations mismatch: {mismatches:?}"
         );
         choices.extend(literals);
         choices.extend(read(&p.group("characters", ""))?);

@@ -42,23 +42,26 @@ impl Contract {
                 continue;
             }
             let doc = format!("checks.md:L{}", i + 1);
-            ensure!(line.ends_with('|'), "{doc} 机械检查表缺少结束符");
+            ensure!(
+                line.ends_with('|'),
+                "{doc} mechanical check table missing terminator"
+            );
             let cells: Vec<_> = line.trim_matches('|').split('|').map(str::trim).collect();
             if !header {
                 ensure!(
                     cells == ["规则 ID", "判定", "等级", "处理"],
-                    "{doc} 机械检查表头错误"
+                    "bad {doc} mechanical check table header"
                 );
                 header = true;
                 continue;
             }
             let [id, title, level, action] = cells.as_slice() else {
-                bail!("{doc} 契约应有四列")
+                bail!("{doc} contract must have four columns")
             };
-            ensure!(known.contains(id), "{doc} 缺少规则实现 {id}");
+            ensure!(known.contains(id), "{doc} missing rule implementation {id}");
             ensure!(
                 !title.is_empty() && !action.is_empty() && matches!(*level, "阻断" | "复核"),
-                "{doc} 无效契约"
+                "invalid {doc} contract"
             );
             let block = *level == "阻断";
             ensure!(
@@ -67,7 +70,7 @@ impl Contract {
                         *id,
                         "gbk" | "empty" | "newline_tab" | "speaker_prefix" | "registration"
                     ),
-                "{doc} 数据完整性约束必须阻断"
+                "{doc} data-integrity constraint must be blocking"
             );
             ensure!(
                 self.rules
@@ -81,11 +84,14 @@ impl Contract {
                         }
                     )
                     .is_none(),
-                "重复规则 ID {id}"
+                "duplicate rule ID {id}"
             );
         }
         for id in known {
-            ensure!(self.rules.contains_key(id), "checks.md 缺少检测器契约 {id}");
+            ensure!(
+                self.rules.contains_key(id),
+                "checks.md missing detector contract {id}"
+            );
         }
         Ok(())
     }
@@ -107,7 +113,7 @@ impl Contract {
         for (id, spec) in self.check(key, text, jp) {
             ensure!(
                 !spec.block,
-                "提交阻断约束：{key} · {id} · {} · {}",
+                "blocking commit constraint: {key} · {id} · {} · {}",
                 spec.title,
                 spec.action
             );

@@ -121,7 +121,7 @@ impl Project {
             let Some(table) = table.as_ref() else {
                 return Err(Failure::runtime(
                     "V2 key recovery needs the `ysbin/ysc.ybn` command table (RETURNCODE by name);\
-                     表缺失或解析失败",
+                     the table is missing or failed to parse",
                 ));
             };
             return resolve_v2_key(&samples, table);
@@ -154,7 +154,7 @@ impl Project {
         }
         Err(Failure::runtime(
             "cannot resolve the script key: first-window bootstrap, window voting, defaults, and exe scan all failed the structural self-check;\
-             换钥作品可用 --script-key 显式指定(8 hex digits)",
+             key-switched releases can pass --script-key explicitly (8 hex digits)",
         ))
     }
 

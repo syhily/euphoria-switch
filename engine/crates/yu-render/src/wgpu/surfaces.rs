@@ -577,8 +577,6 @@ impl LayerSurfaces {
     }
 
     pub(crate) fn after_submit(&mut self, queue: &wgpu::Queue) {
-        // A snapshot can release the last reader long after the layer was removed.
-        // Fence the submission where we first observe exclusive ownership.
         let serial = self.submitted + 1;
         let mut index = 0;
         while index < self.checked_out.len() {

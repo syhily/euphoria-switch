@@ -1,7 +1,6 @@
 use regex::Regex;
 use std::sync::LazyLock;
 
-// Every BMP scalar value the GBK output encoding can represent, asked of the encoder once.
 static GBK: LazyLock<Box<[u64]>> = LazyLock::new(|| {
     let mut table = vec![0u64; 1024].into_boxed_slice();
     for cp in 0..=0xffffu32 {

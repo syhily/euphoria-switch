@@ -63,7 +63,7 @@ impl Index {
             let n = i + 1;
             ensure!(
                 line.ends_with('|') && line.len() > 1,
-                "scenes.md:{n} 表格行缺少结束符"
+                "scenes.md:{n} table row missing terminator"
             );
             let cells: Vec<_> = line[1..line.len() - 1]
                 .split('|')
@@ -85,29 +85,32 @@ impl Index {
                             | "阶段|场号范围|剧情|对读重点"
                             | "场景|类型|事件|审校要点"
                     ),
-                    "scenes.md:{n} 无法识别的表头 {table}"
+                    "scenes.md:{n} unrecognized table header {table}"
                 );
                 continue;
             }
             ensure!(
                 cells.iter().all(|c| !c.is_empty()),
-                "scenes.md:{n} 空单元格请填 —"
+                "scenes.md:{n} empty cell must be filled with —"
             );
             match (table.as_str(), cells.as_slice()) {
                 ("在 Review 里|看什么", [_, _]) | ("分段|场号|定位", [_, _, _]) => (),
                 ("路线|场号范围", [route, scope]) => {
                     let ids = numbers(scope);
-                    ensure!(!ids.is_empty(), "scenes.md:{n} 无效路线范围");
+                    ensure!(!ids.is_empty(), "scenes.md:{n} invalid route range");
                     for id in ids {
                         ensure!(
                             self.routes.insert(id, route.to_string()).is_none(),
-                            "scenes.md:{n} 重复路线 s{id}"
+                            "scenes.md:{n} duplicate route s{id}"
                         );
                     }
                 }
                 ("阶段|场号范围|剧情|对读重点", [_, scope, _, _])
                 | ("场景|类型|事件|审校要点", [scope, "H" | "情感", _, _]) => {
-                    ensure!(!numbers(scope).is_empty(), "scenes.md:{n} 无效场景范围");
+                    ensure!(
+                        !numbers(scope).is_empty(),
+                        "scenes.md:{n} invalid scene range"
+                    );
                     self.guide_row("scenes.md", section, n, line);
                 }
                 ("场景|H 行|主要说话人|样例 key", [scene, h, speakers, key]) => {
@@ -115,20 +118,20 @@ impl Index {
                         section
                             .strip_prefix("seg")
                             .is_some_and(|s| s.parse::<u32>().is_ok()),
-                        "scenes.md:{n} 缺少分段标题"
+                        "scenes.md:{n} missing segment heading"
                     );
                     let sid = scene
                         .strip_prefix('s')
                         .and_then(|id| id.parse::<u32>().ok())
-                        .with_context(|| format!("scenes.md:{n} 无效场号 {scene}"))?;
+                        .with_context(|| format!("scenes.md:{n} invalid scene number {scene}"))?;
                     ensure!(
                         word_scene(key) == Some(sid),
-                        "scenes.md:{n} {scene} 的样例坐标无效: {key}"
+                        "scenes.md:{n} {scene} has invalid sample coordinate: {key}"
                     );
                     let info = SceneInfo {
                         segment: section.into(),
                         h: h.parse()
-                            .with_context(|| format!("scenes.md:{n} 无效 H 行数"))?,
+                            .with_context(|| format!("scenes.md:{n} invalid H line count"))?,
                         speakers: if *speakers == "—" {
                             String::new()
                         } else {
@@ -138,7 +141,7 @@ impl Index {
                     };
                     ensure!(
                         self.scenes.insert(sid, info).is_none(),
-                        "scenes.md:{n} 重复场号 {scene}"
+                        "scenes.md:{n} duplicate scene number {scene}"
                     );
                 }
                 (
@@ -151,17 +154,17 @@ impl Index {
                         .collect();
                     ensure!(
                         keys.len() >= 2 && keys.iter().collect::<BTreeSet<_>>().len() == keys.len(),
-                        "scenes.md:{n} 关联需要至少两个不同坐标"
+                        "scenes.md:{n} link requires at least two distinct coordinates"
                     );
                     ensure!(
                         !self.links.iter().any(|g| g.title == *title),
-                        "scenes.md:{n} 重复关联 {title}"
+                        "scenes.md:{n} duplicate link {title}"
                     );
                     let doc = format!("scenes.md:L{n}");
                     for key in &keys {
                         ensure!(
                             word_scene(key).is_some(),
-                            "scenes.md:{n} 无效关联坐标 {key}"
+                            "scenes.md:{n} invalid link coordinate {key}"
                         );
                         self.refs.entry(key.clone()).or_default().push(doc.clone());
                     }
@@ -174,7 +177,7 @@ impl Index {
                         note: note.to_string(),
                     });
                 }
-                _ => bail!("scenes.md:{n} 行与表头不符：{table}"),
+                _ => bail!("scenes.md:{n} row does not match header: {table}"),
             }
         }
         Ok(())
@@ -183,18 +186,21 @@ impl Index {
         let keys: BTreeSet<_> = rows.iter().map(key).collect();
         for k in &keys {
             if let Some(id) = word_scene(k) {
-                ensure!(self.scenes.contains_key(&id), "scenes.md 缺少场景 s{id}");
+                ensure!(
+                    self.scenes.contains_key(&id),
+                    "scenes.md missing scene s{id}"
+                );
             }
         }
         for (&id, info) in &self.scenes {
             ensure!(
                 keys.contains(info.sample_key.as_str()),
-                "scenes.md 样例 key 在主稿中不存在：{}",
+                "scenes.md sample key not found in main manuscript: {}",
                 info.sample_key
             );
             ensure!(
                 self.routes.contains_key(&id) && self.has_guide(id, "stage"),
-                "scenes.md s{id} 缺少路线或阶段"
+                "scenes.md s{id} missing route or stage"
             );
         }
         self.check_voices(&keys)?;
@@ -203,7 +209,7 @@ impl Index {
             for k in &link.keys {
                 ensure!(
                     keys.contains(k.as_str()),
-                    "{} 关联 key 在主稿中不存在：{k}",
+                    "{} link key not found in main manuscript: {k}",
                     link.doc
                 );
             }
@@ -214,7 +220,7 @@ impl Index {
     pub(crate) fn scene_summary(&self) -> String {
         let exact = self.links.iter().filter(|g| g.exact).count();
         format!(
-            "场景样例 {}，逐字回放 {exact} 组，对读 {} 组，声线判例 {} 条",
+            "scene samples {}, exact replay groups {exact}, parallel-reading groups {}, voice decisions {}",
             self.scenes.len(),
             self.links.len() - exact,
             self.docs

@@ -581,7 +581,7 @@ impl SaveState {
                 code::ARG_RANGE,
                 format!(
                     "SAVE DNO={dno} with MEM is reserved twice in the same flush window\
-                     (官方 SAVE 处理体的重复检查直接返回 -1,不覆盖前一块)"
+                     (official SAVE handler duplicate check simply returns -1, does not overwrite the previous block)"
                 ),
             ));
         }
@@ -615,7 +615,7 @@ impl SaveState {
                 code::CONTAINER,
                 format!(
                     "SAVE[FILE={file}] took the SAVE[MEM=99999] memory pack (the file name is not save*;\
-                     官方消费时机未逐分支取证)"
+                     official consumption timing was not verified per branch)"
                 ),
             ));
         }
@@ -747,7 +747,7 @@ impl SaveState {
             self.push_diag(error::verbose(
                 code::CONTAINER,
                 "SAVE[MEM=99999] memory pack overwrites DNO=1024 reserved in the same window\
-                 (官方包直接写块缓冲,不执行重复检查)"
+                 (official pack writes directly to the block buffer without duplicate checks)"
                     .to_string(),
             ));
         }
@@ -3004,7 +3004,7 @@ fn official_save_flush_preserves_all_blocks() {
         );
         assert_eq!(
             got.compressed, entry.compressed,
-            "DNO={} 载荷必须逐字节保留",
+            "DNO={} payload must be preserved byte-for-byte",
             entry.dno
         );
     }
@@ -3021,13 +3021,13 @@ fn official_v555_thumbnail_recompresses_byte_exact() {
     let bytes = std::fs::read(&path).expect("read official save");
     let save = yu_format::yssd::YssdSave::parse(&bytes, b"official").expect("parse");
     let Some(entry) = save.entry(3) else {
-        eprintln!("skip: 官方存档没有 DNO=3 缩略图");
+        eprintln!("skip: official save has no DNO=3 thumbnail");
         return;
     };
     let raw = entry.decompress(b"official").expect("decompress DNO=3");
     let a_len = u32::from_le_bytes(raw[0..4].try_into().unwrap()) as usize;
     if a_len != crate::image_block::LAYOUT_V555.descriptor_len {
-        eprintln!("skip: DNO=3 描述符 A={a_len},不是 v555 布局");
+        eprintln!("skip: DNO=3 descriptor A={a_len} is not v555 layout");
         return;
     }
     let body =
@@ -3035,7 +3035,7 @@ fn official_v555_thumbnail_recompresses_byte_exact() {
     assert_eq!(
         &body[12..],
         entry.compressed.as_slice(),
-        "DNO=3 压缩流必须与官方逐字节一致"
+        "DNO=3 compressed stream must match official bytes exactly"
     );
 }
 

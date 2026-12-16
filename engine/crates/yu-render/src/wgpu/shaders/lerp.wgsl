@@ -1,9 +1,5 @@
-// CGACT[TRANSITION] 的 0.474 四通道整数内核。
-// k=SET+1；k<128 从 A 向 B，k=128 的配对像素使用 pavgb 向上平均，k>128 从 B 反向加权。
-// 奇数宽末像素走标量尾路径；两源按相同整数坐标取样，from 越界为零，输出画布采用 ID3 目标的尺寸。
-
 struct Lerp {
-    // 权重 k = SET + 1,范围 1..=256
+
     f: u32,
     output_width: u32,
     _pad1: u32,
@@ -16,7 +12,7 @@ struct Lerp {
 
 @vertex
 fn vs_main(@builtin(vertex_index) index: u32) -> @builtin(position) vec4<f32> {
-    // 全屏三角形:覆盖 [-1,1]² 的裁剪空间。
+
     var pos = array<vec2<f32>, 3>(
         vec2<f32>(-1.0, -1.0),
         vec2<f32>(3.0, -1.0),

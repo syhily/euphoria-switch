@@ -618,7 +618,7 @@ pub fn apply_resize(
     if new_w > 0x2000 {
         return Err("gfx.imageop.resize.too_large");
     }
-    // The engine fills the canvas with DAT_00596738 = 0x00808080 before copying (RE-EUPHORIA.md §7.7b).
+
     let mut out = vec![0u8; (new_w as usize) * (new_h as usize) * 4];
     for px in out.chunks_exact_mut(4) {
         px.copy_from_slice(&[128, 128, 128, 0]);
@@ -719,11 +719,7 @@ fn row_span_rgba(row: &[u8], width: usize) -> (usize, usize) {
 pub use yu_gfx::surface::merge::alpha_span;
 
 #[inline]
-/// One pixel of the CGACT TRANSITION kernel `0x402a48` (`w = T + 1`; `reverse/evidence/
-/// cpu_blend_transition.tsv`). The MMX pair loop has three branches: `w < 128` uses
-/// `a + ((b - a) * w >> 8)`, `w == 128` is `pavgb` (`(a + b + 1) >> 1`), `w > 128` swaps the
-/// roles with `256 - w`; the scalar tail pixel of an odd-width row call always uses the first
-/// form (`sarl`, floor), so `T = 127` on a 1- or 3-wide target gives `127`, not `128`.
+
 pub(crate) fn transition_pixel(
     from: [u8; 4],
     to: [u8; 4],
@@ -746,8 +742,6 @@ pub(crate) fn transition_pixel(
     out
 }
 
-/// `size` is the output layer's canvas: the engine runs the kernel over the target's rows
-/// (`count = target_width * 4`), so the pair/tail geometry follows the target, not the sources.
 pub fn blend_transition(
     from: &Texture,
     to: &Texture,
@@ -795,8 +789,7 @@ pub fn blend_transition(
             let end = ((x1 + 1) * 4).min(row.len());
             (start < end).then(|| &row[start..end])
         });
-        // The engine runs the kernel over the whole row (count = width * 4): the last pixel of an
-        // odd-width row is the scalar tail.
+
         let scalar_tail_x = (ww % 2 == 1).then_some(ww - 1);
         for (i, dst) in out_row.chunks_exact_mut(4).enumerate() {
             let base = i * 4;
@@ -885,8 +878,7 @@ pub fn transition2_into(
     if x_start >= x_end || y_start >= y_end {
         return out;
     }
-    // 0x43649a: f = 256 - min(SET, 255) in 32 bits; f == 256 copies A, f <= 1 copies B, and a
-    // negative SET runs the builder with f > 256.
+
     let f = 256i32.wrapping_sub((set as i32).min(255));
     let copy_from = f == 256;
     let copy_to = f <= 1;
@@ -971,10 +963,6 @@ fn transition_rect(
     )
 }
 
-/// The LUT builder `0x436860` (`eax` = f, `edx` = SET2): `SET2 == 256` is a hard threshold at
-/// the mask byte SET (`T[i] = 0` below it, `256` from it); otherwise every entry is
-/// `(i*SET2)/2 + (SET2/2)*f + f - 128*SET2` clamped at 255 only, plus one, in 32-bit arithmetic
-/// (a negative entry stays negative; the pixel loop copies B for every weight <= 1).
 fn transition2_weight_table(f: i32, set2: i32) -> [i32; 256] {
     let mut table = [0i32; 256];
     if set2 == 256 {

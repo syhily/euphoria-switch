@@ -6,7 +6,7 @@ fn range(s: &str) -> Result<(u32, u32)> {
         a.parse()?,
         b.trim_start_matches("pc").trim_start_matches('s').parse()?,
     );
-    ensure!(a <= b, "范围逆序 {s}");
+    ensure!(a <= b, "reversed range {s}");
     Ok((a, b))
 }
 impl Scope {
@@ -25,14 +25,14 @@ impl Scope {
                 }
             }
             _ => {
-                let (kind, v) = s.split_once('：').context("缺少范围类型")?;
-                ensure!(!v.is_empty(), "范围为空");
+                let (kind, v) = s.split_once('：').context("missing scope type")?;
+                ensure!(!v.is_empty(), "scope is empty");
                 match kind {
                     "路线" => Self::Route(v.into()),
                     "阶段" => Self::Stage(v.into()),
                     "角色" => Self::Speaker(v.into()),
                     "原文" => Self::Source(v.into()),
-                    _ => bail!("未知范围 {s}"),
+                    _ => bail!("unknown scope {s}"),
                 }
             }
         })
@@ -51,7 +51,7 @@ fn level(s: &str) -> Result<Level> {
         "固定" => Ok(Required),
         "复核" => Ok(Review),
         "参考" => Ok(Reference),
-        _ => bail!("未知等级 {s}"),
+        _ => bail!("unknown level {s}"),
     }
 }
 fn matcher(map: &BTreeMap<String, Vec<Rule>>) -> Result<Option<Regex>> {
@@ -82,7 +82,10 @@ impl Catalog {
                 continue;
             }
             let doc = format!("{file}:L{}", i + 1);
-            ensure!(line.len() > 1 && line.ends_with('|'), "{doc} 缺少结尾竖线");
+            ensure!(
+                line.len() > 1 && line.ends_with('|'),
+                "{doc} missing trailing pipe"
+            );
             let cells = line[1..line.len() - 1]
                 .split('|')
                 .map(|s| s.trim().trim_matches('`'))
@@ -123,12 +126,15 @@ impl Catalog {
     ) -> Result<()> {
         ensure!(
             c.iter().all(|v| !v.is_empty() && !v.contains('\u{200b}')),
-            "空单元格或零宽字符"
+            "empty cell or zero-width character"
         );
         let (source, expected, level, scope, reason) = match (header, c) {
             ("日文|译法|级别|说明", [s, t, l, n]) => {
                 let l = level(l)?;
-                ensure!(l != Hard, "禁词须放入译文用词表");
+                ensure!(
+                    l != Hard,
+                    "banned words must be placed in the translation-wording table"
+                );
                 (*s, *t, l, Scope::All, *n)
             }
             ("译文用词|译法|级别|说明", [s, t, "禁用", n]) => {
@@ -138,7 +144,10 @@ impl Catalog {
                 (*s, *t, Hard, Scope::parse(sc)?, *n)
             }
             ("范围|日文|译法|理由", [sc, s, t, n]) => {
-                ensure!(*sc != "全部" && *n != "—", "例外需有范围及理由");
+                ensure!(
+                    *sc != "全部" && *n != "—",
+                    "exceptions need a scope and reason"
+                );
                 (
                     *s,
                     *t,
@@ -160,7 +169,7 @@ impl Catalog {
                 self.restricted.push((
                     Rule::new(
                         name,
-                        "请核对原文名签和允许范围",
+                        "check the source name tag and allowed range",
                         Hard,
                         doc,
                         Scope::All,
@@ -173,7 +182,10 @@ impl Catalog {
             }
             ("禁用词|保留词", [s, allowed]) => {
                 for a in allowed.split('／') {
-                    ensure!(a != *s && a.contains(s), "保留词未包含禁词 {s}");
+                    ensure!(
+                        a != *s && a.contains(s),
+                        "retained word does not contain banned word {s}"
+                    );
                     self.exceptions
                         .entry(s.to_string())
                         .or_default()
@@ -185,7 +197,7 @@ impl Catalog {
                 for w in words.split('、') {
                     ensure!(
                         self.groups.insert(w.into(), group.to_string()).is_none(),
-                        "重复关联 {w}"
+                        "duplicate association {w}"
                     );
                 }
                 return Ok(());
@@ -219,9 +231,12 @@ impl Catalog {
                 }
                 return Ok(());
             }
-            _ => bail!("无法解析规则表 {header}：{}", c.join(" | ")),
+            _ => bail!("cannot parse rule table {header}: {}", c.join(" | ")),
         };
-        ensure!(expected.split('／').all(|v| !v.trim().is_empty()), "空译法");
+        ensure!(
+            expected.split('／').all(|v| !v.trim().is_empty()),
+            "empty translation"
+        );
         let map = if level == Hard {
             &mut self.bans
         } else if scope != Scope::All {
@@ -237,7 +252,7 @@ impl Catalog {
                         && prior.level == Reference
                         && expected != prior.expected
                         && scope == Scope::All,
-                "与 {} 重复或冲突：{source}",
+                "duplicate or conflict with {}: {source}",
                 prior.doc
             );
         }
@@ -250,15 +265,18 @@ impl Catalog {
         for r in self.overrides.values().flatten() {
             if let Some(raw) = r.expected.strip_prefix('→') {
                 let Scope::Pc(s, a, b) = r.scope else {
-                    bail!("{} 跨条译出需指定一个 pc", r.doc)
+                    bail!("{} cross-entry translation must specify one pc", r.doc)
                 };
                 let (to, target) = raw
                     .split_once(':')
-                    .context("跨条译法格式应为 →pc编号:译法")?;
-                let pc = to.strip_prefix("pc").context("缺少 pc")?.parse::<u32>()?;
+                    .context("cross-entry translation format must be →pcNUMBER:translation")?;
+                let pc = to
+                    .strip_prefix("pc")
+                    .context("missing pc")?
+                    .parse::<u32>()?;
                 ensure!(
                     a == b && a != pc && !target.trim().is_empty() && target != "-",
-                    "{} 无效跨条落点",
+                    "{} invalid cross-entry target",
                     r.doc
                 );
                 self.landings
@@ -280,12 +298,15 @@ impl Catalog {
         for (k, rs) in &self.overrides {
             ensure!(
                 self.rules.contains_key(k),
-                "{} 未定义日文词条 {k}",
+                "{} undefined Japanese entry {k}",
                 rs[0].doc
             );
         }
         for k in self.exceptions.keys() {
-            ensure!(self.bans.contains_key(k), "豁免的禁用词未登记 {k}");
+            ensure!(
+                self.bans.contains_key(k),
+                "exempted banned word is not registered: {k}"
+            );
         }
         for (r, words, scopes) in &self.restricted {
             ensure!(
@@ -293,12 +314,15 @@ impl Catalog {
                     && scopes
                         .iter()
                         .all(|s| matches!(s, Scope::Pc(..) | Scope::Scene(..))),
-                "{} 无效限定译名范围或词形",
+                "{} invalid restricted-name scope or form",
                 r.doc
             );
         }
         for k in self.groups.keys() {
-            ensure!(self.rules.contains_key(k), "关联词形未登记 {k}");
+            ensure!(
+                self.rules.contains_key(k),
+                "associated word form is not registered: {k}"
+            );
         }
         for r in self
             .rules
@@ -312,7 +336,7 @@ impl Catalog {
                     .bans
                     .get(t)
                     .is_some_and(|rs| rs.iter().any(|r| r.scope == Scope::All))),
-                "{} 固定译法与禁用词冲突",
+                "{} fixed translation conflicts with banned word",
                 r.doc
             );
         }

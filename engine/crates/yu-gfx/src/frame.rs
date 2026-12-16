@@ -218,7 +218,6 @@ impl WindowState {
     }
 }
 
-/// A top-left colour rectangle with uniform padding.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FrozenFill {
     pub(crate) source_file: Option<std::rc::Rc<[u8]>>,
@@ -377,7 +376,6 @@ fn snapshots_same(
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct ScreenSnapshot {
-    /// Includes hidden sources for later image commands. Use `replay_layers` for draw order.
     pub layers: Vec<Arc<Layer>>,
 
     pub passes: Vec<Pass>,

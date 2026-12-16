@@ -22,16 +22,7 @@ mod split;
 mod tests;
 mod validate;
 
-pub const HELP: &str = "yu-translate validate    数据完整性、名签、标点注册和 ruby
-yu-translate rules       术语规则与关联译文
-yu-translate sync-names  同步 v2 角色名签与识别记号
-yu-translate layout      完整段落排版与字体检查
-yu-translate qa          质量报告、同句异译、决策一致性
-yu-translate split       拆分 text*.jsonl 或检查场景
-yu-translate merge       导出、对照、决策、应用与进度
-yu-translate normalize   规范标点和中西文间距
-yu-translate scan        特殊表达及多版本分歧
-使用 yu-translate <命令> --help 查看参数";
+pub const HELP: &str = "yu-translate validate    data integrity, name tags, punctuation registration, and ruby\nyu-translate rules       terminology rules and related translations\nyu-translate sync-names  sync v2 character name tags and recognition marks\nyu-translate layout      full paragraph layout and font checks\nyu-translate qa          quality report, duplicate translations, decision consistency\nyu-translate split       split text*.jsonl or check scenes\nyu-translate merge       export, compare, decide, apply, and progress\nyu-translate normalize   normalize punctuation and CJK/Latin spacing\nyu-translate scan        special expressions and multi-version divergence\nrun yu-translate <command> --help for options";
 
 struct Project {
     root: PathBuf,
@@ -64,19 +55,22 @@ impl Project {
         let mut jp = BTreeMap::new();
         let mut seen = HashSet::new();
         let ids = self.ids()?;
-        ensure!(!ids.is_empty(), "未找到场景文件");
+        ensure!(!ids.is_empty(), "scene files not found");
         for &sid in &ids {
             let entries = read(&self.scene(sid, ""))?;
             for row in &entries {
                 ensure!(
                     seen.insert(key(row).to_owned()),
-                    "s{sid} 跨场景重复 key {}",
+                    "s{sid} duplicate key across scenes {}",
                     key(row)
                 );
             }
             text.extend(entries);
             for (k, j) in field(read(&self.scene(sid, ".jp"))?, "japanese") {
-                ensure!(jp.insert(k.clone(), j).is_none(), "日文 key 重复 {k}");
+                ensure!(
+                    jp.insert(k.clone(), j).is_none(),
+                    "duplicate Japanese key {k}"
+                );
             }
         }
         Ok(Corpus { text, jp, ids })
@@ -139,7 +133,7 @@ fn read(path: &Path) -> Result<Rows> {
     )?;
     ensure!(
         rows.iter().all(|r| !key(r).trim().is_empty()),
-        "{}: 空 key",
+        "{}: empty key",
         path.display()
     );
     Ok(rows)
@@ -170,7 +164,7 @@ fn option(args: &mut Vec<String>, name: &str) -> Result<Option<String>> {
     };
     ensure!(
         args.get(i + 1).is_some_and(|v| !v.starts_with("--")),
-        "{name} 需要参数"
+        "{name} requires a parameter"
     );
     args.remove(i);
     Ok(Some(args.remove(i)))
@@ -178,7 +172,11 @@ fn option(args: &mut Vec<String>, name: &str) -> Result<Option<String>> {
 fn changes(files: Vec<(PathBuf, Vec<u8>)>) -> Result<()> {
     let mut pending = Vec::new();
     for (path, bytes) in files {
-        ensure!(!path.is_symlink(), "拒绝写入符号链接 {}", path.display());
+        ensure!(
+            !path.is_symlink(),
+            "refusing to write symlink {}",
+            path.display()
+        );
         let old = if path.exists() {
             Some(fs::read(&path)?)
         } else {
@@ -204,17 +202,17 @@ pub fn run(cmd: &str, args: impl Iterator<Item = String>) -> Result<i32> {
     if args.iter().any(|s| s == "--help" || s == "-h") {
         let usage = match cmd {
             "validate" => "[--strict] [--mark M]... [--source-mark M]...\n    [--ruby-open S] [--ruby-mid S] [--ruby-close S] [--two-part-separator S]",
-            "sync-names" => "[--check | --apply] [--export FILE | --registrations FILE]  先校验外部名签，再按 characters.jsonl 同步",
-            "rules" => "[--check [--strict] [--staged] | --diff REV [--staged] | --related 日文 | --explain KEY]\n    --staged 读取 Git 暂存区并与 HEAD 比较；--strict 阻断违规和未经确认的规则弱化",
+            "sync-names" => "validate external name tags first, then sync from characters.jsonl",
+            "rules" => "--staged reads the Git staging area and compares with HEAD; --strict blocks violations and unconfirmed rule relaxations",
             "layout"=>"--check [--output DIR] [--font NAME] [--size PX --width PX --height PX --leading PX]",
             "qa" => "[--strict] [--output DIR]",
-            "split" => "[--check | --apply]  默认只检查，--apply 才写入 scenes/",
-            "normalize" => "[--check | --apply] [--spacing-only | --punctuation-only]  默认只检查",
-            "scan" => "[SID ...] [--output DIR]  多个 SID 为离散场景",
-            "merge" => "<子命令>\n  dump SID [END]                        三稿对照\n  export SID [END] | export --todo      导出对照文本\n  scan SID [END]                        人名、数字及符号检查\n  proof negation|direction [SID [END]]  否定、使役与被动检查\n  decide SID < decisions.tsv            替换该场决策\n  apply [SID [END]] [--check]           应用决策，--check 仅预览\n  progress SID mt|hu|mix [备注]         记录审校进度",
-            _ => bail!("未知命令 {cmd}"),
+            "split" => "check only by default; --apply writes scenes/",
+            "normalize" => "check only by default",
+            "scan" => "multiple SIDs are discrete scenes",
+            "merge" => "<subcommand>\n  dump SID [END]                        three-version comparison\n  export SID [END] | export --todo      export comparison text\n  scan SID [END]                        name/number/symbol check\n  proof negation|direction [SID [END]]  negation/causative/passive check\n  decide SID < decisions.tsv            replace decisions for scene\n  apply [SID [END]] [--check]           apply decisions; --check previews only\n  progress SID mt|hu|mix [note]         record review progress",
+            _ => bail!("unknown command {cmd}"),
         };
-        println!("yu-translate {cmd} {usage}\n通用参数：--input DIR 译文目录；--reports DIR 报告根目录（默认 target/review）");
+        println!("yu-translate {cmd} {usage}\ngeneral options: --input DIR translation directory; --reports DIR report root (default target/review)");
         return Ok(0);
     }
     let here = std::env::current_dir()?;
@@ -241,6 +239,6 @@ pub fn run(cmd: &str, args: impl Iterator<Item = String>) -> Result<i32> {
         "normalize" => normalize::run(&project, args),
         "merge" => merge::run(&project, args),
         "scan" => scan::run(&project, args),
-        _ => bail!("未知命令 {cmd}"),
+        _ => bail!("unknown command {cmd}"),
     }
 }

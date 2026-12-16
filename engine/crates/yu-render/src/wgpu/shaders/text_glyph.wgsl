@@ -1,10 +1,3 @@
-// GPU 文本 pass:把一个字形写到目标表面,逐像素复刻 CPU 的
-// `Rgba::over` / `replace_with`(`yu-font/src/color.rs`)。
-//
-// 目标表面是 `Rgba8Unorm` storage read_write;字形位图放在**跨层共享**的
-// `Rgba8Uint` 图集里(draw 记录图集坐标),`textureLoad` 取整数通道,
-// 不经过 UNORM 浮点转换 ⇒ 与 soft 后端逐像素一致。
-
 struct Draw {
     x: i32,
     y: i32,
@@ -33,8 +26,7 @@ fn over_channel(s: u32, d: u32, sa: u32, da: u32, oa: u32) -> u32 {
 
 @compute @workgroup_size(64)
 fn main(@builtin(local_invocation_index) tid: u32) {
-    // 单个 workgroup 按 draw 顺序串行:CPU `paint_draw_refs` 是有序的,
-    // 多个 workgroup 并行写重叠字形会让最终像素取决于调度顺序。
+
     let dims = textureDimensions(dst_tex);
     for (var di = 0u; di < draw_count; di = di + 1u) {
         let d = draws[di];
@@ -57,7 +49,7 @@ fn main(@builtin(local_invocation_index) tid: u32) {
             var ob = sb;
             var oa = sa;
             if (d.blend != 0u) {
-                // `Rgba::over`: a==0 保持 dst;a==255 直接 src;否则按公式。
+
                 if (sa == 0u) {
                     continue;
                 }

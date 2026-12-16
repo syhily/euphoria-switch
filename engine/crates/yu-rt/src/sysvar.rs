@@ -441,7 +441,7 @@ fn undoc(name: &str) -> yu_log::Diag {
         Boundary::Script,
         format!(
             "{name}: the project's ycd declares this variable, but the official manual has no page for it (missing source layer 1)\
-             ⇒ 不实现(DIV-RT-007)"
+             => not implemented (DIV-RT-007)"
         ),
     )
 }

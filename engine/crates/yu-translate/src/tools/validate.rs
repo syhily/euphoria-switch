@@ -98,7 +98,7 @@ pub(super) fn profile(meta: &Value, args: &mut Vec<String>) -> Result<Value> {
     }
     profile["two_part_separator"] =
         json!(option(args, "--two-part-separator")?.unwrap_or_else(|| sep.to_owned()));
-    ensure!(args.is_empty(), "未知参数 {args:?}");
+    ensure!(args.is_empty(), "unknown argument {args:?}");
     Ok(profile)
 }
 fn spans<'a>(mut text: &'a str, open: &str, close: &str) -> Vec<&'a str> {
@@ -119,7 +119,7 @@ pub(super) fn validate(p: &Project, corpus: &Corpus, mut args: Vec<String>) -> R
             meta["schema"].as_str(),
             Some(crate::SCHEMA_V1 | crate::SCHEMA_V2)
         ),
-        "不支持的 schema {}",
+        "unsupported schema {}",
         meta["schema"]
     );
     let profile = profile(&meta, &mut args)?;
@@ -133,7 +133,7 @@ pub(super) fn validate(p: &Project, corpus: &Corpus, mut args: Vec<String>) -> R
             "medium",
             "text_pipeline",
             "marks",
-            "缺少名签识别记号，跳过前缀检查",
+            "missing name-tag recognition mark; skipping prefix check",
         ));
     }
     let jp_names = read(&p.group("characters", ".jp"))?;
@@ -162,7 +162,7 @@ pub(super) fn validate(p: &Project, corpus: &Corpus, mut args: Vec<String>) -> R
                         "hard",
                         k,
                         "bracket_pair",
-                        format!("{src} 未保留括号 {l}{h}"),
+                        format!("{src} did not preserve brackets {l}{h}"),
                     ));
                 }
             }
@@ -177,7 +177,7 @@ pub(super) fn validate(p: &Project, corpus: &Corpus, mut args: Vec<String>) -> R
                                 "hard",
                                 k,
                                 "two_part_name_mismatch",
-                                format!("名牌 {name} 与左段 {l} 不一致"),
+                                format!("name plate {name} does not match left segment {l}"),
                             ));
                         }
                     }
@@ -185,7 +185,7 @@ pub(super) fn validate(p: &Project, corpus: &Corpus, mut args: Vec<String>) -> R
                         "hard",
                         k,
                         "two_part_separator",
-                        format!("{target} 缺少两段名签或分隔符 {sep}"),
+                        format!("{target} missing two-part name tag or separator {sep}"),
                     )),
                 }
             }
@@ -195,7 +195,7 @@ pub(super) fn validate(p: &Project, corpus: &Corpus, mut args: Vec<String>) -> R
                 "medium",
                 k,
                 "empty_name_translation",
-                "名牌显示串未翻译; 将保留原文",
+                "name plate display string is untranslated; keeping source text",
             ));
         }
         if src.is_empty() {
@@ -220,20 +220,20 @@ pub(super) fn validate(p: &Project, corpus: &Corpus, mut args: Vec<String>) -> R
         .map(|r| (key(r), val(r, "translation")))
         .collect();
     for (k, src) in profile["mark_sites"].as_object().into_iter().flatten() {
-        let src = src.as_str().context("无效 mark_sites")?;
+        let src = src.as_str().context("invalid mark_sites")?;
         let expected = profile["mark_map"][src].as_str().unwrap_or(src);
         match literal.get(k.as_str()) {
             None => issues.push(Issue::new(
                 "hard",
                 k,
                 "mark_registration",
-                "注册点缺少对应 literal 条目",
+                "registration point is missing corresponding literal entry",
             )),
             Some(&t) if !t.is_empty() && t != expected => issues.push(Issue::new(
                 "hard",
                 k,
                 "mark_registration",
-                format!("识别记号应为 {expected}，实际 {t}"),
+                format!("recognition mark should be {expected}, got {t}"),
             )),
             _ => {}
         }
@@ -276,7 +276,7 @@ pub(super) fn validate(p: &Project, corpus: &Corpus, mut args: Vec<String>) -> R
                         severity,
                         k,
                         rule,
-                        format!("前缀 {prefix} 预期译为 {target} + {marks:?}"),
+                        format!("prefix {prefix} should translate to {target} + {marks:?}"),
                     ));
                 }
             }
@@ -287,7 +287,7 @@ pub(super) fn validate(p: &Project, corpus: &Corpus, mut args: Vec<String>) -> R
                     "hard",
                     k,
                     "ruby_policy",
-                    "ruby_policy=drop，译文仍含注音记号",
+                    "ruby_policy=drop, but translation still contains ruby mark",
                 )),
                 "preserve" => {
                     let a = spans(jp, open, close);
@@ -297,7 +297,7 @@ pub(super) fn validate(p: &Project, corpus: &Corpus, mut args: Vec<String>) -> R
                             "hard",
                             k,
                             "ruby_count",
-                            format!("ruby 数量 {} -> {}", a.len(), b.len()),
+                            format!("ruby count {} -> {}", a.len(), b.len()),
                         ));
                     } else if !mid.is_empty() {
                         for (i, (x, y)) in a.iter().zip(b).enumerate() {
@@ -306,7 +306,7 @@ pub(super) fn validate(p: &Project, corpus: &Corpus, mut args: Vec<String>) -> R
                                     "hard",
                                     k,
                                     "ruby_separator",
-                                    format!("ruby {} 缺少分隔符", i + 1),
+                                    format!("ruby {} missing separator", i + 1),
                                 ));
                             }
                         }
@@ -329,7 +329,10 @@ pub(super) fn validate(p: &Project, corpus: &Corpus, mut args: Vec<String>) -> R
             "hard",
             &group[0],
             "choice_mismatch",
-            format!("选项与匹配点须逐字一致：{}", group.join("、")),
+            format!(
+                "options and match points must match exactly: {}",
+                group.join("、")
+            ),
         ));
     }
     for (name, count) in &counts {
@@ -339,7 +342,7 @@ pub(super) fn validate(p: &Project, corpus: &Corpus, mut args: Vec<String>) -> R
                     "hard",
                     name,
                     "metadata_count",
-                    format!("实际 {count} != metadata {expected}"),
+                    format!("actual {count} != metadata {expected}"),
                 ));
             }
         }
@@ -379,7 +382,7 @@ pub(super) fn run(p: &Project, mut args: Vec<String>) -> Result<i32> {
     }
     let mut failed = hard > 0 || strict && medium > 0;
     if let Err(e) = split::check(p) {
-        eprintln!("场景完整性：{e:#}");
+        eprintln!("scene integrity: {e:#}");
         failed = true;
     }
     Ok(i32::from(failed))

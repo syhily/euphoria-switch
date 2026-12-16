@@ -1,15 +1,7 @@
-//! Pure-Rust GLSL generation shared by the deko3d backend and the build-time
-//! DKSH compiler. No C dependencies: uam itself is only a build-time tool.
-
-/// The uniform buffer slot of the first instance (`naga_vs_first_instance`), in the vertex stage.
 pub const FIRST_INSTANCE_SLOT: u32 = 15;
-/// The uniform buffer slot of push constants, in every stage.
+
 pub const PUSH_CONSTANT_SLOT: u32 = 14;
 
-/// What naga's desktop GLSL needs before uam takes it: deko3d has no loose uniforms, so the first instance and push
-/// constants (`uniform T name;`) become uniform blocks in the driver's slots; and uam has no
-/// `GL_EXT_texture_shadow_lod` ([`drop_shadow_lod`]); and a depth texture that is never compared is not a shadow
-/// sampler ([`unshadow_uncompared`]). Returns whether the first instance and push constants are used.
 pub fn adapt_glsl(glsl: &mut String) -> (bool, bool) {
     drop_shadow_lod(glsl);
     unshadow_uncompared(glsl);
@@ -44,8 +36,6 @@ pub fn adapt_glsl(glsl: &mut String) -> (bool, bool) {
     (first, push_constants)
 }
 
-/// naga's desktop GLSL for one entry point, as uam takes it (`binding = N` from `binding_map`), already through
-/// [`adapt_glsl`]. Returns the GLSL, naga's reflection, and whether the first instance and push constants are used.
 pub fn write_glsl(
     module: &naga::Module,
     info: &naga::valid::ModuleInfo,
@@ -78,17 +68,6 @@ pub fn write_glsl(
     Ok((output, reflection, first, push_constants))
 }
 
-/// naga asks for `GL_EXT_texture_shadow_lod` to sample a shadow array or cube at an explicit level, which uam does not
-/// have. The core forms without the level (`texture`, `textureOffset`) sample the implicit level instead: the same
-/// for shadow maps, which have one level (Bevy's do). Every `textureLod`/`textureLodOffset` on a `*ArrayShadow` or
-/// `samplerCubeShadow` loses its level argument, and the extension line goes.
-/// Bevy's PBR shader decides its shadow work at run time, from values that in this client never change, so uam keeps
-/// all of it and allots registers for it: the PBR fragment shader was 104 registers and 29 KB of code. Folded to
-/// constants, the compiler drops the dead paths (93 registers, 12.5 KB, measured with switch/shadercheck):
-/// - a light's `soft_shadow_size`, which Bevy writes as 0 unless built with `experimental_pbr_pcss` (bevy_pbr's
-///   light.rs), and this workspace is not: the PCSS search and filter go;
-/// - a light's shadows-enabled flag: benilla never enables Bevy's shadow maps, as 3.3.5a has none (its blob shadows
-///   are benilla's own), so every shadow-map fetch goes.
 fn fold_dead_shadows(glsl: &mut String) {
     const SOFT: &str = ".soft_shadow_size;";
     const FLAG: &str = "_LIGHT_FLAGS_SHADOWS_ENABLED_BIT";
@@ -99,7 +78,7 @@ fn fold_dead_shadows(glsl: &mut String) {
     for line in glsl.split_inclusive('\n') {
         let body = line.trim_end_matches('\n');
         let trimmed = body.trim_start();
-        // `float _e91 = _group_0_binding_8_fs.data[light_id_13].soft_shadow_size;`
+
         if trimmed.starts_with("float ") && trimmed.ends_with(SOFT) {
             if let Some(eq) = body.find(" = ") {
                 out.push_str(&body[..eq]);
@@ -108,7 +87,7 @@ fn fold_dead_shadows(glsl: &mut String) {
                 continue;
             }
         }
-        // `((_e136 & POINT_LIGHT_FLAGS_SHADOWS_ENABLED_BITX_naga_oil_mod_...) != 0u)`, not the constant's declaration
+
         let mut rest = body.to_string();
         if !trimmed.starts_with("const ") {
             while let Some(at) = rest.find(FLAG) {
@@ -169,7 +148,7 @@ fn drop_shadow_lod(glsl: &mut String) {
                 from = args;
                 continue;
             }
-            // The call's top-level commas and its closing parenthesis.
+
             let (mut depth, mut commas, mut end) = (0i32, Vec::new(), None);
             for (k, c) in glsl[args..].char_indices() {
                 match c {
@@ -184,7 +163,7 @@ fn drop_shadow_lod(glsl: &mut String) {
                 }
             }
             let Some(end) = end else { break };
-            // The level is the last argument, or the one before the offset.
+
             let n = commas.len();
             if n < 1 + level_from_end {
                 from = args;
@@ -203,10 +182,6 @@ fn drop_shadow_lod(glsl: &mut String) {
     }
 }
 
-/// naga declares every depth texture as a shadow sampler, even one only gathered or fetched without a comparison
-/// (Bevy's depth downsampling: `textureGatherOffset(sampler2DShadow, uv, offset, 0)`), which GLSL has no overload for.
-/// A shadow sampler whose every use is a gather with a component (an integer literal last), a fetch or a size query
-/// is declared as the plain sampler of its shape instead; one that is compared anywhere stays as it is.
 fn unshadow_uncompared(glsl: &mut String) {
     const KINDS: [(&str, &str); 3] = [
         ("sampler2DArrayShadow ", "sampler2DArray "),
@@ -253,8 +228,6 @@ fn unshadow_uncompared(glsl: &mut String) {
                     break;
                 }
                 if func.starts_with("textureGather") {
-                    // The last argument: a component (an integer literal) for a plain gather, a depth reference for a
-                    // comparing one.
                     let (mut depth, mut last, mut end) = (0i32, at, None);
                     for (n, c) in glsl[at..].char_indices() {
                         match c {

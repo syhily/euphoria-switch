@@ -420,8 +420,7 @@ pub struct GfxState {
     diags_cache: std::cell::RefCell<Option<(u64, Vec<error::FrameDiag>)>>,
 
     baked_images: std::cell::RefCell<BTreeMap<LayerId, (TextureRef, i16, u64)>>,
-    /// The last scale result published for a layer, to recognise the same scale on the same
-    /// source pixels as the layer's current texture.
+
     image_results: BTreeMap<LayerId, ImageResult>,
 
     pending_baked: std::cell::RefCell<BTreeMap<LayerId, (TextureRef, i16, u64)>>,
@@ -1418,11 +1417,6 @@ impl GfxState {
         f
     }
 
-    /// The layer table as one JSON line for the phase-IV oracle (`EUPHORIA_COMMAND_TRACE`): every
-    /// node sorted by id with the script-visible attributes the engine keeps per layer —
-    /// `[id, kind, z, alpha, pending_alpha, visible, pending_visible, blend, x, y, w, h, texture,
-    /// alpha_aware, mask]`; `kind` is `image`/`group`, `texture` a short descriptor of the
-    /// `TextureRef` (asset name, `black`, `offscreen:<id>`, `snapshot`, `movie:<name>`, `none`).
     pub fn trace_snapshot(&self) -> String {
         let mut ids: Vec<&LayerId> = self.nodes.keys().collect();
         ids.sort_by(|a, b| a.as_bytes().cmp(b.as_bytes()));
@@ -2110,16 +2104,6 @@ impl GfxState {
         f
     }
 
-    /// Deferred image operations re-run through the command path in log order once their
-    /// inputs are resident (RENDER-2.0.md §3: the Surface Runtime is the only authority over
-    /// pixel operations). An operation reaches the log only because its source pixels were not
-    /// available at command time; an asset decoded since is published to the resident assets, so
-    /// the same `cgact_image` call executes it now and the renderer never replays it.
-    ///
-    /// Order is the command order: a later operation that shares a layer with an operation left
-    /// deferred stays behind it, and while one operation is retried the later operations on its
-    /// layers leave the log, so the command path sees the layers as they were when the operation
-    /// was issued. A still-deferred operation goes back to its place.
     fn retry_deferred_image_ops(&mut self) {
         let touches = |op: &ImageOp| {
             let mut reads = vec![op.source.clone()];
@@ -2133,7 +2117,7 @@ impl GfxState {
                 .chain(&a.1)
                 .any(|layer| b.0.contains(layer) || b.1.contains(layer))
         };
-        // Layers of the operations left deferred so far.
+
         let mut blocked: Vec<(Vec<LayerId>, Vec<LayerId>)> = Vec::new();
         let mut index = 0;
         while index < self.image_log.len() {
@@ -2173,7 +2157,7 @@ impl GfxState {
             let removed = self.image_log.remove(index);
             self.index_forget_image(&removed);
             let max_seq = self.image_log.iter().map(|op| op.seq).max().unwrap_or(0);
-            // The renderer's result for the deferred operation is superseded by this run.
+
             let baked = self.baked_images.borrow_mut().remove(&target);
             self.cgact_image(
                 "CGACT",
@@ -4485,9 +4469,6 @@ impl GfxState {
                     };
                 }
 
-                // `CG[FILE]` clears the transparency flag; the loader sets it again only for an
-                // alpha-bearing file (read from the asset metadata at compose time) or the
-                // empty file.
                 layer.alpha_aware = empty_file;
                 layer.fill = if empty_file {
                     Some([128, 128, 128, 0])
@@ -4638,8 +4619,7 @@ impl GfxState {
         );
         layer.texture = TextureRef::Snapshot(id);
         layer.fill = None;
-        // The empty-file pixel is `(128,128,128,0)` and the loader marks the image
-        // "may contain transparency" (`img+0x7e`), so it composites per pixel.
+
         layer.alpha_aware = true;
     }
 
@@ -5068,8 +5048,6 @@ impl GfxState {
         }
 
         if !params.is_empty() {
-            // `cgact_command_vectors.json` `clamp_without_operation`: the handler looks the ID
-            // up, clamps the coordinates internally and returns 0 — a no-op, not an error.
             self.push_diag(
                 "CGACT",
                 error::verbose(
@@ -5343,9 +5321,6 @@ impl GfxState {
         }))
     }
 
-    /// The layer's transparency flag (`img+0x7e`) as the compositor reads it: effects and the
-    /// empty-file loader set `alpha_aware`, a loaded file's flag is the asset's alpha-channel
-    /// metadata (`0x4259fe`, `0x425d8e`).
     fn layer_pixel_alpha(&self, layer: &Layer) -> bool {
         layer.alpha_aware
             || match &layer.texture {
@@ -5424,8 +5399,6 @@ impl GfxState {
                         left,
                         top,
                         layer,
-                        // `0x421911` recurses with `in_DL = 1`, so a child group composites into
-                        // its parent with `img+0x7e = 0` whatever its own pixels or flag hold.
                         false,
                         self.config.filter,
                         transition,
@@ -5850,8 +5823,7 @@ impl GfxState {
         if status == OpStatus::Executable && dest != source {
             self.clear_layer_texts(dest);
         }
-        // 0.474 copies the image's transparency flag with the pixels for every copy kind but
-        // TEXCOPY (`0x42ab47`: `kind != 6` -> `dst->img+0x7e = src->img+0x7e`).
+
         let copied_flag = (!matches!(kind, CopyKind::TexCopy | CopyKind::TexSsCopy))
             .then(|| self.nodes.get(source).is_some_and(|n| n.layer.alpha_aware));
         if let Some(node) = self.nodes.get_mut(dest) {
@@ -6746,8 +6718,6 @@ impl GfxState {
                 return false;
             }
 
-            // MEIDO already sampled the atlas. The glyph blend belongs to that version,
-            // even if FILE now resolves to a different texture.
             if let Some(TextureRef::Snapshot(id)) = self.layer(source).map(|l| &l.texture) {
                 if self.frozen_pixels.get(id).is_some_and(|v| v.tinted_glyph) {
                     if self.layer(source).is_none_or(|l| l.alpha < 256)
@@ -6905,8 +6875,6 @@ impl GfxState {
         }
     }
 
-    /// The scale edit and the identity of the pixels it reads (a loaded asset's buffer); other
-    /// edits and other sources have none.
     fn scale_identity(edit: &SurfaceEdit<'_>) -> Option<ScaleEdit> {
         match edit {
             SurfaceEdit::Scale(_, size, linear, region) => Some(ScaleEdit::Scale {
@@ -7037,12 +7005,7 @@ impl GfxState {
                 .is_some_and(|version| version.tinted_glyph),
             _ => false,
         };
-        // The same scale on the same pixels leaves the layer as it is: the script re-issues a
-        // sprite's SIZE2 every frame, and running it again would only mint a new frozen version
-        // of identical pixels for the renderer to upload again. The pixels are identified by
-        // the input layer's texture (a frozen version id or an asset key, neither reused), never
-        // by a buffer address: a freed buffer's address comes back for the next allocation, and
-        // a scale that happens to read from it would then be mistaken for the recorded one.
+
         let identity = Self::scale_identity(&edit)
             .filter(|_| matches!(surface, crate::FrozenSurface::Asset(_)))
             .map(|key| {
@@ -7506,8 +7469,7 @@ impl GfxState {
                     self.next_texture_seq();
                     return;
                 }
-                // `FX/FY/FX2/FY2` keep their hundredth start (RE-EUPHORIA.md §7.8a); the
-                // renderer's fallback for this form uses the same mapping.
+
                 let hundredths = (region.is_none() && region_from_fixed)
                     .then(|| [x, y, x2, y2])
                     .filter(|coords| coords.iter().all(Option::is_some))
@@ -7661,7 +7623,7 @@ impl GfxState {
                     error::code::IMAGEOP_UNSUPPORTED,
                     format!(
                         "image op `{name}` not executed: {reason}; only the raw arguments are recorded,\
-                         保留层现有基图/加工结果继续绘制"
+                         keeping the layer's existing base image/processed result for drawing"
                     ),
                 ),
             );
@@ -7840,9 +7802,6 @@ impl GfxState {
                 .any(|w| w.layer_set.as_ref() == Some(id))
     }
 
-    /// The canvas of a layer set as the engine has it (`unsized_set_vectors.json`): a set created
-    /// without SX/SY owns no canvas (0x0 — never composed, `CGINFO[SX/SY]` 0, COPY2 from it a
-    /// no-op); a window's root set is the window itself.
     fn set_canvas_size(&self, id: &LayerId, layer: &Layer) -> SizeU32 {
         layer.group_size().unwrap_or_else(|| {
             if self.is_window_root(id) {
@@ -8061,9 +8020,7 @@ impl GfxState {
         }
         for p in missing.into_iter().rev() {
             self.create_group(&p);
-            // The engine rejects a child command whose parent set does not exist (0x18786); the
-            // port keeps such a child addressable by giving the implicit parent the viewport as
-            // its canvas, so it composes like any sized set instead of vanishing.
+
             if let Some(node) = self.nodes.get_mut(&p) {
                 Arc::make_mut(&mut node.layer).kind = LayerKind::Group {
                     size: Some(viewport_to_size(self.config.viewport)),
@@ -8550,7 +8507,7 @@ impl GfxState {
             if id == main {
                 continue;
             }
-            // a set without SX/SY owns no canvas: nothing is composed into it (unsized_set_vectors)
+
             let Some(node) = self.nodes.get(id) else {
                 continue;
             };
@@ -9016,9 +8973,6 @@ impl GfxState {
     }
 
     fn push_image_log(&mut self, op: ImageOp) {
-        // The transparency flag follows the command, whatever path later produces the pixels
-        // (text chains, baked assets): layers whose ops stay deferred would otherwise keep
-        // drawing as opaque.
         let whole_layer = region_covers_whole(
             op.target
                 .as_ref()
@@ -9455,8 +9409,6 @@ fn clamp_color(n: i64) -> u32 {
     n.clamp(0, 0x00ff_ffff) as u32
 }
 
-/// Integer keyword fed by any numeric value. A float-typed script expression is converted by the
-/// 0.474 decoder the x87 way (`0x41d8c0`: toward zero, `i64::MIN` when not representable).
 fn int_arg(v: &Value) -> Option<i64> {
     match v {
         Value::Int(i) => Some(*i),
@@ -9465,7 +9417,6 @@ fn int_arg(v: &Value) -> Option<i64> {
     }
 }
 
-/// x87 `fistpll` with the truncate control word (RE-EUPHORIA.md §15.3a).
 fn trunc_f64_to_i64(f: f64) -> i64 {
     const TWO63: f64 = 9_223_372_036_854_775_808.0;
     if f.is_finite() && f < TWO63 && f >= -TWO63 {
@@ -9653,8 +9604,6 @@ fn snapshot_region_display(
     (width > 0 && height > 0).then_some((SizeU32 { width, height }, Some((x0, y0))))
 }
 
-/// A scale edit, the input layer's texture it read (a frozen version id or an asset key) and
-/// the frozen version it produced: the record of [`GfxState::image_results`].
 #[derive(Clone, PartialEq)]
 struct ImageResult {
     edit: ScaleEdit,
@@ -9686,7 +9635,7 @@ enum SurfaceEdit<'a> {
     Mask(&'a crate::FrozenSurface),
     Merge(&'a crate::FrozenSurface, crate::surface::merge::Blend),
     Scale(&'a LayerId, SizeU32, bool, Option<[i32; 4]>),
-    /// The `FX/FY/FX2/FY2` form: the region is in hundredths of a pixel.
+
     ScaleHundredths(&'a LayerId, SizeU32, [i64; 4]),
     Size4(&'a LayerId, SizeU32, Option<[i32; 4]>),
     Rotation(&'a LayerId, i64, bool),
@@ -9715,10 +9664,7 @@ fn rect_paint_precheck(
     if sx.is_some() || sy.is_some() {
         return Err("gfx.imageop.sx.unsupported");
     }
-    // Partial regions are the common corpus form (`SET+Y+Y2+RECTPAINT2`, 24 sites): the kernel
-    // takes an absent edge as the buffer bound (0x42ba64, RE-EUPHORIA.md §7.7). A reversed
-    // region (X2 < X or Y2 < Y) is not an error: the handler writes no pixel and still applies
-    // the flag rule (`render_boundary_vectors.json` `rectpaint53_2_2_1_1_*`).
+
     let node = node.ok_or("gfx.imageop.target.unsupported")?;
     match &node.layer.texture {
         TextureRef::Asset(_)
@@ -9777,10 +9723,6 @@ static IMAGE_ACTIONS: &[(&str, ImageAction)] = &[
     ("RASTER3", ImageAction::Other("raster3")),
 ];
 
-/// Whether a RECTPAINT region covers the whole layer: every absent edge is the buffer bound,
-/// and an explicit region counts as soon as it spans `[0 .. w-1] x [0 .. h-1]`
-/// (`render_boundary_vectors.json` `rectpaint53_0_0_3_3_set0000ff`: alpha 255 over the whole
-/// 4x4 clears the flag). Without a known size only an absent region counts.
 fn region_covers_whole(
     size: Option<SizeU32>,
     x: Option<f64>,
@@ -9800,18 +9742,13 @@ fn region_covers_whole(
     }
 }
 
-/// Transparency-flag effect (`img + 0x7e`) of a RECTPAINT variant on the real handler `0x42ba64`
-/// (`reverse/evidence/rectpaint_flag_vectors.json`): RECTPAINT (colour) leaves the flag alone,
-/// RECTPAINT2 with alpha 255 clears it when the whole layer is covered and sets it for a partial
-/// region, RECTPAINT2 with any other alpha and RECTPAINT3 always set it. Resizes set it.
 fn paint_flag(action: &ImageAction, set: Option<&EngineValue>, whole_layer: bool) -> Option<bool> {
     let alpha = set.and_then(EngineValue::as_int);
     match action {
         ImageAction::RectPaint3 => Some(true),
         ImageAction::RectPaint2 if alpha == Some(255) => Some(!whole_layer),
         ImageAction::RectPaint2 => Some(true),
-        // TRANSITION / TRANSITION2 write the result in place and set the target's transparency
-        // flag (RE-EUPHORIA.md §7.6): the target composites per pixel from then on.
+
         ImageAction::Other("transition" | "transition2") => Some(true),
         _ if action.is_resize() => Some(true),
         _ => None,
@@ -10048,8 +9985,7 @@ fn apply_layer_params(
     layer.param_status = LayerStatus::Executable;
     let mut sx: Option<i64> = None;
     let mut sy: Option<i64> = None;
-    // Every numeric keyword is an integer keyword in ysc.ybn: a float-typed record is converted
-    // by the decoder with the x87 truncate rule before the handler sees it (§4.1).
+
     let kw_int = |v: &EngineValue| -> Option<i64> {
         match v {
             EngineValue::Int(i) => Some(*i),
@@ -10088,7 +10024,6 @@ fn apply_layer_params(
 
             "X" => match kw_int(value) {
                 Some(n) => {
-                    // `img+0x60/0x64` is an int64 field updated through `0x426f14`.
                     let v = n as f64;
                     layer.transform.x = if *offset { layer.transform.x + v } else { v };
                 }
@@ -11505,6 +11440,81 @@ mod alpha_zero_leaf_tests {
             .iter()
             .any(|op| matches!(op, Op::Group(draw) if draw.offscreen == g)));
     }
+    #[test]
+    fn zz_probe_es53back_z() {
+        use yu_rt::event::{ArgValue, Domain, VmEvent};
+        let cg_args: Vec<&str> = "ID E A X Y Z SX SY TSX TSY MIPMAP TEX DXBUF DXDRAW FX FY FBX FBY FRX FRY FRZ FCX FCY FSD FMD FQU FID F REMALLOC FILE RID MID MFILE T TID TA MODE CASH LINT LINT2".split(' ').collect();
+        let table = ParamTable::new(
+            YscmTable::from_format(yu_format::yscm::CommandTable {
+                version: 474,
+                commands: vec![yu_format::yscm::Command {
+                    name: "CG".into(),
+                    argc: cg_args.len() as u8,
+                    args: cg_args
+                        .iter()
+                        .map(|n| yu_format::yscm::Arg {
+                            name: (*n).into(),
+                            flag: u8::from(*n == "ID" || *n == "FILE"),
+                            kind: 0,
+                        })
+                        .collect(),
+                }],
+                messages: Vec::new(),
+                key_table: Box::new([0; yu_format::yscm::KEY_TABLE_BYTES]),
+            })
+            .unwrap(),
+        );
+        let mut state = GfxState::new(table, GfxConfig::new(Viewport::new(1024, 768)));
+        // the layer already exists (created earlier in the boot script) when the traced command runs
+        state.consume_events(&[VmEvent::DomainCall {
+            frame: 0,
+            domain: Domain::Graphics,
+            name: "CG".into(),
+            args: vec![
+                ArgValue::new(0, Value::Str(b"ES.53BACK".to_vec())),
+                ArgValue::new(5, Value::Int(1)),
+                ArgValue::new(1, Value::Int(1)),
+                ArgValue::new(29, Value::Str(Vec::new())),
+            ],
+            script: Some(9),
+            pc: Some(90),
+        }]);
+        let before = state
+            .layer(&LayerId::new(b":/W0/ES.53BACK".to_vec()))
+            .unwrap()
+            .z;
+        eprintln!("ZZ before={before}");
+        let args = vec![
+            ArgValue::new(0, Value::Str(b"ES.53BACK".to_vec())),
+            ArgValue::new(5, Value::Float(9.9e9)),
+            ArgValue::new(3, Value::Int(9999)),
+            ArgValue::new(4, Value::Int(0)),
+            ArgValue::new(6, Value::Int(256)),
+            ArgValue::new(7, Value::Int(768)),
+            ArgValue::new(29, Value::Str(Vec::new())),
+        ];
+        state.consume_events(&[VmEvent::DomainCall {
+            frame: 1,
+            domain: Domain::Graphics,
+            name: "CG".into(),
+            args,
+            script: Some(9),
+            pc: Some(100),
+        }]);
+        let layer = state
+            .layer(&LayerId::new(b":/W0/ES.53BACK".to_vec()))
+            .expect("layer");
+        eprintln!(
+            "ZZ z={} x={} y={} w={:?} alpha_aware={}",
+            layer.z,
+            layer.transform.x,
+            layer.transform.y,
+            layer.image_size(),
+            layer.alpha_aware
+        );
+        assert_eq!(layer.z, 9900000000);
+    }
+
     #[test]
     fn hidden_setting_layers_reuse_order_and_remain_addressable() {
         let mut state = state();

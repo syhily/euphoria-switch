@@ -18,9 +18,12 @@ pub struct Review {
 fn safe_path(root: &Path, path: &str) -> Result<PathBuf> {
     let mut p = root.to_owned();
     for c in Path::new(path).components() {
-        ensure!(matches!(c, Component::Normal(_)), "路径超出仓库");
+        ensure!(matches!(c, Component::Normal(_)), "path escapes repository");
         p.push(c);
-        ensure!(!p.is_symlink(), "不允许经符号链接写入 {path}");
+        ensure!(
+            !p.is_symlink(),
+            "writing through symlink is not allowed: {path}"
+        );
     }
     Ok(p)
 }
@@ -93,11 +96,11 @@ fn view(
         let status = ["introduced", "both", "fixed", "review", "reference"]
             .into_iter()
             .find(|&s| cards.iter().any(|c| c["status"] == s));
-        // The scene index counts JSONL records. Several records can share a script line.
+
         let global_line = first
             .zip(scene.pairs[k].1)
             .map(|(start, index)| start + index);
-        // Cards and the diff move in: assembling them inside `json!` would copy every tree.
+
         let mut entry = json!({
             "key": k, "pc": row["pc"], "line": row["line"], "globalLine": global_line,
             "proposal":offer.map(|o|&o.detail),"before": old, "after": new, "head": heads.get(k), "remoteHead": remote_heads.get(k), "changed": changed,
@@ -124,7 +127,7 @@ fn view(
 impl Review {
     pub fn build(opt: Options, last: Option<&Value>) -> Result<Self> {
         let root = &opt.root;
-        progress::stage("读取 HEAD 与会话");
+        progress::stage("reading HEAD and session");
         let head = git::head(root)?;
         let base = git::text(
             root,
@@ -139,7 +142,7 @@ impl Review {
         let proposal = opt
             .pr
             .as_ref()
-            .map(|pr| pr.info["headRefOid"].as_str().context("缺少 PR HEAD"))
+            .map(|pr| pr.info["headRefOid"].as_str().context("missing PR HEAD"))
             .transpose()?;
         let mut skipped = vec![];
         let mut paths = git::paths(&opt, &base)?;
@@ -168,11 +171,11 @@ impl Review {
             for rev in [head.as_str(), base.as_str()].into_iter().chain(proposal) {
                 if !snapshots.contains_key(rev) {
                     progress::stage(format!(
-                        "读取 Git 快照 · {} · {} 个文件",
+                        "reading Git snapshot · {} · {} files",
                         if rev == head {
                             "HEAD"
                         } else if rev == base {
-                            "基准"
+                            "base"
                         } else {
                             "PR"
                         },
@@ -182,7 +185,7 @@ impl Review {
                 }
             }
         }
-        progress::stage("解析审校契约");
+        progress::stage("parsing review contracts");
         let mut docs = documents::Index::load(root)?;
         docs.contract
             .load_bindings(&root.join("switch/assets/translate"))?;
@@ -217,12 +220,12 @@ impl Review {
             let id = file
                 .file_stem()
                 .and_then(|s| s.to_str())
-                .context("无效文件名")?
+                .context("invalid filename")?
                 .to_owned();
             progress::tick(
                 index,
                 paths.len(),
-                format!("分析译稿 {id} · 已累计 {total} 处变更"),
+                format!("analyzing manuscript {id} · {total} changes accumulated"),
             );
             let data = optional(&file)?;
             let digest = data.as_deref().map(hash);
@@ -329,29 +332,29 @@ impl Review {
             store.record(&scene)?;
             ensure!(
                 scenes.insert(id.clone(), scene).is_none(),
-                "场景 ID 重复 {id}"
+                "duplicate scene ID {id}"
             );
             views.push(data);
         }
         if views.is_empty() && last.is_none() {
-            bail!("指定路径没有可审校的场景，请尝试 --full");
+            bail!("no reviewable scene at specified path; try --full");
         }
         progress::tick(
             paths.len(),
             paths.len(),
             format!(
-                "分析译稿完成 · 载入 {} 个场景 · {total} 处变更",
+                "manuscript analysis complete · loaded {} scenes · {total} changes",
                 scenes.len()
             ),
         );
         let id = token()?;
-        progress::stage("建立译例库");
+        progress::stage("building translation example library");
         let corpus = if dirs.is_empty() {
             json!([])
         } else {
             corpus::load(root, &dirs, &head, &base, &snapshots, &docs)?
         };
-        progress::stage("读取脚本称呼插值");
+        progress::stage("reading script address interpolation");
         let slots = layout::slots(
             &opt.project,
             scenes
@@ -359,11 +362,13 @@ impl Review {
                 .filter_map(|id| id.strip_prefix('s')?.parse().ok()),
         )
         .unwrap_or_else(|e| {
-            eprintln!("脚本插值读取失败: {e}");
+            eprintln!("failed to read script interpolation: {e}");
             Value::Null
         });
         if slots.is_null() {
-            eprintln!("未加载脚本称呼插值，预览仅显示稿件正文");
+            eprintln!(
+                "script address interpolation not loaded; preview shows manuscript text only"
+            );
         }
         let mut public = json!({"schema":1,"full":full,"startFull":opt.full||total==0,"reviewId":id,"title":"Euphoria 译文审校","headCommit":head,"base":opt.base,"baseCommit":base,"generatedAt":now()?,"stages":stages,"terms":docs.catalog.terms(),"slots":slots,"engineLayout":true});
         public["routes"] = json!(docs
@@ -453,16 +458,16 @@ impl Review {
                 "target": result["target"],
             });
         }
-        progress::stage("恢复会话进度");
+        progress::stage("restoring session progress");
         store.restore(&mut public, &docs, &scenes)?;
-        progress::stage("渲染页面");
+        progress::stage("rendering page");
         let page = render::html(&public)?;
         storage::write(&opt.output, Some(&page))?;
         let took = progress::seconds()
-            .map(|secs| format!("（用时 {secs:.1}s）"))
+            .map(|secs| format!(" (took {secs:.1}s)"))
             .unwrap_or_default();
         println!(
-            "已生成 {} 个场景、{total} 处变更{took}: {}",
+            "generated {} scenes, {total} changes{took}: {}",
             scenes.len(),
             opt.output.display()
         );
@@ -487,21 +492,23 @@ struct Update {
 }
 
 impl Review {
-    /// What an open page no longer shows: a HEAD that moved the manuscripts or contracts, edited
-    /// contracts, or — only where files are read anyway — reviewed files changed on disk.
     fn stale_reason(&self, deep: bool) -> Result<Option<String>> {
         let now = git::head(&self.opt.root)?;
         if now != self.head && git::touched_review(&self.opt.root, &self.head, &now)? {
-            return Ok(Some("HEAD 已变动且涉及译稿或契约".into()));
+            return Ok(Some(
+                "HEAD changed and involves manuscript or contract".into(),
+            ));
         }
         if self.docs.files_changed(&self.opt.root)? {
-            return Ok(Some("契约、角色表或绑定已更新".into()));
+            return Ok(Some(
+                "contracts, character tables, or bindings were updated".into(),
+            ));
         }
         if deep {
             for scene in self.scenes.values() {
                 let bytes = optional(&safe_path(&self.opt.root, &scene.path)?)?;
                 if bytes.as_deref().map(hash) != scene.digest {
-                    return Ok(Some(format!("{} 已在生成后发生变化", scene.path)));
+                    return Ok(Some(format!("{} changed after generation", scene.path)));
                 }
             }
         }
@@ -518,14 +525,14 @@ impl Review {
         }
         Ok(())
     }
-    /// Follow a HEAD that only moved outside the manuscripts; anything else refreshes the page.
+
     fn sync_head(&mut self) -> Result<()> {
         if let Some(reason) = self.stale_reason(false)? {
-            bail!("{reason}，页面将自动刷新");
+            bail!("{reason}; the page will refresh automatically");
         }
         self.adopt_head()
     }
-    /// Serve the page against the repository as it is now.
+
     pub fn refresh_if_stale(&mut self) -> Result<bool> {
         if self.stale_reason(true)?.is_some() {
             self.rebuild(false)?;
@@ -535,10 +542,10 @@ impl Review {
         Ok(false)
     }
     fn rebuild(&mut self, fetch_pr: bool) -> Result<()> {
-        progress::begin("刷新");
+        progress::begin("refresh");
         let mut opt = self.opt.clone();
         if fetch_pr && opt.pr.is_some() {
-            progress::stage("读取 PR 最新状态");
+            progress::stage("reading latest PR state");
             proposals::refresh(&mut opt)?;
         }
         *self = Self::build(opt, None)?;
@@ -547,13 +554,13 @@ impl Review {
     fn scene(&self, sid: &str) -> Result<&Scene> {
         self.scenes
             .get(sid)
-            .with_context(|| format!("未知场景 {sid}"))
+            .with_context(|| format!("unknown scene {sid}"))
     }
     fn check(&self, p: &Value) -> Result<Value> {
-        let scene = self.scene(p["scene"].as_str().context("缺少场景")?)?;
-        let k = p["key"].as_str().context("缺少条目")?;
+        let scene = self.scene(p["scene"].as_str().context("missing scene")?)?;
+        let k = p["key"].as_str().context("missing entry")?;
         let before = scene.pair(k)?.0.and_then(translation);
-        let text = p["text"].as_str().context("缺少译文")?;
+        let text = p["text"].as_str().context("missing translation")?;
         Ok(json!({"cards":self.docs.cards(scene,k,before,Some(text),false)}))
     }
     fn snapshot(&self, scene: &Scene) -> Result<(PathBuf, Option<Vec<u8>>)> {
@@ -561,7 +568,7 @@ impl Review {
         let bytes = optional(&path)?;
         ensure!(
             bytes.as_deref().map(hash) == scene.digest,
-            "{} 已在生成后发生变化，请重新生成审校页",
+            "{} changed after generation; regenerate the review page",
             scene.path
         );
         Ok((path, bytes))
@@ -570,11 +577,14 @@ impl Review {
         if self.opt.pr.is_none() {
             return Ok(choices);
         }
-        ensure!(target != Target::Feedback, "反馈模式不允许写入译稿");
+        ensure!(
+            target != Target::Feedback,
+            "feedback mode does not allow writing manuscripts"
+        );
         for (sid, group) in &mut choices {
             let scene = self.scene(sid)?;
             for (k, c) in group.iter() {
-                let row = scene.resolve(k, c)?.context("PR 不允许删除条目")?;
+                let row = scene.resolve(k, c)?.context("PR cannot delete entries")?;
                 if target == Target::Source {
                     ensure!(
                         scene
@@ -586,12 +596,12 @@ impl Review {
                                 .as_ref()
                                 .and_then(|m| m.get(k))
                                 .is_some_and(|o| o.blocked),
-                        "{k} 来源结构或原文不同，无法推送"
+                        "{k} differs in source structure or original text; cannot push"
                     );
                 }
                 if !commit && !matches!(c, Choice::Pick(Base::Old)) {
-                    let jp = scene.jp.get(k).context("缺少日文原文")?;
-                    let text = translation(&row).context("缺少译文")?;
+                    let jp = scene.jp.get(k).context("missing Japanese source")?;
+                    let text = translation(&row).context("missing translation")?;
                     self.docs.contract.enforce(k, jp, text)?;
                     self.docs.catalog.enforce(k, jp, text)?;
                 }
@@ -639,14 +649,14 @@ impl Review {
         self.sync_head()?;
         ensure!(
             self.opt.pr.is_some() || target == Target::Local,
-            "未知提交目标"
+            "unknown commit target"
         );
         if target == Target::Sync {
             let local = self.preview_target(choices, Target::Local)?;
             let source = self.preview_target(choices, Target::Source)?;
             let pr_head = self.opt.pr.as_ref().unwrap().info["headRefOid"]
                 .as_str()
-                .context("缺少 PR HEAD")?;
+                .context("missing PR HEAD")?;
             return Ok(json!({
                 "head": self.head,
                 "prHead": pr_head,
@@ -658,7 +668,7 @@ impl Review {
         let head = if target == Target::Source {
             self.opt.pr.as_ref().unwrap().info["headRefOid"]
                 .as_str()
-                .context("缺少 PR HEAD")?
+                .context("missing PR HEAD")?
         } else {
             &self.head
         };
@@ -676,14 +686,14 @@ impl Review {
                 for (k, choice) in group {
                     let jp = scene.jp.get(k).map_or("", String::as_str);
                     if self.docs.contract.bindings.expected(k, jp).is_some() {
-                        let row = scene.resolve(k, choice)?.context("缺少名签")?;
+                        let row = scene.resolve(k, choice)?.context("missing name tag")?;
                         ensure!(
                             self.docs
                                 .contract
                                 .bindings
                                 .violation(k, jp, translation(&row).unwrap_or(""))
                                 .is_none(),
-                            "{k} 名签不匹配"
+                            "{k} name tag mismatch"
                         );
                     }
                 }
@@ -745,28 +755,28 @@ impl Review {
         self.sync_head()?;
         ensure!(
             self.opt.pr.is_none() && self.head == self.base,
-            "本地保留原稿仅适用于 HEAD 基准"
+            "keeping original locally only applies to HEAD base"
         );
-        let sid = p["scene"].as_str().context("缺少场景")?;
+        let sid = p["scene"].as_str().context("missing scene")?;
         let scene = self.scene(sid)?;
-        let selected = choices.remove(sid).context("缺少选择")?;
+        let selected = choices.remove(sid).context("missing choice")?;
         ensure!(
             !selected.is_empty()
                 && selected
                     .values()
                     .all(|c| matches!(c, Choice::Pick(Base::Old))),
-            "请先全部选择现有稿"
+            "select existing manuscript for all entries first"
         );
         for key in scene.pairs.keys() {
             let (a, b) = scene.pair(key)?;
             ensure!(
                 a.and_then(translation) == b.and_then(translation) || selected.contains_key(key),
-                "本场仍有待审条目"
+                "scene still has pending review entries"
             );
         }
         ensure!(
             scene.merged(&selected, true)? == scene.head,
-            "选择与 HEAD 不同"
+            "selection differs from HEAD"
         );
         ensure!(
             git::bytes(
@@ -774,7 +784,7 @@ impl Review {
                 &["diff", "--cached", "--name-only", "--", &scene.path]
             )?
             .is_empty(),
-            "该场景有暂存改动"
+            "scene has staged changes"
         );
         let mut merged = self.store.applied.clone();
         merged.insert(sid.into(), selected);
@@ -795,7 +805,7 @@ impl Review {
             }
         }
         for (landing, origins) in &self.docs.catalog.landings {
-            let sid = owner(landing).context("缺少跨条场号")?;
+            let sid = owner(landing).context("missing cross-entry scene number")?;
             let Some(group) = choices.get(sid) else {
                 continue;
             };
@@ -811,13 +821,13 @@ impl Review {
             let get = |k: &str| {
                 rows.iter()
                     .find(|r| key(r) == k)
-                    .with_context(|| format!("跨条译出缺少 {k}"))
+                    .with_context(|| format!("cross-entry translation missing {k}"))
             };
             let row = get(landing)?;
             for (k, _) in origins {
                 ensure!(
                     row["line"].is_u64() && row["line"] == get(k)?["line"],
-                    "{k} → {landing} 跨条行号不一致"
+                    "{k} → {landing} cross-entry line numbers differ"
                 );
             }
             self.docs.catalog.enforce(
@@ -846,7 +856,7 @@ impl Review {
             }
             let mut texts = BTreeSet::new();
             for k in &link.keys {
-                let sid = owner(k).context("缺少场号")?;
+                let sid = owner(k).context("missing scene number")?;
                 let text = if let Some(choice) = selected(k) {
                     self.scene(sid)?
                         .resolve(k, choice)?
@@ -858,7 +868,10 @@ impl Review {
                         self.snapshot(scene)?;
                     }
                     let source = if committing && target == Target::Source {
-                        scene.remote.as_ref().context("需要 PR 来源快照")?
+                        scene
+                            .remote
+                            .as_ref()
+                            .context("PR source snapshot required")?
                     } else if committing {
                         &scene.head
                     } else {
@@ -888,11 +901,12 @@ impl Review {
                     }
                     cache[sid].get(k).cloned()
                 };
-                texts.insert(text.with_context(|| format!("{} 缺少关联正文 {k}", link.doc))?);
+                texts
+                    .insert(text.with_context(|| format!("{} missing linked body {k}", link.doc))?);
             }
             ensure!(
                 texts.len() == 1,
-                "{} · {} 需逐字一致：{}",
+                "{} · {} must match exactly: {}",
                 link.doc,
                 link.title,
                 link.keys.join("、")
@@ -930,13 +944,16 @@ impl Review {
                             .bindings
                             .expected(key, scene.jp.get(key).map_or("", String::as_str))
                             .is_none(),
-                        "不能删除名签绑定 {key}"
+                        "cannot delete name-tag binding {key}"
                     );
                 }
             }
             let rows = Self::merged_target(scene, selected, target)?;
             let head = if target == Target::Source {
-                scene.remote.as_ref().context("需要 PR 来源快照")?
+                scene
+                    .remote
+                    .as_ref()
+                    .context("PR source snapshot required")?
             } else {
                 &scene.head
             };
@@ -953,10 +970,13 @@ impl Review {
     fn commit(&mut self, p: &Value, choices: Choices) -> Result<Value> {
         self.sync_head()?;
         let target = Target::from_payload(p, self.opt.target)?;
-        ensure!(target != Target::Feedback, "反馈模式不允许提交译稿");
+        ensure!(
+            target != Target::Feedback,
+            "feedback mode does not allow committing manuscripts"
+        );
         ensure!(
             self.opt.pr.is_some() || target == Target::Local,
-            "未知提交目标"
+            "unknown commit target"
         );
         if let Some(pr) = &self.opt.pr {
             if matches!(target, Target::Local | Target::Sync) {
@@ -964,13 +984,13 @@ impl Review {
                     &self.opt.root,
                     &["symbolic-ref", "--quiet", "--short", "HEAD"],
                 )
-                .context("提交到主分支前请切换出 detached HEAD")?;
+                .context("switch away from detached HEAD before committing to main")?;
                 ensure!(
                     branch
                         == pr.info["baseRefName"]
                             .as_str()
-                            .context("缺少 PR 基准分支")?,
-                    "提交到主分支前请切换到 {}，当前为 {branch}",
+                            .context("missing PR base branch")?,
+                    "switch to {} before committing to main; currently on {branch}",
                     pr.info["baseRefName"].as_str().unwrap()
                 );
             }
@@ -978,7 +998,7 @@ impl Review {
         let msg = p["message"].as_str().unwrap_or_default().trim();
         ensure!(
             !msg.is_empty() && msg.chars().count() <= 200 && !msg.contains('\0'),
-            "提交说明需为 1–200 个字符"
+            "commit message must be 1–200 characters"
         );
         let applied = choices.clone();
         let (local_choices, local_files) = if matches!(target, Target::Local | Target::Sync) {
@@ -993,7 +1013,7 @@ impl Review {
         };
         ensure!(
             !local_files.is_empty() || !source_files.is_empty(),
-            "所选条目与当前提交一致，没有可提交的改动"
+            "selected entries match current commit; nothing to commit"
         );
         if !local_files.is_empty() {
             self.check_groups(&applied, false, Target::Local)?;
@@ -1005,15 +1025,15 @@ impl Review {
                             &["diff", "--cached", "--name-only", "--", path]
                         )?
                         .is_empty(),
-                        "{path} 已有暂存内容，请先处理"
+                        "{path} already has staged content; resolve it first"
                     );
                 }
             }
         }
         let pr_staged = if !source_files.is_empty() {
-            let pr_parent = self.opt.pr.as_ref().context("需要 PR")?.info["headRefOid"]
+            let pr_parent = self.opt.pr.as_ref().context("PR required")?.info["headRefOid"]
                 .as_str()
-                .context("缺少 PR HEAD")?;
+                .context("missing PR HEAD")?;
             Some(git::stage(&self.opt.root, pr_parent, &source_files)?)
         } else {
             None
@@ -1029,12 +1049,13 @@ impl Review {
             let pr = self.opt.pr.as_mut().unwrap();
             let pr_parent = pr.info["headRefOid"]
                 .as_str()
-                .context("缺少 PR HEAD")?
+                .context("missing PR HEAD")?
                 .to_owned();
             let id = staged.write(&self.opt.root, &pr_parent, msg)?;
             let refspec = format!("{id}:refs/heads/{}", pr.branch);
-            git::text(&self.opt.root, &["push", "--", &pr.url, &refspec])
-                .with_context(|| format!("推送失败，提交对象 {id}，请检查远端版本与权限"))?;
+            git::text(&self.opt.root, &["push", "--", &pr.url, &refspec]).with_context(|| {
+                format!("push failed for commit {id}; check remote revision and permissions")
+            })?;
             pr.info["headRefOid"] = json!(id);
             source_url = Some(format!("{}/commit/{id}", pr.url.trim_end_matches(".git")));
             source_commit = Some(id);
@@ -1045,7 +1066,9 @@ impl Review {
             if let Err(err) = self.apply(applied, false) {
                 if let Some(pr_id) = &source_commit {
                     let _ = self.rebuild(false);
-                    return Err(err.context(format!("PR 分支已推送 {pr_id}，但本地工作区写入失败")));
+                    return Err(err.context(format!(
+                        "PR branch {pr_id} was pushed, but local worktree write failed"
+                    )));
                 }
                 return Err(err);
             }
@@ -1057,9 +1080,9 @@ impl Review {
                     }
                     if let Some(pr_id) = &source_commit {
                         let _ = self.rebuild(false);
-                        return Err(
-                            err.context(format!("PR 分支已推送 {pr_id}，但本地主分支提交失败"))
-                        );
+                        return Err(err.context(format!(
+                            "PR branch {pr_id} was pushed, but local main commit failed"
+                        )));
                     }
                     return Err(err);
                 }
@@ -1094,7 +1117,7 @@ impl Review {
         if let Some(url) = source_url {
             result["commitUrl"] = json!(url);
         }
-        progress::begin("提交后重建");
+        progress::begin("rebuilding after commit");
         match Self::build(self.opt.clone(), Some(&result)) {
             Ok(next) => {
                 result["regenerated"] = json!(true);
@@ -1121,18 +1144,21 @@ impl Review {
             self.rebuild(true)?;
             return Ok(json!({"regenerated": true, "reviewId": self.id}));
         }
-        ensure!(p["reviewId"] == self.id, "审校会话已更新，请刷新页面");
+        ensure!(
+            p["reviewId"] == self.id,
+            "review session updated; refresh the page"
+        );
         if let Some(old) = p.get("previous") {
             ensure!(
                 *old == json!(self.store.applied),
-                "回写记录已变化，请刷新页面"
+                "writeback record changed; refresh the page"
             );
         }
         if matches!(route, "apply" | "commit" | "session" | "finish") && p.get("revision").is_some()
         {
             ensure!(
                 p["revision"] == self.store.revision,
-                "进度已在另一页面更新，请刷新页面"
+                "progress was updated in another page; refresh the page"
             );
         }
         if let Some(pr) = &self.opt.pr {
@@ -1140,25 +1166,25 @@ impl Review {
                 "feedback" => {
                     ensure!(
                         self.opt.target == Target::Feedback,
-                        "须使用 --target feedback"
+                        "must use --target feedback"
                     );
                     return proposals::feedback(&self.opt.root, pr, &p);
                 }
-                "finish" => bail!("PR 模式请逐条审校"),
+                "finish" => bail!("review entries individually in PR mode"),
                 "apply" | "commit" => {
                     ensure!(
                         self.opt.target != Target::Feedback,
-                        "反馈模式不允许写入译稿"
+                        "feedback mode does not allow writing manuscripts"
                     );
                     if route == "apply" {
                         ensure!(
                             matches!(self.opt.target, Target::Local | Target::Sync),
-                            "当前 PR 目标不允许回写工作区"
+                            "current PR target does not allow worktree writeback"
                         );
                     } else {
                         ensure!(
                             Target::from_payload(&p, self.opt.target)? != Target::Feedback,
-                            "反馈模式不允许提交译稿"
+                            "feedback mode does not allow committing manuscripts"
                         );
                     }
                     proposals::current(&self.opt.root, pr)?;
@@ -1166,18 +1192,19 @@ impl Review {
                 _ => (),
             }
         }
-        let choices =
-            || serde_json::from_value::<Choices>(p["choices"].clone()).context("无效的审校选择");
+        let choices = || {
+            serde_json::from_value::<Choices>(p["choices"].clone()).context("invalid review choice")
+        };
         match route {
             "check" => self.check(&p),
             "check-related" => {
-                let rows = p["rows"].as_array().context("缺少关联译文")?;
-                ensure!(!rows.is_empty(), "未选择条目");
+                let rows = p["rows"].as_array().context("missing linked translation")?;
+                ensure!(!rows.is_empty(), "no entries selected");
                 let mut checked = BTreeMap::new();
                 for row in rows {
                     let result = self.check(row)?;
-                    let k = row["key"].as_str().context("缺少 key")?;
-                    ensure!(checked.insert(k, result).is_none(), "重复条目 {k}");
+                    let k = row["key"].as_str().context("missing key")?;
+                    ensure!(checked.insert(k, result).is_none(), "duplicate entry {k}");
                 }
                 Ok(json!(checked))
             }
@@ -1195,7 +1222,7 @@ impl Review {
             "finish" => self.finish(&p, choices()?),
             "apply" => self.apply(choices()?, true),
             "commit" => self.commit(&p, choices()?),
-            _ => bail!("接口不存在"),
+            _ => bail!("endpoint not found"),
         }
     }
 }

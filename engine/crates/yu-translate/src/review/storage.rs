@@ -7,7 +7,6 @@ use std::fs;
 use std::io::Write;
 use std::path::Path;
 
-// Legacy signatures use sorted JSON with Python's default separators and ASCII escaping.
 pub fn canonical(value: &Value, ascii: bool) -> String {
     fn append(v: &Value, s: &mut String, ascii: bool) {
         use std::fmt::Write;
@@ -54,8 +53,7 @@ pub fn canonical(value: &Value, ascii: bool) -> String {
     append(value, &mut out, ascii);
     out
 }
-/// The signature of a reviewed entry: byte for byte what `canonical` gives for
-/// `[{"key","before","after"}, japanese, proposal?]`, written without cloning the rows.
+
 pub(super) fn signature(
     key: &str,
     before: Option<&Value>,
@@ -116,8 +114,6 @@ fn write_ascii(value: &Value, out: &mut String) {
     }
 }
 
-/// A JSON string literal as the legacy signatures spell it: serde's escapes for `"`, `\` and
-/// control characters, and every scalar value from U+007F up as UTF-16 `\uXXXX`.
 fn text(text: &str, out: &mut String) {
     const HEX: &[u8; 16] = b"0123456789abcdef";
     let mut units = [0u16; 2];
@@ -173,7 +169,7 @@ pub fn write(path: &Path, data: Option<&[u8]>) -> Result<()> {
         }
         return Ok(());
     };
-    let parent = path.parent().context("无效输出路径")?;
+    let parent = path.parent().context("invalid output path")?;
     fs::create_dir_all(parent)?;
     let mut file = tempfile::NamedTempFile::new_in(parent)?;
     if let Ok(meta) = path.metadata() {
@@ -300,12 +296,12 @@ impl Store {
         let mut book = self.notebook()?;
         ensure!(
             p["revision"] == book["revision"],
-            "校勘记录已更新，请导出批注后重新载入"
+            "Collation record updated; export annotations and reload"
         );
         book.as_object_mut().unwrap().remove("revision");
         for k in ["notes", "approved", "accepted"] {
             if let Some(data) = p.get(k) {
-                ensure!(data.is_object(), "校勘记录格式无效");
+                ensure!(data.is_object(), "invalid collation record format");
                 book[k] = data.clone();
             }
         }
@@ -363,7 +359,7 @@ impl Store {
         for k in choices.values().flat_map(|group| group.keys()) {
             ensure!(
                 self.saved["state"]["ruleReview"][k].is_null(),
-                "{k} 规范已变更，请先确认复核"
+                "{k} contract changed; confirm review first"
             );
         }
         Ok(())
@@ -610,12 +606,12 @@ impl Store {
         let mut saved = read(&self.path)?;
         ensure!(
             saved["revision"].as_u64().unwrap_or(0) == self.revision,
-            "另一会话已更新工作进度，请重新生成页面"
+            "Another session updated work progress; regenerate the page"
         );
         if let Some(p) = state {
             ensure!(
                 p["state"].is_object() && p["preferences"].is_object(),
-                "进度格式无效"
+                "invalid progress format"
             );
             saved["state"] = p["state"].clone();
             saved["preferences"] = p["preferences"].clone();
@@ -625,7 +621,7 @@ impl Store {
         saved["baseline"] = self.baseline.clone();
         let mut files = json!({});
         for (id, c) in &self.applied {
-            let scene = scenes.get(id).context("未知场景")?;
+            let scene = scenes.get(id).context("unknown scene")?;
             files[&scene.path] = json!({"choices":c,"digest":scene.digest,"bytes":scene.original.as_ref().map(|v|STANDARD.encode(v))});
         }
         saved["files"] = files;

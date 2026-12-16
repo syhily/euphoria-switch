@@ -373,8 +373,7 @@ impl Vm {
             }
             if let Ok(v) = self.eval_window(st, w) {
                 let comp = w.rec.slot >> 8;
-                // CG applies `*=`/`/=` to the live property through `0x426f14`; other domains
-                // retain the explicit unsupported path until their live-property contract is evidenced.
+
                 if matches!(comp, 3 | 4) && cmd.name != "CG" {
                     self.report_unimplemented_variant(
                         &cmd.name,
@@ -523,8 +522,8 @@ impl Vm {
                         Boundary::Script,
                         format!(
                             "command `{}` is not covered by the official dispatch table and falls to the default slot 0x459e90:\
-                             官方报「[内部エラー] スクリプト実行エラーが発生しました。」\
-                             (yse 0xdbbd2)并返回 -1(本帧让出,不终止任务;DIV-RT-043)",
+                             official reports [Internal Error] A script execution error occurred.\
+                             (yse 0xdbbd2) and returns -1 (yields this frame without terminating task; DIV-RT-043)",
                             cmd.name
                         ),
                     ));
@@ -602,19 +601,19 @@ impl Vm {
                         self.report_aligned_stub(
                             &cmd.name,
                             "the official 0.495 handler is an empty stub (0x44aa40/0x44aa60/0x44aa80,\
-                             CDDA 0x429fb0),同型对齐:只发域事件,无媒体输出(声音台账 N0-10)",
+                             CDDA 0x429fb0), same-shape alignment: emits domain event only, no media output (sound ledger N0-10)",
                         );
                     } else if domain == Domain::System {
                         self.report_aligned_stub(
                             &cmd.name,
                             "SYSTEM arguments are host window/process policy (screensaver, background execution, client-area size,\
-                             计时器),无脚本可见返回;内核只发域事件(域事件契约 §9)",
+                             timers), no script-visible return; kernel emits domain events only (domain-event contract §9)",
                         );
                     } else if domain == Domain::Emote {
                         self.report_unimplemented(
                             &cmd.name,
                             "E-mote domain: deferred (master) (roadmap B9, owner-ordered hold);\
-                             语义属 E-mote 运行时,内核边界外",
+                             semantics belong to the E-mote runtime, outside the kernel boundary",
                         );
                     } else {
                         self.report_unimplemented(

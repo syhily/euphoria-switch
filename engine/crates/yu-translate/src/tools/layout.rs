@@ -20,7 +20,7 @@ pub(super) fn run(p: &Project, mut args: Vec<String>) -> Result<i32> {
     let corpus = p.all()?;
     let positions = slots(&p.root, corpus.ids.iter().copied())?;
     if positions.is_null() {
-        eprintln!("未加载 game/pac/bn.ypf，无法检查动态称呼");
+        eprintln!("game/pac/bn.ypf not loaded; cannot check dynamic addresses");
     }
     let mut items = vec![];
     for group in corpus.text.chunk_by(|a, b| {
@@ -55,7 +55,7 @@ pub(super) fn run(p: &Project, mut args: Vec<String>) -> Result<i32> {
     let path = out.join("layout.jsonl");
     write(&path, Some(&serialize(rows)))?;
     println!(
-        "排版 {} 种显示，{} 条提示，其中阻断 {hard} · {}",
+        "layout {} displays, {} hints, of which blocking {hard} · {}",
         report["checked"],
         rows.len(),
         path.display()

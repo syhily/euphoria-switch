@@ -1,11 +1,3 @@
-//! Shaders, layouts, bind groups, samplers and pipelines.
-//!
-//! Slots follow the GL backend: a pipeline layout numbers each kind of binding (uniform buffers, storage buffers,
-//! textures, samplers, storage images) from 0 across its groups, and naga writes those numbers into the GLSL as
-//! `binding = N`. naga combines each texture with its sampler; the combined sampler takes the texture's slot, and the
-//! pipeline keeps which sampler slot goes with it. uam compiles the GLSL (on the console, cached on the SD card).
-//! deko3d has no pipeline objects: a pipeline is the state it binds when it is set.
-
 use std::boxed::Box;
 use std::string::String;
 use std::sync::Arc;
@@ -17,12 +9,10 @@ use super::ffi::*;
 use wgpu_hal as hal;
 use wgpu_types as wgt;
 
-/// The vertex stage's uniform buffer slot for the draw's first instance (`naga_vs_first_instance`): Maxwell's
-/// `gl_InstanceID` does not include it, and WebGPU's `instance_index` does.
 pub(crate) const FIRST_INSTANCE_SLOT: u32 = yu_uam_glsl::FIRST_INSTANCE_SLOT;
-/// Every stage's uniform buffer slot for push constants, which naga writes as a loose uniform.
+
 pub(crate) const PUSH_CONSTANT_SLOT: u32 = yu_uam_glsl::PUSH_CONSTANT_SLOT;
-/// Where they live in the driver's uniform buffer (the first instance is at 0).
+
 pub(crate) const PUSH_CONSTANT_OFFSET: u64 = 256;
 pub(crate) const PUSH_CONSTANT_SIZE: u32 = 256;
 
@@ -39,7 +29,7 @@ pub struct BindGroupLayout {
 #[derive(Debug)]
 pub(crate) struct GroupLayout {
     pub(crate) entries: Arc<[wgt::BindGroupLayoutEntry]>,
-    /// The slot of each binding number (`!0` for numbers the group does not use).
+
     pub(crate) slots: Box<[u8]>,
 }
 
@@ -78,8 +68,6 @@ pub(crate) enum Kind {
     },
 }
 
-/// One resource of a bind group. Its slot comes from the pipeline layout it is bound with: the binding's slot plus
-/// `array_index` (its place in a binding array).
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct BoundResource {
     pub(crate) binding: u32,
@@ -97,42 +85,30 @@ pub struct Sampler {
     pub(crate) descriptor: u32,
 }
 
-/// One compiled stage: deko3d's shader object, its code in the device's code memory.
 #[derive(Debug)]
 pub(crate) struct CompiledStage {
     pub(crate) shader: Box<DkShader>,
-    /// Registers a thread, scratch (registers spilled to local memory) and code bytes, from the DKSH header: what
-    /// decides how many warps a GPU core keeps in flight, logged per pipeline.
+
     pub(crate) cost: (u32, u32, u32),
 }
 
-/// What a pipeline's shaders read, besides buffers: per texture slot, the sampler slot it is combined with.
 #[derive(Debug, Default, Clone)]
 pub(crate) struct Sampling {
-    /// Each combined texture unit the shader samples, the bound texture (by layout slot) it shows and the sampler it
-    /// pairs with. The unit is the texture's slot, or a spare one for a texture sampled with a second sampler
-    /// ([`split_shared_images`]).
     pub(crate) textures: Vec<(u8, u8, Option<u8>)>,
     pub(crate) images: Vec<u8>,
 }
 
-/// The group of the bindings [`split_shared_images`] makes up; no pipeline layout has this many groups.
 const SPLIT_GROUP: u32 = 0xffff;
-/// Spare combined units are taken from the top of deko3d's 32 texture bindings down.
+
 const LAST_UNIT: u8 = DK_NUM_TEXTURE_BINDINGS as u8 - 1;
 
-/// GLSL pairs each texture with one sampler, so naga's GLSL writer refuses a texture WGSL samples with two ("A image
-/// was used with multiple samplers": benilla's static_gx pass). Each extra pairing gets a copy of the texture
-/// variable under a made-up binding mapped to a spare unit, and the samples that use that sampler read the copy; the
-/// unit is then bound to the same texture with the other sampler. A texture whose one expression feeds samples with
-/// different samplers is left alone (and still refused). Returns each made-up binding with the texture's own.
 fn split_shared_images(
     module: &mut naga::Module,
     binding_map: &mut glsl::BindingMap,
     spare_units: &mut impl Iterator<Item = u8>,
 ) -> Vec<(naga::ResourceBinding, naga::ResourceBinding)> {
     use naga::{Expression, Handle};
-    // (function index or entry point, image expression, texture, sampler) for every sample of globals
+
     let mut uses: Vec<(
         usize,
         Handle<Expression>,
@@ -177,7 +153,7 @@ fn split_shared_images(
                 .iter()
                 .filter(|u| u.2 == texture && u.3 == sampler)
                 .collect();
-            // An image expression shared with a sample of another sampler cannot be pointed elsewhere.
+
             if mine.iter().any(|m| {
                 uses.iter()
                     .any(|u| u.0 == m.0 && u.1 == m.1 && u.3 != sampler)
@@ -235,7 +211,7 @@ pub struct RenderPipeline {
     pub(crate) stencil: (u8, u8),
     pub(crate) attribs: Vec<DkVtxAttribState>,
     pub(crate) vertex_buffers: Vec<DkVtxBufferState>,
-    /// Its label, for the per-pipeline GPU times (`CommandEncoder::begin_pipeline_timing`).
+
     pub(crate) label: std::string::String,
 }
 
@@ -389,7 +365,6 @@ impl super::Device {
         &self,
         desc: &hal::SamplerDescriptor,
     ) -> Result<Sampler, hal::DeviceError> {
-        // Not zeroed: DkFilter and DkCompareOp have no 0. deko3d's defaults fill every field.
         let mut s = unsafe {
             let mut m = core::mem::MaybeUninit::<DkSampler>::uninit();
             dkSamplerDefaults(m.as_mut_ptr());
@@ -437,7 +412,6 @@ impl super::Device {
         Ok(Sampler { descriptor })
     }
 
-    /// GLSL for one stage, with the texture/sampler pairs naga combined.
     fn glsl(
         &self,
         stage: &hal::ProgrammableStage<ShaderModule>,
@@ -464,7 +438,7 @@ impl super::Device {
                 )
             };
         let mut binding_map = layout.binding_map.clone();
-        // Spare units below those this pipeline's stages already took.
+
         let taken = sampling
             .textures
             .iter()
@@ -495,7 +469,7 @@ impl super::Device {
         for (_, m) in reflection.texture_mapping {
             let var = &module.global_variables[m.texture];
             let binding = var.binding.as_ref().unwrap();
-            // A copy's unit is its own; the texture it shows is the original's slot.
+
             let (unit, slot) = match splits.iter().find(|(made, _)| made == binding) {
                 Some((made, own)) => (binding_map[made], layout.slot(own)),
                 None => (layout.slot(binding), layout.slot(binding)),
@@ -538,8 +512,7 @@ impl super::Device {
         let shader = self.shared.code.lock().load(&dksh).ok_or_else(|| {
             hal::PipelineError::Linkage(wgt_stage(naga_stage), "code memory full".into())
         })?;
-        // deko3d's dksh.h: the code size at 12, the first program header at the offset at 16, its registers at +8 and
-        // scratch at +20.
+
         let word = |at: usize| {
             dksh.get(at..at + 4)
                 .map_or(0, |b| u32::from_le_bytes([b[0], b[1], b[2], b[3]]))
@@ -580,8 +553,7 @@ impl super::Device {
             }
             None => None,
         };
-        // What each stage costs on the GPU, by pipeline: the per-pipeline times say where the GPU frame goes, this says
-        // why (a fragment shader's registers decide how many pixels a core shades at once).
+
         let label = desc.label.unwrap_or("unlabelled");
         match &fs {
             Some(f) => {
@@ -722,7 +694,6 @@ impl super::Device {
                 s.set_isBgra(bgra as u32);
                 let l = a.shader_location as usize;
                 if attribs.len() <= l {
-                    // Locations the shader does not read stay fixed (constant zero).
                     let mut fixed = unsafe { core::mem::zeroed::<DkVtxAttribState>() };
                     fixed.set_isFixed(1);
                     fixed.set_size(DkVtxAttribSize::DkVtxAttribSize_1x32);
@@ -744,7 +715,7 @@ impl super::Device {
                 || matches!(p.topology, T::LineStrip | T::TriangleStrip),
             rasterizer,
             multisample,
-            // WebGPU's mask is 64 bits of ones by default; Maxwell's method takes 16 (a GPU method error otherwise).
+
             sample_mask: (desc.multisample.mask & 0xffff) as u32,
             color,
             color_write,
@@ -923,7 +894,7 @@ fn vertex_format(f: wgt::VertexFormat) -> (DkVtxAttribSize, DkVtxAttribType, boo
         V::Sint32x4 => (S::DkVtxAttribSize_4x32, T::DkVtxAttribType_Sint),
         V::Unorm10_10_10_2 => (S::DkVtxAttribSize_10_10_10_2, T::DkVtxAttribType_Unorm),
         V::Unorm8x4Bgra => return (S::DkVtxAttribSize_4x8, T::DkVtxAttribType_Unorm, true),
-        // 64-bit attributes are not a WebGPU feature this backend offers.
+
         _ => (S::DkVtxAttribSize_1x32, T::DkVtxAttribType_Float),
     };
     (s, t, false)

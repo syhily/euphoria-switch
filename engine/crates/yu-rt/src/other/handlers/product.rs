@@ -298,7 +298,7 @@ impl Vm {
                             Boundary::Script,
                             format!(
                                 "PRODUCT[COM=22] token count {} exceeds the output array's dimension \
-                                 STR={sdim} INT={idim};官方写手越界报错误 0x18b14",
+                                 STR={sdim} INT={idim}; the official writer reports out-of-bounds error 0x18b14",
                                 tokens.len()
                             ),
                         ));
@@ -329,8 +329,8 @@ impl Vm {
                         "PRODUCT",
                         "COM=22/vars",
                         "PRODUCT[COM=22] did not locate the token output array\
-                         (PINT2/PINT3 未回填,且 ysv 无唯一 STR[1024]+INT[1024] 对);\
-                         文本/类型码未写,只返回 token 数",
+                         (PINT2/PINT3 were not written back and ysv has no unique STR[1024]+INT[1024] pair);\
+                         text/type codes not written; returning token count only",
                     );
                 }
                 if let Some(target) = target {
@@ -445,7 +445,7 @@ impl Vm {
             26 | 33 | 36 | 37 | 38 | 10_201 | 10_205 | 21_000 | 21_031 | 0x2776..=0x2779 => {
                 let detail = format!(
                     "PRODUCT[COM={com}] branch is evidenced but not implemented (file/dialog/registry tools;\
-                     见 docs/formats/v555-commercial.md §7.3)"
+                     see docs/formats/v555-commercial.md §7.3)"
                 );
                 self.report_unimplemented_variant("PRODUCT", &format!("COM={com}"), &detail);
             }
@@ -455,7 +455,7 @@ impl Vm {
                 let key = format!("PRODUCT.COM={com}");
                 let detail = format!(
                     "PRODUCT[COM={com}] is not among the evidenced branches; the official handler is unknown,\
-                     按 no-op 对齐(如需实现请补 REA/trace 后加分支)"
+                     aligned to no-op (add a branch after REA/trace evidence if implementation is needed)"
                 );
                 self.report_aligned_stub(&key, &detail);
             }

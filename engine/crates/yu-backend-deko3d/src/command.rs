@@ -12,7 +12,6 @@ use super::{Api, Buffer, DeviceResult, Resource, Texture, TextureView};
 use wgpu_hal as hal;
 use wgpu_types as wgt;
 
-/// The device's GPU addresses an encoder needs: zeros for clears, the descriptor sets, the driver's uniform buffer.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct DeviceAddrs {
     pub(crate) zeros: (DkGpuAddr, u32),
@@ -21,7 +20,6 @@ pub(crate) struct DeviceAddrs {
     pub(crate) ubo: (DkGpuAddr, u32),
 }
 
-/// What draws and dispatches read from earlier calls.
 #[derive(Debug, Default)]
 struct DrawState {
     textures: [Option<u32>; DK_NUM_TEXTURE_BINDINGS as usize],
@@ -32,24 +30,21 @@ struct DrawState {
     primitive: Option<DkPrimitive>,
     strip: bool,
     first_instance: bool,
-    /// The first instance last written to the driver's uniform buffer.
+
     first_instance_written: Option<u32>,
     stencil: (u8, u8),
     stencil_ref: u8,
     index_format: Option<DkIdxFormat>,
     compute: bool,
-    /// Multisampled targets and where the pass resolves them, at its end.
+
     resolves: Vec<(DkImageView, DkImageView)>,
-    /// The texture and image handles this encoding last bound, by stage (`DkStage`) and slot: a slot is bound
-    /// again only when its handle changes. Unknown at the start of an encoding, whose lists may follow anyone's.
+
     bound_textures: [[Option<DkResHandle>; DK_NUM_TEXTURE_BINDINGS as usize]; STAGES],
     bound_images: [[Option<DkResHandle>; DK_NUM_IMAGE_BINDINGS as usize]; STAGES],
 }
 
-/// deko3d's stages, vertex to compute.
 const STAGES: usize = 6;
 
-/// Command memory of one encoder: deko3d asks for more through `add_memory`.
 #[derive(Debug)]
 struct CommandMemory {
     device: DkDevice,
@@ -60,7 +55,7 @@ unsafe extern "C" fn add_memory(user: *mut c_void, cmdbuf: DkCmdBuf, min_size: u
     let memory = unsafe { &mut *user.cast::<CommandMemory>() };
     let size = super::align_up(min_size as u64, DK_MEMBLOCK_ALIGNMENT as u64)
         .max(super::COMMAND_MEMORY_SIZE as u64) as u32;
-    // A failure reaches the debug callback; deko3d then drops the commands that did not fit.
+
     let Some(b) = (unsafe {
         super::mem_block(
             memory.device,
@@ -74,27 +69,26 @@ unsafe extern "C" fn add_memory(user: *mut c_void, cmdbuf: DkCmdBuf, min_size: u
     unsafe { dkCmdBufAddMemory(cmdbuf, b, 0, size) };
 }
 
-/// One deko3d command buffer. Its lists stay valid until `reset_all`, which recycles the memory.
 #[derive(Debug)]
 pub struct CommandEncoder {
     cmdbuf: DkCmdBuf,
-    /// Dropped after the command memory is freed (`Drop`), so the device outlives it.
+
     shared: std::sync::Arc<super::Shared>,
     _counted: super::Counted,
     memory: Box<CommandMemory>,
     addrs: DeviceAddrs,
     empty: bool,
-    /// Lists finished so far in this encoding (with their GPFIFO entries), and commands and entries in the current one.
+
     lists: Vec<(DkCmdList, u32)>,
     commands: u32,
     entries: u32,
-    /// A barrier asked for and not yet written: consecutive transitions make one, before the next command.
+
     barrier_pending: bool,
     state: DrawState,
-    /// The passes timed in this encoding, and the one open (its label and start slot).
+
     passes: Vec<super::PassTime>,
     open_pass: Option<(std::string::String, u32)>,
-    /// The pipeline drawing since its bind, timed like a pass (its label prefixed `PIPELINE_MARK`).
+
     open_pipeline: Option<(std::string::String, u32)>,
 }
 
@@ -103,19 +97,13 @@ unsafe impl Sync for CommandEncoder {}
 
 #[derive(Debug)]
 pub struct CommandBuffer {
-    /// Its passes' GPU timestamps, read once the GPU has run it (`Queue::submit`, `Queue::present`).
     pub(crate) passes: Vec<super::PassTime>,
-    /// Short lists (`LIST_COMMANDS`), with the GPFIFO entries each takes at most, by which `Queue::submit` keeps the
-    /// GPU's ring from filling.
+
     pub(crate) lists: Vec<(DkCmdList, u32)>,
 }
 
-/// GPFIFO entries any list takes besides the ones counted (its start, its end, a change of command memory).
 const LIST_ENTRIES: u32 = 4;
 
-/// Commands per deko3d list. libnx's GPU channel holds 2048 GPFIFO entries between flushes, and one long list (a
-/// frame's texture uploads) overflowed it ("gpfifo entry append failed"): lists are kept short, so `Queue::submit` can
-/// let the GPU catch up between them. GPU state carries from one list to the next on the queue.
 const LIST_COMMANDS: u32 = 256;
 
 impl CommandEncoder {
@@ -154,7 +142,6 @@ impl CommandEncoder {
         })
     }
 
-    /// The command buffer, after the descriptor sets on a list's first command.
     fn cmd(&mut self) -> DkCmdBuf {
         let c = self.cmdbuf;
         if self.commands >= LIST_COMMANDS {
@@ -167,13 +154,13 @@ impl CommandEncoder {
             unsafe {
                 dkCmdBufBindImageDescriptorSet(c, f.images.0, f.images.1);
                 dkCmdBufBindSamplerDescriptorSet(c, f.samplers.0, f.samplers.1);
-                // Descriptors written since the last list may reuse freed indices.
+
                 dkCmdBufBarrier(c, DkBarrier::DkBarrier_None, DkInvalidateFlags_Descriptors);
             }
         }
         if self.barrier_pending {
             self.barrier_pending = false;
-            // A full barrier starts a GPFIFO entry of its own (deko3d's gpu_base.cpp).
+
             self.entries += 1;
             unsafe {
                 dkCmdBufBarrier(
@@ -203,7 +190,6 @@ impl CommandEncoder {
         }
     }
 
-    /// Binds the textures and storage images the current pipeline reads, once per change.
     fn bind_textures(&mut self) {
         if !self.state.textures_dirty {
             return;
@@ -253,7 +239,6 @@ impl CommandEncoder {
         unsafe { dkCmdBufPushConstants(c, ubo, size, 0, 4, core::ptr::from_ref(&first).cast()) };
     }
 
-    /// Binds the push constant block to the stages in use.
     fn bind_push_constants(&mut self) {
         let c = self.cmd();
         let gpu = self.addrs.ubo.0 + PUSH_CONSTANT_OFFSET;
@@ -264,16 +249,11 @@ impl CommandEncoder {
         }
     }
 
-    /// Waits for earlier work and drops cached texels and shader data, so later reads see earlier writes.
-    // TODO(wotlk-nx): pick the barrier from the usages (fragments only, no invalidation) once draws exist.
     fn barrier(&mut self) {
         self.barrier_pending = true;
     }
 }
 
-/// Whether a transition has to wait for earlier GPU work: when that work wrote, or when this one writes over what it
-/// read. A first use (a texture uninitialized, a buffer the CPU wrote, which a flush makes visible) waits for nothing.
-/// Each barrier is a GPFIFO entry, and a frame's uploads were one per copy: hundreds of entries (Queue::submit).
 fn buffer_needs_barrier(t: &hal::StateTransition<wgt::BufferUses>) -> bool {
     use wgt::BufferUses as U;
     let gpu_from = t.from - (U::MAP_READ | U::MAP_WRITE);
@@ -287,7 +267,6 @@ fn texture_needs_barrier(t: &hal::StateTransition<wgt::TextureUses>) -> bool {
 }
 
 impl CommandEncoder {
-    /// A GPU timestamp once the work before it is done, in a slot of the device's timing ring.
     fn timestamp(&mut self) -> u32 {
         let (slot, gpu) = self.shared.timing.lock().slot();
         let c = self.cmd();
@@ -303,7 +282,6 @@ impl CommandEncoder {
         self.open_pass = Some((label.unwrap_or("unlabelled").into(), start));
     }
 
-    /// A pipeline's draws from its bind to the next bind or the pass's end, under the pipeline's label.
     fn begin_pipeline_timing(&mut self, label: &str) {
         if !super::PIPELINE_TIMING.load(core::sync::atomic::Ordering::Relaxed) {
             return;
@@ -329,7 +307,6 @@ impl CommandEncoder {
     }
 
     fn indirect(&mut self) {
-        // An indirect draw or dispatch splits its entry and adds its parameters as another (gpu_3d_base.cpp).
         self.entries += 2;
     }
 }
@@ -345,13 +322,12 @@ impl Drop for CommandEncoder {
     }
 }
 
-/// A view of one mip level and layer, for copies.
 fn subresource_view(tex: &Texture, base: &hal::TextureCopyBase, is_3d: bool) -> DkImageView {
     let mut view = unsafe { core::mem::zeroed::<DkImageView>() };
     unsafe { dkImageViewDefaults(&mut view, &*tex.image) };
     view.mipLevelOffset = base.mip_level as u8;
     view.mipLevelCount = 1;
-    // Only an array image takes a layer: on a single-layer one deko3d reads a layer range as an overridden type.
+
     if !is_3d && tex.layers > 1 {
         view.layerOffset = base.array_layer as u16;
         view.layerCount = 1;
@@ -362,7 +338,6 @@ fn subresource_view(tex: &Texture, base: &hal::TextureCopyBase, is_3d: bool) -> 
     view
 }
 
-/// The buffer side of a buffer/texture copy: bytes per row and per image (deko3d's strides are in bytes).
 fn buffer_side(buffer: &Buffer, tex: &Texture, copy: &hal::BufferTextureCopy) -> (DkCopyBuf, u64) {
     let format = tex.format;
     let (bw, bh) = format.block_dimensions();
@@ -388,7 +363,6 @@ fn buffer_side(buffer: &Buffer, tex: &Texture, copy: &hal::BufferTextureCopy) ->
     )
 }
 
-/// Copies between `buffer` and `tex`, one deko3d copy per array layer (3D textures in one).
 unsafe fn copy_buffer_texture<T>(
     cmd: DkCmdBuf,
     buffer: &Buffer,
@@ -443,7 +417,6 @@ impl hal::CommandEncoder for CommandEncoder {
         Ok(())
     }
     unsafe fn discard_encoding(&mut self) {
-        // The commands stay in memory until `reset_all`; the lists are simply never submitted.
         unsafe { dkCmdBufFinishList(self.cmdbuf) };
         self.lists.clear();
         self.commands = 0;
@@ -455,7 +428,6 @@ impl hal::CommandEncoder for CommandEncoder {
     }
     unsafe fn end_encoding(&mut self) -> DeviceResult<CommandBuffer> {
         if self.barrier_pending {
-            // A transition at the very end still reaches the GPU before what follows.
             self.cmd();
         }
         if !self.empty {
@@ -469,7 +441,6 @@ impl hal::CommandEncoder for CommandEncoder {
         })
     }
     unsafe fn reset_all<I>(&mut self, command_buffers: I) {
-        // Every list from this encoder has executed: start over in the first block, free the rest.
         unsafe { dkCmdBufClear(self.cmdbuf) };
         let mut blocks = core::mem::take(&mut self.memory.blocks).into_iter();
         if let Some((b, size)) = blocks.next() {
@@ -553,9 +524,7 @@ impl hal::CommandEncoder for CommandEncoder {
     {
         let c = self.cmd();
         let is_3d = src.is_3d();
-        // dkCmdBufCopyImage measures a compressed image in blocks and, unlike its buffer copies, does not convert a
-        // texel rect itself: a BC rect in texels copied 16 times the area, past the layer and the image's memory, and
-        // hung the GPU (static-gx gathers BC textures into arrays this way).
+
         let (bw, bh) = src.format.block_dimensions();
         for r in regions {
             let layers = if is_3d { 1 } else { r.size.depth };
@@ -622,8 +591,6 @@ impl hal::CommandEncoder for CommandEncoder {
     ) {
     }
 
-    // render
-
     unsafe fn begin_render_pass(
         &mut self,
         desc: &hal::RenderPassDescriptor<Resource, TextureView>,
@@ -644,7 +611,7 @@ impl hal::CommandEncoder for CommandEncoder {
                 })
             })
             .collect();
-        // deko3d needs a dense array: an unused slot aliases a used target (pipelines give it no writes).
+
         let filler = views.iter().flatten().next().map(core::ptr::from_ref);
         let colors: Vec<*const DkImageView> = views
             .iter()
@@ -698,7 +665,7 @@ impl hal::CommandEncoder for CommandEncoder {
                 },
                 1,
             );
-            // Clears honour the colour write state: write everything first.
+
             let mut write_all = core::mem::zeroed::<DkColorWriteState>();
             dkColorWriteStateDefaults(&mut write_all);
             dkCmdBufBindColorWriteState(c, &write_all);
@@ -770,14 +737,12 @@ impl hal::CommandEncoder for CommandEncoder {
         let c = self.cmd();
         let resolves = core::mem::take(&mut self.state.resolves);
         if !resolves.is_empty() {
-            // A resolve is the 2D engine's, and reads what the pass's fragments wrote.
             unsafe { dkCmdBufBarrier(c, DkBarrier::DkBarrier_Fragments, DkInvalidateFlags_Image) };
         }
         for (src, dst) in resolves {
             unsafe { dkCmdBufResolveImage(c, &src, &dst) };
         }
-        // No barrier after the pass: what reads or overwrites its targets next is a transition wgpu records before
-        // that use (transition_textures), which waits; one here held every pass up behind the last.
+
         self.end_timing();
     }
 
@@ -834,7 +799,7 @@ impl hal::CommandEncoder for CommandEncoder {
                 }
             }
         }
-        // A group of uniforms alone (Bevy's view and mesh groups, at every draw) leaves the textures bound.
+
         self.state.textures_dirty |= textures;
     }
     unsafe fn set_immediates(&mut self, layout: &PipelineLayout, offset_bytes: u32, data: &[u32]) {
@@ -1124,8 +1089,6 @@ impl hal::CommandEncoder for CommandEncoder {
     ) {
     }
 
-    // compute
-
     unsafe fn begin_compute_pass(&mut self, desc: &hal::ComputePassDescriptor<Resource>) {
         self.state.compute = true;
         self.state.textures_dirty = true;
@@ -1134,7 +1097,7 @@ impl hal::CommandEncoder for CommandEncoder {
     unsafe fn end_compute_pass(&mut self) {
         self.state.compute = false;
         self.state.textures_dirty = true;
-        // (as after a render pass, a later read of what the dispatches wrote is a transition, and waits)
+
         self.end_timing();
     }
 

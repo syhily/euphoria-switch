@@ -36,14 +36,14 @@ pub(super) fn handle(mut req: Request, review: &mut Review) {
     };
     if let Some(origin) = header("origin") {
         if origin != format!("http://{}", header("host").unwrap_or_default()) {
-            return json_response(req, 403, json!({"error":"请求来源不匹配"}));
+            return json_response(req, 403, json!({"error":"request origin mismatch"}));
         }
     }
     if req.method() == &Method::Get {
         match path.as_str() {
             "/" | "/index.html" => {
                 if let Err(err) = review.refresh_if_stale() {
-                    eprintln!("自动刷新审校页失败: {err:#}");
+                    eprintln!("auto-refresh review page failed: {err:#}");
                 }
                 return respond(req, 200, "text/html; charset=utf-8", &review.page);
             }
@@ -68,7 +68,7 @@ pub(super) fn handle(mut req: Request, review: &mut Review) {
             || data.is_empty()
             || data.len() > MAX
         {
-            return json_response(req, 413, json!({"error":"请求为空或过大"}));
+            return json_response(req, 413, json!({"error":"request is empty or too large"}));
         }
         let result = serde_json::from_slice(&data)
             .map_err(anyhow::Error::from)
@@ -78,11 +78,11 @@ pub(super) fn handle(mut req: Request, review: &mut Review) {
             Err(err) => {
                 let text = format!("{err:#}");
                 let stale = [
-                    "请刷新页面",
-                    "请重新生成",
-                    "PR 已更新",
-                    "HEAD 已变动",
-                    "已在生成后发生变化",
+                    "Please refresh the page",
+                    "Please regenerate",
+                    "PR was updated",
+                    "HEAD changed",
+                    "Changed after generation",
                 ]
                 .iter()
                 .any(|marker| text.contains(marker));
@@ -90,14 +90,14 @@ pub(super) fn handle(mut req: Request, review: &mut Review) {
             }
         };
     }
-    json_response(req, 404, json!({"error":"页面不存在"}));
+    json_response(req, 404, json!({"error":"page not found"}));
 }
 
 pub fn serve(mut review: Review) -> Result<()> {
     let server = Server::http((review.opt.host.as_str(), review.opt.port))
         .map_err(|e| anyhow::anyhow!("{e}"))?;
     let url = format!("http://{}/", server.server_addr());
-    println!("本机回写服务: {url}");
+    println!("local writeback server: {url}");
     if review.opt.browser {
         let opener = if cfg!(target_os = "macos") {
             "open"
@@ -107,7 +107,7 @@ pub fn serve(mut review: Review) -> Result<()> {
             "xdg-open"
         };
         if let Err(e) = Command::new(opener).arg(&url).spawn() {
-            eprintln!("请在浏览器中打开 {url}: {e}");
+            eprintln!("Open {url} in your browser: {e}");
         }
     }
     for req in server.incoming_requests() {

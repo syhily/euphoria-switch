@@ -477,7 +477,11 @@ impl TextState {
 
     fn advance(cell: &TextCell, full: bool) -> i64 {
         let sx = i64::from(cell.width.max(0));
-        if full { sx } else { sx / 2 }
+        if full {
+            sx
+        } else {
+            sx / 2
+        }
     }
 
     fn glyph_style(cell: &TextCell) -> TextGlyphStyle {

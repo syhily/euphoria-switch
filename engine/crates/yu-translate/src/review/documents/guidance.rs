@@ -28,7 +28,7 @@ pub(super) fn coordinates(line: &str, mut owner: Option<u32>) -> BTreeMap<u32, B
                     .last()
                     .copied()
                     .filter(|_| ids.len() == 1 || scope.as_str().contains('、'));
-                // A cross-reference inside a sentence does not change the paragraph's subject.
+
                 if owner.is_none() || prefix.trim_matches([' ', '-', '*']).is_empty() {
                     owner = current;
                 }

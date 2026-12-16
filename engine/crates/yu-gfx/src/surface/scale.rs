@@ -9,10 +9,6 @@ pub enum ScaleProfile {
     Legacy,
 }
 
-/// One axis of the SIZE2 mapping (RE-EUPHORIA.md §7.8a) with `start`/`end` in hundredths of a
-/// pixel: `rx = end - start`, `den = dw - 100` (100 when `dw == 100`), the fractional start
-/// `f = trunc((start % 100) * 256 / 100)` weights `a` when `dw < rx` and `b` otherwise, and
-/// `ix = start / 100 + (mapped >> 8)`. Every division truncates toward zero like the engine's C code.
 fn axis(start: i64, end: i64, output: u32, index: u32) -> (i64, i64) {
     let rx = end - start;
     let dw = i64::from(output) * 100;
@@ -83,14 +79,11 @@ fn bilinear_pixel(
     })
 }
 
-/// `region` in whole pixels (inclusive last row/column).
 pub fn bilinear(src: &Texture, size: SizeU32, region: [i64; 4], profile: ScaleProfile) -> Vec<u8> {
     let [left, top, right, bottom] = region.map(|v| v * 100);
     bilinear_hundredths(src, size, [left, top, right, bottom], profile)
 }
 
-/// `region` in hundredths of a pixel: the `FX/FY/FX2/FY2` form of SIZE2 (2 corpus sites, sprite
-/// scaling), whose fractional start the whole-pixel form cannot express.
 pub fn bilinear_hundredths(
     src: &Texture,
     size: SizeU32,

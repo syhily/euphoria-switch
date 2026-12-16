@@ -17,11 +17,11 @@ fn select(mut ids: Vec<u32>, args: &[String], optional: bool) -> Result<Vec<u32>
             (n, n)
         }
         [lo, hi] => (lo.parse()?, hi.parse()?),
-        _ => bail!("请指定场景号 SID 或闭区间 SID END"),
+        _ => bail!("specify a scene ID or inclusive SID END range"),
     };
-    ensure!(lo <= hi, "场景范围逆序");
+    ensure!(lo <= hi, "reversed scene range");
     ids.retain(|s| (lo..=hi).contains(s));
-    ensure!(!ids.is_empty(), "{lo}..{hi} 未找到对应文件");
+    ensure!(!ids.is_empty(), "no files found for {lo}..{hi}");
     Ok(ids)
 }
 fn progress(p: &Project) -> Result<BTreeMap<u32, String>> {
@@ -29,7 +29,7 @@ fn progress(p: &Project) -> Result<BTreeMap<u32, String>> {
     let mut rows = BTreeMap::new();
     if path.try_exists()? {
         for line in fs::read_to_string(path)?.lines().filter(|l| !l.is_empty()) {
-            let (sid, _) = line.split_once('\t').context("progress.tsv 缺少制表符")?;
+            let (sid, _) = line.split_once('\t').context("progress.tsv missing tab")?;
             rows.insert(sid.parse()?, line.to_owned());
         }
     }
@@ -38,10 +38,10 @@ fn progress(p: &Project) -> Result<BTreeMap<u32, String>> {
 fn record(p: &Project, sid: u32, verdict: &str, note: &str) -> Result<()> {
     ensure!(
         matches!(verdict, "mt" | "hu" | "mix") && !note.contains(['\t', '\n', '\r']),
-        "progress SID mt|hu|mix [单行备注]"
+        "progress SID mt|hu|mix [single-line note]"
     );
     let ids = p.ids()?;
-    ensure!(ids.contains(&sid), "未知场景 s{sid}");
+    ensure!(ids.contains(&sid), "unknown scene s{sid}");
     let mut rows = progress(p)?;
     let path = p.decisions(sid);
     let n = if path.try_exists()? {
@@ -69,7 +69,11 @@ fn export(sid: u32, v: &Versions) -> String {
             writeln!(
                 out,
                 "MT: {m}\nHU: {}",
-                if h == j { "(未译,同日文)" } else { h }
+                if h == j {
+                    "(untranslated, same as Japanese)"
+                } else {
+                    h
+                }
             )
             .unwrap();
         }
@@ -121,21 +125,24 @@ pub(super) fn decide(p: &Project, sid: u32, data: &str) -> Result<()> {
         let n = idx + 1;
         let (k, text) = line
             .split_once('\t')
-            .with_context(|| format!("L{n}: 缺少制表符"))?;
+            .with_context(|| format!("L{n}: missing tab"))?;
         let k = k.trim();
         ensure!(
             keys.contains(k) && jp.contains_key(k),
-            "L{n}: s{sid} 缺少 {k}"
+            "L{n}: s{sid} missing {k}"
         );
-        ensure!(seen.insert(k), "L{n}: {k} 重复");
+        ensure!(seen.insert(k), "L{n}: duplicate {k}");
         let fixed = normalize::decision(text).with_context(|| format!("L{n}: {k}"))?;
         docs.contract.enforce(k, &jp[k], &fixed)?;
         catalog.enforce(k, &jp[k], &fixed)?;
         decisions.push(json!({"key":k,"text":fixed}));
     }
-    ensure!(!decisions.is_empty(), "输入为空，保留已有决策");
+    ensure!(
+        !decisions.is_empty(),
+        "input is empty; keeping existing decisions"
+    );
     changes(vec![(p.decisions(sid), serialize(&decisions))])?;
-    println!("s{sid}: 写入 {} 条决策", decisions.len());
+    println!("s{sid}: wrote {} decisions", decisions.len());
     Ok(())
 }
 fn apply(p: &Project, sids: &[u32], check: bool) -> Result<i32> {
@@ -158,17 +165,17 @@ fn apply(p: &Project, sids: &[u32], check: bool) -> Result<i32> {
         let mut by_key: HashMap<_, _> = rows.iter_mut().map(|r| (key(r).to_owned(), r)).collect();
         for mut d in read(&p.decisions(sid))? {
             let k = key(&d);
-            ensure!(seen.insert(k.to_owned()), "重复决策 {k}");
+            ensure!(seen.insert(k.to_owned()), "duplicate decision {k}");
             let row = by_key
                 .get_mut(k)
-                .with_context(|| format!("s{sid} 不存在 {k}"))?;
-            ensure!(corpus.jp.contains_key(k), "{k} 缺少日文原文");
+                .with_context(|| format!("s{sid} does not have {k}"))?;
+            ensure!(corpus.jp.contains_key(k), "{k} missing Japanese source");
             let fixed = normalize::decision(val(&d, "text")).with_context(|| k.to_owned())?;
             docs.contract.enforce(k, &corpus.jp[k], &fixed)?;
             catalog.enforce(k, &corpus.jp[k], &fixed)?;
             if row["translation"] != fixed {
                 row["translation"] = json!(fixed);
-                indexes.get_mut(k).context("场景已变化")?["translation"] = json!(fixed);
+                indexes.get_mut(k).context("scene changed")?["translation"] = json!(fixed);
                 changed += 1;
             }
             d["text"] = json!(fixed);
@@ -181,7 +188,7 @@ fn apply(p: &Project, sids: &[u32], check: bool) -> Result<i32> {
     for link in docs.mismatches(&corpus.text) {
         ensure!(
             !link.keys.iter().any(|k| seen.contains(k)),
-            "{} · {} 需逐字一致：{}",
+            "{} · {} must match exactly: {}",
             link.doc,
             link.title,
             link.keys.join("、")
@@ -205,7 +212,10 @@ fn apply(p: &Project, sids: &[u32], check: bool) -> Result<i32> {
     Ok(i32::from(check && changed > 0))
 }
 pub(super) fn run(p: &Project, mut args: Vec<String>) -> Result<i32> {
-    ensure!(!args.is_empty(), "请指定 merge 子命令，见 merge --help");
+    ensure!(
+        !args.is_empty(),
+        "specify a merge subcommand; see merge --help"
+    );
     let mode = args.remove(0);
     match mode.as_str() {
         "decide" if args.len() == 1 => {
@@ -251,7 +261,7 @@ pub(super) fn run(p: &Project, mut args: Vec<String>) -> Result<i32> {
                 println!("exported {} scenes -> {}", ids.len(), dir.display());
             }
         }
-        _ => bail!("merge 参数错误，见 merge --help"),
+        _ => bail!("invalid merge argument; see merge --help"),
     }
     Ok(0)
 }

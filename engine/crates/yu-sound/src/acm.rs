@@ -95,7 +95,7 @@ fn build_pcm(name: &[u8], fmt: &WinFormat, out: &[u8]) -> Result<Pcm, Diag> {
         return Err(error::fatal(
             code::DECODE_FAILED,
             format!(
-                "ACM 建议格式非法({}): channels={channels} rate={rate}",
+                "ACM suggested invalid format ({}): channels={channels} rate={rate}",
                 display(name)
             ),
         ));
@@ -104,7 +104,10 @@ fn build_pcm(name: &[u8], fmt: &WinFormat, out: &[u8]) -> Result<Pcm, Diag> {
     if !matches!(bits, 8 | 16 | 24 | 32) || bytes_per_sample == 0 {
         return Err(error::recoverable(
             code::DECODE_FAILED,
-            format!("ACM 建议位深非 8/16/24/32({}): bits={bits}", display(name)),
+            format!(
+                "ACM suggested unsupported bit depth (not 8/16/24/32) ({}): bits={bits}",
+                display(name)
+            ),
         ));
     }
     let block = channels as usize * bytes_per_sample;
@@ -249,7 +252,7 @@ mod imp {
             return Err(error::recoverable(
                 code::DECODE_FAILED,
                 format!(
-                    "acmFormatSuggest 失败 rc={rc}(官方 -0x27d8 同型): {}",
+                    "acmFormatSuggest failed rc={rc} (same shape as official -0x27d8): {}",
                     display(name)
                 ),
             ));
@@ -274,7 +277,7 @@ mod imp {
         if rc != 0 {
             return Err(error::recoverable(
                 code::DECODE_FAILED,
-                format!("acmStreamOpen 失败 rc={rc}"),
+                format!("acmStreamOpen failed rc={rc}"),
             ));
         }
         let result = stream_convert(has, data);
@@ -291,7 +294,7 @@ mod imp {
         if rc != 0 {
             return Err(error::recoverable(
                 code::DECODE_FAILED,
-                format!("acmStreamSize 失败 rc={rc}"),
+                format!("acmStreamSize failed rc={rc}"),
             ));
         }
         let mut out = vec![0u8; out_size as usize + OFFICIAL_BUFFER_SLACK];
@@ -313,7 +316,7 @@ mod imp {
         if rc != 0 {
             return Err(error::recoverable(
                 code::DECODE_FAILED,
-                format!("acmStreamPrepareHeader 失败 rc={rc}"),
+                format!("acmStreamPrepareHeader failed rc={rc}"),
             ));
         }
         let rc = unsafe { acmStreamConvert(has, &mut header, 0) };
@@ -326,7 +329,7 @@ mod imp {
                 Err(error::recoverable(
                     code::DECODE_FAILED,
                     format!(
-                        "acmStreamConvert 输出长度异常 used={used} buf={}",
+                        "acmStreamConvert output length invalid used={used} buf={}",
                         out.len()
                     ),
                 ))
@@ -334,7 +337,7 @@ mod imp {
         } else {
             Err(error::recoverable(
                 code::DECODE_FAILED,
-                format!("acmStreamConvert 失败 rc={rc}"),
+                format!("acmStreamConvert failed rc={rc}"),
             ))
         };
 

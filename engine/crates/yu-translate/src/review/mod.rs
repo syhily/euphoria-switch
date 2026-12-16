@@ -1,4 +1,3 @@
-//! Local translation review from repository snapshots.
 mod contract;
 mod corpus;
 pub(crate) mod documents;
@@ -31,17 +30,17 @@ const AUX: [&str; 2] = [
     "switch/assets/translate/literals/literals.jsonl",
 ];
 const HELP: &str = "yu-translate review [OPTIONS] [PATH ...]
-  --full           全稿校阅（包含未变更场景）
-  --with-choices   联审选项、分支匹配点和名签注册点
-  --base REV       对比基准，默认 HEAD
-  --pr NUMBER      按 key 对照当前主稿与 GitHub PR，使用本地契约
-  --target MODE    sync（PR 默认，同时更新主分支与 PR）、local（仅本地采用）、source（仅推送来源分支）、feedback（GitHub 审校意见）
-  --output PATH    输出 HTML，默认 target/review/git-review/index.html
-  --generate-only  仅生成离线 HTML
-  --host HOST      本机监听地址，默认 127.0.0.1
-  --port PORT      监听端口，默认自动分配
-  --no-browser     不自动打开浏览器
-路径相对于仓库根目录，默认 switch/assets/translate/scenes";
+  --full           review full manuscript (including unchanged scenes)
+  --with-choices   review choices, branch match points, and name-tag registrations
+  --base REV       comparison base, default HEAD
+  --pr NUMBER      compare current manuscript with GitHub PR by key using local contracts
+  --target MODE    sync (PR default: update main branch and PR), local (adopt locally only), source (push source branch only), feedback (GitHub review feedback)
+  --output PATH    output HTML, default target/review/git-review/index.html
+  --generate-only  generate offline HTML only
+  --host HOST      local listen address, default 127.0.0.1
+  --port PORT      listen port, auto-assigned by default
+  --no-browser     do not open the browser automatically
+Paths are relative to the repository root; default switch/assets/translate/scenes";
 
 #[derive(Clone)]
 struct Options {
@@ -78,7 +77,7 @@ impl Options {
 }
 
 pub fn run(args: impl Iterator<Item = String>) -> Result<()> {
-    progress::begin("启动");
+    progress::begin("starting");
     match start(args) {
         Err(error) => {
             progress::newline();
@@ -96,14 +95,18 @@ fn start(args: impl Iterator<Item = String>) -> Result<()> {
     }
     let cwd = std::env::current_dir()?;
     let project = PathBuf::from(
-        git::text(&cwd, &["rev-parse", "--show-toplevel"]).context("请在项目仓库内运行")?,
+        git::text(&cwd, &["rev-parse", "--show-toplevel"])
+            .context("run inside the project repository")?,
     );
     let mut opt = Options::new(project);
     let mut pr = None;
     let mut aux = false;
     let mut target = None;
     while let Some(arg) = args.next() {
-        let mut value = || args.next().with_context(|| format!("{arg} 需要参数"));
+        let mut value = || {
+            args.next()
+                .with_context(|| format!("{arg} requires a parameter"))
+        };
         match arg.as_str() {
             "--base" => opt.base = value()?,
             "--output" => opt.output = value()?.into(),
@@ -116,7 +119,7 @@ fn start(args: impl Iterator<Item = String>) -> Result<()> {
                     "local" => Target::Local,
                     "source" => Target::Source,
                     "feedback" => Target::Feedback,
-                    _ => bail!("--target 仅支持 sync / local / source / feedback"),
+                    _ => bail!("--target supports only sync / local / source / feedback"),
                 })
             }
             "--no-browser" => opt.browser = false,
@@ -131,7 +134,7 @@ fn start(args: impl Iterator<Item = String>) -> Result<()> {
                 opt.paths.extend(args);
                 break;
             }
-            s if s.starts_with('-') => bail!("未知参数 {s}\n{HELP}"),
+            s if s.starts_with('-') => bail!("unknown argument {s}\n{HELP}"),
             _ => opt.paths.push(arg),
         }
     }
@@ -146,7 +149,7 @@ fn start(args: impl Iterator<Item = String>) -> Result<()> {
         }
     }
     opt.output = opt.project.join(&opt.output);
-    ensure!(target.is_none() || pr.is_some(), "--target 需要 --pr");
+    ensure!(target.is_none() || pr.is_some(), "--target requires --pr");
     opt.target = target.unwrap_or(if pr.is_some() {
         Target::Sync
     } else {
@@ -157,9 +160,9 @@ fn start(args: impl Iterator<Item = String>) -> Result<()> {
             opt.paths
                 .iter()
                 .all(|p| p == SCENES || proposals::manuscript(p)),
-            "PR 仅支持正文、选项和匹配点"
+            "PR supports only manuscripts, choices, and match points"
         );
-        ensure!(opt.base == "HEAD", "--pr 不能与 --base 同时使用");
+        ensure!(opt.base == "HEAD", "--pr cannot be combined with --base");
         git::open_pr(&mut opt, &number)?;
     }
     let review = workflow::Review::build(opt, None)?;
@@ -173,7 +176,7 @@ pub(crate) fn hash(data: &[u8]) -> String {
 }
 fn token() -> Result<String> {
     let mut bytes = [0; 18];
-    getrandom::fill(&mut bytes).map_err(|e| anyhow::anyhow!("随机数生成失败: {e}"))?;
+    getrandom::fill(&mut bytes).map_err(|e| anyhow::anyhow!("random generation failed: {e}"))?;
     Ok(bytes.iter().map(|v| format!("{v:02x}")).collect())
 }
 fn now() -> Result<String> {

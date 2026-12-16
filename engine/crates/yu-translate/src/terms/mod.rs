@@ -320,7 +320,7 @@ impl Catalog {
                                 other.doc == rule.doc
                                     || !self.applies(&other.scope, key, jp)
                                     || other.scope.priority() != rule.scope.priority(),
-                                "{key} 同优先级语境冲突：{}、{}",
+                                "{key} same-priority context conflict: {}、{}",
                                 rule.doc,
                                 other.doc
                             );
@@ -339,7 +339,7 @@ impl Catalog {
                             .iter()
                             .flat_map(|re| re.find_iter(j))
                             .any(|m| words.iter().any(|w| w == m.as_str()))),
-                    "{} 限定范围失效: {scope:?}",
+                    "{} restricted scope is invalid: {scope:?}",
                     r.doc
                 );
             }
@@ -351,9 +351,13 @@ impl Catalog {
             .filter(|r| !used.contains(&r.doc))
             .map(|r| format!("{} {}", r.doc, r.source))
             .collect();
-        ensure!(stale.is_empty(), "范围失效或被覆盖：{}", stale.join("、"));
+        ensure!(
+            stale.is_empty(),
+            "scope invalid or overridden: {}",
+            stale.join("、")
+        );
         println!(
-            "日文词条 {}，译文限制 {}，语境规则 {}，关联词形 {}，原文命中 {hits} 次",
+            "Japanese entries {}, translation restrictions {}, context rules {}, associated forms {}, source matches {hits}",
             self.rules.len(),
             self.bans.values().map(Vec::len).sum::<usize>() + self.restricted.len(),
             used.len(),

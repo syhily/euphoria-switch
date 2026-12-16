@@ -1,6 +1,3 @@
-//! Startup progress on stderr. Stages take one line each; a long loop redraws a single line on a
-//! terminal and reports every fiftieth step when stderr is redirected. Nothing prints until
-//! `begin` names the work on the current thread.
 use std::cell::RefCell;
 use std::io::IsTerminal;
 use std::time::{Duration, Instant};
@@ -20,7 +17,6 @@ thread_local! {
 const INTERVAL: Duration = Duration::from_millis(120);
 const WIDTH: usize = 110;
 
-/// Name the work that the following stages belong to.
 pub(super) fn begin(reason: &str) {
     STATE.with(|cell| {
         *cell.borrow_mut() = Some(State {
@@ -33,7 +29,6 @@ pub(super) fn begin(reason: &str) {
     });
 }
 
-/// Print a stage and close any line a loop left on screen.
 pub(super) fn stage(text: impl std::fmt::Display) {
     with(|state| {
         close(state);
@@ -43,7 +38,6 @@ pub(super) fn stage(text: impl std::fmt::Display) {
     });
 }
 
-/// Advance the line of a loop that has `total` steps of similar cost.
 pub(super) fn tick(done: usize, total: usize, detail: impl std::fmt::Display) {
     with(|state| {
         let now = Instant::now();
@@ -72,7 +66,6 @@ pub(super) fn tick(done: usize, total: usize, detail: impl std::fmt::Display) {
     });
 }
 
-/// Seconds since `begin`, when progress is being reported.
 pub(super) fn seconds() -> Option<f32> {
     STATE.with(|cell| {
         cell.borrow()
@@ -81,7 +74,6 @@ pub(super) fn seconds() -> Option<f32> {
     })
 }
 
-/// Move off a line a loop left on screen so that a message which follows is not appended to it.
 pub(super) fn newline() {
     with(close);
 }

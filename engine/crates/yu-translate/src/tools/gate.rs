@@ -57,13 +57,17 @@ impl Draft {
             }
         }
         for link in docs.mismatches(&corpus.text) {
-            issues.insert(format!("逐字回放 {} {}", link.title, link.keys.join("、")));
+            issues.insert(format!(
+                "exact replay {} {}",
+                link.title,
+                link.keys.join("、")
+            ));
         }
         corpus.text.extend(extra);
         ensure!(
             corpus.text.len() == corpus.jp.len()
                 && corpus.text.iter().all(|r| corpus.jp.contains_key(key(r))),
-            "日文和主稿 key 不一致"
+            "Japanese and manuscript keys differ"
         );
         Ok(Self {
             docs,
@@ -132,7 +136,7 @@ fn compare(current: &Draft, base: Option<&Draft>, strict: bool) -> Result<()> {
             .filter_map(|k| k.split(':').nth(1))
             .collect::<BTreeSet<_>>();
         println!(
-            "术语及机械判定影响 {} 场 {} 条：{}",
+            "Terminology and mechanical decisions affect {} scenes, {} entries: {}",
             scenes.len(),
             affected.len(),
             affected
@@ -148,12 +152,12 @@ fn compare(current: &Draft, base: Option<&Draft>, strict: bool) -> Result<()> {
     }
     if !failures.is_empty() {
         let label = if base.is_some() {
-            "新增违规"
+            "new violations"
         } else {
-            "违规"
+            "violations"
         };
         let message = format!(
-            "{label} {} 项：\n{}",
+            "{label} {} items:\n{}",
             failures.len(),
             failures
                 .iter()
@@ -171,7 +175,7 @@ fn compare(current: &Draft, base: Option<&Draft>, strict: bool) -> Result<()> {
         let token = &hash(serde_json::to_string(&risks)?.as_bytes())[..16];
         ensure!(
             std::env::var("YU_TRANSLATE_CONFIRM").as_deref() == Ok(token),
-            "已删除或放宽约束。核对后仅为本次提交设置 YU_TRANSLATE_CONFIRM={token} git commit …"
+            "Constraints were removed or relaxed. After review, set YU_TRANSLATE_CONFIRM={token} git commit … for this commit only"
         );
     }
     Ok(())
@@ -186,7 +190,7 @@ pub(super) fn run(p: &Project, mut args: Vec<String>) -> Result<i32> {
         args.is_empty()
             && (check || diff.is_some())
             && !(staged && p.input != p.root.join("switch/assets/translate")),
-        "rules --check [--strict] [--staged] 或 rules --diff REV [--staged]"
+        "rules --check [--strict] [--staged] or rules --diff REV [--staged]"
     );
     let index = staged.then(|| Snapshot::read(&p.root, None)).transpose()?;
     let draft = Draft::load(index.as_ref().map_or(p, |s| &s.project), false)?;
@@ -202,7 +206,7 @@ pub(super) fn run(p: &Project, mut args: Vec<String>) -> Result<i32> {
             ],
         )?;
         let old = Snapshot::read(&p.root, Some(&id))?;
-        Some(Draft::load(&old.project, true).context("无法编译对比基准")?)
+        Some(Draft::load(&old.project, true).context("cannot compile comparison baseline")?)
     } else {
         None
     };

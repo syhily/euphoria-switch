@@ -594,10 +594,6 @@ impl Vm {
         Ok(StepOutcome::Continue)
     }
 
-    /// `0x44e460`: a `FRAME`/`TIME` value of zero — or a keyword that is not given — is no
-    /// wait at all; the handler returns 0 and the task goes on in the same tick. A non-zero
-    /// `FRAME` stores its low 32 bits in the counter and yields, a non-zero `TIME` stores
-    /// `timeGetTime() + t` as the deadline and yields (`p0_arg_range_vectors.json` `commands`).
     pub(super) fn op_wait(
         &mut self,
         st: &mut ExecState,
@@ -846,10 +842,6 @@ impl Vm {
     }
 }
 
-/// 0.474 `IFBREAK` (`0x43e8c0`) / `IFCONTINUE` (`0x43e948`): jump to the ENDIF / IF pc of the
-/// `lv`-th IF from the top, keep that frame (`IFBREAK`) or drop it too (`IFCONTINUE`, depth
-/// `d - 1`), and reset the LOOP depth to the target's entry snapshot. `None` = `lv` exceeds the
-/// current depth.
 pub(super) fn apply_if_break(st: &mut ExecState, lv: usize, cont: bool) -> Option<u32> {
     if lv == 0 || st.if_stack.len() < lv {
         return None;
@@ -865,7 +857,6 @@ pub(super) fn apply_if_break(st: &mut ExecState, lv: usize, cont: bool) -> Optio
     Some(to)
 }
 
-/// The `0x44e460` return value: -1 (yield) with the stored counter/deadline, or 0 (continue).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum WaitOutcome {
     Continue,

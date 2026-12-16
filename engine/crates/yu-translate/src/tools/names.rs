@@ -5,38 +5,49 @@ pub(super) fn run(p: &Project, mut args: Vec<String>) -> Result<i32> {
     let registrations = option(&mut args, "--registrations")?;
     ensure!(
         export.is_none() || registrations.is_none(),
-        "只需一种名签来源"
+        "provide only one name-tag source"
     );
     let apply = flag(&mut args, "--apply");
     let check = flag(&mut args, "--check");
     ensure!(
         args.is_empty() && !(apply && check),
-        "用法：sync-names [--check | --apply]"
+        "usage: sync-names [--check | --apply]"
     );
     let meta: Value = serde_json::from_slice(&fs::read(p.input.join("metadata.json"))?)?;
-    ensure!(meta["schema"] == crate::SCHEMA_V2, "名签同步需要 v2 数据");
+    ensure!(
+        meta["schema"] == crate::SCHEMA_V2,
+        "name-tag sync requires v2 data"
+    );
     let profile = validate::profile(&meta, &mut args)?;
-    let marks = profile["mark_map"].as_object().context("缺少 mark_map")?;
+    let marks = profile["mark_map"]
+        .as_object()
+        .context("missing mark_map")?;
     let sites = profile["mark_sites"]
         .as_object()
-        .context("缺少 mark_sites")?;
+        .context("missing mark_sites")?;
     let sources = profile["source_marks"]
         .as_array()
-        .context("缺少 source_marks")?;
-    let targets = profile["marks"].as_array().context("缺少 marks")?;
-    ensure!(!sources.is_empty() && !sites.is_empty(), "识别记号为空");
+        .context("missing source_marks")?;
+    let targets = profile["marks"].as_array().context("missing marks")?;
+    ensure!(
+        !sources.is_empty() && !sites.is_empty(),
+        "recognition marks are empty"
+    );
     let mut expected = BTreeMap::new();
     for source in sources {
-        let mark = source.as_str().context("无效记号")?;
+        let mark = source.as_str().context("invalid mark")?;
         ensure!(
             sites.values().any(|s| s == source)
                 && marks.get(mark).is_some_and(|m| targets.contains(m)),
-            "缺少记号注册或映射 {mark}"
+            "missing mark registration or mapping {mark}"
         );
     }
     for (k, source) in sites {
-        let mark = source.as_str().context("无效 mark_sites")?;
-        ensure!(sources.contains(source), "未登记的识别记号 {mark}");
+        let mark = source.as_str().context("invalid mark_sites")?;
+        ensure!(
+            sources.contains(source),
+            "unregistered recognition mark {mark}"
+        );
         expected.insert(k.clone(), (mark, val(&profile["mark_map"], mark)));
     }
     let names = read(&p.group("characters", ""))?;
@@ -48,9 +59,9 @@ pub(super) fn run(p: &Project, mut args: Vec<String>) -> Result<i32> {
             let data: Value = serde_json::from_str(&data)?;
             for row in data["characters"]
                 .as_array()
-                .context("导出文件缺少 characters")?
+                .context("export file is missing characters")?
             {
-                let pc = row["pc"].as_u64().context("注册缺少 pc")?;
+                let pc = row["pc"].as_u64().context("registration is missing pc")?;
                 ensure!(
                     table
                         .insert(
@@ -58,7 +69,7 @@ pub(super) fn run(p: &Project, mut args: Vec<String>) -> Result<i32> {
                             (val(row, "match").to_owned(), val(row, "name").to_owned())
                         )
                         .is_none(),
-                    "重复 pc{pc}"
+                    "duplicate pc{pc}"
                 );
             }
         } else {
@@ -71,30 +82,33 @@ pub(super) fn run(p: &Project, mut args: Vec<String>) -> Result<i32> {
                         .find_iter(&c[2])
                         .map(|m| serde_json::from_str::<String>(m.as_str()));
                     let pair = (
-                        args.next().context("缺少匹配名")??,
-                        args.next().context("缺少显示名")??,
+                        args.next().context("missing match name")??,
+                        args.next().context("missing display name")??,
                     );
-                    ensure!(table.insert(pc, pair).is_none(), "重复 pc{pc}");
+                    ensure!(table.insert(pc, pair).is_none(), "duplicate pc{pc}");
                 }
             }
         }
-        ensure!(!table.is_empty(), "外部名签表为空");
+        ensure!(!table.is_empty(), "external name-tag table is empty");
         for row in &original {
-            let pc = row["pc"].as_u64().context("缺少 pc")?;
+            let pc = row["pc"].as_u64().context("missing pc")?;
             let (matched, display) = table
                 .remove(&pc)
-                .with_context(|| format!("外部名签缺少 pc{pc}"))?;
+                .with_context(|| format!("external name tags are missing pc{pc}"))?;
             ensure!(
                 matched == val(row, "match") && display == val(row, "name"),
-                "pc{pc} 外部名签不一致"
+                "external name tags for pc{pc} differ"
             );
         }
-        ensure!(table.is_empty(), "外部名签包含额外注册点");
+        ensure!(
+            table.is_empty(),
+            "external name tags contain extra registrations"
+        );
     }
     let by_key: HashMap<_, _> = original.iter().map(|r| (key(r), r)).collect();
     ensure!(
         !names.is_empty() && names.len() == original.len(),
-        "角色注册表不完整"
+        "character registry is incomplete"
     );
     let path = p.group("literals", "");
     let mut literals = read(&path)?;
@@ -107,31 +121,33 @@ pub(super) fn run(p: &Project, mut args: Vec<String>) -> Result<i32> {
     let sep = val(&profile, "two_part_separator");
     for row in &names {
         let k = key(row);
-        let jp = by_key.get(k).with_context(|| format!("{k} 缺少日文注册"))?;
-        let sid = row["script_id"].as_u64().context("缺少 script_id")?;
-        let pc = row["pc"].as_u64().context("缺少 pc")?;
+        let jp = by_key
+            .get(k)
+            .with_context(|| format!("{k} missing Japanese registration"))?;
+        let sid = row["script_id"].as_u64().context("missing script_id")?;
+        let pc = row["pc"].as_u64().context("missing pc")?;
         ensure!(
             ["script_id", "pc", "match", "name"]
                 .iter()
                 .all(|&col| row[col] == jp[col]),
-            "{k} 日文注册不一致"
+            "{k} Japanese registration differs"
         );
         let src = val(row, "match");
         let target = val(row, "match_translation");
         let name = val(row, "name_translation");
         ensure!(
             !src.is_empty() && !target.trim().is_empty() && !name.trim().is_empty(),
-            "{k} 名签为空"
+            "{k} name tag is empty"
         );
         if !sep.is_empty() && src.contains(sep) {
             let (left, right) = target
                 .rsplit_once(sep)
-                .with_context(|| format!("{k} 缺少两段名签"))?;
+                .with_context(|| format!("{k} missing two-part name tag"))?;
             ensure!(
                 !left.trim().is_empty()
                     && !right.trim().is_empty()
                     && (src.rsplit_once(sep).unwrap().0 != val(row, "name") || left == name),
-                "{k} 两段名签与名牌不一致"
+                "{k} two-part name tag does not match name plate"
             );
         }
         for (window, source, cn) in [(1, src, target), (2, val(row, "name"), name)] {
@@ -139,7 +155,7 @@ pub(super) fn run(p: &Project, mut args: Vec<String>) -> Result<i32> {
             if jp_literals.contains_key(&site) || old.contains_key(site.as_str()) {
                 ensure!(
                     expected.insert(site.clone(), (source, cn)).is_none(),
-                    "重复注册 {site}"
+                    "duplicate registration {site}"
                 );
             }
             if window == 1 {
@@ -149,7 +165,7 @@ pub(super) fn run(p: &Project, mut args: Vec<String>) -> Result<i32> {
                     let prior = old.get(site.as_str()).copied().unwrap_or(target);
                     ensure!(
                         !prior.trim().is_empty() && !out.is_empty(),
-                        "{site} 旧名签或记号为空"
+                        "{site} old name tag or mark is empty"
                     );
                     ensure!(
                         prefixes
@@ -158,7 +174,7 @@ pub(super) fn run(p: &Project, mut args: Vec<String>) -> Result<i32> {
                                 (format!("{prior}{out}"), format!("{cn}{out}"))
                             )
                             .is_none(),
-                        "{k} 名签重复"
+                        "{k} duplicate name tag"
                     );
                 }
             }
@@ -170,29 +186,39 @@ pub(super) fn run(p: &Project, mut args: Vec<String>) -> Result<i32> {
     for row in &mut literals {
         let k = key(row);
         if let Some((src, cn)) = expected.remove(k) {
-            ensure!(get(&jp_literals, k) == src, "{k} 注册原文不匹配");
+            ensure!(
+                get(&jp_literals, k) == src,
+                "{k} registered source text does not match"
+            );
             if row["translation"] != cn {
                 row["translation"] = json!(cn);
                 changed += 1;
             }
         }
     }
-    ensure!(expected.is_empty(), "缺少注册点 {:?}", expected.keys());
+    ensure!(
+        expected.is_empty(),
+        "missing registration point {:?}",
+        expected.keys()
+    );
     if changed > 0 {
         pending.push((path, serialize(&literals)));
     }
     let mut checked = 0;
     let ids = p.ids()?;
-    ensure!(!ids.is_empty(), "未找到场景文件");
+    ensure!(!ids.is_empty(), "scene files not found");
     for sid in ids {
         let jp = field(read(&p.scene(sid, ".jp"))?, "japanese");
         let file = p.scene(sid, "");
         let mut rows = read(&file)?;
-        ensure!(rows.len() == jp.len(), "s{sid} 主稿与原文条数不同");
+        ensure!(
+            rows.len() == jp.len(),
+            "s{sid} manuscript and source entry counts differ"
+        );
         let mut dirty = false;
         for row in &mut rows {
             let k = key(row);
-            let source = jp.get(k).with_context(|| format!("{k} 缺少日文"))?;
+            let source = jp.get(k).with_context(|| format!("{k} missing Japanese"))?;
             if row["source"] != "word" {
                 continue;
             }
@@ -206,9 +232,11 @@ pub(super) fn run(p: &Project, mut args: Vec<String>) -> Result<i32> {
             checked += 1;
             let cn = val(row, "translation");
             if !cn.starts_with(target) {
-                let body = cn
-                    .strip_prefix(prior)
-                    .with_context(|| format!("{k} 译文前缀与注册不符，请先人工核对"))?;
+                let body = cn.strip_prefix(prior).with_context(|| {
+                    format!(
+                        "{k} translation prefix does not match registration; verify manually first"
+                    )
+                })?;
                 row["translation"] = json!(format!("{target}{body}"));
                 dirty = true;
                 changed += 1;
@@ -219,7 +247,7 @@ pub(super) fn run(p: &Project, mut args: Vec<String>) -> Result<i32> {
         }
     }
     println!(
-        "核对 {} 个角色、{registrations} 个注册点、{checked} 个台词前缀，差异 {changed} 条",
+        "Checked {} characters, {registrations} registrations, {checked} dialogue prefixes, {changed} differences",
         names.len()
     );
     if apply {

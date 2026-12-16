@@ -1,8 +1,3 @@
-// 快照上的 RECTPAINT 族(拷贝完成后在快照纹理上原地绘制)。
-//
-// write_alpha_only=1 对应 RECTPAINT2;否则整像素写入(颜色由 uniform 给出,
-// 已含 alpha 规则)。混合为替换,不做 blend。
-
 struct VsIn {
     @location(0) position: vec2<f32>,
     @location(1) uv: vec2<f32>,

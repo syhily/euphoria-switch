@@ -41,7 +41,7 @@ fn escape(s: &str) -> String {
 }
 
 pub fn html(data: &Value) -> Result<Vec<u8>> {
-    let scenes = data["scenes"].as_array().context("场景列表缺失")?;
+    let scenes = data["scenes"].as_array().context("missing scene list")?;
     let mut tabs = String::new();
     let mut total = 0;
     for (i, s) in scenes.iter().enumerate() {
@@ -65,7 +65,9 @@ pub fn html(data: &Value) -> Result<Vec<u8>> {
     let mut rest = TEMPLATE;
     while let Some((prefix, tail)) = rest.split_once("{{") {
         page.push_str(prefix);
-        let (name, next) = tail.split_once("}}").context("模板标记不完整")?;
+        let (name, next) = tail
+            .split_once("}}")
+            .context("incomplete template marker")?;
         rest = next;
         match name {
             "CSS" => page.push_str(CSS),
@@ -86,15 +88,13 @@ pub fn html(data: &Value) -> Result<Vec<u8>> {
                 "tab-{}",
                 escape(data["scenes"][0]["id"].as_str().unwrap_or_default())
             )?,
-            _ => bail!("未知模板标记 {name}"),
+            _ => bail!("unknown template marker {name}"),
         }
     }
     page.push_str(rest);
     Ok(page.into_bytes())
 }
 
-/// JSON as it goes into a `<script>`: `&`, `<`, `>` and the two line separators are written as
-/// `\u` escapes on the way out, so the document is never rewritten once per character.
 struct ScriptSafe(Vec<u8>);
 
 impl std::io::Write for ScriptSafe {

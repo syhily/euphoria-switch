@@ -51,7 +51,7 @@ impl<'a> Ymv<'a> {
             return Err(Diag::fatal(code::MAGIC, Boundary::Format)
                 .at_data(origin, 0)
                 .with_detail(format!(
-                    "魔数不符:期望 \"YSMV\",实际 {:?}",
+                    "bad magic: expected \"YSMV\", got {:?}",
                     String::from_utf8_lossy(&buf[0..4])
                 )));
         }

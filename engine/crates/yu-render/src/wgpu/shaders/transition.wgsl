@@ -1,9 +1,4 @@
-// CGACT TRANSITION/TRANSITION2 的落点 GPU 内核。
-// 无 X/Y 的 TRANSITION 使用 lerp.wgsl；这里只处理带落点的两源混合及 TRANSITION2。
-// 矩形外保留 base，源坐标越界按零处理。
-
 struct Params {
-    // 0 = TRANSITION,1 = TRANSITION2
     mode: u32,
     dx: i32,
     dy: i32,
@@ -17,7 +12,7 @@ struct Params {
 @group(0) @binding(0) var t_base: texture_2d<f32>;
 @group(0) @binding(1) var t_from: texture_2d<f32>;
 @group(0) @binding(2) var t_to: texture_2d<f32>;
-// TRANSITION2 的 ID3;mode 0 时绑定 `to` 作占位,不读取。
+
 @group(0) @binding(3) var t_mask: texture_2d<f32>;
 @group(0) @binding(4) var<uniform> u: Params;
 
@@ -62,7 +57,7 @@ fn fs_main(@builtin(position) frag: vec4<f32>) -> @location(0) vec4<f32> {
     let base = textureLoad(t_base, p, 0);
     let from_dim = vec2<i32>(textureDimensions(t_from));
     let sp = p - vec2<i32>(u.dx, u.dy);
-    // 落点/源矩形外:官方不写目标。
+
     if (sp.x < 0 || sp.y < 0 || sp.x >= from_dim.x || sp.y >= from_dim.y) {
         return base;
     }
@@ -78,7 +73,6 @@ fn fs_main(@builtin(position) frag: vec4<f32>) -> @location(0) vec4<f32> {
         return transition_pixel(a, b, clamp(u.progress, 0, 255) + 1, scalar_tail);
     }
 
-    // TRANSITION2 端点:原样拷贝(含 alpha)。
     if (u.progress <= 0) {
         return textureLoad(t_from, sp, 0);
     }
@@ -90,7 +84,7 @@ fn fs_main(@builtin(position) frag: vec4<f32>) -> @location(0) vec4<f32> {
     let to_c = vec4<u32>(round(load_or_zero(t_to, sp) * 255.0));
     let mask = vec4<u32>(round(load_or_zero(t_mask, sp) * 255.0));
     let m = i32(mask.z);
-    let progress = u.progress; // 1..254
+    let progress = u.progress;
     let k = 256 - progress;
     let s2 = clamp(u.contrast, 0, 256);
     var w: i32;

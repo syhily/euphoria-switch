@@ -1,18 +1,6 @@
-// YU-RIS 0.474 MERGE: S=256 uses 0x4025e4, otherwise 0x402514.
-// T1[d][s]=floor(d*s/255), T2[a][s]=floor(256*s/a) (zero when a=0).
-// Every output channel keeps its low byte. The magnitude-based product shift
-// below preserves the exact i64 formula without overflowing WGSL i32.
-// The upper layer lands at (dx,dy); pixels outside the intersection are unchanged.
-
 @group(0) @binding(0) var t_lower: texture_2d<f32>;
 @group(0) @binding(1) var t_upper: texture_2d<f32>;
 
-// 层不透明度 `[上层的 [层+0x80], 下层的 [层+0x80]]`,各 0..256。
-// `MERGE` 只读 `.src`;`.dst` 由宿主固定传 256(执行体不传这个参数)。
-// `dx/dy` = `CGACT[X=… Y=…]` 的**落点**:上层左上角在下层表面上的坐标。
-// 官方 `FUN_0043b33c`/`FUN_0043b8ec` 都用它做目标起点,并经 `FUN_0043b518`
-// 按四边越界裁剪(`upper.w + X` / `X<0` 等);脚本侧见 `es_SPExec.yst`
-// 的部件合成(DIV-GFX-086)。
 struct MergeParams {
     src: u32,
     dst: u32,
@@ -51,9 +39,7 @@ fn fs_main(@builtin(position) frag: vec4<f32>) -> @location(0) vec4<f32> {
     if (p.x >= 0 && p.y >= 0 && p.x < lower_dim.x && p.y < lower_dim.y) {
         lower = textureLoad(t_lower, p, 0);
     }
-    // 上层按落点 `(dx,dy)` 贴入:目标像素 p 取上层 `p-(dx,dy)`;
-    // 越界部分原样返回下层(与 CPU 参考实现 `apply_merge_at_layers` 的
-    // 求交上界一致)。
+
     let pu = p - vec2<i32>(u_merge.dx, u_merge.dy);
     if (pu.x < 0 || pu.y < 0 || pu.x >= upper_dim.x || pu.y >= upper_dim.y) {
         return lower;
@@ -63,7 +49,7 @@ fn fs_main(@builtin(position) frag: vec4<f32>) -> @location(0) vec4<f32> {
     let l_raw = vec4<u32>(round(lower * 255.0));
     let ua = up.w;
     if (ua == 0u) {
-        // T=0、w=0、a'=L.a、U'=0 ⇒ 四通道恒等。
+
         return lower;
     }
     let la = l_raw.w;

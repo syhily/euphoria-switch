@@ -26,7 +26,7 @@ impl Vm {
         cmd: &Cmd,
     ) -> Result<StepOutcome, VmError> {
         if cmd.windows.is_empty() {
-            return Err(windows_error(cmd, "至少需要 # 标签窗口").into());
+            return Err(windows_error(cmd, "at least one # label window is required").into());
         }
         let label = self.label_from_window(st, cmd, 0)?;
         let mut frame = GosubFrame::default();
@@ -173,7 +173,7 @@ impl Vm {
             }
             flags[idx] = true;
         }
-        let shared = st.frames.pop().expect("帧数 > 1");
+        let shared = st.frames.pop().expect("frame count > 1");
         let return_script = shared.return_script;
         let return_pc = shared.return_pc;
         let base_a = shared.base_a;

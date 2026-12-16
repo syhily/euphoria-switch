@@ -31,8 +31,6 @@ use crate::wgpu::pipelines::PipelineCache;
 use crate::wgpu::surfaces::LayerSurfaces;
 use crate::wgpu::textures::{TargetSet, Vertex};
 
-/// Renderer-owned textures, counted once per physical ID plus dedicated glyph pages.
-/// Bytes are pixel payloads; driver overhead and in-flight command buffers are excluded.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct TextureInventory {
     pub textures: usize,
@@ -961,7 +959,7 @@ impl WgpuRenderer {
             (Arc::new(out), bytes)
         };
         self.surfaces.after_submit(&self.ctx.queue);
-        // Screen COPY commands run before the next screen pass overwrites this target.
+
         *self.screen_surface.borrow_mut() =
             self.targets.screen().map(surfaces::TexRef::from_target);
         let t_readback = started.elapsed() - t_read0;

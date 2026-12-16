@@ -3220,7 +3220,7 @@ fn print_hotspots(results: &[ScenarioResult]) {
 
 fn print_summary(results: &[ScenarioResult]) {
     println!("\n== summary ==");
-    println!("\n场景级分位数只统计非预热帧;启动/装载尖峰见 warm-* 步骤。");
+    println!("\nScenario percentiles count non-warmup frames only; see warm-* steps for startup/load spikes.");
     println!(
         "{:<16} {:>7} {:>8} {:>8} {:>8} {:>9} {:>9} {:>22}",
         "scenario", "wall_s", "p50", "p95", "p99", "max", "slowest", "slowest_at"

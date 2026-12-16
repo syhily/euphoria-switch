@@ -92,7 +92,7 @@ impl Index {
                 continue;
             }
             let raw = std::fs::read_to_string(&path)
-                .with_context(|| format!("缺少或无法读取契约 {}", source_path(name)))?;
+                .with_context(|| format!("missing or unreadable contract {}", source_path(name)))?;
             sources.insert(source_path(name), raw.replace("\r\n", "\n"));
         }
         if required {
@@ -101,7 +101,7 @@ impl Index {
                 let name = name.to_string_lossy();
                 ensure!(
                     !name.ends_with(".md") || files().any(|f| f == name),
-                    "未登记的契约 {CONTRACTS}/{name}；自由文档请放在 docs/translate/ 顶层"
+                    "unregistered contract {CONTRACTS}/{name}; place freeform documents at the top level of docs/translate/"
                 );
             }
             schema::validate(&sources)?;
@@ -133,7 +133,7 @@ impl Index {
             let style = sources.remove("docs/translate/style-guide.md").unwrap();
             let (voices, checks) = style
                 .split_once("## 机械检查契约")
-                .context("历史版本缺少机械检查契约")?;
+                .context("historical version is missing mechanical check contract")?;
             sources.insert(
                 source_path("voices.md"),
                 voices.replace("style-guide.", "voices."),
@@ -160,7 +160,10 @@ impl Index {
             }
         }
         if required {
-            ensure!(!index.scenes.is_empty(), "scenes.md 缺少分段索引");
+            ensure!(
+                !index.scenes.is_empty(),
+                "scenes.md is missing segment index"
+            );
         }
         let contract = index
             .sources
@@ -170,7 +173,7 @@ impl Index {
             index.contract.parse(raw)?;
         } else {
             #[cfg(not(test))]
-            bail!("checks.md 缺少机械检查契约");
+            bail!("checks.md is missing mechanical check contract");
             #[cfg(test)]
             index.contract.parse(include_str!(
                 "../../../../../docs/translate/contracts/checks.md"
@@ -385,7 +388,6 @@ impl Index {
             doc,
         } in &self.quotations
         {
-            // Script commands between two quoted PCs need not have a text row.
             if !endpoints.iter().all(|k| current.contains_key(k.as_str())) {
                 continue;
             }
@@ -403,13 +405,19 @@ impl Index {
             if pending.is_empty() && !quote.is_empty() {
                 result.extend(rows.into_iter().map(|(i, _)| *i));
             } else {
-                issues.insert(keys[0].clone(), format!("{doc} 正例与正文不一致"));
+                issues.insert(
+                    keys[0].clone(),
+                    format!("{doc} positive examples do not match body"),
+                );
             }
         }
         for (doc, text) in &self.signals.negative {
             for (key, (_, value)) in current {
                 if value.contains(text) {
-                    issues.insert(key.to_string(), format!("{doc} 正文命中构造反例"));
+                    issues.insert(
+                        key.to_string(),
+                        format!("{doc} body matches a constructed counterexample"),
+                    );
                 }
             }
         }

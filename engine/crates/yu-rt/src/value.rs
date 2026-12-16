@@ -136,7 +136,7 @@ impl Value {
             Value::Str(_) => Err(diag::fatal(
                 code::rt::VAR_TYPE,
                 Boundary::Script,
-                format!("整数参数收到 {}", self.type_name()),
+                format!("integer parameter received {}", self.type_name()),
             )),
         }
     }
@@ -738,9 +738,6 @@ fn coerce_str_owned(v: Value) -> Vec<u8> {
     }
 }
 
-/// x87 `fistpll` under the truncate control word (0.474 `0x41d8e7`): toward zero, and the
-/// integer indefinite value `i64::MIN` for NaN, infinities and anything outside int64. Rust's
-/// `as` saturates instead, so every script-visible float-to-int conversion goes through here.
 pub(crate) fn trunc_f64_to_i64(f: f64) -> i64 {
     const TWO63: f64 = 9_223_372_036_854_775_808.0;
     if f.is_finite() && f < TWO63 && f >= -TWO63 {
@@ -798,17 +795,17 @@ fn array_index_bounds_error(
     let detail = if negative && dim == 0 {
         format!(
             "{who} index [{k}] is negative: {idx} (dims {dims:?}); official 0x4284b9's unsigned comparison underflows and lets it pass when a dim is 0,\
-             随后越界读;内核对空数组拒绝越界访问(DIV-RT-002)"
+             then reads out of bounds; the kernel rejects out-of-bounds access to empty arrays (DIV-RT-002)"
         )
     } else if negative {
         format!(
             "{who} index [{k}] is negative: {idx} (dims {dims:?}); official reports 0x1a202 as an unsigned out-of-bounds\
-             (0.495 0x4284b9 cmp/ja;手册「負の値を指定」),本次访问忽略(DIV-RT-002)"
+             (0.495 0x4284b9 cmp/ja; manual says negative value specified), ignoring this access (DIV-RT-002)"
         )
     } else {
         format!(
             "{who} index [{k}]={idx} out of bounds (dimension {k} length {dim}, all dims {dims:?});\
-             官方报 0x1a202 并走脚本错误路径,本次访问忽略(DIV-RT-002)"
+             official reports 0x1a202 and takes the script error path; ignoring this access (DIV-RT-002)"
         )
     };
     diag::recoverable(code::rt::VAR_SHAPE, Boundary::Script, detail)
@@ -892,8 +889,6 @@ pub struct VariableStore {
 
 const DENSE_CAP: usize = u16::MAX as usize + 1;
 
-/// LET compound operators as the 0.474 int op table `0x7e09f8` applies them (`0x41f7c0`..`0x41fa84`).
-/// `x /= 0` and `x %= 0` leave `cur` untouched; expression `a / 0` is a different rule (0).
 #[inline]
 fn int_compound_op(op: u8, cur: i64, rhs: i64) -> Option<i64> {
     Some(match op {
@@ -1884,7 +1879,7 @@ impl VariableStore {
                 code::rt::VAR_UNDECLARED,
                 Boundary::Script,
                 format!(
-                    "读取未声明变量 {}(引擎错误「変数を初期化しないで使用しようとしました。」;                     声明来自工程 ysv/声明命令)",
+                    "read of undeclared variable {} (engine error: attempted to use a variable without initialization; declaration comes from project ysv/declare command)",
                     r.display()
                 ),
             )

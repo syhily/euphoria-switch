@@ -231,10 +231,6 @@ pub enum FrozenSurface {
     Asset(FrozenAsset),
 }
 
-/// RECTPAINT family (0x42ba64): both edges are clamped into `0..limit-1` before the inclusive
-/// loop, so a region that lies entirely before the buffer still paints the first row/column and
-/// one that lies beyond it paints the last; a reversed region (`end < start` after clamping) paints
-/// nothing. RE-EUPHORIA.md §7.7 vectors (cgact_pixels.tsv `rectpaint2_*`).
 fn paint_axis(start: i64, end: i64, limit: u32) -> (u32, u32) {
     if limit == 0 {
         return (0, 0);
@@ -252,7 +248,6 @@ pub(crate) fn clip_axis(start: i64, end: i64, limit: u32) -> (u32, u32) {
 }
 
 impl FrozenSurface {
-    /// Upper bound on unmaterialized input depth; metadata queries never execute the operation.
     pub fn pending_depth(&self) -> u8 {
         match self {
             Self::Asset(FrozenAsset {
@@ -387,8 +382,6 @@ impl FrozenSurface {
         self.scaled_asset(rgba, size)
     }
 
-    /// `SIZE2` with the `FX/FY/FX2/FY2` region form: the region is in hundredths of a pixel
-    /// and keeps its fractional start (RE-EUPHORIA.md §7.8a).
     pub(crate) fn scaled_hundredths(
         self,
         size: SizeU32,

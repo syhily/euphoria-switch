@@ -250,7 +250,7 @@ impl Codec {
             Codec::Big5 => BIG5_TABLE.step(bytes, i),
             Codec::Cp949 => CP949_TABLE.step(bytes, i),
             Codec::Cp1252 => CP1252_TABLE.step(bytes, i),
-            Codec::Utf8 => unreachable!("UTF-8 已在上面单独处理"),
+            Codec::Utf8 => unreachable!("UTF-8 is handled separately above"),
         }?;
         Some((char::from_u32(u32::from(unit))?, width))
     }
@@ -346,7 +346,7 @@ impl Codec {
                 Codec::Big5 => BIG5_TABLE.step(bytes, i),
                 Codec::Cp949 => CP949_TABLE.step(bytes, i),
                 Codec::Cp1252 => CP1252_TABLE.step(bytes, i),
-                Codec::Utf8 => unreachable!("UTF-8 已在函数开头处理"),
+                Codec::Utf8 => unreachable!("UTF-8 is handled at the start of the function"),
             };
             match step {
                 Some((unit, width)) => {

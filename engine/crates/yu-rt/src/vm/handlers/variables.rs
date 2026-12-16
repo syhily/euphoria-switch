@@ -533,10 +533,10 @@ impl Vm {
                 if let Some(name) = inert_stub {
                     let detail = if name == "VARINFO.NO2" {
                         "VARINFO: NO2 is STRFIRST's end-index subordinate; when it appears alone\
-                         没有查询项,按无操作对齐(v555 REA 0x455200)"
+                         no query entry; aligned to no-op (v555 REA 0x455200)"
                     } else {
                         "VARINFO: the official 0.495 handler does not read that slot (0x456050..0x456ae4 for \
-                         0x68416f/0x684170 零引用),按无操作对齐(no-manual;REA)"
+                         0x68416f/0x684170 have zero references), aligned to no-op (no-manual; REA)"
                     };
                     self.report_aligned_stub(name, detail);
                     return Ok(StepOutcome::Continue);
@@ -619,7 +619,7 @@ impl Vm {
                         code::rt::VAR_TYPE,
                         Boundary::Script,
                         "VARINFO STRTYPE: the string is empty (the official handler errors when the first byte is 0 \
-                             0x18c4a 并返回 -1;REA 0x45674e)",
+                             0x18c4a and returns -1; REA 0x45674e)",
                     )
                     .into());
                 };
@@ -652,8 +652,8 @@ impl Vm {
                     self.report_aligned_stub(
                         "VARINFO.SJISCODE",
                         "the 0.495 handler does not read the SJISCODE slot (0x456050..0x456ae4 for \
-                         0x68416f/0x684170 零引用),按无操作对齐;v555(ysc 555)\
-                         才计算首字符码",
+                         0x68416f/0x684170 have zero references), aligned to no-op; v555 (ysc 555)\
+                         computes the first-character code",
                     );
                     return Ok(StepOutcome::Continue);
                 }
@@ -1100,7 +1100,7 @@ impl Vm {
                 Boundary::Script,
                 format!(
                     "{name}: the string RHS is parsed as decimal and written to the int (official v555 string->int \
-                     分支未取证,DIV-RT-077)"
+                     branch not evidenced; DIV-RT-077)"
                 ),
             ));
         }

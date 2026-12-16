@@ -1,11 +1,3 @@
-// 引擎 effect Pass0(psD,交叉淡化,`_DXMODE≠0`)。
-//
-// preshader: c2.x = 1 - YS_FadeVal
-// oC0 = tex1*(1-FadeVal) + tex2*FadeVal;oC0.a *= YS_AlphaVal
-//
-// 只在有配对层且 `TA<1` 的 HLSL 分支使用;固定管线门控(TA<1 = 单纹理)
-// 不产生本 op。u8 量化与软后端一致。
-
 struct VsIn {
     @location(0) position: vec2<f32>,
     @location(1) uv: vec2<f32>,

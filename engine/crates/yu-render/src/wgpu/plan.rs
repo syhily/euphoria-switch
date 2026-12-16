@@ -1667,8 +1667,6 @@ fn apply_image_pixels(
     let region = if uses_region {
         match (image.x, image.y, image.x2, image.y2) {
             (Some(x), Some(y), Some(x2), Some(y2)) => {
-                // FX/FY/FX2/FY2 arrive in hundredths of a pixel; the soft path rounds the region to
-                // whole pixels before scaling, and the engine's own mapping lands on those pixels.
                 if image.region_from_fixed {
                     Some((x.round(), y.round(), x2.round(), y2.round()))
                 } else {
@@ -1698,8 +1696,6 @@ fn apply_image_pixels(
             return Ok(());
         }
         if image.region_from_fixed {
-            // FX/FY/FX2/FY2 are hundredths of a pixel; sampling cannot express the fractional
-            // start, so materialise the exact CPU kernel (§7.8a) and upload it.
             let hundredths = |value: f64| (value * 100.0).round() as i64;
             let asset = source_asset_key(frame, &image.source)
                 .and_then(|key| textures.resolve_shared(key).ok());
@@ -2490,7 +2486,7 @@ fn apply_image_pixels(
             target: Some(PlannedTarget::Commands),
             ..PlannedPass::default()
         };
-        // The engine fills the new canvas with DAT_00596738 = 0x00808080 before copying (§7.7b).
+
         pass.clear_colors
             .push((out.id, [128.0 / 255.0, 128.0 / 255.0, 128.0 / 255.0, 0.0]));
         writes.passes.push(pass);

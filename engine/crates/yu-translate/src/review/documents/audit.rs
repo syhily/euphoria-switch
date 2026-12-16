@@ -33,10 +33,10 @@ fn rows<'a>(raw: &'a str, section: &str, header: &[&str]) -> Result<Vec<(usize, 
             line.ends_with('|')
                 && cells.len() == header.len()
                 && cells.iter().all(|s| !s.is_empty()),
-            "{section}:L{n} 列数或内容无效"
+            "{section}:L{n} invalid column count or content"
         );
         if !found {
-            ensure!(cells == header, "{section}:L{n} 表头错误");
+            ensure!(cells == header, "{section}:L{n} bad table header");
             found = true;
         } else {
             out.push((n, cells));
@@ -66,7 +66,7 @@ impl Index {
             for (line, c) in rows(raw, section, header)? {
                 ensure!(
                     missing.remove(c[0]),
-                    "checks.md:{line} 未知或重复 ID {}",
+                    "checks.md:{line} unknown or duplicate ID {}",
                     c[0]
                 );
                 let id = format!("{prefix}:{}", c[0]);
@@ -83,7 +83,7 @@ impl Index {
             }
             ensure!(
                 missing.is_empty(),
-                "checks.md 缺少 {section} ID：{missing:?}"
+                "checks.md missing {section} IDs: {missing:?}"
             );
         }
         Ok(())
@@ -105,24 +105,27 @@ impl Index {
                 c[0].bytes()
                     .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
                     && !self.docs.contains_key(&id),
-                "decisions.md:L{n} 无效或重复判例 ID {id}"
+                "decisions.md:L{n} invalid or duplicate decision ID {id}"
             );
             let mut targets = self.docs.iter().filter(|(k, d)| {
                 k.starts_with("decisions.md:") && !k.contains(":L") && d["title"] == c[2]
             });
             let mut target = targets
                 .next()
-                .with_context(|| format!("decisions.md:L{n} 未找到小节 {}", c[2]))?
+                .with_context(|| format!("decisions.md:L{n} section not found {}", c[2]))?
                 .1
                 .clone();
-            ensure!(targets.next().is_none(), "decisions.md:L{n} 小节重名");
+            ensure!(
+                targets.next().is_none(),
+                "decisions.md:L{n} duplicate section name"
+            );
             target["id"] = json!(id);
             let triggers: Vec<_> = c[1].split('、').map(str::trim).map(str::to_owned).collect();
             ensure!(
                 triggers
                     .iter()
                     .all(|s| !s.is_empty() && words.insert(s.clone())),
-                "decisions.md:L{n} 空或重复触发词"
+                "decisions.md:L{n} empty or duplicate trigger"
             );
             self.signals.triggers.insert(id.clone(), triggers);
             self.docs.insert(id, target);
@@ -140,20 +143,20 @@ impl Index {
                     && self.catalog.known(c[1])
                     && forms.len() > 1
                     && forms.iter().all(|s| !s.is_empty()),
-                "{id} 称呼、人物或对读译法未登记"
+                "{id} address, character, or parallel-reading translation is unregistered"
             );
             ensure!(
                 self.signals
                     .addresses
                     .insert((c[0].into(), c[1].into()), id.clone())
                     .is_none(),
-                "{id} 重复称呼"
+                "{id} duplicate address"
             );
             self.docs.insert(id.clone(),json!({"id":id,"line":n,"path":source_path("voices.md"),"title":format!("{}称呼{}",c[0],c[2]),"excerpt":c.join(" · "),"recipient":c[2],"forms":forms}));
         }
         ensure!(
             !required || (!self.signals.triggers.is_empty() && !self.signals.addresses.is_empty()),
-            "缺少日文判例索引或称呼对读表"
+            "missing Japanese decision index or address parallel table"
         );
         Ok(())
     }
@@ -278,7 +281,7 @@ impl Index {
                 ensure!(
                     lines.get(k.as_str()).is_some_and(Option::is_some)
                         && lines.get(k.as_str()) == lines.get(src.as_str()),
-                    "跨条落点不在同一行：{src} → {k}"
+                    "cross-entry target is not on the same line: {src} → {k}"
                 );
             }
         }
@@ -302,7 +305,7 @@ impl Index {
                             .as_str()
                             .unwrap_or_default(),
                     )
-                    .with_context(|| format!("{src} 跨条译出失效"))?;
+                    .with_context(|| format!("{src} cross-entry translation target is invalid"))?;
             }
         }
         Ok(())
@@ -317,14 +320,18 @@ impl Index {
         let lines: BTreeSet<_> = rows.iter().map(key).collect();
         for q in &self.quotations {
             for k in &q.endpoints {
-                ensure!(lines.contains(k.as_str()), "{} 正例坐标失效 {k}", q.doc);
+                ensure!(
+                    lines.contains(k.as_str()),
+                    "{} positive example coordinate invalid {k}",
+                    q.doc
+                );
             }
         }
         for (id, triggers) in &self.signals.triggers {
             for word in triggers {
                 ensure!(
                     jp.values().any(|j| j.contains(word)),
-                    "{id} 未命中日文触发词 {word}"
+                    "{id} did not match Japanese trigger word {word}"
                 );
             }
         }
@@ -341,7 +348,7 @@ impl Index {
                     ensure!(
                         sites.contains(&site)
                             || lines.contains(format!("word:s{}:pc{}", site.0, site.1).as_str()),
-                        "{path}:L{} 坐标失效 {}",
+                        "{path}:L{} invalid coordinate {}",
                         i + 1,
                         &cap[0]
                     );
@@ -349,7 +356,7 @@ impl Index {
             }
         }
         println!(
-            "机械契约 {}，日文判例 {}，称呼对读 {}，正例 {}，反例 {}，跨条落点 {}，选项组 {}",
+            "mechanical contracts {}, Japanese decisions {}, address parallel {}, positive examples {}, counterexamples {}, cross-entry targets {}, option groups {}",
             self.contract.specs().count(),
             self.signals.triggers.len(),
             self.signals.addresses.len(),

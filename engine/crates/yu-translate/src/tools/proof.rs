@@ -95,7 +95,7 @@ pub(super) fn scan(sid: u32, v: &Versions, catalog: &crate::terms::Catalog) {
         }
     }
     println!(
-        "## s{sid}: {} keys, HU未译={untranslated}, 疑似={}",
+        "## s{sid}: {} keys, HU untranslated={untranslated}, suspected={}",
         v.text.len(),
         flags.len()
     );

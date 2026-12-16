@@ -1,33 +1,11 @@
-// `CGACT` 逐层原地滤镜族的 GPU 实现(读一张源纹理,写同尺寸新表面)。
-//
-// 逐项与 soft `imagefilters.rs` 同式(该文件是像素参考实现):
-//   0 REVERSE   : rgb = 255-rgb,alpha 不变
-//   1 HORIZONTAL: 左右镜像(按像素坐标精确取样)
-//   2 VERTICAL  : 上下镜像
-//   3 MEIDO     : rgb[c] = min(255, rgb[c]*gain[c]/0x80),SET = 0xRRGGBB
-//   4 SAIDO     : 0.474 整数灰度与共享增益；完整 SET 域见下方内核说明
-//   5 AKARUSA   : rgb[c] = min(255, rgb[c]*clamp(SET,0,256)/0x80)
-//   6 MONO      : luma >= SET ? 255 : 0
-//   7 SEPIA     : 经典矩阵(整数,>>8,min 255)
-//   8 MOSAIC    : 块内取左上角像素(SET = 块边长)
-//   9 ROTATION  : 绕中心旋转 SET 度,正值顺时针,越界透明(画布尺寸不变)
-//  10 BLUR-X    : 水平盒式平均(半径 = max(1,SET)),窗口在左右边界**收缩**
-//  11 BLUR-Y    : 垂直盒式平均(同上,窗口在上下边界收缩)
-//
-// 10/11 逐条对齐官方 0.495 `FUN_00431d28`(action 0x02 = BLUR)与
-// `FUN_00434b7c`(action 0x07 = BLUR6):R/G/B 各自整数除法求平均、
-// 除数 = 实际窗口像素数(不是夹取重复边缘)、**alpha 从源图原样拷贝**。
-// 两遍由调用方串联(先 X 再 Y),与官方"水平 → 临时缓冲 → 垂直"同序。
-// luma = (r*77 + g*150 + b*29) >> 8(Rec.601 定点,与 CPU 一致)。
-
 struct Params {
     mode: u32,
     amount: i32,
     set2: i32,
     _pad: u32,
-    // ROTATION 的 (sin, cos, cx, cy);其余模式不用。
+
     m: vec4<f32>,
-    // 需要额外整数参数的模式:旋涡的 maxr、扩散的 (方向, it, 基数, 每行块数)。
+
     n: vec4<u32>,
 };
 
@@ -60,7 +38,6 @@ fn luma(rgb: vec3<u32>) -> u32 {
     return (rgb.x * 77u + rgb.y * 150u + rgb.z * 29u) >> 8u;
 }
 
-// 0.495 `0x5b4780` 的 24×4 置换表(= 原始字节 / 4 的像素序号)。
 const PERM: array<u32, 96> = array<u32, 96>(
     3u, 2u, 1u, 0u, 2u, 3u, 1u, 0u, 3u, 1u, 2u, 0u, 1u, 3u, 2u, 0u,
     2u, 1u, 3u, 0u, 1u, 2u, 3u, 0u, 3u, 2u, 0u, 1u, 2u, 3u, 0u, 1u,
@@ -70,7 +47,6 @@ const PERM: array<u32, 96> = array<u32, 96>(
     2u, 0u, 1u, 3u, 0u, 2u, 1u, 3u, 1u, 0u, 2u, 3u, 0u, 1u, 2u, 3u,
 );
 
-// 官方 `_rand()`(MSVC LCG,种子 1)跳 `steps` 步;`s -> a*s+c` 的二进制幂复合。
 fn lcg_jump(steps: u32) -> u32 {
     var a: u32 = 0x343fdu;
     var c: u32 = 0x269ec3u;
@@ -92,7 +68,6 @@ fn lcg_jump(steps: u32) -> u32 {
     return ra + rc;
 }
 
-// 官方 SEPIA 的「向零截断除以 2^20」(`sar 0x13` + `shr 0xc` 的符号修正)。
 fn trunc20(x: i32) -> i32 {
     let corr = select(0, 0xfffff, x < 0);
     return (x + corr) >> 20;
@@ -121,7 +96,7 @@ fn fs_main(@builtin(position) frag: vec4<f32>) -> @location(0) vec4<f32> {
         let fy = f32(p.y) - u.m.w;
         let sx = u.m.y * fx + u.m.x * fy + u.m.z;
         let sy = -(u.m.x) * fx + u.m.y * fy + u.m.w;
-        // `round` 取整与 CPU `sx.round()` 同义(正负都远离零)。
+
         return pack(load(vec2<i32>(i32(round(sx)), i32(round(sy)))));
     }
 
@@ -144,8 +119,7 @@ fn fs_main(@builtin(position) frag: vec4<f32>) -> @location(0) vec4<f32> {
         let out = vec3<u32>((x + delta) & vec3<i32>(255));
         return pack(vec4<u32>(out, px.w));
     }
-    // SAIDO(4):0.474 `0x42f7b8`；灰度截断为 RGB 和除以三。
-    // 低分支向灰度收敛；高分支所有通道共用最小增益，上溢和下溢都参与收缩，Alpha 原样保留。
+
     if (u.mode == 4u) {
         let sa = u.amount;
         let p0 = vec3<i32>(rgb);
@@ -172,8 +146,7 @@ fn fs_main(@builtin(position) frag: vec4<f32>) -> @location(0) vec4<f32> {
         }
         return pack(vec4<u32>(vec3<u32>(out), px.w));
     }
-    // AKARUSA(5):官方 `FUN_00431b40` 是**加法**亮度偏移 px+(SET-128),
-    // 夹到 [0,255](SET>=0x80 查的 DAT_00689e60 逐项 = clamp(i-128))。
+
     if (u.mode == 5u) {
         let off = vec3<i32>(u.amount - 0x80);
         let out = clamp(vec3<i32>(rgb) + off, vec3<i32>(0), vec3<i32>(255));
@@ -183,8 +156,7 @@ fn fs_main(@builtin(position) frag: vec4<f32>) -> @location(0) vec4<f32> {
         let v = select(0u, 255u, luma(rgb) >= u32(clamp(u.amount, 0, 255)));
         return pack(vec4<u32>(v, v, v, px.w));
     }
-    // SEPIA(7):官方 `FUN_004371cc` —— l10 = 117B+601G+306R、base=l10<<10、
-    // 三通道 trunc((base+C)/2^20) 后夹 [0,255]。
+
     if (u.mode == 7u) {
         let r = i32(rgb.x);
         let g = i32(rgb.y);
@@ -202,7 +174,7 @@ fn fs_main(@builtin(position) frag: vec4<f32>) -> @location(0) vec4<f32> {
         let q = vec2<i32>((p.x / i32(n)) * i32(n), (p.y / i32(n)) * i32(n));
         return pack(load(q));
     }
-    // BLUR-X / BLUR-Y:窗口在边界收缩,除数 = 实际像素数;alpha 保留。
+
     if (u.mode == 10u || u.mode == 11u) {
         let r = max(1, u.amount);
         var acc = vec3<u32>(0u, 0u, 0u);
@@ -233,9 +205,7 @@ fn fs_main(@builtin(position) frag: vec4<f32>) -> @location(0) vec4<f32> {
         let n = max(1u, cnt);
         return pack(vec4<u32>(acc / vec3<u32>(n), px.w));
     }
-    // RASTER 族(16/17/18):`SET`=幅度、`SET2`=相位(度);位移向零截断;
-    // 水平下标夹到 x1-1(官方原样)。`FUN_0042f809` 的 0x15/0x16 内联支
-    // 与 `FUN_00431658`(variant 1/2/3)。
+
     if (u.mode >= 16u && u.mode <= 18u) {
         let amp = f32(u.amount);
         let phase = f32(u.set2);
@@ -251,7 +221,7 @@ fn fs_main(@builtin(position) frag: vec4<f32>) -> @location(0) vec4<f32> {
         let sy = clamp(p.y + shift_y, 0, d.y - 1);
         return pack(load(vec2<i32>(sx, sy)));
     }
-    // WHIRLPOOL(19):`FUN_00437368`;定点 cos/sin 表 + 算术右移 8 位。
+
     if (u.mode == 19u) {
         let cx = d.x / 2;
         let cy = d.y / 2;
@@ -269,7 +239,7 @@ fn fs_main(@builtin(position) frag: vec4<f32>) -> @location(0) vec4<f32> {
         let sy = clamp(ry, 0, d.y - 1);
         return pack(load(vec2<i32>(sx, sy)));
     }
-    // DIFFUSION(20):`FUN_004358d4` 的单遍;`n = (方向, it, 基数, 每行块数)`。
+
     if (u.mode == 20u) {
         let x1 = d.x - 1;
         let y1 = d.y - 1;

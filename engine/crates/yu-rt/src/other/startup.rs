@@ -37,7 +37,7 @@ pub(crate) fn apply_script_statics(vm: &mut Vm, script_id: u32) -> Result<(), Di
                         code::rt::EXPR_MALFORMED,
                         Boundary::Script,
                         format!(
-                            "装载期声明 s{script_id} pc{pc} 的窗口 kind={} 声明长度 {} 但取不到载荷",
+                            "startup declaration s{script_id} pc{pc} window kind={} declared length {} but payload unavailable",
                             rec.kind, rec.length
                         ),
                     ));
@@ -99,7 +99,7 @@ fn declaration_failure(script_id: u32, pc: u32, d: Diag) -> Diag {
             code::rt::EXPR_MALFORMED,
             Boundary::Script,
             format!(
-                "装载期声明 s{script_id} pc{pc} 求值失败(原 {}): {}",
+                "startup declaration s{script_id} pc{pc} evaluation failed (original {}): {}",
                 d.code, d.detail
             ),
         )

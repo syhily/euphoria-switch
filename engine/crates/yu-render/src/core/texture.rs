@@ -512,10 +512,6 @@ impl TextureStore {
             .set_alpha_channel(std::rc::Rc::from(key), present);
     }
 
-    /// Whether the decoded source of `key` carries an alpha channel: the 0.474 PNG decoder
-    /// (`0x4259fe`) sets the layer's transparency flag for colour types 4 and 6 only and forces
-    /// alpha 255 for every other PNG; 32-bit BMPs set it too (`0x425d8e`). Raw inserts and
-    /// generated textures have no source channel and report `false`.
     pub fn has_alpha_channel(&self, key: &[u8]) -> bool {
         self.alpha_channel.contains(key)
     }
@@ -871,8 +867,6 @@ impl TextureStore {
         self.movie_frame_keyed(asset, frame, &key)
     }
 
-    /// `insert_rgba` for a source that carries an alpha channel: the 0.474 loader would set the
-    /// layer's transparency flag for such a file (32-bit BMP, RGBA PNG).
     pub fn insert_rgba_with_alpha_channel(
         &mut self,
         key: &[u8],
@@ -1833,9 +1827,6 @@ fn known_extension_format(key: &[u8]) -> Option<ImageFormat> {
     }
 }
 
-/// Source-level alpha channel of an encoded image, as the 0.474 decoders decide the layer's
-/// transparency flag: PNG colour type 4 (grey + alpha) or 6 (RGBA) at IHDR byte 25, or a BMP
-/// whose `BITMAPINFOHEADER` declares 32 bits per pixel.
 fn source_has_alpha_channel(bytes: &[u8]) -> bool {
     if bytes.len() >= 26 && bytes.starts_with(b"\x89PNG\r\n\x1a\n") && &bytes[12..16] == b"IHDR" {
         return matches!(bytes[25], 4 | 6);

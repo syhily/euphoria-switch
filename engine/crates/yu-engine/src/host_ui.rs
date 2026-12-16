@@ -357,7 +357,7 @@ impl HostAlertQueue {
     pub fn push_runtime_error(&mut self, message: &str) -> u64 {
         let mut alert = HostAlert::new(
             AlertSeverity::Error,
-            "运行错误",
+            "Runtime error",
             if message.is_empty() {
                 "kernel run failed"
             } else {
@@ -373,7 +373,7 @@ impl HostAlertQueue {
     pub fn push_panic(&mut self, message: &str, location: &str, backtrace: &str) -> u64 {
         let mut alert = HostAlert::new(
             AlertSeverity::Fatal,
-            "内核 Panic",
+            "Kernel panic",
             if message.is_empty() {
                 "kernel terminated abnormally"
             } else {
@@ -394,7 +394,7 @@ impl HostAlertQueue {
     pub fn push_boot_error(&mut self, message: &str) -> u64 {
         let mut alert = HostAlert::new(
             AlertSeverity::Error,
-            "启动失败",
+            "Startup failed",
             if message.is_empty() {
                 "the kernel returned no failure reason"
             } else {
@@ -775,7 +775,7 @@ mod tests {
         let dialog = &dialogs[0];
         assert_eq!(dialog.source, HostDialogSource::Host);
         assert_eq!(dialog.id, HOST_DIALOG_ID_BASE);
-        assert_eq!(dialog.caption, "内核 Panic");
+        assert_eq!(dialog.caption, "Kernel panic");
         assert_eq!(dialog.buttons, DialogButtons::Ok);
         assert_eq!(dialog.icon, DialogIcon::Error);
         assert!(!dialog.input);
@@ -804,7 +804,7 @@ mod tests {
         );
         assert_eq!(
             list[0].get("caption").and_then(Value::as_str),
-            Some("内核 Panic")
+            Some("Kernel panic")
         );
 
         assert!(

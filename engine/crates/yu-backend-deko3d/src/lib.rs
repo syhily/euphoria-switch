@@ -1,12 +1,3 @@
-//! wotlk-nx: a wgpu-hal backend on deko3d, the Switch's native GPU API (docs/SWITCH-RENDER.md).
-//!
-//! On `target_os = "horizon"` this module is compiled as `gles` (see `lib.rs`), so wgpu-core and wgpu see the GL
-//! backend and nothing above wgpu-hal changes. The map from WebGPU to deko3d follows nx-mod/dawn-nx's deko3d backend
-//! (branch `switch-deko3d`, `src/dawn/native/deko3d`).
-//!
-//! What works: device, queue, fences, buffers, textures and views, the swapchain, render passes, copies, and
-//! (untested on the console yet) shaders through naga and uam, pipelines, bind groups, samplers and draws.
-//! Queries and acceleration structures are stubs.
 #![cfg(not(test))]
 #![allow(unused_variables)]
 
@@ -68,19 +59,17 @@ unsafe extern "C" {
     fn nwindowGetDefault() -> *mut c_void;
 }
 
-/// Size of the zero-filled block buffer clears copy from.
 const ZEROS_SIZE: u32 = 64 * 1024;
-/// Command memory added to an encoder at a time.
+
 const COMMAND_MEMORY_SIZE: u32 = 256 * 1024;
-/// Shader code memory.
+
 const CODE_MEMORY_SIZE: u32 = 32 << 20;
-/// Descriptor set sizes: one image descriptor per sampled or storage view, one sampler descriptor per sampler.
+
 const MAX_IMAGES: u32 = 8192;
 const MAX_SAMPLERS: u32 = 2048;
-/// The driver's own uniform buffer: the first instance at 0, push constants at 256 (pipeline.rs).
+
 const DRIVER_UBO_SIZE: u32 = 256;
 
-/// Live objects that own memory blocks, for finding what keeps the device alive at exit ([`live_objects`]).
 pub(crate) mod live {
     use core::sync::atomic::AtomicIsize;
     pub static BUFFERS: AtomicIsize = AtomicIsize::new(0);
@@ -90,8 +79,6 @@ pub(crate) mod live {
     pub static DEVICES: AtomicIsize = AtomicIsize::new(0);
 }
 
-/// What a stretch of frames cost, logged every `stats::FRAMES` presents: whether the CPU or the GPU holds the frame
-/// rate back (time blocked acquiring an image is time the GPU was behind), and what the backend did meanwhile.
 pub(crate) mod stats {
     use core::sync::atomic::AtomicU64;
     use core::sync::atomic::Ordering::Relaxed;
@@ -107,7 +94,6 @@ pub(crate) mod stats {
     static STARTED: AtomicU64 = AtomicU64::new(0);
     pub const FRAMES: u64 = 300;
 
-    /// The system counter, 19.2 MHz.
     pub fn ticks() -> u64 {
         let t: u64;
         unsafe { core::arch::asm!("mrs {}, cntpct_el0", out(reg) t) };
@@ -194,7 +180,6 @@ pub(crate) mod stats {
     }
 }
 
-/// What still owns deko3d memory: buffers, textures, encoders, swapchains, devices.
 pub fn live_objects() -> String {
     use core::sync::atomic::Ordering::Relaxed;
     format!(
@@ -207,7 +192,6 @@ pub fn live_objects() -> String {
     )
 }
 
-/// Counts one live object of a kind while it lives.
 #[derive(Debug)]
 pub(crate) struct Counted(&'static core::sync::atomic::AtomicIsize);
 
@@ -228,7 +212,6 @@ pub(crate) fn align_up(value: u64, alignment: u64) -> u64 {
     (value + alignment - 1) & !(alignment - 1)
 }
 
-/// A memory block of `size` bytes (a multiple of `DK_MEMBLOCK_ALIGNMENT`).
 pub(crate) unsafe fn mem_block(device: DkDevice, size: u32, flags: u32) -> Option<DkMemBlock> {
     let mut maker = unsafe { core::mem::zeroed::<DkMemBlockMaker>() };
     unsafe { dkMemBlockMakerDefaults(&mut maker, device, size) };
@@ -269,8 +252,6 @@ pub fn into_wgpu_instance(instance: Instance) -> wgpu::Instance {
 #[derive(Debug)]
 pub struct Adapter;
 
-/// Shader code memory, filled from the start. Code is never freed.
-// TODO(wotlk-nx): recycle the code of destroyed pipelines.
 #[derive(Debug)]
 struct CodeMemory {
     mem_block: DkMemBlock,
@@ -278,7 +259,6 @@ struct CodeMemory {
 }
 
 impl CodeMemory {
-    /// Loads a one-program DKSH file: the control section stays on the CPU, the code goes to code memory.
     fn load(&mut self, dksh: &[u8]) -> Option<Box<DkShader>> {
         let word = |i: usize| -> Option<u32> {
             Some(u32::from_le_bytes(
@@ -313,7 +293,6 @@ impl CodeMemory {
     }
 }
 
-/// The image and sampler descriptor sets every command buffer binds, with free lists.
 #[derive(Debug)]
 struct Descriptors {
     images: DkMemBlock,
@@ -345,22 +324,19 @@ impl Descriptors {
     }
 }
 
-/// What the device and its queue share: deko3d's device, the one queue, a block of zeros for clears, shader code
-/// memory, the descriptor sets and the driver's uniform buffer.
 #[derive(Debug)]
 pub(crate) struct Shared {
     pub(crate) device: DkDevice,
     queue: DkQueue,
-    /// A deko3d queue is not thread-safe, and wgpu calls acquire, submit and present from whichever thread asks. It
-    /// holds the GPFIFO entries submitted since the GPU was last idle (`Queue::submit`).
+
     queue_lock: Mutex<QueueState>,
     zeros: DkMemBlock,
     code: Mutex<CodeMemory>,
     descriptors: Mutex<Descriptors>,
     ubo: DkMemBlock,
-    /// Small buffers' memory (buffer.rs).
+
     buffers: Mutex<buffer::Pool>,
-    /// The passes' GPU timestamps (`Timing`).
+
     timing: Mutex<Timing>,
     _counted: Counted,
 }
@@ -369,7 +345,6 @@ unsafe impl Send for Shared {}
 unsafe impl Sync for Shared {}
 
 impl Shared {
-    /// The queue for this thread alone; says so once if another thread had it.
     fn lock_queue(&self) -> parking_lot::MutexGuard<'_, QueueState> {
         static TOLD: core::sync::atomic::AtomicBool = core::sync::atomic::AtomicBool::new(false);
         self.queue_lock.try_lock().unwrap_or_else(|| {
@@ -381,9 +356,6 @@ impl Shared {
     }
 }
 
-/// Everything that owns a memory block (the swapchain, encoders, buffers, textures) holds the shared state, so the
-/// device goes last: deko3d refuses to destroy a device with blocks alive, and hbl cannot hand the console back to
-/// the menu while a block stays mapped.
 impl Drop for Shared {
     fn drop(&mut self) {
         unsafe {
@@ -412,7 +384,6 @@ pub struct Queue {
     shared: Arc<Shared>,
 }
 
-/// The window's swapchain, made by `Surface::configure`.
 #[derive(Debug)]
 struct Swapchain {
     dk: DkSwapchain,
@@ -435,22 +406,21 @@ pub struct Surface {
 unsafe impl Send for Surface {}
 unsafe impl Sync for Surface {}
 
-/// A deko3d image. Views point at `image`, which is boxed so it keeps its address when the texture moves.
 #[derive(Debug)]
 pub struct Texture {
     image: Box<DkImage>,
-    /// `None` for swapchain images, whose memory belongs to the swapchain.
+
     mem_block: Option<DkMemBlock>,
     _shared: Option<Arc<Shared>>,
     _counted: Option<Counted>,
     format: wgt::TextureFormat,
     samples: u32,
-    /// Width and height of mip 0.
+
     size: (u32, u32),
     is_3d: bool,
-    /// Array layers (1 for a 3D texture or one without layers).
+
     layers: u32,
-    /// The swapchain slot of an acquired surface texture.
+
     slot: Option<i32>,
 }
 
@@ -466,10 +436,10 @@ unsafe impl Sync for Texture {}
 #[derive(Debug)]
 pub struct TextureView {
     view: DkImageView,
-    /// Index in the image descriptor set, for views that are sampled or stored to.
+
     descriptor: Option<u32>,
     format: wgt::TextureFormat,
-    /// Size of the viewed mip level, for render passes.
+
     size: (u32, u32),
 }
 
@@ -479,7 +449,6 @@ unsafe impl Sync for TextureView {}
 #[derive(Debug)]
 pub struct Resource;
 
-/// One render or compute pass's GPU time: the slots of its start and end timestamps in the timing ring.
 #[derive(Debug)]
 pub(crate) struct PassTime {
     pub(crate) label: String,
@@ -487,9 +456,6 @@ pub(crate) struct PassTime {
     pub(crate) end: u32,
 }
 
-/// The screen, held by whoever must keep frames off it: the system keyboard (a library applet) takes the display, and
-/// a frame queued meanwhile is refused ("failed to enqueue buffer", which deko3d raises as a break). Acquire and
-/// present wait on it, so the render thread stops at a frame boundary while the app holds it.
 static SCREEN: Mutex<()> = parking_lot::const_mutex(());
 
 pub fn screen_shown() -> bool {
@@ -528,20 +494,17 @@ fn pipeline_timing_asked() -> bool {
     env_flag(c"WOTLKNX_GPU_PIPELINES")
 }
 
-/// Report slots: a frame's passes take two each, and they are read a frame or two later.
 const TIMING_SLOTS: u32 = 16384;
-/// deko3d's four-word report: the counter, then the GPU timestamp (dk_variable.cpp, dkCmdBufReportCounter).
+
 const TIMING_REPORT: u32 = 16;
 
-/// Where the passes of each frame went on the GPU: their timestamps in a CPU-readable ring, the submissions not yet
-/// run (each with a fence), and per-label totals that the frame statistics print and reset.
 #[derive(Debug)]
 struct Timing {
     memory: DkMemBlock,
     next: u32,
     pending: Vec<(Box<DkFence>, Vec<PassTime>)>,
     totals: Vec<(String, u64)>,
-    /// The passes' ticks since the overlay last read them.
+
     hud_ticks: u64,
 }
 
@@ -558,7 +521,6 @@ impl Timing {
         }
     }
 
-    /// The next report slot and its GPU address.
     fn slot(&mut self) -> (u32, DkGpuAddr) {
         let slot = self.next;
         self.next = (self.next + 1) % TIMING_SLOTS;
@@ -569,7 +531,6 @@ impl Timing {
     }
 
     fn timestamp(&self, slot: u32) -> u64 {
-        // The second word of the report; the block is CPU-uncached.
         unsafe {
             dkMemBlockGetCpuAddr(self.memory)
                 .cast::<u64>()
@@ -578,7 +539,6 @@ impl Timing {
         }
     }
 
-    /// Adds up the passes of every submission the GPU has finished.
     fn collect(&mut self) {
         let mut i = 0;
         while i < self.pending.len() {
@@ -600,7 +560,7 @@ impl Timing {
                 }
             }
         }
-        // A ring slot is reused after TIMING_SLOTS reports: submissions that old are not read.
+
         if self.pending.len() > 16 {
             self.pending.drain(..self.pending.len() - 16);
         }
@@ -610,7 +570,6 @@ impl Timing {
         core::mem::take(&mut self.hud_ticks)
     }
 
-    /// The costliest passes, in GPU ms a frame, and the sum of all; the totals start again.
     fn summary(&mut self, frames: f64) -> String {
         let ms = |ticks: u64| ticks as f64 * 625.0 / 384.0 / 1e6 / frames;
         let mut totals = core::mem::take(&mut self.totals);
@@ -631,13 +590,10 @@ impl Timing {
     }
 }
 
-/// The GPFIFO entries in the GPU's ring, as far as the CPU knows: added at each submission, acquire and present,
-/// and given back as the fences after them pass. Counting only up until a wait for idle stalled the CPU every few
-/// frames (the ring budget filled with work long done).
 #[derive(Debug, Default)]
 struct QueueState {
     in_flight: u32,
-    /// Added since the last fence.
+
     unfenced: u32,
     fenced: std::collections::VecDeque<(Box<DkFence>, u32)>,
 }
@@ -650,13 +606,11 @@ impl QueueState {
         self.unfenced += entries;
     }
 
-    /// A fence signalled after everything added so far.
     fn fenced(&mut self, fence: Box<DkFence>) {
         self.fenced
             .push_back((fence, core::mem::take(&mut self.unfenced)));
     }
 
-    /// Gives back the entries of every fence the GPU has passed.
     fn reclaim(&mut self) {
         while let Some((fence, entries)) = self.fenced.front_mut() {
             if unsafe { dkFenceWait(&mut **fence, 0) } != DkResult::DkResult_Success {
@@ -667,7 +621,6 @@ impl QueueState {
         }
     }
 
-    /// The GPU is idle: nothing is in its ring.
     fn idle(&mut self) {
         self.in_flight = 0;
         self.unfenced = 0;
@@ -675,12 +628,9 @@ impl QueueState {
     }
 }
 
-/// GPFIFO entries the GPU's ring holds (libnx's GPFIFO_QUEUE_SIZE) less a margin, and what deko3d adds to a flush
-/// besides the lists (its cache invalidation and a processing barrier, gpu_base.cpp).
 const RING_BUDGET: u32 = 1536;
 const FLUSH_ENTRIES: u32 = 4;
 
-/// Fence values, each signalled by a deko3d fence after a submission.
 #[derive(Debug, Default)]
 struct Pending {
     completed: hal::FenceValue,
@@ -696,7 +646,6 @@ unsafe impl Send for Fence {}
 unsafe impl Sync for Fence {}
 
 impl Fence {
-    /// Retires every fence that has signalled, in order, and returns the last value reached.
     fn poll(&self) -> hal::FenceValue {
         let mut state = self.state.lock();
         while let Some((value, fence)) = state.in_flight.first_mut() {
@@ -795,7 +744,7 @@ impl hal::Instance for Instance {
     unsafe fn init(desc: &hal::InstanceDescriptor) -> Result<Self, hal::InstanceError> {
         Ok(Instance)
     }
-    /// The Switch has one window, libnx's default `NWindow`; an Android NDK handle can name another.
+
     unsafe fn create_surface(
         &self,
         _display_handle: raw_window_handle::RawDisplayHandle,
@@ -840,10 +789,6 @@ pub fn adapter_info() -> wgt::AdapterInfo {
     }
 }
 
-// No INDIRECT_FIRST_INSTANCE: the first instance reaches shaders through the driver's uniform buffer, which an
-// indirect draw does not update.
-// TEXTURE_ADAPTER_SPECIFIC_FORMAT_FEATURES: Bevy requires it on the GL backend; texture_format_capabilities reports
-// what each format does. The rest are what Maxwell and this backend do.
 const FEATURES: wgt::Features = wgt::Features::TEXTURE_COMPRESSION_BC
     .union(wgt::Features::DEPTH32FLOAT_STENCIL8)
     .union(wgt::Features::TEXTURE_ADAPTER_SPECIFIC_FORMAT_FEATURES)
@@ -851,14 +796,13 @@ const FEATURES: wgt::Features = wgt::Features::TEXTURE_COMPRESSION_BC
     .union(wgt::Features::RG11B10UFLOAT_RENDERABLE)
     .union(wgt::Features::DEPTH_CLIP_CONTROL);
 
-/// Maxwell's limits as deko3d exposes them, within WebGPU's defaults where those are lower.
 fn capabilities() -> hal::Capabilities {
     let limits = wgt::Limits {
         max_texture_dimension_1d: 16384,
         max_texture_dimension_2d: 16384,
         max_texture_dimension_3d: 2048,
         max_texture_array_layers: 2048,
-        // deko3d: 16 uniform buffers, 32 textures and 16 storage buffers per stage.
+
         max_uniform_buffers_per_shader_stage: 14,
         max_storage_buffers_per_shader_stage: 16,
         max_sampled_textures_per_shader_stage: 32,
@@ -895,7 +839,6 @@ fn capabilities() -> hal::Capabilities {
     }
 }
 
-/// Formats the swapchain can present.
 const SURFACE_FORMATS: [wgt::TextureFormat; 2] = [
     wgt::TextureFormat::Rgba8UnormSrgb,
     wgt::TextureFormat::Rgba8Unorm,
@@ -921,8 +864,6 @@ impl Drop for Surface {
     }
 }
 
-/// Records commands into a one-off list, runs it and waits for the GPU: for the start's few frames and set-up, never
-/// a frame's work.
 unsafe fn run_once(shared: &Shared, record: impl FnOnce(DkCmdBuf)) {
     const SIZE: u32 = DK_MEMBLOCK_ALIGNMENT;
     let Some(memory) = (unsafe {
@@ -1089,7 +1030,7 @@ impl hal::Surface for Surface {
             suboptimal: false,
         })
     }
-    // deko3d cannot hand an acquired image back; the next present of that slot reuses it.
+
     unsafe fn discard_texture(&self, texture: Texture) {}
 }
 
@@ -1116,7 +1057,7 @@ impl hal::Adapter for Adapter {
             core::sync::atomic::Ordering::Relaxed,
         );
         let mut dm = unsafe { core::mem::zeroed::<DkDeviceMaker>() };
-        // Depth [0, 1] and an upper-left origin: WebGPU's conventions.
+
         unsafe { dkDeviceMakerDefaults(&mut dm) };
         dm.cbDebug = Some(debug_callback);
         let device = unsafe { dkDeviceCreate(&dm) };
@@ -1198,8 +1139,7 @@ impl hal::Adapter for Adapter {
         if conv::dk_format(format).is_none() {
             return C::empty();
         }
-        // What WebGPU guarantees for the format, and no more: every format Maxwell renders, stores or filters covers
-        // it, and claiming more makes deko3d refuse the image (dk_image.cpp's format traits).
+
         use wgt::{TextureFormatFeatureFlags as F, TextureUsages as U};
         let g = format.guaranteed_format_features(FEATURES);
         let (u, f) = (g.allowed_usages, g.flags);
@@ -1266,11 +1206,7 @@ impl hal::Queue for Queue {
         let mut q = self.shared.lock_queue();
         let started = stats::ticks();
         q.reclaim();
-        // The GPU's ring holds 2048 GPFIFO entries, libnx's channel as many between kickoffs, and a kickoff that does
-        // not fit times out (LibnxNvidiaError_Timeout, "gpu channel kickoff failed"): before a list could overrun
-        // them, the GPU is let finish what it has (the wait flushes). Otherwise the submission is one flush, below:
-        // each flush is a kernel call, and deko3d flushes L2 and drops the image, shader and descriptor caches at
-        // every one (gpu_base.cpp).
+
         for cb in command_buffers {
             for &(list, entries) in &cb.lists {
                 if q.in_flight + entries + FLUSH_ENTRIES > RING_BUDGET {
@@ -1283,7 +1219,7 @@ impl hal::Queue for Queue {
             }
         }
         q.add(FLUSH_ENTRIES);
-        // The entries so far leave the GPU's ring when this fence passes (QueueState::reclaim).
+
         let mut through = Box::new(unsafe { core::mem::zeroed::<DkFence>() });
         unsafe { dkQueueSignalFence(queue, &mut *through, false) };
         q.fenced(through);
@@ -1318,7 +1254,7 @@ impl hal::Queue for Queue {
                     "deko3d: the GPU faulted in submission {n} ({} command buffers)",
                     command_buffers.len()
                 );
-                // What it ran: each buffer's passes and, with WOTLKNX_GPU_PIPELINES=1, the pipelines inside them.
+
                 for (i, cb) in command_buffers.iter().enumerate() {
                     let labels: Vec<&str> = cb.passes.iter().map(|p| p.label.as_str()).collect();
                     log::error!(
@@ -1380,7 +1316,6 @@ impl hal::Queue for Queue {
     }
 
     unsafe fn get_timestamp_period(&self) -> f32 {
-        // A GPU report's timestamp ticks every 625/384 ns (deko3d's dkTimestampToNs).
         625.0 / 384.0
     }
 }
@@ -1436,7 +1371,7 @@ impl hal::Device for Device {
         let render_usage = wgt::TextureUses::COLOR_TARGET
             | wgt::TextureUses::DEPTH_READ
             | wgt::TextureUses::DEPTH_WRITE;
-        // Render usage only where the texture is drawn to: deko3d refuses it on a format it cannot render.
+
         if desc.usage.intersects(render_usage) {
             maker.flags |= DkImageFlags_UsageRender;
         }
@@ -1447,8 +1382,7 @@ impl hal::Device for Device {
         ) {
             maker.flags |= DkImageFlags_UsageLoadStore;
         }
-        // A multisample resolve (dkCmdBufResolveImage) runs on the 2D engine, which wants the flag on both images; it
-        // takes no depth, compressed or 3D image (dk_image.cpp).
+
         if desc.usage.contains(wgt::TextureUses::COLOR_TARGET)
             && !desc.format.is_depth_stencil_format()
             && !desc.format.is_compressed()
@@ -1456,10 +1390,7 @@ impl hal::Device for Device {
         {
             maker.flags |= DkImageFlags_Usage2DEngine;
         }
-        // A sampled 2D image's tile height is the smallest that covers it. deko3d's own choice is 1.5 times its height,
-        // so an image 6 to 8 rows tall gets tiles two GOBs (16 rows) tall; the copy engine that fills it and the
-        // texture unit that reads it did not agree on such a tile, and every other GOB column read empty: the status
-        // bars (UI-StatusBar.blp, 64x8) drew green, dark, green, dark across their four GOBs.
+
         if !desc.usage.intersects(render_usage)
             && desc.dimension == wgt::TextureDimension::D2
             && desc.sample_count == 1
@@ -1475,9 +1406,7 @@ impl hal::Device for Device {
                 _ => DkTileSize::DkTileSize_SixteenGobs,
             };
         }
-        // Hardware compression only where the GPU renders: a render target's writes go through the compressing raster
-        // path, but a sampled texture is filled by copy-engine transfers, and with the flag on one drew with chunks
-        // missing (status bars, a squeezed texture sampled from its lower mips).
+
         if desc.usage.intersects(render_usage) {
             maker.flags |= DkImageFlags_HwCompression;
         }
@@ -1534,7 +1463,7 @@ impl hal::Device for Device {
         let mip = desc.range.base_mip_level;
         view.mipLevelOffset = mip as u8;
         view.mipLevelCount = desc.range.mip_level_count.unwrap_or(0) as u8;
-        // A layer range only on an array image (deko3d reads one on a single-layer image as an overridden type).
+
         if texture.layers > 1 {
             view.layerOffset = desc.range.base_array_layer as u16;
             view.layerCount = desc.range.array_layer_count.unwrap_or(0) as u16;
@@ -1687,7 +1616,6 @@ impl hal::Device for Device {
         {
             let mut state = fence.state.lock();
             let Some((_, dk)) = state.in_flight.iter_mut().find(|(v, _)| *v >= value) else {
-                // Not submitted yet: nothing to wait on.
                 return Ok(false);
             };
             if unsafe { dkFenceWait(&mut **dk, ns) } != DkResult::DkResult_Success {

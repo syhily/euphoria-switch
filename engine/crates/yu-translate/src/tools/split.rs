@@ -16,10 +16,10 @@ fn sources(p: &Project) -> Result<BTreeMap<PathBuf, Rows>> {
             let sid = u32::try_from(
                 row["script_id"]
                     .as_u64()
-                    .with_context(|| format!("{k}: script_id 缺失"))?,
+                    .with_context(|| format!("{k}: missing script_id"))?,
             )?;
             keys.insert(k.to_owned(), sid);
-            ensure!(row[column].is_string(), "{k}: 缺少 {column}");
+            ensure!(row[column].is_string(), "{k}: missing {column}");
             let item = if suffix.is_empty() {
                 row
             } else {
@@ -32,12 +32,12 @@ fn sources(p: &Project) -> Result<BTreeMap<PathBuf, Rows>> {
         } else {
             ensure!(
                 keys == expected,
-                "{}: key 或 script_id 与 text.jsonl 不一致",
+                "{}: key or script_id does not match text.jsonl",
                 path.display()
             );
         }
     }
-    ensure!(!expected.is_empty(), "合并文件为空");
+    ensure!(!expected.is_empty(), "merged file is empty");
     Ok(result)
 }
 fn existing(p: &Project) -> Result<BTreeSet<PathBuf>> {
@@ -67,7 +67,7 @@ pub(super) fn check(p: &Project) -> Result<(usize, usize)> {
     let ids = p.ids()?;
     ensure!(
         !ids.is_empty() && files.len() == 3 * ids.len(),
-        "缺少场景文件或存在孤立参考文件"
+        "missing scene files or orphan reference files"
     );
     let mut seen = HashSet::new();
     let mut total = 0;
@@ -77,12 +77,15 @@ pub(super) fn check(p: &Project) -> Result<(usize, usize)> {
             let mut keys = BTreeSet::new();
             for row in read(&p.scene(sid, suffix))? {
                 let k = key(&row);
-                ensure!(row[column].is_string(), "{k}: 缺少 {column}");
+                ensure!(row[column].is_string(), "{k}: missing {column}");
                 if suffix.is_empty() {
-                    ensure!(seen.insert(k.to_owned()), "跨场景重复 key {k}");
+                    ensure!(
+                        seen.insert(k.to_owned()),
+                        "duplicate key across scenes: {k}"
+                    );
                     ensure!(
                         row.get("script_id").is_none_or(|id| id == sid),
-                        "{k}: script_id 与场景不一致"
+                        "{k}: script_id does not match scene"
                     );
                 }
                 keys.insert(k.to_owned());
@@ -91,7 +94,10 @@ pub(super) fn check(p: &Project) -> Result<(usize, usize)> {
             if suffix.is_empty() {
                 original = keys;
             } else {
-                ensure!(keys == original, "s{sid}{suffix}: key 与主稿不一致");
+                ensure!(
+                    keys == original,
+                    "s{sid}{suffix}: key does not match manuscript"
+                );
             }
         }
     }
@@ -108,9 +114,11 @@ pub(super) fn run(p: &Project, mut args: Vec<String>) -> Result<i32> {
         .iter()
         .any(|(s, _)| p.input.join(format!("text{s}.jsonl")).exists())
     {
-        ensure!(!apply, "缺少合并源文件");
+        ensure!(!apply, "missing merged source files");
         let (n, count) = check(p)?;
-        println!("校验通过: {n} 个文件, {count} 条条目, 三版本 key 一一对应");
+        println!(
+            "Validation passed: {n} files, {count} entries, three-version keys match one-to-one"
+        );
         return Ok(0);
     }
     let output = sources(p)?;
@@ -126,7 +134,7 @@ pub(super) fn run(p: &Project, mut args: Vec<String>) -> Result<i32> {
         }
     }
     println!(
-        "场景差异: {} 个文件，过期 {} 个",
+        "Scene changes: {} files, stale {}",
         pending.len(),
         stale.len()
     );
@@ -135,7 +143,7 @@ pub(super) fn run(p: &Project, mut args: Vec<String>) -> Result<i32> {
     }
     ensure!(
         stale.is_empty(),
-        "发现过期场景，请先移走：{}",
+        "Stale scenes found; move them away first: {}",
         stale[0].display()
     );
     changes(pending)?;

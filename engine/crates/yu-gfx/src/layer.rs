@@ -731,7 +731,6 @@ impl StageState {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TextureFactorRule {
-    /// `SetRenderState(TEXTUREFACTOR, a << 24)`: only the alpha byte carries the layer alpha.
     LayerAlphaBlack,
 
     Unset,
@@ -860,9 +859,6 @@ impl Transition {
     }
 }
 
-/// YU-RIS 0.474 CPU compositor (`0x421911`) mask transition weight in `0..=255`
-/// derived from the `0x767060` LUT for mask blue channel `mask_b`, progress `t`
-/// (`0..=256`), softness `ta` (`0..=256`), and layer alpha `layer_a` (`0..=256`).
 pub fn mask_transition_alpha(mask_b: u8, t: i16, ta: i16, layer_a: i16) -> u8 {
     let t = i32::from(t.clamp(0, 256));
     let la = i32::from(layer_a.clamp(0, 256));

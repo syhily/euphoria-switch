@@ -47,7 +47,7 @@ impl Bindings {
         for (_, group) in groups {
             ensure!(
                 group.iter().any(|k| k.starts_with("literal:")),
-                "选项缺少同场原文匹配点 {}",
+                "option missing same-scene source match point {}",
                 group[0]
             );
             result.choices.push(group);
@@ -64,9 +64,9 @@ impl Bindings {
         result.marks = marks.keys().cloned().collect();
         for (site, mark) in profile["mark_sites"].as_object().into_iter().flatten() {
             let expected = marks
-                .get(mark.as_str().context("无效记号")?)
+                .get(mark.as_str().context("invalid mark")?)
                 .and_then(Value::as_str)
-                .context("缺少记号映射")?;
+                .context("missing mark mapping")?;
             result.registered.insert(site.clone(), expected.into());
         }
         let jp = field(literals, "text");
@@ -80,7 +80,7 @@ impl Bindings {
                 continue;
             }
             for (from, to) in marks {
-                let to = to.as_str().context("无效记号映射")?;
+                let to = to.as_str().context("invalid mark mapping")?;
                 result
                     .prefixes
                     .insert(format!("{src}{from}"), format!("{target}{to}"));
@@ -96,9 +96,13 @@ impl Bindings {
                                 .or_default()
                                 .push(site.clone());
                         }
-                        result
-                            .registered
-                            .insert(site, row[col].as_str().context("缺少名签译文")?.into());
+                        result.registered.insert(
+                            site,
+                            row[col]
+                                .as_str()
+                                .context("missing name-tag translation")?
+                                .into(),
+                        );
                     }
                 }
             }

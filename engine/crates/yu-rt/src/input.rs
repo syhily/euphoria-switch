@@ -363,7 +363,11 @@ impl Counter {
 
     fn write(&mut self, value: i64) {
         self.value = if self.down {
-            if value > 0 { value } else { 0 }
+            if value > 0 {
+                value
+            } else {
+                0
+            }
         } else if value >= 0 {
             0
         } else {

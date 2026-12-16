@@ -127,9 +127,6 @@ pub fn blend_pixel_shader(
     }
 }
 
-/// One colour channel of [`blend_pixel_shader`]: the masked compositor jobs weight each channel
-/// with its own mask byte (opaque job `0x66`, softness 1..255), so the transition path blends per
-/// channel instead of per pixel.
 #[inline]
 pub fn blend_channel_shader(dst: u8, src: u8, coverage: u8, mode: BlendMode) -> u8 {
     match mode.engine_effective() {
@@ -189,7 +186,6 @@ pub(crate) struct Composite {
     inputs: smallvec::SmallVec<[Input; 4]>,
 }
 
-/// How one input's pixels are read during [`Composite::execute`].
 enum Source<'a> {
     Rows(&'a Rc<Texture>),
     Uniform([u8; 4]),
@@ -206,8 +202,6 @@ impl Composite {
         }
     }
 
-    /// `pixel_alpha` is the layer's `img+0x7e` flag as the compositor reads it: the loader's
-    /// transparency flag (or `RECTPAINT`'s) for image layers, clear for child groups.
     pub(crate) fn push(
         &mut self,
         surface: FrozenSurface,
@@ -269,9 +263,7 @@ impl Composite {
             width: (right - left) as u32,
             height: (bottom - top) as u32,
         };
-        // A full-layer opaque fill at full alpha is an exact copy through every Normal kernel
-        // (`A >= 256` returns the source on the scalar and the MMX path alike); a per-pixel
-        // layer is not: its scalar kernels leave the destination alpha untouched.
+
         if transition.is_none()
             && size == self.size
             && mode == BlendMode::Normal
@@ -434,9 +426,7 @@ impl Composite {
                     (sum >> 32).min(255) as u8
                 })
             };
-            // How the input's pixels are read: contiguous rows of a whole asset, a constant
-            // pixel, a canvas fill (its covered pixels at the origin, padding elsewhere) or
-            // the sampler.
+
             let unscaled = transition.is_none() && flip == (false, false) && extent == covered;
             let source = match &surface {
                 FrozenSurface::Asset(asset)
@@ -459,7 +449,7 @@ impl Composite {
                 }
                 _ => Source::Sampled,
             };
-            // An opaque Normal input at full alpha copies its pixels through every kernel.
+
             let copy = mode == BlendMode::Normal && !pixel_alpha && raw_alpha >= 256;
             let (source_rgba, source_padding, source_covered) = match &source {
                 Source::Canvas(fill) => (fill.rgba, fill.padding, fill.covered),
@@ -483,18 +473,12 @@ impl Composite {
                         let mx = i64::from(x + column as u32) - origin.0;
                         let my = i64::from(y + row) - origin.1;
                         let mask = transition.mask.pixel(mx, my).unwrap_or([0; 4]);
-                        // Job `0x66` (`0x402f40`) reads every mask channel byte for an
-                        // opaque layer; the alpha jobs (`0x68`, `0x4148f8`) and the
-                        // threshold / uniform paths read byte 0 (blue) for all channels
-                        // (`p0_transition_mask_vectors.json` `t128_ta64_a128` vs `_a256`).
+
                         let per_channel =
                             transition.layer_a >= 256 && transition.ta > 0 && transition.ta < 256;
-                        // Neither masked job writes alpha (`render_compositor_vectors`
-                        // `r2_mask_kernel_notes` `opaque_dst_alpha_200`): dst alpha is kept.
+
                         let mut result = [px[0], px[1], px[2], px[3]];
                         for c in 0..3 {
-                            // Port pixels are (R, G, B, A): channel c reads its own mask
-                            // byte, and the blue-only read is byte 2 (the engine's byte 0).
                             let mask_byte = if per_channel { c } else { 2 };
                             let eff = crate::layer::mask_transition_alpha(
                                 mask[mask_byte],
@@ -509,9 +493,7 @@ impl Composite {
                     }
                     continue;
                 }
-                // One 0.474 kernel call per row (RE-EUPHORIA.md §8.2.3): the row's byte offset
-                // in the 8-byte aligned buffer picks the scalar head, and the game build's
-                // per-pixel Normal kernel at `A >= 256` threads `mm3` across the job's rows.
+
                 let canvas_pixel = |column: usize| {
                     if row < source_covered.height && (column as u32) < source_covered.width {
                         source_rgba
@@ -579,7 +561,6 @@ impl Composite {
     }
 }
 
-/// Byte offset of the row `row` of an input read from a whole asset.
 #[allow(clippy::too_many_arguments)]
 fn row_slice_start(
     pixels: &Texture,

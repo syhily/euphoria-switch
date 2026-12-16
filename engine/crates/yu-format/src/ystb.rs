@@ -66,8 +66,8 @@ impl Segments {
                 .at_data(origin, 4)
                 .with_detail(format!(
                     "YSTB V2 (version {version}) layout differs from V5; detected via ysc command names \
-                     RETURNCODE 需要命令表,请用 `Segments::decrypt_with_table`\
-                     (见 divergences/DIV-007)"
+                     RETURNCODE needs the command table; use `Segments::decrypt_with_table`\
+                     (see divergences/DIV-007)"
                 )));
         }
         Self::decrypt_v5(data, key, origin)
@@ -187,7 +187,7 @@ impl Segments {
                                         .at_data(origin, at as u64)
                                         .with_detail(format!(
                                     "V2 control-flow target {target:#x} is not an instruction start\
-                                         (指令 {pc} 的窗口 {slot})"
+                                         (instruction {pc} window {slot})"
                                 ))
                                 })?;
 
@@ -462,7 +462,7 @@ fn walk_v2(
                         origin,
                         format!(
                             "V2 window (instruction offset {head}, slot {slot}) offset {offset} + size {size} \
-                             超出 expr 段 {expr_size} 字节"
+                             exceeds expr section {expr_size} bytes"
                         ),
                     ));
                 }

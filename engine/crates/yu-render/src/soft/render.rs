@@ -576,8 +576,6 @@ fn apply_image_op(
             rgba: source.rgba,
         };
         let scaled = Rc::new(if image.region_from_fixed {
-            // FX/FY/FX2/FY2 are hundredths of a pixel: keep the fractional start instead of the
-            // whole-pixel region the other forms use.
             let hundredths = |value: f64| (value * 100.0).round() as i64;
             crate::core::scale_region_hundredths(
                 &source,
@@ -687,7 +685,7 @@ fn apply_image_op(
         )?;
         let to = layer_surface(textures, snapshots, frame, to_id, st, None)?;
         let blend = image.set.as_ref().and_then(|v| v.as_int()).unwrap_or(0);
-        // The kernel spans the output layer's rows (CGACT TRANSITION sizes the rect from ID3).
+
         let size = match st.texture_overrides.get(target) {
             Some(texture) => Some((texture.width, texture.height)),
             None => base_texture(
@@ -1896,8 +1894,7 @@ fn draw_layer(
     };
 
     let (scale_x, scale_y) = layer.affine_scale();
-    // The 0.474 loader sets a layer's transparency flag from the decoded file (PNG colour type
-    // 4/6, 32-bit BMP) and CGACT effects update it afterwards; `alpha_aware` tracks the effects.
+
     let pixel_alpha = layer.alpha_aware
         || match &layer.texture {
             TextureRef::Asset(key) => textures.has_alpha_channel(key),
@@ -2221,7 +2218,6 @@ fn layer_predict_drawable(layer: &Layer, offscreens: &BTreeMap<&LayerId, bool>) 
 }
 
 fn group_surface_size(frame: &CompositorFrame, id: &LayerId) -> (u32, u32) {
-    // a set without SX/SY owns no canvas and is never composed (unsized_set_vectors.json)
     frame
         .layers
         .iter()
@@ -2355,14 +2351,11 @@ fn draw_image(
     if layer_a == 0 {
         return;
     }
-    // A masked layer whose transition progress (`T`, img+0x7A) is 0 schedules no job at all
-    // (`0x421911`, render_compositor_vectors `r2_mask_transition_tid_ta` `*_ta0_*`), whatever its
-    // softness, alpha or flag7e; softness 0 is a uniform fade, not a skip.
+
     if transition.as_ref().is_some_and(|mask| mask.t <= 0) {
         return;
     }
-    // Transition (masked) draws keep the shader-stage coverage contract; plain draws go through
-    // the 0.474 kernels with the raw layer alpha and never use this value.
+
     let alpha = if transition.is_some() {
         ((f64::from(layer_a.clamp(0, 256)) * 255.0) / 256.0).round() as u8
     } else {
@@ -2418,12 +2411,9 @@ fn draw_image(
     }
 
     let shader_stage = transition.is_some();
-    // The game build's per-pixel-alpha Normal kernel at A >= 256 keeps its pair state in mm3
-    // across a job's row calls (yu-gfx kernels.rs); the job's first row starts clean.
+
     let mut mm3 = [0; 4];
     for py in clip_y0..clip_y1 {
-        // One 0.474 kernel call per row: the path of each pixel (scalar head/tail or MMX pair)
-        // follows from the row's byte offset in the (8-byte aligned) buffer.
         let mut kernel = RowKernel::new(
             blend,
             layer_a,
@@ -2462,7 +2452,6 @@ fn draw_image(
             let mut mask_pixel = [0u8; 4];
             let alpha = match transition {
                 Some(mask) => {
-                    // dxf and dyf are pixel centres, even for integral destinations.
                     let mask_dxf = if mask.transform.flip_h {
                         dest_width - dxf
                     } else {
@@ -2500,8 +2489,6 @@ fn draw_image(
                         )
                     };
                     if mask.transform.reverse {
-                        // The port reverses the blue byte; the opaque job's per-channel read
-                        // (softness 1..255) uses every colour byte, so reverse those as well.
                         for c in 0..3 {
                             mask_px[c] = 255 - mask_px[c];
                         }
@@ -2519,16 +2506,9 @@ fn draw_image(
                 .pixel(dst_x, dst_y)
                 .expect("clipped destination is inside surface");
             let out = if let Some(mask) = &transition {
-                // Masked jobs (`0x66`/`0x68`, kernels `0x402f40`/`0x4148f8`, render_compositor_vectors
-                // `r2_mask_transition_tid_ta` / `r2_mask_kernel_notes`): the opaque job reads the
-                // mask byte of each colour channel when the softness is 1..255, every other case
-                // reads byte 0 (blue); the alpha channel is never written.
-                // Per channel only for an opaque layer: a layer alpha below 256 takes the
-                // alpha job (`0x68`), which reads byte 0 for every channel
-                // (`p0_transition_mask_vectors.json` `t128_ta64_a128` vs `_a256`).
                 let per_channel =
                     !pixel_alpha && mask.layer_a >= 256 && mask.ta > 0 && mask.ta < 256;
-                // Neither masked job writes alpha (pixels in engine order B, G, R, A).
+
                 let mut out = dst_px;
                 for c in 0..3 {
                     let engine_byte = if per_channel { c } else { 0 };

@@ -57,8 +57,8 @@ impl Vm {
                             Boundary::Script,
                             format!(
                                 "TEXT[ID] did not hit an existing layer {:?};\
-                                 官方 FUN_00414559 报错并返回 -1(保留旧层,\
-                                 后续参数跳过)",
+                                 official FUN_00414559 reports an error and returns -1 (keeps old layer,\
+                                 skips remaining parameters)",
                                 String::from_utf8_lossy(&id)
                             ),
                         ));
@@ -222,7 +222,7 @@ impl Vm {
                     code::rt::TEXT_OUT_LIMIT,
                     Boundary::Script,
                     format!(
-                        "`_` 写入后 _TEXT 达 {} 字节 >= 0x1FFE(官方 0x18e70,返回 -1 让出)",
+                        "after `_` write, _TEXT reached {} bytes >= 0x1FFE (official 0x18e70, returns -1 and yields)",
                         self.text.bytes.len() + bytes.len()
                     ),
                 ));
@@ -233,7 +233,7 @@ impl Vm {
                     code::rt::TEXT_OUT_LIMIT,
                     Boundary::Script,
                     format!(
-                        "`_` 源串 {} 字节 > 0x400(官方 0x18e8e,返回 -1 让出)",
+                        "`_` source string is {} bytes > 0x400 (official 0x18e8e, returns -1 and yields)",
                         bytes.len()
                     ),
                 ));
@@ -257,9 +257,12 @@ impl Vm {
         cmd: &Cmd,
     ) -> Result<StepOutcome, VmError> {
         let Some(w) = cmd.windows.first() else {
-            return Err(
-                diag::fatal(code::rt::CMD_WINDOWS, Boundary::Script, "WORD 缺文本窗口").into(),
-            );
+            return Err(diag::fatal(
+                code::rt::CMD_WINDOWS,
+                Boundary::Script,
+                "WORD missing text window",
+            )
+            .into());
         };
 
         let translated = self
@@ -272,7 +275,7 @@ impl Vm {
                 code::rt::TEXT_OUT_LIMIT,
                 Boundary::Script,
                 format!(
-                    "WORD 写入后 _TEXT 达 {} 字节 > 0x1FFE(官方 0x18e70,返回 -1 让出)",
+                    "after WORD write, _TEXT reached {} bytes > 0x1FFE (official 0x18e70, returns -1 and yields)",
                     self.text.bytes.len() + payload.len()
                 ),
             ));

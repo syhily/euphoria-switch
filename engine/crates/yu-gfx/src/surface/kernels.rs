@@ -1,54 +1,17 @@
-//! Exact integer model of the YU-RIS CPU scene compositor blend kernels (RE-EUPHORIA.md §8.2.3).
-//! The reference is `reverse/scripts/blend_reference.py`; the evidence is
-//! `reverse/evidence/cpu_blend_grid.tsv` (every mode × grey level × layer alpha × pixel alpha ×
-//! flag7e on a 2x2 group) and `cpu_blend_rows.tsv` (7x5 group, 5x4 source at (1,1): odd width and
-//! odd x offset exercise the scalar head/tail pixels and the row-to-row alignment flip), each
-//! recorded on the 0.474 SDK runtime and again on the game build (`*_game.tsv`,
-//! `run_cpu_blend_grid.py --game`). Both are modelled ([`KernelBuild`]); the port ships the game
-//! build, whose runtime differs from the SDK's in three MMX loops (see [`normal_pixel_mmx`] and
-//! [`screen_full_mmx`]).
-//!
-//! The compositor calls one kernel per row of a job: `kernel(dst_row, src_row, A, width * 4)` with
-//! `A` the raw layer alpha (`img + 0x78`, 0..=256) and the kernel chosen from the layer kind
-//! (`img + 0x7e` flag7e: opaque → table `0x787560`, per-pixel alpha → table `0x787600`), slot
-//! `A >> 8`. `A == 0` never schedules a job. Inside the row:
-//!
-//! * Normal kernels (`0x4012a8`, `0x401d8c`, `0x4020d4`) first run scalar pixels until the dst
-//!   pointer is 8-byte aligned; every other MMX kernel starts its pair loop at the row start.
-//! * The pair loop covers 8 bytes per iteration; a 4-byte remainder (`width` odd) is scalar.
-//!   Multiply at `A >= 256` (`0x4026a0`) handles one pixel per iteration, so it never has a
-//!   scalar pixel.
-//! * Scalar kernels compute `d + ((T - d) * eff >> 8)` (arithmetic shift); the MMX loops use
-//!   `pavgb` / `pmulhuw` / `paddusb`, which round differently, so a pixel's result depends on its
-//!   path. Opaque scalar kernels run over all four bytes of a pixel; per-pixel-alpha kernels touch
-//!   B, G, R only.
-//!
-//! Buffers come from the CRT heap (8-byte aligned on win32), so a row's alignment is decided by
-//! `(dst_y * dst_width + dst_x) & 1`; callers pass that byte offset to [`RowKernel::new`].
-
 use crate::BlendMode;
 
-/// Path a pixel takes inside its row call.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum KernelPath {
     Scalar,
     Mmx,
 }
 
-/// The runtime whose kernels [`blend`] models. `Game` is the shipped build (`euphoriaHD.exe`,
-/// 2014 runtime): its per-pixel-alpha Normal kernels and its opaque Screen kernel at `A >= 256`
-/// use a `(x + 1) >> 8` scale (weights summing to 256/257 instead of 255) where the 0.474 SDK's
-/// kernels are darker by up to one level; the SDK's `0x4020d4` additionally leaks the source red
-/// byte into every channel. Every other kernel is instruction-identical in both builds
-/// (`evidence/cpu_blend_grid_game_diff.json`: all differing cells are those two kernels).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum KernelBuild {
     Sdk,
     Game,
 }
 
-/// The mode the 0.474 CPU kernels implement: 0–9 have kernels, everything else (10–18, 98, 100)
-/// falls back to Normal in the port (tables for 10–15 exist in the binary but are not reversed).
 pub const fn cpu_kernel_mode(mode: BlendMode) -> BlendMode {
     match mode {
         BlendMode::Normal
@@ -70,19 +33,16 @@ fn sat(v: i32) -> u8 {
     v.clamp(0, 255) as u8
 }
 
-/// `d + ((t - d) * eff >> 8)` with the engine's `sarl` (floor).
 #[inline]
 fn lerp(d: i32, t: i32, eff: i32) -> i32 {
     d + ((t - d) * eff >> 8)
 }
 
-/// `pmulhuw`: high 16 bits of an unsigned 16 × 16 product.
 #[inline]
 fn hi(a: u32, b: u32) -> u32 {
     (a * b) >> 16
 }
 
-/// The 64K lookup tables built at start-up, indexed `dst + (src << 8)`.
 pub fn table(mode: BlendMode, d: i32, s: i32) -> i32 {
     let product = d * s / 255;
     match mode {
@@ -105,7 +65,6 @@ pub fn table(mode: BlendMode, d: i32, s: i32) -> i32 {
     }
 }
 
-/// Effective per-pixel factor of the per-pixel-alpha kernels (`0x414a7c`, `0x415424`, ...).
 #[inline]
 fn pixel_eff(sa: i32, a: i32) -> i32 {
     if a >= 256 {
@@ -115,9 +74,6 @@ fn pixel_eff(sa: i32, a: i32) -> i32 {
     }
 }
 
-/// Normal on an opaque layer with `A < 256` (`0x4012a8`): scalar `lerp(d, s, A)`; MMX uses the
-/// same form for `A < 128`, `pavgb` (`(d + s + 1) >> 1`) for `A == 128` and the complement factor
-/// `(256 - A) << 8` (`lerp(s, d, 256 - A)`) above.
 #[inline]
 fn normal_opaque(dst: [u8; 4], src: [u8; 4], a: i32, mmx: bool) -> [u8; 4] {
     std::array::from_fn(|c| {
@@ -133,17 +89,6 @@ fn normal_opaque(dst: [u8; 4], src: [u8; 4], a: i32, mmx: bool) -> [u8; 4] {
     })
 }
 
-/// Normal on a per-pixel-alpha layer, MMX loop. `A < 256` (`0x401d8c`) first folds the layer
-/// alpha into `e = (A * sa) >> 8`; the SDK multiplies the shifted source words by `e` and the
-/// destination words by `e ^ 0xff` (weights summing to 255), the game build by `e + 1` and
-/// `(e ^ 0xff) + 1` (summing to 256, like the scalar path's `e + 1`). `A >= 256`: the SDK's
-/// `0x4020d4` multiplies the unshifted source words by `(sa << 8) | src_R` and the destination
-/// words by that factor with the alpha byte inverted, so the source red leaks into each channel;
-/// the game build's `0x4020f8` is a clean per-channel `src * (sa + 1) >> 8 + dst * (256 - sa) >> 8`
-/// whose destination words are zero-extended with `punpcklbw mm3, mm0` over the previous pixel's
-/// products left in `mm3`: `carry` holds that register's low 32 bits on entry (whatever the
-/// previous kernel call left at the first pixel of a call) and receives this pixel's products.
-/// All four channels take part in both builds.
 #[inline]
 fn normal_pixel_mmx(
     dst: [u8; 4],
@@ -184,11 +129,6 @@ fn normal_pixel_mmx(
     })
 }
 
-/// Screen on an opaque layer with `A >= 256`, MMX loop (`0x402840`): `sat(d + max(0, s - P))` with
-/// `P = hi16(word * s)` on the SDK runtime and `P = hi16(word * (s + 1))` on the game build.
-/// `mm0`/`mm2` are never re-zeroed, so from the second pair on the B and R words carry the low
-/// byte of the previous pair's products; `carry` is that product (zero for the first pair) and
-/// receives the new one.
 fn screen_full_mmx(
     dst: [u8; 4],
     src: [u8; 4],
@@ -210,9 +150,6 @@ fn screen_full_mmx(
     out
 }
 
-/// One pixel through the kernels. `layer_a` is the raw layer alpha, `pixel_alpha` the layer's
-/// flag7e, `path` the pixel's path in its row call and `carry` the pair state of its slot (the
-/// Screen pair products, or the game build's `mm3` for per-pixel-alpha Normal at `A >= 256`).
 pub fn blend(
     dst: [u8; 4],
     src: [u8; 4],
@@ -335,8 +272,6 @@ pub fn blend(
                     out[c] = if full {
                         t[c] as u8
                     } else if mode == BlendMode::Difference {
-                        // `0x415acc` scales the delta through a 16-bit table (0x5ce67e): truncation
-                        // toward zero, unlike the `sarl` of every other scalar kernel.
                         sat(d[c] + (t[c] - d[c]) * a / 256)
                     } else {
                         sat(lerp(d[c], t[c], a))
@@ -351,13 +286,6 @@ pub fn blend(
     out
 }
 
-/// State of one row call: walks the pixels in order through the kernel's three stages (scalar
-/// head until the dst pointer is 8-byte aligned — Normal kernels only —, MMX pairs, scalar tail)
-/// and carries the Screen pair products. The game build's per-pixel-alpha Normal kernel at
-/// `A >= 256` keeps its state in `mm3` instead, which the kernel never initialises: a job's row
-/// calls run back to back, so callers thread the state from one row's kernel to the next
-/// ([`RowKernel::with_mm3`] / [`RowKernel::mm3`]); the first row starts from whatever the previous
-/// kernel call left there, which the port takes as zero.
 #[derive(Clone, Debug)]
 pub struct RowKernel {
     mode: BlendMode,
@@ -383,8 +311,6 @@ enum Stage {
 }
 
 impl RowKernel {
-    /// `dst_offset`: byte offset of the row's first pixel from the (8-byte aligned) buffer base;
-    /// `width`: pixels in the row call. Models the game build (see [`KernelBuild`]).
     pub fn new(
         mode: BlendMode,
         layer_a: i16,
@@ -418,16 +344,11 @@ impl RowKernel {
         self
     }
 
-    /// Starts the call with the given `mm3` low 32 bits (the previous row call's
-    /// [`RowKernel::mm3`]); only the game build's per-pixel-alpha Normal kernel at `A >= 256`
-    /// reads it.
     pub fn with_mm3(mut self, mm3: [u32; 4]) -> Self {
         self.mm3 = mm3;
         self
     }
 
-    /// `mm3` low 32 bits after the pixels blended so far: the state the next row call of the
-    /// same job starts from.
     pub fn mm3(&self) -> [u32; 4] {
         self.mm3
     }
@@ -439,7 +360,6 @@ impl RowKernel {
             && self.layer_a >= 256
     }
 
-    /// Path of the next pixel.
     pub fn path(&self) -> KernelPath {
         match self.stage {
             Stage::Head => {
@@ -453,7 +373,6 @@ impl RowKernel {
         }
     }
 
-    /// Advances past the next pixel of the row and returns the path it takes.
     fn step(&mut self) -> KernelPath {
         let path = self.path();
         self.offset += 4;
@@ -480,7 +399,6 @@ impl RowKernel {
         path
     }
 
-    /// Blends the next pixel of the row.
     pub fn blend(&mut self, dst: [u8; 4], src: [u8; 4]) -> [u8; 4] {
         let path = self.step();
         let slot = self.slot;
@@ -501,9 +419,6 @@ impl RowKernel {
         )
     }
 
-    /// Blends a whole row call in place (`dst` and `src` hold the same number of pixels). The
-    /// kernel's decisions are made once per row; every pixel still runs the same arithmetic as
-    /// [`RowKernel::blend`].
     pub fn blend_row(&mut self, dst: &mut [u8], src: &[u8]) {
         if self.layer_a <= 0 {
             return;
@@ -518,8 +433,6 @@ impl RowKernel {
         let a = self.layer_a;
         let full = a >= 256;
         if self.pixel_alpha && full {
-            // The row's shape is known up front: a scalar head until the destination pointer
-            // is 8-byte aligned, MMX pairs, a scalar tail; `mm3` runs through every MMX pixel.
             let pixels = dst.len() / 4;
             let head = usize::from(self.head && self.offset % 8 != 0) & usize::from(pixels > 0);
             let pairs = (pixels - head) & !1;
@@ -573,14 +486,8 @@ impl RowKernel {
     }
 }
 
-/// Normal on a per-pixel-alpha layer at `A >= 256`, MMX loop of the game build (`0x4020f8`):
-/// `sat(src * (sa + 1) >> 8 + dst * (256 - sa) >> 8)` over all four channels, with the
-/// destination words zero-extended over the previous pixel's products in `mm3`.
 #[inline(always)]
 fn normal_pixel_mmx_full(dst: [u8; 4], src: [u8; 4], mm3: &mut [u32; 4]) -> [u8; 4] {
-    // An opaque source pixel is an exact copy (the destination weight `(d << 8 | mm3) * 1 >> 16`
-    // is 0 and leaves `mm3` clear); a transparent one is an exact keep (`mm3` then holds the
-    // B and G bytes).
     match src[3] {
         255 => {
             *mm3 = [0; 4];
@@ -604,7 +511,6 @@ fn normal_pixel_mmx_full(dst: [u8; 4], src: [u8; 4], mm3: &mut [u32; 4]) -> [u8;
     std::array::from_fn(|c| sat((u32::from(src[c]) * (sa + 1) >> 8) as i32 + product[c] as i32))
 }
 
-/// Normal on a per-pixel-alpha layer with `A < 256`, MMX loop (`0x401d8c`, game build).
 #[inline(always)]
 fn normal_pixel_mmx_part(dst: [u8; 4], src: [u8; 4], a: i32) -> [u8; 4] {
     let sa = u32::from(src[3]);
@@ -615,8 +521,6 @@ fn normal_pixel_mmx_part(dst: [u8; 4], src: [u8; 4], a: i32) -> [u8; 4] {
     })
 }
 
-/// Normal on a per-pixel-alpha layer, scalar kernel: `eff = sa + 1` at full alpha, otherwise
-/// `(((sa * A) >> 8) & 0xff) + 1`; B, G, R only.
 #[inline(always)]
 fn normal_pixel_scalar(dst: [u8; 4], src: [u8; 4], full: bool, a: i32) -> [u8; 4] {
     let sa = i32::from(src[3]);
@@ -642,9 +546,6 @@ impl Stage {
     }
 }
 
-/// One pixel with no row context (every caller that cannot know the row layout): the MMX path,
-/// which is what an even-width image at an even x offset takes for every pixel, on the game build
-/// with a clean pair state.
 pub fn blend_pixel_isolated(
     dst: [u8; 4],
     src: [u8; 4],

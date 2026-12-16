@@ -17,8 +17,6 @@ pub fn scale_region(
     )
 }
 
-/// SIZE2 in its `FX/FY/FX2/FY2` form: `region` in hundredths of a pixel, so the fractional
-/// start survives the engine's mapping (RE-EUPHORIA.md §7.8a, vectors `size2_fxy*`).
 pub fn scale_region_hundredths(
     src: &Texture,
     dst_w: u32,

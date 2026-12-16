@@ -62,7 +62,7 @@ pub fn snapshot(root: &Path, revision: &str, dirs: &[&str]) -> Result<BTreeMap<S
         writeln!(
             &mut hashes,
             "{}",
-            info.split_whitespace().last().context("缺少 blob")?
+            info.split_whitespace().last().context("missing blob")?
         )?;
     }
     blobs(root, revision, names, hashes)
@@ -83,7 +83,7 @@ pub(crate) fn export_translation(root: &Path, rev: Option<&str>, dest: &Path) ->
     let mut names = vec![];
     let mut hashes = vec![];
     for record in std::str::from_utf8(&bytes(root, &args)?)?.split_terminator('\0') {
-        let (info, path) = record.split_once('\t').context("无效 Git 条目")?;
+        let (info, path) = record.split_once('\t').context("invalid Git entry")?;
         if path.starts_with("switch/assets/translate/") && path.ends_with(".md") {
             continue;
         }
@@ -92,13 +92,13 @@ pub(crate) fn export_translation(root: &Path, rev: Option<&str>, dest: &Path) ->
             matches!(fields.first(), Some(&"100644" | &"100755"))
                 && fields.len() == 3
                 && path.split('/').all(|p| !matches!(p, "" | ".." | ".")),
-            "仅支持普通文件：{path}"
+            "only regular files are supported: {path}"
         );
-        ensure!(rev.is_some() || fields[2] == "0", "尚未合并：{path}");
+        ensure!(rev.is_some() || fields[2] == "0", "unmerged path: {path}");
         names.push(path.to_owned());
         writeln!(hashes, "{}", fields[if rev.is_some() { 2 } else { 1 }])?;
     }
-    for (path, data) in blobs(root, rev.unwrap_or("暂存区"), names, hashes)? {
+    for (path, data) in blobs(root, rev.unwrap_or("staging area"), names, hashes)? {
         let file = dest.join(path);
         std::fs::create_dir_all(file.parent().unwrap())?;
         std::fs::write(file, data)?;
@@ -120,21 +120,24 @@ fn blobs(
         .args(["cat-file", "--batch"])
         .stdin(input)
         .output()?;
-    ensure!(result.status.success(), "无法读取 Git 快照 {revision}");
+    ensure!(
+        result.status.success(),
+        "cannot read Git snapshot {revision}"
+    );
     let mut data = result.stdout.as_slice();
     let mut files = BTreeMap::new();
     for file in names {
         let end = data
             .iter()
             .position(|&c| c == b'\n')
-            .context("无效的 Git 快照")?;
+            .context("invalid Git snapshot")?;
         let size = std::str::from_utf8(&data[..end])?
             .split_whitespace()
             .last()
-            .context("blob 大小缺失")?
+            .context("missing blob size")?
             .parse::<usize>()?;
         data = &data[end + 1..];
-        ensure!(size < data.len(), "快照截断: {file}");
+        ensure!(size < data.len(), "snapshot truncated: {file}");
         files.insert(file, data[..size].to_vec());
         data = &data[size + 1..];
     }
@@ -149,40 +152,39 @@ pub struct PullRequest {
 }
 
 pub(super) fn pr_info(root: &Path, id: &str) -> Result<Value> {
-    ensure!(!id.starts_with('-'), "无效 PR");
+    ensure!(!id.starts_with('-'), "invalid PR");
     let fields="number,title,url,state,baseRefName,baseRefOid,headRefName,headRefOid,headRepository,headRepositoryOwner,isCrossRepository,maintainerCanModify";
     let o = Command::new("gh")
         .current_dir(root)
         .args(["pr", "view", id, "--json", fields])
         .output()
-        .context("PR 模式需要 gh")?;
+        .context("PR mode requires gh")?;
     ensure!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
     let info: Value = serde_json::from_slice(&o.stdout)?;
-    ensure!(info["state"] == "OPEN", "PR 未开放");
+    ensure!(info["state"] == "OPEN", "PR is not open");
     Ok(info)
 }
 
 pub fn open_pr(opt: &mut Options, id: &str) -> Result<()> {
-    progress::stage(format!("读取 PR {id} 信息"));
+    progress::stage(format!("reading PR {id} info"));
     let info = pr_info(&opt.root, id)?;
-    let number = info["number"].as_u64().context("无效 PR 编号")?;
+    let number = info["number"].as_u64().context("invalid PR number")?;
     if id != number.to_string() {
         ensure!(
             pr_info(&opt.root, &number.to_string())?["url"] == info["url"],
-            "PR 与当前仓库不匹配"
+            "PR does not match the current repository"
         );
     }
     attach_pr(opt, info)
 }
 
-/// Fetch the snapshots a PR needs and select it for review.
 pub(super) fn attach_pr(opt: &mut Options, mut info: Value) -> Result<()> {
     let field = |k: &str| {
         info[k]
             .as_str()
-            .with_context(|| format!("缺少 PR 字段 {k}"))
+            .with_context(|| format!("missing PR field {k}"))
     };
-    let n = info["number"].as_u64().context("无效 PR 编号")?;
+    let n = info["number"].as_u64().context("invalid PR number")?;
     let head = field("headRefOid")?.to_owned();
     let branch = field("headRefName")?.to_owned();
     text(
@@ -198,10 +200,10 @@ pub(super) fn attach_pr(opt: &mut Options, mut info: Value) -> Result<()> {
     ] {
         ensure!(
             oid.len() == 40 && oid.bytes().all(|b| b.is_ascii_hexdigit()),
-            "无效 Git 版本"
+            "invalid Git revision"
         );
         if bytes(&opt.root, &["cat-file", "-e", &format!("{oid}^{{commit}}")]).is_err() {
-            progress::stage(format!("拉取 {reference}"));
+            progress::stage(format!("fetching {reference}"));
             text(
                 &opt.root,
                 &[
@@ -215,14 +217,14 @@ pub(super) fn attach_pr(opt: &mut Options, mut info: Value) -> Result<()> {
                 ],
             )?;
             bytes(&opt.root, &["cat-file", "-e", &format!("{oid}^{{commit}}")])
-                .context("PR 已更新，请重试")?;
+                .context("PR was updated, please retry")?;
         }
     }
     opt.base = text(&opt.root, &["merge-base", field("baseRefOid")?, &head])?;
     let host = field("url")?
         .strip_prefix("https://")
         .and_then(|s| s.split('/').next())
-        .context("无效 PR URL")?;
+        .context("invalid PR URL")?;
     let repo = if let Some(name) = info["headRepository"]["nameWithOwner"].as_str() {
         name.to_owned()
     } else {
@@ -230,10 +232,10 @@ pub(super) fn attach_pr(opt: &mut Options, mut info: Value) -> Result<()> {
             "{}/{}",
             info["headRepositoryOwner"]["login"]
                 .as_str()
-                .context("缺少来源账户")?,
+                .context("missing source account")?,
             info["headRepository"]["name"]
                 .as_str()
-                .context("缺少来源库")?
+                .context("missing source repository")?
         )
     };
     let url = format!("https://{host}/{repo}.git");
@@ -266,7 +268,6 @@ pub(super) fn attach_pr(opt: &mut Options, mut info: Value) -> Result<()> {
     Ok(())
 }
 
-/// The PR as its host reports it now.
 pub(super) fn live_pr(root: &Path, pr: &PullRequest) -> Result<Value> {
     #[cfg(test)]
     if Path::new(&pr.url).is_dir() {
@@ -286,7 +287,6 @@ pub(super) fn live_pr(root: &Path, pr: &PullRequest) -> Result<Value> {
     pr_info(root, pr.info["number"].to_string().as_str())
 }
 
-/// Whether two commits differ in anything an open review reads from Git.
 pub(super) fn touched_review(root: &Path, from: &str, to: &str) -> Result<bool> {
     Ok(!bytes(
         root,
@@ -304,7 +304,6 @@ pub(super) fn touched_review(root: &Path, from: &str, to: &str) -> Result<bool> 
     .is_empty())
 }
 
-// Build the commit from HEAD and selected blobs, never staging the user's working files.
 pub struct Staged {
     tmp: tempfile::TempDir,
     index: PathBuf,
@@ -331,12 +330,13 @@ impl Staged {
         msg: &str,
         files: &BTreeMap<String, Vec<u8>>,
     ) -> Result<String> {
-        ensure!(head(root)? == expected, "HEAD 已变动");
+        ensure!(head(root)? == expected, "HEAD changed");
         self.git(root, &["commit", "-m", msg])?;
         let id = head(root)?;
         let mut args = vec!["restore", "--staged", "--source", &id, "--"];
         args.extend(files.keys().map(String::as_str));
-        text(root, &args).with_context(|| format!("提交 {id} 已创建，暂存区更新失败"))?;
+        text(root, &args)
+            .with_context(|| format!("commit {id} was created, but staging area update failed"))?;
         Ok(id)
     }
     pub(super) fn write(self, root: &Path, parent: &str, msg: &str) -> Result<String> {
@@ -345,7 +345,7 @@ impl Staged {
             .env("GIT_INDEX_FILE", &self.index)
             .arg("write-tree")
             .output()?;
-        ensure!(output.status.success(), "无法生成 PR 提交树");
+        ensure!(output.status.success(), "cannot generate PR commit tree");
         let tree = String::from_utf8(output.stdout)?;
         text(root, &["commit-tree", tree.trim(), "-p", parent, "-m", msg])
     }
@@ -362,7 +362,7 @@ pub fn stage(root: &Path, expected: &str, files: &BTreeMap<String, Vec<u8>>) -> 
         std::fs::write(&blob, data)?;
         let id = text(
             root,
-            &["hash-object", "-w", blob.to_str().context("无效路径")?],
+            &["hash-object", "-w", blob.to_str().context("invalid path")?],
         )?;
         let old = text(root, &["ls-tree", expected, "--", path])?;
         let mode = if old.starts_with("100755") {

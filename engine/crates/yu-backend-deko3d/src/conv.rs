@@ -1,5 +1,3 @@
-//! wgpu formats and dimensions in deko3d's terms (the same table as dawn-nx's UtilsDeko3d).
-
 use super::ffi::{DkImageFormat, DkImageType};
 use wgpu_hal as hal;
 use wgpu_types as wgt;
@@ -75,13 +73,10 @@ pub(crate) fn dk_format(format: wgt::TextureFormat) -> Option<DkImageFormat> {
     })
 }
 
-/// The type an image is laid out as. Cube textures are 2D arrays; their views say cube.
 pub(crate) fn image_type(desc: &hal::TextureDescriptor) -> DkImageType {
     use DkImageType as I;
     let layers = desc.size.depth_or_array_layers;
     match desc.dimension {
-        // 1D textures are 2D images one texel tall: deko3d's copies and render targets take no 1D image
-        // (dk_image.cpp, ImageInfo::fromImageView), and a view cannot change an image's base type.
         wgt::TextureDimension::D1 if layers > 1 => I::DkImageType_2DArray,
         wgt::TextureDimension::D1 => I::DkImageType_2D,
         wgt::TextureDimension::D3 => I::DkImageType_3D,
@@ -98,7 +93,6 @@ pub(crate) fn view_type(dim: wgt::TextureViewDimension, multisample: bool) -> Dk
     use wgt::TextureViewDimension as V;
     use DkImageType as I;
     match dim {
-        // (1D textures are stored as 2D: image_type)
         V::D1 => I::DkImageType_2D,
         V::D2 if multisample => I::DkImageType_2DMS,
         V::D2 => I::DkImageType_2D,

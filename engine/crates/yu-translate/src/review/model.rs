@@ -38,11 +38,11 @@ pub fn parse_rows(bytes: &[u8], path: &str) -> Result<Rows> {
             continue;
         }
         let row: Value =
-            serde_json::from_str(line).with_context(|| format!("{path}:{} 无效 JSON", i + 1))?;
+            serde_json::from_str(line).with_context(|| format!("{path}:{} invalid JSON", i + 1))?;
         let k = row["key"]
             .as_str()
-            .with_context(|| format!("{path}:{} 缺少 key", i + 1))?;
-        ensure!(keys.insert(k.to_owned()), "{path}: 重复 key {k}");
+            .with_context(|| format!("{path}:{} missing key", i + 1))?;
+        ensure!(keys.insert(k.to_owned()), "{path}: duplicate key {k}");
         rows.push(row);
     }
     Ok(rows)
@@ -83,7 +83,10 @@ impl Scene {
         }
     }
     pub fn pair(&self, k: &str) -> Result<(Option<&Value>, Option<&Value>)> {
-        let (a, b) = self.pairs.get(k).with_context(|| format!("未知条目 {k}"))?;
+        let (a, b) = self
+            .pairs
+            .get(k)
+            .with_context(|| format!("unknown entry {k}"))?;
         if let Some(offers) = &self.offers {
             let local = b.map(|i| &self.work[i]);
             return Ok((local, offers.get(k).map(|o| &o.row).or(local)));
@@ -93,11 +96,11 @@ impl Scene {
     pub fn resolve(&self, k: &str, choice: &Choice) -> Result<Option<Value>> {
         let (a, b) = self.pair(k)?;
         if let Some(offers) = &self.offers {
-            ensure!(a.is_some(), "{k} 缺少本地主稿");
+            ensure!(a.is_some(), "{k} missing local manuscript");
             if matches!(choice, Choice::Pick(Base::New)) {
                 ensure!(
                     offers.get(k).is_some_and(|o| !o.blocked),
-                    "{k} 原文或结构变化，须人工处理"
+                    "{k} source or structure changed; manual handling required"
                 );
             }
         }
@@ -111,7 +114,7 @@ impl Scene {
         match choice {
             Choice::Pick(_) => Ok(row.cloned()),
             Choice::Edit { text, .. } => {
-                let mut r = row.or(b).or(a).context("缺少译稿")?.clone();
+                let mut r = row.or(b).or(a).context("missing translation")?.clone();
                 r["translation"] = json!(text);
                 Ok(Some(r))
             }
@@ -121,7 +124,10 @@ impl Scene {
         self.merged_from(if commit { &self.head } else { &self.work }, choices)
     }
     pub fn merged_remote(&self, choices: &BTreeMap<String, Choice>) -> Result<Rows> {
-        let remote = self.remote.as_ref().context("需要 PR 来源快照")?;
+        let remote = self
+            .remote
+            .as_ref()
+            .context("PR source snapshot required")?;
         self.merged_from(remote, choices)
     }
     fn merged_from(&self, src: &Rows, choices: &BTreeMap<String, Choice>) -> Result<Rows> {
@@ -131,7 +137,7 @@ impl Scene {
                 if self.offers.is_some() {
                     let mut target = rows
                         .get(k.as_str())
-                        .context("目标不存在，禁止 PR 添加条目")?
+                        .context("target does not exist; PR cannot add entries")?
                         .clone();
                     target["translation"] = row["translation"].take();
                     row = target;
@@ -157,7 +163,6 @@ impl Scene {
     }
 }
 
-// Same earliest longest contiguous matches as SequenceMatcher(autojunk=False).
 pub fn diff(a: Option<&str>, b: Option<&str>) -> Value {
     let (Some(a), Some(b)) = (a, b) else {
         return Value::Null;

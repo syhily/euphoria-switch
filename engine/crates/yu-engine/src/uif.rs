@@ -311,7 +311,7 @@ fn parse_profile(path: &Path, root: &Path, value: &Value) -> Result<Option<UifPr
             log::warn!(
                 target: "yu-engine::uif",
                 "[uif] text_processor.conversion_codepage={conversion_codepage}; the kernel auto-detects decoding via the current --switch/assets/,\
-                 请确保编码路线与该 code page 一致(如 936 用 --patch gbk)"
+                 ensure the encoding path matches this code page (e.g. use --patch gbk for 936)"
             );
             evidence.push(format!("uif: conversion_codepage={conversion_codepage}"));
         }

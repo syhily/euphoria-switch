@@ -15,15 +15,18 @@ enum Matcher {
 impl Matcher {
     fn compile(pattern: &str) -> Result<Self> {
         if let Some(rest) = pattern.strip_prefix("(?<!") {
-            let (exclude, word) = rest.split_once(')').context("无效前置条件")?;
-            ensure!(exclude.chars().count() == 1, "预期单字符前置条件");
+            let (exclude, word) = rest.split_once(')').context("invalid precondition")?;
+            ensure!(
+                exclude.chars().count() == 1,
+                "expected single-character precondition"
+            );
             return Ok(Self::Regex(Regex::new(&format!(
                 "(?:^|[^{exclude}]){word}"
             ))?));
         }
         for (op, want) in [("(?=", true), ("(?!", false)] {
             if let Some((word, end)) = pattern.split_once(op) {
-                let suffix = end.strip_suffix(')').context("无效后置条件")?;
+                let suffix = end.strip_suffix(')').context("invalid postcondition")?;
                 return Ok(Self::Suffix(
                     word.into(),
                     Regex::new(&format!("^(?:{suffix})"))?,
@@ -54,11 +57,11 @@ fn rules() -> Result<Vec<Rule>> {
         let matcher = match kind.as_str() {
             "re" => Matcher::compile(&pattern)?,
             "sub" | "onomat" => Matcher::Literal,
-            _ => bail!("未知规则类型 {kind}"),
+            _ => bail!("unknown rule kind {kind}"),
         };
         let mut variants = vec![];
         if kind == "onomat" {
-            hint = "拟态词: 按状态/节奏意译, 别译成生硬动词".into();
+            hint = "Onomatopoeia: translate by state/rhythm, not as a stiff verb".into();
             let kata: String = pattern
                 .chars()
                 .map(|c| {
@@ -232,21 +235,19 @@ impl Report {
     fn summary(&self) -> String {
         let [hot, diverge, marker, rule, same] = self.signals;
         let mut out = format!(
-            "# special_scan summary\n\n- 扫描 {} 行(有效候选来源), 其中 {} 行有真人参考\n\
-             - 候选 {} 行: hot={hot}(固定规则冲突或标记+真人分歧0.10~0.30), diverge={diverge}(真人分歧<0.10), \
-             marker={marker}(仅标记), rule={rule}(decisions.md 已定标准, 过目), same={same}(现译≈真人)\n\n## 按类别\n\n",
+            "# special_scan summary\n\n- scanned {} lines (valid candidate sources), {} with human reference\n- candidate {} lines: hot={hot} (fixed-rule conflict or marker+human divergence 0.10~0.30), diverge={diverge} (human divergence<0.10), marker={marker} (marker only), rule={rule} (decisions.md criteria met, review), same={same} (current translation≈human)\n\n## By category\n\n",
             self.jp, self.hu, self.rows.len()
         );
         for (c, (n, _)) in self.cats.ranked() {
             writeln!(out, "- {c}: {n}").unwrap();
         }
-        out.push_str("\n## 按标记(前 30)\n\n```\n");
+        out.push_str("\n## By marker (top 30)\n\n```\n");
         for (pat, (n, _)) in self.patterns.ranked().into_iter().take(30) {
             writeln!(
                 out,
                 "  {pat}\t{n}{}",
                 if *n > 200 {
-                    " <- 建议规则级处理"
+                    " <- suggest rule-level handling"
                 } else {
                     ""
                 }

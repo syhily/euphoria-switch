@@ -104,7 +104,7 @@ fn table(
 ) {
     let columns: Vec<_> = header.split('|').collect();
     let Some(begin) = (first..end).find(|&i| !lines[i].trim().is_empty()) else {
-        errors.push(format!("{file}:{first} 空表"));
+        errors.push(format!("{file}:{first} empty table"));
         return;
     };
     let last = (begin..end)
@@ -112,7 +112,7 @@ fn table(
         .unwrap();
     if !starts.contains(&begin) || last < begin + 2 {
         errors.push(format!(
-            "{file}:{} [TR101] 需要 GitHub 可识别的表头、分隔行和数据行",
+            "{file}:{} [TR101] requires a GitHub-recognizable header, separator row, and data row",
             begin + 1
         ));
     }
@@ -120,7 +120,7 @@ fn table(
         let at = format!("{file}:{}", i + 1);
         let Some(values) = cells(lines[i]) else {
             errors.push(format!(
-                "{at} [TR102] 表格行须以 | 开头和结尾，表内不可断行"
+                "{at} [TR102] table rows must start and end with | and must not wrap inside a cell"
             ));
             continue;
         };
@@ -129,14 +129,14 @@ fn table(
             || lines[i].contains("\\|")
         {
             errors.push(format!(
-                "{at} [TR103] 需要 {} 个非空字段，单元格内用全角竖线 ｜：{header}",
+                "{at} [TR103] requires {} non-empty fields; use full-width ｜ inside cells: {header}",
                 columns.len()
             ));
             continue;
         }
         if i == begin {
             if values != columns {
-                errors.push(format!("{at} [TR104] 预期表头 {header}"));
+                errors.push(format!("{at} [TR104] expected header {header}"));
             }
         } else if i == begin + 1 {
             if !values.iter().all(|s| {
@@ -144,20 +144,22 @@ fn table(
                 let d = d.strip_suffix(':').unwrap_or(d);
                 d.len() >= 3 && d.bytes().all(|b| b == b'-')
             }) {
-                errors.push(format!("{at} [TR105] 无效分隔行"));
+                errors.push(format!("{at} [TR105] invalid separator row"));
             }
         } else {
             if lines[i].trim_matches(['|', '-', ':', ' ']).is_empty()
                 || starts.contains(&i)
                 || values == columns
             {
-                errors.push(format!("{at} [TR106] 表格内出现多余表头或分隔行"));
+                errors.push(format!(
+                    "{at} [TR106] extra header or separator row inside table"
+                ));
             }
             for (col, value) in columns.iter().zip(&values) {
                 if *col == "级别" && !matches!(*value, "固定" | "参考" | "复核" | "禁用")
                 {
                     errors.push(format!(
-                        "{at} [TR107] 未知级别 {value}，应为固定、参考、复核或禁用"
+                        "{at} [TR107] unknown level {value}; expected 固定, 参考, 复核, or 禁用"
                     ));
                 }
                 if matches!(
@@ -174,7 +176,9 @@ fn table(
                         .split(sep)
                         .any(|v| v.trim().is_empty() || v != v.trim() || !unique.insert(v))
                     {
-                        errors.push(format!("{at} [TR108] {col} 有空项、空格或重复项：{value}"));
+                        errors.push(format!(
+                            "{at} [TR108] {col} has empty fields, spaces, or duplicates: {value}"
+                        ));
                     }
                 }
                 if matches!(*col, "场号范围" | "场号" | "场景" | "阶段")
@@ -192,7 +196,7 @@ fn table(
                             .split(['、', '→'])
                             .any(|part| numbers(&part.replace('s', "")).is_empty())
                     {
-                        errors.push(format!("{at} [TR109] 场号范围无效 {value}"));
+                        errors.push(format!("{at} [TR109] invalid scene range {value}"));
                     }
                 }
             }
@@ -213,10 +217,12 @@ fn examples(raw: &str, speakers: &[&str], errors: &mut Vec<String>) {
         let bad = |msg: &str| format!("examples.md:{} [TR120] {msg}", i + 1);
         if let Some(name) = line.strip_prefix("## ") {
             if owner.is_some() && (positive != Some(false) || quotes != 1) {
-                errors.push(bad("每位角色需有正例和一条构造反例"));
+                errors.push(bad(
+                    "each character needs a positive example and one constructed counterexample",
+                ));
             }
             if !name.is_empty() && !speakers.contains(&name) {
-                errors.push(bad("角色未登记"));
+                errors.push(bad("character not registered"));
             }
             owner = Some(name);
             positive = None;
@@ -243,7 +249,9 @@ fn examples(raw: &str, speakers: &[&str], errors: &mut Vec<String>) {
             }
             _ if positive == Some(false) && line.starts_with("> ") => quotes += 1,
             _ if positive == Some(false) && line.starts_with("问题：") => (),
-            _ => errors.push(bad("例句坐标、标题或引用缩进有误")),
+            _ => errors.push(bad(
+                "invalid example coordinates, heading, or quote indentation",
+            )),
         }
     }
     let blocks = raw.split("\n- `word:").skip(1);
@@ -262,13 +270,13 @@ fn examples(raw: &str, speakers: &[&str], errors: &mut Vec<String>) {
             || body.next().is_some()
         {
             errors.push(format!(
-                "examples.md [TR121] word:{} 需缩进引文和理由",
+                "examples.md [TR121] word:{} needs an indented quote and reason",
                 block.lines().next().unwrap_or("")
             ));
         }
     }
     if total == 0 || raw.lines().filter(|l| l.starts_with("  ——")).count() != total {
-        errors.push("examples.md [TR122] 正例和理由数量不匹配".into());
+        errors.push("examples.md [TR122] positive example and reason counts do not match".into());
     }
 }
 
@@ -297,7 +305,9 @@ pub(super) fn validate(sources: &BTreeMap<String, String>) -> Result<()> {
             || lines.iter().filter(|l| l.starts_with("# ")).count() != 1
             || lines.len() < 3
         {
-            errors.push(format!("{file}:1 [TR100] 要求唯一一级标题和正文"));
+            errors.push(format!(
+                "{file}:1 [TR100] requires a unique level-1 heading and body"
+            ));
         }
         let offsets: Vec<_> = std::iter::once(0)
             .chain(raw.match_indices('\n').map(|(i, _)| i + 1))
@@ -326,7 +336,7 @@ pub(super) fn validate(sources: &BTreeMap<String, String>) -> Result<()> {
                                     && slug(l.trim_start_matches('#').trim()) == anchor
                             })
                     }) {
-                        errors.push(format!("{file}:{} [TR130] 失效链接 {dest_url}", i + 1));
+                        errors.push(format!("{file}:{} [TR130] broken link {dest_url}", i + 1));
                     }
                 }
                 _ => (),
@@ -340,42 +350,50 @@ pub(super) fn validate(sources: &BTreeMap<String, String>) -> Result<()> {
                 || line.starts_with("=======")
                 || line.starts_with(">>>>>>>")
             {
-                errors.push(format!("{at} 零宽字符或合并冲突标记"));
+                errors.push(format!(
+                    "{at} zero-width character or merge-conflict marker"
+                ));
             }
             if let Some(id) = line
                 .strip_prefix("<!-- yu:table ")
                 .and_then(|s| s.strip_suffix(" -->"))
             {
                 if active.is_some() || !comments.contains(&i) {
-                    errors.push(format!("{at} [TR110] 声明嵌套或被 Markdown 隐藏"));
+                    errors.push(format!(
+                        "{at} [TR110] declaration nested or hidden by Markdown"
+                    ));
                 }
                 if let Some(header) = expected.remove(id) {
                     active = Some((i + 1, header));
                 } else {
-                    errors.push(format!("{at} [TR111] 未知或重复声明 {id}"));
+                    errors.push(format!(
+                        "{at} [TR111] unknown or duplicate declaration {id}"
+                    ));
                 }
             } else if line == "<!-- yu:end -->" {
                 if let Some((begin, header)) = active.take() {
                     table(&lines, begin, i, header, &starts, file, &mut errors);
                 } else {
-                    errors.push(format!("{at} [TR112] 多余的 yu:end"));
+                    errors.push(format!("{at} [TR112] extra yu:end"));
                 }
                 if !comments.contains(&i) {
-                    errors.push(format!("{at} [TR113] 结束标记前需空行"));
+                    errors.push(format!(
+                        "{at} [TR113] blank line required before end marker"
+                    ));
                 }
             } else if line.trim_start().starts_with("<!-- yu:")
                 || (active.is_none()
                     && marked
                     && (line.trim().starts_with('|') || starts.contains(&i)))
             {
-                errors.push(format!("{at} [TR114] 未声明的表格或无效标记"));
+                errors.push(format!("{at} [TR114] undeclared table or invalid marker"));
             }
         }
         if active.is_some() {
-            errors.push(format!("{file} [TR115] 缺少 yu:end"));
+            errors.push(format!("{file} [TR115] missing yu:end"));
         }
         for id in expected.keys() {
-            errors.push(format!("{file} [TR116] 缺少 yu:table {id}"));
+            errors.push(format!("{file} [TR116] missing yu:table {id}"));
         }
         if name == "examples.md" {
             examples(raw, &speakers, &mut errors);
@@ -383,7 +401,7 @@ pub(super) fn validate(sources: &BTreeMap<String, String>) -> Result<()> {
     }
     ensure!(
         errors.is_empty(),
-        "Markdown 契约错误 {} 项：\n{}",
+        "Markdown contract errors ({}):\n{}",
         errors.len(),
         errors.into_iter().take(30).collect::<Vec<_>>().join("\n")
     );

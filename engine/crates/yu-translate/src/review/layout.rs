@@ -20,8 +20,11 @@ pub fn slots(root: &Path, scenes: impl Iterator<Item = u32>) -> Result<Value> {
             .open(&LookupKey::new(path.as_bytes(), VfsCodec::Cp932).ok()?)
             .ok()
     };
-    let table = yscm::CommandTable::parse(&read("ysbin/ysc.ybn").context("缺少命令表")?, b"ysc")
-        .map_err(|e| anyhow::anyhow!("{e}"))?;
+    let table = yscm::CommandTable::parse(
+        &read("ysbin/ysc.ybn").context("missing command table")?,
+        b"ysc",
+    )
+    .map_err(|e| anyhow::anyhow!("{e}"))?;
     let mut slots = BTreeMap::<String, Vec<usize>>::new();
     for sid in scenes {
         let path = format!("ysbin/yst{sid:05}.ybn");
@@ -78,7 +81,7 @@ pub fn preview(payload: &Value) -> Result<Value> {
             && (size..=128).contains(&leading)
             && (3 * i64::from(size)..=4096).contains(&width)
             && (i64::from(leading) + 3..=4096).contains(&height),
-        "预览尺寸或文本长度超出范围"
+        "preview size or text length out of range"
     );
     let mut state = TextState::with_codec(Codec::Utf8);
     state.font.sx = size;
@@ -104,7 +107,7 @@ pub fn preview(payload: &Value) -> Result<Value> {
     }
     ensure!(
         count == text.chars().count(),
-        "引擎未能排完全文，请检查字符与尺寸"
+        "engine could not lay out full text; check characters and dimensions"
     );
     Ok(json!({"pages":pages,"width":width,"height":height,"size":size}))
 }
@@ -124,7 +127,7 @@ fn split_label(full: &str) -> (&str, &str) {
 fn inspect_breaks(pages: &[Value]) -> std::collections::BTreeSet<&'static str> {
     let mut warnings = std::collections::BTreeSet::new();
     if pages.len() > 1 {
-        warnings.insert("超出单页");
+        warnings.insert("exceeds one page");
     }
     let mut last = None;
     let mut line_length = 0;
@@ -135,13 +138,13 @@ fn inspect_breaks(pages: &[Value]) -> std::collections::BTreeSet<&'static str> {
             if let Some((prev, row)) = last {
                 if pos != row {
                     if "，。！？、；：）】》”’".contains(ch) {
-                        warnings.insert("行首闭标点");
+                        warnings.insert("closing punctuation at line start");
                     }
                     if "（【《“‘".contains(prev) {
-                        warnings.insert("行尾开标点");
+                        warnings.insert("opening punctuation at line end");
                     }
                     if ch == prev && matches!(ch, "…" | "—") {
-                        warnings.insert("省略号或破折号断行");
+                        warnings.insert("line break inside ellipsis or dash");
                     }
                     line_length = 0;
                 }
@@ -155,42 +158,45 @@ fn inspect_breaks(pages: &[Value]) -> std::collections::BTreeSet<&'static str> {
             (page > 0 || y > 0) && "，。！？、；：）】》”’…—".contains(ch)
         })
     {
-        warnings.insert("末行孤立标点");
+        warnings.insert("isolated punctuation on last line");
     }
     warnings
 }
 
 pub(crate) fn audit(root: &Path, request: &Value) -> Result<Value> {
-    let font = request["font"].as_str().context("缺少字体")?;
+    let font = request["font"].as_str().context("missing font")?;
     ensure!(
         matches!(font, "MiSans" | "OPPOSans" | "OPPOSerif"),
-        "未知字体"
+        "unknown font"
     );
     let bytes = std::fs::read(root.join(format!("switch/assets/fonts/{font}.ttf")))
-        .context("找不到游戏字体")?;
-    let face = ttf_parser::Face::parse(&bytes, 0).map_err(|_| anyhow::anyhow!("字体解析失败"))?;
+        .context("game font not found")?;
+    let face =
+        ttf_parser::Face::parse(&bytes, 0).map_err(|_| anyhow::anyhow!("font parse failed"))?;
     let mut coverage = BTreeMap::new();
-    let items = request["items"].as_array().context("缺少排版段落")?;
+    let items = request["items"]
+        .as_array()
+        .context("missing layout paragraph")?;
     let mut issues = vec![];
     let mut settings = json!({"size":request["size"],"width":request["width"],"height":request["height"],"leading":request["leading"]});
     let mut counts = BTreeMap::new();
     for row in items {
-        let k = row["key"].as_str().context("缺少排版坐标")?;
-        let full = row["text"].as_str().context("缺少排版文本")?;
+        let k = row["key"].as_str().context("missing layout coordinates")?;
+        let full = row["text"].as_str().context("missing layout text")?;
         let (label, text) = split_label(full);
         settings["text"] = json!(text);
-        let layout = preview(&settings).with_context(|| format!("{k} 排版失败"))?;
+        let layout = preview(&settings).with_context(|| format!("{k} layout failed"))?;
         let pages = layout["pages"].as_array().unwrap();
         let mut warnings = inspect_breaks(pages);
         if let Some(prior) = counts.insert(k, pages.len()) {
             if prior != pages.len() {
-                warnings.insert("动态称呼改变页数");
+                warnings.insert("dynamic address changes page count");
             }
         }
         if let Some(before) = row["before"].as_str().filter(|b| *b != full) {
             settings["text"] = json!(split_label(before).1);
             if preview(&settings)?["pages"].as_array().unwrap().len() < pages.len() {
-                warnings.insert("改稿增加分页");
+                warnings.insert("edit increases page count");
             }
         }
         let missing: std::collections::BTreeSet<_> = full
@@ -213,7 +219,7 @@ pub(crate) fn audit(root: &Path, request: &Value) -> Result<Value> {
                     .iter()
                     .any(|g| g[2] != 0)
             {
-                warnings.insert("名签超出窗口宽度");
+                warnings.insert("name tag exceeds window width");
                 hard = true;
             }
         }
@@ -221,7 +227,7 @@ pub(crate) fn audit(root: &Path, request: &Value) -> Result<Value> {
             let mut messages: Vec<_> = warnings.into_iter().map(str::to_owned).collect();
             if !missing.is_empty() {
                 messages.push(format!(
-                    "{font} 缺字：{}",
+                    "{font} missing glyph: {}",
                     missing.into_iter().collect::<String>()
                 ));
             }
@@ -247,8 +253,12 @@ mod tests {
         )?;
         assert_eq!(result["checked"], 4);
         let warnings = result["issues"].to_string();
-        for phrase in ["改稿增加分页", "动态称呼改变页数", "破折号断行", "缺字"]
-        {
+        for phrase in [
+            "edit increases page count",
+            "dynamic address changes page count",
+            "line break inside ellipsis or dash",
+            "missing glyph",
+        ] {
             assert!(warnings.contains(phrase), "{warnings}");
         }
         assert_eq!(split_label("？？？／叶：你好"), ("？？？／叶", "你好"));

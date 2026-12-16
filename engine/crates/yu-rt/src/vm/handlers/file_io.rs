@@ -1013,7 +1013,7 @@ impl Vm {
                     code::rt::CMD_SLOT,
                     Boundary::Script,
                     "LOAD[MEM=99999]: official LOAD has no 99999 branch (only SAVE has 0..499 \
-                     打包);拒绝执行,不猜",
+                     packed); refusing to execute instead of guessing",
                 ));
                 return Ok(StepOutcome::Continue);
             }
@@ -1099,7 +1099,7 @@ impl Vm {
                 code::rt::CMD_SLOT,
                 Boundary::Script,
                 "LOAD[MEM=99999]: official LOAD has no 99999 branch (only SAVE has 0..499 \
-                 打包);拒绝执行,不猜",
+                 packed); refusing to execute instead of guessing",
             ));
             return Ok(StepOutcome::Continue);
         }
@@ -1198,7 +1198,7 @@ impl Vm {
                     Boundary::Script,
                     format!(
                         "LOAD element block type/shape mismatch: target {} = {} (indices {indices:?}),\
-                         块 = {}{:?}[{} 个元素](手册 load.html)",
+                         block = {}{:?}[{} elements] (manual load.html)",
                         var.display(),
                         ty.as_str(),
                         snap.ty.as_str(),

@@ -1,13 +1,5 @@
-// 区域重采样，与共享 CPU scale 内核一致。
-// nearest 保留整数步长；bilinear 使用 0.474 的 rx=X2−X 映射，
-// profile=0 为 threaded 两次独立截断，profile=1 为显式 legacy direct。
-// 越界 texel 为透明黑，不做边缘 clamp。
-//
-// 这条路径只服务「需要把采样修饰**物化**成真实像素」的场合:COPY 的源带
-// 区域缩放、TRIM/ROTATE 之后接像素动作、文本合成需要 CPU 基面的回退。
-
 struct Params {
-    // 源区域:闭区间 (x0, y0) + (cw, ch) 个像素。
+
     x0: i32,
     y0: i32,
     cw: i32,

@@ -52,17 +52,19 @@ pub struct YcdTable {
 impl YcdTable {
     pub fn parse(data: &[u8]) -> Result<Self, yu_log::Diag> {
         if data.len() < 0x10 {
-            return Err(
-                diag::fatal(code::table::INCOMPLETE, Boundary::Table, "YSCom.ycd 过短")
-                    .at_table("YSCom.ycd"),
-            );
+            return Err(diag::fatal(
+                code::table::INCOMPLETE,
+                Boundary::Table,
+                "YSCom.ycd is too short",
+            )
+            .at_table("YSCom.ycd"));
         }
         if &data[0..4] != b"YSCD" {
             return Err(diag::fatal(
                 code::table::BAD_MAGIC,
                 Boundary::Table,
                 format!(
-                    "YSCom.ycd 魔数 {:?} != YSCD",
+                    "YSCom.ycd bad magic {:?} != YSCD",
                     String::from_utf8_lossy(&data[0..4])
                 ),
             )
@@ -128,7 +130,7 @@ impl YcdTable {
                 return Err(diag::fatal(
                     code::table::INCOMPLETE,
                     Boundary::Table,
-                    format!("YSCom.ycd 系统变量第 {i} 条名字截断"),
+                    format!("YSCom.ycd system variable {i} has truncated name"),
                 )
                 .at_table("YSCom.ycd"));
             };
@@ -137,7 +139,7 @@ impl YcdTable {
                 return Err(diag::fatal(
                     code::table::INCOMPLETE,
                     Boundary::Table,
-                    format!("YSCom.ycd 系统变量第 {i} 条类型截断"),
+                    format!("YSCom.ycd system variable {i} has truncated type"),
                 )
                 .at_table("YSCom.ycd"));
             }
@@ -150,7 +152,7 @@ impl YcdTable {
                     return Err(diag::fatal(
                         code::table::INCOMPLETE,
                         Boundary::Table,
-                        format!("YSCom.ycd 系统变量第 {i} 条维长截断"),
+                        format!("YSCom.ycd system variable {i} has truncated dimensions"),
                     )
                     .at_table("YSCom.ycd"));
                 }
@@ -170,7 +172,7 @@ impl YcdTable {
                     code::table::INCOMPLETE,
                     Boundary::Table,
                     format!(
-                        "YSCom.ycd 系统变量段尾不在段边界:走到 {off},文件 {} 字节",
+                        "YSCom.ycd system variable section end is not on a section boundary: reached {off}, file {} bytes",
                         data.len()
                     ),
                 )
@@ -236,7 +238,7 @@ fn locate_system_section(data: &[u8], from: usize) -> Result<(usize, usize), yu_
     Err(diag::fatal(
         code::table::INCOMPLETE,
         Boundary::Table,
-        "YSCom.ycd 找不到系统变量段(布局变体?)",
+        "YSCom.ycd system variable section not found (layout variant?)",
     )
     .at_table("YSCom.ycd"))
 }

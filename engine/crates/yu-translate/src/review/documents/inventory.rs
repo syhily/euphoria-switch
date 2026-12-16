@@ -121,7 +121,7 @@ impl Inventory {
             }
         }
         println!(
-            "规范差异：新增 {}，修改 {}，删除 {}，需确认 {}",
+            "Contract differences: added {}, modified {}, removed {}, needs confirmation {}",
             counts[0],
             counts[1],
             counts[2],

@@ -246,9 +246,6 @@ impl TextDraw {
             return (out, 1);
         }
         if self.set < 11 {
-            // The blit order of `0x405544` (`bno_command_vectors.json` `outline.coordinates`):
-            // x runs +d, 0, −d and y runs −d, 0, +d inside it, so the fill cell is the fifth
-            // pass and the four passes after it are (0,+d), (−d,−d), (−d,0), (−d,+d).
             let step = self.set.max(1) as i32;
             let mut n = 0;
             for dx in [step, 0, -step] {

@@ -282,8 +282,6 @@ pub(super) fn coerce_param(name: &str, v: Value) -> Value {
 }
 
 pub(super) fn compound(code: u8, cur: &Value, rhs: &Value) -> Result<Value, yu_log::Diag> {
-    // An INT target always meets the truncated int64 right-hand side (the type-2 evaluator
-    // `0x41d8c0` converts before the 0x7e09f8 operator functions run).
     let converted;
     let rhs = match (cur, rhs) {
         (Value::Int(_), Value::Float(f)) => {
@@ -309,10 +307,6 @@ pub(super) fn compound(code: u8, cur: &Value, rhs: &Value) -> Result<Value, yu_l
     })
 }
 
-/// LET `x /= r` (`0x41f90c`), `x %= r` (`0x41f978`) and the FLT forms (`0x41fc08`, `0x41fc68`):
-/// a zero right-hand side leaves the variable untouched. A FLT target divides as IEEE doubles
-/// (x87 control word 0x027F), but `%=` takes the int64 remainder of both operands truncated toward
-/// zero. A divisor that truncates to zero (`0.1 %= 0.2`) raises #DE in the engine; the port keeps the value.
 fn compound_div_rem(code: u8, cur: &Value, rhs: &Value) -> Result<Value, yu_log::Diag> {
     match (cur, rhs) {
         (Value::Int(c), Value::Int(r)) => {
@@ -342,8 +336,7 @@ fn compound_div_rem(code: u8, cur: &Value, rhs: &Value) -> Result<Value, yu_log:
                     crate::value::trunc_f64_to_i64(*c),
                     crate::value::trunc_f64_to_i64(r),
                 );
-                // A divisor that truncates to zero reaches `idiv` in the engine (#DE at 0x4606c9);
-                // the port keeps the value as it does for `%= 0`.
+
                 if b == 0 {
                     return Ok(cur.clone());
                 }
@@ -355,8 +348,6 @@ fn compound_div_rem(code: u8, cur: &Value, rhs: &Value) -> Result<Value, yu_log:
     }
 }
 
-/// LET `&=` (`0x41fd24`), `|=` (`0x41fdc8`), `^=` (`0x41fe6c`) on a FLT target: like `%=`, the
-/// int64 operation on both operands truncated toward zero, stored back as a double.
 fn compound_bitwise(code: u8, cur: &Value, rhs: &Value) -> Result<Value, yu_log::Diag> {
     if let Value::Float(c) = cur {
         if let Some(r) = rhs.as_f64() {
@@ -1095,7 +1086,10 @@ mod csv_parse_tests {
             "../../../../../../reverse/evidence/p0_flow_let_ops_vectors_game_diff.flat.tsv"
         ));
         assert_eq!(get(&diff, "differing_leaves"), "1");
-        assert_eq!(get(&diff, "leaves.0.path"), "\"let_ops.float.%=.0.1 %= 0.2.fault\"");
+        assert_eq!(
+            get(&diff, "leaves.0.path"),
+            "\"let_ops.float.%=.0.1 %= 0.2.fault\""
+        );
         assert_eq!(get(&diff, "identical_cases"), "3");
         let check = rows(include_str!(
             "../../../../../../reverse/evidence/sdk_game_address_check.flat.tsv"
@@ -1114,7 +1108,10 @@ mod csv_parse_tests {
                 "{twin}"
             );
         }
-        assert_eq!(get(&diff, "twins.taskend_unlink"), get(&check, "paired.taskend_unlink.game"));
+        assert_eq!(
+            get(&diff, "twins.taskend_unlink"),
+            get(&check, "paired.taskend_unlink.game")
+        );
         assert_eq!(get(&diff, "twins.int_op_table"), "\"0x7e49b0\"");
         assert_eq!(get(&diff, "twins.flt_op_table"), "\"0x7e49d4\"");
     }
