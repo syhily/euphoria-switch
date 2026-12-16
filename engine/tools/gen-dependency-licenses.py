@@ -6,6 +6,7 @@ own GPL code and excluded), collect the license expression and the license
 texts the crate ships. Texts are deduplicated; when a crate ships none, the
 canonical SPDX text is fetched once into target/spdx-texts/.
 """
+
 import json
 import re
 import subprocess
@@ -21,21 +22,36 @@ OUT = ROOT / "switch/assets/licenses/Cargo-Dependencies-License.txt"
 CACHE = ROOT / "target/spdx-texts"
 
 SPDX_IDS = {
-    "MIT": "MIT", "Apache-2.0": "Apache-2.0", "BSD-2-Clause": "BSD-2-Clause",
-    "BSD-3-Clause": "BSD-3-Clause", "ISC": "ISC", "Zlib": "Zlib",
-    "0BSD": "0BSD", "Unicode-3.0": "Unicode-3.0", "Unicode-DFS-2016": "Unicode-DFS-2016",
-    "CC0-1.0": "CC0-1.0", "MPL-2.0": "MPL-2.0", "BSL-1.0": "BSL-1.0",
-    "MIT-0": "MIT-0", "Unlicense": "Unlicense", "CDLA-Permissive-2.0": "CDLA-Permissive-2.0",
+    "MIT": "MIT",
+    "Apache-2.0": "Apache-2.0",
+    "BSD-2-Clause": "BSD-2-Clause",
+    "BSD-3-Clause": "BSD-3-Clause",
+    "ISC": "ISC",
+    "Zlib": "Zlib",
+    "0BSD": "0BSD",
+    "Unicode-3.0": "Unicode-3.0",
+    "Unicode-DFS-2016": "Unicode-DFS-2016",
+    "CC0-1.0": "CC0-1.0",
+    "MPL-2.0": "MPL-2.0",
+    "BSL-1.0": "BSL-1.0",
+    "MIT-0": "MIT-0",
+    "Unlicense": "Unlicense",
+    "CDLA-Permissive-2.0": "CDLA-Permissive-2.0",
     "Apache-2.0 WITH LLVM-exception": "Apache-2.0",
-    "GPL-3.0-or-later": "GPL-3.0-or-later", "GPL-3.0": "GPL-3.0-or-later",
-    "LGPL-3.0-or-later": "GPL-3.0-or-later", "Libpng": "Libpng",
+    "GPL-3.0-or-later": "GPL-3.0-or-later",
+    "GPL-3.0": "GPL-3.0-or-later",
+    "LGPL-3.0-or-later": "GPL-3.0-or-later",
+    "Libpng": "Libpng",
 }
 
 
 def metadata():
     out = subprocess.run(
         ["cargo", "metadata", "--format-version", "1", "--locked"],
-        cwd=ENGINE, capture_output=True, text=True, check=True,
+        cwd=ENGINE,
+        capture_output=True,
+        text=True,
+        check=True,
     )
     return json.loads(out.stdout)
 
@@ -62,7 +78,7 @@ def spdx_text(expression: str) -> str | None:
             try:
                 with urllib.request.urlopen(url, timeout=30) as response:
                     cached.write_bytes(response.read())
-            except Exception as error:  # noqa: BLE001
+            except Exception as error:
                 print(f"cannot fetch {ident}: {error}", file=sys.stderr)
                 continue
         return cached.read_text()

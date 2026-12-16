@@ -15,7 +15,7 @@ docker_args=(
 
 KEYSET=${SWITCH_KEYSET:-"$HOME/.switch/prod.keys"}
 if [[ ! -r "$KEYSET" ]]; then
-  printf '缺少 NSP 打包密钥。请设置 SWITCH_KEYSET 为自己主机导出的 prod.keys。\n' >&2
+  printf 'Missing NSP packaging keys. Set SWITCH_KEYSET to prod.keys exported from your console.\n' >&2
   exit 2
 fi
 docker_args+=(

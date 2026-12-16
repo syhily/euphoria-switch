@@ -19,6 +19,7 @@
   # 同法生成 sysvar-abi-0479/0466/0292.tsv(0.479/0.466/0.292 SDK 的 ycd)。
   运行核按游戏 ysv 指纹选族,不看版本号(见 sysvar_abi.rs 模块文档)。
 """
+
 import hashlib
 import os
 import struct
@@ -91,7 +92,9 @@ def main():
     out.append(f"# source_ycd_version\t{version}")
     out.append(f"# source_ycd_sha256\t{sha}")
     out.append(f"# count\t{len(decls)}")
-    out.append("# columns: id<TAB>name<TAB>value_type(1=int,2=flt,3=str)<TAB>dims(comma)")
+    out.append(
+        "# columns: id<TAB>name<TAB>value_type(1=int,2=flt,3=str)<TAB>dims(comma)"
+    )
     for i, (name, ty, dims) in enumerate(decls):
         out.append(f"{i}\t{name}\t{ty}\t{','.join(str(d) for d in dims)}")
     sys.stdout.write("\n".join(out) + "\n")

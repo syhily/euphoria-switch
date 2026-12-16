@@ -17,7 +17,7 @@ unset YU_AOT_RS
 case "${EUPHORIA_AOT:-auto}" in
   auto) if [ -f "$ROOT/game/pac/bn.ypf" ]; then AOT=1; else AOT=0; fi ;;
   0|1) AOT=$EUPHORIA_AOT ;;
-  *) printf 'EUPHORIA_AOT 只接受 auto、0 或 1。\n' >&2; exit 2 ;;
+  *) printf 'EUPHORIA_AOT must be auto, 0, or 1.\n' >&2; exit 2 ;;
 esac
 if [ "$AOT" = 1 ]; then
   cargo run --locked --quiet -p yu-rt --example yu-aot -- "$ROOT/game" "$ROOT/target/yu-native.rs"
@@ -30,7 +30,7 @@ mkdir -p "$DIST"
 
 KEYSET=${SWITCH_KEYSET:-"$HOME/.switch/prod.keys"}
 if [ ! -r "$KEYSET" ]; then
-  printf '缺少 NSP 打包密钥。请设置 SWITCH_KEYSET 为自己主机导出的 prod.keys。\n' >&2
+  printf 'Missing NSP packaging keys. Set SWITCH_KEYSET to prod.keys exported from your console.\n' >&2
   exit 2
 fi
 
@@ -48,7 +48,7 @@ case "$BUNDLE" in
     ;;
   0|1) ;;
   *)
-    printf 'EUPHORIA_BUNDLE_GAME 只接受 auto、0 或 1。\n' >&2
+    printf 'EUPHORIA_BUNDLE_GAME must be auto, 0, or 1.\n' >&2
     exit 2
     ;;
 esac
@@ -84,7 +84,7 @@ set -- -k "$KEYSET" --nologo --keygeneration=1 \
 
 if [ "$BUNDLE" = 1 ]; then
   if [ ! -d "$ROOT/game/pac" ]; then
-    printf 'EUPHORIA_BUNDLE_GAME=1 需要本地 game/pac 目录。\n' >&2
+    printf 'EUPHORIA_BUNDLE_GAME=1 requires a local game/pac directory.\n' >&2
     exit 2
   fi
   mkdir -p "$ROMFS/game/pac"

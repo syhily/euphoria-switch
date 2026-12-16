@@ -18,47 +18,69 @@
 用法:
   python crates/yu-rt/scripts/audit_hardcode.py [repo_root]
 """
+
 import re
 import sys
 from pathlib import Path
 
-# 版本序号:只禁"用版本号做逻辑分支"的形态;文档/协议字段赋值放行。
 VERSION_RULES = [
     (re.compile(r"\b(494|495|555)\b\s*(?:=>|==|!=|<|>)"), "version-literal-compare"),
     (re.compile(r"0x1[Ee][Ff]\b"), "engine-version-hex"),
 ]
 
-# 禁止的宏(日志统一走 yu-log;trace 在边界层)。
 LOG_RULES = [
     (re.compile(r"\bprintln!\s*\("), "println"),
     (re.compile(r"\beprintln!\s*\("), "eprintln"),
     (re.compile(r"\bdbg!\s*\("), "dbg"),
 ]
 
-# 资源路径常量(游戏/工程特定路径)。
 PATH_RULES = [
-    (re.compile(r'"(?:data|system)/[^"]*\.(?:png|jpg|bmp|ogg|wav|mpg|avi|psb)"'), "asset-path"),
+    (
+        re.compile(r'"(?:data|system)/[^"]*\.(?:png|jpg|bmp|ogg|wav|mpg|avi|psb)"'),
+        "asset-path",
+    ),
     (re.compile(r'"(?:cgsys|cgsys2|bgm|se|voice|pac)/'), "asset-dir"),
 ]
 
-# 允许出现 `ysbin/` 的文件(表装载协议路径,集中在表模块)。
 YSBIN_ALLOWED = {"src/tables.rs"}
 
-# 允许出现命令名字符串的文件:处理器分派(注册表)与类型名重叠的 value.rs。
 CMDLIKE_ALLOWED = {"src/vm/handlers.rs", "src/value.rs"}
 
-# 命令名白名单:这些是**引擎语义依赖**的控制流/变量命令(处理器的 match 分支),
-# 允许出现在 handlers.rs;其它命令名只允许在文档/测试中出现。
 CORE_COMMAND_NAMES = {
-    "GOSUB", "RETURN", "GO", "IF", "ELSE", "IFBLEND", "IFEND", "IFBREAK",
-    "IFCONTINUE", "LOOP", "LOOPEND", "LOOPBREAK", "LOOPCONTINUE", "WAIT",
-    "FPS", "END", "LET", "INT", "FLT", "STR", "S_INT", "S_FLT", "S_STR",
-    "VARINFO", "VARACT", "MATH", "TASK", "TASKEND", "TASKINFO", "TEXT",
-    "_", "LABELINFO",
+    "GOSUB",
+    "RETURN",
+    "GO",
+    "IF",
+    "ELSE",
+    "IFBLEND",
+    "IFEND",
+    "IFBREAK",
+    "IFCONTINUE",
+    "LOOP",
+    "LOOPEND",
+    "LOOPBREAK",
+    "LOOPCONTINUE",
+    "WAIT",
+    "FPS",
+    "END",
+    "LET",
+    "INT",
+    "FLT",
+    "STR",
+    "S_INT",
+    "S_FLT",
+    "S_STR",
+    "VARINFO",
+    "VARACT",
+    "MATH",
+    "TASK",
+    "TASKEND",
+    "TASKINFO",
+    "TEXT",
+    "_",
+    "LABELINFO",
 }
 
-# 只把**命令名形态**的串计入(排除类型名 INT/FLT/STR 的重复计数干扰:
-# 它们在 value.rs 里是类型名、在 handlers.rs 里是命令名,已分别白名单)。
 COMMAND_STRING = re.compile(r'"([A-Z_][A-Z0-9_]{1,15})"')
 
 
@@ -107,9 +129,10 @@ def main() -> int:
             for m in COMMAND_STRING.finditer(line):
                 name = m.group(1)
                 if name in CORE_COMMAND_NAMES:
-                    violations.append((r, lineno, "command-name-outside-dispatch", stripped))
+                    violations.append(
+                        (r, lineno, "command-name-outside-dispatch", stripped)
+                    )
 
-    # 非测试代码里的 unwrap/expect(允许带"不可能"说明的显式断言)。
     for path in iter_sources(root):
         r = rel(root, path)
         code = strip_test_modules(path.read_text(encoding="utf-8", errors="replace"))
@@ -117,14 +140,17 @@ def main() -> int:
             if ".unwrap()" in line:
                 violations.append((r, lineno, "unwrap", line.strip()))
             if ".expect(" in line and "不可能" not in line and "刚刚" not in line:
-                # 只报没有说明的 expect
                 if not re.search(r'\.expect\("[^"]{6,}"\)', line):
-                    violations.append((r, lineno, "expect-without-message", line.strip()))
+                    violations.append(
+                        (r, lineno, "expect-without-message", line.strip())
+                    )
 
     for r, lineno, rule, snippet in violations:
         print(f"{r}:{lineno}:{rule}:{snippet}")
 
-    print(f"\naudit: files={sum(1 for _ in iter_sources(root))} violations={len(violations)}")
+    print(
+        f"\naudit: files={sum(1 for _ in iter_sources(root))} violations={len(violations)}"
+    )
     return 1 if violations else 0
 
 
