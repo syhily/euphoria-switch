@@ -1418,6 +1418,62 @@ impl GfxState {
         f
     }
 
+    /// The layer table as one JSON line for the phase-IV oracle (`EUPHORIA_COMMAND_TRACE`): every
+    /// node sorted by id with the script-visible attributes the engine keeps per layer —
+    /// `[id, kind, z, alpha, pending_alpha, visible, pending_visible, blend, x, y, w, h, texture,
+    /// alpha_aware, mask]`; `kind` is `image`/`group`, `texture` a short descriptor of the
+    /// `TextureRef` (asset name, `black`, `offscreen:<id>`, `snapshot`, `movie:<name>`, `none`).
+    pub fn trace_snapshot(&self) -> String {
+        let mut ids: Vec<&LayerId> = self.nodes.keys().collect();
+        ids.sort_by(|a, b| a.as_bytes().cmp(b.as_bytes()));
+        let mut out = String::from("{\"kind\":\"gfx_snapshot\",\"layers\":[");
+        for (i, id) in ids.iter().enumerate() {
+            let layer = &self.nodes[*id].layer;
+            if i > 0 {
+                out.push(',');
+            }
+            let size = layer.image_size();
+            let texture = match &layer.texture {
+                TextureRef::Asset(name) => {
+                    format!("asset:{}", String::from_utf8_lossy(name))
+                }
+                TextureRef::SolidBlack1x1 => "black".to_string(),
+                TextureRef::Offscreen(owner) => format!("offscreen:{}", owner.display()),
+                TextureRef::Snapshot(_) => "snapshot".to_string(),
+                TextureRef::Movie { asset, frame } => {
+                    format!("movie:{}@{frame}", String::from_utf8_lossy(asset))
+                }
+                TextureRef::None => "none".to_string(),
+            };
+            out.push_str(&format!(
+                "[\"{}\",\"{}\",{},{},{},{},{},{},{},{},{},{},\"{}\",{},{}]",
+                id.display(),
+                match layer.kind {
+                    LayerKind::Image { .. } => "image",
+                    LayerKind::Group { .. } => "group",
+                },
+                layer.z,
+                layer.alpha,
+                layer.pending_alpha,
+                u8::from(layer.visible),
+                u8::from(layer.pending_visible),
+                layer.blend as u8,
+                layer.transform.x,
+                layer.transform.y,
+                size.map_or(0, |s| s.width),
+                size.map_or(0, |s| s.height),
+                texture,
+                u8::from(layer.alpha_aware),
+                layer
+                    .mask
+                    .as_ref()
+                    .map_or("null".to_string(), |m| format!("\"{}\"", m.display())),
+            ));
+        }
+        out.push_str("]}");
+        out
+    }
+
     pub fn frame(&self) -> CompositorFrame {
         if let Some(overlay) = &self.movie_overlay {
             return self.movie_only_frame(overlay);
@@ -2973,6 +3029,9 @@ impl GfxState {
         if let Some(s) = layer.group_size() {
             return Ok(i64::from(if width { s.width } else { s.height }));
         }
+        if layer.is_group() {
+            return Ok(0);
+        }
 
         if let Some(id) = layer.display_rect {
             return match self.snapshot_display_size(id) {
@@ -3034,10 +3093,7 @@ impl GfxState {
                     ));
                 };
                 let Some(s) = n.layer.group_size() else {
-                    return Err(error::unimplemented(
-                        error::code::INFO_UNSUPPORTED,
-                        "offscreen group size unspecified",
-                    ));
+                    return Ok(0);
                 };
                 Ok(i64::from(if width { s.width } else { s.height }))
             }
@@ -5314,10 +5370,7 @@ impl GfxState {
             }
             viewport_to_size(self.config.viewport)
         } else {
-            group
-                .layer
-                .group_size()
-                .unwrap_or_else(|| viewport_to_size(self.config.viewport))
+            self.set_canvas_size(source, &group.layer)
         };
         let (x0, y0, x1, y1) = region.resolve(size.width, size.height);
         if x0 < 0
@@ -5418,9 +5471,10 @@ impl GfxState {
                 if self.is_main_group(id) || self.surface_has_pending_draws(id) {
                     return None;
                 }
-                let size = layer
-                    .group_size()
-                    .unwrap_or_else(|| viewport_to_size(self.config.viewport));
+                let size = self.set_canvas_size(id, layer);
+                if size.width == 0 || size.height == 0 {
+                    return None;
+                }
                 let child = Scope {
                     cache: &node.composite,
                     children: self.child_order(node),
@@ -5717,8 +5771,7 @@ impl GfxState {
             snap_size = self
                 .nodes
                 .get(source)
-                .and_then(|n| n.layer.group_size())
-                .or_else(|| Some(viewport_to_size(self.config.viewport)));
+                .map(|n| self.set_canvas_size(source, &n.layer));
         } else if let Some(src_node) = self.nodes.get(source) {
             snap_size = match &src_node.layer.texture {
                 TextureRef::Asset(key) => {
@@ -7779,6 +7832,30 @@ impl GfxState {
             == id
     }
 
+    fn is_window_root(&self, id: &LayerId) -> bool {
+        self.is_main_group(id)
+            || self
+                .windows
+                .values()
+                .any(|w| w.layer_set.as_ref() == Some(id))
+    }
+
+    /// The canvas of a layer set as the engine has it (`unsized_set_vectors.json`): a set created
+    /// without SX/SY owns no canvas (0x0 — never composed, `CGINFO[SX/SY]` 0, COPY2 from it a
+    /// no-op); a window's root set is the window itself.
+    fn set_canvas_size(&self, id: &LayerId, layer: &Layer) -> SizeU32 {
+        layer.group_size().unwrap_or_else(|| {
+            if self.is_window_root(id) {
+                viewport_to_size(self.config.viewport)
+            } else {
+                SizeU32 {
+                    width: 0,
+                    height: 0,
+                }
+            }
+        })
+    }
+
     fn resolved_owned(&self, command: &str, args: &[ArgValue]) -> Vec<OwnedArg> {
         let names = self.params.names_for(command).unwrap_or(&[]);
 
@@ -7984,6 +8061,14 @@ impl GfxState {
         }
         for p in missing.into_iter().rev() {
             self.create_group(&p);
+            // The engine rejects a child command whose parent set does not exist (0x18786); the
+            // port keeps such a child addressable by giving the implicit parent the viewport as
+            // its canvas, so it composes like any sized set instead of vanishing.
+            if let Some(node) = self.nodes.get_mut(&p) {
+                Arc::make_mut(&mut node.layer).kind = LayerKind::Group {
+                    size: Some(viewport_to_size(self.config.viewport)),
+                };
+            }
         }
     }
 
@@ -8463,6 +8548,14 @@ impl GfxState {
             .unwrap_or(&self.config.main_layer_set);
         for id in order {
             if id == main {
+                continue;
+            }
+            // a set without SX/SY owns no canvas: nothing is composed into it (unsized_set_vectors)
+            let Some(node) = self.nodes.get(id) else {
+                continue;
+            };
+            let size = self.set_canvas_size(id, &node.layer);
+            if size.width == 0 || size.height == 0 {
                 continue;
             }
             let mut ops = Vec::new();
@@ -9086,9 +9179,7 @@ impl GfxState {
     fn layer_surface_size(&self, id: &LayerId) -> Option<SizeU32> {
         let layer = &self.nodes.get(id)?.layer;
         if layer.is_group() {
-            return layer
-                .group_size()
-                .or_else(|| Some(viewport_to_size(self.config.viewport)));
+            return Some(self.set_canvas_size(id, layer));
         }
         match &layer.texture {
             TextureRef::Asset(key) => self.asset_sizes.get(key).copied(),
@@ -9100,8 +9191,7 @@ impl GfxState {
             TextureRef::Offscreen(group) => self
                 .nodes
                 .get(group)
-                .and_then(|node| node.layer.group_size())
-                .or_else(|| Some(viewport_to_size(self.config.viewport))),
+                .map(|node| self.set_canvas_size(group, &node.layer)),
             TextureRef::SolidBlack1x1 => layer.image_size().or(Some(SizeU32 {
                 width: 1,
                 height: 1,
@@ -11266,6 +11356,155 @@ mod alpha_zero_leaf_tests {
         );
     }
 
+    /// `unsized_set_vectors.json` (the real compositor on both builds, identical 9/9): a layer set
+    /// created without SX/SY owns no canvas — the compositor skips it like a 0x0 image layer, E and
+    /// A notwithstanding, so none of its children reaches the screen; a sized set composes its
+    /// children into its canvas (clipped to it) and covers its parent with that canvas;
+    /// `CGINFO[SX/SY]` of an unsized set reports 0; COPY2 from it leaves the target alone; a child
+    /// command whose parent set does not exist is rejected. The port gives an unsized set a 0x0
+    /// canvas (a window's root set stays the window; a parent set the port creates implicitly for
+    /// such a child gets the viewport, the engine having rejected the command).
+    #[test]
+    fn unsized_set_is_never_composed() {
+        use crate::test_evidence::{get, int, ints, rows};
+        let sdk = rows(include_str!(
+            "../../../../reverse/evidence/unsized_set_vectors.flat.tsv"
+        ));
+        let game = rows(include_str!(
+            "../../../../reverse/evidence/unsized_set_vectors_game.flat.tsv"
+        ));
+        for (path, value) in &sdk {
+            assert_eq!(get(&game, path), value, "{path}");
+        }
+        let diff = rows(include_str!(
+            "../../../../reverse/evidence/unsized_set_vectors_game_diff.flat.tsv"
+        ));
+        assert_eq!(get(&diff, "identical_cases"), "10");
+        assert_eq!(get(&diff, "differing_leaves"), "0");
+        let check = rows(include_str!(
+            "../../../../reverse/evidence/sdk_game_address_check.flat.tsv"
+        ));
+        assert_eq!(
+            get(&diff, "twins.cginfo"),
+            get(&check, "derived.cginfo_handler.game")
+        );
+        assert_eq!(
+            get(&diff, "twins.lookup"),
+            get(&check, "code.lookup.generated")
+        );
+        assert_eq!(get(&diff, "twins.cg"), get(&check, "handlers.1.game"));
+        for case in ["unsized", "explicit_0x0", "unsized_e0", "unsized_a128"] {
+            let base = format!("{case}.");
+            assert_eq!(int(get(&sdk, &format!("{base}pixels.red"))), 0, "{case}");
+            assert_eq!(int(get(&sdk, &format!("{base}pixels.green"))), 16, "{case}");
+            assert_eq!(
+                get(&sdk, &format!("{base}jobs.0.child")),
+                "\"BG\"",
+                "{case}"
+            );
+            assert!(
+                !sdk.iter().any(|(k, _)| k == &format!("{base}jobs.1.job")),
+                "{case}: no job for the set or its child"
+            );
+        }
+        assert_eq!(get(&sdk, "sized_4x4.jobs.0.child"), "\"A\"");
+        assert_eq!(get(&sdk, "sized_4x4.jobs.1.child"), "\"G\"");
+        assert_eq!(int(get(&sdk, "sized_4x4.pixels.red")), 4);
+        assert_eq!(ints(get(&sdk, "sized_2x2_child_1_1.jobs.1.dst_xy")), [1, 1]);
+        assert_eq!(int(get(&sdk, "sized_2x2_child_1_1.pixels.red")), 1);
+        assert_eq!(get(&sdk, "sized_2x2_child_outside.jobs.0.child"), "\"BG\"");
+        assert_eq!(get(&sdk, "sized_2x2_child_outside.jobs.1.child"), "\"G\"");
+        assert_eq!(ints(get(&sdk, "cginfo.unsized_sx.let")), [0]);
+        assert_eq!(ints(get(&sdk, "cginfo.unsized_sy.let")), [0]);
+        assert_eq!(ints(get(&sdk, "cginfo.sized_sx.let")), [2]);
+        assert_eq!(ints(get(&sdk, "cginfo.sized_sy.let")), [3]);
+        assert_eq!(int(get(&sdk, "copy2_from_unsized.d_w")), 2);
+        assert_eq!(int(get(&sdk, "copy2_from_unsized.d_h")), 2);
+        // a child command whose parent set does not exist creates nothing
+        assert_eq!(int(get(&sdk, "child_of_missing_set.ret")), 4294967295);
+        assert_eq!(
+            ints(get(&sdk, "child_of_missing_set.errors")),
+            [100230, 100240]
+        );
+        assert_eq!(int(get(&sdk, "child_of_missing_set.root_children")), 0);
+
+        let scene = |sized: bool| {
+            let mut state = state();
+            let g = LayerId::new(b":/W0/G".to_vec());
+            state.create_group(&g);
+            if sized {
+                state.apply_cg_resolved(
+                    b"G/",
+                    None,
+                    &[
+                        (std::rc::Rc::from("SX"), EngineValue::Int(2), false),
+                        (std::rc::Rc::from("SY"), EngineValue::Int(2), false),
+                    ],
+                );
+            }
+            let a = add(&mut state, "G/A", 256, 1);
+            add(&mut state, "BG", 256, 0);
+            (state, g, a)
+        };
+        let (state, g, a) = scene(false);
+        assert_eq!(
+            state
+                .query_layer_size(&state.nodes[&g].layer, true)
+                .unwrap(),
+            0,
+            "CGINFO[SX] of an unsized set is 0"
+        );
+        let frame = state.frame();
+        let screen = frame
+            .passes
+            .iter()
+            .find(|p| p.target == PassTarget::Screen)
+            .expect("the screen pass");
+        assert!(
+            !screen
+                .ops
+                .iter()
+                .any(|op| matches!(op, Op::Group(draw) if draw.offscreen == g)),
+            "an unsized set is not drawn"
+        );
+        assert!(
+            !screen_layer_ids(&frame).contains(&a.display()),
+            "its children do not reach the screen"
+        );
+        assert!(
+            !frame
+                .passes
+                .iter()
+                .any(|p| p.target == PassTarget::Offscreen(g.clone())),
+            "an unsized set gets no offscreen pass"
+        );
+        let (state, g, a) = scene(true);
+        assert_eq!(
+            state
+                .query_layer_size(&state.nodes[&g].layer, false)
+                .unwrap(),
+            2
+        );
+        let frame = state.frame();
+        let offscreen = frame
+            .passes
+            .iter()
+            .find(|p| p.target == PassTarget::Offscreen(g.clone()))
+            .expect("a sized set composes its children into its canvas");
+        assert!(offscreen
+            .ops
+            .iter()
+            .any(|op| matches!(op, Op::Layer(l) if l.id == a)));
+        let screen = frame
+            .passes
+            .iter()
+            .find(|p| p.target == PassTarget::Screen)
+            .expect("the screen pass");
+        assert!(screen
+            .ops
+            .iter()
+            .any(|op| matches!(op, Op::Group(draw) if draw.offscreen == g)));
+    }
     #[test]
     fn hidden_setting_layers_reuse_order_and_remain_addressable() {
         let mut state = state();

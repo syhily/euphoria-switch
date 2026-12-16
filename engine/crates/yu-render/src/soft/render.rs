@@ -2221,14 +2221,13 @@ fn layer_predict_drawable(layer: &Layer, offscreens: &BTreeMap<&LayerId, bool>) 
 }
 
 fn group_surface_size(frame: &CompositorFrame, id: &LayerId) -> (u32, u32) {
+    // a set without SX/SY owns no canvas and is never composed (unsized_set_vectors.json)
     frame
         .layers
         .iter()
         .find(|layer| &layer.id == id)
         .and_then(|layer| layer.group_size())
-        .map_or((frame.viewport.width, frame.viewport.height), |size| {
-            (size.width, size.height)
-        })
+        .map_or((0, 0), |size| (size.width, size.height))
 }
 
 fn status_reason(op: &Op) -> Option<&'static str> {

@@ -460,6 +460,18 @@ decoded-integer `A=value` is type word `0x0000` and `A+=n` is `0x0100`.
 - `SX/SY` are only meaningful for layer sets (`ID` ending in `/`): new canvas of that size, filled
   `0xFF000000`, old pixels copied top-left, old buffer freed. For numeric IDs they resize the canvas
   (realloc + `memset 0`).
+- **A layer set created without `SX/SY` owns no canvas** (`img` w/h 0, no buffer): the compositor skips
+  it like a 0×0 image layer, `E` and `A` notwithstanding, so none of its children is composed; a sized
+  set composes its children into its canvas (children outside it are clipped away) and then covers
+  its parent with that canvas as an opaque surface. `CGINFO[SX/SY]` of an unsized set reports 0;
+  `CGACT[ID='G/' ID2=D COPY2=1]` from it leaves D alone. A child command whose parent set does not
+  exist is rejected (`CG[ID='G/A' FILE='']` with `G/` missing: errors `0x18786` and `0x18790`, return
+  −1, nothing created), so a set always comes from an explicit `CG`. Evidence
+  `reverse/evidence/unsized_set_vectors.json` (`run_unsized_set.py`, identical on the game build,
+  10/10). Port: an unsized set has a 0×0 canvas — no offscreen pass, no `Op::Group`, `CGINFO` 0,
+  COPY2 from it empty; a window's root set stays the window, and a parent set the port creates
+  implicitly for a child command gets the viewport (the engine rejects that command), so the matrix
+  programs keep their meaning (`unsized_set_is_never_composed`).
 - `CASH`, `TEX`, `MIPMAP` are accepted by the compiler but **never read** by the 0.474 handler (no
   references to their keyword slots) — they are no-ops in this version.
 - Property writes (E, A, X, Y, MODE, DXBUF/DXDRAW, F*) go straight into the image object; moving a
@@ -1679,7 +1691,8 @@ Scope and non-goals for this layer:
   [game `0x429954`] to unlink and re-insert at the **tail** of the target Z bucket (even when Z is
   unchanged). `0x421911` scans tail-to-head for a full-cover opaque `MODE=0` `A=256` `flag7e=0`
   occluder (skipping dirty-rect zeroing and lower siblings when found), skips `E=0`, `A=0`, `0×0`, and
-  `TA=0` masked layers, and recurses post-order into child groups (`node+0x30 != 0`) with `in_DL = 1`,
+  `TA=0` masked layers (an unsized layer set included: its children are not composed either, §7.1),
+  and recurses post-order into child groups (`node+0x30 != 0`) with `in_DL = 1`,
   forcing `child_group->img+0x7e = 0` (opaque group composite into parent; modulated by group `A` and
   optional `T/TID/TA` mask; empty visible groups still clear/draw black; hidden `E=0` groups still
   refresh dirty child buffers before being skipped on parent). Port: `reinsert_z_tail` in
@@ -1852,6 +1865,7 @@ python reverse/scripts/run_p0_transition2.py
 python reverse/scripts/run_p2_remaining_commands.py
 python reverse/scripts/run_screen_copy_timing.py
 python reverse/scripts/run_p3_decoder_table.py
+python reverse/scripts/run_unsized_set.py
 python reverse/scripts/run_rotation_vectors.py
 python reverse/scripts/run_cgact_pixels.py
 (cd reverse && shasum -a 256 -c SHA256SUMS)

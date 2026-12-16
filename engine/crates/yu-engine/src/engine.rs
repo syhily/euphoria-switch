@@ -850,6 +850,11 @@ pub struct Engine {
     render_history: VecDeque<f64>,
     boot_ms: f64,
     events_drained: u64,
+    /// `EUPHORIA_COMMAND_TRACE=<path>`: every VM event of every frame as JSONL (the recorded
+    /// command stream the Unicorn oracle of RE-GOAL.md phase IV replays);
+    /// `EUPHORIA_COMMAND_TRACE_FRAMES=<n>` closes the file after n frames (the first pass of a
+    /// repeated perf scenario).
+    command_trace: Option<(std::io::BufWriter<std::fs::File>, u64, u64)>,
 
     main_finished: bool,
 
@@ -879,6 +884,9 @@ impl Engine {
 
     pub fn new(mut project: Project, mut opts: EngineOptions) -> CliResult<Self> {
         let boot_started = Instant::now();
+        if std::env::var_os("EUPHORIA_COMMAND_TRACE").is_some() {
+            opts.record_events = true;
+        }
 
         if opts.translate.is_some() {
             opts.tuning.font_fallback = true;
@@ -1191,6 +1199,16 @@ impl Engine {
             render_history: VecDeque::with_capacity(120),
             boot_ms,
             events_drained: 0,
+            command_trace: std::env::var("EUPHORIA_COMMAND_TRACE")
+                .ok()
+                .and_then(|path| std::fs::File::create(&path).ok())
+                .map(|file| {
+                    let limit = std::env::var("EUPHORIA_COMMAND_TRACE_FRAMES")
+                        .ok()
+                        .and_then(|v| v.parse().ok())
+                        .unwrap_or(u64::MAX);
+                    (std::io::BufWriter::new(file), limit, 0)
+                }),
             main_finished: false,
             restart_requested: false,
             exited: false,
@@ -1850,6 +1868,49 @@ impl Engine {
 
         let events = vm.take_events();
         self.events_drained += events.len() as u64;
+        if let Some((trace, limit, frames)) = self.command_trace.as_mut() {
+            use std::io::Write;
+            // the VM drops the oldest quarter of its event buffer when it fills up: the oracle
+            // cannot replay a pass with dropped events, so the count travels with every snapshot
+            let dropped = vm.events_dropped();
+            let ends = events
+                .iter()
+                .filter(|e| matches!(e, yu_rt::event::VmEvent::FrameEnd { .. }))
+                .count() as u64;
+            let left = limit.saturating_sub(*frames);
+            let cut = if ends >= left {
+                // keep the events up to and including the last frame end within the limit
+                events
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, e)| matches!(e, yu_rt::event::VmEvent::FrameEnd { .. }))
+                    .nth(left.saturating_sub(1) as usize)
+                    .map_or(0, |(i, _)| i + 1)
+            } else {
+                events.len()
+            };
+            let _ = trace.write_all(yu_rt::json::to_jsonl(&events[..cut]).as_bytes());
+            *frames += ends.min(left);
+            // the layer table as this frame's commands left it (the graphics host applied them
+            // while the VM ran; the remaining domains are dispatched below)
+            if let Some(last) = events[..cut].iter().rev().find_map(|e| match e {
+                yu_rt::event::VmEvent::FrameEnd { frame, .. } => Some(*frame),
+                _ => None,
+            }) {
+                if let Some(state) = &self.state {
+                    let snapshot = state.borrow().trace_snapshot();
+                    let _ = writeln!(
+                        trace,
+                        "{{\"frame\":{},\"dropped\":{},{}",
+                        last, dropped, snapshot
+                    );
+                }
+            }
+            if cut < events.len() {
+                let _ = trace.flush();
+                self.command_trace = None;
+            }
+        }
         let skip_frame = vm.take_skip();
 
         let text_frame = if vm.text_output_mode() == 1 {

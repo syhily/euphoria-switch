@@ -1,0 +1,17 @@
+unsized.identical	true
+explicit_0x0.identical	true
+unsized_e0.identical	true
+unsized_a128.identical	true
+sized_4x4.identical	true
+sized_2x2_child_1_1.identical	true
+sized_2x2_child_outside.identical	true
+cginfo.identical	true
+copy2_from_unsized.identical	true
+child_of_missing_set.identical	true
+identical_cases	10
+compared_cases	10
+differing_leaves	0
+leaves	[]
+twins.cginfo	"0x437114"
+twins.lookup	"0x423145"
+twins.cg	"0x420900"
