@@ -1,0 +1,15 @@
+engine_flag_a256.identical	true
+aware_flag_a256.identical	false
+engine_flag_a128.identical	true
+aware_flag_a128.identical	false
+rule.identical	true
+identical_cases	3
+compared_cases	5
+differing_leaves	2
+leaves.0.path	"aware_flag_a256.pixels"
+leaves.0.sdk	[[0,254,0,254],[0,0,0,254],[0,255,0,255],[0,255,0,255]]
+leaves.0.game	[[0,255,0,255],[0,0,0,255],[0,255,0,255],[0,255,0,255]]
+leaves.1.path	"aware_flag_a128.pixels"
+leaves.1.sdk	[[0,254,0,254],[0,127,0,253],[0,255,0,255],[0,255,0,255]]
+leaves.1.game	[[0,255,0,255],[0,128,0,255],[0,255,0,255],[0,255,0,255]]
+twins.cg	"0x420900"

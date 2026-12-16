@@ -1,0 +1,17 @@
+engine_flag_a256.flag7e	0
+engine_flag_a256.canvas_wh	[2,2]
+engine_flag_a256.canvas_0_0	[128,128,128,0]
+engine_flag_a256.canvas_other	[0,0,0,255]
+engine_flag_a256.jobs	[["0x65",0,256,"BG"],["0x65",0,256,"L"]]
+engine_flag_a256.pixels	[[128,128,128,0],[0,0,0,255],[0,255,0,255],[0,255,0,255]]
+aware_flag_a256.jobs	[["0x65",0,256,"BG"],["0x67",1,256,"L"]]
+aware_flag_a256.pixels	[[0,254,0,254],[0,0,0,254],[0,255,0,255],[0,255,0,255]]
+engine_flag_a128.flag7e	0
+engine_flag_a128.canvas_wh	[2,2]
+engine_flag_a128.canvas_0_0	[128,128,128,0]
+engine_flag_a128.canvas_other	[0,0,0,255]
+engine_flag_a128.jobs	[["0x65",0,256,"BG"],["0x65",0,128,"L"]]
+engine_flag_a128.pixels	[[64,192,64,128],[0,128,0,255],[0,255,0,255],[0,255,0,255]]
+aware_flag_a128.jobs	[["0x65",0,256,"BG"],["0x67",1,128,"L"]]
+aware_flag_a128.pixels	[[0,254,0,254],[0,127,0,253],[0,255,0,255],[0,255,0,255]]
+rule	"FILE='' leaves flag7e clear: the compositor draws the canvas with job 0x65 (per-pixel copy / layer-alpha blend); pixel (0,0) (128,128,128,0) lands as opaque grey over the background"

@@ -69,6 +69,18 @@ Correctness sources follow [RENDER-2.0](RENDER-2.0.md): static control flow and 
 Acceptance: only naturally static sections remain `[S]` (§1, §2, §3, §3.1 table, §8.2.4, §14, §12 manual); everything behavioral is `[U]`.
 
 ## Phase Ⅳ · Real-script full-run command differencing — In progress (core remaining work)
+### Open item from the phase-Ⅳ oracle
+
+- **`FILE=''` canvases are opaque in the engine** (`run_empty_canvas_flag.py`, both builds): the
+  engine leaves the transparency flag clear, so the compositor draws the canvas with job `0x65` —
+  colour by the layer alpha only, alpha channel included — and the `(128,128,128,0)` pixel lands as
+  opaque grey. The port marks `FILE=''` canvases alpha-aware and forces offscreen canvases to
+  alpha 255. The aligned port (flag clear in `GfxState`, soft and wgpu canvases keep the
+  kernel-written alpha, matrix Model `Canvas` / `ScreenTile` not alpha-aware) is on
+  `re/file-empty-alpha`; nine matrix cases still differ in a group copy's alpha channel
+  (`composite_layer_alpha`: port `(23,54,81,255)` vs Model `(23,54,81,0)` at the nested image's
+  second row), which points at the frozen-group composite path rather than the offscreen forcing.
+
 
 Goal: give the whole game an automatic oracle instead of relying only on manually approved keyframes.
 

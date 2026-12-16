@@ -451,6 +451,17 @@ were driven through the real handler by `run_p3_cg.py` (`reverse/evidence/p3_cg_
   1×1 transparent-grey pixel `(128,128,128,0)`, `0x42306c`, now dynamically confirmed in
   `p3_cg_vectors.json` `creation.empty_file` with no loader call), used by Euphoria's gaiji chain
   (`es_font.yst` L493).
+  **A `FILE=''` canvas is drawn as an opaque surface**: the engine's own `FILE=''` path leaves the
+  transparency flag clear (`flag7e = 0`, with or without `SX/SY`), so the compositor takes job
+  `0x65` — the per-channel layer-alpha blend of all four bytes that ignores the pixel alpha for the
+  colour. Over a green background the `(128,128,128,0)` pixel lands as grey: `A=256` copies it
+  verbatim (`(128,128,128,0)`, the destination alpha included), `A=128` gives `(64,192,64,128)`; the
+  same layer with the flag set takes job `0x67` and leaves the background there (0.474 with a ±1
+  residue, 2014 exact — the two build differences). `reverse/evidence/empty_canvas_flag_vectors.json`
+  (`run_empty_canvas_flag.py`, 3/5 cases identical, both builds). The port still marks `FILE=''`
+  canvases alpha-aware and forces offscreen canvases opaque; the aligned port (flag clear, canvases
+  keep the kernel-written alpha) sits on `re/file-empty-alpha` with the matrix Model, whose group
+  copies differ in the alpha channel until the Model's frozen-group path follows job `0x65`.
 - `FILE=name` on an existing layer reloads synchronously: engine-native decoders (BMP `0x425bc0`,
   PNG `0x4252a4`, JPG `0x4241d8`, …), buffer obtained through `0x426a28` (malloc or **realloc** of the
   old buffer, dimensions ≤ 8192), then `0x426af0` **normalises every alpha-0 pixel to `0x00808080`

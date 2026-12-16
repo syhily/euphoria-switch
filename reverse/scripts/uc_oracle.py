@@ -191,9 +191,8 @@ class Oracle(CmdHarness):
 
     def flush(self):
         """The frame-start E/A flush of the whole tree (the frame loop's 0x426c74 on the root set)."""
-        self.e.cdecl(
-            game_map.game_function(0x426C70) if GAME else 0x426C70, [self.root]
-        )
+        from uc_compositor_game import FLUSH_EA
+        self.e.cdecl(FLUSH_EA if GAME else 0x426C70, [self.root])
 
     def layers(self):
         """`{path: [kind, z, alpha, pending_alpha, visible, pending_visible, blend, x, y, w, h, texture, alpha_aware, mask]}`."""

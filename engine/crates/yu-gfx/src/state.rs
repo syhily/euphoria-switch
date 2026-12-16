@@ -1,3686 +1,3687 @@
-//! A UTF-8鈥揺ncoded, growable string.
-//!
-//! This module contains the [`String`] type, the [`ToString`] trait for
-//! converting to strings, and several error types that may result from
-//! working with [`String`]s.
-//!
-//! # Examples
-//!
-//! There are multiple ways to create a new [`String`] from a string literal:
-//!
-//! ```
-//! let s = "Hello".to_string();
-//!
-//! let s = String::from("world");
-//! let s: String = "also this".into();
-//! ```
-//!
-//! You can create a new [`String`] from an existing one by concatenating with
-//! `+`:
-//!
-//! ```
-//! let s = "Hello".to_string();
-//!
-//! let message = s + " world!";
-//! ```
-//!
-//! If you have a vector of valid UTF-8 bytes, you can make a [`String`] out of
-//! it. You can do the reverse too.
-//!
-//! ```
-//! let sparkle_heart = vec![240, 159, 146, 150];
-//!
-//! // We know these bytes are valid, so we'll use `unwrap()`.
-//! let sparkle_heart = String::from_utf8(sparkle_heart).unwrap();
-//!
-//! assert_eq!("馃挅", sparkle_heart);
-//!
-//! let bytes = sparkle_heart.into_bytes();
-//!
-//! assert_eq!(bytes, [240, 159, 146, 150]);
-//! ```
+use std::collections::{BTreeMap, BTreeSet};
+use std::sync::Arc;
 
-#![stable(feature = "rust1", since = "1.0.0")]
+use rustc_hash::FxHashMap;
 
-use core::error::Error;
-use core::iter::FusedIterator;
-#[cfg(not(no_global_oom_handling))]
-use core::iter::from_fn;
-#[cfg(not(no_global_oom_handling))]
-use core::num::Saturating;
-#[cfg(not(no_global_oom_handling))]
-use core::ops::Add;
-#[cfg(not(no_global_oom_handling))]
-use core::ops::AddAssign;
-use core::ops::{self, Range, RangeBounds};
-use core::str::pattern::{Pattern, Utf8Pattern};
-use core::{fmt, hash, hint, ptr, slice};
+use yu_format::text::DisplayConfig;
+use yu_format::Codec;
+use yu_log::Diag;
+use yu_rt::event::{ArgValue, Domain, VmEvent};
+use yu_rt::tables::TableSet;
+use yu_rt::value::Value;
 
-#[cfg(not(no_global_oom_handling))]
-use crate::alloc::Allocator;
-#[cfg(not(no_global_oom_handling))]
-use crate::borrow::{Cow, ToOwned};
-use crate::boxed::Box;
-use crate::collections::TryReserveError;
-use crate::str::{self, CharIndices, Chars, Utf8Error, from_utf8_unchecked_mut};
-#[cfg(not(no_global_oom_handling))]
-use crate::str::{FromStr, from_boxed_utf8_unchecked};
-use crate::vec::{self, Vec};
+use crate::frame::{
+    probe_order_from_codes, probe_order_from_codes_v500, Clear, ColorSpace, CompositorFrame,
+    TextureFilter, Viewport, WindowState,
+};
+use crate::layer::{
+    BlendConfidence, BlendMode, CopyId, EngineValue, ImageFormat, Layer, LayerId, LayerKind,
+    LayerStatus, MovieInfo, MovieOverlay, MovieState, SizeU32, SubtitleOverlay, TextureRef,
+    Transition,
+};
+use crate::op::{
+    CopyKind, CopyOp, CopyRegion, CopySource, CopyTiming, ImageAction, ImageOp, ImageTargetBase,
+    Op, OpStatus,
+};
+use crate::pass::{Pass, PassTarget};
+use crate::table::ParamTable;
+use crate::text::{
+    TextDraw, TextDrawKey, TextFlagsSource, TextGlyph, TextGlyphStyle, TextLayoutFrame, TextRun,
+    TextStyle, MAX_TEXT_DRAWS_PER_LAYER,
+};
+use crate::transition::{MaskTransform, TransitionDraw};
+use crate::{error, path};
 
-/// A UTF-8鈥揺ncoded, growable string.
-///
-/// `String` is the most common string type. It has ownership over the contents
-/// of the string, stored in a heap-allocated buffer (see [Representation](#representation)).
-/// It is closely related to its borrowed counterpart, the primitive [`str`].
-///
-/// # Examples
-///
-/// You can create a `String` from [a literal string][`&str`] with [`String::from`]:
-///
-/// [`String::from`]: From::from
-///
-/// ```
-/// let hello = String::from("Hello, world!");
-/// ```
-///
-/// You can append a [`char`] to a `String` with the [`push`] method, and
-/// append a [`&str`] with the [`push_str`] method:
-///
-/// ```
-/// let mut hello = String::from("Hello, ");
-///
-/// hello.push('w');
-/// hello.push_str("orld!");
-/// ```
-///
-/// [`push`]: String::push
-/// [`push_str`]: String::push_str
-///
-/// If you have a vector of UTF-8 bytes, you can create a `String` from it with
-/// the [`from_utf8`] method:
-///
-/// ```
-/// // some bytes, in a vector
-/// let sparkle_heart = vec![240, 159, 146, 150];
-///
-/// // We know these bytes are valid, so we'll use `unwrap()`.
-/// let sparkle_heart = String::from_utf8(sparkle_heart).unwrap();
-///
-/// assert_eq!("馃挅", sparkle_heart);
-/// ```
-///
-/// [`from_utf8`]: String::from_utf8
-///
-/// # UTF-8
-///
-/// `String`s are always valid UTF-8. If you need a non-UTF-8 string, consider
-/// [`OsString`]. It is similar, but without the UTF-8 constraint. Because UTF-8
-/// is a variable width encoding, `String`s are typically smaller than an array of
-/// the same `char`s:
-///
-/// ```
-/// // `s` is ASCII which represents each `char` as one byte
-/// let s = "hello";
-/// assert_eq!(s.len(), 5);
-///
-/// // A `char` array with the same contents would be longer because
-/// // every `char` is four bytes
-/// let s = ['h', 'e', 'l', 'l', 'o'];
-/// let size: usize = s.into_iter().map(|c| size_of_val(&c)).sum();
-/// assert_eq!(size, 20);
-///
-/// // However, for non-ASCII strings, the difference will be smaller
-/// // and sometimes they are the same
-/// let s = "馃挅馃挅馃挅馃挅馃挅";
-/// assert_eq!(s.len(), 20);
-///
-/// let s = ['馃挅', '馃挅', '馃挅', '馃挅', '馃挅'];
-/// let size: usize = s.into_iter().map(|c| size_of_val(&c)).sum();
-/// assert_eq!(size, 20);
-/// ```
-///
-/// This raises interesting questions as to how `s[i]` should work.
-/// What should `i` be here? Several options include byte indices and
-/// `char` indices but, because of UTF-8 encoding, only byte indices
-/// would provide constant time indexing. Getting the `i`th `char`, for
-/// example, is available using [`chars`]:
-///
-/// ```
-/// let s = "hello";
-/// let third_character = s.chars().nth(2);
-/// assert_eq!(third_character, Some('l'));
-///
-/// let s = "馃挅馃挅馃挅馃挅馃挅";
-/// let third_character = s.chars().nth(2);
-/// assert_eq!(third_character, Some('馃挅'));
-/// ```
-///
-/// Next, what should `s[i]` return? Because indexing returns a reference
-/// to underlying data it could be `&u8`, `&[u8]`, or something similar.
-/// Since we're only providing one index, `&u8` makes the most sense but that
-/// might not be what the user expects and can be explicitly achieved with
-/// [`as_bytes()`]:
-///
-/// ```
-/// // The first byte is 104 - the byte value of `'h'`
-/// let s = "hello";
-/// assert_eq!(s.as_bytes()[0], 104);
-/// // or
-/// assert_eq!(s.as_bytes()[0], b'h');
-///
-/// // The first byte is 240 which isn't obviously useful
-/// let s = "馃挅馃挅馃挅馃挅馃挅";
-/// assert_eq!(s.as_bytes()[0], 240);
-/// ```
-///
-/// Due to these ambiguities/restrictions, indexing with a `usize` is simply
-/// forbidden:
-///
-/// ```compile_fail,E0277
-/// let s = "hello";
-///
-/// // The following will not compile!
-/// println!("The first letter of s is {}", s[0]);
-/// ```
-///
-/// It is more clear, however, how `&s[i..j]` should work (that is,
-/// indexing with a range). It should accept byte indices (to be constant-time)
-/// and return a `&str` which is UTF-8 encoded. This is also called "string slicing".
-/// Note this will panic if the byte indices provided are not character
-/// boundaries - see [`is_char_boundary`] for more details. See the implementations
-/// for [`SliceIndex<str>`] for more details on string slicing. For a non-panicking
-/// version of string slicing, see [`get`].
-///
-/// [`OsString`]: ../../std/ffi/struct.OsString.html "ffi::OsString"
-/// [`SliceIndex<str>`]: core::slice::SliceIndex
-/// [`as_bytes()`]: str::as_bytes
-/// [`get`]: str::get
-/// [`is_char_boundary`]: str::is_char_boundary
-///
-/// The [`bytes`] and [`chars`] methods return iterators over the bytes and
-/// codepoints of the string, respectively. To iterate over codepoints along
-/// with byte indices, use [`char_indices`].
-///
-/// [`bytes`]: str::bytes
-/// [`chars`]: str::chars
-/// [`char_indices`]: str::char_indices
-///
-/// # Deref
-///
-/// `String` implements <code>[Deref]<Target = [str]></code>, and so inherits all of [`str`]'s
-/// methods. In addition, this means that you can pass a `String` to a
-/// function which takes a [`&str`] by using an ampersand (`&`):
-///
-/// ```
-/// fn takes_str(s: &str) { }
-///
-/// let s = String::from("Hello");
-///
-/// takes_str(&s);
-/// ```
-///
-/// This will create a [`&str`] from the `String` and pass it in. This
-/// conversion is very inexpensive, and so generally, functions will accept
-/// [`&str`]s as arguments unless they need a `String` for some specific
-/// reason.
-///
-/// In certain cases Rust doesn't have enough information to make this
-/// conversion, known as [`Deref`] coercion. In the following example a string
-/// slice [`&'a str`][`&str`] implements the trait `TraitExample`, and the function
-/// `example_func` takes anything that implements the trait. In this case Rust
-/// would need to make two implicit conversions, which Rust doesn't have the
-/// means to do. For that reason, the following example will not compile.
-///
-/// ```compile_fail,E0277
-/// trait TraitExample {}
-///
-/// impl<'a> TraitExample for &'a str {}
-///
-/// fn example_func<A: TraitExample>(example_arg: A) {}
-///
-/// let example_string = String::from("example_string");
-/// example_func(&example_string);
-/// ```
-///
-/// There are two options that would work instead. The first would be to
-/// change the line `example_func(&example_string);` to
-/// `example_func(example_string.as_str());`, using the method [`as_str()`]
-/// to explicitly extract the string slice containing the string. The second
-/// way changes `example_func(&example_string);` to
-/// `example_func(&*example_string);`. In this case we are dereferencing a
-/// `String` to a [`str`], then referencing the [`str`] back to
-/// [`&str`]. The second way is more idiomatic, however both work to do the
-/// conversion explicitly rather than relying on the implicit conversion.
-///
-/// # Representation
-///
-/// A `String` is made up of three components: a pointer to some bytes, a
-/// length, and a capacity. The pointer points to the internal buffer which `String`
-/// uses to store its data. The length is the number of bytes currently stored
-/// in the buffer, and the capacity is the size of the buffer in bytes. As such,
-/// the length will always be less than or equal to the capacity.
-///
-/// This buffer is always stored on the heap.
-///
-/// You can look at these with the [`as_ptr`], [`len`], and [`capacity`]
-/// methods:
-///
-/// ```
-/// let story = String::from("Once upon a time...");
-///
-/// // Deconstruct the String into parts.
-/// let (ptr, len, capacity) = story.into_raw_parts();
-///
-/// // story has nineteen bytes
-/// assert_eq!(19, len);
-///
-/// // We can re-build a String out of ptr, len, and capacity. This is all
-/// // unsafe because we are responsible for making sure the components are
-/// // valid:
-/// let s = unsafe { String::from_raw_parts(ptr, len, capacity) } ;
-///
-/// assert_eq!(String::from("Once upon a time..."), s);
-/// ```
-///
-/// [`as_ptr`]: str::as_ptr
-/// [`len`]: String::len
-/// [`capacity`]: String::capacity
-///
-/// If a `String` has enough capacity, adding elements to it will not
-/// re-allocate. For example, consider this program:
-///
-/// ```
-/// let mut s = String::new();
-///
-/// println!("{}", s.capacity());
-///
-/// for _ in 0..5 {
-///     s.push_str("hello");
-///     println!("{}", s.capacity());
-/// }
-/// ```
-///
-/// This will output the following:
-///
-/// ```text
-/// 0
-/// 8
-/// 16
-/// 16
-/// 32
-/// 32
-/// ```
-///
-/// At first, we have no memory allocated at all, but as we append to the
-/// string, it increases its capacity appropriately. If we instead use the
-/// [`with_capacity`] method to allocate the correct capacity initially:
-///
-/// ```
-/// let mut s = String::with_capacity(25);
-///
-/// println!("{}", s.capacity());
-///
-/// for _ in 0..5 {
-///     s.push_str("hello");
-///     println!("{}", s.capacity());
-/// }
-/// ```
-///
-/// [`with_capacity`]: String::with_capacity
-///
-/// We end up with a different output:
-///
-/// ```text
-/// 25
-/// 25
-/// 25
-/// 25
-/// 25
-/// 25
-/// ```
-///
-/// Here, there's no need to allocate more memory inside the loop.
-///
-/// [str]: prim@str "str"
-/// [`str`]: prim@str "str"
-/// [`&str`]: prim@str "&str"
-/// [Deref]: core::ops::Deref "ops::Deref"
-/// [`Deref`]: core::ops::Deref "ops::Deref"
-/// [`as_str()`]: String::as_str
-#[derive(PartialEq, PartialOrd, Eq, Ord)]
-#[stable(feature = "rust1", since = "1.0.0")]
-#[lang = "String"]
-pub struct String {
-    vec: Vec<u8>,
+struct OwnedArg {
+    name: Option<std::rc::Rc<str>>,
+    slot: u8,
+    value: Value,
 }
 
-/// A possible error value when converting a `String` from a UTF-8 byte vector.
-///
-/// This type is the error type for the [`from_utf8`] method on [`String`]. It
-/// is designed in such a way to carefully avoid reallocations: the
-/// [`into_bytes`] method will give back the byte vector that was used in the
-/// conversion attempt.
-///
-/// [`from_utf8`]: String::from_utf8
-/// [`into_bytes`]: FromUtf8Error::into_bytes
-///
-/// The [`Utf8Error`] type provided by [`std::str`] represents an error that may
-/// occur when converting a slice of [`u8`]s to a [`&str`]. In this sense, it's
-/// an analogue to `FromUtf8Error`, and you can get one from a `FromUtf8Error`
-/// through the [`utf8_error`] method.
-///
-/// [`Utf8Error`]: str::Utf8Error "std::str::Utf8Error"
-/// [`std::str`]: core::str "std::str"
-/// [`&str`]: prim@str "&str"
-/// [`utf8_error`]: FromUtf8Error::utf8_error
-///
-/// # Examples
-///
-/// ```
-/// // some invalid bytes, in a vector
-/// let bytes = vec![0, 159];
-///
-/// let value = String::from_utf8(bytes);
-///
-/// assert!(value.is_err());
-/// assert_eq!(vec![0, 159], value.unwrap_err().into_bytes());
-/// ```
-#[stable(feature = "rust1", since = "1.0.0")]
-#[cfg_attr(not(no_global_oom_handling), derive(Clone))]
-#[derive(Debug, PartialEq, Eq)]
-pub struct FromUtf8Error {
-    bytes: Vec<u8>,
-    error: Utf8Error,
+#[derive(Clone, Debug)]
+pub struct GfxConfig {
+    pub viewport: Viewport,
+    pub clear: Clear,
+    pub filter: TextureFilter,
+
+    pub image_probe_order: Vec<ImageFormat>,
+
+    pub dx_mode: u32,
+
+    pub main_layer_set: LayerId,
+
+    pub display: DisplayConfig,
+
+    pub cg_timing: bool,
+
+    pub button_number_info: bool,
+
+    pub scale_profile: crate::ScaleProfile,
+
+    pub compact_image_log: bool,
+
+    pub window_title: Vec<u8>,
 }
 
-/// A possible error value when converting a `String` from a UTF-16 byte slice.
-///
-/// This type is the error type for the [`from_utf16`] method on [`String`].
-///
-/// [`from_utf16`]: String::from_utf16
-///
-/// # Examples
-///
-/// ```
-/// // 饾劄mu<invalid>ic
-/// let v = &[0xD834, 0xDD1E, 0x006d, 0x0075,
-///           0xD800, 0x0069, 0x0063];
-///
-/// assert!(String::from_utf16(v).is_err());
-/// ```
-#[stable(feature = "rust1", since = "1.0.0")]
-#[derive(Debug)]
-pub struct FromUtf16Error {
-    kind: FromUtf16ErrorKind,
+impl GfxConfig {
+    pub fn new(viewport: Viewport) -> Self {
+        Self {
+            viewport,
+            clear: Clear::default_black(),
+            filter: TextureFilter::unknown(),
+
+            image_probe_order: Vec::new(),
+            dx_mode: 0,
+            main_layer_set: LayerId::new(b":/W0".to_vec()),
+            display: DisplayConfig::default(),
+            cg_timing: false,
+            button_number_info: false,
+            scale_profile: crate::ScaleProfile::default(),
+            compact_image_log: false,
+            window_title: Vec::new(),
+        }
+    }
+
+    pub fn with_display(mut self, display: DisplayConfig) -> Self {
+        self.display = display;
+        self
+    }
+
+    pub fn with_image_probe_order(mut self, order: Vec<ImageFormat>) -> Self {
+        self.image_probe_order = order;
+        self
+    }
+
+    pub fn with_button_number_info(mut self, enabled: bool) -> Self {
+        self.button_number_info = enabled;
+        self
+    }
+
+    pub fn with_scale_profile(mut self, profile: crate::ScaleProfile) -> Self {
+        self.scale_profile = profile;
+        self
+    }
+
+    pub fn with_compact_image_log(mut self, enabled: bool) -> Self {
+        self.compact_image_log = enabled;
+        self
+    }
+
+    pub fn with_dx_mode(mut self, dx_mode: u32) -> Self {
+        self.dx_mode = dx_mode;
+        self
+    }
 }
 
-#[cfg_attr(no_global_oom_handling, expect(dead_code))]
-#[derive(Clone, PartialEq, Eq, Debug)]
-enum FromUtf16ErrorKind {
-    LoneSurrogate,
-    OddBytes,
+const MAX_OP_LOG: usize = 16_384;
+
+fn cg_file_trace() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| std::env::var_os("YU_CG_FILE_TRACE").is_some())
 }
 
-impl String {
-    /// Creates a new empty `String`.
-    ///
-    /// Given that the `String` is empty, this will not allocate any initial
-    /// buffer. While that means that this initial operation is very
-    /// inexpensive, it may cause excessive allocation later when you add
-    /// data. If you have an idea of how much data the `String` will hold,
-    /// consider the [`with_capacity`] method to prevent excessive
-    /// re-allocation.
-    ///
-    /// [`with_capacity`]: String::with_capacity
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// let s = String::new();
-    /// ```
-    #[inline]
-    #[rustc_const_stable(feature = "const_string_new", since = "1.39.0")]
-    #[rustc_diagnostic_item = "string_new"]
-    #[stable(feature = "rust1", since = "1.0.0")]
-    #[must_use]
-    pub const fn new() -> String {
-        String { vec: Vec::new() }
+fn glyph_trace() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| std::env::var_os("YU_GLYPH_TRACE").is_some())
+}
+
+fn gfx_cmd_trace() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| std::env::var_os("YU_GFX_CMD_TRACE").is_some())
+}
+
+fn trace_domain_call(
+    domain: Domain,
+    name: &str,
+    args: &[ArgValue],
+    frame: u64,
+    call: Option<(u32, u32)>,
+) {
+    if !gfx_cmd_trace() || !matches!(domain, Domain::Graphics | Domain::Window | Domain::Movie) {
+        return;
     }
+    let (sid, pc) = call.map_or((-1, -1), |(sid, pc)| (i64::from(sid), i64::from(pc)));
+    let mut line = String::with_capacity(64 + args.len() * 16);
+    use std::fmt::Write as _;
+    let _ = write!(line, "[gfxcmd] f={frame} s={sid} pc={pc} {name}");
+    for a in args {
+        let _ = match &a.value {
+            Value::Int(v) => write!(line, " {}:{v}", a.slot),
+            Value::Float(v) => write!(line, " {}:{v}", a.slot),
 
-    /// Creates a new empty `String` with at least the specified capacity.
-    ///
-    /// `String`s have an internal buffer to hold their data. The capacity is
-    /// the length of that buffer, and can be queried with the [`capacity`]
-    /// method. This method creates an empty `String`, but one with an initial
-    /// buffer that can hold at least `capacity` bytes. This is useful when you
-    /// may be appending a bunch of data to the `String`, reducing the number of
-    /// reallocations it needs to do.
-    ///
-    /// [`capacity`]: String::capacity
-    ///
-    /// If the given capacity is `0`, no allocation will occur, and this method
-    /// is identical to the [`new`] method.
-    ///
-    /// [`new`]: String::new
-    ///
-    /// # Panics
-    ///
-    /// Panics if the capacity exceeds `isize::MAX` _bytes_.
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// let mut s = String::with_capacity(10);
-    ///
-    /// // The String contains no chars, even though it has capacity for more
-    /// assert_eq!(s.len(), 0);
-    ///
-    /// // These are all done without reallocating...
-    /// let cap = s.capacity();
-    /// for _ in 0..10 {
-    ///     s.push('a');
-    /// }
-    ///
-    /// assert_eq!(s.capacity(), cap);
-    ///
-    /// // ...but this may make the string reallocate
-    /// s.push('a');
-    /// ```
-    #[cfg(not(no_global_oom_handling))]
-    #[inline]
-    #[stable(feature = "rust1", since = "1.0.0")]
-    #[must_use]
-    pub fn with_capacity(capacity: usize) -> String {
-        String { vec: Vec::with_capacity(capacity) }
-    }
-
-    /// Creates a new empty `String` with at least the specified capacity.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`Err`] if the capacity exceeds `isize::MAX` bytes,
-    /// or if the memory allocator reports failure.
-    ///
-    #[inline]
-    #[unstable(feature = "try_with_capacity", issue = "91913")]
-    pub fn try_with_capacity(capacity: usize) -> Result<String, TryReserveError> {
-        Ok(String { vec: Vec::try_with_capacity(capacity)? })
-    }
-
-    /// Converts a vector of bytes to a `String`.
-    ///
-    /// A string ([`String`]) is made of bytes ([`u8`]), and a vector of bytes
-    /// ([`Vec<u8>`]) is made of bytes, so this function converts between the
-    /// two. Not all byte slices are valid `String`s, however: `String`
-    /// requires that it is valid UTF-8. `from_utf8()` checks to ensure that
-    /// the bytes are valid UTF-8, and then does the conversion.
-    ///
-    /// If you are sure that the byte slice is valid UTF-8, and you don't want
-    /// to incur the overhead of the validity check, there is an unsafe version
-    /// of this function, [`from_utf8_unchecked`], which has the same behavior
-    /// but skips the check.
-    ///
-    /// This method will take care to not copy the vector, for efficiency's
-    /// sake.
-    ///
-    /// If you need a [`&str`] instead of a `String`, consider
-    /// [`str::from_utf8`].
-    ///
-    /// The inverse of this method is [`into_bytes`].
-    ///
-    /// # Errors
-    ///
-    /// Returns [`Err`] if the slice is not UTF-8 with a description as to why the
-    /// provided bytes are not UTF-8. The vector you moved in is also included.
-    ///
-    /// # Examples
-    ///
-    /// Basic usage:
-    ///
-    /// ```
-    /// // some bytes, in a vector
-    /// let sparkle_heart = vec![240, 159, 146, 150];
-    ///
-    /// // We know these bytes are valid, so we'll use `unwrap()`.
-    /// let sparkle_heart = String::from_utf8(sparkle_heart).unwrap();
-    ///
-    /// assert_eq!("馃挅", sparkle_heart);
-    /// ```
-    ///
-    /// Incorrect bytes:
-    ///
-    /// ```
-    /// // some invalid bytes, in a vector
-    /// let sparkle_heart = vec![0, 159, 146, 150];
-    ///
-    /// assert!(String::from_utf8(sparkle_heart).is_err());
-    /// ```
-    ///
-    /// See the docs for [`FromUtf8Error`] for more details on what you can do
-    /// with this error.
-    ///
-    /// [`from_utf8_unchecked`]: String::from_utf8_unchecked
-    /// [`Vec<u8>`]: crate::vec::Vec "Vec"
-    /// [`&str`]: prim@str "&str"
-    /// [`into_bytes`]: String::into_bytes
-    #[inline]
-    #[stable(feature = "rust1", since = "1.0.0")]
-    #[rustc_diagnostic_item = "string_from_utf8"]
-    pub fn from_utf8(vec: Vec<u8>) -> Result<String, FromUtf8Error> {
-        match str::from_utf8(&vec) {
-            Ok(..) => Ok(String { vec }),
-            Err(e) => Err(FromUtf8Error { bytes: vec, error: e }),
-        }
-    }
-
-    /// Converts a slice of bytes to a string, including invalid characters.
-    ///
-    /// Strings are made of bytes ([`u8`]), and a slice of bytes
-    /// ([`&[u8]`][byteslice]) is made of bytes, so this function converts
-    /// between the two. Not all byte slices are valid strings, however: strings
-    /// are required to be valid UTF-8. During this conversion,
-    /// `from_utf8_lossy()` will replace any invalid UTF-8 sequences with
-    /// [`U+FFFD REPLACEMENT CHARACTER`][U+FFFD], which looks like this: 锟�
-    ///
-    /// [byteslice]: prim@slice
-    /// [U+FFFD]: char::REPLACEMENT_CHARACTER
-    ///
-    /// If you are sure that the byte slice is valid UTF-8, and you don't want
-    /// to incur the overhead of the conversion, there is an unsafe version
-    /// of this function, [`from_utf8_unchecked`], which has the same behavior
-    /// but skips the checks.
-    ///
-    /// [`from_utf8_unchecked`]: String::from_utf8_unchecked
-    ///
-    /// This function returns a [`Cow<'a, str>`]. If our byte slice is invalid
-    /// UTF-8, then we need to insert the replacement characters, which will
-    /// change the size of the string, and hence, require a `String`. But if
-    /// it's already valid UTF-8, we don't need a new allocation. This return
-    /// type allows us to handle both cases.
-    ///
-    /// [`Cow<'a, str>`]: crate::borrow::Cow "borrow::Cow"
-    ///
-    /// # Examples
-    ///
-    /// Basic usage:
-    ///
-    /// ```
-    /// // some bytes, in a vector
-    /// let sparkle_heart = vec![240, 159, 146, 150];
-    ///
-    /// let sparkle_heart = String::from_utf8_lossy(&sparkle_heart);
-    ///
-    /// assert_eq!("馃挅", sparkle_heart);
-    /// ```
-    ///
-    /// Incorrect bytes:
-    ///
-    /// ```
-    /// // some invalid bytes
-    /// let input = b"Hello \xF0\x90\x80World";
-    /// let output = String::from_utf8_lossy(input);
-    ///
-    /// assert_eq!("Hello 锟絎orld", output);
-    /// ```
-    #[must_use]
-    #[cfg(not(no_global_oom_handling))]
-    #[stable(feature = "rust1", since = "1.0.0")]
-    pub fn from_utf8_lossy(v: &[u8]) -> Cow<'_, str> {
-        let mut iter = v.utf8_chunks();
-
-        let Some(chunk) = iter.next() else {
-            return Cow::Borrowed("");
+            Value::Str(bytes) => {
+                write!(line, " {}:{}", a.slot, String::from_utf8_lossy(bytes))
+            }
         };
-        let first_valid = chunk.valid();
-        if chunk.invalid().is_empty() {
-            debug_assert_eq!(first_valid.len(), v.len());
-            return Cow::Borrowed(first_valid);
+    }
+    eprintln!("{line}");
+}
+struct Node {
+    layer: Arc<Layer>,
+    parent: Option<LayerId>,
+
+    children: rustc_hash::FxHashSet<LayerId>,
+
+    order: std::cell::RefCell<Option<std::rc::Rc<[LayerId]>>>,
+    composite: crate::surface::composite::PendingCache,
+}
+
+impl Node {
+    #[inline]
+    fn accepts_fast_cg(&self, is_dir: bool) -> bool {
+        self.layer.is_group() == is_dir
+            && self.layer.param_status == LayerStatus::Executable
+            && self.layer.transition.is_none()
+            && !self.layer.extra.contains_key("MODE")
+            && !matches!(
+                self.layer.blend.confidence(),
+                BlendConfidence::Unverified | BlendConfidence::Unimplemented
+            )
+    }
+
+    #[inline]
+    fn set_number(&mut self, name: &std::rc::Rc<str>, value: i64) -> FastCg {
+        let number = EngineValue::Int(value);
+        if self.layer.extra.get(name) == Some(&number) {
+            return FastCg::NoOp;
         }
+        Arc::make_mut(&mut self.layer)
+            .extra
+            .insert(std::rc::Rc::clone(name), number);
+        FastCg::Changed
+    }
 
-        const REPLACEMENT: &str = "\u{FFFD}";
+    fn hidden_leaf(&self) -> bool {
+        self.layer.alpha <= 0 && self.children.is_empty() && !self.layer.is_group()
+    }
+}
 
-        let mut res = String::with_capacity(v.len());
-        res.push_str(first_valid);
-        res.push_str(REPLACEMENT);
+#[derive(Clone, Debug, Default)]
+struct LayerTexts {
+    draws: std::collections::VecDeque<TextDraw>,
 
-        for chunk in iter {
-            res.push_str(chunk.valid());
-            if !chunk.invalid().is_empty() {
-                res.push_str(REPLACEMENT);
-            }
+    seen: rustc_hash::FxHashMap<u64, Vec<TextDrawKey>>,
+    dropped: u64,
+
+    revision: u64,
+}
+
+impl LayerTexts {
+    fn push(&mut self, draw: TextDraw) -> bool {
+        let fp = draw.fingerprint();
+        if self
+            .seen
+            .get(&fp)
+            .is_some_and(|bucket| bucket.iter().any(|key| key.matches_draw(&draw)))
+        {
+            return false;
         }
-
-        Cow::Owned(res)
-    }
-
-    /// Converts a [`Vec<u8>`] to a `String`, substituting invalid UTF-8
-    /// sequences with replacement characters.
-    ///
-    /// See [`from_utf8_lossy`] for more details.
-    ///
-    /// [`from_utf8_lossy`]: String::from_utf8_lossy
-    ///
-    /// Note that this function does not guarantee reuse of the original `Vec`
-    /// allocation.
-    ///
-    /// # Examples
-    ///
-    /// Basic usage:
-    ///
-    /// ```
-    /// // some bytes, in a vector
-    /// let sparkle_heart = vec![240, 159, 146, 150];
-    ///
-    /// let sparkle_heart = String::from_utf8_lossy_owned(sparkle_heart);
-    ///
-    /// assert_eq!(String::from("馃挅"), sparkle_heart);
-    /// ```
-    ///
-    /// Incorrect bytes:
-    ///
-    /// ```
-    /// // some invalid bytes
-    /// let input: Vec<u8> = b"Hello \xF0\x90\x80World".into();
-    /// let output = String::from_utf8_lossy_owned(input);
-    ///
-    /// assert_eq!(String::from("Hello 锟絎orld"), output);
-    /// ```
-    #[must_use]
-    #[cfg(not(no_global_oom_handling))]
-    #[stable(feature = "string_from_utf8_lossy_owned", since = "1.99.0")]
-    pub fn from_utf8_lossy_owned(v: Vec<u8>) -> String {
-        if let Cow::Owned(string) = String::from_utf8_lossy(&v) {
-            string
-        } else {
-            // SAFETY: `String::from_utf8_lossy`'s contract ensures that if
-            // it returns a `Cow::Borrowed`, it is a valid UTF-8 string.
-            // Otherwise, it returns a new allocation of an owned `String`, with
-            // replacement characters for invalid sequences, which is returned
-            // above.
-            unsafe { String::from_utf8_unchecked(v) }
-        }
-    }
-
-    /// Decode a native endian UTF-16鈥揺ncoded vector `v` into a `String`,
-    /// returning [`Err`] if `v` contains any invalid data.
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// // 饾劄music
-    /// let v = &[0xD834, 0xDD1E, 0x006d, 0x0075,
-    ///           0x0073, 0x0069, 0x0063];
-    /// assert_eq!(String::from("饾劄music"),
-    ///            String::from_utf16(v).unwrap());
-    ///
-    /// // 饾劄mu<invalid>ic
-    /// let v = &[0xD834, 0xDD1E, 0x006d, 0x0075,
-    ///           0xD800, 0x0069, 0x0063];
-    /// assert!(String::from_utf16(v).is_err());
-    /// ```
-    #[cfg(not(no_global_oom_handling))]
-    #[stable(feature = "rust1", since = "1.0.0")]
-    pub fn from_utf16(v: &[u16]) -> Result<String, FromUtf16Error> {
-        Self::from_utf16_units(v.iter().cloned(), v.len())
-    }
-
-    /// Decodes an iterator of UTF-16 code units into a `String`, returning
-    /// [`Err`] on the first lone surrogate. `capacity` should be the number of
-    /// code units, which is used to preallocate the output buffer.
-    // This isn't done via collect::<Result<_, _>>() for performance reasons.
-    // FIXME: the function can be simplified again when #48994 is closed.
-    #[cfg(not(no_global_oom_handling))]
-    #[inline]
-    fn from_utf16_units(
-        units: impl Iterator<Item = u16>,
-        capacity: usize,
-    ) -> Result<String, FromUtf16Error> {
-        let mut ret = String::with_capacity(capacity);
-        for c in char::decode_utf16(units) {
-            let Ok(c) = c else {
-                return Err(FromUtf16Error { kind: FromUtf16ErrorKind::LoneSurrogate });
-            };
-            ret.push(c);
-        }
-        Ok(ret)
-    }
-
-    /// Decode a native endian UTF-16鈥揺ncoded slice `v` into a `String`,
-    /// replacing invalid data with [the replacement character (`U+FFFD`)][U+FFFD].
-    ///
-    /// Unlike [`from_utf8_lossy`] which returns a [`Cow<'a, str>`],
-    /// `from_utf16_lossy` returns a `String` since the UTF-16 to UTF-8
-    /// conversion requires a memory allocation.
-    ///
-    /// [`from_utf8_lossy`]: String::from_utf8_lossy
-    /// [`Cow<'a, str>`]: crate::borrow::Cow "borrow::Cow"
-    /// [U+FFFD]: char::REPLACEMENT_CHARACTER
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// // 饾劄mus<invalid>ic<invalid>
-    /// let v = &[0xD834, 0xDD1E, 0x006d, 0x0075,
-    ///           0x0073, 0xDD1E, 0x0069, 0x0063,
-    ///           0xD834];
-    ///
-    /// assert_eq!(String::from("饾劄mus\u{FFFD}ic\u{FFFD}"),
-    ///            String::from_utf16_lossy(v));
-    /// ```
-    #[cfg(not(no_global_oom_handling))]
-    #[must_use]
-    #[inline]
-    #[stable(feature = "rust1", since = "1.0.0")]
-    pub fn from_utf16_lossy(v: &[u16]) -> String {
-        char::decode_utf16(v.iter().cloned())
-            .map(|r| r.unwrap_or(char::REPLACEMENT_CHARACTER))
-            .collect()
-    }
-
-    /// Decode a UTF-16LE鈥揺ncoded vector `v` into a `String`,
-    /// returning [`Err`] if `v` contains any invalid data.
-    ///
-    /// # Examples
-    ///
-    /// Basic usage:
-    ///
-    /// ```
-    /// // 饾劄music
-    /// let v = &[0x34, 0xD8, 0x1E, 0xDD, 0x6d, 0x00, 0x75, 0x00,
-    ///           0x73, 0x00, 0x69, 0x00, 0x63, 0x00];
-    /// assert_eq!(String::from("饾劄music"),
-    ///            String::from_utf16le(v).unwrap());
-    ///
-    /// // 饾劄mu<invalid>ic
-    /// let v = &[0x34, 0xD8, 0x1E, 0xDD, 0x6d, 0x00, 0x75, 0x00,
-    ///           0x00, 0xD8, 0x69, 0x00, 0x63, 0x00];
-    /// assert!(String::from_utf16le(v).is_err());
-    /// ```
-    #[cfg(not(no_global_oom_handling))]
-    #[stable(feature = "str_from_utf16_endian", since = "1.98.0")]
-    pub fn from_utf16le(v: &[u8]) -> Result<String, FromUtf16Error> {
-        let (chunks, []) = v.as_chunks::<2>() else {
-            return Err(FromUtf16Error { kind: FromUtf16ErrorKind::OddBytes });
-        };
-        // ignore-tidy-undocumented-unsafe
-        match (cfg!(target_endian = "little"), unsafe { v.align_to::<u16>() }) {
-            (true, ([], v, [])) => Self::from_utf16(v),
-            _ => {
-                Self::from_utf16_units(chunks.iter().copied().map(u16::from_le_bytes), chunks.len())
-            }
-        }
-    }
-
-    /// Decode a UTF-16LE鈥揺ncoded slice `v` into a `String`, replacing
-    /// invalid data with [the replacement character (`U+FFFD`)][U+FFFD].
-    ///
-    /// Unlike [`from_utf8_lossy`] which returns a [`Cow<'a, str>`],
-    /// `from_utf16le_lossy` returns a `String` since the UTF-16 to UTF-8
-    /// conversion requires a memory allocation.
-    ///
-    /// [`from_utf8_lossy`]: String::from_utf8_lossy
-    /// [`Cow<'a, str>`]: crate::borrow::Cow "borrow::Cow"
-    /// [U+FFFD]: char::REPLACEMENT_CHARACTER
-    ///
-    /// # Examples
-    ///
-    /// Basic usage:
-    ///
-    /// ```
-    /// // 饾劄mus<invalid>ic<invalid>
-    /// let v = &[0x34, 0xD8, 0x1E, 0xDD, 0x6d, 0x00, 0x75, 0x00,
-    ///           0x73, 0x00, 0x1E, 0xDD, 0x69, 0x00, 0x63, 0x00,
-    ///           0x34, 0xD8];
-    ///
-    /// assert_eq!(String::from("饾劄mus\u{FFFD}ic\u{FFFD}"),
-    ///            String::from_utf16le_lossy(v));
-    /// ```
-    #[cfg(not(no_global_oom_handling))]
-    #[stable(feature = "str_from_utf16_endian", since = "1.98.0")]
-    pub fn from_utf16le_lossy(v: &[u8]) -> String {
-        // ignore-tidy-undocumented-unsafe
-        match (cfg!(target_endian = "little"), unsafe { v.align_to::<u16>() }) {
-            (true, ([], v, [])) => Self::from_utf16_lossy(v),
-            (true, ([], v, [_remainder])) => Self::from_utf16_lossy(v) + "\u{FFFD}",
-            _ => {
-                let (chunks, remainder) = v.as_chunks::<2>();
-                let string = char::decode_utf16(chunks.iter().copied().map(u16::from_le_bytes))
-                    .map(|r| r.unwrap_or(char::REPLACEMENT_CHARACTER))
-                    .collect();
-                if remainder.is_empty() { string } else { string + "\u{FFFD}" }
-            }
-        }
-    }
-
-    /// Decode a UTF-16BE鈥揺ncoded vector `v` into a `String`,
-    /// returning [`Err`] if `v` contains any invalid data.
-    ///
-    /// # Examples
-    ///
-    /// Basic usage:
-    ///
-    /// ```
-    /// // 饾劄music
-    /// let v = &[0xD8, 0x34, 0xDD, 0x1E, 0x00, 0x6d, 0x00, 0x75,
-    ///           0x00, 0x73, 0x00, 0x69, 0x00, 0x63];
-    /// assert_eq!(String::from("饾劄music"),
-    ///            String::from_utf16be(v).unwrap());
-    ///
-    /// // 饾劄mu<invalid>ic
-    /// let v = &[0xD8, 0x34, 0xDD, 0x1E, 0x00, 0x6d, 0x00, 0x75,
-    ///           0xD8, 0x00, 0x00, 0x69, 0x00, 0x63];
-    /// assert!(String::from_utf16be(v).is_err());
-    /// ```
-    #[cfg(not(no_global_oom_handling))]
-    #[stable(feature = "str_from_utf16_endian", since = "1.98.0")]
-    pub fn from_utf16be(v: &[u8]) -> Result<String, FromUtf16Error> {
-        let (chunks, []) = v.as_chunks::<2>() else {
-            return Err(FromUtf16Error { kind: FromUtf16ErrorKind::OddBytes });
-        };
-        // ignore-tidy-undocumented-unsafe
-        match (cfg!(target_endian = "big"), unsafe { v.align_to::<u16>() }) {
-            (true, ([], v, [])) => Self::from_utf16(v),
-            _ => {
-                Self::from_utf16_units(chunks.iter().copied().map(u16::from_be_bytes), chunks.len())
-            }
-        }
-    }
-
-    /// Decode a UTF-16BE鈥揺ncoded slice `v` into a `String`, replacing
-    /// invalid data with [the replacement character (`U+FFFD`)][U+FFFD].
-    ///
-    /// Unlike [`from_utf8_lossy`] which returns a [`Cow<'a, str>`],
-    /// `from_utf16le_lossy` returns a `String` since the UTF-16 to UTF-8
-    /// conversion requires a memory allocation.
-    ///
-    /// [`from_utf8_lossy`]: String::from_utf8_lossy
-    /// [`Cow<'a, str>`]: crate::borrow::Cow "borrow::Cow"
-    /// [U+FFFD]: char::REPLACEMENT_CHARACTER
-    ///
-    /// # Examples
-    ///
-    /// Basic usage:
-    ///
-    /// ```
-    /// // 饾劄mus<invalid>ic<invalid>
-    /// let v = &[0xD8, 0x34, 0xDD, 0x1E, 0x00, 0x6d, 0x00, 0x75,
-    ///           0x00, 0x73, 0xDD, 0x1E, 0x00, 0x69, 0x00, 0x63,
-    ///           0xD8, 0x34];
-    ///
-    /// assert_eq!(String::from("饾劄mus\u{FFFD}ic\u{FFFD}"),
-    ///            String::from_utf16be_lossy(v));
-    /// ```
-    #[cfg(not(no_global_oom_handling))]
-    #[stable(feature = "str_from_utf16_endian", since = "1.98.0")]
-    pub fn from_utf16be_lossy(v: &[u8]) -> String {
-        // ignore-tidy-undocumented-unsafe
-        match (cfg!(target_endian = "big"), unsafe { v.align_to::<u16>() }) {
-            (true, ([], v, [])) => Self::from_utf16_lossy(v),
-            (true, ([], v, [_remainder])) => Self::from_utf16_lossy(v) + "\u{FFFD}",
-            _ => {
-                let (chunks, remainder) = v.as_chunks::<2>();
-                let string = char::decode_utf16(chunks.iter().copied().map(u16::from_be_bytes))
-                    .map(|r| r.unwrap_or(char::REPLACEMENT_CHARACTER))
-                    .collect();
-                if remainder.is_empty() { string } else { string + "\u{FFFD}" }
-            }
-        }
-    }
-
-    /// Decomposes a `String` into its raw components: `(pointer, length, capacity)`.
-    ///
-    /// Returns the raw pointer to the underlying data, the length of
-    /// the string (in bytes), and the allocated capacity of the data
-    /// (in bytes). These are the same arguments in the same order as
-    /// the arguments to [`from_raw_parts`].
-    ///
-    /// After calling this function, the caller is responsible for the
-    /// memory previously managed by the `String`. The only way to do
-    /// this is to convert the raw pointer, length, and capacity back
-    /// into a `String` with the [`from_raw_parts`] function, allowing
-    /// the destructor to perform the cleanup.
-    ///
-    /// If `capacity == 0`, then `pointer` may be dangling. Otherwise,
-    /// it will always be valid for reads and writes over `capacity`
-    /// bytes, and point to the start of the string.
-    ///
-    /// [`from_raw_parts`]: String::from_raw_parts
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// let s = String::from("hello");
-    ///
-    /// let (ptr, len, cap) = s.into_raw_parts();
-    ///
-    /// let rebuilt = unsafe { String::from_raw_parts(ptr, len, cap) };
-    /// assert_eq!(rebuilt, "hello");
-    /// ```
-    #[must_use = "losing the pointer will leak memory"]
-    #[stable(feature = "vec_into_raw_parts", since = "1.93.0")]
-    #[inline]
-    pub fn into_raw_parts(self) -> (*mut u8, usize, usize) {
-        self.vec.into_raw_parts()
-    }
-
-    /// Creates a new `String` from a pointer, a length and a capacity.
-    ///
-    /// # Safety
-    ///
-    /// This is highly unsafe, due to the number of invariants that aren't
-    /// checked:
-    ///
-    /// * all safety requirements for [`Vec::<u8>::from_raw_parts`].
-    /// * all safety requirements for [`String::from_utf8_unchecked`].
-    ///
-    /// Violating these may cause problems like corrupting the allocator's
-    /// internal data structures. For example, it is normally **not** safe to
-    /// build a `String` from a pointer to a C `char` array containing UTF-8
-    /// _unless_ you are certain that array was originally allocated by the
-    /// Rust standard library's allocator.
-    ///
-    /// The ownership of `buf` is effectively transferred to the
-    /// `String` which may then deallocate, reallocate or change the
-    /// contents of memory pointed to by the pointer at will. Ensure
-    /// that nothing else uses the pointer after calling this
-    /// function.
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// unsafe {
-    ///     let s = String::from("hello");
-    ///
-    ///     // Deconstruct the String into parts.
-    ///     let (ptr, len, capacity) = s.into_raw_parts();
-    ///
-    ///     let s = String::from_raw_parts(ptr, len, capacity);
-    ///
-    ///     assert_eq!(String::from("hello"), s);
-    /// }
-    /// ```
-    #[inline]
-    #[stable(feature = "rust1", since = "1.0.0")]
-    pub unsafe fn from_raw_parts(buf: *mut u8, length: usize, capacity: usize) -> String {
-        // SAFETY: Upheld by caller.
-        unsafe { String { vec: Vec::from_raw_parts(buf, length, capacity) } }
-    }
-
-    /// Converts a vector of bytes to a `String` without checking that the
-    /// string contains valid UTF-8.
-    ///
-    /// See the safe version, [`from_utf8`], for more details.
-    ///
-    /// [`from_utf8`]: String::from_utf8
-    ///
-    /// # Safety
-    ///
-    /// This function is unsafe because it does not check that the bytes passed
-    /// to it are valid UTF-8. If this constraint is violated, it may cause
-    /// memory unsafety issues with future users of the `String`, as the rest of
-    /// the standard library assumes that `String`s are valid UTF-8.
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// // some bytes, in a vector
-    /// let sparkle_heart = vec![240, 159, 146, 150];
-    ///
-    /// let sparkle_heart = unsafe {
-    ///     String::from_utf8_unchecked(sparkle_heart)
-    /// };
-    ///
-    /// assert_eq!("馃挅", sparkle_heart);
-    /// ```
-    #[inline]
-    #[must_use]
-    #[stable(feature = "rust1", since = "1.0.0")]
-    pub unsafe fn from_utf8_unchecked(bytes: Vec<u8>) -> String {
-        String { vec: bytes }
-    }
-
-    /// Converts a `String` into a byte vector.
-    ///
-    /// This consumes the `String`, so we do not need to copy its contents.
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// let s = String::from("hello");
-    /// let bytes = s.into_bytes();
-    ///
-    /// assert_eq!(&[104, 101, 108, 108, 111][..], &bytes[..]);
-    /// ```
-    #[inline]
-    #[must_use = "`self` will be dropped if the result is not used"]
-    #[stable(feature = "rust1", since = "1.0.0")]
-    #[rustc_const_stable(feature = "const_vec_string_slice", since = "1.87.0")]
-    #[rustc_allow_const_fn_unstable(const_precise_live_drops)]
-    pub const fn into_bytes(self) -> Vec<u8> {
-        self.vec
-    }
-
-    /// Extracts a string slice containing the entire `String`.
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// let s = String::from("foo");
-    ///
-    /// assert_eq!("foo", s.as_str());
-    /// ```
-    #[inline]
-    #[must_use]
-    #[stable(feature = "string_as_str", since = "1.7.0")]
-    #[rustc_diagnostic_item = "string_as_str"]
-    #[rustc_const_stable(feature = "const_vec_string_slice", since = "1.87.0")]
-    pub const fn as_str(&self) -> &str {
-        // SAFETY: String contents are stipulated to be valid UTF-8, invalid contents are an error
-        // at construction.
-        unsafe { str::from_utf8_unchecked(self.vec.as_slice()) }
-    }
-
-    /// Converts a `String` into a mutable string slice.
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// let mut s = String::from("foobar");
-    /// let s_mut_str = s.as_mut_str();
-    ///
-    /// s_mut_str.make_ascii_uppercase();
-    ///
-    /// assert_eq!("FOOBAR", s_mut_str);
-    /// ```
-    #[inline]
-    #[must_use]
-    #[stable(feature = "string_as_str", since = "1.7.0")]
-    #[rustc_diagnostic_item = "string_as_mut_str"]
-    #[rustc_const_stable(feature = "const_vec_string_slice", since = "1.87.0")]
-    pub const fn as_mut_str(&mut self) -> &mut str {
-        // SAFETY: String contents are stipulated to be valid UTF-8, invalid contents are an error
-        // at construction.
-        unsafe { str::from_utf8_unchecked_mut(self.vec.as_mut_slice()) }
-    }
-
-    /// Appends a given string slice onto the end of this `String`.
-    ///
-    /// # Panics
-    ///
-    /// Panics if the new capacity exceeds `isize::MAX` _bytes_.
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// let mut s = String::from("foo");
-    ///
-    /// s.push_str("bar");
-    ///
-    /// assert_eq!("foobar", s);
-    /// ```
-    #[cfg(not(no_global_oom_handling))]
-    #[inline]
-    #[stable(feature = "rust1", since = "1.0.0")]
-    #[rustc_confusables("append", "push")]
-    #[rustc_diagnostic_item = "string_push_str"]
-    pub fn push_str(&mut self, string: &str) {
-        self.vec.extend_from_slice(string.as_bytes())
-    }
-
-    /// Appends a given string slice onto the end of this `String`, returning
-    /// [`TryReserveError`] otherwise.
-    #[cfg_attr(
-        not(no_global_oom_handling),
-        expect(
-            dead_code,
-            reason = "currently only used in IO module when global OOM handling is disabled"
-        )
-    )]
-    pub(crate) fn try_push_str(&mut self, string: &str) -> Result<(), TryReserveError> {
-        self.vec.try_extend_from_slice_of_bytes(string.as_bytes())
-    }
-
-    #[cfg(not(no_global_oom_handling))]
-    #[inline]
-    fn push_str_slice(&mut self, slice: &[&str]) {
-        // use saturating arithmetic to ensure that in the case of an overflow, reserve() throws OOM
-        let additional: Saturating<usize> = slice.iter().map(|x| Saturating(x.len())).sum();
-        self.reserve(additional.0);
-        let (ptr, len, cap) = core::mem::take(self).into_raw_parts();
-        // ignore-tidy-undocumented-unsafe
-        unsafe {
-            let mut dst = ptr.add(len);
-            for new in slice {
-                core::ptr::copy_nonoverlapping(new.as_ptr(), dst, new.len());
-                dst = dst.add(new.len());
-            }
-            *self = String::from_raw_parts(ptr, len + additional.0, cap);
-        }
-    }
-
-    /// Copies elements from `src` range to the end of the string.
-    ///
-    /// # Panics
-    ///
-    /// Panics if the range has `start_bound > end_bound`, if the range is
-    /// bounded on either end and does not lie on a [`char`] boundary, or if the
-    /// new capacity exceeds `isize::MAX` bytes.
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// let mut string = String::from("abcde");
-    ///
-    /// string.extend_from_within(2..);
-    /// assert_eq!(string, "abcdecde");
-    ///
-    /// string.extend_from_within(..2);
-    /// assert_eq!(string, "abcdecdeab");
-    ///
-    /// string.extend_from_within(4..8);
-    /// assert_eq!(string, "abcdecdeabecde");
-    /// ```
-    #[cfg(not(no_global_oom_handling))]
-    #[stable(feature = "string_extend_from_within", since = "1.87.0")]
-    #[track_caller]
-    pub fn extend_from_within<R>(&mut self, src: R)
-    where
-        R: RangeBounds<usize>,
-    {
-        let src @ Range { start, end } = slice::range(src, ..self.len());
-
-        assert!(self.is_char_boundary(start));
-        assert!(self.is_char_boundary(end));
-
-        self.vec.extend_from_within(src);
-    }
-
-    /// Returns this `String`'s capacity, in bytes.
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// let s = String::with_capacity(10);
-    ///
-    /// assert!(s.capacity() >= 10);
-    /// ```
-    #[inline]
-    #[must_use]
-    #[stable(feature = "rust1", since = "1.0.0")]
-    #[rustc_const_stable(feature = "const_vec_string_slice", since = "1.87.0")]
-    pub const fn capacity(&self) -> usize {
-        self.vec.capacity()
-    }
-
-    /// Reserves capacity for at least `additional` bytes more than the
-    /// current length. The allocator may reserve more space to speculatively
-    /// avoid frequent allocations. After calling `reserve`,
-    /// capacity will be greater than or equal to `self.len() + additional`.
-    /// Does nothing if capacity is already sufficient.
-    ///
-    /// # Panics
-    ///
-    /// Panics if the new capacity exceeds `isize::MAX` _bytes_.
-    ///
-    /// # Examples
-    ///
-    /// Basic usage:
-    ///
-    /// ```
-    /// let mut s = String::new();
-    ///
-    /// s.reserve(10);
-    ///
-    /// assert!(s.capacity() >= 10);
-    /// ```
-    ///
-    /// This might not actually increase the capacity:
-    ///
-    /// ```
-    /// let mut s = String::with_capacity(10);
-    /// s.push('a');
-    /// s.push('b');
-    ///
-    /// // s now has a length of 2 and a capacity of at least 10
-    /// let capacity = s.capacity();
-    /// assert_eq!(2, s.len());
-    /// assert!(capacity >= 10);
-    ///
-    /// // Since we already have at least an extra 8 capacity, calling this...
-    /// s.reserve(8);
-    ///
-    /// // ... doesn't actually increase.
-    /// assert_eq!(capacity, s.capacity());
-    /// ```
-    #[cfg(not(no_global_oom_handling))]
-    #[inline]
-    #[stable(feature = "rust1", since = "1.0.0")]
-    pub fn reserve(&mut self, additional: usize) {
-        self.vec.reserve(additional)
-    }
-
-    /// Reserves the minimum capacity for at least `additional` bytes more than
-    /// the current length. Unlike [`reserve`], this will not
-    /// deliberately over-allocate to speculatively avoid frequent allocations.
-    /// After calling `reserve_exact`, capacity will be greater than or equal to
-    /// `self.len() + additional`. Does nothing if the capacity is already
-    /// sufficient.
-    ///
-    /// [`reserve`]: String::reserve
-    ///
-    /// # Panics
-    ///
-    /// Panics if the new capacity exceeds `isize::MAX` _bytes_.
-    ///
-    /// # Examples
-    ///
-    /// Basic usage:
-    ///
-    /// ```
-    /// let mut s = String::new();
-    ///
-    /// s.reserve_exact(10);
-    ///
-    /// assert!(s.capacity() >= 10);
-    /// ```
-    ///
-    /// This might not actually increase the capacity:
-    ///
-    /// ```
-    /// let mut s = String::with_capacity(10);
-    /// s.push('a');
-    /// s.push('b');
-    ///
-    /// // s now has a length of 2 and a capacity of at least 10
-    /// let capacity = s.capacity();
-    /// assert_eq!(2, s.len());
-    /// assert!(capacity >= 10);
-    ///
-    /// // Since we already have at least an extra 8 capacity, calling this...
-    /// s.reserve_exact(8);
-    ///
-    /// // ... doesn't actually increase.
-    /// assert_eq!(capacity, s.capacity());
-    /// ```
-    #[cfg(not(no_global_oom_handling))]
-    #[inline]
-    #[stable(feature = "rust1", since = "1.0.0")]
-    pub fn reserve_exact(&mut self, additional: usize) {
-        self.vec.reserve_exact(additional)
-    }
-
-    /// Tries to reserve capacity for at least `additional` bytes more than the
-    /// current length. The allocator may reserve more space to speculatively
-    /// avoid frequent allocations. After calling `try_reserve`, capacity will be
-    /// greater than or equal to `self.len() + additional` if it returns
-    /// `Ok(())`. Does nothing if capacity is already sufficient. This method
-    /// preserves the contents even if an error occurs.
-    ///
-    /// # Errors
-    ///
-    /// If the capacity overflows, or the allocator reports a failure, then an error
-    /// is returned.
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// use std::collections::TryReserveError;
-    ///
-    /// fn process_data(data: &str) -> Result<String, TryReserveError> {
-    ///     let mut output = String::new();
-    ///
-    ///     // Pre-reserve the memory, exiting if we can't
-    ///     output.try_reserve(data.len())?;
-    ///
-    ///     // Now we know this can't OOM in the middle of our complex work
-    ///     output.push_str(data);
-    ///
-    ///     Ok(output)
-    /// }
-    /// # process_data("rust").expect("reserving capacity for 12 bytes should never fail");
-    /// ```
-    #[stable(feature = "try_reserve", since = "1.57.0")]
-    pub fn try_reserve(&mut self, additional: usize) -> Result<(), TryReserveError> {
-        self.vec.try_reserve(additional)
-    }
-
-    /// Tries to reserve the minimum capacity for at least `additional` bytes
-    /// more than the current length. Unlike [`try_reserve`], this will not
-    /// deliberately over-allocate to speculatively avoid frequent allocations.
-    /// After calling `try_reserve_exact`, capacity will be greater than or
-    /// equal to `self.len() + additional` if it returns `Ok(())`.
-    /// Does nothing if the capacity is already sufficient.
-    ///
-    /// Note that the allocator may give the collection more space than it
-    /// requests. Therefore, capacity can not be relied upon to be precisely
-    /// minimal. Prefer [`try_reserve`] if future insertions are expected.
-    ///
-    /// [`try_reserve`]: String::try_reserve
-    ///
-    /// # Errors
-    ///
-    /// If the capacity overflows, or the allocator reports a failure, then an error
-    /// is returned.
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// use std::collections::TryReserveError;
-    ///
-    /// fn process_data(data: &str) -> Result<String, TryReserveError> {
-    ///     let mut output = String::new();
-    ///
-    ///     // Pre-reserve the memory, exiting if we can't
-    ///     output.try_reserve_exact(data.len())?;
-    ///
-    ///     // Now we know this can't OOM in the middle of our complex work
-    ///     output.push_str(data);
-    ///
-    ///     Ok(output)
-    /// }
-    /// # process_data("rust").expect("reserving capacity for 12 bytes should never fail");
-    /// ```
-    #[stable(feature = "try_reserve", since = "1.57.0")]
-    pub fn try_reserve_exact(&mut self, additional: usize) -> Result<(), TryReserveError> {
-        self.vec.try_reserve_exact(additional)
-    }
-
-    /// Shrinks the capacity of this `String` to match its length.
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// let mut s = String::from("foo");
-    ///
-    /// s.reserve(100);
-    /// assert!(s.capacity() >= 100);
-    ///
-    /// s.shrink_to_fit();
-    /// assert_eq!(3, s.capacity());
-    /// ```
-    #[cfg(not(no_global_oom_handling))]
-    #[inline]
-    #[stable(feature = "rust1", since = "1.0.0")]
-    pub fn shrink_to_fit(&mut self) {
-        self.vec.shrink_to_fit()
-    }
-
-    /// Shrinks the capacity of this `String` with a lower bound.
-    ///
-    /// The capacity will remain at least as large as both the length
-    /// and the supplied value.
-    ///
-    /// If the current capacity is less than the lower limit, this is a no-op.
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// let mut s = String::from("foo");
-    ///
-    /// s.reserve(100);
-    /// assert!(s.capacity() >= 100);
-    ///
-    /// s.shrink_to(10);
-    /// assert!(s.capacity() >= 10);
-    /// s.shrink_to(0);
-    /// assert!(s.capacity() >= 3);
-    /// ```
-    #[cfg(not(no_global_oom_handling))]
-    #[inline]
-    #[stable(feature = "shrink_to", since = "1.56.0")]
-    pub fn shrink_to(&mut self, min_capacity: usize) {
-        self.vec.shrink_to(min_capacity)
-    }
-
-    /// Appends the given [`char`] to the end of this `String`.
-    ///
-    /// # Panics
-    ///
-    /// Panics if the new capacity exceeds `isize::MAX` _bytes_.
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// let mut s = String::from("abc");
-    ///
-    /// s.push('1');
-    /// s.push('2');
-    /// s.push('3');
-    ///
-    /// assert_eq!("abc123", s);
-    /// ```
-    #[cfg(not(no_global_oom_handling))]
-    #[inline]
-    #[stable(feature = "rust1", since = "1.0.0")]
-    pub fn push(&mut self, ch: char) {
-        let len = self.len();
-        let ch_len = ch.len_utf8();
-        self.reserve(ch_len);
-
-        // SAFETY: Just reserved capacity for at least the length needed to encode `ch`.
-        unsafe {
-            core::char::encode_utf8_raw_unchecked(ch as u32, self.vec.as_mut_ptr().add(len));
-            self.vec.set_len(len + ch_len);
-        }
-    }
-
-    /// Returns a byte slice of this `String`'s contents.
-    ///
-    /// The inverse of this method is [`from_utf8`].
-    ///
-    /// [`from_utf8`]: String::from_utf8
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// let s = String::from("hello");
-    ///
-    /// assert_eq!(&[104, 101, 108, 108, 111], s.as_bytes());
-    /// ```
-    #[inline]
-    #[must_use]
-    #[stable(feature = "rust1", since = "1.0.0")]
-    #[rustc_const_stable(feature = "const_vec_string_slice", since = "1.87.0")]
-    pub const fn as_bytes(&self) -> &[u8] {
-        self.vec.as_slice()
-    }
-
-    /// Shortens this `String` to the specified length.
-    ///
-    /// If `new_len` is greater than or equal to the string's current length, this has no
-    /// effect.
-    ///
-    /// Note that this method has no effect on the allocated capacity
-    /// of the string
-    ///
-    /// # Panics
-    ///
-    /// Panics if `new_len` does not lie on a [`char`] boundary.
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// let mut s = String::from("hello");
-    ///
-    /// s.truncate(2);
-    ///
-    /// assert_eq!("he", s);
-    /// ```
-    #[inline]
-    #[stable(feature = "rust1", since = "1.0.0")]
-    #[track_caller]
-    pub fn truncate(&mut self, new_len: usize) {
-        if new_len <= self.len() {
-            assert!(self.is_char_boundary(new_len));
-            self.vec.truncate(new_len)
-        }
-    }
-
-    /// Removes the last character from the string buffer and returns it.
-    ///
-    /// Returns [`None`] if this `String` is empty.
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// let mut s = String::from("ab膷");
-    ///
-    /// assert_eq!(s.pop(), Some('膷'));
-    /// assert_eq!(s.pop(), Some('b'));
-    /// assert_eq!(s.pop(), Some('a'));
-    ///
-    /// assert_eq!(s.pop(), None);
-    /// ```
-    #[inline]
-    #[stable(feature = "rust1", since = "1.0.0")]
-    pub fn pop(&mut self) -> Option<char> {
-        let ch = self.chars().rev().next()?;
-        let newlen = self.len() - ch.len_utf8();
-        // ignore-tidy-undocumented-unsafe
-        unsafe {
-            self.vec.set_len(newlen);
-        }
-        Some(ch)
-    }
-
-    /// Removes a [`char`] from this `String` at byte position `idx` and returns it.
-    ///
-    /// Copies all bytes after the removed char to new positions.
-    ///
-    /// Note that calling this in a loop can result in quadratic behavior.
-    ///
-    /// # Panics
-    ///
-    /// Panics if `idx` is larger than or equal to the `String`'s length,
-    /// or if it does not lie on a [`char`] boundary.
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// let mut s = String::from("ab莽");
-    ///
-    /// assert_eq!(s.remove(0), 'a');
-    /// assert_eq!(s.remove(1), '莽');
-    /// assert_eq!(s.remove(0), 'b');
-    /// ```
-    #[inline]
-    #[stable(feature = "rust1", since = "1.0.0")]
-    #[track_caller]
-    #[rustc_confusables("delete", "take")]
-    pub fn remove(&mut self, idx: usize) -> char {
-        let ch = match self[idx..].chars().next() {
-            Some(ch) => ch,
-            None => panic!("cannot remove a char from the end of a string"),
-        };
-
-        let next = idx + ch.len_utf8();
-        let len = self.len();
-        // ignore-tidy-undocumented-unsafe
-        unsafe {
-            ptr::copy(self.vec.as_ptr().add(next), self.vec.as_mut_ptr().add(idx), len - next);
-            self.vec.set_len(len - (next - idx));
-        }
-        ch
-    }
-
-    /// Remove all matches of pattern `pat` in the `String`.
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// #![feature(string_remove_matches)]
-    /// let mut s = String::from("Trees are not green, the sky is not blue.");
-    /// s.remove_matches("not ");
-    /// assert_eq!("Trees are green, the sky is blue.", s);
-    /// ```
-    ///
-    /// Matches will be detected and removed iteratively, so in cases where
-    /// patterns overlap, only the first pattern will be removed:
-    ///
-    /// ```
-    /// #![feature(string_remove_matches)]
-    /// let mut s = String::from("banana");
-    /// s.remove_matches("ana");
-    /// assert_eq!("bna", s);
-    /// ```
-    #[cfg(not(no_global_oom_handling))]
-    #[unstable(feature = "string_remove_matches", issue = "72826")]
-    pub fn remove_matches<P: Pattern>(&mut self, pat: P) {
-        use core::str::pattern::Searcher;
-
-        let rejections = {
-            let mut searcher = pat.into_searcher(self);
-            // Per Searcher::next:
-            //
-            // A Match result needs to contain the whole matched pattern,
-            // however Reject results may be split up into arbitrary many
-            // adjacent fragments. Both ranges may have zero length.
-            //
-            // In practice the implementation of Searcher::next_match tends to
-            // be more efficient, so we use it here and do some work to invert
-            // matches into rejections since that's what we want to copy below.
-            let mut front = 0;
-            let rejections: Vec<_> = from_fn(|| {
-                let (start, end) = searcher.next_match()?;
-                let prev_front = front;
-                front = end;
-                Some((prev_front, start))
-            })
-            .collect();
-            rejections.into_iter().chain(core::iter::once((front, self.len())))
-        };
-
-        let mut len = 0;
-        let ptr = self.vec.as_mut_ptr();
-
-        for (start, end) in rejections {
-            let count = end - start;
-            if start != len {
-                // SAFETY: per Searcher::next:
-                //
-                // The stream of Match and Reject values up to a Done will
-                // contain index ranges that are adjacent, non-overlapping,
-                // covering the whole haystack, and laying on utf8
-                // boundaries.
-                unsafe {
-                    ptr::copy(ptr.add(start), ptr.add(len), count);
+        if self.draws.len() >= MAX_TEXT_DRAWS_PER_LAYER {
+            let oldest = self.draws.pop_front().expect("len >= cap");
+            let ofp = oldest.fingerprint();
+            if let Some(bucket) = self.seen.get_mut(&ofp) {
+                if let Some(pos) = bucket.iter().position(|key| key.matches_draw(&oldest)) {
+                    bucket.remove(pos);
+                }
+                if bucket.is_empty() {
+                    self.seen.remove(&ofp);
                 }
             }
-            len += count;
+            self.dropped += 1;
         }
+        self.seen.entry(fp).or_default().push(draw.dedup_key());
+        self.draws.push_back(draw);
+        true
+    }
+}
 
-        // ignore-tidy-undocumented-unsafe
-        unsafe {
-            self.vec.set_len(len);
+#[derive(Clone, Debug)]
+struct FrozenVersion {
+    owner: LayerId,
+    surface: crate::FrozenSurface,
+    tinted_glyph: bool,
+}
+
+#[derive(Clone, Debug)]
+struct GlyphChain {
+    asset: Vec<u8>,
+
+    cell: Option<(u32, u32, u32, u32)>,
+    width: u32,
+    height: u32,
+    tint: Option<u32>,
+
+    copy_id: Option<CopyId>,
+
+    meido_seq: Option<u64>,
+
+    merged: bool,
+}
+
+#[derive(Clone, Copy, Debug, Default)]
+struct LayerTail {
+    last_non_meido_seq: u64,
+
+    last_meido: Option<(u64, Option<u32>)>,
+}
+
+fn decrement_layer_count(counts: &mut rustc_hash::FxHashMap<LayerId, u32>, id: &LayerId) {
+    let Some(count) = counts.get_mut(id) else {
+        return;
+    };
+    *count = count.saturating_sub(1);
+    if *count == 0 {
+        counts.remove(id);
+    }
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+struct MenuEntry {
+    name: Option<Vec<u8>>,
+
+    enabled: Option<i64>,
+
+    alpha: Option<i64>,
+
+    z: Option<i64>,
+
+    check: Option<i64>,
+
+    code: Option<i64>,
+}
+
+type PixelPaint<'a> = dyn Fn(&mut [u8], u32, u32) + 'a;
+pub type TextPaint = Box<PixelPaint<'static>>;
+type TextRasterizer = Box<dyn FnMut(&TextDraw) -> Option<TextPaint>>;
+type GlyphLoader = Box<dyn Fn(&[u8]) -> Option<std::rc::Rc<crate::surface::Texture>>>;
+
+pub struct GfxState {
+    text_rasterizer: Option<TextRasterizer>,
+    glyph_loader: Option<GlyphLoader>,
+    params: ParamTable,
+    config: GfxConfig,
+
+    text_codec: Codec,
+
+    nodes: FxHashMap<LayerId, Node>,
+    roots: rustc_hash::FxHashSet<LayerId>,
+    frame_order: std::cell::RefCell<Option<Vec<LayerId>>>,
+    seq: u64,
+    copy_seq: u64,
+
+    texture_seq: u64,
+
+    frame_start_seq: u64,
+    frame: u64,
+
+    style: TextStyle,
+
+    style_slots: [TextStyle; 8],
+
+    style_slot: usize,
+
+    text_pending: Option<TextPending>,
+
+    current_text: LayerId,
+
+    text_surface: TextSurface,
+
+    text_layout_cache: std::cell::RefCell<Option<(u64, TextLayoutFrame)>>,
+
+    text_revision_seq: u64,
+
+    text_draws: BTreeMap<LayerId, LayerTexts>,
+
+    text_draws_rev: u64,
+
+    text_draws_cache: std::cell::RefCell<Option<(u64, std::sync::Arc<[crate::text::TextDraw]>)>>,
+
+    glyph_chains: BTreeMap<LayerId, GlyphChain>,
+    resident_assets: crate::ResidentAssets,
+    frozen_pixels: BTreeMap<CopyId, FrozenVersion>,
+    copy_log: Vec<CopyOp>,
+    image_log: Vec<ImageOp>,
+
+    pending_removed: rustc_hash::FxHashSet<LayerId>,
+
+    snapshot_reads: rustc_hash::FxHashMap<CopyId, smallvec::SmallVec<[(u64, u32); 2]>>,
+    image_target_counts: rustc_hash::FxHashMap<LayerId, u32>,
+    image_source_counts: rustc_hash::FxHashMap<LayerId, u32>,
+    copy_dest_counts: rustc_hash::FxHashMap<LayerId, u32>,
+
+    layer_tail: rustc_hash::FxHashMap<LayerId, LayerTail>,
+
+    chain_diag_budget: u8,
+
+    copy_log_dropped: u64,
+    image_log_dropped: u64,
+
+    diags: BTreeMap<std::rc::Rc<(String, String, String)>, error::FrameDiag>,
+
+    last_diag_key: Option<std::rc::Rc<(String, String, String)>>,
+
+    script_labels: rustc_hash::FxHashMap<u32, std::rc::Rc<str>>,
+
+    cur_call: Option<(u32, u32)>,
+
+    cur_call_cmd: String,
+
+    cg_names: Vec<Option<std::rc::Rc<str>>>,
+
+    cgact_names: Vec<Option<std::rc::Rc<str>>>,
+    cgend_names: Vec<Option<std::rc::Rc<str>>>,
+
+    path_interner: crate::path::PathInterner,
+
+    menu_names: Vec<Option<std::rc::Rc<str>>>,
+
+    idno_alias: bool,
+
+    menu: BTreeMap<Vec<u8>, MenuEntry>,
+
+    windows: BTreeMap<u8, WindowState>,
+
+    asset_sizes: FxHashMap<Vec<u8>, SizeU32>,
+
+    movie_metas: FxHashMap<Vec<u8>, MovieInfo>,
+
+    movie_overlay: Option<MovieOverlay>,
+
+    subtitle_overlay: Option<SubtitleOverlay>,
+
+    font_families: Vec<Vec<u8>>,
+
+    font_default_name: Option<Vec<u8>>,
+
+    font_engine_families: Vec<Vec<u8>>,
+
+    screen_snapshots: BTreeMap<CopyId, std::sync::Arc<crate::frame::ScreenSnapshot>>,
+
+    snapshot_layers_rev: u64,
+
+    snapshot_layers_cache:
+        std::cell::RefCell<Option<(u64, std::rc::Rc<std::collections::HashSet<LayerId>>)>>,
+
+    #[cfg(feature = "capture-probe")]
+    screen_probe: std::cell::RefCell<Option<(LayerId, Option<crate::FrozenSurface>)>>,
+    screen_snapshot_requests: u64,
+    last_screen_key: std::cell::Cell<Option<u64>>,
+    screen_contract_epoch: std::cell::Cell<u64>,
+    screen_contract_cache: std::cell::RefCell<Option<(u64, u64)>>,
+    screen_contract_key_builds: std::cell::Cell<u64>,
+    screen_contract_key_cache_hits: std::cell::Cell<u64>,
+
+    last_screen_capture: Option<(u64, std::sync::Arc<crate::frame::ScreenSnapshot>)>,
+
+    windows_rev: u64,
+    windows_cache: std::cell::RefCell<Option<(u64, Vec<WindowState>)>>,
+
+    diags_rev: u64,
+    diags_cache: std::cell::RefCell<Option<(u64, Vec<error::FrameDiag>)>>,
+
+    baked_images: std::cell::RefCell<BTreeMap<LayerId, (TextureRef, i16, u64)>>,
+
+    image_results: BTreeMap<LayerId, ImageResult>,
+
+    pending_baked: std::cell::RefCell<BTreeMap<LayerId, (TextureRef, i16, u64)>>,
+
+    baked_copies: std::cell::RefCell<BTreeSet<CopyId>>,
+
+    pending_copies: std::cell::RefCell<BTreeMap<CopyId, LayerId>>,
+
+    snapshot_sizes: BTreeMap<CopyId, SizeU32>,
+
+    snapshot_origins: BTreeMap<CopyId, (i64, i64)>,
+
+    snapshot_files: BTreeMap<CopyId, Vec<u8>>,
+
+    snapshot_sources: BTreeMap<CopyId, CopyId>,
+
+    snapshot_regions: BTreeMap<CopyId, CopyRegion>,
+
+    pointer: (i64, i64),
+
+    preload_pending: BTreeSet<Vec<u8>>,
+
+    preloaded: BTreeSet<Vec<u8>>,
+}
+
+pub type TextView<'a> = (&'a [u8], Option<&'a [u8]>, &'a TextStyle, (i64, i64));
+
+#[derive(Clone, Debug, Default)]
+struct TextPending {
+    bytes: Vec<u8>,
+
+    flags: Option<Vec<u8>>,
+    style: TextStyle,
+    frame: u64,
+}
+
+#[derive(Clone, Debug, Default)]
+struct TextSurface {
+    layer: Option<LayerId>,
+    page_seq: u64,
+
+    applied: usize,
+    glyphs: Vec<TextGlyph>,
+
+    rev: u64,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum FastCg {
+    Miss,
+    NoOp,
+    Changed,
+}
+
+#[derive(Default)]
+struct ProbeCache<'a> {
+    sorted: rustc_hash::FxHashMap<Option<&'a LayerId>, std::rc::Rc<[&'a LayerId]>>,
+
+    visible: rustc_hash::FxHashMap<&'a LayerId, bool>,
+
+    mask_base: rustc_hash::FxHashMap<&'a LayerId, Option<TextureRef>>,
+
+    mask_transform: rustc_hash::FxHashMap<&'a LayerId, MaskTransform>,
+}
+
+pub trait TextureSampler {
+    fn size(&mut self, texture: &TextureRef) -> Option<SizeU32>;
+
+    fn sample(&mut self, texture: &TextureRef, x: i64, y: i64) -> Option<[u8; 4]>;
+}
+
+fn alias_legacy_layer_names(names: Vec<Option<std::rc::Rc<str>>>) -> Vec<Option<std::rc::Rc<str>>> {
+    let has = |target: &str| names.iter().flatten().any(|n| &**n == target);
+    let idno = has("IDNO");
+    let tidno = has("TIDNO");
+    names
+        .into_iter()
+        .map(|slot| {
+            slot.map(|name| {
+                let mapped = match &*name {
+                    "NO" if !idno => Some("IDNO"),
+                    "NO2" if !idno => Some("IDNO2"),
+                    "NO3" if !idno => Some("IDNO3"),
+                    "TNO" if !tidno => Some("TIDNO"),
+                    _ => None,
+                };
+                mapped.map_or(name, std::rc::Rc::from)
+            })
+        })
+        .collect()
+}
+
+impl GfxState {
+    pub fn from_tables(tables: &TableSet, mut config: GfxConfig) -> Result<Self, Diag> {
+        let params = ParamTable::from_tables(tables);
+        params.validate()?;
+
+        let order = if tables.boot.yscm.version == 500 {
+            probe_order_from_codes_v500(&tables.boot.config.image_ext_order)
+        } else {
+            probe_order_from_codes(&tables.boot.config.image_ext_order)
+        };
+
+        if !order.is_empty() {
+            config.image_probe_order = order;
+        }
+        if config.image_probe_order.is_empty() {
+            return Err(error::fatal(
+                error::code::CONFIG_PROBE_ORDER_MISSING,
+                "the project's yscfg image_ext_order is empty and the host did not inject a probe order; refusing to start per A5 (no built-in fallback table)",
+            )
+            .at_table("yscfg"));
+        }
+        let cfg = &tables.boot.config;
+        if cfg.width != 0 && cfg.height != 0 {
+            config.viewport = Viewport::new(cfg.width, cfg.height);
+        }
+        if config.window_title.is_empty() && !cfg.title.is_empty() {
+            config.window_title = cfg.title.clone();
+        }
+        Ok(Self::new(params, config))
+    }
+
+    pub fn new(params: ParamTable, config: GfxConfig) -> Self {
+        let mut windows = BTreeMap::new();
+        let mut main_win = WindowState::new(0, Some(config.main_layer_set.clone()));
+        main_win.caption = config.window_title.clone();
+        windows.insert(0, main_win);
+
+        let cg_names = alias_legacy_layer_names(match params.names_for("CG") {
+            Some(names) => names.to_vec(),
+            None => Vec::new(),
+        });
+        let cgact_names = alias_legacy_layer_names(match params.names_for("CGACT") {
+            Some(names) => names.to_vec(),
+            None => Vec::new(),
+        });
+        let cgend_names = alias_legacy_layer_names(match params.names_for("CGEND") {
+            Some(names) => names.to_vec(),
+            None => Vec::new(),
+        });
+        let menu_names = match params.names_for("MENU") {
+            Some(names) => names.to_vec(),
+            None => Vec::new(),
+        };
+        let idno_alias = params.names_for("CGINFO").is_some_and(|names| {
+            names.iter().flatten().any(|n| &**n == "NO")
+                && !names.iter().flatten().any(|n| &**n == "IDNO")
+        });
+        let text_codec = config.display.default;
+        let mut s = Self {
+            text_rasterizer: None,
+            glyph_loader: None,
+            params,
+            config,
+            text_codec,
+            nodes: FxHashMap::default(),
+            roots: Default::default(),
+            frame_order: Default::default(),
+            seq: 0,
+            copy_seq: 0,
+            texture_seq: 0,
+            frame_start_seq: 0,
+            frame: 0,
+            style: TextStyle::default(),
+            style_slots: std::array::from_fn(|_| TextStyle::default()),
+            style_slot: 0,
+            text_pending: None,
+            current_text: LayerId::new(Vec::new()),
+            text_surface: TextSurface::default(),
+            text_layout_cache: std::cell::RefCell::new(None),
+            text_revision_seq: 0,
+            text_draws: BTreeMap::new(),
+            text_draws_rev: 0,
+            text_draws_cache: std::cell::RefCell::new(None),
+            pending_removed: rustc_hash::FxHashSet::default(),
+            glyph_chains: BTreeMap::new(),
+            resident_assets: Default::default(),
+            frozen_pixels: BTreeMap::new(),
+            copy_log: Vec::new(),
+            image_log: Vec::new(),
+            snapshot_reads: rustc_hash::FxHashMap::default(),
+            image_target_counts: rustc_hash::FxHashMap::default(),
+            image_source_counts: Default::default(),
+            copy_dest_counts: rustc_hash::FxHashMap::default(),
+            layer_tail: rustc_hash::FxHashMap::default(),
+            chain_diag_budget: 8,
+            copy_log_dropped: 0,
+            image_log_dropped: 0,
+            diags: BTreeMap::new(),
+            last_diag_key: None,
+            script_labels: rustc_hash::FxHashMap::default(),
+            cur_call: None,
+            cur_call_cmd: String::new(),
+            cg_names,
+            cgact_names,
+            cgend_names,
+            path_interner: Default::default(),
+            menu_names,
+            idno_alias,
+            menu: BTreeMap::new(),
+            windows,
+            asset_sizes: FxHashMap::default(),
+            movie_metas: FxHashMap::default(),
+            movie_overlay: None,
+            subtitle_overlay: None,
+            font_families: Vec::new(),
+            font_default_name: None,
+            font_engine_families: Vec::new(),
+            screen_snapshots: BTreeMap::new(),
+            snapshot_layers_rev: 0,
+            snapshot_layers_cache: std::cell::RefCell::new(None),
+            #[cfg(feature = "capture-probe")]
+            screen_probe: Default::default(),
+            screen_snapshot_requests: 0,
+            last_screen_key: std::cell::Cell::new(None),
+            screen_contract_epoch: std::cell::Cell::new(0),
+            screen_contract_cache: std::cell::RefCell::new(None),
+            screen_contract_key_builds: std::cell::Cell::new(0),
+            screen_contract_key_cache_hits: std::cell::Cell::new(0),
+            last_screen_capture: None,
+            windows_rev: 0,
+            windows_cache: std::cell::RefCell::new(None),
+            diags_rev: 0,
+            diags_cache: std::cell::RefCell::new(None),
+            baked_images: std::cell::RefCell::new(BTreeMap::new()),
+            image_results: BTreeMap::new(),
+            pending_baked: std::cell::RefCell::new(BTreeMap::new()),
+            baked_copies: std::cell::RefCell::new(BTreeSet::new()),
+            pending_copies: std::cell::RefCell::new(BTreeMap::new()),
+            snapshot_sizes: BTreeMap::new(),
+            snapshot_origins: BTreeMap::new(),
+            snapshot_files: BTreeMap::new(),
+            snapshot_sources: BTreeMap::new(),
+            snapshot_regions: BTreeMap::new(),
+            preload_pending: BTreeSet::new(),
+            preloaded: BTreeSet::new(),
+            pointer: (0, 0),
+        };
+        s.ensure_w0();
+        s
+    }
+
+    pub fn config(&self) -> &GfxConfig {
+        &self.config
+    }
+
+    pub fn set_viewport(&mut self, viewport: Viewport) {
+        self.invalidate_frame();
+        self.config.viewport = viewport;
+        if let Some(w0) = self.nodes.get_mut(&Self::w0()) {
+            Arc::make_mut(&mut w0.layer).kind = LayerKind::Group {
+                size: Some(viewport_to_size(viewport)),
+            };
         }
     }
 
-    /// Retains only the characters specified by the predicate.
-    ///
-    /// In other words, remove all characters `c` such that `f(c)` returns `false`.
-    /// This method operates in place, visiting each character exactly once in the
-    /// original order, and preserves the order of the retained characters.
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// let mut s = String::from("f_o_ob_ar");
-    ///
-    /// s.retain(|c| c != '_');
-    ///
-    /// assert_eq!(s, "foobar");
-    /// ```
-    ///
-    /// Because the elements are visited exactly once in the original order,
-    /// external state may be used to decide which elements to keep.
-    ///
-    /// ```
-    /// let mut s = String::from("abcde");
-    /// let keep = [false, true, true, false, true];
-    /// let mut iter = keep.iter();
-    /// s.retain(|_| *iter.next().unwrap());
-    /// assert_eq!(s, "bce");
-    /// ```
-    #[inline]
-    #[stable(feature = "string_retain", since = "1.26.0")]
-    pub fn retain<F>(&mut self, mut f: F)
-    where
-        F: FnMut(char) -> bool,
-    {
-        let len = self.len();
-        if len == 0 {
-            // Explicit check results in better optimization
+    pub fn set_filter(&mut self, filter: TextureFilter) {
+        self.invalidate_frame();
+        self.config.filter = filter;
+    }
+
+    pub fn set_dx_mode(&mut self, dx_mode: u32) {
+        self.invalidate_frame();
+        self.config.dx_mode = dx_mode;
+    }
+
+    pub fn set_asset_size(&mut self, key: &[u8], size: SizeU32) {
+        self.invalidate_frame();
+        self.asset_sizes.insert(key.to_vec(), size);
+        if size.width == 0 || size.height == 0 {
             return;
         }
 
-        struct PanicGuard<'a> {
-            s: &'a mut String,
-            write: usize,
-        }
-
-        impl Drop for PanicGuard<'_> {
-            fn drop(&mut self) {
-                debug_assert!(self.write <= self.s.len());
-                debug_assert!(str::from_utf8(&self.s.vec[..self.write]).is_ok());
-                // SAFETY: Restore the string length to the number of bytes written so far.
-                unsafe { self.s.vec.set_len(self.write) }
-            }
-        }
-
-        // Fast path: find the first character that should be removed or return early.
-        let mut chars = self.char_indices();
-        let (mut read, write) = loop {
-            let Some((idx, ch)) = chars.next() else { return };
-            if hint::unlikely(!f(ch)) {
-                break (idx + ch.len_utf8(), idx);
-            }
-        };
-        drop(chars);
-
-        // Slow path: at least one character is going to be removed.
-        let mut g = PanicGuard { s: self, write };
-        while read < len {
-            // SAFETY: `read` is within bound because `read` < `len`, so taking
-            // a slice with `len` is safe.
-            let ch = unsafe { g.s.get_unchecked(read..len).chars().next().unwrap_unchecked() };
-            let ch_len = ch.len_utf8();
-            if f(ch) {
-                // SAFETY: `read` is on a char boundary, as guaranteed above; `g.write` is
-                // within bounds because it is always behind `read`.
-                unsafe {
-                    let ptr = g.s.vec.as_mut_ptr();
-                    ptr::copy(ptr.add(read), ptr.add(g.write), ch_len);
+        let pending: Vec<(CopyId, CopyRegion)> = self
+            .snapshot_files
+            .iter()
+            .filter(|(id, file)| file.as_slice() == key && !self.snapshot_sizes.contains_key(id))
+            .map(|(id, _)| {
+                (
+                    *id,
+                    self.snapshot_regions
+                        .get(id)
+                        .copied()
+                        .unwrap_or(CopyRegion::Full),
+                )
+            })
+            .collect();
+        for (id, region) in pending {
+            if let Some((display, origin)) = snapshot_region_display(size, region) {
+                self.snapshot_sizes.insert(id, display);
+                if let Some(origin) = origin {
+                    self.snapshot_origins.insert(id, origin);
                 }
-                g.write += ch_len;
             }
-            read += ch_len;
         }
-
-        // All bytes processed; commit the final length by dropping the guard.
-        drop(g);
     }
 
-    /// Inserts a character into this `String` at byte position `idx`.
-    ///
-    /// Reallocates if `self.capacity()` is insufficient, which may involve copying all
-    /// `self.capacity()` bytes. Makes space for the insertion by copying all bytes of
-    /// `&self[idx..]` to new positions.
-    ///
-    /// Note that calling this in a loop can result in quadratic behavior.
-    ///
-    /// # Panics
-    ///
-    /// Panics if `idx` is larger than the `String`'s length, or if it does not
-    /// lie on a [`char`] boundary.
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// let mut s = String::with_capacity(3);
-    ///
-    /// s.insert(0, 'f');
-    /// s.insert(1, 'o');
-    /// s.insert(2, 'o');
-    ///
-    /// assert_eq!("foo", s);
-    /// ```
-    #[cfg(not(no_global_oom_handling))]
-    #[inline]
-    #[track_caller]
-    #[stable(feature = "rust1", since = "1.0.0")]
-    #[rustc_confusables("set")]
-    pub fn insert(&mut self, idx: usize, ch: char) {
-        assert!(self.is_char_boundary(idx));
+    fn snapshot_display_size(&self, id: CopyId) -> Option<SizeU32> {
+        let mut current = id;
+        let mut regions: Vec<CopyRegion> = Vec::new();
+        for _ in 0..64 {
+            let mut base = None;
+            if let Some(surface) = self.frozen_surface(current) {
+                base = Some(surface.size());
+            } else if let Some(size) = self.snapshot_sizes.get(&current) {
+                base = Some(*size);
+            } else if let Some(file) = self.snapshot_files.get(&current) {
+                if let Some(size) = self.asset_sizes.get(file) {
+                    let region = self
+                        .snapshot_regions
+                        .get(&current)
+                        .copied()
+                        .unwrap_or(CopyRegion::Full);
+                    base = snapshot_region_display(*size, region).map(|(display, _)| display);
+                }
+            }
+            if let Some(mut size) = base {
+                for region in regions.iter().rev() {
+                    size = snapshot_region_display(size, *region)?.0;
+                }
+                return Some(size);
+            }
+            let source = self.snapshot_sources.get(&current)?;
+            regions.push(
+                self.snapshot_regions
+                    .get(&current)
+                    .copied()
+                    .unwrap_or(CopyRegion::Full),
+            );
+            current = *source;
+        }
+        None
+    }
 
-        let len = self.len();
-        let ch_len = ch.len_utf8();
-        self.reserve(ch_len);
+    pub fn set_movie_meta(&mut self, key: &[u8], info: MovieInfo) {
+        self.invalidate_frame();
+        self.movie_metas.insert(key.to_vec(), info);
+    }
 
-        // SAFETY: Move the bytes starting from `idx` to their new location `ch_len`
-        // bytes ahead. This is safe because sufficient capacity was reserved, and `idx`
-        // is a char boundary.
-        unsafe {
-            ptr::copy(
-                self.vec.as_ptr().add(idx),
-                self.vec.as_mut_ptr().add(idx + ch_len),
-                len - idx,
+    pub fn movie_meta(&self, key: &[u8]) -> Option<MovieInfo> {
+        self.movie_metas.get(key).copied()
+    }
+
+    pub fn set_movie_overlay(&mut self, overlay: Option<MovieOverlay>) {
+        if self.movie_overlay == overlay {
+            return;
+        }
+
+        let leaving_movie = self.movie_overlay.is_some() && overlay.is_none();
+        self.movie_overlay = overlay;
+        if leaving_movie {
+            self.baked_copies.borrow_mut().clear();
+        }
+        self.invalidate_frame();
+    }
+
+    pub fn movie_overlay(&self) -> Option<&MovieOverlay> {
+        self.movie_overlay.as_ref()
+    }
+
+    pub fn set_subtitle_overlay(&mut self, overlay: Option<SubtitleOverlay>) {
+        if self.subtitle_overlay == overlay {
+            return;
+        }
+        self.subtitle_overlay = overlay;
+        self.invalidate_frame();
+    }
+
+    pub fn subtitle_overlay(&self) -> Option<&SubtitleOverlay> {
+        self.subtitle_overlay.as_ref()
+    }
+
+    pub fn set_layer_asset(&mut self, id: &LayerId, key: Vec<u8>, size: SizeU32) -> bool {
+        self.invalidate_frame();
+        self.asset_sizes.insert(key.clone(), size);
+
+        let mut created = false;
+        if !self.nodes.contains_key(id) {
+            self.create_image(id, TextureRef::Asset(key.clone()), Some(size));
+            created = true;
+        }
+        self.push_diag(
+            "LOAD",
+            error::verbose(
+                error::code::TEXTURE_MISSING,
+                format!(
+                    "LOAD[ID] layer `{}` image {}x{} (created={created})",
+                    id.display(),
+                    size.width,
+                    size.height
+                ),
+            ),
+        );
+        let Some(node) = self.nodes.get_mut(id) else {
+            return false;
+        };
+        let layer = Arc::make_mut(&mut node.layer);
+        layer.texture = TextureRef::Asset(key);
+
+        layer.display_rect = None;
+        layer.kind = LayerKind::Image { size: Some(size) };
+        layer.fill = None;
+
+        layer.alpha = 256;
+        layer.pending_alpha = 0;
+        layer.pending_alpha_dirty = false;
+        layer.visible = true;
+        layer.pending_visible = false;
+        layer.pending_visible_dirty = false;
+        layer.reset_status();
+        self.invalidate_order(id);
+        true
+    }
+
+    pub fn set_font_families(&mut self, families: Vec<Vec<u8>>) {
+        self.invalidate_frame();
+        self.font_families = families;
+    }
+
+    pub fn set_font_selection_meta(
+        &mut self,
+        default_name: Option<Vec<u8>>,
+        engine_families: Vec<Vec<u8>>,
+    ) {
+        self.font_default_name = default_name;
+        self.font_engine_families = engine_families;
+    }
+
+    pub fn pointer(&self) -> (i64, i64) {
+        self.pointer
+    }
+
+    pub fn set_pointer(&mut self, x: i64, y: i64) {
+        self.pointer = (x, y);
+    }
+
+    pub fn asset_size(&self, key: &[u8]) -> Option<SizeU32> {
+        self.asset_sizes.get(key).copied()
+    }
+
+    pub fn layer(&self, id: &LayerId) -> Option<&Layer> {
+        self.nodes.get(id).map(|n| n.layer.as_ref())
+    }
+
+    pub fn set_text_rasterizer(
+        &mut self,
+        rasterize: impl FnMut(&TextDraw) -> Option<TextPaint> + 'static,
+    ) {
+        self.text_rasterizer = Some(Box::new(rasterize));
+    }
+
+    pub fn set_glyph_loader(
+        &mut self,
+        load: impl Fn(&[u8]) -> Option<std::rc::Rc<crate::surface::Texture>> + 'static,
+    ) {
+        self.glyph_loader = Some(Box::new(load));
+    }
+
+    pub fn set_resident_assets(&mut self, assets: crate::ResidentAssets) {
+        self.resident_assets = assets;
+    }
+
+    pub fn frozen_surface(&self, id: CopyId) -> Option<&crate::FrozenSurface> {
+        self.frozen_pixels.get(&id).map(|version| &version.surface)
+    }
+
+    fn indirect_readers<'a>(
+        screens: &'a BTreeMap<CopyId, Arc<crate::frame::ScreenSnapshot>>,
+        copies: &'a [CopyOp],
+        images: &'a [ImageOp],
+    ) -> impl Iterator<Item = CopyId> + 'a {
+        let bases = copies
+            .iter()
+            .filter_map(|op| op.dest_texture_before.as_ref())
+            .chain(
+                images
+                    .iter()
+                    .filter_map(|op| op.target_base.as_ref().map(|base| &base.texture)),
+            );
+        screens
+            .values()
+            .flat_map(|snap| snap.snapshot_textures.iter().copied())
+            .chain(bases.filter_map(|texture| match texture {
+                TextureRef::Snapshot(id) => Some(*id),
+                _ => None,
+            }))
+    }
+
+    fn retire_orphan_copies(&mut self) {
+        let mut orphaned: rustc_hash::FxHashSet<_> = self
+            .copy_log
+            .iter()
+            .filter(|op| {
+                !self.nodes.contains_key(&op.dest) && !self.snapshot_reads.contains_key(&op.id)
+            })
+            .map(|op| op.id)
+            .collect();
+        if orphaned.is_empty() {
+            return;
+        }
+        for id in Self::indirect_readers(&self.screen_snapshots, &self.copy_log, &self.image_log) {
+            orphaned.remove(&id);
+        }
+        if orphaned.is_empty() {
+            return;
+        }
+        for node in self.nodes.values() {
+            if let TextureRef::Snapshot(id) = node.layer.texture {
+                orphaned.remove(&id);
+            }
+            if let Some(id) = node.layer.display_rect {
+                orphaned.remove(&id);
+            }
+        }
+        if !orphaned.is_empty() {
+            self.prune_copy_log(|op| orphaned.contains(&op.id));
+        }
+    }
+
+    fn retire_frozen_pixels(&mut self) {
+        if self.frozen_pixels.is_empty() {
+            self.image_results.clear();
+            return;
+        }
+        let mut pinned = None;
+        self.frozen_pixels.retain(|id, version| {
+            if self
+                .nodes
+                .get(&version.owner)
+                .is_some_and(|node| node.layer.texture == TextureRef::Snapshot(*id))
+                || self.snapshot_reads.contains_key(id)
+            {
+                return true;
+            }
+            pinned
+                .get_or_insert_with(|| {
+                    Self::indirect_readers(&self.screen_snapshots, &self.copy_log, &self.image_log)
+                        .collect::<rustc_hash::FxHashSet<_>>()
+                })
+                .contains(id)
+        });
+        self.image_results
+            .retain(|_, result| self.frozen_pixels.contains_key(&result.result));
+    }
+
+    pub fn layer_fill(&self, id: &LayerId) -> Option<crate::FrozenFill> {
+        match self.layer_surface(id)? {
+            crate::FrozenSurface::Fill(fill) => Some(fill),
+            _ => None,
+        }
+    }
+
+    pub fn layer_surface(&self, id: &LayerId) -> Option<crate::FrozenSurface> {
+        self.layer_surface_with(id, None)
+    }
+
+    fn surface_has_pending_draws(&self, id: &LayerId) -> bool {
+        self.image_target_counts.contains_key(id)
+            || self.baked_images.borrow().contains_key(id)
+            || self.text_draws.get(id).is_some_and(|t| !t.draws.is_empty())
+            || self.text_surface.layer.as_ref() == Some(id) && !self.text_surface.glyphs.is_empty()
+    }
+
+    fn layer_surface_with(
+        &self,
+        id: &LayerId,
+        edit: Option<&SurfaceEdit<'_>>,
+    ) -> Option<crate::FrozenSurface> {
+        let layer = self.layer(id)?;
+        if self.surface_has_pending_draws(id) {
+            return None;
+        }
+        match &layer.texture {
+            TextureRef::SolidBlack1x1 => crate::FrozenFill::new(
+                layer.image_size().unwrap_or(SizeU32 {
+                    width: 1,
+                    height: 1,
+                }),
+                match edit {
+                    Some(SurfaceEdit::Draw(_) | SurfaceEdit::Merge(..))
+                        if layer.image_size().is_some() =>
+                    {
+                        layer.fill.unwrap_or([0, 0, 0, 255])
+                    }
+                    _ => layer.fill?,
+                },
+            )
+            .map(crate::FrozenSurface::Fill),
+            TextureRef::Asset(key) => self
+                .resident_assets
+                .freeze(key)
+                .map(crate::FrozenSurface::Asset),
+            TextureRef::Snapshot(id) => self.frozen_surface(*id).cloned(),
+            _ => None,
+        }
+    }
+
+    #[must_use]
+    pub fn logical_layer_count(&self) -> usize {
+        self.nodes.len()
+    }
+
+    #[must_use]
+    pub fn path_intern_stats(&self) -> (u64, u64, usize) {
+        self.path_interner.stats()
+    }
+
+    #[must_use]
+    pub fn hidden_leaf_count(&self) -> usize {
+        self.nodes
+            .values()
+            .filter(|node| node.hidden_leaf())
+            .count()
+    }
+
+    #[must_use]
+    pub fn layer_snapshot(&self) -> Vec<(String, i64, i16, bool, f64, f64)> {
+        let mut out: Vec<(String, i64, i16, bool, f64, f64)> = self
+            .nodes
+            .values()
+            .map(|n| {
+                (
+                    n.layer.id.display(),
+                    n.layer.z,
+                    n.layer.alpha,
+                    n.layer.visible,
+                    n.layer.transform.x,
+                    n.layer.transform.y,
+                )
+            })
+            .collect();
+        out.sort_by(|a, b| a.0.cmp(&b.0));
+        out
+    }
+
+    pub fn diagnostics(&self) -> Vec<error::FrameDiag> {
+        self.diags.values().cloned().collect()
+    }
+
+    pub fn dropped_ops(&self) -> (u64, u64) {
+        (self.copy_log_dropped, self.image_log_dropped)
+    }
+
+    pub fn copies(&self) -> &[CopyOp] {
+        &self.copy_log
+    }
+
+    #[must_use]
+    pub fn snapshot_meta_len(&self) -> (usize, usize) {
+        (self.snapshot_sizes.len(), self.snapshot_files.len())
+    }
+
+    pub fn images(&self) -> &[ImageOp] {
+        &self.image_log
+    }
+
+    fn payload_codec(&self, _bytes: &[u8]) -> Codec {
+        self.text_codec
+    }
+
+    fn current_text_codec(&self) -> yu_format::Codec {
+        self.text_codec
+    }
+
+    pub fn set_text_codec(&mut self, codec: Codec) {
+        if self.text_codec == codec {
+            return;
+        }
+        self.text_codec = codec;
+        self.text_layout_cache.replace(None);
+        self.text_draws_cache.replace(None);
+        self.invalidate_frame();
+    }
+
+    pub fn apply_text_frame(&mut self, frame: &yu_rt::text::TextFrame) {
+        let id = text_layer_path(&frame.layer_id);
+        let changed = self.text_surface.layer.as_ref() != Some(&id)
+            || self.text_surface.page_seq != frame.page_clear_seq;
+        let pending_style = self.style.clone();
+        let pending_changed = self.text_pending.as_ref().is_none_or(|p| {
+            p.bytes != frame.bytes
+                || p.flags.as_deref() != Some(frame.flags.as_slice())
+                || p.style != pending_style
+        });
+        if !changed && !pending_changed && frame.steps.is_empty() && self.current_text == id {
+            return;
+        }
+        self.invalidate_frame();
+        if changed {
+            let rev = self.text_surface.rev.wrapping_add(1);
+            self.text_surface = TextSurface {
+                layer: Some(id.clone()),
+                page_seq: frame.page_clear_seq,
+                rev,
+                ..TextSurface::default()
+            };
+        }
+        self.current_text = id;
+
+        if pending_changed {
+            self.text_pending = Some(TextPending {
+                bytes: frame.bytes.clone(),
+                flags: Some(frame.flags.clone()),
+                style: pending_style,
+                frame: self.frame,
+            });
+        }
+
+        let mut skip = 0usize;
+        if frame.first_step < self.text_surface.applied {
+            skip = self.text_surface.applied - frame.first_step;
+        }
+        for step in frame.steps.iter().skip(skip) {
+            match step {
+                yu_rt::text::TextStep::Glyph(g) => {
+                    self.text_surface.glyphs.push(text_glyph_from_draw(g));
+                }
+                yu_rt::text::TextStep::PageClear => {
+                    self.text_surface.glyphs.clear();
+                    let layer = self.text_surface.layer.clone();
+                    if let Some(layer) = layer {
+                        if !self.update_surface(&layer, None, SurfaceEdit::PageClear) {
+                            self.push_diag(
+                                "TEXT",
+                                error::recoverable(
+                                    error::code::TEXTURE_MISSING,
+                                    format!(
+                                        "PageClear could not publish a zero surface for `{}`",
+                                        layer.display()
+                                    ),
+                                ),
+                            );
+                        }
+                    }
+                }
+            }
+        }
+        self.text_surface.applied = frame.first_step + frame.steps.len();
+
+        if changed || !frame.steps.is_empty() {
+            self.text_surface.rev = self.text_surface.rev.wrapping_add(1);
+        }
+    }
+
+    pub fn text_layer_surface(&self, raw_id: &[u8]) -> Option<(i64, i64)> {
+        if raw_id.is_empty() {
+            return None;
+        }
+        let id = text_layer_path(raw_id);
+        let node = self.nodes.get(&id)?;
+        let size = node.layer.image_size()?;
+        if size.width == 0 || size.height == 0 {
+            return None;
+        }
+        Some((i64::from(size.width), i64::from(size.height)))
+    }
+
+    pub fn clear_text_pending(&mut self) {
+        if self.text_pending.is_none() {
+            return;
+        }
+        self.invalidate_frame();
+        self.text_pending = None;
+    }
+
+    pub fn clear_text(&mut self) {
+        self.invalidate_frame();
+        self.text_pending = None;
+        let rev = self.text_surface.rev.wrapping_add(1);
+        self.text_surface = TextSurface {
+            rev,
+            ..TextSurface::default()
+        };
+        self.current_text = LayerId::new(Vec::new());
+    }
+
+    pub fn text_state(&self) -> TextView<'_> {
+        match &self.text_pending {
+            Some(b) => (&b.bytes, b.flags.as_deref(), &b.style, (0, 0)),
+            None => (&[], None, &self.style, (0, 0)),
+        }
+    }
+
+    pub fn consume_events(&mut self, events: &[VmEvent]) {
+        for ev in events {
+            self.on_event(ev);
+        }
+    }
+
+    fn invalidate_frame(&self) {
+        self.screen_contract_epoch
+            .set(self.screen_contract_epoch.get().wrapping_add(1));
+        self.pending_baked.borrow_mut().clear();
+        self.pending_copies.borrow_mut().clear();
+    }
+
+    pub fn on_domain(
+        &mut self,
+        domain: Domain,
+        name: &str,
+        args: &[ArgValue],
+        frame: u64,
+        script: Option<u32>,
+        pc: Option<u32>,
+    ) {
+        self.invalidate_frame();
+        self.frame = frame;
+
+        self.cur_call = script.zip(pc);
+        self.cur_call_cmd.clear();
+        self.cur_call_cmd.push_str(name);
+        trace_domain_call(domain, name, args, frame, self.cur_call);
+        match domain {
+            Domain::Graphics => self.dispatch(name, args),
+            Domain::Window => self.dispatch_window(name, args),
+            Domain::Movie => self.dispatch_movie(name, args),
+            Domain::Menu => self.dispatch_menu(name, args),
+            _ => {}
+        }
+        self.cur_call = None;
+    }
+
+    fn flush_pending_ea(&mut self) {
+        let mut changed = Vec::new();
+        for node in self.nodes.values_mut() {
+            let layer = Arc::make_mut(&mut node.layer);
+            if layer.flush_pending_ea() {
+                changed.push(layer.id.clone());
+            }
+        }
+        for id in changed {
+            self.invalidate_order(&id);
+        }
+    }
+
+    pub fn on_event(&mut self, ev: &VmEvent) {
+        self.invalidate_frame();
+        match ev {
+            VmEvent::FrameStart { frame } => {
+                self.frame = *frame;
+                self.frame_start_seq = self.texture_seq;
+
+                self.diags.clear();
+                self.last_diag_key = None;
+                self.diags_rev = self.diags_rev.wrapping_add(1);
+
+                self.last_screen_capture = None;
+
+                if self.config.compact_image_log {
+                    self.compact_baked_image_log();
+                }
+                self.retry_deferred_image_ops();
+            }
+            VmEvent::FrameEnd { frame } => {
+                self.frame = *frame;
+                self.flush_pending_ea();
+                self.flush_pending_removals();
+                self.retire_orphan_copies();
+                self.retire_frozen_pixels();
+            }
+            VmEvent::Text { frame, id, bytes } => {
+                self.frame = *frame;
+                self.current_text = text_layer_path(id);
+                let pending = self.text_pending.get_or_insert_with(TextPending::default);
+                pending.bytes.extend_from_slice(bytes);
+
+                pending.flags = None;
+                pending.style = self.style.clone();
+                pending.frame = *frame;
+            }
+            VmEvent::DomainCall {
+                frame,
+                domain,
+                name,
+                args,
+                script,
+                pc,
+            } => {
+                self.frame = *frame;
+
+                self.cur_call = script.zip(*pc);
+                self.cur_call_cmd.clear();
+                self.cur_call_cmd.push_str(name);
+                trace_domain_call(*domain, name, args, *frame, self.cur_call);
+                match domain {
+                    Domain::Graphics => self.dispatch(name, args),
+                    Domain::Window => self.dispatch_window(name, args),
+                    Domain::Movie => self.dispatch_movie(name, args),
+
+                    _ => {}
+                }
+                self.cur_call = None;
+            }
+            _ => {}
+        }
+    }
+
+    fn subtitle_layer_arc(overlay: &SubtitleOverlay) -> Arc<Layer> {
+        Arc::new(Layer {
+            id: LayerId::new(b":/SUBTITLE".to_vec()),
+            seq: 0,
+            z: i64::MAX,
+            alpha: 256,
+            pending_alpha: 0,
+            pending_alpha_dirty: false,
+            blend: BlendMode::Normal,
+            visible: true,
+            pending_visible: false,
+            pending_visible_dirty: false,
+            kind: LayerKind::Image {
+                size: Some(SizeU32 {
+                    width: overlay.rect.width.max(1) as u32,
+                    height: overlay.rect.height.max(1) as u32,
+                }),
+            },
+            texture: TextureRef::Asset(overlay.asset.clone()),
+            display_rect: None,
+            fill: None,
+            parts: Vec::new(),
+            transform: crate::layer::Transform {
+                x: overlay.rect.x as f64,
+                y: overlay.rect.y as f64,
+                affine: Default::default(),
+            },
+            mask: None,
+            transition: None,
+            clip: None,
+            tex: 0,
+            alpha_aware: false,
+            movie: None,
+            status: LayerStatus::Executable,
+            texture_status: LayerStatus::Executable,
+            param_status: LayerStatus::Executable,
+            extra: BTreeMap::new(),
+        })
+    }
+
+    fn movie_only_frame(&self, overlay: &MovieOverlay) -> CompositorFrame {
+        let mut f = CompositorFrame::new(self.frame, self.config.viewport);
+        f.clear = Clear::default_black();
+        f.dx_mode = self.config.dx_mode;
+        f.filter = self.config.filter;
+        f.image_probe_order
+            .clone_from(&self.config.image_probe_order);
+        f.color_space = ColorSpace::GammaEncodedSrgb8;
+        let layer = Arc::new(Layer {
+            id: LayerId::new(b":/MOVIE".to_vec()),
+            seq: 0,
+            z: 0,
+            alpha: 256,
+            pending_alpha: 0,
+            pending_alpha_dirty: false,
+            blend: BlendMode::Normal,
+            visible: true,
+            pending_visible: false,
+            pending_visible_dirty: false,
+            kind: LayerKind::Image {
+                size: Some(SizeU32 {
+                    width: overlay.rect.width.max(1) as u32,
+                    height: overlay.rect.height.max(1) as u32,
+                }),
+            },
+            texture: TextureRef::Asset(overlay.asset.clone()),
+            display_rect: None,
+            fill: None,
+            parts: Vec::new(),
+            transform: crate::layer::Transform {
+                x: overlay.rect.x as f64,
+                y: overlay.rect.y as f64,
+                affine: Default::default(),
+            },
+            mask: None,
+            transition: None,
+            clip: None,
+            tex: 0,
+            alpha_aware: false,
+            movie: None,
+            status: LayerStatus::Executable,
+            texture_status: LayerStatus::Executable,
+            param_status: LayerStatus::Executable,
+            extra: BTreeMap::new(),
+        });
+        f.layers.push(Arc::clone(&layer));
+        let mut pass = Pass::new(PassTarget::Screen);
+        pass.ops.push(Op::Layer(layer));
+
+        if let Some(sub) = &self.subtitle_overlay {
+            let sub_layer = Self::subtitle_layer_arc(sub);
+            f.layers.push(Arc::clone(&sub_layer));
+            pass.ops.push(Op::Layer(sub_layer));
+        }
+        f.passes.push(pass);
+        f
+    }
+
+    pub fn trace_snapshot(&self) -> String {
+        let mut ids: Vec<&LayerId> = self.nodes.keys().collect();
+        ids.sort_by(|a, b| a.as_bytes().cmp(b.as_bytes()));
+        let mut out = String::from("{\"kind\":\"gfx_snapshot\",\"layers\":[");
+        for (i, id) in ids.iter().enumerate() {
+            let layer = &self.nodes[*id].layer;
+            if i > 0 {
+                out.push(',');
+            }
+            let size = layer.image_size();
+            let texture = match &layer.texture {
+                TextureRef::Asset(name) => {
+                    format!("asset:{}", String::from_utf8_lossy(name))
+                }
+                TextureRef::SolidBlack1x1 => "black".to_string(),
+                TextureRef::Offscreen(owner) => format!("offscreen:{}", owner.display()),
+                TextureRef::Snapshot(_) => "snapshot".to_string(),
+                TextureRef::Movie { asset, frame } => {
+                    format!("movie:{}@{frame}", String::from_utf8_lossy(asset))
+                }
+                TextureRef::None => "none".to_string(),
+            };
+            out.push_str(&format!(
+                "[\"{}\",\"{}\",{},{},{},{},{},{},{},{},{},{},\"{}\",{},{}]",
+                id.display(),
+                match layer.kind {
+                    LayerKind::Image { .. } => "image",
+                    LayerKind::Group { .. } => "group",
+                },
+                layer.z,
+                layer.alpha,
+                layer.pending_alpha,
+                u8::from(layer.visible),
+                u8::from(layer.pending_visible),
+                layer.blend as u8,
+                layer.transform.x,
+                layer.transform.y,
+                size.map_or(0, |s| s.width),
+                size.map_or(0, |s| s.height),
+                texture,
+                u8::from(layer.alpha_aware),
+                layer
+                    .mask
+                    .as_ref()
+                    .map_or("null".to_string(), |m| format!("\"{}\"", m.display())),
+            ));
+        }
+        out.push_str("]}");
+        out
+    }
+
+    pub fn frame(&self) -> CompositorFrame {
+        if let Some(overlay) = &self.movie_overlay {
+            return self.movie_only_frame(overlay);
+        }
+        let mut f = CompositorFrame::new(self.frame, self.config.viewport);
+        f.dx_mode = self.config.dx_mode;
+        f.clear = self.config.clear;
+        f.filter = self.config.filter;
+
+        f.image_probe_order
+            .clone_from(&self.config.image_probe_order);
+        f.color_space = ColorSpace::GammaEncodedSrgb8;
+        f.image_prefixes
+            .extend(
+                self.baked_images
+                    .borrow()
+                    .iter()
+                    .filter_map(|(id, (texture, alpha, seq))| {
+                        let layer = &self.nodes.get(id)?.layer;
+                        (&layer.texture == texture && layer.alpha == *alpha)
+                            .then(|| (id.clone(), *seq))
+                    }),
+            );
+
+        let mut passes = Vec::new();
+
+        let pin_snap_tex = self.snapshot_texture_ids();
+        let baked_copies = self.baked_copies.borrow();
+        let mut consumed_snapshots = rustc_hash::FxHashSet::default();
+        let mut needed_snapshots = rustc_hash::FxHashSet::default();
+        for node in self.nodes.values() {
+            if let TextureRef::Snapshot(id) = node.layer.texture {
+                needed_snapshots.insert(id);
+                if self.screen_snapshots.contains_key(&id) && !baked_copies.contains(&id) {
+                    consumed_snapshots.insert(id);
+                }
+            }
+        }
+
+        let old_copy_base = |op: &ImageOp| {
+            let target = op.target.as_ref().unwrap_or(&op.source);
+            if target != &op.source {
+                return None;
+            }
+            let Some(TextureRef::Snapshot(id)) = &op.source_texture else {
+                return None;
+            };
+            let layer = &self.nodes.get(target)?.layer;
+            (layer.texture != TextureRef::Snapshot(*id)).then_some(*id)
+        };
+        needed_snapshots.extend(self.image_log.iter().filter_map(|i| {
+            if old_copy_base(i).is_some() {
+                return None;
+            }
+
+            let target = i.target.as_ref().unwrap_or(&i.source);
+
+            let node = self.nodes.get(target)?;
+
+            let baked =
+                self.baked_images
+                    .borrow()
+                    .get(target)
+                    .is_some_and(|(texture, alpha, seq)| {
+                        *texture == node.layer.texture
+                            && *alpha == node.layer.alpha
+                            && i.seq <= *seq
+                    });
+            if baked {
+                return None;
+            }
+            match &i.source_texture {
+                Some(TextureRef::Snapshot(id)) => Some(*id),
+                _ => None,
+            }
+        }));
+        needed_snapshots.extend(pin_snap_tex.iter().copied());
+
+        let mut pending: Vec<CopyId> = needed_snapshots.iter().copied().collect();
+        while let Some(id) = pending.pop() {
+            let Ok(index) = self.copy_log.binary_search_by_key(&id, |c| c.id) else {
+                continue;
+            };
+            let Some(TextureRef::Snapshot(parent)) = &self.copy_log[index].source_texture else {
+                continue;
+            };
+            if needed_snapshots.insert(*parent) {
+                pending.push(*parent);
+            }
+        }
+
+        for copy in &self.copy_log {
+            if let Some(TextureRef::Snapshot(id)) = &copy.source_texture {
+                if (self.nodes.contains_key(&copy.dest) || needed_snapshots.contains(&copy.id))
+                    && self.screen_snapshots.contains_key(id)
+                    && !baked_copies.contains(id)
+                {
+                    consumed_snapshots.insert(*id);
+                }
+            }
+        }
+        let snapshot_layers: rustc_hash::FxHashSet<LayerId> = if consumed_snapshots.is_empty() {
+            rustc_hash::FxHashSet::default()
+        } else {
+            consumed_snapshots
+                .iter()
+                .filter_map(|id| self.screen_snapshots.get(id))
+                .flat_map(|snap| snap.layer_ids.iter().cloned())
+                .collect()
+        };
+
+        let mut skipped_copies: rustc_hash::FxHashSet<CopyId> = rustc_hash::FxHashSet::default();
+        let mut copy_overrides: rustc_hash::FxHashMap<LayerId, (CopyId, TextureRef)> =
+            rustc_hash::FxHashMap::default();
+        for c in &self.copy_log {
+            if c.status != OpStatus::Executable
+                || !matches!(c.kind, CopyKind::Copy | CopyKind::Copy2)
+            {
+                continue;
+            }
+            let dest_holds = self
+                .nodes
+                .get(&c.dest)
+                .is_some_and(|n| matches!(n.layer.texture, TextureRef::Snapshot(x) if x == c.id));
+            if !dest_holds {
+                continue;
+            }
+            if self.copy_source_unresolvable(c) {
+                let prev_has_pixels = matches!(
+                    &c.dest_texture_before,
+                    Some(TextureRef::Asset(_) | TextureRef::Snapshot(_) | TextureRef::Movie { .. })
+                );
+                if prev_has_pixels {
+                    skipped_copies.insert(c.id);
+                    if let Some(prev) = &c.dest_texture_before {
+                        copy_overrides.insert(c.dest.clone(), (c.id, prev.clone()));
+                    }
+                }
+            }
+        }
+
+        let mut copy_reads: rustc_hash::FxHashSet<LayerId> = rustc_hash::FxHashSet::default();
+        let mut texture_ops: Vec<(u64, Op)> = Vec::new();
+        for c in &self.copy_log {
+            if matches!(c.kind, CopyKind::TexCopy | CopyKind::TexSsCopy) {
+                continue;
+            }
+            if skipped_copies.contains(&c.id) {
+                let source = match &c.source {
+                    CopySource::Layer(id) | CopySource::Group(id) | CopySource::Screen(id) => {
+                        id.display().to_string()
+                    }
+                };
+                f.diagnostics.push(crate::error::FrameDiag::new(
+                    error::code::COPY_SNAPSHOT_MISSING,
+                    yu_log::Severity::Verbose,
+                    "CGACT",
+                    format!(
+                        "skipped non-materializable copy #{}: `{}` ← `{}`; target keeps its pixels",
+                        c.id.0,
+                        c.dest.display(),
+                        source
+                    ),
+                ));
+                continue;
+            }
+
+            let dest_holds = self
+                .nodes
+                .get(&c.dest)
+                .is_some_and(|n| matches!(n.layer.texture, TextureRef::Snapshot(id) if id == c.id));
+            let dest_live = match self.nodes.get(&c.dest) {
+                Some(_) => dest_holds || needed_snapshots.contains(&c.id),
+                None => needed_snapshots.contains(&c.id) || snapshot_layers.contains(&c.dest),
+            };
+            if !dest_live {
+                continue;
+            }
+
+            if dest_holds && self.baked_copies.borrow().contains(&c.id) {
+                continue;
+            }
+            let source_live = match &c.source {
+                CopySource::Layer(id) | CopySource::Group(id) => self.nodes.contains_key(id),
+
+                CopySource::Screen(_) => true,
+            };
+            if c.status == OpStatus::Executable && !source_live && c.source_texture.is_none() {
+                continue;
+            }
+            if c.status == OpStatus::Executable {
+                self.pending_copies
+                    .borrow_mut()
+                    .insert(c.id, c.dest.clone());
+            }
+
+            match &c.source {
+                CopySource::Layer(id) | CopySource::Group(id) => {
+                    copy_reads.insert(id.clone());
+                }
+                CopySource::Screen(_) => {}
+            }
+            texture_ops.push((c.seq, Op::Copy(c.clone())));
+        }
+
+        let mut needed_sources: rustc_hash::FxHashSet<LayerId> = copy_reads.clone();
+
+        let text_layout_now = self.text_layout_now();
+        let text_draws_now = self.text_draws_now();
+
+        let mut read_groups: rustc_hash::FxHashSet<LayerId> = rustc_hash::FxHashSet::default();
+        for copy in &self.copy_log {
+            if copy.status != OpStatus::Executable {
+                continue;
+            }
+            if let CopySource::Group(id) = &copy.source {
+                if self.nodes.get(id).is_some_and(|n| n.layer.is_group()) {
+                    read_groups.insert(id.clone());
+                }
+            }
+        }
+        for op in &self.image_log {
+            if op.status != OpStatus::Executable {
+                continue;
+            }
+            for source in std::iter::once(&op.source)
+                .chain(op.source2.iter())
+                .chain(op.source3.iter())
+            {
+                if self.nodes.get(source).is_some_and(|n| n.layer.is_group()) {
+                    read_groups.insert(source.clone());
+                }
+            }
+        }
+        for id in &snapshot_layers {
+            if self.nodes.get(id).is_some_and(|n| n.layer.is_group()) {
+                read_groups.insert(id.clone());
+            }
+        }
+
+        let mut window_roots: Vec<LayerId> = Vec::new();
+        if self.windows.get(&0).is_none_or(|w| w.visible) {
+            let main = self
+                .windows
+                .get(&0)
+                .and_then(|w| w.layer_set.clone())
+                .unwrap_or_else(|| self.config.main_layer_set.clone());
+            window_roots.push(main);
+        }
+        for (no, window) in &self.windows {
+            if *no == 0 || !window.visible {
+                continue;
+            }
+            if let Some(set) = &window.layer_set {
+                window_roots.push(set.clone());
+            }
+        }
+        let mut probe = ProbeCache::default();
+        let mut readers = self.collect_composited(&window_roots, &mut probe);
+        readers.extend(copy_reads.iter().cloned());
+        readers.extend(snapshot_layers.iter().cloned());
+        for id in self.text_draws.keys() {
+            readers.insert(id.clone());
+        }
+        if let Some(target) = text_layout_now.as_ref().and_then(|l| l.target.clone()) {
+            readers.insert(target);
+        }
+        {
+            let roots: Vec<LayerId> = read_groups.iter().cloned().collect();
+            readers.extend(self.collect_composited(&roots, &mut probe));
+        }
+
+        let mut queue: Vec<LayerId> = readers.iter().cloned().collect();
+        while let Some(id) = queue.pop() {
+            let Some(node) = self.nodes.get(&id) else {
+                continue;
+            };
+            let mut cross: Vec<LayerId> = Vec::new();
+            if let Some(tid) = node.layer.transition.as_ref().and_then(|t| t.tid.as_ref()) {
+                cross.push(tid.clone());
+            }
+            if let Some(mask) = &node.layer.mask {
+                cross.push(mask.clone());
+            }
+            for other in cross {
+                let is_group = self.nodes.get(&other).is_some_and(|n| n.layer.is_group());
+                if readers.insert(other.clone()) {
+                    queue.push(other.clone());
+                }
+                if is_group && read_groups.insert(other.clone()) {
+                    let more = self.collect_composited(std::slice::from_ref(&other), &mut probe);
+                    for id in more {
+                        if readers.insert(id.clone()) {
+                            queue.push(id);
+                        }
+                    }
+                }
+            }
+        }
+        let baked_flags: Vec<bool> = {
+            let baked = self.baked_images.borrow();
+            self.image_log
+                .iter()
+                .map(|i| {
+                    let target = i.target.as_ref().unwrap_or(&i.source);
+
+                    match self.nodes.get(target) {
+                        Some(node) => baked.get(target).is_some_and(|(texture, alpha, seq)| {
+                            *texture == node.layer.texture
+                                && *alpha == node.layer.alpha
+                                && i.seq <= *seq
+                        }),
+                        None => {
+                            !snapshot_layers.contains(target)
+                                && !needed_sources.contains(target)
+                                && baked.get(target).is_some_and(|(_, _, seq)| i.seq <= *seq)
+                        }
+                    }
+                })
+                .collect()
+        };
+        let mut emit_flags: Vec<bool> = vec![false; self.image_log.len()];
+        for (idx, i) in self.image_log.iter().enumerate().rev() {
+            if baked_flags[idx] {
+                continue;
+            }
+            let target = i.target.as_ref().unwrap_or(&i.source);
+            if old_copy_base(i).is_some_and(|id| !needed_snapshots.contains(&id))
+                && !snapshot_layers.contains(target)
+            {
+                continue;
+            }
+
+            let target_live = snapshot_layers.contains(target)
+                || readers.contains(target)
+                || needed_sources.contains(target);
+            let replayable = self.nodes.contains_key(&i.source) || i.source_texture.is_some();
+
+            let base_ok = target_live
+                || i.target_base.is_some()
+                || (target == &i.source && i.source_texture.is_some());
+            if replayable && base_ok && (target_live || needed_sources.contains(target)) {
+                emit_flags[idx] = true;
+                needed_sources.insert(i.source.clone());
+                if let Some(source2) = &i.source2 {
+                    needed_sources.insert(source2.clone());
+                }
+            }
+        }
+        for (idx, i) in self.image_log.iter().enumerate() {
+            let target = i.target.as_ref().unwrap_or(&i.source);
+
+            if baked_flags[idx] {
+                continue;
+            }
+            if emit_flags[idx] {
+                let op = i.clone();
+                if let Some(node) = self.nodes.get(target) {
+                    self.pending_baked.borrow_mut().insert(
+                        target.clone(),
+                        (node.layer.texture.clone(), node.layer.alpha, op.seq),
+                    );
+                }
+                texture_ops.push((op.seq, Op::Image(op)));
+            }
+        }
+
+        if !self.screen_snapshots.is_empty() {
+            let emitted: rustc_hash::FxHashSet<CopyId> = texture_ops
+                .iter()
+                .filter_map(|(_, op)| match op {
+                    Op::Copy(copy) => Some(copy.id),
+                    _ => None,
+                })
+                .collect();
+
+            let by_id: std::collections::HashMap<CopyId, &CopyOp> =
+                self.copy_log.iter().map(|copy| (copy.id, copy)).collect();
+            for (id, snapshot) in &self.screen_snapshots {
+                if snapshot.frame != self.frame || emitted.contains(id) {
+                    continue;
+                }
+                let Some(original) = by_id.get(id) else {
+                    continue;
+                };
+                let mut synthetic = (*original).clone();
+
+                let mut name = format!("__copy_screen_snapshot_{}", id.0);
+                while self.nodes.contains_key(name.as_bytes())
+                    || snapshot.layer_ids.contains(name.as_bytes())
+                {
+                    name.push('_');
+                }
+                synthetic.dest = LayerId::new(name.into_bytes());
+                texture_ops.push((synthetic.seq, Op::Copy(synthetic)));
+            }
+        }
+
+        texture_ops.sort_unstable_by_key(|(seq, _)| *seq);
+        for (_, op) in texture_ops {
+            let target = match &op {
+                Op::Copy(c) => c.dest.clone(),
+                Op::Image(i) => i.target.clone().unwrap_or_else(|| i.source.clone()),
+                _ => unreachable!("texture ops are copy/image"),
+            };
+            passes.push(Pass {
+                target: PassTarget::Texture(target),
+                ops: vec![op],
+                clear: None,
+            });
+        }
+
+        let mut emitted_groups = rustc_hash::FxHashSet::default();
+
+        let produced = self.surface_producers();
+
+        self.build_group_passes(&mut passes, &mut emitted_groups, &produced, &mut probe);
+
+        let mut screen_ops = Vec::new();
+        if self.windows.get(&0).is_none_or(|w| w.visible) {
+            let main = self
+                .windows
+                .get(&0)
+                .and_then(|w| w.layer_set.as_ref())
+                .unwrap_or(&self.config.main_layer_set);
+            if self.nodes.get(main).is_some_and(|n| n.layer.is_group()) {
+                self.emit_children_ops(
+                    main,
+                    &mut screen_ops,
+                    &emitted_groups,
+                    &produced,
+                    &mut probe,
+                );
+            } else {
+                self.emit_node_ops(
+                    main,
+                    &mut screen_ops,
+                    &emitted_groups,
+                    &produced,
+                    &mut probe,
+                );
+            }
+        }
+
+        let subtitle_layer = self.subtitle_overlay.as_ref().map(Self::subtitle_layer_arc);
+        if let Some(sub_layer) = &subtitle_layer {
+            screen_ops.push(Op::Layer(Arc::clone(sub_layer)));
+        }
+        passes.push(Pass {
+            target: PassTarget::Screen,
+            ops: screen_ops,
+            clear: Some(self.config.clear),
+        });
+
+        f.passes = passes;
+
+        let mut active_ids = readers;
+        for pass in &f.passes {
+            if let PassTarget::Offscreen(id) = &pass.target {
+                active_ids.insert(id.clone());
+            }
+            for op in &pass.ops {
+                Self::for_each_op_layer(op, |id| {
+                    active_ids.insert(id.clone());
+                });
+            }
+        }
+        for draw in text_draws_now.iter() {
+            active_ids.insert(draw.target.clone());
+        }
+        if let Some(target) = text_layout_now.as_ref().and_then(|l| l.target.clone()) {
+            active_ids.insert(target);
+        }
+        active_ids.insert(self.current_text.clone());
+
+        let mut pending: Vec<LayerId> = active_ids.iter().cloned().collect();
+        while let Some(id) = pending.pop() {
+            let Some(parent) = self.nodes.get(&id).and_then(|n| n.parent.clone()) else {
+                continue;
+            };
+            if active_ids.insert(parent.clone()) {
+                pending.push(parent);
+            }
+        }
+
+        {
+            let mut cache = self.windows_cache.borrow_mut();
+            if cache
+                .as_ref()
+                .is_none_or(|(rev, _)| *rev != self.windows_rev)
+            {
+                let view: Vec<WindowState> = self.windows.values().cloned().collect();
+                *cache = Some((self.windows_rev, view));
+            }
+            f.windows.clone_from(
+                &cache
+                    .as_ref()
+                    .expect("the window projection cache was already filled per generation above")
+                    .1,
             );
         }
 
-        // SAFETY: Encode the character into the vacated region if `idx != len`,
-        // or into the uninitialized spare capacity otherwise.
-        unsafe {
-            core::char::encode_utf8_raw_unchecked(ch as u32, self.vec.as_mut_ptr().add(idx));
+        let mut order = self.frame_order.borrow_mut();
+        let ordered = order.get_or_insert_with(|| {
+            let mut keys: Vec<_> = self
+                .nodes
+                .values()
+                .filter(|node| !node.hidden_leaf())
+                .map(|n| (n.layer.z, n.layer.seq, n.layer.id.clone()))
+                .collect();
+            keys.sort_unstable();
+            keys.into_iter().map(|(_, _, id)| id).collect()
+        });
+        let project = |node: &Node| {
+            let mut layer = Arc::clone(&node.layer);
+            if let Some((skip_id, prev)) = copy_overrides.get(&layer.id) {
+                if matches!(&layer.texture, TextureRef::Snapshot(x) if x == skip_id) {
+                    Arc::make_mut(&mut layer).texture = prev.clone();
+                }
+            }
+            layer
+        };
+        f.layers = ordered.iter().map(|id| project(&self.nodes[id])).collect();
+        let baked = self.baked_images.borrow();
+        let copies = self.baked_copies.borrow();
+        let mut extra = rustc_hash::FxHashSet::default();
+        for id in active_ids.iter().chain(baked.keys()).chain(
+            self.copy_log
+                .iter()
+                .filter(|c| copies.contains(&c.id))
+                .map(|c| &c.dest),
+        ) {
+            if let Some(node) = self.nodes.get(id) {
+                if node.hidden_leaf() && extra.insert(id) {
+                    f.layers.push(project(node));
+                }
+            }
         }
-
-        // SAFETY: Update the length to include the newly added bytes.
-        unsafe {
-            self.vec.set_len(len + ch_len);
+        if let Some(sub_layer) = subtitle_layer {
+            f.layers.push(sub_layer);
         }
-    }
-
-    /// Inserts a string slice into this `String` at byte position `idx`.
-    ///
-    /// Reallocates if `self.capacity()` is insufficient, which may involve copying all
-    /// `self.capacity()` bytes. Makes space for the insertion by copying all bytes of
-    /// `&self[idx..]` to new positions.
-    ///
-    /// Note that calling this in a loop can result in quadratic behavior.
-    ///
-    /// # Panics
-    ///
-    /// Panics if `idx` is larger than the `String`'s length, or if it does not
-    /// lie on a [`char`] boundary.
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// let mut s = String::from("bar");
-    ///
-    /// s.insert_str(0, "foo");
-    ///
-    /// assert_eq!("foobar", s);
-    /// ```
-    #[cfg(not(no_global_oom_handling))]
-    #[inline]
-    #[track_caller]
-    #[stable(feature = "insert_str", since = "1.16.0")]
-    #[rustc_diagnostic_item = "string_insert_str"]
-    pub fn insert_str(&mut self, idx: usize, string: &str) {
-        assert!(self.is_char_boundary(idx));
-
-        let len = self.len();
-        let amt = string.len();
-        self.reserve(amt);
-
-        // SAFETY: Move the bytes starting from `idx` to their new location `amt` bytes
-        // ahead. This is safe because sufficient capacity was just reserved, and `idx`
-        // is a char boundary.
-        unsafe {
-            ptr::copy(self.vec.as_ptr().add(idx), self.vec.as_mut_ptr().add(idx + amt), len - idx);
+        if f.layers.len() != ordered.len() {
+            f.layers
+                .sort_unstable_by(|a, b| (a.z, a.seq, &a.id).cmp(&(b.z, b.seq, &b.id)));
         }
-
-        // SAFETY: Copy the new string slice into the vacated region if `idx != len`,
-        // or into the uninitialized spare capacity otherwise. The borrow checker
-        // ensures that the source and destination do not overlap.
-        unsafe {
-            ptr::copy_nonoverlapping(string.as_ptr(), self.vec.as_mut_ptr().add(idx), amt);
-        }
-
-        // SAFETY: Update the length to include the newly added bytes.
-        unsafe {
-            self.vec.set_len(len + amt);
-        }
-    }
-
-    /// Returns a mutable reference to the contents of this `String`.
-    ///
-    /// # Safety
-    ///
-    /// This function is unsafe because the returned `&mut Vec` allows writing
-    /// bytes which are not valid UTF-8. If this constraint is violated, using
-    /// the original `String` after dropping the `&mut Vec` may violate memory
-    /// safety, as the rest of the standard library assumes that `String`s are
-    /// valid UTF-8.
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// let mut s = String::from("hello");
-    ///
-    /// unsafe {
-    ///     let vec = s.as_mut_vec();
-    ///     assert_eq!(&[104, 101, 108, 108, 111][..], &vec[..]);
-    ///
-    ///     vec.reverse();
-    /// }
-    /// assert_eq!(s, "olleh");
-    /// ```
-    #[inline]
-    #[stable(feature = "rust1", since = "1.0.0")]
-    #[rustc_const_stable(feature = "const_vec_string_slice", since = "1.87.0")]
-    pub const unsafe fn as_mut_vec(&mut self) -> &mut Vec<u8> {
-        &mut self.vec
-    }
-
-    /// Returns the length of this `String`, in bytes, not [`char`]s or
-    /// graphemes. In other words, it might not be what a human considers the
-    /// length of the string.
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// let a = String::from("foo");
-    /// assert_eq!(a.len(), 3);
-    ///
-    /// let fancy_f = String::from("茠oo");
-    /// assert_eq!(fancy_f.len(), 4);
-    /// assert_eq!(fancy_f.chars().count(), 3);
-    /// ```
-    #[inline]
-    #[must_use]
-    #[stable(feature = "rust1", since = "1.0.0")]
-    #[rustc_const_stable(feature = "const_vec_string_slice", since = "1.87.0")]
-    #[rustc_confusables("length", "size")]
-    #[rustc_no_implicit_autorefs]
-    pub const fn len(&self) -> usize {
-        self.vec.len()
-    }
-
-    /// Returns `true` if this `String` has a length of zero, and `false` otherwise.
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// let mut v = String::new();
-    /// assert!(v.is_empty());
-    ///
-    /// v.push('a');
-    /// assert!(!v.is_empty());
-    /// ```
-    #[inline]
-    #[must_use]
-    #[stable(feature = "rust1", since = "1.0.0")]
-    #[rustc_const_stable(feature = "const_vec_string_slice", since = "1.87.0")]
-    #[rustc_no_implicit_autorefs]
-    pub const fn is_empty(&self) -> bool {
-        self.len() == 0
-    }
-
-    /// Splits the string into two at the given byte index.
-    ///
-    /// Returns a newly allocated `String`. `self` contains bytes `[0, at)`, and
-    /// the returned `String` contains bytes `[at, len)`. `at` must be on the
-    /// boundary of a UTF-8 code point.
-    ///
-    /// Note that the capacity of `self` does not change.
-    ///
-    /// # Panics
-    ///
-    /// Panics if `at` is not on a `UTF-8` code point boundary, or if it is beyond the last
-    /// code point of the string.
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// # fn main() {
-    /// let mut hello = String::from("Hello, World!");
-    /// let world = hello.split_off(7);
-    /// assert_eq!(hello, "Hello, ");
-    /// assert_eq!(world, "World!");
-    /// # }
-    /// ```
-    #[cfg(not(no_global_oom_handling))]
-    #[inline]
-    #[track_caller]
-    #[stable(feature = "string_split_off", since = "1.16.0")]
-    #[must_use = "use `.truncate()` if you don't need the other half"]
-    pub fn split_off(&mut self, at: usize) -> String {
-        assert!(self.is_char_boundary(at));
-        let other = self.vec.split_off(at);
-        // ignore-tidy-undocumented-unsafe
-        unsafe { String::from_utf8_unchecked(other) }
-    }
-
-    /// Truncates this `String`, removing all contents.
-    ///
-    /// While this means the `String` will have a length of zero, it does not
-    /// touch its capacity.
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// let mut s = String::from("foo");
-    ///
-    /// s.clear();
-    ///
-    /// assert!(s.is_empty());
-    /// assert_eq!(0, s.len());
-    /// assert_eq!(3, s.capacity());
-    /// ```
-    #[inline]
-    #[stable(feature = "rust1", since = "1.0.0")]
-    pub fn clear(&mut self) {
-        self.vec.clear()
-    }
-
-    /// Removes the specified range from the string in bulk, returning all
-    /// removed characters as an iterator.
-    ///
-    /// The returned iterator keeps a mutable borrow on the string to optimize
-    /// its implementation.
-    ///
-    /// # Panics
-    ///
-    /// Panics if the range has `start_bound > end_bound`, or, if the range is
-    /// bounded on either end and does not lie on a [`char`] boundary.
-    ///
-    /// # Leaking
-    ///
-    /// If the returned iterator goes out of scope without being dropped (due to
-    /// [`core::mem::forget`], for example), the string may still contain a copy
-    /// of any drained characters, or may have lost characters arbitrarily,
-    /// including characters outside the range.
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// let mut s = String::from("伪 is alpha, 尾 is beta");
-    /// let beta_offset = s.find('尾').unwrap_or(s.len());
-    ///
-    /// // Remove the range up until the 尾 from the string
-    /// let t: String = s.drain(..beta_offset).collect();
-    /// assert_eq!(t, "伪 is alpha, ");
-    /// assert_eq!(s, "尾 is beta");
-    ///
-    /// // A full range clears the string, like `clear()` does
-    /// s.drain(..);
-    /// assert_eq!(s, "");
-    /// ```
-    #[stable(feature = "drain", since = "1.6.0")]
-    #[track_caller]
-    pub fn drain<R>(&mut self, range: R) -> Drain<'_>
-    where
-        R: RangeBounds<usize>,
-    {
-        // Memory safety
-        //
-        // The String version of Drain does not have the memory safety issues
-        // of the vector version. The data is just plain bytes.
-        // Because the range removal happens in Drop, if the Drain iterator is leaked,
-        // the removal will not happen.
-        let Range { start, end } = slice::range(range, ..self.len());
-        assert!(self.is_char_boundary(start));
-        assert!(self.is_char_boundary(end));
-
-        // Take out two simultaneous borrows. The &mut String won't be accessed
-        // until iteration is over, in Drop.
-        let self_ptr = self as *mut _;
-        // SAFETY: `slice::range` and `is_char_boundary` do the appropriate bounds checks.
-        let chars_iter = unsafe { self.get_unchecked(start..end) }.chars();
-
-        Drain { start, end, iter: chars_iter, string: self_ptr }
-    }
-
-    /// Converts a `String` into an iterator over the [`char`]s of the string.
-    ///
-    /// As a string consists of valid UTF-8, we can iterate through a string
-    /// by [`char`]. This method returns such an iterator.
-    ///
-    /// It's important to remember that [`char`] represents a Unicode Scalar
-    /// Value, and might not match your idea of what a 'character' is. Iteration
-    /// over grapheme clusters may be what you actually want. That functionality
-    /// is not provided by Rust's standard library, check crates.io instead.
-    ///
-    /// # Examples
-    ///
-    /// Basic usage:
-    ///
-    /// ```
-    /// #![feature(string_into_chars)]
-    ///
-    /// let word = String::from("goodbye");
-    ///
-    /// let mut chars = word.into_chars();
-    ///
-    /// assert_eq!(Some('g'), chars.next());
-    /// assert_eq!(Some('o'), chars.next());
-    /// assert_eq!(Some('o'), chars.next());
-    /// assert_eq!(Some('d'), chars.next());
-    /// assert_eq!(Some('b'), chars.next());
-    /// assert_eq!(Some('y'), chars.next());
-    /// assert_eq!(Some('e'), chars.next());
-    ///
-    /// assert_eq!(None, chars.next());
-    /// ```
-    ///
-    /// Remember, [`char`]s might not match your intuition about characters:
-    ///
-    /// ```
-    /// #![feature(string_into_chars)]
-    ///
-    /// let y = String::from("y虇");
-    ///
-    /// let mut chars = y.into_chars();
-    ///
-    /// assert_eq!(Some('y'), chars.next()); // not 'y虇'
-    /// assert_eq!(Some('\u{0306}'), chars.next());
-    ///
-    /// assert_eq!(None, chars.next());
-    /// ```
-    ///
-    /// [`char`]: prim@char
-    #[inline]
-    #[must_use = "`self` will be dropped if the result is not used"]
-    #[unstable(feature = "string_into_chars", issue = "133125")]
-    pub fn into_chars(self) -> IntoChars {
-        IntoChars { bytes: self.into_bytes().into_iter() }
-    }
-
-    /// Removes the specified range in the string,
-    /// and replaces it with the given string.
-    /// The given string doesn't need to be the same length as the range.
-    ///
-    /// # Panics
-    ///
-    /// Panics if the range has `start_bound > end_bound`, or, if the range is
-    /// bounded on either end and does not lie on a [`char`] boundary.
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// let mut s = String::from("伪 is alpha, 尾 is beta");
-    /// let beta_offset = s.find('尾').unwrap_or(s.len());
-    ///
-    /// // Replace the range up until the 尾 from the string
-    /// s.replace_range(..beta_offset, "螒 is capital alpha; ");
-    /// assert_eq!(s, "螒 is capital alpha; 尾 is beta");
-    /// ```
-    #[cfg(not(no_global_oom_handling))]
-    #[stable(feature = "splice", since = "1.27.0")]
-    #[track_caller]
-    pub fn replace_range<R>(&mut self, range: R, replace_with: &str)
-    where
-        R: RangeBounds<usize>,
-    {
-        // We avoid #81138 (nondeterministic RangeBounds impls) because we only use `range` once, here.
-        let checked_range = slice::range(range, ..self.len());
-
-        assert!(
-            self.is_char_boundary(checked_range.start),
-            "start of range should be a character boundary"
+        drop(order);
+        f.active_layers = Some(
+            f.layers
+                .iter()
+                .filter(|layer| active_ids.contains(&layer.id))
+                .cloned()
+                .collect(),
         );
-        assert!(
-            self.is_char_boundary(checked_range.end),
-            "end of range should be a character boundary"
+        f.text = self
+            .text_pending
+            .as_ref()
+            .filter(|b| !b.bytes.is_empty())
+            .map(|b| {
+                vec![TextRun {
+                    id: self.current_text.clone(),
+                    bytes: b.bytes.clone(),
+                    flags: b.flags.clone(),
+                    style: b.style.clone(),
+                    origin: Some((0, 0)),
+                    atlas: None,
+                    frame: b.frame,
+                }]
+            })
+            .unwrap_or_default();
+
+        f.text_layout = text_layout_now;
+        f.text_draws = text_draws_now;
+        f.text_revisions = self.text_revisions_now();
+
+        {
+            let mut cache = self.diags_cache.borrow_mut();
+            if cache.as_ref().is_none_or(|(rev, _)| *rev != self.diags_rev) {
+                let view: Vec<error::FrameDiag> = {
+                    let mut view: Vec<error::FrameDiag> = self.diags.values().cloned().collect();
+                    view.sort_by(|a, b| {
+                        (&a.code, &a.command, &a.detail).cmp(&(&b.code, &b.command, &b.detail))
+                    });
+                    view
+                };
+                *cache = Some((self.diags_rev, view));
+            }
+            f.diagnostics.clone_from(
+                &cache
+                    .as_ref()
+                    .expect(
+                        "the diagnostic projection cache was already filled per generation above",
+                    )
+                    .1,
+            );
+        }
+
+        let mut extra_diags = false;
+        for (id, texts) in &self.text_draws {
+            let images = texts
+                .draws
+                .iter()
+                .filter(|draw| draw.image.is_some())
+                .count();
+            if images > 0 {
+                extra_diags = true;
+                f.diagnostics.push(crate::error::FrameDiag::new(
+                    "gfx.text.image_draws",
+                    yu_log::Severity::Verbose,
+                    "CGACT",
+                    format!(
+                        "text layer {} carries {} image glyphs (of {} total)",
+                        id.display(),
+                        images,
+                        texts.draws.len()
+                    ),
+                ));
+            }
+        }
+
+        if extra_diags {
+            f.diagnostics.sort_by(|a, b| {
+                (&a.code, &a.command, &a.detail).cmp(&(&b.code, &b.command, &b.detail))
+            });
+        }
+        f.frozen_pixels.extend(
+            self.frozen_pixels
+                .iter()
+                .map(|(&id, version)| (id, version.surface.clone())),
         );
+        f.screen_snapshots = self.screen_snapshots.clone();
 
-        if replace_with.len() > checked_range.len() {
-            self.reserve(replace_with.len() - checked_range.len());
-        }
-        // SAFETY: We ensure that we're not replacing across a char boundary and
-        // that the new contents are valid UTF-8. The only potentially-unsound
-        // unwind from `splice` that would leave the string in an invalid state
-        // would be from an error growing the allocation, which we protect against
-        // by reserving it preemptively.
-        unsafe { self.as_mut_vec() }.splice(checked_range, replace_with.bytes());
+        self.last_screen_key
+            .set(Some(self.cached_screen_contract_key()));
+        f
     }
 
-    /// Replaces the leftmost occurrence of a pattern with another string, in-place.
-    ///
-    /// This method can be preferred over [`string = string.replacen(..., 1);`][replacen],
-    /// as it can use the `String`'s existing capacity to prevent a reallocation if
-    /// sufficient space is available.
-    ///
-    /// # Examples
-    ///
-    /// Basic usage:
-    ///
-    /// ```
-    /// #![feature(string_replace_in_place)]
-    ///
-    /// let mut s = String::from("Test Results: 鉂屸潓鉂�");
-    ///
-    /// // Replace the leftmost 鉂� with a 鉁�
-    /// s.replace_first('鉂�', "鉁�");
-    /// assert_eq!(s, "Test Results: 鉁呪潓鉂�");
-    /// ```
-    ///
-    /// [replacen]: ../../std/primitive.str.html#method.replacen
-    #[cfg(not(no_global_oom_handling))]
-    #[unstable(feature = "string_replace_in_place", issue = "147949")]
-    pub fn replace_first<P: Pattern>(&mut self, from: P, to: &str) {
-        let range = match self.match_indices(from).next() {
-            Some((start, match_str)) => start..start + match_str.len(),
-            None => return,
+    fn retry_deferred_image_ops(&mut self) {
+        let touches = |op: &ImageOp| {
+            let mut reads = vec![op.source.clone()];
+            reads.extend(op.source2.iter().cloned());
+            reads.extend(op.source3.iter().cloned());
+            let writes = vec![op.target.clone().unwrap_or_else(|| op.source.clone())];
+            (reads, writes)
+        };
+        let overlaps = |a: &(Vec<LayerId>, Vec<LayerId>), b: (Vec<LayerId>, Vec<LayerId>)| {
+            a.0.iter()
+                .chain(&a.1)
+                .any(|layer| b.0.contains(layer) || b.1.contains(layer))
         };
 
-        self.replace_range(range, to);
-    }
-
-    /// Replaces the rightmost occurrence of a pattern with another string, in-place.
-    ///
-    /// # Examples
-    ///
-    /// Basic usage:
-    ///
-    /// ```
-    /// #![feature(string_replace_in_place)]
-    ///
-    /// let mut s = String::from("Test Results: 鉂屸潓鉂�");
-    ///
-    /// // Replace the rightmost 鉂� with a 鉁�
-    /// s.replace_last('鉂�', "鉁�");
-    /// assert_eq!(s, "Test Results: 鉂屸潓鉁�");
-    /// ```
-    #[cfg(not(no_global_oom_handling))]
-    #[unstable(feature = "string_replace_in_place", issue = "147949")]
-    pub fn replace_last<P: Pattern>(&mut self, from: P, to: &str)
-    where
-        for<'a> P::Searcher<'a>: core::str::pattern::ReverseSearcher<'a>,
-    {
-        let range = match self.rmatch_indices(from).next() {
-            Some((start, match_str)) => start..start + match_str.len(),
-            None => return,
-        };
-
-        self.replace_range(range, to);
-    }
-
-    /// Converts this `String` into a <code>[Box]<[str]></code>.
-    ///
-    /// Before doing the conversion, this method discards excess capacity like [`shrink_to_fit`].
-    /// Note that this call may reallocate and copy the bytes of the string.
-    ///
-    /// [`shrink_to_fit`]: String::shrink_to_fit
-    /// [str]: prim@str "str"
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// let s = String::from("hello");
-    ///
-    /// let b = s.into_boxed_str();
-    /// ```
-    #[cfg(not(no_global_oom_handling))]
-    #[stable(feature = "box_str", since = "1.4.0")]
-    #[must_use = "`self` will be dropped if the result is not used"]
-    #[inline]
-    pub fn into_boxed_str(self) -> Box<str> {
-        let slice = self.vec.into_boxed_slice();
-        // ignore-tidy-undocumented-unsafe
-        unsafe { from_boxed_utf8_unchecked(slice) }
-    }
-
-    /// Consumes and leaks the `String`, returning a mutable reference to the contents,
-    /// `&'a mut str`.
-    ///
-    /// The caller has free choice over the returned lifetime, including `'static`. Indeed,
-    /// this function is ideally used for data that lives for the remainder of the program's life,
-    /// as dropping the returned reference will cause a memory leak.
-    ///
-    /// It does not reallocate or shrink the `String`, so the leaked allocation may include unused
-    /// capacity that is not part of the returned slice. If you want to discard excess capacity,
-    /// call [`into_boxed_str`], and then [`Box::leak`] instead. However, keep in mind that
-    /// trimming the capacity may result in a reallocation and copy.
-    ///
-    /// [`into_boxed_str`]: Self::into_boxed_str
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// let x = String::from("bucket");
-    /// let static_ref: &'static mut str = x.leak();
-    /// assert_eq!(static_ref, "bucket");
-    /// # // FIXME(https://github.com/rust-lang/miri/issues/3670):
-    /// # // use -Zmiri-disable-leak-check instead of unleaking in tests meant to leak.
-    /// # drop(unsafe { Box::from_raw(static_ref) });
-    /// ```
-    #[stable(feature = "string_leak", since = "1.72.0")]
-    #[inline]
-    pub fn leak<'a>(self) -> &'a mut str {
-        let slice = self.vec.leak();
-        // ignore-tidy-undocumented-unsafe
-        unsafe { from_utf8_unchecked_mut(slice) }
-    }
-}
-
-impl FromUtf8Error {
-    /// Returns a slice of [`u8`]s bytes that were attempted to convert to a `String`.
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// // some invalid bytes, in a vector
-    /// let bytes = vec![0, 159];
-    ///
-    /// let value = String::from_utf8(bytes);
-    ///
-    /// assert_eq!(&[0, 159], value.unwrap_err().as_bytes());
-    /// ```
-    #[must_use]
-    #[stable(feature = "from_utf8_error_as_bytes", since = "1.26.0")]
-    pub fn as_bytes(&self) -> &[u8] {
-        &self.bytes[..]
-    }
-
-    /// Converts the bytes into a `String` lossily, substituting invalid UTF-8
-    /// sequences with replacement characters.
-    ///
-    /// See [`String::from_utf8_lossy`] for more details on replacement of
-    /// invalid sequences, and [`String::from_utf8_lossy_owned`] for the
-    /// `String` function which corresponds to this function.
-    ///
-    /// This is useful in conjunction with [`String::from_utf8`] when you need
-    /// to branch on whether the bytes are valid UTF-8, but still want to
-    /// recover a lossily converted `String` in the error case. Use
-    /// [`String::from_utf8_lossy_owned`] if you always need a lossily converted
-    /// `String`.
-    ///
-    /// Since the original [`String::from_utf8`] error records where validation
-    /// stopped, this method does not need to re-check the already valid prefix
-    /// of the byte sequence.
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// // some invalid bytes
-    /// let input: Vec<u8> = b"Hello \xF0\x90\x80World".into();
-    ///
-    /// let (output, had_invalid_utf8) = match String::from_utf8(input) {
-    ///     Ok(output) => (output, false),
-    ///     Err(error) => {
-    ///         // The bytes were not valid UTF-8, but we can still recover a string.
-    ///         (error.into_utf8_lossy(), true)
-    ///     }
-    /// };
-    ///
-    /// assert_eq!(String::from("Hello 锟絎orld"), output);
-    /// assert!(had_invalid_utf8);
-    /// ```
-    #[must_use]
-    #[cfg(not(no_global_oom_handling))]
-    #[stable(feature = "string_from_utf8_lossy_owned", since = "1.99.0")]
-    pub fn into_utf8_lossy(self) -> String {
-        const REPLACEMENT: &str = "\u{FFFD}";
-
-        let mut res = {
-            let mut v = Vec::with_capacity(self.bytes.len());
-
-            // `Utf8Error::valid_up_to` returns the maximum index of validated
-            // UTF-8 bytes. Copy the valid bytes into the output buffer.
-            v.extend_from_slice(&self.bytes[..self.error.valid_up_to()]);
-
-            // SAFETY: This is safe because the only bytes present in the buffer
-            // were validated as UTF-8 by the call to `String::from_utf8` which
-            // produced this `FromUtf8Error`.
-            unsafe { String::from_utf8_unchecked(v) }
-        };
-
-        let iter = self.bytes[self.error.valid_up_to()..].utf8_chunks();
-
-        for chunk in iter {
-            res.push_str(chunk.valid());
-            if !chunk.invalid().is_empty() {
-                res.push_str(REPLACEMENT);
+        let mut blocked: Vec<(Vec<LayerId>, Vec<LayerId>)> = Vec::new();
+        let mut index = 0;
+        while index < self.image_log.len() {
+            let op = self.image_log[index].clone();
+            let retryable = op.status == OpStatus::Executable
+                && self.nodes.contains_key(&op.source)
+                && op
+                    .target
+                    .as_ref()
+                    .is_none_or(|t| self.nodes.contains_key(t));
+            if !retryable {
+                index += 1;
+                continue;
             }
-        }
-
-        res
-    }
-
-    /// Returns the bytes that were attempted to convert to a `String`.
-    ///
-    /// This method is carefully constructed to avoid allocation. It will
-    /// consume the error, moving out the bytes, so that a copy of the bytes
-    /// does not need to be made.
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// // some invalid bytes, in a vector
-    /// let bytes = vec![0, 159];
-    ///
-    /// let value = String::from_utf8(bytes);
-    ///
-    /// assert_eq!(vec![0, 159], value.unwrap_err().into_bytes());
-    /// ```
-    #[must_use = "`self` will be dropped if the result is not used"]
-    #[stable(feature = "rust1", since = "1.0.0")]
-    pub fn into_bytes(self) -> Vec<u8> {
-        self.bytes
-    }
-
-    /// Fetch a `Utf8Error` to get more details about the conversion failure.
-    ///
-    /// The [`Utf8Error`] type provided by [`std::str`] represents an error that may
-    /// occur when converting a slice of [`u8`]s to a [`&str`]. In this sense, it's
-    /// an analogue to `FromUtf8Error`. See its documentation for more details
-    /// on using it.
-    ///
-    /// [`std::str`]: core::str "std::str"
-    /// [`&str`]: prim@str "&str"
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// // some invalid bytes, in a vector
-    /// let bytes = vec![0, 159];
-    ///
-    /// let error = String::from_utf8(bytes).unwrap_err().utf8_error();
-    ///
-    /// // the first byte is invalid here
-    /// assert_eq!(1, error.valid_up_to());
-    /// ```
-    #[must_use]
-    #[stable(feature = "rust1", since = "1.0.0")]
-    pub fn utf8_error(&self) -> Utf8Error {
-        self.error
-    }
-}
-
-#[stable(feature = "rust1", since = "1.0.0")]
-impl fmt::Display for FromUtf8Error {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        fmt::Display::fmt(&self.error, f)
-    }
-}
-
-#[stable(feature = "rust1", since = "1.0.0")]
-impl fmt::Display for FromUtf16Error {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self.kind {
-            FromUtf16ErrorKind::LoneSurrogate => "invalid utf-16: lone surrogate found",
-            FromUtf16ErrorKind::OddBytes => "invalid utf-16: odd number of bytes",
-        }
-        .fmt(f)
-    }
-}
-
-#[stable(feature = "rust1", since = "1.0.0")]
-impl Error for FromUtf8Error {}
-
-#[stable(feature = "rust1", since = "1.0.0")]
-impl Error for FromUtf16Error {}
-
-#[cfg(not(no_global_oom_handling))]
-#[stable(feature = "rust1", since = "1.0.0")]
-impl Clone for String {
-    fn clone(&self) -> Self {
-        String { vec: self.vec.clone() }
-    }
-
-    /// Clones the contents of `source` into `self`.
-    ///
-    /// This method is preferred over simply assigning `source.clone()` to `self`,
-    /// as it avoids reallocation if possible.
-    fn clone_from(&mut self, source: &Self) {
-        self.vec.clone_from(&source.vec);
-    }
-}
-
-#[cfg(not(no_global_oom_handling))]
-#[stable(feature = "rust1", since = "1.0.0")]
-impl FromIterator<char> for String {
-    fn from_iter<I: IntoIterator<Item = char>>(iter: I) -> String {
-        let mut buf = String::new();
-        buf.extend(iter);
-        buf
-    }
-}
-
-#[cfg(not(no_global_oom_handling))]
-#[stable(feature = "string_from_iter_by_ref", since = "1.17.0")]
-impl<'a> FromIterator<&'a char> for String {
-    fn from_iter<I: IntoIterator<Item = &'a char>>(iter: I) -> String {
-        let mut buf = String::new();
-        buf.extend(iter);
-        buf
-    }
-}
-
-#[cfg(not(no_global_oom_handling))]
-#[stable(feature = "rust1", since = "1.0.0")]
-impl<'a> FromIterator<&'a str> for String {
-    fn from_iter<I: IntoIterator<Item = &'a str>>(iter: I) -> String {
-        let mut buf = String::new();
-        buf.extend(iter);
-        buf
-    }
-}
-
-#[cfg(not(no_global_oom_handling))]
-#[stable(feature = "extend_string", since = "1.4.0")]
-impl FromIterator<String> for String {
-    fn from_iter<I: IntoIterator<Item = String>>(iter: I) -> String {
-        let mut iterator = iter.into_iter();
-
-        // Because we're iterating over `String`s, we can avoid at least
-        // one allocation by getting the first string from the iterator
-        // and appending to it all the subsequent strings.
-        match iterator.next() {
-            None => String::new(),
-            Some(mut buf) => {
-                buf.extend(iterator);
-                buf
+            let layers = touches(&op);
+            if blocked
+                .iter()
+                .any(|earlier| overlaps(earlier, touches(&op)))
+            {
+                blocked.push(layers);
+                index += 1;
+                continue;
             }
-        }
-    }
-}
-
-#[cfg(not(no_global_oom_handling))]
-#[stable(feature = "box_str2", since = "1.45.0")]
-impl<A: Allocator> FromIterator<Box<str, A>> for String {
-    fn from_iter<I: IntoIterator<Item = Box<str, A>>>(iter: I) -> String {
-        let mut buf = String::new();
-        buf.extend(iter);
-        buf
-    }
-}
-
-#[cfg(not(no_global_oom_handling))]
-#[stable(feature = "herd_cows", since = "1.19.0")]
-impl<'a> FromIterator<Cow<'a, str>> for String {
-    fn from_iter<I: IntoIterator<Item = Cow<'a, str>>>(iter: I) -> String {
-        let mut iterator = iter.into_iter();
-
-        // Because we're iterating over CoWs, we can (potentially) avoid at least
-        // one allocation by getting the first item and appending to it all the
-        // subsequent items.
-        match iterator.next() {
-            None => String::new(),
-            Some(cow) => {
-                let mut buf = cow.into_owned();
-                buf.extend(iterator);
-                buf
-            }
-        }
-    }
-}
-
-#[cfg(not(no_global_oom_handling))]
-#[unstable(feature = "ascii_char", issue = "110998")]
-impl FromIterator<core::ascii::Char> for String {
-    fn from_iter<I: IntoIterator<Item = core::ascii::Char>>(iter: I) -> Self {
-        let buf = iter.into_iter().map(core::ascii::Char::to_u8).collect();
-        // SAFETY: `buf` is guaranteed to be valid UTF-8 because the `core::ascii::Char` type
-        // only contains ASCII values (0x00-0x7F), which are valid UTF-8.
-        unsafe { String::from_utf8_unchecked(buf) }
-    }
-}
-
-#[cfg(not(no_global_oom_handling))]
-#[unstable(feature = "ascii_char", issue = "110998")]
-impl<'a> FromIterator<&'a core::ascii::Char> for String {
-    fn from_iter<I: IntoIterator<Item = &'a core::ascii::Char>>(iter: I) -> Self {
-        let buf = iter.into_iter().copied().map(core::ascii::Char::to_u8).collect();
-        // SAFETY: `buf` is guaranteed to be valid UTF-8 because the `core::ascii::Char` type
-        // only contains ASCII values (0x00-0x7F), which are valid UTF-8.
-        unsafe { String::from_utf8_unchecked(buf) }
-    }
-}
-
-#[cfg(not(no_global_oom_handling))]
-#[stable(feature = "rust1", since = "1.0.0")]
-impl Extend<char> for String {
-    fn extend<I: IntoIterator<Item = char>>(&mut self, iter: I) {
-        let iterator = iter.into_iter();
-        let (lower_bound, _) = iterator.size_hint();
-        self.reserve(lower_bound);
-        iterator.for_each(move |c| self.push(c));
-    }
-
-    #[inline]
-    fn extend_one(&mut self, c: char) {
-        self.push(c);
-    }
-
-    #[inline]
-    fn extend_reserve(&mut self, additional: usize) {
-        self.reserve(additional);
-    }
-}
-
-#[cfg(not(no_global_oom_handling))]
-#[stable(feature = "extend_ref", since = "1.2.0")]
-impl<'a> Extend<&'a char> for String {
-    fn extend<I: IntoIterator<Item = &'a char>>(&mut self, iter: I) {
-        self.extend(iter.into_iter().cloned());
-    }
-
-    #[inline]
-    fn extend_one(&mut self, &c: &'a char) {
-        self.push(c);
-    }
-
-    #[inline]
-    fn extend_reserve(&mut self, additional: usize) {
-        self.reserve(additional);
-    }
-}
-
-#[cfg(not(no_global_oom_handling))]
-#[stable(feature = "rust1", since = "1.0.0")]
-impl<'a> Extend<&'a str> for String {
-    fn extend<I: IntoIterator<Item = &'a str>>(&mut self, iter: I) {
-        <I as SpecExtendStr>::spec_extend_into(iter, self)
-    }
-
-    #[inline]
-    fn extend_one(&mut self, s: &'a str) {
-        self.push_str(s);
-    }
-}
-
-#[cfg(not(no_global_oom_handling))]
-trait SpecExtendStr {
-    fn spec_extend_into(self, s: &mut String);
-}
-
-#[cfg(not(no_global_oom_handling))]
-impl<'a, T: IntoIterator<Item = &'a str>> SpecExtendStr for T {
-    default fn spec_extend_into(self, target: &mut String) {
-        self.into_iter().for_each(move |s| target.push_str(s));
-    }
-}
-
-#[cfg(not(no_global_oom_handling))]
-impl SpecExtendStr for [&str] {
-    fn spec_extend_into(self, target: &mut String) {
-        target.push_str_slice(&self);
-    }
-}
-
-#[cfg(not(no_global_oom_handling))]
-impl<const N: usize> SpecExtendStr for [&str; N] {
-    fn spec_extend_into(self, target: &mut String) {
-        target.push_str_slice(&self[..]);
-    }
-}
-
-#[cfg(not(no_global_oom_handling))]
-#[stable(feature = "box_str2", since = "1.45.0")]
-impl<A: Allocator> Extend<Box<str, A>> for String {
-    fn extend<I: IntoIterator<Item = Box<str, A>>>(&mut self, iter: I) {
-        iter.into_iter().for_each(move |s| self.push_str(&s));
-    }
-}
-
-#[cfg(not(no_global_oom_handling))]
-#[stable(feature = "extend_string", since = "1.4.0")]
-impl Extend<String> for String {
-    fn extend<I: IntoIterator<Item = String>>(&mut self, iter: I) {
-        iter.into_iter().for_each(move |s| self.push_str(&s));
-    }
-
-    #[inline]
-    fn extend_one(&mut self, s: String) {
-        self.push_str(&s);
-    }
-}
-
-#[cfg(not(no_global_oom_handling))]
-#[stable(feature = "herd_cows", since = "1.19.0")]
-impl<'a> Extend<Cow<'a, str>> for String {
-    fn extend<I: IntoIterator<Item = Cow<'a, str>>>(&mut self, iter: I) {
-        iter.into_iter().for_each(move |s| self.push_str(&s));
-    }
-
-    #[inline]
-    fn extend_one(&mut self, s: Cow<'a, str>) {
-        self.push_str(&s);
-    }
-}
-
-#[cfg(not(no_global_oom_handling))]
-#[unstable(feature = "ascii_char", issue = "110998")]
-impl Extend<core::ascii::Char> for String {
-    #[inline]
-    fn extend<I: IntoIterator<Item = core::ascii::Char>>(&mut self, iter: I) {
-        self.vec.extend(iter.into_iter().map(|c| c.to_u8()));
-    }
-
-    #[inline]
-    fn extend_one(&mut self, c: core::ascii::Char) {
-        self.vec.push(c.to_u8());
-    }
-}
-
-#[cfg(not(no_global_oom_handling))]
-#[unstable(feature = "ascii_char", issue = "110998")]
-impl<'a> Extend<&'a core::ascii::Char> for String {
-    #[inline]
-    fn extend<I: IntoIterator<Item = &'a core::ascii::Char>>(&mut self, iter: I) {
-        self.extend(iter.into_iter().cloned());
-    }
-
-    #[inline]
-    fn extend_one(&mut self, c: &'a core::ascii::Char) {
-        self.vec.push(c.to_u8());
-    }
-}
-
-/// A convenience impl that delegates to the impl for `&str`.
-///
-/// # Examples
-///
-/// ```
-/// assert_eq!(String::from("Hello world").find("world"), Some(6));
-/// ```
-#[unstable(
-    feature = "pattern",
-    reason = "API not fully fleshed out and ready to be stabilized",
-    issue = "27721"
-)]
-impl<'b> Pattern for &'b String {
-    type Searcher<'a> = <&'b str as Pattern>::Searcher<'a>;
-
-    fn into_searcher(self, haystack: &str) -> <&'b str as Pattern>::Searcher<'_> {
-        self[..].into_searcher(haystack)
-    }
-
-    #[inline]
-    fn is_contained_in(self, haystack: &str) -> bool {
-        self[..].is_contained_in(haystack)
-    }
-
-    #[inline]
-    fn is_prefix_of(self, haystack: &str) -> bool {
-        self[..].is_prefix_of(haystack)
-    }
-
-    #[inline]
-    fn strip_prefix_of(self, haystack: &str) -> Option<&str> {
-        self[..].strip_prefix_of(haystack)
-    }
-
-    #[inline]
-    fn is_suffix_of<'a>(self, haystack: &'a str) -> bool
-    where
-        Self::Searcher<'a>: core::str::pattern::ReverseSearcher<'a>,
-    {
-        self[..].is_suffix_of(haystack)
-    }
-
-    #[inline]
-    fn strip_suffix_of<'a>(self, haystack: &'a str) -> Option<&'a str>
-    where
-        Self::Searcher<'a>: core::str::pattern::ReverseSearcher<'a>,
-    {
-        self[..].strip_suffix_of(haystack)
-    }
-
-    #[inline]
-    fn as_utf8_pattern(&self) -> Option<Utf8Pattern<'_>> {
-        Some(Utf8Pattern::StringPattern(self.as_str()))
-    }
-}
-
-macro_rules! impl_eq {
-    ($lhs:ty, $rhs: ty) => {
-        #[stable(feature = "rust1", since = "1.0.0")]
-        impl PartialEq<$rhs> for $lhs {
-            #[inline]
-            fn eq(&self, other: &$rhs) -> bool {
-                PartialEq::eq(&self[..], &other[..])
-            }
-            #[inline]
-            fn ne(&self, other: &$rhs) -> bool {
-                PartialEq::ne(&self[..], &other[..])
-            }
-        }
-
-        #[stable(feature = "rust1", since = "1.0.0")]
-        impl PartialEq<$lhs> for $rhs {
-            #[inline]
-            fn eq(&self, other: &$lhs) -> bool {
-                PartialEq::eq(&self[..], &other[..])
-            }
-            #[inline]
-            fn ne(&self, other: &$lhs) -> bool {
-                PartialEq::ne(&self[..], &other[..])
-            }
-        }
-    };
-}
-
-impl_eq! { String, str }
-impl_eq! { String, &str }
-#[cfg(not(no_global_oom_handling))]
-impl_eq! { Cow<'_, str>, str }
-#[cfg(not(no_global_oom_handling))]
-impl_eq! { Cow<'_, str>, &'_ str }
-#[cfg(not(no_global_oom_handling))]
-impl_eq! { Cow<'_, str>, String }
-
-#[stable(feature = "rust1", since = "1.0.0")]
-#[rustc_const_unstable(feature = "const_default", issue = "143894")]
-const impl Default for String {
-    /// Creates an empty `String`.
-    #[inline]
-    fn default() -> String {
-        String::new()
-    }
-}
-
-#[stable(feature = "rust1", since = "1.0.0")]
-impl fmt::Display for String {
-    #[inline]
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        fmt::Display::fmt(&**self, f)
-    }
-}
-
-#[stable(feature = "rust1", since = "1.0.0")]
-impl fmt::Debug for String {
-    #[inline]
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        fmt::Debug::fmt(&**self, f)
-    }
-}
-
-#[stable(feature = "rust1", since = "1.0.0")]
-impl hash::Hash for String {
-    #[inline]
-    fn hash<H: hash::Hasher>(&self, hasher: &mut H) {
-        (**self).hash(hasher)
-    }
-}
-
-/// Implements the `+` operator for concatenating two strings.
-///
-/// This consumes the `String` on the left-hand side and re-uses its buffer (growing it if
-/// necessary). This is done to avoid allocating a new `String` and copying the entire contents on
-/// every operation, which would lead to *O*(*n*^2) running time when building an *n*-byte string by
-/// repeated concatenation.
-///
-/// The string on the right-hand side is only borrowed; its contents are copied into the returned
-/// `String`.
-///
-/// # Examples
-///
-/// Concatenating two `String`s takes the first by value and borrows the second:
-///
-/// ```
-/// let a = String::from("hello");
-/// let b = String::from(" world");
-/// let c = a + &b;
-/// // `a` is moved and can no longer be used here.
-/// ```
-///
-/// If you want to keep using the first `String`, you can clone it and append to the clone instead:
-///
-/// ```
-/// let a = String::from("hello");
-/// let b = String::from(" world");
-/// let c = a.clone() + &b;
-/// // `a` is still valid here.
-/// ```
-///
-/// Concatenating `&str` slices can be done by converting the first to a `String`:
-///
-/// ```
-/// let a = "hello";
-/// let b = " world";
-/// let c = a.to_string() + b;
-/// ```
-#[cfg(not(no_global_oom_handling))]
-#[stable(feature = "rust1", since = "1.0.0")]
-impl Add<&str> for String {
-    type Output = String;
-
-    #[inline]
-    fn add(mut self, other: &str) -> String {
-        self.push_str(other);
-        self
-    }
-}
-
-/// Implements the `+=` operator for appending to a `String`.
-///
-/// This has the same behavior as the [`push_str`][String::push_str] method.
-#[cfg(not(no_global_oom_handling))]
-#[stable(feature = "stringaddassign", since = "1.12.0")]
-impl AddAssign<&str> for String {
-    #[inline]
-    fn add_assign(&mut self, other: &str) {
-        self.push_str(other);
-    }
-}
-
-#[stable(feature = "rust1", since = "1.0.0")]
-impl<I> ops::Index<I> for String
-where
-    I: slice::SliceIndex<str>,
-{
-    type Output = I::Output;
-
-    #[inline]
-    fn index(&self, index: I) -> &I::Output {
-        index.index(self.as_str())
-    }
-}
-
-#[stable(feature = "rust1", since = "1.0.0")]
-impl<I> ops::IndexMut<I> for String
-where
-    I: slice::SliceIndex<str>,
-{
-    #[inline]
-    fn index_mut(&mut self, index: I) -> &mut I::Output {
-        index.index_mut(self.as_mut_str())
-    }
-}
-
-#[stable(feature = "rust1", since = "1.0.0")]
-impl ops::Deref for String {
-    type Target = str;
-
-    #[inline]
-    fn deref(&self) -> &str {
-        self.as_str()
-    }
-}
-
-#[unstable(feature = "deref_pure_trait", issue = "87121")]
-unsafe impl ops::DerefPure for String {}
-
-#[stable(feature = "derefmut_for_string", since = "1.3.0")]
-impl ops::DerefMut for String {
-    #[inline]
-    fn deref_mut(&mut self) -> &mut str {
-        self.as_mut_str()
-    }
-}
-
-/// A type alias for [`!`].
-///
-/// This alias exists for backwards compatibility, and may be eventually deprecated.
-#[stable(feature = "str_parse_error", since = "1.5.0")]
-pub type ParseError = !;
-
-#[cfg(not(no_global_oom_handling))]
-#[stable(feature = "rust1", since = "1.0.0")]
-impl FromStr for String {
-    type Err = !;
-    #[inline]
-    fn from_str(s: &str) -> Result<String, !> {
-        Ok(String::from(s))
-    }
-}
-
-/// A trait for converting a value to a `String`.
-///
-/// This trait is automatically implemented for any type which implements the
-/// [`Display`] trait. As such, `ToString` shouldn't be implemented directly:
-/// [`Display`] should be implemented instead, and you get the `ToString`
-/// implementation for free.
-///
-/// [`Display`]: fmt::Display
-#[rustc_diagnostic_item = "ToString"]
-#[stable(feature = "rust1", since = "1.0.0")]
-pub trait ToString {
-    /// Converts the given value to a `String`.
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// let i = 5;
-    /// let five = String::from("5");
-    ///
-    /// assert_eq!(five, i.to_string());
-    /// ```
-    #[rustc_conversion_suggestion]
-    #[stable(feature = "rust1", since = "1.0.0")]
-    #[rustc_diagnostic_item = "to_string_method"]
-    fn to_string(&self) -> String;
-}
-
-/// # Panics
-///
-/// In this implementation, the `to_string` method panics
-/// if the `Display` implementation returns an error.
-/// This indicates an incorrect `Display` implementation
-/// since `fmt::Write for String` never returns an error itself.
-#[cfg(not(no_global_oom_handling))]
-#[stable(feature = "rust1", since = "1.0.0")]
-impl<T: fmt::Display + ?Sized> ToString for T {
-    #[inline]
-    fn to_string(&self) -> String {
-        <Self as SpecToString>::spec_to_string(self)
-    }
-}
-
-#[cfg(not(no_global_oom_handling))]
-trait SpecToString {
-    fn spec_to_string(&self) -> String;
-}
-
-#[cfg(not(no_global_oom_handling))]
-impl<T: fmt::Display + ?Sized> SpecToString for T {
-    // A common guideline is to not inline generic functions. However,
-    // removing `#[inline]` from this method causes non-negligible regressions.
-    // See <https://github.com/rust-lang/rust/pull/74852>, the last attempt
-    // to try to remove it.
-    #[inline]
-    default fn spec_to_string(&self) -> String {
-        let mut buf = String::new();
-        let mut formatter =
-            core::fmt::Formatter::new(&mut buf, core::fmt::FormattingOptions::new());
-        // Bypass format_args!() to avoid write_str with zero-length strs
-        fmt::Display::fmt(self, &mut formatter)
-            .expect("a Display implementation returned an error unexpectedly");
-        buf
-    }
-}
-
-#[cfg(not(no_global_oom_handling))]
-impl SpecToString for core::ascii::Char {
-    #[inline]
-    fn spec_to_string(&self) -> String {
-        self.as_str().to_owned()
-    }
-}
-
-#[cfg(not(no_global_oom_handling))]
-impl SpecToString for char {
-    #[inline]
-    fn spec_to_string(&self) -> String {
-        String::from(self.encode_utf8(&mut [0; char::MAX_LEN_UTF8]))
-    }
-}
-
-#[cfg(not(no_global_oom_handling))]
-impl SpecToString for bool {
-    #[inline]
-    fn spec_to_string(&self) -> String {
-        String::from(if *self { "true" } else { "false" })
-    }
-}
-
-macro_rules! impl_to_string {
-    ($($signed:ident, $unsigned:ident,)*) => {
-        $(
-        #[cfg(not(no_global_oom_handling))]
-        #[cfg(not(feature = "optimize_for_size"))]
-        impl SpecToString for $signed {
-            #[inline]
-            fn spec_to_string(&self) -> String {
-                const SIZE: usize = $signed::MAX.ilog10() as usize + 1;
-                let mut buf = [core::mem::MaybeUninit::<u8>::uninit(); SIZE];
-                // Only difference between signed and unsigned are these 8 lines.
-                let mut out;
-                if *self < 0 {
-                    out = String::with_capacity(SIZE + 1);
-                    out.push('-');
+            let target = op.target.clone().unwrap_or_else(|| op.source.clone());
+            let mut later: Vec<ImageOp> = Vec::new();
+            let mut position = index + 1;
+            while position < self.image_log.len() {
+                let candidate = touches(&self.image_log[position]);
+                if overlaps(&layers, candidate) {
+                    let deferred = self.image_log.remove(position);
+                    self.index_forget_image(&deferred);
+                    later.push(deferred);
                 } else {
-                    out = String::with_capacity(SIZE);
-                }
-
-                // SAFETY: `buf` is always big enough to contain all the digits.
-                unsafe { out.push_str(self.unsigned_abs()._fmt(&mut buf)); }
-                out
-            }
-        }
-        #[cfg(not(no_global_oom_handling))]
-        #[cfg(not(feature = "optimize_for_size"))]
-        impl SpecToString for $unsigned {
-            #[inline]
-            fn spec_to_string(&self) -> String {
-                const SIZE: usize = $unsigned::MAX.ilog10() as usize + 1;
-                let mut buf = [core::mem::MaybeUninit::<u8>::uninit(); SIZE];
-
-                // SAFETY: `buf` is always big enough to contain all the digits.
-                unsafe { self._fmt(&mut buf).to_string() }
-            }
-        }
-        )*
-    }
-}
-
-impl_to_string! {
-    i8, u8,
-    i16, u16,
-    i32, u32,
-    i64, u64,
-    isize, usize,
-    i128, u128,
-}
-
-#[cfg(not(no_global_oom_handling))]
-#[cfg(feature = "optimize_for_size")]
-impl SpecToString for u8 {
-    #[inline]
-    fn spec_to_string(&self) -> String {
-        let mut buf = String::with_capacity(3);
-        let mut n = *self;
-        if n >= 10 {
-            if n >= 100 {
-                buf.push((b'0' + n / 100) as char);
-                n %= 100;
-            }
-            buf.push((b'0' + n / 10) as char);
-            n %= 10;
-        }
-        buf.push((b'0' + n) as char);
-        buf
-    }
-}
-
-#[cfg(not(no_global_oom_handling))]
-#[cfg(feature = "optimize_for_size")]
-impl SpecToString for i8 {
-    #[inline]
-    fn spec_to_string(&self) -> String {
-        let mut buf = String::with_capacity(4);
-        if self.is_negative() {
-            buf.push('-');
-        }
-        let mut n = self.unsigned_abs();
-        if n >= 10 {
-            if n >= 100 {
-                buf.push('1');
-                n -= 100;
-            }
-            buf.push((b'0' + n / 10) as char);
-            n %= 10;
-        }
-        buf.push((b'0' + n) as char);
-        buf
-    }
-}
-
-#[cfg(not(no_global_oom_handling))]
-macro_rules! to_string_str {
-    {$($type:ty,)*} => {
-        $(
-            impl SpecToString for $type {
-                #[inline]
-                fn spec_to_string(&self) -> String {
-                    let s: &str = self;
-                    String::from(s)
+                    position += 1;
                 }
             }
-        )*
-    };
-}
+            let removed = self.image_log.remove(index);
+            self.index_forget_image(&removed);
+            let max_seq = self.image_log.iter().map(|op| op.seq).max().unwrap_or(0);
 
-#[cfg(not(no_global_oom_handling))]
-to_string_str! {
-    Cow<'_, str>,
-    String,
-    // Generic/generated code can sometimes have multiple, nested references
-    // for strings, including `&&&str`s that would never be written
-    // by hand.
-    &&&&&&&&&&&&str,
-    &&&&&&&&&&&str,
-    &&&&&&&&&&str,
-    &&&&&&&&&str,
-    &&&&&&&&str,
-    &&&&&&&str,
-    &&&&&&str,
-    &&&&&str,
-    &&&&str,
-    &&&str,
-    &&str,
-    &str,
-    str,
-}
-
-#[cfg(not(no_global_oom_handling))]
-impl SpecToString for fmt::Arguments<'_> {
-    #[inline]
-    fn spec_to_string(&self) -> String {
-        crate::fmt::format(*self)
-    }
-}
-
-#[stable(feature = "rust1", since = "1.0.0")]
-impl AsRef<str> for String {
-    #[inline]
-    fn as_ref(&self) -> &str {
-        self
-    }
-}
-
-#[stable(feature = "string_as_mut", since = "1.43.0")]
-impl AsMut<str> for String {
-    #[inline]
-    fn as_mut(&mut self) -> &mut str {
-        self
-    }
-}
-
-#[stable(feature = "rust1", since = "1.0.0")]
-impl AsRef<[u8]> for String {
-    #[inline]
-    fn as_ref(&self) -> &[u8] {
-        self.as_bytes()
-    }
-}
-
-#[cfg(not(no_global_oom_handling))]
-#[stable(feature = "rust1", since = "1.0.0")]
-impl From<&str> for String {
-    /// Converts a `&str` into a [`String`].
-    ///
-    /// The result is allocated on the heap.
-    #[inline]
-    fn from(s: &str) -> String {
-        s.to_owned()
-    }
-}
-
-#[cfg(not(no_global_oom_handling))]
-#[stable(feature = "from_mut_str_for_string", since = "1.44.0")]
-impl From<&mut str> for String {
-    /// Converts a `&mut str` into a [`String`].
-    ///
-    /// The result is allocated on the heap.
-    #[inline]
-    fn from(s: &mut str) -> String {
-        s.to_owned()
-    }
-}
-
-#[cfg(not(no_global_oom_handling))]
-#[stable(feature = "from_ref_string", since = "1.35.0")]
-impl From<&String> for String {
-    /// Converts a `&String` into a [`String`].
-    ///
-    /// This clones `s` and returns the clone.
-    #[inline]
-    fn from(s: &String) -> String {
-        s.clone()
-    }
-}
-
-// note: test pulls in std, which causes errors here
-#[stable(feature = "string_from_box", since = "1.18.0")]
-impl From<Box<str>> for String {
-    /// Converts the given boxed `str` slice to a [`String`].
-    /// It is notable that the `str` slice is owned.
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// let s1: String = String::from("hello world");
-    /// let s2: Box<str> = s1.into_boxed_str();
-    /// let s3: String = String::from(s2);
-    ///
-    /// assert_eq!("hello world", s3)
-    /// ```
-    fn from(s: Box<str>) -> String {
-        s.into_string()
-    }
-}
-
-#[cfg(not(no_global_oom_handling))]
-#[stable(feature = "box_from_str", since = "1.20.0")]
-impl From<String> for Box<str> {
-    /// Converts the given [`String`] to a boxed `str` slice that is owned.
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// let s1: String = String::from("hello world");
-    /// let s2: Box<str> = Box::from(s1);
-    /// let s3: String = String::from(s2);
-    ///
-    /// assert_eq!("hello world", s3)
-    /// ```
-    fn from(s: String) -> Box<str> {
-        s.into_boxed_str()
-    }
-}
-
-#[cfg(not(no_global_oom_handling))]
-#[stable(feature = "string_from_cow_str", since = "1.14.0")]
-impl<'a> From<Cow<'a, str>> for String {
-    /// Converts a clone-on-write string to an owned
-    /// instance of [`String`].
-    ///
-    /// This extracts the owned string,
-    /// clones the string if it is not already owned.
-    ///
-    /// # Example
-    ///
-    /// ```
-    /// # use std::borrow::Cow;
-    /// // If the string is not owned...
-    /// let cow: Cow<'_, str> = Cow::Borrowed("eggplant");
-    /// // It will allocate on the heap and copy the string.
-    /// let owned: String = String::from(cow);
-    /// assert_eq!(&owned[..], "eggplant");
-    /// ```
-    fn from(s: Cow<'a, str>) -> String {
-        s.into_owned()
-    }
-}
-
-#[cfg(not(no_global_oom_handling))]
-#[stable(feature = "rust1", since = "1.0.0")]
-impl<'a> From<&'a str> for Cow<'a, str> {
-    /// Converts a string slice into a [`Borrowed`] variant.
-    /// No heap allocation is performed, and the string
-    /// is not copied.
-    ///
-    /// # Example
-    ///
-    /// ```
-    /// # use std::borrow::Cow;
-    /// assert_eq!(Cow::from("eggplant"), Cow::Borrowed("eggplant"));
-    /// ```
-    ///
-    /// [`Borrowed`]: crate::borrow::Cow::Borrowed "borrow::Cow::Borrowed"
-    #[inline]
-    fn from(s: &'a str) -> Cow<'a, str> {
-        Cow::Borrowed(s)
-    }
-}
-
-#[cfg(not(no_global_oom_handling))]
-#[stable(feature = "rust1", since = "1.0.0")]
-impl<'a> From<String> for Cow<'a, str> {
-    /// Converts a [`String`] into an [`Owned`] variant.
-    /// No heap allocation is performed, and the string
-    /// is not copied.
-    ///
-    /// # Example
-    ///
-    /// ```
-    /// # use std::borrow::Cow;
-    /// let s = "eggplant".to_string();
-    /// let s2 = "eggplant".to_string();
-    /// assert_eq!(Cow::from(s), Cow::<'static, str>::Owned(s2));
-    /// ```
-    ///
-    /// [`Owned`]: crate::borrow::Cow::Owned "borrow::Cow::Owned"
-    #[inline]
-    fn from(s: String) -> Cow<'a, str> {
-        Cow::Owned(s)
-    }
-}
-
-#[cfg(not(no_global_oom_handling))]
-#[stable(feature = "cow_from_string_ref", since = "1.28.0")]
-impl<'a> From<&'a String> for Cow<'a, str> {
-    /// Converts a [`String`] reference into a [`Borrowed`] variant.
-    /// No heap allocation is performed, and the string
-    /// is not copied.
-    ///
-    /// # Example
-    ///
-    /// ```
-    /// # use std::borrow::Cow;
-    /// let s = "eggplant".to_string();
-    /// assert_eq!(Cow::from(&s), Cow::Borrowed("eggplant"));
-    /// ```
-    ///
-    /// [`Borrowed`]: crate::borrow::Cow::Borrowed "borrow::Cow::Borrowed"
-    #[inline]
-    fn from(s: &'a String) -> Cow<'a, str> {
-        Cow::Borrowed(s.as_str())
-    }
-}
-
-#[cfg(not(no_global_oom_handling))]
-#[stable(feature = "cow_str_from_iter", since = "1.12.0")]
-impl<'a> FromIterator<char> for Cow<'a, str> {
-    fn from_iter<I: IntoIterator<Item = char>>(it: I) -> Cow<'a, str> {
-        Cow::Owned(FromIterator::from_iter(it))
-    }
-}
-
-#[cfg(not(no_global_oom_handling))]
-#[stable(feature = "cow_str_from_iter", since = "1.12.0")]
-impl<'a, 'b> FromIterator<&'b str> for Cow<'a, str> {
-    fn from_iter<I: IntoIterator<Item = &'b str>>(it: I) -> Cow<'a, str> {
-        Cow::Owned(FromIterator::from_iter(it))
-    }
-}
-
-#[cfg(not(no_global_oom_handling))]
-#[stable(feature = "cow_str_from_iter", since = "1.12.0")]
-impl<'a> FromIterator<String> for Cow<'a, str> {
-    fn from_iter<I: IntoIterator<Item = String>>(it: I) -> Cow<'a, str> {
-        Cow::Owned(FromIterator::from_iter(it))
-    }
-}
-
-#[cfg(not(no_global_oom_handling))]
-#[unstable(feature = "ascii_char", issue = "110998")]
-impl<'a> FromIterator<core::ascii::Char> for Cow<'a, str> {
-    fn from_iter<I: IntoIterator<Item = core::ascii::Char>>(it: I) -> Self {
-        Cow::Owned(FromIterator::from_iter(it))
-    }
-}
-
-#[stable(feature = "from_string_for_vec_u8", since = "1.14.0")]
-impl From<String> for Vec<u8> {
-    /// Converts the given [`String`] to a vector [`Vec`] that holds values of type [`u8`].
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// let s1 = String::from("hello world");
-    /// let v1 = Vec::from(s1);
-    ///
-    /// for b in v1 {
-    ///     println!("{b}");
-    /// }
-    /// ```
-    fn from(string: String) -> Vec<u8> {
-        string.into_bytes()
-    }
-}
-
-#[stable(feature = "try_from_vec_u8_for_string", since = "1.87.0")]
-impl TryFrom<Vec<u8>> for String {
-    type Error = FromUtf8Error;
-    /// Converts the given [`Vec<u8>`] into a  [`String`] if it contains valid UTF-8 data.
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// let s1 = b"hello world".to_vec();
-    /// let v1 = String::try_from(s1).unwrap();
-    /// assert_eq!(v1, "hello world");
-    ///
-    /// ```
-    fn try_from(bytes: Vec<u8>) -> Result<Self, Self::Error> {
-        Self::from_utf8(bytes)
-    }
-}
-
-#[cfg(not(no_global_oom_handling))]
-#[stable(feature = "rust1", since = "1.0.0")]
-impl fmt::Write for String {
-    #[inline]
-    fn write_str(&mut self, s: &str) -> fmt::Result {
-        self.push_str(s);
-        Ok(())
+            let baked = self.baked_images.borrow_mut().remove(&target);
+            self.cgact_image(
+                "CGACT",
+                op.action,
+                &op.source,
+                op.target.clone(),
+                op.set.clone(),
+                op.set2.clone(),
+                op.set_str.clone(),
+                op.sx,
+                op.sy,
+                op.x,
+                op.y,
+                op.x2,
+                op.y2,
+                op.region_from_fixed,
+            );
+            let mut requeued = false;
+            while self.image_log.last().is_some_and(|op| op.seq > max_seq) {
+                let requeued_op = self.image_log.pop().expect("re-queued operation");
+                self.index_forget_image(&requeued_op);
+                requeued = true;
+            }
+            if requeued {
+                self.baked_images
+                    .borrow_mut()
+                    .extend(baked.map(|entry| (target, entry)));
+                later.push(removed);
+                blocked.push(layers);
+            }
+            later.sort_by_key(|op| op.seq);
+            for deferred in later {
+                let position = self.image_log[index..]
+                    .iter()
+                    .position(|next| next.seq > deferred.seq)
+                    .map_or(self.image_log.len(), |at| index + at);
+                self.image_log.insert(position, deferred);
+                let restored = self.image_log[position].clone();
+                self.index_note_image(&restored);
+            }
+        }
     }
 
-    #[inline]
-    fn write_char(&mut self, c: char) -> fmt::Result {
-        self.push(c);
-        Ok(())
+    fn compact_baked_image_log(&mut self) {
+        const COMPACT_MIN: usize = 4_096;
+        if self.image_log.len() < COMPACT_MIN || self.frame % 60 != 0 {
+            return;
+        }
+        let protected: rustc_hash::FxHashSet<LayerId> = self
+            .nodes
+            .values()
+            .filter_map(|n| n.layer.transition.as_ref().and_then(|t| t.tid.clone()))
+            .collect();
+        let baked: rustc_hash::FxHashMap<LayerId, (TextureRef, i16, u64)> = self
+            .baked_images
+            .borrow()
+            .iter()
+            .map(|(id, (tex, alpha, seq))| (id.clone(), (tex.clone(), *alpha, *seq)))
+            .collect();
+        let mut log = std::mem::take(&mut self.image_log);
+        let before = log.len();
+        log.retain(|op| {
+            let target = op.target.as_ref().unwrap_or(&op.source);
+
+            let Some(node) = self.nodes.get(target) else {
+                return true;
+            };
+            if protected.contains(target) {
+                return true;
+            }
+            !baked.get(target).is_some_and(|(tex, alpha, seq)| {
+                *tex == node.layer.texture && *alpha == node.layer.alpha && op.seq <= *seq
+            })
+        });
+        self.image_log = log;
+        if self.image_log.len() != before {
+            self.rebuild_log_indices();
+        }
     }
-}
 
-/// An iterator over the [`char`]s of a string.
-///
-/// This struct is created by the [`into_chars`] method on [`String`].
-/// See its documentation for more.
-///
-/// [`char`]: prim@char
-/// [`into_chars`]: String::into_chars
-#[cfg_attr(not(no_global_oom_handling), derive(Clone))]
-#[must_use = "iterators are lazy and do nothing unless consumed"]
-#[unstable(feature = "string_into_chars", issue = "133125")]
-pub struct IntoChars {
-    bytes: vec::IntoIter<u8>,
-}
-
-#[unstable(feature = "string_into_chars", issue = "133125")]
-impl fmt::Debug for IntoChars {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_tuple("IntoChars").field(&self.as_str()).finish()
+    pub fn commit_baked(&self, failed_targets: &[Vec<u8>]) {
+        let pending = std::mem::take(&mut *self.pending_baked.borrow_mut());
+        let pending_copies = std::mem::take(&mut *self.pending_copies.borrow_mut());
+        if pending.is_empty() && pending_copies.is_empty() {
+            return;
+        }
+        let failed: BTreeSet<&[u8]> = failed_targets.iter().map(Vec::as_slice).collect();
+        {
+            let mut baked = self.baked_images.borrow_mut();
+            for (target, entry) in pending {
+                if failed.contains(target.as_bytes()) {
+                    continue;
+                }
+                baked.insert(target, entry);
+            }
+        }
+        {
+            let mut baked = self.baked_copies.borrow_mut();
+            for (id, dest) in pending_copies {
+                if failed.contains(dest.as_bytes()) {
+                    continue;
+                }
+                baked.insert(id);
+            }
+        }
     }
-}
 
-impl IntoChars {
-    /// Views the underlying data as a subslice of the original data.
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// #![feature(string_into_chars)]
-    ///
-    /// let mut chars = String::from("abc").into_chars();
-    ///
-    /// assert_eq!(chars.as_str(), "abc");
-    /// chars.next();
-    /// assert_eq!(chars.as_str(), "bc");
-    /// chars.next();
-    /// chars.next();
-    /// assert_eq!(chars.as_str(), "");
-    /// ```
-    #[unstable(feature = "string_into_chars", issue = "133125")]
+    pub fn discard_baked(&self) {
+        self.pending_baked.borrow_mut().clear();
+        self.pending_copies.borrow_mut().clear();
+    }
+
+    fn text_layout_now(&self) -> Option<TextLayoutFrame> {
+        let layer = self.text_surface.layer.as_ref()?;
+        if self.text_surface.glyphs.is_empty() {
+            return None;
+        }
+
+        if !self.nodes.contains_key(layer) {
+            return None;
+        }
+        let rev = self.text_surface.rev;
+        if let Some((cached_rev, cached)) = self.text_layout_cache.borrow().as_ref() {
+            if *cached_rev == rev {
+                return Some(cached.clone());
+            }
+        }
+        let frame = TextLayoutFrame {
+            target: Some(layer.clone()),
+            origin: (0, 0),
+            style: self.style.clone(),
+            glyphs: self.text_surface.glyphs.clone(),
+            line_height: self.style.line_height(),
+            chars: self.text_surface.glyphs.len(),
+            flags_source: TextFlagsSource::TextFlag,
+        };
+        *self.text_layout_cache.borrow_mut() = Some((rev, frame.clone()));
+        Some(frame)
+    }
+
+    fn text_draws_now(&self) -> std::sync::Arc<[crate::text::TextDraw]> {
+        if let Some((rev, cached)) = self.text_draws_cache.borrow().as_ref() {
+            if *rev == self.text_draws_rev {
+                return std::sync::Arc::clone(cached);
+            }
+        }
+        let draws: std::sync::Arc<[crate::text::TextDraw]> = self
+            .text_draws
+            .values()
+            .flat_map(|t| t.draws.iter().cloned())
+            .collect::<Vec<_>>()
+            .into();
+        *self.text_draws_cache.borrow_mut() =
+            Some((self.text_draws_rev, std::sync::Arc::clone(&draws)));
+        draws
+    }
+
+    fn bump_text_draws(&mut self) {
+        self.text_draws_rev = self.text_draws_rev.wrapping_add(1);
+    }
+
+    fn text_revisions_now(&self) -> BTreeMap<LayerId, u64> {
+        self.text_draws
+            .iter()
+            .map(|(id, t)| (id.clone(), t.revision))
+            .collect()
+    }
+
+    #[cfg(feature = "capture-probe")]
+    pub fn watch_screen_copy(&self, dest: LayerId) {
+        self.screen_probe.replace(Some((dest, None)));
+    }
+
+    #[cfg(feature = "capture-probe")]
+    pub fn take_screen_copy(&self) -> Option<crate::FrozenSurface> {
+        self.screen_probe.take()?.1
+    }
+
+    pub fn screen_snapshot_requests(&self) -> u64 {
+        self.screen_snapshot_requests
+    }
+
     #[must_use]
-    #[inline]
-    pub fn as_str(&self) -> &str {
-        // SAFETY: `bytes` is a valid UTF-8 string.
-        unsafe { str::from_utf8_unchecked(self.bytes.as_slice()) }
+    pub fn screen_contract_key_builds(&self) -> u64 {
+        self.screen_contract_key_builds.get()
     }
 
-    /// Consumes the `IntoChars`, returning the remaining string.
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// #![feature(string_into_chars)]
-    ///
-    /// let chars = String::from("abc").into_chars();
-    /// assert_eq!(chars.into_string(), "abc");
-    ///
-    /// let mut chars = String::from("def").into_chars();
-    /// chars.next();
-    /// assert_eq!(chars.into_string(), "ef");
-    /// ```
-    #[cfg(not(no_global_oom_handling))]
-    #[unstable(feature = "string_into_chars", issue = "133125")]
-    #[inline]
-    pub fn into_string(self) -> String {
-        // SAFETY: `bytes` are kept in UTF-8 form, only removing whole `char`s at a time.
-        unsafe { String::from_utf8_unchecked(self.bytes.collect()) }
-    }
-
-    #[inline]
-    fn iter(&self) -> CharIndices<'_> {
-        self.as_str().char_indices()
-    }
-}
-
-#[unstable(feature = "string_into_chars", issue = "133125")]
-impl Iterator for IntoChars {
-    type Item = char;
-
-    #[inline]
-    fn next(&mut self) -> Option<char> {
-        let mut iter = self.iter();
-        match iter.next() {
-            None => None,
-            Some((_, ch)) => {
-                let offset = iter.offset();
-                // `offset` is a valid index.
-                let _ = self.bytes.advance_by(offset);
-                Some(ch)
-            }
-        }
-    }
-
-    #[inline]
-    fn count(self) -> usize {
-        self.iter().count()
-    }
-
-    #[inline]
-    fn size_hint(&self) -> (usize, Option<usize>) {
-        self.iter().size_hint()
-    }
-
-    #[inline]
-    fn last(mut self) -> Option<char> {
-        self.next_back()
-    }
-}
-
-#[unstable(feature = "string_into_chars", issue = "133125")]
-impl DoubleEndedIterator for IntoChars {
-    #[inline]
-    fn next_back(&mut self) -> Option<char> {
-        let len = self.as_str().len();
-        let mut iter = self.iter();
-        match iter.next_back() {
-            None => None,
-            Some((idx, ch)) => {
-                // `idx` is a valid index.
-                let _ = self.bytes.advance_back_by(len - idx);
-                Some(ch)
-            }
-        }
-    }
-}
-
-#[unstable(feature = "string_into_chars", issue = "133125")]
-impl FusedIterator for IntoChars {}
-
-/// A draining iterator for `String`.
-///
-/// This struct is created by the [`drain`] method on [`String`]. See its
-/// documentation for more.
-///
-/// [`drain`]: String::drain
-#[stable(feature = "drain", since = "1.6.0")]
-pub struct Drain<'a> {
-    /// Will be used as &'a mut String in the destructor
-    string: *mut String,
-    /// Start of part to remove
-    start: usize,
-    /// End of part to remove
-    end: usize,
-    /// Current remaining range to remove
-    iter: Chars<'a>,
-}
-
-#[stable(feature = "collection_debug", since = "1.17.0")]
-impl fmt::Debug for Drain<'_> {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_tuple("Drain").field(&self.as_str()).finish()
-    }
-}
-
-#[stable(feature = "drain", since = "1.6.0")]
-unsafe impl Sync for Drain<'_> {}
-#[stable(feature = "drain", since = "1.6.0")]
-unsafe impl Send for Drain<'_> {}
-
-#[stable(feature = "drain", since = "1.6.0")]
-impl Drop for Drain<'_> {
-    fn drop(&mut self) {
-        // ignore-tidy-undocumented-unsafe
-        unsafe {
-            // Use Vec::drain. "Reaffirm" the bounds checks to avoid
-            // panic code being inserted again.
-            let self_vec = (*self.string).as_mut_vec();
-            if self.start <= self.end && self.end <= self_vec.len() {
-                self_vec.drain(self.start..self.end);
-            }
-        }
-    }
-}
-
-impl<'a> Drain<'a> {
-    /// Returns the remaining (sub)string of this iterator as a slice.
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// let mut s = String::from("abc");
-    /// let mut drain = s.drain(..);
-    /// assert_eq!(drain.as_str(), "abc");
-    /// let _ = drain.next().unwrap();
-    /// assert_eq!(drain.as_str(), "bc");
-    /// ```
     #[must_use]
-    #[stable(feature = "string_drain_as_str", since = "1.55.0")]
-    pub fn as_str(&self) -> &str {
-        self.iter.as_str()
-    }
-}
-
-#[stable(feature = "string_drain_as_str", since = "1.55.0")]
-impl<'a> AsRef<str> for Drain<'a> {
-    fn as_ref(&self) -> &str {
-        self.as_str()
-    }
-}
-
-#[stable(feature = "string_drain_as_str", since = "1.55.0")]
-impl<'a> AsRef<[u8]> for Drain<'a> {
-    fn as_ref(&self) -> &[u8] {
-        self.as_str().as_bytes()
-    }
-}
-
-#[stable(feature = "drain", since = "1.6.0")]
-impl Iterator for Drain<'_> {
-    type Item = char;
-
-    #[inline]
-    fn next(&mut self) -> Option<char> {
-        self.iter.next()
+    pub fn screen_contract_key_cache_hits(&self) -> u64 {
+        self.screen_contract_key_cache_hits.get()
     }
 
-    fn size_hint(&self) -> (usize, Option<usize>) {
-        self.iter.size_hint()
+    fn capture_screen_snapshot(&mut self) -> Option<std::sync::Arc<crate::frame::ScreenSnapshot>> {
+        self.screen_snapshot_requests += 1;
+        let mut passes = Vec::new();
+        let mut emitted_groups = rustc_hash::FxHashSet::default();
+        let produced = self.surface_producers();
+        let mut probe = ProbeCache::default();
+        self.build_group_passes(&mut passes, &mut emitted_groups, &produced, &mut probe);
+        let mut screen_ops = Vec::new();
+        if self.windows.get(&0).is_none_or(|w| w.visible) {
+            let main = self
+                .windows
+                .get(&0)
+                .and_then(|w| w.layer_set.as_ref())
+                .unwrap_or(&self.config.main_layer_set);
+            if self.nodes.get(main).is_some_and(|n| n.layer.is_group()) {
+                self.emit_children_ops(
+                    main,
+                    &mut screen_ops,
+                    &emitted_groups,
+                    &produced,
+                    &mut probe,
+                );
+            } else {
+                self.emit_node_ops(
+                    main,
+                    &mut screen_ops,
+                    &emitted_groups,
+                    &produced,
+                    &mut probe,
+                );
+            }
+        }
+        passes.push(Pass {
+            target: PassTarget::Screen,
+            ops: screen_ops,
+            clear: Some(self.config.clear),
+        });
+
+        let text_draws = self.text_draws_now();
+        let text_revisions = self.text_revisions_now();
+        let text_layout = self.text_layout_now();
+        let contract_key = self.cached_screen_contract_key();
+        if self.last_screen_key.get() == Some(contract_key) {
+            return None;
+        }
+        if let Some((cached_key, cached)) = &self.last_screen_capture {
+            if *cached_key == contract_key {
+                return Some(std::sync::Arc::clone(cached));
+            }
+        }
+        let layers = self.nodes.values().map(|n| Arc::clone(&n.layer)).collect();
+
+        let mut snapshot_textures = BTreeSet::new();
+        let mut add = |texture: &TextureRef| {
+            if let TextureRef::Snapshot(id) = texture {
+                snapshot_textures.insert(*id);
+            }
+        };
+        for pass in &passes {
+            for op in &pass.ops {
+                match op {
+                    Op::Layer(layer) => add(&layer.texture),
+                    Op::Group(group) => add(&group.layer.texture),
+                    Op::Transition(t) => {
+                        add(&t.from);
+                        if let Some(to) = &t.to {
+                            add(to);
+                        }
+                    }
+                    Op::Mask(mask) => add(&mask.layer.texture),
+                    Op::Copy(_) | Op::Image(_) => {}
+                }
+            }
+        }
+
+        let mut layer_ids: BTreeSet<LayerId> = BTreeSet::new();
+        for pass in &passes {
+            if let PassTarget::Offscreen(id) = &pass.target {
+                layer_ids.insert(id.clone());
+            }
+            for op in &pass.ops {
+                Self::for_each_op_layer(op, |id| {
+                    layer_ids.insert(id.clone());
+                });
+            }
+        }
+        for draw in text_draws.iter() {
+            layer_ids.insert(draw.target.clone());
+        }
+        if let Some(target) = text_layout.as_ref().and_then(|l| l.target.clone()) {
+            layer_ids.insert(target);
+        }
+        Some(std::sync::Arc::new(crate::frame::ScreenSnapshot {
+            layers,
+            passes,
+            text_draws,
+            text_revisions,
+            text_layout,
+            snapshot_textures,
+            layer_ids,
+            contract_key,
+            frame: self.frame,
+        }))
     }
 
-    #[inline]
-    fn last(mut self) -> Option<char> {
-        self.next_back()
+    fn cached_screen_contract_key(&self) -> u64 {
+        let epoch = self.screen_contract_epoch.get();
+        if let Some((cached_epoch, key)) = *self.screen_contract_cache.borrow() {
+            if cached_epoch == epoch {
+                self.screen_contract_key_cache_hits
+                    .set(self.screen_contract_key_cache_hits.get() + 1);
+                return key;
+            }
+        }
+        self.screen_contract_key_builds
+            .set(self.screen_contract_key_builds.get() + 1);
+        let key = epoch;
+        self.screen_contract_cache.replace(Some((epoch, key)));
+        key
     }
-}
 
-#[stable(feature = "drain", since = "1.6.0")]
-impl DoubleEndedIterator for Drain<'_> {
-    #[inline]
-    fn next_back(&mut self) -> Option<char> {
-        self.iter.next_back()
+    fn snapshot_texture_ids(&self) -> BTreeSet<CopyId> {
+        self.screen_snapshots
+            .values()
+            .filter(|snap| snap.frame.saturating_add(1) >= self.frame)
+            .flat_map(|snap| snap.snapshot_textures.iter().copied())
+            .collect()
     }
-}
 
-#[stable(feature = "fused", since = "1.26.0")]
-impl FusedIterator for Drain<'_> {}
-
-#[cfg(not(no_global_oom_handling))]
-#[stable(feature = "from_char_for_string", since = "1.46.0")]
-impl From<char> for String {
-    /// Allocates an owned [`String`] from a single character.
-    ///
-    /// # Example
-    /// ```rust
-    /// let c: char = 'a';
-    /// let s: String = String::from(c);
-    /// assert_eq!("a", &s[..]);
-    /// ```
-    #[inline]
-    fn from(c: char) -> Self {
-        c.to_string()
+    pub fn query_info(&self, command: &str, args: &[ArgValue]) -> Result<Value, Diag> {
+        self.query_info_with(command, args, None)
     }
-}
+
+    pub fn query_info_with(
+        &self,
+        command: &str,
+        args: &[ArgValue],
+        sampler: Option<&mut dyn TextureSampler>,
+    ) -> Result<Value, Diag> {
+        match command {
+            "CGINFO" => self.query_cginfo(args, sampler),
+            "FONTINFO" => self.query_fontinfo(args),
+            "WINDOWINFO" => self.query_windowinfo(args),
+            "YMVINFO" => self.query_ymvinfo(args),
+            other => Err(error::unimplemented(
+                error::code::INFO_UNSUPPORTED,
+                format!("unknown INFO command `{other}`"),
+            )),
+        }
+    }
+
+    fn query_ymvinfo(&self, args: &[ArgValue]) -> Result<Value, Diag> {
+        let resolved = self.params.resolve("YMVINFO", args);
+        let mut id: Option<Vec<u8>> = None;
+        let mut idno: Option<i64> = None;
+        let mut flags: BTreeMap<&str, i64> = BTreeMap::new();
+        for r in resolved {
+            match r.name {
+                Some("ID") => match r.value {
+                    Value::Str(b) => id = Some(b.clone()),
+                    _ => return Err(arg_type_diag("YMVINFO", "ID", "string")),
+                },
+                Some("IDNO") => match int_arg(r.value) {
+                    Some(n) => idno = Some(n),
+                    None => return Err(arg_type_diag("YMVINFO", "IDNO", "integer")),
+                },
+
+                Some("LET") => {}
+                Some(name) => {
+                    let Some(v) = int_arg(r.value) else {
+                        return Err(arg_type_diag("YMVINFO", name, "integer"));
+                    };
+                    if v != 0 {
+                        flags.insert(name, v);
+                    }
+                }
+                None => {
+                    return Err(error::unimplemented(
+                        error::code::ARG_MISSING,
+                        format!("YMVINFO slot {} is not in the ysc argument table", r.slot),
+                    ));
+                }
+            }
+        }
+
+        let flag = ["NUM", "SX", "SY", "FPS"]
+            .into_iter()
+            .find(|name| flags.contains_key(name));
+        let Some(flag) = flag else {
+            return Err(error::unimplemented(
+                error::code::INFO_MULTI,
+                "YMVINFO given no query field",
+            ));
+        };
+        let Some(id) = id else {
+            return Err(error::recoverable(
+                error::code::ARG_MISSING,
+                "YMVINFO missing ID",
+            ));
+        };
+
+        let value = self
+            .nodes
+            .get(&path::normalize(&id, idno, false).path)
+            .and_then(|n| n.layer.movie.as_ref())
+            .map_or(0i64, |m| match flag {
+                "NUM" => i64::from(m.info.frames),
+                "SX" => i64::from(m.info.width),
+                "SY" => i64::from(m.info.height),
+                _ => i64::from(m.info.fps),
+            });
+        Ok(Value::Int(value))
+    }
+
+    fn query_cginfo(
+        &self,
+        args: &[ArgValue],
+        sampler: Option<&mut dyn TextureSampler>,
+    ) -> Result<Value, Diag> {
+        let resolved = self.params.resolve("CGINFO", args);
+
+        let mut id: Option<&[u8]> = None;
+        let mut idno: Option<i64> = None;
+
+        let mut flags: u64 = 0;
+
+        let mut set: Option<i64> = None;
+        let mut set2: Option<i64> = None;
+        for r in resolved {
+            match r.name {
+                Some("ID") => match r.value {
+                    Value::Str(b) => id = Some(b.as_slice()),
+                    _ => return Err(arg_type_diag("CGINFO", "ID", "string")),
+                },
+                Some("IDNO") => match int_arg(r.value) {
+                    Some(n) => idno = Some(n),
+                    None => return Err(arg_type_diag("CGINFO", "IDNO", "integer")),
+                },
+
+                Some("NO") if self.idno_alias => match int_arg(r.value) {
+                    Some(n) => idno = Some(n),
+                    None => return Err(arg_type_diag("CGINFO", "NO", "integer")),
+                },
+                Some("LET") => {}
+                Some("SET") => {
+                    set = Some(
+                        int_arg(r.value)
+                            .ok_or_else(|| arg_type_diag("CGINFO", "SET", "integer"))?,
+                    );
+                }
+                Some("SET2") => {
+                    set2 = Some(
+                        int_arg(r.value)
+                            .ok_or_else(|| arg_type_diag("CGINFO", "SET2", "integer"))?,
+                    );
+                }
+                Some(name) => {
+                    let Some(v) = int_arg(r.value) else {
+                        return Err(arg_type_diag("CGINFO", name, "integer"));
+                    };
+                    if v != 0 || matches!(name, "ONMOUSE" | "ONMOUSE2" | "ONMOUSE3") {
+                        if let Some(pos) = CGINFO_FLAG_ORDER.iter().position(|f| *f == name) {
+                            flags |= 1u64 << pos;
+                        }
+                    }
+                }
+                None => {
+                    return Err(error::unimplemented(
+                        error::code::ARG_MISSING,
+                        format!("CGINFO slot {} is not in the ysc argument table", r.slot),
+                    ));
+                }
+            }
+        }
+
+        let Some(flag) = CGINFO_FLAG_ORDER
+            .iter()
+            .enumerate()
+            .find(|(i, _)| flags & (1u64 << i) != 0)
+            .map(|(_, f)| *f)
+        else {
+            return Err(error::unimplemented(
+                error::code::INFO_MULTI,
+                "CGINFO given no query field",
+            ));
+        };
+        let Some(id) = id else {
+            return Err(error::recoverable(
+                error::code::ARG_MISSING,
+                "CGINFO missing ID",
+            ));
+        };
+        let mut path_buf = smallvec::SmallVec::<[u8; 64]>::new();
+        path::normalize_into(id, idno, id.ends_with(b"/"), &mut path_buf);
+        if flag == "EXIST" {
+            return Ok(Value::Int(i64::from(
+                self.nodes.contains_key(path_buf.as_slice()),
+            )));
+        }
+        let Some(node) = self.nodes.get(path_buf.as_slice()) else {
+            match flag {
+                "TEX" => return Ok(Value::Int(0)),
+
+                "SX" | "SY" => return Ok(Value::Int(0)),
+
+                "COLOR" | "ONMOUSE" | "ONMOUSE2" | "ONMOUSE3" => return Ok(Value::Int(-1)),
+
+                "LINT" | "LINT2" if self.config.button_number_info => return Ok(Value::Int(0)),
+                _ => {}
+            }
+            return Err(error::unimplemented(
+                error::code::INFO_MISSING,
+                format!(
+                    "CGINFO[{}] target `{}` does not exist",
+                    flag,
+                    LayerId::display_bytes(&path_buf)
+                ),
+            ));
+        };
+        let layer = &node.layer;
+        Ok(match flag {
+            "E" => Value::Int(i64::from(layer.visible)),
+            "A" => Value::Int(i64::from(layer.alpha)),
+
+            "X" => Value::Int(layer.transform.x.round() as i64),
+            "Y" => Value::Int(layer.transform.y.round() as i64),
+
+            "FX" => Value::Int((layer.transform.x * 100.0).round() as i64),
+            "FY" => Value::Int((layer.transform.y * 100.0).round() as i64),
+
+            "FBX" => Value::Int(layer.transform.affine.bx.round() as i64),
+            "FBY" => Value::Int(layer.transform.affine.by.round() as i64),
+            "FEX" => Value::Int(layer.transform.affine.ex.round() as i64),
+            "FEY" => Value::Int(layer.transform.affine.ey.round() as i64),
+            "FEZ" => Value::Int(layer.transform.affine.ez.round() as i64),
+            "Z" => Value::Int(layer.z),
+            "MODE" => Value::Int(i64::from(layer.blend.code())),
+
+            "LINT" | "LINT2" if self.config.button_number_info => Value::Int(
+                layer
+                    .extra
+                    .get(flag)
+                    .and_then(EngineValue::as_int)
+                    .unwrap_or(0),
+            ),
+            "T" => Value::Int(i64::from(layer.transition.as_ref().map_or(256, |t| t.t))),
+            "TA" => Value::Int(i64::from(layer.transition.as_ref().map_or(0, |t| t.ta))),
+            "TID" => Value::Str(
+                layer
+                    .transition
+                    .as_ref()
+                    .and_then(|t| t.tid_raw.clone())
+                    .unwrap_or_default(),
+            ),
+            "MFILE" => Value::Str(match &layer.texture {
+                TextureRef::Asset(key) => key.clone(),
+                TextureRef::Snapshot(id) => match self.frozen_surface(*id) {
+                    Some(surface) => surface
+                        .source_file()
+                        .map_or_else(Vec::new, |file| file.to_vec()),
+                    None => self.snapshot_files.get(id).cloned().unwrap_or_default(),
+                },
+                _ => Vec::new(),
+            }),
+            "SX" | "SY" => Value::Int(self.query_layer_size(layer, flag == "SX")?),
+
+            "TEX" => Value::Int(match layer.kind {
+                LayerKind::Image { .. } => 1,
+                LayerKind::Group { .. } => 2,
+            }),
+
+            "ONMOUSE" | "ONMOUSE2" | "ONMOUSE3" | "COLOR" => {
+                let sampler = sampler.ok_or_else(|| {
+                    error::unimplemented(
+                        error::code::INFO_UNSUPPORTED,
+                        format!(
+                            "CGINFO[{flag}] needs a texture sampler (not injected by the host)"
+                        ),
+                    )
+                })?;
+
+                let (sx, sy) = if flag == "COLOR" {
+                    let sx = set.unwrap_or(0);
+
+                    let sy = set2.unwrap_or(0);
+
+                    (Some(sx), Some(sy))
+                } else {
+                    (set, set2)
+                };
+                let out = self.query_onmouse(layer, flag, sx, sy, sampler);
+                out?
+            }
+            other => {
+                return Err(error::unimplemented(
+                    error::code::INFO_UNSUPPORTED,
+                    format!("CGINFO[{other}] needs pixel/unclassified semantics; not evidenced"),
+                ));
+            }
+        })
+    }
+
+    fn query_onmouse(
+        &self,
+        layer: &Layer,
+        flag: &str,
+        set: Option<i64>,
+        set2: Option<i64>,
+        sampler: &mut dyn TextureSampler,
+    ) -> Result<Value, Diag> {
+        if matches!(layer.kind, LayerKind::Group { .. }) {
+            return Err(error::unimplemented(
+                error::code::INFO_UNSUPPORTED,
+                "CGINFO[ONMOUSE*] queries a layer group; groups have no single surface; not evidenced",
+            ));
+        }
+
+        let snapshot = match &layer.texture {
+            TextureRef::Snapshot(id) => Some(*id),
+            _ => None,
+        };
+        let snapshot_file = snapshot.and_then(|id| self.snapshot_files.get(&id));
+        let asset_snapshot = snapshot_file.is_some();
+        let texture = match snapshot_file {
+            Some(key) => TextureRef::Asset(key.clone()),
+            None => layer.texture.clone(),
+        };
+        let fill;
+        let frozen = match &texture {
+            TextureRef::Snapshot(id) => self.frozen_surface(*id),
+            TextureRef::Asset(key) => {
+                fill = self
+                    .resident_assets
+                    .freeze(key)
+                    .map(crate::FrozenSurface::Asset);
+                fill.as_ref()
+            }
+            TextureRef::SolidBlack1x1 if layer.fill.is_some() => {
+                fill = self.layer_surface(&layer.id);
+                fill.as_ref()
+            }
+            _ => None,
+        };
+        let texture_size = frozen
+            .map(crate::FrozenSurface::size)
+            .or_else(|| sampler.size(&texture));
+
+        let display = if let Some(id) = layer.display_rect {
+            match self.snapshot_display_size(id) {
+                Some(size) => Some(size),
+                None => {
+                    if self.snapshot_files.contains_key(&id) {
+                        return Err(error::unimplemented(
+                            error::code::INFO_ASSET_SIZE,
+                            "CGINFO[ONMOUSE*/COLOR] source asset size of the COPY target snapshot was not injected",
+                        ));
+                    }
+                    None
+                }
+            }
+        } else {
+            layer
+                .image_size()
+                .or_else(|| snapshot.and_then(|id| self.snapshot_sizes.get(&id).copied()))
+                .or(texture_size)
+                .or_else(|| match &texture {
+                    TextureRef::Asset(key) => self.asset_sizes.get(key).copied(),
+                    _ => None,
+                })
+        };
+        let Some(display) = display else {
+            if matches!(texture, TextureRef::Asset(_)) {
+                return Err(error::unimplemented(
+                    error::code::INFO_ASSET_SIZE,
+                    "CGINFO[ONMOUSE*/COLOR] layer size unknown (asset header not injected)",
+                ));
+            }
+            return Ok(Value::Int(-1));
+        };
+        if display.width == 0 || display.height == 0 {
+            return Ok(Value::Int(-1));
+        }
+        let (mut mx, mut my) = self.pointer;
+        if let Some(v) = set {
+            mx = v;
+        }
+        if let Some(v) = set2 {
+            my = v;
+        }
+
+        let (x0, y0) = if flag == "COLOR" {
+            (0, 0)
+        } else {
+            let win_w = i64::from(self.config.viewport.width);
+            let win_h = i64::from(self.config.viewport.height);
+            if mx < 0 || my < 0 || mx >= win_w || my >= win_h {
+                return Ok(Value::Int(-1));
+            }
+            let mut ax = layer.transform.x.floor() as i64;
+            let mut ay = layer.transform.y.floor() as i64;
+            let mut cur = self.nodes.get(&layer.id).and_then(|n| n.parent.as_ref());
+            while let Some(pid) = cur {
+                let Some(parent) = self.nodes.get(pid) else {
+                    break;
+                };
+                if parent.parent.is_none() {
+                    break;
+                }
+                ax += parent.layer.transform.x.floor() as i64;
+                ay += parent.layer.transform.y.floor() as i64;
+                cur = parent.parent.as_ref();
+            }
+            (ax, ay)
+        };
+        let lx = mx - x0;
+        let ly = my - y0;
+        if lx < 0 || ly < 0 || lx >= i64::from(display.width) || ly >= i64::from(display.height) {
+            return Ok(Value::Int(-1));
+        }
+
+        let (tx, ty) = match (snapshot, asset_snapshot) {
+            (Some(id), true) => {
+                let region = self.snapshot_sizes.get(&id).copied().unwrap_or(display);
+                let (ox, oy) = self.snapshot_origins.get(&id).copied().unwrap_or((0, 0));
+                let tx = ox + lx * i64::from(region.width) / i64::from(display.width);
+                let ty = oy + ly * i64::from(region.height) / i64::from(display.height);
+                (tx, ty)
+            }
+            _ => match texture_size {
+                Some(size) if size.width > 0 && size.height > 0 => {
+                    let tx = lx * i64::from(size.width) / i64::from(display.width);
+                    let ty = ly * i64::from(size.height) / i64::from(display.height);
+                    (tx, ty)
+                }
+                _ => (lx, ly),
+            },
+        };
+        let sampled = match frozen {
+            Some(surface) => surface.pixel(tx, ty),
+            None => sampler.sample(&texture, tx, ty),
+        };
+        let Some(mut px) = sampled else {
+            return Ok(Value::Int(-1));
+        };
+
+        if px == [0, 0, 0, 0] && !layer.visible && flag != "COLOR" {
+            if let Some(below) = self.sample_beneath(layer, mx, my, sampler) {
+                px = below;
+            }
+        }
+        let rgb = i64::from(px[2]) | (i64::from(px[1]) << 8) | (i64::from(px[0]) << 16);
+        let result = match flag {
+            "ONMOUSE2" => i64::from(px[3]),
+            "ONMOUSE3" => i64::from((rgb as i32) | (i64::from(px[3]) as i32) << 24),
+
+            _ => rgb,
+        };
+        Ok(Value::Int(result))
+    }
+
+    fn sample_beneath(
+        &self,
+        top: &Layer,
+        mx: i64,
+        my: i64,
+        sampler: &mut dyn TextureSampler,
+    ) -> Option<[u8; 4]> {
+        let mut beneath: Vec<&Layer> = self
+            .nodes
+            .values()
+            .map(|n| n.layer.as_ref())
+            .filter(|l| {
+                l.visible
+                    && (l.z, l.seq) < (top.z, top.seq)
+                    && l.id != top.id
+                    && matches!(l.kind, LayerKind::Image { .. })
+            })
+            .collect();
+        beneath.sort_by(|a, b| (b.z, b.seq).cmp(&(a.z, a.seq)));
+        for l in beneath {
+            let x0 = l.transform.x.floor() as i64;
+            let y0 = l.transform.y.floor() as i64;
+
+            if let Some(fill) = l.fill {
+                if fill != [0, 0, 0, 0] && mx >= x0 && my >= y0 {
+                    if let Some(size) = l.image_size() {
+                        if mx < x0 + i64::from(size.width) && my < y0 + i64::from(size.height) {
+                            return Some(fill);
+                        }
+                    }
+                }
+                continue;
+            }
+
+            let snapshot_file = match &l.texture {
+                TextureRef::Snapshot(id) => self.snapshot_files.get(id).cloned(),
+                _ => None,
+            };
+            let asset_snapshot = snapshot_file.is_some();
+            let texture = match snapshot_file {
+                Some(key) => TextureRef::Asset(key),
+                None => l.texture.clone(),
+            };
+            let frozen = match &texture {
+                TextureRef::Snapshot(id) => self.frozen_surface(*id),
+                _ => None,
+            };
+            let texture_size = frozen
+                .map(crate::FrozenSurface::size)
+                .or_else(|| sampler.size(&texture));
+            let display = l
+                .display_rect
+                .and_then(|id| self.snapshot_display_size(id))
+                .or_else(|| l.image_size())
+                .or(texture_size)
+                .or_else(|| match &texture {
+                    TextureRef::Asset(key) => self.asset_sizes.get(key).copied(),
+                    _ => None,
+                });
+            let Some(display) = display else { continue };
+            if display.width == 0 || display.height == 0 {
+                continue;
+            }
+            let lx = mx - x0;
+            let ly = my - y0;
+            if lx < 0 || ly < 0 || lx >= i64::from(display.width) || ly >= i64::from(display.height)
+            {
+                continue;
+            }
+            let (tx, ty) = match (&l.texture, asset_snapshot) {
+                (TextureRef::Snapshot(id), true) => {
+                    let region = self.snapshot_sizes.get(id).copied().unwrap_or(display);
+                    let (ox, oy) = self.snapshot_origins.get(id).copied().unwrap_or((0, 0));
+                    (
+                        ox + lx * i64::from(region.width) / i64::from(display.width),
+                        oy + ly * i64::from(region.height) / i64::from(display.height),
+                    )
+                }
+                _ => match texture_size {
+                    Some(size) if size.width > 0 && size.height > 0 => (
+                        lx * i64::from(size.width) / i64::from(display.width),
+                        ly * i64::from(size.height) / i64::from(display.height),
+                    ),
+                    _ => (lx, ly),
+                },
+            };
+            let sampled = match frozen {
+                Some(surface) => surface.pixel(tx, ty),
+                None => sampler.sample(&texture, tx, ty),
+            };
+            if let Some(px) = sampled {
+                if px != [0, 0, 0, 0] {
+                    return Some(px);
+                }
+            }
+        }
+        None
+    }
+
+    fn query_layer_size(&self, layer: &Layer, width: bool) -> Result<i64, Diag> {
+        if let Some(s) = layer.group_size() {
+            return Ok(i64::from(if width { s.width } else { s.height }));
+        }
+        if layer.is_group() {
+            return Ok(0);
+        }
+
+        if let Some(id) = layer.display_rect {
+            return match self.snapshot_display_size(id) {
+                Some(size) => Ok(i64::from(if width { size.width } else { size.height })),
+                None => {
+                    if let Some(file) = self.snapshot_files.get(&id) {
+                        Err(error::unimplemented(
+                            error::code::INFO_ASSET_SIZE,
+                            format!(
+                                "source asset size of the COPY target snapshot not yet injected: {}",
+                                String::from_utf8_lossy(file)
+                            ),
+                        ))
+                    } else {
+                        Ok(0)
+                    }
+                }
+            };
+        }
+        if let Some(s) = layer.image_size() {
+            return Ok(i64::from(if width { s.width } else { s.height }));
+        }
+        match &layer.texture {
+            TextureRef::SolidBlack1x1 => Ok(1),
+
+            TextureRef::None => Ok(0),
+
+            TextureRef::Asset(key) => match self.asset_sizes.get(key) {
+                Some(size) => Ok(i64::from(if width { size.width } else { size.height })),
+                None => Err(error::unimplemented(
+                    error::code::INFO_ASSET_SIZE,
+                    format!(
+                        "resource-map size not yet injected by the asset metadata provider (TODO DIV-GFX-024): {}",
+                        String::from_utf8_lossy(key)
+                    ),
+                )),
+            },
+            TextureRef::Snapshot(id) => match self.snapshot_display_size(*id) {
+                Some(size) => Ok(i64::from(if width { size.width } else { size.height })),
+
+                None => Ok(0),
+            },
+
+            TextureRef::Movie { asset, .. } => match self.movie_metas.get(asset) {
+                Some(info) => Ok(i64::from(if width { info.width } else { info.height })),
+                None => Err(error::unimplemented(
+                    error::code::INFO_ASSET_SIZE,
+                    format!(
+                        "movie metadata not yet injected (asset missing or not YSMV): {}",
+                        display_key(asset)
+                    ),
+                )),
+            },
+            TextureRef::Offscreen(id) => {
+                let Some(n) = self.nodes.get(id) else {
+                    return Err(error::unimplemented(
+                        error::code::INFO_MISSING,
+                        format!("offscreen group `{}` does not exist", id.display()),
+                    ));
+                };
+                let Some(s) = n.layer.group_size() else {
+                    return Ok(0);
+                };
+                Ok(i64::from(if width { s.width } else { s.height }))
+            }
+        }
+    }
+
+    fn query_fontinfo(&self, args: &[ArgValue]) -> Result<Value, Diag> {
+        let resolved = self.params.resolve("FONTINFO", args);
+        let mut flags: BTreeMap<&str, i64> = BTreeMap::new();
+        let mut no: Option<i64> = None;
+        for r in resolved {
+            match r.name {
+                Some("LET") => {}
+                Some("NO") => no = int_arg(r.value),
+                Some(name) => {
+                    let Some(v) = int_arg(r.value) else {
+                        return Err(arg_type_diag("FONTINFO", name, "integer"));
+                    };
+                    if v != 0 {
+                        flags.insert(name, v);
+                    }
+                }
+                None => {
+                    return Err(error::unimplemented(
+                        error::code::ARG_MISSING,
+                        format!("FONTINFO slot {} is not in the ysc argument table", r.slot),
+                    ));
+                }
+            }
+        }
+        let Some((flag, _)) = single_flag(&flags, "FONTINFO")? else {
+            return Err(error::unimplemented(
+                error::code::INFO_MULTI,
+                "FONTINFO given no query field",
+            ));
+        };
+        Ok(match flag {
+            "COLOR" => Value::Int(i64::from(self.style.color)),
+
+            "COLOR2" => Value::Int(self.style.color2.map(i64::from).unwrap_or(-1)),
+            "SX" => Value::Int(self.style.size_x),
+            "SY" => Value::Int(self.style.size_y),
+
+            "SIZE" => Value::Int(self.style.size_y),
+            "BOLD" => Value::Int(i64::from(self.style.bold)),
+            "ANTIALIASING" => Value::Int(i64::from(self.style.antialias)),
+            "DRAWMODE" => Value::Int(self.style.draw_mode),
+
+            "GRADATION" => Value::Int(self.style.gradation),
+            "ROTATION" => Value::Int(self.style.rotation),
+            "NAME" => {
+                if let Some(n) = no {
+                    let idx = if n >= 1 { (n - 1) as usize } else { usize::MAX };
+
+                    return Ok(Value::Str(
+                        self.font_families.get(idx).cloned().unwrap_or_default(),
+                    ));
+                }
+                match &self.style.name {
+                    Some(n)
+                        if !n.is_empty() && !self.font_engine_families.iter().any(|f| f == n) =>
+                    {
+                        Value::Str(n.clone())
+                    }
+
+                    other => match &self.font_default_name {
+                        Some(name) => Value::Str(name.clone()),
+                        None => match other {
+                            Some(n) => Value::Str(n.clone()),
+                            None => {
+                                return Err(error::unimplemented(
+                                    error::code::INFO_UNSUPPORTED,
+                                    "FONTINFO[NAME] no font name set; the system default name is not evidenced",
+                                ));
+                            }
+                        },
+                    },
+                }
+            }
+
+            "NUM" => Value::Int(self.font_families.len() as i64),
+            "LANG" => {
+                let _ = no;
+                Value::Int(0)
+            }
+
+            "PITCH" => Value::Int(0),
+            other => {
+                return Err(error::unimplemented(
+                    error::code::INFO_UNSUPPORTED,
+                    format!("FONTINFO[{other}] semantics not evidenced"),
+                ));
+            }
+        })
+    }
+
+    fn query_windowinfo(&self, args: &[ArgValue]) -> Result<Value, Diag> {
+        let resolved = self.params.resolve("WINDOWINFO", args);
+        let mut flags: BTreeMap<&str, i64> = BTreeMap::new();
+        let mut no: Option<i64> = None;
+        for r in resolved {
+            match r.name {
+                Some("LET") => {}
+                Some("NO") => no = int_arg(r.value),
+                Some(name) => {
+                    let Some(v) = int_arg(r.value) else {
+                        return Err(arg_type_diag("WINDOWINFO", name, "integer"));
+                    };
+                    if v != 0 {
+                        flags.insert(name, v);
+                    }
+                }
+                None => {
+                    return Err(error::unimplemented(
+                        error::code::ARG_MISSING,
+                        format!(
+                            "WINDOWINFO slot {} is not in the ysc argument table",
+                            r.slot
+                        ),
+                    ));
+                }
+            }
+        }
+        let Some((flag, _)) = single_flag(&flags, "WINDOWINFO")? else {
+            return Err(error::unimplemented(
+                error::code::INFO_MULTI,
+                "WINDOWINFO given no query field",
+            ));
+        };
+
+        let no = no.unwrap_or(0);
+
+        if !(0..=3).contains(&no) {
+            return Err(error::unimplemented(
+                error::code::INFO_UNSUPPORTED,
+                format!("WINDOWINFO[NO={no}] outside the manual's 0..3"),
+            ));
+        }
+        let window = self.windows.get(&(no as u8));
+        if flag == "EXIST" {
+            return Ok(Value::Int(i64::from(window.is_some())));
+        }
+        let Some(window) = window else {
+            return Ok(match flag {
+                "CAPTION" => Value::Str(Vec::new()),
+                "A" | "E" | "X" | "Y" | "SX" | "SY" | "WSX" | "WSY" | "DISPLAYNO"
+                | "FULLSCREEN" | "FULLSCREEN2" | "FULLSCREENBUTTON" | "MINIMIZE" | "CLOSEMODE"
+                | "MAXMODE" | "MINMODE" | "ACTIVE" => Value::Int(0),
+                other => {
+                    return Err(error::unimplemented(
+                        error::code::INFO_UNSUPPORTED,
+                        format!(
+                            "WINDOWINFO[{other}] semantics not evidenced (beyond host window state)"
+                        ),
+                    ));
+                }
+            });
+        };
+        Ok(match flag {
+            "A" => Value::Int(i64::from(window.alpha)),
+            "E" => Value::Int(i64::from(window.visible)),
+            "X" => Value::Int(window.x),
+            "Y" => Value::Int(window.y),
+            "SX" => Value::Int(i64::from(
+                window.size.map_or(self.config.viewport.width, |s| s.width),
+            )),
+            "SY" => Value::Int(i64::from(
+                window
+                    .size
+                    .map_or(self.config.viewport.height, |s| s.height),
+            )),
+
+            "WSX" => Value::Int(i64::from(window.outer_size.map_or(
+                window.size.map_or(self.config.viewport.width, |s| s.width),
+                |s| s.width,
+            ))),
+            "WSY" => Value::Int(i64::from(
+                window.outer_size.map_or(
+                    window
+                        .size
+                        .map_or(self.config.viewport.height, |s| s.height),
+                    |s| s.height,
+                ),
+            )),
+
+            "DISPLAYNO" => Value::Int(window.display_no),
+
+            "FULLSCREEN" => Value::Int(window.fullscreen),
+            "FULLSCREEN2" | "FULLSCREENBUTTON" => Value::Int(window.fullscreen_button),
+
+            "MINIMIZE" => Value::Int(i64::from(window.minimized)),
+
+            "CLOSEMODE" => Value::Int(window.close_mode),
+
+            "MAXMODE" => Value::Int(window.max_mode),
+            "MINMODE" => Value::Int(window.min_mode),
+
+            "CAPTION" => Value::Str(window.caption.clone()),
+
+            "ACTIVE" => Value::Int(1),
+            other => {
+                return Err(error::unimplemented(
+                    error::code::INFO_UNSUPPORTED,
+                    format!(
+                        "WINDOWINFO[{other}] semantics not evidenced (beyond host window state)"
+                    ),
+                ));
+            }
+        })
+    }
+
+    fn dispatch_menu(&mut self, name: &str, args: &[ArgValue]) {
+        match name {
+            "MENU" => {
+                let mut id: Option<Vec<u8>> = None;
+                let mut entry = MenuEntry::default();
+                for a in args {
+                    let Some(pname) = self.menu_names.get(usize::from(a.slot)).cloned().flatten() else {
+                        self.arg_slot_missing("MENU", a.slot);
+                        continue;
+                    };
+                    match &*pname {
+                        "ID" => match &a.value {
+                            Value::Str(bytes) => id = Some(bytes.clone()),
+                            other => self.arg_type("MENU", &pname, "string", other),
+                        },
+                        "NAME" => match &a.value {
+                            Value::Str(bytes) => entry.name = Some(bytes.clone()),
+                            other => self.arg_type("MENU", &pname, "string", other),
+                        },
+                        "E" => entry.enabled = int_arg(&a.value),
+                        "A" => entry.alpha = int_arg(&a.value),
+                        "Z" => entry.z = int_arg(&a.value),
+                        "CHECK" => entry.check = int_arg(&a.value),
+                        "CODE" => entry.code = int_arg(&a.value),
+                        other => self.push_diag(
+                            "MENU",
+                            error::unimplemented(
+                                error::code::PARAM_NONVISUAL,
+                                format!("MENU argument `{other}` is unclassified"),
+                            ),
+                        ),
+                    }
+                }
+                let Some(id) = id else {
+                    self.push_diag("MENU", error::recoverable(error::code::ARG_MISSING, "MENU missing ID"));
+                    return;
+                };
+
+                let slot = self.menu.entry(id).or_default();
+                if entry.name.is_some() {
+                    slot.name = entry.name;
+                }
+                if entry.enabled.is_some() {
+                    slot.enabled = entry.enabled;
+                }
+                if entry.alpha.is_some() {
+                    slot.alpha = entry.alpha;
+                }
+                if entry.z.is_some() {
+                    slot.z = entry.z;
+                }
+                if entry.check.is_some() {
+                    slot.check = entry.check;
+                }
+                if entry.code.is_some() {
+                    slot.code = entry.code;
+                }
+            }
+            "MENUEND" => {
+                for a in args {
+                    let Some(pname) = self.menu_names.get(usize::from(a.slot)).cloned().flatten() else {
+                        continue;
+                    };
+                    if &*pname == "ID" {
+                        if let Value::Str(bytes) = &a.value {
+                            self.menu.remove(bytes);
+                        }
+                    }
+                }
+            }
+            other => self.push_diag(
+                other,
+                error::unimplemented(
+                    error::code::COMMAND_UNIMPLEMENTED,
+                    "menu domain commands are not wired (MENU* beyond MENU/MENUEND has no host state machine yet)",
+                ),
+            ),
+        }
+    }
+
+    fn dispatch(&mut self, name: &str, args: &[ArgValue]) {
+        match name {
+            "CG" => self.apply_cg(args),
+            "CGACT" => self.apply_cgact(args),
+            "CGEND" => self.apply_cgend(args),
+            "FONT" => self.apply_font(args),
+
+            "CGINFO" | "FONTINFO" => {}
+            other => {
+                if !self.params.known(other) {
+                    self.push_diag(
+                        other,
+                        error::unimplemented(
+                            error::code::COMMAND_UNKNOWN,
+                            format!("command `{other}` is not in the project's ysc table; argument names cannot be resolved"),
+                        ),
+                    );
+                    return;
+                }
+                self.push_diag(
+                    other,
+                    error::unimplemented(
+                        error::code::COMMAND_UNIMPLEMENTED,
+                        "graphics domain command not wired (unused by the first screen)",
+                    ),
+                );
+            }
+        }
+    }
+
+    fn dispatch_window(&mut self, name: &str, args: &[ArgValue]) {
+        match name {
+            "WINDOW" => self.apply_window(args),
+            "WINDOWEND" => self.apply_windowend(args),
+
+            "WINDOWINFO" => {}
+            other => {
+                if !self.params.known(other) {
+                    self.push_diag(
+                        other,
+                        error::unimplemented(
+                            error::code::COMMAND_UNKNOWN,
+                            format!(
+                                "window domain command `{other}` is not in the project's ysc table"
+                            ),
+                        ),
+                    );
+                    return;
+                }
+                self.push_diag(
+                    other,
+                    error::unimplemented(
+                        error::code::COMMAND_UNIMPLEMENTED,
+                        "window domain command not wired",
+                    ),
+                );
+            }
+        }
+    }
+
+    fn dispatch_movie(&mut self, name: &str, args: &[ArgValue]) {
+        match name {
+            "YMV" => self.apply_ymv(args),
+            "YMVEND" => self.apply_ymvend(args),
+            "YMVINFO" => {}
+
+            "MOVIE" | "MOVIEEND" | "MOVIEINFO" => {}
+            other => {
+                if !self.params.known(other) {
+                    self.push_diag(
+                        other,
+                        error::unimplemented(
+                            error::code::COMMAND_UNKNOWN,
+                            format!(
+                                "movie domain command `{other}` is not in the project's ysc table"
+                            ),
+                        ),
+                    );
+                    return;
+                }
+                self.push_diag(
+                    other,
+                    error::unimplemented(
+                        error::code::COMMAND_UNIMPLEMENTED,
+                        "movie domain command not wired",
+                    ),
+                );
+            }
+        }
+    }
+
+    fn movie_layer(
+        &mut self,
+        command: &str,
+        args: &[ArgValue],
+    ) -> Option<(LayerId, Vec<(String, Value)>)> {
+        let mut id: Option<Vec<u8>> = None;
+        let mut idno: Option<i64> = None;
+        let mut rest: Vec<(String, Value)> = Vec::new();
+        for r in self.resolved_owned(command, args) {
+            match r.name.as_deref() {
+                Some("ID") => match &r.value {
+                    Value::Str(b) => id = Some(b.clone()),
+                    _ => self.arg_type(command, "ID", "string", &r.value),
+                },
+                Some("IDNO") => match int_arg(&r.value) {
+                    Some(n) => idno = Some(n),
+                    None => self.arg_type(command, "IDNO", "integer", &r.value),
+                },
+                Some(name) => rest.push((name.to_string(), r.value.clone())),
+                None => self.arg_slot_missing(command, r.slot),
+            }
+        }
+        let Some(id) = id else {
+            self.push_diag(
+                command,
+                error::recoverable(
+                    error::code::ARG_MISSING,
+                    format!("{command} missing ID (cannot locate the layer)"),
+                ),
+            );
+            return None;
+        };
+        Some((path::normalize(&id, idno, false).path, rest))
+    }
+
+    fn movie_value(
+        &mut self,
+        command: &str,
+        rest: &[(String, Value)],
+        name: &str,
+        want_str: bool,
+    ) -> Option<Value> {
+        let Some((_, value)) = rest.iter().find(|(n, _)| n == name) else {
+            return None;
+        };
+        if want_str && !matches!(value, Value::Str(_)) {
+            self.arg_type(command, name, "string", value);
+            return None;
+        }
+        if !want_str && int_arg(value).is_none() {
+            self.arg_type(command, name, "integer", value);
+            return None;
+        }
+        Some(value.clone())
+    }
+
+    fn reset_movie_surface(&mut self, path: &LayerId) {
+        self.prune_copy_log(|c| c.dest == *path);
+        self.image_log
+            .retain(|i| i.source != *path && i.target.as_ref() != Some(path));
+        self.baked_images.borrow_mut().remove(path);
+        self.clear_layer_texts(path);
+        self.invalidate_frame();
+    }
+
+    fn apply_ymv(&mut self, args: &[ArgValue]) {
+        let Some((path, rest)) = self.movie_layer("YMV", args) else {
+            return;
+        };
+
+        let file = match self.movie_value("YMV", &rest, "FILE", true) {
+            Some(Value::Str(b)) if !b.is_empty() => Some(b),
+            _ => None,
+        };
+        let frame = self
+            .movie_value("YMV", &rest, "FRAME", false)
+            .as_ref()
+            .and_then(int_arg);
+        if !self.nodes.contains_key(&path) {
+            self.push_diag(
+                "YMV",
+                error::recoverable(
+                    error::code::LAYER_MISSING,
+                    format!("YMV target layer `{}` does not exist", path.display()),
+                ),
+            );
+            return;
+        }
+
+        if let Some(asset) = file {
+            let Some(info) = self.movie_metas.get(&asset).copied() else {
+                self.push_diag(
+                    "YMV",
+                    error::recoverable(
+                        error::code::TEXTURE_MISSING,
+                        format!(
+                            "YMV movie `{}` metadata not injected (asset missing or not YSMV)",
+                            LayerId::new(asset.clone()).display()
+                        ),
+                    ),
+                );
+                return;
+            };
+
+            let frame_idx = clamp_frame(frame.unwrap_or(0), info.frames);
+
+            let node = self.nodes.get_mut(&path).expect("layer checked above");
+            let layer = Arc::make_mut(&mut node.layer);
+            layer.movie = Some(MovieState {
+                asset: asset.clone(),
+                info,
+                frame: frame_idx,
+            });
+            layer.texture = TextureRef::Movie {
+                asset,
+                frame: frame_idx,
+            };
+            layer.fill = None;
+
+            layer.display_rect = None;
+            layer.alpha_aware = info.has_alpha;
+            layer.reset_status();
+            self.reset_movie_surface(&path);
+            return;
+        }
+
+        let Some(frame) = frame else {
+            return;
+        };
+        let Some(node) = self.nodes.get_mut(&path) else {
+            return;
+        };
+
+        if node.layer.movie.is_none() {
+            return;
+        }
+        let (idx, asset, has_alpha) = {
+            let layer = Arc::make_mut(&mut node.layer);
+            let Some(movie) = layer.movie.as_mut() else {
+                return;
+            };
+            let idx = clamp_frame(frame, movie.info.frames);
+            movie.frame = idx;
+            (idx, movie.asset.clone(), movie.info.has_alpha)
+        };
+        let layer = Arc::make_mut(&mut node.layer);
+        layer.texture = TextureRef::Movie { asset, frame: idx };
+        layer.fill = None;
+        layer.display_rect = None;
+        layer.alpha_aware = has_alpha;
+        self.reset_movie_surface(&path);
+    }
+
+    fn apply_ymvend(&mut self, args: &[ArgValue]) {
+        let Some((path, _rest)) = self.movie_layer("YMVEND", args) else {
+            return;
+        };
+        let Some(node) = self.nodes.get_mut(&path) else {
+            self.push_diag(
+                "YMVEND",
+                error::recoverable(
+                    error::code::LAYER_MISSING,
+                    format!("YMVEND target layer `{}` does not exist", path.display()),
+                ),
+            );
+            return;
+        };
+        if node.layer.movie.is_none() {
+            return;
+        }
+
+        let layer = Arc::make_mut(&mut node.layer);
+        layer.movie.take();
+        layer.texture = TextureRef::None;
+        layer.fill = None;
+        layer.display_rect = None;
+        layer.reset_status();
+        self.reset_movie_surface(&path);
+    }
+
+    fn apply_window(&mut self, args: &[ArgValue]) {
+        let resolved = self.resolved_owned("WINDOW", args);
+        let mut no: Option<i64> = None;
+        let mut cgid: Option<Vec<u8>> = None;
+        let mut caption: Option<Vec<u8>> = None;
+        let mut e: Option<i64> = None;
+        let mut a: Option<i64> = None;
+        let mut x: Option<i64> = None;
+        let mut y: Option<i64> = None;
+        let mut sx: Option<i64> = None;
+        let mut sy: Option<i64> = None;
+        let mut z: Option<i64> = None;
+        let mut fullscreen: Option<i64> = None;
+        let mut fullscreen_button: Option<i64> = None;
+        let mut max_mode: Option<i64> = None;
+        let mut min_mode: Option<i64> = None;
+        let mut wsx: Option<i64> = None;
+        let mut wsy: Option<i64> = None;
+        let mut minimized: Option<i64> = None;
+        let mut close_mode: Option<i64> = None;
+        let mut unknown: Vec<String> = Vec::new();
+        for r in resolved {
+            let Some(name) = r.name.as_deref() else {
+                self.arg_slot_missing("WINDOW", r.slot);
+                continue;
+            };
+            match name {
+                "NO" => match int_arg(&r.value) {
+                    Some(n) => no = Some(n),
+                    None => self.arg_type("WINDOW", name, "integer", &r.value),
+                },
+                "CGID" => match &r.value {
+                    Value::Str(b) => cgid = Some(b.clone()),
+                    _ => self.arg_type("WINDOW", name, "string", &r.value),
+                },
+                "E" => match int_arg(&r.value) {
+                    Some(n) => e = Some(n),
+                    None => self.arg_type("WINDOW", name, "integer", &r.value),
+                },
+                "A" => match int_arg(&r.value) {
+                    Some(n) => a = Some(n),
+                    None => self.arg_type("WINDOW", name, "integer", &r.value),
                 },
                 "X" => x = int_arg(&r.value),
                 "Y" => y = int_arg(&r.value),
@@ -15193,6 +15194,83 @@ mod p3_static_dynamic_tests {
             px.swap(0, 2);
         }
         rgba
+    }
+
+    /// `empty_canvas_flag_vectors.json` (the real CG `FILE=''` path and the real compositor on
+    /// both builds): the engine leaves the transparency flag clear for a `FILE=''` canvas, so the
+    /// compositor draws it with job 0x65 — the per-channel layer-alpha blend of all four bytes
+    /// that ignores the pixel alpha for the colour. Pixel (0,0) `(128,128,128,0)` lands as opaque
+    /// grey over a green background (A=256: copied verbatim; A=128: `(64,192,64,128)`), while the
+    /// same layer with the flag set takes job 0x67 and leaves the background there (the 0.474
+    /// kernel leaves a ±1 residue, the 2014 one none — the two differing leaves). The port still
+    /// marks `FILE=''` canvases alpha-aware (`re/file-empty-alpha` carries the aligned port).
+    #[test]
+    fn empty_canvas_vectors_are_engine_job_0x65_on_both_builds() {
+        use crate::test_evidence::{get, int, nested_u8, rows};
+        let sdk = rows(include_str!(
+            "../../../../reverse/evidence/empty_canvas_flag_vectors.flat.tsv"
+        ));
+        let game = rows(include_str!(
+            "../../../../reverse/evidence/empty_canvas_flag_vectors_game.flat.tsv"
+        ));
+        for (path, value) in &sdk {
+            if !path.starts_with("aware_flag_") {
+                assert_eq!(get(&game, path), value, "{path}");
+            }
+        }
+        let diff = rows(include_str!(
+            "../../../../reverse/evidence/empty_canvas_flag_vectors_game_diff.flat.tsv"
+        ));
+        assert_eq!(get(&diff, "identical_cases"), "3");
+        assert_eq!(get(&diff, "differing_leaves"), "2");
+        assert_eq!(get(&diff, "leaves.0.path"), "\"aware_flag_a256.pixels\"");
+        assert_eq!(get(&diff, "leaves.1.path"), "\"aware_flag_a128.pixels\"");
+        let check = rows(include_str!(
+            "../../../../reverse/evidence/sdk_game_address_check.flat.tsv"
+        ));
+        assert_eq!(get(&diff, "twins.cg"), get(&check, "handlers.1.game"));
+        for (case, alpha, rest) in [
+            ("engine_flag_a256", 256, [0, 0, 0, 255]),
+            ("engine_flag_a128", 128, [0, 128, 0, 255]),
+        ] {
+            let base = format!("{case}.");
+            assert_eq!(
+                int(get(&sdk, &format!("{base}flag7e"))),
+                0,
+                "{case}: flag clear"
+            );
+            assert_eq!(nested_u8(get(&sdk, &format!("{base}canvas_wh"))), [2, 2]);
+            assert_eq!(
+                nested_u8(get(&sdk, &format!("{base}canvas_0_0"))),
+                [128, 128, 128, 0]
+            );
+            assert_eq!(
+                nested_u8(get(&sdk, &format!("{base}canvas_other"))),
+                [0, 0, 0, 255]
+            );
+            let jobs = get(&sdk, &format!("{base}jobs"));
+            assert!(
+                jobs.contains(&format!("[\"0x65\",0,{alpha},\"L\"]")),
+                "{case}: {jobs}"
+            );
+            let pixels = nested_u8(get(&sdk, &format!("{base}pixels")));
+            let want = if alpha == 256 {
+                [128, 128, 128, 0]
+            } else {
+                [64, 192, 64, 128]
+            };
+            assert_eq!(pixels[0..4], want, "{case}: pixel (0,0)");
+            assert_eq!(pixels[4..8], rest, "{case}: pixel (1,0)");
+        }
+        assert!(get(&sdk, "aware_flag_a256.jobs").contains("\"0x67\""));
+        assert_eq!(
+            nested_u8(get(&sdk, "aware_flag_a256.pixels"))[0..4],
+            [0, 254, 0, 254]
+        );
+        assert_eq!(
+            nested_u8(get(&game, "aware_flag_a256.pixels"))[0..4],
+            [0, 255, 0, 255]
+        );
     }
 
     fn expected_case_action(case: &str) -> &'static str {
