@@ -99,6 +99,8 @@ WORKERS = {
 
 
 class GameEngine:
+    max_instructions = 10_000_000
+
     def __init__(self):
         self.pe = pefile.PE(str(GAME_EXE), fast_load=True)
         base = self.pe.OPTIONAL_HEADER.ImageBase
@@ -144,7 +146,8 @@ class GameEngine:
     def run(self, addr, esp):
         self.uc.reg_write(UC_X86_REG_ESP, esp)
         self.uc.reg_write(UC_X86_REG_EBP, self.STACK + 0x1F000)
-        self.uc.emu_start(addr, self.RET, count=10000000)
+        self.uc.emu_start(addr, self.RET, count=self.max_instructions)
+        self.truncated = self.uc.reg_read(UC_X86_REG_EIP) != self.RET
 
     def cdecl(self, addr, args):
         esp = self.STACK + 0x1E000

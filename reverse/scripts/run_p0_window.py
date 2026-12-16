@@ -167,6 +167,7 @@ class WindowHarness(CmdHarness):
         else:
             self.u.mem_write(va, struct.pack("<BH", 0xC2, nargs * 4))
         self._stubs[va] = (nargs, fn)
+        self._hook_addresses((va,))
         return va
 
     def _wire_stdcall(self, iat_va, nargs, fn):

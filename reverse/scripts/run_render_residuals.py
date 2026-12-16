@@ -50,6 +50,7 @@ SUFFIX = "_game" if GAME else ""
 class ResidualProbe(Compositor):
     def __init__(self):
         super().__init__()
+        self._hook_addresses((INFO_READ,) + tuple(ERRORS))
         self.let_stores = []
 
     def _hook_code(self, u, a, size, ud):

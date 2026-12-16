@@ -268,6 +268,8 @@ class CmdHarness(Compositor):
         self.u.mem_write(RESULT_FLAG, b"\x00")
         self.errors = []
         self.e.cdecl(addr, [])
+        if getattr(self.e, "truncated", False):
+            raise RuntimeError("instruction budget exhausted before the handler returned")
         return self.u.reg_read(UC_X86_REG_EAX)
 
 

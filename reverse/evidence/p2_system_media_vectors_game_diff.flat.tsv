@@ -3,6 +3,7 @@ fps_input_mouse.identical	true
 movieinfo_ymvinfo_taskinfo.identical	true
 fileinfo.identical	true
 identical_cases	4
+compared_cases	4
 differing_leaves	0
 leaves	[]
 twins.system	"0x43e87c"

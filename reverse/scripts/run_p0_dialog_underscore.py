@@ -87,6 +87,7 @@ class DialogUnderscoreHarness(CmdHarness):
 
     def __init__(self):
         super().__init__()
+        self._hook_addresses((self.STUB_MESSAGE_BOX, self.STUB_DIALOG_BOX))
         self.win0 = self.alloc(0x400, fill=0)
         self.e.p32(self.win0 + 0x2A4, 0x12340000)
         self.e.p32(WIN_TABLE, self.win0)

@@ -146,6 +146,7 @@ class P2Probe(CmdHarness):
         t_stub = 0x0F000380
         self.u.mem_write(t_stub, b"\xb8" + struct.pack("<I", 12345) + b"\xc3")
         self.e.p32(TIME_IAT, t_stub)
+        self._hook_addresses(tuple(self.stubs) + (PATH_RESOLVER, VFS_LOOKUP))
 
     def _hook_code(self, u, a, size, ud):
         if a in self.stubs:

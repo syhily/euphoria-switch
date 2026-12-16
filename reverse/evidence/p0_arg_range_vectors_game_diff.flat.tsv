@@ -1,6 +1,7 @@
 cg.identical	true
 commands.identical	true
 identical_cases	2
+compared_cases	2
 differing_leaves	0
 leaves	[]
 twins.cg	"0x420900"

@@ -110,6 +110,7 @@ SUFFIX = "_game" if GAME else ""
 class FrameTiming(Compositor):
     def __init__(self, rerun_once=False, pace_return=0, skip_prev=0):
         super().__init__()
+        self._hook_addresses(tuple(FRAME_FUNCS) + (BLIT, COMPOSE))
         self.rerun_once = rerun_once
         self.pace_return = pace_return
         self.vm_runs = 0

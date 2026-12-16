@@ -104,6 +104,7 @@ class TagHarness(CmdHarness):
         self.track_allocs = False
         super().__init__()
         self.addr_tag = {addr: tag for tag, addr in TAG_JSON.items()}
+        self._hook_addresses(tuple(self.addr_tag) + (MALLOC_ADDR,))
         self.e.cdecl(FP_INIT, [])
         self.u.mem_write(TEMP_TABLE, b"\0" * 0x600)
 

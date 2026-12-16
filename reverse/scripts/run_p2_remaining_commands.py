@@ -195,6 +195,7 @@ class RemainingHarness(CmdHarness):
 
     def __init__(self):
         super().__init__()
+        self._hook_addresses((PATH_RESOLVER,))
         self.fault = None
         name = self.alloc(16, fill=0)
         self.u.mem_write(name, b"LBL\0")

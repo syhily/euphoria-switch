@@ -50,6 +50,7 @@ SUFFIX = "_game" if GAME else ""
 class CgInfoProbe(Compositor):
     def __init__(self):
         super().__init__()
+        self._hook_addresses((INFO_READ,) + tuple(ERRORS))
         self.let_stores = []
         self.WIN0 = self.alloc(0x400, fill=0)
         self.e.p32(WIN_TABLE, self.WIN0)

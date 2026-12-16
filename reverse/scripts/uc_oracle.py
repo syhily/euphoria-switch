@@ -4,7 +4,8 @@
 `Oracle` is a `CmdHarness` whose layer lookup / creation (`0x422b61`), insertion (`0x457c44`), CG /
 CGACT / CGEND handlers and E/A flush all run for real over the super-root node the compositor
 harness installs; the host only provides what the engine would take from the OS: decoded pixels
-for `FILE=` (the corpus PNGs through Pillow, BGRA, transparency flag from the PNG colour type),
+for `FILE=` (the localized `switch/assets/resources` PNGs first, then the original corpus PNGs,
+through Pillow, BGRA, transparency flag from the PNG colour type),
 the clock (`timeGetTime`), allocation and the error dialogs (recorded).
 
 Every command of a `EUPHORIA_COMMAND_TRACE` stream is replayed with literal argument packets
@@ -20,7 +21,7 @@ from pathlib import Path
 
 from unicorn import UC_HOOK_CODE
 
-from common import WORK_ROOT
+from common import EVIDENCE_ROOT, WORK_ROOT
 from uc_cmd import GAME, CmdHarness, handler_for
 import run_p3_decoder_table as dec
 
@@ -109,6 +110,9 @@ class Oracle(CmdHarness):
             else {
                 **_index_assets(WORK_ROOT / "gamefull" / "cg" / "cg", "cg/"),
                 **_index_assets(WORK_ROOT / "gamefull" / "cgsys" / "cgsys", "cgsys/"),
+                # the localized patch images the port ships (`switch/assets/resources`, the
+                # UPDATE2.YPF replacements the real game reads ahead of the original archives)
+                **_index_assets(EVIDENCE_ROOT.parent.parent / "switch" / "assets" / "resources"),
             }
         )
         self._hook_addresses(
@@ -134,6 +138,11 @@ class Oracle(CmdHarness):
         self.special = game_map.displacement(0x40CCBC, 0x665AC0) if GAME else 0x665AC0
         for ch in b".:/":
             self.u.mem_write(self.special + ch, b"\x01")
+        # A group CGACT composes every visible child of the set before its operation: hundreds
+        # of layers and millions of row-loop instructions, past the kernel harness's 10-million
+        # instruction cap. The cap stopped the handler inside that compose and the replay read the
+        # leftover EAX as the command's return; the real engine has no such bound.
+        self.e.max_instructions = 0
         self.u.mem_map(0x14400000, 0xABC00000)
         base_buffer = self.alloc(0x100, fill=0)
         self.u.mem_write(base_buffer, b"W0\0")
