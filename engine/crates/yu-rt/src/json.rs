@@ -42,8 +42,6 @@ pub fn fmt_f64(v: f64) -> String {
         }
     } else if v == 0.0 {
         "0.0".to_string()
-    } else if v == v.trunc() && v.abs() < 1e16 {
-        format!("{v:.1e}")
     } else {
         format!("{v:?}")
     }

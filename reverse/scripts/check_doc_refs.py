@@ -75,6 +75,9 @@ def main():
         "DrawPrimitiveUP",
         "GetRenderTargetData",
         "LockRect",
+        "SetFVF",
+        "SetRenderState",
+        "SetSamplerState",
         "SetVertexDeclaration",
         "UpdateSurface",
     }

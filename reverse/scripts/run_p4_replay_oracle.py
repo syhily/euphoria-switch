@@ -31,7 +31,7 @@ import json
 import sys
 from collections import Counter
 
-from common import EVIDENCE_ROOT
+from common import EVIDENCE_ROOT, WORK_ROOT
 
 GAME = "--game" in sys.argv
 FIELDS = [
@@ -130,6 +130,11 @@ def main():
     ap.add_argument("--scenario", required=True)
     ap.add_argument("--max-frames", type=int, default=0)
     ap.add_argument("--stop-on-divergence", action="store_true")
+    ap.add_argument(
+        "--evidence",
+        action="store_true",
+        help="write into reverse/evidence (default: the work directory, a development run)",
+    )
     args = ap.parse_args()
     from uc_oracle import Oracle
 
@@ -243,7 +248,8 @@ def main():
         out["divergences"][0]["frame"] if out["divergences"] else None
     )
     suffix = "_game" if GAME else ""
-    dst = EVIDENCE_ROOT / f"p4_oracle_{args.scenario}{suffix}.json"
+    root = EVIDENCE_ROOT if args.evidence else WORK_ROOT
+    dst = root / f"p4_oracle_{args.scenario}{suffix}.json"
     with dst.open("w") as f:
         json.dump(out, f, indent=1)
     print(

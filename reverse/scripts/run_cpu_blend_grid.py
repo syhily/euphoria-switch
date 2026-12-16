@@ -327,7 +327,7 @@ def main():
     dst.write_text(json.dumps(out, separators=(",", ":")) + "\n")
     tsv = EVIDENCE_ROOT / f"cpu_blend_grid{SUFFIX}.tsv"
     lines = [
-        "\t".join(map(str, row + extra))
+        "\t".join(map(str, row + list(extra)))
         for row, extra in zip(rows, grid_others if GAME else [()] * len(rows))
     ]
     tsv.write_text(

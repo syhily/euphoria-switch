@@ -753,7 +753,8 @@ cases the keyword matrix does not cover:
   2×2→2×2 is the identity.
 - `RECTPAINT` clips negative and overhanging regions to the layer bounds; a reversed region writes
   nothing. `RECTPAINT2` with alpha 255 leaves `img+0x7e` clear; alpha 128 sets it even for a reversed
-  region. `RECTPAINT3` always writes alpha 0 and sets the flag.
+  region. `RECTPAINT3` writes SET's RGB with SET's high byte as the alpha (`cgact_pixels.tsv`
+  `rectpaint3_*`: 0, 255 and 128 from `SET` 0x00020304 / 0xff030201 / 0x7f030204) and sets the flag.
 - `COPY2` on the same layer resizes that layer to the region; an overhanging region is clipped to the
   source bounds; a reversed target region yields degenerate dimensions (0xffffffff × 0xfffffffe here)
   instead of a fault, while the same-layer reversed case faults.
@@ -822,14 +823,16 @@ step by entry address:
 
 `op` in `AL`; `flag` in the dispatcher argument block is "has second layer" (`ID2`/`ID3`/`ID4`
 paths). `run_p3_dispatcher.py` executes the real dispatcher (`0x429f19` SDK, `0x4299a1` game) through
-the command pipeline for all 24 supported cases on both builds (24/24 identical, zero differing
+the command pipeline for all 27 cases on both builds (27/27 identical, zero differing
 leaves; `reverse/evidence/p3_dispatcher_vectors.json`). Recorded dispatch ops: 1 AKARUSA, 2–5
 BLUR..BLUR4, 6 COPY, 7 COPY2, 8 DIFFUSION, 9 HORIZONTAL, 10 MEIDO, 0x11 MONO, 0x12 MOSAIC, 0x13–0x15
 RASTER..RASTER3, 0x16 RECTPAINT family, 0x19 REVERSE, 0x1B SAIDO, 0x23 VERTICAL, 0x24 SEPIA,
 0x25 WHIRLPOOL.
 
 - **Allocation formula and buffer lifecycle**: the self path allocates a new buffer of
-  `4*w*h + 4*w + 4` bytes (4×4 → 84 bytes, 2×2 region → 28 bytes), runs the kernel, frees the old
+  `4*w*h + 4*w + 4` bytes (`0x429fdf`: `(4*h + 4) * w + 4`; 4×4 → 84 bytes, a 2×2 region → 28,
+  4×2 → 52 and 2×4 → 44 — the non-square cases `alloc_4x2` / `alloc_2x4` / `copy2_region_4x2` tell
+  `w` from `h`), runs the kernel, frees the old
   buffer, and publishes the new one (`old_buffer_freed=true`, `buffer_replaced=true`,
   `published_new_buffer=true`). The earlier static formula `w*h*4 + 8 + h*(w*4)` is superseded by
   the measured allocation sizes. `WHIRLPOOL` additionally allocates two 16-byte scratch buffers
@@ -982,8 +985,8 @@ applies exactly this rule (RECTPAINT leaves the flag alone).
 
 Executed boundary cases (`render_boundary_vectors.json`): negative and overhanging regions are clipped
 to the layer bounds, a reversed region writes no pixels, `RECTPAINT2` with alpha 255 leaves the flag
-clear and alpha 128 sets it (even for a reversed region), and `RECTPAINT3` always writes alpha 0 and
-sets the flag.
+clear and alpha 128 sets it (even for a reversed region), and `RECTPAINT3` writes SET's alpha byte
+(0 for the corpus's `SET` values) and sets the flag.
 
 **Partial regions [U]** (`cgact_pixels.tsv` `rectpaint2_*`, the common corpus form `SET+Y+Y2+RECTPAINT2`
 at 24 sites): an absent edge is the buffer bound — `X` defaults to 0, `X2` to `w−1`, `Y` to 0, `Y2` to

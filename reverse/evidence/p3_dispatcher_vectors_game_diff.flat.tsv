@@ -22,8 +22,11 @@ rectpaint3.identical	true
 copy2.identical	true
 copy2_region.identical	true
 copy.identical	true
-identical_cases	24
-compared_cases	24
+alloc_4x2.identical	true
+alloc_2x4.identical	true
+copy2_region_4x2.identical	true
+identical_cases	27
+compared_cases	27
 differing_leaves	0
 leaves	[]
 twins.dispatcher	"0x4299a1"

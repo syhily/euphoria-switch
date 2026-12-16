@@ -206,8 +206,8 @@ class Harness(Base):
             self.active = True
         super().code(u, a, size, ud)
 
-    def setup(self, name, pixels):
-        self.setup_layer(name, 4, 4, pixels)
+    def setup(self, name, pixels, w=4, h=4):
+        self.setup_layer(name, w, h, pixels)
         img = self.r32(self.LAYERS[name] + 0x34)
         mask = self.LAYERS[name] + 0x8000
         fname = self.LAYERS[name] + 0x8200
@@ -242,9 +242,9 @@ def command_text(args):
 
 def run_case(name, args, layers, target, source=None, with_copy_fields=False):
     c = Harness()
-    for layer, pixels in layers:
-        c.setup(layer, pixels)
-    before = {layer: c.info(layer) for layer, _ in layers}
+    for spec in layers:
+        c.setup(spec[0], spec[1], *spec[2:])
+    before = {spec[0]: c.info(spec[0]) for spec in layers}
     target_img = c.r32(c.LAYERS[target] + 0x34)
     old_buf = c.r32(target_img + BUF)
     c.events = []
@@ -253,7 +253,7 @@ def run_case(name, args, layers, target, source=None, with_copy_fields=False):
     c.heap = 0x15000000
     ret = c.run(args)
     c.active = False
-    after = {layer: c.info(layer) for layer, _ in layers}
+    after = {spec[0]: c.info(spec[0]) for spec in layers}
     new_buf = c.r32(target_img + BUF)
     alloc_events = [
         e for e in c.events if e[0] in ("alloc", "realloc", "new", "buf_alloc")
@@ -362,6 +362,28 @@ def cases():
         True,
     )
     assert out["copy2"]["dispatch"]["op"] == 7 and out["copy"]["dispatch"]["op"] == 6
+    # the allocation is 4*w*h + 4*w + 4 = (4*h + 4) * w + 4 (0x429fdf: eax = 4*h + 4,
+    # ecx = eax * w, ecx + 4): the non-square layers tell w from h apart
+    wide = [(10 + i, 20 + i, 30 + i, 40 + i) for i in range(8)]
+    tall = [(60 + i, 70 + i, 80 + i, 90 + i) for i in range(8)]
+    out["alloc_4x2"] = run_case(
+        "alloc_4x2", [(0, b"A"), (5, 100), (38, 1)], [("A", wide, 4, 2)], "A"
+    )
+    out["alloc_2x4"] = run_case(
+        "alloc_2x4", [(0, b"A"), (5, 100), (38, 1)], [("A", tall, 2, 4)], "A"
+    )
+    out["copy2_region_4x2"] = run_case(
+        "copy2_region_4x2",
+        [(0, b"A"), (1, b"B"), (8, 0), (9, 0), (10, 3), (11, 1), (59, 1)],
+        [("A", copy_src), ("B", copy_dst)],
+        "B",
+        "A",
+        True,
+    )
+    for case, w, h in (("akarusa", 4, 4), ("copy2_region", 2, 2), ("alloc_4x2", 4, 2), ("alloc_2x4", 2, 4), ("copy2_region_4x2", 4, 2)):
+        r = out[case]
+        assert (r["after"]["w"], r["after"]["h"]) == (w, h), (case, r["after"]["w"], r["after"]["h"])
+        assert r["allocation_sizes"][0] == 4 * w * h + 4 * w + 4, (case, r["allocation_sizes"])
     return out
 
 

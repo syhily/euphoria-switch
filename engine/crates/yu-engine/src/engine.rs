@@ -1864,6 +1864,9 @@ impl Engine {
             // the VM drops the oldest quarter of its event buffer when it fills up: the oracle
             // cannot replay a pass with dropped events, so the count travels with every tick
             let dropped = vm.events_dropped();
+            // `EUPHORIA_COMMAND_TRACE_VM=1` adds the VM's own `command` / `jump` lines (tens of
+            // thousands per frame); the layer-table oracle only needs the lines below
+            let vm_lines = std::env::var_os("EUPHORIA_COMMAND_TRACE_VM").is_some();
             if trace.open() {
                 let rest: Vec<yu_rt::event::VmEvent> = events
                     .iter()
@@ -1876,7 +1879,12 @@ impl Engine {
                                     | yu_rt::event::Domain::Movie,
                                 ..
                             } | yu_rt::event::VmEvent::FrameEnd { .. }
-                        )
+                        ) && (vm_lines
+                            || !matches!(
+                                e,
+                                yu_rt::event::VmEvent::Command { .. }
+                                    | yu_rt::event::VmEvent::Jump { .. }
+                            ))
                     })
                     .cloned()
                     .collect();
