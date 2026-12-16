@@ -377,14 +377,14 @@ function paragraph(scene, group) {
     side.append(text);
     if ((state.reviewMode==='compare' && ['old','new','adopted'].includes(base) || state.reviewMode==='proposal' && ['old','new'].includes(base)) && scoped.some(e=>e.initialChange)) {
       const choice=base==='old'?'old':'new';
+      const keys=group.filter(e=>e.initialChange).map(e=>e.key);
       const pick=button('',()=>{
         const entry=target();
-        if (group.length>1) {inspect(entry.key,'source');return;}
         selectKey(entry.key);
-        setChoices(scene,[entry.key],choice);
-      }, group.length>1?'more-icon':'check');
+        setChoices(scene,keys,choice);
+      },'check');
       pick.className='pick-button';
-      pick.setAttribute('aria-label',group.length>1?'按片段审校':`采用${baseLabel(choice)} · ${group[0].key}`);
+      pick.setAttribute('aria-label',`采用${baseLabel(choice)} · ${group[0].key}${keys.length>1?` 等 ${keys.length} 条`:''}`);
       pick.setAttribute('aria-pressed',String(group.every(e=>!e.initialChange || selected[e.key]===choice)));
       if (!(base==='adopted' && group.some(e=>selected[e.key] && selected[e.key]!=='new'))) side.append(pick);
     }
