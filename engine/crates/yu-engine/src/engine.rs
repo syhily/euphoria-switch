@@ -850,11 +850,9 @@ pub struct Engine {
     render_history: VecDeque<f64>,
     boot_ms: f64,
     events_drained: u64,
-    /// `EUPHORIA_COMMAND_TRACE=<path>`: every VM event of every frame as JSONL (the recorded
-    /// command stream the Unicorn oracle of RE-GOAL.md phase IV replays);
-    /// `EUPHORIA_COMMAND_TRACE_FRAMES=<n>` closes the file after n frames (the first pass of a
-    /// repeated perf scenario).
-    command_trace: Option<(std::io::BufWriter<std::fs::File>, u64, u64)>,
+
+    command_trace: Option<TraceSink>,
+    trace_dropped: u64,
 
     main_finished: bool,
 
@@ -911,8 +909,8 @@ impl Engine {
                                     strict_failure.exit,
                                     format!(
                                         "compat mode auto: both strict and loose startup failed\n\
-                                         严格: {strict_failure}\n\
-                                         宽松: {loose_failure}"
+                                         strict: {strict_failure}\n\
+                                         loose: {loose_failure}"
                                     ),
                                 ));
                             }
@@ -935,6 +933,7 @@ impl Engine {
         );
         let BootBundle {
             mut vm,
+            trace,
             state,
             sound,
             save_host,
@@ -1199,16 +1198,8 @@ impl Engine {
             render_history: VecDeque::with_capacity(120),
             boot_ms,
             events_drained: 0,
-            command_trace: std::env::var("EUPHORIA_COMMAND_TRACE")
-                .ok()
-                .and_then(|path| std::fs::File::create(&path).ok())
-                .map(|file| {
-                    let limit = std::env::var("EUPHORIA_COMMAND_TRACE_FRAMES")
-                        .ok()
-                        .and_then(|v| v.parse().ok())
-                        .unwrap_or(u64::MAX);
-                    (std::io::BufWriter::new(file), limit, 0)
-                }),
+            command_trace: trace,
+            trace_dropped: 0,
             main_finished: false,
             restart_requested: false,
             exited: false,
@@ -1868,47 +1859,35 @@ impl Engine {
 
         let events = vm.take_events();
         self.events_drained += events.len() as u64;
-        if let Some((trace, limit, frames)) = self.command_trace.as_mut() {
+        if let Some(trace) = self.command_trace.clone() {
             use std::io::Write;
             // the VM drops the oldest quarter of its event buffer when it fills up: the oracle
-            // cannot replay a pass with dropped events, so the count travels with every snapshot
+            // cannot replay a pass with dropped events, so the count travels with every tick
             let dropped = vm.events_dropped();
-            let ends = events
-                .iter()
-                .filter(|e| matches!(e, yu_rt::event::VmEvent::FrameEnd { .. }))
-                .count() as u64;
-            let left = limit.saturating_sub(*frames);
-            let cut = if ends >= left {
-                // keep the events up to and including the last frame end within the limit
-                events
+            if trace.open() {
+                let rest: Vec<yu_rt::event::VmEvent> = events
                     .iter()
-                    .enumerate()
-                    .filter(|(_, e)| matches!(e, yu_rt::event::VmEvent::FrameEnd { .. }))
-                    .nth(left.saturating_sub(1) as usize)
-                    .map_or(0, |(i, _)| i + 1)
-            } else {
-                events.len()
-            };
-            let _ = trace.write_all(yu_rt::json::to_jsonl(&events[..cut]).as_bytes());
-            *frames += ends.min(left);
-            // the layer table as this frame's commands left it (the graphics host applied them
-            // while the VM ran; the remaining domains are dispatched below)
-            if let Some(last) = events[..cut].iter().rev().find_map(|e| match e {
-                yu_rt::event::VmEvent::FrameEnd { frame, .. } => Some(*frame),
-                _ => None,
-            }) {
-                if let Some(state) = &self.state {
-                    let snapshot = state.borrow().trace_snapshot();
-                    let _ = writeln!(
-                        trace,
-                        "{{\"frame\":{},\"dropped\":{},{}",
-                        last, dropped, snapshot
-                    );
+                    .filter(|e| {
+                        !matches!(
+                            e,
+                            yu_rt::event::VmEvent::DomainCall {
+                                domain: yu_rt::event::Domain::Graphics
+                                    | yu_rt::event::Domain::Window
+                                    | yu_rt::event::Domain::Movie,
+                                ..
+                            } | yu_rt::event::VmEvent::FrameEnd { .. }
+                        )
+                    })
+                    .cloned()
+                    .collect();
+                let _ = trace.write(yu_rt::json::to_jsonl(&rest).trim_end_matches('\n'));
+                if dropped != self.trace_dropped {
+                    trace.write(&format!(
+                        "{{\"kind\":\"events_dropped\",\"frame\":{},\"dropped\":{}}}",
+                        self.frame, dropped
+                    ));
+                    self.trace_dropped = dropped;
                 }
-            }
-            if cut < events.len() {
-                let _ = trace.flush();
-                self.command_trace = None;
             }
         }
         let skip_frame = vm.take_skip();
@@ -2884,7 +2863,7 @@ impl Engine {
                             target: "yu-kernel",
                             "[movie] the movie is playing but delivered no audio samples (backend={}, track={}, {} ticks passed):\
                              the movie will be silent. If track=unavailable, check the [movie] track-probe/decoder lines;\
-                             若后端=none,查外置/内置选择日志",
+                             if backend=none, check the external/built-in selection logs",
                             probe.backend,
                             if probe.info.is_some() {
                                 "selected but no data"
@@ -3612,8 +3591,233 @@ fn font_bytes_has_family(opts: &EngineOptions, family: &str) -> bool {
     })
 }
 
+/// `EUPHORIA_COMMAND_TRACE=<path>`: the phase-IV oracle's input. `TraceHost` wraps the graphics
+/// host, so every graphics command the VM hands over (the boot phase included) is written as a
+/// `domain_call` JSONL line and every frame end is followed by the layer table as the frame left it
+/// (`GfxState::trace_snapshot`); the per-tick tap adds the VM's own events (`command`, `jump`,
+/// `wait`, task and diagnostic lines) with its dropped count. `EUPHORIA_COMMAND_TRACE_FRAMES=<n>`
+/// closes the file after n frames (the first pass of a repeated perf scenario).
+#[derive(Clone)]
+struct TraceSink(Rc<RefCell<TraceSinkInner>>);
+
+struct TraceSinkInner {
+    file: Option<std::io::BufWriter<std::fs::File>>,
+    frame_limit: u64,
+    frames: u64,
+}
+
+impl TraceSink {
+    fn from_env() -> Option<Self> {
+        let path = std::env::var("EUPHORIA_COMMAND_TRACE").ok()?;
+        let file = std::fs::File::create(path)
+            .ok()
+            .map(std::io::BufWriter::new)?;
+        let frame_limit = std::env::var("EUPHORIA_COMMAND_TRACE_FRAMES")
+            .ok()
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(u64::MAX);
+        Some(Self(Rc::new(RefCell::new(TraceSinkInner {
+            file: Some(file),
+            frame_limit,
+            frames: 0,
+        }))))
+    }
+
+    fn open(&self) -> bool {
+        self.0.borrow().file.is_some()
+    }
+
+    fn write(&self, line: &str) {
+        use std::io::Write;
+        let mut inner = self.0.borrow_mut();
+        if let Some(file) = inner.file.as_mut() {
+            let _ = file.write_all(line.as_bytes());
+            let _ = file.write_all(b"\n");
+        }
+    }
+
+    fn frame_ended(&self) {
+        use std::io::Write;
+        let mut inner = self.0.borrow_mut();
+        inner.frames += 1;
+        if inner.frames >= inner.frame_limit {
+            if let Some(mut file) = inner.file.take() {
+                let _ = file.flush();
+            }
+        }
+    }
+}
+
+/// Forwards every `GraphicsHost` call to the real host at the same level (the fast `apply_cg` /
+/// `apply_numbered_cg` paths included) and logs the command lines the oracle replays.
+struct TraceHost {
+    inner: Box<dyn yu_rt::event::GraphicsHost>,
+    sink: TraceSink,
+    state: Rc<RefCell<GfxState>>,
+}
+
+impl TraceHost {
+    fn log_domain(
+        &self,
+        domain: yu_rt::event::Domain,
+        name: &str,
+        args: &[yu_rt::event::ArgValue],
+        frame: u64,
+        script: Option<u32>,
+        pc: Option<u32>,
+    ) {
+        if !self.sink.open() {
+            return;
+        }
+        let line = yu_rt::json::to_jsonl(&[yu_rt::event::VmEvent::DomainCall {
+            frame,
+            domain,
+            name: name.to_string(),
+            args: args.to_vec(),
+            script,
+            pc,
+        }]);
+        self.sink.write(line.trim_end_matches('\n'));
+    }
+
+    fn snapshot(&self, frame: u64) {
+        if !self.sink.open() {
+            return;
+        }
+        let snapshot = self.state.borrow().trace_snapshot();
+        self.sink.write(&format!(
+            "{{\"frame\":{frame},\"kind\":\"gfx_snapshot\",{}",
+            snapshot.trim_start_matches('{')
+        ));
+    }
+}
+
+impl yu_rt::event::GraphicsHost for TraceHost {
+    fn apply_event(&mut self, ev: &yu_rt::event::VmEvent) {
+        if let yu_rt::event::VmEvent::DomainCall {
+            domain,
+            name,
+            args,
+            frame,
+            script,
+            pc,
+        } = ev
+        {
+            self.log_domain(*domain, name, args, *frame, *script, *pc);
+        }
+        self.inner.apply_event(ev);
+        if let yu_rt::event::VmEvent::FrameEnd { frame, .. } = ev {
+            self.snapshot(*frame);
+            self.sink.frame_ended();
+        }
+    }
+
+    fn apply_numbered_cg(&mut self, batch: yu_rt::event::NumberedCg<'_>) {
+        if self.sink.open() {
+            let mut id = batch.prefix.to_vec();
+            for (i, name) in batch.names.iter().enumerate() {
+                id.truncate(batch.prefix.len());
+                id.extend_from_slice(name);
+                id.extend_from_slice(batch.suffix);
+                let args = [
+                    yu_rt::event::ArgValue::new(0, yu_rt::value::Value::Str(id.clone())),
+                    yu_rt::event::ArgValue::new(batch.slot, yu_rt::value::Value::Int(i as i64 + 1)),
+                ];
+                self.log_domain(
+                    yu_rt::event::Domain::Graphics,
+                    "CG",
+                    &args,
+                    batch.frame,
+                    Some(batch.script),
+                    Some(batch.pc),
+                );
+            }
+        }
+        self.inner.apply_numbered_cg(batch);
+    }
+
+    fn apply_cg(
+        &mut self,
+        id: &[u8],
+        idno: Option<i64>,
+        args: &[yu_rt::event::ArgValue],
+        frame: u64,
+        script: Option<u32>,
+        pc: Option<u32>,
+    ) {
+        let mut all = Vec::with_capacity(args.len() + 2);
+        all.push(yu_rt::event::ArgValue::new(
+            0,
+            yu_rt::value::Value::Str(id.to_vec()),
+        ));
+        if let Some(n) = idno {
+            all.push(yu_rt::event::ArgValue::new(1, yu_rt::value::Value::Int(n)));
+        }
+        all.extend_from_slice(args);
+        self.log_domain(
+            yu_rt::event::Domain::Graphics,
+            "CG",
+            &all,
+            frame,
+            script,
+            pc,
+        );
+        self.inner.apply_cg(id, idno, args, frame, script, pc);
+    }
+
+    fn apply_domain(
+        &mut self,
+        domain: yu_rt::event::Domain,
+        name: &str,
+        args: &[yu_rt::event::ArgValue],
+        frame: u64,
+        script: Option<u32>,
+        pc: Option<u32>,
+    ) {
+        self.log_domain(domain, name, args, frame, script, pc);
+        self.inner
+            .apply_domain(domain, name, args, frame, script, pc);
+    }
+
+    fn query(
+        &mut self,
+        command: &str,
+        args: &[yu_rt::event::ArgValue],
+    ) -> Result<yu_rt::value::Value, yu_log::Diag> {
+        self.inner.query(command, args)
+    }
+
+    fn note_asset_size(&mut self, key: &[u8], width: u32, height: u32) {
+        self.inner.note_asset_size(key, width, height);
+    }
+
+    fn note_movie(&mut self, key: &[u8], info: yu_rt::event::MovieInfo) {
+        self.inner.note_movie(key, info);
+    }
+
+    fn set_pointer(&mut self, x: i64, y: i64) {
+        self.inner.set_pointer(x, y);
+    }
+
+    fn capture_layer(
+        &mut self,
+        id: &[u8],
+    ) -> Result<Option<yu_rt::event::CapturedImage>, yu_log::Diag> {
+        self.inner.capture_layer(id)
+    }
+
+    fn restore_layer(
+        &mut self,
+        id: &[u8],
+        image: &yu_rt::event::CapturedImage,
+    ) -> Result<bool, yu_log::Diag> {
+        self.inner.restore_layer(id, image)
+    }
+}
+
 struct BootBundle {
     vm: Vm,
+    trace: Option<TraceSink>,
     state: Rc<RefCell<GfxState>>,
     sound: Option<Arc<Mutex<SoundState>>>,
     save_host: Option<SaveHost>,
@@ -3878,7 +4082,16 @@ fn boot(project: &Project, opts: &EngineOptions) -> CliResult<BootBundle> {
     } else {
         None
     };
-    vm.set_graphics_host(Box::new(gfx_host));
+    let trace = TraceSink::from_env();
+    let gfx_host: Box<dyn yu_rt::event::GraphicsHost> = match trace.clone() {
+        Some(sink) => Box::new(TraceHost {
+            inner: Box::new(gfx_host),
+            sink,
+            state: state.clone(),
+        }),
+        None => Box::new(gfx_host),
+    };
+    vm.set_graphics_host(gfx_host);
 
     vm.set_movie_host(crate::movie::build_movie_host(opts));
     let sound_state = if opts.os_sound {
@@ -3940,6 +4153,7 @@ fn boot(project: &Project, opts: &EngineOptions) -> CliResult<BootBundle> {
     );
     Ok(BootBundle {
         vm,
+        trace,
         state,
         sound: sound_state,
         save_host,

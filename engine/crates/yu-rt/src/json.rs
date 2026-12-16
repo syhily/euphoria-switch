@@ -79,6 +79,17 @@ fn write_args(out: &mut String, args: &[ArgValue]) {
         out.push_str(&a.slot.to_string());
         out.push_str(",\"value\":");
         write_value(out, &a.value);
+        if a.offset {
+            out.push_str(",\"offset\":true");
+        }
+        if a.compound != 0 {
+            out.push_str(",\"compound\":");
+            out.push_str(&a.compound.to_string());
+        }
+        if let Some(reference) = &a.reference {
+            out.push_str(",\"reference\":");
+            esc_str(out, &reference.display());
+        }
         out.push('}');
     }
     out.push(']');
