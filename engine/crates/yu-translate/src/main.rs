@@ -23,7 +23,7 @@ fn main() -> anyhow::Result<()> {
             }
         }
         Some("--help" | "-h") => {
-            println!("yu-translate [pack] [--input DIR] [--output FILE]\nyu-translate review [--full] [--with-choices] [--base REV | --pr PR] [PATH...]\n{}", yu_translate::tools::HELP);
+            println!("yu-translate [pack] [--input DIR] [--output FILE]\nyu-translate review [--full] [--base REV | --pr PR] [PATH...]\n{}", yu_translate::tools::HELP);
             Ok(())
         }
         _ => {

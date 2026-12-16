@@ -27,6 +27,7 @@ const TABLES: &[(&str, &str, &str)] = &[
     ("checks", "passes", "审次 ID|标题|审校要点"),
     ("checks", "mechanical", "规则 ID|判定|等级|处理"),
     ("decisions", "triggers", "判例 ID|日文触发词|对应小节"),
+    ("decisions", "scan", "类别|类型|模式|提示"),
     (
         "h-scene-review",
         "nemu kanae rinne rika natsuki",

@@ -48,19 +48,65 @@ impl Rule {
         }
     }
 }
-fn rules() -> Result<Vec<Rule>> {
-    let rows: Vec<(String, String, String, Option<String>)> =
-        serde_json::from_str(include_str!("scan_rules.json"))?;
+fn rule_rows(root: &Path) -> Result<Vec<(String, String, String, String)>> {
+    let path = root.join("docs/translate/contracts/decisions.md");
+    let raw = std::fs::read_to_string(&path)
+        .with_context(|| format!("missing scan rules contract {}", path.display()))?;
+    let lines: Vec<_> = raw.lines().collect();
+    let start = lines
+        .iter()
+        .position(|line| line.trim() == "<!-- yu:table decisions.scan -->")
+        .with_context(|| format!("{}: missing decisions.scan table", path.display()))?;
+    let mut rows = vec![];
+    for (offset, line) in lines.iter().enumerate().skip(start + 1) {
+        let line = line.trim();
+        if line == "<!-- yu:end -->" {
+            break;
+        }
+        if line.is_empty() || !line.starts_with('|') {
+            continue;
+        }
+        let fields: Vec<_> = line
+            .trim_matches('|')
+            .split('|')
+            .map(|cell| cell.trim().trim_matches('`').trim())
+            .collect();
+        if fields.len() != 4 {
+            bail!(
+                "{}:{} scan rule needs 4 columns",
+                path.display(),
+                offset + 1
+            );
+        }
+        if fields[0] == "类别" || fields.iter().all(|cell| cell.chars().all(|c| c == '-')) {
+            continue;
+        }
+        let hint = if fields[3] == "—" {
+            String::new()
+        } else {
+            fields[3].to_owned()
+        };
+        rows.push((
+            fields[0].to_owned(),
+            fields[1].to_owned(),
+            fields[2].replace('｜', "|"),
+            hint,
+        ));
+    }
+    Ok(rows)
+}
+
+fn rules(root: &Path) -> Result<Vec<Rule>> {
     let mut rules = vec![];
-    for (cat, kind, pattern, hint) in rows {
-        let mut hint = hint.unwrap_or_default();
+    for (cat, kind, pattern, hint) in rule_rows(root)? {
+        let mut hint = hint;
         let matcher = match kind.as_str() {
-            "re" => Matcher::compile(&pattern)?,
-            "sub" | "onomat" => Matcher::Literal,
+            "正则" => Matcher::compile(&pattern)?,
+            "字面" | "拟声" => Matcher::Literal,
             _ => bail!("unknown rule kind {kind}"),
         };
         let mut variants = vec![];
-        if kind == "onomat" {
+        if kind == "拟声" {
             hint = "Onomatopoeia: translate by state/rhythm, not as a stiff verb".into();
             let kata: String = pattern
                 .chars()
@@ -328,7 +374,7 @@ pub(super) fn run(p: &Project, mut args: Vec<String>) -> Result<i32> {
     let out = option(&mut args, "--output")?
         .map(PathBuf::from)
         .unwrap_or_else(|| p.reports.join("special"));
-    let rules = rules()?;
+    let rules = rules(&p.root)?;
     let catalog = p.documents()?;
     let mut report = Report::default();
     let all = args.is_empty();

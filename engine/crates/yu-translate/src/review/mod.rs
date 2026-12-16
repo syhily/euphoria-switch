@@ -31,7 +31,6 @@ const AUX: [&str; 2] = [
 ];
 const HELP: &str = "yu-translate review [OPTIONS] [PATH ...]
   --full           review full manuscript (including unchanged scenes)
-  --with-choices   review choices, branch match points, and name-tag registrations
   --base REV       comparison base, default HEAD
   --pr NUMBER      compare current manuscript with GitHub PR by key using local contracts
   --target MODE    sync (PR default: update main branch and PR), local (adopt locally only), source (push source branch only), feedback (GitHub review feedback)
@@ -100,7 +99,6 @@ fn start(args: impl Iterator<Item = String>) -> Result<()> {
     );
     let mut opt = Options::new(project);
     let mut pr = None;
-    let mut aux = false;
     let mut target = None;
     while let Some(arg) = args.next() {
         let mut value = || {
@@ -125,7 +123,6 @@ fn start(args: impl Iterator<Item = String>) -> Result<()> {
             "--no-browser" => opt.browser = false,
             "--generate-only" => opt.offline = true,
             "--full" => opt.full = true,
-            "--with-choices" => aux = true,
             "-h" | "--help" => {
                 println!("{HELP}");
                 return Ok(());
@@ -141,11 +138,9 @@ fn start(args: impl Iterator<Item = String>) -> Result<()> {
     if opt.paths.is_empty() {
         opt.paths.push(SCENES.into());
     }
-    if aux || opt.paths.iter().any(|p| AUX.contains(&p.as_str())) {
-        for file in AUX {
-            if !opt.paths.iter().any(|p| p == file) {
-                opt.paths.push(file.into());
-            }
+    for file in AUX {
+        if !opt.paths.iter().any(|p| p == file) {
+            opt.paths.push(file.into());
         }
     }
     opt.output = opt.project.join(&opt.output);

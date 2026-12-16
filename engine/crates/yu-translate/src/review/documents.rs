@@ -109,8 +109,19 @@ impl Index {
         Self::from_sources(sources)
     }
     pub(crate) fn load_baseline(root: &Path) -> Result<Self> {
-        if root.join(CONTRACTS).is_dir() {
-            return Self::load(root);
+        let dir = root.join(CONTRACTS);
+        if dir.is_dir() {
+            let mut sources = BTreeMap::new();
+            for name in files() {
+                let path = dir.join(name);
+                if path.is_file() {
+                    sources.insert(
+                        source_path(name),
+                        std::fs::read_to_string(&path)?.replace("\r\n", "\n"),
+                    );
+                }
+            }
+            return Self::from_sources(sources);
         }
         let mut sources = BTreeMap::new();
         for path in legacy_files() {

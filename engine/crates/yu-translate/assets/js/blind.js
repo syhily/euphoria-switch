@@ -15,7 +15,7 @@ function blindInspector(body,scene,entry,group) {
     const line=element('p');
     for (const part of group) {
       const value=base==='old'?part.before:part.after;
-      if (part.slot) line.append(prefs.address);
+      if (part.slot) line.append(dynamicAddress());
       line.append(element(part===entry?'mark':'span','',value??'（缺失）'));
     }
     body.append(element('strong','',choice?`${title} · ${baseLabel(base)}`:title),line);

@@ -1,4 +1,4 @@
-const defaults = { numbering: 'global', size: 18, leading: 1.9, spacing: 10, width: 1360, face: '系统黑体', highlight: '柔和', auto: false, showJp: true, showHuman: false, columns: 34, lines: 4, gameFont: 'MiSans', gameSize: 20, gameWidth: 704, gameHeight: 100, gameLeading: 24, address: '白夜同学', revealName: '遮蔽' };
+const defaults = { numbering: 'global', size: 18, leading: 1.9, spacing: 10, width: 1360, face: '系统黑体', highlight: '柔和', auto: false, showJp: true, showHuman: false, columns: 34, lines: 4, gameFont: 'MiSans', gameSize: 20, gameWidth: 704, gameHeight: 100, gameLeading: 24, address: '', revealName: '遮蔽' };
 let prefs = Object.assign({}, defaults);
 let syncTimer, syncChain = Promise.resolve(), syncReady = false;
 let historyIndex = -1;
@@ -6,6 +6,18 @@ const locations = [];
 let selectedKey = '', inspectTab = '', pinned = false;
 const qaCache = new Map();
 const originalCards = new Map();
+
+function dynamicAddresses() {
+  return Array.isArray(review.addresses) ? review.addresses.filter(value => typeof value === 'string' && value) : [];
+}
+
+function dynamicAddress() {
+  return prefs.address || dynamicAddresses()[0] || '';
+}
+
+function nameSeparator() {
+  return review.textPipeline && review.textPipeline.two_part_separator || '／';
+}
 
 function post(route, payload) {
   return fetch(`/api/${route}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ reviewId: review.reviewId }, payload)) })
@@ -108,6 +120,8 @@ function setZen(on) {
 
 function bindWorkspace() {
   prefs = Object.assign({}, defaults, review.preferences, state.preferences);
+  const addresses = dynamicAddresses();
+  if (!addresses.includes(prefs.address)) prefs.address = addresses[0] || '';
   state.preferences = prefs;
   applyTypography();
   $('numbering').onchange = event => {
@@ -124,7 +138,7 @@ function bindWorkspace() {
   for (const spec of [['正文', 'face', ['系统黑体', '宋体']], ['差异', 'highlight', ['完整','柔和','关闭']]]) {
     $('type-controls').append(setting(...spec, applyTypography));
   }
-  $('type-controls').append(setting('动态称呼','address',['白夜同学','凛音'],refreshEntries));
+  if (addresses.length) $('type-controls').append(setting('动态称呼','address',addresses,refreshEntries));
   $('auto-next').checked = prefs.auto;
   $('auto-next').onchange = e => { prefs.auto = e.target.checked; saveState(); };
   $('show-jp').checked = prefs.showJp !== false;
@@ -349,7 +363,7 @@ function paragraph(scene, group) {
         if (entry.changed && !selected[entry.key]) part.dataset.partState = 'pending';
         else if (selected[entry.key]) part.dataset.partState = 'done';
       }
-      if (entry.slot) text.append(element('span','slot', reading ? (prefs.address || '白夜同学') : '〔称呼〕'));
+      if (entry.slot) text.append(element('span','slot', dynamicAddress()));
       columnText(part,scene,entry,base);
       if (selected[entry.key] === base || (base==='adopted' || base==='result') && selected[entry.key]) part.classList.add('chosen');
       if (entry.key === selectedKey) part.classList.add('active-part');

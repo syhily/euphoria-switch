@@ -59,7 +59,7 @@ function speakerOf(key) {
   const ref = library.entries.get(key);
   const first = ref && ref.paragraph ? ref.paragraph[0].key : key;
   const name = /^([^：“”，。！]{1,16})：/.exec(currentText(first) || '');
-  if (name) return name[1].split('／').pop();
+  if (name) return name[1].split(nameSeparator()).pop();
   const jp = /^([^「」。，、]{1,10})「/.exec(item ? item.jp : '');
   return jp ? jp[1] : '';
 }
@@ -91,7 +91,7 @@ function contextFor(key) {
     for (const i of [first-1,first,first+ref.paragraph.length]) {
       const e=ref.scene.entries[i];if (!e) continue;
       const group=library.entries.get(e.key).paragraph;
-      box.append(element('p',i===first?'focus-line':'',group.map(x=>(x.slot?prefs.address:'')+(currentText(x.key)??'')).join('')));
+      box.append(element('p',i===first?'focus-line':'',group.map(x=>(x.slot?dynamicAddress():'')+(currentText(x.key)??'')).join('')));
     }
   } else if (item) for (const id of [item.prev,key,item.next]) if (id) box.append(element('p',id===key?'focus-line':'',currentText(id)));
   return box;
@@ -143,7 +143,7 @@ function inspect(key, tab = 'source', arg = '') {
       const line=element('p');
       line.append(element('strong','',baseLabel(base)+' '));
       for (const part of paragraph) {
-        if(part.slot) line.append(prefs.address);
+        if(part.slot) line.append(dynamicAddress());
         const span=element('span');columnText(span,scene,part,base);line.append(span);
       }
       lines.append(line);

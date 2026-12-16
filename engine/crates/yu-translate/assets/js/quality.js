@@ -193,12 +193,13 @@ function gamePreview(body, group) {
     if (layoutReport && JSON.stringify(layoutSettings())!==JSON.stringify(layoutReport.settings)) resetLayout();
     boxes.replaceChildren();
     const dynamic=group.some(e=>e.slot);
-    const names=dynamic ? ['白夜同学','凛音'] : [''];
+    const names=dynamic && dynamicAddresses().length ? dynamicAddresses() : [''];
     for (const name of names) {
       const full=group.map(e=>(e.slot?name:'')+(currentText(e.key)||'')).join('');
       const match=/^([^：“”，。！]{1,16})：/.exec(full);
       const text=match ? full.slice(match[0].length) : full;
-      const speaker=match ? match[1].split('／')[prefs.revealName==='遮蔽'?0:match[1].split('／').length-1] : '';
+      const parts=match ? match[1].split(nameSeparator()) : [];
+      const speaker=parts[prefs.revealName==='遮蔽'?0:parts.length-1] || '';
       const area=element('div');
       boxes.append(area);
       const width=prefs.gameWidth, height=prefs.gameHeight, size=prefs.gameSize, leading=Math.max(size,prefs.gameLeading);
@@ -266,7 +267,7 @@ function showVoices() {
   query.type = 'search';
   query.setAttribute('aria-label','称谓或口头禅');
   query.placeholder = '称谓或口头禅，用空格分隔';
-  query.value = '白夜同学 凛音';
+  query.value = dynamicAddresses().join(' ');
   const route=element('select');
   route.setAttribute('aria-label','剧情路线');
   route.append(new Option('全部路线',''));

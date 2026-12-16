@@ -4,7 +4,7 @@ function layoutSettings() {
 }
 function layoutItems(scene) {
   return groupEntries(scene.entries).flatMap(group=>{
-    const names=group.some(e=>e.slot)?['白夜同学','凛音']:[''];
+    const names=group.some(e=>e.slot)&&dynamicAddresses().length?dynamicAddresses():[''];
     return names.map(name=>{
       const join=pick=>group.map(e=>(e.slot?name:'')+(pick(e)??'')).join('');
       return {key:group[0].key,name,text:join(e=>currentText(e.key)),before:join(e=>e.before)};

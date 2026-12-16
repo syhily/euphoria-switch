@@ -24,6 +24,11 @@ fn fixture() -> (TempDir, Project) {
         "# 例外",
     )
     .unwrap();
+    save(
+        &p.root.join("docs/translate/contracts/decisions.md"),
+        "# 翻译决策\n\n## 扫描提示词\n\n<!-- yu:table decisions.scan -->\n\n| 类别 | 类型 | 模式 | 提示 |\n| --- | --- | --- | --- |\n| idiom | 字面 | 言葉を失 | 说不出话; 已发现多译法, 需统一 |\n| irony | 正则 | 最低(?!限) | 『真恶劣/人渣』语气; 别译'最差' |\n| kata | 正则 | ペット(?!ボトル｜ショップ｜フード) | 宠物(调教称呼) |\n\n<!-- yu:end -->\n",
+    )
+    .unwrap();
     let meta = json!({"schema":crate::SCHEMA_V2,"meta":{"counts":{"scenes":2,"text":2},"text_pipeline":{
         "marks":["："],"source_marks":["「"],"mark_sites":{"literal":"「"},"mark_map":{"「":"："},
         "ruby":{"open":"≪","mid":"|","close":"≫"},"ruby_policy":"drop","two_part_separator":"／"}}});

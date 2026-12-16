@@ -52,8 +52,8 @@ function revisionDetails(body,entry,paragraph) {
   }
   if (paragraph.some(e=>e.slot)) {
     const details=element('details','related');
-    details.append(element('summary','','动态称呼 · 两种拼接预览'));
-    for (const name of ['白夜同学','凛音']) details.append(element('p','',paragraph.map(e=>(e.slot?name:'')+(currentText(e.key)??'')).join('')));
+    details.append(element('summary','',`动态称呼 · ${dynamicAddresses().length} 种拼接预览`));
+    for (const name of dynamicAddresses()) details.append(element('p','',paragraph.map(e=>(e.slot?name:'')+(currentText(e.key)??'')).join('')));
     body.append(details);
   }
 }

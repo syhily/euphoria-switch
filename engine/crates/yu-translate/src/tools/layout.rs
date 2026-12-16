@@ -1,5 +1,5 @@
 use super::*;
-use crate::review::layout::{audit, slots};
+use crate::review::layout::{addresses, audit, slots};
 
 pub(super) fn run(p: &Project, mut args: Vec<String>) -> Result<i32> {
     let check = flag(&mut args, "--check");
@@ -22,6 +22,15 @@ pub(super) fn run(p: &Project, mut args: Vec<String>) -> Result<i32> {
     if positions.is_null() {
         eprintln!("game/pac/bn.ypf not loaded; cannot check dynamic addresses");
     }
+    let translations: BTreeMap<String, String> = read(&p.group("literals", ""))?
+        .into_iter()
+        .filter_map(|row| {
+            let value = val(&row, "translation").trim();
+            (!value.is_empty()).then(|| (key(&row).to_owned(), value.to_owned()))
+        })
+        .collect();
+    let forms = addresses(&p.root, &translations)?;
+    let empty = String::new();
     let mut items = vec![];
     for group in corpus.text.chunk_by(|a, b| {
         a["line"].is_u64() && a["line"] == b["line"] && a["script_id"] == b["script_id"]
@@ -32,12 +41,16 @@ pub(super) fn run(p: &Project, mut args: Vec<String>) -> Result<i32> {
                 .as_array()
                 .is_some_and(|v| v.contains(&r["pc"]))
         };
-        let names = &["白夜同学", "凛音"];
-        for name in if group.iter().any(dynamic) {
-            &names[..]
+        let names: &[String] = if group.iter().any(dynamic) {
+            ensure!(
+                !forms.is_empty(),
+                "dynamic address forms not found in translation literals"
+            );
+            &forms
         } else {
-            &[""][..]
-        } {
+            std::slice::from_ref(&empty)
+        };
+        for name in names {
             let mut text = String::new();
             for row in group {
                 if dynamic(row) {

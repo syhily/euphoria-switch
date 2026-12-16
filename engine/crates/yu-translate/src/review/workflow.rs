@@ -28,6 +28,36 @@ fn safe_path(root: &Path, path: &str) -> Result<PathBuf> {
     Ok(p)
 }
 
+fn docs_translate_changes(root: &Path) -> Result<BTreeMap<String, Vec<u8>>> {
+    let mut paths = std::collections::BTreeSet::new();
+    for args in [
+        vec!["diff", "--name-only", "-z", "HEAD", "--", "docs/translate"],
+        vec![
+            "ls-files",
+            "--others",
+            "--exclude-standard",
+            "-z",
+            "--",
+            "docs/translate",
+        ],
+    ] {
+        for path in String::from_utf8(git::bytes(root, &args)?)?
+            .split_terminator('\0')
+            .filter(|path| !path.is_empty())
+        {
+            paths.insert(path.to_owned());
+        }
+    }
+    let mut files = BTreeMap::new();
+    for path in paths {
+        let file = safe_path(root, &path)?;
+        if file.is_file() {
+            files.insert(path, std::fs::read(file)?);
+        }
+    }
+    Ok(files)
+}
+
 fn view(
     scene: &Scene,
     docs: &documents::Index,
@@ -336,6 +366,21 @@ impl Review {
             );
             views.push(data);
         }
+        let literal_translations: BTreeMap<String, String> = scenes
+            .get("literals")
+            .map(|scene| {
+                scene
+                    .work
+                    .iter()
+                    .filter_map(|row| Some((key(row).to_owned(), translation(row)?.to_owned())))
+                    .collect()
+            })
+            .unwrap_or_default();
+        let address_forms =
+            layout::addresses(&opt.project, &literal_translations).unwrap_or_else(|e| {
+                eprintln!("failed to derive dynamic address forms: {e}");
+                Vec::new()
+            });
         if views.is_empty() && last.is_none() {
             bail!("no reviewable scene at specified path; try --full");
         }
@@ -370,7 +415,12 @@ impl Review {
                 "script address interpolation not loaded; preview shows manuscript text only"
             );
         }
-        let mut public = json!({"schema":1,"full":full,"startFull":opt.full||total==0,"reviewId":id,"title":"Euphoria 译文审校","headCommit":head,"base":opt.base,"baseCommit":base,"generatedAt":now()?,"stages":stages,"terms":docs.catalog.terms(),"slots":slots,"engineLayout":true});
+        let pipeline = std::fs::read(opt.project.join("switch/assets/translate/metadata.json"))
+            .ok()
+            .and_then(|bytes| serde_json::from_slice::<Value>(&bytes).ok())
+            .map(|meta| meta["meta"]["text_pipeline"].clone())
+            .unwrap_or(Value::Null);
+        let mut public = json!({"schema":1,"full":full,"startFull":opt.full||total==0,"reviewId":id,"title":"Euphoria 译文审校","headCommit":head,"base":opt.base,"baseCommit":base,"generatedAt":now()?,"stages":stages,"terms":docs.catalog.terms(),"slots":slots,"addresses":address_forms,"textPipeline":pipeline,"engineLayout":true});
         public["routes"] = json!(docs
             .scenes
             .keys()
@@ -1001,11 +1051,14 @@ impl Review {
             "commit message must be 1–200 characters"
         );
         let applied = choices.clone();
-        let (local_choices, local_files) = if matches!(target, Target::Local | Target::Sync) {
+        let (local_choices, mut local_files) = if matches!(target, Target::Local | Target::Sync) {
             self.prepare_commit(&choices, Target::Local)?
         } else {
             (Choices::new(), BTreeMap::new())
         };
+        if matches!(target, Target::Local | Target::Sync) {
+            local_files.extend(docs_translate_changes(&self.opt.root)?);
+        }
         let (source_choices, source_files) = if matches!(target, Target::Source | Target::Sync) {
             self.prepare_commit(&choices, Target::Source)?
         } else {

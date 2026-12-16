@@ -7,7 +7,7 @@ function fusionEditor(body,entry,base,target) {
   const preview=element('p','merged');
   const render=()=>{
     const text=parts.map(p=>p[p.check?.checked?'new':'old']).join('');
-    preview.textContent=library.entries.get(entry.key).paragraph.map(e=>(e.slot?prefs.address:'')+(e===entry?text:currentText(e.key)??'')).join('');
+    preview.textContent=library.entries.get(entry.key).paragraph.map(e=>(e.slot?dynamicAddress():'')+(e===entry?text:currentText(e.key)??'')).join('');
     return text;
   };
   for (const [i,p] of changes.entries()) {

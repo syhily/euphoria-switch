@@ -9,6 +9,119 @@ use yu_vfs::{Codec as VfsCodec, DataSource, LookupKey, YpfSource};
 #[path = "../../../yu-host-switch/src/game_config.rs"]
 mod game_config;
 
+fn is_address_expression(raw: &[u8]) -> bool {
+    (11..=16).contains(&raw.len()) && u16::from_le_bytes([raw[9], raw[10]]) == 2000
+}
+
+fn window_raw<'a>(args: &'a [u8], window: &yu_format::Window) -> Option<&'a [u8]> {
+    let size = u32::from_le_bytes(window.bytes[4..8].try_into().ok()?) as usize;
+    let off = u32::from_le_bytes(window.bytes[8..12].try_into().ok()?) as usize;
+    args.get(off..off + size)
+}
+
+fn metadata_separator(root: &Path) -> String {
+    std::fs::read(root.join("switch/assets/translate/metadata.json"))
+        .ok()
+        .and_then(|bytes| serde_json::from_slice::<Value>(&bytes).ok())
+        .and_then(|meta| {
+            meta["meta"]["text_pipeline"]["two_part_separator"]
+                .as_str()
+                .map(str::to_owned)
+        })
+        .unwrap_or_default()
+}
+
+fn split_address(value: &str, separator: &str) -> Vec<String> {
+    if !separator.is_empty() && value.contains(separator) {
+        let parts: Vec<_> = value
+            .split(separator)
+            .map(str::trim)
+            .filter(|part| !part.is_empty())
+            .map(str::to_owned)
+            .collect();
+        if parts.len() > 1 {
+            return parts;
+        }
+    }
+    vec![value.trim().to_owned()]
+}
+
+pub fn addresses(root: &Path, translations: &BTreeMap<String, String>) -> Result<Vec<String>> {
+    let archive = root.join("game/pac/bn.ypf");
+    if !archive.is_file() {
+        return Ok(Vec::new());
+    }
+    let source = YpfSource::open(archive, VfsCodec::Cp932).map_err(|e| anyhow::anyhow!("{e}"))?;
+    let read = |path: &str| {
+        source
+            .open(&LookupKey::new(path.as_bytes(), VfsCodec::Cp932).ok()?)
+            .ok()
+    };
+    let table = yscm::CommandTable::parse(
+        &read("ysbin/ysc.ybn").context("missing command table")?,
+        b"ysc",
+    )
+    .map_err(|e| anyhow::anyhow!("{e}"))?;
+    let directory =
+        LookupKey::new(b"ysbin", VfsCodec::Cp932).map_err(|e| anyhow::anyhow!("{e}"))?;
+    let mut scripts: Vec<u32> = source
+        .list(&directory)
+        .map_err(|e| anyhow::anyhow!("{e}"))?
+        .into_iter()
+        .filter_map(|entry| {
+            let name = std::str::from_utf8(&entry.name).ok()?;
+            let name = name.rsplit(['\\', '/']).next()?;
+            name.strip_prefix("yst")?
+                .strip_suffix(".ybn")?
+                .parse::<u32>()
+                .ok()
+        })
+        .collect();
+    scripts.sort_unstable();
+    let separator = metadata_separator(root);
+    let mut seen = std::collections::BTreeSet::new();
+    let mut names = Vec::new();
+    for sid in scripts {
+        let path = format!("ysbin/yst{sid:05}.ybn");
+        let Some(data) = read(&path) else { continue };
+        let Ok(segs) = ystb::Segments::decrypt_with_table(
+            &data,
+            &game_config::SCRIPT_KEY,
+            &table,
+            path.as_bytes(),
+        ) else {
+            continue;
+        };
+        let Ok(script) = ystb::decode(&segs, sid, &table, Codec::Cp932, path.as_bytes()) else {
+            continue;
+        };
+        for (pc, group) in script.groups.iter().enumerate() {
+            if group.command != "LET" || group.windows.len() < 2 {
+                continue;
+            }
+            let Some(target) = window_raw(&segs.args_data, &group.windows[0]) else {
+                continue;
+            };
+            if !is_address_expression(target) {
+                continue;
+            }
+            let key = format!("literal:s{sid}:pc{pc}:w1:s0");
+            let Some(text) = translations
+                .get(&key)
+                .filter(|text| !text.trim().is_empty())
+            else {
+                continue;
+            };
+            for name in split_address(text, &separator) {
+                if seen.insert(name.clone()) {
+                    names.push(name);
+                }
+            }
+        }
+    }
+    Ok(names)
+}
+
 pub fn slots(root: &Path, scenes: impl Iterator<Item = u32>) -> Result<Value> {
     let archive = root.join("game/pac/bn.ypf");
     if !archive.is_file() {
@@ -242,6 +355,32 @@ pub(crate) fn audit(root: &Path, request: &Value) -> Result<Value> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn derives_address_forms_from_script_assignments() -> Result<()> {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
+        if !root.join("game/pac/bn.ypf").is_file() {
+            return Ok(());
+        }
+        let rows =
+            std::fs::read_to_string(root.join("switch/assets/translate/literals/literals.jsonl"))?;
+        let translations: BTreeMap<String, String> = rows
+            .lines()
+            .filter_map(|line| serde_json::from_str::<Value>(line).ok())
+            .filter_map(|row| {
+                Some((
+                    row["key"].as_str()?.to_owned(),
+                    row["translation"].as_str()?.to_owned(),
+                ))
+            })
+            .collect();
+        let forms = addresses(&root, &translations)?;
+        assert_eq!(forms, vec!["凛音".to_owned(), "白夜同学".to_owned()]);
+        assert_eq!(
+            split_address("白夜同学／凛音", "／"),
+            vec!["白夜同学", "凛音"]
+        );
+        Ok(())
+    }
     #[test]
     fn audit_keeps_both_address_forms_and_reports_new_pages() -> Result<()> {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");

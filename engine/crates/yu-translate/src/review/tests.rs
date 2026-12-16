@@ -30,7 +30,10 @@ impl Fixture {
             docs.join("glossary.md"),
             "## 游戏机制与播报\n| 解錠 | 解锁 |\n| 解錠者／個室 | 解锁者／单间。说明 |\n",
         )?;
-        fs::write(docs.join("decisions.md"), "## 机制\n- s1:pc1–2 对照\n")?;
+        fs::write(
+            docs.join("decisions.md"),
+            "## 机制\n- s1:pc1–2 对照\n\n## 扫描提示词\n<!-- yu:table decisions.scan -->\n\n| 类别 | 类型 | 模式 | 提示 |\n| --- | --- | --- | --- |\n| idiom | 字面 | 言葉を失 | 说不出话 |\n\n<!-- yu:end -->\n",
+        )?;
         fs::write(
             docs.join("examples.md"),
             "## 惠辅\n### 正例\n- `word:s1:pc1`\n  > 审定译法\n  —— 理由\n",
@@ -1237,6 +1240,46 @@ fn pr_sync_updates_main_and_pr_together_and_clears_committed_choices() -> Result
     assert!(data["resume"]["choices"]
         .as_object()
         .is_none_or(|m| m.is_empty()));
+    Ok(())
+}
+
+#[test]
+fn main_commit_includes_docs_translate_changes() -> Result<()> {
+    let f = Fixture::new()?;
+    let bare = tempfile::tempdir()?;
+    git::text(bare.path(), &["init", "--bare", "-q"])?;
+    let mut opt = pr_fixture(&f, bare.path())?;
+    opt.target = Target::Local;
+    let docs = f.root().join("docs/translate/contracts/glossary.md");
+    let mut text = fs::read_to_string(&docs)?;
+    text.push_str("\n| 追加語 | 追加译 |\n");
+    fs::write(&docs, &text)?;
+    let mut r = Review::build(opt, None)?;
+    let note = f.root().join("docs/translate/notes.md");
+    fs::write(&note, "新增规范说明\n")?;
+    let result = request(
+        &mut r,
+        "commit",
+        json!({"message":"adopt and sync docs","choices":{"s1":{"word:s1:pc1":"new"}},"target":"local"}),
+    )?;
+    let commit = result["commit"].as_str().context("missing commit")?;
+    assert_eq!(
+        git::bytes(
+            f.root(),
+            &[
+                "show",
+                &format!("{commit}:docs/translate/contracts/glossary.md")
+            ]
+        )?,
+        text.as_bytes()
+    );
+    assert_eq!(
+        git::bytes(
+            f.root(),
+            &["show", &format!("{commit}:docs/translate/notes.md")]
+        )?,
+        "新增规范说明\n".as_bytes()
+    );
     Ok(())
 }
 
