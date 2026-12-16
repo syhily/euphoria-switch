@@ -654,7 +654,9 @@ impl Model {
                 self.born(1);
                 self.z[1] = 1;
                 self.pos[1] = (x, y);
-                self.alpha_aware[1] = true;
+                // a FILE='' canvas keeps the transparency flag clear in the engine
+                // (empty_canvas_flag_vectors.json): job 0x65 blends all four bytes by the layer alpha
+                self.alpha_aware[1] = false;
                 self.cropped = false;
                 self.tile = Some((x, y));
                 let mut pixels = [0, 0, 0, 255].repeat(4);
@@ -922,7 +924,7 @@ impl Model {
             }
             Canvas(i, size) => {
                 self.born(i);
-                self.alpha_aware[i] = true;
+                self.alpha_aware[i] = false;
                 self.scale_bases[i] = None;
                 self.sizes[i] = size;
                 let mut pixels = [0, 0, 0, 255].repeat(size.0 * size.1);
@@ -1805,6 +1807,9 @@ enum Failure {
 }
 
 fn compare(layer: usize, got: &[u8], expected: &[u8]) -> Result<(), Failure> {
+    if got != expected && std::env::var_os("MATRIX_DEBUG").is_some() {
+        eprintln!("ZZ layer {layer} got {got:?}\nZZ layer {layer} exp {expected:?}");
+    }
     if got != expected {
         let offset = got
             .iter()

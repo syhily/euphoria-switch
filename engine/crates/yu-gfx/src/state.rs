@@ -4453,7 +4453,9 @@ impl GfxState {
                         }),
                     };
                     layer.fill = Some([128, 128, 128, 0]);
-                    layer.alpha_aware = true;
+                    // the engine's FILE='' path leaves the transparency flag clear
+                    // (empty_canvas_flag_vectors.json): job 0x65 blends all four bytes by the layer alpha
+                    layer.alpha_aware = false;
                 }
             }
         } else if let Some(texture) = file {
@@ -4479,7 +4481,7 @@ impl GfxState {
                     };
                 }
 
-                layer.alpha_aware = empty_file;
+                layer.alpha_aware = false;
                 layer.fill = if empty_file {
                     Some([128, 128, 128, 0])
                 } else {
@@ -4630,7 +4632,9 @@ impl GfxState {
         layer.texture = TextureRef::Snapshot(id);
         layer.fill = None;
 
-        layer.alpha_aware = true;
+        // FILE='' keeps the transparency flag clear in the engine: the fill composites like
+        // job 0x65 (empty_canvas_flag_vectors.json)
+        layer.alpha_aware = false;
     }
 
     fn record_mask_op(

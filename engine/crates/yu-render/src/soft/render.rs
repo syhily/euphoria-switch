@@ -276,9 +276,8 @@ impl SoftRenderer {
                     }
                     st.report.offscreen_passes += 1;
 
-                    for px in surface.rgba.chunks_exact_mut(4) {
-                        px[3] = 255;
-                    }
+                    // the canvas keeps the alpha bytes the kernels wrote: the engine's set
+                    // canvas is zeroed and job 0x65 blends all four bytes by the layer alpha
                     st.offscreens.insert(id.clone(), surface);
                 }
                 PassTarget::Screen => {
@@ -1167,9 +1166,6 @@ fn compose_screen_snapshot(
             let mut surface = Surface::new(width, height, clear.rgba);
             for op in &pass.ops {
                 draw_op(textures, snapshots, &snap_frame, op, &mut surface, st);
-            }
-            for px in surface.rgba.chunks_exact_mut(4) {
-                px[3] = 255;
             }
             st.offscreens.insert(id.clone(), surface);
         }

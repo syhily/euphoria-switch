@@ -143,11 +143,10 @@ impl crate::core::SnapshotSource for WgpuSnapshotSource {
             .create_command_encoder(&wgpu::CommandEncoderDescriptor {
                 label: Some("yu-backend-wgpu screen source"),
             });
-        let mut surface = self
+        let surface = self
             .readback
             .read_now(&self.ctx, &texture, width, height, encoder)
             .ok()?;
-        force_opaque(&mut surface);
         Some(surface)
     }
 }
@@ -645,10 +644,9 @@ impl WgpuRenderer {
             .create_command_encoder(&wgpu::CommandEncoderDescriptor {
                 label: Some("yu-backend-wgpu read screen now"),
             });
-        let mut surface = self
+        let surface = self
             .readback
             .read_now(&self.ctx, &texture, width, height, encoder)?;
-        force_opaque(&mut surface);
         Ok(surface)
     }
 
@@ -954,7 +952,6 @@ impl WgpuRenderer {
                     (started.elapsed() - t_read0).as_micros()
                 );
             }
-            force_opaque(&mut out);
             let bytes = out.rgba.len() as u64;
             (Arc::new(out), bytes)
         };
@@ -1005,14 +1002,13 @@ impl WgpuRenderer {
                 })?;
 
                 let scale_start = started.elapsed();
-                let mut surface = self.scale_readback.read_now(
+                let surface = self.scale_readback.read_now(
                     &self.ctx,
                     &target.texture,
                     output.width,
                     output.height,
                     encoder,
                 )?;
-                force_opaque(&mut surface);
                 phases.readback_us += (started.elapsed() - scale_start).as_micros() as u64;
                 readback_bytes = screen_readback_bytes + surface.rgba.len() as u64;
                 Arc::new(surface)
@@ -1548,32 +1544,6 @@ fn frame_needs_cpu_backbuffer(frame: &yu_gfx::CompositorFrame) -> bool {
         }
     }
     false
-}
-
-fn force_opaque(surface: &mut Surface) {
-    let rgba = &mut surface.rgba;
-    let mut chunks = rgba.chunks_exact_mut(64);
-    for px in &mut chunks {
-        px[3] = 255;
-        px[7] = 255;
-        px[11] = 255;
-        px[15] = 255;
-        px[19] = 255;
-        px[23] = 255;
-        px[27] = 255;
-        px[31] = 255;
-        px[35] = 255;
-        px[39] = 255;
-        px[43] = 255;
-        px[47] = 255;
-        px[51] = 255;
-        px[55] = 255;
-        px[59] = 255;
-        px[63] = 255;
-    }
-    for px in chunks.into_remainder().chunks_exact_mut(4) {
-        px[3] = 255;
-    }
 }
 
 #[cfg(test)]
