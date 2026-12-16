@@ -1455,9 +1455,11 @@ impl GfxState {
     }
 
     pub fn trace_snapshot(&self) -> String {
+        use std::fmt::Write as _;
         let mut ids: Vec<&LayerId> = self.nodes.keys().collect();
         ids.sort_by(|a, b| a.as_bytes().cmp(b.as_bytes()));
         let mut out = String::from("{\"kind\":\"gfx_snapshot\",\"layers\":[");
+        let mut texture: Vec<u8> = Vec::new();
         for (i, id) in ids.iter().enumerate() {
             let layer = &self.nodes[*id].layer;
             if i > 0 {
@@ -1465,25 +1467,35 @@ impl GfxState {
             }
             let size = self.trace_layer_size(id, layer);
             let alpha_aware = self.layer_pixel_alpha(layer);
-            let texture = match &layer.texture {
+            texture.clear();
+            match &layer.texture {
                 TextureRef::Asset(name) => {
-                    format!("asset:{}", String::from_utf8_lossy(name))
+                    texture.extend_from_slice(b"asset:");
+                    texture.extend_from_slice(name);
                 }
-                TextureRef::SolidBlack1x1 => "black".to_string(),
-                TextureRef::Offscreen(owner) => format!("offscreen:{}", owner.display()),
-                TextureRef::Snapshot(_) => "snapshot".to_string(),
+                TextureRef::SolidBlack1x1 => texture.extend_from_slice(b"black"),
+                TextureRef::Offscreen(owner) => {
+                    texture.extend_from_slice(format!("offscreen:{}", owner.display()).as_bytes());
+                }
+                TextureRef::Snapshot(_) => texture.extend_from_slice(b"snapshot"),
                 TextureRef::Movie { asset, frame } => {
-                    format!("movie:{}@{frame}", String::from_utf8_lossy(asset))
+                    texture.extend_from_slice(b"movie:");
+                    texture.extend_from_slice(asset);
+                    texture.extend_from_slice(format!("@{frame}").as_bytes());
                 }
-                TextureRef::None => "none".to_string(),
-            };
-            out.push_str(&format!(
-                "[\"{}\",\"{}\",{},{},{},{},{},{},{},{},{},{},\"{}\",{},{}]",
-                id.display(),
-                match layer.kind {
-                    LayerKind::Image { .. } => "image",
-                    LayerKind::Group { .. } => "group",
-                },
+                TextureRef::None => texture.extend_from_slice(b"none"),
+            }
+            out.push('[');
+            yu_rt::json::push_json_bytes(&mut out, id.as_bytes());
+            out.push_str(",\"");
+            out.push_str(match layer.kind {
+                LayerKind::Image { .. } => "image",
+                LayerKind::Group { .. } => "group",
+            });
+            out.push_str("\",");
+            let _ = write!(
+                out,
+                "{},{},{},{},{},{},{},{},{},{},",
                 layer.z,
                 layer.alpha,
                 layer.pending_alpha,
@@ -1494,13 +1506,14 @@ impl GfxState {
                 layer.transform.y,
                 size.width,
                 size.height,
-                texture,
-                u8::from(alpha_aware),
-                layer
-                    .mask
-                    .as_ref()
-                    .map_or("null".to_string(), |m| format!("\"{}\"", m.display())),
-            ));
+            );
+            yu_rt::json::push_json_bytes(&mut out, &texture);
+            write!(out, ",{},", u8::from(alpha_aware)).ok();
+            match layer.mask.as_ref() {
+                None => out.push_str("null"),
+                Some(m) => yu_rt::json::push_json_bytes(&mut out, m.as_bytes()),
+            }
+            out.push(']');
         }
         out.push_str("]}");
         out
@@ -4286,6 +4299,19 @@ impl GfxState {
         params: &[(std::rc::Rc<str>, EngineValue, bool)],
         compound: &[(std::rc::Rc<str>, u8)],
     ) {
+        if path::space_error(id) {
+            self.push_diag(
+                "CG",
+                error::recoverable(
+                    error::code::LAYER_INVALID_ID,
+                    format!(
+                        "ID `{}` holds a space (classifier error 100242): command skipped",
+                        String::from_utf8_lossy(id)
+                    ),
+                ),
+            );
+            return;
+        }
         let mut file_diags = Vec::new();
         let mut file = take_file(params, &mut file_diags);
 
@@ -4833,6 +4859,19 @@ impl GfxState {
         };
         let mut path_buf = smallvec::SmallVec::<[u8; 64]>::new();
         path::normalize_into(id, idno, id.ends_with(b"/"), &mut path_buf);
+        if path::space_error(id) {
+            self.push_diag(
+                "CGEND",
+                error::recoverable(
+                    error::code::LAYER_INVALID_ID,
+                    format!(
+                        "ID `{}` holds a space (classifier error 100242): command skipped",
+                        String::from_utf8_lossy(id)
+                    ),
+                ),
+            );
+            return;
+        }
         if path_buf.as_slice() == b":/" {
             self.push_diag(
                 "CGEND",
@@ -4924,6 +4963,19 @@ impl GfxState {
         let mut paths: [Option<LayerId>; 4] = Default::default();
         for (index, id) in ids.into_iter().enumerate() {
             if let Some(bytes) = id {
+                if path::space_error(bytes) {
+                    self.push_diag(
+                        "CGACT",
+                        error::recoverable(
+                            error::code::LAYER_INVALID_ID,
+                            format!(
+                                "ID `{}` holds a space (classifier error 100242): command skipped",
+                                String::from_utf8_lossy(bytes)
+                            ),
+                        ),
+                    );
+                    return;
+                }
                 paths[index] = Some(
                     self.path_interner
                         .normalize(bytes, idnos[index], bytes.ends_with(b"/"))
@@ -10906,6 +10958,66 @@ mod snapshot_index_tests {
         assert_eq!(state.snapshot_readers(), state.scan_snapshot_readers());
         assert!(!state.snapshot_reads.contains_key(&CopyId(551)));
         assert!(!state.snapshot_reads.contains_key(&CopyId(553)));
+    }
+
+    #[test]
+    fn trace_snapshot_escapes_bytes_as_json() {
+        let mut state = state();
+        let id = LayerId::new(b":/W0/a\"b\\c\x94\x5c\x01".to_vec());
+        let mask = LayerId::new(b"m\x81\x40".to_vec());
+        state.create_image(
+            &id,
+            TextureRef::Asset(b"cg/\x93\x5c\x01.png".to_vec()),
+            None,
+        );
+        let node = state.nodes.get_mut(&id).unwrap();
+        std::sync::Arc::make_mut(&mut node.layer).mask = Some(mask);
+        let line = state.trace_snapshot();
+        assert!(
+            line.contains(":/W0/a\\\"b\\\\c\\u0094\\\\\\u0001\",\"image\","),
+            "{line}"
+        );
+        assert!(
+            line.contains(",\"asset:cg/\\u0093\\\\\\u0001.png\","),
+            "{line}"
+        );
+        assert!(line.ends_with("\"m\\u0081@\"]]}"), "{line}");
+    }
+
+    /// The classifier's space error (`path_normalize_vectors.tsv`: -1 after `0x45cb10`): the
+    /// command is skipped, no layer is touched; a lead byte takes its trail byte with it and an
+    /// ID without a path-special byte skips the check.
+    #[test]
+    fn space_in_id_is_the_classifier_error() {
+        let mut state = state();
+        let params = |file: &[u8]| {
+            vec![
+                (
+                    std::rc::Rc::from("FILE"),
+                    EngineValue::Str(file.to_vec()),
+                    false,
+                ),
+                (std::rc::Rc::from("Z"), EngineValue::Int(1), false),
+                (std::rc::Rc::from("E"), EngineValue::Int(1), false),
+            ]
+        };
+        for id in [b"W0/CG 1".as_slice(), b"W0/ ", b"a b/c"] {
+            state.apply_cg_resolved(id, None, &params(b""));
+            let path = path::normalize(id, None, false).path;
+            assert!(!state.nodes.contains_key(&path), "{id:?}");
+        }
+        let errors: Vec<_> = state
+            .diags
+            .values()
+            .filter(|d| d.code == error::code::LAYER_INVALID_ID)
+            .collect();
+        assert_eq!(errors.len(), 3, "{:?}", state.diags.keys());
+        assert!(errors.iter().all(|d| d.count == 1));
+        for id in [b"W0/\x81 ".as_slice(), b"CG 1"] {
+            state.apply_cg_resolved(id, None, &params(b""));
+            let path = path::normalize(id, None, false).path;
+            assert!(state.nodes.contains_key(&path), "{id:?}");
+        }
     }
 }
 

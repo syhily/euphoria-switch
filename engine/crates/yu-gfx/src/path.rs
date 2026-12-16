@@ -99,26 +99,36 @@ pub fn normalize_bytes_into(
         rest = &rest[..rest.len() - 1];
     }
     let absolute = rest.first() == Some(&b':');
+    let base: &[u8] = if absolute { b"" } else { DEFAULT_BASE };
     if absolute {
         rest = &rest[1..];
-        while rest.first() == Some(&b'/') {
-            rest = &rest[1..];
-        }
     }
-
+    if rest.first() == Some(&b'/') {
+        rest = &rest[1..];
+    }
     let mut segs: smallvec::SmallVec<[&[u8]; 16]> = smallvec::SmallVec::new();
-    if !absolute {
-        segs.push(DEFAULT_BASE);
+    if !base.is_empty() {
+        segs.push(base);
     }
-    for seg in rest.split(|&b| b == b'/') {
-        if seg.is_empty() || seg == b"." {
-            continue;
+    if !rest.is_empty() {
+        let parts: smallvec::SmallVec<[&[u8]; 32]> = rest.split(|&b| b == b'/').collect();
+        for (i, seg) in parts.iter().enumerate() {
+            let followed = i + 1 < parts.len() || is_dir;
+            if followed && *seg == b".." {
+                while segs.last().is_some_and(|s| s.is_empty()) {
+                    segs.pop();
+                }
+                segs.pop();
+                while segs.last().is_some_and(|s| s.is_empty()) {
+                    segs.pop();
+                }
+                continue;
+            }
+            if followed && *seg == b"." {
+                continue;
+            }
+            segs.push(seg);
         }
-        if seg == b".." {
-            segs.pop();
-            continue;
-        }
-        segs.push(seg);
     }
 
     out.extend_from_slice(b":/");
@@ -129,6 +139,27 @@ pub fn normalize_bytes_into(
         out.extend_from_slice(seg);
     }
     is_dir
+}
+
+/// The classifier's error case: an ID with a path-special byte (`.`, `:`, `/`) holding a space.
+/// The engine raises error 100242 and the handler returns -1; a lead byte takes its trail byte
+/// with it, so `0x81 0x20` is not a space. An ID without a path-special byte skips the check.
+pub fn space_error(id: &[u8]) -> bool {
+    if !id.iter().any(|&b| b == b'.' || b == b':' || b == b'/') {
+        return false;
+    }
+    let mut lead = false;
+    for &b in id {
+        if lead {
+            lead = false;
+            continue;
+        }
+        if b == b' ' {
+            return true;
+        }
+        lead = matches!(b, 0x81..=0x9f | 0xe0..=0xef);
+    }
+    false
 }
 
 pub fn normalize(id: &[u8], idno: Option<i64>, trailing_slash: bool) -> ParsedPath {
@@ -209,7 +240,7 @@ mod tests {
         assert_eq!(n("es.BT.NO", None), ":/W0/es.BT.NO");
         assert_eq!(
             normalize(b":/a/../b//c/", None, false).path.display(),
-            ":/b/c"
+            ":/b//c"
         );
         assert_eq!(normalize(b"layer", None, true).is_dir, true);
         assert_eq!(normalize(b"", None, false).path.display(), ":/W0");
@@ -321,5 +352,98 @@ mod tests {
             std::mem::size_of::<LayerId>(),
             std::mem::size_of::<std::sync::Arc<[u8]>>()
         );
+    }
+
+    fn unhex(text: &str) -> Vec<u8> {
+        (0..text.len())
+            .step_by(2)
+            .map(|i| u8::from_str_radix(&text[i..i + 2], 16).unwrap())
+            .collect()
+    }
+
+    /// `path_normalize_vectors{_game}.tsv`: the real ID classifier (`0x40ccbc`, game `0x40d00c`)
+    /// over the phase-IV trace IDs and the edge list, both flag values
+    /// (`reverse/scripts/run_path_normalize_vectors.py`). The engine path is the port's without
+    /// the `:/` root prefix; a return of 1 marks an ID ending in `/`, -1 the space error. Two
+    /// engine quirks are recorded rather than copied: popping the base with `../` leaves the
+    /// base's first byte (`W`), and the empty absolute ID `:/` writes nothing; both name no
+    /// layer, the port answers the root.
+    #[test]
+    fn normalize_matches_the_real_id_classifier() {
+        let quirks: &[(&[u8], &[u8])] = &[(b"../", b"W"), (b":/", b"")];
+        let mut rows = 0;
+        let mut quirks_seen = 0;
+        let mut mismatches = Vec::new();
+        for text in [
+            include_str!("../../../../reverse/evidence/path_normalize_vectors.tsv"),
+            include_str!("../../../../reverse/evidence/path_normalize_vectors_game.tsv"),
+        ] {
+            for line in text.lines().skip(1) {
+                let mut fields = line.split('\t');
+                let id = unhex(fields.next().unwrap());
+                let flag: u8 = fields.next().unwrap().parse().unwrap();
+                let dir: i32 = fields.next().unwrap().parse().unwrap();
+                let out = unhex(fields.next().unwrap());
+                let _src_after = fields.next().unwrap();
+                let error = fields.next().unwrap();
+                assert_eq!(dir == -1, space_error(&id) && flag == 0, "{}", hex(&id));
+                assert_eq!(error != "-", dir == -1, "{}", hex(&id));
+                if dir == -1 {
+                    continue;
+                }
+                let mut buf = smallvec::SmallVec::<[u8; 64]>::new();
+                let is_dir = normalize_into(&id, None, false, &mut buf);
+                if let Some((_, real)) = quirks.iter().find(|(q, _)| *q == id.as_slice()) {
+                    quirks_seen += 1;
+                    assert_eq!(out.as_slice(), *real, "{}", hex(&id));
+                    assert_eq!(dir, 0, "{}", hex(&id));
+                    assert_eq!(buf.as_slice(), b":/", "{}", hex(&id));
+                    continue;
+                }
+                let mut expect = b":/".to_vec();
+                expect.extend_from_slice(out.strip_suffix(b"/").unwrap_or(&out));
+                if buf.as_slice() != expect.as_slice() || is_dir != (dir == 1) {
+                    mismatches.push(format!(
+                        "{} ({:?}) -> {:?} dir {dir}, port {:?} dir {is_dir}",
+                        hex(&id),
+                        String::from_utf8_lossy(&id),
+                        String::from_utf8_lossy(&out),
+                        String::from_utf8_lossy(&buf)
+                    ));
+                }
+                rows += 1;
+            }
+        }
+        assert_eq!(quirks_seen, 8);
+        assert!(
+            mismatches.is_empty(),
+            "{} of {rows} rows differ:\n{}",
+            mismatches.len(),
+            mismatches
+                .iter()
+                .take(60)
+                .cloned()
+                .collect::<Vec<_>>()
+                .join("\n")
+        );
+    }
+
+    fn hex(bytes: &[u8]) -> String {
+        bytes.iter().map(|b| format!("{b:02x}")).collect()
+    }
+
+    /// `path_normalize_vectors_game_diff.json`: the game build's classifier (`0x40d00c`, table
+    /// `0x667860`) answers the same 41140 rows as the SDK's.
+    #[test]
+    fn classifier_vectors_are_identical_on_the_game_build() {
+        use crate::test_evidence::{get, rows};
+        let diff = rows(include_str!(
+            "../../../../reverse/evidence/path_normalize_vectors_game_diff.flat.tsv"
+        ));
+        assert_eq!(get(&diff, "sdk_rows"), "41140");
+        assert_eq!(get(&diff, "game_rows"), "41140");
+        assert_eq!(get(&diff, "identical"), "true");
+        assert_eq!(get(&diff, "twins.function"), "\"0x40d00c\"");
+        assert_eq!(get(&diff, "twins.special_table"), "\"0x667860\"");
     }
 }

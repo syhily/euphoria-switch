@@ -183,7 +183,7 @@ class Compositor:
         if a == 0:
             return ""
         return (
-            bytes(self.u.mem_read(a, 256)).split(b"\x00")[0].decode("ascii", "replace")
+            bytes(self.u.mem_read(a, 256)).split(b"\x00")[0].decode("latin-1")
         )
 
     def alloc(self, n, fill=0x00):
@@ -288,7 +288,7 @@ class Compositor:
             src = self.cstr(u.reg_read(UC_X86_REG_EDX))
             is_dir = 1 if src.endswith("/") else 0
             stripped = src.rstrip("/")
-            u.mem_write(dst, stripped.encode("ascii") + b"\x00")
+            u.mem_write(dst, stripped.encode("latin-1") + b"\x00")
             self._ret(is_dir)
             return
         if a == 0x42306C and self.file_loader is not None:
@@ -341,10 +341,10 @@ class Compositor:
         self.next_node += 0x1000
         img = self.alloc(0x600, fill=0)
         name_buf = self.alloc(max(len(name) + 1, 16), fill=0)
-        self.u.mem_write(name_buf, name.encode("ascii") + b"\x00")
+        self.u.mem_write(name_buf, name.encode("latin-1") + b"\x00")
         mask_str = self.alloc(0x108, fill=0)
         if mask_name:
-            self.u.mem_write(mask_str, mask_name.encode("ascii") + b"\x00")
+            self.u.mem_write(mask_str, mask_name.encode("latin-1") + b"\x00")
         fname_str = self.alloc(0x108, fill=0)
 
         self.u.mem_write(node, b"\x00" * 0x40)

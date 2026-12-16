@@ -546,7 +546,24 @@ There are exactly five direct SDK call sites, in three categories:
 | CGACT on an ID ending `/`, `0x4270c7` / `0x426b13` | Entire root tree, before ID2/ID3 resolution and before any image operation; the handler then marks the set's canvas fully dirty (`0x427093..0x4270bf`) and composes the set synchronously — `0x4270d8` → `0x4337d9` → `0x421911(set, in_dl = 1)`, game `0x426b24` (§7.3e) | Normal-image CGACT calls neither |
 | Layer-set CG SX and SY resize, `0x420952` and `0x420a5d` / game `0x420e3c`, `0x420f47` | Entire root tree after that group-canvas operation | Ordinary FILE, ordinary CG updates, RESIZE and SIZE-family calls have no post-flush |
 
-The ID classifier `0x40ccbc` returns 1 exactly for a trailing `/`; this explains the CGACT branch. There
+The ID classifier `0x40ccbc` (game `0x40d00c`) runs before every CG / CGACT / CGEND lookup
+(`eax` = output buffer, `edx` = ID, `ecx` = base `W0`, a byte flag at `[esp+0x10]` that every engine
+call site sets to 0). It scans the ID for a path-special byte — the table at `0x665ac0` (game
+`0x667860`) marks `.`, `:` and `/` at start-up (`0x458cc1`) — and without one only prefixes the
+base: `CGS1` → `W0/CGS1`. With one it runs the full normalizer: a leading `:` (then one optional `/`)
+makes the ID absolute, a leading `/` drops that byte, otherwise the base and `/` are prefixed;
+components are stepped with the static CP932 length table (`0x5960a0`); `./` and `../` count only
+when a separator follows (`../` also removes the adjacent separators and the previous component),
+a trailing `.` / `..` stays literal and consecutive separators stay as empty components
+(`W0//CGS1` → `W0/W0//CGS1`). The return is 1 when the result ends in `/` (the separator is
+stripped); this explains the CGACT branch. A space outside a trail byte raises error 100242 through
+`0x45cb10` (game `0x45eef0`): the classifier returns -1 and the handler skips the command. Backslashes
+are never rewritten, so a CP932 trail byte `0x5c` stays a name byte.
+`reverse/evidence/path_normalize_vectors{_game}.tsv` (`run_path_normalize_vectors.py`) records 20570
+cases per build — the 20508 distinct phase-Ⅳ trace IDs plus the edge list, both flag values — and the
+game outputs are identical to the SDK's. The port's `path::normalize` (`yu-gfx/src/path.rs`) matches
+every row; the two engine quirks it does not copy are recorded in the test (`../` leaves the base's
+first byte `W`, `:/` writes nothing). There
 is no separate “flush source and target” rule for normal CGACT. A group CGACT flushes every layer in the
 root tree, which includes all later source/target IDs, but the flush is a property of the group command.
 
@@ -1734,8 +1751,8 @@ Scope and non-goals for this layer:
 the recorded-trace oracle executes CG/CGACT/CGEND through real handlers over the root layer tree, but
 its pure-Unicorn approximations are explicit: `CGACT TEXT` is skipped and counted
 (`skipped_text_commands`) because GDI is absent; `CGINFO`, `FONT`, and `FONTINFO` are skipped/not
-compared; path normalization is a rewritten classifier (`0x40ccbc`) covering `:/`, `/`, `:` and relative
-base prefixes with approximate encoding handling; missing assets fall back to the engine 1×1 default
+compared; the ID classifier `0x40ccbc` runs for real with the start-up's path-special table installed
+and names are byte-exact (trace strings `\u00XX` per byte, latin-1 engine strings, CP932 asset keys); missing assets fall back to the engine 1×1 default
 `(128,128,128,0)` via `ResidentAssets`; `EUPHORIA_PRELOAD_FILE` preloads NUL-separated trace asset keys
 at boot; image jobs run synchronously with index 0; and end-of-frame snapshots are written after
 render/bake; malloc/realloc/free use a harness bump allocator with exact-size free-list reuse and

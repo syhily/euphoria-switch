@@ -127,6 +127,13 @@ class Oracle(CmdHarness):
         self.skipped_text = 0
         self.loader_names = []
         self.real_empty_file = True
+        # The ID classifier `0x40ccbc` runs for real. It takes its full-normalizer branch for
+        # every ID holding a path-special byte, a table the engine start-up marks at `0x458cc1`
+        # for `.`, `:` and `/`; the compositor harness enters the start-up at `0x458cd5`, past
+        # those three writes, so the replay installs them here.
+        self.special = game_map.displacement(0x40CCBC, 0x665AC0) if GAME else 0x665AC0
+        for ch in b".:/":
+            self.u.mem_write(self.special + ch, b"\x01")
         self.u.mem_map(0x14400000, 0xABC00000)
         base_buffer = self.alloc(0x100, fill=0)
         self.u.mem_write(base_buffer, b"W0\0")
@@ -140,42 +147,7 @@ class Oracle(CmdHarness):
 
     def _hook_code(self, u, a, size, ud):
         if a == (game_map.game_function(0x40CCBC) if GAME else 0x40CCBC):
-            from unicorn.x86_const import (
-                UC_X86_REG_EAX,
-                UC_X86_REG_ECX,
-                UC_X86_REG_EDX,
-            )
-
-            dst = u.reg_read(UC_X86_REG_EAX)
-            src = self.cstr(u.reg_read(UC_X86_REG_EDX))
-            base_ptr = u.reg_read(UC_X86_REG_ECX)
-            base = self.cstr(base_ptr) if base_ptr else ""
-            is_dir = src.endswith("/") or src.endswith("\\")
-            s_path = src.replace("\\", "/")
-            while s_path.endswith("/"):
-                s_path = s_path[:-1]
-            if s_path.startswith(":/"):
-                rel = s_path[2:]
-            elif s_path.startswith("/"):
-                rel = s_path[1:]
-            elif s_path.startswith(":"):
-                rel = s_path[1:]
-            elif s_path:
-                rel = f"{base.rstrip('/')}/{s_path}" if base else s_path
-            else:
-                rel = base.rstrip("/")
-            parts = []
-            for seg in rel.split("/"):
-                if seg in ("", "."):
-                    continue
-                if seg == "..":
-                    if parts:
-                        parts.pop()
-                    continue
-                parts.append(seg)
-            out = "/".join(parts)
-            self.u.mem_write(dst, out.encode("ascii", "replace") + b"\0")
-            self._ret(1 if is_dir else 0)
+            self.trace.append(hex(a))
             return
         if a == (game_map.game_function(0x422B61) if GAME else 0x422B61):
             self.trace.append(hex(a))
@@ -193,7 +165,7 @@ class Oracle(CmdHarness):
         """(w, h, BGRA pixels, flag7e) for a `FILE=` name; the corpus PNGs decoded by Pillow."""
         from PIL import Image
 
-        key = fname.replace("\\", "/").lower()
+        key = asset_key(fname.replace("\\", "/"))
         path = self.assets.get(key) or self.assets.get(key + ".png")
         if path is None:
             if fname:
@@ -235,7 +207,7 @@ class Oracle(CmdHarness):
             flag = flags.get(slot, 0)
             if isinstance(value, str):
                 recs.append(
-                    (slot, dec.str_literal(value.encode("cp932", "replace")), op, 1)
+                    (slot, dec.str_literal(value.encode("latin-1", "replace")), op, 1)
                 )
                 types[slot] = 1
             else:
@@ -312,15 +284,20 @@ class Oracle(CmdHarness):
 _install_handlers()
 
 
+def asset_key(text):
+    """A `FILE=` name as the asset index keys it: ASCII case-folded, other bytes kept."""
+    return "".join(c.lower() if c.isascii() else c for c in text)
+
+
 def _index_assets(root, prefix=""):
+    """`{key: path}` over the corpus PNGs, keyed by the file name and by the engine's byte
+    string for it (the CP932 encoding read as latin-1, the form `cstr` returns)."""
     index = {}
     for p in Path(root).rglob("*.png"):
-        rel = p.relative_to(root).as_posix().lower()
-        index[rel[:-4]] = p
-        index[rel] = p
-        if prefix:
-            index[prefix + rel[:-4]] = p
-            index[prefix + rel] = p
+        rel = p.relative_to(root).as_posix()
+        for form in (rel, rel[:-4], prefix + rel, prefix + rel[:-4]):
+            index[asset_key(form)] = p
+            index[asset_key(form.encode("cp932", "replace").decode("latin-1"))] = p
     return index
 
 

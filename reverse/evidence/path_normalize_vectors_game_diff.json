@@ -1,0 +1,9 @@
+{
+ "sdk_rows": 41140,
+ "game_rows": 41140,
+ "identical": true,
+ "twins": {
+  "function": "0x40d00c",
+  "special_table": "0x667860"
+ }
+}

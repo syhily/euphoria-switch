@@ -17,6 +17,12 @@ fn esc_str(out: &mut String, s: &str) {
     out.push('"');
 }
 
+/// A JSON string literal for raw engine bytes: `"` `\` and `\n` escaped, 0x20..=0x7e as
+/// is, every other byte as `\u00XX` (one escape per byte, so the literal is byte-exact).
+pub fn push_json_bytes(out: &mut String, b: &[u8]) {
+    esc_bytes(out, b)
+}
+
 fn esc_bytes(out: &mut String, b: &[u8]) {
     out.push('"');
     for &x in b {
