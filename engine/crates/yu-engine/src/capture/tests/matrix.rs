@@ -280,6 +280,7 @@ struct PanelChild {
     y: i64,
     z: i64,
     nested: bool,
+    alpha_aware: bool,
     visible: bool,
     size: (usize, usize),
     pixels: Option<[[u8; 4]; 4]>,
@@ -507,6 +508,7 @@ impl Model {
                         y,
                         z,
                         nested: false,
+                        alpha_aware: true,
                         visible: true,
                         size: (2, 2),
                         pixels: Some(pixels),
@@ -624,6 +626,7 @@ impl Model {
                     y,
                     z,
                     nested: true,
+                    alpha_aware: false,
                     visible,
                     size: (2, 2),
                     pixels: Some(pixels),
@@ -760,6 +763,7 @@ impl Model {
                     y,
                     z,
                     nested: false,
+                    alpha_aware: false,
                     visible,
                     size: (2, 2),
                     pixels: None,
@@ -851,7 +855,7 @@ impl Model {
                                     blend::Job::new(
                                         mode,
                                         alpha,
-                                        !child.nested,
+                                        child.alpha_aware,
                                         at,
                                         (x1 - x0) as usize,
                                     )
@@ -1807,9 +1811,6 @@ enum Failure {
 }
 
 fn compare(layer: usize, got: &[u8], expected: &[u8]) -> Result<(), Failure> {
-    if got != expected && std::env::var_os("MATRIX_DEBUG").is_some() {
-        eprintln!("ZZ layer {layer} got {got:?}\nZZ layer {layer} exp {expected:?}");
-    }
     if got != expected {
         let offset = got
             .iter()

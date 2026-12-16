@@ -156,7 +156,7 @@ impl Job {
     /// Blends the next pixel of the row.
     pub(super) fn blend(&mut self, dst: [u8; 4], src: [u8; 4]) -> [u8; 4] {
         let path = self.path();
-        let slot = (self.index - usize::from(self.head())) % 2;
+        let slot = self.index.saturating_sub(usize::from(self.head())) % 2;
         self.index += 1;
         if self.alpha <= 0 {
             return dst;

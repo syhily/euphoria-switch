@@ -62,25 +62,13 @@ Correctness sources follow [RENDER-2.0](RENDER-2.0.md): static control flow and 
 - **Decoder table and decode behavior**: `run_p3_decoder_table.py` runs the real decoder `0x41ff31` / `0x420415` over the real `ysc.ybn`: all 104 commands decode with no arguments and with all keywords; the port `YscmTable` matches names/flags/kinds in order across 925 keywords; and for the 70 commands used by Euphoria, all 195 corpus range-checked keywords pass 360 below/above boundary cases with the expected error codes. The out-of-range matrix for unused commands is intentionally skipped under the correctness-first decision.
 - **Remaining commands**: `run_p2_remaining_commands.py` covers the 21 commands that had no other dynamic evidence, including `PRODUCT` on the game build.
 - **Unsized layer sets**: `run_unsized_set.py` (both builds identical, 10/10) proved that a set created without `SX/SY` owns no canvas and is never composed — its children included — with `CGINFO[SX/SY]` 0, COPY2 from it a no-op, and a child command under a missing set rejected. The port used to treat such a set as a visible viewport-sized group; it now gives it a 0×0 canvas (window root sets and implicitly created parent sets excepted).
-- **§7.1 `CG` creation/update**: `run_p3_cg.py` (both builds identical, 6/6) executes the real handler for FILE/RID/Z creation rules, missing-Z error `0x18790`, no-FILE/no-RID no-op regardless of `A`, `FILE=''` 1×1 `(128,128,128,0)`, FILE rebind preserving pending E/A and flags, RID sharing one image object and buffer (`refcount=2`), the five `A=` operators with `/=0` leaving the property unchanged, int/float record type words, and `T/TID/TA` mask properties. The port now requires `Z` on creation (the missing-Z diagnostic replaces the old implicit layer creation).
+- **§7.1 `CG` creation/update**: `run_p3_cg.py` (both builds identical, 6/6) executes the real handler for FILE/RID/Z creation rules, missing-Z error `0x18790`, no-FILE/no-RID no-op regardless of `A`, `FILE=''` 1×1 `(128,128,128,0)`, FILE rebind preserving pending E/A and flags, RID sharing one image object and buffer (`refcount=2`), the five `A=` operators with `/=0` leaving the property unchanged, int/float record type words, and `T/TID/TA` mask properties. The port now requires `Z` on creation (the missing-Z diagnostic replaces the old implicit layer creation). `run_empty_canvas_flag.py` (both builds) proves that a `FILE=''` canvas keeps `flag7e` clear and composites with job `0x65`; the port keeps the flag clear and its renderers preserve kernel-written alpha (`empty_canvas_flag_vectors.json`).
 - **§7.4 image-op dispatcher**: `run_p3_dispatcher.py` (both builds identical, 27/27) executes the dispatcher for every supported op through `0x429f19`/`0x4299a1` and records allocation/free, buffer replacement, in-place behavior, dispatch op/flag/mode, and resulting pixels. It establishes the allocation formula `4*w*h + 4*w + 4` (`(4*h + 4) * w + 4`; the non-square cases 4×2 → 52 and 2×4 → 44 tell w from h apart), MONO and the three RECTPAINT variants (dispatcher op `0x16` with mode 1/2/3) as in-place without allocation, and COPY/COPY2 (`flag=1`, source `A`, target `B`, including 2×2 region copy). The port's dispatcher replay test consumes the vectors and checks the allocation formula and direct-path/copy pixels.
 - **§15.3 evaluator tags**: `run_p3_eval_tags.py` (both builds identical, 4/4; 63 vectors) exercises all 31 tag handlers in `eval_tags.json`, covering nested parentheses, multi-dimensional indexes, out-of-bounds `0x1a202`, undeclared variables `0x1a5ea`, unknown tag `0xdbbbe`, int64 wrapping/division/remainder boundaries, x87 float-to-int boundaries, casts 105/115, string escapes, and the 4 KiB temporary-string boundary (4095 bytes fit; 4096 writes a NUL into the adjacent slot). `eval_tags_game.json` was corrected to the game startup table at `0x45cfb0`; the port's int-flavor float literal now uses x87 truncation (`2^63 → INT64_MIN`).
 
 Acceptance: only naturally static sections remain `[S]` (§1, §2, §3, §3.1 table, §8.2.4, §14, §12 manual); everything behavioral is `[U]`.
 
 ## Phase Ⅳ · Real-script full-run command differencing — In progress (core remaining work)
-### Open item from the phase-Ⅳ oracle
-
-- **`FILE=''` canvases are opaque in the engine** (`run_empty_canvas_flag.py`, both builds): the
-  engine leaves the transparency flag clear, so the compositor draws the canvas with job `0x65` —
-  colour by the layer alpha only, alpha channel included — and the `(128,128,128,0)` pixel lands as
-  opaque grey. The port marks `FILE=''` canvases alpha-aware and forces offscreen canvases to
-  alpha 255. The aligned port (flag clear in `GfxState`, soft and wgpu canvases keep the
-  kernel-written alpha, matrix Model `Canvas` / `ScreenTile` not alpha-aware) is on
-  `re/file-empty-alpha`; nine matrix cases still differ in a group copy's alpha channel
-  (`composite_layer_alpha`: port `(23,54,81,255)` vs Model `(23,54,81,0)` at the nested image's
-  second row), which points at the frozen-group composite path rather than the offscreen forcing.
-
 
 Goal: give the whole game an automatic oracle instead of relying only on manually approved keyframes.
 
