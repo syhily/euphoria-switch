@@ -8,7 +8,8 @@ const CSS: &str = bundle!(
     "css/edition.css",
     "css/workbench.css",
     "css/delivery.css",
-    "css/guidance.css"
+    "css/guidance.css",
+    "css/theme.css"
 );
 const JS: &str = bundle!(
     "js/record.js",

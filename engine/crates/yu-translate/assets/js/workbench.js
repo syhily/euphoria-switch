@@ -1,4 +1,4 @@
-const defaults = { numbering: 'global', size: 18, leading: 1.9, spacing: 10, width: 1360, face: '系统黑体', highlight: '柔和', auto: false, showJp: true, showHuman: false, columns: 34, lines: 4, gameFont: 'MiSans', gameSize: 20, gameWidth: 704, gameHeight: 100, gameLeading: 24, address: '', revealName: '遮蔽' };
+const defaults = { numbering: 'global', size: 18, leading: 1.9, spacing: 10, width: 1360, face: '系统黑体', highlight: '柔和', theme: '浅色', auto: false, showJp: true, showHuman: false, columns: 34, lines: 4, gameFont: 'MiSans', gameSize: 20, gameWidth: 704, gameHeight: 100, gameLeading: 24, address: '', revealName: '遮蔽' };
 let prefs = Object.assign({}, defaults);
 let syncTimer, syncChain = Promise.resolve(), syncReady = false;
 let historyIndex = -1;
@@ -112,6 +112,23 @@ function applyTypography() {
   root.dataset.highlight = prefs.highlight;
 }
 
+function applyTheme() {
+  const dark = prefs.theme === '深色' || prefs.theme === '跟随系统' && window.matchMedia('(prefers-color-scheme: dark)').matches;
+  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  const toggle = $('theme-toggle');
+  if (toggle) {
+    toggle.setAttribute('aria-pressed', String(dark));
+    toggle.title = dark ? '切换浅色模式' : '切换黑夜模式';
+  }
+}
+
+function setTheme(theme) {
+  prefs.theme = theme;
+  applyTheme();
+  const select = $('pref-theme');
+  if (select) select.value = prefs.theme;
+}
+
 function setZen(on) {
   document.body.classList.toggle('zen', on);
   $('zen').setAttribute('aria-pressed', String(on));
@@ -120,9 +137,11 @@ function setZen(on) {
 
 function bindWorkspace() {
   prefs = Object.assign({}, defaults, review.preferences, state.preferences);
+  if (!['浅色', '深色', '跟随系统'].includes(prefs.theme)) prefs.theme = defaults.theme;
   const addresses = dynamicAddresses();
   if (!addresses.includes(prefs.address)) prefs.address = addresses[0] || '';
   state.preferences = prefs;
+  applyTheme();
   applyTypography();
   $('numbering').onchange = event => {
     prefs.numbering = event.target.value;
@@ -135,9 +154,16 @@ function bindWorkspace() {
     $('type-controls').append(setting(...spec, applyTypography));
   }
   $('type-controls').append(widthSetting());
-  for (const spec of [['正文', 'face', ['系统黑体', '宋体']], ['差异', 'highlight', ['完整','柔和','关闭']]]) {
-    $('type-controls').append(setting(...spec, applyTypography));
+  for (const spec of [['正文', 'face', ['系统黑体', '宋体'], applyTypography], ['差异', 'highlight', ['完整','柔和','关闭'], applyTypography], ['主题', 'theme', ['浅色','深色','跟随系统'], applyTheme]]) {
+    $('type-controls').append(setting(...spec));
   }
+  $('theme-toggle').onclick = () => {
+    setTheme(document.documentElement.dataset.theme === 'dark' ? '浅色' : '深色');
+    saveState();
+  };
+  window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
+    if (prefs.theme === '跟随系统') applyTheme();
+  });
   if (addresses.length) $('type-controls').append(setting('动态称呼','address',addresses,refreshEntries));
   $('auto-next').checked = prefs.auto;
   $('auto-next').onchange = e => { prefs.auto = e.target.checked; saveState(); };

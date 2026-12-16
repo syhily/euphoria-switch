@@ -28,21 +28,21 @@ code, kbd, button, input, select, textarea { font: inherit; color: inherit; }
 .sr, .skip-link:not(:focus) { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 button, summary, select, label:has(input[type="checkbox"]) { cursor: pointer; }
-button, select, input:not([type="checkbox"]):not([type="radio"]), textarea { min-width: 0; min-height: 2.1rem; border: 1px solid #c6c4bb; border-radius: .4rem; padding: .3rem .65rem; background: var(--paper); }
+button, select, input:not([type="checkbox"]):not([type="radio"]), textarea { min-width: 0; min-height: 2.1rem; border: 1px solid var(--control-border); border-radius: .4rem; padding: .3rem .65rem; background: var(--paper); }
 button { display: inline-flex; align-items: center; justify-content: center; gap: .4rem; white-space: nowrap; }
 button:disabled { cursor: default; opacity: .42; }
 button:enabled:hover, summary:hover { background-color: var(--hover); color: var(--ink); }
 button:enabled:active { background-color: var(--line); }
 button[aria-pressed="true"], button[aria-expanded="true"]:not(#toggle-nav) { color: var(--accent); background: var(--selected); }
-button.primary { background: var(--accent); color: white; border-color: transparent; }
-button.primary:enabled:hover { background: #793422; color: white; }
-button.primary:enabled:active { background: #602919; }
+button.primary { background: var(--accent); color: var(--on-accent); border-color: transparent; }
+button.primary:enabled:hover { background: var(--accent-strong); color: var(--on-accent); }
+button.primary:enabled:active { background: var(--accent-active); color: var(--on-accent); }
 select { padding-inline: .4rem; }
 input:is([type="checkbox"], [type="radio"]) { margin: 0; width: .92rem; height: .92rem; vertical-align: -.12rem; }
 textarea { display: block; resize: vertical; margin-block: .5rem; width: 100%; font-size: 1rem; }
 svg { width: 1.1rem; height: 1.1rem; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .mirror { transform: scaleX(-1); }
-kbd { font-size: .72rem; opacity: .85; border: 1px solid #ffffff75; padding-inline: .25rem; border-radius: .2rem; }
+kbd { font-size: .72rem; opacity: .85; border: 1px solid var(--kbd-border); padding-inline: .25rem; border-radius: .2rem; }
 a, #error, .warning { color: var(--accent); }
 summary { padding: .35rem .2rem; color: var(--muted); }
 details[open] > summary { color: var(--accent); }

@@ -2,9 +2,9 @@
 #manuscript-head { position: sticky; top: var(--header); z-index: 2; background: var(--paper); container-name: manuscript; container-type: scroll-state; }
 #manuscript-head .column-headings { position: static; padding-block: .4rem; margin: 0; padding-inline-start: var(--rail-width); }
 @container manuscript scroll-state(stuck: top) {
-  .column-headings { box-shadow: 0 3px 5px -4px #24374d45; }
+  .column-headings { box-shadow: 0 3px 5px -4px var(--shadow-line); }
 }
-.scene-strip { display: flex; align-items: start; background: var(--panel); border-inline-start: 2px solid #8da2b6; padding: .25rem .7rem; gap: .6rem; }
+.scene-strip { display: flex; align-items: start; background: var(--panel); border-inline-start: 2px solid var(--guide-line); padding: .25rem .7rem; gap: .6rem; }
 #scene-brief { flex: 1; min-inline-size: 0; font-size: .87rem; line-height: 1.65; overflow-wrap: anywhere; }
 #scene-brief > strong { display: inline-block; padding-block: .35rem; color: var(--accent); }
 #scene-brief .brief-title { color: var(--ink); margin-inline-start: .75rem; }
@@ -20,7 +20,7 @@
 .entry > .pair { grid-column: 2; }
 .line-gutter { user-select: none; text-align: end; padding: calc(var(--spacing) / 2 + (var(--size) * var(--leading) - 1.1rem) / 2) .5rem .15rem 0; font-size: .77rem; line-height: 1.43; color: var(--muted); font-variant-numeric: tabular-nums; }
 .line-number { display: block; white-space: nowrap; }
-.line-number.focus-line { color: var(--accent); font-weight: 600; text-decoration: underline; text-decoration-color: #8da2b6; text-underline-offset: .2em; }
+.line-number.focus-line { color: var(--accent); font-weight: 600; text-decoration: underline; text-decoration-color: var(--guide-line); text-underline-offset: .2em; }
 .entry.current .active-line { color: var(--accent); background: var(--selected); border-radius: .2rem; }
 @container (max-width: 40rem) {
   .scene-strip { padding-inline: .35rem; gap: .3rem; }
@@ -42,7 +42,7 @@
 .voice-guide { min-inline-size: 0; overflow-wrap: anywhere; }
 .voice-guide summary { padding-block: .35rem; color: var(--accent); }
 .voice-guide details[open] { margin-block: .4rem; }
-.voice-note { margin-block: .5rem; padding-inline-start: .65rem; border-inline-start: 2px solid #8da2b6; }
+.voice-note { margin-block: .5rem; padding-inline-start: .65rem; border-inline-start: 2px solid var(--guide-line); }
 .voice-note p { margin-block: .25rem; }
 .voice-note strong { color: var(--accent); margin-inline-end: .5rem; }
 .voice-guide .guide-examples { padding-inline-start: 1.25rem; }
@@ -50,5 +50,5 @@
 .pass-guides { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,17rem),1fr)); gap: .8rem; align-items: start; margin-block: .8rem; font-size: .86rem; }
 .pass-guides details { background: var(--paper); padding: .25rem .75rem; }
 .pass-guides .doc-excerpt { line-height: 1.7; }
-.constraint-card[data-guide] { border-inline-start: 2px solid #8da2b6; background: var(--panel); }
+.constraint-card[data-guide] { border-inline-start: 2px solid var(--guide-line); background: var(--panel); }
 .constraint-card[data-guide] .constraint-status { color: var(--accent); }
