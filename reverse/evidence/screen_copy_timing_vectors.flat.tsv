@@ -1,7 +1,7 @@
 hide_fg.c1	[128,0,128,255]
 hide_fg.copy	[0,0,255,255]
 hide_fg.root_after_cgact	[0,0,255,255]
-hide_fg.steps	["classify","lookup","flush","flush","dirty","compose(in_dl=1)","classify","lookup","dirty","copy2","dirty"]
+hide_fg.steps	["classify","lookup","flush","dirty","compose(in_dl=1)","classify","lookup","dirty","copy2","dirty"]
 hide_fg.key_steps	["classify","lookup","flush","compose(in_dl=1)","classify","lookup","copy2"]
 hide_fg.root_flag7e_frame_end	1
 hide_fg.root_flag7e_cgact	0
@@ -26,7 +26,7 @@ hide_fg.copy2_all	true
 repaint_fg.c1	[128,0,128,255]
 repaint_fg.copy	[0,128,128,255]
 repaint_fg.root_after_cgact	[0,128,128,255]
-repaint_fg.steps	["classify","lookup","flush","flush","compose(in_dl=1)","classify","lookup","dirty","copy2","dirty"]
+repaint_fg.steps	["classify","lookup","flush","compose(in_dl=1)","classify","lookup","dirty","copy2","dirty"]
 repaint_fg.key_steps	["classify","lookup","flush","compose(in_dl=1)","classify","lookup","copy2"]
 repaint_fg.root_flag7e_frame_end	1
 repaint_fg.root_flag7e_cgact	0

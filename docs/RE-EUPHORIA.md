@@ -425,7 +425,7 @@ Corpus: IF = IFEND = 6 883, ELSE(IFBLEND) = 2 678, LOOP = LOOPEND = 586, RETURN 
 
 ## 7. Graphics commands
 
-### 7.1 `CG` (create / update) [S]
+### 7.1 `CG` (create / update) [S, U]
 
 Handler `0x42041c` / `0x420900`. The authoritative keyword indices from YSCD v474 are:
 `0:ID, 1:E, 2:A, 3:X, 4:Y, 5:Z, 6:SX, 7:SY, 8:TSX, 9:TSY, 10:MIPMAP, 11:TEX, 12:DXBUF,
@@ -433,30 +433,43 @@ Handler `0x42041c` / `0x420900`. The authoritative keyword indices from YSCD v47
 35:TA, 36:MODE, 37:CASH, 38:LINT`.
 The argument record's third byte is the value type and its fourth byte is the operator consumed by
 `0x4217e0`. Executing the real handler with live A=200 and RHS 30 gives pending A=30 (op 0, assign),
-230 (op 1, add), 170 (op 2, subtract), 256 (op 3, multiply, clamped) and 6 (op 4, divide). Thus a
-decoded-integer `A=value` is type word `0x0000` and `A+=n` is `0x0100`.
+230 (op 1, add), 170 (op 2, subtract), 256 (op 3, multiply, clamped) and 6 (op 4, divide); `A/=0`
+leaves pending A at 200. Thus a decoded-integer `A=value` is record type byte 0 and type word `0x0000`,
+`A+=n` is type word `0x0100`, and a float record has record type byte 2 and type word 2. Both builds
+were driven through the real handler by `run_p3_cg.py` (`reverse/evidence/p3_cg_vectors.json`,
+6/6 identical with zero differing leaves).
 
 - Layer lookup is by path (`0x422b61`, hash + `strcmp`); numeric IDs (`IDNO`) use the same slot with a flag.
-- **Creation requires `FILE` or `RID` *and* `Z`** (`Z` missing → error 0x18790). With neither FILE nor
-  RID on a missing layer the handler returns 0 **without creating anything, regardless of `A`**
-  (dynamically checked at wrapper level: `CG[ID=missing]` with A=0, A=0+Z=1 and Z=1 all return 0,
-  perform one ID lookup and make no loader call; `ea_sequence_vectors.json`)
-  (`0x4215c6`–`0x421601`; strict-config flag `0x665a41` turns this into an error). The "A creates a
-  1×1 blank layer" rule is **not** present in 0.474 — it is a later-engine behaviour. The 0.474 idiom
-  for an empty layer is **`CG[ID=x E=1 Z=1 FILE='']`** (empty file name → 1×1 transparent-grey
-  pixel `(128,128,128,0)`, `0x42306c`; static loader analysis, the creation path was not dynamically driven), used by
-  Euphoria's gaiji chain (`es_font.yst` L493).
+- **Creation requires `FILE` or `RID` *and* `Z`** (`Z` missing → error 0x18790, return −1; dynamic
+  `p3_cg_vectors.json` `creation.file_missing_z`). With neither FILE nor RID on a missing layer the
+  handler returns 0 **without creating anything, regardless of `A`** (dynamically checked at wrapper
+  level: `CG[ID=missing]` with A=0, A=0+Z=1 and Z=1 all return 0, perform one ID lookup and make no
+  loader call; `ea_sequence_vectors.json`; rechecked in `p3_cg_vectors.json`
+  `creation.no_file_no_rid_*`) (`0x4215c6`–`0x421601`; strict-config flag `0x665a41` turns this into an
+  error). The "A creates a 1×1 blank layer" rule is **not** present in 0.474 — it is a later-engine
+  behaviour. The 0.474 idiom for an empty layer is **`CG[ID=x E=1 Z=1 FILE='']`** (empty file name →
+  1×1 transparent-grey pixel `(128,128,128,0)`, `0x42306c`, now dynamically confirmed in
+  `p3_cg_vectors.json` `creation.empty_file` with no loader call), used by Euphoria's gaiji chain
+  (`es_font.yst` L493).
 - `FILE=name` on an existing layer reloads synchronously: engine-native decoders (BMP `0x425bc0`,
   PNG `0x4252a4`, JPG `0x4241d8`, …), buffer obtained through `0x426a28` (malloc or **realloc** of the
   old buffer, dimensions ≤ 8192), then `0x426af0` **normalises every alpha-0 pixel to `0x00808080`
   (B=G=R=128, A=0)** and `0x426b58` timestamps the load. No lazy references survive the command.
+  Rebinding an existing layer preserves pending E/A fields and their dirty flags
+  (`p3_cg_vectors.json` `file_rebind.pending_preserved=true`, pixels replaced, `flag7e` cleared).
 - `MID=file` loads a mask image of identical size and copies its **byte 0 (Blue)** into the layer alpha
   (`dst[3+i*4] = src[i*4]`), sets the transparency flag. Verified with a mask whose B/G/R differ
   (`p0_transition_mask_vectors.json`); the port's `FrozenSurface::masked`, software `mask_alpha` and
   WGSL `composite.wgsl` mode 3 all read the Blue channel.
+- `T`, `TID`, and `TA` record mask transition properties on the layer: `T=128`, `TID="M"`, `TA=64`
+  yields `t=128`, `ta=64`, `mask="M"`, `flag7e=1` in `p3_cg_vectors.json` `mask_properties` (port
+  `apply_cg_parts` replays the same values).
 - `RID=other` (`0x421656`) makes the new layer **share the other layer's image object**
   (`layer->img = other->img; img->refcount++`, `0x45c7b0`). This is the only true alias in the engine:
-  two layers, one buffer, one x/y. `CG` with both FILE and RID creates a fresh object instead.
+  two layers, one buffer, one x/y. `CG` with both FILE and RID creates a fresh object instead. The
+  dynamic vector confirms identical pixels, `same_image_object=true`, `same_buffer=true`, and
+  `refcount=2` on both layers (`p3_cg_vectors.json` `rid`). The port currently rejects this resource
+  path with `gfx.image.rid.unsupported` (a documented out-of-scope item in `GOAL-2.0.md`).
 - `SX/SY` are only meaningful for layer sets (`ID` ending in `/`): new canvas of that size, filled
   `0xFF000000`, old pixels copied top-left, old buffer freed. For numeric IDs they resize the canvas
   (realloc + `memset 0`).
@@ -805,19 +818,34 @@ step by entry address:
   (`screen_copy_reads_the_command_time_composition_after_the_flush` replays the `hide_fg` case: FG
   is flushed before the snapshot and the snapshot's draw order excludes it).
 
-### 7.4 Image-op dispatcher `FUN_00429f19` [S]
+### 7.4 Image-op dispatcher `FUN_00429f19` [S, U]
 
-`op` in `AL`; flag28 = "has source layer" (`ID3`/`ID4` path).
+`op` in `AL`; `flag` in the dispatcher argument block is "has second layer" (`ID2`/`ID3`/`ID4`
+paths). `run_p3_dispatcher.py` executes the real dispatcher (`0x429f19` SDK, `0x4299a1` game) through
+the command pipeline for all 24 supported cases on both builds (24/24 identical, zero differing
+leaves; `reverse/evidence/p3_dispatcher_vectors.json`). Recorded dispatch ops: 1 AKARUSA, 2–5
+BLUR..BLUR4, 6 COPY, 7 COPY2, 8 DIFFUSION, 9 HORIZONTAL, 10 MEIDO, 0x11 MONO, 0x12 MOSAIC, 0x13–0x15
+RASTER..RASTER3, 0x16 RECTPAINT family, 0x19 REVERSE, 0x1B SAIDO, 0x23 VERTICAL, 0x24 SEPIA,
+0x25 WHIRLPOOL.
 
-- flag28 = 0 (self): `malloc(w*h*4 + 8 + h*(w*4))` **new buffer** → kernel(dst=new, src=old `img->0x90`,
-  region, w, h, SET) → `free(old)`, publish, update w/h, dirty. Ops: 1 AKARUSA, 2–5 BLUR..BLUR4,
-  8 DIFFUSION, 9 HORIZONTAL, 10 MEIDO, 0x12 MOSAIC, 0x13–0x15 RASTER.., 0x19 REVERSE, 0x1b SAIDO,
-  0x24 SEPIA, 0x23 VERTICAL, 0x25 TEXCOPY/WHIRLPOOL, **6 COPY / 7 COPY2** (kernel `0x42bc48` = row
-  `memcpy`), 1–5.
-- flag28 ≠ 0 (ID3/ID4 as source): same shape with the source rectangle; RECTPAINT (0x16/0x17/0x18) is
-  the exception: it runs **in place** on the target buffer and never allocates.
-- Every op publishes a new buffer and frees the old one; **no image op stores a reference to a file or
-  texture**. Pixels are materialised at command time (closes micro-test 7).
+- **Allocation formula and buffer lifecycle**: the self path allocates a new buffer of
+  `4*w*h + 4*w + 4` bytes (4×4 → 84 bytes, 2×2 region → 28 bytes), runs the kernel, frees the old
+  buffer, and publishes the new one (`old_buffer_freed=true`, `buffer_replaced=true`,
+  `published_new_buffer=true`). The earlier static formula `w*h*4 + 8 + h*(w*4)` is superseded by
+  the measured allocation sizes. `WHIRLPOOL` additionally allocates two 16-byte scratch buffers
+  (`allocation_sizes=[84,16,16,32]` for a 4×4 layer).
+- **In-place ops**: in the self path, MONO (`0x11`) and `RECTPAINT`/`RECTPAINT2`/`RECTPAINT3`
+  (dispatcher op `0x16` with `mode=1/2/3`) mutate the target buffer with no allocation
+  (`allocation_sizes=[]`, `old_buffer_freed=false`, `buffer_replaced=false`,
+  `published_new_buffer=false`). RECTPAINT2 changes only alpha to the low byte of `SET`
+  (`SET=0x80123456` → alpha `0x56` = 86); RECTPAINT writes opaque `SET` RGB; RECTPAINT3 writes the
+  `SET` RGB and alpha (`0x80` = 128).
+- **COPY / COPY2**: dispatched with `flag=1`, source `ID=A`, target `ID2=B`. `COPY` copies the source
+  pixels into the target with an 84-byte allocation for 4×4; `COPY2` produces the same result;
+  `COPY2` with a 2×2 region (`X=1 Y=1 X2=2 Y2=2`) publishes a 2×2 target (28-byte allocation) and
+  leaves the 4×4 source unchanged.
+- **Materialisation**: every executed op writes pixels at command time and the resulting buffer has
+  no reference to a file or texture (the layer keeps its mask/file-name metadata separately).
 
 ### 7.5 MERGE / MERGE2 kernels [S, U]
 
@@ -2336,7 +2364,7 @@ All graphics conclusions now have a verified game-build counterpart:
 | 14 | `FPS[SKIP]` / frame skip | `[0x5b3600]` makes `0x412644` skip compose, present and the dirty-tree clear for one frame while the VM and the E/A flush still run (`render_frame_timing_vectors.json` `frame_skip_0x5b3600`: live alpha updated, dirty preserved, flag cleared); 2 corpus sites use `SET+SKIP` (yst00009 pc90). Game build: identical (`render_frame_timing_vectors_game.json`). | `Vm::take_skip` consumes the flag per tick. The engine reuses the previous output without committing baked state or replacing `last_frame`; Switch presents only rendered frames. `frame_skip_tests` verifies the next frame composes the preserved dirty content. | **Fixed**. |
 | 15 | GPU transition shader channel read | Per-channel mask read for opaque layers with softness 1..255 (job `0x66`); blue-only otherwise. Game build: the masked-job channel read is identical (`p0_transition_mask_vectors_game.json`). | Normal masked jobs use two fixed-blend passes: destination multiplication by per-channel inverse coverage, then source contribution; alpha writes stay disabled. Other jobs retain PSC. | **Supported for Normal with the §8.2.4 ±1 residual**; exact masked arithmetic and other jobs remain open. |
 
-### 15.3 Expression evaluator and remaining kernels
+### 15.3 Expression evaluator and remaining kernels [S, U]
 
 - Evaluator: six typed entry points (`0x41d890/0x41d8c0/0x41d744/0x41d85c/0x41d914/0x41d940`) call the
   tag machine `0x41d780` (`(tag u8, len u16, data)` items → `0x798e60[tag]`). `/` (`0x41f44c`) and `%`
@@ -2346,6 +2374,18 @@ All graphics conclusions now have a verified game-build counterpart:
   (negative or ≥ dim, on reads and writes) is **fatal error 0x1a202**. Variable slot cap = 1000 user
   variables; undeclared slot → fatal 0x1a5ea. Strings use lazily allocated 4 KB temporary slots
   (`0x7971c0[]`), copied once into the destination at the end of evaluation (`0x41d780` tail).
+- **Dynamic tag coverage [U]**: `run_p3_eval_tags.py` executes the real tag machine on both builds
+  for all 31 tags registered in `eval_tags.json` (63 vectors; `reverse/evidence/p3_eval_tags_vectors.json`,
+  4/4 identical across builds). It confirms tag 0 unknown → `0xdbbbe` (900030), array bounds → `0x1a202`,
+  undeclared variable → `0x1a5ea`, nested parentheses, multidimensional reads, `]`/`)` index checks,
+  variable reference/index tags, string literal escapes, int64 wrap/divide/remainder boundaries, x87
+  float-to-int boundaries (`2^63`, ±Inf, NaN → `INT64_MIN`), casts 105 (to int) and 115 (to string:
+  `1.5` → `"1.500000"`, `π` → `"3.141590"`, negative integers), and the temporary-string boundary:
+  two 4096-byte temporary slots are allocated; 4095-byte concatenation fits with the next slot's first
+  byte unchanged, while 4096 bytes write the terminating NUL into the adjacent slot's first byte
+  (`next_slot_first_byte=0`, `overflowed_slot=true`) rather than returning a clean error. The port's
+  evaluator (`yu-rt::expr`) replays all 63 vectors and keeps an explicit safe-output policy for
+  oversized strings. `eval_tags_game.json` was corrected to the game startup table `0x45cfb0`.
 
 ### 15.3a AOT numeric and nesting boundary vectors [S, U]
 

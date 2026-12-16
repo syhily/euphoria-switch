@@ -1330,6 +1330,7 @@ fn event(table: &ParamTable, frame: u64, step: Step) -> VmEvent {
                 "CG",
                 vec![
                     arg(table, "CG", "ID", font()),
+                    arg(table, "CG", "Z", Value::Int(0)),
                     arg(table, "CG", "FILE", Value::Str(key.to_vec())),
                     arg(table, "CG", "E", Value::Int(0)),
                 ],
@@ -1380,6 +1381,7 @@ fn event(table: &ParamTable, frame: u64, step: Step) -> VmEvent {
                 "CG",
                 vec![
                     cg("ID", Value::Str(name.to_vec())),
+                    cg("Z", Value::Int(0)),
                     cg("FILE", Value::Str(b"glyph".to_vec())),
                     cg("X", Value::Int(x)),
                     cg("Y", Value::Int(y)),
@@ -1505,6 +1507,7 @@ fn event(table: &ParamTable, frame: u64, step: Step) -> VmEvent {
                 "CG",
                 vec![
                     cg("ID", id(2)),
+                    cg("Z", Value::Int(0)),
                     cg("FILE", Value::Str(b"mask".to_vec())),
                     cg("E", Value::Int(0)),
                 ],
@@ -1594,6 +1597,7 @@ fn event(table: &ParamTable, frame: u64, step: Step) -> VmEvent {
                 "CG",
                 vec![
                     arg(table, "CG", "ID", id(i)),
+                    arg(table, "CG", "Z", Value::Int(0)),
                     arg(table, "CG", "FILE", id(i)),
                 ],
             )
@@ -1604,6 +1608,7 @@ fn event(table: &ParamTable, frame: u64, step: Step) -> VmEvent {
                 "CG",
                 vec![
                     arg(table, "CG", "ID", id(i)),
+                    arg(table, "CG", "Z", Value::Int(0)),
                     arg(table, "CG", "FILE", Value::Str(Vec::new())),
                     arg(table, "CG", "SX", Value::Int(w as i64)),
                     arg(table, "CG", "SY", Value::Int(h as i64)),

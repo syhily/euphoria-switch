@@ -63,6 +63,7 @@ fn script(table: &YscmTable, id: u32, var: VarRef, target: VarRef) -> ScriptFile
         "CG",
         &[
             ("ID", literal("page")),
+            ("Z", int(0)),
             ("FILE", literal("")),
             ("SX", int(4)),
             ("SY", int(1)),

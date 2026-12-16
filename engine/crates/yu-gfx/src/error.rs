@@ -30,6 +30,8 @@ pub mod code {
 
     pub const IMAGE_RID_UNSUPPORTED: &str = "gfx.image.rid.unsupported";
 
+    pub const IMAGE_Z_MISSING: &str = "gfx.image.z_missing";
+
     pub const PERF: &str = "gfx.perf";
 
     pub const AFFINE_UNVERIFIED: &str = "gfx.affine.unverified";

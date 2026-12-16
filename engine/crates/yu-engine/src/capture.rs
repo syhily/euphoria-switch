@@ -797,6 +797,7 @@ mod tests {
                 "CG",
                 vec![
                     cg("ID", Value::Str(b"page".to_vec())),
+                    cg("Z", Value::Int(0)),
                     cg("FILE", Value::Str(Vec::new())),
                     cg("SX", Value::Int(3)),
                     cg("SY", Value::Int(2)),
@@ -893,6 +894,7 @@ mod tests {
             "CG",
             vec![
                 arg(table, "CG", "ID", Value::Str(id.to_vec())),
+                arg(table, "CG", "Z", Value::Int(0)),
                 arg(table, "CG", "FILE", Value::Str(Vec::new())),
                 arg(table, "CG", "SX", Value::Int(3)),
                 arg(table, "CG", "SY", Value::Int(2)),
@@ -1165,18 +1167,27 @@ mod tests {
                 call(
                     1,
                     "CG",
-                    vec![cg("ID", id(b"late")), cg("FILE", id(b"late.png"))],
+                    vec![
+                        cg("ID", id(b"late")),
+                        cg("Z", Value::Int(0)),
+                        cg("FILE", id(b"late.png")),
+                    ],
                 ),
                 call(
                     1,
                     "CG",
-                    vec![cg("ID", id(b"never")), cg("FILE", id(b"never.png"))],
+                    vec![
+                        cg("ID", id(b"never")),
+                        cg("Z", Value::Int(0)),
+                        cg("FILE", id(b"never.png")),
+                    ],
                 ),
                 call(
                     1,
                     "CG",
                     vec![
                         cg("ID", id(b"scaled")),
+                        cg("Z", Value::Int(0)),
                         cg("FILE", Value::Str(Vec::new())),
                         cg("SX", Value::Int(1)),
                         cg("SY", Value::Int(1)),
@@ -1187,6 +1198,7 @@ mod tests {
                     "CG",
                     vec![
                         cg("ID", id(b"blocked")),
+                        cg("Z", Value::Int(0)),
                         cg("FILE", Value::Str(Vec::new())),
                         cg("SX", Value::Int(1)),
                         cg("SY", Value::Int(1)),
@@ -1344,6 +1356,7 @@ mod tests {
                 "CG",
                 vec![
                     arg(&table, "CG", "ID", Value::Str(b"page".to_vec())),
+                    arg(&table, "CG", "Z", Value::Int(0)),
                     arg(&table, "CG", "FILE", Value::Str(Vec::new())),
                     arg(&table, "CG", "SX", Value::Int(2)),
                     arg(&table, "CG", "SY", Value::Int(2)),
@@ -1573,6 +1586,7 @@ mod tests {
                 "CG",
                 vec![
                     arg(&table, "CG", "ID", Value::Str(b"canvas".to_vec())),
+                    arg(&table, "CG", "Z", Value::Int(0)),
                     arg(&table, "CG", "FILE", Value::Str(Vec::new())),
                     arg(&table, "CG", "SX", Value::Int(3)),
                     arg(&table, "CG", "SY", Value::Int(2)),
@@ -1665,6 +1679,7 @@ mod tests {
                 "CG",
                 vec![
                     source("CG"),
+                    arg(&table, "CG", "Z", Value::Int(0)),
                     arg(&table, "CG", "FILE", Value::Str(Vec::new())),
                 ],
             )
@@ -2422,6 +2437,7 @@ mod tests {
                 "CG",
                 vec![
                     arg(&table, "CG", "ID", Value::Str(source.to_vec())),
+                    arg(&table, "CG", "Z", Value::Int(0)),
                     arg(&table, "CG", "FILE", Value::Str(b"patch".to_vec())),
                 ],
             )]);
@@ -2508,6 +2524,7 @@ mod tests {
                 "CG",
                 vec![
                     arg(&table, "CG", "ID", Value::Str(b"src".to_vec())),
+                    arg(&table, "CG", "Z", Value::Int(0)),
                     arg(&table, "CG", "FILE", Value::Str(file.to_vec())),
                     arg(&table, "CG", "MODE", Value::Int(mode)),
                     arg(&table, "CG", "A", Value::Int(alpha)),
@@ -2552,6 +2569,7 @@ mod tests {
                 "CG",
                 vec![
                     arg(&table, "CG", "ID", Value::Str(id.to_vec())),
+                    arg(&table, "CG", "Z", Value::Int(0)),
                     arg(&table, "CG", "FILE", Value::Str(file.to_vec())),
                     arg(&table, "CG", "E", Value::Int(visible)),
                 ],
@@ -2596,6 +2614,7 @@ mod tests {
                     "CG",
                     vec![
                         arg(&table, "CG", "ID", Value::Str(id.to_vec())),
+                        arg(&table, "CG", "Z", Value::Int(0)),
                         arg(&table, "CG", "FILE", Value::Str(Vec::new())),
                         arg(&table, "CG", "SX", Value::Int(3)),
                         arg(&table, "CG", "SY", Value::Int(2)),
@@ -2762,6 +2781,7 @@ mod tests {
                 "CG",
                 vec![
                     arg(&table, "CG", "ID", Value::Str(id.to_vec())),
+                    arg(&table, "CG", "Z", Value::Int(0)),
                     arg(&table, "CG", "FILE", Value::Str(file.to_vec())),
                     arg(&table, "CG", "E", Value::Int(0)),
                 ],
@@ -2782,6 +2802,7 @@ mod tests {
                     "CG",
                     vec![
                         arg(&table, "CG", "ID", Value::Str(b"src".to_vec())),
+                        arg(&table, "CG", "Z", Value::Int(0)),
                         arg(&table, "CG", "FILE", Value::Str(Vec::new())),
                         arg(&table, "CG", "SX", Value::Int(3)),
                         arg(&table, "CG", "SY", Value::Int(2)),
@@ -2977,6 +2998,7 @@ mod tests {
                 vec![
                     cg("ID", Value::Str(b"src".to_vec())),
                     cg("E", Value::Int(0)),
+                    cg("Z", Value::Int(0)),
                     cg("FILE", Value::Str(vec![])),
                     cg("SX", Value::Int(3)),
                     cg("SY", Value::Int(2)),
@@ -3125,6 +3147,7 @@ mod tests {
                 "CG",
                 vec![
                     cg("ID", Value::Str(b"src".to_vec())),
+                    cg("Z", Value::Int(0)),
                     cg("FILE", Value::Str(Vec::new())),
                     cg("SX", Value::Int(24)),
                     cg("SY", Value::Int(24)),
@@ -3398,6 +3421,7 @@ mod tests {
                 "CG",
                 vec![
                     arg(&table, "CG", "ID", Value::Str(b"OUT".to_vec())),
+                    arg(&table, "CG", "Z", Value::Int(0)),
                     arg(&table, "CG", "FILE", Value::Str(name)),
                 ],
             ),
@@ -3538,6 +3562,7 @@ mod tests {
                             "ID",
                             Value::Str(layer_name.as_bytes().to_vec()),
                         ),
+                        arg(&table, "CG", "Z", Value::Int(0)),
                         arg(&table, "CG", "FILE", Value::Str(asset)),
                     ],
                 ));
@@ -3637,6 +3662,7 @@ mod tests {
                 "CG",
                 vec![
                     arg(&table, "CG", "ID", Value::Str(b"OUT".to_vec())),
+                    arg(&table, "CG", "Z", Value::Int(0)),
                     arg(&table, "CG", "FILE", Value::Str(b"size4-input".to_vec())),
                 ],
             ),
@@ -3703,6 +3729,7 @@ mod tests {
                 "CG",
                 vec![
                     arg(&table, "CG", "ID", Value::Str(b"OUT".to_vec())),
+                    arg(&table, "CG", "Z", Value::Int(0)),
                     arg(&table, "CG", "FILE", Value::Str(b"saido-input".to_vec())),
                 ],
             ),
@@ -3820,6 +3847,7 @@ mod tests {
                 "CG",
                 vec![
                     arg(&table, "CG", "ID", Value::Str(id.to_vec())),
+                    arg(&table, "CG", "Z", Value::Int(0)),
                     arg(&table, "CG", "FILE", Value::Str(file.to_vec())),
                     arg(&table, "CG", "E", Value::Int(e)),
                 ],
@@ -3920,6 +3948,7 @@ mod tests {
             };
             let mut create = vec![
                 arg(&table, "CG", "ID", Value::Str(create_id.to_vec())),
+                arg(&table, "CG", "Z", Value::Int(0)),
                 arg(
                     &table,
                     "CG",
@@ -4049,6 +4078,7 @@ mod tests {
             "CG",
             vec![
                 arg(&table, "CG", "ID", Value::Str(b"OUT".to_vec())),
+                arg(&table, "CG", "Z", Value::Int(0)),
                 arg(
                     &table,
                     "CG",
@@ -4103,6 +4133,7 @@ mod tests {
                     "CG",
                     vec![
                         arg(&table, "CG", "ID", Value::Str(id.to_vec())),
+                        arg(&table, "CG", "Z", Value::Int(0)),
                         arg(&table, "CG", "FILE", Value::Str(Vec::new())),
                         arg(&table, "CG", "E", Value::Int(0)),
                     ],
@@ -4134,6 +4165,7 @@ mod tests {
                     "CG",
                     vec![
                         arg(&table, "CG", "ID", Value::Str(id.to_vec())),
+                        arg(&table, "CG", "Z", Value::Int(0)),
                         arg(&table, "CG", "FILE", Value::Str(file.to_vec())),
                     ],
                 )]);
@@ -4183,6 +4215,7 @@ mod tests {
             "CG",
             vec![
                 arg(&table, "CG", "ID", Value::Str(b"OUT".to_vec())),
+                arg(&table, "CG", "Z", Value::Int(0)),
                 arg(
                     &table,
                     "CG",
@@ -4330,6 +4363,7 @@ mod tests {
                 "CG",
                 vec![
                     arg(&table, "CG", "ID", Value::Str(b"SRC".to_vec())),
+                    arg(&table, "CG", "Z", Value::Int(0)),
                     arg(&table, "CG", "FILE", Value::Str(b"transition-a".to_vec())),
                     arg(&table, "CG", "E", Value::Int(1)),
                 ],
@@ -4413,6 +4447,7 @@ mod tests {
                 "CG",
                 vec![
                     cg("ID", Value::Str(b"hidden".to_vec())),
+                    cg("Z", Value::Int(0)),
                     cg("FILE", Value::Str(b"mask".to_vec())),
                     cg("A", Value::Int(0)),
                 ],
@@ -4422,6 +4457,7 @@ mod tests {
                 "CG",
                 vec![
                     cg("ID", Value::Str(b"src".to_vec())),
+                    cg("Z", Value::Int(0)),
                     cg("FILE", Value::Str(b"patch".to_vec())),
                     cg("TID", Value::Str(b"hidden".to_vec())),
                     cg("TA", Value::Int(64)),
@@ -4992,6 +5028,7 @@ mod tests {
                 "CG",
                 vec![
                     arg(&table, "CG", "ID", Value::Str(b"THUMB".to_vec())),
+                    arg(&table, "CG", "Z", Value::Int(0)),
                     arg(&table, "CG", "FILE", Value::Str(b"placeholder".to_vec())),
                 ],
             ),

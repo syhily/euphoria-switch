@@ -1,0 +1,22 @@
+{
+ "handler_count": {
+  "identical": true
+ },
+ "handler_tags": {
+  "identical": true
+ },
+ "tags_exercised": {
+  "identical": true
+ },
+ "vectors": {
+  "identical": true
+ },
+ "identical_cases": 4,
+ "compared_cases": 4,
+ "differing_leaves": 0,
+ "leaves": [],
+ "twins": {
+  "int_eval": "0x41dd74",
+  "float_eval": "0x41de24"
+ }
+}

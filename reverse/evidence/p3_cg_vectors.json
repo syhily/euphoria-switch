@@ -1,0 +1,455 @@
+{
+  "creation": {
+    "file_creates_layer": {
+      "ret": 0,
+      "errors": [],
+      "loader_calls": [
+        "img"
+      ],
+      "layer": {
+        "exists": true,
+        "z": 7,
+        "w": 2,
+        "h": 2,
+        "pixels": [
+          [
+            10,
+            20,
+            30,
+            40
+          ],
+          [
+            50,
+            60,
+            70,
+            80
+          ],
+          [
+            90,
+            100,
+            110,
+            120
+          ],
+          [
+            130,
+            140,
+            150,
+            160
+          ]
+        ],
+        "live_e": 1,
+        "live_a": 256,
+        "pending_e": 1,
+        "pending_e_flag": 1,
+        "pending_a": 128,
+        "pending_a_flag": 1,
+        "t": 256,
+        "ta": 0,
+        "mode": 0,
+        "flag7e": 1,
+        "mask": "",
+        "refcount": 1
+      }
+    },
+    "file_missing_z": {
+      "ret": 4294967295,
+      "errors": [
+        100240
+      ],
+      "loader_calls": [],
+      "layer": {
+        "exists": false,
+        "layer_count": 0
+      }
+    },
+    "no_file_no_rid_a0": {
+      "ret": 0,
+      "errors": [],
+      "loader_calls": [],
+      "layer": {
+        "exists": false,
+        "layer_count": 0
+      }
+    },
+    "no_file_no_rid_a0_z1": {
+      "ret": 0,
+      "errors": [],
+      "loader_calls": [],
+      "layer": {
+        "exists": false,
+        "layer_count": 0
+      }
+    },
+    "no_file_no_rid_z1": {
+      "ret": 0,
+      "errors": [],
+      "loader_calls": [],
+      "layer": {
+        "exists": false,
+        "layer_count": 0
+      }
+    },
+    "empty_file": {
+      "ret": 0,
+      "errors": [],
+      "loader_calls": [],
+      "layer": {
+        "exists": true,
+        "z": 1,
+        "w": 1,
+        "h": 1,
+        "pixels": [
+          [
+            128,
+            128,
+            128,
+            0
+          ]
+        ],
+        "live_e": 1,
+        "live_a": 256,
+        "pending_e": 1,
+        "pending_e_flag": 1,
+        "pending_a": 0,
+        "pending_a_flag": 0,
+        "t": 256,
+        "ta": 0,
+        "mode": 0,
+        "flag7e": 0,
+        "mask": "",
+        "refcount": 1
+      }
+    }
+  },
+  "file_rebind": {
+    "before": {
+      "exists": true,
+      "z": 1,
+      "w": 2,
+      "h": 2,
+      "pixels": [
+        [
+          10,
+          20,
+          30,
+          40
+        ],
+        [
+          50,
+          60,
+          70,
+          80
+        ],
+        [
+          90,
+          100,
+          110,
+          120
+        ],
+        [
+          130,
+          140,
+          150,
+          160
+        ]
+      ],
+      "live_e": 1,
+      "live_a": 256,
+      "pending_e": 0,
+      "pending_e_flag": 1,
+      "pending_a": 128,
+      "pending_a_flag": 1,
+      "t": 256,
+      "ta": 0,
+      "mode": 0,
+      "flag7e": 1,
+      "mask": "",
+      "refcount": 1
+    },
+    "after": {
+      "exists": true,
+      "z": 1,
+      "w": 2,
+      "h": 2,
+      "pixels": [
+        [
+          1,
+          2,
+          3,
+          4
+        ],
+        [
+          1,
+          2,
+          3,
+          4
+        ],
+        [
+          1,
+          2,
+          3,
+          4
+        ],
+        [
+          1,
+          2,
+          3,
+          4
+        ]
+      ],
+      "live_e": 1,
+      "live_a": 256,
+      "pending_e": 0,
+      "pending_e_flag": 1,
+      "pending_a": 128,
+      "pending_a_flag": 1,
+      "t": 256,
+      "ta": 0,
+      "mode": 0,
+      "flag7e": 0,
+      "mask": "",
+      "refcount": 1
+    },
+    "ret": 0,
+    "errors": [],
+    "loader_calls": [
+      "img",
+      "other"
+    ],
+    "pending_preserved": true
+  },
+  "rid": {
+    "ret": 0,
+    "errors": [],
+    "loader_calls": [
+      "img"
+    ],
+    "a": {
+      "exists": true,
+      "z": 1,
+      "w": 2,
+      "h": 2,
+      "pixels": [
+        [
+          10,
+          20,
+          30,
+          40
+        ],
+        [
+          50,
+          60,
+          70,
+          80
+        ],
+        [
+          90,
+          100,
+          110,
+          120
+        ],
+        [
+          130,
+          140,
+          150,
+          160
+        ]
+      ],
+      "live_e": 1,
+      "live_a": 256,
+      "pending_e": 1,
+      "pending_e_flag": 1,
+      "pending_a": 0,
+      "pending_a_flag": 0,
+      "t": 256,
+      "ta": 0,
+      "mode": 0,
+      "flag7e": 1,
+      "mask": "",
+      "refcount": 2
+    },
+    "b": {
+      "exists": true,
+      "z": 2,
+      "w": 2,
+      "h": 2,
+      "pixels": [
+        [
+          10,
+          20,
+          30,
+          40
+        ],
+        [
+          50,
+          60,
+          70,
+          80
+        ],
+        [
+          90,
+          100,
+          110,
+          120
+        ],
+        [
+          130,
+          140,
+          150,
+          160
+        ]
+      ],
+      "live_e": 1,
+      "live_a": 256,
+      "pending_e": 1,
+      "pending_e_flag": 1,
+      "pending_a": 0,
+      "pending_a_flag": 0,
+      "t": 256,
+      "ta": 0,
+      "mode": 0,
+      "flag7e": 1,
+      "mask": "",
+      "refcount": 2
+    },
+    "same_image_object": true,
+    "same_buffer": true
+  },
+  "alpha_operators": {
+    "operators": {
+      "op_0": {
+        "ret": 0,
+        "errors": [],
+        "operator": 0,
+        "rhs": 30,
+        "live_a": 200,
+        "pending_a": 30,
+        "pending_a_flag": 1
+      },
+      "op_1": {
+        "ret": 0,
+        "errors": [],
+        "operator": 1,
+        "rhs": 30,
+        "live_a": 200,
+        "pending_a": 230,
+        "pending_a_flag": 1
+      },
+      "op_2": {
+        "ret": 0,
+        "errors": [],
+        "operator": 2,
+        "rhs": 30,
+        "live_a": 200,
+        "pending_a": 170,
+        "pending_a_flag": 1
+      },
+      "op_3": {
+        "ret": 0,
+        "errors": [],
+        "operator": 3,
+        "rhs": 30,
+        "live_a": 200,
+        "pending_a": 256,
+        "pending_a_flag": 1
+      },
+      "op_4": {
+        "ret": 0,
+        "errors": [],
+        "operator": 4,
+        "rhs": 30,
+        "live_a": 200,
+        "pending_a": 6,
+        "pending_a_flag": 1
+      }
+    },
+    "divide_by_zero": {
+      "ret": 0,
+      "errors": [],
+      "pending_a": 200,
+      "pending_a_flag": 1
+    }
+  },
+  "alpha_record_bytes": {
+    "int_type0_assign": {
+      "ret": 0,
+      "errors": [],
+      "record_type": 0,
+      "operator": 0,
+      "type_word": 0,
+      "pending_a": 30
+    },
+    "int_type0_add": {
+      "ret": 0,
+      "errors": [],
+      "record_type": 0,
+      "operator": 1,
+      "type_word": 256,
+      "pending_a": 230
+    },
+    "float_type2_assign": {
+      "ret": 0,
+      "errors": [],
+      "record_type": 2,
+      "operator": 0,
+      "type_word": 2,
+      "pending_a": 30
+    }
+  },
+  "mask_properties": {
+    "ret": 0,
+    "errors": [],
+    "loader_calls": [
+      "img"
+    ],
+    "layer": {
+      "exists": true,
+      "z": 1,
+      "w": 2,
+      "h": 2,
+      "pixels": [
+        [
+          10,
+          20,
+          30,
+          40
+        ],
+        [
+          50,
+          60,
+          70,
+          80
+        ],
+        [
+          90,
+          100,
+          110,
+          120
+        ],
+        [
+          130,
+          140,
+          150,
+          160
+        ]
+      ],
+      "live_e": 1,
+      "live_a": 256,
+      "pending_e": 1,
+      "pending_e_flag": 1,
+      "pending_a": 0,
+      "pending_a_flag": 0,
+      "t": 128,
+      "ta": 64,
+      "mode": 0,
+      "flag7e": 1,
+      "mask": "M",
+      "refcount": 1
+    },
+    "mask_properties": {
+      "t": 128,
+      "ta": 64,
+      "tid": "M"
+    }
+  }
+}

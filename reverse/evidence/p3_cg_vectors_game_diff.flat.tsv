@@ -1,0 +1,12 @@
+creation.identical	true
+file_rebind.identical	true
+rid.identical	true
+alpha_operators.identical	true
+alpha_record_bytes.identical	true
+mask_properties.identical	true
+identical_cases	6
+compared_cases	6
+differing_leaves	0
+leaves	[]
+twins.cg	"0x420900"
+twins.lookup	"0x423145"

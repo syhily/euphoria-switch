@@ -4423,6 +4423,7 @@ mod frame_skip_tests {
         engine.vm.as_mut().unwrap().set_fps(60, true);
         let args = [
             yu_rt::event::ArgValue::new(0, yu_rt::value::Value::Str(b"SKIP_TEST".to_vec())),
+            yu_rt::event::ArgValue::new(5, yu_rt::value::Value::Int(1)),
             yu_rt::event::ArgValue::new(29, yu_rt::value::Value::Str(Vec::new())),
             yu_rt::event::ArgValue::new(6, yu_rt::value::Value::Int(1)),
             yu_rt::event::ArgValue::new(7, yu_rt::value::Value::Int(1)),
