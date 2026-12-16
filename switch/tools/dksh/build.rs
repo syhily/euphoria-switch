@@ -1,9 +1,6 @@
-//! Builds uam (third_party/uam) for the Switch (or, with the `host` feature, for Linux), mirroring its CMakeLists.txt: the sources it names plus the plain
-//! file lists of mesa-imported/*/meson.build. Elsewhere nothing is built.
 use std::path::PathBuf;
 
 fn main() {
-    // The DKSH build tool runs on Linux and links uam as a build-time compiler.
     let os = std::env::var("CARGO_CFG_TARGET_OS").unwrap_or_default();
     if os != "linux" {
         return;
@@ -43,7 +40,7 @@ fn main() {
             "cargo:rerun-if-changed={}",
             mesa.join(sub).join("meson.build").display()
         );
-        // every 'name' inside files(...)
+
         for block in mb.split("files(").skip(1) {
             let block = &block[..block.find(')').unwrap_or(block.len())];
             for name in block.split('\'').skip(1).step_by(2) {
@@ -71,7 +68,6 @@ fn main() {
             .define("_USE_MATH_DEFINES", None)
             .define("_GNU_SOURCE", None)
             .define("HAVE_POSIX_MEMALIGN", None)
-            // always: Mesa's asserts abort
             .define("NDEBUG", None)
             .flag("-ffunction-sections")
             .flag("-fdata-sections")
@@ -87,7 +83,7 @@ fn main() {
         .compile("uam_c");
     let mut bx = cc::Build::new();
     common(&mut bx);
-    // c++11: the flex output uses 'register', gone in C++17
+
     bx.cpp(true)
         .std("c++11")
         .cpp_link_stdlib("stdc++")

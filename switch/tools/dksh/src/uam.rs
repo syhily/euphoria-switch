@@ -1,5 +1,3 @@
-//! uam itself: a thread of its own, and the SD card cache.
-
 use std::sync::{mpsc, Mutex, OnceLock};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -67,7 +65,6 @@ unsafe fn compile_here(stage: Stage, glsl: &std::ffi::CStr) -> Result<Vec<u8>, S
     Ok(bytes)
 }
 
-/// Compiles one stage to a whole DKSH file (what the uam tool writes), or returns uam's log.
 pub fn compile(stage: Stage, glsl: &str) -> Result<Vec<u8>, String> {
     let glsl = std::ffi::CString::new(glsl).map_err(|_| String::from("NUL in GLSL"))?;
     let (tx, rx) = mpsc::channel();
@@ -79,13 +76,11 @@ pub fn compile(stage: Stage, glsl: &str) -> Result<Vec<u8>, String> {
     rx.recv().map_err(|_| String::from("uam thread gone"))?
 }
 
-/// Where compiled shaders are kept.
 #[cfg(target_os = "horizon")]
 pub const CACHE_DIR: &str = "sdmc:/wotlk-nx/shaders";
 #[cfg(not(target_os = "horizon"))]
 pub const CACHE_DIR: &str = "target/shaders";
 
-/// FNV-1a over the stage and the source: the cache key.
 fn cache_key(stage: Stage, glsl: &str) -> u64 {
     let mut h = 0xcbf2_9ce4_8422_2325u64 ^ stage as u64;
     for b in glsl.bytes() {

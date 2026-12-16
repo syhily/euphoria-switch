@@ -93,8 +93,8 @@ fn main() -> Result<(), String> {
     files.sort();
     for file in files {
         let wgsl = std::fs::read_to_string(&file).map_err(|e| e.to_string())?;
-        let parsed = naga::front::wgsl::parse_str(&wgsl)
-            .map_err(|e| format!("{}: {e}", file.display()))?;
+        let parsed =
+            naga::front::wgsl::parse_str(&wgsl).map_err(|e| format!("{}: {e}", file.display()))?;
         let info = Validator::new(ValidationFlags::all(), Capabilities::all())
             .validate(&parsed)
             .map_err(|e| format!("{}: {e}", file.display()))?;
