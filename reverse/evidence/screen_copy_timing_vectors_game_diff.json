@@ -1,0 +1,24 @@
+{
+ "hide_fg": {
+  "identical": true
+ },
+ "repaint_fg": {
+  "identical": true
+ },
+ "model": {
+  "identical": true
+ },
+ "identical_cases": 3,
+ "compared_cases": 3,
+ "differing_leaves": 0,
+ "leaves": [],
+ "twins": {
+  "classify": "0x40d00c",
+  "lookup": "0x423145",
+  "flush": "0x426734",
+  "compose": "0x421ecd",
+  "dirty": "0x408670",
+  "copy2": "0x42b718",
+  "cgact": "0x426a20"
+ }
+}

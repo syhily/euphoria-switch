@@ -1046,8 +1046,8 @@ mod tests {
         // Keyword numbers the handlers read through arg_types: CGINFO's LET/SET/SET2 moved one
         // keyword later in the 2014 runtime (the port identifies keywords by name, so this is a
         // harness concern; the game evidence is recorded with the game numbers).
-        assert_eq!(get(&evidence, "summary.paired_total"), "29");
-        assert_eq!(get(&evidence, "summary.paired"), "29");
+        assert_eq!(get(&evidence, "summary.paired_total"), "32");
+        assert_eq!(get(&evidence, "summary.paired"), "32");
         for name in [
             "dxdraw_presenter",
             "d3d_presenter",
@@ -1078,6 +1078,9 @@ mod tests {
             "movie_volume",
             "sound_pan",
             "path_resolver",
+            "transition2_kernel",
+            "transition2_lut",
+            "transition2_blend",
         ] {
             assert_eq!(
                 get(&evidence, &format!("paired.{name}.ok")),

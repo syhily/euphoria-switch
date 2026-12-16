@@ -489,7 +489,7 @@ There are exactly five direct SDK call sites, in three categories:
 | Trigger | What is flushed | What is not flushed |
 |---|---|---|
 | Frame loop `0x404028` / game `0x4040d8` | Entire root tree | — |
-| CGACT on an ID ending `/`, `0x4270c7` / `0x426b13` | Entire root tree, before ID2/ID3 resolution and before any image operation | Normal-image CGACT does not call it |
+| CGACT on an ID ending `/`, `0x4270c7` / `0x426b13` | Entire root tree, before ID2/ID3 resolution and before any image operation; the handler then marks the set's canvas fully dirty (`0x427093..0x4270bf`) and composes the set synchronously — `0x4270d8` → `0x4337d9` → `0x421911(set, in_dl = 1)`, game `0x426b24` (§7.3e) | Normal-image CGACT calls neither |
 | Layer-set CG SX and SY resize, `0x420952` and `0x420a5d` / game `0x420e3c`, `0x420f47` | Entire root tree after that group-canvas operation | Ordinary FILE, ordinary CG updates, RESIZE and SIZE-family calls have no post-flush |
 
 The ID classifier `0x40ccbc` returns 1 exactly for a trailing `/`; this explains the CGACT branch. There
@@ -756,6 +756,30 @@ Writing this consumer found and fixed three divergences: partial `RECTPAINT` reg
 unimplemented (24 corpus sites), the `RESIZE` fill was transparent black in `yu-render` instead of
 `0x80808000` (§7.7b), and the fractional `FX/FY` start of `SIZE2` was rounded away (§7.8a).
 
+### 7.3e Screen COPY2 timing [U]
+
+`reverse/evidence/screen_copy_timing_vectors.json` (`run_screen_copy_timing.py`; the game build
+`screen_copy_timing_vectors_game.json` is leaf-identical, 3/3, every hook address through
+`game_map`) runs the real compositor and CGACT handler on one scene — root `:/W0` (layer set, 4×4)
+with `D` (E=0, z −1), `BG` (opaque red, z 0) and `FG` (alpha 128, z 1) — and records every handler
+step by entry address:
+
+- A CGACT whose ID is a layer set resolves ID, flushes the pending E/A of the root tree, marks the
+  set's canvas fully dirty and composes the set **synchronously** with `in_dl = 1` before it resolves
+  ID2 and runs the pixel operation (`classify, lookup, flush, compose(in_dl=1), classify, lookup,
+  copy2`); the frame-end compose at `0x408662` passes `in_dl = 0`. The composed node keeps
+  `img+0x7e = 1 − in_dl`: the frame-end compose leaves the root's flag at 1, the CGACT compose at 0
+  (the root's flag does not take part in its children's composition).
+- After `CG[ID=FG E=0]` (pending E only) the screen copy `CGACT[ID=':/W0/' ID2=D COPY2=1]` copies the
+  composition **made inside the command after the flush** — red, FG hidden — whereas the frame-end
+  buffer still holds the purple blend; a `RECTPAINT` on FG is copied the same way, and a second
+  COPY2 after an explicit compose gives the same pixels. The screen copy never reads the frame-end
+  buffer.
+- Port: `apply_cgact` flushes the pending E/A for a trailing-slash ID and `capture_screen_snapshot`
+  composes the screen from the state at that point
+  (`screen_copy_reads_the_command_time_composition_after_the_flush` replays the `hide_fg` case: FG
+  is flushed before the snapshot and the snapshot's draw order excludes it).
+
 ### 7.4 Image-op dispatcher `FUN_00429f19` [S]
 
 `op` in `AL`; flag28 = "has source layer" (`ID3`/`ID4` path).
@@ -854,7 +878,7 @@ kernel `0x42bc48 → 0x42b718`):
 - COPY2 produced an independent ID2 buffer from ID. Overwriting the source buffer, setting source
   refcount to zero and rebinding the same name to a new buffer all left the copy byte-identical.
 
-### 7.6 TRANSITION / TRANSITION2 [S, U]
+### 7.6 TRANSITION / TRANSITION2 [U]
 
 - `TRANSITION[SET=r]` (`0x436228`): `ID` = A, `ID2` = B, `ID3` = **target** (must already have a buffer;
   a missing target is dereferenced without a guard); region from X/Y/X2/Y2; `f = min(SET,255) + 1`.
@@ -869,10 +893,27 @@ kernel `0x42bc48 → 0x42b718`):
   Written in place, target transparency flag set. Port: `yu-render::soft::imageop::transition_pixel`
   with the row/tail geometry and the target-sized output. Used once in Euphoria
   (`es_sprite.yst` L7612).
-- `TRANSITION2` (`0x4363f4`): four layers (A, B, target, mask) and a reversed factor `f = 256 − r`:
-  `f == 256` → copy A, `f < 2` → copy B, otherwise per pixel `factor = T[mask_byte]` with
-  `T[i] = clamp((i*f)/2 + (f/2)*p + p − 128*f, 0..255) + 1` (`0x436860`), `out = B − ((B − A)*factor >> 8)`,
-  factor < 2 → B. The exact role of `p` (SET2 vs. ID4 alpha) is [?]. Not used by Euphoria.
+- `TRANSITION2` (`0x4363f4`; `p0_transition2_vectors.json`, identical on the game build in
+  `p0_transition2_vectors_game.json` — kernel `0x435eec`, builder `0x43635c`, blend loop `0x436254`,
+  table `0x768e00`): four layers — `ID` = A, `ID2` = B, `ID3` = mask, `ID4` = target. The result is
+  written into ID4 with its transparency flag set; A, B and the mask layer stay unchanged, the
+  target's former pixels and alpha take no part, and a missing ID3 or ID4 is a null dereference.
+  `SET` = `r` gives `f = 256 − min(r, 255)` in 32 bits (`0x43649a`): `f == 256` → copy A, `f ≤ 1` →
+  copy B; a negative `r` gives `f > 256` and runs the builder like any other value. Otherwise per
+  pixel `factor = T[mask byte 0]` (the mask pixel's blue byte), `factor ≤ 1` → B, else
+  `out = B − ((B − A) · factor >> 8)` per channel including alpha (arithmetic shift of the signed
+  product, `0x436758`). `0x436860(eax = f, edx = SET2)` builds `T`; ID4's alpha plays no role and an
+  omitted `SET2` equals `SET2 = 0`. `SET2 == 256` exactly is a hard threshold — `T[i] = 0` for
+  `i < min(r, 255)`, `256` from there, `T[0]` included — and with a negative `r` its fill also
+  writes `0x100` into the `−r` ints before the table. Every other `SET2`, values above 256 included,
+  runs `T[i] = min((i·SET2)/2 + (SET2/2)·f + f − 128·SET2, 255) + 1` in 32-bit arithmetic with the
+  upper clamp only: a negative entry stays negative and the pixel loop copies B for every weight
+  ≤ 1. With `SET2 = 0` the table is the constant `f + 1`, a plain `A → B` blend by `r/256` that
+  ignores the mask; `SET = 1, SET2 = 300` gives `T[0] = 106`. The suite compares the builder's
+  table for eight `(SET, SET2)` pairs, three sweeps and a 1440-case grid (`SET` −50…256 × `SET2`
+  absent/0/3/64/128/255/256/300 × six mask bytes × three A/B pairs) through the port's
+  `yu-render::soft::imageop::transition2_into` (`transition2_weight_table`,
+  `transition2_pixel`). Not used by Euphoria.
 
 ### 7.7 RECTPAINT family [S, U]
 
@@ -1615,7 +1656,8 @@ Scope and non-goals for this layer:
   `[0x5b3600] != 0`, VM and `0x426c74` still run while compose, present and dirty-clear are skipped;
   rerun flag `[0x7e06c0]` loops `0x404208` before `0x426c74` and `0x421911`; group `CG[ID='G/' SX=...]`
   synchronously runs `0x426c74` then `0x421911` inside `CG` (`render_frame_timing_vectors.json`,
-  `ea_sequence_vectors.json`, `scheduler_vectors.json`).
+  `ea_sequence_vectors.json`, `scheduler_vectors.json`); a layer-set CGACT runs the same flush and
+  then composes the set with `in_dl = 1` before its operation (§7.3e).
 - **Traversal, Z and reinsertion (`render_compositor_vectors.json`, every case also run on the game
   build as `render_compositor_vectors_game.json` — `run_render_compositor.py --game`; all structural
   results identical, the 7 differing leaves are pixels of the two kernels the 2014 runtime changed,
@@ -1793,6 +1835,9 @@ python reverse/scripts/run_p1_math3d_and_blends.py
 python reverse/scripts/run_p2_system_media.py
 python reverse/scripts/run_p0_flow_let_ops.py
 python reverse/scripts/run_p0_fpcw.py
+python reverse/scripts/run_p0_transition2.py
+python reverse/scripts/run_p2_remaining_commands.py
+python reverse/scripts/run_screen_copy_timing.py
 python reverse/scripts/run_rotation_vectors.py
 python reverse/scripts/run_cgact_pixels.py
 (cd reverse && shasum -a 256 -c SHA256SUMS)
@@ -2491,21 +2536,21 @@ state-dependent behaviour described above rather than becoming unconditional ass
 
 ### 15.5 Remaining uncovered items
 
-SIZE2 (both rounding paths), SIZE4, SAIDO, RESIZE, BNO/FONT and ROTATION=1 are closed as static kernel
-references in §7.7b–§7.9a. Compiled Euphoria is only observed to reach SAIDO SET=32 and RZ=0, but neither
+SIZE2 (both rounding paths), SIZE4, SAIDO, RESIZE, BNO/FONT and ROTATION=1 are executed on both builds
+(§7.7b–§7.9a and their `*_game` evidence). Compiled Euphoria is only observed to reach SAIDO SET=32 and RZ=0, but neither
 SD nor RZ is clamped on the SAVE/LOAD path, and the kernels accept the full input range (§7.8d). High
 SAIDO and nonzero ROTATION are therefore reachable-by-state: the port keeps both implemented, and no
 absolute non-reachability claim is made without a full official execution trace. There is no original
 pre-baked bitmap atlas to reverse. If the port
 introduces one, its cell/advance/baseline rules remain a port-owned asset contract. Other uncovered items are
-explicitly out of scope: TRANSITION2 parameter roles, shader blend modes 4, 8, 10–18, and pixel-exact
-Windows GDI glyph output. Scaled layers on the wgpu backend are drawn by sampling, so their
+explicitly out of scope: shader blend modes 4, 8, 10–18, and pixel-exact Windows GDI glyph output
+(TRANSITION2's parameter roles are settled in §7.6). Scaled layers on the wgpu backend are drawn by sampling, so their
 screen pixels follow the GPU filter rather than the engine's integer kernels (the nearest index
 mapping agrees on the §7.3d vectors; interpolated values can differ by the filter's rounding);
 materialised results — COPY2/SAVE snapshots and every form the engine materialises on the CPU
-(command-time freezes, fixed-region SIZE2) — are bit-exact on both backends. REVERSE's line-by-line body is now dynamically verified
-(`p0_tone_kernel_vectors.json`); its four corpus sites only require the identified channel-inversion
-behaviour. `CGINFO[COLOR]` (`0x437600`) and `SAVE` thumbnail serialization (`0x445b34` + zlib
+(command-time freezes, fixed-region SIZE2) — are bit-exact on both backends. REVERSE's line-by-line body is verified by execution on both builds
+(`p0_tone_kernel_vectors.json`, `p0_tone_kernel_vectors_game.json`); its four corpus sites only require
+the identified channel-inversion behaviour. `CGINFO[COLOR]` (`0x437600`) and `SAVE` thumbnail serialization (`0x445b34` + zlib
 `0x482b04`, 2×2 and 112×84) are verified in `reverse/evidence/render_residual_vectors.json`
 (`run_render_residuals.py`).
 
@@ -2618,6 +2663,33 @@ treats any non-zero result as present. The script-visible `EXIST` result is the 
 each convention. The lookup body has no shape pair, so its twin comes from the handler's own direct
 call targets paired in first-call order (`game_map.handler_callees`; three of the four pairs are
 witnessed independently) — recorded as `derived.vfs_lookup` in `sdk_game_address_check.json`.
+
+**The 21 commands no other suite executes — `p2_remaining_commands.json`**
+
+`run_p2_remaining_commands.py` runs S_INT / S_FLT / S_STR, END, SAVEEND, MOVIEEND, SOUNDEND, YMVEND,
+FLASHEND, SOUNDINFO, MOVIE, YMV, MENU, MENUINFO, LABELINFO, CLIPACT, TRAY, FILEACT, ERROR and
+FLASHINFO through the command table (`CmdHarness`), recording the return value, errors, command
+counter, global writes and external calls:
+
+- `S_INT` / `S_FLT` / `S_STR` share the handler `0x4905c0` (`0x445bf0`), `xor eax,eax; ret`: a return
+  of 0 and no variable touched at runtime (the port routes them to `Noop` in both profiles).
+- `END` sets the end flag `0x7e05e8`; `END[RESTART]` also sets `0x7e0284`. `SAVEEND`, `MOVIEEND`,
+  `SOUNDEND`, `YMVEND` and `FLASHEND` return 0 without a global write in the harness.
+- `LABELINFO[#=name LET=$v EXIST=1]` writes 1 (found) or 0 into `$v`; without `EXIST` nothing is
+  written. `MENUINFO`, `SOUNDINFO` and `FLASHINFO` write 0 into LET with nothing loaded; `MENU` with
+  an unknown keyword (`E`, `A`, `CHECK`) reports error `0x45cb10` code 100260 and returns −1.
+- `MOVIE[X,Y,SX,SY]` stores the rectangle at `0x7e050c/0x7e0510/0x7e0514/0x7e0518` (game
+  `0x7e44bc..0x7e44c8`, instruction-level twins of the handler's reads); `MOVIE[FILE]` reads the
+  null media object.
+- `CLIPACT[TEXT,SET]` calls `GlobalAlloc(0x42, len+1)`; `FILEACT[COPY]` → `CopyFileA`, `[DELETE]` →
+  `DeleteFileA`, `[EXEC]` / `[EXEC2]` → `ShellExecuteExA`; `[CREATE]` / `[FOLDER]` read the null COM
+  object; `[PARAM]`, `[CGCASH]`, `[SOUNDCASH]` return 0; `[ID+JPG/PNG/BMP]` reports error `0x45cb10`
+  code 101250 and returns −1.
+
+Game build (`p2_remaining_commands_game.json`, `--game`): 19/20 commands leaf-identical; the three
+FILEACT import call sites sit at other offsets in the 2014 handler (DELETE 1275→1229, EXEC 1904→1858,
+EXEC2 1588→1542; the imports and their arguments are identical). `PRODUCT` exists only in the 2014
+table (command 99, `0x452b38`) and is recorded as skipped.
 
 ### 15.7 x87 control word of the running engine [S, U]
 

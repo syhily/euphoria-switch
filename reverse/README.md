@@ -23,6 +23,12 @@ python scripts/run_bno_vectors.py
 python scripts/run_bno_vectors.py --game   # BNO default / ink-only / right-edge rejection / negative-x clamp / outline / two-glyph advance on game/euphoriaHD.exe -> bno_command_vectors_game.json + _diff.json
 python scripts/run_p0_redeclare.py   # post-decode transparent-pixel normalisation (0x426af0) and INT/FLT/STR runtime redeclaration on the SDK -> evidence/p0_redeclare_vectors.json
 python scripts/run_p0_redeclare.py --game   # the same on game/euphoriaHD.exe (0x426af0 -> 0x4265b0; INT/FLT/STR handlers from the command table) -> p0_redeclare_vectors_game.json + _diff.json
+python scripts/run_p0_transition2.py   # CGACT TRANSITION2 (kernel 0x4363f4, LUT builder 0x436860): the builder's table for 8 (SET, SET2) pairs, 3 sweeps and a 1440-case grid -> p0_transition2_vectors.json
+python scripts/run_p0_transition2.py --game   # the same on game/euphoriaHD.exe (0x435eec / 0x43635c / table 0x768e00) -> p0_transition2_vectors_game.json + _diff.json
+python scripts/run_p2_remaining_commands.py   # the 21 commands no other suite executes (S_INT..S_STR, END, *END, *INFO, MENU, CLIPACT, TRAY, FILEACT, ERROR) through the command table -> p2_remaining_commands.json
+python scripts/run_p2_remaining_commands.py --game   # the same on game/euphoriaHD.exe (PRODUCT = 2014-only command 99) -> p2_remaining_commands_game.json + _diff.json (FILEACT call-site offsets)
+python scripts/run_screen_copy_timing.py   # CGACT[ID=':/W0/' COPY2=1]: the layer-set CGACT flushes E/A and composes the set synchronously (in_dl=1) before the copy; every handler step by entry address -> screen_copy_timing_vectors.json
+python scripts/run_screen_copy_timing.py --game   # the same on game/euphoriaHD.exe (uc_compositor_game.py, hooks through game_map) -> screen_copy_timing_vectors_game.json + _diff.json
 python scripts/run_let_vectors.py
 python scripts/run_let_vectors.py --game   # LET stores (menu / window / KEYLAST / MOUSELAST byte slots, _TEXT slots, mouse-L counter states, INP slot) on game/euphoriaHD.exe -> let_command_vectors_game.json + _diff.json
 python scripts/run_flow_vectors.py

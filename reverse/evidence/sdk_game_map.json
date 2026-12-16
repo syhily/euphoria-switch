@@ -545,6 +545,24 @@
   "operands": {},
   "prefix": 17
  },
+ "0x4363f4": {
+  "game": null,
+  "matches": 0
+ },
+ "0x436758": {
+  "bytes": 3237,
+  "game": "0x436254",
+  "identical": false,
+  "operands": {},
+  "prefix": 13
+ },
+ "0x436860": {
+  "bytes": 2973,
+  "game": "0x43635c",
+  "identical": false,
+  "operands": {},
+  "prefix": 19
+ },
  "0x437019": {
   "bytes": 996,
   "game": "0x436b21",

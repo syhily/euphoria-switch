@@ -1,0 +1,910 @@
+{
+  "S_INT": {
+    "0+0": {
+      "ret": 0,
+      "errors": [],
+      "command_counter": 0,
+      "global_writes": [],
+      "global_write_count": 0,
+      "vars": {
+        "0": -999
+      },
+      "external": null
+    }
+  },
+  "S_FLT": {
+    "0+0": {
+      "ret": 0,
+      "errors": [],
+      "command_counter": 0,
+      "global_writes": [],
+      "global_write_count": 0,
+      "vars": {
+        "0": -999
+      },
+      "external": null
+    }
+  },
+  "S_STR": {
+    "0+0": {
+      "ret": 0,
+      "errors": [],
+      "command_counter": 0,
+      "global_writes": [],
+      "global_write_count": 0,
+      "vars": {
+        "0": -999
+      },
+      "external": null
+    }
+  },
+  "END": {
+    "(none)": {
+      "ret": 0,
+      "errors": [],
+      "command_counter": 0,
+      "global_writes": [
+        {
+          "addr": "0x7e05e8",
+          "old": [
+            0
+          ],
+          "new": [
+            1
+          ]
+        }
+      ],
+      "global_write_count": 1,
+      "vars": {},
+      "external": null
+    },
+    "RESTART": {
+      "ret": 0,
+      "errors": [],
+      "command_counter": 1,
+      "global_writes": [
+        {
+          "addr": "0x7e0284",
+          "old": [
+            0
+          ],
+          "new": [
+            1
+          ]
+        },
+        {
+          "addr": "0x7e05e8",
+          "old": [
+            0
+          ],
+          "new": [
+            1
+          ]
+        }
+      ],
+      "global_write_count": 2,
+      "vars": {},
+      "external": null
+    }
+  },
+  "SAVEEND": {
+    "(none)": {
+      "ret": 0,
+      "errors": [],
+      "command_counter": 0,
+      "global_writes": [],
+      "global_write_count": 0,
+      "vars": {},
+      "external": null
+    }
+  },
+  "MOVIEEND": {
+    "(none)": {
+      "ret": 0,
+      "errors": [],
+      "command_counter": 0,
+      "global_writes": [],
+      "global_write_count": 0,
+      "vars": {},
+      "external": null
+    }
+  },
+  "SOUNDEND": {
+    "ID": {
+      "ret": 0,
+      "errors": [],
+      "command_counter": 1,
+      "global_writes": [],
+      "global_write_count": 0,
+      "vars": {},
+      "external": null
+    }
+  },
+  "YMVEND": {
+    "(none)": {
+      "ret": 0,
+      "errors": [],
+      "command_counter": 0,
+      "global_writes": [],
+      "global_write_count": 0,
+      "vars": {},
+      "external": null
+    }
+  },
+  "FLASHEND": {
+    "(none)": {
+      "ret": null,
+      "errors": [],
+      "command_counter": 0,
+      "global_writes": [],
+      "global_write_count": 0,
+      "vars": {},
+      "external": {
+        "kind": "import",
+        "import": "user32.dll!DestroyWindow",
+        "fault": "fetch",
+        "site_offset": 35,
+        "args": [
+          0,
+          69,
+          251658240,
+          251658240,
+          0,
+          0
+        ]
+      }
+    }
+  },
+  "SOUNDINFO": {
+    "ID+PLAY+LET": {
+      "ret": 0,
+      "errors": [],
+      "command_counter": 3,
+      "global_writes": [],
+      "global_write_count": 0,
+      "vars": {
+        "PLAY": -999,
+        "LET": 0
+      },
+      "external": null
+    },
+    "ID+TIME+LET": {
+      "ret": 0,
+      "errors": [],
+      "command_counter": 3,
+      "global_writes": [],
+      "global_write_count": 0,
+      "vars": {
+        "TIME": -999,
+        "LET": 0
+      },
+      "external": null
+    },
+    "ID+TOTALTIME+LET": {
+      "ret": 0,
+      "errors": [],
+      "command_counter": 3,
+      "global_writes": [],
+      "global_write_count": 0,
+      "vars": {
+        "TOTALTIME": -999,
+        "LET": 0
+      },
+      "external": null
+    },
+    "ID+DATALEFT+LET": {
+      "ret": 0,
+      "errors": [],
+      "command_counter": 3,
+      "global_writes": [],
+      "global_write_count": 0,
+      "vars": {
+        "DATALEFT": -999,
+        "LET": 0
+      },
+      "external": null
+    },
+    "ID+DATARIGHT+LET": {
+      "ret": 0,
+      "errors": [],
+      "command_counter": 3,
+      "global_writes": [],
+      "global_write_count": 0,
+      "vars": {
+        "DATARIGHT": -999,
+        "LET": 0
+      },
+      "external": null
+    },
+    "ID+EXIST+LET": {
+      "ret": 0,
+      "errors": [],
+      "command_counter": 3,
+      "global_writes": [],
+      "global_write_count": 0,
+      "vars": {
+        "EXIST": -999,
+        "LET": 0
+      },
+      "external": null
+    }
+  },
+  "MOVIE": {
+    "FILE": {
+      "ret": null,
+      "errors": [],
+      "command_counter": 1,
+      "global_writes": [],
+      "global_write_count": 0,
+      "vars": {},
+      "external": {
+        "kind": "object",
+        "import": null,
+        "fault": "read",
+        "site_offset": null,
+        "args": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    "VOLUME": {
+      "ret": 0,
+      "errors": [],
+      "command_counter": 1,
+      "global_writes": [],
+      "global_write_count": 0,
+      "vars": {},
+      "external": null
+    },
+    "PLAY": {
+      "ret": 0,
+      "errors": [],
+      "command_counter": 1,
+      "global_writes": [],
+      "global_write_count": 0,
+      "vars": {
+        "PLAY": -999
+      },
+      "external": null
+    },
+    "X+Y+SX+SY": {
+      "ret": 0,
+      "errors": [],
+      "command_counter": 4,
+      "global_writes": [
+        {
+          "addr": "0x7e050c",
+          "old": [
+            0
+          ],
+          "new": [
+            1
+          ]
+        },
+        {
+          "addr": "0x7e0510",
+          "old": [
+            0
+          ],
+          "new": [
+            1
+          ]
+        },
+        {
+          "addr": "0x7e0514",
+          "old": [
+            0
+          ],
+          "new": [
+            1
+          ]
+        },
+        {
+          "addr": "0x7e0518",
+          "old": [
+            0
+          ],
+          "new": [
+            1
+          ]
+        }
+      ],
+      "global_write_count": 4,
+      "vars": {},
+      "external": null
+    }
+  },
+  "YMV": {
+    "ID+FRAME": {
+      "ret": 0,
+      "errors": [],
+      "command_counter": 2,
+      "global_writes": [],
+      "global_write_count": 0,
+      "vars": {
+        "FRAME": -999
+      },
+      "external": null
+    },
+    "ID+FILE": {
+      "ret": 0,
+      "errors": [],
+      "command_counter": 2,
+      "global_writes": [],
+      "global_write_count": 0,
+      "vars": {},
+      "external": null
+    }
+  },
+  "MENU": {
+    "ID+NAME+Z": {
+      "ret": 4294967295,
+      "errors": [],
+      "command_counter": 3,
+      "global_writes": [],
+      "global_write_count": 0,
+      "vars": {
+        "Z": -999
+      },
+      "external": null
+    },
+    "ID+NAME+Z+CODE": {
+      "ret": 4294967295,
+      "errors": [],
+      "command_counter": 4,
+      "global_writes": [],
+      "global_write_count": 0,
+      "vars": {
+        "Z": -999,
+        "CODE": -999
+      },
+      "external": null
+    },
+    "ID+Z+E": {
+      "ret": 4294967295,
+      "errors": [
+        [
+          "0x45cb10",
+          100260
+        ]
+      ],
+      "command_counter": 3,
+      "global_writes": [],
+      "global_write_count": 0,
+      "vars": {
+        "Z": -999,
+        "E": -999
+      },
+      "external": null
+    },
+    "ID+Z+A": {
+      "ret": 4294967295,
+      "errors": [
+        [
+          "0x45cb10",
+          100260
+        ]
+      ],
+      "command_counter": 3,
+      "global_writes": [],
+      "global_write_count": 0,
+      "vars": {
+        "Z": -999,
+        "A": -999
+      },
+      "external": null
+    },
+    "ID+Z+CHECK": {
+      "ret": 4294967295,
+      "errors": [
+        [
+          "0x45cb10",
+          100260
+        ]
+      ],
+      "command_counter": 3,
+      "global_writes": [],
+      "global_write_count": 0,
+      "vars": {
+        "Z": -999,
+        "CHECK": -999
+      },
+      "external": null
+    }
+  },
+  "MENUINFO": {
+    "LET+ID+A": {
+      "ret": 0,
+      "errors": [],
+      "command_counter": 3,
+      "global_writes": [],
+      "global_write_count": 0,
+      "vars": {
+        "LET": 0,
+        "A": -999
+      },
+      "external": null
+    },
+    "LET+ID+NAME": {
+      "ret": 0,
+      "errors": [],
+      "command_counter": 3,
+      "global_writes": [],
+      "global_write_count": 0,
+      "vars": {
+        "LET": 0
+      },
+      "external": null
+    },
+    "LET+ID+EXIST": {
+      "ret": 0,
+      "errors": [],
+      "command_counter": 3,
+      "global_writes": [],
+      "global_write_count": 0,
+      "vars": {
+        "LET": 0,
+        "EXIST": -999
+      },
+      "external": null
+    },
+    "LET+ID+Z": {
+      "ret": 0,
+      "errors": [],
+      "command_counter": 3,
+      "global_writes": [],
+      "global_write_count": 0,
+      "vars": {
+        "LET": 0,
+        "Z": -999
+      },
+      "external": null
+    },
+    "LET+ID+E": {
+      "ret": 0,
+      "errors": [],
+      "command_counter": 3,
+      "global_writes": [],
+      "global_write_count": 0,
+      "vars": {
+        "LET": 0,
+        "E": -999
+      },
+      "external": null
+    },
+    "LET+ID+CHECK": {
+      "ret": 0,
+      "errors": [],
+      "command_counter": 3,
+      "global_writes": [],
+      "global_write_count": 0,
+      "vars": {
+        "LET": 0,
+        "CHECK": -999
+      },
+      "external": null
+    },
+    "LET+ID+CODE": {
+      "ret": 0,
+      "errors": [],
+      "command_counter": 3,
+      "global_writes": [],
+      "global_write_count": 0,
+      "vars": {
+        "LET": 0,
+        "CODE": -999
+      },
+      "external": null
+    }
+  },
+  "LABELINFO": {
+    "#+LET+EXIST": {
+      "ret": 0,
+      "errors": [],
+      "command_counter": 3,
+      "global_writes": [],
+      "global_write_count": 0,
+      "vars": {
+        "LET": 1,
+        "EXIST": -999
+      },
+      "external": null
+    },
+    "#+LET": {
+      "ret": 0,
+      "errors": [],
+      "command_counter": 2,
+      "global_writes": [],
+      "global_write_count": 0,
+      "vars": {
+        "LET": -999
+      },
+      "external": null
+    }
+  },
+  "CLIPACT": {
+    "TEXT+SET": {
+      "ret": null,
+      "errors": [],
+      "command_counter": 2,
+      "global_writes": [],
+      "global_write_count": 0,
+      "vars": {},
+      "external": {
+        "kind": "import",
+        "import": "kernel32.dll!GlobalAlloc",
+        "fault": "fetch",
+        "site_offset": 113,
+        "args": [
+          66,
+          5,
+          165,
+          "ptr",
+          69,
+          56832
+        ]
+      }
+    },
+    "TEXT": {
+      "ret": 0,
+      "errors": [],
+      "command_counter": 1,
+      "global_writes": [],
+      "global_write_count": 0,
+      "vars": {},
+      "external": null
+    }
+  },
+  "TRAY": {
+    "E+NAME+ID+MENUID": {
+      "ret": 0,
+      "errors": [],
+      "command_counter": 4,
+      "global_writes": [],
+      "global_write_count": 0,
+      "vars": {
+        "E": -999
+      },
+      "external": null
+    },
+    "E": {
+      "ret": 0,
+      "errors": [],
+      "command_counter": 1,
+      "global_writes": [],
+      "global_write_count": 0,
+      "vars": {
+        "E": -999
+      },
+      "external": null
+    }
+  },
+  "FILEACT": {
+    "FILE": {
+      "ret": 0,
+      "errors": [],
+      "command_counter": 1,
+      "global_writes": [],
+      "global_write_count": 0,
+      "vars": {},
+      "external": null
+    },
+    "FILE+FILE2+COPY": {
+      "ret": null,
+      "errors": [],
+      "command_counter": 3,
+      "global_writes": [],
+      "global_write_count": 0,
+      "vars": {},
+      "external": {
+        "kind": "import",
+        "import": "kernel32.dll!CopyFileA",
+        "fault": "fetch",
+        "site_offset": 1207,
+        "args": [
+          335579424,
+          335587616,
+          0,
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    "FILE+DELETE": {
+      "ret": null,
+      "errors": [],
+      "command_counter": 2,
+      "global_writes": [],
+      "global_write_count": 0,
+      "vars": {},
+      "external": {
+        "kind": "import",
+        "import": "kernel32.dll!DeleteFileA",
+        "fault": "fetch",
+        "site_offset": 1275,
+        "args": [
+          335579424,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    "FILE+CREATE": {
+      "ret": null,
+      "errors": [],
+      "command_counter": 2,
+      "global_writes": [],
+      "global_write_count": 0,
+      "vars": {},
+      "external": {
+        "kind": "object",
+        "import": null,
+        "fault": "read",
+        "site_offset": null,
+        "args": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    "FILE+FOLDER": {
+      "ret": null,
+      "errors": [],
+      "command_counter": 2,
+      "global_writes": [],
+      "global_write_count": 0,
+      "vars": {},
+      "external": {
+        "kind": "object",
+        "import": null,
+        "fault": "read",
+        "site_offset": null,
+        "args": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    "FILE+EXEC": {
+      "ret": null,
+      "errors": [],
+      "command_counter": 2,
+      "global_writes": [],
+      "global_write_count": 0,
+      "vars": {},
+      "external": {
+        "kind": "import",
+        "import": "shell32.dll!ShellExecuteExA",
+        "fault": "fetch",
+        "site_offset": 1904,
+        "args": [
+          "ptr",
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    "FILE+EXEC2": {
+      "ret": null,
+      "errors": [],
+      "command_counter": 2,
+      "global_writes": [],
+      "global_write_count": 0,
+      "vars": {},
+      "external": {
+        "kind": "import",
+        "import": "shell32.dll!ShellExecuteExA",
+        "fault": "fetch",
+        "site_offset": 1588,
+        "args": [
+          "ptr",
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    "FILE+PARAM": {
+      "ret": 0,
+      "errors": [],
+      "command_counter": 2,
+      "global_writes": [],
+      "global_write_count": 0,
+      "vars": {},
+      "external": null
+    },
+    "FILE+CGCASH": {
+      "ret": 0,
+      "errors": [],
+      "command_counter": 2,
+      "global_writes": [],
+      "global_write_count": 0,
+      "vars": {},
+      "external": null
+    },
+    "FILE+SOUNDCASH": {
+      "ret": 0,
+      "errors": [],
+      "command_counter": 2,
+      "global_writes": [],
+      "global_write_count": 0,
+      "vars": {},
+      "external": null
+    },
+    "FILE+ID+JPG": {
+      "ret": 4294967295,
+      "errors": [
+        [
+          "0x45cb10",
+          101250
+        ]
+      ],
+      "command_counter": 3,
+      "global_writes": [],
+      "global_write_count": 0,
+      "vars": {},
+      "external": null
+    },
+    "FILE+ID+PNG": {
+      "ret": 4294967295,
+      "errors": [
+        [
+          "0x45cb10",
+          101250
+        ]
+      ],
+      "command_counter": 3,
+      "global_writes": [],
+      "global_write_count": 0,
+      "vars": {},
+      "external": null
+    },
+    "FILE+ID+BMP": {
+      "ret": 4294967295,
+      "errors": [
+        [
+          "0x45cb10",
+          101250
+        ]
+      ],
+      "command_counter": 3,
+      "global_writes": [],
+      "global_write_count": 0,
+      "vars": {},
+      "external": null
+    }
+  },
+  "ERROR": {
+    "COM_CG": {
+      "ret": 0,
+      "errors": [],
+      "command_counter": 1,
+      "global_writes": [],
+      "global_write_count": 0,
+      "vars": {},
+      "external": null
+    },
+    "NO": {
+      "ret": 0,
+      "errors": [],
+      "command_counter": 1,
+      "global_writes": [],
+      "global_write_count": 0,
+      "vars": {},
+      "external": null
+    },
+    "SET": {
+      "ret": 0,
+      "errors": [],
+      "command_counter": 1,
+      "global_writes": [],
+      "global_write_count": 0,
+      "vars": {},
+      "external": null
+    },
+    "COM_CGACT": {
+      "ret": 0,
+      "errors": [],
+      "command_counter": 1,
+      "global_writes": [],
+      "global_write_count": 0,
+      "vars": {},
+      "external": null
+    },
+    "COM_CLIPACT": {
+      "ret": 0,
+      "errors": [],
+      "command_counter": 1,
+      "global_writes": [],
+      "global_write_count": 0,
+      "vars": {},
+      "external": null
+    }
+  },
+  "FLASHINFO": {
+    "PLAY+LET": {
+      "ret": 0,
+      "errors": [],
+      "command_counter": 2,
+      "global_writes": [],
+      "global_write_count": 0,
+      "vars": {
+        "PLAY": -999,
+        "LET": 0
+      },
+      "external": null
+    },
+    "X+LET": {
+      "ret": 0,
+      "errors": [],
+      "command_counter": 2,
+      "global_writes": [],
+      "global_write_count": 0,
+      "vars": {
+        "LET": 0
+      },
+      "external": null
+    },
+    "FRAME+LET": {
+      "ret": 0,
+      "errors": [],
+      "command_counter": 2,
+      "global_writes": [],
+      "global_write_count": 0,
+      "vars": {
+        "FRAME": -999,
+        "LET": 0
+      },
+      "external": null
+    },
+    "TOTALFRAME+LET": {
+      "ret": 0,
+      "errors": [],
+      "command_counter": 2,
+      "global_writes": [],
+      "global_write_count": 0,
+      "vars": {
+        "TOTALFRAME": -999,
+        "LET": 0
+      },
+      "external": null
+    },
+    "VAR+LET": {
+      "ret": 0,
+      "errors": [],
+      "command_counter": 2,
+      "global_writes": [],
+      "global_write_count": 0,
+      "vars": {
+        "VAR": -999,
+        "LET": 0
+      },
+      "external": null
+    }
+  },
+  "PRODUCT": {
+    "skipped": "2014-only command (the game table's appended command 99)"
+  }
+}

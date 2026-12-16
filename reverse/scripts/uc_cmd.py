@@ -259,6 +259,12 @@ def write_diff(stem, out, twins=None, skip_report_keys=()):
     for key, value in out.items():
         if key in skipped:
             continue
+        if key not in sdk:  # e.g. a 2014-only command: recorded on the game, absent on 0.474
+            skipped[key] = value.get("skipped", "absent from the SDK run") if isinstance(value, dict) else "absent from the SDK run"
+            continue
+        if isinstance(sdk[key], dict) and set(sdk[key]) == {"skipped"}:  # the SDK run recorded the reason
+            skipped[key] = sdk[key]["skipped"]
+            continue
         compared += 1
         walk(key, sdk[key], json.loads(json.dumps(value, ensure_ascii=False)))
     report = {key: {"skipped": skipped[key]} if key in skipped else {"identical": sdk[key] == json.loads(json.dumps(value, ensure_ascii=False))} for key, value in out.items()}

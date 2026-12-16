@@ -1,0 +1,32 @@
+{
+ "roles": {
+  "identical": true
+ },
+ "set_sweep": {
+  "identical": true
+ },
+ "set2_sweep": {
+  "identical": true
+ },
+ "mask_sweep": {
+  "identical": true
+ },
+ "grid": {
+  "identical": true
+ },
+ "grid_model": {
+  "identical": true
+ },
+ "lut": {
+  "identical": true
+ },
+ "identical_cases": 7,
+ "compared_cases": 7,
+ "differing_leaves": 0,
+ "leaves": [],
+ "twins": {
+  "kernel": "0x435eec",
+  "builder": "0x43635c",
+  "table": "0x768e00"
+ }
+}

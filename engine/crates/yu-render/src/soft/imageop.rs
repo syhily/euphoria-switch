@@ -885,14 +885,20 @@ pub fn transition2_into(
     if x_start >= x_end || y_start >= y_end {
         return out;
     }
-    let set = set.clamp(0, 255);
+    // 0x43649a: f = 256 - min(SET, 255) in 32 bits; f == 256 copies A, f <= 1 copies B, and a
+    // negative SET runs the builder with f > 256.
+    let f = 256i32.wrapping_sub((set as i32).min(255));
+    let copy_from = f == 256;
+    let copy_to = f <= 1;
+    let table = if copy_from || copy_to {
+        [0i32; 256]
+    } else {
+        transition2_weight_table(f, set2 as i32)
+    };
     let out_stride = out.width as usize * 4;
     let from_stride = from.width as usize * 4;
     let to_stride = to.width as usize * 4;
     let mask_stride = mask.width as usize * 4;
-    let table = transition2_weight_table(256 - set as i32, set2);
-    let copy_from = set == 0;
-    let copy_to = set >= 255;
     for ty in y_start..y_end {
         let sy = (ty - dy) as usize;
         let w = (x_end - x_start) as usize;
@@ -965,24 +971,28 @@ fn transition_rect(
     )
 }
 
-fn transition2_weight_table(k: i32, set2: i64) -> [i32; 256] {
-    let s2 = set2.clamp(0, 256) as i32;
+/// The LUT builder `0x436860` (`eax` = f, `edx` = SET2): `SET2 == 256` is a hard threshold at
+/// the mask byte SET (`T[i] = 0` below it, `256` from it); otherwise every entry is
+/// `(i*SET2)/2 + (SET2/2)*f + f - 128*SET2` clamped at 255 only, plus one, in 32-bit arithmetic
+/// (a negative entry stays negative; the pixel loop copies B for every weight <= 1).
+fn transition2_weight_table(f: i32, set2: i32) -> [i32; 256] {
     let mut table = [0i32; 256];
-    if s2 == 256 {
-        let set = 256 - k;
+    if set2 == 256 {
+        let set = 256i32.wrapping_sub(f);
         for (j, w) in table.iter_mut().enumerate() {
             *w = if (j as i32) < set { 0 } else { 256 };
         }
         return table;
     }
+    let base = (set2 >> 1)
+        .wrapping_mul(f)
+        .wrapping_sub(set2 << 7)
+        .wrapping_add(f);
     let mut acc = 0i32;
     for w in table.iter_mut() {
-        let mut v = (acc >> 1) + ((s2 >> 1) * k) + (s2 * -128) + k;
-        if v > 255 {
-            v = 255;
-        }
-        *w = v + 1;
-        acc = acc.wrapping_add(s2);
+        let v = (acc >> 1).wrapping_add(base);
+        *w = if v > 255 { 256 } else { v.wrapping_add(1) };
+        acc = acc.wrapping_add(set2);
     }
     table
 }
@@ -1290,6 +1300,138 @@ mod blend_tests {
 
         assert_eq!(out[0], 101);
         assert_eq!(out[1], 50);
+    }
+
+    /// `p0_transition2_vectors.json` (real CGACT TRANSITION2 on both builds, kernel `0x4363f4`,
+    /// LUT builder `0x436860`): the builder's table for eight (SET, SET2) pairs, the SET sweep
+    /// (SET2 absent), the SET2 sweep (SET=64), the mask sweep (SET=64, SET2=128, mask blue
+    /// byte) and the 1440-case grid (SET from -50 to 256, SET2 absent/0..300, mask byte,
+    /// three A/B pairs) replay exactly through `transition2_into`; the game-build evidence is
+    /// identical (`_game_diff`: 6/6 cases, 0 leaves) and the kernel, builder and table twins
+    /// are the generator-paired addresses.
+    #[test]
+    fn transition2_sweeps_match_the_kernel_on_both_builds() {
+        use crate::test_evidence::{get, ints, rows};
+        let a = [200u8, 100, 50, 255];
+        let b = [50u8, 60, 70, 255];
+        let px = |path: String, ev: &[(String, String)]| -> [u8; 4] {
+            let v = ints(get(ev, &path));
+            [v[0] as u8, v[1] as u8, v[2] as u8, v[3] as u8]
+        };
+        // the port's entry point with the evidence's layer roles: D (base) <- blend(A, B, mask C).
+        // The evidence is engine BGRA; the port's textures are RGBA.
+        let rgba = |bgra: [u8; 4]| [bgra[2], bgra[1], bgra[0], bgra[3]];
+        let run = |set: i64, set2: i64, a: [u8; 4], b: [u8; 4], mask: u8| -> [u8; 4] {
+            let out = transition2_into(
+                tex(2, 2, [9, 9, 9, 255]),
+                &tex(2, 2, rgba(a)),
+                &tex(2, 2, rgba(b)),
+                &tex(2, 2, rgba([mask, 0, 0, 255])),
+                0,
+                0,
+                set,
+                set2,
+            );
+            rgba([out.rgba[0], out.rgba[1], out.rgba[2], out.rgba[3]])
+        };
+        let lut_indices = [0usize, 1, 2, 3, 63, 127, 199, 255];
+        let check = |ev: &[(String, String)]| {
+            assert_eq!(get(ev, "roles.result_layer"), "\"ID4\"");
+            assert_eq!(get(ev, "roles.flag_set"), "true");
+            assert_eq!(get(ev, "roles.id4_alpha_ignored"), "true");
+            assert_eq!(get(ev, "roles.set2_0_equals_absent"), "true");
+            assert_eq!(get(ev, "grid_model"), "\"exact\"");
+            let has = |path: String| ev.iter().any(|(k, _)| *k == path);
+            // the builder's table per (SET, SET2): T[0..3], T[63], T[127], T[199], T[255]
+            let mut luts = 0;
+            while has(format!("lut.{luts}.set")) {
+                let set: i64 = get(ev, &format!("lut.{luts}.set")).parse().unwrap();
+                let set2: i64 = get(ev, &format!("lut.{luts}.set2")).parse().unwrap();
+                let f = 256i32.wrapping_sub((set as i32).min(255));
+                let table = transition2_weight_table(f, set2 as i32);
+                let want = ints(get(ev, &format!("lut.{luts}.entries")));
+                for (i, w) in lut_indices.into_iter().zip(want) {
+                    assert_eq!(table[i], w as i32, "lut {set}/{set2} T[{i}]");
+                }
+                luts += 1;
+            }
+            assert_eq!(luts, 8);
+            // every grid case (SET x SET2 x mask x A/B pair) replays through the port
+            let mut grid = 0;
+            while has(format!("grid.{grid}.set")) {
+                let base = format!("grid.{grid}");
+                let set: i64 = get(ev, &format!("{base}.set")).parse().unwrap();
+                let set2: i64 = if get(ev, &format!("{base}.set2")) == "null" {
+                    0
+                } else {
+                    get(ev, &format!("{base}.set2")).parse().unwrap()
+                };
+                let mask: u8 = get(ev, &format!("{base}.mask")).parse().unwrap();
+                let av = ints(get(ev, &format!("{base}.a")));
+                let bv = ints(get(ev, &format!("{base}.b")));
+                let a_ = [av[0] as u8, av[1] as u8, av[2] as u8, av[3] as u8];
+                let b_ = [bv[0] as u8, bv[1] as u8, bv[2] as u8, bv[3] as u8];
+                assert_eq!(
+                    px(format!("{base}.out"), ev),
+                    run(set, set2, a_, b_, mask),
+                    "{base}"
+                );
+                grid += 1;
+            }
+            assert_eq!(grid, 1440);
+            for set in [0, 1, 2, 32, 64, 128, 200, 254, 255, 256, 300] {
+                assert_eq!(
+                    px(format!("set_sweep.{set}"), ev),
+                    run(set, 0, a, b, 128),
+                    "SET={set}"
+                );
+            }
+            for set2 in [0, 1, 32, 64, 128, 200, 255, 256] {
+                assert_eq!(
+                    px(format!("set2_sweep.{set2}"), ev),
+                    run(64, set2, a, b, 128),
+                    "SET2={set2}"
+                );
+            }
+            for mask in [0, 1, 32, 64, 127, 128, 200, 255] {
+                assert_eq!(
+                    px(format!("mask_sweep.{mask}"), ev),
+                    run(64, 128, a, b, mask as u8),
+                    "mask={mask}"
+                );
+            }
+        };
+        check(&rows(include_str!(
+            "../../../../../reverse/evidence/p0_transition2_vectors.flat.tsv"
+        )));
+        let game = rows(include_str!(
+            "../../../../../reverse/evidence/p0_transition2_vectors_game.flat.tsv"
+        ));
+        check(&game);
+        let diff = rows(include_str!(
+            "../../../../../reverse/evidence/p0_transition2_vectors_game_diff.flat.tsv"
+        ));
+        assert_eq!(get(&diff, "differing_leaves"), "0");
+        assert_eq!(get(&diff, "identical_cases"), "7");
+        assert_eq!(get(&diff, "compared_cases"), "7");
+        let check = rows(include_str!(
+            "../../../../../reverse/evidence/sdk_game_address_check.flat.tsv"
+        ));
+        assert_eq!(
+            get(&diff, "twins.kernel"),
+            get(&check, "paired.transition2_kernel.game")
+        );
+        assert_eq!(
+            get(&diff, "twins.builder"),
+            get(&check, "paired.transition2_lut.game")
+        );
+        let normalized = rows(include_str!(
+            "../../../../../reverse/evidence/sdk_game_map_normalized.flat.tsv"
+        ));
+        assert_eq!(
+            get(&diff, "twins.table"),
+            get(&normalized, "0x436860.operands.0x767060")
+        );
     }
 
     #[test]

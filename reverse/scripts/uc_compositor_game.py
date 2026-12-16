@@ -33,6 +33,7 @@ CG_HANDLER = 0x420900     # twin of 0x42041c
 BLEND_INIT = 0x454F2C     # twin of 0x453650
 STARTUP_LOOP = 0x45ACF5   # twin of 0x458cd5
 REALLOC = 0x4618A8        # twin of 0x45f4c8
+ROOT_SLOT = 0x7E4454    # twin of 0x7e04a4: the address the handlers read the root node from
 
 # Game image struct field offsets.
 X, Y, W, H, ALPHA, T, TA, FLAG, MODE, E, BUF, MASK, FNAME, REF = (
@@ -105,6 +106,7 @@ class Compositor:
         self.e.p32(G["kw_types"], self.DATA + 0x500)
         self.e.p32(G["kw_strs"], self.DATA + 0x600)
         self.e.p32(G["rec_types"], self.DATA + 0x300)
+        self.e.p32(ROOT_SLOT, self.DATA + 0x700)
         self.u.mem_write(self.DATA + 0x100, b"\x00" * 0x200)
 
         self.u.hook_add(UC_HOOK_CODE, self._hook_code)

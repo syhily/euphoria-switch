@@ -233,7 +233,8 @@ def main():
         ("fps_draw_inc", 0x412858), ("dirty_clear_tree", 0x412864), ("compose", 0x421911),
         ("ea_flush", 0x426C74), ("masked_kernel", 0x402F40), ("scheduler_rerun", 0x404598),
         ("sound_volume", 0x41C418), ("movie_volume", 0x4440D4), ("sound_pan", 0x41C588),
-        ("path_resolver", 0x45646C),
+        ("path_resolver", 0x45646C), ("transition2_kernel", 0x4363F4), ("transition2_lut", 0x436860),
+        ("transition2_blend", 0x436758),
     ):
         rec = byte_map.get(f"{sdk:#x}") or {}
         game = rec.get("game")

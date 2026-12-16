@@ -2013,6 +2013,21 @@
    "ok": true,
    "sdk": "0x426b68"
   },
+  "transition2_blend": {
+   "game": "0x436254",
+   "ok": true,
+   "sdk": "0x436758"
+  },
+  "transition2_kernel": {
+   "game": "0x435eec",
+   "ok": true,
+   "sdk": "0x4363f4"
+  },
+  "transition2_lut": {
+   "game": "0x43635c",
+   "ok": true,
+   "sdk": "0x436860"
+  },
   "window_compose": {
    "game": "0x408968",
    "ok": true,
@@ -2050,8 +2065,8 @@
   "kernels_total": 4,
   "keywords": 3,
   "keywords_total": 3,
-  "paired": 29,
-  "paired_total": 29,
+  "paired": 32,
+  "paired_total": 32,
   "workers": 7,
   "workers_total": 7
  },

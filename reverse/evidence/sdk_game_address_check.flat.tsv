@@ -1162,6 +1162,15 @@ paired.taskend_unlink.sdk	"0x449f14"
 paired.touch.game	"0x426628"
 paired.touch.ok	true
 paired.touch.sdk	"0x426b68"
+paired.transition2_blend.game	"0x436254"
+paired.transition2_blend.ok	true
+paired.transition2_blend.sdk	"0x436758"
+paired.transition2_kernel.game	"0x435eec"
+paired.transition2_kernel.ok	true
+paired.transition2_kernel.sdk	"0x4363f4"
+paired.transition2_lut.game	"0x43635c"
+paired.transition2_lut.ok	true
+paired.transition2_lut.sdk	"0x436860"
 paired.window_compose.game	"0x408968"
 paired.window_compose.ok	true
 paired.window_compose.sdk	"0x408618"
@@ -1193,8 +1202,8 @@ summary.kernels	4
 summary.kernels_total	4
 summary.keywords	3
 summary.keywords_total	3
-summary.paired	29
-summary.paired_total	29
+summary.paired	32
+summary.paired_total	32
 summary.workers	7
 summary.workers_total	7
 workers.0x15.generated	"0x41d7dc"

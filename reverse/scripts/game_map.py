@@ -594,17 +594,6 @@ def byte_pair(sdk_fn, disp):
     return int(got, 16)
 
 
-def instruction_operands(sdk_site):
-    """The numeric operands of the twin of the instruction at `sdk_site` (an instruction-level
-    derivation; the twin must have the same shape)."""
-    game = _images()[1]
-    site = instruction(sdk_site)
-    step = next(g for g in _disasm(game, site, 0x10) if g[0] == site)
-    import re
-
-    return [int(x, 16) for x in re.findall(r"0x[0-9a-f]+", step[2])], step[1], step[2]
-
-
 def handler_callees(sdk_handler):
     """`{sdk_callee: game_callee}` for the distinct direct call targets of a table-paired handler,
     paired in first-call order (the handler structure is the same); at least one callee must be

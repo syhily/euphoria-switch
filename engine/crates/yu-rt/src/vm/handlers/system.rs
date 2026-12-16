@@ -534,7 +534,7 @@ impl Vm {
                         Boundary::Script,
                         "DIALOG[LETSTR] target must be a string variable (engine error 0x18b14)",
                     )
-                    .into())
+                    .into());
                 }
             }
         }
@@ -649,5 +649,211 @@ impl Vm {
             Boundary::Script,
             format!("SYSTEM[SX={width} SY={height}]: the engine screen size was updated (backbuffer rebuild belongs to the host)"),
         ));
+    }
+}
+
+#[cfg(test)]
+mod remaining_command_tests {
+    use super::*;
+    use crate::tables::YscmTable;
+    use crate::test_evidence::{get, int, rows};
+    use yu_format::yscm::{Arg, Command, CommandTable};
+
+    const COMMANDS: [&str; 20] = [
+        "S_INT",
+        "S_FLT",
+        "S_STR",
+        "END",
+        "SAVEEND",
+        "MOVIEEND",
+        "SOUNDEND",
+        "SOUNDINFO",
+        "MOVIE",
+        "YMV",
+        "MENU",
+        "MENUINFO",
+        "LABELINFO",
+        "CLIPACT",
+        "TRAY",
+        "FILEACT",
+        "ERROR",
+        "FLASHINFO",
+        "FLASHEND",
+        "YMVEND",
+    ];
+
+    fn table_for(version: u32) -> Vec<HandlerKind> {
+        let commands = (0..121u8)
+            .map(|i| Command {
+                name: COMMANDS
+                    .get(usize::from(i))
+                    .map_or_else(|| format!("X{i}"), <&str>::to_string)
+                    .into(),
+                argc: 0,
+                args: Vec::<Arg>::new(),
+            })
+            .collect();
+        let yscm = YscmTable::from_format(CommandTable {
+            version,
+            commands,
+            messages: vec![Vec::new(); 37],
+            key_table: Box::new([0u8; 256]),
+        })
+        .expect("synthetic yscm");
+        build_handler_table(
+            &yscm,
+            &crate::semantics::SemanticProfile::from_yscm_version(version),
+        )
+    }
+
+    /// `p2_remaining_commands_game.json` against the SDK run: the 21 commands no other suite
+    /// executes (static declarations, END / SAVEEND, the `*END` commands, the `*INFO` queries,
+    /// MENU, CLIPACT, TRAY, FILEACT, ERROR) run identically on the game build except three
+    /// FILEACT call-site offsets (the 2014 handler body is laid out differently; the imports
+    /// and their arguments agree); PRODUCT exists only in the 2014 table (command 99). Every
+    /// twin is a generator-verified handler address. The runtime facts the port models:
+    /// S_INT / S_FLT / S_STR are the `xor eax,eax; ret` handler (`0x4905c0` / `0x445bf0`:
+    /// return 0, no variable is touched) and route to `Noop` in both profiles; END sets the
+    /// end flag (`0x7e05e8`) and RESTART the restart flag (`0x7e0284`) on top; LABELINFO
+    /// writes 1 / 0 into LET only when EXIST is given; MOVIE[X,Y,SX,SY] stores the four
+    /// rectangle globals.
+    #[test]
+    fn remaining_commands_match_on_both_builds() {
+        let sdk = rows(include_str!(
+            "../../../../../../reverse/evidence/p2_remaining_commands.flat.tsv"
+        ));
+        let game = rows(include_str!(
+            "../../../../../../reverse/evidence/p2_remaining_commands_game.flat.tsv"
+        ));
+        let diff = rows(include_str!(
+            "../../../../../../reverse/evidence/p2_remaining_commands_game_diff.flat.tsv"
+        ));
+        for (path, _) in &game {
+            assert!(
+                path.starts_with("PRODUCT.") || sdk.iter().any(|(k, _)| k == path),
+                "{path}: the game run adds PRODUCT only"
+            );
+        }
+        let documented = [
+            ("FILEACT.FILE+DELETE.external.site_offset", 1275, 1229),
+            ("FILEACT.FILE+EXEC.external.site_offset", 1904, 1858),
+            ("FILEACT.FILE+EXEC2.external.site_offset", 1588, 1542),
+        ];
+        for (path, value) in &sdk {
+            if path.starts_with("PRODUCT.") {
+                continue;
+            }
+            let twin = get(&game, path);
+            if let Some((_, s, g)) = documented.iter().find(|(p, _, _)| p == path) {
+                assert_eq!(int(value), *s, "{path} (SDK)");
+                assert_eq!(int(twin), *g, "{path} (game)");
+                continue;
+            }
+            assert_eq!(twin, value, "{path}");
+        }
+        assert_eq!(get(&diff, "identical_cases"), "19");
+        assert_eq!(get(&diff, "compared_cases"), "20");
+        assert_eq!(get(&diff, "differing_leaves"), "3");
+        assert_eq!(
+            get(&diff, "PRODUCT.skipped"),
+            "\"2014-only command (the game table's appended command 99)\""
+        );
+        for name in COMMANDS.iter().filter(|n| **n != "FILEACT") {
+            assert_eq!(get(&diff, &format!("{name}.identical")), "true", "{name}");
+        }
+        assert_eq!(get(&diff, "FILEACT.identical"), "false");
+        for (i, (path, s, g)) in documented.into_iter().enumerate() {
+            assert_eq!(
+                get(&diff, &format!("leaves.{i}.path")),
+                &format!("\"{path}\"")
+            );
+            assert_eq!(int(get(&diff, &format!("leaves.{i}.sdk"))), s);
+            assert_eq!(int(get(&diff, &format!("leaves.{i}.game"))), g);
+        }
+        let check = rows(include_str!(
+            "../../../../../../reverse/evidence/sdk_game_address_check.flat.tsv"
+        ));
+        for name in COMMANDS {
+            let twin = get(&diff, &format!("twins.{}", name.to_lowercase()));
+            assert!(
+                check
+                    .iter()
+                    .any(|(k, v)| k.starts_with("handlers.") && k.ends_with(".game") && v == twin),
+                "{name}: twin {twin} is a generator-verified game handler"
+            );
+        }
+        assert_eq!(
+            get(&diff, "twins.product"),
+            get(&check, "game_extra_commands.99.game")
+        );
+
+        // the runtime facts the port models
+        for name in ["S_INT", "S_FLT", "S_STR"] {
+            let base = format!("{name}.0+0.");
+            assert_eq!(get(&sdk, &format!("{base}ret")), "0", "{name} returns 0");
+            assert_eq!(get(&sdk, &format!("{base}global_write_count")), "0");
+            assert_eq!(get(&sdk, &format!("{base}external")), "null");
+            assert_eq!(get(&sdk, &format!("{base}vars.0")), "-999");
+        }
+        for version in [495, 555] {
+            let table = table_for(version);
+            for name in ["S_INT", "S_FLT", "S_STR"] {
+                let kind = table[COMMANDS.iter().position(|c| *c == name).unwrap()];
+                assert!(
+                    matches!(kind, HandlerKind::Noop),
+                    "v{version}: {name} is the runtime no-op"
+                );
+            }
+            for (i, name) in COMMANDS.iter().enumerate() {
+                assert!(
+                    !matches!(table[i], HandlerKind::Unknown | HandlerKind::ScriptError),
+                    "v{version}: {name} has a handler"
+                );
+            }
+        }
+        assert_eq!(get(&sdk, "END.(none).global_write_count"), "1");
+        assert_eq!(get(&sdk, "END.(none).global_writes.0.addr"), "\"0x7e05e8\"");
+        assert_eq!(get(&sdk, "END.(none).global_writes.0.new"), "[1]");
+        assert_eq!(get(&sdk, "END.RESTART.global_write_count"), "2");
+        assert_eq!(
+            get(&sdk, "END.RESTART.global_writes.0.addr"),
+            "\"0x7e0284\""
+        );
+        assert_eq!(
+            get(&sdk, "END.RESTART.global_writes.1.addr"),
+            "\"0x7e05e8\""
+        );
+        assert_eq!(get(&sdk, "LABELINFO.#+LET+EXIST.vars.LET"), "1");
+        assert_eq!(get(&sdk, "LABELINFO.#+LET.vars.LET"), "-999");
+        assert_eq!(
+            get(&sdk, "MOVIE.X+Y+SX+SY.global_write_count"),
+            "4",
+            "MOVIE[X,Y,SX,SY] stores the rectangle"
+        );
+        for (i, addr) in ["0x7e050c", "0x7e0510", "0x7e0514", "0x7e0518"]
+            .into_iter()
+            .enumerate()
+        {
+            assert_eq!(
+                get(&sdk, &format!("MOVIE.X+Y+SX+SY.global_writes.{i}.addr")),
+                &format!("\"{addr}\"")
+            );
+        }
+        assert_eq!(
+            get(&sdk, "FILEACT.FILE+FILE2+COPY.external.import"),
+            "\"kernel32.dll!CopyFileA\""
+        );
+        assert_eq!(
+            get(&sdk, "FILEACT.FILE+DELETE.external.import"),
+            "\"kernel32.dll!DeleteFileA\""
+        );
+        assert_eq!(
+            get(&sdk, "FILEACT.FILE+EXEC.external.import"),
+            "\"shell32.dll!ShellExecuteExA\""
+        );
+        assert_eq!(
+            get(&sdk, "CLIPACT.TEXT+SET.external.import"),
+            "\"kernel32.dll!GlobalAlloc\""
+        );
     }
 }

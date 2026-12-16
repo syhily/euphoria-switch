@@ -1,0 +1,197 @@
+{
+  "hide_fg": {
+    "c1": [
+      128,
+      0,
+      128,
+      255
+    ],
+    "copy": [
+      0,
+      0,
+      255,
+      255
+    ],
+    "root_after_cgact": [
+      0,
+      0,
+      255,
+      255
+    ],
+    "steps": [
+      "classify",
+      "lookup",
+      "flush",
+      "flush",
+      "dirty",
+      "compose(in_dl=1)",
+      "classify",
+      "lookup",
+      "dirty",
+      "copy2",
+      "dirty"
+    ],
+    "key_steps": [
+      "classify",
+      "lookup",
+      "flush",
+      "compose(in_dl=1)",
+      "classify",
+      "lookup",
+      "copy2"
+    ],
+    "root_flag7e_frame_end": 1,
+    "root_flag7e_cgact": 0,
+    "frame_end_steps": [
+      "compose(in_dl=0)"
+    ],
+    "jobs_during_cgact": [
+      {
+        "job": "0x65",
+        "parent": ":/W0",
+        "child": "BG",
+        "mask": null,
+        "src_xy": [
+          0,
+          0
+        ],
+        "dst_xy": [
+          0,
+          0
+        ],
+        "wh": [
+          4,
+          4
+        ],
+        "mode": 0,
+        "alpha": 256,
+        "flag7e": 0
+      }
+    ],
+    "c2": [
+      0,
+      0,
+      255,
+      255
+    ],
+    "copy2": [
+      0,
+      0,
+      255,
+      255
+    ],
+    "ret": 0,
+    "ret2": 0,
+    "fg_live_e": 0,
+    "copy_all": true,
+    "copy2_all": true
+  },
+  "repaint_fg": {
+    "c1": [
+      128,
+      0,
+      128,
+      255
+    ],
+    "copy": [
+      0,
+      128,
+      128,
+      255
+    ],
+    "root_after_cgact": [
+      0,
+      128,
+      128,
+      255
+    ],
+    "steps": [
+      "classify",
+      "lookup",
+      "flush",
+      "flush",
+      "compose(in_dl=1)",
+      "classify",
+      "lookup",
+      "dirty",
+      "copy2",
+      "dirty"
+    ],
+    "key_steps": [
+      "classify",
+      "lookup",
+      "flush",
+      "compose(in_dl=1)",
+      "classify",
+      "lookup",
+      "copy2"
+    ],
+    "root_flag7e_frame_end": 1,
+    "root_flag7e_cgact": 0,
+    "frame_end_steps": [
+      "compose(in_dl=0)"
+    ],
+    "jobs_during_cgact": [
+      {
+        "job": "0x65",
+        "parent": ":/W0",
+        "child": "BG",
+        "mask": null,
+        "src_xy": [
+          0,
+          0
+        ],
+        "dst_xy": [
+          0,
+          0
+        ],
+        "wh": [
+          4,
+          4
+        ],
+        "mode": 0,
+        "alpha": 256,
+        "flag7e": 0
+      },
+      {
+        "job": "0x65",
+        "parent": ":/W0",
+        "child": "FG",
+        "mask": null,
+        "src_xy": [
+          0,
+          0
+        ],
+        "dst_xy": [
+          0,
+          0
+        ],
+        "wh": [
+          4,
+          4
+        ],
+        "mode": 0,
+        "alpha": 128,
+        "flag7e": 0
+      }
+    ],
+    "c2": [
+      0,
+      128,
+      128,
+      255
+    ],
+    "copy2": [
+      0,
+      128,
+      128,
+      255
+    ],
+    "ret": 0,
+    "ret2": 0,
+    "fg_live_e": 1,
+    "copy_all": true,
+    "copy2_all": true
+  },
+  "model": "layer-set CGACT: flush the root tree's pending E/A, mark the set's canvas fully dirty, compose the set (in_dl=1), then resolve ID2 and run the operation; the copy is the composition at the command after the flush, not the frame-end buffer"
+}
