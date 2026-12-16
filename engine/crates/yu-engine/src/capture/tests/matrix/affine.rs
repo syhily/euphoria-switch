@@ -15,7 +15,7 @@ pub(super) fn contains_sized(
 }
 
 pub(super) fn sample_sized(
-    source: &[[u8; 4]; 4],
+    source: &[[u8; 4]],
     source_size: (usize, usize),
     x: i64,
     y: i64,
@@ -68,7 +68,7 @@ pub(super) fn sample_sized(
 }
 
 pub(super) fn sample(
-    source: &[[u8; 4]; 4],
+    source: &[[u8; 4]],
     x: i64,
     y: i64,
     dx: i64,

@@ -4214,6 +4214,34 @@ mod tests {
     /// `reverse/evidence/cpu_blend_transition.tsv` (real CGACT TRANSITION handler, 1x1 target):
     /// the output pixel for `T = set`. `T = 127` is `127`, the scalar tail of the kernel, not the
     /// `pavgb` pair value `128`.
+    /// The TRANSITION result for a source kind. A group canvas keeps the alpha of its clear
+    /// wherever only the scalar kernel wrote the pixel (`render_compositor_vectors`
+    /// `r1_r2_nested_group_and_flag7e`), so the copy of the 1x1 group is `[B, 0, R, 0]`;
+    /// TRANSITION blends alpha like the colours and sets the target's flag (§7.6), so that
+    /// result composites per pixel at `eff = sa + 1 = 1` over the clear: the game's floor leaves
+    /// `[9, 10, 13, 255]`, the GPU's fixed pipeline rounds the same weights to
+    /// `[9, 11, 14, 255]`.
+    fn expected_transition_rgba_for(source: TransitionSource, set: i64, gpu: bool) -> Vec<u8> {
+        let blended = expected_transition_rgba(set);
+        if !matches!(source, TransitionSource::Group) {
+            return blended;
+        }
+        // Per-pixel Normal at `eff = 1` over the clear `[9, 11, 13]`: the game floors each
+        // `dst + ((src - dst) * eff >> 8)`, the GPU's fixed pipeline rounds the same weights.
+        let clear = [9i32, 11, 13];
+        let mut out = vec![0u8; 4];
+        for c in 0..3 {
+            let (dst, src) = (clear[c], i32::from(blended[c as usize]));
+            out[c] = if gpu {
+                ((dst * 256 + (src - dst) + 128) / 256).clamp(0, 255) as u8
+            } else {
+                (dst + ((src - dst) >> 8)).clamp(0, 255) as u8
+            };
+        }
+        out[3] = 255;
+        out
+    }
+
     fn expected_transition_rgba(set: i64) -> Vec<u8> {
         let text = include_str!("../../../../reverse/evidence/cpu_blend_transition.tsv");
         for line in text.lines().skip(1).filter(|line| !line.is_empty()) {
@@ -4243,7 +4271,7 @@ mod tests {
                     let gfx = cgact_transition_variant_state(set, anchored, source);
                     assert_eq!(
                         renderer.render_frame(&gfx.frame()).surface.rgba,
-                        expected_transition_rgba(set),
+                        expected_transition_rgba_for(source, set, false),
                         "set={set} source={source:?} anchored={anchored}"
                     );
                 }
@@ -4262,7 +4290,7 @@ mod tests {
                     let gfx = cgact_transition_variant_state(set, anchored, source);
                     assert_eq!(
                         renderer.render_frame(&gfx.frame()).unwrap().surface.rgba,
-                        expected_transition_rgba(set),
+                        expected_transition_rgba_for(source, set, true),
                         "set={set} source={source:?} anchored={anchored}"
                     );
                 }

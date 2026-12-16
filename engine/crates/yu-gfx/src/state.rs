@@ -6854,30 +6854,23 @@ impl GfxState {
 
     /// The scale edit and the identity of the pixels it reads (a loaded asset's buffer); other
     /// edits and other sources have none.
-    fn scale_identity(
-        edit: &SurfaceEdit<'_>,
-        surface: &crate::FrozenSurface,
-    ) -> Option<(ScaleEdit, *const u8)> {
-        let key = match edit {
-            SurfaceEdit::Scale(_, size, linear, region) => ScaleEdit::Scale {
+    fn scale_identity(edit: &SurfaceEdit<'_>) -> Option<ScaleEdit> {
+        match edit {
+            SurfaceEdit::Scale(_, size, linear, region) => Some(ScaleEdit::Scale {
                 size: *size,
                 linear: *linear,
                 region: *region,
-            },
-            SurfaceEdit::ScaleHundredths(_, size, region) => ScaleEdit::Hundredths {
+            }),
+            SurfaceEdit::ScaleHundredths(_, size, region) => Some(ScaleEdit::Hundredths {
                 size: *size,
                 region: *region,
-            },
-            SurfaceEdit::Size4(_, size, region) => ScaleEdit::Size4 {
+            }),
+            SurfaceEdit::Size4(_, size, region) => Some(ScaleEdit::Size4 {
                 size: *size,
                 region: *region,
-            },
-            _ => return None,
-        };
-        let crate::FrozenSurface::Asset(asset) = surface else {
-            return None;
-        };
-        Some((key, std::rc::Rc::as_ptr(asset.pixels()) as *const u8))
+            }),
+            _ => None,
+        }
     }
 
     fn update_surface(
@@ -6993,13 +6986,29 @@ impl GfxState {
         };
         // The same scale on the same pixels leaves the layer as it is: the script re-issues a
         // sprite's SIZE2 every frame, and running it again would only mint a new frozen version
-        // of identical pixels for the renderer to upload again.
-        let identity = Self::scale_identity(&edit, &surface);
-        if let Some((key, source)) = identity {
+        // of identical pixels for the renderer to upload again. The pixels are identified by
+        // the input layer's texture (a frozen version id or an asset key, neither reused), never
+        // by a buffer address: a freed buffer's address comes back for the next allocation, and
+        // a scale that happens to read from it would then be mistaken for the recorded one.
+        let identity = Self::scale_identity(&edit)
+            .filter(|_| matches!(surface, crate::FrozenSurface::Asset(_)))
+            .map(|key| {
+                let source = match &edit {
+                    SurfaceEdit::Scale(input, ..)
+                    | SurfaceEdit::ScaleHundredths(input, ..)
+                    | SurfaceEdit::Size4(input, ..) => {
+                        self.nodes.get(*input).map(|n| n.layer.texture.clone())
+                    }
+                    _ => None,
+                };
+                (key, source)
+            })
+            .and_then(|(key, source)| source.map(|source| (key, source)));
+        if let Some((key, ref source)) = identity {
             let current = self.image_results.get(target);
             if current.is_some_and(|last| {
                 last.edit == key
-                    && last.source == source
+                    && last.source == *source
                     && matches!(self.nodes.get(target).map(|n| &n.layer.texture), Some(TextureRef::Snapshot(id)) if *id == last.result)
             }) {
                 if let Some(value) = flag {
@@ -9554,11 +9563,12 @@ fn snapshot_region_display(
     (width > 0 && height > 0).then_some((SizeU32 { width, height }, Some((x0, y0))))
 }
 
-/// A scale edit and the pixels it read: the key of [`GfxState::image_results`].
-#[derive(Clone, Copy, PartialEq)]
+/// A scale edit, the input layer's texture it read (a frozen version id or an asset key) and
+/// the frozen version it produced: the record of [`GfxState::image_results`].
+#[derive(Clone, PartialEq)]
 struct ImageResult {
     edit: ScaleEdit,
-    source: *const u8,
+    source: TextureRef,
     result: CopyId,
 }
 
@@ -9710,6 +9720,9 @@ fn paint_flag(action: &ImageAction, set: Option<&EngineValue>, whole_layer: bool
         ImageAction::RectPaint3 => Some(true),
         ImageAction::RectPaint2 if alpha == Some(255) => Some(!whole_layer),
         ImageAction::RectPaint2 => Some(true),
+        // TRANSITION / TRANSITION2 write the result in place and set the target's transparency
+        // flag (RE-EUPHORIA.md §7.6): the target composites per pixel from then on.
+        ImageAction::Other("transition" | "transition2") => Some(true),
         _ if action.is_resize() => Some(true),
         _ => None,
     }
@@ -10624,6 +10637,107 @@ mod snapshot_index_tests {
         let image = state.image_log.last().unwrap();
         assert_eq!(image.texts, [draw]);
         assert_ne!(image.texts_signature, 0);
+    }
+
+    #[test]
+    fn repeated_cross_scale_reuse_follows_the_input_texture_not_a_buffer_address() {
+        let mut state = state();
+        let assets = crate::ResidentAssets::default();
+        // The store keeps the decoded files alive; the state only holds weak references.
+        let mut store = Vec::new();
+        let publish =
+            |store: &mut Vec<std::rc::Rc<crate::surface::Texture>>, name: &[u8], base: u8| {
+                let key: std::rc::Rc<[u8]> = std::rc::Rc::from(name);
+                let pixels = std::rc::Rc::new(crate::surface::Texture {
+                    width: 4,
+                    height: 2,
+                    rgba: (0..8u8)
+                        .flat_map(|n| [base.wrapping_add(n * 3), n, 255 - n, 255])
+                        .collect(),
+                });
+                assets.publish(key.clone(), &pixels);
+                store.push(pixels);
+                key.to_vec()
+            };
+        let a = LayerId::new(b":/W0/A".to_vec());
+        let b = LayerId::new(b":/W0/B".to_vec());
+        let c = LayerId::new(b":/W0/C".to_vec());
+        let d = LayerId::new(b":/W0/D".to_vec());
+        for (layer, name, base) in [(&a, b"a.png".as_slice(), 0), (&d, b"d.png".as_slice(), 40)] {
+            state.create_image(
+                layer,
+                TextureRef::Asset(publish(&mut store, name, base)),
+                Some(SizeU32 {
+                    width: 4,
+                    height: 2,
+                }),
+            );
+        }
+        state.set_resident_assets(assets);
+        // C is a frozen copy of A: the SIZE2 input is a frozen version with its own buffer.
+        state.cgact_copy(CopyKind::Copy2, &a, &c, None, None, None, None);
+        let clean = |state: &GfxState| {
+            assert!(
+                state
+                    .diagnostics()
+                    .iter()
+                    .all(|diag| matches!(diag.severity, "Info" | "Verbose")),
+                "{:?}",
+                state.diagnostics()
+            );
+        };
+        let size2 = |state: &mut GfxState, input: &LayerId| {
+            state.cgact_image(
+                "SIZE2",
+                ImageAction::SizeBilinear,
+                input,
+                Some(b.clone()),
+                None,
+                None,
+                None,
+                Some(2.0),
+                Some(1.0),
+                None,
+                None,
+                None,
+                None,
+                false,
+            );
+            clean(state);
+        };
+        let version = |state: &GfxState| match &state.nodes[&b].layer.texture {
+            TextureRef::Snapshot(id) => *id,
+            other => panic!("B shows {other:?}"),
+        };
+        let pixels = |state: &GfxState, id: CopyId| {
+            state
+                .frozen_surface(id)
+                .unwrap()
+                .pixel(0, 0)
+                .unwrap()
+                .to_vec()
+        };
+        size2(&mut state, &c);
+        let first = version(&state);
+        // The script re-issues the same SIZE2 every frame: the frozen version is reused.
+        size2(&mut state, &c);
+        assert_eq!(version(&state), first);
+        let first_pixels = pixels(&state, first);
+        // C's version is replaced (its buffer freed) right before C shows other pixels and
+        // drives the same SIZE2: a reuse record keyed on the buffer address can meet the
+        // fresh buffer on the freed address and keep the old scaled pixels for it.
+        state.cgact_copy(CopyKind::Copy2, &d, &c, None, None, None, None);
+        clean(&state);
+        assert!(matches!(
+            state.nodes[&c].layer.texture,
+            TextureRef::Snapshot(_)
+        ));
+        size2(&mut state, &c);
+        let second = version(&state);
+        assert_ne!(second, first);
+        assert_ne!(pixels(&state, second), first_pixels);
+        size2(&mut state, &c);
+        assert_eq!(version(&state), second);
     }
 
     #[test]

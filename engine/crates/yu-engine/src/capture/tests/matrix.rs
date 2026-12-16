@@ -311,6 +311,17 @@ struct Model {
     transition: Option<(i64, i64)>,
     mask: Option<[[u8; 4]; 4]>,
     screen_group: Option<PanelChild>,
+    /// Screen-layer facts a screen COPY's composition needs, mirroring the layer fields the
+    /// command path keeps: Z, creation order (same-Z layers draw in it), position, the
+    /// transparency flag (`img+0x7e`) and the loaded file's alpha channel (None once the
+    /// layer shows a frozen snapshot).
+    z: [i64; 4],
+    created: [u64; 4],
+    pos: [(i64, i64); 4],
+    alpha_aware: [bool; 4],
+    asset_alpha: [Option<bool>; 4],
+    clock: u64,
+    group_created: u64,
     bitmap: Option<[[u8; 4]; 4]>,
     pending_bitmap: Option<u32>,
     tinted: bool,
@@ -342,6 +353,13 @@ impl Model {
             transition: None,
             mask: None,
             screen_group: None,
+            z: [0; 4],
+            created: [0; 4],
+            pos: [(0, 0); 4],
+            alpha_aware: [false; 4],
+            asset_alpha: [None; 4],
+            clock: 0,
+            group_created: 0,
             bitmap: None,
             pending_bitmap: None,
             tinted: false,
@@ -374,6 +392,8 @@ impl Model {
             }
             ColdFullCopy(i, attrs) => self.execute(ColdCellCopy(i, attrs, [0, 0, 1, 1]))?,
             ColdCellCopy(i, attrs, rect) => {
+                self.born(i);
+                self.alpha_aware[i] = true;
                 let sheet = decoded_bitmap_fixture(self.pending_bitmap.take()?);
                 let [left, top, right, bottom] = clamp_region(rect, 2, 2);
                 let size = (
@@ -471,6 +491,11 @@ impl Model {
                 self.cropped = false;
                 let pixels = bitmap_fixture(rgb);
                 if screen {
+                    self.born(1);
+                    self.z[1] = z;
+                    self.pos[1] = (x, y);
+                    self.alpha_aware[1] = true;
+                    self.asset_alpha[1] = Some(true);
                     self.tile = Some((x, y));
                     self.layers[1] = Some(pixels.concat());
                     self.sizes[1] = (2, 2);
@@ -585,6 +610,10 @@ impl Model {
                 self.group_alpha = alpha;
             }
             PlaceGroup(screen, x, y, z, visible) => {
+                if screen && self.screen_group.is_none() {
+                    self.group_created = self.clock;
+                    self.clock += 1;
+                }
                 self.group_alpha = 256;
                 let (target, pixels) = self.nested?;
                 if target != screen {
@@ -609,65 +638,9 @@ impl Model {
                 self.screen_group.take()?;
                 self.nested = None;
             }
-            ScreenCopy(_) if self.screen_group.is_some() => {
-                let group = self.screen_group?;
-                let mut pixels = self.layers[0].clone()?;
-                if self.sizes[0] != (w, h) {
-                    return None;
-                }
-                if group.visible {
-                    if let (Some((t, ta)), Some(mask)) = (self.transition, self.mask) {
-                        for (n, dst) in pixels.chunks_exact_mut(4).enumerate() {
-                            let (x, y) = ((n % w) as i64 - group.x, (n / w) as i64 - group.y);
-                            if (0..2).contains(&x) && (0..2).contains(&y) {
-                                transition::reference(
-                                    dst,
-                                    &group.pixels?[(y * 2 + x) as usize],
-                                    &mask[(y * 2 + x) as usize],
-                                    t,
-                                    ta,
-                                    self.group_alpha,
-                                );
-                            }
-                        }
-                    } else {
-                        // A child group composites into its parent opaquely (`in_DL = 1` forces
-                        // `img+0x7e = 0`): one opaque Normal job per group row.
-                        let (left, right) = (group.x.max(0), (group.x + 2).min(w as i64));
-                        if left < right {
-                            let mut mm3 = [0; 4];
-                            for row in 0..2i64 {
-                                let y = group.y + row;
-                                if y < 0 || y >= h as i64 {
-                                    continue;
-                                }
-                                let mut job = blend::Job::new(
-                                    0,
-                                    self.group_alpha,
-                                    false,
-                                    (y as usize * w + left as usize) * 4,
-                                    (right - left) as usize,
-                                )
-                                .with_mm3(mm3);
-                                for x in left..right {
-                                    let at = (y as usize * w + x as usize) * 4;
-                                    let dst: [u8; 4] = pixels[at..at + 4].try_into().unwrap();
-                                    pixels[at..at + 4].copy_from_slice(&job.blend(
-                                        dst,
-                                        group.pixels?[(row * 2 + x - group.x) as usize],
-                                    ));
-                                }
-                                mm3 = job.mm3();
-                            }
-                        }
-                    }
-                }
-                self.layers[3] = Some(pixels);
-                self.sizes[3] = (w, h);
-                self.visible[3] = true;
-                self.alpha[3] = 256;
-            }
             TransitionMask(rgb) => {
+                self.born(2);
+                self.asset_alpha[2] = Some(false);
                 self.layers[2] = Some(bitmap_fixture(rgb).concat());
                 self.sizes[2] = (2, 2);
                 self.visible[2] = true;
@@ -678,6 +651,10 @@ impl Model {
             }
             Transition(_, t, ta) | GroupTransition(_, t, ta) => self.transition = Some((t, ta)),
             ScreenTile(x, y) => {
+                self.born(1);
+                self.z[1] = 1;
+                self.pos[1] = (x, y);
+                self.alpha_aware[1] = true;
                 self.cropped = false;
                 self.tile = Some((x, y));
                 let mut pixels = [0, 0, 0, 255].repeat(4);
@@ -688,76 +665,13 @@ impl Model {
                 self.alpha[1] = 256;
             }
             ScreenCopy(_) | ScreenCopyRegion(..) => {
-                let (x, y) = self.tile?;
-                let mut pixels = self.layers[0].as_ref()?.clone();
-                let tile = self.layers[1].as_ref()?;
-                let tile_size = self.sizes[1];
-                if self.sizes[0] != (w, h) {
-                    return None;
-                }
-                let mut grid = [[0; 4]; 4];
-                for (dst, src) in grid.iter_mut().zip(tile.chunks_exact(4)) {
-                    *dst = src.try_into().unwrap();
-                }
-                let transition = (self.transition, self.mask);
-                let mut mm3 = [0; 4];
-                for row in 0..h {
-                    // The tile's columns on this row form one contiguous row call.
-                    let Some(left) = (0..w as i64).find(|&px| {
-                        affine::contains_sized(x, y, px, row as i64, tile_size, self.scale)
-                    }) else {
-                        continue;
-                    };
-                    let right = (left..w as i64)
-                        .find(|&px| {
-                            !affine::contains_sized(x, y, px, row as i64, tile_size, self.scale)
-                        })
-                        .unwrap_or(w as i64);
-                    let mut job = None;
-                    for px in left..right {
-                        let at = (row * w + px as usize) * 4;
-                        let source = affine::sample_sized(
-                            &grid,
-                            tile_size,
-                            x,
-                            y,
-                            px,
-                            row as i64,
-                            self.scale,
-                            self.linear,
-                        );
-                        let dst: [u8; 4] = pixels[at..at + 4].try_into().unwrap();
-                        if let (Some((t, ta)), Some(mask)) = (&transition.0, &transition.1) {
-                            let mask =
-                                affine::sample(mask, x, y, px, row as i64, self.scale, self.linear);
-                            transition::reference(
-                                &mut pixels[at..at + 4],
-                                &source,
-                                &mask,
-                                *t,
-                                *ta,
-                                self.alpha[1],
-                            );
-                        } else {
-                            // One 0.474 kernel call per row, the row's byte offset in the
-                            // buffer deciding the scalar head; the picture is an RGBA file.
-                            let job = job.get_or_insert_with(|| {
-                                blend::Job::new(
-                                    self.mode,
-                                    self.alpha[1],
-                                    true,
-                                    at,
-                                    (right - left) as usize,
-                                )
-                                .with_mm3(mm3)
-                            });
-                            pixels[at..at + 4].copy_from_slice(&job.blend(dst, source));
-                        }
-                    }
-                    if let Some(job) = job {
-                        mm3 = job.mm3();
-                    }
-                }
+                self.born(3);
+                self.alpha_aware[3] = false;
+                self.asset_alpha[3] = None;
+                // The layer-set CGACT flushes pending E/A and composes the set before COPY2
+                // runs (`screen_copy_timing_vectors.json`): the copy is the screen as the
+                // layers stand at the command.
+                let mut pixels = self.compose_screen()?;
                 if let ScreenCopyRegion(_, rect) = step {
                     let [left, top, right, bottom] = clamp_region(rect, w, h);
                     let width = (right - left + 1) as usize;
@@ -950,6 +864,7 @@ impl Model {
                     }
                 }
                 let pixels: Vec<u8> = buffer.iter().flat_map(|px| px.iter().copied()).collect();
+                self.born(dst);
                 if attrs || self.layers[dst].is_none() {
                     self.visible[dst] = true;
                     self.alpha[dst] = 256;
@@ -967,6 +882,8 @@ impl Model {
                 self.scale = (1, 1);
             }
             Create(i) => {
+                self.born(i);
+                self.asset_alpha[i] = Some(false);
                 self.cropped = false;
                 self.scale_bases[i] = None;
                 self.sizes[i] = (w, h);
@@ -993,6 +910,8 @@ impl Model {
                 let (old, old_size) = self.scale_bases[src]
                     .take()
                     .unwrap_or((self.layers[src].clone()?, self.sizes[src]));
+                self.born(dst);
+                self.asset_alpha[dst] = None;
                 if self.layers[dst].is_none() {
                     self.visible[dst] = true;
                     self.alpha[dst] = 256;
@@ -1002,6 +921,8 @@ impl Model {
                 self.scale_bases[dst] = None;
             }
             Canvas(i, size) => {
+                self.born(i);
+                self.alpha_aware[i] = true;
                 self.scale_bases[i] = None;
                 self.sizes[i] = size;
                 let mut pixels = [0, 0, 0, 255].repeat(size.0 * size.1);
@@ -1027,6 +948,9 @@ impl Model {
                 if self.sizes[src] != self.sizes[dst] {
                     return None;
                 }
+                // The mask is baked into the layer's frozen surface (alpha = the mask's
+                // blue) and the layer composites per pixel from then on.
+                self.alpha_aware[dst] = true;
                 let blues: Vec<_> = self.layers[src]
                     .as_ref()?
                     .iter()
@@ -1058,6 +982,8 @@ impl Model {
                 }
             }
             Copy(src, dst, attrs, rect) => {
+                self.born(dst);
+                self.copy_flag(src, dst);
                 let input = self.layers[src].as_ref()?;
                 let (w, h) = self.sizes[src];
                 if attrs {
@@ -1104,9 +1030,21 @@ impl Model {
                 self.sizes.swap(a, b);
                 self.visible.swap(a, b);
                 self.alpha.swap(a, b);
+                self.pos.swap(a, b);
+                self.alpha_aware.swap(a, b);
+                self.asset_alpha.swap(a, b);
             }
-            Rotate(_, 0) => {}
+            Rotate(i, 0) => {
+                // ROTATION sets the transparency flag to `degrees % 180 != 0` whatever the
+                // angle does to the pixels, and the layer shows a frozen snapshot afterwards.
+                if self.layers[i].is_some() {
+                    self.alpha_aware[i] = false;
+                    self.asset_alpha[i] = None;
+                }
+            }
             Rotate(i, 180) => {
+                self.alpha_aware[i] = false;
+                self.asset_alpha[i] = None;
                 let (w, h) = self.sizes[i];
                 let old = self.layers[i].clone()?;
                 let mut rotated = Vec::with_capacity(old.len());
@@ -1118,11 +1056,16 @@ impl Model {
                 }
                 self.layers[i] = Some(rotated);
             }
-            Rotate(i, _) => self.layers[i] = Some(vec![204; self.sizes[i].0 * self.sizes[i].1 * 4]),
+            Rotate(i, _) => {
+                self.alpha_aware[i] = true;
+                self.asset_alpha[i] = None;
+                self.layers[i] = Some(vec![204; self.sizes[i].0 * self.sizes[i].1 * 4]);
+            }
             Priority(i, 0) => self.execute(Scale(i, (4, 4), false, None))?,
             Priority(i, 1) => self.execute(Modify(i, Invert))?,
             Priority(..) => return None,
             Modify(i, op) => {
+                self.asset_alpha[i] = None;
                 self.scale_bases[i] = None;
                 let (w, h) = self.sizes[i];
                 let bytes = self.layers[i].as_mut()?;
@@ -1163,6 +1106,18 @@ impl Model {
                         }
                     }
                 }
+                if let Paint(mode, value, rect) = op {
+                    let whole_layer = rect.is_none_or(|rect| {
+                        let [l, t, r, b] = clamp_region(rect, w, h);
+                        l == 0 && t == 0 && r == w as i64 - 1 && b == h as i64 - 1
+                    });
+                    self.alpha_aware[i] = match mode {
+                        3 => true,
+                        2 if (value & 0xff) == 255 => !whole_layer,
+                        2 => true,
+                        _ => self.alpha_aware[i],
+                    };
+                }
                 if i == 2 && self.mask.is_some() {
                     self.mask = Some(std::array::from_fn(|n| {
                         bytes[n * 4..n * 4 + 4].try_into().unwrap()
@@ -1172,6 +1127,187 @@ impl Model {
             Render => self.flush_ea(),
         }
         Some(())
+    }
+
+    /// A layer that comes into existence: its creation order is its draw order among same-Z
+    /// layers (`0x457c44` appends at the tail of its Z bucket) and it starts at the origin with
+    /// the transparency flag clear.
+    fn born(&mut self, i: usize) {
+        if self.layers[i].is_none() {
+            self.created[i] = self.clock;
+            self.clock += 1;
+            self.z[i] = 0;
+            self.pos[i] = (0, 0);
+            self.alpha_aware[i] = false;
+            self.asset_alpha[i] = None;
+        }
+    }
+
+    /// A copy from a layer that still shows its loaded file: the command first syncs the
+    /// source's transparency flag from the file's alpha channel, then copies the flag
+    /// (`0x42ab47`); the target shows a frozen snapshot afterwards.
+    fn copy_flag(&mut self, src: usize, dst: usize) {
+        if let Some(flag) = self.asset_alpha[src] {
+            self.alpha_aware[src] = flag;
+        }
+        self.alpha_aware[dst] = self.alpha_aware[src];
+        self.asset_alpha[dst] = None;
+    }
+
+    /// The screen as a COPY composes it at the command (`freeze_composite`'s walk): the clear
+    /// colour, then every live screen item in (Z, creation) order through the 0.474 row jobs —
+    /// a layer at its position with its alpha, blend mode and transparency flag, the placed
+    /// screen group as opaque rows.
+    fn compose_screen(&self) -> Option<Vec<u8>> {
+        let (w, h) = (self.w, self.h);
+        let mut screen = [0u8, 0, 0, 255].repeat(w * h);
+        let mut order: Vec<(i64, u64, usize)> = (0..4)
+            .filter(|&i| self.layers[i].is_some())
+            .map(|i| (self.z[i], self.created[i], i))
+            .collect();
+        let group = self.screen_group.map(|group| {
+            let created = self.group_created;
+            order.push((group.z, created, 4));
+            group
+        });
+        order.sort();
+        for &(_, _, i) in &order {
+            if i == 4 {
+                screen = self.compose_screen_group(screen, group?)?;
+                continue;
+            }
+            if !self.visible[i] || self.alpha[i] <= 0 {
+                continue;
+            }
+            let pixels = self.layers[i].as_ref()?;
+            screen = self.compose_layer(screen, pixels, i)?;
+        }
+        Some(screen)
+    }
+
+    /// One screen layer over the screen so far: its frozen surface sampled (nearest, the
+    /// engine's integer mapping) at its position and extent, one row call per screen row it
+    /// covers, with its alpha, transparency flag, blend mode and transition.
+    fn compose_layer(&self, mut screen: Vec<u8>, pixels: &[u8], i: usize) -> Option<Vec<u8>> {
+        let (w, h) = (self.w, self.h);
+        let (x, y) = self.pos[i];
+        let covered = self.sizes[i];
+        let scale = if i == 1 { self.scale } else { (1, 1) };
+        // The frame filter applies to a scaled layer only; an unscaled one is drawn 1:1.
+        let linear = self.linear && scale != (1, 1);
+        let mode = if i == 1 { self.mode } else { 0 };
+        let transition = if i == 1 {
+            (self.transition, self.mask)
+        } else {
+            (None, None)
+        };
+        if covered.0 == 0 || covered.1 == 0 {
+            return Some(screen);
+        }
+        let mut grid = Vec::with_capacity(covered.0 * covered.1);
+        for src in pixels.chunks_exact(4) {
+            grid.push(src.try_into().unwrap());
+        }
+        let mut mm3 = [0; 4];
+        for row in 0..h {
+            // The layer's columns on this row form one contiguous row call.
+            let Some(left) = (0..w as i64)
+                .find(|&px| affine::contains_sized(x, y, px, row as i64, covered, scale))
+            else {
+                continue;
+            };
+            let right = (left..w as i64)
+                .find(|&px| !affine::contains_sized(x, y, px, row as i64, covered, scale))
+                .unwrap_or(w as i64);
+            let mut job = None;
+            for px in left..right {
+                let at = (row * w + px as usize) * 4;
+                let source =
+                    affine::sample_sized(&grid, covered, x, y, px, row as i64, scale, linear);
+                let dst: [u8; 4] = screen[at..at + 4].try_into().unwrap();
+                if let (Some((t, ta)), Some(mask)) = (transition.0, transition.1) {
+                    let mask = affine::sample(&mask, x, y, px, row as i64, scale, linear);
+                    transition::reference(
+                        &mut screen[at..at + 4],
+                        &source,
+                        &mask,
+                        t,
+                        ta,
+                        self.alpha[i],
+                    );
+                } else {
+                    // One 0.474 kernel call per row, the row's byte offset in the buffer
+                    // deciding the scalar head; the picture is an RGBA file.
+                    let job = job.get_or_insert_with(|| {
+                        blend::Job::new(
+                            mode,
+                            self.alpha[i],
+                            self.alpha_aware[i],
+                            at,
+                            (right - left) as usize,
+                        )
+                        .with_mm3(mm3)
+                    });
+                    screen[at..at + 4].copy_from_slice(&job.blend(dst, source));
+                }
+            }
+            if let Some(job) = job {
+                mm3 = job.mm3();
+            }
+        }
+        Some(screen)
+    }
+
+    /// The placed screen group over the screen so far (opaque rows, `in_DL = 1`).
+    fn compose_screen_group(&self, mut pixels: Vec<u8>, group: PanelChild) -> Option<Vec<u8>> {
+        let (w, h) = (self.w, self.h);
+        if group.visible {
+            if let (Some((t, ta)), Some(mask)) = (self.transition, self.mask) {
+                for (n, dst) in pixels.chunks_exact_mut(4).enumerate() {
+                    let (x, y) = ((n % w) as i64 - group.x, (n / w) as i64 - group.y);
+                    if (0..2).contains(&x) && (0..2).contains(&y) {
+                        transition::reference(
+                            dst,
+                            &group.pixels?[(y * 2 + x) as usize],
+                            &mask[(y * 2 + x) as usize],
+                            t,
+                            ta,
+                            self.group_alpha,
+                        );
+                    }
+                }
+            } else {
+                // A child group composites into its parent opaquely (`in_DL = 1` forces
+                // `img+0x7e = 0`): one opaque Normal job per group row.
+                let (left, right) = (group.x.max(0), (group.x + 2).min(w as i64));
+                if left < right {
+                    let mut mm3 = [0; 4];
+                    for row in 0..2i64 {
+                        let y = group.y + row;
+                        if y < 0 || y >= h as i64 {
+                            continue;
+                        }
+                        let mut job = blend::Job::new(
+                            0,
+                            self.group_alpha,
+                            false,
+                            (y as usize * w + left as usize) * 4,
+                            (right - left) as usize,
+                        )
+                        .with_mm3(mm3);
+                        for x in left..right {
+                            let at = (y as usize * w + x as usize) * 4;
+                            let dst: [u8; 4] = pixels[at..at + 4].try_into().unwrap();
+                            pixels[at..at + 4].copy_from_slice(
+                                &job.blend(dst, group.pixels?[(row * 2 + x - group.x) as usize]),
+                            );
+                        }
+                        mm3 = job.mm3();
+                    }
+                }
+            }
+        }
+        Some(pixels)
     }
 }
 
@@ -3237,6 +3373,83 @@ fn screen_snapshot_uses_command_pixels_and_survives_source_deletion() {
     }
 }
 
+/// `reverse/evidence/screen_copy_timing_vectors.json`: a layer-set CGACT flushes the root
+/// tree's pending E/A and composes the set before COPY2 runs, so a screen COPY right after
+/// `CG[E=0]` hides the foreground and one after a repaint shows the new pixels — the screen
+/// as it stands at the command, never the previous frame end's buffer.
+#[test]
+fn screen_copy_is_the_composition_at_the_command_after_the_ea_flush() {
+    let mut runner = Runner::new(false);
+    let background = [0, 0, 255, 255];
+    for hide in [true, false] {
+        let mut steps = vec![
+            Canvas(0, (3, 3)),
+            Modify(0, Paint(1, 0x0000ff, None)),
+            ScreenTile(0, 0),
+            Modify(1, Paint(1, 0xff0000, None)),
+            Render,
+        ];
+        if hide {
+            steps.push(Show(1, false));
+        } else {
+            steps.extend([Modify(1, Paint(1, 0x00ff00, None))]);
+        }
+        steps.extend([ScreenCopy(false), End(0), End(1), Render]);
+        for (n, step) in steps.iter().enumerate() {
+            assert!(legal(&steps[..=n]), "illegal at {n}: {step:?}");
+        }
+        let mut model = Model::new((3, 3), 0);
+        for step in &steps {
+            model.execute(*step).unwrap();
+        }
+        // The 2x2 foreground tile covers the top-left four pixels unless it is hidden.
+        let mut expected = vec![background; 9];
+        if !hide {
+            for at in [0, 1, 3, 4] {
+                expected[at] = [0, 255, 0, 255];
+            }
+        }
+        assert_eq!(
+            model.layers[3],
+            Some(expected.iter().flat_map(|px| px.iter().copied()).collect()),
+            "{steps:?}"
+        );
+        runner.run((3, 3), 0, &steps).unwrap();
+    }
+}
+
+/// Release-tier seed 47118280 (minimized): the SIZE2 reuse record keyed on the input's
+/// buffer address, met layer 0's fresh buffer on the freed address of layer 2's old one and
+/// left the old scaled pixels in place of the new scale.
+#[test]
+fn scale_reuse_follows_the_input_texture_not_a_recycled_buffer_address() {
+    let steps = [
+        Create(0),
+        Copy(0, 1, true, None),
+        Copy(0, 2, false, Some([-1, -1, 4, 0])),
+        Copy(1, 3, false, None),
+        Modify(3, Paint(1, 3444683611, Some([-2, -1, -1, 2]))),
+        Scale(2, (6, 7), false, None),
+        Render,
+        Copy(3, 2, false, Some([2, 2, 4, 2])),
+        Modify(3, Paint(1, 2459424661, Some([3, -2, 3, 2]))),
+        Copy(2, 3, true, None),
+        Scale(2, (4, 1), false, None),
+        Rotate(3, 180),
+        Render,
+        Modify(0, Paint(1, 3258439103, Some([0, 1, 1, 3]))),
+        Copy(0, 3, false, None),
+        Modify(0, H),
+        Copy(0, 3, true, Some([-1, 3, -1, 5])),
+        Scale(0, (2, 3), false, Some([-1, 0, 4, 2])),
+        ScaleTo(0, 2, (4, 1), false, None),
+    ];
+    assert!(legal(&steps));
+    Runner::new(false)
+        .run((4, 4), 47_118_280, &steps)
+        .unwrap_or_else(|err| panic!("{err:?}"));
+}
+
 #[test]
 fn reject_skips_unsupported_commands_and_pixel_corruption() {
     let mut runner = Runner::new(false);
@@ -3896,8 +4109,12 @@ fn legal(steps: &[Step]) -> bool {
             Mode(true, _) if live[1] && matches!(steps[..index], [.., Alpha(1, _)]) => {}
             GroupAlpha(true, _)
                 if nested_screen && matches!(steps[..index], [.., PlaceGroup(true, ..)]) => {}
+            // A screen copy is only generated while no unsized implicit layer set is live:
+            // whether the game draws a set that never received SX/SY is not evidenced
+            // (RENDER-2.0.md), so those screens stay outside the matrix.
             ScreenCopy(_)
                 if nested_screen
+                    && children == [0; 2]
                     && live == [true, false, false, false]
                     && matches!(
                         steps[..index],
@@ -3928,11 +4145,17 @@ fn legal(steps: &[Step]) -> bool {
             ScreenCopy(_) | ScreenCopyRegion(..)
                 if live == [true, true, false, false] && children == [0; 2] =>
             {
-                let prefix = &steps[..index];
-                let prefix = match prefix {
-                    [rest @ .., Render] => rest,
-                    _ => prefix,
+                // The copy composes the layers as they stand at the command (after the E/A
+                // flush), so frame ends, visibility/alpha changes and a repaint of the
+                // picture may follow the shape below before the copy.
+                let prefix = match &steps[..index] {
+                    [rest @ .., Render, Modify(1, Paint(1 | 3, _, None))] => rest,
+                    prefix => prefix,
                 };
+                let mut prefix = prefix;
+                while let [rest @ .., Render | Show(..) | Alpha(..)] = prefix {
+                    prefix = rest;
+                }
                 let prefix = match prefix {
                     [rest @ .., AffinePicture(true, ..)] => rest,
                     [rest @ .., Alpha(1, _), Mode(true, _)] | [rest @ .., Alpha(1, _)] => rest,
