@@ -29,6 +29,17 @@
      } else if #[cfg(target_os = "hurd")] {
          mod hurd;
          // pub(crate) use hurd::*;
+@@ -189,6 +189,7 @@
+         #[cfg(target_env = "gnu")]
+         pub use net::route::*;
+     } else if #[cfg(target_vendor = "apple")] {
++        #[allow(unused_imports)]
+         pub use pthread::*;
+         pub use pthread_::introspection::*;
+         pub use pthread_::pthread_spis::*;
+         pub use pthread_::spawn::*;
+         pub use pthread_::stack_np::*;
+         pub use signal::*;
 --- a/src/unix/newlib/mod.rs	2006-07-24 09:21:28
 +++ b/src/unix/newlib/mod.rs	2026-12-11 23:19:16
 @@ -1,7 +1,16 @@
