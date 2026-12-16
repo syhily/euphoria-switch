@@ -19,13 +19,22 @@ if [ ! -f "$SRC/.euphoria-switch-libc" ]; then
   cp -r "$(rustc --print sysroot)/lib/rustlib/src/rust/library" "$ROOT/target/switch-rust-src/"
   chmod -R u+w "$ROOT/target/switch-rust-src"
   printf '\n# euphoria-switch: devkitA64 newlib types for aarch64 Horizon\nlibc = { path = "../../../engine/third_party/libc" }\n' >> "$SRC/Cargo.toml"
-  python3 -I - "$SRC/Cargo.lock" <<'PY'
+  python3 -I - "$SRC/Cargo.lock" "$ROOT/engine/third_party/libc/Cargo.toml" <<'PY'
 import re, sys
-p = sys.argv[1]
-s = open(p).read()
-s, n = re.subn(r'name = "libc"\nversion = "[^"]+"\nsource = "[^"]+"\nchecksum = "[^"]+"\n', 'name = "libc"\nversion = "0.2.191"\n', s)
-assert n == 1, "libc entry not found in std's Cargo.lock"
-open(p, 'w').write(s)
+lock_path, manifest_path = sys.argv[1], sys.argv[2]
+s = open(lock_path).read()
+manifest = open(manifest_path).read()
+version = re.search(r'^name = "libc"\nversion = "([^"]+)"', manifest, re.M).group(1)
+entry = re.search(r'name = "libc"\nversion = "([^"]+)"\nsource = "[^"]+"\nchecksum = "[^"]+"\n', s)
+assert entry is not None, "libc entry not found in std's Cargo.lock"
+expected = entry.group(1)
+sv = lambda v: tuple(int(x) for x in v.split("."))
+assert version.split(".")[:2] == expected.split(".")[:2] and sv(version) >= sv(expected), (
+    f"libc bootstrap is {version}, but std's Cargo.lock expects {expected}; "
+    "update the pinned crate and patch first"
+)
+s = s.replace(entry.group(0), f'name = "libc"\nversion = "{version}"\n')
+open(lock_path, 'w').write(s)
 PY
   touch "$SRC/.euphoria-switch-libc"
 fi
