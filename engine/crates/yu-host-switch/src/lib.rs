@@ -359,7 +359,7 @@ pub fn run() -> Result<(), String> {
         let visible = visibility.visible(
             engine.input_settings(),
             cursor,
-            |code| engine.input_counter(code).unwrap_or(0),
+            |code| engine.input_counter(i64::from(code)).unwrap_or(0),
             started.elapsed().as_millis() as u64,
         );
         if frame.report.rendered {
