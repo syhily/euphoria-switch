@@ -513,7 +513,9 @@ def case_taskend_and_task_files():
     }
 
 
-def encode_scriptpos(name, line, pc, if_entry=None):
+def encode_scriptpos(
+    name, line, pc, if_entry=None, gosub_entry=None, loop_entry=None
+):
     out = bytearray(bytes(range(1, 9)))
 
     def byte(v):
@@ -532,8 +534,28 @@ def encode_scriptpos(name, line, pc, if_entry=None):
         byte(loop_depth)
         u32(entry_pc)
         u32(end_pc)
-    for _ in range(4):
+    if gosub_entry is None:
         byte(0)
+        byte(0)
+    else:
+        if_depth, loop_depth, return_pc, return_script = gosub_entry
+        byte(0)
+        byte(1)
+        byte(if_depth)
+        byte(loop_depth)
+        u32(return_pc)
+        u32(return_script)
+    if loop_entry is None:
+        byte(0)
+    else:
+        if_depth, body_pc, end_pc, counter, limit = loop_entry
+        byte(1)
+        byte(if_depth)
+        u32(body_pc)
+        u32(end_pc)
+        u32(counter)
+        u32(limit)
+    byte(0)
     u32(line)
     u32(pc)
     u32(len(name))
@@ -541,7 +563,7 @@ def encode_scriptpos(name, line, pc, if_entry=None):
     return bytes(out)
 
 
-def run_task_scriptpos_case(if_entry=None):
+def run_task_scriptpos_case(if_entry=None, gosub_entry=None, loop_entry=None):
     p = P2Probe()
     node = p.alloc(0x100, fill=0)
     ctx = p.alloc(0x9000, fill=0)
@@ -567,7 +589,9 @@ def run_task_scriptpos_case(if_entry=None):
     p.e.p32(paths, path)
     p.e.p32(TASK_CMD_G[0x7E05D0], paths)
     p.e.p32(TASK_CMD_G[0x7E04F0], 1)
-    blob = encode_scriptpos(b"test.yst", 55, 0x123, if_entry)
+    blob = encode_scriptpos(
+        b"test.yst", 55, 0x123, if_entry, gosub_entry, loop_entry
+    )
     r = p.run_handler(
         TASK_CMD,
         77,
@@ -586,7 +610,18 @@ def run_task_scriptpos_case(if_entry=None):
         "if_entry_pc": p.r32(ctx + 0x4C),
         "if_end_pc": p.r32(ctx + 0x14C),
         "gosub_depth": p.u.mem_read(ctx + 0x24D, 1)[0],
+        "gosub_if_depth": p.u.mem_read(ctx + 0x24E, 1)[0],
+        "gosub_loop_depth": p.u.mem_read(ctx + 0x28E, 1)[0],
+        "gosub_return_pc": p.r32(ctx + 0x2D0),
+        "gosub_return_script": struct.unpack(
+            "<H", p.u.mem_read(ctx + 0x3D0, 2)
+        )[0],
         "loop_depth": p.u.mem_read(ctx + 0x550, 1)[0],
+        "loop_if_depth": p.u.mem_read(ctx + 0x551, 1)[0],
+        "loop_body_pc": p.r32(ctx + 0x594),
+        "loop_end_pc": p.r32(ctx + 0x694),
+        "loop_counter": p.i64(ctx + 0x798),
+        "loop_limit": p.i64(ctx + 0x998),
     }
     assert result["script"] == 0 and result["pc"] == 0x123 and result["text_line"] == 55
     return result
@@ -599,6 +634,23 @@ def case_task_scriptpos():
     assert result["if_entry"]["if_loop_depth"] == 3
     assert result["if_entry"]["if_entry_pc"] == 0x100
     assert result["if_entry"]["if_end_pc"] == 0x200
+    result["gosub_entry"] = run_task_scriptpos_case(
+        None, (2, 3, 0x4000, 7), None
+    )
+    assert result["gosub_entry"]["gosub_depth"] == 1
+    assert result["gosub_entry"]["gosub_if_depth"] == 2
+    assert result["gosub_entry"]["gosub_loop_depth"] == 3
+    assert result["gosub_entry"]["gosub_return_pc"] == 0x4000
+    assert result["gosub_entry"]["gosub_return_script"] == 7
+    result["loop_entry"] = run_task_scriptpos_case(
+        None, None, (4, 0x300, 0x500, 1, 10)
+    )
+    assert result["loop_entry"]["loop_depth"] == 1
+    assert result["loop_entry"]["loop_if_depth"] == 4
+    assert result["loop_entry"]["loop_body_pc"] == 0x300
+    assert result["loop_entry"]["loop_end_pc"] == 0x500
+    assert result["loop_entry"]["loop_counter"] == 1
+    assert result["loop_entry"]["loop_limit"] == 10
     return result
 
 

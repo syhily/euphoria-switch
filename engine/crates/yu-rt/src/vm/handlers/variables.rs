@@ -2040,5 +2040,25 @@ mod tests {
         assert_eq!(get(&sdk, "task_scriptpos.if_entry.if_loop_depth"), "3");
         assert_eq!(get(&sdk, "task_scriptpos.if_entry.if_entry_pc"), "256");
         assert_eq!(get(&sdk, "task_scriptpos.if_entry.if_end_pc"), "512");
+        assert_eq!(get(&sdk, "task_scriptpos.gosub_entry.gosub_depth"), "1");
+        assert_eq!(get(&sdk, "task_scriptpos.gosub_entry.gosub_if_depth"), "2");
+        assert_eq!(
+            get(&sdk, "task_scriptpos.gosub_entry.gosub_loop_depth"),
+            "3"
+        );
+        assert_eq!(
+            get(&sdk, "task_scriptpos.gosub_entry.gosub_return_pc"),
+            "16384"
+        );
+        assert_eq!(
+            get(&sdk, "task_scriptpos.gosub_entry.gosub_return_script"),
+            "7"
+        );
+        assert_eq!(get(&sdk, "task_scriptpos.loop_entry.loop_depth"), "1");
+        assert_eq!(get(&sdk, "task_scriptpos.loop_entry.loop_if_depth"), "4");
+        assert_eq!(get(&sdk, "task_scriptpos.loop_entry.loop_body_pc"), "768");
+        assert_eq!(get(&sdk, "task_scriptpos.loop_entry.loop_end_pc"), "1280");
+        assert_eq!(get(&sdk, "task_scriptpos.loop_entry.loop_counter"), "1");
+        assert_eq!(get(&sdk, "task_scriptpos.loop_entry.loop_limit"), "10");
     }
 }
