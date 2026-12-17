@@ -1888,7 +1888,6 @@ fn draw_layer(
         st.skip_op(op, format!("blend.{}", layer.blend.name()));
         return;
     };
-
     let (scale_x, scale_y) = layer.affine_scale();
 
     let pixel_alpha = layer.alpha_aware
@@ -2385,7 +2384,6 @@ fn draw_image(
     if clip_x1 <= clip_x0 || clip_y1 <= clip_y0 {
         return;
     }
-
     let integral =
         left.fract() == 0.0 && top.fract() == 0.0 && width.fract() == 0.0 && height.fract() == 0.0;
     let dest_w_u = width as u32;
@@ -2507,7 +2505,7 @@ fn draw_image(
 
                 let mut out = dst_px;
                 for c in 0..3 {
-                    let engine_byte = if per_channel { c } else { 0 };
+                    let engine_byte = if per_channel { c } else { 2 };
                     let coverage = mul255(
                         src[3],
                         yu_gfx::mask_transition_alpha(
@@ -3104,6 +3102,88 @@ mod tests {
         assert_eq!(checked, 52);
     }
 
+    /// `p0_transition_mask_vectors.json` `lut_and_polarity.samples`: the masked jobs on a mask
+    /// whose channels differ (blue 0/64/128/255, green 0, red complementary). The per-channel job
+    /// (`0x66`: opaque layer, softness 1..255) reads each channel's own byte; the alpha job, the
+    /// threshold path and the uniform fade read the blue byte for every channel.
+    #[test]
+    fn transition_mask_channel_reads_match_the_masked_jobs() {
+        use crate::test_evidence::{get, nested_u8, rows};
+        let evidence = rows(include_str!(
+            "../../../../../reverse/evidence/p0_transition_mask_vectors.flat.tsv"
+        ));
+        let cases = [
+            ("t64_ta64_a256", 64, 64, 256),
+            ("t128_ta0_a256", 128, 0, 256),
+            ("t128_ta64_a128", 128, 64, 128),
+            ("t128_ta64_a256", 128, 64, 256),
+            ("t128_ta128_a256", 128, 128, 256),
+            ("t128_ta256_a256", 128, 256, 256),
+            ("t192_ta64_a256", 192, 64, 256),
+        ];
+        let mask = [(0u8, 0u8, 255u8), (64, 0, 191), (128, 0, 127), (255, 0, 0)];
+        let mut exact = 0;
+        for (name, t, ta, la) in cases {
+            let want: Vec<[u8; 4]> = nested_u8(get(
+                &evidence,
+                &format!("lut_and_polarity.samples.{name}.pixels_b_0_64_128_255"),
+            ))
+            .chunks(4)
+            .map(|c| [c[0], c[1], c[2], c[3]])
+            .collect();
+            for (i, (b, g, r)) in mask.iter().enumerate() {
+                let mut dst = Surface::new(1, 1, [60, 40, 20, 255]);
+                let source = [180u8, 200, 220, 255];
+                let mask_px = [*r, *g, *b, 255];
+                draw_image(
+                    &mut dst,
+                    ImageRef {
+                        width: 1,
+                        height: 1,
+                        rgba: &source,
+                    },
+                    0.0,
+                    0.0,
+                    1.0,
+                    1.0,
+                    la as i16,
+                    BlendMode::Normal,
+                    FilterMode::Point,
+                    Some(TransitionMask {
+                        image: ImageRef {
+                            width: 1,
+                            height: 1,
+                            rgba: &mask_px,
+                        },
+                        t: t as i16,
+                        ta: ta as i16,
+                        layer_a: la as i16,
+                        transform: yu_gfx::MaskTransform {
+                            reverse: false,
+                            flip_h: false,
+                            flip_v: false,
+                        },
+                    }),
+                    false,
+                );
+                let got = [dst.rgba[2], dst.rgba[1], dst.rgba[0], dst.rgba[3]];
+                let delta: Vec<i32> = (0..4)
+                    .map(|c| i32::from(got[c]) - i32::from(want[i][c]))
+                    .collect();
+                if got == want[i] {
+                    exact += 1;
+                } else {
+                    assert!(
+                        delta[..3].iter().all(|d| d.abs() <= 1),
+                        "{name} mask b={b}: {got:?} vs {:?} ({delta:?})",
+                        want[i]
+                    );
+                }
+            }
+        }
+        assert!(exact >= 14, "most masked pixels are exact (exact={exact})");
+    }
+
     /// `render_compositor_vectors_game.json` `r2_mask_kernel_notes` (identical to the SDK run): the masked
     /// jobs never write alpha
     /// (destination alpha 200 survives), the opaque job reads each colour channel's mask byte when
@@ -3126,7 +3206,9 @@ mod tests {
             }
         }
         assert_eq!(names.len(), 5);
+        let bgra = |p: [u8; 4]| [p[2], p[1], p[0], p[3]];
         // Gradient mask: B steps 0/64/128/255 while R runs 255..0, so a per-channel read shows.
+        // Evidence pixels are BGRA as the engine stores them; the surfaces here are RGBA.
         let gradient = [
             [0u8, 0, 255, 255],
             [64, 0, 191, 255],
@@ -3134,8 +3216,7 @@ mod tests {
             [255, 0, 0, 255],
         ]
         .iter()
-        .flatten()
-        .copied()
+        .flat_map(|p| bgra(*p))
         .collect::<Vec<u8>>();
         let flat = [
             [0u8, 0, 0, 255],
@@ -3157,15 +3238,19 @@ mod tests {
                 field("softness") as i16,
                 field("layer_a") as i16,
             );
-            let dst_px: Vec<u8> = nested_u8(get(&evidence, &format!("{case}.params.dst")));
+            let dst_px = bgra(
+                nested_u8(get(&evidence, &format!("{case}.params.dst")))[..4]
+                    .try_into()
+                    .unwrap(),
+            );
             let want = nested_u8(get(&evidence, &format!("{case}.pixels")));
             let mask: &[u8] = if name.contains("gradient") {
                 &gradient
             } else {
                 &flat
             };
-            let mut dst = Surface::new(4, 1, [dst_px[0], dst_px[1], dst_px[2], dst_px[3]]);
-            let source = [220u8, 200, 180, sa].repeat(4);
+            let mut dst = Surface::new(4, 1, dst_px);
+            let source = [180u8, 200, 220, sa].repeat(4);
             draw_image(
                 &mut dst,
                 ImageRef {
@@ -3197,7 +3282,12 @@ mod tests {
                 }),
                 flag7e,
             );
-            assert_eq!(dst.rgba, want, "{name}");
+            let got: Vec<u8> = dst
+                .rgba
+                .chunks_exact(4)
+                .flat_map(|p| bgra(p.try_into().unwrap()))
+                .collect();
+            assert_eq!(got, want, "{name}");
         }
     }
 
@@ -3285,8 +3375,9 @@ mod tests {
             let mut source = vec![0u8; 5 * 4 * 4];
             for row in rows {
                 let (x, y) = (row[3] as u32, row[4] as u32);
-                let d: Vec<u8> = row[5..9].iter().map(|v| *v as u8).collect();
-                let s: Vec<u8> = row[9..13].iter().map(|v| *v as u8).collect();
+                let swap = |v: &[i32]| [v[2] as u8, v[1] as u8, v[0] as u8, v[3] as u8];
+                let d = swap(&row[5..9]);
+                let s = swap(&row[9..13]);
                 // Every group pixel carries the recorded destination pattern; the source image is
                 // the recorded 5x4 block.
                 let idx = (((y * 7 + x) * 4) as usize)..(((y * 7 + x) * 4 + 4) as usize);
@@ -3314,7 +3405,7 @@ mod tests {
             );
             for row in rows {
                 let (x, y) = (row[3] as u32, row[4] as u32);
-                let want = [row[13] as u8, row[14] as u8, row[15] as u8, row[16] as u8];
+                let want = [row[15] as u8, row[14] as u8, row[13] as u8, row[16] as u8];
                 assert_eq!(dst.pixel(x, y).unwrap(), want, "rows {row:?}");
                 checked += 1;
             }

@@ -102,17 +102,12 @@ fn normal_pixel_mmx(
         if build == KernelBuild::Game {
             let words = std::array::from_fn::<u32, 4, _>(|c| (u32::from(dst[c]) << 8) | carry[c]);
             let product = std::array::from_fn::<u32, 4, _>(|c| hi(words[c], 256 - sa));
-            *carry = [
-                product[0] & 0xff,
-                product[0] >> 8,
-                product[1] & 0xff,
-                product[1] >> 8,
-            ];
+            *carry = mm3_thread(product);
             return std::array::from_fn(|c| {
                 sat((u32::from(src[c]) * (sa + 1) >> 8) as i32 + product[c] as i32)
             });
         }
-        let factor = (sa << 8) | u32::from(src[2]);
+        let factor = (sa << 8) | u32::from(src[0]);
         return std::array::from_fn(|c| {
             let (d, s) = (u32::from(dst[c]), u32::from(src[c]));
             sat((hi(s, factor) + hi(d, factor ^ 0xff00)) as i32)
@@ -129,6 +124,16 @@ fn normal_pixel_mmx(
     })
 }
 
+#[inline(always)]
+fn mm3_thread(product: [u32; 4]) -> [u32; 4] {
+    [
+        product[1] & 0xff,
+        product[2] >> 8,
+        product[2] & 0xff,
+        product[1] >> 8,
+    ]
+}
+
 fn screen_full_mmx(
     dst: [u8; 4],
     src: [u8; 4],
@@ -136,9 +141,9 @@ fn screen_full_mmx(
     build: KernelBuild,
 ) -> [u8; 4] {
     let words = [
-        (u32::from(dst[0]) << 8) | (carry[0] & 0xff),
+        (u32::from(dst[0]) << 8) | (carry[1] & 0xff),
         u32::from(dst[1]) << 8,
-        (u32::from(dst[2]) << 8) | (carry[1] & 0xff),
+        (u32::from(dst[2]) << 8) | (carry[2] & 0xff),
         u32::from(dst[3]) << 8,
     ];
     let bump = u32::from(build == KernelBuild::Game);
@@ -494,7 +499,7 @@ fn normal_pixel_mmx_full(dst: [u8; 4], src: [u8; 4], mm3: &mut [u32; 4]) -> [u8;
             return src;
         }
         0 => {
-            *mm3 = [u32::from(dst[0]), 0, u32::from(dst[1]), 0];
+            *mm3 = [u32::from(dst[1]), 0, u32::from(dst[2]), 0];
             return dst;
         }
         _ => {}
@@ -502,12 +507,7 @@ fn normal_pixel_mmx_full(dst: [u8; 4], src: [u8; 4], mm3: &mut [u32; 4]) -> [u8;
     let sa = u32::from(src[3]);
     let words = std::array::from_fn::<u32, 4, _>(|c| (u32::from(dst[c]) << 8) | mm3[c]);
     let product = std::array::from_fn::<u32, 4, _>(|c| hi(words[c], 256 - sa));
-    *mm3 = [
-        product[0] & 0xff,
-        product[0] >> 8,
-        product[1] & 0xff,
-        product[1] >> 8,
-    ];
+    *mm3 = mm3_thread(product);
     std::array::from_fn(|c| sat((u32::from(src[c]) * (sa + 1) >> 8) as i32 + product[c] as i32))
 }
 
@@ -567,6 +567,14 @@ pub fn blend_pixel_isolated(
 
 #[cfg(test)]
 mod tests {
+    fn rgba(px: [u8; 4]) -> [u8; 4] {
+        [px[2], px[1], px[0], px[3]]
+    }
+
+    fn rgba_mm3(b: [u32; 4]) -> [u32; 4] {
+        [b[2], b[1], b[0], b[3]]
+    }
+
     use std::collections::BTreeMap;
 
     use super::*;
@@ -720,7 +728,7 @@ mod tests {
                 a,
                 flag7e == 1,
                 KernelPath::Mmx,
-                &mut bytes(entry[6]),
+                &mut rgba_mm3(bytes(entry[6])),
                 KernelBuild::Game,
             );
             assert_eq!(
@@ -946,8 +954,11 @@ mod tests {
                 let px: Vec<u8> = row[5..13].iter().map(|v| *v as u8).collect();
                 let want: Vec<u8> = row[13..17].iter().map(|v| *v as u8).collect();
                 assert_eq!(
-                    kernel.blend(px[0..4].try_into().unwrap(), px[4..8].try_into().unwrap()),
-                    <[u8; 4]>::try_from(want).unwrap(),
+                    kernel.blend(
+                        rgba(px[0..4].try_into().unwrap()),
+                        rgba(px[4..8].try_into().unwrap())
+                    ),
+                    rgba(<[u8; 4]>::try_from(want).unwrap()),
                     "capture {row:?}"
                 );
                 checked += 1;
@@ -975,12 +986,12 @@ mod tests {
                         let v = if e[3] < 0 { 0 } else { e[3] as u32 };
                         (
                             (e[0] as i32, e[1] as i32, e[2] as i32),
-                            [
+                            rgba_mm3([
                                 v & 0xff,
                                 (v >> 8) & 0xff,
                                 (v >> 16) & 0xff,
                                 (v >> 24) & 0xff,
-                            ],
+                            ]),
                         )
                     })
                     .collect()
@@ -1018,8 +1029,11 @@ mod tests {
                     let px: Vec<u8> = row[5..13].iter().map(|v| *v as u8).collect();
                     let want: Vec<u8> = row[13..17].iter().map(|v| *v as u8).collect();
                     assert_eq!(
-                        kernel.blend(px[0..4].try_into().unwrap(), px[4..8].try_into().unwrap()),
-                        <[u8; 4]>::try_from(want).unwrap(),
+                        kernel.blend(
+                            rgba(px[0..4].try_into().unwrap()),
+                            rgba(px[4..8].try_into().unwrap())
+                        ),
+                        rgba(<[u8; 4]>::try_from(want).unwrap()),
                         "rows {row:?}"
                     );
                     checked += 1;

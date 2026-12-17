@@ -137,13 +137,14 @@ impl Job {
         }
     }
 
-    /// Screen on an opaque layer at full alpha, MMX loop (`0x402840`): the destination words of
-    /// the blue and red channels carry the low byte of the previous pair's products.
+    /// Screen on an opaque layer at full alpha, MMX loop (`0x402840`): the R word carries the low
+    /// byte of the previous pair's G product and the B word that of its B product (the engine's
+    /// `punpcklbw mm0, dst` interleave over its BGRA bytes).
     fn screen_full(&mut self, slot: usize, d: [i64; 4], s: [i64; 4]) -> [u8; 4] {
         let words = [
-            ((d[0] << 8) as u64) | u64::from(self.screen[slot][0] & 0xff),
+            ((d[0] << 8) as u64) | u64::from(self.screen[slot][1] & 0xff),
             (d[1] << 8) as u64,
-            ((d[2] << 8) as u64) | u64::from(self.screen[slot][1] & 0xff),
+            ((d[2] << 8) as u64) | u64::from(self.screen[slot][2] & 0xff),
             (d[3] << 8) as u64,
         ];
         let product =
@@ -197,8 +198,9 @@ impl Job {
             }
             0 if mmx => {
                 if full {
-                    // `0x4020f8`: `punpcklbw mm3, mm0` zero-extends the destination words over
-                    // the previous pixel's products, all four channels take part.
+                    // `0x4020f8`: `punpcklbw mm3, mm0` interleaves the previous pixel's product
+                    // bytes with this pixel's destination bytes, so the R word takes the low byte
+                    // of the previous G product and the B word that of the previous B product.
                     let words = std::array::from_fn::<u64, 4, _>(|c| {
                         ((d[c] << 8) as u64) | u64::from(self.mm3[c])
                     });
@@ -206,9 +208,9 @@ impl Job {
                         high(words[c], (256 - sa) as u64) as u32
                     });
                     self.mm3 = [
-                        product[0] & 0xff,
-                        product[0] >> 8,
                         product[1] & 0xff,
+                        product[2] >> 8,
+                        product[2] & 0xff,
                         product[1] >> 8,
                     ];
                     return std::array::from_fn(|c| {
@@ -472,14 +474,20 @@ fn parse(text: &str) -> Vec<Vec<i64>> {
 }
 
 fn bytes(value: i64) -> [u32; 4] {
-    // -1: the cell's kernel never runs 0x4020f8, so its entry state is unused.
+    // -1: the cell's kernel never runs 0x4020f8, so its entry state is unused. The recorded
+    // register is the engine's BGRA byte order `[lo(pB), hi(pB), lo(pG), hi(pG)]`; the model's
+    // pixels are RGBA, so the R word takes the recorded G byte and the B word the B byte.
     let value = if value < 0 { 0 } else { value as u32 };
     [
-        value & 0xff,
-        (value >> 8) & 0xff,
         (value >> 16) & 0xff,
+        (value >> 8) & 0xff,
+        value & 0xff,
         (value >> 24) & 0xff,
     ]
+}
+
+fn rgba(px: [u8; 4]) -> [u8; 4] {
+    [px[2], px[1], px[0], px[3]]
 }
 
 fn uses_mm3(mode: i64, alpha: i64, pixel_alpha: bool) -> bool {
@@ -561,8 +569,11 @@ fn job_matches_game_build_evidence() {
                 let px: Vec<u8> = row[5..13].iter().map(|v| *v as u8).collect();
                 let want: Vec<u8> = row[13..17].iter().map(|v| *v as u8).collect();
                 assert_eq!(
-                    job.blend(px[0..4].try_into().unwrap(), px[4..8].try_into().unwrap()),
-                    <[u8; 4]>::try_from(want).unwrap(),
+                    job.blend(
+                        rgba(px[0..4].try_into().unwrap()),
+                        rgba(px[4..8].try_into().unwrap())
+                    ),
+                    rgba(<[u8; 4]>::try_from(want).unwrap()),
                     "game rows {row:?}"
                 );
                 checked += 1;
@@ -594,8 +605,11 @@ fn job_matches_game_build_evidence() {
             let px: Vec<u8> = row[5..13].iter().map(|v| *v as u8).collect();
             let want: Vec<u8> = row[13..17].iter().map(|v| *v as u8).collect();
             assert_eq!(
-                job.blend(px[0..4].try_into().unwrap(), px[4..8].try_into().unwrap()),
-                <[u8; 4]>::try_from(want).unwrap(),
+                job.blend(
+                    rgba(px[0..4].try_into().unwrap()),
+                    rgba(px[4..8].try_into().unwrap())
+                ),
+                rgba(<[u8; 4]>::try_from(want).unwrap()),
                 "game capture {row:?}"
             );
             checked += 1;

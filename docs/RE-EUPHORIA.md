@@ -1800,14 +1800,13 @@ compose path saves/restores root `+0x7e` and prefills the root buffer with opaqu
 before composing, and `rgb_digest` ignores the root alpha byte
 because the presented port surface is opaque. Frames from the first `CGACT TEXT` onward are classified
 `pixel_not_comparable["gdi-text"]`, not pixel passes. Final both-build matrix results: `boot-title`
-780/780 and `title-config` 540/540 strict frames match RGB digests on both builds; the other 13
-scenarios compare 917 frames each (remaining frames `gdi-text`), game build 813/917 exact matches with
-104 frames (624–743) differing by 266 pixels per scenario (1–4 pixels/frame, max delta 1, R/B only,
-port one lower) — the documented game `0x4020f8` `mm3` first-row entry-state residual; SDK build 127
-frames (621–747) per scenario differ by the documented SDK-vs-game kernel-build difference because the
-port soft renderer ships `KernelBuild::Game` (sampled frames 621–625: 175–3970 pixels per frame, max
-delta 1, port one above the SDK oracle). The matrix runs with zero faults, zero layer-table
-divergence and zero row divergence on both builds. Large
+780/780, `title-config` 540/540 and `full-run` 540/540 strict frames match RGB digests on both builds;
+the other 13 scenarios compare 917 frames each (remaining frames `gdi-text`): all 917 match on the
+game build, and on the SDK build 127 frames (621–747) per scenario differ by the documented
+SDK-vs-game kernel-build difference because the port soft renderer ships `KernelBuild::Game` (sampled
+frames 621–625: 175–3970 pixels per frame, max delta 1, port one above the SDK oracle). The matrix
+runs with zero faults, zero layer-table divergence, zero row divergence and zero query-value
+divergence on both builds. Large
 traces stay in the work directory under a retention policy. See `RE-GOAL.md` Phase Ⅳ and its harness-stub
 inventory for the full effect on validation.
 
@@ -1863,10 +1862,15 @@ inventory for the full effect on validation.
     per-pixel `A>=256`: SDK `0x4020d4` folds `(sa<<8)|src_R` into every channel
     (`out_c = hi(s_c·f) + hi(d_c·(f^0xFF00))`, so even a fully opaque RGBA pixel loses one step where
     `s_c·src_R` crosses 1/256) → game `0x4020f8` is a clean per-channel
-    `sat((s_c·(sa+1))>>8 + (d_c·(256−sa))>>8)` whose `punpcklbw mm3, mm0` zero-extends the destination
-    words over the previous pixel's products left in `mm3` (B/R words ±1 from the second pixel of a
-    call on; a job's row calls thread the register, the first row reads whatever the previous kernel
-    call left — `cpu_blend_mm3_game.json` records that entry state per probe cell); full-effect
+    `sat((s_c·(sa+1))>>8 + (d_c·(256−sa))>>8)` over the destination words `pmulhuw` leaves in `mm3`:
+    after each pixel `mm3` holds that pixel's four destination products as words `[pB,pG,pR,pA]`, and
+    the next pixel's `punpcklbw mm3, mm0` interleaves its low four bytes `[lo(pB),hi(pB),lo(pG),hi(pG)]`
+    with its own `[dB,dG,dR,dA]`, so its B word is `(dB<<8)|lo(pB_prev)` and its R word
+    `(dR<<8)|lo(pG_prev)` (B/R ±1 from the second pixel of a pair on; G/A carry only the zero high
+    bytes; a job's row calls thread the register, the first row reads whatever the previous kernel
+    call left — `cpu_blend_mm3_game.json` records that entry state per probe cell). Port surfaces are
+    RGBA, so `RowKernel` applies the rule per physical channel: R takes the previous pixel's G
+    product, B its B product; full-effect
     Screen: SDK `d+s−(d·s>>8)` → game `d+s−(d·(s+1)>>8)` (`0x4028c4`, `paddusw` before both
     `pmulhuw`/`psubusw` pairs), both with the previous pair's products leaking into the B/R words
     (`mm0/mm2` never cleared); opaque Add `min(255, d+(s·A>>8))`, full-effect Multiply `d·(s+1)>>8`,
@@ -1878,7 +1882,10 @@ inventory for the full effect on validation.
     is `max(src−dst,0)`, the alpha channel is modified by every opaque kernel, and on the SDK runtime
     a fully opaque pixel through the per-pixel path is not an exact copy (on the game build it is:
     `s·256>>8`). The soft backend is exact on both (`kernels.rs`, `KernelBuild::Game` shipped, the
-    row calls of a job threading the `mm3` state); the wgpu fixed-function path keeps its explicit
+    row calls of a job threading the `mm3` state per physical channel; the evidence rows are BGRA as
+    recorded and are converted to the surfaces' RGBA layout before they reach the kernels —
+    `cpu_blend_rows_game.tsv` through both `RowKernel::blend` and `draw_image` fails on a
+    channel-indexed carry); the wgpu fixed-function path keeps its explicit
     contract (§15).
   - The transparency flag itself (`img+0x7e`): `CG[FILE]` clears it, the PNG decoder (`0x4259fe`) sets
     it for colour types 4/6 only (alpha forced 255 otherwise, `0x4b06c4`), 32-bit BMP sets it
@@ -1952,10 +1959,10 @@ the §1 and §2 tables.
 | CPU blend modes 0–9 | Exact per-kernel integer semantics (scalar/MMX row paths, alpha-channel handling, Screen pair carry) | Soft: `yu-gfx::surface::kernels::RowKernel` (`soft/render.rs`); GPU: fixed-function `blend_state` + `SRC_MODE` stage reduction (`quad.wgsl`, `pipelines.rs`) — **deviates structurally** for Lighten/Darken at `0<A<256` (`max/min(dst, src·eff)` vs `lerp`), Subtract and the alpha channel, ±1–2 LSB elsewhere | **Soft closed on both runtimes** (`cpu_blend_grid.tsv`, `cpu_blend_rows.tsv`, `cpu_blend_capture.tsv`: 24 316 pixels + the same three `*_game.tsv` on `euphoriaHD.exe`, `cpu_blend_grid_game_diff.json` pinning the 1 098 differing cells to the two changed kernels); GPU contract reopened as a known gap |
 | `MODE=1` Add (`flag7e=1`) vs GPU `SrcAlpha / One / Add` | `dst + ((min(dst+src,255)-dst)*a >> 8)` vs `min(dst + src*a, 255)`: `227` vs `255` at `dst=200,src=200,a=128` | GPU `SrcAlpha / One / Add` | **Explicit port contract** (avoids per-draw dst ping-pong on Switch GPU; reopen only if real Euphoria scenes show visible highlight error). Soft is exact. |
 | `CG[FILE]` transparency flag → `Layer::alpha_aware` | PNG ct 4/6 / 32-bit BMP set `img+0x7e`; RECTPAINT variants (`rectpaint_flag_vectors.json`), the SIZE family's source-to-target flag copy (`cgact_command_vectors.json`), and resize follow the real handler; COPY/COPY2 copy the flag (`0x42ab47`); `FILE=''` canvases keep the flag clear (`empty_canvas_flag_vectors.json`) | `TextureStore::has_alpha_channel` consulted in `soft::render::draw_layer` and `GfxState::layer_pixel_alpha` for `TextureRef::Asset`; `alpha_aware` for effects/copies; `FILE=''` canvases stay clear | **Closed** (`soft_screen_blend_pixels`, `soft_glyph_copy_pixels`, `empty_canvas_composites_opaque_like_job_0x65`); GfxState-side composites (`surface/composite.rs`) run the game kernels through `RowKernel` with the same flag since G054o |
-| Masked compositor jobs `0x66`/`0x68` (`CG[T/TID/TA]`) | Progress (`img+0x7A`) 0 schedules no job; softness (`img+0x7C`) 0 is a uniform fade, 256 a hard threshold on mask blue; softness 1..255 uses the LUT (`0x767060`, `(raw·A)>>8`, clamped above only). Job `0x66` reads **every** mask channel byte — only for an opaque layer (alpha 256): a layer alpha below 256 takes the alpha job, which like the threshold / uniform paths reads byte 0 (blue) for all channels (`p0_transition_mask_vectors.json` `t128_ta64_a256` per channel vs `t128_ta64_a128` blue-only); neither writes alpha (`render_compositor_vectors` `r2_mask_kernel_notes` `opaque_dst_alpha_200`) | `soft::render::draw_image`, the GfxState group composite and the matrix model: `mask_transition_alpha` per channel when `layer_a >= 256 && 0 < ta < 256`, byte 0 otherwise; `blend_channel_shader`; dst alpha kept (`transition_mask_lut_and_pixels_match_0474`) | **Closed ±1 LSB**: the port folds the LUT weight into a u8 coverage and rounds again (`97` vs `96` at mask R=191, T=128/TA=64); exact kernel arithmetic (0x402f40/0x4148f8) is a residual. The GPU transition shader (`transition_psc.wgsl`) is blue-only (§15) |
+| Masked compositor jobs `0x66`/`0x68` (`CG[T/TID/TA]`) | Progress (`img+0x7A`) 0 schedules no job; softness (`img+0x7C`) 0 is a uniform fade, 256 a hard threshold on mask blue; softness 1..255 uses the LUT (`0x767060`, `(raw·A)>>8`, clamped above only). Job `0x66` reads **every** mask channel byte — only for an opaque layer (alpha 256): a layer alpha below 256 takes the alpha job, which like the threshold / uniform paths reads byte 0 (blue) for all channels (`p0_transition_mask_vectors.json` `t128_ta64_a256` per channel vs `t128_ta64_a128` blue-only); neither writes alpha (`render_compositor_vectors` `r2_mask_kernel_notes` `opaque_dst_alpha_200`) | `soft::render::draw_image`, the GfxState group composite and the matrix model: `mask_transition_alpha` per channel when `layer_a >= 256 && 0 < ta < 256`, byte 0 otherwise; `blend_channel_shader`; dst alpha kept (`transition_mask_lut_and_pixels_match_0474`, `transition_mask_channel_reads_match_the_masked_jobs` — the latter through `draw_image` on a mask whose channels differ, so the blue-only jobs read the surfaces' blue byte) | **Closed ±1 LSB**: the port folds the LUT weight into a u8 coverage and rounds again (`97` vs `96` at mask R=191, T=128/TA=64); exact kernel arithmetic (0x402f40/0x4148f8) is a residual. The GPU transition shader (`transition_psc.wgsl`) is blue-only (§15) |
 | `MODE=2` Subtract | CPU `0x414cc4` uses `max(src - dst, 0)`; D3D9 `0x40d040` uses `dst*(1-src)` | The CPU paths (`soft` main path since G054j, GfxState composites since G054o) run the CPU kernel through `RowKernel`; `wgpu` matches `0x40d040` (`ZERO / INVSRCCOLOR / REVSUBTRACT`) | **Explicit port contract for the GPU path** (0 sites in Euphoria) |
 | Empty visible group (`ops.is_empty()`) | Clears/draws black `SX×SY` rect into parent | `yu-gfx` omits offscreen pass for empty groups | **Explicit optimization contract** (reopen if any script relies on empty-group black fill) |
-| MMX pair vs odd-tail rounding (`0x4020d4`/`0x4020f8`, `0x401124`) | 1-LSB difference between 2-pixel SIMD pairs and trailing odd pixel; the game build's `0x4020f8` additionally reads the previous kernel call's `mm3` at its first pixel | Scalar head/tail pixels and the within-call `mm3` thread are modelled (`RowKernel`); the entry state of a job's first row is taken as zero (a B/R ±1 on that one pixel) | **Closed except the first-row entry state** (`cpu_blend_mm3_game.json`) |
+| MMX pair vs odd-tail rounding (`0x4020d4`/`0x4020f8`, `0x401124`) | 1-LSB difference between 2-pixel SIMD pairs and trailing odd pixel; the game build's `0x4020f8` additionally reads the previous kernel call's `mm3` at its first pixel | Scalar head/tail pixels and the within-job `mm3` thread are modelled per physical channel (`RowKernel`, RGBA surfaces); a job's first row starts from zero (`cpu_blend_mm3_game.json`: every recorded cell enters `0x4020f8` with a zero register) and the 16-scenario frame-pixel matrix shows no pixel attributable to it | **Closed** (`cpu_blend_rows_game.tsv`, `cpu_blend_mm3_game.json`, Phase Ⅳ pixel matrix) |
 
 #### 8.2.6 Status and reproduction
 
