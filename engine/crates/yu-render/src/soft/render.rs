@@ -2502,24 +2502,40 @@ fn draw_image(
             let out = if let Some(mask) = &transition {
                 let per_channel =
                     !pixel_alpha && mask.layer_a >= 256 && mask.ta > 0 && mask.ta < 256;
-
-                let mut out = dst_px;
-                for c in 0..3 {
-                    let engine_byte = if per_channel { c } else { 2 };
-                    let coverage = mul255(
-                        src[3],
-                        yu_gfx::mask_transition_alpha(
-                            mask_pixel[engine_byte],
-                            mask.t,
-                            mask.ta,
-                            mask.layer_a,
-                        ),
-                    );
-                    out[c] = yu_gfx::surface::composite::blend_channel_shader(
-                        dst_px[c], src[c], coverage, blend,
-                    );
+                let exact = if blend.engine_effective() == BlendMode::Normal {
+                    yu_gfx::mask_transition_normal(
+                        dst_px,
+                        src,
+                        mask_pixel,
+                        mask.t,
+                        mask.ta,
+                        mask.layer_a,
+                        pixel_alpha,
+                    )
+                } else {
+                    None
+                };
+                if let Some(out) = exact {
+                    out
+                } else {
+                    let mut out = dst_px;
+                    for c in 0..3 {
+                        let engine_byte = if per_channel { c } else { 2 };
+                        let coverage = mul255(
+                            src[3],
+                            yu_gfx::mask_transition_alpha(
+                                mask_pixel[engine_byte],
+                                mask.t,
+                                mask.ta,
+                                mask.layer_a,
+                            ),
+                        );
+                        out[c] = yu_gfx::surface::composite::blend_channel_shader(
+                            dst_px[c], src[c], coverage, blend,
+                        );
+                    }
+                    out
                 }
-                out
             } else if shader_stage {
                 blend_pixel_shader(dst_px, src, src_alpha, blend)
             } else {

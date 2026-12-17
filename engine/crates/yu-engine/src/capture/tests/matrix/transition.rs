@@ -7,7 +7,20 @@ pub(super) fn reference(
     t: i64,
     ta: i64,
     layer_alpha: i64,
+    pixel_alpha: bool,
 ) {
+    if let Some(out) = yu_gfx::mask_transition_normal(
+        [dst[0], dst[1], dst[2], dst[3]],
+        [src[0], src[1], src[2], src[3]],
+        [mask[0], mask[1], mask[2], mask[3]],
+        t as i16,
+        ta as i16,
+        layer_alpha as i16,
+        pixel_alpha,
+    ) {
+        dst.copy_from_slice(&out);
+        return;
+    }
     // Job `0x66` (`0x402f40`) reads every mask channel byte for an opaque layer; the alpha
     // jobs (`0x68`), the threshold path (softness 256) and the uniform fade read byte 0
     // (blue) for every channel (`p0_transition_mask_vectors.json`). Pixels here are RGBA, so

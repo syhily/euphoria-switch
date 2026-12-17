@@ -848,7 +848,15 @@ impl Model {
                                     self.linear,
                                 );
                                 let mut pixel = dst;
-                                transition::reference(&mut pixel, &source, &mask, t, ta, alpha);
+                                transition::reference(
+                                    &mut pixel,
+                                    &source,
+                                    &mask,
+                                    t,
+                                    ta,
+                                    alpha,
+                                    child.alpha_aware,
+                                );
                                 buffer[at / 4] = pixel;
                             } else {
                                 let job = job.get_or_insert_with(|| {
@@ -1253,6 +1261,7 @@ impl Model {
                         t,
                         ta,
                         self.alpha[i],
+                        self.alpha_aware[i],
                     );
                 } else {
                     // One 0.474 kernel call per row, the row's byte offset in the buffer
@@ -1292,6 +1301,7 @@ impl Model {
                             t,
                             ta,
                             self.group_alpha,
+                            false,
                         );
                     }
                 }

@@ -4593,6 +4593,7 @@ mod tests {
 
     fn check_masked_transition(
         assets: Option<yu_gfx::ResidentAssets>,
+        exact: bool,
         mut render: impl FnMut(&CompositorFrame) -> Arc<Surface>,
     ) {
         let table = screen_copy_table();
@@ -4659,11 +4660,11 @@ mod tests {
                 &evidence,
                 &format!("{base}.{name}.pixels"),
             ));
-            if name == "t128_reverse" {
-                // Known residual (RE-EUPHORIA.md §15, masked-kernel rounding): the port folds the
-                // LUT weight into a u8 coverage and rounds again, the kernel uses the weight
-                // directly (`src - ((src - dst) * w >> 8)`); mask R = 191 gives 97 instead of 96.
-                assert_eq!(expected[6], 96, "residual vector moved; update the note");
+            if !exact && name == "t128_reverse" {
+                assert_eq!(
+                    expected[6], 96,
+                    "GPU residual vector moved; update the note"
+                );
                 expected[6] = 97;
             }
             let frame = i as u64 + 1;
@@ -4707,7 +4708,7 @@ mod tests {
     fn soft_masked_transition_pixels() {
         let mut renderer = SoftRenderer::new(masked_transition_store());
         for assets in [None, Some(renderer.textures().resident_assets())] {
-            check_masked_transition(assets, |frame| renderer.render_frame(frame).surface);
+            check_masked_transition(assets, true, |frame| renderer.render_frame(frame).surface);
         }
     }
 
@@ -4717,7 +4718,7 @@ mod tests {
         let mut renderer = yu_render::wgpu::WgpuRenderer::new(masked_transition_store()).unwrap();
         renderer.set_defer_snapshots(true);
         for assets in [None, Some(renderer.textures_mut().resident_assets())] {
-            check_masked_transition(assets, |frame| {
+            check_masked_transition(assets, false, |frame| {
                 renderer.render_frame(frame).unwrap().surface
             });
         }

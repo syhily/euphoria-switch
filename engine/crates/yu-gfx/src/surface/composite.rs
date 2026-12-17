@@ -477,19 +477,36 @@ impl Composite {
                         let per_channel =
                             transition.layer_a >= 256 && transition.ta > 0 && transition.ta < 256;
 
-                        let mut result = [px[0], px[1], px[2], px[3]];
-                        for c in 0..3 {
-                            let mask_byte = if per_channel { c } else { 2 };
-                            let eff = crate::layer::mask_transition_alpha(
-                                mask[mask_byte],
+                        let exact = if mode.engine_effective() == BlendMode::Normal {
+                            crate::layer::mask_transition_normal(
+                                [px[0], px[1], px[2], px[3]],
+                                src,
+                                mask,
                                 transition.t,
                                 transition.ta,
                                 transition.layer_a,
-                            );
-                            let coverage = mul255(src[3], eff);
-                            result[c] = blend_channel_shader(px[c], src[c], coverage, mode);
+                                pixel_alpha,
+                            )
+                        } else {
+                            None
+                        };
+                        if let Some(result) = exact {
+                            px.copy_from_slice(&result);
+                        } else {
+                            let mut result = [px[0], px[1], px[2], px[3]];
+                            for c in 0..3 {
+                                let mask_byte = if per_channel { c } else { 2 };
+                                let eff = crate::layer::mask_transition_alpha(
+                                    mask[mask_byte],
+                                    transition.t,
+                                    transition.ta,
+                                    transition.layer_a,
+                                );
+                                let coverage = mul255(src[3], eff);
+                                result[c] = blend_channel_shader(px[c], src[c], coverage, mode);
+                            }
+                            px.copy_from_slice(&result);
                         }
-                        px.copy_from_slice(&result);
                     }
                     continue;
                 }

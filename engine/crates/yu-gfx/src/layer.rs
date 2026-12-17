@@ -889,6 +889,84 @@ pub fn mask_transition_alpha(mask_b: u8, t: i16, ta: i16, layer_a: i16) -> u8 {
     }
 }
 
+pub fn mask_transition_normal(
+    dst: [u8; 4],
+    src: [u8; 4],
+    mask: [u8; 4],
+    t: i16,
+    ta: i16,
+    layer_a: i16,
+    pixel_alpha: bool,
+) -> Option<[u8; 4]> {
+    let t = i32::from(t);
+    let ta = i32::from(ta.clamp(0, 256));
+    let la = i32::from(layer_a.clamp(0, 256));
+    if t <= 0 || la <= 0 {
+        return Some(dst);
+    }
+    if t >= 256 {
+        return None;
+    }
+    let lut_weight = |m: i32| -> i32 {
+        let raw = if ta >= 256 {
+            if m < 256 - t {
+                0
+            } else {
+                256
+            }
+        } else {
+            let v = ((m * ta) >> 1) + (ta >> 1) * t - 128 * ta + t;
+            let v = if v > 255 { 255 } else { v };
+            v + 1
+        };
+        (raw * la) >> 8
+    };
+    let mut out = dst;
+    let blue = i32::from(mask[2]);
+    if pixel_alpha || la < 256 {
+        let w = lut_weight(blue);
+        if w <= 1 {
+            return Some(dst);
+        }
+        if pixel_alpha {
+            let prod = i32::from(src[3]) * w;
+            for c in 0..3 {
+                let d = i32::from(dst[c]);
+                let s = i32::from(src[c]);
+                out[c] = (d + (((s - d) * prod) >> 16)) as u8;
+            }
+        } else {
+            for c in 0..3 {
+                let d = i32::from(dst[c]);
+                let s = i32::from(src[c]);
+                out[c] = (d - (((d - s) * w) >> 8)) as u8;
+            }
+        }
+        return Some(out);
+    }
+    if ta >= 256 {
+        let w = lut_weight(blue);
+        if w <= 1 {
+            return Some(dst);
+        }
+        for c in 0..3 {
+            let d = i32::from(dst[c]);
+            let s = i32::from(src[c]);
+            out[c] = (d - (((d - s) * w) >> 8)) as u8;
+        }
+        return Some(out);
+    }
+    let base = t + (ta >> 1) * t - 128 * ta;
+    for c in 0..3 {
+        let raw = i32::from(mask[c]) * (ta >> 1) + base;
+        let w = raw.clamp(0, 255) + 1;
+        let d = i32::from(dst[c]);
+        let s = i32::from(src[c]);
+        out[c] = (d + ((s * w) >> 8) - ((d * w) >> 8)) as u8;
+    }
+    Some(out)
+}
+
 pub fn fixed_pipeline_alpha(a: i16) -> f64 {
     f64::from(crate::surface::composite::layer_alpha(a)) / 255.0
 }
@@ -1362,15 +1440,27 @@ mod mask_transition_tests {
             for (i, m) in mask.iter().enumerate() {
                 let mut out = [0u8; 4];
                 let per_channel = la >= 256 && ta > 0 && ta < 256;
-                for c in 0..3 {
-                    let engine_byte = if per_channel { c } else { 0 };
-                    let coverage = mul255(
-                        255,
-                        mask_transition_alpha(m[engine_byte], t as i16, ta as i16, la as i16),
-                    );
-                    out[c] = blend_channel_shader(dst[c], src[c], coverage, BlendMode::Normal);
+                if let Some(exact) = mask_transition_normal(
+                    [dst[2], dst[1], dst[0], 255],
+                    [src[2], src[1], src[0], 255],
+                    [m[2], m[1], m[0], 255],
+                    t as i16,
+                    ta as i16,
+                    la as i16,
+                    false,
+                ) {
+                    out = [exact[2], exact[1], exact[0], exact[3]];
+                } else {
+                    for c in 0..3 {
+                        let engine_byte = if per_channel { c } else { 0 };
+                        let coverage = mul255(
+                            255,
+                            mask_transition_alpha(m[engine_byte], t as i16, ta as i16, la as i16),
+                        );
+                        out[c] = blend_channel_shader(dst[c], src[c], coverage, BlendMode::Normal);
+                    }
+                    out[3] = 255;
                 }
-                out[3] = 255;
                 if out == pixels[i] {
                     exact += 1;
                 } else {
@@ -1390,5 +1480,29 @@ mod mask_transition_tests {
             exact >= 14,
             "most masked pixels are exact (exact={exact}, off_by_one={off_by_one})"
         );
+        let per_pixel: Vec<[u8; 4]> = nested_u8(get(
+            &evidence,
+            "lut_and_polarity.samples.job_0x68_flag7e1_b_channel_only",
+        ))
+        .chunks(4)
+        .map(|c| [c[0], c[1], c[2], c[3]])
+        .collect();
+        for (i, m) in mask.iter().enumerate() {
+            let exact = mask_transition_normal(
+                [60, 40, 20, 255],
+                [180, 200, 220, 255],
+                [m[2], m[1], m[0], 255],
+                128,
+                64,
+                256,
+                true,
+            )
+            .unwrap();
+            assert_eq!(
+                [exact[2], exact[1], exact[0], exact[3]],
+                per_pixel[i],
+                "job 0x68 pixel {i}"
+            );
+        }
     }
 }
