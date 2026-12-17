@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """Phase-IV task-loop vectors on the real VM scheduler (`0x404208`).
 
-`reverse/scripts/uc_task_loop.py` runs pre-bound script tables through the real scheduler loop,
-LET/WAIT/CG/CGINFO handlers, real variable store, and the real timer/cursor poll stubs. This suite
-records deterministic multi-frame sequences for LET, WAIT FRAME/TIME, task ordering and wait
-gating, and CGINFO query returns. `--game` runs the same scenarios on the game build through
-`game_map`; output `vm_task_loop_vectors{_game}.json`, `_game_diff.json`, and flat TSV through
-`flatten_evidence.py`.
+`reverse/scripts/uc_task_loop.py` runs pre-bound synthetic and real YSTB `.ybn` script tables
+through the real scheduler loop, LET/WAIT/CG/CGINFO handlers, real variable store, and the real
+timer/cursor poll stubs. This suite records deterministic multi-frame sequences for LET, WAIT
+FRAME/TIME, task ordering and wait gating, CGINFO query returns, query-dependent IF branches, and
+real scenario scripts `yst00076`/`yst00082`. `--game` runs the same scenarios on the game build
+through `game_map`; output `vm_task_loop_vectors{_game}.json`, `_game_diff.json`, and flat TSV
+through `flatten_evidence.py`.
 """
 
 import json
@@ -445,6 +446,54 @@ def run_query_branch_sequence():
     }
 
 
+def _real_script_case(script_id, declarations):
+    t = TaskLoop()
+    for slot, vtype in declarations:
+        t.declare(slot, vtype, init=[b""] if vtype == 3 else [0])
+    script = t.load_ystb(script_id)
+    t.create_task("A", script, z=1)
+    t.make_manager(t.tasks)
+    snap = t.step_frame(record_commands=True)
+    assert snap["errors"] == [], snap["errors"]
+    return {"frames": [snap], "script": script}
+
+
+def run_real_script_yst00076():
+    out = _real_script_case(76, [(0x471, 1), (0x472, 3)])
+    frame = out["frames"][0]
+    assert frame["tasks"]["A"]["vars"]["1137"] == 1
+    assert (
+        frame["tasks"]["A"]["vars"]["1138"]
+        == "cgsys/extra/cgmode/num_"
+    )
+    assert len(frame["commands"]) == 73
+    return {
+        "frames": out["frames"],
+        "script_id": 76,
+        "command_count": out["script"]["length"],
+        "ysc_version": out["script"]["version"],
+    }
+
+
+def run_real_script_yst00082():
+    out = _real_script_case(82, [(0x471, 1), (0x472, 3)])
+    frame = out["frames"][0]
+    assert frame["tasks"]["A"]["vars"]["1137"] == 0
+    assert (
+        frame["tasks"]["A"]["vars"]["1138"]
+        == "http://entacom.org/clockup/dl_enquete.htm"
+    )
+    assert [
+        c["vars"]["1138"] for c in frame["commands"][:2]
+    ] == ["op", "http://entacom.org/clockup/dl_enquete.htm"]
+    return {
+        "frames": out["frames"],
+        "script_id": 82,
+        "command_count": out["script"]["length"],
+        "ysc_version": out["script"]["version"],
+    }
+
+
 def run():
     return {
         "let_sequence": run_let_sequence(),
@@ -463,6 +512,8 @@ def run():
         "scheduler_wait_skip": run_scheduler_wait_skip(),
         "cg_query_sequence": run_cg_query_sequence(),
         "query_branch_sequence": run_query_branch_sequence(),
+        "real_script_yst00076": run_real_script_yst00076(),
+        "real_script_yst00082": run_real_script_yst00082(),
     }
 
 

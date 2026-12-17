@@ -14,7 +14,9 @@ scheduler_order.identical	true
 scheduler_wait_skip.identical	true
 cg_query_sequence.identical	true
 query_branch_sequence.identical	true
-identical_cases	16
-compared_cases	16
+real_script_yst00076.identical	true
+real_script_yst00082.identical	true
+identical_cases	18
+compared_cases	18
 differing_leaves	0
 leaves	[]

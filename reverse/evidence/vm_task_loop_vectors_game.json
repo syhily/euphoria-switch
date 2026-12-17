@@ -1524,5 +1524,1205 @@
         }
       ]
     }
+  },
+  "real_script_yst00076": {
+    "frames": [
+      {
+        "frame_ts": 0,
+        "clock": 0,
+        "sentinel": [],
+        "queries": [],
+        "tasks": {
+          "A": {
+            "name": "A",
+            "pc": 73,
+            "timestamp": [
+              0,
+              0
+            ],
+            "wait_frames": 0,
+            "wait_deadline": 0,
+            "vars": {
+              "1137": 1,
+              "1138": "cgsys/extra/cgmode/num_"
+            }
+          }
+        },
+        "errors": [],
+        "commands": [
+          {
+            "task": "A",
+            "pc": 1,
+            "frame_ts": 0,
+            "clock": 0,
+            "wait_frames": 0,
+            "wait_deadline": 0,
+            "task_order": [
+              "A"
+            ],
+            "vars": {
+              "1137": 0,
+              "1138": ""
+            }
+          },
+          {
+            "task": "A",
+            "pc": 2,
+            "frame_ts": 0,
+            "clock": 0,
+            "wait_frames": 0,
+            "wait_deadline": 0,
+            "task_order": [
+              "A"
+            ],
+            "vars": {
+              "1137": 0,
+              "1138": "cg/thumb_cg/"
+            }
+          },
+          {
+            "task": "A",
+            "pc": 3,
+            "frame_ts": 0,
+            "clock": 0,
+            "wait_frames": 0,
+            "wait_deadline": 0,
+            "task_order": [
+              "A"
+            ],
+            "vars": {
+              "1137": 0,
+              "1138": ""
+            }
+          },
+          {
+            "task": "A",
+            "pc": 4,
+            "frame_ts": 0,
+            "clock": 0,
+            "wait_frames": 0,
+            "wait_deadline": 0,
+            "task_order": [
+              "A"
+            ],
+            "vars": {
+              "1137": 6,
+              "1138": ""
+            }
+          },
+          {
+            "task": "A",
+            "pc": 5,
+            "frame_ts": 0,
+            "clock": 0,
+            "wait_frames": 0,
+            "wait_deadline": 0,
+            "task_order": [
+              "A"
+            ],
+            "vars": {
+              "1137": 192,
+              "1138": ""
+            }
+          },
+          {
+            "task": "A",
+            "pc": 6,
+            "frame_ts": 0,
+            "clock": 0,
+            "wait_frames": 0,
+            "wait_deadline": 0,
+            "task_order": [
+              "A"
+            ],
+            "vars": {
+              "1137": 256,
+              "1138": ""
+            }
+          },
+          {
+            "task": "A",
+            "pc": 7,
+            "frame_ts": 0,
+            "clock": 0,
+            "wait_frames": 0,
+            "wait_deadline": 0,
+            "task_order": [
+              "A"
+            ],
+            "vars": {
+              "1137": 450,
+              "1138": ""
+            }
+          },
+          {
+            "task": "A",
+            "pc": 8,
+            "frame_ts": 0,
+            "clock": 0,
+            "wait_frames": 0,
+            "wait_deadline": 0,
+            "task_order": [
+              "A"
+            ],
+            "vars": {
+              "1137": 400,
+              "1138": ""
+            }
+          },
+          {
+            "task": "A",
+            "pc": 9,
+            "frame_ts": 0,
+            "clock": 0,
+            "wait_frames": 0,
+            "wait_deadline": 0,
+            "task_order": [
+              "A"
+            ],
+            "vars": {
+              "1137": 300,
+              "1138": ""
+            }
+          },
+          {
+            "task": "A",
+            "pc": 10,
+            "frame_ts": 0,
+            "clock": 0,
+            "wait_frames": 0,
+            "wait_deadline": 0,
+            "task_order": [
+              "A"
+            ],
+            "vars": {
+              "1137": 300,
+              "1138": "cgsys/extra/cgmode/num_S/num_"
+            }
+          },
+          {
+            "task": "A",
+            "pc": 11,
+            "frame_ts": 0,
+            "clock": 0,
+            "wait_frames": 0,
+            "wait_deadline": 0,
+            "task_order": [
+              "A"
+            ],
+            "vars": {
+              "1137": 116,
+              "1138": "cgsys/extra/cgmode/num_S/num_"
+            }
+          },
+          {
+            "task": "A",
+            "pc": 12,
+            "frame_ts": 0,
+            "clock": 0,
+            "wait_frames": 0,
+            "wait_deadline": 0,
+            "task_order": [
+              "A"
+            ],
+            "vars": {
+              "1137": 137,
+              "1138": "cgsys/extra/cgmode/num_S/num_"
+            }
+          },
+          {
+            "task": "A",
+            "pc": 13,
+            "frame_ts": 0,
+            "clock": 0,
+            "wait_frames": 0,
+            "wait_deadline": 0,
+            "task_order": [
+              "A"
+            ],
+            "vars": {
+              "1137": 21,
+              "1138": "cgsys/extra/cgmode/num_S/num_"
+            }
+          },
+          {
+            "task": "A",
+            "pc": 14,
+            "frame_ts": 0,
+            "clock": 0,
+            "wait_frames": 0,
+            "wait_deadline": 0,
+            "task_order": [
+              "A"
+            ],
+            "vars": {
+              "1137": 2,
+              "1138": "cgsys/extra/cgmode/num_S/num_"
+            }
+          },
+          {
+            "task": "A",
+            "pc": 15,
+            "frame_ts": 0,
+            "clock": 0,
+            "wait_frames": 0,
+            "wait_deadline": 0,
+            "task_order": [
+              "A"
+            ],
+            "vars": {
+              "1137": 1,
+              "1138": "cgsys/extra/cgmode/num_S/num_"
+            }
+          },
+          {
+            "task": "A",
+            "pc": 16,
+            "frame_ts": 0,
+            "clock": 0,
+            "wait_frames": 0,
+            "wait_deadline": 0,
+            "task_order": [
+              "A"
+            ],
+            "vars": {
+              "1137": 1,
+              "1138": "cgsys/extra/cgmode/tip_\u0081^"
+            }
+          },
+          {
+            "task": "A",
+            "pc": 17,
+            "frame_ts": 0,
+            "clock": 0,
+            "wait_frames": 0,
+            "wait_deadline": 0,
+            "task_order": [
+              "A"
+            ],
+            "vars": {
+              "1137": 159,
+              "1138": "cgsys/extra/cgmode/tip_\u0081^"
+            }
+          },
+          {
+            "task": "A",
+            "pc": 18,
+            "frame_ts": 0,
+            "clock": 0,
+            "wait_frames": 0,
+            "wait_deadline": 0,
+            "task_order": [
+              "A"
+            ],
+            "vars": {
+              "1137": 136,
+              "1138": "cgsys/extra/cgmode/tip_\u0081^"
+            }
+          },
+          {
+            "task": "A",
+            "pc": 19,
+            "frame_ts": 0,
+            "clock": 0,
+            "wait_frames": 0,
+            "wait_deadline": 0,
+            "task_order": [
+              "A"
+            ],
+            "vars": {
+              "1137": 136,
+              "1138": "cgsys/extra/cgmode/num_S/num_"
+            }
+          },
+          {
+            "task": "A",
+            "pc": 20,
+            "frame_ts": 0,
+            "clock": 0,
+            "wait_frames": 0,
+            "wait_deadline": 0,
+            "task_order": [
+              "A"
+            ],
+            "vars": {
+              "1137": 177,
+              "1138": "cgsys/extra/cgmode/num_S/num_"
+            }
+          },
+          {
+            "task": "A",
+            "pc": 21,
+            "frame_ts": 0,
+            "clock": 0,
+            "wait_frames": 0,
+            "wait_deadline": 0,
+            "task_order": [
+              "A"
+            ],
+            "vars": {
+              "1137": 137,
+              "1138": "cgsys/extra/cgmode/num_S/num_"
+            }
+          },
+          {
+            "task": "A",
+            "pc": 22,
+            "frame_ts": 0,
+            "clock": 0,
+            "wait_frames": 0,
+            "wait_deadline": 0,
+            "task_order": [
+              "A"
+            ],
+            "vars": {
+              "1137": 21,
+              "1138": "cgsys/extra/cgmode/num_S/num_"
+            }
+          },
+          {
+            "task": "A",
+            "pc": 23,
+            "frame_ts": 0,
+            "clock": 0,
+            "wait_frames": 0,
+            "wait_deadline": 0,
+            "task_order": [
+              "A"
+            ],
+            "vars": {
+              "1137": 2,
+              "1138": "cgsys/extra/cgmode/num_S/num_"
+            }
+          },
+          {
+            "task": "A",
+            "pc": 24,
+            "frame_ts": 0,
+            "clock": 0,
+            "wait_frames": 0,
+            "wait_deadline": 0,
+            "task_order": [
+              "A"
+            ],
+            "vars": {
+              "1137": 1,
+              "1138": "cgsys/extra/cgmode/num_S/num_"
+            }
+          },
+          {
+            "task": "A",
+            "pc": 25,
+            "frame_ts": 0,
+            "clock": 0,
+            "wait_frames": 0,
+            "wait_deadline": 0,
+            "task_order": [
+              "A"
+            ],
+            "vars": {
+              "1137": 1,
+              "1138": "cgsys/extra/cgmode/num_L/num_"
+            }
+          },
+          {
+            "task": "A",
+            "pc": 26,
+            "frame_ts": 0,
+            "clock": 0,
+            "wait_frames": 0,
+            "wait_deadline": 0,
+            "task_order": [
+              "A"
+            ],
+            "vars": {
+              "1137": 892,
+              "1138": "cgsys/extra/cgmode/num_L/num_"
+            }
+          },
+          {
+            "task": "A",
+            "pc": 27,
+            "frame_ts": 0,
+            "clock": 0,
+            "wait_frames": 0,
+            "wait_deadline": 0,
+            "task_order": [
+              "A"
+            ],
+            "vars": {
+              "1137": 97,
+              "1138": "cgsys/extra/cgmode/num_L/num_"
+            }
+          },
+          {
+            "task": "A",
+            "pc": 28,
+            "frame_ts": 0,
+            "clock": 0,
+            "wait_frames": 0,
+            "wait_deadline": 0,
+            "task_order": [
+              "A"
+            ],
+            "vars": {
+              "1137": 31,
+              "1138": "cgsys/extra/cgmode/num_L/num_"
+            }
+          },
+          {
+            "task": "A",
+            "pc": 29,
+            "frame_ts": 0,
+            "clock": 0,
+            "wait_frames": 0,
+            "wait_deadline": 0,
+            "task_order": [
+              "A"
+            ],
+            "vars": {
+              "1137": 1,
+              "1138": "cgsys/extra/cgmode/num_L/num_"
+            }
+          },
+          {
+            "task": "A",
+            "pc": 30,
+            "frame_ts": 0,
+            "clock": 0,
+            "wait_frames": 0,
+            "wait_deadline": 0,
+            "task_order": [
+              "A"
+            ],
+            "vars": {
+              "1137": 1,
+              "1138": "cgsys/extra/cgmode/num_L/num_"
+            }
+          },
+          {
+            "task": "A",
+            "pc": 31,
+            "frame_ts": 0,
+            "clock": 0,
+            "wait_frames": 0,
+            "wait_deadline": 0,
+            "task_order": [
+              "A"
+            ],
+            "vars": {
+              "1137": 1,
+              "1138": "cgsys/extra/cgmode/num_S/num_"
+            }
+          },
+          {
+            "task": "A",
+            "pc": 32,
+            "frame_ts": 0,
+            "clock": 0,
+            "wait_frames": 0,
+            "wait_deadline": 0,
+            "task_order": [
+              "A"
+            ],
+            "vars": {
+              "1137": -613,
+              "1138": "cgsys/extra/cgmode/num_S/num_"
+            }
+          },
+          {
+            "task": "A",
+            "pc": 33,
+            "frame_ts": 0,
+            "clock": 0,
+            "wait_frames": 0,
+            "wait_deadline": 0,
+            "task_order": [
+              "A"
+            ],
+            "vars": {
+              "1137": -69,
+              "1138": "cgsys/extra/cgmode/num_S/num_"
+            }
+          },
+          {
+            "task": "A",
+            "pc": 34,
+            "frame_ts": 0,
+            "clock": 0,
+            "wait_frames": 0,
+            "wait_deadline": 0,
+            "task_order": [
+              "A"
+            ],
+            "vars": {
+              "1137": 31,
+              "1138": "cgsys/extra/cgmode/num_S/num_"
+            }
+          },
+          {
+            "task": "A",
+            "pc": 35,
+            "frame_ts": 0,
+            "clock": 0,
+            "wait_frames": 0,
+            "wait_deadline": 0,
+            "task_order": [
+              "A"
+            ],
+            "vars": {
+              "1137": 3,
+              "1138": "cgsys/extra/cgmode/num_S/num_"
+            }
+          },
+          {
+            "task": "A",
+            "pc": 36,
+            "frame_ts": 0,
+            "clock": 0,
+            "wait_frames": 0,
+            "wait_deadline": 0,
+            "task_order": [
+              "A"
+            ],
+            "vars": {
+              "1137": 1,
+              "1138": "cgsys/extra/cgmode/num_S/num_"
+            }
+          },
+          {
+            "task": "A",
+            "pc": 37,
+            "frame_ts": 0,
+            "clock": 0,
+            "wait_frames": 0,
+            "wait_deadline": 0,
+            "task_order": [
+              "A"
+            ],
+            "vars": {
+              "1137": 1,
+              "1138": "cgsys/extra/cgmode/num_M/num_"
+            }
+          },
+          {
+            "task": "A",
+            "pc": 38,
+            "frame_ts": 0,
+            "clock": 0,
+            "wait_frames": 0,
+            "wait_deadline": 0,
+            "task_order": [
+              "A"
+            ],
+            "vars": {
+              "1137": 536,
+              "1138": "cgsys/extra/cgmode/num_M/num_"
+            }
+          },
+          {
+            "task": "A",
+            "pc": 39,
+            "frame_ts": 0,
+            "clock": 0,
+            "wait_frames": 0,
+            "wait_deadline": 0,
+            "task_order": [
+              "A"
+            ],
+            "vars": {
+              "1137": 88,
+              "1138": "cgsys/extra/cgmode/num_M/num_"
+            }
+          },
+          {
+            "task": "A",
+            "pc": 40,
+            "frame_ts": 0,
+            "clock": 0,
+            "wait_frames": 0,
+            "wait_deadline": 0,
+            "task_order": [
+              "A"
+            ],
+            "vars": {
+              "1137": 31,
+              "1138": "cgsys/extra/cgmode/num_M/num_"
+            }
+          },
+          {
+            "task": "A",
+            "pc": 41,
+            "frame_ts": 0,
+            "clock": 0,
+            "wait_frames": 0,
+            "wait_deadline": 0,
+            "task_order": [
+              "A"
+            ],
+            "vars": {
+              "1137": 4,
+              "1138": "cgsys/extra/cgmode/num_M/num_"
+            }
+          },
+          {
+            "task": "A",
+            "pc": 42,
+            "frame_ts": 0,
+            "clock": 0,
+            "wait_frames": 0,
+            "wait_deadline": 0,
+            "task_order": [
+              "A"
+            ],
+            "vars": {
+              "1137": 1,
+              "1138": "cgsys/extra/cgmode/num_M/num_"
+            }
+          },
+          {
+            "task": "A",
+            "pc": 43,
+            "frame_ts": 0,
+            "clock": 0,
+            "wait_frames": 0,
+            "wait_deadline": 0,
+            "task_order": [
+              "A"
+            ],
+            "vars": {
+              "1137": 1,
+              "1138": "cgsys/extra/cgmode/num_M/num_"
+            }
+          },
+          {
+            "task": "A",
+            "pc": 44,
+            "frame_ts": 0,
+            "clock": 0,
+            "wait_frames": 0,
+            "wait_deadline": 0,
+            "task_order": [
+              "A"
+            ],
+            "vars": {
+              "1137": 673,
+              "1138": "cgsys/extra/cgmode/num_M/num_"
+            }
+          },
+          {
+            "task": "A",
+            "pc": 45,
+            "frame_ts": 0,
+            "clock": 0,
+            "wait_frames": 0,
+            "wait_deadline": 0,
+            "task_order": [
+              "A"
+            ],
+            "vars": {
+              "1137": 88,
+              "1138": "cgsys/extra/cgmode/num_M/num_"
+            }
+          },
+          {
+            "task": "A",
+            "pc": 46,
+            "frame_ts": 0,
+            "clock": 0,
+            "wait_frames": 0,
+            "wait_deadline": 0,
+            "task_order": [
+              "A"
+            ],
+            "vars": {
+              "1137": 31,
+              "1138": "cgsys/extra/cgmode/num_M/num_"
+            }
+          },
+          {
+            "task": "A",
+            "pc": 47,
+            "frame_ts": 0,
+            "clock": 0,
+            "wait_frames": 0,
+            "wait_deadline": 0,
+            "task_order": [
+              "A"
+            ],
+            "vars": {
+              "1137": 4,
+              "1138": "cgsys/extra/cgmode/num_M/num_"
+            }
+          },
+          {
+            "task": "A",
+            "pc": 48,
+            "frame_ts": 0,
+            "clock": 0,
+            "wait_frames": 0,
+            "wait_deadline": 0,
+            "task_order": [
+              "A"
+            ],
+            "vars": {
+              "1137": 1,
+              "1138": "cgsys/extra/cgmode/num_M/num_"
+            }
+          },
+          {
+            "task": "A",
+            "pc": 49,
+            "frame_ts": 0,
+            "clock": 0,
+            "wait_frames": 0,
+            "wait_deadline": 0,
+            "task_order": [
+              "A"
+            ],
+            "vars": {
+              "1137": 1,
+              "1138": "cgsys/extra/cgmode/num_"
+            }
+          },
+          {
+            "task": "A",
+            "pc": 50,
+            "frame_ts": 0,
+            "clock": 0,
+            "wait_frames": 0,
+            "wait_deadline": 0,
+            "task_order": [
+              "A"
+            ],
+            "vars": {
+              "1137": -164,
+              "1138": "cgsys/extra/cgmode/num_"
+            }
+          },
+          {
+            "task": "A",
+            "pc": 51,
+            "frame_ts": 0,
+            "clock": 0,
+            "wait_frames": 0,
+            "wait_deadline": 0,
+            "task_order": [
+              "A"
+            ],
+            "vars": {
+              "1137": -430,
+              "1138": "cgsys/extra/cgmode/num_"
+            }
+          },
+          {
+            "task": "A",
+            "pc": 52,
+            "frame_ts": 0,
+            "clock": 0,
+            "wait_frames": 0,
+            "wait_deadline": 0,
+            "task_order": [
+              "A"
+            ],
+            "vars": {
+              "1137": 10,
+              "1138": "cgsys/extra/cgmode/num_"
+            }
+          },
+          {
+            "task": "A",
+            "pc": 53,
+            "frame_ts": 0,
+            "clock": 0,
+            "wait_frames": 0,
+            "wait_deadline": 0,
+            "task_order": [
+              "A"
+            ],
+            "vars": {
+              "1137": 3,
+              "1138": "cgsys/extra/cgmode/num_"
+            }
+          },
+          {
+            "task": "A",
+            "pc": 54,
+            "frame_ts": 0,
+            "clock": 0,
+            "wait_frames": 0,
+            "wait_deadline": 0,
+            "task_order": [
+              "A"
+            ],
+            "vars": {
+              "1137": 1,
+              "1138": "cgsys/extra/cgmode/num_"
+            }
+          },
+          {
+            "task": "A",
+            "pc": 55,
+            "frame_ts": 0,
+            "clock": 0,
+            "wait_frames": 0,
+            "wait_deadline": 0,
+            "task_order": [
+              "A"
+            ],
+            "vars": {
+              "1137": 1,
+              "1138": "cgsys/extra/cgmode/num_"
+            }
+          },
+          {
+            "task": "A",
+            "pc": 56,
+            "frame_ts": 0,
+            "clock": 0,
+            "wait_frames": 0,
+            "wait_deadline": 0,
+            "task_order": [
+              "A"
+            ],
+            "vars": {
+              "1137": -118,
+              "1138": "cgsys/extra/cgmode/num_"
+            }
+          },
+          {
+            "task": "A",
+            "pc": 57,
+            "frame_ts": 0,
+            "clock": 0,
+            "wait_frames": 0,
+            "wait_deadline": 0,
+            "task_order": [
+              "A"
+            ],
+            "vars": {
+              "1137": -500,
+              "1138": "cgsys/extra/cgmode/num_"
+            }
+          },
+          {
+            "task": "A",
+            "pc": 58,
+            "frame_ts": 0,
+            "clock": 0,
+            "wait_frames": 0,
+            "wait_deadline": 0,
+            "task_order": [
+              "A"
+            ],
+            "vars": {
+              "1137": 10,
+              "1138": "cgsys/extra/cgmode/num_"
+            }
+          },
+          {
+            "task": "A",
+            "pc": 59,
+            "frame_ts": 0,
+            "clock": 0,
+            "wait_frames": 0,
+            "wait_deadline": 0,
+            "task_order": [
+              "A"
+            ],
+            "vars": {
+              "1137": 3,
+              "1138": "cgsys/extra/cgmode/num_"
+            }
+          },
+          {
+            "task": "A",
+            "pc": 60,
+            "frame_ts": 0,
+            "clock": 0,
+            "wait_frames": 0,
+            "wait_deadline": 0,
+            "task_order": [
+              "A"
+            ],
+            "vars": {
+              "1137": 1,
+              "1138": "cgsys/extra/cgmode/num_"
+            }
+          },
+          {
+            "task": "A",
+            "pc": 61,
+            "frame_ts": 0,
+            "clock": 0,
+            "wait_frames": 0,
+            "wait_deadline": 0,
+            "task_order": [
+              "A"
+            ],
+            "vars": {
+              "1137": 1,
+              "1138": "cgsys/extra/cgmode/num_"
+            }
+          },
+          {
+            "task": "A",
+            "pc": 62,
+            "frame_ts": 0,
+            "clock": 0,
+            "wait_frames": 0,
+            "wait_deadline": 0,
+            "task_order": [
+              "A"
+            ],
+            "vars": {
+              "1137": -178,
+              "1138": "cgsys/extra/cgmode/num_"
+            }
+          },
+          {
+            "task": "A",
+            "pc": 63,
+            "frame_ts": 0,
+            "clock": 0,
+            "wait_frames": 0,
+            "wait_deadline": 0,
+            "task_order": [
+              "A"
+            ],
+            "vars": {
+              "1137": -500,
+              "1138": "cgsys/extra/cgmode/num_"
+            }
+          },
+          {
+            "task": "A",
+            "pc": 64,
+            "frame_ts": 0,
+            "clock": 0,
+            "wait_frames": 0,
+            "wait_deadline": 0,
+            "task_order": [
+              "A"
+            ],
+            "vars": {
+              "1137": 10,
+              "1138": "cgsys/extra/cgmode/num_"
+            }
+          },
+          {
+            "task": "A",
+            "pc": 65,
+            "frame_ts": 0,
+            "clock": 0,
+            "wait_frames": 0,
+            "wait_deadline": 0,
+            "task_order": [
+              "A"
+            ],
+            "vars": {
+              "1137": 4,
+              "1138": "cgsys/extra/cgmode/num_"
+            }
+          },
+          {
+            "task": "A",
+            "pc": 66,
+            "frame_ts": 0,
+            "clock": 0,
+            "wait_frames": 0,
+            "wait_deadline": 0,
+            "task_order": [
+              "A"
+            ],
+            "vars": {
+              "1137": 1,
+              "1138": "cgsys/extra/cgmode/num_"
+            }
+          },
+          {
+            "task": "A",
+            "pc": 67,
+            "frame_ts": 0,
+            "clock": 0,
+            "wait_frames": 0,
+            "wait_deadline": 0,
+            "task_order": [
+              "A"
+            ],
+            "vars": {
+              "1137": 1,
+              "1138": "cgsys/extra/cgmode/num_"
+            }
+          },
+          {
+            "task": "A",
+            "pc": 68,
+            "frame_ts": 0,
+            "clock": 0,
+            "wait_frames": 0,
+            "wait_deadline": 0,
+            "task_order": [
+              "A"
+            ],
+            "vars": {
+              "1137": -164,
+              "1138": "cgsys/extra/cgmode/num_"
+            }
+          },
+          {
+            "task": "A",
+            "pc": 69,
+            "frame_ts": 0,
+            "clock": 0,
+            "wait_frames": 0,
+            "wait_deadline": 0,
+            "task_order": [
+              "A"
+            ],
+            "vars": {
+              "1137": -530,
+              "1138": "cgsys/extra/cgmode/num_"
+            }
+          },
+          {
+            "task": "A",
+            "pc": 70,
+            "frame_ts": 0,
+            "clock": 0,
+            "wait_frames": 0,
+            "wait_deadline": 0,
+            "task_order": [
+              "A"
+            ],
+            "vars": {
+              "1137": 10,
+              "1138": "cgsys/extra/cgmode/num_"
+            }
+          },
+          {
+            "task": "A",
+            "pc": 71,
+            "frame_ts": 0,
+            "clock": 0,
+            "wait_frames": 0,
+            "wait_deadline": 0,
+            "task_order": [
+              "A"
+            ],
+            "vars": {
+              "1137": 3,
+              "1138": "cgsys/extra/cgmode/num_"
+            }
+          },
+          {
+            "task": "A",
+            "pc": 72,
+            "frame_ts": 0,
+            "clock": 0,
+            "wait_frames": 0,
+            "wait_deadline": 0,
+            "task_order": [
+              "A"
+            ],
+            "vars": {
+              "1137": 1,
+              "1138": "cgsys/extra/cgmode/num_"
+            }
+          },
+          {
+            "task": "A",
+            "pc": 73,
+            "frame_ts": 0,
+            "clock": 0,
+            "wait_frames": 0,
+            "wait_deadline": 0,
+            "task_order": [],
+            "vars": {
+              "1137": 1,
+              "1138": "cgsys/extra/cgmode/num_"
+            }
+          }
+        ]
+      }
+    ],
+    "script_id": 76,
+    "command_count": 74,
+    "ysc_version": 474
+  },
+  "real_script_yst00082": {
+    "frames": [
+      {
+        "frame_ts": 0,
+        "clock": 0,
+        "sentinel": [],
+        "queries": [],
+        "tasks": {
+          "A": {
+            "name": "A",
+            "pc": 3,
+            "timestamp": [
+              0,
+              0
+            ],
+            "wait_frames": 0,
+            "wait_deadline": 0,
+            "vars": {
+              "1137": 0,
+              "1138": "http://entacom.org/clockup/dl_enquete.htm"
+            }
+          }
+        },
+        "errors": [],
+        "commands": [
+          {
+            "task": "A",
+            "pc": 1,
+            "frame_ts": 0,
+            "clock": 0,
+            "wait_frames": 0,
+            "wait_deadline": 0,
+            "task_order": [
+              "A"
+            ],
+            "vars": {
+              "1137": 0,
+              "1138": "op"
+            }
+          },
+          {
+            "task": "A",
+            "pc": 2,
+            "frame_ts": 0,
+            "clock": 0,
+            "wait_frames": 0,
+            "wait_deadline": 0,
+            "task_order": [
+              "A"
+            ],
+            "vars": {
+              "1137": 0,
+              "1138": "http://entacom.org/clockup/dl_enquete.htm"
+            }
+          },
+          {
+            "task": "A",
+            "pc": 3,
+            "frame_ts": 0,
+            "clock": 0,
+            "wait_frames": 0,
+            "wait_deadline": 0,
+            "task_order": [],
+            "vars": {
+              "1137": 0,
+              "1138": "http://entacom.org/clockup/dl_enquete.htm"
+            }
+          }
+        ]
+      }
+    ],
+    "script_id": 82,
+    "command_count": 4,
+    "ysc_version": 474
   }
 }

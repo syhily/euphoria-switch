@@ -1250,7 +1250,7 @@ mod tests {
             "../../../../reverse/evidence/vm_task_loop_vectors_game_diff.flat.tsv"
         ));
         assert_eq!(get(&diff, "differing_leaves"), "0");
-        assert_eq!(get(&diff, "identical_cases"), "16");
+        assert_eq!(get(&diff, "identical_cases"), "18");
         assert_eq!(
             int(get(&sdk, "let_sequence.frames.0.tasks.A.vars.1001")),
             30
@@ -1499,6 +1499,34 @@ mod tests {
                 "query_branch_sequence.missing_layer.frames.0.tasks.A.vars.1002"
             )),
             22
+        );
+        assert_eq!(
+            int(get(&sdk, "real_script_yst00076.frames.0.tasks.A.pc")),
+            73
+        );
+        assert_eq!(
+            int(get(&sdk, "real_script_yst00076.frames.0.tasks.A.vars.1137")),
+            1
+        );
+        assert_eq!(
+            get(&sdk, "real_script_yst00076.frames.0.tasks.A.vars.1138"),
+            "\"cgsys/extra/cgmode/num_\""
+        );
+        assert_eq!(
+            int(get(&sdk, "real_script_yst00076.frames.0.commands.72.pc")),
+            73
+        );
+        assert_eq!(
+            int(get(&sdk, "real_script_yst00082.frames.0.tasks.A.pc")),
+            3
+        );
+        assert_eq!(
+            get(&sdk, "real_script_yst00082.frames.0.tasks.A.vars.1138"),
+            "\"http://entacom.org/clockup/dl_enquete.htm\""
+        );
+        assert_eq!(
+            get(&sdk, "real_script_yst00082.frames.0.commands.0.vars.1138"),
+            "\"op\""
         );
         let order = strings(get(&sdk, "scheduler_order.order"));
         let mut s = Scheduler::new();

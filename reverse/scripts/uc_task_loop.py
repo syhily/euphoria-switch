@@ -2,10 +2,11 @@
 """Real-VM task-loop harness for phase-IV variable, scheduler, timer, and input parity.
 
 `TaskLoop` extends the replay `Oracle` with the engine's real scheduler loop (`0x404208`, game
-twin through `game_map`), a pre-bound synthetic script table per task context, the real LET
-operator tables, and controllable `timeGetTime`/cursor-poll stubs. It runs ordinary handlers
-through the real context fields (`+0x8010` pc, `+0x8014` handler variant group, `+0x8018`
-argc, `+0x801c` args, `+0x8020` expression base), so LET, WAIT, queries, and task scheduling
+twin through `game_map`), pre-bound synthetic or real `.ybn` script tables per task context
+(via `load_ystb` and `uc_ystb.py`), the real LET operator tables, and controllable
+`timeGetTime`/cursor-poll stubs. It runs ordinary handlers through the real context fields
+(`+0x8010` pc, `+0x8014` handler variant group, `+0x8018` argc, `+0x801c` args, `+0x8020`
+expression base, `+0x8024` line table), so LET, WAIT, queries, flow, and task scheduling
 exercise the same VM state as the engine rather than a direct per-command wrapper.
 """
 
@@ -19,6 +20,7 @@ from common import EVIDENCE_ROOT, WORK_ROOT
 from uc_cmd import GAME, CmdHarness
 from uc_oracle import HANDLERS, INFO_READ, Oracle, TIME_IAT
 import run_p3_decoder_table as dec
+import uc_ystb
 
 if GAME:
     import game_map
@@ -97,12 +99,9 @@ FLT_OPS = (
 SENTINEL_STUB = 0x0F000320
 CLOCK_STUB = 0x0F000340
 CURSOR_STUB = 0x0F000360
-_GAME_COMMANDS = {
-    name: args
-    for name, args in dec.parse_ysc(
-        WORK_ROOT / "gamefull" / "ysbin" / "ysc.ybn"
-    )[1]
-}
+_YSC_ENTRIES = dec.parse_ysc(WORK_ROOT / "gamefull" / "ysbin" / "ysc.ybn")[1]
+_SCRIPT_NAMES = [name for name, _ in _YSC_ENTRIES]
+_GAME_COMMANDS = {name: args for name, args in _YSC_ENTRIES}
 
 
 def _sdk_commands():
@@ -190,6 +189,12 @@ class TaskLoop(Oracle):
         self.u.mem_write(_G[0x7E05E8], b"\x00")
         self.u.mem_write(_G[0x7E0274], b"\x00")
 
+    def _snap_var(self, slot):
+        value = self.read_var(slot)["values"][0]
+        if isinstance(value, bytes):
+            return value.decode("latin-1")
+        return value
+
     def _hook_code(self, u, a, size, ud):
         if a == SENTINEL_STUB:
             ctx = self.r32(_G[0x7E04C4])
@@ -235,7 +240,7 @@ class TaskLoop(Oracle):
                         "wait_deadline": self.r32(ctx + 0x800C),
                         "task_order": self._task_order(),
                         "vars": {
-                            str(slot): self.read_var(slot)["values"][0]
+                            str(slot): self._snap_var(slot)
                             for slot in self.var_slots
                         },
                     }
@@ -294,6 +299,72 @@ class TaskLoop(Oracle):
             if arg_name == kw:
                 return i
         raise KeyError(f"{name} has no keyword {kw}")
+
+    def _noop_handler(self):
+        return (
+            game_map.game_function(0x4905C0) if GAME else 0x4905C0
+        )
+
+    def _keyword_remap(self, name):
+        game_names = [arg for arg, _, _ in _GAME_COMMANDS.get(name, [])]
+        sdk_names = [arg for arg, _, _ in COMMANDS.get(name, [])]
+        by_name = {arg: i for i, arg in enumerate(sdk_names) if arg}
+        return [by_name.get(arg, i) for i, arg in enumerate(game_names)]
+
+    def load_ystb(self, script_id, path=None):
+        source = path or (
+            WORK_ROOT / "gamefull" / "ysbin" / f"yst{script_id:05d}.ybn"
+        )
+        parsed = uc_ystb.read_ystb(source, _SCRIPT_NAMES)
+        count = parsed["count"]
+        inst = parsed["inst"]
+        handlers = self.raw_alloc((count + 1) * 4)
+        argc = self.raw_alloc(count + 1)
+        argptrs = self.raw_alloc((count + 1) * 4)
+        expr = self.raw_alloc(max(len(parsed["args_data"]), 1))
+        pool = self.raw_alloc(max(len(parsed["args_index"]), 1))
+        lines = self.raw_alloc(count * 4 + 4)
+        group = self.raw_alloc(8)
+        self.u.mem_write(expr, parsed["args_data"])
+        args_index = parsed["args_index"]
+        self.u.mem_write(pool, args_index)
+        self.u.mem_write(lines, parsed["lines"][: count * 4])
+        arg_at = 0
+        for pc in range(count):
+            opcode = inst[pc * 4]
+            argc_pc = inst[pc * 4 + 1]
+            name = _SCRIPT_NAMES[opcode]
+            handler = (
+                HANDLERS[name][1] if name in HANDLERS else self._noop_handler()
+            )
+            self.e.p32(handlers + pc * 4, handler)
+            self.u.mem_write(argc + pc, bytes((argc_pc,)))
+            self.e.p32(argptrs + pc * 4, pool + arg_at)
+            if not GAME and name in COMMANDS:
+                remap = self._keyword_remap(name)
+                for slot in range(argc_pc):
+                    at = arg_at + slot * 12
+                    kw = struct.unpack_from("<H", args_index, at)[0]
+                    new_kw = remap[kw] if kw < len(remap) else kw
+                    self.u.mem_write(pool + at, struct.pack("<H", new_kw))
+            arg_at += argc_pc * 12
+        self.e.p32(handlers + count * 4, SENTINEL_STUB)
+        self.u.mem_write(argc + count, b"\x00")
+        self.e.p32(argptrs + count * 4, pool)
+        self.e.p32(group, handlers)
+        self.e.p32(group + 4, handlers)
+        return {
+            "group": group,
+            "argc": argc,
+            "argptrs": argptrs,
+            "expr": expr,
+            "lines": lines,
+            "handlers": handlers,
+            "length": count,
+            "script_id": script_id,
+            "version": parsed["version"],
+            "key": parsed["key"],
+        }
 
     def compile(self, commands):
         handlers = self.raw_alloc(max(len(commands) + 1, 1) * 4)
@@ -365,7 +436,13 @@ class TaskLoop(Oracle):
         self.e.p32(ctx + 0x8018, script["argc"])
         self.e.p32(ctx + 0x801C, script["argptrs"])
         self.e.p32(ctx + 0x8020, script["expr"])
-        self.e.p32(ctx + 0x8024, self.raw_alloc(0x100))
+        self.e.p32(
+            ctx + 0x8024, script.get("lines", self.raw_alloc(0x100))
+        )
+        if "script_id" in script:
+            self.u.mem_write(
+                ctx + 0x8028, struct.pack("<H", script["script_id"])
+            )
         self.u.mem_write(ctx + 0x8004, b"\x01\x01")
         self.e.p32(ctx + 0x8008, wait_frames)
         self.e.p32(ctx + 0x800C, wait_deadline)
@@ -422,8 +499,7 @@ class TaskLoop(Oracle):
             "wait_frames": self.r32(ctx + 0x8008),
             "wait_deadline": self.r32(ctx + 0x800C),
             "vars": {
-                str(slot): self.read_var(slot)["values"][0]
-                for slot in self.var_slots
+                str(slot): self._snap_var(slot) for slot in self.var_slots
             },
         }
 
