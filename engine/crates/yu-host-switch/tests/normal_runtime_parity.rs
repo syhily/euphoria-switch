@@ -103,3 +103,53 @@ fn normal_runtime_soft_save_load_roundtrip() {
     let (resident_bytes, _evicted) = e.texture_cache_bytes();
     assert!(e.textures_cached() > 0 && resident_bytes > 0);
 }
+
+#[test]
+#[ignore = "requires local game data"]
+fn fixed_seed_randomized_title_navigation_search() {
+    const SEED: u64 = 0x1234_5678_9abc_def0;
+    let (saves, mut e) = boot("random-search");
+    ticks(&mut e, 540);
+    let mut seed = SEED;
+    let mut opened = false;
+    let tabs = [(240, 45), (392, 45), (548, 45), (724, 45)];
+    for step in 0..24 {
+        seed ^= seed << 13;
+        seed ^= seed >> 7;
+        seed ^= seed << 17;
+        let pick = seed % 100;
+        if !opened && pick < 35 {
+            if e.call_task_at_label("es.IDBtnTask", b"ES.TITLE.BTN.CONFIG.ON")
+                .unwrap()
+            {
+                ticks(&mut e, 120);
+                opened = true;
+            } else {
+                ticks(&mut e, 5);
+            }
+        } else if opened && pick < 55 {
+            if e.call_task_at_label("es.IDBtnTask", b"ES.CONFIG.BTN.BACK.ON")
+                .unwrap()
+            {
+                ticks(&mut e, 90);
+                opened = false;
+            } else {
+                ticks(&mut e, 5);
+            }
+        } else if opened && pick < 85 {
+            let (x, y) = tabs[(seed as usize >> 8) % tabs.len()];
+            click(&mut e, x, y, 40);
+        } else {
+            ticks(&mut e, 5 + (seed as usize % 20));
+        }
+        assert!(
+            e.script_errors().is_empty(),
+            "seed {SEED:#x} step {step}: {:?}",
+            e.script_errors()
+        );
+        assert!(e.gfx_state().unwrap().logical_layer_count() > 0);
+    }
+    let (resident_bytes, _evicted) = e.texture_cache_bytes();
+    assert!(resident_bytes > 0);
+    let _ = saves;
+}
