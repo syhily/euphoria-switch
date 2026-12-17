@@ -3689,6 +3689,8 @@ impl TraceSink {
 struct TraceHost {
     inner: Box<dyn yu_rt::event::GraphicsHost>,
     sink: TraceSink,
+    rows_name: Option<(String, u64)>,
+    frame: u64,
 }
 
 impl TraceHost {
@@ -3714,6 +3716,14 @@ impl TraceHost {
         }]);
         self.sink.write(line.trim_end_matches('\n'));
     }
+
+    fn log_rows(&mut self, name: &str, frame: u64, batch: bool) {
+        if let Some(rows) = self.inner.take_command_rows() {
+            self.sink.write(&format!(
+                "{{\"frame\":{frame},\"kind\":\"gfx_rows\",\"name\":\"{name}\",\"batch\":{batch},\"rows\":{rows}}}"
+            ));
+        }
+    }
 }
 
 impl yu_rt::event::GraphicsHost for TraceHost {
@@ -3728,8 +3738,16 @@ impl yu_rt::event::GraphicsHost for TraceHost {
         } = ev
         {
             self.log_domain(*domain, name, args, *frame, *script, *pc);
+            self.rows_name =
+                (*domain == yu_rt::event::Domain::Graphics).then_some((name.clone(), *frame));
+        }
+        if let yu_rt::event::VmEvent::FrameStart { frame } = ev {
+            self.frame = *frame;
         }
         self.inner.apply_event(ev);
+        if let Some((name, frame)) = self.rows_name.take() {
+            self.log_rows(&name, frame, false);
+        }
         if let yu_rt::event::VmEvent::FrameEnd { frame, .. } = ev {
             self.sink.queue_snapshot(*frame);
         }
@@ -3756,7 +3774,9 @@ impl yu_rt::event::GraphicsHost for TraceHost {
                 );
             }
         }
+        let frame = batch.frame;
         self.inner.apply_numbered_cg(batch);
+        self.log_rows("CG", frame, true);
     }
 
     fn apply_cg(
@@ -3786,6 +3806,7 @@ impl yu_rt::event::GraphicsHost for TraceHost {
             pc,
         );
         self.inner.apply_cg(id, idno, args, frame, script, pc);
+        self.log_rows("CG", frame, false);
     }
 
     fn apply_domain(
@@ -3800,6 +3821,9 @@ impl yu_rt::event::GraphicsHost for TraceHost {
         self.log_domain(domain, name, args, frame, script, pc);
         self.inner
             .apply_domain(domain, name, args, frame, script, pc);
+        if domain == yu_rt::event::Domain::Graphics {
+            self.log_rows(name, frame, false);
+        }
     }
 
     fn query(
@@ -3807,7 +3831,19 @@ impl yu_rt::event::GraphicsHost for TraceHost {
         command: &str,
         args: &[yu_rt::event::ArgValue],
     ) -> Result<yu_rt::value::Value, yu_log::Diag> {
-        self.inner.query(command, args)
+        let result = self.inner.query(command, args);
+        if self.sink.open() {
+            let value = match &result {
+                Ok(v) => format!("\"result\":{}", yu_rt::json::value_json(v)),
+                Err(d) => format!("\"error\":\"{}\"", d.code.replace('"', "'")),
+            };
+            self.sink.write(&format!(
+                "{{\"frame\":{},\"kind\":\"query_result\",\"name\":\"{command}\",\"args\":{},{value}}}",
+                self.frame,
+                yu_rt::json::args_json(args)
+            ));
+        }
+        result
     }
 
     fn note_asset_size(&mut self, key: &[u8], width: u32, height: u32) {
@@ -4110,6 +4146,8 @@ fn boot(project: &Project, opts: &EngineOptions) -> CliResult<BootBundle> {
         Some(sink) => Box::new(TraceHost {
             inner: Box::new(gfx_host),
             sink,
+            rows_name: None,
+            frame: 0,
         }),
         None => Box::new(gfx_host),
     };

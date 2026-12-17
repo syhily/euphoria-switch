@@ -679,6 +679,24 @@ the coordinate probes `0x4273e9/0x4274c7/0x427589/0x42764a → 0x426e35/0x426f13
 | MEIDO+RECTPAINT3 | only MEIDO dispatcher called; new neutral-toned buffer; RECTPAINT skipped |
 | reversed RECTPAINT3 | pixels unchanged; transparency flag set |
 
+Implicit layers [U]: `CGACT` never creates its `ID` — `RECTPAINT2`, `SIZE`, `RESIZE`, `REVERSE`,
+`HORIZONTAL` and `VERTICAL` on a missing ID leave it absent (no error). The layer named as `ID2`
+that does not exist yet is created by the handler with `Z=1`, live `A=256` and `E=1`, the same for
+`COPY`, `COPY2`, `SWAP`, `MERGE` and `SIZE`, whatever the source's `Z` (a `Z=5` source still gives
+`Z=1`). The per-command row comparison (`gfx_rows`, RE-GOAL.md phase Ⅳ) found the port creating it
+with `Z=0` (`cgmode` frame 16, `CGACT[SPLBUF401 ID2=SPLBUF201 COPY2=1]`, undone by the next
+`CG[Z=1]` of the frame, so the frame-end snapshot agreed). `COPY` copies the image fields (E, A,
+X, Y, MODE, transparency flag, mask, file name) and leaves the target's `Z` alone: `Z` is a node
+field (`node+0x28`), outside the image copy (`cgact_implicit_vectors.json`: a `Z=9` source leaves
+the fresh target at `Z=1`). The engine sizes a missing ID2 at creation with the source's size for
+`RECTPAINT2` and the flips, operations that never read it; the port creates such a target 1x1 — no
+corpus command names an ID2 there (`row_divergences` empty over every scenario).
+
+`CGINFO[SX]` / `[SY]` of a layer whose `FILE=` failed to load answer 1: the image keeps the
+engine's 1x1 default, so the port's injected 0x0 size for a missing asset must not reach the query
+(`cgmode`/`boot-title` `query_result` lines: the per-command replay found the port answering 0). A
+query on a missing layer stores 0 into the LET variable (every field) and returns 0.
+
 ### 7.3a Actual CGACT combinations [S, C]
 
 The complete corpus has 28 keyword sets. Relationship codes: **self** = modify ID; **copy** = ID→ID2;
@@ -1750,8 +1768,9 @@ Scope and non-goals for this layer:
 **Phase Ⅳ replay harness approximations** (`reverse/scripts/run_p4_replay_oracle.py`, `uc_oracle.py`):
 the recorded-trace oracle executes CG/CGACT/CGEND through real handlers over the root layer tree, but
 its pure-Unicorn approximations are explicit: `CGACT TEXT` is skipped and counted
-(`skipped_text_commands`) because GDI is absent; `CGINFO`, `FONT`, and `FONTINFO` are skipped/not
-compared; the ID classifier `0x40ccbc` runs for real with the start-up's path-special table installed
+(`skipped_text_commands`) because GDI is absent; `CGINFO` runs through its real handler and its
+integer result is compared with the port's `query_result` line (the pointer, pixel and string queries
+are counted, not compared); `FONT` and `FONTINFO` are skipped; the ID classifier `0x40ccbc` runs for real with the start-up's path-special table installed
 and names are byte-exact (trace strings `\u00XX` per byte, latin-1 engine strings, CP932 asset keys); missing
 assets fall back to the engine 1×1 default
 `(128,128,128,0)` via `ResidentAssets`; `EUPHORIA_PRELOAD_FILE` preloads NUL-separated trace asset keys

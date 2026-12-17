@@ -63,6 +63,7 @@ Unless marked **SDK only**, **both builds**, or **tool**, each `run_*.py` suite 
 |---|---|---|
 | `run_ea_vectors.py` | E/A lifecycle on real CG handler, flush worker, and release function | `ea_lifecycle_vectors.json` |
 | `run_ea_sequences.py` | E/A sequences: CGINFO live reads, relative A, group flush, COPY, FILE rebind/resize, alpha operators, CGEND, missing layer | `ea_sequence_vectors.json` |
+| `run_cgact_implicit.py` | Which layers a CGACT creates implicitly: every pixel operation on a missing ID and on a missing ID2 (`Z`, `A`, `E`, size; a missing ID is never created, a missing ID2 is created with `Z=1`), both builds (`--game`) | `cgact_implicit_vectors.json`, `cgact_implicit_vectors_game.json`, `cgact_implicit_vectors_game_diff.json` |
 | `run_path_normalize_vectors.py` | ID classifier `0x40ccbc` (game `0x40d00c`) for real over the phase-Ⅳ trace IDs and the edge list, both flag values: base prefixing, absolute `:`, `./`/`../`, empty components, trailing-slash return, space error 100242, CP932 trail bytes (`--game`, `--ids`) | `path_normalize_vectors.tsv`, `path_normalize_vectors_game.tsv`, `path_normalize_vectors_game_diff.json` |
 | `run_let_vectors.py` | LET stores (menu/window/KEYLAST/MOUSELAST bytes, `_TEXT`, mouse-L counters, INP) | `let_command_vectors.json` |
 | `run_flow_vectors.py` | LOOP/IFBREAK/IFCONTINUE/LOOPBREAK/LOOPCONTINUE/WAIT/GO/GOSUB/RETURN/TASK entry vectors | `flow_command_vectors.json` |

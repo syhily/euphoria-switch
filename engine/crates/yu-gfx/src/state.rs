@@ -1455,68 +1455,175 @@ impl GfxState {
     }
 
     pub fn trace_snapshot(&self) -> String {
-        use std::fmt::Write as _;
         let mut ids: Vec<&LayerId> = self.nodes.keys().collect();
         ids.sort_by(|a, b| a.as_bytes().cmp(b.as_bytes()));
         let mut out = String::from("{\"kind\":\"gfx_snapshot\",\"layers\":[");
-        let mut texture: Vec<u8> = Vec::new();
         for (i, id) in ids.iter().enumerate() {
-            let layer = &self.nodes[*id].layer;
             if i > 0 {
                 out.push(',');
             }
-            let size = self.trace_layer_size(id, layer);
-            let alpha_aware = self.layer_pixel_alpha(layer);
-            texture.clear();
-            match &layer.texture {
-                TextureRef::Asset(name) => {
-                    texture.extend_from_slice(b"asset:");
-                    texture.extend_from_slice(name);
-                }
-                TextureRef::SolidBlack1x1 => texture.extend_from_slice(b"black"),
-                TextureRef::Offscreen(owner) => {
-                    texture.extend_from_slice(format!("offscreen:{}", owner.display()).as_bytes());
-                }
-                TextureRef::Snapshot(_) => texture.extend_from_slice(b"snapshot"),
-                TextureRef::Movie { asset, frame } => {
-                    texture.extend_from_slice(b"movie:");
-                    texture.extend_from_slice(asset);
-                    texture.extend_from_slice(format!("@{frame}").as_bytes());
-                }
-                TextureRef::None => texture.extend_from_slice(b"none"),
-            }
-            out.push('[');
-            yu_rt::json::push_json_bytes(&mut out, id.as_bytes());
-            out.push_str(",\"");
-            out.push_str(match layer.kind {
-                LayerKind::Image { .. } => "image",
-                LayerKind::Group { .. } => "group",
-            });
-            out.push_str("\",");
-            let _ = write!(
-                out,
-                "{},{},{},{},{},{},{},{},{},{},",
-                layer.z,
-                layer.alpha,
-                layer.pending_alpha,
-                u8::from(layer.visible),
-                u8::from(layer.pending_visible),
-                layer.blend as u8,
-                layer.transform.x,
-                layer.transform.y,
-                size.width,
-                size.height,
-            );
-            yu_rt::json::push_json_bytes(&mut out, &texture);
-            write!(out, ",{},", u8::from(alpha_aware)).ok();
-            match layer.mask.as_ref() {
-                None => out.push_str("null"),
-                Some(m) => yu_rt::json::push_json_bytes(&mut out, m.as_bytes()),
-            }
-            out.push(']');
+            self.trace_row_into(id, &mut out);
         }
         out.push_str("]}");
         out
+    }
+
+    /// The `trace_snapshot` rows of the layers a layer command names, in the port's own
+    /// resolution (`IDNO`s included): CG `ID`, CGEND `ID`, CGACT `ID`/`ID2`/`ID3`/`ID4`; an
+    /// absent layer is `null`, a command naming no layer is `null`.
+    pub fn trace_command_rows(
+        &mut self,
+        name: &str,
+        args: &[ArgValue],
+        direct: Option<(&[u8], Option<i64>)>,
+    ) -> String {
+        let (table, count) = match name {
+            "CG" => (&self.cg_names, 1usize),
+            "CGACT" => (&self.cgact_names, 4),
+            "CGEND" => (&self.cgend_names, 1),
+            _ => return String::from("null"),
+        };
+        let mut ids: [Option<&[u8]>; 4] = [None; 4];
+        let mut idnos: [Option<i64>; 4] = [None; 4];
+        let mut any = false;
+        for a in args {
+            let key = self.keyword_name(table, a.slot);
+            if table.is_empty() && usize::from(a.slot) < count {
+                if let Value::Str(b) = &a.value {
+                    ids[usize::from(a.slot)] = Some(b.as_slice());
+                    any = true;
+                }
+                continue;
+            }
+            let Some(key) = key else {
+                continue;
+            };
+            let index = match key.as_ref() {
+                "ID" => 0,
+                "ID2" => 1,
+                "ID3" => 2,
+                "ID4" => 3,
+                "IDNO" | "IDNO2" | "IDNO3" | "IDNO4" => {
+                    let i = match key.as_ref() {
+                        "IDNO" => 0,
+                        "IDNO2" => 1,
+                        "IDNO3" => 2,
+                        _ => 3,
+                    };
+                    if let Value::Int(n) = &a.value {
+                        idnos[i] = Some(*n);
+                    }
+                    continue;
+                }
+                _ => continue,
+            };
+            if index < count {
+                if let Value::Str(b) = &a.value {
+                    ids[index] = Some(b.as_slice());
+                    any = true;
+                }
+            }
+        }
+        if let Some((id, idno)) = direct {
+            ids[0] = Some(id);
+            idnos[0] = idno;
+            any = true;
+        }
+        if !any {
+            return String::from("null");
+        }
+        let last = (0..count).rev().find(|&i| ids[i].is_some()).unwrap_or(0);
+        let mut out = String::from("[");
+        for i in 0..=last {
+            if i > 0 {
+                out.push(',');
+            }
+            match ids[i] {
+                Some(id) => {
+                    let path = self
+                        .path_interner
+                        .normalize(id, idnos[i], id.ends_with(b"/"))
+                        .path;
+                    match self.nodes.get(&path) {
+                        Some(_) => self.trace_row_into(&path, &mut out),
+                        None => out.push_str("null"),
+                    }
+                }
+                None => out.push_str("null"),
+            }
+        }
+        out.push(']');
+        out
+    }
+
+    fn keyword_name(
+        &self,
+        table: &[Option<std::rc::Rc<str>>],
+        slot: u8,
+    ) -> Option<std::rc::Rc<str>> {
+        table.get(usize::from(slot)).cloned().flatten()
+    }
+
+    pub(crate) fn nodes_contains(&self, id: &LayerId) -> bool {
+        self.nodes.contains_key(id)
+    }
+
+    pub(crate) fn trace_row_public(&self, id: &LayerId, out: &mut String) {
+        self.trace_row_into(id, out);
+    }
+
+    fn trace_row_into(&self, id: &LayerId, out: &mut String) {
+        use std::fmt::Write as _;
+        let layer = &self.nodes[id].layer;
+        let size = self.trace_layer_size(id, layer);
+        let alpha_aware = self.layer_pixel_alpha(layer);
+        let mut texture: Vec<u8> = Vec::new();
+        match &layer.texture {
+            TextureRef::Asset(name) => {
+                texture.extend_from_slice(b"asset:");
+                texture.extend_from_slice(name);
+            }
+            TextureRef::SolidBlack1x1 => texture.extend_from_slice(b"black"),
+            TextureRef::Offscreen(owner) => {
+                texture.extend_from_slice(format!("offscreen:{}", owner.display()).as_bytes());
+            }
+            TextureRef::Snapshot(_) => texture.extend_from_slice(b"snapshot"),
+            TextureRef::Movie { asset, frame } => {
+                texture.extend_from_slice(b"movie:");
+                texture.extend_from_slice(asset);
+                texture.extend_from_slice(format!("@{frame}").as_bytes());
+            }
+            TextureRef::None => texture.extend_from_slice(b"none"),
+        }
+        out.push('[');
+        yu_rt::json::push_json_bytes(out, id.as_bytes());
+        out.push_str(",\"");
+        out.push_str(match layer.kind {
+            LayerKind::Image { .. } => "image",
+            LayerKind::Group { .. } => "group",
+        });
+        out.push_str("\",");
+        let _ = write!(
+            out,
+            "{},{},{},{},{},{},{},{},{},{},",
+            layer.z,
+            layer.alpha,
+            layer.pending_alpha,
+            u8::from(layer.visible),
+            u8::from(layer.pending_visible),
+            layer.blend as u8,
+            layer.transform.x,
+            layer.transform.y,
+            size.width,
+            size.height,
+        );
+        yu_rt::json::push_json_bytes(out, &texture);
+        write!(out, ",{},", u8::from(alpha_aware)).ok();
+        match layer.mask.as_ref() {
+            None => out.push_str("null"),
+            Some(m) => yu_rt::json::push_json_bytes(out, m.as_bytes()),
+        }
+        out.push(']');
     }
 
     pub fn frame(&self) -> CompositorFrame {
@@ -3095,6 +3202,10 @@ impl GfxState {
             TextureRef::None => Ok(0),
 
             TextureRef::Asset(key) => match self.asset_sizes.get(key) {
+                // A failed FILE load leaves the image at the engine's 1x1 default: the
+                // per-command replay's CGINFO SX/SY on missing assets answers 1 on the engine
+                // where the port's injected 0x0 answered 0.
+                Some(size) if size.width == 0 && size.height == 0 => Ok(1),
                 Some(size) => Ok(i64::from(if width { size.width } else { size.height })),
                 None => Err(error::unimplemented(
                     error::code::INFO_ASSET_SIZE,
@@ -5708,7 +5819,7 @@ impl GfxState {
                 })
         };
         if !self.nodes.contains_key(dest) {
-            self.create_image(dest, TextureRef::None, None);
+            self.create_cgact_target(dest, TextureRef::None, None);
         }
         if self.nodes.get(dest).is_some_and(|n| n.layer.is_group()) {
             self.push_diag(
@@ -6031,7 +6142,7 @@ impl GfxState {
             }
         }
         if !self.nodes.contains_key(&dst) {
-            self.create_image(&dst, TextureRef::None, None);
+            self.create_cgact_target(&dst, TextureRef::None, None);
         }
         if self.nodes.get(&dst).is_some_and(|n| n.layer.is_group()) {
             self.push_diag(
@@ -6118,6 +6229,9 @@ impl GfxState {
     }
 
     fn cgact_swap(&mut self, source: &LayerId, dest: &LayerId, image_only: bool) {
+        if self.nodes.contains_key(source) && !self.nodes.contains_key(dest) {
+            self.create_cgact_target(dest, TextureRef::None, None);
+        }
         if !self.nodes.contains_key(source) || !self.nodes.contains_key(dest) {
             self.push_diag(
                 "CGACT",
@@ -7243,21 +7357,6 @@ impl GfxState {
         region_from_fixed: bool,
     ) {
         if !self.nodes.contains_key(source) {
-            let explicit_size = match (sx, sy) {
-                (Some(w), Some(h)) if w > 0.0 && h > 0.0 => Some(SizeU32 {
-                    width: w.round().max(1.0) as u32,
-                    height: h.round().max(1.0) as u32,
-                }),
-                _ => None,
-            };
-            let self_only = matches!(
-                action,
-                ImageAction::Reverse | ImageAction::Horizontal | ImageAction::Vertical
-            );
-            let size_from_params = action.is_scale() && explicit_size.is_some();
-            if size_from_params || self_only {
-                self.create_image(source, TextureRef::SolidBlack1x1, explicit_size);
-            }
             if !self.nodes.contains_key(source) {
                 self.push_diag(
                     "CGACT",
@@ -7274,7 +7373,7 @@ impl GfxState {
         let target = target.or_else(|| Some(source.clone()));
         if let Some(t) = &target {
             if !self.nodes.contains_key(t) {
-                self.create_image(t, TextureRef::SolidBlack1x1, None);
+                self.create_cgact_target(t, TextureRef::SolidBlack1x1, None);
             }
             if self.nodes.get(t).is_some_and(|n| n.layer.is_group()) {
                 self.push_diag(
@@ -8050,6 +8149,15 @@ impl GfxState {
             extra: BTreeMap::new(),
         };
         self.insert_node(path, layer);
+    }
+
+    /// The layer a CGACT names as its target and that does not exist yet: the engine creates
+    /// it with `Z=1`, live `A=256` and `E=1` (`COPY`, `COPY2`, `SWAP`, `MERGE`, `SIZE` alike).
+    fn create_cgact_target(&mut self, path: &LayerId, texture: TextureRef, size: Option<SizeU32>) {
+        self.create_image(path, texture, size);
+        if let Some(node) = self.nodes.get_mut(path) {
+            std::sync::Arc::make_mut(&mut node.layer).z = 1;
+        }
     }
 
     fn create_image(&mut self, path: &LayerId, texture: TextureRef, size: Option<SizeU32>) {
@@ -9675,7 +9783,6 @@ fn copy_attributes(src: &Layer, dst: &mut Layer) {
     dst.pending_alpha_dirty = src.pending_alpha_dirty;
     dst.blend = src.blend;
     dst.visible = src.visible;
-    dst.z = src.z;
 
     dst.alpha_aware = src.alpha_aware;
     dst.transform = src.transform.clone();
@@ -10982,6 +11089,206 @@ mod snapshot_index_tests {
             "{line}"
         );
         assert!(line.ends_with("\"m\\u0081@\"]]}"), "{line}");
+    }
+
+    /// `trace_command_rows` answers the `trace_snapshot` rows of the layers a command names, in
+    /// the port's own resolution: `null` for an absent layer, the `IDNO` suffix applied, `null`
+    /// for a command that names no layer.
+    #[test]
+    fn trace_command_rows_follow_the_command_targets() {
+        use yu_rt::event::ArgValue;
+        let mut state = state();
+        let a = LayerId::new(b":/W0/A".to_vec());
+        let numbered = LayerId::new(b":/W0/es.BT.NO.7".to_vec());
+        state.create_image(&a, TextureRef::SolidBlack1x1, None);
+        state.create_image(&numbered, TextureRef::SolidBlack1x1, None);
+        let arg = |slot: u8, text: &str| ArgValue::new(slot, Value::Str(text.as_bytes().to_vec()));
+        let snapshot_row = |state: &GfxState, path: &str| {
+            let text = state.trace_snapshot();
+            let start = text.find(&format!("[\"{path}\"")).unwrap();
+            let mut depth = 0usize;
+            let mut end = text.len();
+            for (i, ch) in text[start..].char_indices() {
+                if ch == '[' {
+                    depth += 1;
+                } else if ch == ']' {
+                    depth -= 1;
+                    if depth == 0 {
+                        end = start + i + 1;
+                        break;
+                    }
+                }
+            }
+            text[start..end].to_string()
+        };
+        let rows = state.trace_command_rows("CG", &[arg(0, "A")], None);
+        let expected = snapshot_row(&state, ":/W0/A");
+        assert_eq!(rows, format!("[{expected}]"));
+        assert_eq!(
+            state.trace_command_rows("CGEND", &[arg(0, "ZZZ")], None),
+            "[null]"
+        );
+        let both = state.trace_command_rows("CGACT", &[arg(0, "A"), arg(1, "ZZZ")], None);
+        assert_eq!(both, format!("[{expected},null]"));
+        let direct = state.trace_command_rows("CG", &[], Some((b"es.BT.NO", Some(7))));
+        assert_eq!(
+            direct,
+            format!("[{}]", snapshot_row(&state, ":/W0/es.BT.NO.7"))
+        );
+        assert_eq!(
+            state.trace_command_rows("FONT", &[arg(0, "A")], None),
+            "null"
+        );
+    }
+
+    /// `cgact_implicit_vectors{_game}.flat.tsv` (`run_cgact_implicit.py`): the layers a CGACT
+    /// creates implicitly. A missing `ID` is never created; a missing `ID2`/`ID3`/`ID4` is
+    /// created at the handler's entry lookups with `Z=1`, live `A=256` and `E=1`, whatever the
+    /// operation. The port replays each vector's recorded arguments and must land on the same
+    /// creation state.
+    #[test]
+    fn cgact_implicit_layers_match_the_engine() {
+        use crate::test_evidence::{get, rows};
+        let cgact_slots: [(&str, u8); 17] = [
+            ("ID", 0),
+            ("ID2", 1),
+            ("ID3", 2),
+            ("ID4", 3),
+            ("SET", 5),
+            ("SX", 12),
+            ("SY", 13),
+            ("SIZE", 20),
+            ("MERGE", 30),
+            ("RESIZE", 37),
+            ("VERTICAL", 40),
+            ("HORIZONTAL", 41),
+            ("REVERSE", 51),
+            ("RECTPAINT2", 53),
+            ("COPY", 58),
+            ("COPY2", 59),
+            ("SWAP", 60),
+        ];
+        let named = |slot: u8| -> Box<str> {
+            cgact_slots
+                .iter()
+                .find(|(_, s)| *s == slot)
+                .map_or_else(|| format!("@{slot}").into(), |(n, _)| (*n).into())
+        };
+        let is_text = |slot: u8| slot < 4;
+        let table = ParamTable::new(
+            YscmTable::from_format(yu_format::yscm::CommandTable {
+                version: 474,
+                commands: vec![yu_format::yscm::Command {
+                    name: "CGACT".into(),
+                    argc: 61,
+                    args: (0..61u8)
+                        .map(|slot| yu_format::yscm::Arg {
+                            name: named(slot),
+                            flag: u8::from(is_text(slot)),
+                            kind: 0,
+                        })
+                        .collect(),
+                }],
+                messages: Vec::new(),
+                key_table: Box::new([0; yu_format::yscm::KEY_TABLE_BYTES]),
+            })
+            .unwrap(),
+        );
+        let parse_args = |text: &str| -> Vec<yu_rt::event::ArgValue> {
+            text.trim_matches(|c| c == '[' || c == ']')
+                .split("],[")
+                .map(|item| {
+                    let mut parts = item.splitn(2, ',');
+                    let slot: u8 = parts.next().unwrap().parse().unwrap();
+                    let raw = parts.next().unwrap();
+                    let value = if let Some(text) = raw.strip_prefix('"') {
+                        Value::Str(text.trim_matches('"').as_bytes().to_vec())
+                    } else {
+                        Value::Int(raw.parse().unwrap())
+                    };
+                    yu_rt::event::ArgValue::new(slot, value)
+                })
+                .collect()
+        };
+        let mut cases = 0;
+        for text in [
+            include_str!("../../../../reverse/evidence/cgact_implicit_vectors.flat.tsv"),
+            include_str!("../../../../reverse/evidence/cgact_implicit_vectors_game.flat.tsv"),
+        ] {
+            let evidence = rows(text);
+            let names = evidence
+                .iter()
+                .filter_map(|(path, _)| path.strip_suffix(".created"))
+                .map(str::to_owned)
+                .collect::<Vec<_>>();
+            assert_eq!(names.len(), 20, "{names:?}");
+            for case in names {
+                let mut state =
+                    GfxState::new(table.clone(), GfxConfig::new(Viewport::new(1024, 768)));
+                let src = LayerId::new(b":/W0/SRC".to_vec());
+                state.create_image(
+                    &src,
+                    TextureRef::SolidBlack1x1,
+                    Some(crate::layer::SizeU32 {
+                        width: 575,
+                        height: 768,
+                    }),
+                );
+                state.consume_events(&[VmEvent::DomainCall {
+                    frame: 0,
+                    domain: Domain::Graphics,
+                    name: "CGACT".into(),
+                    args: parse_args(get(&evidence, &format!("{case}.args"))),
+                    script: None,
+                    pc: None,
+                }]);
+                let new = LayerId::new(b":/W0/NEW".to_vec());
+                let created = get(&evidence, &format!("{case}.created")) == "true";
+                assert_eq!(
+                    state.nodes.contains_key(&new),
+                    created,
+                    "{case}: created {}",
+                    state.nodes.contains_key(&new)
+                );
+                if created {
+                    let layer = &state.nodes[&new].layer;
+                    assert_eq!(layer.z, 1, "{case}: z");
+                    assert_eq!(
+                        get(&evidence, &format!("{case}.layer.z"))
+                            .parse::<i64>()
+                            .unwrap(),
+                        layer.z,
+                        "{case}: evidence z"
+                    );
+                    assert_eq!(layer.alpha, 256, "{case}: alpha");
+                    assert_eq!(
+                        get(&evidence, &format!("{case}.layer.alpha"))
+                            .parse::<i16>()
+                            .unwrap(),
+                        layer.alpha,
+                        "{case}: evidence alpha"
+                    );
+                    assert!(layer.visible, "{case}: visible");
+                    assert_eq!(
+                        get(&evidence, &format!("{case}.layer.visible")),
+                        "1",
+                        "{case}"
+                    );
+                }
+                cases += 1;
+            }
+        }
+        assert_eq!(cases, 40);
+        let diff = rows(include_str!(
+            "../../../../reverse/evidence/cgact_implicit_vectors_game_diff.flat.tsv"
+        ));
+        assert_eq!(get(&diff, "identical_cases"), "20");
+        assert_eq!(get(&diff, "compared_cases"), "20");
+        for (path, value) in &diff {
+            if path.ends_with(".identical") {
+                assert_eq!(value, "true", "{path}");
+            }
+        }
     }
 
     /// The classifier's space error (`path_normalize_vectors.tsv`: -1 after `0x45cb10`): the

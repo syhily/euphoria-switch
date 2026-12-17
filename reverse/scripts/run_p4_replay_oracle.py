@@ -17,7 +17,11 @@ two layer tables are compared field by field:
 
 `texture` is compared for groups only (`none`): the engine keeps no file name on the image, so an
 image's texture is reported as `asset:<name>` by the port and `canvas:WxH` / `black` by the
-oracle; the size and the transparency flag are what both sides know. Output
+oracle; the size and the transparency flag are what both sides know. With
+`EUPHORIA_COMMAND_TRACE_ROWS=1` the trace also carries a `gfx_rows` line after every layer
+command (`GfxState::trace_command_rows`: the port's rows for the layers the command named) and
+the oracle compares its own rows for those layers right after replaying the command, so a
+divergence that a later command of the same frame would undo is still seen (`row_divergences`). Output
 `p4_oracle_<scenario>{_game}.json`: per frame the compared layer count and
 a digest of both tables, every divergence with frame / layer / field / both values, the replayed
 command counts per command, the engine error codes raised, missing assets, skipped TEXT commands
@@ -27,12 +31,27 @@ command counts per command, the engine error codes raised, missing assets, skipp
 import argparse
 import hashlib
 import json
+import struct
 import sys
 from collections import Counter
 
 from common import EVIDENCE_ROOT, WORK_ROOT
 
 GAME = "--game" in sys.argv
+CGINFO_SLOTS = {}
+
+
+def _load_cginfo_slots():
+    import run_p3_decoder_table as dec
+    from common import WORK_ROOT
+
+    _, commands = dec.parse_ysc(WORK_ROOT / "gamefull" / "ysbin" / "ysc.ybn")
+    for name, args in commands:
+        if name == "CGINFO":
+            for i, (arg_name, _, _) in enumerate(args):
+                CGINFO_SLOTS[i] = arg_name
+
+
 FIELDS = [
     "kind",
     "z",
@@ -126,12 +145,18 @@ def main():
     args = ap.parse_args()
     from uc_oracle import Oracle
 
+    _load_cginfo_slots()
     o = Oracle()
     out = {
         "scenario": args.scenario,
         "trace": args.trace,
         "frames": [],
         "divergences": [],
+        "row_lines": 0,
+        "row_divergences": [],
+        "queries": Counter(),
+        "query_kinds": Counter(),
+        "query_divergences": [],
         "known": [],
         "commands": Counter(),
         "engine_errors": [],
@@ -187,6 +212,98 @@ def main():
                 o.flush()
                 frame = e["frame"]
                 continue
+            if '"kind":"query_result"' in line[:80] or '"kind": "query_result"' in line[:80]:
+                # `TraceHost::query`: the port's CGINFO/FONT/FONTINFO result. CGINFO runs
+                # through the real handler and its LET write is compared with the port's value;
+                # FONT and FONTINFO are counted only (the oracle hosts no font slots).
+                e = json.loads(line)
+                out["queries"][e["name"]] += 1
+                if e["name"] == "CGINFO":
+                    ret, errs = o.run(
+                        "CGINFO",
+                        [
+                            (a["slot"], value(a["value"]), a.get("compound", 0))
+                            for a in e["args"]
+                        ],
+                    )
+                    port = e.get("result")
+                    oracle = o.query_values[0] if o.query_values else None
+                    if port is not None and oracle is not None:
+                        if port["t"] == "flt":
+                            oracle = struct.unpack("<d", struct.pack("<q", oracle))[0]
+                        same = oracle == port["v"] or (
+                            isinstance(oracle, float)
+                            and isinstance(port["v"], float)
+                            and abs(oracle - port["v"]) <= 1e-9 * max(1.0, abs(port["v"]))
+                        )
+                    else:
+                        same = (port is None) == (oracle is None) and (
+                            port is not None or (errs or ret is None)
+                        ) == ("error" in e)
+                    if not same:
+                        # Only `value` is a CGINFO divergence of the port: a string result
+                        # (MFILE) is not captured by the integer store hook, COLOR reads pixels
+                        # the oracle does not host for every layer, ONMOUSE* reads the pointer
+                        # the oracle does not replay, a fault is the harness, and a port error is
+                        # the trace run's unknown asset size (`gfx.info.asset_size`).
+                        keywords = [CGINFO_SLOTS.get(a["slot"], str(a["slot"])) for a in e["args"]]
+                        if port is None and "error" not in e:
+                            kind = "string-result"
+                        elif port is not None and port.get("t") == "str":
+                            kind = "string-result"
+                        elif errs or ret is None or oracle is None:
+                            kind = "oracle-fault"
+                        elif "error" in e:
+                            kind = "port-error"
+                        elif "COLOR" in keywords:
+                            kind = "pixel"
+                        elif any(k.startswith("ONMOUSE") for k in keywords):
+                            kind = "pointer"
+                        else:
+                            kind = "value"
+                        out["query_kinds"][kind] += 1
+                        if kind == "value" or out["query_kinds"][kind] <= 100:
+                            out["query_divergences"].append(
+                                {
+                                    "frame": e["frame"],
+                                    "kind": kind,
+                                    "args": [(a["slot"], a["value"]) for a in e["args"]][:6],
+                                    "port": port if port is not None else e.get("error"),
+                                    "oracle": oracle,
+                                    "errors": errs,
+                                }
+                            )
+                        if args.stop_on_divergence and kind == "value":
+                            stop = True
+                continue
+            if '"kind":"gfx_rows"' in line[:80] or '"kind": "gfx_rows"' in line[:80]:
+                # `GfxState::trace_command_rows`: the port's rows for the layers the command
+                # named, compared with the oracle's rows right after the replayed command (a
+                # numbered batch compares every row against the state after the whole batch;
+                # each item names its own layer).
+                e = json.loads(line)
+                out["row_lines"] += 1
+                for row in e["rows"] or []:
+                    if row is None:
+                        continue
+                    mine = o.layer_row(row[0])
+                    if mine is None:
+                        out["row_divergences"].append(
+                            {
+                                "frame": e["frame"],
+                                "name": e["name"],
+                                "items": [{"layer": row[0], "field": "presence", "port": "present", "oracle": None}],
+                            }
+                        )
+                        continue
+                    diffs, _ = compare([row], {row[0]: mine})
+                    if diffs:
+                        out["row_divergences"].append(
+                            {"frame": e["frame"], "name": e["name"], "items": diffs[:20]}
+                        )
+                        if args.stop_on_divergence:
+                            stop = True
+                continue
             if (
                 '"kind":"domain_call"' not in line
                 and '"kind": "domain_call"' not in line
@@ -196,6 +313,8 @@ def main():
             if e.get("domain") != "graphics":
                 continue
             out["commands"][e["name"]] += 1
+            if e["name"] in o.QUERY_COMMANDS:
+                continue
             ret, errs = o.run(
                 e["name"],
                 [
@@ -233,6 +352,17 @@ def main():
     out["faults"] = dict(out["faults"])
     out["frames_compared"] = compared
     out["divergent_frames"] = len(out["divergences"])
+    out["row_divergent_commands"] = len(out["row_divergences"])
+    out["first_row_divergence"] = out["row_divergences"][0]["frame"] if out["row_divergences"] else None
+    out["row_divergences"] = out["row_divergences"][:2000]
+    out["query_divergent_commands"] = sum(out["query_kinds"].values())
+    out["query_value_divergences"] = out["query_kinds"]["value"]
+    out["query_kinds"] = dict(out["query_kinds"])
+    out["first_query_divergence"] = next(
+        (x["frame"] for x in out["query_divergences"] if x["kind"] == "value"), None
+    )
+    out["query_divergences"] = out["query_divergences"][:4000]
+    out["queries"] = dict(out["queries"])
     out["first_divergence"] = (
         out["divergences"][0]["frame"] if out["divergences"] else None
     )
@@ -252,7 +382,9 @@ def main():
         )
     )
     print(
-        f"frames compared {compared}, divergent {out['divergent_frames']}, first {out['first_divergence']} -> {dst}"
+        f"frames compared {compared}, divergent {out['divergent_frames']}, first {out['first_divergence']}; "
+        f"row lines {out['row_lines']}, row-divergent commands {out['row_divergent_commands']}, first {out['first_row_divergence']}; "
+        f"queries {out['queries']}, query kinds {out['query_kinds']}, first value divergence {out['first_query_divergence']} -> {dst}"
     )
 
 

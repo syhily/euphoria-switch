@@ -670,7 +670,7 @@ impl Model {
                 self.alpha[1] = 256;
             }
             ScreenCopy(_) | ScreenCopyRegion(..) => {
-                self.born(3);
+                self.born_by_cgact(3);
                 self.alpha_aware[3] = false;
                 self.asset_alpha[3] = None;
                 // The layer-set CGACT flushes pending E/A and composes the set before COPY2
@@ -870,7 +870,7 @@ impl Model {
                     }
                 }
                 let pixels: Vec<u8> = buffer.iter().flat_map(|px| px.iter().copied()).collect();
-                self.born(dst);
+                self.born_by_cgact(dst);
                 if attrs || self.layers[dst].is_none() {
                     self.visible[dst] = true;
                     self.alpha[dst] = 256;
@@ -916,7 +916,7 @@ impl Model {
                 let (old, old_size) = self.scale_bases[src]
                     .take()
                     .unwrap_or((self.layers[src].clone()?, self.sizes[src]));
-                self.born(dst);
+                self.born_by_cgact(dst);
                 if let Some(flag) = self.asset_alpha[src] {
                     self.alpha_aware[src] = flag;
                 }
@@ -992,7 +992,7 @@ impl Model {
                 }
             }
             Copy(src, dst, attrs, rect) => {
-                self.born(dst);
+                self.born_by_cgact(dst);
                 self.copy_flag(src, dst);
                 let input = self.layers[src].as_ref()?;
                 let (w, h) = self.sizes[src];
@@ -1150,6 +1150,15 @@ impl Model {
             self.pos[i] = (0, 0);
             self.alpha_aware[i] = false;
             self.asset_alpha[i] = None;
+        }
+    }
+
+    /// A layer a CGACT creates (the missing `ID2` of COPY, COPY2, SIZE...): the engine creates
+    /// it with `Z=1` (`cgact_implicit_vectors.json`); an existing target keeps its own Z.
+    fn born_by_cgact(&mut self, i: usize) {
+        if self.layers[i].is_none() {
+            self.born(i);
+            self.z[i] = 1;
         }
     }
 

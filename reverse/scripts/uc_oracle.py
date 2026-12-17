@@ -24,6 +24,7 @@ from unicorn import UC_HOOK_CODE
 from common import EVIDENCE_ROOT, WORK_ROOT
 from uc_cmd import GAME, CmdHarness, handler_for
 import run_p3_decoder_table as dec
+from run_p0_cginfo import CGINFO, INFO_READ, WIN_TABLE, WIN_H, WIN_MX, WIN_MY, WIN_W
 
 if GAME:
     import game_map
@@ -143,6 +144,21 @@ class Oracle(CmdHarness):
         # instruction cap. The cap stopped the handler inside that compose and the replay read the
         # leftover EAX as the command's return; the real engine has no such bound.
         self.e.max_instructions = 0
+        # CGINFO: the real handler's LET write is taken at its store function and recorded; the
+        # window table answers with the root window (the p0 probe's layout).
+        self.query_values = []
+        self._hook_addresses((INFO_READ,))
+        # A bare handler call carries no LET lvalue, so the query stores into variable slot 0:
+        # declared as INT, every integer result (the corpus asks for no other type) reaches the
+        # store hook instead of faulting on an empty descriptor.
+        self.decl_var(0, 1)
+        win0 = self.alloc(0x400, fill=0)
+        self.e.p32(WIN_TABLE, win0)
+        self.e.p32(WIN_TABLE + 4, win0)
+        self.e.p32(win0 + WIN_W, viewport[0])
+        self.e.p32(win0 + WIN_H, viewport[1])
+        self.e.p32(win0 + WIN_MX, 0)
+        self.e.p32(win0 + WIN_MY, 0)
         self.u.mem_map(0x14400000, 0xABC00000)
         base_buffer = self.alloc(0x100, fill=0)
         self.u.mem_write(base_buffer, b"W0\0")
@@ -155,6 +171,13 @@ class Oracle(CmdHarness):
         self.mark_full_dirty("W0")
 
     def _hook_code(self, u, a, size, ud):
+        from unicorn.x86_const import UC_X86_REG_ESP
+
+        if a == INFO_READ:
+            esp = u.reg_read(UC_X86_REG_ESP)
+            self.query_values.append(struct.unpack("<q", u.mem_read(esp + 12, 8))[0])
+            self._ret(0)
+            return
         if a == (game_map.game_function(0x40CCBC) if GAME else 0x40CCBC):
             self.trace.append(hex(a))
             return
@@ -193,15 +216,17 @@ class Oracle(CmdHarness):
         return w, h, pixels, flag7e
 
     LAYER_COMMANDS = ("CG", "CGACT", "CGEND")
+    QUERY_COMMANDS = ("CGINFO",)
 
     def run(self, name, args):
         """Replay one graphics command: `args` = [(slot, int | str | float [, compound op])] in
         trace order (the compound op byte of a relative `+=` / `-=` keyword travels in the record).
-        Commands without an effect on the layer table (FONT, FONTINFO, CGINFO queries) return
-        `skipped`; the oracle does not host the font slots or the LET store they write.
+        `CGINFO` runs through its real handler with the LET write recorded in `query_values`;
+        `FONT` and `FONTINFO` return `skipped` (the oracle hosts no font slots).
         """
-        if name not in self.LAYER_COMMANDS:
+        if name not in self.LAYER_COMMANDS and name not in self.QUERY_COMMANDS:
             return "skipped", [name]
+        self.query_values = []
         if name == "CGACT" and CGACT_TEXT_SLOT is not None:
             for arg in args:
                 if arg[0] == CGACT_TEXT_SLOT and arg[1] not in (0, 0.0, "", None):
@@ -219,9 +244,12 @@ class Oracle(CmdHarness):
                     (slot, dec.str_literal(value.encode("latin-1", "replace")), op, 1)
                 )
                 types[slot] = 1
+            elif isinstance(value, float) and flag == 2:
+                # a float keyword carries its value as a double packet: an integer packet on a
+                # float keyword (CGINFO LET=0.0) leaves the handler's variable index unreadable
+                recs.append((slot, b"\x46\x08\x00" + struct.pack("<d", value), op, 2))
+                types[slot] = 2
             else:
-                if isinstance(value, float):
-                    value = int(value)
                 vtype = 1 if flag == 2 else 0
                 recs.append(
                     (slot, dec.PUSH_I64 + struct.pack("<q", int(value)), op, vtype)
@@ -232,6 +260,10 @@ class Oracle(CmdHarness):
             ret = self.run_handler(handler, cmd_id, recs, kw_types=types)
         except Exception as e:
             return None, [f"fault:{type(e).__name__}"]
+        if name in self.QUERY_COMMANDS and not self.query_values:
+            # a query that stores through another path than the store hook (a missing layer
+            # stores 0): the answer is what the variable holds afterwards
+            self.query_values = [self.read_var(0)["values"][0]]
         return ret, [e[1] for e in self.errors]
 
     def flush(self):
@@ -239,6 +271,40 @@ class Oracle(CmdHarness):
         from uc_compositor_game import FLUSH_EA
 
         self.e.cdecl(FLUSH_EA if GAME else 0x426C70, [self.root])
+
+    def _row(self, node, path):
+        img = self.r32(node + 0x34)
+        group = self.u.mem_read(node + GROUP, 1)[0]
+        buf = self.r32(img + BUF)
+        fname_ptr = self.r32(img + FNAME)
+        fname = self.cstr(fname_ptr) if fname_ptr else ""
+        if group:
+            texture = "none"
+        elif fname == "" and buf:
+            texture = (
+                "black"
+                if (self.i32(img + W), self.i32(img + H)) == (1, 1)
+                else f"canvas:{self.i32(img + W)}x{self.i32(img + H)}"
+            )
+        else:
+            texture = f"asset:{fname}"
+        mask_ptr = self.r32(img + MASK)
+        return [
+            "group" if group else "image",
+            self.i64(node + NODE_Z),
+            struct.unpack("<h", self.u.mem_read(img + ALPHA, 2))[0],
+            struct.unpack("<h", self.u.mem_read(img + PEND_A, 2))[0],
+            self.u.mem_read(img + E, 1)[0],
+            self.u.mem_read(img + PEND_E, 1)[0],
+            self.u.mem_read(img + MODE, 1)[0],
+            self.i64(img + X),
+            self.i64(img + Y),
+            self.i32(img + W),
+            self.i32(img + H),
+            texture,
+            self.u.mem_read(img + FLAG, 1)[0],
+            self.cstr(mask_ptr) if mask_ptr else None,
+        ]
 
     def layers(self):
         """`{path: [kind, z, alpha, pending_alpha, visible, pending_visible, blend, x, y, w, h, texture, alpha_aware, mask]}`."""
@@ -249,45 +315,44 @@ class Oracle(CmdHarness):
                 name_ptr = self.r32(node + NODE_NAME)
                 name = self.cstr(name_ptr) if name_ptr else ""
                 path = f"{prefix}/{name}" if name else prefix
-                img = self.r32(node + 0x34)
-                group = self.u.mem_read(node + GROUP, 1)[0]
-                if img:
-                    buf = self.r32(img + BUF)
-                    fname_ptr = self.r32(img + FNAME)
-                    fname = self.cstr(fname_ptr) if fname_ptr else ""
-                    if group:
-                        texture = "none"
-                    elif fname == "" and buf:
-                        texture = (
-                            "black"
-                            if (self.i32(img + W), self.i32(img + H)) == (1, 1)
-                            else f"canvas:{self.i32(img + W)}x{self.i32(img + H)}"
-                        )
-                    else:
-                        texture = f"asset:{fname}"
-                    mask_ptr = self.r32(img + MASK)
-                    out[path] = [
-                        "group" if group else "image",
-                        self.i64(node + NODE_Z),
-                        struct.unpack("<h", self.u.mem_read(img + ALPHA, 2))[0],
-                        struct.unpack("<h", self.u.mem_read(img + PEND_A, 2))[0],
-                        self.u.mem_read(img + E, 1)[0],
-                        self.u.mem_read(img + PEND_E, 1)[0],
-                        self.u.mem_read(img + MODE, 1)[0],
-                        self.i64(img + X),
-                        self.i64(img + Y),
-                        self.i32(img + W),
-                        self.i32(img + H),
-                        texture,
-                        self.u.mem_read(img + FLAG, 1)[0],
-                        self.cstr(mask_ptr) if mask_ptr else None,
-                    ]
-                if group:
+                if self.r32(node + 0x34):
+                    out[path] = self._row(node, path)
+                if self.u.mem_read(node + GROUP, 1)[0]:
                     walk(self.r32(node + NODE_CHILD), path)
                 node = self.r32(node + NODE_NEXT)
 
         walk(self.r32(self.sentinel + NODE_CHILD), ":")
         return out
+
+    def layer_row(self, path):
+        """The `layers()` row of one layer (`:/W0/name`), `None` when it does not exist; the
+        children of the root window are indexed by name and re-read on a miss or a stale hit."""
+        parts = path.split("/")[1:]
+        if not hasattr(self, "_child_index"):
+            self._child_index = {}
+        node = self.sentinel
+        for depth, part in enumerate(parts):
+            if node == self.root and depth == 1:
+                cached = self._child_index.get(part)
+                if cached and self.cstr(self.r32(cached + NODE_NAME)) == part:
+                    node = cached
+                    continue
+                self._child_index = {}
+                child = self.r32(node + NODE_CHILD)
+                while child:
+                    self._child_index[self.cstr(self.r32(child + NODE_NAME))] = child
+                    child = self.r32(child + NODE_NEXT)
+                node = self._child_index.get(part, 0)
+            else:
+                if not self.u.mem_read(node + GROUP, 1)[0]:
+                    return None
+                child = self.r32(node + NODE_CHILD)
+                while child and self.cstr(self.r32(child + NODE_NAME)) != part:
+                    child = self.r32(child + NODE_NEXT)
+                node = child
+            if not node:
+                return None
+        return self._row(node, path)
 
 
 _install_handlers()

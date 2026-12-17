@@ -316,6 +316,12 @@ pub struct NumberedCg<'a> {
 pub trait GraphicsHost {
     fn apply_event(&mut self, ev: &VmEvent);
 
+    /// The `trace_snapshot` rows of the layers the last applied layer command named, when the
+    /// host records them (`EUPHORIA_COMMAND_TRACE_ROWS`); taken by the trace host per command.
+    fn take_command_rows(&mut self) -> Option<String> {
+        None
+    }
+
     fn apply_numbered_cg(&mut self, batch: NumberedCg<'_>) {
         let mut id = batch.prefix.to_vec();
         for (i, name) in batch.names.iter().enumerate() {

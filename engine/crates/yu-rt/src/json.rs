@@ -99,6 +99,20 @@ fn write_args(out: &mut String, args: &[ArgValue]) {
     out.push(']');
 }
 
+/// A JSON array of evaluated arguments, the trace's `args` shape (`{"slot", "value"}`).
+pub fn args_json(args: &[ArgValue]) -> String {
+    let mut out = String::new();
+    write_args(&mut out, args);
+    out
+}
+
+/// A JSON object for one engine value, the trace's `value` shape (`{"t", "v"}`).
+pub fn value_json(v: &Value) -> String {
+    let mut out = String::new();
+    write_value(&mut out, v);
+    out
+}
+
 pub fn event_line(ev: &VmEvent) -> String {
     let mut o = String::new();
     o.push_str("{\"frame\":");
