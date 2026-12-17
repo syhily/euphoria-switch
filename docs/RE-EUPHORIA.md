@@ -2368,7 +2368,16 @@ From `マニュアル/YU-RIS/html/cg/cg.html` and the command reference:
   disassembly, `pefile` for PE/IAT layout, Unicorn for function-level execution of the real machine code.
 - The SDK binary ships with `YSCom.ycd` (command/keyword definitions in declaration order) and the
   game's VFS ships `ysbin/ysc.ybn` (the runtime command table) and `ysbin/yst_list.ybn` (source-path
-  list). Scripts are YSTB v474 with four regions XORed independently by `78 1B 73 30` (`docs/DECRYPT.md` §8).
+  list). The runtime uses the fixed 0474 system-variable ABI from `crates/yu-rt/src/sysvar_abi.rs`;
+  it does not load `YSCom.ycd` or select an ABI profile at runtime. Scripts are YSTB v474 with four
+  regions XORed independently by `78 1B 73 30` (`docs/DECRYPT.md` §8).
+- The static input tables were checked against `euphoriaHD.exe` (SHA-256
+  `e77a11486b6d94a42f9d7d39fd768b4e763f163b977d3eaed94cf9e13217f995`): the 95-entry ASCII
+  table at `0x598050` and 126-entry wide/narrow table at `0x598110` match byte-for-byte. The 63
+  halfwidth-katakana mappings match the wide-table reverse lookup after byte-order normalization;
+  `0xDC` uses the engine's explicit `0x838f` special case. The keyboard VK table at `0x5720f5`
+  confirms the 0474 engine uses Windows VK codes, the mouse handlers write codes 1/2/4, and the
+  input handler indexes its counters directly by that code.
 - Implementation evidence lives in `reverse/scripts/run_cgact_matrix.py`, `run_ea_sequences.py`,
   `run_flow_sequences.py`, `run_input_loop.py`, and `run_p4_replay_oracle.py`; their JSON outputs are
   checked into `reverse/evidence/`. Script, variable-image, and label-table readers for the VM

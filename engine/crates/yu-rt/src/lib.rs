@@ -24,7 +24,6 @@ pub mod text;
 pub mod translation;
 pub mod value;
 pub mod vm;
-pub mod ycd;
 
 pub use event::VmEvent;
 pub use input::{InputState, InputTimeline};

@@ -822,9 +822,9 @@ impl Vm {
         cfg: BootConfig,
     ) -> Result<Self, Diag> {
         let mut tables = if cfg.yscf_lenient {
-            TableSet::load_from_lenient(src.as_ref(), aux.as_deref(), cfg.script_key)?
+            TableSet::load_lenient(src.as_ref(), cfg.script_key)?
         } else {
-            TableSet::load_from(src.as_ref(), aux.as_deref(), cfg.script_key)?
+            TableSet::load(src.as_ref(), cfg.script_key)?
         };
         let semantics = crate::semantics::SemanticProfile::from_boot(&tables.boot);
         let handler_of = crate::vm::handlers::build_handler_table(&tables.boot.yscm, &semantics);
@@ -1048,19 +1048,6 @@ impl Vm {
             main: true,
         });
 
-        if vm.tables.boot.ycd.is_none() {
-            vm.emit_diag(
-                diag::info(
-                    code::table::FALLBACK,
-                    Boundary::Table,
-                    format!(
-                        "the project has no system/YSCom/YSCom.ycd (normal for commercial releases): picking the system-variable ABI family {} by the ysv.ybn fingerprint (all prefixes verified item by item, DIV-RT-016; the table comes from the official ycd or is derived from the project's ysv, see the profile docs). Command table/argument names come from ysc.ybn, with no version fallback.",
-                        vm.tables.boot.sysvars.describe()
-                    ),
-                )
-                .at_table("YSCom.ycd"),
-            );
-        }
         Ok(vm)
     }
 
@@ -1528,7 +1515,7 @@ impl Vm {
     }
 
     pub fn table_provenance(&self) -> Vec<String> {
-        let mut out = vec![
+        vec![
             format!(
                 "ysc: v{} ({} commands)",
                 self.tables.boot.yscm.version,
@@ -1556,21 +1543,11 @@ impl Vm {
                 self.tables.boot.config.height
             ),
             format!(
-                "sysvars: {} entries <- {}",
+                "sysvars: {} entries <- fixed {} ABI",
                 self.tables.boot.sysvars.len(),
-                self.tables.boot.sysvars.source.describe()
+                crate::sysvar_abi::ABI_VERSION
             ),
-        ];
-        if let Some(ycd) = &self.tables.boot.ycd {
-            out.push(format!(
-                "ycd: v{} ({} commands)",
-                ycd.version,
-                ycd.commands.len()
-            ));
-        } else {
-            out.push("ycd: absent (commercial release; system variables use engine ABI table + ysv validation)".to_string());
-        }
-        out
+        ]
     }
 
     pub fn texts(&self) -> &BTreeMap<String, Vec<u8>> {

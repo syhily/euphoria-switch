@@ -194,7 +194,7 @@ pub fn load(
                 codec.as_str()
             )));
         }
-        let used = collect_source_pairs(source, aux, script_key)?;
+        let used = collect_source_pairs(source, script_key)?;
         let (pairs, mapping) = allocate_tunnel(chars.iter().copied(), tunnel.as_ref(), &used)?;
         let mut all_pairs: Vec<([u8; 2], char)> = Vec::new();
         if let Some(base) = tunnel.as_ref() {
@@ -628,11 +628,10 @@ fn valid_tunnel_pair(pair: [u8; 2]) -> bool {
 
 fn collect_source_pairs(
     source: &dyn DataSource,
-    aux: Option<&dyn DataSource>,
     script_key: [u8; 4],
 ) -> Result<BTreeSet<[u8; 2]>, Failure> {
     let mut used = BTreeSet::new();
-    let mut tables = TableSet::load_from(source, aux, script_key).map_err(|d| {
+    let mut tables = TableSet::load(source, script_key).map_err(|d| {
         Failure::runtime(format!(
             "translation tunnel scan: failed to load the tables {d}"
         ))

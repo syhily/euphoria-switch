@@ -137,26 +137,129 @@ fn is_mouse_button(rest: &str) -> bool {
     ) && chars.all(|c| c.is_ascii_digit())
 }
 
-static BUTTON_CODE_ABI: std::sync::LazyLock<Vec<(String, u16)>> =
-    std::sync::LazyLock::new(|| parse_button_code_abi(include_str!("../data/button-code-abi.tsv")));
-
-fn parse_button_code_abi(tsv: &str) -> Vec<(String, u16)> {
-    tsv.lines()
-        .filter(|l| !l.starts_with('#') && !l.trim().is_empty())
-        .filter_map(|l| {
-            let (name, code) = l.split_once('\t')?;
-            Some((name.trim().to_string(), code.trim().parse().ok()?))
-        })
-        .collect()
-}
+static BUTTON_CODE_ABI: &[(&str, u16)] = &[
+    ("MOUSE_L", 1),
+    ("MOUSE_R", 2),
+    ("MOUSE_M", 4),
+    ("MOUSE_U", 5),
+    ("MOUSE_D", 6),
+    ("A", 65),
+    ("B", 66),
+    ("C", 67),
+    ("D", 68),
+    ("E", 69),
+    ("F", 70),
+    ("G", 71),
+    ("H", 72),
+    ("I", 73),
+    ("J", 74),
+    ("K", 75),
+    ("L", 76),
+    ("M", 77),
+    ("N", 78),
+    ("O", 79),
+    ("P", 80),
+    ("Q", 81),
+    ("R", 82),
+    ("S", 83),
+    ("T", 84),
+    ("U", 85),
+    ("V", 86),
+    ("W", 87),
+    ("X", 88),
+    ("Y", 89),
+    ("Z", 90),
+    ("0", 48),
+    ("1", 49),
+    ("2", 50),
+    ("3", 51),
+    ("4", 52),
+    ("5", 53),
+    ("6", 54),
+    ("7", 55),
+    ("8", 56),
+    ("9", 57),
+    ("F1", 112),
+    ("F2", 113),
+    ("F3", 114),
+    ("F4", 115),
+    ("F5", 116),
+    ("F6", 117),
+    ("F7", 118),
+    ("F8", 119),
+    ("F9", 120),
+    ("F10", 121),
+    ("F11", 122),
+    ("F12", 123),
+    ("F13", 124),
+    ("F14", 125),
+    ("F15", 126),
+    ("F16", 127),
+    ("F17", 128),
+    ("F18", 129),
+    ("F19", 130),
+    ("F20", 131),
+    ("F21", 132),
+    ("F22", 133),
+    ("F23", 134),
+    ("F24", 135),
+    ("NUM0", 96),
+    ("NUM1", 97),
+    ("NUM2", 98),
+    ("NUM3", 99),
+    ("NUM4", 100),
+    ("NUM5", 101),
+    ("NUM6", 102),
+    ("NUM7", 103),
+    ("NUM8", 104),
+    ("NUM9", 105),
+    ("NUMADD", 107),
+    ("NUMSUB", 109),
+    ("NUMMUL", 106),
+    ("NUMDIV", 111),
+    ("NUMDEC", 110),
+    ("BS", 8),
+    ("TAB", 9),
+    ("ENTER", 13),
+    ("SPACE", 32),
+    ("SHIFT", 16),
+    ("CTRL", 17),
+    ("ALT", 18),
+    ("LEFT", 37),
+    ("RIGHT", 39),
+    ("UP", 38),
+    ("DOWN", 40),
+    ("INSERT", 45),
+    ("DELETE", 46),
+    ("HELP", 47),
+    ("SCROLL", 145),
+    ("NUMLOCK", 144),
+    ("ESC", 27),
+    ("PAGEUP", 33),
+    ("PAGEDOWN", 34),
+    ("HYPHEN", 189),
+    ("HOME", 36),
+    ("END", 35),
+    ("CIRCUMFLEX", 222),
+    ("YEN", 220),
+    ("AT", 192),
+    ("LEFTBRACKET", 219),
+    ("SEMICOLON", 186),
+    ("COLON", 186),
+    ("RIGHTBRACKET", 221),
+    ("COMMA", 188),
+    ("PERIOD", 190),
+    ("SLASH", 191),
+    ("BACKSLASH", 226),
+];
 
 pub fn button_code(base: &str) -> Option<u16> {
-    static BUTTON_CODE_MAP: std::sync::LazyLock<std::collections::HashMap<String, u16>> =
+    static BUTTON_CODE_MAP: std::sync::LazyLock<std::collections::HashMap<&str, u16>> =
         std::sync::LazyLock::new(|| {
-            let mut map: std::collections::HashMap<String, u16> =
+            let mut map: std::collections::HashMap<&str, u16> =
                 std::collections::HashMap::with_capacity(BUTTON_CODE_ABI.len());
-            for (name, code) in BUTTON_CODE_ABI.iter() {
-                map.entry(name.clone()).or_insert(*code);
+            for &(name, code) in BUTTON_CODE_ABI {
+                map.entry(name).or_insert(code);
             }
             map
         });
@@ -192,7 +295,7 @@ pub fn button_of_code(code: i64) -> Option<String> {
         .find(|(_, c)| *c == code)
         .map(|(n, _)| {
             if n.starts_with("MOUSE") {
-                n.clone()
+                (*n).to_string()
             } else {
                 format!("KEY_{n}")
             }
@@ -411,8 +514,8 @@ impl InputState {
             counters.insert(code, Counter::default());
         }
 
-        for (_, code) in BUTTON_CODE_ABI.iter() {
-            counters.entry(*code).or_insert_with(Counter::default);
+        for &(_, code) in BUTTON_CODE_ABI {
+            counters.entry(code).or_insert_with(Counter::default);
         }
         Self {
             counters,

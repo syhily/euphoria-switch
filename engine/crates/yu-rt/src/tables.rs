@@ -592,8 +592,6 @@ pub struct BootTables {
 
     pub config: yu_format::yscf::Yscf,
 
-    pub ycd: Option<crate::ycd::YcdTable>,
-
     pub sysvars: crate::sysvar_abi::SysVarTable,
 }
 
@@ -608,28 +606,15 @@ pub struct TableSet {
 
 impl TableSet {
     pub fn load(src: &dyn yu_vfs::DataSource, key: [u8; 4]) -> Result<Self, yu_log::Diag> {
-        Self::load_from(src, None, key)
+        Self::load_with_leniency(src, key, false)
     }
 
-    pub fn load_from(
-        src: &dyn yu_vfs::DataSource,
-        aux: Option<&dyn yu_vfs::DataSource>,
-        key: [u8; 4],
-    ) -> Result<Self, yu_log::Diag> {
-        Self::load_from_with_leniency(src, aux, key, false)
+    pub fn load_lenient(src: &dyn yu_vfs::DataSource, key: [u8; 4]) -> Result<Self, yu_log::Diag> {
+        Self::load_with_leniency(src, key, true)
     }
 
-    pub fn load_from_lenient(
+    fn load_with_leniency(
         src: &dyn yu_vfs::DataSource,
-        aux: Option<&dyn yu_vfs::DataSource>,
-        key: [u8; 4],
-    ) -> Result<Self, yu_log::Diag> {
-        Self::load_from_with_leniency(src, aux, key, true)
-    }
-
-    fn load_from_with_leniency(
-        src: &dyn yu_vfs::DataSource,
-        aux: Option<&dyn yu_vfs::DataSource>,
         key: [u8; 4],
         yscf_lenient: bool,
     ) -> Result<Self, yu_log::Diag> {
@@ -673,30 +658,7 @@ impl TableSet {
         }
         .map_err(|d| wrap_table("yscfg.ybn", d))?;
 
-        let ycd_bytes = match read(src, b"system/YSCom/YSCom.ycd", "YSCom.ycd") {
-            Ok(b) => Some((b, "system/YSCom/YSCom.ycd".to_string())),
-            Err(primary) => match aux {
-                Some(aux) => match read(aux, b"system/YSCom/YSCom.ycd", "YSCom.ycd (aux)") {
-                    Ok(b) => Some((b, "system/YSCom/YSCom.ycd (aux)".to_string())),
-                    Err(_) => {
-                        let _ = primary;
-                        None
-                    }
-                },
-                None => None,
-            },
-        };
-        let (ycd, sysvars) = match ycd_bytes {
-            Some((bytes, path)) => {
-                let table = crate::ycd::YcdTable::parse(&bytes)?;
-                let sha = crate::sysvar_abi::sha256_hex(&bytes);
-                let sysvars = crate::sysvar_abi::SysVarTable::from_ycd(&table, path, sha);
-                (Some(table), sysvars)
-            }
-
-            None => (None, crate::sysvar_abi::SysVarTable::select_for(&vars)?),
-        };
-
+        let sysvars = crate::sysvar_abi::SysVarTable::builtin_abi();
         sysvars.verify_against_ysvr(&vars)?;
 
         crate::vm::handlers::required_commands(&yscm)?;
@@ -712,7 +674,6 @@ impl TableSet {
                 vars,
                 scripts,
                 config,
-                ycd,
                 sysvars,
             },
             scripts: Vec::new(),
