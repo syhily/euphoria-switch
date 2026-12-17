@@ -12,7 +12,7 @@ Correctness sources follow [RENDER-2.0](RENDER-2.0.md): static control flow and 
 | Phase Ⅱ · Game-build execution | Completed | All command, rendering, kernel, VM, text, window, media, and save suites have `--game` runs on `game/euphoriaHD.exe`; addresses/structures are generator-derived; §15.1b is fully `[U]`. |
 | Phase Ⅲ · Static to dynamic | Completed | TRANSITION2, screen-copy timing, remaining 21 commands, decoder table, §7.1 CG creation/update, §7.4 image-op dispatcher, and §15.3 evaluator tags are closed on both builds. |
 | Phase Ⅳ · Full-run differencing | In progress | 16 scenarios have zero faults and zero layer/row divergence on both builds; frame-pixel oracle matrix, query parity, corpus coverage, continuous `full-run`, randomized checks, and normal-runtime parity are implemented. Remaining work is the scenario-level VM task-loop gap. |
-| Phase Ⅳ extension · Frame pixels | In progress | Strict RGB pixel oracle matches on the game build and the documented SDK-vs-game frame difference; GDI/video pixel truth is Backlog, not acceptance. |
+| Phase Ⅳ extension · Frame pixels | Completed | Strict RGB pixel oracle matches on the game build and the documented SDK-vs-game frame difference; GDI/video pixel truth is Backlog, not acceptance. |
 | Phase Ⅴ · Closeout and guards | In progress | Evidence/doc guards and suite measurements are recorded below; final closeout carries all Phase Ⅳ/extension facts and boundaries into documentation and guards. |
 | Backlog | Out of scope | External Windows/Wine GDI reference frames and movie/video decoded pixel oracle. |
 
@@ -117,7 +117,7 @@ Goal: give the whole game an automatic oracle instead of relying only on manuall
 
 At least one complete replay covering title, settings, in-game dialogue, CG effects, and save/load has zero snapshot divergence on both sides; every divergence fix gets a vector suite; every `(command, keyword_set)` from `audit_corpus_coverage.py` is executed at least once in replay or documented unreachable with reason.
 
-## Phase Ⅳ extension · Real-render frame-pixel oracle — In progress
+## Phase Ⅳ extension · Real-render frame-pixel oracle — Completed
 
 Prerequisite: Phase Ⅳ has zero harness faults and zero layer-table divergence for validated frames. Faulted replays are diagnostic only and never pixel ground truth.
 
