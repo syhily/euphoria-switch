@@ -2006,6 +2006,7 @@ impl Vm {
 #[cfg(test)]
 mod tests {
     use super::writable_pad_name;
+    use crate::test_evidence::{get, rows};
 
     #[test]
     fn pad_number_is_read_only_while_pad_counters_remain_writable() {
@@ -2013,5 +2014,27 @@ mod tests {
         assert!(writable_pad_name("_PAD_UP"));
         assert!(writable_pad_name("_PADNUM_BUTTON1"));
         assert!(!writable_pad_name("_KEY_A"));
+    }
+
+    #[test]
+    fn task_scriptpos_vectors_match_the_task_handler_contract() {
+        let sdk = rows(include_str!(
+            "../../../../../../reverse/evidence/p2_system_media_vectors.flat.tsv"
+        ));
+        let game = rows(include_str!(
+            "../../../../../../reverse/evidence/p2_system_media_vectors_game.flat.tsv"
+        ));
+        for (path, value) in &sdk {
+            if path.starts_with("task_scriptpos.") {
+                assert_eq!(get(&game, path), value, "{path}");
+            }
+        }
+        assert_eq!(get(&sdk, "task_scriptpos.ret"), "0");
+        assert_eq!(get(&sdk, "task_scriptpos.script"), "0");
+        assert_eq!(get(&sdk, "task_scriptpos.pc"), "291");
+        assert_eq!(get(&sdk, "task_scriptpos.text_line"), "55");
+        assert_eq!(get(&sdk, "task_scriptpos.if_depth"), "0");
+        assert_eq!(get(&sdk, "task_scriptpos.gosub_depth"), "0");
+        assert_eq!(get(&sdk, "task_scriptpos.loop_depth"), "0");
     }
 }

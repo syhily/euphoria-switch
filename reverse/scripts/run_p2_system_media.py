@@ -18,6 +18,7 @@ if GAME:
         for a in (0x43DBA0, 0x43EA14, 0x443374, 0x44449C, 0x449F8C, 0x451414)
     )
     SYSTEM_DISPLAY = handler_for(0x448148)
+    TASK_CMD = handler_for(0x4484F0)
     TASKEND = handler_for(0x449C90)
     FILEINFO = handler_for(0x43AB60)
     FINDEXEC_IAT = game_map.iat_slot(0x56D278)
@@ -96,6 +97,7 @@ else:
         0x451414,
     )
     SYSTEM_DISPLAY = 0x448148
+    TASK_CMD = 0x4484F0
     TASKEND = 0x449C90
     FILEINFO = 0x43AB60
     FINDEXEC_IAT = 0x56D278
@@ -163,6 +165,17 @@ if GAME:
     }
 else:
     SCREEN_G = {a: a for a in _SCREEN_ADDRS}
+_TASK_CMD_ADDRS = (0x7E04C8, 0x7E04D4, 0x7E05D0, 0x7E04F0)
+if GAME:
+    _task_pairs = game_map.function_pairs(0x4484F0, TASK_CMD, 0x1000)
+    _decoder = game_map.handler_callees(0x4484F0)[0x448D80]
+    _decoder_pairs = game_map.function_pairs(0x448D80, _decoder, 0x1000)
+    TASK_CMD_G = {
+        a: int((_task_pairs.get(hex(a)) or _decoder_pairs[hex(a)])[0], 16)
+        for a in _TASK_CMD_ADDRS
+    }
+else:
+    TASK_CMD_G = {a: a for a in _TASK_CMD_ADDRS}
 SUFFIX = "_game" if GAME else ""
 
 
@@ -500,6 +513,74 @@ def case_taskend_and_task_files():
     }
 
 
+def encode_scriptpos(name, line, pc):
+    out = bytearray(bytes(range(1, 9)))
+
+    def byte(v):
+        out.append(ord("a") + (v >> 4))
+        out.append(ord("a") + (v & 15))
+
+    def u32(v):
+        for shift in (24, 16, 8, 0):
+            byte((v >> shift) & 0xFF)
+
+    for _ in range(5):
+        byte(0)
+    u32(line)
+    u32(pc)
+    u32(len(name))
+    out += name
+    return bytes(out)
+
+
+def case_task_scriptpos():
+    p = P2Probe()
+    node = p.alloc(0x100, fill=0)
+    ctx = p.alloc(0x9000, fill=0)
+    p.e.p32(node + 0x34, ctx)
+    p.nodes["A"] = node
+    p.e.p32(TASK_CMD_G[0x7E04C8], node)
+    p.u.mem_write(ctx + 0x8028, struct.pack("<H", 2))
+    scripts = p.alloc(0x100, fill=0)
+    desc = p.alloc(0x100, fill=0)
+    p.e.p32(TASK_CMD_G[0x7E04D4], scripts)
+    p.e.p32(scripts, desc)
+    for off, value in (
+        (4, 0x1000),
+        (8, 0x1100),
+        (0xC, 0x1200),
+        (0x10, 0x1300),
+        (0x14, 0x1400),
+    ):
+        p.e.p32(desc + off, value)
+    path = p.alloc(0x40, fill=0)
+    p.u.mem_write(path, b"test.yst\x00")
+    paths = p.alloc(0x40, fill=0)
+    p.e.p32(paths, path)
+    p.e.p32(TASK_CMD_G[0x7E05D0], paths)
+    p.e.p32(TASK_CMD_G[0x7E04F0], 1)
+    blob = encode_scriptpos(b"test.yst", 55, 0x123)
+    r = p.run_handler(
+        TASK_CMD,
+        77,
+        [(0, p.pkt_str("A")), (35, p.pkt_str(blob))],
+        kw_types={0: 1, 35: 1},
+    )
+    assert r == 0 and not p.errors, (r, p.errors)
+    result = {
+        "ret": r,
+        "errors": [list(e) for e in p.errors],
+        "script": struct.unpack("<H", p.u.mem_read(ctx + 0x8028, 2))[0],
+        "pc": p.r32(ctx + 0x8010),
+        "text_line": p.r32(ctx + 0x7FFC),
+        "if_depth": p.u.mem_read(ctx + 0xA, 1)[0],
+        "gosub_depth": p.u.mem_read(ctx + 0x24D, 1)[0],
+        "loop_depth": p.u.mem_read(ctx + 0x550, 1)[0],
+    }
+    assert result["script"] == 0 and result["pc"] == 0x123 and result["text_line"] == 55
+    return result
+
+
 def case_system_screen():
     p = P2Probe()
     win = p.alloc(0x400, fill=0)
@@ -569,6 +650,7 @@ def main():
         "fileinfo": case_fileinfo(),
         "fileinfo_relation": case_fileinfo_relation(),
         "system_screen": case_system_screen(),
+        "task_scriptpos": case_task_scriptpos(),
         "taskend_and_task_files": case_taskend_and_task_files(),
     }
     dst = EVIDENCE_ROOT / f"p2_system_media_vectors{SUFFIX}.json"
@@ -590,6 +672,7 @@ def main():
                 "movie_volume": MOV_VOL,
                 "sound_pan": SND_PAN,
                 "taskend": TASKEND,
+                "task_cmd": TASK_CMD,
                 "fileinfo": FILEINFO,
                 "system_display": SYSTEM_DISPLAY,
                 "path_resolver": PATH_RESOLVER,

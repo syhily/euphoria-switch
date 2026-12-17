@@ -539,8 +539,7 @@ uncovered.161.command	"YMVINFO"
 uncovered.161.kw_set	"LET+SY"
 uncovered.161.corpus_count	1
 uncovered_classes.suite-atoms	70
-uncovered_classes.suite	91
-uncovered_classes.documented	1
+uncovered_classes.suite	92
 uncovered_classified.0.command	"GOSUB"
 uncovered_classified.0.kw_set	"#+PFLT2+PINT3+PINT5+PINT6+PINT7+PINT8+PINT9+PSTR+PSTR4"
 uncovered_classified.0.corpus_count	1200
@@ -876,8 +875,8 @@ uncovered_classified.72.class	"suite-atoms"
 uncovered_classified.73.command	"TASK"
 uncovered_classified.73.kw_set	"ID+SCRIPTPOS"
 uncovered_classified.73.corpus_count	2
-uncovered_classified.73.class	"documented"
-uncovered_classified.73.reason	"not executed: TASK[ID SCRIPTPOS] needs a decodable SCRIPTPOS payload naming a script in the yst_list manifest and a live target task; TASK and TASKINFO now run with a real manager task list and script table (run_flow_sequences.py, run_p2_system_media.py), but the scriptpos encoder/decoder table is not installed in the handler harness"
+uncovered_classified.73.class	"suite"
+uncovered_classified.73.suites	["run_p2_system_media:game","run_p2_system_media:sdk"]
 uncovered_classified.74.command	"WINDOW"
 uncovered_classified.74.kw_set	"FLASH+FLASHTIME+NO"
 uncovered_classified.74.corpus_count	2

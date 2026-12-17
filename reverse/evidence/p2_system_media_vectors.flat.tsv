@@ -80,6 +80,14 @@ system_screen.nonpositive_ignored.client_x_0444	1280
 system_screen.nonpositive_ignored.client_y_0448	720
 system_screen.nonpositive_ignored.backbuffer_x_0454	1280
 system_screen.nonpositive_ignored.backbuffer_y_0458	720
+task_scriptpos.ret	0
+task_scriptpos.errors	[]
+task_scriptpos.script	0
+task_scriptpos.pc	291
+task_scriptpos.text_line	55
+task_scriptpos.if_depth	0
+task_scriptpos.gosub_depth	0
+task_scriptpos.loop_depth	0
 taskend_and_task_files.taskend_id.ret	0
 taskend_and_task_files.taskend_id.errors	[]
 taskend_and_task_files.taskend_id.count	1

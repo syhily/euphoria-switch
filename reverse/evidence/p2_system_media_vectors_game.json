@@ -133,6 +133,16 @@
       "backbuffer_y_0458": 720
     }
   },
+  "task_scriptpos": {
+    "ret": 0,
+    "errors": [],
+    "script": 0,
+    "pc": 291,
+    "text_line": 55,
+    "if_depth": 0,
+    "gosub_depth": 0,
+    "loop_depth": 0
+  },
   "taskend_and_task_files": {
     "taskend_id": {
       "ret": 0,

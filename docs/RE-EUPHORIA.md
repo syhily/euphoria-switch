@@ -2823,10 +2823,10 @@ count, unmapped events, name mismatches and every uncovered pair with its corpus
 `--harness-coverage` it also merges the handler keyword coverage that `uc_coverage.py` records at
 every `Engine.cdecl` handler entry (the keyword ids come from the engine context's argument records,
 the handler names from `commands/TABLE-B-NAMED.txt` and the SDK/game pairing): the replay executes
-212/374 corpus pairs and the 162 remaining ones classify as 91 exact suite-executed (both builds),
-70 with every keyword atom suite-executed and 1 documented with a reason in
-`reverse/evidence/corpus_unreachable.json` (the `TASK ID+SCRIPTPOS` node/manifest branch no
-harness holds). `FLASH FILE+PLAY` executes the real handler's deterministic `fopen`-failure
+212/374 corpus pairs and the 162 remaining ones classify as 92 exact suite-executed (both builds),
+70 with every keyword atom suite-executed and none documented (`corpus_unreachable.json` is empty):
+`TASK ID+SCRIPTPOS` executes `run_p2_system_media.py` with the real TASK handler, a live target
+task and a valid SCRIPTPOS payload resolved through the script manifest. `FLASH FILE+PLAY` executes the real handler's deterministic `fopen`-failure
 path on both builds (no Flash runtime is modeled; the COM branch remains a host boundary). `SYSTEM SX+SY` and
 `FILEINFO FILE+LET+RELATION` are executed by `run_p2_system_media.py` through the real handlers:
 the former writes the screen/window dimensions (nonpositive values ignored), the latter records
@@ -2971,8 +2971,11 @@ pair, 244 → 243 in blue, §15.1b's `0x4028c4`)
 - `TASKEND[ID]` unlinks the named task node from the task manager and decrements its count;
   `TASKINFO[FILE]` writes the script-file table path for the current task (or the `ID`-selected
   task) into a STR variable (`taskend_and_task_files`).
+- `TASK[ID SCRIPTPOS]` decodes the nibble-encoded SCRIPTPOS payload inside the real handler,
+  resolves the embedded script name through the manifest (`0x7e05d0` / game `0x7e4580`), and
+  applies its `text_line`, `pc` and stack depths to the target task context (`task_scriptpos`).
 
-Game build (`p2_system_media_vectors_game.json`, `run_p2_system_media.py --game`: 8/8 suites leaf-identical
+Game build (`p2_system_media_vectors_game.json`, `run_p2_system_media.py --game`: 9/9 suites leaf-identical
 to the SDK run; MOUSE `p2_mouse_vectors_game.json`, `run_p2_mouse_vectors.py --game`: 5/5 identical):
 the volume/pan helpers (`0x41c418→0x41c8d0`, `0x41c588→0x41ca40`, `0x4440d4→0x444f70`)
 and the SYSTEM / SYSTEMINFO / MOUSE / MOVIE / TASK / YMV handlers (`0x43dba0→0x43e87c`,

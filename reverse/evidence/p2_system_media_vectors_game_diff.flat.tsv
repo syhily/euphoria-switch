@@ -5,9 +5,10 @@ movieinfo_ymvinfo_taskinfo.identical	true
 fileinfo.identical	true
 fileinfo_relation.identical	true
 system_screen.identical	true
+task_scriptpos.identical	true
 taskend_and_task_files.identical	true
-identical_cases	8
-compared_cases	8
+identical_cases	9
+compared_cases	9
 differing_leaves	0
 leaves	[]
 twins.system	"0x43e87c"
@@ -20,6 +21,7 @@ twins.sound_volume	"0x41c8d0"
 twins.movie_volume	"0x444f70"
 twins.sound_pan	"0x41ca40"
 twins.taskend	"0x44afe4"
+twins.task_cmd	"0x449690"
 twins.fileinfo	"0x43ac20"
 twins.system_display	"0x449128"
 twins.path_resolver	"0x4585f4"

@@ -274,7 +274,7 @@ mod tests {
             "../../../../reverse/evidence/p2_system_media_vectors_game_diff.flat.tsv"
         ));
         assert_eq!(get(&diff, "differing_leaves"), "0");
-        assert_eq!(get(&diff, "identical_cases"), "8");
+        assert_eq!(get(&diff, "identical_cases"), "9");
         let check = rows(include_str!(
             "../../../../reverse/evidence/sdk_game_address_check.flat.tsv"
         ));
@@ -287,6 +287,7 @@ mod tests {
             ("ymv", "93"),
             ("fileinfo", "16"),
             ("system_display", "76"),
+            ("task_cmd", "77"),
         ] {
             assert_eq!(
                 get(&diff, &format!("twins.{twin}")),
