@@ -41,6 +41,7 @@ from common import EVIDENCE_ROOT, WORK_ROOT
 GAME = "--game" in sys.argv
 CGINFO_SLOTS = {}
 WINDOWINFO_SLOTS = {}
+FONTINFO_SLOTS = {}
 
 
 def _load_cginfo_slots():
@@ -55,6 +56,9 @@ def _load_cginfo_slots():
         if name == "WINDOWINFO":
             for i, (arg_name, _, _) in enumerate(args):
                 WINDOWINFO_SLOTS[i] = arg_name
+        if name == "FONTINFO":
+            for i, (arg_name, _, _) in enumerate(args):
+                FONTINFO_SLOTS[i] = arg_name
 
 
 FIELDS = [
@@ -196,6 +200,13 @@ def main():
         "missing_assets": [],
         "unhandled": Counter(),
         "faults": Counter(),
+        "state_lines": 0,
+        "state_divergences": [],
+        "state_divergent_commands": 0,
+        "text_lines": 0,
+        "text_divergences": [],
+        "buffer_lines": 0,
+        "buffer_divergences": [],
         "pixel_frames": 0,
         "pixel_divergences": 0,
         "pixel_not_comparable": {},
@@ -340,7 +351,70 @@ def main():
                 out["queries"][e["name"]] += 1
                 port_result = e.get("result")
                 if e["name"] == "FONTINFO":
-                    out["query_not_compared"]["font-environment"] += 1
+                    keywords = [
+                        FONTINFO_SLOTS.get(a["slot"], str(a["slot"]))
+                        for a in e["args"]
+                    ]
+                    style = {
+                        "COLOR",
+                        "COLOR2",
+                        "GRADATION",
+                        "ROTATION",
+                        "DRAWMODE",
+                        "SX",
+                        "SY",
+                        "BOLD",
+                        "ANTIALIASING",
+                    }
+                    if port_result is not None and port_result.get("t") == "int" and any(
+                        keyword in style for keyword in keywords
+                    ):
+                        ret, errs, oracle_value = o.run_query(
+                            "FONTINFO",
+                            [
+                                (a["slot"], value(a["value"]), a.get("compound", 0))
+                                for a in e["args"]
+                            ],
+                        )
+                        out["query_compared"]["FONTINFO"] += 1
+                        if ret is None or errs:
+                            out["query_kinds"]["oracle-fault"] += 1
+                            if out["query_kinds"]["oracle-fault"] <= 100:
+                                out["query_divergences"].append(
+                                    {
+                                        "frame": e["frame"],
+                                        "kind": "oracle-fault",
+                                        "args": [
+                                            (a["slot"], a["value"]) for a in e["args"]
+                                        ][:6],
+                                        "port": port_result,
+                                        "oracle": json_value(oracle_value),
+                                        "errors": errs,
+                                    }
+                                )
+                        elif "error" in e:
+                            out["query_kinds"]["port-error"] += 1
+                        elif port_result.get("v") == oracle_value:
+                            out["query_matches"] = out.get("query_matches", 0) + 1
+                        else:
+                            out["query_kinds"]["value"] += 1
+                            if out["query_kinds"]["value"] <= 100:
+                                out["query_divergences"].append(
+                                    {
+                                        "frame": e["frame"],
+                                        "kind": "value",
+                                        "args": [
+                                            (a["slot"], a["value"]) for a in e["args"]
+                                        ][:6],
+                                        "port": port_result,
+                                        "oracle": json_value(oracle_value),
+                                        "errors": errs,
+                                    }
+                                )
+                            if args.stop_on_divergence:
+                                stop = True
+                    else:
+                        out["query_not_compared"]["font-environment"] += 1
                     continue
                 if e["name"] == "WINDOWINFO":
                     want_str = port_result is not None and port_result.get("t") == "str"
@@ -472,6 +546,68 @@ def main():
                 ):
                     first_text_frame = tf
                 continue
+            if '"kind":"gfx_state"' in line[:80] or '"kind": "gfx_state"' in line[:80]:
+                e = json.loads(line)
+                out["state_lines"] += 1
+                state = e.get("state") or {}
+                diffs, _ = compare(state.get("layers", []), o.layers())
+                text_port = state.get("text") or {}
+                text_oracle = o.text_state()
+                text_diff = [
+                    {
+                        "field": key,
+                        "port": text_port.get(key),
+                        "oracle": text_oracle.get(key),
+                    }
+                    for key in sorted(set(text_port) | set(text_oracle))
+                    if text_port.get(key) != text_oracle.get(key)
+                ]
+                port_buffers = state.get("buffers") or {}
+                oracle_buffers = o.buffers()
+                buffer_diff = [
+                    {
+                        "layer": path,
+                        "port": port_buffers.get(path),
+                        "oracle": oracle_buffers.get(path),
+                    }
+                    for path in sorted(set(port_buffers) | set(oracle_buffers))
+                    if port_buffers.get(path) != oracle_buffers.get(path)
+                ]
+                if text_diff:
+                    out["text_lines"] += 1
+                    if len(out["text_divergences"]) < 100:
+                        out["text_divergences"].append(
+                            {
+                                "frame": e.get("frame"),
+                                "name": e.get("name"),
+                                "items": text_diff[:20],
+                            }
+                        )
+                if buffer_diff:
+                    out["buffer_lines"] += 1
+                    if len(out["buffer_divergences"]) < 100:
+                        out["buffer_divergences"].append(
+                            {
+                                "frame": e.get("frame"),
+                                "name": e.get("name"),
+                                "items": buffer_diff[:20],
+                            }
+                        )
+                if diffs or text_diff or buffer_diff:
+                    out["state_divergent_commands"] += 1
+                    if len(out["state_divergences"]) < 100:
+                        out["state_divergences"].append(
+                            {
+                                "frame": e.get("frame"),
+                                "name": e.get("name"),
+                                "layers": diffs[:20],
+                                "text": text_diff[:20],
+                                "buffers": buffer_diff[:20],
+                            }
+                        )
+                    if args.stop_on_divergence:
+                        stop = True
+                continue
             if '"kind":"gfx_rows"' in line[:80] or '"kind": "gfx_rows"' in line[:80]:
                 if args.skip_rows:
                     continue
@@ -571,6 +707,10 @@ def main():
         out["row_divergences"][0]["frame"] if out["row_divergences"] else None
     )
     out["row_divergences"] = out["row_divergences"][:2000]
+    out["first_state_divergence"] = (
+        out["state_divergences"][0]["frame"] if out["state_divergences"] else None
+    )
+    out["state_divergences"] = out["state_divergences"][:100]
     out["query_divergent_commands"] = sum(out["query_kinds"].values())
     out["query_value_divergences"] = out["query_kinds"]["value"]
     out["query_kinds"] = dict(out["query_kinds"])

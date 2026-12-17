@@ -492,13 +492,9 @@ pub trait TextureSampler {
     fn sample(&mut self, texture: &TextureRef, x: i64, y: i64) -> Option<[u8; 4]>;
 }
 
-fn fnv1a_hex(bytes: &[u8]) -> String {
-    let mut hash = 0xcbf2_9ce4_8422_2325u64;
-    for byte in bytes {
-        hash ^= u64::from(*byte);
-        hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
-    }
-    format!("{hash:016x}")
+fn buffer_sha256_hex(bytes: &[u8]) -> String {
+    use sha2::{Digest, Sha256};
+    format!("{:x}", Sha256::digest(bytes))
 }
 
 fn alias_legacy_layer_names(names: Vec<Option<std::rc::Rc<str>>>) -> Vec<Option<std::rc::Rc<str>>> {
@@ -1524,7 +1520,11 @@ impl GfxState {
             } else {
                 self.layer_surface(id).map(|surface| {
                     let texture = surface.to_texture();
-                    (texture.width, texture.height, fnv1a_hex(&texture.rgba))
+                    (
+                        texture.width,
+                        texture.height,
+                        buffer_sha256_hex(&texture.rgba),
+                    )
                 })
             };
             if let Some((width, height, hash)) = summary {
@@ -11272,6 +11272,30 @@ mod snapshot_index_tests {
             state.trace_command_rows("FONT", &[arg(0, "A")], None),
             "null"
         );
+    }
+
+    #[test]
+    fn trace_state_snapshot_carries_layers_text_and_buffer_digest() {
+        let mut state = state();
+        let id = path::normalize(b"A", None, false).path;
+        state.create_image(&id, TextureRef::SolidBlack1x1, None);
+        let layer = std::sync::Arc::make_mut(&mut state.nodes.get_mut(&id).unwrap().layer);
+        layer.kind = LayerKind::Image {
+            size: Some(SizeU32 {
+                width: 1,
+                height: 1,
+            }),
+        };
+        layer.fill = Some([1, 2, 3, 4]);
+        state.style.color = 0x112233;
+        let text = state.trace_state_snapshot();
+        assert!(text.starts_with("{\"layers\":["), "{text}");
+        assert!(text.contains("\"text\":{\"size_x\":20,\"size_y\":20,\"color\":1122867,\"color2\":16777215,\"bold\":0,\"antialias\":1,\"draw_mode\":0,\"gradation\":1,\"rotation\":0}"), "{text}");
+        assert!(
+            text.contains("\":/W0/A\":{\"w\":1,\"h\":1,\"hash\":\"9f64a747e1b97f131fabb6b447296c9b6f0201e79fb3c5356e6c77e89b6a806a\"}"),
+            "{text}"
+        );
+        assert!(text.ends_with("}}"), "{text}");
     }
 
     /// `cgact_implicit_vectors{_game}.flat.tsv` (`run_cgact_implicit.py`): the layers a CGACT

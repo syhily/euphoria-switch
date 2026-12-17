@@ -99,6 +99,14 @@ impl yu_rt::event::SoundHost for TimedHost<dyn yu_rt::event::SoundHost> {
 }
 
 impl GraphicsHost for TimedHost<dyn GraphicsHost> {
+    fn take_command_rows(&mut self) -> Option<String> {
+        self.host.take_command_rows()
+    }
+
+    fn take_command_state(&mut self) -> Option<String> {
+        self.host.take_command_state()
+    }
+
     fn apply_event(&mut self, ev: &VmEvent) {
         let key = match ev {
             VmEvent::FrameStart { .. } => "frame_start",

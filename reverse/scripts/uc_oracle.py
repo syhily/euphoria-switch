@@ -14,6 +14,7 @@ Every command of a `EUPHORIA_COMMAND_TRACE` stream is replayed with literal argu
 compared frame by frame.
 """
 
+import hashlib
 import json
 import struct
 import sys
@@ -109,6 +110,10 @@ CGACT_TEXT_SLOT = None
 QUERY_LET = {}
 
 
+def buffer_sha256_hex(data):
+    return hashlib.sha256(data).hexdigest()
+
+
 def _install_handlers():
     """`{command name: (command type, handler address)}` from the handler table and the real
     `ysc.ybn`: entry / decoder type n is the file's 0-based index n (CDDA 0, CG 1, CGACT 2).
@@ -191,11 +196,11 @@ class Oracle(CmdHarness):
         self.u.mem_write(text.GDI_FLAG, b"\x01")
         self.text_ctx = self.alloc(0x100, fill=0)
         self.e.p32(text.TEXT_CTX, self.text_ctx)
-        self.e.p32(self.text_ctx + 0x20, 24)
-        self.e.p32(self.text_ctx + 0x24, 26)
-        self.e.p32(self.text_ctx + 0x28, 0xABCDEF)
-        self.e.p32(self.text_ctx + 0x2C, 0x123456)
-        self.u.mem_write(self.text_ctx + 0x34, b"\x01")
+        self.e.p32(self.text_ctx + 0x20, 20)
+        self.e.p32(self.text_ctx + 0x24, 20)
+        self.e.p32(self.text_ctx + 0x28, 0xFFFFFF)
+        self.e.p32(self.text_ctx + 0x2C, 0xFFFFFF)
+        self.u.mem_write(self.text_ctx + 0x30, b"\x01\x00\x00\x00\x01")
         for name, iat, offset, _, _ in GDI_SLOTS:
             self.e.p32(text.I(iat), GDI_BASE + offset)
         self.winapi_calls = {}
@@ -510,22 +515,64 @@ class Oracle(CmdHarness):
             self.cstr(mask_ptr) if mask_ptr else None,
         ]
 
-    def layers(self):
-        """`{path: [kind, z, alpha, pending_alpha, visible, pending_visible, blend, x, y, w, h, texture, alpha_aware, mask]}`."""
-        out = {}
-
+    def _walk_nodes(self):
         def walk(node, prefix):
             while node:
                 name_ptr = self.r32(node + NODE_NAME)
                 name = self.cstr(name_ptr) if name_ptr else ""
                 path = f"{prefix}/{name}" if name else prefix
                 if self.r32(node + 0x34):
-                    out[path] = self._row(node, path)
+                    yield path, node
                 if self.u.mem_read(node + GROUP, 1)[0]:
-                    walk(self.r32(node + NODE_CHILD), path)
+                    yield from walk(self.r32(node + NODE_CHILD), path)
                 node = self.r32(node + NODE_NEXT)
 
-        walk(self.r32(self.sentinel + NODE_CHILD), ":")
+        yield from walk(self.r32(self.sentinel + NODE_CHILD), ":")
+
+    def layers(self):
+        """`{path: [kind, z, alpha, pending_alpha, visible, pending_visible, blend, x, y, w, h, texture, alpha_aware, mask]}`."""
+        return {path: self._row(node, path) for path, node in self._walk_nodes()}
+
+    def text_state(self):
+        ctx = self.r32(text.TEXT_CTX)
+        if not ctx:
+            return {}
+
+        def u32(off):
+            return self.r32(ctx + off)
+
+        def s32(off):
+            value = u32(off)
+            return value - 0x1_0000_0000 if value & 0x8000_0000 else value
+
+        def u8(off):
+            return int(self.u.mem_read(ctx + off, 1)[0])
+
+        return {
+            "size_x": s32(0x20),
+            "size_y": s32(0x24),
+            "color": u32(0x28) & 0xFFFFFF,
+            "color2": s32(0x2C),
+            "bold": u8(0x32),
+            "antialias": u8(0x34),
+            "draw_mode": u8(0x33),
+            "gradation": u8(0x30),
+            "rotation": u8(0x31),
+        }
+
+    def buffers(self):
+        out = {}
+        for path, node in self._walk_nodes():
+            if self.u.mem_read(node + GROUP, 1)[0]:
+                continue
+            img = self.r32(node + 0x34)
+            w, h, buf = self.i32(img + W), self.i32(img + H), self.r32(img + BUF)
+            if w <= 0 or h <= 0 or buf == 0:
+                continue
+            raw = bytes(self.u.mem_read(buf, w * h * 4))
+            rgba = bytearray(raw)
+            rgba[0::4], rgba[2::4] = raw[2::4], raw[0::4]
+            out[path] = {"w": w, "h": h, "hash": buffer_sha256_hex(rgba)}
         return out
 
     def layer_row(self, path):

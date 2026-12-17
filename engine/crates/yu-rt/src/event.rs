@@ -322,6 +322,10 @@ pub trait GraphicsHost {
         None
     }
 
+    fn take_command_state(&mut self) -> Option<String> {
+        None
+    }
+
     fn apply_numbered_cg(&mut self, batch: NumberedCg<'_>) {
         let mut id = batch.prefix.to_vec();
         for (i, name) in batch.names.iter().enumerate() {

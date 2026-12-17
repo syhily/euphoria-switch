@@ -1787,7 +1787,7 @@ and caches are structurally exercised while GDI glyph pixels stay unverified; re
 `gdi_text_commands`, `gdi_textout`, `gdi_calls`, and `gdi_init_calls`. `CGINFO` runs through its
 real handler and its integer result is compared with the port's `query_result` line (the pointer,
 pixel and string classes are counted, not compared); `WINDOWINFO` integer queries are replayed and
-compared; `FONTINFO` results are recorded as `font-environment` (host font enumeration);
+compared; `FONTINFO` numeric style fields are replayed through the real handler and compared against the engine text context, while font enumeration fields remain `font-environment`; per-command graphics state (`gfx_state` with the full layer table, numeric text style, and image-buffer SHA-256 digests) is exported when `EUPHORIA_COMMAND_TRACE_STATE` is set (optionally limited by `EUPHORIA_COMMAND_TRACE_STATE_FRAMES`) and compared against the engine tree and buffers;
 the ID classifier `0x40ccbc` runs for real with the start-up's path-special table installed
 and names are byte-exact (trace strings `\u00XX` per byte, latin-1 engine strings, CP932 asset keys); missing
 assets fall back to the engine 1×1 default

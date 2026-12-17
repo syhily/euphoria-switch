@@ -3985,9 +3985,17 @@ impl TraceHost {
     }
 
     fn log_rows(&mut self, name: &str, frame: u64, batch: bool) {
+        if !self.sink.open() {
+            return;
+        }
         if let Some(rows) = self.inner.take_command_rows() {
             self.sink.write(&format!(
                 "{{\"frame\":{frame},\"kind\":\"gfx_rows\",\"name\":\"{name}\",\"batch\":{batch},\"rows\":{rows}}}"
+            ));
+        }
+        if let Some(state) = self.inner.take_command_state() {
+            self.sink.write(&format!(
+                "{{\"frame\":{frame},\"kind\":\"gfx_state\",\"name\":\"{name}\",\"batch\":{batch},\"state\":{state}}}"
             ));
         }
     }

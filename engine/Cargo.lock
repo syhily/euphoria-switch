@@ -2160,6 +2160,7 @@ name = "yu-gfx"
 version = "0.6.0"
 dependencies = [
  "rustc-hash 2.1.4",
+ "sha2",
  "smallvec",
  "yu-format",
  "yu-log",
