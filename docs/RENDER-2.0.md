@@ -1,6 +1,6 @@
 # Switch 2.0.0 · Final Design and Technical Acceptance
 
-[GOAL-2.0.md](GOAL-2.0.md) tracks the queue and status. This document keeps only the current design, hard gates, and reproduction entry points. The full semantic and rendering reverse-engineering basis is [RE-EUPHORIA.md](RE-EUPHORIA.md) (rendering pipeline and contracts in §8.2); inspect older revisions with `git show <SHA>:docs/RENDER-2.0.md`. Paths are relative to `engine/crates/`.
+[GOAL-2.0.md](GOAL-2.0.md) tracks the queue and status. This document keeps only the current design, hard gates, and reproduction entry points. The full semantic and rendering reverse-engineering basis is [RE-EUPHORIA.md](RE-EUPHORIA.md) (rendering pipeline and contracts in §8.3); inspect older revisions with `git show <SHA>:docs/RENDER-2.0.md`. Paths are relative to `engine/crates/`.
 
 ## 1. Semantic authority and 2.0.0 scope
 
@@ -35,7 +35,7 @@
 ### Compositing and blending
 
 - Groups and the screen freeze ordered children, transforms, clipping, blending, and content versions at the command position. Static subtrees may be cached; complex children are evaluated independently and merged at their original Z position. One unsupported child must not force the whole group back to historical replay.
-- The fixed pipeline strictly follows the reverse-engineered D3D9 states. wgpu MODE=2 is `ZERO / INVSRCCOLOR / REVSUBTRACT`, color `dst*(1-src)`. The CPU path (software main path and GfxState group/screen frozen composition) executes `kernel(dst_row, src_row, A, w*4)` row by row per `RE-EUPHORIA.md §8.2.3`, with MODE=2 as `max(src−dst,0)`; the independent Model reproduces the same kernel with its own row jobs and passes the same game-build evidence. Euphoria actually uses only MODE=1; the established general formulas remain implemented and tested.
+- The fixed pipeline strictly follows the reverse-engineered D3D9 states. wgpu MODE=2 is `ZERO / INVSRCCOLOR / REVSUBTRACT`, color `dst*(1-src)`. The CPU path (software main path and GfxState group/screen frozen composition) executes `kernel(dst_row, src_row, A, w*4)` row by row per `RE-EUPHORIA.md §8.3.3`, with MODE=2 as `max(src−dst,0)`; the independent Model reproduces the same kernel with its own row jobs and passes the same game-build evidence. Euphoria actually uses only MODE=1; the established general formulas remain implemented and tested.
 - Unused shader modes keep their current state and explicit diagnostics and are not new adaptation work. The roles of layer Alpha and pixel Alpha are determined by the corresponding command/composition formula; do not invent a unified approximation.
 
 ## 3. Surface and GPU architecture (X1, X6, H1–H4)

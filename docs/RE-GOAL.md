@@ -9,7 +9,7 @@ Correctness sources follow [RENDER-2.0](RENDER-2.0.md): static control flow and 
 | Area | State | Summary |
 |---|---|---|
 | Phase Ⅰ · Evidence closure | Completed | 172 evidence files mechanically read by Rust; zero hand-copied debt (`check_evidence_links.py`). |
-| Phase Ⅱ · Game-build execution | Completed | All command, rendering, kernel, VM, text, window, media, and save suites have `--game` runs on `game/euphoriaHD.exe`; addresses/structures are generator-derived; §15.1b is fully `[U]`. |
+| Phase Ⅱ · Game-build execution | Completed | All command, rendering, kernel, VM, text, window, media, and save suites have `--game` runs on `game/euphoriaHD.exe`; addresses/structures are generator-derived; §15.2 is fully `[U]`. |
 | Phase Ⅲ · Static to dynamic | Completed | TRANSITION2, screen-copy timing, remaining 21 commands, decoder table, §7.1 CG creation/update, §7.4 image-op dispatcher, and §15.3 evaluator tags are closed on both builds. |
 | Phase Ⅳ · Full-run differencing | In progress | 16 scenarios have zero faults and zero layer/row divergence on both builds; frame-pixel oracle matrix, query parity, corpus coverage, continuous `full-run`, randomized checks, and normal-runtime parity are implemented. Remaining work is the scenario-level VM task-loop gap. |
 | Phase Ⅳ extension · Frame pixels | Completed | Strict RGB pixel oracle matches on the game build and the documented SDK-vs-game frame difference; GDI/video pixel truth is Backlog, not acceptance. |
@@ -59,8 +59,8 @@ Correctness sources follow [RENDER-2.0](RENDER-2.0.md): static control flow and 
 ### Phase Ⅱ acceptance
 
 - Every command-level suite in `reverse/README.md` runs with `--game` and writes `*_game` evidence plus diff files.
-- All §15.1b rows are `[U]` on the game build.
-- §1, §2, and §8.2.4 address/structure tables are generated and checked by `check_game_addresses.py`.
+- All §15.2 rows are `[U]` on the game build.
+- §1, §2, and §8.3.4 address/structure tables are generated and checked by `check_game_addresses.py`.
 
 ## Phase Ⅲ · Static sections to dynamic — Completed
 
@@ -73,7 +73,7 @@ Correctness sources follow [RENDER-2.0](RENDER-2.0.md): static control flow and 
 - **§7.4 image-op dispatcher**: `run_p3_dispatcher.py` (both builds identical, 27/27) executes every supported op through `0x429f19`/`0x4299a1` and records allocation/free, buffer replacement, in-place behavior, dispatch op/flag/mode, and pixels. It establishes allocation `4*w*h + 4*w + 4` (`(4*h + 4) * w + 4`; non-square cases 4×2 → 52 and 2×4 → 44), MONO and the three RECTPAINT variants (`0x16`, modes 1/2/3) as in-place without allocation, and COPY/COPY2 (`flag=1`, source `A`, target `B`, including 2×2 region copy). The port dispatcher test consumes these vectors.
 - **§15.3 evaluator tags**: `run_p3_eval_tags.py` (both builds identical, 4/4; 63 vectors) exercises all 31 tag handlers in `eval_tags.json`: nested parentheses, multi-dimensional indexes, out-of-bounds `0x1a202`, undeclared variables `0x1a5ea`, unknown tag `0xdbbbe`, int64 wrapping/division/remainder boundaries, x87 float-to-int boundaries, casts 105/115, string escapes, and the 4 KiB temporary-string boundary (4095 bytes fit; 4096 writes NUL into the adjacent slot). `eval_tags_game.json` matches the game startup table at `0x45cfb0`; port int-flavor float literal uses x87 truncation (`2^63 → INT64_MIN`).
 
-Acceptance: only naturally static sections remain `[S]` (§1, §2, §3, §3.1 table, §8.2.4, §14, §12 manual); everything behavioral is `[U]`.
+Acceptance: only naturally static sections remain `[S]` (§1, §2, §3, §3.1 table, §8.3.4, §14, §12 manual); everything behavioral is `[U]`.
 
 ## Phase Ⅳ · Real-script full-run command differencing — In progress
 
