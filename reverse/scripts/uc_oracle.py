@@ -219,6 +219,9 @@ class Oracle(CmdHarness):
         self.e.p32(win0 + WIN_H, viewport[1])
         self.e.p32(win0 + WIN_MX, 0)
         self.e.p32(win0 + WIN_MY, 0)
+        self.u.mem_write(
+            win0 + 0x1D, "euphoria ＨＤリマスター".encode("cp932") + b"\x00"
+        )
         self.u.mem_map(0x14400000, 0xABC00000)
         base_buffer = self.alloc(0x100, fill=0)
         self.u.mem_write(base_buffer, b"W0\0")
@@ -391,9 +394,10 @@ class Oracle(CmdHarness):
             self.query_values = [self.read_var(0)["values"][0]]
         return ret, [e[1] for e in self.errors]
 
-    def run_query(self, name, args):
+    def run_query(self, name, args, want_str=False):
         self.query_values = []
         self.last_text = False
+        self.decl_var(0, 3 if want_str else 1, init=[b""] if want_str else [0])
         cmd_id, handler = HANDLERS[name]
         flags = self.keyword_flags.get(name, {})
         recs, types = [], {}
@@ -429,9 +433,15 @@ class Oracle(CmdHarness):
             ret = self.run_handler(handler, cmd_id, recs, kw_types=types)
         except Exception as e:
             return None, [f"fault:{type(e).__name__}"], None
-        value = (
-            self.query_values[0] if self.query_values else self.read_var(0)["values"][0]
-        )
+        if want_str:
+            value = self.read_var(0)["values"][0]
+            self.decl_var(0, 1, init=[0])
+        else:
+            value = (
+                self.query_values[0]
+                if self.query_values
+                else self.read_var(0)["values"][0]
+            )
         return ret, [e[1] for e in self.errors], value
 
     def flush(self):

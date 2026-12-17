@@ -84,6 +84,12 @@ def value(v):
     return v["v"]
 
 
+def json_value(value):
+    if isinstance(value, bytes):
+        return value.decode("latin-1")
+    return value
+
+
 def digest(table):
     return hashlib.sha256(json.dumps(table, sort_keys=True).encode()).hexdigest()[:16]
 
@@ -337,15 +343,14 @@ def main():
                     out["query_not_compared"]["font-environment"] += 1
                     continue
                 if e["name"] == "WINDOWINFO":
-                    if port_result is not None and port_result.get("t") == "str":
-                        out["query_not_compared"]["string-result"] += 1
-                        continue
+                    want_str = port_result is not None and port_result.get("t") == "str"
                     ret, errs, oracle_value = o.run_query(
                         "WINDOWINFO",
                         [
                             (a["slot"], value(a["value"]), a.get("compound", 0))
                             for a in e["args"]
                         ],
+                        want_str=want_str,
                     )
                     out["query_compared"]["WINDOWINFO"] += 1
                     if ret is None or errs:
@@ -359,14 +364,16 @@ def main():
                                         (a["slot"], a["value"]) for a in e["args"]
                                     ][:6],
                                     "port": port_result,
-                                    "oracle": oracle_value,
+                                    "oracle": json_value(oracle_value),
                                     "errors": errs,
                                 }
                             )
                     elif "error" in e:
                         out["query_kinds"]["port-error"] += 1
-                    elif port_result is not None and oracle_value == port_result.get(
-                        "v"
+                    elif port_result is not None and oracle_value == (
+                        port_result.get("v", "").encode("latin-1", "replace")
+                        if want_str
+                        else port_result.get("v")
                     ):
                         out["query_matches"] = out.get("query_matches", 0) + 1
                     else:
@@ -389,7 +396,7 @@ def main():
                                         (a["slot"], a["value"]) for a in e["args"]
                                     ][:6],
                                     "port": port_result,
-                                    "oracle": oracle_value,
+                                    "oracle": json_value(oracle_value),
                                     "errors": errs,
                                 }
                             )
@@ -450,7 +457,7 @@ def main():
                                     "port": (
                                         port if port is not None else e.get("error")
                                     ),
-                                    "oracle": oracle,
+                                    "oracle": json_value(oracle),
                                     "errors": errs,
                                 }
                             )
