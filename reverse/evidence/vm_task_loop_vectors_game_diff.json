@@ -29,6 +29,9 @@
  "end_command_sequence": {
   "identical": true
  },
+ "multi_task_timer_wait_sequence": {
+  "identical": true
+ },
  "scheduler_order": {
   "identical": true
  },
@@ -38,8 +41,8 @@
  "cg_query_sequence": {
   "identical": true
  },
- "identical_cases": 13,
- "compared_cases": 13,
+ "identical_cases": 14,
+ "compared_cases": 14,
  "differing_leaves": 0,
  "leaves": []
 }

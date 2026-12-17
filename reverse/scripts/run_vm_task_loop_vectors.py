@@ -295,6 +295,37 @@ def run_end_command_sequence():
     return {"frames": frames}
 
 
+def run_multi_task_timer_wait_sequence():
+    t = TaskLoop()
+    t.declare(1001, 1, init=[0])
+    t.declare(1002, 1, init=[0])
+    sa = t.compile(
+        [cmd("WAIT", ("TIME", pkt_int(5), 0, 0)), let(1001, pkt_int(9))]
+    )
+    sb = t.compile([let(1002, pkt_int(7))])
+    t.create_task("A", sa, z=5)
+    t.create_task("B", sb, z=1)
+    t.make_manager(t.tasks)
+    frames = [
+        t.step_frame(clock=clock, record_commands=True)
+        for clock in (1000, 1004, 1005)
+    ]
+    assert [c["task"] for c in frames[0]["commands"]] == ["A", "B"]
+    assert frames[0]["commands"][0]["task_order"] == ["B", "A"]
+    assert frames[0]["tasks"]["A"]["wait_deadline"] == 1005
+    assert frames[0]["tasks"]["B"]["vars"]["1002"] == 7
+    assert frames[0]["sentinel"] == [{"task": "B", "pc": 1}]
+    assert frames[1]["commands"] == []
+    assert frames[1]["tasks"]["A"]["wait_deadline"] == 1005
+    assert frames[1]["sentinel"] == [{"task": "B", "pc": 1}]
+    assert frames[2]["tasks"]["A"]["vars"]["1001"] == 9
+    assert frames[2]["sentinel"] == [
+        {"task": "A", "pc": 2},
+        {"task": "B", "pc": 1},
+    ]
+    return {"frames": frames}
+
+
 def run_cg_query_sequence():
     t = TaskLoop()
     t.declare(1001, 1, init=[0])
@@ -348,6 +379,7 @@ def run():
         "per_command_state_sequence": run_per_command_state_sequence(),
         "cursor_edge_poll_sequence": run_cursor_edge_poll_sequence(),
         "end_command_sequence": run_end_command_sequence(),
+        "multi_task_timer_wait_sequence": run_multi_task_timer_wait_sequence(),
         "scheduler_order": run_scheduler_order(),
         "scheduler_wait_skip": run_scheduler_wait_skip(),
         "cg_query_sequence": run_cg_query_sequence(),
