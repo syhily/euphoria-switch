@@ -13,6 +13,7 @@ tolerance). A missing manifest means no external anchors have been recorded yet.
 import argparse
 import hashlib
 import json
+import re
 from pathlib import Path
 
 REQUIRED = (
@@ -34,6 +35,9 @@ REQUIRED = (
     "approval",
 )
 APPROVAL = ("reviewer", "commit", "date", "regions", "tolerance")
+HEX64 = re.compile(r"^[0-9a-f]{64}$")
+DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+REGION_CLASSES = ("gdi-font", "video", "window", "gpu")
 
 
 def digest(path):
@@ -92,6 +96,20 @@ def validate(root):
             for f in fonts
         ):
             errors.append(f"{label} font_files must list name and sha256")
+        for key in ("sha256", "game_sha256", "data_sha256"):
+            value = entry.get(key)
+            if not isinstance(value, str) or not HEX64.fullmatch(value):
+                errors.append(f"{label} {key} must be 64 lowercase hex characters")
+        if isinstance(fonts, list):
+            for font in fonts:
+                if (
+                    isinstance(font, dict)
+                    and isinstance(font.get("sha256"), str)
+                    and not HEX64.fullmatch(font["sha256"])
+                ):
+                    errors.append(f"{label} font sha256 must be 64 lowercase hex characters")
+        if isinstance(entry.get("frame"), int) and entry["frame"] < 0:
+            errors.append(f"{label} frame must be non-negative")
         approval = entry.get("approval")
         if not isinstance(approval, dict):
             errors.append(f"{label} approval must be an object")
@@ -99,6 +117,43 @@ def validate(root):
             for key in APPROVAL:
                 if key not in approval or approval[key] in ("", None):
                     errors.append(f"{label} approval missing {key}")
+            date = approval.get("date")
+            if isinstance(date, str) and not DATE.fullmatch(date):
+                errors.append(f"{label} approval date must be YYYY-MM-DD")
+            regions = approval.get("regions")
+            if not isinstance(regions, list) or not regions:
+                errors.append(f"{label} approval regions must be a non-empty list")
+            elif isinstance(regions, list):
+                for region_index, region in enumerate(regions):
+                    rlabel = f"{label} regions[{region_index}]"
+                    if not isinstance(region, dict):
+                        errors.append(f"{rlabel} must be an object")
+                        continue
+                    if not all(
+                        isinstance(region.get(key), int) for key in ("x", "y", "w", "h")
+                    ):
+                        errors.append(f"{rlabel} x/y/w/h must be integers")
+                    elif (
+                        region["x"] < 0
+                        or region["y"] < 0
+                        or region["w"] <= 0
+                        or region["h"] <= 0
+                    ):
+                        errors.append(f"{rlabel} must have non-negative x/y and positive w/h")
+                    cls = region.get("class")
+                    if cls is not None and cls not in REGION_CLASSES:
+                        errors.append(f"{rlabel} class must be one of {list(REGION_CLASSES)}")
+            tolerance = approval.get("tolerance")
+            if not isinstance(tolerance, dict):
+                errors.append(f"{label} approval tolerance must be an object")
+            else:
+                delta = tolerance.get("max_delta")
+                if (
+                    not isinstance(delta, (int, float))
+                    or isinstance(delta, bool)
+                    or delta < 0
+                ):
+                    errors.append(f"{label} tolerance max_delta must be a non-negative number")
     return frames, errors
 
 

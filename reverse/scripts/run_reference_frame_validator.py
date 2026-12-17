@@ -66,6 +66,21 @@ def main():
         (root / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
         frames, errors = checker.validate(root)
         assert any("escapes root" in e for e in errors), errors
+        write_manifest(root, digest)
+        manifest = json.loads((root / "manifest.json").read_text(encoding="utf-8"))
+        manifest["frames"][0]["approval"]["tolerance"]["max_delta"] = -1
+        manifest["frames"][0]["approval"]["date"] = "17-12-2026"
+        manifest["frames"][0]["approval"]["regions"] = [
+            {"x": 0, "y": 0, "w": 0, "h": 4, "class": "unknown"}
+        ]
+        manifest["frames"][0]["game_sha256"] = "not-hex"
+        (root / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+        frames, errors = checker.validate(root)
+        assert any("max_delta" in e for e in errors), errors
+        assert any("date must be" in e for e in errors), errors
+        assert any("positive w/h" in e for e in errors), errors
+        assert any("class must be" in e for e in errors), errors
+        assert any("game_sha256" in e for e in errors), errors
     print("reference frame validator self-test passed")
 
 
