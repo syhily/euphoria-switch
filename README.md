@@ -1,3 +1,4 @@
+<!-- markdownlint-disable -->
 <p align="center">
   <img src="switch/icon.jpg" width="256" height="256" alt="Euphoria Switch icon">
 </p>
@@ -17,6 +18,7 @@
   <img src="https://img.shields.io/badge/build-Docker-2496ED?style=for-the-badge&logo=docker&logoColor=white" alt="Build: Docker">
   <img src="https://img.shields.io/badge/engine-Rust-orange?style=for-the-badge&logo=rust&logoColor=white" alt="Engine: Rust">
 </p>
+<!-- markdownlint-restore -->
 
 ## Features
 
@@ -90,8 +92,6 @@ The software is provided "as is", without warranties of any kind regarding compa
 
 ## License
 
-[![GPLv3 Logo](https://www.gnu.org/graphics/gplv3-127x51.png)](LICENSE)
-
-- GPL-3.0-or-later, matching `yuris-kernel`. See `LICENSE` and `NOTICE`.
-- Third-party license texts are collected in `switch/assets/licenses/` and packaged as `romfs:/licenses/`.
-- The bundled localization carries its own redistribution notice in `switch/assets/licenses/Euphoria-Localization-License.txt`.
+- GPL-3.0-or-later, matching `yuris-kernel`. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
+- Third-party license texts are collected in [switch/assets/licenses/](switch/assets/licenses/) and packaged as `romfs:/licenses/`.
+- The bundled localization carries its own redistribution notice in [switch/assets/licenses/Euphoria-Localization-License.txt](switch/assets/licenses/Euphoria-Localization-License.txt).
