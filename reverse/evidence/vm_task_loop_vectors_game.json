@@ -308,6 +308,59 @@
       }
     ]
   },
+  "text_click_wait_sequence": {
+    "frames": [
+      {
+        "frame_ts": 0,
+        "clock": 0,
+        "sentinel": [],
+        "queries": [],
+        "tasks": {
+          "A": {
+            "name": "A",
+            "pc": 0,
+            "timestamp": [
+              0,
+              0
+            ],
+            "wait_frames": 0,
+            "wait_deadline": 0,
+            "vars": {
+              "1001": 0
+            }
+          }
+        },
+        "errors": []
+      },
+      {
+        "frame_ts": 1,
+        "clock": 0,
+        "sentinel": [
+          {
+            "task": "A",
+            "pc": 1
+          }
+        ],
+        "queries": [],
+        "tasks": {
+          "A": {
+            "name": "A",
+            "pc": 1,
+            "timestamp": [
+              1,
+              0
+            ],
+            "wait_frames": 0,
+            "wait_deadline": 0,
+            "vars": {
+              "1001": 5
+            }
+          }
+        },
+        "errors": []
+      }
+    ]
+  },
   "scheduler_order": {
     "frames": [
       {

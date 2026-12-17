@@ -167,6 +167,26 @@ def run_wait_frame_time_precedence():
     return {"frames": frames}
 
 
+def run_text_click_wait_sequence():
+    t = TaskLoop()
+    t.declare(1001, 1, init=[0])
+    s = t.compile([let(1001, pkt_int(5))])
+    t.create_task("A", s)
+    t.make_manager(t.tasks)
+    ctx = t.tasks[0]["ctx"]
+    t.u.mem_write(ctx + 9, b"\x01")
+    skipped = t.step_frame()
+    assert skipped["tasks"]["A"]["pc"] == 0
+    assert skipped["tasks"]["A"]["vars"]["1001"] == 0
+    assert skipped["sentinel"] == []
+    t.u.mem_write(ctx + 9, b"\x00")
+    ran = t.step_frame()
+    assert ran["tasks"]["A"]["pc"] == 1
+    assert ran["tasks"]["A"]["vars"]["1001"] == 5
+    assert ran["sentinel"] == [{"task": "A", "pc": 1}]
+    return {"frames": [skipped, ran]}
+
+
 def run_cg_query_sequence():
     t = TaskLoop()
     t.declare(1001, 1, init=[0])
@@ -215,6 +235,7 @@ def run():
         "wait_time_sequence": run_wait_time_sequence(),
         "timestamp_skip_sequence": run_timestamp_skip_sequence(),
         "wait_frame_time_precedence": run_wait_frame_time_precedence(),
+        "text_click_wait_sequence": run_text_click_wait_sequence(),
         "scheduler_order": run_scheduler_order(),
         "scheduler_wait_skip": run_scheduler_wait_skip(),
         "cg_query_sequence": run_cg_query_sequence(),
