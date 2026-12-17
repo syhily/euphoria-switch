@@ -88,17 +88,22 @@ def value(v):
     return v["v"]
 
 
-def oracle_args(args):
+def oracle_args(args, cginfo_sdk=False):
     """Rebuild engine argument records from trace `ArgValue`s: the port stores a
     compound subtract (op 2) as an already-negated value, so negate it back to the
-    raw right-hand side the engine's record operator byte expects."""
+    raw right-hand side the engine's record operator byte expects. On the SDK build
+    the CGINFO handler indexes LET/SET/SET2 one slot lower than the 2014 table the
+    trace slots come from (21/22/23 -> 20/21/22)."""
     converted = []
     for a in args:
         v = value(a["value"])
         compound = a.get("compound", 0)
         if compound == 2 and isinstance(v, (int, float)):
             v = -v
-        converted.append((a["slot"], v, compound))
+        slot = a["slot"]
+        if cginfo_sdk and slot in (21, 22, 23):
+            slot -= 1
+        converted.append((slot, v, compound))
     return converted
 
 
@@ -490,7 +495,7 @@ def main():
                         o.set_cursor(e["pointer"][0], e["pointer"][1])
                     ret, errs = o.run(
                         "CGINFO",
-                        oracle_args(e["args"]),
+                        oracle_args(e["args"], not args.game),
                     )
                     port = e.get("result")
                     oracle = o.query_values[0] if o.query_values else None

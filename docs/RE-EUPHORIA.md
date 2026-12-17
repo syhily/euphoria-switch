@@ -2119,7 +2119,10 @@ the handler pair's operand pairs): the only difference is the **keyword numberin
 handler reads the LET target / `SET` / `SET2` at `arg_types[21/22/23]` where 0.474 reads
 `[20/21/22]` (a keyword inserted at 20 in the game's script command table; `sdk_game_address_check.json`
 `keywords`). The port resolves keywords by name, so nothing changes for it; SDK-numbered harnesses
-must use 22/23 on the game build.
+must use 22/23 on the game build. `run_p4_replay_oracle.py` maps the trace's 2014 slots
+(21/22/23 LET/SET/SET2) to SDK handler slots 20/21/22 when replaying on the SDK build, so SDK
+replays compare `COLOR`/`ONMOUSE*` queries as well (full 780-frame `boot-title` SDK replay:
+12,784 `CGINFO` queries, zero query divergence, `query kinds {}`).
 
 ## 9. SAVE and thumbnails [S]
 
