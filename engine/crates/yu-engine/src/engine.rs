@@ -2361,12 +2361,27 @@ impl Engine {
         self.vm.as_ref().map(|vm| vm.store().read(var, indices))
     }
 
+    pub fn write_variable(
+        &mut self,
+        var: yu_rt::value::VarRef,
+        indices: &[i64],
+        value: &yu_rt::value::Value,
+    ) -> Option<Result<(), yu_log::Diag>> {
+        self.vm
+            .as_mut()
+            .map(|vm| vm.store_mut().write(var, indices, value))
+    }
+
     pub fn input_cursor(&self) -> Option<(i64, i64)> {
         self.vm.as_ref().map(|vm| vm.input().cursor())
     }
 
     pub fn input_inp(&self, index: i64) -> Option<Result<i64, yu_log::Diag>> {
         self.vm.as_ref().map(|vm| vm.input().inp(index))
+    }
+
+    pub fn input_counter(&self, code: i64) -> Option<i64> {
+        self.vm.as_ref().map(|vm| vm.input().counter_code(code))
     }
 
     pub fn vm_time(&self) -> Option<(u32, u32)> {

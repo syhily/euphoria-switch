@@ -2345,6 +2345,20 @@ From `マニュアル/YU-RIS/html/cg/cg.html` and the command reference:
 - Every integer keyword fed by a float expression is converted with the x87 rule before use
   (`trunc_f64_to_i64` in `yu-rt` and `yu-gfx`); the keyword range kinds of §4.1 are documented
   but intentionally not enforced.
+- The game's emergency screen is script-side: `es_Scenario`'s main loop polls `@_KEY_ESC` when
+  `@es.ESCALLOW == 1` and branches on the ESC-mode variable `@es.GSD(115,17)` (the config screen's
+  ESC mode; 0 = task-tray minimise through `es.WindowMinimumTasktray`, 1–3 = dummy picture,
+  `> 3` = random 1–3). The non-zero branch calls `es.WindowCamouflage` (`es_ScreenChange`, game
+  `yst00020.ybn`): it pauses `:/S0/`, leaves fullscreen, stores the caption, swaps the window
+  caption for `$T(91, n)`, creates `CG ID="CAMOUFLAGE"` from `緊急回避用ダミー画像/dummyN` and the black
+  `CAMOUFLAGE_BASE` layer, and loops on `WAIT[FRAME=1]` until `@_KEY_ESC == 1`; the second Escape
+  removes both layers and restores the caption, fullscreen and BGM. The shipped default of
+  `@es.GSD(115,17)` is 0 (the game files do not ship the `緊急回避用ダミー画像` assets). The Switch host
+  sends `KEY_ESC` from the Minus button and maps ESC mode 0 to 1 (`yu-host-switch/src/emergency.rs`,
+  `Engine::write_variable`), pinned by the ignored engine test
+  `normal_runtime_parity.rs::minus_escape_toggles_the_emergency_screen`: at the title screen the ESC
+  mode is 0, the host sets it to 1, and Escape creates and then removes `:/W0/CAMOUFLAGE` and
+  `:/W0/CAMOUFLAGE_BASE` with no script errors.
 
 ## 14. Method and reproduction [S]
 

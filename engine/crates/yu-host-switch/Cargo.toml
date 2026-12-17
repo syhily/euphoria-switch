@@ -16,6 +16,7 @@ yu-gfx = { path = "../yu-gfx" }
 yu-rt = { path = "../yu-rt" }
 yu-format = { path = "../yu-format" }
 yu-render = { path = "../yu-render", features = ["backend-wgpu"] }
+yu-platform = { path = "../yu-platform" }
 raw-window-handle = "0.6"
 wgpu = "31"
 
@@ -27,7 +28,6 @@ yu-gfx = { path = "../yu-gfx", features = ["capture-probe"] }
 yu-sound = { path = "../yu-sound" }
 
 [target.'cfg(target_os = "horizon")'.dependencies]
-yu-platform = { path = "../yu-platform" }
 yu-sound = { path = "../yu-sound" }
 
 [[bin]]

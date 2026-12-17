@@ -395,6 +395,12 @@ def record(h, r, diff):
     }
 
 
+def case_initial_state():
+    """The engine image's initial mouse globals before any MOUSE call: MODE 1, auto-hide flag 1,
+    TIME 2500 and the cursor shown (0x59675c = 1, same bytes in both builds' `.data`)."""
+    return mouse_state(MouseHarness())
+
+
 def case_keyword_groups():
     """The three corpus pairs, each with the values the corpus passes (yst00009 pc92 / yst00018
     pc368: MODE=1 TIME=2500 CLICK=0 WHEEL=0; yst00027 pc70: CURSOR; yst00027 pc66: ID="ES.MCURSOR"
@@ -747,6 +753,7 @@ def main():
     CMD_ID, sdk_handler = named_table()["MOUSE"]
     HANDLER = handler_for(sdk_handler)
     out = {
+        "initial_state": case_initial_state(),
         "keyword_groups": case_keyword_groups(),
         "custom_cursor": case_custom_cursor(),
         "mode_time_flags": case_mode_time_flags(),

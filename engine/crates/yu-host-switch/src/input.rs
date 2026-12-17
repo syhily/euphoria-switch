@@ -77,6 +77,19 @@ pub(crate) fn pointer_velocity(stick: (f32, f32), elapsed: f32, ramp: f32) -> (f
     (stick.0 * scale, stick.1 * scale)
 }
 
+pub(crate) fn adopt_engine_cursor(
+    cursor: &mut (i64, i64),
+    sent: &mut Option<(i64, i64)>,
+    subpixel: &mut (f32, f32),
+    engine_cursor: (i64, i64),
+) {
+    if *cursor != engine_cursor {
+        *cursor = engine_cursor;
+        *sent = Some(engine_cursor);
+        *subpixel = (0.0, 0.0);
+    }
+}
+
 pub(crate) fn advance_pointer_axis(current: i64, carry: f32, delta: f32, limit: i64) -> (i64, f32) {
     let value = current as f32 + carry + delta;
     let integer = value.trunc() as i64;
@@ -168,8 +181,9 @@ pub(crate) fn button_names(code: u8) -> &'static [&'static str] {
 #[cfg(test)]
 mod tests {
     use super::{
-        advance_pointer_axis, apply_axis_event, button_names, host_action, pad_button_code,
-        pointer_velocity, wheel_button, wheel_direction, HostAction, PointerMotion, YuEvent,
+        adopt_engine_cursor, advance_pointer_axis, apply_axis_event, button_names, host_action,
+        pad_button_code, pointer_velocity, wheel_button, wheel_direction, HostAction,
+        PointerMotion, YuEvent,
     };
 
     #[test]
@@ -254,6 +268,23 @@ mod tests {
     fn pointer_axis_clamps_without_keeping_fraction() {
         assert_eq!(advance_pointer_axis(100, 0.5, 10.0, 100), (100, 0.0));
         assert_eq!(advance_pointer_axis(0, 0.5, -10.0, 100), (0, 0.0));
+    }
+
+    #[test]
+    fn engine_cursor_warp_moves_the_pointer() {
+        let mut cursor = (512, 384);
+        let mut sent = Some((512, 384));
+        let mut subpixel = (0.4, 0.25);
+        adopt_engine_cursor(&mut cursor, &mut sent, &mut subpixel, (512, 384));
+        assert_eq!(cursor, (512, 384));
+        assert_eq!(subpixel, (0.4, 0.25), "unchanged without a warp");
+        adopt_engine_cursor(&mut cursor, &mut sent, &mut subpixel, (100, 200));
+        assert_eq!(cursor, (100, 200));
+        assert_eq!(sent, Some((100, 200)));
+        assert_eq!(subpixel, (0.0, 0.0));
+        let (x, carry) = advance_pointer_axis(cursor.0, subpixel.0, 1.6, 1023);
+        assert_eq!(x, 101, "motion continues from the warped point");
+        assert!((carry - 0.6).abs() < 0.001);
     }
 
     #[test]

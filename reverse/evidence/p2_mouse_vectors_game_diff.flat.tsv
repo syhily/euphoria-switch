@@ -1,10 +1,11 @@
+initial_state.identical	true
 keyword_groups.identical	true
 custom_cursor.identical	true
 mode_time_flags.identical	true
 warp.identical	true
 frame_loop.identical	true
-identical_cases	5
-compared_cases	5
+identical_cases	6
+compared_cases	6
 differing_leaves	0
 leaves	[]
 twins.mouse	"0x4440a4"

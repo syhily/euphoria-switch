@@ -46,6 +46,22 @@
 
 > No prebuilt NSP is committed to this repository. See [Releases](https://github.com/syhily/euphoria-switch/releases) for published builds and [docs/BUILD.md](docs/BUILD.md) for the full build and packaging flow.
 
+## Controls
+
+| Input | Action |
+| --- | --- |
+| Left stick | Move the on-screen pointer (hold to accelerate). |
+| Right stick up/down | Scroll. |
+| A / Touch | Confirm / left-click at the pointer position. |
+| B | Cancel, close dialogs, or go back. |
+| X / Y | Save menu / load menu. |
+| L (hold) / R | Fast-forward / quick-save. |
+| Plus | Settings from the title screen; MENU in-game. |
+| Minus | Emergency screen: switches the game to its built-in dummy screen (ESC mode); press again to return. |
+| D-pad | Directional input (including the left Joy-Con in JoyDual mode). |
+
+See [docs/CONTROLS.md](docs/CONTROLS.md) for the full controller, touch, and pointer manual.
+
 ## Documentation
 
 | Document | Contents |

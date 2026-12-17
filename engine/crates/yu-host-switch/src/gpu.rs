@@ -256,6 +256,7 @@ impl GpuPresenter {
         engine: &Engine,
         cursor: (i64, i64),
         hand: bool,
+        visible: bool,
     ) -> Result<(), String> {
         let renderer = engine
             .wgpu_renderer()
@@ -340,40 +341,42 @@ impl GpuPresenter {
                 pass.set_viewport(viewport.0, viewport.1, viewport.2, viewport.3, 0.0, 1.0);
                 pass.draw(0..3, 0..1);
             }
-            let (bind, src_w, src_h, base_height, hotspot) = if hand {
-                (
-                    &self.hand_bind,
-                    HAND_SRC_W,
-                    HAND_SRC_H,
-                    HAND_BASE_HEIGHT,
-                    (HAND_HOTSPOT_X, HAND_HOTSPOT_Y),
-                )
-            } else {
-                (
-                    &self.arrow_bind,
-                    ARROW_SRC_W,
-                    ARROW_SRC_H,
-                    ARROW_BASE_HEIGHT,
-                    (ARROW_HOTSPOT_X, ARROW_HOTSPOT_Y),
-                )
-            };
-            let pointer_height =
-                (self.config.height as f32 * base_height / 720.0).clamp(20.0, 34.0);
-            let (x, y, pointer_width, pointer_height) = pointer_rect(
-                self.config.width,
-                self.config.height,
-                width,
-                height,
-                cursor,
-                src_w,
-                src_h,
-                pointer_height,
-                hotspot,
-            );
-            pass.set_pipeline(&self.pointer_pipeline);
-            pass.set_bind_group(0, bind, &[]);
-            pass.set_viewport(x, y, pointer_width, pointer_height, 0.0, 1.0);
-            pass.draw(0..3, 0..1);
+            if visible {
+                let (bind, src_w, src_h, base_height, hotspot) = if hand {
+                    (
+                        &self.hand_bind,
+                        HAND_SRC_W,
+                        HAND_SRC_H,
+                        HAND_BASE_HEIGHT,
+                        (HAND_HOTSPOT_X, HAND_HOTSPOT_Y),
+                    )
+                } else {
+                    (
+                        &self.arrow_bind,
+                        ARROW_SRC_W,
+                        ARROW_SRC_H,
+                        ARROW_BASE_HEIGHT,
+                        (ARROW_HOTSPOT_X, ARROW_HOTSPOT_Y),
+                    )
+                };
+                let pointer_height =
+                    (self.config.height as f32 * base_height / 720.0).clamp(20.0, 34.0);
+                let (x, y, pointer_width, pointer_height) = pointer_rect(
+                    self.config.width,
+                    self.config.height,
+                    width,
+                    height,
+                    cursor,
+                    src_w,
+                    src_h,
+                    pointer_height,
+                    hotspot,
+                );
+                pass.set_pipeline(&self.pointer_pipeline);
+                pass.set_bind_group(0, bind, &[]);
+                pass.set_viewport(x, y, pointer_width, pointer_height, 0.0, 1.0);
+                pass.draw(0..3, 0..1);
+            }
         }
         self.queue.submit([encoder.finish()]);
         self.queue.present(frame);

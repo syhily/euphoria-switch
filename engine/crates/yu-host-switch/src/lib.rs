@@ -9,6 +9,7 @@ mod audio;
 mod audio_ring;
 #[cfg(any(target_os = "horizon", test))]
 mod cursor;
+mod emergency;
 mod game_config;
 #[cfg(target_os = "horizon")]
 mod gpu;
@@ -18,6 +19,8 @@ mod input;
 mod sdl;
 #[cfg(any(target_os = "horizon", test))]
 mod viewport;
+
+pub use emergency::enable_emergency_escape;
 
 pub const SWITCH_DATA_ROOT: &str = "sdmc:/switch/euphoria/game";
 pub const SWITCH_ROMFS_DATA_ROOT: &str = "romfs:/game";
@@ -345,13 +348,23 @@ pub fn run() -> Result<(), String> {
     engine.attach_audio(Box::new(audio.clone()));
     let frame_interval = std::time::Duration::from_secs_f64(1.0 / 60.0);
     let mut next_frame = std::time::Instant::now();
+    let started = std::time::Instant::now();
+    let mut visibility = cursor::PointerVisibility::new(display.cursor_position());
     while !display.quit_requested() && !engine.lifecycle().is_terminal() {
+        enable_emergency_escape(&mut engine);
         display.poll_events(&mut engine);
         let frame = engine.tick_realtime().map_err(|error| error.to_string())?;
+        display.follow_engine_cursor(engine.cursor());
+        let cursor = display.cursor_position();
+        let visible = visibility.visible(
+            engine.input_settings(),
+            cursor,
+            |code| engine.input_counter(code).unwrap_or(0),
+            started.elapsed().as_millis() as u64,
+        );
         if frame.report.rendered {
-            let cursor = display.cursor_position();
             let hand = cursor::pointer_hand(engine.input_settings(), engine.last_frame(), cursor);
-            presenter.present(&engine, cursor, hand)?;
+            presenter.present(&engine, cursor, hand, visible)?;
         }
         if presenter.requires_frame_pacing() {
             next_frame += frame_interval;

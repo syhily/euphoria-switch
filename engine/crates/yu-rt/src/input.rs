@@ -311,7 +311,7 @@ impl Default for InputSettings {
             mouse: true,
             pad: true,
 
-            mouse_mode: 2,
+            mouse_mode: 1,
             mouse_time_ms: 2500,
             move_reactive: true,
             click_reactive: true,
@@ -1170,6 +1170,13 @@ mod tests {
         let ev = rows(include_str!(
             "../../../../reverse/evidence/p2_mouse_vectors.flat.tsv"
         ));
+        {
+            let d = InputSettings::default();
+            let row = |key: &str| get(&ev, &format!("initial_state.{key}"));
+            assert_eq!(i64::from(d.mouse_mode), int(row("mode_596760")));
+            assert_eq!(d.mouse_mode == 1, int(row("autohide_596764")) != 0);
+            assert_eq!(d.mouse_time_ms as u32, int(row("time_596768")) as u32);
+        }
         for label in ["cursor_hidden", "cursor_shown"] {
             let base = format!("keyword_groups.click_mode_time_wheel_{label}");
             let row = |key: &str| get(&ev, &format!("{base}.{key}"));
@@ -1447,7 +1454,7 @@ mod tests {
             "../../../../reverse/evidence/p2_mouse_vectors_game_diff.flat.tsv"
         ));
         assert_eq!(get(&diff, "differing_leaves"), "0");
-        assert_eq!(get(&diff, "identical_cases"), "5");
+        assert_eq!(get(&diff, "identical_cases"), "6");
         assert_eq!(get(&diff, "twins.mouse"), "\"0x4440a4\"");
         assert_eq!(get(&diff, "twins.frame_loop"), "\"0x41260a\"");
         assert_eq!(get(&diff, "twins.show_cursor"), "\"0x439310\"");

@@ -1,4 +1,5 @@
 use yu_gfx::{CompositorFrame, LayerId, LayerStatus, RectI, SizeU32};
+use yu_platform::input::{cursor_frame, CursorInput, CursorState};
 use yu_rt::input::InputSettings;
 
 pub(crate) fn pointer_is_hand(frame: Option<&CompositorFrame>, cursor: (i64, i64)) -> bool {
@@ -37,6 +38,68 @@ pub(crate) fn pointer_hand_for(cursor_index: i64, over_button: bool) -> bool {
         11 => true,
         0 => over_button,
         _ => false,
+    }
+}
+
+pub(crate) struct PointerVisibility {
+    state: CursorState,
+    last_cursor: (i64, i64),
+    last_mode: Option<u8>,
+}
+
+impl PointerVisibility {
+    pub(crate) fn new(cursor: (i64, i64)) -> Self {
+        Self {
+            state: CursorState {
+                shown: true,
+                awake: false,
+                wake_ms: 0,
+            },
+            last_cursor: cursor,
+            last_mode: None,
+        }
+    }
+
+    pub(crate) fn visible(
+        &mut self,
+        settings: Option<&InputSettings>,
+        cursor: (i64, i64),
+        counter: impl Fn(u16) -> i64,
+        now_ms: u64,
+    ) -> bool {
+        let Some(settings) = settings else {
+            return true;
+        };
+        if self.last_mode != Some(settings.mouse_mode) {
+            match settings.mouse_mode {
+                0 => {
+                    self.state.shown = false;
+                    self.state.awake = false;
+                }
+                1 => {
+                    if !self.state.awake && !self.state.shown {
+                        self.state.shown = true;
+                    }
+                }
+                _ => {
+                    self.state.shown = true;
+                    self.state.awake = false;
+                }
+            }
+            self.last_mode = Some(settings.mouse_mode);
+        }
+        let input = CursorInput {
+            keyboard: counter(0) > 0,
+            key_flag: false,
+            mouse_moved: cursor != self.last_cursor,
+            move_counter: counter(7),
+            click_counters: [counter(1), counter(2), counter(4)],
+            wheel_counters: [counter(5), counter(6)],
+        };
+        self.last_cursor = cursor;
+        let frame = cursor_frame(settings, self.state, input, now_ms);
+        self.state = frame.state;
+        self.state.shown
     }
 }
 
@@ -89,7 +152,10 @@ fn rect_contains(
 
 #[cfg(test)]
 mod tests {
-    use super::{is_button_layer, pointer_hand, pointer_hand_for, pointer_is_hand, rect_contains};
+    use super::{
+        is_button_layer, pointer_hand, pointer_hand_for, pointer_is_hand, rect_contains,
+        PointerVisibility,
+    };
     use yu_gfx::layer::{LayerId, RectI, SizeU32};
 
     #[test]
@@ -169,5 +235,105 @@ mod tests {
                 "CURSOR={index} is not the hand"
             );
         }
+    }
+
+    #[test]
+    fn pointer_visibility_follows_mode_time_and_activity() {
+        use yu_rt::input::InputSettings;
+        let settings = InputSettings {
+            mouse_mode: 1,
+            mouse_time_ms: 2500,
+            click_reactive: false,
+            wheel_reactive: false,
+            ..Default::default()
+        };
+        let idle = |_| 0;
+        let mut vis = PointerVisibility::new((100, 100));
+        assert!(vis.visible(Some(&settings), (100, 100), idle, 0));
+        assert!(
+            vis.visible(Some(&settings), (100, 100), idle, 100_000),
+            "idle MODE 1 keeps the initial shown cursor until a key arms the timer"
+        );
+        assert!(
+            vis.visible(
+                Some(&settings),
+                (100, 100),
+                |code| if code == 0 { 1 } else { 0 },
+                1_000
+            ),
+            "a key press arms the timer without hiding immediately"
+        );
+        assert!(
+            vis.visible(Some(&settings), (100, 100), idle, 3_500),
+            "at TIME exactly"
+        );
+        assert!(
+            !vis.visible(Some(&settings), (100, 100), idle, 3_501),
+            "hidden one ms after TIME"
+        );
+        assert!(
+            vis.visible(Some(&settings), (110, 100), idle, 4_000),
+            "pointer motion while armed shows it again"
+        );
+        assert!(
+            vis.visible(Some(&settings), (110, 100), idle, 50_000),
+            "shown and disarmed stays visible"
+        );
+
+        let mut vis = PointerVisibility::new((100, 100));
+        let click = |code| if code == 1 { 1 } else { 0 };
+        assert!(vis.visible(
+            Some(&settings),
+            (100, 100),
+            |code| if code == 0 { 1 } else { 0 },
+            1_000
+        ));
+        assert!(!vis.visible(Some(&settings), (100, 100), idle, 3_501));
+        assert!(
+            !vis.visible(Some(&settings), (100, 100), click, 4_000),
+            "CLICK is not reactive in this mode"
+        );
+        let mut reactive = settings.clone();
+        reactive.click_reactive = true;
+        let mut vis = PointerVisibility::new((100, 100));
+        assert!(vis.visible(
+            Some(&reactive),
+            (100, 100),
+            |code| if code == 0 { 1 } else { 0 },
+            1_000
+        ));
+        assert!(!vis.visible(Some(&reactive), (100, 100), idle, 3_501));
+        assert!(
+            vis.visible(Some(&reactive), (100, 100), click, 4_000),
+            "a reactive click wakes the cursor"
+        );
+
+        let hidden = InputSettings {
+            mouse_mode: 0,
+            ..settings.clone()
+        };
+        let shown = InputSettings {
+            mouse_mode: 2,
+            ..settings.clone()
+        };
+        let mut vis = PointerVisibility::new((100, 100));
+        assert!(
+            !vis.visible(Some(&hidden), (100, 100), idle, 0),
+            "MODE 0 hides"
+        );
+        assert!(
+            vis.visible(Some(&shown), (100, 100), idle, 1),
+            "MODE 2 shows"
+        );
+        assert!(
+            vis.visible(
+                Some(&shown),
+                (100, 100),
+                |code| if code == 0 { 1 } else { 0 },
+                2
+            ),
+            "MODE 2 never auto-hides"
+        );
+        assert!(vis.visible(Some(&shown), (100, 100), idle, 100_000));
     }
 }

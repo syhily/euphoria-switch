@@ -6,8 +6,8 @@ use std::time::{Duration, Instant};
 use yu_engine::engine::Engine;
 
 use crate::input::{
-    advance_pointer_axis, apply_axis_event, button_names, host_action, pad_button_code,
-    wheel_button, wheel_direction, HostAction, PointerMotion, YuEvent,
+    adopt_engine_cursor, advance_pointer_axis, apply_axis_event, button_names, host_action,
+    pad_button_code, wheel_button, wheel_direction, HostAction, PointerMotion, YuEvent,
 };
 
 unsafe extern "C" {
@@ -67,6 +67,15 @@ impl Display {
 
     pub fn quit_requested(&self) -> bool {
         self.quit
+    }
+
+    pub fn follow_engine_cursor(&mut self, engine_cursor: (i64, i64)) {
+        adopt_engine_cursor(
+            &mut self.cursor,
+            &mut self.sent_cursor,
+            &mut self.pointer_subpixel,
+            engine_cursor,
+        );
     }
 
     pub fn poll_events(&mut self, engine: &mut Engine) {

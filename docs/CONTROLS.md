@@ -15,7 +15,7 @@ pointer.
 | L (hold) | Fast-forward. |
 | R | Quick-save through the game's QSAVE button. |
 | Plus | Open settings from the title screen; open MENU in-game. |
-| Back (Minus) | Escape. |
+| Back (Minus) | Escape; during the story it toggles the game's emergency screen (the ESC-mode dummy screen). Press again to return. |
 | D-pad | Directional input (including the left Joy-Con in JoyDual mode). |
 
 ## Pointer
@@ -25,6 +25,16 @@ top of the game and never affects hit testing. Its artwork is baked into the bui
 `engine/crates/yu-host-switch/assets/pointer.png` and `hand.png`; the hand replaces the arrow while
 the pointer hovers a clickable game region. Touch moves the pointer and synthesises a click at that
 point.
+
+## Emergency screen
+
+The game's own emergency screen is triggered by Escape: with `@es.ESCALLOW == 1` the scenario loop reads
+`@es.GSD(115,17)` (the ESC mode shown in the game's settings: 0 minimises to the task tray, 1–3 shows
+the built-in dummy picture, above 3 picks one at random). When the screen opens, the game pauses the
+BGM, drops out of fullscreen, replaces the window caption with a decoy title and draws the dummy
+picture over a black base; pressing Escape again restores everything. The Switch has no task tray, so
+the port maps ESC mode 0 to dummy picture 1, and the Minus button sends Escape: Minus opens the
+emergency screen during the story and closes it on the next press.
 
 ## Text input
 
