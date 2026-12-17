@@ -88,6 +88,7 @@ r2_mask_transition_tid_ta.op_ta0_t256.params.progress	0
 r2_mask_transition_tid_ta.op_ta0_t256.params.softness	256
 r2_mask_transition_tid_ta.op_ta0_t256.params.layer_a	256
 r2_mask_transition_tid_ta.op_ta0_t256.job	null
+r2_mask_transition_tid_ta.op_ta0_t256.mask	[[0,0,0,255],[64,64,64,255],[128,128,128,255],[255,255,255,255]]
 r2_mask_transition_tid_ta.op_ta0_t256.pixels	[[20,40,60,255],[20,40,60,255],[20,40,60,255],[20,40,60,255]]
 r2_mask_transition_tid_ta.op_ta0_t0.params.flag7e	0
 r2_mask_transition_tid_ta.op_ta0_t0.params.src_alpha	255
@@ -95,6 +96,7 @@ r2_mask_transition_tid_ta.op_ta0_t0.params.progress	0
 r2_mask_transition_tid_ta.op_ta0_t0.params.softness	0
 r2_mask_transition_tid_ta.op_ta0_t0.params.layer_a	256
 r2_mask_transition_tid_ta.op_ta0_t0.job	null
+r2_mask_transition_tid_ta.op_ta0_t0.mask	[[0,0,0,255],[64,64,64,255],[128,128,128,255],[255,255,255,255]]
 r2_mask_transition_tid_ta.op_ta0_t0.pixels	[[20,40,60,255],[20,40,60,255],[20,40,60,255],[20,40,60,255]]
 r2_mask_transition_tid_ta.op_ta0_t128_a128.params.flag7e	0
 r2_mask_transition_tid_ta.op_ta0_t128_a128.params.src_alpha	255
@@ -102,6 +104,7 @@ r2_mask_transition_tid_ta.op_ta0_t128_a128.params.progress	0
 r2_mask_transition_tid_ta.op_ta0_t128_a128.params.softness	128
 r2_mask_transition_tid_ta.op_ta0_t128_a128.params.layer_a	128
 r2_mask_transition_tid_ta.op_ta0_t128_a128.job	null
+r2_mask_transition_tid_ta.op_ta0_t128_a128.mask	[[0,0,0,255],[64,64,64,255],[128,128,128,255],[255,255,255,255]]
 r2_mask_transition_tid_ta.op_ta0_t128_a128.pixels	[[20,40,60,255],[20,40,60,255],[20,40,60,255],[20,40,60,255]]
 r2_mask_transition_tid_ta.al_ta0_t256.params.flag7e	1
 r2_mask_transition_tid_ta.al_ta0_t256.params.src_alpha	128
@@ -109,6 +112,7 @@ r2_mask_transition_tid_ta.al_ta0_t256.params.progress	0
 r2_mask_transition_tid_ta.al_ta0_t256.params.softness	256
 r2_mask_transition_tid_ta.al_ta0_t256.params.layer_a	256
 r2_mask_transition_tid_ta.al_ta0_t256.job	null
+r2_mask_transition_tid_ta.al_ta0_t256.mask	[[0,0,0,255],[64,64,64,255],[128,128,128,255],[255,255,255,255]]
 r2_mask_transition_tid_ta.al_ta0_t256.pixels	[[20,40,60,255],[20,40,60,255],[20,40,60,255],[20,40,60,255]]
 r2_mask_transition_tid_ta.op_ta1_t256.params.flag7e	0
 r2_mask_transition_tid_ta.op_ta1_t256.params.src_alpha	255
@@ -116,6 +120,7 @@ r2_mask_transition_tid_ta.op_ta1_t256.params.progress	1
 r2_mask_transition_tid_ta.op_ta1_t256.params.softness	256
 r2_mask_transition_tid_ta.op_ta1_t256.params.layer_a	256
 r2_mask_transition_tid_ta.op_ta1_t256.job	"0x66"
+r2_mask_transition_tid_ta.op_ta1_t256.mask	[[0,0,0,255],[64,64,64,255],[128,128,128,255],[255,255,255,255]]
 r2_mask_transition_tid_ta.op_ta1_t256.pixels	[[20,40,60,255],[20,40,60,255],[20,40,60,255],[220,200,180,255]]
 r2_mask_transition_tid_ta.al_ta1_t64_a128.params.flag7e	1
 r2_mask_transition_tid_ta.al_ta1_t64_a128.params.src_alpha	128
@@ -123,6 +128,7 @@ r2_mask_transition_tid_ta.al_ta1_t64_a128.params.progress	1
 r2_mask_transition_tid_ta.al_ta1_t64_a128.params.softness	64
 r2_mask_transition_tid_ta.al_ta1_t64_a128.params.layer_a	128
 r2_mask_transition_tid_ta.al_ta1_t64_a128.job	"0x68"
+r2_mask_transition_tid_ta.al_ta1_t64_a128.mask	[[0,0,0,255],[64,64,64,255],[128,128,128,255],[255,255,255,255]]
 r2_mask_transition_tid_ta.al_ta1_t64_a128.pixels	[[20,40,60,255],[20,40,60,255],[20,40,60,255],[20,40,60,255]]
 r2_mask_transition_tid_ta.op_ta64_t256.params.flag7e	0
 r2_mask_transition_tid_ta.op_ta64_t256.params.src_alpha	255
@@ -130,6 +136,7 @@ r2_mask_transition_tid_ta.op_ta64_t256.params.progress	64
 r2_mask_transition_tid_ta.op_ta64_t256.params.softness	256
 r2_mask_transition_tid_ta.op_ta64_t256.params.layer_a	256
 r2_mask_transition_tid_ta.op_ta64_t256.job	"0x66"
+r2_mask_transition_tid_ta.op_ta64_t256.mask	[[0,0,0,255],[64,64,64,255],[128,128,128,255],[255,255,255,255]]
 r2_mask_transition_tid_ta.op_ta64_t256.pixels	[[20,40,60,255],[20,40,60,255],[20,40,60,255],[220,200,180,255]]
 r2_mask_transition_tid_ta.op_ta128_t256.params.flag7e	0
 r2_mask_transition_tid_ta.op_ta128_t256.params.src_alpha	255
@@ -137,6 +144,7 @@ r2_mask_transition_tid_ta.op_ta128_t256.params.progress	128
 r2_mask_transition_tid_ta.op_ta128_t256.params.softness	256
 r2_mask_transition_tid_ta.op_ta128_t256.params.layer_a	256
 r2_mask_transition_tid_ta.op_ta128_t256.job	"0x66"
+r2_mask_transition_tid_ta.op_ta128_t256.mask	[[0,0,0,255],[64,64,64,255],[128,128,128,255],[255,255,255,255]]
 r2_mask_transition_tid_ta.op_ta128_t256.pixels	[[20,40,60,255],[20,40,60,255],[220,200,180,255],[220,200,180,255]]
 r2_mask_transition_tid_ta.op_ta128_t64.params.flag7e	0
 r2_mask_transition_tid_ta.op_ta128_t64.params.src_alpha	255
@@ -144,6 +152,7 @@ r2_mask_transition_tid_ta.op_ta128_t64.params.progress	128
 r2_mask_transition_tid_ta.op_ta128_t64.params.softness	64
 r2_mask_transition_tid_ta.op_ta128_t64.params.layer_a	256
 r2_mask_transition_tid_ta.op_ta128_t64.job	"0x66"
+r2_mask_transition_tid_ta.op_ta128_t64.mask	[[0,0,0,255],[64,64,64,255],[128,128,128,255],[255,255,255,255]]
 r2_mask_transition_tid_ta.op_ta128_t64.pixels	[[20,40,60,255],[20,40,60,255],[120,120,120,255],[220,200,180,255]]
 r2_mask_transition_tid_ta.op_ta128_t64_a128.params.flag7e	0
 r2_mask_transition_tid_ta.op_ta128_t64_a128.params.src_alpha	255
@@ -151,6 +160,7 @@ r2_mask_transition_tid_ta.op_ta128_t64_a128.params.progress	128
 r2_mask_transition_tid_ta.op_ta128_t64_a128.params.softness	64
 r2_mask_transition_tid_ta.op_ta128_t64_a128.params.layer_a	128
 r2_mask_transition_tid_ta.op_ta128_t64_a128.job	"0x66"
+r2_mask_transition_tid_ta.op_ta128_t64_a128.mask	[[0,0,0,255],[64,64,64,255],[128,128,128,255],[255,255,255,255]]
 r2_mask_transition_tid_ta.op_ta128_t64_a128.pixels	[[20,40,60,255],[20,40,60,255],[70,80,90,255],[120,120,120,255]]
 r2_mask_transition_tid_ta.op_ta256_t256.params.flag7e	0
 r2_mask_transition_tid_ta.op_ta256_t256.params.src_alpha	255
@@ -158,6 +168,7 @@ r2_mask_transition_tid_ta.op_ta256_t256.params.progress	256
 r2_mask_transition_tid_ta.op_ta256_t256.params.softness	256
 r2_mask_transition_tid_ta.op_ta256_t256.params.layer_a	256
 r2_mask_transition_tid_ta.op_ta256_t256.job	"0x65"
+r2_mask_transition_tid_ta.op_ta256_t256.mask	[[0,0,0,255],[64,64,64,255],[128,128,128,255],[255,255,255,255]]
 r2_mask_transition_tid_ta.op_ta256_t256.pixels	[[220,200,180,255],[220,200,180,255],[220,200,180,255],[220,200,180,255]]
 r2_mask_transition_tid_ta.al_ta128_t256.params.flag7e	1
 r2_mask_transition_tid_ta.al_ta128_t256.params.src_alpha	128
@@ -165,6 +176,7 @@ r2_mask_transition_tid_ta.al_ta128_t256.params.progress	128
 r2_mask_transition_tid_ta.al_ta128_t256.params.softness	256
 r2_mask_transition_tid_ta.al_ta128_t256.params.layer_a	256
 r2_mask_transition_tid_ta.al_ta128_t256.job	"0x68"
+r2_mask_transition_tid_ta.al_ta128_t256.mask	[[0,0,0,255],[64,64,64,255],[128,128,128,255],[255,255,255,255]]
 r2_mask_transition_tid_ta.al_ta128_t256.pixels	[[20,40,60,255],[20,40,60,255],[120,120,120,255],[120,120,120,255]]
 r2_mask_transition_tid_ta.al_ta128_t64_a128.params.flag7e	1
 r2_mask_transition_tid_ta.al_ta128_t64_a128.params.src_alpha	128
@@ -172,6 +184,7 @@ r2_mask_transition_tid_ta.al_ta128_t64_a128.params.progress	128
 r2_mask_transition_tid_ta.al_ta128_t64_a128.params.softness	64
 r2_mask_transition_tid_ta.al_ta128_t64_a128.params.layer_a	128
 r2_mask_transition_tid_ta.al_ta128_t64_a128.job	"0x68"
+r2_mask_transition_tid_ta.al_ta128_t64_a128.mask	[[0,0,0,255],[64,64,64,255],[128,128,128,255],[255,255,255,255]]
 r2_mask_transition_tid_ta.al_ta128_t64_a128.pixels	[[20,40,60,255],[20,40,60,255],[45,60,75,255],[70,80,90,255]]
 r2_mask_transition_tid_ta.op_ta256_t64.params.flag7e	0
 r2_mask_transition_tid_ta.op_ta256_t64.params.src_alpha	255
@@ -179,6 +192,7 @@ r2_mask_transition_tid_ta.op_ta256_t64.params.progress	256
 r2_mask_transition_tid_ta.op_ta256_t64.params.softness	64
 r2_mask_transition_tid_ta.op_ta256_t64.params.layer_a	256
 r2_mask_transition_tid_ta.op_ta256_t64.job	"0x65"
+r2_mask_transition_tid_ta.op_ta256_t64.mask	[[0,0,0,255],[64,64,64,255],[128,128,128,255],[255,255,255,255]]
 r2_mask_transition_tid_ta.op_ta256_t64.pixels	[[220,200,180,255],[220,200,180,255],[220,200,180,255],[220,200,180,255]]
 r2_mask_transition_tid_ta.op_ta256_t64_a128.params.flag7e	0
 r2_mask_transition_tid_ta.op_ta256_t64_a128.params.src_alpha	255
@@ -186,6 +200,7 @@ r2_mask_transition_tid_ta.op_ta256_t64_a128.params.progress	256
 r2_mask_transition_tid_ta.op_ta256_t64_a128.params.softness	64
 r2_mask_transition_tid_ta.op_ta256_t64_a128.params.layer_a	128
 r2_mask_transition_tid_ta.op_ta256_t64_a128.job	"0x65"
+r2_mask_transition_tid_ta.op_ta256_t64_a128.mask	[[0,0,0,255],[64,64,64,255],[128,128,128,255],[255,255,255,255]]
 r2_mask_transition_tid_ta.op_ta256_t64_a128.pixels	[[120,120,120,255],[120,120,120,255],[120,120,120,255],[120,120,120,255]]
 r2_mask_transition_tid_ta.al_ta256_t64_a128.params.flag7e	1
 r2_mask_transition_tid_ta.al_ta256_t64_a128.params.src_alpha	128
@@ -193,6 +208,7 @@ r2_mask_transition_tid_ta.al_ta256_t64_a128.params.progress	256
 r2_mask_transition_tid_ta.al_ta256_t64_a128.params.softness	64
 r2_mask_transition_tid_ta.al_ta256_t64_a128.params.layer_a	128
 r2_mask_transition_tid_ta.al_ta256_t64_a128.job	"0x67"
+r2_mask_transition_tid_ta.al_ta256_t64_a128.mask	[[0,0,0,255],[64,64,64,255],[128,128,128,255],[255,255,255,255]]
 r2_mask_transition_tid_ta.al_ta256_t64_a128.pixels	[[69,79,89,222],[69,79,89,222],[69,79,89,222],[69,79,89,222]]
 r2_mask_transition_tid_ta.al_ta256_t64_sa128.params.flag7e	1
 r2_mask_transition_tid_ta.al_ta256_t64_sa128.params.src_alpha	128
@@ -200,6 +216,7 @@ r2_mask_transition_tid_ta.al_ta256_t64_sa128.params.progress	256
 r2_mask_transition_tid_ta.al_ta256_t64_sa128.params.softness	64
 r2_mask_transition_tid_ta.al_ta256_t64_sa128.params.layer_a	256
 r2_mask_transition_tid_ta.al_ta256_t64_sa128.job	"0x67"
+r2_mask_transition_tid_ta.al_ta256_t64_sa128.mask	[[0,0,0,255],[64,64,64,255],[128,128,128,255],[255,255,255,255]]
 r2_mask_transition_tid_ta.al_ta256_t64_sa128.pixels	[[119,119,119,191],[119,119,119,191],[119,119,119,191],[119,119,119,191]]
 r2_mask_transition_tid_ta.al_ta256_t64_sa255.params.flag7e	1
 r2_mask_transition_tid_ta.al_ta256_t64_sa255.params.src_alpha	255
@@ -207,6 +224,7 @@ r2_mask_transition_tid_ta.al_ta256_t64_sa255.params.progress	256
 r2_mask_transition_tid_ta.al_ta256_t64_sa255.params.softness	64
 r2_mask_transition_tid_ta.al_ta256_t64_sa255.params.layer_a	256
 r2_mask_transition_tid_ta.al_ta256_t64_sa255.job	"0x67"
+r2_mask_transition_tid_ta.al_ta256_t64_sa255.mask	[[0,0,0,255],[64,64,64,255],[128,128,128,255],[255,255,255,255]]
 r2_mask_transition_tid_ta.al_ta256_t64_sa255.pixels	[[219,199,179,254],[219,199,179,254],[219,199,179,254],[219,199,179,254]]
 r7_odd_and_1d_surfaces.1x1.count	1
 r7_odd_and_1d_surfaces.1x1.pixel0	[60,70,80,255]

@@ -510,6 +510,7 @@ def case_mask_transition():
                 "layer_a": la,
             },
             "job": s_ev[0]["job"] if s_ev else None,
+            "mask": mask_px,
             "pixels": px,
         }
     assert out["op_ta0_t256"]["job"] is None and out["op_ta0_t256"]["pixels"] == dst_px
