@@ -603,8 +603,8 @@ fn scenario_defs() -> Vec<Scenario> {
             vec![
                 Action::Jump {
                     name: "jump-movie",
-                    script: 188,
-                    pc: 164,
+                    script: 12,
+                    pc: 0,
                 },
                 Action::Wait {
                     name: "play",
