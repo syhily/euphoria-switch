@@ -923,11 +923,17 @@ mod if_break_tests {
         assert_eq!(get(&diff, "differing_leaves"), "0");
         assert_eq!(get(&diff, "identical_cases"), "21");
         assert_eq!(
-            get(&sdk, "gosub_positional_params_up_to_ten.mixed_ten.int_at_position.10"),
+            get(
+                &sdk,
+                "gosub_positional_params_up_to_ten.mixed_ten.int_at_position.10"
+            ),
             "2567"
         );
         assert_eq!(
-            get(&sdk, "gosub_positional_params_up_to_ten.strings_then_ints.int_at_position.9"),
+            get(
+                &sdk,
+                "gosub_positional_params_up_to_ten.strings_then_ints.int_at_position.9"
+            ),
             "2311"
         );
         let check = rows(include_str!(

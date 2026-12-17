@@ -701,6 +701,21 @@ engine's 1x1 default, so the port's injected 0x0 size for a missing asset must n
 (`cgmode`/`boot-title` `query_result` lines: the per-command replay found the port answering 0). A
 query on a missing layer stores 0 into the LET variable (every field) and returns 0.
 
+The port now matches all three points. `CG[FILE=asset]` calls `note_cg_asset_size`
+(`engine/crates/yu-rt/src/vm/handlers/media_info.rs`) at command time: it resolves the asset header
+size through `resolve_asset_size` and records it with `host.note_asset_size`, using the engine's
+1×1 default for a missing asset, so `CGINFO[SX]/[SY]` answers 1 immediately after a failed `FILE`
+as on the engine (which loads the image synchronously). `GfxState::query_cginfo`
+(`engine/crates/yu-gfx/src/state.rs`) answers `0` for every field of a missing layer (no per-field
+`-1`), and `CGINFO[COLOR]` on a missing-asset layer samples the engine 1×1 default surface
+`(128,128,128,0)` — both when the resident asset is marked missing (frozen 1×1 fill) and when the
+sampler returns `None` for an unresolved asset — answering `0x808080`. Unit tests
+`cginfo_on_a_missing_layer_answers_zero_for_every_field` and
+`cginfo_color_of_a_missing_asset_answers_the_default_gray` cover the query semantics. A fresh
+780-frame `boot-title` game replay with these fixes is zero-divergence on all query values: 16,279
+`WINDOWINFO`, 12,784 `CGINFO`, 1,373 `FONTINFO` queries, zero query-value divergences, and 1,371
+`FONTINFO` values classified `font-environment`.
+
 ### 7.3a Actual CGACT combinations [S, C]
 
 The complete corpus has 28 keyword sets. Relationship codes: **self** = modify ID; **copy** = ID→ID2;

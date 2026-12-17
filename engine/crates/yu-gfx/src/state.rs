@@ -1533,10 +1533,7 @@ impl GfxState {
                 }
                 first = false;
                 yu_rt::json::push_json_bytes(&mut out, id.as_bytes());
-                let _ = write!(
-                    out,
-                    ":{{\"w\":{width},\"h\":{height},\"hash\":\"{hash}\"}}"
-                );
+                let _ = write!(out, ":{{\"w\":{width},\"h\":{height},\"hash\":\"{hash}\"}}");
             }
         }
         out.push_str("}}");
@@ -2883,24 +2880,7 @@ impl GfxState {
             )));
         }
         let Some(node) = self.nodes.get(path_buf.as_slice()) else {
-            match flag {
-                "TEX" => return Ok(Value::Int(0)),
-
-                "SX" | "SY" => return Ok(Value::Int(0)),
-
-                "COLOR" | "ONMOUSE" | "ONMOUSE2" | "ONMOUSE3" => return Ok(Value::Int(-1)),
-
-                "LINT" | "LINT2" if self.config.button_number_info => return Ok(Value::Int(0)),
-                _ => {}
-            }
-            return Err(error::unimplemented(
-                error::code::INFO_MISSING,
-                format!(
-                    "CGINFO[{}] target `{}` does not exist",
-                    flag,
-                    LayerId::display_bytes(&path_buf)
-                ),
-            ));
+            return Ok(Value::Int(0));
         };
         let layer = &node.layer;
         Ok(match flag {
@@ -3017,7 +2997,20 @@ impl GfxState {
                 fill = self
                     .resident_assets
                     .freeze(key)
-                    .map(crate::FrozenSurface::Asset);
+                    .map(crate::FrozenSurface::Asset)
+                    .or_else(|| {
+                        if !self.resident_assets.is_missing(key) {
+                            return None;
+                        }
+                        crate::FrozenFill::new(
+                            SizeU32 {
+                                width: 1,
+                                height: 1,
+                            },
+                            [128, 128, 128, 0],
+                        )
+                        .map(crate::FrozenSurface::Fill)
+                    });
                 fill.as_ref()
             }
             TextureRef::SolidBlack1x1 if layer.fill.is_some() => {
@@ -3122,7 +3115,9 @@ impl GfxState {
         };
         let sampled = match frozen {
             Some(surface) => surface.pixel(tx, ty),
-            None => sampler.sample(&texture, tx, ty),
+            None => sampler
+                .sample(&texture, tx, ty)
+                .or_else(|| matches!(texture, TextureRef::Asset(_)).then_some([128, 128, 128, 0])),
         };
         let Some(mut px) = sampled else {
             return Ok(Value::Int(-1));
@@ -13229,8 +13224,14 @@ mod alpha_zero_leaf_tests {
         ));
         assert_eq!(get(&diff, "differing_leaves"), "0");
         assert_eq!(get(&diff, "identical_cases"), "4");
-        assert_eq!(get(&sdk, "window_chrome_modes.minimize.show_calls.0.cmd"), "6");
-        assert_eq!(get(&sdk, "window_chrome_modes.minimize.show_calls.1.cmd"), "0");
+        assert_eq!(
+            get(&sdk, "window_chrome_modes.minimize.show_calls.0.cmd"),
+            "6"
+        );
+        assert_eq!(
+            get(&sdk, "window_chrome_modes.minimize.show_calls.1.cmd"),
+            "0"
+        );
         assert_eq!(get(&sdk, "window_chrome_modes.maximize.show_calls"), "[]");
         assert_eq!(get(&sdk, "window_chrome_modes.modes.maxmode"), "3");
         assert_eq!(get(&sdk, "window_chrome_modes.modes.minmode"), "2");
@@ -15691,6 +15692,116 @@ mod p3_static_dynamic_tests {
                 width: 1,
                 height: 1,
             }
+        );
+    }
+
+    fn cginfo_table() -> ParamTable {
+        let command = |name: &str, params: &[&str]| yu_format::yscm::Command {
+            name: name.into(),
+            argc: params.len() as u8,
+            args: params
+                .iter()
+                .map(|n| yu_format::yscm::Arg {
+                    name: (*n).into(),
+                    flag: u8::from(matches!(*n, "ID" | "FILE")),
+                    kind: 0,
+                })
+                .collect(),
+        };
+        ParamTable::new(
+            YscmTable::from_format(yu_format::yscm::CommandTable {
+                version: 474,
+                commands: vec![
+                    command("CG", &["ID", "FILE", "X", "Y"]),
+                    command(
+                        "CGINFO",
+                        &[
+                            "ID", "IDNO", "LET", "SET", "SET2", "EXIST", "E", "A", "T", "TID",
+                            "TA", "X", "Y", "Z", "MODE", "SX", "SY", "FX", "FY", "FBX", "FBY",
+                            "FEX", "FEY", "FEZ", "TEX", "ONMOUSE", "ONMOUSE2", "ONMOUSE3", "COLOR",
+                            "TRIM", "LINT", "LINT2",
+                        ],
+                    ),
+                ],
+                messages: Vec::new(),
+                key_table: Box::new([0; yu_format::yscm::KEY_TABLE_BYTES]),
+            })
+            .unwrap(),
+        )
+    }
+
+    #[test]
+    fn cginfo_on_a_missing_layer_answers_zero_for_every_field() {
+        let table = cginfo_table();
+        let state = GfxState::new(table.clone(), GfxConfig::new(Viewport::new(16, 16)));
+        let slot = |n: &str| {
+            table
+                .params("CGINFO")
+                .unwrap()
+                .iter()
+                .position(|p| p.name == n)
+                .unwrap() as u8
+        };
+        for field in [
+            "EXIST", "E", "A", "T", "TID", "TA", "X", "Y", "Z", "MODE", "SX", "SY", "FX", "FY",
+            "FBX", "FBY", "FEX", "FEY", "FEZ", "TEX", "ONMOUSE", "ONMOUSE2", "ONMOUSE3", "COLOR",
+            "TRIM", "LINT", "LINT2",
+        ] {
+            let args = vec![
+                ArgValue::new(slot("ID"), Value::Str(b":/W0/absent".to_vec())),
+                ArgValue::new(slot(field), Value::Int(1)),
+            ];
+            let value = state.query_info_with("CGINFO", &args, None).unwrap();
+            assert_eq!(value, Value::Int(0), "{field}");
+        }
+    }
+
+    #[test]
+    fn cginfo_color_of_a_missing_asset_answers_the_default_gray() {
+        struct SizeOnlySampler;
+        impl TextureSampler for SizeOnlySampler {
+            fn size(&mut self, _: &TextureRef) -> Option<SizeU32> {
+                Some(SizeU32 {
+                    width: 1,
+                    height: 1,
+                })
+            }
+            fn sample(&mut self, _: &TextureRef, _: i64, _: i64) -> Option<[u8; 4]> {
+                None
+            }
+        }
+        let table = cginfo_table();
+        let slot = |n: &str| {
+            table
+                .params("CGINFO")
+                .unwrap()
+                .iter()
+                .position(|p| p.name == n)
+                .unwrap() as u8
+        };
+        let color = |state: &GfxState, sampler: Option<&mut dyn TextureSampler>| {
+            let args = vec![
+                ArgValue::new(slot("ID"), Value::Str(b":/W0/miss".to_vec())),
+                ArgValue::new(slot("COLOR"), Value::Int(1)),
+                ArgValue::new(slot("SET"), Value::Int(0)),
+                ArgValue::new(slot("SET2"), Value::Int(0)),
+            ];
+            state.query_info_with("CGINFO", &args, sampler).unwrap()
+        };
+        let mut state = GfxState::new(table.clone(), GfxConfig::new(Viewport::new(16, 16)));
+        let id = LayerId::new(b":/W0/miss".to_vec());
+        state.resident_assets.mark_missing(b"missing.png");
+        state.create_image(&id, TextureRef::Asset(b"missing.png".to_vec()), None);
+        assert_eq!(
+            color(&state, Some(&mut SizeOnlySampler)),
+            Value::Int(0x808080)
+        );
+        let mut state = GfxState::new(table.clone(), GfxConfig::new(Viewport::new(16, 16)));
+        let id = LayerId::new(b":/W0/miss".to_vec());
+        state.create_image(&id, TextureRef::Asset(b"unfrozen.png".to_vec()), None);
+        assert_eq!(
+            color(&state, Some(&mut SizeOnlySampler)),
+            Value::Int(0x808080)
         );
     }
 

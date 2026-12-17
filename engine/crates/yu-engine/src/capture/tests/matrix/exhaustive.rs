@@ -272,16 +272,28 @@ fn alpha_boundaries(gpu: bool) {
         if let Some(gpu) = &mut runner.gpu {
             let out = gpu.render_frame(&snapshot).unwrap();
             check_report(&out.report).unwrap();
-            // GPU: the layer takes the GPU's per-pixel Normal path, which keeps the fixed
-            // pipeline's rounding residual of one level (`gpu_normal_mmx_matches_game_capture_...
-            // _within_fixed_pipeline_rounding`).
-            for c in 0..4 {
-                assert!(
-                    out.surface.rgba[c].abs_diff(expected_soft[c]) <= 1,
-                    "GPU A={alpha}: {:?} vs {expected_soft:?}",
+            // GPU: the empty-file canvas keeps `alpha_aware` clear, so the layer takes the
+            // fixed-function Quad pipeline (blend Normal = SRCBLEND SRCALPHA, DESTBLEND
+            // INVSRCALPHA on both color and alpha; RE-EUPHORIA.md §15). Its fragment alpha is
+            // `a = clamp(A, 0, 255) / 255`, so color = `texel.rgb * a` (one level above the soft
+            // CPU kernel's `A - 1` for `A > 0`) and alpha = `a * a + 1 * (1 - a)` = `1 - a + a^2`
+            // — the documented structural GPU deviation of the alpha channel from the soft
+            // kernel's `dst_alpha` (255).
+            let a = (alpha.clamp(0, 255) as f64) / 255.0;
+            let expected_rgb = (a * 255.0).round() as u8;
+            let expected_alpha = (255.0 * (1.0 - a + a * a)).round() as u8;
+            for c in 0..3 {
+                assert_eq!(
+                    out.surface.rgba[c], expected_rgb,
+                    "GPU A={alpha} color: {:?}",
                     out.surface.rgba
                 );
             }
+            assert!(
+                out.surface.rgba[3].abs_diff(expected_alpha) <= 1,
+                "GPU A={alpha} alpha: {:?} vs {expected_alpha}",
+                out.surface.rgba
+            );
         }
     }
 }

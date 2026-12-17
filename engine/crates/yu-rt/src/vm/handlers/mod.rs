@@ -572,6 +572,9 @@ impl Vm {
                 {
                     let mut scratch = std::mem::take(&mut self.domain_args_scratch);
                     self.eval_arg_windows_into(st, cmd, &mut scratch);
+                    if domain == Domain::Graphics && cmd.name == "CG" {
+                        self.note_cg_asset_size(cmd, &scratch);
+                    }
                     self.emit_domain_slice(domain, &cmd.name, &scratch);
                     scratch.clear();
                     self.domain_args_scratch = scratch;
@@ -581,6 +584,9 @@ impl Vm {
                 let args = domain_args
                     .take()
                     .unwrap_or_else(|| self.eval_arg_windows(st, cmd));
+                if domain == Domain::Graphics && cmd.name == "CG" {
+                    self.note_cg_asset_size(cmd, &args);
+                }
                 self.emit_domain_borrowed(domain, &cmd.name, args);
 
                 let handled = (self.graphics_host.is_some()

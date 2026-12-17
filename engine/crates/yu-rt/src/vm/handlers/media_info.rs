@@ -336,6 +336,29 @@ impl Vm {
         found
     }
 
+    pub(super) fn note_cg_asset_size(&mut self, cmd: &Cmd, args: &[ArgValue]) {
+        if cmd.name != "CG" {
+            return;
+        }
+        let Some(slot) = cmd.param_names.iter().position(|p| p == "FILE") else {
+            return;
+        };
+        let key = args
+            .iter()
+            .find(|a| usize::from(a.slot) == slot)
+            .and_then(|a| match &a.value {
+                Value::Str(bytes) if !bytes.is_empty() => Some(bytes.clone()),
+                _ => None,
+            });
+        let Some(key) = key else {
+            return;
+        };
+        let (w, h) = self.resolve_asset_size(&key).unwrap_or((1, 1));
+        if let Some(host) = self.graphics_host.as_mut() {
+            host.note_asset_size(&key, w, h);
+        }
+    }
+
     pub(super) fn resolve_asset_size(&mut self, key: &[u8]) -> Option<(u32, u32)> {
         if let Some(hit) = self.asset_size_cache.get(key) {
             return *hit;
@@ -844,11 +867,7 @@ mod math3d_tests {
                 .any(|(path, _)| path.starts_with("bno3_colors.gdi_calls")),
             "no GDI call without a face"
         );
-        for case in [
-            "bno2_face0_24",
-            "bno1_face0_12",
-            "bno2_bold_antialiasing",
-        ] {
+        for case in ["bno2_face0_24", "bno1_face0_12", "bno2_bold_antialiasing"] {
             assert_eq!(get(&sdk, &format!("{case}.ret")), "4294967295", "{case}");
             assert_eq!(
                 get(&sdk, &format!("{case}.errors")),

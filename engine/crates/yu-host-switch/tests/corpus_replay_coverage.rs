@@ -108,19 +108,31 @@ fn corpus_replay_coverage_report_matches_recorded_counts() {
     let mut atoms = 0;
     let mut reasons = 0;
     for entry in classified {
-        let command = entry.get("command").and_then(|value| value.as_str()).unwrap();
-        let kw_set = entry.get("kw_set").and_then(|value| value.as_str()).unwrap();
+        let command = entry
+            .get("command")
+            .and_then(|value| value.as_str())
+            .unwrap();
+        let kw_set = entry
+            .get("kw_set")
+            .and_then(|value| value.as_str())
+            .unwrap();
         match entry.get("class").and_then(|value| value.as_str()) {
             Some("suite") => {
                 suite += 1;
-                let suites = entry.get("suites").and_then(|value| value.as_array()).unwrap();
+                let suites = entry
+                    .get("suites")
+                    .and_then(|value| value.as_array())
+                    .unwrap();
                 assert!(!suites.is_empty(), "{command} {kw_set}");
             }
             Some("suite-atoms") => atoms += 1,
             Some("documented") => {
                 reasons += 1;
                 let key = format!("{command} {kw_set}");
-                let reason = entry.get("reason").and_then(|value| value.as_str()).unwrap();
+                let reason = entry
+                    .get("reason")
+                    .and_then(|value| value.as_str())
+                    .unwrap();
                 assert_eq!(
                     documented.get(&key).and_then(|value| value.as_str()),
                     Some(reason),
