@@ -459,6 +459,56 @@ impl FrozenSurface {
         })
     }
 
+    /// `CGACT RESIZE` (RE-EUPHORIA.md §7.7b): the deltas are left, right, top and bottom
+    /// border amounts. The new canvas `(w + x + x2) × (h + y + y2)` is filled transparent grey,
+    /// the retained source rectangle lands at `(max(x, 0), max(y, 0))` from source
+    /// `(max(-x, 0), max(-y, 0))`, cropped by `x2`/`y2` on the right/bottom. `None` when a
+    /// resulting dimension is below 1 or above `0x2000`.
+    pub(crate) fn resized(&self, x: i64, y: i64, x2: i64, y2: i64) -> Option<Self> {
+        let (w, h) = (
+            i64::from(self.canvas().width),
+            i64::from(self.canvas().height),
+        );
+        let (new_w, new_h) = (w + x + x2, h + y + y2);
+        if new_w < 1 || new_h < 1 || new_w > 0x2000 || new_h > 0x2000 {
+            return None;
+        }
+        let source = self.to_texture();
+        let mut out = Texture {
+            width: new_w as u32,
+            height: new_h as u32,
+            rgba: vec![128, 128, 128, 0].repeat(new_w as usize * new_h as usize),
+        };
+        let (sx0, sy0) = ((-x).max(0), (-y).max(0));
+        let (dx0, dy0) = (x.max(0), y.max(0));
+        let copy_w = (w - sx0).min(new_w - dx0);
+        let copy_h = (h - sy0).min(new_h - dy0);
+        for row in 0..copy_h.max(0) {
+            let si = ((sy0 + row) as usize * w as usize + sx0 as usize) * 4;
+            let di = ((dy0 + row) as usize * new_w as usize + dx0 as usize) * 4;
+            let count = copy_w.max(0) as usize * 4;
+            out.rgba[di..di + count].copy_from_slice(&source.rgba[si..si + count]);
+        }
+        Some(Self::Asset(FrozenAsset {
+            key: Rc::default(),
+            source_file: self.source_file().cloned(),
+            storage: PixelStorage::Ready(Rc::new(out)),
+            canvas: SizeU32 {
+                width: new_w as u32,
+                height: new_h as u32,
+            },
+            origin: (0, 0),
+            covered: SizeU32 {
+                width: new_w as u32,
+                height: new_h as u32,
+            },
+            display: SizeU32 {
+                width: new_w as u32,
+                height: new_h as u32,
+            },
+        }))
+    }
+
     pub(crate) fn masked(self, mask: &Self) -> Self {
         debug_assert_eq!(self.canvas(), mask.canvas());
         if let Self::Fill(fill) = mask {

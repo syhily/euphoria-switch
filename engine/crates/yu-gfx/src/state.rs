@@ -6438,22 +6438,19 @@ impl GfxState {
             bno,
             image: None,
         };
-        if self.paint_plain_text(target, &draw) {
+        if self.paint_command_text(target, &draw) {
             return;
         }
         self.push_text_draw(target, draw);
     }
 
-    fn paint_plain_text(&mut self, target: &LayerId, draw: &TextDraw) -> bool {
+    /// The engine writes text into the layer buffer at the command (RE-EUPHORIA.md §7.9), so
+    /// every style freezes here: the host's rasterizer lays the glyphs out with the renderer's
+    /// own composer, outline passes, stroke, gradation and blend mode included. A draw it
+    /// cannot lay out (a missing glyph, an image glyph) and the VM's current text surface stay
+    /// with the renderer.
+    fn paint_command_text(&mut self, target: &LayerId, draw: &TextDraw) -> bool {
         if self.text_rasterizer.is_none()
-            || draw.set != 0
-            || draw.style.draw_mode != 0
-            || draw.style.rotation != 0
-            || draw.style.stroke.is_some()
-            || draw
-                .style
-                .color2
-                .is_some_and(|color| color != draw.style.color)
             || (self.text_surface.layer.as_ref() == Some(target)
                 && !self.text_surface.glyphs.is_empty())
         {
@@ -7140,7 +7137,8 @@ impl GfxState {
                 SurfaceEdit::Scale(input, ..)
                 | SurfaceEdit::ScaleHundredths(input, ..)
                 | SurfaceEdit::Size4(input, ..)
-                | SurfaceEdit::Rotation(input, ..),
+                | SurfaceEdit::Rotation(input, ..)
+                | SurfaceEdit::Resize(input, ..),
             ) => self.layer_surface(input),
             (_, _, SurfaceEdit::Meido(_)) => {
                 match self.freeze_glyph_input(target, CopyRegion::Full) {
@@ -7267,6 +7265,19 @@ impl GfxState {
                 };
                 surface.rotated(&source, degrees, reuse)
             }
+            SurfaceEdit::Resize(_, x, y, x2, y2) => match surface.resized(x, y, x2, y2) {
+                Some(resized) => resized,
+                None => {
+                    self.push_diag(
+                        "CGACT",
+                        error::recoverable(
+                            error::code::IMAGEOP_UNSUPPORTED,
+                            "RESIZE result dimensions out of range",
+                        ),
+                    );
+                    return false;
+                }
+            },
             SurfaceEdit::Scale(_, size, linear, region) => {
                 let mut result = surface.scaled(size, linear, region, self.config.scale_profile);
                 if let Some(file) = cross_file {
@@ -7314,6 +7325,12 @@ impl GfxState {
             },
         );
         let layer = Arc::make_mut(&mut self.nodes.get_mut(target).expect("surface target").layer);
+        // The compositor's view of the transparency flag comes from the asset's alpha channel
+        // while the layer shows the file; a frozen version carries no such metadata, so the
+        // flag moves onto the layer before the texture changes.
+        if let TextureRef::Asset(key) = &layer.texture {
+            layer.alpha_aware |= self.resident_assets.has_alpha_channel(key);
+        }
         layer.texture = TextureRef::Snapshot(id);
         layer.fill = None;
         if previous.is_some() && layer.display_rect == previous {
@@ -7348,10 +7365,10 @@ impl GfxState {
         set_str: Option<Vec<u8>>,
         sx: Option<f64>,
         sy: Option<f64>,
-        x: Option<f64>,
-        y: Option<f64>,
-        x2: Option<f64>,
-        y2: Option<f64>,
+        mut x: Option<f64>,
+        mut y: Option<f64>,
+        mut x2: Option<f64>,
+        mut y2: Option<f64>,
         region_from_fixed: bool,
     ) {
         if !self.nodes.contains_key(source) {
@@ -7742,9 +7759,11 @@ impl GfxState {
             }
         }
 
+        // RESIZE reads the source image, into ID2 when one is named, and the region keywords
+        // keep their whole-area default before the kernel reads them as border deltas: omitted
+        // X/Y/X2/Y2 are `0, 0, w-1, h-1` of the source (`resize_id2_vectors.json`).
         let resize_base = if executable && image_action.is_resize() {
-            let id = target.as_ref().unwrap_or(&source);
-            self.nodes.get(id).and_then(|n| {
+            self.nodes.get(source).and_then(|n| {
                 let w = self.query_layer_size(&n.layer, true).ok()?;
                 let h = self.query_layer_size(&n.layer, false).ok()?;
                 (w > 0 && h > 0).then_some((w as u32, h as u32))
@@ -7754,26 +7773,38 @@ impl GfxState {
         };
         if executable && image_action.is_resize() {
             if let Some((base_w, base_h)) = resize_base {
-                let new_w = i64::from(base_w)
-                    + x.unwrap_or(0.0).round() as i64
-                    + x2.unwrap_or(0.0).round() as i64;
-                let new_h = i64::from(base_h)
-                    + y.unwrap_or(0.0).round() as i64
-                    + y2.unwrap_or(0.0).round() as i64;
-
+                x = x.or(Some(0.0));
+                y = y.or(Some(0.0));
+                x2 = x2.or(Some(f64::from(base_w - 1)));
+                y2 = y2.or(Some(f64::from(base_h - 1)));
+                let (dx, dy, dx2, dy2) = (
+                    x.map_or(0.0, |v| v.round()) as i64,
+                    y.map_or(0.0, |v| v.round()) as i64,
+                    x2.map_or(0.0, |v| v.round()) as i64,
+                    y2.map_or(0.0, |v| v.round()) as i64,
+                );
+                let new_w = i64::from(base_w) + dx + dx2;
+                let new_h = i64::from(base_h) + dy + dy2;
+                let dest = target.clone().unwrap_or_else(|| source.clone());
                 if new_w >= 1 && new_h >= 1 && new_w <= 0x2000 {
-                    if let Some(node) = self.nodes.get_mut(target.as_ref().unwrap_or(&source)) {
-                        let layer = Arc::make_mut(&mut node.layer);
-                        layer.kind = LayerKind::Image {
-                            size: Some(SizeU32 {
-                                width: new_w as u32,
-                                height: new_h as u32,
-                            }),
-                        };
-
-                        layer.display_rect = None;
-                        self.invalidate_order(target.as_ref().unwrap_or(&source));
+                    // A positive delta sets the transparency flag; an all-nonpositive crop
+                    // inherits it (`render_boundary_vectors` `resize_*`).
+                    let flag = (dx > 0 || dy > 0 || dx2 > 0 || dy2 > 0).then_some(true);
+                    if !self.nodes.contains_key(&dest)
+                        && !self.create_cgact_target(&dest, TextureRef::SolidBlack1x1, None)
+                    {
+                        return;
                     }
+                    if self.update_surface(
+                        &dest,
+                        flag,
+                        SurfaceEdit::Resize(source, dx, dy, dx2, dy2),
+                    ) {
+                        self.resize_layer_record(&dest, new_w, new_h);
+                        self.next_texture_seq();
+                        return;
+                    }
+                    self.resize_layer_record(&dest, new_w, new_h);
                 }
             }
         }
@@ -8175,6 +8206,22 @@ impl GfxState {
 
     /// The layer a CGACT names as its target and that does not exist yet: the engine creates
     /// it with `Z=1`, live `A=256` and `E=1` (`COPY`, `COPY2`, `SWAP`, `MERGE`, `SIZE` alike).
+    /// The dimensions a RESIZE leaves on its target, whether the pixels froze at the command
+    /// or the image log still has to produce them.
+    fn resize_layer_record(&mut self, dest: &LayerId, new_w: i64, new_h: i64) {
+        if let Some(node) = self.nodes.get_mut(dest) {
+            let layer = Arc::make_mut(&mut node.layer);
+            layer.kind = LayerKind::Image {
+                size: Some(SizeU32 {
+                    width: new_w as u32,
+                    height: new_h as u32,
+                }),
+            };
+            layer.display_rect = None;
+            self.invalidate_order(dest);
+        }
+    }
+
     fn create_cgact_target(
         &mut self,
         path: &LayerId,
@@ -9875,6 +9922,7 @@ enum SurfaceEdit<'a> {
     ScaleHundredths(&'a LayerId, SizeU32, [i64; 4]),
     Size4(&'a LayerId, SizeU32, Option<[i32; 4]>),
     Rotation(&'a LayerId, i64, bool),
+    Resize(&'a LayerId, i64, i64, i64, i64),
     Transform(crate::surface::PixelTransform),
     Repaint(crate::surface::Paint, Option<(i64, i64, i64, i64)>),
 }
@@ -11368,6 +11416,227 @@ mod snapshot_index_tests {
         ));
         assert_eq!(get(&diff, "identical_cases"), "20");
         assert_eq!(get(&diff, "compared_cases"), "20");
+        for (path, value) in &diff {
+            if path.ends_with(".identical") {
+                assert_eq!(value, "true", "{path}");
+            }
+        }
+    }
+
+    /// `resize_id2_vectors{_game}.flat.tsv` (`run_resize_id2.py`): `RESIZE` into a missing or
+    /// existing ID2, and the same-layer control. The kernel receives the region keywords as
+    /// border deltas with their whole-area default `(0, 0, w-1, h-1)` of the source when
+    /// omitted, `SX/SY` are ignored, the source image is the input, and the target ends at
+    /// `Z=1`, `A=256`, `E=1` with the transparency flag set.
+    #[test]
+    fn resize_into_id2_matches_the_engine() {
+        use crate::test_evidence::{children, get, ints, rows};
+        let named: [(&str, u8); 9] = [
+            ("ID", 0),
+            ("ID2", 1),
+            ("X", 8),
+            ("Y", 9),
+            ("X2", 10),
+            ("Y2", 11),
+            ("SX", 12),
+            ("SY", 13),
+            ("RESIZE", 37),
+        ];
+        let cg_named: [(&str, u8); 6] = [
+            ("ID", 0),
+            ("E", 1),
+            ("Z", 5),
+            ("SX", 6),
+            ("SY", 7),
+            ("FILE", 29),
+        ];
+        let command = |name: &str, argc: u8, named: &[(&str, u8)]| yu_format::yscm::Command {
+            name: name.into(),
+            argc,
+            args: (0..argc)
+                .map(|slot| yu_format::yscm::Arg {
+                    name: named
+                        .iter()
+                        .find(|(_, s)| *s == slot)
+                        .map_or_else(|| format!("@{slot}").into(), |(n, _)| (*n).into()),
+                    flag: u8::from(named.iter().any(|(n, _)| *n == "FILE") && slot == 29),
+                    kind: 0,
+                })
+                .collect(),
+        };
+        let table = ParamTable::new(
+            YscmTable::from_format(yu_format::yscm::CommandTable {
+                version: 474,
+                commands: vec![command("CG", 38, &cg_named), command("CGACT", 61, &named)],
+                messages: Vec::new(),
+                key_table: Box::new([0; yu_format::yscm::KEY_TABLE_BYTES]),
+            })
+            .unwrap(),
+        );
+        let parse_args = |text: &str| -> Vec<yu_rt::event::ArgValue> {
+            text.trim_matches(|c| c == '[' || c == ']')
+                .split("],[")
+                .filter(|item| !item.is_empty())
+                .map(|item| {
+                    let mut parts = item.splitn(2, ',');
+                    let slot: u8 = parts.next().unwrap().parse().unwrap();
+                    let raw = parts.next().unwrap();
+                    let value = if let Some(text) = raw.strip_prefix('"') {
+                        Value::Str(text.trim_matches('"').as_bytes().to_vec())
+                    } else {
+                        Value::Int(raw.parse().unwrap())
+                    };
+                    yu_rt::event::ArgValue::new(slot, value)
+                })
+                .collect()
+        };
+        let mut cases = 0;
+        for text in [
+            include_str!("../../../../reverse/evidence/resize_id2_vectors.flat.tsv"),
+            include_str!("../../../../reverse/evidence/resize_id2_vectors_game.flat.tsv"),
+        ] {
+            let evidence = rows(text);
+            for case in ["R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9"] {
+                let mut state =
+                    GfxState::new(table.clone(), GfxConfig::new(Viewport::new(1024, 768)));
+                let (w, h) = (
+                    get(&evidence, &format!("{case}.source.layer.w"))
+                        .parse::<u32>()
+                        .unwrap(),
+                    get(&evidence, &format!("{case}.source.layer.h"))
+                        .parse::<u32>()
+                        .unwrap(),
+                );
+                let src = LayerId::new(b":/W0/SRC".to_vec());
+                let new = LayerId::new(b":/W0/NEW".to_vec());
+                // A resident RGBA file behind the source layer, as the engine's loaded asset.
+                let assets = crate::ResidentAssets::default();
+                let key: std::rc::Rc<[u8]> = std::rc::Rc::from(b"tip_c01.png".as_slice());
+                // A coordinate-coded source: pixel (x, y) is `(x, y, 7, 200)`, so where the
+                // retained rectangle lands tells the deltas apart.
+                let pixels = std::rc::Rc::new(crate::surface::Texture {
+                    width: w,
+                    height: h,
+                    rgba: (0..w as usize * h as usize)
+                        .flat_map(|n| [(n % w as usize) as u8, (n / w as usize) as u8, 7, 200])
+                        .collect(),
+                });
+                assets.publish(key.clone(), &pixels);
+                assets.set_alpha_channel(key.clone(), true);
+                state.set_resident_assets(assets);
+                state.create_image(
+                    &src,
+                    TextureRef::Asset(key.to_vec()),
+                    Some(crate::layer::SizeU32 {
+                        width: w,
+                        height: h,
+                    }),
+                );
+                {
+                    let node = state.nodes.get_mut(&src).unwrap();
+                    let layer = Arc::make_mut(&mut node.layer);
+                    layer.z = 9;
+                }
+                for pre in children(&evidence, &format!("{case}.pre")) {
+                    let path = format!("{case}.pre.{pre}");
+                    let name = get(&evidence, &format!("{path}.command")).trim_matches('"');
+                    state.consume_events(&[VmEvent::DomainCall {
+                        frame: 0,
+                        domain: Domain::Graphics,
+                        name: name.into(),
+                        args: parse_args(get(&evidence, &format!("{path}.args"))),
+                        script: None,
+                        pc: None,
+                    }]);
+                }
+                assert_eq!(
+                    state.nodes.contains_key(&new),
+                    get(&evidence, &format!("{case}.existed_before")) == "true",
+                    "{case}: existed before"
+                );
+                state.consume_events(&[VmEvent::DomainCall {
+                    frame: 0,
+                    domain: Domain::Graphics,
+                    name: "CGACT".into(),
+                    args: parse_args(get(&evidence, &format!("{case}.args"))),
+                    script: None,
+                    pc: None,
+                }]);
+                assert!(
+                    state
+                        .diagnostics()
+                        .iter()
+                        .all(|d| matches!(d.severity, "Info" | "Verbose")),
+                    "{case}: {:?}",
+                    state.diagnostics()
+                );
+                assert_eq!(
+                    state.nodes.contains_key(&new),
+                    get(&evidence, &format!("{case}.created")) == "true",
+                    "{case}: created"
+                );
+                let target = if get(&evidence, &format!("{case}.target")).trim_matches('"') == "NEW"
+                {
+                    &new
+                } else {
+                    &src
+                };
+                let layer = &state.nodes[target].layer;
+                assert_eq!(
+                    layer.z,
+                    get(&evidence, &format!("{case}.layer.z"))
+                        .parse::<i64>()
+                        .unwrap(),
+                    "{case}: z"
+                );
+                assert_eq!(layer.alpha, 256, "{case}: alpha");
+                assert!(layer.visible, "{case}: visible");
+                assert_eq!(
+                    u8::from(layer.alpha_aware),
+                    get(&evidence, &format!("{case}.layer.flag7e"))
+                        .parse::<u8>()
+                        .unwrap(),
+                    "{case}: flag7e"
+                );
+                let size = state.layer_surface_size(target).expect("target size");
+                assert_eq!(
+                    (size.width, size.height),
+                    (
+                        get(&evidence, &format!("{case}.layer.w"))
+                            .parse::<u32>()
+                            .unwrap(),
+                        get(&evidence, &format!("{case}.layer.h"))
+                            .parse::<u32>()
+                            .unwrap()
+                    ),
+                    "{case}: size"
+                );
+                // The kernel's argument order is `(X, X2, Y, Y2)`: the retained source
+                // rectangle starts at `(-X, -Y)` and lands at `(X, Y)` in the new canvas.
+                let deltas: Vec<i64> = ints(get(&evidence, &format!("{case}.resize_kernel_calls")));
+                let (dx, dy) = (deltas[0], deltas[2]);
+                let surface = state.layer_surface(target).expect("frozen target");
+                let (sx, sy) = ((-dx).max(0), (-dy).max(0));
+                let (px, py) = (dx.max(0) + sx, dy.max(0) + sy);
+                assert_eq!(
+                    surface.pixel(px, py),
+                    Some([sx as u8, sy as u8, 7, 200]),
+                    "{case}: retained rectangle origin"
+                );
+                if dx > 0 || dy > 0 {
+                    assert_eq!(
+                        surface.pixel(dx.max(0) - 1, dy.max(0)),
+                        Some([128, 128, 128, 0]),
+                        "{case}: expanded border fill"
+                    );
+                }
+                cases += 1;
+            }
+        }
+        assert_eq!(cases, 18);
+        let diff = rows(include_str!(
+            "../../../../reverse/evidence/resize_id2_vectors_game_diff.flat.tsv"
+        ));
         for (path, value) in &diff {
             if path.ends_with(".identical") {
                 assert_eq!(value, "true", "{path}");

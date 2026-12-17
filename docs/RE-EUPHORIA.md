@@ -732,13 +732,16 @@ field (`node+0x28`), outside the image copy (`cgact_implicit_vectors.json`: a `Z
 the fresh target at `Z=1`). The engine sizes a missing ID2 at creation with the source's size for
 `RECTPAINT2` and the flips, operations that never read it, and `SWAP` carries the image dimensions
 with the image; the port does both (`cgact_implicit_layers_match_the_engine` asserts every created
-size). The one size it does not copy is `RESIZE` into a missing ID2: `CGACT[ID=SRC RESIZE=1 SX=4
-SY=4 ID2=NEW]` (575x768 source) creates it with `Z=1`, `A=256`, `E=1` and calls the `0x437019`
-kernel with `(X,X2,Y,Y2)=(0,w−1,0,h−1)=(0,574,0,767)` — omitted deltas default to the whole
-source rectangle and `SX/SY` are ignored by RESIZE (the command without them is identical, and an
-existing 1x1 or 20x30 ID2 is overwritten to the same 1149x1535 with the same pixels as the
-same-layer control). Explicit deltas pass unchanged (`X=10,X2=-3,Y=0,Y2=5` → `(10,-3,0,5)`,
-582x773; `reverse/evidence/resize_id2_vectors.json`). No corpus command resizes into ID2.
+size). `RESIZE` into a missing ID2: `CGACT[ID=SRC RESIZE=1 SX=4 SY=4 ID2=NEW]` (575x768 source)
+creates it with `Z=1`, `A=256`, `E=1` and calls the `0x437019` kernel with
+`(X,X2,Y,Y2)=(0,w−1,0,h−1)=(0,574,0,767)` — omitted deltas default to the whole source rectangle
+and `SX/SY` are ignored by RESIZE (the command without them is identical, and an existing 1x1 or
+20x30 ID2 is overwritten to the same 1149x1535 with the same pixels as the same-layer control).
+Explicit deltas pass unchanged (`X=10,X2=-3,Y=0,Y2=5` → `(10,-3,0,5)`, 582x773;
+`reverse/evidence/resize_id2_vectors.json`). The port freezes `RESIZE` at the command from the
+source's surface into the target (`FrozenSurface::resized`, §7.7b geometry) with the same defaults
+and records the resulting size, so a later `CGINFO[SX/SY]` answers it at once
+(`resize_into_id2_matches_the_engine`). No corpus command resizes into ID2.
 
 `CGINFO[SX]` / `[SY]` of a layer whose `FILE=` failed to load answer 1: the image keeps the
 engine's 1x1 default, so the port's injected 0x0 size for a missing asset must not reach the query
@@ -1130,7 +1133,10 @@ region (`X2 < X`) does not fault in the engine but stores the wrapped size `w = 
 ### 7.7b RESIZE and the `0x99` virtual-resize flag [S, C, M]
 
 - `RESIZE` (kw 37, `FUN_00437019`, handler call at `0x428ea4`/`0x428ed7`) treats X/X2/Y/Y2 as
-  **relative left/right/top/bottom border deltas**, not an absolute rectangle. It allocates a canvas of
+  **relative left/right/top/bottom border deltas**, not an absolute rectangle. Omitted keywords keep
+  the whole-area region default before the kernel reads them, i.e. `(0, w−1, 0, h−1)` of the source
+  (`resize_id2_vectors.json`, same-layer control included), so a bare `RESIZE=1` doubles the canvas
+  minus one pixel. It allocates a canvas of
   `(old_w+X+X2) × (old_h+Y+Y2)`: positive values expand that side, negative values crop it. It fills the
   canvas with transparent grey, copies the retained old rectangle, frees the old buffer, updates w/h and
   dirties the layer. The SDK manual's example X=10,Y=20,X2=−30,Y2=−40 means left +10, top +20, right
