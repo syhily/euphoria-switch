@@ -1080,6 +1080,11 @@ fn scenario_defs() -> Vec<Scenario> {
                     name: "shot-save",
                     file: "full-run-save.png",
                 },
+                Action::ClickPoints {
+                    name: "save-slot-1",
+                    points: &[(130, 190)],
+                    frames_each: 140,
+                },
                 Action::Call {
                     name: "menu-save-back",
                     label: b"ES.SAVE.BTN.BACK.ON",
@@ -1105,15 +1110,19 @@ fn scenario_defs() -> Vec<Scenario> {
                     label: b"ES.MENU.BTN.LOAD.ON",
                     frames: 120,
                 },
-                Action::Call {
-                    name: "menu-load-back",
-                    label: b"ES.LOAD.BTN.BACK.ON",
-                    frames: 90,
+                Action::ClickPoints {
+                    name: "load-slot-1",
+                    points: &[(130, 190)],
+                    frames_each: 55,
                 },
-                Action::Call {
-                    name: "menu-load-close",
-                    label: b"ES.MENU.BTN.BACK.ON",
-                    frames: 90,
+                Action::ClickPoints {
+                    name: "load-confirm",
+                    points: &[(410, 382)],
+                    frames_each: 260,
+                },
+                Action::Wait {
+                    name: "after-load",
+                    frames: 60,
                 },
                 Action::Audit {
                     name: "full-run",
