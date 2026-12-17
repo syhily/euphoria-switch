@@ -658,7 +658,7 @@ mod remaining_command_tests {
     use crate::test_evidence::{get, int, rows};
     use yu_format::yscm::{Arg, Command, CommandTable};
 
-    const COMMANDS: [&str; 20] = [
+    const COMMANDS: [&str; 21] = [
         "S_INT",
         "S_FLT",
         "S_STR",
@@ -676,6 +676,7 @@ mod remaining_command_tests {
         "TRAY",
         "FILEACT",
         "ERROR",
+        "FLASH",
         "FLASHINFO",
         "FLASHEND",
         "YMVEND",
@@ -754,8 +755,8 @@ mod remaining_command_tests {
             }
             assert_eq!(twin, value, "{path}");
         }
-        assert_eq!(get(&diff, "identical_cases"), "19");
-        assert_eq!(get(&diff, "compared_cases"), "20");
+        assert_eq!(get(&diff, "identical_cases"), "20");
+        assert_eq!(get(&diff, "compared_cases"), "21");
         assert_eq!(get(&diff, "differing_leaves"), "3");
         assert_eq!(
             get(&diff, "PRODUCT.skipped"),
@@ -805,6 +806,14 @@ mod remaining_command_tests {
             get(&diff, "twins.product"),
             get(&check, "game_extra_commands.99.game")
         );
+
+        assert_eq!(get(&sdk, "FLASH.FILE+PLAY.ret"), "4294967295");
+        assert_eq!(
+            get(&sdk, "FLASH.FILE+PLAY.errors"),
+            "[[\"0x45cb10\",104060]]"
+        );
+        assert_eq!(get(&sdk, "FLASH.FILE+PLAY.global_write_count"), "2");
+        assert_eq!(get(&diff, "FLASH.identical"), "true");
 
         // the runtime facts the port models
         for name in ["S_INT", "S_FLT", "S_STR"] {

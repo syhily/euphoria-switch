@@ -7,6 +7,7 @@ MOVIEEND.identical	true
 SOUNDEND.identical	true
 YMVEND.identical	true
 FLASHEND.identical	true
+FLASH.identical	true
 SOUNDINFO.identical	true
 MOVIE.identical	true
 YMV.identical	true
@@ -20,8 +21,8 @@ ERROR.identical	true
 FLASHINFO.identical	true
 PRODUCT.skipped	"2014-only command (the game table's appended command 99)"
 SYSTEMINFO.skipped	"2014-only command (the game table's appended command 77)"
-identical_cases	19
-compared_cases	20
+identical_cases	20
+compared_cases	21
 differing_leaves	3
 leaves.0.path	"FILEACT.FILE+DELETE.external.site_offset"
 leaves.0.sdk	1275

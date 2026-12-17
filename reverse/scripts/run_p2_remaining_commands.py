@@ -37,6 +37,9 @@ if GAME:
         game_map.union_displacement(0x7E0738, lambda c: True),
         game_map.call_target(0x454C84, 0x4499C4),
     )
+    WIN0 = game_map.union_displacement(0x7E06EC, lambda c: 0x7E4000 <= c < 0x7E5000)
+    for _sdk, _game in ((0x7E057C, 0x7E452C), (0x7E0580, 0x7E4530)):
+        TO_SDK.setdefault(_game, _sdk)
 else:
     GLOBALS = (0x7E0000, 0x7E1000)
     TO_SDK = {}
@@ -60,6 +63,7 @@ else:
         0x7E0738,
         0x454C84,
     )
+    WIN0 = 0x7E06EC
 BOOKKEEPING = {PC, PC + 4}
 SUFFIX = "_game" if GAME else ""
 
@@ -73,6 +77,7 @@ CASES = [
     ("SOUNDEND", 73, [["ID"]]),
     ("YMVEND", 93, [[]]),
     ("FLASHEND", 18, [[]]),
+    ("FLASH", 17, [["FILE", "PLAY"]]),
     (
         "SOUNDINFO",
         74,
@@ -353,6 +358,11 @@ def main():
             args, types, var_slots = build_args(
                 h, name, KW_LAYOUT[name], kws, STR_OVERRIDES.get(name, ())
             )
+            if name == "FLASH":
+                win = h.alloc(0x400, fill=0)
+                h.e.p32(WIN0, win)
+                h.e.p32(win + 0xC, 1024)
+                h.e.p32(win + 0x10, 768)
             before = h.globals_snapshot()
             try:
                 r = h.run_handler(HANDLERS[name], cmd, args, kw_types=types)

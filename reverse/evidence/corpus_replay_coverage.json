@@ -949,8 +949,8 @@
  ],
  "uncovered_classes": {
   "suite-atoms": 70,
-  "suite": 90,
-  "documented": 2
+  "suite": 91,
+  "documented": 1
  },
  "uncovered_classified": [
   {
@@ -1836,8 +1836,11 @@
    "command": "FLASH",
    "kw_set": "FILE+PLAY",
    "corpus_count": 1,
-   "class": "documented",
-   "reason": "not executed: FLASH FILE+PLAY enters the desktop ActiveX/Flash player COM path; no Flash runtime exists on the Switch target and no scenario reaches the branch"
+   "class": "suite",
+   "suites": [
+    "run_p2_remaining_commands:game",
+    "run_p2_remaining_commands:sdk"
+   ]
   },
   {
    "command": "FLASHEND",

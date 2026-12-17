@@ -1,2 +1,1 @@
-FLASH FILE+PLAY	"not executed: FLASH FILE+PLAY enters the desktop ActiveX/Flash player COM path; no Flash runtime exists on the Switch target and no scenario reaches the branch"
 TASK ID+SCRIPTPOS	"not executed: TASK[ID SCRIPTPOS] needs a decodable SCRIPTPOS payload naming a script in the yst_list manifest and a live target task; TASK and TASKINFO now run with a real manager task list and script table (run_flow_sequences.py, run_p2_system_media.py), but the scriptpos encoder/decoder table is not installed in the handler harness"

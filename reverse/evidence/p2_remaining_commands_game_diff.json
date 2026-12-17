@@ -26,6 +26,9 @@
  "FLASHEND": {
   "identical": true
  },
+ "FLASH": {
+  "identical": true
+ },
  "SOUNDINFO": {
   "identical": true
  },
@@ -65,8 +68,8 @@
  "SYSTEMINFO": {
   "skipped": "2014-only command (the game table's appended command 77)"
  },
- "identical_cases": 19,
- "compared_cases": 20,
+ "identical_cases": 20,
+ "compared_cases": 21,
  "differing_leaves": 3,
  "leaves": [
   {

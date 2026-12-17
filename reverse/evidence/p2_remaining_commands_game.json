@@ -155,6 +155,43 @@
       }
     }
   },
+  "FLASH": {
+    "FILE+PLAY": {
+      "ret": 4294967295,
+      "errors": [
+        [
+          "0x45cb10",
+          104060
+        ]
+      ],
+      "command_counter": 2,
+      "global_writes": [
+        {
+          "addr": "0x7e057c",
+          "old": [
+            0
+          ],
+          "new": [
+            1024
+          ]
+        },
+        {
+          "addr": "0x7e0580",
+          "old": [
+            0
+          ],
+          "new": [
+            768
+          ]
+        }
+      ],
+      "global_write_count": 2,
+      "vars": {
+        "PLAY": -999
+      },
+      "external": null
+    }
+  },
   "SOUNDINFO": {
     "ID+PLAY+LET": {
       "ret": 0,

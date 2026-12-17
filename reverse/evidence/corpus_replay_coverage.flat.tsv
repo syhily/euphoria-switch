@@ -539,8 +539,8 @@ uncovered.161.command	"YMVINFO"
 uncovered.161.kw_set	"LET+SY"
 uncovered.161.corpus_count	1
 uncovered_classes.suite-atoms	70
-uncovered_classes.suite	90
-uncovered_classes.documented	2
+uncovered_classes.suite	91
+uncovered_classes.documented	1
 uncovered_classified.0.command	"GOSUB"
 uncovered_classified.0.kw_set	"#+PFLT2+PINT3+PINT5+PINT6+PINT7+PINT8+PINT9+PSTR+PSTR4"
 uncovered_classified.0.corpus_count	1200
@@ -1024,8 +1024,8 @@ uncovered_classified.104.suites	["run_p2_system_media:game","run_p2_system_media
 uncovered_classified.105.command	"FLASH"
 uncovered_classified.105.kw_set	"FILE+PLAY"
 uncovered_classified.105.corpus_count	1
-uncovered_classified.105.class	"documented"
-uncovered_classified.105.reason	"not executed: FLASH FILE+PLAY enters the desktop ActiveX/Flash player COM path; no Flash runtime exists on the Switch target and no scenario reaches the branch"
+uncovered_classified.105.class	"suite"
+uncovered_classified.105.suites	["run_p2_remaining_commands:game","run_p2_remaining_commands:sdk"]
 uncovered_classified.106.command	"FLASHEND"
 uncovered_classified.106.kw_set	"(none)"
 uncovered_classified.106.corpus_count	1

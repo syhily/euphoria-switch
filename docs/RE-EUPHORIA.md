@@ -2823,10 +2823,11 @@ count, unmapped events, name mismatches and every uncovered pair with its corpus
 `--harness-coverage` it also merges the handler keyword coverage that `uc_coverage.py` records at
 every `Engine.cdecl` handler entry (the keyword ids come from the engine context's argument records,
 the handler names from `commands/TABLE-B-NAMED.txt` and the SDK/game pairing): the replay executes
-212/374 corpus pairs and the 162 remaining ones classify as 90 exact suite-executed (both builds),
-70 with every keyword atom suite-executed and 2 documented with reasons in
-`reverse/evidence/corpus_unreachable.json` (the desktop Flash/ActiveX branch and the
-`TASK ID+SCRIPTPOS` node/manifest branch no harness holds). `SYSTEM SX+SY` and
+212/374 corpus pairs and the 162 remaining ones classify as 91 exact suite-executed (both builds),
+70 with every keyword atom suite-executed and 1 documented with a reason in
+`reverse/evidence/corpus_unreachable.json` (the `TASK ID+SCRIPTPOS` node/manifest branch no
+harness holds). `FLASH FILE+PLAY` executes the real handler's deterministic `fopen`-failure
+path on both builds (no Flash runtime is modeled; the COM branch remains a host boundary). `SYSTEM SX+SY` and
 `FILEINFO FILE+LET+RELATION` are executed by `run_p2_system_media.py` through the real handlers:
 the former writes the screen/window dimensions (nonpositive values ignored), the latter records
 a stubbed `FindExecutableA` association (the Switch host has no Windows shell associations and
@@ -2990,10 +2991,10 @@ each convention. The lookup body has no shape pair, so its twin comes from the h
 call targets paired in first-call order (`game_map.handler_callees`; three of the four pairs are
 witnessed independently) — recorded as `derived.vfs_lookup` in `sdk_game_address_check.json`.
 
-**The 22 commands no other suite executes — `p2_remaining_commands.json`**
+**The 23 commands no other suite executes — `p2_remaining_commands.json`**
 
 `run_p2_remaining_commands.py` runs S_INT / S_FLT / S_STR, END, SAVEEND, MOVIEEND, SOUNDEND, YMVEND,
-FLASHEND, SOUNDINFO, MOVIE, YMV, MENU, MENUINFO, LABELINFO, CLIPACT, TRAY, FILEACT, ERROR,
+FLASHEND, FLASH, SOUNDINFO, MOVIE, YMV, MENU, MENUINFO, LABELINFO, CLIPACT, TRAY, FILEACT, ERROR,
 FLASHINFO and the 2014-only SYSTEMINFO through the command table (`CmdHarness`), recording the
 return value, errors, command counter, global writes and external calls; the handler addresses and
 command ids come from `commands/TABLE-B-NAMED.txt` by name (the YSC-GAME list numbers SYSTEMINFO
@@ -3011,6 +3012,10 @@ and the compile-time directives too, so from TASK on the SDK slot is one below t
   keyword-table indices of every command in this suite come from `commands/TABLE-B-NAMED.txt` by
   name: the YSC-GAME list numbers `SYSTEMINFO` and the compile-time directives too, so from `TASK`
   on the SDK handler-table slot is one below the list number.
+- `FLASH[FILE+PLAY]` with a window-0 object reaches the deterministic `fopen` failure path
+  (`0x45fbf2`): the handler reports error `0x1967c`, writes the requested rectangle into
+  `0x7e057c/0x7e0580` and returns −1; the Windows ActiveX/Flash COM path is a host boundary (no
+  Flash runtime is modeled on the Switch target).
 - `LABELINFO[#=name LET=$v EXIST=1]` writes 1 (found) or 0 into `$v`; without `EXIST` nothing is
   written. `MENUINFO`, `SOUNDINFO` and `FLASHINFO` write 0 into LET with nothing loaded; `MENU` with
   an unknown keyword (`E`, `A`, `CHECK`) reports error `0x45cb10` code 100260 and returns −1.
