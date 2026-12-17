@@ -101,6 +101,7 @@ Unless marked **SDK only**, **both builds**, or **tool**, each `run_*.py` suite 
 | `map_calls.py` | Pairs relative call/jmp targets of matched functions by instruction index | — |
 | `check_game_addresses.py` | Verifies game-harness addresses come from the generated maps | `sdk_game_address_check.json` |
 | `audit_corpus_coverage.py` | Corpus-driven `(command, keyword_set)` audit; `--coverage-files` / `--traces` report executed coverage from `EUPHORIA_COMMAND_COVERAGE` first-hit files or trace streams | `corpus_coverage_audit.json`; committed replay report `corpus_replay_coverage.json` (Rust consumer `corpus_replay_coverage.rs`), regenerated at `--coverage-out` |
+| `check_reference_frames.py` | Validates the optional external Windows/Wine reference-frame manifest (`reverse/evidence/reference_frames/manifest.json`): required format/provenance fields, font/game/data hashes, approvals, and per-file SHA-256; exits 0 with a boundary notice when no external anchors are recorded | — (optional supplementary evidence) |
 | `flatten_evidence.py` | Flattens JSON evidence to `<name>.flat.tsv` (`path<TAB>value`) for `include_str!` readers | `evidence/*.flat.tsv` |
 | `check_evidence_links.py` | Fails when evidence lacks a Rust consumer or a 0474/unicorn test has hand-copied expectations | — |
 | `check_doc_refs.py` | Fails when `docs/RE-EUPHORIA.md` cites a missing file, Rust/Python symbol, address, or Win32 name | — |
