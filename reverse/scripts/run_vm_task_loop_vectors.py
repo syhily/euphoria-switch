@@ -2,12 +2,13 @@
 """Phase-IV task-loop vectors on the real VM scheduler (`0x404208`).
 
 `reverse/scripts/uc_task_loop.py` runs pre-bound synthetic and real YSTB `.ybn` script tables
-through the real scheduler loop, LET/WAIT/CG/CGINFO handlers, real variable store, and the real
-timer/cursor poll stubs. This suite records deterministic multi-frame sequences for LET, WAIT
-FRAME/TIME, task ordering and wait gating, CGINFO query returns, query-dependent IF branches, and
-real scenario scripts `yst00076`/`yst00082`. `--game` runs the same scenarios on the game build
-through `game_map`; output `vm_task_loop_vectors{_game}.json`, `_game_diff.json`, and flat TSV
-through `flatten_evidence.py`.
+through the real scheduler loop, LET/WAIT/CG/CGINFO handlers, real variable store declared from
+the `ysv.ybn` variable image, and the real timer/cursor poll stubs. This suite records
+deterministic multi-frame sequences for LET, WAIT FRAME/TIME, task ordering and wait gating,
+CGINFO query returns, query-dependent IF branches, and real scenario scripts
+`yst00076`/`yst00082`. `--game` runs the same scenarios on the game build through `game_map`;
+output `vm_task_loop_vectors{_game}.json`, `_game_diff.json`, and flat TSV through
+`flatten_evidence.py`.
 """
 
 import json
@@ -446,51 +447,69 @@ def run_query_branch_sequence():
     }
 
 
-def _real_script_case(script_id, declarations):
+def _real_script_case(script_id, slots):
     t = TaskLoop()
-    for slot, vtype in declarations:
-        t.declare(slot, vtype, init=[b""] if vtype == 3 else [0])
+    for slot in slots:
+        t.declare_ysv(slot, script_id)
     script = t.load_ystb(script_id)
     t.create_task("A", script, z=1)
     t.make_manager(t.tasks)
     snap = t.step_frame(record_commands=True)
     assert snap["errors"] == [], snap["errors"]
-    return {"frames": [snap], "script": script}
+    cells = {}
+    for slot in slots:
+        values = t.read_var(slot)["values"]
+        cells[str(slot)] = {
+            str(i): (
+                v.decode("latin-1") if isinstance(v, bytes) else v
+            )
+            for i, v in enumerate(values)
+            if v
+        }
+    return {"frames": [snap], "script": script, "cells": cells}
 
 
 def run_real_script_yst00076():
-    out = _real_script_case(76, [(0x471, 1), (0x472, 3)])
+    out = _real_script_case(76, [0x471, 0x472])
     frame = out["frames"][0]
-    assert frame["tasks"]["A"]["vars"]["1137"] == 1
-    assert (
-        frame["tasks"]["A"]["vars"]["1138"]
-        == "cgsys/extra/cgmode/num_"
-    )
+    assert frame["tasks"]["A"]["pc"] == 73
     assert len(frame["commands"]) == 73
+    assert frame["tasks"]["A"]["vars"]["1137"].startswith(
+        "array:1:128x128:16384:"
+    )
+    assert frame["tasks"]["A"]["vars"]["1138"].startswith(
+        "array:3:128x128:16384:"
+    )
+    assert out["cells"]["1137"]["3843"] == 6
+    assert out["cells"]["1138"]["3841"] == "cg/thumb_cg/"
+    assert len(out["cells"]["1137"]) == 58
+    assert len(out["cells"]["1138"]) == 12
+    assert len({c["vars"]["1137"] for c in frame["commands"]}) > 1
     return {
         "frames": out["frames"],
         "script_id": 76,
         "command_count": out["script"]["length"],
         "ysc_version": out["script"]["version"],
+        "nonzero_cells": out["cells"],
     }
 
 
 def run_real_script_yst00082():
-    out = _real_script_case(82, [(0x471, 1), (0x472, 3)])
+    out = _real_script_case(82, [0x471, 0x472])
     frame = out["frames"][0]
-    assert frame["tasks"]["A"]["vars"]["1137"] == 0
-    assert (
-        frame["tasks"]["A"]["vars"]["1138"]
-        == "http://entacom.org/clockup/dl_enquete.htm"
-    )
-    assert [
-        c["vars"]["1138"] for c in frame["commands"][:2]
-    ] == ["op", "http://entacom.org/clockup/dl_enquete.htm"]
+    assert frame["tasks"]["A"]["pc"] == 3
+    assert out["cells"]["1137"] == {}
+    assert out["cells"]["1138"] == {
+        "2433": "op",
+        "2434": "http://entacom.org/clockup/dl_enquete.htm",
+    }
+    assert len({c["vars"]["1138"] for c in frame["commands"]}) == 2
     return {
         "frames": out["frames"],
         "script_id": 82,
         "command_count": out["script"]["length"],
         "ysc_version": out["script"]["version"],
+        "nonzero_cells": out["cells"],
     }
 
 

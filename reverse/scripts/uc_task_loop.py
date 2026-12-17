@@ -3,8 +3,8 @@
 
 `TaskLoop` extends the replay `Oracle` with the engine's real scheduler loop (`0x404208`, game
 twin through `game_map`), pre-bound synthetic or real `.ybn` script tables per task context
-(via `load_ystb` and `uc_ystb.py`), the real LET operator tables, and controllable
-`timeGetTime`/cursor-poll stubs. It runs ordinary handlers through the real context fields
+(via `load_ystb` and `uc_ystb.py`, with real variable descriptors from `uc_ysv.py`), the real
+LET operator tables, and controllable `timeGetTime`/cursor-poll stubs. It runs ordinary handlers through the real context fields
 (`+0x8010` pc, `+0x8014` handler variant group, `+0x8018` argc, `+0x801c` args, `+0x8020`
 expression base, `+0x8024` line table), so LET, WAIT, queries, flow, and task scheduling
 exercise the same VM state as the engine rather than a direct per-command wrapper.
@@ -21,6 +21,7 @@ from uc_cmd import GAME, CmdHarness
 from uc_oracle import HANDLERS, INFO_READ, Oracle, TIME_IAT
 import run_p3_decoder_table as dec
 import uc_ystb
+import uc_ysv
 
 if GAME:
     import game_map
@@ -189,11 +190,46 @@ class TaskLoop(Oracle):
         self.u.mem_write(_G[0x7E05E8], b"\x00")
         self.u.mem_write(_G[0x7E0274], b"\x00")
 
+    def _var_array_digest(self, desc, vtype, total):
+        import hashlib
+
+        h = hashlib.sha256()
+        h.update(f"{vtype}:{total}:".encode())
+        if vtype in (1, 2):
+            buf = self.r32(desc + 0x30 if vtype == 1 else desc + 0x34)
+            raw = bytes(self.u.mem_read(buf, total * 8))
+            h.update(raw)
+        elif vtype == 3:
+            ptrs = self.r32(desc + 0x38)
+            raw_ptrs = bytes(self.u.mem_read(ptrs, total * 4))
+            for i in range(total):
+                p = struct.unpack_from("<I", raw_ptrs, i * 4)[0]
+                if p == 0:
+                    cell = b""
+                elif self.u.mem_read(p, 1)[0] == 0:
+                    cell = b""
+                else:
+                    cell = self.cstr(p)
+                    if isinstance(cell, str):
+                        cell = cell.encode("latin-1")
+                h.update(struct.pack("<I", len(cell)))
+                h.update(cell)
+        return h.hexdigest()
+
     def _snap_var(self, slot):
-        value = self.read_var(slot)["values"][0]
-        if isinstance(value, bytes):
-            return value.decode("latin-1")
-        return value
+        desc = self.r32(self.VARS + slot * 4)
+        vtype = self.u.mem_read(desc, 1)[0]
+        ndims = self.u.mem_read(desc + 1, 1)[0]
+        dims = [self.r32(desc + 4 + i * 4) for i in range(ndims)]
+        total = self.i64(desc + 0x28)
+        if total == 1:
+            value = self.read_var(slot)["values"][0]
+            if isinstance(value, bytes):
+                return value.decode("latin-1")
+            return value
+        digest = self._var_array_digest(desc, vtype, total)
+        shape = "x".join(str(d) for d in dims)
+        return f"array:{vtype}:{shape}:{total}:{digest}"
 
     def _hook_code(self, u, a, size, ud):
         if a == SENTINEL_STUB:
@@ -310,6 +346,42 @@ class TaskLoop(Oracle):
         sdk_names = [arg for arg, _, _ in COMMANDS.get(name, [])]
         by_name = {arg: i for i, arg in enumerate(sdk_names) if arg}
         return [by_name.get(arg, i) for i, arg in enumerate(game_names)]
+
+    def _ysv_decls(self):
+        if not hasattr(self, "_ysv_cache"):
+            self._ysv_cache = uc_ysv.read_ysv(
+                WORK_ROOT / "gamefull" / "ysbin" / "ysv.ybn"
+            )
+        return self._ysv_cache
+
+    def declare_ysv(self, slot, script_id=None):
+        image = self._ysv_decls()
+        candidates = [
+            decl
+            for decl in image["decls"]
+            if decl["slot"] == slot
+            and (
+                script_id is None
+                or decl["kind"] in (1, 3)
+                or decl["file_id"] == script_id
+            )
+        ]
+        if not candidates:
+            raise KeyError(f"slot {slot} is not declared by ysv.ybn")
+        decl = next(
+            (d for d in candidates if d["kind"] in (1, 3)),
+            candidates[0],
+        )
+        vtype = decl["ty"] if decl["ty"] in (1, 2, 3) else 1
+        init = decl["init"]
+        if init is None:
+            init = 0 if vtype == 1 else (0.0 if vtype == 2 else b"")
+        desc = self.decl_var(
+            slot, vtype, dims=tuple(decl["dims"]), init=[init]
+        )
+        if slot not in self.var_slots:
+            self.var_slots.append(slot)
+        return desc
 
     def load_ystb(self, script_id, path=None):
         source = path or (

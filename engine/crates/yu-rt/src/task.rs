@@ -1505,12 +1505,20 @@ mod tests {
             73
         );
         assert_eq!(
-            int(get(&sdk, "real_script_yst00076.frames.0.tasks.A.vars.1137")),
-            1
+            get(&sdk, "real_script_yst00076.frames.0.tasks.A.vars.1137"),
+            "\"array:1:128x128:16384:5bcdc45168d3bd9b46519521183dac585f55d9dbb951f5c239e18d7638840b43\""
         );
         assert_eq!(
             get(&sdk, "real_script_yst00076.frames.0.tasks.A.vars.1138"),
-            "\"cgsys/extra/cgmode/num_\""
+            "\"array:3:128x128:16384:06632ccaf4c841753279c8c8ebc810df299fea775781c796f62f0aa6b03f14ab\""
+        );
+        assert_eq!(
+            int(get(&sdk, "real_script_yst00076.nonzero_cells.1137.3843")),
+            6
+        );
+        assert_eq!(
+            get(&sdk, "real_script_yst00076.nonzero_cells.1138.3841"),
+            "\"cg/thumb_cg/\""
         );
         assert_eq!(
             int(get(&sdk, "real_script_yst00076.frames.0.commands.72.pc")),
@@ -1521,12 +1529,20 @@ mod tests {
             3
         );
         assert_eq!(
-            get(&sdk, "real_script_yst00082.frames.0.tasks.A.vars.1138"),
-            "\"http://entacom.org/clockup/dl_enquete.htm\""
+            get(&sdk, "real_script_yst00082.frames.0.tasks.A.vars.1137"),
+            "\"array:1:128x128:16384:0605a32fc236c651f89d1189f5368604ed70ad70b396415305880ac4ec19780c\""
         );
         assert_eq!(
-            get(&sdk, "real_script_yst00082.frames.0.commands.0.vars.1138"),
+            get(&sdk, "real_script_yst00082.frames.0.tasks.A.vars.1138"),
+            "\"array:3:128x128:16384:067738567ddf56175c101557c585baee1ed2ca2bc8e710543f3fdce03687e5c7\""
+        );
+        assert_eq!(
+            get(&sdk, "real_script_yst00082.nonzero_cells.1138.2433"),
             "\"op\""
+        );
+        assert_eq!(
+            get(&sdk, "real_script_yst00082.nonzero_cells.1138.2434"),
+            "\"http://entacom.org/clockup/dl_enquete.htm\""
         );
         let order = strings(get(&sdk, "scheduler_order.order"));
         let mut s = Scheduler::new();
