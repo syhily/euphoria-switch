@@ -1370,6 +1370,81 @@ mod mask_transition_tests {
     /// destination (20,40,60)): the LUT samples through `mask_transition_alpha`'s raw term, and
     /// the composed pixels through the per-channel rule the renderer uses.
     #[test]
+    fn mask_transition_normal_matches_odd_softness_kernel_probes() {
+        let mask_bgra: [[u8; 4]; 4] = [
+            [0, 0, 255, 255],
+            [64, 0, 191, 255],
+            [128, 0, 127, 255],
+            [255, 0, 0, 255],
+        ];
+        let cases: [(i16, i16, i16, bool, [[u8; 4]; 4]); 3] = [
+            (
+                128,
+                65,
+                256,
+                false,
+                [
+                    [20, 40, 180, 255],
+                    [20, 40, 180, 255],
+                    [20, 40, 60, 255],
+                    [220, 40, 60, 255],
+                ],
+            ),
+            (
+                128,
+                65,
+                128,
+                false,
+                [
+                    [20, 40, 60, 255],
+                    [20, 40, 60, 255],
+                    [45, 60, 75, 255],
+                    [120, 120, 120, 255],
+                ],
+            ),
+            (
+                128,
+                65,
+                256,
+                true,
+                [
+                    [20, 40, 60, 255],
+                    [20, 40, 60, 255],
+                    [70, 80, 90, 255],
+                    [219, 199, 179, 255],
+                ],
+            ),
+        ];
+        for (t, ta, la, pixel_alpha, expected_bgra) in cases {
+            for (i, m) in mask_bgra.iter().enumerate() {
+                let out = mask_transition_normal(
+                    [60, 40, 20, 255],
+                    [180, 200, 220, 255],
+                    [m[2], m[1], m[0], 255],
+                    t,
+                    ta,
+                    la,
+                    pixel_alpha,
+                )
+                .unwrap();
+                assert_eq!(
+                    [out[2], out[1], out[0], out[3]],
+                    expected_bgra[i],
+                    "t={t} ta={ta} la={la} pixel_alpha={pixel_alpha} pixel={i}"
+                );
+            }
+        }
+        assert_eq!(
+            mask_transition_normal([1, 2, 3, 4], [5, 6, 7, 8], [9; 4], 0, 64, 256, false),
+            Some([1, 2, 3, 4])
+        );
+        assert_eq!(
+            mask_transition_normal([1, 2, 3, 4], [5, 6, 7, 8], [9; 4], 256, 64, 256, false),
+            None
+        );
+    }
+
+    #[test]
     fn transition_mask_lut_and_pixels_match_0474() {
         use crate::test_evidence::{get, int, nested_u8, rows};
         let evidence = rows(include_str!(
