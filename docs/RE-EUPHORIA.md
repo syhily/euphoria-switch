@@ -644,8 +644,8 @@ target live E=0 while that pending E=0 remains flagged, so the later flush makes
 | CGEND release path `0x4374f8` | refcount 2→1 and buffer retained |
 
 Together with the image-LOAD vector: FILE and LOAD rebinds do **not** inherit saved header E/A,
-whereas an ordinary FILE update preserves pending fields until a frame/group flush. Hex identified the
-true CG keyword indices above and the A-operation type byte; the evidence does not claim a fully
+whereas an ordinary FILE update preserves pending fields until a frame/group flush. The evidence
+also covers the CG keyword indices above and the A-operation type byte, without claiming a fully
 validated complete CGEND ID-decode vector.
 
 ### 7.1c E/A sequence vectors [S, U]
@@ -2260,7 +2260,7 @@ arguments. The key tables are inlined below and in §10–§11.
 
 ### 11.1 Why the settings screen produces so many "empty renders" [C, S]
 
-The old settings-screen cost profile (≈10,000 placeholder layers at close, COPY2 logs from zero-size
+The settings-screen cost profile (≈10,000 placeholder layers at close, COPY2 logs from zero-size
 sources, ~23k commands per idle frame) is explained by the ERIS button scripts and the 0.474
 semantics:
 
