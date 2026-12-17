@@ -1,23 +1,38 @@
-# YU-RIS 0.474 Engine Internals — Reverse-Engineering Reference for the Switch Port
+# YU-RIS 0.474 Engine Internals — Final Reverse-Engineering Reference for the Switch Port
 
-Static reverse engineering of the two YU-RIS 0.474 builds that matter for _euphoria HD Remaster_,
-written for the 2.0 CG pipeline and the AOT compiler. Every statement carries an evidence grade:
+This document is the consolidated semantic reference for the two YU-RIS 0.474 builds relevant to
+_euphoria HD Remaster_: the 2012 SDK build (`システム/yu-ris.exe`) and the 2014 game build
+(`game/euphoriaHD.exe`). It records the engine behaviour required by the Switch 2.0 port: VM
+dispatch, script and data formats, graphics and text commands, CPU software composition, save/load
+semantics, and the explicit boundaries between original-engine behaviour and port-owned contracts.
+
+Every substantive statement carries an evidence grade:
 
 | Grade | Meaning |
 |---|---|
 | **[S]** Static proof | visible in the disassembly / decompilation of the binary (address given) |
-| **[U]** Unicorn | the real engine code was executed under Unicorn and the state before/after was recorded |
+| **[U]** Unicorn | the real engine code was executed under Unicorn and state was recorded |
 | **[C]** Corpus | observed in the compiled Euphoria scripts (script + pc given) |
 | **[M]** Manual | taken from the SDK HTML manual (Japanese), included where it clarifies intent |
-| **[?]** Uncovered | not determined in this pass; listed in §15 |
+| **[?]** Uncovered | not determined; listed in §15 |
 
-Port decision: this document is the semantic baseline for the Switch 2.0.0 port. Windows runtime,
-micro-script, screenshot, and GDI differential verification are excluded from the pure-Unicorn
-validation plan. Approved external Windows/Wine reference frames and manually approved screenshot
-anchors are separate supplementary evidence governed by the provenance, storage, approval, and
-tolerance rules of `RE-GOAL.md` Phase Ⅳ extension; they do not replace Unicorn vectors, static
-evidence, or fixed game replays. Remaining `[?]` items only block release when the Euphoria corpus
-uses them.
+**Validation boundary.** Pure-Unicorn replay and test harnesses execute the real engine code on
+macOS and do not run a Windows runtime or perform GDI differential comparison. External Windows/Wine
+GDI reference frames and decoded movie/video pixel oracles are explicitly out of scope for the
+RE-GOAL acceptance criteria and tracked in the `RE-GOAL.md` Backlog: this host has no Windows
+environment, and the Switch target environment cannot guarantee identical GDI glyph rasterization or
+video decoding output. GDI API stubs validate calls, metrics, layout, caches, and structure only;
+GDI glyph pixels remain recorded as unverified. The CPU software compositor is deterministic and is
+verified pixel-for-pixel through Unicorn; documented GPU/fixed-function contracts are separate from
+soft-renderer exactness.
+
+**Conventions.** Addresses are given as **SDK / game build** (game in brackets or as the second
+column); where the builds differ, the 2014 game build is authoritative for Euphoria. Historical
+work logs and acceptance tracking live in `RE-GOAL.md` and git history; this file records the final
+technical model and current facts only. Section headings follow the logical reading order:
+binaries and address map (§0–§1), data and script formats (§2–§4), VM and control flow (§5–§6),
+commands and rendering (§7–§8), save/load and corpus findings (§9–§11), port decisions, method, and
+the systematic audit/boundaries (§12–§15).
 
 ## 0. Binaries, versions, hashes
 
@@ -35,18 +50,22 @@ document are **SDK first, game build in brackets**; see §1 for the full table. 
 differ, the game build is authoritative for Euphoria.
 
 Game data: `ysc.ybn` (YSCM v474, 104 commands), scripts XOR-encrypted with key `78 1B 73 30`
-(see `docs/DECRYPT.md` §8), `yst_list.ybn` maps `ystNNNNN.ybn` → source path (index = file number).
+(see `docs/DECRYPT.md` §8), `yst_list.ybn` maps `ystNNNNN.ybn` → 594 source paths (index = file
+number). `ysv.ybn` declares 2,662 variables (1,192 global/loaded-at-init records and 1,470
+script-local records) with type, dimensions, and initializers; `ysl.ybn` contains 3,222 label
+records (name, hash, target pc, script id, base IF/loop depth). All four formats are flat
+little-endian containers described in §3.1.
 
 ## 1. Address map SDK ↔ game build [S]
 
 | Object | SDK | Game | Note |
 |---|---|---|---|
 | Task context pointer | `[0x7e04c4]` | `[0x7e4474]` | `struct ctx`, §2 |
-| Script table | `[0x7e04d4]`, current pc `[0x7e04d8]` | `[0x7e4484]`-ish | |
+| Script table, current pc | `[0x7e04d4]`, `[0x7e04d8]` | `[0x7e4484]`, `[0x7e4488]` | §3 |
 | Main VM loop | `0x404208` (dispatch `0x40436c/0x4043e4`) | `0x4042b8` (reads `ctx+0x8014` at `0x404416`, `derived.main_loop_pc_read`) | |
 | Command table B (runtime built) | `0x788ba0`, init `0x454628` | `0x78a940`, init `0x456006` (bases and writers derived: the cluster of `mov [slot], imm32` stores whose immediates announce their slot's command id, `sdk_game_address_check.json` `handler_table`) | 1-based cmd ids, §3 |
-| Main frame tick | `0x403f2c` | `0x403fdc` | VM → E/A flush → CPU compose → pace → present → dirty clear, §8.2 |
-| CPU scene compositor / window gate | `0x421911` / `0x408618` | `0x421ecd` / `0x408968` | recursive BGRA buffer compositor (`0x41cf04..0x41cb9c` workers), §8.2 |
+| Main frame tick | `0x403f2c` | `0x403fdc` | VM → E/A flush → CPU compose → pace → present → dirty clear, §8.3 |
+| CPU scene compositor / window gate | `0x421911` / `0x408618` | `0x421ecd` / `0x408968` | recursive BGRA buffer compositor (`0x41cf04..0x41cb9c` workers), §8.3 |
 | CPU compositor blend tables (4 × mode × alpha) | `0x787560..0x787740`, init `0x453650` | `0x789300..0x7894e0`, init `0x454f2c` | region `0x4147xx`; dispatched by jobs `0x65..0x68` [S, U] |
 | Z-sorted insert / Z-update reinsert | `0x457c44` / `0x429ecc` | `0x459df4` / `0x429954` | strict `<` ascending Z; unlink + tail reinsertion on `CG[Z]` |
 | D3D device & sampler setup | `0x4599f8` | `0x45ba18` (byte-identical, 1 990 bytes; generator-paired) | `SetFVF`, `SetRenderState`, `SetSamplerState` (`LINEAR/LINEAR/POINT/CLAMP`) |
@@ -62,8 +81,8 @@ Game data: `ysc.ybn` (YSCM v474, 104 commands), scripts XOR-encrypted with key `
 | Image load (`FILE=`) | `0x42306c` | `0x423650` | decoders inside |
 | CG / CGACT / CGEND / CGINFO | `0x42041c` / `0x426fd4` / `0x437400` / `0x437600` | `0x420900` / `0x426a20` / `0x436f14` / `0x437114` | |
 | CGEND release (refcount) | `0x4374f8` | `0x43700c` | |
-| Image-op dispatcher | `0x429f19` | `0x4299a1` | §7.2 |
-| SIZE family (SIZE..SIZE5) | `0x430838` | `0x430308` | §7.3 |
+| Image-op dispatcher | `0x429f19` | `0x4299a1` | §7.4 |
+| SIZE family (SIZE..SIZE5) | `0x430838` | `0x430308` | §7.8a–§7.8b1 |
 | MERGE / MERGE2 | `0x435ac4` / `0x43605c` | kernels `0x402668`/`0x402598`/`0x4024c8`/`0x4023c4` | handlers not needed; kernels §7.5 |
 | TRANSITION / TRANSITION2 | `0x436228` / `0x4363f4` | — | §7.6 |
 | RECTPAINT kernel | `0x42ba64` | — | |
@@ -74,34 +93,20 @@ Game data: `ysc.ybn` (YSCM v474, 104 commands), scripts XOR-encrypted with key `
 | WORD / RETURNCODE (line end) | `0x450780` / `0x444cd0` | `0x451af8` / `0x445bf4` | |
 | SYSTEMINFO (game only, cmd 77) | — | `0x449594` | §5.4 |
 | Keyword range kinds (jump table / min / max) | `0x56d7bc` / `0x5965a0` / `0x596600` | same tables | decoder range validation, §4.1 |
-
-Game-build addresses in this table come from the generators:
-`reverse/scripts/map_sdk_to_game.py` pairs functions whose bytes match with relocation targets
-wildcarded (`evidence/sdk_game_map.json`), `reverse/scripts/map_normalized.py` pairs the rest by
-normalized disassembly shape — mnemonic and operand kinds with every absolute address and every
-call/jump target wildcarded, struct displacements recorded as operand pairs (`evidence/
-sdk_game_map_normalized.json`, 43 pairs including the compositor `0x421911 → 0x421ecd`, the blend
-table init `0x453650 → 0x454f2c`, the dirty tree `0x408320 → 0x408670`, the E/A flush
-`0x426c74 → 0x426734`, the Z insert `0x457c44 → 0x459df4`, the scheduler `0x404208 → 0x4042b8`
-and the four compositor workers). `reverse/scripts/check_game_addresses.py` asserts every address
-of the game harness table `uc_cgact_game.G` against those maps (`evidence/sdk_game_address_check.json`:
-28/28 code, 4/4 kernels, 7/7 workers, 38/38 data pairs — the float evaluator `0x41d940`, whose 2014
-body changed, through the game's own startup table, and the three keyword-table pointers through the
-decoder's own operand pairs; nothing unpaired). Both generators pair
-operands only for instructions whose normalized shapes agree (`diverges_after` / `prefix` mark where
-a pairing stops), so a function whose 2014 body grew never yields positional drift; the byte matcher
-wildcards `call` targets like jumps (a group-membership test that never matched calls had left 154 of
-166 functions on a 48-byte prefix with index-paired operands — fixed 2026-12-16, after which the byte
-map pairs 22 bodies and 56 prefixes and the union holds no data↔code pair). `game_map.operand_pairs`
-extends this to a handler whose body diverges in the middle (the `WINDOW` handler): call sites pair in
-order and, inside each segment, instructions pair from both ends while the shapes agree; import slots
-pair only by imported name.
 | LET operator functions (int / float) | `0x7e09f8[op]` / `0x7e0a1c[op]` (init `0x45ab74`) | `0x7e49b0[op]` / `0x7e49d4[op]`, operators `0x41fca4..0x420350` (the game's own initialiser, `game_map.startup_op_table`; identical operator semantics, `p0_flow_let_ops_vectors_game.json`) | §15.3a |
 | CG property compound apply | `0x426f14` | — | §7.1 |
 
-Blend kernel tables (both builds): `T1[d][s] = floor(d*s/255)` at `0x60e880` (kernel index
-`0x60ea7e + d*1024 + s*2`), `T2[a][s] = floor(256*s/a)` (0 for a=0) at `0x767460`; generated at start-up
-by `0x453650` and the loop at `0x458cd5–0x458d4e` [S, U].
+Game-build addresses in this table come from `reverse/scripts/map_sdk_to_game.py` (byte matching
+with relocated call/jump operands wildcarded) and `reverse/scripts/map_normalized.py` (normalized
+shape matching with absolute addresses and branch targets wildcarded), exposed at runtime through
+`game_map.py`. `reverse/scripts/check_game_addresses.py` verifies the game harness table against
+the generated maps (`evidence/sdk_game_address_check.json`: 28/28 code entries, 4/4 kernels, 7/7
+workers, 38/38 data pairs, 12/12 derived values, 89/89 handlers, 16/16 evaluators, 5/5 CRT entries,
+and 5/5 error reporters). Pairing is positional only while normalized instruction shapes agree;
+`game_map.operand_pairs` handles handlers whose bodies diverge in the middle by pairing call sites
+and same-shape segments from both ends, while import slots pair by imported name. Functions whose
+bodies changed are still paired and recorded in the generated maps; no game address in the harness
+is hand-copied.
 
 ## 2. Data structures [S]
 
@@ -143,12 +148,30 @@ image object (0x600 bytes, zero-initialised by ctor):
        +0x7e "may contain transparency" flag, +0x90 pixel buffer (BGRA, pitch = w*4), +0x99 "virtual resize" flag
   Game: every field from w onward lies 8 bytes higher — x/y +0x68/+0x70, w/h +0x78/+0x7c, alpha +0x80,
         second alpha +0x82, transparency flag +0x86, mode +0x87, E +0x89; buffer +0x90 and +0x99 unchanged
-        (paired field accesses of the dispatcher, CGACT, MERGE and SIZE handlers, §15.1b; the game
+        (paired field accesses of the dispatcher, CGACT, MERGE and SIZE handlers, §15.2; the game
         harness in uc_cgact_game.py runs on exactly these offsets)
 ```
 
 The buffer is `malloc`/`HeapAlloc` memory; nothing in the engine reads pixels from D3D surfaces
 (the only `GetRenderTargetData` sites are the start-up display self-test `0x40f018` and D3DX helpers).
+
+### 2.3 Loaded script, variable-image, and label records
+
+A loaded script descriptor exposes five runtime tables copied into the task context by `GO`/`GOSUB`:
+
+| Descriptor field | Context field | Layout |
+|---|---|---|
+| `+0x04` handler-table group | `ctx+0x8014` | 8-byte pair of handler-table pointers; selected entry is `handler[pc]` |
+| `+0x08` argc[pc] | `ctx+0x8018` | one `u8` per instruction |
+| `+0x0c` args[pc] | `ctx+0x801c` | pointer per pc to contiguous 12-byte argument windows `{kw u8, ?, type u8, op u8, len u32, off u32}` |
+| `+0x10` expression pool | `ctx+0x8020` | contiguous expression bytes addressed by window `off/len` |
+| `+0x14` line table | `ctx+0x8024` | one `u32` source line per instruction |
+
+`YSVR` (`ysv.ybn`) records a kind byte (`1`/`3` loaded at init, `2` script-local with `file_id`),
+`file_id u16`, `slot u16`, type (`1` int, `2` float, `3` string), dimension count plus `u32` dimensions,
+and a type-specific initializer (`i64`, `f64`, or `u16` length + bytes). `YSLB` (`ysl.ybn`) stores a
+name (`u8` length + bytes), `hash u32`, `pc u32`, `script_no u16`, and base IF/loop depths (`u8`, `u8`);
+label records are materialized in the engine label table at `0x7e073c` (game `0x7e4484` family).
 
 ## 3. Script numbering and dispatch [S]
 
@@ -170,7 +193,54 @@ The buffer is `malloc`/`HeapAlloc` memory; nothing in the engine reads pixels fr
   variant selector. **There is no opcode decoding at run time.** This is the same shape as the
   "pre-bound runtime handlers" layer in the AOT pipeline.
 
+### 3.1 Euphoria 104-command table (`ysc.ybn` v474, cmd_id = 1-based index) [S]
+
+```
+ 1 CG          2 CGACT         3 CGEND        4 CGINFO       5 CLIPACT      6 CLIPINFO     7 CSV          8 CSVINFO
+ 9 DEBUGLIST  10 DIALOG       11 ELSE        12 END         13 ERROR       14 ERRORINFO   15 FILEACT     16 FILEINFO
+17 FLASH      18 FLASHEND     19 FLASHINFO   20 FLT         21 FONT        22 FONTINFO    23 FPS         24 G_FLT*
+25 G_INT*     26 G_STR*       27 G_VAR*      28 GO          29 GOSUB       30 IF          31 IFBLEND     32 IFBREAK
+33 IFCONTINUE 34 IFEND        35 INPUT       36 INT         37 LABEL       38 LABELINFO   39 LET         40 LOAD
+41 LOOP       42 LOOPBREAK    43 LOOPCONTINUE 44 LOOPEND     45 MACRO*      46 MATH        47 MATH3D      48 MENU
+49 MENUACT    50 MENUEND      51 MENUINFO    52 MIDI        53 MIDIEND     54 MIDIINFO    55 MOUSE       56 MOVIE
+57 MOVIEEND   58 MOVIEINFO    59 PLUG        60 PREP        61 REGINFO     62 RETURN      63 RETURNBREAK 64 RETURNCODE
+65 S_FLT*     66 S_INT*       67 S_STR       68 S_VAR*      69 SAVE        70 SAVEEND     71 SAVEINFO    72 SOUND
+73 SOUNDEND   74 SOUNDINFO    75 STR         76 SYSTEM      77 SYSTEMINFO  78 TASK        79 TASKEND     80 TASKINFO
+81 TEXT       82 TEXTINFO     83 TRAY        84 VAR         85 VARACT      86 VARINFO     87 WAIT        88 WINDOW
+89 WINDOWEND  90 WINDOWINFO   91 WORD        92 YMV         93 YMVEND      94 YMVINFO     95 _          96 _IFDEF*
+97 _IFNDEF*   98 _IFEND*     99 PRODUCT     100 SYSTEMMODE* 101 COMPILEMODE* 102 RELEASEMODE* 103 PROJECTFOLDER* 104 (error strings)
+```
+`ysc.ybn` v474 lists `CDDA` first (file index 1); the engine's command number — the handler-table index
+and the decoder's `eax` — is the file index minus one (CG = 1, PRODUCT = 99), the numbering of the table
+above and of `game_map.handler_slots()`. `p3_decoder_table_vectors.json` (`run_p3_decoder_table.py`)
+records the keyword list `[name, flag, kind]` of every command as the real decoder read it; the port's
+`YscmTable` equals all 104 lists (`decoder_table_matches_the_real_decoder_on_every_command`).
+`*` = no runtime handler (NULL slot; compile-time only). Full CGACT keyword indices are in §7.3 order;
+YSCD order: 0 ID, 1 ID2, 2 ID3, 3 ID4, 4 Z2, 5 SET, 6 SET2, 7 SETSTR, 8 X, 9 Y, 10 X2, 11 Y2, 12 SX,
+13 SY, 14 FX, 15 FY, 16 FX2, 17 FY2, 18 FSX, 19 FSY, 20 SIZE, 21 SIZE2, 22 SIZE3, 23 SIZE4, 24 SIZE5,
+25 ROTATION, 26 ROTATION2, 27 SAIDO, 28 MEIDO, 29 SEPIA, 30 MERGE, 31 MERGE2, 32 TRANSITION,
+33 TRANSITION2, 34 XOR, 35 AND, 36 TRIM, 37 RESIZE, 38 AKARUSA, 39 MONO, 40 VERTICAL, 41 HORIZONTAL,
+42 MOSAIC, 43 BLUR, 44 BLUR2, 45 BLUR3, 46 BLUR4, 47 DIFFUSION, 48 RASTER, 49 RASTER2, 50 RASTER3,
+51 REVERSE, 52 RECTPAINT, 53 RECTPAINT2, 54 RECTPAINT3, 55 WHIRLPOOL, 56 BNO, 57 TEXT, 58 COPY,
+59 COPY2, 60 SWAP, 61 SWAP2, 62 TEXCOPY.
+
+### 3.2 Script, variable, and label container formats
+
+- **YSTB v5 instruction containers** (`ysbin/ystNNNNN.ybn`): a 0x20-byte header followed by four XOR
+  segments (instructions, argument-window index, expression data, line numbers) encoded with a
+  repeating 4-byte key. The key is recoverable from the first argument-window area; the shipped
+  Euphoria data uses `78 1B 73 30` (default Yu-ris key `D3 6F AC 96` is the fallback). Each
+  instruction record is `{opcode u8, argc u8, param u16}` and each window is 12 bytes
+  `{kw u8, pad u8, type u8, op u8, len u32, off u32}`; `IF`/`ELSE`/`LOOP` control windows encode
+  their target pcs in the `len` field. This is the format used by `reverse/scripts/uc_ystb.py`.
+- **YSVR** (`ysbin/ysv.ybn`): variable-declaration image; `with-flag` and `no-flag` record layouts
+  exist and the v474 file uses the 7-byte header layout (see §2.3).
+- **YSLB** (`ysbin/ysl.ybn`): global label table; the 0x400-byte hash block is followed by records
+  with the layout in §2.3. This is the format used by `reverse/scripts/uc_ysl.py`.
+- **YSCM** (`ysbin/ysc.ybn`): command/keyword schema table; the 104-command v474 table is in §3.1.
+
 ## 4. Argument decoding [S]
+
 
 Every handler starts with `FUN_0041ff31(cmd_id)` (`0x420415` in the game):
 
@@ -315,53 +385,29 @@ overflow); a level argument `< 1` on IFBREAK/IFCONTINUE/LOOPBREAK/LOOPCONTINUE i
 | `RETURN(RINT… RSTR…)` (`0x444948`) | no GOSUB frame → `ctx+8` set: error dialog; otherwise the task is unlinked through the TASKEND helper `0x449f14` and −1 is returned (the task ends). With a frame: return values go into the **caller's** frame receive slots, depth--, pc/script restored. IF/loop depths are not restored here (dangling frames stay until the next push overwrites them, a `LOOPEND` continue-path restore or a `GO` reset; the port drops them at RETURN, which is indistinguishable wherever the official flow is well formed). RETURNBREAK is a no-op stub. |
 | `TASK`/`TASKEND` | spawn/end script tasks (`0x4484f0`, `0x449c90`); each task has its own `ctx`. |
 
-Unicorn evidence (SDK code executed, synthetic `ctx`, LOOPEND at `0x440620`):
+**Handler evidence.** Complete-entry, sequence, and function-level Unicorn suites cover the flow
+handlers on synthetic contexts: `reverse/evidence/flow_command_vectors.json` (20 scenarios),
+`flow_sequence_vectors.json`, and `p0_flow_let_ops_vectors.json` (4/4 groups); all run identically on
+the game build. Representative results:
 
-| Scenario | Before | After |
-|---|---|---|
-| counter 1 < limit 3 | ld=1 pc=0x1300 | counter=2, pc=0x1234 (body), ld=1, IF depth = snapshot (2) |
-| counter 3 == limit 3 | ld=1 | ld=0, counter/limit cleared, body pc cleared, pc unchanged, IF depth 0 |
-| limit = -1 | counter 1000 | counter 1001, pc = body |
-| nested inner exit | ld=2 | ld=1, inner counters cleared |
-| no loop (ld=0) | — | fatal path `0x1a658` (error table index) |
-
-Additional function-level Unicorn runs (`uc_if_ret.py`, manually loading the evaluator dispatch table
-`0x7e0630` and the CRT `memset`/`memcpy` pointers `0x5b3480/0x5b348c` that the start-up code normally
-initialises):
-
-| Handler | Setup | Observed after |
-|---|---|---|
-| Evaluator entry `0x41d890` | `expr = INT64(7)` | returns 7 (`0x7931c0`) |
-| `IF` (`0x43e7c0`) | cond 0, 1, −5; else 0x2000, endif 0x3000; loop_depth=2 | cond 0 → pc=0x2000; cond 1/−5 → pc=0x10; `if_depth=1`, `if_pc[0]=0x10`, `endif_pc[0]=0x3000`, loop snapshot=2 |
-| `IFEND` (`0x43e9cc`) | after the above | `if_depth=0` |
-| `RETURN` (`0x444948`) | GOSUB depth=1, ret pc=0x2222, same script 5, argc=0 | depth→0, pc→0x2222, script stays 5 |
-
-Complete-entry vectors in `reverse/evidence/flow_command_vectors.json` add **20 passing scenarios**
-(`reverse/scripts/run_flow_vectors.py`):
-
-| Entry | Executed scenarios and observed state |
-|---|---|
-| LOOP | limit 3 and −2: depth 1, counter 1, body pc+1, supplied exit pc, IF snapshot retained; limit 0: pc=exit and **counter=0** before LOOPEND |
-| IFBREAK / IFCONTINUE | depth 3, n=2: pc=ENDIF/IF respectively, loop snapshot 5 restored, resulting IF depths 2/1; n=0 is a full no-op |
-| LOOPBREAK / LOOPCONTINUE | depth 2, n=1: pc=LOOPEND and IF snapshot restored; BREAK clears counter/limit, CONTINUE preserves 4/9; n=0 is a no-op |
-| GO | same-script jump in GOSUB adds frame bases (label 4/5 + base 2/3 → 6/8); cross-script jump uses label depths and reloads all five script-table pointers |
-| GOSUB | no-arg frame stores return pc/script/line and IF/LOOP snapshots without resetting current depths; typed PINT1/PFLT2/PSTR3 values and flags verified in frame 1 |
-| RETURN | RINT1=0x456 reaches caller receive slot/type flag; depth 1→0, pc restored, IF/LOOP depths 7/8 deliberately unchanged |
-| WAIT | FRAME=3 returns −1 and stores 3; FRAME=0 returns 0; TIME=5 with clock 1000 returns −1 and stores deadline 1005 |
-
-Function-level vectors for the corrections above (`reverse/evidence/p0_flow_let_ops_vectors.json`,
-`reverse/scripts/run_p0_flow_let_ops.py`, 4/4 groups, real handlers on a synthetic `ctx`):
-
-| Handler | Setup | Observed |
-|---|---|---|
-| `LOOPEND` (`0x440620`) | counter 1, IF depth 7, loop entry snapshot 3 | limit −1 and 3 → counter 2, pc = body 0x101, IF depth 3; limit −2, −3, −100, 0 and 1 → loop depth 0, counter/limit/body pc cleared, pc unchanged, IF depth 7 |
-| `LOOPEND` (`0x440620`) | limit 3 | counter 3 → pops; counter 2 → counter 3, pc = body |
-| `IFBREAK` / `IFCONTINUE` n=2 (`0x43e8c0` / `0x43e948`) | IF depth 3, LOOP depth 7, snapshot[2]=5 | pc = ENDIF 0x2222 / IF 0x1111 of the target, LOOP depth 5, IF depth 2 / 1 |
-| `ELSE` (cmd 11, `0x439418`) | IF depth 3 | cond 1 → falls through (pc unchanged); cond 0 → pc = else target, or the ENDIF pc 0x3333 when the target is 0; argc 0 → no-op; nothing pops |
-| `IFBLEND` (cmd 31, `0x43e880`) | IF depth 3 | pc = ENDIF 0x3333, depth still 3; depth 0 → −1 and error `0x18bb4` |
-| `RETURN` (`0x444948`) | no GOSUB frame | `ctx+8 == 0` → the task node in EAX is unlinked through `0x449f14` and −1 is returned; `ctx+8 != 0` → engine error, no unlink |
-| `RETURN` (`0x444948`) | GOSUB frame, IF/LOOP depth 7/8 | pc = return pc 0x2222, depths stay 7/8, task stays linked |
-| TASK | real node/task construction returns 0, creates pc=0x4000/script=2 and reloads script tables; only script-resource lookup was stubbed |
+- `LOOP` limit 3/−2: depth 1, counter 1, body `pc+1`, exit pc and IF snapshot retained; limit 0 jumps
+  straight to the exit with counter 0; `LOOPEND` pops at counter >= limit, otherwise increments and
+  restores the loop's IF snapshot; limit −1 is infinite, other negatives run exactly once; `LOOPEND`
+  at depth 0 faults (`0x1a658`).
+- `IF` false target is `else_pc` (or `endif_pc` when zero); true falls through. `ELSE` with argc 0 is a
+  no-op; otherwise false jumps to `rec+0x10` or the ENDIF pc, true falls through, and nothing pops.
+  `IFEND` pops one level; at depth 0 the handler reports `0x18bb4` and returns −1 on both builds.
+- `IFBLEND` jumps to the current ENDIF without popping (depth 0 → `0x18bb4`); `IFBREAK[n]` and
+  `IFCONTINUE[n]` pop `n` levels and restore the target IF's loop-depth snapshot; `n < 1` is a no-op.
+- `GO`/`GOSUB` label jumps use the YSLB label record: same-script `GO` adds the GOSUB-frame depth bases
+  to the label's IF/loop depths; cross-script jumps reload all five script-table pointers.
+  `GOSUB` stores return pc/script/line and IF/loop snapshots, evaluates up to ten typed arguments
+  (PINT/PFLT/PSTR), and leaves current depths unchanged. `RETURN` restores pc/script and writes typed
+  receivers (RINT/RFLT/RSTR) without restoring IF/loop depths; with no frame it unlinks the task via
+  `0x449f14` and returns −1.
+- `TASK` constructs a real node/context (`pc=0x4000`, script 2) and reloads script tables; `TASKEND`
+  unlinks it. `WAIT FRAME=3` returns −1 and stores 3; `FRAME=0` returns 0; `TIME=5` at clock 1000
+  returns −1 with deadline 1005.
 
 ### 6.1 Task scheduler transitions [S, U]
 
@@ -398,34 +444,24 @@ unlink code. It stubs three host calls per iteration: the time source `0x56d3dc`
 polling-derived state but not task-list traversal.
 
 
-### 6.2 Multi-instruction control-flow sequences [S, U]
+### 6.2 Multi-instruction sequences and task ordering [S, U]
 
-`reverse/evidence/flow_sequence_vectors.json` chains the real handlers instead of testing each entry in
-isolation. The observed state uses the layout of §2.1: loop depth `ctx+0x550`, counter `+0x790+d*8`,
-limit `+0x990+d*8`, body pc `+0x590+d*4`, loop end `+0x690+d*4`.
+`reverse/evidence/flow_sequence_vectors.json` chains real handlers. Confirmed sequences:
+`LOOP 3` yields counters 2, 3 then pops; `LOOP 0` skips directly to the end and pops on `LOOPEND`;
+`LOOP -1` iterates indefinitely; `LOOP -2` runs once; `LOOPBREAK` zeroes counter/limit at the loop end
+while `LOOPCONTINUE` preserves them; three `IFEND` calls pop depth 3→0 unchanged pc; unmatched `IFEND`
+raises `0x18bb4`; `GOSUB→RETURN` restores pc/receiver while preserving IF/LOOP depths 3/4; a
+cross-script `GOSUB→GO→RETURN` switches script tables and restores the original script on return.
+`TASK #+ID+TINT+Z` and the four-TINT form create the node with signed Z ordering and write
+TINT/TINT2/TINT3/TINT4 at `ctx+0x79a8..`.
 
-| Sequence | Observed |
-|---|---|
-| `LOOP 3` → three `LOOPEND` | entry sets depth 1, counter 1, limit 3, body 0x101, end 0x3000; `LOOPEND` yields counters 2, 3, then pops to depth 0 and clears counter/limit |
-| `LOOP 0` | entry sets pc directly to the end label and counter 0; one `LOOPEND` pops to depth 0 |
-| `LOOP -1` | infinite: every `LOOPEND` increments the counter (1→4 over three passes) and jumps to the body; depth stays 1 |
-| `LOOP -2` | entry counter 1; the first `LOOPEND` sees `1 - (-2) >= 0` and pops, i.e. exactly one iteration |
-| `LOOP 5` + `LOOPBREAK 1` | pc becomes the loop-end label, counter/limit are zeroed in place |
-| `LOOP 5` + `LOOPCONTINUE 1` | pc becomes the loop-end label, counter/limit unchanged |
-| three `IFEND` from depth 3 | pops one level each time (3→2→1→0) and leaves pc unchanged |
-| `IFEND` at depth 0 | guarded on both builds: the handler reports engine error `0x18bb4` (IFEND without IF) and returns −1 (`flow_sequence_vectors.json` `ifend_unmatched`) |
-| `GOSUB` → `RETURN` | GOSUB sets pc 0x4000, gosub depth 1, return pc 0x101, preserving IF/LOOP depths 3/4; RETURN restores pc 0x101, depth 0 and writes receiver 0x456 |
-| `GOSUB` → cross-script `GO` → `RETURN` | GO switches to script 3 and raises IF/LOOP depths to 7/9 while keeping gosub depth 1; RETURN restores script 2, pc 0x101, gosub depth 0 and the same receiver |
-| `TASK #+ID+TINT+Z` / `TASK #+ID+TINT+TINT2+TINT3+TINT4+Z` | creates the task node with signed Z ordering and writes TINT/TINT2/TINT3/TINT4 at `ctx+0x79a8..`; identical on SDK and game (`task_tint_create`) |
-
-Task-list insertion: `0x457c44` sorts nodes by their signed 64-bit
-**Z** key at `node+0x28/+0x2c`, not by a separate priority field. The startup node created at
-`0x45909e` has Z=100 (static); TASK without `Z` creates Z=1. The vector creates T/U (default Z=1), V Z=50,
-W Z=200 and X Z=−5; the resulting head-to-tail order is `X,T,U,V,W`, so the tail-to-head scheduler pass
-runs `W,V,U,T,X`. The vector stubs the path lookup `0x457bac` to the test root but uses the real TASK
-handler for node/context creation and the real insertion routine.
-
-Corpus: IF = IFEND = 6 883, ELSE(IFBLEND) = 2 678, LOOP = LOOPEND = 586, RETURN 2 059, GOSUB 61 857.
+Task insertion (`0x457c44`) sorts by the signed 64-bit **Z** key at `node+0x28/+0x2c` (strict `<`
+insertion; no separate priority field). The startup node created at `0x45909e` has Z=100; `TASK`
+without `Z` uses Z=1. Equal-Z nodes retain creation order head-to-tail, so the tail-to-head scheduler
+pass runs newer equal-priority tasks first (e.g. default T/U and V=50, W=200, X=−5 produce
+head-to-tail `X,T,U,V,W`, scheduled `W,V,U,T,X`; the port orders by descending Z then descending seq).
+The vector stubs only the path lookup `0x457bac`; node/context creation and insertion run the real
+handlers.
 
 ## 7. Graphics commands
 
@@ -466,7 +502,7 @@ were driven through the real handler by `run_p3_cg.py` (`reverse/evidence/p3_cg_
   `FILE=''` canvases keep `alpha_aware` clear, the soft and wgpu renderers keep the kernel-written
   alpha on offscreen/readback canvases (the presented screen surface stays opaque), and the matrix
   Model's `Canvas`/`ScreenTile` and `PanelChild` alpha-aware flags follow the layer's `flag7e`
-  (group copies of a `FILE=''` canvas use job `0x65`). The GPU four-scenario anchor
+  (group copies of a `FILE=''` canvas use job `0x65`). The GPU four-scenario capture
   (`s139-sprites.png`, `fe3f1ffe…`) is unchanged.
 - `FILE=name` on an existing layer reloads synchronously: engine-native decoders (BMP `0x425bc0`,
   PNG `0x4252a4`, JPG `0x4241d8`, …), buffer obtained through `0x426a28` (malloc or **realloc** of the
@@ -510,7 +546,7 @@ were driven through the real handler by `run_p3_cg.py` (`reverse/evidence/p3_cg_
   references to their keyword slots) — they are no-ops in this version.
 - Property writes (E, A, X, Y, MODE, DXBUF/DXDRAW, F*) go straight into the image object; moving a
   layer calls the dirty-rect routine on the old rectangle. `X`/`Y` are 64-bit fields (`img+0x60`,
-  `+0x68`; `+0x68`/`+0x70` on the game build, §15.1b) updated through `0x426f14(old, value, op)`: op 0 assigns, 1 adds, 2 subtracts, 3 is
+  `+0x68`; `+0x68`/`+0x70` on the game build, §15.2) updated through `0x426f14(old, value, op)`: op 0 assigns, 1 adds, 2 subtracts, 3 is
   `__allmul`, 4 is `__alldiv` with **`/= 0` leaving the property unchanged**; the value is the
   already-converted int64 of §4.1. `Z`/`SX`/`SY`/`E`/`A`/`T`/`TA`/`MODE` additionally pass the
   decoder range kinds 2/20/20/3/12/12/12/11 before the handler runs (§4.1). The same `0x426f14`
@@ -867,7 +903,7 @@ being `cgact_pixels`' business.
 | `TRANSITION` (1) | SET 0/63/127/128/200/255 onto a third target layer |
 
 The same 97 cases executed on `game/euphoriaHD.exe` produce identical rows
-(`cgact_pixels_game.tsv`, §15.1b). `CGACT[ID=A COPY2=1]` without `ID2` is rejected with engine error
+(`cgact_pixels_game.tsv`, §15.2). `CGACT[ID=A COPY2=1]` without `ID2` is rejected with engine error
 `0x18bb0`. The Rust consumer
 (`capture::tests::cgact_pixels_match_0474_unicorn_vectors`, `gpu_…` ignored) replays each command
 through `CG`/`CGACT` and reads the buffer back through a `COPY2` snapshot: soft 97/97, wgpu 97/97.
@@ -1108,9 +1144,9 @@ region (`X2 < X`) does not fault in the engine but stores the wrapped size `w = 
   ```
 
   `DAT_00596738` contains **`0x00808080`** in the SDK file; game `DAT_00597738` contains the same value.
-  Fixed in `yu-render` (`soft/imageop.rs::apply_resize` and the wgpu resize pass in `wgpu/plan.rs`
-  cleared the new canvas to transparent black); pinned by `cgact_pixels_match_0474_unicorn_vectors`
-  and `resize_follows_official_geometry`.
+  `yu-render` fills the new canvas with `0x00808080` in `soft/imageop.rs::apply_resize` and the wgpu
+  resize pass in `wgpu/plan.rs`; pinned by `cgact_pixels_match_0474_unicorn_vectors` and
+  `resize_follows_official_geometry`.
   `fill32(dst, byte_count, value)` at `0x4019a0` reads those three stack arguments at entry offsets
   `+4/+8/+0xc`, writes `byte_count/8` pairs of dwords with `movq`, then one final dword when
   `(byte_count/4) & 1`. Thus every added pixel is BGRA `(128,128,128,0)`.
@@ -1637,7 +1673,7 @@ node and its **ancestors** dirty (it also walks `+0x10` upward), not its descend
 uploads/presents (`FUN_0040d040` sampler states + `DrawPrimitiveUP`, `Present` in `0x411ff4/0x41adb8`).
 Every pixel decision happens at command time on CPU buffers; the frame is mostly composition.
 
-### 8.1a Dirty-rect propagation vectors [U]
+### 8.1 Dirty-rect propagation [U]
 
 `reverse/evidence/render_dirty_vectors.json` executes the real `0x408320` / `0x426b68` with synthetic
 layer trees. Image dirty state is `+0x04` counter, `+0x28/+0x30/+0x38/+0x40` (x0,y0,x1,y1 as i64),
@@ -1658,7 +1694,7 @@ For the wgpu port this means: ancestor dirty areas are full layer bounds, not th
 clamp the accumulated rectangle at upload/draw time; and treat `0x426b68` as “touch self and ancestors”,
 not as a subtree invalidation.
 
-### 8.1 Blend modes (`MODE`) in the presenter `FUN_0040d040` [S, U]
+### 8.2 Presenter blend modes (`MODE`) in `FUN_0040d040` [S, U]
 
 `reverse/evidence/render_state_vectors.json` (`run_render_states.py`) executes the real presenter with
 a stubbed D3D9 device for MODE 0–9 and records the `SetRenderState`/sampler/texture-stage calls;
@@ -1671,11 +1707,11 @@ vtable +0xe4). In D3D9: `SRCBLEND = 0x13`, `DESTBLEND = 0x14`, `BLENDOP = 0xab` 
 REVSUBTRACT=3, MIN=4, MAX=5; blend factors ZERO=1, ONE=2, SRCCOLOR=3, INVSRCCOLOR=4, SRCALPHA=5,
 INVSRCALPHA=6, INVDESTCOLOR=10). The fixed-function table is:
 
-| MODE | Name (manual) | SRCBLEND | DESTBLEND | BLENDOP | Colour result (ignoring alpha modulation) | Vertex alpha modulated? | Port (CPU compositor semantics, §8.2.3) |
+| MODE | Name (manual) | SRCBLEND | DESTBLEND | BLENDOP | Colour result (ignoring alpha modulation) | Vertex alpha modulated? | Port (CPU compositor semantics, §8.3.3) |
 |---|---|---|---|---|---|---|---|
 | 0 | 通常 Normal | SRCALPHA (5) | INVSRCALPHA (6) | ADD (1) | standard α blend | yes | identical |
 | 1 | 加算 Add | SRCALPHA (5) | ONE (2) | ADD (1) | `dst + src·src_alpha` | yes | identical |
-| 2 | 減算 Subtract | **ZERO (1)** | **INVSRCCOLOR (4)** | **REVSUBTRACT (3)** | **`dst·(1 − src)`** | yes | this D3D9 form (explicit contract, §8.2.5) |
+| 2 | 減算 Subtract | **ZERO (1)** | **INVSRCCOLOR (4)** | **REVSUBTRACT (3)** | **`dst·(1 − src)`** | yes | this D3D9 form (explicit contract, §8.3.5) |
 | 3 | 乗算 Multiply | ZERO (1) | SRCCOLOR (3) | ADD (1) | `dst·src` | yes | `lerp(dst, dst·src, tex_a·layer_a)` |
 | 5 | スクリーン Screen | INVDESTCOLOR (10) | ONE (2) | ADD (1) | `dst + src·(1 − dst)` | yes | `lerp(dst, screen, tex_a·layer_a)` |
 | 6 | 比較(明) Lighten | ONE (2) | ONE (2) | MAX (5) | `max(dst, src)` | yes | `lerp(dst, max, tex_a·layer_a)` |
@@ -1716,9 +1752,9 @@ L529/5847/5850–5851, `es_cgmode_bgv.yst` L425) and **`MODE=5`** (Screen, `es_o
 with animated `A`); the remaining 26 sites read `MODE` dynamically from script variables in
 `es_button.yst` and `es_sprite.yst`. No literal site uses shader-only modes (4, 8, 10–18).
 
-### 8.2 CPU scene compositor, frame timing and sampler states [S, U]
+### 8.3 CPU scene compositor, frame timing and sampler states [S, U]
 
-#### 8.2.1 The real 0.474 render pipeline [S, U, C]
+#### 8.3.1 The real 0.474 render pipeline [S, U, C]
 
 The binary imports only `Direct3DCreate9` and contains just two `DrawPrimitiveUP` sites (`0x40d735` under `CG[DXDRAW]` and `0x411afd` for final
 full-screen presentation), while the Euphoria script corpus uses `DXDRAW` (`kw 13`) **0 times**. Full
@@ -1763,7 +1799,7 @@ Unicorn, resolves this completely:
    `MIPFILTER=POINT`, and `ADDRESSU/V=CLAMP` on stages 0–2, and apply only to final full-screen scaling
    in `0x41127c`.
 
-#### 8.2.2 Synchronous Unicorn pixel oracle
+#### 8.3.2 Synchronous Unicorn pixel oracle
 
 Because `0x421911` operates purely on CPU BGRA buffers with zero D3D9/GDI calls, Windows VMs, Wine, and
 apitrace are unnecessary for establishing rendering ground truth:
@@ -1784,67 +1820,45 @@ apitrace are unnecessary for establishing rendering ground truth:
 
 Scope and non-goals for this layer:
 
-- D3D9 texture tiling (`0x40b438`), `D3DFORMAT`, mip chains, `LockRect`, vertex strides, or
+- D3D9 texture tiling (`0x40b438`), `D3DFORMAT`, mip chains, `LockRect`, vertex strides, and
   `DrawPrimitiveUP` API call parity are out of scope.
-- Unused `DXDRAW` (`0x40d040`), `FX..FPY`, `TSX/TSY`, `TRANSITION2`, `RID`, and pixel-shader blend modes
-  4/8/10–18 (0 sites in Euphoria) are out of scope.
-- Windows GDI glyph pixel equality and x86 MMX 2-pixel pair vs. odd-tail 1-LSB rounding quirks
-  (`0x4020d4`, `0x401124`) are out of scope for the pure-Unicorn loop; approved external
-  Windows/Wine reference frames or manual anchors are separate supplementary evidence (`RE-GOAL.md`
-  Phase Ⅳ extension). Windows VM / Wine / apitrace screenshot differentials and official per-frame
-  command counts are not part of deterministic Unicorn comparison.
+- Paths unused by Euphoria are outside the gameplay validation matrix: `DXDRAW` (`0x40d040`),
+  `FX..FPY`, `TSX/TSY`, `RID`, and pixel-shader blend modes 4/8/10–18 (0 corpus sites).
+  `TRANSITION2` is nevertheless fully documented in §7.6 for completeness.
+- Windows GDI glyph pixel equality, the x86 MMX pair/odd-tail 1-LSB quirks (`0x4020d4`, `0x401124`),
+  Windows VM/Wine/apitrace screenshot differentials, and decoded movie/video pixel oracles are not
+  part of deterministic Unicorn comparison. External Windows/Wine GDI reference frames and movie
+  pixel oracles are tracked in the `RE-GOAL.md` Backlog: this host has no Windows environment and the
+  Switch target cannot guarantee identical output on those points. GDI API stubs exercise calls,
+  layout, metrics, and caches while glyph pixels remain marked unverified.
 
-**Phase Ⅳ replay harness approximations** (`reverse/scripts/run_p4_replay_oracle.py`, `uc_oracle.py`):
-the recorded-trace oracle executes CG/CGACT/CGEND, `FONT`, and truthy `CGACT TEXT` through real
-handlers over the root layer tree, with stdcall-correct IAT stubs for the GDI calls
-(`SelectObject`, `TextOutA`, `CreateCompatibleDC`, `SetBkMode`, `CreateFontIndirectA`,
-`CreateDIBSection`, `DeleteObject`, `DeleteDC`, `GetDC`, `ReleaseDC`, `SetTextColor`) and the
-minimal Win32 helpers `WINDOWINFO` calls (`GetLocalTime`, `GetClientRect`, `GetWindowRect`,
-`IsIconic`, `GetWindowLongA`). `TextOutA` writes a fixed `0xff` test DIB, so calls, layout, metrics,
-and caches are structurally exercised while GDI glyph pixels stay unverified; replay reports
-`gdi_text_commands`, `gdi_textout`, `gdi_calls`, and `gdi_init_calls`. `CGINFO` runs through its
-real handler and its integer result is compared with the port's `query_result` line; the trace line
-carries the port's cursor position (`pointer`, read from `GfxState::pointer` through
-`GraphicsHost::pointer`), and the oracle sets the window cursor (`win+0x2ac/0x2b0`,
-`Oracle.set_cursor`) before each `CGINFO`, so `COLOR` and `ONMOUSE`/`ONMOUSE2`/`ONMOUSE3` queries are
-compared like the integer property queries (string results stay classified as `string-result` when
-they occur); `WINDOWINFO` integer queries are replayed and compared; `FONTINFO` numeric style fields are replayed through the real handler and compared against the engine text context, while font enumeration fields remain `font-environment`; per-command graphics state (`gfx_state` with the full layer table, numeric text style, and image-buffer SHA-256 digests) is exported when `EUPHORIA_COMMAND_TRACE_STATE` is set (optionally limited by `EUPHORIA_COMMAND_TRACE_STATE_FRAMES`) and compared against the engine tree and buffers;
-the ID classifier `0x40ccbc` runs for real with the start-up's path-special table installed
-and names are byte-exact (trace strings `\u00XX` per byte, latin-1 engine strings, CP932 asset keys); missing
-assets fall back to the engine 1×1 default
-`(128,128,128,0)` via `ResidentAssets`; `EUPHORIA_PRELOAD_FILE` preloads NUL-separated trace asset keys
-at boot; image jobs run synchronously with index 0; the kernel harness's 10-million-instruction cap per
-call is lifted for the oracle (`Engine.max_instructions = 0`: a group `CGACT` composes every visible
-child of the set before its operation, and the cap would stop the handler inside that compose before
-the operation itself runs); and end-of-frame snapshots are written after
-render/bake; malloc/realloc/free use a harness bump allocator with exact-size free-list reuse and
-released per-command `ARG_STR` buffers rather than the Windows heap (heap placements above
-`0x80000000` are a known harness hazard and are kept out of the mapped working range). Frame
-pixels are compared separately: `EUPHORIA_FRAME_DIGEST=<path>` makes the engine write per-frame
-`frame/width/height/digest/rgb_digest` SHA-256 lines over the deterministic soft `last_surface`, and
-`EUPHORIA_FRAME_DUMP_DIR` with `EUPHORIA_FRAME_DUMP_FRAMES` (`all` or a list) writes raw RGBA for
-selected frames. `run_p4_replay_oracle.py --frame-digests` calls the real CPU compositor
-(`0x421904` / game twin `0x421ec0`) on the root window and compares `rgb_digest`; mismatches can load
-raw dumps (`--frame-raw-dir`) to report `diff_pixels` and the first differing coordinate. The oracle's
-Pillow asset loader applies the engine's post-decode transparent-pixel normaliser (`0x426af0`, game
-`0x4265b0`: `alpha == 0` pixels become RGB `(128,128,128)`), matching `decode_asset` in the port; the
-compose path saves/restores root `+0x7e` and prefills the root buffer with opaque black
-before composing, and `rgb_digest` ignores the root alpha byte
-because the presented port surface is opaque. Frames from the first `CGACT TEXT` onward are classified
-`pixel_not_comparable["gdi-text"]`, not pixel passes. Final both-build matrix results: `boot-title`
-780/780, `title-config` 540/540 and `full-run` 540/540 strict frames match RGB digests on both builds;
-the other 13 scenarios compare 917 frames each (remaining frames `gdi-text`): all 917 match on the
-game build, and on the SDK build 127 frames (621–747) per scenario differ by the documented
-SDK-vs-game kernel-build difference because the port soft renderer ships `KernelBuild::Game` (sampled
-frames 621–625: 175–3970 pixels per frame, max delta 1, port one above the SDK oracle). The matrix
-runs with zero faults, zero layer-table divergence, zero row divergence and zero query-value
-divergence on both builds. Large
-traces stay in the work directory under a retention policy. See `RE-GOAL.md` Phase Ⅳ and its harness-stub
-inventory for the full effect on validation.
+**Phase Ⅳ replay oracle and frame matrix.** `reverse/scripts/run_p4_replay_oracle.py` (`uc_oracle.py`)
+replays recorded traces through real handlers (CG/CGACT/CGEND, `FONT`, truthy `CGACT TEXT`, CGINFO,
+WINDOWINFO, FONTINFO) and compares layer tables, per-command rows, per-command `gfx_state` (full
+layers, numeric text style, image-buffer SHA-256 digests when `EUPHORIA_COMMAND_TRACE_STATE` is set),
+query results, and screen RGB digests. GDI and minimal Win32 calls use stdcall-correct IAT stubs;
+`TextOutA` writes a fixed `0xff` DIB, so text frames from the first `CGACT TEXT` onward are
+`pixel_not_comparable["gdi-text"]` rather than pixel passes. The oracle runs the real ID classifier
+(`0x40ccbc`) with the start-up path-special table, matches CP932 bytes exactly, uses the engine
+transparent-pixel normaliser (`alpha == 0 → RGB 128`) and the 1×1 missing-asset fallback, preloads
+trace asset keys through `EUPHORIA_PRELOAD_FILE`, executes image jobs synchronously, and lifts the
+10-million-instruction cap for group `CGACT` composition. Frame digests come from
+`EUPHORIA_FRAME_DIGEST` over the deterministic soft `last_surface`; `EUPHORIA_FRAME_DUMP_DIR` plus
+`EUPHORIA_FRAME_DUMP_FRAMES` supplies raw RGBA for selected frames, and `--frame-digests` compares
+them with the real CPU compositor (`0x421904` / game `0x421ec0`) on the root window. The complete
+harness-stub inventory and acceptance rules live in `RE-GOAL.md` Phase Ⅳ.
 
-#### 8.2.3 Verified rules and port wiring
+Final both-build matrix: `boot-title` 780/780, `title-config` 540/540, and `full-run` 540/540 strict
+frames match RGB digests on both builds. The other 13 scenarios compare 917 strict frames each
+(remaining frames `gdi-text`): all 917 match on the game build; on the SDK build 127 frames per
+scenario (621–747) differ only by the documented SDK-vs-game kernel-build difference because the
+port ships `KernelBuild::Game` (max delta 1). Every scenario has zero harness faults, zero
+layer-table/row divergence, and zero query-value divergence on both builds; large traces stay in the
+work directory under a retention policy.
 
-- **Main scene path is CPU software composition, not per-layer `DXDRAW`** (sequence as in §8.2.1). When
+#### 8.3.3 Verified rules and port wiring
+
+- **Main scene path is CPU software composition, not per-layer `DXDRAW`** (sequence as in §8.3.1). When
   `[0x5b3600] != 0`, VM and `0x426c74` still run while compose, present and dirty-clear are skipped;
   rerun flag `[0x7e06c0]` loops `0x404208` before `0x426c74` and `0x421911`; group `CG[ID='G/' SX=...]`
   synchronously runs `0x426c74` then `0x421911` inside `CG` (`render_frame_timing_vectors.json`,
@@ -1941,11 +1955,11 @@ inventory for the full effect on validation.
   (`0x445b34` + real `zlib` `0x482b04`) is byte-identical on round-trip for both `2×2` and Euphoria's
   `112×84` thumbnail dimensions (§9).
 - **Acceptance:** automated parity uses the Unicorn vectors, `cargo test` (`yu-gfx`, `yu-render`,
-  `yu-engine`), the GPU command matrix and fixed/incremental random exploration. Visual approval uses
-  the existing `euphoria-perf --gpu --scenario title-config,menu-config,s139-sprites,hover-buttons
-  --shots` replay workflow.
+  `yu-engine`), the GPU command matrix, and fixed/incremental random exploration. GPU regression
+  captures use `euphoria-perf --gpu --scenario title-config,menu-config,s139-sprites,hover-buttons
+  --shots`.
 
-#### 8.2.4 Dual-build address map [S]
+#### 8.3.4 Dual-build address map [S]
 
 Every game address below is produced by the generators (`reverse/scripts/map_sdk_to_game.py`,
 `map_normalized.py`) or derived from them at run time (`game_map`: instruction pairing, call
@@ -1974,21 +1988,21 @@ the §1 and §2 tables.
 | `WINDOW` / `WINDOWINFO` | `0x44e4f0` / `0x450130` | `0x44f814` / `0x4514a8` | Window struct fields, `CAPTION` string, per-field queries |
 | `MATH3D` | `0x440d50` | `0x441a2c` | Perspective projection with `1.28` position scale (`0x572570`; the 0.474 handler has no such constant — `p1_word_font_math_win_vectors_game.json` shows the one difference, the same inputs projecting to 462 vs 434, reproduced by the port's `math3d_project` with scale 1.0 / 1.28) |
 
-#### 8.2.5 Port parity audit and explicit contracts
+#### 8.3.5 Port parity audit and explicit contracts
 
 | Item | Original 0.474 `[U]` | Current Port (`yu-gfx` / `yu-render`) | Status / Decision |
 |---|---|---|---|
-| Z ordering & `CG[Z=...]` reinsertion | Strict `<` ascending Z; `CG[Z]` moves node to tail of target Z bucket | `yu-gfx/src/state.rs` (`reinsert_z_tail`) | **Closed & fixed** |
-| Child group opacity (`in_DL=1 → flag7e=0`) | Child group cleared black, composited opaquely into parent using group `A` / mask | `wgpu` (`OPAQUE_TEX=1u` in `quad.wgsl`), `soft` (`px[3]=255` incl. snapshot replay) | **Closed & aligned** |
-| Default sampler state | `LINEAR / LINEAR / POINT / CLAMP` (stages 0–2, present scaling only) | `yu-engine/src/engine.rs` (`Linear / Linear / Point`) | **Closed & aligned** |
+| Z ordering & `CG[Z=...]` reinsertion | Strict `<` ascending Z; `CG[Z]` moves node to tail of target Z bucket | `yu-gfx/src/state.rs` (`reinsert_z_tail`) | **Closed** |
+| Child group opacity (`in_DL=1 → flag7e=0`) | Child group cleared black, composited opaquely into parent using group `A` / mask | `wgpu` (`OPAQUE_TEX=1u` in `quad.wgsl`), `soft` (`px[3]=255` incl. snapshot replay) | **Closed** |
+| Default sampler state | `LINEAR / LINEAR / POINT / CLAMP` (stages 0–2, present scaling only) | `yu-engine/src/engine.rs` (`Linear / Linear / Point`) | **Closed** |
 | Switch screen mapping | Windows `0x41127c` modes 0–3 (`0x7e046c`) | `yu-host-switch/src/viewport.rs` (`fit_viewport`, 4:3 centered, linear) | **Explicit Switch contract** |
-| `CG[FILE='' SX=w SY=h]` fill | `(0,0) = (128,128,128,0)`, all remaining pixels `0xFF000000` `(0,0,0,255)` (`0x42041c`) | G050h publishes an immutable Snapshot with transparent-grey origin and opaque-black expansion (`yu-gfx/src/state.rs`) | **Closed & fixed** |
-| `MEIDO` (`0x42ef58`) | `lut[x] = x + (((255−x)*max(v−128,0)) >> 7) − ((x*max(128−v,0)) >> 7)` per B/G/R byte of `SET`, low byte stored | `yu-gfx/src/surface/glyph.rs` (`meido_channel`), WGSL `transform.wgsl` mode 3 | **Closed & fixed** (1,036 pixels) |
-| `CG[MID]` mask channel | Alpha ← mask **byte 0 (Blue)**; flag `+0x7e` set | `FrozenSurface::masked`, `soft::render` `mask_alpha`, WGSL `composite.wgsl` mode 3 | **Closed & fixed** |
-| `CG[T/TID/TA]` mask transition | Integer LUT at `0x767060` (§8.3) | `yu_gfx::mask_transition_normal` exact Normal kernels in `surface/composite.rs`/`soft::render`, `mask_transition_alpha` coverage helper; GPU `transition_mask_normal.wgsl`/`transition_psc.wgsl` | **Closed** on CPU (17,920 LUT entries; exact `0x402f40`/`0x4148f8` arithmetic) |
-| `CGINFO[ONMOUSE/ONMOUSE2/ONMOUSE3]` | Window client bounds check, ancestor-group offset accumulation, `B\|G<<8\|R<<16` / alpha / `A<<24\|R<<16\|G<<8\|B`; `E=0`/`A=0` still return the pixel | `yu-gfx/src/state.rs` (`query_onmouse`) | **Closed & fixed** |
-| Sound pan out of range | `p < 0` or `p > 512` → centre (0 dB) | `yu-sound/src/mixer.rs` (`pan_hundredths_db`) | **Closed & fixed** |
-| CPU blend modes 0–9 | Exact per-kernel integer semantics (scalar/MMX row paths, alpha-channel handling, Screen pair carry) | Soft: `yu-gfx::surface::kernels::RowKernel` (`soft/render.rs`); GPU: fixed-function `blend_state` + `SRC_MODE` stage reduction (`quad.wgsl`, `pipelines.rs`) — **deviates structurally** for Lighten/Darken at `0<A<256` (`max/min(dst, src·eff)` vs `lerp`), Subtract and the alpha channel, ±1–2 LSB elsewhere | **Soft closed on both runtimes** (`cpu_blend_grid.tsv`, `cpu_blend_rows.tsv`, `cpu_blend_capture.tsv`: 24 316 pixels + the same three `*_game.tsv` on `euphoriaHD.exe`, `cpu_blend_grid_game_diff.json` pinning the 1 098 differing cells to the two changed kernels); GPU contract reopened as a known gap |
+| `CG[FILE='' SX=w SY=h]` fill | `(0,0) = (128,128,128,0)`, all remaining pixels `0xFF000000` `(0,0,0,255)` (`0x42041c`) | G050h publishes an immutable Snapshot with transparent-grey origin and opaque-black expansion (`yu-gfx/src/state.rs`) | **Closed** |
+| `MEIDO` (`0x42ef58`) | `lut[x] = x + (((255−x)*max(v−128,0)) >> 7) − ((x*max(128−v,0)) >> 7)` per B/G/R byte of `SET`, low byte stored | `yu-gfx/src/surface/glyph.rs` (`meido_channel`), WGSL `transform.wgsl` mode 3 | **Closed** (1,036 pixels) |
+| `CG[MID]` mask channel | Alpha ← mask **byte 0 (Blue)**; flag `+0x7e` set | `FrozenSurface::masked`, `soft::render` `mask_alpha`, WGSL `composite.wgsl` mode 3 | **Closed** |
+| `CG[T/TID/TA]` mask transition | Integer LUT at `0x767060` (§8.4) | `yu_gfx::mask_transition_normal` exact Normal kernels in `surface/composite.rs`/`soft::render`, `mask_transition_alpha` coverage helper; GPU `transition_mask_normal.wgsl`/`transition_psc.wgsl` | **Closed** on CPU (17,920 LUT entries; exact `0x402f40`/`0x4148f8` arithmetic) |
+| `CGINFO[ONMOUSE/ONMOUSE2/ONMOUSE3]` | Window client bounds check, ancestor-group offset accumulation, `B\|G<<8\|R<<16` / alpha / `A<<24\|R<<16\|G<<8\|B`; `E=0`/`A=0` still return the pixel | `yu-gfx/src/state.rs` (`query_onmouse`) | **Closed** |
+| Sound pan out of range | `p < 0` or `p > 512` → centre (0 dB) | `yu-sound/src/mixer.rs` (`pan_hundredths_db`) | **Closed** |
+| CPU blend modes 0–9 | Exact per-kernel integer semantics (scalar/MMX row paths, alpha-channel handling, Screen pair carry) | Soft: `yu-gfx::surface::kernels::RowKernel` (`soft/render.rs`); GPU: fixed-function `blend_state` + `SRC_MODE` stage reduction (`quad.wgsl`, `pipelines.rs`) — **deviates structurally** for Lighten/Darken at `0<A<256` (`max/min(dst, src·eff)` vs `lerp`), Subtract and the alpha channel, ±1–2 LSB elsewhere | **Soft closed on both runtimes** (`cpu_blend_grid.tsv`, `cpu_blend_rows.tsv`, `cpu_blend_capture.tsv`: 24 316 pixels + the same three `*_game.tsv` on `euphoriaHD.exe`, `cpu_blend_grid_game_diff.json` pinning the 1 098 differing cells to the two changed kernels); GPU fixed-function contract documented separately (see §8.3.5) |
 | `MODE=1` Add (`flag7e=1`) vs GPU `SrcAlpha / One / Add` | `dst + ((min(dst+src,255)-dst)*a >> 8)` vs `min(dst + src*a, 255)`: `227` vs `255` at `dst=200,src=200,a=128` | GPU `SrcAlpha / One / Add` | **Explicit port contract** (avoids per-draw dst ping-pong on Switch GPU; reopen only if real Euphoria scenes show visible highlight error). Soft is exact. |
 | `CG[FILE]` transparency flag → `Layer::alpha_aware` | PNG ct 4/6 / 32-bit BMP set `img+0x7e`; RECTPAINT variants (`rectpaint_flag_vectors.json`), the SIZE family's source-to-target flag copy (`cgact_command_vectors.json`), and resize follow the real handler; COPY/COPY2 copy the flag (`0x42ab47`); `FILE=''` canvases keep the flag clear (`empty_canvas_flag_vectors.json`) | `TextureStore::has_alpha_channel` consulted in `soft::render::draw_layer` and `GfxState::layer_pixel_alpha` for `TextureRef::Asset`; `alpha_aware` for effects/copies; `FILE=''` canvases stay clear | **Closed** (`soft_screen_blend_pixels`, `soft_glyph_copy_pixels`, `empty_canvas_composites_opaque_like_job_0x65`); GfxState-side composites (`surface/composite.rs`) run the game kernels through `RowKernel` with the same flag since G054o |
 | Masked compositor jobs `0x66`/`0x68` (`CG[T/TID/TA]`) | Progress (`img+0x7A`) 0 schedules no job; softness (`img+0x7C`) 0 is a uniform fade, 256 a hard threshold on mask blue; softness 1..255 uses the LUT (`0x767060`, `(raw·A)>>8`, clamped above only). Job `0x66` reads **every** mask channel byte only for an opaque layer (alpha 256) with `TA != 256`; a layer alpha below 256 (or `TA == 256`, or per-pixel alpha) selects the scalar LUT path inside the same job, which reads byte 0 (blue) for all channels (`p0_transition_mask_vectors.json` `t128_ta64_a256` per channel vs `t128_ta64_a128` blue-only; `kernel_edges.t128_ta65_a128_op.job` is still `"0x66"`). The opaque `TA != 256` per-channel path also writes the fourth (alpha) byte using mask byte 3 (`p0_transition_mask_vectors.json` `kernel_edges.t128_ta65_a256_op_alpha`: destination alpha 200, source alpha 128, mask alpha 255 → output alpha 128), while the scalar, threshold and per-pixel-alpha jobs leave alpha untouched (`render_compositor_vectors` `r2_mask_kernel_notes` `opaque_dst_alpha_200` is the TA=256 scalar path) | `soft::render::draw_image`, the GfxState group composite and the matrix model: `mask_transition_normal` implements the exact Normal kernels (per-channel `dst + ((src*w)>>8) - ((dst*w)>>8)` for opaque `TA != 256`; LUT scalar/alpha formulas for alpha < 256, `TA == 256` and per-pixel alpha; blue byte otherwise), with `mask_transition_alpha` + `blend_channel_shader` kept only as the non-Normal fallback; `T >= 256` ignores the mask and uses the ordinary layer blend; dst alpha written only by the opaque per-channel path (`transition_mask_lut_and_pixels_match_0474`, `transition_mask_channel_reads_match_the_masked_jobs` — the latter through `draw_image` on a mask whose channels differ, so the blue-only jobs read the surfaces' blue byte) | **Closed on CPU** (`t128_reverse` R=191 → 96; `soft_masked_transition_pixels` matches the engine evidence); remaining residual is the MMX pair first-pixel `mm1` carry (±1, unknown job-entry state). GPU `transition_mask_normal.wgsl` keeps the separate fixed-function coverage approximation (§15) |
@@ -1996,7 +2010,7 @@ the §1 and §2 tables.
 | Empty visible group (`ops.is_empty()`) | Clears/draws black `SX×SY` rect into parent | `yu-gfx` omits offscreen pass for empty groups | **Explicit optimization contract** (reopen if any script relies on empty-group black fill) |
 | MMX pair vs odd-tail rounding (`0x4020d4`/`0x4020f8`, `0x401124`) | 1-LSB difference between 2-pixel SIMD pairs and trailing odd pixel; the game build's `0x4020f8` additionally reads the previous kernel call's `mm3` at its first pixel | Scalar head/tail pixels and the within-job `mm3` thread are modelled per physical channel (`RowKernel`, RGBA surfaces); a job's first row starts from zero (`cpu_blend_mm3_game.json`: every recorded cell enters `0x4020f8` with a zero register) and the 16-scenario frame-pixel matrix shows no pixel attributable to it | **Closed** (`cpu_blend_rows_game.tsv`, `cpu_blend_mm3_game.json`, Phase Ⅳ pixel matrix) |
 
-#### 8.2.6 Status and reproduction
+#### 8.3.6 Status and reproduction
 
 | ID | Task | Priority | Status | Evidence |
 |---|---|---|---|---|
@@ -2007,7 +2021,7 @@ the §1 and §2 tables.
 | R5 | Sampler & filter states | P1 | **Closed `[U]`** | `reverse/evidence/render_sampler_vectors.json` |
 | R6 | `CGINFO[COLOR]` & `SAVE` thumbnail residuals | P1 | **Closed `[U]`** | `reverse/evidence/render_residual_vectors.json` |
 | R7 | Degenerate & boundary cases | P1 | **Closed `[U]`** | `reverse/evidence/render_compositor_vectors.json`, `render_boundary_vectors.json`, `render_dirty_vectors.json` |
-| R8 | Reference frames & end-to-end acceptance | P1 | **Integrated (Unicorn oracle + Rust `soft`/`wgpu` + `euphoria-perf`)** | `yu-gfx` / `yu-engine` oracle tests; `RENDER-2.0.md` §7 |
+| R8 | Frame-digest oracle & end-to-end acceptance | P1 | **Integrated (Unicorn oracle + Rust `soft`/`wgpu` + `euphoria-perf`)** | `yu-gfx` / `yu-engine` oracle tests; `RENDER-2.0.md` §7 |
 | C1 | Corpus-driven `(command, keyword_set)` audit | P0 | **Closed `[C]`** | `reverse/evidence/corpus_coverage_audit.json` |
 | C2 | `MEIDO`, `CG[MID]`, `CG[T/TID/TA]` mask semantics | P0 | **Closed `[U]`** (tone kernels identical on the game build, 5/5) | `p0_tone_kernel_vectors.json`, `p0_tone_kernel_vectors_game{,_diff}.json`, `p0_transition_mask_vectors.json` |
 | C3 | `CGINFO[ONMOUSE*]` hit testing | P0 | **Closed `[U]`** (game build identical, `SET/SET2` keywords 22/23) | `p0_cginfo_vectors.json`, `p0_cginfo_vectors_game{,_diff}.json` |
@@ -2018,43 +2032,23 @@ the §1 and §2 tables.
 | C8 | Decoder range kinds, float-typed integer keywords, LET compound operators, loop limits ≤ −2 | P0 | **Closed `[U]`** (range kinds 1–28 on both sides of every bound, the nine FLT operators through `0x43ed98`, LOOPEND/IFBREAK/ELSE/IFBLEND/RETURN on their real handlers; range kinds and float keywords identical on the game build, 2/2) | `p0_arg_range_vectors.json`, `p0_arg_range_vectors_game{,_diff}.json`, `p0_flow_let_ops_vectors.json`, `flow_sequence_vectors.json`, `let_command_vectors.json` |
 
 ```sh
-# 1. Regenerate and verify the render and command Unicorn suites (from repo root)
+# 1. Regenerate Unicorn evidence (from repo root)
 python reverse/scripts/audit_corpus_coverage.py
-python reverse/scripts/run_render_compositor.py
-python reverse/scripts/run_render_frame_timing.py
-python reverse/scripts/run_render_samplers.py
-python reverse/scripts/run_render_residuals.py
-python reverse/scripts/run_p0_transition_mask.py
-python reverse/scripts/run_p0_cginfo.py
-python reverse/scripts/run_p0_tone_kernels.py
-python reverse/scripts/run_p0_dialog_underscore.py
-python reverse/scripts/run_p0_window.py
-python reverse/scripts/run_p0_arg_ranges.py
-python reverse/scripts/run_p1_var_and_save.py
-python reverse/scripts/run_p1_word_font_math_win.py
-python reverse/scripts/run_p1_math3d_and_blends.py
-python reverse/scripts/run_p2_system_media.py
-python reverse/scripts/run_p0_flow_let_ops.py
-python reverse/scripts/run_p0_fpcw.py
-python reverse/scripts/run_p0_transition2.py
-python reverse/scripts/run_p2_remaining_commands.py
-python reverse/scripts/run_screen_copy_timing.py
-python reverse/scripts/run_p3_decoder_table.py
-python reverse/scripts/run_unsized_set.py
-python reverse/scripts/run_rotation_vectors.py
-python reverse/scripts/run_cgact_pixels.py
+for s in run_render_compositor.py run_render_frame_timing.py run_render_samplers.py \
+  run_render_residuals.py run_p0_transition_mask.py run_p0_cginfo.py run_p0_tone_kernels.py \
+  run_p0_dialog_underscore.py run_p0_window.py run_p0_arg_ranges.py run_p1_var_and_save.py \
+  run_p1_word_font_math_win.py run_p1_math3d_and_blends.py run_p2_system_media.py \
+  run_p0_flow_let_ops.py run_p0_fpcw.py run_p0_transition2.py run_p2_remaining_commands.py \
+  run_screen_copy_timing.py run_p3_decoder_table.py run_unsized_set.py run_rotation_vectors.py \
+  run_cgact_pixels.py; do python reverse/scripts/$s; done
 (cd reverse && shasum -a 256 -c SHA256SUMS)
 
-# 2. Verify Rust parity across runtime, graphics, render, sound and engine (from engine/)
+# 2. Verify Rust parity (from engine/)
 cargo test --profile fast --locked -p yu-rt -p yu-gfx -p yu-render -p yu-sound -p yu-engine --lib -- --test-threads=1
-cargo test --profile fast --locked -p yu-engine --lib gpu_screen_blend_pixels -- --ignored --test-threads=1
-cargo test --profile fast --locked -p yu-engine --lib gpu_masked_transition_pixels -- --ignored --test-threads=1
-cargo test --profile fast --locked -p yu-engine --lib gpu_cgact_rotation_matches_unicorn_vectors -- --ignored --test-threads=1
-cargo test --profile fast --locked -p yu-engine --lib gpu_cgact_pixels_match_0474_unicorn_vectors -- --ignored --test-threads=1
-cargo test --profile fast --locked -p yu-engine --lib compositor_oracle_z_reinsert_group_opaque_and_clipping_gpu -- --ignored --test-threads=1
+cargo test --profile fast --locked -p yu-engine --lib -- --ignored --test-threads=1
 ```
 
-### 8.3 Mask transitions `CG[T/TID/TA]` in the CPU compositor [U]
+### 8.4 Mask transitions `CG[T/TID/TA]` in the CPU compositor [U]
 
 `0x421911` rebuilds a 256-entry integer LUT at `0x767060` from the layer's live progress `T`
 (`img+0x7a`), softness `TA` (`img+0x7c`) and `A` (`img+0x78`) before dispatching the masked worker
@@ -2100,10 +2094,9 @@ transition shader (`transition_mask_normal.wgsl`) keeps its fixed-function cover
 (§15). `mask_transition_alpha` remains the u8 coverage helper. `T=0` skips the layer entirely;
 `T >= 256` ignores the mask and uses the ordinary layer job;
 `TA=0` gives a mask-independent fade at weight `T+1`; `TA=256` with the mask present uses the LUT
-hard threshold on mask blue (`m=255` reveals completely while `m=0` stays hidden). The previous
-`fade = T / (256/(256/TA+128)) / 256` float model is retired.
+hard threshold on mask blue (`m=255` reveals completely while `m=0` stays hidden).
 
-### 8.4 `CGINFO[ONMOUSE*]` hit testing [U]
+### 8.5 `CGINFO[ONMOUSE*]` hit testing [U]
 
 `CGINFO` (`0x437600`) with `ONMOUSE`/`ONMOUSE2`/`ONMOUSE3` (`p0_cginfo_vectors.json`): the query
 point is the window cursor (`window+0x2ac/0x2b0`) or the explicit `SET`/`SET2` override. It is first
@@ -2267,87 +2260,32 @@ arguments. The key tables are inlined below and in §10–§11.
 
 ### 11.1 Why the settings screen produces so many "empty renders" [C, S]
 
-The configuration screen was the worst case in early port profiles (≈10 000 placeholder layers at close,
-COPY2 logs from zero-size sources, 23 k commands per idle frame). The corpus and the engine binary
-explain all three symptoms; the port implements the no-node semantics.
+The old settings-screen cost profile (≈10,000 placeholder layers at close, COPY2 logs from zero-size
+sources, ~23k commands per idle frame) is explained by the ERIS button scripts and the 0.474
+semantics:
 
-**(a) The screen is glue plus the button macro library.** `es_config.yst` (yst00033, 1 633 commands)
-contains 12 `CG` commands in total; everything else is `GOSUB es.BT.ONOFF.SET` ×142,
-`es.BT.SLIDE.PER.SET` ×36, `es.SLIDER.SYNC` ×32, `es.BT.A.AFTER.SET` ×8, `es.BT.END.SET` ×4 …
-(`pattern_*.tsv`, `cgact_per_script.tsv`). The screen designer (`UserDesign/コンフィグ画面設計.txt`)
-emits widget declarations; the layers are created by `es_button.yst`.
-
-**(b) Every widget owns five state layers and a scratch chain.** `es_button.yst` names its layers by
-string concatenation per frame: `BT.OFF.n`, `BT.OVER.n`, `BT.ON.n`, `BT.ONOV.n`, `BT.NA.n` for each
-registered button index n (L829–L833, pc555–575). The per-frame draw routine (pc1901–2106, called via
-`es.BT.BTLOOP`/`es.BT.DRAW`) does, for every button and every state:
-
-1. `CG[ID='BT.ON'+n Z FILE=<file>]` — the `CG` handler **re-decodes the image** when the layer exists
-   (`0x42306c` → decoder, realloc). A layer that was never drawn is created here.
-2. `CG[ID=… E=1 X Y MODE]` — position/visibility bookkeeping (deferred, see (d)).
-3. `CGACT[ID=… RECTPAINT3=1 SET=<colour>]` under an `IF` — a solid fill over the state layer.
-4. Slices: `CG[ID=<tmp> Z FILE='']` (blank 1×1 buffer) then
-   `CGACT[ID=BT.OFF.TMP ID2=<tmp> COPY2=1 X=x X2=x+w]` — a fresh layer and a fresh `w×h` buffer
-   **every frame for every visible button** (pc1950–1968, 2005–2026, 2060–2081).
-5. `CGACT[ID=<tmp> SIZE=1 X Y X2 Y2 SX SY]` followed by
-   `CGACT[ID=<tmp> RESIZE=1 X=1 Y=1 X2=1 Y2=1]` ×2 (kw 37 = RESIZE) — the layer is shrunk to a
-   **1×1 canvas** and then shown with `E=1` (pc1987–1998): a visible layer that cannot produce pixels.
-6. `COPY2 X=0 … X2=-1` does not produce a 0-wide buffer: COPY2 is outside the raw-region set, so
-   the complete handler clamps X2 to 0 and emits a compact one-column copy (§7.3). Empty output
-   requires a region that is reversed after clamping; the dispatcher then publishes its 0×0
-   allocation.
-
-So "empty renders" are a property of the ERIS button system: state layers at 1×1, slice layers at
-0×0 or 1×1, and dozens of blank scratch layers, all `E=1` with alpha 255.
-
-**(c) Closing the screen hides buttons that were never created.** `es.BT.END.SET` (pc543–579, called
-62 times across the scripts) runs **five loops — one per state name — over the whole registered index
-range**, not over existing layers: `CG[ID='BT.OFF'+n E=@e A=@a]`, `BT.OVER`, `BT.ON`, `BT.ONOV`,
-`BT.NA` (pc554–576). With a range of 100 indices × 96 widgets that is the measured 9 600 `CG[A=0]`
-plus 96 `CG[E=0,A=0]`. In 0.474 these are **free**: a `CG` without `FILE`/`RID` on a missing layer
-returns before doing anything (`0x4215c6–0x421601`, §7.1); the official engine never has those layers.
-The port follows the same no-node rule (a `CG` without `FILE`/`RID` on a missing layer creates nothing);
-materialising a blank layer per `A=` would add 9 696 nodes to traversal, dirty propagation and frame
-collection at that site.
-
-**(d) Visibility and alpha are deferred; the presenter skips hidden layers.** The `CG` handler only
-records *pending* E and A (`img+0x83/+0x82`, `+0x86/+0x84`, alpha on a 0x100 scale via `0x4217e0`).
-`FUN_00426c74` walks the tree at the frame boundary, copies them into the live `img+0x81` (E) and
-`img+0x78` (alpha), and marks the rectangle dirty only when a value actually changed. The presenter
-(`FUN_0040f424`) checks the live E flag: **`E == 0` → nothing is drawn** (a GDI-fallback window is
-cleared with a 1×1 `StretchDIBits`); `E == 1 && dirty` → upload/draw (`FUN_0040f538`). Alpha-0 layers
-are **not** skipped — they are drawn transparent — so alpha hiding is "empty work" in the official
-engine as well; E hiding is not.
-
-**(e) No image operation short-circuits on visibility or size.** Neither the `CGACT` fall-through chain
-nor `FUN_00429f19`, `0x42ba64` (RECTPAINT) or the SIZE/MERGE kernels test E, alpha, width or height.
-Empty regions simply run zero loop iterations; 1×1 buffers cost one pixel; `SIZE` on a 1×1 source
-allocates the minimum buffer. Empty operations are therefore *cheap* in the official engine
-(≈68 ns per command) rather than absent, and the per-frame cost of the button system is dominated by
-the string building around them (`es._inttostr` + concatenation for every layer name, every frame).
-
-**Consequences for the port**
-
-1. The port adopts the 0.474 semantics for Euphoria: `CG[ID=missing, no FILE/RID]` does not create a node.
-   This removes the 9 696-node spike without a lightweight-layer representation. (Keep the A-rule only
-   behind the version switch for later engines.)
-2. Mirror the official skip points exactly: hidden (`E=0`) layers leave the frame before pass planning;
-   zero-size images produce no surface version, no texture and no pass; `COPY2` with an empty region
-   publishes an empty surface (G040 already does this for missing sources). Alpha-0 layers may be
-   dropped as well — the official result is a transparent draw, which is invisible either way.
-3. Do not try to make the button-system slices cheap by caching across frames in a way that changes
-   observable state: the script creates a new blank layer and a new buffer per frame on purpose
-   (position-dependent text/knob strips). The saving has to come from cheap empty operations
-   (`FILE=''` → 1×1 solid, no texture; `SIZE`/`RESIZE` to 1×1 → drop the buffer) and from skipping
-   the string work in AOT, not from deferring the script's commands.
-4. The `es.esccg1–3` layers (`es_config.yst` L52 table, L315–320 creation, files under
-   `緊急回避用ダミー画像/dummy1-3`, existence probed at L273 and in `es_screenchange.yst` L173–177) are
-   a **script-level** convention of ERIS: when a requested widget image is missing, the macros load
-   the dummy image instead. The engine's `ERROR` command (cmd 13, `0x45aa4c`) is unrelated to this —
-   it only sets the per-command error mode `(&DAT_00665a41)[cmd-1] = SET` (the flag the `CG` handler
-   consults for missing layers: 0 = ignore, other = fatal); Euphoria sets it once, in `es_eris.yst`
-   L28, for `COM_CGACT`. Neither mechanism creates or hides layers beyond what §7.1 describes, and
-   neither is connected to `SYSTEMINFO`.
+- `es_config.yst` (1,633 commands) has only 12 `CG` commands; widgets come from the button macros
+  (`es_button.yst`). Every registered button owns five state layers (`BT.OFF/OVER/ON/ONOV/NA.n`,
+  created by `es_button.yst` L829–L833), and each frame the draw routine re-decodes the CG file,
+  sets properties, paints `RECTPAINT3`, creates scratch slices via `CG[FILE='']` + `COPY2`, then
+  shrinks each slice to 1×1 with `SIZE` + two `RESIZE=1` calls (pc1950–2081).
+- Closing the screen (`es.BT.END.SET`, pc543–579, 62 call sites) loops over all 100 registered
+  indices × 96 widgets and emits `CG[ID=… E=… A=…]` for missing layers — the measured 9,600
+  `CG[A=0]` plus 96 `CG[E=0,A=0]`. In 0.474 such `CG` commands return before creating anything when
+  there is no `FILE`/`RID` (`0x4215c6–0x421601`); the official engine never has those 9,696 nodes.
+  The port follows the same no-node rule.
+- Empty output is normal: state layers are 1×1 and slices 0×1 or 1×1; COPY2 outside the raw-region
+  set clamps reversed coordinates, so a 0×0 result needs a reversed region after clamping.
+- Visibility/alpha are deferred: `CG` records pending E/A, `0x426c74` commits them at frame end and
+  marks dirty only on change. `E=0` layers are not drawn; alpha-0 layers are still drawn transparent.
+  No image operation short-circuits on visibility or size, so empty operations are cheap in the
+  official engine rather than absent.
+- Port consequences: keep no-node `CG[ID=missing, no FILE/RID]` semantics for 0.474; skip hidden
+  layers and zero-size surfaces in pass planning; materialize empty operations cheaply (`FILE=''` to
+  1×1 solid, SIZE/RESIZE to 1×1 drop the buffer); do not cache across frames in a way that changes
+  the script's per-frame layer creation. The `es.esccg1–3` dummy images are a script-level ERIS
+  convention; the `ERROR` command (`0x45aa4c`) only sets the per-command missing-layer error flag
+  (`(&DAT_00665a41)[cmd-1]`) and is unrelated.
 
 ## 12. SDK manual essentials (relevant to the port) [M]
 
@@ -2376,9 +2314,7 @@ From `マニュアル/YU-RIS/html/cg/cg.html` and the command reference:
   9 600 `CG[A=0]` calls at settings close are property writes on existing layers. Creating placeholder
   layers for them is a later-engine behaviour and may diverge from the official 0.474 runtime.
 - `RID` (shared image object) is the only aliasing mechanism and Euphoria never uses it.
-- Two reference-implementation gaps in `yu-gfx/src/surface/merge.rs` (§7.5): MERGE2 with an opaque
-  source layer must use the MERGE colour tail with destination-alpha pre-scaling; all four kernels
-  store low bytes without clamping.
+- MERGE/MERGE2 and the four kernels (§7.5) are closed in `yu-gfx/src/surface/merge.rs`, including the opaque-source MERGE2 path and low-byte wrapping.
 - For AOT: the official engine already pre-binds handlers per instruction at load time; LOOP/IF/GOSUB
   state is a fixed layout in `ctx` (§2.1/§6), so a compiled basic block may keep `(script, pc, frames,
   if_depth, loop_depth, gosub_depth, counters)` and stay save/load compatible as long as it updates
@@ -2413,10 +2349,10 @@ From `マニュアル/YU-RIS/html/cg/cg.html` and the command reference:
 - The SDK binary ships with `YSCom.ycd` (command/keyword definitions in declaration order) and the
   game's VFS ships `ysbin/ysc.ybn` (the runtime command table) and `ysbin/yst_list.ybn` (source-path
   list). Scripts are YSTB v474 with four regions XORed independently by `78 1B 73 30` (`docs/DECRYPT.md` §8).
-- Integration evidence lives in `reverse/scripts/run_cgact_matrix.py`, `run_ea_sequences.py`,
-  `run_flow_sequences.py` and `run_input_loop.py`; their JSON outputs are checked into
-  `reverse/evidence/`. The matrix suite runs the complete CGACT handler for the corpus keyword
-  combinations; the sequence suites chain real CG/CGINFO, control-flow and LET/input handlers.
+- Implementation evidence lives in `reverse/scripts/run_cgact_matrix.py`, `run_ea_sequences.py`,
+  `run_flow_sequences.py`, `run_input_loop.py`, and `run_p4_replay_oracle.py`; their JSON outputs are
+  checked into `reverse/evidence/`. Script, variable-image, and label-table readers for the VM
+  task-loop harness are `reverse/scripts/uc_ystb.py`, `uc_ysv.py`, and `uc_ysl.py`.
 - Render evidence: `run_render_dirty.py` executes dirty-rect propagation, `run_render_boundaries.py`
   covers small/overhanging/reversed regions for RESIZE/ROTATION/SIZE2/RECTPAINT/COPY2,
   `run_render_states.py` runs `0x40d040` against a fake D3D9 device vtable, `uc_compositor.py` /
@@ -2427,38 +2363,7 @@ From `マニュアル/YU-RIS/html/cg/cg.html` and the command reference:
 - All formulas, addresses, tables and micro-test sites needed for the port are contained in this file;
   no external artifacts are required to implement or verify them.
 
-### 3.1 Euphoria 104-command table (`ysc.ybn` v474, cmd_id = 1-based index) [S]
-
-```
- 1 CG          2 CGACT         3 CGEND        4 CGINFO       5 CLIPACT      6 CLIPINFO     7 CSV          8 CSVINFO
- 9 DEBUGLIST  10 DIALOG       11 ELSE        12 END         13 ERROR       14 ERRORINFO   15 FILEACT     16 FILEINFO
-17 FLASH      18 FLASHEND     19 FLASHINFO   20 FLT         21 FONT        22 FONTINFO    23 FPS         24 G_FLT*
-25 G_INT*     26 G_STR*       27 G_VAR*      28 GO          29 GOSUB       30 IF          31 IFBLEND     32 IFBREAK
-33 IFCONTINUE 34 IFEND        35 INPUT       36 INT         37 LABEL       38 LABELINFO   39 LET         40 LOAD
-41 LOOP       42 LOOPBREAK    43 LOOPCONTINUE 44 LOOPEND     45 MACRO*      46 MATH        47 MATH3D      48 MENU
-49 MENUACT    50 MENUEND      51 MENUINFO    52 MIDI        53 MIDIEND     54 MIDIINFO    55 MOUSE       56 MOVIE
-57 MOVIEEND   58 MOVIEINFO    59 PLUG        60 PREP        61 REGINFO     62 RETURN      63 RETURNBREAK 64 RETURNCODE
-65 S_FLT*     66 S_INT*       67 S_STR       68 S_VAR*      69 SAVE        70 SAVEEND     71 SAVEINFO    72 SOUND
-73 SOUNDEND   74 SOUNDINFO    75 STR         76 SYSTEM      77 SYSTEMINFO  78 TASK        79 TASKEND     80 TASKINFO
-81 TEXT       82 TEXTINFO     83 TRAY        84 VAR         85 VARACT      86 VARINFO     87 WAIT        88 WINDOW
-89 WINDOWEND  90 WINDOWINFO   91 WORD        92 YMV         93 YMVEND      94 YMVINFO     95 _          96 _IFDEF*
-97 _IFNDEF*   98 _IFEND*     99 PRODUCT     100 SYSTEMMODE* 101 COMPILEMODE* 102 RELEASEMODE* 103 PROJECTFOLDER* 104 (error strings)
-```
-`ysc.ybn` v474 lists `CDDA` first (file index 1); the engine's command number — the handler-table index
-and the decoder's `eax` — is the file index minus one (CG = 1, PRODUCT = 99), the numbering of the table
-above and of `game_map.handler_slots()`. `p3_decoder_table_vectors.json` (`run_p3_decoder_table.py`)
-records the keyword list `[name, flag, kind]` of every command as the real decoder read it; the port's
-`YscmTable` equals all 104 lists (`decoder_table_matches_the_real_decoder_on_every_command`).
-`*` = no runtime handler (NULL slot; compile-time only). Full CGACT keyword indices are in §7.3 order;
-YSCD order: 0 ID, 1 ID2, 2 ID3, 3 ID4, 4 Z2, 5 SET, 6 SET2, 7 SETSTR, 8 X, 9 Y, 10 X2, 11 Y2, 12 SX,
-13 SY, 14 FX, 15 FY, 16 FX2, 17 FY2, 18 FSX, 19 FSY, 20 SIZE, 21 SIZE2, 22 SIZE3, 23 SIZE4, 24 SIZE5,
-25 ROTATION, 26 ROTATION2, 27 SAIDO, 28 MEIDO, 29 SEPIA, 30 MERGE, 31 MERGE2, 32 TRANSITION,
-33 TRANSITION2, 34 XOR, 35 AND, 36 TRIM, 37 RESIZE, 38 AKARUSA, 39 MONO, 40 VERTICAL, 41 HORIZONTAL,
-42 MOSAIC, 43 BLUR, 44 BLUR2, 45 BLUR3, 46 BLUR4, 47 DIFFUSION, 48 RASTER, 49 RASTER2, 50 RASTER3,
-51 REVERSE, 52 RECTPAINT, 53 RECTPAINT2, 54 RECTPAINT3, 55 WHIRLPOOL, 56 BNO, 57 TEXT, 58 COPY,
-59 COPY2, 60 SWAP, 61 SWAP2, 62 TEXCOPY.
-
-## 15. Systematic audit of 0.495-derived rules and remaining port semantics [S, C]
+## 15. Systematic audit of 0.495-derived rules and port semantics [S, C]
 
 Windows differential trace and official per-frame command counts are intentionally out of scope.
 Everything below was verified statically on **both** 0.474 builds (SDK 2012 and game 2014).
@@ -2489,35 +2394,27 @@ Everything below was verified statically on **both** 0.474 builds (SDK 2012 and 
 | `DIV-GFX-016` pure `CG[ID]` probe on a missing layer returns −1, no node | Missing layer without FILE/RID returns **0** (`0x4215c6`), unless the per-command error flag `0x665a41` is set (`ERROR`, `0x45aa4c`) → fatal 0x18b6e | Same (`0x421b26`) | Keep no-node semantics; return code is 0, not −1. |
 | `DIV-GFX-102` `CG[ID A=0]` on a missing layer creates a 1×1 blank layer | **Absent** — A is ignored when no FILE/RID. Blank layer = `CG[ID E=1 Z=1 FILE='']` | Absent (`0x421b35`) | Remove the A-rule for 0.474; eliminates the 9 696-node settings-close spike. |
 | `DIV-GFX-097` deferred materialization of hidden portrait COPY2 loses pixels in transitions | No lazy materialisation exists: every layer owns an eager CPU buffer | Same | Our invariant ("a deferred version must hold immutable pixels / protected GPU resource / complete immutable dependency graph") is consistent. |
-| `DIV-GFX-056` half-width advance is `SX/2` (`Likely`) | GDI rasterises 1-bpp glyphs (`0x43d4c8`); advance comes from the glyph measurement, not `SX/2` alone | Same | Use the port's font metrics; verify layout properties and approved game keyframes, with no Windows GDI differential. |
+| `DIV-GFX-056` half-width advance is `SX/2` (`Likely`) | GDI rasterises 1-bpp glyphs (`0x43d4c8`); advance comes from the glyph measurement, not `SX/2` alone | Same | Use the port's font metrics and layout contracts; Windows GDI differential, external reference frames, and manual anchors are out of scope (Backlog). |
 | `DIV-GFX-076` in-place TEXT ↔ image op order | Text is pixels in the layer buffer; page break wipes the whole layer (`0x404828`) | Same (`0x4048d8`) | Single-surface ordered writes confirmed. |
 | `DIV-GFX-082` UTF-8 localized build | Official build is CP932; our port uses GBK/UTF-8 translation data | Same | Port-specific patch, not an engine rule. |
 
-### 15.1b Game-build verification of the remaining handlers [U]
+### 15.2 Game-build verification of the remaining handlers [U]
 
-**Executed on the game build [U].** `reverse/scripts/run_cgact_pixels.py` runs its 97 command-level
-pixel vectors on `game/euphoriaHD.exe` as well (`uc_cgact_game.py`, the address-for-address twin of
-the SDK harness) and asserts every row identical: `reverse/evidence/cgact_pixels_game.tsv`. No
-game address in that harness is a guess. `reverse/scripts/map_sdk_to_game.py` turns each SDK function
-body into a byte pattern with every relocated byte wildcarded (`call/jcc rel32`, absolute
-`imm32`/`disp32`), finds the unique match in the game `.text`, and pairs the absolute operands of the
-two copies instruction by instruction (`reverse/evidence/sdk_game_map.json`, `map_calls.py` for
-relative callees); that is where the game data addresses come from (ctx `0x7e4474`, pc `0x7e4488`,
-decoder tables `0x7e4490..0x7e449c`, evaluator dispatch base `0x7e45e4`, tag table `0x79ac00`
-(`eval_tags_game.json`), int/str tables `0x662020/0x6628a0/0x662a40`, worker job `0x793204`,
-events `0x794c00..0x794e00`, `SetEvent`/`WaitForSingleObject` IAT `0x570240/0x57023c`, worker gate
-`0x5976f4`, CPU bytes `0x5b44ec/f0`, CRT function pointers `0x5b4480..0x5b448c`). Functions whose
-prologue changed (CGACT entry `0x426a20`, decoder `0x420415`, lookup `0x423145`, loader `0x423650`,
-evaluators `0x41dd74/0x41dda4/0x41de24`, engine init `0x4032f8`/`0x454f2c`, worker loop `0x41cfc0`,
-nearest worker `0x41dad0`, RESIZE `0x436b21`, MERGE/MERGE2 `0x4355a4/0x435b44`, release `0x43700c`)
-were located by matching their bodies from a small offset and confirmed by the paired operands. Two
-facts the run established that static comparison had not: the **game image struct shifts `X/Y/w/h/alpha/
-flag/E` by +8** (`X/Y` at `+0x68/+0x70` — the CG dispatcher's struct copy `0x42abb3/0x42abbf →
-0x42a653/0x42a65f` is the witness, `game_map.instruction_displacement` — then
-`+0x78/+0x7c/+0x80/+0x86/+0x89`; the fields up to the refcount at `+0x50` and the buffer pointer at
-`+0x90` stay, §2), and the
-game evaluator dispatch is `call *0x7e45e4(,type,4)` while the startup fills slot 19 (`0x7e4630`)
-with `0x41dd40` (the string evaluator).
+
+**Executed on the game build [U].** All 97 command-level pixel vectors in
+`reverse/scripts/run_cgact_pixels.py` run on `game/euphoriaHD.exe` through `uc_cgact_game.py` and
+produce identical rows (`reverse/evidence/cgact_pixels_game.tsv`). Game addresses are derived by
+`reverse/scripts/map_sdk_to_game.py` (byte pattern with relocated operands wildcarded plus positional
+operand pairing; `reverse/evidence/sdk_game_map.json`) and `map_normalized.py` (normalized shape
+matching, `game_map.py`), with changed-prologue functions located from offset-matched bodies and
+confirmed by paired operands. Key game data addresses include ctx `0x7e4474`, pc `0x7e4488`, decoder
+tables `0x7e4490..0x7e449c`, evaluator dispatch `0x7e45e4`, tag table `0x79ac00`, argument tables
+`0x662020/0x6628a0/0x6622a40`, worker job `0x793204`, events `0x794c00..0x794e00`, IAT slots
+`0x570240/0x57023c`, worker gate `0x5976f4`, CPU bytes `0x5b44ec/f0`, and CRT pointers
+`0x5b4480..0x5b448c`. Two game-specific structural facts: the image struct shifts fields from `X/Y`
+through `E` by +8 (`X/Y +0x68/+0x70`, `w/h +0x78/+0x7c`, `alpha +0x80/+0x82`, `flag/E +0x86/+0x89`;
+buffer stays `+0x90`), and the evaluator dispatch is `call *0x7e45e4(,type,4)` with slot 19
+(`0x7e4630`) holding the string evaluator `0x41dd40`.
 
 All graphics conclusions have a verified game-build counterpart:
 
@@ -2525,12 +2422,12 @@ All graphics conclusions have a verified game-build counterpart:
 |---|---|---|
 | MERGE kernels | `0x402668` / `0x402598` / `0x4024c8` / `0x4023c4` (table init `0x403412–0x403430`) | Instruction-for-instruction identical to SDK `0x4025e4` / `0x402514` / `0x402444` / `0x402340`; lookup tables at T1 `0x61081e`, T2 `0x769200` |
 | SIZE family | dispatcher `0x430308`; SIZE2 direct/setup `0x4103a4`/`0x410f8c`; SIZE4 `0x4320cc` | Same three allocation paths (new malloc + `free(old)`; same-size in-place rewrite of dst buffer; REMALLOC reuse), but REMALLOC still executes the kernel. Exact formulas and vectors are in §7.8a/b. |
-| COPY / COPY2 | dispatcher `0x4299a1`, copy kernel `0x42b528` | flag28=0 path mallocs `4w + 8 + h*(4w+4)`, row-memcpys the source buffer, frees old, publishes buffer (`+0x90`) and w/h (`+0x78/+0x7c`); COPY metadata list in §15.2 item 7 |
+| COPY / COPY2 | dispatcher `0x4299a1`, copy kernel `0x42b528` | flag28=0 path mallocs `4w + 8 + h*(4w+4)`, row-memcpys the source buffer, frees old, publishes buffer (`+0x90`) and w/h (`+0x78/+0x7c`); COPY metadata list in the parity matrix below (item 7) |
 | CGEND release | `0x43700c` (called from CGEND `0x436f14`) | 64-bit refcount `--`; at zero releases GPU texture (`0x40b754`), frees buffer `+0x90` and strings `+0x4c/+0x1f8` |
 | CGINFO[COLOR] | inside `0x437114` (`0x437798–0x4377b4`, `0x437907–0x437923`) | Bounds-checked read of `img+0x90`, packs `B \| G<<8 \| R<<16`, −1 outside |
 | Control flow | IFBREAK `0x43f59c`, LOOPEND `0x4412fc`, GO `0x43e904`, GOSUB `0x43eaa4`, RETURN `0x445868`, INT `0x43f7a8` | Same `ctx` offsets and INT zeroing as SDK |
 
-
+**Feature parity matrix**
 
 | # | Item | Official 0.474 behaviour (SDK / game) | Our engine today | Verdict |
 |---|---|---|---|---|
@@ -2541,14 +2438,14 @@ All graphics conclusions have a verified game-build counterpart:
 | 5 | Control-flow stacks | IFBREAK/IFCONTINUE pop n IF levels and reset the LOOP depth to the target IF's snapshot; GOSUB does not reset IF/LOOP depths; RETURN does not restore them; GO resets depths to the label record (+ GOSUB-frame base in subroutines); LOOP 0 skips body; only limit −1 is infinite (≤ −2 runs once); LOOPEND's continue path resets the IF depth to the loop snapshot; LOOPBREAK clears counter/limit; max 64 each. Game build: identical (`flow_command_vectors_game.json`, `flow_sequence_vectors_game.json`, `p0_flow_let_ops_vectors_game.json`). | `apply_if_break` (loop-depth reset), `canonical_loop_limit` + `loop_continues` (shared by interpreter, plan and native back edges) with unit tests | Consistent. |
 | 6 | `INT`/`FLT`/`STR` runtime redeclaration | Zeroes all 8 value dwords, sets type and dimension sizes, then evaluates SET (`0x43eacc`/`0x43c6ec`/`0x447fdc` SDK; `0x43f7a8` game) Game build: identical (`p0_redeclare_vectors_game.json`: INT `0x43eacc → 0x43f7a8`, FLT `0x43c6ec → 0x43d3c8`, STR `0x447fdc → 0x448fbc`; SET is read through the new type's evaluator — a FLT declaration expects the double tag the decoder emits). | `reset_declared` (`value.rs:1688`) resets slot and applies init | Consistent. |
 | 7 | COPY attributes / COLOR | `COPY` (op 6) copies image + live E/A, x/y, second alpha, pending A, flags and both file names; clears `+0x9c`; does **not** copy pending E or the GPU texture. `CGINFO[COLOR]` returns `B \| G<<8 \| R<<16` from `img->0x90`, −1 out of bounds. Game build: identical (`cgact_matrix_vectors_game.json`, `render_residual_vectors_game.json`). | COPY attribute timing and COLOR packing/−1 are implemented. | Consistent; Euphoria uses neither COPY nor RID. |
-| 9 | LET compound operators | Op table `0x7e09f8` / `0x7e0a1c`: `= += -= *= /= %= &= \|= ^=`; `x /= 0` and `x %= 0` leave the variable untouched; an INT target meets the truncated int64 RHS; a FLT target does IEEE-double `= += -= *= /=` (process control word 0x027F, §15.6) and int64 `%= &= \|= ^=` on both operands truncated; `0.1 %= 0.2` raises #DE in the engine. Game build: identical (`p0_flow_let_ops_vectors_game.json`; operator tables `0x7e49b0` / `0x7e49d4` from the game's own initialiser, §1). | `compound` / `compound_div_rem` / `compound_bitwise` and `int_compound_op`, unit-tested against `p0_flow_let_ops_vectors.json` (`let_compound_ops_match_the_0474_operator_table`); the port keeps the value on the #DE input | **Fixed** (was `0` on divide by zero and float `fmod`; FLT `&= \|= ^=` were `Unimplemented`). |
-| 10 | Keyword range kinds (§4.1) | Decoder rejects out-of-range integer keywords with `0x18a88/0x18a92/0x18a9c/0x18aa6` before the handler runs. Game build: identical (`p0_arg_range_vectors_game.json`). | Not enforced (no correct-play effect); documented | Documented. |
-| 11 | Float-typed integer keywords | x87 truncation toward zero, `i64::MIN` when not representable (`0x41d8c0`, §15.3a); `CG X/Y` are int64 fields (`img+0x60/0x68` — `+0x68/+0x70` on the game build — the harness reads the low dword, so `2500000000.0` shows as −1794967296). Game build: identical (`p0_arg_range_vectors_game.json`). | `trunc_f64_to_i64` at every conversion (`yu-rt` evaluator, store, typed params, MATH3D; `yu-gfx::int_arg`, fast `CG` and the general `apply_layer_params` path through `kw_int`) | **Fixed** (`yu-gfx` dropped non-integral floats; `Z` rounded; the general path kept fractional `X`/`Y` and rejected fractional `A`/`T`; both paths replay `cg.float_args`). |
-| 8 | MODE 0–18 | Exact scalar/MMX integer kernels in §8.2.3, executed on both runtimes; the game build changes per-pixel Normal `A<256`/`A>=256` and full-effect Screen. Game build: the three changed kernels recorded in `cpu_blend_grid_game_diff.json`; the six-mode vectors differ only in the full-effect Screen pair (`p1_math3d_and_blends_vectors_game.json`). | Soft ships `RowKernel` with `KernelBuild::Game` (exact on both evidence sets). GPU Normal MMX now uses the clean game per-channel formula; other GPU modes retain the fixed-function reduction. | **Soft closed on both runtimes; GPU reopened**: Normal MMX has the fixed-pipeline ±1 rounding residual, other modes and the first-row `mm3` entry state remain open. |
-| 12 | Compound `*=` / `/=` on command arguments | `0x426f14` applies `= += -= *= /=` (`__allmul` / `__alldiv`, `/= 0` keeps the value) to the live property (`ea_sequence_vectors.json` `cg_alpha_operator_matrix`). Game build: identical (`ea_sequence_vectors_game.json`). | `ArgValue::compound` preserves the operator through interpreted and compiled CG; `apply_layer_params` evaluates against the live property, clamps afterward and preserves `/= 0`. `ea_sequence_matches_0474_vectors` covers all five operators and zero division. | **Fixed for CG** (other domains remain explicit unsupported pending their own evidence). |
-| 13 | Text cell that does not fit | `0x405d88` rejects a glyph cell whose `x + size − 1 > w − 1` (or y) as a whole — no partial right/bottom write (`bno_command_vectors.json` `right_edge_rejects_whole_cell`); X < 0 is clamped to 0 by the command. Game build: identical (`bno_command_vectors_game.json`; cell blit `0x405d88 → 0x4060d0`). | `ImageGlyph::paint` and `GlyphImage::draw_onto` check right/bottom endpoints before writing and reject the whole cell; both axes and unchanged destinations are covered. | **Fixed**. |
-| 14 | `FPS[SKIP]` / frame skip | `[0x5b3600]` makes `0x412644` skip compose, present and the dirty-tree clear for one frame while the VM and the E/A flush still run (`render_frame_timing_vectors.json` `frame_skip_0x5b3600`: live alpha updated, dirty preserved, flag cleared); 2 corpus sites use `SET+SKIP` (yst00009 pc90). Game build: identical (`render_frame_timing_vectors_game.json`). | `Vm::take_skip` consumes the flag per tick. The engine reuses the previous output without committing baked state or replacing `last_frame`; Switch presents only rendered frames. `frame_skip_tests` verifies the next frame composes the preserved dirty content. | **Fixed**. |
-| 15 | GPU transition shader channel read | Per-channel mask read for opaque layers with softness 1..255 (job `0x66`); blue-only otherwise. Game build: the masked-job channel read is identical (`p0_transition_mask_vectors_game.json`). | Normal masked jobs use two fixed-blend passes: destination multiplication by per-channel inverse coverage, then source contribution; alpha writes stay disabled on GPU (the CPU opaque `TA != 256` path writes the mask-controlled alpha byte). Other jobs retain PSC. | **Supported for Normal with the fixed-function coverage approximation** (CPU kernels exact); other jobs remain open. |
+| 8 | MODE 0–18 | Exact scalar/MMX integer kernels in §8.3.3, executed on both runtimes; the game build changes per-pixel Normal `A<256`/`A>=256` and full-effect Screen. Game build: the three changed kernels recorded in `cpu_blend_grid_game_diff.json`; the six-mode vectors differ only in the full-effect Screen pair (`p1_math3d_and_blends_vectors_game.json`). | Soft ships `RowKernel` with `KernelBuild::Game` (exact on both evidence sets). GPU Normal MMX uses the clean game per-channel formula; other GPU modes retain the fixed-function reduction. | **Soft closed on both runtimes; GPU fixed-function contract documented separately**: Normal MMX has the fixed-pipeline ±1 rounding residual and other GPU modes retain the documented reduction. |
+| 9 | LET compound operators | Op table `0x7e09f8` / `0x7e0a1c`: `= += -= *= /= %= &= \|= ^=`; `x /= 0` and `x %= 0` leave the variable untouched; an INT target meets the truncated int64 RHS; a FLT target does IEEE-double `= += -= *= /=` (process control word 0x027F, §15.7) and int64 `%= &= \|= ^=` on both operands truncated; `0.1 %= 0.2` raises #DE in the engine. Game build: identical (`p0_flow_let_ops_vectors_game.json`; operator tables `0x7e49b0` / `0x7e49d4` from the game's own initialiser, §1). | `compound` / `compound_div_rem` / `compound_bitwise` and `int_compound_op`, unit-tested against `p0_flow_let_ops_vectors.json` (`let_compound_ops_match_the_0474_operator_table`); the port keeps the value on the #DE input | **Closed** (unit-tested against the operator table and vector). |
+| 10 | Keyword range kinds (§4.1) | Decoder rejects out-of-range integer keywords with `0x18a88/0x18a92/0x18a9c/0x18aa6` before the handler runs. Game build: identical (`p0_arg_range_vectors_game.json`). | Not enforced (no correct-play effect); documented port policy | **Closed (documented port policy)**. |
+| 11 | Float-typed integer keywords | x87 truncation toward zero, `i64::MIN` when not representable (`0x41d8c0`, §15.3a); `CG X/Y` are int64 fields (`img+0x60/0x68` — `+0x68/+0x70` on the game build — the harness reads the low dword, so `2500000000.0` shows as −1794967296). Game build: identical (`p0_arg_range_vectors_game.json`). | `trunc_f64_to_i64` at every conversion (`yu-rt` evaluator, store, typed params, MATH3D; `yu-gfx::int_arg`, fast `CG` and the general `apply_layer_params` path through `kw_int`) | **Closed** (`yu-gfx` converts through integer truncation and both paths replay `cg.float_args`). |
+| 12 | Compound `*=` / `/=` on command arguments | `0x426f14` applies `= += -= *= /=` (`__allmul` / `__alldiv`, `/= 0` keeps the value) to the live property (`ea_sequence_vectors.json` `cg_alpha_operator_matrix`). Game build: identical (`ea_sequence_vectors_game.json`). | `ArgValue::compound` preserves the operator through interpreted and compiled CG; `apply_layer_params` evaluates against the live property, clamps afterward and preserves `/= 0`. `ea_sequence_matches_0474_vectors` covers all five operators and zero division. | **Closed for CG** (other domains remain explicit unsupported pending their own evidence). |
+| 13 | Text cell that does not fit | `0x405d88` rejects a glyph cell whose `x + size − 1 > w − 1` (or y) as a whole — no partial right/bottom write (`bno_command_vectors.json` `right_edge_rejects_whole_cell`); X < 0 is clamped to 0 by the command. Game build: identical (`bno_command_vectors_game.json`; cell blit `0x405d88 → 0x4060d0`). | `ImageGlyph::paint` and `GlyphImage::draw_onto` check right/bottom endpoints before writing and reject the whole cell; both axes and unchanged destinations are covered. | **Closed**. |
+| 14 | `FPS[SKIP]` / frame skip | `[0x5b3600]` makes `0x412644` skip compose, present and the dirty-tree clear for one frame while the VM and the E/A flush still run (`render_frame_timing_vectors.json` `frame_skip_0x5b3600`: live alpha updated, dirty preserved, flag cleared); 2 corpus sites use `SET+SKIP` (yst00009 pc90). Game build: identical (`render_frame_timing_vectors_game.json`). | `Vm::take_skip` consumes the flag per tick. The engine reuses the previous output without committing baked state or replacing `last_frame`; Switch presents only rendered frames. `frame_skip_tests` verifies the next frame composes the preserved dirty content. | **Closed**. |
+| 15 | GPU transition shader channel read | Per-channel mask read for opaque layers with softness 1..255 (job `0x66`); blue-only otherwise. Game build: the masked-job channel read is identical (`p0_transition_mask_vectors_game.json`). | Normal masked jobs use two fixed-blend passes: destination multiplication by per-channel inverse coverage, then source contribution; alpha writes stay disabled on GPU (the CPU opaque `TA != 256` path writes the mask-controlled alpha byte). Other jobs retain PSC. | **Supported for Normal by the documented fixed-function coverage contract** (CPU kernels exact); other GPU jobs remain outside the documented contract. |
 
 ### 15.3 Expression evaluator and remaining kernels [S, U]
 
@@ -2656,10 +2553,9 @@ the assignment root: references inside array subscripts are reads, not additiona
 **75 root writes across 17 slots**, comprising the 24 dedicated stores below and 51 generic input-counter
 writes in §15.4a.
 
-The old high-level decoder also treated payload bytes as opcodes and misread integer RHS `42 01 00 00`
-as 1. It is tag `0x42`, length 1, data 0. Consequently **all 20 numeric dedicated stores below assign
-0**, and all four string stores assign `""`. They clear state; none is a request to execute a
-window/menu/input action.
+Integer RHS packets such as `42 01 00 00` are tag `0x42`, length 1, data 0 (not an opcode). All 20
+numeric dedicated stores below assign 0, and all four string stores assign `""`; they clear state and
+none requests a window/menu/input action.
 
 Effect codes used in the site table:
 
@@ -2793,251 +2689,149 @@ state-dependent behaviour described above rather than becoming unconditional ass
   0x7f values; the two paths never alias.
 - With state 0, `LET` stores a negative RHS and zeroes a positive RHS, matching the helper rule.
 
-### 15.5 Remaining uncovered items
+### 15.5 Remaining uncovered items and explicit boundaries
 
 SIZE2 (both rounding paths), SIZE4, SAIDO, RESIZE, BNO/FONT and ROTATION=1 are executed on both builds
-(§7.7b–§7.9a and their `*_game` evidence). Compiled Euphoria is only observed to reach SAIDO SET=32 and RZ=0, but neither
-SD nor RZ is clamped on the SAVE/LOAD path, and the kernels accept the full input range (§7.8d). High
-SAIDO and nonzero ROTATION are therefore reachable-by-state: the port keeps both implemented, and no
-absolute non-reachability claim is made without a full official execution trace. There is no original
-pre-baked bitmap atlas to reverse. If the port
-introduces one, its cell/advance/baseline rules remain a port-owned asset contract. Other uncovered items are
-explicitly out of scope: shader blend modes 4, 8, 10–18, and pixel-exact Windows GDI glyph output
-(TRANSITION2's parameter roles are settled in §7.6). Scaled layers on the wgpu backend are drawn by sampling, so their
-screen pixels follow the GPU filter rather than the engine's integer kernels (the nearest index
-mapping agrees on the §7.3d vectors; interpolated values can differ by the filter's rounding);
-materialised results — COPY2/SAVE snapshots and every form the engine materialises on the CPU
-(command-time freezes, fixed-region SIZE2) — are bit-exact on both backends. REVERSE's line-by-line body is verified by execution on both builds
-(`p0_tone_kernel_vectors.json`, `p0_tone_kernel_vectors_game.json`); its four corpus sites only require
-the identified channel-inversion behaviour. `CGINFO[COLOR]` (`0x437600`) and `SAVE` thumbnail serialization (`0x445b34` + zlib
-`0x482b04`, 2×2 and 112×84) are verified in `reverse/evidence/render_residual_vectors.json`
-(`run_render_residuals.py`).
+(§7.7b–§7.9a and their `*_game` evidence). Compiled Euphoria demonstrates only SAIDO SET=32 and RZ=0,
+but neither SD nor RZ is clamped on SAVE/LOAD and the kernels accept the full input range (§7.8d).
+High SAIDO and nonzero ROTATION are therefore reachable-by-state: the port keeps both implemented,
+and no absolute non-reachability claim is made without a full official execution trace. There is no
+original pre-baked bitmap atlas to reverse; any atlas introduced by the port is a port-owned asset
+contract with its own metrics.
+
+The following items are outside the deterministic verification scope:
+
+- Shader blend modes 4, 8 and 10–18 are not extracted or implemented in the soft path; the presenter
+  contract and corpus usage (no literal shader-only sites) are in §8.2.
+- Pixel-exact Windows GDI glyph output and decoded movie/video pixel oracles are Backlog items, not
+  acceptance requirements: this host has no Windows environment and the Switch target cannot
+  guarantee identical GDI rasterization or video decoding output. GDI glyph pixels remain recorded
+  as unverified; movie commands remain covered at metadata/query/layer structural level.
+- Scaled layers on the wgpu backend are drawn by sampling, so their screen pixels follow the GPU
+  filter rather than the engine's integer kernels (the nearest mapping agrees on the §7.3d vectors;
+  interpolated values can differ by filter rounding). Materialised results — COPY2/SAVE snapshots
+  and every CPU-materialised form (command-time freezes, fixed-region SIZE2) — are bit-exact on both
+  backends.
+- REVERSE's line-by-line body is verified by execution on both builds (`p0_tone_kernel_vectors.json`,
+  `p0_tone_kernel_vectors_game.json`); its four corpus sites require only the channel-inversion
+  behaviour. `CGINFO[COLOR]` (`0x437600`) and `SAVE` thumbnail serialization (`0x445b34` + zlib
+  `0x482b04`, 2×2 and 112×84) are verified in `reverse/evidence/render_residual_vectors.json`.
 
 ### 15.6 Corpus-driven command audit and remaining command semantics [U, C]
 
 `reverse/scripts/audit_corpus_coverage.py` scans all 588 Euphoria scripts (182,233 commands, 70
-distinct commands) and emits every `(command, keyword_set)` with a representative site
-(`reverse/evidence/corpus_coverage_audit.json`). Commands whose YSC entry declares no named
-keywords (`LET`, `IF`, `RETURNCODE`, `S_INT`, ...) contribute one positional keyword set `(none)`;
-their argument windows are positional values, not keyword names (the `RETURNCODE` window carries the
-line serial). With `--coverage-files` (or `--traces`) the same script compares the corpus view
-against executed coverage: `EUPHORIA_COMMAND_COVERAGE=<path>` makes `euphoria-perf` write every
-first-hit `(script, pc)` command event to a compact JSONL file, and the report lists the executed
-count, unmapped events, name mismatches and every uncovered pair with its corpus site. With
-`--harness-coverage` it also merges the handler keyword coverage that `uc_coverage.py` records at
-every `Engine.cdecl` handler entry (the keyword ids come from the engine context's argument records,
-the handler names from `commands/TABLE-B-NAMED.txt` and the SDK/game pairing): the replay executes
-212/374 corpus pairs and the 162 remaining ones classify as 92 exact suite-executed (both builds),
-70 with every keyword atom suite-executed and none documented (`corpus_unreachable.json` is empty):
-`TASK ID+SCRIPTPOS` executes `run_p2_system_media.py` with the real TASK handler, a live target
-task and a valid SCRIPTPOS payload resolved through the script manifest. `FLASH FILE+PLAY` executes the real handler's deterministic `fopen`-failure
-path on both builds (no Flash runtime is modeled; the COM branch remains a host boundary). `SYSTEM SX+SY` and
-`FILEINFO FILE+LET+RELATION` are executed by `run_p2_system_media.py` through the real handlers:
-the former writes the screen/window dimensions (nonpositive values ignored), the latter records
-a stubbed `FindExecutableA` association (the Switch host has no Windows shell associations and
-returns the empty association). The remaining TASK/TASKEND/TASKINFO and WINDOW CGID pairs are
-executed by `run_flow_sequences.py`, `run_p2_system_media.py` and `run_p0_window.py` with live
-task nodes, a script table and a real layer tree. The suites
-below execute the real handlers with the real variable store and evaluator table
-(`reverse/scripts/uc_cmd.py`), so each statement is `[U]` on the SDK build.
+distinct commands) and emits each `(command, keyword_set)` with a representative site
+(`reverse/evidence/corpus_coverage_audit.json`). Positional commands (`LET`, `IF`, `RETURNCODE`,
+`S_INT`, ...) form one `(none)` set. `--coverage-files` compares the corpus against
+`EUPHORIA_COMMAND_COVERAGE` first-hit events from `euphoria-perf`; `--harness-coverage` merges the
+handler keyword coverage recorded by `uc_coverage.py` at every `Engine.cdecl` handler entry. The
+replay executes 212/374 pairs; the remaining 162 classify as 92 exact suite-executed (both builds)
+and 70 with every keyword atom suite-executed; no pair remains documented unreachable
+(`corpus_unreachable.json` is empty). `TASK ID+SCRIPTPOS`, `FLASH FILE+PLAY`, `SYSTEM SX+SY`,
+`FILEINFO FILE+LET+RELATION`, remaining TASK/TASKEND/TASKINFO and WINDOW CGID pairs are executed by
+`run_p2_system_media.py`, `run_flow_sequences.py`, `run_p0_window.py`, and
+`run_p2_remaining_commands.py` through real handlers with live task nodes, script tables, and a
+real layer tree.
 
-**VARACT (`0x44c094`, 309 sites) — `p1_var_save_vectors.json`**
+The remaining command semantics below were executed with real handlers, variable store, and
+evaluator table (`reverse/scripts/uc_cmd.py`) and are `[U]` on the SDK build (game parity noted
+where different):
 
-- `DIMSIZE=n` reallocates and zero-fills on growth and truncates on shrink; the operator byte applies
-  `+=` / `-=`. `PUSH=n` shifts elements right from 0-based index `n` and zeroes the slot; `POP=n`
-  shifts left and zeroes the tail. String arrays behave identically.
-- `COPY`/`CUT` with `POS`/`LENGTH` count **CP932 characters**, 1-based: `COPY POS=2 LENGTH=3` on
-  `"AあBいC"` yields `"あBい"`; `POS=0` behaves like 1. `CUT` removes those characters in place.
-- `UPPER`/`LOWER` change ASCII half-width letters only (`"aZａＺあ1"` → `"AZａＺあ1"` / `"azａＺあ1"`;
-  halfwidth kana untouched). `UPPER2`/`LOWER2` go through the CRT `CharUpperA` path (`0x4616d5`):
-  ASCII via the CRT `_toupper` table and double-byte characters via `LCMapStringA(CP932)`. Both
-  depend on CRT/NLS state the Unicorn harness cannot emulate, so they stay `[?]`; the port's
-  `fullwidth_case` (ASCII fold plus ａ-ｚ ↔ Ａ-Ｚ) is a port contract for the Japanese NLS mapping.
-  Corpus scan [C] confirms the only 2 sites (`yst00067.ybn` `es._strupper`/`es._strlower`) are
-  unreachable in Euphoria (`es._strupper` has 0 callers; all 35+ `es._strlower` callers pass only
-  `PSTR` without `PINT2=1`). `yu-rt` unit tests pin COPY/CUT/UPPER/LOWER, DIMSIZE and PUSH/POP to
-  these vectors (`vm/handlers/helpers.rs`, `value.rs`).
+- **VARACT (`0x44c094`, 309 sites; `p1_var_save_vectors.json`)** — `DIMSIZE=n` reallocates and
+  zero-fills on growth, truncates on shrink; `+=`/`-=` apply to its size. `PUSH=n` shifts elements
+  right from 0-based `n` and zeroes the slot; `POP=n` shifts left and zeroes the tail; string
+  arrays behave identically. `COPY`/`CUT` with `POS`/`LENGTH` count CP932 characters (1-based;
+  `POS=0` acts as 1). `UPPER`/`LOWER` fold ASCII half-width letters only; `UPPER2`/`LOWER2` use
+  CRT `CharUpperA`/NLS (`0x4616d5`), stay `[?]`, and are unreachable in Euphoria; the port's
+  `fullwidth_case` is a port contract for the Japanese NLS mapping.
+- **VARINFO (`0x44d9e0`, 114 sites)** — `LENGTH` counts CP932 characters; `STRTYPE` returns 1 for a
+  single-byte and 2 for a double-byte first character (empty string raises `0x18c4a`); `SEARCH` with
+  `STR`/`NO` scans a 1-D string array from 0-based `NO` and returns the index or −1.
+- **SAVE arrays (`0x445b34` + zlib `0x482b04`)** — slot header `[0,1,0,0] + u32(comp_len) +
+  u32(raw_len)`, then a zlib stream over `u32(vtype) u32(ndims) u32 dims[] u32(payload_len)
+  payload`. 2-D INT, 1-D FLT, and 1-D STR arrays (CP932/empty) round-trip exactly.
+- **WORD (`0x450780`) / FONTINFO (`0x43d104`)** — `WORD` appends raw argument bytes, snapshots style
+  per character through the `0x5960a0` lead-byte table; pitch is `requested_width / 2` for a
+  double-byte character; `byte_len + len - 1 >= 0x1ffe` raises `0x18e70`. `FONTINFO` returns live
+  style fields: `SX/SY` (`ctx+0x20/0x24`), `COLOR/COLOR2` (`ctx+0x28/0x2c`), `ANTIALIASING`
+  (`ctx+0x34`).
+- **MATH (`0x440714`) / MATH3D (`0x440d50`, game `0x441a2c`)** — `SIN`, `COS`, `TAN`, `ACOS`,
+  `POW`, `ATAN2` return the C libm double bit-for-bit on probed inputs; `ASIN(0.5)` is within one
+  ulp under the process control word (`§15.7`). `SQRT` is keyword 14. `RND[SET=a, SET2=b]` is
+  MT19937 (`0x5c5040`, index `0x5966d8`): `min(a,b) + rand % (|b−a|+1)`; seed 5489 reproduces
+  `3499211612`. Game `MATH3D` includes the `1.28` position scale (`0x572570`) and matches
+  `yu-rt::math3d_project(..., 1.28)` bit-exactly; `INT` targets truncate toward zero
+  (`fldcw 0xc00 + fistpll`).
+- **Argument decoder (`0x41ff31`; `p0_arg_range_vectors.json`)** — range kinds are specified in
+  §4.1; a failing keyword skips the entire command. Float-typed integer keywords follow the x87
+  truncation rule. Corpus `LET` cross-tab: only INT-target `+=` has a float RHS (6 sites).
+- **Sound / movie volume and pan (`0x41c418`, `0x41c588`, `0x4440d4`; `p2_system_media_vectors.json`)**
+  — volume `v` (0..256) → `round(log10(v/256) * 4000)` clamped `[-10000, 0]`, `v=0 → -10000`
+  (gain `(v/256)²`). Pan `p` (0..512) uses `gauge = p<=256 ? p : 512-p`, `dB =
+  round(log10(gauge/256)*4000)` negated on the right; `p<0` or `p>512` resets to centre (0 dB),
+  matching `yu-sound::pan_hundredths_db`.
+- **FPS, INPUT, MOUSE** — `FPS[SET=n]` stores `0x5966d0`; `FPS[SKIP=1]` sets `0x5966d4` consumed
+  by `0x412644`. `INPUT[KEY/PAD/MOUSE]` writes device-enable bytes; enabling MOUSE from 0 shows the
+  cursor. `MOUSE` (`0x443374`, game `0x4440a4`; keywords 0 MODE, 1 TIME, 2 MOVE, 3 CLICK, 4 WHEEL,
+  5 X, 6 Y, 7 CURSOR, 8 HX, 9 HY, 10 ID) only stores window/global state and never waits:
+  MODE 0 hides (`0x7e05dc=2`, `0x59675c=0`, clears `win+0x2b9`, sets `0x596760/64=0`); MODE 1 sets
+  `0x596760/64=1` and shows unless already shown or `win+0x2b9!=0`; MODE 2 always shows and sets
+  `0x596760=2`, `0x596764=0`, `win+0x2b9=0`; other values write nothing. TIME stores the low 32 bits
+  raw at `0x596768` (idle timeout, not a wait). MOVE/CLICK/WHEEL store the low byte at
+  `win+0x2b6/2b7/2b8`. CURSOR 1..13 maps to Win32 `LoadCursorA` IDs (`0x7f01..0x7f8b`; 0/14/negative
+  → arrow `0x7f00`). HX/HY store 16-bit hotspots; ID builds a custom cursor via `0x4439a0`
+  (`GetDC`, `CreateDIBSection`, `CreateBitmap(1×1)`, `CreateIconIndirect`, `SetClassLongA`,
+  `SetCursor`) and stores `0x7e0af8/afc/b00`; without a matching asset it only resolves the name.
+  X/Y store `win+0x2ac/2b0` and warp via `GetCursorPos`/`ScreenToClient`/`ClientToScreen`/
+  `SetCursorPos`. The frame loop `0x4122b2..0x4123d5` models MODE 1 idle hiding, wake/show rules,
+  and 36 state/clock cases in `p2_mouse_vectors.json`; the port's `InputState::apply_mouse`,
+  `cursor_frame`, and `CURSOR` 11 host mapping follow them.
+- **MOVIEINFO / YMVINFO / TASKINFO / FILEINFO / SYSTEM / TASK** — `MOVIEINFO[VOLUME]` reads
+  `0x596780`; `YMVINFO[NUM/SX/SY/FPS]` read `0x7e0abc..0x7e0acc`; `TASKINFO[LINE]` returns the
+  current frame source line (`ctx+0x450[d]`), `LINE0` the root frame line. `FILEINFO[EXIST]`
+  normalizes `/`→`\` and checks the lookup at `0x43ba95`; `SYSTEM[SX=n SY=m]` writes
+  `0x7e044c/0x7e0450`, resizes window 0 (`win+0x0c/0x10`), updates `0x7e0444/48/54/58` when not
+  fullscreen/windowed, ignoring nonpositive values. `FILEINFO[RELATION]` calls `FindExecutableA`
+  (`0x56d278`) and trims the trailing space; the Switch host returns the empty association.
+  `TASKEND[ID]` unlinks a task node; `TASKINFO[FILE]` writes the script-file path into a STR
+  variable; `TASK[ID SCRIPTPOS]` resolves the script manifest (`0x7e05d0`/game `0x7e4580`) and
+  applies `text_line`, `pc`, and stack depths.
+- **Game build (`p2_system_media_vectors_game.json`, 9/9 leaf-identical; `p2_mouse_vectors_game.json`,
+  5/5 identical)** — volume/pan helpers `0x41c418→0x41c8d0`, `0x41c588→0x41ca40`,
+  `0x4440d4→0x444f70`; handlers `0x43dba0→0x43e87c`, `0x43ea14→0x43f6f0`,
+  `0x443374→0x4440a4`, `0x44449c→0x445338`, `0x449f8c→0x44b2e0` (command 80),
+  `0x451414→0x452950` (command 94). MOUSE twins use the shifted image offsets (`w/h +0x78/+0x7c`,
+  pixels `+0x90`) and scratch buffers `0x5bf520/0x5bf920`. The 2014 `FILEINFO` handler
+  (`0x43ab60→0x43ac20`) keeps the 0.474 keyword structure but uses the 2014 VFS lookup convention
+  (`0x43b704` receives the script path with `/` in ECX and returns status `0` for present; the handler
+  writes `1` on `0` and `0` on `1`/`-1`, whereas 0.474 passes `\` in EAX and treats non-zero as
+  present); script-visible `EXIST` is the same.
 
-**VARINFO (`0x44d9e0`, 114 sites)**
-
-- `LENGTH` counts CP932 characters (`"AあBいC"` → 5 for 7 bytes). `STRTYPE` returns 1 for a single-byte
-  and 2 for a double-byte first character; an empty string raises error `0x18c4a`. `SEARCH` with `STR`
-  and `NO` scans a 1-D string array from 0-based index `NO` and returns the index or `-1`.
-
-**SAVE arrays (`0x445b34` + zlib `0x482b04`)**
-
-- Slot header `[0,1,0,0] + u32(comp_len) + u32(raw_len)`, then a zlib stream whose plain text is
-  `u32(vtype) u32(ndims) u32 dims[] u32(payload_len) payload`. Verified for a 2-D INT array, a 1-D FLT
-  array and a 1-D STR array containing CP932 and empty strings; every value round-trips exactly.
-
-**WORD (`0x450780`) and FONTINFO (`0x43d104`) — `p1_word_font_math_win_vectors.json`**
-
-- `WORD` performs no inline-tag parsing: it appends the raw argument bytes to the text buffer and
-  snapshots the current style per character (`code`, `flag`, pitch, size, colour, bold, antialiasing)
-  through the `0x5960a0` lead-byte table. Pitch is `requested_width / (2 for a double-byte char)`.
-  `byte_len + len - 1 >= 0x1ffe` raises error `0x18e70`.
-- `FONTINFO` returns the live text-context style: `SX/SY` (`ctx+0x20/0x24`), `COLOR/COLOR2`
-  (`ctx+0x28/0x2c`), `ANTIALIASING` (`ctx+0x34`).
-
-**MATH (`0x440714`) and MATH3D (`0x440d50`, game `0x441a2c`) — `p1_word_font_math_win_vectors.json`, `p1_math3d_and_blends_vectors.json`** (the
-MATH3D vectors already execute the game binary; the blend vectors of the same file run on the game
-compositor too, `p1_math3d_and_blends_vectors_game.json`: identical except the full-effect Screen
-pair, 244 → 243 in blue, §15.1b's `0x4028c4`)
-
-- `SIN`, `COS`, `TAN`, `ACOS`, `POW` and `ATAN2` return the C libm `double` bit-for-bit on the probed
-  inputs (`sin(π/2)=1`, `cos(π)=−1`, `tan(0.3)`, `pow(1.1,2.3)`, `atan2(1,3)`) and `ASIN(0.5)` is within
-  one ulp (`0.5235987755982989`), provided the harness runs with the process control word (§15.7); under
-  Unicorn's reset word the CRT `_CIasin/_CIacos/_CIpow` paths rounded to float, which was an artefact.
-  `SQRT` is keyword 14 (not 18).
-- `RND[SET=a, SET2=b]` is MT19937 (`0x5c5040`, index at `0x5966d8`): `min(a,b) + rand % (|b−a|+1)`,
-  so reversed bounds swap automatically. Seed 5489 reproduces `3499211612` as the first draw.
-- `MATH3D` in the actual game binary `game/euphoriaHD.exe` (`0x441a2c`, all 6 references to `1.28` at
-  `0x572570`) was executed directly under Unicorn across all four branches (`tip != 0`, `lno == lbg`,
-  `lno != lbg && parent == 0`, `lno != lbg && parent != 0`) and is **bit-exact** against
-  `yu-rt::math3d_project(..., 1.28)` (`max_abs_err == 0`; `math3d_project_matches_euphoria_hd_unicorn_vectors`
-  pins the full-precision values). The `1e-5` residuals recorded before were the Unicorn reset control
-  word rounding every x87 result to float (§15.7). Writing back into an `INT` target array truncates
-  toward zero (`fldcw 0xc00 + fistpll`: `+3.84 → 3`, `-3.84 → -3`), fixed in
-  `yu-rt/src/vm/handlers/media_info.rs`.
-
-**Argument decoder (`0x41ff31`) — `p0_arg_range_vectors.json`, `run_p0_arg_ranges.py` (every kind with a script-reachable bound executed under Unicorn; 2/2)**
-
-- Keyword range kinds and the x87 float-to-int conversion for float-typed integer keywords are
-  specified in §4.1 with the runtime min/max tables. A failing keyword skips the entire command.
-- Corpus cross-tab of `LET`: the operator byte sits on the lvalue record; the only INT-target
-  compound form with a float RHS is `+=` (6 sites, truncation-equivalent).
-
-**Sound and movie volume/pan (`0x41c418`, `0x41c588`, `0x4440d4`) — `p2_system_media_vectors.json`**
-
-- Volume `v` (0..256) becomes DirectSound hundredths of dB: `round(log10(v/256) * 4000)`, clamped to
-  `[-10000, 0]`, with `v = 0 → -10000`. The equivalent amplitude gain is `(v/256)²`, which
-  `yu-sound::volume_gain` already applies.
-- Pan `p` (0..512) uses `gauge = p <= 256 ? p : 512 - p`, `dB = round(log10(gauge/256) * 4000)`,
-  negated for the right channel; `p < 0` or `p > 512` resets to **centre (0 dB)** rather than clamping
-  to an extreme. `yu-sound::pan_hundredths_db` follows this.
-
-**FPS, INPUT, MOUSE, MOVIEINFO, YMVINFO, TASKINFO, FILEINFO**
-
-- `FPS[SET=n]` stores the target rate at `0x5966d0`; `FPS[SKIP=1]` sets the frame-skip flag at
-  `0x5966d4` that `0x412644` consumes.
-- `INPUT[KEY/PAD/MOUSE]` writes the device-enable bytes; enabling MOUSE from 0 also shows the cursor.
-- `MOUSE` (`0x443374`, keyword ids `0 MODE 1 TIME 2 MOVE 3 CLICK 4 WHEEL 5 X 6 Y 7 CURSOR 8 HX 9 HY 10 ID`)
-  stores its arguments as window/global state and never waits: the handler reads no input counter and
-  returns 0 (`p2_mouse_vectors.json`, `run_p2_mouse_vectors.py`; identical on the game build `0x4440a4`):
-  - `MODE` 0 hides the cursor when shown (`0x7e05dc = 2`, `0x59675c = 0`), clears `win+0x2b9` and
-    sets `0x596760 = 0`, `0x596764 = 0`; `MODE` 1 sets `0x596760 = 1`, `0x596764 = 1` and shows the
-    cursor unless it is already shown or `win+0x2b9 != 0`; `MODE` 2 always shows it and sets
-    `0x596760 = 2`, `0x596764 = 0`, `win+0x2b9 = 0`; other values (`3`, `-1`, `2^32`) write nothing.
-  - `TIME` stores the low 32 bits raw at `0x596768` (`-1` → `0xffffffff`, `2^32+5` → `5`); it is the
-    idle timeout of the frame loop, not a wait in the handler.
-  - `MOVE` / `CLICK` / `WHEEL` store the low byte of the value at `win+0x2b6/0x2b7/0x2b8`
-    (`256` → `0`, `-1` → `255`): the reactive flags gating whether that activity wakes the cursor.
-  - `CURSOR` 1..13 maps to the Win32 standard cursors (`LoadCursorA(0, id)`, `SetClassLongA(hwnd,
-    -12, handle)`, `SetCursor(handle)`): 1 IDC_IBEAM `0x7f01`, 2 IDC_WAIT `0x7f02`, 3 IDC_CROSS
-    `0x7f03`, 4 IDC_UPARROW `0x7f04`, 5–9 `0x7f82`–`0x7f86` (sizing), 10 IDC_NO `0x7f88`, 11 IDC_HAND
-    `0x7f89`, 12 IDC_APPSTARTING `0x7f8a`, 13 IDC_HELP `0x7f8b`; 0, 14 and negative values load
-    IDC_ARROW `0x7f00`.
-  - `HX` / `HY` are the 16-bit hotspot (`word` reads: `0x12345` → `0x2345`, `-1` → `0xffff`) and `ID`
-    the custom cursor image name. With the image in the cursor asset list (`0x7e04a4`), the handler
-    builds the cursor through `0x4439a0` — `GetDC`, `CreateDIBSection`, `CreateBitmap(1×1)` mask,
-    `CreateIconIndirect(&ICONINFO{fIcon = 0, xHotspot = HX, yHotspot = HY})` — then `SetClassLongA(hwnd,
-    -12, handle)` and `SetCursor(handle)`, and stores the buffer pointer/size and handle at
-    `0x7e0af8/0x7e0afc/0x7e0b00`. Without a matching asset entry the ID path only resolves the name
-    (`0x40ccbc`), writes no global and returns 0.
-  - `X` / `Y` store the position at `win+0x2ac` / `win+0x2b0` and warp the OS cursor through
-    `GetCursorPos` → `ScreenToClient` → `ClientToScreen` → `SetCursorPos(x + 0x7e0294, <current y>)` /
-    `SetCursorPos(<current x>, y + 0x7e0298)`.
-  - The frame loop (`0x4122b2..0x4123d5`) applies `MODE` 1: with `0x596764 = 1` and `win+0x2b9`
-    clear, a positive `counter[0]` (any key) sets `win+0x2b9 = 1` and stamps `timeGetTime()` into
-    `win+0x2bc`; while `win+0x2b9` is set the cursor hides (`0x7e05dc = 2`, `0x59675c = 0`) once
-    `TIME + stamp < now` (`0x7e0588`; an equal or later `now` keeps it shown), and mouse motion
-    (`win+0x2b5`), the key flag (`0x596750`), `counter[7] > 0` with `win+0x2b6`, a button counter
-    `counter[1]/[2]/[4] > 0` with `win+0x2b7`, or a wheel counter `counter[5]/[6] > 0` with
-    `win+0x2b8` clears `win+0x2b9` and shows it. The hide branch does not require `0x596764`; the
-    wake/show branch does. 36 state/counter/clock cases are recorded under `frame_loop` in
-    `p2_mouse_vectors.json`. The port's `yu_rt::input::InputState::apply_mouse` follows these stores
-    (MODE only 0..2, TIME raw 32-bit, flags from the low byte, CURSOR 1..13 else 0, HX/HY 16-bit);
-    `yu_platform::input::cursor_frame` is the frame-loop model and the Switch host picks the pointer
-    artwork from `CURSOR` 11 (hand) against the arrow/button-hover fallback.
-- `MOVIEINFO[VOLUME]` reads `0x596780`. `YMVINFO[NUM/SX/SY/FPS]` read `0x7e0abc/0x7e0ac4/0x7e0ac8/
-  0x7e0acc`.
-- `TASKINFO[LINE]` returns the current frame's source line (`ctx+0x450[d]`); `LINE0` returns the root
-  frame's line.
-- `FILEINFO[EXIST]` normalises `/` to `\` and returns `1`/`0` from the file lookup at `0x43ba95`
-  (`0x43b704` on the game build — see below).
-- `SYSTEM[SX=n SY=m]` stores the screen size in `0x7e044c`/`0x7e0450`, resizes window 0's client
-  dimensions (`win+0x0c`/`+0x10`), and when the fullscreen/window flags are unset updates the
-  `0x7e0444/48/54/58` copies; nonpositive values are ignored (`system_screen`).
-- `FILEINFO[FILE=... LET=$var RELATION=1]` calls `FindExecutableA` at `0x56d278` and writes the
-  returned association (trimmed of a trailing space) to `var`; the Switch host has no Windows
-  shell association, so the port's `file_association` returns the empty association
-  (`fileinfo_relation`).
-- `TASKEND[ID]` unlinks the named task node from the task manager and decrements its count;
-  `TASKINFO[FILE]` writes the script-file table path for the current task (or the `ID`-selected
-  task) into a STR variable (`taskend_and_task_files`).
-- `TASK[ID SCRIPTPOS]` decodes the nibble-encoded SCRIPTPOS payload inside the real handler,
-  resolves the embedded script name through the manifest (`0x7e05d0` / game `0x7e4580`), and
-  applies its `text_line`, `pc` and stack depths to the target task context (`task_scriptpos`).
-
-Game build (`p2_system_media_vectors_game.json`, `run_p2_system_media.py --game`: 9/9 suites leaf-identical
-to the SDK run; MOUSE `p2_mouse_vectors_game.json`, `run_p2_mouse_vectors.py --game`: 5/5 identical):
-the volume/pan helpers (`0x41c418→0x41c8d0`, `0x41c588→0x41ca40`, `0x4440d4→0x444f70`)
-and the SYSTEM / SYSTEMINFO / MOUSE / MOVIE / TASK / YMV handlers (`0x43dba0→0x43e87c`,
-`0x43ea14→0x43f6f0`, `0x443374→0x4440a4`, `0x44449c→0x445338`, `0x449f8c→0x44b2e0` = game command 80,
-`0x451414→0x452950` = game command 94) behave as above. The MOUSE twins use the game's own image
-struct offsets (width `+0x78`, height `+0x7c` against `+0x70`/`+0x74`; pixels `+0x90`) and scratch
-buffers (`0x5bf520`/`0x5bf920` against `0x5be520`/`0x5be920`); the frame-loop snippet is
-`0x41260a..0x41272d`, the show-cursor helper `0x439298→0x439310` and the cursor builder
-`0x4439a0→0x4446d0` (the probe derives each from the build's own instructions, never hand-copied). The 2014 `FILEINFO` handler (`0x43ab60→0x43ac20`)
-keeps the 0.474 keyword structure, but its lookup changed convention with the 2014 file-system layer:
-`0x43b704` receives the script's path with its forward slashes in ECX (EAX and EDX are two output
-buffers; it folds `\` to `/` itself) and returns a status code in which only `0` means present — the
-handler writes `1` on `0` and `0` on `1` or `-1`, whereas 0.474 passes the backslash path in EAX and
-treats any non-zero result as present. The script-visible `EXIST` result is the same; the probe models
-each convention. The lookup body has no shape pair, so its twin comes from the handler's own direct
-call targets paired in first-call order (`game_map.handler_callees`; three of the four pairs are
-witnessed independently) — recorded as `derived.vfs_lookup` in `sdk_game_address_check.json`.
-
-**The 23 commands no other suite executes — `p2_remaining_commands.json`**
-
-`run_p2_remaining_commands.py` runs S_INT / S_FLT / S_STR, END, SAVEEND, MOVIEEND, SOUNDEND, YMVEND,
+**The 23 commands with no other suite (`reverse/evidence/p2_remaining_commands.json`)** —
+`run_p2_remaining_commands.py` executes S_INT/S_FLT/S_STR, END, SAVEEND, MOVIEEND, SOUNDEND, YMVEND,
 FLASHEND, FLASH, SOUNDINFO, MOVIE, YMV, MENU, MENUINFO, LABELINFO, CLIPACT, TRAY, FILEACT, ERROR,
-FLASHINFO and the 2014-only SYSTEMINFO through the command table (`CmdHarness`), recording the
-return value, errors, command counter, global writes and external calls; the handler addresses and
-command ids come from `commands/TABLE-B-NAMED.txt` by name (the YSC-GAME list numbers SYSTEMINFO
-and the compile-time directives too, so from TASK on the SDK slot is one below the list number):
+FLASHINFO, and game-only SYSTEMINFO via the command table (`CmdHarness`), recording returns, errors,
+globals, and external calls:
 
-- `S_INT` / `S_FLT` / `S_STR` share the handler `0x4905c0` (`0x445bf0`), `xor eax,eax; ret`: a return
-  of 0 and no variable touched at runtime (the port routes them to `Noop` in both profiles).
-- `END` sets the end flag `0x7e05e8`; `END[RESTART]` also sets `0x7e0284`. `SAVEEND`, `MOVIEEND`,
-  `SOUNDEND`, `YMVEND` and `FLASHEND` return 0 without a global write in the harness.
-- `YMV[ID+FILE]` and `YMV[ID+FRAME]` with nothing loaded report error `0x45cb10` code 101250 and
-  return −1; `TRAY[E]` returns 0 without a write and `TRAY[E+NAME+ID+MENUID]` reads the null shell
-  object (an external boundary the harness records as a fault). `SYSTEMINFO[NO LET SCRIPTNUM]`,
-  `[NO LET TEXTNUM]` and `[LET SCRIPTFILE]` exist only in the 2014 table (command 77) and read the
-  null script-file table as an external read boundary. The handler addresses and the
-  keyword-table indices of every command in this suite come from `commands/TABLE-B-NAMED.txt` by
-  name: the YSC-GAME list numbers `SYSTEMINFO` and the compile-time directives too, so from `TASK`
-  on the SDK handler-table slot is one below the list number.
-- `FLASH[FILE+PLAY]` with a window-0 object reaches the deterministic `fopen` failure path
-  (`0x45fbf2`): the handler reports error `0x1967c`, writes the requested rectangle into
-  `0x7e057c/0x7e0580` and returns −1; the Windows ActiveX/Flash COM path is a host boundary (no
-  Flash runtime is modeled on the Switch target).
-- `LABELINFO[#=name LET=$v EXIST=1]` writes 1 (found) or 0 into `$v`; without `EXIST` nothing is
-  written. `MENUINFO`, `SOUNDINFO` and `FLASHINFO` write 0 into LET with nothing loaded; `MENU` with
-  an unknown keyword (`E`, `A`, `CHECK`) reports error `0x45cb10` code 100260 and returns −1.
-- `MOVIE[X,Y,SX,SY]` stores the rectangle at `0x7e050c/0x7e0510/0x7e0514/0x7e0518` (game
-  `0x7e44bc..0x7e44c8`, instruction-level twins of the handler's reads); `MOVIE[FILE]` reads the
-  null media object.
-- `CLIPACT[TEXT,SET]` calls `GlobalAlloc(0x42, len+1)`; `FILEACT[COPY]` → `CopyFileA`, `[DELETE]` →
-  `DeleteFileA`, `[EXEC]` / `[EXEC2]` → `ShellExecuteExA`; `[CREATE]` / `[FOLDER]` read the null COM
-  object; `[PARAM]`, `[CGCASH]`, `[SOUNDCASH]` return 0; `[ID+JPG/PNG/BMP]` reports error `0x45cb10`
-  code 101250 and returns −1.
-
-Game build (`p2_remaining_commands_game.json`, `--game`): 19/20 commands leaf-identical; the three
-FILEACT import call sites sit at other offsets in the 2014 handler (DELETE 1275→1229, EXEC 1904→1858,
-EXEC2 1588→1542; the imports and their arguments are identical). `PRODUCT` exists only in the 2014
-table (command 99, `0x452b38`) and is recorded as skipped.
+- `S_INT/S_FLT/S_STR` share no-op `0x4905c0`/`0x445bf0` (`xor eax,eax; ret`), return 0, touch no
+  variable. `END` sets `0x7e05e8`; `END[RESTART]` also `0x7e0284`; `SAVEEND/MOVIEEND/SOUNDEND/
+  YMVEND/FLASHEND` return 0 without globals.
+- `YMV[ID+FILE/FRAME]` unloaded reports error `0x45cb10` code 101250 and −1; `TRAY[E]` returns 0
+  without write, `TRAY[E+NAME+ID+MENUID]` reads the null shell object (external boundary).
+  `SYSTEMINFO[NO LET SCRIPTNUM]` / `TEXTNUM` / `LET SCRIPTFILE` exist only in the 2014 table
+  (command 77) and read the null script-file table as an external read boundary.
+- `FLASH[FILE+PLAY]` with window 0 reaches deterministic `fopen` failure (`0x45fbf2`): error
+  `0x1967c`, rectangle into `0x7e057c/0x7e0580`, returns −1; Windows ActiveX/Flash COM is a host
+  boundary. `LABELINFO[#+LET+EXIST]` writes 1/0 into the variable; without EXIST nothing is written.
+  `MENUINFO/SOUNDINFO/FLASHINFO` write 0 with nothing loaded; `MENU` unknown keyword (`E/A/CHECK`)
+  errors `0x45cb10` code 100260 and returns −1. `MOVIE[X,Y,SX,SY]` stores the rectangle at
+  `0x7e050c/510/514/518` (game `0x7e44bc..c8`); `MOVIE[FILE]` reads the null media object.
+  `CLIPACT[TEXT,SET]` calls `GlobalAlloc(0x42, len+1)`; `FILEACT[COPY/DELETE/EXEC/EXEC2]` calls
+  `CopyFileA`/`DeleteFileA`/`ShellExecuteExA`; `CREATE/FOLDER` read the null COM object;
+  `PARAM/CGCASH/SOUNDCASH` return 0; `ID+JPG/PNG/BMP` error `0x45cb10` code 101250, return −1.
+- Game build (`p2_remaining_commands_game.json`): 19/20 commands leaf-identical; FILEACT import
+  call sites shift by −46/−81/−46 (imports/arguments identical); game-only `PRODUCT` (command 99,
+  `0x452b38`) is recorded as skipped.
 
 ### 15.7 x87 control word of the running engine [S, U]
 
@@ -3074,6 +2868,10 @@ any engine code runs. The real word is fixed by the binaries (identical in SDK a
   `123456792.0`, `0.3333333432674408`, `-10.800000190734863`. The rotation kernel `0x434a64` under
   `0x0000` draws nothing for 4×4 at 45° and `0x027F`/`0x037F` both copy source pixel 9 to (2,3).
 
+Game build (`p0_fpcw_game.json`): the 2014 float evaluator (`0x41d940 -> 0x41de24`, twin read from the game's own startup code because its body changed) and the rotation kernel (`0x434a64 -> 0x434544`) produce the same values as the 0.474 ones under all three control words — the game build's engine arithmetic is IEEE double for every `double` as well, and its CRT initialiser leaves the same `0x027f` word (`p0_fpcw_vectors.json` scans both binaries).
+
+### 15.8 DIALOG and `_` text-out [U]
+
 **DIALOG (`0x438b9c`, game `0x438ad0`, handler-table entries; 21 sites) and `_` (`0x44e138`, game `0x44f45c`, one command later in the 2014 table; 3,775 sites) — `p0_dialog_underscore_vectors.json`**
 
 - `DIALOG` maps keyword flags to Win32 `MessageBoxA` (`OK`=0, `OKCANCEL`=1, `YESNO`=4,
@@ -3081,7 +2879,7 @@ any engine code runs. The real word is fixed by the binaries (identical in SDK a
   return code back to 1-based ordinals for `LET` (INT or FLT; STR raises `0x18b14`): `OK`/`OKCANCEL`
   write `IDOK(1)→1`, `IDCANCEL(2)→2`; `YESNO`/`YESNOCANCEL` write `IDYES(6)→1`, `IDNO(7)→2`,
   `IDCANCEL(2)→3`. `DEFBUTTON` maps `1→0`, `2→0x100`, `3→0x200`, others (including `4`) → `0`
-  (fixed in `yu-rt/src/vm/handlers/system.rs`). `ICON` maps `1→0x40`, `2→0x20`, `3→0x30`, `4→0x10`,
+  (implemented in `yu-rt/src/vm/handlers/system.rs`). `ICON` maps `1→0x40`, `2→0x20`, `3→0x30`, `4→0x10`,
   others → `0`. `INPUT` opens modal template `"IDD_YSI"` (`DialogProc` `0x4392f8` deletes `SC_CLOSE`,
   enforces `EM_SETLIMITTEXT` when `INPUTLIMIT > 0`), writes `1` to `LET` and input bytes to `LETSTR`
   (non-STR raises `0x18b14`), or returns `-1` leaving both untouched if `DialogBoxParamA` returns `-1`.
@@ -3090,6 +2888,8 @@ any engine code runs. The real word is fixed by the binaries (identical in SDK a
   (`0x18e70`), preserves CP932 double-byte characters (`flag='2'`, full pitch), and folds every
   single-byte character `< 0x20` or `>= 0x7f` (including half-width katakana `0xA1..0xDF`) to `0x20`
   (`flag='1'`, half pitch), matching `yu-rt::text::TextState::fold_text_out_bytes` and `op_text_out`.
+
+### 15.9 WINDOW and WINDOWINFO [U]
 
 **WINDOW (`0x44e4f0`, 45 sites) and WINDOWINFO (`0x450130`, game `0x4514a8`, 40 sites) — `p0_window_vectors.json`**
 
@@ -3111,8 +2911,7 @@ any engine code runs. The real word is fixed by the binaries (identical in SDK a
   invoke Win32 `FlashWindowEx` with no persistent state. Window 0 rejects `Z=3` and `CLOSEMODE=3`
   (`0x18bbe`). `WINDOWINFO` on a missing window writes `0` (INT), `0.0` (FLT), or `""` (STR) without
   error (`0x450667`).
-- Fixed in `yu-gfx` (`frame.rs`, `state.rs`, pinned by unit test `window_and_windowinfo_match_0474_unicorn_vectors`)
-  and `yu-rt` (`vm/handlers/media_info.rs`).
+- `yu-gfx` (`frame.rs`, `state.rs`) and `yu-rt` (`vm/handlers/media_info.rs`) implement these rules, pinned by `window_and_windowinfo_match_0474_unicorn_vectors`.
 
 Game build (`p0_window_vectors_game.json`, `run_p0_window.py --game`: 5/5 suites leaf-identical to the
 SDK run): the 2014 `WINDOW` handler (`0x44f814`, 0xf45 bytes against 0xef8) keeps every call site in
@@ -3127,4 +2926,3 @@ operands (`0x7e042c/0x7e0430 → 0x7e43dc/0x7e43e0`, `0x7e0360/64/68 → 0x7e430
 placement helpers; the 25 Win32 import slots pair by imported name. The windowed-mode flag
 (`0x7e036c`) is read only by `0x44f7a4`/`0x454f5c`, which the suite does not reach.
 
-Game build (`p0_fpcw_game.json`): the 2014 float evaluator (`0x41d940 -> 0x41de24`, twin read from the game's own startup code because its body changed) and the rotation kernel (`0x434a64 -> 0x434544`) produce the same values as the 0.474 ones under all three control words — the game build's engine arithmetic is IEEE double for every `double` as well, and its CRT initialiser leaves the same `0x027f` word (`p0_fpcw_vectors.json` scans both binaries).
