@@ -26,6 +26,9 @@
  "cursor_edge_poll_sequence": {
   "identical": true
  },
+ "end_command_sequence": {
+  "identical": true
+ },
  "scheduler_order": {
   "identical": true
  },
@@ -35,8 +38,8 @@
  "cg_query_sequence": {
   "identical": true
  },
- "identical_cases": 12,
- "compared_cases": 12,
+ "identical_cases": 13,
+ "compared_cases": 13,
  "differing_leaves": 0,
  "leaves": []
 }

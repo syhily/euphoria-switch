@@ -617,6 +617,93 @@
       "edge_flags": 0
     }
   },
+  "end_command_sequence": {
+    "frames": [
+      {
+        "frame_ts": 0,
+        "clock": 0,
+        "sentinel": [],
+        "queries": [],
+        "tasks": {
+          "A": {
+            "name": "A",
+            "pc": 2,
+            "timestamp": [
+              0,
+              0
+            ],
+            "wait_frames": 0,
+            "wait_deadline": 0,
+            "vars": {
+              "1001": 3,
+              "1002": 0
+            }
+          },
+          "B": {
+            "name": "B",
+            "pc": 0,
+            "timestamp": [
+              0,
+              0
+            ],
+            "wait_frames": 0,
+            "wait_deadline": 0,
+            "vars": {
+              "1001": 3,
+              "1002": 0
+            }
+          }
+        },
+        "errors": []
+      },
+      {
+        "frame_ts": 1,
+        "clock": 0,
+        "sentinel": [
+          {
+            "task": "A",
+            "pc": 2
+          },
+          {
+            "task": "B",
+            "pc": 1
+          }
+        ],
+        "queries": [],
+        "tasks": {
+          "A": {
+            "name": "A",
+            "pc": 2,
+            "timestamp": [
+              1,
+              0
+            ],
+            "wait_frames": 0,
+            "wait_deadline": 0,
+            "vars": {
+              "1001": 3,
+              "1002": 9
+            }
+          },
+          "B": {
+            "name": "B",
+            "pc": 1,
+            "timestamp": [
+              1,
+              0
+            ],
+            "wait_frames": 0,
+            "wait_deadline": 0,
+            "vars": {
+              "1001": 3,
+              "1002": 9
+            }
+          }
+        },
+        "errors": []
+      }
+    ]
+  },
   "scheduler_order": {
     "frames": [
       {

@@ -273,6 +273,28 @@ def run_cursor_edge_poll_sequence():
     }
 
 
+def run_end_command_sequence():
+    t = TaskLoop()
+    t.declare(1001, 1, init=[0])
+    t.declare(1002, 1, init=[0])
+    sa = t.compile([let(1001, pkt_int(3)), cmd("END")])
+    sb = t.compile([let(1002, pkt_int(9))])
+    t.create_task("A", sa, z=5)
+    t.create_task("B", sb, z=1)
+    t.make_manager(t.tasks)
+    frames = [t.step_frame(), t.step_frame()]
+    assert frames[0]["tasks"]["A"]["vars"]["1001"] == 3
+    assert frames[0]["tasks"]["B"]["pc"] == 0
+    assert frames[0]["tasks"]["B"]["vars"]["1002"] == 0
+    assert frames[0]["sentinel"] == []
+    assert frames[1]["tasks"]["B"]["vars"]["1002"] == 9
+    assert frames[1]["sentinel"] == [
+        {"task": "A", "pc": 2},
+        {"task": "B", "pc": 1},
+    ]
+    return {"frames": frames}
+
+
 def run_cg_query_sequence():
     t = TaskLoop()
     t.declare(1001, 1, init=[0])
@@ -325,6 +347,7 @@ def run():
         "long_burst_sequence": run_long_burst_sequence(),
         "per_command_state_sequence": run_per_command_state_sequence(),
         "cursor_edge_poll_sequence": run_cursor_edge_poll_sequence(),
+        "end_command_sequence": run_end_command_sequence(),
         "scheduler_order": run_scheduler_order(),
         "scheduler_wait_skip": run_scheduler_wait_skip(),
         "cg_query_sequence": run_cg_query_sequence(),
