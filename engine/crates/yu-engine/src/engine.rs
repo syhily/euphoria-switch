@@ -855,6 +855,10 @@ pub struct Engine {
 
     frame_digest: Option<std::io::BufWriter<std::fs::File>>,
 
+    vm_digest: Option<std::io::BufWriter<std::fs::File>>,
+
+    vm_dump_dir: Option<std::path::PathBuf>,
+
     frame_dump_dir: Option<std::path::PathBuf>,
 
     frame_dump_frames: Option<HashSet<u64>>,
@@ -1224,6 +1228,13 @@ impl Engine {
 
             frame_digest: frame_digest_env(),
 
+            vm_digest: std::env::var("EUPHORIA_VM_DIGEST")
+                .ok()
+                .and_then(|path| std::fs::File::create(path).ok())
+                .map(std::io::BufWriter::new),
+
+            vm_dump_dir: std::env::var_os("EUPHORIA_VM_DUMP_DIR").map(std::path::PathBuf::from),
+
             frame_dump_dir: std::env::var_os("EUPHORIA_FRAME_DUMP_DIR")
                 .map(std::path::PathBuf::from),
 
@@ -1415,6 +1426,38 @@ impl Engine {
     #[must_use]
     pub fn last_surface_shared(&self) -> Option<Arc<Surface>> {
         self.last_surface.as_ref().map(Arc::clone)
+    }
+
+    fn write_vm_digest(&mut self, frame: u64) {
+        if self.vm_digest.is_none() && self.vm_dump_dir.is_none() {
+            return;
+        }
+        let Some(vm) = self.vm.as_ref() else {
+            return;
+        };
+        let store = vm.store();
+        let slots = store.len();
+        let text = vm_store_text(store);
+        let digest = crate::sha::sha256_hex(text.as_bytes());
+        if let Some(file) = self.vm_digest.as_mut() {
+            use std::io::Write;
+            let _ = writeln!(
+                file,
+                "{{\"frame\":{frame},\"slots\":{slots},\"digest\":\"{digest}\"}}"
+            );
+            let _ = file.flush();
+        }
+        if let Some(dir) = &self.vm_dump_dir {
+            if self.frame_dump_all
+                || self
+                    .frame_dump_frames
+                    .as_ref()
+                    .is_some_and(|set| set.contains(&frame))
+            {
+                let _ = std::fs::create_dir_all(dir);
+                let _ = std::fs::write(dir.join(format!("vm_{frame:06}.tsv")), &text);
+            }
+        }
     }
 
     pub fn display_json(&self) -> Option<String> {
@@ -2154,6 +2197,7 @@ impl Engine {
             }
         }
         write_frame_digest(&mut self.frame_digest, self.frame, &surface);
+        self.write_vm_digest(self.frame);
         if let Some(dir) = &self.frame_dump_dir {
             dump_frame_surface(
                 dir,
@@ -3664,6 +3708,50 @@ fn frame_digest_env() -> Option<std::io::BufWriter<std::fs::File>> {
         .map(std::io::BufWriter::new)
 }
 
+fn vm_store_text(store: &yu_rt::value::VariableStore) -> String {
+    use std::fmt::Write;
+    let mut out = String::new();
+    for (var, slot) in store.iter() {
+        let kind = match slot.ty {
+            yu_rt::value::ElemType::Int => 'I',
+            yu_rt::value::ElemType::Float => 'F',
+            yu_rt::value::ElemType::Str => 'S',
+        };
+        let _ = write!(out, "{}\t{kind}\t", var.id);
+        for dim in &slot.dims {
+            let _ = write!(out, "{dim}x");
+        }
+        let count = slot.dims.iter().product::<usize>().max(1);
+        let _ = write!(out, "\t{count}\t");
+        let mut index = vec![0i64; slot.dims.len()];
+        for flat in 0..count {
+            let mut rest = flat;
+            for d in (0..slot.dims.len()).rev() {
+                index[d] = (rest % slot.dims[d]) as i64;
+                rest /= slot.dims[d];
+            }
+            match store.read(var, &index) {
+                Ok(yu_rt::value::Value::Int(v)) => {
+                    let _ = write!(out, "{v} ");
+                }
+                Ok(yu_rt::value::Value::Float(v)) => {
+                    let _ = write!(out, "{:016x} ", v.to_bits());
+                }
+                Ok(yu_rt::value::Value::Str(bytes)) => {
+                    for byte in bytes {
+                        let _ = write!(out, "{byte:02x}");
+                    }
+                    out.push(' ');
+                }
+                Err(_) => out.push_str("ERR "),
+            }
+        }
+        out.pop();
+        out.push('\n');
+    }
+    out
+}
+
 fn write_frame_digest(
     sink: &mut Option<std::io::BufWriter<std::fs::File>>,
     frame: u64,
@@ -3685,6 +3773,39 @@ fn write_frame_digest(
         surface.width, surface.height
     );
     let _ = file.flush();
+}
+
+#[cfg(test)]
+mod vm_digest_tests {
+    use super::vm_store_text;
+    use yu_rt::value::{ElemType, Value, VarRef, VarSpace, VariableStore};
+
+    #[test]
+    fn store_text_lists_ints_and_floats_before_strings_by_slot() {
+        let mut store = VariableStore::new();
+        store.declare(
+            VarRef::new(VarSpace::Dollar, 7),
+            ElemType::Str,
+            &[],
+            &Value::Str(b"ab".to_vec()),
+        );
+        store.declare(
+            VarRef::new(VarSpace::At, 12),
+            ElemType::Int,
+            &[2, 3],
+            &Value::Int(5),
+        );
+        store.declare(
+            VarRef::new(VarSpace::At, 3),
+            ElemType::Float,
+            &[],
+            &Value::Float(1.0),
+        );
+        assert_eq!(
+            vm_store_text(&store),
+            "3\tF\t\t1\t3ff0000000000000\n12\tI\t2x3x\t6\t5 5 5 5 5 5\n7\tS\t\t1\t6162\n"
+        );
+    }
 }
 
 fn dump_frame_surface(
