@@ -13263,14 +13263,24 @@ mod alpha_zero_leaf_tests {
         };
         let group_path = path::normalize(b"G/", None, false).path;
         for tag in [
+            "op_ta0_t256",
+            "op_ta0_t0",
+            "op_ta0_t128_a128",
+            "op_ta1_t256",
             "op_ta128_t64",
             "op_ta128_t64_a128",
             "op_ta128_t256",
+            "op_ta256_t256",
+            "op_ta64_t256",
             "op_ta256_t64",
             "op_ta256_t64_a128",
+            "al_ta0_t256",
+            "al_ta1_t64_a128",
+            "al_ta128_t256",
+            "al_ta128_t64_a128",
             "al_ta256_t64_a128",
             "al_ta256_t64_sa128",
-            "op_ta0_t256",
+            "al_ta256_t64_sa255",
         ] {
             let base = format!("r2_mask_transition_tid_ta.{tag}");
             let mask_rgba = mask_from_evidence(&base);
