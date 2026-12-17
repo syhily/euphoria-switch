@@ -4,7 +4,10 @@ use std::sync::Arc;
 use crate::color::Rgb;
 use crate::image::GlyphImage;
 use crate::source::FaceId;
-use crate::style::{AaMode, DrawMode, Gradation, GradationScope, Italic, Rotation, TextStyle};
+use crate::style::{
+    AaMode, DrawMode, Gradation, GradationScope, Italic, Kerning, Outline, Rotation, Shadow,
+    TextStyle,
+};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct GlyphKey {
@@ -264,6 +267,55 @@ mod tests {
             gradation_octant: 1,
             draw_mode: DrawMode::Replace,
         }
+    }
+
+    /// RE-EUPHORIA.md §7.9a: a FONT change takes effect on the next glyph, and no glyph
+    /// bitmap cache is keyed on the string's address. The port's key carries the character and
+    /// every style field that changes rasterisation; layout-only fields stay out of it.
+    #[test]
+    fn font_changes_and_character_edits_never_reuse_a_glyph() {
+        let base = TextStyle::engine_default(FaceId(0));
+        let first = GlyphKey::from_style('A', &base);
+        assert_eq!(first, GlyphKey::from_style('A', &base.clone()));
+        assert_ne!(first, GlyphKey::from_style('B', &base));
+        let changes: Vec<(&str, Box<dyn Fn(&mut TextStyle)>)> = vec![
+            ("face", Box::new(|s| s.face = FaceId(1))),
+            ("width", Box::new(|s| s.sx = 24)),
+            ("height", Box::new(|s| s.sy = 24)),
+            ("bold", Box::new(|s| s.bold = true)),
+            ("italic", Box::new(|s| s.italic = Italic::Face)),
+            ("antialiasing", Box::new(|s| s.aa = AaMode::None)),
+            ("color", Box::new(|s| s.color = Rgb::new(1, 2, 3))),
+            ("color2", Box::new(|s| s.color2 = Rgb::new(1, 2, 3))),
+            ("gradation", Box::new(|s| s.gradation = Gradation::None)),
+            ("draw mode", Box::new(|s| s.draw_mode = DrawMode::Blend)),
+            ("rotation", Box::new(|s| s.rotation = Rotation::Octant(1))),
+            (
+                "outline",
+                Box::new(|s| s.outline = Some(Outline::new(1, Rgb::BLACK))),
+            ),
+            (
+                "shadow",
+                Box::new(|s| {
+                    s.shadow = Some(Shadow {
+                        dx: 1,
+                        dy: 0,
+                        color: Rgb::BLACK,
+                        blur: 0,
+                        include_outline: false,
+                    })
+                }),
+            ),
+        ];
+        for (name, change) in changes {
+            let mut style = base.clone();
+            change(&mut style);
+            assert_ne!(first, GlyphKey::from_style('A', &style), "{name}");
+        }
+        let mut layout_only = base.clone();
+        layout_only.kerning = Kerning::Font;
+        layout_only.gradation_scope = GradationScope::WholeRun;
+        assert_eq!(first, GlyphKey::from_style('A', &layout_only));
     }
 
     #[test]

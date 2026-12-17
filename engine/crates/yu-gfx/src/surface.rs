@@ -454,6 +454,24 @@ impl FrozenSurface {
         Some(self.scaled_asset(rgba, size))
     }
 
+    /// `SIZE4=1` (§7.8b1): `None` when the output does not fit the region, so the target keeps
+    /// its pixels as the engine leaves an unwritten destination.
+    pub(crate) fn size4_supersample(
+        &self,
+        size: SizeU32,
+        region: Option<[i32; 4]>,
+    ) -> Option<Self> {
+        let full = [
+            0,
+            0,
+            i64::from(self.canvas().width) - 1,
+            i64::from(self.canvas().height) - 1,
+        ];
+        let rect = region.map(|r| r.map(i64::from)).unwrap_or(full);
+        let rgba = scale::size4_supersample(&self.to_texture(), size, rect)?;
+        Some(self.clone().scaled_asset(rgba, size))
+    }
+
     pub(crate) fn rotated(self, source: &Self, degrees: i64, reuse: bool) -> Self {
         if degrees % 360 < 0 && !reuse {
             return self.edit_pixels(|target| target.rgba.fill(0xcc));

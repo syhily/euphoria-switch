@@ -224,7 +224,9 @@ impl ImageAction {
     pub fn is_scale(&self) -> bool {
         matches!(
             self,
-            Self::SizeNearest | Self::SizeBilinear | Self::Other("size3" | "size4" | "size5")
+            Self::SizeNearest
+                | Self::SizeBilinear
+                | Self::Other("size3" | "size4" | "size4ss" | "size5")
         )
     }
 
@@ -297,7 +299,7 @@ impl ImageAction {
     pub fn is_bilinear_scale(&self) -> bool {
         matches!(
             self,
-            Self::SizeBilinear | Self::Other("size3" | "size4" | "size5")
+            Self::SizeBilinear | Self::Other("size3" | "size4" | "size4ss" | "size5")
         )
     }
 }

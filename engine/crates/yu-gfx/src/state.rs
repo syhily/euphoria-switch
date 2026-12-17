@@ -5220,6 +5220,31 @@ impl GfxState {
                 return;
             }
             Some(name) => {
+                // The SIZE-family keyword value selects the kernel: `SIZE4=4` is the integer
+                // box filter and `SIZE4=1` the mode-41 supersampler (§7.8b/§7.8b1).
+                let name = if name == "SIZE4" {
+                    match find_value(&params, "SIZE4")
+                        .as_ref()
+                        .and_then(EngineValue::as_int)
+                    {
+                        Some(1) => "SIZE4SS",
+                        Some(4) | None => name,
+                        Some(other) => {
+                            self.push_diag(
+                                "CGACT",
+                                error::unimplemented(
+                                    error::code::IMAGEOP_UNSUPPORTED,
+                                    format!(
+                                        "SIZE4={other} selects an undocumented kernel; only SIZE4=4 and SIZE4=1 are implemented, command skipped"
+                                    ),
+                                ),
+                            );
+                            return;
+                        }
+                    }
+                } else {
+                    name
+                };
                 if let Some(action) = image_action(name) {
                     self.cgact_image(
                         name,
@@ -7098,9 +7123,10 @@ impl GfxState {
                 size: *size,
                 region: *region,
             }),
-            SurfaceEdit::Size4(_, size, region) => Some(ScaleEdit::Size4 {
+            SurfaceEdit::Size4(_, size, region, supersample) => Some(ScaleEdit::Size4 {
                 size: *size,
                 region: *region,
+                supersample: *supersample,
             }),
             _ => None,
         }
@@ -7305,8 +7331,12 @@ impl GfxState {
                 Some(id) => self.frozen_pixels[&id].surface.clone(),
                 None => surface.scaled_hundredths(size, region, self.config.scale_profile),
             },
-            SurfaceEdit::Size4(_, size, region) => match shared {
+            SurfaceEdit::Size4(_, size, region, supersample) => match shared {
                 Some(id) => self.frozen_pixels[&id].surface.clone(),
+                None if supersample => match surface.size4_supersample(size, region) {
+                    Some(next) => next,
+                    None => return false,
+                },
                 None => match surface.size4(size, region, self.config.scale_profile) {
                     Some(next) => next,
                     None => return false,
@@ -7632,7 +7662,6 @@ impl GfxState {
             OpStatus::Unimplemented("gfx.imageop.unsupported")
         };
         let executable = status == OpStatus::Executable;
-
         let color_only = action.is_color_filter();
 
         let keeps_text_on_composite = matches!(
@@ -7710,13 +7739,18 @@ impl GfxState {
                     }
                     _ => None,
                 };
-                if image_action == ImageAction::Other("size4")
-                    && self
-                        .layer_surface_size(source)
-                        .is_some_and(|source| source.width / size.width == 0)
-                {
-                    self.next_texture_seq();
-                    return;
+                if let Some(source) = self.layer_surface_size(source) {
+                    let skipped = match image_action {
+                        ImageAction::Other("size4") => source.width / size.width == 0,
+                        ImageAction::Other("size4ss") => {
+                            size.width > source.width || size.height > source.height
+                        }
+                        _ => false,
+                    };
+                    if skipped {
+                        self.next_texture_seq();
+                        return;
+                    }
                 }
 
                 let hundredths = (region.is_none() && region_from_fixed)
@@ -7724,18 +7758,27 @@ impl GfxState {
                     .filter(|coords| coords.iter().all(Option::is_some))
                     .map(|coords| coords.map(|v| (v.unwrap_or_default() * 100.0).round() as i64))
                     .filter(|[left, top, right, bottom]| left <= right && top <= bottom);
-                let edit = if image_action == ImageAction::Other("size4") {
-                    SurfaceEdit::Size4(source, size, region)
-                } else if let Some(hundredths) = hundredths {
-                    SurfaceEdit::ScaleHundredths(source, size, hundredths)
-                } else {
-                    SurfaceEdit::Scale(source, size, image_action.is_bilinear_scale(), region)
+                let edit = match image_action {
+                    ImageAction::Other("size4") => SurfaceEdit::Size4(source, size, region, false),
+                    ImageAction::Other("size4ss") => SurfaceEdit::Size4(source, size, region, true),
+                    _ => {
+                        if let Some(hundredths) = hundredths {
+                            SurfaceEdit::ScaleHundredths(source, size, hundredths)
+                        } else {
+                            SurfaceEdit::Scale(
+                                source,
+                                size,
+                                image_action.is_bilinear_scale(),
+                                region,
+                            )
+                        }
+                    }
                 };
                 if matches!(
                     image_action,
                     ImageAction::SizeNearest
                         | ImageAction::SizeBilinear
-                        | ImageAction::Other("size4")
+                        | ImageAction::Other("size4" | "size4ss")
                 ) && (region.is_some()
                     || hundredths.is_some()
                     || [x, y, x2, y2].iter().all(Option::is_none))
@@ -9925,6 +9968,7 @@ enum ScaleEdit {
     Size4 {
         size: SizeU32,
         region: Option<[i32; 4]>,
+        supersample: bool,
     },
 }
 
@@ -9937,7 +9981,7 @@ enum SurfaceEdit<'a> {
     Scale(&'a LayerId, SizeU32, bool, Option<[i32; 4]>),
 
     ScaleHundredths(&'a LayerId, SizeU32, [i64; 4]),
-    Size4(&'a LayerId, SizeU32, Option<[i32; 4]>),
+    Size4(&'a LayerId, SizeU32, Option<[i32; 4]>, bool),
     Rotation(&'a LayerId, i64, bool),
     Resize(&'a LayerId, i64, i64, i64, i64),
     Transform(crate::surface::PixelTransform),
@@ -9991,6 +10035,7 @@ static IMAGE_ACTIONS: &[(&str, ImageAction)] = &[
     ("SIZE2", ImageAction::SizeBilinear),
     ("SIZE3", ImageAction::Other("size3")),
     ("SIZE4", ImageAction::Other("size4")),
+    ("SIZE4SS", ImageAction::Other("size4ss")),
     ("SIZE5", ImageAction::Other("size5")),
     ("ROTATION", ImageAction::Rotation),
     ("ROTATION2", ImageAction::Other("rotation2")),
@@ -11154,6 +11199,132 @@ mod snapshot_index_tests {
         assert_eq!(rgba(&state, sb), fresh);
         assert_eq!(rgba(&state, sc), fresh);
         assert_ne!(rgba(&state, sd), fresh);
+    }
+
+    /// The SIZE4 keyword value selects the kernel (§7.8a): `4` is the integer box filter the
+    /// corpus uses, `1` the mode-41 supersampler, and any other value is skipped with an
+    /// `IMAGEOP_UNSUPPORTED` diagnostic that leaves the target untouched.
+    #[test]
+    fn size4_value_selects_box_filter_or_supersampler() {
+        use yu_rt::event::{ArgValue, Domain, VmEvent};
+        let params = ["ID", "ID2", "SIZE4", "SX", "SY"];
+        let table = ParamTable::new(
+            YscmTable::from_format(yu_format::yscm::CommandTable {
+                version: 474,
+                commands: vec![yu_format::yscm::Command {
+                    name: "CGACT".into(),
+                    argc: params.len() as u8,
+                    args: params
+                        .iter()
+                        .map(|n| yu_format::yscm::Arg {
+                            name: (*n).into(),
+                            flag: u8::from(matches!(*n, "ID" | "ID2")),
+                            kind: 0,
+                        })
+                        .collect(),
+                }],
+                messages: Vec::new(),
+                key_table: Box::new([0; yu_format::yscm::KEY_TABLE_BYTES]),
+            })
+            .unwrap(),
+        );
+        let slot = |n: &str| {
+            table
+                .params("CGACT")
+                .unwrap()
+                .iter()
+                .position(|p| p.name == n)
+                .unwrap() as u8
+        };
+        let mut state = GfxState::new(table.clone(), GfxConfig::new(Viewport::new(16, 16)));
+        let assets = crate::ResidentAssets::default();
+        let key: std::rc::Rc<[u8]> = std::rc::Rc::from(b"a.png".as_slice());
+        let pixels = std::rc::Rc::new(crate::surface::Texture {
+            width: 5,
+            height: 4,
+            rgba: (0..20u8)
+                .flat_map(|i| [i, 10 + i, 20 + i, 30 + i])
+                .collect(),
+        });
+        assets.publish(key.clone(), &pixels);
+        let a = LayerId::new(b":/W0/A".to_vec());
+        let b = LayerId::new(b":/W0/B".to_vec());
+        let size = SizeU32 {
+            width: 5,
+            height: 4,
+        };
+        state.create_image(&a, TextureRef::Asset(key.to_vec()), Some(size));
+        state.create_image(&b, TextureRef::SolidBlack1x1, Some(size));
+        state.set_resident_assets(assets);
+        let act = |state: &mut GfxState, value: i64| {
+            let args = vec![
+                ArgValue::new(slot("ID"), Value::Str(b"A".to_vec())),
+                ArgValue::new(slot("ID2"), Value::Str(b"B".to_vec())),
+                ArgValue::new(slot("SIZE4"), Value::Int(value)),
+                ArgValue::new(slot("SX"), Value::Int(3)),
+                ArgValue::new(slot("SY"), Value::Int(3)),
+            ];
+            let before = state.diagnostics().len();
+            state.consume_events(&[VmEvent::DomainCall {
+                frame: 1,
+                domain: Domain::Graphics,
+                name: "CGACT".into(),
+                args,
+                script: None,
+                pc: None,
+            }]);
+            state.diagnostics()[before..]
+                .iter()
+                .map(|d| (d.code.clone(), d.severity.clone()))
+                .collect::<Vec<_>>()
+        };
+        let source = state.layer_surface(&a).unwrap();
+        let shown = |state: &GfxState| match &state.nodes[&b].layer.texture {
+            TextureRef::Snapshot(id) => state.frozen_surface(*id).unwrap().to_texture().rgba,
+            other => panic!("B shows {other:?}"),
+        };
+        assert!(act(&mut state, 4).is_empty());
+        assert_eq!(
+            shown(&state),
+            source
+                .clone()
+                .size4(
+                    SizeU32 {
+                        width: 3,
+                        height: 3
+                    },
+                    None,
+                    state.config.scale_profile
+                )
+                .unwrap()
+                .to_texture()
+                .rgba
+        );
+        let second = act(&mut state, 1);
+        assert!(
+            second.is_empty(),
+            "{second:?} all={:?}",
+            state.diagnostics()
+        );
+        assert_eq!(
+            shown(&state),
+            source
+                .size4_supersample(
+                    SizeU32 {
+                        width: 3,
+                        height: 3
+                    },
+                    None
+                )
+                .unwrap()
+                .to_texture()
+                .rgba
+        );
+        let supersampled = shown(&state);
+        let diags = act(&mut state, 2);
+        assert_eq!(diags.len(), 1, "{diags:?}");
+        assert_eq!(diags[0].1, "Unimplemented");
+        assert_eq!(shown(&state), supersampled);
     }
 
     #[test]
@@ -15324,7 +15495,7 @@ mod alpha_zero_leaf_tests {
             })
             .unwrap(),
         );
-        let mut state = GfxState::new(table, GfxConfig::new(Viewport::new(16, 16)));
+        let mut state = GfxState::new(table.clone(), GfxConfig::new(Viewport::new(16, 16)));
         let cg = |state: &mut GfxState, id: &[u8], params: &[(&str, i64)]| {
             state.apply_cg_resolved(
                 id,
@@ -15531,7 +15702,7 @@ mod alpha_zero_leaf_tests {
             })
             .unwrap(),
         );
-        let mut state = GfxState::new(table, GfxConfig::new(Viewport::new(16, 16)));
+        let mut state = GfxState::new(table.clone(), GfxConfig::new(Viewport::new(16, 16)));
         let id = add(&mut state, "L", 256, 0);
         let l = Arc::make_mut(&mut state.nodes.get_mut(&id).expect("layer").layer);
         l.kind = LayerKind::Image {

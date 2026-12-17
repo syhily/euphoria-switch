@@ -150,6 +150,74 @@ pub fn bilinear_hundredths(
     out
 }
 
+/// `SIZE4=1` (dispatcher mode 41, RE-EUPHORIA.md §7.8b1): a partial 2x2 supersampler. It only
+/// runs when the output fits the region; an upscale returns without writing. The main loops write
+/// `x < out_w - 1` and `y < out_h - 2`; the engine leaves the last column and last two rows at the
+/// allocation's previous contents, which have no official value, so this kernel returns them as
+/// transparent black.
+pub fn size4_supersample(src: &Texture, size: SizeU32, region: [i64; 4]) -> Option<Vec<u8>> {
+    let [left, top, right, bottom] = region;
+    let region_w = right - left + 1;
+    let region_h = bottom - top + 1;
+    if i64::from(size.width) > region_w || i64::from(size.height) > region_h {
+        return None;
+    }
+    let map = |k: u32, out: u32, span: i64| -> i64 {
+        ((i64::from(k) * 65536 / i64::from(2 * out)) * span) >> 8
+    };
+    let mut maps = |axis: &mut Vec<i64>, out: u32, span: i64| {
+        axis.clear();
+        for k in 0..2 * out {
+            axis.push(map(k, out, span));
+        }
+    };
+    let mut xs = Vec::new();
+    let mut ys = Vec::new();
+    maps(&mut xs, size.width, region_w);
+    maps(&mut ys, size.height, region_h);
+    let mut out = vec![0u8; size.width as usize * size.height as usize * 4];
+    let stride = size.width as usize * 4;
+    if stride == 0 || size.width < 2 || size.height < 2 {
+        return Some(out);
+    }
+    let sample = |x: i64, y: i64| -> [i32; 4] {
+        let (ix, fx) = (left + (x >> 8), (x & 255) as i32);
+        let (iy, fy) = (top + (y >> 8), (y & 255) as i32);
+        let p = |px: i64, py: i64| -> [i32; 4] {
+            let t = texel(src, px, py);
+            [
+                i32::from(t[0]),
+                i32::from(t[1]),
+                i32::from(t[2]),
+                i32::from(t[3]),
+            ]
+        };
+        let p00 = p(ix, iy);
+        let p01 = p(ix + 1, iy);
+        let p10 = p(ix, iy + 1);
+        let p11 = p(ix + 1, iy + 1);
+        std::array::from_fn(|c| {
+            let h0 = p00[c] + (((p01[c] - p00[c]) * fx) >> 8);
+            let h1 = p10[c] + (((p11[c] - p10[c]) * fx) >> 8);
+            (h0 + (((h1 - h0) * fy) >> 8)) & 255
+        })
+    };
+    for y in 0..size.height - 2 {
+        let line = &mut out[y as usize * stride..][..stride];
+        for x in 0..size.width - 1 {
+            let s00 = sample(xs[(2 * x) as usize], ys[(2 * y) as usize]);
+            let s01 = sample(xs[(2 * x + 1) as usize], ys[(2 * y) as usize]);
+            let s10 = sample(xs[(2 * x) as usize], ys[(2 * y + 1) as usize]);
+            let s11 = sample(xs[(2 * x + 1) as usize], ys[(2 * y + 1) as usize]);
+            let pixel = &mut line[x as usize * 4..][..4];
+            for c in 0..4 {
+                pixel[c] = ((s00[c] + s01[c] + s10[c] + s11[c]) >> 2) as u8;
+            }
+        }
+    }
+    Some(out)
+}
+
 fn average(pair: (u32, u32)) -> u32 {
     (u32::from(pair.0) + u32::from(pair.1) + 1) / 2
 }
@@ -402,6 +470,96 @@ mod tests {
                 );
             }
         }
+    }
+
+    /// §7.8b1: `SIZE4=1` on the linear source `p(i)=(i,10+i,20+i,30+i)`. Only `x < out_w-1`
+    /// and `y < out_h-2` are written; an upscale writes nothing.
+    #[test]
+    fn size4_supersampler_matches_the_documented_vectors() {
+        let source = |w: u32, h: u32| Texture {
+            width: w,
+            height: h,
+            rgba: (0..w * h)
+                .flat_map(|i| [i as u8, (10 + i) as u8, (20 + i) as u8, (30 + i) as u8])
+                .collect(),
+        };
+        fn px(out: &[u8], x: usize, y: usize, w: usize) -> &[u8] {
+            &out[(y * w + x) * 4..(y * w + x) * 4 + 4]
+        }
+        let src = source(5, 4);
+        let full = [0, 0, 4, 3];
+        let out = size4_supersample(
+            &src,
+            SizeU32 {
+                width: 3,
+                height: 3,
+            },
+            full,
+        )
+        .unwrap();
+        assert_eq!(px(&out, 0, 0, 3), [1, 11, 21, 31]);
+        assert_eq!(px(&out, 1, 0, 3), [3, 13, 23, 33]);
+        assert_eq!(px(&out, 2, 0, 3), [0; 4]);
+        assert_eq!(px(&out, 0, 1, 3), [0; 4]);
+        assert_eq!(px(&out, 1, 2, 3), [0; 4]);
+        // Equal output and region sizes still run; a larger output returns without writing.
+        assert!(size4_supersample(
+            &src,
+            SizeU32 {
+                width: 5,
+                height: 4
+            },
+            full
+        )
+        .is_some());
+        assert!(size4_supersample(
+            &src,
+            SizeU32 {
+                width: 6,
+                height: 4
+            },
+            full
+        )
+        .is_none());
+        assert!(size4_supersample(
+            &src,
+            SizeU32 {
+                width: 2,
+                height: 5
+            },
+            full
+        )
+        .is_none());
+        // Same size inside a smaller region: region (1,1)-(3,2), output 3x2 -> nothing is
+        // written because the loops need at least two rows and columns.
+        let tight = size4_supersample(
+            &src,
+            SizeU32 {
+                width: 3,
+                height: 2,
+            },
+            [1, 1, 3, 2],
+        )
+        .unwrap();
+        assert_eq!(tight, vec![0u8; 3 * 2 * 4]);
+        // A 4x4 source to 4x4 output: every written pixel samples the 2x2 blocks around its
+        // own position; the centre of a uniform block is reproduced exactly.
+        let uniform = Texture {
+            width: 4,
+            height: 4,
+            rgba: vec![7, 70, 140, 200].repeat(16),
+        };
+        let out = size4_supersample(
+            &uniform,
+            SizeU32 {
+                width: 4,
+                height: 4,
+            },
+            [0, 0, 3, 3],
+        )
+        .unwrap();
+        assert_eq!(px(&out, 1, 1, 4), [7, 70, 140, 200]);
+        assert_eq!(px(&out, 0, 0, 4), [7, 70, 140, 200]);
     }
 
     fn generated(width: u32, height: u32) -> Texture {

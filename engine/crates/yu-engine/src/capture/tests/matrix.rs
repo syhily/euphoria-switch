@@ -1747,7 +1747,7 @@ fn event(table: &ParamTable, frame: u64, step: Step) -> VmEvent {
             bounds = rect;
             args.extend([
                 act("ID", id(i)),
-                act("SIZE4", Value::Int(1)),
+                act("SIZE4", Value::Int(4)),
                 act("SX", Value::Int(w as i64)),
                 act("SY", Value::Int(h as i64)),
             ]);
