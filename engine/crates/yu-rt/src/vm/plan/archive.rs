@@ -263,7 +263,7 @@ variants!(Plan {
     12=>LetScalar{var,op,value},13=>LetArray{var,dims,op,code_len,code_start},14=>LetStrLit{var,span},
     15=>LetStrVar{dst,src},16=>LetStrParts{var,start,len},17=>DeclareInt{var,init},18=>DeclareFloat{var,pool_idx},
     19=>DeclareStrLit{var,span},20=>DeclareStrVar{dst,src},21=>DeclareStrParts{var,start,len},
-    22=>Cg{id_start,id_len,idno_start,idno_len,args_start,args_len},23=>Go(label),24=>Gosub(index),
+    22=>Cg{id_start,id_len,idno_start,idno_len,args_start,args_len,file_slot},23=>Go(label),24=>Gosub(index),
     25=>Return{rets_start,rets_len},26=>VarInfo(index),27=>Shift{var,pos,push},
     28=>CgAct(index),
 });
@@ -271,7 +271,7 @@ variants!(Plan {
 pub(super) fn abi(vm: &Vm) -> String {
     let boot = &vm.tables.boot;
     let mut data = format!(
-        "YUIR2:{:?}:{:?}:{:?}:{:?}",
+        "YUIR3:{:?}:{:?}:{:?}:{:?}",
         vm.script_codec, vm.semantics, boot.yscm.commands, boot.sysvars.decls
     )
     .into_bytes();

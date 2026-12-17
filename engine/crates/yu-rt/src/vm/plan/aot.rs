@@ -35,6 +35,7 @@ enum Sink {
         idno_len: u16,
         args_start: u32,
         args_len: u8,
+        file_slot: u8,
     },
     CgAct(u32),
     VarInfo(u32),
@@ -106,6 +107,7 @@ fn lower(op: Op, exprs: &[ExprOp]) -> Option<Statement> {
         idno_len,
         args_start,
         args_len,
+        file_slot,
     } = op.plan
     {
         return Some(Statement {
@@ -119,6 +121,7 @@ fn lower(op: Op, exprs: &[ExprOp]) -> Option<Statement> {
                 idno_len,
                 args_start,
                 args_len,
+                file_slot,
             },
         });
     }
@@ -1175,9 +1178,9 @@ fn emit(out: &mut String, id: u32, pc: usize, body: &[Statement]) {
                 out,
                 "str_parts(vm,st,{id},{var},{start},{len},{declare})?;"
             ),
-            Sink::Cg { id_start, id_len, idno_start, idno_len, args_start, args_len } => writeln!(
+            Sink::Cg { id_start, id_len, idno_start, idno_len, args_start, args_len, file_slot } => writeln!(
                 out,
-                "cg(vm,st,{id},{here},{id_start},{id_len},{idno_start},{idno_len},{args_start},{args_len})?;"
+                "cg(vm,st,{id},{here},{id_start},{id_len},{idno_start},{idno_len},{args_start},{args_len},{file_slot})?;"
             ),
             Sink::CgAct(index) => writeln!(out, "cgact(vm,st,{id},{here},{index})?;"),
             Sink::VarInfo(index) => writeln!(out, "varinfo(vm,st,{id},{here},{index})?;"),
@@ -1317,9 +1320,9 @@ fn emit_fragmented_statement(
             out,
             "str_parts(vm,st,{id},{var},{start},{len},{declare})?;"
         ),
-        Sink::Cg { id_start, id_len, idno_start, idno_len, args_start, args_len } => writeln!(
+        Sink::Cg { id_start, id_len, idno_start, idno_len, args_start, args_len, file_slot } => writeln!(
             out,
-            "cg(vm,st,{id},{here},{id_start},{id_len},{idno_start},{idno_len},{args_start},{args_len})?;"
+            "cg(vm,st,{id},{here},{id_start},{id_len},{idno_start},{idno_len},{args_start},{args_len},{file_slot})?;"
         ),
         Sink::CgAct(index) => writeln!(out, "cgact(vm,st,{id},{here},{index})?;"),
         Sink::VarInfo(index) => writeln!(out, "varinfo(vm,st,{id},{here},{index})?;"),
@@ -1623,9 +1626,10 @@ fn cg(
     idno_len: u16,
     args_start: u32,
     args_len: u8,
+    file_slot: u8,
 ) -> Option<()> {
     vm.apply_compiled_cg(
-        st, id, pc, id_start, id_len, idno_start, idno_len, args_start, args_len,
+        st, id, pc, id_start, id_len, idno_start, idno_len, args_start, args_len, file_slot,
     )
     .then_some(())
 }
@@ -2127,6 +2131,7 @@ mod tests {
                 idno_len: 2,
                 args_start: 30,
                 args_len: 4,
+                file_slot: u8::MAX,
             },
         };
         let ops = [scalar(ExprRef::Const(7)), cg, scalar(ExprRef::Const(9))];
@@ -2141,17 +2146,18 @@ mod tests {
                 idno_len: 2,
                 args_start: 30,
                 args_len: 4,
+                file_slot: u8::MAX,
             }
         ));
         #[cfg(not(target_os = "horizon"))]
         {
             let mut generated = String::new();
             emit(&mut generated, 0, 40, &body);
-            assert!(generated.contains("cg(vm,st,0,41,10,3,20,2,30,4)?;"));
+            assert!(generated.contains("cg(vm,st,0,41,10,3,20,2,30,4,255)?;"));
             assert!(generated.contains("st.pc=42;"));
             generated.clear();
             emit_fragmented_statement(&mut generated, 0, 41, &body[1], &mut BlockValues::default());
-            assert!(generated.contains("cg(vm,st,0,41,10,3,20,2,30,4)?;"));
+            assert!(generated.contains("cg(vm,st,0,41,10,3,20,2,30,4,255)?;"));
             assert!(generated.contains("st.pc=42;"));
         }
     }

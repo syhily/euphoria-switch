@@ -1432,28 +1432,32 @@ impl Engine {
         if self.vm_digest.is_none() && self.vm_dump_dir.is_none() {
             return;
         }
+        let dump_selected = self.vm_dump_dir.is_some()
+            && (self.frame_dump_all
+                || self
+                    .frame_dump_frames
+                    .as_ref()
+                    .is_some_and(|set| set.contains(&frame)));
+        if self.vm_digest.is_none() && !dump_selected {
+            return;
+        }
         let Some(vm) = self.vm.as_ref() else {
             return;
         };
         let store = vm.store();
         let slots = store.len();
         let text = vm_store_text(store);
-        let digest = crate::sha::sha256_hex(text.as_bytes());
         if let Some(file) = self.vm_digest.as_mut() {
             use std::io::Write;
+            let digest = crate::sha::sha256_hex(text.as_bytes());
             let _ = writeln!(
                 file,
                 "{{\"frame\":{frame},\"slots\":{slots},\"digest\":\"{digest}\"}}"
             );
             let _ = file.flush();
         }
-        if let Some(dir) = &self.vm_dump_dir {
-            if self.frame_dump_all
-                || self
-                    .frame_dump_frames
-                    .as_ref()
-                    .is_some_and(|set| set.contains(&frame))
-            {
+        if dump_selected {
+            if let Some(dir) = &self.vm_dump_dir {
                 let _ = std::fs::create_dir_all(dir);
                 let _ = std::fs::write(dir.join(format!("vm_{frame:06}.tsv")), &text);
             }

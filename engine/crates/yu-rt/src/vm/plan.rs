@@ -432,6 +432,7 @@ enum Plan {
         idno_len: u16,
         args_start: u32,
         args_len: u8,
+        file_slot: u8,
     },
     CgAct(u32),
     Go(LabelTarget),
@@ -1635,6 +1636,7 @@ impl Vm {
         let args_start = u32::try_from(builder.cg_args.len()).ok()?;
         let mut id: Option<(u32, u16)> = None;
         let mut idno = (0u32, 0u16);
+        let mut file_slot = u8::MAX;
         for w in windows {
             if w.length == 0 {
                 continue;
@@ -1660,6 +1662,9 @@ impl Vm {
                         self.materialize_expr(self.compile_expr_instrs(&instrs, builder)?, builder)?
                 }
                 _ => {
+                    if name == "FILE" {
+                        file_slot = w.kind;
+                    }
                     let int_mark = builder.checkpoint();
                     let expr = match self.compile_expr_instrs(&instrs, builder) {
                         Some(e) => CallArgExpr::Int(e),
@@ -1702,6 +1707,7 @@ impl Vm {
             idno_len: idno.1,
             args_start,
             args_len,
+            file_slot,
         })
     }
 
@@ -2501,6 +2507,7 @@ impl Vm {
         idno_len: u16,
         args_start: u32,
         args_len: u8,
+        file_slot: u8,
     ) -> bool {
         if self.other.is_some() || self.graphics_host.is_none() {
             return false;
@@ -2535,6 +2542,7 @@ impl Vm {
             self.domain_args_scratch = args;
             return false;
         }
+        self.note_cg_asset_size_slot(file_slot, &args);
         let frame = self.frame;
         if let Some(host) = self.graphics_host.as_mut() {
             host.apply_cg(
@@ -3029,7 +3037,13 @@ impl Vm {
     ) -> Result<(), VmError> {
         let index = to_script as usize;
         let count = match self.compiled.get(index).and_then(Option::as_ref) {
-            Some(table) => table.ops.len(),
+            Some(table) => {
+                let count = table.ops.len();
+                if let Some(result) = self.other_on_script_loaded(to_script) {
+                    result?;
+                }
+                count
+            }
             None => {
                 self.ensure_script(to_script)?;
                 self.compiled[index]
@@ -3521,9 +3535,11 @@ impl Vm {
                 idno_len,
                 args_start,
                 args_len,
+                file_slot,
             } => {
                 if self.apply_compiled_cg(
-                    st, script_id, pc, id_start, id_len, idno_start, idno_len, args_start, args_len,
+                    st, script_id, pc, id_start, id_len, idno_start, idno_len, args_start,
+                    args_len, file_slot,
                 ) {
                     Ok(Some(StepOutcome::Continue))
                 } else {
@@ -4339,6 +4355,7 @@ mod tests {
                     idno_len: 0,
                     args_start: 0,
                     args_len: 1,
+                    file_slot: u8::MAX,
                 },
             },
             Op {
