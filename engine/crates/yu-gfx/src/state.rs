@@ -16230,6 +16230,35 @@ mod alpha_zero_leaf_tests {
         ));
         assert_eq!(get(&diff, "twins.load"), get(&check, "handlers.40.game"));
     }
+
+    #[test]
+    fn group_canvas_history_vectors_match_the_game_build() {
+        use crate::test_evidence::{get, nested_u8, rows};
+
+        let sdk = rows(include_str!(
+            "../../../../reverse/evidence/group_canvas_history_vectors.flat.tsv"
+        ));
+        let game = rows(include_str!(
+            "../../../../reverse/evidence/group_canvas_history_vectors_game.flat.tsv"
+        ));
+        assert_eq!(sdk.len(), game.len());
+        for (path, value) in &sdk {
+            assert_eq!(get(&game, path), value, "{path}");
+        }
+        let diff = rows(include_str!(
+            "../../../../reverse/evidence/group_canvas_history_vectors_game_diff.flat.tsv"
+        ));
+        assert_eq!(get(&diff, "identical_cases"), "10");
+        assert_eq!(get(&diff, "differing_leaves"), "0");
+
+        let initial = nested_u8(get(&sdk, "hide_child.frames.0.canvas_pixels"));
+        assert_eq!(initial.len(), 4 * 4 * 4);
+        assert!(initial.chunks_exact(4).all(|px| px == [0, 0, 255, 255]));
+        let cleared = nested_u8(get(&sdk, "hide_child.frames.1.canvas_pixels"));
+        assert_eq!(cleared.len(), 4 * 4 * 4);
+        assert!(cleared.iter().all(|byte| *byte == 0));
+        assert_eq!(get(&sdk, "hide_child.frames.1.dirty.count"), "1");
+    }
 }
 
 #[cfg(test)]

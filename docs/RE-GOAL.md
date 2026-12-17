@@ -8,7 +8,7 @@ Correctness sources follow [RENDER-2.0](RENDER-2.0.md): static control flow and 
 
 | Area | State | Summary |
 |---|---|---|
-| Phase Ⅰ · Evidence closure | Completed | 172 evidence files mechanically read by Rust; zero hand-copied debt (`check_evidence_links.py`). |
+| Phase Ⅰ · Evidence closure | Completed | 180 evidence files mechanically read by Rust; zero hand-copied debt (`check_evidence_links.py`). |
 | Phase Ⅱ · Game-build execution | Completed | All command, rendering, kernel, VM, text, window, media, and save suites have `--game` runs on `game/euphoriaHD.exe`; addresses/structures are generator-derived; §15.2 is fully `[U]`. |
 | Phase Ⅲ · Static to dynamic | Completed | TRANSITION2, screen-copy timing, remaining 21 commands, decoder table, §7.1 CG creation/update, §7.4 image-op dispatcher, and §15.3 evaluator tags are closed on both builds. |
 | Phase Ⅳ · Full-run differencing | In progress | 16 scenarios have zero faults and zero layer/row divergence on both builds; frame-pixel oracle matrix, query parity, corpus coverage, continuous `full-run`, randomized checks, and normal-runtime parity are implemented. The scenario-level VM task-loop oracle matches the first 55,435 real `boot-title` commands on the game build, including the real-asset `CGINFO` branch; full boot/input/timer coverage remains. |
@@ -25,7 +25,7 @@ Correctness sources follow [RENDER-2.0](RENDER-2.0.md): static control flow and 
 
 ### Mechanical evidence pipeline
 
-- All 172 evidence files are read by Rust tests and listed with their corresponding suites in `reverse/README.md`; `check_evidence_links.py` reports 172/172 read and zero hand-copied debt. `SHA256SUMS` changes are detected by tests.
+- All 180 evidence files are read by Rust tests and listed with their corresponding suites in `reverse/README.md`; `check_evidence_links.py` reports 180/180 read and zero hand-copied debt. `SHA256SUMS` changes are detected by tests.
 - Hand-copied expectations in `helpers.rs`, `value.rs`, and renderer/engine tests were replaced by reads from `reverse/evidence/`, including `p0_fpcw_vectors.json`, `p0_flow_let_ops_vectors.json`, `p1_math3d_and_blends_vectors.json`, `let_vectors`, `merge_golden_full.tsv`, `rotation_vectors.tsv`, and their game-build counterparts.
 - Evidence JSON is flattened to TSV where needed; Rust consumers assert SDK/game parity and use explicit `_game_diff` files for documented differences.
 
@@ -170,7 +170,7 @@ Acceptance requires prerequisites: no pixel comparison passes for a faulted or l
 
 ## Phase Ⅴ · Closeout and continuous guards — Completed
 
-- Maintain CI-style local evidence-to-test link checks for "evidence without consumer" and "hand-copied expectation" debt. `check_evidence_links.py` must stay at zero output; current measurement: 172 evidence files, 172 read by Rust, 0 hand-copied debt, 0 unicorn-named tests without evidence read.
+- Maintain CI-style local evidence-to-test link checks for "evidence without consumer" and "hand-copied expectation" debt. `check_evidence_links.py` must stay at zero output; current measurement: 180 evidence files, 180 read by Rust, 0 hand-copied debt, 0 unicorn-named tests without evidence read.
 - Extend/run `check_doc_refs.py` so every documented file and Rust/Python symbol resolves, including `docs/RE-GOAL.md`, `docs/RE-EUPHORIA.md`, and project documents; current measurement: 12 documents, 340 file refs, 260 symbol refs resolve. Keep archive-member handling documented.
 - Rewrite §15.5 remaining items: each is closed or states why it cannot be verified (GPU/GDI/timing); external Windows/Wine GDI frames and movie pixel oracles are Backlog items.
 - Recompute documentation grades from actual evidence and remove every `pending` phrase not backed by current evidence.
