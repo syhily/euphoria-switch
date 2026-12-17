@@ -17,7 +17,7 @@ from unicorn import UC_HOOK_CODE
 
 from common import EVIDENCE_ROOT, WORK_ROOT
 from uc_cmd import GAME, CmdHarness
-from uc_oracle import HANDLERS, Oracle, TIME_IAT
+from uc_oracle import HANDLERS, INFO_READ, Oracle, TIME_IAT
 import run_p3_decoder_table as dec
 
 if GAME:
@@ -97,12 +97,40 @@ FLT_OPS = (
 SENTINEL_STUB = 0x0F000320
 CLOCK_STUB = 0x0F000340
 CURSOR_STUB = 0x0F000360
-COMMANDS = {
+_GAME_COMMANDS = {
     name: args
     for name, args in dec.parse_ysc(
         WORK_ROOT / "gamefull" / "ysbin" / "ysc.ybn"
     )[1]
 }
+
+
+def _sdk_commands():
+    import re
+
+    text = (
+        EVIDENCE_ROOT.parent / "commands" / "YSCD-0474.txt"
+    ).read_bytes().decode("latin-1")
+    out = {}
+    for line in text.splitlines()[1:]:
+        m = re.match(r"\s*(\d+)\s+(\S+)\s+\(\s*(\d+)\)(.*)$", line)
+        if not m:
+            continue
+        name, count, rest = m.group(2), int(m.group(3)), m.group(4)
+        names = [None] * count
+        for idx, kw in re.findall(r"(\d+):(\S+)", rest):
+            if int(idx) < count:
+                names[int(idx)] = kw
+        game = {arg: (flag, kind) for arg, flag, kind in _GAME_COMMANDS.get(name, [])}
+        args = []
+        for kw in names:
+            flag, kind = game.get(kw, (0, 0)) if kw is not None else (0, 0)
+            args.append((kw or "", flag, kind))
+        out[name] = args
+    return out
+
+
+COMMANDS = _GAME_COMMANDS if GAME else _sdk_commands()
 
 
 def pkt_int(value):
@@ -187,6 +215,12 @@ class TaskLoop(Oracle):
             )
             self._ret(0)
             self.u.reg_write(UC_X86_REG_ESP, esp + 8)
+            return
+        if a == INFO_READ:
+            esp = u.reg_read(UC_X86_REG_ESP)
+            self.query_values.append(
+                struct.unpack("<q", self.u.mem_read(esp + 12, 8))[0]
+            )
             return
         if a in (AFTER_HANDLER_FAST, AFTER_HANDLER_NORMAL):
             if self.record_commands and not self._skip_snapshot:
@@ -314,6 +348,11 @@ class TaskLoop(Oracle):
             "handlers_addr": handlers,
             "length": len(commands),
         }
+
+    def patch_if(self, script, pc, else_pc, endif_pc):
+        rec = self.r32(script["argptrs"] + pc * 4)
+        self.e.p32(rec + 0x10, else_pc)
+        self.e.p32(rec + 0x1C, endif_pc)
 
     def create_task(self, name, script, z=1, wait_frames=0, wait_deadline=0):
         ctx = self.raw_alloc(0x9000)

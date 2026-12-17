@@ -389,6 +389,62 @@ def run_cg_query_sequence():
     return {"frames": [snap], "layer": layer}
 
 
+def _query_branch_case(create_layer):
+    t = TaskLoop()
+    t.declare(1001, 1, init=[5])
+    t.declare(1002, 1, init=[0])
+    commands = []
+    if create_layer:
+        commands.append(
+            cmd(
+                "CG",
+                ("ID", pkt_str("L"), 1, 0),
+                ("Z", pkt_int(1), 0, 0),
+                ("FILE", pkt_str(""), 1, 0),
+            )
+        )
+    commands.extend(
+        [
+            cmd(
+                "CGINFO",
+                ("ID", pkt_str("L"), 1, 0),
+                ("EXIST", pkt_int(1), 0, 0),
+                ("LET", pkt_var(1001), 0, 0),
+            ),
+            cmd("IF", (None, pkt_var(1001), 0, 0)),
+            let(1002, pkt_int(11)),
+            cmd("IFBLEND"),
+            let(1002, pkt_int(22)),
+            cmd("IFEND"),
+        ]
+    )
+    s = t.compile(commands)
+    if_pc = len(commands) - 5
+    else_pc = if_pc + 3
+    endif_pc = if_pc + 4
+    t.patch_if(s, if_pc, else_pc, endif_pc)
+    t.create_task("A", s)
+    t.make_manager(t.tasks)
+    snap = t.step_frame(record_commands=True)
+    assert snap["errors"] == [], snap["errors"]
+    return t, snap
+
+
+def run_query_branch_sequence():
+    t_exist, snap_exist = _query_branch_case(True)
+    assert snap_exist["queries"] == [1], snap_exist["queries"]
+    assert t_exist.read_var(1001)["values"] == [1]
+    assert t_exist.read_var(1002)["values"] == [11]
+    t_missing, snap_missing = _query_branch_case(False)
+    assert snap_missing["queries"] == [], snap_missing["queries"]
+    assert t_missing.read_var(1001)["values"] == [0]
+    assert t_missing.read_var(1002)["values"] == [22]
+    return {
+        "existing_layer": {"frames": [snap_exist]},
+        "missing_layer": {"frames": [snap_missing]},
+    }
+
+
 def run():
     return {
         "let_sequence": run_let_sequence(),
@@ -406,6 +462,7 @@ def run():
         "scheduler_order": run_scheduler_order(),
         "scheduler_wait_skip": run_scheduler_wait_skip(),
         "cg_query_sequence": run_cg_query_sequence(),
+        "query_branch_sequence": run_query_branch_sequence(),
     }
 
 

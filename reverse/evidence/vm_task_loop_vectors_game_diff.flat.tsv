@@ -13,7 +13,8 @@ loop_control_sequence.identical	true
 scheduler_order.identical	true
 scheduler_wait_skip.identical	true
 cg_query_sequence.identical	true
-identical_cases	15
-compared_cases	15
+query_branch_sequence.identical	true
+identical_cases	16
+compared_cases	16
 differing_leaves	0
 leaves	[]

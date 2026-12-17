@@ -1250,7 +1250,7 @@ mod tests {
             "../../../../reverse/evidence/vm_task_loop_vectors_game_diff.flat.tsv"
         ));
         assert_eq!(get(&diff, "differing_leaves"), "0");
-        assert_eq!(get(&diff, "identical_cases"), "15");
+        assert_eq!(get(&diff, "identical_cases"), "16");
         assert_eq!(
             int(get(&sdk, "let_sequence.frames.0.tasks.A.vars.1001")),
             30
@@ -1456,6 +1456,49 @@ mod tests {
         assert_eq!(
             ints(get(&sdk, "cg_query_sequence.frames.0.queries")),
             vec![1, 1, 1]
+        );
+        assert_eq!(
+            int(get(&sdk, "cg_query_sequence.frames.0.tasks.A.vars.1001")),
+            1
+        );
+        assert_eq!(
+            ints(get(
+                &sdk,
+                "query_branch_sequence.existing_layer.frames.0.queries"
+            )),
+            vec![1]
+        );
+        assert_eq!(
+            int(get(
+                &sdk,
+                "query_branch_sequence.existing_layer.frames.0.tasks.A.vars.1001"
+            )),
+            1
+        );
+        assert_eq!(
+            int(get(
+                &sdk,
+                "query_branch_sequence.existing_layer.frames.0.tasks.A.vars.1002"
+            )),
+            11
+        );
+        assert_eq!(
+            get(&sdk, "query_branch_sequence.missing_layer.frames.0.queries"),
+            "[]"
+        );
+        assert_eq!(
+            int(get(
+                &sdk,
+                "query_branch_sequence.missing_layer.frames.0.tasks.A.vars.1001"
+            )),
+            0
+        );
+        assert_eq!(
+            int(get(
+                &sdk,
+                "query_branch_sequence.missing_layer.frames.0.tasks.A.vars.1002"
+            )),
+            22
         );
         let order = strings(get(&sdk, "scheduler_order.order"));
         let mut s = Scheduler::new();
