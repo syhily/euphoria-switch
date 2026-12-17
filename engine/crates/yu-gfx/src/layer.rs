@@ -1054,6 +1054,10 @@ impl Layer {
         self.pending_visible_dirty = true;
     }
 
+    pub fn has_pending_ea(&self) -> bool {
+        self.pending_visible_dirty || self.pending_alpha_dirty
+    }
+
     pub fn flush_pending_ea(&mut self) -> bool {
         let before = (self.visible, self.alpha);
         if self.pending_visible_dirty {

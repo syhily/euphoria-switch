@@ -445,7 +445,12 @@ impl FrozenSurface {
             i64::from(self.canvas().height) - 1,
         ];
         let rect = region.map(|r| r.map(i64::from)).unwrap_or(full);
-        let rgba = scale::size4(&self.to_texture(), size, rect, profile)?;
+        let source = self.to_texture();
+        let rgba = if rect == full && source.width == size.width && source.height == size.height {
+            source.rgba.clone()
+        } else {
+            scale::size4(&source, size, rect, profile)?
+        };
         Some(self.scaled_asset(rgba, size))
     }
 
@@ -698,5 +703,53 @@ impl FrozenAsset {
             display: size,
             storage: PixelStorage::Ready(pixels),
         })
+    }
+}
+
+#[cfg(test)]
+mod size4_tests {
+    use super::*;
+    use crate::surface::scale::{self, ScaleProfile};
+
+    /// A `SIZE4` whose region is the whole canvas at the canvas size copies the source pixels;
+    /// the box filter only resamples other requests (§7.8b).
+    #[test]
+    fn size4_identity_copies_the_source_pixels() {
+        let size = SizeU32 {
+            width: 5,
+            height: 4,
+        };
+        let pixels = Rc::new(Texture {
+            width: size.width,
+            height: size.height,
+            rgba: (0..80).map(|i| (i * 7) as u8).collect(),
+        });
+        let surface = FrozenSurface::Asset(
+            FrozenAsset::from_pixels(Rc::from(b"img/a.png".as_slice()), Rc::clone(&pixels))
+                .unwrap(),
+        );
+        let full = [0, 0, 4, 3];
+        let rect = full.map(i64::from);
+        let identity = surface
+            .clone()
+            .size4(size, Some(full), ScaleProfile::default())
+            .unwrap();
+        assert_eq!(identity.to_texture().rgba, pixels.rgba);
+        assert_eq!(
+            identity.to_texture().rgba,
+            scale::size4(&pixels, size, rect, ScaleProfile::default()).unwrap()
+        );
+        let half = SizeU32 {
+            width: 2,
+            height: 2,
+        };
+        let resampled = surface
+            .size4(half, Some(full), ScaleProfile::default())
+            .unwrap();
+        assert_eq!(
+            resampled.to_texture().rgba,
+            scale::size4(&pixels, half, rect, ScaleProfile::default()).unwrap()
+        );
+        assert_ne!(resampled.to_texture().rgba, pixels.rgba);
     }
 }

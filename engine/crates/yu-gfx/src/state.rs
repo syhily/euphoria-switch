@@ -1273,6 +1273,9 @@ impl GfxState {
     fn flush_pending_ea(&mut self) {
         let mut changed = Vec::new();
         for node in self.nodes.values_mut() {
+            if !node.layer.has_pending_ea() {
+                continue;
+            }
             let layer = Arc::make_mut(&mut node.layer);
             if layer.flush_pending_ea() {
                 changed.push(layer.id.clone());

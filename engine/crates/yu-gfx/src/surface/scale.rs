@@ -23,6 +23,26 @@ fn axis(start: i64, end: i64, output: u32, index: u32) -> (i64, i64) {
     (start / 100 + (mapped >> 8), mapped & 255)
 }
 
+#[inline]
+fn row(src: &Texture, y: i64) -> Option<&[u8]> {
+    if y < 0 || y >= i64::from(src.height) {
+        return None;
+    }
+    let start = y as usize * src.width as usize * 4;
+    Some(&src.rgba[start..start + src.width as usize * 4])
+}
+
+#[inline]
+fn in_row(row: Option<&[u8]>, x: i64) -> [u8; 4] {
+    match row {
+        Some(bytes) if x >= 0 && (x as usize) < bytes.len() / 4 => {
+            let at = x as usize * 4;
+            [bytes[at], bytes[at + 1], bytes[at + 2], bytes[at + 3]]
+        }
+        _ => [0; 4],
+    }
+}
+
 fn texel(src: &Texture, x: i64, y: i64) -> [u8; 4] {
     if x < 0 || y < 0 || x >= i64::from(src.width) || y >= i64::from(src.height) {
         return [0; 4];
@@ -42,12 +62,17 @@ pub fn nearest(src: &Texture, size: SizeU32, region: [i64; 4]) -> Vec<u8> {
     let height = (bottom - top + 1).max(1);
     let step_x = (width << 16) / i64::from(size.width);
     let step_y = (height << 16) / i64::from(size.height);
-    let mut out = Vec::with_capacity(size.width as usize * size.height as usize * 4);
-    for y in 0..size.height {
-        let sy = top + (i64::from(y) * step_y >> 16);
-        for x in 0..size.width {
-            let sx = left + (i64::from(x) * step_x >> 16);
-            out.extend_from_slice(&texel(src, sx, sy));
+    let mut out = vec![0u8; size.width as usize * size.height as usize * 4];
+    let stride = size.width as usize * 4;
+    if stride == 0 {
+        return out;
+    }
+    for (y, line) in out.chunks_exact_mut(stride).enumerate() {
+        let sy = top + (y as i64 * step_y >> 16);
+        let source = row(src, sy);
+        for (x, pixel) in line.chunks_exact_mut(4).enumerate() {
+            let sx = left + (x as i64 * step_x >> 16);
+            pixel.copy_from_slice(&in_row(source, sx));
         }
     }
     out
@@ -62,6 +87,12 @@ fn bilinear_pixel(
     fy: u32,
     profile: ScaleProfile,
 ) -> [u8; 4] {
+    if fx == 0 && fy == 0 {
+        return p00;
+    }
+    if p00 == [0; 4] && p01 == [0; 4] && p10 == [0; 4] && p11 == [0; 4] {
+        return [0; 4];
+    }
     std::array::from_fn(|c| {
         let top = u64::from(p00[c]) * u64::from(256 - fx) + u64::from(p01[c]) * u64::from(fx);
         let bottom = u64::from(p10[c]) * u64::from(256 - fx) + u64::from(p11[c]) * u64::from(fx);
@@ -91,17 +122,28 @@ pub fn bilinear_hundredths(
     profile: ScaleProfile,
 ) -> Vec<u8> {
     let [left, top, right, bottom] = region;
-    let mut out = Vec::with_capacity(size.width as usize * size.height as usize * 4);
-    for y in 0..size.height {
-        let (iy, fy) = axis(top, bottom, size.height, y);
-        for x in 0..size.width {
-            let (ix, fx) = axis(left, right, size.width, x);
-            let p00 = texel(src, ix, iy);
-            let p01 = texel(src, ix + 1, iy);
-            let p10 = texel(src, ix, iy + 1);
-            let p11 = texel(src, ix + 1, iy + 1);
-            out.extend_from_slice(&bilinear_pixel(
-                p00, p01, p10, p11, fx as u32, fy as u32, profile,
+    let mut out = vec![0u8; size.width as usize * size.height as usize * 4];
+    let stride = size.width as usize * 4;
+    if stride == 0 {
+        return out;
+    }
+    for (y, line) in out.chunks_exact_mut(stride).enumerate() {
+        let (iy, fy) = axis(top, bottom, size.height, y as u32);
+        let upper = row(src, iy);
+        let lower = row(src, iy + 1);
+        if upper.is_none() && lower.is_none() {
+            continue;
+        }
+        for (x, pixel) in line.chunks_exact_mut(4).enumerate() {
+            let (ix, fx) = axis(left, right, size.width, x as u32);
+            pixel.copy_from_slice(&bilinear_pixel(
+                in_row(upper, ix),
+                in_row(upper, ix + 1),
+                in_row(lower, ix),
+                in_row(lower, ix + 1),
+                fx as u32,
+                fy as u32,
+                profile,
             ));
         }
     }
@@ -165,6 +207,113 @@ pub fn size4(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn reference_nearest(src: &Texture, size: SizeU32, region: [i64; 4]) -> Vec<u8> {
+        let [left, top, right, bottom] = region;
+        let width = (right - left + 1).max(1);
+        let height = (bottom - top + 1).max(1);
+        let step_x = (width << 16) / i64::from(size.width);
+        let step_y = (height << 16) / i64::from(size.height);
+        let mut out = Vec::new();
+        for y in 0..size.height {
+            let sy = top + (i64::from(y) * step_y >> 16);
+            for x in 0..size.width {
+                let sx = left + (i64::from(x) * step_x >> 16);
+                out.extend_from_slice(&texel(src, sx, sy));
+            }
+        }
+        out
+    }
+
+    fn reference_bilinear(
+        src: &Texture,
+        size: SizeU32,
+        region: [i64; 4],
+        profile: ScaleProfile,
+    ) -> Vec<u8> {
+        let [left, top, right, bottom] = region;
+        let mut out = Vec::new();
+        for y in 0..size.height {
+            let (iy, fy) = axis(top, bottom, size.height, y);
+            for x in 0..size.width {
+                let (ix, fx) = axis(left, right, size.width, x);
+                out.extend_from_slice(&bilinear_pixel(
+                    texel(src, ix, iy),
+                    texel(src, ix + 1, iy),
+                    texel(src, ix, iy + 1),
+                    texel(src, ix + 1, iy + 1),
+                    fx as u32,
+                    fy as u32,
+                    profile,
+                ));
+            }
+        }
+        out
+    }
+
+    /// The row-sampled kernels are a pure speedup: every pixel equals the per-texel reference,
+    /// including the zero-filled out-of-range rows and columns of §7.8a.
+    #[test]
+    fn row_sampled_kernels_match_the_per_texel_reference() {
+        let mut state = 0x9e37_79b9_7f4a_7c15u64;
+        let mut next = move || {
+            state ^= state << 13;
+            state ^= state >> 7;
+            state ^= state << 17;
+            state
+        };
+        for case in 0..220 {
+            let (w, h) = (1 + next() % 7, 1 + next() % 6);
+            let src = Texture {
+                width: w as u32,
+                height: h as u32,
+                rgba: (0..w * h * 4).map(|_| next() as u8).collect(),
+            };
+            let size = SizeU32 {
+                width: 1 + (next() % 9) as u32,
+                height: 1 + (next() % 9) as u32,
+            };
+            let x = (next() % 13) as i64 - 3;
+            let y = (next() % 13) as i64 - 3;
+            let region = [
+                x,
+                y,
+                x + (next() % 13) as i64 - 1,
+                y + (next() % 13) as i64 - 1,
+            ];
+            let hundredths = region.map(|v| v * 100 + (next() % 100) as i64);
+            for profile in [ScaleProfile::Modern, ScaleProfile::Legacy] {
+                assert_eq!(
+                    bilinear_hundredths(&src, size, hundredths, profile),
+                    reference_bilinear(&src, size, hundredths, profile),
+                    "bilinear case {case} src={w}x{h} dst={size:?} region={hundredths:?}"
+                );
+            }
+            assert_eq!(
+                nearest(&src, size, region),
+                reference_nearest(&src, size, region),
+                "nearest case {case} src={w}x{h} dst={size:?} region={region:?}"
+            );
+        }
+        let tiny = Texture {
+            width: 1,
+            height: 1,
+            rgba: vec![10, 20, 30, 200],
+        };
+        let size = SizeU32 {
+            width: 1024,
+            height: 768,
+        };
+        assert_eq!(
+            bilinear(&tiny, size, [0, 0, 1023, 767], ScaleProfile::Modern),
+            reference_bilinear(&tiny, size, [0, 0, 102300, 76700], ScaleProfile::Modern)
+        );
+        let empty = SizeU32 {
+            width: 0,
+            height: 3,
+        };
+        assert!(bilinear(&tiny, empty, [0, 0, 0, 0], ScaleProfile::Modern).is_empty());
+    }
 
     fn generated(width: u32, height: u32) -> Texture {
         Texture {
