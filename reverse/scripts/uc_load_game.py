@@ -77,6 +77,28 @@ class Load(Flow):
         super().__init__()
         from uc_cmd import STR_EVAL_SLOTS
 
+        self._hook_addresses(
+            (
+                EXISTS,
+                PATH_RESOLVER,
+                CRT_A,
+                CRT_B,
+                FREE,
+                RELEASE,
+                Z_INSERT,
+                TOUCH,
+                FOPEN,
+                FSEEK,
+                FREAD,
+                DECOMPRESS,
+                PAYLOAD,
+                MALLOC,
+                LAYER_ALLOC,
+                NEW_LAYER,
+                IMAGE_CTOR,
+                REALLOC,
+            )
+        )
         for slot in STR_EVAL_SLOTS:
             self.e.p32(slot, 0xF000100)
         self.payload = payload

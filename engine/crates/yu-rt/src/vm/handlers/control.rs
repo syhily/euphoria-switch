@@ -900,7 +900,8 @@ mod if_break_tests {
 
     /// `flow_command_vectors_game.json` against the SDK run: LOOP limits (3 / 0 / −2),
     /// IFBREAK / IFCONTINUE (`n = 2` / `n = 0`), LOOPBREAK / LOOPCONTINUE, WAIT frame / zero /
-    /// time, GO within and across scripts, GOSUB with and without typed parameters, RETURN's
+    /// time, GO within and across scripts, GOSUB with and without typed parameters and with
+    /// corpus-shaped positional parameter lists up to position ten, RETURN's
     /// RINT and TASK creation are identical on the game build (every handler through the command
     /// table; the ctx stack offsets are their own twins).
     #[test]
@@ -920,7 +921,15 @@ mod if_break_tests {
             "../../../../../../reverse/evidence/flow_command_vectors_game_diff.flat.tsv"
         ));
         assert_eq!(get(&diff, "differing_leaves"), "0");
-        assert_eq!(get(&diff, "identical_cases"), "20");
+        assert_eq!(get(&diff, "identical_cases"), "21");
+        assert_eq!(
+            get(&sdk, "gosub_positional_params_up_to_ten.mixed_ten.int_at_position.10"),
+            "2567"
+        );
+        assert_eq!(
+            get(&sdk, "gosub_positional_params_up_to_ten.strings_then_ints.int_at_position.9"),
+            "2311"
+        );
         let check = rows(include_str!(
             "../../../../../../reverse/evidence/sdk_game_address_check.flat.tsv"
         ));

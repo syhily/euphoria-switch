@@ -23,6 +23,16 @@
       "600": 0
     }
   },
+  "sound_pause_end": {
+    "pause": {
+      "ret": 0,
+      "errors": []
+    },
+    "end": {
+      "ret": 0,
+      "errors": []
+    }
+  },
   "fps_input_mouse": {
     "fps": {
       "ret": 0,
@@ -49,6 +59,7 @@
   },
   "movieinfo_ymvinfo_taskinfo": {
     "movieinfo_volume": 180,
+    "movieinfo_play": 0,
     "ymvinfo": {
       "NUM": 120,
       "SX": 640,
@@ -56,7 +67,11 @@
       "FPS": 30
     },
     "taskinfo_current_line": 777,
-    "taskinfo_gosub_root_line0": 333
+    "taskinfo_gosub_root_line0": 333,
+    "taskinfo_fileno": {
+      "fileno": 0,
+      "fileno_by_id": 0
+    }
   },
   "fileinfo": {
     "exists_slash_normalized": {

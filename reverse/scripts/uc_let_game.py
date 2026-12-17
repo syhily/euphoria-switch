@@ -27,6 +27,7 @@ TASK_HELPERS = (
 class Let(CmdHarness):
     def __init__(self):
         super().__init__()
+        self._hook_addresses((0xF000600, 0xF000100) + TASK_HELPERS)
         self.vars = self.DATA + 0x8000
         self.desc = self.DATA + 0x9000
         self.e.p32(VARS_SLOT, self.vars)
@@ -107,20 +108,17 @@ class Let(CmdHarness):
         return self.u.reg_read(UC_X86_REG_EAX)
 
 
-class Flow(Let):
     def _hook_code(self, u, a, size, ud):
         if a == 0xF000600:
             self._ret(1000)
             return
+        super()._hook_code(u, a, size, ud)
+
+
+class Flow(Let):
+    def _hook_code(self, u, a, size, ud):
         if a in TASK_HELPERS:
             self._ret(0)
-            return
-        if a == 0xF000100:
-            esp = u.reg_read(UC_X86_REG_ESP)
-            dst, src, n = self.r32(esp + 4), self.r32(esp + 8), self.r32(esp + 12)
-            b = bytes(u.mem_read(src, n))
-            u.mem_write(dst, b + b"\0")
-            self._ret(n)
             return
         super()._hook_code(u, a, size, ud)
 

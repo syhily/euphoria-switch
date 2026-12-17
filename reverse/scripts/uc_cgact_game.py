@@ -19,6 +19,7 @@ from unicorn import UC_HOOK_CODE, UC_HOOK_MEM_UNMAPPED
 from unicorn.x86_const import *
 
 from common import EVAL_TAGS, REVERSE_ROOT, new_uc
+import uc_coverage
 
 EVAL_TAGS_GAME = Path(__file__).with_name("eval_tags_game.json")
 
@@ -150,6 +151,7 @@ class GameEngine:
         self.truncated = self.uc.reg_read(UC_X86_REG_EIP) != self.RET
 
     def cdecl(self, addr, args):
+        uc_coverage.record(self.uc, addr)
         esp = self.STACK + 0x1E000
         for a in reversed(args):
             esp -= 4

@@ -66,7 +66,7 @@ Unless marked **SDK only**, **both builds**, or **tool**, each `run_*.py` suite 
 | `run_cgact_implicit.py` | Which layers a CGACT creates implicitly: every pixel operation on a missing ID and on a missing ID2 (`Z`, `A`, `E`, size; a missing ID is never created, a missing ID2 is created with `Z=1`), both builds (`--game`) | `cgact_implicit_vectors.json`, `cgact_implicit_vectors_game.json`, `cgact_implicit_vectors_game_diff.json` |
 | `run_path_normalize_vectors.py` | ID classifier `0x40ccbc` (game `0x40d00c`) for real over the phase-Ⅳ trace IDs and the edge list, both flag values: base prefixing, absolute `:`, `./`/`../`, empty components, trailing-slash return, space error 100242, CP932 trail bytes (`--game`, `--ids`) | `path_normalize_vectors.tsv`, `path_normalize_vectors_game.tsv`, `path_normalize_vectors_game_diff.json` |
 | `run_let_vectors.py` | LET stores (menu/window/KEYLAST/MOUSELAST bytes, `_TEXT`, mouse-L counters, INP) | `let_command_vectors.json` |
-| `run_flow_vectors.py` | LOOP/IFBREAK/IFCONTINUE/LOOPBREAK/LOOPCONTINUE/WAIT/GO/GOSUB/RETURN/TASK entry vectors | `flow_command_vectors.json` |
+| `run_flow_vectors.py` | LOOP/IFBREAK/IFCONTINUE/LOOPBREAK/LOOPCONTINUE/WAIT/GO/GOSUB/RETURN/TASK entry vectors, including corpus-shaped GOSUB positional parameter lists up to position ten | `flow_command_vectors.json` |
 | `run_flow_sequences.py` | LOOP cycles, GOSUB→RETURN, cross-script GO, IFEND levels, guarded depth-0 IFEND, TASK Z insertion | `flow_sequence_vectors.json` |
 | `run_input_loop.py` | Pad-counter producers (hold/reset/idle) | `input_loop_vectors.json` |
 | `run_load_vectors.py` | LOAD[ID] variable/image restore, file-I/O stubs, 2014 +8 image header | `load_command_vectors.json` |
@@ -79,12 +79,13 @@ Unless marked **SDK only**, **both builds**, or **tool**, each `run_*.py` suite 
 | `run_p0_redeclare.py` | Post-decode transparent-pixel normalisation and INT/FLT/STR runtime redeclaration | `p0_redeclare_vectors.json` |
 | `run_p0_transition2.py` | CGACT TRANSITION2 builder tables (8 SET/SET2 pairs), 3 sweeps, 1,440-case grid | `p0_transition2_vectors.json` |
 | `run_p0_dialog_underscore.py` | DIALOG MessageBoxA ordinals/input dialog and `_` formatted append | `p0_dialog_underscore_vectors.json` |
-| `run_p0_window.py` | WINDOW caption/A/E/FLASH/size/WSX/WSY/window-0 constraints and WINDOWINFO queries | `p0_window_vectors.json` |
+| `run_p0_window.py` | WINDOW caption/A/E/FLASH/size/WSX/WSY/window-0 constraints, chrome modes (MINIMIZE/MAXIMIZE/MAXMODE/MINMODE) and WINDOWINFO queries | `p0_window_vectors.json` |
 | `run_p1_var_and_save.py` | VARACT/VARINFO and SAVE/LOAD arrays & strings | `p1_var_save_vectors.json` |
 | `run_p1_word_font_math_win.py` | WORD/FONTINFO/MATH/MATH3D/WINDOWINFO, including MT19937 RND | `p1_word_font_math_win_vectors.json` |
 | `run_p1_math3d_and_blends.py` | Game-binary MATH3D branches plus blend-mode vectors through the compositor | `p1_math3d_and_blends_vectors.json` |
-| `run_p2_system_media.py` | SOUND/MOVIE volume & pan, FPS, INPUT, MOUSE, MOVIEINFO, YMVINFO, TASKINFO, FILEINFO | `p2_system_media_vectors.json` |
-| `run_p2_remaining_commands.py` | The 21 commands without other dynamic evidence (`S_INT..S_STR`, `END`, `*END`, `*INFO`, `MENU`, `CLIPACT`, `TRAY`, `FILEACT`, `ERROR`; game-only `PRODUCT`) | `p2_remaining_commands.json` |
+| `run_p2_system_media.py` | SOUND/MOVIE volume & pan, SOUND PAUSE/END, FPS, INPUT, MOUSE, MOVIEINFO (VOLUME/PLAY), YMVINFO, TASKINFO (LINE/FILE0/FILENO), FILEINFO | `p2_system_media_vectors.json` |
+| `run_p2_remaining_commands.py` | The 22 commands without other dynamic evidence (`S_INT..S_STR`, `END`, `*END`, `*INFO`, `MENU`, `CLIPACT`, `TRAY`, `FILEACT`, `ERROR`; game-only `PRODUCT` and `SYSTEMINFO`); handler addresses and command ids from `commands/TABLE-B-NAMED.txt` | `p2_remaining_commands.json` |
+| `run_font_slots.py` | FONT slot selection (BNO/NO/COLOR/COLOR2/BOLD/ANTIALIASING/SX/SY), TEXT OUTPUTMODE and CG MIPMAP/TEX through the real handlers on the replay oracle's GDI stubs | `font_slot_vectors.json` |
 | `run_p2_mouse_vectors.py` | MOUSE keyword sets no replay reaches (`CLICK+MODE+TIME+WHEEL`, `CURSOR`, `HX+HY+ID`), MODE/TIME/flags, the custom cursor asset path, X/Y warp and the frame-loop cursor policy | `p2_mouse_vectors.json` |
 | `run_p3_decoder_table.py` | Real decoder over real `ysc.ybn`: 104 commands with none/full arguments, keyword table, 70 corpus commands' range checks | `p3_decoder_table_vectors.json` |
 | `run_p3_cg.py` | `CG` creation/update: FILE/RID/Z rules, missing-Z `0x18790`, FILE rebind, RID alias, `A` operators and record bytes, T/TID/TA | `p3_cg_vectors.json` |
@@ -101,7 +102,8 @@ Unless marked **SDK only**, **both builds**, or **tool**, each `run_*.py` suite 
 | `map_normalized.py` | Shape matcher for functions the byte matcher cannot pair | `sdk_game_map_normalized.json` |
 | `map_calls.py` | Pairs relative call/jmp targets of matched functions by instruction index | — |
 | `check_game_addresses.py` | Verifies game-harness addresses come from the generated maps | `sdk_game_address_check.json` |
-| `audit_corpus_coverage.py` | Corpus-driven `(command, keyword_set)` audit; `--coverage-files` / `--traces` report executed coverage from `EUPHORIA_COMMAND_COVERAGE` first-hit files or trace streams | `corpus_coverage_audit.json`; committed replay report `corpus_replay_coverage.json` (Rust consumer `corpus_replay_coverage.rs`), regenerated at `--coverage-out` |
+| `audit_corpus_coverage.py` | Corpus-driven `(command, keyword_set)` audit; `--coverage-files` / `--traces` report executed coverage from `EUPHORIA_COMMAND_COVERAGE` first-hit files or trace streams; `--harness-coverage` merges the per-suite handler keyword coverage that `uc_coverage.py` writes at every `Engine.cdecl` handler entry and classifies each uncovered pair (suite / suite-atoms / documented via `corpus_unreachable.json`) | `corpus_coverage_audit.json`; committed replay report `corpus_replay_coverage.json` (Rust consumer `corpus_replay_coverage.rs`), regenerated at `--coverage-out`; `corpus_unreachable.json` (documented uncovered pairs) |
+| `uc_coverage.py` | Per-suite handler keyword coverage: records `(command, keyword_set)` at every `Engine.cdecl` handler entry from the engine context's argument records (`WORK_ROOT/harness_kw_coverage/<suite>[_game].json`) | — (input to `audit_corpus_coverage.py --harness-coverage`) |
 | `check_reference_frames.py` / `run_reference_frame_validator.py` | Validates the optional external Windows/Wine reference-frame manifest (`reverse/evidence/reference_frames/manifest.json`): required format/provenance fields, font/game/data hashes, approvals, and per-file SHA-256; exits 0 with a boundary notice when no external anchors are recorded; `run_reference_frame_validator.py` self-tests the empty/valid/tampered cases | — (optional supplementary evidence) |
 | `flatten_evidence.py` | Flattens JSON evidence to `<name>.flat.tsv` (`path<TAB>value`) for `include_str!` readers | `evidence/*.flat.tsv` |
 | `check_evidence_links.py` | Fails when evidence lacks a Rust consumer or a 0474/unicorn test has hand-copied expectations | — |

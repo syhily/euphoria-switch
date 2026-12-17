@@ -705,11 +705,13 @@ mod remaining_command_tests {
         )
     }
 
-    /// `p2_remaining_commands_game.json` against the SDK run: the 21 commands no other suite
+    /// `p2_remaining_commands_game.json` against the SDK run: the 22 commands no other suite
     /// executes (static declarations, END / SAVEEND, the `*END` commands, the `*INFO` queries,
     /// MENU, CLIPACT, TRAY, FILEACT, ERROR) run identically on the game build except three
     /// FILEACT call-site offsets (the 2014 handler body is laid out differently; the imports
-    /// and their arguments agree); PRODUCT exists only in the 2014 table (command 99). Every
+    /// and their arguments agree); PRODUCT (command 99) and SYSTEMINFO (command 77) exist only in
+    /// the 2014 table, where SYSTEMINFO reads the null task/script context object (recorded as an
+    /// external read boundary). Every
     /// twin is a generator-verified handler address. The runtime facts the port models:
     /// S_INT / S_FLT / S_STR are the `xor eax,eax; ret` handler (`0x4905c0` / `0x445bf0`:
     /// return 0, no variable is touched) and route to `Noop` in both profiles; END sets the
@@ -729,7 +731,9 @@ mod remaining_command_tests {
         ));
         for (path, _) in &game {
             assert!(
-                path.starts_with("PRODUCT.") || sdk.iter().any(|(k, _)| k == path),
+                path.starts_with("PRODUCT.")
+                    || path.starts_with("SYSTEMINFO.")
+                    || sdk.iter().any(|(k, _)| k == path),
                 "{path}: the game run adds PRODUCT only"
             );
         }
@@ -739,7 +743,7 @@ mod remaining_command_tests {
             ("FILEACT.FILE+EXEC2.external.site_offset", 1588, 1542),
         ];
         for (path, value) in &sdk {
-            if path.starts_with("PRODUCT.") {
+            if path.starts_with("PRODUCT.") || path.starts_with("SYSTEMINFO.") {
                 continue;
             }
             let twin = get(&game, path);
@@ -757,6 +761,22 @@ mod remaining_command_tests {
             get(&diff, "PRODUCT.skipped"),
             "\"2014-only command (the game table's appended command 99)\""
         );
+        assert_eq!(
+            get(&diff, "SYSTEMINFO.skipped"),
+            "\"2014-only command (the game table's appended command 77)\""
+        );
+        for case in ["NO+LET+SCRIPTNUM", "NO+LET+TEXTNUM", "LET+SCRIPTFILE"] {
+            assert_eq!(
+                get(&game, &format!("SYSTEMINFO.{case}.external.fault")),
+                "\"read\"",
+                "{case}"
+            );
+            assert_eq!(
+                get(&game, &format!("SYSTEMINFO.{case}.ret")),
+                "null",
+                "{case}"
+            );
+        }
         for name in COMMANDS.iter().filter(|n| **n != "FILEACT") {
             assert_eq!(get(&diff, &format!("{name}.identical")), "true", "{name}");
         }

@@ -1,0 +1,38 @@
+{
+ "bno2_face0_24": {
+  "identical": true
+ },
+ "bno1_face0_12": {
+  "identical": true
+ },
+ "bno3_colors": {
+  "identical": true
+ },
+ "bno2_bold_antialiasing": {
+  "identical": true
+ },
+ "no2_missing_face": {
+  "identical": true
+ },
+ "text_outputmode_1": {
+  "identical": true
+ },
+ "text_outputmode_2": {
+  "identical": true
+ },
+ "text_outputmode_0": {
+  "identical": true
+ },
+ "cg_id_mipmap_tex": {
+  "identical": true
+ },
+ "identical_cases": 9,
+ "compared_cases": 9,
+ "differing_leaves": 0,
+ "leaves": [],
+ "twins": {
+  "font": "0x43d50c",
+  "text": "0x44c508",
+  "cg": "0x420900"
+ }
+}

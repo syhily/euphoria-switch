@@ -53,14 +53,17 @@
  "gosub_typed_params": {
   "identical": true
  },
+ "gosub_positional_params_up_to_ten": {
+  "identical": true
+ },
  "return_rint1": {
   "identical": true
  },
  "task_create": {
   "identical": true
  },
- "identical_cases": 20,
- "compared_cases": 20,
+ "identical_cases": 21,
+ "compared_cases": 21,
  "differing_leaves": 0,
  "leaves": [],
  "twins": {

@@ -59,6 +59,11 @@ SUFFIX = "_game" if GAME else ""
 
 
 class TaskFlow(Flow):
+    def __init__(self):
+        super().__init__()
+        if GAME:
+            self._hook_addresses((LAYER_ALLOC, TASK_PROBE))
+
     def _task_hooks(self, u, a):
         if a == LAYER_ALLOC:
             self._ret(self.DATA + 0x2A000)
@@ -253,6 +258,42 @@ out["gosub_typed_params"] = {
     "type_flags_1_to_3": [1, 1, 1],
     "frame": 1,
 }
+gosub_params = {}
+for name, spec, int_pos, flt_pos in (
+    ("mixed_ten", "ifisiffffi", [1, 3, 5, 10], [2, 6, 7, 8, 9]),
+    ("strings_then_ints", "sssiiiiii", [4, 5, 6, 7, 8, 9], []),
+):
+    f = Flow()
+    f.label(script=2)
+    f.u.mem_write(f.CTX + 0x8028, b"\x02\x00")
+    f.e.p32(f.CTX + 0x8024, f.DATA + 0x28000)
+    args, types = [], {}
+    for pos, kind in enumerate(spec, start=1):
+        kw = {"i": 1, "f": 11, "s": 21}[kind] + pos - 1
+        if kind == "i":
+            args.append((kw, f.i64(0x100 * pos + 7), 1, None))
+        elif kind == "f":
+            args.append((kw, b"\x46\x08\x00" + struct.pack("<d", pos + 0.5), 2, None))
+            types[kw] = 2
+        else:
+            args.append((kw, b"s%d\0" % pos, 3, None))
+            types[kw] = 1
+    r = f.execute(
+        GOSUB, 29, [(0, b"L\0", 0, None)] + args, string_label=True, type_overrides=types
+    )
+    ints = {str(p): f.q64(f.CTX + 0xC00 + (p - 1) * 8) for p in int_pos}
+    flts = {
+        str(p): struct.unpack("<d", f.u.mem_read(f.CTX + 0x2200 + (p - 1) * 8, 8))[0]
+        for p in flt_pos
+    }
+    assert r == 0 and all(v == 0x100 * int(k) + 7 for k, v in ints.items()), (
+        name,
+        r,
+        ints,
+    )
+    assert all(v == float(k) + 0.5 for k, v in flts.items()), (name, flts)
+    gosub_params[name] = {"int_at_position": ints, "float_at_position": flts}
+out["gosub_positional_params_up_to_ten"] = gosub_params
 f = Flow()
 f.u.mem_write(f.CTX + 0x24D, b"\x01")
 f.e.p32(f.CTX + 0x2D0, 0x2222)

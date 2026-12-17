@@ -8,8 +8,11 @@
  "secondary_window_and_missing_queries": {
   "identical": true
  },
- "identical_cases": 3,
- "compared_cases": 3,
+ "window_chrome_modes": {
+  "identical": true
+ },
+ "identical_cases": 4,
+ "compared_cases": 4,
  "differing_leaves": 0,
  "leaves": [],
  "twins": {

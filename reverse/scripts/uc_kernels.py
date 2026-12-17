@@ -2,6 +2,7 @@
 import struct, random, math, json, sys
 import pefile
 from common import SDK_EXE, new_uc
+import uc_coverage
 from unicorn import UC_HOOK_CODE
 from unicorn.x86_const import *
 
@@ -110,6 +111,7 @@ class Engine:
         self.truncated = self.uc.reg_read(UC_X86_REG_EIP) != self.RET
 
     def cdecl(self, addr, args):
+        uc_coverage.record(self.uc, addr)
         esp = self.STACK + 0x1E000
         for a in reversed(args):
             esp -= 4

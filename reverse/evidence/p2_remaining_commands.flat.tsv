@@ -160,15 +160,15 @@ MOVIE.X+Y+SX+SY.global_writes.3.old	[0]
 MOVIE.X+Y+SX+SY.global_writes.3.new	[1]
 MOVIE.X+Y+SX+SY.global_write_count	4
 MOVIE.X+Y+SX+SY.external	null
-YMV.ID+FRAME.ret	0
-YMV.ID+FRAME.errors	[]
+YMV.ID+FRAME.ret	4294967295
+YMV.ID+FRAME.errors	[["0x45cb10",101250]]
 YMV.ID+FRAME.command_counter	2
 YMV.ID+FRAME.global_writes	[]
 YMV.ID+FRAME.global_write_count	0
 YMV.ID+FRAME.vars.FRAME	-999
 YMV.ID+FRAME.external	null
-YMV.ID+FILE.ret	0
-YMV.ID+FILE.errors	[]
+YMV.ID+FILE.ret	4294967295
+YMV.ID+FILE.errors	[["0x45cb10",101250]]
 YMV.ID+FILE.command_counter	2
 YMV.ID+FILE.global_writes	[]
 YMV.ID+FILE.global_write_count	0
@@ -298,13 +298,17 @@ CLIPACT.TEXT.command_counter	1
 CLIPACT.TEXT.global_writes	[]
 CLIPACT.TEXT.global_write_count	0
 CLIPACT.TEXT.external	null
-TRAY.E+NAME+ID+MENUID.ret	0
+TRAY.E+NAME+ID+MENUID.ret	null
 TRAY.E+NAME+ID+MENUID.errors	[]
 TRAY.E+NAME+ID+MENUID.command_counter	4
 TRAY.E+NAME+ID+MENUID.global_writes	[]
 TRAY.E+NAME+ID+MENUID.global_write_count	0
 TRAY.E+NAME+ID+MENUID.vars.E	-999
-TRAY.E+NAME+ID+MENUID.external	null
+TRAY.E+NAME+ID+MENUID.external.kind	"object"
+TRAY.E+NAME+ID+MENUID.external.import	null
+TRAY.E+NAME+ID+MENUID.external.fault	"read"
+TRAY.E+NAME+ID+MENUID.external.site_offset	null
+TRAY.E+NAME+ID+MENUID.external.args	[0,0,0,0,0,0]
 TRAY.E.ret	0
 TRAY.E.errors	[]
 TRAY.E.command_counter	1
@@ -484,3 +488,4 @@ FLASHINFO.VAR+LET.vars.VAR	-999
 FLASHINFO.VAR+LET.vars.LET	0
 FLASHINFO.VAR+LET.external	null
 PRODUCT.skipped	"2014-only command (the game table's appended command 99)"
+SYSTEMINFO.skipped	"2014-only command (the game table's appended command 77)"

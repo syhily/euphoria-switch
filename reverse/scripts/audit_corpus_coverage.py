@@ -95,7 +95,14 @@ def script_pc_table(path, cmd_names, kw_names):
     return rows
 
 
-def trace_coverage(trace_paths, corpus_pairs, script_pcs, coverage_paths=()):
+def trace_coverage(
+    trace_paths,
+    corpus_pairs,
+    script_pcs,
+    coverage_paths=(),
+    harness_paths=(),
+    documented=None,
+):
     seen = Counter()
     domains = Counter()
     commands = Counter()
@@ -164,9 +171,54 @@ def trace_coverage(trace_paths, corpus_pairs, script_pcs, coverage_paths=()):
     in_loaded_scripts = sum(
         1 for name, kset, _ in uncovered if (name, kset) in loaded_pairs
     )
+    harness = {}
+    for path in harness_paths:
+        with open(path, "r") as handle:
+            try:
+                data = json.load(handle)
+            except json.JSONDecodeError:
+                continue
+        name = os.path.basename(path)
+        suite = name[: -len("_game.json")] if name.endswith("_game.json") else name[:-5]
+        build = "game" if name.endswith("_game.json") else "sdk"
+        for cname, keys in data.items():
+            for key in keys:
+                harness.setdefault((cname, key), []).append(f"{suite}:{build}")
+    replay_atoms = defaultdict(set)
+    suite_atoms = defaultdict(set)
+    for (cname, kset) in seen:
+        if kset != "(none)":
+            replay_atoms[cname].update(kset.split("+"))
+    for (cname, kset) in harness:
+        if kset != "(none)":
+            suite_atoms[cname].update(kset.split("+"))
+    documented = documented or {}
+    classified = []
+    for name, kset, count in uncovered:
+        entry = {"command": name, "kw_set": kset, "corpus_count": count}
+        reason = documented.get(f"{name} {kset}") or documented.get(name)
+        if (name, kset) in harness:
+            entry["class"] = "suite"
+            entry["suites"] = sorted(set(harness[(name, kset)]))
+        elif reason:
+            entry["class"] = "documented"
+            entry["reason"] = reason
+        else:
+            missing = [
+                atom
+                for atom in ([] if kset == "(none)" else kset.split("+"))
+                if atom not in replay_atoms[name] and atom not in suite_atoms[name]
+            ]
+            if not missing:
+                entry["class"] = "suite-atoms"
+            else:
+                entry["class"] = "unexercised"
+                entry["missing_keywords"] = missing
+        classified.append(entry)
     return {
         "trace_files": [os.path.basename(path) for path in trace_paths],
         "coverage_files": [os.path.basename(path) for path in coverage_paths],
+        "harness_files": [os.path.basename(path) for path in harness_paths],
         "domain_calls": dict(domains),
         "commands": dict(commands),
         "unmapped_events": unknown,
@@ -179,6 +231,8 @@ def trace_coverage(trace_paths, corpus_pairs, script_pcs, coverage_paths=()):
             {"command": name, "kw_set": kset, "corpus_count": count}
             for name, kset, count in uncovered
         ],
+        "uncovered_classes": dict(Counter(e["class"] for e in classified)),
+        "uncovered_classified": classified,
     }
 
 
@@ -200,6 +254,12 @@ def main():
         "--coverage-out",
         default=str(WORK_ROOT / "corpus_replay_coverage.json"),
         help="where to write the replay-coverage report",
+    )
+    parser.add_argument(
+        "--harness-coverage",
+        nargs="+",
+        default=None,
+        help="comma-free list of harness keyword-coverage files (reverse/scripts/uc_cmd.py writes one per suite run under WORK_ROOT/harness_kw_coverage); an uncovered pair counts as suite-executed when a suite ran the same (command, keyword_set) through the real handler",
     )
     args = parser.parse_args()
     cmd_names, kw_names = load_ysc()
@@ -331,7 +391,22 @@ def main():
             except ValueError:
                 continue
             script_pcs[sid] = script_pc_table(path, cmd_names, kw_names)
-        report = trace_coverage(trace_paths, corpus_pairs, script_pcs, coverage_paths)
+        harness_paths = []
+        for pattern in args.harness_coverage or []:
+            matches = glob.glob(pattern)
+            harness_paths.extend(matches)
+        documented = {}
+        reasons = EVIDENCE_ROOT / "corpus_unreachable.json"
+        if reasons.exists():
+            documented = json.loads(reasons.read_text())
+        report = trace_coverage(
+            trace_paths,
+            corpus_pairs,
+            script_pcs,
+            coverage_paths,
+            harness_paths,
+            documented,
+        )
         with open(args.coverage_out, "w") as handle:
             json.dump(report, handle, indent=1)
             handle.write("\n")
@@ -342,6 +417,11 @@ def main():
             f"{report['unmapped_events']} unmapped events, "
             f"{report['name_mismatches']} name mismatches"
         )
+        if harness_paths:
+            print(
+                f"Uncovered pairs by class: {report['uncovered_classes']} "
+                f"({len(harness_paths)} harness coverage files)"
+            )
         print(f"Wrote {args.coverage_out}")
 
 

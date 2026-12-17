@@ -1,8 +1,9 @@
 window_caption_ae_flash.identical	true
 window_sizing_and_constraints.identical	true
 secondary_window_and_missing_queries.identical	true
-identical_cases	3
-compared_cases	3
+window_chrome_modes.identical	true
+identical_cases	4
+compared_cases	4
 differing_leaves	0
 leaves	[]
 twins.window	"0x44f814"

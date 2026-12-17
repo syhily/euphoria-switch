@@ -145,10 +145,20 @@ CASES = [
             ["VAR", "LET"],
         ],
     ),
-    ("PRODUCT", 99, [["COM", "LET"], ["COM", "LET", "PINT"]]),
+    ("PRODUCT", 99, [["COM", "LET"], ["COM", "LET", "PINT"], ["COM", "LET", "PSTR"]]),
+    (
+        "SYSTEMINFO",
+        77,
+        [
+            ["NO", "LET", "SCRIPTNUM"],
+            ["NO", "LET", "TEXTNUM"],
+            ["LET", "SCRIPTFILE"],
+        ],
+    ),
 ]
 STR_KEYWORDS = {"FILE", "FILE2", "NAME", "TEXT", "PARAM", "PSTR", "COM", "#"}
 STR_OVERRIDES = {"CLIPACT": {"SET"}}
+STR_LET = {"SYSTEMINFO": {"SCRIPTFILE"}}
 LET_LIKE = {
     "LET",
     "EXIST",
@@ -290,7 +300,7 @@ class RemainingHarness(CmdHarness):
         }
 
 
-def build_args(h, layout, kws, strings=()):
+def build_args(h, name, layout, kws, strings=()):
     """Records for one keyword set: strings, ints, variables (LET targets) by keyword name."""
     args, types = [], {}
     var_slots = {}
@@ -312,6 +322,11 @@ def build_args(h, layout, kws, strings=()):
         elif kw in STR_KEYWORDS or kw in strings:
             types[idx] = 1
             args.append((idx, h.pkt_str("test"), 0, 1))
+        elif kw in LET_LIKE and kw in STR_LET.get(name, ()):
+            slot = 1500 + len(var_slots)
+            h.decl_var(slot, 3, dims=(), init=[b""])
+            var_slots[kw] = slot
+            args.append((idx, h.pkt_var(slot), 0, 0))
         elif kw in LET_LIKE:
             slot = 1500 + len(var_slots)
             h.decl_var(slot, 1, dims=(), init=[-999])
@@ -325,17 +340,18 @@ def build_args(h, layout, kws, strings=()):
 def main():
     load_layout()
     out = {}
-    for name, cmd, kw_sets in CASES:
+    for name, listed_cmd, kw_sets in CASES:
+        cmd = CMD_IDS.get(name, listed_cmd)
         if name not in HANDLERS:
             out[name] = {
-                "skipped": "2014-only command (the game table's appended command 99)"
+                "skipped": f"2014-only command (the game table's appended command {listed_cmd})"
             }
             continue
         res = {}
         for kws in kw_sets:
             h = RemainingHarness()
             args, types, var_slots = build_args(
-                h, KW_LAYOUT[name], kws, STR_OVERRIDES.get(name, ())
+                h, name, KW_LAYOUT[name], kws, STR_OVERRIDES.get(name, ())
             )
             before = h.globals_snapshot()
             try:
@@ -345,7 +361,12 @@ def main():
                 r = None
             diff = h.global_diff(before)
             values = {
-                kw: h.read_var(slot)["values"][0] for kw, slot in var_slots.items()
+                kw: (
+                    h.read_var(slot)["values"][0].decode("cp932", "replace")
+                    if isinstance(h.read_var(slot)["values"][0], bytes)
+                    else h.read_var(slot)["values"][0]
+                )
+                for kw, slot in var_slots.items()
             }
             res["+".join(kws) or "(none)"] = {
                 "ret": r,
@@ -368,32 +389,27 @@ def main():
     print(f"p2 remaining commands: {len(out)} commands -> {dst}")
 
 
-SDK_HANDLERS = {
-    "S_INT": 0x4905C0,
-    "S_FLT": 0x4905C0,
-    "S_STR": 0x4905C0,
-    "END": 0x4394DC,
-    "SAVEEND": 0x44642C,
-    "MOVIEEND": 0x444448,
-    "SOUNDEND": 0x447354,
-    "SOUNDINFO": 0x4474F8,
-    "MOVIE": 0x443B7C,
-    "MENU": 0x4426C8,
-    "MENUINFO": 0x442FCC,
-    "LABELINFO": 0x43EC04,
-    "CLIPACT": 0x438100,
-    "TRAY": 0x44C074,
-    "FILEACT": 0x43957C,
-    "ERROR": 0x45AA4C,
-    "FLASHINFO": 0x43C2B4,
-    "FLASHEND": 0x43C264,
-    "YMVEND": 0x451414,
-    "YMV": 0x4513F0,
-}
+def named_table():
+    """`{command: (handler-table cmd_id, SDK handler)}` from `commands/TABLE-B-NAMED.txt`: the
+    startup handler table by slot. The YSC-GAME list numbers SYSTEMINFO (77) and the compile-time
+    directives too, so from TASK on the SDK slot is one below the list number; the addresses and
+    the keyword-table indices come from the table, never from the list."""
+    out = {}
+    for line in (COMMAND_ROOT / "TABLE-B-NAMED.txt").read_text().splitlines()[1:]:
+        parts = line.split("\t")
+        if len(parts) >= 5 and parts[4].startswith("0x") and int(parts[4], 16):
+            out[parts[2]] = (int(parts[0]), int(parts[4], 16))
+    return out
+
+
+NAMED = named_table()
+SDK_HANDLERS = {name: handler for name, (_, handler) in NAMED.items()}
+CMD_IDS = {name: cmd for name, (cmd, _) in NAMED.items()}
 if GAME:
     HANDLERS = {n: handler_for(a) for n, a in SDK_HANDLERS.items()}
     extra = dict(game_map.handler_slots()[1])
     HANDLERS["PRODUCT"] = extra[99]
+    HANDLERS["SYSTEMINFO"] = extra[77]
     for _site, _sdk in (
         (0x443BA6, 0x7E050C),
         (0x443BE6, 0x7E0510),

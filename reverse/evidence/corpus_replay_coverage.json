@@ -2,23 +2,83 @@
  "trace_files": [],
  "coverage_files": [
   "boot-title.jsonl",
-  "cgmode.jsonl",
-  "dialogue.jsonl",
-  "full-run_v7.jsonl",
-  "full-run.jsonl",
-  "hover-buttons.jsonl",
-  "idle.jsonl",
-  "load-page.jsonl",
-  "log-page.jsonl",
-  "log-scale.jsonl",
-  "menu-config.jsonl",
   "movie.jsonl",
-  "qsave-qload.jsonl",
+  "menu-config.jsonl",
   "s139-sprites.jsonl",
+  "log-scale.jsonl",
   "save-page.jsonl",
-  "save-storm.jsonl",
+  "full-run_v7.jsonl",
+  "dialogue.jsonl",
+  "log-page.jsonl",
+  "load-page.jsonl",
+  "title-config.jsonl",
+  "idle.jsonl",
   "story-scan.jsonl",
-  "title-config.jsonl"
+  "cgmode.jsonl",
+  "qsave-qload.jsonl",
+  "full-run.jsonl",
+  "save-storm.jsonl",
+  "hover-buttons.jsonl"
+ ],
+ "harness_files": [
+  "run_p2_remaining_commands.json",
+  "run_render_boundaries_game.json",
+  "run_p2_mouse_vectors.json",
+  "run_p0_dialog_underscore.json",
+  "run_screen_copy_timing_game.json",
+  "run_render_residuals_game.json",
+  "run_input_loop.json",
+  "run_flow_vectors_game.json",
+  "run_cgact_implicit_game.json",
+  "run_render_boundaries.json",
+  "run_cgact_vectors.json",
+  "run_p2_remaining_commands_game.json",
+  "run_ea_sequences_game.json",
+  "run_screen_copy_timing.json",
+  "run_render_residuals.json",
+  "run_font_slots_game.json",
+  "run_flow_vectors.json",
+  "run_p0_flow_let_ops.json",
+  "run_p1_word_font_math_win.json",
+  "run_p0_cginfo.json",
+  "run_empty_canvas_flag.json",
+  "run_cpu_blend_grid_game.json",
+  "run_cgact_implicit.json",
+  "run_ea_vectors.json",
+  "run_ea_sequences.json",
+  "run_flow_sequences.json",
+  "run_rectpaint_flag.json",
+  "run_ea_vectors_game.json",
+  "run_p2_system_media_game.json",
+  "run_p2_system_media.json",
+  "run_p3_dispatcher.json",
+  "run_p0_cginfo_game.json",
+  "run_p0_arg_ranges.json",
+  "run_p0_transition_mask.json",
+  "run_merge_copy_vectors.json",
+  "run_cgact_pixels.json",
+  "run_p0_window.json",
+  "run_cgact_matrix.json",
+  "run_font_slots.json",
+  "run_bno_vectors.json",
+  "run_p0_transition_mask_game.json",
+  "run_p0_redeclare.json",
+  "run_p1_var_and_save.json",
+  "run_unsized_set.json",
+  "run_render_compositor_game.json",
+  "run_render_compositor.json",
+  "run_p1_var_and_save_game.json",
+  "run_load_vectors.json",
+  "run_cpu_blend_grid.json",
+  "run_default_paths.json",
+  "run_let_vectors.json",
+  "run_p3_cg.json",
+  "run_p0_transition2.json",
+  "run_render_frame_timing_game.json",
+  "run_unsized_set_game.json",
+  "run_p0_window_game.json",
+  "run_p2_mouse_vectors_game.json",
+  "run_render_frame_timing.json"
  ],
  "domain_calls": {},
  "commands": {
@@ -61,11 +121,11 @@
   "TASK": 48,
   "WORD": 424,
   "RETURNCODE": 371,
-  "_": 53,
   "FILEACT": 25,
-  "SAVEEND": 9,
-  "LOAD": 200,
   "TEXT": 4,
+  "SAVEEND": 9,
+  "_": 53,
+  "LOAD": 200,
   "DIALOG": 1
  },
  "unmapped_events": 0,
@@ -884,6 +944,1333 @@
    "command": "YMVINFO",
    "kw_set": "LET+SY",
    "corpus_count": 1
+  }
+ ],
+ "uncovered_classes": {
+  "suite-atoms": 69,
+  "suite": 82,
+  "documented": 11
+ },
+ "uncovered_classified": [
+  {
+   "command": "GOSUB",
+   "kw_set": "#+PFLT2+PINT3+PINT5+PINT6+PINT7+PINT8+PINT9+PSTR+PSTR4",
+   "corpus_count": 1200,
+   "class": "suite-atoms"
+  },
+  {
+   "command": "S_INT",
+   "kw_set": "(none)",
+   "corpus_count": 1175,
+   "class": "suite-atoms"
+  },
+  {
+   "command": "END",
+   "kw_set": "(none)",
+   "corpus_count": 659,
+   "class": "suite",
+   "suites": [
+    "run_p2_remaining_commands:game",
+    "run_p2_remaining_commands:sdk"
+   ]
+  },
+  {
+   "command": "S_STR",
+   "kw_set": "(none)",
+   "corpus_count": 203,
+   "class": "suite",
+   "suites": [
+    "run_p2_remaining_commands:game",
+    "run_p2_remaining_commands:sdk"
+   ]
+  },
+  {
+   "command": "GOSUB",
+   "kw_set": "#+PINT4+PINT5+PINT6+PINT7+PINT8+PINT9+PSTR+PSTR2+PSTR3",
+   "corpus_count": 150,
+   "class": "suite",
+   "suites": [
+    "run_flow_vectors:game",
+    "run_flow_vectors:sdk"
+   ]
+  },
+  {
+   "command": "GOSUB",
+   "kw_set": "#+PINT+PSTR2+PSTR3",
+   "corpus_count": 101,
+   "class": "suite-atoms"
+  },
+  {
+   "command": "GOSUB",
+   "kw_set": "#+PINT+PINT2+PINT4+PSTR3",
+   "corpus_count": 92,
+   "class": "suite-atoms"
+  },
+  {
+   "command": "S_FLT",
+   "kw_set": "(none)",
+   "corpus_count": 92,
+   "class": "suite-atoms"
+  },
+  {
+   "command": "GOSUB",
+   "kw_set": "#+PINT+PINT3+PINT4+PINT5+PINT6+PINT7+PINT8+PSTR2",
+   "corpus_count": 51,
+   "class": "suite-atoms"
+  },
+  {
+   "command": "CGACT",
+   "kw_set": "ID+RESIZE+X+X2+Y+Y2",
+   "corpus_count": 24,
+   "class": "suite",
+   "suites": [
+    "run_cgact_matrix:sdk",
+    "run_cgact_pixels:sdk",
+    "run_ea_sequences:game",
+    "run_ea_sequences:sdk",
+    "run_render_boundaries:game",
+    "run_render_boundaries:sdk"
+   ]
+  },
+  {
+   "command": "CGACT",
+   "kw_set": "ID+ID2+SIZE+SX+SY",
+   "corpus_count": 19,
+   "class": "suite",
+   "suites": [
+    "run_cgact_implicit:game",
+    "run_cgact_implicit:sdk",
+    "run_cgact_pixels:sdk",
+    "run_cgact_vectors:sdk"
+   ]
+  },
+  {
+   "command": "CG",
+   "kw_set": "A+E+FILE+ID+X+Y+Z",
+   "corpus_count": 15,
+   "class": "suite",
+   "suites": [
+    "run_unsized_set:game",
+    "run_unsized_set:sdk"
+   ]
+  },
+  {
+   "command": "FONT",
+   "kw_set": "BNO+COLOR+COLOR2",
+   "corpus_count": 14,
+   "class": "suite",
+   "suites": [
+    "run_font_slots:game",
+    "run_font_slots:sdk"
+   ]
+  },
+  {
+   "command": "GOSUB",
+   "kw_set": "#+PFLT2+PFLT3+PFLT4+PFLT5+PFLT6+PFLT7+PFLT8+PFLT9+PSTR",
+   "corpus_count": 14,
+   "class": "suite-atoms"
+  },
+  {
+   "command": "GOSUB",
+   "kw_set": "#+PINT3+PINT4+PINT5+PINT6+PINT7+PINT8+PINT9+PSTR+PSTR2",
+   "corpus_count": 14,
+   "class": "suite-atoms"
+  },
+  {
+   "command": "CG",
+   "kw_set": "A+FILE+ID+X+Y+Z",
+   "corpus_count": 12,
+   "class": "suite-atoms"
+  },
+  {
+   "command": "CGACT",
+   "kw_set": "ID+SIZE+SX+SY",
+   "corpus_count": 12,
+   "class": "suite",
+   "suites": [
+    "run_cgact_implicit:game",
+    "run_cgact_implicit:sdk",
+    "run_cgact_pixels:sdk"
+   ]
+  },
+  {
+   "command": "CGACT",
+   "kw_set": "ID+MEIDO+SET",
+   "corpus_count": 10,
+   "class": "suite",
+   "suites": [
+    "run_cgact_matrix:sdk",
+    "run_cgact_pixels:sdk",
+    "run_p3_dispatcher:sdk"
+   ]
+  },
+  {
+   "command": "GOSUB",
+   "kw_set": "#+PINT4+PSTR+PSTR2+PSTR3",
+   "corpus_count": 10,
+   "class": "suite-atoms"
+  },
+  {
+   "command": "CGACT",
+   "kw_set": "BNO+ID+SETSTR+TEXT+X+Y",
+   "corpus_count": 9,
+   "class": "suite",
+   "suites": [
+    "run_bno_vectors:sdk",
+    "run_cgact_matrix:sdk"
+   ]
+  },
+  {
+   "command": "CGACT",
+   "kw_set": "ID+SETSTR+TEXT+X+Y",
+   "corpus_count": 8,
+   "class": "suite-atoms"
+  },
+  {
+   "command": "CG",
+   "kw_set": "A+ID+X+Y",
+   "corpus_count": 7,
+   "class": "suite-atoms"
+  },
+  {
+   "command": "CGACT",
+   "kw_set": "ID+SAIDO+SET",
+   "corpus_count": 7,
+   "class": "suite",
+   "suites": [
+    "run_cgact_matrix:sdk",
+    "run_cgact_pixels:sdk",
+    "run_p3_dispatcher:sdk"
+   ]
+  },
+  {
+   "command": "CGACT",
+   "kw_set": "ID+SIZE+SX+SY+X+X2+Y+Y2",
+   "corpus_count": 7,
+   "class": "suite",
+   "suites": [
+    "run_cgact_pixels:sdk"
+   ]
+  },
+  {
+   "command": "CGACT",
+   "kw_set": "ID+RECTPAINT3+SET+X+X2+Y+Y2",
+   "corpus_count": 6,
+   "class": "suite",
+   "suites": [
+    "run_cgact_matrix:sdk",
+    "run_cgact_pixels:sdk",
+    "run_cgact_vectors:sdk",
+    "run_render_boundaries:game",
+    "run_render_boundaries:sdk"
+   ]
+  },
+  {
+   "command": "FILEACT",
+   "kw_set": "CGCASH+FILE",
+   "corpus_count": 6,
+   "class": "suite",
+   "suites": [
+    "run_p2_remaining_commands:game",
+    "run_p2_remaining_commands:sdk"
+   ]
+  },
+  {
+   "command": "FILEACT",
+   "kw_set": "FILE+SOUNDCASH",
+   "corpus_count": 6,
+   "class": "suite",
+   "suites": [
+    "run_p2_remaining_commands:game",
+    "run_p2_remaining_commands:sdk"
+   ]
+  },
+  {
+   "command": "MATH",
+   "kw_set": "COS+LET+SET",
+   "corpus_count": 6,
+   "class": "suite",
+   "suites": [
+    "run_p1_word_font_math_win:sdk"
+   ]
+  },
+  {
+   "command": "FONT",
+   "kw_set": "COLOR+COLOR2",
+   "corpus_count": 5,
+   "class": "suite-atoms"
+  },
+  {
+   "command": "IFBREAK",
+   "kw_set": "LV",
+   "corpus_count": 5,
+   "class": "suite",
+   "suites": [
+    "run_flow_vectors:game",
+    "run_flow_vectors:sdk",
+    "run_p0_flow_let_ops:sdk"
+   ]
+  },
+  {
+   "command": "SOUNDINFO",
+   "kw_set": "ID+LET+TIME",
+   "corpus_count": 5,
+   "class": "suite",
+   "suites": [
+    "run_p2_remaining_commands:game",
+    "run_p2_remaining_commands:sdk"
+   ]
+  },
+  {
+   "command": "CG",
+   "kw_set": "A+FILE+ID+MODE+Z",
+   "corpus_count": 4,
+   "class": "suite-atoms"
+  },
+  {
+   "command": "CG",
+   "kw_set": "A+FILE+ID+Z",
+   "corpus_count": 4,
+   "class": "suite-atoms"
+  },
+  {
+   "command": "GOSUB",
+   "kw_set": "#+PFLT+PINT2",
+   "corpus_count": 4,
+   "class": "suite-atoms"
+  },
+  {
+   "command": "GOSUB",
+   "kw_set": "#+PINT3+PINT4+PINT5+PINT6+PINT7+PSTR+PSTR2",
+   "corpus_count": 4,
+   "class": "suite-atoms"
+  },
+  {
+   "command": "MATH",
+   "kw_set": "LET+SET+SQRT",
+   "corpus_count": 4,
+   "class": "suite",
+   "suites": [
+    "run_p1_word_font_math_win:sdk"
+   ]
+  },
+  {
+   "command": "SOUNDINFO",
+   "kw_set": "ID+LET+TOTALTIME",
+   "corpus_count": 4,
+   "class": "suite",
+   "suites": [
+    "run_p2_remaining_commands:game",
+    "run_p2_remaining_commands:sdk"
+   ]
+  },
+  {
+   "command": "WINDOW",
+   "kw_set": "CAPTION+NO",
+   "corpus_count": 4,
+   "class": "suite",
+   "suites": [
+    "run_p0_window:game",
+    "run_p0_window:sdk"
+   ]
+  },
+  {
+   "command": "CG",
+   "kw_set": "A+FILE+ID+X+Z",
+   "corpus_count": 3,
+   "class": "suite-atoms"
+  },
+  {
+   "command": "CG",
+   "kw_set": "FILE+ID+X+Z",
+   "corpus_count": 3,
+   "class": "suite-atoms"
+  },
+  {
+   "command": "CGACT",
+   "kw_set": "ID+ID2+MERGE+X+Y",
+   "corpus_count": 3,
+   "class": "suite",
+   "suites": [
+    "run_cgact_matrix:sdk",
+    "run_cgact_pixels:sdk"
+   ]
+  },
+  {
+   "command": "FILEACT",
+   "kw_set": "EXEC+FILE+PARAM",
+   "corpus_count": 3,
+   "class": "suite-atoms"
+  },
+  {
+   "command": "FONT",
+   "kw_set": "COLOR+COLOR2+SX+SY",
+   "corpus_count": 3,
+   "class": "suite-atoms"
+  },
+  {
+   "command": "GOSUB",
+   "kw_set": "#+PFLT2+PINT+PINT3",
+   "corpus_count": 3,
+   "class": "suite-atoms"
+  },
+  {
+   "command": "GOSUB",
+   "kw_set": "#+PINT4+PINT5+PINT6+PINT7+PINT8+PSTR+PSTR2+PSTR3",
+   "corpus_count": 3,
+   "class": "suite-atoms"
+  },
+  {
+   "command": "MATH",
+   "kw_set": "LET+RND+SET+SET2",
+   "corpus_count": 3,
+   "class": "suite",
+   "suites": [
+    "run_p1_word_font_math_win:sdk"
+   ]
+  },
+  {
+   "command": "SOUND",
+   "kw_set": "ID+PAUSE",
+   "corpus_count": 3,
+   "class": "suite",
+   "suites": [
+    "run_p2_system_media:game",
+    "run_p2_system_media:sdk"
+   ]
+  },
+  {
+   "command": "WINDOW",
+   "kw_set": "CAPTION+CGID+CLOSEMODE+NO+SX+SY+X+Y",
+   "corpus_count": 3,
+   "class": "documented",
+   "reason": "not executed: WINDOW CGID takes a layer id and runs the layer-id classifier on the window record; the window harness has no layer tree and the replay oracle has no window manager"
+  },
+  {
+   "command": "WINDOW",
+   "kw_set": "MINIMIZE+NO",
+   "corpus_count": 3,
+   "class": "suite",
+   "suites": [
+    "run_p0_window:game",
+    "run_p0_window:sdk"
+   ]
+  },
+  {
+   "command": "CG",
+   "kw_set": "ID+SX+SY",
+   "corpus_count": 2,
+   "class": "suite",
+   "suites": [
+    "run_unsized_set:game",
+    "run_unsized_set:sdk"
+   ]
+  },
+  {
+   "command": "DIALOG",
+   "kw_set": "CAPTION+STR",
+   "corpus_count": 2,
+   "class": "suite-atoms"
+  },
+  {
+   "command": "FPS",
+   "kw_set": "SET+SKIP",
+   "corpus_count": 2,
+   "class": "suite",
+   "suites": [
+    "run_p2_system_media:game",
+    "run_p2_system_media:sdk"
+   ]
+  },
+  {
+   "command": "GOSUB",
+   "kw_set": "#+PFLT",
+   "corpus_count": 2,
+   "class": "suite-atoms"
+  },
+  {
+   "command": "GOSUB",
+   "kw_set": "#+PINT+PINT3",
+   "corpus_count": 2,
+   "class": "suite-atoms"
+  },
+  {
+   "command": "INPUT",
+   "kw_set": "KEY+MOUSE+PAD",
+   "corpus_count": 2,
+   "class": "suite",
+   "suites": [
+    "run_p2_system_media:game",
+    "run_p2_system_media:sdk"
+   ]
+  },
+  {
+   "command": "MENU",
+   "kw_set": "CODE+ID+NAME+Z",
+   "corpus_count": 2,
+   "class": "suite",
+   "suites": [
+    "run_p2_remaining_commands:game",
+    "run_p2_remaining_commands:sdk"
+   ]
+  },
+  {
+   "command": "MENU",
+   "kw_set": "ID+NAME+Z",
+   "corpus_count": 2,
+   "class": "suite",
+   "suites": [
+    "run_p2_remaining_commands:game",
+    "run_p2_remaining_commands:sdk"
+   ]
+  },
+  {
+   "command": "MOUSE",
+   "kw_set": "CLICK+MODE+TIME+WHEEL",
+   "corpus_count": 2,
+   "class": "suite",
+   "suites": [
+    "run_p2_mouse_vectors:game",
+    "run_p2_mouse_vectors:sdk"
+   ]
+  },
+  {
+   "command": "MOVIE",
+   "kw_set": "FILE",
+   "corpus_count": 2,
+   "class": "suite",
+   "suites": [
+    "run_p2_remaining_commands:game",
+    "run_p2_remaining_commands:sdk"
+   ]
+  },
+  {
+   "command": "MOVIE",
+   "kw_set": "PLAY",
+   "corpus_count": 2,
+   "class": "suite",
+   "suites": [
+    "run_p2_remaining_commands:game",
+    "run_p2_remaining_commands:sdk"
+   ]
+  },
+  {
+   "command": "MOVIE",
+   "kw_set": "VOLUME",
+   "corpus_count": 2,
+   "class": "suite",
+   "suites": [
+    "run_p2_remaining_commands:game",
+    "run_p2_remaining_commands:sdk"
+   ]
+  },
+  {
+   "command": "MOVIEEND",
+   "kw_set": "(none)",
+   "corpus_count": 2,
+   "class": "suite",
+   "suites": [
+    "run_p2_remaining_commands:game",
+    "run_p2_remaining_commands:sdk"
+   ]
+  },
+  {
+   "command": "MOVIEINFO",
+   "kw_set": "LET+PLAY",
+   "corpus_count": 2,
+   "class": "suite",
+   "suites": [
+    "run_p2_system_media:game",
+    "run_p2_system_media:sdk"
+   ]
+  },
+  {
+   "command": "RETURN",
+   "kw_set": "RFLT+RFLT2+RFLT3",
+   "corpus_count": 2,
+   "class": "suite-atoms"
+  },
+  {
+   "command": "RETURN",
+   "kw_set": "RINT+RINT2+RINT3+RINT4",
+   "corpus_count": 2,
+   "class": "suite-atoms"
+  },
+  {
+   "command": "RETURN",
+   "kw_set": "RINT2+RSTR+RSTR3",
+   "corpus_count": 2,
+   "class": "suite-atoms"
+  },
+  {
+   "command": "RETURN",
+   "kw_set": "RSTR+RSTR2",
+   "corpus_count": 2,
+   "class": "suite-atoms"
+  },
+  {
+   "command": "SOUNDINFO",
+   "kw_set": "DATALEFT+ID+LET",
+   "corpus_count": 2,
+   "class": "suite",
+   "suites": [
+    "run_p2_remaining_commands:game",
+    "run_p2_remaining_commands:sdk"
+   ]
+  },
+  {
+   "command": "SOUNDINFO",
+   "kw_set": "DATARIGHT+ID+LET",
+   "corpus_count": 2,
+   "class": "suite",
+   "suites": [
+    "run_p2_remaining_commands:game",
+    "run_p2_remaining_commands:sdk"
+   ]
+  },
+  {
+   "command": "SYSTEM",
+   "kw_set": "SX+SY",
+   "corpus_count": 2,
+   "class": "documented",
+   "reason": "not executed: desktop screen-mode switch (the handler calls the OS display/window API); the Switch host has a fixed viewport and no scenario reaches the branch"
+  },
+  {
+   "command": "SYSTEMINFO",
+   "kw_set": "LET+NO+TEXTNUM",
+   "corpus_count": 2,
+   "class": "suite",
+   "suites": [
+    "run_p2_remaining_commands:game"
+   ]
+  },
+  {
+   "command": "SYSTEMINFO",
+   "kw_set": "LET+SCRIPTNUM",
+   "corpus_count": 2,
+   "class": "suite-atoms"
+  },
+  {
+   "command": "TASK",
+   "kw_set": "E",
+   "corpus_count": 2,
+   "class": "suite-atoms"
+  },
+  {
+   "command": "TASK",
+   "kw_set": "ID+SCRIPTPOS",
+   "corpus_count": 2,
+   "class": "documented",
+   "reason": "not executed: needs a live task node with a script descriptor and the script-file table [0x7e05d0]; the synthetic task harness has none"
+  },
+  {
+   "command": "WINDOW",
+   "kw_set": "FLASH+FLASHTIME+NO",
+   "corpus_count": 2,
+   "class": "suite",
+   "suites": [
+    "run_p0_window:game",
+    "run_p0_window:sdk"
+   ]
+  },
+  {
+   "command": "WINDOW",
+   "kw_set": "MAXIMIZE+NO",
+   "corpus_count": 2,
+   "class": "suite",
+   "suites": [
+    "run_p0_window:game",
+    "run_p0_window:sdk"
+   ]
+  },
+  {
+   "command": "WINDOW",
+   "kw_set": "NO+SX+SY",
+   "corpus_count": 2,
+   "class": "suite",
+   "suites": [
+    "run_p0_window:game",
+    "run_p0_window:sdk"
+   ]
+  },
+  {
+   "command": "WINDOW",
+   "kw_set": "NO+X+Y",
+   "corpus_count": 2,
+   "class": "suite-atoms"
+  },
+  {
+   "command": "WINDOWINFO",
+   "kw_set": "LET+NO+SX",
+   "corpus_count": 2,
+   "class": "suite",
+   "suites": [
+    "run_p0_window:game",
+    "run_p0_window:sdk",
+    "run_p1_word_font_math_win:sdk"
+   ]
+  },
+  {
+   "command": "WINDOWINFO",
+   "kw_set": "LET+NO+SY",
+   "corpus_count": 2,
+   "class": "suite",
+   "suites": [
+    "run_p0_window:game",
+    "run_p0_window:sdk",
+    "run_p1_word_font_math_win:sdk"
+   ]
+  },
+  {
+   "command": "YMV",
+   "kw_set": "FRAME+ID",
+   "corpus_count": 2,
+   "class": "suite",
+   "suites": [
+    "run_p2_remaining_commands:game",
+    "run_p2_remaining_commands:sdk"
+   ]
+  },
+  {
+   "command": "CG",
+   "kw_set": "A+E+FILE+ID+SX+SY+X+Y+Z",
+   "corpus_count": 1,
+   "class": "suite",
+   "suites": [
+    "run_empty_canvas_flag:sdk"
+   ]
+  },
+  {
+   "command": "CG",
+   "kw_set": "A+FILE+ID+SX+SY+Y+Z",
+   "corpus_count": 1,
+   "class": "suite-atoms"
+  },
+  {
+   "command": "CG",
+   "kw_set": "A+ID+Z",
+   "corpus_count": 1,
+   "class": "suite",
+   "suites": [
+    "run_ea_sequences:game",
+    "run_ea_sequences:sdk",
+    "run_p3_cg:sdk"
+   ]
+  },
+  {
+   "command": "CG",
+   "kw_set": "E+FILE+ID+MODE+SX+SY+X+Y+Z",
+   "corpus_count": 1,
+   "class": "suite-atoms"
+  },
+  {
+   "command": "CG",
+   "kw_set": "E+ID+T+TID",
+   "corpus_count": 1,
+   "class": "suite-atoms"
+  },
+  {
+   "command": "CG",
+   "kw_set": "ID+MIPMAP+TEX",
+   "corpus_count": 1,
+   "class": "suite",
+   "suites": [
+    "run_font_slots:game",
+    "run_font_slots:sdk"
+   ]
+  },
+  {
+   "command": "CG",
+   "kw_set": "ID+T",
+   "corpus_count": 1,
+   "class": "suite-atoms"
+  },
+  {
+   "command": "CG",
+   "kw_set": "ID+T+TID",
+   "corpus_count": 1,
+   "class": "suite-atoms"
+  },
+  {
+   "command": "CGACT",
+   "kw_set": "ID+ID2+ID3+SET+TRANSITION",
+   "corpus_count": 1,
+   "class": "suite",
+   "suites": [
+    "run_cgact_matrix:sdk",
+    "run_cgact_pixels:sdk",
+    "run_cpu_blend_grid:game",
+    "run_cpu_blend_grid:sdk"
+   ]
+  },
+  {
+   "command": "CGACT",
+   "kw_set": "ID+ROTATION+SET",
+   "corpus_count": 1,
+   "class": "suite",
+   "suites": [
+    "run_cgact_matrix:sdk",
+    "run_render_boundaries:game",
+    "run_render_boundaries:sdk"
+   ]
+  },
+  {
+   "command": "CGACT",
+   "kw_set": "ID+SIZE4+SX+SY",
+   "corpus_count": 1,
+   "class": "suite",
+   "suites": [
+    "run_cgact_pixels:sdk"
+   ]
+  },
+  {
+   "command": "CGINFO",
+   "kw_set": "ID+LET+Y",
+   "corpus_count": 1,
+   "class": "suite-atoms"
+  },
+  {
+   "command": "CLIPACT",
+   "kw_set": "SET+TEXT",
+   "corpus_count": 1,
+   "class": "suite",
+   "suites": [
+    "run_p2_remaining_commands:game",
+    "run_p2_remaining_commands:sdk"
+   ]
+  },
+  {
+   "command": "DIALOG",
+   "kw_set": "CAPTION+DEFBUTTON+LET+OKCANCEL+STR",
+   "corpus_count": 1,
+   "class": "suite-atoms"
+  },
+  {
+   "command": "DIALOG",
+   "kw_set": "CAPTION+DEFBUTTON+LET+STR+YESNO",
+   "corpus_count": 1,
+   "class": "suite-atoms"
+  },
+  {
+   "command": "DIALOG",
+   "kw_set": "CAPTION+DEFBUTTON+LET+STR+YESNOCANCEL",
+   "corpus_count": 1,
+   "class": "suite-atoms"
+  },
+  {
+   "command": "DIALOG",
+   "kw_set": "CAPTION+DEFSTR+INPUT+LETSTR+STR",
+   "corpus_count": 1,
+   "class": "suite-atoms"
+  },
+  {
+   "command": "END",
+   "kw_set": "RESTART",
+   "corpus_count": 1,
+   "class": "suite",
+   "suites": [
+    "run_p2_remaining_commands:game",
+    "run_p2_remaining_commands:sdk"
+   ]
+  },
+  {
+   "command": "ERROR",
+   "kw_set": "COM_CG",
+   "corpus_count": 1,
+   "class": "suite",
+   "suites": [
+    "run_p2_remaining_commands:game",
+    "run_p2_remaining_commands:sdk"
+   ]
+  },
+  {
+   "command": "FILEACT",
+   "kw_set": "CREATE+FOLDER",
+   "corpus_count": 1,
+   "class": "suite-atoms"
+  },
+  {
+   "command": "FILEACT",
+   "kw_set": "EXEC+FILE",
+   "corpus_count": 1,
+   "class": "suite",
+   "suites": [
+    "run_p2_remaining_commands:game",
+    "run_p2_remaining_commands:sdk"
+   ]
+  },
+  {
+   "command": "FILEACT",
+   "kw_set": "FILE+ID+JPG",
+   "corpus_count": 1,
+   "class": "suite",
+   "suites": [
+    "run_p2_remaining_commands:game",
+    "run_p2_remaining_commands:sdk"
+   ]
+  },
+  {
+   "command": "FILEACT",
+   "kw_set": "FILE+ID+PNG",
+   "corpus_count": 1,
+   "class": "suite",
+   "suites": [
+    "run_p2_remaining_commands:game",
+    "run_p2_remaining_commands:sdk"
+   ]
+  },
+  {
+   "command": "FILEINFO",
+   "kw_set": "FILE+LET+RELATION",
+   "corpus_count": 1,
+   "class": "documented",
+   "reason": "not executed: the handler's RELATION branch calls the virtual-file-system object's relation method, which no harness models (EXIST/SIZE are covered; the branch is static-only)"
+  },
+  {
+   "command": "FLASH",
+   "kw_set": "FILE+PLAY",
+   "corpus_count": 1,
+   "class": "documented",
+   "reason": "not executed: Flash playback (desktop ActiveX/Flash player); no Flash runtime exists on the Switch target and no scenario reaches the branch"
+  },
+  {
+   "command": "FLASHEND",
+   "kw_set": "(none)",
+   "corpus_count": 1,
+   "class": "suite",
+   "suites": [
+    "run_p2_remaining_commands:game",
+    "run_p2_remaining_commands:sdk"
+   ]
+  },
+  {
+   "command": "FLASHINFO",
+   "kw_set": "LET+PLAY",
+   "corpus_count": 1,
+   "class": "suite",
+   "suites": [
+    "run_p2_remaining_commands:game",
+    "run_p2_remaining_commands:sdk"
+   ]
+  },
+  {
+   "command": "FONT",
+   "kw_set": "ANTIALIASING+BNO+BOLD+COLOR+COLOR2+SX+SY",
+   "corpus_count": 1,
+   "class": "suite-atoms"
+  },
+  {
+   "command": "FONT",
+   "kw_set": "ANTIALIASING+BOLD",
+   "corpus_count": 1,
+   "class": "suite-atoms"
+  },
+  {
+   "command": "FONT",
+   "kw_set": "ANTIALIASING+BOLD+COLOR+COLOR2+ROTATION+SX+SY",
+   "corpus_count": 1,
+   "class": "suite-atoms"
+  },
+  {
+   "command": "FONT",
+   "kw_set": "BOLD+DRAWMODE+SX+SY",
+   "corpus_count": 1,
+   "class": "suite-atoms"
+  },
+  {
+   "command": "FONT",
+   "kw_set": "COLOR+COLOR2+DRAWMODE+SX+SY",
+   "corpus_count": 1,
+   "class": "suite-atoms"
+  },
+  {
+   "command": "FONT",
+   "kw_set": "COLOR+COLOR2+NAME+SX+SY",
+   "corpus_count": 1,
+   "class": "suite-atoms"
+  },
+  {
+   "command": "GOSUB",
+   "kw_set": "#+PFLT+PFLT2+PFLT3+PFLT4",
+   "corpus_count": 1,
+   "class": "suite-atoms"
+  },
+  {
+   "command": "GOSUB",
+   "kw_set": "#+PFLT+PFLT2+PFLT3+PFLT4+PFLT5+PFLT6",
+   "corpus_count": 1,
+   "class": "suite-atoms"
+  },
+  {
+   "command": "GOSUB",
+   "kw_set": "#+PFLT3+PINT+PINT2",
+   "corpus_count": 1,
+   "class": "suite-atoms"
+  },
+  {
+   "command": "GOSUB",
+   "kw_set": "#+PINT+PINT10+PINT2+PINT3+PINT4+PINT5+PINT6+PINT7+PINT8+PINT9",
+   "corpus_count": 1,
+   "class": "suite-atoms"
+  },
+  {
+   "command": "GOSUB",
+   "kw_set": "#+PINT+PINT2+PINT3+PINT4+PINT5+PINT6+PINT7",
+   "corpus_count": 1,
+   "class": "suite-atoms"
+  },
+  {
+   "command": "GOSUB",
+   "kw_set": "#+PINT3+PINT4+PINT5+PINT6+PSTR+PSTR2",
+   "corpus_count": 1,
+   "class": "suite-atoms"
+  },
+  {
+   "command": "GOSUB",
+   "kw_set": "#+PINT6+PINT7+PINT8+PSTR+PSTR2+PSTR3+PSTR4+PSTR5",
+   "corpus_count": 1,
+   "class": "suite-atoms"
+  },
+  {
+   "command": "MATH",
+   "kw_set": "ATAN2+LET+SET+SET2",
+   "corpus_count": 1,
+   "class": "suite",
+   "suites": [
+    "run_p1_word_font_math_win:sdk"
+   ]
+  },
+  {
+   "command": "MENUINFO",
+   "kw_set": "A+ID+LET",
+   "corpus_count": 1,
+   "class": "suite",
+   "suites": [
+    "run_p2_remaining_commands:game",
+    "run_p2_remaining_commands:sdk"
+   ]
+  },
+  {
+   "command": "MOUSE",
+   "kw_set": "CURSOR",
+   "corpus_count": 1,
+   "class": "suite",
+   "suites": [
+    "run_p2_mouse_vectors:game",
+    "run_p2_mouse_vectors:sdk"
+   ]
+  },
+  {
+   "command": "MOUSE",
+   "kw_set": "HX+HY+ID",
+   "corpus_count": 1,
+   "class": "suite",
+   "suites": [
+    "run_p2_mouse_vectors:game",
+    "run_p2_mouse_vectors:sdk"
+   ]
+  },
+  {
+   "command": "MOVIE",
+   "kw_set": "SX+SY",
+   "corpus_count": 1,
+   "class": "suite-atoms"
+  },
+  {
+   "command": "MOVIE",
+   "kw_set": "X+Y",
+   "corpus_count": 1,
+   "class": "suite-atoms"
+  },
+  {
+   "command": "PRODUCT",
+   "kw_set": "COM+LET",
+   "corpus_count": 1,
+   "class": "suite",
+   "suites": [
+    "run_p2_remaining_commands:game"
+   ]
+  },
+  {
+   "command": "PRODUCT",
+   "kw_set": "COM+LET+PSTR",
+   "corpus_count": 1,
+   "class": "suite",
+   "suites": [
+    "run_p2_remaining_commands:game"
+   ]
+  },
+  {
+   "command": "RETURN",
+   "kw_set": "RINT+RINT2+RINT3+RINT4+RINT5+RINT6+RINT7+RINT8",
+   "corpus_count": 1,
+   "class": "suite-atoms"
+  },
+  {
+   "command": "SOUND",
+   "kw_set": "END+ID",
+   "corpus_count": 1,
+   "class": "suite",
+   "suites": [
+    "run_p2_system_media:game",
+    "run_p2_system_media:sdk"
+   ]
+  },
+  {
+   "command": "SYSTEMINFO",
+   "kw_set": "LET+NO+SCRIPTFILE",
+   "corpus_count": 1,
+   "class": "suite-atoms"
+  },
+  {
+   "command": "TASK",
+   "kw_set": "#+ID+TINT+TINT2+TINT3+TINT4+Z",
+   "corpus_count": 1,
+   "class": "documented",
+   "reason": "not executed: TASK with a label plus TINT..TINT4 timers dereferences a null task-list node in the synthetic task harness before the label lookup; no suite runs it"
+  },
+  {
+   "command": "TASK",
+   "kw_set": "#+ID+TINT+Z",
+   "corpus_count": 1,
+   "class": "documented",
+   "reason": "not executed: TASK with a label plus TINT dereferences a null task-list node in the synthetic task harness before the label lookup; no suite runs it"
+  },
+  {
+   "command": "TASKEND",
+   "kw_set": "(none)",
+   "corpus_count": 1,
+   "class": "suite-atoms"
+  },
+  {
+   "command": "TASKEND",
+   "kw_set": "ID",
+   "corpus_count": 1,
+   "class": "documented",
+   "reason": "not executed: needs a live task node in the task list to unlink; the synthetic task list is empty"
+  },
+  {
+   "command": "TASKINFO",
+   "kw_set": "FILE+ID+LET",
+   "corpus_count": 1,
+   "class": "documented",
+   "reason": "not executed: needs a live task node with a script descriptor and the script-file table [0x7e05d0]; the synthetic task harness has none"
+  },
+  {
+   "command": "TASKINFO",
+   "kw_set": "FILE+LET",
+   "corpus_count": 1,
+   "class": "documented",
+   "reason": "not executed: needs a live task node with a script descriptor and the script-file table [0x7e05d0]; the synthetic task harness has none"
+  },
+  {
+   "command": "TASKINFO",
+   "kw_set": "FILE0+LET",
+   "corpus_count": 1,
+   "class": "suite-atoms"
+  },
+  {
+   "command": "TASKINFO",
+   "kw_set": "FILENO+ID+LET",
+   "corpus_count": 1,
+   "class": "suite",
+   "suites": [
+    "run_p2_system_media:game",
+    "run_p2_system_media:sdk"
+   ]
+  },
+  {
+   "command": "TASKINFO",
+   "kw_set": "FILENO+LET",
+   "corpus_count": 1,
+   "class": "suite",
+   "suites": [
+    "run_p2_system_media:game",
+    "run_p2_system_media:sdk"
+   ]
+  },
+  {
+   "command": "TASKINFO",
+   "kw_set": "FILENO0+LET",
+   "corpus_count": 1,
+   "class": "suite-atoms"
+  },
+  {
+   "command": "TASKINFO",
+   "kw_set": "ID+LET+LINE",
+   "corpus_count": 1,
+   "class": "suite-atoms"
+  },
+  {
+   "command": "TASKINFO",
+   "kw_set": "LET+LINE",
+   "corpus_count": 1,
+   "class": "suite",
+   "suites": [
+    "run_p2_system_media:game",
+    "run_p2_system_media:sdk"
+   ]
+  },
+  {
+   "command": "TASKINFO",
+   "kw_set": "LET+LINE0",
+   "corpus_count": 1,
+   "class": "suite",
+   "suites": [
+    "run_p2_system_media:game",
+    "run_p2_system_media:sdk"
+   ]
+  },
+  {
+   "command": "TASKINFO",
+   "kw_set": "LET+NEXTVOICE",
+   "corpus_count": 1,
+   "class": "suite-atoms"
+  },
+  {
+   "command": "TASKINFO",
+   "kw_set": "LET+TEXTLINE",
+   "corpus_count": 1,
+   "class": "suite-atoms"
+  },
+  {
+   "command": "TEXT",
+   "kw_set": "OUTPUTMODE",
+   "corpus_count": 1,
+   "class": "suite",
+   "suites": [
+    "run_font_slots:game",
+    "run_font_slots:sdk"
+   ]
+  },
+  {
+   "command": "TRAY",
+   "kw_set": "E",
+   "corpus_count": 1,
+   "class": "suite",
+   "suites": [
+    "run_p2_remaining_commands:game",
+    "run_p2_remaining_commands:sdk"
+   ]
+  },
+  {
+   "command": "TRAY",
+   "kw_set": "E+ID+MENUID+NAME",
+   "corpus_count": 1,
+   "class": "suite",
+   "suites": [
+    "run_p2_remaining_commands:game",
+    "run_p2_remaining_commands:sdk"
+   ]
+  },
+  {
+   "command": "VARACT",
+   "kw_set": "LET+LOWER2+SET",
+   "corpus_count": 1,
+   "class": "suite",
+   "suites": [
+    "run_p1_var_and_save:game",
+    "run_p1_var_and_save:sdk"
+   ]
+  },
+  {
+   "command": "VARACT",
+   "kw_set": "LET+SET+UPPER",
+   "corpus_count": 1,
+   "class": "suite",
+   "suites": [
+    "run_p1_var_and_save:game",
+    "run_p1_var_and_save:sdk"
+   ]
+  },
+  {
+   "command": "VARACT",
+   "kw_set": "LET+SET+UPPER2",
+   "corpus_count": 1,
+   "class": "suite",
+   "suites": [
+    "run_p1_var_and_save:game",
+    "run_p1_var_and_save:sdk"
+   ]
+  },
+  {
+   "command": "WINDOW",
+   "kw_set": "CAPTION+CLOSEMODE+NO+SX+SY+X+Y+Z",
+   "corpus_count": 1,
+   "class": "suite-atoms"
+  },
+  {
+   "command": "WINDOW",
+   "kw_set": "CGID+NO",
+   "corpus_count": 1,
+   "class": "documented",
+   "reason": "not executed: WINDOW CGID takes a layer id and runs the layer-id classifier on the window record; the window harness has no layer tree and the replay oracle has no window manager"
+  },
+  {
+   "command": "WINDOW",
+   "kw_set": "MINMODE+NO",
+   "corpus_count": 1,
+   "class": "suite-atoms"
+  },
+  {
+   "command": "YMV",
+   "kw_set": "FILE+ID",
+   "corpus_count": 1,
+   "class": "suite",
+   "suites": [
+    "run_p2_remaining_commands:game",
+    "run_p2_remaining_commands:sdk"
+   ]
+  },
+  {
+   "command": "YMVEND",
+   "kw_set": "(none)",
+   "corpus_count": 1,
+   "class": "suite",
+   "suites": [
+    "run_p2_remaining_commands:game",
+    "run_p2_remaining_commands:sdk"
+   ]
+  },
+  {
+   "command": "YMVINFO",
+   "kw_set": "FPS+LET",
+   "corpus_count": 1,
+   "class": "suite",
+   "suites": [
+    "run_p2_system_media:game",
+    "run_p2_system_media:sdk"
+   ]
+  },
+  {
+   "command": "YMVINFO",
+   "kw_set": "LET+NUM",
+   "corpus_count": 1,
+   "class": "suite",
+   "suites": [
+    "run_p2_system_media:game",
+    "run_p2_system_media:sdk"
+   ]
+  },
+  {
+   "command": "YMVINFO",
+   "kw_set": "LET+SX",
+   "corpus_count": 1,
+   "class": "suite",
+   "suites": [
+    "run_p2_system_media:game",
+    "run_p2_system_media:sdk"
+   ]
+  },
+  {
+   "command": "YMVINFO",
+   "kw_set": "LET+SY",
+   "corpus_count": 1,
+   "class": "suite",
+   "suites": [
+    "run_p2_system_media:game",
+    "run_p2_system_media:sdk"
+   ]
   }
  ]
 }

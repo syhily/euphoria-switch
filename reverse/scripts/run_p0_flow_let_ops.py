@@ -93,6 +93,8 @@ class ProbeFlow(Flow):
         super().__init__()
         self.errors = []
         self.unlinks = []
+        if GAME:
+            self._hook_addresses((TASKEND,))
         if not GAME:
             cmd_names = self.DATA + 0x2A000
             kw_names = self.DATA + 0x2A400

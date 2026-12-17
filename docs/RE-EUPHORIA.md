@@ -1545,6 +1545,13 @@ OS CP932 font mapping, not an engine row/column index. This closes the original 
 such an asset format is absent; any pre-baked atlas used by the Switch port is a port-owned format and
 must document its metrics separately rather than attributing them to YU-RIS.
 
+`run_font_slots.py` (`font_slot_vectors.json`, both builds identical) runs the handler on the
+replay oracle's startup state and GDI stubs: `FONT[BNO=n COLOR COLOR2]` (the corpus set) returns 0
+with no GDI call, `BNO` plus a face number the enumeration does not hold reports error `0x45cb10`
+code 101010 (`NO=0` with `BNO`, `SX`, `SY`, `BOLD`, `ANTIALIASING`, `COLOR`, `COLOR2`) or 101240
+(`NO=2` alone), `TEXT[OUTPUTMODE=n]` returns 0 without an error, and `CG[ID MIPMAP TEX]` returns 0
+with no error (the D3D texture settings are stored on the layer and have no soft-renderer effect).
+
 Each slot owns a LOGFONT, HFONT, compatible HDC and a **single `size×size` 1-bpp DIB section**, created
 in `0x43d819`. For each character, `0x43d4c8`:
 
@@ -2756,7 +2763,14 @@ their argument windows are positional values, not keyword names (the `RETURNCODE
 line serial). With `--coverage-files` (or `--traces`) the same script compares the corpus view
 against executed coverage: `EUPHORIA_COMMAND_COVERAGE=<path>` makes `euphoria-perf` write every
 first-hit `(script, pc)` command event to a compact JSONL file, and the report lists the executed
-count, unmapped events, name mismatches and every uncovered pair with its corpus site. The suites
+count, unmapped events, name mismatches and every uncovered pair with its corpus site. With
+`--harness-coverage` it also merges the handler keyword coverage that `uc_coverage.py` records at
+every `Engine.cdecl` handler entry (the keyword ids come from the engine context's argument records,
+the handler names from `commands/TABLE-B-NAMED.txt` and the SDK/game pairing): the replay executes
+212/374 corpus pairs and the 162 remaining ones classify as 82 exact suite-executed (both builds),
+69 with every keyword atom suite-executed and 11 documented with reasons in
+`reverse/evidence/corpus_unreachable.json` (desktop screen-mode/Flash/VFS-relation/window-CGID
+branches and TASK task-node branches no harness holds). The suites
 below execute the real handlers with the real variable store and evaluator table
 (`reverse/scripts/uc_cmd.py`), so each statement is `[U]` on the SDK build.
 
@@ -2904,12 +2918,14 @@ each convention. The lookup body has no shape pair, so its twin comes from the h
 call targets paired in first-call order (`game_map.handler_callees`; three of the four pairs are
 witnessed independently) — recorded as `derived.vfs_lookup` in `sdk_game_address_check.json`.
 
-**The 21 commands no other suite executes — `p2_remaining_commands.json`**
+**The 22 commands no other suite executes — `p2_remaining_commands.json`**
 
 `run_p2_remaining_commands.py` runs S_INT / S_FLT / S_STR, END, SAVEEND, MOVIEEND, SOUNDEND, YMVEND,
-FLASHEND, SOUNDINFO, MOVIE, YMV, MENU, MENUINFO, LABELINFO, CLIPACT, TRAY, FILEACT, ERROR and
-FLASHINFO through the command table (`CmdHarness`), recording the return value, errors, command
-counter, global writes and external calls:
+FLASHEND, SOUNDINFO, MOVIE, YMV, MENU, MENUINFO, LABELINFO, CLIPACT, TRAY, FILEACT, ERROR,
+FLASHINFO and the 2014-only SYSTEMINFO through the command table (`CmdHarness`), recording the
+return value, errors, command counter, global writes and external calls; the handler addresses and
+command ids come from `commands/TABLE-B-NAMED.txt` by name (the YSC-GAME list numbers SYSTEMINFO
+and the compile-time directives too, so from TASK on the SDK slot is one below the list number):
 
 - `S_INT` / `S_FLT` / `S_STR` share the handler `0x4905c0` (`0x445bf0`), `xor eax,eax; ret`: a return
   of 0 and no variable touched at runtime (the port routes them to `Noop` in both profiles).
@@ -2917,7 +2933,9 @@ counter, global writes and external calls:
   `SOUNDEND`, `YMVEND` and `FLASHEND` return 0 without a global write in the harness.
 - `YMV[ID+FILE]` and `YMV[ID+FRAME]` with nothing loaded report error `0x45cb10` code 101250 and
   return −1; `TRAY[E]` returns 0 without a write and `TRAY[E+NAME+ID+MENUID]` reads the null shell
-  object (an external boundary the harness records as a fault). The handler addresses and the
+  object (an external boundary the harness records as a fault). `SYSTEMINFO[NO LET SCRIPTNUM]`,
+  `[NO LET TEXTNUM]` and `[LET SCRIPTFILE]` exist only in the 2014 table (command 77) and read the
+  null script-file table as an external read boundary. The handler addresses and the
   keyword-table indices of every command in this suite come from `commands/TABLE-B-NAMED.txt` by
   name: the YSC-GAME list numbers `SYSTEMINFO` and the compile-time directives too, so from `TASK`
   on the SDK handler-table slot is one below the list number.

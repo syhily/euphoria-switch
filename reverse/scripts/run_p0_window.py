@@ -609,11 +609,46 @@ def case_secondary_window_and_missing_queries():
     }
 
 
+def case_window_chrome_modes():
+    """`WINDOW[NO MINIMIZE=1]` shows the window minimized and then hides it (`ShowWindow` 6 and
+    0); `MINIMIZE=0` and `MAXIMIZE=0/1` make no call; `MAXMODE=n` / `MINMODE=n` store the window
+    record's `+0x1b` / `+0x1c` bytes."""
+    kw_win = {k: 0 for k in range(26)}
+    out = {}
+    for label, kw, val in (
+        ("minimize", 14, 1),
+        ("minimize_off", 14, 0),
+        ("maximize", 15, 1),
+        ("maximize_off", 15, 0),
+    ):
+        h = WindowHarness()
+        r = h.run_handler(
+            WINDOW, 0x57, [(0, h.pkt_int(0)), (kw, h.pkt_int(val))], kw_types=kw_win
+        )
+        assert r == 0 and not h.errors, (label, hex(r), h.errors)
+        out[label] = {"ret": r, "show_calls": h.show_calls[:]}
+    assert [c["cmd"] for c in out["minimize"]["show_calls"]] == [6, 0], out
+    assert all(not out[k]["show_calls"] for k in ("minimize_off", "maximize", "maximize_off"))
+    h = WindowHarness()
+    r = h.run_handler(
+        WINDOW,
+        0x57,
+        [(0, h.pkt_int(0)), (16, h.pkt_int(3)), (17, h.pkt_int(2))],
+        kw_types=kw_win,
+    )
+    assert r == 0 and not h.errors
+    cm, maxmode, minmode = h.u.mem_read(h.wins[0] + 0x1A, 3)
+    assert (cm, maxmode, minmode) == (1, 3, 2), (cm, maxmode, minmode)
+    out["modes"] = {"ret": r, "closemode": cm, "maxmode": maxmode, "minmode": minmode}
+    return out
+
+
 def main():
     out = {
         "window_caption_ae_flash": case_window_caption_and_ae(),
         "window_sizing_and_constraints": case_window_sizing_and_constraints(),
         "secondary_window_and_missing_queries": case_secondary_window_and_missing_queries(),
+        "window_chrome_modes": case_window_chrome_modes(),
     }
     dst = EVIDENCE_ROOT / f"p0_window_vectors{SUFFIX}.json"
     with dst.open("w") as f:
@@ -623,7 +658,7 @@ def main():
         write_diff(
             "p0_window_vectors", out, {"window": WINDOW, "windowinfo": WINDOWINFO}
         )
-    print(f"p0 window & windowinfo vectors: 3/3 suites passed -> {dst}")
+    print(f"p0 window & windowinfo vectors: 4/4 suites passed -> {dst}")
 
 
 if __name__ == "__main__":

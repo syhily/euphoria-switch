@@ -321,8 +321,13 @@
   },
   "YMV": {
     "ID+FRAME": {
-      "ret": 0,
-      "errors": [],
+      "ret": 4294967295,
+      "errors": [
+        [
+          "0x45cb10",
+          101250
+        ]
+      ],
       "command_counter": 2,
       "global_writes": [],
       "global_write_count": 0,
@@ -332,8 +337,13 @@
       "external": null
     },
     "ID+FILE": {
-      "ret": 0,
-      "errors": [],
+      "ret": 4294967295,
+      "errors": [
+        [
+          "0x45cb10",
+          101250
+        ]
+      ],
       "command_counter": 2,
       "global_writes": [],
       "global_write_count": 0,
@@ -562,7 +572,7 @@
   },
   "TRAY": {
     "E+NAME+ID+MENUID": {
-      "ret": 0,
+      "ret": null,
       "errors": [],
       "command_counter": 4,
       "global_writes": [],
@@ -570,7 +580,20 @@
       "vars": {
         "E": -999
       },
-      "external": null
+      "external": {
+        "kind": "object",
+        "import": null,
+        "fault": "read",
+        "site_offset": null,
+        "args": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      }
     },
     "E": {
       "ret": 0,
@@ -951,6 +974,104 @@
           69,
           0,
           1
+        ]
+      }
+    },
+    "COM+LET+PSTR": {
+      "ret": null,
+      "errors": [],
+      "command_counter": 3,
+      "global_writes": [],
+      "global_write_count": 0,
+      "vars": {
+        "LET": -999
+      },
+      "external": {
+        "kind": "object",
+        "import": null,
+        "fault": "read",
+        "site_offset": null,
+        "args": [
+          0,
+          "ptr",
+          4294966786,
+          69,
+          0,
+          1
+        ]
+      }
+    }
+  },
+  "SYSTEMINFO": {
+    "NO+LET+SCRIPTNUM": {
+      "ret": null,
+      "errors": [],
+      "command_counter": 3,
+      "global_writes": [],
+      "global_write_count": 0,
+      "vars": {
+        "LET": -999
+      },
+      "external": {
+        "kind": "object",
+        "import": null,
+        "fault": "read",
+        "site_offset": null,
+        "args": [
+          0,
+          "ptr",
+          4294966786,
+          69,
+          3711,
+          0
+        ]
+      }
+    },
+    "NO+LET+TEXTNUM": {
+      "ret": null,
+      "errors": [],
+      "command_counter": 3,
+      "global_writes": [],
+      "global_write_count": 0,
+      "vars": {
+        "LET": -999
+      },
+      "external": {
+        "kind": "object",
+        "import": null,
+        "fault": "read",
+        "site_offset": null,
+        "args": [
+          0,
+          "ptr",
+          4294966786,
+          69,
+          3711,
+          0
+        ]
+      }
+    },
+    "LET+SCRIPTFILE": {
+      "ret": null,
+      "errors": [],
+      "command_counter": 2,
+      "global_writes": [],
+      "global_write_count": 0,
+      "vars": {
+        "LET": -999
+      },
+      "external": {
+        "kind": "object",
+        "import": null,
+        "fault": "read",
+        "site_offset": null,
+        "args": [
+          0,
+          "ptr",
+          4294966786,
+          69,
+          3711,
+          0
         ]
       }
     }

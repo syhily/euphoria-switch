@@ -37,6 +37,15 @@ fn corpus_replay_coverage_report_matches_recorded_counts() {
         .iter()
         .filter_map(|value| value.as_str())
         .all(|name| !name.contains('/')));
+    let harness = report
+        .get("harness_files")
+        .and_then(|value| value.as_array())
+        .expect("harness_files");
+    assert!(harness.len() >= 50);
+    assert!(harness
+        .iter()
+        .filter_map(|value| value.as_str())
+        .all(|name| !name.contains('/')));
     let uncovered = report
         .get("uncovered")
         .and_then(|value| value.as_array())
@@ -63,4 +72,65 @@ fn corpus_replay_coverage_report_matches_recorded_counts() {
         top.get("corpus_count").and_then(|value| value.as_u64()),
         Some(1200)
     );
+    let classes = report
+        .get("uncovered_classes")
+        .and_then(|value| value.as_object())
+        .expect("uncovered_classes");
+    assert_eq!(
+        classes.get("suite").and_then(|value| value.as_u64()),
+        Some(82)
+    );
+    assert_eq!(
+        classes.get("suite-atoms").and_then(|value| value.as_u64()),
+        Some(69)
+    );
+    assert_eq!(
+        classes.get("documented").and_then(|value| value.as_u64()),
+        Some(11)
+    );
+    assert_eq!(
+        classes.get("unexercised").and_then(|value| value.as_u64()),
+        None
+    );
+    let documented = parse(include_str!(
+        "../../../../reverse/evidence/corpus_unreachable.json"
+    ))
+    .expect("corpus unreachable reasons")
+    .as_object()
+    .expect("reason map")
+    .clone();
+    let classified = report
+        .get("uncovered_classified")
+        .and_then(|value| value.as_array())
+        .expect("uncovered_classified");
+    assert_eq!(classified.len(), 162);
+    let mut suite = 0;
+    let mut atoms = 0;
+    let mut reasons = 0;
+    for entry in classified {
+        let command = entry.get("command").and_then(|value| value.as_str()).unwrap();
+        let kw_set = entry.get("kw_set").and_then(|value| value.as_str()).unwrap();
+        match entry.get("class").and_then(|value| value.as_str()) {
+            Some("suite") => {
+                suite += 1;
+                let suites = entry.get("suites").and_then(|value| value.as_array()).unwrap();
+                assert!(!suites.is_empty(), "{command} {kw_set}");
+            }
+            Some("suite-atoms") => atoms += 1,
+            Some("documented") => {
+                reasons += 1;
+                let key = format!("{command} {kw_set}");
+                let reason = entry.get("reason").and_then(|value| value.as_str()).unwrap();
+                assert_eq!(
+                    documented.get(&key).and_then(|value| value.as_str()),
+                    Some(reason),
+                    "{key}"
+                );
+                assert!(reason.starts_with("not executed: "), "{key}");
+            }
+            other => panic!("unclassified uncovered pair {command} {kw_set}: {other:?}"),
+        }
+    }
+    assert_eq!((suite, atoms, reasons), (82, 69, 11));
+    assert_eq!(documented.len(), 11);
 }

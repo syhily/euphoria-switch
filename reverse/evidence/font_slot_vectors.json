@@ -1,0 +1,198 @@
+{
+  "bno2_face0_24": {
+    "command": "FONT",
+    "args": [
+      [
+        0,
+        2
+      ],
+      [
+        1,
+        0
+      ],
+      [
+        9,
+        24
+      ],
+      [
+        10,
+        24
+      ]
+    ],
+    "ret": 4294967295,
+    "errors": [
+      [
+        "0x45cb10",
+        101010
+      ]
+    ],
+    "gdi_calls": {}
+  },
+  "bno1_face0_12": {
+    "command": "FONT",
+    "args": [
+      [
+        0,
+        1
+      ],
+      [
+        1,
+        0
+      ],
+      [
+        9,
+        12
+      ],
+      [
+        10,
+        12
+      ]
+    ],
+    "ret": 4294967295,
+    "errors": [
+      [
+        "0x45cb10",
+        101010
+      ]
+    ],
+    "gdi_calls": {}
+  },
+  "bno3_colors": {
+    "command": "FONT",
+    "args": [
+      [
+        0,
+        3
+      ],
+      [
+        4,
+        16711680
+      ],
+      [
+        5,
+        16777215
+      ]
+    ],
+    "ret": 0,
+    "errors": [],
+    "gdi_calls": {}
+  },
+  "bno2_bold_antialiasing": {
+    "command": "FONT",
+    "args": [
+      [
+        0,
+        2
+      ],
+      [
+        1,
+        0
+      ],
+      [
+        3,
+        1
+      ],
+      [
+        4,
+        16711680
+      ],
+      [
+        5,
+        16777215
+      ],
+      [
+        9,
+        20
+      ],
+      [
+        10,
+        20
+      ],
+      [
+        11,
+        1
+      ]
+    ],
+    "ret": 4294967295,
+    "errors": [
+      [
+        "0x45cb10",
+        101010
+      ]
+    ],
+    "gdi_calls": {}
+  },
+  "no2_missing_face": {
+    "command": "FONT",
+    "args": [
+      [
+        1,
+        2
+      ]
+    ],
+    "ret": 4294967295,
+    "errors": [
+      [
+        "0x45cb10",
+        101240
+      ]
+    ],
+    "gdi_calls": {}
+  },
+  "text_outputmode_1": {
+    "command": "TEXT",
+    "args": [
+      [
+        1,
+        1
+      ]
+    ],
+    "ret": 0,
+    "errors": [],
+    "gdi_calls": {}
+  },
+  "text_outputmode_2": {
+    "command": "TEXT",
+    "args": [
+      [
+        1,
+        2
+      ]
+    ],
+    "ret": 0,
+    "errors": [],
+    "gdi_calls": {}
+  },
+  "text_outputmode_0": {
+    "command": "TEXT",
+    "args": [
+      [
+        1,
+        0
+      ]
+    ],
+    "ret": 0,
+    "errors": [],
+    "gdi_calls": {}
+  },
+  "cg_id_mipmap_tex": {
+    "command": "CG",
+    "args": [
+      [
+        0,
+        ":/W0/BGX"
+      ],
+      [
+        10,
+        1
+      ],
+      [
+        11,
+        1
+      ]
+    ],
+    "ret": 0,
+    "errors": [],
+    "gdi_calls": {}
+  }
+}

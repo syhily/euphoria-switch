@@ -818,4 +818,70 @@ mod math3d_tests {
         assert!((y - 0.0).abs() < 1e-9, "y={y}");
         assert_eq!((zx, zy), (100.0, 100.0));
     }
+
+    /// `font_slot_vectors.json`: `FONT[BNO=n ...]` selects the slot the other keywords configure;
+    /// without a face (`BNO+COLOR+COLOR2`, the corpus set) it returns 0 and makes no GDI call, and
+    /// installing a face the enumeration does not hold reports error `0x45cb10` code 101010
+    /// (`NO=0` next to `BNO`, `SX`, `SY`, `BOLD`, `ANTIALIASING`, `COLOR`, `COLOR2`) or 101240
+    /// (`NO=2` alone). `TEXT[OUTPUTMODE=n]` returns 0 without an error. Every case is identical
+    /// on the game build.
+    #[test]
+    fn font_slot_and_text_output_mode_match_both_builds() {
+        use crate::test_evidence::{get, rows};
+        let sdk = rows(include_str!(
+            "../../../../../../reverse/evidence/font_slot_vectors.flat.tsv"
+        ));
+        let game = rows(include_str!(
+            "../../../../../../reverse/evidence/font_slot_vectors_game.flat.tsv"
+        ));
+        for (path, value) in &sdk {
+            assert_eq!(get(&game, path), value, "{path}");
+        }
+        assert_eq!(get(&sdk, "bno3_colors.ret"), "0");
+        assert_eq!(get(&sdk, "bno3_colors.errors"), "[]");
+        assert!(
+            !sdk.iter()
+                .any(|(path, _)| path.starts_with("bno3_colors.gdi_calls")),
+            "no GDI call without a face"
+        );
+        for case in [
+            "bno2_face0_24",
+            "bno1_face0_12",
+            "bno2_bold_antialiasing",
+        ] {
+            assert_eq!(get(&sdk, &format!("{case}.ret")), "4294967295", "{case}");
+            assert_eq!(
+                get(&sdk, &format!("{case}.errors")),
+                r#"[["0x45cb10",101010]]"#,
+                "{case}"
+            );
+        }
+        assert_eq!(get(&sdk, "no2_missing_face.ret"), "4294967295");
+        assert_eq!(
+            get(&sdk, "no2_missing_face.errors"),
+            r#"[["0x45cb10",101240]]"#
+        );
+        for case in [
+            "text_outputmode_0",
+            "text_outputmode_1",
+            "text_outputmode_2",
+        ] {
+            assert_eq!(get(&sdk, &format!("{case}.command")), "\"TEXT\"");
+            assert_eq!(get(&sdk, &format!("{case}.ret")), "0", "{case}");
+            assert_eq!(get(&sdk, &format!("{case}.errors")), "[]", "{case}");
+        }
+        assert_eq!(get(&sdk, "cg_id_mipmap_tex.ret"), "0");
+        assert_eq!(get(&sdk, "cg_id_mipmap_tex.errors"), "[]");
+        let diff = rows(include_str!(
+            "../../../../../../reverse/evidence/font_slot_vectors_game_diff.flat.tsv"
+        ));
+        assert_eq!(get(&diff, "identical_cases"), "9");
+        assert_eq!(get(&diff, "differing_leaves"), "0");
+        let check = rows(include_str!(
+            "../../../../../../reverse/evidence/sdk_game_address_check.flat.tsv"
+        ));
+        assert_eq!(get(&diff, "twins.font"), get(&check, "handlers.21.game"));
+        assert_eq!(get(&diff, "twins.text"), get(&check, "handlers.80.game"));
+        assert_eq!(get(&diff, "twins.cg"), get(&check, "handlers.1.game"));
+    }
 }

@@ -91,7 +91,6 @@ STR_EVAL_SLOTS = (
     else tuple(0x7E066C + i * 4 for i in range(5))
 )
 
-
 class CmdHarness(Compositor):
     def __init__(self):
         super().__init__()

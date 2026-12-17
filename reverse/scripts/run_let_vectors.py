@@ -35,6 +35,8 @@ class InpLet(Let):
     def __init__(self):
         super().__init__()
         self.inp_index = 0
+        if GAME:
+            self._hook_addresses((0xF000500,))
         self.e.p32(EVALTAGS + 0x56 * 4, 0xF000500)
 
     def ref(self, slot, index=None):

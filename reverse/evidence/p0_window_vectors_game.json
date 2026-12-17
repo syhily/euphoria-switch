@@ -77,5 +77,38 @@
       "CAPTION": "Sprite Map View",
       "CLOSEMODE": 3
     }
+  },
+  "window_chrome_modes": {
+    "minimize": {
+      "ret": 0,
+      "show_calls": [
+        {
+          "hwnd": "0x10000",
+          "cmd": 6
+        },
+        {
+          "hwnd": "0x10000",
+          "cmd": 0
+        }
+      ]
+    },
+    "minimize_off": {
+      "ret": 0,
+      "show_calls": []
+    },
+    "maximize": {
+      "ret": 0,
+      "show_calls": []
+    },
+    "maximize_off": {
+      "ret": 0,
+      "show_calls": []
+    },
+    "modes": {
+      "ret": 0,
+      "closemode": 1,
+      "maxmode": 3,
+      "minmode": 2
+    }
   }
 }

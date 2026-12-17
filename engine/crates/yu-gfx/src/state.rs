@@ -492,6 +492,15 @@ pub trait TextureSampler {
     fn sample(&mut self, texture: &TextureRef, x: i64, y: i64) -> Option<[u8; 4]>;
 }
 
+fn fnv1a_hex(bytes: &[u8]) -> String {
+    let mut hash = 0xcbf2_9ce4_8422_2325u64;
+    for byte in bytes {
+        hash ^= u64::from(*byte);
+        hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
+    }
+    format!("{hash:016x}")
+}
+
 fn alias_legacy_layer_names(names: Vec<Option<std::rc::Rc<str>>>) -> Vec<Option<std::rc::Rc<str>>> {
     let has = |target: &str| names.iter().flatten().any(|n| &**n == target);
     let idno = has("IDNO");
@@ -1468,16 +1477,69 @@ impl GfxState {
     }
 
     pub fn trace_snapshot(&self) -> String {
+        let mut out = String::from("{\"kind\":\"gfx_snapshot\",\"layers\":[");
+        self.trace_layers_into(&mut out);
+        out.push_str("]}");
+        out
+    }
+
+    fn trace_layers_into(&self, out: &mut String) {
         let mut ids: Vec<&LayerId> = self.nodes.keys().collect();
         ids.sort_by(|a, b| a.as_bytes().cmp(b.as_bytes()));
-        let mut out = String::from("{\"kind\":\"gfx_snapshot\",\"layers\":[");
         for (i, id) in ids.iter().enumerate() {
             if i > 0 {
                 out.push(',');
             }
-            self.trace_row_into(id, &mut out);
+            self.trace_row_into(id, out);
         }
-        out.push_str("]}");
+    }
+
+    pub fn trace_state_snapshot(&self) -> String {
+        use std::fmt::Write as _;
+        let style = &self.style;
+        let color2 = style.color2.map_or(-1, |c| i64::from(c as i32));
+        let mut out = String::from("{\"layers\":[");
+        self.trace_layers_into(&mut out);
+        let _ = write!(
+            out,
+            "],\"text\":{{\"size_x\":{},\"size_y\":{},\"color\":{},\"color2\":{},\"bold\":{},\"antialias\":{},\"draw_mode\":{},\"gradation\":{},\"rotation\":{}}},",
+            style.size_x,
+            style.size_y,
+            style.color,
+            color2,
+            u8::from(style.bold),
+            u8::from(style.antialias),
+            style.draw_mode,
+            style.gradation,
+            style.rotation,
+        );
+        out.push_str("\"buffers\":{");
+        let mut ids: Vec<&LayerId> = self.nodes.keys().collect();
+        ids.sort_by(|a, b| a.as_bytes().cmp(b.as_bytes()));
+        let mut first = true;
+        for id in ids {
+            let layer = &self.nodes[id].layer;
+            let summary = if layer.is_group() {
+                None
+            } else {
+                self.layer_surface(id).map(|surface| {
+                    let texture = surface.to_texture();
+                    (texture.width, texture.height, fnv1a_hex(&texture.rgba))
+                })
+            };
+            if let Some((width, height, hash)) = summary {
+                if !first {
+                    out.push(',');
+                }
+                first = false;
+                yu_rt::json::push_json_bytes(&mut out, id.as_bytes());
+                let _ = write!(
+                    out,
+                    ":{{\"w\":{width},\"h\":{height},\"hash\":\"{hash}\"}}"
+                );
+            }
+        }
+        out.push_str("}}");
         out
     }
 
@@ -13142,7 +13204,12 @@ mod alpha_zero_leaf_tests {
             "../../../../reverse/evidence/p0_window_vectors_game_diff.flat.tsv"
         ));
         assert_eq!(get(&diff, "differing_leaves"), "0");
-        assert_eq!(get(&diff, "identical_cases"), "3");
+        assert_eq!(get(&diff, "identical_cases"), "4");
+        assert_eq!(get(&sdk, "window_chrome_modes.minimize.show_calls.0.cmd"), "6");
+        assert_eq!(get(&sdk, "window_chrome_modes.minimize.show_calls.1.cmd"), "0");
+        assert_eq!(get(&sdk, "window_chrome_modes.maximize.show_calls"), "[]");
+        assert_eq!(get(&sdk, "window_chrome_modes.modes.maxmode"), "3");
+        assert_eq!(get(&sdk, "window_chrome_modes.modes.minmode"), "2");
         let check = rows(include_str!(
             "../../../../reverse/evidence/sdk_game_address_check.flat.tsv"
         ));

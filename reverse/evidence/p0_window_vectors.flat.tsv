@@ -38,3 +38,18 @@ secondary_window_and_missing_queries.new_win2_explicit.SX	320
 secondary_window_and_missing_queries.new_win2_explicit.SY	240
 secondary_window_and_missing_queries.new_win2_explicit.CAPTION	"Sprite Map View"
 secondary_window_and_missing_queries.new_win2_explicit.CLOSEMODE	3
+window_chrome_modes.minimize.ret	0
+window_chrome_modes.minimize.show_calls.0.hwnd	"0x10000"
+window_chrome_modes.minimize.show_calls.0.cmd	6
+window_chrome_modes.minimize.show_calls.1.hwnd	"0x10000"
+window_chrome_modes.minimize.show_calls.1.cmd	0
+window_chrome_modes.minimize_off.ret	0
+window_chrome_modes.minimize_off.show_calls	[]
+window_chrome_modes.maximize.ret	0
+window_chrome_modes.maximize.show_calls	[]
+window_chrome_modes.maximize_off.ret	0
+window_chrome_modes.maximize_off.show_calls	[]
+window_chrome_modes.modes.ret	0
+window_chrome_modes.modes.closemode	1
+window_chrome_modes.modes.maxmode	3
+window_chrome_modes.modes.minmode	2

@@ -2,6 +2,9 @@
  "sound_and_movie_volume_pan": {
   "identical": true
  },
+ "sound_pause_end": {
+  "identical": true
+ },
  "fps_input_mouse": {
   "identical": true
  },
@@ -11,8 +14,8 @@
  "fileinfo": {
   "identical": true
  },
- "identical_cases": 4,
- "compared_cases": 4,
+ "identical_cases": 5,
+ "compared_cases": 5,
  "differing_leaves": 0,
  "leaves": [],
  "twins": {

@@ -123,6 +123,34 @@
     ],
     "frame": 1
   },
+  "gosub_positional_params_up_to_ten": {
+    "mixed_ten": {
+      "int_at_position": {
+        "1": 263,
+        "3": 775,
+        "5": 1287,
+        "10": 2567
+      },
+      "float_at_position": {
+        "2": 2.5,
+        "6": 6.5,
+        "7": 7.5,
+        "8": 8.5,
+        "9": 9.5
+      }
+    },
+    "strings_then_ints": {
+      "int_at_position": {
+        "4": 1031,
+        "5": 1287,
+        "6": 1543,
+        "7": 1799,
+        "8": 2055,
+        "9": 2311
+      },
+      "float_at_position": {}
+    }
+  },
   "return_rint1": {
     "receiver_rint1": 1110,
     "type_flag1": 1,

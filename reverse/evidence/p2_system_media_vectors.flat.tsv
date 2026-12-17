@@ -16,6 +16,10 @@ sound_and_movie_volume_pan.pan_db_hundredths.384	1204
 sound_and_movie_volume_pan.pan_db_hundredths.448	2408
 sound_and_movie_volume_pan.pan_db_hundredths.512	10000
 sound_and_movie_volume_pan.pan_db_hundredths.600	0
+sound_pause_end.pause.ret	0
+sound_pause_end.pause.errors	[]
+sound_pause_end.end.ret	0
+sound_pause_end.end.errors	[]
 fps_input_mouse.fps.ret	0
 fps_input_mouse.fps.target_fps_5966d0	60
 fps_input_mouse.fps.skip_enabled_5966d4	1
@@ -33,12 +37,15 @@ fps_input_mouse.mouse.idle_time_596768	3000
 fps_input_mouse.mouse.cursor_show_59675c	0
 fps_input_mouse.mouse.cursor_cmd_7e05dc	2
 movieinfo_ymvinfo_taskinfo.movieinfo_volume	180
+movieinfo_ymvinfo_taskinfo.movieinfo_play	0
 movieinfo_ymvinfo_taskinfo.ymvinfo.NUM	120
 movieinfo_ymvinfo_taskinfo.ymvinfo.SX	640
 movieinfo_ymvinfo_taskinfo.ymvinfo.SY	480
 movieinfo_ymvinfo_taskinfo.ymvinfo.FPS	30
 movieinfo_ymvinfo_taskinfo.taskinfo_current_line	777
 movieinfo_ymvinfo_taskinfo.taskinfo_gosub_root_line0	333
+movieinfo_ymvinfo_taskinfo.taskinfo_fileno.fileno	0
+movieinfo_ymvinfo_taskinfo.taskinfo_fileno.fileno_by_id	0
 fileinfo.exists_slash_normalized.ret	0
 fileinfo.exists_slash_normalized.val	1
 fileinfo.missing.ret	0

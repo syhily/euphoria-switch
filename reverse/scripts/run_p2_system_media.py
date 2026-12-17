@@ -18,6 +18,7 @@ if GAME:
         for a in (0x43DBA0, 0x43EA14, 0x443374, 0x44449C, 0x449F8C, 0x451414)
     )
     FILEINFO = handler_for(0x43AB60)
+    SOUND = handler_for(0x446474)
     SND_VOL, MOV_VOL, SND_PAN = (
         game_map.game_function(0x41C418),
         game_map.game_function(0x4440D4),
@@ -92,6 +93,7 @@ else:
         0x451414,
     )
     FILEINFO = 0x43AB60
+    SOUND = 0x446474
     SND_VOL, MOV_VOL, SND_PAN, PATH_RESOLVER, VFS_LOOKUP = (
         0x41C418,
         0x4440D4,
@@ -266,6 +268,19 @@ def case_fps_input_mouse():
     return {"fps": fps_state, "input": inp_state, "mouse": mouse_state}
 
 
+def case_sound_pause_end():
+    """`SOUND[ID=1 PAUSE=1]` and `SOUND[END=1 ID=1]` with no sound loaded: return 0, no error."""
+    p = P2Probe()
+    out = {}
+    for label, args in (
+        ("pause", [(0, p.pkt_int(1)), (4, p.pkt_int(1))]),
+        ("end", [(8, p.pkt_int(1)), (0, p.pkt_int(1))]),
+    ):
+        r = p.run_handler(SOUND, 72, args)
+        out[label] = {"ret": r, "errors": [list(e) for e in p.errors]}
+    return out
+
+
 def case_movieinfo_ymvinfo_taskinfo():
     p = P2Probe()
     p.e.p32(G_[0x596780], 180)
@@ -300,12 +315,26 @@ def case_movieinfo_ymvinfo_taskinfo():
     p.run_handler(TASK, 79, [(1, p.pkt_var(1103)), (11, p.pkt_int(1))])
     line0 = p.read_var(1103)["values"][0]
     assert line_cur == 777 and line0 == 333, (line_cur, line0)
+    fileno = {}
+    for name, args in (
+        ("fileno", [(1, p.pkt_var(1103)), (7, p.pkt_int(1))]),
+        ("fileno_by_id", [(0, p.pkt_int(1)), (1, p.pkt_var(1103)), (7, p.pkt_int(1))]),
+    ):
+        p.run_handler(TASK, 79, args)
+        fileno[name] = p.read_var(1103)["values"][0]
+
+    p.decl_var(1104, 1, dims=(), init=[-1])
+    p.run_handler(MOVIE, 58, [(0, p.pkt_int(1)), (6, p.pkt_var(1104))])
+    mov_play = p.read_var(1104)["values"][0]
+    assert mov_play == 0, mov_play
 
     return {
         "movieinfo_volume": mov_vol,
+        "movieinfo_play": mov_play,
         "ymvinfo": ymv,
         "taskinfo_current_line": line_cur,
         "taskinfo_gosub_root_line0": line0,
+        "taskinfo_fileno": fileno,
     }
 
 
@@ -333,6 +362,7 @@ def case_fileinfo():
 def main():
     out = {
         "sound_and_movie_volume_pan": case_sound_and_movie_volume_pan(),
+        "sound_pause_end": case_sound_pause_end(),
         "fps_input_mouse": case_fps_input_mouse(),
         "movieinfo_ymvinfo_taskinfo": case_movieinfo_ymvinfo_taskinfo(),
         "fileinfo": case_fileinfo(),
