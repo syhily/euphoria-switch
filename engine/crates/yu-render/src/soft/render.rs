@@ -2350,6 +2350,7 @@ fn draw_image(
     if transition.as_ref().is_some_and(|mask| mask.t <= 0) {
         return;
     }
+    let transition = transition.filter(|mask| mask.t < 256);
 
     let alpha = if transition.is_some() {
         ((f64::from(layer_a.clamp(0, 256)) * 255.0) / 256.0).round() as u8
@@ -3116,6 +3117,59 @@ mod tests {
             checked += 4;
         }
         assert_eq!(checked, 52);
+    }
+
+    #[test]
+    fn mask_transition_complete_progress_uses_the_ordinary_blend() {
+        let mask = [
+            0u8, 0, 0, 255, 64, 64, 64, 255, 128, 128, 128, 255, 255, 255, 255, 255,
+        ];
+        let source = [255u8; 4].repeat(4);
+        let cases: [(i16, bool, [u8; 4]); 4] = [
+            (128, false, [128, 128, 128, 255]),
+            (256, false, [255, 255, 255, 255]),
+            (128, true, [127, 127, 127, 255]),
+            (256, true, [255, 255, 255, 255]),
+        ];
+        for (layer_a, pixel_alpha, expected) in cases {
+            let mut dst = Surface::new(4, 1, [0, 0, 0, 255]);
+            draw_image(
+                &mut dst,
+                ImageRef {
+                    width: 4,
+                    height: 1,
+                    rgba: &source,
+                },
+                0.0,
+                0.0,
+                4.0,
+                1.0,
+                layer_a,
+                BlendMode::Normal,
+                FilterMode::Point,
+                Some(TransitionMask {
+                    image: ImageRef {
+                        width: 4,
+                        height: 1,
+                        rgba: &mask,
+                    },
+                    t: 256,
+                    ta: 64,
+                    layer_a,
+                    transform: yu_gfx::MaskTransform {
+                        reverse: false,
+                        flip_h: false,
+                        flip_v: false,
+                    },
+                }),
+                pixel_alpha,
+            );
+            assert_eq!(
+                dst.rgba,
+                expected.repeat(4),
+                "A={layer_a} alpha={pixel_alpha}"
+            );
+        }
     }
 
     /// `p0_transition_mask_vectors.json` `lut_and_polarity.samples`: the masked jobs on a mask

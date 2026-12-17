@@ -5493,6 +5493,9 @@ impl GfxState {
         let Some(t) = &layer.transition else {
             return Ok(None);
         };
+        if t.t >= 256 {
+            return Ok(None);
+        }
         let (Some(_), Some(tid)) = (t.fade_value(), t.tid.as_ref()) else {
             return Ok(None);
         };

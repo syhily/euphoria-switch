@@ -836,7 +836,7 @@ impl Model {
                             let at = ((y - top) as usize * width + (x - left) as usize) * 4;
                             let dst: [u8; 4] = buffer[at / 4];
                             if let (Some((t, ta)), Some(mask), true) =
-                                (self.transition, self.mask, flip)
+                                (self.transition.filter(|(t, _)| *t < 256), self.mask, flip)
                             {
                                 let mask = affine::sample(
                                     &mask,
@@ -1223,7 +1223,7 @@ impl Model {
         // The frame filter applies to a scaled layer only; an unscaled one is drawn 1:1.
         let linear = self.linear && scale != (1, 1);
         let mode = if i == 1 { self.mode } else { 0 };
-        let transition = if i == 1 {
+        let transition = if i == 1 && self.transition.is_some_and(|(t, _)| t < 256) {
             (self.transition, self.mask)
         } else {
             (None, None)
@@ -1290,7 +1290,9 @@ impl Model {
     fn compose_screen_group(&self, mut pixels: Vec<u8>, group: PanelChild) -> Option<Vec<u8>> {
         let (w, h) = (self.w, self.h);
         if group.visible {
-            if let (Some((t, ta)), Some(mask)) = (self.transition, self.mask) {
+            if let (Some((t, ta)), Some(mask)) =
+                (self.transition.filter(|(t, _)| *t < 256), self.mask)
+            {
                 for (n, dst) in pixels.chunks_exact_mut(4).enumerate() {
                     let (x, y) = ((n % w) as i64 - group.x, (n / w) as i64 - group.y);
                     if (0..2).contains(&x) && (0..2).contains(&y) {
