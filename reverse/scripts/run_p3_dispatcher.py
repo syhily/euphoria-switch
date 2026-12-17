@@ -362,8 +362,6 @@ def cases():
         True,
     )
     assert out["copy2"]["dispatch"]["op"] == 7 and out["copy"]["dispatch"]["op"] == 6
-    # the allocation is 4*w*h + 4*w + 4 = (4*h + 4) * w + 4 (0x429fdf: eax = 4*h + 4,
-    # ecx = eax * w, ecx + 4): the non-square layers tell w from h apart
     wide = [(10 + i, 20 + i, 30 + i, 40 + i) for i in range(8)]
     tall = [(60 + i, 70 + i, 80 + i, 90 + i) for i in range(8)]
     out["alloc_4x2"] = run_case(

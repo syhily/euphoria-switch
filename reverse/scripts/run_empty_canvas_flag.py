@@ -48,7 +48,7 @@ def scene(alpha):
 
 
 def compose(o):
-    o.flush()  # the frame loop applies pending E/A before it composes
+    o.flush()
     o.mark_full_dirty(":/W0")
     o.mark_full_dirty("BG")
     o.mark_full_dirty("L")
@@ -86,8 +86,6 @@ def main():
     assert [j[0] for j in out["aware_flag_a256"]["jobs"] if j[3] == "L"] == [
         "0x67"
     ], out
-    # the alpha-aware job over green: the 2014 kernel leaves the destination exactly (255), the
-    # 0.474 one a +-1 residue (254) — the known build difference of the 0x67 kernel
     aware = (0, 255, 0, 255) if GAME else (0, 254, 0, 254)
     assert tuple(out["aware_flag_a256"]["pixels"][0]) == aware, out
     assert tuple(out["aware_flag_a128"]["pixels"][0]) == aware, out

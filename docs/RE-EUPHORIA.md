@@ -1766,11 +1766,18 @@ Scope and non-goals for this layer:
   command counts are not part of deterministic Unicorn comparison.
 
 **Phase Ⅳ replay harness approximations** (`reverse/scripts/run_p4_replay_oracle.py`, `uc_oracle.py`):
-the recorded-trace oracle executes CG/CGACT/CGEND through real handlers over the root layer tree, but
-its pure-Unicorn approximations are explicit: `CGACT TEXT` is skipped and counted
-(`skipped_text_commands`) because GDI is absent; `CGINFO` runs through its real handler and its
-integer result is compared with the port's `query_result` line (the pointer, pixel and string queries
-are counted, not compared); `FONT` and `FONTINFO` are skipped; the ID classifier `0x40ccbc` runs for real with the start-up's path-special table installed
+the recorded-trace oracle executes CG/CGACT/CGEND, `FONT`, and truthy `CGACT TEXT` through real
+handlers over the root layer tree, with stdcall-correct IAT stubs for the GDI calls
+(`SelectObject`, `TextOutA`, `CreateCompatibleDC`, `SetBkMode`, `CreateFontIndirectA`,
+`CreateDIBSection`, `DeleteObject`, `DeleteDC`, `GetDC`, `ReleaseDC`, `SetTextColor`) and the
+minimal Win32 helpers `WINDOWINFO` calls (`GetLocalTime`, `GetClientRect`, `GetWindowRect`,
+`IsIconic`, `GetWindowLongA`). `TextOutA` writes a fixed `0xff` test DIB, so calls, layout, metrics,
+and caches are structurally exercised while GDI glyph pixels stay unverified; replay reports
+`gdi_text_commands`, `gdi_textout`, `gdi_calls`, and `gdi_init_calls`. `CGINFO` runs through its
+real handler and its integer result is compared with the port's `query_result` line (the pointer,
+pixel and string classes are counted, not compared); `WINDOWINFO` integer queries are replayed and
+compared; `FONTINFO` results are recorded as `font-environment` (host font enumeration);
+the ID classifier `0x40ccbc` runs for real with the start-up's path-special table installed
 and names are byte-exact (trace strings `\u00XX` per byte, latin-1 engine strings, CP932 asset keys); missing
 assets fall back to the engine 1×1 default
 `(128,128,128,0)` via `ResidentAssets`; `EUPHORIA_PRELOAD_FILE` preloads NUL-separated trace asset keys
@@ -1780,8 +1787,28 @@ child of the set before its operation, and the cap used to stop the handler insi
 the operation itself never ran); and end-of-frame snapshots are written after
 render/bake; malloc/realloc/free use a harness bump allocator with exact-size free-list reuse and
 released per-command `ARG_STR` buffers rather than the Windows heap (heap placements above
-`0x80000000` are a known harness hazard and are kept out of the mapped working range). Large traces
-stay in the work directory under a retention policy. See `RE-GOAL.md` Phase Ⅳ and its harness-stub
+`0x80000000` are a known harness hazard and are kept out of the mapped working range). Frame
+pixels are compared separately: `EUPHORIA_FRAME_DIGEST=<path>` makes the engine write per-frame
+`frame/width/height/digest/rgb_digest` SHA-256 lines over the deterministic soft `last_surface`, and
+`EUPHORIA_FRAME_DUMP_DIR` with `EUPHORIA_FRAME_DUMP_FRAMES` (`all` or a list) writes raw RGBA for
+selected frames. `run_p4_replay_oracle.py --frame-digests` calls the real CPU compositor
+(`0x421904` / game twin `0x421ec0`) on the root window and compares `rgb_digest`; mismatches can load
+raw dumps (`--frame-raw-dir`) to report `diff_pixels` and the first differing coordinate. The oracle's
+Pillow asset loader applies the engine's post-decode transparent-pixel normaliser (`0x426af0`, game
+`0x4265b0`: `alpha == 0` pixels become RGB `(128,128,128)`), matching `decode_asset` in the port; the
+compose path saves/restores root `+0x7e` and supplies a hidden opaque-black base layer
+`__screen_black__` filtered out of the layer table, and `rgb_digest` ignores the root alpha byte
+because the presented port surface is opaque. Frames from the first `CGACT TEXT` onward are classified
+`pixel_not_comparable["gdi-text"]`, not pixel passes. Final both-build matrix results: `boot-title`
+780/780 and `title-config` 540/540 strict frames match RGB digests on both builds; the other 13
+scenarios compare 917 frames each (remaining frames `gdi-text`), game build 813/917 exact matches with
+104 frames (624–743) differing by 266 pixels per scenario (1–4 pixels/frame, max delta 1, R/B only,
+port one lower) — the documented game `0x4020f8` `mm3` first-row entry-state residual; SDK build 127
+frames (621–747) per scenario differ by the documented SDK-vs-game kernel-build difference because the
+port soft renderer ships `KernelBuild::Game` (sampled frames 621–625: 175–3970 pixels per frame, max
+delta 1, port one above the SDK oracle). The matrix runs with zero faults, zero layer-table
+divergence and zero row divergence on both builds. Large
+traces stay in the work directory under a retention policy. See `RE-GOAL.md` Phase Ⅳ and its harness-stub
 inventory for the full effect on validation.
 
 #### 8.2.3 Verified rules and port wiring

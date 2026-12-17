@@ -852,6 +852,14 @@ pub struct Engine {
     events_drained: u64,
 
     command_trace: Option<TraceSink>,
+
+    frame_digest: Option<std::io::BufWriter<std::fs::File>>,
+
+    frame_dump_dir: Option<std::path::PathBuf>,
+
+    frame_dump_frames: Option<HashSet<u64>>,
+
+    frame_dump_all: bool,
     trace_dropped: u64,
 
     main_finished: bool,
@@ -1213,6 +1221,24 @@ impl Engine {
             boot_ms,
             events_drained: 0,
             command_trace: trace,
+
+            frame_digest: frame_digest_env(),
+
+            frame_dump_dir: std::env::var_os("EUPHORIA_FRAME_DUMP_DIR")
+                .map(std::path::PathBuf::from),
+
+            frame_dump_frames: std::env::var("EUPHORIA_FRAME_DUMP_FRAMES")
+                .ok()
+                .map(|value| {
+                    value
+                        .split(',')
+                        .filter_map(|item| item.trim().parse::<u64>().ok())
+                        .collect::<HashSet<u64>>()
+                }),
+
+            frame_dump_all: std::env::var("EUPHORIA_FRAME_DUMP_FRAMES")
+                .ok()
+                .is_some_and(|value| value.trim() == "all"),
             trace_dropped: 0,
             main_finished: false,
             restart_requested: false,
@@ -2126,6 +2152,16 @@ impl Engine {
                     trace.write_snapshot(frame, &snapshot);
                 }
             }
+        }
+        write_frame_digest(&mut self.frame_digest, self.frame, &surface);
+        if let Some(dir) = &self.frame_dump_dir {
+            dump_frame_surface(
+                dir,
+                self.frame_dump_frames.as_ref(),
+                self.frame_dump_all,
+                self.frame,
+                &surface,
+            );
         }
         self.last_screen = screen;
         let render_ms = render_started.elapsed().as_secs_f64() * 1000.0;
@@ -3619,6 +3655,50 @@ fn font_bytes_has_family(opts: &EngineOptions, family: &str) -> bool {
             .iter()
             .any(|candidate| same_font_family(candidate, family))
     })
+}
+
+fn frame_digest_env() -> Option<std::io::BufWriter<std::fs::File>> {
+    let path = std::env::var("EUPHORIA_FRAME_DIGEST").ok()?;
+    std::fs::File::create(path)
+        .ok()
+        .map(std::io::BufWriter::new)
+}
+
+fn write_frame_digest(
+    sink: &mut Option<std::io::BufWriter<std::fs::File>>,
+    frame: u64,
+    surface: &Surface,
+) {
+    use std::io::Write;
+    let Some(file) = sink.as_mut() else {
+        return;
+    };
+    let digest = crate::sha::sha256_hex(&surface.rgba);
+    let mut rgb = Vec::with_capacity(surface.rgba.len() / 4 * 3);
+    for pixel in surface.rgba.chunks_exact(4) {
+        rgb.extend_from_slice(&pixel[..3]);
+    }
+    let rgb_digest = crate::sha::sha256_hex(&rgb);
+    let _ = writeln!(
+        file,
+        "{{\"frame\":{frame},\"width\":{},\"height\":{},\"digest\":\"{digest}\",\"rgb_digest\":\"{rgb_digest}\"}}",
+        surface.width, surface.height
+    );
+    let _ = file.flush();
+}
+
+fn dump_frame_surface(
+    dir: &std::path::Path,
+    frames: Option<&HashSet<u64>>,
+    all: bool,
+    frame: u64,
+    surface: &Surface,
+) {
+    if !all && !frames.is_some_and(|set| set.contains(&frame)) {
+        return;
+    }
+    let _ = std::fs::create_dir_all(dir);
+    let _ = std::fs::write(dir.join(format!("frame_{frame:06}.rgba")), &surface.rgba);
 }
 
 #[derive(Clone)]

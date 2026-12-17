@@ -34,11 +34,13 @@ import json
 import struct
 import sys
 from collections import Counter
+from pathlib import Path
 
 from common import EVIDENCE_ROOT, WORK_ROOT
 
 GAME = "--game" in sys.argv
 CGINFO_SLOTS = {}
+WINDOWINFO_SLOTS = {}
 
 
 def _load_cginfo_slots():
@@ -50,6 +52,9 @@ def _load_cginfo_slots():
         if name == "CGINFO":
             for i, (arg_name, _, _) in enumerate(args):
                 CGINFO_SLOTS[i] = arg_name
+        if name == "WINDOWINFO":
+            for i, (arg_name, _, _) in enumerate(args):
+                WINDOWINFO_SLOTS[i] = arg_name
 
 
 FIELDS = [
@@ -137,6 +142,10 @@ def main():
     ap.add_argument("--max-frames", type=int, default=0)
     ap.add_argument("--game", action="store_true")
     ap.add_argument("--stop-on-divergence", action="store_true")
+    ap.add_argument("--frame-digests", default=None)
+    ap.add_argument("--skip-rows", action="store_true")
+    ap.add_argument("--frame-raw-dir", default=None)
+    ap.add_argument("--dump-oracle-pixels", default=None)
     ap.add_argument(
         "--evidence",
         action="store_true",
@@ -147,6 +156,22 @@ def main():
 
     _load_cginfo_slots()
     o = Oracle()
+    digests = {}
+    if args.frame_digests:
+        with open(args.frame_digests, "r") as fh:
+            for line in fh:
+                line = line.strip()
+                if not line:
+                    continue
+                item = json.loads(line)
+                digests[int(item["frame"])] = item
+    text_frames = set()
+    first_text_frame = None
+    pixel_frames = 0
+    pixel_divergences = 0
+    pixel_not_comparable = Counter()
+    pixel_diffs = []
+    pixel_divergence_frames = []
     out = {
         "scenario": args.scenario,
         "trace": args.trace,
@@ -155,6 +180,8 @@ def main():
         "row_lines": 0,
         "row_divergences": [],
         "queries": Counter(),
+        "query_compared": Counter(),
+        "query_not_compared": Counter(),
         "query_kinds": Counter(),
         "query_divergences": [],
         "known": [],
@@ -163,6 +190,11 @@ def main():
         "missing_assets": [],
         "unhandled": Counter(),
         "faults": Counter(),
+        "pixel_frames": 0,
+        "pixel_divergences": 0,
+        "pixel_not_comparable": {},
+        "pixel_diffs": [],
+        "pixel_divergence_frames": [],
     }
     frame = None
     compared = 0
@@ -184,6 +216,88 @@ def main():
                     continue
                 o.flush()
                 mine = o.layers()
+                if digests and int(e["frame"]) in digests:
+                    frame_no = int(e["frame"])
+                    if frame_no in text_frames or (
+                        first_text_frame is not None and frame_no >= first_text_frame
+                    ):
+                        pixel_not_comparable["gdi-text"] += 1
+                    else:
+                        w, h, raw = o.compose_surface()
+                        digest_hex = hashlib.sha256(raw).hexdigest()
+                        rgb = bytearray(len(raw) // 4 * 3)
+                        rgb[0::3] = raw[0::4]
+                        rgb[1::3] = raw[1::4]
+                        rgb[2::3] = raw[2::4]
+                        rgb_digest_hex = hashlib.sha256(rgb).hexdigest()
+                        pixel_frames += 1
+                        expect = digests[frame_no]
+                        expected_rgb = expect.get("rgb_digest")
+                        matches = (
+                            w == expect.get("width")
+                            and h == expect.get("height")
+                            and (
+                                rgb_digest_hex == expected_rgb
+                                if expected_rgb is not None
+                                else digest_hex == expect.get("digest")
+                            )
+                        )
+                        if not matches:
+                            pixel_divergences += 1
+                            if len(pixel_divergence_frames) < 2000:
+                                pixel_divergence_frames.append(frame_no)
+                            if args.dump_oracle_pixels:
+                                Path(args.dump_oracle_pixels).mkdir(
+                                    parents=True, exist_ok=True
+                                )
+                                (
+                                    Path(args.dump_oracle_pixels)
+                                    / f"frame_{frame_no:06d}.rgba"
+                                ).write_bytes(raw)
+                            if len(pixel_diffs) < 40:
+                                item = {
+                                    "frame": frame_no,
+                                    "port": {
+                                        "width": expect.get("width"),
+                                        "height": expect.get("height"),
+                                        "digest": expect.get("digest"),
+                                        "rgb_digest": expected_rgb,
+                                    },
+                                    "oracle": {
+                                        "width": w,
+                                        "height": h,
+                                        "digest": digest_hex,
+                                        "rgb_digest": rgb_digest_hex,
+                                    },
+                                }
+                                raw_path = None
+                                if args.frame_raw_dir:
+                                    raw_path = (
+                                        Path(args.frame_raw_dir)
+                                        / f"frame_{frame_no:06d}.rgba"
+                                    )
+                                if raw_path is not None and raw_path.exists():
+                                    port_raw = raw_path.read_bytes()
+                                    if len(port_raw) == len(raw) and w > 0 and h > 0:
+                                        first = None
+                                        diff_pixels = 0
+                                        max_abs = 0
+                                        for i in range(0, len(raw), 4):
+                                            if raw[i : i + 3] != port_raw[i : i + 3]:
+                                                diff_pixels += 1
+                                                for c in range(3):
+                                                    d = abs(
+                                                        raw[i + c] - port_raw[i + c]
+                                                    )
+                                                    if d > max_abs:
+                                                        max_abs = d
+                                                if first is None:
+                                                    idx = i // 4
+                                                    first = [idx % w, idx // w]
+                                        item["diff_pixels"] = diff_pixels
+                                        item["max_abs_diff"] = max_abs
+                                        item["first_diff"] = first
+                                pixel_diffs.append(item)
                 diffs, known = compare(e["layers"], mine)
                 out["frames"].append(
                     {
@@ -212,12 +326,76 @@ def main():
                 o.flush()
                 frame = e["frame"]
                 continue
-            if '"kind":"query_result"' in line[:80] or '"kind": "query_result"' in line[:80]:
-                # `TraceHost::query`: the port's CGINFO/FONT/FONTINFO result. CGINFO runs
-                # through the real handler and its LET write is compared with the port's value;
-                # FONT and FONTINFO are counted only (the oracle hosts no font slots).
+            if (
+                '"kind":"query_result"' in line[:80]
+                or '"kind": "query_result"' in line[:80]
+            ):
                 e = json.loads(line)
                 out["queries"][e["name"]] += 1
+                port_result = e.get("result")
+                if e["name"] == "FONTINFO":
+                    out["query_not_compared"]["font-environment"] += 1
+                    continue
+                if e["name"] == "WINDOWINFO":
+                    if port_result is not None and port_result.get("t") == "str":
+                        out["query_not_compared"]["string-result"] += 1
+                        continue
+                    ret, errs, oracle_value = o.run_query(
+                        "WINDOWINFO",
+                        [
+                            (a["slot"], value(a["value"]), a.get("compound", 0))
+                            for a in e["args"]
+                        ],
+                    )
+                    out["query_compared"]["WINDOWINFO"] += 1
+                    if ret is None or errs:
+                        out["query_kinds"]["oracle-fault"] += 1
+                        if out["query_kinds"]["oracle-fault"] <= 100:
+                            out["query_divergences"].append(
+                                {
+                                    "frame": e["frame"],
+                                    "kind": "oracle-fault",
+                                    "args": [
+                                        (a["slot"], a["value"]) for a in e["args"]
+                                    ][:6],
+                                    "port": port_result,
+                                    "oracle": oracle_value,
+                                    "errors": errs,
+                                }
+                            )
+                    elif "error" in e:
+                        out["query_kinds"]["port-error"] += 1
+                    elif port_result is not None and oracle_value == port_result.get(
+                        "v"
+                    ):
+                        out["query_matches"] = out.get("query_matches", 0) + 1
+                    else:
+                        # WINDOWINFO[ACTIVE] reads the activation message Windows delivers to
+                        # the focused window: the real game has it set, the oracle never runs
+                        # the message loop (its own host-window vectors answer 1 for a live
+                        # window), so the mismatch is the environment, not the port
+                        keywords = [
+                            WINDOWINFO_SLOTS.get(a["slot"], str(a["slot"]))
+                            for a in e["args"]
+                        ]
+                        kind = "environment" if "ACTIVE" in keywords else "value"
+                        out["query_kinds"][kind] += 1
+                        if out["query_kinds"][kind] <= 100:
+                            out["query_divergences"].append(
+                                {
+                                    "frame": e["frame"],
+                                    "kind": kind,
+                                    "args": [
+                                        (a["slot"], a["value"]) for a in e["args"]
+                                    ][:6],
+                                    "port": port_result,
+                                    "oracle": oracle_value,
+                                    "errors": errs,
+                                }
+                            )
+                        if args.stop_on_divergence and kind == "value":
+                            stop = True
+                    continue
                 if e["name"] == "CGINFO":
                     ret, errs = o.run(
                         "CGINFO",
@@ -234,19 +412,18 @@ def main():
                         same = oracle == port["v"] or (
                             isinstance(oracle, float)
                             and isinstance(port["v"], float)
-                            and abs(oracle - port["v"]) <= 1e-9 * max(1.0, abs(port["v"]))
+                            and abs(oracle - port["v"])
+                            <= 1e-9 * max(1.0, abs(port["v"]))
                         )
                     else:
                         same = (port is None) == (oracle is None) and (
                             port is not None or (errs or ret is None)
                         ) == ("error" in e)
                     if not same:
-                        # Only `value` is a CGINFO divergence of the port: a string result
-                        # (MFILE) is not captured by the integer store hook, COLOR reads pixels
-                        # the oracle does not host for every layer, ONMOUSE* reads the pointer
-                        # the oracle does not replay, a fault is the harness, and a port error is
-                        # the trace run's unknown asset size (`gfx.info.asset_size`).
-                        keywords = [CGINFO_SLOTS.get(a["slot"], str(a["slot"])) for a in e["args"]]
+                        keywords = [
+                            CGINFO_SLOTS.get(a["slot"], str(a["slot"]))
+                            for a in e["args"]
+                        ]
                         if port is None and "error" not in e:
                             kind = "string-result"
                         elif port is not None and port.get("t") == "str":
@@ -267,8 +444,12 @@ def main():
                                 {
                                     "frame": e["frame"],
                                     "kind": kind,
-                                    "args": [(a["slot"], a["value"]) for a in e["args"]][:6],
-                                    "port": port if port is not None else e.get("error"),
+                                    "args": [
+                                        (a["slot"], a["value"]) for a in e["args"]
+                                    ][:6],
+                                    "port": (
+                                        port if port is not None else e.get("error")
+                                    ),
                                     "oracle": oracle,
                                     "errors": errs,
                                 }
@@ -276,11 +457,17 @@ def main():
                         if args.stop_on_divergence and kind == "value":
                             stop = True
                 continue
+            if '"kind":"text"' in line[:80] or '"kind": "text"' in line[:80]:
+                text_event = json.loads(line)
+                tf = text_event.get("frame")
+                if isinstance(tf, int) and (
+                    first_text_frame is None or tf < first_text_frame
+                ):
+                    first_text_frame = tf
+                continue
             if '"kind":"gfx_rows"' in line[:80] or '"kind": "gfx_rows"' in line[:80]:
-                # `GfxState::trace_command_rows`: the port's rows for the layers the command
-                # named, compared with the oracle's rows right after the replayed command (a
-                # numbered batch compares every row against the state after the whole batch;
-                # each item names its own layer).
+                if args.skip_rows:
+                    continue
                 e = json.loads(line)
                 out["row_lines"] += 1
                 for row in e["rows"] or []:
@@ -292,14 +479,25 @@ def main():
                             {
                                 "frame": e["frame"],
                                 "name": e["name"],
-                                "items": [{"layer": row[0], "field": "presence", "port": "present", "oracle": None}],
+                                "items": [
+                                    {
+                                        "layer": row[0],
+                                        "field": "presence",
+                                        "port": "present",
+                                        "oracle": None,
+                                    }
+                                ],
                             }
                         )
                         continue
                     diffs, _ = compare([row], {row[0]: mine})
                     if diffs:
                         out["row_divergences"].append(
-                            {"frame": e["frame"], "name": e["name"], "items": diffs[:20]}
+                            {
+                                "frame": e["frame"],
+                                "name": e["name"],
+                                "items": diffs[:20],
+                            }
                         )
                         if args.stop_on_divergence:
                             stop = True
@@ -322,6 +520,11 @@ def main():
                     for a in e["args"]
                 ],
             )
+            if o.last_text:
+                tf = int(e.get("frame", frame or 0))
+                text_frames.add(tf)
+                if first_text_frame is None or tf < first_text_frame:
+                    first_text_frame = tf
             if ret == "skipped":
                 out["unhandled"][e["name"]] += 1
             elif ret is None:
@@ -347,13 +550,19 @@ def main():
                 )
     out["missing_assets"] = sorted(set(o.missing_assets))[:50]
     out["skipped_text_commands"] = o.skipped_text
+    out["gdi_text_commands"] = o.gdi_text_commands
+    out["gdi_textout"] = o.gdi_textout
+    out["gdi_calls"] = dict(o.gdi_calls)
+    out["gdi_init_calls"] = dict(o.gdi_init_calls)
     out["commands"] = dict(out["commands"])
     out["unhandled"] = dict(out["unhandled"])
     out["faults"] = dict(out["faults"])
     out["frames_compared"] = compared
     out["divergent_frames"] = len(out["divergences"])
     out["row_divergent_commands"] = len(out["row_divergences"])
-    out["first_row_divergence"] = out["row_divergences"][0]["frame"] if out["row_divergences"] else None
+    out["first_row_divergence"] = (
+        out["row_divergences"][0]["frame"] if out["row_divergences"] else None
+    )
     out["row_divergences"] = out["row_divergences"][:2000]
     out["query_divergent_commands"] = sum(out["query_kinds"].values())
     out["query_value_divergences"] = out["query_kinds"]["value"]
@@ -363,6 +572,13 @@ def main():
     )
     out["query_divergences"] = out["query_divergences"][:4000]
     out["queries"] = dict(out["queries"])
+    out["query_compared"] = dict(out["query_compared"])
+    out["query_not_compared"] = dict(out["query_not_compared"])
+    out["pixel_frames"] = pixel_frames
+    out["pixel_divergences"] = pixel_divergences
+    out["pixel_not_comparable"] = dict(pixel_not_comparable)
+    out["pixel_diffs"] = pixel_diffs
+    out["pixel_divergence_frames"] = pixel_divergence_frames
     out["first_divergence"] = (
         out["divergences"][0]["frame"] if out["divergences"] else None
     )

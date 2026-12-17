@@ -25,6 +25,31 @@ from common import EVIDENCE_ROOT, WORK_ROOT
 from uc_cmd import GAME, CmdHarness, handler_for
 import run_p3_decoder_table as dec
 from run_p0_cginfo import CGINFO, INFO_READ, WIN_TABLE, WIN_H, WIN_MX, WIN_MY, WIN_W
+import uc_text as text
+from run_p1_word_font_math_win import HWND_TABLE
+
+GDI_BASE = 0x0F000500
+WIN_BASE = 0x0F000700
+WINAPI_SLOTS = (
+    ("GetLocalTime", 0x56D080, 0x00),
+    ("GetClientRect", 0x56D33C, 0x10),
+    ("GetWindowRect", 0x56D344, 0x20),
+    ("IsIconic", 0x56D38C, 0x30),
+    ("GetWindowLongA", 0x56D358, 0x40),
+)
+GDI_SLOTS = (
+    ("SelectObject", 0x56D024, 0x000, 0, 8),
+    ("TextOutA", 0x56D034, 0x010, 1, 20),
+    ("CreateCompatibleDC", 0x56D028, 0x020, 300, 4),
+    ("SetBkMode", 0x56D030, 0x030, 1, 8),
+    ("CreateFontIndirectA", 0x56D038, 0x040, 400, 4),
+    ("CreateDIBSection", 0x56D03C, 0x050, 200, 24),
+    ("DeleteObject", 0x56D050, 0x060, 1, 4),
+    ("DeleteDC", 0x56D054, 0x070, 1, 4),
+    ("GetDC", 0x56D35C, 0x080, 100, 4),
+    ("ReleaseDC", 0x56D360, 0x090, 1, 8),
+    ("SetTextColor", 0x56D064, 0x0A0, 1, 8),
+)
 
 if GAME:
     import game_map
@@ -81,25 +106,29 @@ TIME_STUB = 0x0F000300
 
 HANDLERS = {}
 CGACT_TEXT_SLOT = None
+QUERY_LET = {}
 
 
 def _install_handlers():
     """`{command name: (command type, handler address)}` from the handler table and the real
     `ysc.ybn`: entry / decoder type n is the file's 0-based index n (CDDA 0, CG 1, CGACT 2).
     """
-    global HANDLERS, CGACT_TEXT_SLOT
+    global HANDLERS, CGACT_TEXT_SLOT, QUERY_LET
     import game_map
 
     rows, _ = game_map.handler_slots()
     _, commands = dec.parse_ysc(WORK_ROOT / "gamefull" / "ysbin" / "ysc.ybn")
     HANDLERS = {}
     for cmd, sdk_fn, game_fn in rows:
-        if cmd < len(commands) and commands[cmd][0]:
-            HANDLERS[commands[cmd][0]] = (cmd, game_fn if GAME else sdk_fn)
-            if commands[cmd][0] == "CGACT":
-                for i, (arg_name, _, _) in enumerate(commands[cmd][1]):
-                    if arg_name == "TEXT":
-                        CGACT_TEXT_SLOT = i
+        args = commands[game_map.game_command(cmd)][1]
+        name = commands[game_map.game_command(cmd)][0]
+        if name:
+            HANDLERS[name] = (cmd, game_fn if GAME else sdk_fn)
+            for i, (arg_name, _, _) in enumerate(args):
+                if arg_name == "TEXT" and name == "CGACT":
+                    CGACT_TEXT_SLOT = i
+                if arg_name == "LET":
+                    QUERY_LET[name] = i
 
 
 class Oracle(CmdHarness):
@@ -111,9 +140,9 @@ class Oracle(CmdHarness):
             else {
                 **_index_assets(WORK_ROOT / "gamefull" / "cg" / "cg", "cg/"),
                 **_index_assets(WORK_ROOT / "gamefull" / "cgsys" / "cgsys", "cgsys/"),
-                # the localized patch images the port ships (`switch/assets/resources`, the
-                # UPDATE2.YPF replacements the real game reads ahead of the original archives)
-                **_index_assets(EVIDENCE_ROOT.parent.parent / "switch" / "assets" / "resources"),
+                **_index_assets(
+                    EVIDENCE_ROOT.parent.parent / "switch" / "assets" / "resources"
+                ),
             }
         )
         self._hook_addresses(
@@ -132,29 +161,60 @@ class Oracle(CmdHarness):
         self.skipped_text = 0
         self.loader_names = []
         self.real_empty_file = True
-        # The ID classifier `0x40ccbc` runs for real. It takes its full-normalizer branch for
-        # every ID holding a path-special byte, a table the engine start-up marks at `0x458cc1`
-        # for `.`, `:` and `/`; the compositor harness enters the start-up at `0x458cd5`, past
-        # those three writes, so the replay installs them here.
         self.special = game_map.displacement(0x40CCBC, 0x665AC0) if GAME else 0x665AC0
         for ch in b".:/":
             self.u.mem_write(self.special + ch, b"\x01")
-        # A group CGACT composes every visible child of the set before its operation: hundreds
-        # of layers and millions of row-loop instructions, past the kernel harness's 10-million
-        # instruction cap. The cap stopped the handler inside that compose and the replay read the
-        # leftover EAX as the command's return; the real engine has no such bound.
         self.e.max_instructions = 0
-        # CGINFO: the real handler's LET write is taken at its store function and recorded; the
-        # window table answers with the root window (the p0 probe's layout).
         self.query_values = []
         self._hook_addresses((INFO_READ,))
-        # A bare handler call carries no LET lvalue, so the query stores into variable slot 0:
-        # declared as INT, every integer result (the corpus asks for no other type) reaches the
-        # store hook instead of faulting on an empty descriptor.
+        self.gdi_calls = {}
+        self.gdi_textout = 0
+        self.gdi_face = 1
+        self.gdi_proportional = 0
+        self.gdi_pattern = b"\xff" * 4096
+        self.gdi_text_commands = 0
+        self.last_text = False
+        self.text_dib = self.alloc(0x10000, fill=0xFF)
+        self.text_ch = self.alloc(0x100, fill=0)
+        self.u.mem_write(self.text_ch, b"FACE\0")
+        self.text_arr = self.alloc(0x800, fill=0)
+        self.e.p32(text.BUF_PTR, self.text_dib)
+        self.e.p32(text.PITCH, 2)
+        self.u.mem_write(text.TEXT_EN, b"\0" * 4)
+        self.e.p32(text.F740, self.text_arr + 0x500)
+        self.e.p32(text.F784, self.text_arr + 0x600)
+        self.e.p32(text.WINTAB, self.text_arr + 0x700)
+        self.e.p32(self.text_arr + 0x700 + 0x2A4, 1)
+        self.e.p32(text.F764, 0)
+        self.e.p32(text.F7E8, 0)
+        self.e.p32(text.F808, 0)
+        self.u.mem_write(text.GDI_FLAG, b"\x01")
+        self.text_ctx = self.alloc(0x100, fill=0)
+        self.e.p32(text.TEXT_CTX, self.text_ctx)
+        self.e.p32(self.text_ctx + 0x20, 24)
+        self.e.p32(self.text_ctx + 0x24, 26)
+        self.e.p32(self.text_ctx + 0x28, 0xABCDEF)
+        self.e.p32(self.text_ctx + 0x2C, 0x123456)
+        self.u.mem_write(self.text_ctx + 0x34, b"\x01")
+        for name, iat, offset, _, _ in GDI_SLOTS:
+            self.e.p32(text.I(iat), GDI_BASE + offset)
+        self.winapi_calls = {}
+        for name, iat, offset in WINAPI_SLOTS:
+            self.e.p32(text.I(iat), WIN_BASE + offset)
+        self._hook_addresses(
+            tuple(GDI_BASE + offset for _, _, offset, _, _ in GDI_SLOTS)
+            + tuple(WIN_BASE + offset for _, _, offset in WINAPI_SLOTS)
+            + (text.PROP, text.FACE, text.CH_FN, text.CF78)
+        )
+        self.e.custom(text.FONT_SETUP, 16, 20, 0, [16, 20, 0, 0])
+        self.gdi_init_calls = dict(self.gdi_calls)
+        self.gdi_calls.clear()
         self.decl_var(0, 1)
         win0 = self.alloc(0x400, fill=0)
         self.e.p32(WIN_TABLE, win0)
         self.e.p32(WIN_TABLE + 4, win0)
+        for i in range(4):
+            self.e.p32(HWND_TABLE + i * 4, 0 if i == 0 else 0xFFFFFFFF)
         self.e.p32(win0 + WIN_W, viewport[0])
         self.e.p32(win0 + WIN_H, viewport[1])
         self.e.p32(win0 + WIN_MX, 0)
@@ -169,10 +229,90 @@ class Oracle(CmdHarness):
         self.root = self.nodes["W0"]
         self.nodes[":/W0"] = self.root
         self.mark_full_dirty("W0")
+        node, img = self.add_node(
+            "__screen_black__",
+            "W0",
+            viewport[0],
+            viewport[1],
+            z=-(1 << 63),
+            e=1,
+            alpha=256,
+            mode=0,
+            flag7e=0,
+        )
+        self.u.mem_write(
+            self.r32(img + BUF),
+            b"\x00\x00\x00\xff" * (viewport[0] * viewport[1]),
+        )
+        self.mark_full_dirty("__screen_black__")
+        self.screen_black = node
 
     def _hook_code(self, u, a, size, ud):
         from unicorn.x86_const import UC_X86_REG_ESP
 
+        if WIN_BASE <= a < WIN_BASE + 0x50:
+            offset = a - WIN_BASE
+            names = {o: n for n, _, o in WINAPI_SLOTS}
+            name = names.get(offset, hex(offset))
+            self.winapi_calls[name] = self.winapi_calls.get(name, 0) + 1
+            from unicorn.x86_const import UC_X86_REG_EIP, UC_X86_REG_EAX
+
+            esp = u.reg_read(UC_X86_REG_ESP)
+            if name == "GetLocalTime":
+                ptr = self.r32(esp + 4)
+                self.u.mem_write(
+                    ptr,
+                    struct.pack("<8H", 2012, 9, 0, 2, 12, 34, 20, 0),
+                )
+                retval, extra = 0, 4
+            elif name in ("GetClientRect", "GetWindowRect"):
+                ptr = self.r32(esp + 8)
+                if ptr:
+                    self.u.mem_write(ptr, struct.pack("<4i", 0, 0, 1024, 768))
+                retval, extra = 1, 8
+            elif name == "IsIconic":
+                retval, extra = 0, 4
+            elif name == "GetWindowLongA":
+                retval, extra = 0, 8
+            else:
+                retval, extra = 0, 4
+            dst = self.r32(esp)
+            u.reg_write(UC_X86_REG_ESP, esp + 4 + extra)
+            u.reg_write(UC_X86_REG_EIP, dst)
+            u.reg_write(UC_X86_REG_EAX, retval & 0xFFFFFFFF)
+            return
+        if a == text.PROP:
+            self._ret(self.gdi_proportional)
+            return
+        if a == text.FACE:
+            self._ret(self.gdi_face)
+            return
+        if a == text.CH_FN:
+            self._ret(self.text_ch)
+            return
+        if a == text.CF78:
+            self._ret(0)
+            return
+        if GDI_BASE <= a < GDI_BASE + 0x0B0:
+            offset = a - GDI_BASE
+            for name, _, slot_offset, retval, extra in GDI_SLOTS:
+                if slot_offset != offset:
+                    continue
+                self.gdi_calls[name] = self.gdi_calls.get(name, 0) + 1
+                if name == "TextOutA":
+                    self.gdi_textout += 1
+                    self.u.mem_write(self.text_dib, self.gdi_pattern)
+                if name == "CreateDIBSection":
+                    esp = u.reg_read(UC_X86_REG_ESP)
+                    self.e.p32(self.r32(esp + 16), self.text_dib)
+                from unicorn.x86_const import UC_X86_REG_EIP, UC_X86_REG_EAX
+
+                esp = u.reg_read(UC_X86_REG_ESP)
+                dst = self.r32(esp)
+                u.reg_write(UC_X86_REG_ESP, esp + 4 + extra)
+                u.reg_write(UC_X86_REG_EIP, dst)
+                u.reg_write(UC_X86_REG_EAX, retval & 0xFFFFFFFF)
+                return
         if a == INFO_READ:
             esp = u.reg_read(UC_X86_REG_ESP)
             self.query_values.append(struct.unpack("<q", u.mem_read(esp + 12, 8))[0])
@@ -209,29 +349,35 @@ class Oracle(CmdHarness):
         )
         img = img.convert("RGBA")
         w, h = img.size
-        rgba = img.tobytes()
+        rgba = bytearray(img.tobytes())
+        for i in range(0, len(rgba), 4):
+            if rgba[i + 3] == 0:
+                rgba[i : i + 3] = b"\x80\x80\x80"
         bgra = bytearray(rgba)
         bgra[0::4], bgra[2::4] = rgba[2::4], rgba[0::4]
         pixels = [tuple(bgra[i : i + 4]) for i in range(0, len(bgra), 4)]
         return w, h, pixels, flag7e
 
-    LAYER_COMMANDS = ("CG", "CGACT", "CGEND")
-    QUERY_COMMANDS = ("CGINFO",)
+    LAYER_COMMANDS = ("CG", "CGACT", "CGEND", "FONT")
+    QUERY_COMMANDS = ("CGINFO", "WINDOWINFO", "FONTINFO")
 
     def run(self, name, args):
         """Replay one graphics command: `args` = [(slot, int | str | float [, compound op])] in
         trace order (the compound op byte of a relative `+=` / `-=` keyword travels in the record).
         `CGINFO` runs through its real handler with the LET write recorded in `query_values`;
-        `FONT` and `FONTINFO` return `skipped` (the oracle hosts no font slots).
+        `FONT` and truthy `CGACT TEXT` run through their real handlers on the GDI API stubs;
+        `FONTINFO` returns `skipped` (the oracle hosts no full font enumeration).
         """
         if name not in self.LAYER_COMMANDS and name not in self.QUERY_COMMANDS:
             return "skipped", [name]
         self.query_values = []
+        self.last_text = False
         if name == "CGACT" and CGACT_TEXT_SLOT is not None:
             for arg in args:
                 if arg[0] == CGACT_TEXT_SLOT and arg[1] not in (0, 0.0, "", None):
-                    self.skipped_text += 1
-                    return 0, []
+                    self.gdi_text_commands += 1
+                    self.last_text = True
+                    break
         cmd_id, handler = HANDLERS[name]
         flags = self.keyword_flags.get(name, {})
         recs, types = [], {}
@@ -245,8 +391,6 @@ class Oracle(CmdHarness):
                 )
                 types[slot] = 1
             elif isinstance(value, float) and flag == 2:
-                # a float keyword carries its value as a double packet: an integer packet on a
-                # float keyword (CGINFO LET=0.0) leaves the handler's variable index unreadable
                 recs.append((slot, b"\x46\x08\x00" + struct.pack("<d", value), op, 2))
                 types[slot] = 2
             else:
@@ -261,16 +405,78 @@ class Oracle(CmdHarness):
         except Exception as e:
             return None, [f"fault:{type(e).__name__}"]
         if name in self.QUERY_COMMANDS and not self.query_values:
-            # a query that stores through another path than the store hook (a missing layer
-            # stores 0): the answer is what the variable holds afterwards
             self.query_values = [self.read_var(0)["values"][0]]
         return ret, [e[1] for e in self.errors]
+
+    def run_query(self, name, args):
+        self.query_values = []
+        self.last_text = False
+        cmd_id, handler = HANDLERS[name]
+        flags = self.keyword_flags.get(name, {})
+        recs, types = [], {}
+        for arg in args:
+            slot, value = arg[0], arg[1]
+            op = arg[2] if len(arg) > 2 else 0
+            flag = flags.get(slot, 0)
+            if isinstance(value, str):
+                recs.append(
+                    (slot, dec.str_literal(value.encode("latin-1", "replace")), op, 1)
+                )
+                types[slot] = 1
+            elif isinstance(value, float) and flag == 2:
+                recs.append((slot, b"\x46\x08\x00" + struct.pack("<d", value), op, 2))
+                types[slot] = 2
+            else:
+                vtype = 1 if flag == 2 else 0
+                recs.append(
+                    (slot, dec.PUSH_I64 + struct.pack("<q", int(value)), op, vtype)
+                )
+                if flag == 2:
+                    types[slot] = 2
+        let_slot = QUERY_LET.get(name)
+        if let_slot is not None:
+            recs.append((let_slot, self.pkt_var(0), 0, 0))
+            types[let_slot] = 0
+        desc = self.r32(self.VARS)
+        if desc:
+            buf = self.r32(desc + 0x30)
+            if buf:
+                self.p64(buf, 0)
+        try:
+            ret = self.run_handler(handler, cmd_id, recs, kw_types=types)
+        except Exception as e:
+            return None, [f"fault:{type(e).__name__}"], None
+        value = (
+            self.query_values[0] if self.query_values else self.read_var(0)["values"][0]
+        )
+        return ret, [e[1] for e in self.errors], value
 
     def flush(self):
         """The frame-start E/A flush of the whole tree (the frame loop's 0x426c74 on the root set)."""
         from uc_compositor_game import FLUSH_EA
 
         self.e.cdecl(FLUSH_EA if GAME else 0x426C70, [self.root])
+
+    def compose_surface(self):
+        """Run the real CPU compositor on the root window and return `(w, h, RGBA)`
+        in the port `Surface` channel order."""
+        img = self.r32(self.root + 0x34)
+        saved_flag = bytes(self.u.mem_read(img + FLAG, 1))
+        compose = game_map.game_function(0x421904) if GAME else 0x421904
+        self.e.cdecl(compose, [self.root, 0, 0])
+        self.u.mem_write(img + FLAG, saved_flag)
+        w = self.i32(img + W)
+        h = self.i32(img + H)
+        p = self.r32(img + BUF)
+        if p == 0 or w <= 0 or h <= 0:
+            return max(w, 0), max(h, 0), b""
+        raw = bytes(self.u.mem_read(p, w * h * 4))
+        out = bytearray(len(raw))
+        out[0::4] = raw[2::4]
+        out[1::4] = raw[1::4]
+        out[2::4] = raw[0::4]
+        out[3::4] = raw[3::4]
+        return w, h, bytes(out)
 
     def _row(self, node, path):
         img = self.r32(node + 0x34)
@@ -314,6 +520,9 @@ class Oracle(CmdHarness):
             while node:
                 name_ptr = self.r32(node + NODE_NAME)
                 name = self.cstr(name_ptr) if name_ptr else ""
+                if name == "__screen_black__":
+                    node = self.r32(node + NODE_NEXT)
+                    continue
                 path = f"{prefix}/{name}" if name else prefix
                 if self.r32(node + 0x34):
                     out[path] = self._row(node, path)
@@ -326,8 +535,11 @@ class Oracle(CmdHarness):
 
     def layer_row(self, path):
         """The `layers()` row of one layer (`:/W0/name`), `None` when it does not exist; the
-        children of the root window are indexed by name and re-read on a miss or a stale hit."""
+        children of the root window are indexed by name and re-read on a miss or a stale hit.
+        """
         parts = path.split("/")[1:]
+        if "__screen_black__" in parts:
+            return None
         if not hasattr(self, "_child_index"):
             self._child_index = {}
         node = self.sentinel
