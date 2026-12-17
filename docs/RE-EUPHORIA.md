@@ -730,8 +730,11 @@ with `Z=0` (`cgmode` frame 16, `CGACT[SPLBUF401 ID2=SPLBUF201 COPY2=1]`, undone 
 X, Y, MODE, transparency flag, mask, file name) and leaves the target's `Z` alone: `Z` is a node
 field (`node+0x28`), outside the image copy (`cgact_implicit_vectors.json`: a `Z=9` source leaves
 the fresh target at `Z=1`). The engine sizes a missing ID2 at creation with the source's size for
-`RECTPAINT2` and the flips, operations that never read it; the port creates such a target 1x1 — no
-corpus command names an ID2 there (`row_divergences` empty over every scenario).
+`RECTPAINT2` and the flips, operations that never read it, and `SWAP` carries the image dimensions
+with the image; the port does both (`cgact_implicit_layers_match_the_engine` asserts every created
+size). The one size it does not copy is `RESIZE` into a missing ID2, where the vector records
+1149x1535 for a 575x768 source with no border deltas — no rule is known for it and no corpus command
+resizes into ID2.
 
 `CGINFO[SX]` / `[SY]` of a layer whose `FILE=` failed to load answer 1: the image keeps the
 engine's 1x1 default, so the port's injected 0x0 size for a missing asset must not reach the query

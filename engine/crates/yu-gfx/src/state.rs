@@ -6275,6 +6275,7 @@ impl GfxState {
             layer.fill = dst.fill;
             layer.texture_status = dst.texture_status;
             layer.alpha_aware = dst.alpha_aware;
+            layer.kind = dst.kind.clone();
             layer.transform.x = dst.transform.x;
             layer.transform.y = dst.transform.y;
             layer.refresh_status();
@@ -6298,13 +6299,13 @@ impl GfxState {
             layer.fill = src.fill;
             layer.texture_status = src.texture_status;
             layer.alpha_aware = src.alpha_aware;
+            layer.kind = src.kind.clone();
             layer.transform.x = src.transform.x;
             layer.transform.y = src.transform.y;
             layer.refresh_status();
         }
         if !image_only {
             let swap_attrs = |a: &mut Layer, b: &Layer| {
-                a.kind = b.kind.clone();
                 a.display_rect = b.display_rect;
                 a.visible = b.visible;
                 a.alpha = b.alpha;
@@ -7370,7 +7371,18 @@ impl GfxState {
         let target = target.or_else(|| Some(source.clone()));
         if let Some(t) = &target {
             if !self.nodes.contains_key(t) {
-                if !self.create_cgact_target(t, TextureRef::SolidBlack1x1, None) {
+                // RECTPAINT2 and the three flips never read the target: the engine still
+                // creates a missing ID2 with the source's dimensions (`cgact_implicit_vectors`).
+                let size = matches!(
+                    action,
+                    ImageAction::RectPaint2
+                        | ImageAction::Reverse
+                        | ImageAction::Horizontal
+                        | ImageAction::Vertical
+                )
+                .then(|| self.layer_surface_size(source))
+                .flatten();
+                if !self.create_cgact_target(t, TextureRef::SolidBlack1x1, size) {
                     return;
                 }
             }
@@ -11324,6 +11336,31 @@ mod snapshot_index_tests {
                         "1",
                         "{case}"
                     );
+                    // The size a CGINFO would answer; a target that only received the 1x1
+                    // black placeholder is the engine's 1x1 placeholder image. RESIZE on a
+                    // missing ID2 is left out: the engine's 1149x1535 there has no rule yet
+                    // (no corpus site resizes into ID2).
+                    if case != "RESIZE.ID2" {
+                        let size =
+                            state
+                                .layer_surface_size(&new)
+                                .unwrap_or(crate::layer::SizeU32 {
+                                    width: 1,
+                                    height: 1,
+                                });
+                        assert_eq!(
+                            (
+                                get(&evidence, &format!("{case}.layer.w"))
+                                    .parse::<u32>()
+                                    .unwrap(),
+                                get(&evidence, &format!("{case}.layer.h"))
+                                    .parse::<u32>()
+                                    .unwrap()
+                            ),
+                            (size.width, size.height),
+                            "{case}: evidence size"
+                        );
+                    }
                 }
                 cases += 1;
             }
