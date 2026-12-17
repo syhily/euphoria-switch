@@ -805,7 +805,7 @@ impl Vm {
                 primary.push(row);
             }
         }
-        primary.truncate(960);
+        primary.truncate(1280);
         cgact.truncate(32);
         selected = primary;
         selected.extend(cgact);
