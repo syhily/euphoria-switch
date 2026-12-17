@@ -9,8 +9,9 @@ gosub_go_cross_script_return.identical	true
 ifend_pops_one_level.identical	true
 ifend_unmatched.identical	true
 task_z_insertion.identical	true
-identical_cases	11
-compared_cases	11
+task_tint_create.identical	true
+identical_cases	12
+compared_cases	12
 differing_leaves	0
 leaves	[]
 twins.loop	"0x441060"

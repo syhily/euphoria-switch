@@ -50,3 +50,12 @@ fileinfo.exists_slash_normalized.ret	0
 fileinfo.exists_slash_normalized.val	1
 fileinfo.missing.ret	0
 fileinfo.missing.val	0
+taskend_and_task_files.taskend_id.ret	0
+taskend_and_task_files.taskend_id.errors	[]
+taskend_and_task_files.taskend_id.count	1
+taskend_and_task_files.taskend_id.head_kept	true
+taskend_and_task_files.taskend_id.tail_kept	true
+taskend_and_task_files.taskinfo_file_let.ret	0
+taskend_and_task_files.taskinfo_file_let.file	"test.yst"
+taskend_and_task_files.taskinfo_file_id_let.ret	0
+taskend_and_task_files.taskinfo_file_id_let.file	"test.yst"

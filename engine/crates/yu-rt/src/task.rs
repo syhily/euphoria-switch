@@ -1065,7 +1065,7 @@ mod tests {
             "../../../../reverse/evidence/flow_sequence_vectors_game_diff.flat.tsv"
         ));
         assert_eq!(get(&diff, "differing_leaves"), "0");
-        assert_eq!(get(&diff, "identical_cases"), "11");
+        assert_eq!(get(&diff, "identical_cases"), "12");
         assert_eq!(
             get(&sdk, "ifend_unmatched.errors"),
             "[\"0x18bb4\"]",

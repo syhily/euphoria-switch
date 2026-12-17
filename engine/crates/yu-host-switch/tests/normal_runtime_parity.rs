@@ -182,6 +182,91 @@ fn fixed_seed_randomized_title_navigation_search() {
     let _ = saves;
 }
 
+fn seeded_navigation_actions(seed: u64, steps: usize) -> Vec<u8> {
+    let mut state = seed;
+    let mut actions = Vec::with_capacity(steps);
+    for _ in 0..steps {
+        state ^= state << 13;
+        state ^= state >> 7;
+        state ^= state << 17;
+        actions.push((state % 6) as u8);
+    }
+    actions
+}
+
+#[test]
+#[ignore = "requires local game data"]
+fn fixed_seed_randomized_navigation_and_input_search() {
+    const SEED: u64 = 0x0ddc_0ffe_ebad_f00d;
+    let (saves, mut e) = boot("random-input-search");
+    ticks(&mut e, 540);
+    let tabs = [(240, 45), (392, 45), (548, 45), (724, 45)];
+    let mut opened = false;
+    for (step, action) in seeded_navigation_actions(SEED, 32).into_iter().enumerate() {
+        match action {
+            0 => {
+                if e.call_task_at_label("es.IDBtnTask", b"ES.TITLE.BTN.CONFIG.ON")
+                    .unwrap()
+                {
+                    ticks(&mut e, 120);
+                    opened = true;
+                } else {
+                    ticks(&mut e, 5);
+                }
+            }
+            1 => {
+                if opened
+                    && e.call_task_at_label("es.IDBtnTask", b"ES.CONFIG.BTN.BACK.ON")
+                        .unwrap()
+                {
+                    ticks(&mut e, 90);
+                    opened = false;
+                } else {
+                    ticks(&mut e, 5);
+                }
+            }
+            2..=3 => {
+                if opened {
+                    let (x, y) = tabs[(action as usize) % tabs.len()];
+                    click(&mut e, x, y, 40);
+                } else {
+                    click(&mut e, 820, 405, 8);
+                }
+            }
+            4 => {
+                e.set_input("KEY_DOWN", true);
+                ticks(&mut e, 2);
+                e.set_input("KEY_DOWN", false);
+                ticks(&mut e, 6);
+            }
+            _ => {
+                click(&mut e, 820, 405, 12);
+            }
+        }
+        assert!(
+            e.script_errors().is_empty(),
+            "seed {SEED:#x} step {step} action {action}: {:?}",
+            e.script_errors()
+        );
+        assert!(e.gfx_state().unwrap().logical_layer_count() > 0);
+    }
+    let (resident_bytes, _evicted) = e.texture_cache_bytes();
+    assert!(resident_bytes > 0);
+    let _ = saves;
+}
+
+#[test]
+fn minimizer_consumes_fixed_seed_navigation_input_sequence() {
+    let actions = seeded_navigation_actions(0x0ddc_0ffe_ebad_f00d, 32);
+    let needed = [0u8, 2, 4];
+    let fails = |slice: &[u8]| needed.iter().all(|need| slice.contains(need));
+    assert!(fails(&actions));
+    let minimized = minimize_failing(&actions, &fails);
+    assert!(fails(&minimized));
+    assert!(minimized.len() <= needed.len());
+    assert!(minimized.len() < actions.len());
+}
+
 fn minimize_failing<T: Clone>(items: &[T], fails: &dyn Fn(&[T]) -> bool) -> Vec<T> {
     let mut current = items.to_vec();
     if !fails(&current) {

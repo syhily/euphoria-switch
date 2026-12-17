@@ -2,6 +2,9 @@
  "window_caption_ae_flash": {
   "identical": true
  },
+ "window_cgid_layer_name": {
+  "identical": true
+ },
  "window_sizing_and_constraints": {
   "identical": true
  },
@@ -11,8 +14,8 @@
  "window_chrome_modes": {
   "identical": true
  },
- "identical_cases": 4,
- "compared_cases": 4,
+ "identical_cases": 5,
+ "compared_cases": 5,
  "differing_leaves": 0,
  "leaves": [],
  "twins": {

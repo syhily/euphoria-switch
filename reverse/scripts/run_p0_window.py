@@ -643,9 +643,72 @@ def case_window_chrome_modes():
     return out
 
 
+def case_window_cgid_layer_name():
+    kw_win = {k: 0 for k in range(26)}
+    for k in (1, 21, 22, 23, 24):
+        kw_win[k] = 1
+    h = WindowHarness()
+    h.add_node("W0", None, 1024, 768, is_group=True)
+    h.add_node("foo", "W0", 10, 10)
+    h.add_node("bar", "W0", 20, 20)
+    r1 = h.run_handler(
+        WINDOW,
+        0x57,
+        [(0, h.pkt_int(0)), (21, h.pkt_str("foo"))],
+        kw_types=kw_win,
+    )
+    assert r1 == 0 and not h.errors, (hex(r1), h.errors)
+    r2 = h.run_handler(
+        WINDOW,
+        0x57,
+        [
+            (0, h.pkt_int(0)),
+            (1, h.pkt_str("cap")),
+            (2, h.pkt_int(200)),
+            (3, h.pkt_int(1)),
+            (4, h.pkt_int(10)),
+            (5, h.pkt_int(20)),
+            (6, h.pkt_int(5)),
+            (7, h.pkt_int(300)),
+            (8, h.pkt_int(200)),
+            (18, h.pkt_int(2)),
+            (21, h.pkt_str("bar")),
+        ],
+        kw_types=kw_win,
+    )
+    assert r2 == 0 and not h.errors, (hex(r2), h.errors)
+    _, caption, _ = h.win_info(0, 6, 1230, vtype=3)
+    _, a, _ = h.win_info(0, 3, 1231)
+    _, e, _ = h.win_info(0, 4, 1231)
+    _, x, _ = h.win_info(0, 7, 1231)
+    _, y, _ = h.win_info(0, 8, 1231)
+    _, sx, _ = h.win_info(0, 10, 1231)
+    _, sy, _ = h.win_info(0, 11, 1231)
+    cl = h.u.mem_read(h.wins[0] + 0x1A, 1)[0]
+    assert caption == b"cap" and (a, e) == (200, 1) and (x, y) == (10, 20)
+    assert (sx, sy, cl) == (300, 200, 2), (sx, sy, cl)
+    return {
+        "cgid_only": {"ret": r1, "errors": []},
+        "combined": {
+            "ret": r2,
+            "errors": [],
+            "caption": caption.decode("ascii"),
+            "A": a,
+            "E": e,
+            "X": x,
+            "Y": y,
+            "SX": sx,
+            "SY": sy,
+            "CLOSEMODE": cl,
+        },
+        "layer_set_ids": ["foo", "bar"],
+    }
+
+
 def main():
     out = {
         "window_caption_ae_flash": case_window_caption_and_ae(),
+        "window_cgid_layer_name": case_window_cgid_layer_name(),
         "window_sizing_and_constraints": case_window_sizing_and_constraints(),
         "secondary_window_and_missing_queries": case_secondary_window_and_missing_queries(),
         "window_chrome_modes": case_window_chrome_modes(),
@@ -658,7 +721,7 @@ def main():
         write_diff(
             "p0_window_vectors", out, {"window": WINDOW, "windowinfo": WINDOWINFO}
         )
-    print(f"p0 window & windowinfo vectors: 4/4 suites passed -> {dst}")
+    print(f"p0 window & windowinfo vectors: 5/5 suites passed -> {dst}")
 
 
 if __name__ == "__main__":

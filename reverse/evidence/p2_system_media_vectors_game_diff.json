@@ -14,8 +14,11 @@
  "fileinfo": {
   "identical": true
  },
- "identical_cases": 5,
- "compared_cases": 5,
+ "taskend_and_task_files": {
+  "identical": true
+ },
+ "identical_cases": 6,
+ "compared_cases": 6,
  "differing_leaves": 0,
  "leaves": [],
  "twins": {
@@ -28,6 +31,7 @@
   "sound_volume": "0x41c8d0",
   "movie_volume": "0x444f70",
   "sound_pan": "0x41ca40",
+  "taskend": "0x44afe4",
   "fileinfo": "0x43ac20",
   "path_resolver": "0x4585f4",
   "vfs_lookup": "0x43b704"

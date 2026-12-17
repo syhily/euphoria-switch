@@ -82,5 +82,22 @@
       "ret": 0,
       "val": 0
     }
+  },
+  "taskend_and_task_files": {
+    "taskend_id": {
+      "ret": 0,
+      "errors": [],
+      "count": 1,
+      "head_kept": true,
+      "tail_kept": true
+    },
+    "taskinfo_file_let": {
+      "ret": 0,
+      "file": "test.yst"
+    },
+    "taskinfo_file_id_let": {
+      "ret": 0,
+      "file": "test.yst"
+    }
   }
 }

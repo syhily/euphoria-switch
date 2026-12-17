@@ -17,6 +17,7 @@ if GAME:
         handler_for(a)
         for a in (0x43DBA0, 0x43EA14, 0x443374, 0x44449C, 0x449F8C, 0x451414)
     )
+    TASKEND = handler_for(0x449C90)
     FILEINFO = handler_for(0x43AB60)
     SOUND = handler_for(0x446474)
     SND_VOL, MOV_VOL, SND_PAN = (
@@ -92,6 +93,7 @@ else:
         0x449F8C,
         0x451414,
     )
+    TASKEND = 0x449C90
     FILEINFO = 0x43AB60
     SOUND = 0x446474
     SND_VOL, MOV_VOL, SND_PAN, PATH_RESOLVER, VFS_LOOKUP = (
@@ -128,6 +130,16 @@ else:
             0x7E04C8,
         )
     }
+if GAME:
+    _tinfo_op = game_map.operand_pairs(0x449F8C, TASK, 0x1800)
+    TASK_G = {
+        a: next(iter(_tinfo_op[a]))
+        for a in (0x7E04AC, 0x7E04BC, 0x7E04C8, 0x7E05D0)
+    }
+    TASK_HASH = game_map.game_function(0x482864)
+else:
+    TASK_G = {a: a for a in (0x7E04AC, 0x7E04BC, 0x7E04C8, 0x7E05D0)}
+    TASK_HASH = 0x482864
 SUFFIX = "_game" if GAME else ""
 
 
@@ -359,6 +371,84 @@ def case_fileinfo():
     return res
 
 
+def case_taskend_and_task_files():
+    p = P2Probe()
+    p.e.p32(G_[0x7E04C8], 0)
+    manager = p.alloc(0x100, fill=0)
+    node = p.alloc(0x100, fill=0)
+    node_b = p.alloc(0x100, fill=0)
+    ctx = p.CTX
+    p.e.p32(TASK_G[0x7E04AC], manager)
+    p.e.p32(manager, node)
+    p.e.p32(manager + 4, node_b)
+    p.e.p32(manager + 0x20, 2)
+    p.e.p32(node + 0x34, ctx)
+    p.e.p32(node + 0x10, manager)
+    p.e.p32(node + 0x0C, node_b)
+    p.e.p32(node_b + 0x10, manager)
+    p.e.p32(node_b + 0x08, node)
+
+    def name_hash(text):
+        buf = p.alloc(0x20, fill=0)
+        p.u.mem_write(buf, text + b"\x00")
+        p.e.cdecl(TASK_HASH, [0, buf, len(text)])
+        return buf, p.u.reg_read(UC_X86_REG_EAX) & 0x7FFFFFFF
+    name_a, hv_a = name_hash(b"A")
+    name_b, hv_b = name_hash(b"B")
+    p.e.p32(node + 0x14, name_a)
+    p.e.p32(node + 0x18, 1)
+    p.e.p32(node + 0x1C, hv_a)
+    p.e.p32(node_b + 0x14, name_b)
+    p.e.p32(node_b + 0x18, 1)
+    p.e.p32(node_b + 0x1C, hv_b)
+    p.e.p32(G_[0x7E04C8], node)
+    norm = p.alloc(0x100, fill=0)
+    p.e.p32(TASK_G[0x7E04BC], norm)
+    r_end = p.run_handler(TASKEND, 78, [(0, p.pkt_str("B"))], kw_types={0: 1})
+    end_state = {
+        "ret": r_end,
+        "errors": [list(e) for e in p.errors],
+        "count": p.r32(manager + 0x20),
+        "head_kept": p.r32(manager) == node,
+        "tail_kept": p.r32(manager + 4) == node,
+    }
+    assert r_end == 0 and not p.errors and end_state["count"] == 1 and end_state["head_kept"] and end_state["tail_kept"]
+
+    table = p.alloc(0x100, fill=0)
+    p.e.p32(TASK_G[0x7E05D0], table)
+    path = p.alloc(0x40, fill=0)
+    p.u.mem_write(path, b"test.yst\x00")
+    p.e.p32(table + 2 * 4, path)
+    p.u.mem_write(ctx + 0x8028, struct.pack("<H", 2))
+    p.e.p32(ctx + 0x8010, 0x1234)
+    line_tbl = p.alloc(0x200, fill=0)
+    p.e.p32(line_tbl + 0x1234 * 4, 321)
+    p.e.p32(ctx + 0x8024, line_tbl)
+    p.decl_var(1120, 3, dims=(), init=[b""])
+    p.decl_var(1121, 3, dims=(), init=[b""])
+    r_file = p.run_handler(
+        TASK,
+        79,
+        [(1, p.pkt_var(1120)), (6, p.pkt_int(1))],
+        kw_types={},
+    )
+    file_only = p.read_var(1120)["values"][0].decode("ascii")
+    r_file_id = p.run_handler(
+        TASK,
+        79,
+        [(0, p.pkt_str("A")), (1, p.pkt_var(1121)), (6, p.pkt_int(1))],
+        kw_types={0: 1},
+    )
+    file_by_id = p.read_var(1121)["values"][0].decode("ascii")
+    assert r_file == 0 and r_file_id == 0 and not p.errors
+    assert file_only == "test.yst" and file_by_id == "test.yst", (file_only, file_by_id)
+    return {
+        "taskend_id": end_state,
+        "taskinfo_file_let": {"ret": r_file, "file": file_only},
+        "taskinfo_file_id_let": {"ret": r_file_id, "file": file_by_id},
+    }
+
+
 def main():
     out = {
         "sound_and_movie_volume_pan": case_sound_and_movie_volume_pan(),
@@ -366,6 +456,7 @@ def main():
         "fps_input_mouse": case_fps_input_mouse(),
         "movieinfo_ymvinfo_taskinfo": case_movieinfo_ymvinfo_taskinfo(),
         "fileinfo": case_fileinfo(),
+        "taskend_and_task_files": case_taskend_and_task_files(),
     }
     dst = EVIDENCE_ROOT / f"p2_system_media_vectors{SUFFIX}.json"
     with dst.open("w") as f:
@@ -385,12 +476,13 @@ def main():
                 "sound_volume": SND_VOL,
                 "movie_volume": MOV_VOL,
                 "sound_pan": SND_PAN,
+                "taskend": TASKEND,
                 "fileinfo": FILEINFO,
                 "path_resolver": PATH_RESOLVER,
                 "vfs_lookup": VFS_LOOKUP,
             },
         )
-    print(f"p2 system/media vectors: 4/4 suites passed -> {dst}")
+    print(f"p2 system/media vectors: 5/5 suites passed -> {dst}")
 
 
 if __name__ == "__main__":

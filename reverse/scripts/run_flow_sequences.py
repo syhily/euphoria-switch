@@ -466,6 +466,55 @@ out["task_z_insertion"] = {
     "note": "traversal is tail-to-head; this vector asserts list insertion order only",
 }
 
+cur_node = f.DATA + 0x2B000
+cur_ctx = f.DATA + 0x2C000
+f.u.mem_write(cur_node, b"\0" * 0x100)
+f.u.mem_write(cur_ctx, b"\0" * 0x9000)
+f.e.p32(cur_node + 0x34, cur_ctx)
+f.e.p32(TASK_CUR, cur_node)
+tint_cases = {}
+for label, extra in (
+    ("tint_z", [(4, f.i64(10), 1, None)]),
+    (
+        "tint4_z",
+        [
+            (4, f.i64(10), 1, None),
+            (5, f.i64(20), 1, None),
+            (6, f.i64(30), 1, None),
+            (7, f.i64(40), 1, None),
+        ],
+    ),
+):
+    f.task = 0
+    tag = b"T1" if label == "tint_z" else b"T4"
+    args = [
+        (0, b"\x4d\x02\x00" + tag, 3, None),
+        (34, b"\x4d\x01\x00L", 3, None),
+        (3, f.i64(50), 1, None),
+    ] + extra
+    r = f.execute(TASK, 77, args, string_label=True, type_overrides={34: 1})
+    expected = [10, 20, 30, 40] if label == "tint4_z" else [10, 0, 0, 0]
+    found_node = 0
+    found_ctx = 0
+    n = f.r32(root)
+    while n:
+        ctx = f.r32(n + 0x34)
+        vals = [f.q64(ctx + 0x79A8 + i * 8) for i in range(4)]
+        if vals == expected:
+            found_node = n
+            found_ctx = ctx
+        n = f.r32(n + 0x0C)
+    assert r == 0 and found_ctx, (label, r, expected)
+    tints = [f.q64(found_ctx + 0x79A8 + i * 8) for i in range(4)]
+    tint_cases[label] = {
+        "return": r,
+        "tints": tints,
+        "z": f.q64(found_node + 0x28),
+        "pc": hex(f.r32(found_ctx + 0x8010)),
+        "script": f.rd16(found_ctx + 0x8028),
+    }
+out["task_tint_create"] = tint_cases
+
 with (EVIDENCE_ROOT / f"flow_sequence_vectors{SUFFIX}.json").open("w") as fh:
     json.dump(out, fh, indent=2)
 print(json.dumps(out, indent=2))

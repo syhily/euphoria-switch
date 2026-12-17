@@ -20,6 +20,28 @@
       "dwTimeout": 250
     }
   },
+  "window_cgid_layer_name": {
+    "cgid_only": {
+      "ret": 0,
+      "errors": []
+    },
+    "combined": {
+      "ret": 0,
+      "errors": [],
+      "caption": "cap",
+      "A": 200,
+      "E": 1,
+      "X": 10,
+      "Y": 20,
+      "SX": 300,
+      "SY": 200,
+      "CLOSEMODE": 2
+    },
+    "layer_set_ids": [
+      "foo",
+      "bar"
+    ]
+  },
   "window_sizing_and_constraints": {
     "after_sx_1280": [
       1280,

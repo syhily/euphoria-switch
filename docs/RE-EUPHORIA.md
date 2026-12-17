@@ -416,6 +416,7 @@ limit `+0x990+d*8`, body pc `+0x590+d*4`, loop end `+0x690+d*4`.
 | `IFEND` at depth 0 | guarded on both builds: the handler reports engine error `0x18bb4` (IFEND without IF) and returns −1 (`flow_sequence_vectors.json` `ifend_unmatched`) |
 | `GOSUB` → `RETURN` | GOSUB sets pc 0x4000, gosub depth 1, return pc 0x101, preserving IF/LOOP depths 3/4; RETURN restores pc 0x101, depth 0 and writes receiver 0x456 |
 | `GOSUB` → cross-script `GO` → `RETURN` | GO switches to script 3 and raises IF/LOOP depths to 7/9 while keeping gosub depth 1; RETURN restores script 2, pc 0x101, gosub depth 0 and the same receiver |
+| `TASK #+ID+TINT+Z` / `TASK #+ID+TINT+TINT2+TINT3+TINT4+Z` | creates the task node with signed Z ordering and writes TINT/TINT2/TINT3/TINT4 at `ctx+0x79a8..`; identical on SDK and game (`task_tint_create`) |
 
 Task-list insertion: `0x457c44` sorts nodes by their signed 64-bit
 **Z** key at `node+0x28/+0x2c`, not by a separate priority field. The startup node created at
@@ -2815,10 +2816,12 @@ count, unmapped events, name mismatches and every uncovered pair with its corpus
 `--harness-coverage` it also merges the handler keyword coverage that `uc_coverage.py` records at
 every `Engine.cdecl` handler entry (the keyword ids come from the engine context's argument records,
 the handler names from `commands/TABLE-B-NAMED.txt` and the SDK/game pairing): the replay executes
-212/374 corpus pairs and the 162 remaining ones classify as 82 exact suite-executed (both builds),
-69 with every keyword atom suite-executed and 11 documented with reasons in
-`reverse/evidence/corpus_unreachable.json` (desktop screen-mode/Flash/VFS-relation/window-CGID
-branches and TASK task-node branches no harness holds). The suites
+212/374 corpus pairs and the 162 remaining ones classify as 88 exact suite-executed (both builds),
+70 with every keyword atom suite-executed and 4 documented with reasons in
+`reverse/evidence/corpus_unreachable.json` (desktop screen-mode/Flash/VFS-relation branches and
+the `TASK ID+SCRIPTPOS` node/manifest branch no harness holds). The remaining TASK/TASKEND/
+TASKINFO and WINDOW CGID pairs are executed by `run_flow_sequences.py`, `run_p2_system_media.py`
+and `run_p0_window.py` with live task nodes, a script table and a real layer tree. The suites
 below execute the real handlers with the real variable store and evaluator table
 (`reverse/scripts/uc_cmd.py`), so each statement is `[U]` on the SDK build.
 
@@ -2946,8 +2949,11 @@ pair, 244 → 243 in blue, §15.1b's `0x4028c4`)
   frame's line.
 - `FILEINFO[EXIST]` normalises `/` to `\` and returns `1`/`0` from the file lookup at `0x43ba95`
   (`0x43b704` on the game build — see below).
+- `TASKEND[ID]` unlinks the named task node from the task manager and decrements its count;
+  `TASKINFO[FILE]` writes the script-file table path for the current task (or the `ID`-selected
+  task) into a STR variable (`taskend_and_task_files`).
 
-Game build (`p2_system_media_vectors_game.json`, `run_p2_system_media.py --game`: 4/4 suites leaf-identical
+Game build (`p2_system_media_vectors_game.json`, `run_p2_system_media.py --game`: 6/6 suites leaf-identical
 to the SDK run; MOUSE `p2_mouse_vectors_game.json`, `run_p2_mouse_vectors.py --game`: 5/5 identical):
 the volume/pan helpers (`0x41c418→0x41c8d0`, `0x41c588→0x41ca40`, `0x4440d4→0x444f70`)
 and the SYSTEM / SYSTEMINFO / MOUSE / MOVIE / TASK / YMV handlers (`0x43dba0→0x43e87c`,
@@ -3066,6 +3072,9 @@ unmasked. Every harness therefore now creates its CPU through `common.new_uc()`,
   title before confirmation `DIALOG`s.
 - `A` (`win + 0x14`) and `E` (`win + 0x18`) are independent: `WINDOW[A=0]` does not alter `E`, and
   `WINDOWINFO[A]` returns `win + 0x14`.
+- `WINDOW[CGID=name]` binds the window to an existing layer by name without requiring `CAPTION`;
+  with `CAPTION`/`CLOSEMODE`/`NO`/`SX`/`SY`/`X`/`Y` it updates the window fields identically on
+  both builds (`window_cgid_layer_name`).
 - `SX` (`win + 0x0c`) and `SY` (`win + 0x10`) can be updated individually; new secondary windows
   require `CAPTION` (else error `0x18bc8`) and default omitted `SX`/`SY` to `128`. `WSX`/`WSY`
   query/resize the client rect (`GetClientRect` / aspect-preserving `MoveWindow`). `FLASH`/`FLASHTIME`
@@ -3075,7 +3084,7 @@ unmasked. Every harness therefore now creates its CPU through `common.new_uc()`,
 - Fixed in `yu-gfx` (`frame.rs`, `state.rs`, pinned by unit test `window_and_windowinfo_match_0474_unicorn_vectors`)
   and `yu-rt` (`vm/handlers/media_info.rs`).
 
-Game build (`p0_window_vectors_game.json`, `run_p0_window.py --game`: 3/3 suites leaf-identical to the
+Game build (`p0_window_vectors_game.json`, `run_p0_window.py --game`: 5/5 suites leaf-identical to the
 SDK run): the 2014 `WINDOW` handler (`0x44f814`, 0xf45 bytes against 0xef8) keeps every call site in
 order (decoder, caption `0x44fbac → 0x450f24`, create `0x44fc24 → 0x450f9c`, resize
 `0x44ffcd → 0x451345`, `0x453578 → 0x454e54`, `0x450040 → 0x4513b8`) and the window struct displacements

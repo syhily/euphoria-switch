@@ -274,7 +274,7 @@ mod tests {
             "../../../../reverse/evidence/p2_system_media_vectors_game_diff.flat.tsv"
         ));
         assert_eq!(get(&diff, "differing_leaves"), "0");
-        assert_eq!(get(&diff, "identical_cases"), "4");
+        assert_eq!(get(&diff, "identical_cases"), "6");
         let check = rows(include_str!(
             "../../../../reverse/evidence/sdk_game_address_check.flat.tsv"
         ));

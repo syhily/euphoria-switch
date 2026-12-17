@@ -1,6 +1,6 @@
 trace_files	[]
 coverage_files	["boot-title.jsonl","movie.jsonl","menu-config.jsonl","s139-sprites.jsonl","log-scale.jsonl","save-page.jsonl","full-run_v7.jsonl","dialogue.jsonl","log-page.jsonl","load-page.jsonl","title-config.jsonl","idle.jsonl","story-scan.jsonl","cgmode.jsonl","qsave-qload.jsonl","full-run.jsonl","save-storm.jsonl","hover-buttons.jsonl"]
-harness_files	["run_p2_remaining_commands.json","run_render_boundaries_game.json","run_p2_mouse_vectors.json","run_p0_dialog_underscore.json","run_screen_copy_timing_game.json","run_render_residuals_game.json","run_input_loop.json","run_flow_vectors_game.json","run_cgact_implicit_game.json","run_render_boundaries.json","run_cgact_vectors.json","run_p2_remaining_commands_game.json","run_ea_sequences_game.json","run_screen_copy_timing.json","run_render_residuals.json","run_font_slots_game.json","run_flow_vectors.json","run_p0_flow_let_ops.json","run_p1_word_font_math_win.json","run_p0_cginfo.json","run_empty_canvas_flag.json","run_cpu_blend_grid_game.json","run_cgact_implicit.json","run_ea_vectors.json","run_ea_sequences.json","run_flow_sequences.json","run_rectpaint_flag.json","run_ea_vectors_game.json","run_p2_system_media_game.json","run_p2_system_media.json","run_p3_dispatcher.json","run_p0_cginfo_game.json","run_p0_arg_ranges.json","run_p0_transition_mask.json","run_merge_copy_vectors.json","run_cgact_pixels.json","run_p0_window.json","run_cgact_matrix.json","run_font_slots.json","run_bno_vectors.json","run_p0_transition_mask_game.json","run_p0_redeclare.json","run_p1_var_and_save.json","run_unsized_set.json","run_render_compositor_game.json","run_render_compositor.json","run_p1_var_and_save_game.json","run_load_vectors.json","run_cpu_blend_grid.json","run_default_paths.json","run_let_vectors.json","run_p3_cg.json","run_p0_transition2.json","run_render_frame_timing_game.json","run_unsized_set_game.json","run_p0_window_game.json","run_p2_mouse_vectors_game.json","run_render_frame_timing.json"]
+harness_files	["run_bno_vectors.json","run_cgact_implicit.json","run_cgact_implicit_game.json","run_cgact_matrix.json","run_cgact_pixels.json","run_cgact_vectors.json","run_cpu_blend_grid.json","run_cpu_blend_grid_game.json","run_default_paths.json","run_ea_sequences.json","run_ea_sequences_game.json","run_ea_vectors.json","run_ea_vectors_game.json","run_empty_canvas_flag.json","run_flow_sequences.json","run_flow_sequences_game.json","run_flow_vectors.json","run_flow_vectors_game.json","run_font_slots.json","run_font_slots_game.json","run_input_loop.json","run_let_vectors.json","run_load_vectors.json","run_merge_copy_vectors.json","run_p0_arg_ranges.json","run_p0_cginfo.json","run_p0_cginfo_game.json","run_p0_dialog_underscore.json","run_p0_flow_let_ops.json","run_p0_redeclare.json","run_p0_transition2.json","run_p0_transition_mask.json","run_p0_transition_mask_game.json","run_p0_window.json","run_p0_window_game.json","run_p1_var_and_save.json","run_p1_var_and_save_game.json","run_p1_word_font_math_win.json","run_p2_mouse_vectors.json","run_p2_mouse_vectors_game.json","run_p2_remaining_commands.json","run_p2_remaining_commands_game.json","run_p2_system_media.json","run_p2_system_media_game.json","run_p3_cg.json","run_p3_dispatcher.json","run_rectpaint_flag.json","run_render_boundaries.json","run_render_boundaries_game.json","run_render_compositor.json","run_render_compositor_game.json","run_render_frame_timing.json","run_render_frame_timing_game.json","run_render_residuals.json","run_render_residuals_game.json","run_screen_copy_timing.json","run_screen_copy_timing_game.json","run_unsized_set.json","run_unsized_set_game.json"]
 commands.LOOPEND	3582
 commands.LET	51912
 commands.LOOP	3546
@@ -538,9 +538,9 @@ uncovered.160.corpus_count	1
 uncovered.161.command	"YMVINFO"
 uncovered.161.kw_set	"LET+SY"
 uncovered.161.corpus_count	1
-uncovered_classes.suite-atoms	69
-uncovered_classes.suite	82
-uncovered_classes.documented	11
+uncovered_classes.suite-atoms	70
+uncovered_classes.suite	88
+uncovered_classes.documented	4
 uncovered_classified.0.command	"GOSUB"
 uncovered_classified.0.kw_set	"#+PFLT2+PINT3+PINT5+PINT6+PINT7+PINT8+PINT9+PSTR+PSTR4"
 uncovered_classified.0.corpus_count	1200
@@ -756,8 +756,7 @@ uncovered_classified.46.suites	["run_p2_system_media:game","run_p2_system_media:
 uncovered_classified.47.command	"WINDOW"
 uncovered_classified.47.kw_set	"CAPTION+CGID+CLOSEMODE+NO+SX+SY+X+Y"
 uncovered_classified.47.corpus_count	3
-uncovered_classified.47.class	"documented"
-uncovered_classified.47.reason	"not executed: WINDOW CGID takes a layer id and runs the layer-id classifier on the window record; the window harness has no layer tree and the replay oracle has no window manager"
+uncovered_classified.47.class	"suite-atoms"
 uncovered_classified.48.command	"WINDOW"
 uncovered_classified.48.kw_set	"MINIMIZE+NO"
 uncovered_classified.48.corpus_count	3
@@ -860,7 +859,7 @@ uncovered_classified.69.command	"SYSTEM"
 uncovered_classified.69.kw_set	"SX+SY"
 uncovered_classified.69.corpus_count	2
 uncovered_classified.69.class	"documented"
-uncovered_classified.69.reason	"not executed: desktop screen-mode switch (the handler calls the OS display/window API); the Switch host has a fixed viewport and no scenario reaches the branch"
+uncovered_classified.69.reason	"not executed: SYSTEM SX/SY calls the desktop display/window mode APIs rather than a game-state write; the Switch host has a fixed viewport and no scenario reaches this branch"
 uncovered_classified.70.command	"SYSTEMINFO"
 uncovered_classified.70.kw_set	"LET+NO+TEXTNUM"
 uncovered_classified.70.corpus_count	2
@@ -878,7 +877,7 @@ uncovered_classified.73.command	"TASK"
 uncovered_classified.73.kw_set	"ID+SCRIPTPOS"
 uncovered_classified.73.corpus_count	2
 uncovered_classified.73.class	"documented"
-uncovered_classified.73.reason	"not executed: needs a live task node with a script descriptor and the script-file table [0x7e05d0]; the synthetic task harness has none"
+uncovered_classified.73.reason	"not executed: TASK[ID SCRIPTPOS] needs a decodable SCRIPTPOS payload naming a script in the yst_list manifest and a live target task; TASK and TASKINFO now run with a real manager task list and script table (run_flow_sequences.py, run_p2_system_media.py), but the scriptpos encoder/decoder table is not installed in the handler harness"
 uncovered_classified.74.command	"WINDOW"
 uncovered_classified.74.kw_set	"FLASH+FLASHTIME+NO"
 uncovered_classified.74.corpus_count	2
@@ -1021,12 +1020,12 @@ uncovered_classified.104.command	"FILEINFO"
 uncovered_classified.104.kw_set	"FILE+LET+RELATION"
 uncovered_classified.104.corpus_count	1
 uncovered_classified.104.class	"documented"
-uncovered_classified.104.reason	"not executed: the handler's RELATION branch calls the virtual-file-system object's relation method, which no harness models (EXIST/SIZE are covered; the branch is static-only)"
+uncovered_classified.104.reason	"not executed: the handler RELATION branch calls the virtual-file-system object relation method (vtable +0x40), which no harness models; EXIST and SIZE branches are covered in run_p2_system_media.py"
 uncovered_classified.105.command	"FLASH"
 uncovered_classified.105.kw_set	"FILE+PLAY"
 uncovered_classified.105.corpus_count	1
 uncovered_classified.105.class	"documented"
-uncovered_classified.105.reason	"not executed: Flash playback (desktop ActiveX/Flash player); no Flash runtime exists on the Switch target and no scenario reaches the branch"
+uncovered_classified.105.reason	"not executed: FLASH FILE+PLAY enters the desktop ActiveX/Flash player COM path; no Flash runtime exists on the Switch target and no scenario reaches the branch"
 uncovered_classified.106.command	"FLASHEND"
 uncovered_classified.106.kw_set	"(none)"
 uncovered_classified.106.corpus_count	1
@@ -1143,13 +1142,13 @@ uncovered_classified.131.class	"suite-atoms"
 uncovered_classified.132.command	"TASK"
 uncovered_classified.132.kw_set	"#+ID+TINT+TINT2+TINT3+TINT4+Z"
 uncovered_classified.132.corpus_count	1
-uncovered_classified.132.class	"documented"
-uncovered_classified.132.reason	"not executed: TASK with a label plus TINT..TINT4 timers dereferences a null task-list node in the synthetic task harness before the label lookup; no suite runs it"
+uncovered_classified.132.class	"suite"
+uncovered_classified.132.suites	["run_flow_sequences:game","run_flow_sequences:sdk"]
 uncovered_classified.133.command	"TASK"
 uncovered_classified.133.kw_set	"#+ID+TINT+Z"
 uncovered_classified.133.corpus_count	1
-uncovered_classified.133.class	"documented"
-uncovered_classified.133.reason	"not executed: TASK with a label plus TINT dereferences a null task-list node in the synthetic task harness before the label lookup; no suite runs it"
+uncovered_classified.133.class	"suite"
+uncovered_classified.133.suites	["run_flow_sequences:game","run_flow_sequences:sdk"]
 uncovered_classified.134.command	"TASKEND"
 uncovered_classified.134.kw_set	"(none)"
 uncovered_classified.134.corpus_count	1
@@ -1157,18 +1156,18 @@ uncovered_classified.134.class	"suite-atoms"
 uncovered_classified.135.command	"TASKEND"
 uncovered_classified.135.kw_set	"ID"
 uncovered_classified.135.corpus_count	1
-uncovered_classified.135.class	"documented"
-uncovered_classified.135.reason	"not executed: needs a live task node in the task list to unlink; the synthetic task list is empty"
+uncovered_classified.135.class	"suite"
+uncovered_classified.135.suites	["run_p2_system_media:game","run_p2_system_media:sdk"]
 uncovered_classified.136.command	"TASKINFO"
 uncovered_classified.136.kw_set	"FILE+ID+LET"
 uncovered_classified.136.corpus_count	1
-uncovered_classified.136.class	"documented"
-uncovered_classified.136.reason	"not executed: needs a live task node with a script descriptor and the script-file table [0x7e05d0]; the synthetic task harness has none"
+uncovered_classified.136.class	"suite"
+uncovered_classified.136.suites	["run_p2_system_media:game","run_p2_system_media:sdk"]
 uncovered_classified.137.command	"TASKINFO"
 uncovered_classified.137.kw_set	"FILE+LET"
 uncovered_classified.137.corpus_count	1
-uncovered_classified.137.class	"documented"
-uncovered_classified.137.reason	"not executed: needs a live task node with a script descriptor and the script-file table [0x7e05d0]; the synthetic task harness has none"
+uncovered_classified.137.class	"suite"
+uncovered_classified.137.suites	["run_p2_system_media:game","run_p2_system_media:sdk"]
 uncovered_classified.138.command	"TASKINFO"
 uncovered_classified.138.kw_set	"FILE0+LET"
 uncovered_classified.138.corpus_count	1
@@ -1246,8 +1245,8 @@ uncovered_classified.153.class	"suite-atoms"
 uncovered_classified.154.command	"WINDOW"
 uncovered_classified.154.kw_set	"CGID+NO"
 uncovered_classified.154.corpus_count	1
-uncovered_classified.154.class	"documented"
-uncovered_classified.154.reason	"not executed: WINDOW CGID takes a layer id and runs the layer-id classifier on the window record; the window harness has no layer tree and the replay oracle has no window manager"
+uncovered_classified.154.class	"suite"
+uncovered_classified.154.suites	["run_p0_window:game","run_p0_window:sdk"]
 uncovered_classified.155.command	"WINDOW"
 uncovered_classified.155.kw_set	"MINMODE+NO"
 uncovered_classified.155.corpus_count	1

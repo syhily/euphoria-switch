@@ -32,8 +32,11 @@
  "task_z_insertion": {
   "identical": true
  },
- "identical_cases": 11,
- "compared_cases": 11,
+ "task_tint_create": {
+  "identical": true
+ },
+ "identical_cases": 12,
+ "compared_cases": 12,
  "differing_leaves": 0,
  "leaves": [],
  "twins": {

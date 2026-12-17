@@ -182,3 +182,13 @@ task_z_insertion.head_to_tail.4.script	2
 task_z_insertion.count	5
 task_z_insertion.scheduler_pass_order	[200,50,1,1,-5]
 task_z_insertion.note	"traversal is tail-to-head; this vector asserts list insertion order only"
+task_tint_create.tint_z.return	0
+task_tint_create.tint_z.tints	[10,0,0,0]
+task_tint_create.tint_z.z	50
+task_tint_create.tint_z.pc	"0x4000"
+task_tint_create.tint_z.script	2
+task_tint_create.tint4_z.return	0
+task_tint_create.tint4_z.tints	[10,20,30,40]
+task_tint_create.tint4_z.z	50
+task_tint_create.tint4_z.pc	"0x4000"
+task_tint_create.tint4_z.script	2

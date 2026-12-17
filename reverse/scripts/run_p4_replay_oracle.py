@@ -88,6 +88,20 @@ def value(v):
     return v["v"]
 
 
+def oracle_args(args):
+    """Rebuild engine argument records from trace `ArgValue`s: the port stores a
+    compound subtract (op 2) as an already-negated value, so negate it back to the
+    raw right-hand side the engine's record operator byte expects."""
+    converted = []
+    for a in args:
+        v = value(a["value"])
+        compound = a.get("compound", 0)
+        if compound == 2 and isinstance(v, (int, float)):
+            v = -v
+        converted.append((a["slot"], v, compound))
+    return converted
+
+
 def json_value(value):
     if isinstance(value, bytes):
         return value.decode("latin-1")
@@ -371,10 +385,7 @@ def main():
                     ):
                         ret, errs, oracle_value = o.run_query(
                             "FONTINFO",
-                            [
-                                (a["slot"], value(a["value"]), a.get("compound", 0))
-                                for a in e["args"]
-                            ],
+                            oracle_args(e["args"]),
                         )
                         out["query_compared"]["FONTINFO"] += 1
                         if ret is None or errs:
@@ -420,10 +431,7 @@ def main():
                     want_str = port_result is not None and port_result.get("t") == "str"
                     ret, errs, oracle_value = o.run_query(
                         "WINDOWINFO",
-                        [
-                            (a["slot"], value(a["value"]), a.get("compound", 0))
-                            for a in e["args"]
-                        ],
+                        oracle_args(e["args"]),
                         want_str=want_str,
                     )
                     out["query_compared"]["WINDOWINFO"] += 1
@@ -482,10 +490,7 @@ def main():
                         o.set_cursor(e["pointer"][0], e["pointer"][1])
                     ret, errs = o.run(
                         "CGINFO",
-                        [
-                            (a["slot"], value(a["value"]), a.get("compound", 0))
-                            for a in e["args"]
-                        ],
+                        oracle_args(e["args"]),
                     )
                     port = e.get("result")
                     oracle = o.query_values[0] if o.query_values else None
@@ -660,10 +665,7 @@ def main():
                 continue
             ret, errs = o.run(
                 e["name"],
-                [
-                    (a["slot"], value(a["value"]), a.get("compound", 0))
-                    for a in e["args"]
-                ],
+                oracle_args(e["args"]),
             )
             if o.last_text:
                 tf = int(e.get("frame", frame or 0))

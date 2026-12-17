@@ -13121,7 +13121,7 @@ mod alpha_zero_leaf_tests {
             "../../../../reverse/evidence/p0_window_vectors_game_diff.flat.tsv"
         ));
         assert_eq!(get(&diff, "differing_leaves"), "0");
-        assert_eq!(get(&diff, "identical_cases"), "4");
+        assert_eq!(get(&diff, "identical_cases"), "5");
         assert_eq!(
             get(&sdk, "window_chrome_modes.minimize.show_calls.0.cmd"),
             "6"
