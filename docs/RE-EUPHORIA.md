@@ -1544,7 +1544,7 @@ non-reachability cannot be claimed without a full official trace.
   the port's `TextDraw::composite_offsets` follows it). The engine rejects a cell that does not fit
   the layer as a whole (`0x405d88`: `x + size − 1 > w − 1` → no write, `right_edge_rejects_whole_cell`)
   and the port matches: `ImageGlyph::paint` and `GlyphImage::draw_onto` reject the whole cell when
-  either end passes the destination edge (§15).
+  its right or bottom edge passes the destination edge (§15).
 
 - `TEXT` (kw 57): per-character loop at `0x428990` calling `0x405544` → `0x43d4c8` (GDI `TextOutA`
   into a per-font 1-bpp `size×size` DIB section, ink bounding box measured) → `0x405d88`/`0x4078f0`
