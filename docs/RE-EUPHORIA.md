@@ -452,7 +452,7 @@ were driven through the real handler by `run_p3_cg.py` (`reverse/evidence/p3_cg_
   `creation.no_file_no_rid_*`) (`0x4215c6`–`0x421601`; strict-config flag `0x665a41` turns this into an
   error). The "A creates a 1×1 blank layer" rule is **not** present in 0.474 — it is a later-engine
   behaviour. The 0.474 idiom for an empty layer is **`CG[ID=x E=1 Z=1 FILE='']`** (empty file name →
-  1×1 transparent-grey pixel `(128,128,128,0)`, `0x42306c`, now dynamically confirmed in
+  1×1 transparent-grey pixel `(128,128,128,0)`, `0x42306c`, dynamically confirmed in
   `p3_cg_vectors.json` `creation.empty_file` with no loader call), used by Euphoria's gaiji chain
   (`es_font.yst` L493).
   **A `FILE=''` canvas is drawn as an opaque surface**: the engine's own `FILE=''` path leaves the
@@ -702,7 +702,7 @@ engine's 1x1 default, so the port's injected 0x0 size for a missing asset must n
 (`cgmode`/`boot-title` `query_result` lines: the per-command replay found the port answering 0). A
 query on a missing layer stores 0 into the LET variable (every field) and returns 0.
 
-The port now matches all three points. `CG[FILE=asset]` calls `note_cg_asset_size`
+The port matches all three points. `CG[FILE=asset]` calls `note_cg_asset_size`
 (`engine/crates/yu-rt/src/vm/handlers/media_info.rs`) at command time: it resolves the asset header
 size through `resolve_asset_size` and records it with `host.note_asset_size`, using the engine's
 1×1 default for a missing asset, so `CGINFO[SX]/[SY]` answers 1 immediately after a failed `FILE`
@@ -718,10 +718,9 @@ sampler returns `None` for an unresolved asset — answering `0x808080`. Unit te
 `FONTINFO` values classified `font-environment`.
 
 `CGINFO[ONMOUSE*]` on a hidden layer whose own pixel is transparent answers that pixel (`0`), not
-the content below it: the engine handler reads only the queried layer's image buffer. The port's
-earlier beneath-layer fallback was removed and `cginfo_onmouse_of_a_hidden_transparent_layer_answers_its_own_pixel`
-covers it; the fresh `cgmode` game replay exposed the difference (370 `ONMOUSE` answers on a hidden
-`snapshot` thumbnail layer that returned a lower layer's pixel).
+the content below it: the engine handler reads only the queried layer's image buffer, and the port
+matches (`cginfo_onmouse_of_a_hidden_transparent_layer_answers_its_own_pixel`). The `cgmode` game
+replay records 370 `ONMOUSE` answers on a hidden `snapshot` thumbnail layer confirming it.
 
 ### 7.3a Actual CGACT combinations [S, C]
 
@@ -872,9 +871,8 @@ The same 97 cases executed on `game/euphoriaHD.exe` produce identical rows
 `0x18bb0`. The Rust consumer
 (`capture::tests::cgact_pixels_match_0474_unicorn_vectors`, `gpu_…` ignored) replays each command
 through `CG`/`CGACT` and reads the buffer back through a `COPY2` snapshot: soft 97/97, wgpu 97/97.
-Writing this consumer found and fixed three divergences: partial `RECTPAINT` regions were dropped as
-unimplemented (24 corpus sites), the `RESIZE` fill was transparent black in `yu-render` instead of
-`0x80808000` (§7.7b), and the fractional `FX/FY` start of `SIZE2` was rounded away (§7.8a).
+The consumer covers partial `RECTPAINT` regions (24 corpus sites), the `RESIZE` fill `0x80808000`
+(§7.7b), and the fractional `FX/FY` start of `SIZE2` (§7.8a).
 
 ### 7.3e Screen COPY2 timing [U]
 
@@ -915,8 +913,7 @@ RASTER..RASTER3, 0x16 RECTPAINT family, 0x19 REVERSE, 0x1B SAIDO, 0x23 VERTICAL,
   4×2 → 52 and 2×4 → 44 — the non-square cases `alloc_4x2` / `alloc_2x4` / `copy2_region_4x2` tell
   `w` from `h`), runs the kernel, frees the old
   buffer, and publishes the new one (`old_buffer_freed=true`, `buffer_replaced=true`,
-  `published_new_buffer=true`). The earlier static formula `w*h*4 + 8 + h*(w*4)` is superseded by
-  the measured allocation sizes. `WHIRLPOOL` additionally allocates two 16-byte scratch buffers
+  `published_new_buffer=true`). `WHIRLPOOL` additionally allocates two 16-byte scratch buffers
   (`allocation_sizes=[84,16,16,32]` for a 4×4 layer).
 - **In-place ops**: in the self path, MONO (`0x11`) and `RECTPAINT`/`RECTPAINT2`/`RECTPAINT3`
   (dispatcher op `0x16` with `mode=1/2/3`) mutate the target buffer with no allocation
@@ -979,7 +976,7 @@ instead computes `den=256`; for blue, `50 + trunc(150*255/256) = 199`, with the 
 99 and 51 for green/red. The 199/99/51 vector therefore tests the dual-alpha kernel directly and must
 never be attached to the normal opaque-source MERGE2 path.
 
-`yu-gfx::surface::merge::tests::matches_22540_unicorn_vectors` now reads
+`yu-gfx::surface::merge::tests::matches_22540_unicorn_vectors` reads
 `reverse/evidence/merge_golden_full.tsv` directly: all 20 540 rows that the dispatch can reach are
 bit-exact; the 1 960 `0x402340` rows with `S == 256` are direct five-argument probes of the dual-alpha
 kernel that no command selects (the dispatch takes `0x402444` for `S == 256`) and are counted separately.
@@ -1074,16 +1071,14 @@ clear and alpha 128 sets it (even for a reversed region), and `RECTPAINT3` write
 at 24 sites): an absent edge is the buffer bound — `X` defaults to 0, `X2` to `w−1`, `Y` to 0, `Y2` to
 `h−1` — and then both edges are clamped into `0..size−1` before the inclusive loop. A region entirely
 before the buffer (`X=-5, X2=-3`) still paints the first column, one entirely beyond it
-(`X=5, X2=9` on width 4) paints the last, a reversed region paints nothing. The port had rejected
-partial regions as unimplemented; `rect_paint_precheck` accepts them and `paint_axis`
+(`X=5, X2=9` on width 4) paints the last, a reversed region paints nothing and still applies the flag
+rule. The port's `rect_paint_precheck` accepts partial and reversed regions and `paint_axis`
 (`yu-gfx/src/surface.rs`) applies the engine clamping (the shared `clip_axis` keeps its semantics for
-copy/resize regions). Two further port deviations were closed against `render_boundary_vectors.json`
-(`paint_flag_boundary_regions_match_0474_vectors`, `boundary_vectors_match_the_handlers`): a reversed
-region was still rejected by the precheck as unsupported (the engine runs the command, writes nothing
-and still applies the flag rule), and the "whole layer covered" test for the RECTPAINT2 alpha-255 flag
-only accepted an absent region, whereas an explicit `(0,0)-(w-1,h-1)` region also counts
-(`rectpaint53_0_0_3_3_set0000ff` → flag 0); `region_covers_whole` now decides for the command path
-and the image log. The same file pins RESIZE `(X, X2, Y, Y2)` deltas, SIZE2 degenerate sizes and the
+copy/resize regions); an explicit `(0,0)-(w-1,h-1)` region counts as the whole layer for the
+RECTPAINT2 alpha-255 flag (`rectpaint53_0_0_3_3_set0000ff` → flag 0) through `region_covers_whole`
+for the command path and the image log. `render_boundary_vectors.json`
+(`paint_flag_boundary_regions_match_0474_vectors`, `boundary_vectors_match_the_handlers`) covers
+these rules. The same file pins RESIZE `(X, X2, Y, Y2)` deltas, SIZE2 degenerate sizes and the
 2×3 rotation canvas through `apply_resize` / `bilinear` / `apply_new`, and the COPY2 region window
 (same layer, overhang clipped to the source, 1×1). One documented deviation remains: a reversed COPY2
 region (`X2 < X`) does not fault in the engine but stores the wrapped size `w = h = 0xfffffffe`
@@ -1546,9 +1541,10 @@ non-reachability cannot be claimed without a full official trace.
   SET=1 selects nine passes (eight directional outline passes plus fill); the blit order is
   x = +1, 0, −1 with y = −1, 0, +1 inside it, so the fill cell is the fifth pass and the four passes
   after it are (0,+1), (−1,−1), (−1,0), (−1,+1) (`bno_command_vectors.json` `outline.coordinates`;
-  the port's `TextDraw::composite_offsets` follows it). **Port gap:** the engine rejects a cell that
-  does not fit the layer as a whole (`0x405d88`: `x + size − 1 > w − 1` → no write); the port clips
-  glyphs per pixel (§15).
+  the port's `TextDraw::composite_offsets` follows it). The engine rejects a cell that does not fit
+  the layer as a whole (`0x405d88`: `x + size − 1 > w − 1` → no write, `right_edge_rejects_whole_cell`)
+  and the port matches: `ImageGlyph::paint` and `GlyphImage::draw_onto` reject the whole cell when
+  either end passes the destination edge (§15).
 
 - `TEXT` (kw 57): per-character loop at `0x428990` calling `0x405544` → `0x43d4c8` (GDI `TextOutA`
   into a per-font 1-bpp `size×size` DIB section, ink bounding box measured) → `0x405d88`/`0x4078f0`
@@ -1819,8 +1815,8 @@ assets fall back to the engine 1×1 default
 `(128,128,128,0)` via `ResidentAssets`; `EUPHORIA_PRELOAD_FILE` preloads NUL-separated trace asset keys
 at boot; image jobs run synchronously with index 0; the kernel harness's 10-million-instruction cap per
 call is lifted for the oracle (`Engine.max_instructions = 0`: a group `CGACT` composes every visible
-child of the set before its operation, and the cap used to stop the handler inside that compose so that
-the operation itself never ran); and end-of-frame snapshots are written after
+child of the set before its operation, and the cap would stop the handler inside that compose before
+the operation itself runs); and end-of-frame snapshots are written after
 render/bake; malloc/realloc/free use a harness bump allocator with exact-size free-list reuse and
 released per-command `ARG_STR` buffers rather than the Windows heap (heap placements above
 `0x80000000` are a known harness hazard and are kept out of the mapped working range). Frame
@@ -1995,7 +1991,7 @@ the §1 and §2 tables.
 | CPU blend modes 0–9 | Exact per-kernel integer semantics (scalar/MMX row paths, alpha-channel handling, Screen pair carry) | Soft: `yu-gfx::surface::kernels::RowKernel` (`soft/render.rs`); GPU: fixed-function `blend_state` + `SRC_MODE` stage reduction (`quad.wgsl`, `pipelines.rs`) — **deviates structurally** for Lighten/Darken at `0<A<256` (`max/min(dst, src·eff)` vs `lerp`), Subtract and the alpha channel, ±1–2 LSB elsewhere | **Soft closed on both runtimes** (`cpu_blend_grid.tsv`, `cpu_blend_rows.tsv`, `cpu_blend_capture.tsv`: 24 316 pixels + the same three `*_game.tsv` on `euphoriaHD.exe`, `cpu_blend_grid_game_diff.json` pinning the 1 098 differing cells to the two changed kernels); GPU contract reopened as a known gap |
 | `MODE=1` Add (`flag7e=1`) vs GPU `SrcAlpha / One / Add` | `dst + ((min(dst+src,255)-dst)*a >> 8)` vs `min(dst + src*a, 255)`: `227` vs `255` at `dst=200,src=200,a=128` | GPU `SrcAlpha / One / Add` | **Explicit port contract** (avoids per-draw dst ping-pong on Switch GPU; reopen only if real Euphoria scenes show visible highlight error). Soft is exact. |
 | `CG[FILE]` transparency flag → `Layer::alpha_aware` | PNG ct 4/6 / 32-bit BMP set `img+0x7e`; RECTPAINT variants (`rectpaint_flag_vectors.json`), the SIZE family's source-to-target flag copy (`cgact_command_vectors.json`), and resize follow the real handler; COPY/COPY2 copy the flag (`0x42ab47`); `FILE=''` canvases keep the flag clear (`empty_canvas_flag_vectors.json`) | `TextureStore::has_alpha_channel` consulted in `soft::render::draw_layer` and `GfxState::layer_pixel_alpha` for `TextureRef::Asset`; `alpha_aware` for effects/copies; `FILE=''` canvases stay clear | **Closed** (`soft_screen_blend_pixels`, `soft_glyph_copy_pixels`, `empty_canvas_composites_opaque_like_job_0x65`); GfxState-side composites (`surface/composite.rs`) run the game kernels through `RowKernel` with the same flag since G054o |
-| Masked compositor jobs `0x66`/`0x68` (`CG[T/TID/TA]`) | Progress (`img+0x7A`) 0 schedules no job; softness (`img+0x7C`) 0 is a uniform fade, 256 a hard threshold on mask blue; softness 1..255 uses the LUT (`0x767060`, `(raw·A)>>8`, clamped above only). Job `0x66` reads **every** mask channel byte only for an opaque layer (alpha 256) with `TA != 256`; a layer alpha below 256 (or `TA == 256`, or per-pixel alpha) selects the scalar LUT path inside the same job, which reads byte 0 (blue) for all channels (`p0_transition_mask_vectors.json` `t128_ta64_a256` per channel vs `t128_ta64_a128` blue-only; `kernel_edges.t128_ta65_a128_op.job` is still `"0x66"`). The opaque `TA != 256` per-channel path also writes the fourth (alpha) byte using mask byte 3 (`p0_transition_mask_vectors.json` `kernel_edges.t128_ta65_a256_op_alpha`: destination alpha 200, source alpha 128, mask alpha 255 → output alpha 128), while the scalar, threshold and per-pixel-alpha jobs leave alpha untouched (`render_compositor_vectors` `r2_mask_kernel_notes` `opaque_dst_alpha_200` is the TA=256 scalar path) | `soft::render::draw_image`, the GfxState group composite and the matrix model: `mask_transition_normal` implements the exact Normal kernels (per-channel `dst + ((src*w)>>8) - ((dst*w)>>8)` for opaque `TA != 256`; LUT scalar/alpha formulas for alpha < 256, `TA == 256` and per-pixel alpha; blue byte otherwise), with `mask_transition_alpha` + `blend_channel_shader` kept only as the non-Normal fallback; `T >= 256` ignores the mask and uses the ordinary layer blend; dst alpha written only by the opaque per-channel path (`transition_mask_lut_and_pixels_match_0474`, `transition_mask_channel_reads_match_the_masked_jobs` — the latter through `draw_image` on a mask whose channels differ, so the blue-only jobs read the surfaces' blue byte) | **Closed on CPU** (`t128_reverse` R=191 now 96; `soft_masked_transition_pixels` matches the engine evidence without the residual patch); remaining residual is the MMX pair first-pixel `mm1` carry (±1, unknown job-entry state). GPU `transition_mask_normal.wgsl` keeps the separate fixed-function coverage approximation (§15) |
+| Masked compositor jobs `0x66`/`0x68` (`CG[T/TID/TA]`) | Progress (`img+0x7A`) 0 schedules no job; softness (`img+0x7C`) 0 is a uniform fade, 256 a hard threshold on mask blue; softness 1..255 uses the LUT (`0x767060`, `(raw·A)>>8`, clamped above only). Job `0x66` reads **every** mask channel byte only for an opaque layer (alpha 256) with `TA != 256`; a layer alpha below 256 (or `TA == 256`, or per-pixel alpha) selects the scalar LUT path inside the same job, which reads byte 0 (blue) for all channels (`p0_transition_mask_vectors.json` `t128_ta64_a256` per channel vs `t128_ta64_a128` blue-only; `kernel_edges.t128_ta65_a128_op.job` is still `"0x66"`). The opaque `TA != 256` per-channel path also writes the fourth (alpha) byte using mask byte 3 (`p0_transition_mask_vectors.json` `kernel_edges.t128_ta65_a256_op_alpha`: destination alpha 200, source alpha 128, mask alpha 255 → output alpha 128), while the scalar, threshold and per-pixel-alpha jobs leave alpha untouched (`render_compositor_vectors` `r2_mask_kernel_notes` `opaque_dst_alpha_200` is the TA=256 scalar path) | `soft::render::draw_image`, the GfxState group composite and the matrix model: `mask_transition_normal` implements the exact Normal kernels (per-channel `dst + ((src*w)>>8) - ((dst*w)>>8)` for opaque `TA != 256`; LUT scalar/alpha formulas for alpha < 256, `TA == 256` and per-pixel alpha; blue byte otherwise), with `mask_transition_alpha` + `blend_channel_shader` kept only as the non-Normal fallback; `T >= 256` ignores the mask and uses the ordinary layer blend; dst alpha written only by the opaque per-channel path (`transition_mask_lut_and_pixels_match_0474`, `transition_mask_channel_reads_match_the_masked_jobs` — the latter through `draw_image` on a mask whose channels differ, so the blue-only jobs read the surfaces' blue byte) | **Closed on CPU** (`t128_reverse` R=191 → 96; `soft_masked_transition_pixels` matches the engine evidence); remaining residual is the MMX pair first-pixel `mm1` carry (±1, unknown job-entry state). GPU `transition_mask_normal.wgsl` keeps the separate fixed-function coverage approximation (§15) |
 | `MODE=2` Subtract | CPU `0x414cc4` uses `max(src - dst, 0)`; D3D9 `0x40d040` uses `dst*(1-src)` | The CPU paths (`soft` main path since G054j, GfxState composites since G054o) run the CPU kernel through `RowKernel`; `wgpu` matches `0x40d040` (`ZERO / INVSRCCOLOR / REVSUBTRACT`) | **Explicit port contract for the GPU path** (0 sites in Euphoria) |
 | Empty visible group (`ops.is_empty()`) | Clears/draws black `SX×SY` rect into parent | `yu-gfx` omits offscreen pass for empty groups | **Explicit optimization contract** (reopen if any script relies on empty-group black fill) |
 | MMX pair vs odd-tail rounding (`0x4020d4`/`0x4020f8`, `0x401124`) | 1-LSB difference between 2-pixel SIMD pairs and trailing odd pixel; the game build's `0x4020f8` additionally reads the previous kernel call's `mm3` at its first pixel | Scalar head/tail pixels and the within-job `mm3` thread are modelled per physical channel (`RowKernel`, RGBA surfaces); a job's first row starts from zero (`cpu_blend_mm3_game.json`: every recorded cell enters `0x4020f8` with a zero register) and the 16-scenario frame-pixel matrix shows no pixel attributable to it | **Closed** (`cpu_blend_rows_game.tsv`, `cpu_blend_mm3_game.json`, Phase Ⅳ pixel matrix) |
@@ -2093,7 +2089,7 @@ layer alpha 128/256, destination alpha 200), identical on both builds. Rust test
 `mask_transition_tid_ta_matches_0474_compositor_vectors` (all 18 `r2_mask_transition_tid_ta`
 rows through soft `draw_image`), and `composite_masked_transition_matches_compositor_evidence`
 (all 18 rows through `GfxState::freeze_composite`) consume the harness outputs;
-`soft_masked_transition_pixels` matches `t128_reverse` 96 without the former residual patch. The port's CPU masked paths
+`soft_masked_transition_pixels` matches `t128_reverse` 96. The port's CPU masked paths
 (soft `draw_image`, GfxState composite, matrix reference) call `yu_gfx::mask_transition_normal`
 with these exact Normal integer kernels and fall back to the coverage blend only for other blend
 modes; at `T >= 256` (progress complete) the engine takes the ordinary job (`0x65`/`0x67`, mask
@@ -2273,7 +2269,7 @@ arguments. The key tables are inlined below and in §10–§11.
 
 The configuration screen was the worst case in early port profiles (≈10 000 placeholder layers at close,
 COPY2 logs from zero-size sources, 23 k commands per idle frame). The corpus and the engine binary
-explain all three symptoms; the no-node correction is now implemented.
+explain all three symptoms; the port implements the no-node semantics.
 
 **(a) The screen is glue plus the button macro library.** `es_config.yst` (yst00033, 1 633 commands)
 contains 12 `CG` commands in total; everything else is `GOSUB es.BT.ONOFF.SET` ×142,
@@ -2332,7 +2328,7 @@ the string building around them (`es._inttostr` + concatenation for every layer 
 
 **Consequences for the port**
 
-1. The port now adopts the 0.474 semantics for Euphoria: `CG[ID=missing, no FILE/RID]` does not create a node.
+1. The port adopts the 0.474 semantics for Euphoria: `CG[ID=missing, no FILE/RID]` does not create a node.
    This removes the 9 696-node spike without a lightweight-layer representation. (Keep the A-rule only
    behind the version switch for later engines.)
 2. Mirror the official skip points exactly: hidden (`E=0`) layers leave the frame before pass planning;
@@ -2467,13 +2463,13 @@ YSCD order: 0 ID, 1 ID2, 2 ID3, 3 ID4, 4 Z2, 5 SET, 6 SET2, 7 SETSTR, 8 X, 9 Y, 
 Windows differential trace and official per-frame command counts are intentionally out of scope.
 Everything below was verified statically on **both** 0.474 builds (SDK 2012 and game 2014).
 
-**Evidence audit & corrections made in this pass:**
+**Evidence audit:**
 
 | Claim | Status | Note |
 |---|---|---|
 | Six rendering questions (§10), MERGE formulas & 22 540 vectors (§7.5), control-flow stacks (§6), SAVE thumbnail (§9) | **Closed [U]** | Cross-checked in both builds; key kernels/handlers executed under Unicorn on both builds. |
-| RESIZE fill value | **Closed [U]; port fixed** | `0x4370d6` is `pushl 0x596738`, a load of `DAT_00596738 == 0x00808080`, not an immediate colour. The real resize/fill/copy functions produce the 2×2→4×3 BGRA vector in §7.7b; both `yu-render` backends fill with that value (§7.3d consumer). |
-| `RECTPAINT` partial regions | **Closed [U]** | 24 corpus sites use `SET+Y+Y2+RECTPAINT2`; the port rejected any partial region as unimplemented. Engine rule and vectors in §7.7. |
+| RESIZE fill value | **Closed [U]** | `0x4370d6` is `pushl 0x596738`, a load of `DAT_00596738 == 0x00808080`, not an immediate colour. The real resize/fill/copy functions produce the 2×2→4×3 BGRA vector in §7.7b; both `yu-render` backends fill with that value (§7.3d consumer). |
+| `RECTPAINT` partial regions | **Closed [U]** | 24 corpus sites use `SET+Y+Y2+RECTPAINT2`. Engine rule and vectors in §7.7. |
 | Complete CGACT handler | **Closed [U]** | The 41-vector matrix in §7.3b covers real argument decoding, one-time ID lookup, COPY2 resizing, MERGE edge regions, RESIZE borders, SIZE/SIZE4 gating, RECTPAINT variants, TRANSITION, tone ops, priority and TEXT/BNO. Clamp ends at w−1/h−1; only the listed 12 keywords bypass it. SIZE and MEIDO terminate the command (§7.3). |
 | `LET` system-variable writes | **Closed [U, C]** | The strict root-lvalue walk finds 75 writes across 17 slots: 24 dedicated stores plus 51 generic input-counter writes. Array-subscript references are excluded; the conditional generic store rule is in §15.4a. |
 | MERGE2 opaque vector | **Closed [U]** | Normal S=256 dispatch selects `0x402444` and produces `(200,100,50,255)`. `(199,99,51,255)` is a direct `0x402340` probe with `den=256` and signed division; it is not an output of `0x402444` (§7.5). |
@@ -2523,7 +2519,7 @@ flag/E` by +8** (`X/Y` at `+0x68/+0x70` — the CG dispatcher's struct copy `0x4
 game evaluator dispatch is `call *0x7e45e4(,type,4)` while the startup fills slot 19 (`0x7e4630`)
 with `0x41dd40` (the string evaluator).
 
-All graphics conclusions now have a verified game-build counterpart:
+All graphics conclusions have a verified game-build counterpart:
 
 | Item | Game address | Verified behaviour |
 |---|---|---|
@@ -2575,7 +2571,7 @@ All graphics conclusions now have a verified game-build counterpart:
   byte unchanged, while 4096 bytes write the terminating NUL into the adjacent slot's first byte
   (`next_slot_first_byte=0`, `overflowed_slot=true`) rather than returning a clean error. The port's
   evaluator (`yu-rt::expr`) replays all 63 vectors and keeps an explicit safe-output policy for
-  oversized strings. `eval_tags_game.json` was corrected to the game startup table `0x45cfb0`.
+  oversized strings. `eval_tags_game.json` uses the game startup table `0x45cfb0`.
 
 ### 15.3a AOT numeric and nesting boundary vectors [S, U]
 
@@ -3048,8 +3044,8 @@ table (command 99, `0x452b38`) and is recorded as skipped.
 Evidence: `reverse/evidence/p0_fpcw_vectors.json`, `reverse/scripts/run_p0_fpcw.py`.
 
 Unicorn resets the x87 control word to `0x0000`: 24-bit precision control and every exception
-unmasked. Every harness therefore now creates its CPU through `common.new_uc()`, which installs
-`0x027F` before any engine code runs. The real word is fixed by the binaries (identical in SDK and
+unmasked. Every harness creates its CPU through `common.new_uc()`, which installs `0x027F` before
+any engine code runs. The real word is fixed by the binaries (identical in SDK and
 `euphoriaHD.exe`, addresses below are SDK / game):
 
 - `WinMainCRTStartup` calls `__xi_a[0]` (`0x45f390` / `0x461770`, the first entry of the `.CRT$XI`
