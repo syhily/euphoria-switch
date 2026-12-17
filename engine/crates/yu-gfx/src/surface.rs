@@ -695,6 +695,11 @@ impl ResidentAssets {
         self.missing.borrow().contains(key)
     }
 
+    /// The live decoded pixels for `key`, when any store still holds them.
+    pub fn shared(&self, key: &[u8]) -> Option<Rc<Texture>> {
+        self.pixels.borrow().get(key)?.upgrade()
+    }
+
     pub(crate) fn freeze(&self, key: &[u8]) -> Option<FrozenAsset> {
         let entries = self.pixels.borrow();
         let (key, weak) = entries.get_key_value(key)?;

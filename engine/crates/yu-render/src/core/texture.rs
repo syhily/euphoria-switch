@@ -787,6 +787,9 @@ impl TextureStore {
         if self.promote_prefetch(key) {
             return Ok(());
         }
+        if self.adopt_published(key) {
+            return Ok(());
+        }
         if retry && self.frame_load_attempts.contains(key) {
             return Ok(());
         }
@@ -794,6 +797,35 @@ impl TextureStore {
         let cached = self.load(key);
         self.insert_cached(std::rc::Rc::from(key), cached);
         Ok(())
+    }
+
+    /// Pixels another store published for this key (a command-time load through the
+    /// graphics sampler) enter the cache without a second decode.
+    fn adopt_published(&mut self, key: &[u8]) -> bool {
+        if self
+            .cache
+            .get(key)
+            .is_some_and(|entry| entry.cached.result.is_ok())
+        {
+            return false;
+        }
+        let Some(pixels) = self.resident_assets.shared(key) else {
+            return false;
+        };
+        self.insert_cached(
+            std::rc::Rc::from(key),
+            Cached {
+                resolved: None,
+                result: Ok(pixels),
+            },
+        );
+        true
+    }
+
+    /// Decodes `key` synchronously when needed and shares its pixels (a command-time
+    /// read through the graphics sampler).
+    pub fn load_shared(&mut self, key: &[u8]) -> Option<std::rc::Rc<Texture>> {
+        self.resolve_shared(key).ok()
     }
 
     fn touched_entry<'a>(
@@ -2848,6 +2880,33 @@ mod tests {
 
         store.insert_rgba(b"movie", 1, 1, vec![5, 6, 7, 255]);
         assert!(!assets.has_alpha_channel(b"movie"));
+    }
+
+    /// Pixels published into the shared resident set by another store (the graphics
+    /// sampler's command-time load) are adopted without a decode: this store's source is
+    /// empty and could not produce them.
+    #[test]
+    fn published_pixels_are_adopted_without_a_decode() {
+        let mut store = TextureStore::new(
+            Box::new(MemSource::new(Codec::Cp932)),
+            Codec::Cp932,
+            Vec::new(),
+        );
+        assert!(store.resolve_shared(b"late.png").is_err());
+        let pixels = std::rc::Rc::new(Texture {
+            width: 2,
+            height: 1,
+            rgba: vec![9, 8, 7, 255, 6, 5, 4, 255],
+        });
+        store
+            .resident_assets()
+            .publish(std::rc::Rc::from(b"late.png".as_slice()), &pixels);
+        let adopted = store.load_shared(b"late.png").expect("adopted");
+        assert!(std::rc::Rc::ptr_eq(&adopted, &pixels));
+        assert_eq!(store.decoded_count(), 0);
+        let again = store.load_shared(b"late.png").expect("cached");
+        assert!(std::rc::Rc::ptr_eq(&again, &pixels));
+        assert!(store.load_shared(b"absent.png").is_none());
     }
 
     #[test]

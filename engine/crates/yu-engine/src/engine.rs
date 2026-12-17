@@ -4154,21 +4154,29 @@ struct BootBundle {
 }
 
 struct StoreSampler {
-    store: TextureStore,
+    store: Rc<RefCell<TextureStore>>,
 }
 
 impl StoreSampler {
+    fn with_texture<T>(
+        &mut self,
+        texture: &TextureRef,
+        read: impl FnOnce(&yu_gfx::surface::Texture) -> T,
+    ) -> Option<T> {
+        let mut store = self.store.borrow_mut();
+        let texture = store.resolve_ref(texture).ok()?;
+        Some(read(texture))
+    }
+
     fn resolve_size(&mut self, texture: &TextureRef) -> Option<(u32, u32)> {
-        let texture = self.store.resolve_ref(texture).ok()?;
-        Some((texture.width, texture.height))
+        self.with_texture(texture, |texture| (texture.width, texture.height))
     }
 
     fn resolve_pixel(&mut self, texture: &TextureRef, x: i64, y: i64) -> Option<[u8; 4]> {
         if x < 0 || y < 0 {
             return None;
         }
-        let texture = self.store.resolve_ref(texture).ok()?;
-        texture.pixel(x as u32, y as u32)
+        self.with_texture(texture, |texture| texture.pixel(x as u32, y as u32))?
     }
 }
 
@@ -4398,8 +4406,26 @@ fn boot(project: &Project, opts: &EngineOptions) -> CliResult<BootBundle> {
     let mut gfx_host = GfxHost::new(state.clone());
 
     if let Ok(source) = project.open_source() {
+        let sampler = Rc::new(RefCell::new(TextureStore::new_with_tuning(
+            source,
+            CODEC,
+            probe_order.clone(),
+            opts.tuning,
+        )));
+        // A command that reads a layer's pixels loads the FILE image at the command, as the
+        // engine does; the renderer's store adopts the published pixels at composition.
+        {
+            let loader = Rc::clone(&sampler);
+            let decoded = sampler.borrow().resident_assets();
+            let shared = state.borrow().resident_assets();
+            state.borrow_mut().set_asset_loader(move |key| {
+                let pixels = loader.borrow_mut().load_shared(key)?;
+                shared.set_alpha_channel(Rc::from(key), decoded.has_alpha_channel(key));
+                Some(pixels)
+            });
+        }
         gfx_host.set_texture_sampler(Box::new(StoreSampler {
-            store: TextureStore::new_with_tuning(source, CODEC, probe_order.clone(), opts.tuning),
+            store: Rc::clone(&sampler),
         }));
     }
 

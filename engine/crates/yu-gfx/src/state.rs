@@ -294,10 +294,12 @@ type PixelPaint<'a> = dyn Fn(&mut [u8], u32, u32) + 'a;
 pub type TextPaint = Box<PixelPaint<'static>>;
 type TextRasterizer = Box<dyn FnMut(&TextDraw) -> Option<TextPaint>>;
 type GlyphLoader = Box<dyn Fn(&[u8]) -> Option<std::rc::Rc<crate::surface::Texture>>>;
+type AssetLoader = Box<dyn Fn(&[u8]) -> Option<std::rc::Rc<crate::surface::Texture>>>;
 
 pub struct GfxState {
     text_rasterizer: Option<TextRasterizer>,
     glyph_loader: Option<GlyphLoader>,
+    asset_loader: Option<AssetLoader>,
     params: ParamTable,
     config: GfxConfig,
 
@@ -579,6 +581,7 @@ impl GfxState {
         let mut s = Self {
             text_rasterizer: None,
             glyph_loader: None,
+            asset_loader: None,
             params,
             config,
             text_codec,
@@ -898,8 +901,36 @@ impl GfxState {
         self.glyph_loader = Some(Box::new(load));
     }
 
+    /// A synchronous loader for layer assets that are not resident when a command reads
+    /// their pixels. The engine loads a `FILE` image before the next command runs, so a
+    /// command-time read must not wait for the renderer; the loaded pixels are published
+    /// into the resident set, where the renderer's store adopts them without decoding again.
+    pub fn set_asset_loader(
+        &mut self,
+        load: impl Fn(&[u8]) -> Option<std::rc::Rc<crate::surface::Texture>> + 'static,
+    ) {
+        self.asset_loader = Some(Box::new(load));
+    }
+
+    fn resident_asset(&self, key: &[u8]) -> Option<crate::FrozenAsset> {
+        if let Some(asset) = self.resident_assets.freeze(key) {
+            return Some(asset);
+        }
+        if self.resident_assets.is_missing(key) {
+            return None;
+        }
+        let pixels = self.asset_loader.as_ref()?(key)?;
+        self.resident_assets
+            .publish(std::rc::Rc::from(key), &pixels);
+        self.resident_assets.freeze(key)
+    }
+
     pub fn set_resident_assets(&mut self, assets: crate::ResidentAssets) {
         self.resident_assets = assets;
+    }
+
+    pub fn resident_assets(&self) -> crate::ResidentAssets {
+        self.resident_assets.clone()
     }
 
     pub fn frozen_surface(&self, id: CopyId) -> Option<&crate::FrozenSurface> {
@@ -1028,7 +1059,7 @@ impl GfxState {
                 },
             )
             .map(crate::FrozenSurface::Fill),
-            TextureRef::Asset(key) => match self.resident_assets.freeze(key) {
+            TextureRef::Asset(key) => match self.resident_asset(key) {
                 Some(asset) => Some(crate::FrozenSurface::Asset(asset)),
                 None if self.resident_assets.is_missing(key) => crate::FrozenFill::new(
                     SizeU32 {
@@ -16314,6 +16345,52 @@ mod p3_static_dynamic_tests {
             },
         );
         state
+    }
+
+    /// A command that reads a layer whose FILE image is not resident yet loads it at the
+    /// command through the host loader and publishes it; a missing file is never loaded.
+    #[test]
+    fn command_time_reads_load_an_asset_that_is_not_resident_yet() {
+        let mut state = state();
+        let id = LayerId::new(b":/W0/late".to_vec());
+        state.create_image(
+            &id,
+            TextureRef::Asset(b"late.png".to_vec()),
+            Some(SizeU32 {
+                width: 2,
+                height: 1,
+            }),
+        );
+        assert!(state.layer_surface(&id).is_none());
+        let loads = std::rc::Rc::new(std::cell::Cell::new(0));
+        let counter = std::rc::Rc::clone(&loads);
+        state.set_asset_loader(move |key| {
+            assert_eq!(key, b"late.png");
+            counter.set(counter.get() + 1);
+            Some(std::rc::Rc::new(crate::surface::Texture {
+                width: 2,
+                height: 1,
+                rgba: vec![1, 2, 3, 255, 4, 5, 6, 255],
+            }))
+        });
+        let surface = state.layer_surface(&id).expect("loaded at the command");
+        let crate::FrozenSurface::Asset(asset) = surface else {
+            panic!("the loaded asset backs the surface");
+        };
+        assert_eq!(asset.pixels().rgba, [1, 2, 3, 255, 4, 5, 6, 255]);
+        assert!(state.layer_surface(&id).is_some());
+        assert_eq!(loads.get(), 1, "the second read finds it resident");
+        let gone = LayerId::new(b":/W0/gone".to_vec());
+        state.resident_assets.mark_missing(b"gone.png");
+        state.create_image(&gone, TextureRef::Asset(b"gone.png".to_vec()), None);
+        assert_eq!(
+            state.layer_surface(&gone).expect("default surface").size(),
+            SizeU32 {
+                width: 1,
+                height: 1
+            }
+        );
+        assert_eq!(loads.get(), 1, "a missing file is not loaded");
     }
 
     #[test]
