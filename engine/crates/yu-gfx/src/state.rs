@@ -7248,6 +7248,15 @@ impl GfxState {
                 return true;
             }
         }
+        // The same scale of the same immutable input (asset key or frozen version) yields
+        // the same pixels for every target; reuse a result still held by another layer.
+        let shared = identity.as_ref().and_then(|(key, source)| {
+            self.image_results
+                .values()
+                .find(|result| result.edit == *key && result.source == *source)
+                .map(|result| result.result)
+                .filter(|id| Some(*id) != previous && self.frozen_pixels.contains_key(id))
+        });
         if let Some(previous) = previous {
             let pinned = self.snapshot_reads.contains_key(&previous)
                 || Self::indirect_readers(&self.screen_snapshots, &self.copy_log, &self.image_log)
@@ -7282,22 +7291,27 @@ impl GfxState {
                 }
             },
             SurfaceEdit::Scale(_, size, linear, region) => {
-                let mut result = surface.scaled(size, linear, region, self.config.scale_profile);
+                let mut result = match shared {
+                    Some(id) => self.frozen_pixels[&id].surface.clone(),
+                    None => surface.scaled(size, linear, region, self.config.scale_profile),
+                };
                 if let Some(file) = cross_file {
                     self.glyph_chains.remove(target);
                     result.set_source_file(file);
                 }
                 result
             }
-            SurfaceEdit::ScaleHundredths(_, size, region) => {
-                surface.scaled_hundredths(size, region, self.config.scale_profile)
-            }
-            SurfaceEdit::Size4(_, size, region) => {
-                let Some(next) = surface.size4(size, region, self.config.scale_profile) else {
-                    return false;
-                };
-                next
-            }
+            SurfaceEdit::ScaleHundredths(_, size, region) => match shared {
+                Some(id) => self.frozen_pixels[&id].surface.clone(),
+                None => surface.scaled_hundredths(size, region, self.config.scale_profile),
+            },
+            SurfaceEdit::Size4(_, size, region) => match shared {
+                Some(id) => self.frozen_pixels[&id].surface.clone(),
+                None => match surface.size4(size, region, self.config.scale_profile) {
+                    Some(next) => next,
+                    None => return false,
+                },
+            },
             SurfaceEdit::Mask(mask) => surface.masked(mask),
             SurfaceEdit::Merge(upper, blend) => surface.merged(upper, blend),
             SurfaceEdit::Transform(transform) => surface.transform(transform),
@@ -11052,6 +11066,94 @@ mod snapshot_index_tests {
         assert_ne!(pixels(&state, second), first_pixels);
         size2(&mut state, &c);
         assert_eq!(version(&state), second);
+    }
+
+    /// The settings reopen scales one input into three targets with the same SIZE2/SIZE4;
+    /// the second and third target show the pixels of the first result instead of a
+    /// third resampling, and a different request still resamples.
+    #[test]
+    fn identical_scales_of_one_input_share_pixels_across_targets() {
+        let mut state = state();
+        let assets = crate::ResidentAssets::default();
+        let key: std::rc::Rc<[u8]> = std::rc::Rc::from(b"a.png".as_slice());
+        let pixels = std::rc::Rc::new(crate::surface::Texture {
+            width: 4,
+            height: 2,
+            rgba: (0..8u8).flat_map(|n| [n * 3, n, 255 - n, 255]).collect(),
+        });
+        assets.publish(key.clone(), &pixels);
+        let a = LayerId::new(b":/W0/A".to_vec());
+        let b = LayerId::new(b":/W0/B".to_vec());
+        let c = LayerId::new(b":/W0/C".to_vec());
+        let d = LayerId::new(b":/W0/D".to_vec());
+        state.create_image(
+            &a,
+            TextureRef::Asset(key.to_vec()),
+            Some(SizeU32 {
+                width: 4,
+                height: 2,
+            }),
+        );
+        state.set_resident_assets(assets);
+        let _ = pixels;
+        let size2 = |state: &mut GfxState, target: &LayerId, width: f64, height: f64| {
+            state.cgact_image(
+                "SIZE2",
+                ImageAction::SizeBilinear,
+                &a,
+                Some(target.clone()),
+                None,
+                None,
+                None,
+                Some(width),
+                Some(height),
+                None,
+                None,
+                None,
+                None,
+                false,
+            );
+            assert!(
+                state
+                    .diagnostics()
+                    .iter()
+                    .all(|diag| matches!(diag.severity, "Info" | "Verbose")),
+                "{:?}",
+                state.diagnostics()
+            );
+        };
+        let version = |state: &GfxState, layer: &LayerId| match &state.nodes[layer].layer.texture {
+            TextureRef::Snapshot(id) => *id,
+            other => panic!("{:?} shows {other:?}", layer.display()),
+        };
+        size2(&mut state, &b, 2.0, 1.0);
+        size2(&mut state, &c, 2.0, 1.0);
+        size2(&mut state, &d, 1.0, 1.0);
+        let (sb, sc, sd) = (
+            version(&state, &b),
+            version(&state, &c),
+            version(&state, &d),
+        );
+        assert_ne!(sb, sc);
+        let rgba =
+            |state: &GfxState, id: CopyId| state.frozen_surface(id).unwrap().to_texture().rgba;
+        let fresh = state
+            .layer_surface(&a)
+            .unwrap()
+            .scaled(
+                SizeU32 {
+                    width: 2,
+                    height: 1,
+                },
+                true,
+                None,
+                state.config.scale_profile,
+            )
+            .to_texture()
+            .rgba;
+        assert_eq!(rgba(&state, sb), fresh);
+        assert_eq!(rgba(&state, sc), fresh);
+        assert_ne!(rgba(&state, sd), fresh);
     }
 
     #[test]
