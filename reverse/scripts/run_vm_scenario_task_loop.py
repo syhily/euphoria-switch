@@ -45,6 +45,11 @@ def run(scenario, out, max_commands, max_frames, var_slots, store_digest, comman
     try:
         for frame in range(max_frames):
             snap = task_loop.step_frame(clock=frame * 16)
+            queries = snap.get("queries", [])
+            if len(queries) > 4096:
+                snap["query_count"] = len(queries)
+                snap["queries"] = queries[:4096]
+                snap["queries_truncated"] = True
             frames.append(snap)
             waits = [
                 (name, state["wait_frames"], state["wait_deadline"])

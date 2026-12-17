@@ -24,7 +24,7 @@ from unicorn.x86_const import (
 )
 from unicorn import UC_HOOK_CODE
 
-from common import EVIDENCE_ROOT, WORK_ROOT
+from common import EVIDENCE_ROOT, REVERSE_ROOT, WORK_ROOT
 from uc_cmd import GAME, CmdHarness
 from uc_oracle import HANDLERS, INFO_READ, Oracle, TIME_IAT
 import run_p3_decoder_table as dec
@@ -525,11 +525,26 @@ class TaskLoop(Oracle):
 
     def _vfs_exists(self, path, folder):
         if self._vfs_index is None:
-            root = WORK_ROOT / "gamefull"
             index = {}
-            for candidate in root.rglob("*"):
-                relative = candidate.relative_to(root).as_posix()
-                index[self._vfs_key(relative)] = candidate
+            roots = (
+                (WORK_ROOT / "gamefull", True),
+                (REVERSE_ROOT.parent / "switch" / "assets" / "resources", False),
+            )
+            for root, map_archive_root in roots:
+                for candidate in root.rglob("*"):
+                    relative = candidate.relative_to(root).as_posix()
+                    if map_archive_root:
+                        for nested, parent in (
+                            ("cg/cg/", "cg/"),
+                            ("cgsys/cgsys/", "cgsys/"),
+                            ("se/se/", "se/"),
+                            ("sn/bgm/", "sn/"),
+                            ("vo/voice/", "vo/"),
+                        ):
+                            if relative.startswith(nested):
+                                relative = parent + relative[len(nested) :]
+                                break
+                    index[self._vfs_key(relative)] = candidate
             self._vfs_index = index
         candidate = self._vfs_index.get(self._vfs_key(path))
         if candidate is None:

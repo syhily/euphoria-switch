@@ -75,9 +75,12 @@ def unicorn_state(summary):
             for name, state in sorted(frame.get("tasks", {}).items())
         ]
     system = frame.get("tasks", {}).get("SYSTEM", {})
+    last_command = summary.get("last_command")
+    if isinstance(last_command, dict):
+        last_command = [last_command["script"], last_command["pc"], last_command["name"]]
     return {
         "commands": summary["commands"],
-        "last_command": summary.get("last_command"),
+        "last_command": last_command,
         "store_slots": summary["final_store_slots"],
         "store_digest": summary["final_store_digest"],
         "tasks": tasks,
@@ -173,6 +176,15 @@ def main():
         "store_digest": port_frame["digest"],
         "tasks": port_frame["tasks"],
     }
+    last_command = None
+    with (args.work / "trace.jsonl").open(encoding="utf-8") as handle:
+        for line in handle:
+            row = json.loads(line)
+            if row.get("sub") == "vm" and row.get("kind") == "command":
+                last_command = [row["script"], row["pc"], row["name"]]
+    if last_command is None:
+        raise RuntimeError("port trace does not contain a VM command")
+    port["last_command"] = last_command
     sdk = json.loads((sdk_dir / "summary.json").read_text())
     sdk_state = unicorn_state(sdk)
     result = {
@@ -183,6 +195,7 @@ def main():
         and port["store_slots"] == sdk_state["store_slots"]
         and port["store_digest"] == sdk_state["store_digest"]
         and port["tasks"] == sdk_state["tasks"]
+        and port["last_command"] == sdk_state["last_command"]
         and not sdk_state["init_eval_errors"]
         and not sdk_state["script_load_errors"]
         and sdk_state["error"] is None
@@ -207,6 +220,7 @@ def main():
             and game_state["store_slots"] == sdk_state["store_slots"]
             and game_state["store_digest"] == sdk_state["store_digest"]
             and game_state["tasks"] == sdk_state["tasks"]
+            and game_state["last_command"] == sdk_state["last_command"]
             and game_state["scheduler_passes"] == sdk_state["scheduler_passes"]
             and game_state["stopped"] == sdk_state["stopped"]
             and game_state["error"] == sdk_state["error"]

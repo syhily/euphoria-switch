@@ -36,11 +36,14 @@ def main():
     parser.add_argument("--unicorn", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--flat", type=Path, required=True)
+    parser.add_argument("--commands", type=int)
     parser.add_argument("--var-slots", default="1462,1463,1464")
     args = parser.parse_args()
 
     port_rows = read_jsonl(args.port)
     port = [row for row in port_rows if row.get("sub") == "vm" and row.get("kind") == "command"]
+    if args.commands is not None:
+        port = port[: args.commands]
     unicorn = read_jsonl(args.unicorn)
     first_difference = None
     for index, (left, right) in enumerate(zip(port, unicorn), 1):

@@ -700,7 +700,7 @@ mod tests {
     }
 
     #[test]
-    fn builtin_abi_is_fixed_0474() {
+    fn builtin_abi_has_expected_slots() {
         let t = SysVarTable::builtin_abi();
         assert_eq!(ABI_VERSION, 474);
         assert_eq!(t.len(), 526);

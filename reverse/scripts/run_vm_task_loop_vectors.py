@@ -643,6 +643,7 @@ def run_fileinfo_filesystem_sequence():
     t = TaskLoop()
     t.declare(1001, 1, init=[-1])
     t.declare(1002, 1, init=[-1])
+    t.declare(1003, 1, init=[-1])
     script = t.compile(
         [
             cmd(
@@ -657,6 +658,12 @@ def run_fileinfo_filesystem_sequence():
                 ("EXIST", pkt_int(1), 0, 0),
                 ("LET", pkt_var(1002), 0, 0),
             ),
+            cmd(
+                "FILEINFO",
+                ("FILE", pkt_str("cgsys/config/text/tip_gauge_off.png"), 1, 0),
+                ("EXIST", pkt_int(1), 0, 0),
+                ("LET", pkt_var(1003), 0, 0),
+            ),
         ]
     )
     t.create_task("A", script)
@@ -664,7 +671,8 @@ def run_fileinfo_filesystem_sequence():
     snap = t.step_frame(record_commands=True)
     assert snap["tasks"]["A"]["vars"]["1001"] == 0
     assert snap["tasks"]["A"]["vars"]["1002"] == 1
-    assert [item["mode"] for item in t.vfs_lookups] == [9 if GAME else 0] * 2
+    assert snap["tasks"]["A"]["vars"]["1003"] == 1
+    assert [item["mode"] for item in t.vfs_lookups] == [9 if GAME else 0] * 3
     lookups = [
         {"path": item["path"], "exists": item["exists"]}
         for item in t.vfs_lookups
@@ -672,6 +680,7 @@ def run_fileinfo_filesystem_sequence():
     assert lookups == [
         {"path": "kidoku.sd", "exists": False},
         {"path": "ysbin/ysc.ybn", "exists": True},
+        {"path": "cgsys/config/text/tip_gauge_off.png", "exists": True},
     ]
     assert snap["errors"] == []
     return {"frames": [snap], "vfs_lookups": lookups}

@@ -1266,6 +1266,17 @@ mod tests {
             1
         );
         assert_eq!(
+            int(get(
+                &sdk,
+                "fileinfo_filesystem_sequence.frames.0.tasks.A.vars.1003"
+            )),
+            1
+        );
+        assert_eq!(
+            get(&sdk, "fileinfo_filesystem_sequence.vfs_lookups.2.exists"),
+            "true"
+        );
+        assert_eq!(
             get(&sdk, "fileinfo_filesystem_sequence.vfs_lookups.0.exists"),
             "false"
         );
@@ -1803,6 +1814,28 @@ mod tests {
         assert_eq!(
             get(&evidence, "prefix.variables"),
             "{\"1462\":128.0,\"1463\":768.0,\"1464\":5992322.0}"
+        );
+    }
+
+    #[test]
+    fn vm_scenario_boot_title_450000_matches_after_fileinfo_vfs_fix() {
+        use crate::test_evidence::{get, rows};
+
+        let evidence = rows(include_str!(
+            "../../../../reverse/evidence/vm_scenario_boot_title_450000.flat.tsv"
+        ));
+        let summary =
+            include_str!("../../../../reverse/evidence/vm_scenario_boot_title_450000.json");
+        assert!(summary.contains("\"commands\": 450000"));
+        assert!(summary.contains("\"command_identity_identical\": true"));
+        assert_eq!(get(&evidence, "prefix.commands"), "450000");
+        assert_eq!(get(&evidence, "prefix.port_commands"), "450000");
+        assert_eq!(get(&evidence, "prefix.command_identity_identical"), "true");
+        assert_eq!(get(&evidence, "prefix.first_difference"), "null");
+        assert_eq!(get(&evidence, "prefix.last_command"), "[0,2380,\"LET\"]");
+        assert_eq!(
+            get(&evidence, "prefix.variables"),
+            "{\"1799\":\"ES.FIRST.LOOP\"}"
         );
     }
 }
