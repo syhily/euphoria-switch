@@ -732,9 +732,13 @@ field (`node+0x28`), outside the image copy (`cgact_implicit_vectors.json`: a `Z
 the fresh target at `Z=1`). The engine sizes a missing ID2 at creation with the source's size for
 `RECTPAINT2` and the flips, operations that never read it, and `SWAP` carries the image dimensions
 with the image; the port does both (`cgact_implicit_layers_match_the_engine` asserts every created
-size). The one size it does not copy is `RESIZE` into a missing ID2, where the vector records
-1149x1535 for a 575x768 source with no border deltas — no rule is known for it and no corpus command
-resizes into ID2.
+size). The one size it does not copy is `RESIZE` into a missing ID2: `CGACT[ID=SRC RESIZE=1 SX=4
+SY=4 ID2=NEW]` (575x768 source) creates it with `Z=1`, `A=256`, `E=1` and calls the `0x437019`
+kernel with `(X,X2,Y,Y2)=(0,w−1,0,h−1)=(0,574,0,767)` — omitted deltas default to the whole
+source rectangle and `SX/SY` are ignored by RESIZE (the command without them is identical, and an
+existing 1x1 or 20x30 ID2 is overwritten to the same 1149x1535 with the same pixels as the
+same-layer control). Explicit deltas pass unchanged (`X=10,X2=-3,Y=0,Y2=5` → `(10,-3,0,5)`,
+582x773; `reverse/evidence/resize_id2_vectors.json`). No corpus command resizes into ID2.
 
 `CGINFO[SX]` / `[SY]` of a layer whose `FILE=` failed to load answer 1: the image keeps the
 engine's 1x1 default, so the port's injected 0x0 size for a missing asset must not reach the query
@@ -1881,6 +1885,7 @@ work directory under a retention policy.
   optional `T/TID/TA` mask; empty visible groups still clear/draw black; hidden `E=0` groups still
   refresh dirty child buffers before being skipped on parent). Port: `reinsert_z_tail` in
   `engine/crates/yu-gfx/src/state.rs` (unit test `cg_z_update_reinserts_at_tail_of_target_z_bucket`).
+- **Group canvas history across frames (`group_canvas_history_vectors.json`, `run_group_canvas_history.py`, identical on both builds):** when a group's dirty rect is valid `0x421911` clamps it to the canvas and zeroes that rectangle before redrawing visible children, so old child regions become zeros (black), never stale pixels; a child change propagates its bounds to the group (old+new union). A clean group is not recomposed and keeps its previous canvas (sibling-only dirt reuses it, no child jobs); a hidden `E=0` group skips parent compositing but still refreshes dirty children when dirtied via `0x426b68`, and its retained canvas is reused when shown again.
 - **Coordinates, `FILE+SX+SY`, CPU blends and masks (`render_compositor_vectors.json`):** Child `(x, y)`
   are parent-local integer coordinates clipped by `0x4227c0` with sub-rect dirty preservation;
   `CG[TSX/TSY]` are unread and `FX..FPY` belong solely to unused `DXDRAW` (`0x40d040`, 0 Euphoria

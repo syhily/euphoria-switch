@@ -1,0 +1,14 @@
+R1.identical	true
+R2.identical	true
+R3.identical	true
+R4.identical	true
+R5.identical	true
+R6.identical	true
+R7.identical	true
+R8.identical	true
+R9.identical	true
+identical_cases	9
+compared_cases	9
+differing_leaves	0
+leaves	[]
+twins.resize_kernel	"0x436b21"

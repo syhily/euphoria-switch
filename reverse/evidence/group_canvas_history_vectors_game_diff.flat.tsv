@@ -1,0 +1,17 @@
+model.identical	true
+scene.identical	true
+hide_child.identical	true
+move_child.identical	true
+shrink_child.identical	true
+hide_then_show.identical	true
+empty_from_start.identical	true
+sibling_dirty_only.identical	true
+group_hidden_children_shown.identical	true
+child_alpha.identical	true
+identical_cases	10
+compared_cases	10
+differing_leaves	0
+leaves	[]
+twins.touch	"0x426628"
+twins.clear	"0x412bbc"
+twins.cgact	"0x426a20"

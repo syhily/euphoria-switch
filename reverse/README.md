@@ -43,6 +43,7 @@ Unless marked **SDK only**, **both builds**, or **tool**, each `run_*.py` suite 
 | `run_default_paths.py` | Startup CPU levels, SIZE2 setup selection, SIZE4 kernel selection | `default_paths.json` |
 | `run_render_compositor.py` | Z order/reinsertion, visibility/occluder, nested groups, clipping, FILE+SX+SY, blend modes, masked jobs, odd surfaces, CGACT masks | `render_compositor_vectors.json` |
 | `run_render_dirty.py` | Dirty-rect propagation and touch worker | `render_dirty_vectors.json` |
+| `run_group_canvas_history.py` | Group canvas reset/reuse across frames: dirty rect, canvas/root pixels and job trace for hide/move/shrink/show/empty/sibling/alpha cases; both builds | `group_canvas_history_vectors.json`, `group_canvas_history_vectors_game.json`, `group_canvas_history_vectors_game_diff.json` |
 | `run_render_states.py` | DXDRAW presenter render/sampler/texture-stage states per MODE | `render_state_vectors.json`, `render_state_table.tsv` |
 | `run_render_boundaries.py` | RESIZE/ROTATION/SIZE2/RECTPAINT/COPY2 boundary cases | `render_boundary_vectors.json` |
 | `run_render_samplers.py` | D3D device sampler/present states | `render_sampler_vectors.json` |
