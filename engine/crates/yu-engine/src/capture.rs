@@ -4574,6 +4574,89 @@ mod tests {
         check_screen_group_image_ops(&gfx.frame(), &out.surface);
     }
 
+    /// `render_compositor_vectors.json` `r1_r2_nested_group_and_flag7e.empty_group_root_pixels`:
+    /// a visible sized group with no children still owns its canvas — the engine zeroes it and
+    /// covers its parent with it, so the pixel under an empty 1x1 group turns black over the grey
+    /// background while the rest of the root keeps the background.
+    #[test]
+    fn empty_visible_group_covers_its_parent_with_black() {
+        use crate::test_evidence::{get, ints, rows};
+        let evidence = rows(include_str!(
+            "../../../../reverse/evidence/render_compositor_vectors.flat.tsv"
+        ));
+        let expected: Vec<[u8; 4]> = ints(get(
+            &evidence,
+            "r1_r2_nested_group_and_flag7e.empty_group_root_pixels",
+        ))
+        .chunks(4)
+        .map(|px| std::array::from_fn(|c| px[c] as u8))
+        .collect();
+        let table = screen_copy_table();
+        let mut store = TextureStore::new(
+            Box::new(MemSource::new(Codec::Cp932)),
+            Codec::Cp932,
+            Vec::new(),
+        );
+        store.insert_rgba(b"gray", 2, 2, [100, 100, 100, 255].repeat(4));
+        let mut gfx = GfxState::new(table.clone(), GfxConfig::new(Viewport::new(2, 2)));
+        gfx.set_resident_assets(store.resident_assets());
+        gfx.set_asset_size(
+            b"gray",
+            SizeU32 {
+                width: 2,
+                height: 2,
+            },
+        );
+        gfx.consume_events(&[
+            call(
+                1,
+                "CG",
+                vec![
+                    arg(&table, "CG", "ID", Value::Str(b"BG".to_vec())),
+                    arg(&table, "CG", "FILE", Value::Str(b"gray".to_vec())),
+                    arg(&table, "CG", "Z", Value::Int(0)),
+                    arg(&table, "CG", "E", Value::Int(1)),
+                ],
+            ),
+            call(
+                1,
+                "CG",
+                vec![
+                    arg(&table, "CG", "ID", Value::Str(b"G/".to_vec())),
+                    arg(&table, "CG", "Z", Value::Int(1)),
+                    arg(&table, "CG", "SX", Value::Int(1)),
+                    arg(&table, "CG", "SY", Value::Int(1)),
+                    arg(&table, "CG", "X", Value::Int(0)),
+                    arg(&table, "CG", "Y", Value::Int(0)),
+                    arg(&table, "CG", "E", Value::Int(1)),
+                ],
+            ),
+            VmEvent::FrameEnd { frame: 1 },
+        ]);
+        let frame = gfx.frame();
+        let group = yu_gfx::path::normalize(b"G/", None, false).path;
+        assert!(
+            frame.passes.iter().any(|pass| {
+                matches!(&pass.target, yu_gfx::PassTarget::Offscreen(id) if *id == group)
+            }),
+            "the empty group keeps its offscreen canvas"
+        );
+        let out = SoftRenderer::new(store).render_frame(&frame);
+        let report = &out.report;
+        assert!(
+            report.skipped_ops_total == 0
+                && report.failed_targets.is_empty()
+                && report.missing_assets.is_empty(),
+            "{report:?}"
+        );
+        for (n, px) in expected.into_iter().enumerate() {
+            // The engine's root keeps the composed alpha (0 under the group); the presented
+            // surface is opaque, so the comparison is on the colour bytes.
+            let got = out.surface.pixel((n % 2) as u32, (n / 2) as u32).unwrap();
+            assert_eq!(&got[..3], &px[..3], "pixel {n}");
+        }
+    }
+
     #[test]
     #[ignore = "requires a GPU adapter"]
     fn gpu_screen_group_image_ops_preserve_visible_layers() {
@@ -4726,13 +4809,42 @@ mod tests {
 
     /// The GPU backends keep their explicit fixed-function contract (vertex-alpha modulated
     /// texture alpha for every image layer), recorded here as plain values.
+    /// The GPU path keeps the engine's colour bytes and writes the fixed-function alpha of
+    /// its blend state (RE-GOAL.md "D3D9/GPU paths", RE-EUPHORIA.md §8.3.5): a fragment of
+    /// weight `a` over the opaque background leaves alpha `255·(1 − a + a²)` under Normal
+    /// (`SRCALPHA/INVSRCALPHA` on both channels), `255` under Add and Screen, and
+    /// `255·(1 − a)` under Subtract (`ZERO/INVSRCCOLOR/REVSUBTRACT`). The per-pixel Normal
+    /// pipeline takes the kernel weight over 256 (`eff = sa + 1` at full layer alpha, otherwise
+    /// `((sa·A) >> 8) + 1`); the other modes use the 8-bit source alpha `round(sa·A/255)`
+    /// over 255.
+    fn gpu_contract_alpha(mode: i64, src_alpha: u8, layer_alpha: i64) -> u8 {
+        let layer8 = layer_alpha.clamp(0, 255) as f64;
+        let a = if mode == 0 {
+            let eff = if layer_alpha >= 256 {
+                i32::from(src_alpha) + 1
+            } else {
+                ((i32::from(src_alpha) * layer8 as i32) >> 8 & 0xff) + 1
+            };
+            f64::from(eff) / 256.0
+        } else {
+            f64::from((f64::from(src_alpha) * layer8 / 255.0).round() as u8) / 255.0
+        };
+        let value = match mode {
+            0 => 255.0 * (1.0 - a + a * a),
+            2 => 255.0 * (1.0 - a),
+            _ => 255.0,
+        };
+        value.round().clamp(0.0, 255.0) as u8
+    }
+
     fn check_blend_pixels_gpu_contract(
         mut render: impl FnMut(&CompositorFrame, &Surface) -> Arc<Surface>,
     ) {
+        let alphas = [0u8, 85, 128, 255];
         let pixels = Surface {
             width: 4,
             height: 1,
-            rgba: [0, 85, 128, 255].map(|a| [180, 90, 90, a]).concat(),
+            rgba: alphas.map(|a| [180, 90, 90, a]).concat(),
         };
         let bg = [60, 120, 180, 255];
         for (mode, expected) in [
@@ -4776,7 +4888,14 @@ mod tests {
             let frame = patch_frame(4, 1, b"patch", mode, 256, yu_gfx::FilterMode::Point);
             let screen = render(&frame, &pixels);
             for (x, rgba) in expected.into_iter().enumerate() {
-                assert_eq!(screen.pixel(x as u32, 0), Some(rgba), "MODE={mode}, x={x}");
+                let got = screen.pixel(x as u32, 0).expect("pixel");
+                assert_eq!(&got[..3], &rgba[..3], "MODE={mode}, x={x}");
+                let alpha = gpu_contract_alpha(mode, alphas[x], 256);
+                assert!(
+                    got[3].abs_diff(alpha) <= 1,
+                    "MODE={mode}, x={x}: alpha {} vs contract {alpha}",
+                    got[3]
+                );
             }
         }
         let opaque = Surface::new(1, 1, [180, 90, 90, 255]);
@@ -4787,10 +4906,13 @@ mod tests {
             (2, 85, [46, 106, 159, 255]),
         ] {
             let frame = patch_frame(1, 1, b"patch", mode, alpha, yu_gfx::FilterMode::Point);
-            assert_eq!(
-                render(&frame, &opaque).pixel(0, 0),
-                Some(expected),
-                "MODE={mode}, A={alpha}"
+            let got = render(&frame, &opaque).pixel(0, 0).expect("pixel");
+            assert_eq!(&got[..3], &expected[..3], "MODE={mode}, A={alpha}");
+            let want = gpu_contract_alpha(mode, 255, alpha);
+            assert!(
+                got[3].abs_diff(want) <= 1,
+                "MODE={mode}, A={alpha}: alpha {} vs contract {want}",
+                got[3]
             );
         }
     }

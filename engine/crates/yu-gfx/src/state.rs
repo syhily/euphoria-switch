@@ -8757,7 +8757,10 @@ impl GfxState {
             }
             let mut ops = Vec::new();
             self.emit_children_ops(id, &mut ops, emitted, produced, cache);
-            if ops.is_empty() {
+            // A visible group with nothing to compose still owns its canvas: the engine
+            // zeroes it and covers its parent with it (`empty_group_root_pixels`,
+            // RE-EUPHORIA.md §8.2.3). A hidden one is only refreshed when it has children.
+            if ops.is_empty() && !(node.layer.visible && node.layer.alpha > 0) {
                 continue;
             }
             out.push(Pass {
@@ -8781,10 +8784,7 @@ impl GfxState {
             return;
         };
         if node.layer.is_group() {
-            if node.layer.visible
-                && emitted.contains(id)
-                && self.group_has_visible_content(id, cache)
-            {
+            if node.layer.visible && emitted.contains(id) {
                 if let Some(op) = self.group_transition_op(id, &node.layer, cache) {
                     out.push(op);
                 } else {
@@ -8972,10 +8972,7 @@ impl GfxState {
                     let Some(node) = self.nodes.get(id) else {
                         continue;
                     };
-                    if node.layer.visible
-                        && emitted.contains(id)
-                        && self.group_has_visible_content(id, cache)
-                    {
+                    if node.layer.visible && emitted.contains(id) {
                         if let Some(op) = self.group_transition_op(id, &node.layer, cache) {
                             out.push(op);
                         } else {
