@@ -1065,7 +1065,7 @@ mod tests {
             "../../../../reverse/evidence/flow_sequence_vectors_game_diff.flat.tsv"
         ));
         assert_eq!(get(&diff, "differing_leaves"), "0");
-        assert_eq!(get(&diff, "identical_cases"), "14");
+        assert_eq!(get(&diff, "identical_cases"), "15");
         assert_eq!(
             get(&sdk, "ifend_unmatched.errors"),
             "[\"0x18bb4\"]",
@@ -1250,7 +1250,7 @@ mod tests {
             "../../../../reverse/evidence/vm_task_loop_vectors_game_diff.flat.tsv"
         ));
         assert_eq!(get(&diff, "differing_leaves"), "0");
-        assert_eq!(get(&diff, "identical_cases"), "14");
+        assert_eq!(get(&diff, "identical_cases"), "15");
         assert_eq!(
             int(get(&sdk, "let_sequence.frames.0.tasks.A.vars.1001")),
             30
@@ -1408,6 +1408,17 @@ mod tests {
                 "multi_task_timer_wait_sequence.frames.2.tasks.A.vars.1001"
             )),
             9
+        );
+        assert_eq!(
+            int(get(
+                &sdk,
+                "loop_control_sequence.frames.0.tasks.A.vars.1001"
+            )),
+            3
+        );
+        assert_eq!(
+            int(get(&sdk, "loop_control_sequence.frames.0.tasks.A.pc")),
+            3
         );
         assert_eq!(
             int(get(

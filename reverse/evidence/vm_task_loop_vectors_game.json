@@ -911,6 +911,137 @@
       }
     ]
   },
+  "loop_control_sequence": {
+    "frames": [
+      {
+        "frame_ts": 0,
+        "clock": 0,
+        "sentinel": [
+          {
+            "task": "A",
+            "pc": 3
+          }
+        ],
+        "queries": [],
+        "tasks": {
+          "A": {
+            "name": "A",
+            "pc": 3,
+            "timestamp": [
+              0,
+              0
+            ],
+            "wait_frames": 0,
+            "wait_deadline": 0,
+            "vars": {
+              "1001": 3
+            }
+          }
+        },
+        "errors": [],
+        "commands": [
+          {
+            "task": "A",
+            "pc": 1,
+            "frame_ts": 0,
+            "clock": 0,
+            "wait_frames": 0,
+            "wait_deadline": 0,
+            "task_order": [
+              "A"
+            ],
+            "vars": {
+              "1001": 0
+            }
+          },
+          {
+            "task": "A",
+            "pc": 2,
+            "frame_ts": 0,
+            "clock": 0,
+            "wait_frames": 0,
+            "wait_deadline": 0,
+            "task_order": [
+              "A"
+            ],
+            "vars": {
+              "1001": 1
+            }
+          },
+          {
+            "task": "A",
+            "pc": 1,
+            "frame_ts": 0,
+            "clock": 0,
+            "wait_frames": 0,
+            "wait_deadline": 0,
+            "task_order": [
+              "A"
+            ],
+            "vars": {
+              "1001": 1
+            }
+          },
+          {
+            "task": "A",
+            "pc": 2,
+            "frame_ts": 0,
+            "clock": 0,
+            "wait_frames": 0,
+            "wait_deadline": 0,
+            "task_order": [
+              "A"
+            ],
+            "vars": {
+              "1001": 2
+            }
+          },
+          {
+            "task": "A",
+            "pc": 1,
+            "frame_ts": 0,
+            "clock": 0,
+            "wait_frames": 0,
+            "wait_deadline": 0,
+            "task_order": [
+              "A"
+            ],
+            "vars": {
+              "1001": 2
+            }
+          },
+          {
+            "task": "A",
+            "pc": 2,
+            "frame_ts": 0,
+            "clock": 0,
+            "wait_frames": 0,
+            "wait_deadline": 0,
+            "task_order": [
+              "A"
+            ],
+            "vars": {
+              "1001": 3
+            }
+          },
+          {
+            "task": "A",
+            "pc": 3,
+            "frame_ts": 0,
+            "clock": 0,
+            "wait_frames": 0,
+            "wait_deadline": 0,
+            "task_order": [
+              "A"
+            ],
+            "vars": {
+              "1001": 3
+            }
+          }
+        ]
+      }
+    ]
+  },
   "scheduler_order": {
     "frames": [
       {

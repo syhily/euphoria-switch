@@ -326,6 +326,28 @@ def run_multi_task_timer_wait_sequence():
     return {"frames": frames}
 
 
+def run_loop_control_sequence():
+    t = TaskLoop()
+    t.declare(1001, 1, init=[0])
+    s = t.compile(
+        [
+            cmd("LOOP", (None, pkt_int(3), 0, 0)),
+            let(1001, pkt_int(1), op=1),
+            cmd("LOOPEND"),
+        ]
+    )
+    t.create_task("A", s)
+    t.make_manager(t.tasks)
+    snap = t.step_frame(record_commands=True)
+    assert snap["errors"] == []
+    assert snap["tasks"]["A"]["pc"] == 3
+    assert snap["tasks"]["A"]["vars"]["1001"] == 3
+    assert snap["sentinel"] == [{"task": "A", "pc": 3}]
+    assert [c["pc"] for c in snap["commands"]] == [1, 2, 1, 2, 1, 2, 3]
+    assert [c["vars"]["1001"] for c in snap["commands"]] == [0, 1, 1, 2, 2, 3, 3]
+    return {"frames": [snap]}
+
+
 def run_cg_query_sequence():
     t = TaskLoop()
     t.declare(1001, 1, init=[0])
@@ -380,6 +402,7 @@ def run():
         "cursor_edge_poll_sequence": run_cursor_edge_poll_sequence(),
         "end_command_sequence": run_end_command_sequence(),
         "multi_task_timer_wait_sequence": run_multi_task_timer_wait_sequence(),
+        "loop_control_sequence": run_loop_control_sequence(),
         "scheduler_order": run_scheduler_order(),
         "scheduler_wait_skip": run_scheduler_wait_skip(),
         "cg_query_sequence": run_cg_query_sequence(),
