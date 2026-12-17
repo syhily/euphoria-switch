@@ -85,6 +85,7 @@ Unless marked **SDK only**, **both builds**, or **tool**, each `run_*.py` suite 
 | `run_p1_math3d_and_blends.py` | Game-binary MATH3D branches plus blend-mode vectors through the compositor | `p1_math3d_and_blends_vectors.json` |
 | `run_p2_system_media.py` | SOUND/MOVIE volume & pan, FPS, INPUT, MOUSE, MOVIEINFO, YMVINFO, TASKINFO, FILEINFO | `p2_system_media_vectors.json` |
 | `run_p2_remaining_commands.py` | The 21 commands without other dynamic evidence (`S_INT..S_STR`, `END`, `*END`, `*INFO`, `MENU`, `CLIPACT`, `TRAY`, `FILEACT`, `ERROR`; game-only `PRODUCT`) | `p2_remaining_commands.json` |
+| `run_p2_mouse_vectors.py` | MOUSE keyword sets no replay reaches (`CLICK+MODE+TIME+WHEEL`, `CURSOR`, `HX+HY+ID`), MODE/TIME/flags, the custom cursor asset path, X/Y warp and the frame-loop cursor policy | `p2_mouse_vectors.json` |
 | `run_p3_decoder_table.py` | Real decoder over real `ysc.ybn`: 104 commands with none/full arguments, keyword table, 70 corpus commands' range checks | `p3_decoder_table_vectors.json` |
 | `run_p3_cg.py` | `CG` creation/update: FILE/RID/Z rules, missing-Z `0x18790`, FILE rebind, RID alias, `A` operators and record bytes, T/TID/TA | `p3_cg_vectors.json` |
 | `run_p3_dispatcher.py` | Image-op dispatcher `0x429f19`/`0x4299a1`: all 27 cases, allocation formula, in-place MONO/RECTPAINT, COPY/COPY2 regions | `p3_dispatcher_vectors.json` |

@@ -2840,7 +2840,44 @@ pair, 244 → 243 in blue, §15.1b's `0x4028c4`)
 - `FPS[SET=n]` stores the target rate at `0x5966d0`; `FPS[SKIP=1]` sets the frame-skip flag at
   `0x5966d4` that `0x412644` consumes.
 - `INPUT[KEY/PAD/MOUSE]` writes the device-enable bytes; enabling MOUSE from 0 also shows the cursor.
-  `MOUSE[MODE=0]` hides the cursor; `MOUSE[TIME=t]` stores the idle timeout at `0x596768`.
+- `MOUSE` (`0x443374`, keyword ids `0 MODE 1 TIME 2 MOVE 3 CLICK 4 WHEEL 5 X 6 Y 7 CURSOR 8 HX 9 HY 10 ID`)
+  stores its arguments as window/global state and never waits: the handler reads no input counter and
+  returns 0 (`p2_mouse_vectors.json`, `run_p2_mouse_vectors.py`; identical on the game build `0x4440a4`):
+  - `MODE` 0 hides the cursor when shown (`0x7e05dc = 2`, `0x59675c = 0`), clears `win+0x2b9` and
+    sets `0x596760 = 0`, `0x596764 = 0`; `MODE` 1 sets `0x596760 = 1`, `0x596764 = 1` and shows the
+    cursor unless it is already shown or `win+0x2b9 != 0`; `MODE` 2 always shows it and sets
+    `0x596760 = 2`, `0x596764 = 0`, `win+0x2b9 = 0`; other values (`3`, `-1`, `2^32`) write nothing.
+  - `TIME` stores the low 32 bits raw at `0x596768` (`-1` → `0xffffffff`, `2^32+5` → `5`); it is the
+    idle timeout of the frame loop, not a wait in the handler.
+  - `MOVE` / `CLICK` / `WHEEL` store the low byte of the value at `win+0x2b6/0x2b7/0x2b8`
+    (`256` → `0`, `-1` → `255`): the reactive flags gating whether that activity wakes the cursor.
+  - `CURSOR` 1..13 maps to the Win32 standard cursors (`LoadCursorA(0, id)`, `SetClassLongA(hwnd,
+    -12, handle)`, `SetCursor(handle)`): 1 IDC_IBEAM `0x7f01`, 2 IDC_WAIT `0x7f02`, 3 IDC_CROSS
+    `0x7f03`, 4 IDC_UPARROW `0x7f04`, 5–9 `0x7f82`–`0x7f86` (sizing), 10 IDC_NO `0x7f88`, 11 IDC_HAND
+    `0x7f89`, 12 IDC_APPSTARTING `0x7f8a`, 13 IDC_HELP `0x7f8b`; 0, 14 and negative values load
+    IDC_ARROW `0x7f00`.
+  - `HX` / `HY` are the 16-bit hotspot (`word` reads: `0x12345` → `0x2345`, `-1` → `0xffff`) and `ID`
+    the custom cursor image name. With the image in the cursor asset list (`0x7e04a4`), the handler
+    builds the cursor through `0x4439a0` — `GetDC`, `CreateDIBSection`, `CreateBitmap(1×1)` mask,
+    `CreateIconIndirect(&ICONINFO{fIcon = 0, xHotspot = HX, yHotspot = HY})` — then `SetClassLongA(hwnd,
+    -12, handle)` and `SetCursor(handle)`, and stores the buffer pointer/size and handle at
+    `0x7e0af8/0x7e0afc/0x7e0b00`. Without a matching asset entry the ID path only resolves the name
+    (`0x40ccbc`), writes no global and returns 0.
+  - `X` / `Y` store the position at `win+0x2ac` / `win+0x2b0` and warp the OS cursor through
+    `GetCursorPos` → `ScreenToClient` → `ClientToScreen` → `SetCursorPos(x + 0x7e0294, <current y>)` /
+    `SetCursorPos(<current x>, y + 0x7e0298)`.
+  - The frame loop (`0x4122b2..0x4123d5`) applies `MODE` 1: with `0x596764 = 1` and `win+0x2b9`
+    clear, a positive `counter[0]` (any key) sets `win+0x2b9 = 1` and stamps `timeGetTime()` into
+    `win+0x2bc`; while `win+0x2b9` is set the cursor hides (`0x7e05dc = 2`, `0x59675c = 0`) once
+    `TIME + stamp < now` (`0x7e0588`; an equal or later `now` keeps it shown), and mouse motion
+    (`win+0x2b5`), the key flag (`0x596750`), `counter[7] > 0` with `win+0x2b6`, a button counter
+    `counter[1]/[2]/[4] > 0` with `win+0x2b7`, or a wheel counter `counter[5]/[6] > 0` with
+    `win+0x2b8` clears `win+0x2b9` and shows it. The hide branch does not require `0x596764`; the
+    wake/show branch does. 36 state/counter/clock cases are recorded under `frame_loop` in
+    `p2_mouse_vectors.json`. The port's `yu_rt::input::InputState::apply_mouse` follows these stores
+    (MODE only 0..2, TIME raw 32-bit, flags from the low byte, CURSOR 1..13 else 0, HX/HY 16-bit);
+    `yu_platform::input::cursor_frame` is the frame-loop model and the Switch host picks the pointer
+    artwork from `CURSOR` 11 (hand) against the arrow/button-hover fallback.
 - `MOVIEINFO[VOLUME]` reads `0x596780`. `YMVINFO[NUM/SX/SY/FPS]` read `0x7e0abc/0x7e0ac4/0x7e0ac8/
   0x7e0acc`.
 - `TASKINFO[LINE]` returns the current frame's source line (`ctx+0x450[d]`); `LINE0` returns the root
@@ -2849,10 +2886,15 @@ pair, 244 → 243 in blue, §15.1b's `0x4028c4`)
   (`0x43b704` on the game build — see below).
 
 Game build (`p2_system_media_vectors_game.json`, `run_p2_system_media.py --game`: 4/4 suites leaf-identical
-to the SDK run): the volume/pan helpers (`0x41c418→0x41c8d0`, `0x41c588→0x41ca40`, `0x4440d4→0x444f70`)
+to the SDK run; MOUSE `p2_mouse_vectors_game.json`, `run_p2_mouse_vectors.py --game`: 5/5 identical):
+the volume/pan helpers (`0x41c418→0x41c8d0`, `0x41c588→0x41ca40`, `0x4440d4→0x444f70`)
 and the SYSTEM / SYSTEMINFO / MOUSE / MOVIE / TASK / YMV handlers (`0x43dba0→0x43e87c`,
 `0x43ea14→0x43f6f0`, `0x443374→0x4440a4`, `0x44449c→0x445338`, `0x449f8c→0x44b2e0` = game command 80,
-`0x451414→0x452950` = game command 94) behave as above. The 2014 `FILEINFO` handler (`0x43ab60→0x43ac20`)
+`0x451414→0x452950` = game command 94) behave as above. The MOUSE twins use the game's own image
+struct offsets (width `+0x78`, height `+0x7c` against `+0x70`/`+0x74`; pixels `+0x90`) and scratch
+buffers (`0x5bf520`/`0x5bf920` against `0x5be520`/`0x5be920`); the frame-loop snippet is
+`0x41260a..0x41272d`, the show-cursor helper `0x439298→0x439310` and the cursor builder
+`0x4439a0→0x4446d0` (the probe derives each from the build's own instructions, never hand-copied). The 2014 `FILEINFO` handler (`0x43ab60→0x43ac20`)
 keeps the 0.474 keyword structure, but its lookup changed convention with the 2014 file-system layer:
 `0x43b704` receives the script's path with its forward slashes in ECX (EAX and EDX are two output
 buffers; it folds `\` to `/` itself) and returns a status code in which only `0` means present — the

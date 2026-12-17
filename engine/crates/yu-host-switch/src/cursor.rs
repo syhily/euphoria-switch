@@ -1,4 +1,5 @@
 use yu_gfx::{CompositorFrame, LayerId, LayerStatus, RectI, SizeU32};
+use yu_rt::input::InputSettings;
 
 pub(crate) fn pointer_is_hand(frame: Option<&CompositorFrame>, cursor: (i64, i64)) -> bool {
     let Some(frame) = frame else {
@@ -18,6 +19,25 @@ pub(crate) fn pointer_is_hand(frame: Option<&CompositorFrame>, cursor: (i64, i64
             )
             && is_button_layer(&layer.id)
     })
+}
+
+pub(crate) fn pointer_hand(
+    settings: Option<&InputSettings>,
+    frame: Option<&CompositorFrame>,
+    cursor: (i64, i64),
+) -> bool {
+    pointer_hand_for(
+        settings.map_or(0, |settings| settings.cursor),
+        pointer_is_hand(frame, cursor),
+    )
+}
+
+pub(crate) fn pointer_hand_for(cursor_index: i64, over_button: bool) -> bool {
+    match cursor_index {
+        11 => true,
+        0 => over_button,
+        _ => false,
+    }
 }
 
 fn is_button_layer(id: &LayerId) -> bool {
@@ -69,7 +89,7 @@ fn rect_contains(
 
 #[cfg(test)]
 mod tests {
-    use super::{is_button_layer, pointer_is_hand, rect_contains};
+    use super::{is_button_layer, pointer_hand, pointer_hand_for, pointer_is_hand, rect_contains};
     use yu_gfx::layer::{LayerId, RectI, SizeU32};
 
     #[test]
@@ -113,5 +133,41 @@ mod tests {
     #[test]
     fn hand_defaults_to_false_without_a_frame() {
         assert!(!pointer_is_hand(None, (100, 100)));
+    }
+
+    #[test]
+    fn engine_cursor_index_selects_the_pointer_image() {
+        use yu_rt::input::InputSettings;
+        let hand = InputSettings {
+            cursor: 11,
+            ..Default::default()
+        };
+        let arrow = InputSettings {
+            cursor: 0,
+            ..Default::default()
+        };
+        let text = InputSettings {
+            cursor: 1,
+            ..Default::default()
+        };
+        assert!(
+            pointer_hand(Some(&hand), None, (100, 100)),
+            "CURSOR=11 draws the hand without a button layer"
+        );
+        assert!(!pointer_hand(Some(&arrow), None, (100, 100)));
+        assert!(!pointer_hand(Some(&text), None, (100, 100)));
+        assert!(!pointer_hand(None, None, (100, 100)));
+        assert!(pointer_hand_for(11, false));
+        assert!(
+            pointer_hand_for(0, true),
+            "default arrow keeps the hover hand"
+        );
+        assert!(!pointer_hand_for(0, false));
+        for index in (1..=13).filter(|index| *index != 11) {
+            assert!(
+                !pointer_hand_for(index, true),
+                "CURSOR={index} is not the hand"
+            );
+        }
     }
 }

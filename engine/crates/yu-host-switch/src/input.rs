@@ -22,6 +22,26 @@ pub(crate) fn apply_axis_event(
     }
 }
 
+pub(crate) const WHEEL_DEADZONE: f32 = 0.35;
+
+pub(crate) fn wheel_direction(scroll_y: f32) -> i8 {
+    if scroll_y < -WHEEL_DEADZONE {
+        -1
+    } else if scroll_y > WHEEL_DEADZONE {
+        1
+    } else {
+        0
+    }
+}
+
+pub(crate) fn wheel_button(direction: i8) -> Option<&'static str> {
+    match direction {
+        -1 => Some("MOUSE_U"),
+        1 => Some("MOUSE_D"),
+        _ => None,
+    }
+}
+
 pub(crate) const POINTER_MAX_SPEED: f32 = 1200.0;
 
 #[derive(Default)]
@@ -149,7 +169,7 @@ pub(crate) fn button_names(code: u8) -> &'static [&'static str] {
 mod tests {
     use super::{
         advance_pointer_axis, apply_axis_event, button_names, host_action, pad_button_code,
-        pointer_velocity, HostAction, PointerMotion, YuEvent,
+        pointer_velocity, wheel_button, wheel_direction, HostAction, PointerMotion, YuEvent,
     };
 
     #[test]
@@ -234,6 +254,64 @@ mod tests {
     fn pointer_axis_clamps_without_keeping_fraction() {
         assert_eq!(advance_pointer_axis(100, 0.5, 10.0, 100), (100, 0.0));
         assert_eq!(advance_pointer_axis(0, 0.5, -10.0, 100), (0, 0.0));
+    }
+
+    #[test]
+    fn wheel_axis_drives_the_engine_wheel_counters() {
+        let mut pointer_stick = (0.0, 0.0);
+        let mut scroll_y = 0.0;
+        apply_axis_event(
+            &mut pointer_stick,
+            &mut scroll_y,
+            &YuEvent {
+                kind: 7,
+                code: 0,
+                value: 0,
+                _padding: 0,
+                x: -1.0,
+                y: 0.0,
+            },
+        );
+        assert_eq!(pointer_stick, (0.0, 0.0));
+        let direction = wheel_direction(scroll_y);
+        assert_eq!(direction, -1, "negative scroll is wheel up");
+        let up = wheel_button(direction).expect("wheel up button");
+        assert_eq!(up, "MOUSE_U");
+        let code = yu_rt::input::button_code(up).expect("engine button code");
+        assert_eq!(
+            code, 5,
+            "MOUSE_U is engine counter 5, the WHEEL-flag wheel counter"
+        );
+        let mut timeline = yu_rt::input::InputTimeline::new();
+        timeline.set(
+            0,
+            yu_rt::input::InputFrame::new(std::iter::empty::<&str>()).with_pulse(up),
+        );
+        timeline.set(1, yu_rt::input::InputFrame::new(std::iter::empty::<&str>()));
+        let mut state = yu_rt::input::InputState::new();
+        state.advance(0, &timeline);
+        assert_eq!(state.counter_code(5), 1);
+        state.advance(1, &timeline);
+        assert_eq!(state.counter_code(5), -1, "a pulse releases the next frame");
+
+        apply_axis_event(
+            &mut pointer_stick,
+            &mut scroll_y,
+            &YuEvent {
+                kind: 7,
+                code: 0,
+                value: 0,
+                _padding: 0,
+                x: 1.0,
+                y: 0.0,
+            },
+        );
+        let direction = wheel_direction(scroll_y);
+        let down = wheel_button(direction).expect("positive scroll is wheel down");
+        assert_eq!(down, "MOUSE_D");
+        assert_eq!(yu_rt::input::button_code(down), Some(6));
+        assert_eq!(wheel_direction(0.2), 0);
+        assert_eq!(wheel_button(0), None);
     }
 
     #[test]

@@ -6,8 +6,8 @@ use std::time::{Duration, Instant};
 use yu_engine::engine::Engine;
 
 use crate::input::{
-    advance_pointer_axis, apply_axis_event, button_names, host_action, pad_button_code, HostAction,
-    PointerMotion, YuEvent,
+    advance_pointer_axis, apply_axis_event, button_names, host_action, pad_button_code,
+    wheel_button, wheel_direction, HostAction, PointerMotion, YuEvent,
 };
 
 unsafe extern "C" {
@@ -180,23 +180,18 @@ impl Display {
         if let Some(button) = self.scroll_release.take() {
             engine.set_input(button, false);
         }
-        let direction = if self.scroll_y < -0.35 {
-            -1
-        } else if self.scroll_y > 0.35 {
-            1
-        } else {
-            0
-        };
+        let direction = wheel_direction(self.scroll_y);
         let now = Instant::now();
         if direction != self.scroll_direction {
             self.scroll_direction = direction;
             self.scroll_repeat = now;
         }
-        if direction != 0 && now >= self.scroll_repeat {
-            let button = if direction < 0 { "MOUSE_U" } else { "MOUSE_D" };
-            engine.set_input(button, true);
-            self.scroll_release = Some(button);
-            self.scroll_repeat = now + Duration::from_millis(180);
+        if let Some(button) = wheel_button(direction) {
+            if now >= self.scroll_repeat {
+                engine.set_input(button, true);
+                self.scroll_release = Some(button);
+                self.scroll_repeat = now + Duration::from_millis(180);
+            }
         }
     }
 }

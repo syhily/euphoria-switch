@@ -1,0 +1,13 @@
+keyword_groups.identical	true
+custom_cursor.identical	true
+mode_time_flags.identical	true
+warp.identical	true
+frame_loop.identical	true
+identical_cases	5
+compared_cases	5
+differing_leaves	0
+leaves	[]
+twins.mouse	"0x4440a4"
+twins.frame_loop	"0x41260a"
+twins.show_cursor	"0x439310"
+twins.cursor_builder	"0x4446d0"

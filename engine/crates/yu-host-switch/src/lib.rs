@@ -350,7 +350,7 @@ pub fn run() -> Result<(), String> {
         let frame = engine.tick_realtime().map_err(|error| error.to_string())?;
         if frame.report.rendered {
             let cursor = display.cursor_position();
-            let hand = cursor::pointer_is_hand(engine.last_frame(), cursor);
+            let hand = cursor::pointer_hand(engine.input_settings(), engine.last_frame(), cursor);
             presenter.present(&engine, cursor, hand)?;
         }
         if presenter.requires_frame_pacing() {

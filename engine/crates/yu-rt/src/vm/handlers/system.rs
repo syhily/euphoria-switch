@@ -100,7 +100,6 @@ impl Vm {
                 .map(|(_, _, v)| v)
         };
         let int = |name: &str| get(name).and_then(|v| v.as_int());
-        let flag = |name: &str| int(name).map(|v| v != 0);
         let id = match get("ID") {
             Some(Value::Str(bytes)) => Some(bytes.as_slice()),
             _ => None,
@@ -108,9 +107,9 @@ impl Vm {
         self.input.apply_mouse(
             int("MODE"),
             int("TIME"),
-            flag("MOVE"),
-            flag("CLICK"),
-            flag("WHEEL"),
+            int("MOVE"),
+            int("CLICK"),
+            int("WHEEL"),
             int("CURSOR"),
             int("X"),
             int("Y"),

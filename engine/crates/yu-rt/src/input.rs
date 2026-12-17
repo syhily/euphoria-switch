@@ -453,9 +453,9 @@ impl InputState {
         &mut self,
         mode: Option<i64>,
         time_ms: Option<i64>,
-        move_reactive: Option<bool>,
-        click_reactive: Option<bool>,
-        wheel_reactive: Option<bool>,
+        move_reactive: Option<i64>,
+        click_reactive: Option<i64>,
+        wheel_reactive: Option<i64>,
         cursor: Option<i64>,
         x: Option<i64>,
         y: Option<i64>,
@@ -464,28 +464,30 @@ impl InputState {
         id: Option<&[u8]>,
     ) {
         if let Some(v) = mode {
-            self.settings.mouse_mode = v.clamp(0, 2) as u8;
+            if (0..=2).contains(&v) {
+                self.settings.mouse_mode = v as u8;
+            }
         }
         if let Some(v) = time_ms {
-            self.settings.mouse_time_ms = v.max(0);
+            self.settings.mouse_time_ms = i64::from(v as i32);
         }
         if let Some(v) = move_reactive {
-            self.settings.move_reactive = v;
+            self.settings.move_reactive = v as u8 != 0;
         }
         if let Some(v) = click_reactive {
-            self.settings.click_reactive = v;
+            self.settings.click_reactive = v as u8 != 0;
         }
         if let Some(v) = wheel_reactive {
-            self.settings.wheel_reactive = v;
+            self.settings.wheel_reactive = v as u8 != 0;
         }
         if let Some(v) = cursor {
-            self.settings.cursor = v.clamp(0, 13);
+            self.settings.cursor = if (1..=13).contains(&v) { v } else { 0 };
         }
         if let Some(v) = hx {
-            self.settings.cursor_hotspot.0 = v;
+            self.settings.cursor_hotspot.0 = i64::from(v as u16);
         }
         if let Some(v) = hy {
-            self.settings.cursor_hotspot.1 = v;
+            self.settings.cursor_hotspot.1 = i64::from(v as u16);
         }
         if let Some(v) = id {
             self.settings.cursor_id = v.to_vec();
@@ -494,10 +496,10 @@ impl InputState {
             self.settings.cursor_warp = Some((x, y));
             let current = Rc::make_mut(&mut self.current);
             if let Some(v) = x {
-                current.cursor.0 = v;
+                current.cursor.0 = i64::from(v as i32);
             }
             if let Some(v) = y {
-                current.cursor.1 = v;
+                current.cursor.1 = i64::from(v as i32);
             }
         }
     }
@@ -1141,23 +1143,314 @@ mod tests {
         st.apply_mouse(
             Some(1),
             Some(1500),
-            Some(false),
-            Some(false),
-            Some(false),
+            Some(1),
+            Some(0),
+            Some(0),
             Some(11),
             Some(50),
             Some(20),
-            None,
-            None,
+            Some(8),
+            Some(8),
             Some(b"ES.MCURSOR"),
         );
         let s = st.settings();
         assert_eq!(s.mouse_mode, 1);
         assert_eq!(s.mouse_time_ms, 1500);
-        assert!(!s.move_reactive && !s.click_reactive && !s.wheel_reactive);
+        assert!(s.move_reactive && !s.click_reactive && !s.wheel_reactive);
         assert_eq!(s.cursor, 11);
+        assert_eq!(s.cursor_hotspot, (8, 8));
         assert_eq!(st.cursor(), (50, 20));
         assert_eq!(s.cursor_id, b"ES.MCURSOR");
         assert_eq!(st.take_cursor_warp(), Some((Some(50), Some(20))));
+    }
+
+    #[test]
+    fn mouse_keyword_vectors_drive_apply_mouse() {
+        use crate::test_evidence::{get, int, ints, rows};
+        let ev = rows(include_str!(
+            "../../../../reverse/evidence/p2_mouse_vectors.flat.tsv"
+        ));
+        for label in ["cursor_hidden", "cursor_shown"] {
+            let base = format!("keyword_groups.click_mode_time_wheel_{label}");
+            let row = |key: &str| get(&ev, &format!("{base}.{key}"));
+            assert_eq!(row("ret"), "0");
+            assert_eq!(row("errors"), "[]");
+            assert_eq!(row("counter_reads"), "[]");
+            let mut st = InputState::new();
+            st.settings_mut().mouse_mode = 1;
+            st.apply_mouse(
+                Some(1),
+                Some(2500),
+                Some(0),
+                Some(0),
+                Some(0),
+                None,
+                None,
+                None,
+                None,
+                None,
+                None,
+            );
+            let s = st.settings();
+            assert_eq!(i64::from(s.mouse_mode), int(row("mode_596760")));
+            assert_eq!(s.mouse_mode == 1, int(row("autohide_596764")) != 0);
+            assert_eq!(s.mouse_time_ms as u32, int(row("time_596768")) as u32);
+            assert_eq!(s.move_reactive, int(row("win_move_2b6")) != 0, "{base}");
+            assert_eq!(s.click_reactive, int(row("win_click_2b7")) != 0, "{base}");
+            assert_eq!(s.wheel_reactive, int(row("win_wheel_2b8")) != 0, "{base}");
+        }
+        for (index, id, expected) in [
+            (0i64, 0x7f00i64, 0i64),
+            (1, 0x7f01, 1),
+            (2, 0x7f02, 2),
+            (3, 0x7f03, 3),
+            (4, 0x7f04, 4),
+            (5, 0x7f82, 5),
+            (6, 0x7f83, 6),
+            (7, 0x7f84, 7),
+            (8, 0x7f85, 8),
+            (9, 0x7f86, 9),
+            (10, 0x7f88, 10),
+            (11, 0x7f89, 11),
+            (12, 0x7f8a, 12),
+            (13, 0x7f8b, 13),
+            (14, 0x7f00, 0),
+            (-1, 0x7f00, 0),
+        ] {
+            let base = format!("keyword_groups.cursor_{index}");
+            let calls = get(&ev, &format!("{base}.calls"));
+            let needle = "\"LoadCursorA\",0,";
+            let rest = &calls[calls.find(needle).expect("LoadCursorA") + needle.len()..];
+            let end = rest
+                .find(|c: char| !c.is_ascii_digit())
+                .unwrap_or(rest.len());
+            let loaded: i64 = rest[..end].parse().expect("cursor id");
+            assert_eq!(loaded, id, "{base}");
+            let mut st = InputState::new();
+            st.apply_mouse(
+                None,
+                None,
+                None,
+                None,
+                None,
+                Some(index),
+                None,
+                None,
+                None,
+                None,
+                None,
+            );
+            assert_eq!(st.settings().cursor, expected, "{base}");
+        }
+        for value in [0i64, 1, 2, 3, -1, 0x1_0000_0000] {
+            for state in [
+                "cursor_hidden",
+                "cursor_shown",
+                "shown_awake",
+                "hidden_awake",
+            ] {
+                let base = format!("mode_time_flags.mode_{value}_{state}");
+                let mut st = InputState::new();
+                st.settings_mut().mouse_mode = 1;
+                st.apply_mouse(
+                    Some(value),
+                    None,
+                    None,
+                    None,
+                    None,
+                    None,
+                    None,
+                    None,
+                    None,
+                    None,
+                    None,
+                );
+                assert_eq!(
+                    i64::from(st.settings().mouse_mode),
+                    int(get(&ev, &format!("{base}.mode_596760"))),
+                    "{base}"
+                );
+                assert_eq!(
+                    st.settings().mouse_mode == 1,
+                    int(get(&ev, &format!("{base}.autohide_596764"))) != 0,
+                    "{base}"
+                );
+            }
+        }
+        for value in [2500i64, 0, -1, -2000, 0x1_0000_0005] {
+            let base = format!("mode_time_flags.time_{value}");
+            let recorded = int(get(&ev, &format!("{base}.time_596768")));
+            let mut st = InputState::new();
+            st.apply_mouse(
+                None,
+                Some(value),
+                None,
+                None,
+                None,
+                None,
+                None,
+                None,
+                None,
+                None,
+                None,
+            );
+            assert_eq!(
+                st.settings().mouse_time_ms as u32,
+                recorded as u32,
+                "{base}"
+            );
+            assert_eq!(
+                st.settings().mouse_time_ms,
+                i64::from(recorded as i32),
+                "{base}"
+            );
+        }
+        for (name, field) in [
+            ("move", "win_move_2b6"),
+            ("click", "win_click_2b7"),
+            ("wheel", "win_wheel_2b8"),
+        ] {
+            for value in [1i64, 0, 256, -1, 0x100] {
+                let base = format!("mode_time_flags.{name}_{value}");
+                let byte = int(get(&ev, &format!("{base}.{field}")));
+                assert_eq!(byte, i64::from(value as u8), "{base} stored byte");
+                let (m, c, w) = match name {
+                    "move" => (Some(value), None, None),
+                    "click" => (None, Some(value), None),
+                    _ => (None, None, Some(value)),
+                };
+                let mut st = InputState::new();
+                st.apply_mouse(None, None, m, c, w, None, None, None, None, None, None);
+                let s = st.settings();
+                let flag = match name {
+                    "move" => s.move_reactive,
+                    "click" => s.click_reactive,
+                    _ => s.wheel_reactive,
+                };
+                assert_eq!(flag, byte != 0, "{base}");
+            }
+        }
+        {
+            let base = "warp.x_y";
+            let mut st = InputState::new();
+            st.apply_mouse(
+                None,
+                None,
+                None,
+                None,
+                None,
+                None,
+                Some(100),
+                Some(200),
+                None,
+                None,
+                None,
+            );
+            assert_eq!(
+                st.cursor(),
+                (
+                    int(get(&ev, &format!("{base}.win_x_2ac"))),
+                    int(get(&ev, &format!("{base}.win_y_2b0")))
+                )
+            );
+            assert!(get(&ev, &format!("{base}.calls")).contains("[\"SetCursorPos\",110,400]"));
+            assert_eq!(st.take_cursor_warp(), Some((Some(100), Some(200))));
+            assert_eq!(st.take_cursor_warp(), None);
+        }
+        {
+            let base = "warp.x_only_keeps_y";
+            let mut st = InputState::new();
+            st.set_cursor(7, 9);
+            st.apply_mouse(
+                None,
+                None,
+                None,
+                None,
+                None,
+                None,
+                Some(100),
+                None,
+                None,
+                None,
+                None,
+            );
+            assert_eq!(
+                st.cursor(),
+                (
+                    int(get(&ev, &format!("{base}.win_x_2ac"))),
+                    int(get(&ev, &format!("{base}.win_y_2b0")))
+                )
+            );
+            assert_eq!(st.take_cursor_warp(), Some((Some(100), None)));
+        }
+        for (case, hx, hy) in [
+            ("id_with_asset_hx_8_hy_8", 8i64, 8i64),
+            ("id_with_asset_hx_0x12345_hy_neg1", 0x12345, -1),
+        ] {
+            let base = format!("custom_cursor.{case}");
+            let icon = ints(get(&ev, &format!("{base}.iconinfo")));
+            let mut st = InputState::new();
+            st.apply_mouse(
+                None,
+                None,
+                None,
+                None,
+                None,
+                None,
+                None,
+                None,
+                Some(hx),
+                Some(hy),
+                Some(b"ES.MCURSOR"),
+            );
+            assert_eq!(icon[0], 0, "{base} fIcon");
+            assert_eq!(st.settings().cursor_hotspot, (icon[1], icon[2]), "{base}");
+            assert_eq!(st.settings().cursor_id, b"ES.MCURSOR", "{base}");
+        }
+        {
+            let base = "keyword_groups.hx_hy_id_without_asset_list";
+            let mut st = InputState::new();
+            st.apply_mouse(
+                None,
+                None,
+                None,
+                None,
+                None,
+                None,
+                None,
+                None,
+                Some(8),
+                Some(8),
+                Some(b"ES.MCURSOR"),
+            );
+            assert_eq!(get(&ev, &format!("{base}.ret")), "0");
+            assert_eq!(get(&ev, &format!("{base}.calls")), "[]");
+            assert_eq!(st.settings().cursor_hotspot, (8, 8));
+            assert_eq!(st.settings().cursor_id, b"ES.MCURSOR");
+        }
+    }
+
+    #[test]
+    fn mouse_vectors_are_identical_on_the_game_build() {
+        use crate::test_evidence::{get, rows};
+        let sdk = rows(include_str!(
+            "../../../../reverse/evidence/p2_mouse_vectors.flat.tsv"
+        ));
+        let game = rows(include_str!(
+            "../../../../reverse/evidence/p2_mouse_vectors_game.flat.tsv"
+        ));
+        assert_eq!(sdk.len(), game.len());
+        for (path, value) in &sdk {
+            assert_eq!(get(&game, path), value, "{path}");
+        }
+        let diff = rows(include_str!(
+            "../../../../reverse/evidence/p2_mouse_vectors_game_diff.flat.tsv"
+        ));
+        assert_eq!(get(&diff, "differing_leaves"), "0");
+        assert_eq!(get(&diff, "identical_cases"), "5");
+        assert_eq!(get(&diff, "twins.mouse"), "\"0x4440a4\"");
+        assert_eq!(get(&diff, "twins.frame_loop"), "\"0x41260a\"");
+        assert_eq!(get(&diff, "twins.show_cursor"), "\"0x439310\"");
+        assert_eq!(get(&diff, "twins.cursor_builder"), "\"0x4446d0\"");
     }
 }
