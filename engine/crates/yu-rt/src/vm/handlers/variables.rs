@@ -2036,5 +2036,9 @@ mod tests {
         assert_eq!(get(&sdk, "task_scriptpos.if_depth"), "0");
         assert_eq!(get(&sdk, "task_scriptpos.gosub_depth"), "0");
         assert_eq!(get(&sdk, "task_scriptpos.loop_depth"), "0");
+        assert_eq!(get(&sdk, "task_scriptpos.if_entry.if_depth"), "1");
+        assert_eq!(get(&sdk, "task_scriptpos.if_entry.if_loop_depth"), "3");
+        assert_eq!(get(&sdk, "task_scriptpos.if_entry.if_entry_pc"), "256");
+        assert_eq!(get(&sdk, "task_scriptpos.if_entry.if_end_pc"), "512");
     }
 }

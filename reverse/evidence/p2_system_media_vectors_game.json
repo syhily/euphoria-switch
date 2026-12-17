@@ -140,8 +140,24 @@
     "pc": 291,
     "text_line": 55,
     "if_depth": 0,
+    "if_loop_depth": 0,
+    "if_entry_pc": 0,
+    "if_end_pc": 0,
     "gosub_depth": 0,
-    "loop_depth": 0
+    "loop_depth": 0,
+    "if_entry": {
+      "ret": 0,
+      "errors": [],
+      "script": 0,
+      "pc": 291,
+      "text_line": 55,
+      "if_depth": 1,
+      "if_loop_depth": 3,
+      "if_entry_pc": 256,
+      "if_end_pc": 512,
+      "gosub_depth": 0,
+      "loop_depth": 0
+    }
   },
   "taskend_and_task_files": {
     "taskend_id": {

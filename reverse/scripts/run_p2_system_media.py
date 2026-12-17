@@ -513,7 +513,7 @@ def case_taskend_and_task_files():
     }
 
 
-def encode_scriptpos(name, line, pc):
+def encode_scriptpos(name, line, pc, if_entry=None):
     out = bytearray(bytes(range(1, 9)))
 
     def byte(v):
@@ -524,7 +524,15 @@ def encode_scriptpos(name, line, pc):
         for shift in (24, 16, 8, 0):
             byte((v >> shift) & 0xFF)
 
-    for _ in range(5):
+    if if_entry is None:
+        byte(0)
+    else:
+        loop_depth, entry_pc, end_pc = if_entry
+        byte(1)
+        byte(loop_depth)
+        u32(entry_pc)
+        u32(end_pc)
+    for _ in range(4):
         byte(0)
     u32(line)
     u32(pc)
@@ -533,7 +541,7 @@ def encode_scriptpos(name, line, pc):
     return bytes(out)
 
 
-def case_task_scriptpos():
+def run_task_scriptpos_case(if_entry=None):
     p = P2Probe()
     node = p.alloc(0x100, fill=0)
     ctx = p.alloc(0x9000, fill=0)
@@ -559,7 +567,7 @@ def case_task_scriptpos():
     p.e.p32(paths, path)
     p.e.p32(TASK_CMD_G[0x7E05D0], paths)
     p.e.p32(TASK_CMD_G[0x7E04F0], 1)
-    blob = encode_scriptpos(b"test.yst", 55, 0x123)
+    blob = encode_scriptpos(b"test.yst", 55, 0x123, if_entry)
     r = p.run_handler(
         TASK_CMD,
         77,
@@ -574,10 +582,23 @@ def case_task_scriptpos():
         "pc": p.r32(ctx + 0x8010),
         "text_line": p.r32(ctx + 0x7FFC),
         "if_depth": p.u.mem_read(ctx + 0xA, 1)[0],
+        "if_loop_depth": p.u.mem_read(ctx + 0xB, 1)[0],
+        "if_entry_pc": p.r32(ctx + 0x4C),
+        "if_end_pc": p.r32(ctx + 0x14C),
         "gosub_depth": p.u.mem_read(ctx + 0x24D, 1)[0],
         "loop_depth": p.u.mem_read(ctx + 0x550, 1)[0],
     }
     assert result["script"] == 0 and result["pc"] == 0x123 and result["text_line"] == 55
+    return result
+
+
+def case_task_scriptpos():
+    result = run_task_scriptpos_case()
+    result["if_entry"] = run_task_scriptpos_case((3, 0x100, 0x200))
+    assert result["if_entry"]["if_depth"] == 1
+    assert result["if_entry"]["if_loop_depth"] == 3
+    assert result["if_entry"]["if_entry_pc"] == 0x100
+    assert result["if_entry"]["if_end_pc"] == 0x200
     return result
 
 
