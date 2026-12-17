@@ -6,7 +6,8 @@ through the real scheduler loop, LET/WAIT/CG/CGINFO handlers, real variable stor
 the `ysv.ybn` variable image, and the real timer/cursor poll stubs. This suite records
 deterministic multi-frame sequences for LET, WAIT FRAME/TIME, task ordering and wait gating,
 CGINFO query returns, query-dependent IF branches, YSLB label resolution via
-`label_flow_sequence`, and real scenario scripts `yst00076`/`yst00082`. `--game` runs the same scenarios on the game build through `game_map`;
+`label_flow_sequence` and on-demand cross-script loading via `cross_script_sequence`, and real
+scenario scripts `yst00076`/`yst00082`/`yst00088`. `--game` runs the same scenarios on the game build through `game_map`;
 output `vm_task_loop_vectors{_game}.json`, `_game_diff.json`, and flat TSV through
 `flatten_evidence.py`.
 """
@@ -592,6 +593,52 @@ def run_label_flow_sequence():
     }
 
 
+def run_cross_script_sequence():
+    t = TaskLoop()
+    t.load_ysl()
+    t.declare_ysv(0x471, 88)
+    t.declare(1001, 1, init=[0])
+    script = t.compile(
+        [
+            cmd(
+                "GOSUB",
+                (None, pkt_str("ES.MENU.DEFINE"), 0, 0),
+            ),
+            let(1001, pkt_int(7)),
+        ]
+    )
+    script["script_id"] = 0
+    t.register_script(0, script)
+    ctx, _node = t.create_task("A", script, z=1)
+    t.make_manager(t.tasks)
+    snap = t.step_frame(record_commands=True)
+    assert snap["errors"] == [], snap["errors"]
+    assert snap["sentinel"] == [{"task": "A", "pc": 2}]
+    assert snap["tasks"]["A"]["vars"]["1001"] == 7
+    assert t.label_lookups == [
+        {"name": "ES.MENU.DEFINE", "index": 177}
+    ], t.label_lookups
+    values = t.read_var(0x471)["values"]
+    cells = {
+        str(i): (v.decode("latin-1") if isinstance(v, bytes) else v)
+        for i, v in enumerate(values)
+        if v
+    }
+    assert cells == {"2561": 200}, cells
+    script_ids = sorted(t.script_registry)
+    assert script_ids == [0, 88], script_ids
+    task_script = int.from_bytes(t.u.mem_read(ctx + 0x8028, 2), "little")
+    assert task_script == 0
+    return {
+        "frames": [snap],
+        "label_index": 177,
+        "target_script": 88,
+        "script_ids": script_ids,
+        "task_script": task_script,
+        "nonzero_cells": {"1137": cells},
+    }
+
+
 def run():
     return {
         "let_sequence": run_let_sequence(),
@@ -611,6 +658,7 @@ def run():
         "cg_query_sequence": run_cg_query_sequence(),
         "query_branch_sequence": run_query_branch_sequence(),
         "label_flow_sequence": run_label_flow_sequence(),
+        "cross_script_sequence": run_cross_script_sequence(),
         "real_script_yst00076": run_real_script_yst00076(),
         "real_script_yst00082": run_real_script_yst00082(),
     }

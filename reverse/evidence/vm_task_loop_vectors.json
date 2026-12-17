@@ -1637,6 +1637,112 @@
       "task_script": 67
     }
   },
+  "cross_script_sequence": {
+    "frames": [
+      {
+        "frame_ts": 0,
+        "clock": 0,
+        "sentinel": [
+          {
+            "task": "A",
+            "pc": 2
+          }
+        ],
+        "queries": [],
+        "tasks": {
+          "A": {
+            "name": "A",
+            "pc": 2,
+            "timestamp": [
+              0,
+              0
+            ],
+            "wait_frames": 0,
+            "wait_deadline": 0,
+            "vars": {
+              "1137": "array:1:128x128:16384:9fa57b1d20bdfcf0b4e9a2869fb3e0a77212f24ed83555c93b593bc7e1807803",
+              "1001": 7
+            }
+          }
+        },
+        "errors": [],
+        "commands": [
+          {
+            "task": "A",
+            "pc": 0,
+            "frame_ts": 0,
+            "clock": 0,
+            "wait_frames": 0,
+            "wait_deadline": 0,
+            "task_order": [
+              "A"
+            ],
+            "vars": {
+              "1137": "array:1:128x128:16384:0605a32fc236c651f89d1189f5368604ed70ad70b396415305880ac4ec19780c",
+              "1001": 0
+            }
+          },
+          {
+            "task": "A",
+            "pc": 1,
+            "frame_ts": 0,
+            "clock": 0,
+            "wait_frames": 0,
+            "wait_deadline": 0,
+            "task_order": [
+              "A"
+            ],
+            "vars": {
+              "1137": "array:1:128x128:16384:9fa57b1d20bdfcf0b4e9a2869fb3e0a77212f24ed83555c93b593bc7e1807803",
+              "1001": 0
+            }
+          },
+          {
+            "task": "A",
+            "pc": 1,
+            "frame_ts": 0,
+            "clock": 0,
+            "wait_frames": 0,
+            "wait_deadline": 0,
+            "task_order": [
+              "A"
+            ],
+            "vars": {
+              "1137": "array:1:128x128:16384:9fa57b1d20bdfcf0b4e9a2869fb3e0a77212f24ed83555c93b593bc7e1807803",
+              "1001": 0
+            }
+          },
+          {
+            "task": "A",
+            "pc": 2,
+            "frame_ts": 0,
+            "clock": 0,
+            "wait_frames": 0,
+            "wait_deadline": 0,
+            "task_order": [
+              "A"
+            ],
+            "vars": {
+              "1137": "array:1:128x128:16384:9fa57b1d20bdfcf0b4e9a2869fb3e0a77212f24ed83555c93b593bc7e1807803",
+              "1001": 7
+            }
+          }
+        ]
+      }
+    ],
+    "label_index": 177,
+    "target_script": 88,
+    "script_ids": [
+      0,
+      88
+    ],
+    "task_script": 0,
+    "nonzero_cells": {
+      "1137": {
+        "2561": 200
+      }
+    }
+  },
   "real_script_yst00076": {
     "frames": [
       {

@@ -1250,7 +1250,7 @@ mod tests {
             "../../../../reverse/evidence/vm_task_loop_vectors_game_diff.flat.tsv"
         ));
         assert_eq!(get(&diff, "differing_leaves"), "0");
-        assert_eq!(get(&diff, "identical_cases"), "19");
+        assert_eq!(get(&diff, "identical_cases"), "20");
         assert_eq!(
             int(get(&sdk, "let_sequence.frames.0.tasks.A.vars.1001")),
             30
@@ -1562,6 +1562,21 @@ mod tests {
         assert_eq!(
             int(get(&sdk, "label_flow_sequence.go.frames.0.sentinel.0.pc")),
             270
+        );
+        assert_eq!(int(get(&sdk, "cross_script_sequence.label_index")), 177);
+        assert_eq!(int(get(&sdk, "cross_script_sequence.target_script")), 88);
+        assert_eq!(get(&sdk, "cross_script_sequence.script_ids"), "[0,88]");
+        assert_eq!(int(get(&sdk, "cross_script_sequence.task_script")), 0);
+        assert_eq!(
+            int(get(&sdk, "cross_script_sequence.nonzero_cells.1137.2561")),
+            200
+        );
+        assert_eq!(
+            int(get(
+                &sdk,
+                "cross_script_sequence.frames.0.tasks.A.vars.1001"
+            )),
+            7
         );
         let order = strings(get(&sdk, "scheduler_order.order"));
         let mut s = Scheduler::new();

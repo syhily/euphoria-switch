@@ -108,6 +108,12 @@ LABELS_ADDR = (
     if GAME
     else 0x7E073C
 )
+ENSURE_SCRIPT = 0x44A75D if GAME else 0x4495BD
+SCRIPTS_ADDR = (
+    game_map.union_displacement(0x7E04D4, lambda c: True)
+    if GAME
+    else 0x7E04D4
+)
 _YSC_ENTRIES = dec.parse_ysc(WORK_ROOT / "gamefull" / "ysbin" / "ysc.ybn")[1]
 _SCRIPT_NAMES = [name for name, _ in _YSC_ENTRIES]
 _GAME_COMMANDS = {name: args for name, args in _YSC_ENTRIES}
@@ -181,12 +187,15 @@ class TaskLoop(Oracle):
                 AFTER_HANDLER_FAST,
                 AFTER_HANDLER_NORMAL,
                 LABEL_LOOKUP,
+                ENSURE_SCRIPT,
             )
         )
         self.label_indices = {}
         self.label_records = []
         self.label_lookups = []
         self.labels_loaded = False
+        self.script_registry = {}
+        self._script_table = None
         self.command_snapshots = []
         self.record_commands = False
         self._skip_snapshot = False
@@ -287,6 +296,18 @@ class TaskLoop(Oracle):
                 }
             )
             self._ret(index)
+            return
+        if a == ENSURE_SCRIPT:
+            script_id = u.reg_read(UC_X86_REG_EAX) & 0xFFFF
+            if script_id not in self.script_registry:
+                try:
+                    script = self.load_ystb(script_id)
+                    script["script_id"] = script_id
+                    self.register_script(script_id, script)
+                except Exception:
+                    self._ret(0)
+                    return
+            self._ret(1)
             return
         if a in (AFTER_HANDLER_FAST, AFTER_HANDLER_NORMAL):
             if self.record_commands and not self._skip_snapshot:
@@ -406,6 +427,22 @@ class TaskLoop(Oracle):
         self.labels_loaded = True
         self.label_table = table
         return image
+
+    def register_script(self, script_id, script):
+        if self._script_table is None:
+            self._script_table = self.raw_alloc(600 * 4)
+            self.e.p32(SCRIPTS_ADDR, self._script_table)
+        if "lines" not in script:
+            script["lines"] = self.raw_alloc(0x100)
+        desc = self.raw_alloc(0x20)
+        self.e.p32(desc + 4, script["group"])
+        self.e.p32(desc + 8, script["argc"])
+        self.e.p32(desc + 0xC, script["argptrs"])
+        self.e.p32(desc + 0x10, script["expr"])
+        self.e.p32(desc + 0x14, script["lines"])
+        self.e.p32(self._script_table + script_id * 4, desc)
+        self.script_registry[script_id] = script
+        return desc
 
     def _ysv_decls(self):
         if not hasattr(self, "_ysv_cache"):
