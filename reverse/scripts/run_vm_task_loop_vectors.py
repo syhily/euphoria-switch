@@ -199,6 +199,29 @@ def run_long_burst_sequence():
     return {"frames": [snap]}
 
 
+def run_per_command_state_sequence():
+    t = TaskLoop()
+    t.declare(1001, 1, init=[0])
+    t.declare(1002, 1, init=[0])
+    s = t.compile(
+        [
+            let(1001, pkt_int(5)),
+            cmd("WAIT", ("FRAME", pkt_int(2), 0, 0)),
+            let(1002, pkt_int(7)),
+            let(1001, pkt_int(1), op=1),
+        ]
+    )
+    t.create_task("A", s)
+    t.make_manager(t.tasks)
+    frames = [t.step_frame(record_commands=True) for _ in range(3)]
+    assert [c["pc"] for c in frames[0]["commands"]] == [1, 2]
+    assert frames[0]["commands"][1]["wait_frames"] == 2
+    assert frames[1]["commands"] == []
+    assert [c["vars"]["1001"] for c in frames[2]["commands"]] == [5, 6]
+    assert frames[2]["commands"][0]["vars"]["1002"] == 7
+    return {"frames": frames}
+
+
 def run_cg_query_sequence():
     t = TaskLoop()
     t.declare(1001, 1, init=[0])
@@ -249,6 +272,7 @@ def run():
         "wait_frame_time_precedence": run_wait_frame_time_precedence(),
         "text_click_wait_sequence": run_text_click_wait_sequence(),
         "long_burst_sequence": run_long_burst_sequence(),
+        "per_command_state_sequence": run_per_command_state_sequence(),
         "scheduler_order": run_scheduler_order(),
         "scheduler_wait_skip": run_scheduler_wait_skip(),
         "cg_query_sequence": run_cg_query_sequence(),

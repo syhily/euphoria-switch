@@ -41,6 +41,8 @@ if GAME:
         )
     }
     PC_ADDR = G["pc"]
+    AFTER_HANDLER_FAST = game_map.instruction(0x404372)
+    AFTER_HANDLER_NORMAL = game_map.instruction(0x4043E7)
 
     def _op_table():
         return game_map.startup_op_table()
@@ -63,6 +65,8 @@ else:
         )
     }
     PC_ADDR = 0x7E04D8
+    AFTER_HANDLER_FAST = 0x404372
+    AFTER_HANDLER_NORMAL = 0x4043E7
 
     def _op_table():
         return None
@@ -133,7 +137,18 @@ class TaskLoop(Oracle):
         self.frame_ts = 0
         self.manager = 0
         self.tasks = []
-        self._hook_addresses((SENTINEL_STUB, CLOCK_STUB, CURSOR_STUB))
+        self._hook_addresses(
+            (
+                SENTINEL_STUB,
+                CLOCK_STUB,
+                CURSOR_STUB,
+                AFTER_HANDLER_FAST,
+                AFTER_HANDLER_NORMAL,
+            )
+        )
+        self.command_snapshots = []
+        self.record_commands = False
+        self._skip_snapshot = False
         self.e.p32(TIME_IAT, CLOCK_STUB)
         self.e.p32(CURSOR_IAT, CURSOR_STUB)
         self.u.mem_write(
@@ -158,6 +173,7 @@ class TaskLoop(Oracle):
                     "pc": pc,
                 }
             )
+            self._skip_snapshot = True
             self._ret(0xFFFFFFFF)
             return
         if a == CLOCK_STUB:
@@ -170,6 +186,23 @@ class TaskLoop(Oracle):
                 dst, struct.pack("<2i", self.cursor[0], self.cursor[1])
             )
             self._ret(0)
+            return
+        if a in (AFTER_HANDLER_FAST, AFTER_HANDLER_NORMAL):
+            if self.record_commands and not self._skip_snapshot:
+                ctx = self.r32(_G[0x7E04C4])
+                self.command_snapshots.append(
+                    {
+                        "task": self.ctx_names.get(ctx, hex(ctx)),
+                        "pc": self.r32(ctx + 0x8010),
+                        "wait_frames": self.r32(ctx + 0x8008),
+                        "wait_deadline": self.r32(ctx + 0x800C),
+                        "vars": {
+                            str(slot): self.read_var(slot)["values"][0]
+                            for slot in self.var_slots
+                        },
+                    }
+                )
+            self._skip_snapshot = False
             return
         super()._hook_code(u, a, size, ud)
 
@@ -341,9 +374,11 @@ class TaskLoop(Oracle):
             },
         }
 
-    def step_frame(self, clock=None):
+    def step_frame(self, clock=None, record_commands=False):
         if clock is not None:
             self.clock = clock
+        self.record_commands = record_commands
+        self.command_snapshots = []
         self.e.p32(_G[0x7E0158], self.frame_ts)
         self.e.p32(_G[0x7E015C], 0)
         self.u.mem_write(_G[0x7E0274], b"\x00")
@@ -359,6 +394,9 @@ class TaskLoop(Oracle):
             "tasks": {t["name"]: self._task_state(t) for t in self.tasks},
             "errors": list(self.errors),
         }
+        if record_commands:
+            snap["commands"] = list(self.command_snapshots)
+        self.record_commands = False
         self.frame_ts += 1
         return snap
 

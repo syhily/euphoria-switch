@@ -5,10 +5,11 @@ timestamp_skip_sequence.identical	true
 wait_frame_time_precedence.identical	true
 text_click_wait_sequence.identical	true
 long_burst_sequence.identical	true
+per_command_state_sequence.identical	true
 scheduler_order.identical	true
 scheduler_wait_skip.identical	true
 cg_query_sequence.identical	true
-identical_cases	10
-compared_cases	10
+identical_cases	11
+compared_cases	11
 differing_leaves	0
 leaves	[]
