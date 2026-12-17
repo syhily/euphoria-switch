@@ -368,6 +368,9 @@ impl Composite {
             transition,
         } in self.inputs
         {
+            if transition.as_ref().is_some_and(|mask| mask.t <= 0) {
+                continue;
+            }
             let count = size.width as usize * 4;
             let sample = |column: u32, row: u32| {
                 if covered.width == 0
