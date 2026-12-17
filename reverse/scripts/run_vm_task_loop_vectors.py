@@ -5,8 +5,8 @@
 through the real scheduler loop, LET/WAIT/CG/CGINFO handlers, real variable store declared from
 the `ysv.ybn` variable image, and the real timer/cursor poll stubs. This suite records
 deterministic multi-frame sequences for LET, WAIT FRAME/TIME, task ordering and wait gating,
-CGINFO query returns, query-dependent IF branches, and real scenario scripts
-`yst00076`/`yst00082`. `--game` runs the same scenarios on the game build through `game_map`;
+CGINFO query returns, query-dependent IF branches, YSLB label resolution via
+`label_flow_sequence`, and real scenario scripts `yst00076`/`yst00082`. `--game` runs the same scenarios on the game build through `game_map`;
 output `vm_task_loop_vectors{_game}.json`, `_game_diff.json`, and flat TSV through
 `flatten_evidence.py`.
 """
@@ -513,6 +513,85 @@ def run_real_script_yst00082():
     }
 
 
+def _label_flow_case(kind):
+    from uc_task_loop import SENTINEL_STUB
+
+    t = TaskLoop()
+    t.load_ysl()
+    target = next(
+        entry for entry in t.label_records if entry["name"] == "es._strlen"
+    )
+    script = t.compile([cmd(kind, (None, pkt_str("es._strlen"), 0, 0))])
+    target_pc = target["pc"]
+    script_id = target["script_id"]
+    count = target_pc + 2
+    handlers = t.raw_alloc(count * 4)
+    argc = t.raw_alloc(count)
+    argptrs = t.raw_alloc(count * 4)
+    group = t.raw_alloc(8)
+    old_handlers = script["handlers"]
+    old_argc = script["argc"]
+    old_argptrs = script["argptrs"]
+    noop = t._noop_handler()
+    for pc in range(count):
+        handler = (
+            SENTINEL_STUB
+            if pc == target_pc
+            else (t.r32(old_handlers) if pc == 0 else noop)
+        )
+        t.e.p32(handlers + pc * 4, handler)
+        t.u.mem_write(
+            argc + pc,
+            bytes((t.u.mem_read(old_argc + pc, 1)[0] if pc == 0 else 0,)),
+        )
+        t.e.p32(
+            argptrs + pc * 4,
+            t.r32(old_argptrs) if pc == 0 else 0,
+        )
+    t.e.p32(group, handlers)
+    t.e.p32(group + 4, handlers)
+    script.update(
+        handlers=handlers,
+        argc=argc,
+        argptrs=argptrs,
+        group=group,
+        length=count,
+        script_id=script_id,
+    )
+    ctx, _node = t.create_task("A", script, z=1)
+    t.make_manager(t.tasks)
+    snap = t.step_frame(record_commands=True)
+    assert snap["errors"] == [], snap["errors"]
+    assert snap["sentinel"] == [{"task": "A", "pc": target_pc}]
+    assert t.label_lookups == [
+        {"name": "es._strlen", "index": 1865}
+    ], t.label_lookups
+    gosub_depth = t.u.mem_read(ctx + 0x24D, 1)[0]
+    if kind == "GOSUB":
+        assert gosub_depth == 1
+    else:
+        assert gosub_depth == 0
+    return {
+        "frames": [snap],
+        "label": target["name"],
+        "label_index": 1865,
+        "target_pc": target_pc,
+        "target_script": script_id,
+        "lookups": list(t.label_lookups),
+        "gosub_depth": gosub_depth,
+        "task_script": int.from_bytes(
+            t.u.mem_read(ctx + 0x8028, 2), "little"
+        ),
+    }
+
+
+def run_label_flow_sequence():
+    return {
+        "gosub": _label_flow_case("GOSUB"),
+        "go": _label_flow_case("GO"),
+    }
+
+
 def run():
     return {
         "let_sequence": run_let_sequence(),
@@ -531,6 +610,7 @@ def run():
         "scheduler_wait_skip": run_scheduler_wait_skip(),
         "cg_query_sequence": run_cg_query_sequence(),
         "query_branch_sequence": run_query_branch_sequence(),
+        "label_flow_sequence": run_label_flow_sequence(),
         "real_script_yst00076": run_real_script_yst00076(),
         "real_script_yst00082": run_real_script_yst00082(),
     }

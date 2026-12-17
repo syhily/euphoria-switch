@@ -3,8 +3,9 @@
 
 `TaskLoop` extends the replay `Oracle` with the engine's real scheduler loop (`0x404208`, game
 twin through `game_map`), pre-bound synthetic or real `.ybn` script tables per task context
-(via `load_ystb` and `uc_ystb.py`, with real variable descriptors from `uc_ysv.py`), the real
-LET operator tables, and controllable `timeGetTime`/cursor-poll stubs. It runs ordinary handlers through the real context fields
+(via `load_ystb` and `uc_ystb.py`, with real variable descriptors from `uc_ysv.py` and
+YSLB label lookups from `uc_ysl.py`), the real LET operator tables, and controllable
+`timeGetTime`/cursor-poll stubs. It runs ordinary handlers through the real context fields
 (`+0x8010` pc, `+0x8014` handler variant group, `+0x8018` argc, `+0x801c` args, `+0x8020`
 expression base, `+0x8024` line table), so LET, WAIT, queries, flow, and task scheduling
 exercise the same VM state as the engine rather than a direct per-command wrapper.
@@ -21,6 +22,7 @@ from uc_cmd import GAME, CmdHarness
 from uc_oracle import HANDLERS, INFO_READ, Oracle, TIME_IAT
 import run_p3_decoder_table as dec
 import uc_ystb
+import uc_ysl
 import uc_ysv
 
 if GAME:
@@ -100,6 +102,12 @@ FLT_OPS = (
 SENTINEL_STUB = 0x0F000320
 CLOCK_STUB = 0x0F000340
 CURSOR_STUB = 0x0F000360
+LABEL_LOOKUP = game_map.game_function(0x4499C4) if GAME else 0x4499C4
+LABELS_ADDR = (
+    game_map.union_displacement(0x7E073C, lambda c: True)
+    if GAME
+    else 0x7E073C
+)
 _YSC_ENTRIES = dec.parse_ysc(WORK_ROOT / "gamefull" / "ysbin" / "ysc.ybn")[1]
 _SCRIPT_NAMES = [name for name, _ in _YSC_ENTRIES]
 _GAME_COMMANDS = {name: args for name, args in _YSC_ENTRIES}
@@ -172,8 +180,13 @@ class TaskLoop(Oracle):
                 CURSOR_STUB,
                 AFTER_HANDLER_FAST,
                 AFTER_HANDLER_NORMAL,
+                LABEL_LOOKUP,
             )
         )
+        self.label_indices = {}
+        self.label_records = []
+        self.label_lookups = []
+        self.labels_loaded = False
         self.command_snapshots = []
         self.record_commands = False
         self._skip_snapshot = False
@@ -263,6 +276,18 @@ class TaskLoop(Oracle):
                 struct.unpack("<q", self.u.mem_read(esp + 12, 8))[0]
             )
             return
+        if a == LABEL_LOOKUP:
+            ptr = u.reg_read(UC_X86_REG_EAX)
+            name = bytes(self.u.mem_read(ptr, 256)).split(b"\x00")[0]
+            index = self.label_indices.get(name, -1)
+            self.label_lookups.append(
+                {
+                    "name": name.decode("cp932", "replace"),
+                    "index": index,
+                }
+            )
+            self._ret(index)
+            return
         if a in (AFTER_HANDLER_FAST, AFTER_HANDLER_NORMAL):
             if self.record_commands and not self._skip_snapshot:
                 ctx = self.r32(_G[0x7E04C4])
@@ -337,15 +362,50 @@ class TaskLoop(Oracle):
         raise KeyError(f"{name} has no keyword {kw}")
 
     def _noop_handler(self):
-        return (
-            game_map.game_function(0x4905C0) if GAME else 0x4905C0
-        )
+        return 0x445BF0 if GAME else 0x4905C0
 
     def _keyword_remap(self, name):
         game_names = [arg for arg, _, _ in _GAME_COMMANDS.get(name, [])]
         sdk_names = [arg for arg, _, _ in COMMANDS.get(name, [])]
         by_name = {arg: i for i, arg in enumerate(sdk_names) if arg}
         return [by_name.get(arg, i) for i, arg in enumerate(game_names)]
+
+    def load_ysl(self):
+        image = uc_ysl.read_ysl(
+            WORK_ROOT / "gamefull" / "ysbin" / "ysl.ybn"
+        )
+        entries = image["entries"]
+        table = self.raw_alloc((len(entries) + 1) * 4)
+        self.label_indices = {}
+        self.label_records = []
+        for index, entry in enumerate(entries):
+            name = entry["name"]
+            name_ptr = self.raw_alloc(len(name) + 1)
+            self.u.mem_write(name_ptr, name + b"\x00")
+            rec = self.raw_alloc(0x20)
+            self.e.p32(rec, name_ptr)
+            self.e.p32(rec + 4, entry["hash"])
+            self.e.p32(rec + 8, entry["pc"])
+            self.u.mem_write(
+                rec + 0xC, struct.pack("<H", entry["script_id"])
+            )
+            self.u.mem_write(
+                rec + 0xE,
+                bytes((entry["if_depth"], entry["loop_depth"])),
+            )
+            self.e.p32(table + index * 4, rec)
+            self.label_indices[name] = index
+            self.label_records.append(
+                {
+                    "name": name.decode("cp932", "replace"),
+                    "pc": entry["pc"],
+                    "script_id": entry["script_id"],
+                }
+            )
+        self.e.p32(LABELS_ADDR, table)
+        self.labels_loaded = True
+        self.label_table = table
+        return image
 
     def _ysv_decls(self):
         if not hasattr(self, "_ysv_cache"):
@@ -586,6 +646,7 @@ class TaskLoop(Oracle):
         self.u.mem_write(_G[0x7E05E8], b"\x00")
         self.sentinel_hits = []
         self.query_values = []
+        self.label_lookups = []
         self.e.custom(LOOP, self.manager, 0, 0, [])
         snap = {
             "frame_ts": self.frame_ts,

@@ -1525,6 +1525,118 @@
       ]
     }
   },
+  "label_flow_sequence": {
+    "gosub": {
+      "frames": [
+        {
+          "frame_ts": 0,
+          "clock": 0,
+          "sentinel": [
+            {
+              "task": "A",
+              "pc": 270
+            }
+          ],
+          "queries": [],
+          "tasks": {
+            "A": {
+              "name": "A",
+              "pc": 270,
+              "timestamp": [
+                0,
+                0
+              ],
+              "wait_frames": 0,
+              "wait_deadline": 0,
+              "vars": {}
+            }
+          },
+          "errors": [],
+          "commands": [
+            {
+              "task": "A",
+              "pc": 270,
+              "frame_ts": 0,
+              "clock": 0,
+              "wait_frames": 0,
+              "wait_deadline": 0,
+              "task_order": [
+                "A"
+              ],
+              "vars": {}
+            }
+          ]
+        }
+      ],
+      "label": "es._strlen",
+      "label_index": 1865,
+      "target_pc": 270,
+      "target_script": 67,
+      "lookups": [
+        {
+          "name": "es._strlen",
+          "index": 1865
+        }
+      ],
+      "gosub_depth": 1,
+      "task_script": 67
+    },
+    "go": {
+      "frames": [
+        {
+          "frame_ts": 0,
+          "clock": 0,
+          "sentinel": [
+            {
+              "task": "A",
+              "pc": 270
+            }
+          ],
+          "queries": [],
+          "tasks": {
+            "A": {
+              "name": "A",
+              "pc": 270,
+              "timestamp": [
+                0,
+                0
+              ],
+              "wait_frames": 0,
+              "wait_deadline": 0,
+              "vars": {}
+            }
+          },
+          "errors": [],
+          "commands": [
+            {
+              "task": "A",
+              "pc": 270,
+              "frame_ts": 0,
+              "clock": 0,
+              "wait_frames": 0,
+              "wait_deadline": 0,
+              "task_order": [
+                "A"
+              ],
+              "vars": {}
+            }
+          ]
+        }
+      ],
+      "label": "es._strlen",
+      "label_index": 1865,
+      "target_pc": 270,
+      "target_script": 67,
+      "lookups": [
+        {
+          "name": "es._strlen",
+          "index": 1865
+        }
+      ],
+      "gosub_depth": 0,
+      "task_script": 67
+    }
+  },
   "real_script_yst00076": {
     "frames": [
       {

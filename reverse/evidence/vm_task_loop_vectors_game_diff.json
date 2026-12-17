@@ -47,14 +47,17 @@
  "query_branch_sequence": {
   "identical": true
  },
+ "label_flow_sequence": {
+  "identical": true
+ },
  "real_script_yst00076": {
   "identical": true
  },
  "real_script_yst00082": {
   "identical": true
  },
- "identical_cases": 18,
- "compared_cases": 18,
+ "identical_cases": 19,
+ "compared_cases": 19,
  "differing_leaves": 0,
  "leaves": []
 }
