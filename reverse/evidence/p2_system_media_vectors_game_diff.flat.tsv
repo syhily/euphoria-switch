@@ -3,9 +3,11 @@ sound_pause_end.identical	true
 fps_input_mouse.identical	true
 movieinfo_ymvinfo_taskinfo.identical	true
 fileinfo.identical	true
+fileinfo_relation.identical	true
+system_screen.identical	true
 taskend_and_task_files.identical	true
-identical_cases	6
-compared_cases	6
+identical_cases	8
+compared_cases	8
 differing_leaves	0
 leaves	[]
 twins.system	"0x43e87c"
@@ -19,5 +21,6 @@ twins.movie_volume	"0x444f70"
 twins.sound_pan	"0x41ca40"
 twins.taskend	"0x44afe4"
 twins.fileinfo	"0x43ac20"
+twins.system_display	"0x449128"
 twins.path_resolver	"0x4585f4"
 twins.vfs_lookup	"0x43b704"

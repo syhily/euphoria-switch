@@ -1,4 +1,2 @@
-FILEINFO FILE+LET+RELATION	"not executed: the handler RELATION branch calls the virtual-file-system object relation method (vtable +0x40), which no harness models; EXIST and SIZE branches are covered in run_p2_system_media.py"
 FLASH FILE+PLAY	"not executed: FLASH FILE+PLAY enters the desktop ActiveX/Flash player COM path; no Flash runtime exists on the Switch target and no scenario reaches the branch"
-SYSTEM SX+SY	"not executed: SYSTEM SX/SY calls the desktop display/window mode APIs rather than a game-state write; the Switch host has a fixed viewport and no scenario reaches this branch"
 TASK ID+SCRIPTPOS	"not executed: TASK[ID SCRIPTPOS] needs a decodable SCRIPTPOS payload naming a script in the yst_list manifest and a live target task; TASK and TASKINFO now run with a real manager task list and script table (run_flow_sequences.py, run_p2_system_media.py), but the scriptpos encoder/decoder table is not installed in the handler harness"

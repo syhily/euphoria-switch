@@ -2823,12 +2823,16 @@ count, unmapped events, name mismatches and every uncovered pair with its corpus
 `--harness-coverage` it also merges the handler keyword coverage that `uc_coverage.py` records at
 every `Engine.cdecl` handler entry (the keyword ids come from the engine context's argument records,
 the handler names from `commands/TABLE-B-NAMED.txt` and the SDK/game pairing): the replay executes
-212/374 corpus pairs and the 162 remaining ones classify as 88 exact suite-executed (both builds),
-70 with every keyword atom suite-executed and 4 documented with reasons in
-`reverse/evidence/corpus_unreachable.json` (desktop screen-mode/Flash/VFS-relation branches and
-the `TASK ID+SCRIPTPOS` node/manifest branch no harness holds). The remaining TASK/TASKEND/
-TASKINFO and WINDOW CGID pairs are executed by `run_flow_sequences.py`, `run_p2_system_media.py`
-and `run_p0_window.py` with live task nodes, a script table and a real layer tree. The suites
+212/374 corpus pairs and the 162 remaining ones classify as 90 exact suite-executed (both builds),
+70 with every keyword atom suite-executed and 2 documented with reasons in
+`reverse/evidence/corpus_unreachable.json` (the desktop Flash/ActiveX branch and the
+`TASK ID+SCRIPTPOS` node/manifest branch no harness holds). `SYSTEM SX+SY` and
+`FILEINFO FILE+LET+RELATION` are executed by `run_p2_system_media.py` through the real handlers:
+the former writes the screen/window dimensions (nonpositive values ignored), the latter records
+a stubbed `FindExecutableA` association (the Switch host has no Windows shell associations and
+returns the empty association). The remaining TASK/TASKEND/TASKINFO and WINDOW CGID pairs are
+executed by `run_flow_sequences.py`, `run_p2_system_media.py` and `run_p0_window.py` with live
+task nodes, a script table and a real layer tree. The suites
 below execute the real handlers with the real variable store and evaluator table
 (`reverse/scripts/uc_cmd.py`), so each statement is `[U]` on the SDK build.
 
@@ -2956,11 +2960,18 @@ pair, 244 → 243 in blue, §15.1b's `0x4028c4`)
   frame's line.
 - `FILEINFO[EXIST]` normalises `/` to `\` and returns `1`/`0` from the file lookup at `0x43ba95`
   (`0x43b704` on the game build — see below).
+- `SYSTEM[SX=n SY=m]` stores the screen size in `0x7e044c`/`0x7e0450`, resizes window 0's client
+  dimensions (`win+0x0c`/`+0x10`), and when the fullscreen/window flags are unset updates the
+  `0x7e0444/48/54/58` copies; nonpositive values are ignored (`system_screen`).
+- `FILEINFO[FILE=... LET=$var RELATION=1]` calls `FindExecutableA` at `0x56d278` and writes the
+  returned association (trimmed of a trailing space) to `var`; the Switch host has no Windows
+  shell association, so the port's `file_association` returns the empty association
+  (`fileinfo_relation`).
 - `TASKEND[ID]` unlinks the named task node from the task manager and decrements its count;
   `TASKINFO[FILE]` writes the script-file table path for the current task (or the `ID`-selected
   task) into a STR variable (`taskend_and_task_files`).
 
-Game build (`p2_system_media_vectors_game.json`, `run_p2_system_media.py --game`: 6/6 suites leaf-identical
+Game build (`p2_system_media_vectors_game.json`, `run_p2_system_media.py --game`: 8/8 suites leaf-identical
 to the SDK run; MOUSE `p2_mouse_vectors_game.json`, `run_p2_mouse_vectors.py --game`: 5/5 identical):
 the volume/pan helpers (`0x41c418→0x41c8d0`, `0x41c588→0x41ca40`, `0x4440d4→0x444f70`)
 and the SYSTEM / SYSTEMINFO / MOUSE / MOVIE / TASK / YMV handlers (`0x43dba0→0x43e87c`,

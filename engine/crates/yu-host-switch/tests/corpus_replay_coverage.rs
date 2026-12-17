@@ -78,7 +78,7 @@ fn corpus_replay_coverage_report_matches_recorded_counts() {
         .expect("uncovered_classes");
     assert_eq!(
         classes.get("suite").and_then(|value| value.as_u64()),
-        Some(88)
+        Some(90)
     );
     assert_eq!(
         classes.get("suite-atoms").and_then(|value| value.as_u64()),
@@ -86,7 +86,7 @@ fn corpus_replay_coverage_report_matches_recorded_counts() {
     );
     assert_eq!(
         classes.get("documented").and_then(|value| value.as_u64()),
-        Some(4)
+        Some(2)
     );
     assert_eq!(
         classes.get("unexercised").and_then(|value| value.as_u64()),
@@ -143,6 +143,6 @@ fn corpus_replay_coverage_report_matches_recorded_counts() {
             other => panic!("unclassified uncovered pair {command} {kw_set}: {other:?}"),
         }
     }
-    assert_eq!((suite, atoms, reasons), (88, 70, 4));
-    assert_eq!(documented.len(), 4);
+    assert_eq!((suite, atoms, reasons), (90, 70, 2));
+    assert_eq!(documented.len(), 2);
 }

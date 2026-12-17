@@ -7,7 +7,7 @@ import math
 import struct
 import sys
 from common import EVIDENCE_ROOT
-from unicorn.x86_const import UC_X86_REG_EAX, UC_X86_REG_ESP
+from unicorn.x86_const import UC_X86_REG_EAX, UC_X86_REG_EIP, UC_X86_REG_ESP
 from uc_cmd import CmdHarness, GAME, handler_for, write_diff
 
 if GAME:
@@ -17,8 +17,10 @@ if GAME:
         handler_for(a)
         for a in (0x43DBA0, 0x43EA14, 0x443374, 0x44449C, 0x449F8C, 0x451414)
     )
+    SYSTEM_DISPLAY = handler_for(0x448148)
     TASKEND = handler_for(0x449C90)
     FILEINFO = handler_for(0x43AB60)
+    FINDEXEC_IAT = game_map.iat_slot(0x56D278)
     SOUND = handler_for(0x446474)
     SND_VOL, MOV_VOL, SND_PAN = (
         game_map.game_function(0x41C418),
@@ -93,8 +95,10 @@ else:
         0x449F8C,
         0x451414,
     )
+    SYSTEM_DISPLAY = 0x448148
     TASKEND = 0x449C90
     FILEINFO = 0x43AB60
+    FINDEXEC_IAT = 0x56D278
     SOUND = 0x446474
     SND_VOL, MOV_VOL, SND_PAN, PATH_RESOLVER, VFS_LOOKUP = (
         0x41C418,
@@ -140,6 +144,25 @@ if GAME:
 else:
     TASK_G = {a: a for a in (0x7E04AC, 0x7E04BC, 0x7E04C8, 0x7E05D0)}
     TASK_HASH = 0x482864
+_SCREEN_ADDRS = (
+    0x7E044C,
+    0x7E0450,
+    0x7E0444,
+    0x7E0448,
+    0x7E0454,
+    0x7E0458,
+    0x7E06EC,
+    0x7E0360,
+    0x7E0364,
+)
+if GAME:
+    _screen_pairs = game_map.function_pairs(0x448148, SYSTEM_DISPLAY, 0x400)
+    SCREEN_G = {
+        a: int(_screen_pairs[hex(a)][0], 16)
+        for a in _SCREEN_ADDRS
+    }
+else:
+    SCREEN_G = {a: a for a in _SCREEN_ADDRS}
 SUFFIX = "_game" if GAME else ""
 
 
@@ -160,7 +183,14 @@ class P2Probe(CmdHarness):
         t_stub = 0x0F000380
         self.u.mem_write(t_stub, b"\xb8" + struct.pack("<I", 12345) + b"\xc3")
         self.e.p32(TIME_IAT, t_stub)
-        self._hook_addresses(tuple(self.stubs) + (PATH_RESOLVER, VFS_LOOKUP))
+        self.find_executable = None
+        self.find_executable_calls = []
+        self.find_stub = 0x0F000400
+        self.u.mem_write(self.find_stub, b"\x31\xc0\xc2\x0c\x00")
+        self.e.p32(FINDEXEC_IAT, self.find_stub)
+        self._hook_addresses(
+            tuple(self.stubs) + (PATH_RESOLVER, VFS_LOOKUP, self.find_stub)
+        )
 
     def _hook_code(self, u, a, size, ud):
         if a in self.stubs:
@@ -173,7 +203,7 @@ class P2Probe(CmdHarness):
             self._ret(0)
             return
         if VFS_LOOKUP is not None and a == VFS_LOOKUP:
-            from unicorn.x86_const import UC_X86_REG_EAX, UC_X86_REG_ECX
+            from unicorn.x86_const import UC_X86_REG_ECX
 
             s = self.cstr(
                 u.reg_read(UC_X86_REG_ECX if VFS_PATH_REG == "ecx" else UC_X86_REG_EAX)
@@ -183,6 +213,27 @@ class P2Probe(CmdHarness):
                 if s.replace("/", "\\") in self.file_exists_set
                 else VFS_ABSENT
             )
+            return
+        if a == self.find_stub:
+            esp = u.reg_read(UC_X86_REG_ESP)
+            path = self.cstr(self.r32(esp + 4))
+            out = self.r32(esp + 12)
+            result = (
+                self.find_executable(path) if self.find_executable is not None else b""
+            )
+            if isinstance(result, str):
+                result = result.encode("cp932")
+            self.find_executable_calls.append(
+                {
+                    "file": path.replace("\\", "/"),
+                    "result": result.decode("latin-1"),
+                }
+            )
+            self.u.mem_write(out, (result + b"\x00") if result else b"\x00")
+            dst = self.r32(esp)
+            self.u.reg_write(UC_X86_REG_ESP, esp + 16)
+            self.u.reg_write(UC_X86_REG_EIP, dst)
+            self.u.reg_write(UC_X86_REG_EAX, 33 if result else 2)
             return
         super()._hook_code(u, a, size, ud)
 
@@ -449,6 +500,66 @@ def case_taskend_and_task_files():
     }
 
 
+def case_system_screen():
+    p = P2Probe()
+    win = p.alloc(0x400, fill=0)
+    p.e.p32(SCREEN_G[0x7E06EC], win)
+    p.e.p32(win + 0xC, 1024)
+    p.e.p32(win + 0x10, 768)
+    out = {}
+    for label, sx, sy in (("set_1280x720", 1280, 720), ("nonpositive_ignored", 0, 720)):
+        r = p.run_handler(
+            SYSTEM_DISPLAY,
+            76,
+            [(2, p.pkt_int(sx)), (3, p.pkt_int(sy))],
+        )
+        assert r == 0 and not p.errors, (label, r, p.errors)
+        out[label] = {
+            "ret": r,
+            "errors": [list(e) for e in p.errors],
+            "screen_x_044c": p.r32(SCREEN_G[0x7E044C]),
+            "screen_y_0450": p.r32(SCREEN_G[0x7E0450]),
+            "window_x_06ec": p.r32(win + 0xC),
+            "window_y_06ec": p.r32(win + 0x10),
+            "client_x_0444": p.r32(SCREEN_G[0x7E0444]),
+            "client_y_0448": p.r32(SCREEN_G[0x7E0448]),
+            "backbuffer_x_0454": p.r32(SCREEN_G[0x7E0454]),
+            "backbuffer_y_0458": p.r32(SCREEN_G[0x7E0458]),
+        }
+    assert out["set_1280x720"]["screen_x_044c"] == 1280
+    assert out["set_1280x720"]["screen_y_0450"] == 720
+    assert out["nonpositive_ignored"]["screen_x_044c"] == 1280
+    assert out["nonpositive_ignored"]["screen_y_0450"] == 720
+    return out
+
+
+def case_fileinfo_relation():
+    p = P2Probe()
+    out = {}
+    for label, stub, expected in (
+        ("shell_association", b"C:\\bin\\app.exe", "C:\\bin\\app.exe"),
+        ("no_association", b"", ""),
+    ):
+        p.find_executable = lambda _path, value=stub: value
+        p.find_executable_calls = []
+        p.decl_var(1120, 3, dims=(), init=[b"initial"])
+        r = p.run_handler(
+            FILEINFO,
+            16,
+            [(1, p.pkt_str("save/slot01.sd")), (6, p.pkt_int(1)), (7, p.pkt_var(1120))],
+            kw_types={1: 1},
+        )
+        value = p.read_var(1120)["values"][0].decode("latin-1")
+        assert r == 0 and not p.errors and value == expected, (label, r, p.errors, value)
+        out[label] = {
+            "ret": r,
+            "errors": [list(e) for e in p.errors],
+            "value": value,
+            "calls": p.find_executable_calls,
+        }
+    return out
+
+
 def main():
     out = {
         "sound_and_movie_volume_pan": case_sound_and_movie_volume_pan(),
@@ -456,6 +567,8 @@ def main():
         "fps_input_mouse": case_fps_input_mouse(),
         "movieinfo_ymvinfo_taskinfo": case_movieinfo_ymvinfo_taskinfo(),
         "fileinfo": case_fileinfo(),
+        "fileinfo_relation": case_fileinfo_relation(),
+        "system_screen": case_system_screen(),
         "taskend_and_task_files": case_taskend_and_task_files(),
     }
     dst = EVIDENCE_ROOT / f"p2_system_media_vectors{SUFFIX}.json"
@@ -478,11 +591,12 @@ def main():
                 "sound_pan": SND_PAN,
                 "taskend": TASKEND,
                 "fileinfo": FILEINFO,
+                "system_display": SYSTEM_DISPLAY,
                 "path_resolver": PATH_RESOLVER,
                 "vfs_lookup": VFS_LOOKUP,
             },
         )
-    print(f"p2 system/media vectors: 5/5 suites passed -> {dst}")
+    print(f"p2 system/media vectors: {len(out)}/{len(out)} suites passed -> {dst}")
 
 
 if __name__ == "__main__":

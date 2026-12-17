@@ -83,6 +83,56 @@
       "val": 0
     }
   },
+  "fileinfo_relation": {
+    "shell_association": {
+      "ret": 0,
+      "errors": [],
+      "value": "C:\\bin\\app.exe",
+      "calls": [
+        {
+          "file": "save/slot01.sd",
+          "result": "C:\\bin\\app.exe"
+        }
+      ]
+    },
+    "no_association": {
+      "ret": 0,
+      "errors": [],
+      "value": "",
+      "calls": [
+        {
+          "file": "save/slot01.sd",
+          "result": ""
+        }
+      ]
+    }
+  },
+  "system_screen": {
+    "set_1280x720": {
+      "ret": 0,
+      "errors": [],
+      "screen_x_044c": 1280,
+      "screen_y_0450": 720,
+      "window_x_06ec": 1280,
+      "window_y_06ec": 720,
+      "client_x_0444": 1280,
+      "client_y_0448": 720,
+      "backbuffer_x_0454": 1280,
+      "backbuffer_y_0458": 720
+    },
+    "nonpositive_ignored": {
+      "ret": 0,
+      "errors": [],
+      "screen_x_044c": 1280,
+      "screen_y_0450": 720,
+      "window_x_06ec": 1280,
+      "window_y_06ec": 720,
+      "client_x_0444": 1280,
+      "client_y_0448": 720,
+      "backbuffer_x_0454": 1280,
+      "backbuffer_y_0458": 720
+    }
+  },
   "taskend_and_task_files": {
     "taskend_id": {
       "ret": 0,

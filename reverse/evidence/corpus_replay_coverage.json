@@ -949,8 +949,8 @@
  ],
  "uncovered_classes": {
   "suite-atoms": 70,
-  "suite": 88,
-  "documented": 4
+  "suite": 90,
+  "documented": 2
  },
  "uncovered_classified": [
   {
@@ -1532,8 +1532,11 @@
    "command": "SYSTEM",
    "kw_set": "SX+SY",
    "corpus_count": 2,
-   "class": "documented",
-   "reason": "not executed: SYSTEM SX/SY calls the desktop display/window mode APIs rather than a game-state write; the Switch host has a fixed viewport and no scenario reaches this branch"
+   "class": "suite",
+   "suites": [
+    "run_p2_system_media:game",
+    "run_p2_system_media:sdk"
+   ]
   },
   {
    "command": "SYSTEMINFO",
@@ -1823,8 +1826,11 @@
    "command": "FILEINFO",
    "kw_set": "FILE+LET+RELATION",
    "corpus_count": 1,
-   "class": "documented",
-   "reason": "not executed: the handler RELATION branch calls the virtual-file-system object relation method (vtable +0x40), which no harness models; EXIST and SIZE branches are covered in run_p2_system_media.py"
+   "class": "suite",
+   "suites": [
+    "run_p2_system_media:game",
+    "run_p2_system_media:sdk"
+   ]
   },
   {
    "command": "FLASH",

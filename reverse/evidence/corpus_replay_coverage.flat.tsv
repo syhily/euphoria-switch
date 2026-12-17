@@ -539,8 +539,8 @@ uncovered.161.command	"YMVINFO"
 uncovered.161.kw_set	"LET+SY"
 uncovered.161.corpus_count	1
 uncovered_classes.suite-atoms	70
-uncovered_classes.suite	88
-uncovered_classes.documented	4
+uncovered_classes.suite	90
+uncovered_classes.documented	2
 uncovered_classified.0.command	"GOSUB"
 uncovered_classified.0.kw_set	"#+PFLT2+PINT3+PINT5+PINT6+PINT7+PINT8+PINT9+PSTR+PSTR4"
 uncovered_classified.0.corpus_count	1200
@@ -858,8 +858,8 @@ uncovered_classified.68.suites	["run_p2_remaining_commands:game","run_p2_remaini
 uncovered_classified.69.command	"SYSTEM"
 uncovered_classified.69.kw_set	"SX+SY"
 uncovered_classified.69.corpus_count	2
-uncovered_classified.69.class	"documented"
-uncovered_classified.69.reason	"not executed: SYSTEM SX/SY calls the desktop display/window mode APIs rather than a game-state write; the Switch host has a fixed viewport and no scenario reaches this branch"
+uncovered_classified.69.class	"suite"
+uncovered_classified.69.suites	["run_p2_system_media:game","run_p2_system_media:sdk"]
 uncovered_classified.70.command	"SYSTEMINFO"
 uncovered_classified.70.kw_set	"LET+NO+TEXTNUM"
 uncovered_classified.70.corpus_count	2
@@ -1019,8 +1019,8 @@ uncovered_classified.103.suites	["run_p2_remaining_commands:game","run_p2_remain
 uncovered_classified.104.command	"FILEINFO"
 uncovered_classified.104.kw_set	"FILE+LET+RELATION"
 uncovered_classified.104.corpus_count	1
-uncovered_classified.104.class	"documented"
-uncovered_classified.104.reason	"not executed: the handler RELATION branch calls the virtual-file-system object relation method (vtable +0x40), which no harness models; EXIST and SIZE branches are covered in run_p2_system_media.py"
+uncovered_classified.104.class	"suite"
+uncovered_classified.104.suites	["run_p2_system_media:game","run_p2_system_media:sdk"]
 uncovered_classified.105.command	"FLASH"
 uncovered_classified.105.kw_set	"FILE+PLAY"
 uncovered_classified.105.corpus_count	1
