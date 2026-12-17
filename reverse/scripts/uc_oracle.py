@@ -229,23 +229,6 @@ class Oracle(CmdHarness):
         self.root = self.nodes["W0"]
         self.nodes[":/W0"] = self.root
         self.mark_full_dirty("W0")
-        node, img = self.add_node(
-            "__screen_black__",
-            "W0",
-            viewport[0],
-            viewport[1],
-            z=-(1 << 63),
-            e=1,
-            alpha=256,
-            mode=0,
-            flag7e=0,
-        )
-        self.u.mem_write(
-            self.r32(img + BUF),
-            b"\x00\x00\x00\xff" * (viewport[0] * viewport[1]),
-        )
-        self.mark_full_dirty("__screen_black__")
-        self.screen_black = node
 
     def _hook_code(self, u, a, size, ud):
         from unicorn.x86_const import UC_X86_REG_ESP
@@ -462,6 +445,11 @@ class Oracle(CmdHarness):
         in the port `Surface` channel order."""
         img = self.r32(self.root + 0x34)
         saved_flag = bytes(self.u.mem_read(img + FLAG, 1))
+        w = self.i32(img + W)
+        h = self.i32(img + H)
+        buf = self.r32(img + BUF)
+        if buf != 0 and w > 0 and h > 0:
+            self.u.mem_write(buf, b"\x00\x00\x00\xff" * (w * h))
         compose = game_map.game_function(0x421904) if GAME else 0x421904
         self.e.cdecl(compose, [self.root, 0, 0])
         self.u.mem_write(img + FLAG, saved_flag)
@@ -520,9 +508,6 @@ class Oracle(CmdHarness):
             while node:
                 name_ptr = self.r32(node + NODE_NAME)
                 name = self.cstr(name_ptr) if name_ptr else ""
-                if name == "__screen_black__":
-                    node = self.r32(node + NODE_NEXT)
-                    continue
                 path = f"{prefix}/{name}" if name else prefix
                 if self.r32(node + 0x34):
                     out[path] = self._row(node, path)
@@ -538,8 +523,6 @@ class Oracle(CmdHarness):
         children of the root window are indexed by name and re-read on a miss or a stale hit.
         """
         parts = path.split("/")[1:]
-        if "__screen_black__" in parts:
-            return None
         if not hasattr(self, "_child_index"):
             self._child_index = {}
         node = self.sentinel

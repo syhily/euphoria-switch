@@ -1796,8 +1796,8 @@ selected frames. `run_p4_replay_oracle.py --frame-digests` calls the real CPU co
 raw dumps (`--frame-raw-dir`) to report `diff_pixels` and the first differing coordinate. The oracle's
 Pillow asset loader applies the engine's post-decode transparent-pixel normaliser (`0x426af0`, game
 `0x4265b0`: `alpha == 0` pixels become RGB `(128,128,128)`), matching `decode_asset` in the port; the
-compose path saves/restores root `+0x7e` and supplies a hidden opaque-black base layer
-`__screen_black__` filtered out of the layer table, and `rgb_digest` ignores the root alpha byte
+compose path saves/restores root `+0x7e` and prefills the root buffer with opaque black
+before composing, and `rgb_digest` ignores the root alpha byte
 because the presented port surface is opaque. Frames from the first `CGACT TEXT` onward are classified
 `pixel_not_comparable["gdi-text"]`, not pixel passes. Final both-build matrix results: `boot-title`
 780/780 and `title-config` 540/540 strict frames match RGB digests on both builds; the other 13
