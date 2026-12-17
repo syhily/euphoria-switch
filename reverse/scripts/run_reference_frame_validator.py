@@ -57,6 +57,15 @@ def main():
         write_manifest(root, "f" * 64)
         frames, errors = checker.validate(root)
         assert len(frames) == 1 and any("sha256 mismatch" in e for e in errors)
+        manifest = json.loads((root / "manifest.json").read_text(encoding="utf-8"))
+        manifest["frames"] = [manifest["frames"][0], dict(manifest["frames"][0])]
+        (root / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+        frames, errors = checker.validate(root)
+        assert any("duplicate file" in e for e in errors), errors
+        manifest["frames"] = [dict(manifest["frames"][0], file="../outside.png")]
+        (root / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+        frames, errors = checker.validate(root)
+        assert any("escapes root" in e for e in errors), errors
     print("reference frame validator self-test passed")
 
 
