@@ -106,6 +106,34 @@ fn normal_runtime_soft_save_load_roundtrip() {
 
 #[test]
 #[ignore = "requires local game data"]
+fn normal_runtime_prefetch_title_settles_without_trace_or_preload() {
+    let (saves, mut e) = boot("prefetch-title");
+    ticks(&mut e, 540);
+    {
+        let gfx = e.gfx_state().unwrap();
+        assert!(
+            gfx.images().is_empty(),
+            "deferred image operations remain after title settle: {:?}",
+            gfx.images().len()
+        );
+        assert!(gfx.logical_layer_count() > 0);
+    }
+    let (resident_bytes, _evicted) = e.texture_cache_bytes();
+    assert!(resident_bytes > 0);
+    assert!(e.script_errors().is_empty(), "{:?}", e.script_errors());
+    call(&mut e, b"ES.TITLE.BTN.CONFIG.ON", 120);
+    ticks(&mut e, 60);
+    {
+        let gfx = e.gfx_state().unwrap();
+        assert!(gfx.logical_layer_count() > 0);
+        assert!(!gfx.layer_snapshot().is_empty());
+    }
+    assert!(e.script_errors().is_empty(), "{:?}", e.script_errors());
+    let _ = saves;
+}
+
+#[test]
+#[ignore = "requires local game data"]
 fn fixed_seed_randomized_title_navigation_search() {
     const SEED: u64 = 0x1234_5678_9abc_def0;
     let (saves, mut e) = boot("random-search");

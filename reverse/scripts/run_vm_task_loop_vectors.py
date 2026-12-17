@@ -1,0 +1,190 @@
+#!/usr/bin/env python3
+"""Phase-IV task-loop vectors on the real VM scheduler (`0x404208`).
+
+`reverse/scripts/uc_task_loop.py` runs pre-bound script tables through the real scheduler loop,
+LET/WAIT/CG/CGINFO handlers, real variable store, and the real timer/cursor poll stubs. This suite
+records deterministic multi-frame sequences for LET, WAIT FRAME/TIME, task ordering and wait
+gating, and CGINFO query returns. `--game` runs the same scenarios on the game build through
+`game_map`; output `vm_task_loop_vectors{_game}.json`, `_game_diff.json`, and flat TSV through
+`flatten_evidence.py`.
+"""
+
+import json
+import sys
+
+from common import EVIDENCE_ROOT
+from uc_cmd import GAME, write_diff
+from uc_task_loop import TaskLoop, cmd, let, pkt_int, pkt_str, pkt_var
+
+SUFFIX = "_game" if GAME else ""
+
+
+def run_let_sequence():
+    t = TaskLoop()
+    t.declare(1001, 1, init=[0])
+    s = t.compile(
+        [
+            let(1001, pkt_int(5)),
+            let(1001, pkt_int(7), op=1),
+            let(1001, pkt_int(2), op=2),
+            let(1001, pkt_int(3), op=3),
+        ]
+    )
+    t.create_task("A", s)
+    t.make_manager(t.tasks)
+    snap = t.step_frame()
+    assert snap["tasks"]["A"]["vars"]["1001"] == 30
+    assert snap["errors"] == []
+    return {"frames": [snap]}
+
+
+def run_wait_frame_sequence():
+    t = TaskLoop()
+    t.declare(1001, 1, init=[0])
+    s = t.compile(
+        [
+            let(1001, pkt_int(5)),
+            cmd("WAIT", ("FRAME", pkt_int(2), 0, 0)),
+            let(1001, pkt_int(7), op=1),
+        ]
+    )
+    t.create_task("A", s)
+    t.make_manager(t.tasks)
+    frames = [t.step_frame() for _ in range(3)]
+    assert frames[0]["tasks"]["A"]["pc"] == 2
+    assert frames[0]["tasks"]["A"]["wait_frames"] == 2
+    assert frames[0]["tasks"]["A"]["vars"]["1001"] == 5
+    assert frames[1]["tasks"]["A"]["wait_frames"] == 1
+    assert frames[1]["sentinel"] == []
+    assert frames[2]["tasks"]["A"]["wait_frames"] == 0
+    assert frames[2]["tasks"]["A"]["vars"]["1001"] == 12
+    assert frames[2]["sentinel"] == [{"task": "A", "pc": 3}]
+    return {"frames": frames}
+
+
+def run_wait_time_sequence():
+    t = TaskLoop()
+    t.declare(1001, 1, init=[0])
+    s = t.compile(
+        [
+            cmd("WAIT", ("TIME", pkt_int(5), 0, 0)),
+            let(1001, pkt_int(9)),
+        ]
+    )
+    t.create_task("A", s)
+    t.make_manager(t.tasks)
+    frames = [t.step_frame(clock=c) for c in (1000, 1004, 1005)]
+    assert frames[0]["tasks"]["A"]["wait_deadline"] == 1005
+    assert frames[1]["tasks"]["A"]["vars"]["1001"] == 0
+    assert frames[1]["sentinel"] == []
+    assert frames[2]["tasks"]["A"]["wait_deadline"] == 0
+    assert frames[2]["tasks"]["A"]["vars"]["1001"] == 9
+    assert frames[2]["sentinel"] == [{"task": "A", "pc": 2}]
+    return {"frames": frames}
+
+
+def run_scheduler_order():
+    t = TaskLoop()
+    for slot in (1001, 1002, 1003):
+        t.declare(slot, 1, init=[0])
+    a = t.compile([let(1001, pkt_int(1))])
+    b = t.compile([let(1002, pkt_int(2))])
+    c = t.compile([let(1003, pkt_int(3))])
+    t.create_task("A", a, z=1)
+    t.create_task("B", b, z=1)
+    t.create_task("C", c, z=5)
+    t.make_manager(t.tasks)
+    snap = t.step_frame()
+    order = [hit["task"] for hit in snap["sentinel"]]
+    assert order == ["C", "B", "A"], order
+    assert snap["tasks"]["A"]["vars"] == {
+        "1001": 1,
+        "1002": 2,
+        "1003": 3,
+    }
+    return {"frames": [snap], "order": order}
+
+
+def run_scheduler_wait_skip():
+    t = TaskLoop()
+    for slot in (1001, 1002, 1003):
+        t.declare(slot, 1, init=[0])
+    a = t.compile([let(1001, pkt_int(1))])
+    b = t.compile([let(1002, pkt_int(2))])
+    c = t.compile([let(1003, pkt_int(3))])
+    t.create_task("A", a, z=1)
+    t.create_task("B", b, z=1, wait_frames=2)
+    t.create_task("C", c, z=5)
+    t.make_manager(t.tasks)
+    frames = [t.step_frame(), t.step_frame()]
+    first = [hit["task"] for hit in frames[0]["sentinel"]]
+    second = [hit["task"] for hit in frames[1]["sentinel"]]
+    assert first == ["C", "A"], first
+    assert second == ["C", "B", "A"], second
+    return {"frames": frames}
+
+
+def run_cg_query_sequence():
+    t = TaskLoop()
+    t.declare(1001, 1, init=[0])
+    s = t.compile(
+        [
+            cmd(
+                "CG",
+                ("ID", pkt_str("L"), 1, 0),
+                ("Z", pkt_int(1), 0, 0),
+                ("FILE", pkt_str(""), 1, 0),
+            ),
+            cmd(
+                "CGINFO",
+                ("ID", pkt_str("L"), 1, 0),
+                ("EXIST", pkt_int(1), 0, 0),
+                ("LET", pkt_var(1001), 0, 0),
+            ),
+            cmd(
+                "CGINFO",
+                ("ID", pkt_str("L"), 1, 0),
+                ("SX", pkt_int(1), 0, 0),
+                ("LET", pkt_var(1001), 0, 0),
+            ),
+            cmd(
+                "CGINFO",
+                ("ID", pkt_str("L"), 1, 0),
+                ("SY", pkt_int(1), 0, 0),
+                ("LET", pkt_var(1001), 0, 0),
+            ),
+        ]
+    )
+    t.create_task("A", s)
+    t.make_manager(t.tasks)
+    snap = t.step_frame()
+    assert snap["queries"] == [1, 1, 1], snap["queries"]
+    layer = t.layer_row(":/W0/L")
+    assert layer is not None and layer[0] == "image"
+    assert layer[9] == 1 and layer[10] == 1
+    return {"frames": [snap], "layer": layer}
+
+
+def run():
+    return {
+        "let_sequence": run_let_sequence(),
+        "wait_frame_sequence": run_wait_frame_sequence(),
+        "wait_time_sequence": run_wait_time_sequence(),
+        "scheduler_order": run_scheduler_order(),
+        "scheduler_wait_skip": run_scheduler_wait_skip(),
+        "cg_query_sequence": run_cg_query_sequence(),
+    }
+
+
+def main():
+    out = run()
+    with open(EVIDENCE_ROOT / f"vm_task_loop_vectors{SUFFIX}.json", "w") as f:
+        json.dump(out, f, indent=2)
+    print(json.dumps(out, indent=2))
+    if GAME:
+        write_diff("vm_task_loop_vectors", out)
+    print(f"vm task-loop vectors{SUFFIX}: {len(out)}/{len(out)} passed")
+
+
+if __name__ == "__main__":
+    main()

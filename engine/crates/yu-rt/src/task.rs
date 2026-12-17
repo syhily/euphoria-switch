@@ -1234,6 +1234,149 @@ mod tests {
     }
 
     #[test]
+    fn vm_task_loop_vectors_match_port_let_wait_and_pump_order() {
+        use crate::test_evidence::{get, int, ints, rows};
+        let sdk = rows(include_str!(
+            "../../../../reverse/evidence/vm_task_loop_vectors.flat.tsv"
+        ));
+        let game = rows(include_str!(
+            "../../../../reverse/evidence/vm_task_loop_vectors_game.flat.tsv"
+        ));
+        assert_eq!(sdk.len(), game.len());
+        for (path, value) in &sdk {
+            assert_eq!(get(&game, path), value, "{path}");
+        }
+        let diff = rows(include_str!(
+            "../../../../reverse/evidence/vm_task_loop_vectors_game_diff.flat.tsv"
+        ));
+        assert_eq!(get(&diff, "differing_leaves"), "0");
+        assert_eq!(get(&diff, "identical_cases"), "6");
+        assert_eq!(
+            int(get(&sdk, "let_sequence.frames.0.tasks.A.vars.1001")),
+            30
+        );
+        assert_eq!(
+            int(get(
+                &sdk,
+                "wait_frame_sequence.frames.0.tasks.A.wait_frames"
+            )),
+            2
+        );
+        assert_eq!(
+            int(get(&sdk, "wait_frame_sequence.frames.0.tasks.A.vars.1001")),
+            5
+        );
+        assert_eq!(
+            int(get(
+                &sdk,
+                "wait_frame_sequence.frames.1.tasks.A.wait_frames"
+            )),
+            1
+        );
+        assert_eq!(
+            int(get(&sdk, "wait_frame_sequence.frames.2.tasks.A.vars.1001")),
+            12
+        );
+        assert_eq!(
+            int(get(
+                &sdk,
+                "wait_time_sequence.frames.0.tasks.A.wait_deadline"
+            )),
+            1005
+        );
+        assert_eq!(
+            int(get(&sdk, "wait_time_sequence.frames.2.tasks.A.vars.1001")),
+            9
+        );
+        assert_eq!(
+            ints(get(&sdk, "cg_query_sequence.frames.0.queries")),
+            vec![1, 1, 1]
+        );
+        let order = strings(get(&sdk, "scheduler_order.order"));
+        let mut s = Scheduler::new();
+        for name in order.iter().rev() {
+            s.spawn(seed(name));
+        }
+        let mut exec = MockExec::new();
+        for name in order.iter().rev() {
+            exec = exec.script(name, vec![StepOutcome::Yield]);
+        }
+        s.tick_frame(&mut exec, 0);
+        assert_eq!(exec.calls, order);
+        let mut s = Scheduler::new();
+        s.spawn(seed("A"));
+        s.node_mut("A").unwrap().wait_frames = 2;
+        let mut exec = MockExec::new().script("A", vec![StepOutcome::Yield; 2]);
+        s.tick_frame(&mut exec, 0);
+        assert!(exec.calls.is_empty());
+        assert_eq!(s.node_mut("A").unwrap().wait_frames, 1);
+        s.tick_frame(&mut exec, 0);
+        assert_eq!(exec.calls, vec!["A".to_string()]);
+        assert_eq!(s.node_mut("A").unwrap().wait_frames, 0);
+    }
+
+    #[test]
+    fn fixed_seed_randomized_scheduler_matches_reference_order_and_wait_gates() {
+        const SEED: u64 = 0x9e37_79b9_7f4a_7c15;
+        let mut rng = SEED;
+        for trial in 0..64u64 {
+            let mut next = || {
+                rng ^= rng << 13;
+                rng ^= rng >> 7;
+                rng ^= rng << 17;
+                rng
+            };
+            let count = 3 + (next() as usize % 4);
+            let priorities = [-5i64, 0, 1, 1, 50, 100];
+            let mut nodes: Vec<(i64, usize, String, u32, Option<u32>)> = Vec::new();
+            let mut s = Scheduler::new();
+            let mut exec = MockExec::new();
+            for i in 0..count {
+                let id = format!("t{i}");
+                let priority = priorities[(next() as usize) % priorities.len()];
+                let wait = (next() % 4) as u32;
+                let deadline = if next() & 1 == 0 {
+                    Some(100 + (next() % 5) as u32)
+                } else {
+                    None
+                };
+                s.spawn(seed_z(&id, priority));
+                s.node_mut(&id).unwrap().wait_frames = wait;
+                s.node_mut(&id).unwrap().deadline_ms = deadline;
+                nodes.push((priority, i, id.clone(), wait, deadline));
+                exec = exec.script(&id, vec![StepOutcome::Yield; 5]);
+            }
+            for frame in 0..4u32 {
+                let now = 98 + frame * 2;
+                for (_, _, _, wait, deadline) in nodes.iter_mut() {
+                    *wait = wait.saturating_sub(1);
+                    if let Some(at) = *deadline {
+                        if now >= at {
+                            *deadline = None;
+                        }
+                    }
+                }
+                let mut order: Vec<&(i64, usize, String, u32, Option<u32>)> =
+                    nodes.iter().collect();
+                order.sort_by(|a, b| b.0.cmp(&a.0).then_with(|| b.1.cmp(&a.1)));
+                let expected: Vec<String> = order
+                    .into_iter()
+                    .filter(|(_, _, _, wait, deadline)| {
+                        *wait == 0 && deadline.is_none_or(|at| now >= at)
+                    })
+                    .map(|(_, _, id, _, _)| id.clone())
+                    .collect();
+                exec.calls.clear();
+                s.tick_frame(&mut exec, now);
+                assert_eq!(
+                    exec.calls, expected,
+                    "seed {SEED:#x} trial {trial} frame {frame}"
+                );
+            }
+        }
+    }
+
+    #[test]
     fn main_task_defaults_to_priority_100_and_id_system() {
         let seed = TaskSeed::main(0, 0);
         assert_eq!(seed.id, "SYSTEM");
