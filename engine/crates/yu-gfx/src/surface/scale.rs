@@ -166,19 +166,23 @@ pub fn size4(
     }
     let ratio = ratio as i64;
     let [left, top, _, _] = region;
-    let mut out = Vec::with_capacity(size.width as usize * size.height as usize * 4);
-    for y in 0..size.height {
-        for x in 0..size.width {
-            let sx = left + i64::from(x) * ratio;
-            let sy = top + i64::from(y) * ratio;
-            let mut pixel = [0u8; 4];
+    let mut out = vec![0u8; size.width as usize * size.height as usize * 4];
+    let stride = size.width as usize * 4;
+    if stride == 0 {
+        return Some(out);
+    }
+    for (y, line) in out.chunks_exact_mut(stride).enumerate() {
+        let sy = top + y as i64 * ratio;
+        let (upper, lower) = (row(src, sy), row(src, sy + 1));
+        for (x, pixel) in line.chunks_exact_mut(4).enumerate() {
+            let sx = left + x as i64 * ratio;
             if ratio == 1 {
-                pixel = texel(src, sx, sy);
+                pixel.copy_from_slice(&in_row(upper, sx));
             } else if ratio == 2 && profile == ScaleProfile::Modern {
-                let p00 = texel(src, sx, sy);
-                let p10 = texel(src, sx, sy + 1);
-                let p01 = texel(src, sx + 1, sy);
-                let p11 = texel(src, sx + 1, sy + 1);
+                let p00 = in_row(upper, sx);
+                let p10 = in_row(lower, sx);
+                let p01 = in_row(upper, sx + 1);
+                let p11 = in_row(lower, sx + 1);
                 for c in 0..4 {
                     pixel[c] = average((
                         average((u32::from(p00[c]), u32::from(p10[c]))),
@@ -189,16 +193,15 @@ pub fn size4(
                 let count = ratio * ratio;
                 for c in 0..4 {
                     let mut sum = 0i16;
-                    for row in 0..ratio {
+                    for r in 0..ratio {
                         for column in 0..ratio {
-                            let pixel = texel(src, sx + column, sy + row);
-                            sum = sum.wrapping_add(i16::from(pixel[c]));
+                            let sample = texel(src, sx + column, sy + r);
+                            sum = sum.wrapping_add(i16::from(sample[c]));
                         }
                     }
                     pixel[c] = (sum as i32 / count as i32) as u8;
                 }
             }
-            out.extend_from_slice(&pixel);
         }
     }
     Some(out)
@@ -313,6 +316,92 @@ mod tests {
             height: 3,
         };
         assert!(bilinear(&tiny, empty, [0, 0, 0, 0], ScaleProfile::Modern).is_empty());
+    }
+
+    fn reference_size4(
+        src: &Texture,
+        size: SizeU32,
+        region: [i64; 4],
+        profile: ScaleProfile,
+    ) -> Option<Vec<u8>> {
+        let ratio = (src.width / size.width) as i64;
+        let [left, top, _, _] = region;
+        let mut out = Vec::new();
+        for y in 0..size.height {
+            for x in 0..size.width {
+                let sx = left + i64::from(x) * ratio;
+                let sy = top + i64::from(y) * ratio;
+                let mut pixel = [0u8; 4];
+                if ratio == 1 {
+                    pixel = texel(src, sx, sy);
+                } else if ratio == 2 && profile == ScaleProfile::Modern {
+                    let p00 = texel(src, sx, sy);
+                    let p10 = texel(src, sx, sy + 1);
+                    let p01 = texel(src, sx + 1, sy);
+                    let p11 = texel(src, sx + 1, sy + 1);
+                    for c in 0..4 {
+                        pixel[c] = average((
+                            average((u32::from(p00[c]), u32::from(p10[c]))),
+                            average((u32::from(p01[c]), u32::from(p11[c]))),
+                        )) as u8;
+                    }
+                } else {
+                    let count = ratio * ratio;
+                    for c in 0..4 {
+                        let mut sum = 0i16;
+                        for r in 0..ratio {
+                            for column in 0..ratio {
+                                let sample = texel(src, sx + column, sy + r);
+                                sum = sum.wrapping_add(i16::from(sample[c]));
+                            }
+                        }
+                        pixel[c] = (sum as i32 / count as i32) as u8;
+                    }
+                }
+                out.extend_from_slice(&pixel);
+            }
+        }
+        Some(out)
+    }
+
+    /// The row-sampled box filter is a pure speedup: every pixel equals the per-texel
+    /// reference for the ratio 1 copy, the pavgb `r=2` kernel and the generic ratios,
+    /// including the zero-filled out-of-range samples (§7.8b).
+    #[test]
+    fn row_sampled_size4_matches_the_per_texel_reference() {
+        let mut state = 0xd1b5_4a32_d192_ed03u64;
+        let mut next = move || {
+            state ^= state << 13;
+            state ^= state >> 7;
+            state ^= state << 17;
+            state
+        };
+        for case in 0..200 {
+            let (w, h) = (1 + next() % 9, 1 + next() % 7);
+            let src = Texture {
+                width: w as u32,
+                height: h as u32,
+                rgba: (0..w * h * 4).map(|_| next() as u8).collect(),
+            };
+            let size = SizeU32 {
+                width: 1 + (next() % 5) as u32,
+                height: 1 + (next() % 5) as u32,
+            };
+            let x = (next() % 7) as i64 - 2;
+            let y = (next() % 7) as i64 - 2;
+            let region = [x, y, x + 3, y + 3];
+            if src.width / size.width == 0 {
+                assert_eq!(size4(&src, size, region, ScaleProfile::Modern), None);
+                continue;
+            }
+            for profile in [ScaleProfile::Modern, ScaleProfile::Legacy] {
+                assert_eq!(
+                    size4(&src, size, region, profile),
+                    reference_size4(&src, size, region, profile),
+                    "case {case} src={w}x{h} dst={size:?} region={region:?} {profile:?}"
+                );
+            }
+        }
     }
 
     fn generated(width: u32, height: u32) -> Texture {
