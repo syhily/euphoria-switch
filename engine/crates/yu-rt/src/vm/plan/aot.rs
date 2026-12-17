@@ -14,6 +14,10 @@ enum Reg {
     Negate(usize),
     StrArgEq(u8, usize, u16, bool),
     StrArrEq(u16, usize, u16, bool),
+    StrArrLit(u16, usize, u16, bool),
+    Input(usize),
+    KeyCode(u16),
+    SysInt(u16),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -236,6 +240,10 @@ fn lower(op: Op, exprs: &[ExprOp]) -> Option<Statement> {
             LoadLc => Reg::Counter,
             StrSysEqLit { which, span, ne } => Reg::StrArgEq(which, stack.pop()?, span, ne),
             StrArr1EqVar { arr, var, ne } => Reg::StrArrEq(arr, stack.pop()?, var, ne),
+            StrArr1EqLit { var, span, ne } => Reg::StrArrLit(var, stack.pop()?, span, ne),
+            LoadInp => Reg::Input(stack.pop()?),
+            LoadKeyCode(code) => Reg::KeyCode(code),
+            LoadSys(id) => Reg::SysInt(id),
             LoadPint | LoadRint => {
                 let Reg::Imm(n @ 1..=16) = regs[stack.pop()?] else {
                     return None;
@@ -809,7 +817,11 @@ impl Vm {
             ));
         }
         selected.sort_by_key(|(_, id, pc, _)| (*id, *pc));
-        eprintln!("yu-aot: scripts={} missing={missing} commands={total} native_ir={eligible} candidates={candidates} native_blocks={}",ids.len(),selected.len());
+        eprintln!(
+            "yu-aot: scripts={} missing={missing} commands={total} native_ir={eligible} candidates={candidates} native_blocks={}",
+            ids.len(),
+            selected.len()
+        );
         let loops = selected
             .iter()
             .filter(|(_, _, _, body)| is_loop(body))
@@ -1038,18 +1050,26 @@ impl BlockValues {
             Reg::Negate(a) => Reg::Negate(ids[a]),
             Reg::StrArgEq(which, i, span, ne) => Reg::StrArgEq(which, ids[i], span, ne),
             Reg::StrArrEq(arr, i, var, ne) => Reg::StrArrEq(arr, ids[i], var, ne),
+            Reg::StrArrLit(arr, i, span, ne) => Reg::StrArrLit(arr, ids[i], span, ne),
+            Reg::Input(i) => Reg::Input(ids[i]),
             _ => reg.clone(),
         }
     }
 
     fn commit(&mut self, sink: &Sink, ids: &[usize], result: usize) {
+        self.live.retain(|key, _| !matches!(key, Reg::SysInt(_)));
         match *sink {
             Sink::Declare(v)
             | Sink::Assign(v, _)
             | Sink::Array(v, ..)
             | Sink::Shift(v, false, _) => {
-                self.live
-                    .retain(|key, _| !matches!(key, Reg::Load(id) | Reg::Index(id, _) | Reg::Cell(id, ..) if *id == v));
+                self.live.retain(|key, _| {
+                    !matches!(
+                        key,
+                        Reg::Load(id) | Reg::Index(id, _) | Reg::Cell(id, ..) | Reg::SysInt(id)
+                            if *id == v
+                    ) && !matches!(key, Reg::StrArrEq(arr, ..) | Reg::StrArrLit(arr, ..) if *arr == v)
+                });
                 let stored = match sink {
                     Sink::Declare(_) | Sink::Assign(_, 0) => Reg::Load(v),
                     Sink::Array(_, 0, indices) => match indices.as_slice() {
@@ -1064,6 +1084,8 @@ impl BlockValues {
             Sink::Shift(v, true, _) => {
                 self.live
                     .retain(|key, _| !matches!(key, Reg::StrArrEq(arr, _, var, _) if *arr == v || *var == v));
+                self.live
+                    .retain(|key, _| !matches!(key, Reg::StrArrLit(arr, ..) if *arr == v));
             }
             _ => self.live.clear(),
         }
@@ -1138,13 +1160,29 @@ fn emit(out: &mut String, id: u32, pc: usize, body: &[Statement]) {
                         }
                     }
                     if ids.len() == 3 && window.contains(&i) {
-                        format!("match row{} {{ Some(ref cells)=>cells[{}], None=>vm.store.array_int_2d(at({v}),r{a},r{b})? }}", window.start, i - window.start)
+                        format!(
+                            "match row{} {{ Some(ref cells)=>cells[{}], None=>vm.store.array_int_2d(at({v}),r{a},r{b})? }}",
+                            window.start,
+                            i - window.start
+                        )
                     } else {
                         format!("vm.store.array_int_2d(at({v}),r{a},r{b})?")
                     }
                 }
-                Reg::StrArgEq(which,i,span,ne)=>format!("i64::from((vm.str_sys_slice(st,{which},r{i})?==vm.compiled[{id}].as_ref()?.str_bytes({span}))^{ne})"),
-                Reg::StrArrEq(arr,i,var,ne)=>format!("i64::from((vm.store.array_str_1d(VarRef::new(VarSpace::Dollar,{arr}),r{i})?==vm.store.scalar_str(VarRef::new(VarSpace::Dollar,{var}))?)^{ne})"),
+                Reg::StrArgEq(which, i, span, ne) => format!(
+                    "i64::from((vm.str_sys_slice(st,{which},r{i})?==vm.compiled[{id}].as_ref()?.str_bytes({span}))^{ne})"
+                ),
+                Reg::StrArrEq(arr, i, var, ne) => format!(
+                    "i64::from((vm.store.array_str_1d(VarRef::new(VarSpace::Dollar,{arr}),r{i})?==vm.store.scalar_str(VarRef::new(VarSpace::Dollar,{var}))?)^{ne})"
+                ),
+                Reg::StrArrLit(arr, i, span, ne) => format!(
+                    "i64::from((vm.store.array_str_1d(VarRef::new(VarSpace::Dollar,{arr}),r{i})?==vm.compiled[{id}].as_ref()?.str_bytes({span}))^{ne})"
+                ),
+                Reg::Input(i) => format!("vm.input.inp(r{i}).ok()?"),
+                Reg::KeyCode(code) => format!("vm.input.counter_code({code}i64)"),
+                Reg::SysInt(sys) => format!(
+                    "{{if vm.other.is_some(){{return None;}}crate::sysvar::read(vm,st,VarRef::new(VarSpace::At,{sys}),&[]).ok()?.as_int()?}}"
+                ),
                 Reg::Counter => "st.loops.last().map_or(0,|l|l.counter)".into(),
                 Reg::Param(ret, slot) => format!(
                     "match &st.frames.last()?.{}[{slot}] {{None=>0,Some(Value::Int(v))=>*v,_=>return None}}",
@@ -1285,8 +1323,20 @@ fn emit_fragmented_statement(
             Reg::Load(v) => format!("vm.store.scalar_int(at({v}))?"),
             Reg::Index(v, a) => format!("vm.store.array_int_1d(at({v}),r{a})?"),
             Reg::Cell(v, a, b) => format!("vm.store.array_int_2d(at({v}),r{a},r{b})?"),
-            Reg::StrArgEq(which, i, span, ne) => format!("i64::from((vm.str_sys_slice(st,{which},r{i})?==vm.compiled[{id}].as_ref()?.str_bytes({span}))^{ne})"),
-            Reg::StrArrEq(arr, i, var, ne) => format!("i64::from((vm.store.array_str_1d(VarRef::new(VarSpace::Dollar,{arr}),r{i})?==vm.store.scalar_str(VarRef::new(VarSpace::Dollar,{var}))?)^{ne})"),
+            Reg::StrArgEq(which, i, span, ne) => format!(
+                "i64::from((vm.str_sys_slice(st,{which},r{i})?==vm.compiled[{id}].as_ref()?.str_bytes({span}))^{ne})"
+            ),
+            Reg::StrArrEq(arr, i, var, ne) => format!(
+                "i64::from((vm.store.array_str_1d(VarRef::new(VarSpace::Dollar,{arr}),r{i})?==vm.store.scalar_str(VarRef::new(VarSpace::Dollar,{var}))?)^{ne})"
+            ),
+            Reg::StrArrLit(arr, i, span, ne) => format!(
+                "i64::from((vm.store.array_str_1d(VarRef::new(VarSpace::Dollar,{arr}),r{i})?==vm.compiled[{id}].as_ref()?.str_bytes({span}))^{ne})"
+            ),
+            Reg::Input(i) => format!("vm.input.inp(r{i}).ok()?"),
+            Reg::KeyCode(code) => format!("vm.input.counter_code({code}i64)"),
+            Reg::SysInt(sys) => format!(
+                "{{if vm.other.is_some(){{return None;}}crate::sysvar::read(vm,st,VarRef::new(VarSpace::At,{sys}),&[]).ok()?.as_int()?}}"
+            ),
             Reg::Counter => "st.loops.last().map_or(0,|l|l.counter)".into(),
             Reg::Param(ret, slot) => format!(
                 "match &st.frames.last()?.{}[{slot}] {{None=>0,Some(Value::Int(v))=>*v,_=>return None}}",
@@ -2064,6 +2114,75 @@ mod tests {
     }
 
     #[test]
+    fn string_array_literal_input_key_and_system_conditions_lower_natively() {
+        let branch = |exprs: &[ExprOp]| {
+            let stmt = lower(
+                Op {
+                    opcode: 30,
+                    plan: Plan::If {
+                        cond: ExprRef::Code {
+                            start: 0,
+                            len: exprs.len() as u16,
+                        },
+                        else_pc: 0,
+                        end_pc: 9,
+                        fused_end_opcode: 0,
+                    },
+                },
+                exprs,
+            )
+            .unwrap();
+            assert!(matches!(stmt.sink, Sink::Branch(0, 9, 0)));
+            stmt
+        };
+        let literal = branch(&[
+            ExprOp::LoadVar(VarRef::new(VarSpace::At, 1583)),
+            ExprOp::StrArr1EqLit {
+                var: 1193,
+                span: 4,
+                ne: true,
+            },
+        ]);
+        assert_eq!(
+            literal.regs[literal.result],
+            Reg::StrArrLit(1193, 0, 4, true)
+        );
+        let input = branch(&[
+            ExprOp::LoadVar(VarRef::new(VarSpace::At, 1499)),
+            ExprOp::LoadVar(VarRef::new(VarSpace::At, 1500)),
+            ExprOp::LoadArr2(VarRef::new(VarSpace::At, 1269)),
+            ExprOp::LoadInp,
+            ExprOp::ConstI32(0),
+            ExprOp::Bin(62),
+        ]);
+        assert_eq!(input.regs[3], Reg::Input(2));
+        let key = branch(&[
+            ExprOp::LoadKeyCode(18),
+            ExprOp::ConstI32(0),
+            ExprOp::Bin(62),
+        ]);
+        assert_eq!(key.regs[0], Reg::KeyCode(18));
+        let system = branch(&[ExprOp::LoadSys(91)]);
+        assert_eq!(system.regs[system.result], Reg::SysInt(91));
+        #[cfg(not(target_os = "horizon"))]
+        {
+            let mut generated = String::new();
+            emit(&mut generated, 0, 0, &[literal, input, key, system]);
+            assert!(generated.contains("array_str_1d(VarRef::new(VarSpace::Dollar,1193),r"));
+            assert!(generated.contains("vm.input.inp(r"));
+            assert!(generated.contains("vm.input.counter_code(18i64)"));
+            assert!(generated.contains("if vm.other.is_some(){return None;}crate::sysvar::read(vm,st,VarRef::new(VarSpace::At,91),&[]).ok()?.as_int()?"));
+            let mut values = BlockValues::default();
+            values.live.insert(Reg::StrArrLit(1193, 0, 4, true), 7);
+            values.live.insert(Reg::SysInt(1194), 8);
+            values.commit(&Sink::Shift(1193, true, true), &[0], 0);
+            assert!(!values.live.contains_key(&Reg::StrArrLit(1193, 0, 4, true)));
+            values.commit(&Sink::Assign(1195, 0), &[0], 0);
+            assert!(!values.live.contains_key(&Reg::SysInt(1194)));
+        }
+    }
+
+    #[test]
     fn string_parts_stay_in_native_blocks_and_advance_pc() {
         let string = |declare| Op {
             opcode: 73,
@@ -2834,7 +2953,16 @@ mod tests {
         for stmt in body {
             assert_eq!(stmt.regs, [Reg::Load(1400), Reg::Binary(0x2b, 0, 0)]);
         }
-        assert!(lower(set, &[load, ExprOp::LoadSys(1), ExprOp::Bin(0x2b)]).is_none());
+        let system = scalar(ExprRef::Code { start: 0, len: 1 });
+        let exprs = [ExprOp::LoadSys(1)];
+        let body = block(&[system, system], &exprs, 0);
+        assert_eq!(body.len(), 2);
+        #[cfg(not(target_os = "horizon"))]
+        {
+            let mut generated = String::new();
+            emit(&mut generated, 0, 0, &body);
+            assert_eq!(generated.matches("sysvar::read(").count(), 2);
+        }
         assert!(lower(set, &[load, ExprOp::Bin(0x2b), load]).is_none());
     }
 }
