@@ -55,7 +55,7 @@
           "sample": "yst00000.ybn pc946/L1464"
         },
         {
-          "kw_set": "#+PINT3+PINT4+PINT5+PFLT+PFLT2",
+          "kw_set": "#+PFLT+PFLT2+PINT3+PINT4+PINT5",
           "count": 4862,
           "sample": "yst00025.ybn pc258/L433"
         },
@@ -95,12 +95,12 @@
           "sample": "yst00000.ybn pc220/L348"
         },
         {
-          "kw_set": "#+PINT3+PINT5+PINT6+PINT7+PFLT2+PSTR+PSTR4",
+          "kw_set": "#+PFLT2+PINT3+PINT5+PINT6+PINT7+PSTR+PSTR4",
           "count": 1799,
           "sample": "yst00071.ybn pc5/L82"
         },
         {
-          "kw_set": "#+PINT3+PINT5+PINT6+PINT7+PINT8+PINT9+PFLT2+PSTR+PSTR4",
+          "kw_set": "#+PFLT2+PINT3+PINT5+PINT6+PINT7+PINT8+PINT9+PSTR+PSTR4",
           "count": 1200,
           "sample": "yst00140.ybn pc4/L18"
         },
@@ -180,7 +180,7 @@
           "sample": "yst00018.ybn pc384/L1163"
         },
         {
-          "kw_set": "#+PSTR+PSTR2+PSTR3+PSTR4+PSTR5+PSTR6+PSTR7+PSTR8+PSTR9+PSTR10",
+          "kw_set": "#+PSTR+PSTR10+PSTR2+PSTR3+PSTR4+PSTR5+PSTR6+PSTR7+PSTR8+PSTR9",
           "count": 52,
           "sample": "yst00138.ybn pc26/L8"
         },
@@ -240,7 +240,7 @@
           "sample": "yst00009.ybn pc148/L313"
         },
         {
-          "kw_set": "#+PINT2+PFLT",
+          "kw_set": "#+PFLT+PINT2",
           "count": 4,
           "sample": "yst00026.ybn pc1488/L2119"
         },
@@ -255,7 +255,7 @@
           "sample": "yst00008.ybn pc51/L88"
         },
         {
-          "kw_set": "#+PINT+PINT3+PFLT2",
+          "kw_set": "#+PFLT2+PINT+PINT3",
           "count": 3,
           "sample": "yst00026.ybn pc1469/L2070"
         },
@@ -280,7 +280,7 @@
           "sample": "yst00026.ybn pc1476/L2086"
         },
         {
-          "kw_set": "#+PINT7+PINT8+PFLT3+PFLT4+PFLT5+PFLT6+PSTR+PSTR2",
+          "kw_set": "#+PFLT3+PFLT4+PFLT5+PFLT6+PINT7+PINT8+PSTR+PSTR2",
           "count": 2,
           "sample": "yst00026.ybn pc5302/L7614"
         },
@@ -300,22 +300,22 @@
           "sample": "yst00018.ybn pc145/L276"
         },
         {
-          "kw_set": "#+PINT+PFLT2",
+          "kw_set": "#+PFLT2+PINT",
           "count": 1,
           "sample": "yst00026.ybn pc1415/L1916"
         },
         {
-          "kw_set": "#+PINT+PINT2+PINT5+PINT7+PINT8+PFLT3+PFLT4+PFLT6",
+          "kw_set": "#+PFLT3+PFLT4+PFLT6+PINT+PINT2+PINT5+PINT7+PINT8",
           "count": 1,
           "sample": "yst00026.ybn pc1417/L1920"
         },
         {
-          "kw_set": "#+PINT+PINT7+PFLT2+PFLT3+PFLT4+PFLT5+PFLT6",
+          "kw_set": "#+PFLT2+PFLT3+PFLT4+PFLT5+PFLT6+PINT+PINT7",
           "count": 1,
           "sample": "yst00026.ybn pc1425/L1928"
         },
         {
-          "kw_set": "#+PINT+PINT2+PFLT3",
+          "kw_set": "#+PFLT3+PINT+PINT2",
           "count": 1,
           "sample": "yst00026.ybn pc1467/L2065"
         },
@@ -350,7 +350,7 @@
           "sample": "yst00134.ybn pc359/L187"
         },
         {
-          "kw_set": "#+PINT+PINT2+PINT3+PINT4+PINT5+PINT6+PINT7+PINT8+PINT9+PINT10",
+          "kw_set": "#+PINT+PINT10+PINT2+PINT3+PINT4+PINT5+PINT6+PINT7+PINT8+PINT9",
           "count": 1,
           "sample": "yst00154.ybn pc67/L46"
         }
@@ -373,1556 +373,26 @@
     "RETURNCODE": {
       "count": 34034,
       "keywords_used": {
-        "kw1": 462,
-        "kw2": 462,
-        "kw3": 460,
-        "kw4": 458,
-        "kw5": 455,
-        "kw6": 451,
-        "kw7": 446,
-        "kw8": 442,
-        "kw9": 430,
-        "kw10": 417,
-        "kw11": 410,
-        "kw12": 406,
-        "kw13": 394,
-        "kw14": 388,
-        "kw15": 384,
-        "kw16": 382,
-        "kw17": 375,
-        "kw18": 373,
-        "kw19": 361,
-        "kw20": 357,
-        "kw21": 349,
-        "kw22": 345,
-        "kw23": 340,
-        "kw24": 336,
-        "kw25": 335,
-        "kw26": 332,
-        "kw27": 327,
-        "kw28": 323,
-        "kw29": 316,
-        "kw30": 314,
-        "kw31": 309,
-        "kw32": 302,
-        "kw33": 298,
-        "kw34": 297,
-        "kw35": 293,
-        "kw36": 291,
-        "kw37": 288,
-        "kw38": 282,
-        "kw39": 278,
-        "kw40": 273,
-        "kw41": 269,
-        "kw42": 263,
-        "kw43": 258,
-        "kw44": 257,
-        "kw45": 255,
-        "kw46": 254,
-        "kw47": 252,
-        "kw48": 244,
-        "kw49": 242,
-        "kw50": 237,
-        "kw51": 232,
-        "kw52": 226,
-        "kw53": 224,
-        "kw54": 222,
-        "kw55": 219,
-        "kw56": 218,
-        "kw57": 216,
-        "kw58": 214,
-        "kw59": 210,
-        "kw60": 209,
-        "kw61": 206,
-        "kw62": 203,
-        "kw63": 202,
-        "kw64": 201,
-        "kw65": 197,
-        "kw66": 193,
-        "kw67": 192,
-        "kw68": 190,
-        "kw69": 187,
-        "kw70": 185,
-        "kw71": 183,
-        "kw72": 180,
-        "kw73": 178,
-        "kw74": 174,
-        "kw75": 173,
-        "kw76": 171,
-        "kw77": 167,
-        "kw78": 166,
-        "kw79": 163,
-        "kw80": 161,
-        "kw81": 159,
-        "kw82": 154,
-        "kw83": 154,
-        "kw84": 153,
-        "kw85": 149,
-        "kw86": 147,
-        "kw87": 146,
-        "kw88": 145,
-        "kw89": 142,
-        "kw90": 141,
-        "kw91": 139,
-        "kw92": 137,
-        "kw93": 135,
-        "kw94": 131,
-        "kw95": 130,
-        "kw96": 129,
-        "kw97": 126,
-        "kw98": 124,
-        "kw99": 123,
-        "kw100": 123,
-        "kw101": 123,
-        "kw102": 123,
-        "kw103": 121,
-        "kw104": 119,
-        "kw105": 117,
-        "kw106": 117,
-        "kw107": 117,
-        "kw108": 115,
-        "kw109": 113,
-        "kw110": 113,
-        "kw111": 112,
-        "kw112": 111,
-        "kw113": 111,
-        "kw114": 110,
-        "kw115": 109,
-        "kw116": 109,
-        "kw117": 108,
-        "kw118": 107,
-        "kw119": 105,
-        "kw120": 103,
-        "kw121": 101,
-        "kw122": 101,
-        "kw123": 100,
-        "kw124": 99,
-        "kw125": 98,
-        "kw126": 97,
-        "kw127": 96,
-        "kw128": 93,
-        "kw129": 91,
-        "kw130": 91,
-        "kw131": 90,
-        "kw132": 88,
-        "kw133": 86,
-        "kw134": 86,
-        "kw135": 84,
-        "kw136": 84,
-        "kw137": 82,
-        "kw138": 81,
-        "kw139": 80,
-        "kw140": 79,
-        "kw141": 79,
-        "kw142": 78,
-        "kw143": 76,
-        "kw144": 75,
-        "kw145": 75,
-        "kw146": 75,
-        "kw147": 74,
-        "kw148": 72,
-        "kw149": 72,
-        "kw150": 72,
-        "kw151": 72,
-        "kw152": 71,
-        "kw153": 71,
-        "kw154": 69,
-        "kw155": 67,
-        "kw156": 66,
-        "kw157": 64,
-        "kw158": 61,
-        "kw159": 61,
-        "kw160": 61,
-        "kw161": 61,
-        "kw162": 60,
-        "kw163": 60,
-        "kw164": 59,
-        "kw165": 57,
-        "kw166": 56,
-        "kw167": 56,
-        "kw168": 56,
-        "kw169": 56,
-        "kw170": 55,
-        "kw171": 53,
-        "kw172": 50,
-        "kw173": 50,
-        "kw174": 50,
-        "kw175": 48,
-        "kw176": 47,
-        "kw177": 47,
-        "kw178": 46,
-        "kw179": 45,
-        "kw180": 45,
-        "kw181": 45,
-        "kw182": 45,
-        "kw183": 44,
-        "kw184": 43,
-        "kw185": 43,
-        "kw186": 43,
-        "kw187": 43,
-        "kw188": 42,
-        "kw189": 42,
-        "kw190": 41,
-        "kw191": 39,
-        "kw192": 39,
-        "kw193": 39,
-        "kw194": 36,
-        "kw195": 36,
-        "kw196": 35,
-        "kw197": 34,
-        "kw198": 34,
-        "kw199": 33,
-        "kw200": 33,
-        "kw201": 31,
-        "kw202": 30,
-        "kw203": 30,
-        "kw204": 29,
-        "kw205": 26,
-        "kw206": 23,
-        "kw207": 23,
-        "kw208": 22,
-        "kw209": 22,
-        "kw210": 22,
-        "kw211": 20,
-        "kw212": 20,
-        "kw213": 20,
-        "kw214": 20,
-        "kw215": 20,
-        "kw216": 20,
-        "kw217": 20,
-        "kw218": 20,
-        "kw219": 20,
-        "kw220": 19,
-        "kw221": 19,
-        "kw222": 19,
-        "kw223": 19,
-        "kw224": 19,
-        "kw225": 18,
-        "kw226": 17,
-        "kw227": 17,
-        "kw228": 17,
-        "kw229": 17,
-        "kw230": 16,
-        "kw231": 15,
-        "kw232": 15,
-        "kw233": 15,
-        "kw234": 15,
-        "kw235": 15,
-        "kw236": 14,
-        "kw237": 14,
-        "kw238": 14,
-        "kw239": 14,
-        "kw240": 14,
-        "kw241": 14,
-        "kw242": 14,
-        "kw243": 14,
-        "kw244": 14,
-        "kw245": 14,
-        "kw246": 14,
-        "kw247": 14,
-        "kw248": 14,
-        "kw249": 14,
-        "kw250": 12,
-        "kw251": 12,
-        "kw252": 12,
-        "kw253": 12,
-        "kw254": 11,
-        "kw255": 11,
-        "kw0": 10
+        "(positional)": 34034
       },
-      "distinct_kw_sets": 256,
+      "distinct_kw_sets": 1,
       "kw_sets": [
         {
-          "kw_set": "kw1",
-          "count": 462,
+          "kw_set": "(none)",
+          "count": 34034,
           "sample": "yst00138.ybn pc42/L24"
-        },
-        {
-          "kw_set": "kw2",
-          "count": 462,
-          "sample": "yst00138.ybn pc44/L26"
-        },
-        {
-          "kw_set": "kw3",
-          "count": 460,
-          "sample": "yst00138.ybn pc46/L28"
-        },
-        {
-          "kw_set": "kw4",
-          "count": 458,
-          "sample": "yst00138.ybn pc57/L48"
-        },
-        {
-          "kw_set": "kw5",
-          "count": 455,
-          "sample": "yst00138.ybn pc60/L52"
-        },
-        {
-          "kw_set": "kw6",
-          "count": 451,
-          "sample": "yst00138.ybn pc64/L54"
-        },
-        {
-          "kw_set": "kw7",
-          "count": 446,
-          "sample": "yst00138.ybn pc66/L56"
-        },
-        {
-          "kw_set": "kw8",
-          "count": 442,
-          "sample": "yst00138.ybn pc68/L58"
-        },
-        {
-          "kw_set": "kw9",
-          "count": 430,
-          "sample": "yst00138.ybn pc70/L60"
-        },
-        {
-          "kw_set": "kw10",
-          "count": 417,
-          "sample": "yst00138.ybn pc72/L62"
-        },
-        {
-          "kw_set": "kw11",
-          "count": 410,
-          "sample": "yst00138.ybn pc74/L64"
-        },
-        {
-          "kw_set": "kw12",
-          "count": 406,
-          "sample": "yst00138.ybn pc76/L66"
-        },
-        {
-          "kw_set": "kw13",
-          "count": 394,
-          "sample": "yst00138.ybn pc78/L68"
-        },
-        {
-          "kw_set": "kw14",
-          "count": 388,
-          "sample": "yst00138.ybn pc80/L70"
-        },
-        {
-          "kw_set": "kw15",
-          "count": 384,
-          "sample": "yst00138.ybn pc82/L72"
-        },
-        {
-          "kw_set": "kw16",
-          "count": 382,
-          "sample": "yst00138.ybn pc84/L74"
-        },
-        {
-          "kw_set": "kw17",
-          "count": 375,
-          "sample": "yst00138.ybn pc86/L76"
-        },
-        {
-          "kw_set": "kw18",
-          "count": 373,
-          "sample": "yst00138.ybn pc90/L78"
-        },
-        {
-          "kw_set": "kw19",
-          "count": 361,
-          "sample": "yst00138.ybn pc92/L80"
-        },
-        {
-          "kw_set": "kw20",
-          "count": 357,
-          "sample": "yst00138.ybn pc94/L82"
-        },
-        {
-          "kw_set": "kw21",
-          "count": 349,
-          "sample": "yst00138.ybn pc96/L84"
-        },
-        {
-          "kw_set": "kw22",
-          "count": 345,
-          "sample": "yst00138.ybn pc98/L86"
-        },
-        {
-          "kw_set": "kw23",
-          "count": 340,
-          "sample": "yst00138.ybn pc100/L88"
-        },
-        {
-          "kw_set": "kw24",
-          "count": 336,
-          "sample": "yst00138.ybn pc102/L90"
-        },
-        {
-          "kw_set": "kw25",
-          "count": 335,
-          "sample": "yst00138.ybn pc106/L92"
-        },
-        {
-          "kw_set": "kw26",
-          "count": 332,
-          "sample": "yst00138.ybn pc110/L94"
-        },
-        {
-          "kw_set": "kw27",
-          "count": 327,
-          "sample": "yst00138.ybn pc112/L96"
-        },
-        {
-          "kw_set": "kw28",
-          "count": 323,
-          "sample": "yst00138.ybn pc115/L101"
-        },
-        {
-          "kw_set": "kw29",
-          "count": 316,
-          "sample": "yst00138.ybn pc117/L103"
-        },
-        {
-          "kw_set": "kw30",
-          "count": 314,
-          "sample": "yst00138.ybn pc120/L108"
-        },
-        {
-          "kw_set": "kw31",
-          "count": 309,
-          "sample": "yst00138.ybn pc122/L110"
-        },
-        {
-          "kw_set": "kw32",
-          "count": 302,
-          "sample": "yst00138.ybn pc124/L112"
-        },
-        {
-          "kw_set": "kw33",
-          "count": 298,
-          "sample": "yst00138.ybn pc126/L114"
-        },
-        {
-          "kw_set": "kw34",
-          "count": 297,
-          "sample": "yst00138.ybn pc128/L116"
-        },
-        {
-          "kw_set": "kw35",
-          "count": 293,
-          "sample": "yst00138.ybn pc130/L118"
-        },
-        {
-          "kw_set": "kw36",
-          "count": 291,
-          "sample": "yst00138.ybn pc132/L120"
-        },
-        {
-          "kw_set": "kw37",
-          "count": 288,
-          "sample": "yst00138.ybn pc134/L122"
-        },
-        {
-          "kw_set": "kw38",
-          "count": 282,
-          "sample": "yst00138.ybn pc136/L124"
-        },
-        {
-          "kw_set": "kw39",
-          "count": 278,
-          "sample": "yst00138.ybn pc138/L126"
-        },
-        {
-          "kw_set": "kw40",
-          "count": 273,
-          "sample": "yst00138.ybn pc140/L128"
-        },
-        {
-          "kw_set": "kw41",
-          "count": 269,
-          "sample": "yst00138.ybn pc146/L130"
-        },
-        {
-          "kw_set": "kw42",
-          "count": 263,
-          "sample": "yst00138.ybn pc150/L132"
-        },
-        {
-          "kw_set": "kw43",
-          "count": 258,
-          "sample": "yst00138.ybn pc154/L134"
-        },
-        {
-          "kw_set": "kw44",
-          "count": 257,
-          "sample": "yst00138.ybn pc156/L136"
-        },
-        {
-          "kw_set": "kw45",
-          "count": 255,
-          "sample": "yst00138.ybn pc158/L138"
-        },
-        {
-          "kw_set": "kw46",
-          "count": 254,
-          "sample": "yst00138.ybn pc160/L140"
-        },
-        {
-          "kw_set": "kw47",
-          "count": 252,
-          "sample": "yst00138.ybn pc162/L142"
-        },
-        {
-          "kw_set": "kw48",
-          "count": 244,
-          "sample": "yst00138.ybn pc164/L144"
-        },
-        {
-          "kw_set": "kw49",
-          "count": 242,
-          "sample": "yst00138.ybn pc166/L146"
-        },
-        {
-          "kw_set": "kw50",
-          "count": 237,
-          "sample": "yst00138.ybn pc170/L148"
-        },
-        {
-          "kw_set": "kw51",
-          "count": 232,
-          "sample": "yst00138.ybn pc175/L158"
-        },
-        {
-          "kw_set": "kw52",
-          "count": 226,
-          "sample": "yst00138.ybn pc177/L160"
-        },
-        {
-          "kw_set": "kw53",
-          "count": 224,
-          "sample": "yst00138.ybn pc179/L162"
-        },
-        {
-          "kw_set": "kw54",
-          "count": 222,
-          "sample": "yst00138.ybn pc181/L164"
-        },
-        {
-          "kw_set": "kw55",
-          "count": 219,
-          "sample": "yst00138.ybn pc183/L166"
-        },
-        {
-          "kw_set": "kw56",
-          "count": 218,
-          "sample": "yst00138.ybn pc185/L168"
-        },
-        {
-          "kw_set": "kw57",
-          "count": 216,
-          "sample": "yst00138.ybn pc200/L183"
-        },
-        {
-          "kw_set": "kw58",
-          "count": 214,
-          "sample": "yst00138.ybn pc202/L185"
-        },
-        {
-          "kw_set": "kw59",
-          "count": 210,
-          "sample": "yst00138.ybn pc204/L187"
-        },
-        {
-          "kw_set": "kw60",
-          "count": 209,
-          "sample": "yst00138.ybn pc206/L189"
-        },
-        {
-          "kw_set": "kw61",
-          "count": 206,
-          "sample": "yst00138.ybn pc209/L194"
-        },
-        {
-          "kw_set": "kw62",
-          "count": 203,
-          "sample": "yst00138.ybn pc216/L209"
-        },
-        {
-          "kw_set": "kw63",
-          "count": 202,
-          "sample": "yst00138.ybn pc218/L211"
-        },
-        {
-          "kw_set": "kw64",
-          "count": 201,
-          "sample": "yst00138.ybn pc222/L213"
-        },
-        {
-          "kw_set": "kw65",
-          "count": 197,
-          "sample": "yst00138.ybn pc224/L215"
-        },
-        {
-          "kw_set": "kw66",
-          "count": 193,
-          "sample": "yst00138.ybn pc228/L217"
-        },
-        {
-          "kw_set": "kw67",
-          "count": 192,
-          "sample": "yst00138.ybn pc232/L219"
-        },
-        {
-          "kw_set": "kw68",
-          "count": 190,
-          "sample": "yst00138.ybn pc234/L221"
-        },
-        {
-          "kw_set": "kw69",
-          "count": 187,
-          "sample": "yst00138.ybn pc236/L223"
-        },
-        {
-          "kw_set": "kw70",
-          "count": 185,
-          "sample": "yst00138.ybn pc241/L232"
-        },
-        {
-          "kw_set": "kw71",
-          "count": 183,
-          "sample": "yst00138.ybn pc243/L234"
-        },
-        {
-          "kw_set": "kw72",
-          "count": 180,
-          "sample": "yst00138.ybn pc245/L236"
-        },
-        {
-          "kw_set": "kw73",
-          "count": 178,
-          "sample": "yst00138.ybn pc247/L238"
-        },
-        {
-          "kw_set": "kw74",
-          "count": 174,
-          "sample": "yst00138.ybn pc251/L240"
-        },
-        {
-          "kw_set": "kw75",
-          "count": 173,
-          "sample": "yst00138.ybn pc253/L242"
-        },
-        {
-          "kw_set": "kw76",
-          "count": 171,
-          "sample": "yst00138.ybn pc255/L244"
-        },
-        {
-          "kw_set": "kw77",
-          "count": 167,
-          "sample": "yst00138.ybn pc257/L246"
-        },
-        {
-          "kw_set": "kw78",
-          "count": 166,
-          "sample": "yst00138.ybn pc259/L248"
-        },
-        {
-          "kw_set": "kw79",
-          "count": 163,
-          "sample": "yst00138.ybn pc261/L250"
-        },
-        {
-          "kw_set": "kw80",
-          "count": 161,
-          "sample": "yst00138.ybn pc263/L252"
-        },
-        {
-          "kw_set": "kw81",
-          "count": 159,
-          "sample": "yst00138.ybn pc267/L258"
-        },
-        {
-          "kw_set": "kw82",
-          "count": 154,
-          "sample": "yst00138.ybn pc269/L261"
-        },
-        {
-          "kw_set": "kw83",
-          "count": 154,
-          "sample": "yst00138.ybn pc271/L263"
-        },
-        {
-          "kw_set": "kw84",
-          "count": 153,
-          "sample": "yst00138.ybn pc273/L265"
-        },
-        {
-          "kw_set": "kw85",
-          "count": 149,
-          "sample": "yst00143.ybn pc370/L389"
-        },
-        {
-          "kw_set": "kw86",
-          "count": 147,
-          "sample": "yst00143.ybn pc372/L391"
-        },
-        {
-          "kw_set": "kw87",
-          "count": 146,
-          "sample": "yst00143.ybn pc376/L393"
-        },
-        {
-          "kw_set": "kw88",
-          "count": 145,
-          "sample": "yst00145.ybn pc223/L277"
-        },
-        {
-          "kw_set": "kw89",
-          "count": 142,
-          "sample": "yst00145.ybn pc225/L279"
-        },
-        {
-          "kw_set": "kw90",
-          "count": 141,
-          "sample": "yst00145.ybn pc227/L281"
-        },
-        {
-          "kw_set": "kw91",
-          "count": 139,
-          "sample": "yst00145.ybn pc229/L283"
-        },
-        {
-          "kw_set": "kw92",
-          "count": 137,
-          "sample": "yst00145.ybn pc233/L288"
-        },
-        {
-          "kw_set": "kw93",
-          "count": 135,
-          "sample": "yst00145.ybn pc235/L290"
-        },
-        {
-          "kw_set": "kw94",
-          "count": 131,
-          "sample": "yst00145.ybn pc238/L296"
-        },
-        {
-          "kw_set": "kw95",
-          "count": 130,
-          "sample": "yst00145.ybn pc248/L306"
-        },
-        {
-          "kw_set": "kw96",
-          "count": 129,
-          "sample": "yst00145.ybn pc257/L314"
-        },
-        {
-          "kw_set": "kw97",
-          "count": 126,
-          "sample": "yst00145.ybn pc259/L316"
-        },
-        {
-          "kw_set": "kw98",
-          "count": 124,
-          "sample": "yst00145.ybn pc261/L318"
-        },
-        {
-          "kw_set": "kw99",
-          "count": 123,
-          "sample": "yst00146.ybn pc333/L337"
-        },
-        {
-          "kw_set": "kw100",
-          "count": 123,
-          "sample": "yst00146.ybn pc336/L340"
-        },
-        {
-          "kw_set": "kw101",
-          "count": 123,
-          "sample": "yst00146.ybn pc340/L343"
-        },
-        {
-          "kw_set": "kw102",
-          "count": 123,
-          "sample": "yst00146.ybn pc342/L345"
-        },
-        {
-          "kw_set": "kw103",
-          "count": 121,
-          "sample": "yst00146.ybn pc344/L347"
-        },
-        {
-          "kw_set": "kw104",
-          "count": 119,
-          "sample": "yst00146.ybn pc350/L354"
-        },
-        {
-          "kw_set": "kw105",
-          "count": 117,
-          "sample": "yst00146.ybn pc356/L361"
-        },
-        {
-          "kw_set": "kw106",
-          "count": 117,
-          "sample": "yst00146.ybn pc358/L363"
-        },
-        {
-          "kw_set": "kw107",
-          "count": 117,
-          "sample": "yst00146.ybn pc364/L370"
-        },
-        {
-          "kw_set": "kw108",
-          "count": 115,
-          "sample": "yst00146.ybn pc366/L372"
-        },
-        {
-          "kw_set": "kw109",
-          "count": 113,
-          "sample": "yst00146.ybn pc372/L379"
-        },
-        {
-          "kw_set": "kw110",
-          "count": 113,
-          "sample": "yst00146.ybn pc374/L381"
-        },
-        {
-          "kw_set": "kw111",
-          "count": 112,
-          "sample": "yst00146.ybn pc377/L384"
-        },
-        {
-          "kw_set": "kw112",
-          "count": 111,
-          "sample": "yst00146.ybn pc383/L391"
-        },
-        {
-          "kw_set": "kw113",
-          "count": 111,
-          "sample": "yst00146.ybn pc385/L393"
-        },
-        {
-          "kw_set": "kw114",
-          "count": 110,
-          "sample": "yst00146.ybn pc387/L395"
-        },
-        {
-          "kw_set": "kw115",
-          "count": 109,
-          "sample": "yst00146.ybn pc389/L397"
-        },
-        {
-          "kw_set": "kw116",
-          "count": 109,
-          "sample": "yst00146.ybn pc391/L399"
-        },
-        {
-          "kw_set": "kw117",
-          "count": 108,
-          "sample": "yst00146.ybn pc393/L401"
-        },
-        {
-          "kw_set": "kw118",
-          "count": 107,
-          "sample": "yst00146.ybn pc399/L408"
-        },
-        {
-          "kw_set": "kw119",
-          "count": 105,
-          "sample": "yst00146.ybn pc402/L411"
-        },
-        {
-          "kw_set": "kw120",
-          "count": 103,
-          "sample": "yst00146.ybn pc408/L418"
-        },
-        {
-          "kw_set": "kw121",
-          "count": 101,
-          "sample": "yst00146.ybn pc410/L420"
-        },
-        {
-          "kw_set": "kw122",
-          "count": 101,
-          "sample": "yst00146.ybn pc416/L427"
-        },
-        {
-          "kw_set": "kw123",
-          "count": 100,
-          "sample": "yst00146.ybn pc418/L429"
-        },
-        {
-          "kw_set": "kw124",
-          "count": 99,
-          "sample": "yst00146.ybn pc421/L436"
-        },
-        {
-          "kw_set": "kw125",
-          "count": 98,
-          "sample": "yst00146.ybn pc426/L442"
-        },
-        {
-          "kw_set": "kw126",
-          "count": 97,
-          "sample": "yst00146.ybn pc434/L449"
-        },
-        {
-          "kw_set": "kw127",
-          "count": 96,
-          "sample": "yst00146.ybn pc437/L452"
-        },
-        {
-          "kw_set": "kw128",
-          "count": 93,
-          "sample": "yst00146.ybn pc440/L455"
-        },
-        {
-          "kw_set": "kw129",
-          "count": 91,
-          "sample": "yst00146.ybn pc442/L457"
-        },
-        {
-          "kw_set": "kw130",
-          "count": 91,
-          "sample": "yst00146.ybn pc451/L465"
-        },
-        {
-          "kw_set": "kw131",
-          "count": 90,
-          "sample": "yst00146.ybn pc453/L467"
-        },
-        {
-          "kw_set": "kw132",
-          "count": 88,
-          "sample": "yst00146.ybn pc455/L469"
-        },
-        {
-          "kw_set": "kw133",
-          "count": 86,
-          "sample": "yst00146.ybn pc459/L471"
-        },
-        {
-          "kw_set": "kw134",
-          "count": 86,
-          "sample": "yst00146.ybn pc462/L474"
-        },
-        {
-          "kw_set": "kw135",
-          "count": 84,
-          "sample": "yst00154.ybn pc704/L623"
-        },
-        {
-          "kw_set": "kw136",
-          "count": 84,
-          "sample": "yst00154.ybn pc706/L625"
-        },
-        {
-          "kw_set": "kw137",
-          "count": 82,
-          "sample": "yst00154.ybn pc741/L636"
-        },
-        {
-          "kw_set": "kw138",
-          "count": 81,
-          "sample": "yst00154.ybn pc743/L638"
-        },
-        {
-          "kw_set": "kw139",
-          "count": 80,
-          "sample": "yst00154.ybn pc745/L640"
-        },
-        {
-          "kw_set": "kw140",
-          "count": 79,
-          "sample": "yst00154.ybn pc747/L642"
-        },
-        {
-          "kw_set": "kw141",
-          "count": 79,
-          "sample": "yst00154.ybn pc753/L649"
-        },
-        {
-          "kw_set": "kw142",
-          "count": 78,
-          "sample": "yst00154.ybn pc759/L656"
-        },
-        {
-          "kw_set": "kw143",
-          "count": 76,
-          "sample": "yst00154.ybn pc761/L661"
-        },
-        {
-          "kw_set": "kw144",
-          "count": 75,
-          "sample": "yst00154.ybn pc763/L663"
-        },
-        {
-          "kw_set": "kw145",
-          "count": 75,
-          "sample": "yst00154.ybn pc765/L665"
-        },
-        {
-          "kw_set": "kw146",
-          "count": 75,
-          "sample": "yst00154.ybn pc767/L667"
-        },
-        {
-          "kw_set": "kw147",
-          "count": 74,
-          "sample": "yst00154.ybn pc769/L669"
-        },
-        {
-          "kw_set": "kw148",
-          "count": 72,
-          "sample": "yst00154.ybn pc798/L675"
-        },
-        {
-          "kw_set": "kw149",
-          "count": 72,
-          "sample": "yst00154.ybn pc800/L680"
-        },
-        {
-          "kw_set": "kw150",
-          "count": 72,
-          "sample": "yst00154.ybn pc802/L682"
-        },
-        {
-          "kw_set": "kw151",
-          "count": 72,
-          "sample": "yst00154.ybn pc804/L684"
-        },
-        {
-          "kw_set": "kw152",
-          "count": 71,
-          "sample": "yst00154.ybn pc806/L686"
-        },
-        {
-          "kw_set": "kw153",
-          "count": 71,
-          "sample": "yst00154.ybn pc834/L691"
-        },
-        {
-          "kw_set": "kw154",
-          "count": 69,
-          "sample": "yst00154.ybn pc836/L697"
-        },
-        {
-          "kw_set": "kw155",
-          "count": 67,
-          "sample": "yst00154.ybn pc843/L710"
-        },
-        {
-          "kw_set": "kw156",
-          "count": 66,
-          "sample": "yst00154.ybn pc845/L712"
-        },
-        {
-          "kw_set": "kw157",
-          "count": 64,
-          "sample": "yst00154.ybn pc847/L721"
-        },
-        {
-          "kw_set": "kw158",
-          "count": 61,
-          "sample": "yst00164.ybn pc855/L843"
-        },
-        {
-          "kw_set": "kw159",
-          "count": 61,
-          "sample": "yst00164.ybn pc857/L845"
-        },
-        {
-          "kw_set": "kw160",
-          "count": 61,
-          "sample": "yst00164.ybn pc862/L851"
-        },
-        {
-          "kw_set": "kw161",
-          "count": 61,
-          "sample": "yst00164.ybn pc868/L858"
-        },
-        {
-          "kw_set": "kw162",
-          "count": 60,
-          "sample": "yst00164.ybn pc900/L877"
-        },
-        {
-          "kw_set": "kw163",
-          "count": 60,
-          "sample": "yst00164.ybn pc909/L885"
-        },
-        {
-          "kw_set": "kw164",
-          "count": 59,
-          "sample": "yst00164.ybn pc911/L887"
-        },
-        {
-          "kw_set": "kw165",
-          "count": 57,
-          "sample": "yst00164.ybn pc919/L894"
-        },
-        {
-          "kw_set": "kw166",
-          "count": 56,
-          "sample": "yst00164.ybn pc923/L901"
-        },
-        {
-          "kw_set": "kw167",
-          "count": 56,
-          "sample": "yst00164.ybn pc926/L904"
-        },
-        {
-          "kw_set": "kw168",
-          "count": 56,
-          "sample": "yst00164.ybn pc929/L907"
-        },
-        {
-          "kw_set": "kw169",
-          "count": 56,
-          "sample": "yst00164.ybn pc931/L909"
-        },
-        {
-          "kw_set": "kw170",
-          "count": 55,
-          "sample": "yst00164.ybn pc934/L914"
-        },
-        {
-          "kw_set": "kw171",
-          "count": 53,
-          "sample": "yst00164.ybn pc937/L917"
-        },
-        {
-          "kw_set": "kw172",
-          "count": 50,
-          "sample": "yst00164.ybn pc940/L920"
-        },
-        {
-          "kw_set": "kw173",
-          "count": 50,
-          "sample": "yst00164.ybn pc942/L922"
-        },
-        {
-          "kw_set": "kw174",
-          "count": 50,
-          "sample": "yst00164.ybn pc944/L924"
-        },
-        {
-          "kw_set": "kw175",
-          "count": 48,
-          "sample": "yst00164.ybn pc946/L926"
-        },
-        {
-          "kw_set": "kw176",
-          "count": 47,
-          "sample": "yst00164.ybn pc948/L928"
-        },
-        {
-          "kw_set": "kw177",
-          "count": 47,
-          "sample": "yst00164.ybn pc1083/L952"
-        },
-        {
-          "kw_set": "kw178",
-          "count": 46,
-          "sample": "yst00164.ybn pc1085/L954"
-        },
-        {
-          "kw_set": "kw179",
-          "count": 45,
-          "sample": "yst00164.ybn pc1087/L956"
-        },
-        {
-          "kw_set": "kw180",
-          "count": 45,
-          "sample": "yst00164.ybn pc1152/L973"
-        },
-        {
-          "kw_set": "kw181",
-          "count": 45,
-          "sample": "yst00164.ybn pc1155/L977"
-        },
-        {
-          "kw_set": "kw182",
-          "count": 45,
-          "sample": "yst00164.ybn pc1157/L979"
-        },
-        {
-          "kw_set": "kw183",
-          "count": 44,
-          "sample": "yst00164.ybn pc1159/L981"
-        },
-        {
-          "kw_set": "kw184",
-          "count": 43,
-          "sample": "yst00164.ybn pc1161/L983"
-        },
-        {
-          "kw_set": "kw185",
-          "count": 43,
-          "sample": "yst00164.ybn pc1167/L994"
-        },
-        {
-          "kw_set": "kw186",
-          "count": 43,
-          "sample": "yst00164.ybn pc1169/L996"
-        },
-        {
-          "kw_set": "kw187",
-          "count": 43,
-          "sample": "yst00164.ybn pc1171/L998"
-        },
-        {
-          "kw_set": "kw188",
-          "count": 42,
-          "sample": "yst00183.ybn pc860/L758"
-        },
-        {
-          "kw_set": "kw189",
-          "count": 42,
-          "sample": "yst00183.ybn pc864/L764"
-        },
-        {
-          "kw_set": "kw190",
-          "count": 41,
-          "sample": "yst00183.ybn pc867/L767"
-        },
-        {
-          "kw_set": "kw191",
-          "count": 39,
-          "sample": "yst00183.ybn pc869/L769"
-        },
-        {
-          "kw_set": "kw192",
-          "count": 39,
-          "sample": "yst00183.ybn pc873/L775"
-        },
-        {
-          "kw_set": "kw193",
-          "count": 39,
-          "sample": "yst00183.ybn pc877/L780"
-        },
-        {
-          "kw_set": "kw194",
-          "count": 36,
-          "sample": "yst00183.ybn pc879/L782"
-        },
-        {
-          "kw_set": "kw195",
-          "count": 36,
-          "sample": "yst00183.ybn pc886/L792"
-        },
-        {
-          "kw_set": "kw196",
-          "count": 35,
-          "sample": "yst00183.ybn pc896/L811"
-        },
-        {
-          "kw_set": "kw197",
-          "count": 34,
-          "sample": "yst00183.ybn pc898/L813"
-        },
-        {
-          "kw_set": "kw198",
-          "count": 34,
-          "sample": "yst00183.ybn pc900/L815"
-        },
-        {
-          "kw_set": "kw199",
-          "count": 33,
-          "sample": "yst00183.ybn pc903/L819"
-        },
-        {
-          "kw_set": "kw200",
-          "count": 33,
-          "sample": "yst00183.ybn pc906/L822"
-        },
-        {
-          "kw_set": "kw201",
-          "count": 31,
-          "sample": "yst00183.ybn pc912/L824"
-        },
-        {
-          "kw_set": "kw202",
-          "count": 30,
-          "sample": "yst00183.ybn pc914/L826"
-        },
-        {
-          "kw_set": "kw203",
-          "count": 30,
-          "sample": "yst00183.ybn pc916/L828"
-        },
-        {
-          "kw_set": "kw204",
-          "count": 29,
-          "sample": "yst00183.ybn pc918/L830"
-        },
-        {
-          "kw_set": "kw205",
-          "count": 26,
-          "sample": "yst00183.ybn pc924/L832"
-        },
-        {
-          "kw_set": "kw206",
-          "count": 23,
-          "sample": "yst00183.ybn pc933/L840"
-        },
-        {
-          "kw_set": "kw207",
-          "count": 23,
-          "sample": "yst00183.ybn pc935/L842"
-        },
-        {
-          "kw_set": "kw208",
-          "count": 22,
-          "sample": "yst00183.ybn pc937/L844"
-        },
-        {
-          "kw_set": "kw209",
-          "count": 22,
-          "sample": "yst00183.ybn pc939/L846"
-        },
-        {
-          "kw_set": "kw210",
-          "count": 22,
-          "sample": "yst00183.ybn pc942/L849"
-        },
-        {
-          "kw_set": "kw211",
-          "count": 20,
-          "sample": "yst00183.ybn pc950/L856"
-        },
-        {
-          "kw_set": "kw212",
-          "count": 20,
-          "sample": "yst00183.ybn pc952/L858"
-        },
-        {
-          "kw_set": "kw213",
-          "count": 20,
-          "sample": "yst00183.ybn pc954/L860"
-        },
-        {
-          "kw_set": "kw214",
-          "count": 20,
-          "sample": "yst00183.ybn pc960/L867"
-        },
-        {
-          "kw_set": "kw215",
-          "count": 20,
-          "sample": "yst00183.ybn pc963/L870"
-        },
-        {
-          "kw_set": "kw216",
-          "count": 20,
-          "sample": "yst00183.ybn pc967/L872"
-        },
-        {
-          "kw_set": "kw217",
-          "count": 20,
-          "sample": "yst00183.ybn pc972/L875"
-        },
-        {
-          "kw_set": "kw218",
-          "count": 20,
-          "sample": "yst00183.ybn pc975/L878"
-        },
-        {
-          "kw_set": "kw219",
-          "count": 20,
-          "sample": "yst00183.ybn pc979/L885"
-        },
-        {
-          "kw_set": "kw220",
-          "count": 19,
-          "sample": "yst00183.ybn pc981/L887"
-        },
-        {
-          "kw_set": "kw221",
-          "count": 19,
-          "sample": "yst00183.ybn pc984/L889"
-        },
-        {
-          "kw_set": "kw222",
-          "count": 19,
-          "sample": "yst00183.ybn pc990/L896"
-        },
-        {
-          "kw_set": "kw223",
-          "count": 19,
-          "sample": "yst00183.ybn pc992/L898"
-        },
-        {
-          "kw_set": "kw224",
-          "count": 19,
-          "sample": "yst00183.ybn pc995/L900"
-        },
-        {
-          "kw_set": "kw225",
-          "count": 18,
-          "sample": "yst00183.ybn pc1003/L918"
-        },
-        {
-          "kw_set": "kw226",
-          "count": 17,
-          "sample": "yst00183.ybn pc1007/L923"
-        },
-        {
-          "kw_set": "kw227",
-          "count": 17,
-          "sample": "yst00183.ybn pc1009/L925"
-        },
-        {
-          "kw_set": "kw228",
-          "count": 17,
-          "sample": "yst00183.ybn pc1013/L927"
-        },
-        {
-          "kw_set": "kw229",
-          "count": 17,
-          "sample": "yst00183.ybn pc1015/L929"
-        },
-        {
-          "kw_set": "kw230",
-          "count": 16,
-          "sample": "yst00183.ybn pc1018/L932"
-        },
-        {
-          "kw_set": "kw231",
-          "count": 15,
-          "sample": "yst00183.ybn pc1021/L936"
-        },
-        {
-          "kw_set": "kw232",
-          "count": 15,
-          "sample": "yst00183.ybn pc1024/L939"
-        },
-        {
-          "kw_set": "kw233",
-          "count": 15,
-          "sample": "yst00183.ybn pc1027/L942"
-        },
-        {
-          "kw_set": "kw234",
-          "count": 15,
-          "sample": "yst00183.ybn pc1030/L945"
-        },
-        {
-          "kw_set": "kw235",
-          "count": 15,
-          "sample": "yst00183.ybn pc1033/L948"
-        },
-        {
-          "kw_set": "kw236",
-          "count": 14,
-          "sample": "yst00183.ybn pc1036/L952"
-        },
-        {
-          "kw_set": "kw237",
-          "count": 14,
-          "sample": "yst00183.ybn pc1039/L955"
-        },
-        {
-          "kw_set": "kw238",
-          "count": 14,
-          "sample": "yst00183.ybn pc1042/L958"
-        },
-        {
-          "kw_set": "kw239",
-          "count": 14,
-          "sample": "yst00183.ybn pc1046/L960"
-        },
-        {
-          "kw_set": "kw240",
-          "count": 14,
-          "sample": "yst00183.ybn pc1048/L962"
-        },
-        {
-          "kw_set": "kw241",
-          "count": 14,
-          "sample": "yst00183.ybn pc1050/L964"
-        },
-        {
-          "kw_set": "kw242",
-          "count": 14,
-          "sample": "yst00183.ybn pc1080/L969"
-        },
-        {
-          "kw_set": "kw243",
-          "count": 14,
-          "sample": "yst00183.ybn pc1082/L971"
-        },
-        {
-          "kw_set": "kw244",
-          "count": 14,
-          "sample": "yst00183.ybn pc1088/L977"
-        },
-        {
-          "kw_set": "kw245",
-          "count": 14,
-          "sample": "yst00183.ybn pc1090/L979"
-        },
-        {
-          "kw_set": "kw246",
-          "count": 14,
-          "sample": "yst00183.ybn pc1092/L984"
-        },
-        {
-          "kw_set": "kw247",
-          "count": 14,
-          "sample": "yst00183.ybn pc1127/L996"
-        },
-        {
-          "kw_set": "kw248",
-          "count": 14,
-          "sample": "yst00183.ybn pc1140/L1013"
-        },
-        {
-          "kw_set": "kw249",
-          "count": 14,
-          "sample": "yst00183.ybn pc1146/L1020"
-        },
-        {
-          "kw_set": "kw250",
-          "count": 12,
-          "sample": "yst00183.ybn pc1148/L1022"
-        },
-        {
-          "kw_set": "kw251",
-          "count": 12,
-          "sample": "yst00183.ybn pc1150/L1024"
-        },
-        {
-          "kw_set": "kw252",
-          "count": 12,
-          "sample": "yst00183.ybn pc1154/L1026"
-        },
-        {
-          "kw_set": "kw253",
-          "count": 12,
-          "sample": "yst00183.ybn pc1158/L1028"
-        },
-        {
-          "kw_set": "kw254",
-          "count": 11,
-          "sample": "yst00183.ybn pc1163/L1037"
-        },
-        {
-          "kw_set": "kw255",
-          "count": 11,
-          "sample": "yst00183.ybn pc1165/L1039"
-        },
-        {
-          "kw_set": "kw0",
-          "count": 10,
-          "sample": "yst00184.ybn pc1350/L1164"
         }
       ]
     },
     "LET": {
       "count": 12102,
       "keywords_used": {
-        "kw0": 24204
+        "(positional)": 24204
       },
       "distinct_kw_sets": 1,
       "kw_sets": [
         {
-          "kw_set": "kw0+kw0",
+          "kw_set": "(none)",
           "count": 12102,
           "sample": "yst00000.ybn pc203/L294"
         }
@@ -1931,12 +401,12 @@
     "IF": {
       "count": 6883,
       "keywords_used": {
-        "kw0": 20649
+        "(positional)": 20649
       },
       "distinct_kw_sets": 1,
       "kw_sets": [
         {
-          "kw_set": "kw0+kw0+kw0",
+          "kw_set": "(none)",
           "count": 6883,
           "sample": "yst00000.ybn pc202/L294"
         }
@@ -1997,19 +467,14 @@
     "ELSE": {
       "count": 2678,
       "keywords_used": {
-        "kw0": 4053
+        "(positional)": 4053
       },
-      "distinct_kw_sets": 2,
+      "distinct_kw_sets": 1,
       "kw_sets": [
         {
-          "kw_set": "kw0+kw0+kw0",
-          "count": 1351,
-          "sample": "yst00000.ybn pc205/L295"
-        },
-        {
           "kw_set": "(none)",
-          "count": 1327,
-          "sample": "yst00000.ybn pc260/L462"
+          "count": 2678,
+          "sample": "yst00000.ybn pc205/L295"
         }
       ]
     },
@@ -2067,7 +532,7 @@
           "sample": "yst00000.ybn pc2764/L3950"
         },
         {
-          "kw_set": "RINT6+RFLT+RFLT2+RFLT3+RFLT4+RFLT5+RFLT7",
+          "kw_set": "RFLT+RFLT2+RFLT3+RFLT4+RFLT5+RFLT7+RINT6",
           "count": 6,
           "sample": "yst00026.ybn pc1466/L2061"
         },
@@ -2087,7 +552,7 @@
           "sample": "yst00000.ybn pc2299/L3198"
         },
         {
-          "kw_set": "RSTR+RSTR2+RSTR3+RSTR4+RSTR5+RSTR6+RSTR7+RSTR8+RSTR9+RSTR10",
+          "kw_set": "RSTR+RSTR10+RSTR2+RSTR3+RSTR4+RSTR5+RSTR6+RSTR7+RSTR8+RSTR9",
           "count": 3,
           "sample": "yst00021.ybn pc610/L1111"
         },
@@ -2175,12 +640,12 @@
     "S_INT": {
       "count": 1175,
       "keywords_used": {
-        "kw0": 2350
+        "(positional)": 2350
       },
       "distinct_kw_sets": 1,
       "kw_sets": [
         {
-          "kw_set": "kw0+kw0",
+          "kw_set": "(none)",
           "count": 1175,
           "sample": "yst00000.ybn pc7/L17"
         }
@@ -2211,7 +676,7 @@
       "distinct_kw_sets": 48,
       "kw_sets": [
         {
-          "kw_set": "ID+E",
+          "kw_set": "E+ID",
           "count": 182,
           "sample": "yst00000.ybn pc637/L962"
         },
@@ -2226,22 +691,22 @@
           "sample": "yst00000.ybn pc3176/L4689"
         },
         {
-          "kw_set": "ID+A",
+          "kw_set": "A+ID",
           "count": 53,
           "sample": "yst00000.ybn pc3463/L5081"
         },
         {
-          "kw_set": "ID+Z+FILE",
+          "kw_set": "FILE+ID+Z",
           "count": 52,
           "sample": "yst00000.ybn pc912/L1385"
         },
         {
-          "kw_set": "ID+E+X+Y+Z+FILE",
+          "kw_set": "E+FILE+ID+X+Y+Z",
           "count": 30,
           "sample": "yst00013.ybn pc31/L65"
         },
         {
-          "kw_set": "ID+E+Z+FILE",
+          "kw_set": "E+FILE+ID+Z",
           "count": 28,
           "sample": "yst00010.ybn pc288/L488"
         },
@@ -2251,47 +716,47 @@
           "sample": "yst00000.ybn pc3115/L4648"
         },
         {
-          "kw_set": "ID+E+X+Y",
+          "kw_set": "E+ID+X+Y",
           "count": 17,
           "sample": "yst00000.ybn pc681/L1011"
         },
         {
-          "kw_set": "ID+E+A+X+Y+Z+FILE",
+          "kw_set": "A+E+FILE+ID+X+Y+Z",
           "count": 15,
           "sample": "yst00005.ybn pc187/L357"
         },
         {
-          "kw_set": "ID+E+A+Z+FILE",
+          "kw_set": "A+E+FILE+ID+Z",
           "count": 15,
           "sample": "yst00005.ybn pc216/L449"
         },
         {
-          "kw_set": "ID+E+X+Y+MODE",
+          "kw_set": "E+ID+MODE+X+Y",
           "count": 12,
           "sample": "yst00000.ybn pc1874/L2598"
         },
         {
-          "kw_set": "ID+A+X+Y+Z+FILE",
+          "kw_set": "A+FILE+ID+X+Y+Z",
           "count": 12,
           "sample": "yst00018.ybn pc466/L1347"
         },
         {
-          "kw_set": "ID+X+Y+Z+FILE",
+          "kw_set": "FILE+ID+X+Y+Z",
           "count": 11,
           "sample": "yst00005.ybn pc249/L484"
         },
         {
-          "kw_set": "ID+E+A+X+Y+Z+MODE",
+          "kw_set": "A+E+ID+MODE+X+Y+Z",
           "count": 10,
           "sample": "yst00026.ybn pc3004/L4376"
         },
         {
-          "kw_set": "ID+E+A+Z+SX+SY+FILE",
+          "kw_set": "A+E+FILE+ID+SX+SY+Z",
           "count": 9,
           "sample": "yst00007.ybn pc305/L728"
         },
         {
-          "kw_set": "ID+E+X+Y+Z+SX+SY+FILE",
+          "kw_set": "E+FILE+ID+SX+SY+X+Y+Z",
           "count": 9,
           "sample": "yst00010.ybn pc138/L204"
         },
@@ -2301,67 +766,67 @@
           "sample": "yst00026.ybn pc5371/L7757"
         },
         {
-          "kw_set": "ID+A+X+Y",
+          "kw_set": "A+ID+X+Y",
           "count": 7,
           "sample": "yst00014.ybn pc102/L189"
         },
         {
-          "kw_set": "ID+E+A",
+          "kw_set": "A+E+ID",
           "count": 6,
           "sample": "yst00000.ybn pc555/L829"
         },
         {
-          "kw_set": "ID+Z+SX+SY",
+          "kw_set": "ID+SX+SY+Z",
           "count": 5,
           "sample": "yst00005.ybn pc19/L52"
         },
         {
-          "kw_set": "ID+Z+SX+SY+FILE",
+          "kw_set": "FILE+ID+SX+SY+Z",
           "count": 5,
           "sample": "yst00005.ybn pc20/L53"
         },
         {
-          "kw_set": "ID+X+Y+Z+SX+SY+FILE",
+          "kw_set": "FILE+ID+SX+SY+X+Y+Z",
           "count": 5,
           "sample": "yst00009.ybn pc100/L176"
         },
         {
-          "kw_set": "ID+E+A+X+Y+Z+FILE+MODE",
+          "kw_set": "A+E+FILE+ID+MODE+X+Y+Z",
           "count": 5,
           "sample": "yst00026.ybn pc3023/L4414"
         },
         {
-          "kw_set": "ID+A+Z+FILE",
+          "kw_set": "A+FILE+ID+Z",
           "count": 4,
           "sample": "yst00000.ybn pc3511/L5128"
         },
         {
-          "kw_set": "ID+A+Z+FILE+MODE",
+          "kw_set": "A+FILE+ID+MODE+Z",
           "count": 4,
           "sample": "yst00014.ybn pc22/L42"
         },
         {
-          "kw_set": "ID+E+Y",
+          "kw_set": "E+ID+Y",
           "count": 4,
           "sample": "yst00032.ybn pc415/L905"
         },
         {
-          "kw_set": "ID+T+TID+TA",
+          "kw_set": "ID+T+TA+TID",
           "count": 3,
           "sample": "yst00000.ybn pc3527/L5146"
         },
         {
-          "kw_set": "ID+A+Z+SX+SY+FILE",
+          "kw_set": "A+FILE+ID+SX+SY+Z",
           "count": 3,
           "sample": "yst00017.ybn pc332/L430"
         },
         {
-          "kw_set": "ID+A+X+Z+FILE",
+          "kw_set": "A+FILE+ID+X+Z",
           "count": 3,
           "sample": "yst00018.ybn pc465/L1346"
         },
         {
-          "kw_set": "ID+X+Z+FILE",
+          "kw_set": "FILE+ID+X+Z",
           "count": 3,
           "sample": "yst00020.ybn pc87/L184"
         },
@@ -2371,7 +836,7 @@
           "sample": "yst00026.ybn pc3090/L4531"
         },
         {
-          "kw_set": "ID+E+A+MODE",
+          "kw_set": "A+E+ID+MODE",
           "count": 3,
           "sample": "yst00026.ybn pc5296/L7603"
         },
@@ -2401,7 +866,7 @@
           "sample": "yst00000.ybn pc3550/L5178"
         },
         {
-          "kw_set": "ID+E+T+TID",
+          "kw_set": "E+ID+T+TID",
           "count": 1,
           "sample": "yst00000.ybn pc3558/L5192"
         },
@@ -2411,12 +876,12 @@
           "sample": "yst00007.ybn pc557/L1213"
         },
         {
-          "kw_set": "ID+E+Z+SX+SY+FILE",
+          "kw_set": "E+FILE+ID+SX+SY+Z",
           "count": 1,
           "sample": "yst00017.ybn pc560/L1016"
         },
         {
-          "kw_set": "ID+E+X+Y+Z+SX+SY+FILE+MODE",
+          "kw_set": "E+FILE+ID+MODE+SX+SY+X+Y+Z",
           "count": 1,
           "sample": "yst00026.ybn pc431/L529"
         },
@@ -2426,7 +891,7 @@
           "sample": "yst00026.ybn pc5705/L8146"
         },
         {
-          "kw_set": "ID+E+A+X+Y+Z+SX+SY+FILE",
+          "kw_set": "A+E+FILE+ID+SX+SY+X+Y+Z",
           "count": 1,
           "sample": "yst00026.ybn pc5789/L8339"
         },
@@ -2436,17 +901,17 @@
           "sample": "yst00026.ybn pc5800/L8354"
         },
         {
-          "kw_set": "ID+A+Y+Z+SX+SY+FILE",
+          "kw_set": "A+FILE+ID+SX+SY+Y+Z",
           "count": 1,
           "sample": "yst00028.ybn pc2053/L3618"
         },
         {
-          "kw_set": "ID+A+Z",
+          "kw_set": "A+ID+Z",
           "count": 1,
           "sample": "yst00050.ybn pc446/L773"
         },
         {
-          "kw_set": "ID+A+X+Y+Z+FILE+MODE",
+          "kw_set": "A+FILE+ID+MODE+X+Y+Z",
           "count": 1,
           "sample": "yst00051.ybn pc798/L425"
         }
@@ -2552,97 +1017,97 @@
       "distinct_kw_sets": 28,
       "kw_sets": [
         {
-          "kw_set": "ID+ID2+COPY2",
+          "kw_set": "COPY2+ID+ID2",
           "count": 71,
           "sample": "yst00000.ybn pc1980/L2755"
         },
         {
-          "kw_set": "ID+SET+RECTPAINT3",
+          "kw_set": "ID+RECTPAINT3+SET",
           "count": 59,
           "sample": "yst00000.ybn pc1880/L2603"
         },
         {
-          "kw_set": "ID+X+Y+X2+Y2+RESIZE",
+          "kw_set": "ID+RESIZE+X+X2+Y+Y2",
           "count": 24,
           "sample": "yst00000.ybn pc1988/L2769"
         },
         {
-          "kw_set": "ID+SET+Y+Y2+RECTPAINT2",
+          "kw_set": "ID+RECTPAINT2+SET+Y+Y2",
           "count": 24,
           "sample": "yst00032.ybn pc428/L917"
         },
         {
-          "kw_set": "ID+SET+RECTPAINT2",
+          "kw_set": "ID+RECTPAINT2+SET",
           "count": 23,
           "sample": "yst00007.ybn pc389/L895"
         },
         {
-          "kw_set": "ID+ID2+X+Y+MERGE2",
+          "kw_set": "ID+ID2+MERGE2+X+Y",
           "count": 21,
           "sample": "yst00010.ybn pc303/L503"
         },
         {
-          "kw_set": "ID+ID2+SX+SY+SIZE",
+          "kw_set": "ID+ID2+SIZE+SX+SY",
           "count": 19,
           "sample": "yst00005.ybn pc188/L358"
         },
         {
-          "kw_set": "ID+ID2+X+X2+COPY2",
+          "kw_set": "COPY2+ID+ID2+X+X2",
           "count": 18,
           "sample": "yst00000.ybn pc1954/L2718"
         },
         {
-          "kw_set": "ID+SX+SY+SIZE",
+          "kw_set": "ID+SIZE+SX+SY",
           "count": 12,
           "sample": "yst00026.ybn pc390/L485"
         },
         {
-          "kw_set": "ID+SET+MEIDO",
+          "kw_set": "ID+MEIDO+SET",
           "count": 10,
           "sample": "yst00010.ybn pc298/L495"
         },
         {
-          "kw_set": "ID+SETSTR+X+Y+BNO+TEXT",
+          "kw_set": "BNO+ID+SETSTR+TEXT+X+Y",
           "count": 9,
           "sample": "yst00026.ybn pc639/L847"
         },
         {
-          "kw_set": "ID+SETSTR+X+Y+TEXT",
+          "kw_set": "ID+SETSTR+TEXT+X+Y",
           "count": 8,
           "sample": "yst00026.ybn pc1212/L1569"
         },
         {
-          "kw_set": "ID+X+Y+X2+Y2+SX+SY+SIZE",
+          "kw_set": "ID+SIZE+SX+SY+X+X2+Y+Y2",
           "count": 7,
           "sample": "yst00000.ybn pc1987/L2768"
         },
         {
-          "kw_set": "ID+SET+AKARUSA",
+          "kw_set": "AKARUSA+ID+SET",
           "count": 7,
           "sample": "yst00017.ybn pc564/L1027"
         },
         {
-          "kw_set": "ID+SET+SAIDO",
+          "kw_set": "ID+SAIDO+SET",
           "count": 7,
           "sample": "yst00026.ybn pc3017/L4404"
         },
         {
-          "kw_set": "ID+SET+SETSTR+X+Y+TEXT",
+          "kw_set": "ID+SET+SETSTR+TEXT+X+Y",
           "count": 6,
           "sample": "yst00005.ybn pc220/L452"
         },
         {
-          "kw_set": "ID+SET+X+Y+X2+Y2+RECTPAINT3",
+          "kw_set": "ID+RECTPAINT3+SET+X+X2+Y+Y2",
           "count": 6,
           "sample": "yst00025.ybn pc117/L215"
         },
         {
-          "kw_set": "ID+ID2+X+Y+X2+Y2+SX+SY+SIZE",
+          "kw_set": "ID+ID2+SIZE+SX+SY+X+X2+Y+Y2",
           "count": 5,
           "sample": "yst00026.ybn pc5707/L8150"
         },
         {
-          "kw_set": "ID+ID2+SX+SY+SIZE2",
+          "kw_set": "ID+ID2+SIZE2+SX+SY",
           "count": 4,
           "sample": "yst00010.ybn pc297/L494"
         },
@@ -2652,27 +1117,27 @@
           "sample": "yst00026.ybn pc3085/L4526"
         },
         {
-          "kw_set": "ID+ID2+X+Y+MERGE",
+          "kw_set": "ID+ID2+MERGE+X+Y",
           "count": 3,
           "sample": "yst00025.ybn pc121/L219"
         },
         {
-          "kw_set": "ID+ID2+X+Y+X2+Y2+SX+SY+SIZE2",
+          "kw_set": "ID+ID2+SIZE2+SX+SY+X+X2+Y+Y2",
           "count": 3,
           "sample": "yst00033.ybn pc183/L322"
         },
         {
-          "kw_set": "ID+ID2+FX+FY+FX2+FY2+FSX+FSY+SIZE2",
+          "kw_set": "FSX+FSY+FX+FX2+FY+FY2+ID+ID2+SIZE2",
           "count": 2,
           "sample": "yst00026.ybn pc5714/L8160"
         },
         {
-          "kw_set": "ID+SX+SY+SIZE4",
+          "kw_set": "ID+SIZE4+SX+SY",
           "count": 1,
           "sample": "yst00007.ybn pc332/L782"
         },
         {
-          "kw_set": "ID+ID2+X+Y+X2+Y2+COPY2",
+          "kw_set": "COPY2+ID+ID2+X+X2+Y+Y2",
           "count": 1,
           "sample": "yst00018.ybn pc402/L1198"
         },
@@ -2682,12 +1147,12 @@
           "sample": "yst00026.ybn pc5301/L7612"
         },
         {
-          "kw_set": "ID+SET+ROTATION",
+          "kw_set": "ID+ROTATION+SET",
           "count": 1,
           "sample": "yst00026.ybn pc5335/L7677"
         },
         {
-          "kw_set": "ID+ID2+SX+SY+SIZE4",
+          "kw_set": "ID+ID2+SIZE4+SX+SY",
           "count": 1,
           "sample": "yst00027.ybn pc184/L434"
         }
@@ -2713,47 +1178,47 @@
       "distinct_kw_sets": 9,
       "kw_sets": [
         {
-          "kw_set": "SET+POP",
+          "kw_set": "POP+SET",
           "count": 97,
           "sample": "yst00000.ybn pc2580/L3640"
         },
         {
-          "kw_set": "SET+DIMSIZE",
+          "kw_set": "DIMSIZE+SET",
           "count": 97,
           "sample": "yst00002.ybn pc14/L30"
         },
         {
-          "kw_set": "SET+PUSH",
+          "kw_set": "PUSH+SET",
           "count": 89,
           "sample": "yst00000.ybn pc2465/L3476"
         },
         {
-          "kw_set": "SET+LET+COPY+POS+LENGTH",
+          "kw_set": "COPY+LENGTH+LET+POS+SET",
           "count": 15,
           "sample": "yst00067.ybn pc9/L28"
         },
         {
-          "kw_set": "SET+CUT+POS+LENGTH",
+          "kw_set": "CUT+LENGTH+POS+SET",
           "count": 7,
           "sample": "yst00028.ybn pc1386/L2416"
         },
         {
-          "kw_set": "SET+LET+UPPER2",
+          "kw_set": "LET+SET+UPPER2",
           "count": 1,
           "sample": "yst00067.ybn pc256/L471"
         },
         {
-          "kw_set": "SET+LET+UPPER",
+          "kw_set": "LET+SET+UPPER",
           "count": 1,
           "sample": "yst00067.ybn pc259/L473"
         },
         {
-          "kw_set": "SET+LET+LOWER2",
+          "kw_set": "LET+LOWER2+SET",
           "count": 1,
           "sample": "yst00067.ybn pc264/L496"
         },
         {
-          "kw_set": "SET+LET+LOWER",
+          "kw_set": "LET+LOWER+SET",
           "count": 1,
           "sample": "yst00067.ybn pc267/L498"
         }
@@ -2770,12 +1235,12 @@
       "distinct_kw_sets": 2,
       "kw_sets": [
         {
-          "kw_set": "FILE+DNO+LET",
+          "kw_set": "DNO+FILE+LET",
           "count": 234,
           "sample": "yst00011.ybn pc4/L139"
         },
         {
-          "kw_set": "FILE+DNO+ID",
+          "kw_set": "DNO+FILE+ID",
           "count": 1,
           "sample": "yst00017.ybn pc563/L1018"
         }
@@ -2811,12 +1276,12 @@
     "S_STR": {
       "count": 203,
       "keywords_used": {
-        "kw0": 406
+        "(positional)": 406
       },
       "distinct_kw_sets": 1,
       "kw_sets": [
         {
-          "kw_set": "kw0+kw0",
+          "kw_set": "(none)",
           "count": 203,
           "sample": "yst00000.ybn pc0/L9"
         }
@@ -2873,37 +1338,37 @@
       "distinct_kw_sets": 7,
       "kw_sets": [
         {
-          "kw_set": "ID+SX+LET",
+          "kw_set": "ID+LET+SX",
           "count": 59,
           "sample": "yst00000.ybn pc1875/L2600"
         },
         {
-          "kw_set": "ID+SY+LET",
+          "kw_set": "ID+LET+SY",
           "count": 50,
           "sample": "yst00000.ybn pc1876/L2601"
         },
         {
-          "kw_set": "ID+EXIST+LET",
+          "kw_set": "EXIST+ID+LET",
           "count": 18,
           "sample": "yst00018.ybn pc109/L238"
         },
         {
-          "kw_set": "ID+ONMOUSE2+LET",
+          "kw_set": "ID+LET+ONMOUSE2",
           "count": 14,
           "sample": "yst00000.ybn pc2773/L3987"
         },
         {
-          "kw_set": "ID+COLOR+LET+SET+SET2",
+          "kw_set": "COLOR+ID+LET+SET+SET2",
           "count": 11,
           "sample": "yst00000.ybn pc1877/L2602"
         },
         {
-          "kw_set": "ID+ONMOUSE+LET",
+          "kw_set": "ID+LET+ONMOUSE",
           "count": 1,
           "sample": "yst00000.ybn pc2776/L3989"
         },
         {
-          "kw_set": "ID+Y+LET",
+          "kw_set": "ID+LET+Y",
           "count": 1,
           "sample": "yst00032.ybn pc177/L370"
         }
@@ -2958,22 +1423,22 @@
       "distinct_kw_sets": 4,
       "kw_sets": [
         {
-          "kw_set": "SET+LET+DIMSIZE",
+          "kw_set": "DIMSIZE+LET+SET",
           "count": 97,
           "sample": "yst00002.ybn pc15/L30"
         },
         {
-          "kw_set": "SET+LET+LENGTH",
+          "kw_set": "LENGTH+LET+SET",
           "count": 13,
           "sample": "yst00005.ybn pc86/L201"
         },
         {
-          "kw_set": "SET+LET+SEARCH+STR+NO",
+          "kw_set": "LET+NO+SEARCH+SET+STR",
           "count": 2,
           "sample": "yst00000.ybn pc2890/L4158"
         },
         {
-          "kw_set": "SET+LET+STRTYPE",
+          "kw_set": "LET+SET+STRTYPE",
           "count": 2,
           "sample": "yst00028.ybn pc880/L1477"
         }
@@ -2982,12 +1447,12 @@
     "S_FLT": {
       "count": 92,
       "keywords_used": {
-        "kw0": 184
+        "(positional)": 184
       },
       "distinct_kw_sets": 1,
       "kw_sets": [
         {
-          "kw_set": "kw0+kw0",
+          "kw_set": "(none)",
           "count": 92,
           "sample": "yst00002.ybn pc2/L11"
         }
@@ -3058,7 +1523,7 @@
           "sample": "yst00010.ybn pc328/L537"
         },
         {
-          "kw_set": "DRAWMODE+SX+SY+BOLD",
+          "kw_set": "BOLD+DRAWMODE+SX+SY",
           "count": 1,
           "sample": "yst00005.ybn pc218/L451"
         },
@@ -3078,7 +1543,7 @@
           "sample": "yst00010.ybn pc334/L546"
         },
         {
-          "kw_set": "BNO+ANTIALIASING+COLOR+COLOR2+SX+SY+BOLD",
+          "kw_set": "ANTIALIASING+BNO+BOLD+COLOR+COLOR2+SX+SY",
           "count": 1,
           "sample": "yst00026.ybn pc614/L815"
         },
@@ -3088,7 +1553,7 @@
           "sample": "yst00026.ybn pc1203/L1561"
         },
         {
-          "kw_set": "ANTIALIASING+COLOR+COLOR2+ROTATION+SX+SY+BOLD",
+          "kw_set": "ANTIALIASING+BOLD+COLOR+COLOR2+ROTATION+SX+SY",
           "count": 1,
           "sample": "yst00028.ybn pc2045/L3604"
         },
@@ -3098,7 +1563,7 @@
           "sample": "yst00028.ybn pc2223/L3825"
         },
         {
-          "kw_set": "NAME+COLOR+COLOR2+SX+SY",
+          "kw_set": "COLOR+COLOR2+NAME+SX+SY",
           "count": 1,
           "sample": "yst00056.ybn pc653/L1305"
         },
@@ -3139,12 +1604,12 @@
           "sample": "yst00020.ybn pc34/L88"
         },
         {
-          "kw_set": "ID+FILE",
+          "kw_set": "FILE+ID",
           "count": 13,
           "sample": "yst00023.ybn pc595/L682"
         },
         {
-          "kw_set": "ID+PLAY+FADE",
+          "kw_set": "FADE+ID+PLAY",
           "count": 7,
           "sample": "yst00023.ybn pc749/L877"
         },
@@ -3154,17 +1619,17 @@
           "sample": "yst00020.ybn pc58/L156"
         },
         {
-          "kw_set": "ID+E+VOLUME",
+          "kw_set": "E+ID+VOLUME",
           "count": 1,
           "sample": "yst00023.ybn pc120/L169"
         },
         {
-          "kw_set": "ID+START+RESTART",
+          "kw_set": "ID+RESTART+START",
           "count": 1,
           "sample": "yst00023.ybn pc600/L692"
         },
         {
-          "kw_set": "ID+END",
+          "kw_set": "END+ID",
           "count": 1,
           "sample": "yst00023.ybn pc602/L697"
         },
@@ -3174,7 +1639,7 @@
           "sample": "yst00023.ybn pc604/L703"
         },
         {
-          "kw_set": "ID+PLAY+FADE+LOOP+PAN",
+          "kw_set": "FADE+ID+LOOP+PAN+PLAY",
           "count": 1,
           "sample": "yst00023.ybn pc667/L731"
         },
@@ -3184,7 +1649,7 @@
           "sample": "yst00023.ybn pc1097/L1339"
         },
         {
-          "kw_set": "ID+PLAY+LOOP+VOLUME",
+          "kw_set": "ID+LOOP+PLAY+VOLUME",
           "count": 1,
           "sample": "yst00023.ybn pc1098/L1340"
         }
@@ -3216,7 +1681,7 @@
       "distinct_kw_sets": 16,
       "kw_sets": [
         {
-          "kw_set": "NO+FULLSCREEN",
+          "kw_set": "FULLSCREEN+NO",
           "count": 8,
           "sample": "yst00020.ybn pc7/L31"
         },
@@ -3231,22 +1696,22 @@
           "sample": "yst00011.ybn pc889/L687"
         },
         {
-          "kw_set": "NO+CAPTION",
+          "kw_set": "CAPTION+NO",
           "count": 4,
           "sample": "yst00005.ybn pc69/L147"
         },
         {
-          "kw_set": "NO+CAPTION+X+Y+SX+SY+CLOSEMODE+CGID",
+          "kw_set": "CAPTION+CGID+CLOSEMODE+NO+SX+SY+X+Y",
           "count": 3,
           "sample": "yst00005.ybn pc178/L340"
         },
         {
-          "kw_set": "NO+MINIMIZE",
+          "kw_set": "MINIMIZE+NO",
           "count": 3,
           "sample": "yst00020.ybn pc41/L100"
         },
         {
-          "kw_set": "NO+ACTIVE",
+          "kw_set": "ACTIVE+NO",
           "count": 2,
           "sample": "yst00005.ybn pc256/L494"
         },
@@ -3256,12 +1721,12 @@
           "sample": "yst00011.ybn pc819/L532"
         },
         {
-          "kw_set": "NO+MAXIMIZE",
+          "kw_set": "MAXIMIZE+NO",
           "count": 2,
           "sample": "yst00011.ybn pc826/L539"
         },
         {
-          "kw_set": "NO+FLASH+FLASHTIME",
+          "kw_set": "FLASH+FLASHTIME+NO",
           "count": 2,
           "sample": "yst00021.ybn pc131/L245"
         },
@@ -3271,22 +1736,22 @@
           "sample": "yst00027.ybn pc103/L273"
         },
         {
-          "kw_set": "NO+CAPTION+X+Y+Z+SX+SY+CLOSEMODE",
+          "kw_set": "CAPTION+CLOSEMODE+NO+SX+SY+X+Y+Z",
           "count": 1,
           "sample": "yst00005.ybn pc207/L410"
         },
         {
-          "kw_set": "NO+CGID",
+          "kw_set": "CGID+NO",
           "count": 1,
           "sample": "yst00005.ybn pc208/L411"
         },
         {
-          "kw_set": "NO+MINMODE",
+          "kw_set": "MINMODE+NO",
           "count": 1,
           "sample": "yst00009.ybn pc102/L184"
         },
         {
-          "kw_set": "NO+CLOSEMODE",
+          "kw_set": "CLOSEMODE+NO",
           "count": 1,
           "sample": "yst00009.ybn pc118/L221"
         },
@@ -3318,62 +1783,62 @@
       "distinct_kw_sets": 12,
       "kw_sets": [
         {
-          "kw_set": "NO+LET+CAPTION",
+          "kw_set": "CAPTION+LET+NO",
           "count": 12,
           "sample": "yst00009.ybn pc103/L186"
         },
         {
-          "kw_set": "NO+LET+FULLSCREEN",
+          "kw_set": "FULLSCREEN+LET+NO",
           "count": 4,
           "sample": "yst00000.ybn pc2701/L3860"
         },
         {
-          "kw_set": "NO+LET+FULLSCREEN2",
+          "kw_set": "FULLSCREEN2+LET+NO",
           "count": 3,
           "sample": "yst00000.ybn pc2702/L3861"
         },
         {
-          "kw_set": "NO+LET+X",
+          "kw_set": "LET+NO+X",
           "count": 3,
           "sample": "yst00005.ybn pc205/L408"
         },
         {
-          "kw_set": "NO+LET+Y",
+          "kw_set": "LET+NO+Y",
           "count": 3,
           "sample": "yst00005.ybn pc206/L409"
         },
         {
-          "kw_set": "NO+LET+WSX",
+          "kw_set": "LET+NO+WSX",
           "count": 3,
           "sample": "yst00011.ybn pc857/L620"
         },
         {
-          "kw_set": "NO+LET+WSY",
+          "kw_set": "LET+NO+WSY",
           "count": 3,
           "sample": "yst00011.ybn pc858/L621"
         },
         {
-          "kw_set": "NO+LET+EXIST",
+          "kw_set": "EXIST+LET+NO",
           "count": 2,
           "sample": "yst00005.ybn pc64/L140"
         },
         {
-          "kw_set": "NO+LET+SX",
+          "kw_set": "LET+NO+SX",
           "count": 2,
           "sample": "yst00009.ybn pc94/L162"
         },
         {
-          "kw_set": "NO+LET+SY",
+          "kw_set": "LET+NO+SY",
           "count": 2,
           "sample": "yst00009.ybn pc95/L163"
         },
         {
-          "kw_set": "NO+LET+ACTIVE",
+          "kw_set": "ACTIVE+LET+NO",
           "count": 2,
           "sample": "yst00021.ybn pc129/L243"
         },
         {
-          "kw_set": "NO+LET+DISPLAYNO",
+          "kw_set": "DISPLAYNO+LET+NO",
           "count": 1,
           "sample": "yst00011.ybn pc860/L624"
         }
@@ -3399,7 +1864,7 @@
       "distinct_kw_sets": 9,
       "kw_sets": [
         {
-          "kw_set": "FILE+CGCASH",
+          "kw_set": "CGCASH+FILE",
           "count": 6,
           "sample": "yst00000.ybn pc2228/L3133"
         },
@@ -3409,12 +1874,12 @@
           "sample": "yst00001.ybn pc1/L8"
         },
         {
-          "kw_set": "FILE+DELETE",
+          "kw_set": "DELETE+FILE",
           "count": 4,
           "sample": "yst00017.ybn pc335/L441"
         },
         {
-          "kw_set": "FILE+EXEC+PARAM",
+          "kw_set": "EXEC+FILE+PARAM",
           "count": 3,
           "sample": "yst00005.ybn pc164/L284"
         },
@@ -3429,17 +1894,17 @@
           "sample": "yst00005.ybn pc242/L467"
         },
         {
-          "kw_set": "FOLDER+CREATE",
+          "kw_set": "CREATE+FOLDER",
           "count": 1,
           "sample": "yst00009.ybn pc21/L58"
         },
         {
-          "kw_set": "FILE+FILE2+COPY",
+          "kw_set": "COPY+FILE+FILE2",
           "count": 1,
           "sample": "yst00017.ybn pc840/L1725"
         },
         {
-          "kw_set": "FILE+EXEC",
+          "kw_set": "EXEC+FILE",
           "count": 1,
           "sample": "yst00027.ybn pc204/L466"
         }
@@ -3461,12 +1926,12 @@
       "distinct_kw_sets": 6,
       "kw_sets": [
         {
-          "kw_set": "LET+SET+COS",
+          "kw_set": "COS+LET+SET",
           "count": 6,
           "sample": "yst00014.ybn pc89/L161"
         },
         {
-          "kw_set": "LET+SET+SET2+POW",
+          "kw_set": "LET+POW+SET+SET2",
           "count": 5,
           "sample": "yst00009.ybn pc107/L199"
         },
@@ -3481,12 +1946,12 @@
           "sample": "yst00026.ybn pc5327/L7653"
         },
         {
-          "kw_set": "LET+SET+SET2+RND",
+          "kw_set": "LET+RND+SET+SET2",
           "count": 3,
           "sample": "yst00026.ybn pc5068/L7238"
         },
         {
-          "kw_set": "LET+SET+SET2+ATAN2",
+          "kw_set": "ATAN2+LET+SET+SET2",
           "count": 1,
           "sample": "yst00026.ybn pc5755/L8237"
         }
@@ -3506,27 +1971,27 @@
       "distinct_kw_sets": 5,
       "kw_sets": [
         {
-          "kw_set": "ID+PLAY+LET",
+          "kw_set": "ID+LET+PLAY",
           "count": 11,
           "sample": "yst00023.ybn pc691/L785"
         },
         {
-          "kw_set": "ID+TIME+LET",
+          "kw_set": "ID+LET+TIME",
           "count": 5,
           "sample": "yst00023.ybn pc735/L848"
         },
         {
-          "kw_set": "ID+TOTALTIME+LET",
+          "kw_set": "ID+LET+TOTALTIME",
           "count": 4,
           "sample": "yst00023.ybn pc737/L849"
         },
         {
-          "kw_set": "ID+DATALEFT+LET",
+          "kw_set": "DATALEFT+ID+LET",
           "count": 2,
           "sample": "yst00023.ybn pc1751/L2189"
         },
         {
-          "kw_set": "ID+DATARIGHT+LET",
+          "kw_set": "DATARIGHT+ID+LET",
           "count": 2,
           "sample": "yst00023.ybn pc1752/L2190"
         }
@@ -3549,7 +2014,7 @@
       "distinct_kw_sets": 6,
       "kw_sets": [
         {
-          "kw_set": "CAPTION+STR+LET+YESNO",
+          "kw_set": "CAPTION+LET+STR+YESNO",
           "count": 15,
           "sample": "yst00017.ybn pc74/L157"
         },
@@ -3559,22 +2024,22 @@
           "sample": "yst00067.ybn pc337/L748"
         },
         {
-          "kw_set": "CAPTION+STR+LET+YESNO+DEFBUTTON",
+          "kw_set": "CAPTION+DEFBUTTON+LET+STR+YESNO",
           "count": 1,
           "sample": "yst00067.ybn pc506/L1250"
         },
         {
-          "kw_set": "CAPTION+STR+LET+YESNOCANCEL+DEFBUTTON",
+          "kw_set": "CAPTION+DEFBUTTON+LET+STR+YESNOCANCEL",
           "count": 1,
           "sample": "yst00067.ybn pc512/L1262"
         },
         {
-          "kw_set": "CAPTION+STR+LET+OKCANCEL+DEFBUTTON",
+          "kw_set": "CAPTION+DEFBUTTON+LET+OKCANCEL+STR",
           "count": 1,
           "sample": "yst00067.ybn pc518/L1274"
         },
         {
-          "kw_set": "CAPTION+STR+DEFSTR+LETSTR+INPUT",
+          "kw_set": "CAPTION+DEFSTR+INPUT+LETSTR+STR",
           "count": 1,
           "sample": "yst00067.ybn pc524/L1292"
         }
@@ -3591,12 +2056,12 @@
       "distinct_kw_sets": 2,
       "kw_sets": [
         {
-          "kw_set": "FILE+EXIST+LET",
+          "kw_set": "EXIST+FILE+LET",
           "count": 19,
           "sample": "yst00000.ybn pc1328/L1975"
         },
         {
-          "kw_set": "FILE+RELATION+LET",
+          "kw_set": "FILE+LET+RELATION",
           "count": 1,
           "sample": "yst00005.ybn pc96/L232"
         }
@@ -3626,12 +2091,12 @@
           "sample": "yst00018.ybn pc377/L1133"
         },
         {
-          "kw_set": "ID+LET+FILE",
+          "kw_set": "FILE+ID+LET",
           "count": 1,
           "sample": "yst00067.ybn pc417/L983"
         },
         {
-          "kw_set": "ID+LET+FILENO",
+          "kw_set": "FILENO+ID+LET",
           "count": 1,
           "sample": "yst00067.ybn pc418/L984"
         },
@@ -3641,12 +2106,12 @@
           "sample": "yst00067.ybn pc419/L985"
         },
         {
-          "kw_set": "ID+LET+FILE0",
+          "kw_set": "FILE0+ID+LET",
           "count": 1,
           "sample": "yst00067.ybn pc422/L989"
         },
         {
-          "kw_set": "ID+LET+FILENO0",
+          "kw_set": "FILENO0+ID+LET",
           "count": 1,
           "sample": "yst00067.ybn pc423/L990"
         },
@@ -3666,12 +2131,12 @@
           "sample": "yst00067.ybn pc427/L996"
         },
         {
-          "kw_set": "LET+FILE",
+          "kw_set": "FILE+LET",
           "count": 1,
           "sample": "yst00067.ybn pc432/L1004"
         },
         {
-          "kw_set": "LET+FILENO",
+          "kw_set": "FILENO+LET",
           "count": 1,
           "sample": "yst00067.ybn pc433/L1005"
         },
@@ -3681,12 +2146,12 @@
           "sample": "yst00067.ybn pc434/L1006"
         },
         {
-          "kw_set": "LET+FILE0",
+          "kw_set": "FILE0+LET",
           "count": 1,
           "sample": "yst00067.ybn pc437/L1010"
         },
         {
-          "kw_set": "LET+FILENO0",
+          "kw_set": "FILENO0+LET",
           "count": 1,
           "sample": "yst00067.ybn pc438/L1011"
         },
@@ -3706,7 +2171,7 @@
           "sample": "yst00067.ybn pc442/L1017"
         },
         {
-          "kw_set": "ID+LET+EXIST",
+          "kw_set": "EXIST+ID+LET",
           "count": 1,
           "sample": "yst00067.ybn pc446/L1039"
         }
@@ -3739,12 +2204,12 @@
           "sample": "yst00067.ybn pc372/L868"
         },
         {
-          "kw_set": "ID+E",
+          "kw_set": "E+ID",
           "count": 2,
           "sample": "yst00067.ybn pc378/L876"
         },
         {
-          "kw_set": "ID+Z+TINT+#",
+          "kw_set": "#+ID+TINT+Z",
           "count": 1,
           "sample": "yst00007.ybn pc284/L673"
         },
@@ -3754,7 +2219,7 @@
           "sample": "yst00028.ybn pc1221/L1999"
         },
         {
-          "kw_set": "ID+Z+TINT+TINT2+TINT3+TINT4+#",
+          "kw_set": "#+ID+TINT+TINT2+TINT3+TINT4+Z",
           "count": 1,
           "sample": "yst00067.ybn pc367/L846"
         }
@@ -3776,27 +2241,27 @@
       "distinct_kw_sets": 8,
       "kw_sets": [
         {
-          "kw_set": "NUM+LET",
+          "kw_set": "LET+NUM",
           "count": 1,
           "sample": "yst00010.ybn pc95/L141"
         },
         {
-          "kw_set": "NO+LANG+LET",
+          "kw_set": "LANG+LET+NO",
           "count": 1,
           "sample": "yst00010.ybn pc97/L149"
         },
         {
-          "kw_set": "NO+NAME+LET",
+          "kw_set": "LET+NAME+NO",
           "count": 1,
           "sample": "yst00010.ybn pc101/L152"
         },
         {
-          "kw_set": "SX+LET",
+          "kw_set": "LET+SX",
           "count": 1,
           "sample": "yst00067.ybn pc340/L769"
         },
         {
-          "kw_set": "SY+LET",
+          "kw_set": "LET+SY",
           "count": 1,
           "sample": "yst00067.ybn pc342/L770"
         },
@@ -3811,7 +2276,7 @@
           "sample": "yst00067.ybn pc353/L797"
         },
         {
-          "kw_set": "NAME+LET",
+          "kw_set": "LET+NAME",
           "count": 1,
           "sample": "yst00067.ybn pc362/L819"
         }
@@ -3910,17 +2375,17 @@
       "distinct_kw_sets": 3,
       "kw_sets": [
         {
-          "kw_set": "SCRIPTNUM+LET",
+          "kw_set": "LET+SCRIPTNUM",
           "count": 2,
           "sample": "yst00028.ybn pc2046/L3606"
         },
         {
-          "kw_set": "TEXTNUM+NO+LET",
+          "kw_set": "LET+NO+TEXTNUM",
           "count": 2,
           "sample": "yst00028.ybn pc2255/L3891"
         },
         {
-          "kw_set": "SCRIPTFILE+NO+LET",
+          "kw_set": "LET+NO+SCRIPTFILE",
           "count": 1,
           "sample": "yst00028.ybn pc2254/L3890"
         }
@@ -3941,7 +2406,7 @@
       "distinct_kw_sets": 3,
       "kw_sets": [
         {
-          "kw_set": "MODE+TIME+CLICK+WHEEL",
+          "kw_set": "CLICK+MODE+TIME+WHEEL",
           "count": 2,
           "sample": "yst00009.ybn pc92/L152"
         },
@@ -3973,7 +2438,7 @@
           "sample": "yst00020.ybn pc27/L75"
         },
         {
-          "kw_set": "ID+NAME+Z+CODE",
+          "kw_set": "CODE+ID+NAME+Z",
           "count": 2,
           "sample": "yst00020.ybn pc28/L76"
         }
@@ -4006,7 +2471,7 @@
           "sample": "yst00026.ybn pc5794/L8346"
         },
         {
-          "kw_set": "LET+FPS",
+          "kw_set": "FPS+LET",
           "count": 1,
           "sample": "yst00026.ybn pc5795/L8347"
         }
@@ -4034,12 +2499,12 @@
       "distinct_kw_sets": 2,
       "kw_sets": [
         {
-          "kw_set": "ID+FRAME",
+          "kw_set": "FRAME+ID",
           "count": 2,
           "sample": "yst00026.ybn pc5823/L8391"
         },
         {
-          "kw_set": "ID+FILE",
+          "kw_set": "FILE+ID",
           "count": 1,
           "sample": "yst00026.ybn pc5791/L8342"
         }
@@ -4090,7 +2555,7 @@
       "distinct_kw_sets": 1,
       "kw_sets": [
         {
-          "kw_set": "KEY+PAD+MOUSE",
+          "kw_set": "KEY+MOUSE+PAD",
           "count": 2,
           "sample": "yst00009.ybn pc91/L151"
         }
@@ -4105,7 +2570,7 @@
       "distinct_kw_sets": 1,
       "kw_sets": [
         {
-          "kw_set": "PLAY+LET",
+          "kw_set": "LET+PLAY",
           "count": 2,
           "sample": "yst00012.ybn pc34/L94"
         }
@@ -4155,7 +2620,7 @@
       "distinct_kw_sets": 2,
       "kw_sets": [
         {
-          "kw_set": "E+NAME+ID+MENUID",
+          "kw_set": "E+ID+MENUID+NAME",
           "count": 1,
           "sample": "yst00020.ybn pc33/L84"
         },
@@ -4237,7 +2702,7 @@
       "distinct_kw_sets": 1,
       "kw_sets": [
         {
-          "kw_set": "PLAY+LET",
+          "kw_set": "LET+PLAY",
           "count": 1,
           "sample": "yst00012.ybn pc37/L98"
         }
@@ -4264,7 +2729,7 @@
       "distinct_kw_sets": 1,
       "kw_sets": [
         {
-          "kw_set": "TEXT+SET",
+          "kw_set": "SET+TEXT",
           "count": 1,
           "sample": "yst00026.ybn pc1211/L1568"
         }
@@ -4291,7 +2756,7 @@
       "distinct_kw_sets": 1,
       "kw_sets": [
         {
-          "kw_set": "INT+FLT",
+          "kw_set": "FLT+INT",
           "count": 1,
           "sample": "yst00026.ybn pc5123/L7325"
         }
@@ -4307,7 +2772,7 @@
       "distinct_kw_sets": 1,
       "kw_sets": [
         {
-          "kw_set": "#+LET+EXIST",
+          "kw_set": "#+EXIST+LET",
           "count": 1,
           "sample": "yst00067.ybn pc449/L1059"
         }
@@ -4323,7 +2788,7 @@
       "distinct_kw_sets": 1,
       "kw_sets": [
         {
-          "kw_set": "LET+ID+A",
+          "kw_set": "A+ID+LET",
           "count": 1,
           "sample": "yst00067.ybn pc496/L1221"
         }

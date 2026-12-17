@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Corpus-driven (command, keyword_set) coverage audit for Euphoria (YU-RIS 0.474)."""
 
+import argparse
+import glob
 import json
 import os
 import re
@@ -26,7 +28,7 @@ def load_ysc():
         cid = int(m.group(1))
         cmd_names[cid] = m.group(2)
         kw_names[cid] = {}
-        for km in re.finditer(r"(\d+):([^ ]+)", m.group(4)):
+        for km in re.finditer(r"(\d+):([^ ]*)", m.group(4)):
             kw_names[cid][int(km.group(1))] = km.group(2)
     return cmd_names, kw_names
 
@@ -65,7 +67,130 @@ def parse_ystb(path):
     return count, inst, aidx, ln
 
 
+def script_pc_table(path, cmd_names, kw_names):
+    parsed = parse_ystb(path)
+    if not parsed:
+        return []
+    count, inst, aidx, ln = parsed
+    arg_at = 0
+    rows = []
+    for pc in range(count):
+        cid = inst[pc * 4]
+        argc = inst[pc * 4 + 1]
+        cname = cmd_names.get(cid, f"CMD_{cid}")
+        kws = []
+        named = kw_names.get(cid, {})
+        for _ in range(argc):
+            if arg_at + 12 > len(aidx):
+                break
+            kw = aidx[arg_at]
+            arg_at += 12
+            kname = named.get(kw) if named else None
+            if not kname:
+                kname = f"kw{kw}" if named else "(positional)"
+            kws.append((kw, kname))
+        named_kws = [kn for _, kn in kws if kn != "(positional)"]
+        key = "+".join(sorted(named_kws)) if named_kws else "(none)"
+        rows.append((cname, key))
+    return rows
+
+
+def trace_coverage(trace_paths, corpus_pairs, script_pcs, coverage_paths=()):
+    seen = Counter()
+    domains = Counter()
+    commands = Counter()
+    unknown = 0
+    mismatched = 0
+    for path in coverage_paths:
+        with open(path, "r", errors="replace") as handle:
+            for line in handle:
+                try:
+                    entry = json.loads(line)
+                except json.JSONDecodeError:
+                    continue
+                sid = entry.get("script")
+                pc = entry.get("pc")
+                if not isinstance(sid, int) or not isinstance(pc, int):
+                    unknown += 1
+                    continue
+                rows = script_pcs.get(sid)
+                if rows is None or pc < 0 or pc >= len(rows):
+                    unknown += 1
+                    continue
+                cname, kset = rows[pc]
+                seen[(cname, kset)] += 1
+                commands[cname] += 1
+    for path in trace_paths:
+        with open(path, "r", errors="replace") as handle:
+            for line in handle:
+                if (
+                    '"kind":"domain_call"' not in line
+                    and '"kind": "domain_call"' not in line
+                ):
+                    continue
+                try:
+                    event = json.loads(line)
+                except json.JSONDecodeError:
+                    continue
+                name = event.get("name")
+                domains[event.get("domain")] += 1
+                commands[name] += 1
+                sid = event.get("script")
+                pc = event.get("pc")
+                if not isinstance(sid, int) or not isinstance(pc, int):
+                    continue
+                rows = script_pcs.get(sid)
+                if rows is None or pc < 0 or pc >= len(rows):
+                    unknown += 1
+                    continue
+                cname, kset = rows[pc]
+                if cname != name:
+                    mismatched += 1
+                seen[(cname, kset)] += 1
+    uncovered = sorted(
+        [
+            (name, kset, corpus_pairs[(name, kset)])
+            for name, kset in corpus_pairs
+            if (name, kset) not in seen
+        ],
+        key=lambda item: (-item[2], item[0], item[1]),
+    )
+    return {
+        "trace_files": trace_paths,
+        "coverage_files": list(coverage_paths),
+        "domain_calls": dict(domains),
+        "commands": dict(commands),
+        "unmapped_events": unknown,
+        "name_mismatches": mismatched,
+        "corpus_pairs": len(corpus_pairs),
+        "executed_pairs": len(corpus_pairs) - len(uncovered),
+        "uncovered": [
+            {"command": name, "kw_set": kset, "corpus_count": count}
+            for name, kset, count in uncovered
+        ],
+    }
+
+
 def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument(
+        "--traces",
+        nargs="+",
+        default=None,
+        help="comma-free list of EUPHORIA_COMMAND_TRACE files (shell-expanded) to audit executed coverage",
+    )
+    parser.add_argument(
+        "--coverage-files",
+        nargs="+",
+        default=None,
+        help="EUPHORIA_COMMAND_COVERAGE first-hit (script, pc) files from complete replays",
+    )
+    parser.add_argument(
+        "--coverage-out",
+        default=str(WORK_ROOT / "corpus_replay_coverage.json"),
+        help="where to write the replay-coverage report",
+    )
+    args = parser.parse_args()
     cmd_names, kw_names = load_ysc()
     yst_sources = load_yst_names()
     ysbin = WORK_ROOT / "gamefull" / "ysbin"
@@ -89,21 +214,21 @@ def main():
             argc = inst[pc * 4 + 1]
             cname = cmd_names.get(cid, f"CMD_{cid}")
             kws = []
+            named = kw_names.get(cid, {})
             for _ in range(argc):
                 if arg_at + 12 > len(aidx):
                     break
                 kw = aidx[arg_at]
                 arg_at += 12
-                kname = kw_names.get(cid, {}).get(kw, f"kw{kw}")
+                kname = named.get(kw) if named else None
+                if not kname:
+                    kname = f"kw{kw}" if named else "(positional)"
                 kws.append((kw, kname))
             cmd_totals[cname] += 1
             for _, kname in kws:
                 kw_used_by_cmd[cname][kname] += 1
-            key = (
-                "+".join(kn for _, kn in sorted(kws, key=lambda x: x[0]))
-                if kws
-                else "(none)"
-            )
+            named_kws = [kn for _, kn in kws if kn != "(positional)"]
+            key = "+".join(sorted(named_kws)) if named_kws else "(none)"
             kw_sets_by_cmd[cname][key] += 1
             if (cname, key) not in rep_site:
                 rep_site[(cname, key)] = f"{src_name} pc{pc}/L{ln[pc]}"
@@ -174,6 +299,39 @@ def main():
                 f"  {c:12s} ({entry['count']:4d}, {entry['distinct_kw_sets']:2d} sets): {kws}"
             )
     print(f"Wrote {dst}")
+    if args.traces or args.coverage_files:
+        trace_paths = []
+        for pattern in args.traces or []:
+            matches = glob.glob(pattern)
+            trace_paths.extend(matches or [pattern])
+        coverage_paths = []
+        for pattern in args.coverage_files or []:
+            matches = glob.glob(pattern)
+            coverage_paths.extend(matches or [pattern])
+        corpus_pairs = {
+            (cname, kset): cnt
+            for cname, sets in kw_sets_by_cmd.items()
+            for kset, cnt in sets.items()
+        }
+        script_pcs = {}
+        for path in scripts:
+            try:
+                sid = int(path.stem[3:])
+            except ValueError:
+                continue
+            script_pcs[sid] = script_pc_table(path, cmd_names, kw_names)
+        report = trace_coverage(trace_paths, corpus_pairs, script_pcs, coverage_paths)
+        with open(args.coverage_out, "w") as handle:
+            json.dump(report, handle, indent=1)
+            handle.write("\n")
+        print(
+            f"Replay coverage: {report['executed_pairs']}/{report['corpus_pairs']} "
+            f"corpus (command, keyword_set) pairs executed, "
+            f"{len(report['uncovered'])} uncovered, "
+            f"{report['unmapped_events']} unmapped events, "
+            f"{report['name_mismatches']} name mismatches"
+        )
+        print(f"Wrote {args.coverage_out}")
 
 
 if __name__ == "__main__":

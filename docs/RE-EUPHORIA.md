@@ -2712,9 +2712,15 @@ the identified channel-inversion behaviour. `CGINFO[COLOR]` (`0x437600`) and `SA
 
 `reverse/scripts/audit_corpus_coverage.py` scans all 588 Euphoria scripts (182,233 commands, 70
 distinct commands) and emits every `(command, keyword_set)` with a representative site
-(`reverse/evidence/corpus_coverage_audit.json`). The suites below execute the real handlers with the
-real variable store and evaluator table (`reverse/scripts/uc_cmd.py`), so each statement is `[U]` on
-the SDK build.
+(`reverse/evidence/corpus_coverage_audit.json`). Commands whose YSC entry declares no named
+keywords (`LET`, `IF`, `RETURNCODE`, `S_INT`, ...) contribute one positional keyword set `(none)`;
+their argument windows are positional values, not keyword names (the `RETURNCODE` window carries the
+line serial). With `--coverage-files` (or `--traces`) the same script compares the corpus view
+against executed coverage: `EUPHORIA_COMMAND_COVERAGE=<path>` makes `euphoria-perf` write every
+first-hit `(script, pc)` command event to a compact JSONL file, and the report lists the executed
+count, unmapped events, name mismatches and every uncovered pair with its corpus site. The suites
+below execute the real handlers with the real variable store and evaluator table
+(`reverse/scripts/uc_cmd.py`), so each statement is `[U]` on the SDK build.
 
 **VARACT (`0x44c094`, 309 sites) — `p1_var_save_vectors.json`**
 

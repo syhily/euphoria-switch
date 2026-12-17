@@ -1,5 +1,5 @@
 use std::cell::RefCell;
-use std::collections::{BTreeMap, BTreeSet, VecDeque};
+use std::collections::{BTreeMap, BTreeSet, HashSet, VecDeque};
 use std::rc::Rc;
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
@@ -882,7 +882,9 @@ impl Engine {
 
     pub fn new(mut project: Project, mut opts: EngineOptions) -> CliResult<Self> {
         let boot_started = Instant::now();
-        if std::env::var_os("EUPHORIA_COMMAND_TRACE").is_some() {
+        if std::env::var_os("EUPHORIA_COMMAND_TRACE").is_some()
+            || std::env::var_os("EUPHORIA_COMMAND_COVERAGE").is_some()
+        {
             opts.record_events = true;
         }
 
@@ -1872,6 +1874,11 @@ impl Engine {
         let events = vm.take_events();
         self.events_drained += events.len() as u64;
         if let Some(trace) = self.command_trace.clone() {
+            for event in &events {
+                if let yu_rt::event::VmEvent::Command { script, pc, .. } = event {
+                    trace.record_coverage(*script, *pc);
+                }
+            }
             let dropped = vm.events_dropped();
             let vm_lines = std::env::var_os("EUPHORIA_COMMAND_TRACE_VM").is_some();
             if trace.open() {
@@ -3619,27 +3626,65 @@ struct TraceSink(Rc<RefCell<TraceSinkInner>>);
 
 struct TraceSinkInner {
     file: Option<std::io::BufWriter<std::fs::File>>,
+    coverage_file: Option<std::io::BufWriter<std::fs::File>>,
+    coverage_seen: HashSet<(u32, u32)>,
     frame_limit: u64,
     frames: u64,
     pending_snapshot: Option<u64>,
 }
 
+impl Drop for TraceSinkInner {
+    fn drop(&mut self) {
+        use std::io::Write;
+        if let Some(file) = self.file.as_mut() {
+            let _ = file.flush();
+        }
+        if let Some(file) = self.coverage_file.as_mut() {
+            let _ = file.flush();
+        }
+    }
+}
+
 impl TraceSink {
     fn from_env() -> Option<Self> {
-        let path = std::env::var("EUPHORIA_COMMAND_TRACE").ok()?;
-        let file = std::fs::File::create(path)
-            .ok()
-            .map(std::io::BufWriter::new)?;
+        let path = std::env::var("EUPHORIA_COMMAND_TRACE").ok();
+        let coverage_path = std::env::var("EUPHORIA_COMMAND_COVERAGE").ok();
+        if path.is_none() && coverage_path.is_none() {
+            return None;
+        }
+        let file = path.and_then(|path| {
+            std::fs::File::create(path)
+                .ok()
+                .map(std::io::BufWriter::new)
+        });
+        let coverage_file = coverage_path.and_then(|path| {
+            std::fs::File::create(path)
+                .ok()
+                .map(std::io::BufWriter::new)
+        });
         let frame_limit = std::env::var("EUPHORIA_COMMAND_TRACE_FRAMES")
             .ok()
             .and_then(|v| v.parse().ok())
             .unwrap_or(u64::MAX);
         Some(Self(Rc::new(RefCell::new(TraceSinkInner {
-            file: Some(file),
+            file,
+            coverage_file,
+            coverage_seen: HashSet::new(),
             frame_limit,
             frames: 0,
             pending_snapshot: None,
         }))))
+    }
+
+    fn record_coverage(&self, script: u32, pc: u32) {
+        use std::io::Write;
+        let mut inner = self.0.borrow_mut();
+        if inner.coverage_file.is_none() || !inner.coverage_seen.insert((script, pc)) {
+            return;
+        }
+        if let Some(file) = inner.coverage_file.as_mut() {
+            let _ = writeln!(file, "{{\"script\":{script},\"pc\":{pc}}}");
+        }
     }
 
     fn open(&self) -> bool {
@@ -3678,9 +3723,15 @@ impl TraceSink {
         use std::io::Write;
         let mut inner = self.0.borrow_mut();
         inner.frames += 1;
+        if let Some(file) = inner.coverage_file.as_mut() {
+            let _ = file.flush();
+        }
         if inner.frames >= inner.frame_limit {
             if let Some(mut file) = inner.file.take() {
                 let _ = file.flush();
+            }
+            if let Some(mut coverage) = inner.coverage_file.take() {
+                let _ = coverage.flush();
             }
         }
     }
