@@ -258,6 +258,10 @@ impl GraphicsHost for GfxHost {
         self.state.borrow_mut().set_pointer(x, y);
     }
 
+    fn pointer(&self) -> Option<(i64, i64)> {
+        Some(self.state.borrow().pointer())
+    }
+
     fn capture_layer(&mut self, id: &[u8]) -> Result<Option<CapturedImage>, Diag> {
         let GfxHost { state, capture, .. } = self;
         match capture {

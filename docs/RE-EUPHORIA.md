@@ -716,6 +716,12 @@ sampler returns `None` for an unresolved asset — answering `0x808080`. Unit te
 `WINDOWINFO`, 12,784 `CGINFO`, 1,373 `FONTINFO` queries, zero query-value divergences, and 1,371
 `FONTINFO` values classified `font-environment`.
 
+`CGINFO[ONMOUSE*]` on a hidden layer whose own pixel is transparent answers that pixel (`0`), not
+the content below it: the engine handler reads only the queried layer's image buffer. The port's
+earlier beneath-layer fallback was removed and `cginfo_onmouse_of_a_hidden_transparent_layer_answers_its_own_pixel`
+covers it; the fresh `cgmode` game replay exposed the difference (370 `ONMOUSE` answers on a hidden
+`snapshot` thumbnail layer that returned a lower layer's pixel).
+
 ### 7.3a Actual CGACT combinations [S, C]
 
 The complete corpus has 28 keyword sets. Relationship codes: **self** = modify ID; **copy** = ID→ID2;
@@ -1800,9 +1806,12 @@ minimal Win32 helpers `WINDOWINFO` calls (`GetLocalTime`, `GetClientRect`, `GetW
 `IsIconic`, `GetWindowLongA`). `TextOutA` writes a fixed `0xff` test DIB, so calls, layout, metrics,
 and caches are structurally exercised while GDI glyph pixels stay unverified; replay reports
 `gdi_text_commands`, `gdi_textout`, `gdi_calls`, and `gdi_init_calls`. `CGINFO` runs through its
-real handler and its integer result is compared with the port's `query_result` line (the pointer,
-pixel and string classes are counted, not compared); `WINDOWINFO` integer queries are replayed and
-compared; `FONTINFO` numeric style fields are replayed through the real handler and compared against the engine text context, while font enumeration fields remain `font-environment`; per-command graphics state (`gfx_state` with the full layer table, numeric text style, and image-buffer SHA-256 digests) is exported when `EUPHORIA_COMMAND_TRACE_STATE` is set (optionally limited by `EUPHORIA_COMMAND_TRACE_STATE_FRAMES`) and compared against the engine tree and buffers;
+real handler and its integer result is compared with the port's `query_result` line; the trace line
+carries the port's cursor position (`pointer`, read from `GfxState::pointer` through
+`GraphicsHost::pointer`), and the oracle sets the window cursor (`win+0x2ac/0x2b0`,
+`Oracle.set_cursor`) before each `CGINFO`, so `COLOR` and `ONMOUSE`/`ONMOUSE2`/`ONMOUSE3` queries are
+compared like the integer property queries (string results stay classified as `string-result` when
+they occur); `WINDOWINFO` integer queries are replayed and compared; `FONTINFO` numeric style fields are replayed through the real handler and compared against the engine text context, while font enumeration fields remain `font-environment`; per-command graphics state (`gfx_state` with the full layer table, numeric text style, and image-buffer SHA-256 digests) is exported when `EUPHORIA_COMMAND_TRACE_STATE` is set (optionally limited by `EUPHORIA_COMMAND_TRACE_STATE_FRAMES`) and compared against the engine tree and buffers;
 the ID classifier `0x40ccbc` runs for real with the start-up's path-special table installed
 and names are byte-exact (trace strings `\u00XX` per byte, latin-1 engine strings, CP932 asset keys); missing
 assets fall back to the engine 1×1 default

@@ -389,6 +389,10 @@ pub trait GraphicsHost {
 
     fn set_pointer(&mut self, _x: i64, _y: i64) {}
 
+    fn pointer(&self) -> Option<(i64, i64)> {
+        None
+    }
+
     fn capture_layer(&mut self, _id: &[u8]) -> Result<Option<CapturedImage>, Diag> {
         Ok(None)
     }

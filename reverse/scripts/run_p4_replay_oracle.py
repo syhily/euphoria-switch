@@ -478,6 +478,8 @@ def main():
                             stop = True
                     continue
                 if e["name"] == "CGINFO":
+                    if "pointer" in e:
+                        o.set_cursor(e["pointer"][0], e["pointer"][1])
                     ret, errs = o.run(
                         "CGINFO",
                         [

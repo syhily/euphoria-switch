@@ -3119,15 +3119,9 @@ impl GfxState {
                 .sample(&texture, tx, ty)
                 .or_else(|| matches!(texture, TextureRef::Asset(_)).then_some([128, 128, 128, 0])),
         };
-        let Some(mut px) = sampled else {
+        let Some(px) = sampled else {
             return Ok(Value::Int(-1));
         };
-
-        if px == [0, 0, 0, 0] && !layer.visible && flag != "COLOR" {
-            if let Some(below) = self.sample_beneath(layer, mx, my, sampler) {
-                px = below;
-            }
-        }
         let rgb = i64::from(px[2]) | (i64::from(px[1]) << 8) | (i64::from(px[0]) << 16);
         let result = match flag {
             "ONMOUSE2" => i64::from(px[3]),
@@ -3136,105 +3130,6 @@ impl GfxState {
             _ => rgb,
         };
         Ok(Value::Int(result))
-    }
-
-    fn sample_beneath(
-        &self,
-        top: &Layer,
-        mx: i64,
-        my: i64,
-        sampler: &mut dyn TextureSampler,
-    ) -> Option<[u8; 4]> {
-        let mut beneath: Vec<&Layer> = self
-            .nodes
-            .values()
-            .map(|n| n.layer.as_ref())
-            .filter(|l| {
-                l.visible
-                    && (l.z, l.seq) < (top.z, top.seq)
-                    && l.id != top.id
-                    && matches!(l.kind, LayerKind::Image { .. })
-            })
-            .collect();
-        beneath.sort_by(|a, b| (b.z, b.seq).cmp(&(a.z, a.seq)));
-        for l in beneath {
-            let x0 = l.transform.x.floor() as i64;
-            let y0 = l.transform.y.floor() as i64;
-
-            if let Some(fill) = l.fill {
-                if fill != [0, 0, 0, 0] && mx >= x0 && my >= y0 {
-                    if let Some(size) = l.image_size() {
-                        if mx < x0 + i64::from(size.width) && my < y0 + i64::from(size.height) {
-                            return Some(fill);
-                        }
-                    }
-                }
-                continue;
-            }
-
-            let snapshot_file = match &l.texture {
-                TextureRef::Snapshot(id) => self.snapshot_files.get(id).cloned(),
-                _ => None,
-            };
-            let asset_snapshot = snapshot_file.is_some();
-            let texture = match snapshot_file {
-                Some(key) => TextureRef::Asset(key),
-                None => l.texture.clone(),
-            };
-            let frozen = match &texture {
-                TextureRef::Snapshot(id) => self.frozen_surface(*id),
-                _ => None,
-            };
-            let texture_size = frozen
-                .map(crate::FrozenSurface::size)
-                .or_else(|| sampler.size(&texture));
-            let display = l
-                .display_rect
-                .and_then(|id| self.snapshot_display_size(id))
-                .or_else(|| l.image_size())
-                .or(texture_size)
-                .or_else(|| match &texture {
-                    TextureRef::Asset(key) => self.asset_sizes.get(key).copied(),
-                    _ => None,
-                });
-            let Some(display) = display else { continue };
-            if display.width == 0 || display.height == 0 {
-                continue;
-            }
-            let lx = mx - x0;
-            let ly = my - y0;
-            if lx < 0 || ly < 0 || lx >= i64::from(display.width) || ly >= i64::from(display.height)
-            {
-                continue;
-            }
-            let (tx, ty) = match (&l.texture, asset_snapshot) {
-                (TextureRef::Snapshot(id), true) => {
-                    let region = self.snapshot_sizes.get(id).copied().unwrap_or(display);
-                    let (ox, oy) = self.snapshot_origins.get(id).copied().unwrap_or((0, 0));
-                    (
-                        ox + lx * i64::from(region.width) / i64::from(display.width),
-                        oy + ly * i64::from(region.height) / i64::from(display.height),
-                    )
-                }
-                _ => match texture_size {
-                    Some(size) if size.width > 0 && size.height > 0 => (
-                        lx * i64::from(size.width) / i64::from(display.width),
-                        ly * i64::from(size.height) / i64::from(display.height),
-                    ),
-                    _ => (lx, ly),
-                },
-            };
-            let sampled = match frozen {
-                Some(surface) => surface.pixel(tx, ty),
-                None => sampler.sample(&texture, tx, ty),
-            };
-            if let Some(px) = sampled {
-                if px != [0, 0, 0, 0] {
-                    return Some(px);
-                }
-            }
-        }
-        None
     }
 
     fn query_layer_size(&self, layer: &Layer, width: bool) -> Result<i64, Diag> {
@@ -15754,6 +15649,84 @@ mod p3_static_dynamic_tests {
             let value = state.query_info_with("CGINFO", &args, None).unwrap();
             assert_eq!(value, Value::Int(0), "{field}");
         }
+    }
+
+    #[test]
+    fn cginfo_onmouse_of_a_hidden_transparent_layer_answers_its_own_pixel() {
+        struct TopSampler;
+        impl TextureSampler for TopSampler {
+            fn size(&mut self, texture: &TextureRef) -> Option<SizeU32> {
+                match texture {
+                    TextureRef::Asset(key) if key.as_slice() == b"top" => Some(SizeU32 {
+                        width: 10,
+                        height: 10,
+                    }),
+                    _ => Some(SizeU32 {
+                        width: 10,
+                        height: 10,
+                    }),
+                }
+            }
+            fn sample(&mut self, texture: &TextureRef, _: i64, _: i64) -> Option<[u8; 4]> {
+                match texture {
+                    TextureRef::Asset(key) if key.as_slice() == b"top" => Some([0, 0, 0, 0]),
+                    _ => Some([9, 9, 9, 255]),
+                }
+            }
+        }
+        let table = cginfo_table();
+        let slot = |n: &str| {
+            table
+                .params("CGINFO")
+                .unwrap()
+                .iter()
+                .position(|p| p.name == n)
+                .unwrap() as u8
+        };
+        let mut state = GfxState::new(table.clone(), GfxConfig::new(Viewport::new(100, 100)));
+        let below = LayerId::new(b":/W0/below".to_vec());
+        state.create_image(&below, TextureRef::SolidBlack1x1, None);
+        {
+            let layer = std::sync::Arc::make_mut(&mut state.nodes.get_mut(&below).unwrap().layer);
+            layer.fill = Some([1, 2, 3, 255]);
+            layer.z = 1;
+            layer.kind = LayerKind::Image {
+                size: Some(SizeU32 {
+                    width: 10,
+                    height: 10,
+                }),
+            };
+        }
+        let top = LayerId::new(b":/W0/top".to_vec());
+        state.set_asset_size(
+            b"top",
+            SizeU32 {
+                width: 10,
+                height: 10,
+            },
+        );
+        state.create_image(
+            &top,
+            TextureRef::Asset(b"top".to_vec()),
+            Some(SizeU32 {
+                width: 10,
+                height: 10,
+            }),
+        );
+        {
+            let layer = std::sync::Arc::make_mut(&mut state.nodes.get_mut(&top).unwrap().layer);
+            layer.visible = false;
+            layer.z = 2;
+        }
+        state.set_pointer(0, 0);
+        let args = vec![
+            ArgValue::new(slot("ID"), Value::Str(b":/W0/top".to_vec())),
+            ArgValue::new(slot("ONMOUSE"), Value::Int(1)),
+        ];
+        let value = state
+            .query_info_with("CGINFO", &args, Some(&mut TopSampler))
+            .unwrap();
+        assert_eq!(value, Value::Int(0));
     }
 
     #[test]

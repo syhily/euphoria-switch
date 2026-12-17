@@ -4028,6 +4028,10 @@ impl yu_rt::event::GraphicsHost for TraceHost {
         }
     }
 
+    fn pointer(&self) -> Option<(i64, i64)> {
+        self.inner.pointer()
+    }
+
     fn apply_numbered_cg(&mut self, batch: yu_rt::event::NumberedCg<'_>) {
         if self.sink.open() {
             let mut id = batch.prefix.to_vec();
@@ -4106,14 +4110,19 @@ impl yu_rt::event::GraphicsHost for TraceHost {
         command: &str,
         args: &[yu_rt::event::ArgValue],
     ) -> Result<yu_rt::value::Value, yu_log::Diag> {
+        let pointer = self.inner.pointer();
         let result = self.inner.query(command, args);
         if self.sink.open() {
             let value = match &result {
                 Ok(v) => format!("\"result\":{}", yu_rt::json::value_json(v)),
                 Err(d) => format!("\"error\":\"{}\"", d.code.replace('"', "'")),
             };
+            let pointer = match pointer {
+                Some((x, y)) => format!(",\"pointer\":[{x},{y}]"),
+                None => String::new(),
+            };
             self.sink.write(&format!(
-                "{{\"frame\":{},\"kind\":\"query_result\",\"name\":\"{command}\",\"args\":{},{value}}}",
+                "{{\"frame\":{},\"kind\":\"query_result\",\"name\":\"{command}\",\"args\":{}{pointer},{value}}}",
                 self.frame,
                 yu_rt::json::args_json(args)
             ));

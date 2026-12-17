@@ -216,6 +216,7 @@ class Oracle(CmdHarness):
         self.gdi_calls.clear()
         self.decl_var(0, 1)
         win0 = self.alloc(0x400, fill=0)
+        self.win0 = win0
         self.e.p32(WIN_TABLE, win0)
         self.e.p32(WIN_TABLE + 4, win0)
         for i in range(4):
@@ -454,6 +455,10 @@ class Oracle(CmdHarness):
         from uc_compositor_game import FLUSH_EA
 
         self.e.cdecl(FLUSH_EA if GAME else 0x426C70, [self.root])
+
+    def set_cursor(self, x, y):
+        self.e.p32(self.win0 + WIN_MX, x)
+        self.e.p32(self.win0 + WIN_MY, y)
 
     def compose_surface(self):
         """Run the real CPU compositor on the root window and return `(w, h, RGBA)`

@@ -169,6 +169,10 @@ impl GraphicsHost for TimedHost<dyn GraphicsHost> {
         self.measure("pointer", 1, |host| host.set_pointer(x, y));
     }
 
+    fn pointer(&self) -> Option<(i64, i64)> {
+        self.host.pointer()
+    }
+
     fn capture_layer(&mut self, id: &[u8]) -> Result<Option<CapturedImage>, Diag> {
         self.measure("capture", 1, |host| host.capture_layer(id))
     }
