@@ -24,6 +24,28 @@ pub enum VmEvent {
         args: Vec<ArgValue>,
     },
 
+    CommandState {
+        frame: u64,
+        script: u32,
+        pc: u32,
+        name: String,
+        task: String,
+        wait_frames: u32,
+        deadline_ms: Option<u32>,
+        priority: i64,
+        enabled: bool,
+        active: bool,
+        finished: bool,
+        task_order: Vec<String>,
+        if_depth: usize,
+        loop_depth: usize,
+        gosub_depth: usize,
+        now_ms: u32,
+        store_slots: usize,
+        store_generation: u64,
+        store_fingerprint: String,
+    },
+
     Jump {
         frame: u64,
         script: u32,
@@ -240,7 +262,7 @@ impl VmEvent {
     pub fn sub(&self) -> &'static str {
         match self {
             VmEvent::FrameStart { .. } | VmEvent::FrameEnd { .. } => "frame",
-            VmEvent::Command { .. } | VmEvent::Jump { .. } => "vm",
+            VmEvent::Command { .. } | VmEvent::CommandState { .. } | VmEvent::Jump { .. } => "vm",
             VmEvent::TaskSpawn { .. } | VmEvent::TaskFinish { .. } | VmEvent::Wait { .. } => "task",
             VmEvent::Text { .. } | VmEvent::ReturnCode { .. } => "text",
             VmEvent::Fps { .. } => "system",
@@ -256,6 +278,7 @@ impl VmEvent {
             VmEvent::FrameStart { .. } => "frame_start",
             VmEvent::FrameEnd { .. } => "frame_end",
             VmEvent::Command { .. } => "command",
+            VmEvent::CommandState { .. } => "command_state",
             VmEvent::Jump { .. } => "jump",
             VmEvent::TaskSpawn { .. } => "task_spawn",
             VmEvent::TaskFinish { .. } => "task_finish",
@@ -275,6 +298,7 @@ impl VmEvent {
             VmEvent::FrameStart { frame }
             | VmEvent::FrameEnd { frame }
             | VmEvent::Command { frame, .. }
+            | VmEvent::CommandState { frame, .. }
             | VmEvent::Jump { frame, .. }
             | VmEvent::TaskSpawn { frame, .. }
             | VmEvent::TaskFinish { frame, .. }

@@ -1,0 +1,35 @@
+{
+  "scenario": "boot-title",
+  "commands": 1000,
+  "unicorn_stopped": {
+    "command_budget": 1000
+  },
+  "unicorn_error": null,
+  "unicorn_scripts": [
+    0,
+    7,
+    11,
+    28,
+    56,
+    67,
+    112
+  ],
+  "unicorn_script_load_errors": [],
+  "unicorn_init_eval_errors": [],
+  "port_trace_sha256": "cc5ed6a583d50a01e9e8e3363b9233c794bb8f4308ab7ee81768a4d51728e6d2",
+  "unicorn_trace_sha256": "30194b83065cd9513d0a06c5a32266085801543ea798f9baec385a5ee2f72987",
+  "port_vs_sdk": {
+    "left": 1000,
+    "right": 1000,
+    "identical": true,
+    "diffs": []
+  },
+  "game_trace_sha256": "30194b83065cd9513d0a06c5a32266085801543ea798f9baec385a5ee2f72987",
+  "sdk_vs_game": {
+    "left": 1000,
+    "right": 1000,
+    "identical": true,
+    "diffs": []
+  },
+  "identical": true
+}

@@ -644,6 +644,9 @@ pub struct Vm {
 
     rng: crate::rng::Mt19937,
     record_events: bool,
+    record_command_state: bool,
+    command_state_fingerprint: Option<(u64, String)>,
+    command_limit: Option<u64>,
 
     handler_of: Vec<crate::vm::handlers::HandlerKind>,
 
@@ -949,6 +952,9 @@ impl Vm {
             disk_free_bytes: cfg.disk_free_bytes,
             rng: crate::rng::Mt19937::new(cfg.rng_seed),
             record_events: cfg.record_events,
+            record_command_state: false,
+            command_state_fingerprint: None,
+            command_limit: None,
             handler_of,
             param_plans,
             param_names,
@@ -1208,6 +1214,15 @@ impl Vm {
         self
     }
 
+    pub fn set_command_limit(&mut self, limit: Option<u64>) {
+        self.command_limit = limit;
+    }
+
+    pub fn set_command_state_recording(&mut self, enabled: bool) {
+        self.record_command_state = enabled;
+        self.command_state_fingerprint = None;
+    }
+
     pub fn set_graphics_host(&mut self, host: Box<dyn crate::event::GraphicsHost>) {
         self.graphics_host = Some(host);
     }
@@ -1410,6 +1425,9 @@ impl Vm {
             .iter()
             .map(|(name, state)| (name.clone(), state.script_id, state.pc))
             .collect();
+        if let Some((name, state)) = &self.exec_slot {
+            out.push((name.clone(), state.script_id, state.pc));
+        }
         out.sort();
         out
     }
@@ -2992,6 +3010,59 @@ impl Vm {
         });
     }
 
+    pub(crate) fn emit_command_state(
+        &mut self,
+        st: &ExecState,
+        task: &crate::task::TaskNode,
+        cmd: &Cmd,
+        script_id: u32,
+    ) {
+        let generation = self.store.generation();
+        let fingerprint = match &self.command_state_fingerprint {
+            Some((cached_generation, fingerprint)) if *cached_generation == generation => {
+                fingerprint.clone()
+            }
+            _ => {
+                let fingerprint = self.store.store_fingerprint();
+                self.command_state_fingerprint = Some((generation, fingerprint.clone()));
+                fingerprint
+            }
+        };
+        let mut task_order: Vec<String> = self
+            .scheduler
+            .nodes()
+            .iter()
+            .map(|node| node.id.clone())
+            .collect();
+        if task_order.is_empty() {
+            task_order = self.task_view.iter().map(|view| view.id.clone()).collect();
+        }
+        if task_order.is_empty() {
+            task_order.push(task.id.clone());
+        }
+        self.emit(VmEvent::CommandState {
+            frame: self.frame,
+            script: script_id,
+            pc: cmd.pc,
+            name: cmd.name.clone(),
+            task: task.id.clone(),
+            wait_frames: task.wait_frames,
+            deadline_ms: task.deadline_ms,
+            priority: task.priority,
+            enabled: task.enabled,
+            active: task.active,
+            finished: task.finished,
+            task_order,
+            if_depth: st.if_stack.len(),
+            loop_depth: st.loops.len(),
+            gosub_depth: st.frames.len().saturating_sub(1),
+            now_ms: self.now_ms,
+            store_slots: self.store.len(),
+            store_generation: generation,
+            store_fingerprint: fingerprint,
+        });
+    }
+
     pub(crate) fn push_effect(&mut self, e: Effect) {
         self.pending_effects.push(e);
     }
@@ -3268,6 +3339,12 @@ impl Vm {
         st: &mut ExecState,
         task: &mut TaskNode,
     ) -> Result<StepOutcome, VmError> {
+        if self
+            .command_limit
+            .is_some_and(|limit| self.command_hits.total >= limit)
+        {
+            return Ok(StepOutcome::ExitProgram { restart: false });
+        }
         let script_id = st.script_id;
         let pc = st.pc;
         let entry = match self.op_at_fast(script_id, pc) {
@@ -3317,6 +3394,12 @@ impl Vm {
         st: &mut ExecState,
         task: &mut TaskNode,
     ) -> Result<StepOutcome, VmError> {
+        if self
+            .command_limit
+            .is_some_and(|limit| self.command_hits.total >= limit)
+        {
+            return Ok(StepOutcome::ExitProgram { restart: false });
+        }
         let site = (st.script_id, st.pc);
         let entry = self.op_at(site.0, site.1)?;
 

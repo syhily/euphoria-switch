@@ -150,22 +150,24 @@ class CmdHarness(Compositor):
         self.p64(desc + 0x28, total)
         if vtype == 1:
             buf = self.alloc(max(total, 1) * 8, fill=0)
-            if init is not None:
-                for i, v in enumerate(init):
-                    self.p64(buf + i * 8, v)
+            if init:
+                for i in range(total):
+                    value = init[i] if i < len(init) else init[0]
+                    self.p64(buf + i * 8, value)
             self.e.p32(desc + 0x30, buf)
         elif vtype == 2:
             buf = self.alloc(max(total, 1) * 8, fill=0)
-            if init is not None:
-                for i, v in enumerate(init):
-                    self.u.mem_write(buf + i * 8, struct.pack("<d", v))
+            if init:
+                for i in range(total):
+                    value = init[i] if i < len(init) else init[0]
+                    self.u.mem_write(buf + i * 8, struct.pack("<d", value))
             self.e.p32(desc + 0x34, buf)
         elif vtype == 3:
             ptrs = self.alloc(max(total, 1) * 4, fill=0)
             caps = self.alloc(max(total, 1) * 2, fill=0)
-            vals = init if init is not None else [b""] * total
+            vals = init if init else [b""] * total
             for i in range(total):
-                raw = vals[i] if i < len(vals) else b""
+                raw = vals[i] if i < len(vals) else vals[0]
                 if isinstance(raw, str):
                     raw = raw.encode("cp932")
                 cap = max(len(raw) + 1, 64)

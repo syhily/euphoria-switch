@@ -1250,7 +1250,39 @@ mod tests {
             "../../../../reverse/evidence/vm_task_loop_vectors_game_diff.flat.tsv"
         ));
         assert_eq!(get(&diff, "differing_leaves"), "0");
-        assert_eq!(get(&diff, "identical_cases"), "20");
+        assert_eq!(get(&diff, "identical_cases"), "23");
+        assert_eq!(
+            int(get(
+                &sdk,
+                "fileinfo_filesystem_sequence.frames.0.tasks.A.vars.1001"
+            )),
+            0
+        );
+        assert_eq!(
+            int(get(
+                &sdk,
+                "fileinfo_filesystem_sequence.frames.0.tasks.A.vars.1002"
+            )),
+            1
+        );
+        assert_eq!(
+            get(&sdk, "fileinfo_filesystem_sequence.vfs_lookups.0.exists"),
+            "false"
+        );
+        assert_eq!(
+            get(&sdk, "fileinfo_filesystem_sequence.vfs_lookups.1.exists"),
+            "true"
+        );
+        assert_eq!(
+            int(get(&sdk, "scheduler_rerun.frames.0.scheduler_passes")),
+            2
+        );
+        assert_eq!(
+            int(get(&sdk, "scheduler_rerun.frames.0.tasks.A.vars.1001")),
+            7
+        );
+        assert_eq!(int(get(&sdk, "ysv_string_initializers.declarations")), 2662);
+        assert_eq!(get(&sdk, "ysv_string_initializers.init_eval_errors"), "[]");
         assert_eq!(
             int(get(&sdk, "let_sequence.frames.0.tasks.A.vars.1001")),
             30
@@ -1718,6 +1750,59 @@ mod tests {
         assert!(
             !b_view.iter().any(|id| id == "a"),
             "after A ends with an error, B in the same frame must see A ended; actual view {b_view:?}"
+        );
+    }
+
+    #[test]
+    fn vm_scenario_boot_title_1000_matches_port_and_game() {
+        use crate::test_evidence::{get, rows};
+
+        let port = rows(include_str!(
+            "../../../../reverse/evidence/vm_scenario_boot_title_1000_port.flat.tsv"
+        ));
+        let unicorn = rows(include_str!(
+            "../../../../reverse/evidence/vm_scenario_boot_title_1000_unicorn.flat.tsv"
+        ));
+        let game = rows(include_str!(
+            "../../../../reverse/evidence/vm_scenario_boot_title_1000_game.flat.tsv"
+        ));
+        let summary = include_str!("../../../../reverse/evidence/vm_scenario_boot_title_1000.json");
+        assert!(summary.contains("\"commands\": 1000"));
+        assert!(summary.contains("\"identical\": true"));
+        assert_eq!(port.len(), 17_000);
+        assert_eq!(port.len(), unicorn.len());
+        assert_eq!(port.len(), game.len());
+        for (path, value) in &port {
+            assert_eq!(get(&unicorn, path), value, "unicorn {path}");
+            assert_eq!(get(&game, path), value, "game {path}");
+        }
+        assert_eq!(get(&port, "command.0.script"), "112");
+        assert_eq!(get(&port, "command.0.pc"), "0");
+        assert_eq!(get(&port, "command.0.name"), "GO");
+        assert_eq!(get(&port, "command.0.store_slots"), "193");
+        assert_eq!(get(&port, "command.0.priority"), "100");
+        assert_eq!(get(&port, "command.999.store_slots"), "588");
+    }
+
+    #[test]
+    fn vm_scenario_boot_title_55435_matches_real_asset_branch() {
+        use crate::test_evidence::{get, rows};
+
+        let evidence = rows(include_str!(
+            "../../../../reverse/evidence/vm_scenario_boot_title_55435.flat.tsv"
+        ));
+        let summary =
+            include_str!("../../../../reverse/evidence/vm_scenario_boot_title_55435.json");
+        assert!(summary.contains("\"commands\": 55435"));
+        assert!(summary.contains("\"command_identity_identical\": true"));
+        assert_eq!(get(&evidence, "prefix.commands"), "55435");
+        assert_eq!(get(&evidence, "prefix.port_commands"), "55435");
+        assert_eq!(get(&evidence, "prefix.command_identity_identical"), "true");
+        assert_eq!(get(&evidence, "prefix.first_difference"), "null");
+        assert_eq!(get(&evidence, "prefix.last_command"), "[0,1999,\"IFEND\"]");
+        assert_eq!(
+            get(&evidence, "prefix.variables"),
+            "{\"1462\":128.0,\"1463\":768.0,\"1464\":5992322.0}"
         );
     }
 }

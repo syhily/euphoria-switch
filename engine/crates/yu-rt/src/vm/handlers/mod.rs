@@ -435,11 +435,16 @@ impl Vm {
             self.record_command(st, cmd, Vec::new());
         }
 
-        if let Some(result) = self.other_intercept_command(st, cmd) {
-            return result;
+        let script_id = st.script_id;
+        let result = if let Some(result) = self.other_intercept_command(st, cmd) {
+            result
+        } else {
+            self.invoke_handler(kind, st, task, cmd, domain_args)
+        };
+        if self.record_command_state {
+            self.emit_command_state(st, task, cmd, script_id);
         }
-
-        self.invoke_handler(kind, st, task, cmd, domain_args)
+        result
     }
 
     #[inline(always)]

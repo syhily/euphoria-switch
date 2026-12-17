@@ -1447,12 +1447,23 @@ impl Engine {
         let store = vm.store();
         let slots = store.len();
         let text = vm_store_text(store);
+        let tasks = self.task_positions();
+        let mut tasks_json = String::from("[");
+        for (index, (name, script, pc)) in tasks.iter().enumerate() {
+            if index > 0 {
+                tasks_json.push(',');
+            }
+            tasks_json.push('[');
+            yu_rt::json::esc_str(&mut tasks_json, name);
+            tasks_json.push_str(&format!(",{script},{pc}]"));
+        }
+        tasks_json.push(']');
         if let Some(file) = self.vm_digest.as_mut() {
             use std::io::Write;
             let digest = crate::sha::sha256_hex(text.as_bytes());
             let _ = writeln!(
                 file,
-                "{{\"frame\":{frame},\"slots\":{slots},\"digest\":\"{digest}\"}}"
+                "{{\"frame\":{frame},\"slots\":{slots},\"digest\":\"{digest}\",\"tasks\":{tasks_json}}}"
             );
             let _ = file.flush();
         }
@@ -3728,47 +3739,7 @@ fn frame_digest_env() -> Option<std::io::BufWriter<std::fs::File>> {
 }
 
 fn vm_store_text(store: &yu_rt::value::VariableStore) -> String {
-    use std::fmt::Write;
-    let mut out = String::new();
-    for (var, slot) in store.iter() {
-        let kind = match slot.ty {
-            yu_rt::value::ElemType::Int => 'I',
-            yu_rt::value::ElemType::Float => 'F',
-            yu_rt::value::ElemType::Str => 'S',
-        };
-        let _ = write!(out, "{}\t{kind}\t", var.id);
-        for dim in &slot.dims {
-            let _ = write!(out, "{dim}x");
-        }
-        let count = slot.dims.iter().product::<usize>().max(1);
-        let _ = write!(out, "\t{count}\t");
-        let mut index = vec![0i64; slot.dims.len()];
-        for flat in 0..count {
-            let mut rest = flat;
-            for d in (0..slot.dims.len()).rev() {
-                index[d] = (rest % slot.dims[d]) as i64;
-                rest /= slot.dims[d];
-            }
-            match store.read(var, &index) {
-                Ok(yu_rt::value::Value::Int(v)) => {
-                    let _ = write!(out, "{v} ");
-                }
-                Ok(yu_rt::value::Value::Float(v)) => {
-                    let _ = write!(out, "{:016x} ", v.to_bits());
-                }
-                Ok(yu_rt::value::Value::Str(bytes)) => {
-                    for byte in bytes {
-                        let _ = write!(out, "{byte:02x}");
-                    }
-                    out.push(' ');
-                }
-                Err(_) => out.push_str("ERR "),
-            }
-        }
-        out.pop();
-        out.push('\n');
-    }
-    out
+    store.store_text()
 }
 
 fn write_frame_digest(
@@ -4344,6 +4315,21 @@ fn boot(project: &Project, opts: &EngineOptions) -> CliResult<BootBundle> {
     crate::host_ui::report_boot_progress("tables", "loading scripts and tables…");
     let mut vm = Vm::boot_with_aux(source, Some(aux), boot)
         .map_err(|d| Failure::runtime(format!("boot failed: {d}")))?;
+    if let Some(capacity) = std::env::var("EUPHORIA_EVENT_CAPACITY")
+        .ok()
+        .and_then(|value| value.parse::<usize>().ok())
+    {
+        vm = vm.with_event_capacity(capacity);
+    }
+    if let Some(limit) = std::env::var("EUPHORIA_VM_COMMAND_LIMIT")
+        .ok()
+        .and_then(|value| value.parse::<u64>().ok())
+    {
+        vm.set_command_limit(Some(limit));
+    }
+    if std::env::var_os("EUPHORIA_COMMAND_TRACE_STATE_VM").is_some() {
+        vm.set_command_state_recording(true);
+    }
     crate::host_ui::report_boot_progress("vm", "initializing the VM…");
 
     if vm.semantics().is_v555_family() {

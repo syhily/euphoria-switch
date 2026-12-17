@@ -639,6 +639,87 @@ def run_cross_script_sequence():
     }
 
 
+def run_fileinfo_filesystem_sequence():
+    t = TaskLoop()
+    t.declare(1001, 1, init=[-1])
+    t.declare(1002, 1, init=[-1])
+    script = t.compile(
+        [
+            cmd(
+                "FILEINFO",
+                ("FILE", pkt_str("kidoku.sd"), 1, 0),
+                ("EXIST", pkt_int(1), 0, 0),
+                ("LET", pkt_var(1001), 0, 0),
+            ),
+            cmd(
+                "FILEINFO",
+                ("FILE", pkt_str("ysbin/ysc.ybn"), 1, 0),
+                ("EXIST", pkt_int(1), 0, 0),
+                ("LET", pkt_var(1002), 0, 0),
+            ),
+        ]
+    )
+    t.create_task("A", script)
+    t.make_manager(t.tasks)
+    snap = t.step_frame(record_commands=True)
+    assert snap["tasks"]["A"]["vars"]["1001"] == 0
+    assert snap["tasks"]["A"]["vars"]["1002"] == 1
+    assert [item["mode"] for item in t.vfs_lookups] == [9 if GAME else 0] * 2
+    lookups = [
+        {"path": item["path"], "exists": item["exists"]}
+        for item in t.vfs_lookups
+    ]
+    assert lookups == [
+        {"path": "kidoku.sd", "exists": False},
+        {"path": "ysbin/ysc.ybn", "exists": True},
+    ]
+    assert snap["errors"] == []
+    return {"frames": [snap], "vfs_lookups": lookups}
+
+
+def run_scheduler_rerun_sequence():
+    t = TaskLoop()
+    t.declare(1001, 1, init=[0])
+    script = t.compile(
+        [
+            cmd("TASK", ("RESTART", pkt_int(1), 0, 0)),
+            let(1001, pkt_int(7)),
+        ]
+    )
+    t.create_task("A", script)
+    t.make_manager(t.tasks)
+    snap = t.step_frame(record_commands=True)
+    assert snap["scheduler_passes"] == 2
+    assert snap["tasks"]["A"]["pc"] == 2
+    assert snap["tasks"]["A"]["vars"]["1001"] == 7
+    assert [command["pc"] for command in snap["commands"]] == [1, 2]
+    assert all(command["frame_ts"] == 0 for command in snap["commands"])
+    assert snap["errors"] == []
+    return {"frames": [snap]}
+
+
+def run_ysv_string_initializers():
+    t = TaskLoop()
+    image = t.declare_all_ysv()
+    t.restore_startup_system_vars()
+    t.declare_global_ysv()
+    t.declare_script_locals(0)
+    assert getattr(t, "init_eval_errors", []) == []
+    selected = {}
+    for slot in (1386, 1387):
+        value = t.read_var(slot)
+        selected[str(slot)] = [
+            item.decode("latin-1") if isinstance(item, bytes) else item
+            for item in value["values"]
+        ]
+    return {
+        "declarations": len(image["decls"]),
+        "store_slots": t._store_slots(),
+        "script_zero_slots": selected,
+        "init_eval_errors": getattr(t, "init_eval_errors", []),
+    }
+
+
 def run():
     return {
         "let_sequence": run_let_sequence(),
@@ -655,12 +736,15 @@ def run():
         "loop_control_sequence": run_loop_control_sequence(),
         "scheduler_order": run_scheduler_order(),
         "scheduler_wait_skip": run_scheduler_wait_skip(),
+        "scheduler_rerun": run_scheduler_rerun_sequence(),
         "cg_query_sequence": run_cg_query_sequence(),
         "query_branch_sequence": run_query_branch_sequence(),
+        "fileinfo_filesystem_sequence": run_fileinfo_filesystem_sequence(),
         "label_flow_sequence": run_label_flow_sequence(),
         "cross_script_sequence": run_cross_script_sequence(),
         "real_script_yst00076": run_real_script_yst00076(),
         "real_script_yst00082": run_real_script_yst00082(),
+        "ysv_string_initializers": run_ysv_string_initializers(),
     }
 
 

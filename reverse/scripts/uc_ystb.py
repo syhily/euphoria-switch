@@ -1,7 +1,8 @@
 """YSTB v5 script reader used by the VM task-loop harness.
 
-The 2014 game scripts are XOR-encrypted in four segments with the per-image key
-recoverable from the first argument window (or the default Yu-ris key). This module decrypts
+The 2014 game scripts are XOR-encrypted in four segments with a per-image key
+recoverable from the first argument window, the Yu-ris default key, or the game key.
+Argument-free scripts have no window key and use the fallback keys. This module decrypts
 one `ystNNNNN.ybn` into its pre-bound instruction, argument-window, expression and line-number
 segments so the harness can load real scenario script tables instead of synthetic ones.
 """
@@ -10,10 +11,11 @@ import struct
 from pathlib import Path
 
 DEFAULT_KEY = bytes((0xD3, 0x6F, 0xAC, 0x96))
+GAME_KEY = bytes((0x78, 0x1B, 0x73, 0x30))
 
 
 def _valid(data, key, count, s1, s2, names):
-    if len(data) < 0x20 + s1 + 12:
+    if len(data) < 0x20 + s1 + s2:
         return False
     try:
         for pc in range(count):
@@ -40,9 +42,9 @@ def read_ystb(path, names):
     count, s1, s2, s3, s4 = struct.unpack_from("<IIIII", data, 8)
     offset = 0x20 + s1
     candidates = []
-    if len(data) >= offset + 12:
+    if s2 >= 12 and len(data) >= offset + 12:
         candidates.append(data[offset + 8 : offset + 12])
-    candidates.extend((DEFAULT_KEY, b"\x00\x00\x00\x00"))
+    candidates.extend((DEFAULT_KEY, GAME_KEY, b"\x00\x00\x00\x00"))
     key = next(
         (k for k in candidates if len(k) == 4 and _valid(data, k, count, s1, s2, names)),
         None,

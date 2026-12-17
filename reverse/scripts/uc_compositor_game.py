@@ -107,6 +107,17 @@ class Compositor:
         esp = self.e.STACK + 0x1E000
         self.e.p32(esp, self.e.RET)
         self.e.run(STARTUP_LOOP, esp)
+        try:
+            import game_map
+
+            vars_ptr = self.r32(
+                game_map.displacement(0x421911, 0x7E04CC)
+            )
+            self.startup_var_ptrs = [
+                self.r32(vars_ptr + index * 4) for index in range(1000)
+            ]
+        except Exception:
+            self.startup_var_ptrs = []
 
         self.e.p32(G["gate"], 1)
         self.e.p32(G["ev_go"], 0x1111)

@@ -2065,11 +2065,110 @@ impl VariableStore {
     pub fn is_empty(&self) -> bool {
         self.len() == 0
     }
+
+    fn push_store_row(&self, var: VarRef, slot: &VarSlot, out: &mut String) {
+        use std::fmt::Write as _;
+
+        let kind = match slot.ty {
+            ElemType::Int => 'I',
+            ElemType::Float => 'F',
+            ElemType::Str => 'S',
+        };
+        let _ = write!(out, "{}\t{kind}\t", var.id);
+        for dim in &slot.dims {
+            let _ = write!(out, "{dim}x");
+        }
+        let count = slot.dims.iter().product::<usize>().max(1);
+        let _ = write!(out, "\t{count}\t");
+        let mut index = vec![0i64; slot.dims.len()];
+        for flat in 0..count {
+            let mut rest = flat;
+            for d in (0..slot.dims.len()).rev() {
+                index[d] = (rest % slot.dims[d]) as i64;
+                rest /= slot.dims[d];
+            }
+            match self.read(var, &index) {
+                Ok(Value::Int(value)) => {
+                    let _ = write!(out, "{value} ");
+                }
+                Ok(Value::Float(value)) => {
+                    let _ = write!(out, "{:016x} ", value.to_bits());
+                }
+                Ok(Value::Str(bytes)) => {
+                    for byte in bytes {
+                        let _ = write!(out, "{byte:02x}");
+                    }
+                    out.push(' ');
+                }
+                Err(_) => out.push_str("ERR "),
+            }
+        }
+        out.pop();
+    }
+
+    pub fn store_text(&self) -> String {
+        let mut out = String::new();
+        for (var, slot) in self.iter() {
+            self.push_store_row(var, slot, &mut out);
+            out.push('\n');
+        }
+        out
+    }
+
+    pub fn store_fingerprint(&self) -> String {
+        let mut fingerprint = [0u8; 32];
+        for (var, slot) in self.iter() {
+            let mut row = String::new();
+            self.push_store_row(var, slot, &mut row);
+            let digest = crate::sysvar_abi::sha256_hex(row.as_bytes());
+            for index in 0..32 {
+                fingerprint[index] ^= u8::from_str_radix(&digest[index * 2..index * 2 + 2], 16)
+                    .expect("sha256 hex digit");
+            }
+        }
+        fingerprint
+            .iter()
+            .map(|byte| format!("{byte:02x}"))
+            .collect()
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn store_fingerprint_is_order_independent_and_value_sensitive() {
+        let mut first = VariableStore::new();
+        first.declare(
+            VarRef::new(VarSpace::At, 7),
+            ElemType::Int,
+            &[2],
+            &Value::Int(3),
+        );
+        first.declare(
+            VarRef::new(VarSpace::Dollar, 9),
+            ElemType::Str,
+            &[],
+            &Value::Str(b"x".to_vec()),
+        );
+        let mut second = VariableStore::new();
+        second.declare(
+            VarRef::new(VarSpace::Dollar, 9),
+            ElemType::Str,
+            &[],
+            &Value::Str(b"x".to_vec()),
+        );
+        second.declare(
+            VarRef::new(VarSpace::At, 7),
+            ElemType::Int,
+            &[2],
+            &Value::Int(3),
+        );
+        assert_eq!(first.store_fingerprint(), second.store_fingerprint());
+        assert!(first.write_scalar_str(VarRef::new(VarSpace::Dollar, 9), b"y"));
+        assert_ne!(first.store_fingerprint(), second.store_fingerprint());
+    }
 
     #[test]
     fn cast_empty_string_to_int_is_zero() {

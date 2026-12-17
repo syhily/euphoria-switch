@@ -1,0 +1,14 @@
+scenario	"boot-title"
+commands	1000
+port_trace_sha256	"cc5ed6a583d50a01e9e8e3363b9233c794bb8f4308ab7ee81768a4d51728e6d2"
+unicorn_trace_sha256	"30194b83065cd9513d0a06c5a32266085801543ea798f9baec385a5ee2f72987"
+port_vs_sdk.left	1000
+port_vs_sdk.right	1000
+port_vs_sdk.identical	true
+port_vs_sdk.diffs	[]
+game_trace_sha256	"30194b83065cd9513d0a06c5a32266085801543ea798f9baec385a5ee2f72987"
+sdk_vs_game.left	1000
+sdk_vs_game.right	1000
+sdk_vs_game.identical	true
+sdk_vs_game.diffs	[]
+identical	true

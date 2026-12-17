@@ -1,7 +1,7 @@
 use crate::event::{ArgValue, Domain, JumpKind, VmEvent};
 use crate::value::Value;
 
-fn esc_str(out: &mut String, s: &str) {
+pub fn esc_str(out: &mut String, s: &str) {
     out.push('"');
     for ch in s.chars() {
         match ch {
@@ -138,6 +138,72 @@ pub fn event_line(ev: &VmEvent) -> String {
             esc_str(&mut o, name);
             o.push_str(",\"args\":");
             write_args(&mut o, args);
+        }
+        VmEvent::CommandState {
+            script,
+            pc,
+            name,
+            task,
+            wait_frames,
+            deadline_ms,
+            priority,
+            enabled,
+            active,
+            finished,
+            task_order,
+            if_depth,
+            loop_depth,
+            gosub_depth,
+            now_ms,
+            store_slots,
+            store_generation,
+            store_fingerprint,
+            ..
+        } => {
+            o.push_str(",\"script\":");
+            o.push_str(&script.to_string());
+            o.push_str(",\"pc\":");
+            o.push_str(&pc.to_string());
+            o.push_str(",\"name\":");
+            esc_str(&mut o, name);
+            o.push_str(",\"task\":");
+            esc_str(&mut o, task);
+            o.push_str(",\"wait_frames\":");
+            o.push_str(&wait_frames.to_string());
+            o.push_str(",\"deadline_ms\":");
+            match deadline_ms {
+                Some(value) => o.push_str(&value.to_string()),
+                None => o.push_str("null"),
+            }
+            o.push_str(",\"priority\":");
+            o.push_str(&priority.to_string());
+            o.push_str(",\"enabled\":");
+            o.push_str(if *enabled { "true" } else { "false" });
+            o.push_str(",\"active\":");
+            o.push_str(if *active { "true" } else { "false" });
+            o.push_str(",\"finished\":");
+            o.push_str(if *finished { "true" } else { "false" });
+            o.push_str(",\"task_order\":[");
+            for (index, id) in task_order.iter().enumerate() {
+                if index != 0 {
+                    o.push(',');
+                }
+                esc_str(&mut o, id);
+            }
+            o.push_str("],\"if_depth\":");
+            o.push_str(&if_depth.to_string());
+            o.push_str(",\"loop_depth\":");
+            o.push_str(&loop_depth.to_string());
+            o.push_str(",\"gosub_depth\":");
+            o.push_str(&gosub_depth.to_string());
+            o.push_str(",\"now_ms\":");
+            o.push_str(&now_ms.to_string());
+            o.push_str(",\"store_slots\":");
+            o.push_str(&store_slots.to_string());
+            o.push_str(",\"store_generation\":");
+            o.push_str(&store_generation.to_string());
+            o.push_str(",\"store_fingerprint\":");
+            esc_str(&mut o, store_fingerprint);
         }
         VmEvent::Jump {
             script,
@@ -299,6 +365,40 @@ mod tests {
             "{\"frame\":3,\"sub\":\"vm\",\"kind\":\"command\",\"script\":7,\"pc\":12,\
              \"name\":\"LET\",\"args\":[{\"slot\":0,\"value\":{\"t\":\"int\",\"v\":1}},\
              {\"slot\":1,\"value\":{\"t\":\"str\",\"v\":\"abc\"}}]}"
+        );
+    }
+
+    #[test]
+    fn stable_line_for_command_state() {
+        let ev = VmEvent::CommandState {
+            frame: 1,
+            script: 7,
+            pc: 9,
+            name: "GOSUB".to_string(),
+            task: "SYSTEM".to_string(),
+            wait_frames: 0,
+            deadline_ms: None,
+            priority: 100,
+            enabled: true,
+            active: true,
+            finished: false,
+            task_order: vec!["SYSTEM".to_string()],
+            if_depth: 0,
+            loop_depth: 0,
+            gosub_depth: 1,
+            now_ms: 0,
+            store_slots: 193,
+            store_generation: 193,
+            store_fingerprint: "ab".repeat(32),
+        };
+        assert_eq!(
+            event_line(&ev),
+            "{\"frame\":1,\"sub\":\"vm\",\"kind\":\"command_state\",\"script\":7,\"pc\":9,\
+             \"name\":\"GOSUB\",\"task\":\"SYSTEM\",\"wait_frames\":0,\"deadline_ms\":null,\
+             \"priority\":100,\"enabled\":true,\"active\":true,\"finished\":false,\
+             \"task_order\":[\"SYSTEM\"],\"if_depth\":0,\"loop_depth\":0,\"gosub_depth\":1,\
+             \"now_ms\":0,\"store_slots\":193,\"store_generation\":193,\
+             \"store_fingerprint\":\"abababababababababababababababababababababababababababababababab\"}"
         );
     }
 

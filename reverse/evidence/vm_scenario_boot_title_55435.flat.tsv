@@ -1,0 +1,8 @@
+prefix.commands	55435
+prefix.port_commands	55435
+prefix.command_identity_identical	true
+prefix.first_difference	null
+prefix.port_trace_sha256	74cb7ec299e4922e1451b9ea277599fda0b1d6c04c236c041ecf752c5f7f433e
+prefix.unicorn_trace_sha256	d1bc3a71cda923f68d7ee131ec5c33adf7bd6a178ccddac50607c4f4c15a2ac3
+prefix.last_command	[0,1999,"IFEND"]
+prefix.variables	{"1462":128.0,"1463":768.0,"1464":5992322.0}

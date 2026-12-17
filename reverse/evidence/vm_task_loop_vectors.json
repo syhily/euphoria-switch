@@ -3,6 +3,7 @@
     "frames": [
       {
         "frame_ts": 0,
+        "scheduler_passes": 1,
         "clock": 0,
         "sentinel": [
           {
@@ -14,6 +15,7 @@
         "tasks": {
           "A": {
             "name": "A",
+            "script": 0,
             "pc": 4,
             "timestamp": [
               0,
@@ -21,6 +23,9 @@
             ],
             "wait_frames": 0,
             "wait_deadline": 0,
+            "priority": 1,
+            "enabled": true,
+            "active": true,
             "vars": {
               "1001": 30
             }
@@ -34,12 +39,14 @@
     "frames": [
       {
         "frame_ts": 0,
+        "scheduler_passes": 1,
         "clock": 0,
         "sentinel": [],
         "queries": [],
         "tasks": {
           "A": {
             "name": "A",
+            "script": 0,
             "pc": 2,
             "timestamp": [
               0,
@@ -47,6 +54,9 @@
             ],
             "wait_frames": 2,
             "wait_deadline": 0,
+            "priority": 1,
+            "enabled": true,
+            "active": true,
             "vars": {
               "1001": 5
             }
@@ -56,12 +66,14 @@
       },
       {
         "frame_ts": 1,
+        "scheduler_passes": 1,
         "clock": 0,
         "sentinel": [],
         "queries": [],
         "tasks": {
           "A": {
             "name": "A",
+            "script": 0,
             "pc": 2,
             "timestamp": [
               1,
@@ -69,6 +81,9 @@
             ],
             "wait_frames": 1,
             "wait_deadline": 0,
+            "priority": 1,
+            "enabled": true,
+            "active": true,
             "vars": {
               "1001": 5
             }
@@ -78,6 +93,7 @@
       },
       {
         "frame_ts": 2,
+        "scheduler_passes": 1,
         "clock": 0,
         "sentinel": [
           {
@@ -89,6 +105,7 @@
         "tasks": {
           "A": {
             "name": "A",
+            "script": 0,
             "pc": 3,
             "timestamp": [
               2,
@@ -96,6 +113,9 @@
             ],
             "wait_frames": 0,
             "wait_deadline": 0,
+            "priority": 1,
+            "enabled": true,
+            "active": true,
             "vars": {
               "1001": 12
             }
@@ -109,12 +129,14 @@
     "frames": [
       {
         "frame_ts": 0,
+        "scheduler_passes": 1,
         "clock": 1000,
         "sentinel": [],
         "queries": [],
         "tasks": {
           "A": {
             "name": "A",
+            "script": 0,
             "pc": 1,
             "timestamp": [
               0,
@@ -122,6 +144,9 @@
             ],
             "wait_frames": 0,
             "wait_deadline": 1005,
+            "priority": 1,
+            "enabled": true,
+            "active": true,
             "vars": {
               "1001": 0
             }
@@ -131,12 +156,14 @@
       },
       {
         "frame_ts": 1,
+        "scheduler_passes": 1,
         "clock": 1004,
         "sentinel": [],
         "queries": [],
         "tasks": {
           "A": {
             "name": "A",
+            "script": 0,
             "pc": 1,
             "timestamp": [
               1,
@@ -144,6 +171,9 @@
             ],
             "wait_frames": 0,
             "wait_deadline": 1005,
+            "priority": 1,
+            "enabled": true,
+            "active": true,
             "vars": {
               "1001": 0
             }
@@ -153,6 +183,7 @@
       },
       {
         "frame_ts": 2,
+        "scheduler_passes": 1,
         "clock": 1005,
         "sentinel": [
           {
@@ -164,6 +195,7 @@
         "tasks": {
           "A": {
             "name": "A",
+            "script": 0,
             "pc": 2,
             "timestamp": [
               2,
@@ -171,6 +203,9 @@
             ],
             "wait_frames": 0,
             "wait_deadline": 0,
+            "priority": 1,
+            "enabled": true,
+            "active": true,
             "vars": {
               "1001": 9
             }
@@ -184,12 +219,14 @@
     "frames": [
       {
         "frame_ts": 0,
+        "scheduler_passes": 1,
         "clock": 0,
         "sentinel": [],
         "queries": [],
         "tasks": {
           "A": {
             "name": "A",
+            "script": 0,
             "pc": 0,
             "timestamp": [
               0,
@@ -197,6 +234,9 @@
             ],
             "wait_frames": 0,
             "wait_deadline": 0,
+            "priority": 1,
+            "enabled": true,
+            "active": true,
             "vars": {
               "1001": 0
             }
@@ -206,6 +246,7 @@
       },
       {
         "frame_ts": 1,
+        "scheduler_passes": 1,
         "clock": 0,
         "sentinel": [
           {
@@ -217,6 +258,7 @@
         "tasks": {
           "A": {
             "name": "A",
+            "script": 0,
             "pc": 1,
             "timestamp": [
               1,
@@ -224,6 +266,9 @@
             ],
             "wait_frames": 0,
             "wait_deadline": 0,
+            "priority": 1,
+            "enabled": true,
+            "active": true,
             "vars": {
               "1001": 5
             }
@@ -237,12 +282,14 @@
     "frames": [
       {
         "frame_ts": 0,
+        "scheduler_passes": 1,
         "clock": 1000,
         "sentinel": [],
         "queries": [],
         "tasks": {
           "A": {
             "name": "A",
+            "script": 0,
             "pc": 1,
             "timestamp": [
               0,
@@ -250,6 +297,9 @@
             ],
             "wait_frames": 2,
             "wait_deadline": 0,
+            "priority": 1,
+            "enabled": true,
+            "active": true,
             "vars": {
               "1001": 0
             }
@@ -259,12 +309,14 @@
       },
       {
         "frame_ts": 1,
+        "scheduler_passes": 1,
         "clock": 1001,
         "sentinel": [],
         "queries": [],
         "tasks": {
           "A": {
             "name": "A",
+            "script": 0,
             "pc": 1,
             "timestamp": [
               1,
@@ -272,6 +324,9 @@
             ],
             "wait_frames": 1,
             "wait_deadline": 0,
+            "priority": 1,
+            "enabled": true,
+            "active": true,
             "vars": {
               "1001": 0
             }
@@ -281,6 +336,7 @@
       },
       {
         "frame_ts": 2,
+        "scheduler_passes": 1,
         "clock": 1002,
         "sentinel": [
           {
@@ -292,6 +348,7 @@
         "tasks": {
           "A": {
             "name": "A",
+            "script": 0,
             "pc": 2,
             "timestamp": [
               2,
@@ -299,6 +356,9 @@
             ],
             "wait_frames": 0,
             "wait_deadline": 0,
+            "priority": 1,
+            "enabled": true,
+            "active": true,
             "vars": {
               "1001": 7
             }
@@ -312,12 +372,14 @@
     "frames": [
       {
         "frame_ts": 0,
+        "scheduler_passes": 1,
         "clock": 0,
         "sentinel": [],
         "queries": [],
         "tasks": {
           "A": {
             "name": "A",
+            "script": 0,
             "pc": 0,
             "timestamp": [
               0,
@@ -325,6 +387,9 @@
             ],
             "wait_frames": 0,
             "wait_deadline": 0,
+            "priority": 1,
+            "enabled": true,
+            "active": true,
             "vars": {
               "1001": 0
             }
@@ -334,6 +399,7 @@
       },
       {
         "frame_ts": 1,
+        "scheduler_passes": 1,
         "clock": 0,
         "sentinel": [
           {
@@ -345,6 +411,7 @@
         "tasks": {
           "A": {
             "name": "A",
+            "script": 0,
             "pc": 1,
             "timestamp": [
               1,
@@ -352,6 +419,9 @@
             ],
             "wait_frames": 0,
             "wait_deadline": 0,
+            "priority": 1,
+            "enabled": true,
+            "active": true,
             "vars": {
               "1001": 5
             }
@@ -365,6 +435,7 @@
     "frames": [
       {
         "frame_ts": 0,
+        "scheduler_passes": 1,
         "clock": 0,
         "sentinel": [
           {
@@ -376,6 +447,7 @@
         "tasks": {
           "A": {
             "name": "A",
+            "script": 0,
             "pc": 1100,
             "timestamp": [
               0,
@@ -383,6 +455,9 @@
             ],
             "wait_frames": 0,
             "wait_deadline": 0,
+            "priority": 1,
+            "enabled": true,
+            "active": true,
             "vars": {}
           }
         },
@@ -394,12 +469,14 @@
     "frames": [
       {
         "frame_ts": 0,
+        "scheduler_passes": 1,
         "clock": 0,
         "sentinel": [],
         "queries": [],
         "tasks": {
           "A": {
             "name": "A",
+            "script": 0,
             "pc": 2,
             "timestamp": [
               0,
@@ -407,6 +484,9 @@
             ],
             "wait_frames": 2,
             "wait_deadline": 0,
+            "priority": 1,
+            "enabled": true,
+            "active": true,
             "vars": {
               "1001": 5,
               "1002": 0
@@ -449,12 +529,14 @@
       },
       {
         "frame_ts": 1,
+        "scheduler_passes": 1,
         "clock": 0,
         "sentinel": [],
         "queries": [],
         "tasks": {
           "A": {
             "name": "A",
+            "script": 0,
             "pc": 2,
             "timestamp": [
               1,
@@ -462,6 +544,9 @@
             ],
             "wait_frames": 1,
             "wait_deadline": 0,
+            "priority": 1,
+            "enabled": true,
+            "active": true,
             "vars": {
               "1001": 5,
               "1002": 0
@@ -473,6 +558,7 @@
       },
       {
         "frame_ts": 2,
+        "scheduler_passes": 1,
         "clock": 0,
         "sentinel": [
           {
@@ -484,6 +570,7 @@
         "tasks": {
           "A": {
             "name": "A",
+            "script": 0,
             "pc": 4,
             "timestamp": [
               2,
@@ -491,6 +578,9 @@
             ],
             "wait_frames": 0,
             "wait_deadline": 0,
+            "priority": 1,
+            "enabled": true,
+            "active": true,
             "vars": {
               "1001": 6,
               "1002": 7
@@ -538,6 +628,7 @@
       "frames": [
         {
           "frame_ts": 0,
+          "scheduler_passes": 1,
           "clock": 0,
           "sentinel": [
             {
@@ -549,6 +640,7 @@
           "tasks": {
             "A": {
               "name": "A",
+              "script": 0,
               "pc": 1030,
               "timestamp": [
                 0,
@@ -556,6 +648,9 @@
               ],
               "wait_frames": 0,
               "wait_deadline": 0,
+              "priority": 1,
+              "enabled": true,
+              "active": true,
               "vars": {}
             }
           },
@@ -572,6 +667,7 @@
       "frames": [
         {
           "frame_ts": 0,
+          "scheduler_passes": 1,
           "clock": 0,
           "sentinel": [
             {
@@ -583,6 +679,7 @@
           "tasks": {
             "A": {
               "name": "A",
+              "script": 0,
               "pc": 1030,
               "timestamp": [
                 0,
@@ -590,6 +687,9 @@
               ],
               "wait_frames": 0,
               "wait_deadline": 0,
+              "priority": 1,
+              "enabled": true,
+              "active": true,
               "vars": {}
             }
           },
@@ -606,6 +706,7 @@
       "frames": [
         {
           "frame_ts": 0,
+          "scheduler_passes": 1,
           "clock": 0,
           "sentinel": [
             {
@@ -617,6 +718,7 @@
           "tasks": {
             "A": {
               "name": "A",
+              "script": 0,
               "pc": 1030,
               "timestamp": [
                 0,
@@ -624,6 +726,9 @@
               ],
               "wait_frames": 0,
               "wait_deadline": 0,
+              "priority": 1,
+              "enabled": true,
+              "active": true,
               "vars": {}
             }
           },
@@ -641,12 +746,14 @@
     "frames": [
       {
         "frame_ts": 0,
+        "scheduler_passes": 1,
         "clock": 0,
         "sentinel": [],
         "queries": [],
         "tasks": {
           "A": {
             "name": "A",
+            "script": 0,
             "pc": 2,
             "timestamp": [
               0,
@@ -654,6 +761,9 @@
             ],
             "wait_frames": 0,
             "wait_deadline": 0,
+            "priority": 5,
+            "enabled": true,
+            "active": true,
             "vars": {
               "1001": 3,
               "1002": 0
@@ -661,6 +771,7 @@
           },
           "B": {
             "name": "B",
+            "script": 0,
             "pc": 0,
             "timestamp": [
               0,
@@ -668,6 +779,9 @@
             ],
             "wait_frames": 0,
             "wait_deadline": 0,
+            "priority": 1,
+            "enabled": true,
+            "active": true,
             "vars": {
               "1001": 3,
               "1002": 0
@@ -678,6 +792,7 @@
       },
       {
         "frame_ts": 1,
+        "scheduler_passes": 1,
         "clock": 0,
         "sentinel": [
           {
@@ -693,6 +808,7 @@
         "tasks": {
           "A": {
             "name": "A",
+            "script": 0,
             "pc": 2,
             "timestamp": [
               1,
@@ -700,6 +816,9 @@
             ],
             "wait_frames": 0,
             "wait_deadline": 0,
+            "priority": 5,
+            "enabled": true,
+            "active": true,
             "vars": {
               "1001": 3,
               "1002": 9
@@ -707,6 +826,7 @@
           },
           "B": {
             "name": "B",
+            "script": 0,
             "pc": 1,
             "timestamp": [
               1,
@@ -714,6 +834,9 @@
             ],
             "wait_frames": 0,
             "wait_deadline": 0,
+            "priority": 1,
+            "enabled": true,
+            "active": true,
             "vars": {
               "1001": 3,
               "1002": 9
@@ -728,6 +851,7 @@
     "frames": [
       {
         "frame_ts": 0,
+        "scheduler_passes": 1,
         "clock": 1000,
         "sentinel": [
           {
@@ -739,6 +863,7 @@
         "tasks": {
           "A": {
             "name": "A",
+            "script": 0,
             "pc": 1,
             "timestamp": [
               0,
@@ -746,6 +871,9 @@
             ],
             "wait_frames": 0,
             "wait_deadline": 1005,
+            "priority": 5,
+            "enabled": true,
+            "active": true,
             "vars": {
               "1001": 0,
               "1002": 7
@@ -753,6 +881,7 @@
           },
           "B": {
             "name": "B",
+            "script": 0,
             "pc": 1,
             "timestamp": [
               0,
@@ -760,6 +889,9 @@
             ],
             "wait_frames": 0,
             "wait_deadline": 0,
+            "priority": 1,
+            "enabled": true,
+            "active": true,
             "vars": {
               "1001": 0,
               "1002": 7
@@ -804,6 +936,7 @@
       },
       {
         "frame_ts": 1,
+        "scheduler_passes": 1,
         "clock": 1004,
         "sentinel": [
           {
@@ -815,6 +948,7 @@
         "tasks": {
           "A": {
             "name": "A",
+            "script": 0,
             "pc": 1,
             "timestamp": [
               1,
@@ -822,6 +956,9 @@
             ],
             "wait_frames": 0,
             "wait_deadline": 1005,
+            "priority": 5,
+            "enabled": true,
+            "active": true,
             "vars": {
               "1001": 0,
               "1002": 7
@@ -829,6 +966,7 @@
           },
           "B": {
             "name": "B",
+            "script": 0,
             "pc": 1,
             "timestamp": [
               1,
@@ -836,6 +974,9 @@
             ],
             "wait_frames": 0,
             "wait_deadline": 0,
+            "priority": 1,
+            "enabled": true,
+            "active": true,
             "vars": {
               "1001": 0,
               "1002": 7
@@ -847,6 +988,7 @@
       },
       {
         "frame_ts": 2,
+        "scheduler_passes": 1,
         "clock": 1005,
         "sentinel": [
           {
@@ -862,6 +1004,7 @@
         "tasks": {
           "A": {
             "name": "A",
+            "script": 0,
             "pc": 2,
             "timestamp": [
               2,
@@ -869,6 +1012,9 @@
             ],
             "wait_frames": 0,
             "wait_deadline": 0,
+            "priority": 5,
+            "enabled": true,
+            "active": true,
             "vars": {
               "1001": 9,
               "1002": 7
@@ -876,6 +1022,7 @@
           },
           "B": {
             "name": "B",
+            "script": 0,
             "pc": 1,
             "timestamp": [
               2,
@@ -883,6 +1030,9 @@
             ],
             "wait_frames": 0,
             "wait_deadline": 0,
+            "priority": 1,
+            "enabled": true,
+            "active": true,
             "vars": {
               "1001": 9,
               "1002": 7
@@ -915,6 +1065,7 @@
     "frames": [
       {
         "frame_ts": 0,
+        "scheduler_passes": 1,
         "clock": 0,
         "sentinel": [
           {
@@ -926,6 +1077,7 @@
         "tasks": {
           "A": {
             "name": "A",
+            "script": 0,
             "pc": 3,
             "timestamp": [
               0,
@@ -933,6 +1085,9 @@
             ],
             "wait_frames": 0,
             "wait_deadline": 0,
+            "priority": 1,
+            "enabled": true,
+            "active": true,
             "vars": {
               "1001": 3
             }
@@ -1046,6 +1201,7 @@
     "frames": [
       {
         "frame_ts": 0,
+        "scheduler_passes": 1,
         "clock": 0,
         "sentinel": [
           {
@@ -1065,6 +1221,7 @@
         "tasks": {
           "A": {
             "name": "A",
+            "script": 0,
             "pc": 1,
             "timestamp": [
               0,
@@ -1072,6 +1229,9 @@
             ],
             "wait_frames": 0,
             "wait_deadline": 0,
+            "priority": 1,
+            "enabled": true,
+            "active": true,
             "vars": {
               "1001": 1,
               "1002": 2,
@@ -1080,6 +1240,7 @@
           },
           "B": {
             "name": "B",
+            "script": 0,
             "pc": 1,
             "timestamp": [
               0,
@@ -1087,6 +1248,9 @@
             ],
             "wait_frames": 0,
             "wait_deadline": 0,
+            "priority": 1,
+            "enabled": true,
+            "active": true,
             "vars": {
               "1001": 1,
               "1002": 2,
@@ -1095,6 +1259,7 @@
           },
           "C": {
             "name": "C",
+            "script": 0,
             "pc": 1,
             "timestamp": [
               0,
@@ -1102,6 +1267,9 @@
             ],
             "wait_frames": 0,
             "wait_deadline": 0,
+            "priority": 5,
+            "enabled": true,
+            "active": true,
             "vars": {
               "1001": 1,
               "1002": 2,
@@ -1122,6 +1290,7 @@
     "frames": [
       {
         "frame_ts": 0,
+        "scheduler_passes": 1,
         "clock": 0,
         "sentinel": [
           {
@@ -1137,6 +1306,7 @@
         "tasks": {
           "A": {
             "name": "A",
+            "script": 0,
             "pc": 1,
             "timestamp": [
               0,
@@ -1144,6 +1314,9 @@
             ],
             "wait_frames": 0,
             "wait_deadline": 0,
+            "priority": 1,
+            "enabled": true,
+            "active": true,
             "vars": {
               "1001": 1,
               "1002": 0,
@@ -1152,6 +1325,7 @@
           },
           "B": {
             "name": "B",
+            "script": 0,
             "pc": 0,
             "timestamp": [
               0,
@@ -1159,6 +1333,9 @@
             ],
             "wait_frames": 1,
             "wait_deadline": 0,
+            "priority": 1,
+            "enabled": true,
+            "active": true,
             "vars": {
               "1001": 1,
               "1002": 0,
@@ -1167,6 +1344,7 @@
           },
           "C": {
             "name": "C",
+            "script": 0,
             "pc": 1,
             "timestamp": [
               0,
@@ -1174,6 +1352,9 @@
             ],
             "wait_frames": 0,
             "wait_deadline": 0,
+            "priority": 5,
+            "enabled": true,
+            "active": true,
             "vars": {
               "1001": 1,
               "1002": 0,
@@ -1185,6 +1366,7 @@
       },
       {
         "frame_ts": 1,
+        "scheduler_passes": 1,
         "clock": 0,
         "sentinel": [
           {
@@ -1204,6 +1386,7 @@
         "tasks": {
           "A": {
             "name": "A",
+            "script": 0,
             "pc": 1,
             "timestamp": [
               1,
@@ -1211,6 +1394,9 @@
             ],
             "wait_frames": 0,
             "wait_deadline": 0,
+            "priority": 1,
+            "enabled": true,
+            "active": true,
             "vars": {
               "1001": 1,
               "1002": 2,
@@ -1219,6 +1405,7 @@
           },
           "B": {
             "name": "B",
+            "script": 0,
             "pc": 1,
             "timestamp": [
               1,
@@ -1226,6 +1413,9 @@
             ],
             "wait_frames": 0,
             "wait_deadline": 0,
+            "priority": 1,
+            "enabled": true,
+            "active": true,
             "vars": {
               "1001": 1,
               "1002": 2,
@@ -1234,6 +1424,7 @@
           },
           "C": {
             "name": "C",
+            "script": 0,
             "pc": 1,
             "timestamp": [
               1,
@@ -1241,6 +1432,9 @@
             ],
             "wait_frames": 0,
             "wait_deadline": 0,
+            "priority": 5,
+            "enabled": true,
+            "active": true,
             "vars": {
               "1001": 1,
               "1002": 2,
@@ -1252,10 +1446,81 @@
       }
     ]
   },
+  "scheduler_rerun": {
+    "frames": [
+      {
+        "frame_ts": 0,
+        "scheduler_passes": 2,
+        "clock": 0,
+        "sentinel": [
+          {
+            "task": "A",
+            "pc": 2
+          },
+          {
+            "task": "A",
+            "pc": 2
+          }
+        ],
+        "queries": [],
+        "tasks": {
+          "A": {
+            "name": "A",
+            "script": 0,
+            "pc": 2,
+            "timestamp": [
+              1,
+              0
+            ],
+            "wait_frames": 0,
+            "wait_deadline": 0,
+            "priority": 1,
+            "enabled": true,
+            "active": true,
+            "vars": {
+              "1001": 7
+            }
+          }
+        },
+        "errors": [],
+        "commands": [
+          {
+            "task": "A",
+            "pc": 1,
+            "frame_ts": 0,
+            "clock": 0,
+            "wait_frames": 0,
+            "wait_deadline": 0,
+            "task_order": [
+              "A"
+            ],
+            "vars": {
+              "1001": 0
+            }
+          },
+          {
+            "task": "A",
+            "pc": 2,
+            "frame_ts": 0,
+            "clock": 0,
+            "wait_frames": 0,
+            "wait_deadline": 0,
+            "task_order": [
+              "A"
+            ],
+            "vars": {
+              "1001": 7
+            }
+          }
+        ]
+      }
+    ]
+  },
   "cg_query_sequence": {
     "frames": [
       {
         "frame_ts": 0,
+        "scheduler_passes": 1,
         "clock": 0,
         "sentinel": [
           {
@@ -1271,6 +1536,7 @@
         "tasks": {
           "A": {
             "name": "A",
+            "script": 0,
             "pc": 4,
             "timestamp": [
               0,
@@ -1278,6 +1544,9 @@
             ],
             "wait_frames": 0,
             "wait_deadline": 0,
+            "priority": 1,
+            "enabled": true,
+            "active": true,
             "vars": {
               "1001": 1
             }
@@ -1308,6 +1577,7 @@
       "frames": [
         {
           "frame_ts": 0,
+          "scheduler_passes": 1,
           "clock": 0,
           "sentinel": [
             {
@@ -1321,6 +1591,7 @@
           "tasks": {
             "A": {
               "name": "A",
+              "script": 0,
               "pc": 7,
               "timestamp": [
                 0,
@@ -1328,6 +1599,9 @@
               ],
               "wait_frames": 0,
               "wait_deadline": 0,
+              "priority": 1,
+              "enabled": true,
+              "active": true,
               "vars": {
                 "1001": 1,
                 "1002": 11
@@ -1434,6 +1708,7 @@
       "frames": [
         {
           "frame_ts": 0,
+          "scheduler_passes": 1,
           "clock": 0,
           "sentinel": [
             {
@@ -1445,6 +1720,7 @@
           "tasks": {
             "A": {
               "name": "A",
+              "script": 0,
               "pc": 6,
               "timestamp": [
                 0,
@@ -1452,6 +1728,9 @@
               ],
               "wait_frames": 0,
               "wait_deadline": 0,
+              "priority": 1,
+              "enabled": true,
+              "active": true,
               "vars": {
                 "1001": 0,
                 "1002": 22
@@ -1525,11 +1804,91 @@
       ]
     }
   },
+  "fileinfo_filesystem_sequence": {
+    "frames": [
+      {
+        "frame_ts": 0,
+        "scheduler_passes": 1,
+        "clock": 0,
+        "sentinel": [
+          {
+            "task": "A",
+            "pc": 2
+          }
+        ],
+        "queries": [],
+        "tasks": {
+          "A": {
+            "name": "A",
+            "script": 0,
+            "pc": 2,
+            "timestamp": [
+              0,
+              0
+            ],
+            "wait_frames": 0,
+            "wait_deadline": 0,
+            "priority": 1,
+            "enabled": true,
+            "active": true,
+            "vars": {
+              "1001": 0,
+              "1002": 1
+            }
+          }
+        },
+        "errors": [],
+        "commands": [
+          {
+            "task": "A",
+            "pc": 1,
+            "frame_ts": 0,
+            "clock": 0,
+            "wait_frames": 0,
+            "wait_deadline": 0,
+            "task_order": [
+              "A"
+            ],
+            "vars": {
+              "1001": 0,
+              "1002": -1
+            }
+          },
+          {
+            "task": "A",
+            "pc": 2,
+            "frame_ts": 0,
+            "clock": 0,
+            "wait_frames": 0,
+            "wait_deadline": 0,
+            "task_order": [
+              "A"
+            ],
+            "vars": {
+              "1001": 0,
+              "1002": 1
+            }
+          }
+        ]
+      }
+    ],
+    "vfs_lookups": [
+      {
+        "path": "kidoku.sd",
+        "exists": false
+      },
+      {
+        "path": "ysbin/ysc.ybn",
+        "exists": true
+      }
+    ]
+  },
   "label_flow_sequence": {
     "gosub": {
       "frames": [
         {
           "frame_ts": 0,
+          "scheduler_passes": 1,
           "clock": 0,
           "sentinel": [
             {
@@ -1541,6 +1900,7 @@
           "tasks": {
             "A": {
               "name": "A",
+              "script": 67,
               "pc": 270,
               "timestamp": [
                 0,
@@ -1548,6 +1908,9 @@
               ],
               "wait_frames": 0,
               "wait_deadline": 0,
+              "priority": 1,
+              "enabled": true,
+              "active": true,
               "vars": {}
             }
           },
@@ -1585,6 +1948,7 @@
       "frames": [
         {
           "frame_ts": 0,
+          "scheduler_passes": 1,
           "clock": 0,
           "sentinel": [
             {
@@ -1596,6 +1960,7 @@
           "tasks": {
             "A": {
               "name": "A",
+              "script": 67,
               "pc": 270,
               "timestamp": [
                 0,
@@ -1603,6 +1968,9 @@
               ],
               "wait_frames": 0,
               "wait_deadline": 0,
+              "priority": 1,
+              "enabled": true,
+              "active": true,
               "vars": {}
             }
           },
@@ -1641,6 +2009,7 @@
     "frames": [
       {
         "frame_ts": 0,
+        "scheduler_passes": 1,
         "clock": 0,
         "sentinel": [
           {
@@ -1652,6 +2021,7 @@
         "tasks": {
           "A": {
             "name": "A",
+            "script": 0,
             "pc": 2,
             "timestamp": [
               0,
@@ -1659,6 +2029,9 @@
             ],
             "wait_frames": 0,
             "wait_deadline": 0,
+            "priority": 1,
+            "enabled": true,
+            "active": true,
             "vars": {
               "1137": "array:1:128x128:16384:9fa57b1d20bdfcf0b4e9a2869fb3e0a77212f24ed83555c93b593bc7e1807803",
               "1001": 7
@@ -1747,12 +2120,14 @@
     "frames": [
       {
         "frame_ts": 0,
+        "scheduler_passes": 1,
         "clock": 0,
         "sentinel": [],
         "queries": [],
         "tasks": {
           "A": {
             "name": "A",
+            "script": 76,
             "pc": 73,
             "timestamp": [
               0,
@@ -1760,6 +2135,9 @@
             ],
             "wait_frames": 0,
             "wait_deadline": 0,
+            "priority": 1,
+            "enabled": true,
+            "active": true,
             "vars": {
               "1137": "array:1:128x128:16384:5bcdc45168d3bd9b46519521183dac585f55d9dbb951f5c239e18d7638840b43",
               "1138": "array:3:128x128:16384:06632ccaf4c841753279c8c8ebc810df299fea775781c796f62f0aa6b03f14ab"
@@ -2948,12 +3326,14 @@
     "frames": [
       {
         "frame_ts": 0,
+        "scheduler_passes": 1,
         "clock": 0,
         "sentinel": [],
         "queries": [],
         "tasks": {
           "A": {
             "name": "A",
+            "script": 82,
             "pc": 3,
             "timestamp": [
               0,
@@ -2961,6 +3341,9 @@
             ],
             "wait_frames": 0,
             "wait_deadline": 0,
+            "priority": 1,
+            "enabled": true,
+            "active": true,
             "vars": {
               "1137": "array:1:128x128:16384:0605a32fc236c651f89d1189f5368604ed70ad70b396415305880ac4ec19780c",
               "1138": "array:3:128x128:16384:067738567ddf56175c101557c585baee1ed2ca2bc8e710543f3fdce03687e5c7"
@@ -3025,5 +3408,18 @@
         "2434": "http://entacom.org/clockup/dl_enquete.htm"
       }
     }
+  },
+  "ysv_string_initializers": {
+    "declarations": 2662,
+    "store_slots": 391,
+    "script_zero_slots": {
+      "1386": [
+        ""
+      ],
+      "1387": [
+        ""
+      ]
+    },
+    "init_eval_errors": []
   }
 }

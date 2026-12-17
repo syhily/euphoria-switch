@@ -169,7 +169,9 @@ A loaded script descriptor exposes five runtime tables copied into the task cont
 
 `YSVR` (`ysv.ybn`) records a kind byte (`1`/`3` loaded at init, `2` script-local with `file_id`),
 `file_id u16`, `slot u16`, type (`1` int, `2` float, `3` string), dimension count plus `u32` dimensions,
-and a type-specific initializer (`i64`, `f64`, or `u16` length + bytes). `YSLB` (`ysl.ybn`) stores a
+and a type-specific initializer (`i64`, `f64`, or `u16` length + bytes). A single numeric/string
+initializer fills every element of an array; string initializers that are expression packets are
+evaluated when the global or script-local record is loaded. `YSLB` (`ysl.ybn`) stores a
 name (`u8` length + bytes), `hash u32`, `pc u32`, `script_no u16`, and base IF/loop depths (`u8`, `u8`);
 label records are materialized in the engine label table at `0x7e073c` (game `0x7e4484` family).
 
@@ -229,8 +231,8 @@ YSCD order: 0 ID, 1 ID2, 2 ID3, 3 ID4, 4 Z2, 5 SET, 6 SET2, 7 SETSTR, 8 X, 9 Y, 
 - **YSTB v5 instruction containers** (`ysbin/ystNNNNN.ybn`): a 0x20-byte header followed by four XOR
   segments (instructions, argument-window index, expression data, line numbers) encoded with a
   repeating 4-byte key. The key is recoverable from the first argument-window area; the shipped
-  Euphoria data uses `78 1B 73 30` (default Yu-ris key `D3 6F AC 96` is the fallback). Each
-  instruction record is `{opcode u8, argc u8, param u16}` and each window is 12 bytes
+  Euphoria data uses `78 1B 73 30` (default Yu-ris key `D3 6F AC 96` is the fallback). Argument-free
+  scripts have no window key and use the fallback keys. Each instruction record is `{opcode u8, argc u8, param u16}` and each window is 12 bytes
   `{kw u8, pad u8, type u8, op u8, len u32, off u32}`; `IF`/`ELSE`/`LOOP` control windows encode
   their target pcs in the `len` field. This is the format used by `reverse/scripts/uc_ystb.py`.
 - **YSVR** (`ysbin/ysv.ybn`): variable-declaration image; `with-flag` and `no-flag` record layouts
@@ -238,6 +240,10 @@ YSCD order: 0 ID, 1 ID2, 2 ID3, 3 ID4, 4 Z2, 5 SET, 6 SET2, 7 SETSTR, 8 X, 9 Y, 
 - **YSLB** (`ysbin/ysl.ybn`): global label table; the 0x400-byte hash block is followed by records
   with the layout in §2.3. This is the format used by `reverse/scripts/uc_ysl.py`.
 - **YSCM** (`ysbin/ysc.ybn`): command/keyword schema table; the 104-command v474 table is in §3.1.
+- **Default runtime handler**: the SDK table initializes unassigned command slots to `0x4514f0`
+  and the game table to `0x445bf0`; these are the `S_INT`/`S_FLT`/`S_STR` declaration handlers,
+  not no-ops. The task-loop harness uses these defaults for command IDs without an explicit
+  dispatcher-reached handler.
 
 ## 4. Argument decoding [S]
 
@@ -381,7 +387,7 @@ overflow); a level argument `< 1` on IFBREAK/IFCONTINUE/LOOPBREAK/LOOPCONTINUE i
 | `LOOPBREAK[n]` (`0x4404d8`) | jump to the LOOPEND of the n-th outer loop, restore its IF-depth snapshot, clear its counter and limit (so the following LOOPEND pops). |
 | `LOOPCONTINUE[n]` | jump to that LOOPEND without touching counter/limit. |
 | `GO[label]` (`0x43dc28`) | label record (built at load: pc, script, IF depth, loop depth **at the label**) → pc = rec.pc; **IF/loop depth = label depths (+ GOSUB-frame base when inside a subroutine)**; switch script if needed. Stacks are not unwound — only the depth counters are reset. |
-| `GOSUB(label, PINT… PSTR…)` (`0x43ddc8`) | push frame: return pc/script/line, IF and loop depth; evaluate the up-to-10 int/float/string arguments into the frame; jump. Depths are **not** reset. |
+| `GOSUB(label, PINT… PSTR…)` (`0x43ddc8`) | push frame: return pc/script/line, IF and loop depth; evaluate the up-to-10 int/float/string arguments into the frame; jump. Depths are **not** reset. The loader clears the keyword-0 type/op word for every GOSUB record, then patches literal labels to a direct index; computed labels keep a zero word and are evaluated by the handler at runtime. |
 | `RETURN(RINT… RSTR…)` (`0x444948`) | no GOSUB frame → `ctx+8` set: error dialog; otherwise the task is unlinked through the TASKEND helper `0x449f14` and −1 is returned (the task ends). With a frame: return values go into the **caller's** frame receive slots, depth--, pc/script restored. IF/loop depths are not restored here (dangling frames stay until the next push overwrites them, a `LOOPEND` continue-path restore or a `GO` reset; the port drops them at RETURN, which is indistinguishable wherever the official flow is well formed). RETURNBREAK is a no-op stub. |
 | `TASK`/`TASKEND` | spawn/end script tasks (`0x4484f0`, `0x449c90`); each task has its own `ctx`. |
 
@@ -2464,7 +2470,9 @@ All graphics conclusions have a verified game-build counterpart:
 ### 15.3 Expression evaluator and remaining kernels [S, U]
 
 - Evaluator: six typed entry points (`0x41d890/0x41d8c0/0x41d744/0x41d85c/0x41d914/0x41d940`) call the
-  tag machine `0x41d780` (`(tag u8, len u16, data)` items → `0x798e60[tag]`). `/` (`0x41f44c`) and `%`
+  tag machine `0x41d780` (`(tag u8, len u16, data)` items → `0x798e60[tag]`). The real startup at
+  `0x458e03–0x458e1a` installs `0x41d744` in string-evaluator slots `0x7e0670/0x7e0674/0x7e0678`
+  and `0x41d85c` in `0x7e067c`; the task-loop harness mirrors this table. `/` (`0x41f44c`) and `%`
   (`0x41f500`) return **0 on division by zero** (no fault), otherwise signed 64-bit `__alldiv`/`__allrem`.
   Float→int sets FPU control word `|0xC00` = **truncation toward zero** (`0x41d8e7–0x41d901`).
   Array `]`/`)` (`0x41e360`) checks `dims[d] − 1 < (unsigned)index[d]` per dimension: out of bounds
@@ -2560,6 +2568,12 @@ Control-flow limits add two final boundaries:
   state corruption, not a deeper unwind or a clean error; no valid AOT result exists for that input.
 
 ### 15.4 The 75 actual system-variable root writes [S, U, C]
+
+System variable 92 (`_SCREEN_COLOR` in the 0474 ABI) is dispatched at `0x442307` and reads
+`0x7e0434` (game `0x7e43e4`); the scenario harness initializes it to the engine configuration
+default 32. System slots below 1000 still require a real VARS descriptor for type dispatch, but
+their values come from the dedicated system-variable globals/tables rather than the descriptor
+payload.
 
 A strict `(tag u8,len u16,data)` walk covers 12,102 LET assignments with zero parse failures. System
 references use tag `0x56`; their data is `(scope byte, slot u16)`. Only the first variable reference is
