@@ -17,6 +17,9 @@
  "text_click_wait_sequence": {
   "identical": true
  },
+ "long_burst_sequence": {
+  "identical": true
+ },
  "scheduler_order": {
   "identical": true
  },
@@ -26,8 +29,8 @@
  "cg_query_sequence": {
   "identical": true
  },
- "identical_cases": 9,
- "compared_cases": 9,
+ "identical_cases": 10,
+ "compared_cases": 10,
  "differing_leaves": 0,
  "leaves": []
 }

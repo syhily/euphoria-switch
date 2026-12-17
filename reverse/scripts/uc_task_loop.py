@@ -225,7 +225,7 @@ class TaskLoop(Oracle):
         raise KeyError(f"{name} has no keyword {kw}")
 
     def compile(self, commands):
-        handlers = self.raw_alloc(0x100)
+        handlers = self.raw_alloc(max(len(commands) + 1, 1) * 4)
         group = self.raw_alloc(8)
         argc = self.raw_alloc(max(len(commands) + 1, 1))
         argptrs = self.raw_alloc((len(commands) + 1) * 4)

@@ -361,6 +361,35 @@
       }
     ]
   },
+  "long_burst_sequence": {
+    "frames": [
+      {
+        "frame_ts": 0,
+        "clock": 0,
+        "sentinel": [
+          {
+            "task": "A",
+            "pc": 1100
+          }
+        ],
+        "queries": [],
+        "tasks": {
+          "A": {
+            "name": "A",
+            "pc": 1100,
+            "timestamp": [
+              0,
+              0
+            ],
+            "wait_frames": 0,
+            "wait_deadline": 0,
+            "vars": {}
+          }
+        },
+        "errors": []
+      }
+    ]
+  },
   "scheduler_order": {
     "frames": [
       {

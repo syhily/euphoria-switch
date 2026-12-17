@@ -187,6 +187,18 @@ def run_text_click_wait_sequence():
     return {"frames": [skipped, ran]}
 
 
+def run_long_burst_sequence():
+    t = TaskLoop()
+    s = t.compile([cmd("S_INT") for _ in range(1100)])
+    t.create_task("A", s)
+    t.make_manager(t.tasks)
+    snap = t.step_frame()
+    assert snap["errors"] == []
+    assert snap["tasks"]["A"]["pc"] == 1100
+    assert snap["sentinel"] == [{"task": "A", "pc": 1100}]
+    return {"frames": [snap]}
+
+
 def run_cg_query_sequence():
     t = TaskLoop()
     t.declare(1001, 1, init=[0])
@@ -236,6 +248,7 @@ def run():
         "timestamp_skip_sequence": run_timestamp_skip_sequence(),
         "wait_frame_time_precedence": run_wait_frame_time_precedence(),
         "text_click_wait_sequence": run_text_click_wait_sequence(),
+        "long_burst_sequence": run_long_burst_sequence(),
         "scheduler_order": run_scheduler_order(),
         "scheduler_wait_skip": run_scheduler_wait_skip(),
         "cg_query_sequence": run_cg_query_sequence(),

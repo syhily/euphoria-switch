@@ -158,6 +158,17 @@ text_click_wait_sequence.frames.1.tasks.A.wait_frames	0
 text_click_wait_sequence.frames.1.tasks.A.wait_deadline	0
 text_click_wait_sequence.frames.1.tasks.A.vars.1001	5
 text_click_wait_sequence.frames.1.errors	[]
+long_burst_sequence.frames.0.frame_ts	0
+long_burst_sequence.frames.0.clock	0
+long_burst_sequence.frames.0.sentinel.0.task	"A"
+long_burst_sequence.frames.0.sentinel.0.pc	1100
+long_burst_sequence.frames.0.queries	[]
+long_burst_sequence.frames.0.tasks.A.name	"A"
+long_burst_sequence.frames.0.tasks.A.pc	1100
+long_burst_sequence.frames.0.tasks.A.timestamp	[0,0]
+long_burst_sequence.frames.0.tasks.A.wait_frames	0
+long_burst_sequence.frames.0.tasks.A.wait_deadline	0
+long_burst_sequence.frames.0.errors	[]
 scheduler_order.frames.0.frame_ts	0
 scheduler_order.frames.0.clock	0
 scheduler_order.frames.0.sentinel.0.task	"C"
