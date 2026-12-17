@@ -431,7 +431,7 @@ fn empty_multiply_group_does_not_clear_parent_alpha() {
         PlaceGroup(false, 0, 0, 1, true),
         Mode(false, 3),
     ] {
-        gfx.consume_events(&[event(&runner.table, 1, step)]);
+        super::send_step(&mut gfx, &runner.table, 1, (3, 3), step);
     }
     gfx.consume_events(&[
         call(

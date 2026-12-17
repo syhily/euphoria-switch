@@ -1804,6 +1804,92 @@ fn event(table: &ParamTable, frame: u64, step: Step) -> VmEvent {
     call(frame, "CGACT", args)
 }
 
+fn ensure_group(
+    gfx: &mut GfxState,
+    table: &ParamTable,
+    frame: u64,
+    name: &[u8],
+    size: (usize, usize),
+) -> bool {
+    let path = yu_gfx::path::normalize(name, None, true).path;
+    if gfx.layer(&path).is_some() {
+        return false;
+    }
+    gfx.consume_events(&[call(
+        frame,
+        "CG",
+        vec![
+            arg(table, "CG", "ID", Value::Str(name.to_vec())),
+            arg(table, "CG", "Z", Value::Int(0)),
+            arg(table, "CG", "SX", Value::Int(size.0 as i64)),
+            arg(table, "CG", "SY", Value::Int(size.1 as i64)),
+        ],
+    )]);
+    true
+}
+
+fn prepare_step(
+    gfx: &mut GfxState,
+    table: &ParamTable,
+    frame: u64,
+    size: (usize, usize),
+    step: Step,
+    mut model: Option<&mut Model>,
+) {
+    let mut created = false;
+    match step {
+        Child(..) | Picture { screen: false, .. } => {
+            created |= ensure_group(gfx, table, frame, b"panel/", size);
+        }
+        NestedImage(false, ..) => {
+            created |= ensure_group(gfx, table, frame, b"panel/", size);
+            created |= ensure_group(gfx, table, frame, b"panel/sub/", (2, 2));
+        }
+        NestedImage(true, ..) | PlaceGroup(true, ..) => {
+            created |= ensure_group(gfx, table, frame, b"sub/", (2, 2));
+        }
+        PlaceGroup(false, ..) | GroupCopy(..) => {
+            created |= ensure_group(gfx, table, frame, b"panel/", size);
+        }
+        Mode(false, ..)
+        | AffinePicture(false, ..)
+        | GroupAlpha(false, ..)
+        | GroupTransition(false, ..) => {
+            created |= ensure_group(gfx, table, frame, b"panel/", size);
+            created |= ensure_group(gfx, table, frame, b"panel/sub/", (2, 2));
+        }
+        Mode(true, ..) | AffinePicture(true, ..) | GroupAlpha(true, ..) => {
+            created |= ensure_group(gfx, table, frame, b"sub/", (2, 2));
+        }
+        Transition(false, ..) => {
+            created |= ensure_group(gfx, table, frame, b"panel/", size);
+        }
+        _ => {}
+    }
+    if created {
+        if let Some(model) = model.as_deref_mut() {
+            model.flush_ea();
+        }
+    }
+}
+
+fn send_step(gfx: &mut GfxState, table: &ParamTable, frame: u64, size: (usize, usize), step: Step) {
+    prepare_step(gfx, table, frame, size, step, None);
+    gfx.consume_events(&[event(table, frame, step)]);
+}
+
+fn send_step_model(
+    gfx: &mut GfxState,
+    table: &ParamTable,
+    frame: u64,
+    size: (usize, usize),
+    model: &mut Model,
+    step: Step,
+) {
+    prepare_step(gfx, table, frame, size, step, Some(model));
+    gfx.consume_events(&[event(table, frame, step)]);
+}
+
 #[derive(Debug, PartialEq, Eq)]
 enum Failure {
     Unsupported(u32),
@@ -2121,7 +2207,7 @@ impl Runner {
                 _ => {}
             }
             if !matches!(step, PageClear(_)) {
-                gfx.consume_events(&[event(&self.table, frame, step)]);
+                send_step_model(&mut gfx, &self.table, frame, (w, h), &mut model, step);
             }
 
             check_state(&gfx).map_err(|err| (n, err))?;
@@ -2950,7 +3036,7 @@ fn deferred_composite_cases(runner: &mut Runner) {
             ]);
             for step in steps {
                 model.execute(step).unwrap();
-                gfx.consume_events(&[event(&runner.table, 1, step)]);
+                send_step_model(&mut gfx, &runner.table, 1, (3, 3), &mut model, step);
                 check_state(&gfx).unwrap();
             }
             runner.publish_bitmap(0x123456);
@@ -3228,7 +3314,7 @@ fn nested_group_shares_static_versions_until_input_replacement() {
     runner.publish_bitmap(0x835ad2);
     let original = Rc::downgrade(&runner.soft.textures_mut().resolve_shared(b"glyph").unwrap());
     let apply = |gfx: &mut GfxState, step| {
-        gfx.consume_events(&[event(&runner.table, 1, step)]);
+        send_step(gfx, &runner.table, 1, (3, 3), step);
         check_state(gfx).unwrap();
     };
     for step in [
@@ -4133,9 +4219,9 @@ fn legal(steps: &[Step]) -> bool {
             Mode(true, _) if live[1] && matches!(steps[..index], [.., Alpha(1, _)]) => {}
             GroupAlpha(true, _)
                 if nested_screen && matches!(steps[..index], [.., PlaceGroup(true, ..)]) => {}
-            // A screen copy is only generated while no unsized implicit layer set is live:
-            // whether the game draws a set that never received SX/SY is not evidenced
-            // (RENDER-2.0.md), so those screens stay outside the matrix.
+            // The model tracks the screen group only after `PlaceGroup` has placed it; a
+            // screen copy during the nested build stays outside the matrix.
+            // The parent set `sub/` is created explicitly before its child command.
             ScreenCopy(_)
                 if nested_screen
                     && children == [0; 2]

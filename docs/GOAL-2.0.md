@@ -8,7 +8,6 @@ Sole execution entry point. The goal is a fixed-game Nintendo Switch 2.0.0 port:
 - **Release build verification**: rebuild default and AOT ARM64/NSP artifacts on the current tree, record hashes, and verify same-package four-combination replay, default replay, and same-package save/load on the current tree.
 - **Switch hardware acceptance**: complete the S1 hardware checklist in `RENDER-2.0.md` and collect device measurements.
 - **Performance closure**: backfill initialization / first-exit / reopen `≤30/25/35 ms` evidence from local and hardware measurements; verify the initialization reduction `≥50%` versus `1.1.0` (`c145a33`) and native dynamic share `≥95%`. These final landing checks are still open even where intermediate measurements reached a target.
-- **Reverse-side pending vector**: determine whether an implicit layer set with no `SX/SY` is drawn by the engine. The port currently treats it as a visible viewport-sized group, while the matrix excludes it from scope; add the game-build vector and align both.
 - **Unresolved observation**: one `capped-unfused` replay exited 101 under triple concurrency (Docker build, release random replay, and replay); output was not captured and 15 subsequent replays did not reproduce it. Retain for investigation if it recurs.
 - **Remaining single-path cleanup**: text-layer source `SIZE`/`RECTPAINT` and screen `COPY2` log readers still request composed pixels from the renderer; return them to GfxState as frozen versions and retire the remaining legacy readers without changing observable results.
 
@@ -34,7 +33,6 @@ Four deep modules reuse existing crates, with small stable interfaces and comple
 ### Ⅰ · 0.474 correctness closeout (remaining)
 
 1. **Single-path cleanup**: complex children are evaluated independently, static subtrees cached, local versions propagate invalidation to ancestors; delete affected old logs, replay paths, duplicate state, and full-screen hashes. Return renderer-composed text/screen pixels as frozen GfxState versions. Exit the phase with X1/X6, H1–H4, C1–C4, E1–E8, and real settings/button/font/save replays.
-2. **Pending correctness evidence**: close the implicit-layer-set `SX/SY` question with a game-build vector and align port/matrix behavior.
 
 ### Ⅱ · A4/A5/A8 script and initialization performance
 

@@ -53,7 +53,7 @@ Unless marked **SDK only**, **both builds**, or **tool**, each `run_*.py` suite 
 | `run_p0_tone_kernels.py` | MEIDO/AKARUSA/REVERSE/SAIDO kernel differential (1,000 cases) | `p0_tone_kernel_vectors.json` |
 | `run_cpu_blend_grid.py` | CPU blend grid/rows/capture; **tool usage** `--check 60` or `--game`; game run also records first-row `mm3` state | `cpu_blend_{grid,rows,capture,transition}.*`, `cpu_blend_mm3_game.json` |
 | `blend_reference.py` | Integer reference for every 0.474 blend kernel; exits non-zero on mismatch (**tool**) | — |
-| `run_unsized_set.py` | Layer set without a canvas (`SX/SY` omitted) is never composed; sized sets compose and clip children; CGINFO SX/SY and observed COPY2 behavior | `unsized_set_vectors.json` |
+| `run_unsized_set.py` | CG layer-set creation needs `Z`+`SX`+`SY`; zero-dimension sets are never composed; sized sets compose and clip children; CGINFO SX/SY, COPY2, missing-parent rejection | `unsized_set_vectors.json` |
 | `run_empty_canvas_flag.py` | A `FILE=''` canvas keeps the transparency flag clear: job 0x65 blends all four bytes by the layer alpha (the grey `(128,128,128,0)` pixel lands opaque); flag set -> job 0x67 | `empty_canvas_flag_vectors.json` |
 | `uc_oracle.py` / `run_p4_replay_oracle.py` | Phase-IV replay oracle: the real engine code keeps the layer tree (real ID classifier `0x40ccbc` with the start-up's path-special table, byte-exact latin-1 names and CP932 asset keys, real lookup/creation, insertion, CG/CGACT/CGEND, E/A flush, corpus PNGs for `FILE=`, 1×1 missing-asset fallback); replay runs synchronously with bounded hooks, skips and counts `CGACT TEXT`, uses `EUPHORIA_PRELOAD_FILE` for trace asset keys and can select `--game`; replays a recorded `EUPHORIA_COMMAND_TRACE` stream and compares the layer table with the port's per-frame `gfx_snapshot` line by line (`--trace`, `--scenario`, `--max-frames`, `--stop-on-divergence`, `--evidence` writes into `reverse/evidence`) | development runs: `p4_oracle_<scenario>.json` in the work directory |
 
@@ -90,7 +90,7 @@ Unless marked **SDK only**, **both builds**, or **tool**, each `run_*.py` suite 
 | `run_p3_dispatcher.py` | Image-op dispatcher `0x429f19`/`0x4299a1`: all 27 cases, allocation formula, in-place MONO/RECTPAINT, COPY/COPY2 regions | `p3_dispatcher_vectors.json` |
 | `run_p3_eval_tags.py` | All 31 evaluator tag handlers: nesting, OOB, int64/x87 boundaries, casts 105/115, 4 KiB string boundary | `p3_eval_tags_vectors.json` |
 | `run_screen_copy_timing.py` | Layer-set CGACT flushes E/A and composes synchronously (`in_dl=1`) before COPY2; records handler steps | `screen_copy_timing_vectors.json` |
-| `run_unsized_set.py` | A layer set without SX/SY owns no canvas: never composed (children included), CGINFO 0, COPY2 from it a no-op; a child of a missing set is rejected | `unsized_set_vectors.json` |
+| `run_unsized_set.py` | CG group creation requires Z/SX/SY; a zero-dimension set owns no canvas and is never composed (children included), CGINFO 0, COPY2 a no-op; a child of a missing set is rejected | `unsized_set_vectors.json` |
 
 ### Mapping, reporting, and guard tools
 

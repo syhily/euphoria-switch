@@ -8,8 +8,12 @@ sized_2x2_child_outside.identical	true
 cginfo.identical	true
 copy2_from_unsized.identical	true
 child_of_missing_set.identical	true
-identical_cases	10
-compared_cases	10
+cg_group_creation.identical	true
+cg_group_rejected.identical	true
+child_missing_parent.identical	true
+cg_created_cases.identical	true
+identical_cases	14
+compared_cases	14
 differing_leaves	0
 leaves	[]
 twins.cginfo	"0x437114"

@@ -279,5 +279,369 @@
       100240
     ],
     "root_children": 0
+  },
+  "cg_group_creation": {
+    "no_params": {
+      "ret": 0,
+      "errors": [],
+      "group": {
+        "exists": false
+      }
+    },
+    "z_only": {
+      "ret": 0,
+      "errors": [],
+      "group": {
+        "exists": false
+      }
+    },
+    "sx_sy_no_z": {
+      "ret": 0,
+      "errors": [],
+      "group": {
+        "exists": false
+      }
+    },
+    "z_sx_no_sy": {
+      "ret": 0,
+      "errors": [],
+      "group": {
+        "exists": false
+      }
+    },
+    "z_sy_no_sx": {
+      "ret": 0,
+      "errors": [],
+      "group": {
+        "exists": false
+      }
+    },
+    "z_sx_sy": {
+      "ret": 0,
+      "errors": [],
+      "group": {
+        "exists": true,
+        "kind": "group",
+        "z": 1,
+        "w": 2,
+        "h": 2
+      }
+    },
+    "z_sx0_sy0": {
+      "ret": 0,
+      "errors": [],
+      "group": {
+        "exists": true,
+        "kind": "group",
+        "z": 1,
+        "w": 0,
+        "h": 0
+      }
+    },
+    "z_sx0_sy2": {
+      "ret": 0,
+      "errors": [],
+      "group": {
+        "exists": true,
+        "kind": "group",
+        "z": 1,
+        "w": 0,
+        "h": 2
+      }
+    },
+    "z_sx2_sy0": {
+      "ret": 0,
+      "errors": [],
+      "group": {
+        "exists": true,
+        "kind": "group",
+        "z": 1,
+        "w": 2,
+        "h": 0
+      }
+    }
+  },
+  "cg_group_rejected": {
+    "file_empty": {
+      "ret": 4294967295,
+      "errors": [
+        101280
+      ],
+      "group": {
+        "exists": false
+      }
+    },
+    "file_image": {
+      "ret": 4294967295,
+      "errors": [
+        101280
+      ],
+      "group": {
+        "exists": false
+      }
+    },
+    "rid": {
+      "ret": 4294967295,
+      "errors": [
+        101280
+      ],
+      "group": {
+        "exists": false
+      }
+    }
+  },
+  "child_missing_parent": {
+    "missing_set_with_z": {
+      "ret": 4294967295,
+      "errors": [
+        100230,
+        100230
+      ],
+      "layers": 0
+    },
+    "parent_is_image": {
+      "parent_create_ret": 0,
+      "parent_create_errors": [],
+      "ret": 4294967295,
+      "errors": [
+        100230,
+        100230
+      ],
+      "child_exists": false
+    }
+  },
+  "cg_created_cases": {
+    "0x0": {
+      "runs": {
+        "BG": {
+          "ret": 0,
+          "errors": []
+        },
+        "G/": {
+          "ret": 0,
+          "errors": []
+        },
+        "G/A": {
+          "ret": 0,
+          "errors": []
+        }
+      },
+      "group": {
+        "exists": true,
+        "kind": "group",
+        "z": 5,
+        "w": 0,
+        "h": 0
+      },
+      "child": {
+        "exists": true,
+        "kind": "image",
+        "z": 1,
+        "w": 2,
+        "h": 2
+      },
+      "pixels": {
+        "green": 16,
+        "red": 0,
+        "transparent": 0,
+        "other": 0
+      },
+      "size": [
+        4,
+        4
+      ]
+    },
+    "0x2": {
+      "runs": {
+        "BG": {
+          "ret": 0,
+          "errors": []
+        },
+        "G/": {
+          "ret": 0,
+          "errors": []
+        },
+        "G/A": {
+          "ret": 0,
+          "errors": []
+        }
+      },
+      "group": {
+        "exists": true,
+        "kind": "group",
+        "z": 5,
+        "w": 0,
+        "h": 2
+      },
+      "child": {
+        "exists": true,
+        "kind": "image",
+        "z": 1,
+        "w": 2,
+        "h": 2
+      },
+      "pixels": {
+        "green": 16,
+        "red": 0,
+        "transparent": 0,
+        "other": 0
+      },
+      "size": [
+        4,
+        4
+      ]
+    },
+    "2x0": {
+      "runs": {
+        "BG": {
+          "ret": 0,
+          "errors": []
+        },
+        "G/": {
+          "ret": 0,
+          "errors": []
+        },
+        "G/A": {
+          "ret": 0,
+          "errors": []
+        }
+      },
+      "group": {
+        "exists": true,
+        "kind": "group",
+        "z": 5,
+        "w": 2,
+        "h": 0
+      },
+      "child": {
+        "exists": true,
+        "kind": "image",
+        "z": 1,
+        "w": 2,
+        "h": 2
+      },
+      "pixels": {
+        "green": 16,
+        "red": 0,
+        "transparent": 0,
+        "other": 0
+      },
+      "size": [
+        4,
+        4
+      ]
+    },
+    "2x2": {
+      "runs": {
+        "BG": {
+          "ret": 0,
+          "errors": []
+        },
+        "G/": {
+          "ret": 0,
+          "errors": []
+        },
+        "G/A": {
+          "ret": 0,
+          "errors": []
+        }
+      },
+      "group": {
+        "exists": true,
+        "kind": "group",
+        "z": 5,
+        "w": 2,
+        "h": 2
+      },
+      "child": {
+        "exists": true,
+        "kind": "image",
+        "z": 1,
+        "w": 2,
+        "h": 2
+      },
+      "pixels": {
+        "green": 12,
+        "red": 4,
+        "transparent": 0,
+        "other": 0
+      },
+      "size": [
+        4,
+        4
+      ]
+    },
+    "2x2_empty": {
+      "runs": {
+        "BG": {
+          "ret": 0,
+          "errors": []
+        },
+        "G/": {
+          "ret": 0,
+          "errors": []
+        }
+      },
+      "group": {
+        "exists": true,
+        "kind": "group",
+        "z": 5,
+        "w": 2,
+        "h": 2
+      },
+      "child": {
+        "exists": false
+      },
+      "pixels": {
+        "green": 12,
+        "red": 0,
+        "transparent": 4,
+        "other": 0
+      },
+      "size": [
+        4,
+        4
+      ]
+    },
+    "no_sx_sy": {
+      "runs": {
+        "BG": {
+          "ret": 0,
+          "errors": []
+        },
+        "G/": {
+          "ret": 0,
+          "errors": []
+        }
+      },
+      "group": {
+        "exists": false
+      },
+      "child": {
+        "exists": false
+      },
+      "pixels": {
+        "green": 16,
+        "red": 0,
+        "transparent": 0,
+        "other": 0
+      },
+      "size": [
+        4,
+        4
+      ]
+    },
+    "created_cginfo": {
+      "sx": {
+        "ret": 0,
+        "errors": [],
+        "value": 0
+      },
+      "sy": {
+        "ret": 0,
+        "errors": [],
+        "value": 0
+      }
+    }
   }
 }

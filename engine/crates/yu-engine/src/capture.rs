@@ -902,6 +902,19 @@ mod tests {
         )
     }
 
+    fn ea_group(table: &ParamTable, id: &[u8]) -> VmEvent {
+        call(
+            1,
+            "CG",
+            vec![
+                arg(table, "CG", "ID", Value::Str(id.to_vec())),
+                arg(table, "CG", "Z", Value::Int(0)),
+                arg(table, "CG", "SX", Value::Int(3)),
+                arg(table, "CG", "SY", Value::Int(2)),
+            ],
+        )
+    }
+
     fn ea_query(gfx: &GfxState, table: &ParamTable, id: &[u8], key: &str) -> i64 {
         match gfx
             .query_info(
@@ -962,7 +975,7 @@ mod tests {
         let mut gfx = GfxState::new(table.clone(), GfxConfig::new(Viewport::new(3, 2)));
         gfx.consume_events(&[
             ea_canvas(&table, b"page"),
-            ea_canvas(&table, b"panel/"),
+            ea_group(&table, b"panel/"),
             call(
                 1,
                 "CG",
@@ -3968,6 +3981,19 @@ mod tests {
             if matches!(source, TransitionSource::Text | TransitionSource::Group) {
                 create.push(arg(&table, "CG", "SX", Value::Int(1)));
                 create.push(arg(&table, "CG", "SY", Value::Int(1)));
+            }
+            if matches!(source, TransitionSource::Group) {
+                gfx.consume_events(&[call(
+                    1,
+                    "CG",
+                    vec![
+                        arg(&table, "CG", "ID", Value::Str(b"GROUP/".to_vec())),
+                        arg(&table, "CG", "Z", Value::Int(0)),
+                        arg(&table, "CG", "E", Value::Int(1)),
+                        arg(&table, "CG", "SX", Value::Int(1)),
+                        arg(&table, "CG", "SY", Value::Int(1)),
+                    ],
+                )]);
             }
             gfx.consume_events(&[call(1, "CG", create)]);
             if matches!(source, TransitionSource::Group) {

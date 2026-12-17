@@ -800,6 +800,19 @@ impl GfxState {
 
         let mut created = false;
         if !self.nodes.contains_key(id) {
+            if !self.parent_group_exists(id) {
+                self.push_diag(
+                    "LOAD",
+                    error::recoverable(
+                        error::code::LAYER_MISSING,
+                        format!(
+                            "LOAD layer `{}`'s parent set does not exist or is not a layer group (engine error 0x18786): layer not created",
+                            id.display()
+                        ),
+                    ),
+                );
+                return false;
+            }
             self.create_image(id, TextureRef::Asset(key.clone()), Some(size));
             created = true;
         }
@@ -4490,6 +4503,19 @@ impl GfxState {
             path: parsed_path,
             is_dir,
         };
+        if !self.parent_group_exists(&parsed.path) {
+            self.push_diag(
+                "CG",
+                error::recoverable(
+                    error::code::LAYER_MISSING,
+                    format!(
+                        "layer `{}`'s parent set does not exist or is not a layer group (engine error 0x18786): command rejected and nothing created",
+                        parsed.path.display()
+                    ),
+                ),
+            );
+            return;
+        }
         if is_dir {
             if existing == Some(false) {
                 self.push_diag(
@@ -4504,17 +4530,27 @@ impl GfxState {
                 );
                 return;
             }
-            if existing.is_none() {
-                self.create_group(&parsed.path);
-            }
-            if file.is_some() {
+            if file.is_some() || params.iter().any(|(name, _, _)| &**name == "RID") {
                 self.push_diag(
                     "CG",
-                    error::unimplemented(
+                    error::recoverable(
                         error::code::LAYER_KIND,
-                        "FILE applies to image layers only; layer groups ignore FILE",
+                        format!(
+                            "`{}` is a layer group; FILE/RID is invalid on a group (engine error 0x18ba0)",
+                            parsed.path.display()
+                        ),
                     ),
                 );
+                return;
+            }
+            if existing.is_none() {
+                let creates_group = params.iter().any(|(name, _, _)| &**name == "Z")
+                    && params.iter().any(|(name, _, _)| &**name == "SX")
+                    && params.iter().any(|(name, _, _)| &**name == "SY");
+                if !creates_group {
+                    return;
+                }
+                self.create_group(&parsed.path);
             }
             let has_z = existing.is_some() && params.iter().any(|(name, _, _)| &**name == "Z");
             let (diags, prev_z, new_z, alpha_changed) = {
@@ -5819,7 +5855,9 @@ impl GfxState {
                 })
         };
         if !self.nodes.contains_key(dest) {
-            self.create_cgact_target(dest, TextureRef::None, None);
+            if !self.create_cgact_target(dest, TextureRef::None, None) {
+                return;
+            }
         }
         if self.nodes.get(dest).is_some_and(|n| n.layer.is_group()) {
             self.push_diag(
@@ -6142,7 +6180,9 @@ impl GfxState {
             }
         }
         if !self.nodes.contains_key(&dst) {
-            self.create_cgact_target(&dst, TextureRef::None, None);
+            if !self.create_cgact_target(&dst, TextureRef::None, None) {
+                return;
+            }
         }
         if self.nodes.get(&dst).is_some_and(|n| n.layer.is_group()) {
             self.push_diag(
@@ -6230,7 +6270,9 @@ impl GfxState {
 
     fn cgact_swap(&mut self, source: &LayerId, dest: &LayerId, image_only: bool) {
         if self.nodes.contains_key(source) && !self.nodes.contains_key(dest) {
-            self.create_cgact_target(dest, TextureRef::None, None);
+            if !self.create_cgact_target(dest, TextureRef::None, None) {
+                return;
+            }
         }
         if !self.nodes.contains_key(source) || !self.nodes.contains_key(dest) {
             self.push_diag(
@@ -7373,7 +7415,9 @@ impl GfxState {
         let target = target.or_else(|| Some(source.clone()));
         if let Some(t) = &target {
             if !self.nodes.contains_key(t) {
-                self.create_cgact_target(t, TextureRef::SolidBlack1x1, None);
+                if !self.create_cgact_target(t, TextureRef::SolidBlack1x1, None) {
+                    return;
+                }
             }
             if self.nodes.get(t).is_some_and(|n| n.layer.is_group()) {
                 self.push_diag(
@@ -8114,12 +8158,23 @@ impl GfxState {
         );
     }
 
+    fn parent_group_exists(&self, path: &LayerId) -> bool {
+        let Some(parent) = path::parent(path) else {
+            return true;
+        };
+        if path::is_root(&parent) {
+            return true;
+        }
+        self.nodes
+            .get(&parent)
+            .is_some_and(|node| node.layer.is_group())
+    }
+
     fn create_group(&mut self, path: &LayerId) {
         if self.nodes.contains_key(path) {
             return;
         }
         self.baked_images.borrow_mut().remove(path);
-        self.ensure_parents(path);
         let layer = Layer {
             id: path.clone(),
             seq: self.next_seq(),
@@ -8153,11 +8208,30 @@ impl GfxState {
 
     /// The layer a CGACT names as its target and that does not exist yet: the engine creates
     /// it with `Z=1`, live `A=256` and `E=1` (`COPY`, `COPY2`, `SWAP`, `MERGE`, `SIZE` alike).
-    fn create_cgact_target(&mut self, path: &LayerId, texture: TextureRef, size: Option<SizeU32>) {
+    fn create_cgact_target(
+        &mut self,
+        path: &LayerId,
+        texture: TextureRef,
+        size: Option<SizeU32>,
+    ) -> bool {
+        if !self.parent_group_exists(path) {
+            self.push_diag(
+                "CGACT",
+                error::recoverable(
+                    error::code::LAYER_MISSING,
+                    format!(
+                        "CGACT target `{}`'s parent set does not exist or is not a layer group (engine error 0x18786): target not created",
+                        path.display()
+                    ),
+                ),
+            );
+            return false;
+        }
         self.create_image(path, texture, size);
         if let Some(node) = self.nodes.get_mut(path) {
             std::sync::Arc::make_mut(&mut node.layer).z = 1;
         }
+        true
     }
 
     fn create_image(&mut self, path: &LayerId, texture: TextureRef, size: Option<SizeU32>) {
@@ -8197,7 +8271,6 @@ impl GfxState {
                 self.rebuild_log_indices();
             }
         }
-        self.ensure_parents(path);
         let layer = Layer {
             id: path.clone(),
             seq: self.next_seq(),
@@ -8227,27 +8300,6 @@ impl GfxState {
             extra: BTreeMap::new(),
         };
         self.insert_node(path, layer);
-    }
-
-    fn ensure_parents(&mut self, path: &LayerId) {
-        let mut missing = Vec::new();
-        let mut cur = path::parent(path);
-        while let Some(p) = cur {
-            if path::is_root(&p) || self.nodes.contains_key(&p) {
-                break;
-            }
-            missing.push(p.clone());
-            cur = path::parent(&p);
-        }
-        for p in missing.into_iter().rev() {
-            self.create_group(&p);
-
-            if let Some(node) = self.nodes.get_mut(&p) {
-                Arc::make_mut(&mut node.layer).kind = LayerKind::Group {
-                    size: Some(viewport_to_size(self.config.viewport)),
-                };
-            }
-        }
     }
 
     fn insert_node(&mut self, path: &LayerId, layer: Layer) {
@@ -11316,6 +11368,7 @@ mod snapshot_index_tests {
     #[test]
     fn space_in_id_is_the_classifier_error() {
         let mut state = state();
+        state.create_group(&path::normalize(b"W0/", None, true).path);
         let params = |file: &[u8]| {
             vec![
                 (
@@ -11792,14 +11845,11 @@ mod alpha_zero_leaf_tests {
         );
     }
 
-    /// `unsized_set_vectors.json` (the real compositor on both builds, identical 9/9): a layer set
-    /// created without SX/SY owns no canvas — the compositor skips it like a 0x0 image layer, E and
-    /// A notwithstanding, so none of its children reaches the screen; a sized set composes its
-    /// children into its canvas (clipped to it) and covers its parent with that canvas;
-    /// `CGINFO[SX/SY]` of an unsized set reports 0; COPY2 from it leaves the target alone; a child
-    /// command whose parent set does not exist is rejected. The port gives an unsized set a 0x0
-    /// canvas (a window's root set stays the window; a parent set the port creates implicitly for
-    /// such a child gets the viewport, the engine having rejected the command).
+    /// `unsized_set_vectors.json` (real CG/CGINFO/CGACT handlers and compositor on both builds,
+    /// identical 14/14): a group is created only with Z/SX/SY (zero dimensions own no canvas and
+    /// are never composed, children included); sized sets compose and clip children; CGINFO 0;
+    /// COPY2 leaves the target alone; a child of a missing or non-group parent is rejected with
+    /// no implicit parent set created; FILE/RID on a group is rejected.
     #[test]
     fn unsized_set_is_never_composed() {
         use crate::test_evidence::{get, int, ints, rows};
@@ -11815,7 +11865,7 @@ mod alpha_zero_leaf_tests {
         let diff = rows(include_str!(
             "../../../../reverse/evidence/unsized_set_vectors_game_diff.flat.tsv"
         ));
-        assert_eq!(get(&diff, "identical_cases"), "10");
+        assert_eq!(get(&diff, "identical_cases"), "14");
         assert_eq!(get(&diff, "differing_leaves"), "0");
         let check = rows(include_str!(
             "../../../../reverse/evidence/sdk_game_address_check.flat.tsv"
@@ -11863,6 +11913,203 @@ mod alpha_zero_leaf_tests {
             [100230, 100240]
         );
         assert_eq!(int(get(&sdk, "child_of_missing_set.root_children")), 0);
+        for name in [
+            "no_params",
+            "z_only",
+            "sx_sy_no_z",
+            "z_sx_no_sy",
+            "z_sy_no_sx",
+        ] {
+            assert_eq!(
+                get(&sdk, &format!("cg_group_creation.{name}.group.exists")),
+                "false",
+                "{name}: a group needs Z, SX and SY"
+            );
+        }
+        for (name, w, h) in [
+            ("z_sx_sy", 2, 2),
+            ("z_sx0_sy0", 0, 0),
+            ("z_sx0_sy2", 0, 2),
+            ("z_sx2_sy0", 2, 0),
+        ] {
+            let base = format!("cg_group_creation.{name}");
+            assert_eq!(get(&sdk, &format!("{base}.group.exists")), "true", "{name}");
+            assert_eq!(int(get(&sdk, &format!("{base}.group.w"))), w, "{name}");
+            assert_eq!(int(get(&sdk, &format!("{base}.group.h"))), h, "{name}");
+        }
+        for name in ["file_empty", "file_image", "rid"] {
+            let base = format!("cg_group_rejected.{name}");
+            assert_eq!(int(get(&sdk, &format!("{base}.ret"))), 4294967295, "{name}");
+            assert_eq!(
+                ints(get(&sdk, &format!("{base}.errors"))),
+                [101280],
+                "{name}"
+            );
+            assert_eq!(
+                get(&sdk, &format!("{base}.group.exists")),
+                "false",
+                "{name}"
+            );
+        }
+        assert_eq!(
+            ints(get(&sdk, "child_missing_parent.missing_set_with_z.errors")),
+            [100230, 100230]
+        );
+        assert_eq!(
+            int(get(&sdk, "child_missing_parent.missing_set_with_z.layers")),
+            0
+        );
+        assert_eq!(
+            ints(get(&sdk, "child_missing_parent.parent_is_image.errors")),
+            [100230, 100230]
+        );
+        assert_eq!(
+            get(&sdk, "child_missing_parent.parent_is_image.child_exists"),
+            "false"
+        );
+        for name in ["0x0", "0x2", "2x0", "no_sx_sy"] {
+            let base = format!("cg_created_cases.{name}");
+            assert_eq!(
+                int(get(&sdk, &format!("{base}.pixels.green"))),
+                16,
+                "{name}"
+            );
+            assert_eq!(int(get(&sdk, &format!("{base}.pixels.red"))), 0, "{name}");
+        }
+        for (name, w, h) in [("0x0", 0, 0), ("0x2", 0, 2), ("2x0", 2, 0)] {
+            let base = format!("cg_created_cases.{name}");
+            assert_eq!(int(get(&sdk, &format!("{base}.group.w"))), w, "{name}");
+            assert_eq!(int(get(&sdk, &format!("{base}.group.h"))), h, "{name}");
+            assert_eq!(get(&sdk, &format!("{base}.child.exists")), "true", "{name}");
+        }
+        assert_eq!(get(&sdk, "cg_created_cases.no_sx_sy.group.exists"), "false");
+        assert_eq!(get(&sdk, "cg_created_cases.no_sx_sy.child.exists"), "false");
+        assert_eq!(int(get(&sdk, "cg_created_cases.2x2.pixels.green")), 12);
+        assert_eq!(int(get(&sdk, "cg_created_cases.2x2.pixels.red")), 4);
+        assert_eq!(
+            get(&sdk, "cg_created_cases.2x2_empty.child.exists"),
+            "false"
+        );
+        assert_eq!(
+            int(get(&sdk, "cg_created_cases.2x2_empty.pixels.transparent")),
+            4
+        );
+        assert_eq!(
+            int(get(&sdk, "cg_created_cases.created_cginfo.sx.value")),
+            0
+        );
+        assert_eq!(
+            int(get(&sdk, "cg_created_cases.created_cginfo.sy.value")),
+            0
+        );
+
+        let params = |pairs: &[(&str, EngineValue)]| -> Vec<(std::rc::Rc<str>, EngineValue, bool)> {
+            pairs
+                .iter()
+                .map(|(name, value)| (std::rc::Rc::from(*name), value.clone(), false))
+                .collect()
+        };
+        let iv = EngineValue::Int;
+        let empty = || params(&[("FILE", EngineValue::Str(Vec::new()))]);
+        for extra in [
+            vec![],
+            vec![("Z", iv(1))],
+            vec![("SX", iv(2)), ("SY", iv(2))],
+            vec![("Z", iv(1)), ("SX", iv(2))],
+            vec![("Z", iv(1)), ("SY", iv(2))],
+        ] {
+            let mut st = state();
+            st.apply_cg_resolved(b"G/", None, &params(&extra));
+            assert!(
+                !st.nodes
+                    .contains_key(&path::normalize(b"G/", None, true).path),
+                "{extra:?}: no group without Z, SX and SY"
+            );
+        }
+        let mut st = state();
+        st.apply_cg_resolved(
+            b"G/",
+            None,
+            &params(&[("Z", iv(1)), ("SX", iv(0)), ("SY", iv(0))]),
+        );
+        let g = path::normalize(b"G/", None, true).path;
+        assert!(st.nodes.contains_key(&g), "Z, SX and SY create the set");
+        assert_eq!(st.query_layer_size(&st.nodes[&g].layer, true).unwrap(), 0);
+        st.apply_cg_resolved(
+            b"G/A",
+            None,
+            &[
+                (
+                    std::rc::Rc::from("FILE"),
+                    EngineValue::Str(Vec::new()),
+                    false,
+                ),
+                (std::rc::Rc::from("Z"), iv(1), false),
+                (std::rc::Rc::from("E"), iv(1), false),
+                (std::rc::Rc::from("A"), iv(256), false),
+            ],
+        );
+        let a = path::normalize(b"G/A", None, false).path;
+        assert!(
+            st.nodes.contains_key(&a),
+            "a child of an unsized set exists"
+        );
+        let frame = st.frame();
+        assert!(
+            !screen_layer_ids(&frame).contains(&a.display()),
+            "neither the unsized set nor its child is drawn"
+        );
+        assert!(st.diagnostics().iter().all(|d| d.severity != "Recoverable"));
+        for (label, file) in [
+            ("file_empty", vec![("FILE", EngineValue::Str(Vec::new()))]),
+            (
+                "file_image",
+                vec![("FILE", EngineValue::Str(b"red".to_vec()))],
+            ),
+            ("rid", vec![("RID", iv(1))]),
+        ] {
+            let mut extra = vec![("Z", iv(1)), ("SX", iv(2)), ("SY", iv(2))];
+            extra.extend(file);
+            let mut st = state();
+            st.apply_cg_resolved(b"G/", None, &params(&extra));
+            assert!(!st.nodes.contains_key(&g), "{label}: rejected on a group");
+            assert!(st
+                .diagnostics()
+                .iter()
+                .any(|d| d.code == error::code::LAYER_KIND));
+        }
+        let mut st = state();
+        st.apply_cg_resolved(b"G/A", None, &empty());
+        assert!(!st.nodes.contains_key(&a), "missing parent set rejects CG");
+        assert!(st
+            .diagnostics()
+            .iter()
+            .any(|d| d.code == error::code::LAYER_MISSING && d.detail.contains("0x18786")));
+        let mut st = state();
+        st.apply_cg_resolved(
+            b"G",
+            None,
+            &params(&[("FILE", EngineValue::Str(Vec::new())), ("Z", iv(1))]),
+        );
+        st.apply_cg_resolved(b"G/A", None, &empty());
+        assert!(!st.nodes.contains_key(&a), "image parent rejects child CG");
+        let mut st = state();
+        st.create_image(
+            &path::normalize(b"A", None, false).path,
+            TextureRef::SolidBlack1x1,
+            None,
+        );
+        let source = path::normalize(b"A", None, false).path;
+        let dest = path::normalize(b"G/A", None, false).path;
+        st.cgact_copy(CopyKind::Copy2, &source, &dest, None, None, None, None);
+        assert!(
+            !st.nodes.contains_key(&dest),
+            "CGACT does not create an implicit parent set"
+        );
+        assert!(st
+            .diagnostics()
+            .iter()
+            .any(|d| d.code == error::code::LAYER_MISSING && d.detail.contains("0x18786")));
 
         let scene = |sized: bool| {
             let mut state = state();
@@ -13519,6 +13766,7 @@ mod alpha_zero_leaf_tests {
                     &[
                         ("X", intv(0)),
                         ("Y", intv(0)),
+                        ("Z", intv(0)),
                         ("SX", intv(2)),
                         ("SY", intv(2)),
                     ],

@@ -489,18 +489,22 @@ were driven through the real handler by `run_p3_cg.py` (`reverse/evidence/p3_cg_
 - `SX/SY` are only meaningful for layer sets (`ID` ending in `/`): new canvas of that size, filled
   `0xFF000000`, old pixels copied top-left, old buffer freed. For numeric IDs they resize the canvas
   (realloc + `memset 0`).
-- **A layer set created without `SX/SY` owns no canvas** (`img` w/h 0, no buffer): the compositor skips
-  it like a 0×0 image layer, `E` and `A` notwithstanding, so none of its children is composed; a sized
-  set composes its children into its canvas (children outside it are clipped away) and then covers
-  its parent with that canvas as an opaque surface. `CGINFO[SX/SY]` of an unsized set reports 0;
-  `CGACT[ID='G/' ID2=D COPY2=1]` from it leaves D alone. A child command whose parent set does not
-  exist is rejected (`CG[ID='G/A' FILE='']` with `G/` missing: errors `0x18786` and `0x18790`, return
-  −1, nothing created), so a set always comes from an explicit `CG`. Evidence
-  `reverse/evidence/unsized_set_vectors.json` (`run_unsized_set.py`, identical on the game build,
-  10/10). Port: an unsized set has a 0×0 canvas — no offscreen pass, no `Op::Group`, `CGINFO` 0,
-  COPY2 from it empty; a window's root set stays the window, and a parent set the port creates
-  implicitly for a child command gets the viewport (the engine rejects that command), so the matrix
-  programs keep their meaning (`unsized_set_is_never_composed`).
+- **Layer-set creation and unsized sets**: `CG` creates a layer set (`ID` ending in `/`) only when
+  `Z`, `SX` and `SY` are all present (either axis may be 0); without any of them the handler returns 0
+  and creates nothing, even with `E`/`A`/`X`/`Y`, and `FILE`/`RID` on a group is rejected (`0x18ba0`,
+  return −1, nothing created). A set with a zero dimension owns no canvas (`img` w/h 0, no buffer):
+  the compositor skips it like a 0×0 image layer, `E` and `A` notwithstanding, so none of its children
+  is composed; a sized set composes its children into its canvas (children outside it are clipped
+  away) and then covers its parent with that canvas as an opaque surface. `CGINFO[SX/SY]` of an
+  unsized set reports 0; `CGACT[ID='G/' ID2=D COPY2=1]` from it leaves D alone. A child command whose
+  parent set does not exist or is an image layer is rejected (`CG[ID='G/A' FILE='' Z=1]` with `G/`
+  missing: errors `0x18786` twice, return −1, nothing created), so a set always comes from an
+  explicit `CG` and there is no implicit parent set. Evidence `reverse/evidence/unsized_set_vectors.json`
+  (`run_unsized_set.py`, identical on the game build, 14/14). Port: an unsized set has a 0×0 canvas —
+  no offscreen pass, no `Op::Group`, `CGINFO` 0, COPY2 from it empty; a window's root set stays the
+  window; `CG` group creation requires `Z`/`SX`/`SY`, and `CG`, `CGACT` target creation and `LOAD`
+  reject missing or non-group parents without creating an implicit viewport-sized group. The matrix
+  creates its containers explicitly before child commands (`unsized_set_is_never_composed`).
 - `CASH`, `TEX`, `MIPMAP` are accepted by the compiler but **never read** by the 0.474 handler (no
   references to their keyword slots) — they are no-ops in this version.
 - Property writes (E, A, X, Y, MODE, DXBUF/DXDRAW, F*) go straight into the image object; moving a
@@ -2869,6 +2873,12 @@ counter, global writes and external calls:
   of 0 and no variable touched at runtime (the port routes them to `Noop` in both profiles).
 - `END` sets the end flag `0x7e05e8`; `END[RESTART]` also sets `0x7e0284`. `SAVEEND`, `MOVIEEND`,
   `SOUNDEND`, `YMVEND` and `FLASHEND` return 0 without a global write in the harness.
+- `YMV[ID+FILE]` and `YMV[ID+FRAME]` with nothing loaded report error `0x45cb10` code 101250 and
+  return −1; `TRAY[E]` returns 0 without a write and `TRAY[E+NAME+ID+MENUID]` reads the null shell
+  object (an external boundary the harness records as a fault). The handler addresses and the
+  keyword-table indices of every command in this suite come from `commands/TABLE-B-NAMED.txt` by
+  name: the YSC-GAME list numbers `SYSTEMINFO` and the compile-time directives too, so from `TASK`
+  on the SDK handler-table slot is one below the list number.
 - `LABELINFO[#=name LET=$v EXIST=1]` writes 1 (found) or 0 into `$v`; without `EXIST` nothing is
   written. `MENUINFO`, `SOUNDINFO` and `FLASHINFO` write 0 into LET with nothing loaded; `MENU` with
   an unknown keyword (`E`, `A`, `CHECK`) reports error `0x45cb10` code 100260 and returns −1.
