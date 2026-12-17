@@ -186,6 +186,7 @@ class TaskLoop(Oracle):
                 dst, struct.pack("<2i", self.cursor[0], self.cursor[1])
             )
             self._ret(0)
+            self.u.reg_write(UC_X86_REG_ESP, esp + 8)
             return
         if a in (AFTER_HANDLER_FAST, AFTER_HANDLER_NORMAL):
             if self.record_commands and not self._skip_snapshot:

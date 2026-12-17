@@ -23,6 +23,9 @@
  "per_command_state_sequence": {
   "identical": true
  },
+ "cursor_edge_poll_sequence": {
+  "identical": true
+ },
  "scheduler_order": {
   "identical": true
  },
@@ -32,8 +35,8 @@
  "cg_query_sequence": {
   "identical": true
  },
- "identical_cases": 11,
- "compared_cases": 11,
+ "identical_cases": 12,
+ "compared_cases": 12,
  "differing_leaves": 0,
  "leaves": []
 }

@@ -1250,7 +1250,7 @@ mod tests {
             "../../../../reverse/evidence/vm_task_loop_vectors_game_diff.flat.tsv"
         ));
         assert_eq!(get(&diff, "differing_leaves"), "0");
-        assert_eq!(get(&diff, "identical_cases"), "11");
+        assert_eq!(get(&diff, "identical_cases"), "12");
         assert_eq!(
             int(get(&sdk, "let_sequence.frames.0.tasks.A.vars.1001")),
             30
@@ -1339,6 +1339,21 @@ mod tests {
                 "per_command_state_sequence.frames.2.commands.1.vars.1001"
             )),
             6
+        );
+        assert_eq!(
+            int(get(&sdk, "cursor_edge_poll_sequence.top_left.edge_flags")),
+            1
+        );
+        assert_eq!(
+            int(get(
+                &sdk,
+                "cursor_edge_poll_sequence.bottom_right.edge_flags"
+            )),
+            8
+        );
+        assert_eq!(
+            int(get(&sdk, "cursor_edge_poll_sequence.interior.edge_flags")),
+            0
         );
         assert_eq!(
             int(get(

@@ -513,6 +513,110 @@
       }
     ]
   },
+  "cursor_edge_poll_sequence": {
+    "top_left": {
+      "frames": [
+        {
+          "frame_ts": 0,
+          "clock": 0,
+          "sentinel": [
+            {
+              "task": "A",
+              "pc": 1030
+            }
+          ],
+          "queries": [],
+          "tasks": {
+            "A": {
+              "name": "A",
+              "pc": 1030,
+              "timestamp": [
+                0,
+                0
+              ],
+              "wait_frames": 0,
+              "wait_deadline": 0,
+              "vars": {}
+            }
+          },
+          "errors": []
+        }
+      ],
+      "cursor": [
+        0,
+        0
+      ],
+      "edge_flags": 1
+    },
+    "bottom_right": {
+      "frames": [
+        {
+          "frame_ts": 0,
+          "clock": 0,
+          "sentinel": [
+            {
+              "task": "A",
+              "pc": 1030
+            }
+          ],
+          "queries": [],
+          "tasks": {
+            "A": {
+              "name": "A",
+              "pc": 1030,
+              "timestamp": [
+                0,
+                0
+              ],
+              "wait_frames": 0,
+              "wait_deadline": 0,
+              "vars": {}
+            }
+          },
+          "errors": []
+        }
+      ],
+      "cursor": [
+        1023,
+        767
+      ],
+      "edge_flags": 8
+    },
+    "interior": {
+      "frames": [
+        {
+          "frame_ts": 0,
+          "clock": 0,
+          "sentinel": [
+            {
+              "task": "A",
+              "pc": 1030
+            }
+          ],
+          "queries": [],
+          "tasks": {
+            "A": {
+              "name": "A",
+              "pc": 1030,
+              "timestamp": [
+                0,
+                0
+              ],
+              "wait_frames": 0,
+              "wait_deadline": 0,
+              "vars": {}
+            }
+          },
+          "errors": []
+        }
+      ],
+      "cursor": [
+        100,
+        100
+      ],
+      "edge_flags": 0
+    }
+  },
   "scheduler_order": {
     "frames": [
       {

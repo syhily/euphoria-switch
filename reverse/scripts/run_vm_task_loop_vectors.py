@@ -16,6 +16,23 @@ from common import EVIDENCE_ROOT
 from uc_cmd import GAME, write_diff
 from uc_task_loop import TaskLoop, cmd, let, pkt_int, pkt_str, pkt_var
 
+if GAME:
+    import game_map
+
+    _loop_pairs = game_map.function_pairs(
+        0x404208, game_map.game_function(0x404208), 0x600
+    )
+    FLAG_7E033C = int(_loop_pairs[hex(0x7E033C)][0], 16)
+    SCREEN_W = int(_loop_pairs[hex(0x7E042C)][0], 16)
+    SCREEN_H = int(_loop_pairs[hex(0x7E0430)][0], 16)
+    EDGE_FLAGS = int(_loop_pairs[hex(0x5B3618)][0], 16)
+else:
+    FLAG_7E033C, SCREEN_W, SCREEN_H, EDGE_FLAGS = (
+        0x7E033C,
+        0x7E042C,
+        0x7E0430,
+        0x5B3618,
+    )
 SUFFIX = "_game" if GAME else ""
 
 
@@ -222,6 +239,40 @@ def run_per_command_state_sequence():
     return {"frames": frames}
 
 
+def run_cursor_edge_case(cursor):
+    t = TaskLoop()
+    s = t.compile([cmd("S_INT") for _ in range(1030)])
+    t.create_task("A", s)
+    t.make_manager(t.tasks)
+    t.u.mem_write(FLAG_7E033C, b"\x01")
+    t.e.p32(SCREEN_W, 1024)
+    t.e.p32(SCREEN_H, 768)
+    t.cursor = cursor
+    snap = t.step_frame()
+    assert snap["errors"] == []
+    assert snap["tasks"]["A"]["pc"] == 1030
+    assert snap["sentinel"] == [{"task": "A", "pc": 1030}]
+    return {
+        "frames": [snap],
+        "cursor": list(cursor),
+        "edge_flags": t.r32(EDGE_FLAGS),
+    }
+
+
+def run_cursor_edge_poll_sequence():
+    top_left = run_cursor_edge_case((0, 0))
+    bottom_right = run_cursor_edge_case((1023, 767))
+    interior = run_cursor_edge_case((100, 100))
+    assert top_left["edge_flags"] == 1
+    assert bottom_right["edge_flags"] == 8
+    assert interior["edge_flags"] == 0
+    return {
+        "top_left": top_left,
+        "bottom_right": bottom_right,
+        "interior": interior,
+    }
+
+
 def run_cg_query_sequence():
     t = TaskLoop()
     t.declare(1001, 1, init=[0])
@@ -273,6 +324,7 @@ def run():
         "text_click_wait_sequence": run_text_click_wait_sequence(),
         "long_burst_sequence": run_long_burst_sequence(),
         "per_command_state_sequence": run_per_command_state_sequence(),
+        "cursor_edge_poll_sequence": run_cursor_edge_poll_sequence(),
         "scheduler_order": run_scheduler_order(),
         "scheduler_wait_skip": run_scheduler_wait_skip(),
         "cg_query_sequence": run_cg_query_sequence(),
