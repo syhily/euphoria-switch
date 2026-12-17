@@ -2088,7 +2088,12 @@ leave alpha untouched: opaque `out = dst - ((dst-src)*w >> 8)`, per-pixel alpha
 the per-channel read; its `kernel_edges` suite adds odd-softness `TA=65` rows for the opaque
 per-channel kernel (including the source-alpha byte its fourth channel writes when source and
 destination alpha differ), the layer-alpha LUT and the per-pixel-alpha job (`src_alpha` 255/128,
-layer alpha 128/256, destination alpha 200), identical on both builds. The port's CPU masked paths
+layer alpha 128/256, destination alpha 200), identical on both builds. Rust tests
+`mask_transition_normal_matches_kernel_edges_evidence` (the `kernel_edges` rows),
+`mask_transition_tid_ta_matches_0474_compositor_vectors` (all 18 `r2_mask_transition_tid_ta`
+rows through soft `draw_image`), and `composite_masked_transition_matches_compositor_evidence`
+(all 18 rows through `GfxState::freeze_composite`) consume the harness outputs;
+`soft_masked_transition_pixels` matches `t128_reverse` 96 without the former residual patch. The port's CPU masked paths
 (soft `draw_image`, GfxState composite, matrix reference) call `yu_gfx::mask_transition_normal`
 with these exact Normal integer kernels and fall back to the coverage blend only for other blend
 modes; at `T >= 256` (progress complete) the engine takes the ordinary job (`0x65`/`0x67`, mask
