@@ -1,0 +1,105 @@
+#![cfg(feature = "desktop-smoke")]
+
+mod common;
+
+use std::path::{Path, PathBuf};
+use yu_engine::engine::Engine;
+
+struct Saves(PathBuf);
+
+impl Drop for Saves {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+fn boot(case: &str) -> (Saves, Engine) {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../..")
+        .canonicalize()
+        .unwrap();
+    let game = common::game_root(&root);
+    let path = root.join(format!(
+        "target/normal-runtime-{case}-{}",
+        std::process::id()
+    ));
+    let _ = std::fs::remove_dir_all(&path);
+    std::fs::create_dir_all(&path).unwrap();
+    let saves = Saves(path);
+    let engine = yu_host_switch::create_engine_at(
+        &game,
+        &saves.0,
+        None,
+        None,
+        false,
+        yu_rt::HostLocalTime::new(2026, 11, 12, 12, 34, 20, 0),
+    )
+    .unwrap();
+    (saves, engine)
+}
+
+fn ticks(e: &mut Engine, frames: usize) {
+    for _ in 0..frames {
+        e.tick().unwrap();
+    }
+    assert!(e.script_errors().is_empty(), "{:?}", e.script_errors());
+}
+
+fn click(e: &mut Engine, x: i64, y: i64, wait: usize) {
+    e.set_cursor(x, y);
+    ticks(e, 2);
+    e.set_input("MOUSE_L", true);
+    ticks(e, 1);
+    e.set_input("MOUSE_L", false);
+    ticks(e, wait);
+}
+
+fn call(e: &mut Engine, label: &[u8], frames: usize) {
+    assert!(
+        e.call_task_at_label("es.IDBtnTask", label).unwrap(),
+        "{label:?}"
+    );
+    ticks(e, frames);
+}
+
+#[test]
+#[ignore = "requires local game data"]
+fn normal_runtime_soft_save_load_roundtrip() {
+    let (saves, mut e) = boot("save-load");
+    ticks(&mut e, 540);
+    e.set_cursor(820, 405);
+    for _ in 0..53 {
+        ticks(&mut e, 2);
+        e.set_input("MOUSE_L", true);
+        ticks(&mut e, 1);
+        e.set_input("MOUSE_L", false);
+        ticks(&mut e, 7);
+    }
+    ticks(&mut e, 60);
+    let before_layers = e.gfx_state().unwrap().logical_layer_count();
+    assert!(before_layers > 0);
+    call(&mut e, b"ES.GAMEMAIN.BTN.MENU.ON", 90);
+    call(&mut e, b"ES.MENU.BTN.SAVE.ON", 90);
+    let saves_before = e.save_snapshot().unwrap().save_calls;
+    click(&mut e, 130, 190, 140);
+    let slot = saves.0.join("save00001.sd");
+    assert!(slot.is_file(), "save slot file was not written");
+    assert!(e.save_snapshot().unwrap().save_calls > saves_before);
+    call(&mut e, b"ES.SAVE.BTN.BACK.ON", 90);
+    call(&mut e, b"ES.MENU.BTN.BACK.ON", 90);
+    for _ in 0..6 {
+        click(&mut e, 820, 405, 7);
+    }
+    ticks(&mut e, 60);
+    call(&mut e, b"ES.GAMEMAIN.BTN.MENU.ON", 90);
+    call(&mut e, b"ES.MENU.BTN.LOAD.ON", 90);
+    let loads_before = e.save_snapshot().unwrap().load_calls;
+    click(&mut e, 130, 190, 55);
+    click(&mut e, 410, 382, 260);
+    assert!(e.save_snapshot().unwrap().load_calls > loads_before);
+    assert!(e.script_errors().is_empty(), "{:?}", e.script_errors());
+    let after_layers = e.gfx_state().unwrap().logical_layer_count();
+    assert!(after_layers > 0);
+    let (resident_bytes, _evicted) = e.texture_cache_bytes();
+    assert!(e.textures_cached() > 0 && resident_bytes > 0);
+}
