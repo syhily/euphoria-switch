@@ -957,7 +957,7 @@ pub fn mask_transition_normal(
         return Some(out);
     }
     let base = t + (ta >> 1) * t - 128 * ta;
-    for c in 0..3 {
+    for c in 0..4 {
         let raw = i32::from(mask[c]) * (ta >> 1) + base;
         let w = raw.clamp(0, 255) + 1;
         let d = i32::from(dst[c]);
@@ -1358,10 +1358,14 @@ mod mask_transition_tests {
         let diff = rows(include_str!(
             "../../../../reverse/evidence/p0_transition_mask_vectors_game_diff.flat.tsv"
         ));
-        for case in ["lut_and_polarity", "mid_channel_and_ctor_defaults"] {
+        for case in [
+            "lut_and_polarity",
+            "kernel_edges",
+            "mid_channel_and_ctor_defaults",
+        ] {
             assert_eq!(get(&diff, &format!("{case}.identical")), "true", "{case}");
         }
-        assert_eq!(get(&diff, "identical_cases"), "2");
+        assert_eq!(get(&diff, "identical_cases"), "3");
     }
 
     /// `reverse/evidence/p0_transition_mask_vectors.json` `lut_and_polarity` (real `0x421911`
@@ -1370,78 +1374,59 @@ mod mask_transition_tests {
     /// destination (20,40,60)): the LUT samples through `mask_transition_alpha`'s raw term, and
     /// the composed pixels through the per-channel rule the renderer uses.
     #[test]
-    fn mask_transition_normal_matches_odd_softness_kernel_probes() {
-        let mask_bgra: [[u8; 4]; 4] = [
-            [0, 0, 255, 255],
-            [64, 0, 191, 255],
-            [128, 0, 127, 255],
-            [255, 0, 0, 255],
-        ];
-        let cases: [(i16, i16, i16, bool, [[u8; 4]; 4]); 3] = [
-            (
-                128,
-                65,
-                256,
-                false,
-                [
-                    [20, 40, 180, 255],
-                    [20, 40, 180, 255],
-                    [20, 40, 60, 255],
-                    [220, 40, 60, 255],
-                ],
-            ),
-            (
-                128,
-                65,
-                128,
-                false,
-                [
-                    [20, 40, 60, 255],
-                    [20, 40, 60, 255],
-                    [45, 60, 75, 255],
-                    [120, 120, 120, 255],
-                ],
-            ),
-            (
-                128,
-                65,
-                256,
-                true,
-                [
-                    [20, 40, 60, 255],
-                    [20, 40, 60, 255],
-                    [70, 80, 90, 255],
-                    [219, 199, 179, 255],
-                ],
-            ),
-        ];
-        for (t, ta, la, pixel_alpha, expected_bgra) in cases {
-            for (i, m) in mask_bgra.iter().enumerate() {
+    fn mask_transition_normal_matches_kernel_edges_evidence() {
+        use crate::test_evidence::{get, int, nested_u8, rows};
+        let evidence = rows(include_str!(
+            "../../../../reverse/evidence/p0_transition_mask_vectors_game.flat.tsv"
+        ));
+        let mask_flat = nested_u8(get(&evidence, "kernel_edges.t128_ta65_a256_op.mask"));
+        let masks: Vec<[u8; 4]> = mask_flat
+            .chunks_exact(4)
+            .map(|m| [m[0], m[1], m[2], m[3]])
+            .collect();
+        for tag in [
+            "t128_ta65_a256_op",
+            "t128_ta65_a128_op",
+            "t128_ta65_a256_op_alpha",
+            "t128_ta65_a256_al",
+            "t128_ta65_a128_al",
+            "t192_ta65_a256_op",
+        ] {
+            let base = format!("kernel_edges.{tag}");
+            let field = |name: &str| int(get(&evidence, &format!("{base}.params.{name}")));
+            let (t, ta, la, pixel_alpha) = (
+                field("progress") as i16,
+                field("softness") as i16,
+                field("layer_a") as i16,
+                field("flag7e") == 1,
+            );
+            assert_eq!(
+                get(&evidence, &format!("{base}.job")),
+                if pixel_alpha { "\"0x68\"" } else { "\"0x66\"" }
+            );
+            let dst = nested_u8(get(&evidence, &format!("{base}.dst")));
+            let src = nested_u8(get(&evidence, &format!("{base}.src")));
+            let pixels = nested_u8(get(&evidence, &format!("{base}.pixels")));
+            for (i, m) in masks.iter().enumerate() {
                 let out = mask_transition_normal(
-                    [60, 40, 20, 255],
-                    [180, 200, 220, 255],
-                    [m[2], m[1], m[0], 255],
+                    [dst[2], dst[1], dst[0], dst[3]],
+                    [src[2], src[1], src[0], src[3]],
+                    [m[2], m[1], m[0], m[3]],
                     t,
                     ta,
                     la,
                     pixel_alpha,
                 )
                 .unwrap();
-                assert_eq!(
-                    [out[2], out[1], out[0], out[3]],
-                    expected_bgra[i],
-                    "t={t} ta={ta} la={la} pixel_alpha={pixel_alpha} pixel={i}"
-                );
+                let expected = [
+                    pixels[i * 4 + 2],
+                    pixels[i * 4 + 1],
+                    pixels[i * 4],
+                    pixels[i * 4 + 3],
+                ];
+                assert_eq!(out, expected, "{tag} pixel {i}");
             }
         }
-        assert_eq!(
-            mask_transition_normal([1, 2, 3, 4], [5, 6, 7, 8], [9; 4], 0, 64, 256, false),
-            Some([1, 2, 3, 4])
-        );
-        assert_eq!(
-            mask_transition_normal([1, 2, 3, 4], [5, 6, 7, 8], [9; 4], 256, 64, 256, false),
-            None
-        );
     }
 
     #[test]

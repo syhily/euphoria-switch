@@ -475,6 +475,11 @@ def case_mask_transition():
         ("op_ta256_t256", 0, src_px_op, 256, 256, 256),
         ("al_ta128_t256", 1, src_px_al, 128, 256, 256),
         ("al_ta128_t64_a128", 1, src_px_al, 128, 64, 128),
+        ("op_ta256_t64", 0, src_px_op, 256, 64, 256),
+        ("op_ta256_t64_a128", 0, src_px_op, 256, 64, 128),
+        ("al_ta256_t64_a128", 1, src_px_al, 256, 64, 128),
+        ("al_ta256_t64_sa128", 1, src_px_al, 256, 64, 256),
+        ("al_ta256_t64_sa255", 1, src_px_op, 256, 64, 256),
     ):
         c = Compositor()
         c.add_node("W", None, 4, 1, is_group=True)
@@ -511,6 +516,14 @@ def case_mask_transition():
     assert out["op_ta256_t256"]["job"] == "0x65"
     assert out["op_ta128_t256"]["job"] == "0x66"
     assert out["al_ta128_t256"]["job"] == "0x68"
+    for tag in (
+        "op_ta256_t64",
+        "op_ta256_t64_a128",
+        "al_ta256_t64_a128",
+        "al_ta256_t64_sa128",
+        "al_ta256_t64_sa255",
+    ):
+        assert out[tag]["job"] in ("0x65", "0x67"), (tag, out[tag]["job"])
     return out
 
 

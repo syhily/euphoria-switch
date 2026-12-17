@@ -2078,16 +2078,23 @@ Worker selection by the child's `img+0x7e` and mask presence: `0x65` opaque/no m
 opaque + mask, `0x67` per-pixel alpha/no mask, `0x68` per-pixel alpha + mask. In job `0x66`
 (`0x402f40`) the layer alpha >= 256 path (`TA != 256`) computes the weight on the fly **per colour
 channel** (`raw = mask[c]*(TA>>1) + T + (TA>>1)*T - 128*TA`, `w = sat(raw, 0..255) + 1`,
-`out = dst + ((src*w)>>8) - ((dst*w)>>8)`), while its `TA == 256` branch and all scalar/LUT paths
-(layer alpha below 256, per-pixel alpha job `0x68` at `0x4148f8`, `TA == 256`) read only mask byte 0
-(Blue) and use the `0x767060` weight `w = (raw*A)>>8`: opaque `out = dst - ((dst-src)*w >> 8)`,
-per-pixel alpha `out = dst + ((src-dst)*(src_alpha*w) >> 16)`; weights <= 1 are skipped and alpha
-stays untouched. `p0_transition_mask_vectors.json` shows `t128_ta64_a128` follows mask blue while
-alpha 256 keeps the per-channel read. The port's CPU masked paths (soft `draw_image`, GfxState
-composite, matrix reference) call `yu_gfx::mask_transition_normal` with these exact Normal integer
-kernels and fall back to the coverage blend only for other blend modes; at `T >= 256` (progress
-complete) the engine takes the ordinary job (`0x65`/`0x67`, mask ignored: game-build probe at
-`A=128` gives opaque `128` and per-pixel `127`, at `A=256` gives `src`). The GPU
+`out = dst + ((src*w)>>8) - ((dst*w)>>8)`, applied to all four bytes: the alpha byte follows mask
+byte 3 and becomes the source alpha at full weight), while its `TA == 256` branch and all
+scalar/LUT paths (layer alpha below 256, per-pixel alpha job `0x68` at `0x4148f8`, `TA == 256`)
+read only mask byte 0 (Blue), use the `0x767060` weight `w = (raw*A)>>8`, skip weights <= 1 and
+leave alpha untouched: opaque `out = dst - ((dst-src)*w >> 8)`, per-pixel alpha
+`out = dst + ((src-dst)*(src_alpha*w) >> 16)`.
+`p0_transition_mask_vectors.json` shows `t128_ta64_a128` follows mask blue while alpha 256 keeps
+the per-channel read; its `kernel_edges` suite adds odd-softness `TA=65` rows for the opaque
+per-channel kernel (including the source-alpha byte its fourth channel writes when source and
+destination alpha differ), the layer-alpha LUT and the per-pixel-alpha job (`src_alpha` 255/128,
+layer alpha 128/256, destination alpha 200), identical on both builds. The port's CPU masked paths
+(soft `draw_image`, GfxState composite, matrix reference) call `yu_gfx::mask_transition_normal`
+with these exact Normal integer kernels and fall back to the coverage blend only for other blend
+modes; at `T >= 256` (progress complete) the engine takes the ordinary job (`0x65`/`0x67`, mask
+ignored: `render_compositor_vectors_game.json` `r2_mask_transition_tid_ta` `op_ta256_t64_a128`
+gives opaque `128`, `al_ta256_t64_a128` per-pixel `127`, and `A=256` cases give `src`; the
+SDK/game per-pixel normal difference is recorded in the compositor diff report). The GPU
 transition shader (`transition_mask_normal.wgsl`) keeps its fixed-function coverage approximation
 (§15). `mask_transition_alpha` remains the u8 coverage helper. `T=0` skips the layer entirely;
 `T >= 256` ignores the mask and uses the ordinary layer job;

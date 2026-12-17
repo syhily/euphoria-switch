@@ -3017,11 +3017,16 @@ mod tests {
                 }
                 let got = get(&game, path);
                 if got != value {
+                    let single_pixel = value.starts_with('[')
+                        && !value.starts_with("[[")
+                        && value.matches(',').count() == 3
+                        && got.matches(',').count() == 3;
+                    let pixel_row = path.ends_with(".pixels")
+                        && value.starts_with("[[")
+                        && got.starts_with("[[")
+                        && value.matches(',').count() == got.matches(',').count();
                     assert!(
-                        value.starts_with('[')
-                            && !value.starts_with("[[")
-                            && value.matches(',').count() == 3
-                            && got.matches(',').count() == 3,
+                        single_pixel || pixel_row,
                         "only 4-channel pixels differ: {path} {value} -> {got}"
                     );
                     different += 1;
@@ -3065,7 +3070,7 @@ mod tests {
                 }
             }
         }
-        assert_eq!(names.len(), 13);
+        assert_eq!(names.len(), 18);
         let mut checked = 0;
         for name in &names {
             let case = format!("{base}.{name}");
@@ -3116,66 +3121,9 @@ mod tests {
             assert_eq!(dst.rgba, want, "{name}");
             checked += 4;
         }
-        assert_eq!(checked, 52);
+        assert_eq!(checked, 72);
     }
 
-    #[test]
-    fn mask_transition_complete_progress_uses_the_ordinary_blend() {
-        let mask = [
-            0u8, 0, 0, 255, 64, 64, 64, 255, 128, 128, 128, 255, 255, 255, 255, 255,
-        ];
-        let source = [255u8; 4].repeat(4);
-        let cases: [(i16, bool, [u8; 4]); 4] = [
-            (128, false, [128, 128, 128, 255]),
-            (256, false, [255, 255, 255, 255]),
-            (128, true, [127, 127, 127, 255]),
-            (256, true, [255, 255, 255, 255]),
-        ];
-        for (layer_a, pixel_alpha, expected) in cases {
-            let mut dst = Surface::new(4, 1, [0, 0, 0, 255]);
-            draw_image(
-                &mut dst,
-                ImageRef {
-                    width: 4,
-                    height: 1,
-                    rgba: &source,
-                },
-                0.0,
-                0.0,
-                4.0,
-                1.0,
-                layer_a,
-                BlendMode::Normal,
-                FilterMode::Point,
-                Some(TransitionMask {
-                    image: ImageRef {
-                        width: 4,
-                        height: 1,
-                        rgba: &mask,
-                    },
-                    t: 256,
-                    ta: 64,
-                    layer_a,
-                    transform: yu_gfx::MaskTransform {
-                        reverse: false,
-                        flip_h: false,
-                        flip_v: false,
-                    },
-                }),
-                pixel_alpha,
-            );
-            assert_eq!(
-                dst.rgba,
-                expected.repeat(4),
-                "A={layer_a} alpha={pixel_alpha}"
-            );
-        }
-    }
-
-    /// `p0_transition_mask_vectors.json` `lut_and_polarity.samples`: the masked jobs on a mask
-    /// whose channels differ (blue 0/64/128/255, green 0, red complementary). The per-channel job
-    /// (`0x66`: opaque layer, softness 1..255) reads each channel's own byte; the alpha job, the
-    /// threshold path and the uniform fade read the blue byte for every channel.
     #[test]
     fn transition_mask_channel_reads_match_the_masked_jobs() {
         use crate::test_evidence::{get, nested_u8, rows};

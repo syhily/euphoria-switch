@@ -169,6 +169,65 @@ def case_lut_and_polarity():
     return {"total_lut_entries_verified": checked_entries, "samples": results}
 
 
+def case_kernel_edges():
+    mask_grad = [
+        [0, 0, 255, 255],
+        [64, 0, 191, 255],
+        [128, 0, 127, 255],
+        [255, 0, 0, 255],
+    ]
+    cases = (
+        ("t128_ta65_a256_op", 128, 65, 256, 0, 255, 255),
+        ("t128_ta65_a128_op", 128, 65, 128, 0, 255, 255),
+        ("t128_ta65_a256_op_alpha", 128, 65, 256, 0, 128, 200),
+        ("t128_ta65_a256_al", 128, 65, 256, 1, 255, 255),
+        ("t128_ta65_a128_al", 128, 65, 128, 1, 128, 255),
+        ("t192_ta65_a256_op", 192, 65, 256, 0, 255, 255),
+    )
+    out = {}
+    for tag, t, ta, la, flag7e, sa, dst_a in cases:
+        c = Compositor()
+        c.add_node("W", None, 4, 1, is_group=True)
+        c.add_node("M", "W", 4, 1, z=1, e=0, pixels=mask_grad)
+        c.add_node(
+            "D", "W", 4, 1, z=10, pixels=[[20, 40, 60, dst_a]] * 4, flag7e=0
+        )
+        c.add_node(
+            "S",
+            "W",
+            4,
+            1,
+            z=20,
+            pixels=[[220, 200, 180, sa]] * 4,
+            flag7e=flag7e,
+            alpha=la,
+            mask_name="M",
+            ta=t,
+            t_param=ta,
+        )
+        c.mark_full_dirty("W")
+        px, ev = c.compose("W")
+        jobs = [e["job"] for e in ev if e["child"] == "S"]
+        job = jobs[0] if jobs else None
+        assert job == ("0x68" if flag7e else "0x66"), (tag, job)
+        out[tag] = {
+            "params": {
+                "progress": t,
+                "softness": ta,
+                "layer_a": la,
+                "flag7e": flag7e,
+                "src_alpha": sa,
+                "dst_alpha": dst_a,
+            },
+            "job": job,
+            "mask": mask_grad,
+            "dst": [20, 40, 60, dst_a],
+            "src": [220, 200, 180, sa],
+            "pixels": px,
+        }
+    return out
+
+
 def case_mid_channel_and_ctor_defaults():
     c = Compositor()
     node = c.alloc(0x40, fill=0)
@@ -222,6 +281,7 @@ def case_mid_channel_and_ctor_defaults():
 def main():
     out = {
         "lut_and_polarity": case_lut_and_polarity(),
+        "kernel_edges": case_kernel_edges(),
         "mid_channel_and_ctor_defaults": case_mid_channel_and_ctor_defaults(),
     }
     dst = EVIDENCE_ROOT / f"p0_transition_mask_vectors{SUFFIX}.json"
@@ -245,7 +305,7 @@ def main():
         )
     print(json.dumps(out, indent=2))
     print(
-        f"p0 transition/mask vectors: 2/2 suites passed ({out['lut_and_polarity']['total_lut_entries_verified']} LUT entries exact) -> {dst}"
+        f"p0 transition/mask vectors: 3/3 suites passed ({out['lut_and_polarity']['total_lut_entries_verified']} LUT entries exact) -> {dst}"
     )
 
 

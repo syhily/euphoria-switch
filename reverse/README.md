@@ -48,7 +48,7 @@ Unless marked **SDK only**, **both builds**, or **tool**, each `run_*.py` suite 
 | `run_render_samplers.py` | D3D device sampler/present states | `render_sampler_vectors.json` |
 | `run_render_residuals.py` | CGINFO COLOR packing/bounds and SAVE thumbnail serializer branch | `render_residual_vectors.json` |
 | `run_render_frame_timing.py` | Frame-loop stage order, rerun flag, E/A flush, blit pixel, dirty clear, frame skip, group SX early compose | `render_frame_timing_vectors.json` |
-| `run_p0_transition_mask.py` | CG[T/TID/TA] mask transition LUT, masked job channel reads, CG[MID], image constructor defaults | `p0_transition_mask_vectors.json` |
+| `run_p0_transition_mask.py` | CG[T/TID/TA] mask transition LUT, masked job channel reads, odd-softness kernel edges (TA=65, one opaque alpha-write case, per-pixel alpha), CG[MID], image constructor defaults | `p0_transition_mask_vectors.json` |
 | `run_p0_cginfo.py` | CGINFO basic, ONMOUSE*, TRIM | `p0_cginfo_vectors.json` |
 | `run_p0_tone_kernels.py` | MEIDO/AKARUSA/REVERSE/SAIDO kernel differential (1,000 cases) | `p0_tone_kernel_vectors.json` |
 | `run_cpu_blend_grid.py` | CPU blend grid/rows/capture; **tool usage** `--check 60` or `--game`; game run also records first-row `mm3` state | `cpu_blend_{grid,rows,capture,transition}.*`, `cpu_blend_mm3_game.json` |
