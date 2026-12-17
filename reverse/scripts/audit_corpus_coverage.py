@@ -101,6 +101,7 @@ def trace_coverage(trace_paths, corpus_pairs, script_pcs, coverage_paths=()):
     commands = Counter()
     unknown = 0
     mismatched = 0
+    covered_scripts = set()
     for path in coverage_paths:
         with open(path, "r", errors="replace") as handle:
             for line in handle:
@@ -118,6 +119,7 @@ def trace_coverage(trace_paths, corpus_pairs, script_pcs, coverage_paths=()):
                     unknown += 1
                     continue
                 cname, kset = rows[pc]
+                covered_scripts.add(sid)
                 seen[(cname, kset)] += 1
                 commands[cname] += 1
     for path in trace_paths:
@@ -155,6 +157,13 @@ def trace_coverage(trace_paths, corpus_pairs, script_pcs, coverage_paths=()):
         ],
         key=lambda item: (-item[2], item[0], item[1]),
     )
+    loaded_pairs = set()
+    for sid in covered_scripts:
+        for pair in script_pcs.get(sid, ()):
+            loaded_pairs.add(pair)
+    in_loaded_scripts = sum(
+        1 for name, kset, _ in uncovered if (name, kset) in loaded_pairs
+    )
     return {
         "trace_files": [os.path.basename(path) for path in trace_paths],
         "coverage_files": [os.path.basename(path) for path in coverage_paths],
@@ -164,6 +173,8 @@ def trace_coverage(trace_paths, corpus_pairs, script_pcs, coverage_paths=()):
         "name_mismatches": mismatched,
         "corpus_pairs": len(corpus_pairs),
         "executed_pairs": len(corpus_pairs) - len(uncovered),
+        "uncovered_in_loaded_scripts": in_loaded_scripts,
+        "uncovered_in_unloaded_scripts": len(uncovered) - in_loaded_scripts,
         "uncovered": [
             {"command": name, "kw_set": kset, "corpus_count": count}
             for name, kset, count in uncovered

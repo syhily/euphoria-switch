@@ -72,6 +72,8 @@
  "name_mismatches": 0,
  "corpus_pairs": 374,
  "executed_pairs": 212,
+ "uncovered_in_loaded_scripts": 154,
+ "uncovered_in_unloaded_scripts": 8,
  "uncovered": [
   {
    "command": "GOSUB",

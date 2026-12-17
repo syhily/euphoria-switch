@@ -42,6 +42,18 @@ fn corpus_replay_coverage_report_matches_recorded_counts() {
         .and_then(|value| value.as_array())
         .expect("uncovered");
     assert_eq!(uncovered.len(), 162);
+    assert_eq!(
+        report
+            .get("uncovered_in_loaded_scripts")
+            .and_then(|value| value.as_u64()),
+        Some(154)
+    );
+    assert_eq!(
+        report
+            .get("uncovered_in_unloaded_scripts")
+            .and_then(|value| value.as_u64()),
+        Some(8)
+    );
     let top = &uncovered[0];
     assert_eq!(
         top.get("command").and_then(|value| value.as_str()),
