@@ -156,8 +156,8 @@ def trace_coverage(trace_paths, corpus_pairs, script_pcs, coverage_paths=()):
         key=lambda item: (-item[2], item[0], item[1]),
     )
     return {
-        "trace_files": trace_paths,
-        "coverage_files": list(coverage_paths),
+        "trace_files": [os.path.basename(path) for path in trace_paths],
+        "coverage_files": [os.path.basename(path) for path in coverage_paths],
         "domain_calls": dict(domains),
         "commands": dict(commands),
         "unmapped_events": unknown,
