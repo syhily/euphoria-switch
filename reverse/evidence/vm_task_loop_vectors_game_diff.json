@@ -8,6 +8,12 @@
  "wait_time_sequence": {
   "identical": true
  },
+ "timestamp_skip_sequence": {
+  "identical": true
+ },
+ "wait_frame_time_precedence": {
+  "identical": true
+ },
  "scheduler_order": {
   "identical": true
  },
@@ -17,8 +23,8 @@
  "cg_query_sequence": {
   "identical": true
  },
- "identical_cases": 6,
- "compared_cases": 6,
+ "identical_cases": 8,
+ "compared_cases": 8,
  "differing_leaves": 0,
  "leaves": []
 }

@@ -124,6 +124,49 @@ def run_scheduler_wait_skip():
     return {"frames": frames}
 
 
+def run_timestamp_skip_sequence():
+    t = TaskLoop()
+    t.declare(1001, 1, init=[0])
+    s = t.compile([let(1001, pkt_int(5))])
+    t.create_task("A", s)
+    t.make_manager(t.tasks)
+    ctx = t.tasks[0]["ctx"]
+    t.e.p32(ctx, 0)
+    t.e.p32(ctx + 4, 0)
+    frames = [t.step_frame(), t.step_frame()]
+    assert frames[0]["tasks"]["A"]["pc"] == 0
+    assert frames[0]["tasks"]["A"]["vars"]["1001"] == 0
+    assert frames[0]["sentinel"] == []
+    assert frames[1]["tasks"]["A"]["pc"] == 1
+    assert frames[1]["tasks"]["A"]["vars"]["1001"] == 5
+    assert frames[1]["sentinel"] == [{"task": "A", "pc": 1}]
+    return {"frames": frames}
+
+
+def run_wait_frame_time_precedence():
+    t = TaskLoop()
+    t.declare(1001, 1, init=[0])
+    s = t.compile(
+        [
+            cmd(
+                "WAIT",
+                ("FRAME", pkt_int(2), 0, 0),
+                ("TIME", pkt_int(5), 0, 0),
+            ),
+            let(1001, pkt_int(7)),
+        ]
+    )
+    t.create_task("A", s)
+    t.make_manager(t.tasks)
+    frames = [t.step_frame(clock=c) for c in (1000, 1001, 1002)]
+    assert frames[0]["tasks"]["A"]["wait_frames"] == 2
+    assert frames[0]["tasks"]["A"]["wait_deadline"] == 0
+    assert frames[1]["tasks"]["A"]["wait_frames"] == 1
+    assert frames[2]["tasks"]["A"]["wait_frames"] == 0
+    assert frames[2]["tasks"]["A"]["vars"]["1001"] == 7
+    return {"frames": frames}
+
+
 def run_cg_query_sequence():
     t = TaskLoop()
     t.declare(1001, 1, init=[0])
@@ -170,6 +213,8 @@ def run():
         "let_sequence": run_let_sequence(),
         "wait_frame_sequence": run_wait_frame_sequence(),
         "wait_time_sequence": run_wait_time_sequence(),
+        "timestamp_skip_sequence": run_timestamp_skip_sequence(),
+        "wait_frame_time_precedence": run_wait_frame_time_precedence(),
         "scheduler_order": run_scheduler_order(),
         "scheduler_wait_skip": run_scheduler_wait_skip(),
         "cg_query_sequence": run_cg_query_sequence(),

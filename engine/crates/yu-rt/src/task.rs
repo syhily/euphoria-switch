@@ -1250,10 +1250,45 @@ mod tests {
             "../../../../reverse/evidence/vm_task_loop_vectors_game_diff.flat.tsv"
         ));
         assert_eq!(get(&diff, "differing_leaves"), "0");
-        assert_eq!(get(&diff, "identical_cases"), "6");
+        assert_eq!(get(&diff, "identical_cases"), "8");
         assert_eq!(
             int(get(&sdk, "let_sequence.frames.0.tasks.A.vars.1001")),
             30
+        );
+        assert_eq!(
+            int(get(
+                &sdk,
+                "timestamp_skip_sequence.frames.0.tasks.A.vars.1001"
+            )),
+            0
+        );
+        assert_eq!(
+            int(get(
+                &sdk,
+                "timestamp_skip_sequence.frames.1.tasks.A.vars.1001"
+            )),
+            5
+        );
+        assert_eq!(
+            int(get(
+                &sdk,
+                "wait_frame_time_precedence.frames.0.tasks.A.wait_frames"
+            )),
+            2
+        );
+        assert_eq!(
+            int(get(
+                &sdk,
+                "wait_frame_time_precedence.frames.0.tasks.A.wait_deadline"
+            )),
+            0
+        );
+        assert_eq!(
+            int(get(
+                &sdk,
+                "wait_frame_time_precedence.frames.2.tasks.A.vars.1001"
+            )),
+            7
         );
         assert_eq!(
             int(get(
