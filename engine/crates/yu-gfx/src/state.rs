@@ -11068,6 +11068,25 @@ mod snapshot_index_tests {
     }
 
     #[test]
+    fn deferred_image_op_retries_after_target_creation() {
+        let mut state = state();
+        let source = LayerId::new(b"src");
+        let target = LayerId::new(b"dst");
+        state.create_image(&source, TextureRef::SolidBlack1x1, None);
+        let mut op = snapshot_image_op(10, &source, CopyId(1));
+        op.target = Some(target.clone());
+        op.source_texture = None;
+        op.action = ImageAction::Merge;
+        state.push_image_log(op);
+        state.on_event(&VmEvent::FrameStart { frame: 1 });
+        assert_eq!(state.image_log.len(), 1);
+        assert_eq!(state.image_log[0].seq, 10);
+        state.create_image(&target, TextureRef::SolidBlack1x1, None);
+        state.on_event(&VmEvent::FrameStart { frame: 2 });
+        assert!(state.image_log.iter().all(|entry| entry.seq != 10));
+    }
+
+    #[test]
     fn trace_snapshot_escapes_bytes_as_json() {
         let mut state = state();
         let id = LayerId::new(b":/W0/a\"b\\c\x94\x5c\x01".to_vec());
