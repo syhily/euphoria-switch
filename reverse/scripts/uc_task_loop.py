@@ -195,8 +195,11 @@ class TaskLoop(Oracle):
                     {
                         "task": self.ctx_names.get(ctx, hex(ctx)),
                         "pc": self.r32(ctx + 0x8010),
+                        "frame_ts": self.frame_ts,
+                        "clock": self.clock,
                         "wait_frames": self.r32(ctx + 0x8008),
                         "wait_deadline": self.r32(ctx + 0x800C),
+                        "task_order": self._task_order(),
                         "vars": {
                             str(slot): self.read_var(slot)["values"][0]
                             for slot in self.var_slots
@@ -360,6 +363,16 @@ class TaskLoop(Oracle):
         self.e.p32(manager, head)
         self.manager = manager
         return manager
+
+    def _task_order(self):
+        order = []
+        node = self.r32(self.manager) if self.manager else 0
+        seen = set()
+        while node and node not in seen and len(order) < 64:
+            seen.add(node)
+            order.append(self.ctx_names.get(self.r32(node + 0x34), hex(node)))
+            node = self.r32(node + 0x0C)
+        return order
 
     def _task_state(self, task):
         ctx = task["ctx"]

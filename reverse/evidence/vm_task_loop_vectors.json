@@ -418,8 +418,13 @@
           {
             "task": "A",
             "pc": 1,
+            "frame_ts": 0,
+            "clock": 0,
             "wait_frames": 0,
             "wait_deadline": 0,
+            "task_order": [
+              "A"
+            ],
             "vars": {
               "1001": 5,
               "1002": 0
@@ -428,8 +433,13 @@
           {
             "task": "A",
             "pc": 2,
+            "frame_ts": 0,
+            "clock": 0,
             "wait_frames": 2,
             "wait_deadline": 0,
+            "task_order": [
+              "A"
+            ],
             "vars": {
               "1001": 5,
               "1002": 0
@@ -492,8 +502,13 @@
           {
             "task": "A",
             "pc": 3,
+            "frame_ts": 2,
+            "clock": 0,
             "wait_frames": 0,
             "wait_deadline": 0,
+            "task_order": [
+              "A"
+            ],
             "vars": {
               "1001": 5,
               "1002": 7
@@ -502,8 +517,13 @@
           {
             "task": "A",
             "pc": 4,
+            "frame_ts": 2,
+            "clock": 0,
             "wait_frames": 0,
             "wait_deadline": 0,
+            "task_order": [
+              "A"
+            ],
             "vars": {
               "1001": 6,
               "1002": 7

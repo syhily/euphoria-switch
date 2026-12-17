@@ -1322,6 +1322,27 @@ mod tests {
         assert_eq!(
             int(get(
                 &sdk,
+                "per_command_state_sequence.frames.0.commands.0.frame_ts"
+            )),
+            0
+        );
+        assert_eq!(
+            int(get(
+                &sdk,
+                "per_command_state_sequence.frames.0.commands.0.clock"
+            )),
+            0
+        );
+        assert_eq!(
+            get(
+                &sdk,
+                "per_command_state_sequence.frames.0.commands.0.task_order"
+            ),
+            "[\"A\"]"
+        );
+        assert_eq!(
+            int(get(
+                &sdk,
                 "per_command_state_sequence.frames.0.commands.1.wait_frames"
             )),
             2
