@@ -153,3 +153,44 @@ fn fixed_seed_randomized_title_navigation_search() {
     assert!(resident_bytes > 0);
     let _ = saves;
 }
+
+fn minimize_failing<T: Clone>(items: &[T], fails: &dyn Fn(&[T]) -> bool) -> Vec<T> {
+    let mut current = items.to_vec();
+    if !fails(&current) {
+        return current;
+    }
+    let mut chunk = 2usize;
+    while current.len() >= 2 {
+        let size = current.len().div_ceil(chunk);
+        let mut reduced = false;
+        let mut start = 0usize;
+        while start < current.len() {
+            let end = (start + size).min(current.len());
+            let mut candidate = current[..start].to_vec();
+            candidate.extend_from_slice(&current[end..]);
+            if fails(&candidate) {
+                current = candidate;
+                chunk = chunk.saturating_sub(1).max(2);
+                reduced = true;
+                break;
+            }
+            start = end;
+        }
+        if !reduced {
+            if chunk >= current.len() {
+                break;
+            }
+            chunk = (chunk * 2).min(current.len());
+        }
+    }
+    current
+}
+
+#[test]
+fn delta_debugging_minimizes_failing_sequence() {
+    let items = vec![9u8, 7, 3, 8, 3, 1, 5];
+    let fails = |slice: &[u8]| slice.contains(&7) && slice.contains(&1);
+    let minimized = minimize_failing(&items, &fails);
+    assert_eq!(minimized, vec![7, 1]);
+    assert!(!fails(&minimized[..1]));
+}
