@@ -119,7 +119,7 @@ impl Vm {
             save_host: None,
             registry_host: None,
             events: Vec::new(),
-            diags: MemorySink::new(),
+            diags: Vec::new(),
             pending_effects: Vec::new(),
             script_errors: Vec::new(),
             frame: 0,

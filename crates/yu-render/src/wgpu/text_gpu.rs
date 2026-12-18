@@ -2,8 +2,8 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::rc::Rc;
 use std::sync::Arc;
 
+use yu_diag::Diag;
 use yu_gfx::LayerId;
-use yu_log::Diag;
 
 use crate::wgpu::device::GpuContext;
 use crate::wgpu::surfaces::{LayerSurfaces, TexRef};
@@ -428,7 +428,7 @@ impl TextGpuRenderer {
         if let Some(error) = pollster::block_on(error_scope.pop()) {
             return Err(Diag::fatal(
                 crate::wgpu::device::code::TARGET,
-                yu_log::Boundary::Platform,
+                yu_diag::Boundary::Platform,
             )
             .with_detail(format!("GPU text pipeline creation failed: {error}")));
         }

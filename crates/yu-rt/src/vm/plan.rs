@@ -17,7 +17,7 @@ pub mod archive;
 
 use rustc_hash::FxHashMap;
 use smallvec::{smallvec, SmallVec};
-use yu_log::{Boundary, Diag};
+use yu_diag::{Boundary, Diag};
 
 use crate::event::{ArgValue, Domain};
 use crate::expr::{ParamTy, RawInstr, SimpleExpr};

@@ -8,7 +8,7 @@ use crate::task::StepOutcome;
 use crate::value::{ElemType, Value, VarRef, VarSpace};
 use crate::vm::{Cmd, ExecState, Vm, VmError};
 use crate::{code, diag};
-use yu_log::Boundary;
+use yu_diag::Boundary;
 
 pub(crate) fn dispatch(
     vm: &mut Vm,

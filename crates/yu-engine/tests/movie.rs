@@ -1,6 +1,6 @@
 use std::cell::RefCell;
 use std::rc::Rc;
-use yu_log::{Boundary, Diag};
+use yu_diag::{Boundary, Diag};
 use yu_rt::event::{MovieBackend, MovieGeometry, MovieHost};
 
 use yu_engine::movie::*;

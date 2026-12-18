@@ -1,7 +1,7 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use yu_log::Diag;
+use yu_diag::Diag;
 use yu_rt::event::{ArgValue, CapturedImage, Domain, GraphicsHost, VmEvent};
 use yu_rt::value::Value;
 

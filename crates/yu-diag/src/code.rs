@@ -37,13 +37,6 @@ pub mod vfs {
     pub const YPF_ALIAS_COLLISION: &str = "vfs.ypf.alias_collision";
 }
 
-pub mod log {
-
-    pub const IO: &str = "log.io";
-
-    pub const JSON: &str = "log.json";
-}
-
 pub const ALL_CODES: &[&str] = &[
     vfs::MISSING,
     vfs::NOT_DIR,
@@ -63,8 +56,6 @@ pub const ALL_CODES: &[&str] = &[
     vfs::YPF_AMBIGUOUS_KEY,
     vfs::YPF_DUPLICATE_NAME,
     vfs::YPF_ALIAS_COLLISION,
-    log::IO,
-    log::JSON,
 ];
 
 pub fn is_registered(code: &str) -> bool {

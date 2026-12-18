@@ -7,8 +7,8 @@ mod transform;
 
 use std::collections::BTreeMap;
 
+use yu_diag::Diag;
 use yu_gfx::{BlendMode, FilterMode};
-use yu_log::Diag;
 
 use crate::wgpu::device::{code, GpuContext};
 use crate::wgpu::textures::Vertex;

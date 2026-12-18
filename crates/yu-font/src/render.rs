@@ -5,7 +5,7 @@ pub use compose_glyph::compose_glyph;
 
 use std::sync::Arc;
 
-use yu_log::{Boundary, Diag};
+use yu_diag::{Boundary, Diag};
 
 use crate::cache::{CacheLimits, CacheStats, GlyphCache, GlyphKey};
 use crate::code;

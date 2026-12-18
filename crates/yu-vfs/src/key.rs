@@ -1,6 +1,6 @@
 use crate::codec::Codec;
 use std::borrow::Borrow;
-use yu_log::{code, Boundary, Diag};
+use yu_diag::{code, Boundary, Diag};
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct LookupKey(Vec<u8>);

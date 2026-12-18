@@ -1,5 +1,5 @@
 use std::path::PathBuf;
-use yu_log::code;
+use yu_diag::code;
 use yu_vfs::ypf::*;
 use yu_vfs::{Codec, DataSource, LookupKey};
 
@@ -630,7 +630,7 @@ fn compressed_open_prefix_inflates_small_stored_chunk() {
     std::fs::write(&corrupt_path, corrupt).unwrap();
     let corrupt_source = YpfSource::open(&corrupt_path, Codec::Cp932).unwrap();
     let diag = corrupt_source.open_prefix(&key, raw.len()).unwrap_err();
-    assert_eq!(diag.code, yu_log::code::vfs::YPF_CHECKSUM);
+    assert_eq!(diag.code, yu_diag::code::vfs::YPF_CHECKSUM);
     assert_eq!(corrupt_source.open_prefix(&key, 64).unwrap(), raw[..64]);
     std::fs::remove_dir_all(&dir).ok();
 }

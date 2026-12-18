@@ -1,7 +1,7 @@
 mod text_style;
 pub use text_style::TextStyle;
 
-use yu_log::{Boundary, Diag};
+use yu_diag::{Boundary, Diag};
 
 use crate::code;
 use crate::color::Rgb;

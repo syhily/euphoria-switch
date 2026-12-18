@@ -18,7 +18,7 @@ use std::cell::{RefCell, RefMut};
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use yu_log::Diag;
+use yu_diag::Diag;
 use yu_rt::value::Value;
 
 use crate::decode::{decode, Codec, Pcm};

@@ -11,8 +11,8 @@ mod prefetch;
 
 use rustc_hash::{FxHashMap, FxHashSet};
 
+use yu_diag::{Boundary, Diag, Severity};
 use yu_gfx::{ImageFormat, TextureRef};
-use yu_log::{Boundary, Diag, Severity};
 use yu_vfs::{Codec, DataSource, EntryKind, LookupKey};
 
 use crate::core::tuning::RenderTuning;

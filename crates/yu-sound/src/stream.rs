@@ -7,7 +7,7 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use opus_pure::{OggOpusReader, OggPacket, OpusDecoder, OpusHead, Trim};
-use yu_log::Diag;
+use yu_diag::Diag;
 
 use crate::decode::{Codec, Pcm};
 use crate::error::{self, code};

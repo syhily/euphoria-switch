@@ -10,11 +10,11 @@ pub struct TableSet {
 }
 
 impl TableSet {
-    pub fn load(src: &dyn yu_vfs::DataSource, key: [u8; 4]) -> Result<Self, yu_log::Diag> {
+    pub fn load(src: &dyn yu_vfs::DataSource, key: [u8; 4]) -> Result<Self, yu_diag::Diag> {
         Self::load_with_leniency(src, key, false)
     }
 
-    pub fn load_lenient(src: &dyn yu_vfs::DataSource, key: [u8; 4]) -> Result<Self, yu_log::Diag> {
+    pub fn load_lenient(src: &dyn yu_vfs::DataSource, key: [u8; 4]) -> Result<Self, yu_diag::Diag> {
         Self::load_with_leniency(src, key, true)
     }
 
@@ -22,7 +22,7 @@ impl TableSet {
         src: &dyn yu_vfs::DataSource,
         key: [u8; 4],
         yscf_lenient: bool,
-    ) -> Result<Self, yu_log::Diag> {
+    ) -> Result<Self, yu_diag::Diag> {
         let yscm = YscmTable::from_format(
             yu_format::yscm::CommandTable::parse(
                 &read(src, b"ysbin/ysc.ybn", "ysc")?,
@@ -91,7 +91,7 @@ impl TableSet {
         &mut self,
         src: &dyn yu_vfs::DataSource,
         script_id: u32,
-    ) -> Result<&ScriptFile, yu_log::Diag> {
+    ) -> Result<&ScriptFile, yu_diag::Diag> {
         if self.script(script_id).is_none() {
             let path = format!("ysbin/yst{script_id:05}.ybn");
             let bytes = read(src, path.as_bytes(), "script")?;

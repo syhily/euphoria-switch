@@ -7,7 +7,7 @@ mod write;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
-use yu_log::Diag;
+use yu_diag::Diag;
 use yu_rt::event::{Domain, LoadedBlock, LoadedVar, VarSnapshot, VmEvent};
 use yu_rt::tables::YscmTable;
 use yu_rt::value::{ElemType, Value, VarRef, VarSpace};

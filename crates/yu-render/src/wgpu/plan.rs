@@ -24,11 +24,11 @@ use crate::core::{
     RenderPhases, RenderReport, Surface, TextComposer, Texture, TextureStore, SOLID_BLACK_PX,
     SOLID_EMPTY,
 };
+use yu_diag::Diag;
 use yu_gfx::{
     Clear, CompositorFrame, CopyId, CopyOp, CopySource, ImageAction, ImageOp, ImageTargetBase,
     Layer, LayerId, Op, OpStatus, PassTarget, ScreenSnapshot, TextureRef,
 };
-use yu_log::Diag;
 
 use crate::wgpu::device::{code, GpuContext};
 use crate::wgpu::passes::{

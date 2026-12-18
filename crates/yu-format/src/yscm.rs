@@ -1,5 +1,5 @@
 use crate::container::{find_nul, read_header, truncated, u32_at};
-use yu_log::Diag;
+use yu_diag::Diag;
 
 pub const MESSAGE_COUNT: usize = 37;
 

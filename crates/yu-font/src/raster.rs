@@ -4,7 +4,7 @@ use std::collections::HashMap;
 use freetype::bitmap::PixelMode;
 use freetype::face::LoadFlag;
 use freetype::{ffi, Library, RenderMode};
-use yu_log::{Boundary, Diag};
+use yu_diag::{Boundary, Diag};
 
 use crate::code;
 use crate::image::GlyphBitmap;

@@ -5,9 +5,9 @@ use crate::other::State;
 use crate::value::{Value, VarRef, VarSpace};
 use crate::vm::{ExecState, Vm};
 use crate::{code, diag};
-use yu_log::Boundary;
+use yu_diag::Boundary;
 
-fn dynamic_slot_index(indices: &[i64]) -> Result<Option<(i64, i64)>, yu_log::Diag> {
+fn dynamic_slot_index(indices: &[i64]) -> Result<Option<(i64, i64)>, yu_diag::Diag> {
     match indices {
         [] => Ok(None),
         [slot] => Ok(Some((*slot, 0))),
@@ -23,7 +23,7 @@ fn dynamic_slot_index(indices: &[i64]) -> Result<Option<(i64, i64)>, yu_log::Dia
     }
 }
 
-fn param_index(indices: &[i64]) -> Result<usize, yu_log::Diag> {
+fn param_index(indices: &[i64]) -> Result<usize, yu_diag::Diag> {
     let n = indices.first().copied().unwrap_or(1);
     if !(1..=16).contains(&n) {
         return Err(diag::fatal(

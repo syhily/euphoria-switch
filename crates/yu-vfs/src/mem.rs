@@ -1,6 +1,6 @@
 use crate::{missing, Codec, DataSource, DirTree, Entry, LookupKey};
 use std::collections::BTreeMap;
-use yu_log::Diag;
+use yu_diag::Diag;
 
 pub struct MemSource {
     codec: Codec,

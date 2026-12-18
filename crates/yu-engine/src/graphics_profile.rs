@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
-use yu_log::Diag;
+use yu_diag::Diag;
 use yu_rt::event::{ArgValue, CapturedImage, Domain, GraphicsHost, MovieInfo, NumberedCg, VmEvent};
 use yu_rt::value::Value;
 use yu_rt::Vm;

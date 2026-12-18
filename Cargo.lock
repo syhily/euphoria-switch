@@ -1957,6 +1957,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "yu-diag"
+version = "0.6.0"
+dependencies = [
+ "yu-test-support",
+]
+
+[[package]]
 name = "yu-engine"
 version = "0.6.0"
 dependencies = [
@@ -1966,10 +1973,10 @@ dependencies = [
  "sha2",
  "time",
  "wgpu",
+ "yu-diag",
  "yu-font",
  "yu-format",
  "yu-gfx",
- "yu-log",
  "yu-platform",
  "yu-render",
  "yu-rt",
@@ -1988,7 +1995,7 @@ dependencies = [
  "freetype-rs",
  "log",
  "ttf-parser",
- "yu-log",
+ "yu-diag",
  "yu-test-support",
 ]
 
@@ -1999,7 +2006,7 @@ dependencies = [
  "encoding_rs",
  "flate2",
  "libz-sys",
- "yu-log",
+ "yu-diag",
  "yu-test-support",
 ]
 
@@ -2010,8 +2017,8 @@ dependencies = [
  "rustc-hash 2.1.4",
  "sha2",
  "smallvec",
+ "yu-diag",
  "yu-format",
- "yu-log",
  "yu-rt",
  "yu-test-support",
 ]
@@ -2035,14 +2042,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "yu-log"
-version = "0.6.0"
-dependencies = [
- "log",
- "yu-test-support",
-]
-
-[[package]]
 name = "yu-platform"
 version = "0.6.0"
 dependencies = [
@@ -2051,7 +2050,7 @@ dependencies = [
  "libc",
  "southstar-codecs",
  "windows-sys",
- "yu-log",
+ "yu-diag",
  "yu-rt",
  "yu-test-support",
 ]
@@ -2070,10 +2069,10 @@ dependencies = [
  "rusty_png",
  "wgpu",
  "yu-backend-deko3d",
+ "yu-diag",
  "yu-font",
  "yu-format",
  "yu-gfx",
- "yu-log",
  "yu-test-support",
  "yu-vfs",
 ]
@@ -2084,8 +2083,8 @@ version = "0.6.0"
 dependencies = [
  "rustc-hash 2.1.4",
  "smallvec",
+ "yu-diag",
  "yu-format",
- "yu-log",
  "yu-test-support",
  "yu-vfs",
 ]
@@ -2094,8 +2093,8 @@ dependencies = [
 name = "yu-save"
 version = "0.6.0"
 dependencies = [
+ "yu-diag",
  "yu-format",
- "yu-log",
  "yu-platform",
  "yu-rt",
  "yu-test-support",
@@ -2108,7 +2107,7 @@ dependencies = [
  "hound",
  "lewton",
  "opus-pure",
- "yu-log",
+ "yu-diag",
  "yu-rt",
  "yu-test-support",
 ]
@@ -2153,8 +2152,8 @@ version = "0.6.0"
 dependencies = [
  "flate2",
  "log",
+ "yu-diag",
  "yu-format",
- "yu-log",
  "yu-test-support",
 ]
 

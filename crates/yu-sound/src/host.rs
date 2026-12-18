@@ -1,6 +1,6 @@
 use std::sync::{Arc, Mutex};
 
-use yu_log::Diag;
+use yu_diag::Diag;
 use yu_rt::event::{ArgValue, Domain, SoundHost as SoundHostTrait, VmEvent};
 use yu_rt::tables::YscmTable;
 use yu_rt::value::Value;

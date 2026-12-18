@@ -22,11 +22,11 @@ impl Vm {
     }
 
     pub fn diags(&self) -> &[Diag] {
-        self.diags.records()
+        &self.diags
     }
 
     pub fn take_diags(&mut self) -> Vec<Diag> {
-        self.diags.take()
+        std::mem::take(&mut self.diags)
     }
 
     pub fn clear_diags(&mut self) {
@@ -101,7 +101,7 @@ impl Vm {
     }
 
     pub(crate) fn emit_diag(&mut self, d: Diag) {
-        let _ = self.diags.emit(&d);
+        self.diags.push(d);
     }
 
     pub(crate) fn report(&mut self, d: Diag) {

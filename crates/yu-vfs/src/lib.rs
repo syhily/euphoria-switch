@@ -17,7 +17,7 @@ pub use mount::Mount;
 pub use ypf::{ChecksumPolicy, YpfDialect, YpfEntryInfo, YpfHeader, YpfParseStats, YpfSource};
 
 use std::collections::{BTreeMap, BTreeSet};
-use yu_log::{code, Boundary, Diag};
+use yu_diag::{code, Boundary, Diag};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum EntryKind {

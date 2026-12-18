@@ -244,7 +244,7 @@ pub struct DiagReport {
 
     pub script_errors: Vec<String>,
 
-    pub diags: Vec<yu_log::Diag>,
+    pub diags: Vec<yu_diag::Diag>,
     pub sound_layers: usize,
     pub save_slots: usize,
     pub save_reservations: usize,
@@ -286,22 +286,22 @@ pub(super) struct MovieAudioDelta {
     pub(super) underrun: u64,
 }
 
-pub fn frame_total_to_diag(frame_diag: &yu_gfx::FrameDiag) -> yu_log::Diag {
+pub fn frame_total_to_diag(frame_diag: &yu_gfx::FrameDiag) -> yu_diag::Diag {
     let severity =
-        yu_log::Severity::parse_str(frame_diag.severity).unwrap_or(yu_log::Severity::Recoverable);
+        yu_diag::Severity::parse_str(frame_diag.severity).unwrap_or(yu_diag::Severity::Recoverable);
     let where_ = match frame_diag.at.first() {
-        Some(at) => yu_log::Loc::script(at.script.clone(), None, at.pc, at.cmd.clone()),
-        None => yu_log::Loc::None,
+        Some(at) => yu_diag::Loc::script(at.script.clone(), None, at.pc, at.cmd.clone()),
+        None => yu_diag::Loc::None,
     };
     let detail = if frame_diag.command.is_empty() {
         frame_diag.detail.clone()
     } else {
         format!("{}: {}", frame_diag.command, frame_diag.detail)
     };
-    yu_log::Diag::from_fields(yu_log::DiagFields {
+    yu_diag::Diag::from_fields(yu_diag::DiagFields {
         code: std::borrow::Cow::Owned(frame_diag.code.clone()),
         severity,
-        boundary: yu_log::Boundary::Domain,
+        boundary: yu_diag::Boundary::Domain,
         where_,
         detail,
         causes: Vec::new(),

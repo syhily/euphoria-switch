@@ -250,7 +250,7 @@ impl VariableStore {
         r: VarRef,
         dims: &[usize],
         indices: &[i64],
-    ) -> Result<usize, yu_log::Diag> {
+    ) -> Result<usize, yu_diag::Diag> {
         match (dims, indices) {
             ([dim], [idx]) => {
                 if *idx < 0 {
@@ -293,7 +293,7 @@ impl VariableStore {
         }
     }
 
-    pub fn read(&self, r: VarRef, indices: &[i64]) -> Result<Value, yu_log::Diag> {
+    pub fn read(&self, r: VarRef, indices: &[i64]) -> Result<Value, yu_diag::Diag> {
         let slot = self.cell(r).ok_or_else(|| {
 
 
@@ -315,7 +315,7 @@ impl VariableStore {
         Ok(slot.get_value(flat))
     }
 
-    pub fn read_str(&self, r: VarRef, indices: &[i64]) -> Result<Option<&[u8]>, yu_log::Diag> {
+    pub fn read_str(&self, r: VarRef, indices: &[i64]) -> Result<Option<&[u8]>, yu_diag::Diag> {
         let slot = self.cell(r).ok_or_else(|| {
             diag::fatal(
                 code::rt::VAR_UNDECLARED,

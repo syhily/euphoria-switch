@@ -6,7 +6,7 @@ pub use text_codec::TextCodec;
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use yu_log::{Boundary, Diag};
+use yu_diag::{Boundary, Diag};
 
 use crate::code;
 use crate::codec::Codec;

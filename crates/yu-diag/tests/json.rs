@@ -1,4 +1,4 @@
-use yu_log::json::*;
+use yu_diag::json::*;
 
 #[test]
 fn byte_string_roundtrip() {

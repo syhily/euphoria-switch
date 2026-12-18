@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
+use yu_diag::code::vfs;
 use yu_engine::project::*;
-use yu_log::code::vfs;
 use yu_vfs::ypf::{murmur2, name_len_code};
 use yu_vfs::{ChecksumPolicy, DataSource, LookupKey};
 

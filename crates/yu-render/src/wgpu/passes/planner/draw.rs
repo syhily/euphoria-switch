@@ -97,7 +97,7 @@ impl Planner<'_> {
                 .ensure_pipeline(self.ctx, blend, opaque_tex)?
         };
         if !ready {
-            return Err(Diag::fatal(code::TARGET, yu_log::Boundary::Platform)
+            return Err(Diag::fatal(code::TARGET, yu_diag::Boundary::Platform)
                 .with_detail(format!("no pipeline built for blend {}", blend.name())));
         }
         self.pipelines

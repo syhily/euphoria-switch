@@ -53,7 +53,7 @@ impl HostAlertQueue {
         id
     }
 
-    pub fn ingest_diag(&mut self, diag: &yu_log::Diag) -> u64 {
+    pub fn ingest_diag(&mut self, diag: &yu_diag::Diag) -> u64 {
         let Some(severity) = AlertSeverity::from_diag(diag.severity) else {
             return 0;
         };

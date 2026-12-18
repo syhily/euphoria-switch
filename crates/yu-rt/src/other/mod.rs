@@ -7,7 +7,7 @@ mod sysvar;
 use crate::task::StepOutcome;
 use crate::value::{Value, VarRef};
 use crate::vm::{Cmd, ExecState, Vm, VmError};
-use yu_log::Diag;
+use yu_diag::Diag;
 
 pub(crate) struct State {
     pub(crate) drop_files: Vec<Vec<u8>>,

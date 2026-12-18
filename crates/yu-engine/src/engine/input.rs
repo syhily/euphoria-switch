@@ -51,7 +51,7 @@ impl Engine {
         self.vm.as_ref().map(|vm| vm.input().cursor())
     }
 
-    pub fn input_inp(&self, index: i64) -> Option<Result<i64, yu_log::Diag>> {
+    pub fn input_inp(&self, index: i64) -> Option<Result<i64, yu_diag::Diag>> {
         self.vm.as_ref().map(|vm| vm.input().inp(index))
     }
 

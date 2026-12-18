@@ -28,7 +28,7 @@ impl WgpuRenderer {
     pub fn read_screen_now(&mut self) -> Result<Surface, Diag> {
         let (width, height, texture) = {
             let target = self.targets.screen().ok_or_else(|| {
-                Diag::fatal(device::code::TARGET, yu_log::Boundary::Platform)
+                Diag::fatal(device::code::TARGET, yu_diag::Boundary::Platform)
                     .with_detail("no screen target to read")
             })?;
             (target.width, target.height, target.texture.clone())

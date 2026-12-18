@@ -80,7 +80,7 @@ pub(crate) fn prepare_frozen(
                         (size.width, size.height),
                     )
                     .map_err(|detail| {
-                        Diag::fatal(code::TARGET, yu_log::Boundary::Platform).with_detail(detail)
+                        Diag::fatal(code::TARGET, yu_diag::Boundary::Platform).with_detail(detail)
                     })?;
                     crops.insert(key, Rc::clone(&tex));
                     tex
@@ -99,7 +99,7 @@ pub(crate) fn prepare_frozen(
         let out = surfaces
             .acquire(ctx, width, height, "frozen fill")
             .map_err(|detail| {
-                Diag::fatal(code::TARGET, yu_log::Boundary::Platform).with_detail(detail)
+                Diag::fatal(code::TARGET, yu_diag::Boundary::Platform).with_detail(detail)
             })?;
         let mut pass = PlannedPass {
             target: Some(PlannedTarget::Commands),

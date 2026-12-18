@@ -1,4 +1,4 @@
-use yu_log::code;
+use yu_diag::code;
 use yu_vfs::codec::Codec;
 use yu_vfs::key::LookupKey;
 use yu_vfs::mem::MemSource;

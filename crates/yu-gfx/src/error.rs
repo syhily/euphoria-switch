@@ -1,4 +1,4 @@
-use yu_log::{Boundary, Diag, Loc, Severity};
+use yu_diag::{Boundary, Diag, Loc, Severity};
 
 pub mod code {
 

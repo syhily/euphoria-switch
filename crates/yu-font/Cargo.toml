@@ -7,7 +7,7 @@ description = "YU-RIS font loading, glyph rasterization and text style compositi
 
 [dependencies]
 log = "0.4"
-yu-log = { path = "../yu-log" }
+yu-diag = { path = "../yu-diag" }
 freetype-rs = "0.38"
 fontdb = { version = "0.24", default-features = false, features = ["std"] }
 encoding_rs = "0.8"

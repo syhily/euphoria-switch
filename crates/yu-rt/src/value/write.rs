@@ -467,7 +467,12 @@ impl VariableStore {
         true
     }
 
-    pub fn write(&mut self, r: VarRef, indices: &[i64], value: &Value) -> Result<(), yu_log::Diag> {
+    pub fn write(
+        &mut self,
+        r: VarRef,
+        indices: &[i64],
+        value: &Value,
+    ) -> Result<(), yu_diag::Diag> {
         let partial = self.partial_index;
         let slot = self.cell_mut(r).ok_or_else(|| {
             diag::fatal(
@@ -496,7 +501,7 @@ impl VariableStore {
         r: VarRef,
         indices: &[i64],
         value: Value,
-    ) -> Result<(), yu_log::Diag> {
+    ) -> Result<(), yu_diag::Diag> {
         let partial = self.partial_index;
         let slot = self.cell_mut(r).ok_or_else(|| {
             diag::fatal(
@@ -520,7 +525,7 @@ impl VariableStore {
         Ok(())
     }
 
-    pub fn restore_elements(&mut self, r: VarRef, data: Vec<Value>) -> Result<(), yu_log::Diag> {
+    pub fn restore_elements(&mut self, r: VarRef, data: Vec<Value>) -> Result<(), yu_diag::Diag> {
         let slot = self.cell_mut(r).ok_or_else(|| {
             diag::fatal(
                 code::rt::VAR_UNDECLARED,

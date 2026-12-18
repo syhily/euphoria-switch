@@ -1,6 +1,6 @@
 use crate::code;
 use crate::container::{read_header, truncated};
-use yu_log::{Boundary, Diag};
+use yu_diag::{Boundary, Diag};
 
 pub const HASH_BLOCK_BYTES: usize = 0x400;
 

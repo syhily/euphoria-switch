@@ -5,10 +5,10 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
 use std::sync::Arc;
 
+use yu_diag::Diag;
 use yu_gfx::{
     CompositorFrame, CopyId, CopySource, GfxState, Layer, LayerCapture, Op, SizeU32, TextureRef,
 };
-use yu_log::Diag;
 use yu_render::soft::{png, scale_region_display, SoftRenderer, Surface, Texture, TextureStore};
 use yu_rt::event::CapturedImage;
 use yu_vfs::SharedMem;

@@ -20,7 +20,7 @@ pub struct Engine {
 
     pub(crate) save_host: Option<SaveHost>,
 
-    pub(crate) sound_diags: Vec<yu_log::Diag>,
+    pub(crate) sound_diags: Vec<yu_diag::Diag>,
 
     pub(crate) sound_diags_dropped: u64,
 
@@ -554,7 +554,7 @@ impl Engine {
     pub fn restart_requested(&self) -> bool {
         self.restart_requested
     }
-    pub fn take_save_diags(&mut self) -> Vec<yu_log::Diag> {
+    pub fn take_save_diags(&mut self) -> Vec<yu_diag::Diag> {
         self.save_host
             .as_ref()
             .map(|host| {

@@ -2,7 +2,7 @@ use crate::{missing, Codec, DataSource, DirTree, Entry, LookupKey};
 use std::collections::HashMap;
 use std::path::{Component, Path, PathBuf};
 use std::{fs, io};
-use yu_log::{code, Boundary, Diag};
+use yu_diag::{code, Boundary, Diag};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DirSkip {

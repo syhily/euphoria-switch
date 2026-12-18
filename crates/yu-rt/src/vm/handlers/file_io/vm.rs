@@ -362,7 +362,7 @@ impl Vm {
         var: VarRef,
         indices: &[i64],
         snap: &crate::event::VarSnapshot,
-    ) -> Result<(), yu_log::Diag> {
+    ) -> Result<(), yu_diag::Diag> {
         let Some((ty, dims)) = self.var_shape(var) else {
             return Err(diag::recoverable(
                 code::rt::VAR_UNDECLARED,

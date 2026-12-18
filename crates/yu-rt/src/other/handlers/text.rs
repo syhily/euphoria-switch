@@ -4,7 +4,7 @@ use crate::task::StepOutcome;
 use crate::value::{ElemType, Value};
 use crate::vm::{Cmd, ExecState, Vm, VmError};
 use crate::{code, diag};
-use yu_log::Boundary;
+use yu_diag::Boundary;
 
 impl Vm {
     pub(crate) fn other_op_text_file(

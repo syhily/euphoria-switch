@@ -22,7 +22,7 @@ impl WgpuRenderer {
         let (out, screen) = self.render_inner(frame, None, true)?;
         let Some(screen) = screen else {
             return Err(
-                Diag::fatal(device::code::TARGET, yu_log::Boundary::Platform)
+                Diag::fatal(device::code::TARGET, yu_diag::Boundary::Platform)
                     .with_detail("a streaming frame has no screen target"),
             );
         };
@@ -208,7 +208,7 @@ impl WgpuRenderer {
             (reused, 0u64)
         } else {
             let screen = self.targets.screen().ok_or_else(|| {
-                Diag::fatal(device::code::TARGET, yu_log::Boundary::Platform)
+                Diag::fatal(device::code::TARGET, yu_diag::Boundary::Platform)
                     .with_detail("no screen target at frame end")
             })?;
             let t_inside = started.elapsed();
@@ -285,7 +285,7 @@ impl WgpuRenderer {
                         });
                 self.encode_scale(filter, output, &mut encoder)?;
                 let target = self.targets.scale().ok_or_else(|| {
-                    Diag::fatal(device::code::TARGET, yu_log::Boundary::Platform)
+                    Diag::fatal(device::code::TARGET, yu_diag::Boundary::Platform)
                         .with_detail("missing the display scale target")
                 })?;
 

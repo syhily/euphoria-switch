@@ -3,7 +3,7 @@ pub use ymv_group::Ymv;
 
 use crate::code;
 use crate::container::{truncated, u32_at};
-use yu_log::{Boundary, Diag};
+use yu_diag::{Boundary, Diag};
 
 pub const MAGIC: [u8; 4] = *b"YSMV";
 

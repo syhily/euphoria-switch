@@ -559,7 +559,7 @@ impl Vm {
         }
     }
 
-    pub(crate) fn read_lvalue(&self, lval: &crate::expr::LValue) -> Result<Value, yu_log::Diag> {
+    pub(crate) fn read_lvalue(&self, lval: &crate::expr::LValue) -> Result<Value, yu_diag::Diag> {
         self.store.read(lval.var, &lval.indices)
     }
 

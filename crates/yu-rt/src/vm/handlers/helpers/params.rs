@@ -78,7 +78,7 @@ pub(crate) fn coerce_param(name: &str, v: Value) -> Value {
     }
 }
 
-pub fn compound(code: u8, cur: &Value, rhs: &Value) -> Result<Value, yu_log::Diag> {
+pub fn compound(code: u8, cur: &Value, rhs: &Value) -> Result<Value, yu_diag::Diag> {
     let converted;
     let rhs = match (cur, rhs) {
         (Value::Int(_), Value::Float(f)) => {
@@ -104,7 +104,7 @@ pub fn compound(code: u8, cur: &Value, rhs: &Value) -> Result<Value, yu_log::Dia
     })
 }
 
-pub(super) fn compound_div_rem(code: u8, cur: &Value, rhs: &Value) -> Result<Value, yu_log::Diag> {
+pub(super) fn compound_div_rem(code: u8, cur: &Value, rhs: &Value) -> Result<Value, yu_diag::Diag> {
     match (cur, rhs) {
         (Value::Int(c), Value::Int(r)) => {
             if *r == 0 {
@@ -145,7 +145,7 @@ pub(super) fn compound_div_rem(code: u8, cur: &Value, rhs: &Value) -> Result<Val
     }
 }
 
-pub(super) fn compound_bitwise(code: u8, cur: &Value, rhs: &Value) -> Result<Value, yu_log::Diag> {
+pub(super) fn compound_bitwise(code: u8, cur: &Value, rhs: &Value) -> Result<Value, yu_diag::Diag> {
     if let Value::Float(c) = cur {
         if let Some(r) = rhs.as_f64() {
             let (a, b) = (
@@ -167,7 +167,7 @@ pub(super) fn compound_bitwise(code: u8, cur: &Value, rhs: &Value) -> Result<Val
     }
 }
 
-pub(crate) fn target_var(w: &CmdWindow) -> Result<VarRef, yu_log::Diag> {
+pub(crate) fn target_var(w: &CmdWindow) -> Result<VarRef, yu_diag::Diag> {
     let decoded;
     let instrs: &[crate::expr::RawInstr] = match &w.instrs {
         Some(instrs) => instrs,

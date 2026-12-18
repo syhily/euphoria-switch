@@ -6,7 +6,7 @@ members = [
     "crates/yu-format",
     "crates/yu-gfx",
     "crates/yu-host-switch",
-    "crates/yu-log",
+    "crates/yu-diag",
     "crates/yu-platform",
     "crates/yu-render",
     "crates/yu-rt",

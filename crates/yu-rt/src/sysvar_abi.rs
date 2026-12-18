@@ -1,7 +1,7 @@
 mod decls;
 use decls::DECLS_0474;
 
-use yu_log::Boundary;
+use yu_diag::Boundary;
 
 use crate::tables::VarImage;
 use crate::{code, diag};
@@ -56,7 +56,7 @@ impl SysVarTable {
         self.decls.is_empty()
     }
 
-    pub fn verify_against_ysvr(&self, vars: &VarImage) -> Result<(), yu_log::Diag> {
+    pub fn verify_against_ysvr(&self, vars: &VarImage) -> Result<(), yu_diag::Diag> {
         let mut seen = vec![false; self.len()];
         for rec in vars.records.iter().filter(|r| r.kind == 1) {
             let id = rec.var_id as usize;
@@ -82,7 +82,7 @@ impl SysVarTable {
     }
 }
 
-fn mismatch(detail: String) -> yu_log::Diag {
+fn mismatch(detail: String) -> yu_diag::Diag {
     diag::fatal(
         code::table::VERSION,
         Boundary::Table,

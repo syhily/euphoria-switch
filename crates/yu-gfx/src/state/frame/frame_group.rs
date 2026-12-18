@@ -155,7 +155,7 @@ impl GfxState {
                 };
                 f.diagnostics.push(crate::error::FrameDiag::new(
                     error::code::COPY_SNAPSHOT_MISSING,
-                    yu_log::Severity::Verbose,
+                    yu_diag::Severity::Verbose,
                     "CGACT",
                     format!(
                         "skipped non-materializable copy #{}: `{}` ← `{}`; target keeps its pixels",
@@ -607,7 +607,7 @@ impl GfxState {
                 extra_diags = true;
                 f.diagnostics.push(crate::error::FrameDiag::new(
                     "gfx.text.image_draws",
-                    yu_log::Severity::Verbose,
+                    yu_diag::Severity::Verbose,
                     "CGACT",
                     format!(
                         "text layer {} carries {} image glyphs (of {} total)",

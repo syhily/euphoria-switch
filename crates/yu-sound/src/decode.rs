@@ -3,7 +3,7 @@ pub use decode_group::decode;
 
 use std::io::Cursor;
 
-use yu_log::Diag;
+use yu_diag::Diag;
 
 use crate::error::{self, code};
 

@@ -115,10 +115,10 @@ fn host_dialogs_json_has_stable_contract() {
     assert_eq!(yes_no.get("input").and_then(Value::as_bool), Some(false));
 }
 
-fn fatal_diag() -> yu_log::Diag {
-    yu_log::Diag::fatal("rt.expr.div_zero", yu_log::Boundary::Script)
+fn fatal_diag() -> yu_diag::Diag {
+    yu_diag::Diag::fatal("rt.expr.div_zero", yu_diag::Boundary::Script)
         .with_detail("integer division by 0")
-        .at(yu_log::Loc::script(
+        .at(yu_diag::Loc::script(
             "es_Scenario",
             Some("SHOW".to_string()),
             321,
@@ -129,20 +129,20 @@ fn fatal_diag() -> yu_log::Diag {
 #[test]
 fn alert_severity_maps_only_user_visible_diags() {
     assert_eq!(
-        AlertSeverity::from_diag(yu_log::Severity::Fatal),
+        AlertSeverity::from_diag(yu_diag::Severity::Fatal),
         Some(AlertSeverity::Fatal)
     );
     assert_eq!(
-        AlertSeverity::from_diag(yu_log::Severity::Recoverable),
+        AlertSeverity::from_diag(yu_diag::Severity::Recoverable),
         None,
         "warnings go to the log/diagnostic panel only, never to the user"
     );
     assert_eq!(
-        AlertSeverity::from_diag(yu_log::Severity::Unimplemented),
+        AlertSeverity::from_diag(yu_diag::Severity::Unimplemented),
         None,
         "not-implemented notices go to the diagnostic panel only"
     );
-    assert_eq!(AlertSeverity::from_diag(yu_log::Severity::Info), None);
+    assert_eq!(AlertSeverity::from_diag(yu_diag::Severity::Info), None);
     assert!(AlertSeverity::Fatal.is_modal());
     assert!(!AlertSeverity::Warning.is_modal());
 }
@@ -176,7 +176,7 @@ fn diag_alert_dedupes_and_dismiss_removes() {
 #[test]
 fn unimplemented_diag_stays_out_of_alert_queue() {
     let mut queue = HostAlertQueue::new();
-    let diag = yu_log::Diag::unimplemented("rt.cmd.unimplemented", yu_log::Boundary::Script)
+    let diag = yu_diag::Diag::unimplemented("rt.cmd.unimplemented", yu_diag::Boundary::Script)
         .with_detail("CMD 9999");
     assert_eq!(queue.ingest_diag(&diag), 0);
     assert!(queue.is_empty());
@@ -261,7 +261,7 @@ fn host_alerts_are_presented_as_dialogs() {
 fn recoverable_diags_stay_out_of_user_visible_alerts() {
     let mut queue = HostAlertQueue::new();
     for index in 0..(MAX_ALERTS + 4) {
-        let diag = yu_log::Diag::recoverable("gfx.texture.missing", yu_log::Boundary::Domain)
+        let diag = yu_diag::Diag::recoverable("gfx.texture.missing", yu_diag::Boundary::Domain)
             .with_detail(format!("layer {index}"));
         assert_eq!(
             queue.ingest_diag(&diag),

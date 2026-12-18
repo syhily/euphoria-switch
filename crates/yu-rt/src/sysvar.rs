@@ -1,10 +1,10 @@
-use yu_log::Boundary;
+use yu_diag::Boundary;
 
 use crate::value::{Value, VarRef};
 use crate::vm::{ExecState, HostLocalTime, Vm};
 use crate::{code, diag};
 
-pub fn read(vm: &Vm, st: &ExecState, var: VarRef, indices: &[i64]) -> Result<Value, yu_log::Diag> {
+pub fn read(vm: &Vm, st: &ExecState, var: VarRef, indices: &[i64]) -> Result<Value, yu_diag::Diag> {
     let Some(decl) = vm.sysvars().get(var.id) else {
         return Err(diag::fatal(
             code::rt::SYSVAR_UNIMPLEMENTED,
@@ -305,7 +305,7 @@ pub fn pad_code(rest: &str, indices: &[i64]) -> Option<i64> {
     }
 }
 
-fn read_button(vm: &Vm, name: &str, indices: &[i64], id: u16) -> Result<Value, yu_log::Diag> {
+fn read_button(vm: &Vm, name: &str, indices: &[i64], id: u16) -> Result<Value, yu_diag::Diag> {
     if indices.is_empty() {
         if let Some(code) = vm.binding().key_code_of_id(id) {
             return Ok(Value::Int(vm.input().counter_code(i64::from(code))));
@@ -356,7 +356,7 @@ fn read_button(vm: &Vm, name: &str, indices: &[i64], id: u16) -> Result<Value, y
     Ok(Value::Int(vm.input().counter(button)))
 }
 
-fn param_index(indices: &[i64]) -> Result<usize, yu_log::Diag> {
+fn param_index(indices: &[i64]) -> Result<usize, yu_diag::Diag> {
     let n = indices.first().copied().unwrap_or(1);
     if !(1..=16).contains(&n) {
         return Err(diag::fatal(
@@ -368,7 +368,7 @@ fn param_index(indices: &[i64]) -> Result<usize, yu_log::Diag> {
     Ok((n - 1) as usize)
 }
 
-pub fn time_field(ms: u32, col: i64) -> Result<Value, yu_log::Diag> {
+pub fn time_field(ms: u32, col: i64) -> Result<Value, yu_diag::Diag> {
     time_field_ms(i64::from(ms), col)
 }
 
@@ -376,14 +376,14 @@ pub fn time_field_local(
     base: HostLocalTime,
     elapsed_ms: i64,
     col: i64,
-) -> Result<Value, yu_log::Diag> {
+) -> Result<Value, yu_diag::Diag> {
     let days = days_from_civil(base.year, base.month, base.day);
     let base_ms = (days * 86_400 + base.hour * 3_600 + base.minute * 60 + base.second) * 1_000
         + base.millisecond;
     time_field_ms(base_ms + elapsed_ms, col)
 }
 
-fn time_field_ms(ms: i64, col: i64) -> Result<Value, yu_log::Diag> {
+fn time_field_ms(ms: i64, col: i64) -> Result<Value, yu_diag::Diag> {
     let secs = ms.div_euclid(1_000);
     let millis = ms.rem_euclid(1_000);
     let days = secs.div_euclid(86_400);
@@ -439,7 +439,7 @@ pub fn days_from_civil(y: i64, m: i64, d: i64) -> i64 {
     era * 146_097 + doe - 719_468
 }
 
-fn undoc(name: &str) -> yu_log::Diag {
+fn undoc(name: &str) -> yu_diag::Diag {
     diag::unimplemented(
         code::rt::SYSVAR_UNIMPLEMENTED,
         Boundary::Script,

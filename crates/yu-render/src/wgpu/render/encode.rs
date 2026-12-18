@@ -27,7 +27,7 @@ impl WgpuRenderer {
             for id in &pass.clear_targets {
                 let Some(view) = resolve_view(*id) else {
                     return Err(
-                        Diag::fatal(device::code::TARGET, yu_log::Boundary::Platform)
+                        Diag::fatal(device::code::TARGET, yu_diag::Boundary::Platform)
                             .with_detail(format!("clear target {id} missing")),
                     );
                 };
@@ -53,7 +53,7 @@ impl WgpuRenderer {
             for (id, color) in &pass.clear_colors {
                 let Some(view) = resolve_view(*id) else {
                     return Err(
-                        Diag::fatal(device::code::TARGET, yu_log::Boundary::Platform)
+                        Diag::fatal(device::code::TARGET, yu_diag::Boundary::Platform)
                             .with_detail(format!("solid clear target {id} missing")),
                     );
                 };
@@ -86,7 +86,7 @@ impl WgpuRenderer {
             if matches!(planned_target, PlannedTarget::Commands) {
                 for blit in &pass.blits {
                     let source = resolve_texture(blit.source_id).ok_or_else(|| {
-                        Diag::fatal(device::code::TARGET, yu_log::Boundary::Platform).with_detail(
+                        Diag::fatal(device::code::TARGET, yu_diag::Boundary::Platform).with_detail(
                             format!(
                                 "blit({}) source texture {} missing",
                                 blit.label, blit.source_id
@@ -94,7 +94,7 @@ impl WgpuRenderer {
                         )
                     })?;
                     let dest = resolve_texture(blit.dest_id).ok_or_else(|| {
-                        Diag::fatal(device::code::TARGET, yu_log::Boundary::Platform).with_detail(
+                        Diag::fatal(device::code::TARGET, yu_diag::Boundary::Platform).with_detail(
                             format!(
                                 "blit({}) target texture {} missing",
                                 blit.label, blit.dest_id
@@ -139,18 +139,18 @@ impl WgpuRenderer {
                 for paint in &pass.paints {
                     let Some(view) = resolve_view(paint.target_id) else {
                         return Err(
-                            Diag::fatal(device::code::TARGET, yu_log::Boundary::Platform)
+                            Diag::fatal(device::code::TARGET, yu_diag::Boundary::Platform)
                                 .with_detail(format!("fill target {} missing", paint.target_id)),
                         );
                     };
                     let pipeline = pipelines.paint_pipeline(paint.alpha_only).ok_or_else(|| {
-                        Diag::fatal(device::code::TARGET, yu_log::Boundary::Platform)
+                        Diag::fatal(device::code::TARGET, yu_diag::Boundary::Platform)
                             .with_detail("fill pipeline missing")
                     })?;
                     let bind = pipelines
                         .paint_bind_group(paint.alpha_only, paint.color)
                         .ok_or_else(|| {
-                            Diag::fatal(device::code::TARGET, yu_log::Boundary::Platform)
+                            Diag::fatal(device::code::TARGET, yu_diag::Boundary::Platform)
                                 .with_detail("fill bind group missing")
                         })?;
                     let attachments = [Some(wgpu::RenderPassColorAttachment {
@@ -182,7 +182,7 @@ impl WgpuRenderer {
             let target_view: &wgpu::TextureView = match planned_target {
                 PlannedTarget::Screen => {
                     targets.screen().map(|target| &target.view).ok_or_else(|| {
-                        Diag::fatal(device::code::TARGET, yu_log::Boundary::Platform)
+                        Diag::fatal(device::code::TARGET, yu_diag::Boundary::Platform)
                             .with_detail("missing the screen target")
                     })?
                 }
@@ -190,11 +190,11 @@ impl WgpuRenderer {
                     .offscreen(id)
                     .map(|target| &target.view)
                     .ok_or_else(|| {
-                        Diag::fatal(device::code::TARGET, yu_log::Boundary::Platform)
+                        Diag::fatal(device::code::TARGET, yu_diag::Boundary::Platform)
                             .with_detail(format!("missing offscreen target {}", id.display()))
                     })?,
                 PlannedTarget::Surface(id) => resolve_view(*id).ok_or_else(|| {
-                    Diag::fatal(device::code::TARGET, yu_log::Boundary::Platform)
+                    Diag::fatal(device::code::TARGET, yu_diag::Boundary::Platform)
                         .with_detail(format!("missing layer surface {id}"))
                 })?,
                 PlannedTarget::Commands => unreachable!("handled above"),
@@ -257,7 +257,7 @@ impl WgpuRenderer {
                     },
                 };
                 let pipeline = pipeline.ok_or_else(|| {
-                    Diag::fatal(device::code::TARGET, yu_log::Boundary::Platform).with_detail(
+                    Diag::fatal(device::code::TARGET, yu_diag::Boundary::Platform).with_detail(
                         format!(
                             "missing the {} pipeline for blend {}",
                             draw.blend.name(),
@@ -284,7 +284,7 @@ impl WgpuRenderer {
                     | passes::DrawKind::GroupQuad => pipelines
                         .bind_group(draw.texture_id, draw.filter)
                         .ok_or_else(|| {
-                            Diag::fatal(device::code::TARGET, yu_log::Boundary::Platform)
+                            Diag::fatal(device::code::TARGET, yu_diag::Boundary::Platform)
                                 .with_detail(format!(
                                     "missing the bind group for texture {} / {:?}",
                                     draw.texture_id, draw.filter
@@ -358,7 +358,7 @@ impl WgpuRenderer {
         encoder: &mut wgpu::CommandEncoder,
     ) -> Result<(), Diag> {
         let screen = self.targets.screen().ok_or_else(|| {
-            Diag::fatal(device::code::TARGET, yu_log::Boundary::Platform)
+            Diag::fatal(device::code::TARGET, yu_diag::Boundary::Platform)
                 .with_detail("display scale missing the screen source texture")
         })?;
         let source_id = screen.id;
@@ -384,7 +384,7 @@ impl WgpuRenderer {
             .ensure_scale(&self.ctx, output.width, output.height, &mut self.pipelines)?;
 
         let pipeline = self.pipelines.scale_pipeline(filter).ok_or_else(|| {
-            Diag::fatal(device::code::TARGET, yu_log::Boundary::Platform)
+            Diag::fatal(device::code::TARGET, yu_diag::Boundary::Platform)
                 .with_detail("missing the display scale pipeline")
         })?;
         let bind = self
@@ -396,11 +396,11 @@ impl WgpuRenderer {
                 param,
             )
             .ok_or_else(|| {
-                Diag::fatal(device::code::TARGET, yu_log::Boundary::Platform)
+                Diag::fatal(device::code::TARGET, yu_diag::Boundary::Platform)
                     .with_detail("missing the display scale bind group")
             })?;
         let target = self.targets.scale().ok_or_else(|| {
-            Diag::fatal(device::code::TARGET, yu_log::Boundary::Platform)
+            Diag::fatal(device::code::TARGET, yu_diag::Boundary::Platform)
                 .with_detail("missing the display scale target")
         })?;
 

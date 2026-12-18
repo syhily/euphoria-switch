@@ -7,7 +7,7 @@ struct Fixed {
 }
 
 impl VarAccess for Fixed {
-    fn read(&mut self, var: VarRef, idx: &[i64]) -> Result<Value, yu_log::Diag> {
+    fn read(&mut self, var: VarRef, idx: &[i64]) -> Result<Value, yu_diag::Diag> {
         if idx.is_empty() {
             let _ = var;
             Ok(self.scalar.clone())
@@ -21,7 +21,7 @@ impl VarAccess for Fixed {
     }
 }
 
-fn ev(window: &[u8]) -> Result<Value, yu_log::Diag> {
+fn ev(window: &[u8]) -> Result<Value, yu_diag::Diag> {
     let mut acc = Fixed {
         scalar: Value::Int(5),
         array: vec![Value::Int(10), Value::Int(20)],

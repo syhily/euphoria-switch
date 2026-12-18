@@ -31,7 +31,7 @@ impl Value {
         }
     }
 
-    pub fn to_int_param(&self) -> Result<i64, yu_log::Diag> {
+    pub fn to_int_param(&self) -> Result<i64, yu_diag::Diag> {
         match self {
             Value::Int(v) => Ok(*v),
             Value::Float(v) => Ok(trunc_f64_to_i64(*v)),
@@ -51,7 +51,7 @@ impl Value {
         }
     }
 
-    pub fn truthy(&self) -> Result<bool, yu_log::Diag> {
+    pub fn truthy(&self) -> Result<bool, yu_diag::Diag> {
         match self {
             Value::Int(v) => Ok(*v != 0),
             Value::Float(v) => Ok(*v != 0.0),
@@ -71,7 +71,7 @@ impl Value {
         }
     }
 
-    pub fn add(&self, rhs: &Value) -> Result<Value, yu_log::Diag> {
+    pub fn add(&self, rhs: &Value) -> Result<Value, yu_diag::Diag> {
         match (self, rhs) {
             (Value::Str(a), Value::Str(b)) => {
                 let mut v = Vec::with_capacity(a.len() + b.len());
@@ -87,7 +87,7 @@ impl Value {
         }
     }
 
-    pub fn sub(&self, rhs: &Value) -> Result<Value, yu_log::Diag> {
+    pub fn sub(&self, rhs: &Value) -> Result<Value, yu_diag::Diag> {
         match (self, rhs) {
             (Value::Int(a), Value::Int(b)) => Ok(Value::Int(a.wrapping_sub(*b))),
             _ => match (self.as_f64(), rhs.as_f64()) {
@@ -97,7 +97,7 @@ impl Value {
         }
     }
 
-    pub fn mul(&self, rhs: &Value) -> Result<Value, yu_log::Diag> {
+    pub fn mul(&self, rhs: &Value) -> Result<Value, yu_diag::Diag> {
         match (self, rhs) {
             (Value::Int(a), Value::Int(b)) => Ok(Value::Int(a.wrapping_mul(*b))),
             _ => match (self.as_f64(), rhs.as_f64()) {
@@ -107,7 +107,7 @@ impl Value {
         }
     }
 
-    pub fn div(&self, rhs: &Value) -> Result<Value, yu_log::Diag> {
+    pub fn div(&self, rhs: &Value) -> Result<Value, yu_diag::Diag> {
         match (self, rhs) {
             (Value::Int(_), Value::Int(0)) => Ok(Value::Int(0)),
             (Value::Int(a), Value::Int(b)) => Ok(Value::Int(a.wrapping_div(*b))),
@@ -119,7 +119,7 @@ impl Value {
         }
     }
 
-    pub fn rem(&self, rhs: &Value) -> Result<Value, yu_log::Diag> {
+    pub fn rem(&self, rhs: &Value) -> Result<Value, yu_diag::Diag> {
         match (self, rhs) {
             (Value::Int(_), Value::Int(0)) => Ok(Value::Int(0)),
             (Value::Int(a), Value::Int(b)) => Ok(Value::Int(a.wrapping_rem(*b))),
@@ -131,7 +131,7 @@ impl Value {
         }
     }
 
-    pub fn eq(&self, rhs: &Value) -> Result<bool, yu_log::Diag> {
+    pub fn eq(&self, rhs: &Value) -> Result<bool, yu_diag::Diag> {
         match (self, rhs) {
             (Value::Str(a), Value::Str(b)) => Ok(a == b),
             (Value::Int(a), Value::Int(b)) => Ok(a == b),
@@ -143,7 +143,7 @@ impl Value {
         }
     }
 
-    pub fn ne(&self, rhs: &Value) -> Result<bool, yu_log::Diag> {
+    pub fn ne(&self, rhs: &Value) -> Result<bool, yu_diag::Diag> {
         Ok(!self.eq(rhs)?)
     }
 
@@ -155,7 +155,7 @@ impl Value {
         }
     }
 
-    pub(super) fn cmp(&self, rhs: &Value) -> Result<std::cmp::Ordering, yu_log::Diag> {
+    pub(super) fn cmp(&self, rhs: &Value) -> Result<std::cmp::Ordering, yu_diag::Diag> {
         let (a, b) = (self.ordering_number(), rhs.ordering_number());
         Ok(match a.partial_cmp(&b) {
             Some(o) => o,
@@ -163,46 +163,46 @@ impl Value {
         })
     }
 
-    pub fn lt(&self, rhs: &Value) -> Result<bool, yu_log::Diag> {
+    pub fn lt(&self, rhs: &Value) -> Result<bool, yu_diag::Diag> {
         Ok(self.cmp(rhs)? == std::cmp::Ordering::Less)
     }
-    pub fn le(&self, rhs: &Value) -> Result<bool, yu_log::Diag> {
+    pub fn le(&self, rhs: &Value) -> Result<bool, yu_diag::Diag> {
         Ok(self.cmp(rhs)? != std::cmp::Ordering::Greater)
     }
-    pub fn gt(&self, rhs: &Value) -> Result<bool, yu_log::Diag> {
+    pub fn gt(&self, rhs: &Value) -> Result<bool, yu_diag::Diag> {
         Ok(self.cmp(rhs)? == std::cmp::Ordering::Greater)
     }
-    pub fn ge(&self, rhs: &Value) -> Result<bool, yu_log::Diag> {
+    pub fn ge(&self, rhs: &Value) -> Result<bool, yu_diag::Diag> {
         Ok(self.cmp(rhs)? != std::cmp::Ordering::Less)
     }
 
-    pub fn bitand(&self, rhs: &Value) -> Result<Value, yu_log::Diag> {
+    pub fn bitand(&self, rhs: &Value) -> Result<Value, yu_diag::Diag> {
         match (self, rhs) {
             (Value::Int(a), Value::Int(b)) => Ok(Value::Int(a & b)),
             _ => Err(type_mix("&", self, rhs)),
         }
     }
-    pub fn bitor(&self, rhs: &Value) -> Result<Value, yu_log::Diag> {
+    pub fn bitor(&self, rhs: &Value) -> Result<Value, yu_diag::Diag> {
         match (self, rhs) {
             (Value::Int(a), Value::Int(b)) => Ok(Value::Int(a | b)),
             _ => Err(type_mix("|", self, rhs)),
         }
     }
-    pub fn bitxor(&self, rhs: &Value) -> Result<Value, yu_log::Diag> {
+    pub fn bitxor(&self, rhs: &Value) -> Result<Value, yu_diag::Diag> {
         match (self, rhs) {
             (Value::Int(a), Value::Int(b)) => Ok(Value::Int(a ^ b)),
             _ => Err(type_mix("^", self, rhs)),
         }
     }
 
-    pub fn logand(&self, rhs: &Value) -> Result<Value, yu_log::Diag> {
+    pub fn logand(&self, rhs: &Value) -> Result<Value, yu_diag::Diag> {
         Ok(Value::Int((self.truthy()? && rhs.truthy()?) as i64))
     }
-    pub fn logor(&self, rhs: &Value) -> Result<Value, yu_log::Diag> {
+    pub fn logor(&self, rhs: &Value) -> Result<Value, yu_diag::Diag> {
         Ok(Value::Int((self.truthy()? || rhs.truthy()?) as i64))
     }
 
-    pub fn neg(&self) -> Result<Value, yu_log::Diag> {
+    pub fn neg(&self) -> Result<Value, yu_diag::Diag> {
         match self {
             Value::Int(v) => Ok(Value::Int(v.wrapping_neg())),
             Value::Float(v) => Ok(Value::Float(-v)),
@@ -210,7 +210,7 @@ impl Value {
         }
     }
 
-    pub fn cast_to_str(&self) -> Result<Value, yu_log::Diag> {
+    pub fn cast_to_str(&self) -> Result<Value, yu_diag::Diag> {
         Ok(match self {
             Value::Str(_) => self.clone(),
             Value::Int(v) => Value::Str(v.to_string().into_bytes()),
@@ -218,7 +218,7 @@ impl Value {
         })
     }
 
-    pub fn cast_to_int(&self) -> Result<Value, yu_log::Diag> {
+    pub fn cast_to_int(&self) -> Result<Value, yu_diag::Diag> {
         match self {
             Value::Int(_) => Ok(self.clone()),
             Value::Float(v) => Ok(Value::Int(trunc_f64_to_i64(*v))),

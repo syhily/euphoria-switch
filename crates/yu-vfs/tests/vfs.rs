@@ -1,6 +1,6 @@
 use codec::Codec;
 use key::LookupKey;
-use yu_log::code;
+use yu_diag::code;
 use yu_vfs::*;
 
 #[test]

@@ -3,15 +3,7 @@ mod diag;
 pub use diag::Diag;
 
 pub mod code;
-pub mod console;
-pub mod facade;
 pub mod json;
-pub mod level;
-pub mod sink;
-
-pub use level::LogLevel;
-
-pub use sink::{JsonlSink, LogSink, MemorySink, NullSink};
 
 use std::borrow::Cow;
 use std::fmt;

@@ -5,14 +5,14 @@ pub use table_set::TableSet;
 
 use std::collections::BTreeMap;
 
-use yu_log::Boundary;
+use yu_diag::Boundary;
 
 use crate::value::ElemType;
 use crate::{code, diag};
 
 pub const DEFAULT_SCRIPT_KEY: [u8; 4] = yu_format::key::DEFAULT_KEY_BYTES;
 
-fn wrap_table(what: &str, cause: yu_log::Diag) -> yu_log::Diag {
+fn wrap_table(what: &str, cause: yu_diag::Diag) -> yu_diag::Diag {
     let code = if cause.code == yu_format::code::MAGIC {
         code::table::BAD_MAGIC
     } else {
@@ -81,7 +81,7 @@ pub struct YscmTable {
 }
 
 impl YscmTable {
-    pub fn from_format(fmt: yu_format::yscm::CommandTable) -> Result<Self, yu_log::Diag> {
+    pub fn from_format(fmt: yu_format::yscm::CommandTable) -> Result<Self, yu_diag::Diag> {
         let mut by_name = BTreeMap::new();
         let mut commands = Vec::with_capacity(fmt.commands.len());
         for (i, c) in fmt.commands.iter().enumerate() {
@@ -160,7 +160,7 @@ pub struct LabelTable {
 }
 
 impl LabelTable {
-    pub fn from_format(fmt: yu_format::yslb::YslLabels) -> Result<Self, yu_log::Diag> {
+    pub fn from_format(fmt: yu_format::yslb::YslLabels) -> Result<Self, yu_diag::Diag> {
         let mut by_name = BTreeMap::new();
         let mut labels = Vec::with_capacity(fmt.entries.len());
         for (i, e) in fmt.entries.iter().enumerate() {
@@ -244,7 +244,7 @@ pub struct VarImage {
 }
 
 impl VarImage {
-    pub fn from_format(fmt: yu_format::ysvr::VarDecls) -> Result<Self, yu_log::Diag> {
+    pub fn from_format(fmt: yu_format::ysvr::VarDecls) -> Result<Self, yu_diag::Diag> {
         use yu_format::Init;
         let records = fmt
             .decls
@@ -351,7 +351,7 @@ pub struct ScriptList {
 }
 
 impl ScriptList {
-    pub fn from_format(fmt: yu_format::ystl::ScriptList) -> Result<Self, yu_log::Diag> {
+    pub fn from_format(fmt: yu_format::ystl::ScriptList) -> Result<Self, yu_diag::Diag> {
         let entries = fmt
             .entries
             .iter()
@@ -434,7 +434,7 @@ fn convert_v2_labels(
     labels: &mut LabelTable,
     table: &yu_format::yscm::CommandTable,
     key: [u8; 4],
-) -> Result<(), yu_log::Diag> {
+) -> Result<(), yu_diag::Diag> {
     use std::collections::BTreeMap;
     let mut offsets_by_script: BTreeMap<u16, Vec<u32>> = BTreeMap::new();
     for label in &mut labels.labels {
@@ -463,7 +463,7 @@ fn convert_v2_labels(
     Ok(())
 }
 
-fn read(src: &dyn yu_vfs::DataSource, path: &[u8], what: &str) -> Result<Vec<u8>, yu_log::Diag> {
+fn read(src: &dyn yu_vfs::DataSource, path: &[u8], what: &str) -> Result<Vec<u8>, yu_diag::Diag> {
     let key = yu_vfs::LookupKey::new(path, yu_vfs::Codec::Cp932).map_err(|d| {
         diag::fatal(
             code::table::MISSING,

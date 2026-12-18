@@ -1,6 +1,6 @@
 use crate::code;
 use crate::container::{read_header, truncated};
-use yu_log::{Boundary, Diag};
+use yu_diag::{Boundary, Diag};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum YstlLayout {

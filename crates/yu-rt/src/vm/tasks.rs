@@ -38,7 +38,7 @@ impl Vm {
         id: u64,
         button: u8,
         text: Option<&[u8]>,
-    ) -> Result<(), yu_log::Diag> {
+    ) -> Result<(), yu_diag::Diag> {
         let Some(pos) = self.dialogs.iter().position(|d| d.id == id) else {
             return Err(diag::recoverable(
                 code::rt::CMD_SLOT,

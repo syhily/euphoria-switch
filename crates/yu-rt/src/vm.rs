@@ -28,8 +28,8 @@ use rustc_hash::FxHashMap;
 use std::rc::Rc;
 use std::time::Instant;
 
+use yu_diag::{Boundary, Diag};
 use yu_format::text::{CodecConfig, DisplayConfig};
-use yu_log::{Boundary, Diag, LogSink, MemorySink};
 
 use crate::event::VmEvent;
 use crate::expr::{Evaluator, LValue, VarAccess};
@@ -56,7 +56,7 @@ const DECODE_CACHE_CAP: usize = 200_000;
 
 impl From<Diag> for VmError {
     fn from(d: Diag) -> Self {
-        if matches!(d.severity, yu_log::Severity::Fatal) {
+        if matches!(d.severity, yu_diag::Severity::Fatal) {
             VmError::Fatal(d)
         } else {
             VmError::Diag(d)

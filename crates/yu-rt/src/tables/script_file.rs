@@ -19,7 +19,7 @@ pub struct ScriptFile {
 }
 
 impl ScriptFile {
-    pub fn parse(script_id: u32, data: &[u8], key: [u8; 4]) -> Result<Self, yu_log::Diag> {
+    pub fn parse(script_id: u32, data: &[u8], key: [u8; 4]) -> Result<Self, yu_diag::Diag> {
         let origin = format!("ysbin/yst{script_id:05}.ybn");
         let segs = yu_format::ystb::Segments::decrypt(data, &key, origin.as_bytes())
             .map_err(|d| wrap_table(&origin, d))?;
@@ -31,7 +31,7 @@ impl ScriptFile {
         data: &[u8],
         key: [u8; 4],
         table: &yu_format::yscm::CommandTable,
-    ) -> Result<Self, yu_log::Diag> {
+    ) -> Result<Self, yu_diag::Diag> {
         let origin = format!("ysbin/yst{script_id:05}.ybn");
         let segs =
             yu_format::ystb::Segments::decrypt_with_table(data, &key, table, origin.as_bytes())
@@ -42,7 +42,7 @@ impl ScriptFile {
     pub(super) fn from_segments(
         script_id: u32,
         segs: yu_format::ystb::Segments,
-    ) -> Result<Self, yu_log::Diag> {
+    ) -> Result<Self, yu_diag::Diag> {
         let count = segs.count as usize;
         let mut groups = Vec::with_capacity(count);
         let mut first_window = Vec::with_capacity(count);

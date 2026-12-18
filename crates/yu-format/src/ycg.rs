@@ -1,6 +1,6 @@
 use flate2::read::ZlibDecoder;
 use std::io::Read as _;
-use yu_log::{Boundary, Diag};
+use yu_diag::{Boundary, Diag};
 
 use crate::code;
 use crate::container::{truncated, u32_at};

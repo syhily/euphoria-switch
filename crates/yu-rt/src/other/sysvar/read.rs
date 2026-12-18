@@ -5,7 +5,7 @@ pub(crate) fn read(
     st: &ExecState,
     var: VarRef,
     indices: &[i64],
-) -> Option<Result<Value, yu_log::Diag>> {
+) -> Option<Result<Value, yu_diag::Diag>> {
     let name = vm.sysvars().get(var.id)?.name.as_str();
     let frames = state
         .gosub_frames
@@ -48,7 +48,7 @@ pub(crate) fn read_pint(
     _st: &ExecState,
     name: &str,
     indices: &[i64],
-) -> Result<Value, yu_log::Diag> {
+) -> Result<Value, yu_diag::Diag> {
     let n = param_index(indices)?;
     let frame = frames.last();
     let out = match name {
@@ -73,7 +73,7 @@ pub(crate) fn read_rint(
     _st: &ExecState,
     name: &str,
     indices: &[i64],
-) -> Result<Value, yu_log::Diag> {
+) -> Result<Value, yu_diag::Diag> {
     let n = param_index(indices)?;
 
     let frame = frames.last();
@@ -94,8 +94,8 @@ pub(crate) fn read_rint(
     out
 }
 
-pub(crate) fn note_read(state: &State, d: yu_log::Diag) {
-    let d = if matches!(d.severity, yu_log::Severity::Fatal) {
+pub(crate) fn note_read(state: &State, d: yu_diag::Diag) {
+    let d = if matches!(d.severity, yu_diag::Severity::Fatal) {
         diag::recoverable(
             code::rt::SYSVAR_UNIMPLEMENTED,
             Boundary::Script,
@@ -115,7 +115,7 @@ pub(crate) fn read_str(
     state: &State,
     st: &ExecState,
     indices: &[i64],
-) -> Result<Value, yu_log::Diag> {
+) -> Result<Value, yu_diag::Diag> {
     let Some((slot, index)) = dynamic_slot_index(indices)? else {
         note_read(
             state,
@@ -243,7 +243,7 @@ pub(crate) fn read_str(
     }
 }
 
-pub(crate) fn read_int(vm: &Vm, state: &State, indices: &[i64]) -> Result<Value, yu_log::Diag> {
+pub(crate) fn read_int(vm: &Vm, state: &State, indices: &[i64]) -> Result<Value, yu_diag::Diag> {
     let Some((slot, index)) = dynamic_slot_index(indices)? else {
         note_read(
             state,

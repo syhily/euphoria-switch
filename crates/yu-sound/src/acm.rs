@@ -1,6 +1,6 @@
 #![allow(unsafe_code)]
 
-use yu_log::Diag;
+use yu_diag::Diag;
 
 #[cfg(windows)]
 use crate::decode::Codec;
@@ -145,7 +145,7 @@ mod imp {
 
     use std::os::raw::c_void;
 
-    use yu_log::Diag;
+    use yu_diag::Diag;
 
     use super::{attach, build_pcm, display, Pcm, WinFormat};
     use crate::error::{self, code};

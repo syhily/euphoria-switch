@@ -1,4 +1,4 @@
-use yu_log::Diag;
+use yu_diag::Diag;
 use yu_vfs::codec::Codec;
 use yu_vfs::key::LookupKey;
 use yu_vfs::mem::MemSource;
@@ -72,7 +72,7 @@ fn missing_uses_recoverable_code() {
     let mut mount = Mount::new(Codec::Cp932);
     mount.push(mem(&[(b"a.txt", b"a")]));
     let diag = mount.open_path(b"nope.txt").unwrap_err();
-    assert_eq!(diag.code, yu_log::code::vfs::MISSING);
+    assert_eq!(diag.code, yu_diag::code::vfs::MISSING);
     assert!(!mount.exists_path(b"nope.txt"));
 }
 
@@ -83,7 +83,7 @@ fn upper_file_shadows_lower_directory() {
     mount.push(mem(&[(b"a", b"file")]));
     let a = LookupKey::new(b"a", Codec::Cp932).unwrap();
     let diag = mount.list(&a).unwrap_err();
-    assert_eq!(diag.code, yu_log::code::vfs::NOT_DIR);
+    assert_eq!(diag.code, yu_diag::code::vfs::NOT_DIR);
     assert_eq!(mount.open_path(b"a").unwrap(), b"file");
 }
 

@@ -7,7 +7,7 @@ description = "YU-RIS save/file domain host: SAVE / LOAD / SAVEEND / FILEACT fac
 
 [dependencies]
 yu-format = { path = "../yu-format" }
-yu-log = { path = "../yu-log" }
+yu-diag = { path = "../yu-diag" }
 yu-rt = { path = "../yu-rt" }
 
 [target.'cfg(target_os = "horizon")'.dependencies]

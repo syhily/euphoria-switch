@@ -1,11 +1,8 @@
 [package]
-name = "yu-log"
+name = "yu-diag"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-
-[dependencies]
-log = { version = "0.4", features = ["std"] }
 
 [dev-dependencies]
 yu-test-support = { path = "../yu-test-support" }

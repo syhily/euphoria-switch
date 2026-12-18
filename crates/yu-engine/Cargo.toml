@@ -19,7 +19,7 @@ yu-font = { path = "../yu-font" }
 yu-format = { path = "../yu-format" }
 yu-gfx = { path = "../yu-gfx" }
 yu-platform = { path = "../yu-platform" }
-yu-log = { path = "../yu-log" }
+yu-diag = { path = "../yu-diag" }
 yu-rt = { path = "../yu-rt" }
 yu-save = { path = "../yu-save" }
 yu-sound = { path = "../yu-sound" }

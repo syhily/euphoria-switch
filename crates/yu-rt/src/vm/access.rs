@@ -86,7 +86,7 @@ impl Vm {
         self.start_ms
     }
 
-    pub fn debug_sysvar(&self, id: u16, indices: &[i64]) -> Result<Value, yu_log::Diag> {
+    pub fn debug_sysvar(&self, id: u16, indices: &[i64]) -> Result<Value, yu_diag::Diag> {
         let st = ExecState::new(0, 0);
         let result = crate::sysvar::read(
             self,

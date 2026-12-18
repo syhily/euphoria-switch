@@ -1,5 +1,5 @@
 use crate::{missing, not_dir, Codec, DataSource, Entry, LookupKey};
-use yu_log::Diag;
+use yu_diag::Diag;
 
 pub struct Mount {
     codec: Codec,
@@ -105,7 +105,7 @@ impl DataSource for Mount {
                     saw_dir = true;
                     dir_sources.push(entries);
                 }
-                Err(diag) if diag.code == yu_log::code::vfs::NOT_DIR => {
+                Err(diag) if diag.code == yu_diag::code::vfs::NOT_DIR => {
                     if !saw_dir {
                         return Err(not_dir(path, self.source_name()));
                     }

@@ -14,7 +14,7 @@ impl Engine {
         &self,
         var: yu_rt::value::VarRef,
         indices: &[i64],
-    ) -> Option<Result<yu_rt::value::Value, yu_log::Diag>> {
+    ) -> Option<Result<yu_rt::value::Value, yu_diag::Diag>> {
         self.vm.as_ref().map(|vm| vm.store().read(var, indices))
     }
 
@@ -23,7 +23,7 @@ impl Engine {
         var: yu_rt::value::VarRef,
         indices: &[i64],
         value: &yu_rt::value::Value,
-    ) -> Option<Result<(), yu_log::Diag>> {
+    ) -> Option<Result<(), yu_diag::Diag>> {
         self.vm
             .as_mut()
             .map(|vm| vm.store_mut().write(var, indices, value))
@@ -37,7 +37,7 @@ impl Engine {
         &self,
         id: u16,
         indices: &[i64],
-    ) -> Option<Result<yu_rt::value::Value, yu_log::Diag>> {
+    ) -> Option<Result<yu_rt::value::Value, yu_diag::Diag>> {
         self.vm.as_ref().map(|vm| vm.debug_sysvar(id, indices))
     }
 
@@ -90,7 +90,7 @@ impl Engine {
             .unwrap_or_default()
     }
 
-    pub fn take_diags(&mut self) -> Vec<yu_log::Diag> {
+    pub fn take_diags(&mut self) -> Vec<yu_diag::Diag> {
         self.vm
             .as_mut()
             .map(|vm| vm.take_diags())
@@ -127,12 +127,12 @@ impl Engine {
         id: u64,
         button: u8,
         text: Option<&[u8]>,
-    ) -> Result<(), yu_log::Diag> {
+    ) -> Result<(), yu_diag::Diag> {
         match self.vm.as_mut() {
             Some(vm) => vm.answer_dialog(id, button, text),
             None => Err(yu_rt::diag::recoverable(
                 yu_rt::code::rt::CMD_SLOT,
-                yu_log::Boundary::Script,
+                yu_diag::Boundary::Script,
                 format!("DIALOG#{id} cannot be answered: engine not started (no VM)"),
             )),
         }

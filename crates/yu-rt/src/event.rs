@@ -7,7 +7,7 @@ use std::fmt;
 use std::sync::Arc;
 
 use crate::value::{ElemType, Value, VarRef};
-use yu_log::Diag;
+use yu_diag::Diag;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct ArgValue {

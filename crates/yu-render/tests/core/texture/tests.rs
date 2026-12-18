@@ -1,8 +1,8 @@
 use image::{Rgba, RgbaImage};
 use rustc_hash::FxHashSet;
+use yu_diag::Diag;
 use yu_gfx::surface::Texture;
 use yu_gfx::{ImageFormat, TextureRef};
-use yu_log::Diag;
 use yu_render::core::texture::*;
 use yu_test_support::evidence::{get, ints, rows};
 use yu_test_support::repo_str;

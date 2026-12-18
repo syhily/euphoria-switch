@@ -6,7 +6,7 @@ use pump::pump_node;
 use std::collections::BTreeMap;
 use std::time::{Duration, Instant};
 
-use yu_log::Boundary;
+use yu_diag::Boundary;
 
 use crate::{code, diag};
 
@@ -289,7 +289,7 @@ pub fn task_ids(nodes: &[TaskNode]) -> BTreeMap<&str, (u32, u32)> {
         .collect()
 }
 
-pub fn nesting_error(what: &str, depth: usize, limit: usize) -> yu_log::Diag {
+pub fn nesting_error(what: &str, depth: usize, limit: usize) -> yu_diag::Diag {
     diag::fatal(
         code::rt::NESTING,
         Boundary::Script,

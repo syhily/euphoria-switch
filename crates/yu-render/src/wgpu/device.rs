@@ -1,7 +1,7 @@
 mod gpu_context;
 pub use gpu_context::GpuContext;
 
-use yu_log::{Boundary, Diag};
+use yu_diag::{Boundary, Diag};
 
 pub mod code {
 

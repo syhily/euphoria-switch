@@ -108,7 +108,7 @@ impl yu_rt::event::GraphicsHost for TraceHost {
         &mut self,
         command: &str,
         args: &[yu_rt::event::ArgValue],
-    ) -> Result<yu_rt::value::Value, yu_log::Diag> {
+    ) -> Result<yu_rt::value::Value, yu_diag::Diag> {
         let pointer = self.inner.pointer();
         let result = self.inner.query(command, args);
         if self.sink.open() {
@@ -144,7 +144,7 @@ impl yu_rt::event::GraphicsHost for TraceHost {
     fn capture_layer(
         &mut self,
         id: &[u8],
-    ) -> Result<Option<yu_rt::event::CapturedImage>, yu_log::Diag> {
+    ) -> Result<Option<yu_rt::event::CapturedImage>, yu_diag::Diag> {
         self.inner.capture_layer(id)
     }
 
@@ -152,7 +152,7 @@ impl yu_rt::event::GraphicsHost for TraceHost {
         &mut self,
         id: &[u8],
         image: &yu_rt::event::CapturedImage,
-    ) -> Result<bool, yu_log::Diag> {
+    ) -> Result<bool, yu_diag::Diag> {
         self.inner.restore_layer(id, image)
     }
 }

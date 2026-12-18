@@ -102,7 +102,7 @@ impl Vm {
             Err(d) => {
                 let recoverable = matches!(
                     d.severity,
-                    yu_log::Severity::Unimplemented | yu_log::Severity::Recoverable
+                    yu_diag::Severity::Unimplemented | yu_diag::Severity::Recoverable
                 );
                 if !recoverable {
                     return Err(d.into());

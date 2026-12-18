@@ -1,7 +1,7 @@
 use crate::value::ElemType;
 use crate::vm::{CmdWindow, ExecState, Vm};
 use crate::{code, diag};
-use yu_log::{Boundary, Diag, Severity};
+use yu_diag::{Boundary, Diag, Severity};
 
 pub(crate) fn apply_script_statics(vm: &mut Vm, script_id: u32) -> Result<(), Diag> {
     if vm.semantics().script_decls != crate::semantics::ScriptDeclMode::LoadTime {

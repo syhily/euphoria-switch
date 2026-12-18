@@ -219,7 +219,7 @@ impl InputState {
         self.counters.get(&0).map(|c| c.value).unwrap_or(0)
     }
 
-    pub fn inp(&self, index: i64) -> Result<i64, yu_log::Diag> {
+    pub fn inp(&self, index: i64) -> Result<i64, yu_diag::Diag> {
         if index <= 0 {
             return Ok(0);
         }

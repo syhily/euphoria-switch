@@ -362,12 +362,12 @@ impl TextureCache {
             .checked_mul(height as usize)
             .and_then(|pixels| pixels.checked_mul(4))
             .ok_or_else(|| {
-                Diag::fatal(code::LIMIT, yu_log::Boundary::Platform)
+                Diag::fatal(code::LIMIT, yu_diag::Boundary::Platform)
                     .with_detail(format!("{label} size {width}x{height} overflows usize"))
             })?;
         if rgba.len() != expected {
             return Err(
-                Diag::fatal(code::TARGET, yu_log::Boundary::Platform).with_detail(format!(
+                Diag::fatal(code::TARGET, yu_diag::Boundary::Platform).with_detail(format!(
                     "{label} byte count {} disagrees with {width}x{height}x4={expected}",
                     rgba.len()
                 )),

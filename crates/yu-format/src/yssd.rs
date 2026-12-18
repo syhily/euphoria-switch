@@ -15,7 +15,7 @@ use std::io::{Read, Write};
 
 use crate::code;
 use crate::container::{read_header, truncated, u16_at, u32_at};
-use yu_log::{Boundary, Diag};
+use yu_diag::{Boundary, Diag};
 
 pub const MAGIC: [u8; 4] = *b"YSSD";
 

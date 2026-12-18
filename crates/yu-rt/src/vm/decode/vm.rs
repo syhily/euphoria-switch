@@ -6,7 +6,7 @@ impl Vm {
     }
 
     pub(crate) fn locate(&self, d: Diag) -> Diag {
-        if !matches!(d.where_, yu_log::Loc::None) {
+        if !matches!(d.where_, yu_diag::Loc::None) {
             return d;
         }
         let file = self.script_name(self.cur_script);

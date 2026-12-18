@@ -1,7 +1,7 @@
 use std::sync::mpsc;
 
 use crate::core::Surface;
-use yu_log::{Boundary, Diag};
+use yu_diag::{Boundary, Diag};
 
 use crate::wgpu::device::{code, GpuContext};
 
@@ -172,7 +172,7 @@ impl ReadbackCache {
         {
             let slice = buffer.slice(..);
             let mapped = slice.get_mapped_range().map_err(|error| {
-                Diag::fatal(code::TARGET, yu_log::Boundary::Platform)
+                Diag::fatal(code::TARGET, yu_diag::Boundary::Platform)
                     .with_detail(format!("readback buffer map failed: {error}"))
             })?;
             let unpadded_row = u64::from(width) * 4;
@@ -298,7 +298,7 @@ impl ReadbackCache {
         let surface = {
             let slice = buffer.slice(..);
             let mapped = slice.get_mapped_range().map_err(|error| {
-                Diag::fatal(code::TARGET, yu_log::Boundary::Platform)
+                Diag::fatal(code::TARGET, yu_diag::Boundary::Platform)
                     .with_detail(format!("readback buffer map failed: {error}"))
             })?;
             let unpadded_row = u64::from(width) * 4;

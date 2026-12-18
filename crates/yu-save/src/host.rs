@@ -1,6 +1,6 @@
 use std::sync::{Arc, Mutex};
 
-use yu_log::Diag;
+use yu_diag::Diag;
 use yu_rt::event::{LoadedBlock, VarSnapshot, VmEvent};
 use yu_rt::tables::YscmTable;
 use yu_rt::value::{ElemType, VarRef};

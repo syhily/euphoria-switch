@@ -55,7 +55,6 @@ LINE_EXEMPT += [
     "crates/yu-gfx/src/surface/frozen_surface.rs",
     "crates/yu-host-switch/src/bin/perf.rs",
     "crates/yu-host-switch/src/gpu/gpu_presenter.rs",
-    "crates/yu-log/src/console.rs",
     "crates/yu-platform/src/movie.rs",
     "crates/yu-render/src/core/text.rs",
     "crates/yu-render/src/core/text/text_composer.rs",

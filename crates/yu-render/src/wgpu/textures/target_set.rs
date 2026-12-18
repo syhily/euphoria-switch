@@ -315,7 +315,7 @@ impl TargetSet {
             .is_some_and(|t| t.width == width && t.height == height);
         if !reusable {
             if !self.budget_ok(width, height) {
-                return Err(Diag::fatal(code::TARGET, yu_log::Boundary::Platform)
+                return Err(Diag::fatal(code::TARGET, yu_diag::Boundary::Platform)
                     .with_detail("group offscreen target over budget"));
             }
             if let Some(old) = self.offscreen.remove(id) {
@@ -343,7 +343,7 @@ impl TargetSet {
             .is_some_and(|t| t.width == width && t.height == height);
         if !reusable {
             if !self.budget_ok(width, height) {
-                return Err(Diag::fatal(code::TARGET, yu_log::Boundary::Platform)
+                return Err(Diag::fatal(code::TARGET, yu_diag::Boundary::Platform)
                     .with_detail("layer composite target over budget"));
             }
             if let Some(old) = self.composites.remove(&key) {

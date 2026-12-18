@@ -91,7 +91,7 @@ impl VariableStore {
         self.generation = self.generation.wrapping_add(1);
     }
 
-    pub fn resize_1d(&mut self, r: VarRef, new_len: usize) -> Result<(), yu_log::Diag> {
+    pub fn resize_1d(&mut self, r: VarRef, new_len: usize) -> Result<(), yu_diag::Diag> {
         const MAX_ELEMS: usize = 1 << 26;
         if new_len > MAX_ELEMS {
             return Err(diag::fatal(
@@ -135,7 +135,7 @@ impl VariableStore {
         Ok(())
     }
 
-    pub fn shift_1d(&mut self, r: VarRef, pos: usize, push: bool) -> Result<(), yu_log::Diag> {
+    pub fn shift_1d(&mut self, r: VarRef, pos: usize, push: bool) -> Result<(), yu_diag::Diag> {
         let slot = self.cell_mut(r).ok_or_else(|| {
             diag::unimplemented(
                 code::rt::VAR_UNDECLARED,

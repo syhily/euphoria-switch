@@ -77,7 +77,7 @@ impl ParamTable {
         })
     }
 
-    pub fn validate(&self) -> Result<(), yu_log::Diag> {
+    pub fn validate(&self) -> Result<(), yu_diag::Diag> {
         for required in ["CG", "CGACT", "CGEND"] {
             if !self.known(required) {
                 return Err(error::fatal(

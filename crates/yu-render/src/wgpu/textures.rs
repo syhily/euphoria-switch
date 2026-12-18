@@ -12,7 +12,7 @@ use bytemuck::Pod;
 use yu_gfx::{CopyId, LayerId};
 
 use crate::wgpu::surfaces::{Content, LayerSurfaces, TexRef};
-use yu_log::Diag;
+use yu_diag::Diag;
 
 use crate::wgpu::device::{code, GpuContext};
 use crate::wgpu::pipelines::{PipelineCache, TARGET_FORMAT};

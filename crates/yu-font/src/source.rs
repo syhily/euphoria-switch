@@ -4,7 +4,7 @@ pub use font_source::FontSource;
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, PoisonError};
-use yu_log::{Boundary, Diag};
+use yu_diag::{Boundary, Diag};
 
 use crate::code;
 use crate::style::Italic;

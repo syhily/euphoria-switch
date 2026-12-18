@@ -7,7 +7,7 @@ pub(crate) fn str_less_ci(a: &[u8], b: &[u8]) -> bool {
         .is_lt()
 }
 
-pub(crate) fn windows_error(cmd: &Cmd, detail: &str) -> yu_log::Diag {
+pub(crate) fn windows_error(cmd: &Cmd, detail: &str) -> yu_diag::Diag {
     diag::fatal(
         code::rt::CMD_WINDOWS,
         Boundary::Script,
@@ -130,7 +130,7 @@ pub fn fullwidth_case(bytes: &[u8], upper: bool, codec: yu_format::Codec) -> Vec
     out
 }
 
-pub(crate) fn into_str_bytes(v: Value) -> Result<Vec<u8>, yu_log::Diag> {
+pub(crate) fn into_str_bytes(v: Value) -> Result<Vec<u8>, yu_diag::Diag> {
     match v {
         Value::Str(bytes) => Ok(bytes),
         other => match other.cast_to_str()? {

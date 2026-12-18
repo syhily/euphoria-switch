@@ -7,7 +7,7 @@ pub use decode::decode;
 
 use std::borrow::Cow;
 
-use yu_log::{Boundary, Diag};
+use yu_diag::{Boundary, Diag};
 
 use crate::code;
 use crate::container::{truncated, u32_at};

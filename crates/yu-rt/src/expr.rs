@@ -5,7 +5,7 @@ pub use decode::{
     decode, decode_pooled, decode_self_delimited, decode_string_literal, decode_string_literal_with,
 };
 
-use yu_log::Boundary;
+use yu_diag::Boundary;
 
 use crate::value::{Value, VarRef, VarSpace};
 use crate::{code, diag};
@@ -279,14 +279,14 @@ fn fold_index_binop(op: u8, lhs: IndexExpr, rhs: IndexExpr) -> Option<IndexExpr>
 }
 
 pub trait VarAccess {
-    fn read(&mut self, var: VarRef, indices: &[i64]) -> Result<Value, yu_log::Diag>;
+    fn read(&mut self, var: VarRef, indices: &[i64]) -> Result<Value, yu_diag::Diag>;
 
-    fn read_scalar_int(&mut self, var: VarRef) -> Result<Option<i64>, yu_log::Diag> {
+    fn read_scalar_int(&mut self, var: VarRef) -> Result<Option<i64>, yu_diag::Diag> {
         Ok(self.read(var, &[])?.as_int())
     }
 }
 
-fn underflow(ins: &RawInstr) -> yu_log::Diag {
+fn underflow(ins: &RawInstr) -> yu_diag::Diag {
     diag::fatal(
         code::rt::EXPR_MALFORMED,
         Boundary::Script,
@@ -301,7 +301,7 @@ fn pop_val<A: VarAccess + ?Sized>(
     stack: &mut Vec<Slot>,
     ins: &RawInstr,
     access: &mut A,
-) -> Result<Value, yu_log::Diag> {
+) -> Result<Value, yu_diag::Diag> {
     match stack.pop() {
         Some(Slot::Val(v)) => Ok(v),
         Some(Slot::Ref(r)) => access.read(r, &[]),
@@ -317,7 +317,7 @@ fn int_of(v: &Value) -> Option<i64> {
     }
 }
 
-fn binary_int(op: u8, lhs: &Value, rhs: &Value) -> Result<Value, yu_log::Diag> {
+fn binary_int(op: u8, lhs: &Value, rhs: &Value) -> Result<Value, yu_diag::Diag> {
     let (Some(a), Some(b)) = (int_of(lhs), int_of(rhs)) else {
         return binary(op, lhs, rhs);
     };
@@ -342,7 +342,7 @@ fn binary_int(op: u8, lhs: &Value, rhs: &Value) -> Result<Value, yu_log::Diag> {
     })
 }
 
-pub fn binary(op: u8, lhs: &Value, rhs: &Value) -> Result<Value, yu_log::Diag> {
+pub fn binary(op: u8, lhs: &Value, rhs: &Value) -> Result<Value, yu_diag::Diag> {
     match op {
         0x21 => Ok(Value::Int(lhs.ne(rhs)? as i64)),
         0x25 => lhs.rem(rhs),
@@ -364,7 +364,7 @@ pub fn binary(op: u8, lhs: &Value, rhs: &Value) -> Result<Value, yu_log::Diag> {
     }
 }
 
-fn split_record(window: &[u8], p: usize) -> Result<(usize, RawInstr), yu_log::Diag> {
+fn split_record(window: &[u8], p: usize) -> Result<(usize, RawInstr), yu_diag::Diag> {
     if p + 3 > window.len() {
         return Err(diag::fatal(
             code::rt::EXPR_MALFORMED,
@@ -487,7 +487,7 @@ pub fn scan_literal_term(
     None
 }
 
-fn malformed(ins: &RawInstr, what: &str) -> yu_log::Diag {
+fn malformed(ins: &RawInstr, what: &str) -> yu_diag::Diag {
     diag::fatal(
         code::rt::EXPR_MALFORMED,
         Boundary::Script,
@@ -495,7 +495,7 @@ fn malformed(ins: &RawInstr, what: &str) -> yu_log::Diag {
     )
 }
 
-fn read_i64(payload: &[u8]) -> Result<i64, yu_log::Diag> {
+fn read_i64(payload: &[u8]) -> Result<i64, yu_diag::Diag> {
     let b: [u8; 8] = payload
         .get(..8)
         .and_then(|s| s.try_into().ok())

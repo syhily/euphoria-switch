@@ -33,7 +33,7 @@ impl<'a, A: VarAccess + ?Sized> Evaluator<'a, A> {
         window: &[u8],
         stack: &mut Vec<Slot>,
         instrs: &mut Vec<RawInstr>,
-    ) -> Result<(), yu_log::Diag> {
+    ) -> Result<(), yu_diag::Diag> {
         decode_pooled(window, instrs)?;
         self.eval_instrs(instrs, stack)
     }
@@ -42,7 +42,7 @@ impl<'a, A: VarAccess + ?Sized> Evaluator<'a, A> {
         &mut self,
         instrs: &[RawInstr],
         stack: &mut Vec<Slot>,
-    ) -> Result<(), yu_log::Diag> {
+    ) -> Result<(), yu_diag::Diag> {
         stack.clear();
         for (n, ins) in instrs.iter().enumerate() {
             self.step(ins, stack, n + 1 == instrs.len())?;
@@ -50,7 +50,7 @@ impl<'a, A: VarAccess + ?Sized> Evaluator<'a, A> {
         Ok(())
     }
 
-    pub fn eval(&mut self, window: &[u8]) -> Result<Vec<Slot>, yu_log::Diag> {
+    pub fn eval(&mut self, window: &[u8]) -> Result<Vec<Slot>, yu_diag::Diag> {
         let instrs = decode(window)?;
         let mut stack: Vec<Slot> = Vec::new();
         for (i, ins) in instrs.iter().enumerate() {
@@ -64,7 +64,7 @@ impl<'a, A: VarAccess + ?Sized> Evaluator<'a, A> {
         window: &[u8],
         stack: &mut Vec<Slot>,
         instrs: &mut Vec<RawInstr>,
-    ) -> Result<Value, yu_log::Diag> {
+    ) -> Result<Value, yu_diag::Diag> {
         decode_pooled(window, instrs)?;
         self.eval_value_instrs(instrs, stack)
     }
@@ -73,7 +73,7 @@ impl<'a, A: VarAccess + ?Sized> Evaluator<'a, A> {
         &mut self,
         instrs: &[RawInstr],
         stack: &mut Vec<Slot>,
-    ) -> Result<Value, yu_log::Diag> {
+    ) -> Result<Value, yu_diag::Diag> {
         self.eval_instrs(instrs, stack)?;
         match stack.pop() {
             Some(Slot::Val(v)) => Ok(v),
@@ -93,7 +93,7 @@ impl<'a, A: VarAccess + ?Sized> Evaluator<'a, A> {
         }
     }
 
-    pub fn eval_value(&mut self, window: &[u8]) -> Result<Value, yu_log::Diag> {
+    pub fn eval_value(&mut self, window: &[u8]) -> Result<Value, yu_diag::Diag> {
         let mut stack = self.eval(window)?;
         match stack.pop() {
             Some(Slot::Val(v)) => Ok(v),
@@ -113,12 +113,12 @@ impl<'a, A: VarAccess + ?Sized> Evaluator<'a, A> {
         }
     }
 
-    pub fn eval_lvalue(&mut self, window: &[u8]) -> Result<LValue, yu_log::Diag> {
+    pub fn eval_lvalue(&mut self, window: &[u8]) -> Result<LValue, yu_diag::Diag> {
         let instrs = decode(window)?;
         self.eval_lvalue_instrs(&instrs)
     }
 
-    pub fn eval_lvalue_instrs(&mut self, instrs: &[RawInstr]) -> Result<LValue, yu_log::Diag> {
+    pub fn eval_lvalue_instrs(&mut self, instrs: &[RawInstr]) -> Result<LValue, yu_diag::Diag> {
         let mut stack = Vec::new();
         self.eval_lvalue_instrs_with(instrs, &mut stack)
     }
@@ -127,7 +127,7 @@ impl<'a, A: VarAccess + ?Sized> Evaluator<'a, A> {
         &mut self,
         instrs: &[RawInstr],
         stack: &mut Vec<Slot>,
-    ) -> Result<LValue, yu_log::Diag> {
+    ) -> Result<LValue, yu_diag::Diag> {
         stack.clear();
         if instrs.is_empty() {
             return Err(diag::fatal(
@@ -204,7 +204,7 @@ impl<'a, A: VarAccess + ?Sized> Evaluator<'a, A> {
         Ok(LValue { var, indices })
     }
 
-    pub fn eval_simple(&mut self, expr: &SimpleExpr) -> Result<Value, yu_log::Diag> {
+    pub fn eval_simple(&mut self, expr: &SimpleExpr) -> Result<Value, yu_diag::Diag> {
         match *expr {
             SimpleExpr::Const(value) => Ok(Value::Int(value)),
             SimpleExpr::Var(var) => match self.access.read_scalar_int(var)? {
@@ -239,7 +239,7 @@ impl<'a, A: VarAccess + ?Sized> Evaluator<'a, A> {
         }
     }
 
-    pub fn eval_lvalue_plan(&mut self, plan: &LValuePlan) -> Result<LValue, yu_log::Diag> {
+    pub fn eval_lvalue_plan(&mut self, plan: &LValuePlan) -> Result<LValue, yu_diag::Diag> {
         let mut values: smallvec::SmallVec<[Value; 4]> = smallvec::SmallVec::new();
         for expr in &plan.indices {
             values.push(match *expr {
@@ -281,7 +281,7 @@ impl<'a, A: VarAccess + ?Sized> Evaluator<'a, A> {
         ins: &RawInstr,
         stack: &mut Vec<Slot>,
         is_last: bool,
-    ) -> Result<(), yu_log::Diag> {
+    ) -> Result<(), yu_diag::Diag> {
         match ins.op {
             0x42 if ins.payload.len() == 1 => {
                 stack.push(Slot::Val(Value::Int(ins.payload[0] as i8 as i64)))

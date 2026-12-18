@@ -40,9 +40,9 @@ use std::sync::Arc;
 
 use rustc_hash::FxHashMap;
 
+use yu_diag::Diag;
 use yu_format::text::DisplayConfig;
 use yu_format::Codec;
-use yu_log::Diag;
 use yu_rt::event::{ArgValue, Domain, VmEvent};
 use yu_rt::tables::TableSet;
 use yu_rt::value::Value;

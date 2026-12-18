@@ -28,11 +28,11 @@ The full workspace contains roughly 1,600 `std::` references, including tests an
 
 | Capability | Typical locations | Runtime use |
 | --- | --- | --- |
-| `std::thread` / `scope` | `yu-host-switch/src/audio.rs`, `yu-engine/src/engine.rs`, `yu-render/src/core/texture.rs`, `yu-log/src/console.rs` | Audio mixer thread, sound prewarm thread, asset prefetch thread, parallel texture decoding, log writer thread |
+| `std::thread` / `scope` | `yu-host-switch/src/audio.rs`, `yu-engine/src/engine.rs`, `yu-render/src/core/texture.rs` | Audio mixer thread, sound prewarm thread, asset prefetch thread, parallel texture decoding |
 | `std::sync` | All crates | `Arc`, `Mutex`, `OnceLock`, `LazyLock`, `mpsc`, atomics |
 | `std::fs` / `std::path` | `yu-engine/project.rs`, `patch.rs`, `keys.rs`, `uif.rs`, `yu-vfs`, `yu-save` | Game directory scanning, patch loading, save files, asset reads, log/error output |
 | `std::time` | `yu-engine/engine.rs`, `yu-render`, `yu-host-switch`, `yu-sound` | `Instant` for frame timing/profiling; `SystemTime` mostly in tests |
-| `std::env` / `std::io` | `yu-engine`, `yu-log`, `host-switch` | Debug switches (`EUPHORIA_COMMAND_TRACE`, etc.), stderr/stdout |
+| `std::env` / `std::io` | `yu-engine`, `host-switch` | Debug switches (`EUPHORIA_COMMAND_TRACE`, etc.), stderr/stdout |
 | Floating-point math | `yu-render`, `yu-rt`, `yu-font`, `yu-gfx` | Around 230 calls to `.sqrt/.sin/.cos/.round/.floor/.abs`, etc.; requires `libm` |
 | Hash collections | `yu-gfx`, `yu-rt`, `yu-render`, `yu-font`, `yu-format` | Can move to `alloc` + `hashbrown` |
 
@@ -99,7 +99,7 @@ This assessment fetched and inspected the actual sources of `nx` (tag `0.6.0`), 
 
 ### Route B1: Full no-std + aarch64-switch-rs `nx` (pure-Rust runtime)
 
-- Preconditions: Conversion of all runtime crates (`yu-host-switch`, `yu-engine`, `yu-render`, `yu-sound`, `yu-font`, `yu-vfs`, `yu-save`, `yu-log`, etc.), replacement or forking of all std-dependent third-party crates, and solving the deko3d integration problem.
+- Preconditions: Conversion of all runtime crates (`yu-host-switch`, `yu-engine`, `yu-render`, `yu-sound`, `yu-font`, `yu-vfs`, `yu-save`, `yu-diag`, etc.), replacement or forking of all std-dependent third-party crates, and solving the deko3d integration problem.
 - Biggest risk: coexisting with deko3d/libnx under `nx`, or porting deko3d onto `nx`'s nv/vi services. The latter is not a small project, since deko3d is a C library whose internals depend on libnx's NV service/window machinery.
 - Audio, save data, time, and thread messaging all need to be filled in; there are no ready-made solutions in several places.
 - Verdict: **Technically feasible and architecturally pure, but a 2–4 month refactor at the current code size; not suitable for a direct switch.**

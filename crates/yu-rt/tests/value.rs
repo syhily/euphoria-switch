@@ -237,11 +237,11 @@ fn negative_index_is_official_bounds_error() {
     store.declare(r, ElemType::Int, &[50], &Value::Int(0));
     let d = store.read(r, &[-1]).unwrap_err();
     assert_eq!(d.code.as_ref(), code::rt::VAR_SHAPE);
-    assert_eq!(d.severity, yu_log::Severity::Recoverable);
+    assert_eq!(d.severity, yu_diag::Severity::Recoverable);
     assert!(d.detail.contains("0x1a202"), "{d:?}");
 
     let d = linear_offset_prefix_for(None, &[50], &[-1]).unwrap_err();
-    assert_eq!(d.severity, yu_log::Severity::Recoverable);
+    assert_eq!(d.severity, yu_diag::Severity::Recoverable);
 }
 
 #[test]

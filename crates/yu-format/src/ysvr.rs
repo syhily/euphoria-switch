@@ -1,6 +1,6 @@
 use crate::code;
 use crate::container::{read_header, truncated, u16_at};
-use yu_log::{Boundary, Diag};
+use yu_diag::{Boundary, Diag};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum YsvLayout {

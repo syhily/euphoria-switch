@@ -26,8 +26,8 @@ use std::collections::BTreeMap;
 use std::rc::Rc;
 use std::sync::Arc;
 
+use yu_diag::Diag;
 use yu_gfx::{BlendMode, CompositorFrame, CopyId, Viewport};
-use yu_log::Diag;
 
 use crate::wgpu::device::backend_name;
 use crate::wgpu::passes::PlannedTarget;

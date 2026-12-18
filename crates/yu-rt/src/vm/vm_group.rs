@@ -31,7 +31,7 @@ pub struct Vm {
 
     pub(super) registry_host: Option<Box<dyn crate::event::RegistryHost>>,
     pub(super) events: Vec<VmEvent>,
-    pub(super) diags: MemorySink,
+    pub(super) diags: Vec<Diag>,
     pub(super) pending_effects: Vec<Effect>,
     pub(super) script_errors: Vec<String>,
     pub(super) frame: u64,
@@ -359,9 +359,9 @@ impl TaskExecutor for Vm {
                     let detail = d.detail.clone();
                     let recoverable = matches!(
                         d.severity,
-                        yu_log::Severity::Unimplemented | yu_log::Severity::Recoverable
+                        yu_diag::Severity::Unimplemented | yu_diag::Severity::Recoverable
                     );
-                    if matches!(d.severity, yu_log::Severity::Unimplemented) {
+                    if matches!(d.severity, yu_diag::Severity::Unimplemented) {
                         let name = self
                             .current_cmd()
                             .map(|cmd| cmd.name.clone())

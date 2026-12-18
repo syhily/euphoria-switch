@@ -8,7 +8,7 @@ license.workspace = true
 capture-probe = []
 
 [dependencies]
-yu-log = { path = "../yu-log" }
+yu-diag = { path = "../yu-diag" }
 yu-rt = { path = "../yu-rt" }
 yu-format = { path = "../yu-format" }
 rustc-hash = "2"

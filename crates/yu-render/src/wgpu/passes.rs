@@ -9,11 +9,11 @@ use std::rc::Rc;
 use crate::core::{
     AssetIssue, RenderReport, SkippedOp, TextPaintStats, TextureStore, SOLID_BLACK_PX,
 };
+use yu_diag::Diag;
 use yu_gfx::{
     fixed_pipeline_alpha, shader_alpha, BlendMode, Clear, CompositorFrame, CopyId, Layer, LayerId,
     Op, OpStatus, TextureRef,
 };
-use yu_log::Diag;
 
 use crate::wgpu::device::{code, GpuContext};
 use crate::wgpu::pipelines::{FilterKind, PipelineCache};

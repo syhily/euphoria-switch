@@ -41,7 +41,7 @@ use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::Mutex;
-use yu_log::{code, Boundary, Diag};
+use yu_diag::{code, Boundary, Diag};
 
 pub const YPF_MAGIC: [u8; 4] = *b"YPF\0";
 

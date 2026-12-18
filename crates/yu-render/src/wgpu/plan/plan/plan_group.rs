@@ -307,7 +307,7 @@ pub(crate) fn plan(
                 let tex =
                     materialize_snapshot_copy(ctx, pipelines, surfaces, &mut writes, &snapshot)
                         .map_err(|detail| {
-                            Diag::fatal(code::TARGET, yu_log::Boundary::Platform).with_detail(
+                            Diag::fatal(code::TARGET, yu_diag::Boundary::Platform).with_detail(
                                 format!(
                                     "deferred snapshot {} failed to materialize: {detail}",
                                     id.0

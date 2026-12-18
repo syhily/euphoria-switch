@@ -1,4 +1,4 @@
-use yu_log::Diag;
+use yu_diag::Diag;
 
 pub trait SoundLoader: Send {
     fn load(&self, name: &[u8]) -> Result<Option<Vec<u8>>, Diag>;

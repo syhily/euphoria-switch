@@ -52,7 +52,7 @@ impl Engine {
         self.audio = Some(audio);
     }
 
-    pub fn take_sound_diags(&mut self) -> Vec<yu_log::Diag> {
+    pub fn take_sound_diags(&mut self) -> Vec<yu_diag::Diag> {
         std::mem::take(&mut self.sound_diags)
     }
 
@@ -110,7 +110,7 @@ pub(super) struct VfsSoundLoader {
 }
 
 impl SoundLoader for VfsSoundLoader {
-    fn load(&self, name: &[u8]) -> Result<Option<Vec<u8>>, yu_log::Diag> {
+    fn load(&self, name: &[u8]) -> Result<Option<Vec<u8>>, yu_diag::Diag> {
         let key = yu_vfs::LookupKey::new(name, CODEC).map_err(|d| {
             yu_sound::error::recoverable(
                 yu_sound::error::code::FILE_READ,

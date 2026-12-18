@@ -8,7 +8,7 @@ mod read;
 mod text;
 mod write;
 
-use yu_log::Boundary;
+use yu_diag::Boundary;
 
 use crate::{code, diag};
 
@@ -124,7 +124,7 @@ fn format_float(v: f64) -> String {
     }
 }
 
-fn type_mix(op: &str, a: &Value, b: &Value) -> yu_log::Diag {
+fn type_mix(op: &str, a: &Value, b: &Value) -> yu_diag::Diag {
     fn show(value: &Value) -> String {
         match value {
             Value::Int(v) => v.to_string(),
@@ -260,7 +260,7 @@ fn element_count(dims: &[usize]) -> usize {
     }
 }
 
-pub fn linear_offset(dims: &[usize], indices: &[i64]) -> Result<usize, yu_log::Diag> {
+pub fn linear_offset(dims: &[usize], indices: &[i64]) -> Result<usize, yu_diag::Diag> {
     linear_offset_for(None, dims, indices)
 }
 
@@ -271,7 +271,7 @@ fn array_index_bounds_error(
     dim: usize,
     dims: &[usize],
     negative: bool,
-) -> yu_log::Diag {
+) -> yu_diag::Diag {
     let who = var.map(|v| format!("{} ", v.display())).unwrap_or_default();
     let detail = if negative && dim == 0 {
         format!(
@@ -296,7 +296,7 @@ pub fn linear_offset_for(
     var: Option<VarRef>,
     dims: &[usize],
     indices: &[i64],
-) -> Result<usize, yu_log::Diag> {
+) -> Result<usize, yu_diag::Diag> {
     if indices.len() != dims.len() {
         return Err(diag::fatal(
             code::rt::VAR_SHAPE,
@@ -328,7 +328,7 @@ pub fn linear_offset_prefix_for(
     var: Option<VarRef>,
     dims: &[usize],
     indices: &[i64],
-) -> Result<usize, yu_log::Diag> {
+) -> Result<usize, yu_diag::Diag> {
     if indices.len() > dims.len() {
         return Err(diag::fatal(
             code::rt::VAR_SHAPE,

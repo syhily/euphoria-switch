@@ -1,5 +1,5 @@
 use std::collections::BTreeSet;
-use yu_log::Boundary;
+use yu_diag::Boundary;
 use yu_rt::expr::*;
 use yu_rt::value::{Value, VarRef};
 use yu_rt::{code, diag};
@@ -9,7 +9,7 @@ use yu_test_support::evidence::{get, int, ints};
 struct EvalStore;
 
 impl VarAccess for EvalStore {
-    fn read(&mut self, var: VarRef, indices: &[i64]) -> Result<Value, yu_log::Diag> {
+    fn read(&mut self, var: VarRef, indices: &[i64]) -> Result<Value, yu_diag::Diag> {
         let bound = |detail: &str| {
             Err(diag::fatal(
                 code::rt::VAR_TYPE,
@@ -17,7 +17,7 @@ impl VarAccess for EvalStore {
                 detail.to_string(),
             ))
         };
-        let flat = |dims: &[usize], values: &[i64]| -> Result<Value, yu_log::Diag> {
+        let flat = |dims: &[usize], values: &[i64]| -> Result<Value, yu_diag::Diag> {
             if indices.len() != dims.len() {
                 return bound("array rank mismatch");
             }
@@ -54,14 +54,14 @@ fn unhex(text: &str) -> Vec<u8> {
         .collect()
 }
 
-fn eval_int(window: &[u8]) -> Result<Value, yu_log::Diag> {
+fn eval_int(window: &[u8]) -> Result<Value, yu_diag::Diag> {
     let mut store = EvalStore;
     Evaluator::new(&mut store)
         .with_int_flavor()
         .eval_value(window)
 }
 
-fn eval_auto(window: &[u8]) -> Result<Value, yu_log::Diag> {
+fn eval_auto(window: &[u8]) -> Result<Value, yu_diag::Diag> {
     let mut store = EvalStore;
     Evaluator::new(&mut store).eval_value(window)
 }

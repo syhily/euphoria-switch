@@ -1,7 +1,7 @@
 mod probe;
 pub use probe::probe;
 
-use yu_log::Diag;
+use yu_diag::Diag;
 
 use crate::decode::Codec;
 use crate::error::{self, code};

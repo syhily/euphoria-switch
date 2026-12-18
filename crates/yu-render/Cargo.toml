@@ -17,7 +17,7 @@ rustc-hash = "2"
 yu-font = { path = "../yu-font" }
 yu-format = { path = "../yu-format" }
 yu-gfx = { path = "../yu-gfx" }
-yu-log = { path = "../yu-log" }
+yu-diag = { path = "../yu-diag" }
 yu-vfs = { path = "../yu-vfs" }
 bytemuck = { version = "1.25", features = ["derive"], optional = true }
 pollster = { version = "0.4", optional = true }

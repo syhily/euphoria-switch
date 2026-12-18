@@ -1,6 +1,6 @@
 use super::*;
 
-pub fn decode_pooled(window: &[u8], out: &mut Vec<RawInstr>) -> Result<(), yu_log::Diag> {
+pub fn decode_pooled(window: &[u8], out: &mut Vec<RawInstr>) -> Result<(), yu_diag::Diag> {
     out.clear();
     let mut p = 0usize;
     while p < window.len() {
@@ -11,7 +11,7 @@ pub fn decode_pooled(window: &[u8], out: &mut Vec<RawInstr>) -> Result<(), yu_lo
     Ok(())
 }
 
-pub fn decode(window: &[u8]) -> Result<Vec<RawInstr>, yu_log::Diag> {
+pub fn decode(window: &[u8]) -> Result<Vec<RawInstr>, yu_diag::Diag> {
     let mut out = Vec::new();
     let mut p = 0usize;
     while p < window.len() {
@@ -90,14 +90,14 @@ pub fn decode_self_delimited(
     Some((out, consumed))
 }
 
-pub fn decode_string_literal(payload: &[u8]) -> Result<Vec<u8>, yu_log::Diag> {
+pub fn decode_string_literal(payload: &[u8]) -> Result<Vec<u8>, yu_diag::Diag> {
     decode_string_literal_with(payload, yu_format::Codec::Cp932)
 }
 
 pub fn decode_string_literal_with(
     payload: &[u8],
     codec: yu_format::Codec,
-) -> Result<Vec<u8>, yu_log::Diag> {
+) -> Result<Vec<u8>, yu_diag::Diag> {
     let (Some(&term), true) = (payload.first(), payload.len() >= 2) else {
         return Err(diag::fatal(
             code::rt::EXPR_MALFORMED,

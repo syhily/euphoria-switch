@@ -105,7 +105,7 @@ impl Engine {
             .collect()
     }
 
-    pub fn answer_host_dialog(&mut self, answer: &HostDialogAnswer) -> Result<(), yu_log::Diag> {
+    pub fn answer_host_dialog(&mut self, answer: &HostDialogAnswer) -> Result<(), yu_diag::Diag> {
         let codec = self
             .pending_dialogs()
             .iter()
@@ -192,13 +192,13 @@ impl AlertSeverity {
         matches!(self, AlertSeverity::Error | AlertSeverity::Fatal)
     }
 
-    pub const fn from_diag(severity: yu_log::Severity) -> Option<Self> {
+    pub const fn from_diag(severity: yu_diag::Severity) -> Option<Self> {
         match severity {
-            yu_log::Severity::Fatal => Some(AlertSeverity::Fatal),
-            yu_log::Severity::Recoverable
-            | yu_log::Severity::Unimplemented
-            | yu_log::Severity::Info
-            | yu_log::Severity::Verbose => None,
+            yu_diag::Severity::Fatal => Some(AlertSeverity::Fatal),
+            yu_diag::Severity::Recoverable
+            | yu_diag::Severity::Unimplemented
+            | yu_diag::Severity::Info
+            | yu_diag::Severity::Verbose => None,
         }
     }
 }
@@ -249,9 +249,9 @@ pub const MAX_ALERTS: usize = 32;
 
 pub const HOST_DIALOG_ID_BASE: u64 = 1 << 40;
 
-fn format_loc(loc: &yu_log::Loc) -> String {
+fn format_loc(loc: &yu_diag::Loc) -> String {
     match loc {
-        yu_log::Loc::Script {
+        yu_diag::Loc::Script {
             file,
             label,
             pc,
@@ -266,15 +266,15 @@ fn format_loc(loc: &yu_log::Loc) -> String {
             }
             out
         }
-        yu_log::Loc::Data { path, offset } => {
+        yu_diag::Loc::Data { path, offset } => {
             format!("{}@{offset}", String::from_utf8_lossy(path))
         }
-        yu_log::Loc::Table { name } => format!("table:{name}"),
-        yu_log::Loc::None => String::new(),
+        yu_diag::Loc::Table { name } => format!("table:{name}"),
+        yu_diag::Loc::None => String::new(),
     }
 }
 
-fn diag_detail(diag: &yu_log::Diag) -> String {
+fn diag_detail(diag: &yu_diag::Diag) -> String {
     let mut out = format!(
         "code: {}\nseverity: {}\nboundary: {}",
         diag.code,

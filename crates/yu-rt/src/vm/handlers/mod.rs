@@ -2,7 +2,7 @@ mod build_handler_table;
 pub use build_handler_table::build_handler_table;
 mod vm;
 
-use yu_log::Boundary;
+use yu_diag::Boundary;
 
 use crate::event::{ArgValue, Domain, JumpKind, VmEvent};
 use crate::expr::LValue;
@@ -17,7 +17,7 @@ pub const NEST_LIMIT: usize = 64;
 
 pub const GOSUB_MAX_CALLS: usize = 64;
 
-pub fn required_commands(yscm: &crate::tables::YscmTable) -> Result<(), yu_log::Diag> {
+pub fn required_commands(yscm: &crate::tables::YscmTable) -> Result<(), yu_diag::Diag> {
     const REQUIRED: &[&str] = &[
         "GOSUB", "RETURN", "GO", "IF", "ELSE", "IFBLEND", "IFEND", "LOOP", "LOOPEND", "WAIT",
         "LET", "INT", "FLT", "STR", "END",

@@ -8,7 +8,7 @@ pub mod auto;
 use std::collections::HashMap;
 use std::sync::OnceLock;
 
-use yu_log::{Boundary, Diag};
+use yu_diag::{Boundary, Diag};
 
 use crate::code;
 
