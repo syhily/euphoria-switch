@@ -1,0 +1,60 @@
+use super::*;
+impl GfxState {
+    pub(crate) fn bump_text_draws(&mut self) {
+        self.text_draws_rev = self.text_draws_rev.wrapping_add(1);
+    }
+
+    pub(crate) fn paint_command_text(&mut self, target: &LayerId, draw: &TextDraw) -> bool {
+        if self.text_rasterizer.is_none()
+            || (self.text_surface.layer.as_ref() == Some(target)
+                && !self.text_surface.glyphs.is_empty())
+        {
+            return false;
+        }
+        let Some(paint) = self
+            .text_rasterizer
+            .as_mut()
+            .and_then(|rasterize| rasterize(draw))
+        else {
+            return false;
+        };
+        self.draw_pixels(target, paint.as_ref())
+    }
+
+    pub(crate) fn draw_pixels(&mut self, target: &LayerId, paint: &PixelPaint<'_>) -> bool {
+        if !self.update_surface(target, None, SurfaceEdit::Draw(paint)) {
+            return false;
+        }
+        self.glyph_chains.remove(target);
+        self.next_texture_seq();
+        true
+    }
+
+    pub fn push_text_draw(&mut self, target: &LayerId, draw: TextDraw) {
+        let (dropped, changed) = {
+            let texts = self.text_draws.entry(target.clone()).or_default();
+            let before = texts.dropped;
+            let changed = texts.push(draw);
+            (texts.dropped - before, changed)
+        };
+        if changed {
+            self.text_revision_seq = self.text_revision_seq.wrapping_add(1);
+            let seq = self.text_revision_seq;
+            if let Some(texts) = self.text_draws.get_mut(target) {
+                texts.revision = seq;
+            }
+            self.bump_text_draws();
+        }
+        if dropped > 0 {
+            self.push_diag(
+                "CGACT",
+                error::recoverable(
+                    error::code::TEXT_UNSUPPORTED,
+                    format!(
+                        "text draws for one layer hit the {MAX_TEXT_DRAWS_PER_LAYER} cap; dropped the oldest {dropped}",
+                    ),
+                ),
+            );
+        }
+    }
+}

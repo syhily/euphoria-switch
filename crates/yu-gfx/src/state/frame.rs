@@ -1,12 +1,43 @@
-mod frame_group;
-mod gfx_state;
+mod baked;
+mod build;
+mod collect;
+mod emit;
 mod group;
 mod layer;
+mod order;
+mod projection;
+mod readers;
+mod texture_ops;
 mod transition;
 
 use super::*;
 
-impl GfxState {}
+impl GfxState {
+    pub(crate) fn surface_has_pending_draws(&self, id: &LayerId) -> bool {
+        self.image_target_counts.contains_key(id)
+            || self.baked_images.borrow().contains_key(id)
+            || self.text_draws.get(id).is_some_and(|t| !t.draws.is_empty())
+            || self.text_surface.layer.as_ref() == Some(id) && !self.text_surface.glyphs.is_empty()
+    }
+
+    #[must_use]
+    pub fn logical_layer_count(&self) -> usize {
+        self.nodes.len()
+    }
+
+    #[must_use]
+    pub fn path_intern_stats(&self) -> (u64, u64, usize) {
+        self.path_interner.stats()
+    }
+
+    #[must_use]
+    pub fn hidden_leaf_count(&self) -> usize {
+        self.nodes
+            .values()
+            .filter(|node| node.hidden_leaf())
+            .count()
+    }
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FastCg {
@@ -30,4 +61,20 @@ pub trait TextureSampler {
     fn size(&mut self, texture: &TextureRef) -> Option<SizeU32>;
 
     fn sample(&mut self, texture: &TextureRef, x: i64, y: i64) -> Option<[u8; 4]>;
+}
+
+#[derive(Default)]
+struct FrameParts<'a> {
+    probe: ProbeCache<'a>,
+    needed_snapshots: rustc_hash::FxHashSet<CopyId>,
+    snapshot_layers: rustc_hash::FxHashSet<LayerId>,
+    copy_overrides: rustc_hash::FxHashMap<LayerId, (CopyId, TextureRef)>,
+    copy_reads: rustc_hash::FxHashSet<LayerId>,
+    needed_sources: rustc_hash::FxHashSet<LayerId>,
+    readers: rustc_hash::FxHashSet<LayerId>,
+    texture_ops: Vec<(u64, Op)>,
+    active_ids: rustc_hash::FxHashSet<LayerId>,
+    text_layout: Option<TextLayoutFrame>,
+    text_draws: Arc<[TextDraw]>,
+    subtitle_layer: Option<Arc<Layer>>,
 }

@@ -1,8 +1,10 @@
 mod clear;
 mod derive;
-mod gfx_state;
+mod font;
+mod frame;
+mod freeze;
 mod lower;
-mod text_group;
+mod paint;
 
 use super::*;
 

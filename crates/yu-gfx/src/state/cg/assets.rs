@@ -1,0 +1,123 @@
+use super::*;
+impl GfxState {
+    pub fn set_asset_size(&mut self, key: &[u8], size: SizeU32) {
+        self.invalidate_frame();
+        self.asset_sizes.insert(key.to_vec(), size);
+        if size.width == 0 || size.height == 0 {
+            return;
+        }
+
+        let pending: Vec<(CopyId, CopyRegion)> = self
+            .snapshot_files
+            .iter()
+            .filter(|(id, file)| file.as_slice() == key && !self.snapshot_sizes.contains_key(id))
+            .map(|(id, _)| {
+                (
+                    *id,
+                    self.snapshot_regions
+                        .get(id)
+                        .copied()
+                        .unwrap_or(CopyRegion::Full),
+                )
+            })
+            .collect();
+        for (id, region) in pending {
+            if let Some((display, origin)) = snapshot_region_display(size, region) {
+                self.snapshot_sizes.insert(id, display);
+                if let Some(origin) = origin {
+                    self.snapshot_origins.insert(id, origin);
+                }
+            }
+        }
+    }
+
+    pub fn set_layer_asset(&mut self, id: &LayerId, key: Vec<u8>, size: SizeU32) -> bool {
+        self.invalidate_frame();
+        self.asset_sizes.insert(key.clone(), size);
+
+        let mut created = false;
+        if !self.nodes.contains_key(id) {
+            if !self.parent_group_exists(id) {
+                self.push_diag(
+                    "LOAD",
+                    error::recoverable(
+                        error::code::LAYER_MISSING,
+                        format!(
+                            "LOAD layer `{}`'s parent set does not exist or is not a layer group (engine error 0x18786): layer not created",
+                            id.display()
+                        ),
+                    ),
+                );
+                return false;
+            }
+            self.create_image(id, TextureRef::Asset(key.clone()), Some(size));
+            created = true;
+        }
+        self.push_diag(
+            "LOAD",
+            error::verbose(
+                error::code::TEXTURE_MISSING,
+                format!(
+                    "LOAD[ID] layer `{}` image {}x{} (created={created})",
+                    id.display(),
+                    size.width,
+                    size.height
+                ),
+            ),
+        );
+        let Some(node) = self.nodes.get_mut(id) else {
+            return false;
+        };
+        let layer = Arc::make_mut(&mut node.layer);
+        layer.texture = TextureRef::Asset(key);
+
+        layer.display_rect = None;
+        layer.kind = LayerKind::Image { size: Some(size) };
+        layer.fill = None;
+
+        layer.alpha = 256;
+        layer.pending_alpha = 0;
+        layer.pending_alpha_dirty = false;
+        layer.visible = true;
+        layer.pending_visible = false;
+        layer.pending_visible_dirty = false;
+        layer.reset_status();
+        self.invalidate_order(id);
+        true
+    }
+
+    pub fn asset_size(&self, key: &[u8]) -> Option<SizeU32> {
+        self.asset_sizes.get(key).copied()
+    }
+
+    pub fn set_glyph_loader(
+        &mut self,
+        load: impl Fn(&[u8]) -> Option<std::rc::Rc<crate::surface::Texture>> + 'static,
+    ) {
+        self.glyph_loader = Some(Box::new(load));
+    }
+
+    pub fn set_asset_loader(
+        &mut self,
+        load: impl Fn(&[u8]) -> Option<std::rc::Rc<crate::surface::Texture>> + 'static,
+    ) {
+        self.asset_loader = Some(Box::new(load));
+    }
+
+    pub(crate) fn resident_asset(&self, key: &[u8]) -> Option<crate::FrozenAsset> {
+        if let Some(asset) = self.resident_assets.freeze(key) {
+            return Some(asset);
+        }
+        if self.resident_assets.is_missing(key) {
+            return None;
+        }
+        let pixels = self.asset_loader.as_ref()?(key)?;
+        self.resident_assets
+            .publish(std::rc::Rc::from(key), &pixels);
+        self.resident_assets.freeze(key)
+    }
+
+    pub fn resident_assets(&self) -> crate::ResidentAssets {
+        self.resident_assets.clone()
+    }
+}

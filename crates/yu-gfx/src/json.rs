@@ -3,7 +3,7 @@ pub use primitives::fmt_f64;
 use primitives::{engine_value, esc_bytes, esc_str, opt_f64, opt_i64};
 mod layer;
 pub use layer::layer;
-use layer::{clear, filter, image_format, size, texture, viewport};
+use layer::{image_format, size, texture};
 mod op;
 pub use op::{op, pass};
 mod text;
@@ -18,6 +18,45 @@ use crate::layer::{
 };
 use crate::op::{CopyRegion, CopySource, CopyTiming, ImageAction, Op, OpStatus};
 use crate::pass::{Pass, PassTarget};
+
+pub(super) fn viewport(out: &mut String, v: Viewport) {
+    out.push_str("{\"width\":");
+    out.push_str(&v.width.to_string());
+    out.push_str(",\"height\":");
+    out.push_str(&v.height.to_string());
+    out.push('}');
+}
+
+pub(super) fn clear(out: &mut String, c: &Clear) {
+    out.push_str("{\"rgba\":[");
+    for (i, ch) in c.rgba.iter().enumerate() {
+        if i > 0 {
+            out.push(',');
+        }
+        out.push_str(&ch.to_string());
+    }
+    out.push_str("],\"source\":");
+    esc_str(
+        out,
+        match c.source {
+            crate::frame::ClearSource::EngineDefaultBlack => "engine_default_black",
+            crate::frame::ClearSource::Explicit => "explicit",
+        },
+    );
+    out.push('}');
+}
+
+pub(super) fn filter(out: &mut String, f: &TextureFilter) {
+    out.push_str("{\"mag\":");
+    esc_str(out, f.mag.as_str());
+    out.push_str(",\"min\":");
+    esc_str(out, f.min.as_str());
+    out.push_str(",\"mip\":");
+    esc_str(out, f.mip.as_str());
+    out.push_str(",\"source\":");
+    esc_str(out, f.source.as_str());
+    out.push('}');
+}
 
 fn wid(out: &mut String, v: &LayerId) {
     esc_bytes(out, v.as_bytes());

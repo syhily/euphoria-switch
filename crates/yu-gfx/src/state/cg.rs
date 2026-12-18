@@ -1,11 +1,13 @@
-mod cg_group;
-mod cgact_group;
-mod gfx_state;
+mod apply;
+mod assets;
+mod fast;
+mod frozen;
+mod group;
+mod image;
+mod layers;
 mod record;
 
 use super::*;
-
-impl GfxState {}
 
 pub fn buffer_sha256_hex(bytes: &[u8]) -> String {
     use sha2::{Digest, Sha256};

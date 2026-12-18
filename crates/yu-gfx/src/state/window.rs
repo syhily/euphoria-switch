@@ -1,83 +1,32 @@
+mod args;
+
 use super::*;
+use args::WindowArgs;
+
 impl GfxState {
     pub fn apply_window(&mut self, args: &[ArgValue]) {
         let resolved = self.resolved_owned("WINDOW", args);
-        let mut no: Option<i64> = None;
-        let mut cgid: Option<Vec<u8>> = None;
-        let mut caption: Option<Vec<u8>> = None;
-        let mut e: Option<i64> = None;
-        let mut a: Option<i64> = None;
-        let mut x: Option<i64> = None;
-        let mut y: Option<i64> = None;
-        let mut sx: Option<i64> = None;
-        let mut sy: Option<i64> = None;
-        let mut z: Option<i64> = None;
-        let mut fullscreen: Option<i64> = None;
-        let mut fullscreen_button: Option<i64> = None;
-        let mut max_mode: Option<i64> = None;
-        let mut min_mode: Option<i64> = None;
-        let mut wsx: Option<i64> = None;
-        let mut wsy: Option<i64> = None;
-        let mut minimized: Option<i64> = None;
-        let mut close_mode: Option<i64> = None;
-        let mut unknown: Vec<String> = Vec::new();
-        for r in resolved {
-            let Some(name) = r.name.as_deref() else {
-                self.arg_slot_missing("WINDOW", r.slot);
-                continue;
-            };
-            match name {
-                "NO" => match int_arg(&r.value) {
-                    Some(n) => no = Some(n),
-                    None => self.arg_type("WINDOW", name, "integer", &r.value),
-                },
-                "CGID" => match &r.value {
-                    Value::Str(b) => cgid = Some(b.clone()),
-                    _ => self.arg_type("WINDOW", name, "string", &r.value),
-                },
-                "E" => match int_arg(&r.value) {
-                    Some(n) => e = Some(n),
-                    None => self.arg_type("WINDOW", name, "integer", &r.value),
-                },
-                "A" => match int_arg(&r.value) {
-                    Some(n) => a = Some(n),
-                    None => self.arg_type("WINDOW", name, "integer", &r.value),
-                },
-                "X" => x = int_arg(&r.value),
-                "Y" => y = int_arg(&r.value),
-                "SX" => sx = int_arg(&r.value),
-                "SY" => sy = int_arg(&r.value),
-                "Z" => z = int_arg(&r.value),
-
-                "CAPTION" => match &r.value {
-                    Value::Str(b) => {
-                        caption = Some(if b.is_empty() {
-                            b" ".to_vec()
-                        } else {
-                            b.clone()
-                        });
-                    }
-                    _ => self.arg_type("WINDOW", name, "string", &r.value),
-                },
-                "FULLSCREEN" => fullscreen = int_arg(&r.value),
-                "FULLSCREENBUTTON" => fullscreen_button = int_arg(&r.value),
-
-                "MINIMIZE" => minimized = int_arg(&r.value),
-
-                "CLOSEMODE" => close_mode = int_arg(&r.value),
-
-                "ACTIVE" => {}
-
-                "MAXMODE" => max_mode = int_arg(&r.value),
-                "MINMODE" => min_mode = int_arg(&r.value),
-
-                "WSX" => wsx = int_arg(&r.value),
-                "WSY" => wsy = int_arg(&r.value),
-                "FLASH" | "FLASHTIME" | "MENUID" | "REGIONID" | "DRAGID" | "RESIZE"
-                | "MAXIMIZE" => {}
-                other => unknown.push(other.to_string()),
-            }
-        }
+        let WindowArgs {
+            no,
+            cgid,
+            caption,
+            e,
+            a,
+            x,
+            y,
+            sx,
+            sy,
+            z,
+            fullscreen,
+            fullscreen_button,
+            max_mode,
+            min_mode,
+            wsx,
+            wsy,
+            minimized,
+            close_mode,
+            unknown,
+        } = self.parse_window_args(&resolved);
         let no = no.unwrap_or(0);
         if !(0..=3).contains(&no) {
             self.push_diag(

@@ -1,5 +1,8 @@
+mod cginfo;
 mod compound_cg_value;
-mod gfx_state;
+mod fontinfo;
+mod info;
+mod windowinfo;
 pub use compound_cg_value::compound_cg_value;
 
 use super::*;

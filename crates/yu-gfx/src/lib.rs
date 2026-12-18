@@ -3,7 +3,6 @@
 
 pub mod error;
 pub mod frame;
-pub mod group;
 pub mod host;
 pub mod json;
 pub mod layer;
@@ -24,7 +23,6 @@ pub use frame::{
     FilterMode, FilterSource, FrozenFill, MipFilter, ScreenSnapshot, TextureFilter, Viewport,
     WindowState,
 };
-pub use group::GroupDraw;
 pub use host::{GfxHost, LayerCapture};
 pub use layer::{
     fixed_pipeline_alpha, mask_transition_alpha, mask_transition_normal, shader_alpha, Affine,
@@ -33,6 +31,7 @@ pub use layer::{
     RectI, SizeU32, StageArg, StageOp, StageState, SubtitleOverlay, TextureFactorRule, TextureRef,
     Transform, Transition,
 };
+pub use op::GroupDraw;
 pub use op::{
     CopyKind, CopyOp, CopyRegion, CopySource, CopyTiming, ImageAction, ImageOp, ImageTargetBase,
     MaskDraw, Op, OpStatus,

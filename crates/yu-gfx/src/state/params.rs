@@ -1,4 +1,17 @@
+mod affine;
+mod size;
+
 use super::*;
+use affine::apply_affine_param;
+use size::resolve_layer_size;
+
+fn keyword_int(v: &EngineValue) -> Option<i64> {
+    match v {
+        EngineValue::Int(i) => Some(*i),
+        EngineValue::Float(f) => Some(trunc_f64_to_i64(*f)),
+        EngineValue::Str(_) => None,
+    }
+}
 pub fn apply_layer_params(
     layer: &mut Layer,
     params: &[(std::rc::Rc<str>, EngineValue, bool)],
@@ -11,14 +24,6 @@ pub fn apply_layer_params(
     layer.param_status = LayerStatus::Executable;
     let mut sx: Option<i64> = None;
     let mut sy: Option<i64> = None;
-
-    let kw_int = |v: &EngineValue| -> Option<i64> {
-        match v {
-            EngineValue::Int(i) => Some(*i),
-            EngineValue::Float(f) => Some(trunc_f64_to_i64(*f)),
-            EngineValue::Str(_) => None,
-        }
-    };
 
     let mut affine_touched = false;
 
@@ -33,14 +38,14 @@ pub fn apply_layer_params(
         let offset = if op >= 3 { &false } else { offset };
         match &**name {
             "FILE" | "ID" | "IDNO" => {}
-            "E" => match kw_int(value) {
+            "E" => match keyword_int(value) {
                 Some(n) => layer.set_pending_visible(n != 0),
                 None => diags.push(error::recoverable(
                     error::code::ARG_TYPE,
                     "argument `E` expects an integer",
                 )),
             },
-            "A" => match kw_int(value) {
+            "A" => match keyword_int(value) {
                 Some(n) => layer.set_pending_alpha(n, *offset),
                 None => diags.push(error::recoverable(
                     error::code::ARG_TYPE,
@@ -48,7 +53,7 @@ pub fn apply_layer_params(
                 )),
             },
 
-            "X" => match kw_int(value) {
+            "X" => match keyword_int(value) {
                 Some(n) => {
                     let v = n as f64;
                     layer.transform.x = if *offset { layer.transform.x + v } else { v };
@@ -58,7 +63,7 @@ pub fn apply_layer_params(
                     "argument `X` expects a number",
                 )),
             },
-            "Y" => match kw_int(value) {
+            "Y" => match keyword_int(value) {
                 Some(n) => {
                     let v = n as f64;
                     layer.transform.y = if *offset { layer.transform.y + v } else { v };
@@ -68,7 +73,7 @@ pub fn apply_layer_params(
                     "argument `Y` expects a number",
                 )),
             },
-            "Z" => match kw_int(value) {
+            "Z" => match keyword_int(value) {
                 Some(n) => {
                     layer.z = if *offset { layer.z + n } else { n };
                 }
@@ -77,10 +82,10 @@ pub fn apply_layer_params(
                     "argument `Z` expects a number",
                 )),
             },
-            "SX" => sx = kw_int(value),
-            "SY" => sy = kw_int(value),
+            "SX" => sx = keyword_int(value),
+            "SY" => sy = keyword_int(value),
 
-            "TEX" => match kw_int(value) {
+            "TEX" => match keyword_int(value) {
                 Some(n) => {
                     layer
                         .extra
@@ -92,7 +97,7 @@ pub fn apply_layer_params(
                     "argument `TEX` expects an integer",
                 )),
             },
-            "MODE" => match kw_int(value) {
+            "MODE" => match keyword_int(value) {
                 Some(n) => match BlendMode::from_code(n) {
                     Some(m) => {
                         layer.blend = m;
@@ -133,7 +138,7 @@ pub fn apply_layer_params(
                 )),
             },
             "T" | "TA" => {
-                let Some(n) = kw_int(value) else {
+                let Some(n) = keyword_int(value) else {
                     diags.push(error::recoverable(
                         error::code::ARG_TYPE,
                         format!("argument `{name}` expects an integer"),
@@ -155,7 +160,7 @@ pub fn apply_layer_params(
                 }
             }
 
-            "TIDNO" => match kw_int(value) {
+            "TIDNO" => match keyword_int(value) {
                 Some(n) => {
                     let t = layer.transition.get_or_insert_with(Transition::default);
                     t.tid_no = Some(n);
@@ -217,76 +222,10 @@ pub fn apply_layer_params(
                 layer.extra.insert(std::rc::Rc::clone(name), value.clone());
             }
 
-            "FX" => match kw_int(value) {
-                Some(n) => {
-                    affine_touched = true;
-                    let v = n as f64 / 100.0;
-                    layer.transform.x = if *offset { layer.transform.x + v } else { v }
-                }
-                None => diags.push(error::recoverable(
-                    error::code::ARG_TYPE,
-                    "argument `FX` expects a number",
-                )),
-            },
-            "FY" => match kw_int(value) {
-                Some(n) => {
-                    affine_touched = true;
-                    let v = n as f64 / 100.0;
-                    layer.transform.y = if *offset { layer.transform.y + v } else { v }
-                }
-                None => diags.push(error::recoverable(
-                    error::code::ARG_TYPE,
-                    "argument `FY` expects a number",
-                )),
-            },
-
-            "FBX" | "FBY" | "FCX" | "FCY" | "FEX" | "FEY" | "FEZ" | "FRX" | "FRY" | "FRZ" => {
-                let Some(v) = kw_int(value).map(|n| n as f64) else {
-                    diags.push(error::recoverable(
-                        error::code::ARG_TYPE,
-                        format!("argument `{name}` expects a number"),
-                    ));
-                    continue;
-                };
-                let Some(slot) = affine_slot(&mut layer.transform.affine, name) else {
-                    diags.push(error::recoverable(
-                        error::code::PARAM_NONVISUAL,
-                        format!("argument `{name}` has no matching affine field"),
-                    ));
-                    continue;
-                };
-                affine_touched = true;
-                *slot = if *offset { *slot + v } else { v };
+            "FX" | "FY" | "FBX" | "FBY" | "FCX" | "FCY" | "FEX" | "FEY" | "FEZ" | "FRX" | "FRY"
+            | "FRZ" | "FSD" | "FMD" | "FQU" | "F" => {
+                affine_touched |= apply_affine_param(layer, name, value, *offset, &mut diags);
             }
-            "FSD" | "FMD" | "FQU" | "F" => {
-                let Some(n) = kw_int(value) else {
-                    diags.push(error::recoverable(
-                        error::code::ARG_TYPE,
-                        format!("argument `{name}` expects an integer"),
-                    ));
-                    continue;
-                };
-
-                affine_touched = true;
-                let a = &mut layer.transform.affine;
-                match &**name {
-                    "FSD" => {
-                        let v = n as i32;
-                        a.sd = if *offset { a.sd.wrapping_add(v) } else { v };
-                    }
-                    "FMD" => {
-                        let v = n as i32;
-                        a.md = if *offset { a.md.wrapping_add(v) } else { v };
-                    }
-
-                    "FQU" => a.qu = n as i8,
-                    _ => {
-                        let v = n as i16;
-                        a.flags = if *offset { a.flags.wrapping_add(v) } else { v };
-                    }
-                }
-            }
-
             "FID" => {
                 layer.extra.insert(std::rc::Rc::clone(name), value.clone());
             }
@@ -333,89 +272,8 @@ pub fn apply_layer_params(
     }
     if layer.mask.is_some() {}
 
-    if is_group {
-        let current = layer.group_size();
-        let sx = sx.or(current.map(|s| i64::from(s.width)));
-        let sy = sy.or(current.map(|s| i64::from(s.height)));
-        if let (Some(sx), Some(sy)) = (sx, sy) {
-            match (u32::try_from(sx), u32::try_from(sy)) {
-                (Ok(w), Ok(h)) => {
-                    layer.kind = LayerKind::Group {
-                        size: Some(SizeU32 {
-                            width: w,
-                            height: h,
-                        }),
-                    };
-                }
-                _ => diags.push(error::recoverable(
-                    error::code::ARG_TYPE,
-                    format!("layer group SX={sx} SY={sy} exceeds u32"),
-                )),
-            }
-        }
-    } else {
-        if let Some(v) = sx {
-            layer
-                .extra
-                .insert(std::rc::Rc::from("SX"), EngineValue::Int(v));
-        }
-        if let Some(v) = sy {
-            layer
-                .extra
-                .insert(std::rc::Rc::from("SY"), EngineValue::Int(v));
-        }
+    resolve_layer_size(layer, sx, sy, is_group, copy_rect, &mut diags);
 
-        let current = if sx.is_some() || sy.is_some() {
-            copy_rect.unwrap_or_else(|| layer.image_size())
-        } else {
-            None
-        };
-        let w = sx.or_else(|| current.map(|s| i64::from(s.width)));
-        let h = sy.or_else(|| current.map(|s| i64::from(s.height)));
-        match (w, h) {
-            (Some(w), Some(h)) => match (u32::try_from(w), u32::try_from(h)) {
-                (Ok(w), Ok(h)) => {
-                    layer.kind = LayerKind::Image {
-                        size: Some(SizeU32 {
-                            width: w,
-                            height: h,
-                        }),
-                    };
-
-                    layer.display_rect = None;
-                }
-                _ => diags.push(error::recoverable(
-                    error::code::ARG_TYPE,
-                    format!("image layer SX={w} SY={h} exceeds u32"),
-                )),
-            },
-            (Some(w), None) | (None, Some(w)) => {
-                let other = 1i64;
-                let (w, h) = if h.is_none() { (w, other) } else { (other, w) };
-                match (u32::try_from(w), u32::try_from(h)) {
-                    (Ok(w), Ok(h)) => {
-                        layer.kind = LayerKind::Image {
-                            size: Some(SizeU32 {
-                                width: w,
-                                height: h,
-                            }),
-                        };
-
-                        layer.display_rect = None;
-                        diags.push(error::recoverable(
-                            error::code::IMAGE_SIZE_UNSUPPORTED,
-                            "image layer given only one of SX/SY: the missing axis defaults to 1 per the engine layer constructor",
-                        ));
-                    }
-                    _ => diags.push(error::recoverable(
-                        error::code::ARG_TYPE,
-                        format!("image layer SX={w} SY={h} exceeds u32"),
-                    )),
-                }
-            }
-            (None, None) => {}
-        }
-    }
     layer.refresh_status();
     diags
 }

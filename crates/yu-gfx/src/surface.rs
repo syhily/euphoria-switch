@@ -1,4 +1,6 @@
+mod asset;
 mod frozen_surface;
+pub use asset::{FrozenAsset, ResidentAssets};
 pub use frozen_surface::FrozenSurface;
 
 pub mod composite;
@@ -8,10 +10,7 @@ pub mod merge;
 pub mod rotation;
 pub mod scale;
 
-use std::cell::RefCell;
-use std::rc::{Rc, Weak};
-
-use rustc_hash::{FxHashMap, FxHashSet};
+use std::rc::Rc;
 
 use crate::{FrozenFill, SizeU32};
 
@@ -168,66 +167,6 @@ impl PixelStorage {
     }
 }
 
-#[derive(Clone)]
-pub struct FrozenAsset {
-    pub key: Rc<[u8]>,
-    source_file: Option<Rc<[u8]>>,
-    storage: PixelStorage,
-    canvas: SizeU32,
-    origin: (u32, u32),
-    covered: SizeU32,
-    display: SizeU32,
-}
-
-impl FrozenAsset {
-    pub fn region(&self) -> ((u32, u32), SizeU32) {
-        (self.origin, self.covered)
-    }
-
-    pub fn canvas(&self) -> SizeU32 {
-        self.canvas
-    }
-
-    pub fn is_full(&self) -> bool {
-        self.origin == (0, 0)
-            && self.covered == self.canvas
-            && match &self.storage {
-                PixelStorage::Ready(pixels) => {
-                    (pixels.width, pixels.height) == (self.canvas.width, self.canvas.height)
-                }
-                PixelStorage::Composite(op) => op.size() == self.canvas,
-            }
-    }
-
-    pub fn pixels(&self) -> &Rc<Texture> {
-        match &self.storage {
-            PixelStorage::Ready(pixels) => pixels,
-            PixelStorage::Composite(op) => op.pixels(),
-        }
-    }
-}
-
-impl std::fmt::Debug for FrozenAsset {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("FrozenAsset")
-            .field("canvas", &self.canvas)
-            .field("covered", &self.covered)
-            .finish_non_exhaustive()
-    }
-}
-
-impl PartialEq for FrozenAsset {
-    fn eq(&self, other: &Self) -> bool {
-        self.storage.same_version(&other.storage)
-            && self.key == other.key
-            && self.source_file == other.source_file
-            && self.origin == other.origin
-            && self.canvas == other.canvas
-            && self.covered == other.covered
-            && self.display == other.display
-    }
-}
-
 fn paint_axis(start: i64, end: i64, limit: u32) -> (u32, u32) {
     if limit == 0 {
         return (0, 0);
@@ -242,76 +181,4 @@ pub(crate) fn clip_axis(start: i64, end: i64, limit: u32) -> (u32, u32) {
     let left = start.clamp(0, i64::from(limit));
     let right = end.saturating_add(1).clamp(0, i64::from(limit));
     (left as u32, (right - left).max(0) as u32)
-}
-
-#[derive(Clone, Default)]
-pub struct ResidentAssets {
-    pixels: Rc<RefCell<FxHashMap<Rc<[u8]>, Weak<Texture>>>>,
-    alpha_channels: Rc<RefCell<FxHashSet<Rc<[u8]>>>>,
-    missing: Rc<RefCell<FxHashSet<Rc<[u8]>>>>,
-}
-
-impl ResidentAssets {
-    pub fn publish(&self, key: Rc<[u8]>, pixels: &Rc<Texture>) {
-        self.missing.borrow_mut().remove(&key);
-        self.pixels.borrow_mut().insert(key, Rc::downgrade(pixels));
-    }
-
-    pub fn set_alpha_channel(&self, key: Rc<[u8]>, present: bool) {
-        if present {
-            self.missing.borrow_mut().remove(&key);
-            self.alpha_channels.borrow_mut().insert(key);
-        } else {
-            self.alpha_channels.borrow_mut().remove(&key);
-        }
-    }
-
-    pub fn has_alpha_channel(&self, key: &[u8]) -> bool {
-        self.alpha_channels.borrow().contains(key)
-    }
-
-    pub fn forget(&self, key: &[u8]) {
-        self.pixels.borrow_mut().remove(key);
-        self.alpha_channels.borrow_mut().remove(key);
-    }
-
-    pub fn mark_missing(&self, key: &[u8]) {
-        self.missing.borrow_mut().insert(Rc::from(key));
-    }
-
-    pub(crate) fn is_missing(&self, key: &[u8]) -> bool {
-        self.missing.borrow().contains(key)
-    }
-
-    pub fn shared(&self, key: &[u8]) -> Option<Rc<Texture>> {
-        self.pixels.borrow().get(key)?.upgrade()
-    }
-
-    pub(crate) fn freeze(&self, key: &[u8]) -> Option<FrozenAsset> {
-        let entries = self.pixels.borrow();
-        let (key, weak) = entries.get_key_value(key)?;
-        FrozenAsset::from_pixels(Rc::clone(key), weak.upgrade()?)
-    }
-}
-
-impl FrozenAsset {
-    pub fn from_pixels(key: Rc<[u8]>, pixels: Rc<Texture>) -> Option<Self> {
-        let len = u64::from(pixels.width) * u64::from(pixels.height);
-        if len == 0 || len.checked_mul(4)? != pixels.rgba.len() as u64 {
-            return None;
-        }
-        let size = SizeU32 {
-            width: pixels.width,
-            height: pixels.height,
-        };
-        Some(FrozenAsset {
-            source_file: Some(Rc::clone(&key)),
-            key,
-            canvas: size,
-            origin: (0, 0),
-            covered: size,
-            display: size,
-            storage: PixelStorage::Ready(pixels),
-        })
-    }
 }

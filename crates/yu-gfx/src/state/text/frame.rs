@@ -152,4 +152,8 @@ impl GfxState {
             .map(|(id, t)| (id.clone(), t.revision))
             .collect()
     }
+
+    pub(crate) fn current_text_codec(&self) -> yu_format::Codec {
+        self.text_codec
+    }
 }

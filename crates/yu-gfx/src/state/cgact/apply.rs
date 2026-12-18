@@ -1,3 +1,4 @@
+use super::super::cg::{image_action, selected_cgact_action};
 use super::*;
 
 impl GfxState {

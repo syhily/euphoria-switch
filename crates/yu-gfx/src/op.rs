@@ -3,10 +3,16 @@ pub use image_action::ImageAction;
 
 use std::sync::Arc;
 
-use crate::group::GroupDraw;
 use crate::layer::{CopyId, EngineValue, Layer, LayerId, SizeU32, TextureRef};
 use crate::text::TextDraw;
 use crate::transition::TransitionDraw;
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct GroupDraw {
+    pub layer: Arc<Layer>,
+
+    pub offscreen: crate::layer::LayerId,
+}
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Op {

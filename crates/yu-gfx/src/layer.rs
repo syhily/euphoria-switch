@@ -1,5 +1,7 @@
-mod layer_group;
-pub use layer_group::Layer;
+mod engine_value;
+mod texture;
+pub use engine_value::EngineValue;
+pub use texture::{CopyId, ImageFormat, TextureRef};
 
 pub mod blend;
 pub use blend::{
@@ -11,7 +13,126 @@ pub use affine::{mask_transition_alpha, mask_transition_normal, Affine, Transfor
 
 use std::collections::BTreeMap;
 
-use yu_model::value::Value;
+#[derive(Clone, Debug, PartialEq)]
+pub struct Layer {
+    pub id: LayerId,
+
+    pub seq: u64,
+
+    pub z: i64,
+
+    pub alpha: i16,
+    pub pending_alpha: i16,
+    pub pending_alpha_dirty: bool,
+
+    pub blend: BlendMode,
+
+    pub visible: bool,
+    pub pending_visible: bool,
+    pub pending_visible_dirty: bool,
+    pub kind: LayerKind,
+    pub texture: TextureRef,
+
+    pub display_rect: Option<CopyId>,
+
+    pub fill: Option<[u8; 4]>,
+
+    pub parts: Vec<Part>,
+    pub transform: Transform,
+
+    pub mask: Option<LayerId>,
+
+    pub transition: Option<Transition>,
+
+    pub clip: Option<RectI>,
+
+    pub tex: i64,
+
+    pub alpha_aware: bool,
+
+    pub movie: Option<MovieState>,
+
+    pub status: LayerStatus,
+
+    pub texture_status: LayerStatus,
+
+    pub param_status: LayerStatus,
+
+    pub extra: BTreeMap<std::rc::Rc<str>, EngineValue>,
+}
+
+impl Layer {
+    pub fn set_pending_alpha(&mut self, value: i64, relative: bool) {
+        let base = if relative { i64::from(self.alpha) } else { 0 };
+        self.pending_alpha = base.saturating_add(value).clamp(0, 256) as i16;
+        self.pending_alpha_dirty = true;
+    }
+
+    pub fn set_pending_visible(&mut self, value: bool) {
+        self.pending_visible = value;
+        self.pending_visible_dirty = true;
+    }
+
+    pub fn has_pending_ea(&self) -> bool {
+        self.pending_visible_dirty || self.pending_alpha_dirty
+    }
+
+    pub fn flush_pending_ea(&mut self) -> bool {
+        let before = (self.visible, self.alpha);
+        if self.pending_visible_dirty {
+            self.visible = self.pending_visible;
+            self.pending_visible_dirty = false;
+        }
+        if self.pending_alpha_dirty {
+            self.alpha = self.pending_alpha;
+            self.pending_alpha_dirty = false;
+        }
+        before != (self.visible, self.alpha)
+    }
+
+    pub fn is_group(&self) -> bool {
+        matches!(self.kind, LayerKind::Group { .. })
+    }
+
+    pub fn group_size(&self) -> Option<SizeU32> {
+        match self.kind {
+            LayerKind::Group { size } => size,
+            LayerKind::Image { .. } => None,
+        }
+    }
+
+    pub fn image_size(&self) -> Option<SizeU32> {
+        match self.kind {
+            LayerKind::Image { size } => size,
+            LayerKind::Group { .. } => None,
+        }
+    }
+
+    pub fn affine_scale(&self) -> (f64, f64) {
+        (
+            self.transform.affine.bx / 10000.0,
+            self.transform.affine.by / 10000.0,
+        )
+    }
+
+    pub(crate) fn refresh_status(&mut self) {
+        self.status = match self.texture_status {
+            LayerStatus::Executable => self.param_status,
+            other => other,
+        };
+    }
+
+    pub(crate) fn set_texture_status(&mut self, status: LayerStatus) {
+        self.texture_status = status;
+        self.refresh_status();
+    }
+
+    pub(crate) fn reset_status(&mut self) {
+        self.texture_status = LayerStatus::Executable;
+        self.param_status = LayerStatus::Executable;
+        self.refresh_status();
+    }
+}
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct LayerId(pub std::sync::Arc<[u8]>);
@@ -59,54 +180,6 @@ impl LayerId {
     }
 }
 
-#[derive(Clone, Debug, PartialEq)]
-pub enum EngineValue {
-    Int(i64),
-    Float(f64),
-    Str(Vec<u8>),
-}
-
-impl EngineValue {
-    pub fn from_value(v: &Value) -> Self {
-        match v {
-            Value::Int(i) => Self::Int(*i),
-            Value::Float(f) => Self::Float(*f),
-            Value::Str(b) => Self::Str(b.clone()),
-        }
-    }
-
-    pub fn as_int(&self) -> Option<i64> {
-        match self {
-            Self::Int(i) => Some(*i),
-            Self::Float(f) if f.fract() == 0.0 => Some(*f as i64),
-            _ => None,
-        }
-    }
-
-    pub fn as_f64(&self) -> Option<f64> {
-        match self {
-            Self::Int(i) => Some(*i as f64),
-            Self::Float(f) => Some(*f),
-            Self::Str(_) => None,
-        }
-    }
-
-    pub fn as_px(&self) -> Option<i64> {
-        match self {
-            Self::Int(i) => Some(*i),
-            Self::Float(f) if f.is_finite() => Some(f.round() as i64),
-            _ => None,
-        }
-    }
-
-    pub fn as_bytes(&self) -> Option<&[u8]> {
-        match self {
-            Self::Str(b) => Some(b),
-            _ => None,
-        }
-    }
-}
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct SizeU32 {
     pub width: u32,
@@ -119,21 +192,6 @@ pub struct RectI {
     pub y: i64,
     pub width: i64,
     pub height: i64,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum TextureRef {
-    Asset(Vec<u8>),
-
-    SolidBlack1x1,
-
-    Offscreen(LayerId),
-
-    Snapshot(CopyId),
-
-    Movie { asset: Vec<u8>, frame: u32 },
-
-    None,
 }
 
 pub use yu_model::event::MovieInfo;
@@ -159,91 +217,6 @@ pub struct MovieState {
     pub info: MovieInfo,
 
     pub frame: u32,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct CopyId(pub u64);
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum ImageFormat {
-    Png,
-    Bmp,
-    Jpg,
-    Gif,
-
-    Psb,
-
-    Webp,
-
-    Ydg,
-
-    Jxl,
-
-    Qoi,
-
-    Avif,
-
-    Other(u8),
-}
-
-impl ImageFormat {
-    pub fn from_code(code: u8) -> Self {
-        match code {
-            1 => Self::Png,
-            2 => Self::Bmp,
-            3 => Self::Jpg,
-            4 => Self::Gif,
-            5 => Self::Psb,
-            other => Self::Other(other),
-        }
-    }
-
-    pub fn from_code_v500(code: u8) -> Self {
-        match code {
-            1 => Self::Bmp,
-            2 => Self::Png,
-            3 => Self::Jpg,
-            4 => Self::Gif,
-            5 => Self::Ydg,
-            6 => Self::Webp,
-            7 => Self::Jxl,
-            8 => Self::Qoi,
-            9 => Self::Avif,
-            other => Self::Other(other),
-        }
-    }
-
-    pub fn extension(self) -> Option<&'static str> {
-        match self {
-            Self::Png => Some(".png"),
-            Self::Bmp => Some(".bmp"),
-            Self::Jpg => Some(".jpg"),
-            Self::Gif => Some(".gif"),
-            Self::Psb => Some(".psb"),
-            Self::Webp => Some(".webp"),
-            Self::Ydg => Some(".ydg"),
-            Self::Jxl => Some(".jxl"),
-            Self::Qoi => Some(".qoi"),
-            Self::Avif => Some(".avif"),
-            Self::Other(_) => None,
-        }
-    }
-
-    pub fn as_str(self) -> &'static str {
-        match self {
-            Self::Png => "png",
-            Self::Bmp => "bmp",
-            Self::Jpg => "jpg",
-            Self::Gif => "gif",
-            Self::Psb => "psb",
-            Self::Webp => "webp",
-            Self::Ydg => "ydg",
-            Self::Jxl => "jxl",
-            Self::Qoi => "qoi",
-            Self::Avif => "avif",
-            Self::Other(_) => "other",
-        }
-    }
 }
 
 pub fn fixed_pipeline_alpha(a: i16) -> f64 {

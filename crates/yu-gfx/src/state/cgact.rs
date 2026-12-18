@@ -1,9 +1,14 @@
-mod cgact_group;
+mod apply;
+mod copies;
+mod copy;
 mod freeze;
-mod gfx_state;
+mod image;
+mod image_target;
+mod snapshots;
 mod supersede;
+mod swap;
+mod text;
+mod transition;
 mod update;
 
 use super::*;
-
-impl GfxState {}
