@@ -9,8 +9,7 @@ fn derives_address_forms_from_script_assignments() -> Result<()> {
     if !root.join("game/pac/bn.ypf").is_file() {
         return Ok(());
     }
-    let rows =
-        std::fs::read_to_string(root.join("switch/translate/literals/literals.jsonl"))?;
+    let rows = std::fs::read_to_string(root.join("switch/translate/literals/literals.jsonl"))?;
     let translations: BTreeMap<String, String> = rows
         .lines()
         .filter_map(|line| serde_json::from_str::<Value>(line).ok())

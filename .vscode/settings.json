@@ -17,6 +17,7 @@
         "fileact",
         "flate",
         "getrandom",
+        "glsl",
         "imagefilters",
         "imageop",
         "kata",

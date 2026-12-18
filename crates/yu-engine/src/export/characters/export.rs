@@ -33,7 +33,7 @@ pub(crate) fn export_characters(
 
     if let Some(path) = profile.char_def.as_deref() {
         let codec = profile.codec.unwrap_or(fallback_codec);
-        let encoded = codec.encode_lossy(path, path.as_bytes());
+        let encoded = codec.encode_lossy(path);
         if let Ok(key_bytes) = LookupKey::new(&encoded, CODEC) {
             if source.exists(&key_bytes) {
                 let bytes = source

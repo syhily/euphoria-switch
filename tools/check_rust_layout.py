@@ -10,7 +10,6 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 MAX_LINES = 300
 LINE_EXEMPT = [
-    "crates/yu-format/src/codec/table_",
     "crates/yu-backend-deko3d/src/ffi.rs",
 ]
 LINE_EXEMPT += [
@@ -33,7 +32,6 @@ LINE_EXEMPT += [
     "crates/yu-engine/src/uif.rs",
     "crates/yu-engine/src/uif/parse.rs",
     "crates/yu-font/src/render.rs",
-    "crates/yu-format/src/codec/codec.rs",
     "crates/yu-gfx/src/frame.rs",
     "crates/yu-gfx/src/layer/blend/blend_mode.rs",
     "crates/yu-gfx/src/state/cg/cg_group.rs",

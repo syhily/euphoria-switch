@@ -112,37 +112,9 @@ fn score_one(codec: Codec, bytes: &[u8], out: &mut Score) {
     out.total_bytes += bytes.len();
     let mut i = 0usize;
     while i < bytes.len() {
-        if bytes[i] < 0x80 {
-            classify(bytes[i] as char, out);
-            i += 1;
-            continue;
-        }
-        let step = match codec {
-            Codec::Cp932 => super::CP932_TABLE.step(bytes, i),
-            Codec::Gbk => super::GBK_TABLE.step(bytes, i),
-
-            Codec::Big5 => super::BIG5_TABLE.step(bytes, i),
-            Codec::Cp949 => super::CP949_TABLE.step(bytes, i),
-            Codec::Cp1252 => super::CP1252_TABLE.step(bytes, i),
-            Codec::Utf8 => match codec.next_char(bytes, i) {
-                Some((ch, width)) => {
-                    classify(ch, out);
-                    i += width;
-                    continue;
-                }
-                None => {
-                    out.illegal_bytes += 1;
-                    i += 1;
-
-                    continue;
-                }
-            },
-        };
-        match step {
-            Some((unit, width)) => {
-                if let Some(ch) = char::from_u32(u32::from(unit)) {
-                    classify(ch, out);
-                }
+        match codec.next_char(bytes, i) {
+            Some((ch, width)) => {
+                classify(ch, out);
                 i += width;
             }
             None => {

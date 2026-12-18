@@ -66,7 +66,7 @@
 
 ## 提交前校验
 
-每次克隆后执行一次 `git config core.hooksPath hooks`。从仓库根目录运行以下命令：
+安装 [pre-commit](https://pre-commit.com)（`brew install pre-commit` 或 `pipx install pre-commit`）后，每次克隆执行一次 `pre-commit install` 启用提交钩子；钩子定义在仓库根目录的 `.pre-commit-config.yaml`。从仓库根目录运行以下命令：
 
 | 检查范围 | 命令 |
 | --- | --- |
@@ -74,6 +74,6 @@
 | 暂存区与 HEAD 的规则差异 | `yu-translate rules --diff HEAD --staged` |
 | 本次提交的翻译检查 | `yu-translate rules --check --strict --staged` |
 
-提交钩子校验契约结构和引用，并按 HEAD 对比新增的译文阻断项。删除规则、降低等级或调整豁免时，核对列出的新旧内容。确认后把提示给出的 `YU_TRANSLATE_CONFIRM=确认码` 放在本次 `git commit` 命令前。结构错误及新增违规须修复并重新暂存。
+暂存 `docs/translate/contracts/` 下的 Markdown 时，提交钩子校验契约结构和引用，并按 HEAD 对比新增的译文阻断项。删除规则、降低等级或调整豁免时，核对列出的新旧内容。确认后把提示给出的 `YU_TRANSLATE_CONFIRM=确认码` 放在本次 `git commit` 命令前。结构错误及新增违规须修复并重新暂存。
 
 改完契约后，按[处理规范变更](tools.md#处理规范变更)复核受影响的译文。

@@ -65,8 +65,7 @@ YU_SMOKE_GAME=target/nsp/romfs/game YU_AOT_RS="$PWD/../target/yu-native.rs" \
   cargo test --profile fast --locked -p yu-host-switch --test save_roundtrip --test resource_lifecycle -- --ignored --test-threads=1
 ```
 
-Enable the pre-commit hook once per clone: `git config core.hooksPath hooks`. It blocks
-commits with unformatted Rust and checks staged [translation contracts](translate/maintenance.md#提交前校验) when `docs/translate/contracts/`, translation data, the CLI or the hook change. The editable guides live directly in `docs/translate/`.
+Install [pre-commit](https://pre-commit.com) once per machine (`brew install pre-commit` or `pipx install pre-commit`), then enable the hook once per clone: `pre-commit install`. The hooks are defined in `.pre-commit-config.yaml`. They block commits with unformatted Rust or a broken Rust layout, and check staged [translation contracts](translate/maintenance.md#提交前校验) when a Markdown file under `docs/translate/contracts/` changes. Hooks see only the staged content. The editable guides live directly in `docs/translate/`.
 
 ## Translation tools
 

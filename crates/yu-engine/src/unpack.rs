@@ -164,7 +164,7 @@ fn encode_virtual_path(path: &str, codec: TextCodec) -> Vec<u8> {
     if codec == TextCodec::Utf8 {
         path.as_bytes().to_vec()
     } else {
-        codec.encode_lossy(path, path.as_bytes())
+        codec.encode_lossy(path)
     }
 }
 

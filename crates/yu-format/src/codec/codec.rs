@@ -1,3 +1,6 @@
+use encoding_rs::{DecoderResult, Encoding, BIG5, EUC_KR, GBK, SHIFT_JIS, WINDOWS_1252};
+
+use super::encode_map::decode_back_map;
 use super::*;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -106,15 +109,12 @@ impl Codec {
             let text = std::str::from_utf8(bytes.get(i..i + width)?).ok()?;
             return Some((text.chars().next()?, width));
         }
-        let (unit, width) = match self {
-            Codec::Cp932 => CP932_TABLE.step(bytes, i),
-            Codec::Gbk => GBK_TABLE.step(bytes, i),
-            Codec::Big5 => BIG5_TABLE.step(bytes, i),
-            Codec::Cp949 => CP949_TABLE.step(bytes, i),
-            Codec::Cp1252 => CP1252_TABLE.step(bytes, i),
-            Codec::Utf8 => unreachable!("UTF-8 is handled separately above"),
-        }?;
-        Some((char::from_u32(u32::from(unit))?, width))
+        let encoding = self.encoding()?;
+        if let Some(ch) = decode_one(encoding, &bytes[i..i + 1]) {
+            return Some((ch, 1));
+        }
+        let pair = bytes.get(i..i + 2)?;
+        decode_one(encoding, pair).map(|ch| (ch, 2))
     }
 
     #[must_use]
@@ -141,18 +141,21 @@ impl Codec {
         if u < 0x80 {
             return Some(u as u16);
         }
-        if self == Codec::Utf8 {
-            return None;
+        let text = ch.to_string();
+        let (bytes, _, had_errors) = self.encoding()?.encode(&text);
+        if !had_errors {
+            match bytes.as_ref() {
+                [single] if *single >= 0x80 => return Some(u16::from(*single)),
+                [lead, trail] => return Some(u16::from(*lead) | (u16::from(*trail) << 8)),
+                _ => {}
+            }
         }
-        encode_map(self).get(&ch).copied()
+        decode_back_map(self).get(&ch).copied()
     }
 
     #[must_use]
     pub fn can_encode(self, ch: char) -> bool {
-        if self == Codec::Utf8 {
-            return true;
-        }
-        ch.is_ascii() || encode_map(self).contains_key(&ch)
+        self == Codec::Utf8 || self.encode_char(ch).is_some()
     }
 
     pub fn from_name(name: &str) -> Result<Self, Diag> {
@@ -196,32 +199,19 @@ impl Codec {
         let mut out = String::with_capacity(bytes.len());
         let mut i = 0usize;
         while i < bytes.len() {
-            let b = bytes[i];
-            if b < 0x80 {
-                out.push(b as char);
-                i += 1;
-                continue;
-            }
-            let step = match self {
-                Codec::Cp932 => CP932_TABLE.step(bytes, i),
-                Codec::Gbk => GBK_TABLE.step(bytes, i),
-                Codec::Big5 => BIG5_TABLE.step(bytes, i),
-                Codec::Cp949 => CP949_TABLE.step(bytes, i),
-                Codec::Cp1252 => CP1252_TABLE.step(bytes, i),
-                Codec::Utf8 => unreachable!("UTF-8 is handled at the start of the function"),
-            };
-            match step {
-                Some((unit, width)) => {
-                    out.push(char::from_u32(u32::from(unit)).ok_or_else(|| {
-                        invalid(origin, i, &format!("invalid code point U+{unit:04X}"))
-                    })?);
+            match self.next_char(bytes, i) {
+                Some((ch, width)) => {
+                    out.push(ch);
                     i += width;
                 }
                 None => {
                     return Err(invalid(
                         origin,
                         i,
-                        &format!("invalid or incomplete byte sequence starting at 0x{b:02X}"),
+                        &format!(
+                            "invalid or incomplete byte sequence starting at 0x{:02X}",
+                            bytes[i]
+                        ),
                     ));
                 }
             }
@@ -233,28 +223,16 @@ impl Codec {
         if self == Codec::Utf8 {
             return Ok(text.as_bytes().to_vec());
         }
-        let map = encode_map(self);
         let mut out = Vec::with_capacity(text.len());
         for (index, ch) in text.char_indices() {
-            let u = u32::from(ch);
-            if u < 0x80 {
-                out.push(u as u8);
-                continue;
-            }
-            match map.get(&ch) {
-                Some(&code_point) => {
-                    if code_point < 0x100 {
-                        out.push(code_point as u8);
-                    } else {
-                        out.push((code_point & 0xff) as u8);
-                        out.push((code_point >> 8) as u8);
-                    }
-                }
+            match self.encode_char(ch) {
+                Some(code) => push_code(&mut out, code),
                 None => {
                     return Err(Diag::fatal(code::CODEC_INVALID, Boundary::Format)
                         .at_data(origin, index as u64)
                         .with_detail(format!(
-                            "character U+{u:04X} ({ch:?}) is not mappable in {}",
+                            "character U+{:04X} ({ch:?}) is not mappable in {}",
+                            u32::from(ch),
                             self.as_str()
                         )));
                 }
@@ -264,45 +242,49 @@ impl Codec {
     }
 
     #[must_use]
-    pub fn encode_lossy(self, text: &str, origin: &[u8]) -> Vec<u8> {
+    pub fn encode_lossy(self, text: &str) -> Vec<u8> {
         if self == Codec::Utf8 {
             return text.as_bytes().to_vec();
         }
-        match self.encode(text, origin) {
-            Ok(bytes) => bytes,
-            Err(_) => {
-                let map = encode_map(self);
-                let mut out = Vec::with_capacity(text.len());
-                for ch in text.chars() {
-                    let u = u32::from(ch);
-                    if u < 0x80 {
-                        out.push(u as u8);
-                        continue;
-                    }
-                    match map.get(&ch) {
-                        Some(&code_point) if code_point < 0x100 => out.push(code_point as u8),
-                        Some(&code_point) => {
-                            out.push((code_point & 0xff) as u8);
-                            out.push((code_point >> 8) as u8);
-                        }
-                        None => out.push(b'?'),
-                    }
-                }
-                out
+        let mut out = Vec::with_capacity(text.len());
+        for ch in text.chars() {
+            match self.encode_char(ch) {
+                Some(code) => push_code(&mut out, code),
+                None => out.push(b'?'),
             }
         }
+        out
     }
 
-    #[doc(hidden)]
-    #[must_use]
-    pub fn table_audit(self) -> (usize, usize) {
+    fn encoding(self) -> Option<&'static Encoding> {
         match self {
-            Codec::Cp932 => (table_cp932::DOUBLE_ENTRIES, table_cp932::ALIASES),
-            Codec::Gbk => (table_gbk::DOUBLE_ENTRIES, table_gbk::ALIASES),
-            Codec::Big5 => (table_big5::DOUBLE_ENTRIES, table_big5::ALIASES),
-            Codec::Cp949 => (table_cp949::DOUBLE_ENTRIES, table_cp949::ALIASES),
-            Codec::Cp1252 => (table_cp1252::SINGLE_ENTRIES, table_cp1252::ALIASES),
-            Codec::Utf8 => (0, 0),
+            Codec::Cp932 => Some(SHIFT_JIS),
+            Codec::Gbk => Some(GBK),
+            Codec::Big5 => Some(BIG5),
+            Codec::Cp949 => Some(EUC_KR),
+            Codec::Cp1252 => Some(WINDOWS_1252),
+            Codec::Utf8 => None,
         }
     }
+}
+
+fn push_code(out: &mut Vec<u8>, code: u16) {
+    if code < 0x100 {
+        out.push(code as u8);
+    } else {
+        out.push(code as u8);
+        out.push((code >> 8) as u8);
+    }
+}
+
+fn decode_one(encoding: &'static Encoding, bytes: &[u8]) -> Option<char> {
+    let mut decoder = encoding.new_decoder_without_bom_handling();
+    let mut buf = [0u8; 4];
+    let (result, _, written) = decoder.decode_to_utf8_without_replacement(bytes, &mut buf, true);
+    if !matches!(result, DecoderResult::InputEmpty) {
+        return None;
+    }
+    let mut chars = std::str::from_utf8(&buf[..written]).ok()?.chars();
+    let first = chars.next()?;
+    chars.next().is_none().then_some(first)
 }

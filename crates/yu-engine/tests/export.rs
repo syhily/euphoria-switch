@@ -47,7 +47,7 @@ fn literal_payload_supports_backtick_and_single_quote() {
 fn gosub_arg_literals_keep_positions_for_empty_and_dynamic_params() {
     let mut args = Vec::new();
     let mut push = |text: &str| -> (u32, u32) {
-        let encoded = yu_format::Codec::Cp932.encode_lossy(text, b"test");
+        let encoded = yu_format::Codec::Cp932.encode_lossy(text);
         let mut quoted = vec![b'"'];
         quoted.extend_from_slice(&encoded);
         quoted.push(b'"');

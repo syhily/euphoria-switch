@@ -26,7 +26,7 @@ points with their container definition, and `switch/` holds the inputs they pack
 ```text
 crates/                 cargo workspace members, one yu-* crate per concern
 docs/                   manuals and design notes
-hooks/                  pre-commit hook
+.pre-commit-config.yaml pre-commit hook definitions
 switch/                 application.json, icon.jpg, assets/ (localized cg/cgsys), fonts/, translate/, licenses/, subtitles/
 third_party/            bootstrapped libc and uam sources plus their Switch patches
 tools/                  build/ (env.sh, build.sh, docker-build.sh, Dockerfile, review.sh), decrypt/, dksh,
