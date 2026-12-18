@@ -4,9 +4,9 @@ use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 use yu_diag::Diag;
-use yu_rt::event::{ArgValue, CapturedImage, Domain, GraphicsHost, MovieInfo, NumberedCg, VmEvent};
-use yu_rt::value::Value;
-use yu_rt::Vm;
+use yu_vm::event::{ArgValue, CapturedImage, Domain, GraphicsHost, MovieInfo, NumberedCg, VmEvent};
+use yu_vm::value::Value;
+use yu_vm::Vm;
 
 #[derive(Debug, Default, PartialEq)]
 pub struct HostCost {
@@ -19,7 +19,7 @@ pub type GraphicsProfile = BTreeMap<&'static str, HostCost>;
 
 #[derive(Debug, PartialEq)]
 pub struct PumpSample {
-    pub scheduler: yu_rt::task::PumpProfile,
+    pub scheduler: yu_vm::task::PumpProfile,
     pub tasks_stepped: u64,
     pub logical_frames: u32,
     pub sound: Option<GraphicsProfile>,
@@ -79,7 +79,7 @@ fn command(name: &str) -> &'static str {
     }
 }
 
-impl yu_rt::event::SoundHost for TimedHost<dyn yu_rt::event::SoundHost> {
+impl yu_vm::event::SoundHost for TimedHost<dyn yu_vm::event::SoundHost> {
     fn advance(&mut self, now_ms: u32) {
         self.measure("advance", 1, |host| host.advance(now_ms));
     }

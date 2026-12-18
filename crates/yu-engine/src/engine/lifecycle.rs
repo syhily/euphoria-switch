@@ -12,17 +12,17 @@ impl Engine {
 
     pub fn read_variable(
         &self,
-        var: yu_rt::value::VarRef,
+        var: yu_vm::value::VarRef,
         indices: &[i64],
-    ) -> Option<Result<yu_rt::value::Value, yu_diag::Diag>> {
+    ) -> Option<Result<yu_vm::value::Value, yu_diag::Diag>> {
         self.vm.as_ref().map(|vm| vm.store().read(var, indices))
     }
 
     pub fn write_variable(
         &mut self,
-        var: yu_rt::value::VarRef,
+        var: yu_vm::value::VarRef,
         indices: &[i64],
-        value: &yu_rt::value::Value,
+        value: &yu_vm::value::Value,
     ) -> Option<Result<(), yu_diag::Diag>> {
         self.vm
             .as_mut()
@@ -37,7 +37,7 @@ impl Engine {
         &self,
         id: u16,
         indices: &[i64],
-    ) -> Option<Result<yu_rt::value::Value, yu_diag::Diag>> {
+    ) -> Option<Result<yu_vm::value::Value, yu_diag::Diag>> {
         self.vm.as_ref().map(|vm| vm.debug_sysvar(id, indices))
     }
 
@@ -97,7 +97,7 @@ impl Engine {
             .unwrap_or_default()
     }
 
-    pub fn set_registry_host(&mut self, host: Box<dyn yu_rt::event::RegistryHost>) {
+    pub fn set_registry_host(&mut self, host: Box<dyn yu_vm::event::RegistryHost>) {
         if let Some(vm) = self.vm.as_mut() {
             vm.set_registry_host(host);
         }
@@ -115,7 +115,7 @@ impl Engine {
         }
     }
 
-    pub fn pending_dialogs(&self) -> &[yu_rt::dialog::DialogRequest] {
+    pub fn pending_dialogs(&self) -> &[yu_vm::dialog::DialogRequest] {
         match self.vm.as_ref() {
             Some(vm) => vm.pending_dialogs(),
             None => &[],
@@ -130,8 +130,8 @@ impl Engine {
     ) -> Result<(), yu_diag::Diag> {
         match self.vm.as_mut() {
             Some(vm) => vm.answer_dialog(id, button, text),
-            None => Err(yu_rt::diag::recoverable(
-                yu_rt::code::rt::CMD_SLOT,
+            None => Err(yu_vm::diag::recoverable(
+                yu_vm::code::rt::CMD_SLOT,
                 yu_diag::Boundary::Script,
                 format!("DIALOG#{id} cannot be answered: engine not started (no VM)"),
             )),
@@ -149,14 +149,14 @@ impl Engine {
     pub fn debug_var_int(&self, id: u16) -> Option<i64> {
         self.vm.as_ref().and_then(|vm| {
             vm.store()
-                .scalar_int(yu_rt::value::VarRef::new(yu_rt::value::VarSpace::At, id))
+                .scalar_int(yu_vm::value::VarRef::new(yu_vm::value::VarSpace::At, id))
         })
     }
 
     #[doc(hidden)]
-    pub fn debug_var_value(&self, id: u16) -> Option<yu_rt::value::Value> {
+    pub fn debug_var_value(&self, id: u16) -> Option<yu_vm::value::Value> {
         self.vm.as_ref().and_then(|vm| {
-            let r = yu_rt::value::VarRef::new(yu_rt::value::VarSpace::Dollar, id);
+            let r = yu_vm::value::VarRef::new(yu_vm::value::VarSpace::Dollar, id);
             vm.store().slot(r).and_then(|s| s.first_value())
         })
     }

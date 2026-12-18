@@ -1,4 +1,4 @@
-use yu_rt::HostLocalTime;
+use yu_vm::HostLocalTime;
 
 #[cfg(not(target_arch = "wasm32"))]
 pub fn local_now() -> Option<HostLocalTime> {

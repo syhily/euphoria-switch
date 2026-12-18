@@ -1,0 +1,33 @@
+[package]
+name = "yu-host"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+build = "build.rs"
+
+[dependencies]
+log = "0.4"
+yu-engine = { path = "../yu-engine" }
+yu-model = { path = "../yu-model" }
+yu-render = { path = "../yu-render", features = ["backend-wgpu"] }
+yu-platform = { path = "../yu-platform" }
+yu-sound = { path = "../yu-sound" }
+raw-window-handle = "0.6"
+wgpu = "31"
+
+[build-dependencies]
+rusty_png = "0.3"
+
+[dev-dependencies]
+yu-format = { path = "../yu-format" }
+yu-vm = { path = "../yu-vm" }
+yu-test-support = { path = "../yu-test-support" }
+yu-gfx = { path = "../yu-gfx", features = ["capture-probe"] }
+
+[[bin]]
+name = "euphoria-switch"
+path = "src/main.rs"
+
+[lib]
+name = "yu_host"
+path = "src/lib.rs"

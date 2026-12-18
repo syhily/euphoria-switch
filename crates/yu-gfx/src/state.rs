@@ -43,9 +43,9 @@ use rustc_hash::FxHashMap;
 use yu_diag::Diag;
 use yu_format::text::DisplayConfig;
 use yu_format::Codec;
-use yu_rt::event::{ArgValue, Domain, VmEvent};
-use yu_rt::tables::TableSet;
-use yu_rt::value::Value;
+use yu_model::event::{ArgValue, Domain, VmEvent};
+use yu_model::tables::BootTables;
+use yu_model::value::Value;
 
 use crate::frame::{
     probe_order_from_codes, probe_order_from_codes_v500, Clear, ColorSpace, CompositorFrame,

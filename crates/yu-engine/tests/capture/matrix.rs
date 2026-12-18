@@ -2152,7 +2152,7 @@ impl Runner {
                 }
                 PageClear(i) => {
                     text_page_seq = text_page_seq.wrapping_add(1);
-                    gfx.apply_text_frame(&yu_rt::text::TextFrame {
+                    gfx.apply_text_frame(&yu_vm::text::TextFrame {
                         layer_id: NAMES[i].to_vec(),
                         output_mode: 1,
                         page_clear_seq: text_page_seq,
@@ -2164,7 +2164,7 @@ impl Runner {
                         font: Default::default(),
                         first_step: 0,
                         total_steps: 1,
-                        steps: vec![yu_rt::text::TextStep::PageClear],
+                        steps: vec![yu_vm::text::TextStep::PageClear],
                     });
                 }
                 BitmapEnd => cold = None,

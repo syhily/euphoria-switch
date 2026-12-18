@@ -1,0 +1,20 @@
+[package]
+name = "yu-vm"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+rustc-hash = "2"
+smallvec = "1"
+yu-diag = { path = "../yu-diag" }
+yu-vfs = { path = "../yu-vfs" }
+yu-format = { path = "../yu-format" }
+yu-model = { path = "../yu-model" }
+
+[lib]
+name = "yu_vm"
+path = "src/lib.rs"
+
+[dev-dependencies]
+yu-test-support = { path = "../yu-test-support" }

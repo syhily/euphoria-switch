@@ -1,0 +1,24 @@
+[package]
+name = "yu-devtools"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+log = "0.4"
+wgpu = "31"
+yu-engine = { path = "../yu-engine" }
+yu-format = { path = "../yu-format" }
+yu-host = { path = "../yu-host" }
+yu-render = { path = "../yu-render", features = ["backend-wgpu"] }
+yu-vfs = { path = "../yu-vfs" }
+yu-vm = { path = "../yu-vm" }
+
+[dev-dependencies]
+yu-gfx = { path = "../yu-gfx", features = ["capture-probe"] }
+yu-test-support = { path = "../yu-test-support" }
+
+[[bin]]
+name = "euphoria-perf"
+path = "src/bin/perf.rs"

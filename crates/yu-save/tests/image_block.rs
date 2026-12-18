@@ -1,5 +1,5 @@
-use yu_rt::event::CapturedImage;
 use yu_save::image_block::*;
+use yu_vm::event::CapturedImage;
 
 fn sample(w: u32, h: u32) -> CapturedImage {
     let mut rgba = Vec::with_capacity((w * h * 4) as usize);

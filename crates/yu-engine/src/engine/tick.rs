@@ -182,34 +182,34 @@ impl Engine {
         self.events_drained += events.len() as u64;
         if let Some(trace) = self.command_trace.clone() {
             for event in &events {
-                if let yu_rt::event::VmEvent::Command { script, pc, .. } = event {
+                if let yu_vm::event::VmEvent::Command { script, pc, .. } = event {
                     trace.record_coverage(*script, *pc);
                 }
             }
             let dropped = vm.events_dropped();
             let vm_lines = std::env::var_os("EUPHORIA_COMMAND_TRACE_VM").is_some();
             if trace.open() {
-                let rest: Vec<yu_rt::event::VmEvent> = events
+                let rest: Vec<yu_vm::event::VmEvent> = events
                     .iter()
                     .filter(|e| {
                         !matches!(
                             e,
-                            yu_rt::event::VmEvent::DomainCall {
-                                domain: yu_rt::event::Domain::Graphics
-                                    | yu_rt::event::Domain::Window
-                                    | yu_rt::event::Domain::Movie,
+                            yu_vm::event::VmEvent::DomainCall {
+                                domain: yu_vm::event::Domain::Graphics
+                                    | yu_vm::event::Domain::Window
+                                    | yu_vm::event::Domain::Movie,
                                 ..
-                            } | yu_rt::event::VmEvent::FrameEnd { .. }
+                            } | yu_vm::event::VmEvent::FrameEnd { .. }
                         ) && (vm_lines
                             || !matches!(
                                 e,
-                                yu_rt::event::VmEvent::Command { .. }
-                                    | yu_rt::event::VmEvent::Jump { .. }
+                                yu_vm::event::VmEvent::Command { .. }
+                                    | yu_vm::event::VmEvent::Jump { .. }
                             ))
                     })
                     .cloned()
                     .collect();
-                let _ = trace.write(yu_rt::json::to_jsonl(&rest).trim_end_matches('\n'));
+                let _ = trace.write(yu_vm::json::to_jsonl(&rest).trim_end_matches('\n'));
                 if dropped != self.trace_dropped {
                     trace.write(&format!(
                         "{{\"kind\":\"events_dropped\",\"frame\":{},\"dropped\":{}}}",

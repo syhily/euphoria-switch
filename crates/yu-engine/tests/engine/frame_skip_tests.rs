@@ -15,12 +15,12 @@ fn skip_reuses_output_and_preserves_the_dirty_frame() {
 
     engine.vm.as_mut().unwrap().set_fps(60, true);
     let args = [
-        yu_rt::event::ArgValue::new(0, yu_rt::value::Value::Str(b"SKIP_TEST".to_vec())),
-        yu_rt::event::ArgValue::new(5, yu_rt::value::Value::Int(1)),
-        yu_rt::event::ArgValue::new(29, yu_rt::value::Value::Str(Vec::new())),
-        yu_rt::event::ArgValue::new(6, yu_rt::value::Value::Int(1)),
-        yu_rt::event::ArgValue::new(7, yu_rt::value::Value::Int(1)),
-        yu_rt::event::ArgValue::new(1, yu_rt::value::Value::Int(1)),
+        yu_vm::event::ArgValue::new(0, yu_vm::value::Value::Str(b"SKIP_TEST".to_vec())),
+        yu_vm::event::ArgValue::new(5, yu_vm::value::Value::Int(1)),
+        yu_vm::event::ArgValue::new(29, yu_vm::value::Value::Str(Vec::new())),
+        yu_vm::event::ArgValue::new(6, yu_vm::value::Value::Int(1)),
+        yu_vm::event::ArgValue::new(7, yu_vm::value::Value::Int(1)),
+        yu_vm::event::ArgValue::new(1, yu_vm::value::Value::Int(1)),
     ];
     engine.state.as_ref().unwrap().borrow_mut().apply_cg_parts(
         b"SKIP_TEST",

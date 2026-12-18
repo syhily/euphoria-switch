@@ -1,7 +1,7 @@
 # Precompiled shader smoke checklist
 
 The NSP now ships precompiled DKSH shaders in `romfs:/shaders/` with a `manifest.tsv` index.
-`tools/dksh` compiles all static WGSL shaders × the override matrix at build time; the
+The `dksh` binary in `yu-shader` compiles all static WGSL shaders × the override matrix at build time; the
 deko3d backend loads DKSH by the SHA-256 of the generated GLSL and **fails loudly** on a manifest
 miss (error written to `sdmc:/switch/euphoria/error.txt`).
 
@@ -23,4 +23,4 @@ Runtime coverage can only be confirmed on hardware. Install the NSP and exercise
 After the run, check `sdmc:/switch/euphoria/error.txt` for `precompiled DKSH ... missing`. An empty
 error file (and no crash) means every shader the runtime requested was present in the build-time
 manifest. If a hash is missing, record the GLSL from the error and add the corresponding override
-permutation to `tools/dksh/src/main.rs`, then rebuild.
+permutation to `crates/yu-shader/src/bin/dksh.rs`, then rebuild.

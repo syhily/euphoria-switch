@@ -19,3 +19,9 @@ repos:
         language: system
         pass_filenames: false
         files: \.rs$
+      - id: crate-layers
+        name: crate layers
+        entry: python3 tools/check_crate_layers.py
+        language: system
+        pass_filenames: false
+        files: (^|/)Cargo\.toml$|^tools/check_crate_layers\.py$

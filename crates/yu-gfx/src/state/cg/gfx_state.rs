@@ -225,7 +225,7 @@ impl GfxState {
             .retain(|_, result| self.frozen_pixels.contains_key(&result.result));
     }
 
-    pub fn apply_numbered_cg(&mut self, batch: yu_rt::event::NumberedCg<'_>) {
+    pub fn apply_numbered_cg(&mut self, batch: yu_model::event::NumberedCg<'_>) {
         let property = self
             .cg_names
             .get(usize::from(batch.slot))

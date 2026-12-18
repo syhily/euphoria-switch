@@ -1,5 +1,5 @@
 use yu_diag::{Boundary, Diag};
-use yu_rt::event::{MovieAudioInfo, MovieBackend, MovieFrame, MovieGeometry, MovieHost};
+use yu_vm::event::{MovieAudioInfo, MovieBackend, MovieFrame, MovieGeometry, MovieHost};
 
 use crate::engine::EngineOptions;
 

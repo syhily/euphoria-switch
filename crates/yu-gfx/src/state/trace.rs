@@ -131,7 +131,7 @@ impl GfxState {
                     out.push(',');
                 }
                 first = false;
-                yu_rt::json::push_json_bytes(&mut out, id.as_bytes());
+                yu_model::json::push_json_bytes(&mut out, id.as_bytes());
                 let _ = write!(out, ":{{\"w\":{width},\"h\":{height},\"hash\":\"{hash}\"}}");
             }
         }
@@ -256,7 +256,7 @@ impl GfxState {
             TextureRef::None => texture.extend_from_slice(b"none"),
         }
         out.push('[');
-        yu_rt::json::push_json_bytes(out, id.as_bytes());
+        yu_model::json::push_json_bytes(out, id.as_bytes());
         out.push_str(",\"");
         out.push_str(match layer.kind {
             LayerKind::Image { .. } => "image",
@@ -277,11 +277,11 @@ impl GfxState {
             size.width,
             size.height,
         );
-        yu_rt::json::push_json_bytes(out, &texture);
+        yu_model::json::push_json_bytes(out, &texture);
         write!(out, ",{},", u8::from(alpha_aware)).ok();
         match layer.mask.as_ref() {
             None => out.push_str("null"),
-            Some(m) => yu_rt::json::push_json_bytes(out, m.as_bytes()),
+            Some(m) => yu_model::json::push_json_bytes(out, m.as_bytes()),
         }
         out.push(']');
     }

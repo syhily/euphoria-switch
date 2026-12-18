@@ -3,9 +3,9 @@ use std::rc::Rc;
 use std::sync::Arc;
 use yu_format::ystb::{Layout, Segments};
 use yu_gfx::{GfxHost, GfxState, LayerCapture, TextureRef};
-use yu_rt::tables::ScriptFile;
-use yu_rt::{BootConfig, ElemType, InputTimeline, VarRef, VarSpace, Vm};
 use yu_vfs::SharedMem;
+use yu_vm::tables::ScriptFile;
+use yu_vm::{BootConfig, ElemType, InputTimeline, VarRef, VarSpace, Vm};
 
 fn literal(text: &str) -> Vec<u8> {
     let mut data = vec![b'M'];
@@ -215,7 +215,7 @@ fn run(unfused: bool, gpu: bool) {
     scripts[id as usize] = Some(Box::new(file));
     vm.set_graphics_host(Box::new(GfxHost::new(gfx.clone())));
     assert!(vm
-        .debug_jump_task(yu_rt::task::MAIN_TASK_ID, id, 0)
+        .debug_jump_task(yu_vm::task::MAIN_TASK_ID, id, 0)
         .unwrap());
     let mut capture = GfxCapture::new(empty_store(), SharedMem::new(Codec::Cp932));
     let mut runner = Runner::new(gpu);
@@ -396,7 +396,7 @@ fn run_cg_missing_asset_probe(unfused: bool) -> i64 {
     scripts[id as usize] = Some(Box::new(file));
     vm.set_graphics_host(Box::new(GfxHost::new(gfx)));
     assert!(vm
-        .debug_jump_task(yu_rt::task::MAIN_TASK_ID, id, 0)
+        .debug_jump_task(yu_vm::task::MAIN_TASK_ID, id, 0)
         .unwrap());
     let report = vm.tick_at(16, &InputTimeline::new());
     assert!(report.errors.is_empty(), "{:?}", report.errors);

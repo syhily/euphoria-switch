@@ -9,9 +9,9 @@ use super::ffi::*;
 use wgpu_hal as hal;
 use wgpu_types as wgt;
 
-pub(crate) const FIRST_INSTANCE_SLOT: u32 = yu_uam_glsl::FIRST_INSTANCE_SLOT;
+pub(crate) const FIRST_INSTANCE_SLOT: u32 = yu_shader::FIRST_INSTANCE_SLOT;
 
-pub(crate) const PUSH_CONSTANT_SLOT: u32 = yu_uam_glsl::PUSH_CONSTANT_SLOT;
+pub(crate) const PUSH_CONSTANT_SLOT: u32 = yu_shader::PUSH_CONSTANT_SLOT;
 
 pub(crate) const PUSH_CONSTANT_OFFSET: u64 = 256;
 pub(crate) const PUSH_CONSTANT_SIZE: u32 = 256;
@@ -451,7 +451,7 @@ impl super::Device {
             .validate(&module)
             .map_err(|e| hal::PipelineError::Linkage(wgt_stage_flags, format!("{e:?}")))?
         };
-        let (output, reflection, _, _) = yu_uam_glsl::write_glsl(
+        let (output, reflection, _, _) = yu_shader::write_glsl(
             &module,
             &info,
             naga_stage,

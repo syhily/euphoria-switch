@@ -11,7 +11,7 @@ impl GfxState {
         self.invalidate_frame();
     }
 
-    pub fn apply_text_frame(&mut self, frame: &yu_rt::text::TextFrame) {
+    pub fn apply_text_frame(&mut self, frame: &yu_model::text::TextFrame) {
         let id = text_layer_path(&frame.layer_id);
         let changed = self.text_surface.layer.as_ref() != Some(&id)
             || self.text_surface.page_seq != frame.page_clear_seq;
@@ -51,10 +51,10 @@ impl GfxState {
         }
         for step in frame.steps.iter().skip(skip) {
             match step {
-                yu_rt::text::TextStep::Glyph(g) => {
+                yu_model::text::TextStep::Glyph(g) => {
                     self.text_surface.glyphs.push(text_glyph_from_draw(g));
                 }
-                yu_rt::text::TextStep::PageClear => {
+                yu_model::text::TextStep::PageClear => {
                     self.text_surface.glyphs.clear();
                     let layer = self.text_surface.layer.clone();
                     if let Some(layer) = layer {

@@ -1,5 +1,5 @@
+use yu_model::event::MovieHost;
 use yu_platform::movie::*;
-use yu_rt::event::MovieHost;
 
 fn sample() -> Option<Vec<u8>> {
     let root = std::env::var("YURIS_SAMPLE_SDK0495").ok()?;

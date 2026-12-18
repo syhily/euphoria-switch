@@ -1,9 +1,9 @@
 use std::sync::Arc;
 use yu_gfx::{CompositorFrame, CopyId, GfxState, LayerCapture, Op, SizeU32, TextureRef};
 use yu_render::soft::{png, SoftRenderer, Surface, Texture, TextureStore};
-use yu_rt::event::CapturedImage;
 use yu_test_support::{evidence, repo_bytes, repo_str};
 use yu_vfs::SharedMem;
+use yu_vm::event::CapturedImage;
 mod matrix;
 
 use std::cell::RefCell;
@@ -11,10 +11,10 @@ use std::rc::Rc;
 use yu_engine::capture::*;
 use yu_format::yscm::{Arg as FmtArg, Command as FmtCommand, CommandTable};
 use yu_gfx::{GfxConfig, ParamTable, Viewport};
-use yu_rt::event::{ArgValue, Domain, VmEvent};
-use yu_rt::tables::YscmTable;
-use yu_rt::value::Value;
 use yu_vfs::{Codec, MemSource};
+use yu_vm::event::{ArgValue, Domain, VmEvent};
+use yu_vm::tables::YscmTable;
+use yu_vm::value::Value;
 
 struct FakeSource {
     calls: Rc<RefCell<u32>>,
@@ -234,9 +234,9 @@ fn capture_blank_canvas_matches_transparent_origin_and_black_padding() {
 
 fn page_text_frame(
     page_clear_seq: u64,
-    steps: Vec<yu_rt::text::TextStep>,
-) -> yu_rt::text::TextFrame {
-    yu_rt::text::TextFrame {
+    steps: Vec<yu_vm::text::TextStep>,
+) -> yu_vm::text::TextFrame {
+    yu_vm::text::TextFrame {
         layer_id: b"page".to_vec(),
         output_mode: 1,
         page_clear_seq,
@@ -297,17 +297,17 @@ fn page_clear_scenario() -> (GfxState, CopyId) {
             act("SETSTR", Value::Str(b"A".to_vec())),
         ],
     )]);
-    let mut text = yu_rt::text::TextState::default();
+    let mut text = yu_vm::text::TextState::default();
     text.set_window(Some((100, 100)));
     text.append_text(b"B");
     text.advance_reveal(0, false, false);
-    assert!(matches!(text.steps(), [yu_rt::text::TextStep::Glyph(_)]));
+    assert!(matches!(text.steps(), [yu_vm::text::TextStep::Glyph(_)]));
     gfx.apply_text_frame(&page_text_frame(0, text.steps().to_vec()));
     let before = gfx.frame();
     assert_eq!(before.text_draws.len(), 1);
     assert!(before.text_layout.is_some());
 
-    gfx.apply_text_frame(&page_text_frame(1, vec![yu_rt::text::TextStep::PageClear]));
+    gfx.apply_text_frame(&page_text_frame(1, vec![yu_vm::text::TextStep::PageClear]));
     gfx.consume_events(&[call(
         1,
         "CGACT",

@@ -43,7 +43,7 @@ impl Engine {
         self.sync_input();
     }
 
-    pub fn input_settings(&self) -> Option<&yu_rt::input::InputSettings> {
+    pub fn input_settings(&self) -> Option<&yu_vm::input::InputSettings> {
         self.vm.as_ref().map(|vm| vm.input_settings())
     }
 

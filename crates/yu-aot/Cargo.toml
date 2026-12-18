@@ -1,0 +1,11 @@
+[package]
+name = "yu-aot"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+yu-vm = { path = "../yu-vm" }
+yu-format = { path = "../yu-format" }
+yu-vfs = { path = "../yu-vfs" }

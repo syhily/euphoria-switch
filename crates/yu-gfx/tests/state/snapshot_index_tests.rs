@@ -6,9 +6,9 @@ use yu_gfx::state::*;
 use yu_gfx::table::ParamTable;
 use yu_gfx::text::{TextDraw, TextStyle};
 use yu_gfx::{error, path};
-use yu_rt::event::{ArgValue, Domain, VmEvent};
-use yu_rt::tables::YscmTable;
-use yu_rt::value::Value;
+use yu_model::event::{ArgValue, Domain, VmEvent};
+use yu_model::tables::YscmTable;
+use yu_model::value::Value;
 use yu_test_support::{evidence, repo_str};
 
 fn state() -> GfxState {
@@ -130,7 +130,7 @@ fn cgend_prunes_logs_once_at_frame_end() {
     let removed = state.remove_subtree(&path);
     state.pending_removed.extend(removed.iter().cloned());
     assert_eq!(state.image_log.len(), 1, "no log trimming at command time");
-    state.on_event(&yu_rt::event::VmEvent::FrameEnd { frame: 11 });
+    state.on_event(&yu_model::event::VmEvent::FrameEnd { frame: 11 });
     assert!(
         state.image_log.is_empty(),
         "FrameEnd trims all of the frame's deletions at once"
@@ -147,7 +147,7 @@ fn recreated_layer_is_not_pruned_by_pending_removal() {
 
     state.create_image(&path, TextureRef::SolidBlack1x1, None);
     state.push_image_log(snapshot_image_op(20, &path, CopyId(19)));
-    state.on_event(&yu_rt::event::VmEvent::FrameEnd { frame: 21 });
+    state.on_event(&yu_model::event::VmEvent::FrameEnd { frame: 21 });
     assert_eq!(
         state.image_log.len(),
         1,
@@ -450,7 +450,7 @@ fn identical_scales_of_one_input_share_pixels_across_targets() {
 
 #[test]
 fn size4_value_selects_box_filter_or_supersampler() {
-    use yu_rt::event::{ArgValue, Domain, VmEvent};
+    use yu_model::event::{ArgValue, Domain, VmEvent};
     let params = ["ID", "ID2", "SIZE4", "SX", "SY"];
     let table = ParamTable::new(
         YscmTable::from_format(yu_format::yscm::CommandTable {
@@ -696,7 +696,7 @@ fn trace_snapshot_escapes_bytes_as_json() {
 
 #[test]
 fn trace_command_rows_follow_the_command_targets() {
-    use yu_rt::event::ArgValue;
+    use yu_model::event::ArgValue;
     let mut state = state();
     let a = LayerId::new(b":/W0/A".to_vec());
     let numbered = LayerId::new(b":/W0/es.BT.NO.7".to_vec());
@@ -813,7 +813,7 @@ fn cgact_implicit_layers_match_the_engine() {
         })
         .unwrap(),
     );
-    let parse_args = |text: &str| -> Vec<yu_rt::event::ArgValue> {
+    let parse_args = |text: &str| -> Vec<yu_model::event::ArgValue> {
         text.trim_matches(|c| c == '[' || c == ']')
             .split("],[")
             .map(|item| {
@@ -825,7 +825,7 @@ fn cgact_implicit_layers_match_the_engine() {
                 } else {
                     Value::Int(raw.parse().unwrap())
                 };
-                yu_rt::event::ArgValue::new(slot, value)
+                yu_model::event::ArgValue::new(slot, value)
             })
             .collect()
     };
@@ -972,7 +972,7 @@ fn resize_into_id2_matches_the_engine() {
         })
         .unwrap(),
     );
-    let parse_args = |text: &str| -> Vec<yu_rt::event::ArgValue> {
+    let parse_args = |text: &str| -> Vec<yu_model::event::ArgValue> {
         text.trim_matches(|c| c == '[' || c == ']')
             .split("],[")
             .filter(|item| !item.is_empty())
@@ -985,7 +985,7 @@ fn resize_into_id2_matches_the_engine() {
                 } else {
                     Value::Int(raw.parse().unwrap())
                 };
-                yu_rt::event::ArgValue::new(slot, value)
+                yu_model::event::ArgValue::new(slot, value)
             })
             .collect()
     };

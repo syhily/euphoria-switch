@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """P1 Unicorn vectors:
-1. Real game binary `game/euphoriaHD.exe` MATH3D (0x441a2c) across all 4 branches + INT target vs yu-rt::math3d_project.
+1. Real game binary `game/euphoriaHD.exe` MATH3D (0x441a2c) across all 4 branches + INT target vs yu-vm::math3d_project.
 2. Real CPU compositor (0x421911) blend ground-truth for MODE=1,3,5,6,7,9 across A and pixel alpha.
 """
 

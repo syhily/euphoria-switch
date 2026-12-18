@@ -6,9 +6,9 @@ use std::sync::{Mutex, OnceLock};
 
 use crate::engine::Engine;
 use crate::json::{self, Value};
-use yu_rt::dialog::DialogRequest;
+use yu_vm::dialog::DialogRequest;
 
-pub use yu_rt::dialog::{DialogButtons, DialogIcon};
+pub use yu_vm::dialog::{DialogButtons, DialogIcon};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum HostDialogSource {

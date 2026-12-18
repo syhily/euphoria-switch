@@ -583,7 +583,7 @@ impl Engine {
             vm.set_native_profile(enabled);
         }
     }
-    pub fn take_native_profile(&mut self) -> Option<yu_rt::vm::NativeProfile> {
+    pub fn take_native_profile(&mut self) -> Option<yu_vm::vm::NativeProfile> {
         self.vm.as_mut()?.take_native_profile()
     }
 }

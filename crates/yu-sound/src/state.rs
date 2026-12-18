@@ -19,7 +19,7 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use yu_diag::Diag;
-use yu_rt::value::Value;
+use yu_model::value::Value;
 
 use crate::decode::{decode, Codec, Pcm};
 use crate::error::{self, code};
@@ -252,7 +252,7 @@ pub fn normalize_name(file: &[u8]) -> Vec<u8> {
     let mut out = Vec::with_capacity(file.len());
     let mut i = 0;
     while i < file.len() {
-        let step = yu_rt::cp932_text::char_len_at(file, i);
+        let step = yu_model::cp932_text::char_len_at(file, i);
         if step == 2 {
             out.extend_from_slice(&file[i..i + step]);
             i += step;

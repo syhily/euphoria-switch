@@ -11,7 +11,7 @@ path = "src/lib.rs"
 
 [dependencies]
 yu-diag = { path = "../yu-diag" }
-yu-rt = { path = "../yu-rt" }
+yu-model = { path = "../yu-model" }
 southstar-codecs = { version = "1.0.5", default-features = false }
 
 [target.'cfg(target_os = "horizon")'.dependencies]

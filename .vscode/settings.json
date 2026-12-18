@@ -48,6 +48,7 @@
         "sdmc",
         "sjis",
         "sysvar",
+        "tpidr",
         "userdefine",
         "varinfo",
         "wgpu",

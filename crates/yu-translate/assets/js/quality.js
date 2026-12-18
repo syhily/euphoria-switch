@@ -237,7 +237,7 @@ function gamePreview(body, group) {
   };
   for (const spec of [['宽度 px','gameWidth',[480,600,640,680,704,720,760,800,960,1024,1120]],['高度 px','gameHeight',[80,100,120,144,160,192,240]],['字号','gameSize',[16,18,20,22,24,26,28,30,32]],['行高','gameLeading',[18,20,22,24,26,28,32,36,40]],['名签','revealName',['遮蔽','真名']]]) settings.append(setting(...spec,run));
   if (!offline) settings.append(setting('游戏字体','gameFont',['MiSans','OPPOSans','OPPOSerif'],run));
-  body.append(settings,element('small','',`${engine?'yu-rt 实际字形坐标':'浏览器估算'} · ${review.slots?'脚本插值':'规范示例插值'} · 按上方尺寸分页`),boxes);
+  body.append(settings,element('small','',`${engine?'yu-vm 实际字形坐标':'浏览器估算'} · ${review.slots?'脚本插值':'规范示例插值'} · 按上方尺寸分页`),boxes);
   run();
 }
 

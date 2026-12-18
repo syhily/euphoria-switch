@@ -8,9 +8,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 use yu_diag::Diag;
-use yu_rt::event::{Domain, LoadedBlock, LoadedVar, VarSnapshot, VmEvent};
-use yu_rt::tables::YscmTable;
-use yu_rt::value::{ElemType, Value, VarRef, VarSpace};
+use yu_vm::event::{Domain, LoadedBlock, LoadedVar, VarSnapshot, VmEvent};
+use yu_vm::tables::YscmTable;
+use yu_vm::value::{ElemType, Value, VarRef, VarSpace};
 
 use crate::error::{self, code};
 use crate::fs::{NativeSaveFs, SaveFsHandle};
@@ -38,7 +38,7 @@ pub struct ReservedFact {
 
     pub subs: Vec<(u16, VarSnapshot)>,
 
-    pub image: Option<yu_rt::event::CapturedImage>,
+    pub image: Option<yu_vm::event::CapturedImage>,
 }
 
 pub enum PreservedBlock {

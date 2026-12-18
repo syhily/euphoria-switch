@@ -272,7 +272,7 @@ pub(super) struct Probe {
 
     pub(super) backend: &'static str,
 
-    pub(super) info: Option<yu_rt::event::MovieAudioInfo>,
+    pub(super) info: Option<yu_vm::event::MovieAudioInfo>,
 
     pub(super) samples: usize,
 

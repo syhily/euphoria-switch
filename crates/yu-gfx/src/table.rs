@@ -1,8 +1,8 @@
 use std::rc::Rc;
 
 use crate::error;
-use yu_rt::event::ArgValue;
-use yu_rt::tables::{ParamDecl, YscmTable};
+use yu_model::event::ArgValue;
+use yu_model::tables::{BootTables, ParamDecl, YscmTable};
 
 #[derive(Clone, Debug)]
 pub struct ParamTable {
@@ -30,8 +30,8 @@ impl ParamTable {
         Self { inner, names }
     }
 
-    pub fn from_tables(tables: &yu_rt::TableSet) -> Self {
-        Self::new(tables.boot.yscm.clone())
+    pub fn from_tables(boot: &BootTables) -> Self {
+        Self::new(boot.yscm.clone())
     }
 
     pub fn inner(&self) -> &YscmTable {
@@ -105,7 +105,7 @@ impl ParamTable {
 pub struct ResolvedArg<'a> {
     pub name: Option<&'a str>,
     pub slot: u8,
-    pub value: &'a yu_rt::value::Value,
+    pub value: &'a yu_model::value::Value,
 
     pub offset: bool,
 }

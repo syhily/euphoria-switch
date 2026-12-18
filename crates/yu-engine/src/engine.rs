@@ -43,16 +43,16 @@ use yu_gfx::{
 use yu_render::core::{png, RenderPhases, RenderReport, Surface, TextureStore};
 use yu_render::soft::{frame_has_drawable_output, SoftRenderer};
 use yu_render::wgpu::{DeviceOptions, GpuBackend, WgpuRenderer};
-use yu_rt::input::{InputFrame, InputTimeline};
-use yu_rt::{BootConfig, HostClock, Vm};
 use yu_save::{NativeSaveFs, SaveHost, SaveState};
 use yu_sound::{SoundHost, SoundLoader, SoundState};
+use yu_vm::input::{InputFrame, InputTimeline};
+use yu_vm::{BootConfig, HostClock, Vm};
 
 use crate::project::{Project, CODEC};
 use crate::{CliResult, Failure};
 use yu_vfs::ChecksumPolicy;
 
-pub use yu_rt::event::{MovieBackend, MovieHostFactory};
+pub use yu_vm::event::{MovieBackend, MovieHostFactory};
 
 const SOUND_DIAG_CAP: usize = 8192;
 

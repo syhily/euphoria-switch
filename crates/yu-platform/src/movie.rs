@@ -1,7 +1,7 @@
 use southstar_codecs::plmpeg::{Frame as PlmFrame, Plm};
 use std::rc::Rc;
 use yu_diag::{Boundary, Diag};
-use yu_rt::event::{MovieAudioInfo, MovieFrame, MovieGeometry, MovieHost};
+use yu_model::event::{MovieAudioInfo, MovieFrame, MovieGeometry, MovieHost};
 pub struct PlmMovieHost {
     pub(super) plm: Option<Plm>,
 

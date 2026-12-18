@@ -1,6 +1,6 @@
 #![forbid(unsafe_code)]
 
-use yu_rt::input::InputSettings;
+use yu_model::input::InputSettings;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PointerButton {
@@ -103,7 +103,7 @@ pub fn key_button(physical_code: &str) -> Option<String> {
         named.to_string()
     };
 
-    yu_rt::input::button_code(&suffix)?;
+    yu_model::input::button_code(&suffix)?;
     Some(format!("KEY_{suffix}"))
 }
 

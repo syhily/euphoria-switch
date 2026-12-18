@@ -1,5 +1,5 @@
 use yu_engine::engine::vm_store_text;
-use yu_rt::value::{ElemType, Value, VarRef, VarSpace, VariableStore};
+use yu_vm::value::{ElemType, Value, VarRef, VarSpace, VariableStore};
 
 #[test]
 fn store_text_lists_ints_and_floats_before_strings_by_slot() {

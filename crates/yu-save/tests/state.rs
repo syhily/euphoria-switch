@@ -1,9 +1,9 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
-use yu_rt::event::VarSnapshot;
-use yu_rt::value::{ElemType, Value, VarRef, VarSpace};
 use yu_save::error::code;
 use yu_save::state::{script_visible_root, SaveState};
+use yu_vm::event::VarSnapshot;
+use yu_vm::value::{ElemType, Value, VarRef, VarSpace};
 
 #[test]
 fn fileact_exec_is_host_policy_info() {
@@ -223,7 +223,7 @@ fn legacy_layout_learned_from_disk_allows_high_dno_and_rewrites_exactly() {
             &int_snapshot(&[7, 8], &[2]),
         )
         .expect("reserve dno 2010");
-    let image = yu_rt::event::CapturedImage {
+    let image = yu_vm::event::CapturedImage {
         width: 4,
         height: 3,
         rgba: (0..48).map(|i| (i * 5) as u8).collect(),
@@ -254,7 +254,7 @@ fn official_style_save_teaches_image_layout_and_var_id() {
     let root = temp_root("sv-unit-learn-layout");
     let _ = std::fs::remove_dir_all(&root);
     std::fs::create_dir_all(&root).unwrap();
-    let image = yu_rt::event::CapturedImage {
+    let image = yu_vm::event::CapturedImage {
         width: 2,
         height: 2,
         rgba: vec![0x40; 16],
@@ -513,7 +513,7 @@ fn image_block_roundtrips_through_container() {
     std::fs::create_dir_all(&root).unwrap();
     let mut state = SaveState::new(&root, true);
     state.set_container_version(0x1e0);
-    let image = yu_rt::event::CapturedImage {
+    let image = yu_vm::event::CapturedImage {
         width: 4,
         height: 3,
         rgba: (0..48).map(|i| (i * 5) as u8).collect(),
@@ -548,7 +548,7 @@ fn image_block_uses_0479_layout_when_container_is_0138() {
     std::fs::create_dir_all(&root).unwrap();
     let mut state = SaveState::new(&root, true);
     state.set_container_version(0x0138);
-    let image = yu_rt::event::CapturedImage {
+    let image = yu_vm::event::CapturedImage {
         width: 137,
         height: 102,
         rgba: vec![0x11; 137 * 102 * 4],
@@ -589,7 +589,7 @@ fn image_block_is_skipped_for_unknown_container_version() {
     std::fs::create_dir_all(&root).unwrap();
     let mut state = SaveState::new(&root, true);
     state.set_container_version(0x0555);
-    let image = yu_rt::event::CapturedImage {
+    let image = yu_vm::event::CapturedImage {
         width: 2,
         height: 2,
         rgba: vec![0x22; 16],

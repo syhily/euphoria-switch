@@ -1,7 +1,7 @@
-use yu_rt::scriptpos::{WIRE_GOSUB_U16, WIRE_GOSUB_U8};
 use yu_save::image_block;
 use yu_save::image_block::{LAYOUT_0292, LAYOUT_0466, LAYOUT_0479, LAYOUT_0495};
 use yu_save::profile::{Btype0VarId, *};
+use yu_vm::scriptpos::{WIRE_GOSUB_U16, WIRE_GOSUB_U8};
 
 #[test]
 fn observed_containers_have_expected_profiles() {

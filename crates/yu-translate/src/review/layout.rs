@@ -2,9 +2,9 @@ use super::*;
 use serde::Deserialize;
 use std::path::Path;
 use yu_format::{yscm, ystb, Codec};
-use yu_rt::text::TextStep;
-use yu_rt::TextState;
 use yu_vfs::{Codec as VfsCodec, DataSource, LookupKey, YpfSource};
+use yu_vm::text::TextStep;
+use yu_vm::TextState;
 
 fn is_address_expression(raw: &[u8]) -> bool {
     (11..=16).contains(&raw.len()) && u16::from_le_bytes([raw[9], raw[10]]) == 2000

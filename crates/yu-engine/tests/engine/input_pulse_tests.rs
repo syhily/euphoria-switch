@@ -1,6 +1,6 @@
 use std::collections::BTreeSet;
 use yu_engine::engine::*;
-use yu_rt::input::InputTimeline;
+use yu_vm::input::InputTimeline;
 
 #[test]
 fn consumed_pulse_writes_an_unpressed_successor_frame() {

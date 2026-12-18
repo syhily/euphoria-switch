@@ -182,27 +182,27 @@ fn true_name_data_flows_through_load_and_boot() {
     assert_eq!(call(&mut true_loaded, 5, 1), "惠辅");
     assert_eq!(call(&mut true_loaded, 142, 1), "凛音");
 
-    let mut vm = yu_rt::Vm::boot_with_aux(
+    let mut vm = yu_vm::Vm::boot_with_aux(
         source,
         Some(aux),
-        yu_rt::BootConfig {
+        yu_vm::BootConfig {
             entry_label: "SYSTEM_START".into(),
             script_key: key.bytes,
             codecs: profile.codecs(),
             display: loaded.display.clone(),
             translation: Some(loaded.table),
-            ..yu_rt::BootConfig::default()
+            ..yu_vm::BootConfig::default()
         },
     )
     .unwrap();
     for frame in 0..600u32 {
-        let _ = vm.tick_at(frame, &yu_rt::InputTimeline::new());
+        let _ = vm.tick_at(frame, &yu_vm::InputTimeline::new());
     }
     let mut found_match = false;
     let mut found_display = false;
     for (_var, slot) in vm.store().iter() {
         for value in slot.to_values() {
-            if let yu_rt::Value::Str(bytes) = value {
+            if let yu_vm::Value::Str(bytes) = value {
                 let text = decode(&bytes);
                 found_match |= text.contains("？？？／惠辅");
 

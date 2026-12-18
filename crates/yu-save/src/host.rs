@@ -1,9 +1,9 @@
 use std::sync::{Arc, Mutex};
 
 use yu_diag::Diag;
-use yu_rt::event::{LoadedBlock, VarSnapshot, VmEvent};
-use yu_rt::tables::YscmTable;
-use yu_rt::value::{ElemType, VarRef};
+use yu_vm::event::{LoadedBlock, VarSnapshot, VmEvent};
+use yu_vm::tables::YscmTable;
+use yu_vm::value::{ElemType, VarRef};
 
 use crate::state::SaveState;
 
@@ -46,7 +46,7 @@ impl SaveHost {
     }
 }
 
-impl yu_rt::event::SaveHost for SaveHost {
+impl yu_vm::event::SaveHost for SaveHost {
     fn apply_event(&mut self, ev: &VmEvent) {
         SaveHost::apply_event(self, ev);
     }
@@ -97,15 +97,15 @@ impl yu_rt::event::SaveHost for SaveHost {
         self.lock().load_block_mem(slot, dno)
     }
 
-    fn load_image_mem(&mut self, slot: u32, dno: u32) -> Result<yu_rt::event::CapturedImage, Diag> {
+    fn load_image_mem(&mut self, slot: u32, dno: u32) -> Result<yu_vm::event::CapturedImage, Diag> {
         self.lock().load_image_mem(slot, dno)
     }
 
-    fn reserve_image(&mut self, dno: u32, image: &yu_rt::event::CapturedImage) -> Result<(), Diag> {
+    fn reserve_image(&mut self, dno: u32, image: &yu_vm::event::CapturedImage) -> Result<(), Diag> {
         self.lock().reserve_image(dno, image)
     }
 
-    fn load_image(&mut self, file: &str, dno: u32) -> Result<yu_rt::event::CapturedImage, Diag> {
+    fn load_image(&mut self, file: &str, dno: u32) -> Result<yu_vm::event::CapturedImage, Diag> {
         self.lock().load_image(file, dno)
     }
 }

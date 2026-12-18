@@ -271,7 +271,7 @@ impl SaveState {
         &mut self,
         file: &str,
         dno: u32,
-    ) -> Result<yu_rt::event::CapturedImage, Diag> {
+    ) -> Result<yu_vm::event::CapturedImage, Diag> {
         self.load_calls += 1;
         let path = self.confined_path(file)?;
         let bytes = self.read_save_file(file, &path)?;
@@ -282,7 +282,7 @@ impl SaveState {
         &mut self,
         slot: u32,
         dno: u32,
-    ) -> Result<yu_rt::event::CapturedImage, Diag> {
+    ) -> Result<yu_vm::event::CapturedImage, Diag> {
         self.load_calls += 1;
         let bytes = self.mem_slots.get(&slot).ok_or_else(|| {
             error::recoverable(
@@ -300,7 +300,7 @@ impl SaveState {
         origin: &[u8],
         source: &str,
         dno: u32,
-    ) -> Result<yu_rt::event::CapturedImage, Diag> {
+    ) -> Result<yu_vm::event::CapturedImage, Diag> {
         let save = yu_format::yssd::YssdSave::parse(bytes, origin)
             .map_err(|d| error::recoverable(code::CONTAINER, format!("{source}] {d}")))?;
         let Some(entry) = save.entry(dno) else {

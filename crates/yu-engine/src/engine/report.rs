@@ -26,7 +26,7 @@ impl Engine {
                 tasks_json.push(',');
             }
             tasks_json.push('[');
-            yu_rt::json::esc_str(&mut tasks_json, name);
+            yu_vm::json::esc_str(&mut tasks_json, name);
             tasks_json.push_str(&format!(",{script},{pc}]"));
         }
         tasks_json.push(']');
@@ -472,7 +472,7 @@ impl Engine {
         self.vm.as_ref().map(Vm::command_hits).unwrap_or_default()
     }
 
-    pub fn aot_stats(&self) -> yu_rt::vm::AotStats {
+    pub fn aot_stats(&self) -> yu_vm::vm::AotStats {
         self.vm.as_ref().map(Vm::aot_stats).unwrap_or_default()
     }
 
@@ -526,7 +526,7 @@ impl Engine {
             .unwrap_or([0; 6])
     }
 
-    pub fn translation_stats(&self) -> Option<yu_rt::translation::TranslationStats> {
+    pub fn translation_stats(&self) -> Option<yu_vm::translation::TranslationStats> {
         self.vm.as_ref().and_then(Vm::translation_stats)
     }
 
@@ -561,7 +561,7 @@ impl Engine {
         })
     }
 
-    pub fn call_task_at_label(&mut self, task: &str, label: &[u8]) -> Result<bool, yu_rt::VmError> {
+    pub fn call_task_at_label(&mut self, task: &str, label: &[u8]) -> Result<bool, yu_vm::VmError> {
         self.vm
             .as_mut()
             .map(|vm| vm.call_task_at_label(task, label))
@@ -573,7 +573,7 @@ impl Engine {
         task: &str,
         script_id: u32,
         pc: u32,
-    ) -> Result<bool, yu_rt::VmError> {
+    ) -> Result<bool, yu_vm::VmError> {
         self.vm
             .as_mut()
             .map(|vm| vm.debug_jump_task(task, script_id, pc))

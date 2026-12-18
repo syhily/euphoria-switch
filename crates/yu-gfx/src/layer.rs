@@ -11,7 +11,7 @@ pub use affine::{mask_transition_alpha, mask_transition_normal, Affine, Transfor
 
 use std::collections::BTreeMap;
 
-use yu_rt::value::Value;
+use yu_model::value::Value;
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct LayerId(pub std::sync::Arc<[u8]>);
@@ -136,7 +136,7 @@ pub enum TextureRef {
     None,
 }
 
-pub use yu_rt::event::MovieInfo;
+pub use yu_model::event::MovieInfo;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct MovieOverlay {

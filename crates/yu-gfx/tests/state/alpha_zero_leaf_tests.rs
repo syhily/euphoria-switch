@@ -11,9 +11,9 @@ use yu_gfx::state::node::FrozenVersion;
 use yu_gfx::state::*;
 use yu_gfx::table::ParamTable;
 use yu_gfx::{error, path};
-use yu_rt::event::{ArgValue, Domain, VmEvent};
-use yu_rt::tables::YscmTable;
-use yu_rt::value::Value;
+use yu_model::event::{ArgValue, Domain, VmEvent};
+use yu_model::tables::YscmTable;
+use yu_model::value::Value;
 use yu_test_support::evidence;
 
 fn state() -> GfxState {
@@ -510,7 +510,7 @@ fn unsized_set_is_never_composed() {
 }
 #[test]
 fn zz_probe_es53back_z() {
-    use yu_rt::event::{ArgValue, Domain, VmEvent};
+    use yu_model::event::{ArgValue, Domain, VmEvent};
     let cg_args: Vec<&str> = "ID E A X Y Z SX SY TSX TSY MIPMAP TEX DXBUF DXDRAW FX FY FBX FBY FRX FRY FRZ FCX FCY FSD FMD FQU FID F REMALLOC FILE RID MID MFILE T TID TA MODE CASH LINT LINT2".split(' ').collect();
     let table = ParamTable::new(
         YscmTable::from_format(yu_format::yscm::CommandTable {
@@ -846,28 +846,28 @@ fn cginfo_onmouse_accumulates_group_offset_checks_window_bounds_and_packs_rrggbb
                 .unwrap() as u8
         };
         let args = vec![
-            yu_rt::event::ArgValue {
+            yu_model::event::ArgValue {
                 slot: slot("ID"),
                 value: Value::Str(b"G/L".to_vec()),
                 offset: false,
                 compound: 0,
                 reference: None,
             },
-            yu_rt::event::ArgValue {
+            yu_model::event::ArgValue {
                 slot: slot(flag),
                 value: Value::Int(i64::from(flag == "COLOR")),
                 offset: false,
                 compound: 0,
                 reference: None,
             },
-            yu_rt::event::ArgValue {
+            yu_model::event::ArgValue {
                 slot: slot("SET"),
                 value: Value::Int(x),
                 offset: false,
                 compound: 0,
                 reference: None,
             },
-            yu_rt::event::ArgValue {
+            yu_model::event::ArgValue {
                 slot: slot("SET2"),
                 value: Value::Int(y),
                 offset: false,
@@ -1045,7 +1045,7 @@ fn lint_and_lint2_queries_match_numbered_and_scalar_writes() {
     let (mut batch, table) = configured();
     let names = [b"A".to_vec()];
     for slot in [0, 1] {
-        batch.apply_numbered_cg(yu_rt::event::NumberedCg {
+        batch.apply_numbered_cg(yu_model::event::NumberedCg {
             prefix: b"BTN_",
             names: &names,
             suffix: b"1",
@@ -1091,9 +1091,9 @@ fn numbered_cg_matches_individual_writes_including_aliases_and_missing_layers() 
             Some(2),
         );
     }
-    yu_rt::event::GraphicsHost::apply_numbered_cg(
+    yu_model::event::GraphicsHost::apply_numbered_cg(
         &mut host,
-        yu_rt::event::NumberedCg {
+        yu_model::event::NumberedCg {
             prefix: b"BTN_",
             names: &names,
             suffix: b"1",
@@ -1728,7 +1728,7 @@ fn non_normal_composite_uses_cropped_asset_origin() {
 
 #[test]
 fn copy2_freezes_the_copy_independently_of_the_source() {
-    use yu_rt::event::{ArgValue, Domain, VmEvent};
+    use yu_model::event::{ArgValue, Domain, VmEvent};
     use yu_test_support::evidence::{get, nested_u8};
     let evidence = evidence!("merge_copy_vectors.flat.tsv");
     let params = ["ID", "ID2", "COPY", "COPY2"];
@@ -1849,7 +1849,7 @@ fn copy2_freezes_the_copy_independently_of_the_source() {
 
 #[test]
 fn copy2_region_boundaries_match_0474_vectors() {
-    use yu_rt::event::{ArgValue, Domain, VmEvent};
+    use yu_model::event::{ArgValue, Domain, VmEvent};
     use yu_test_support::evidence::{get, nested_u8};
     let evidence = evidence!("render_boundary_vectors.flat.tsv");
     let params = ["ID", "ID2", "X", "Y", "X2", "Y2", "COPY2"];
@@ -2015,7 +2015,7 @@ fn copy2_region_boundaries_match_0474_vectors() {
 
 #[test]
 fn ea_lifecycle_matches_0474_vectors() {
-    use yu_rt::event::{ArgValue, Domain, VmEvent};
+    use yu_model::event::{ArgValue, Domain, VmEvent};
     use yu_test_support::evidence::{get, int, nested_u8};
     for evidence in [
         evidence!("ea_lifecycle_vectors.flat.tsv"),
@@ -2292,7 +2292,7 @@ fn ea_lifecycle_matches_0474_vectors() {
 
 #[test]
 fn screen_copy_reads_the_command_time_composition_after_the_flush() {
-    use yu_rt::event::{ArgValue, Domain, VmEvent};
+    use yu_model::event::{ArgValue, Domain, VmEvent};
     use yu_test_support::evidence::{get, int, ints};
     let sdk = evidence!("screen_copy_timing_vectors.flat.tsv");
     let game = evidence!("screen_copy_timing_vectors_game.flat.tsv");
@@ -2757,7 +2757,7 @@ fn ea_sequence_matches_0474_vectors() {
 
 #[test]
 fn cgact_command_vectors_match_0474_handler() {
-    use yu_rt::event::{ArgValue, Domain, VmEvent};
+    use yu_model::event::{ArgValue, Domain, VmEvent};
     use yu_test_support::evidence::{get, int, ints, nested_u8};
     let evidence = evidence!("cgact_command_vectors.flat.tsv");
     let params = [
@@ -3281,28 +3281,28 @@ fn cginfo_color_reads_packed_pixels_and_rejects_outside() {
             .query_info_with(
                 "CGINFO",
                 &[
-                    yu_rt::event::ArgValue {
+                    yu_model::event::ArgValue {
                         slot: slot("ID"),
                         value: Value::Str(b"L".to_vec()),
                         offset: false,
                         compound: 0,
                         reference: None,
                     },
-                    yu_rt::event::ArgValue {
+                    yu_model::event::ArgValue {
                         slot: slot("COLOR"),
                         value: Value::Int(1),
                         offset: false,
                         compound: 0,
                         reference: None,
                     },
-                    yu_rt::event::ArgValue {
+                    yu_model::event::ArgValue {
                         slot: slot("SET"),
                         value: Value::Int(x),
                         offset: false,
                         compound: 0,
                         reference: None,
                     },
-                    yu_rt::event::ArgValue {
+                    yu_model::event::ArgValue {
                         slot: slot("SET2"),
                         value: Value::Int(y),
                         offset: false,
@@ -3518,7 +3518,7 @@ fn dirty_rect_propagation_reference_matches_0474_and_the_game_build() {
 
 #[test]
 fn fontinfo_and_windowinfo_match_0474_vectors() {
-    use yu_rt::event::ArgValue;
+    use yu_model::event::ArgValue;
     use yu_test_support::evidence::{get, int};
     let evidence = evidence!("p1_word_font_math_win_vectors.flat.tsv");
     let command = |name: &str, params: &[&str]| yu_format::yscm::Command {

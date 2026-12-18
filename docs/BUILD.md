@@ -29,8 +29,8 @@ docs/                   manuals and design notes
 .pre-commit-config.yaml pre-commit hook definitions
 switch/                 application.json, icon.jpg, assets/ (localized cg/cgsys), fonts/, translate/, licenses/, subtitles/
 third_party/            bootstrapped libc and uam sources plus their Switch patches
-tools/                  build/ (env.sh, build.sh, docker-build.sh, Dockerfile, review.sh), decrypt/, dksh,
-                        script-aot/, libc/uam bootstrap scripts, license generator, layout check
+tools/                  build/ (env.sh, build.sh, docker-build.sh, Dockerfile, review.sh), decrypt/,
+                        libc/uam bootstrap scripts, license generator, layout check
 ```
 
 ## Build steps
@@ -45,17 +45,17 @@ tools/                  build/ (env.sh, build.sh, docker-build.sh, Dockerfile, r
 3. **uam bootstrap** — `tools/uam-bootstrap.sh` fetches devkitPro/uam at the pinned commit,
    applies the 32KB `third_party/uam-switch.patch`, and restores the generated parser
    sources from `third_party/uam-generated/`.
-4. **Shader precompilation** — `tools/dksh` compiles every `.wgsl` file under
+4. **Shader precompilation** — the `dksh` binary in `yu-shader` compiles every `.wgsl` file under
    `crates/yu-render/src/wgpu/shaders/` (with the declared override matrices) into
    `target/dksh/*.dksh` plus `manifest.tsv`. Any shader error fails the build.
 5. **Script AOT and game build** — `yu-aot` emits `target/yu-native.yuir` (the execution plans for all
    available scripts) and `target/yu-native.rs` (native blocks and loops selected using the execution
-   counts in `tools/script-aot/hot.tsv`). `YU_AOT_RS` selects the pair at compile time. The VM
+   counts in `crates/yu-aot/src/hot.tsv`). `YU_AOT_RS` selects the pair at compile time. The VM
    checks the command ABI, script and plan digests before using the embedded plans. Incompatible
    scripts are lowered locally. Hot forward links are installed only when every reachable target
    validates. Regenerate the Rust/IR pair after changing the generator. Capped execution and command
    tracing bypass native blocks; `--native-profile` preserves direct and indirect dispatch. The target
-   command is `cargo build -p yu-host-switch --bin euphoria-switch --release` for the custom
+   command is `cargo build -p yu-host --bin euphoria-switch --release` for the custom
    `aarch64-nintendo-switch-newlib` target with `-Zbuild-std`.
 6. **Packaging** — `hacbrewpack` assembles the NSP: the executable, NACP/NPDM metadata, licenses,
    the precompiled shaders under `romfs:/shaders/`, the localization assets (`resources/`,

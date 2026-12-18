@@ -83,7 +83,7 @@ pub struct TextSurface {
     pub(super) rev: u64,
 }
 
-pub(super) fn text_glyph_from_draw(draw: &yu_rt::text::TextGlyphDraw) -> TextGlyph {
+pub(super) fn text_glyph_from_draw(draw: &yu_model::text::TextGlyphDraw) -> TextGlyph {
     let mut bytes = smallvec::SmallVec::new();
     bytes.extend_from_slice(&draw.bytes);
     TextGlyph {

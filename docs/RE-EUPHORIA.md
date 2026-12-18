@@ -319,7 +319,7 @@ every command identical; the jump-table addresses are the one differing leaf.
 The port does not enforce these ranges: a value outside its kind never occurs in correct play (the
 original would stop with an engine error), so the port keeps executing the command. It does apply
 the conversion: `yu-gfx::int_arg`, the fast `CG` path, the general `apply_layer_params` path (every
-numeric keyword goes through `kw_int`) and every script-visible float-to-int conversion in `yu-rt`
+numeric keyword goes through `kw_int`) and every script-visible float-to-int conversion in `yu-vm`
 use the x87 rule
 (`float_typed_integer_keywords_truncate_toward_zero` replays `cg.float_args` through both paths).
 
@@ -755,7 +755,7 @@ engine's 1x1 default, so the port's injected 0x0 size for a missing asset must n
 query on a missing layer stores 0 into the LET variable (every field) and returns 0.
 
 The port matches all three points. `CG[FILE=asset]` calls `note_cg_asset_size`
-(`crates/yu-rt/src/vm/handlers/media_info.rs`) at command time: it resolves the asset header
+(`crates/yu-vm/src/vm/handlers/media_info.rs`) at command time: it resolves the asset header
 size through `resolve_asset_size` and records it with `host.note_asset_size`, using the engine's
 1×1 default for a missing asset, so `CGINFO[SX]/[SY]` answers 1 immediately after a failed `FILE`
 as on the engine (which loads the image synchronously). `GfxState::query_cginfo`
@@ -1965,7 +1965,7 @@ work directory under a retention policy.
   startup defaults (`0x5966e4=1, 0x5966e8=1, 0x7e01e0=0`), with `FVF=0x444` for present mode 2
   (`game/yscfg.dat` dword[8]=1). Present scaling `0x41127c` modes 0–3 (`0x7e046c` 0=centered 1:1,
   1=fit-width, 2=fit-height, 3=stretch; plus D3D9 half-texel vertex bias) are Windows desktop display
-  policies; the Switch port contract is fixed in `crates/yu-host-switch/src/viewport.rs`
+  policies; the Switch port contract is fixed in `crates/yu-host/src/viewport.rs`
   (`fit_viewport`: 4:3 aspect-preserving centered letterbox/pillarbox to 1280×720 / 1920×1080 with
   linear present filtering; WebGPU/deko3d pixel centers need no D3D9 `-0.5` offset). Port sampler wiring
   is `crates/yu-engine/src/engine.rs` (`TextureFilter::engine_settings(Linear, Linear, Point)`).
@@ -2015,7 +2015,7 @@ the §1 and §2 tables.
 | Z ordering & `CG[Z=...]` reinsertion | Strict `<` ascending Z; `CG[Z]` moves node to tail of target Z bucket | `yu-gfx/src/state.rs` (`reinsert_z_tail`) | **Closed** |
 | Child group opacity (`in_DL=1 → flag7e=0`) | Child group cleared black, composited opaquely into parent using group `A` / mask | `wgpu` (`OPAQUE_TEX=1u` in `quad.wgsl`), `soft` (`px[3]=255` incl. snapshot replay) | **Closed** |
 | Default sampler state | `LINEAR / LINEAR / POINT / CLAMP` (stages 0–2, present scaling only) | `yu-engine/src/engine.rs` (`Linear / Linear / Point`) | **Closed** |
-| Switch screen mapping | Windows `0x41127c` modes 0–3 (`0x7e046c`) | `yu-host-switch/src/viewport.rs` (`fit_viewport`, 4:3 centered, linear) | **Explicit Switch contract** |
+| Switch screen mapping | Windows `0x41127c` modes 0–3 (`0x7e046c`) | `yu-host/src/viewport.rs` (`fit_viewport`, 4:3 centered, linear) | **Explicit Switch contract** |
 | `CG[FILE='' SX=w SY=h]` fill | `(0,0) = (128,128,128,0)`, all remaining pixels `0xFF000000` `(0,0,0,255)` (`0x42041c`) | G050h publishes an immutable Snapshot with transparent-grey origin and opaque-black expansion (`yu-gfx/src/state.rs`) | **Closed** |
 | `MEIDO` (`0x42ef58`) | `lut[x] = x + (((255−x)*max(v−128,0)) >> 7) − ((x*max(128−v,0)) >> 7)` per B/G/R byte of `SET`, low byte stored | `yu-gfx/src/surface/glyph.rs` (`meido_channel`), WGSL `transform.wgsl` mode 3 | **Closed** (1,036 pixels) |
 | `CG[MID]` mask channel | Alpha ← mask **byte 0 (Blue)**; flag `+0x7e` set | `FrozenSurface::masked`, `soft::render` `mask_alpha`, WGSL `composite.wgsl` mode 3 | **Closed** |
@@ -2037,7 +2037,7 @@ the §1 and §2 tables.
 | R1 | Scene traversal, Z, reinsertion & occlusion | P0 | **Closed `[U]`** | `reverse/evidence/render_compositor_vectors.json` |
 | R2 | Coordinates, clipping, groups, `FILE+SX+SY`, CPU blends & masks | P0 | **Closed `[U]`** (game build: the six-mode blend vectors through the game compositor differ from the SDK run in exactly the full-effect Screen pair — the 2014 kernel `0x4028c4` — which `KernelBuild::Game` reproduces) | `reverse/evidence/render_compositor_vectors.json`, `p1_math3d_and_blends_vectors.json`, `p1_math3d_and_blends_vectors_game{,_diff}.json` |
 | R3 | Frame timing, rerun, frame skip & early commit | P0 | **Closed `[U]`** | `reverse/evidence/render_frame_timing_vectors.json`, `ea_sequence_vectors.json`, `scheduler_vectors.json` |
-| R4 | Screen mapping & Switch presentation | P1 | **Closed (Switch contract) `[S]`** | `0x41127c` disassembly; `crates/yu-host-switch/src/viewport.rs` |
+| R4 | Screen mapping & Switch presentation | P1 | **Closed (Switch contract) `[S]`** | `0x41127c` disassembly; `crates/yu-host/src/viewport.rs` |
 | R5 | Sampler & filter states | P1 | **Closed `[U]`** | `reverse/evidence/render_sampler_vectors.json` |
 | R6 | `CGINFO[COLOR]` & `SAVE` thumbnail residuals | P1 | **Closed `[U]`** | `reverse/evidence/render_residual_vectors.json` |
 | R7 | Degenerate & boundary cases | P1 | **Closed `[U]`** | `reverse/evidence/render_compositor_vectors.json`, `render_boundary_vectors.json`, `render_dirty_vectors.json` |
@@ -2064,7 +2064,7 @@ for s in run_render_compositor.py run_render_frame_timing.py run_render_samplers
 (cd reverse && shasum -a 256 -c SHA256SUMS)
 
 # 2. Verify Rust parity (from the repository root)
-cargo test --profile fast --locked -p yu-rt -p yu-gfx -p yu-render -p yu-sound -p yu-engine --lib -- --test-threads=1
+cargo test --profile fast --locked -p yu-vm -p yu-gfx -p yu-render -p yu-sound -p yu-engine --lib -- --test-threads=1
 cargo test --profile fast --locked -p yu-engine --lib -- --ignored --test-threads=1
 ```
 
@@ -2345,7 +2345,7 @@ From `マニュアル/YU-RIS/html/cg/cg.html` and the command reference:
   the body exactly once like `0x440620`. `IFBREAK`/`IFCONTINUE` additionally reset the LOOP depth
   to the target IF's snapshot (`apply_if_break`).
 - Every integer keyword fed by a float expression is converted with the x87 rule before use
-  (`trunc_f64_to_i64` in `yu-rt` and `yu-gfx`); the keyword range kinds of §4.1 are documented
+  (`trunc_f64_to_i64` in `yu-vm` and `yu-gfx`); the keyword range kinds of §4.1 are documented
   but intentionally not enforced.
 - The game's emergency screen is script-side: `es_Scenario`'s main loop polls `@_KEY_ESC` when
   `@es.ESCALLOW == 1` and branches on the ESC-mode variable `@es.GSD(115,17)` (the config screen's
@@ -2356,7 +2356,7 @@ From `マニュアル/YU-RIS/html/cg/cg.html` and the command reference:
   `CAMOUFLAGE_BASE` layer, and loops on `WAIT[FRAME=1]` until `@_KEY_ESC == 1`; the second Escape
   removes both layers and restores the caption, fullscreen and BGM. The shipped default of
   `@es.GSD(115,17)` is 0 (the game files do not ship the `緊急回避用ダミー画像` assets). The Switch host
-  sends `KEY_ESC` from the Minus button and maps ESC mode 0 to 1 (`yu-host-switch/src/emergency.rs`,
+  sends `KEY_ESC` from the Minus button and maps ESC mode 0 to 1 (`yu-host/src/emergency.rs`,
   `Engine::write_variable`), pinned by the ignored engine test
   `normal_runtime_parity.rs::minus_escape_toggles_the_emergency_screen`: at the title screen the ESC
   mode is 0, the host sets it to 1, and Escape creates and then removes `:/W0/CAMOUFLAGE` and
@@ -2368,7 +2368,7 @@ From `マニュアル/YU-RIS/html/cg/cg.html` and the command reference:
   disassembly, `pefile` for PE/IAT layout, Unicorn for function-level execution of the real machine code.
 - The SDK binary ships with `YSCom.ycd` (command/keyword definitions in declaration order) and the
   game's VFS ships `ysbin/ysc.ybn` (the runtime command table) and `ysbin/yst_list.ybn` (source-path
-  list). The runtime uses the fixed 0474 system-variable ABI from `crates/yu-rt/src/sysvar_abi.rs`;
+  list). The runtime uses the fixed 0474 system-variable ABI from `crates/yu-vm/src/sysvar_abi.rs`;
   it does not load `YSCom.ycd` or select an ABI profile at runtime. Scripts are YSTB v474 with four
   regions XORed independently by `78 1B 73 30` (`docs/DECRYPT.md` §8).
 - The static input tables were checked against `euphoriaHD.exe` (SHA-256
@@ -2470,7 +2470,7 @@ All graphics conclusions have a verified game-build counterpart:
 | 8 | MODE 0–18 | Exact scalar/MMX integer kernels in §8.3.3, executed on both runtimes; the game build changes per-pixel Normal `A<256`/`A>=256` and full-effect Screen. Game build: the three changed kernels recorded in `cpu_blend_grid_game_diff.json`; the six-mode vectors differ only in the full-effect Screen pair (`p1_math3d_and_blends_vectors_game.json`). | Soft ships `RowKernel` with `KernelBuild::Game` (exact on both evidence sets). GPU Normal MMX uses the clean game per-channel formula; other GPU modes retain the fixed-function reduction. | **Soft closed on both runtimes; GPU fixed-function contract documented separately**: Normal MMX has the fixed-pipeline ±1 rounding residual and other GPU modes retain the documented reduction. |
 | 9 | LET compound operators | Op table `0x7e09f8` / `0x7e0a1c`: `= += -= *= /= %= &= \|= ^=`; `x /= 0` and `x %= 0` leave the variable untouched; an INT target meets the truncated int64 RHS; a FLT target does IEEE-double `= += -= *= /=` (process control word 0x027F, §15.7) and int64 `%= &= \|= ^=` on both operands truncated; `0.1 %= 0.2` raises #DE in the engine. Game build: identical (`p0_flow_let_ops_vectors_game.json`; operator tables `0x7e49b0` / `0x7e49d4` from the game's own initialiser, §1). | `compound` / `compound_div_rem` / `compound_bitwise` and `int_compound_op`, unit-tested against `p0_flow_let_ops_vectors.json` (`let_compound_ops_match_the_0474_operator_table`); the port keeps the value on the #DE input | **Closed** (unit-tested against the operator table and vector). |
 | 10 | Keyword range kinds (§4.1) | Decoder rejects out-of-range integer keywords with `0x18a88/0x18a92/0x18a9c/0x18aa6` before the handler runs. Game build: identical (`p0_arg_range_vectors_game.json`). | Not enforced (no correct-play effect); documented port policy | **Closed (documented port policy)**. |
-| 11 | Float-typed integer keywords | x87 truncation toward zero, `i64::MIN` when not representable (`0x41d8c0`, §15.3a); `CG X/Y` are int64 fields (`img+0x60/0x68` — `+0x68/+0x70` on the game build — the harness reads the low dword, so `2500000000.0` shows as −1794967296). Game build: identical (`p0_arg_range_vectors_game.json`). | `trunc_f64_to_i64` at every conversion (`yu-rt` evaluator, store, typed params, MATH3D; `yu-gfx::int_arg`, fast `CG` and the general `apply_layer_params` path through `kw_int`) | **Closed** (`yu-gfx` converts through integer truncation and both paths replay `cg.float_args`). |
+| 11 | Float-typed integer keywords | x87 truncation toward zero, `i64::MIN` when not representable (`0x41d8c0`, §15.3a); `CG X/Y` are int64 fields (`img+0x60/0x68` — `+0x68/+0x70` on the game build — the harness reads the low dword, so `2500000000.0` shows as −1794967296). Game build: identical (`p0_arg_range_vectors_game.json`). | `trunc_f64_to_i64` at every conversion (`yu-vm` evaluator, store, typed params, MATH3D; `yu-gfx::int_arg`, fast `CG` and the general `apply_layer_params` path through `kw_int`) | **Closed** (`yu-gfx` converts through integer truncation and both paths replay `cg.float_args`). |
 | 12 | Compound `*=` / `/=` on command arguments | `0x426f14` applies `= += -= *= /=` (`__allmul` / `__alldiv`, `/= 0` keeps the value) to the live property (`ea_sequence_vectors.json` `cg_alpha_operator_matrix`). Game build: identical (`ea_sequence_vectors_game.json`). | `ArgValue::compound` preserves the operator through interpreted and compiled CG; `apply_layer_params` evaluates against the live property, clamps afterward and preserves `/= 0`. `ea_sequence_matches_0474_vectors` covers all five operators and zero division. | **Closed for CG** (other domains have separate documented support status). |
 | 13 | Text cell that does not fit | `0x405d88` rejects a glyph cell whose `x + size − 1 > w − 1` (or y) as a whole — no partial right/bottom write (`bno_command_vectors.json` `right_edge_rejects_whole_cell`); X < 0 is clamped to 0 by the command. Game build: identical (`bno_command_vectors_game.json`; cell blit `0x405d88 → 0x4060d0`). | `ImageGlyph::paint` and `GlyphImage::draw_onto` check right/bottom endpoints before writing and reject the whole cell; both axes and unchanged destinations are covered. | **Closed**. |
 | 14 | `FPS[SKIP]` / frame skip | `[0x5b3600]` makes `0x412644` skip compose, present and the dirty-tree clear for one frame while the VM and the E/A flush still run (`render_frame_timing_vectors.json` `frame_skip_0x5b3600`: live alpha updated, dirty preserved, flag cleared); 2 corpus sites use `SET+SKIP` (yst00009 pc90). Game build: identical (`render_frame_timing_vectors_game.json`). | `Vm::take_skip` consumes the flag per tick. The engine reuses the previous output without committing baked state or replacing `last_frame`; Switch presents only rendered frames. `frame_skip_tests` verifies the next frame composes the preserved dirty content. | **Closed**. |
@@ -2498,7 +2498,7 @@ All graphics conclusions have a verified game-build counterpart:
   two 4096-byte temporary slots are allocated; 4095-byte concatenation fits with the next slot's first
   byte unchanged, while 4096 bytes write the terminating NUL into the adjacent slot's first byte
   (`next_slot_first_byte=0`, `overflowed_slot=true`) rather than returning a clean error. The port's
-  evaluator (`yu-rt::expr`) replays all 63 vectors and keeps an explicit safe-output policy for
+  evaluator (`yu-vm::expr`) replays all 63 vectors and keeps an explicit safe-output policy for
   oversized strings. `eval_tags_game.json` uses the game startup table `0x45cfb0`.
 
 ### 15.3a AOT numeric and nesting boundary vectors [S, U]
@@ -2797,7 +2797,7 @@ where different):
   ulp under the process control word (`§15.7`). `SQRT` is keyword 14. `RND[SET=a, SET2=b]` is
   MT19937 (`0x5c5040`, index `0x5966d8`): `min(a,b) + rand % (|b−a|+1)`; seed 5489 reproduces
   `3499211612`. Game `MATH3D` includes the `1.28` position scale (`0x572570`) and matches
-  `yu-rt::math3d_project(..., 1.28)` bit-exactly; `INT` targets truncate toward zero
+  `yu-vm::math3d_project(..., 1.28)` bit-exactly; `INT` targets truncate toward zero
   (`fldcw 0xc00 + fistpll`).
 - **Argument decoder (`0x41ff31`; `p0_arg_range_vectors.json`)** — range kinds are specified in
   §4.1; a failing keyword skips the entire command. Float-typed integer keywords follow the x87
@@ -2916,7 +2916,7 @@ Game build (`p0_fpcw_game.json`): the 2014 float evaluator (`0x41d940 -> 0x41de2
   return code back to 1-based ordinals for `LET` (INT or FLT; STR raises `0x18b14`): `OK`/`OKCANCEL`
   write `IDOK(1)→1`, `IDCANCEL(2)→2`; `YESNO`/`YESNOCANCEL` write `IDYES(6)→1`, `IDNO(7)→2`,
   `IDCANCEL(2)→3`. `DEFBUTTON` maps `1→0`, `2→0x100`, `3→0x200`, others (including `4`) → `0`
-  (implemented in `yu-rt/src/vm/handlers/system.rs`). `ICON` maps `1→0x40`, `2→0x20`, `3→0x30`, `4→0x10`,
+  (implemented in `yu-vm/src/vm/handlers/system.rs`). `ICON` maps `1→0x40`, `2→0x20`, `3→0x30`, `4→0x10`,
   others → `0`. `INPUT` opens modal template `"IDD_YSI"` (`DialogProc` `0x4392f8` deletes `SC_CLOSE`,
   enforces `EM_SETLIMITTEXT` when `INPUTLIMIT > 0`), writes `1` to `LET` and input bytes to `LETSTR`
   (non-STR raises `0x18b14`), or returns `-1` leaving both untouched if `DialogBoxParamA` returns `-1`.
@@ -2924,7 +2924,7 @@ Game build (`p0_fpcw_game.json`): the 2014 float evaluator (`0x41d940 -> 0x41de2
   `0x45f3a7`), and STR (`*0x7e0678`), rejects `len > 0x400` (`0x18e8e`) and `byte_len + len >= 0x1ffe`
   (`0x18e70`), preserves CP932 double-byte characters (`flag='2'`, full pitch), and folds every
   single-byte character `< 0x20` or `>= 0x7f` (including half-width katakana `0xA1..0xDF`) to `0x20`
-  (`flag='1'`, half pitch), matching `yu-rt::text::TextState::fold_text_out_bytes` and `op_text_out`.
+  (`flag='1'`, half pitch), matching `yu-vm::text::TextState::fold_text_out_bytes` and `op_text_out`.
 
 ### 15.9 WINDOW and WINDOWINFO [U]
 
@@ -2948,7 +2948,7 @@ Game build (`p0_fpcw_game.json`): the 2014 float evaluator (`0x41d940 -> 0x41de2
   invoke Win32 `FlashWindowEx` with no persistent state. Window 0 rejects `Z=3` and `CLOSEMODE=3`
   (`0x18bbe`). `WINDOWINFO` on a missing window writes `0` (INT), `0.0` (FLT), or `""` (STR) without
   error (`0x450667`).
-- `yu-gfx` (`frame.rs`, `state.rs`) and `yu-rt` (`vm/handlers/media_info.rs`) implement these rules, pinned by `window_and_windowinfo_match_0474_unicorn_vectors`.
+- `yu-gfx` (`frame.rs`, `state.rs`) and `yu-vm` (`vm/handlers/media_info.rs`) implement these rules, pinned by `window_and_windowinfo_match_0474_unicorn_vectors`.
 
 Game build (`p0_window_vectors_game.json`, `run_p0_window.py --game`: 5/5 suites leaf-identical to the
 SDK run): the 2014 `WINDOW` handler (`0x44f814`, 0xf45 bytes against 0xef8) keeps every call site in

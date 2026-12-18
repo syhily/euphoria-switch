@@ -1,8 +1,8 @@
 use super::*;
 
-impl yu_rt::event::GraphicsHost for TraceHost {
-    fn apply_event(&mut self, ev: &yu_rt::event::VmEvent) {
-        if let yu_rt::event::VmEvent::DomainCall {
+impl yu_vm::event::GraphicsHost for TraceHost {
+    fn apply_event(&mut self, ev: &yu_vm::event::VmEvent) {
+        if let yu_vm::event::VmEvent::DomainCall {
             domain,
             name,
             args,
@@ -13,16 +13,16 @@ impl yu_rt::event::GraphicsHost for TraceHost {
         {
             self.log_domain(*domain, name, args, *frame, *script, *pc);
             self.rows_name =
-                (*domain == yu_rt::event::Domain::Graphics).then_some((name.clone(), *frame));
+                (*domain == yu_vm::event::Domain::Graphics).then_some((name.clone(), *frame));
         }
-        if let yu_rt::event::VmEvent::FrameStart { frame } = ev {
+        if let yu_vm::event::VmEvent::FrameStart { frame } = ev {
             self.frame = *frame;
         }
         self.inner.apply_event(ev);
         if let Some((name, frame)) = self.rows_name.take() {
             self.log_rows(&name, frame, false);
         }
-        if let yu_rt::event::VmEvent::FrameEnd { frame, .. } = ev {
+        if let yu_vm::event::VmEvent::FrameEnd { frame, .. } = ev {
             self.sink.queue_snapshot(*frame);
         }
     }
@@ -31,7 +31,7 @@ impl yu_rt::event::GraphicsHost for TraceHost {
         self.inner.pointer()
     }
 
-    fn apply_numbered_cg(&mut self, batch: yu_rt::event::NumberedCg<'_>) {
+    fn apply_numbered_cg(&mut self, batch: yu_vm::event::NumberedCg<'_>) {
         if self.sink.open() {
             let mut id = batch.prefix.to_vec();
             for (i, name) in batch.names.iter().enumerate() {
@@ -39,11 +39,11 @@ impl yu_rt::event::GraphicsHost for TraceHost {
                 id.extend_from_slice(name);
                 id.extend_from_slice(batch.suffix);
                 let args = [
-                    yu_rt::event::ArgValue::new(0, yu_rt::value::Value::Str(id.clone())),
-                    yu_rt::event::ArgValue::new(batch.slot, yu_rt::value::Value::Int(i as i64 + 1)),
+                    yu_vm::event::ArgValue::new(0, yu_vm::value::Value::Str(id.clone())),
+                    yu_vm::event::ArgValue::new(batch.slot, yu_vm::value::Value::Int(i as i64 + 1)),
                 ];
                 self.log_domain(
-                    yu_rt::event::Domain::Graphics,
+                    yu_vm::event::Domain::Graphics,
                     "CG",
                     &args,
                     batch.frame,
@@ -61,22 +61,22 @@ impl yu_rt::event::GraphicsHost for TraceHost {
         &mut self,
         id: &[u8],
         idno: Option<i64>,
-        args: &[yu_rt::event::ArgValue],
+        args: &[yu_vm::event::ArgValue],
         frame: u64,
         script: Option<u32>,
         pc: Option<u32>,
     ) {
         let mut all = Vec::with_capacity(args.len() + 2);
-        all.push(yu_rt::event::ArgValue::new(
+        all.push(yu_vm::event::ArgValue::new(
             0,
-            yu_rt::value::Value::Str(id.to_vec()),
+            yu_vm::value::Value::Str(id.to_vec()),
         ));
         if let Some(n) = idno {
-            all.push(yu_rt::event::ArgValue::new(1, yu_rt::value::Value::Int(n)));
+            all.push(yu_vm::event::ArgValue::new(1, yu_vm::value::Value::Int(n)));
         }
         all.extend_from_slice(args);
         self.log_domain(
-            yu_rt::event::Domain::Graphics,
+            yu_vm::event::Domain::Graphics,
             "CG",
             &all,
             frame,
@@ -89,9 +89,9 @@ impl yu_rt::event::GraphicsHost for TraceHost {
 
     fn apply_domain(
         &mut self,
-        domain: yu_rt::event::Domain,
+        domain: yu_vm::event::Domain,
         name: &str,
-        args: &[yu_rt::event::ArgValue],
+        args: &[yu_vm::event::ArgValue],
         frame: u64,
         script: Option<u32>,
         pc: Option<u32>,
@@ -99,7 +99,7 @@ impl yu_rt::event::GraphicsHost for TraceHost {
         self.log_domain(domain, name, args, frame, script, pc);
         self.inner
             .apply_domain(domain, name, args, frame, script, pc);
-        if domain == yu_rt::event::Domain::Graphics {
+        if domain == yu_vm::event::Domain::Graphics {
             self.log_rows(name, frame, false);
         }
     }
@@ -107,13 +107,13 @@ impl yu_rt::event::GraphicsHost for TraceHost {
     fn query(
         &mut self,
         command: &str,
-        args: &[yu_rt::event::ArgValue],
-    ) -> Result<yu_rt::value::Value, yu_diag::Diag> {
+        args: &[yu_vm::event::ArgValue],
+    ) -> Result<yu_vm::value::Value, yu_diag::Diag> {
         let pointer = self.inner.pointer();
         let result = self.inner.query(command, args);
         if self.sink.open() {
             let value = match &result {
-                Ok(v) => format!("\"result\":{}", yu_rt::json::value_json(v)),
+                Ok(v) => format!("\"result\":{}", yu_vm::json::value_json(v)),
                 Err(d) => format!("\"error\":\"{}\"", d.code.replace('"', "'")),
             };
             let pointer = match pointer {
@@ -123,7 +123,7 @@ impl yu_rt::event::GraphicsHost for TraceHost {
             self.sink.write(&format!(
                 "{{\"frame\":{},\"kind\":\"query_result\",\"name\":\"{command}\",\"args\":{}{pointer},{value}}}",
                 self.frame,
-                yu_rt::json::args_json(args)
+                yu_vm::json::args_json(args)
             ));
         }
         result
@@ -133,7 +133,7 @@ impl yu_rt::event::GraphicsHost for TraceHost {
         self.inner.note_asset_size(key, width, height);
     }
 
-    fn note_movie(&mut self, key: &[u8], info: yu_rt::event::MovieInfo) {
+    fn note_movie(&mut self, key: &[u8], info: yu_vm::event::MovieInfo) {
         self.inner.note_movie(key, info);
     }
 
@@ -144,14 +144,14 @@ impl yu_rt::event::GraphicsHost for TraceHost {
     fn capture_layer(
         &mut self,
         id: &[u8],
-    ) -> Result<Option<yu_rt::event::CapturedImage>, yu_diag::Diag> {
+    ) -> Result<Option<yu_vm::event::CapturedImage>, yu_diag::Diag> {
         self.inner.capture_layer(id)
     }
 
     fn restore_layer(
         &mut self,
         id: &[u8],
-        image: &yu_rt::event::CapturedImage,
+        image: &yu_vm::event::CapturedImage,
     ) -> Result<bool, yu_diag::Diag> {
         self.inner.restore_layer(id, image)
     }

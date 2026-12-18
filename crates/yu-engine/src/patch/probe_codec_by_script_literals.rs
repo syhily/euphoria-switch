@@ -53,7 +53,7 @@ pub(super) fn probe_codec_by_script_literals(
         let Some(script_id) = script_id_of_name(&name) else {
             continue;
         };
-        let Ok(script) = yu_rt::tables::ScriptFile::parse(script_id, &data, key.bytes) else {
+        let Ok(script) = yu_vm::tables::ScriptFile::parse(script_id, &data, key.bytes) else {
             continue;
         };
         total_bytes += size;

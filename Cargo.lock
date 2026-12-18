@@ -1940,6 +1940,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e450f9b2ed1dff33c94c12589a87338689467b9c4f5d8a5710bd09a847d2c8a7"
 
 [[package]]
+name = "yu-aot"
+version = "0.6.0"
+dependencies = [
+ "yu-format",
+ "yu-vfs",
+ "yu-vm",
+]
+
+[[package]]
 name = "yu-backend-deko3d"
 version = "0.6.0"
 dependencies = [
@@ -1953,7 +1962,23 @@ dependencies = [
  "wgpu",
  "wgpu-hal",
  "wgpu-types",
- "yu-uam-glsl",
+ "yu-shader",
+]
+
+[[package]]
+name = "yu-devtools"
+version = "0.6.0"
+dependencies = [
+ "log",
+ "wgpu",
+ "yu-engine",
+ "yu-format",
+ "yu-gfx",
+ "yu-host",
+ "yu-render",
+ "yu-test-support",
+ "yu-vfs",
+ "yu-vm",
 ]
 
 [[package]]
@@ -1979,11 +2004,11 @@ dependencies = [
  "yu-gfx",
  "yu-platform",
  "yu-render",
- "yu-rt",
  "yu-save",
  "yu-sound",
  "yu-test-support",
  "yu-vfs",
+ "yu-vm",
 ]
 
 [[package]]
@@ -2019,12 +2044,12 @@ dependencies = [
  "smallvec",
  "yu-diag",
  "yu-format",
- "yu-rt",
+ "yu-model",
  "yu-test-support",
 ]
 
 [[package]]
-name = "yu-host-switch"
+name = "yu-host"
 version = "0.6.0"
 dependencies = [
  "log",
@@ -2034,10 +2059,22 @@ dependencies = [
  "yu-engine",
  "yu-format",
  "yu-gfx",
+ "yu-model",
  "yu-platform",
  "yu-render",
- "yu-rt",
  "yu-sound",
+ "yu-test-support",
+ "yu-vm",
+]
+
+[[package]]
+name = "yu-model"
+version = "0.6.0"
+dependencies = [
+ "rustc-hash 2.1.4",
+ "smallvec",
+ "yu-diag",
+ "yu-format",
  "yu-test-support",
 ]
 
@@ -2051,7 +2088,7 @@ dependencies = [
  "southstar-codecs",
  "windows-sys",
  "yu-diag",
- "yu-rt",
+ "yu-model",
  "yu-test-support",
 ]
 
@@ -2078,26 +2115,23 @@ dependencies = [
 ]
 
 [[package]]
-name = "yu-rt"
-version = "0.6.0"
-dependencies = [
- "rustc-hash 2.1.4",
- "smallvec",
- "yu-diag",
- "yu-format",
- "yu-test-support",
- "yu-vfs",
-]
-
-[[package]]
 name = "yu-save"
 version = "0.6.0"
 dependencies = [
  "yu-diag",
  "yu-format",
  "yu-platform",
- "yu-rt",
  "yu-test-support",
+ "yu-vm",
+]
+
+[[package]]
+name = "yu-shader"
+version = "0.6.0"
+dependencies = [
+ "cc",
+ "naga",
+ "sha2",
 ]
 
 [[package]]
@@ -2108,7 +2142,7 @@ dependencies = [
  "lewton",
  "opus-pure",
  "yu-diag",
- "yu-rt",
+ "yu-model",
  "yu-test-support",
 ]
 
@@ -2134,16 +2168,9 @@ dependencies = [
  "tiny_http",
  "ttf-parser",
  "yu-format",
- "yu-rt",
  "yu-test-support",
  "yu-vfs",
-]
-
-[[package]]
-name = "yu-uam-glsl"
-version = "0.6.0"
-dependencies = [
- "naga",
+ "yu-vm",
 ]
 
 [[package]]
@@ -2155,6 +2182,19 @@ dependencies = [
  "yu-diag",
  "yu-format",
  "yu-test-support",
+]
+
+[[package]]
+name = "yu-vm"
+version = "0.6.0"
+dependencies = [
+ "rustc-hash 2.1.4",
+ "smallvec",
+ "yu-diag",
+ "yu-format",
+ "yu-model",
+ "yu-test-support",
+ "yu-vfs",
 ]
 
 [[package]]

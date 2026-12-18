@@ -10,7 +10,7 @@ DIST="$ROOT/dist"
 BUILD="$ROOT/target/nsp"
 ELF="$ROOT/target/aarch64-nintendo-switch-newlib/release/euphoria-switch.elf"
 
-cargo run --release --quiet --manifest-path "$ROOT/tools/dksh/Cargo.toml" -- \
+cargo run --locked --release --quiet -p yu-shader --features compiler --bin dksh -- \
   "$ROOT/target/dksh" "$ROOT/crates/yu-render/src/wgpu/shaders"
 
 unset YU_AOT_RS
@@ -20,10 +20,10 @@ case "${EUPHORIA_AOT:-auto}" in
   *) printf 'EUPHORIA_AOT must be auto, 0, or 1.\n' >&2; exit 2 ;;
 esac
 if [ "$AOT" = 1 ]; then
-  cargo run --locked --quiet -p yu-rt --example yu-aot -- "$ROOT/game" "$ROOT/target/yu-native.rs"
+  cargo run --locked --quiet -p yu-aot -- "$ROOT/game" "$ROOT/target/yu-native.rs"
   export YU_AOT_RS="$ROOT/target/yu-native.rs"
 fi
-cargo build -p yu-host-switch --bin euphoria-switch --release --no-default-features $BUILD_STD "$@"
+cargo build -p yu-host --bin euphoria-switch --release --no-default-features $BUILD_STD "$@"
 unset YU_AOT_RS
 mkdir -p "$DIST"
 "$TOOLS/nacptool" --create "euphoria HDリマスター" "CLOCKUP" "2.0.0" "$DIST/euphoria-switch.nacp" --titleid="$TITLE_ID"

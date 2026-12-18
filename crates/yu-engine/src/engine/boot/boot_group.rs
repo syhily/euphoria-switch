@@ -178,7 +178,7 @@ pub(crate) fn boot(project: &Project, opts: &EngineOptions) -> CliResult<BootBun
     }
     gfx_config.cg_timing = opts.tuning.cg_timing;
     crate::host_ui::report_boot_progress("render", "initializing rendering…");
-    let mut gfx_state = GfxState::from_tables(vm.tables(), gfx_config)
+    let mut gfx_state = GfxState::from_tables(&vm.tables().boot, gfx_config)
         .map_err(|d| Failure::runtime(format!("GfxState construction failed: {d}")))?;
 
     gfx_state.set_filter(yu_gfx::TextureFilter::engine_settings(
@@ -231,7 +231,7 @@ pub(crate) fn boot(project: &Project, opts: &EngineOptions) -> CliResult<BootBun
         None
     };
     let trace = TraceSink::from_env();
-    let gfx_host: Box<dyn yu_rt::event::GraphicsHost> = match trace.clone() {
+    let gfx_host: Box<dyn yu_vm::event::GraphicsHost> = match trace.clone() {
         Some(sink) => Box::new(TraceHost {
             inner: Box::new(gfx_host),
             sink,
@@ -270,7 +270,7 @@ pub(crate) fn boot(project: &Project, opts: &EngineOptions) -> CliResult<BootBun
                 .unwrap_or_else(|| detect_block_codec(project.root()));
             state.set_block_codec(codec);
 
-            if vm.semantics().save_image == yu_rt::semantics::SaveImageMode::V555 {
+            if vm.semantics().save_image == yu_vm::semantics::SaveImageMode::V555 {
                 state.set_image_layout_override(Some(yu_save::image_block::LAYOUT_V555));
             }
 
@@ -281,7 +281,7 @@ pub(crate) fn boot(project: &Project, opts: &EngineOptions) -> CliResult<BootBun
 
                 let wire = yu_save::profile::profile_for(version)
                     .map(|p| p.scriptpos)
-                    .unwrap_or(yu_rt::scriptpos::WIRE_GOSUB_U8);
+                    .unwrap_or(yu_vm::scriptpos::WIRE_GOSUB_U8);
                 vm.set_scriptpos_wire(wire);
             }
         }

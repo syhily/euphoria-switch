@@ -1,0 +1,22 @@
+[package]
+name = "yu-shader"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "GLSL generation for the deko3d shader pipeline and the dksh precompiler"
+publish = false
+
+[dependencies]
+naga = { version = "31", features = ["glsl-out", "wgsl-in"] }
+sha2 = { version = "0.10", optional = true }
+
+[build-dependencies]
+cc = "1"
+
+[features]
+compiler = ["dep:sha2"]
+
+[[bin]]
+name = "dksh"
+path = "src/bin/dksh.rs"
+required-features = ["compiler"]

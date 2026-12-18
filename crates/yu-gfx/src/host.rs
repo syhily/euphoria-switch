@@ -2,8 +2,8 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use yu_diag::Diag;
-use yu_rt::event::{ArgValue, CapturedImage, Domain, GraphicsHost, VmEvent};
-use yu_rt::value::Value;
+use yu_model::event::{ArgValue, CapturedImage, Domain, GraphicsHost, VmEvent};
+use yu_model::value::Value;
 
 use crate::state::{GfxState, TextureSampler};
 
@@ -164,7 +164,7 @@ impl GraphicsHost for GfxHost {
         Some(self.state.borrow().trace_state_snapshot())
     }
 
-    fn apply_numbered_cg(&mut self, batch: yu_rt::event::NumberedCg<'_>) {
+    fn apply_numbered_cg(&mut self, batch: yu_model::event::NumberedCg<'_>) {
         let frame = batch.frame;
         let paths = self.rows_enabled().then(|| {
             let mut path = Vec::with_capacity(64);
@@ -250,7 +250,7 @@ impl GraphicsHost for GfxHost {
             .set_asset_size(key, crate::layer::SizeU32 { width, height });
     }
 
-    fn note_movie(&mut self, key: &[u8], info: yu_rt::event::MovieInfo) {
+    fn note_movie(&mut self, key: &[u8], info: yu_model::event::MovieInfo) {
         self.state.borrow_mut().set_movie_meta(key, info);
     }
 

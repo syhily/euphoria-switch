@@ -76,7 +76,7 @@ pub fn is_helper_exe(path: &Path) -> bool {
 
 pub fn static_codec_for_v555(project: &Project) -> Option<(Codec, String)> {
     let version = project.ysc_version()?;
-    if !yu_rt::semantics::SemanticProfile::from_yscm_version(version).is_v555() {
+    if !yu_vm::semantics::SemanticProfile::from_yscm_version(version).is_v555() {
         return None;
     }
     let entries = std::fs::read_dir(project.root()).ok()?;

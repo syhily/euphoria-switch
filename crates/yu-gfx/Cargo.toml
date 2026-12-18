@@ -9,7 +9,7 @@ capture-probe = []
 
 [dependencies]
 yu-diag = { path = "../yu-diag" }
-yu-rt = { path = "../yu-rt" }
+yu-model = { path = "../yu-model" }
 yu-format = { path = "../yu-format" }
 rustc-hash = "2"
 sha2 = "0.10"

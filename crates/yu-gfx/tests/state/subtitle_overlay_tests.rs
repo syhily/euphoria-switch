@@ -5,7 +5,7 @@ use yu_gfx::pass::PassTarget;
 use yu_gfx::state::*;
 use yu_gfx::table::ParamTable;
 use yu_gfx::RectI;
-use yu_rt::tables::YscmTable;
+use yu_model::tables::YscmTable;
 
 fn state() -> GfxState {
     let table = yu_format::yscm::CommandTable {

@@ -28,13 +28,13 @@ The full workspace contains roughly 1,600 `std::` references, including tests an
 
 | Capability | Typical locations | Runtime use |
 | --- | --- | --- |
-| `std::thread` / `scope` | `yu-host-switch/src/audio.rs`, `yu-engine/src/engine.rs`, `yu-render/src/core/texture.rs` | Audio mixer thread, sound prewarm thread, asset prefetch thread, parallel texture decoding |
+| `std::thread` / `scope` | `yu-host/src/audio.rs`, `yu-engine/src/engine.rs`, `yu-render/src/core/texture.rs` | Audio mixer thread, sound prewarm thread, asset prefetch thread, parallel texture decoding |
 | `std::sync` | All crates | `Arc`, `Mutex`, `OnceLock`, `LazyLock`, `mpsc`, atomics |
 | `std::fs` / `std::path` | `yu-engine/project.rs`, `patch.rs`, `keys.rs`, `uif.rs`, `yu-vfs`, `yu-save` | Game directory scanning, patch loading, save files, asset reads, log/error output |
-| `std::time` | `yu-engine/engine.rs`, `yu-render`, `yu-host-switch`, `yu-sound` | `Instant` for frame timing/profiling; `SystemTime` mostly in tests |
+| `std::time` | `yu-engine/engine.rs`, `yu-render`, `yu-host`, `yu-sound` | `Instant` for frame timing/profiling; `SystemTime` mostly in tests |
 | `std::env` / `std::io` | `yu-engine`, `host-switch` | Debug switches (`EUPHORIA_COMMAND_TRACE`, etc.), stderr/stdout |
-| Floating-point math | `yu-render`, `yu-rt`, `yu-font`, `yu-gfx` | Around 230 calls to `.sqrt/.sin/.cos/.round/.floor/.abs`, etc.; requires `libm` |
-| Hash collections | `yu-gfx`, `yu-rt`, `yu-render`, `yu-font`, `yu-format` | Can move to `alloc` + `hashbrown` |
+| Floating-point math | `yu-render`, `yu-vm`, `yu-font`, `yu-gfx` | Around 230 calls to `.sqrt/.sin/.cos/.round/.floor/.abs`, etc.; requires `libm` |
+| Hash collections | `yu-gfx`, `yu-vm`, `yu-render`, `yu-font`, `yu-format` | Can move to `alloc` + `hashbrown` |
 
 Third-party dependency `std` status:
 
@@ -99,7 +99,7 @@ This assessment fetched and inspected the actual sources of `nx` (tag `0.6.0`), 
 
 ### Route B1: Full no-std + aarch64-switch-rs `nx` (pure-Rust runtime)
 
-- Preconditions: Conversion of all runtime crates (`yu-host-switch`, `yu-engine`, `yu-render`, `yu-sound`, `yu-font`, `yu-vfs`, `yu-save`, `yu-diag`, etc.), replacement or forking of all std-dependent third-party crates, and solving the deko3d integration problem.
+- Preconditions: Conversion of all runtime crates (`yu-host`, `yu-engine`, `yu-render`, `yu-sound`, `yu-font`, `yu-vfs`, `yu-save`, `yu-diag`, etc.), replacement or forking of all std-dependent third-party crates, and solving the deko3d integration problem.
 - Biggest risk: coexisting with deko3d/libnx under `nx`, or porting deko3d onto `nx`'s nv/vi services. The latter is not a small project, since deko3d is a C library whose internals depend on libnx's NV service/window machinery.
 - Audio, save data, time, and thread messaging all need to be filled in; there are no ready-made solutions in several places.
 - Verdict: **Technically feasible and architecturally pure, but a 2–4 month refactor at the current code size; not suitable for a direct switch.**
@@ -161,7 +161,7 @@ Gate decision:
 
 Convert the easiest, highest-impact logic crates to `#![cfg_attr(no_std, no_std)]` + `alloc` style while keeping a host `std` feature to run all tests:
 
-- `yu-rt`, `yu-gfx`, `yu-format`: replace `std::collections`/`OnceLock`/prelude imports with `alloc`/`hashbrown`/hand-written OnceLock or `spin`.
+- `yu-vm`, `yu-gfx`, `yu-format`: replace `std::collections`/`OnceLock`/prelude imports with `alloc`/`hashbrown`/hand-written OnceLock or `spin`.
 - `yu-vfs`/`yu-save`: abstract a `BytePath`/`FileSystem` trait independent of `std::fs` (`SaveFs` is already a good start), with std implementations for host and nx/newlib implementations for Switch.
 - `yu-sound`: hand-write a WAV parser; evaluate forks or replacements for Vorbis/Opus.
 - `yu-font`: replace `fontdb` with the existing `ttf-parser`; keep FreeType rasterization behind a C bridge or find a pure-Rust rasterizer.
@@ -181,7 +181,7 @@ Acceptance: all host `cargo test` suites stay green, and each crate compiles und
 
 - `wgpu`: switch to `default-features = false` with only the required features; verify the no-std `wgpu-core`/`wgpu-hal` combination with the first-party deko3d HAL; replace `pollster` with a small block_on.
 - `yu-backend-deko3d`: move std containers to `alloc`, replace `parking_lot` with platform locks, move shader manifest/read to the platform file API; keep the deko3d FFI.
-- `yu-host-switch`: replace `main`/startup, the SDL shim, error reporting, audio/input, and save mounting; on B2 only a thin C bridge is needed for existing SDL/deko3d.
+- `yu-host`: replace `main`/startup, the SDL shim, error reporting, audio/input, and save mounting; on B2 only a thin C bridge is needed for existing SDL/deko3d.
 - Packaging: verify ELF→NSO/NSP, romfs/control, and save permissions match the current output.
 
 ### Phase 4: Integration, performance, and stability regression (~2–4 weeks)

@@ -20,7 +20,7 @@ yu-format = { path = "../yu-format" }
 yu-gfx = { path = "../yu-gfx" }
 yu-platform = { path = "../yu-platform" }
 yu-diag = { path = "../yu-diag" }
-yu-rt = { path = "../yu-rt" }
+yu-vm = { path = "../yu-vm" }
 yu-save = { path = "../yu-save" }
 yu-sound = { path = "../yu-sound" }
 yu-vfs = { path = "../yu-vfs" }

@@ -102,7 +102,7 @@ pub fn resolve_host_paths(
     save_root: &Path,
     overrides: &HostPathOverrides,
     platform: &PlatformHome,
-) -> yu_rt::vm::HostPaths {
+) -> yu_vm::vm::HostPaths {
     let system_root = resolve_system_root(save_root, overrides);
     let appdata = overrides
         .appdata_path
@@ -112,7 +112,7 @@ pub fn resolve_host_paths(
         .personal_path
         .clone()
         .or_else(|| platform.documents.clone());
-    yu_rt::vm::HostPaths {
+    yu_vm::vm::HostPaths {
         system_path: Some(script_dir(&system_root)),
         save_path: Some(script_dir(save_root)),
         appdata_path: appdata.as_deref().map(script_dir),

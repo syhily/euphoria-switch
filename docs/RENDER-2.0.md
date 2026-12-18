@@ -136,9 +136,9 @@ YU_MATRIX_SEED=42 cargo test --profile fast --locked -p yu-engine --lib matrix::
 cargo test --profile fast --locked -p yu-engine --lib matrix::exhaustive -- --include-ignored --test-threads=1
 YU_MATRIX_CYCLES=200000 cargo test --profile fast --locked -p yu-engine --lib matrix::soak::continuous -- --ignored --test-threads=1
 export YU_AOT_RS="$PWD/../target/aot2/g046/span.rs"
-YU_SMOKE_GAME=target/nsp/romfs/game cargo test --profile fast --locked -p yu-host-switch --test save_roundtrip -- --ignored --test-threads=1
-cargo test --profile fast --locked -p yu-host-switch --test resource_lifecycle -- --ignored --nocapture --test-threads=1
-cargo build --profile fast --locked -p yu-host-switch --bin euphoria-perf
+YU_SMOKE_GAME=target/nsp/romfs/game cargo test --profile fast --locked -p yu-host --test save_roundtrip -- --ignored --test-threads=1
+cargo test --profile fast --locked -p yu-host --test resource_lifecycle -- --ignored --nocapture --test-threads=1
+cargo build --profile fast --locked -p yu-devtools --bin euphoria-perf
 cd ..
 out=$(mktemp -d target/aot2/replay.XXXXXX)
 target/fast/euphoria-perf target/nsp/romfs/game --gpu --scenario title-config,menu-config,s139-sprites,hover-buttons --shots --out "$out"

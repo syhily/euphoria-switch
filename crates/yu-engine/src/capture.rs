@@ -10,8 +10,8 @@ use yu_gfx::{
     CompositorFrame, CopyId, CopySource, GfxState, Layer, LayerCapture, Op, SizeU32, TextureRef,
 };
 use yu_render::soft::{png, scale_region_display, SoftRenderer, Surface, Texture, TextureStore};
-use yu_rt::event::CapturedImage;
 use yu_vfs::SharedMem;
+use yu_vm::event::CapturedImage;
 
 #[derive(Clone)]
 pub enum MirrorPixels {

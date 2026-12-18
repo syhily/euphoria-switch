@@ -1,7 +1,7 @@
 use yu_engine::host_ui::*;
 use yu_engine::json::Value;
 use yu_format::json;
-use yu_rt::dialog::{DialogButtons, DialogIcon, DialogRequest};
+use yu_vm::dialog::{DialogButtons, DialogIcon, DialogRequest};
 
 fn cp932(text: &str) -> Vec<u8> {
     yu_format::Codec::Cp932

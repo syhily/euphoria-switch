@@ -154,14 +154,14 @@ pub struct GfxState {
 }
 
 impl GfxState {
-    pub fn from_tables(tables: &TableSet, mut config: GfxConfig) -> Result<Self, Diag> {
-        let params = ParamTable::from_tables(tables);
+    pub fn from_tables(boot: &BootTables, mut config: GfxConfig) -> Result<Self, Diag> {
+        let params = ParamTable::from_tables(boot);
         params.validate()?;
 
-        let order = if tables.boot.yscm.version == 500 {
-            probe_order_from_codes_v500(&tables.boot.config.image_ext_order)
+        let order = if boot.yscm.version == 500 {
+            probe_order_from_codes_v500(&boot.config.image_ext_order)
         } else {
-            probe_order_from_codes(&tables.boot.config.image_ext_order)
+            probe_order_from_codes(&boot.config.image_ext_order)
         };
 
         if !order.is_empty() {
@@ -174,7 +174,7 @@ impl GfxState {
             )
             .at_table("yscfg"));
         }
-        let cfg = &tables.boot.config;
+        let cfg = &boot.config;
         if cfg.width != 0 && cfg.height != 0 {
             config.viewport = Viewport::new(cfg.width, cfg.height);
         }

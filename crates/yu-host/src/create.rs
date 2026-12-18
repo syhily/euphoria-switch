@@ -1,0 +1,174 @@
+use super::*;
+
+pub fn create_engine(data_root: &Path, save_root: &Path) -> Result<Engine, String> {
+    create_engine_with_gpu(data_root, save_root, None, false)
+}
+
+pub fn create_engine_with_gpu(
+    data_root: &Path,
+    save_root: &Path,
+    gpu_context: Option<yu_render::wgpu::GpuContext>,
+    true_names: bool,
+) -> Result<Engine, String> {
+    create_engine_with_gpu_and_patch(data_root, save_root, None, gpu_context, true_names)
+}
+
+pub fn create_engine_with_gpu_and_patch(
+    data_root: &Path,
+    save_root: &Path,
+    patch_root: Option<&Path>,
+    gpu_context: Option<yu_render::wgpu::GpuContext>,
+    true_names: bool,
+) -> Result<Engine, String> {
+    create_engine_at(
+        data_root,
+        save_root,
+        patch_root,
+        gpu_context,
+        true_names,
+        yu_engine::host_clock::local_now(),
+    )
+}
+
+pub fn create_engine_at(
+    data_root: &Path,
+    save_root: &Path,
+    patch_root: Option<&Path>,
+    gpu_context: Option<yu_render::wgpu::GpuContext>,
+    true_names: bool,
+    local_time: Option<yu_model::HostLocalTime>,
+) -> Result<Engine, String> {
+    std::fs::create_dir_all(save_root).map_err(|error| {
+        format!(
+            "failed to create the save directory {}: {error}",
+            save_root.display()
+        )
+    })?;
+    let mut project = Project::discover(data_root, None).map_err(|error| error.to_string())?;
+    if let Some(patch_root) = patch_root {
+        project.set_patch_root(Some(patch_root.to_path_buf()));
+    }
+    let localized_scripts = data_root.join("ysbin").is_dir();
+    let local_translation = data_root.join("translate.json");
+    let translation = if local_translation.is_file() {
+        Some(local_translation)
+    } else {
+        patch_root
+            .map(|root| root.join("translate.json"))
+            .filter(|path| path.is_file())
+    };
+    let patch = yu_engine::patch::PatchSelection::parse(if localized_scripts {
+        "gbk"
+    } else if translation.is_some() {
+        "tunnel"
+    } else {
+        "original"
+    })?;
+    let mut tuning = yu_render::core::RenderTuning::default();
+    tuning.prefetch = true;
+    tuning.prefetch_mb = 192;
+    tuning.asset_cache_mb = 384;
+    tuning.snapshot_defer = true;
+    tuning.bilinear_scale = true;
+    tuning.asset_timing = std::env::var_os("YU_ASSET_TIMING").is_some();
+    let options = EngineOptions {
+        backend: if cfg!(target_os = "horizon") || gpu_context.is_some() {
+            Backend::Wgpu
+        } else {
+            Backend::Soft
+        },
+        gpu_backend: yu_render::wgpu::GpuBackend::Gl,
+        gpu_context,
+        font_bytes: vec![
+            FONT_MISANS.to_vec(),
+            FONT_OPPOSANS.to_vec(),
+            FONT_OPPOSERIF.to_vec(),
+        ],
+        font: FontChoice::HostFont(0),
+        font_lock: false,
+        warm_text: true,
+        save_root: Some(save_root.to_path_buf()),
+        path_overrides: yu_engine::host_paths::HostPathOverrides {
+            system_path: Some(data_root.to_path_buf()),
+            appdata_path: Some(save_root.to_path_buf()),
+            personal_path: Some(data_root.to_path_buf()),
+            ..Default::default()
+        },
+        math3d_position_scale: Some(1.28),
+        movie_backend: yu_model::event::MovieBackend::Builtin,
+        patch,
+        script_key: Some(yu_engine::SCRIPT_KEY),
+        translate: translation,
+        true_names,
+        tuning,
+        local_time,
+        ..EngineOptions::default()
+    };
+    let mut engine = Engine::new(project, options).map_err(|error| error.to_string())?;
+    let mut sound_prewarm: Vec<Vec<u8>> = (1..=6)
+        .map(|index| format!("SE/SYS{index:03}").into_bytes())
+        .collect();
+    sound_prewarm.extend([b"bgm/op".to_vec(), b"voice/NEM_M01_0980".to_vec()]);
+    engine.prewarm_sound(sound_prewarm)?;
+    if let Some(renderer) = engine.wgpu_renderer_mut() {
+        let mut keys: Vec<_> = [
+            "back_system",
+            "btn_tab_system_bt3",
+            "btn_tab_text_bt3",
+            "sound/btn_preset1_bt3",
+            "sound/btn_preset2_bt3",
+            "back_text",
+            "back_sound",
+            "back_voice",
+            "text/preview_mes",
+            "text/preview_log",
+        ]
+        .iter()
+        .map(|name| format!("cgsys/config/{name}").into_bytes())
+        .collect();
+        keys.extend(
+            [0, 1, 2, 3, 4, 5, 6, 7, 99]
+                .map(|i| format!("cgsys/config/voice/btn_s{i:02}_bt4").into_bytes()),
+        );
+        keys.extend([b"cgsys/wide_left".to_vec(), b"cgsys/wide_right".to_vec()]);
+        keys.extend([
+            b"cgsys/title/back_43".to_vec(),
+            b"cgsys/title/back_53".to_vec(),
+        ]);
+        keys.extend(
+            ["tab_sound", "tab_voice", "cfginit", "title", "back"]
+                .map(|name| format!("cgsys/config/btn_{name}_bt3").into_bytes()),
+        );
+        keys.extend(
+            [
+                "screenleft",
+                "screenright",
+                "off",
+                "subete",
+                "30",
+                "10",
+                "5",
+                "nashi",
+                "tasktray",
+                "esc1",
+                "esc2",
+                "esc3",
+            ]
+            .map(|name| format!("cgsys/config/system/btn_{name}_bt3").into_bytes()),
+        );
+        keys.extend(
+            [
+                "system/btn_check",
+                "text/btn_check",
+                "sound/btn_mute",
+                "sound/btn_test",
+                "sound/btn_check",
+                "voice/btn_test",
+                "voice/btn_mute",
+            ]
+            .map(|name| format!("cgsys/config/{name}_bt4").into_bytes()),
+        );
+        renderer.queue_warm_uploads(keys);
+    }
+    Ok(engine)
+}

@@ -15,12 +15,12 @@ cargo test --workspace --tests
 cannot assemble when cargo builds the lib for doctests. There are no doc comments to test.
 
 A few `yu-save` tests are `#[ignore]`d and require local sample corpora (`YURIS_*`
-environment variables). The AOT tests in `yu-rt` compile only when `YU_AOT_RS` points at a
+environment variables). The AOT tests in `yu-vm` compile only when `YU_AOT_RS` points at a
 `yu-aot` build, which sets the `yu_aot` cfg they are gated on:
 
 ```bash
-cargo run --locked -p yu-rt --example yu-aot -- game target/yu-native.rs
-YU_AOT_RS="$PWD/target/yu-native.rs" cargo test -p yu-rt
+cargo run --locked -p yu-aot -- game target/yu-native.rs
+YU_AOT_RS="$PWD/target/yu-native.rs" cargo test -p yu-vm
 ```
 
 `yu-render`'s backend tests are gated on their features: `cargo test -p yu-render --features
@@ -33,7 +33,7 @@ for `src/foo.rs` are in `tests/foo.rs`, the tests for `src/foo/bar.rs` are in `t
 with the test crate root at `tests/foo/main.rs`, and tests of the crate root go to
 `tests/<crate>.rs`. Every entry file is one integration test crate; the lib is built without
 `cfg(test)`, so items under test are `pub` and test-only helpers live in the test files. The one
-exception is `yu-host-switch/src/bin/perf.rs`: a binary target cannot be imported by an
+exception is `yu-host/src/bin/perf.rs`: a binary target cannot be imported by an
 integration test, so its unit tests stay in the file.
 
 `yu-test-support` is the shared dev-dependency. `evidence!("name.flat.tsv")` reads
@@ -41,7 +41,7 @@ integration test, so its unit tests stay in the file.
 `yu_test_support::evidence::{get, ints, floats, ...}` decode the rows. All of them anchor at the
 crate's `CARGO_MANIFEST_DIR`, so moving a test file never breaks a path.
 
-Large modules are split by responsibility into submodules (`yu-gfx/src/state/`, `yu-rt/src/vm/`,
+Large modules are split by responsibility into submodules (`yu-gfx/src/state/`, `yu-vm/src/vm/`,
 `yu-render/src/wgpu/plan/`, ...). The parent re-exports the public items, so existing paths keep
 working; members that only sibling modules need are `pub(super)` or `pub(crate)`.
 
@@ -49,20 +49,20 @@ working; members that only sibling modules need are `pub(super)` or `pub(crate)`
 test code under `src/`, no direct `reverse/evidence` path outside `yu-test-support`, and a
 300-line limit for handwritten `.rs` files in `src/` and `tests/`. Files that still exceed the
 limit are listed explicitly in the script's exemption lists; split one, then remove its entry.
-Generated tables (`codec/table_*.rs`) and the deko3d bindings are exempt by prefix.
+Generated files and FFI bindings are listed individually in `tools/check_rust_layout.py`.
 
 For the desktop save/load smoke test, run from the repository root with local game data and a Metal or GL adapter. It uses a temporary save directory under `target/`, checks the on-disk thumbnail against the full-resolution scene frozen when the menu opens, restarts the engine, loads the first player slot and checks scenario progress and text.
 
 ```bash
-cargo run --locked -p yu-rt --example yu-aot -- game target/save-smoke.rs
-YU_AOT_RS="$PWD/../target/save-smoke.rs" cargo test --profile fast --locked -p yu-host-switch --test save_roundtrip -- --ignored
+cargo run --locked -p yu-aot -- game target/save-smoke.rs
+YU_AOT_RS="$PWD/../target/save-smoke.rs" cargo test --profile fast --locked -p yu-devtools --test save_roundtrip -- --ignored
 ```
 
 After building a bundled NSP, use the staged RomFS to test the translation and resources selected for that package. `YU_SMOKE_GAME` accepts an absolute path or a path relative to the repository root. It defaults to `game/`; an explicit directory must contain `pac/bn.ypf`. Saves still go to temporary directories under `target/`.
 
 ```bash
 YU_SMOKE_GAME=target/nsp/romfs/game YU_AOT_RS="$PWD/../target/yu-native.rs" \
-  cargo test --profile fast --locked -p yu-host-switch --test save_roundtrip --test resource_lifecycle -- --ignored --test-threads=1
+  cargo test --profile fast --locked -p yu-devtools --test save_roundtrip --test resource_lifecycle -- --ignored --test-threads=1
 ```
 
 Install [pre-commit](https://pre-commit.com) once per machine (`brew install pre-commit` or `pipx install pre-commit`), then enable the hook once per clone: `pre-commit install`. The hooks are defined in `.pre-commit-config.yaml`. They block commits with unformatted Rust or a broken Rust layout, and check staged [translation contracts](translate/maintenance.md#提交前校验) when a Markdown file under `docs/translate/contracts/` changes. Hooks see only the staged content. The editable guides live directly in `docs/translate/`.
@@ -75,17 +75,31 @@ See the [translation guide](translate/README.md) for building and testing `yu-tr
 
 | Path | Contents |
 | --- | --- |
-| `crates/yu-rt` | VM, scenario execution, value model. |
-| `crates/yu-gfx` | Compositor frame model and command semantics. |
-| `crates/yu-render` | Renderer contracts plus the soft and wgpu backends. |
-| `crates/yu-uam-glsl` | Pure-Rust GLSL generation for deko3d (`write_glsl`). |
-| `crates/yu-backend-deko3d` | First-party wgpu-hal backend on deko3d. |
-| `crates/yu-platform` | Horizon glue, disk query, input translation, movie decode. |
-| `crates/yu-host-switch` | Switch host: app loop, presenter, audio, save wiring. |
+| `crates/yu-diag` | Layer 0: `Diag` error records with severity, boundary and location. |
+| `crates/yu-format` | Layer 1: YU-RIS file formats, text codecs and JSON. |
+| `crates/yu-font` | Layer 1: font loading and rasterization. |
+| `crates/yu-shader` | Layer 1: GLSL generation for deko3d; the `dksh` precompiler binary is behind the `compiler` feature. |
+| `crates/yu-model` | Layer 2: shared value, event, table, text, input and clock types. |
+| `crates/yu-vfs` | Layer 2: archive mounting, path lookup and encoding detection. |
+| `crates/yu-platform` | Layer 3: Horizon glue, disk query, input translation, movie decode. |
+| `crates/yu-sound` | Layer 3: audio decoding and mixing. |
+| `crates/yu-backend-deko3d` | Layer 3: first-party wgpu-hal backend on deko3d. |
+| `crates/yu-vm` | Layer 4: script VM and scenario execution. |
+| `crates/yu-gfx` | Layer 4: compositor frame model and command semantics. |
+| `crates/yu-save` | Layer 5: save data. |
+| `crates/yu-render` | Layer 5: renderer contracts plus the soft and wgpu backends. |
+| `crates/yu-engine` | Layer 6: boot, frame scheduling and scenario flow. |
+| `crates/yu-host` | Layer 7: Switch host: app loop, presenter, audio, save wiring. |
+| `crates/yu-translate` | Tool: translation review and packing. |
+| `crates/yu-aot` | Tool: script ahead-of-time compiler. |
+| `crates/yu-devtools` | Tool: developer binaries such as `euphoria-perf`, `disasm` and `ypf-unpack`. |
 | `crates/yu-test-support` | Shared test readers for `reverse/evidence/` and repository files. |
 
-`tools/dksh` is a standalone host build tool (not a workspace member): it compiles the WGSL
-shaders to DKSH at build time.
+Every crate may only depend on a lower layer. `tools/check_crate_layers.py` checks the
+dependency sections of each manifest against the layer table at the top of that script.
+
+The `dksh` binary in `yu-shader` is a host build tool gated behind the `compiler` feature: it compiles
+the WGSL shaders to DKSH at build time. The library part, which the game binary links, only generates GLSL.
 
 ## Performance suite
 
@@ -95,7 +109,7 @@ stretch via a debug jump), `log-scale` (opens LOG after ~1500 fast-forwarded fra
 (four quick saves in a row) and `movie` (the real `es.MOVIEPLAY.SET` call site).
 
 ```bash
-cargo build --profile fast -p yu-host-switch --bin euphoria-perf
+cargo build --profile fast -p yu-devtools --bin euphoria-perf
 cd .. && ./target/fast/euphoria-perf game            # regular scenarios
 ./target/fast/euphoria-perf game --long              # add a 3000-frame story scan
 ./target/fast/euphoria-perf game --scenario s139-sprites --shots

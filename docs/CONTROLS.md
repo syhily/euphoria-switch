@@ -22,7 +22,7 @@ pointer.
 
 The pointer is drawn as an overlay in the presentation pass, after the game frame, so it sits on
 top of the game and never affects hit testing. Its artwork is baked into the build from
-`crates/yu-host-switch/assets/pointer.png` and `hand.png`; the hand replaces the arrow while
+`crates/yu-host/assets/pointer.png` and `hand.png`; the hand replaces the arrow while
 the pointer hovers a clickable game region. Touch moves the pointer and synthesises a click at that
 point.
 

@@ -150,7 +150,7 @@ pub(super) fn device_options(opts: &EngineOptions) -> DeviceOptions {
 pub(super) fn host_paths(
     save_root: &std::path::Path,
     overrides: &HostPathOverrides,
-) -> yu_rt::vm::HostPaths {
+) -> yu_vm::vm::HostPaths {
     crate::host_paths::resolve_host_paths(save_root, overrides, &HostPlatformHome::resolve())
 }
 

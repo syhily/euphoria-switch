@@ -314,7 +314,7 @@ impl SaveState {
     pub fn reserve_image(
         &mut self,
         dno: u32,
-        image: &yu_rt::event::CapturedImage,
+        image: &yu_vm::event::CapturedImage,
     ) -> Result<(), Diag> {
         self.save_calls += 1;
         self.check_reservable_dno(dno)?;

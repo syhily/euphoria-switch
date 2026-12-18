@@ -7,9 +7,9 @@ use yu_gfx::state::node::FrozenVersion;
 use yu_gfx::state::*;
 use yu_gfx::table::ParamTable;
 use yu_gfx::{error, path};
-use yu_rt::event::{ArgValue, Domain, VmEvent};
-use yu_rt::tables::YscmTable;
-use yu_rt::value::Value;
+use yu_model::event::{ArgValue, Domain, VmEvent};
+use yu_model::tables::YscmTable;
+use yu_model::value::Value;
 use yu_test_support::evidence;
 use yu_test_support::evidence::{get, int, ints, nested_u8};
 

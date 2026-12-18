@@ -22,6 +22,8 @@ pub mod uif;
 pub mod unpack;
 
 pub use yu_format::json;
+pub use yu_format::key::SCRIPT_KEY;
+pub use yu_gfx::{CompositorFrame, LayerId, LayerStatus, RectI, SizeU32};
 
 pub const EXIT_OK: i32 = 0;
 pub const EXIT_FAIL: i32 = 2;

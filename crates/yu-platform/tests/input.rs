@@ -1,4 +1,4 @@
-use yu_rt::input::InputSettings;
+use yu_model::input::InputSettings;
 use yu_test_support::evidence;
 use yu_test_support::evidence::{get, int};
 

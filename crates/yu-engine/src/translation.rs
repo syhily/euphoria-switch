@@ -9,10 +9,10 @@ use std::path::Path;
 use yu_format::scenario::UnitKind;
 use yu_format::text::{DisplayConfig, TunnelTable};
 use yu_format::Codec;
-use yu_rt::tables::VarInit;
-use yu_rt::translation::{ScenarioUnit, TranslationTable};
-use yu_rt::TableSet;
 use yu_vfs::DataSource;
+use yu_vm::tables::VarInit;
+use yu_vm::translation::{ScenarioUnit, TranslationTable};
+use yu_vm::TableSet;
 
 use crate::json::{self, Value};
 use crate::patch::PatchProfile;
