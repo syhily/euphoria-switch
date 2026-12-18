@@ -10,15 +10,10 @@ use crate::code;
 use crate::style::Italic;
 
 fn source_path_of(source: &fontdb::Source) -> Option<PathBuf> {
-    let _ = source;
-    #[cfg(not(target_arch = "wasm32"))]
-    {
-        match source {
-            fontdb::Source::File(path) => return Some(path.clone()),
-            _ => {}
-        }
+    match source {
+        fontdb::Source::File(path) => Some(path.clone()),
+        _ => None,
     }
-    None
 }
 
 pub const ENGINE_DEFAULT_FAMILIES: &[&str] = &[

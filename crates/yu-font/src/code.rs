@@ -10,8 +10,6 @@ pub mod font {
 
     pub const IO: &str = "font.io";
 
-    pub const SYSTEM_UNAVAILABLE: &str = "font.system_unavailable";
-
     pub const UNVERIFIED: &str = "font.unverified";
 
     pub const UNIMPLEMENTED: &str = "font.unimplemented";
@@ -25,7 +23,6 @@ pub const ALL_CODES: &[&str] = &[
     font::GLYPH_MISSING,
     font::BAD_FACE,
     font::IO,
-    font::SYSTEM_UNAVAILABLE,
     font::UNVERIFIED,
     font::UNIMPLEMENTED,
     font::STYLE_RANGE,

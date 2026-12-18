@@ -1,9 +1,9 @@
 #[test]
 fn local_now_reads_system_clock() {
     let Some(now) = yu_engine::host_clock::local_now() else {
-        #[cfg(all(windows, not(target_arch = "wasm32")))]
+        #[cfg(windows)]
         panic!("Windows must be able to read the system local time (save timestamps depend on it)");
-        #[cfg(not(all(windows, not(target_arch = "wasm32"))))]
+        #[cfg(not(windows))]
         return;
     };
     assert!(

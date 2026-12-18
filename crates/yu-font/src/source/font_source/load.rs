@@ -3,14 +3,11 @@ use super::*;
 impl FontSource {
     pub fn load_with_extra_bytes(extra: &[Vec<u8>]) -> Result<Self, Diag> {
         let mut db = fontdb::Database::new();
-        #[cfg(not(target_arch = "wasm32"))]
-        {
-            db.load_system_fonts();
-            #[cfg(target_os = "android")]
-            for dir in ANDROID_FONT_DIRS {
-                if std::path::Path::new(dir).is_dir() {
-                    db.load_fonts_dir(dir);
-                }
+        db.load_system_fonts();
+        #[cfg(target_os = "android")]
+        for dir in ANDROID_FONT_DIRS {
+            if std::path::Path::new(dir).is_dir() {
+                db.load_fonts_dir(dir);
             }
         }
         for bytes in extra {
@@ -41,14 +38,11 @@ impl FontSource {
                 },
                 index: info.index,
 
-                #[cfg(not(target_arch = "wasm32"))]
                 origin: if matches!(info.source, fontdb::Source::File(_)) {
                     FaceOrigin::System
                 } else {
                     FaceOrigin::Embedded
                 },
-                #[cfg(target_arch = "wasm32")]
-                origin: FaceOrigin::Embedded,
                 source_path: source_path_of(&info.source),
             });
         }
@@ -72,7 +66,6 @@ impl FontSource {
         .finish())
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     pub fn load_system_fonts() -> Result<Self, Diag> {
         let mut db = fontdb::Database::new();
         db.load_system_fonts();
@@ -125,13 +118,5 @@ impl FontSource {
             bold_cache: Mutex::new(HashMap::new()),
         }
         .finish())
-    }
-
-    #[cfg(target_arch = "wasm32")]
-    pub fn load_system_fonts() -> Result<Self, Diag> {
-        Err(
-            Diag::fatal(code::font::SYSTEM_UNAVAILABLE, Boundary::Platform)
-                .with_detail("system font enumeration is unavailable on wasm32; supply font bytes"),
-        )
     }
 }

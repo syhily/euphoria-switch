@@ -8,11 +8,6 @@ dist/
 !/third_party/uam-switch.patch
 
 /game/
-/patch-source/
-/local-game/
-/staging/
-/extracted/
-
 *.ypf
 *.ymv
 *.sd

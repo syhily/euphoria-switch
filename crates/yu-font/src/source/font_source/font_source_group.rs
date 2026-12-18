@@ -1,13 +1,6 @@
 use super::*;
 
 impl FontSource {
-    #[cfg(target_arch = "wasm32")]
-    pub(crate) fn empty_source_error() -> Diag {
-        Diag::fatal(code::font::SYSTEM_UNAVAILABLE, Boundary::Platform)
-            .with_detail("no host-supplied font bytes on wasm32")
-    }
-
-    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn empty_source_error() -> Diag {
         Diag::fatal(code::font::MISSING, Boundary::Platform)
             .with_detail("system font enumeration returned zero faces")
