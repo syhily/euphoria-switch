@@ -3,9 +3,6 @@ target/
 dist/
 .DS_Store
 
-/third_party/*
-!/third_party/libc-switch.patch
-
 /game/
 *.ypf
 *.ymv

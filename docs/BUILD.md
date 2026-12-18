@@ -29,10 +29,8 @@ docs/                   manuals and design notes
 .pre-commit-config.yaml pre-commit hook definitions
 switch/                 application.json, icon.jpg, assets/ (localized cg/cgsys), fonts/, translate/, licenses/, subtitles/,
                         shaders/ (the committed DKSH set)
-third_party/            the libc Switch patch and the bootstrapped libc source
 tools/                  build/ (env.sh, build.sh, docker-build.sh, Dockerfile, review.sh), uam/ (libuam
-                        image and shader regeneration), decrypt/, libc bootstrap script, license generator,
-                        layout check
+                        image and shader regeneration), decrypt/, license generator, layout check
 ```
 
 ## Build steps
@@ -40,18 +38,14 @@ tools/                  build/ (env.sh, build.sh, docker-build.sh, Dockerfile, r
 `tools/build/build.sh` performs, in order:
 
 1. **Environment** — `tools/build/env.sh` pins the Rust nightly (`rust-toolchain.toml`), exports
-   target-specific compiler variables, and prepares the `-Zbuild-std` source tree.
-2. **libc bootstrap** — `tools/libc-bootstrap.sh` fetches the pinned upstream rust-libc
-   release from crates.io and applies `third_party/libc-switch.patch`. No vendored libc
-   source is stored in the repository; see [PATCHES-libc.md](PATCHES-libc.md).
-3. **Shader check** — `dksh-check` (`yu-shader`, `check` feature) regenerates the GLSL of every
+   target-specific compiler variables, and prepares the `-Zbuild-std` source tree with the
+   `libc` patch that `Cargo.toml` takes from the `syhily/rust-libc` fork; see
+   [PATCHES-libc.md](PATCHES-libc.md).
+2. **Shader check** — `dksh-check` (`yu-shader`, `check` feature) regenerates the GLSL of every
    `.wgsl` shader and override variant, hashes it, and verifies that `switch/shaders/` holds
    exactly that set of DKSH files. A missing or stale entry fails the build; the set is
    regenerated with `./tools/uam/docker-build.sh` (see [UAM.md](UAM.md)).
-4. **Shader precompilation** — the `dksh` binary in `yu-shader` compiles every `.wgsl` file under
-   `crates/yu-render/src/wgpu/shaders/` (with the declared override matrices) into
-   `target/dksh/*.dksh` plus `manifest.tsv`. Any shader error fails the build.
-5. **Script AOT and game build** — `yu-aot` emits `target/yu-native.yuir` (the execution plans for all
+3. **Script AOT and game build** — `yu-aot` emits `target/yu-native.yuir` (the execution plans for all
    available scripts) and `target/yu-native.rs` (native blocks and loops selected using the execution
    counts in `crates/yu-aot/src/hot.tsv`). `YU_AOT_RS` selects the pair at compile time. The VM
    checks the command ABI, script and plan digests before using the embedded plans. Incompatible
@@ -60,7 +54,7 @@ tools/                  build/ (env.sh, build.sh, docker-build.sh, Dockerfile, r
    tracing bypass native blocks; `--native-profile` preserves direct and indirect dispatch. The target
    command is `cargo build -p yu-host --bin euphoria-switch --release` for the custom
    `aarch64-nintendo-switch-newlib` target with `-Zbuild-std`.
-6. **Packaging** — `hacbrewpack` assembles the NSP: the executable, NACP/NPDM metadata, licenses,
+4. **Packaging** — `hacbrewpack` assembles the NSP: the executable, NACP/NPDM metadata, licenses,
    the precompiled shaders from `switch/shaders/` under `romfs:/shaders/`, the localization assets (`resources/`,
    `subtitles/`, packed `translate.json`, `sjis_ext.bin`) under `romfs:/game/`, and, when bundling
    the game, `pac/` and `ys*.dat`.
@@ -89,7 +83,8 @@ shaders uses the separate `tools/uam/Dockerfile` image; see [UAM.md](UAM.md).
 
 ## Third-party maintenance
 
-- libc: `tools/update-libc.sh <tag>` verifies the patch against a newer release.
+- libc: the `switch` branch of the `syhily/rust-libc` fork, pinned in `Cargo.lock`;
+  [PATCHES-libc.md](PATCHES-libc.md) covers rebases and bumps.
 - uam: `syhily/libuam` at the commit pinned in `tools/uam/Dockerfile`; its DKSH output is
   committed under `switch/shaders/`. [UAM.md](UAM.md) covers regeneration and bumps.
 - wgpu: an ordinary crates.io dependency; the deko3d backend is first-party. See

@@ -661,6 +661,7 @@ dependencies = [
 [[package]]
 name = "libc"
 version = "0.2.191"
+source = "git+https://github.com/syhily/rust-libc?branch=switch#f0295696f66e78cdd7b01157b63afe0c76859196"
 
 [[package]]
 name = "libloading"

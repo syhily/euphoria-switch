@@ -31,7 +31,7 @@ license = "GPL-3.0-or-later"
 flate2 = "1"
 
 [patch.crates-io]
-libc = { path = "third_party/libc" }
+libc = { git = "https://github.com/syhily/rust-libc", branch = "switch" }
 
 [profile.release]
 opt-level = 3
