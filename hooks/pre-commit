@@ -1,0 +1,38 @@
+#!/bin/sh
+set -eu
+root=$(git rev-parse --show-toplevel)
+cd "$root"
+
+changed() {
+    git diff --cached --quiet --no-renames -- "$@" && return 1
+    status=$?
+    [ "$status" = 1 ] || exit "$status"
+    return 0
+}
+
+if changed docs/translate/contracts crates/yu-translate switch/assets/translate hooks/pre-commit ':(exclude)switch/assets/translate/*.md'; then
+    if ! command -v cargo >/dev/null 2>&1; then
+        echo 'pre-commit: checking translation contracts requires cargo' >&2
+        exit 1
+    fi
+    echo 'pre-commit: checking staged Markdown contracts and linked translations' >&2
+    if ! cargo run --quiet --locked -p yu-translate --bin yu-translate -- rules --check --strict --staged; then
+        echo 'pre-commit: translation contract check failed; review the staged content.' >&2
+        exit 1
+    fi
+fi
+
+if changed '*.rs'; then
+    if ! command -v cargo >/dev/null 2>&1; then
+        echo 'pre-commit: cargo not found, skipping rustfmt check' >&2
+        exit 0
+    fi
+    if ! cargo fmt --all --check; then
+        echo 'pre-commit: rustfmt check failed: cargo fmt --all, then re-stage' >&2
+        exit 1
+    fi
+    if ! python3 "$root/tools/check_rust_layout.py"; then
+        echo 'pre-commit: rust layout check failed: split oversized modules or move tests under tests/.' >&2
+        exit 1
+    fi
+fi

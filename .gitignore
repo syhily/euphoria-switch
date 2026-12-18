@@ -3,9 +3,9 @@ target/
 dist/
 .DS_Store
 
-/engine/third_party/*
-!/engine/third_party/libc-switch.patch
-!/engine/third_party/uam-switch.patch
+/third_party/*
+!/third_party/libc-switch.patch
+!/third_party/uam-switch.patch
 
 /game/
 /patch-source/

@@ -42,7 +42,7 @@ PLANNED_SYMBOLS = {
     "svc::get_system_tick",
 }
 SEARCH = [
-    str(REPO / "engine" / "crates"),
+    str(REPO / "crates"),
     str(REPO / "reverse"),
     str(REPO / "switch"),
     str(REPO / "docs"),
@@ -52,7 +52,21 @@ SEARCH = [
 @functools.lru_cache(maxsize=None)
 def find(name):
     out = subprocess.run(
-        ["find", *SEARCH, "-name", name, "-not", "-path", "*/target/*"],
+        [
+            "find",
+            str(REPO),
+            "-name",
+            name,
+            "-not",
+            "-path",
+            "*/target/*",
+            "-not",
+            "-path",
+            "*/third_party/*",
+            "-not",
+            "-path",
+            "*/.git/*",
+        ],
         capture_output=True,
         text=True,
     ).stdout
@@ -119,7 +133,7 @@ def main():
                 continue
             if "/" in f and any(
                 os.path.exists(str(REPO / p / f))
-                for p in ("", "reverse", "docs", "engine", "engine/crates", "switch")
+                for p in ("", "reverse", "docs", "crates", "switch")
             ):
                 continue
             if find(base):
@@ -149,7 +163,7 @@ def main():
             if not (
                 find_symbol(leaf)
                 or find_symbol(leaf, "--include=*.py", SEARCH[1])
-                or find_symbol(leaf, where=str(REPO / "engine" / "third_party"))
+                or find_symbol(leaf, where=str(REPO / "third_party"))
             ):
                 doc_bad.append(f"symbol {sym}")
         if spans:

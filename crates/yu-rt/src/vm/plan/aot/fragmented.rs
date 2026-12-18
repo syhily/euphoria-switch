@@ -1,0 +1,187 @@
+use super::*;
+
+pub fn is_fragmented_loop(body: &[Statement]) -> bool {
+    is_loop(body)
+        && (body.iter().any(|stmt| {
+            matches!(
+                stmt.sink,
+                Sink::Barrier
+                    | Sink::Else(..)
+                    | Sink::Blend
+                    | Sink::Call(..)
+                    | Sink::Return(..)
+                    | Sink::Branch(_, _, 0)
+            ) || matches!(stmt.sink, Sink::Branch(alt, _, _) if alt != 0)
+        }) || body
+            .iter()
+            .skip(1)
+            .any(|stmt| matches!(stmt.sink, Sink::Loop(..))))
+}
+
+#[cfg(not(target_os = "horizon"))]
+pub fn emit_fragmented_statement(
+    out: &mut String,
+    id: u32,
+    here: usize,
+    stmt: &Statement,
+    values: &mut BlockValues,
+) -> usize {
+    let mut ids = Vec::with_capacity(stmt.regs.len());
+    for local in &stmt.regs {
+        let reg = BlockValues::operand(local, &ids);
+        if let Some(&id) = values.live.get(&reg) {
+            ids.push(id);
+            continue;
+        }
+        let r = values.next;
+        values.next += 1;
+        ids.push(r);
+        let rhs = match &reg {
+            Reg::Imm(n) => format!("{n}i64"),
+            Reg::Load(v) => format!("vm.store.scalar_int(at({v}))?"),
+            Reg::Index(v, a) => format!("vm.store.array_int_1d(at({v}),r{a})?"),
+            Reg::Cell(v, a, b) => format!("vm.store.array_int_2d(at({v}),r{a},r{b})?"),
+            Reg::StrArgEq(which, i, span, ne) => format!(
+                "i64::from((vm.str_sys_slice(st,{which},r{i})?==vm.compiled[{id}].as_ref()?.str_bytes({span}))^{ne})"
+            ),
+            Reg::StrArrEq(arr, i, var, ne) => format!(
+                "i64::from((vm.store.array_str_1d(VarRef::new(VarSpace::Dollar,{arr}),r{i})?==vm.store.scalar_str(VarRef::new(VarSpace::Dollar,{var}))?)^{ne})"
+            ),
+            Reg::StrArrLit(arr, i, span, ne) => format!(
+                "i64::from((vm.store.array_str_1d(VarRef::new(VarSpace::Dollar,{arr}),r{i})?==vm.compiled[{id}].as_ref()?.str_bytes({span}))^{ne})"
+            ),
+            Reg::Input(i) => format!("vm.input.inp(r{i}).ok()?"),
+            Reg::KeyCode(code) => format!("vm.input.counter_code({code}i64)"),
+            Reg::SysInt(sys) => format!(
+                "{{if vm.other.is_some(){{return None;}}crate::sysvar::read(vm,st,VarRef::new(VarSpace::At,{sys}),&[]).ok()?.as_int()?}}"
+            ),
+            Reg::Counter => "st.loops.last().map_or(0,|l|l.counter)".into(),
+            Reg::Param(ret, slot) => format!(
+                "match &st.frames.last()?.{}[{slot}] {{None=>0,Some(Value::Int(v))=>*v,_=>return None}}",
+                if *ret { "ret" } else { "args" }
+            ),
+            Reg::Binary(op, a, b) => format!("int_binary({op},r{a},r{b})"),
+            Reg::Negate(a) => format!("r{a}.wrapping_neg()"),
+        };
+        writeln!(out, "let r{r}:i64={rhs};").unwrap();
+        values.live.insert(reg, r);
+    }
+    let val = ids.get(stmt.result).copied().unwrap_or_default();
+    match &stmt.sink {
+        Sink::Declare(v) => writeln!(out, "vm.store.reset_scalar_int(at({v}),r{val});"),
+        Sink::Assign(v, op) => writeln!(
+            out,
+            "if !vm.store.write_scalar_int_op(at({v}),{op},r{val}) {{return None;}}"
+        ),
+        Sink::Array(v, op, indices) => {
+            let args = indices
+                .iter()
+                .map(|&i| format!("r{}", ids[i]))
+                .collect::<Vec<_>>()
+                .join(",");
+            writeln!(
+                out,
+                "if !vm.store.write_array_int_op(at({v}),&[{args}],{op},r{val}) {{return None;}}"
+            )
+        }
+        Sink::StrParts { var, start, len, declare } => writeln!(
+            out,
+            "str_parts(vm,st,{id},{var},{start},{len},{declare})?;"
+        ),
+        Sink::Cg { id_start, id_len, idno_start, idno_len, args_start, args_len, file_slot } => writeln!(
+            out,
+            "cg(vm,st,{id},{here},{id_start},{id_len},{idno_start},{idno_len},{args_start},{args_len},{file_slot})?;"
+        ),
+        Sink::CgAct(index) => writeln!(out, "cgact(vm,st,{id},{here},{index})?;"),
+        Sink::VarInfo(index) => writeln!(out, "varinfo(vm,st,{id},{here},{index})?;"),
+        Sink::Branch(alt, end, opcode) => {
+            writeln!(out, "branch(vm,st,{here},{alt},{end},{opcode},r{val})?;")
+        }
+        Sink::EndIf => writeln!(
+            out,
+            "st.if_stack.pop()?;st.base_a=st.if_stack.len() as u8;st.pc={};",
+            here + 1
+        ),
+        Sink::Shift(v, string, push) => {
+            let space = if *string { "Dollar" } else { "At" };
+            writeln!(out, "vm.store.shift_1d(VarRef::new(VarSpace::{space},{v}),r{val}.max(0) as usize,{push}).ok()?;vm.varact_calls=vm.varact_calls.saturating_add(1);")
+        }
+        Sink::Else(next) => writeln!(
+            out,
+            "let end=st.if_stack.last()?.end_pc;st.pc=if r{val}!=0 {{{}}} else if {next}!=0 {{{next}}}else{{end}};",
+            here + 1
+        ),
+        Sink::Blend => writeln!(out, "st.pc=st.if_stack.last()?.end_pc;"),
+        Sink::Loop(end) => writeln!(out, "start_loop(st,{here},{end},r{val})?;"),
+        Sink::EndLoop => writeln!(out, "next_loop(st,{})?;", here + 1),
+        Sink::Call(index) => writeln!(out, "call(vm,st,{id},{here},{index})?;"),
+        Sink::Return(start, len) => writeln!(out, "ret(vm,st,{id},{start},{len})?;"),
+        Sink::Barrier => unreachable!(),
+        _ => unreachable!("unsupported statement in fragmented loop"),
+    }
+    .unwrap();
+    if matches!(
+        stmt.sink,
+        Sink::Declare(..)
+            | Sink::Assign(..)
+            | Sink::Array(..)
+            | Sink::Shift(..)
+            | Sink::StrParts { .. }
+            | Sink::Cg { .. }
+            | Sink::CgAct(_)
+            | Sink::VarInfo(_)
+    ) {
+        writeln!(out, "st.pc={};", here + 1).unwrap();
+    }
+    values.commit(&stmt.sink, &ids, stmt.result);
+    val
+}
+
+#[cfg(not(target_os = "horizon"))]
+pub(super) fn emit_fragmented_loop(out: &mut String, id: u32, pc: usize, body: &[Statement]) {
+    let Sink::Loop(_) = body[0].sink else {
+        unreachable!()
+    };
+    writeln!(
+        out,
+        "#[allow(unused_variables)] fn block_{id}_{pc}(vm:&mut Vm,st:&mut ExecState)->Option<()> {{let mut entry_pc=Some(st.pc);if st.pc!={pc} && st.loops.last().is_some_and(|frame|frame.limit<0) {{return None;}}"
+    )
+    .unwrap();
+    writeln!(out, "if st.pc=={pc} {{").unwrap();
+    let limit = emit_fragmented_statement(out, id, pc, &body[0], &mut BlockValues::default());
+    writeln!(
+        out,
+        "entry_pc=None;if r{limit}<0 {{return Some(());}}}} loop {{if st.script_id!={id} {{return None;}} match st.pc {{"
+    )
+    .unwrap();
+    let frames = loop_frames(pc, body);
+    for (start, end) in loop_segments(body) {
+        let (body_pc, loop_end) = frames[start].unwrap();
+        writeln!(out, "{}=>{{if !st.loops.last().is_some_and(|frame|frame.body_pc=={body_pc} && frame.end_pc=={loop_end}) {{return None;}}", pc + start).unwrap();
+        let mut values = BlockValues::default();
+        for (i, stmt) in body[start..end].iter().enumerate() {
+            let here = pc + start + i;
+            let value = emit_fragmented_statement(out, id, here, stmt, &mut values);
+            if matches!(stmt.sink, Sink::Call(..) | Sink::Return(..)) {
+                writeln!(
+                    out,
+                    "if entry_pc!=Some({here}) {{hit(vm,{});}}return Some(());",
+                    stmt.opcode
+                )
+                .unwrap();
+            } else {
+                writeln!(
+                    out,
+                    "if entry_pc!=Some({here}) {{hit(vm,{});}}entry_pc=None;",
+                    stmt.opcode
+                )
+                .unwrap();
+            }
+            if matches!(stmt.sink, Sink::Loop(..)) {
+                writeln!(out, "if r{value}<0 {{return Some(());}}").unwrap();
+            }
+        }
+        out.push_str("}\n");
+    }
+    out.push_str("_=>return Some(())}}}\n");
+}

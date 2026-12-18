@@ -1,0 +1,125 @@
+mod texture_cache;
+pub use texture_cache::TextureCache;
+mod target_set;
+pub use target_set::TargetSet;
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::rc::Rc;
+use std::sync::atomic::{AtomicU64, Ordering};
+
+use crate::core::TextureStore;
+use bytemuck::Pod;
+use yu_gfx::{CopyId, LayerId};
+
+use crate::wgpu::surfaces::{Content, LayerSurfaces, TexRef};
+use yu_log::Diag;
+
+use crate::wgpu::device::{code, GpuContext};
+use crate::wgpu::pipelines::{PipelineCache, TARGET_FORMAT};
+
+static NEXT_TEXTURE_ID: AtomicU64 = AtomicU64::new(1);
+
+pub(crate) fn allocate_texture_id() -> u64 {
+    NEXT_TEXTURE_ID.fetch_add(1, Ordering::Relaxed)
+}
+
+const TARGET_USAGE: wgpu::TextureUsages = wgpu::TextureUsages::RENDER_ATTACHMENT
+    .union(wgpu::TextureUsages::TEXTURE_BINDING)
+    .union(wgpu::TextureUsages::COPY_SRC)
+    .union(wgpu::TextureUsages::COPY_DST)
+    .union(wgpu::TextureUsages::STORAGE_BINDING);
+
+pub type GpuTexture = TexRef;
+
+const MOVIE_SLOTS: usize = 4;
+
+const FROZEN_CACHE_CAP: usize = 8;
+
+struct FrozenEntry {
+    pixels: Rc<yu_gfx::surface::Texture>,
+    texture: Rc<GpuTexture>,
+    used: u64,
+}
+
+#[derive(Clone, Copy, Default)]
+struct MovieSlot {
+    frame: Option<u32>,
+    id: u64,
+    width: u32,
+    height: u32,
+}
+
+pub struct RenderTarget {
+    pub id: u64,
+    pub width: u32,
+    pub height: u32,
+    pub texture: wgpu::Texture,
+    pub view: wgpu::TextureView,
+}
+
+#[derive(Clone)]
+pub(crate) struct DeferredSnapshot {
+    pub dest: LayerId,
+    pub source: Content,
+    pub out_w: u32,
+    pub out_h: u32,
+    pub clip_x0: i64,
+    pub clip_y0: i64,
+    pub clip_w: u32,
+    pub clip_h: u32,
+}
+
+const COMPOSITE_TARGET_CAP: usize = 32;
+
+const MAX_TARGET_BYTES: usize = 128 * 1024 * 1024;
+
+const MAX_TOTAL_TARGET_BYTES: usize = 2 * 1024 * 1024 * 1024;
+
+fn create_target(
+    ctx: &GpuContext,
+    width: u32,
+    height: u32,
+    what: &'static str,
+) -> Result<RenderTarget, Diag> {
+    ctx.check_dimensions(width, height, what)?;
+    let descriptor = wgpu::TextureDescriptor {
+        texture_binding_view_dimension: None,
+        label: Some(what),
+        size: wgpu::Extent3d {
+            width,
+            height,
+            depth_or_array_layers: 1,
+        },
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format: TARGET_FORMAT,
+        usage: TARGET_USAGE,
+        view_formats: &[],
+    };
+
+    let texture = ctx.checked_oom(&format!("{what} {width}x{height}"), || {
+        ctx.device.create_texture(&descriptor)
+    })?;
+    let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
+    let id = allocate_texture_id();
+    Ok(RenderTarget {
+        id,
+        width,
+        height,
+        texture,
+        view,
+    })
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Pod, bytemuck::Zeroable)]
+pub struct Vertex {
+    pub position: [f32; 2],
+    pub uv: [f32; 2],
+    pub alpha: f32,
+}
+
+impl Vertex {
+    pub const SIZE: u64 = std::mem::size_of::<Self>() as u64;
+}

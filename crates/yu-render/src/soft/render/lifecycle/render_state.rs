@@ -1,0 +1,93 @@
+use super::*;
+
+pub(crate) struct RenderState<'a> {
+    pub(crate) offscreens: BTreeMap<LayerId, Surface>,
+
+    pub(crate) diffusion_seed: &'a mut u32,
+
+    pub(crate) texture_overrides: BTreeMap<LayerId, Rc<Texture>>,
+
+    pub(crate) override_bases: BTreeMap<LayerId, TextureRef>,
+
+    pub(crate) text_override_ids: BTreeSet<LayerId>,
+
+    pub(crate) text_composed: BTreeSet<LayerId>,
+    pub(crate) skipped: BTreeMap<(&'static str, String, String), u32>,
+
+    pub(crate) failed_targets: BTreeSet<Vec<u8>>,
+    pub(crate) report: RenderReport,
+
+    pub(crate) text: &'a mut TextComposer,
+}
+
+impl<'a> RenderState<'a> {
+    pub(crate) fn new(
+        frame: &CompositorFrame,
+        text: &'a mut TextComposer,
+        diffusion_seed: &'a mut u32,
+    ) -> Self {
+        let visible_layers = frame.layers.iter().filter(|l| l.visible).count();
+        Self {
+            offscreens: BTreeMap::new(),
+            diffusion_seed,
+            texture_overrides: BTreeMap::new(),
+            override_bases: BTreeMap::new(),
+            text_override_ids: BTreeSet::new(),
+            text_composed: BTreeSet::new(),
+            skipped: BTreeMap::new(),
+            failed_targets: BTreeSet::new(),
+            text,
+            report: RenderReport {
+                frame: frame.frame,
+                viewport_width: frame.viewport.width,
+                viewport_height: frame.viewport.height,
+                layers: frame.layers.len(),
+
+                active_layers: frame.layers.len(),
+                visible_layers,
+                passes: 0,
+                offscreen_passes: 0,
+                ops_total: 0,
+                ops_drawn: 0,
+                skipped_ops_total: 0,
+                skipped: Vec::new(),
+                failed_targets: Vec::new(),
+                missing_assets: Vec::new(),
+                skipped_text: frame.text.iter().filter(|t| t.flags.is_none()).count(),
+                text_draws: 0,
+                text_glyphs: 0,
+                text_missing: 0,
+                text_diags: Vec::new(),
+                filter_mag: frame.filter.mag.as_str(),
+                filter_min: frame.filter.min.as_str(),
+                filter_mip: frame.filter.mip.as_str(),
+                filter_source: frame.filter.source.as_str(),
+                color_space: frame.color_space.as_str(),
+            },
+        }
+    }
+
+    pub(crate) fn skip_op(&mut self, op: &Op, reason: impl Into<String>) {
+        self.report.skipped_ops_total += 1;
+        if let Some(target) = texture_target_bytes(op) {
+            self.failed_targets.insert(target.to_vec());
+        }
+        let key = (op_kind(op), reason.into(), op_target(op));
+        *self.skipped.entry(key).or_insert(0) += 1;
+    }
+
+    pub(crate) fn finish(mut self) -> RenderReport {
+        self.report.skipped = self
+            .skipped
+            .into_iter()
+            .map(|((kind, reason, target), count)| SkippedOp {
+                kind,
+                reason,
+                target,
+                count,
+            })
+            .collect();
+        self.report.failed_targets = self.failed_targets.into_iter().collect();
+        self.report
+    }
+}

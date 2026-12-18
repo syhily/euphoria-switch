@@ -21,8 +21,8 @@ from common import EVIDENCE_ROOT
 GAME = "--game" in sys.argv
 SUFFIX = "_game" if GAME else ""
 
-from uc_oracle import BUF, FLAG, H, Oracle, W  # noqa: E402
-from unicorn.x86_const import UC_X86_REG_ESP  # noqa: E402
+from uc_oracle import BUF, FLAG, H, Oracle, W
+from unicorn.x86_const import UC_X86_REG_ESP
 
 if GAME:
     import game_map

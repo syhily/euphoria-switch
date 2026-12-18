@@ -105,6 +105,6 @@ Review 的游戏预览可调整窗口尺寸和字体。本机服务用 `yu_rt::T
 - **专项复核**：`yu-translate merge proof negation 138 140` 检查第 138 至 140 场，含两端。将 `negation` 换成 `direction` 检查使役与被动。`yu-translate merge scan 138` 查人名、数字、符号和术语。
 - **应用审定稿**：`yu-translate merge decide 138 < s138.tsv` 替换该场决策。输入为无表头的 UTF-8 文本，每行用制表符分隔 `key` 和完整译文。先用 `yu-translate merge apply 138 --check` 预览，再用 `yu-translate merge apply 138` 写回。两步均核对固定译法和禁用词。
 - **检查分场**：`yu-translate split --check` 在没有合并源时核对现有三稿。`yu-translate split --apply` 会从合并源重建并覆盖三稿，仅供重新拆分时使用。
-- **测试工具**：从 `engine/` 运行 `cargo test --locked -p yu-translate`。Review 页面资源内嵌在二进制中，修改后按 [Build](README.md#build) 重新构建。
+- **测试工具**：从仓库根目录运行 `cargo test --locked -p yu-translate`。Review 页面资源内嵌在二进制中，修改后按 [Build](README.md#build) 重新构建。
 
 Review 参数见 `./switch/review.sh --help`，其他子命令见 `yu-translate <命令> --help`。检查命令成功返回 `0`，发现需修正的问题或待写差异时返回 `1`，参数、解析或写入错误返回 `2`。

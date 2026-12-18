@@ -2,9 +2,6 @@ use std::path::PathBuf;
 use yu_rt::{BootConfig, Vm};
 use yu_vfs::{Codec, DirSource, Mount, YpfSource};
 
-#[path = "../../../engine/crates/yu-host-switch/src/game_config.rs"]
-mod game_config;
-
 fn main() -> Result<(), String> {
     let mut args = std::env::args_os().skip(1).map(PathBuf::from);
     let root = args
@@ -21,7 +18,7 @@ fn main() -> Result<(), String> {
         YpfSource::open(root.join("pac/bn.ypf"), Codec::Cp932).map_err(|e| e.to_string())?;
     source.push(Box::new(archive));
     let cfg = BootConfig {
-        script_key: game_config::SCRIPT_KEY,
+        script_key: yu_format::key::SCRIPT_KEY,
         record_events: false,
         ..BootConfig::default()
     };

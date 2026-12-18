@@ -1,4 +1,3 @@
-// wotlk-nx: uam_api.h behind a C ABI for Rust (src/lib.rs). Called from one thread only (uam is not reentrant).
 #include <cstdlib>
 #include <cstring>
 

@@ -1,6 +1,6 @@
 # Switch 2.0.0 · Final Design and Technical Acceptance
 
-[GOAL-2.0.md](GOAL-2.0.md) tracks the queue and status. This document keeps only the current design, hard gates, and reproduction entry points. The full semantic and rendering reverse-engineering basis is [RE-EUPHORIA.md](RE-EUPHORIA.md) (rendering pipeline and contracts in §8.3); inspect older revisions with `git show <SHA>:docs/RENDER-2.0.md`. Paths are relative to `engine/crates/`.
+[GOAL-2.0.md](GOAL-2.0.md) tracks the queue and status. This document keeps only the current design, hard gates, and reproduction entry points. The full semantic and rendering reverse-engineering basis is [RE-EUPHORIA.md](RE-EUPHORIA.md) (rendering pipeline and contracts in §8.3); inspect older revisions with `git show <SHA>:docs/RENDER-2.0.md`. Paths are relative to `crates/`.
 
 ## 1. Semantic authority and 2.0.0 scope
 
@@ -124,7 +124,7 @@ final visible-set composition → GPU completion → last reference released →
 
 ## 7. Common reproduction entry points
 
-Run serially from `engine/`; AOT uses a `YU_AOT_RS` matching the RomFS, scripts, and translations, regenerated after changes. Failures go to `target/render-failures/`; set `YU_MATRIX_GPU=1` for GPU comparison; exploration tiers are `quick/incremental/deep/release`.
+Run serially from the repository root; AOT uses a `YU_AOT_RS` matching the RomFS, scripts, and translations, regenerated after changes. Failures go to `target/render-failures/`; set `YU_MATRIX_GPU=1` for GPU comparison; exploration tiers are `quick/incremental/deep/release`.
 
 ```sh
 cargo fmt --all --check && cargo check --workspace --all-targets --locked

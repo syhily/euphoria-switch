@@ -1,0 +1,334 @@
+use southstar_codecs::plmpeg::{Frame as PlmFrame, Plm};
+use std::rc::Rc;
+use yu_log::{Boundary, Diag};
+use yu_rt::event::{MovieAudioInfo, MovieFrame, MovieGeometry, MovieHost};
+pub struct PlmMovieHost {
+    pub(super) plm: Option<Plm>,
+
+    pub(super) media: Option<(u32, u32)>,
+
+    pub(super) frame_interval: f64,
+
+    pub(super) playing: bool,
+
+    pub(super) start_ms: Option<u64>,
+
+    pub ended: bool,
+
+    pub(super) volume: i64,
+
+    pub(super) geometry: MovieGeometry,
+
+    pub(super) rgba: Vec<u8>,
+
+    pub(super) size: (u32, u32),
+
+    pub(super) frame_time: Option<f64>,
+
+    pub(super) has_audio: bool,
+
+    pub(super) audio_rate: u32,
+
+    pub(super) audio_time: f64,
+
+    pub(super) audio_out: Vec<i16>,
+
+    pub(super) audio_packets: u64,
+}
+
+impl Default for PlmMovieHost {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl PlmMovieHost {
+    #[must_use]
+    pub fn new() -> Self {
+        Self {
+            plm: None,
+            media: None,
+            frame_interval: 1.0 / 30.0,
+            playing: false,
+            start_ms: None,
+            ended: false,
+            volume: 256,
+            geometry: MovieGeometry::default(),
+            rgba: Vec::new(),
+            size: (0, 0),
+            frame_time: None,
+            has_audio: false,
+            audio_rate: 0,
+            audio_time: 0.0,
+            audio_out: Vec::new(),
+            audio_packets: 0,
+        }
+    }
+
+    #[must_use]
+    pub fn has_audio(&self) -> bool {
+        self.has_audio
+    }
+
+    #[must_use]
+    pub fn audio_rate(&self) -> u32 {
+        self.audio_rate
+    }
+
+    #[must_use]
+    pub fn audio_packets(&self) -> u64 {
+        self.audio_packets
+    }
+
+    #[must_use]
+    pub fn pending_audio_samples(&self) -> usize {
+        self.audio_out.len()
+    }
+
+    #[must_use]
+    pub fn media_size(&self) -> Option<(u32, u32)> {
+        self.media
+    }
+
+    pub(super) fn convert_frame(&mut self, frame: &PlmFrame<'_>) {
+        let (w, h) = (frame.width, frame.height);
+        if w == 0 || h == 0 {
+            return;
+        }
+        if self.size != (w as u32, h as u32) || self.rgba.len() != w * h * 4 {
+            self.size = (w as u32, h as u32);
+            self.rgba.resize(w * h * 4, 0);
+        }
+        let chroma_w = frame.cr.width;
+        let chroma_h = frame.cr.height;
+        for y in 0..h {
+            let row = y * w;
+            let cy = if chroma_h == 0 {
+                0
+            } else {
+                (y * chroma_h / h).min(chroma_h - 1)
+            };
+            for x in 0..w {
+                let cx = if chroma_w == 0 {
+                    0
+                } else {
+                    (x * chroma_w / w).min(chroma_w - 1)
+                };
+                let luma = frame.y.data[row + x] as i32;
+                let cb = frame.cb.data[cy * chroma_w + cx] as i32 - 128;
+                let cr = frame.cr.data[cy * chroma_w + cx] as i32 - 128;
+                let c = (luma - 16).max(0);
+                let r = ((298 * c + 409 * cr + 128) >> 8).clamp(0, 255) as u8;
+                let g = ((298 * c - 100 * cb - 208 * cr + 128) >> 8).clamp(0, 255) as u8;
+                let b = ((298 * c + 516 * cb + 128) >> 8).clamp(0, 255) as u8;
+                let o = (row + x) * 4;
+                self.rgba[o] = r;
+                self.rgba[o + 1] = g;
+                self.rgba[o + 2] = b;
+                self.rgba[o + 3] = 255;
+            }
+        }
+    }
+
+    pub(super) fn current(&self) -> Option<MovieFrame<'_>> {
+        let (w, h) = self.size;
+        if w == 0 || h == 0 || self.rgba.is_empty() {
+            return None;
+        }
+        Some(MovieFrame {
+            width: w,
+            height: h,
+            rgba: &self.rgba,
+        })
+    }
+
+    pub(super) fn advance_to(&mut self, target: f64, budget: u32) {
+        let Some(mut plm) = self.plm.take() else {
+            return;
+        };
+
+        let rate = plm.framerate();
+        if rate > 0.0 {
+            self.frame_interval = 1.0 / rate;
+        }
+        let mut used = 0u32;
+        while used < budget {
+            if let Some(time) = self.frame_time {
+                if time + self.frame_interval > target {
+                    break;
+                }
+            }
+            match plm.decode_video() {
+                Some(frame) => {
+                    let time = frame.time;
+                    self.convert_frame(&frame);
+                    self.frame_time = Some(time);
+                    used += 1;
+                }
+                None => {
+                    self.ended = true;
+                    break;
+                }
+            }
+        }
+        self.plm = Some(plm);
+    }
+
+    pub(super) fn pump_audio(&mut self, target: f64) {
+        if !self.has_audio || self.audio_rate == 0 {
+            return;
+        }
+        let Some(mut plm) = self.plm.take() else {
+            return;
+        };
+        let rate = f64::from(self.audio_rate);
+        let lead = 0.20;
+        let mut packets = 0u32;
+        while packets < 32 && self.audio_time <= target + lead {
+            let Some(samples) = plm.decode_audio() else {
+                break;
+            };
+            let frames = samples.interleaved.len() / 2;
+            self.audio_out.reserve(samples.interleaved.len());
+            for &sample in &samples.interleaved {
+                self.audio_out.push((sample * 32767.0) as i16);
+            }
+            self.audio_time = samples.time + frames as f64 / rate;
+            packets += 1;
+        }
+        self.audio_packets += u64::from(packets);
+        self.plm = Some(plm);
+    }
+}
+
+impl MovieHost for PlmMovieHost {
+    fn open(&mut self, _file: &[u8], bytes: &[u8]) -> Result<(), Diag> {
+        let mut plm = Plm::new(bytes.to_vec());
+        if !plm.has_headers() {
+            return Err(Diag::recoverable("movie.decode", Boundary::Data).with_detail(
+                "movie container/bitstream is not parseable (pl_mpeg supports only MPEG-1 program streams)".to_string(),
+            ));
+        }
+        let (w, h) = (plm.width(), plm.height());
+        if w <= 0 || h <= 0 {
+            return Err(Diag::recoverable("movie.decode", Boundary::Data)
+                .with_detail("movie has no decodable video stream".to_string()));
+        }
+        let rate = plm.framerate();
+        self.frame_interval = if rate > 0.0 { 1.0 / rate } else { 1.0 / 30.0 };
+
+        let audio_streams = plm.num_audio_streams();
+        let audio_rate = if audio_streams > 0 {
+            plm.samplerate().max(0) as u32
+        } else {
+            0
+        };
+        self.has_audio = audio_rate > 0;
+        self.audio_rate = audio_rate;
+        self.audio_time = 0.0;
+        self.audio_out.clear();
+        self.audio_packets = 0;
+        self.media = Some((w as u32, h as u32));
+        self.size = (0, 0);
+        self.rgba.clear();
+        self.frame_time = None;
+        self.ended = false;
+        self.playing = false;
+        self.start_ms = None;
+        self.plm = Some(plm);
+        Ok(())
+    }
+
+    fn set_playing(&mut self, playing: bool) -> Result<(), Diag> {
+        if playing == self.playing {
+            return Ok(());
+        }
+        self.playing = playing;
+
+        if playing {
+            if self.start_ms.is_none() {
+                self.start_ms = None;
+            }
+        } else {
+            self.start_ms = None;
+        }
+        Ok(())
+    }
+
+    fn set_volume(&mut self, volume: i64) {
+        self.volume = volume;
+    }
+
+    fn set_geometry(&mut self, geometry: MovieGeometry) {
+        self.geometry = geometry;
+    }
+
+    fn is_playing(&mut self) -> bool {
+        self.playing && !self.ended
+    }
+
+    fn frame(&mut self, now_ms: u64) -> Option<MovieFrame<'_>> {
+        if self.playing && !self.ended {
+            let start = *self.start_ms.get_or_insert(now_ms);
+            let target = now_ms.saturating_sub(start) as f64 / 1000.0;
+            self.advance_to(target, 4);
+            self.pump_audio(target);
+        }
+        self.current()
+    }
+
+    fn take_audio(&mut self, out: &mut Vec<i16>) -> Option<MovieAudioInfo> {
+        self.take_audio_limited(out, usize::MAX)
+    }
+
+    fn take_audio_limited(
+        &mut self,
+        out: &mut Vec<i16>,
+        max_frames: usize,
+    ) -> Option<MovieAudioInfo> {
+        if !self.has_audio || self.audio_rate == 0 {
+            return None;
+        }
+
+        let channels = 2usize;
+        let frames = self.audio_out.len() / channels;
+        let take = max_frames.min(frames);
+        if take > 0 {
+            let samples = take * channels;
+            out.extend_from_slice(&self.audio_out[..samples]);
+            self.audio_out.drain(..samples);
+        }
+        Some(MovieAudioInfo {
+            sample_rate: self.audio_rate,
+            channels: 2,
+        })
+    }
+
+    fn backend_label(&self) -> &'static str {
+        "builtin"
+    }
+
+    fn close(&mut self) {
+        self.plm = None;
+        self.media = None;
+        self.rgba.clear();
+        self.size = (0, 0);
+        self.frame_time = None;
+        self.playing = false;
+        self.ended = false;
+        self.start_ms = None;
+        self.has_audio = false;
+        self.audio_rate = 0;
+        self.audio_time = 0.0;
+        self.audio_out.clear();
+        self.audio_packets = 0;
+    }
+}
+
+impl PlmMovieHost {
+    #[must_use]
+    pub fn frame_shared(&self) -> Option<(u32, u32, Rc<Vec<u8>>)> {
+        let frame = self.current()?;
+        Some((frame.width, frame.height, Rc::new(frame.rgba.to_vec())))
+    }
+}

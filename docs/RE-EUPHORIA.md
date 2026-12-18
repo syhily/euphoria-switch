@@ -755,11 +755,11 @@ engine's 1x1 default, so the port's injected 0x0 size for a missing asset must n
 query on a missing layer stores 0 into the LET variable (every field) and returns 0.
 
 The port matches all three points. `CG[FILE=asset]` calls `note_cg_asset_size`
-(`engine/crates/yu-rt/src/vm/handlers/media_info.rs`) at command time: it resolves the asset header
+(`crates/yu-rt/src/vm/handlers/media_info.rs`) at command time: it resolves the asset header
 size through `resolve_asset_size` and records it with `host.note_asset_size`, using the engine's
 1×1 default for a missing asset, so `CGINFO[SX]/[SY]` answers 1 immediately after a failed `FILE`
 as on the engine (which loads the image synchronously). `GfxState::query_cginfo`
-(`engine/crates/yu-gfx/src/state.rs`) answers `0` for every field of a missing layer (no per-field
+(`crates/yu-gfx/src/state.rs`) answers `0` for every field of a missing layer (no per-field
 `-1`), and `CGINFO[COLOR]` on a missing-asset layer samples the engine 1×1 default surface
 `(128,128,128,0)` — both when the resident asset is marked missing (frozen 1×1 fill) and when the
 sampler returns `None` for an unresolved asset — answering `0x808080`. Unit tests
@@ -1033,7 +1033,7 @@ never be attached to the normal opaque-source MERGE2 path.
 bit-exact; the 1 960 `0x402340` rows with `S == 256` are direct five-argument probes of the dual-alpha
 kernel that no command selects (the dispatch takes `0x402444` for `S == 256`) and are counted separately.
 
-`engine/crates/yu-gfx/src/surface/merge.rs` implements the exact formulas above, including low-byte
+`crates/yu-gfx/src/surface/merge.rs` implements the exact formulas above, including low-byte
 wrapping and the dedicated opaque-source MERGE2 path (`matches_22540_unicorn_vectors`).
 
 The common Euphoria case (opaque source layer, 21 MERGE2 sites in `es_font.yst`) is the S=256 path:
@@ -1834,7 +1834,7 @@ apitrace are unnecessary for establishing rendering ground truth:
   reference pixels and composition event traces.
 - Rather than inventing a parallel external JSON scene schema, oracle vectors plug directly into the
   existing Rust `CompositorFrame` / `SoftRenderer` / `WgpuRenderer` test harness
-  (`engine/crates/yu-gfx/src/state.rs`, `engine/crates/yu-engine/src/capture.rs`) and `matrix`
+  (`crates/yu-gfx/src/state.rs`, `crates/yu-engine/src/capture.rs`) and `matrix`
   differential suite.
 
 Scope and non-goals for this layer:
@@ -1896,7 +1896,7 @@ work directory under a retention policy.
   forcing `child_group->img+0x7e = 0` (opaque group composite into parent; modulated by group `A` and
   optional `T/TID/TA` mask; empty visible groups still clear/draw black; hidden `E=0` groups still
   refresh dirty child buffers before being skipped on parent). Port: `reinsert_z_tail` in
-  `engine/crates/yu-gfx/src/state.rs` (unit test `cg_z_update_reinserts_at_tail_of_target_z_bucket`).
+  `crates/yu-gfx/src/state.rs` (unit test `cg_z_update_reinserts_at_tail_of_target_z_bucket`).
 - **Group canvas history across frames (`group_canvas_history_vectors.json`, `run_group_canvas_history.py`, identical on both builds):** when a group's dirty rect is valid `0x421911` clamps it to the canvas and zeroes that rectangle before redrawing visible children, so old child regions become zeros (black), never stale pixels; a child change propagates its bounds to the group (old+new union). A clean group is not recomposed and keeps its previous canvas (sibling-only dirt reuses it, no child jobs); a hidden `E=0` group skips parent compositing but still refreshes dirty children when dirtied via `0x426b68`, and its retained canvas is reused when shown again.
 - **Coordinates, `FILE+SX+SY`, CPU blends and masks (`render_compositor_vectors.json`):** Child `(x, y)`
   are parent-local integer coordinates clipped by `0x4227c0` with sub-rect dirty preservation;
@@ -1965,10 +1965,10 @@ work directory under a retention policy.
   startup defaults (`0x5966e4=1, 0x5966e8=1, 0x7e01e0=0`), with `FVF=0x444` for present mode 2
   (`game/yscfg.dat` dword[8]=1). Present scaling `0x41127c` modes 0–3 (`0x7e046c` 0=centered 1:1,
   1=fit-width, 2=fit-height, 3=stretch; plus D3D9 half-texel vertex bias) are Windows desktop display
-  policies; the Switch port contract is fixed in `engine/crates/yu-host-switch/src/viewport.rs`
+  policies; the Switch port contract is fixed in `crates/yu-host-switch/src/viewport.rs`
   (`fit_viewport`: 4:3 aspect-preserving centered letterbox/pillarbox to 1280×720 / 1920×1080 with
   linear present filtering; WebGPU/deko3d pixel centers need no D3D9 `-0.5` offset). Port sampler wiring
-  is `engine/crates/yu-engine/src/engine.rs` (`TextureFilter::engine_settings(Linear, Linear, Point)`).
+  is `crates/yu-engine/src/engine.rs` (`TextureFilter::engine_settings(Linear, Linear, Point)`).
 - **Residuals (`render_residual_vectors.json`):** `CGINFO[COLOR]` (`0x437600`) local-coordinate
   `(0..w-1, 0..h-1)` bounds check, `B | (G<<8) | (R<<16)` packing (including `(128,128,128,0)` →
   `0x808080`), and `-1` for negative, `>= w/h`, and world-offset queries. `SAVE` thumbnail serializer
@@ -2037,7 +2037,7 @@ the §1 and §2 tables.
 | R1 | Scene traversal, Z, reinsertion & occlusion | P0 | **Closed `[U]`** | `reverse/evidence/render_compositor_vectors.json` |
 | R2 | Coordinates, clipping, groups, `FILE+SX+SY`, CPU blends & masks | P0 | **Closed `[U]`** (game build: the six-mode blend vectors through the game compositor differ from the SDK run in exactly the full-effect Screen pair — the 2014 kernel `0x4028c4` — which `KernelBuild::Game` reproduces) | `reverse/evidence/render_compositor_vectors.json`, `p1_math3d_and_blends_vectors.json`, `p1_math3d_and_blends_vectors_game{,_diff}.json` |
 | R3 | Frame timing, rerun, frame skip & early commit | P0 | **Closed `[U]`** | `reverse/evidence/render_frame_timing_vectors.json`, `ea_sequence_vectors.json`, `scheduler_vectors.json` |
-| R4 | Screen mapping & Switch presentation | P1 | **Closed (Switch contract) `[S]`** | `0x41127c` disassembly; `engine/crates/yu-host-switch/src/viewport.rs` |
+| R4 | Screen mapping & Switch presentation | P1 | **Closed (Switch contract) `[S]`** | `0x41127c` disassembly; `crates/yu-host-switch/src/viewport.rs` |
 | R5 | Sampler & filter states | P1 | **Closed `[U]`** | `reverse/evidence/render_sampler_vectors.json` |
 | R6 | `CGINFO[COLOR]` & `SAVE` thumbnail residuals | P1 | **Closed `[U]`** | `reverse/evidence/render_residual_vectors.json` |
 | R7 | Degenerate & boundary cases | P1 | **Closed `[U]`** | `reverse/evidence/render_compositor_vectors.json`, `render_boundary_vectors.json`, `render_dirty_vectors.json` |
@@ -2063,7 +2063,7 @@ for s in run_render_compositor.py run_render_frame_timing.py run_render_samplers
   run_cgact_pixels.py; do python reverse/scripts/$s; done
 (cd reverse && shasum -a 256 -c SHA256SUMS)
 
-# 2. Verify Rust parity (from engine/)
+# 2. Verify Rust parity (from the repository root)
 cargo test --profile fast --locked -p yu-rt -p yu-gfx -p yu-render -p yu-sound -p yu-engine --lib -- --test-threads=1
 cargo test --profile fast --locked -p yu-engine --lib -- --ignored --test-threads=1
 ```

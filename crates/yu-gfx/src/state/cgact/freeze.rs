@@ -1,0 +1,199 @@
+use super::*;
+
+impl GfxState {
+    pub(crate) fn freeze_transition(
+        &self,
+        layer: &Layer,
+        surface: &crate::FrozenSurface,
+    ) -> Result<Option<crate::surface::composite::TransitionInput>, ()> {
+        let Some(t) = &layer.transition else {
+            return Ok(None);
+        };
+        if t.t >= 256 {
+            return Ok(None);
+        }
+        let (Some(_), Some(tid)) = (t.fade_value(), t.tid.as_ref()) else {
+            return Ok(None);
+        };
+        if !layer.transform.affine.is_default()
+            || self
+                .image_log
+                .iter()
+                .any(|op| op.target.as_ref() == Some(tid))
+        {
+            return Err(());
+        }
+        let mask = self.layer_surface(tid).ok_or(())?;
+        let full = |surface: &crate::FrozenSurface| match surface {
+            crate::FrozenSurface::Fill(fill) => fill.covered == fill.canvas,
+            crate::FrozenSurface::Asset(asset) => asset.is_full(),
+        };
+        if mask.canvas() != surface.canvas() || !full(surface) || !full(&mask) {
+            return Err(());
+        }
+        Ok(Some(crate::surface::composite::TransitionInput {
+            mask,
+            t: t.t,
+            ta: t.ta,
+            layer_a: layer.alpha,
+        }))
+    }
+
+    pub fn freeze_composite(
+        &self,
+        source: &LayerId,
+        region: CopyRegion,
+    ) -> Option<crate::FrozenSurface> {
+        let group = self.nodes.get(source)?;
+        let screen = self.is_main_group(source);
+        let size = if screen {
+            if self.windows.get(&0).is_some_and(|w| !w.visible)
+                || self.movie_overlay.is_some()
+                || self.subtitle_overlay.is_some()
+            {
+                return None;
+            }
+            viewport_to_size(self.config.viewport)
+        } else {
+            self.set_canvas_size(source, &group.layer)
+        };
+        let (x0, y0, x1, y1) = region.resolve(size.width, size.height);
+        if x0 < 0
+            || y0 < 0
+            || x1 < x0
+            || y1 < y0
+            || x1 >= i64::from(size.width)
+            || y1 >= i64::from(size.height)
+        {
+            return None;
+        }
+        let output = SizeU32 {
+            width: (x1 - x0 + 1) as u32,
+            height: (y1 - y0 + 1) as u32,
+        };
+        let clear = if screen {
+            self.config.clear.rgba
+        } else {
+            [0; 4]
+        };
+        use crate::surface::composite::Composite;
+        struct Scope<'a> {
+            cache: &'a crate::surface::composite::PendingCache,
+            children: std::rc::Rc<[LayerId]>,
+            next: usize,
+            visible: bool,
+            origin: (i64, i64),
+            composite: Composite,
+        }
+        let mut current = Scope {
+            cache: &group.composite,
+            children: self.child_order(group),
+            next: 0,
+            visible: false,
+            origin: (x0, y0),
+            composite: Composite::new(output, clear),
+        };
+        let mut parents: Vec<(Scope, i64, i64, &Layer)> = Vec::new();
+        loop {
+            let Some(id) = current.children.get(current.next) else {
+                let Some((mut parent, left, top, layer)) = parents.pop() else {
+                    break;
+                };
+                if current.visible {
+                    let surface = current.composite.finish(current.cache)?;
+                    let extent = surface.canvas();
+                    let transition = self.freeze_transition(layer, &surface).ok()?;
+                    parent.composite.push(
+                        surface,
+                        extent,
+                        left,
+                        top,
+                        layer,
+                        false,
+                        self.config.filter,
+                        transition,
+                    )?;
+                    parent.visible = true;
+                }
+                current = parent;
+                continue;
+            };
+            current.next += 1;
+            let node = self.nodes.get(id)?;
+            let layer = &node.layer;
+            if !node.children.is_empty() && !layer.is_group() {
+                return None;
+            }
+            if !layer.visible || layer.alpha <= 0 {
+                continue;
+            }
+            let (x, y) = (layer.transform.x, layer.transform.y);
+            if layer.status != LayerStatus::Executable
+                || layer.blend.needs_shader()
+                || layer.blend.engine_effective() != layer.blend
+                || (layer.transform.affine.cx != 0.0
+                    || layer.transform.affine.cy != 0.0
+                    || layer.transform.affine.rx != 0.0
+                    || layer.transform.affine.ry != 0.0
+                    || layer.transform.affine.has_unimplemented_effect_fields()
+                    || !layer.transform.affine.bx.is_finite()
+                    || !layer.transform.affine.by.is_finite()
+                    || (layer.transform.affine.bx / 10000.0).fract() != 0.0
+                    || (layer.transform.affine.by / 10000.0).fract() != 0.0)
+                || x.fract() != 0.0
+                || y.fract() != 0.0
+                || layer.mask.is_some()
+                || layer.clip.is_some()
+                || !layer.parts.is_empty()
+            {
+                return None;
+            }
+            let left = (x as i64).checked_sub(current.origin.0)?;
+            let top = (y as i64).checked_sub(current.origin.1)?;
+            if layer.is_group() {
+                if self.is_main_group(id) || self.surface_has_pending_draws(id) {
+                    return None;
+                }
+                let size = self.set_canvas_size(id, layer);
+                if size.width == 0 || size.height == 0 {
+                    return None;
+                }
+                let child = Scope {
+                    cache: &node.composite,
+                    children: self.child_order(node),
+                    next: 0,
+                    visible: false,
+                    origin: (0, 0),
+                    composite: Composite::new(size, [0; 4]),
+                };
+                parents.push((current, left, top, layer));
+                current = child;
+                continue;
+            }
+            let surface = self.layer_surface(id)?;
+            let extent = if layer.blend == BlendMode::Normal
+                && !matches!(layer.texture, TextureRef::SolidBlack1x1)
+            {
+                surface.size()
+            } else {
+                surface.canvas()
+            };
+            let transition = self.freeze_transition(layer, &surface).ok()?;
+            current.composite.push(
+                surface,
+                extent,
+                left,
+                top,
+                layer,
+                self.layer_pixel_alpha(layer),
+                self.config.filter,
+                transition,
+            )?;
+            current.visible = true;
+        }
+        if screen && !current.visible {
+            return None;
+        }
+        current.composite.finish(current.cache)
+    }
+}

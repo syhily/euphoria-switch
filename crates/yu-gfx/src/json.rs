@@ -1,0 +1,199 @@
+mod primitives;
+pub use primitives::fmt_f64;
+use primitives::{engine_value, esc_bytes, esc_str, opt_f64, opt_i64};
+mod layer;
+pub use layer::layer;
+use layer::{clear, filter, image_format, size, texture, viewport};
+mod op;
+pub use op::{op, pass};
+mod text;
+use text::{text, text_frame_extras};
+mod blend_table;
+pub use blend_table::blend_table_json;
+
+use crate::frame::{Clear, CompositorFrame, TextureFilter, Viewport};
+use crate::layer::{
+    BlendMode, EngineValue, ImageFormat, Layer, LayerId, LayerKind, LayerStatus, RectI, SizeU32,
+    StageArg, StageOp, TextureFactorRule, TextureRef, Transform, Transition,
+};
+use crate::op::{CopyRegion, CopySource, CopyTiming, ImageAction, Op, OpStatus};
+use crate::pass::{Pass, PassTarget};
+
+fn wid(out: &mut String, v: &LayerId) {
+    esc_bytes(out, v.as_bytes());
+}
+
+fn image_action(out: &mut String, a: &ImageAction) {
+    esc_str(out, a.name());
+}
+
+fn diagnostics(out: &mut String, ds: &[crate::error::FrameDiag]) {
+    out.push('[');
+    for (i, d) in ds.iter().enumerate() {
+        if i > 0 {
+            out.push(',');
+        }
+        out.push_str("{\"code\":");
+        esc_str(out, &d.code);
+        out.push_str(",\"severity\":");
+        esc_str(out, d.severity);
+        out.push_str(",\"command\":");
+        esc_str(out, &d.command);
+        out.push_str(",\"detail\":");
+        esc_str(out, &d.detail);
+        out.push_str(",\"count\":");
+        out.push_str(&d.count.to_string());
+
+        if !d.at.is_empty() {
+            out.push_str(",\"at\":[");
+            for (j, at) in d.at.iter().enumerate() {
+                if j > 0 {
+                    out.push(',');
+                }
+                out.push_str("{\"script\":");
+                esc_str(out, &at.script);
+                out.push_str(",\"pc\":");
+                out.push_str(&at.pc.to_string());
+                out.push_str(",\"cmd\":");
+                match &at.cmd {
+                    Some(cmd) => esc_str(out, cmd),
+                    None => out.push_str("null"),
+                }
+                out.push('}');
+            }
+            out.push(']');
+            if d.at_more > 0 {
+                out.push_str(",\"at_more\":");
+                out.push_str(&d.at_more.to_string());
+            }
+        }
+        out.push('}');
+    }
+    out.push(']');
+}
+
+fn window_state(out: &mut String, w: &crate::frame::WindowState) {
+    out.push_str("{\"number\":");
+    out.push_str(&w.number.to_string());
+    out.push_str(",\"layer_set\":");
+    match &w.layer_set {
+        Some(id) => wid(out, id),
+        None => out.push_str("null"),
+    }
+    out.push_str(",\"visible\":");
+    out.push_str(if w.visible { "true" } else { "false" });
+    out.push_str(",\"alpha\":");
+    out.push_str(&w.alpha.to_string());
+    out.push_str(",\"x\":");
+    out.push_str(&w.x.to_string());
+    out.push_str(",\"y\":");
+    out.push_str(&w.y.to_string());
+    out.push_str(",\"size\":");
+    match w.size {
+        Some(s) => size(out, s),
+        None => out.push_str("null"),
+    }
+    out.push_str(",\"z\":");
+    out.push_str(&w.z.to_string());
+    out.push('}');
+}
+
+fn header(out: &mut String, f: &CompositorFrame) {
+    out.push_str("{\"frame\":");
+    out.push_str(&f.frame.to_string());
+    out.push_str(",\"viewport\":");
+    viewport(out, f.viewport);
+    out.push_str(",\"dx_mode\":");
+    out.push_str(&f.dx_mode.to_string());
+    out.push_str(",\"clear\":");
+    clear(out, &f.clear);
+    out.push_str(",\"color_space\":");
+    esc_str(out, f.color_space.as_str());
+    out.push_str(",\"filter\":");
+    filter(out, &f.filter);
+    out.push_str(",\"image_probe_order\":[");
+    for (i, fmt) in f.image_probe_order.iter().enumerate() {
+        if i > 0 {
+            out.push(',');
+        }
+        image_format(out, *fmt);
+    }
+    out.push_str("],\"windows\":[");
+    for (i, w) in f.windows.iter().enumerate() {
+        if i > 0 {
+            out.push(',');
+        }
+        window_state(out, w);
+    }
+    out.push(']');
+}
+
+pub fn to_json(f: &CompositorFrame) -> String {
+    let mut out = String::new();
+    header(&mut out, f);
+    out.push_str(",\"layers\":[");
+    for (i, l) in f.layers.iter().enumerate() {
+        if i > 0 {
+            out.push(',');
+        }
+        layer(&mut out, l);
+    }
+    out.push_str("],\"passes\":[");
+    for (i, p) in f.passes.iter().enumerate() {
+        if i > 0 {
+            out.push(',');
+        }
+        pass(&mut out, p);
+    }
+    out.push_str("],\"text\":[");
+    for (i, t) in f.text.iter().enumerate() {
+        if i > 0 {
+            out.push(',');
+        }
+        text(&mut out, t);
+    }
+    out.push(']');
+
+    text_frame_extras(&mut out, f);
+    out.push_str(",\"diagnostics\":");
+    diagnostics(&mut out, &f.diagnostics);
+    out.push('}');
+    out
+}
+
+pub fn to_display_json(f: &CompositorFrame) -> String {
+    let mut out = String::new();
+    header(&mut out, f);
+    out.push_str(",\"layer_count\":");
+    out.push_str(&f.layers.len().to_string());
+    out.push_str(",\"passes\":[");
+    for (i, p) in f.passes.iter().enumerate() {
+        if i > 0 {
+            out.push(',');
+        }
+        pass(&mut out, p);
+    }
+    out.push_str("],\"text\":[");
+    for (i, t) in f.text.iter().enumerate() {
+        if i > 0 {
+            out.push(',');
+        }
+        text(&mut out, t);
+    }
+    out.push(']');
+
+    text_frame_extras(&mut out, f);
+    out.push_str(",\"diagnostics\":");
+    diagnostics(&mut out, &f.diagnostics);
+    out.push('}');
+    out
+}
+
+pub fn to_jsonl(frames: &[CompositorFrame]) -> String {
+    let mut out = String::new();
+    for f in frames {
+        out.push_str(&to_json(f));
+        out.push('\n');
+    }
+    out
+}

@@ -1,0 +1,77 @@
+#![forbid(unsafe_code)]
+#![allow(clippy::result_large_err)]
+
+pub mod capture;
+pub mod engine;
+pub mod export;
+pub mod graphics_profile;
+pub mod host_clock;
+pub mod host_paths;
+pub mod host_ui;
+pub mod identity;
+pub mod keys;
+pub mod math3d_scale;
+pub mod movie;
+pub mod output;
+pub mod patch;
+pub mod project;
+pub mod sha;
+pub mod subtitles;
+pub mod translation;
+pub mod uif;
+pub mod unpack;
+
+pub use yu_format::json;
+
+pub const EXIT_OK: i32 = 0;
+pub const EXIT_FAIL: i32 = 2;
+pub const EXIT_MISSING: i32 = 3;
+
+#[derive(Clone, Debug)]
+pub struct Failure {
+    pub exit: i32,
+    pub message: String,
+}
+
+impl Failure {
+    pub fn new(exit: i32, message: impl Into<String>) -> Self {
+        Self {
+            exit,
+            message: message.into(),
+        }
+    }
+
+    pub fn runtime(message: impl Into<String>) -> Self {
+        Self::new(EXIT_FAIL, message)
+    }
+
+    pub fn missing(message: impl Into<String>) -> Self {
+        Self::new(EXIT_MISSING, message)
+    }
+
+    pub fn usage(message: impl Into<String>) -> Self {
+        Self::new(EXIT_FAIL, message)
+    }
+}
+
+impl std::fmt::Display for Failure {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.message)
+    }
+}
+
+impl From<String> for Failure {
+    fn from(value: String) -> Self {
+        Self::runtime(value)
+    }
+}
+
+impl From<&str> for Failure {
+    fn from(value: &str) -> Self {
+        Self::runtime(value)
+    }
+}
+
+pub type CliResult<T> = Result<T, Failure>;
+
+pub mod sjis_remap;

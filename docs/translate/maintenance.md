@@ -66,7 +66,7 @@
 
 ## 提交前校验
 
-每次克隆后执行一次 `git config core.hooksPath engine/hooks`。从仓库根目录运行以下命令：
+每次克隆后执行一次 `git config core.hooksPath hooks`。从仓库根目录运行以下命令：
 
 | 检查范围 | 命令 |
 | --- | --- |

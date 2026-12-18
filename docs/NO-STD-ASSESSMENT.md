@@ -47,7 +47,7 @@ Third-party dependency `std` status:
 | `fontdb` 0.24 | Font enumeration/matching | Source depends on std (`std`/`fs` features) | Medium; the project already uses `ttf-parser` (no-std), so replace with a lightweight font index |
 | `ttf-parser` | Font parsing/metrics | Already supports no-std | No action |
 | `hound`, `lewton`, `opus-pure` | WAV/Vorbis/Opus decoding | All currently depend on std (`Cursor`, `io::Read`, etc.) | Medium; WAV can be hand-written; Vorbis/Opus need forks for no-std or replacements |
-| `flate2` / C zlib | YPF decompression | Can use C FFI or a no-std backend | Small to medium; project already has `zlib_horizon.c` |
+| `flate2` / C zlib | YPF decompression (`yu-vfs`), save blocks and YCG (`yu-format`) | Can use C FFI or a no-std backend | Small to medium; both crates use `flate2` with the C `zlib` backend |
 | `time` 0.3 | Local time in `host_clock::local_now` | `local-offset` feature requires std/libc | Small; use newlib `localtime_r` or nx RTC/settings services |
 | `parking_lot` | Locks inside the first-party HAL | Depends on std | Small; replace with `nx::sync`, `spin`, or a `lock_api` implementation |
 | `log`, `sha1`, `sha2`, `memchr`, `bytemuck`, `hashbrown`, `smallvec` | General-purpose libraries | All have no-std/alloc support | Small |

@@ -1,8 +1,8 @@
 #!/bin/sh
 set -eu
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
-. "$ROOT/engine/env.sh"
-cd "$ROOT/engine"
+. "$ROOT/env.sh"
+cd "$ROOT"
 
 TITLE_ID=05E0F0A100000000
 TOOLS=${DEVKITPRO:-/opt/devkitpro}/tools/bin
@@ -11,7 +11,7 @@ BUILD="$ROOT/target/nsp"
 ELF="$ROOT/target/aarch64-nintendo-switch-newlib/release/euphoria-switch.elf"
 
 cargo run --release --quiet --manifest-path "$ROOT/switch/tools/dksh/Cargo.toml" -- \
-  "$ROOT/target/dksh" "$ROOT/engine/crates/yu-render/src/wgpu/shaders"
+  "$ROOT/target/dksh" "$ROOT/crates/yu-render/src/wgpu/shaders"
 
 unset YU_AOT_RS
 case "${EUPHORIA_AOT:-auto}" in

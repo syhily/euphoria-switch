@@ -15,7 +15,7 @@
 需要自行构建，或使用 `qa`、`validate` 等其他子命令时，从仓库根目录运行：
 
 ```bash
-(cd engine && cargo build --locked --profile fast -p yu-translate)
+cargo build --locked --profile fast -p yu-translate
 export PATH="$PWD/target/fast:$PATH"
 yu-translate review --full
 ```

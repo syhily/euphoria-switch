@@ -464,10 +464,6 @@ def main():
                     ):
                         out["query_matches"] = out.get("query_matches", 0) + 1
                     else:
-                        # WINDOWINFO[ACTIVE] reads the activation message Windows delivers to
-                        # the focused window: the real game has it set, the oracle never runs
-                        # the message loop (its own host-window vectors answer 1 for a live
-                        # window), so the mismatch is the environment, not the port
                         keywords = [
                             WINDOWINFO_SLOTS.get(a["slot"], str(a["slot"]))
                             for a in e["args"]

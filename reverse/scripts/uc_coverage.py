@@ -51,7 +51,6 @@ def _state():
 
             cmd_names, _ = load_ysc()
             sdk_names = set(handlers.values())
-            # the 2014 commands without a 0.474 twin (SYSTEMINFO, PRODUCT) keep their list number
             for cmd, handler in game_map.handler_slots()[1]:
                 name = cmd_names.get(cmd)
                 if name and name not in sdk_names:

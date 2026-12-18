@@ -1,0 +1,92 @@
+use std::path::Path;
+use yu_engine::subtitles::*;
+
+const SAMPLE: &str = "\u{feff}[Script Info]\r\nTitle: t\r\n\r\n\
+        [Aegisub Project Garbage]\r\nAudio File: miy_comment.ogg\r\n\r\n\
+        [V4+ Styles]\r\nFormat: Name, Fontname\r\nStyle: Default,黑体\r\n\r\n\
+        [Events]\r\n\
+        Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\r\n\
+        Dialogue: 0,0:00:00.29,0:00:02.10,Default,,0,0,0,,各位。\r\n\
+        Dialogue: 0,0:00:02.10,0:00:07.50,Default,,0,0,0,,通关游戏的各位，{\\i1}大家好{\\i0}。\\N下一行。\r\n\
+        Dialogue: 0,0:00:07.50,0:00:17.78,Default,,0,0,0,,带逗号,的文本\r\n\
+        Dialogue: 0,0:00:17.78,0:00:17.78,Default,,0,0,0,,零长\r\n";
+
+#[test]
+fn parses_dialogues_with_tags_and_commas() {
+    let track = parse_ass(SAMPLE.as_bytes()).unwrap();
+    assert_eq!(track.lines.len(), 3, "zero-length subtitles are dropped");
+    assert_eq!(track.lines[0].start_ms, 290);
+    assert_eq!(track.lines[0].end_ms, 2_100);
+    assert_eq!(track.lines[0].text, "各位。");
+    assert_eq!(track.lines[1].text, "通关游戏的各位，大家好。\n下一行。");
+    assert_eq!(track.lines[2].text, "带逗号,的文本");
+}
+
+#[test]
+fn line_at_is_start_inclusive_end_exclusive() {
+    let track = parse_ass(SAMPLE.as_bytes()).unwrap();
+    assert!(track.line_at(0).is_none());
+    assert_eq!(track.line_at(290).unwrap().0, 0);
+
+    assert_eq!(track.line_at(2_100).unwrap().0, 1);
+    assert_eq!(track.line_at(2_099).unwrap().0, 0);
+    assert_eq!(track.line_at(17_779).map(|(i, _)| i), Some(2));
+    assert!(
+        track.line_at(17_780).is_none(),
+        "the last entry's end is excluded"
+    );
+}
+
+#[test]
+fn bad_time_is_explicit_error() {
+    let src = "[Events]\nFormat: Layer, Start, End, Text\nDialogue: 0,x,1,,文本\n";
+    assert!(parse_ass(src.as_bytes()).is_err());
+}
+
+#[test]
+fn stems_match_game_resources() {
+    assert_eq!(normalize_stem(b"pac/OP.ypf").as_deref(), Some("op"));
+    assert_eq!(normalize_stem(b"pac\\OP.ypf").as_deref(), Some("op"));
+    assert_eq!(
+        normalize_stem(b"voice/nem_comment.ogg").as_deref(),
+        Some("nem_comment")
+    );
+    assert_eq!(
+        normalize_stem(b"voice/kan_coment.ogg").as_deref(),
+        Some("kan_coment")
+    );
+    assert_eq!(
+        normalize_stem(b"NAT_COMMENTE.ASS").as_deref(),
+        Some("nat_commente")
+    );
+    assert_eq!(normalize_stem(b"bare").as_deref(), Some("bare"));
+    assert_eq!(normalize_stem(b"dir/.hidden"), None);
+    assert_eq!(normalize_stem(b""), None);
+}
+
+#[test]
+fn track_lookup_is_case_insensitive_by_stem() {
+    let mut store = SubtitleStore::default();
+    let track = parse_ass(SAMPLE.as_bytes()).unwrap();
+    store.tracks.insert("op".to_string(), track);
+    assert!(store.track_for_key(b"pac/OP.ypf").is_some());
+    assert!(store.track_for_key(b"op.mpg").is_some());
+    assert!(store.track_for_key(b"voice/nem_comment.ogg").is_none());
+}
+
+#[test]
+fn load_dir_maps_by_file_stem() {
+    let base = std::env::temp_dir().join(format!("yu-subtitles-{}", std::process::id()));
+    std::fs::create_dir_all(&base).unwrap();
+    std::fs::write(base.join("OP.ASS"), SAMPLE.as_bytes()).unwrap();
+    std::fs::write(base.join("empty.ass"), b"[Events]\n").unwrap();
+    std::fs::write(base.join("readme.txt"), b"not a subtitle").unwrap();
+    let store = SubtitleStore::load_dir(&base).unwrap();
+    assert_eq!(store.track_names(), vec!["op"]);
+    std::fs::remove_dir_all(&base).unwrap();
+}
+
+#[test]
+fn missing_dir_is_none() {
+    assert!(SubtitleStore::load_dir(Path::new("/nonexistent-dir-for-test")).is_none());
+}

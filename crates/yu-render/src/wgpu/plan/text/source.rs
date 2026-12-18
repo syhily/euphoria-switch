@@ -1,0 +1,140 @@
+use super::*;
+
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn source_with_texts(
+    ctx: &GpuContext,
+    frame: &CompositorFrame,
+    layers: &HashMap<&LayerId, &Layer>,
+    textures: &mut TextureStore,
+    gpu: &mut TextureCache,
+    pipelines: &mut PipelineCache,
+    targets: &TargetSet,
+    surfaces: &LayerSurfaces,
+    contents: &Contents,
+    text: &mut TextComposer,
+    uploads: &mut TextUploads,
+    acc: &mut Accum,
+    id: &LayerId,
+    fallback: Option<&TextureRef>,
+    source: Content,
+    texts: &[yu_gfx::TextDraw],
+    signature: u64,
+) -> Result<Content, String> {
+    let dims = (source.width, source.height);
+    if dims.0 == 0 || dims.1 == 0 {
+        note_text_diag(acc, "text.layer_base: text.layer_size_unknown".to_string());
+        return Ok(source);
+    }
+    let key = LayerId::new([id.as_bytes(), SOURCE_TEXT_SUFFIX].concat());
+    let mut base_key = base_token(frame, targets, layers, id, fallback);
+    fnv_mix(
+        &mut base_key,
+        surfaces.raw_identity(id).unwrap_or(source.hash),
+    );
+    let refs: Vec<&yu_gfx::TextDraw> = texts.iter().collect();
+    let images = text_images_for_draws(textures, &refs);
+    let composed = text.compose_layer_cached_assets(
+        &key,
+        signature,
+        base_key,
+        dims,
+        &refs,
+        None,
+        &images,
+        || {
+            source_text_cpu_base(ctx, layers, textures, contents, id, fallback, &source)
+                .map(|(texture, _)| Rc::new(texture))
+        },
+    );
+    let (composed, stats) = match composed {
+        Ok(value) => value,
+        Err(reason) => {
+            note_text_diag(acc, format!("text.layer_base: {reason}"));
+            return Ok(source);
+        }
+    };
+    merge_text_stats(acc, stats);
+    let Some(composed) = composed else {
+        return Ok(source);
+    };
+    let cached = uploads
+        .layers
+        .get(&key)
+        .map(|(hash, tex)| (*hash, Rc::clone(tex)));
+    let reused = cached.as_ref().is_some_and(|(hash, tex)| {
+        *hash == composed.hash
+            && tex.width == composed.texture.width
+            && tex.height == composed.texture.height
+    });
+    let tex = if reused {
+        cached.expect("reused checked above").1
+    } else {
+        if let Some((_, old_tex)) = cached {
+            gpu.remove(old_tex.id, pipelines);
+        }
+        let id_upload = gpu
+            .upload(
+                ctx,
+                composed.texture.width,
+                composed.texture.height,
+                &composed.texture.rgba,
+                "cgact source text",
+            )
+            .map_err(|diag| diag.code.to_string())?;
+        let uploaded = gpu
+            .get(id_upload)
+            .ok_or_else(|| "gpu.upload_missing".to_string())?;
+        Rc::new(TexRef {
+            id: id_upload,
+            width: uploaded.width,
+            height: uploaded.height,
+            texture: uploaded.texture.clone(),
+            view: uploaded.view.clone(),
+        })
+    };
+    uploads.layers.insert(key, (composed.hash, Rc::clone(&tex)));
+    let mut hash = 0xcbf2_9ce4_8422_2325_u64;
+    fnv_mix(&mut hash, source.hash);
+    fnv_mix(&mut hash, signature);
+    fnv_mix(&mut hash, composed.hash);
+    Ok(Content {
+        tex,
+        uv: [0.0, 0.0, 1.0, 1.0],
+        width: dims.0,
+        height: dims.1,
+        bilinear: source.bilinear,
+        display: source.display,
+        hash,
+    })
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn source_text_cpu_base(
+    ctx: &GpuContext,
+    layers: &HashMap<&LayerId, &Layer>,
+    textures: &mut TextureStore,
+    contents: &Contents,
+    id: &LayerId,
+    fallback: Option<&TextureRef>,
+    source: &Content,
+) -> Result<(Texture, CpuBaseInfo), String> {
+    let layer = layers.get(id).copied();
+    let replaced =
+        matches!((layer, fallback), (Some(layer), Some(fallback)) if layer.texture != *fallback);
+    if !replaced && !contents.contains_key(id) && source.uv == [0.0, 0.0, 1.0, 1.0] {
+        if let Some(layer) = layer {
+            if matches!(layer.texture, TextureRef::SolidBlack1x1) {
+                let px = layer.fill.unwrap_or(SOLID_EMPTY);
+                return Ok((
+                    Texture {
+                        width: source.width,
+                        height: source.height,
+                        rgba: px.repeat(source.width as usize * source.height as usize),
+                    },
+                    CpuBaseInfo::default(),
+                ));
+            }
+        }
+    }
+    content_cpu(ctx, layers, textures, contents, id, source)
+}

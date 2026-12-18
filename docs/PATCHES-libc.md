@@ -1,8 +1,8 @@
 # libc for the Switch
 
-`engine/third_party/libc` is **generated**, not stored in git: `engine/tools/libc-bootstrap.sh`
+`third_party/libc` is **generated**, not stored in git: `tools/libc-bootstrap.sh`
 fetches rust-libc at the pinned tag (currently `0.2.191`, matching the `libc` version in the pinned
-nightly's `std` lockfile) and applies `engine/third_party/libc-switch.patch`. No vendored upstream
+nightly's `std` lockfile) and applies `third_party/libc-switch.patch`. No vendored upstream
 source lives in this repository.
 
 Why a patch is unavoidable: upstream rust-libc has no aarch64-Horizon support. Its newlib type
@@ -22,16 +22,16 @@ The minimal patch touches three files and does not alter the crate version:
 The socket-layout patch from wotlk-nx is intentionally **omitted**: this engine never uses
 `std::net`, so upstream's 3DS socket structs are never touched at runtime.
 
-`engine/env.sh` checks that the generated crate matches `std`'s lockfile before stripping the
+`env.sh` checks that the generated crate matches `std`'s lockfile before stripping the
 registry source and checksum for the path patch, so the crate version and the source tarball cannot
 drift apart.
 
 To try a newer upstream release:
 
 ```sh
-engine/tools/update-libc.sh <new-tag>      # verifies the patch applies
+tools/update-libc.sh <new-tag>      # verifies the patch applies
 # rebase the patch if needed, then adopt the tag:
-LIBC_TAG=<new-tag> engine/tools/libc-bootstrap.sh   # or update the default in the script
+LIBC_TAG=<new-tag> tools/libc-bootstrap.sh   # or update the default in the script
 ```
 
 Editing the patch does not rebuild `std` automatically: delete std's unit fingerprints

@@ -1,0 +1,205 @@
+use super::ExprOp::*;
+use super::*;
+
+pub fn lower(op: Op, exprs: &[ExprOp]) -> Option<Statement> {
+    let control = match op.plan {
+        Plan::IfEnd => Some(Sink::EndIf),
+        Plan::IfBlend => Some(Sink::Blend),
+        Plan::LoopEnd => Some(Sink::EndLoop),
+        Plan::Gosub(i) => Some(Sink::Call(i)),
+        Plan::Return {
+            rets_start,
+            rets_len,
+        } => Some(Sink::Return(rets_start, rets_len)),
+        _ => None,
+    };
+    if let Some(sink) = control {
+        return Some(Statement {
+            opcode: op.opcode,
+            regs: Vec::new(),
+            result: 0,
+            sink,
+        });
+    }
+    if let Plan::Cg {
+        id_start,
+        id_len,
+        idno_start,
+        idno_len,
+        args_start,
+        args_len,
+        file_slot,
+    } = op.plan
+    {
+        return Some(Statement {
+            opcode: op.opcode,
+            regs: Vec::new(),
+            result: 0,
+            sink: Sink::Cg {
+                id_start,
+                id_len,
+                idno_start,
+                idno_len,
+                args_start,
+                args_len,
+                file_slot,
+            },
+        });
+    }
+    if let Plan::CgAct(index) = op.plan {
+        return Some(Statement {
+            opcode: op.opcode,
+            regs: Vec::new(),
+            result: 0,
+            sink: Sink::CgAct(index),
+        });
+    }
+    if let Plan::VarInfo(index) = op.plan {
+        return Some(Statement {
+            opcode: op.opcode,
+            regs: Vec::new(),
+            result: 0,
+            sink: Sink::VarInfo(index),
+        });
+    }
+    let string = match op.plan {
+        Plan::LetStrParts { var, start, len } if var.space == VarSpace::Dollar => {
+            Some((var.id, start, len, false))
+        }
+        Plan::DeclareStrParts { var, start, len } if var.space == VarSpace::Dollar => {
+            Some((var.id, start, len, true))
+        }
+        _ => None,
+    };
+    if let Some((var, start, len, declare)) = string {
+        return Some(Statement {
+            opcode: op.opcode,
+            regs: Vec::new(),
+            result: 0,
+            sink: Sink::StrParts {
+                var,
+                start,
+                len,
+                declare,
+            },
+        });
+    }
+    let mut single = [ExprOp::LoadLc];
+    let (code, mut sink, dims) = match op.plan {
+        Plan::LetArray {
+            var,
+            op,
+            dims,
+            code_start,
+            code_len,
+        } if var.space == VarSpace::At => {
+            let start = code_start as usize;
+            (
+                exprs.get(start..start + code_len as usize)?,
+                Sink::Array(var.id, op, vec![]),
+                dims as usize,
+            )
+        }
+        plan => {
+            let (expr, sink) = match plan {
+                Plan::Shift { var, pos, push } => (
+                    ExprRef::Var(VarRef::new(VarSpace::At, pos)),
+                    Sink::Shift(var.id, var.space == VarSpace::Dollar, push),
+                ),
+                Plan::DeclareInt { var, init } if var.space == VarSpace::At => {
+                    (init, Sink::Declare(var.id))
+                }
+                Plan::LetScalar { var, op, value } if var.space == VarSpace::At => {
+                    (value, Sink::Assign(var.id, op))
+                }
+                Plan::If {
+                    cond,
+                    else_pc,
+                    end_pc,
+                    fused_end_opcode,
+                } if end_pc != 0 => (cond, Sink::Branch(else_pc, end_pc, fused_end_opcode)),
+                Plan::ElseCond { cond, next_pc } => (cond, Sink::Else(next_pc)),
+                Plan::Loop { limit, end_pc } => (limit, Sink::Loop(end_pc)),
+                _ => return None,
+            };
+            let code = match expr {
+                ExprRef::Const(n) => {
+                    single[0] = ExprOp::ConstI32(n);
+                    &single[..]
+                }
+                ExprRef::Var(v) => {
+                    single[0] = ExprOp::LoadVar(v);
+                    &single[..]
+                }
+                ExprRef::Code { start, len } => {
+                    exprs.get(start as usize..start as usize + len as usize)?
+                }
+                ExprRef::Direct(_) => return None,
+            };
+            (code, sink, 0)
+        }
+    };
+    if code.len() > 32 {
+        return None;
+    }
+    let mut regs = Vec::new();
+    let mut stack = Vec::new();
+    for &ins in code {
+        let reg = match ins {
+            ConstI32(n) => Reg::Imm(i64::from(n)),
+            LoadVar(v) if v.space == VarSpace::At => Reg::Load(v.id),
+            LoadArr1(v) if v.space == VarSpace::At => Reg::Index(v.id, stack.pop()?),
+            LoadArr2(v) if v.space == VarSpace::At => {
+                let j = stack.pop()?;
+                Reg::Cell(v.id, stack.pop()?, j)
+            }
+            LoadLc => Reg::Counter,
+            StrSysEqLit { which, span, ne } => Reg::StrArgEq(which, stack.pop()?, span, ne),
+            StrArr1EqVar { arr, var, ne } => Reg::StrArrEq(arr, stack.pop()?, var, ne),
+            StrArr1EqLit { var, span, ne } => Reg::StrArrLit(var, stack.pop()?, span, ne),
+            LoadInp => Reg::Input(stack.pop()?),
+            LoadKeyCode(code) => Reg::KeyCode(code),
+            LoadSys(id) => Reg::SysInt(id),
+            LoadPint | LoadRint => {
+                let Reg::Imm(n @ 1..=16) = regs[stack.pop()?] else {
+                    return None;
+                };
+                Reg::Param(matches!(ins, LoadRint), n as usize - 1)
+            }
+            Bin(op) => {
+                let rhs = stack.pop()?;
+                let lhs = stack.pop()?;
+                match (&regs[lhs], &regs[rhs]) {
+                    (Reg::Imm(a), Reg::Imm(b)) => Reg::Imm(int_binary(op, *a, *b)),
+                    _ => Reg::Binary(op, lhs, rhs),
+                }
+            }
+            Neg => {
+                let value = stack.pop()?;
+                match &regs[value] {
+                    Reg::Imm(n) => Reg::Imm(n.wrapping_neg()),
+                    _ => Reg::Negate(value),
+                }
+            }
+            _ => return None,
+        };
+        let index = regs.iter().position(|r| *r == reg).unwrap_or_else(|| {
+            regs.push(reg);
+            regs.len() - 1
+        });
+        stack.push(index);
+    }
+    let result = stack.pop()?;
+    if stack.len() != dims {
+        return None;
+    }
+    if let Sink::Array(_, _, indices) = &mut sink {
+        *indices = stack;
+    }
+    Some(Statement {
+        opcode: op.opcode,
+        regs,
+        result,
+        sink,
+    })
+}
