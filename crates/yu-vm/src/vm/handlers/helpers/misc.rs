@@ -1,10 +1,5 @@
 use super::*;
 
-pub fn sp_trace() -> bool {
-    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| std::env::var_os("YU_SP_TRACE").is_some())
-}
-
 pub fn has_image_extension(key: &[u8]) -> bool {
     has_image_extension_with(key, yu_format::Codec::Cp932)
 }

@@ -36,9 +36,11 @@ Third-party components
   82b95122c5ae8dc059bf23893ba7623c72c86773. Both use the ISC license
   (`libnx-License.txt`, `nx-hbloader-License.txt`); the terms follow below.
   The custom application icon is original project artwork.
-- uam: devkitPro/uam (zlib; MIT for `mesa-imported/`) is a build-time shader
-  compiler only. The build fetches it and applies the SwitchWakerHD patch set
-  (`third_party/uam-switch.patch`); uam is not linked into the NSP.
+- uam: syhily/libuam (zlib; MIT for `mesa-imported/`) is devkitPro/uam 1.1.0 with the
+  SwitchWakerHD patch set from nx-mod/wotlk-nx `third_party/uam` (commit
+  d26e8a59d121cc1c065c043ee409fef94ee627ae) and the C API of averne/libuam. It is the
+  build-time shader compiler behind the DKSH files committed under `switch/shaders/`;
+  `tools/uam/Dockerfile` clones it at a pinned commit. uam is not linked into the NSP.
   License text: `switch/licenses/uam-License.txt`.
 - Fonts: MiSans VF is covered by `MiSans-License.pdf`; OPPO Sans 4.0 and OPPO
   Serif SC by `OPPOSans-License.txt`.

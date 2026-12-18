@@ -83,16 +83,7 @@ impl Engine {
                 );
                 let keys = vm.prefetch_declarations(self.opts.tuning.prefetch_window);
                 if !keys.is_empty() {
-                    let queued = self.renderer.prefetch_assets(&keys);
-                    if queued > 0 && self.opts.tuning.asset_timing {
-                        log::warn!(
-                            target: "yu-engine",
-                            "[prefetch] frame={} candidates={} queued={}",
-                            self.frame.wrapping_add(1),
-                            keys.len(),
-                            queued
-                        );
-                    }
+                    self.renderer.prefetch_assets(&keys);
                 }
             }
         }
@@ -142,16 +133,7 @@ impl Engine {
                 );
                 let keys = vm.prefetch_declarations(self.opts.tuning.prefetch_window);
                 if !keys.is_empty() {
-                    let queued = self.renderer.prefetch_assets(&keys);
-                    if queued > 0 && self.opts.tuning.asset_timing {
-                        log::warn!(
-                            target: "yu-engine",
-                            "[prefetch] frame={} candidates={} queued={}",
-                            self.frame.wrapping_add(1),
-                            keys.len(),
-                            queued
-                        );
-                    }
+                    self.renderer.prefetch_assets(&keys);
                 }
             }
         }
@@ -269,36 +251,16 @@ impl Engine {
             self.last_preload_errors = 0;
         } else if self.renderer.prefetch_enabled() && self.command_trace.is_none() {
             let started = Instant::now();
-            let queued = self.renderer.prefetch_assets(&preloads);
+            self.renderer.prefetch_assets(&preloads);
             self.last_preload_ms = started.elapsed().as_secs_f64() * 1000.0;
             self.last_preload_assets = preloads.len() as u64;
             self.last_preload_errors = 0;
-            if self.opts.tuning.asset_timing {
-                log::warn!(
-                    target: "yu-engine",
-                    "[preload] frame={} async declared={} queued={} submit_ms={:.1}",
-                    self.frame.wrapping_add(1),
-                    preloads.len(),
-                    queued,
-                    self.last_preload_ms
-                );
-            }
         } else {
             let started = Instant::now();
             let (assets, errors) = self.renderer.preload_assets(&preloads);
             self.last_preload_ms = started.elapsed().as_secs_f64() * 1000.0;
             self.last_preload_assets = assets;
             self.last_preload_errors = errors;
-            if self.opts.tuning.asset_timing {
-                log::warn!(
-                    target: "yu-engine",
-                    "[preload] frame={} assets={} errors={} ms={:.1}",
-                    self.frame.wrapping_add(1),
-                    assets,
-                    errors,
-                    self.last_preload_ms
-                );
-            }
         }
         let tick_preload_ms = self.last_preload_ms;
         let t_after_preload = tick_started.elapsed();
@@ -385,16 +347,6 @@ impl Engine {
                 self.last_preload_ms += ms;
                 self.last_preload_assets += assets;
                 self.last_preload_errors += errors;
-                if self.opts.tuning.asset_timing {
-                    log::warn!(
-                        target: "yu-engine",
-                        "[preload] frame={} sweep={} errors={} ms={:.1}",
-                        self.frame.wrapping_add(1),
-                        assets,
-                        errors,
-                        ms
-                    );
-                }
             }
         }
 

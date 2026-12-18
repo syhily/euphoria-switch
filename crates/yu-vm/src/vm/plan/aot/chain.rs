@@ -203,7 +203,7 @@ pub(super) fn call(
     pc: u32,
     index: usize,
 ) -> Option<()> {
-    if sp_trace() || st.frames.len() > GOSUB_MAX_CALLS {
+    if st.frames.len() > GOSUB_MAX_CALLS {
         return None;
     }
     let table = vm.compiled[id].as_ref()?;

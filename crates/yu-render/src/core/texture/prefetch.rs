@@ -287,22 +287,14 @@ impl TextureStore {
                     let has_alpha = source_has_alpha_channel(&bytes);
                     let result = std::panic::catch_unwind(|| decode_asset(&bytes, tuning))
                         .unwrap_or_else(|_| Err("PNG decode thread panicked".to_string()));
-                    Ok((bytes.len(), has_alpha, result))
+                    Ok((has_alpha, result))
                 }
                 Err(diag) => Err(diag),
             };
             let elapsed_us = u64::try_from(started.elapsed().as_micros()).unwrap_or(u64::MAX);
             self.decode_us = self.decode_us.saturating_add(elapsed_us);
             match outcome {
-                Ok((read_bytes, has_alpha, result)) => {
-                    if tuning.asset_timing {
-                        log::warn!(
-                            target: "yu-render",
-                            "[asset] preload keys=1 total={}us bytes={}",
-                            elapsed_us,
-                            read_bytes
-                        );
-                    }
+                Ok((has_alpha, result)) => {
                     self.store_preload_result(0, result, has_alpha, &jobs);
                 }
                 Err(diag) => {
@@ -404,15 +396,6 @@ impl TextureStore {
                     );
                 }
             }
-        }
-        if tuning.asset_timing {
-            log::warn!(
-                target: "yu-render",
-                "[asset] preload keys={} total={}us bytes={}",
-                jobs.len(),
-                elapsed_us,
-                read_bytes
-            );
         }
     }
 

@@ -142,14 +142,6 @@ impl TextureStore {
                     self.failed_entries = self.failed_entries.saturating_sub(1);
                 }
                 self.evicted += 1;
-                if self.tuning.asset_timing {
-                    log::debug!(
-                        target: "yu-render",
-                        "[asset] evicted cached asset {} ({}B)",
-                        display_bytes(&key),
-                        entry.bytes
-                    );
-                }
 
                 self.evicted_keys.push(key.to_vec());
             }

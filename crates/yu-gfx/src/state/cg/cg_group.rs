@@ -1,29 +1,5 @@
 use super::*;
 impl GfxState {
-    pub(crate) fn apply_cg(&mut self, args: &[ArgValue]) {
-        let probe = self.config.cg_timing;
-        if !probe {
-            return self.apply_cg_inner(args);
-        }
-        let t0 = std::time::Instant::now();
-        self.apply_cg_inner(args);
-        let after = (self.copy_log.len(), self.image_log.len(), self.nodes.len());
-        let us = t0.elapsed().as_micros();
-
-        if us >= 200 {
-            self.push_diag(
-                "CG",
-                error::verbose(
-                    error::code::PERF,
-                    format!(
-                        "[cg] slow cmd copy_log={} image_log={} nodes={}",
-                        after.0, after.1, after.2
-                    ),
-                ),
-            );
-        }
-    }
-
     pub fn apply_cg_parts(
         &mut self,
         id: &[u8],
@@ -70,7 +46,7 @@ impl GfxState {
         idno: Option<i64>,
         args: &[ArgValue],
     ) -> FastCg {
-        if cg_file_trace() || args.iter().any(|arg| arg.compound > 2) {
+        if args.iter().any(|arg| arg.compound > 2) {
             return FastCg::Miss;
         }
         let mut path_buf = smallvec::SmallVec::<[u8; 64]>::new();
@@ -189,7 +165,7 @@ impl GfxState {
         FastCg::Changed
     }
 
-    pub(crate) fn apply_cg_inner(&mut self, args: &[ArgValue]) {
+    pub(crate) fn apply_cg(&mut self, args: &[ArgValue]) {
         let mut id: Option<&[u8]> = None;
         let mut idno: Option<i64> = None;
 
@@ -262,53 +238,10 @@ impl GfxState {
         let mut file_diags = Vec::new();
         let mut file = take_file(params, &mut file_diags);
 
-        if cg_file_trace() {
-            let at = self
-                .cur_call
-                .map(|(script, pc)| format!("s{script}@{pc}"))
-                .unwrap_or_else(|| "?-@?".into());
-            let key = match &file {
-                Some(TextureRef::Asset(k)) => String::from_utf8_lossy(k).into_owned(),
-                Some(TextureRef::SolidBlack1x1) => "<solid1x1>".into(),
-                None => "<none>".into(),
-                _ => "<other>".into(),
-            };
-            self.push_diag(
-                "CG",
-                error::info(
-                    error::code::TEXTURE_MISSING,
-                    format!(
-                        "[cg-file] at={at} ID=`{}` key=`{key}`",
-                        String::from_utf8_lossy(&id)
-                    ),
-                ),
-            );
-        }
-
         let empty_file = matches!(&file, Some(TextureRef::SolidBlack1x1));
         let dir_shaped_file = matches!(&file, Some(TextureRef::Asset(k))
             if k.last().is_some_and(|b| *b == b'/' || *b == 0x5c));
         if dir_shaped_file {
-            if cg_file_trace() {
-                let at = self
-                    .cur_call
-                    .map(|(script, pc)| format!("s{script}@{pc}"))
-                    .unwrap_or_else(|| "?-@?".into());
-                let key = match &file {
-                    Some(TextureRef::Asset(k)) => String::from_utf8_lossy(k).into_owned(),
-                    _ => String::new(),
-                };
-                self.push_diag(
-                    "CG",
-                    error::info(
-                        error::code::TEXTURE_MISSING,
-                        format!(
-                            "[cg-file-dir] at={at} ID=`{}` key=`{key}` ⇒ solid 1x1 blank surface",
-                            String::from_utf8_lossy(&id)
-                        ),
-                    ),
-                );
-            }
             file = Some(TextureRef::SolidBlack1x1);
         }
         let trailing = id.ends_with(b"/");
@@ -449,15 +382,6 @@ impl GfxState {
                     return;
                 }
 
-                if cg_file_trace() {
-                    self.push_diag(
-                        "CG",
-                        error::verbose(
-                            error::code::LAYER_MISSING,
-                            "CG with neither FILE nor RID and no target layer: YU-RIS 0.474 ignores every property write and creates no node",
-                        ),
-                    );
-                }
                 return;
             } else {
                 if !params.iter().any(|(name, _, _)| &**name == "Z") {
@@ -500,8 +424,6 @@ impl GfxState {
                 _ => None,
             };
             let resets_size = empty_file || matches!(&texture, TextureRef::Asset(_));
-            let probe = self.config.cg_timing;
-            let t0 = std::time::Instant::now();
             if let Some(node) = self.nodes.get_mut(&parsed.path) {
                 let layer = Arc::make_mut(&mut node.layer);
                 layer.texture = texture;
@@ -522,12 +444,8 @@ impl GfxState {
 
                 layer.reset_status();
             }
-            let t_swap = t0.elapsed();
-
             let released = self.prune_rebound_image_ops(&parsed.path, true);
-            let t_img = t0.elapsed();
             self.prune_copy_log(|c| c.dest == parsed.path || released.contains(&c.id));
-            let t_prune = t0.elapsed();
             self.baked_images.borrow_mut().remove(&parsed.path);
 
             self.glyph_chains.remove(&parsed.path);
@@ -535,25 +453,6 @@ impl GfxState {
             self.layer_tail.remove(&parsed.path);
 
             self.clear_layer_texts(&parsed.path);
-            if probe {
-                self.push_diag(
-                    "CG",
-                    error::verbose(
-                        error::code::PERF,
-                        format!(
-                            "[cgdiff] id={} swap={}us prune={}us image={}us total={}us copy_log={} image_log={} nodes={}",
-                            parsed.path.display(),
-                            t_swap.as_micros(),
-                            (t_prune - t_img).as_micros(),
-                            (t_img - t_swap).as_micros(),
-                            t0.elapsed().as_micros(),
-                            self.copy_log.len(),
-                            self.image_log.len(),
-                            self.nodes.len()
-                        ),
-                    ),
-                );
-            }
         }
 
         let copy_rect = if params
@@ -609,28 +508,5 @@ impl GfxState {
             self.publish_empty_file_canvas(&parsed.path);
         }
         self.record_mask_op(&parsed.path, params);
-
-        if cg_file_trace() {
-            if let Some(node) = self.nodes.get(&parsed.path) {
-                let l = &node.layer;
-                let size = l.image_size();
-                self.push_diag(
-                    "CG",
-                    error::verbose(
-                        error::code::PERF,
-                        format!(
-                            "[cg-state] `{}` a={} vis={} z={} pos=({},{}) size={:?}",
-                            parsed.path.display(),
-                            l.alpha,
-                            l.visible,
-                            l.z,
-                            l.transform.x,
-                            l.transform.y,
-                            size
-                        ),
-                    ),
-                );
-            }
-        }
     }
 }

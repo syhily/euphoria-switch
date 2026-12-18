@@ -347,29 +347,6 @@ pub(crate) fn plan(
         };
         acc.passes += 1;
         for op in &pass.ops {
-            if pass_trace() {
-                match op {
-                    Op::Image(i) => eprintln!(
-                        "[texop] f={} seq={} IMG {} -> {} {:?}",
-                        frame.frame,
-                        i.seq,
-                        i.source.display(),
-                        i.target
-                            .as_ref()
-                            .map(|t| t.display())
-                            .unwrap_or_else(|| i.source.display()),
-                        i.action,
-                    ),
-                    Op::Copy(c) => eprintln!(
-                        "[texop] f={} seq={} COPY {:?} -> {}",
-                        frame.frame,
-                        c.seq,
-                        c.source,
-                        c.dest.display(),
-                    ),
-                    _ => {}
-                }
-            }
             match op {
                 Op::Image(image) if op.status() == OpStatus::Executable => {
                     acc.ops_total += 1;
@@ -670,51 +647,6 @@ pub(crate) fn plan(
         );
     }
 
-    if pass_trace() {
-        for (i, p) in passes.iter().enumerate() {
-            let tgt = match &p.target {
-                Some(PlannedTarget::Screen) => {
-                    let id = targets.screen().map(|t| t.id).unwrap_or(0);
-                    format!("SCREEN({id})")
-                }
-                Some(PlannedTarget::Offscreen(id)) => {
-                    let tex = targets.offscreen(id).map(|t| t.id).unwrap_or(0);
-                    format!("OFF:{}#{tex}", id.display())
-                }
-                Some(PlannedTarget::Surface(id)) => format!("SURF:{id}"),
-                Some(PlannedTarget::Commands) => "CMDS".to_string(),
-                None => "NONE".to_string(),
-            };
-            let draws: Vec<String> = p
-                .draws
-                .iter()
-                .take(16)
-                .map(|d| {
-                    let sz = gpu
-                        .get(d.texture_id)
-                        .map(|t| format!("{}x{}", t.width, t.height))
-                        .unwrap_or_else(|| "?".to_string());
-                    format!("{:?}/tex={}({})/b={:?}", d.kind, d.texture_id, sz, d.blend)
-                })
-                .collect();
-            eprintln!(
-                "[pass] f={} i={} tgt={} clear=({:.2},{:.2},{:.2},{:.2}) draws={} [{}] blits={} clrT={} clrC={} load={}",
-                frame.frame,
-                i,
-                tgt,
-                p.clear.r,
-                p.clear.g,
-                p.clear.b,
-                p.clear.a,
-                p.draws.len(),
-                draws.join(","),
-                p.blits.len(),
-                p.clear_targets.len(),
-                p.clear_colors.len(),
-                p.load,
-            );
-        }
-    }
     Ok((
         FramePlan {
             passes,

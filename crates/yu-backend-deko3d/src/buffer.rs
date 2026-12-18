@@ -8,7 +8,6 @@ pub struct Buffer {
     pub(crate) cpu: *mut u8,
     pub(crate) size: u64,
     pub(crate) _shared: std::sync::Arc<super::Shared>,
-    _counted: super::Counted,
 }
 
 #[derive(Debug)]
@@ -52,7 +51,6 @@ impl Buffer {
             cpu,
             size: desc.size,
             _shared: shared.clone(),
-            _counted: super::Counted::new(&super::live::BUFFERS),
         })
     }
 

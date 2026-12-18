@@ -9,24 +9,6 @@ impl TextComposer {
         draw: &TextDraw,
         stats: &mut TextPaintStats,
     ) {
-        if text_trace() {
-            log::warn!(
-                target: "yu-render",
-                "[texttrace] bytes={:?} color={:06X} color2={:?} grad={} set={} mode={} anti={} sx={} sy={} bold={} at=({},{})",
-                String::from_utf8_lossy(&draw.bytes),
-                draw.style.color & 0x00FF_FFFF,
-                draw.style.color2.map(|c| c & 0x00FF_FFFF),
-                draw.style.gradation,
-                draw.set,
-                draw.style.draw_mode,
-                draw.style.antialias,
-                draw.style.size_x,
-                draw.style.size_y,
-                draw.style.bold,
-                draw.x,
-                draw.y
-            );
-        }
         if !self.ensure() {
             if let Some(why) = self.failure.clone() {
                 stats.note(&format!("text.font_unavailable: {why}"));
@@ -445,34 +427,6 @@ impl TextComposer {
         }
         stats.draws = layout.chars;
 
-        if text_trace() {
-            eprintln!(
-                "[layouttrace] from={} to={} chars={} drawn={} missing={} origin=({},{})",
-                from,
-                to,
-                layout.chars,
-                stats.glyphs,
-                stats.missing,
-                layout.origin.0,
-                layout.origin.1
-            );
-            for (i, g) in layout.glyphs.iter().enumerate().take(to).skip(from) {
-                eprintln!(
-                    "[glyphtrace] i={i} bytes={:?} x={} y={} fg={:06X} bg={:06X} grad={} sx={} sy={} aa={} bold={} mode={}",
-                    String::from_utf8_lossy(&g.bytes),
-                    g.x,
-                    g.y,
-                    g.style.fg & 0x00FF_FFFF,
-                    g.style.bg & 0x00FF_FFFF,
-                    g.style.gradation,
-                    g.width,
-                    g.height,
-                    g.style.antialias,
-                    g.style.bold,
-                    g.draw_mode
-                );
-            }
-        }
         Ok(stats)
     }
 }

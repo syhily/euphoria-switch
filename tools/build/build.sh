@@ -10,8 +10,8 @@ DIST="$ROOT/dist"
 BUILD="$ROOT/target/nsp"
 ELF="$ROOT/target/aarch64-nintendo-switch-newlib/release/euphoria-switch.elf"
 
-cargo run --locked --release --quiet -p yu-shader --features compiler --bin dksh -- \
-  "$ROOT/target/dksh" "$ROOT/crates/yu-render/src/wgpu/shaders"
+cargo run --locked --release --quiet -p yu-shader --features check --bin dksh-check -- \
+  "$ROOT/switch/shaders" "$ROOT/crates/yu-render/src/wgpu/shaders"
 
 unset YU_AOT_RS
 case "${EUPHORIA_AOT:-auto}" in
@@ -55,8 +55,8 @@ esac
 
 ROMFS="$BUILD/romfs"
 mkdir -p "$ROMFS/licenses" "$ROMFS/shaders" "$ROMFS/game"
-cp "$ROOT/target/dksh/manifest.tsv" "$ROMFS/shaders/manifest.tsv"
-cp "$ROOT/target/dksh/"*.dksh "$ROMFS/shaders/"
+cp "$ROOT/switch/shaders/manifest.tsv" "$ROMFS/shaders/manifest.tsv"
+cp "$ROOT/switch/shaders/"*.dksh "$ROMFS/shaders/"
 cp "$ROOT/LICENSE" "$ROOT/NOTICE" "$ROMFS/licenses/"
 cp -a "$ROOT/switch/licenses/." "$ROMFS/licenses/"
 

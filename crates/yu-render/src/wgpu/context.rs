@@ -55,8 +55,7 @@ impl WgpuRenderer {
         } else {
             None
         };
-        let mut gpu_textures = TextureCache::new();
-        gpu_textures.set_asset_timing(tuning.asset_timing);
+        let gpu_textures = TextureCache::new();
         let mut targets = TargetSet::new();
         targets.set_defer_enabled(tuning.snapshot_defer);
         Ok(Self {

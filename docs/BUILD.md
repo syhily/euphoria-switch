@@ -27,10 +27,12 @@ points with their container definition, and `switch/` holds the inputs they pack
 crates/                 cargo workspace members, one yu-* crate per concern
 docs/                   manuals and design notes
 .pre-commit-config.yaml pre-commit hook definitions
-switch/                 application.json, icon.jpg, assets/ (localized cg/cgsys), fonts/, translate/, licenses/, subtitles/
-third_party/            bootstrapped libc and uam sources plus their Switch patches
-tools/                  build/ (env.sh, build.sh, docker-build.sh, Dockerfile, review.sh), decrypt/,
-                        libc/uam bootstrap scripts, license generator, layout check
+switch/                 application.json, icon.jpg, assets/ (localized cg/cgsys), fonts/, translate/, licenses/, subtitles/,
+                        shaders/ (the committed DKSH set)
+third_party/            the libc Switch patch and the bootstrapped libc source
+tools/                  build/ (env.sh, build.sh, docker-build.sh, Dockerfile, review.sh), uam/ (libuam
+                        image and shader regeneration), decrypt/, libc bootstrap script, license generator,
+                        layout check
 ```
 
 ## Build steps
@@ -42,9 +44,10 @@ tools/                  build/ (env.sh, build.sh, docker-build.sh, Dockerfile, r
 2. **libc bootstrap** — `tools/libc-bootstrap.sh` fetches the pinned upstream rust-libc
    release from crates.io and applies `third_party/libc-switch.patch`. No vendored libc
    source is stored in the repository; see [PATCHES-libc.md](PATCHES-libc.md).
-3. **uam bootstrap** — `tools/uam-bootstrap.sh` fetches devkitPro/uam at the pinned commit,
-   applies the 32KB `third_party/uam-switch.patch`, and restores the generated parser
-   sources from `third_party/uam-generated/`.
+3. **Shader check** — `dksh-check` (`yu-shader`, `check` feature) regenerates the GLSL of every
+   `.wgsl` shader and override variant, hashes it, and verifies that `switch/shaders/` holds
+   exactly that set of DKSH files. A missing or stale entry fails the build; the set is
+   regenerated with `./tools/uam/docker-build.sh` (see [UAM.md](UAM.md)).
 4. **Shader precompilation** — the `dksh` binary in `yu-shader` compiles every `.wgsl` file under
    `crates/yu-render/src/wgpu/shaders/` (with the declared override matrices) into
    `target/dksh/*.dksh` plus `manifest.tsv`. Any shader error fails the build.
@@ -58,19 +61,21 @@ tools/                  build/ (env.sh, build.sh, docker-build.sh, Dockerfile, r
    command is `cargo build -p yu-host --bin euphoria-switch --release` for the custom
    `aarch64-nintendo-switch-newlib` target with `-Zbuild-std`.
 6. **Packaging** — `hacbrewpack` assembles the NSP: the executable, NACP/NPDM metadata, licenses,
-   the precompiled shaders under `romfs:/shaders/`, the localization assets (`resources/`,
+   the precompiled shaders from `switch/shaders/` under `romfs:/shaders/`, the localization assets (`resources/`,
    `subtitles/`, packed `translate.json`, `sjis_ext.bin`) under `romfs:/game/`, and, when bundling
    the game, `pac/` and `ys*.dat`.
 
 The runtime loads DKSH by SHA-256 of the generated GLSL; a missing entry is reported in
 `sdmc:/switch/euphoria/error.txt` rather than falling back to runtime compilation. See
-[SHADER-SMOKE.md](SHADER-SMOKE.md).
+[UAM.md](UAM.md#hardware-check).
 
 ## Container
 
 `tools/build/Dockerfile` is based on `devkitpro/devkita64`, installs deko3d, `hacbrewpack` at a pinned
 commit, and the Rust nightly with `rust-src`. `docker-build.sh` mounts the repository at `/work`,
-keeps the cargo cache in `target/cargo-home`, and passes `prod.keys` read-only.
+keeps the cargo cache in `target/cargo-home`, and passes `prod.keys` read-only. This image
+has no shader compiler: it only verifies and packages `switch/shaders/`. Regenerating the
+shaders uses the separate `tools/uam/Dockerfile` image; see [UAM.md](UAM.md).
 
 ## Toolchain and target
 
@@ -85,7 +90,8 @@ keeps the cargo cache in `target/cargo-home`, and passes `prod.keys` read-only.
 ## Third-party maintenance
 
 - libc: `tools/update-libc.sh <tag>` verifies the patch against a newer release.
-- uam: pinned commit in `tools/uam-bootstrap.sh`; the patch is applied on top.
+- uam: `syhily/libuam` at the commit pinned in `tools/uam/Dockerfile`; its DKSH output is
+  committed under `switch/shaders/`. [UAM.md](UAM.md) covers regeneration and bumps.
 - wgpu: an ordinary crates.io dependency; the deko3d backend is first-party. See
   [DEKO3D-PORT.md](DEKO3D-PORT.md).
 - SDL2: the `sdl2` crate (features `static-link` and `use-pkgconfig`) links devkitPro's `switch-sdl2`

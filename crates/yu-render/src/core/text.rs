@@ -356,11 +356,6 @@ impl FaceKey {
     }
 }
 
-fn text_trace() -> bool {
-    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| std::env::var_os("YU_TEXT_TRACE").is_some())
-}
-
 #[derive(Clone)]
 pub struct GlyphPlacement {
     pub x: i32,

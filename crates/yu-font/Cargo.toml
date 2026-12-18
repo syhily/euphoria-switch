@@ -13,9 +13,6 @@ fontdb = { version = "0.24", default-features = false, features = ["std", "fs"] 
 encoding_rs = "0.8"
 ttf-parser = { version = "0.25", default-features = false, features = ["std"] }
 
-[features]
-default = []
-gdi-reference = []
 
 [dev-dependencies]
 yu-test-support = { path = "../yu-test-support" }

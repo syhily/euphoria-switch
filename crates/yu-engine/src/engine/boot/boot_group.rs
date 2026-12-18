@@ -176,7 +176,6 @@ pub(crate) fn boot(project: &Project, opts: &EngineOptions) -> CliResult<BootBun
     if !vm.tables().boot.config.layout.has_image_ext_order() {
         gfx_config = gfx_config.with_image_probe_order(probe_order.clone());
     }
-    gfx_config.cg_timing = opts.tuning.cg_timing;
     crate::host_ui::report_boot_progress("render", "initializing rendering…");
     let mut gfx_state = GfxState::from_tables(&vm.tables().boot, gfx_config)
         .map_err(|d| Failure::runtime(format!("GfxState construction failed: {d}")))?;

@@ -42,62 +42,6 @@ impl Planner<'_> {
             self.acc.ops_drawn += 1;
         }
     }
-    pub(super) fn trace_drawn(&self, op: &Op) {
-        if !op_trace() {
-            return;
-        }
-        let desc = match op {
-            Op::Layer(l) => format!(
-                "LY {} z={} a={} vis={} tex={} fill={:?} content={}",
-                l.id.display(),
-                l.z,
-                l.alpha,
-                u8::from(l.visible),
-                match &l.texture {
-                    yu_gfx::TextureRef::Asset(_) => "asset",
-                    yu_gfx::TextureRef::Snapshot(_) => "snap",
-                    yu_gfx::TextureRef::SolidBlack1x1 => "solid",
-                    yu_gfx::TextureRef::Offscreen(_) => "offs",
-                    yu_gfx::TextureRef::Movie { .. } => "movie",
-                    yu_gfx::TextureRef::None => "none",
-                },
-                l.fill,
-                self.contents
-                    .get(&l.id)
-                    .map(|c| format!("{}x{}@{:x}", c.width, c.height, c.tex.id))
-                    .unwrap_or_else(|| "base".to_string()),
-            ),
-            Op::Group(g) => format!(
-                "GR {} off={} z={} a={}",
-                g.layer.id.display(),
-                g.offscreen.display(),
-                g.layer.z,
-                g.layer.alpha
-            ),
-            Op::Transition(t) => format!(
-                "TR {} z={} a={} t={} ta={} to={}",
-                t.layer.id.display(),
-                t.layer.z,
-                t.layer.alpha,
-                t.t,
-                t.ta,
-                t.to.is_some()
-            ),
-            Op::Copy(c) => format!("CP {}", c.dest.display()),
-            Op::Image(i) => format!(
-                "IM {}",
-                i.target
-                    .as_ref()
-                    .map(|t| t.display())
-                    .unwrap_or_else(|| i.source.display())
-            ),
-            Op::Mask(m) => format!("MK {} mask={}", m.layer.id.display(), m.mask.display()),
-        };
-        eprintln!(
-            "[op] f={} dw={} h={} {}",
-            self.frame.frame, self.dst_width, self.dst_height, desc
-        );
-    }
     pub(super) fn plan_transition(
         &mut self,
         op: &Op,
@@ -251,7 +195,6 @@ impl Planner<'_> {
                 });
             }
         }
-        self.trace_drawn(op);
         self.drawn();
         Ok(())
     }

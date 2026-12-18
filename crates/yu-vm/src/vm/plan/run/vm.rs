@@ -510,7 +510,7 @@ impl Vm {
                 Ok(Some(StepOutcome::Continue))
             }
             Plan::Gosub(call_idx) => {
-                if self.other.is_some() || sp_trace() {
+                if self.other.is_some() {
                     return Ok(None);
                 }
                 let plan = self.compiled[script_id as usize]

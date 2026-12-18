@@ -20,11 +20,6 @@ use crate::wgpu::pipelines::{FilterKind, PipelineCache};
 use crate::wgpu::surfaces::{Contents, TexRef};
 use crate::wgpu::textures::{TargetSet, TextureCache, Vertex};
 
-fn op_trace() -> bool {
-    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| std::env::var_os("YU_OP_TRACE").is_some())
-}
-
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum PlannedTarget {
     Screen,

@@ -79,7 +79,7 @@ See the [translation guide](translate/README.md) for building and testing `yu-tr
 | `crates/yu-diag` | Layer 0: `Diag` error records with severity, boundary and location. |
 | `crates/yu-format` | Layer 1: YU-RIS file formats, text codecs and JSON. |
 | `crates/yu-font` | Layer 1: font loading and rasterization. |
-| `crates/yu-shader` | Layer 1: GLSL generation for deko3d; the `dksh` precompiler binary is behind the `compiler` feature. |
+| `crates/yu-shader` | Layer 1: GLSL generation for deko3d; the host tools `dksh` (`compiler` feature) and `dksh-check` (`check` feature) live here. |
 | `crates/yu-model` | Layer 2: shared value, event, table, text, input and clock types. |
 | `crates/yu-vfs` | Layer 2: archive mounting, path lookup and encoding detection. |
 | `crates/yu-platform` | Layer 3: Horizon glue, disk query, input translation, movie decode. |
@@ -100,7 +100,10 @@ Every crate may only depend on a lower layer. `tools/check_crate_layers.py` chec
 dependency sections of each manifest against the layer table at the top of that script.
 
 The `dksh` binary in `yu-shader` is a host build tool gated behind the `compiler` feature: it compiles
-the WGSL shaders to DKSH at build time. The library part, which the game binary links, only generates GLSL.
+the WGSL shaders to DKSH through libuam and is only built by `tools/uam/docker-build.sh`, which stores
+the result in `switch/shaders/`. The NSP build runs `dksh-check` instead: it regenerates and hashes the
+GLSL of every shader stage and fails when the committed set does not match (see [UAM.md](UAM.md)). The
+library part, which the game binary links, only generates GLSL.
 
 ## Performance suite
 
@@ -127,5 +130,5 @@ With `--gpu`, each step in `report.json` includes `rendered_frames` and `peak_re
 
 ## Switch smoke
 
-Build the NSP and run the checklist in [SHADER-SMOKE.md](SHADER-SMOKE.md) on hardware; it verifies
+Build the NSP and run the [hardware check](UAM.md#hardware-check) on it; it verifies
 that every shader the runtime requests was precompiled.

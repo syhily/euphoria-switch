@@ -154,28 +154,6 @@ impl GfxState {
                     tint: chain.tint,
                 }),
             };
-            if glyph_trace() {
-                if let Some(image) = &draw.image {
-                    self.push_diag(
-                        "CGACT",
-                        error::verbose(
-                            error::code::TEXT_IMAGE_GLYPH,
-                            format!(
-                                "external glyph chain fallback: {} -> {} asset={} cell={:?} {}x{} tint={:?} at ({},{})",
-                                source.display(),
-                                t.display(),
-                                String::from_utf8_lossy(&image.asset),
-                                image.cell,
-                                image.width,
-                                image.height,
-                                image.tint,
-                                draw.x,
-                                draw.y
-                            ),
-                        ),
-                    );
-                }
-            }
             let painted = draw.image.as_ref().is_some_and(|image| {
                 let Some(asset) = self.resident_assets.freeze(&image.asset) else {
                     return false;

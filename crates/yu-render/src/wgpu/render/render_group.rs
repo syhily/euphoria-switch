@@ -162,42 +162,6 @@ impl WgpuRenderer {
         let screen_height = frame.viewport.height;
         let needs_cpu_screen = !streaming || frame_needs_cpu_backbuffer(frame);
 
-        if self.tuning.readback_debug {
-            let group_copies: Vec<String> = frame
-                .passes
-                .iter()
-                .flat_map(|p| p.ops.iter())
-                .filter_map(|op| match op {
-                    yu_gfx::Op::Copy(c) => Some(c),
-                    _ => None,
-                })
-                .filter(|c| matches!(c.source, yu_gfx::CopySource::Group(_)))
-                .map(|c| {
-                    format!(
-                        "copy{}snap={}",
-                        c.id.0,
-                        frame.screen_snapshots.contains_key(&c.id)
-                    )
-                })
-                .collect();
-            let total_copy = frame
-                .passes
-                .iter()
-                .flat_map(|p| p.ops.iter())
-                .filter(|op| matches!(op, yu_gfx::Op::Copy(_)))
-                .count();
-            log::warn!(
-                target: "yu-kernel",
-                "[rbwhy] frame={} need={} streaming={} copies={} groupsnap=[{}] snapshots={}",
-                frame.frame,
-                needs_cpu_screen,
-                streaming,
-                total_copy,
-                group_copies.join(","),
-                frame.screen_snapshots.len()
-            );
-        }
-
         let t_read0 = started.elapsed();
         let (screen_surface, screen_readback_bytes) = if !needs_cpu_screen {
             self.ctx.queue.submit(Some(encoder.finish()));
@@ -211,7 +175,6 @@ impl WgpuRenderer {
                 Diag::fatal(device::code::TARGET, yu_diag::Boundary::Platform)
                     .with_detail("no screen target at frame end")
             })?;
-            let t_inside = started.elapsed();
             let out = if streaming {
                 self.readback.read(
                     &self.ctx,
@@ -230,16 +193,6 @@ impl WgpuRenderer {
                 )?
             };
 
-            if self.tuning.readback_debug {
-                log::warn!(
-                    target: "yu-kernel",
-                    "[rbtime] frame={} pre={}us read={}us total={}us",
-                    frame.frame,
-                    (t_inside - t_read0).as_micros(),
-                    (started.elapsed() - t_inside).as_micros(),
-                    (started.elapsed() - t_read0).as_micros()
-                );
-            }
             let bytes = out.rgba.len() as u64;
             (Arc::new(out), bytes)
         };

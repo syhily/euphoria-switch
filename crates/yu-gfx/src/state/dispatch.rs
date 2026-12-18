@@ -2,33 +2,6 @@ mod gfx_state;
 
 use super::*;
 
-pub(super) fn trace_domain_call(
-    domain: Domain,
-    name: &str,
-    args: &[ArgValue],
-    frame: u64,
-    call: Option<(u32, u32)>,
-) {
-    if !gfx_cmd_trace() || !matches!(domain, Domain::Graphics | Domain::Window | Domain::Movie) {
-        return;
-    }
-    let (sid, pc) = call.map_or((-1, -1), |(sid, pc)| (i64::from(sid), i64::from(pc)));
-    let mut line = String::with_capacity(64 + args.len() * 16);
-    use std::fmt::Write as _;
-    let _ = write!(line, "[gfxcmd] f={frame} s={sid} pc={pc} {name}");
-    for a in args {
-        let _ = match &a.value {
-            Value::Int(v) => write!(line, " {}:{v}", a.slot),
-            Value::Float(v) => write!(line, " {}:{v}", a.slot),
-
-            Value::Str(bytes) => {
-                write!(line, " {}:{}", a.slot, String::from_utf8_lossy(bytes))
-            }
-        };
-    }
-    eprintln!("{line}");
-}
-
 pub fn alias_legacy_layer_names(
     names: Vec<Option<std::rc::Rc<str>>>,
 ) -> Vec<Option<std::rc::Rc<str>>> {

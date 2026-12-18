@@ -2,10 +2,7 @@ mod gfx_state;
 pub use gfx_state::GfxState;
 
 pub mod node;
-use node::{
-    cg_file_trace, decrement_layer_count, gfx_cmd_trace, glyph_trace, LayerTail, MenuEntry,
-    MAX_OP_LOG,
-};
+use node::{decrement_layer_count, LayerTail, MenuEntry, MAX_OP_LOG};
 pub use node::{FrozenVersion, Node};
 pub mod config;
 pub use config::GfxConfig;

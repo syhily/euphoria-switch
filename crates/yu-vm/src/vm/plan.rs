@@ -27,7 +27,7 @@ use crate::task::StepOutcome;
 use crate::value::{ElemType, Value, VarRef, VarSpace};
 use crate::{code, diag};
 
-use super::handlers::helpers::{sp_trace, str_char_count_with};
+use super::handlers::helpers::str_char_count_with;
 use super::handlers::{HandlerKind, GOSUB_MAX_CALLS, NEST_LIMIT};
 use super::{Cmd, ExecState, IfFrame, LabelTarget, LoopFrame, Vm, VmError};
 

@@ -1,3 +1,4 @@
+use std::ffi::CStr;
 use std::sync::{mpsc, Mutex, OnceLock};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -9,14 +10,19 @@ pub enum Stage {
 }
 
 extern "C" {
-    fn benilla_uam_compile(
-        stage: i32,
-        glsl: *const core::ffi::c_char,
-        dksh: *mut *mut u8,
-        size: *mut usize,
-        log: *mut *mut core::ffi::c_char,
-    ) -> i32;
-    fn benilla_uam_free(p: *mut core::ffi::c_void);
+    fn uam_create_compiler(stage: i32) -> *mut core::ffi::c_void;
+    fn uam_free_compiler(compiler: *mut core::ffi::c_void);
+    fn uam_compile_dksh(compiler: *mut core::ffi::c_void, glsl: *const core::ffi::c_char) -> bool;
+    fn uam_get_code_size(compiler: *const core::ffi::c_void) -> usize;
+    fn uam_write_code(compiler: *const core::ffi::c_void, memory: *mut core::ffi::c_void);
+}
+
+struct Compiler(*mut core::ffi::c_void);
+
+impl Drop for Compiler {
+    fn drop(&mut self) {
+        unsafe { uam_free_compiler(self.0) };
+    }
 }
 
 type Job = (
@@ -42,26 +48,19 @@ fn worker() -> &'static Mutex<mpsc::Sender<Job>> {
     })
 }
 
-unsafe fn compile_here(stage: Stage, glsl: &std::ffi::CStr) -> Result<Vec<u8>, String> {
-    let (mut dksh, mut size, mut log) = (core::ptr::null_mut(), 0usize, core::ptr::null_mut());
-    let ok =
-        unsafe { benilla_uam_compile(stage as i32, glsl.as_ptr(), &mut dksh, &mut size, &mut log) }
-            != 0;
-    let text = if log.is_null() {
-        String::new()
-    } else {
-        let t = unsafe { std::ffi::CStr::from_ptr(log) }
-            .to_string_lossy()
-            .into_owned();
-        unsafe { benilla_uam_free(log.cast()) };
-        t
-    };
-    if !ok || dksh.is_null() {
-        return Err(text);
+unsafe fn compile_here(stage: Stage, glsl: &CStr) -> Result<Vec<u8>, String> {
+    let compiler = Compiler(unsafe { uam_create_compiler(stage as i32) });
+    if compiler.0.is_null() {
+        return Err(String::from("uam_create_compiler failed"));
     }
-    let bytes = unsafe { std::slice::from_raw_parts(dksh, size) }.to_vec();
-    unsafe { benilla_uam_free(dksh.cast()) };
-    Ok(bytes)
+    if !unsafe { uam_compile_dksh(compiler.0, glsl.as_ptr()) } {
+        return Err(String::from(
+            "libuam rejected the GLSL; its diagnostics are on stderr",
+        ));
+    }
+    let mut dksh = vec![0u8; unsafe { uam_get_code_size(compiler.0) }];
+    unsafe { uam_write_code(compiler.0, dksh.as_mut_ptr().cast()) };
+    Ok(dksh)
 }
 
 pub fn compile(stage: Stage, glsl: &str) -> Result<Vec<u8>, String> {

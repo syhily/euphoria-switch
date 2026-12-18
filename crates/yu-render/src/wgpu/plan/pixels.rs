@@ -202,7 +202,6 @@ pub(crate) fn apply_image(
         source2,
         source3,
         force_bilinear_scale,
-        tuning,
     )?;
     let op_us = op_started.elapsed().as_micros() as u64;
 
@@ -248,7 +247,6 @@ pub(crate) fn apply_image_pixels(
     source2: Option<Content>,
     source3: Option<Content>,
     force_bilinear_scale: bool,
-    tuning: crate::core::RenderTuning,
 ) -> Result<(), String> {
     let target_fallback = if target == &image.source {
         image.source_texture.as_ref()
@@ -564,21 +562,6 @@ pub(crate) fn apply_image_pixels(
         }
         let out = surfaces.acquire(ctx, target_size.0, target_size.1, "transition surface")?;
 
-        if tuning.trans_debug {
-            log::warn!(
-                target: "yu-render",
-                "[trans] id={} from={}x{} h={} to={}x{} h={} set={} k={}",
-                target.display(),
-                source.width,
-                source.height,
-                source.hash,
-                to.width,
-                to.height,
-                to.hash,
-                blend,
-                f
-            );
-        }
         pipelines
             .ensure_lerp_pipeline(ctx)
             .map_err(|d| d.code.to_string())?;

@@ -70,7 +70,6 @@ pub fn create_engine_at(
     tuning.asset_cache_mb = 384;
     tuning.snapshot_defer = true;
     tuning.bilinear_scale = true;
-    tuning.asset_timing = std::env::var_os("YU_ASSET_TIMING").is_some();
     let options = EngineOptions {
         backend: if cfg!(target_os = "horizon") || gpu_context.is_some() {
             Backend::Wgpu

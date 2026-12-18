@@ -74,7 +74,6 @@ unsafe extern "C" fn add_memory(user: *mut c_void, cmdbuf: DkCmdBuf, min_size: u
 pub struct CommandEncoder {
     cmdbuf: DkCmdBuf,
 
-    _counted: super::Counted,
     memory: Box<CommandMemory>,
     addrs: DeviceAddrs,
     empty: bool,
@@ -115,7 +114,6 @@ impl CommandEncoder {
         }
         Ok(Self {
             cmdbuf,
-            _counted: super::Counted::new(&super::live::ENCODERS),
             memory,
             addrs,
             empty: true,

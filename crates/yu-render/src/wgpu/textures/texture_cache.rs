@@ -22,8 +22,6 @@ pub struct TextureCache {
     pub asset_upload_us: u64,
 
     pub total_uploads: u64,
-
-    pub(super) asset_timing: bool,
 }
 
 impl TextureCache {
@@ -42,12 +40,7 @@ impl TextureCache {
             asset_upload_bytes: 0,
             asset_upload_us: 0,
             total_uploads: 0,
-            asset_timing: false,
         }
-    }
-
-    pub fn set_asset_timing(&mut self, enabled: bool) {
-        self.asset_timing = enabled;
     }
 
     pub fn cached_textures(&self) -> usize {
@@ -118,27 +111,8 @@ impl TextureCache {
                 && entry.pixels.rgba == pixels.rgba
             {
                 entry.used = used;
-                if self.asset_timing {
-                    log::warn!(
-                        target: "yu-render",
-                        "[asset] frozen cache hit key={} size={}x{} hash={hash:016x}",
-                        String::from_utf8_lossy(&asset.key),
-                        pixels.width,
-                        pixels.height,
-                    );
-                }
                 return Ok(Rc::clone(&entry.texture));
             }
-        }
-        if self.asset_timing {
-            log::warn!(
-                target: "yu-render",
-                "[asset] frozen upload key={} size={}x{} bytes={} hash={hash:016x}",
-                String::from_utf8_lossy(&asset.key),
-                pixels.width,
-                pixels.height,
-                pixels.rgba.len(),
-            );
         }
         let started = std::time::Instant::now();
         let id = self.upload(
@@ -241,17 +215,6 @@ impl TextureCache {
         self.asset_keys.insert(uploaded, key.to_vec());
         self.asset_upload_bytes = self.asset_upload_bytes.saturating_add(bytes as u64);
         self.asset_upload_us = self.asset_upload_us.saturating_add(upload_us);
-        if self.asset_timing {
-            log::warn!(
-                target: "yu-render",
-                "[asset] upload key={} size={}x{} bytes={} upload={}us",
-                String::from_utf8_lossy(key),
-                width,
-                height,
-                bytes,
-                upload_us
-            );
-        }
         Ok(uploaded)
     }
 

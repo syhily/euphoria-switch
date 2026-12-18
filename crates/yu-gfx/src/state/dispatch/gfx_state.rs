@@ -15,7 +15,6 @@ impl GfxState {
         self.cur_call = script.zip(pc);
         self.cur_call_cmd.clear();
         self.cur_call_cmd.push_str(name);
-        trace_domain_call(domain, name, args, frame, self.cur_call);
         match domain {
             Domain::Graphics => self.dispatch(name, args),
             Domain::Window => self.dispatch_window(name, args),
@@ -90,7 +89,6 @@ impl GfxState {
                 self.cur_call = script.zip(*pc);
                 self.cur_call_cmd.clear();
                 self.cur_call_cmd.push_str(name);
-                trace_domain_call(*domain, name, args, *frame, self.cur_call);
                 match domain {
                     Domain::Graphics => self.dispatch(name, args),
                     Domain::Window => self.dispatch_window(name, args),

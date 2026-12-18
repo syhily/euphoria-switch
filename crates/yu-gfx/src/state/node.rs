@@ -10,21 +10,6 @@ pub(crate) struct OwnedArg {
 
 pub const MAX_OP_LOG: usize = 16_384;
 
-pub fn cg_file_trace() -> bool {
-    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| std::env::var_os("YU_CG_FILE_TRACE").is_some())
-}
-
-pub fn glyph_trace() -> bool {
-    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| std::env::var_os("YU_GLYPH_TRACE").is_some())
-}
-
-pub fn gfx_cmd_trace() -> bool {
-    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| std::env::var_os("YU_GFX_CMD_TRACE").is_some())
-}
-
 pub struct Node {
     pub layer: Arc<Layer>,
     pub parent: Option<LayerId>,

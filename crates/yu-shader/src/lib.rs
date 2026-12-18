@@ -1,3 +1,6 @@
+#[cfg(feature = "check")]
+pub mod stages;
+
 #[cfg(feature = "compiler")]
 pub mod compile;
 

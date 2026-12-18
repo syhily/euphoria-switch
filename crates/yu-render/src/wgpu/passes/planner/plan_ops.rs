@@ -6,13 +6,7 @@ impl Planner<'_> {
             self.acc.ops_total += 1;
         }
 
-        let trace = op_trace();
-        let draws_before = out.draws.len();
-        let r = self.plan_op_inner(op, out);
-        if trace && out.draws.len() > draws_before {
-            self.trace_drawn(op);
-        }
-        r
+        self.plan_op_inner(op, out)
     }
 
     pub(crate) fn plan_op_inner(&mut self, op: &Op, out: &mut PlannedPass) -> Result<(), Diag> {

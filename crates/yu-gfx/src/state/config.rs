@@ -14,8 +14,6 @@ pub struct GfxConfig {
 
     pub display: DisplayConfig,
 
-    pub cg_timing: bool,
-
     pub button_number_info: bool,
 
     pub scale_profile: crate::ScaleProfile,
@@ -36,7 +34,6 @@ impl GfxConfig {
             dx_mode: 0,
             main_layer_set: LayerId::new(b":/W0".to_vec()),
             display: DisplayConfig::default(),
-            cg_timing: false,
             button_number_info: false,
             scale_profile: crate::ScaleProfile::default(),
             compact_image_log: false,

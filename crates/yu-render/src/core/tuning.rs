@@ -26,15 +26,7 @@ pub struct RenderTuning {
 
     pub warm_upload_max_bytes: usize,
 
-    pub asset_timing: bool,
-
     pub tick_split: bool,
-
-    pub cg_timing: bool,
-
-    pub readback_debug: bool,
-
-    pub trans_debug: bool,
 
     pub text_gpu_debug: bool,
 
@@ -65,11 +57,7 @@ impl Default for RenderTuning {
             pipeline_prewarm: true,
             warm_upload_budget_us: 2_000,
             warm_upload_max_bytes: usize::MAX,
-            asset_timing: false,
             tick_split: false,
-            cg_timing: false,
-            readback_debug: false,
-            trans_debug: false,
             text_gpu_debug: false,
             render_timing: false,
             render_trace_geometry: false,

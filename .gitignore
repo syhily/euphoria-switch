@@ -5,7 +5,6 @@ dist/
 
 /third_party/*
 !/third_party/libc-switch.patch
-!/third_party/uam-switch.patch
 
 /game/
 *.ypf

@@ -80,15 +80,6 @@ const MAX_SAMPLERS: u32 = 2048;
 
 const DRIVER_UBO_SIZE: u32 = 256;
 
-pub(crate) mod live {
-    use core::sync::atomic::AtomicIsize;
-    pub static BUFFERS: AtomicIsize = AtomicIsize::new(0);
-    pub static TEXTURES: AtomicIsize = AtomicIsize::new(0);
-    pub static ENCODERS: AtomicIsize = AtomicIsize::new(0);
-    pub static SWAPCHAINS: AtomicIsize = AtomicIsize::new(0);
-    pub static DEVICES: AtomicIsize = AtomicIsize::new(0);
-}
-
 pub(crate) mod stats {
     use core::sync::atomic::AtomicU64;
     use core::sync::atomic::Ordering::Relaxed;
@@ -156,34 +147,6 @@ pub(crate) mod stats {
             PIPELINES.swap(0, Relaxed),
             ms(PIPELINE_TICKS.swap(0, Relaxed)),
         );
-    }
-}
-
-pub fn live_objects() -> String {
-    use core::sync::atomic::Ordering::Relaxed;
-    format!(
-        "buffers {} textures {} encoders {} swapchains {} devices {}",
-        live::BUFFERS.load(Relaxed),
-        live::TEXTURES.load(Relaxed),
-        live::ENCODERS.load(Relaxed),
-        live::SWAPCHAINS.load(Relaxed),
-        live::DEVICES.load(Relaxed)
-    )
-}
-
-#[derive(Debug)]
-pub(crate) struct Counted(&'static core::sync::atomic::AtomicIsize);
-
-impl Counted {
-    pub(crate) fn new(c: &'static core::sync::atomic::AtomicIsize) -> Self {
-        c.fetch_add(1, core::sync::atomic::Ordering::Relaxed);
-        Counted(c)
-    }
-}
-
-impl Drop for Counted {
-    fn drop(&mut self) {
-        self.0.fetch_sub(1, core::sync::atomic::Ordering::Relaxed);
     }
 }
 
@@ -315,8 +278,6 @@ pub(crate) struct Shared {
     ubo: DkMemBlock,
 
     buffers: Mutex<buffer::Pool>,
-
-    _counted: Counted,
 }
 
 unsafe impl Send for Shared {}
@@ -366,7 +327,6 @@ struct Swapchain {
     dk: DkSwapchain,
     memory: DkMemBlock,
     _shared: Arc<Shared>,
-    _counted: Counted,
     images: Vec<DkImage>,
     queue: DkQueue,
     format: wgt::TextureFormat,
@@ -388,7 +348,6 @@ pub struct Texture {
 
     mem_block: Option<DkMemBlock>,
     _shared: Option<Arc<Shared>>,
-    _counted: Option<Counted>,
     format: wgt::TextureFormat,
     samples: u32,
 
@@ -806,7 +765,6 @@ impl hal::Surface for Surface {
             dk: swapchain,
             memory,
             _shared: device.shared.clone(),
-            _counted: Counted::new(&live::SWAPCHAINS),
             images,
             queue: device.shared.queue,
             format: config.format,
@@ -845,7 +803,6 @@ impl hal::Surface for Surface {
                 image: Box::new(c.images[slot as usize]),
                 mem_block: None,
                 _shared: None,
-                _counted: None,
                 format: c.format,
                 samples: 1,
                 is_3d: false,
@@ -939,7 +896,6 @@ impl hal::Adapter for Adapter {
             }),
             ubo,
             buffers: Mutex::new(buffer::Pool::default()),
-            _counted: Counted::new(&live::DEVICES),
         });
         Ok(hal::OpenDevice {
             device: Device {
@@ -1203,7 +1159,6 @@ impl hal::Device for Device {
             image,
             mem_block: Some(memory),
             _shared: Some(self.shared.clone()),
-            _counted: Some(Counted::new(&live::TEXTURES)),
             format: desc.format,
             samples: desc.sample_count,
             is_3d: desc.dimension == wgt::TextureDimension::D3,

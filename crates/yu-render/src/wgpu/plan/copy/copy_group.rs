@@ -146,17 +146,6 @@ pub(crate) fn apply_copy(
         }
 
         CopySource::Screen(_) => {
-            if pass_trace() {
-                let snap = frame.screen_snapshots.get(&copy.id);
-                eprintln!(
-                    "[copy] f={} id={} src=Screen screen_snapshot={} snap_layers={} snap_passes={}",
-                    frame.frame,
-                    copy.id.0,
-                    snap.is_some(),
-                    snap.map(|s| s.layer_ids.len()).unwrap_or(0),
-                    snap.map(|s| s.passes.len()).unwrap_or(0),
-                );
-            }
             if let Some(snapshot) = frame.screen_snapshots.get(&copy.id) {
                 Content::identity(
                     screen_snapshot_content(

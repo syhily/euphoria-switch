@@ -127,18 +127,6 @@ impl TextureStore {
         self.decode_us = self.decode_us.saturating_add(elapsed_us);
         if let Ok(texture) = &cached.result {
             self.decode_bytes = self.decode_bytes.saturating_add(texture.rgba.len() as u64);
-            if self.tuning.asset_timing {
-                log::warn!(
-                    target: "yu-render",
-                    "[movie] asset={} frame={} size={}x{} bytes={} decode={}us",
-                    display_bytes(asset),
-                    frame,
-                    texture.width,
-                    texture.height,
-                    texture.rgba.len(),
-                    elapsed_us
-                );
-            }
         }
         cached
     }

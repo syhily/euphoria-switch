@@ -230,7 +230,7 @@ impl GfxState {
             .cg_names
             .get(usize::from(batch.slot))
             .and_then(Option::as_ref)
-            .filter(|name| matches!(name.as_ref(), "LINT" | "LINT2") && !cg_file_trace())
+            .filter(|name| matches!(name.as_ref(), "LINT" | "LINT2"))
             .cloned();
         let simple_prefix = !batch.prefix.is_empty()
             && !batch.prefix.starts_with(b":")
