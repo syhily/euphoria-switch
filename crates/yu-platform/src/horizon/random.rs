@@ -19,3 +19,9 @@ unsafe extern "Rust" fn __getrandom_v03_custom(
     unsafe { randomGet(dest.cast(), len) };
     Ok(())
 }
+
+#[no_mangle]
+extern "C" fn getrandom(buf: *mut c_void, len: usize, _flags: u32) -> libc::c_int {
+    unsafe { randomGet(buf, len) };
+    len as libc::c_int
+}

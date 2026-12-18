@@ -24,8 +24,5 @@ path = "src/lib.rs"
 [target.'cfg(target_os = "horizon")'.dependencies]
 wgpu = "31"
 
-[build-dependencies]
-cc = "1"
-
 [lints.rust]
-unexpected_cfgs = { level = "warn", check-cfg = ['cfg(webgl)', 'cfg(deko3d_debug)'] }
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(webgl)'] }

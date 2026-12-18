@@ -630,10 +630,6 @@ pub struct DkDeviceMaker {
     pub cbFree: DkFreeFunc,
     pub flags: u32,
 }
-unsafe extern "C" {
-    #[link_name = "dkDeviceMakerDefaults__extern"]
-    pub fn dkDeviceMakerDefaults(maker: *mut DkDeviceMaker);
-}
 pub const DkMemAccess_None: _bindgen_ty_2 = 0;
 pub const DkMemAccess_Uncached: _bindgen_ty_2 = 1;
 pub const DkMemAccess_Cached: _bindgen_ty_2 = 2;
@@ -658,10 +654,6 @@ pub struct DkMemBlockMaker {
     pub size: u32,
     pub flags: u32,
     pub storage: *mut ::core::ffi::c_void,
-}
-unsafe extern "C" {
-    #[link_name = "dkMemBlockMakerDefaults__extern"]
-    pub fn dkMemBlockMakerDefaults(maker: *mut DkMemBlockMaker, device: DkDevice, size: u32);
 }
 #[repr(u32)]
 #[non_exhaustive]
@@ -718,10 +710,6 @@ pub struct DkCmdBufMaker {
     pub userData: *mut ::core::ffi::c_void,
     pub cbAddMem: DkCmdBufAddMemFunc,
 }
-unsafe extern "C" {
-    #[link_name = "dkCmdBufMakerDefaults__extern"]
-    pub fn dkCmdBufMakerDefaults(maker: *mut DkCmdBufMaker, device: DkDevice);
-}
 pub const DkQueueFlags_Graphics: _bindgen_ty_4 = 1;
 pub const DkQueueFlags_Compute: _bindgen_ty_4 = 2;
 pub const DkQueueFlags_MediumPrio: _bindgen_ty_4 = 0;
@@ -741,10 +729,6 @@ pub struct DkQueueMaker {
     pub perWarpScratchMemorySize: u32,
     pub maxConcurrentComputeJobs: u32,
 }
-unsafe extern "C" {
-    #[link_name = "dkQueueMakerDefaults__extern"]
-    pub fn dkQueueMakerDefaults(maker: *mut DkQueueMaker, device: DkDevice);
-}
 #[repr(C)]
 #[derive(Debug, Copy, Clone)]
 pub struct DkShaderMaker {
@@ -752,10 +736,6 @@ pub struct DkShaderMaker {
     pub control: *const ::core::ffi::c_void,
     pub codeOffset: u32,
     pub programId: u32,
-}
-unsafe extern "C" {
-    #[link_name = "dkShaderMakerDefaults__extern"]
-    pub fn dkShaderMakerDefaults(maker: *mut DkShaderMaker, codeMem: DkMemBlock, codeOffset: u32);
 }
 impl DkStage {
     pub const DkStage_MaxGraphics: DkStage = DkStage::DkStage_Compute;
@@ -1015,10 +995,6 @@ pub union DkImageLayoutMaker__bindgen_ty_1 {
     pub pitchStride: u32,
     pub tileSize: DkTileSize,
 }
-unsafe extern "C" {
-    #[link_name = "dkImageLayoutMakerDefaults__extern"]
-    pub fn dkImageLayoutMakerDefaults(maker: *mut DkImageLayoutMaker, device: DkDevice);
-}
 #[repr(C)]
 #[derive(Debug, Copy, Clone)]
 pub struct DkImageView {
@@ -1031,10 +1007,6 @@ pub struct DkImageView {
     pub layerCount: u16,
     pub mipLevelOffset: u8,
     pub mipLevelCount: u8,
-}
-unsafe extern "C" {
-    #[link_name = "dkImageViewDefaults__extern"]
-    pub fn dkImageViewDefaults(obj: *mut DkImageView, pImage: *const DkImage);
 }
 #[repr(u32)]
 #[non_exhaustive]
@@ -1109,27 +1081,11 @@ pub union DkSampler__bindgen_ty_1 {
     pub value_ui: u32,
     pub value_i: i32,
 }
-unsafe extern "C" {
-    #[link_name = "dkSamplerDefaults__extern"]
-    pub fn dkSamplerDefaults(obj: *mut DkSampler);
-}
 #[repr(C)]
 #[derive(Debug, Copy, Clone)]
 pub struct DkBufExtents {
     pub addr: DkGpuAddr,
     pub size: u32,
-}
-unsafe extern "C" {
-    #[link_name = "dkMakeImageHandle__extern"]
-    pub fn dkMakeImageHandle(id: u32) -> DkResHandle;
-}
-unsafe extern "C" {
-    #[link_name = "dkMakeSamplerHandle__extern"]
-    pub fn dkMakeSamplerHandle(id: u32) -> DkResHandle;
-}
-unsafe extern "C" {
-    #[link_name = "dkMakeTextureHandle__extern"]
-    pub fn dkMakeTextureHandle(imageId: u32, samplerId: u32) -> DkResHandle;
 }
 #[repr(C)]
 #[derive(Debug, Copy, Clone)]
@@ -1623,10 +1579,6 @@ impl DkRasterizerState {
         __bindgen_bitfield_unit
     }
 }
-unsafe extern "C" {
-    #[link_name = "dkRasterizerStateDefaults__extern"]
-    pub fn dkRasterizerStateDefaults(state: *mut DkRasterizerState);
-}
 #[repr(u32)]
 #[non_exhaustive]
 #[derive(Debug, Copy, Clone, Hash, PartialEq, Eq)]
@@ -1935,10 +1887,6 @@ impl DkMultisampleState {
         __bindgen_bitfield_unit
     }
 }
-unsafe extern "C" {
-    #[link_name = "dkMultisampleStateDefaults__extern"]
-    pub fn dkMultisampleStateDefaults(state: *mut DkMultisampleState);
-}
 #[repr(C)]
 #[derive(Debug, Copy, Clone)]
 pub struct DkSampleLocation {
@@ -2101,14 +2049,6 @@ impl DkColorState {
         __bindgen_bitfield_unit
     }
 }
-unsafe extern "C" {
-    #[link_name = "dkColorStateDefaults__extern"]
-    pub fn dkColorStateDefaults(state: *mut DkColorState);
-}
-unsafe extern "C" {
-    #[link_name = "dkColorStateSetBlendEnable__extern"]
-    pub fn dkColorStateSetBlendEnable(state: *mut DkColorState, id: u32, enable: bool);
-}
 pub const DkColorMask_R: _bindgen_ty_9 = 1;
 pub const DkColorMask_G: _bindgen_ty_9 = 2;
 pub const DkColorMask_B: _bindgen_ty_9 = 4;
@@ -2120,14 +2060,6 @@ pub type _bindgen_ty_9 = ::core::ffi::c_uint;
 #[derive(Debug, Copy, Clone)]
 pub struct DkColorWriteState {
     pub masks: u32,
-}
-unsafe extern "C" {
-    #[link_name = "dkColorWriteStateDefaults__extern"]
-    pub fn dkColorWriteStateDefaults(state: *mut DkColorWriteState);
-}
-unsafe extern "C" {
-    #[link_name = "dkColorWriteStateSetMask__extern"]
-    pub fn dkColorWriteStateSetMask(state: *mut DkColorWriteState, id: u32, colorWriteMask: u32);
 }
 #[repr(u32)]
 #[non_exhaustive]
@@ -2417,28 +2349,6 @@ impl DkBlendState {
         });
         __bindgen_bitfield_unit
     }
-}
-unsafe extern "C" {
-    #[link_name = "dkBlendStateDefaults__extern"]
-    pub fn dkBlendStateDefaults(state: *mut DkBlendState);
-}
-unsafe extern "C" {
-    #[link_name = "dkBlendStateSetOps__extern"]
-    pub fn dkBlendStateSetOps(
-        state: *mut DkBlendState,
-        colorBlendOp: DkBlendOp,
-        alphaBlendOp: DkBlendOp,
-    );
-}
-unsafe extern "C" {
-    #[link_name = "dkBlendStateSetFactors__extern"]
-    pub fn dkBlendStateSetFactors(
-        state: *mut DkBlendState,
-        srcColorBlendFactor: DkBlendFactor,
-        dstColorBlendFactor: DkBlendFactor,
-        srcAlphaBlendFactor: DkBlendFactor,
-        dstAlphaBlendFactor: DkBlendFactor,
-    );
 }
 #[repr(u32)]
 #[non_exhaustive]
@@ -2951,10 +2861,6 @@ impl DkDepthStencilState {
         __bindgen_bitfield_unit
     }
 }
-unsafe extern "C" {
-    #[link_name = "dkDepthStencilStateDefaults__extern"]
-    pub fn dkDepthStencilStateDefaults(state: *mut DkDepthStencilState);
-}
 #[repr(u32)]
 #[non_exhaustive]
 #[derive(Debug, Copy, Clone, Hash, PartialEq, Eq)]
@@ -3351,16 +3257,6 @@ pub struct DkSwapchainMaker {
     pub numImages: u32,
 }
 unsafe extern "C" {
-    #[link_name = "dkSwapchainMakerDefaults__extern"]
-    pub fn dkSwapchainMakerDefaults(
-        maker: *mut DkSwapchainMaker,
-        device: DkDevice,
-        nativeWindow: *mut ::core::ffi::c_void,
-        pImages: *const *const DkImage,
-        numImages: u32,
-    );
-}
-unsafe extern "C" {
     pub fn dkDeviceCreate(maker: *const DkDeviceMaker) -> DkDevice;
 }
 unsafe extern "C" {
@@ -3371,14 +3267,6 @@ unsafe extern "C" {
 }
 unsafe extern "C" {
     pub fn dkDeviceGetCurrentTimestampInNs(obj: DkDevice) -> u64;
-}
-unsafe extern "C" {
-    #[link_name = "dkTimestampToNs__extern"]
-    pub fn dkTimestampToNs(ts: u64) -> u64;
-}
-unsafe extern "C" {
-    #[link_name = "dkNsToTimestamp__extern"]
-    pub fn dkNsToTimestamp(ns: u64) -> u64;
 }
 unsafe extern "C" {
     pub fn dkMemBlockCreate(maker: *const DkMemBlockMaker) -> DkMemBlock;
@@ -3894,88 +3782,4 @@ unsafe extern "C" {
 }
 unsafe extern "C" {
     pub fn dkSwapchainSetSwapInterval(obj: DkSwapchain, interval: u32);
-}
-unsafe extern "C" {
-    #[link_name = "dkCmdBufBindUniformBuffer__extern"]
-    pub fn dkCmdBufBindUniformBuffer(
-        obj: DkCmdBuf,
-        stage: DkStage,
-        id: u32,
-        bufAddr: DkGpuAddr,
-        bufSize: u32,
-    );
-}
-unsafe extern "C" {
-    #[link_name = "dkCmdBufBindStorageBuffer__extern"]
-    pub fn dkCmdBufBindStorageBuffer(
-        obj: DkCmdBuf,
-        stage: DkStage,
-        id: u32,
-        bufAddr: DkGpuAddr,
-        bufSize: u32,
-    );
-}
-unsafe extern "C" {
-    #[link_name = "dkCmdBufBindTexture__extern"]
-    pub fn dkCmdBufBindTexture(obj: DkCmdBuf, stage: DkStage, id: u32, handle: DkResHandle);
-}
-unsafe extern "C" {
-    #[link_name = "dkCmdBufBindImage__extern"]
-    pub fn dkCmdBufBindImage(obj: DkCmdBuf, stage: DkStage, id: u32, handle: DkResHandle);
-}
-unsafe extern "C" {
-    #[link_name = "dkCmdBufBindRenderTarget__extern"]
-    pub fn dkCmdBufBindRenderTarget(
-        obj: DkCmdBuf,
-        colorTarget: *const DkImageView,
-        depthTarget: *const DkImageView,
-    );
-}
-unsafe extern "C" {
-    #[link_name = "dkCmdBufBindBlendState__extern"]
-    pub fn dkCmdBufBindBlendState(obj: DkCmdBuf, id: u32, state: *const DkBlendState);
-}
-unsafe extern "C" {
-    #[link_name = "dkCmdBufBindVtxBuffer__extern"]
-    pub fn dkCmdBufBindVtxBuffer(obj: DkCmdBuf, id: u32, bufAddr: DkGpuAddr, bufSize: u32);
-}
-unsafe extern "C" {
-    #[link_name = "dkCmdBufClearColorFloat__extern"]
-    pub fn dkCmdBufClearColorFloat(
-        obj: DkCmdBuf,
-        targetId: u32,
-        clearMask: u32,
-        red: f32,
-        green: f32,
-        blue: f32,
-        alpha: f32,
-    );
-}
-unsafe extern "C" {
-    #[link_name = "dkCmdBufClearColorSint__extern"]
-    pub fn dkCmdBufClearColorSint(
-        obj: DkCmdBuf,
-        targetId: u32,
-        clearMask: u32,
-        red: i32,
-        green: i32,
-        blue: i32,
-        alpha: i32,
-    );
-}
-unsafe extern "C" {
-    #[link_name = "dkCmdBufClearColorUint__extern"]
-    pub fn dkCmdBufClearColorUint(
-        obj: DkCmdBuf,
-        targetId: u32,
-        clearMask: u32,
-        red: u32,
-        green: u32,
-        blue: u32,
-        alpha: u32,
-    );
-}
-unsafe extern "C" {
-    #[link_name = "dkImageGetLayout__extern"]
-    pub fn dkImageGetLayout(obj: *const DkImage) -> *const DkImageLayout;
 }

@@ -7,6 +7,8 @@ mod romfs;
 #[cfg(target_os = "horizon")]
 mod save;
 #[cfg(target_os = "horizon")]
+mod sysconf;
+#[cfg(target_os = "horizon")]
 mod thread;
 
 #[cfg(target_os = "horizon")]

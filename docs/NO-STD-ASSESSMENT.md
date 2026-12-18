@@ -21,7 +21,7 @@ Current Switch target setup:
 - Custom target `aarch64-nintendo-switch-newlib`, linked against devkitA64 newlib and libnx.
 - Rust nightly 2026-11-25 with `-Zbuild-std=std,panic_abort`.
 - A roughly 300-line `libc-switch.patch` correcting the aarch64 Horizon newlib ABI.
-- C runtime shims: `switch` side `horizon.c` (sysconf/getrandom). RomFS, save data, the pthread thread-pointer wrapper and the applet exit hook call libnx directly from `yu-platform`; SDL2 is reached through the `sdl2` crate (events, touch, game controllers, audio queue), plus zlib and deko3d static libraries.
+- No first-party C: `sysconf`/`getrandom`, RomFS, save data, the pthread thread-pointer wrapper and the applet exit hook call libnx/newlib directly from `yu-platform`, and deko3d's header helpers are Rust in `yu-backend-deko3d`; SDL2 is reached through the `sdl2` crate (events, touch, game controllers, audio queue), plus zlib and deko3d static libraries.
 - Rendering: `yu-backend-deko3d` implements the `wgpu-hal` traits; `wgpu 31` uses default features; `pollster` drives async calls.
 
 The full workspace contains roughly 1,600 `std::` references, including tests and host tools; tests and host-only tools such as `yu-translate` can keep using `std`. The runtime capabilities actually needed from `std` are:

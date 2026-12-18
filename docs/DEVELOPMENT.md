@@ -11,8 +11,9 @@ cargo check --workspace --all-targets --locked
 cargo test --workspace --tests
 ```
 
-`--tests` skips doctests: `yu-backend-deko3d` embeds AArch64 inline assembly that an x86 host
-cannot assemble when cargo builds the lib for doctests. There are no doc comments to test.
+`--tests` skips doctests: there are no doc comments to test. In `yu-backend-deko3d` the AArch64
+register read and the libnx import are compiled only for the targets that provide them, so its unit
+tests also run on an x86 host.
 
 A few `yu-save` tests are `#[ignore]`d and require local sample corpora (`YURIS_*`
 environment variables). The AOT tests in `yu-vm` compile only when `YU_AOT_RS` points at a

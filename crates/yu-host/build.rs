@@ -1,38 +1,10 @@
 use std::path::{Path, PathBuf};
-use std::process::Command;
 use std::{env, fs};
 
 fn main() {
     let manifest = PathBuf::from(env::var_os("CARGO_MANIFEST_DIR").expect("manifest dir"));
     let out = PathBuf::from(env::var_os("OUT_DIR").expect("OUT_DIR"));
     bake_pointers(&manifest, &out);
-
-    println!("cargo:rerun-if-changed=src/horizon.c");
-    if env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("horizon") {
-        return;
-    }
-    let library = out.join("libyu_horizon.a");
-    let cc = env::var("CC")
-        .unwrap_or_else(|_| "/opt/devkitpro/devkitA64/bin/aarch64-none-elf-gcc".into());
-    let ar = env::var("AR")
-        .unwrap_or_else(|_| "/opt/devkitpro/devkitA64/bin/aarch64-none-elf-ar".into());
-    let source = manifest.join("src/horizon.c");
-    let object = out.join("horizon.o");
-    let mut compile = Command::new(&cc);
-    compile.arg("-c").arg(&source).arg("-o").arg(&object).args([
-        "-fPIE",
-        "-D__SWITCH__",
-        "-march=armv8-a+crc+crypto",
-        "-I/opt/devkitpro/libnx/include",
-    ]);
-    run(&mut compile, "compiling the Horizon shim");
-    run(
-        Command::new(ar).arg("rcs").arg(&library).arg(&object),
-        "archiving the Horizon shim",
-    );
-
-    println!("cargo:rustc-link-search=native={}", out.display());
-    println!("cargo:rustc-link-lib=static:+whole-archive=yu_horizon");
 }
 
 fn bake_pointers(manifest: &Path, out: &Path) {
@@ -92,11 +64,4 @@ fn decode_rgba(source: &Path, source_name: &str) -> (usize, usize, Vec<u8>) {
         .unwrap_or_else(|error| panic!("open assets/{source_name}: {error}"));
     assert_eq!(frame.color_type, rusty_png::ColorType::Rgba);
     (frame.width as usize, frame.height as usize, rgba)
-}
-
-fn run(command: &mut Command, action: &str) {
-    let status = command
-        .status()
-        .unwrap_or_else(|error| panic!("failed to start {action}: {error}"));
-    assert!(status.success(), "{action} failed: {status}");
 }

@@ -1982,7 +1982,6 @@ name = "yu-backend-deko3d"
 version = "0.6.0"
 dependencies = [
  "arrayvec",
- "cc",
  "log",
  "naga",
  "parking_lot",

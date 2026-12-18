@@ -43,20 +43,30 @@ mod conv;
     unused_qualifications,
     clippy::all
 )]
-mod ffi;
+pub mod ffi;
+#[allow(non_snake_case, unused_qualifications)]
+pub mod inline;
 mod pipeline;
 
 pub use buffer::Buffer;
 pub use command::{CommandBuffer, CommandEncoder};
 use ffi::*;
+use inline::*;
 pub use pipeline::{
     BindGroup, BindGroupLayout, ComputePipeline, PipelineLayout, RenderPipeline, Sampler,
     ShaderModule,
 };
 
+#[cfg(target_os = "horizon")]
 #[link(name = "nx")]
 unsafe extern "C" {
     fn nwindowGetDefault() -> *mut c_void;
+}
+
+#[cfg(not(target_os = "horizon"))]
+#[allow(non_snake_case)]
+unsafe fn nwindowGetDefault() -> *mut c_void {
+    core::ptr::null_mut()
 }
 
 const ZEROS_SIZE: u32 = 64 * 1024;
@@ -94,10 +104,16 @@ pub(crate) mod stats {
     static STARTED: AtomicU64 = AtomicU64::new(0);
     pub const FRAMES: u64 = 300;
 
+    #[cfg(target_arch = "aarch64")]
     pub fn ticks() -> u64 {
         let t: u64;
         unsafe { core::arch::asm!("mrs {}, cntpct_el0", out(reg) t) };
         t
+    }
+
+    #[cfg(not(target_arch = "aarch64"))]
+    pub fn ticks() -> u64 {
+        0
     }
 
     pub fn ms(ticks: u64) -> f64 {
@@ -109,45 +125,11 @@ pub(crate) mod stats {
         PIPELINE_TICKS.fetch_add(ticks() - started, Relaxed);
     }
 
-    static HUD_FPS: core::sync::atomic::AtomicU32 = core::sync::atomic::AtomicU32::new(0);
-    static HUD_GPU: core::sync::atomic::AtomicU32 = core::sync::atomic::AtomicU32::new(0);
-    static HUD_STARTED: AtomicU64 = AtomicU64::new(0);
-    const HUD_FRAMES: u64 = 15;
-
-    pub fn frame_rate() -> (f32, f32) {
-        (
-            f32::from_bits(HUD_FPS.load(Relaxed)),
-            f32::from_bits(HUD_GPU.load(Relaxed)),
-        )
-    }
-
-    pub fn present(shared: &super::Shared) {
+    pub fn present() {
         let now = ticks();
         let n = PRESENTS.fetch_add(1, Relaxed) + 1;
-        let timing_on = super::PASS_TIMING.load(Relaxed);
-        if n % HUD_FRAMES == 0 {
-            let span = now - HUD_STARTED.swap(now, Relaxed);
-            if n > HUD_FRAMES {
-                let gpu = if timing_on {
-                    shared.timing.lock().take_hud_ticks() as f32 * 625.0
-                        / 384.0
-                        / 1e6
-                        / HUD_FRAMES as f32
-                } else {
-                    0.0
-                };
-                HUD_FPS.store(
-                    ((HUD_FRAMES as f64 * 1000.0 / ms(span)) as f32).to_bits(),
-                    Relaxed,
-                );
-                HUD_GPU.store(gpu.to_bits(), Relaxed);
-            }
-        }
         if n == 1 {
             STARTED.store(now, Relaxed);
-            if timing_on {
-                shared.timing.lock().summary(1.0);
-            }
             log::info!(
                 "deko3d: first present: {} pipelines made in {:.0} ms, {} blocks made",
                 PIPELINES.swap(0, Relaxed),
@@ -174,9 +156,6 @@ pub(crate) mod stats {
             PIPELINES.swap(0, Relaxed),
             ms(PIPELINE_TICKS.swap(0, Relaxed)),
         );
-        if timing_on {
-            log::info!("deko3d: {}", shared.timing.lock().summary(frames));
-        }
     }
 }
 
@@ -337,7 +316,6 @@ pub(crate) struct Shared {
 
     buffers: Mutex<buffer::Pool>,
 
-    timing: Mutex<Timing>,
     _counted: Counted,
 }
 
@@ -362,7 +340,6 @@ impl Drop for Shared {
             dkQueueWaitIdle(self.queue);
             dkQueueDestroy(self.queue);
             self.buffers.get_mut().destroy();
-            dkMemBlockDestroy(self.timing.get_mut().memory);
             dkMemBlockDestroy(self.zeros);
             dkMemBlockDestroy(self.code.get_mut().mem_block);
             let d = self.descriptors.get_mut();
@@ -444,147 +421,6 @@ unsafe impl Sync for TextureView {}
 
 #[derive(Debug)]
 pub struct Resource;
-
-#[derive(Debug)]
-pub(crate) struct PassTime {
-    pub(crate) label: String,
-    pub(crate) start: u32,
-    pub(crate) end: u32,
-}
-
-static SCREEN: Mutex<()> = parking_lot::const_mutex(());
-
-pub fn screen_shown() -> bool {
-    true
-}
-
-pub fn frame_rate() -> (f32, f32) {
-    stats::frame_rate()
-}
-
-pub fn hold_screen() -> parking_lot::MutexGuard<'static, ()> {
-    SCREEN.lock()
-}
-
-pub(crate) const PIPELINE_MARK: &str = "@";
-
-pub(crate) static PASS_TIMING: core::sync::atomic::AtomicBool =
-    core::sync::atomic::AtomicBool::new(false);
-
-pub(crate) static PIPELINE_TIMING: core::sync::atomic::AtomicBool =
-    core::sync::atomic::AtomicBool::new(false);
-
-fn env_flag(name: &core::ffi::CStr) -> bool {
-    unsafe extern "C" {
-        fn getenv(name: *const core::ffi::c_char) -> *const core::ffi::c_char;
-    }
-    let value = unsafe { getenv(name.as_ptr()) };
-    !value.is_null() && unsafe { core::ffi::CStr::from_ptr(value) }.to_bytes() == b"1"
-}
-
-fn pass_timing_asked() -> bool {
-    env_flag(c"WOTLKNX_GPU_TIMING") || pipeline_timing_asked()
-}
-
-fn pipeline_timing_asked() -> bool {
-    env_flag(c"WOTLKNX_GPU_PIPELINES")
-}
-
-const TIMING_SLOTS: u32 = 16384;
-
-const TIMING_REPORT: u32 = 16;
-
-#[derive(Debug)]
-struct Timing {
-    memory: DkMemBlock,
-    next: u32,
-    pending: Vec<(Box<DkFence>, Vec<PassTime>)>,
-    totals: Vec<(String, u64)>,
-
-    hud_ticks: u64,
-}
-
-unsafe impl Send for Timing {}
-
-impl Timing {
-    fn new(memory: DkMemBlock) -> Self {
-        Timing {
-            memory,
-            next: 0,
-            pending: Vec::new(),
-            totals: Vec::new(),
-            hud_ticks: 0,
-        }
-    }
-
-    fn slot(&mut self) -> (u32, DkGpuAddr) {
-        let slot = self.next;
-        self.next = (self.next + 1) % TIMING_SLOTS;
-        (
-            slot,
-            unsafe { dkMemBlockGetGpuAddr(self.memory) } + (slot * TIMING_REPORT) as u64,
-        )
-    }
-
-    fn timestamp(&self, slot: u32) -> u64 {
-        unsafe {
-            dkMemBlockGetCpuAddr(self.memory)
-                .cast::<u64>()
-                .add(slot as usize * 2 + 1)
-                .read_volatile()
-        }
-    }
-
-    fn collect(&mut self) {
-        let mut i = 0;
-        while i < self.pending.len() {
-            if unsafe { dkFenceWait(&mut *self.pending[i].0, 0) } != DkResult::DkResult_Success {
-                i += 1;
-                continue;
-            }
-            let (_, passes) = self.pending.swap_remove(i);
-            for p in passes {
-                let ticks = self
-                    .timestamp(p.end)
-                    .saturating_sub(self.timestamp(p.start));
-                if !p.label.starts_with(PIPELINE_MARK) {
-                    self.hud_ticks += ticks;
-                }
-                match self.totals.iter_mut().find(|(l, _)| *l == p.label) {
-                    Some((_, t)) => *t += ticks,
-                    None => self.totals.push((p.label, ticks)),
-                }
-            }
-        }
-
-        if self.pending.len() > 16 {
-            self.pending.drain(..self.pending.len() - 16);
-        }
-    }
-
-    fn take_hud_ticks(&mut self) -> u64 {
-        core::mem::take(&mut self.hud_ticks)
-    }
-
-    fn summary(&mut self, frames: f64) -> String {
-        let ms = |ticks: u64| ticks as f64 * 625.0 / 384.0 / 1e6 / frames;
-        let mut totals = core::mem::take(&mut self.totals);
-        totals.sort_by(|a, b| b.1.cmp(&a.1));
-        let (pipelines, passes): (Vec<_>, Vec<_>) = totals
-            .iter()
-            .partition(|(l, _)| l.starts_with(PIPELINE_MARK));
-        let sum: u64 = passes.iter().map(|(_, t)| t).sum();
-        let mut out = format!("GPU {:.2} ms a frame in passes:", ms(sum));
-        for (label, ticks) in passes.iter().take(10) {
-            out += &format!(" {label} {:.2}", ms(*ticks));
-        }
-        out += "; pipelines:";
-        for (label, ticks) in pipelines.iter().take(12) {
-            out += &format!(" {} {:.2}", &label[PIPELINE_MARK.len()..], ms(*ticks));
-        }
-        out
-    }
-}
 
 #[derive(Debug, Default)]
 struct QueueState {
@@ -952,10 +788,6 @@ impl hal::Surface for Surface {
             unsafe { dkImageInitialize(image, &layout, memory, (i as u64 * size) as u32) };
         }
         unsafe { fill_start(&device.shared, &images, config.extent) };
-        unsafe extern "C" {
-            fn wotlknx_release_start_screen();
-        }
-        unsafe { wotlknx_release_start_screen() };
         let pointers: Vec<*const DkImage> = images.iter().map(ptr::from_ref).collect();
         let mut sm = unsafe { core::mem::zeroed::<DkSwapchainMaker>() };
         unsafe { dkSwapchainMakerDefaults(&mut sm, dk, self.window, pointers.as_ptr(), count) };
@@ -994,7 +826,6 @@ impl hal::Surface for Surface {
     ) -> Result<hal::AcquiredSurfaceTexture<Api>, hal::SurfaceError> {
         let guard = self.swapchain.lock();
         let c = guard.as_ref().ok_or(hal::SurfaceError::Outdated)?;
-        let _screen = SCREEN.lock();
         let slot = {
             let mut q = c._shared.lock_queue();
             q.add(FLUSH_ENTRIES);
@@ -1045,11 +876,6 @@ impl hal::Adapter for Adapter {
         _limits: &wgt::Limits,
         _memory_hints: &wgt::MemoryHints,
     ) -> DeviceResult<hal::OpenDevice<Api>> {
-        PASS_TIMING.store(pass_timing_asked(), core::sync::atomic::Ordering::Relaxed);
-        PIPELINE_TIMING.store(
-            pipeline_timing_asked(),
-            core::sync::atomic::Ordering::Relaxed,
-        );
         let mut dm = unsafe { core::mem::zeroed::<DkDeviceMaker>() };
 
         unsafe { dkDeviceMakerDefaults(&mut dm) };
@@ -1090,9 +916,8 @@ impl hal::Adapter for Adapter {
             )
         };
         let ubo = unsafe { mem_block(device, DK_MEMBLOCK_ALIGNMENT, plain) };
-        let timing = unsafe { mem_block(device, TIMING_SLOTS * TIMING_REPORT, plain) };
-        let (false, Some(zeros), Some(code), Some(images), Some(samplers), Some(ubo), Some(timing)) =
-            (queue.is_null(), zeros, code, images, samplers, ubo, timing)
+        let (false, Some(zeros), Some(code), Some(images), Some(samplers), Some(ubo)) =
+            (queue.is_null(), zeros, code, images, samplers, ubo)
         else {
             unsafe { dkDeviceDestroy(device) };
             return Err(hal::DeviceError::OutOfMemory);
@@ -1114,7 +939,6 @@ impl hal::Adapter for Adapter {
             }),
             ubo,
             buffers: Mutex::new(buffer::Pool::default()),
-            timing: Mutex::new(Timing::new(timing)),
             _counted: Counted::new(&live::DEVICES),
         });
         Ok(hal::OpenDevice {
@@ -1217,46 +1041,10 @@ impl hal::Queue for Queue {
         let mut through = Box::new(unsafe { core::mem::zeroed::<DkFence>() });
         unsafe { dkQueueSignalFence(queue, &mut *through, false) };
         q.fenced(through);
-        let passes: Vec<PassTime> = command_buffers
-            .iter()
-            .flat_map(|cb| cb.passes.iter())
-            .map(|p| PassTime {
-                label: p.label.clone(),
-                start: p.start,
-                end: p.end,
-            })
-            .collect();
-        if !passes.is_empty() {
-            let mut done = Box::new(unsafe { core::mem::zeroed::<DkFence>() });
-            unsafe { dkQueueSignalFence(queue, &mut *done, false) };
-            self.shared.timing.lock().pending.push((done, passes));
-        }
         let mut dk = Box::new(unsafe { core::mem::zeroed::<DkFence>() });
         unsafe {
             dkQueueSignalFence(queue, &mut *dk, true);
             dkQueueFlush(queue);
-        }
-        #[cfg(deko3d_debug)]
-        {
-            static SUBMISSIONS: core::sync::atomic::AtomicU64 =
-                core::sync::atomic::AtomicU64::new(0);
-            let n = SUBMISSIONS.fetch_add(1, core::sync::atomic::Ordering::Relaxed);
-            unsafe { dkQueueWaitIdle(queue) };
-            q.idle();
-            if unsafe { dkQueueIsInErrorState(queue) } {
-                log::error!(
-                    "deko3d: the GPU faulted in submission {n} ({} command buffers)",
-                    command_buffers.len()
-                );
-
-                for (i, cb) in command_buffers.iter().enumerate() {
-                    let labels: Vec<&str> = cb.passes.iter().map(|p| p.label.as_str()).collect();
-                    log::error!(
-                        "deko3d:   command buffer {i}: {} lists, spans {labels:?}",
-                        cb.lists.len()
-                    );
-                }
-            }
         }
         fence.state.lock().in_flight.push((fence_value, dk));
         stats::SUBMITS.fetch_add(1, core::sync::atomic::Ordering::Relaxed);
@@ -1284,7 +1072,6 @@ impl hal::Queue for Queue {
         let slot = texture
             .slot
             .ok_or(hal::SurfaceError::Other("not a surface texture"))?;
-        let screen = SCREEN.lock();
         let mut q = c._shared.lock_queue();
         q.add(FLUSH_ENTRIES);
         unsafe { dkQueuePresentImage(c.queue, c.dk, slot) };
@@ -1292,7 +1079,6 @@ impl hal::Queue for Queue {
         let mut done = Box::new(unsafe { core::mem::zeroed::<DkFence>() });
         unsafe { dkQueueSignalFence(c.queue, &mut *done, true) };
         let before = c.last_frame.replace(done);
-        drop(screen);
         drop(q);
         if let Some(mut before) = before {
             let started = stats::ticks();
@@ -1302,10 +1088,7 @@ impl hal::Queue for Queue {
                 core::sync::atomic::Ordering::Relaxed,
             );
         }
-        if PASS_TIMING.load(core::sync::atomic::Ordering::Relaxed) {
-            c._shared.timing.lock().collect();
-        }
-        stats::present(&c._shared);
+        stats::present();
         Ok(())
     }
 
@@ -1504,7 +1287,7 @@ impl hal::Device for Device {
         let d = c.descriptors.lock();
         unsafe {
             CommandEncoder::new(
-                c.clone(),
+                c.device,
                 command::DeviceAddrs {
                     zeros: (dkMemBlockGetGpuAddr(c.zeros), ZEROS_SIZE),
                     images: (dkMemBlockGetGpuAddr(d.images), MAX_IMAGES),

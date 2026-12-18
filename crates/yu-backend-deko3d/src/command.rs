@@ -4,6 +4,7 @@ use std::boxed::Box;
 use std::vec::Vec;
 
 use super::ffi::*;
+use super::inline::*;
 use super::pipeline::{
     BindGroup, ComputePipeline, Kind, PipelineLayout, RenderPipeline, Sampling,
     FIRST_INSTANCE_SLOT, PUSH_CONSTANT_OFFSET, PUSH_CONSTANT_SIZE, PUSH_CONSTANT_SLOT,
@@ -73,7 +74,6 @@ unsafe extern "C" fn add_memory(user: *mut c_void, cmdbuf: DkCmdBuf, min_size: u
 pub struct CommandEncoder {
     cmdbuf: DkCmdBuf,
 
-    shared: std::sync::Arc<super::Shared>,
     _counted: super::Counted,
     memory: Box<CommandMemory>,
     addrs: DeviceAddrs,
@@ -85,11 +85,6 @@ pub struct CommandEncoder {
 
     barrier_pending: bool,
     state: DrawState,
-
-    passes: Vec<super::PassTime>,
-    open_pass: Option<(std::string::String, u32)>,
-
-    open_pipeline: Option<(std::string::String, u32)>,
 }
 
 unsafe impl Send for CommandEncoder {}
@@ -97,8 +92,6 @@ unsafe impl Sync for CommandEncoder {}
 
 #[derive(Debug)]
 pub struct CommandBuffer {
-    pub(crate) passes: Vec<super::PassTime>,
-
     pub(crate) lists: Vec<(DkCmdList, u32)>,
 }
 
@@ -107,11 +100,7 @@ const LIST_ENTRIES: u32 = 4;
 const LIST_COMMANDS: u32 = 256;
 
 impl CommandEncoder {
-    pub(crate) unsafe fn new(
-        shared: std::sync::Arc<super::Shared>,
-        addrs: DeviceAddrs,
-    ) -> DeviceResult<Self> {
-        let device = shared.device;
+    pub(crate) unsafe fn new(device: DkDevice, addrs: DeviceAddrs) -> DeviceResult<Self> {
         let mut memory = Box::new(CommandMemory {
             device,
             blocks: Vec::new(),
@@ -126,7 +115,6 @@ impl CommandEncoder {
         }
         Ok(Self {
             cmdbuf,
-            shared,
             _counted: super::Counted::new(&super::live::ENCODERS),
             memory,
             addrs,
@@ -136,9 +124,6 @@ impl CommandEncoder {
             entries: 0,
             barrier_pending: false,
             state: DrawState::default(),
-            passes: Vec::new(),
-            open_pass: None,
-            open_pipeline: None,
         })
     }
 
@@ -267,45 +252,6 @@ fn texture_needs_barrier(t: &hal::StateTransition<wgt::TextureUses>) -> bool {
 }
 
 impl CommandEncoder {
-    fn timestamp(&mut self) -> u32 {
-        let (slot, gpu) = self.shared.timing.lock().slot();
-        let c = self.cmd();
-        unsafe { dkCmdBufReportCounter(c, DkCounter::DkCounter_Timestamp, gpu) };
-        slot
-    }
-
-    fn begin_timing(&mut self, label: hal::Label) {
-        if !super::PASS_TIMING.load(core::sync::atomic::Ordering::Relaxed) {
-            return;
-        }
-        let start = self.timestamp();
-        self.open_pass = Some((label.unwrap_or("unlabelled").into(), start));
-    }
-
-    fn begin_pipeline_timing(&mut self, label: &str) {
-        if !super::PIPELINE_TIMING.load(core::sync::atomic::Ordering::Relaxed) {
-            return;
-        }
-        self.end_pipeline_timing();
-        let start = self.timestamp();
-        self.open_pipeline = Some((format!("{}{label}", super::PIPELINE_MARK), start));
-    }
-
-    fn end_pipeline_timing(&mut self) {
-        if let Some((label, start)) = self.open_pipeline.take() {
-            let end = self.timestamp();
-            self.passes.push(super::PassTime { label, start, end });
-        }
-    }
-
-    fn end_timing(&mut self) {
-        self.end_pipeline_timing();
-        if let Some((label, start)) = self.open_pass.take() {
-            let end = self.timestamp();
-            self.passes.push(super::PassTime { label, start, end });
-        }
-    }
-
     fn indirect(&mut self) {
         self.entries += 2;
     }
@@ -411,9 +357,6 @@ impl hal::CommandEncoder for CommandEncoder {
         self.entries = 0;
         self.barrier_pending = false;
         self.state = DrawState::default();
-        self.passes.clear();
-        self.open_pass = None;
-        self.open_pipeline = None;
         Ok(())
     }
     unsafe fn discard_encoding(&mut self) {
@@ -422,9 +365,6 @@ impl hal::CommandEncoder for CommandEncoder {
         self.commands = 0;
         self.entries = 0;
         self.barrier_pending = false;
-        self.passes.clear();
-        self.open_pass = None;
-        self.open_pipeline = None;
     }
     unsafe fn end_encoding(&mut self) -> DeviceResult<CommandBuffer> {
         if self.barrier_pending {
@@ -437,7 +377,6 @@ impl hal::CommandEncoder for CommandEncoder {
         self.entries = 0;
         Ok(CommandBuffer {
             lists: core::mem::take(&mut self.lists),
-            passes: core::mem::take(&mut self.passes),
         })
     }
     unsafe fn reset_all<I>(&mut self, command_buffers: I) {
@@ -595,7 +534,6 @@ impl hal::CommandEncoder for CommandEncoder {
         &mut self,
         desc: &hal::RenderPassDescriptor<Resource, TextureView>,
     ) -> DeviceResult<()> {
-        self.begin_timing(desc.label);
         let c = self.cmd();
         let views: Vec<Option<DkImageView>> = desc
             .color_attachments
@@ -742,8 +680,6 @@ impl hal::CommandEncoder for CommandEncoder {
         for (src, dst) in resolves {
             unsafe { dkCmdBufResolveImage(c, &src, &dst) };
         }
-
-        self.end_timing();
     }
 
     unsafe fn set_bind_group(
@@ -825,7 +761,6 @@ impl hal::CommandEncoder for CommandEncoder {
     unsafe fn end_debug_marker(&mut self) {}
 
     unsafe fn set_render_pipeline(&mut self, p: &RenderPipeline) {
-        self.begin_pipeline_timing(&p.label);
         let c = self.cmd();
         let mut shaders: arrayvec::ArrayVec<*const DkShader, 2> = arrayvec::ArrayVec::new();
         shaders.push(&*p.vs.shader);
@@ -1092,17 +1027,13 @@ impl hal::CommandEncoder for CommandEncoder {
     unsafe fn begin_compute_pass(&mut self, desc: &hal::ComputePassDescriptor<Resource>) {
         self.state.compute = true;
         self.state.textures_dirty = true;
-        self.begin_timing(desc.label);
     }
     unsafe fn end_compute_pass(&mut self) {
         self.state.compute = false;
         self.state.textures_dirty = true;
-
-        self.end_timing();
     }
 
     unsafe fn set_compute_pipeline(&mut self, p: &ComputePipeline) {
-        self.begin_pipeline_timing(&p.label);
         let c = self.cmd();
         let cs: *const DkShader = &*p.cs.shader;
         unsafe { dkCmdBufBindShaders(c, DkStageFlag_Compute, &cs, 1) };

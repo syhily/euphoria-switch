@@ -56,15 +56,6 @@ extern "C" fn __wrap_pthread_create(
     result
 }
 
-#[no_mangle]
-extern "C" fn __wrap_pthread_atfork(
-    _prepare: Option<extern "C" fn()>,
-    _parent: Option<extern "C" fn()>,
-    _child: Option<extern "C" fn()>,
-) -> libc::c_int {
-    0
-}
-
 extern "C" fn exit_through_applet() {
     unsafe {
         __nx_applet_exit_mode = 1;

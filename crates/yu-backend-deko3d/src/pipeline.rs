@@ -6,6 +6,7 @@ use std::vec::Vec;
 use naga::back::glsl;
 
 use super::ffi::*;
+use super::inline::*;
 use wgpu_hal as hal;
 use wgpu_types as wgt;
 
@@ -209,8 +210,6 @@ pub struct RenderPipeline {
     pub(crate) stencil: (u8, u8),
     pub(crate) attribs: Vec<DkVtxAttribState>,
     pub(crate) vertex_buffers: Vec<DkVtxBufferState>,
-
-    pub(crate) label: std::string::String,
 }
 
 #[derive(Debug)]
@@ -218,7 +217,6 @@ pub struct ComputePipeline {
     pub(crate) cs: CompiledStage,
     pub(crate) push_constants: bool,
     pub(crate) sampling: Sampling,
-    pub(crate) label: std::string::String,
 }
 
 unsafe impl Send for RenderPipeline {}
@@ -719,7 +717,6 @@ impl super::Device {
             stencil,
             attribs,
             vertex_buffers: buffer_states,
-            label: desc.label.unwrap_or("unlabelled").into(),
         })
     }
 
@@ -738,7 +735,6 @@ impl super::Device {
             push_constants: g.contains("_push_constant_binding_"),
             cs: self.compile(&g, naga::ShaderStage::Compute)?,
             sampling,
-            label: desc.label.unwrap_or("unlabelled").into(),
         })
     }
 }
