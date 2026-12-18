@@ -274,7 +274,7 @@ fn draws_incremental_reports_dirty_rect_covering_changes() {
 
 fn misans_source() -> FontSource {
     FontSource::from_bytes(
-        repo_bytes!("/switch/assets/fonts/MiSans.ttf").to_vec(),
+        repo_bytes!("/switch/fonts/MiSans.ttf").to_vec(),
         yu_font::FaceOrigin::Embedded,
     )
     .expect("bundled MiSans font")
@@ -368,9 +368,9 @@ fn host_default_font_maps_defaults_and_invalidates_cache() {
 #[test]
 fn bundled_fonts_prefers_misans_and_lists_backups() {
     let source = yu_font::FontSource::load_with_extra_bytes(&[
-        repo_bytes!("/switch/assets/fonts/MiSans.ttf").to_vec(),
-        repo_bytes!("/switch/assets/fonts/OPPOSans.ttf").to_vec(),
-        repo_bytes!("/switch/assets/fonts/OPPOSerif.ttf").to_vec(),
+        repo_bytes!("/switch/fonts/MiSans.ttf").to_vec(),
+        repo_bytes!("/switch/fonts/OPPOSans.ttf").to_vec(),
+        repo_bytes!("/switch/fonts/OPPOSerif.ttf").to_vec(),
     ])
     .unwrap();
     let mut text = TextComposer::with_source(source);

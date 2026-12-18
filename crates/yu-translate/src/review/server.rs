@@ -50,7 +50,7 @@ pub fn handle(mut req: Request, review: &mut Review) {
             "/api/status" => return json_response(req, 200, json!({"reviewId":review.id})),
             "/MiSans.ttf" | "/OPPOSans.ttf" | "/OPPOSerif.ttf" => {
                 if let Ok(bytes) =
-                    std::fs::read(review.opt.root.join("switch/assets/fonts").join(&path[1..]))
+                    std::fs::read(review.opt.root.join("switch/fonts").join(&path[1..]))
                 {
                     return respond(req, 200, "font/ttf", &bytes);
                 }

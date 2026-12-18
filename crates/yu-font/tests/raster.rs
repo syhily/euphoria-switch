@@ -12,7 +12,7 @@ fn zero_size_draws_nothing_without_touching_font() {
 #[test]
 fn renders_cjk_outline_and_synthetic_bold() {
     let source = FontSource::from_bytes(
-        repo_bytes!("/switch/assets/fonts/MiSans.ttf").to_vec(),
+        repo_bytes!("/switch/fonts/MiSans.ttf").to_vec(),
         FaceOrigin::Embedded,
     )
     .unwrap();
@@ -54,11 +54,11 @@ fn renders_cjk_outline_and_synthetic_bold() {
 fn variable_fonts_render_default_and_bold_instances() {
     for (bytes, family) in [
         (
-            repo_bytes!("/switch/assets/fonts/MiSans.ttf").as_slice(),
+            repo_bytes!("/switch/fonts/MiSans.ttf").as_slice(),
             "MiSans VF",
         ),
         (
-            repo_bytes!("/switch/assets/fonts/OPPOSerif.ttf").as_slice(),
+            repo_bytes!("/switch/fonts/OPPOSerif.ttf").as_slice(),
             "OPPO Serif SC",
         ),
     ] {

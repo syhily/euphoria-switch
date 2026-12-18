@@ -22,7 +22,7 @@ The minimal patch touches three files and does not alter the crate version:
 The socket-layout patch from wotlk-nx is intentionally **omitted**: this engine never uses
 `std::net`, so upstream's 3DS socket structs are never touched at runtime.
 
-`env.sh` checks that the generated crate matches `std`'s lockfile before stripping the
+`tools/build/env.sh` checks that the generated crate matches `std`'s lockfile before stripping the
 registry source and checksum for the path patch, so the crate version and the source tarball cannot
 drift apart.
 

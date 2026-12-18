@@ -29,7 +29,7 @@ def link_tree(source, target):
 def port_root(work):
     source = WORK_ROOT / "gamefull"
     target = work / "port_root"
-    link_tree(ROOT / "switch" / "assets" / "resources", target)
+    link_tree(ROOT / "switch" / "assets", target)
     link_tree(source, target)
     for nested, parent in (
         ("cg/cg", "cg"),

@@ -24,10 +24,10 @@ use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
-pub const SCENES: &str = "switch/assets/translate/scenes";
+pub const SCENES: &str = "switch/translate/scenes";
 pub const AUX: [&str; 2] = [
-    "switch/assets/translate/choices/choices.jsonl",
-    "switch/assets/translate/literals/literals.jsonl",
+    "switch/translate/choices/choices.jsonl",
+    "switch/translate/literals/literals.jsonl",
 ];
 const HELP: &str = "yu-translate review [OPTIONS] [PATH ...]
   --full           review full manuscript (including unchanged scenes)
@@ -39,7 +39,7 @@ const HELP: &str = "yu-translate review [OPTIONS] [PATH ...]
   --host HOST      local listen address, default 127.0.0.1
   --port PORT      listen port, auto-assigned by default
   --no-browser     do not open the browser automatically
-Paths are relative to the repository root; default switch/assets/translate/scenes";
+Paths are relative to the repository root; default switch/translate/scenes";
 
 #[derive(Clone)]
 pub struct Options {

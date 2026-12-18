@@ -13,7 +13,7 @@ impl Snapshot {
         let project = Project {
             root: dir.path().into(),
             checks_fallback: None,
-            input: dir.path().join("switch/assets/translate"),
+            input: dir.path().join("switch/translate"),
             reports: dir.path().join("reports"),
         };
         Ok(Self { _dir: dir, project })
@@ -190,7 +190,7 @@ pub(super) fn run(p: &Project, mut args: Vec<String>) -> Result<i32> {
     ensure!(
         args.is_empty()
             && (check || diff.is_some())
-            && !(staged && p.input != p.root.join("switch/assets/translate")),
+            && !(staged && p.input != p.root.join("switch/translate")),
         "rules --check [--strict] [--staged] or rules --diff REV [--staged]"
     );
     let index = staged.then(|| Snapshot::read(&p.root, None)).transpose()?;

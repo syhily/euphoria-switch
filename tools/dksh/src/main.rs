@@ -78,7 +78,7 @@ fn main() -> Result<(), String> {
     let src = PathBuf::from(
         args.get(2)
             .map(String::as_str)
-            .unwrap_or("../../crates/yu-render/src/wgpu/shaders"),
+            .unwrap_or("../crates/yu-render/src/wgpu/shaders"),
     );
     std::fs::create_dir_all(&out).map_err(|e| e.to_string())?;
     let mut manifest = String::new();

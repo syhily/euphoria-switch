@@ -528,7 +528,7 @@ class TaskLoop(Oracle):
             index = {}
             roots = (
                 (WORK_ROOT / "gamefull", True),
-                (REVERSE_ROOT.parent / "switch" / "assets" / "resources", False),
+                (REVERSE_ROOT.parent / "switch" / "assets", False),
             )
             for root, map_archive_root in roots:
                 for candidate in root.rglob("*"):

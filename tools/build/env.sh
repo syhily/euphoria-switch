@@ -2,7 +2,7 @@
 : "${ROOT:?set ROOT to the euphoria-switch checkout}"
 export RUSTUP_TOOLCHAIN=nightly-2026-11-25
 export CARGO_TARGET_DIR="$ROOT/target"
-TARGET_SPEC="$ROOT/targets/aarch64-nintendo-switch-newlib.json"
+TARGET_SPEC="$ROOT/switch/aarch64-nintendo-switch-newlib.json"
 ROOT="$ROOT" sh "$ROOT/tools/libc-bootstrap.sh"
 ROOT="$ROOT" sh "$ROOT/tools/uam-bootstrap.sh"
 A64=/opt/devkitpro/devkitA64/bin

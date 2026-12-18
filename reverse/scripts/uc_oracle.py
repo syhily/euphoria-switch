@@ -4,7 +4,7 @@
 `Oracle` is a `CmdHarness` whose layer lookup / creation (`0x422b61`), insertion (`0x457c44`), CG /
 CGACT / CGEND handlers and E/A flush all run for real over the super-root node the compositor
 harness installs; the host only provides what the engine would take from the OS: decoded pixels
-for `FILE=` (the localized `switch/assets/resources` PNGs first, then the original corpus PNGs,
+for `FILE=` (the localized `switch/assets` PNGs first, then the original corpus PNGs,
 through Pillow, BGRA, transparency flag from the PNG colour type),
 the clock (`timeGetTime`), allocation and the error dialogs (recorded).
 
@@ -146,7 +146,7 @@ class Oracle(CmdHarness):
                 **_index_assets(WORK_ROOT / "gamefull" / "cg" / "cg", "cg/"),
                 **_index_assets(WORK_ROOT / "gamefull" / "cgsys" / "cgsys", "cgsys/"),
                 **_index_assets(
-                    EVIDENCE_ROOT.parent.parent / "switch" / "assets" / "resources"
+                    EVIDENCE_ROOT.parent.parent / "switch" / "assets"
                 ),
             }
         )

@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
-ROOT=$(cd "$(dirname "$0")/.." && pwd)
-. "$ROOT/env.sh"
+ROOT=$(cd "$(dirname "$0")/../.." && pwd)
+. "$ROOT/tools/build/env.sh"
 cd "$ROOT"
 
 TITLE_ID=05E0F0A100000000
@@ -10,7 +10,7 @@ DIST="$ROOT/dist"
 BUILD="$ROOT/target/nsp"
 ELF="$ROOT/target/aarch64-nintendo-switch-newlib/release/euphoria-switch.elf"
 
-cargo run --release --quiet --manifest-path "$ROOT/switch/tools/dksh/Cargo.toml" -- \
+cargo run --release --quiet --manifest-path "$ROOT/tools/dksh/Cargo.toml" -- \
   "$ROOT/target/dksh" "$ROOT/crates/yu-render/src/wgpu/shaders"
 
 unset YU_AOT_RS
@@ -58,24 +58,24 @@ mkdir -p "$ROMFS/licenses" "$ROMFS/shaders" "$ROMFS/game"
 cp "$ROOT/target/dksh/manifest.tsv" "$ROMFS/shaders/manifest.tsv"
 cp "$ROOT/target/dksh/"*.dksh "$ROMFS/shaders/"
 cp "$ROOT/LICENSE" "$ROOT/NOTICE" "$ROMFS/licenses/"
-cp -a "$ROOT/switch/assets/licenses/." "$ROMFS/licenses/"
+cp -a "$ROOT/switch/licenses/." "$ROMFS/licenses/"
 
-if [ -d "$ROOT/switch/assets/ysbin" ]; then
+if [ -d "$ROOT/switch/ysbin" ]; then
   mkdir -p "$ROMFS/game/ysbin"
-  rsync -a "$ROOT/switch/assets/ysbin/" "$ROMFS/game/ysbin/"
+  rsync -a "$ROOT/switch/ysbin/" "$ROMFS/game/ysbin/"
 fi
-if [ -d "$ROOT/switch/assets/subtitles" ]; then
+if [ -d "$ROOT/switch/subtitles" ]; then
   mkdir -p "$ROMFS/game/subtitles"
-  rsync -a --exclude='.DS_Store' "$ROOT/switch/assets/subtitles/" "$ROMFS/game/subtitles/"
+  rsync -a --exclude='.DS_Store' "$ROOT/switch/subtitles/" "$ROMFS/game/subtitles/"
 fi
-if [ -d "$ROOT/switch/assets/resources" ]; then
+if [ -d "$ROOT/switch/assets" ]; then
   mkdir -p "$ROMFS/game/resources"
-  rsync -a --exclude='.DS_Store' "$ROOT/switch/assets/resources/" "$ROMFS/game/resources/"
+  rsync -a --exclude='.DS_Store' "$ROOT/switch/assets/" "$ROMFS/game/resources/"
 fi
 cargo run -q -p yu-translate --bin pack-translation -- \
-  --input "$ROOT/switch/assets/translate" \
+  --input "$ROOT/switch/translate" \
   --output "$ROMFS/game/translate.json"
-cp "$ROOT/switch/assets/sjis_ext.bin" "$ROMFS/game/sjis_ext.bin"
+cp "$ROOT/switch/sjis_ext.bin" "$ROMFS/game/sjis_ext.bin"
 
 set -- -k "$KEYSET" --nologo --keygeneration=1 \
   --titleid="$TITLE_ID" \

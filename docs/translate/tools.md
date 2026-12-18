@@ -1,16 +1,16 @@
 # 用 yu-translate 审校译稿
 
-以下命令从仓库根目录运行。Review 统一使用 `./switch/review.sh`，脚本在二进制缺失或工具源码更新时以优化配置（`--profile fast`，产物在 `target/fast/yu-translate`）自动构建，其余启动直接运行；其他子命令所需的手动构建见 [Build](README.md#build)。想判断一句话是否需要改，见[汉化文本精校流程](translation-style.md)。
+以下命令从仓库根目录运行。Review 统一使用 `./tools/build/review.sh`，脚本在二进制缺失或工具源码更新时以优化配置（`--profile fast`，产物在 `target/fast/yu-translate`）自动构建，其余启动直接运行；其他子命令所需的手动构建见 [Build](README.md#build)。想判断一句话是否需要改，见[汉化文本精校流程](translation-style.md)。
 
 ## 在 Review 里审校
 
 | 想做什么 | 命令或操作 |
 | --- | --- |
-| 看本次修改 | `./switch/review.sh` 默认对比 HEAD 与工作区。用 `--base REV` 切换基准，用“基准稿对照”查改动 |
+| 看本次修改 | `./tools/build/review.sh` 默认对比 HEAD 与工作区。用 `--base REV` 切换基准，用“基准稿对照”查改动 |
 | 查上下文 | 默认场景目录可在变更与全文间切换。指定路径时从仓库根目录写起。“真人三稿对照”按 `key` 展示日文、真人参考和采用稿 |
 | 核对人物声线 | 选择“声线”视图，点转折或细读判例的坐标跳到台词。展开角色卡对照常用口吻、阶段变化和例句。冷读时隐藏提示 |
-| 联审选项与匹配点 | `./switch/review.sh --full` 同时载入正文、选项和匹配片段。选项按同场日文关联分支判断，纯省略号选项单独审校。名签按角色表核对前缀和注册值 |
-| 审核 GitHub PR | `./switch/review.sh --pr 1` 打开[四稿对照](#审校-github-pr)，默认一键同步本地主分支与 PR 分支 |
+| 联审选项与匹配点 | `./tools/build/review.sh --full` 同时载入正文、选项和匹配片段。选项按同场日文关联分支判断，纯省略号选项单独审校。名签按角色表核对前缀和注册值 |
+| 审核 GitHub PR | `./tools/build/review.sh --pr 1` 打开[四稿对照](#审校-github-pr)，默认一键同步本地主分支与 PR 分支 |
 | 手动打开或离线阅读 | `--no-browser` 只打印本机地址；`--generate-only` 生成离线页。生成页面时终端会逐阶段打印进度（读取 PR、Git 快照、译稿分析、渲染）和累计用时 |
 | 切换黑夜模式 | 点工具栏“夜间”，或在“排版”的“主题”里选择浅色、深色或跟随系统；主题随会话偏好保存 |
 
@@ -28,14 +28,14 @@
 
 ## 审校 GitHub PR
 
-在项目仓库中登录 `gh`，确认 `origin` 指向目标仓库，运行 `./switch/review.sh --pr 1`。也可以传当前仓库的 PR 链接。工具读取开放 PR 最新 HEAD 的 Git 快照，以共同祖先识别整份 PR 改过的译文，按完整 `key` 与本地工作区比较。PR 审校不提供逐 Commit 筛选，提交细节直接查看 Git 或 GitHub Diff。日文、真人参考、角色表和契约取自本地。PR 内的规范和代码列在排除清单中。
+在项目仓库中登录 `gh`，确认 `origin` 指向目标仓库，运行 `./tools/build/review.sh --pr 1`。也可以传当前仓库的 PR 链接。工具读取开放 PR 最新 HEAD 的 Git 快照，以共同祖先识别整份 PR 改过的译文，按完整 `key` 与本地工作区比较。PR 审校不提供逐 Commit 筛选，提交细节直接查看 Git 或 GitHub Diff。日文、真人参考、角色表和契约取自本地。PR 内的规范和代码列在排除清单中。
 
 | 目标 | 命令 | 结果 |
 | --- | --- | --- |
-| 同步主分支与 PR（默认） | `./switch/review.sh --pr 1` | 一次操作同时更新两边：把采用的 PR 译文与手改稿提交到本地基准分支（通常是 `main`），并把保留主稿（去掉未采纳改动）与手改稿推送到 PR 来源分支；完成后自动刷新审校页 |
+| 同步主分支与 PR（默认） | `./tools/build/review.sh --pr 1` | 一次操作同时更新两边：把采用的 PR 译文与手改稿提交到本地基准分支（通常是 `main`），并把保留主稿（去掉未采纳改动）与手改稿推送到 PR 来源分支；完成后自动刷新审校页 |
 | 仅采用到主分支 | 在同一审阅页切换为“仅采用到 main”，或 `--target local` | 回写本地主稿，或只把采用的 PR 译文和手改稿提交到本地基准分支；选“主稿 / Discard”的句子不进入此次提交 |
 | 仅更新 PR 分支 | 在同一审阅页切换为“仅更新 PR 分支”，或 `--target source` | 在 PR HEAD 上用主稿或手改稿替换选中的译文，确认后创建提交并推送到作者分支；选“PR 建议 / 采用”的句子不进入此次提交 |
-| 向 GitHub 反馈 | `./switch/review.sh --pr 1 --target feedback` | 在提交面板编辑意见，可附上带 `key` 的待处理批注。确认后发表一次整份 PR 的评论、请求修改或批准。批准前还需检查范围外文件 |
+| 向 GitHub 反馈 | `./tools/build/review.sh --pr 1 --target feedback` | 在提交面板编辑意见，可附上带 `key` 的待处理批注。确认后发表一次整份 PR 的评论、请求修改或批准。批准前还需检查范围外文件 |
 
 1. 展开目录中的 PR 摘要，按“PR 修改”“双方修改”“已一致”筛选。默认连续显示有改动场景的全文：待审校的行使用浅红背景，选定或手改完成的行使用浅绿背景。筛选时保留完整同屏句和前后各一段，批选仅作用于命中项。`--full` 也列出无改动场景；选项和匹配片段随审校一同加载。`--generate-only` 可离线对读。
 2. 在“PR 四稿对照”里连读日文原文、本地主稿、PR 建议和最终改动；在顶部“排版”面板可分别开关“显示日文原文栏”（默认开启，也可点栏头“收起”折叠为三栏）和“显示真人参考栏”（默认关闭，开启后展开对应栏；折叠后仍可在右侧逐句栏或“真人三稿对照”查看）。点句子展开“PR 修改前（整体基准）”，判断改动意图。`O` 选“主稿 / Discard”，`P` 选“PR 建议 / 采用”；双击译文可基于该稿手改，选定与手改结果实时显示在“最终改动”列。双方修改的条目逐句判断，日文或结构变化时禁止直接采用 PR。
@@ -43,7 +43,7 @@
 
 ## 译稿位置与游戏预览
 
-[译稿目录](../../switch/assets/translate/)使用 [`yuris-translate-2` 格式](https://github.com/NotFaceGUI/yuris-kernel/blob/44a0f459138a0f62c5bf8e5fcfa1dec1f3b760f4/.agents/skills/yuris-translation/references/schema.md)。游戏使用 `scenes/s<场号>.jsonl` 的主稿，`.jp.jsonl` 是日文原文，`.human.jsonl` 是真人参考。选项、匹配片段和角色表分别在 `choices/`、`literals/`、`characters/`。Switch 构建时用 `pack-translation` 把译稿打包进 NSP。
+[译稿目录](../../switch/translate/)使用 [`yuris-translate-2` 格式](https://github.com/NotFaceGUI/yuris-kernel/blob/44a0f459138a0f62c5bf8e5fcfa1dec1f3b760f4/.agents/skills/yuris-translation/references/schema.md)。游戏使用 `scenes/s<场号>.jsonl` 的主稿，`.jp.jsonl` 是日文原文，`.human.jsonl` 是真人参考。选项、匹配片段和角色表分别在 `choices/`、`literals/`、`characters/`。Switch 构建时用 `pack-translation` 把译稿打包进 NSP。
 
 Review 的游戏预览可调整窗口尺寸和字体。本机服务用 `yu_rt::TextState` 计算字形位置，离线页由浏览器估算。读取到 `game/pac/bn.ypf` 时，预览会显示脚本中的动态称呼插入位置。
 
@@ -107,4 +107,4 @@ Review 的游戏预览可调整窗口尺寸和字体。本机服务用 `yu_rt::T
 - **检查分场**：`yu-translate split --check` 在没有合并源时核对现有三稿。`yu-translate split --apply` 会从合并源重建并覆盖三稿，仅供重新拆分时使用。
 - **测试工具**：从仓库根目录运行 `cargo test --locked -p yu-translate`。Review 页面资源内嵌在二进制中，修改后按 [Build](README.md#build) 重新构建。
 
-Review 参数见 `./switch/review.sh --help`，其他子命令见 `yu-translate <命令> --help`。检查命令成功返回 `0`，发现需修正的问题或待写差异时返回 `1`，参数、解析或写入错误返回 `2`。
+Review 参数见 `./tools/build/review.sh --help`，其他子命令见 `yu-translate <命令> --help`。检查命令成功返回 `0`，发现需修正的问题或待写差异时返回 `1`，参数、解析或写入错误返回 `2`。

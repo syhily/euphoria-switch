@@ -85,7 +85,7 @@ See the [translation guide](translate/README.md) for building and testing `yu-tr
 | `crates/yu-host-switch` | Switch host: app loop, presenter, audio, save wiring. |
 | `crates/yu-test-support` | Shared test readers for `reverse/evidence/` and repository files. |
 
-`switch/tools/dksh` is a standalone host build tool (not a workspace member): it compiles the WGSL
+`tools/dksh` is a standalone host build tool (not a workspace member): it compiles the WGSL
 shaders to DKSH at build time.
 
 ## Performance suite

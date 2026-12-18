@@ -76,7 +76,7 @@ pub fn export_translation(root: &Path, rev: Option<&str>, dest: &Path) -> Result
         None => vec!["ls-files", "--stage", "-z"],
         Some(id) => vec!["ls-tree", "-rz", id],
     };
-    args.extend(["--", documents::CONTRACTS, "switch/assets/translate"]);
+    args.extend(["--", documents::CONTRACTS, "switch/translate"]);
     let legacy: Vec<_> = documents::legacy_files().collect();
     if let Some(id) = rev {
         if bytes(root, &["ls-tree", id, "--", documents::CONTRACTS])?.is_empty() {
@@ -87,7 +87,7 @@ pub fn export_translation(root: &Path, rev: Option<&str>, dest: &Path) -> Result
     let mut hashes = vec![];
     for record in std::str::from_utf8(&bytes(root, &args)?)?.split_terminator('\0') {
         let (info, path) = record.split_once('\t').context("invalid Git entry")?;
-        if path.starts_with("switch/assets/translate/") && path.ends_with(".md") {
+        if path.starts_with("switch/translate/") && path.ends_with(".md") {
             continue;
         }
         let fields: Vec<_> = info.split_whitespace().collect();
@@ -209,7 +209,7 @@ pub(super) fn touched_review(root: &Path, from: &str, to: &str) -> Result<bool> 
             from,
             to,
             "--",
-            "switch/assets/translate",
+            "switch/translate",
             documents::CONTRACTS,
         ],
     )?

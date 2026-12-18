@@ -5,7 +5,7 @@
 从仓库根目录运行：
 
 ```bash
-./switch/review.sh --full
+./tools/build/review.sh --full
 ```
 
 脚本使用优化构建的 `target/fast/yu-translate`，只在二进制缺失或工具源码更新时自动重新构建，日常启动不编译。打开 Review 后选一场，按[汉化文本精校流程](translation-style.md)连读原文、现稿和前后回应。能指出错在哪里，或能说清改后哪一句更自然，再动笔。
@@ -20,7 +20,7 @@ export PATH="$PWD/target/fast:$PATH"
 yu-translate review --full
 ```
 
-构建后也可以直接运行 `yu-translate <命令>`；日常审校仍推荐 `./switch/review.sh`。
+构建后也可以直接运行 `yu-translate <命令>`；日常审校仍推荐 `./tools/build/review.sh`。
 
 ## 按任务查找
 

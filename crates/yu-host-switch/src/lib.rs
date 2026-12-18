@@ -29,15 +29,15 @@ const SWITCH_LEGACY_SAVE_ROOT: &str = "sdmc:/switch/euphoria/save";
 
 static FONT_MISANS: &[u8] = include_bytes!(concat!(
     env!("CARGO_MANIFEST_DIR"),
-    "/../../switch/assets/fonts/MiSans.ttf"
+    "/../../switch/fonts/MiSans.ttf"
 ));
 static FONT_OPPOSANS: &[u8] = include_bytes!(concat!(
     env!("CARGO_MANIFEST_DIR"),
-    "/../../switch/assets/fonts/OPPOSans.ttf"
+    "/../../switch/fonts/OPPOSans.ttf"
 ));
 static FONT_OPPOSERIF: &[u8] = include_bytes!(concat!(
     env!("CARGO_MANIFEST_DIR"),
-    "/../../switch/assets/fonts/OPPOSerif.ttf"
+    "/../../switch/fonts/OPPOSerif.ttf"
 ));
 
 #[cfg(target_os = "horizon")]

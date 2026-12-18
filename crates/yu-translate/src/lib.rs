@@ -159,12 +159,12 @@ const USAGE: &str = "\
 usage: yu-translate pack [--input <dir>] [--output <file>]
        pack-translation [--input <dir>] [--output <file>]
 
-Defaults: input switch/assets/translate, output target/translate/translate.json.
+Defaults: input switch/translate, output target/translate/translate.json.
 Input layout: metadata.json + <group>/<group>.jsonl + scenes/s<scene>.jsonl
 (*.jp.jsonl and *.human.jsonl under scenes/ are review references and are ignored).";
 
 pub fn pack_cli(mut args: impl Iterator<Item = String>, root: PathBuf) -> Result<(), String> {
-    let mut input = root.join("switch/assets/translate");
+    let mut input = root.join("switch/translate");
     let mut output = root.join("target/translate/translate.json");
     while let Some(flag) = args.next() {
         match flag.as_str() {

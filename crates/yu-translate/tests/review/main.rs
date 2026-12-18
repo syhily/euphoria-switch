@@ -10,7 +10,7 @@ use std::path::Path;
 use yu_translate::review::storage::serialize;
 use yu_translate::review::workflow::Review;
 use yu_translate::review::*;
-const FILE: &str = "switch/assets/translate/scenes/s1.jsonl";
+const FILE: &str = "switch/translate/scenes/s1.jsonl";
 struct Fixture {
     dir: tempfile::TempDir,
     opt: Options,
@@ -842,8 +842,8 @@ fn paired_choices_check_work_and_head_separately() -> Result<()> {
         f.root(),
         &[
             "add",
-            "switch/assets/translate/choices",
-            "switch/assets/translate/literals",
+            "switch/translate/choices",
+            "switch/translate/literals",
         ],
     )?;
     git::text(f.root(), &["commit", "-qm", "choices"])?;

@@ -99,9 +99,9 @@ b[4+j] ^= S[k[j] ^ b[j]]    for j = 0..3
 `0x40182C`); a few are plain structures. The engine image is stored as eight sections described by the
 section table, each one CBC-encrypted and zlib-compressed with the same container key.
 
-`switch/tools/decrypt/emulate_stub.py` runs the stub's S-box generator, key schedule, CBC and LZ in Unicorn and
+`tools/decrypt/emulate_stub.py` runs the stub's S-box generator, key schedule, CBC and LZ in Unicorn and
 writes `sbox_runtime.bin`, `header_sched.bin` (the 60-byte key schedule) and the decrypted
-`protection_module.bin` next to itself. `switch/tools/decrypt/blockcipher.py` is the Python decryption that came
+`protection_module.bin` next to itself. `tools/decrypt/blockcipher.py` is the Python decryption that came
 out of it; it reads the captured S-box and takes the schedule file as its argument.
 
 ---
@@ -336,7 +336,7 @@ Their index is obfuscated:
 - The payload hash is Adler-32 with a 32-bit offset in the 18-byte meta layout (version < 479), and
   MurmurHash2 with a 64-bit offset in the 22-byte layout.
 
-`switch/tools/decrypt/extract_ypf.py` unpacks and verifies them.
+`tools/decrypt/extract_ypf.py` unpacks and verifies them.
 
 ---
 
@@ -447,24 +447,24 @@ same bytes decrypted (CBC from 0x2BF5DB)   515549434b424f588ad6700249dd7e20     
 
 ## 11. Reference implementation
 
-The scripts are in [`switch/tools/decrypt/`](../switch/tools/decrypt/). `stelpack_extract.py`, `ystb_text.py`,
+The scripts are in [`tools/decrypt/`](../tools/decrypt/). `stelpack_extract.py`, `ystb_text.py`,
 `modcipher.py` and `extract_ypf.py` need only the Python 3 standard library and no data files:
 `modcipher.py` generates the Blowfish constants from π, and `stelpack_extract.py` computes the
 CRC-16 table. `emulate_stub.py` needs the `unicorn` package.
 
 | File | Function |
 |---|---|
-| `switch/tools/decrypt/stelpack_extract.py` | `乐园.exe` to all 17 VFS files, then unpacks the YPF archives |
-| `switch/tools/decrypt/ystb_text.py` | `.ybn` scripts to UTF-8 text |
-| `switch/tools/decrypt/modcipher.py` | Blowfish transcribed from the module, key schedule, CBC |
-| `switch/tools/decrypt/extract_ypf.py` | YPF unpacker with hash verification |
-| `switch/tools/decrypt/emulate_stub.py`, `switch/tools/decrypt/blockcipher.py` | SteelBox container; `emulate_stub.py` writes the three `.bin` files of section 3 |
+| `tools/decrypt/stelpack_extract.py` | `乐园.exe` to all 17 VFS files, then unpacks the YPF archives |
+| `tools/decrypt/ystb_text.py` | `.ybn` scripts to UTF-8 text |
+| `tools/decrypt/modcipher.py` | Blowfish transcribed from the module, key schedule, CBC |
+| `tools/decrypt/extract_ypf.py` | YPF unpacker with hash verification |
+| `tools/decrypt/emulate_stub.py`, `tools/decrypt/blockcipher.py` | SteelBox container; `emulate_stub.py` writes the three `.bin` files of section 3 |
 
 `OUT` is the output directory:
 
 ```sh
-python3 switch/tools/decrypt/stelpack_extract.py /path/to/乐园.exe OUT
-python3 switch/tools/decrypt/ystb_text.py OUT/ysbin/ysbin OUT/text
+python3 tools/decrypt/stelpack_extract.py /path/to/乐园.exe OUT
+python3 tools/decrypt/ystb_text.py OUT/ysbin/ysbin OUT/text
 ```
 
 Verification performed on the output:
@@ -511,5 +511,5 @@ The last three lines are the whole "open a stream" step. With `n1 == n2 == 1` th
 table 1 and the first entry of table 2 both belong to the stream `default`; with more streams the
 entries have to be matched by name.
 
-The extraction with the pure-Python cipher in `switch/tools/decrypt/modcipher.py` takes about 2.5 minutes for the
+The extraction with the pure-Python cipher in `tools/decrypt/modcipher.py` takes about 2.5 minutes for the
 whole file; with a library-backed Blowfish it takes seconds.

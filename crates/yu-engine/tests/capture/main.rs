@@ -2721,7 +2721,7 @@ fn frozen_plain_text(copy: &str) -> (CompositorFrame, CopyId, Vec<u8>) {
 #[test]
 fn plain_text_embedded_font_freezes_clamped_pixels_before_render() {
     let font = yu_font::FontSource::from_bytes(
-        repo_bytes!("/switch/assets/fonts/MiSans.ttf").to_vec(),
+        repo_bytes!("/switch/fonts/MiSans.ttf").to_vec(),
         yu_font::FaceOrigin::Embedded,
     )
     .unwrap();

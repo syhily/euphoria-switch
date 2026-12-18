@@ -89,7 +89,7 @@ impl SubtitleStore {
             candidates.push(fallback_root.join("subtitles"));
         }
         if let Some(parent) = root.parent() {
-            candidates.push(parent.join("switch").join("assets").join("subtitles"));
+            candidates.push(parent.join("switch").join("subtitles"));
         }
         candidates
             .iter()

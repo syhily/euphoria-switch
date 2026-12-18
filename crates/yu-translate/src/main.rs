@@ -32,7 +32,7 @@ fn main() -> anyhow::Result<()> {
             }
             let root = std::env::current_dir()?
                 .ancestors()
-                .find(|p| p.join("switch/assets/translate/metadata.json").exists())
+                .find(|p| p.join("switch/translate/metadata.json").exists())
                 .map(PathBuf::from)
                 .unwrap_or_default();
             pack_cli(args, root).map_err(anyhow::Error::msg)

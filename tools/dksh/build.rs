@@ -6,7 +6,7 @@ fn main() {
         return;
     }
     let uam = PathBuf::from(std::env::var("CARGO_MANIFEST_DIR").unwrap())
-        .join("../../../third_party/uam");
+        .join("../../third_party/uam");
     let mesa = uam.join("mesa-imported");
     let gen = uam.join("generated");
     let mut c = vec![

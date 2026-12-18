@@ -17,7 +17,7 @@ path = "src/lib.rs"
 
 [[example]]
 name = "yu-aot"
-path = "../../switch/tools/script-aot/main.rs"
+path = "../../tools/script-aot/main.rs"
 
 [dev-dependencies]
 yu-test-support = { path = "../yu-test-support" }

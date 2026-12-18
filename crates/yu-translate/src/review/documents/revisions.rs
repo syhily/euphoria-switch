@@ -32,7 +32,7 @@ impl Index {
             }
         }
         Ok(self.contract.bindings
-            != crate::bindings::Bindings::load(&root.join("switch/assets/translate"))?)
+            != crate::bindings::Bindings::load(&root.join("switch/translate"))?)
     }
     pub fn verify_files(&self, root: &Path) -> Result<()> {
         ensure!(

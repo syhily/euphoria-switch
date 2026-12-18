@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
-ROOT=$(cd "$(dirname "$0")/.." && pwd)
-docker build -t euphoria-switch-devkit "$ROOT/switch"
+ROOT=$(cd "$(dirname "$0")/../.." && pwd)
+docker build -t euphoria-switch-devkit "$ROOT/tools/build"
 
 docker_args=(
   --rm
@@ -23,4 +23,4 @@ docker_args+=(
   -v "$KEYSET:/run/euphoria-switch/prod.keys:ro"
 )
 
-docker run "${docker_args[@]}" euphoria-switch-devkit ./switch/build.sh "$@"
+docker run "${docker_args[@]}" euphoria-switch-devkit ./tools/build/build.sh "$@"

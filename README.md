@@ -25,7 +25,7 @@
 - **Native Switch output** — centered, aspect-preserving rendering in handheld and docked modes.
 - **Multiple input methods** — Joy-Con, the native Horizon touch screen, and an on-screen pointer overlay.
 - **System saves** — uses Horizon system SaveData; errors and diagnostics go to `sdmc:/switch/euphoria/error.txt`.
-- **Simplified Chinese localization** — bundled fonts with editable JSONL sources under `switch/assets/translate/`.
+- **Simplified Chinese localization** — bundled fonts with editable JSONL sources under `switch/translate/`.
 
 ## Requirements
 
@@ -39,7 +39,7 @@
 2. Build the NSP with Docker:
 
    ```bash
-   SWITCH_KEYSET="$PWD/prod.keys" EUPHORIA_BUNDLE_GAME=1 ./switch/docker-build.sh
+   SWITCH_KEYSET="$PWD/prod.keys" EUPHORIA_BUNDLE_GAME=1 ./tools/build/docker-build.sh
    ```
 
 3. Grab `dist/euphoria-switch.nsp` and install it on your Switch with a homebrew installer, then launch it from the HOME Menu.
@@ -93,5 +93,5 @@ The software is provided "as is", without warranties of any kind regarding compa
 ## License
 
 - GPL-3.0-or-later, matching `yuris-kernel`. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
-- Third-party license texts are collected in [switch/assets/licenses/](switch/assets/licenses/) and packaged as `romfs:/licenses/`.
-- The bundled localization carries its own redistribution notice in [switch/assets/licenses/Euphoria-Localization-License.txt](switch/assets/licenses/Euphoria-Localization-License.txt).
+- Third-party license texts are collected in [switch/licenses/](switch/licenses/) and packaged as `romfs:/licenses/`.
+- The bundled localization carries its own redistribution notice in [switch/licenses/Euphoria-Localization-License.txt](switch/licenses/Euphoria-Localization-License.txt).

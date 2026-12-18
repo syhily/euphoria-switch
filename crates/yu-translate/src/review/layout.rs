@@ -17,7 +17,7 @@ fn window_raw<'a>(args: &'a [u8], window: &yu_format::Window) -> Option<&'a [u8]
 }
 
 fn metadata_separator(root: &Path) -> String {
-    std::fs::read(root.join("switch/assets/translate/metadata.json"))
+    std::fs::read(root.join("switch/translate/metadata.json"))
         .ok()
         .and_then(|bytes| serde_json::from_slice::<Value>(&bytes).ok())
         .and_then(|meta| {
@@ -279,7 +279,7 @@ pub fn audit(root: &Path, request: &Value) -> Result<Value> {
         matches!(font, "MiSans" | "OPPOSans" | "OPPOSerif"),
         "unknown font"
     );
-    let bytes = std::fs::read(root.join(format!("switch/assets/fonts/{font}.ttf")))
+    let bytes = std::fs::read(root.join(format!("switch/fonts/{font}.ttf")))
         .context("game font not found")?;
     let face =
         ttf_parser::Face::parse(&bytes, 0).map_err(|_| anyhow::anyhow!("font parse failed"))?;

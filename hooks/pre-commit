@@ -10,7 +10,7 @@ changed() {
     return 0
 }
 
-if changed docs/translate/contracts crates/yu-translate switch/assets/translate hooks/pre-commit ':(exclude)switch/assets/translate/*.md'; then
+if changed docs/translate/contracts crates/yu-translate switch/translate hooks/pre-commit ':(exclude)switch/translate/*.md'; then
     if ! command -v cargo >/dev/null 2>&1; then
         echo 'pre-commit: checking translation contracts requires cargo' >&2
         exit 1

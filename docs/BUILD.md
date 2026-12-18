@@ -4,9 +4,9 @@
 
 | Command | Result |
 | --- | --- |
-| `./switch/docker-build.sh` | Builds inside the `euphoria-switch-devkit` Docker image and packages an NSP. |
-| `./switch/build.sh` | Runs inside the container (or a devkitPro environment); the actual build and packaging steps. |
-| `./switch/review.sh` | Builds `yu-translate` on first run and opens Review; forwards all arguments to `yu-translate review`. |
+| `./tools/build/docker-build.sh` | Builds inside the `euphoria-switch-devkit` Docker image and packages an NSP. |
+| `./tools/build/build.sh` | Runs inside the container (or a devkitPro environment); the actual build and packaging steps. |
+| `./tools/build/review.sh` | Builds `yu-translate` on first run and opens Review; forwards all arguments to `yu-translate review`. |
 
 Environment variables:
 
@@ -20,24 +20,24 @@ Output: `dist/euphoria-switch.nsp`.
 
 ## Repository layout
 
-The repository root is the cargo workspace; `switch/` holds the NSP packaging entry points, build
-container definition and assets.
+The repository root is the cargo workspace; `tools/build/` holds the Switch build and packaging entry
+points with their container definition, and `switch/` holds the inputs they package.
 
 ```text
 crates/                 cargo workspace members, one yu-* crate per concern
 docs/                   manuals and design notes
-env.sh                  Switch build environment
 hooks/                  pre-commit hook
+switch/                 application.json, icon.jpg, assets/ (localized cg/cgsys), fonts/, translate/, licenses/, subtitles/
 third_party/            bootstrapped libc and uam sources plus their Switch patches
-switch/                 build.sh, review.sh, docker-build.sh, Dockerfile, assets/ (fonts, translate, licenses, resources)
-tools/                  libc/uam bootstrap scripts and the license generator
+tools/                  build/ (env.sh, build.sh, docker-build.sh, Dockerfile, review.sh), decrypt/, dksh,
+                        script-aot/, libc/uam bootstrap scripts, license generator, layout check
 ```
 
 ## Build steps
 
-`switch/build.sh` performs, in order:
+`tools/build/build.sh` performs, in order:
 
-1. **Environment** — `env.sh` pins the Rust nightly (`rust-toolchain.toml`), exports
+1. **Environment** — `tools/build/env.sh` pins the Rust nightly (`rust-toolchain.toml`), exports
    target-specific compiler variables, and prepares the `-Zbuild-std` source tree.
 2. **libc bootstrap** — `tools/libc-bootstrap.sh` fetches the pinned upstream rust-libc
    release from crates.io and applies `third_party/libc-switch.patch`. No vendored libc
@@ -45,12 +45,12 @@ tools/                  libc/uam bootstrap scripts and the license generator
 3. **uam bootstrap** — `tools/uam-bootstrap.sh` fetches devkitPro/uam at the pinned commit,
    applies the 32KB `third_party/uam-switch.patch`, and restores the generated parser
    sources from `third_party/uam-generated/`.
-4. **Shader precompilation** — `switch/tools/dksh` compiles every `.wgsl` file under
+4. **Shader precompilation** — `tools/dksh` compiles every `.wgsl` file under
    `crates/yu-render/src/wgpu/shaders/` (with the declared override matrices) into
    `target/dksh/*.dksh` plus `manifest.tsv`. Any shader error fails the build.
 5. **Script AOT and game build** — `yu-aot` emits `target/yu-native.yuir` (the execution plans for all
    available scripts) and `target/yu-native.rs` (native blocks and loops selected using the execution
-   counts in `switch/tools/script-aot/hot.tsv`). `YU_AOT_RS` selects the pair at compile time. The VM
+   counts in `tools/script-aot/hot.tsv`). `YU_AOT_RS` selects the pair at compile time. The VM
    checks the command ABI, script and plan digests before using the embedded plans. Incompatible
    scripts are lowered locally. Hot forward links are installed only when every reachable target
    validates. Regenerate the Rust/IR pair after changing the generator. Capped execution and command
@@ -68,15 +68,17 @@ The runtime loads DKSH by SHA-256 of the generated GLSL; a missing entry is repo
 
 ## Container
 
-`switch/Dockerfile` is based on `devkitpro/devkita64`, installs deko3d, `hacbrewpack` at a pinned
+`tools/build/Dockerfile` is based on `devkitpro/devkita64`, installs deko3d, `hacbrewpack` at a pinned
 commit, and the Rust nightly with `rust-src`. `docker-build.sh` mounts the repository at `/work`,
 keeps the cargo cache in `target/cargo-home`, and passes `prod.keys` read-only.
 
 ## Toolchain and target
 
 - `rust-toolchain.toml`: nightly with `rust-src` (needed for `-Zbuild-std`).
-- `targets/aarch64-nintendo-switch-newlib.json`: the custom target spec.
-- `env.sh`: `BUILD_STD` (`-Zbuild-std=std,panic_abort -Zjson-target-spec --target ...`) and
+- `switch/aarch64-nintendo-switch-newlib.json`: the custom target spec; `--target` takes its path and the
+  file name fixes the target name used for `target/aarch64-nintendo-switch-newlib/` and the
+  `CARGO_TARGET_AARCH64_NINTENDO_SWITCH_NEWLIB_*` variables.
+- `tools/build/env.sh`: `BUILD_STD` (`-Zbuild-std=std,panic_abort -Zjson-target-spec --target ...`) and
   target-suffixed `CC`/`CXX`/`AR`/`PKG_CONFIG` variables, so host-side build scripts keep using
   the native compiler.
 
