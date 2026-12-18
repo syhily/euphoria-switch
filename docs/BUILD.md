@@ -88,3 +88,8 @@ keeps the cargo cache in `target/cargo-home`, and passes `prod.keys` read-only.
 - uam: pinned commit in `tools/uam-bootstrap.sh`; the patch is applied on top.
 - wgpu: an ordinary crates.io dependency; the deko3d backend is first-party. See
   [DEKO3D-PORT.md](DEKO3D-PORT.md).
+- SDL2: the `sdl2` crate (features `static-link` and `use-pkgconfig`) links devkitPro's `switch-sdl2`
+  static library; its build script is the consumer of the `PKG_CONFIG_aarch64_nintendo_switch_newlib`
+  variable exported by `tools/build/env.sh`.
+  The port only delivers touch events while an SDL window exists, so `yu-host` opens a 1280x720
+  window next to its deko3d surface.

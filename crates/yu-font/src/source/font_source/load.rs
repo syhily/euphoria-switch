@@ -4,12 +4,6 @@ impl FontSource {
     pub fn load_with_extra_bytes(extra: &[Vec<u8>]) -> Result<Self, Diag> {
         let mut db = fontdb::Database::new();
         db.load_system_fonts();
-        #[cfg(target_os = "android")]
-        for dir in ANDROID_FONT_DIRS {
-            if std::path::Path::new(dir).is_dir() {
-                db.load_fonts_dir(dir);
-            }
-        }
         for bytes in extra {
             db.load_font_data(bytes.clone());
         }
@@ -69,12 +63,6 @@ impl FontSource {
     pub fn load_system_fonts() -> Result<Self, Diag> {
         let mut db = fontdb::Database::new();
         db.load_system_fonts();
-        #[cfg(target_os = "android")]
-        for dir in ANDROID_FONT_DIRS {
-            if std::path::Path::new(dir).is_dir() {
-                db.load_fonts_dir(dir);
-            }
-        }
         if db.is_empty() {
             return Err(Diag::fatal(code::font::MISSING, Boundary::Platform)
                 .with_detail("system font enumeration returned zero faces"));

@@ -1,0 +1,134 @@
+use core::ffi::{c_char, c_void};
+
+const DEVICE: &core::ffi::CStr = c"save";
+const TITLE_ID: u64 = 0x05e0f0a100000000;
+const SAVE_DATA_SIZE: i64 = 16 * 1024 * 1024;
+const ACCOUNT_SERVICE_APPLICATION: u32 = 0;
+const SAVE_DATA_TYPE_ACCOUNT: u8 = 1;
+const SAVE_DATA_SPACE_ID_USER: u8 = 1;
+
+#[repr(C)]
+#[derive(Clone, Copy, Default)]
+pub struct AccountUid {
+    pub uid: [u64; 2],
+}
+
+#[repr(C)]
+#[derive(Default)]
+pub struct FsSaveDataAttribute {
+    pub application_id: u64,
+    pub uid: AccountUid,
+    pub system_save_data_id: u64,
+    pub save_data_type: u8,
+    pub save_data_rank: u8,
+    pub save_data_index: u16,
+    pub pad_x24: u32,
+    pub unk_x28: u64,
+    pub unk_x30: u64,
+    pub unk_x38: u64,
+}
+
+#[repr(C)]
+#[derive(Default)]
+pub struct FsSaveDataCreationInfo {
+    pub save_data_size: i64,
+    pub journal_size: i64,
+    pub available_size: u64,
+    pub owner_id: u64,
+    pub flags: u32,
+    pub save_data_space_id: u8,
+    pub unk: u8,
+    pub padding: [u8; 0x1a],
+}
+
+#[link(name = "nx")]
+unsafe extern "C" {
+    fn accountInitialize(service_type: u32) -> u32;
+    fn accountExit();
+    fn accountGetPreselectedUser(uid: *mut AccountUid) -> u32;
+    fn accountTrySelectUserWithoutInteraction(
+        uid: *mut AccountUid,
+        network_account_required: bool,
+    ) -> u32;
+    fn fsCreateSaveDataFileSystem(
+        attribute: *const FsSaveDataAttribute,
+        creation: *const FsSaveDataCreationInfo,
+        meta: *const c_void,
+    ) -> u32;
+    fn fsdevCommitDevice(name: *const c_char) -> u32;
+    fn fsdevMountSaveData(name: *const c_char, application_id: u64, uid: AccountUid) -> u32;
+    fn fsdevUnmountDevice(name: *const c_char) -> i32;
+}
+
+pub struct SystemSave;
+
+impl SystemSave {
+    pub fn mount() -> Result<Self, u32> {
+        let result = unsafe { accountInitialize(ACCOUNT_SERVICE_APPLICATION) };
+        if result != 0 {
+            return Err(result);
+        }
+        let mut uid = AccountUid { uid: [0; 2] };
+        let mut result = unsafe { accountGetPreselectedUser(&mut uid) };
+        if result != 0 || uid.uid == [0; 2] {
+            result = unsafe { accountTrySelectUserWithoutInteraction(&mut uid, false) };
+        }
+        unsafe { accountExit() };
+        if result != 0 {
+            return Err(result);
+        }
+        Self::open(uid)
+    }
+
+    fn open(uid: AccountUid) -> Result<Self, u32> {
+        let result = unsafe { fsdevMountSaveData(DEVICE.as_ptr(), TITLE_ID, uid) };
+        if result == 0 {
+            return Ok(Self);
+        }
+        let attribute = FsSaveDataAttribute {
+            application_id: TITLE_ID,
+            uid,
+            save_data_type: SAVE_DATA_TYPE_ACCOUNT,
+            ..Default::default()
+        };
+        let creation = FsSaveDataCreationInfo {
+            save_data_size: SAVE_DATA_SIZE,
+            journal_size: SAVE_DATA_SIZE,
+            available_size: SAVE_DATA_SIZE as u64,
+            owner_id: TITLE_ID,
+            save_data_space_id: SAVE_DATA_SPACE_ID_USER,
+            ..Default::default()
+        };
+        let result =
+            unsafe { fsCreateSaveDataFileSystem(&attribute, &creation, core::ptr::null()) };
+        if result != 0 {
+            return Err(result);
+        }
+        match unsafe { fsdevMountSaveData(DEVICE.as_ptr(), TITLE_ID, uid) } {
+            0 => Ok(Self),
+            result => Err(result),
+        }
+    }
+
+    pub fn commit(&self) -> Result<(), i32> {
+        commit_save_device()
+    }
+}
+
+impl Drop for SystemSave {
+    fn drop(&mut self) {
+        unsafe {
+            fsdevCommitDevice(DEVICE.as_ptr());
+            fsdevUnmountDevice(DEVICE.as_ptr());
+        }
+    }
+}
+
+pub fn commit_save_device() -> Result<(), i32> {
+    let result = unsafe { fsdevCommitDevice(DEVICE.as_ptr()) };
+    if result == 0 {
+        Ok(())
+    } else {
+        Err(result as i32)
+    }
+}

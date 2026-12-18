@@ -163,9 +163,7 @@ pub fn decode_bmp32_bgra(bytes: &[u8]) -> Option<Result<Texture, String>> {
 }
 
 pub(super) fn decode_with_image(bytes: &[u8]) -> Result<Texture, String> {
-    #[cfg(target_os = "android")]
-    let started = std::time::Instant::now();
-    let out = image::load_from_memory(bytes)
+    image::load_from_memory(bytes)
         .map(|img| {
             let img = img.into_rgba8();
             Texture {
@@ -174,20 +172,5 @@ pub(super) fn decode_with_image(bytes: &[u8]) -> Result<Texture, String> {
                 rgba: img.into_raw(),
             }
         })
-        .map_err(|e| e.to_string());
-    #[cfg(target_os = "android")]
-    {
-        let us = started.elapsed().as_micros();
-        match &out {
-            Ok(t) => log::warn!(
-                target: "yu-kernel",
-                "[image] {}x{} {}us",
-                t.width,
-                t.height,
-                us
-            ),
-            Err(e) => log::warn!(target: "yu-kernel", "[image] failed {}us: {e}", us),
-        }
-    }
-    out
+        .map_err(|e| e.to_string())
 }

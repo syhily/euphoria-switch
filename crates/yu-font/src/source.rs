@@ -24,9 +24,6 @@ pub const ENGINE_DEFAULT_FAMILIES: &[&str] = &[
     "標準明朝",
 ];
 
-#[cfg(target_os = "android")]
-pub const ANDROID_FONT_DIRS: &[&str] = &["/system/fonts", "/product/fonts"];
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum FaceOrigin {
     Embedded,

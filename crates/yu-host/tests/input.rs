@@ -1,19 +1,46 @@
 use yu_host::input::{
-    adopt_engine_cursor, advance_pointer_axis, apply_axis_event, button_names, host_action,
-    pad_button_code, pointer_velocity, wheel_button, wheel_direction, HostAction, PointerMotion,
-    YuEvent,
+    adopt_engine_cursor, advance_pointer_axis, apply_axis_event, axis_value, button_names,
+    host_action, map_coordinate, pad_button_code, pointer_velocity, wheel_button, wheel_direction,
+    HostAction, PointerMotion, YuEvent,
 };
 
 #[test]
+fn stick_axis_values_are_deadzoned_and_normalized() {
+    assert_eq!(axis_value(0), 0.0);
+    assert_eq!(axis_value(7999), 0.0);
+    assert_eq!(axis_value(-8000), -8000.0 / 32768.0);
+    assert_eq!(axis_value(8000), 8000.0 / 32767.0);
+    assert_eq!(axis_value(i16::MIN), -1.0);
+    assert_eq!(axis_value(i16::MAX), 1.0);
+}
+
+#[test]
+fn coordinates_are_normalized_into_the_viewport() {
+    assert_eq!(map_coordinate(160.0, 160, 960), 0.0);
+    assert_eq!(map_coordinate(1120.0, 160, 960), 1.0);
+    assert!((map_coordinate(640.0, 160, 960) - 0.5).abs() < 0.001);
+    assert_eq!(map_coordinate(10.0, 160, 960), 0.0);
+    assert_eq!(map_coordinate(5000.0, 160, 960), 1.0);
+    assert_eq!(map_coordinate(50.0, 0, 0), 0.0);
+}
+
+#[test]
+fn events_carry_their_kind_codes() {
+    assert_eq!(YuEvent::quit().kind, 0);
+    let pressed = YuEvent::button(13, true);
+    assert_eq!((pressed.kind, pressed.code, pressed.value), (1, 13, 1));
+    assert_eq!(YuEvent::button(2, false).value, 0);
+    let cursor = YuEvent::cursor(0.25, 0.75);
+    assert_eq!((cursor.kind, cursor.x, cursor.y), (2, 0.25, 0.75));
+    let axis = YuEvent::axis(6, -0.5);
+    assert_eq!((axis.kind, axis.x, axis.y), (6, -0.5, 0.0));
+    let pad = YuEvent::pad_button(11, true);
+    assert_eq!((pad.kind, pad.code, pad.value), (3, 11, 1));
+}
+
+#[test]
 fn left_stick_y_reads_transmitted_axis_value() {
-    let event = YuEvent {
-        kind: 6,
-        code: 0,
-        value: 0,
-        _padding: 0,
-        x: -0.75,
-        y: 0.0,
-    };
+    let event = YuEvent::axis(6, -0.75);
     let mut pointer_stick = (0.0, 0.0);
     let mut scroll_y = 0.0;
 
@@ -109,18 +136,7 @@ fn engine_cursor_warp_moves_the_pointer() {
 fn wheel_axis_drives_the_engine_wheel_counters() {
     let mut pointer_stick = (0.0, 0.0);
     let mut scroll_y = 0.0;
-    apply_axis_event(
-        &mut pointer_stick,
-        &mut scroll_y,
-        &YuEvent {
-            kind: 7,
-            code: 0,
-            value: 0,
-            _padding: 0,
-            x: -1.0,
-            y: 0.0,
-        },
-    );
+    apply_axis_event(&mut pointer_stick, &mut scroll_y, &YuEvent::axis(7, -1.0));
     assert_eq!(pointer_stick, (0.0, 0.0));
     let direction = wheel_direction(scroll_y);
     assert_eq!(direction, -1, "negative scroll is wheel up");
@@ -143,18 +159,7 @@ fn wheel_axis_drives_the_engine_wheel_counters() {
     state.advance(1, &timeline);
     assert_eq!(state.counter_code(5), -1, "a pulse releases the next frame");
 
-    apply_axis_event(
-        &mut pointer_stick,
-        &mut scroll_y,
-        &YuEvent {
-            kind: 7,
-            code: 0,
-            value: 0,
-            _padding: 0,
-            x: 1.0,
-            y: 0.0,
-        },
-    );
+    apply_axis_event(&mut pointer_stick, &mut scroll_y, &YuEvent::axis(7, 1.0));
     let direction = wheel_direction(scroll_y);
     let down = wheel_button(direction).expect("positive scroll is wheel down");
     assert_eq!(down, "MOUSE_D");

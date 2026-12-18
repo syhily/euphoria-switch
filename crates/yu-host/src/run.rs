@@ -1,16 +1,20 @@
 #[cfg(target_os = "horizon")]
 pub fn run() -> Result<(), String> {
-    let system_save = SystemSave::mount()?;
-    system_save.migrate_legacy();
-    let _system_save = system_save;
+    use super::*;
+    use yu_platform::horizon::{RomFs, SystemSave};
+
+    let system_save = SystemSave::mount()
+        .map_err(|result| format!("failed to mount the system save data: 0x{result:08x}"))?;
+    migrate_legacy_saves(&system_save);
     let romfs = RomFs::mount();
+    let mounted = romfs.is_some();
     let (data_root, patch_root) =
-        if romfs.0 && Path::new(SWITCH_ROMFS_DATA_ROOT).join("pac").is_dir() {
+        if mounted && Path::new(SWITCH_ROMFS_DATA_ROOT).join("pac").is_dir() {
             (SWITCH_ROMFS_DATA_ROOT, None)
         } else {
             (
                 SWITCH_DATA_ROOT,
-                romfs.0.then_some(Path::new(SWITCH_ROMFS_DATA_ROOT)),
+                mounted.then_some(Path::new(SWITCH_ROMFS_DATA_ROOT)),
             )
         };
     let mut display = sdl::Display::new(1024, 768)?;
@@ -45,7 +49,7 @@ pub fn run() -> Result<(), String> {
         }
     }
 
-    let audio = audio::Audio::new()?;
+    let audio = audio::Audio::new(&display.sdl().audio()?)?;
     engine.attach_audio(Box::new(audio.clone()));
     let frame_interval = std::time::Duration::from_secs_f64(1.0 / 60.0);
     let mut next_frame = std::time::Instant::now();

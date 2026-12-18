@@ -1,6 +1,5 @@
 use super::*;
 
-#[cfg(not(target_os = "horizon"))]
 pub fn emit_links(
     code: &mut String,
     selected: &[(u64, u32, usize, Vec<Statement>)],

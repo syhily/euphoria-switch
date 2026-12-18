@@ -1,8 +1,9 @@
 use super::*;
 
 mod block_values;
+use block_values::row_run;
 pub use block_values::BlockValues;
-use block_values::{clear_rows, descending_rows, row_run};
+use block_values::{clear_rows, descending_rows};
 #[cfg(yu_aot)]
 use block_values::{move_rows, reset_rows, scan_counted_prefix, scan_prefix};
 #[cfg(yu_aot)]
@@ -31,7 +32,8 @@ pub use emit_links::emit_links;
 
 mod fragmented;
 use fragmented::emit_fragmented_loop;
-pub use fragmented::{emit_fragmented_statement, is_fragmented_loop};
+pub use fragmented::emit_fragmented_statement;
+pub use fragmented::is_fragmented_loop;
 
 mod lower;
 pub use lower::lower;
@@ -40,7 +42,6 @@ mod vm;
 
 #[cfg(yu_aot)]
 include!(env!("YU_AOT_PATH"));
-#[cfg(not(target_os = "horizon"))]
 use std::fmt::Write;
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -116,9 +117,6 @@ pub enum Sink {
     Call(u32),
     Return(u32, u8),
 }
-
-#[cfg(not(target_os = "horizon"))]
-impl BlockValues {}
 
 #[cfg(yu_aot)]
 pub type Native = fn(&mut Vm, &mut ExecState) -> Option<()>;

@@ -1,6 +1,5 @@
 use super::*;
 
-#[cfg(not(target_os = "horizon"))]
 impl BlockValues {
     pub(super) fn operand(reg: &Reg, ids: &[usize]) -> Reg {
         match *reg {
@@ -197,14 +196,12 @@ pub(super) fn descending_rows(
     Some(head)
 }
 
-#[cfg(not(target_os = "horizon"))]
 #[derive(Default)]
 pub struct BlockValues {
     pub live: std::collections::BTreeMap<Reg, usize>,
     pub(super) next: usize,
 }
 
-#[cfg(not(target_os = "horizon"))]
 pub(super) fn row_run(body: &[Statement]) -> usize {
     let [Reg::Load(row), Reg::Imm(first), Reg::Cell(array, 0, 1), ..] = body[0].regs.as_slice()
     else {

@@ -1,12 +1,62 @@
 #[derive(Clone, Copy)]
-#[repr(C)]
 pub struct YuEvent {
     pub kind: u8,
     pub code: u8,
     pub value: u8,
-    pub _padding: u8,
     pub x: f32,
     pub y: f32,
+}
+
+impl YuEvent {
+    pub fn quit() -> Self {
+        Self {
+            kind: 0,
+            code: 0,
+            value: 0,
+            x: 0.0,
+            y: 0.0,
+        }
+    }
+
+    pub fn button(code: u8, pressed: bool) -> Self {
+        Self {
+            kind: 1,
+            code,
+            value: u8::from(pressed),
+            x: 0.0,
+            y: 0.0,
+        }
+    }
+
+    pub fn cursor(x: f32, y: f32) -> Self {
+        Self {
+            kind: 2,
+            code: 0,
+            value: 0,
+            x,
+            y,
+        }
+    }
+
+    pub fn pad_button(button: u8, pressed: bool) -> Self {
+        Self {
+            kind: 3,
+            code: button,
+            value: u8::from(pressed),
+            x: 0.0,
+            y: 0.0,
+        }
+    }
+
+    pub fn axis(kind: u8, x: f32) -> Self {
+        Self {
+            kind,
+            code: 0,
+            value: 0,
+            x,
+            y: 0.0,
+        }
+    }
 }
 
 pub fn apply_axis_event(pointer_stick: &mut (f32, f32), scroll_y: &mut f32, event: &YuEvent) {
@@ -16,6 +66,25 @@ pub fn apply_axis_event(pointer_stick: &mut (f32, f32), scroll_y: &mut f32, even
         7 => *scroll_y = event.x,
         _ => {}
     }
+}
+
+pub(crate) const AXIS_DEADZONE: i16 = 8000;
+
+pub fn axis_value(raw: i16) -> f32 {
+    if raw > -AXIS_DEADZONE && raw < AXIS_DEADZONE {
+        0.0
+    } else if raw < 0 {
+        f32::from(raw) / 32768.0
+    } else {
+        f32::from(raw) / 32767.0
+    }
+}
+
+pub fn map_coordinate(value: f32, start: i32, size: i32) -> f32 {
+    if size <= 0 {
+        return 0.0;
+    }
+    ((value - start as f32) / size as f32).clamp(0.0, 1.0)
 }
 
 pub(crate) const WHEEL_DEADZONE: f32 = 0.35;

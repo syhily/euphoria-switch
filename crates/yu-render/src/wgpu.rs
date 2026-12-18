@@ -15,7 +15,7 @@ pub mod surfaces;
 pub mod text_gpu;
 pub mod textures;
 
-pub use device::{AdapterSummary, AndroidNdkDisplay, DeviceOptions, GpuBackend, GpuContext};
+pub use device::{AdapterSummary, DeviceOptions, GpuBackend, GpuContext};
 pub use readback::ReadbackCache;
 pub use textures::{GpuTexture, RenderTarget, TextureCache};
 

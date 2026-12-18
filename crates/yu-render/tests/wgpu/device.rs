@@ -43,13 +43,6 @@ fn gpu_backend_roundtrips_through_as_str() {
 }
 
 #[test]
-fn android_auto_prefers_vulkan_then_gles() {
-    let ladder = GpuBackend::android_auto_ladder();
-    assert_eq!(ladder[0], ("vulkan", wgpu::Backends::VULKAN));
-    assert_eq!(ladder[1], ("gles", wgpu::Backends::GL));
-}
-
-#[test]
 fn explicit_backend_yields_a_single_step_ladder() {
     assert_eq!(GpuBackend::Vulkan.ladder().len(), 1);
     assert_eq!(GpuBackend::Vulkan.ladder()[0].1, wgpu::Backends::VULKAN);

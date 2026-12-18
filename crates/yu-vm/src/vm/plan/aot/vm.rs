@@ -1,7 +1,6 @@
 use super::*;
 
 impl Vm {
-    #[cfg(not(target_os = "horizon"))]
     pub fn generate_aot(
         mut self,
         counts: &std::collections::BTreeMap<(u32, usize), u64>,

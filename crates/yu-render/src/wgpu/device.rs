@@ -27,8 +27,6 @@ pub struct DeviceOptions {
     pub force_fallback_adapter: bool,
 
     pub limits: wgpu::Limits,
-
-    pub display: Option<AndroidNdkDisplay>,
 }
 
 impl Default for DeviceOptions {
@@ -39,7 +37,6 @@ impl Default for DeviceOptions {
             adapter_name: None,
             force_fallback_adapter: false,
             limits: wgpu::Limits::default(),
-            display: None,
         }
     }
 }
@@ -124,32 +121,7 @@ impl GpuBackend {
         if let Some(backends) = self.backends() {
             return vec![(self.as_str(), backends)];
         }
-        #[cfg(target_os = "android")]
-        {
-            Self::android_auto_ladder()
-        }
-        #[cfg(not(target_os = "android"))]
-        {
-            vec![("primary", wgpu::Backends::PRIMARY)]
-        }
-    }
-
-    pub fn android_auto_ladder() -> Vec<(&'static str, wgpu::Backends)> {
-        vec![
-            ("vulkan", wgpu::Backends::VULKAN),
-            ("gles", wgpu::Backends::GL),
-        ]
-    }
-}
-
-#[derive(Clone, Copy, Debug, Default)]
-pub struct AndroidNdkDisplay;
-
-impl raw_window_handle::HasDisplayHandle for AndroidNdkDisplay {
-    fn display_handle(
-        &self,
-    ) -> Result<raw_window_handle::DisplayHandle<'_>, raw_window_handle::HandleError> {
-        Ok(raw_window_handle::DisplayHandle::android())
+        vec![("primary", wgpu::Backends::PRIMARY)]
     }
 }
 

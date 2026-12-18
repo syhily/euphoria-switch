@@ -147,7 +147,6 @@ impl WindowPlans {
         self.spans.len()
     }
 
-    #[cfg(any(not(target_os = "horizon"), test))]
     pub fn push(&mut self, bytes: &[u8]) {
         let Ok(ops) = crate::expr::decode(bytes) else {
             self.spans.push((0, u32::MAX));

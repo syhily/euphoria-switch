@@ -1,6 +1,5 @@
 use super::*;
 
-#[cfg(not(target_os = "horizon"))]
 pub fn emit(out: &mut String, id: u32, pc: usize, body: &[Statement]) {
     if is_fragmented_loop(body) {
         emit_fragmented_loop(out, id, pc, body);

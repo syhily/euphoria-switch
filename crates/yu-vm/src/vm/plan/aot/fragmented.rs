@@ -18,7 +18,6 @@ pub fn is_fragmented_loop(body: &[Statement]) -> bool {
             .any(|stmt| matches!(stmt.sink, Sink::Loop(..))))
 }
 
-#[cfg(not(target_os = "horizon"))]
 pub fn emit_fragmented_statement(
     out: &mut String,
     id: u32,
@@ -137,7 +136,6 @@ pub fn emit_fragmented_statement(
     val
 }
 
-#[cfg(not(target_os = "horizon"))]
 pub(super) fn emit_fragmented_loop(out: &mut String, id: u32, pc: usize, body: &[Statement]) {
     let Sink::Loop(_) = body[0].sink else {
         unreachable!()

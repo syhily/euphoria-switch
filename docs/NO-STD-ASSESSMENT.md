@@ -21,7 +21,7 @@ Current Switch target setup:
 - Custom target `aarch64-nintendo-switch-newlib`, linked against devkitA64 newlib and libnx.
 - Rust nightly 2026-11-25 with `-Zbuild-std=std,panic_abort`.
 - A roughly 300-line `libc-switch.patch` correcting the aarch64 Horizon newlib ABI.
-- C runtime shims: `switch` side `horizon.c` (sysconf/getrandom/romfs/save), `tls.c` (thread pointer and exit handling), `sdl_shim.c` (SDL2 controller/touch/audio/events), plus zlib and deko3d static libraries.
+- C runtime shims: `switch` side `horizon.c` (sysconf/getrandom). RomFS, save data, the pthread thread-pointer wrapper and the applet exit hook call libnx directly from `yu-platform`; SDL2 is reached through the `sdl2` crate (events, touch, game controllers, audio queue), plus zlib and deko3d static libraries.
 - Rendering: `yu-backend-deko3d` implements the `wgpu-hal` traits; `wgpu 31` uses default features; `pollster` drives async calls.
 
 The full workspace contains roughly 1,600 `std::` references, including tests and host tools; tests and host-only tools such as `yu-translate` can keep using `std`. The runtime capabilities actually needed from `std` are:
@@ -64,7 +64,7 @@ This assessment fetched and inspected the actual sources of `nx` (tag `0.6.0`), 
 - **Synchronization**: `Mutex`, `RwLock`, futex wait queues, built on `lock_api` and atomics.
 - **Panic/diagnostics**: `simple_panic_handler`, leveled `abort`, and `LmLogger`/`SvcOutputLogger`/file logging.
 - **Service IPC**: Pure-Rust CMIF/hipc implementation covering client definitions for `fsp-srv`, `hid`, `applet`, `nv`, `vi`, `audout:u`, and others.
-- **Input**: `nx::input::Context` reads HID shared memory directly and exposes buttons, sticks, touch, and keyboard state, covering most of what `sdl_shim.c` does today for controllers and touch.
+- **Input**: `nx::input::Context` reads HID shared memory directly and exposes buttons, sticks, touch, and keyboard state, covering most of what the SDL2 Switch port does today for controllers and touch.
 - **Filesystem**: `nx::fs` mounts the SD card over fsp IPC and provides open/read/write/directory traversal/create/delete/rename using an `embedded-io`-style API.
 - **GPU base layer**: `nx::gpu` provides vi/nv services, binder, graphic buffers, `Surface`, and `CanvasManager`/`BufferedCanvas` (a CPU-written framebuffer 2D canvas).
 - **Randomness**: `nx::rand` backed by the `spl` CSRNG service.
@@ -109,9 +109,9 @@ This assessment fetched and inspected the actual sources of `nx` (tag `0.6.0`), 
 Idea: the final Rust binary is `#![no_std]` + `alloc`, without `std` or the `rust-libc` crate, but still starts through devkitA64 newlib + libnx and calls a small number of hand-written C ABI declarations or a small C shim:
 
 - Allocator: implement `GlobalAlloc` on `malloc/free/memalign`, or manage a heap from `svcSetHeapSize`.
-- Threads/sync: call pthread/newlib directly (reusing the existing `tls.c` TPIDR0 wrapper) or libnx `threadCreate`; use futex/atomics for Mutex.
+- Threads/sync: call pthread/newlib directly (reusing the existing TPIDR0 wrapper in `yu-platform::horizon`) or libnx `threadCreate`; use futex/atomics for Mutex.
 - Files/time: call newlib POSIX `fopen/opendir/stat/clock_gettime`, or keep the existing C shim; no Rust `std::fs`/`std::path`.
-- Rendering/fonts/images/audio: **keep** deko3d, the SDL2 shim, zlib, and FreeType without porting them to `nx`.
+- Rendering/fonts/images/audio: **keep** deko3d, the SDL2 layer, zlib, and FreeType without porting them to `nx`.
 - Rust-side work: convert all crates to `no_std + alloc`, eliminate `std::thread/fs/path/time/env/io/sync`, and add small wrappers for threads, channels, time, and files.
 
 Pros:
@@ -181,7 +181,7 @@ Acceptance: all host `cargo test` suites stay green, and each crate compiles und
 
 - `wgpu`: switch to `default-features = false` with only the required features; verify the no-std `wgpu-core`/`wgpu-hal` combination with the first-party deko3d HAL; replace `pollster` with a small block_on.
 - `yu-backend-deko3d`: move std containers to `alloc`, replace `parking_lot` with platform locks, move shader manifest/read to the platform file API; keep the deko3d FFI.
-- `yu-host`: replace `main`/startup, the SDL shim, error reporting, audio/input, and save mounting; on B2 only a thin C bridge is needed for existing SDL/deko3d.
+- `yu-host`: replace `main`/startup, the SDL2 layer, error reporting, audio/input, and save mounting; on B2 only a thin C bridge is needed for existing SDL/deko3d.
 - Packaging: verify ELF→NSO/NSP, romfs/control, and save permissions match the current output.
 
 ### Phase 4: Integration, performance, and stability regression (~2–4 weeks)
@@ -198,7 +198,7 @@ Acceptance: all host `cargo test` suites stay green, and each crate compiles und
 | `wgpu 31` cannot use a custom HAL after disabling std features | Medium-high | PoC with standalone `cargo check` + on-device test; file wgpu issues/patches if needed, or evaluate a direct deko3d layer |
 | FreeType/SDL2 blocked by the no-std toolchain | Medium-high | B2 keeps newlib C calls; B1 needs pure-Rust replacements and glyph parity checks |
 | Behavior/performance regressions from replacing `image`/Vorbis/Opus | Medium | Keep decode regression fixtures; compare features first; fork minimal no-std support only when needed |
-| Thread/TLS/panic/allocator crashes on Horizon | Medium-high | Reuse the proven `tls.c` or nx threads; stress-test in Phase 0; keep `error.txt` diagnostics |
+| Thread/TLS/panic/allocator crashes on Horizon | Medium-high | Reuse the proven TPIDR0 wrapper in `yu-platform::horizon` or nx threads; stress-test in Phase 0; keep `error.txt` diagnostics |
 | Nightly/`nx` API churn | Medium | Pin toolchain and nx commit; validate inside CI/Docker; do not depend on "latest nightly" |
 | Underestimated effort | Medium | Let the Phase 0 gate decide whether to continue; merge crate by crate instead of long-lived branches |
 
