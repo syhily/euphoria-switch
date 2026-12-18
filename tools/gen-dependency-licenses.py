@@ -40,7 +40,6 @@ SPDX_IDS = {
     "GPL-3.0-or-later": "GPL-3.0-or-later",
     "GPL-3.0": "GPL-3.0-or-later",
     "LGPL-3.0-or-later": "GPL-3.0-or-later",
-    "Libpng": "Libpng",
 }
 
 

@@ -15,8 +15,6 @@ use yu_gfx::{ImageFormat, TextureRef};
 use yu_log::{Boundary, Diag, Severity};
 use yu_vfs::{Codec, DataSource, EntryKind, LookupKey};
 
-#[cfg(any(target_os = "android", target_os = "horizon"))]
-use crate::core::tuning::PngBackend;
 use crate::core::tuning::RenderTuning;
 
 pub mod code {
@@ -284,8 +282,7 @@ fn source_has_alpha_channel(bytes: &[u8]) -> bool {
     false
 }
 
-#[cfg(any(target_os = "android", target_os = "horizon"))]
-fn is_png(bytes: &[u8]) -> bool {
+pub(super) fn is_png(bytes: &[u8]) -> bool {
     bytes.starts_with(&[0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a])
 }
 

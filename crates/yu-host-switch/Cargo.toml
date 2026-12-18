@@ -22,7 +22,7 @@ raw-window-handle = "0.6"
 wgpu = "31"
 
 [build-dependencies]
-image = { version = "0.25", default-features = false, features = ["png"] }
+rusty_png = "0.3"
 
 [dev-dependencies]
 yu-test-support = { path = "../yu-test-support" }

@@ -223,11 +223,13 @@ fn copy_keeps_pixels_after_same_size_asset_update() {
 #[test]
 #[ignore = "requires a GPU adapter"]
 fn warm_uploads_refill_after_worker_queue_saturates() {
-    use image::ImageEncoder;
     let mut png = Vec::new();
-    image::codecs::png::PngEncoder::new(&mut png)
-        .write_image(&[1, 2, 3, 255], 1, 1, image::ExtendedColorType::Rgba8)
-        .unwrap();
+    let mut encoder = rusty_png::Encoder::new(&mut png, 1, 1);
+    encoder.set_color(rusty_png::ColorType::Rgba);
+    encoder.set_depth(rusty_png::BitDepth::Eight);
+    let mut writer = encoder.write_header().unwrap();
+    writer.write_image_data(&[1, 2, 3, 255]).unwrap();
+    writer.finish().unwrap();
     let mut source = MemSource::new(Codec::Cp932);
     let keys: Vec<_> = (0..45).map(|i| format!("ui/{i}").into_bytes()).collect();
     for key in &keys {

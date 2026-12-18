@@ -10,7 +10,8 @@ backend-soft = []
 backend-wgpu = ["dep:wgpu", "dep:raw-window-handle", "dep:bytemuck", "dep:pollster"]
 
 [dependencies]
-image = { version = "0.25", default-features = false, features = ["bmp", "gif", "jpeg", "png", "webp"] }
+image = { version = "0.25", default-features = false, features = ["bmp", "gif", "jpeg", "webp"] }
+rusty_png = "0.3"
 log = "0.4"
 rustc-hash = "2"
 yu-font = { path = "../yu-font" }
@@ -27,9 +28,6 @@ raw-window-handle = { version = "0.6", optional = true }
 yu-test-support = { path = "../yu-test-support" }
 naga = { version = "31", features = ["wgsl-in"] }
 
-[target.'cfg(target_os = "android")'.dependencies]
-libpng-sys = { version = "1.1", default-features = false, features = ["build", "libz-sys"] }
-
 [lib]
 name = "yu_render"
 path = "src/lib.rs"
@@ -37,5 +35,3 @@ path = "src/lib.rs"
 [target.'cfg(target_os = "horizon")'.dependencies]
 yu-backend-deko3d = { path = "../yu-backend-deko3d" }
 
-[build-dependencies]
-cc = "1"

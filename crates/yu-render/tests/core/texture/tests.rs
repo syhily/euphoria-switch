@@ -1,5 +1,4 @@
-use image::codecs::png::PngEncoder;
-use image::{ExtendedColorType, ImageEncoder, Rgba, RgbaImage};
+use image::{Rgba, RgbaImage};
 use rustc_hash::FxHashSet;
 use yu_gfx::surface::Texture;
 use yu_gfx::{ImageFormat, TextureRef};
@@ -171,19 +170,22 @@ fn png_2x1() -> Vec<u8> {
             Rgba([0, 255, 0, 128])
         }
     });
-    let mut out = Vec::new();
-    PngEncoder::new(&mut out)
-        .write_image(img.as_raw(), 2, 1, ExtendedColorType::Rgba8)
-        .expect("encode fixture png");
-    out
+    encode_rgba8(2, 1, img.as_raw())
 }
 
 fn png_solid(rgba: [u8; 4]) -> Vec<u8> {
     let img = RgbaImage::from_pixel(2, 1, Rgba(rgba));
+    encode_rgba8(2, 1, img.as_raw())
+}
+
+fn encode_rgba8(width: u32, height: u32, data: &[u8]) -> Vec<u8> {
     let mut out = Vec::new();
-    PngEncoder::new(&mut out)
-        .write_image(img.as_raw(), 2, 1, ExtendedColorType::Rgba8)
-        .expect("encode fixture png");
+    let mut encoder = rusty_png::Encoder::new(&mut out, width, height);
+    encoder.set_color(rusty_png::ColorType::Rgba);
+    encoder.set_depth(rusty_png::BitDepth::Eight);
+    let mut writer = encoder.write_header().expect("encode fixture png");
+    writer.write_image_data(data).expect("encode fixture png");
+    writer.finish().expect("encode fixture png");
     out
 }
 

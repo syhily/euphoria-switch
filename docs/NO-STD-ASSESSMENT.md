@@ -10,7 +10,7 @@ Assessment date: 2026-12-16
 | --- | --- |
 | Can a pure `no_std` Rust program run on Switch? | **Yes.** `aarch64-switch-rs/nx` 0.6.0 is already a working `#![no_std]` + `alloc` userland runtime example with `rrt0` startup, heap allocator, threads, synchronization, HID input, filesystem access, and pure-Rust IPC. |
 | Can we eliminate the `rust-libc` patch? | **Yes, provided the final binary does not link `std`.** Converting only some crates to `no_std` while the final binary still uses `std` leaves the patch necessary. |
-| Can `aarch64-switch-rs/nx` replace the current runtime? | **Conditionally feasible, high risk.** The main obstacle is that the current rendering stack uses `wgpu` + a first-party deko3d HAL + libnx `nwindow` + SDL2 + libpng/FreeType/zlib. `nx` only provides a pure-Rust 2D framebuffer canvas, has no deko3d/wgpu backend, and does not provide ready-made upper layers for audio output or SaveData mounting. |
+| Can `aarch64-switch-rs/nx` replace the current runtime? | **Conditionally feasible, high risk.** The main obstacle is that the current rendering stack uses `wgpu` + a first-party deko3d HAL + libnx `nwindow` + SDL2 + FreeType/zlib. `nx` only provides a pure-Rust 2D framebuffer canvas, has no deko3d/wgpu backend, and does not provide ready-made upper layers for audio output or SaveData mounting. |
 | How long would a full conversion take? | Roughly **10–18 person-weeks** (about 2–4 months) for a full-time engineer, starting with a 1–2 week proof of concept for the high-risk items. Spending that to remove a 300-line libc patch has a poor return on investment. |
 | Recommended approach | If there is no hard "zero std" requirement: **keep the current std + libc patch**. If a pure-Rust direction is genuinely required: **run a 1–2 week proof of concept proving `nx` + `wgpu`/deko3d can coexist and present frames**, then migrate in phases. Do not attempt a big-bang rewrite. |
 
@@ -21,7 +21,7 @@ Current Switch target setup:
 - Custom target `aarch64-nintendo-switch-newlib`, linked against devkitA64 newlib and libnx.
 - Rust nightly 2026-11-25 with `-Zbuild-std=std,panic_abort`.
 - A roughly 300-line `libc-switch.patch` correcting the aarch64 Horizon newlib ABI.
-- C runtime shims: `switch` side `horizon.c` (sysconf/getrandom/romfs/save), `tls.c` (thread pointer and exit handling), `sdl_shim.c` (SDL2 controller/touch/audio/events), plus libpng, zlib, and deko3d static libraries.
+- C runtime shims: `switch` side `horizon.c` (sysconf/getrandom/romfs/save), `tls.c` (thread pointer and exit handling), `sdl_shim.c` (SDL2 controller/touch/audio/events), plus zlib and deko3d static libraries.
 - Rendering: `yu-backend-deko3d` implements the `wgpu-hal` traits; `wgpu 31` uses default features; `pollster` drives async calls.
 
 The full workspace contains roughly 1,600 `std::` references, including tests and host tools; tests and host-only tools such as `yu-translate` can keep using `std`. The runtime capabilities actually needed from `std` are:
@@ -42,7 +42,7 @@ Third-party dependency `std` status:
 | --- | --- | --- | --- |
 | `wgpu` 31 / `wgpu-hal` 31 / `naga` 31 | GPU abstraction and shaders | Source crates are already `#![no_std]`, but current default features enable `std`, dx12/metal/vulkan/gles, etc. | Disable default features and enable only what the custom HAL needs; verify the `wgpu-core` no-std combination |
 | `pollster` | Blocks on wgpu futures | Uses std | Small; replace with a small hand-written `block_on` |
-| `image` 0.25 | PNG/JPEG/GIF/WebP decode and PNG encode | Uses std | Larger; replace with pure-Rust no-std decoders or keep a libpng C bridge |
+| `image` 0.25 | JPEG/GIF/WebP/BMP decode | Uses std | Larger; replace with pure-Rust no-std decoders (PNG decode and encode already go through the pure-Rust `rusty_png`) |
 | `freetype-rs` + C FreeType | Glyph rasterization | Rust wrapper and C library rely on newlib | Larger; use a pure-Rust rasterizer or keep a C bridge |
 | `fontdb` 0.24 | Font enumeration/matching | Source depends on std (`std`/`fs` features) | Medium; the project already uses `ttf-parser` (no-std), so replace with a lightweight font index |
 | `ttf-parser` | Font parsing/metrics | Already supports no-std | No action |
@@ -86,7 +86,7 @@ This assessment fetched and inspected the actual sources of `nx` (tag `0.6.0`), 
 
 ### 3.3 Conclusion on the Stack
 
-`aarch64-switch-rs` **is sufficient as the skeleton of a pure-Rust no-std runtime**. For a small 2D framebuffer homebrew tool, migration would be fairly smooth. This project is different: it is a heavy game runtime built around **deko3d + wgpu-hal + FreeType/libpng/SDL2 + multi-threaded asset pipelines**, and `nx` does not currently cover the critical 3D rendering interop layer. "Adopting nx" is therefore not a simple replacement.
+`aarch64-switch-rs` **is sufficient as the skeleton of a pure-Rust no-std runtime**. For a small 2D framebuffer homebrew tool, migration would be fairly smooth. This project is different: it is a heavy game runtime built around **deko3d + wgpu-hal + FreeType/SDL2 + multi-threaded asset pipelines**, and `nx` does not currently cover the critical 3D rendering interop layer. "Adopting nx" is therefore not a simple replacement.
 
 ## 4. Three Viable Routes
 
@@ -111,7 +111,7 @@ Idea: the final Rust binary is `#![no_std]` + `alloc`, without `std` or the `rus
 - Allocator: implement `GlobalAlloc` on `malloc/free/memalign`, or manage a heap from `svcSetHeapSize`.
 - Threads/sync: call pthread/newlib directly (reusing the existing `tls.c` TPIDR0 wrapper) or libnx `threadCreate`; use futex/atomics for Mutex.
 - Files/time: call newlib POSIX `fopen/opendir/stat/clock_gettime`, or keep the existing C shim; no Rust `std::fs`/`std::path`.
-- Rendering/fonts/images/audio: **keep** deko3d, the SDL2 shim, libpng, zlib, and FreeType without porting them to `nx`.
+- Rendering/fonts/images/audio: **keep** deko3d, the SDL2 shim, zlib, and FreeType without porting them to `nx`.
 - Rust-side work: convert all crates to `no_std + alloc`, eliminate `std::thread/fs/path/time/env/io/sync`, and add small wrappers for threads, channels, time, and files.
 
 Pros:
@@ -134,7 +134,7 @@ Cons:
 | Eliminates rust-libc patch | No | Yes | Yes |
 | Eliminates newlib/libc C dependency | No | Yes | No (may keep C libraries) |
 | Reuses current deko3d/wgpu renderer | Yes | High risk / needs bridge or rewrite | Yes |
-| Reuses SDL2/libpng/FreeType | Yes | Mostly no; needs pure-Rust replacements | Yes |
+| Reuses SDL2/FreeType | Yes | Mostly no; needs pure-Rust replacements | Yes |
 | Platform API maturity | High | Low-medium (nx 0.6.0 gaps) | High (libnx/newlib mature) |
 | Long-term pure-Rust direction | Poor | Best | Medium |
 | Recommendation today | **Default recommendation** | Only with explicit long-term investment | First PoC choice if no-std is mandatory |
@@ -196,7 +196,7 @@ Acceptance: all host `cargo test` suites stay green, and each crate compiles und
 | --- | --- | --- |
 | `nx` conflicts with deko3d/libnx startup or services | High | Validate with a minimal sample in Phase 0; if unsolvable, switch to B2 or stay on A |
 | `wgpu 31` cannot use a custom HAL after disabling std features | Medium-high | PoC with standalone `cargo check` + on-device test; file wgpu issues/patches if needed, or evaluate a direct deko3d layer |
-| FreeType/libpng/SDL2 blocked by the no-std toolchain | Medium-high | B2 keeps newlib C calls; B1 needs pure-Rust replacements and glyph/image parity checks |
+| FreeType/SDL2 blocked by the no-std toolchain | Medium-high | B2 keeps newlib C calls; B1 needs pure-Rust replacements and glyph parity checks |
 | Behavior/performance regressions from replacing `image`/Vorbis/Opus | Medium | Keep decode regression fixtures; compare features first; fork minimal no-std support only when needed |
 | Thread/TLS/panic/allocator crashes on Horizon | Medium-high | Reuse the proven `tls.c` or nx threads; stress-test in Phase 0; keep `error.txt` diagnostics |
 | Nightly/`nx` API churn | Medium | Pin toolchain and nx commit; validate inside CI/Docker; do not depend on "latest nightly" |
@@ -205,7 +205,7 @@ Acceptance: all host `cargo test` suites stay green, and each crate compiles und
 ## 7. Final Recommendation
 
 1. **It is not that "no-std is impossible"**: `aarch64-switch-rs` has already proven that a pure-Rust `no_std + alloc` runtime runs on Horizon; rrt0, heap, threads, sync, input, FS, and IPC all have existing foundations.
-2. **For this project today, a full switch to nx no-std is neither cheap nor low-risk**: the core blocker is not Rust syntax conversion, but the **deko3d/wgpu rendering stack, the SDL2/FreeType/libpng C dependencies, and audio/save service wrappers**.
+2. **For this project today, a full switch to nx no-std is neither cheap nor low-risk**: the core blocker is not Rust syntax conversion, but the **deko3d/wgpu rendering stack, the SDL2/FreeType C dependencies, and audio/save service wrappers**.
 3. If proceeding toward no-std, the recommended order is:
    - Run the **Phase 0 PoC** to validate both B1 (nx + deko3d) and B2 (no-std + libnx/newlib FFI).
    - If the goal is to drop `std` quickly while keeping the existing rendering/audio assets, **B2 is more realistic**.

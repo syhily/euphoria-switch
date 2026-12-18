@@ -8,13 +8,18 @@ the project's own GPL-3.0-or-later LICENSE and are not listed here.
 Crate inventory
 ---------------
 - adler2 2.0.1 — 0BSD OR MIT OR Apache-2.0
+- aho-corasick 1.1.5 — Unlicense OR MIT
 - allocator-api2 0.2.22 — MIT OR Apache-2.0
 - android_system_properties 0.1.7 — MIT OR Apache-2.0
+- anyhow 1.0.105 — MIT OR Apache-2.0
 - arrayvec 0.7.9 — MIT OR Apache-2.0
+- ascii 1.1.0 — Apache-2.0 OR MIT
 - ash 0.38.0+1.3.281 — MIT OR Apache-2.0
 - autocfg 1.5.1 — Apache-2.0 OR MIT
+- base64 0.22.1 — MIT OR Apache-2.0
 - bit-set 0.11.1 — Apache-2.0 OR MIT
 - bit-vec 0.10.2 — Apache-2.0 OR MIT
+- bitflags 1.3.2 — MIT/Apache-2.0
 - bitflags 2.13.2 — MIT OR Apache-2.0
 - block-buffer 0.10.4 — MIT OR Apache-2.0
 - block2 0.6.2 — MIT
@@ -26,6 +31,7 @@ Crate inventory
 - cc 1.13.0 — MIT OR Apache-2.0
 - cfg-if 1.0.5 — MIT OR Apache-2.0
 - cfg_aliases 0.2.2 — MIT
+- chunked_transfer 1.5.0 — MIT OR Apache-2.0
 - codespan-reporting 0.13.1 — Apache-2.0
 - color_quant 1.1.0 — MIT
 - concurrent-queue 2.5.0 — Apache-2.0 OR MIT
@@ -40,10 +46,10 @@ Crate inventory
 - dispatch2 0.3.1 — Zlib OR Apache-2.0 OR MIT
 - dlib 0.5.3 — MIT
 - document-features 0.2.12 — MIT OR Apache-2.0
-- dunce 1.0.5 — CC0-1.0 OR MIT-0 OR Apache-2.0
 - encoding_rs 0.8.44 — (Apache-2.0 OR MIT) AND BSD-3-Clause
 - equivalent 1.0.3 — Apache-2.0 OR MIT
-- fdeflate 0.3.7 — MIT OR Apache-2.0
+- errno 0.3.15 — MIT OR Apache-2.0
+- fastrand 2.5.0 — Apache-2.0 OR MIT
 - find-msvc-tools 0.1.17 — MIT OR Apache-2.0
 - flate2 1.1.11 — MIT OR Apache-2.0
 - foldhash 0.2.0 — Zlib
@@ -65,9 +71,11 @@ Crate inventory
 - hashbrown 0.16.1 — MIT OR Apache-2.0
 - hashbrown 0.17.2 — MIT OR Apache-2.0
 - hound 3.5.1 — Apache-2.0
+- httpdate 1.0.3 — MIT OR Apache-2.0
 - image 0.25.10 — MIT OR Apache-2.0
 - image-webp 0.2.5 — MIT OR Apache-2.0
 - indexmap 2.14.2 — Apache-2.0 OR MIT
+- itoa 1.0.19 — MIT OR Apache-2.0
 - jni-sys 0.3.1 — MIT OR Apache-2.0
 - jni-sys 0.4.1 — MIT OR Apache-2.0
 - jni-sys-macros 0.4.1 — MIT OR Apache-2.0
@@ -78,15 +86,14 @@ Crate inventory
 - libc 0.2.191 — MIT OR Apache-2.0
 - libloading 0.8.9 — ISC
 - libm 0.2.16 — MIT
-- libpng-sys 1.1.11 — Libpng
 - libz-sys 1.1.22 — MIT OR Apache-2.0
+- linux-raw-sys 0.12.1 — Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT
 - litrs 1.1.0 — MIT OR Apache-2.0
 - lock_api 0.4.14 — MIT OR Apache-2.0
 - log 0.4.35 — MIT OR Apache-2.0
 - macro_rules_attribute 0.2.3 — Apache-2.0 OR MIT OR Zlib
 - macro_rules_attribute-proc_macro 0.2.3 — Apache-2.0 OR MIT OR Zlib
 - memchr 2.8.4 — Unlicense OR MIT
-- miniz_oxide 0.8.9 — MIT OR Zlib OR Apache-2.0
 - miniz_oxide 0.9.1 — MIT OR Zlib OR Apache-2.0
 - moxcms 0.8.1 — BSD-3-Clause OR Apache-2.0
 - multiversion_no_op 1.0.0 — Apache-2.0 OR MIT
@@ -113,7 +120,6 @@ Crate inventory
 - pastey 0.2.3 — MIT OR Apache-2.0
 - pin-project-lite 0.2.19 — Apache-2.0 OR MIT
 - pkg-config 0.3.34 — MIT OR Apache-2.0
-- png 0.18.1 — MIT OR Apache-2.0
 - pollster 0.4.0 — Apache-2.0/MIT
 - portable-atomic 1.15.0 — Apache-2.0 OR MIT
 - portable-atomic-util 0.2.8 — Apache-2.0 OR MIT
@@ -121,6 +127,7 @@ Crate inventory
 - presser 0.3.1 — MIT OR Apache-2.0
 - proc-macro2 1.0.107 — MIT OR Apache-2.0
 - profiling 1.0.18 — MIT OR Apache-2.0
+- pulldown-cmark 0.13.6 — MIT
 - pxfm 0.1.30 — BSD-3-Clause OR Apache-2.0
 - quick-error 2.0.1 — MIT/Apache-2.0
 - quote 1.0.47 — MIT OR Apache-2.0
@@ -129,14 +136,21 @@ Crate inventory
 - raw-window-handle 0.6.2 — MIT OR Apache-2.0 OR Zlib
 - raw-window-metal 1.1.0 — MIT OR Apache-2.0
 - redox_syscall 0.5.18 — MIT
+- regex 1.13.2 — MIT OR Apache-2.0
+- regex-automata 0.4.19 — MIT OR Apache-2.0
+- regex-syntax 0.8.12 — MIT OR Apache-2.0
 - renderdoc-sys 1.1.0 — MIT OR Apache-2.0
 - rustc-hash 1.1.0 — Apache-2.0/MIT
 - rustc-hash 2.1.4 — Apache-2.0 OR MIT
+- rustix 1.1.6 — Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT
 - rustversion 1.0.23 — MIT OR Apache-2.0
+- rusty_png 0.3.3 — MIT OR Apache-2.0
+- rusty_zlib 0.1.5 — Zlib
 - scopeguard 1.2.0 — MIT OR Apache-2.0
 - serde 1.0.229 — MIT OR Apache-2.0
 - serde_core 1.0.229 — MIT OR Apache-2.0
 - serde_derive 1.0.229 — MIT OR Apache-2.0
+- serde_json 1.0.157 — MIT OR Apache-2.0
 - sha1 0.10.7 — MIT OR Apache-2.0
 - sha2 0.10.9 — MIT OR Apache-2.0
 - shlex 2.0.1 — MIT OR Apache-2.0
@@ -151,15 +165,19 @@ Crate inventory
 - static_assertions 1.1.0 — MIT OR Apache-2.0
 - syn 2.0.119 — MIT OR Apache-2.0
 - syn 3.0.10 — MIT OR Apache-2.0
+- tempfile 3.27.0 — MIT OR Apache-2.0
 - termcolor 1.4.1 — Unlicense OR MIT
 - thiserror 2.0.21 — MIT OR Apache-2.0
 - thiserror-impl 2.0.21 — MIT OR Apache-2.0
 - time 0.3.55 — MIT OR Apache-2.0
 - time-core 0.1.9 — MIT OR Apache-2.0
+- time-macros 0.2.32 — MIT OR Apache-2.0
+- tiny_http 0.12.0 — MIT OR Apache-2.0
 - tinyvec 1.13.3 — Zlib OR Apache-2.0 OR MIT
 - tokio 1.54.1 — MIT
 - ttf-parser 0.25.1 — MIT OR Apache-2.0
 - typenum 1.20.1 — MIT OR Apache-2.0
+- unicase 2.10.0 — MIT OR Apache-2.0
 - unicode-ident 1.0.27 — (MIT OR Apache-2.0) AND Unicode-3.0
 - unicode-width 0.2.3 — MIT OR Apache-2.0
 - vcpkg 0.2.15 — MIT/Apache-2.0
@@ -185,38 +203,24 @@ Crate inventory
 - wgpu-sync 31.0.1 — MIT OR Apache-2.0
 - wgpu-types 31.0.1 — MIT OR Apache-2.0
 - winapi-util 0.1.11 — Unlicense OR MIT
-- windows 0.58.0 — MIT OR Apache-2.0
 - windows 0.62.2 — MIT OR Apache-2.0
 - windows-collections 0.3.2 — MIT OR Apache-2.0
-- windows-core 0.58.0 — MIT OR Apache-2.0
 - windows-core 0.62.2 — MIT OR Apache-2.0
 - windows-future 0.3.2 — MIT OR Apache-2.0
-- windows-implement 0.58.0 — MIT OR Apache-2.0
 - windows-implement 0.60.2 — MIT OR Apache-2.0
-- windows-interface 0.58.0 — MIT OR Apache-2.0
 - windows-interface 0.59.3 — MIT OR Apache-2.0
 - windows-link 0.2.1 — MIT OR Apache-2.0
 - windows-numerics 0.3.1 — MIT OR Apache-2.0
-- windows-result 0.2.0 — MIT OR Apache-2.0
 - windows-result 0.4.1 — MIT OR Apache-2.0
-- windows-strings 0.1.0 — MIT OR Apache-2.0
 - windows-strings 0.5.1 — MIT OR Apache-2.0
 - windows-sys 0.61.2 — MIT OR Apache-2.0
-- windows-targets 0.52.6 — MIT OR Apache-2.0
 - windows-threading 0.2.1 — MIT OR Apache-2.0
-- windows_aarch64_gnullvm 0.52.6 — MIT OR Apache-2.0
-- windows_aarch64_msvc 0.52.6 — MIT OR Apache-2.0
-- windows_i686_gnu 0.52.6 — MIT OR Apache-2.0
-- windows_i686_gnullvm 0.52.6 — MIT OR Apache-2.0
-- windows_i686_msvc 0.52.6 — MIT OR Apache-2.0
-- windows_x86_64_gnu 0.52.6 — MIT OR Apache-2.0
-- windows_x86_64_gnullvm 0.52.6 — MIT OR Apache-2.0
-- windows_x86_64_msvc 0.52.6 — MIT OR Apache-2.0
 - wit-bindgen 0.57.1 — Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT
 - xml-rs 0.8.29 — MIT
 - zerocopy 0.8.66 — BSD-2-Clause OR Apache-2.0 OR MIT
 - zerocopy-derive 0.8.66 — BSD-2-Clause OR Apache-2.0 OR MIT
 - zlib-rs 0.6.9 — Zlib
+- zmij 1.0.23 — MIT
 - zune-core 0.5.4 — MIT OR Apache-2.0 OR Zlib
 - zune-jpeg 0.5.15 — MIT OR Apache-2.0 OR Zlib
 
@@ -237,37 +241,37 @@ THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH RE
 --- Apache-2.0 ---
 
 Used by:
-  adler2, allocator-api2, android_system_properties, arrayvec, ash, autocfg,
-  bit-set, bit-vec, bitflags, block-buffer, bumpalo, bytemuck,
-  bytemuck_derive, cc, cfg-if, codespan-reporting, concurrent-queue,
-  cpufeatures, crc32fast, crossbeam-utils, crypto-common, deranged, digest,
-  dispatch2, document-features, dunce, encoding_rs, equivalent, fdeflate,
-  find-msvc-tools, flate2, futures-core, futures-task, futures-util,
-  getrandom, gif, gl_generator, glow, glutin_wgl_sys, gpu-allocator, half,
-  hashbrown, hound, image, image-webp, indexmap, jni-sys, jni-sys-macros,
-  js-sys, khronos_api, lewton, libc, libz-sys, litrs, lock_api, log,
+  adler2, allocator-api2, android_system_properties, anyhow, arrayvec,
+  ascii, ash, autocfg, base64, bit-set, bit-vec, bitflags, block-buffer,
+  bumpalo, bytemuck, bytemuck_derive, cc, cfg-if, chunked_transfer,
+  codespan-reporting, concurrent-queue, cpufeatures, crc32fast, crossbeam-
+  utils, crypto-common, deranged, digest, dispatch2, document-features,
+  encoding_rs, equivalent, errno, fastrand, find-msvc-tools, flate2,
+  futures-core, futures-task, futures-util, getrandom, gif, gl_generator,
+  glow, glutin_wgl_sys, gpu-allocator, half, hashbrown, hound, httpdate,
+  image, image-webp, indexmap, itoa, jni-sys, jni-sys-macros, js-sys,
+  khronos_api, lewton, libc, libz-sys, linux-raw-sys, litrs, lock_api, log,
   macro_rules_attribute, macro_rules_attribute-proc_macro, miniz_oxide,
   moxcms, multiversion_no_op, naga, naga-types, ndk-sys, num-conv, num-
   traits, num_threads, objc2-core-foundation, objc2-core-graphics, objc2-io-
   surface, objc2-metal, objc2-quartz-core, once_cell, parking_lot,
-  parking_lot_core, pastey, pin-project-lite, pkg-config, png, portable-
-  atomic, portable-atomic-util, powerfmt, presser, proc-macro2, profiling,
-  pxfm, quote, r-efi, range-alloc, raw-window-handle, raw-window-metal,
-  renderdoc-sys, rustc-hash, rustversion, scopeguard, serde, serde_core,
-  serde_derive, sha1, sha2, shlex, simdutf8, smallvec, spirv,
-  static_assertions, syn, thiserror, thiserror-impl, time, time-core,
-  tinyvec, ttf-parser, typenum, unicode-ident, unicode-width, wasi, wasip2,
-  wasm-bindgen, wasm-bindgen-futures, wasm-bindgen-macro, wasm-bindgen-
-  macro-support, wasm-bindgen-shared, web-sys, weezl, wgpu, wgpu-core, wgpu-
-  core-deps-apple, wgpu-core-deps-emscripten, wgpu-core-deps-linux-android-
-  bsd, wgpu-core-deps-windows, wgpu-hal, wgpu-naga-bridge, wgpu-sync, wgpu-
-  types, windows, windows-collections, windows-core, windows-future,
-  windows-implement, windows-interface, windows-link, windows-numerics,
-  windows-result, windows-strings, windows-sys, windows-targets, windows-
-  threading, windows_aarch64_gnullvm, windows_aarch64_msvc,
-  windows_i686_gnu, windows_i686_gnullvm, windows_i686_msvc,
-  windows_x86_64_gnu, windows_x86_64_gnullvm, windows_x86_64_msvc, wit-
-  bindgen, zerocopy, zerocopy-derive, zune-core, zune-jpeg
+  parking_lot_core, pastey, pin-project-lite, pkg-config, portable-atomic,
+  portable-atomic-util, powerfmt, presser, proc-macro2, profiling, pxfm,
+  quote, r-efi, range-alloc, raw-window-handle, raw-window-metal, regex,
+  regex-automata, regex-syntax, renderdoc-sys, rustc-hash, rustix,
+  rustversion, rusty_png, scopeguard, serde, serde_core, serde_derive,
+  serde_json, sha1, sha2, shlex, simdutf8, smallvec, spirv,
+  static_assertions, syn, tempfile, thiserror, thiserror-impl, time, time-
+  core, time-macros, tiny_http, tinyvec, ttf-parser, typenum, unicase,
+  unicode-ident, unicode-width, wasi, wasip2, wasm-bindgen, wasm-bindgen-
+  futures, wasm-bindgen-macro, wasm-bindgen-macro-support, wasm-bindgen-
+  shared, web-sys, weezl, wgpu, wgpu-core, wgpu-core-deps-apple, wgpu-core-
+  deps-emscripten, wgpu-core-deps-linux-android-bsd, wgpu-core-deps-windows,
+  wgpu-hal, wgpu-naga-bridge, wgpu-sync, wgpu-types, windows, windows-
+  collections, windows-core, windows-future, windows-implement, windows-
+  interface, windows-link, windows-numerics, windows-result, windows-
+  strings, windows-sys, windows-threading, wit-bindgen, zerocopy, zerocopy-
+  derive, zune-core, zune-jpeg
 
 Apache License
 Version 2.0, January 2004
@@ -375,133 +379,6 @@ Redistribution and use in source and binary forms, with or without modification,
 
 THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
---- CC0-1.0 ---
-
-Used by:
-  dunce
-
-Creative Commons Legal Code
-
-CC0 1.0 Universal
-
-    CREATIVE COMMONS CORPORATION IS NOT A LAW FIRM AND DOES NOT PROVIDE
-    LEGAL SERVICES. DISTRIBUTION OF THIS DOCUMENT DOES NOT CREATE AN
-    ATTORNEY-CLIENT RELATIONSHIP. CREATIVE COMMONS PROVIDES THIS
-    INFORMATION ON AN "AS-IS" BASIS. CREATIVE COMMONS MAKES NO WARRANTIES
-    REGARDING THE USE OF THIS DOCUMENT OR THE INFORMATION OR WORKS
-    PROVIDED HEREUNDER, AND DISCLAIMS LIABILITY FOR DAMAGES RESULTING FROM
-    THE USE OF THIS DOCUMENT OR THE INFORMATION OR WORKS PROVIDED
-    HEREUNDER.
-
-Statement of Purpose
-
-The laws of most jurisdictions throughout the world automatically confer
-exclusive Copyright and Related Rights (defined below) upon the creator
-and subsequent owner(s) (each and all, an "owner") of an original work of
-authorship and/or a database (each, a "Work").
-
-Certain owners wish to permanently relinquish those rights to a Work for
-the purpose of contributing to a commons of creative, cultural and
-scientific works ("Commons") that the public can reliably and without fear
-of later claims of infringement build upon, modify, incorporate in other
-works, reuse and redistribute as freely as possible in any form whatsoever
-and for any purposes, including without limitation commercial purposes.
-These owners may contribute to the Commons to promote the ideal of a free
-culture and the further production of creative, cultural and scientific
-works, or to gain reputation or greater distribution for their Work in
-part through the use and efforts of others.
-
-For these and/or other purposes and motivations, and without any
-expectation of additional consideration or compensation, the person
-associating CC0 with a Work (the "Affirmer"), to the extent that he or she
-is an owner of Copyright and Related Rights in the Work, voluntarily
-elects to apply CC0 to the Work and publicly distribute the Work under its
-terms, with knowledge of his or her Copyright and Related Rights in the
-Work and the meaning and intended legal effect of CC0 on those rights.
-
-1. Copyright and Related Rights. A Work made available under CC0 may be
-protected by copyright and related or neighboring rights ("Copyright and
-Related Rights"). Copyright and Related Rights include, but are not
-limited to, the following:
-
-  i. the right to reproduce, adapt, distribute, perform, display,
-     communicate, and translate a Work;
- ii. moral rights retained by the original author(s) and/or performer(s);
-iii. publicity and privacy rights pertaining to a person's image or
-     likeness depicted in a Work;
- iv. rights protecting against unfair competition in regards to a Work,
-     subject to the limitations in paragraph 4(a), below;
-  v. rights protecting the extraction, dissemination, use and reuse of data
-     in a Work;
- vi. database rights (such as those arising under Directive 96/9/EC of the
-     European Parliament and of the Council of 11 March 1996 on the legal
-     protection of databases, and under any national implementation
-     thereof, including any amended or successor version of such
-     directive); and
-vii. other similar, equivalent or corresponding rights throughout the
-     world based on applicable law or treaty, and any national
-     implementations thereof.
-
-2. Waiver. To the greatest extent permitted by, but not in contravention
-of, applicable law, Affirmer hereby overtly, fully, permanently,
-irrevocably and unconditionally waives, abandons, and surrenders all of
-Affirmer's Copyright and Related Rights and associated claims and causes
-of action, whether now known or unknown (including existing as well as
-future claims and causes of action), in the Work (i) in all territories
-worldwide, (ii) for the maximum duration provided by applicable law or
-treaty (including future time extensions), (iii) in any current or future
-medium and for any number of copies, and (iv) for any purpose whatsoever,
-including without limitation commercial, advertising or promotional
-purposes (the "Waiver"). Affirmer makes the Waiver for the benefit of each
-member of the public at large and to the detriment of Affirmer's heirs and
-successors, fully intending that such Waiver shall not be subject to
-revocation, rescission, cancellation, termination, or any other legal or
-equitable action to disrupt the quiet enjoyment of the Work by the public
-as contemplated by Affirmer's express Statement of Purpose.
-
-3. Public License Fallback. Should any part of the Waiver for any reason
-be judged legally invalid or ineffective under applicable law, then the
-Waiver shall be preserved to the maximum extent permitted taking into
-account Affirmer's express Statement of Purpose. In addition, to the
-extent the Waiver is so judged Affirmer hereby grants to each affected
-person a royalty-free, non transferable, non sublicensable, non exclusive,
-irrevocable and unconditional license to exercise Affirmer's Copyright and
-Related Rights in the Work (i) in all territories worldwide, (ii) for the
-maximum duration provided by applicable law or treaty (including future
-time extensions), (iii) in any current or future medium and for any number
-of copies, and (iv) for any purpose whatsoever, including without
-limitation commercial, advertising or promotional purposes (the
-"License"). The License shall be deemed effective as of the date CC0 was
-applied by Affirmer to the Work. Should any part of the License for any
-reason be judged legally invalid or ineffective under applicable law, such
-partial invalidity or ineffectiveness shall not invalidate the remainder
-of the License, and in such case Affirmer hereby affirms that he or she
-will not (i) exercise any of his or her remaining Copyright and Related
-Rights in the Work or (ii) assert any associated claims and causes of
-action with respect to the Work, in either case contrary to Affirmer's
-express Statement of Purpose.
-
-4. Limitations and Disclaimers.
-
- a. No trademark or patent rights held by Affirmer are waived, abandoned,
-    surrendered, licensed or otherwise affected by this document.
- b. Affirmer offers the Work as-is and makes no representations or
-    warranties of any kind concerning the Work, express, implied,
-    statutory or otherwise, including without limitation warranties of
-    title, merchantability, fitness for a particular purpose, non
-    infringement, or the absence of latent or other defects, accuracy, or
-    the present or absence of errors, whether or not discoverable, all to
-    the greatest extent permissible under applicable law.
- c. Affirmer disclaims responsibility for clearing rights of other persons
-    that may apply to the Work or any use thereof, including without
-    limitation any person's Copyright and Related Rights in the Work.
-    Further, Affirmer disclaims responsibility for obtaining any necessary
-    consents, permissions or other rights required for any use of the
-    Work.
- d. Affirmer understands and acknowledges that Creative Commons is not a
-    party to this document and has no duty or obligation with respect to
-    this CC0 or use of the Work.
-
 --- GPL-3.0-or-later ---
 
 Used by:
@@ -524,125 +401,43 @@ Permission to use, copy, modify, and/or distribute this software for any purpose
 
 THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 
---- Libpng ---
-
-Used by:
-  libpng-sys
-
-This copy of the libpng notices is provided for your convenience.  In case of any discrepancy between this copy and the notices in the file png.h that is included in the libpng distribution, the latter shall prevail.
-
-COPYRIGHT NOTICE, DISCLAIMER, and LICENSE:
-
-If you modify libpng you may insert additional notices immediately following this sentence.
-
-This code is released under the libpng license.
-
-libpng versions 1.2.6, August 15, 2004, through 1.4.5, December 9, 2010, are Copyright (c) 2004, 2006-2010 Glenn Randers-Pehrson, and are distributed according to the same disclaimer and license as libpng-1.2.5 with the following individual added to the list of Contributing Authors
-
-     Cosmin Truta
-
-libpng versions 1.0.7, July 1, 2000, through 1.2.5 - October 3, 2002, are
-Copyright (c) 2000-2002 Glenn Randers-Pehrson, and are distributed according to the same disclaimer and license as libpng-1.0.6 with the following individuals added to the list of Contributing Authors
-
-     Simon-Pierre Cadieux
-     Eric S. Raymond
-     Gilles Vollant
-
-and with the following additions to the disclaimer:
-
-     There is no warranty against interference with your enjoyment of the library or against infringement.  There is no warranty that our efforts or the library will fulfill any of your particular purposes or needs.  This library is provided with all faults, and the entire risk of satisfactory quality, performance, accuracy, and effort is with the user.
-
-libpng versions 0.97, January 1998, through 1.0.6, March 20, 2000, are
-Copyright (c) 1998, 1999 Glenn Randers-Pehrson, and are distributed according to the same disclaimer and license as libpng-0.96, with the following individuals added to the list of Contributing Authors:
-
-     Tom Lane
-     Glenn Randers-Pehrson
-     Willem van Schaik
-
-libpng versions 0.89, June 1996, through 0.96, May 1997, are
-Copyright (c) 1996, 1997 Andreas Digger
-Distributed according to the same disclaimer and license as libpng-0.88, with the following individuals added to the list of Contributing Authors:
-
-     John Bowler
-     Kevin Bracey
-     Sam Bushell
-     Magnus Holmgren
-     Greg Roelofs
-     Tom Tanner
-
-libpng versions 0.5, May 1995, through 0.88, January 1996, are
-Copyright (c) 1995, 1996 Guy Eric Schalnat, Group 42, Inc.
-
-For the purposes of this copyright and license, "Contributing Authors" is defined as the following set of individuals:
-
-     Andreas Dilger
-     Dave Martindale
-     Guy Eric Schalnat
-     Paul Schmidt
-     Tim Wegner
-
-The PNG Reference Library is supplied "AS IS".  The Contributing Authors and Group 42, Inc. disclaim all warranties, expressed or implied, including, without limitation, the warranties of merchantability and of fitness for any purpose.  The Contributing Authors and Group 42, Inc. assume no liability for direct, indirect, incidental, special, exemplary, or consequential damages, which may result from the use of the PNG Reference Library, even if advised of the possibility of such damage.
-
-Permission is hereby granted to use, copy, modify, and distribute this source code, or portions hereof, for any purpose, without fee, subject to the following restrictions:
-
-1. The origin of this source code must not be misrepresented.
-
-2. Altered versions must be plainly marked as such and must not be misrepresented as being the original source.
-
-3. This Copyright notice may not be removed or altered from any source or altered source distribution.
-
-The Contributing Authors and Group 42, Inc. specifically permit, without fee, and encourage the use of this source code as a component to supporting the PNG file format in commercial products.  If you use this source code in a product, acknowledgment is not required but would be appreciated.
-
-
-A "png_get_copyright" function is available, for convenient use in "about" boxes and the like:
-
-     printf("%s",png_get_copyright(NULL));
-
-Also, the PNG logo (in PNG format, of course) is supplied in the files "pngbar.png" and "pngbar.jpg (88x31) and "pngnow.png" (98x31).
-
-Libpng is OSI Certified Open Source Software.  OSI Certified Open Source is a certification mark of the Open Source Initiative.
-
-Glenn Randers-Pehrson
-glennrp at users.sourceforge.net
-December 9, 2010
-
 --- MIT ---
 
 Used by:
-  adler2, allocator-api2, android_system_properties, arrayvec, ash, autocfg,
-  bit-set, bit-vec, bitflags, block-buffer, block2, bumpalo, bytemuck,
-  bytemuck_derive, byteorder, byteorder-lite, cc, cfg-if, cfg_aliases,
-  color_quant, concurrent-queue, cpufeatures, crc32fast, crossbeam-utils,
-  crunchy, crypto-common, deranged, digest, dispatch2, dlib, document-
-  features, encoding_rs, equivalent, fdeflate, find-msvc-tools, flate2,
-  fontdb, freetype-rs, freetype-sys, futures-core, futures-task, futures-
-  util, generic-array, getrandom, gif, glow, gpu-allocator, half, hashbrown,
-  image, image-webp, indexmap, jni-sys, jni-sys-macros, js-sys, lewton,
-  libc, libm, libz-sys, litrs, lock_api, log, macro_rules_attribute,
-  macro_rules_attribute-proc_macro, memchr, miniz_oxide, multiversion_no_op,
-  naga, naga-types, ndk-sys, num-conv, num-traits, num_threads, objc2,
-  objc2-core-foundation, objc2-core-graphics, objc2-encode,
-  objc2-foundation, objc2-io-surface, objc2-metal, objc2-quartz-core,
-  once_cell, ordered-float, parking_lot, parking_lot_core, pastey, pin-
-  project-lite, pkg-config, png, portable-atomic, portable-atomic-util,
-  powerfmt, presser, proc-macro2, profiling, quote, r-efi, range-alloc, raw-
-  window-handle, raw-window-metal, redox_syscall, renderdoc-sys, rustc-hash,
-  rustversion, scopeguard, serde, serde_core, serde_derive, sha1, sha2,
-  shlex, simd-adler32, simdutf8, slab, smallvec, southstar-codecs,
-  static_assertions, syn, termcolor, thiserror, thiserror-impl, time, time-
-  core, tinyvec, tokio, ttf-parser, typenum, unicode-ident, unicode-width,
-  wasi, wasip2, wasm-bindgen, wasm-bindgen-futures, wasm-bindgen-macro,
-  wasm-bindgen-macro-support, wasm-bindgen-shared, wayland-sys, web-sys,
-  weezl, wgpu, wgpu-core, wgpu-core-deps-apple, wgpu-core-deps-emscripten,
-  wgpu-core-deps-linux-android-bsd, wgpu-core-deps-windows, wgpu-hal, wgpu-
-  naga-bridge, wgpu-sync, wgpu-types, winapi-util, windows, windows-
-  collections, windows-core, windows-future, windows-implement, windows-
-  interface, windows-link, windows-numerics, windows-result, windows-
-  strings, windows-sys, windows-targets, windows-threading,
-  windows_aarch64_gnullvm, windows_aarch64_msvc, windows_i686_gnu,
-  windows_i686_gnullvm, windows_i686_msvc, windows_x86_64_gnu,
-  windows_x86_64_gnullvm, windows_x86_64_msvc, wit-bindgen, xml-rs,
-  zerocopy, zerocopy-derive, zune-core, zune-jpeg
+  adler2, aho-corasick, allocator-api2, android_system_properties, anyhow,
+  arrayvec, ascii, ash, autocfg, base64, bit-set, bit-vec, bitflags, block-
+  buffer, block2, bumpalo, bytemuck, bytemuck_derive, byteorder, byteorder-
+  lite, cc, cfg-if, cfg_aliases, chunked_transfer, color_quant, concurrent-
+  queue, cpufeatures, crc32fast, crossbeam-utils, crunchy, crypto-common,
+  deranged, digest, dispatch2, dlib, document-features, encoding_rs,
+  equivalent, errno, fastrand, find-msvc-tools, flate2, fontdb, freetype-rs,
+  freetype-sys, futures-core, futures-task, futures-util, generic-array,
+  getrandom, gif, glow, gpu-allocator, half, hashbrown, httpdate, image,
+  image-webp, indexmap, itoa, jni-sys, jni-sys-macros, js-sys, lewton, libc,
+  libm, libz-sys, linux-raw-sys, litrs, lock_api, log,
+  macro_rules_attribute, macro_rules_attribute-proc_macro, memchr,
+  miniz_oxide, multiversion_no_op, naga, naga-types, ndk-sys, num-conv, num-
+  traits, num_threads, objc2, objc2-core-foundation, objc2-core-graphics,
+  objc2-encode, objc2-foundation, objc2-io-surface, objc2-metal,
+  objc2-quartz-core, once_cell, ordered-float, parking_lot,
+  parking_lot_core, pastey, pin-project-lite, pkg-config, portable-atomic,
+  portable-atomic-util, powerfmt, presser, proc-macro2, profiling, pulldown-
+  cmark, quote, r-efi, range-alloc, raw-window-handle, raw-window-metal,
+  redox_syscall, regex, regex-automata, regex-syntax, renderdoc-sys, rustc-
+  hash, rustix, rustversion, rusty_png, scopeguard, serde, serde_core,
+  serde_derive, serde_json, sha1, sha2, shlex, simd-adler32, simdutf8, slab,
+  smallvec, southstar-codecs, static_assertions, syn, tempfile, termcolor,
+  thiserror, thiserror-impl, time, time-core, time-macros, tiny_http,
+  tinyvec, tokio, ttf-parser, typenum, unicase, unicode-ident, unicode-
+  width, wasi, wasip2, wasm-bindgen, wasm-bindgen-futures, wasm-bindgen-
+  macro, wasm-bindgen-macro-support, wasm-bindgen-shared, wayland-sys, web-
+  sys, weezl, wgpu, wgpu-core, wgpu-core-deps-apple, wgpu-core-deps-
+  emscripten, wgpu-core-deps-linux-android-bsd, wgpu-core-deps-windows,
+  wgpu-hal, wgpu-naga-bridge, wgpu-sync, wgpu-types, winapi-util, windows,
+  windows-collections, windows-core, windows-future, windows-implement,
+  windows-interface, windows-link, windows-numerics, windows-result,
+  windows-strings, windows-sys, windows-threading, wit-bindgen, xml-rs,
+  zerocopy, zerocopy-derive, zmij, zune-core, zune-jpeg
 
 MIT License
 
@@ -662,28 +457,6 @@ LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE A
 EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
 IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE
 USE OR OTHER DEALINGS IN THE SOFTWARE.
-
---- MIT-0 ---
-
-Used by:
-  dunce
-
-MIT No Attribution
-
-Copyright <YEAR> <COPYRIGHT HOLDER>
-
-Permission is hereby granted, free of charge, to any person obtaining a copy of this
-software and associated documentation files (the "Software"), to deal in the Software
-without restriction, including without limitation the rights to use, copy, modify,
-merge, publish, distribute, sublicense, and/or sell copies of the Software, and to
-permit persons to whom the Software is furnished to do so.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED,
-INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
-PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT
-HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
-OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
-SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 --- Unicode-3.0 ---
 
@@ -733,7 +506,7 @@ authorization of the copyright holder.
 --- Unlicense ---
 
 Used by:
-  byteorder, byteorder-lite, memchr, termcolor, winapi-util
+  aho-corasick, byteorder, byteorder-lite, memchr, termcolor, winapi-util
 
 This is free and unencumbered software released into the public domain.
 
@@ -752,8 +525,8 @@ Used by:
   bytemuck, bytemuck_derive, dispatch2, foldhash, glow,
   macro_rules_attribute, macro_rules_attribute-proc_macro, miniz_oxide,
   objc2-core-foundation, objc2-core-graphics, objc2-io-surface, objc2-metal,
-  objc2-quartz-core, raw-window-handle, slotmap, tinyvec, zlib-rs, zune-
-  core, zune-jpeg
+  objc2-quartz-core, raw-window-handle, rusty_zlib, slotmap, tinyvec, zlib-
+  rs, zune-core, zune-jpeg
 
 zlib License
 
@@ -766,6 +539,239 @@ Permission is granted to anyone to use this software for any purpose, including 
      2. Altered source versions must be plainly marked as such, and must not be misrepresented as being the original software.
 
      3. This notice may not be removed or altered from any source distribution.
+
+--- bitflags ---
+
+Used by:
+  bitflags
+
+Apache License
+                        Version 2.0, January 2004
+                     http://www.apache.org/licenses/
+
+TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION
+
+1. Definitions.
+
+   "License" shall mean the terms and conditions for use, reproduction,
+   and distribution as defined by Sections 1 through 9 of this document.
+
+   "Licensor" shall mean the copyright owner or entity authorized by
+   the copyright owner that is granting the License.
+
+   "Legal Entity" shall mean the union of the acting entity and all
+   other entities that control, are controlled by, or are under common
+   control with that entity. For the purposes of this definition,
+   "control" means (i) the power, direct or indirect, to cause the
+   direction or management of such entity, whether by contract or
+   otherwise, or (ii) ownership of fifty percent (50%) or more of the
+   outstanding shares, or (iii) beneficial ownership of such entity.
+
+   "You" (or "Your") shall mean an individual or Legal Entity
+   exercising permissions granted by this License.
+
+   "Source" form shall mean the preferred form for making modifications,
+   including but not limited to software source code, documentation
+   source, and configuration files.
+
+   "Object" form shall mean any form resulting from mechanical
+   transformation or translation of a Source form, including but
+   not limited to compiled object code, generated documentation,
+   and conversions to other media types.
+
+   "Work" shall mean the work of authorship, whether in Source or
+   Object form, made available under the License, as indicated by a
+   copyright notice that is included in or attached to the work
+   (an example is provided in the Appendix below).
+
+   "Derivative Works" shall mean any work, whether in Source or Object
+   form, that is based on (or derived from) the Work and for which the
+   editorial revisions, annotations, elaborations, or other modifications
+   represent, as a whole, an original work of authorship. For the purposes
+   of this License, Derivative Works shall not include works that remain
+   separable from, or merely link (or bind by name) to the interfaces of,
+   the Work and Derivative Works thereof.
+
+   "Contribution" shall mean any work of authorship, including
+   the original version of the Work and any modifications or additions
+   to that Work or Derivative Works thereof, that is intentionally
+   submitted to Licensor for inclusion in the Work by the copyright owner
+   or by an individual or Legal Entity authorized to submit on behalf of
+   the copyright owner. For the purposes of this definition, "submitted"
+   means any form of electronic, verbal, or written communication sent
+   to the Licensor or its representatives, including but not limited to
+   communication on electronic mailing lists, source code control systems,
+   and issue tracking systems that are managed by, or on behalf of, the
+   Licensor for the purpose of discussing and improving the Work, but
+   excluding communication that is conspicuously marked or otherwise
+   designated in writing by the copyright owner as "Not a Contribution."
+
+   "Contributor" shall mean Licensor and any individual or Legal Entity
+   on behalf of whom a Contribution has been received by Licensor and
+   subsequently incorporated within the Work.
+
+2. Grant of Copyright License. Subject to the terms and conditions of
+   this License, each Contributor hereby grants to You a perpetual,
+   worldwide, non-exclusive, no-charge, royalty-free, irrevocable
+   copyright license to reproduce, prepare Derivative Works of,
+   publicly display, publicly perform, sublicense, and distribute the
+   Work and such Derivative Works in Source or Object form.
+
+3. Grant of Patent License. Subject to the terms and conditions of
+   this License, each Contributor hereby grants to You a perpetual,
+   worldwide, non-exclusive, no-charge, royalty-free, irrevocable
+   (except as stated in this section) patent license to make, have made,
+   use, offer to sell, sell, import, and otherwise transfer the Work,
+   where such license applies only to those patent claims licensable
+   by such Contributor that are necessarily infringed by their
+   Contribution(s) alone or by combination of their Contribution(s)
+   with the Work to which such Contribution(s) was submitted. If You
+   institute patent litigation against any entity (including a
+   cross-claim or counterclaim in a lawsuit) alleging that the Work
+   or a Contribution incorporated within the Work constitutes direct
+   or contributory patent infringement, then any patent licenses
+   granted to You under this License for that Work shall terminate
+   as of the date such litigation is filed.
+
+4. Redistribution. You may reproduce and distribute copies of the
+   Work or Derivative Works thereof in any medium, with or without
+   modifications, and in Source or Object form, provided that You
+   meet the following conditions:
+
+   (a) You must give any other recipients of the Work or
+       Derivative Works a copy of this License; and
+
+   (b) You must cause any modified files to carry prominent notices
+       stating that You changed the files; and
+
+   (c) You must retain, in the Source form of any Derivative Works
+       that You distribute, all copyright, patent, trademark, and
+       attribution notices from the Source form of the Work,
+       excluding those notices that do not pertain to any part of
+       the Derivative Works; and
+
+   (d) If the Work includes a "NOTICE" text file as part of its
+       distribution, then any Derivative Works that You distribute must
+       include a readable copy of the attribution notices contained
+       within such NOTICE file, excluding those notices that do not
+       pertain to any part of the Derivative Works, in at least one
+       of the following places: within a NOTICE text file distributed
+       as part of the Derivative Works; within the Source form or
+       documentation, if provided along with the Derivative Works; or,
+       within a display generated by the Derivative Works, if and
+       wherever such third-party notices normally appear. The contents
+       of the NOTICE file are for informational purposes only and
+       do not modify the License. You may add Your own attribution
+       notices within Derivative Works that You distribute, alongside
+       or as an addendum to the NOTICE text from the Work, provided
+       that such additional attribution notices cannot be construed
+       as modifying the License.
+
+   You may add Your own copyright statement to Your modifications and
+   may provide additional or different license terms and conditions
+   for use, reproduction, or distribution of Your modifications, or
+   for any such Derivative Works as a whole, provided Your use,
+   reproduction, and distribution of the Work otherwise complies with
+   the conditions stated in this License.
+
+5. Submission of Contributions. Unless You explicitly state otherwise,
+   any Contribution intentionally submitted for inclusion in the Work
+   by You to the Licensor shall be under the terms and conditions of
+   this License, without any additional terms or conditions.
+   Notwithstanding the above, nothing herein shall supersede or modify
+   the terms of any separate license agreement you may have executed
+   with Licensor regarding such Contributions.
+
+6. Trademarks. This License does not grant permission to use the trade
+   names, trademarks, service marks, or product names of the Licensor,
+   except as required for reasonable and customary use in describing the
+   origin of the Work and reproducing the content of the NOTICE file.
+
+7. Disclaimer of Warranty. Unless required by applicable law or
+   agreed to in writing, Licensor provides the Work (and each
+   Contributor provides its Contributions) on an "AS IS" BASIS,
+   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or
+   implied, including, without limitation, any warranties or conditions
+   of TITLE, NON-INFRINGEMENT, MERCHANTABILITY, or FITNESS FOR A
+   PARTICULAR PURPOSE. You are solely responsible for determining the
+   appropriateness of using or redistributing the Work and assume any
+   risks associated with Your exercise of permissions under this License.
+
+8. Limitation of Liability. In no event and under no legal theory,
+   whether in tort (including negligence), contract, or otherwise,
+   unless required by applicable law (such as deliberate and grossly
+   negligent acts) or agreed to in writing, shall any Contributor be
+   liable to You for damages, including any direct, indirect, special,
+   incidental, or consequential damages of any character arising as a
+   result of this License or out of the use or inability to use the
+   Work (including but not limited to damages for loss of goodwill,
+   work stoppage, computer failure or malfunction, or any and all
+   other commercial damages or losses), even if such Contributor
+   has been advised of the possibility of such damages.
+
+9. Accepting Warranty or Additional Liability. While redistributing
+   the Work or Derivative Works thereof, You may choose to offer,
+   and charge a fee for, acceptance of support, warranty, indemnity,
+   or other liability obligations and/or rights consistent with this
+   License. However, in accepting such obligations, You may act only
+   on Your own behalf and on Your sole responsibility, not on behalf
+   of any other Contributor, and only if You agree to indemnify,
+   defend, and hold each Contributor harmless for any liability
+   incurred by, or claims asserted against, such Contributor by reason
+   of your accepting any such warranty or additional liability.
+
+END OF TERMS AND CONDITIONS
+
+APPENDIX: How to apply the Apache License to your work.
+
+   To apply the Apache License to your work, attach the following
+   boilerplate notice, with the fields enclosed by brackets "[]"
+   replaced with your own identifying information. (Don't include
+   the brackets!)  The text should be enclosed in the appropriate
+   comment syntax for the file format. We also recommend that a
+   file or class name and description of purpose be included on the
+   same "printed page" as the copyright notice for easier
+   identification within third-party archives.
+
+Copyright [yyyy] [name of copyright owner]
+
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at
+
+	http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS,
+WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+See the License for the specific language governing permissions and
+limitations under the License.
+
+Copyright (c) 2014 The Rust Project Developers
+
+Permission is hereby granted, free of charge, to any
+person obtaining a copy of this software and associated
+documentation files (the "Software"), to deal in the
+Software without restriction, including without
+limitation the rights to use, copy, modify, merge,
+publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software
+is furnished to do so, subject to the following
+conditions:
+
+The above copyright notice and this permission notice
+shall be included in all copies or substantial portions
+of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
+ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
+TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
+SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
+IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+DEALINGS IN THE SOFTWARE.
 
 --- core_detect ---
 

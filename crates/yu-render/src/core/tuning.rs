@@ -1,36 +1,4 @@
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum PngBackend {
-    Image,
-
-    Libpng,
-}
-
-impl PngBackend {
-    pub fn parse(value: &str) -> Result<Self, String> {
-        match value.trim().to_ascii_lowercase().as_str() {
-            "" | "image" | "stb" => Ok(Self::Image),
-            "libpng" => Ok(Self::Libpng),
-            other => Err(format!(
-                "png_backend accepts only image|libpng, got `{other}`"
-            )),
-        }
-    }
-
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::Image => "image",
-            Self::Libpng => "libpng",
-        }
-    }
-}
-
-impl Default for PngBackend {
-    fn default() -> Self {
-        Self::Image
-    }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct RenderTuning {
     pub prefetch: bool,
 
@@ -58,8 +26,6 @@ pub struct RenderTuning {
 
     pub warm_upload_max_bytes: usize,
 
-    pub png_backend: PngBackend,
-
     pub asset_timing: bool,
 
     pub tick_split: bool,
@@ -80,8 +46,6 @@ pub struct RenderTuning {
 
     pub font_trace: bool,
 
-    pub png_cmp: bool,
-
     pub vm_profile: bool,
 }
 
@@ -101,7 +65,6 @@ impl Default for RenderTuning {
             pipeline_prewarm: true,
             warm_upload_budget_us: 2_000,
             warm_upload_max_bytes: usize::MAX,
-            png_backend: PngBackend::Image,
             asset_timing: false,
             tick_split: false,
             cg_timing: false,
@@ -112,7 +75,6 @@ impl Default for RenderTuning {
             render_trace_geometry: false,
             p8_timing: false,
             font_trace: false,
-            png_cmp: false,
             vm_profile: false,
         }
     }

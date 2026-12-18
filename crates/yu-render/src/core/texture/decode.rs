@@ -90,38 +90,8 @@ pub(super) fn decode_asset_unnormalized(
     if let Some(result) = decode_bmp32_bgra(bytes) {
         return result;
     }
-    #[cfg(any(target_os = "android", target_os = "horizon"))]
-    if is_png(bytes) && _tuning.png_backend == PngBackend::Libpng {
-        let started = std::time::Instant::now();
-        let fast = crate::core::png_libpng::decode_texture(bytes);
-        let fast_us = started.elapsed().as_micros();
-
-        if _tuning.png_cmp {
-            let t2 = std::time::Instant::now();
-            let slow = decode_with_image(bytes);
-            let slow_us = t2.elapsed().as_micros();
-            match (&fast, &slow) {
-                (Ok(a), Ok(b)) => log::warn!(
-                    target: "yu-kernel",
-                    "[pngcmp] {}x{} libpng={}us image={}us ratio={:.2}x same={}",
-                    a.width,
-                    a.height,
-                    fast_us,
-                    slow_us,
-                    slow_us as f64 / fast_us.max(1) as f64,
-                    a.width == b.width && a.height == b.height && a.rgba == b.rgba
-                ),
-                _ => log::warn!(
-                    target: "yu-kernel",
-                    "[pngcmp] libpng={}us(ok={}) image={}us(ok={})",
-                    fast_us,
-                    fast.is_ok(),
-                    slow_us,
-                    slow.is_ok()
-                ),
-            }
-        }
-        return fast.or_else(|_| decode_with_image(bytes));
+    if is_png(bytes) {
+        return crate::core::png::decode_texture(bytes);
     }
     decode_with_image(bytes)
 }
@@ -211,12 +181,12 @@ pub(super) fn decode_with_image(bytes: &[u8]) -> Result<Texture, String> {
         match &out {
             Ok(t) => log::warn!(
                 target: "yu-kernel",
-                "[png] image {}x{} {}us",
+                "[image] {}x{} {}us",
                 t.width,
                 t.height,
                 us
             ),
-            Err(e) => log::warn!(target: "yu-kernel", "[png] image failed {}us: {e}", us),
+            Err(e) => log::warn!(target: "yu-kernel", "[image] failed {}us: {e}", us),
         }
     }
     out

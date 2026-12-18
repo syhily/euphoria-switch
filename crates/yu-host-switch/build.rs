@@ -78,15 +78,10 @@ fn bake_cursor(
 ) -> String {
     let source = manifest.join("assets").join(source_name);
     println!("cargo:rerun-if-changed={}", source.display());
-    let image = image::open(&source)
-        .unwrap_or_else(|error| panic!("open assets/{source_name}: {error}"))
-        .to_rgba8();
-    let width = image.width() as usize;
-    let height = image.height() as usize;
+    let (width, height, rgba) = decode_rgba(&source, source_name);
     let row_bytes = width * 4;
     let padded_row = (row_bytes + 255) & !255;
     let mut padded = vec![0u8; padded_row * height];
-    let rgba = image.as_raw();
     for row in 0..height {
         let start = row * row_bytes;
         padded[row * padded_row..row * padded_row + row_bytes]
@@ -103,12 +98,28 @@ fn bake_cursor(
          pub const {prefix}_ROW_BYTES: u32 = {};\n\
          pub const {prefix}_HOTSPOT_X: f32 = {:?};\n\
          pub const {prefix}_HOTSPOT_Y: f32 = {:?};\n",
-        image.width(),
-        image.height(),
-        padded_row,
-        hotspot.0,
-        hotspot.1
+        width, height, padded_row, hotspot.0, hotspot.1
     )
+}
+
+fn decode_rgba(source: &Path, source_name: &str) -> (usize, usize, Vec<u8>) {
+    let bytes =
+        fs::read(source).unwrap_or_else(|error| panic!("read assets/{source_name}: {error}"));
+    let mut decoder = rusty_png::Decoder::new(bytes.as_slice());
+    decoder.set_transformations(
+        rusty_png::Transformations::EXPAND
+            | rusty_png::Transformations::STRIP_16
+            | rusty_png::Transformations::ALPHA,
+    );
+    let mut reader = decoder
+        .read_info()
+        .unwrap_or_else(|error| panic!("open assets/{source_name}: {error}"));
+    let mut rgba = vec![0u8; reader.output_buffer_size()];
+    let frame = reader
+        .next_frame(&mut rgba)
+        .unwrap_or_else(|error| panic!("open assets/{source_name}: {error}"));
+    assert_eq!(frame.color_type, rusty_png::ColorType::Rgba);
+    (frame.width as usize, frame.height as usize, rgba)
 }
 
 fn run(command: &mut Command, action: &str) {
