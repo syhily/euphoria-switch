@@ -4,14 +4,20 @@ mod cache;
 mod composite;
 mod layout;
 mod paint;
+mod param_groups;
 mod scale;
 mod transform;
 
 use std::collections::BTreeMap;
 
+pub(crate) use blend::FadeBindParams;
 pub(crate) use composite::AnchorTransitionParams;
 pub(crate) use composite::CompositeBindParams;
 pub(crate) use composite::LayerMergeBindParams;
+pub(crate) use param_groups::ParamGroupCache;
+pub(crate) use param_groups::ParamKind;
+pub(crate) use param_groups::create_group;
+pub(crate) use param_groups::create_uniform_buffer;
 use yu_gfx::BlendMode;
 use yu_gfx::FilterMode;
 
@@ -121,6 +127,7 @@ pub struct PipelineCache {
     pipelines: BTreeMap<(BlendMode, bool), wgpu::RenderPipeline>,
     normal_pixel_pipeline: Option<wgpu::RenderPipeline>,
     bind_groups: BTreeMap<(u64, FilterKind), wgpu::BindGroup>,
+    param_groups: ParamGroupCache,
 
     transition_layout: wgpu::BindGroupLayout,
     transition_pipeline_layout: wgpu::PipelineLayout,

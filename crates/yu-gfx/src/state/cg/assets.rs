@@ -21,7 +21,7 @@ impl GfxState {
         let pending: Vec<(CopyId, CopyRegion)> = self
             .snapshot_files
             .iter()
-            .filter(|(id, file)| file.as_slice() == key && !self.snapshot_sizes.contains_key(id))
+            .filter(|(id, file)| &file[..] == key && !self.snapshot_sizes.contains_key(id))
             .map(|(id, _)| (*id, self.snapshot_regions.get(id).copied().unwrap_or(CopyRegion::Full)))
             .collect();
         for (id, region) in pending {
@@ -53,7 +53,7 @@ impl GfxState {
                 );
                 return false;
             }
-            self.create_image(id, TextureRef::Asset(key.clone()), Some(size));
+            self.create_image(id, TextureRef::Asset(std::sync::Arc::from(key.as_slice())), Some(size));
             created = true;
         }
         self.push_diag(
@@ -72,7 +72,7 @@ impl GfxState {
             return false;
         };
         let layer = Rc::make_mut(&mut node.layer);
-        layer.texture = TextureRef::Asset(key);
+        layer.texture = TextureRef::Asset(std::sync::Arc::from(key));
 
         layer.display_rect = None;
         layer.kind = LayerKind::Image { size: Some(size) };

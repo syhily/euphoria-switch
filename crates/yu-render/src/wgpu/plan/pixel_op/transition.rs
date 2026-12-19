@@ -93,6 +93,7 @@ pub(crate) fn apply_transition_ops(
                 &to_m.tex.view,
                 &mask.tex.view,
                 AnchorTransitionParams {
+                    tex_ids: [base.tex.id, from.tex.id, to_m.tex.id, mask.tex.id],
                     mode: u32::from(is_t2),
                     dx,
                     dy,
@@ -150,7 +151,13 @@ pub(crate) fn apply_transition_ops(
             let out = surfaces.acquire(ctx, target_size.0, target_size.1, "transition surface")?;
 
             pipelines.ensure_lerp_pipeline(ctx)?;
-            let bind = pipelines.create_lerp_bind_group(ctx, &source.tex.view, &to.tex.view, f, target_size.0)?;
+            let bind = pipelines.create_lerp_bind_group(
+                ctx,
+                &source.tex.view,
+                &to.tex.view,
+                (f, target_size.0),
+                [source.tex.id, to.tex.id],
+            )?;
             writes.fullscreen(&out, bind, AuxPipeline::Lerp);
             surfaces.stats_mut().surface_passes += 1;
             let content = finish_content(surfaces, out, target_size.0, target_size.1, target_base.display, None);

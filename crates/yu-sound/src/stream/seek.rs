@@ -126,7 +126,7 @@ impl Stream {
         let drop_frames = (target - self.window_start).min((self.window.len() / channels) as u64);
         let samples = (drop_frames as usize) * channels;
         if samples <= self.window.len() {
-            self.window.drain(..samples);
+            self.window_read = samples;
             self.window_start += drop_frames;
         }
         true
@@ -156,10 +156,7 @@ impl Stream {
         }
         if target > self.window_start {
             let drop_frames = (target - self.window_start).min(self.window_frames());
-            let samples = drop_frames as usize * usize::from(self.channels.max(1));
-            if samples <= self.window.len() {
-                self.window.drain(..samples);
-            }
+            self.window_read = drop_frames as usize * usize::from(self.channels.max(1));
             self.window_start += drop_frames;
         }
         true

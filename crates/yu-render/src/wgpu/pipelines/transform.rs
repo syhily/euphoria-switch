@@ -2,7 +2,10 @@ use yu_diag::Diag;
 
 use crate::wgpu::device::GpuContext;
 use crate::wgpu::device::code;
+use crate::wgpu::pipelines::ParamKind;
 use crate::wgpu::pipelines::PipelineCache;
+use crate::wgpu::pipelines::create_group;
+use crate::wgpu::pipelines::create_uniform_buffer;
 use crate::wgpu::pipelines::layout::fullscreen_pipeline;
 
 impl PipelineCache {
@@ -33,8 +36,9 @@ impl PipelineCache {
         view: &wgpu::TextureView,
         params: [i32; 4],
         m: [f32; 4],
+        texture_id: u64,
     ) -> Result<wgpu::BindGroup, Diag> {
-        self.create_transform_bind_group_n(ctx, view, params, m, [0; 4])
+        self.create_transform_bind_group_n(ctx, view, params, m, [0; 4], texture_id)
     }
 
     pub fn create_transform_bind_group_n(
@@ -44,49 +48,30 @@ impl PipelineCache {
         params: [i32; 4],
         m: [f32; 4],
         n: [u32; 4],
+        texture_id: u64,
     ) -> Result<wgpu::BindGroup, Diag> {
-        #[repr(C)]
-        #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
-        struct Uniform {
-            mode: u32,
-            set: i32,
-            set2: i32,
-            pad: u32,
-            m: [f32; 4],
-            n: [u32; 4],
+        let words: [u32; 12] = [
+            params[0] as u32,
+            params[1] as u32,
+            params[2] as u32,
+            params[3] as u32,
+            m[0].to_bits(),
+            m[1].to_bits(),
+            m[2].to_bits(),
+            m[3].to_bits(),
+            n[0],
+            n[1],
+            n[2],
+            n[3],
+        ];
+        let ids = [texture_id, 0, 0, 0];
+        if let Some(hit) = self.param_groups.get(ParamKind::Transform, 0, ids, words) {
+            return Ok(hit);
         }
-        let uniform = [Uniform {
-            mode: params[0] as u32,
-            set: params[1],
-            set2: params[2],
-            pad: params[3] as u32,
-            m,
-            n,
-        }];
-        let buffer = wgpu::util::DeviceExt::create_buffer_init(
-            &ctx.device,
-            &wgpu::util::BufferInitDescriptor {
-                label: Some("yu-backend-wgpu transform uniform"),
-                contents: bytemuck::cast_slice(&uniform),
-                usage: wgpu::BufferUsages::UNIFORM,
-            },
-        );
-        let group = ctx.checked(code::TARGET, "transform bind group", || {
-            ctx.device.create_bind_group(&wgpu::BindGroupDescriptor {
-                label: Some("yu-backend-wgpu transform bind group"),
-                layout: &self.transform_layout,
-                entries: &[
-                    wgpu::BindGroupEntry {
-                        binding: 0,
-                        resource: wgpu::BindingResource::TextureView(view),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 1,
-                        resource: buffer.as_entire_binding(),
-                    },
-                ],
-            })
-        })?;
+        let buffer = create_uniform_buffer(ctx, "yu-backend-wgpu transform uniform", &words);
+        let group = create_group(ctx, &self.transform_layout, &[view], &buffer)?;
+        self.param_groups
+            .insert(ParamKind::Transform, 0, ids, words, group.clone());
         self.total_bind_groups_created += 1;
         Ok(group)
     }

@@ -109,6 +109,8 @@ pub(crate) fn apply_composite_op(
                         dx,
                         dy,
                     },
+                    out.id,
+                    upper_content.tex.id,
                 )?;
                 if !reuse {
                     push_blit(
@@ -167,6 +169,8 @@ pub(crate) fn apply_composite_op(
                             dx,
                             dy,
                         },
+                        lower.tex.id,
+                        upper_content.tex.id,
                     )?,
                     AuxPipeline::LayerMerge,
                 )
@@ -190,6 +194,8 @@ pub(crate) fn apply_composite_op(
                         dx,
                         dy,
                     },
+                    lower.tex.id,
+                    upper_content.tex.id,
                 )?;
                 (bg, AuxPipeline::Composite)
             };

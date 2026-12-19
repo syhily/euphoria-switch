@@ -96,7 +96,7 @@ impl GfxState {
         let cross_file = match edit {
             SurfaceEdit::Scale(input, ..) | SurfaceEdit::ScaleHundredths(input, ..) if input != target => {
                 Some(match &layer.texture {
-                    TextureRef::Asset(key) => Some(std::rc::Rc::<[u8]>::from(key.as_slice())),
+                    TextureRef::Asset(key) => Some(std::rc::Rc::<[u8]>::from(&key[..])),
                     TextureRef::Snapshot(id) => self.frozen_surface(*id).and_then(|s| s.source_file().cloned()),
                     _ => None,
                 })

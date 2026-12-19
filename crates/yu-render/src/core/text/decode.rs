@@ -45,7 +45,15 @@ impl TextComposer {
             invalid,
         });
         if self.decode_cache.len() >= DECODE_CACHE_MAX_ENTRIES {
-            self.decode_cache.clear();
+            let ranked: Vec<_> = self
+                .decode_cache
+                .keys()
+                .copied()
+                .take(DECODE_CACHE_MAX_ENTRIES / 2)
+                .collect();
+            for key in ranked {
+                self.decode_cache.remove(&key);
+            }
         }
         self.decode_cache.insert(key, Rc::clone(&decoded));
         decoded

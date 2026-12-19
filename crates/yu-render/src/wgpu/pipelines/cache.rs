@@ -31,11 +31,13 @@ impl PipelineCache {
     }
 
     pub fn forget_texture(&mut self, texture_id: u64) {
+        self.param_groups.forget_texture(texture_id);
         self.bind_groups.retain(|(id, _), _| *id != texture_id);
         self.scale_groups.retain(|(id, _, _), _| *id != texture_id);
     }
 
     pub fn retain_textures(&mut self, live: &std::collections::BTreeSet<u64>) {
+        self.param_groups.retain_textures(live);
         self.bind_groups.retain(|(id, _), _| live.contains(id));
         self.scale_groups.retain(|(id, _, _), _| live.contains(id));
     }
@@ -45,6 +47,7 @@ impl PipelineCache {
     }
 
     pub fn clear_runtime_groups(&mut self) {
+        self.param_groups.clear();
         self.bind_groups.clear();
         self.scale_groups.clear();
         self.paint_groups.clear();

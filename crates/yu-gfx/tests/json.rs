@@ -11,7 +11,7 @@ fn sample() -> CompositorFrame {
         id: LayerId::new(b":/W0/ABC"),
         seq: 1,
         z: 10,
-        texture: TextureRef::Asset(b"cg/bg".to_vec()),
+        texture: TextureRef::Asset(std::sync::Arc::from(&b"cg/bg"[..])),
         extra: Default::default(),
         ..Default::default()
     }));

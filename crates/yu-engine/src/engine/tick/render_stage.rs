@@ -98,9 +98,9 @@ impl Engine {
                 for layer in &frame.layers {
                     if let TextureRef::Asset(key) = &layer.texture
                         && !self.renderer.asset_cached(key)
-                        && seen.insert(key.as_slice())
+                        && seen.insert(&key[..])
                     {
-                        missing_assets.push(key.clone());
+                        missing_assets.push(key.to_vec());
                     }
                 }
                 for draw in frame.text_draws.iter() {

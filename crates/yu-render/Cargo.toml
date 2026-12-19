@@ -28,6 +28,7 @@ naga = { workspace = true, optional = true, features = ["wgsl-in"] }
 raw-window-handle = { workspace = true, optional = true }
 
 [dev-dependencies]
+yu-model = { path = "../yu-model" }
 yu-test-support = { path = "../yu-test-support" }
 naga = { workspace = true, features = ["wgsl-in"] }
 

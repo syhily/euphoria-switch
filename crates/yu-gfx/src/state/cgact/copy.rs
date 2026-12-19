@@ -294,14 +294,14 @@ impl GfxState {
             snap_size = match &src_node.layer.texture {
                 TextureRef::Asset(key) => {
                     snap_file = Some(key.clone());
-                    self.asset_sizes.get(key).copied()
+                    self.asset_sizes.get(key.as_ref()).copied()
                 }
                 TextureRef::Snapshot(id) => {
                     snap_source = Some(*id);
                     self.snapshot_display_size(*id)
                 }
                 TextureRef::Offscreen(id) => self.nodes.get(id).and_then(|n| n.layer.group_size()),
-                TextureRef::Movie { asset, .. } => self.movie_metas.get(asset).map(|m| SizeU32 {
+                TextureRef::Movie { asset, .. } => self.movie_metas.get(asset.as_ref()).map(|m| SizeU32 {
                     width: m.width,
                     height: m.height,
                 }),

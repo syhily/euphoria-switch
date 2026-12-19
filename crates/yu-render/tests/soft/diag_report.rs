@@ -26,7 +26,7 @@ fn skipped_missing_asset_preserves_code_and_structured_diag() {
         RenderTuning::default(),
     );
     let mut renderer = SoftRenderer::new_with_tuning(textures, RenderTuning::default());
-    let missing = b"missing_asset_xyzzy.png".to_vec();
+    let missing: std::sync::Arc<[u8]> = std::sync::Arc::from(&b"missing_asset_xyzzy.png"[..]);
     let layer = Layer {
         id: LayerId::new(b"missing-layer"),
         seq: 1,

@@ -1,8 +1,10 @@
+use std::sync::Arc;
+
 use super::LayerId;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum TextureRef {
-    Asset(Vec<u8>),
+    Asset(Arc<[u8]>),
 
     SolidBlack1x1,
 
@@ -10,7 +12,7 @@ pub enum TextureRef {
 
     Snapshot(CopyId),
 
-    Movie { asset: Vec<u8>, frame: u32 },
+    Movie { asset: Arc<[u8]>, frame: u32 },
 
     None,
 }

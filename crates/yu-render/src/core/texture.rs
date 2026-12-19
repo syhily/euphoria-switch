@@ -143,7 +143,7 @@ fn live_asset_keys(frame: &yu_gfx::CompositorFrame) -> FxHashSet<&[u8]> {
 
     fn add_texture<'a>(out: &mut FxHashSet<&'a [u8]>, texture: &'a TextureRef) {
         if let TextureRef::Asset(key) = texture {
-            out.insert(key.as_slice());
+            out.insert(&key[..]);
         }
     }
 

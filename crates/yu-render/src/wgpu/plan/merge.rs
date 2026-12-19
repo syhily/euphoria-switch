@@ -22,7 +22,14 @@ pub(super) struct MergePatches {
 }
 
 impl MergePatches {
-    pub(super) fn for_frame(frame: &CompositorFrame) -> Self {
+    pub(super) fn clear(&mut self) {
+        self.eligible.clear();
+        self.private.clear();
+        self.patches.clear();
+    }
+
+    pub(super) fn populate(&mut self, frame: &CompositorFrame) {
+        self.clear();
         let mut counts = BTreeMap::<LayerId, usize>::new();
         let mut blocked = BTreeSet::new();
         for pass in &frame.passes {
@@ -36,7 +43,7 @@ impl MergePatches {
                 match op {
                     Op::Copy(copy) => {
                         let CopySource::Layer(source) = &copy.source else {
-                            return Self::default();
+                            return;
                         };
                         blocked.insert(source.clone());
                         blocked.insert(copy.dest.clone());
@@ -58,13 +65,10 @@ impl MergePatches {
                 }
             }
         }
-        Self {
-            eligible: counts
-                .into_iter()
-                .filter_map(|(id, count)| (count >= 2 && !blocked.contains(&id)).then_some(id))
-                .collect(),
-            ..Self::default()
-        }
+        self.eligible = counts
+            .into_iter()
+            .filter_map(|(id, count)| (count >= 2 && !blocked.contains(&id)).then_some(id))
+            .collect();
     }
 }
 

@@ -3,6 +3,7 @@ mod region;
 mod texture;
 mod trim;
 
+use std::sync::Arc;
 use std::sync::mpsc;
 
 pub use texture::dump_texture;
@@ -25,7 +26,7 @@ pub struct ReadbackCache {
 
     receiver: Option<mpsc::Receiver<Result<(), wgpu::BufferAsyncError>>>,
 
-    last: Option<Surface>,
+    last: Option<Arc<Surface>>,
 }
 
 impl ReadbackCache {
@@ -72,8 +73,20 @@ impl ReadbackCache {
         texture: &wgpu::Texture,
         width: u32,
         height: u32,
-        mut encoder: wgpu::CommandEncoder,
+        encoder: wgpu::CommandEncoder,
     ) -> Result<Surface, Diag> {
+        self.read_shared(ctx, texture, width, height, encoder)
+            .map(Arc::unwrap_or_clone)
+    }
+
+    pub(crate) fn read_shared(
+        &mut self,
+        ctx: &GpuContext,
+        texture: &wgpu::Texture,
+        width: u32,
+        height: u32,
+        mut encoder: wgpu::CommandEncoder,
+    ) -> Result<Arc<Surface>, Diag> {
         if width == 0 || height == 0 {
             return Err(Diag::fatal(code::READBACK, Boundary::Platform)
                 .with_detail(format!("readback size is {width}x{height}")));
@@ -110,8 +123,20 @@ impl ReadbackCache {
         texture: &wgpu::Texture,
         width: u32,
         height: u32,
-        mut encoder: wgpu::CommandEncoder,
+        encoder: wgpu::CommandEncoder,
     ) -> Result<Surface, Diag> {
+        self.read_now_shared(ctx, texture, width, height, encoder)
+            .map(Arc::unwrap_or_clone)
+    }
+
+    pub(crate) fn read_now_shared(
+        &mut self,
+        ctx: &GpuContext,
+        texture: &wgpu::Texture,
+        width: u32,
+        height: u32,
+        mut encoder: wgpu::CommandEncoder,
+    ) -> Result<Arc<Surface>, Diag> {
         if width == 0 || height == 0 {
             return Err(Diag::fatal(code::READBACK, Boundary::Platform)
                 .with_detail(format!("readback size is {width}x{height}")));
@@ -130,9 +155,10 @@ impl ReadbackCache {
         })
     }
 
-    fn fallback(&self, width: u32, height: u32) -> Surface {
+    fn fallback(&self, width: u32, height: u32) -> Arc<Surface> {
         self.last
-            .clone()
-            .unwrap_or_else(|| Surface::new(width, height, [0, 0, 0, 255]))
+            .as_ref()
+            .map(Arc::clone)
+            .unwrap_or_else(|| Arc::new(Surface::new(width, height, [0, 0, 0, 255])))
     }
 }

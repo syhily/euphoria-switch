@@ -42,18 +42,20 @@ impl TextComposer {
         if bytes > BASE_CACHE_BUDGET_BYTES {
             return;
         }
-        while self.base_cache_bytes + bytes > BASE_CACHE_BUDGET_BYTES || self.base_cache.len() >= BASE_CACHE_MAX_ENTRIES
-        {
-            let victim = self
-                .base_cache
-                .iter()
-                .min_by_key(|(_, entry)| entry.last_use)
-                .map(|(key, _)| key.clone());
-            let Some(victim) = victim else {
-                break;
-            };
-            if let Some(old) = self.base_cache.remove(&victim) {
-                self.base_cache_bytes = self.base_cache_bytes.saturating_sub(old.bytes);
+        if self.base_cache_bytes + bytes > BASE_CACHE_BUDGET_BYTES || self.base_cache.len() >= BASE_CACHE_MAX_ENTRIES {
+            let mut ranked: Vec<(u64, (LayerId, u64))> =
+                self.base_cache.iter().map(|(k, e)| (e.last_use, k.clone())).collect();
+            ranked.sort_unstable_by_key(|(last_use, _)| *last_use);
+            let mut cursor = 0usize;
+            while cursor < ranked.len()
+                && (self.base_cache_bytes + bytes > BASE_CACHE_BUDGET_BYTES
+                    || self.base_cache.len() >= BASE_CACHE_MAX_ENTRIES)
+            {
+                let victim = &ranked[cursor].1;
+                if let Some(old) = self.base_cache.remove(victim) {
+                    self.base_cache_bytes = self.base_cache_bytes.saturating_sub(old.bytes);
+                }
+                cursor += 1;
             }
         }
         self.cache_clock += 1;

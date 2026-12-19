@@ -49,7 +49,7 @@ fn take_file(params: &[(std::rc::Rc<str>, EngineValue, bool)], diags: &mut Vec<D
         }
         return match value {
             EngineValue::Str(b) if b.is_empty() => Some(TextureRef::SolidBlack1x1),
-            EngineValue::Str(b) => Some(TextureRef::Asset(b.clone())),
+            EngineValue::Str(b) => Some(TextureRef::Asset(std::sync::Arc::from(b.as_slice()))),
             _ => {
                 diags.push(error::recoverable(
                     error::code::ARG_TYPE,

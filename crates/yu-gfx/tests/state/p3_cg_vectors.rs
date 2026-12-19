@@ -102,7 +102,7 @@ fn p3_cg_vectors_match_0474_handler() {
     );
     let a = layer_path("A");
     let layer = st.layer(&a).expect("FILE + Z creates the layer");
-    assert_eq!(layer.texture, TextureRef::Asset(b"img".to_vec()));
+    assert_eq!(layer.texture, TextureRef::Asset(std::sync::Arc::from(&b"img"[..])));
     assert_eq!(layer.z, 7);
     assert_eq!(layer.alpha, 256);
     assert!(layer.pending_visible && layer.pending_visible_dirty);
@@ -167,7 +167,7 @@ fn p3_cg_vectors_match_0474_handler() {
     let before = st.layer(&layer_path("A")).unwrap().clone();
     cg(&mut st, b"A", &[("FILE", EngineValue::Str(b"other".to_vec()))]);
     let after = st.layer(&layer_path("A")).unwrap();
-    assert_eq!(after.texture, TextureRef::Asset(b"other".to_vec()));
+    assert_eq!(after.texture, TextureRef::Asset(std::sync::Arc::from(&b"other"[..])));
     assert_eq!(after.pending_visible, before.pending_visible);
     assert_eq!(after.pending_visible_dirty, before.pending_visible_dirty);
     assert_eq!(after.pending_alpha, before.pending_alpha);

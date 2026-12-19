@@ -117,6 +117,7 @@ impl WgpuRenderer {
             text_gpu: &mut self.text_gpu,
             force_bilinear_scale: self.force_bilinear_scale,
             tuning: self.tuning,
+            scratch: &mut self.plan_scratch,
         })?;
         if (!self.warm_uploads.is_empty() || self.warm_requests.len() > 0)
             && Self::warm_time_allowed(self.tuning.warm_upload_budget_us, started.elapsed())
@@ -172,14 +173,14 @@ impl WgpuRenderer {
             })?;
             let out = if streaming {
                 self.readback
-                    .read(&self.ctx, &screen.texture, screen_width, screen_height, encoder)?
+                    .read_shared(&self.ctx, &screen.texture, screen_width, screen_height, encoder)?
             } else {
                 self.readback
-                    .read_now(&self.ctx, &screen.texture, screen_width, screen_height, encoder)?
+                    .read_now_shared(&self.ctx, &screen.texture, screen_width, screen_height, encoder)?
             };
 
             let bytes = out.rgba.len() as u64;
-            (Arc::new(out), bytes)
+            (out, bytes)
         };
         self.surfaces.after_submit(&self.ctx.queue);
 
@@ -214,12 +215,16 @@ impl WgpuRenderer {
                 })?;
 
                 let scale_start = started.elapsed();
-                let surface =
-                    self.scale_readback
-                        .read_now(&self.ctx, &target.texture, output.width, output.height, encoder)?;
+                let surface = self.scale_readback.read_now_shared(
+                    &self.ctx,
+                    &target.texture,
+                    output.width,
+                    output.height,
+                    encoder,
+                )?;
                 phases.timing.readback_us += (started.elapsed() - scale_start).as_micros() as u64;
                 readback_bytes = screen_readback_bytes + surface.rgba.len() as u64;
-                Arc::new(surface)
+                surface
             }
             None => {
                 readback_bytes = screen_readback_bytes;

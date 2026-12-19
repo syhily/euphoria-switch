@@ -63,7 +63,7 @@ impl GfxState {
                     height: overlay.rect.height.max(1) as u32,
                 }),
             },
-            texture: TextureRef::Asset(overlay.asset.clone()),
+            texture: TextureRef::Asset(std::sync::Arc::from(overlay.asset.as_slice())),
             transform: crate::layer::Transform {
                 x: overlay.rect.x as f64,
                 y: overlay.rect.y as f64,
@@ -88,7 +88,7 @@ impl GfxState {
                     height: overlay.rect.height.max(1) as u32,
                 }),
             },
-            texture: TextureRef::Asset(overlay.asset.clone()),
+            texture: TextureRef::Asset(std::sync::Arc::from(overlay.asset.as_slice())),
             transform: crate::layer::Transform {
                 x: overlay.rect.x as f64,
                 y: overlay.rect.y as f64,

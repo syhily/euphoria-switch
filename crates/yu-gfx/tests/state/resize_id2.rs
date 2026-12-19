@@ -103,7 +103,7 @@ fn resize_into_id2_matches_the_engine() {
             state.set_resident_assets(assets);
             state.create_image(
                 &src,
-                TextureRef::Asset(key.to_vec()),
+                TextureRef::Asset(std::sync::Arc::from(&key[..])),
                 Some(yu_gfx::layer::SizeU32 { width: w, height: h }),
             );
             {

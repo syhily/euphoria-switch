@@ -49,6 +49,16 @@ use crate::wgpu::textures::TargetSet;
 use crate::wgpu::textures::TextureCache;
 use crate::wgpu::textures::Vertex;
 
+#[derive(Default)]
+pub(crate) struct PlanScratch {
+    keepalive: BTreeMap<u64, Rc<TexRef>>,
+    bases: BTreeMap<(LayerId, u64), Rc<TexRef>>,
+    contents: Contents,
+    chain_index: BTreeMap<LayerId, usize>,
+    snapshot_dedup: BTreeMap<SnapshotDedupKey, Rc<TexRef>>,
+    merge_patches: MergePatches,
+}
+
 pub(crate) struct PlanInput<'a> {
     pub(crate) ctx: &'a GpuContext,
     pub(crate) frame: &'a CompositorFrame,
@@ -67,6 +77,7 @@ pub(crate) struct PlanInput<'a> {
     pub(crate) text_gpu: &'a mut Option<crate::wgpu::text_gpu::TextGpuRenderer>,
     pub(crate) force_bilinear_scale: bool,
     pub(crate) tuning: crate::core::RenderTuning,
+    pub(crate) scratch: &'a mut PlanScratch,
 }
 
 pub(crate) struct PassOpsInput<'a> {
@@ -106,6 +117,7 @@ pub(crate) fn plan(input: PlanInput<'_>) -> Result<(FramePlan, RenderReport, Ren
         text_gpu,
         force_bilinear_scale,
         tuning,
+        scratch,
     } = input;
     let started = std::time::Instant::now();
     let mut vertices: Vec<Vertex> = Vec::new();
@@ -141,10 +153,10 @@ pub(crate) fn plan(input: PlanInput<'_>) -> Result<(FramePlan, RenderReport, Ren
     let mut aux: Vec<wgpu::BindGroup> = Vec::new();
     let mut views: BTreeMap<u64, wgpu::TextureView> = BTreeMap::new();
     let mut textures_map: BTreeMap<u64, wgpu::Texture> = BTreeMap::new();
-    let mut keepalive: BTreeMap<u64, Rc<TexRef>> = BTreeMap::new();
-    let mut bases: BTreeMap<(LayerId, u64), Rc<TexRef>> = BTreeMap::new();
-    let mut contents: Contents = Contents::new();
-    let mut chain_index: BTreeMap<LayerId, usize> = BTreeMap::new();
+    let mut keepalive = std::mem::take(&mut scratch.keepalive);
+    let mut bases = std::mem::take(&mut scratch.bases);
+    let mut contents = std::mem::take(&mut scratch.contents);
+    let mut chain_index = std::mem::take(&mut scratch.chain_index);
     let mut transition_bind_groups: Vec<wgpu::BindGroup> = Vec::new();
     let force_materialize =
         sync_layers_and_force_materialize(&mut chain_index, &mut contents, frame, plan_layers, surfaces, targets);
@@ -166,8 +178,9 @@ pub(crate) fn plan(input: PlanInput<'_>) -> Result<(FramePlan, RenderReport, Ren
         views: &mut views,
     })?;
     let dead_writes = dead_full_writes(frame);
-    let mut snapshot_dedup: BTreeMap<SnapshotDedupKey, Rc<TexRef>> = BTreeMap::new();
-    let mut merge_patches = MergePatches::for_frame(frame);
+    let mut snapshot_dedup = std::mem::take(&mut scratch.snapshot_dedup);
+    let mut merge_patches = std::mem::take(&mut scratch.merge_patches);
+    merge_patches.populate(frame);
     let mut image_ops = 0;
     let mut copy_ops = 0;
     let mut copy_time = std::time::Duration::ZERO;
@@ -277,9 +290,19 @@ pub(crate) fn plan(input: PlanInput<'_>) -> Result<(FramePlan, RenderReport, Ren
     })?;
     let t_text = mark_text_done - mark_text;
     surfaces.retain_failed_image_prefixes(&acc.failed_targets);
-    drop(merge_patches);
+    merge_patches.clear();
+    scratch.merge_patches = merge_patches;
     surfaces.end_frame(&live_ids);
-    drop(keepalive);
+    keepalive.clear();
+    bases.clear();
+    contents.clear_all();
+    chain_index.clear();
+    snapshot_dedup.clear();
+    scratch.keepalive = keepalive;
+    scratch.bases = bases;
+    scratch.contents = contents;
+    scratch.chain_index = chain_index;
+    scratch.snapshot_dedup = snapshot_dedup;
     let missing_assets = textures.issues();
     let total = started.elapsed();
     let stats = surfaces.stats();

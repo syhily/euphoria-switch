@@ -26,7 +26,7 @@ impl GfxState {
             None => return None,
         };
         Some(GlyphChain {
-            asset: key.clone(),
+            asset: key.to_vec(),
             cell: None,
 
             width: 0,
@@ -76,10 +76,10 @@ impl GfxState {
                     .snapshot_sizes
                     .get(&copy_id)
                     .copied()
-                    .or_else(|| self.asset_sizes.get(key).copied());
+                    .or_else(|| self.asset_sizes.get(key.as_ref()).copied());
                 match size {
-                    Some(size) => (key.clone(), None, size.width, size.height),
-                    None => (key.clone(), None, 0, 0),
+                    Some(size) => (key.to_vec(), None, size.width, size.height),
+                    None => (key.to_vec(), None, 0, 0),
                 }
             }
             (Some(TextureRef::Asset(key)), CopyRegion::Partial { x, y, x2, y2 }) => {
@@ -92,14 +92,14 @@ impl GfxState {
                 if cw == 0 || ch == 0 || cw > 4096 || ch > 4096 {
                     return Err("region out of range");
                 }
-                (key.clone(), Some((cx as u32, cy as u32, cw, ch)), cw, ch)
+                (key.to_vec(), Some((cx as u32, cy as u32, cw, ch)), cw, ch)
             }
             (Some(TextureRef::Snapshot(parent)), CopyRegion::Full) => {
                 let key = self
                     .snapshot_files
                     .get(parent)
                     .ok_or("snapshot source not a single asset")?
-                    .clone();
+                    .to_vec();
                 let size = self.snapshot_display_size(*parent).ok_or("snapshot size unknown")?;
                 let (ox, oy) = self.snapshot_origins.get(parent).copied().unwrap_or((0, 0));
                 if ox < 0 || oy < 0 || size.width == 0 || size.height == 0 {

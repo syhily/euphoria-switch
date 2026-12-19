@@ -24,7 +24,7 @@ impl GfxState {
             } else if let Some(size) = self.snapshot_sizes.get(&current) {
                 base = Some(*size);
             } else if let Some(file) = self.snapshot_files.get(&current)
-                && let Some(size) = self.asset_sizes.get(file)
+                && let Some(size) = self.asset_sizes.get(file.as_ref())
             {
                 let region = self.snapshot_regions.get(&current).copied().unwrap_or(CopyRegion::Full);
                 base = snapshot_region_display(*size, region).map(|(display, _)| display);

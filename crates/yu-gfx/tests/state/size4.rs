@@ -66,7 +66,7 @@ fn size4_value_selects_box_filter_or_supersampler() {
     let a = LayerId::new(b":/W0/A");
     let b = LayerId::new(b":/W0/B");
     let size = SizeU32 { width: 5, height: 4 };
-    state.create_image(&a, TextureRef::Asset(key.to_vec()), Some(size));
+    state.create_image(&a, TextureRef::Asset(std::sync::Arc::from(&key[..])), Some(size));
     state.create_image(&b, TextureRef::SolidBlack1x1, Some(size));
     state.set_resident_assets(assets);
     let act = |state: &mut GfxState, value: i64| {
@@ -227,7 +227,11 @@ fn trace_snapshot_escapes_bytes_as_json() {
     let mut state = state();
     let id = LayerId::new(b":/W0/a\"b\\c\x94\x5c\x01");
     let mask = LayerId::new(b"m\x81\x40");
-    state.create_image(&id, TextureRef::Asset(b"cg/\x93\x5c\x01.png".to_vec()), None);
+    state.create_image(
+        &id,
+        TextureRef::Asset(std::sync::Arc::from(&b"cg/\x93\x5c\x01.png"[..])),
+        None,
+    );
     let node = state.nodes.get_mut(&id).unwrap();
     std::rc::Rc::make_mut(&mut node.layer).mask = Some(mask);
     let line = state.trace_snapshot();

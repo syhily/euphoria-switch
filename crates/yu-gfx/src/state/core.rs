@@ -178,7 +178,7 @@ pub struct GfxState {
 
     pub(super) snapshot_origins: BTreeMap<CopyId, (i64, i64)>,
 
-    pub(super) snapshot_files: BTreeMap<CopyId, Vec<u8>>,
+    pub(super) snapshot_files: BTreeMap<CopyId, std::sync::Arc<[u8]>>,
 
     pub(super) snapshot_sources: BTreeMap<CopyId, CopyId>,
 

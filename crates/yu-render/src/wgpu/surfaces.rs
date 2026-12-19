@@ -164,8 +164,9 @@ pub(crate) struct Contents {
 }
 
 impl Contents {
-    pub(crate) fn new() -> Self {
-        Self::default()
+    pub(crate) fn clear_all(&mut self) {
+        self.map.clear();
+        self.bases.clear();
     }
 
     pub(crate) fn set_base(&mut self, id: &LayerId, base: TextureRef) {

@@ -1,5 +1,6 @@
 mod build;
 pub(in crate::wgpu) use build::PlanInput;
+pub(crate) use build::PlanScratch;
 pub(in crate::wgpu) use build::plan;
 pub(in crate::wgpu) use build::plan_reads;
 
@@ -169,7 +170,7 @@ fn content_region(content: &Content) -> (i64, i64, i64, i64) {
 fn source_asset_key<'a>(frame: &'a CompositorFrame, id: &LayerId) -> Option<&'a [u8]> {
     let layer = frame.layers.iter().find(|layer| &layer.id == id)?;
     match &layer.texture {
-        TextureRef::Asset(key) if !key.is_empty() => Some(key.as_slice()),
+        TextureRef::Asset(key) if !key.is_empty() => Some(&key[..]),
         _ => None,
     }
 }

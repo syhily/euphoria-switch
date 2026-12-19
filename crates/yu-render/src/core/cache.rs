@@ -1,10 +1,12 @@
+use std::sync::Arc;
+
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum ImageSource {
-    Asset(Vec<u8>),
+    Asset(Arc<[u8]>),
     Solid,
     Snapshot(u64),
 
-    Movie { asset: Vec<u8>, frame: u32 },
+    Movie { asset: Arc<[u8]>, frame: u32 },
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]

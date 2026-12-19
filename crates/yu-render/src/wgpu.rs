@@ -191,6 +191,8 @@ pub struct WgpuRenderer {
 
     live_tex_scratch: std::collections::BTreeSet<u64>,
 
+    plan_scratch: plan::PlanScratch,
+
     last_surface_released: u64,
     pub warm_requests: std::vec::IntoIter<Vec<u8>>,
     pub warm_uploads: std::collections::VecDeque<Vec<u8>>,

@@ -68,9 +68,9 @@ impl GfxState {
             return Some(self.set_canvas_size(id, layer));
         }
         match &layer.texture {
-            TextureRef::Asset(key) => self.asset_sizes.get(key).copied(),
+            TextureRef::Asset(key) => self.asset_sizes.get(key.as_ref()).copied(),
             TextureRef::Snapshot(copy_id) => self.snapshot_display_size(*copy_id),
-            TextureRef::Movie { asset, .. } => self.movie_metas.get(asset).map(|meta| SizeU32 {
+            TextureRef::Movie { asset, .. } => self.movie_metas.get(asset.as_ref()).map(|meta| SizeU32 {
                 width: meta.width,
                 height: meta.height,
             }),

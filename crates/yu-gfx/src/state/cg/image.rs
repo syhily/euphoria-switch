@@ -33,10 +33,10 @@ impl GfxState {
         let (empty_file, dir_shaped_file) = (empty_file, dir_shaped_file);
         if let Some(TextureRef::Asset(key)) = &file
             && !key.is_empty()
-            && !self.preloaded.contains(key)
+            && !self.preloaded.contains(key.as_ref())
         {
-            self.preloaded.insert(key.clone());
-            self.preload_pending.insert(key.clone());
+            self.preloaded.insert(key.to_vec());
+            self.preload_pending.insert(key.to_vec());
         }
 
         if existing.is_none() {
@@ -86,7 +86,7 @@ impl GfxState {
         } else if let Some(texture) = file {
             let replacement_size = match &texture {
                 _ if empty_file => Some(SizeU32 { width: 1, height: 1 }),
-                TextureRef::Asset(key) => self.asset_sizes.get(key).copied(),
+                TextureRef::Asset(key) => self.asset_sizes.get(key.as_ref()).copied(),
                 _ => None,
             };
             let resets_size = empty_file || matches!(&texture, TextureRef::Asset(_));

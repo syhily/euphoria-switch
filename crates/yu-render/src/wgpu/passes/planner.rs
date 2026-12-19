@@ -158,17 +158,17 @@ impl Planner<'_> {
             mask_uv[2],
             mask_uv[3],
         ];
-        let uniform = wgpu::util::DeviceExt::create_buffer_init(
-            &self.ctx.device,
-            &wgpu::util::BufferInitDescriptor {
-                label: Some("yu-backend-wgpu transition fade"),
-                contents: bytemuck::cast_slice(&uniform_values),
-                usage: wgpu::BufferUsages::UNIFORM,
+        let group = self.pipelines.create_transition_bind_group(
+            self.ctx,
+            &from.4,
+            &mask.4,
+            filter,
+            crate::wgpu::pipelines::FadeBindParams {
+                values: &uniform_values,
+                from_id: from.0,
+                mask_id: mask.0,
             },
-        );
-        let group = self
-            .pipelines
-            .create_transition_bind_group(self.ctx, &from.4, &mask.4, filter, &uniform)?;
+        )?;
         let bind_index = self.transition_bind_groups.len() as u32;
         self.transition_bind_groups.push(group);
         let (x, y) = (layer.transform.x, layer.transform.y);

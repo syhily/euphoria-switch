@@ -2,8 +2,11 @@ use yu_diag::Diag;
 
 use crate::wgpu::device::GpuContext;
 use crate::wgpu::device::code;
+use crate::wgpu::pipelines::ParamKind;
 use crate::wgpu::pipelines::PipelineCache;
 use crate::wgpu::pipelines::TARGET_FORMAT;
+use crate::wgpu::pipelines::create_group;
+use crate::wgpu::pipelines::create_uniform_buffer;
 use crate::wgpu::pipelines::layout::fullscreen_pipeline;
 use crate::wgpu::pipelines::layout::primitive_state;
 
@@ -24,6 +27,7 @@ pub struct CompositeBindParams {
 }
 
 pub struct AnchorTransitionParams {
+    pub tex_ids: [u64; 4],
     pub mode: u32,
     pub dx: i32,
     pub dy: i32,
@@ -124,6 +128,7 @@ impl PipelineCache {
         params: AnchorTransitionParams,
     ) -> Result<wgpu::BindGroup, Diag> {
         let AnchorTransitionParams {
+            tex_ids,
             mode,
             dx,
             dy,
@@ -140,42 +145,15 @@ impl PipelineCache {
             0,
             0,
         ];
-        let buffer = wgpu::util::DeviceExt::create_buffer_init(
-            &ctx.device,
-            &wgpu::util::BufferInitDescriptor {
-                label: Some("yu-backend-wgpu transition anchored params"),
-                contents: bytemuck::cast_slice(&uniform),
-                usage: wgpu::BufferUsages::UNIFORM,
-            },
-        );
-        let group = ctx.checked(code::TARGET, "transition anchored bind group", || {
-            ctx.device.create_bind_group(&wgpu::BindGroupDescriptor {
-                label: Some("yu-backend-wgpu transition anchored bind group"),
-                layout: &self.anchor_transition_layout,
-                entries: &[
-                    wgpu::BindGroupEntry {
-                        binding: 0,
-                        resource: wgpu::BindingResource::TextureView(base),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 1,
-                        resource: wgpu::BindingResource::TextureView(from),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 2,
-                        resource: wgpu::BindingResource::TextureView(to),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 3,
-                        resource: wgpu::BindingResource::TextureView(mask),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 4,
-                        resource: buffer.as_entire_binding(),
-                    },
-                ],
-            })
-        })?;
+        let mut words = [0u32; 12];
+        words[..8].copy_from_slice(&uniform);
+        if let Some(hit) = self.param_groups.get(ParamKind::AnchorTransition, 0, tex_ids, words) {
+            return Ok(hit);
+        }
+        let buffer = create_uniform_buffer(ctx, "yu-backend-wgpu transition anchored params", &uniform);
+        let group = create_group(ctx, &self.anchor_transition_layout, &[base, from, to, mask], &buffer)?;
+        self.param_groups
+            .insert(ParamKind::AnchorTransition, 0, tex_ids, words, group.clone());
         self.total_bind_groups_created += 1;
         Ok(group)
     }
@@ -186,6 +164,8 @@ impl PipelineCache {
         lower: &wgpu::TextureView,
         upper: &wgpu::TextureView,
         params: CompositeBindParams,
+        lower_id: u64,
+        upper_id: u64,
     ) -> Result<wgpu::BindGroup, Diag> {
         let CompositeBindParams {
             mode,
@@ -195,34 +175,16 @@ impl PipelineCache {
             dy,
         } = params;
         let uniform = [mode, src_layer_alpha, dst_layer_alpha, dx as u32, dy as u32, 0, 0, 0];
-        let buffer = wgpu::util::DeviceExt::create_buffer_init(
-            &ctx.device,
-            &wgpu::util::BufferInitDescriptor {
-                label: Some("yu-backend-wgpu composite uniform"),
-                contents: bytemuck::cast_slice(&uniform),
-                usage: wgpu::BufferUsages::UNIFORM,
-            },
-        );
-        let group = ctx.checked(code::TARGET, "composite bind group", || {
-            ctx.device.create_bind_group(&wgpu::BindGroupDescriptor {
-                label: Some("yu-backend-wgpu composite bind group"),
-                layout: &self.composite_layout,
-                entries: &[
-                    wgpu::BindGroupEntry {
-                        binding: 0,
-                        resource: wgpu::BindingResource::TextureView(lower),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 1,
-                        resource: wgpu::BindingResource::TextureView(upper),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 2,
-                        resource: buffer.as_entire_binding(),
-                    },
-                ],
-            })
-        })?;
+        let mut words = [0u32; 12];
+        words[..8].copy_from_slice(&uniform);
+        let ids = [lower_id, upper_id, 0, 0];
+        if let Some(hit) = self.param_groups.get(ParamKind::Composite, 0, ids, words) {
+            return Ok(hit);
+        }
+        let buffer = create_uniform_buffer(ctx, "yu-backend-wgpu composite uniform", &uniform);
+        let group = create_group(ctx, &self.composite_layout, &[lower, upper], &buffer)?;
+        self.param_groups
+            .insert(ParamKind::Composite, 0, ids, words, group.clone());
         self.total_bind_groups_created += 1;
         Ok(group)
     }
@@ -233,6 +195,8 @@ impl PipelineCache {
         lower: &wgpu::TextureView,
         upper: &wgpu::TextureView,
         params: LayerMergeBindParams,
+        lower_id: u64,
+        upper_id: u64,
     ) -> Result<wgpu::BindGroup, Diag> {
         let LayerMergeBindParams {
             src_layer_alpha,
@@ -251,34 +215,16 @@ impl PipelineCache {
             0,
             0,
         ];
-        let buffer = wgpu::util::DeviceExt::create_buffer_init(
-            &ctx.device,
-            &wgpu::util::BufferInitDescriptor {
-                label: Some("yu-backend-wgpu merge params"),
-                contents: bytemuck::cast_slice(&uniform),
-                usage: wgpu::BufferUsages::UNIFORM,
-            },
-        );
-        let group = ctx.checked(code::TARGET, "merge bind group", || {
-            ctx.device.create_bind_group(&wgpu::BindGroupDescriptor {
-                label: Some("yu-backend-wgpu merge bind group"),
-                layout: &self.layer_merge_layout,
-                entries: &[
-                    wgpu::BindGroupEntry {
-                        binding: 0,
-                        resource: wgpu::BindingResource::TextureView(lower),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 1,
-                        resource: wgpu::BindingResource::TextureView(upper),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 2,
-                        resource: buffer.as_entire_binding(),
-                    },
-                ],
-            })
-        })?;
+        let mut words = [0u32; 12];
+        words[..8].copy_from_slice(&uniform);
+        let ids = [lower_id, upper_id, 0, 0];
+        if let Some(hit) = self.param_groups.get(ParamKind::LayerMerge, 0, ids, words) {
+            return Ok(hit);
+        }
+        let buffer = create_uniform_buffer(ctx, "yu-backend-wgpu merge params", &uniform);
+        let group = create_group(ctx, &self.layer_merge_layout, &[lower, upper], &buffer)?;
+        self.param_groups
+            .insert(ParamKind::LayerMerge, 0, ids, words, group.clone());
         self.total_bind_groups_created += 1;
         Ok(group)
     }

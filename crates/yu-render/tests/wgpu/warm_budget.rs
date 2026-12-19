@@ -93,7 +93,7 @@ fn copy_keeps_deferred_crop_after_same_size_asset_update() {
     let mut pass = copy(1);
     let Op::Copy(op) = &mut pass.ops[0] else { unreachable!() };
     op.source = CopySource::Layer(LayerId::new("source"));
-    op.source_texture = Some(TextureRef::Asset(key.to_vec()));
+    op.source_texture = Some(TextureRef::Asset(std::sync::Arc::from(&key[..])));
     let mut full = pass.clone();
     let Op::Copy(op) = &mut full.ops[0] else { unreachable!() };
     op.id = CopyId(2);
@@ -135,7 +135,7 @@ fn copy_keeps_pixels_after_same_size_asset_update() {
         let mut pass = copy(id);
         let Op::Copy(op) = &mut pass.ops[0] else { unreachable!() };
         op.source = CopySource::Layer(LayerId::new("source"));
-        op.source_texture = Some(TextureRef::Asset(key.to_vec()));
+        op.source_texture = Some(TextureRef::Asset(std::sync::Arc::from(&key[..])));
         pass
     };
     renderer.textures_mut().insert_rgba(key, 4, 2, red.repeat(8));

@@ -90,7 +90,7 @@ impl GfxState {
             return Ok(None);
         }
         let pixels = load(key).ok_or(())?;
-        let asset = crate::FrozenAsset::from_pixels(std::rc::Rc::from(key.as_slice()), pixels).ok_or(())?;
+        let asset = crate::FrozenAsset::from_pixels(std::rc::Rc::from(&key[..]), pixels).ok_or(())?;
         Ok(Some(crate::FrozenSurface::Asset(asset)))
     }
 
@@ -107,7 +107,7 @@ impl GfxState {
             return None;
         }
         let pixels = self.glyph_loader.as_ref()?(key)?;
-        crate::FrozenAsset::from_pixels(std::rc::Rc::from(key.as_slice()), pixels).map(crate::FrozenSurface::Asset)
+        crate::FrozenAsset::from_pixels(std::rc::Rc::from(&key[..]), pixels).map(crate::FrozenSurface::Asset)
     }
 
     pub(crate) fn glyph_cell_candidate(
@@ -140,9 +140,9 @@ impl GfxState {
         };
 
         let (asset, snapshot_cell, snapshot_size) = match self.nodes.get(source).map(|n| &n.layer.texture) {
-            Some(TextureRef::Asset(key)) => (key.clone(), None, None),
+            Some(TextureRef::Asset(key)) => (std::sync::Arc::clone(key), None, None),
             Some(TextureRef::Snapshot(parent)) if region.is_none() => {
-                let key = self.snapshot_files.get(parent)?.clone();
+                let key = std::sync::Arc::clone(self.snapshot_files.get(parent)?);
                 let size = self.snapshot_display_size(*parent)?;
                 let (ox, oy) = self.snapshot_origins.get(parent).copied().unwrap_or((0, 0));
                 if ox < 0 || oy < 0 || size.width == 0 || size.height == 0 {
@@ -165,7 +165,7 @@ impl GfxState {
 
         if let Some(cell) = region {
             return Some(GlyphChain {
-                asset,
+                asset: asset.to_vec(),
                 cell: Some(cell),
                 width: cell.2,
                 height: cell.3,
@@ -178,7 +178,7 @@ impl GfxState {
 
         if let (Some(cell), Some(size)) = (snapshot_cell, snapshot_size) {
             return Some(GlyphChain {
-                asset,
+                asset: asset.to_vec(),
                 cell: Some(cell),
                 width: size.width,
                 height: size.height,
@@ -188,12 +188,12 @@ impl GfxState {
                 merged: false,
             });
         }
-        let size = self.asset_sizes.get(&asset).copied()?;
+        let size = self.asset_sizes.get(asset.as_ref()).copied()?;
         if size.width == 0 || size.height == 0 || size.width > 512 || size.height > 512 {
             return None;
         }
         Some(GlyphChain {
-            asset,
+            asset: asset.to_vec(),
             cell: None,
             width: size.width,
             height: size.height,

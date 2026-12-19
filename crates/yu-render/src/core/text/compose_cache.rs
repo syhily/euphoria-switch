@@ -238,19 +238,22 @@ impl TextComposer {
     }
 
     pub(super) fn evict_compose_cache(&mut self) {
+        if self.compose_cache.len() <= COMPOSE_CACHE_MAX_ENTRIES && self.cache_bytes <= COMPOSE_CACHE_BUDGET_BYTES {
+            return;
+        }
+        let mut ranked: Vec<(u64, LayerId)> = Vec::with_capacity(self.compose_cache.len());
         while self.compose_cache.len() > COMPOSE_CACHE_MAX_ENTRIES || self.cache_bytes > COMPOSE_CACHE_BUDGET_BYTES {
-            let mut victims: Vec<(u64, LayerId)> = self
-                .compose_cache
-                .iter()
-                .map(|(id, entry)| (entry.last_use, id.clone()))
-                .collect();
-            if victims.is_empty() {
+            ranked.clear();
+            for (id, entry) in &self.compose_cache {
+                ranked.push((entry.last_use, id.clone()));
+            }
+            if ranked.is_empty() {
                 break;
             }
-            victims.sort_unstable_by_key(|(last_use, _)| *last_use);
-            let drop_n = (victims.len() / 8).max(1);
-            for (_, id) in victims.into_iter().take(drop_n) {
-                if let Some(entry) = self.compose_cache.remove(&id) {
+            let drop_n = (ranked.len() / 8).max(1);
+            ranked.sort_unstable_by_key(|(last_use, _)| *last_use);
+            for (_, id) in ranked.iter().take(drop_n) {
+                if let Some(entry) = self.compose_cache.remove(id) {
                     self.cache_bytes = self.cache_bytes.saturating_sub(entry.bytes);
                 }
             }
@@ -261,8 +264,16 @@ impl TextComposer {
         if let Some(entry) = self.compose_cache.remove(layer) {
             self.cache_bytes = self.cache_bytes.saturating_sub(entry.bytes);
         }
-        self.base_cache.retain(|(id, _), _| id != layer);
-        self.base_cache_bytes = self.base_cache.values().map(|e| e.bytes).sum();
+        let mut removed_bytes = 0u64;
+        self.base_cache.retain(|(id, _), entry| {
+            if id == layer {
+                removed_bytes += entry.bytes;
+                false
+            } else {
+                true
+            }
+        });
+        self.base_cache_bytes = self.base_cache_bytes.saturating_sub(removed_bytes);
     }
 
     pub fn clear_text_caches(&mut self) {

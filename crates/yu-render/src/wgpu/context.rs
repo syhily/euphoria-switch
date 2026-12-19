@@ -103,6 +103,7 @@ impl WgpuRenderer {
             snapshot_registry: Rc::new(RefCell::new(BTreeMap::new())),
             snapshot_registry_rev: std::cell::Cell::new(0),
             live_tex_scratch: std::collections::BTreeSet::new(),
+            plan_scratch: plan::PlanScratch::default(),
             last_surface_released: 0,
             warm_requests: Default::default(),
             warm_uploads: Default::default(),

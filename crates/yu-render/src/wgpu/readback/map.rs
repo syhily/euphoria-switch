@@ -1,3 +1,4 @@
+use std::sync::Arc;
 use std::sync::mpsc;
 
 use yu_diag::Boundary;
@@ -103,12 +104,12 @@ impl ReadbackCache {
         }
         self.receiver = None;
         if let Some(surface) = self.take_mapped()? {
-            self.last = Some(surface);
+            self.last = Some(Arc::clone(&surface));
         }
         Ok(())
     }
 
-    fn take_mapped(&self) -> Result<Option<Surface>, Diag> {
+    fn take_mapped(&self) -> Result<Option<Arc<Surface>>, Diag> {
         let (Some(buffer), Some((width, height, padded_row))) = (self.buffer.as_ref(), self.layout) else {
             return Ok(None);
         };
@@ -126,13 +127,13 @@ impl ReadbackCache {
                 rgba.extend_from_slice(&mapped[start..end]);
             }
             drop(mapped);
-            Surface { width, height, rgba }
+            Arc::new(Surface { width, height, rgba })
         };
         buffer.unmap();
         Ok(Some(surface))
     }
 
-    pub(crate) fn collect_blocking(&mut self, ctx: &GpuContext) -> Result<Option<Surface>, Diag> {
+    pub(crate) fn collect_blocking(&mut self, ctx: &GpuContext) -> Result<Option<Arc<Surface>>, Diag> {
         if self.buffer.is_none() || self.layout.is_none() {
             return Ok(None);
         }

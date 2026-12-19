@@ -86,6 +86,7 @@ impl PipelineCache {
             pipelines: BTreeMap::new(),
             normal_pixel_pipeline: None,
             bind_groups: BTreeMap::new(),
+            param_groups: crate::wgpu::pipelines::ParamGroupCache::default(),
             transition_layout,
             transition_pipeline_layout,
             transition_psc_shader,

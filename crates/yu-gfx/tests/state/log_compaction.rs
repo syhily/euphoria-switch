@@ -148,7 +148,7 @@ fn file_reset_forgets_cross_layer_ops_and_preserves_immutable_sources() {
     state.push_image_log(mutable);
     let mut immutable = snapshot_image_op(11, &dest, CopyId(2));
     immutable.target = Some(target.clone());
-    immutable.source_texture = Some(TextureRef::Asset(b"asset.png".to_vec()));
+    immutable.source_texture = Some(TextureRef::Asset(std::sync::Arc::from(&b"asset.png"[..])));
     state.push_image_log(immutable);
 
     state.prune_rebound_image_ops(&dest, true);
@@ -157,7 +157,7 @@ fn file_reset_forgets_cross_layer_ops_and_preserves_immutable_sources() {
     assert_eq!(state.image_target_counts.get(&target), Some(&1));
     assert_eq!(
         state.image_log[0].source_texture,
-        Some(TextureRef::Asset(b"asset.png".to_vec()))
+        Some(TextureRef::Asset(std::sync::Arc::from(&b"asset.png"[..])))
     );
 }
 
@@ -168,7 +168,7 @@ fn recreated_temporary_layer_keeps_old_immutable_cross_layer_merge() {
     let target = LayerId::new(b"target");
     let mut immutable = snapshot_image_op(10, &source, CopyId(1));
     immutable.target = Some(target.clone());
-    immutable.source_texture = Some(TextureRef::Asset(b"asset.png".to_vec()));
+    immutable.source_texture = Some(TextureRef::Asset(std::sync::Arc::from(&b"asset.png"[..])));
     state.push_image_log(immutable);
     let mut mutable = snapshot_image_op(11, &source, CopyId(2));
     mutable.target = Some(target);

@@ -37,9 +37,6 @@ impl Stream {
             return;
         }
         let target = self.frame_at(ms).min(self.total_frames);
-        if self.window.is_empty() && self.window_start == 0 && !self.eof {
-            return;
-        }
         if target >= self.window_start && target < self.window_start + self.window_frames() {
             return;
         }

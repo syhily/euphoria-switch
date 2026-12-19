@@ -46,7 +46,7 @@ fn repeated_cross_scale_reuse_follows_the_input_texture_not_a_buffer_address() {
     for (layer, name, base) in [(&a, b"a.png".as_slice(), 0), (&d, b"d.png".as_slice(), 40)] {
         state.create_image(
             layer,
-            TextureRef::Asset(publish(&mut store, name, base)),
+            TextureRef::Asset(std::sync::Arc::from(publish(&mut store, name, base))),
             Some(SizeU32 { width: 4, height: 2 }),
         );
     }
@@ -139,7 +139,7 @@ fn identical_scales_of_one_input_share_pixels_across_targets() {
     let d = LayerId::new(b":/W0/D");
     state.create_image(
         &a,
-        TextureRef::Asset(key.to_vec()),
+        TextureRef::Asset(std::sync::Arc::from(&key[..])),
         Some(SizeU32 { width: 4, height: 2 }),
     );
     state.set_resident_assets(assets);

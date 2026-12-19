@@ -159,7 +159,7 @@ impl GfxState {
             });
             self.ymv_info = Some(info);
             layer.texture = TextureRef::Movie {
-                asset,
+                asset: std::sync::Arc::from(asset),
                 frame: frame_idx,
             };
             layer.fill = None;
@@ -191,7 +191,10 @@ impl GfxState {
             (idx, movie.asset.clone(), movie.info.has_alpha)
         };
         let layer = Rc::make_mut(&mut node.layer);
-        layer.texture = TextureRef::Movie { asset, frame: idx };
+        layer.texture = TextureRef::Movie {
+            asset: std::sync::Arc::from(asset),
+            frame: idx,
+        };
         layer.fill = None;
         layer.display_rect = None;
         layer.alpha_aware = has_alpha;

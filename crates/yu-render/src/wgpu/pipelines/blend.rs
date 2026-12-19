@@ -1,12 +1,20 @@
 use yu_diag::Diag;
+
+pub struct FadeBindParams<'a> {
+    pub values: &'a [f32],
+    pub from_id: u64,
+    pub mask_id: u64,
+}
 use yu_gfx::BlendMode;
 
 use crate::wgpu::device::GpuContext;
 use crate::wgpu::device::code;
 use crate::wgpu::pipelines::FilterKind;
+use crate::wgpu::pipelines::ParamKind;
 use crate::wgpu::pipelines::PipelineCache;
 use crate::wgpu::pipelines::TARGET_FORMAT;
 use crate::wgpu::pipelines::blend_state;
+use crate::wgpu::pipelines::create_uniform_buffer;
 use crate::wgpu::pipelines::layout::primitive_state;
 use crate::wgpu::pipelines::layout::vertex_state;
 
@@ -110,8 +118,17 @@ impl PipelineCache {
         from: &wgpu::TextureView,
         mask: &wgpu::TextureView,
         filter: FilterKind,
-        fade: &wgpu::Buffer,
+        fade: crate::wgpu::pipelines::FadeBindParams<'_>,
     ) -> Result<wgpu::BindGroup, Diag> {
+        let mut words = [0u32; 12];
+        for (slot, val) in words.iter_mut().zip(fade.values.iter()) {
+            *slot = val.to_bits();
+        }
+        let ids = [fade.from_id, fade.mask_id, 0, 0];
+        if let Some(hit) = self.param_groups.get(ParamKind::Fade, filter as u64, ids, words) {
+            return Ok(hit);
+        }
+        let fade_buffer = create_uniform_buffer(ctx, "yu-backend-wgpu transition fade", &words);
         let group = ctx.checked(code::TARGET, "transition bind group", || {
             ctx.device.create_bind_group(&wgpu::BindGroupDescriptor {
                 label: Some("yu-backend-wgpu transition bind group"),
@@ -135,11 +152,13 @@ impl PipelineCache {
                     },
                     wgpu::BindGroupEntry {
                         binding: 4,
-                        resource: fade.as_entire_binding(),
+                        resource: fade_buffer.as_entire_binding(),
                     },
                 ],
             })
         })?;
+        self.param_groups
+            .insert(ParamKind::Fade, filter as u64, ids, words, group.clone());
         self.total_bind_groups_created += 1;
         Ok(group)
     }
@@ -189,18 +208,18 @@ impl PipelineCache {
         ctx: &GpuContext,
         from: &wgpu::TextureView,
         to: &wgpu::TextureView,
-        f: u32,
-        output_width: u32,
+        dims: (u32, u32),
+        ids: [u64; 2],
     ) -> Result<wgpu::BindGroup, Diag> {
-        let values: [u32; 4] = [f, output_width, 0, 0];
-        let buffer = wgpu::util::DeviceExt::create_buffer_init(
-            &ctx.device,
-            &wgpu::util::BufferInitDescriptor {
-                label: Some("yu-backend-wgpu lerp f"),
-                contents: bytemuck::cast_slice(&values),
-                usage: wgpu::BufferUsages::UNIFORM,
-            },
-        );
+        let (f, output_width) = dims;
+        let mut words = [0u32; 12];
+        words[0] = f;
+        words[1] = output_width;
+        let ids = [ids[0], ids[1], 0, 0];
+        if let Some(hit) = self.param_groups.get(ParamKind::Lerp, 0, ids, words) {
+            return Ok(hit);
+        }
+        let buffer = create_uniform_buffer(ctx, "yu-backend-wgpu lerp f", &words);
         let group = ctx.checked(code::TARGET, "lerp bind group", || {
             ctx.device.create_bind_group(&wgpu::BindGroupDescriptor {
                 label: Some("yu-backend-wgpu lerp bind group"),
@@ -221,6 +240,7 @@ impl PipelineCache {
                 ],
             })
         })?;
+        self.param_groups.insert(ParamKind::Lerp, 0, ids, words, group.clone());
         self.total_bind_groups_created += 1;
         Ok(group)
     }

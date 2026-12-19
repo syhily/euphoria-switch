@@ -2128,6 +2128,7 @@ dependencies = [
  "yu-font",
  "yu-format",
  "yu-gfx",
+ "yu-model",
  "yu-shader",
  "yu-test-support",
  "yu-vfs",

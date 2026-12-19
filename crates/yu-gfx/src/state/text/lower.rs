@@ -63,7 +63,7 @@ impl GfxState {
             self.glyph_chains.insert(
                 t.clone(),
                 GlyphChain {
-                    asset: asset.clone(),
+                    asset: asset.to_vec(),
                     cell: None,
                     width: w.round() as u32,
                     height: h.round() as u32,

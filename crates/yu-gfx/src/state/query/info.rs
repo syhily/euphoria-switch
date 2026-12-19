@@ -56,7 +56,7 @@ impl GfxState {
         let snapshot_file = snapshot.and_then(|id| self.snapshot_files.get(&id));
         let asset_snapshot = snapshot_file.is_some();
         let texture = match snapshot_file {
-            Some(key) => TextureRef::Asset(key.clone()),
+            Some(key) => TextureRef::Asset(std::sync::Arc::from(&key[..])),
             None => layer.texture.clone(),
         };
         let fill;
@@ -105,7 +105,7 @@ impl GfxState {
                 .or_else(|| snapshot.and_then(|id| self.snapshot_sizes.get(&id).copied()))
                 .or(texture_size)
                 .or_else(|| match &texture {
-                    TextureRef::Asset(key) => self.asset_sizes.get(key).copied(),
+                    TextureRef::Asset(key) => self.asset_sizes.get(key.as_ref()).copied(),
                     _ => None,
                 })
         };
@@ -229,7 +229,7 @@ impl GfxState {
 
             TextureRef::None => Ok(0),
 
-            TextureRef::Asset(key) => match self.asset_sizes.get(key) {
+            TextureRef::Asset(key) => match self.asset_sizes.get(key.as_ref()) {
                 Some(size) if size.width == 0 && size.height == 0 => Ok(1),
                 Some(size) => Ok(i64::from(if width { size.width } else { size.height })),
                 None => Err(error::unimplemented(
@@ -246,7 +246,7 @@ impl GfxState {
                 None => Ok(0),
             },
 
-            TextureRef::Movie { asset, .. } => match self.movie_metas.get(asset) {
+            TextureRef::Movie { asset, .. } => match self.movie_metas.get(asset.as_ref()) {
                 Some(info) => Ok(i64::from(if width { info.width } else { info.height })),
                 None => Err(error::unimplemented(
                     error::code::INFO_ASSET_SIZE,
