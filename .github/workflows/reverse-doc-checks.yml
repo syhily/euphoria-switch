@@ -1,0 +1,60 @@
+name: reverse-doc-checks
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "reverse/**"
+      - "docs/RE-EUPHORIA.md"
+      - "docs/REPRODUCING.md"
+      - "docs/reverse/**"
+      - ".github/workflows/reverse-doc-checks.yml"
+      - ".pre-commit-config.yaml"
+  pull_request:
+    paths:
+      - "reverse/**"
+      - "docs/RE-EUPHORIA.md"
+      - "docs/REPRODUCING.md"
+      - "docs/reverse/**"
+      - ".github/workflows/reverse-doc-checks.yml"
+  workflow_dispatch:
+
+jobs:
+  public-checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - name: Pure stdlib --fast with system Python (no pip install)
+        run: |
+          /usr/bin/python3 --version
+          /usr/bin/python3 reverse/scripts/verify_doc_claims.py --fast
+          python3 reverse/scripts/verify_doc_claims.py --fast
+      - name: Check SHA256SUMS
+        run: |
+          cd reverse
+          sha256sum -c SHA256SUMS
+      - name: Install pinned verification dependencies
+        run: |
+          python3 -m pip install --disable-pip-version-check -r reverse/scripts/requirements-verify.txt
+      - name: Z3 SMT equivalence proofs (no game binaries)
+        run: |
+          python3 reverse/scripts/verify_smt_equivalence.py
+      - name: Markdownlint on reverse reference docs only
+        run: |
+          npx --yes markdownlint-cli2 "docs/RE-EUPHORIA.md" "docs/REPRODUCING.md" "docs/reverse/*.md" "reverse/README.md"
+
+  wine-unicorn-binary:
+    if: ${{ github.event_name == 'workflow_dispatch' && vars.REVERSE_BINARY_RUNNER == 'true' }}
+    runs-on: [self-hosted, linux, x64, wine-reverse]
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - name: Binary verification requires pre-provisioned exes on self-hosted runner
+        env:
+          YURIS_SDK_EXE: ${{ vars.YURIS_SDK_EXE_PATH }}
+          YURIS_GAME_EXE: ${{ vars.YURIS_GAME_EXE_PATH }}
+          YURIS_GAME_DATA: ${{ vars.YURIS_GAME_DATA_PATH }}
+        run: |
+          bash reverse/wine/run-in-docker.sh --task all --write-claims
+          python3 reverse/scripts/verify_smt_equivalence.py --with-binaries

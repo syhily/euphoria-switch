@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
-"""Read-only Unicorn replay of §15.6.2 SCRIPTPOS serializer pair, snapshot scope, and §16.2 reporter stop-byte matrix.
+"""Read-only Unicorn replay of §15.6.2 SCRIPTPOS serializer pair, snapshot scope, §16.2 reporter stop-byte matrix, and the augmented mutation-probe suites.
 
-Executes real PE machine code for SER, DESER, GOSUB, and the four error reporters on SDK and game.
+Executes real PE machine code for SER, DESER, GOSUB, and the four error reporters on SDK and game,
+then runs the seven augmented probe suites from mutation_probes.py (deser, ser, gosub, decoder_range,
+flow_depth, reporter_stores, tag_arith); any probe assertion failure aborts the run.
 Never writes to reverse/evidence/ (optional JSON summary goes to reverse/.work/results/ unless --no-output).
 """
 
@@ -208,7 +210,6 @@ def replay_snapshot_scope(m):
     uc = m["uc"]
     CTX1, CTX2, OUT = 0x1040000, 0x1050000, 0x1080000
     populate_donor(m, CTX1)
-    # put non-zero PINT/PFLT in donor parameter slots
     uc.mem_write(CTX1 + 0xBA0 + 88 + 8, struct.pack("<q", 0x5555666677778888))
     uc.mem_write(CTX1 + 0x21A0 + 88 + 8, struct.pack("<d", 3.1415))
 
@@ -385,6 +386,20 @@ def replay_gosub_boundaries(m):
     return results
 
 
+def run_augmented_probes(sdk, cli_sdk=None, cli_game=None, allow_unverified=False):
+    import mutation_probes as mp
+
+    path = (
+        sdk_exe_path(cli_opts={"sdk_exe": cli_sdk}, allow_unverified=allow_unverified)
+        if sdk
+        else game_exe_path(cli_opts={"game_exe": cli_game}, allow_unverified=allow_unverified)
+    )
+    env = mp.BuildEnv("sdk" if sdk else "game", str(path))
+    for fn in mp.SUITES.values():
+        fn(mp.Harness(env), "augmented")
+    return {"suites": len(mp.SUITES), "mode": "augmented", "targets": list(mp.SUITES), "ok": True}
+
+
 def run_for_build(sdk, cli_sdk=None, cli_game=None, allow_unverified=False):
     m = build_uc(sdk, cli_sdk=cli_sdk, cli_game=cli_game, allow_unverified=allow_unverified)
     tag = "sdk" if sdk else "game"
@@ -393,6 +408,9 @@ def run_for_build(sdk, cli_sdk=None, cli_game=None, allow_unverified=False):
         "reporters": replay_reporters(m),
         "snapshot_scope": replay_snapshot_scope(m),
         "gosub_pre_d": replay_gosub_boundaries(m),
+        "augmented_probes": run_augmented_probes(
+            sdk, cli_sdk=cli_sdk, cli_game=cli_game, allow_unverified=allow_unverified
+        ),
     }
     return out
 
@@ -423,7 +441,8 @@ def main(argv=None):
             f"[OK] {b}: reporters 4×(init 0,7 × flag 0,1,2,127) = flag unchanged in all 32 cases/build; "
             f"snapshot scope SER len {snap['ser_len_and_eax']}, DESER wrote {len(snap['written_ctx_intervals_hex'])} ctx intervals "
             f"(VARS, PINT/PFLT/PSTR slots, +0x450 line array untouched); "
-            f"GOSUB pre_D 0->1, 62->63, 63 refused (-1, 0 ctx writes, stop=1), 64->65"
+            f"GOSUB pre_D 0->1, 62->63, 63 refused (-1, 0 ctx writes, stop=1), 64->65; "
+            f"augmented probe suites {out[b]['augmented_probes']['suites']} OK"
         )
     if args.build == "both" and not args.game and out["sdk"]["snapshot_scope"] == out["game"]["snapshot_scope"]:
         print("[OK] snapshot scope intervals and return offsets identical between SDK and game")

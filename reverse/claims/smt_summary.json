@@ -1,0 +1,323 @@
+{
+  "bit_pattern_checks": [
+    {
+      "actual_hex": "7b14ae47e17af43f",
+      "expected_hex": "7b14ae47e17af43f",
+      "kind": "bit_pattern",
+      "name": "ieee754_double_1_28_le_bytes",
+      "status": "pass"
+    },
+    {
+      "actual_hex": "000000000000f03f",
+      "expected_hex": "000000000000f03f",
+      "kind": "bit_pattern",
+      "name": "ieee754_double_1_0_le_bytes",
+      "status": "pass"
+    },
+    {
+      "actual_hex": "3ff47ae147ae147b",
+      "expected_hex": "3ff47ae147ae147b",
+      "kind": "bit_pattern",
+      "name": "z3_fp_binary64_1_28_ieee_bits",
+      "status": "pass"
+    },
+    {
+      "actual_hex": "7b14ae47e17af43f",
+      "expected_hex": "7b14ae47e17af440",
+      "kind": "bit_pattern",
+      "name": "ieee754_negative_control_wrong_bytes",
+      "status": "mismatch_detected"
+    }
+  ],
+  "known_false_claim_counterexamples": [
+    {
+      "claim": "naive unrestricted claim: SCRIPTPOS u32 decode equals plain big-endian nibble assembly for ALL 8-bit bytes",
+      "model": {
+        "s0": 7,
+        "s1": 150,
+        "s2": 212,
+        "s3": 135,
+        "s4": 163,
+        "s5": 224,
+        "s6": 242,
+        "s7": 246
+      },
+      "note": "intentional refutation: movsx sign extension and shl-28 truncation diverge from plain big-endian outside 'a'..'p'; equality holds only on the legal domain",
+      "status": "sat"
+    }
+  ],
+  "propositions": [
+    {
+      "category": "scriptpos",
+      "enumerated_inputs": 65536,
+      "input_domain": "c0, c1 unconstrained 8-bit (all 256x256 pairs)",
+      "machine_code_address": "0x448dbd",
+      "name": "scriptpos_val8_mc_vs_closed",
+      "negative_control_model": {
+        "c0": 0,
+        "c1": 0
+      },
+      "negative_control_status": "sat",
+      "python_mismatches": 0,
+      "status": "unsat"
+    },
+    {
+      "category": "scriptpos",
+      "input_domain": "s0 unconstrained 8-bit; shl 28 keeps only bits 0..3 of the operand and 0x61 mod 16 == 1",
+      "machine_code_address": "0x448e7b",
+      "name": "scriptpos_u32_k7_dec_vs_sub61",
+      "negative_control_model": {
+        "s0": 0
+      },
+      "negative_control_status": "sat",
+      "status": "unsat"
+    },
+    {
+      "category": "scriptpos",
+      "input_domain": "s[0..7] unconstrained 8-bit (all 256^8 tuples); exact movsx/movzx placement and dec vs add -0x61 per instruction",
+      "machine_code_address": "0x448e13",
+      "name": "scriptpos_u32_exact_mc_vs_closed_8bit",
+      "negative_control_model": {
+        "s0": 0,
+        "s1": 0,
+        "s2": 96,
+        "s3": 0,
+        "s4": 0,
+        "s5": 0,
+        "s6": 0,
+        "s7": 0
+      },
+      "negative_control_status": "sat",
+      "status": "unsat"
+    },
+    {
+      "category": "scriptpos",
+      "extra_refutations": [
+        {
+          "claim": "big-endian nibble assembly with encoding base 0x62 instead of 0x61, still on the legal 'a'..'p' domain",
+          "model": {
+            "s0": 112,
+            "s1": 112,
+            "s2": 112,
+            "s3": 112,
+            "s4": 112,
+            "s5": 112,
+            "s6": 112,
+            "s7": 112
+          },
+          "status": "sat"
+        }
+      ],
+      "input_domain": "s[k] in 'a'..'p' (0x61..0x70) for all 8 chars; plain big-endian nibble assembly holds ONLY on this domain, not for arbitrary bytes",
+      "machine_code_address": "0x448e13",
+      "name": "scriptpos_u32_bigendian_on_legal_domain",
+      "negative_control_model": {
+        "s0": 136,
+        "s1": 97,
+        "s2": 97,
+        "s3": 97,
+        "s4": 237,
+        "s5": 97,
+        "s6": 236,
+        "s7": 104
+      },
+      "negative_control_status": "sat",
+      "status": "unsat"
+    },
+    {
+      "category": "scriptpos",
+      "input_domain": "t[0..3] unconstrained 8-bit (all 256^4 tuples); ret_script decode at 0x449046-0x449087 (0x44903a is not an instruction boundary)",
+      "machine_code_address": "0x449046",
+      "name": "scriptpos_u16_exact_mc_vs_closed_8bit",
+      "negative_control_model": {
+        "t0": 11,
+        "t1": 0,
+        "t2": 0,
+        "t3": 0
+      },
+      "negative_control_status": "sat",
+      "status": "unsat"
+    },
+    {
+      "category": "scriptpos",
+      "input_domain": "t[k] in 'a'..'p' (0x61..0x70) for all 4 chars; negative control drops the upper bound",
+      "machine_code_address": "0x449046",
+      "name": "scriptpos_u16_bigendian_on_legal_domain",
+      "negative_control_model": {
+        "t0": 97,
+        "t1": 99,
+        "t2": 226,
+        "t3": 240
+      },
+      "negative_control_status": "sat",
+      "status": "unsat"
+    },
+    {
+      "category": "loop_serialize",
+      "counterexample": {
+        "lo32": 2147483648,
+        "orig": 2147483648,
+        "orig_equals_restored": false,
+        "restored": 18446744071562067968
+      },
+      "counterexample_search_status": "sat",
+      "input_domain": "orig unconstrained 64-bit; SER 0x44ad99 serializes only the low dword, DESER cdq at 0x44927b (counter) / 0x44930b (limit) restores it",
+      "machine_code_address": "0x44ad99/0x44927b/0x44930b",
+      "mismatch_class_status": "unsat",
+      "name": "loop_counter_low32_cdq_signext",
+      "negative_control_model": {
+        "orig": 2147483648
+      },
+      "negative_control_status": "sat",
+      "status": "unsat"
+    },
+    {
+      "category": "gosub_depth",
+      "input_domain": "pre_d in 0..62 unsigned 8-bit; d_new = movsx(pre_d) + 1 (lea edi, [ecx+1] at 0x43ddf0)",
+      "machine_code_address": "0x43dde9",
+      "name": "gosub_pre_d_range_1_63",
+      "negative_control_model": {
+        "pre_d": 63
+      },
+      "negative_control_status": "sat",
+      "status": "unsat"
+    },
+    {
+      "category": "gosub_depth",
+      "input_domain": "pre_d == 63 exactly; cmp edi, 0x40 + je at 0x43ddf3 rejects the push with zero ctx writes",
+      "machine_code_address": "0x43ddf3",
+      "name": "gosub_pre_d_63_gives_64",
+      "negative_control_model": {
+        "pre_d": 63
+      },
+      "negative_control_status": "sat",
+      "status": "unsat"
+    },
+    {
+      "category": "gosub_depth",
+      "input_domain": "pre_d unconstrained 8-bit (0..255, including negative int8); 63 is the UNIQUE byte with movsx(pre_d)+1 == 64",
+      "machine_code_address": "0x43ddf3",
+      "name": "gosub_pre_d_threshold_unique",
+      "negative_control_model": {
+        "pre_d": 63
+      },
+      "negative_control_status": "sat",
+      "status": "unsat"
+    },
+    {
+      "category": "gosub_ea",
+      "derived_formula": "ctx + 0xba0 + 88*D_new + 8*pos",
+      "documented_formula": "ctx + 0xba0 + 88*D_new + 8*pos",
+      "input_domain": "pre_d, pos, ctx unconstrained 32-bit (exact mod 2^32); D_new = pre_d + 1; ebx = 4*pos at position pos (ebx=4 before the loop, +4 per iteration at 0x43dfda)",
+      "machine_code_address": "0x43dea0",
+      "name": "gosub_ea_pint",
+      "negative_control_model": {
+        "ctx": 0,
+        "pos": 0,
+        "pre_d": 0
+      },
+      "negative_control_status": "sat",
+      "status": "unsat",
+      "strides": {
+        "per_depth": 88,
+        "per_pos": 8
+      }
+    },
+    {
+      "category": "gosub_ea",
+      "derived_formula": "ctx + 0x21a0 + 88*D_new + 8*pos",
+      "documented_formula": "ctx + 0x21a0 + 88*D_new + 8*pos",
+      "input_domain": "pre_d, pos, ctx unconstrained 32-bit (exact mod 2^32); D_new = pre_d + 1; ebx = 4*pos at position pos (ebx=4 before the loop, +4 per iteration at 0x43dfda)",
+      "machine_code_address": "0x43dfc7",
+      "name": "gosub_ea_pflt",
+      "negative_control_model": {
+        "ctx": 0,
+        "pos": 0,
+        "pre_d": 0
+      },
+      "negative_control_status": "sat",
+      "status": "unsat",
+      "strides": {
+        "per_depth": 88,
+        "per_pos": 8
+      }
+    },
+    {
+      "category": "gosub_ea",
+      "derived_formula": "ctx + 0x37a0 + 44*D_new + 4*pos",
+      "documented_formula": "ctx + 0x37a0 + 44*D_new + 4*pos",
+      "input_domain": "pre_d, pos, ctx unconstrained 32-bit (exact mod 2^32); D_new = pre_d + 1; ebx = 4*pos at position pos (ebx=4 before the loop, +4 per iteration at 0x43dfda)",
+      "machine_code_address": "0x43def5",
+      "name": "gosub_ea_pstr",
+      "negative_control_model": {
+        "ctx": 0,
+        "pos": 0,
+        "pre_d": 0
+      },
+      "negative_control_status": "sat",
+      "status": "unsat",
+      "strides": {
+        "per_depth": 44,
+        "per_pos": 4
+      }
+    },
+    {
+      "category": "gosub_ea",
+      "derived_formula": "ctx + 0x7a7c + 11*D_new + 1*pos",
+      "documented_formula": "ctx + 0x7a7c + 11*D_new + 1*pos",
+      "input_domain": "pre_d, pos, ctx unconstrained 32-bit (exact mod 2^32); D_new = pre_d + 1; ebx = 4*pos at position pos (ebx=4 before the loop, +4 per iteration at 0x43dfda)",
+      "machine_code_address": "0x43deb2",
+      "name": "gosub_ea_flag",
+      "negative_control_model": {
+        "ctx": 0,
+        "pos": 0,
+        "pre_d": 0
+      },
+      "negative_control_status": "sat",
+      "status": "unsat",
+      "strides": {
+        "per_depth": 11,
+        "per_pos": 1
+      }
+    },
+    {
+      "category": "cpu_blend",
+      "input_domain": "d, s, a unconstrained 8-bit; scalar head of Normal opaque kernel 0x4012a8: movzx/movzx/sub/imul/sar 8/add/store cl",
+      "machine_code_address": "0x4012d1",
+      "name": "blend_normal_opaque_scalar_head",
+      "negative_control_model": {
+        "a": 244,
+        "d": 145,
+        "s": 51
+      },
+      "negative_control_status": "sat",
+      "python_mismatches": 0,
+      "python_samples": 100000,
+      "status": "unsat"
+    },
+    {
+      "category": "eval_tag",
+      "input_domain": "a, b unconstrained 64-bit; handler 0x41f760 XORs both dwords of the two i64 stack operands",
+      "machine_code_address": "0x41f796",
+      "name": "tag94_xor_i64",
+      "negative_control_model": {
+        "a": 18446744073709551615,
+        "b": 16140901064495857663
+      },
+      "negative_control_status": "sat",
+      "status": "unsat"
+    }
+  ],
+  "summary": {
+    "all_passed": true,
+    "bit_pattern_checks_passed": 4,
+    "negative_control_sat_count": 16,
+    "python_enumeration_mismatches": 0,
+    "total_propositions": 16,
+    "unsat_count": 16
+  },
+  "x87_boundary_notes": [
+    "Z3 FloatingPoint is IEEE-754 binary64; the engine x87 unit runs with control word 0x027F (53-bit precision control, 80-bit extended-precision stack registers), so this script does NOT claim full x87 equivalence from FP theory.",
+    "x87-produced values are validated separately by Unicorn execution with FPCW=0x027F and by native Wine runs (reverse/scripts/run_p0_fpcw.py and the compositor vector runners)."
+  ]
+}

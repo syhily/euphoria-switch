@@ -1,0 +1,1194 @@
+{
+  "baseline_kill_examples": [
+    {
+      "augmented_probe_failure": "dec full-state: eax=0x12000000 Invalid memory read (UC_ERR_READ_UNMAPPED) [(19, 1753105952, 4326730)]",
+      "augmented_result": "killed_assertion",
+      "build": "game",
+      "eip": "0x420499",
+      "function": "decoder_range",
+      "mutated_bytes_hex": "9f196600",
+      "mutation_id": "game/decoder_range/disp_minus1/420499",
+      "operator": "disp_minus1",
+      "original_bytes_hex": "a0196600",
+      "pre_augmentation_result": "survived",
+      "target": "decoder_range"
+    },
+    {
+      "augmented_probe_failure": "dec full-state: op_arr[2] wrong",
+      "augmented_result": "killed_assertion",
+      "build": "game",
+      "eip": "0x4204a4",
+      "function": "decoder_range",
+      "mutated_bytes_hex": "7f1e6600",
+      "mutation_id": "game/decoder_range/disp_minus1/4204a4",
+      "operator": "disp_minus1",
+      "original_bytes_hex": "801e6600",
+      "pre_augmentation_result": "survived",
+      "target": "decoder_range"
+    },
+    {
+      "augmented_probe_failure": "dec full-state: stop/dlg set",
+      "augmented_result": "killed_assertion",
+      "build": "game",
+      "eip": "0x4204ae",
+      "function": "decoder_range",
+      "mutated_bytes_hex": "3f1b6600",
+      "mutation_id": "game/decoder_range/disp_minus1/4204ae",
+      "operator": "disp_minus1",
+      "original_bytes_hex": "401b6600",
+      "pre_augmentation_result": "survived",
+      "target": "decoder_range"
+    },
+    {
+      "augmented_probe_failure": "dec full-state: eax=0x6c030000 Invalid memory read (UC_ERR_READ_UNMAPPED) [(19, 1812135937, 4316345)]",
+      "augmented_result": "killed_assertion",
+      "build": "game",
+      "eip": "0x4204b8",
+      "function": "decoder_range",
+      "mutated_bytes_hex": "df1c6600",
+      "mutation_id": "game/decoder_range/disp_minus1/4204b8",
+      "operator": "disp_minus1",
+      "original_bytes_hex": "e01c6600",
+      "pre_augmentation_result": "survived",
+      "target": "decoder_range"
+    },
+    {
+      "augmented_probe_failure": "dec B1: kw_table[27]=0 expected 1",
+      "augmented_result": "killed_assertion",
+      "build": "game",
+      "eip": "0x4204c2",
+      "function": "decoder_range",
+      "mutated_bytes_hex": "3f2a6600",
+      "mutation_id": "game/decoder_range/disp_minus1/4204c2",
+      "operator": "disp_minus1",
+      "original_bytes_hex": "402a6600",
+      "pre_augmentation_result": "survived",
+      "target": "decoder_range"
+    },
+    {
+      "augmented_probe_failure": "dec flag2: arg_flt[1]=0x5a120300 expected 0x12030000",
+      "augmented_result": "killed_assertion",
+      "build": "game",
+      "eip": "0x4204fe",
+      "function": "decoder_range",
+      "mutated_bytes_hex": "ff266600",
+      "mutation_id": "game/decoder_range/disp_minus1/4204fe",
+      "operator": "disp_minus1",
+      "original_bytes_hex": "00276600",
+      "pre_augmentation_result": "survived",
+      "target": "decoder_range"
+    },
+    {
+      "augmented_probe_failure": "dec two-str: arg_str[2]=0x0 expected 0x1b002030",
+      "augmented_result": "killed_assertion",
+      "build": "game",
+      "eip": "0x420529",
+      "function": "decoder_range",
+      "mutated_bytes_hex": "9f286600",
+      "mutation_id": "game/decoder_range/disp_minus1/420529",
+      "operator": "disp_minus1",
+      "original_bytes_hex": "a0286600",
+      "pre_augmentation_result": "survived",
+      "target": "decoder_range"
+    },
+    {
+      "augmented_probe_failure": "dec full-state: lvalue_a[1] wrong",
+      "augmented_result": "killed_assertion",
+      "build": "game",
+      "eip": "0x42055a",
+      "function": "decoder_range",
+      "mutated_bytes_hex": "3f236600",
+      "mutation_id": "game/decoder_range/disp_minus1/42055a",
+      "operator": "disp_minus1",
+      "original_bytes_hex": "40236600",
+      "pre_augmentation_result": "survived",
+      "target": "decoder_range"
+    },
+    {
+      "augmented_probe_failure": "dec full-state: lvalue_b[1] wrong",
+      "augmented_result": "killed_assertion",
+      "build": "game",
+      "eip": "0x420567",
+      "function": "decoder_range",
+      "mutated_bytes_hex": "df246600",
+      "mutation_id": "game/decoder_range/disp_minus1/420567",
+      "operator": "disp_minus1",
+      "original_bytes_hex": "e0246600",
+      "pre_augmentation_result": "survived",
+      "target": "decoder_range"
+    },
+    {
+      "augmented_probe_failure": "dec full-state: lvalue_flag[2] wrong",
+      "augmented_result": "killed_assertion",
+      "build": "game",
+      "eip": "0x420575",
+      "function": "decoder_range",
+      "mutated_bytes_hex": "7f266600",
+      "mutation_id": "game/decoder_range/disp_minus1/420575",
+      "operator": "disp_minus1",
+      "original_bytes_hex": "80266600",
+      "pre_augmentation_result": "survived",
+      "target": "decoder_range"
+    },
+    {
+      "augmented_probe_failure": "dec str-kind3 lo fail: eax=0x0 expected -1",
+      "augmented_result": "killed_assertion",
+      "build": "game",
+      "eip": "0x42057b",
+      "function": "decoder_range",
+      "mutated_bytes_hex": "ff176600",
+      "mutation_id": "game/decoder_range/disp_minus1/42057b",
+      "operator": "disp_minus1",
+      "original_bytes_hex": "00186600",
+      "pre_augmentation_result": "survived",
+      "target": "decoder_range"
+    },
+    {
+      "augmented_probe_failure": "dec str-kind3 ok: eax=0xffffffff None []",
+      "augmented_result": "killed_assertion",
+      "build": "game",
+      "eip": "0x420582",
+      "function": "decoder_range",
+      "mutated_bytes_hex": "1f206600",
+      "mutation_id": "game/decoder_range/disp_minus1/420582",
+      "operator": "disp_minus1",
+      "original_bytes_hex": "20206600",
+      "pre_augmentation_result": "survived",
+      "target": "decoder_range"
+    },
+    {
+      "augmented_probe_failure": "dec str-kind3 hi fail: reporter args [(4583152, 101000, 1, 270587464, 270587496, 2, 0, 0, 1)] expected [(4583152, 101000, 1, 270587464, 270587496, 2, 16777216, 0, 1)]",
+      "augmented_result": "killed_assertion",
+      "build": "game",
+      "eip": "0x420589",
+      "function": "decoder_range",
+      "mutated_bytes_hex": "23206600",
+      "mutation_id": "game/decoder_range/disp_minus1/420589",
+      "operator": "disp_minus1",
+      "original_bytes_hex": "24206600",
+      "pre_augmentation_result": "survived",
+      "target": "decoder_range"
+    },
+    {
+      "augmented_probe_failure": "dec full-state: arg_str[1] changed",
+      "augmented_result": "killed_assertion",
+      "build": "game",
+      "eip": "0x420852",
+      "function": "decoder_range",
+      "mutated_bytes_hex": "9f286600",
+      "mutation_id": "game/decoder_range/disp_minus1/420852",
+      "operator": "disp_minus1",
+      "original_bytes_hex": "a0286600",
+      "pre_augmentation_result": "survived",
+      "target": "decoder_range"
+    },
+    {
+      "augmented_probe_failure": "dec full-state: stop/dlg set",
+      "augmented_result": "killed_assertion",
+      "build": "game",
+      "eip": "0x420859",
+      "function": "decoder_range",
+      "mutated_bytes_hex": "df1c6600",
+      "mutation_id": "game/decoder_range/disp_minus1/420859",
+      "operator": "disp_minus1",
+      "original_bytes_hex": "e01c6600",
+      "pre_augmentation_result": "survived",
+      "target": "decoder_range"
+    },
+    {
+      "augmented_probe_failure": "dec full-state: stop/dlg set",
+      "augmented_result": "killed_assertion",
+      "build": "game",
+      "eip": "0x420860",
+      "function": "decoder_range",
+      "mutated_bytes_hex": "3f1b6600",
+      "mutation_id": "game/decoder_range/disp_minus1/420860",
+      "operator": "disp_minus1",
+      "original_bytes_hex": "401b6600",
+      "pre_augmentation_result": "survived",
+      "target": "decoder_range"
+    },
+    {
+      "augmented_probe_failure": "dec full-state: eax=0x12000000 Invalid instruction (UC_ERR_INSN_INVALID) []",
+      "augmented_result": "killed_assertion",
+      "build": "game",
+      "eip": "0x420867",
+      "function": "decoder_range",
+      "mutated_bytes_hex": "9f196600",
+      "mutation_id": "game/decoder_range/disp_minus1/420867",
+      "operator": "disp_minus1",
+      "original_bytes_hex": "a0196600",
+      "pre_augmentation_result": "survived",
+      "target": "decoder_range"
+    },
+    {
+      "augmented_probe_failure": "dec B1: arg_int[1]=0xe700000000000000 expected 5",
+      "augmented_result": "killed_assertion",
+      "build": "game",
+      "eip": "0x420898",
+      "function": "decoder_range",
+      "mutated_bytes_hex": "1f206600",
+      "mutation_id": "game/decoder_range/disp_minus1/420898",
+      "operator": "disp_minus1",
+      "original_bytes_hex": "20206600",
+      "pre_augmentation_result": "survived",
+      "target": "decoder_range"
+    },
+    {
+      "augmented_probe_failure": "dec B1: arg_int[1]=0x7700000000000005 expected 5",
+      "augmented_result": "killed_assertion",
+      "build": "game",
+      "eip": "0x42089f",
+      "function": "decoder_range",
+      "mutated_bytes_hex": "23206600",
+      "mutation_id": "game/decoder_range/disp_minus1/42089f",
+      "operator": "disp_minus1",
+      "original_bytes_hex": "24206600",
+      "pre_augmentation_result": "survived",
+      "target": "decoder_range"
+    },
+    {
+      "augmented_probe_failure": "dec full-state: lvalue_a[1] wrong",
+      "augmented_result": "killed_assertion",
+      "build": "game",
+      "eip": "0x4208ab",
+      "function": "decoder_range",
+      "mutated_bytes_hex": "3f236600",
+      "mutation_id": "game/decoder_range/disp_minus1/4208ab",
+      "operator": "disp_minus1",
+      "original_bytes_hex": "40236600",
+      "pre_augmentation_result": "survived",
+      "target": "decoder_range"
+    },
+    {
+      "augmented_probe_failure": "dec full-state: lvalue_b[1] wrong",
+      "augmented_result": "killed_assertion",
+      "build": "game",
+      "eip": "0x4208b7",
+      "function": "decoder_range",
+      "mutated_bytes_hex": "df246600",
+      "mutation_id": "game/decoder_range/disp_minus1/4208b7",
+      "operator": "disp_minus1",
+      "original_bytes_hex": "e0246600",
+      "pre_augmentation_result": "survived",
+      "target": "decoder_range"
+    },
+    {
+      "augmented_probe_failure": "dec full-state: lvalue_flag[1] wrong",
+      "augmented_result": "killed_assertion",
+      "build": "game",
+      "eip": "0x4208c5",
+      "function": "decoder_range",
+      "mutated_bytes_hex": "7f266600",
+      "mutation_id": "game/decoder_range/disp_minus1/4208c5",
+      "operator": "disp_minus1",
+      "original_bytes_hex": "80266600",
+      "pre_augmentation_result": "survived",
+      "target": "decoder_range"
+    },
+    {
+      "augmented_probe_failure": "dec full-state: eax=0x12000000 Invalid instruction (UC_ERR_INSN_INVALID) []",
+      "augmented_result": "killed_assertion",
+      "build": "game",
+      "eip": "0x420499",
+      "function": "decoder_range",
+      "mutated_bytes_hex": "a1196600",
+      "mutation_id": "game/decoder_range/disp_plus1/420499",
+      "operator": "disp_plus1",
+      "original_bytes_hex": "a0196600",
+      "pre_augmentation_result": "survived",
+      "target": "decoder_range"
+    },
+    {
+      "augmented_probe_failure": "dec full-state: op_arr[1] wrong",
+      "augmented_result": "killed_assertion",
+      "build": "game",
+      "eip": "0x4204a4",
+      "function": "decoder_range",
+      "mutated_bytes_hex": "811e6600",
+      "mutation_id": "game/decoder_range/disp_plus1/4204a4",
+      "operator": "disp_plus1",
+      "original_bytes_hex": "801e6600",
+      "pre_augmentation_result": "survived",
+      "target": "decoder_range"
+    }
+  ],
+  "baseline_ok": true,
+  "baseline_survived_to_augmented_killed_total": 694,
+  "baseline_totals": {
+    "assertion_kill_bps": 5884,
+    "detection_bps": 5884,
+    "equivalence_broken": 0,
+    "equivalent": 64,
+    "killed_assertion": 980,
+    "killed_crash": 0,
+    "killed_env": 0,
+    "killed_loop_bound": 12,
+    "mutants": 1750,
+    "pure_assertion_kill_bps": 5813,
+    "survived": 694,
+    "survived_non_equivalent": 694,
+    "timeout": 0
+  },
+  "builds": {
+    "game": {
+      "pre_augmentation_totals": {
+        "assertion_kill_bps": 5884,
+        "detection_bps": 5884,
+        "equivalence_broken": 0,
+        "equivalent": 32,
+        "killed_assertion": 490,
+        "killed_crash": 0,
+        "killed_env": 0,
+        "killed_loop_bound": 6,
+        "mutants": 875,
+        "pure_assertion_kill_bps": 5813,
+        "survived": 347,
+        "survived_non_equivalent": 347,
+        "timeout": 0
+      },
+      "targets": {
+        "decoder_range": {
+          "assertion_kill_bps": 10000,
+          "detection_bps": 10000,
+          "equivalence_broken": 0,
+          "equivalent": 8,
+          "killed_assertion": 106,
+          "killed_crash": 0,
+          "killed_env": 0,
+          "killed_loop_bound": 0,
+          "mutants": 114,
+          "pre_augmentation": {
+            "assertion_kill_bps": 1132,
+            "detection_bps": 1132,
+            "equivalence_broken": 0,
+            "equivalent": 8,
+            "killed_assertion": 12,
+            "killed_crash": 0,
+            "killed_env": 0,
+            "killed_loop_bound": 0,
+            "mutants": 114,
+            "pure_assertion_kill_bps": 1132,
+            "survived": 94,
+            "survived_non_equivalent": 94,
+            "timeout": 0
+          },
+          "pure_assertion_kill_bps": 10000,
+          "survived": 0,
+          "survived_non_equivalent": 0,
+          "timeout": 0
+        },
+        "deser": {
+          "assertion_kill_bps": 10000,
+          "detection_bps": 10000,
+          "equivalence_broken": 0,
+          "equivalent": 0,
+          "killed_assertion": 206,
+          "killed_crash": 0,
+          "killed_env": 0,
+          "killed_loop_bound": 0,
+          "mutants": 206,
+          "pre_augmentation": {
+            "assertion_kill_bps": 9369,
+            "detection_bps": 9369,
+            "equivalence_broken": 0,
+            "equivalent": 0,
+            "killed_assertion": 190,
+            "killed_crash": 0,
+            "killed_env": 0,
+            "killed_loop_bound": 3,
+            "mutants": 206,
+            "pure_assertion_kill_bps": 9223,
+            "survived": 13,
+            "survived_non_equivalent": 13,
+            "timeout": 0
+          },
+          "pure_assertion_kill_bps": 10000,
+          "survived": 0,
+          "survived_non_equivalent": 0,
+          "timeout": 0
+        },
+        "flow_depth": {
+          "assertion_kill_bps": 10000,
+          "detection_bps": 10000,
+          "equivalence_broken": 0,
+          "equivalent": 8,
+          "killed_assertion": 120,
+          "killed_crash": 0,
+          "killed_env": 0,
+          "killed_loop_bound": 0,
+          "mutants": 128,
+          "pre_augmentation": {
+            "assertion_kill_bps": 2083,
+            "detection_bps": 2083,
+            "equivalence_broken": 0,
+            "equivalent": 8,
+            "killed_assertion": 25,
+            "killed_crash": 0,
+            "killed_env": 0,
+            "killed_loop_bound": 0,
+            "mutants": 128,
+            "pure_assertion_kill_bps": 2083,
+            "survived": 95,
+            "survived_non_equivalent": 95,
+            "timeout": 0
+          },
+          "pure_assertion_kill_bps": 10000,
+          "survived": 0,
+          "survived_non_equivalent": 0,
+          "timeout": 0
+        },
+        "gosub": {
+          "assertion_kill_bps": 10000,
+          "detection_bps": 10000,
+          "equivalence_broken": 0,
+          "equivalent": 11,
+          "killed_assertion": 121,
+          "killed_crash": 0,
+          "killed_env": 0,
+          "killed_loop_bound": 0,
+          "mutants": 132,
+          "pre_augmentation": {
+            "assertion_kill_bps": 2645,
+            "detection_bps": 2645,
+            "equivalence_broken": 0,
+            "equivalent": 11,
+            "killed_assertion": 32,
+            "killed_crash": 0,
+            "killed_env": 0,
+            "killed_loop_bound": 0,
+            "mutants": 132,
+            "pure_assertion_kill_bps": 2645,
+            "survived": 89,
+            "survived_non_equivalent": 89,
+            "timeout": 0
+          },
+          "pure_assertion_kill_bps": 10000,
+          "survived": 0,
+          "survived_non_equivalent": 0,
+          "timeout": 0
+        },
+        "reporter_stores": {
+          "assertion_kill_bps": 10000,
+          "detection_bps": 10000,
+          "equivalence_broken": 0,
+          "equivalent": 0,
+          "killed_assertion": 10,
+          "killed_crash": 0,
+          "killed_env": 0,
+          "killed_loop_bound": 0,
+          "mutants": 10,
+          "pre_augmentation": {
+            "assertion_kill_bps": 8000,
+            "detection_bps": 8000,
+            "equivalence_broken": 0,
+            "equivalent": 0,
+            "killed_assertion": 8,
+            "killed_crash": 0,
+            "killed_env": 0,
+            "killed_loop_bound": 0,
+            "mutants": 10,
+            "pure_assertion_kill_bps": 8000,
+            "survived": 2,
+            "survived_non_equivalent": 2,
+            "timeout": 0
+          },
+          "pure_assertion_kill_bps": 10000,
+          "survived": 0,
+          "survived_non_equivalent": 0,
+          "timeout": 0
+        },
+        "ser": {
+          "assertion_kill_bps": 10000,
+          "detection_bps": 10000,
+          "equivalence_broken": 0,
+          "equivalent": 5,
+          "killed_assertion": 261,
+          "killed_crash": 0,
+          "killed_env": 0,
+          "killed_loop_bound": 0,
+          "mutants": 266,
+          "pre_augmentation": {
+            "assertion_kill_bps": 8238,
+            "detection_bps": 8238,
+            "equivalence_broken": 0,
+            "equivalent": 5,
+            "killed_assertion": 212,
+            "killed_crash": 0,
+            "killed_env": 0,
+            "killed_loop_bound": 3,
+            "mutants": 266,
+            "pure_assertion_kill_bps": 8123,
+            "survived": 46,
+            "survived_non_equivalent": 46,
+            "timeout": 0
+          },
+          "pure_assertion_kill_bps": 10000,
+          "survived": 0,
+          "survived_non_equivalent": 0,
+          "timeout": 0
+        },
+        "tag_arith": {
+          "assertion_kill_bps": 10000,
+          "detection_bps": 10000,
+          "equivalence_broken": 0,
+          "equivalent": 0,
+          "killed_assertion": 19,
+          "killed_crash": 0,
+          "killed_env": 0,
+          "killed_loop_bound": 0,
+          "mutants": 19,
+          "pre_augmentation": {
+            "assertion_kill_bps": 5789,
+            "detection_bps": 5789,
+            "equivalence_broken": 0,
+            "equivalent": 0,
+            "killed_assertion": 11,
+            "killed_crash": 0,
+            "killed_env": 0,
+            "killed_loop_bound": 0,
+            "mutants": 19,
+            "pure_assertion_kill_bps": 5789,
+            "survived": 8,
+            "survived_non_equivalent": 8,
+            "timeout": 0
+          },
+          "pure_assertion_kill_bps": 10000,
+          "survived": 0,
+          "survived_non_equivalent": 0,
+          "timeout": 0
+        }
+      },
+      "totals": {
+        "assertion_kill_bps": 10000,
+        "detection_bps": 10000,
+        "equivalence_broken": 0,
+        "equivalent": 32,
+        "killed_assertion": 843,
+        "killed_crash": 0,
+        "killed_env": 0,
+        "killed_loop_bound": 0,
+        "mutants": 875,
+        "pure_assertion_kill_bps": 10000,
+        "survived": 0,
+        "survived_non_equivalent": 0,
+        "timeout": 0
+      }
+    },
+    "sdk": {
+      "pre_augmentation_totals": {
+        "assertion_kill_bps": 5884,
+        "detection_bps": 5884,
+        "equivalence_broken": 0,
+        "equivalent": 32,
+        "killed_assertion": 490,
+        "killed_crash": 0,
+        "killed_env": 0,
+        "killed_loop_bound": 6,
+        "mutants": 875,
+        "pure_assertion_kill_bps": 5813,
+        "survived": 347,
+        "survived_non_equivalent": 347,
+        "timeout": 0
+      },
+      "targets": {
+        "decoder_range": {
+          "assertion_kill_bps": 10000,
+          "detection_bps": 10000,
+          "equivalence_broken": 0,
+          "equivalent": 8,
+          "killed_assertion": 106,
+          "killed_crash": 0,
+          "killed_env": 0,
+          "killed_loop_bound": 0,
+          "mutants": 114,
+          "pre_augmentation": {
+            "assertion_kill_bps": 1132,
+            "detection_bps": 1132,
+            "equivalence_broken": 0,
+            "equivalent": 8,
+            "killed_assertion": 12,
+            "killed_crash": 0,
+            "killed_env": 0,
+            "killed_loop_bound": 0,
+            "mutants": 114,
+            "pure_assertion_kill_bps": 1132,
+            "survived": 94,
+            "survived_non_equivalent": 94,
+            "timeout": 0
+          },
+          "pure_assertion_kill_bps": 10000,
+          "survived": 0,
+          "survived_non_equivalent": 0,
+          "timeout": 0
+        },
+        "deser": {
+          "assertion_kill_bps": 10000,
+          "detection_bps": 10000,
+          "equivalence_broken": 0,
+          "equivalent": 0,
+          "killed_assertion": 206,
+          "killed_crash": 0,
+          "killed_env": 0,
+          "killed_loop_bound": 0,
+          "mutants": 206,
+          "pre_augmentation": {
+            "assertion_kill_bps": 9369,
+            "detection_bps": 9369,
+            "equivalence_broken": 0,
+            "equivalent": 0,
+            "killed_assertion": 190,
+            "killed_crash": 0,
+            "killed_env": 0,
+            "killed_loop_bound": 3,
+            "mutants": 206,
+            "pure_assertion_kill_bps": 9223,
+            "survived": 13,
+            "survived_non_equivalent": 13,
+            "timeout": 0
+          },
+          "pure_assertion_kill_bps": 10000,
+          "survived": 0,
+          "survived_non_equivalent": 0,
+          "timeout": 0
+        },
+        "flow_depth": {
+          "assertion_kill_bps": 10000,
+          "detection_bps": 10000,
+          "equivalence_broken": 0,
+          "equivalent": 8,
+          "killed_assertion": 120,
+          "killed_crash": 0,
+          "killed_env": 0,
+          "killed_loop_bound": 0,
+          "mutants": 128,
+          "pre_augmentation": {
+            "assertion_kill_bps": 2083,
+            "detection_bps": 2083,
+            "equivalence_broken": 0,
+            "equivalent": 8,
+            "killed_assertion": 25,
+            "killed_crash": 0,
+            "killed_env": 0,
+            "killed_loop_bound": 0,
+            "mutants": 128,
+            "pure_assertion_kill_bps": 2083,
+            "survived": 95,
+            "survived_non_equivalent": 95,
+            "timeout": 0
+          },
+          "pure_assertion_kill_bps": 10000,
+          "survived": 0,
+          "survived_non_equivalent": 0,
+          "timeout": 0
+        },
+        "gosub": {
+          "assertion_kill_bps": 10000,
+          "detection_bps": 10000,
+          "equivalence_broken": 0,
+          "equivalent": 11,
+          "killed_assertion": 121,
+          "killed_crash": 0,
+          "killed_env": 0,
+          "killed_loop_bound": 0,
+          "mutants": 132,
+          "pre_augmentation": {
+            "assertion_kill_bps": 2645,
+            "detection_bps": 2645,
+            "equivalence_broken": 0,
+            "equivalent": 11,
+            "killed_assertion": 32,
+            "killed_crash": 0,
+            "killed_env": 0,
+            "killed_loop_bound": 0,
+            "mutants": 132,
+            "pure_assertion_kill_bps": 2645,
+            "survived": 89,
+            "survived_non_equivalent": 89,
+            "timeout": 0
+          },
+          "pure_assertion_kill_bps": 10000,
+          "survived": 0,
+          "survived_non_equivalent": 0,
+          "timeout": 0
+        },
+        "reporter_stores": {
+          "assertion_kill_bps": 10000,
+          "detection_bps": 10000,
+          "equivalence_broken": 0,
+          "equivalent": 0,
+          "killed_assertion": 10,
+          "killed_crash": 0,
+          "killed_env": 0,
+          "killed_loop_bound": 0,
+          "mutants": 10,
+          "pre_augmentation": {
+            "assertion_kill_bps": 8000,
+            "detection_bps": 8000,
+            "equivalence_broken": 0,
+            "equivalent": 0,
+            "killed_assertion": 8,
+            "killed_crash": 0,
+            "killed_env": 0,
+            "killed_loop_bound": 0,
+            "mutants": 10,
+            "pure_assertion_kill_bps": 8000,
+            "survived": 2,
+            "survived_non_equivalent": 2,
+            "timeout": 0
+          },
+          "pure_assertion_kill_bps": 10000,
+          "survived": 0,
+          "survived_non_equivalent": 0,
+          "timeout": 0
+        },
+        "ser": {
+          "assertion_kill_bps": 10000,
+          "detection_bps": 10000,
+          "equivalence_broken": 0,
+          "equivalent": 5,
+          "killed_assertion": 261,
+          "killed_crash": 0,
+          "killed_env": 0,
+          "killed_loop_bound": 0,
+          "mutants": 266,
+          "pre_augmentation": {
+            "assertion_kill_bps": 8238,
+            "detection_bps": 8238,
+            "equivalence_broken": 0,
+            "equivalent": 5,
+            "killed_assertion": 212,
+            "killed_crash": 0,
+            "killed_env": 0,
+            "killed_loop_bound": 3,
+            "mutants": 266,
+            "pure_assertion_kill_bps": 8123,
+            "survived": 46,
+            "survived_non_equivalent": 46,
+            "timeout": 0
+          },
+          "pure_assertion_kill_bps": 10000,
+          "survived": 0,
+          "survived_non_equivalent": 0,
+          "timeout": 0
+        },
+        "tag_arith": {
+          "assertion_kill_bps": 10000,
+          "detection_bps": 10000,
+          "equivalence_broken": 0,
+          "equivalent": 0,
+          "killed_assertion": 19,
+          "killed_crash": 0,
+          "killed_env": 0,
+          "killed_loop_bound": 0,
+          "mutants": 19,
+          "pre_augmentation": {
+            "assertion_kill_bps": 5789,
+            "detection_bps": 5789,
+            "equivalence_broken": 0,
+            "equivalent": 0,
+            "killed_assertion": 11,
+            "killed_crash": 0,
+            "killed_env": 0,
+            "killed_loop_bound": 0,
+            "mutants": 19,
+            "pure_assertion_kill_bps": 5789,
+            "survived": 8,
+            "survived_non_equivalent": 8,
+            "timeout": 0
+          },
+          "pure_assertion_kill_bps": 10000,
+          "survived": 0,
+          "survived_non_equivalent": 0,
+          "timeout": 0
+        }
+      },
+      "totals": {
+        "assertion_kill_bps": 10000,
+        "detection_bps": 10000,
+        "equivalence_broken": 0,
+        "equivalent": 32,
+        "killed_assertion": 843,
+        "killed_crash": 0,
+        "killed_env": 0,
+        "killed_loop_bound": 0,
+        "mutants": 875,
+        "pure_assertion_kill_bps": 10000,
+        "survived": 0,
+        "survived_non_equivalent": 0,
+        "timeout": 0
+      }
+    }
+  },
+  "count_cap": 2000000,
+  "equivalents": [
+    {
+      "id": "game/decoder_range/disp_minus1/420505",
+      "reason": "flag-2 stale arg_int load feeds only the kind dispatcher/failure reporter; no yscfg keyword has flag 2 with a nonzero kind, so the value is never observable",
+      "status": "equivalent_proven"
+    },
+    {
+      "id": "game/decoder_range/disp_minus1/42050c",
+      "reason": "flag-2 stale arg_int load: same dead-value argument as 0x420505",
+      "status": "equivalent_proven"
+    },
+    {
+      "id": "game/decoder_range/disp_minus1/420515",
+      "reason": "flag-3 stale arg_int load feeds only the kind dispatcher/failure reporter; no yscfg keyword has flag 3 with a nonzero kind, so the value is never observable",
+      "status": "equivalent_proven"
+    },
+    {
+      "id": "game/decoder_range/disp_minus1/42051c",
+      "reason": "flag-3 stale arg_int load: same dead-value argument as 0x420515",
+      "status": "equivalent_proven"
+    },
+    {
+      "id": "game/decoder_range/disp_plus1/420505",
+      "reason": "flag-2 stale arg_int load: same dead-value argument as 0x420505",
+      "status": "equivalent_proven"
+    },
+    {
+      "id": "game/decoder_range/disp_plus1/42050c",
+      "reason": "flag-2 stale arg_int load: same dead-value argument as 0x420505",
+      "status": "equivalent_proven"
+    },
+    {
+      "id": "game/decoder_range/disp_plus1/420515",
+      "reason": "flag-3 stale arg_int load: same dead-value argument as 0x420515",
+      "status": "equivalent_proven"
+    },
+    {
+      "id": "game/decoder_range/disp_plus1/42051c",
+      "reason": "flag-3 stale arg_int load: same dead-value argument as 0x420515",
+      "status": "equivalent_proven"
+    },
+    {
+      "id": "game/flow_depth/disp_minus1/441146",
+      "reason": "limit==0 check read: limit64[depth] was just stored 0, and disp-1 keeps the read inside that zero qword",
+      "status": "equivalent_proven"
+    },
+    {
+      "id": "game/flow_depth/disp_minus1/441158",
+      "reason": "counter64 high-dword clear: the body just stored counter=1 (high dword already 0), so the shifted store writes 0 to bytes that are already 0",
+      "status": "equivalent_proven"
+    },
+    {
+      "id": "game/flow_depth/disp_minus1/44116d",
+      "reason": "limit64 high-dword clear: the slot was just stored 0 (limit==0 path), and disp-1 keeps the store inside that zero qword",
+      "status": "equivalent_proven"
+    },
+    {
+      "id": "game/flow_depth/disp_plus1/441166",
+      "reason": "limit64 low-dword clear: the slot was just stored 0 (limit==0 path), and disp+1 keeps the store inside that zero qword",
+      "status": "equivalent_proven"
+    },
+    {
+      "id": "game/flow_depth/imm_xor1/441074",
+      "reason": "unreachable: kind_tab[41] is all-zero in the yscfg schema, so the LOOP decoder call can never fail and this -1 return is dead",
+      "status": "equivalent_proven"
+    },
+    {
+      "id": "game/flow_depth/store_skip/441158",
+      "reason": "counter64 high-dword clear is a no-op: the body just stored counter=1, high dword already 0",
+      "status": "equivalent_proven"
+    },
+    {
+      "id": "game/flow_depth/store_skip/441166",
+      "reason": "limit64 low-dword clear is a no-op: the slot was just stored 0 (limit==0 path)",
+      "status": "equivalent_proven"
+    },
+    {
+      "id": "game/flow_depth/store_skip/44116d",
+      "reason": "limit64 high-dword clear is a no-op: the slot was just stored 0 (limit==0 path)",
+      "status": "equivalent_proven"
+    },
+    {
+      "id": "game/gosub/imm_xor1/43eadf",
+      "reason": "argc==1 shortcut and the general pre-scan path converge to the same clear/assign sequence; verified by the augmented suite's sentinel run over depths 0..64",
+      "status": "equivalent_proven"
+    },
+    {
+      "id": "game/gosub/imm_xor1/43eae8",
+      "reason": "pre-scan start 0xa^1=0xb only re-checks kw_table[11] a second time; all scan reads are side-effect free",
+      "status": "equivalent_proven"
+    },
+    {
+      "id": "game/gosub/imm_xor1/43eb11",
+      "reason": "scan-miss fill bound 0xb^1=0xa: position 11 never matches a decoded kw, so both bounds produce the same cleared positions 1..10",
+      "status": "equivalent_proven"
+    },
+    {
+      "id": "game/gosub/imm_xor1/43eb16",
+      "reason": "eax is always >=2 here (scan miss: 0xb, scan hit: position+1 >= 2), so jle is never taken for either compare immediate",
+      "status": "equivalent_proven"
+    },
+    {
+      "id": "game/gosub/imm_xor1/43eeb9",
+      "reason": "unreachable: the only predecessor (jle after cmp eax,1 at the scan-exit) requires eax<=1, which cannot occur",
+      "status": "equivalent_proven"
+    },
+    {
+      "id": "game/gosub/jcc_flip/43eb06",
+      "reason": "pre-scan early-exit: the fill and tail-clear loops are position-uniform, so scan hit order does not change the final state",
+      "status": "equivalent_proven"
+    },
+    {
+      "id": "game/gosub/jcc_flip/43eb0f",
+      "reason": "pre-scan loop-exit: same position-uniformity argument as the jne at the scan head",
+      "status": "equivalent_proven"
+    },
+    {
+      "id": "game/gosub/jcc_flip/43ed86",
+      "reason": "dead strlen: label_lookup immediately hashes the pointer via its own call; the computed length in edx is never read",
+      "status": "equivalent_proven"
+    },
+    {
+      "id": "game/gosub/jcc_flip/43ed8e",
+      "reason": "dead strlen loop branch: same dead-length argument as the paired je",
+      "status": "equivalent_proven"
+    },
+    {
+      "id": "game/gosub/jcc_flip/43ee3b",
+      "reason": "script-id-equal skips the loader; the loader early-returns 1 when the script is already loaded, so the skip is a pure optimization",
+      "status": "equivalent_proven"
+    },
+    {
+      "id": "game/gosub/jcc_flip/43eed2",
+      "reason": "kw_table[0]==0 diverts to the argc==1 shortcut, which clears positions 1..10 exactly like the fall-through fill path",
+      "status": "equivalent_proven"
+    },
+    {
+      "id": "game/ser/imm_xor1/44baec",
+      "reason": "magic memcpy length 8^1=9: the 9th byte is overwritten by the following mov [ebp+8],dl store, so the length change is unobservable",
+      "status": "equivalent_proven"
+    },
+    {
+      "id": "game/ser/imm_xor1/44be7a",
+      "reason": "encodes nibble of ret_scripts bits 16+: ret_scripts is a 16-bit ctx field, so the extracted value is always 0 and 0&0xf == 0&0xe",
+      "status": "equivalent_proven"
+    },
+    {
+      "id": "game/ser/imm_xor1/44be9d",
+      "reason": "encodes nibble of ret_scripts bits 16+: ret_scripts is a 16-bit ctx field, so the extracted value is always 0 and 0&0xf == 0&0xe",
+      "status": "equivalent_proven"
+    },
+    {
+      "id": "game/ser/imm_xor1/44c432",
+      "reason": "encodes nibble of path-length byte 3: script names are always shorter than 2^24, so the extracted value is always 0",
+      "status": "equivalent_proven"
+    },
+    {
+      "id": "game/ser/imm_xor1/44c45e",
+      "reason": "encodes nibble of path-length byte 2: script names are always shorter than 65536, so the extracted value is always 0",
+      "status": "equivalent_proven"
+    },
+    {
+      "id": "sdk/decoder_range/disp_minus1/420021",
+      "reason": "flag-2 stale arg_int load feeds only the kind dispatcher/failure reporter; no yscfg keyword has flag 2 with a nonzero kind, so the value is never observable",
+      "status": "equivalent_proven"
+    },
+    {
+      "id": "sdk/decoder_range/disp_minus1/420028",
+      "reason": "flag-2 stale arg_int load: same dead-value argument as 0x420021",
+      "status": "equivalent_proven"
+    },
+    {
+      "id": "sdk/decoder_range/disp_minus1/420031",
+      "reason": "flag-3 stale arg_int load feeds only the kind dispatcher/failure reporter; no yscfg keyword has flag 3 with a nonzero kind, so the value is never observable",
+      "status": "equivalent_proven"
+    },
+    {
+      "id": "sdk/decoder_range/disp_minus1/420038",
+      "reason": "flag-3 stale arg_int load: same dead-value argument as 0x420031",
+      "status": "equivalent_proven"
+    },
+    {
+      "id": "sdk/decoder_range/disp_plus1/420021",
+      "reason": "flag-2 stale arg_int load feeds only the kind dispatcher/failure reporter; no yscfg keyword has flag 2 with a nonzero kind, so the value is never observable",
+      "status": "equivalent_proven"
+    },
+    {
+      "id": "sdk/decoder_range/disp_plus1/420028",
+      "reason": "flag-2 stale arg_int load: same dead-value argument as 0x420021",
+      "status": "equivalent_proven"
+    },
+    {
+      "id": "sdk/decoder_range/disp_plus1/420031",
+      "reason": "flag-3 stale arg_int load: same dead-value argument as 0x420031",
+      "status": "equivalent_proven"
+    },
+    {
+      "id": "sdk/decoder_range/disp_plus1/420038",
+      "reason": "flag-3 stale arg_int load: same dead-value argument as 0x420031",
+      "status": "equivalent_proven"
+    },
+    {
+      "id": "sdk/flow_depth/disp_minus1/44046a",
+      "reason": "limit==0 check read: limit64[depth] was just stored 0, and disp-1 keeps the read inside that zero qword",
+      "status": "equivalent_proven"
+    },
+    {
+      "id": "sdk/flow_depth/disp_minus1/44047c",
+      "reason": "counter64 high-dword clear: the body just stored counter=1 (high dword already 0), so the shifted store writes 0 to bytes that are already 0",
+      "status": "equivalent_proven"
+    },
+    {
+      "id": "sdk/flow_depth/disp_minus1/440491",
+      "reason": "limit64 high-dword clear: the slot was just stored 0 (limit==0 path), and disp-1 keeps the store inside that zero qword",
+      "status": "equivalent_proven"
+    },
+    {
+      "id": "sdk/flow_depth/disp_plus1/44048a",
+      "reason": "limit64 low-dword clear: the slot was just stored 0 (limit==0 path), and disp+1 keeps the store inside that zero qword",
+      "status": "equivalent_proven"
+    },
+    {
+      "id": "sdk/flow_depth/imm_xor1/440398",
+      "reason": "unreachable: kind_tab[41] is all-zero in the yscfg schema, so the LOOP decoder call can never fail and this -1 return is dead",
+      "status": "equivalent_proven"
+    },
+    {
+      "id": "sdk/flow_depth/store_skip/44047c",
+      "reason": "counter64 high-dword clear is a no-op: the body just stored counter=1, high dword already 0",
+      "status": "equivalent_proven"
+    },
+    {
+      "id": "sdk/flow_depth/store_skip/44048a",
+      "reason": "limit64 low-dword clear is a no-op: the slot was just stored 0 (limit==0 path)",
+      "status": "equivalent_proven"
+    },
+    {
+      "id": "sdk/flow_depth/store_skip/440491",
+      "reason": "limit64 high-dword clear is a no-op: the slot was just stored 0 (limit==0 path)",
+      "status": "equivalent_proven"
+    },
+    {
+      "id": "sdk/gosub/imm_xor1/43de03",
+      "reason": "argc==1 shortcut and the general pre-scan path converge to the same clear/assign sequence; verified by the augmented suite's sentinel run over depths 0..64",
+      "status": "equivalent_proven"
+    },
+    {
+      "id": "sdk/gosub/imm_xor1/43de0c",
+      "reason": "pre-scan start 0xa^1=0xb only re-checks kw_table[11] a second time; all scan reads are side-effect free",
+      "status": "equivalent_proven"
+    },
+    {
+      "id": "sdk/gosub/imm_xor1/43de35",
+      "reason": "scan-miss fill bound 0xb^1=0xa: position 11 never matches a decoded kw, so both bounds produce the same cleared positions 1..10",
+      "status": "equivalent_proven"
+    },
+    {
+      "id": "sdk/gosub/imm_xor1/43de3a",
+      "reason": "eax is always >=2 here (scan miss: 0xb, scan hit: position+1 >= 2), so jle is never taken for either compare immediate",
+      "status": "equivalent_proven"
+    },
+    {
+      "id": "sdk/gosub/imm_xor1/43e1dd",
+      "reason": "unreachable: the only predecessor (jle after cmp eax,1 at the scan-exit) requires eax<=1, which cannot occur",
+      "status": "equivalent_proven"
+    },
+    {
+      "id": "sdk/gosub/jcc_flip/43de2a",
+      "reason": "pre-scan early-exit: the fill and tail-clear loops are position-uniform, so scan hit order does not change the final state",
+      "status": "equivalent_proven"
+    },
+    {
+      "id": "sdk/gosub/jcc_flip/43de33",
+      "reason": "pre-scan loop-exit: same position-uniformity argument as the jne at the scan head",
+      "status": "equivalent_proven"
+    },
+    {
+      "id": "sdk/gosub/jcc_flip/43e0aa",
+      "reason": "dead strlen: label_lookup immediately hashes the pointer via its own call; the computed length in edx is never read",
+      "status": "equivalent_proven"
+    },
+    {
+      "id": "sdk/gosub/jcc_flip/43e0b2",
+      "reason": "dead strlen loop branch: same dead-length argument as the paired je",
+      "status": "equivalent_proven"
+    },
+    {
+      "id": "sdk/gosub/jcc_flip/43e15f",
+      "reason": "script-id-equal skips the loader; the loader early-returns 1 when the script is already loaded, so the skip is a pure optimization",
+      "status": "equivalent_proven"
+    },
+    {
+      "id": "sdk/gosub/jcc_flip/43e1f6",
+      "reason": "kw_table[0]==0 diverts to the argc==1 shortcut, which clears positions 1..10 exactly like the fall-through fill path",
+      "status": "equivalent_proven"
+    },
+    {
+      "id": "sdk/ser/imm_xor1/44a798",
+      "reason": "magic memcpy length 8^1=9: the 9th byte is overwritten by the following mov [ebp+8],dl store, so the length change is unobservable",
+      "status": "equivalent_proven"
+    },
+    {
+      "id": "sdk/ser/imm_xor1/44ab26",
+      "reason": "encodes nibble of ret_scripts bits 16+: ret_scripts is a 16-bit ctx field, so the extracted value is always 0 and 0&0xf == 0&0xe",
+      "status": "equivalent_proven"
+    },
+    {
+      "id": "sdk/ser/imm_xor1/44ab49",
+      "reason": "encodes nibble of ret_scripts bits 16+: ret_scripts is a 16-bit ctx field, so the extracted value is always 0 and 0&0xf == 0&0xe",
+      "status": "equivalent_proven"
+    },
+    {
+      "id": "sdk/ser/imm_xor1/44b0de",
+      "reason": "encodes nibble of path-length byte 3: script names are always shorter than 2^24, so the extracted value is always 0",
+      "status": "equivalent_proven"
+    },
+    {
+      "id": "sdk/ser/imm_xor1/44b10a",
+      "reason": "encodes nibble of path-length byte 2: script names are always shorter than 65536, so the extracted value is always 0",
+      "status": "equivalent_proven"
+    }
+  ],
+  "kill_bps_floor": 9500,
+  "loop_bound_rule": "Unicorn emu_start runs with instruction budget count_cap (2,000,000 instructions); a mutant that exhausts count_cap instead of reaching the return sentinel sets h.capped and fails the probe completion/loop assertion, classified as killed_loop_bound (separate from killed_assertion and excluded from pure_assertion_kill_bps). Per-mutant wall timer budget (seconds) catches hook-time Python stalls and is classified as timeout (not counted as an assertion kill). killed_crash counts unexpected Unicorn exceptions/faults outside ProbeAssertionError.",
+  "per_mutant_wall_budget_s": 10.0,
+  "schema": "yu-ris-mutation-audit/v1",
+  "schema_version": 1,
+  "suite_mode": "augmented",
+  "survived_non_equivalent_remaining": [],
+  "survivors": [],
+  "target_list": [
+    "decoder_range",
+    "deser",
+    "flow_depth",
+    "gosub",
+    "reporter_stores",
+    "ser",
+    "tag_arith"
+  ],
+  "totals": {
+    "assertion_kill_bps": 10000,
+    "detection_bps": 10000,
+    "equivalence_broken": 0,
+    "equivalent": 64,
+    "killed_assertion": 1686,
+    "killed_crash": 0,
+    "killed_env": 0,
+    "killed_loop_bound": 0,
+    "mutants": 1750,
+    "pure_assertion_kill_bps": 10000,
+    "survived": 0,
+    "survived_non_equivalent": 0,
+    "timeout": 0
+  },
+  "totals_baseline": {
+    "assertion_kill_bps": 5884,
+    "detection_bps": 5884,
+    "equivalence_broken": 0,
+    "equivalent": 64,
+    "killed_assertion": 980,
+    "killed_crash": 0,
+    "killed_env": 0,
+    "killed_loop_bound": 12,
+    "mutants": 1750,
+    "pure_assertion_kill_bps": 5813,
+    "survived": 694,
+    "survived_non_equivalent": 694,
+    "timeout": 0
+  },
+  "unmutated_baseline_passed": true
+}

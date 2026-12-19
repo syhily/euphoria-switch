@@ -1,0 +1,125 @@
+{
+  "all_ok": true,
+  "audit_reference": "reverse/evidence/corpus_coverage_audit.json",
+  "corpus": {
+    "cg_a_without_file_or_rid_count": 80,
+    "cg_lint2_count": 4,
+    "cg_total": 765,
+    "cgact_distinct_kw_sets": 28,
+    "cgact_total": 357,
+    "cgact_unused_keyword_count": 29,
+    "cgact_used_keyword_count": 34,
+    "command_count": 104,
+    "distinct_commands": 70,
+    "es_bt_end_set_gosub_label_ref_count": 62,
+    "es_config_command_count": 1633,
+    "es_config_literal_cg_count": 12,
+    "es_config_ybn_index": 33,
+    "keyword_count": 925,
+    "no_script_indices": [
+      30,
+      31,
+      66,
+      69,
+      70,
+      113
+    ],
+    "script_bodies": 588,
+    "total_commands": 182233,
+    "total_windows": 454106,
+    "yst_list_records": 594,
+    "yst_list_size": 58438
+  },
+  "kernel_models": {
+    "models": {
+      "akarusa": {
+        "evidence_file": "reverse/evidence/p0_tone_kernel_vectors.json",
+        "mismatches": 0,
+        "vectors_checked": 38
+      },
+      "akarusa_game": {
+        "evidence_file": "reverse/evidence/p0_tone_kernel_vectors_game.json",
+        "mismatches": 0,
+        "vectors_checked": 38
+      },
+      "math3d_projection": {
+        "evidence_file": "reverse/evidence/p1_math3d_and_blends_vectors.json",
+        "mismatches": 0,
+        "vectors_checked": 10
+      },
+      "math3d_projection_game": {
+        "evidence_file": "reverse/evidence/p1_math3d_and_blends_vectors_game.json",
+        "mismatches": 0,
+        "vectors_checked": 10
+      },
+      "math3d_sdk_game_scale": {
+        "evidence_file": "reverse/evidence/p1_word_font_math_win_vectors.json",
+        "mismatches": 0,
+        "vectors_checked": 1
+      },
+      "math3d_sdk_game_scale_game": {
+        "evidence_file": "reverse/evidence/p1_word_font_math_win_vectors_game.json",
+        "mismatches": 0,
+        "vectors_checked": 1
+      },
+      "math_libm_rnd": {
+        "evidence_file": "reverse/evidence/p1_word_font_math_win_vectors.json",
+        "mismatches": 0,
+        "vectors_checked": 7
+      },
+      "math_libm_rnd_game": {
+        "evidence_file": "reverse/evidence/p1_word_font_math_win_vectors_game.json",
+        "mismatches": 0,
+        "vectors_checked": 7
+      },
+      "meido": {
+        "evidence_file": "reverse/evidence/p0_tone_kernel_vectors.json",
+        "mismatches": 0,
+        "vectors_checked": 36
+      },
+      "meido_game": {
+        "evidence_file": "reverse/evidence/p0_tone_kernel_vectors_game.json",
+        "mismatches": 0,
+        "vectors_checked": 36
+      },
+      "rectpaint_flag": {
+        "evidence_file": "reverse/evidence/rectpaint_flag_vectors.json",
+        "mismatches": 0,
+        "vectors_checked": 28
+      },
+      "rectpaint_flag_game": {
+        "evidence_file": "reverse/evidence/rectpaint_flag_vectors_game.json",
+        "mismatches": 0,
+        "vectors_checked": 28
+      },
+      "reverse": {
+        "evidence_file": "reverse/evidence/p0_tone_kernel_vectors.json",
+        "mismatches": 0,
+        "vectors_checked": 1
+      },
+      "reverse_game": {
+        "evidence_file": "reverse/evidence/p0_tone_kernel_vectors_game.json",
+        "mismatches": 0,
+        "vectors_checked": 1
+      },
+      "saido": {
+        "evidence_file": "reverse/evidence/p0_tone_kernel_vectors.json",
+        "mismatches": 0,
+        "vectors_checked": 2080
+      },
+      "saido_game": {
+        "evidence_file": "reverse/evidence/p0_tone_kernel_vectors_game.json",
+        "mismatches": 0,
+        "vectors_checked": 2080
+      }
+    },
+    "total_mismatches": 0,
+    "total_vectors_checked": 4402
+  },
+  "mismatches": 0,
+  "three_way_checks": {
+    "failed": [],
+    "ok": 113,
+    "total": 113
+  }
+}

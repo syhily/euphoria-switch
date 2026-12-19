@@ -1,0 +1,387 @@
+{
+  "corpus_coverage_expansion": {
+    "baseline_corpus_pairs": 374,
+    "baseline_executed_pairs": 212,
+    "baseline_source": "reverse/evidence/corpus_replay_coverage.json",
+    "evidence_file": "reverse/evidence/corpus_coverage_expansion.json",
+    "executed_with_engine_error": 3,
+    "identical_between_builds_count": 40,
+    "kw_set_format_verified": true,
+    "new_executed_pairs_total": 249,
+    "new_pairs_covered": 37,
+    "newly_covered_pairs": [
+      {
+        "command": "END",
+        "corpus_count": 659,
+        "kw_set": "(none)"
+      },
+      {
+        "command": "END",
+        "corpus_count": 1,
+        "kw_set": "RESTART"
+      },
+      {
+        "command": "GOSUB",
+        "corpus_count": 2,
+        "kw_set": "#+PFLT"
+      },
+      {
+        "command": "GOSUB",
+        "corpus_count": 1,
+        "kw_set": "#+PFLT+PFLT2+PFLT3+PFLT4"
+      },
+      {
+        "command": "GOSUB",
+        "corpus_count": 1,
+        "kw_set": "#+PFLT+PFLT2+PFLT3+PFLT4+PFLT5+PFLT6"
+      },
+      {
+        "command": "GOSUB",
+        "corpus_count": 4,
+        "kw_set": "#+PFLT+PINT2"
+      },
+      {
+        "command": "GOSUB",
+        "corpus_count": 14,
+        "kw_set": "#+PFLT2+PFLT3+PFLT4+PFLT5+PFLT6+PFLT7+PFLT8+PFLT9+PSTR"
+      },
+      {
+        "command": "GOSUB",
+        "corpus_count": 3,
+        "kw_set": "#+PFLT2+PINT+PINT3"
+      },
+      {
+        "command": "GOSUB",
+        "corpus_count": 1200,
+        "kw_set": "#+PFLT2+PINT3+PINT5+PINT6+PINT7+PINT8+PINT9+PSTR+PSTR4"
+      },
+      {
+        "command": "GOSUB",
+        "corpus_count": 1,
+        "kw_set": "#+PFLT3+PINT+PINT2"
+      },
+      {
+        "command": "GOSUB",
+        "corpus_count": 1,
+        "kw_set": "#+PINT+PINT10+PINT2+PINT3+PINT4+PINT5+PINT6+PINT7+PINT8+PINT9"
+      },
+      {
+        "command": "GOSUB",
+        "corpus_count": 1,
+        "kw_set": "#+PINT+PINT2+PINT3+PINT4+PINT5+PINT6+PINT7"
+      },
+      {
+        "command": "GOSUB",
+        "corpus_count": 92,
+        "kw_set": "#+PINT+PINT2+PINT4+PSTR3"
+      },
+      {
+        "command": "GOSUB",
+        "corpus_count": 2,
+        "kw_set": "#+PINT+PINT3"
+      },
+      {
+        "command": "GOSUB",
+        "corpus_count": 51,
+        "kw_set": "#+PINT+PINT3+PINT4+PINT5+PINT6+PINT7+PINT8+PSTR2"
+      },
+      {
+        "command": "GOSUB",
+        "corpus_count": 101,
+        "kw_set": "#+PINT+PSTR2+PSTR3"
+      },
+      {
+        "command": "GOSUB",
+        "corpus_count": 14,
+        "kw_set": "#+PINT3+PINT4+PINT5+PINT6+PINT7+PINT8+PINT9+PSTR+PSTR2"
+      },
+      {
+        "command": "GOSUB",
+        "corpus_count": 4,
+        "kw_set": "#+PINT3+PINT4+PINT5+PINT6+PINT7+PSTR+PSTR2"
+      },
+      {
+        "command": "GOSUB",
+        "corpus_count": 1,
+        "kw_set": "#+PINT3+PINT4+PINT5+PINT6+PSTR+PSTR2"
+      },
+      {
+        "command": "GOSUB",
+        "corpus_count": 150,
+        "kw_set": "#+PINT4+PINT5+PINT6+PINT7+PINT8+PINT9+PSTR+PSTR2+PSTR3"
+      },
+      {
+        "command": "GOSUB",
+        "corpus_count": 3,
+        "kw_set": "#+PINT4+PINT5+PINT6+PINT7+PINT8+PSTR+PSTR2+PSTR3"
+      },
+      {
+        "command": "GOSUB",
+        "corpus_count": 10,
+        "kw_set": "#+PINT4+PSTR+PSTR2+PSTR3"
+      },
+      {
+        "command": "GOSUB",
+        "corpus_count": 1,
+        "kw_set": "#+PINT6+PINT7+PINT8+PSTR+PSTR2+PSTR3+PSTR4+PSTR5"
+      },
+      {
+        "command": "IFBREAK",
+        "corpus_count": 5,
+        "kw_set": "LV"
+      },
+      {
+        "command": "MATH",
+        "corpus_count": 1,
+        "kw_set": "ATAN2+LET+SET+SET2"
+      },
+      {
+        "command": "MATH",
+        "corpus_count": 6,
+        "kw_set": "COS+LET+SET"
+      },
+      {
+        "command": "MATH",
+        "corpus_count": 3,
+        "kw_set": "LET+RND+SET+SET2"
+      },
+      {
+        "command": "MATH",
+        "corpus_count": 4,
+        "kw_set": "LET+SET+SQRT"
+      },
+      {
+        "command": "RETURN",
+        "corpus_count": 2,
+        "kw_set": "RFLT+RFLT2+RFLT3"
+      },
+      {
+        "command": "RETURN",
+        "corpus_count": 2,
+        "kw_set": "RINT+RINT2+RINT3+RINT4"
+      },
+      {
+        "command": "RETURN",
+        "corpus_count": 1,
+        "kw_set": "RINT+RINT2+RINT3+RINT4+RINT5+RINT6+RINT7+RINT8"
+      },
+      {
+        "command": "RETURN",
+        "corpus_count": 2,
+        "kw_set": "RINT2+RSTR+RSTR3"
+      },
+      {
+        "command": "RETURN",
+        "corpus_count": 2,
+        "kw_set": "RSTR+RSTR2"
+      },
+      {
+        "command": "S_FLT",
+        "corpus_count": 92,
+        "kw_set": "(none)"
+      },
+      {
+        "command": "S_INT",
+        "corpus_count": 1175,
+        "kw_set": "(none)"
+      },
+      {
+        "command": "S_STR",
+        "corpus_count": 203,
+        "kw_set": "(none)"
+      },
+      {
+        "command": "TASKINFO",
+        "corpus_count": 1,
+        "kw_set": "FILE+LET"
+      }
+    ],
+    "remaining_uncovered": 125,
+    "skipped_external_dependency": [
+      {
+        "command": "TASKINFO",
+        "corpus_count": 1,
+        "kw_set": "FILE+ID+LET",
+        "pc": 417,
+        "reason": "sdk: UcError: Invalid memory read (UC_ERR_READ_UNMAPPED); game: UcError: Invalid memory read (UC_ERR_READ_UNMAPPED)",
+        "script_id": 67
+      }
+    ]
+  },
+  "doc_locations_mentioning_baseline": [
+    "docs/RE-GOAL.md:114",
+    "docs/reverse/05-save-corpus-and-port.md:201-203",
+    "docs/reverse/06-semantics-and-boundaries.md:615"
+  ],
+  "vm_fingerprint_trace": {
+    "all_builds_trace_identical": true,
+    "all_scenarios_ok": true,
+    "scenario_count": 5,
+    "scenarios": {
+      "a_type_error_scheduler_stop": {
+        "assertions_pass": true,
+        "expected_python_model_match": null,
+        "frame_count": 0,
+        "game_trace_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "oracle_identical": null,
+        "sdk_game_trace_identical": true,
+        "sdk_trace_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "steps_count": 0
+      },
+      "b_type_error_scheduler_stop": {
+        "assertions_pass": true,
+        "expected_python_model_match": null,
+        "frame_count": 1,
+        "game_trace_sha256": "d1a8d4f03c6e8dc8fe734dbeb6bfb058c51a5d1a987f0b83540d3c043dbcee69",
+        "oracle_identical": null,
+        "sdk_game_trace_identical": true,
+        "sdk_trace_sha256": "d1a8d4f03c6e8dc8fe734dbeb6bfb058c51a5d1a987f0b83540d3c043dbcee69",
+        "steps_count": 1
+      },
+      "cg_cgact_frame_flush_or_let_wait_mix": {
+        "assertions_pass": null,
+        "expected_python_model_match": true,
+        "frame_count": 6,
+        "game_trace_sha256": "c953320e825ba5d03190d11d9eda6f6f2d868933a2bfc818825afe195deed189",
+        "oracle_identical": true,
+        "sdk_game_trace_identical": true,
+        "sdk_trace_sha256": "c953320e825ba5d03190d11d9eda6f6f2d868933a2bfc818825afe195deed189",
+        "steps_count": 35
+      },
+      "gosub_nested_return_cross": {
+        "assertions_pass": null,
+        "expected_python_model_match": true,
+        "frame_count": 1,
+        "game_trace_sha256": "3ce8fb875098c4e5c72a66a3f338ab90d8141bad596598f26b72a9bff3f61bd4",
+        "oracle_identical": true,
+        "sdk_game_trace_identical": true,
+        "sdk_trace_sha256": "3ce8fb875098c4e5c72a66a3f338ab90d8141bad596598f26b72a9bff3f61bd4",
+        "steps_count": 10
+      },
+      "save_var_restore_continue": {
+        "assertions_pass": null,
+        "expected_python_model_match": true,
+        "frame_count": 5,
+        "game_trace_sha256": "491c3c9acae80f9a515717990fdf12653f91791643d9628649573e6f38a718a2",
+        "oracle_identical": true,
+        "sdk_game_trace_identical": true,
+        "sdk_trace_sha256": "491c3c9acae80f9a515717990fdf12653f91791643d9628649573e6f38a718a2",
+        "steps_count": 6
+      }
+    },
+    "script": "reverse/scripts/run_vm_fingerprint_diff.py",
+    "wine_cross_check": {
+      "cases": {
+        "dec_a_cg_xundecl_y9_full_handler": {
+          "game": {
+            "completed": 0,
+            "eax": 0,
+            "fault_code": 3221225477,
+            "fault_eip": 4247476,
+            "fpcw": 639
+          },
+          "sdk": {
+            "completed": 0,
+            "eax": 0,
+            "fault_code": 3221225477,
+            "fault_eip": 4246628,
+            "fpcw": 639
+          }
+        },
+        "w1_dec_a_cg_xundecl_y9_full_handler": {
+          "game": {
+            "completed": 0,
+            "eax": 0,
+            "fault_code": 3221225477,
+            "fault_eip": 4247476,
+            "fpcw": 639
+          },
+          "sdk": {
+            "completed": 0,
+            "eax": 0,
+            "fault_code": 3221225477,
+            "fault_eip": 4246628,
+            "fpcw": 639
+          }
+        },
+        "w1_w2_sched_a_err_com_cg_undef": {
+          "game": {
+            "completed": 1,
+            "eax": 0,
+            "fault_code": 0,
+            "fault_eip": 0,
+            "fpcw": 639
+          },
+          "sdk": {
+            "completed": 1,
+            "eax": 0,
+            "fault_code": 0,
+            "fault_eip": 0,
+            "fpcw": 639
+          }
+        },
+        "w1_w2_sched_b_cg_a999": {
+          "game": {
+            "completed": 1,
+            "eax": 0,
+            "fault_code": 0,
+            "fault_eip": 0,
+            "fpcw": 639
+          },
+          "sdk": {
+            "completed": 1,
+            "eax": 0,
+            "fault_code": 0,
+            "fault_eip": 0,
+            "fpcw": 639
+          }
+        },
+        "w2_sched_a_err_com_cg_undef": {
+          "game": {
+            "completed": 1,
+            "eax": 0,
+            "fault_code": 0,
+            "fault_eip": 0,
+            "fpcw": 639
+          },
+          "sdk": {
+            "completed": 1,
+            "eax": 0,
+            "fault_code": 0,
+            "fault_eip": 0,
+            "fpcw": 639
+          }
+        },
+        "w2_sched_b_cg_a999": {
+          "game": {
+            "completed": 1,
+            "eax": 0,
+            "fault_code": 0,
+            "fault_eip": 0,
+            "fpcw": 639
+          },
+          "sdk": {
+            "completed": 1,
+            "eax": 0,
+            "fault_code": 0,
+            "fault_eip": 0,
+            "fpcw": 639
+          }
+        }
+      },
+      "committed_wine_trace_summary_mismatched_fields": 0,
+      "committed_wine_trace_summary_total_scenarios": 8,
+      "consistency_checks": {
+        "a_type_error_cmd_stop_byte_written_in_wine": true,
+        "b_type_w2_slice_matches_unicorn_completed1": true,
+        "cg_x_undeclared_faults_in_both_w1_runs": true
+      },
+      "notes": [
+        "Wine W1/W2 executes the unstubbed reporter machine code (only DialogBoxParamA IAT is a counting stub), so stop byte [0x7e05e8] becomes 1 on both B-type and A-type tag errors.",
+        "uc_task_loop.step_frame stubs reporter entries to record-only callbacks and zeroes [0x7e05e8] at frame start, so its b_type stop=0 observation is a harness stub property; the scheduler slice stop condition on mode_byte_g=0 is ret_byte != 0 (0x404397-0x4043a0).",
+        "CG[X=<undeclared>] on the full CG handler faults at 0x40cc64 (SDK) / 0x40cfb4 (game), `mov ebx, dword ptr [eax]` in helper 0x40cc50 / 0x40cfa0, reading address 0 with eax=0 after the tag reporter already ran: both Wine VEH and Unicorn oracle record fault_code 0xc0000005 and completed=0."
+      ],
+      "status": "compared_read_only"
+    }
+  }
+}

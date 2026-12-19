@@ -41,6 +41,70 @@ reference frames and decoded movie pixel oracles are excluded (`RE-GOAL.md` Back
 is pixel-exact under Unicorn against the matching build's kernel model; GPU differences are explicit
 port contracts (`RENDER-2.0.md` §2).
 
+**Probe hygiene rules (`[U]` evidence discipline).** Probes used to support `[U]` claims must be able
+to distinguish field order, slot identity, and omission from a coincidence:
+
+- **Non-zero distinct fields.** Sequence serializers, frame layouts, and array field order tests fill
+  fields with distinct, non-zero values that differ in both high and low bytes (for example
+  `0x11223344`, `0xDEADBEEF`, `0x01020304`), never an all-zero template.
+- **Non-zero sentinels and write hooks.** Claims that a field is *not* written prefill the target region
+  with non-zero sentinels (`0x5A` or `0xDEADBEEF`) and compare bytes before and after, backed by a
+  Unicorn write hook recording writer EIP, address, width, and value. `ctx` snapshots prefill with
+  `0x5A`, never all-zero bytes, for non-write claims.
+- **Pointer safety.** Regions containing `char*` pointers (`ctx` pointer slots, `arg_str`,
+  `lvalue`/`expr_ptr` slots, schema name-pointer tables) are never blanket-filled with `0xAA` or
+  `0xDEADBEEF`; pointer slots receive valid addresses of mapped, non-zero string buffers. Harnesses that
+  map linear address `0` for `fs:[0]` convenience must guard non-`fs:` reads of `< 0x1000` or they mask
+  real NULL dereferences (Wine execution exposed this class of harness artifact).
+- **Index distinct from position, value, and destination slot.** Tests of index tables (`kw_table`,
+  `arg_int[kw]`, slot arrays) choose inputs so keyword index, parameter position, expression value, and
+  destination slot differ (for example `kw_table[3] = 7` must read parameter `7` and write destination
+  slot `3`).
+- **Universal and exclusive claims.** Words such as `only`, `never`, and `no other` require a complete
+  control-flow graph reaching every `ret` and unconditional tail `jmp` block, or an aligned `.text`
+  scan recording whether `skipdata` was enabled and how embedded data regions were handled. Without that
+  coverage the claim is scoped to the tested range.
+- **Aligned disassembly.** Linear disassembly starts at a function entry or a verified instruction
+  boundary, never at an arbitrary byte offset.
+
+`verify_doc_claims.py --fast` checks `wine_cases.py`, `mutation_probes.py`, and
+`run_scriptpos_ctx_replay.py` for unallowlisted all-zero target prefills and verifies that `wine_cases.py`
+keeps the non-zero `0x5A` `ctx` prefill.
+
+**Independent recomputation and provenance.** Committed evidence JSON files, harness parsers, and the
+documentation form three separate layers that can fail together if they share one parser or test
+template. Two independent layers counter that:
+
+- `reverse/scripts/independent_recompute.py` is a standard-library-only re-implementation of the `YSCM`,
+  `YSTB` (four sections each restarting key `78 1b 73 30` at key byte 0), and `YSTL` (`New20`) wire
+  formats plus pure Python reference formulas. It never imports `bootstrap.py`, `uc_*`, or Unicorn. It
+  checks 113 three-way assertions (documentation value, `corpus_coverage_audit.json` value, recomputed
+  value) and 4,402 kernel-model vectors across 16 models (`SAIDO`, `MEIDO`, `AKARUSA`, `REVERSE`,
+  `RECTPAINT` flag rule, `MATH3D` `1.0` vs `1.28` projection, `libm`/`MT19937` wrappers) on both builds
+  with 0 mismatches (`reverse/claims/recompute_summary.json`). `verify_doc_claims.py` runs it when
+  `reverse/.work/extracted/ysbin/` exists (or with `--recompute-corpus`); otherwise `--fast` prints
+  `corpus recompute: skipped (run bootstrap.py to enable)` and does not count it as run.
+- Cross-oracle proofs and Wine runs use their own committed deterministic summaries under
+  `reverse/claims/` (`smt_summary.json`, `wine_trace_summary.json`, `mutation_summary.json`,
+  `blind_review_reconciliation.json`, `coverage_and_vm_trace.json`). These summaries carry sorted keys,
+  no wall-clock timestamps, and repository-relative logical identifiers, and are verified by
+  `verify_doc_claims.py --fast` together with the document numbers that cite them.
+
+**Wine execution and SMT proof placement in the grading scheme.** No sixth heading grade is introduced:
+Wine runs execute real engine machine code (`[U]`-class dynamic evidence, recorded as Wine cross-oracle
+runs) and SMT proofs check bit-vector instruction semantics (`[S]`-class static models). Neither replaces
+`[S]`/`[U]` on section headings, and Wine evidence is explicitly scoped to Wine's Windows API
+implementation (`[U]` Wine sub-run; see
+[`§17`](08-reproducing-and-verification.md#17-reproducing-and-verification-s-u-c-p) and
+[`docs/REPRODUCING.md`](../REPRODUCING.md)).
+
+**Reproducible mutation audit.** Byte-level mutants are produced only at instruction boundaries decoded
+by `capstone` from verified function entry points and executed against both the pre-augmentation
+(`baseline`) probe suite and the augmented (`augmented`) suite in fresh Unicorn instances. Class counts
+(`killed_assertion`, `killed_crash`, `killed_loop_bound`, `killed_env`, `survived`) are kept separate so
+that crashes and timeouts cannot inflate assertion kill rate; full rules and baseline-to-augmented
+numbers are summarized in [`§15.6.2`](06-semantics-and-boundaries.md#1562-scriptpos-ctx-serializer-pair-taskinfo-write-task-read-and-exact-gosub-depth-bounds-s-u-c).
+
 ### 0.2 Binary and schema artifacts [S]
 
 Dates below are PE header TimeDateStamp fields converted to UTC: `yu-ris.exe` = `1346601454`

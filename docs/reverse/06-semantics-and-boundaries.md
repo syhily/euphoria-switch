@@ -605,6 +605,25 @@ Outside deterministic pixel-verification scope (`[P]` policy boundaries):
   corrupt memory in the original (`[S]`/`[U]` boundary); port uses safe explicit policies or
   diagnostics rather than emulating crashes (`[P]`).
 
+**Whole-exe Wine startup boundary (observed in Wine, not claimed as Microsoft Windows behavior and not
+claimed to reach first screen):** running `euphoriaHD.exe` and `yu-ris.exe` end-to-end under `xvfb-run`
+in a bare Wine 9.0 `win32` prefix (working directory containing the exe plus read-only symlinks to
+mounted `game/` data files, zero `.text` or memory byte patches, debugger `--mode observe` with hardware
+execution breakpoints only) records:
+
+- `euphoriaHD.exe` creates its main window and then calls reporter 0 `0x45eef0` with code `0x18786`
+  (`100230`, `yse.ybn` layer-set-missing error) and `flag = 1` from call site `0x4232de` inside the
+  layer-set lookup function `0x423145` (invoked by `CG`/`CGACT` paths such as `0x420976`); stop byte
+  `[0x7e459c]` becomes `1` and a modal `IDD_YSE` `#32770` dialog remains open at 20 s.
+- `yu-ris.exe` calls reporter 3 `0x45cb9c` with code `0xdbfa6` (`901030`, an internal memory-leak
+  diagnostic slot in `yse.ybn`) and `flag = 1` from call site `0x454f33` inside the script-list/manifest
+  loader function `0x454e08` (which references `ysbin\yst_list.ybn` at `0x7e59b0`); stop byte
+  `[0x7e05e8]` becomes `1` and a modal `IDD_YSE` dialog remains open at 20 s.
+- Whole-exe first-screen gameplay VM execution in Wine is **not verified** and **not claimed**
+  (`reached_first_screen_gameplay_vm = false` in `claims/wine_trace_summary.json`); Wine also logs ALSA
+  sound-device errors and `Microsoft.Windows.Common-Controls` manifest warnings. Gameplay-level command
+  behavior is verified via the mapped-PE W1 cases and W2 scheduler slices instead.
+
 ### 15.6 Corpus-driven command audit and remaining command semantics [S, U, C, P]
 
 `audit_corpus_coverage.py` scans **588** scripts (**182,233** commands, **70** distinct commands) into
@@ -1317,6 +1336,118 @@ slots):
 - `SER` applies no clamp to `ctx+0x24d`, so a snapshot of a task whose `ctx+0x24d` already held
   `64`…`255` would serialize that byte verbatim. This section does not assert what `D_byte`
   values occur in ordinary unmodified corpus gameplay snapshots.
+
+**Wine cross-oracle runs and Z3 proofs for `SER`/`DESER`/`GOSUB` and kernels (`[U]` Wine runs and SMT):**
+
+- **`SER`/`DESER` return registers and fields in Wine.** `SER` has 2 `ret` instructions (SDK `0x44b19c` /
+  `0x44b1b3`, game `0x44c4f0` / `0x44c507`); it returns total serialized bytes on the normal path and
+  `-1` (`0xffffffff`, SDK `0x44b1a7` / game `0x44c4fb`) on NULL input. In Wine W1, `ser_normal` and 5
+  `DESER` cases (`deser_L_clamp_0x250` with `L = 0x250 > 0x106`, `deser_null_ctx`, `deser_match1` writing
+  `word [ctx+0x8028] = 1`, `deser_magic_bad`, `deser_unmatched_path`) produce byte-for-byte identical
+  output buffers (`outb` SHA-256), `ctx` fields, and stop bytes to Unicorn on both builds. Independent
+  cold-context blind review reproduced the 16 merged write intervals, non-zero-sentinel preservation
+  outside them, `0x106` tail string-length clamp (`cmp esi, 0x106; jle`), and 4 `DESER` `ret` exits
+  without seeing any section of this document beforehand (`claims/blind_review_reconciliation.json`).
+- **`GOSUB` depth boundary and slots in Wine.** Wine W1 runs `GOSUB` (`0x43ddc8` SDK / `0x43eaa4` game,
+  invoking real `GOSUB_DEC`) for `pre_D ∈ {0, 1, 62, 63, 64}` with distinct non-zero parameters: both
+  engines agree on `pre_D = 63` rejection (`eax = -1`, parameter slots and context regions compared
+  byte-for-byte by SHA-256) and acceptance at `pre_D = 62` (`D_new = 63`) and `pre_D = 64` (`D_new`
+  arithmetic uses byte wrap / `int8` readback exactly as modeled), and identical `ctx`/`arg_int`/slot
+  bytes. Z3 proves the four effective-address formulas (`PINT` `0xBA0 + 88*D_new + 8*pos`, `PFLT`
+  `0x21A0 + 88*D_new + 8*pos`, `PSTR` `0x37A0 + 44*D_new + 4*pos`, flag `0x7A7C + 11*D_new + pos`) equal
+  the instruction address expressions for all 32-bit `pre_d`/`pos` bit-vector inputs, and proves
+  `pre_D = 63` is the unique byte in `0..255` with `int8(pre_D) + 1 == 64`.
+- **Z3 integer proofs (`reverse/scripts/verify_smt_equivalence.py`, 16 propositions, all `unsat` with
+  `sat` negative controls).** Proved properties are bit-vector instruction models translated from the
+  machine code vs the simplified closed formulas: `SCRIPTPOS` `val8` (`0x61` base), `u32` exact 8-char
+  bit-vector model and big-endian equivalence on `'a'..'p'` (and `k = 2..7` `movsx dl` vs `sub 0x61`
+  per-position equivalence), `u16` `ret_script` model and big-endian-on-legal-domain equivalence,
+  `counter`/`limit` low-32-bit roundtrip `cdq` sign extension (plus explicit counterexample
+  `orig = 0x80000000` with non-sign-extended high dword), `GOSUB` `pre_D` properties and EA formulas,
+  Normal opaque scalar blend head (`d + ((s - d) * a >> 8) & 0xff` on `0x4012d1`), and tag `94` 64-bit
+  XOR. `smt_propositions` = 16. The script also disproves naive overgeneralizations explicitly (e.g.
+  plain big-endian equality on arbitrary 8-bit bytes outside `'a'..'p'` has `sat` counterexamples), and
+  every `unsat` proposition carries a negative control that must be `sat` when one constant or bound
+  is relaxed. **x87 boundary:** Z3 `FloatingPoint` is IEEE-754, whereas the engine runs x87 with FPCW
+  `0x027F` (53-bit significand rounding on an 80-bit extended stack). This proof script does **not**
+  claim full x87 floating-point equivalence; it verifies only pure integer/bit-vector semantics and
+  exact IEEE-754 `double` bit constants (`1.28`), leaving x87 numerics to execution evidence. The
+  65,536-input `val8` space is also exhaustively enumerated in Python with 0 mismatches.
+
+**Mutation testing audit (`reverse/scripts/mutation_audit.py`, claims in `claims/mutation_summary.json`):**
+
+Mutants are generated only at `capstone`-aligned instruction boundaries from verified function entries
+in in-memory PE copies (never modifying the `.exe` files): Jcc polarity flips (`0x70..0x7f` low byte
+XOR 1 and `0f 8x` second opcode byte XOR 1), displacement `±1` on decoded `disp` byte offsets, immediate
+`xor 1` (and `+1` on threshold constants `0x40`, `0x106`, `0x61`, `0xa`, etc.), and store mutations
+(unhooked `store_skip` via code hooks, `const0`/`const1` store-value hooks, `int3`, and ModRM source-bit
+flip on the stop-byte stores). Each mutant runs in a fresh Unicorn instance (FPCW `0x027F`, instruction
+cap `count = 2,000,000`, per-mutant wall timer budget 10 s). Unmutated baseline suites must pass 100%
+before any mutant is counted (`baseline_ok = true`). Classification keeps `killed_assertion`,
+`killed_loop_bound` (instruction cap exhausted), `killed_crash` (unexpected Unicorn fault/exception),
+`killed_env` (harness setup failure, 0 here), and `timeout` (wall timer exceeded) separate;
+`assertion_kill_bps` (`killed_assertion + killed_loop_bound`, basis points of non-equivalent mutants)
+and `pure_assertion_kill_bps` (`killed_assertion` only) are reported alongside total detection
+(`detection_bps`, including `killed_crash`).
+
+Both the pre-augmentation (`baseline`) probe suites and the augmented (`augmented`) probe suites were run
+against **the same 1,750 mutants** (875 per build). `mutation_mutants_total` = 1750 and
+`mutation_assertion_kill_bps` = 10000 on the augmented suite (pure assertion kill rate also 10000 bps;
+`survived_non_equivalent` = 0). The pre-augmentation suite's pure assertion kill rate was
+`mutation_baseline_pure_assertion_kill_bps` = 5813 (5,813 bps = 58.13% pure assertion; including
+its 12 loop-bound kills `mutation_baseline_total_detection_bps` = 5884 = 58.84% total detection).
+694 non-equivalent mutants survived the pre-augmentation suites, and all 694 were killed by the
+augmented probes: `survived_non_equivalent` went from **694** before augmentation to **0** after
+augmentation. SDK and game counts are identical per target:
+
+| Target suite | Function / range tested | SDK / game function or store EIPs | Mutants per build | Equivalent proven | Baseline `killed_assertion` / non-eq survivors | Augmented `killed_assertion` (pure) / non-eq survivors | Augmented pure assertion kill |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `deser` | `DESER` + return/paths | `0x448d80` / `0x449f20` | 206 | 0 | 190 / 13 (+3 loop-bound) | 206 / 0 | 100% |
+| `ser` | `SER` + encoding loops | `0x44a77c` / `0x44bad0` | 266 | 5 | 212 / 46 (+3 loop-bound) | 261 / 0 | 100% |
+| `gosub` | `GOSUB` handler | `0x43ddc8` / `0x43eaa4` | 132 | 11 | 32 / 89 | 121 / 0 | 100% |
+| `flow_depth` | `IF`/`LOOP` depth `>= 64` checks, non-atomic slot-63 writes | handler bodies via flow suites | 128 | 8 | 25 / 95 | 120 / 0 | 100% |
+| `decoder_range` | Decoder `0x41ff31` / `0x420415` range dispatch and `-1` error exit | body entries `0x41ff31` / `0x420415` | 114 | 8 | 12 / 94 | 106 / 0 | 100% |
+| `reporter_stores` | 4 reporter stop-byte stores | `0x45cc60`/`0x45ccba` and `0x45f040`/`0x45f09a` | 10 | 0 | 8 / 2 | 10 / 0 | 100% |
+| `tag_arith` | tag `94` XOR and tag `37` modulo-by-zero branch | `0x41f796`/`0x41fc7a` (`94` XOR) and `0x41f53b` region (`37` `%`) | 19 | 0 | 11 / 8 | 19 / 0 | 100% |
+| **Total (both builds)** | 14 `(build, target)` pairs | — | **1,750** (875 each) | **64** (32 each) | **980** pure kills / **694** non-eq survivors | **1,686** (pure) / **0** non-eq survivors | **100%** (10000 bps) |
+
+Representative mutants that **survived the pre-augmentation probes and were killed after adding probes**
+(all verified on both builds, full list of 24 examples in `claims/mutation_summary.json`):
+
+- **Decoder store displacement `disp_minus1` (SDK `0x41ffca`, `mov [ebx*4+0x65fda0], edi` -> `0x65fd9f`):**
+  the pre-augmentation probe checked only one `arg_int` slot and `dlg_calls`, so corrupting the `len`
+  array destination passed. The augmented `assert_dec_state` checks all `kw_arr`, `type_arr`, `op_arr`,
+  `len_arr`, `off_arr`, `kw_table` (all 100 bytes), and `arg_int` slots against non-zero distinct
+  sentinels and kills `disp_minus1` on every array store.
+- **Stop-byte store forced to constant `1` (`reporter_stores` `const1` at `0x45cc60`/`0x45ccba`):**
+  the pre-augmentation reporter test only checked that a `flag = 1` call sets `stop = 1`. Adding the
+  full `init ∈ {0, 7}` × `flag ∈ {0, 1, 2, 127}` bidirectional matrix killed both `const1` (because
+  `flag = 0` must write `0`) and `const0` (because `flag = 1` must write `1`).
+- **`GOSUB` tail argument-clear bound `cmp ebp, 0xa` (`0x43dfee` region):** the pre-augmentation probe
+  checked `pos` slots `1..10` only, so clearing an extra `pos = 11` passed. The augmented suite adds a
+  10-argument case with non-zero `PINT`/`PFLT`/`PSTR`/flag sentinels at `pos = 11` and kills the
+  off-by-one immediate.
+- **`GOSUB` parameter-source displacement `disp_minus1` (`0x43df6f` `0x37a0 -> 0x379f` PSTR base, etc.):**
+  the baseline probe used `pos`-heavy cases where shifted slot indices often hit empty slots. The
+  augmented matrix exercises distinct `PINT`/`PFLT`/`PSTR` positions (`kw_index != kw_pos != value !=
+  slot`) and exact `ctx` depth/line overlap cases (`pre_D = 64` line store aliasing `+0x550`, `pre_D`
+  `255` sentinel).
+- **`SER` nibble-mask `and 0xf` (`0x44b136` etc.) and decoder `push 0x1000` malloc size (`0x420361`):**
+  the baseline `SER` strings had even hex nibbles, masking `and 0xf` corruption; odd-byte string vectors
+  and `L >= 256` long manifest paths kill it. For `push 0x1000`, fixing the heap stub's argument stack
+  offset and asserting two-string allocation stride (`ptr2 - ptr1 == 0x1010`) killed the size mutation.
+- **Tag `94` XOR high dword / tag `37` zero stores (`tag_arith`):** small positive operands left the high
+  dword `0`, hiding `xor_hi`/`mod_store_hi` mutations. Negative and 64-bit asymmetric operands kill them.
+
+**Equivalence justification examples (`equivalent_proven`, 64 total across both builds, all listed with
+`reason` in `claims/mutation_summary.json`):** `push 8` packet-size immediates that feed equivalent
+stack argument widths (changing the pushed size still yields the same downstream field reads under
+the exercised domain), high-byte of `u16` character-pair encodings when both nibbles decode into the
+same low byte value at the consuming store, redundant re-zeroing of `kw_table` slots that `memset`
+already cleared and no reachable schema combination overwrites, and pre-scan `jmp` branches that
+converge to the identical join point before any state divergence. Each equivalence entry carries the
+exact EIP and instruction-level reason; mutants classified `equivalent` that later get killed are
+flagged `equivalence_broken` and fail the audit.
 
 ### 15.7 x87 control word of the running engine [S, U]
 

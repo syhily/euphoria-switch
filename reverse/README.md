@@ -10,7 +10,8 @@ Core reverse-engineering material for the Euphoria Switch port.
 | `../docs/reverse/08-reproducing-and-verification.md` (`§17`) | **Single authoritative reproduction and verification guide** (setup, two-exe provisioning, extraction, `verify_doc_claims.py` modes, evidence write policy, pre-commit, external boundaries), indexed as a volume of `RE-EUPHORIA.md`. |
 | `commands/` | 1-based/labelled command text tables used by guard checks (`TABLE-B-SDK.txt`, `TABLE-B-GAME.txt`, `YSC-GAME-0474.txt`, etc.); runtime schemas come from extracted `ysc.ybn`. |
 | `evidence/` | Committed validated pixel/state vectors, address maps (`sdk_game_map.json`), and corpus audits. Never modified by default suite runs or `--check`. |
-| `claims/` | Machine-checkable documentation-consistency baselines (currently `original_sections.json`, freezing the 80 original `§0`–`§15` section numbers, titles, and heading grades). |
+| `claims/` | Machine-checkable documentation-consistency baselines and deterministic cross-oracle summaries: `original_sections.json` (freezes the 80 original `§0`–`§15` section numbers, titles, and heading grades), `smt_summary.json`, `wine_trace_summary.json`, `mutation_summary.json`, `recompute_summary.json`, `blind_review_reconciliation.json`, `evidence_links_audit.json`, `rust_test_binding_plan.json`, `coverage_and_vm_trace.json`. All `claims/*.json` are listed in `SHA256SUMS` and checked by `verify_doc_claims.py --fast`. |
+| `wine/` | Docker-contained Wine 9.0 (`linux/amd64`, multiarch `win32` prefix) verification environment: `Dockerfile` (pinned `ubuntu:24.04` digest, build-time 32-bit PE exit-42 smoke gate), `smoke.c`, `run-in-docker.sh` (macOS host entry; build context limited to `reverse/wine` + `requirements-verify.txt`, read-only input mounts, staging `/work` without `.git`), `build-runner.sh`, and C/ASM sources in `src/` (`launcher.c` W1/W2/observe modes, `runner_lib.c`, `worker.c`, `worker.h`, `abi.S`). Built helper `.exe`/`.dll` binaries stay inside containers or gitignored `.work/` and are never committed. |
 | `scripts/` | Executable analysis tools, `bootstrap.py` extractor, `verify_doc_claims.py` verifier, `paths.py` path/SHA-256 resolver, and Unicorn harness snapshots. |
 | `ghidra/` | Ghidra scripts for function creation, listing, vtable inspection, and decompilation. |
 | `local.example.json` | Committed template for `local.json` (`sdk_exe`, `game_exe`, `game_data`). |
@@ -23,32 +24,35 @@ are never committed under `reverse/`.
 
 ## Reproduction
 
-Full instructions (binary SHA-256 checks, `local.json` and environment variables, extraction layout, all
-`verify_doc_claims.py` modes, evidence write policy, and external boundaries) live in one place:
-Volume `08` §17:
-[`08-reproducing-and-verification.md`](../docs/reverse/08-reproducing-and-verification.md#17-reproducing-and-verification-s-u-c-p).
-
-Quick start (from repository root, after installing `scripts/requirements.txt` in a venv for Unicorn modes):
+Authoritative detailed guide: Volume `08` `§17`
+([`08-reproducing-and-verification.md`](../docs/reverse/08-reproducing-and-verification.md#17-reproducing-and-verification-s-u-c-p))
+and the quick index [`docs/REPRODUCING.md`](../docs/REPRODUCING.md) (including Docker-contained Wine
+verification, Z3 proofs, mutation audit, and cross-oracle boundaries).
 
 ```sh
 python3 reverse/scripts/verify_doc_claims.py --fast
 python3 reverse/scripts/bootstrap.py --sdk-exe /path/to/yu-ris.exe --game-exe game/euphoriaHD.exe
-python3 reverse/scripts/verify_doc_claims.py --with-binaries --sdk-exe /path/to/yu-ris.exe
-python3 reverse/scripts/verify_doc_claims.py --with-unicorn --sdk-exe /path/to/yu-ris.exe
+python3 reverse/scripts/verify_doc_claims.py --with-binaries --with-unicorn --sdk-exe /path/to/yu-ris.exe --game-exe game/euphoriaHD.exe
+bash reverse/wine/run-in-docker.sh --sdk-exe /path/to/yu-ris.exe --game-exe game/euphoriaHD.exe --task all
+python3 reverse/scripts/verify_smt_equivalence.py   # venv with scripts/requirements-verify.txt
 ```
 
 Evidence output rules:
 
 - **Default runs of migrated suites** write to gitignored `reverse/.work/results/` — never to `reverse/evidence/`.
-- **`--check`** (supported on the 7 migrated suites `run_flow_vectors.py`, `run_flow_sequences.py`,
-  `run_p3_eval_tags.py`, `run_p3_decoder_table.py`, `run_p0_arg_ranges.py`, `run_p2_remaining_commands.py`,
-  `run_let_vectors.py`, and read-only on the replay scripts `run_scriptpos_ctx_replay.py` / `run_mm3_initial_replay.py`)
-  compares in-memory results against `reverse/evidence/` and writes nothing, exiting `1` on mismatch.
+- **`--check`** is read-only and supported by 7 migrated `evidence_io.py` suites (`run_flow_vectors.py`,
+  `run_flow_sequences.py`, `run_p3_eval_tags.py`, `run_p3_decoder_table.py`, `run_p0_arg_ranges.py`,
+  `run_p2_remaining_commands.py`, `run_let_vectors.py`); the replay scripts
+  `run_scriptpos_ctx_replay.py` and `run_mm3_initial_replay.py` also support `--check` as a read-only
+  no-op (`--no-output` skips even their `.work/results/` summary).
 - **`--write-evidence` or `--update`** explicitly writes to `reverse/evidence/` (regenerate `SHA256SUMS` afterward).
-- **Unmigrated older `run_*.py` suites** (all `run_*.py` not in the 7-suite migrated list) still write directly to
-  `reverse/evidence/` when run; read committed JSONs or run only in a clean worktree if you intend to inspect them.
+- **The other 56 `run_*.py` scripts** are not part of the 7-suite `evidence_io` `--check` group: many
+  older suites still write `EVIDENCE_ROOT` directly when run (inspect before running), while the new
+  orchestrators `run_wine_suite.py` (runs inside the Wine container; writes under `YURIS_RE_WORK` and
+  `reverse/claims/` only with `--write-claims`) and `run_vm_fingerprint_diff.py` write only under
+  `reverse/.work/results/` by default.
   `common.py` and `paths.py` locate exes via `YURIS_SDK_EXE` / `YURIS_GAME_EXE` / `reverse/local.json` / defaults;
-  `bootstrap.py` extracts `ysbin` from `game/pac/bn.ypf` into `reverse/.work/extracted/ysbin/` (no `/tmp` default paths).
+  `bootstrap.py` extracts `ysbin` from `game/pac/bn.ypf` into `reverse/.work/extracted/ysbin/`.
 
 ### Rendering, compositor, and pixel suites
 
@@ -128,6 +132,18 @@ Evidence output rules:
 | `bootstrap.py` | Pure-stdlib `bn.ypf` (`YPF` v474) index parser and zlib/adler32 extractor for `ysbin/*.ybn` plus two-exe SHA-256 checks and `ysc`/`yse`/`yst_list` fingerprint assertions; `--check-only`, `--manual-dir` optional; idempotent | `reverse/.work/extracted/ysbin/*.ybn`, `reverse/.work/manifest.json` (or nothing with `--check-only`) |
 | `verify_doc_claims.py` | Bidirectional doc↔engine verifier: default/`--fast` pure stdlib (files/hashes, `§3.1` vs command tables and `sdk_game_map.json`, diff JSON counters, corpus counts and `.work` recomputation, README script registry, `SHA256SUMS`, frozen 80 `§0`–`§15` titles/grades and `§16` uniqueness, all links and `#` anchors, `08-reproducing-and-verification.md` (`§17`) command flags); `--with-binaries` (PE timestamps, range tables, rebuilt handler/tag tables vs `§3.1` and `§15.3`, evaluator starts, `yse` code pairs, `1.28` constants); `--with-unicorn` (read-only replays and `--check` suites) | Console report only (never writes `evidence/` or docs) |
 | `run_scriptpos_ctx_replay.py` | Read-only Unicorn replay of §15.6.2 snapshot scope write intervals (VARS and parameter slots and `+0x450` untouched), four-reporter stop-byte matrix, and GOSUB `pre_D` `0/62/63/64` boundaries on SDK/game (`--build`, `--game`, `--sdk-exe`, `--game-exe`, `--check`, `--no-output`) | Optional `reverse/.work/results/scriptpos_ctx_replay.json` (unless `--no-output`) |
+| `audit_wine_image.py` | Triple check that the Wine Docker image has zero copyrighted game assets (history command text, container FS names/SHA-256, `docker save` layer blobs); exits non-zero on any hit | `.work/results/wine_image_copyright_audit.json` (`--out` override) |
+| `independent_recompute.py` | Stdlib-only YSCM/YSTB/YSTL and kernel formula re-implementation (no Unicorn imports); 3-way and kernel checks | `.work/results/independent_recompute.json`; `claims/recompute_summary.json` with `--write-claims` |
+| `verify_smt_equivalence.py` | Z3 bit-vector proofs of SCRIPTPOS/GOSUB/LOOP/blend/tag models vs closed formulas, with negative `sat` controls and x87 scope notes | `.work/results/smt_summary.json`; `claims/smt_summary.json` with `--write-claims` |
+| `wine_cases.py` | Shared deterministic Wine/Unicorn input patches (reporters, SER/DESER, GOSUB, decoder A/B, tag 94, scheduler, full-CG fault) and Unicorn reference run | Case files and `unicorn_{build}.json` in `.work/wine-inputs/` or `--out-dir` |
+| `wine_unicorn_oracle.py` | Unicorn reference runner with identical IAT stub semantics (`DialogBoxParamA`/`ShowCursor`), FPCW `0x027F`, and non-`fs:` NULL-page read guard; library module for `run_wine_suite.py` | — (module) |
+| `compare_wine_unicorn.py` | Case-by-case diff of Wine and Unicorn outputs; exits non-zero on any mismatch, empty file, or zero completed cases | `--out` JSON; `claims/wine_trace_summary.json` with `--write-claims` |
+| `run_wine_suite.py` | Container-side Wine W1/W2, unstubbed `DialogBoxParamA` (`WM_COMMAND 0x40a`), anti-debug, and whole-exe startup observer | Logs/results under `YURIS_RE_WORK`; `claims/wine_trace_summary.json` only with `--write-claims` |
+| `mutation_probes.py` | Mutation probe suites (`baseline` pre-augmentation probes and `augmented` probes) for DESER, SER, GOSUB, flow depth, decoder range, reporter stores, and tag arithmetic | — (module for `mutation_audit.py`) |
+| `mutation_audit.py` | Instruction-boundary byte mutants on in-memory PE copies; baseline/augmented suites; `--dummy-suite` self-test | `.work/mutation/`; `claims/mutation_summary.json` with `--write-claims` |
+| `expand_corpus_coverage.py` | Targeted execution of extra corpus `(command, keyword_set)` pairs on both builds via real decoder | `.work/results/`; `evidence/corpus_coverage_expansion.json` only with `--write-evidence` (`--check` read-only) |
+| `run_vm_fingerprint_diff.py` | Per-instruction VM state-hash traces for 5 scenarios on both builds, diffed and cross-checked | `.work/results/`; updates `vm_fingerprint_trace` in `claims/coverage_and_vm_trace.json` with `--write-claims` |
+| `plan_rust_evidence_bindings.py` | Read-only Rust test evidence-binding audit and diff preview generator (`crates/` never edited) | `claims/evidence_links_audit.json` and `claims/rust_test_binding_plan.json` with `--write-claims` |
 | `run_mm3_initial_replay.py` | Read-only Unicorn replay of §8.4 initial `mm1` dependence in kernel `0x402f40` (SDK) / `0x402fe4` (game): verifies `mm1` pass-through to first `punpcklbw` and exact 32-byte outputs across `TA ∈ {0, 65, 128, 255}` on both builds | Optional `reverse/.work/results/mm3_initial_replay.json` (unless `--no-output`) |
 | `run_resize_id2.py` | Unsized/`ID2` resize boundary suite (pre-existing script registered here; unmigrated output behavior — inspect before running) | Writes evidence JSON on execution (unmigrated) |
 
@@ -143,7 +159,7 @@ Evidence output rules:
 | `uc_coverage.py` | Per-suite handler keyword coverage: records `(command, keyword_set)` at every `Engine.cdecl` handler entry from the engine context's argument records (`WORK_ROOT/harness_kw_coverage/<suite>[_game].json`) | — (input to `audit_corpus_coverage.py --harness-coverage`) |
 | `check_reference_frames.py` / `run_reference_frame_validator.py` | Validates the optional external Windows/Wine reference-frame manifest (`reverse/evidence/reference_frames/manifest.json`): required format/provenance fields, font/game/data hashes, approvals, and per-file SHA-256; exits 0 with a boundary notice when no external anchors are recorded; `run_reference_frame_validator.py` self-tests the empty/valid/tampered cases | — (optional supplementary evidence) |
 | `flatten_evidence.py` | Flattens JSON evidence to `<name>.flat.tsv` (`path<TAB>value`) for `include_str!` readers | `evidence/*.flat.tsv` |
-| `check_evidence_links.py` | Audits evidence consumers against `crates/` (reads `include_str!`/`include_bytes!`, `concat!(...)` evidence paths, `evidence!` and `repo_str!`/`repo_bytes!` macros) and checks `0474`/`unicorn`-named tests for evidence links; exit 1 on any debt. Current result: 181/181 evidence files consumed, 0 hand-copied tests (exit 0) — not in pre-commit | — |
+| `check_evidence_links.py` | Audits evidence consumers against `crates/` (reads `include_str!`/`include_bytes!`, `concat!(...)` evidence paths, `evidence!` and `repo_str!`/`repo_bytes!` macros) and checks `0474`/`unicorn`-named tests for evidence links; exit 1 on any debt. Current result: 181/182 evidence files consumed by Rust (`no-consumer` = 1: the newly added `corpus_coverage_expansion.json`, left as a real tracked gap rather than added to `SKIP_EVIDENCE` or masked with `crates/` edits under `ALLOW_CRATES_CHANGES=false`), `hand-copied` = 0 (`check_evidence_links.py` exits `1` while `no-consumer > 0`; see `claims/evidence_links_audit.json`) — not in pre-commit | — |
 | `check_doc_refs.py` | Checks file refs, Rust/Python symbols, and PE addresses in backticks (`--reverse` scopes to `RE-EUPHORIA.md` plus all `docs/reverse/*.md`; `--strict-paths` or `DOC_REFS_STRICT_PATHS=1` requires exact repository-relative `.rs` paths and `crate::` symbol resolution). Default scans `docs/*.md` (top-level external docs `REFACTOR-2.0.md`/`DEVELOPMENT.md` etc. carry pre-existing dangling refs from external refactors) | — |
 
 ### Core harness modules

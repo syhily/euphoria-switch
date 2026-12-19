@@ -1,0 +1,343 @@
+{
+  "all_nonzero_completed": true,
+  "anti_debug_import_check": {
+    "game": {
+      "anti_debug_behavior_change_observed": false,
+      "anti_debug_imports": [],
+      "anti_debug_strings_present": [],
+      "w2_launch_succeeded_under_debugger": true
+    },
+    "sdk": {
+      "anti_debug_behavior_change_observed": false,
+      "anti_debug_imports": [],
+      "anti_debug_strings_present": [],
+      "w2_launch_succeeded_under_debugger": true
+    }
+  },
+  "compared_fields": 1010,
+  "container_uname_m": "x86_64",
+  "dialogbox_param_a_stubbed_for_main_scenarios": true,
+  "engine": "wine-native-wine-loader",
+  "execution_class": "wine-x86-on-intel-vm",
+  "full_game_startup_smoke": {
+    "game": {
+      "final_visible_window_observation": {
+        "modal_32770_present": true,
+        "non_dialog_window_count": 1
+      },
+      "first_reporter_hit": {
+        "arg0": 100230,
+        "arg1": 1,
+        "eip": 4583152,
+        "hit": 1,
+        "ret": 4338403,
+        "slot": 0
+      },
+      "game_data_symlinked_readonly_in_cwd": true,
+      "launcher_rc": 0,
+      "milestone": "startup_stopped_at_reporter_code_0x18786_modal_dialog_open",
+      "observer_mode": "wine-debugger-hardware-exec-breakpoints-zero-code-patch",
+      "observer_summary": {
+        "reporter0_hits": 1,
+        "reporter1_hits": 0,
+        "reporter2_hits": 0,
+        "reporter3_hits": 0,
+        "w0_stop_byte_final": 1
+      },
+      "reached_first_screen_gameplay_vm": false,
+      "scope_note": "Game startup created its main window and then hit reporter 0 (0x45eef0) from 0x4232de (call site in layer-set lookup function 0x423145, called by CG/CGACT handlers such as 0x420976) with code 0x18786 (100230: layer set %s does not exist), flag=1, stop byte [0x7e459c]=1, and a modal IDD_YSE error dialog left open on Xvfb. Whole-exe boot therefore stopped at an in-engine startup script/layer-set error dialog and is NOT claimed to reach gameplay first screen.",
+      "startup_reproduced_expected_boundary": true
+    },
+    "sdk": {
+      "final_visible_window_observation": {
+        "modal_32770_present": true,
+        "non_dialog_window_count": 0
+      },
+      "first_reporter_hit": {
+        "arg0": 901030,
+        "arg1": 1,
+        "eip": 4574108,
+        "hit": 1,
+        "ret": 4542264,
+        "slot": 3
+      },
+      "game_data_symlinked_readonly_in_cwd": true,
+      "launcher_rc": 0,
+      "milestone": "startup_stopped_at_reporter_code_0xdbfa6_modal_dialog_open",
+      "observer_mode": "wine-debugger-hardware-exec-breakpoints-zero-code-patch",
+      "observer_summary": {
+        "reporter0_hits": 0,
+        "reporter1_hits": 0,
+        "reporter2_hits": 0,
+        "reporter3_hits": 1,
+        "w0_stop_byte_final": 1
+      },
+      "reached_first_screen_gameplay_vm": false,
+      "scope_note": "SDK startup reached reporter 3 (0x45cb9c, wide-format) with code 0xdbfa6 (901030, yse memory-leak diagnostic slot) from caller 0x454f33 inside the manifest/ysbin list loader (function entry 0x454e08), with stop byte becoming 1 and a modal IDD_YSE dialog staying open. Whole-exe boot did NOT reach normal gameplay VM execution in bare Wine cwd; this is an observed startup error-dialog boundary, not claimed as a first-screen milestone.",
+      "startup_reproduced_expected_boundary": true
+    }
+  },
+  "macos_arch": "x86_64",
+  "mismatched_fields": 0,
+  "provenance": {
+    "container_uname_m": "x86_64",
+    "docker_backend": "OrbStack / overlay2",
+    "engine": "wine-native-wine-loader",
+    "execution_class": "wine-x86-on-intel-vm",
+    "macos_arch": "x86_64",
+    "qemu_detected": false,
+    "rosetta_detected": false,
+    "wine_build_arch": "win32",
+    "wine_version": "wine-9.0 (Ubuntu 9.0~repack-4build3)"
+  },
+  "real_dialogbox_param_a_samples": {
+    "game": {
+      "classification": "real_dialogboxparama_completed_with_autoclose",
+      "completed_cases": 6,
+      "iat_dialogboxparama_stubbed": false,
+      "mismatched_fields_vs_unicorn": 0,
+      "note": "DialogBoxParamA was not replaced in IAT: real Wine user32 modal dialog IDD_YSE was created and driven to EndDialog by WM_COMMAND 0x40a (the dialog's native close button ID in dlgproc, verified in static disassembly). eax=0x40a is EndDialog's return value. Main thread stayed CREATE_SUSPENDED throughout.",
+      "runner_rc": 0,
+      "samples": [
+        {
+          "completed": 1,
+          "eax": 1034,
+          "flag": 0,
+          "init": 0,
+          "ok": true,
+          "stop_after": 0
+        },
+        {
+          "completed": 1,
+          "eax": 1034,
+          "flag": 1,
+          "init": 0,
+          "ok": true,
+          "stop_after": 1
+        },
+        {
+          "completed": 1,
+          "eax": 1034,
+          "flag": 0,
+          "init": 7,
+          "ok": true,
+          "stop_after": 0
+        },
+        {
+          "completed": 1,
+          "eax": 1034,
+          "flag": 1,
+          "init": 7,
+          "ok": true,
+          "stop_after": 1
+        },
+        {
+          "completed": 1,
+          "eax": 1034,
+          "flag": 2,
+          "init": 0,
+          "ok": true,
+          "stop_after": 2
+        },
+        {
+          "completed": 1,
+          "eax": 1034,
+          "flag": 127,
+          "init": 7,
+          "ok": true,
+          "stop_after": 127
+        }
+      ],
+      "unicorn_cases_compared": 6
+    },
+    "sdk": {
+      "classification": "real_dialogboxparama_completed_with_autoclose",
+      "completed_cases": 6,
+      "iat_dialogboxparama_stubbed": false,
+      "mismatched_fields_vs_unicorn": 0,
+      "note": "DialogBoxParamA was not replaced in IAT: real Wine user32 modal dialog IDD_YSE was created and driven to EndDialog by WM_COMMAND 0x40a (the dialog's native close button ID in dlgproc, verified in static disassembly). eax=0x40a is EndDialog's return value. Main thread stayed CREATE_SUSPENDED throughout.",
+      "runner_rc": 0,
+      "samples": [
+        {
+          "completed": 1,
+          "eax": 1034,
+          "flag": 0,
+          "init": 0,
+          "ok": true,
+          "stop_after": 0
+        },
+        {
+          "completed": 1,
+          "eax": 1034,
+          "flag": 1,
+          "init": 0,
+          "ok": true,
+          "stop_after": 1
+        },
+        {
+          "completed": 1,
+          "eax": 1034,
+          "flag": 0,
+          "init": 7,
+          "ok": true,
+          "stop_after": 0
+        },
+        {
+          "completed": 1,
+          "eax": 1034,
+          "flag": 1,
+          "init": 7,
+          "ok": true,
+          "stop_after": 1
+        },
+        {
+          "completed": 1,
+          "eax": 1034,
+          "flag": 2,
+          "init": 0,
+          "ok": true,
+          "stop_after": 2
+        },
+        {
+          "completed": 1,
+          "eax": 1034,
+          "flag": 127,
+          "init": 7,
+          "ok": true,
+          "stop_after": 127
+        }
+      ],
+      "unicorn_cases_compared": 6
+    }
+  },
+  "scenarios": [
+    {
+      "compared_cases": 54,
+      "compared_fields": 378,
+      "completed_cases_wine": 54,
+      "matched_cases": 54,
+      "mismatched_fields": 0,
+      "non_fault_completed_wine": 53,
+      "scenario": "w1_shared_cases_sdk",
+      "unicorn_cases": 54,
+      "wine_cases": 54
+    },
+    {
+      "compared_cases": 15,
+      "compared_fields": 105,
+      "completed_cases_wine": 15,
+      "dr_bp_vas_hex": [
+        "0x45cc60",
+        "0x45cb10",
+        "0x40436f",
+        "0x43e880"
+      ],
+      "dr_hits": {
+        "next_insn_ifblend": 0,
+        "range_reporter": 11,
+        "sched_dispatch_call": 2,
+        "stop_store": 15
+      },
+      "expected_next_insn_hits": 0,
+      "expected_sched_dispatch_hits": 2,
+      "hw_breakpoint_evidence_ok": true,
+      "matched_cases": 15,
+      "mismatched_fields": 0,
+      "non_fault_completed_wine": 14,
+      "scenario": "w2_debugger_dr_slices_sdk",
+      "unicorn_cases": 15,
+      "wine_cases": 15,
+      "wine_text_code_bytes_written": 0
+    },
+    {
+      "compared_cases": 54,
+      "compared_fields": 378,
+      "completed_cases_wine": 54,
+      "matched_cases": 54,
+      "mismatched_fields": 0,
+      "non_fault_completed_wine": 53,
+      "scenario": "w1_shared_cases_game",
+      "unicorn_cases": 54,
+      "wine_cases": 54
+    },
+    {
+      "compared_cases": 15,
+      "compared_fields": 105,
+      "completed_cases_wine": 15,
+      "dr_bp_vas_hex": [
+        "0x45f040",
+        "0x45eef0",
+        "0x40441f",
+        "0x43f55c"
+      ],
+      "dr_hits": {
+        "next_insn_ifblend": 0,
+        "range_reporter": 11,
+        "sched_dispatch_call": 2,
+        "stop_store": 15
+      },
+      "expected_next_insn_hits": 0,
+      "expected_sched_dispatch_hits": 2,
+      "hw_breakpoint_evidence_ok": true,
+      "matched_cases": 15,
+      "mismatched_fields": 0,
+      "non_fault_completed_wine": 14,
+      "scenario": "w2_debugger_dr_slices_game",
+      "unicorn_cases": 15,
+      "wine_cases": 15,
+      "wine_text_code_bytes_written": 0
+    },
+    {
+      "compared_cases": 6,
+      "compared_fields": 18,
+      "completed_cases_wine": 6,
+      "matched_cases": 6,
+      "mismatched_fields": 0,
+      "non_fault_completed_wine": 6,
+      "scenario": "real_wine_dialogboxparama_sdk",
+      "unicorn_cases": 6,
+      "wine_cases": 6
+    },
+    {
+      "compared_cases": 6,
+      "compared_fields": 18,
+      "completed_cases_wine": 6,
+      "matched_cases": 6,
+      "mismatched_fields": 0,
+      "non_fault_completed_wine": 6,
+      "scenario": "real_wine_dialogboxparama_game",
+      "unicorn_cases": 6,
+      "wine_cases": 6
+    },
+    {
+      "compared_cases": 1,
+      "compared_fields": 4,
+      "completed_cases_wine": 1,
+      "matched_cases": 1,
+      "milestone": "startup_stopped_at_reporter_code_0xdbfa6_modal_dialog_open",
+      "mismatched_fields": 0,
+      "non_fault_completed_wine": 1,
+      "reached_first_screen_gameplay_vm": false,
+      "scenario": "whole_exe_startup_observe_sdk",
+      "unicorn_cases": 0,
+      "wine_cases": 1
+    },
+    {
+      "compared_cases": 1,
+      "compared_fields": 4,
+      "completed_cases_wine": 1,
+      "matched_cases": 1,
+      "milestone": "startup_stopped_at_reporter_code_0x18786_modal_dialog_open",
+      "mismatched_fields": 0,
+      "non_fault_completed_wine": 1,
+      "reached_first_screen_gameplay_vm": false,
+      "scenario": "whole_exe_startup_observe_game",
+      "unicorn_cases": 0,
+      "wine_cases": 1
+    }
+  ],
+  "total_scenarios": 8,
+  "unicorn_cases": 150,
+  "wine_cases": 152,
+  "wine_version": "wine-9.0 (Ubuntu 9.0~repack-4build3)"
+}

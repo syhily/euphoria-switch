@@ -1,0 +1,1217 @@
+{
+  "baseline": {
+    "source": "reverse/evidence/corpus_replay_coverage.json",
+    "corpus_pairs": 374,
+    "executed_pairs": 212
+  },
+  "kw_set_format": "sorted keyword names of the instruction's windows joined by '+', '(none)' when no named windows; recomputed from the YSTB window records with both commands/YSC-GAME-0474.txt and the game ysc.ybn keyword tables (kw_set_verified=true requires both to equal the pair)",
+  "execution_model": "one real corpus instruction per pair executed through the real decoder (0x41ff31/0x420415) + handler + scheduler loop (0x404208) on both builds; scheduler halted after the first dispatched instruction via the 0x7E05E8 stop byte; store hash covers values only (no addresses)",
+  "new_pairs_covered": 37,
+  "new_executed_pairs_total": 249,
+  "remaining_uncovered": 125,
+  "pairs": [
+    {
+      "command": "END",
+      "kw_set": "(none)",
+      "corpus_count": 659,
+      "script_id": 0,
+      "pc": 1143,
+      "kw_set_verified": true,
+      "sdk": {
+        "arg_int_sha256": "076a27c79e5ace2a3d47f9dd2e83e4ff6ea8872b3c2218f66c92b89b55f36560",
+        "completed": true,
+        "errors": [],
+        "post_pc": 1144,
+        "post_script": 0,
+        "ret_eax_low": 0,
+        "store_sha256": "d03d242643db05de8c1116749ac9c88355ec70161d3718214dcf2de9266eb9d7",
+        "with_globals": false
+      },
+      "game": {
+        "arg_int_sha256": "076a27c79e5ace2a3d47f9dd2e83e4ff6ea8872b3c2218f66c92b89b55f36560",
+        "completed": true,
+        "errors": [],
+        "post_pc": 1144,
+        "post_script": 0,
+        "ret_eax_low": 0,
+        "store_sha256": "d03d242643db05de8c1116749ac9c88355ec70161d3718214dcf2de9266eb9d7",
+        "with_globals": false
+      },
+      "identical_between_builds": true
+    },
+    {
+      "command": "END",
+      "kw_set": "RESTART",
+      "corpus_count": 1,
+      "script_id": 7,
+      "pc": 54,
+      "kw_set_verified": true,
+      "sdk": {
+        "arg_int_sha256": "076a27c79e5ace2a3d47f9dd2e83e4ff6ea8872b3c2218f66c92b89b55f36560",
+        "completed": true,
+        "errors": [],
+        "post_pc": 55,
+        "post_script": 7,
+        "ret_eax_low": 0,
+        "store_sha256": "e4037fa0524232b7d4724c3727a5200238625d538960ba6983e958d718ae5598",
+        "with_globals": false
+      },
+      "game": {
+        "arg_int_sha256": "076a27c79e5ace2a3d47f9dd2e83e4ff6ea8872b3c2218f66c92b89b55f36560",
+        "completed": true,
+        "errors": [],
+        "post_pc": 55,
+        "post_script": 7,
+        "ret_eax_low": 0,
+        "store_sha256": "e4037fa0524232b7d4724c3727a5200238625d538960ba6983e958d718ae5598",
+        "with_globals": false
+      },
+      "identical_between_builds": true
+    },
+    {
+      "command": "GOSUB",
+      "kw_set": "#+PFLT",
+      "corpus_count": 2,
+      "script_id": 26,
+      "pc": 1476,
+      "kw_set_verified": true,
+      "sdk": {
+        "arg_int_sha256": "076a27c79e5ace2a3d47f9dd2e83e4ff6ea8872b3c2218f66c92b89b55f36560",
+        "completed": true,
+        "errors": [],
+        "post_pc": 5920,
+        "post_script": 26,
+        "ret_eax_low": 0,
+        "store_sha256": "cdc5f970180257f5b85c0dcce9cdd1f9e8b1404767bdee8f91d63ab4b76ebe88",
+        "with_globals": false
+      },
+      "game": {
+        "arg_int_sha256": "076a27c79e5ace2a3d47f9dd2e83e4ff6ea8872b3c2218f66c92b89b55f36560",
+        "completed": true,
+        "errors": [],
+        "post_pc": 5920,
+        "post_script": 26,
+        "ret_eax_low": 0,
+        "store_sha256": "cdc5f970180257f5b85c0dcce9cdd1f9e8b1404767bdee8f91d63ab4b76ebe88",
+        "with_globals": false
+      },
+      "identical_between_builds": true
+    },
+    {
+      "command": "GOSUB",
+      "kw_set": "#+PFLT+PFLT2+PFLT3+PFLT4",
+      "corpus_count": 1,
+      "script_id": 26,
+      "pc": 5319,
+      "kw_set_verified": true,
+      "sdk": {
+        "arg_int_sha256": "076a27c79e5ace2a3d47f9dd2e83e4ff6ea8872b3c2218f66c92b89b55f36560",
+        "completed": true,
+        "errors": [],
+        "post_pc": 5750,
+        "post_script": 26,
+        "ret_eax_low": 0,
+        "store_sha256": "cdc5f970180257f5b85c0dcce9cdd1f9e8b1404767bdee8f91d63ab4b76ebe88",
+        "with_globals": false
+      },
+      "game": {
+        "arg_int_sha256": "076a27c79e5ace2a3d47f9dd2e83e4ff6ea8872b3c2218f66c92b89b55f36560",
+        "completed": true,
+        "errors": [],
+        "post_pc": 5750,
+        "post_script": 26,
+        "ret_eax_low": 0,
+        "store_sha256": "cdc5f970180257f5b85c0dcce9cdd1f9e8b1404767bdee8f91d63ab4b76ebe88",
+        "with_globals": false
+      },
+      "identical_between_builds": true
+    },
+    {
+      "command": "GOSUB",
+      "kw_set": "#+PFLT+PFLT2+PFLT3+PFLT4+PFLT5+PFLT6",
+      "corpus_count": 1,
+      "script_id": 26,
+      "pc": 5146,
+      "kw_set_verified": true,
+      "sdk": {
+        "arg_int_sha256": "076a27c79e5ace2a3d47f9dd2e83e4ff6ea8872b3c2218f66c92b89b55f36560",
+        "completed": true,
+        "errors": [],
+        "post_pc": 5560,
+        "post_script": 26,
+        "ret_eax_low": 0,
+        "store_sha256": "cdc5f970180257f5b85c0dcce9cdd1f9e8b1404767bdee8f91d63ab4b76ebe88",
+        "with_globals": false
+      },
+      "game": {
+        "arg_int_sha256": "076a27c79e5ace2a3d47f9dd2e83e4ff6ea8872b3c2218f66c92b89b55f36560",
+        "completed": true,
+        "errors": [],
+        "post_pc": 5560,
+        "post_script": 26,
+        "ret_eax_low": 0,
+        "store_sha256": "cdc5f970180257f5b85c0dcce9cdd1f9e8b1404767bdee8f91d63ab4b76ebe88",
+        "with_globals": false
+      },
+      "identical_between_builds": true
+    },
+    {
+      "command": "GOSUB",
+      "kw_set": "#+PFLT+PINT2",
+      "corpus_count": 4,
+      "script_id": 26,
+      "pc": 1488,
+      "kw_set_verified": true,
+      "sdk": {
+        "arg_int_sha256": "076a27c79e5ace2a3d47f9dd2e83e4ff6ea8872b3c2218f66c92b89b55f36560",
+        "completed": true,
+        "errors": [],
+        "post_pc": 5071,
+        "post_script": 26,
+        "ret_eax_low": 0,
+        "store_sha256": "cdc5f970180257f5b85c0dcce9cdd1f9e8b1404767bdee8f91d63ab4b76ebe88",
+        "with_globals": false
+      },
+      "game": {
+        "arg_int_sha256": "076a27c79e5ace2a3d47f9dd2e83e4ff6ea8872b3c2218f66c92b89b55f36560",
+        "completed": true,
+        "errors": [],
+        "post_pc": 5071,
+        "post_script": 26,
+        "ret_eax_low": 0,
+        "store_sha256": "cdc5f970180257f5b85c0dcce9cdd1f9e8b1404767bdee8f91d63ab4b76ebe88",
+        "with_globals": false
+      },
+      "identical_between_builds": true
+    },
+    {
+      "command": "GOSUB",
+      "kw_set": "#+PFLT2+PFLT3+PFLT4+PFLT5+PFLT6+PFLT7+PFLT8+PFLT9+PSTR",
+      "corpus_count": 14,
+      "script_id": 131,
+      "pc": 0,
+      "kw_set_verified": true,
+      "sdk": {
+        "arg_int_sha256": "076a27c79e5ace2a3d47f9dd2e83e4ff6ea8872b3c2218f66c92b89b55f36560",
+        "completed": true,
+        "errors": [],
+        "post_pc": 12,
+        "post_script": 2,
+        "ret_eax_low": 0,
+        "store_sha256": "fc7d798de826b1ff7207bceca9203d441ffcc0041adabb26878cb938b630e025",
+        "with_globals": false
+      },
+      "game": {
+        "arg_int_sha256": "076a27c79e5ace2a3d47f9dd2e83e4ff6ea8872b3c2218f66c92b89b55f36560",
+        "completed": true,
+        "errors": [],
+        "post_pc": 12,
+        "post_script": 2,
+        "ret_eax_low": 0,
+        "store_sha256": "fc7d798de826b1ff7207bceca9203d441ffcc0041adabb26878cb938b630e025",
+        "with_globals": false
+      },
+      "identical_between_builds": true
+    },
+    {
+      "command": "GOSUB",
+      "kw_set": "#+PFLT2+PINT+PINT3",
+      "corpus_count": 3,
+      "script_id": 26,
+      "pc": 1469,
+      "kw_set_verified": true,
+      "sdk": {
+        "arg_int_sha256": "076a27c79e5ace2a3d47f9dd2e83e4ff6ea8872b3c2218f66c92b89b55f36560",
+        "completed": true,
+        "errors": [],
+        "post_pc": 5037,
+        "post_script": 26,
+        "ret_eax_low": 0,
+        "store_sha256": "cdc5f970180257f5b85c0dcce9cdd1f9e8b1404767bdee8f91d63ab4b76ebe88",
+        "with_globals": false
+      },
+      "game": {
+        "arg_int_sha256": "076a27c79e5ace2a3d47f9dd2e83e4ff6ea8872b3c2218f66c92b89b55f36560",
+        "completed": true,
+        "errors": [],
+        "post_pc": 5037,
+        "post_script": 26,
+        "ret_eax_low": 0,
+        "store_sha256": "cdc5f970180257f5b85c0dcce9cdd1f9e8b1404767bdee8f91d63ab4b76ebe88",
+        "with_globals": false
+      },
+      "identical_between_builds": true
+    },
+    {
+      "command": "GOSUB",
+      "kw_set": "#+PFLT2+PINT3+PINT5+PINT6+PINT7+PINT8+PINT9+PSTR+PSTR4",
+      "corpus_count": 1200,
+      "script_id": 140,
+      "pc": 4,
+      "kw_set_verified": true,
+      "sdk": {
+        "arg_int_sha256": "4158d738c042e0296845f5a2ec1e08814d4b4f6ea8a617750908e51a092ae088",
+        "completed": true,
+        "errors": [],
+        "post_pc": 2537,
+        "post_script": 26,
+        "ret_eax_low": 0,
+        "store_sha256": "cdc5f970180257f5b85c0dcce9cdd1f9e8b1404767bdee8f91d63ab4b76ebe88",
+        "with_globals": false
+      },
+      "game": {
+        "arg_int_sha256": "4158d738c042e0296845f5a2ec1e08814d4b4f6ea8a617750908e51a092ae088",
+        "completed": true,
+        "errors": [],
+        "post_pc": 2537,
+        "post_script": 26,
+        "ret_eax_low": 0,
+        "store_sha256": "cdc5f970180257f5b85c0dcce9cdd1f9e8b1404767bdee8f91d63ab4b76ebe88",
+        "with_globals": false
+      },
+      "identical_between_builds": true
+    },
+    {
+      "command": "GOSUB",
+      "kw_set": "#+PFLT3+PINT+PINT2",
+      "corpus_count": 1,
+      "script_id": 26,
+      "pc": 1467,
+      "kw_set_verified": true,
+      "sdk": {
+        "arg_int_sha256": "076a27c79e5ace2a3d47f9dd2e83e4ff6ea8872b3c2218f66c92b89b55f36560",
+        "completed": true,
+        "errors": [],
+        "post_pc": 5026,
+        "post_script": 26,
+        "ret_eax_low": 0,
+        "store_sha256": "cdc5f970180257f5b85c0dcce9cdd1f9e8b1404767bdee8f91d63ab4b76ebe88",
+        "with_globals": false
+      },
+      "game": {
+        "arg_int_sha256": "076a27c79e5ace2a3d47f9dd2e83e4ff6ea8872b3c2218f66c92b89b55f36560",
+        "completed": true,
+        "errors": [],
+        "post_pc": 5026,
+        "post_script": 26,
+        "ret_eax_low": 0,
+        "store_sha256": "cdc5f970180257f5b85c0dcce9cdd1f9e8b1404767bdee8f91d63ab4b76ebe88",
+        "with_globals": false
+      },
+      "identical_between_builds": true
+    },
+    {
+      "command": "GOSUB",
+      "kw_set": "#+PINT+PINT10+PINT2+PINT3+PINT4+PINT5+PINT6+PINT7+PINT8+PINT9",
+      "corpus_count": 1,
+      "script_id": 154,
+      "pc": 67,
+      "kw_set_verified": true,
+      "sdk": {
+        "arg_int_sha256": "7fb6e7a75c4ea3fe62a83f7945c2b3c615ac8bc71a3a4ea31f9215625bc7709a",
+        "completed": true,
+        "errors": [],
+        "post_pc": 683,
+        "post_script": 21,
+        "ret_eax_low": 0,
+        "store_sha256": "e7cb02ba46bf7d39ae6213a9da15450ab07a6d136dd6e6a82714797eac898494",
+        "with_globals": false
+      },
+      "game": {
+        "arg_int_sha256": "7fb6e7a75c4ea3fe62a83f7945c2b3c615ac8bc71a3a4ea31f9215625bc7709a",
+        "completed": true,
+        "errors": [],
+        "post_pc": 683,
+        "post_script": 21,
+        "ret_eax_low": 0,
+        "store_sha256": "e7cb02ba46bf7d39ae6213a9da15450ab07a6d136dd6e6a82714797eac898494",
+        "with_globals": false
+      },
+      "identical_between_builds": true
+    },
+    {
+      "command": "GOSUB",
+      "kw_set": "#+PINT+PINT2+PINT3+PINT4+PINT5+PINT6+PINT7",
+      "corpus_count": 1,
+      "script_id": 134,
+      "pc": 359,
+      "kw_set_verified": true,
+      "sdk": {
+        "arg_int_sha256": "909cd4ab1f7afe7b894317565e308eb86b2c27992341eb6d76df9586ce625ec6",
+        "completed": true,
+        "errors": [],
+        "post_pc": 30,
+        "post_script": 27,
+        "ret_eax_low": 0,
+        "store_sha256": "10f20ed43eb3d31fdb114473098515576b6d3a807042e014114ade1a6d5cf35b",
+        "with_globals": false
+      },
+      "game": {
+        "arg_int_sha256": "909cd4ab1f7afe7b894317565e308eb86b2c27992341eb6d76df9586ce625ec6",
+        "completed": true,
+        "errors": [],
+        "post_pc": 30,
+        "post_script": 27,
+        "ret_eax_low": 0,
+        "store_sha256": "10f20ed43eb3d31fdb114473098515576b6d3a807042e014114ade1a6d5cf35b",
+        "with_globals": false
+      },
+      "identical_between_builds": true
+    },
+    {
+      "command": "GOSUB",
+      "kw_set": "#+PINT+PINT2+PINT4+PSTR3",
+      "corpus_count": 92,
+      "script_id": 115,
+      "pc": 17,
+      "kw_set_verified": true,
+      "sdk": {
+        "arg_int_sha256": "076a27c79e5ace2a3d47f9dd2e83e4ff6ea8872b3c2218f66c92b89b55f36560",
+        "completed": true,
+        "errors": [],
+        "post_pc": 526,
+        "post_script": 50,
+        "ret_eax_low": 0,
+        "store_sha256": "7e0233a3ea55477e92536fef7e8b0be25e1c3b5789f9cbe4d323216331034b12",
+        "with_globals": false
+      },
+      "game": {
+        "arg_int_sha256": "076a27c79e5ace2a3d47f9dd2e83e4ff6ea8872b3c2218f66c92b89b55f36560",
+        "completed": true,
+        "errors": [],
+        "post_pc": 526,
+        "post_script": 50,
+        "ret_eax_low": 0,
+        "store_sha256": "7e0233a3ea55477e92536fef7e8b0be25e1c3b5789f9cbe4d323216331034b12",
+        "with_globals": false
+      },
+      "identical_between_builds": true
+    },
+    {
+      "command": "GOSUB",
+      "kw_set": "#+PINT+PINT3",
+      "corpus_count": 2,
+      "script_id": 55,
+      "pc": 580,
+      "kw_set_verified": true,
+      "sdk": {
+        "arg_int_sha256": "1122bb53b981b956003d6e0a2055917f0158858762577e535cf4216ef744dfa1",
+        "completed": true,
+        "errors": [],
+        "post_pc": 615,
+        "post_script": 55,
+        "ret_eax_low": 0,
+        "store_sha256": "60f6608421b1cd549530a5455231675326854d73cfdbac586d057042fdbc1b3c",
+        "with_globals": false
+      },
+      "game": {
+        "arg_int_sha256": "1122bb53b981b956003d6e0a2055917f0158858762577e535cf4216ef744dfa1",
+        "completed": true,
+        "errors": [],
+        "post_pc": 615,
+        "post_script": 55,
+        "ret_eax_low": 0,
+        "store_sha256": "60f6608421b1cd549530a5455231675326854d73cfdbac586d057042fdbc1b3c",
+        "with_globals": false
+      },
+      "identical_between_builds": true
+    },
+    {
+      "command": "GOSUB",
+      "kw_set": "#+PINT+PINT3+PINT4+PINT5+PINT6+PINT7+PINT8+PSTR2",
+      "corpus_count": 51,
+      "script_id": 32,
+      "pc": 292,
+      "kw_set_verified": true,
+      "sdk": {
+        "arg_int_sha256": "aa716fd4af8c166665d24759df4098c692d16411c822479e29878dca2ce24637",
+        "completed": true,
+        "errors": [],
+        "post_pc": 125,
+        "post_script": 23,
+        "ret_eax_low": 0,
+        "store_sha256": "24120867e1cc749e4429240b6387074bcd8e12f3a049e9a4a71fc0e786990f08",
+        "with_globals": false
+      },
+      "game": {
+        "arg_int_sha256": "aa716fd4af8c166665d24759df4098c692d16411c822479e29878dca2ce24637",
+        "completed": true,
+        "errors": [],
+        "post_pc": 125,
+        "post_script": 23,
+        "ret_eax_low": 0,
+        "store_sha256": "24120867e1cc749e4429240b6387074bcd8e12f3a049e9a4a71fc0e786990f08",
+        "with_globals": false
+      },
+      "identical_between_builds": true
+    },
+    {
+      "command": "GOSUB",
+      "kw_set": "#+PINT+PSTR2+PSTR3",
+      "corpus_count": 101,
+      "script_id": 0,
+      "pc": 1142,
+      "kw_set_verified": true,
+      "sdk": {
+        "arg_int_sha256": "076a27c79e5ace2a3d47f9dd2e83e4ff6ea8872b3c2218f66c92b89b55f36560",
+        "completed": true,
+        "errors": [],
+        "post_pc": 327,
+        "post_script": 67,
+        "ret_eax_low": 0,
+        "store_sha256": "d03d242643db05de8c1116749ac9c88355ec70161d3718214dcf2de9266eb9d7",
+        "with_globals": false
+      },
+      "game": {
+        "arg_int_sha256": "076a27c79e5ace2a3d47f9dd2e83e4ff6ea8872b3c2218f66c92b89b55f36560",
+        "completed": true,
+        "errors": [],
+        "post_pc": 327,
+        "post_script": 67,
+        "ret_eax_low": 0,
+        "store_sha256": "d03d242643db05de8c1116749ac9c88355ec70161d3718214dcf2de9266eb9d7",
+        "with_globals": false
+      },
+      "identical_between_builds": true
+    },
+    {
+      "command": "GOSUB",
+      "kw_set": "#+PINT3+PINT4+PINT5+PINT6+PINT7+PINT8+PINT9+PSTR+PSTR2",
+      "corpus_count": 14,
+      "script_id": 114,
+      "pc": 1,
+      "kw_set_verified": true,
+      "sdk": {
+        "arg_int_sha256": "9c1be39078b411d0e3d295878378073a39582ca246ef51ab7b0ffcbb57e5de24",
+        "completed": true,
+        "errors": [],
+        "post_pc": 1100,
+        "post_script": 23,
+        "ret_eax_low": 0,
+        "store_sha256": "03ea2a400efc8ae966037b6c974aa36efc17e5677a4f439b9a361e29e4dac5dc",
+        "with_globals": false
+      },
+      "game": {
+        "arg_int_sha256": "9c1be39078b411d0e3d295878378073a39582ca246ef51ab7b0ffcbb57e5de24",
+        "completed": true,
+        "errors": [],
+        "post_pc": 1100,
+        "post_script": 23,
+        "ret_eax_low": 0,
+        "store_sha256": "03ea2a400efc8ae966037b6c974aa36efc17e5677a4f439b9a361e29e4dac5dc",
+        "with_globals": false
+      },
+      "identical_between_builds": true
+    },
+    {
+      "command": "GOSUB",
+      "kw_set": "#+PINT3+PINT4+PINT5+PINT6+PINT7+PSTR+PSTR2",
+      "corpus_count": 4,
+      "script_id": 9,
+      "pc": 148,
+      "kw_set_verified": true,
+      "sdk": {
+        "arg_int_sha256": "c01c4e517c3e5e7a578a35030881c229a19bd0bca4d057719fb0a43b8ac322dd",
+        "completed": true,
+        "errors": [],
+        "post_pc": 365,
+        "post_script": 67,
+        "ret_eax_low": 0,
+        "store_sha256": "10f20ed43eb3d31fdb114473098515576b6d3a807042e014114ade1a6d5cf35b",
+        "with_globals": false
+      },
+      "game": {
+        "arg_int_sha256": "c01c4e517c3e5e7a578a35030881c229a19bd0bca4d057719fb0a43b8ac322dd",
+        "completed": true,
+        "errors": [],
+        "post_pc": 365,
+        "post_script": 67,
+        "ret_eax_low": 0,
+        "store_sha256": "10f20ed43eb3d31fdb114473098515576b6d3a807042e014114ade1a6d5cf35b",
+        "with_globals": false
+      },
+      "identical_between_builds": true
+    },
+    {
+      "command": "GOSUB",
+      "kw_set": "#+PINT3+PINT4+PINT5+PINT6+PSTR+PSTR2",
+      "corpus_count": 1,
+      "script_id": 26,
+      "pc": 3886,
+      "kw_set_verified": true,
+      "sdk": {
+        "arg_int_sha256": "076a27c79e5ace2a3d47f9dd2e83e4ff6ea8872b3c2218f66c92b89b55f36560",
+        "completed": true,
+        "errors": [],
+        "post_pc": 3388,
+        "post_script": 26,
+        "ret_eax_low": 0,
+        "store_sha256": "cdc5f970180257f5b85c0dcce9cdd1f9e8b1404767bdee8f91d63ab4b76ebe88",
+        "with_globals": false
+      },
+      "game": {
+        "arg_int_sha256": "076a27c79e5ace2a3d47f9dd2e83e4ff6ea8872b3c2218f66c92b89b55f36560",
+        "completed": true,
+        "errors": [],
+        "post_pc": 3388,
+        "post_script": 26,
+        "ret_eax_low": 0,
+        "store_sha256": "cdc5f970180257f5b85c0dcce9cdd1f9e8b1404767bdee8f91d63ab4b76ebe88",
+        "with_globals": false
+      },
+      "identical_between_builds": true
+    },
+    {
+      "command": "GOSUB",
+      "kw_set": "#+PINT4+PINT5+PINT6+PINT7+PINT8+PINT9+PSTR+PSTR2+PSTR3",
+      "corpus_count": 150,
+      "script_id": 121,
+      "pc": 3,
+      "kw_set_verified": true,
+      "sdk": {
+        "arg_int_sha256": "0edd78ea23e8b97f97e72de8f26480d538d4a75bb401f20b72c069b64e1572c3",
+        "completed": true,
+        "errors": [],
+        "post_pc": 13,
+        "post_script": 3,
+        "ret_eax_low": 0,
+        "store_sha256": "abe3c88e8f6ef4cd03cab5eeb50564b918c4449724b005f376c79648815c9f8c",
+        "with_globals": false
+      },
+      "game": {
+        "arg_int_sha256": "0edd78ea23e8b97f97e72de8f26480d538d4a75bb401f20b72c069b64e1572c3",
+        "completed": true,
+        "errors": [],
+        "post_pc": 13,
+        "post_script": 3,
+        "ret_eax_low": 0,
+        "store_sha256": "abe3c88e8f6ef4cd03cab5eeb50564b918c4449724b005f376c79648815c9f8c",
+        "with_globals": false
+      },
+      "identical_between_builds": true
+    },
+    {
+      "command": "GOSUB",
+      "kw_set": "#+PINT4+PINT5+PINT6+PINT7+PINT8+PSTR+PSTR2+PSTR3",
+      "corpus_count": 3,
+      "script_id": 26,
+      "pc": 3051,
+      "kw_set_verified": true,
+      "sdk": {
+        "arg_int_sha256": "7eb141d19d579b6026e271cce6a4cda78a40398d9db5ed0ce5c335c655392ba0",
+        "completed": true,
+        "errors": [],
+        "post_pc": 143,
+        "post_script": 25,
+        "ret_eax_low": 0,
+        "store_sha256": "2b42d9ce9be627a3321169f73bbc3695fc79e8f72b63a3ff4819dda1bad0de0a",
+        "with_globals": false
+      },
+      "game": {
+        "arg_int_sha256": "7eb141d19d579b6026e271cce6a4cda78a40398d9db5ed0ce5c335c655392ba0",
+        "completed": true,
+        "errors": [],
+        "post_pc": 143,
+        "post_script": 25,
+        "ret_eax_low": 0,
+        "store_sha256": "2b42d9ce9be627a3321169f73bbc3695fc79e8f72b63a3ff4819dda1bad0de0a",
+        "with_globals": false
+      },
+      "identical_between_builds": true
+    },
+    {
+      "command": "GOSUB",
+      "kw_set": "#+PINT4+PSTR+PSTR2+PSTR3",
+      "corpus_count": 10,
+      "script_id": 32,
+      "pc": 849,
+      "kw_set_verified": true,
+      "sdk": {
+        "arg_int_sha256": "076a27c79e5ace2a3d47f9dd2e83e4ff6ea8872b3c2218f66c92b89b55f36560",
+        "completed": true,
+        "errors": [],
+        "post_pc": 990,
+        "post_script": 55,
+        "ret_eax_low": 0,
+        "store_sha256": "f4b3d587cecc60da49442f90998b3fd7980cdfe2d64444c05deebf02c9205327",
+        "with_globals": false
+      },
+      "game": {
+        "arg_int_sha256": "076a27c79e5ace2a3d47f9dd2e83e4ff6ea8872b3c2218f66c92b89b55f36560",
+        "completed": true,
+        "errors": [],
+        "post_pc": 990,
+        "post_script": 55,
+        "ret_eax_low": 0,
+        "store_sha256": "f4b3d587cecc60da49442f90998b3fd7980cdfe2d64444c05deebf02c9205327",
+        "with_globals": false
+      },
+      "identical_between_builds": true
+    },
+    {
+      "command": "GOSUB",
+      "kw_set": "#+PINT6+PINT7+PINT8+PSTR+PSTR2+PSTR3+PSTR4+PSTR5",
+      "corpus_count": 1,
+      "script_id": 55,
+      "pc": 819,
+      "kw_set_verified": true,
+      "sdk": {
+        "arg_int_sha256": "076a27c79e5ace2a3d47f9dd2e83e4ff6ea8872b3c2218f66c92b89b55f36560",
+        "completed": true,
+        "errors": [],
+        "post_pc": 823,
+        "post_script": 55,
+        "ret_eax_low": 0,
+        "store_sha256": "60f6608421b1cd549530a5455231675326854d73cfdbac586d057042fdbc1b3c",
+        "with_globals": false
+      },
+      "game": {
+        "arg_int_sha256": "076a27c79e5ace2a3d47f9dd2e83e4ff6ea8872b3c2218f66c92b89b55f36560",
+        "completed": true,
+        "errors": [],
+        "post_pc": 823,
+        "post_script": 55,
+        "ret_eax_low": 0,
+        "store_sha256": "60f6608421b1cd549530a5455231675326854d73cfdbac586d057042fdbc1b3c",
+        "with_globals": false
+      },
+      "identical_between_builds": true
+    },
+    {
+      "command": "IFBREAK",
+      "kw_set": "LV",
+      "corpus_count": 5,
+      "script_id": 28,
+      "pc": 1091,
+      "kw_set_verified": true,
+      "sdk": {
+        "arg_int_sha256": "8e70cce74590082ec9529d32a85d07d8e62070de0b7c928471cc4a36d14b5fef",
+        "completed": true,
+        "errors": [],
+        "post_pc": 0,
+        "post_script": 28,
+        "ret_eax_low": 0,
+        "store_sha256": "da3d5ac4321e1020083df9681d2ac257ea90f57ac1613b59a3c545803f03a9e4",
+        "with_globals": false
+      },
+      "game": {
+        "arg_int_sha256": "8e70cce74590082ec9529d32a85d07d8e62070de0b7c928471cc4a36d14b5fef",
+        "completed": true,
+        "errors": [],
+        "post_pc": 0,
+        "post_script": 28,
+        "ret_eax_low": 0,
+        "store_sha256": "da3d5ac4321e1020083df9681d2ac257ea90f57ac1613b59a3c545803f03a9e4",
+        "with_globals": false
+      },
+      "identical_between_builds": true
+    },
+    {
+      "command": "MATH",
+      "kw_set": "ATAN2+LET+SET+SET2",
+      "corpus_count": 1,
+      "script_id": 26,
+      "pc": 5755,
+      "kw_set_verified": true,
+      "sdk": {
+        "arg_int_sha256": "654570c81dcaf412c191946f70e20a3e8e11c7968e3a891f98ac679189db0fff",
+        "completed": true,
+        "errors": [],
+        "post_pc": 5756,
+        "post_script": 26,
+        "ret_eax_low": 0,
+        "store_sha256": "cdc5f970180257f5b85c0dcce9cdd1f9e8b1404767bdee8f91d63ab4b76ebe88",
+        "with_globals": false
+      },
+      "game": {
+        "arg_int_sha256": "654570c81dcaf412c191946f70e20a3e8e11c7968e3a891f98ac679189db0fff",
+        "completed": true,
+        "errors": [],
+        "post_pc": 5756,
+        "post_script": 26,
+        "ret_eax_low": 0,
+        "store_sha256": "cdc5f970180257f5b85c0dcce9cdd1f9e8b1404767bdee8f91d63ab4b76ebe88",
+        "with_globals": false
+      },
+      "identical_between_builds": true
+    },
+    {
+      "command": "MATH",
+      "kw_set": "COS+LET+SET",
+      "corpus_count": 6,
+      "script_id": 14,
+      "pc": 89,
+      "kw_set_verified": true,
+      "sdk": {
+        "arg_int_sha256": "654570c81dcaf412c191946f70e20a3e8e11c7968e3a891f98ac679189db0fff",
+        "completed": true,
+        "errors": [],
+        "post_pc": 90,
+        "post_script": 14,
+        "ret_eax_low": 0,
+        "store_sha256": "10a10d07a88852ff357a3711f20a6630dcecc88122ebe0bc58b2639aba216a32",
+        "with_globals": false
+      },
+      "game": {
+        "arg_int_sha256": "654570c81dcaf412c191946f70e20a3e8e11c7968e3a891f98ac679189db0fff",
+        "completed": true,
+        "errors": [],
+        "post_pc": 90,
+        "post_script": 14,
+        "ret_eax_low": 0,
+        "store_sha256": "10a10d07a88852ff357a3711f20a6630dcecc88122ebe0bc58b2639aba216a32",
+        "with_globals": false
+      },
+      "identical_between_builds": true
+    },
+    {
+      "command": "MATH",
+      "kw_set": "LET+RND+SET+SET2",
+      "corpus_count": 3,
+      "script_id": 26,
+      "pc": 5068,
+      "kw_set_verified": true,
+      "sdk": {
+        "arg_int_sha256": "f265308ab37c07a70764c8140e3ea64ddf02296a2d7be19ea4ad25bd27db2510",
+        "completed": true,
+        "errors": [],
+        "post_pc": 5069,
+        "post_script": 26,
+        "ret_eax_low": 0,
+        "store_sha256": "cdc5f970180257f5b85c0dcce9cdd1f9e8b1404767bdee8f91d63ab4b76ebe88",
+        "with_globals": false
+      },
+      "game": {
+        "arg_int_sha256": "f265308ab37c07a70764c8140e3ea64ddf02296a2d7be19ea4ad25bd27db2510",
+        "completed": true,
+        "errors": [],
+        "post_pc": 5069,
+        "post_script": 26,
+        "ret_eax_low": 0,
+        "store_sha256": "cdc5f970180257f5b85c0dcce9cdd1f9e8b1404767bdee8f91d63ab4b76ebe88",
+        "with_globals": false
+      },
+      "identical_between_builds": true
+    },
+    {
+      "command": "MATH",
+      "kw_set": "LET+SET+SQRT",
+      "corpus_count": 4,
+      "script_id": 26,
+      "pc": 5327,
+      "kw_set_verified": true,
+      "sdk": {
+        "arg_int_sha256": "f60983e21c9cca08114b490d798ca0c0435a6857fd6176a2da8222694af0e852",
+        "completed": true,
+        "errors": [],
+        "post_pc": 5328,
+        "post_script": 26,
+        "ret_eax_low": 0,
+        "store_sha256": "cdc5f970180257f5b85c0dcce9cdd1f9e8b1404767bdee8f91d63ab4b76ebe88",
+        "with_globals": false
+      },
+      "game": {
+        "arg_int_sha256": "f60983e21c9cca08114b490d798ca0c0435a6857fd6176a2da8222694af0e852",
+        "completed": true,
+        "errors": [],
+        "post_pc": 5328,
+        "post_script": 26,
+        "ret_eax_low": 0,
+        "store_sha256": "cdc5f970180257f5b85c0dcce9cdd1f9e8b1404767bdee8f91d63ab4b76ebe88",
+        "with_globals": false
+      },
+      "identical_between_builds": true
+    },
+    {
+      "command": "RETURN",
+      "kw_set": "RFLT+RFLT2+RFLT3",
+      "corpus_count": 2,
+      "script_id": 26,
+      "pc": 5940,
+      "kw_set_verified": true,
+      "sdk": {
+        "arg_int_sha256": "076a27c79e5ace2a3d47f9dd2e83e4ff6ea8872b3c2218f66c92b89b55f36560",
+        "completed": true,
+        "errors": [],
+        "post_pc": 5941,
+        "post_script": 26,
+        "ret_eax_low": 255,
+        "store_sha256": "cdc5f970180257f5b85c0dcce9cdd1f9e8b1404767bdee8f91d63ab4b76ebe88",
+        "with_globals": false
+      },
+      "game": {
+        "arg_int_sha256": "076a27c79e5ace2a3d47f9dd2e83e4ff6ea8872b3c2218f66c92b89b55f36560",
+        "completed": true,
+        "errors": [],
+        "post_pc": 5941,
+        "post_script": 26,
+        "ret_eax_low": 255,
+        "store_sha256": "cdc5f970180257f5b85c0dcce9cdd1f9e8b1404767bdee8f91d63ab4b76ebe88",
+        "with_globals": false
+      },
+      "identical_between_builds": true
+    },
+    {
+      "command": "RETURN",
+      "kw_set": "RINT+RINT2+RINT3+RINT4",
+      "corpus_count": 2,
+      "script_id": 26,
+      "pc": 5147,
+      "kw_set_verified": true,
+      "sdk": {
+        "arg_int_sha256": "076a27c79e5ace2a3d47f9dd2e83e4ff6ea8872b3c2218f66c92b89b55f36560",
+        "completed": true,
+        "errors": [],
+        "post_pc": 5148,
+        "post_script": 26,
+        "ret_eax_low": 255,
+        "store_sha256": "cdc5f970180257f5b85c0dcce9cdd1f9e8b1404767bdee8f91d63ab4b76ebe88",
+        "with_globals": false
+      },
+      "game": {
+        "arg_int_sha256": "076a27c79e5ace2a3d47f9dd2e83e4ff6ea8872b3c2218f66c92b89b55f36560",
+        "completed": true,
+        "errors": [],
+        "post_pc": 5148,
+        "post_script": 26,
+        "ret_eax_low": 255,
+        "store_sha256": "cdc5f970180257f5b85c0dcce9cdd1f9e8b1404767bdee8f91d63ab4b76ebe88",
+        "with_globals": false
+      },
+      "identical_between_builds": true
+    },
+    {
+      "command": "RETURN",
+      "kw_set": "RINT+RINT2+RINT3+RINT4+RINT5+RINT6+RINT7+RINT8",
+      "corpus_count": 1,
+      "script_id": 26,
+      "pc": 3450,
+      "kw_set_verified": true,
+      "sdk": {
+        "arg_int_sha256": "076a27c79e5ace2a3d47f9dd2e83e4ff6ea8872b3c2218f66c92b89b55f36560",
+        "completed": true,
+        "errors": [],
+        "post_pc": 3451,
+        "post_script": 26,
+        "ret_eax_low": 255,
+        "store_sha256": "cdc5f970180257f5b85c0dcce9cdd1f9e8b1404767bdee8f91d63ab4b76ebe88",
+        "with_globals": false
+      },
+      "game": {
+        "arg_int_sha256": "076a27c79e5ace2a3d47f9dd2e83e4ff6ea8872b3c2218f66c92b89b55f36560",
+        "completed": true,
+        "errors": [],
+        "post_pc": 3451,
+        "post_script": 26,
+        "ret_eax_low": 255,
+        "store_sha256": "cdc5f970180257f5b85c0dcce9cdd1f9e8b1404767bdee8f91d63ab4b76ebe88",
+        "with_globals": false
+      },
+      "identical_between_builds": true
+    },
+    {
+      "command": "RETURN",
+      "kw_set": "RINT2+RSTR+RSTR3",
+      "corpus_count": 2,
+      "script_id": 24,
+      "pc": 235,
+      "kw_set_verified": true,
+      "sdk": {
+        "arg_int_sha256": "076a27c79e5ace2a3d47f9dd2e83e4ff6ea8872b3c2218f66c92b89b55f36560",
+        "completed": true,
+        "errors": [],
+        "post_pc": 236,
+        "post_script": 24,
+        "ret_eax_low": 255,
+        "store_sha256": "fa584842f30544f5e92c7d3ce1009c683e2c209cf7bdeaa0579d8e4828848e3f",
+        "with_globals": false
+      },
+      "game": {
+        "arg_int_sha256": "076a27c79e5ace2a3d47f9dd2e83e4ff6ea8872b3c2218f66c92b89b55f36560",
+        "completed": true,
+        "errors": [],
+        "post_pc": 236,
+        "post_script": 24,
+        "ret_eax_low": 255,
+        "store_sha256": "fa584842f30544f5e92c7d3ce1009c683e2c209cf7bdeaa0579d8e4828848e3f",
+        "with_globals": false
+      },
+      "identical_between_builds": true
+    },
+    {
+      "command": "RETURN",
+      "kw_set": "RSTR+RSTR2",
+      "corpus_count": 2,
+      "script_id": 28,
+      "pc": 2404,
+      "kw_set_verified": true,
+      "sdk": {
+        "arg_int_sha256": "076a27c79e5ace2a3d47f9dd2e83e4ff6ea8872b3c2218f66c92b89b55f36560",
+        "completed": true,
+        "errors": [],
+        "post_pc": 2405,
+        "post_script": 28,
+        "ret_eax_low": 255,
+        "store_sha256": "da3d5ac4321e1020083df9681d2ac257ea90f57ac1613b59a3c545803f03a9e4",
+        "with_globals": false
+      },
+      "game": {
+        "arg_int_sha256": "076a27c79e5ace2a3d47f9dd2e83e4ff6ea8872b3c2218f66c92b89b55f36560",
+        "completed": true,
+        "errors": [],
+        "post_pc": 2405,
+        "post_script": 28,
+        "ret_eax_low": 255,
+        "store_sha256": "da3d5ac4321e1020083df9681d2ac257ea90f57ac1613b59a3c545803f03a9e4",
+        "with_globals": false
+      },
+      "identical_between_builds": true
+    },
+    {
+      "command": "S_FLT",
+      "kw_set": "(none)",
+      "corpus_count": 92,
+      "script_id": 2,
+      "pc": 2,
+      "kw_set_verified": true,
+      "sdk": {
+        "arg_int_sha256": "076a27c79e5ace2a3d47f9dd2e83e4ff6ea8872b3c2218f66c92b89b55f36560",
+        "completed": true,
+        "errors": [],
+        "post_pc": 3,
+        "post_script": 2,
+        "ret_eax_low": 0,
+        "store_sha256": "fc7d798de826b1ff7207bceca9203d441ffcc0041adabb26878cb938b630e025",
+        "with_globals": false
+      },
+      "game": {
+        "arg_int_sha256": "076a27c79e5ace2a3d47f9dd2e83e4ff6ea8872b3c2218f66c92b89b55f36560",
+        "completed": true,
+        "errors": [],
+        "post_pc": 3,
+        "post_script": 2,
+        "ret_eax_low": 0,
+        "store_sha256": "fc7d798de826b1ff7207bceca9203d441ffcc0041adabb26878cb938b630e025",
+        "with_globals": false
+      },
+      "identical_between_builds": true
+    },
+    {
+      "command": "S_INT",
+      "kw_set": "(none)",
+      "corpus_count": 1175,
+      "script_id": 0,
+      "pc": 7,
+      "kw_set_verified": true,
+      "sdk": {
+        "arg_int_sha256": "076a27c79e5ace2a3d47f9dd2e83e4ff6ea8872b3c2218f66c92b89b55f36560",
+        "completed": true,
+        "errors": [],
+        "post_pc": 8,
+        "post_script": 0,
+        "ret_eax_low": 0,
+        "store_sha256": "d03d242643db05de8c1116749ac9c88355ec70161d3718214dcf2de9266eb9d7",
+        "with_globals": false
+      },
+      "game": {
+        "arg_int_sha256": "076a27c79e5ace2a3d47f9dd2e83e4ff6ea8872b3c2218f66c92b89b55f36560",
+        "completed": true,
+        "errors": [],
+        "post_pc": 8,
+        "post_script": 0,
+        "ret_eax_low": 0,
+        "store_sha256": "d03d242643db05de8c1116749ac9c88355ec70161d3718214dcf2de9266eb9d7",
+        "with_globals": false
+      },
+      "identical_between_builds": true
+    },
+    {
+      "command": "S_STR",
+      "kw_set": "(none)",
+      "corpus_count": 203,
+      "script_id": 0,
+      "pc": 0,
+      "kw_set_verified": true,
+      "sdk": {
+        "arg_int_sha256": "076a27c79e5ace2a3d47f9dd2e83e4ff6ea8872b3c2218f66c92b89b55f36560",
+        "completed": true,
+        "errors": [],
+        "post_pc": 1,
+        "post_script": 0,
+        "ret_eax_low": 0,
+        "store_sha256": "d03d242643db05de8c1116749ac9c88355ec70161d3718214dcf2de9266eb9d7",
+        "with_globals": false
+      },
+      "game": {
+        "arg_int_sha256": "076a27c79e5ace2a3d47f9dd2e83e4ff6ea8872b3c2218f66c92b89b55f36560",
+        "completed": true,
+        "errors": [],
+        "post_pc": 1,
+        "post_script": 0,
+        "ret_eax_low": 0,
+        "store_sha256": "d03d242643db05de8c1116749ac9c88355ec70161d3718214dcf2de9266eb9d7",
+        "with_globals": false
+      },
+      "identical_between_builds": true
+    },
+    {
+      "command": "TASKINFO",
+      "kw_set": "FILE+LET",
+      "corpus_count": 1,
+      "script_id": 67,
+      "pc": 432,
+      "kw_set_verified": true,
+      "sdk": {
+        "arg_int_sha256": "f265308ab37c07a70764c8140e3ea64ddf02296a2d7be19ea4ad25bd27db2510",
+        "completed": true,
+        "errors": [],
+        "post_pc": 433,
+        "post_script": 67,
+        "ret_eax_low": 0,
+        "store_sha256": "10f20ed43eb3d31fdb114473098515576b6d3a807042e014114ade1a6d5cf35b",
+        "with_globals": false
+      },
+      "game": {
+        "arg_int_sha256": "f265308ab37c07a70764c8140e3ea64ddf02296a2d7be19ea4ad25bd27db2510",
+        "completed": true,
+        "errors": [],
+        "post_pc": 433,
+        "post_script": 67,
+        "ret_eax_low": 0,
+        "store_sha256": "10f20ed43eb3d31fdb114473098515576b6d3a807042e014114ade1a6d5cf35b",
+        "with_globals": false
+      },
+      "identical_between_builds": true
+    },
+    {
+      "command": "VARACT",
+      "kw_set": "LET+LOWER2+SET",
+      "corpus_count": 1,
+      "script_id": 67,
+      "pc": 264,
+      "kw_set_verified": true,
+      "sdk": {
+        "arg_int_sha256": "654570c81dcaf412c191946f70e20a3e8e11c7968e3a891f98ac679189db0fff",
+        "completed": true,
+        "errors": [
+          [
+            "0x45cb70",
+            108220
+          ]
+        ],
+        "post_pc": 265,
+        "post_script": 67,
+        "ret_eax_low": 255,
+        "store_sha256": "10f20ed43eb3d31fdb114473098515576b6d3a807042e014114ade1a6d5cf35b",
+        "with_globals": false
+      },
+      "game": {
+        "arg_int_sha256": "654570c81dcaf412c191946f70e20a3e8e11c7968e3a891f98ac679189db0fff",
+        "completed": true,
+        "errors": [
+          [
+            "0x45cb70",
+            108220
+          ]
+        ],
+        "post_pc": 265,
+        "post_script": 67,
+        "ret_eax_low": 255,
+        "store_sha256": "10f20ed43eb3d31fdb114473098515576b6d3a807042e014114ade1a6d5cf35b",
+        "with_globals": false
+      },
+      "identical_between_builds": true,
+      "executed_with_engine_error": true
+    },
+    {
+      "command": "VARACT",
+      "kw_set": "LET+SET+UPPER",
+      "corpus_count": 1,
+      "script_id": 67,
+      "pc": 259,
+      "kw_set_verified": true,
+      "sdk": {
+        "arg_int_sha256": "654570c81dcaf412c191946f70e20a3e8e11c7968e3a891f98ac679189db0fff",
+        "completed": true,
+        "errors": [
+          [
+            "0x45cb70",
+            108220
+          ]
+        ],
+        "post_pc": 260,
+        "post_script": 67,
+        "ret_eax_low": 255,
+        "store_sha256": "10f20ed43eb3d31fdb114473098515576b6d3a807042e014114ade1a6d5cf35b",
+        "with_globals": false
+      },
+      "game": {
+        "arg_int_sha256": "654570c81dcaf412c191946f70e20a3e8e11c7968e3a891f98ac679189db0fff",
+        "completed": true,
+        "errors": [
+          [
+            "0x45cb70",
+            108220
+          ]
+        ],
+        "post_pc": 260,
+        "post_script": 67,
+        "ret_eax_low": 255,
+        "store_sha256": "10f20ed43eb3d31fdb114473098515576b6d3a807042e014114ade1a6d5cf35b",
+        "with_globals": false
+      },
+      "identical_between_builds": true,
+      "executed_with_engine_error": true
+    },
+    {
+      "command": "VARACT",
+      "kw_set": "LET+SET+UPPER2",
+      "corpus_count": 1,
+      "script_id": 67,
+      "pc": 256,
+      "kw_set_verified": true,
+      "sdk": {
+        "arg_int_sha256": "654570c81dcaf412c191946f70e20a3e8e11c7968e3a891f98ac679189db0fff",
+        "completed": true,
+        "errors": [
+          [
+            "0x45cb70",
+            108220
+          ]
+        ],
+        "post_pc": 257,
+        "post_script": 67,
+        "ret_eax_low": 255,
+        "store_sha256": "10f20ed43eb3d31fdb114473098515576b6d3a807042e014114ade1a6d5cf35b",
+        "with_globals": false
+      },
+      "game": {
+        "arg_int_sha256": "654570c81dcaf412c191946f70e20a3e8e11c7968e3a891f98ac679189db0fff",
+        "completed": true,
+        "errors": [
+          [
+            "0x45cb70",
+            108220
+          ]
+        ],
+        "post_pc": 257,
+        "post_script": 67,
+        "ret_eax_low": 255,
+        "store_sha256": "10f20ed43eb3d31fdb114473098515576b6d3a807042e014114ade1a6d5cf35b",
+        "with_globals": false
+      },
+      "identical_between_builds": true,
+      "executed_with_engine_error": true
+    }
+  ],
+  "skipped_external_dependency": [
+    {
+      "command": "TASKINFO",
+      "kw_set": "FILE+ID+LET",
+      "corpus_count": 1,
+      "script_id": 67,
+      "pc": 417,
+      "reason": "sdk: UcError: Invalid memory read (UC_ERR_READ_UNMAPPED); game: UcError: Invalid memory read (UC_ERR_READ_UNMAPPED)"
+    }
+  ]
+}

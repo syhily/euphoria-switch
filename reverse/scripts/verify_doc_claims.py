@@ -8,7 +8,12 @@ Modes:
                       range tables, evaluator entry instruction starts, tag/handler startup
                       tables, yse error-code/decimal pairs, §16.1 constants.
   --with-unicorn      Runs read-only Unicorn replay scripts (reporter matrix, SCRIPTPOS ctx,
-                      initial mm1) plus a --check subset of core suites.
+                      initial mm1) plus --check subsets of core suites.
+  --recompute-corpus  Runs independent_recompute.py (stdlib-only parser/formula re-implementation)
+                      and checks three-way consistency with evidence JSONs and committed claims.
+  --with-smt          Runs verify_smt_equivalence.py (requires z3-solver) and cross-checks claims.
+  --with-wine         Runs the Wine Docker W1/W2 cross-oracle suite (requires Docker + two exes)
+                      and compares its result with claims/wine_trace_summary.json.
 
 Use `--doc-root DIR` to verify a copied docs tree (negative testing without touching real docs).
 """
@@ -21,6 +26,7 @@ import re
 import struct
 import subprocess
 import sys
+import tempfile
 import unicodedata
 import zlib
 from collections import Counter, defaultdict
@@ -126,6 +132,10 @@ class Checker:
         self.check_reproducing_commands()
         self.check_reporter_matrix_doc()
         self.check_yse_and_hex_decimal_pairs()
+        self.check_wine_and_verification_assets()
+        self.check_probe_hygiene_static()
+        self.check_committed_claims_sync()
+        self.run_independent_recompute(optional_if_missing=True)
         return None
 
     def section_anchor(self, doc_rel, section_num):
@@ -168,8 +178,10 @@ class Checker:
             ["run_flow_vectors.py", "--check"],
             ["run_p3_eval_tags.py", "--check"],
         ]
-        for name in ("run_flow_vectors.py", "run_p3_eval_tags.py"):
+        for name in ("run_flow_vectors.py", "run_p3_eval_tags.py", "run_flow_sequences.py", "run_p3_decoder_table.py"):
             scripts_to_run.append([name, "--game", "--check"])
+        for name in ("run_flow_sequences.py", "run_p3_decoder_table.py"):
+            scripts_to_run.append([name, "--check"])
         for script_args in scripts_to_run:
             extra = []
             sdk_arg = getattr(self, "cli_sdk", None)
@@ -557,7 +569,7 @@ class Checker:
                            f"backticked `§{ref}` does not match any existing numbered heading")
 
     def check_all_links(self):
-        files = [self.doc_root / "docs/RE-EUPHORIA.md"]
+        files = [self.doc_root / "docs/RE-EUPHORIA.md", self.doc_root / "docs/REPRODUCING.md"]
         files += sorted((self.doc_root / "docs/reverse").glob("*.md"))
         slug_cache = {}
 
@@ -595,32 +607,33 @@ class Checker:
                                f"anchor `#{anchor}` not found in headings of {target.name}")
 
     def check_reproducing_commands(self):
-        rel_doc = "docs/reverse/08-reproducing-and-verification.md"
-        p = self.doc_root / rel_doc
-        if not p.is_file():
-            self.check(False, "repro", rel_doc, 1, "reproducing-exists", f"{rel_doc} missing")
-            return
-        t = p.read_text(encoding="utf-8")
         scripts_root = self.repo_root / "reverse/scripts"
-        for m in re.finditer(r"\b(?:python3|python)\s+(?:reverse/)?scripts/([A-Za-z0-9_]+\.py)((?:\s+[^\n`]+)?)", t):
-            script_name = m.group(1)
-            ln = self.line_of(t, m.start())
-            sp = scripts_root / script_name
-            self.check(sp.is_file(), "repro", rel_doc, ln, f"script-exists:{script_name}",
-                       f"command references missing script {sp}")
-            if sp.is_file():
-                flags_in_doc = set(re.findall(r"--[a-z][a-z0-9-]+", m.group(2) or ""))
-                src = sp.read_text(encoding="utf-8")
-                extra_src = ""
-                for dep in ("evidence_io.py", "uc_cmd.py"):
-                    dp = sp.parent / dep
-                    if dp.is_file() and (f"import {dep[:-3]}" in src or f"from {dep[:-3]} import" in src):
-                        extra_src += dp.read_text(encoding="utf-8")
-                combined_src = src + extra_src
-                unsupported = sorted(f for f in flags_in_doc if f not in combined_src)
-                self.check(not unsupported, "repro", rel_doc, ln, f"script-flags:{script_name}",
-                           f"flags {unsupported} not found in {script_name} argument definitions")
-        self.check(True, "repro", rel_doc, 1, "commands-parsed", "checked script command references")
+        for rel_doc in ("docs/reverse/08-reproducing-and-verification.md", "docs/REPRODUCING.md"):
+            p = self.doc_root / rel_doc
+            if not p.is_file():
+                if rel_doc.endswith("08-reproducing-and-verification.md"):
+                    self.check(False, "repro", rel_doc, 1, "reproducing-exists", f"{rel_doc} missing")
+                continue
+            t = p.read_text(encoding="utf-8")
+            for m in re.finditer(r"\b(?:python3|python)[ \t]+(?:reverse/)?scripts/([A-Za-z0-9_]+\.py)((?:[ \t]+[^\n`]+)?)", t):
+                script_name = m.group(1)
+                ln = self.line_of(t, m.start())
+                sp = scripts_root / script_name
+                self.check(sp.is_file(), "repro", rel_doc, ln, f"script-exists:{script_name}",
+                           f"command references missing script {sp}")
+                if sp.is_file():
+                    flags_in_doc = set(re.findall(r"--[a-z][a-z0-9-]+", m.group(2) or ""))
+                    src = sp.read_text(encoding="utf-8")
+                    extra_src = ""
+                    for dep in ("evidence_io.py", "uc_cmd.py"):
+                        dp = sp.parent / dep
+                        if dp.is_file() and (f"import {dep[:-3]}" in src or f"from {dep[:-3]} import" in src):
+                            extra_src += dp.read_text(encoding="utf-8")
+                    combined_src = src + extra_src
+                    unsupported = sorted(f for f in flags_in_doc if f not in combined_src)
+                    self.check(not unsupported, "repro", rel_doc, ln, f"script-flags:{script_name}",
+                               f"flags {unsupported} not found in {script_name} argument definitions")
+            self.check(True, "repro", rel_doc, 1, "commands-parsed", "checked script command references")
 
     def check_reporter_matrix_doc(self):
         files = list((self.doc_root / "docs/reverse").glob("*.md"))
@@ -634,6 +647,370 @@ class Checker:
         ok_matrix = all(s in t07 for s in ("`0`, `1`, `2`, `127`", "0x45cc60", "0x45ccba", "0x45f040", "0x45f09a")) and "unconditionally overwrite" in t07
         self.check(ok_matrix, "reporter", "07-cross-build-and-error-reference.md", 1, "reporter-stop-matrix-table",
                    "07 stop-byte matrix table or unconditional flag-copy statement missing")
+
+    def check_wine_and_verification_assets(self):
+        required_assets = (
+            "reverse/wine/Dockerfile",
+            "reverse/wine/run-in-docker.sh",
+            "reverse/wine/build-runner.sh",
+            "reverse/wine/smoke.c",
+            "reverse/wine/src/launcher.c",
+            "reverse/wine/src/runner_lib.c",
+            "reverse/wine/src/worker.c",
+            "reverse/wine/src/worker.h",
+            "reverse/wine/src/abi.S",
+            "reverse/scripts/requirements-verify.txt",
+            "docs/REPRODUCING.md",
+        )
+        for rel in required_assets:
+            self.check((self.repo_root / rel).is_file(), "wine-assets", rel, 1, "asset-exists", f"missing {rel}")
+        doc_files = sorted((self.doc_root / "docs/reverse").glob("*.md")) + [
+            self.doc_root / "docs/RE-EUPHORIA.md",
+            self.doc_root / "docs/REPRODUCING.md",
+            self.repo_root / "reverse/README.md",
+        ]
+        for dp in doc_files:
+            if not dp.is_file():
+                continue
+            t = dp.read_text(encoding="utf-8")
+            for bad in ("/tmp/yure", "/tmp/re_audit"):
+                for m in re.finditer(re.escape(bad), t):
+                    self.check(False, "no-hardcoded-tmp", dp.name, self.line_of(t, m.start()),
+                               "forbidden-tmp-default", f"document mentions deprecated temp path {bad}")
+
+    PROBE_HYGIENE_SCRIPTS = ("wine_cases.py", "mutation_probes.py", "run_scriptpos_ctx_replay.py")
+    PROBE_HYGIENE_ZERO_PREFILL_ALLOWLIST = {
+        ("wine_cases.py", "merge_ordered_from_ops", "buf.extend"): "inter-block gap fill between merged patch ranges",
+        ("wine_cases.py", "decoder direct ctxd header", 'buf = bytearray(b"\\x00" * 0x9000)'): "decoder ctxd table-header struct (arg_int arrays prefilled separately with non-zero sentinels)",
+        ("mutation_probes.py", "call stack setup", "STACK_BASE"): "call stack initialization, not a serialization target",
+        ("mutation_probes.py", "formatted message buffer pre-read reset", 'C["msg_buf"]'): "formatted message buffer zero-initialized before reading formatted string bytes",
+        ("mutation_probes.py", "gosub PSTR region reset before pointer fill", "CTX + 0x37A0"): "PSTR pointer-slot array reset; PSTR slots are checked via target string bytes",
+        ("run_scriptpos_ctx_replay.py", "SER donor source context prefill", "base_ctx, bytes(0x9000)"): "SER donor source context prefill, immediately overwritten with non-zero distinct donor fields",
+    }
+
+    def check_probe_hygiene_static(self):
+        zero_prefill = re.compile(r"\bbytes\(\s*(?:0x[0-9a-fA-F]+|\d{3,})\s*\)|b['\"]\\x00['\"]\s*\*")
+        for name in self.PROBE_HYGIENE_SCRIPTS:
+            sp = self.repo_root / "reverse/scripts" / name
+            if not sp.is_file():
+                continue
+            src = sp.read_text(encoding="utf-8")
+            offenders = []
+            for i, line in enumerate(src.splitlines(), 1):
+                if zero_prefill.search(line):
+                    allowed = False
+                    for (aname, akey, afrag), _reason in self.PROBE_HYGIENE_ZERO_PREFILL_ALLOWLIST.items():
+                        if aname == name and afrag in line:
+                            allowed = True
+                            break
+                    if allowed:
+                        continue
+                    offenders.append((i, line.strip()[:90]))
+            for ln, txt in offenders[:10]:
+                self.check(False, "probe-hygiene", f"reverse/scripts/{name}", ln,
+                           "all-zero-target-prefill", f"all-zero prefill in probe script (not in PROBE_HYGIENE_ZERO_PREFILL_ALLOWLIST): {txt}")
+            if not offenders:
+                self.check(True, "probe-hygiene", f"reverse/scripts/{name}", 1,
+                           "no-unallowlisted-all-zero-prefill", "all-zero prefills are limited to allowlisted non-target-init patterns")
+        wc = self.repo_root / "reverse/scripts/wine_cases.py"
+        if wc.is_file():
+            wsrc = wc.read_text(encoding="utf-8")
+            self.check('b"\\x5A" * 0x9000' in wsrc, "probe-hygiene", "reverse/scripts/wine_cases.py", 1,
+                       "deser-nonzero-sentinel", "DESER target ctx uses non-zero 0x5A sentinel prefill")
+
+    def _read_claim(self, name):
+        p = self.repo_root / "reverse" / "claims" / name
+        if not p.is_file():
+            return None, None
+        try:
+            return json.loads(p.read_text(encoding="utf-8")), str(p.relative_to(self.repo_root))
+        except Exception as e:
+            return {"__parse_error__": str(e)}, str(p.relative_to(self.repo_root))
+
+    def _check_doc_marker_int(self, key, expected, label):
+        pat = re.compile(r"`" + re.escape(key) + r"`\s*=\s*\*{0,2}(\d+)")
+        found_any = False
+        for doc_p in sorted((self.doc_root / "docs/reverse").glob("*.md")) + [
+            self.doc_root / "docs/REPRODUCING.md",
+        ]:
+            if not doc_p.is_file():
+                continue
+            t = doc_p.read_text(encoding="utf-8")
+            for m in pat.finditer(t):
+                found_any = True
+                ln = self.line_of(t, m.start())
+                got = int(m.group(1))
+                self.check(got == expected, "claims-doc-sync", str(doc_p.relative_to(self.doc_root)), ln,
+                           f"doc-marker:{key}", f"doc states `{key}` = {got}, but {label} records {expected}")
+        self.check(found_any, "claims-doc-sync", "docs/reverse", 1,
+                   f"doc-marker-present:{key}", f"no `{key}` = N marker found in reference docs")
+
+    def check_committed_claims_sync(self):
+        smt, smt_rel = self._read_claim("smt_summary.json")
+        if smt is not None:
+            props = smt.get("propositions", [])
+            ssum = smt.get("summary", {})
+            ok = (
+                "__parse_error__" not in smt
+                and ssum.get("all_passed") is True
+                and len(props) == ssum.get("total_propositions")
+                and ssum.get("unsat_count") == len(props)
+                and ssum.get("negative_control_sat_count") == len(props)
+                and all(p.get("status") == "unsat" and p.get("negative_control_status") == "sat" for p in props)
+            )
+            self.check(ok, "claims-smt", smt_rel or "smt_summary.json", 1, "smt-self-consistent",
+                       f"smt summary inconsistent: unsat={ssum.get('unsat_count')}/{len(props)} neg_sat={ssum.get('negative_control_sat_count')}")
+            self._check_doc_marker_int("smt_propositions", len(props), "claims/smt_summary.json")
+
+        wt, wt_rel = self._read_claim("wine_trace_summary.json")
+        if wt is not None:
+            sc = wt.get("scenarios", [])
+            mm_sum = sum(int(s.get("mismatched_fields", -1)) for s in sc)
+            exec_class = wt.get("execution_class")
+            valid_classes = ("wine-x86-on-intel-vm", "wine-x86-via-rosetta", "wine-x86-via-qemu")
+            ok = (
+                "__parse_error__" not in wt
+                and wt.get("total_scenarios") == len(sc)
+                and wt.get("mismatched_fields") == mm_sum == 0
+                and wt.get("all_nonzero_completed") is True
+                and exec_class in valid_classes
+                and bool(wt.get("wine_version"))
+                and bool(wt.get("macos_arch")) and bool(wt.get("container_uname_m"))
+                and all(s.get("mismatched_fields") == 0 and (s.get("completed_cases_wine") or 0) > 0 for s in sc)
+            )
+            self.check(ok, "claims-wine", wt_rel or "wine_trace_summary.json", 1, "wine-self-consistent",
+                       f"wine summary inconsistent: mm={mm_sum} class={exec_class} exec_class_ok={exec_class in valid_classes}")
+            self._check_doc_marker_int("wine_scenarios", len(sc), "claims/wine_trace_summary.json")
+            self._check_doc_marker_int("wine_w1_cases_per_build",
+                                      next((s["wine_cases"] for s in sc if s["scenario"] == "w1_shared_cases_sdk"), -1),
+                                      "claims/wine_trace_summary.json scenario w1_shared_cases_sdk")
+
+        mut, mut_rel = self._read_claim("mutation_summary.json")
+        if mut is not None:
+            survivors = mut.get("survivors", mut.get("survived_non_equivalent_remaining", []))
+            non_eq_survivors = []
+            if isinstance(survivors, list):
+                for sv in survivors:
+                    if isinstance(sv, dict) and sv.get("status") not in ("survived", "equivalence_broken", None):
+                        continue
+                    non_eq_survivors.append(sv)
+            totals = mut.get("totals", {})
+            b_ok = mut.get("baseline_ok", mut.get("unmutated_baseline_passed", False))
+            ok = (
+                "__parse_error__" not in mut
+                and b_ok is True
+                and len(non_eq_survivors) == 0
+                and isinstance(totals.get("mutants"), int)
+                and totals.get("assertion_kill_bps", 0) >= 9500
+            )
+            for bname, bval in (mut.get("builds") or {}).items():
+                if isinstance(bval, dict) and "totals" in bval:
+                    if bval["totals"].get("survived_non_equivalent", 0) != 0:
+                        ok = False
+            arith_ok = True
+            for grp in ([totals] + ([mut["baseline_totals"]] if mut.get("baseline_totals") else [])
+                        + [t for bval in (mut.get("builds") or {}).values() if isinstance(bval, dict) for t in list((bval.get("targets") or {}).values())]):
+                if grp is None:
+                    continue
+                sub = grp.get("pre_augmentation")
+                for g in ([grp, sub] if sub else [grp]):
+                    non_eq = g["mutants"] - g.get("equivalent", 0)
+                    part_sum = (g.get("killed_assertion", 0) + g.get("killed_loop_bound", 0) + g.get("killed_crash", 0)
+                                + g.get("killed_env", 0) + g.get("timeout", 0) + g.get("survived", 0) + g.get("equivalent", 0))
+                    if part_sum != g["mutants"] or non_eq < 0:
+                        arith_ok = False
+                    if non_eq and "pure_assertion_kill_bps" in g:
+                        if g["pure_assertion_kill_bps"] != round(10000 * g.get("killed_assertion", 0) / non_eq):
+                            arith_ok = False
+                    if g.get("survived_non_equivalent", 0) != (g.get("survived", 0) if not sub else g.get("survived_non_equivalent", 0)):
+                        arith_ok = False
+            for sv in survivors:
+                if isinstance(sv, dict) and sv.get("status") in ("survived", "survived_non_equivalent"):
+                    arith_ok = False
+            ok = ok and arith_ok
+            self.check(ok, "claims-mutation", mut_rel or "mutation_summary.json", 1, "mutation-self-consistent",
+                       f"mutation summary inconsistent: baseline_ok={b_ok} non_eq_survivors={len(non_eq_survivors)} arith_ok={arith_ok} totals={totals}")
+            self._check_doc_marker_int("mutation_mutants_total", totals.get("mutants", -1), "claims/mutation_summary.json totals.mutants")
+            self._check_doc_marker_int("mutation_assertion_kill_bps", totals.get("assertion_kill_bps", -1), "claims/mutation_summary.json totals.assertion_kill_bps")
+            bt = mut.get("baseline_totals") or {}
+            if bt.get("pure_assertion_kill_bps") is not None:
+                self._check_doc_marker_int("mutation_baseline_pure_assertion_kill_bps", bt["pure_assertion_kill_bps"], "mutation baseline totals pure_assertion_kill_bps")
+            if bt.get("detection_bps") is not None:
+                self._check_doc_marker_int("mutation_baseline_total_detection_bps", bt["detection_bps"], "mutation baseline totals detection_bps")
+
+        br, br_rel = self._read_claim("blind_review_reconciliation.json")
+        if br is not None:
+            mods = br.get("modules", [])
+            items = [f for m in mods for f in m.get("findings", [])]
+            ok = (
+                "__parse_error__" not in br
+                and len(mods) == 3
+                and br.get("summary", {}).get("open_disagreements") == 0
+                and br.get("summary", {}).get("total_items") == len(items)
+                and all(f.get("status") and f.get("result") for f in items)
+            )
+            self.check(ok, "claims-blind", br_rel or "blind_review_reconciliation.json", 1, "blind-self-consistent",
+                       f"blind review reconciliation inconsistent (modules={len(mods)}, items={len(items)})")
+
+        el, el_rel = self._read_claim("evidence_links_audit.json")
+        if el is not None:
+            ok = (
+                "__parse_error__" not in el
+                and el.get("no_consumer_count") == len(el.get("no_consumer", []))
+                and el.get("hand_copied_count") == len(el.get("hand_copied", []))
+                and el.get("read_by_rust_count") + el.get("no_consumer_count") == el.get("evidence_files_count")
+            )
+            self.check(ok, "claims-links", el_rel or "evidence_links_audit.json", 1, "links-audit-self-consistent",
+                       f"evidence links audit arithmetic inconsistent: {el.get('read_by_rust_count')}+{el.get('no_consumer_count')} != {el.get('evidence_files_count')}")
+
+        rp, rp_rel = self._read_claim("rust_test_binding_plan.json")
+        if rp is not None:
+            rsum = rp.get("summary", {})
+            ok = (
+                "__parse_error__" not in rp
+                and rsum.get("high", 0) + rsum.get("medium", 0) + rsum.get("low", 0) + rsum.get("unmatched", 0) == rsum.get("hand_copied_total", -1)
+                and len(rp.get("items", [])) == rsum.get("hand_copied_total", -1)
+            )
+            self.check(ok, "claims-rustplan", rp_rel or "rust_test_binding_plan.json", 1, "rust-plan-self-consistent",
+                       "rust binding plan summary counts do not add up")
+
+        rc, rc_rel = self._read_claim("recompute_summary.json")
+        if rc is not None:
+            ok = (
+                "__parse_error__" not in rc
+                and rc.get("all_ok") is True
+                and rc.get("mismatches") == 0
+                and rc.get("three_way_checks", {}).get("ok") == rc.get("three_way_checks", {}).get("total")
+                and rc.get("kernel_models", {}).get("total_mismatches") == 0
+            )
+            self.check(ok, "claims-recompute", rc_rel or "recompute_summary.json", 1, "recompute-self-consistent",
+                       f"recompute summary reports mismatches: {rc.get('mismatches')}")
+            audit_p = self.repo_root / "reverse/evidence/corpus_coverage_audit.json"
+            if audit_p.is_file() and "__parse_error__" not in rc:
+                audit = json.loads(audit_p.read_text(encoding="utf-8"))
+                c = rc.get("corpus", {})
+                self.check(c.get("script_bodies") == audit.get("scripts_scanned") and c.get("total_commands") == audit.get("total_commands"),
+                           "claims-recompute", rc_rel or "recompute_summary.json", 1, "recompute-matches-corpus-audit",
+                           "independent recompute corpus totals differ from corpus_coverage_audit.json")
+
+        wi, wi_rel = self._read_claim("wine_image_audit.json")
+        if wi is not None:
+            ok_wi = (
+                "__parse_error__" not in wi
+                and wi.get("ok") is True
+                and wi.get("history_ok") is True
+                and wi.get("container_fs", {}).get("ok") is True
+                and wi.get("image_tar_layers", {}).get("ok") is True
+                and wi.get("smoke", {}).get("exit_code") == 42
+                and wi.get("smoke", {}).get("stdout") == "SMOKE_OK"
+            )
+            self.check(ok_wi, "claims-wine-image", wi_rel or "wine_image_audit.json", 1, "wine-image-copyright-audit",
+                       "wine_image_audit.json failed or smoke gate mismatch")
+
+        cov, cov_rel = self._read_claim("coverage_and_vm_trace.json")
+        if cov is not None and "__parse_error__" not in cov:
+            ce = cov.get("corpus_coverage_expansion")
+            if ce:
+                ok_ce = (
+                    ce.get("baseline_executed_pairs", 0) + ce.get("new_pairs_covered", 0) == ce.get("new_executed_pairs_total", -1)
+                    and ce.get("baseline_corpus_pairs", 0) - ce.get("new_executed_pairs_total", 0) == ce.get("remaining_uncovered", -1)
+                    and ce.get("kw_set_format_verified") is True
+                )
+                self.check(ok_ce, "claims-coverage", cov_rel or "coverage_and_vm_trace.json", 1, "coverage-arithmetic",
+                           f"coverage expansion arithmetic inconsistent: {ce.get('baseline_executed_pairs')}+{ce.get('new_pairs_covered')} != {ce.get('new_executed_pairs_total')}")
+                self._check_doc_marker_int("expanded_executed_pairs", ce.get("new_executed_pairs_total", -1), "coverage_and_vm_trace.json new_executed_pairs_total")
+                self._check_doc_marker_int("expanded_new_pairs", ce.get("new_pairs_covered", -1), "coverage_and_vm_trace.json new_pairs_covered")
+            vt = cov.get("vm_fingerprint_trace")
+            if vt:
+                ok_vt = (
+                    vt.get("all_scenarios_ok") is True
+                    and vt.get("all_builds_trace_identical") is True
+                    and vt.get("scenario_count") == len(vt.get("scenarios", {}))
+                    and vt.get("scenario_count", 0) >= 3
+                )
+                self.check(ok_vt, "claims-vm-trace", cov_rel or "coverage_and_vm_trace.json", 1, "vm-trace-consistent",
+                           "VM fingerprint trace scenarios failed or differ across builds")
+
+    def run_independent_recompute(self, optional_if_missing=False, explicit=False):
+        ysbin = _paths.extracted_ysbin(self.work_root)
+        script = SCRIPT_DIR / "independent_recompute.py"
+        label = "scripts/independent_recompute.py"
+        if not ysbin.joinpath("ysc.ybn").is_file() or not ysbin.joinpath("yst_list.ybn").is_file():
+            if not optional_if_missing or explicit:
+                self.check(False, "recompute-corpus", label, 1, "extracted-ysbin-present",
+                           f"extracted ysbin missing at {ysbin}; run bootstrap.py first")
+            else:
+                print("corpus recompute: skipped (run bootstrap.py to enable)")
+            return
+        r = subprocess.run(
+            [sys.executable, str(script), "--ysbin", str(ysbin), "--evidence", str(self.repo_root / "reverse/evidence")],
+            capture_output=True, text=True,
+        )
+        self.check(r.returncode == 0, "recompute-corpus", label, 1, "independent-recompute-exit",
+                   f"independent_recompute.py exited {r.returncode}: {(r.stdout + r.stderr).strip()[-300:]}")
+        with tempfile.NamedTemporaryFile(suffix=".json", delete=False) as tmp:
+            tmp_path = Path(tmp.name)
+        try:
+            r2 = subprocess.run(
+                [sys.executable, str(script), "--ysbin", str(ysbin), "--evidence", str(self.repo_root / "reverse/evidence"), "--out", str(tmp_path)],
+                capture_output=True, text=True,
+            )
+            if r2.returncode == 0 and tmp_path.is_file():
+                full = json.loads(tmp_path.read_text(encoding="utf-8"))
+                committed, _ = self._read_claim("recompute_summary.json")
+                if committed is not None and "__parse_error__" not in committed:
+                    tw = full.get("three_way_checks") or []
+                    tw_live = {
+                        "ok": sum(1 for x in tw if x.get("ok")),
+                        "total": len(tw),
+                        "failed": [x.get("name") for x in tw if not x.get("ok")],
+                    }
+                    sys.path.insert(0, str(SCRIPT_DIR))
+                    try:
+                        from independent_recompute import build_claims_summary
+                        live_summary = build_claims_summary(full)
+                    finally:
+                        if str(SCRIPT_DIR) in sys.path:
+                            sys.path.remove(str(SCRIPT_DIR))
+                    self.check(
+                        committed == live_summary,
+                        "recompute-corpus", "claims/recompute_summary.json", 1, "committed-recompute-matches-live",
+                        "committed claims/recompute_summary.json differs from live build_claims_summary(independent_recompute)",
+                    )
+        finally:
+            if tmp_path.exists():
+                tmp_path.unlink()
+
+    def run_with_smt(self):
+        script = SCRIPT_DIR / "verify_smt_equivalence.py"
+        r = subprocess.run([sys.executable, str(script)], capture_output=True, text=True)
+        self.check(r.returncode == 0, "with-smt", "scripts/verify_smt_equivalence.py", 1, "smt-script-exit-zero",
+                   f"verify_smt_equivalence.py exited {r.returncode}: {(r.stdout + r.stderr).strip()[-400:]}")
+        smt, _ = self._read_claim("smt_summary.json")
+        if smt is not None:
+            self.check(all(p.get("status") == "unsat" and p.get("negative_control_status") == "sat" for p in smt.get("propositions", [])),
+                       "with-smt", "claims/smt_summary.json", 1, "smt-claims-unsat-and-neg-sat",
+                       "claims/smt_summary.json contains proposition without unsat or negative control without sat")
+
+    def run_with_wine(self):
+        if Path("/inputs/sdk.exe").is_file() and Path("/inputs/game_exe.exe").is_file():
+            cmd = [sys.executable, str(SCRIPT_DIR / "run_wine_suite.py"), "--write-claims"]
+            r = subprocess.run(cmd, capture_output=True, text=True, env=dict(os.environ))
+        else:
+            sh = self.repo_root / "reverse/wine/run-in-docker.sh"
+            cmd = ["bash", str(sh), "--task", "all", "--write-claims"]
+            if getattr(self, "cli_sdk", None):
+                cmd += ["--sdk-exe", str(self.cli_sdk)]
+            if getattr(self, "cli_game", None):
+                cmd += ["--game-exe", str(self.cli_game)]
+            r = subprocess.run(cmd, capture_output=True, text=True)
+        self.check(r.returncode == 0, "with-wine", "reverse/wine/run-in-docker.sh", 1, "wine-suite-exit-zero",
+                   f"Wine suite exited {r.returncode}: {(r.stdout + r.stderr).strip()[-400:]}")
+        wt, _ = self._read_claim("wine_trace_summary.json")
+        if wt is not None:
+            self.check(wt.get("mismatched_fields") == 0 and wt.get("all_nonzero_completed") is True,
+                       "with-wine", "claims/wine_trace_summary.json", 1, "wine-claims-zero-mismatch",
+                       f"wine_trace_summary mismatched_fields={wt.get('mismatched_fields')}")
 
     # ---------------- with-binaries checks ----------------
 
@@ -1022,6 +1399,9 @@ def main(argv=None):
     parser.add_argument("--fast", action="store_true", help="pure stdlib checks only (default)")
     parser.add_argument("--with-binaries", action="store_true")
     parser.add_argument("--with-unicorn", action="store_true")
+    parser.add_argument("--recompute-corpus", action="store_true")
+    parser.add_argument("--with-smt", action="store_true")
+    parser.add_argument("--with-wine", action="store_true")
     parser.add_argument("--doc-root", type=Path, default=REPO_ROOT, help="root directory containing docs/ to verify (negative testing)")
     parser.add_argument("--sdk-exe", type=Path)
     parser.add_argument("--game-exe", type=Path)
@@ -1032,6 +1412,8 @@ def main(argv=None):
     chk.cli_sdk = args.sdk_exe
     chk.cli_game = args.game_exe
     chk.run_fast()
+    if args.recompute_corpus:
+        chk.run_independent_recompute(explicit=True)
     if args.with_binaries:
         chk.run_with_binaries()
     if not chk.failures and args.with_unicorn:
@@ -1040,7 +1422,18 @@ def main(argv=None):
                 if val is not None:
                     os.environ[f"YURIS_{attr.upper()}"] = str(val.resolve())
         chk.run_with_unicorn()
-    mode_label = "fast" + ("+binaries" if args.with_binaries else "") + ("+unicorn" if args.with_unicorn else "")
+    if not chk.failures and args.with_smt:
+        chk.run_with_smt()
+    if not chk.failures and args.with_wine:
+        chk.run_with_wine()
+    mode_label = (
+        "fast"
+        + ("+binaries" if args.with_binaries else "")
+        + ("+unicorn" if args.with_unicorn else "")
+        + ("+recompute-corpus" if args.recompute_corpus else "")
+        + ("+smt" if args.with_smt else "")
+        + ("+wine" if args.with_wine else "")
+    )
     print(f"verify_doc_claims mode: {mode_label}")
     return chk.report()
 

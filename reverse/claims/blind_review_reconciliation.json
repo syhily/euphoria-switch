@@ -1,0 +1,125 @@
+{
+  "modules": [
+    {
+      "blind_script_dir": "/tmp/blind_ser_deser_k3",
+      "findings": [
+        {
+          "result": "custom register convention eax=str_ptr, edx=ctx, no stack args on both builds",
+          "status": "confirmed_by_blind_review",
+          "topic": "calling convention"
+        },
+        {
+          "result": "4 ret instructions (SDK 0x449550/0x449569/0x449592/0x4495b7, game 0x44a6f0/0x44a709/0x44a732/0x44a757); NULL ctx -> -1, bad magic or unmatched path -> 0 with stop byte written 1 and ctx+0x8028 untouched, match -> consumed length ebx and ctx+0x8028=script_index; mov eax,-1 only at SDK 0x4495a8 / game 0x44a748",
+          "status": "confirmed_by_blind_review",
+          "topic": "DESER return paths"
+        },
+        {
+          "result": "tail script path string length clamp cmp esi,0x106; jle signed against limit 0x106 (262), measured with non-zero distinct field patterns",
+          "status": "confirmed_by_blind_review",
+          "topic": "path length clamp 0x106"
+        },
+        {
+          "result": "2 ret instructions (SDK 0x44b19c/0x44b1b3, game 0x44c4f0/0x44c507); NULL input returns 0xffffffff (SDK 0x44b1a7 / game 0x44c4fb); normal path returns total serialized byte count",
+          "status": "confirmed_and_extended_doc",
+          "topic": "SER return values"
+        },
+        {
+          "result": "SER serializes low 32 bits; DESER reads 32 bits and runs cdq to sign-extend into high 32 bits; non-sign-extended original high dwords are not preserved",
+          "status": "confirmed_by_blind_review",
+          "topic": "counter/limit 64-bit roundtrip"
+        },
+        {
+          "result": "16 merged write ranges only; var slots 2000/2001, param slots, ctx+0x450 line array, and non-match ctx+0x8028 unchanged when prefilled with non-zero sentinels",
+          "status": "confirmed_by_blind_review",
+          "topic": "non-written fields under sentinel prefill"
+        }
+      ],
+      "module": "DESER/SER (SDK 0x448d80/0x44a77c, game 0x449f20/0x44bad0)"
+    },
+    {
+      "blind_script_dir": "/tmp/blind_gosub_k3",
+      "findings": [
+        {
+          "result": "3 ret instructions (SDK 0x43e1bf eax=0, 0x43e1dc eax=-1, 0x43e22a eax=-1); label-miss and pre_D==63 error exits return -1 after writing stop byte 1",
+          "status": "confirmed_by_blind_review",
+          "topic": "return exits and eax"
+        },
+        {
+          "result": "GOSUB calls GOSUB-specific decoder (SDK 0x43e2e5, eax=0x1d), which zeroes only the 100-byte kw_table and returns -1 on decode failure; GOSUB jumps straight to its -1 exit with no ctx writes on decoder failure",
+          "status": "confirmed_by_blind_review",
+          "topic": "internal decoder entry"
+        },
+        {
+          "result": "pre_D read with movsx, D_new = pre_D + 1, rejected iff D_new == 0x40 (cmp edi,0x40; je); pre_D=63 is the unique byte in 0..255 producing D_new==64",
+          "status": "confirmed_by_blind_review",
+          "topic": "depth threshold uniqueness"
+        },
+        {
+          "result": "pre-scan loop 0x43de11..0x43de33, main arg loop condition jl at 0x43dfe4, tail loop condition jle at 0x43e07f",
+          "status": "confirmed_by_blind_review",
+          "topic": "loop bounds"
+        },
+        {
+          "result": "PINT 0xBA0+88*D_new+8*pos from arg_int[kw_table[pos]], PFLT 0x21A0+88*D_new+8*pos, PSTR 0x37A0+44*D_new+4*pos (pointer slot preserved, first byte of target buffer zeroed when omitted), flag 0x7A7C+11*D_new+pos; group priority int > float > str; prebinding check reads op_arr (0x6600e0 SDK) and type_arr (0x65fc00 SDK)",
+          "status": "confirmed_by_blind_review",
+          "topic": "slot formulas and priority"
+        },
+        {
+          "result": "all five frame stores and inc byte [ctx+0x24d] match §15.6.2 including pre_D=255 (if_snap overwrites +0x24d then inc yields if_depth+1) and pre_D=64 line overwrite interaction with loop_snap",
+          "status": "confirmed_by_blind_review",
+          "topic": "step (5) five stores and overlaps"
+        }
+      ],
+      "module": "GOSUB (SDK 0x43ddc8, game 0x43eaa4)"
+    },
+    {
+      "blind_script_dir": "/tmp/blind_errpaths_k3",
+      "findings": [
+        {
+          "result": "60 combinations per build across 4 reporters with initial stop bytes 0, 7, 0xff and flag 0,1,2,127,255 all yield stop_after == flag; stores at SDK 0x45cc60/0x45ccba and game 0x45f040/0x45f09a",
+          "status": "confirmed_by_blind_review",
+          "topic": "reporter stop-byte matrix"
+        },
+        {
+          "result": "non-blocked reporter returns dialog return value in eax (re-entry guarded call returns message buffer pointer 0x787be0/0x789980 early); Wine unstubbed DialogBoxParamA closed via WM_COMMAND 0x40a returns eax=0x40a and still writes stop byte = flag",
+          "status": "confirmed_and_extended_doc",
+          "topic": "reporter eax return convention"
+        },
+        {
+          "result": "decoder writes arg_int (SDK 0x4203b4 / game 0x420898) BEFORE the range check on that window; on failure arg_int for the failing window already holds the failing value (e.g. CG[A=999] -> arg_int[1]=999, or failing F/A slot per kw_table), and only unprocessed later windows keep their prefill sentinels",
+          "status": "doc_refined_by_blind_and_wine",
+          "topic": "B-type failure window arg_int write ordering"
+        },
+        {
+          "result": "decoder clears only the 100-byte kw_table (never zeroes arg_int); body has 2 ret instructions (SDK 0x420405/0x42041b, game 0x4208e9/0x4208ff); flag=0 stores eval result edx:eax, flag=1 writes arg_str, flag=2 writes expr_ptr without touching arg_int",
+          "status": "confirmed_by_blind_review",
+          "topic": "decoder memory scope and exits"
+        },
+        {
+          "result": "inner scheduler function 0x404208 (wrapper 0x404204, game 0x4042b8 wrapper 0x4042b4) returns eax=0; outer scheduler 0x403f2c / game 0x403fdc ORs return into stop handling; in Wine W2 hardware-breakpoint trace with mode_byte=0, stop byte becomes 1 and next instruction at ctx->pc=1 is never dispatched (DR3 hits=0)",
+          "status": "confirmed_and_extended_doc",
+          "topic": "scheduler loop exit on stop byte"
+        }
+      ],
+      "module": "4 reporters and decoder error exits (SDK 0x45cb10..0x45cb9c / 0x41ff31, game 0x45eef0..0x45ef7c / 0x420415)"
+    }
+  ],
+  "review_method": {
+    "inputs_given_to_reviewers": [
+      "absolute paths of the two PEs",
+      "common.new_uc() signature",
+      "function entry VAs",
+      "neutral question lists without expected answers"
+    ],
+    "mode": "three independent cold-context subagents given blind neutral prompts",
+    "model_availability_note": "Default subagent model alias and the DeepSeek review alias were not configured in config.toml at run time, so cold-context subagents ran on kimi-code/k3-256k; they were forbidden to read docs, reverse/evidence, reverse/claims, or existing harness scripts (only paths.py/common.py allowed) and wrote independent Unicorn probes under /tmp/blind_* before answering.",
+    "subagent_model": "kimi-code/k3-256k"
+  },
+  "schema_version": 1,
+  "summary": {
+    "confirmed_by_blind_review": 13,
+    "extended_or_refined": 4,
+    "open_disagreements": 0,
+    "total_items": 17
+  }
+}

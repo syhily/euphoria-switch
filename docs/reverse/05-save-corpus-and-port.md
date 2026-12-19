@@ -286,6 +286,23 @@ argument windows** (`sum` of `argc` across all 588 bodies recomputed directly fr
   `{'suite-atoms': 70, 'suite': 92}` (`70 + 92 = 162 = 374 − 212`, sum matches). Static audit covers all 588
   script bodies.
 
+  Targeted expansion (`expand_corpus_coverage.py`, evidence in
+  `reverse/evidence/corpus_coverage_expansion.json`, summary in `claims/coverage_and_vm_trace.json`)
+  executes 40 additional candidate `(command, keyword_set)` pairs from real constructed windows
+  decoded by the real decoder on both SDK and game: **37** pairs complete cleanly on both builds with
+  no engine error and identical post-state on both builds, so the expanded dynamically executed pair
+  count is `expanded_executed_pairs` = **249** out of **374** (`expanded_new_pairs` = **37** newly
+  covered pairs; 374 − 249 = 125 pairs remain not cleanly covered in this expansion metric, which
+  supplements rather than rewrites `corpus_replay_coverage.json`'s 212-pair replay baseline). The
+  3 other executed pairs (`VARACT[LET+SET+UPPER/UPPER2/LOWER2]`) execute identically on both builds but
+  report engine error `108010` on undeclared system string slots, so they are deliberately **not**
+  counted as clean coverage; 1 pair (`TASKINFO[FILE+ID+LET]`) faults in both builds because task
+  enumeration requires a started task table. These are targeted synthetic executions, not added to
+  `corpus_replay_coverage.json`'s replay-pass count. The same claims file records a 5-scenario VM
+  fingerprint trace (`run_vm_fingerprint_diff.py`) hashed after every handler dispatch across both
+  builds (identical SDK↔game trace SHA-256 on all 5 scenarios, cross-checked against committed VM
+  vector evidence and the Wine W1/W2 scenarios).
+
 ### 11.1 Why the settings screen produces many "empty renders" [C, S, P]
 
 - `es_config.yst` has **1,633** commands and only **12** literal `CG` commands (`[C]` direct YSTB count on

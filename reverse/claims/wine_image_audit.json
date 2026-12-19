@@ -1,0 +1,25 @@
+{
+  "base_image": "ubuntu:24.04@sha256:b70dd3c4c01054b2d52f59986b17a9b070612a0a8eee1bc8a8dde885bd120e18",
+  "blacklist_sha256": [
+    "828bdccc53981608c8c65181ed01af3e0b811db03c328c73ff384eedfd9262ad",
+    "e77a11486b6d94a42f9d7d39fd768b4e763f163b977d3eaed94cf9e13217f995",
+    "5182ab95b5845ded3860678bfbd685b126efb02cc76857ff13477eabc0767008"
+  ],
+  "container_fs": {
+    "files_hashed": 14652,
+    "ok": true
+  },
+  "history_ok": true,
+  "image": "yuris-re-wine:24.04",
+  "image_id": "sha256:ba8ca8061b7e3e886e099a396b291a68a73b81b44edfb0104af15334f78795bf",
+  "image_tar_layers": {
+    "files_hashed": 15058,
+    "layers_scanned": 7,
+    "ok": true
+  },
+  "ok": true,
+  "smoke": {
+    "exit_code": 42,
+    "stdout": "SMOKE_OK"
+  }
+}

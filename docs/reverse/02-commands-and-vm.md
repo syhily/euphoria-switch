@@ -547,6 +547,53 @@ The decoder has **two distinct error paths that must not be conflated**:
      `0x43957d` game) writes the **same byte** to `1` (`0x7e05e8` / `0x7e459c`) — this byte is the shared
      **script execution stop / break-to-error-ui flag**, not an `END`-only boolean.
 
+**Wine cross-oracle precision on §4 (`[U]` Wine runs, both builds, `0x40a` native dialog close and
+hardware execution breakpoints in W2):**
+
+- **B-type failure window itself is already written in `arg_int`.** Because `arg_int[i]` is stored at
+  `0x4203b4` (SDK) / `0x420898` (game) *before* the `kind` range check on that window, a failing window
+  also updates its own `arg_int` slot: running `CG[A=999, X=7]` on the real decoder (`arg_int` prefilled
+  with `0x7777888800000000 + i` non-zero sentinels) returns `eax = 0xffffffff`, writes `arg_int[1] = 999`
+  (`0x3e7`), leaves `arg_int[2]`'s sentinel (`0x7777888800000002` — or pre-existing `0x1234...` sentinel
+  in the scheduler slice) unchanged for the undecoded `X=7` window, sets `kw_table[2] = 2` and leaves
+  `kw_table[3] = 0`, calls reporter `0x45cb10`/`0x45eef0` (`flag = 1`, stop byte `1`), and makes the
+  `CG` handler return `al = 0xff` (`-1`) before its body. In a real W2 debugger-driven scheduler slice
+  (`0x404204` / `0x4042b4` wrapper, unmodified reporter code, `DialogBoxParamA` IAT counting stub), Wine
+  and Unicorn agree on every compared field, `ctx->pc = 1`, `[0x7e04d8]` (`pc` global) `= 0`, stop byte
+  `= 1`, and return byte `[0x7e0274]` `= 0xff`.
+- **A-type expression error continues decoding, but handler-body completion depends on body memory
+  reads.** Direct decoder runs on `CG` with windows `X = <undeclared slot 1999>` (`kind = 0` on `X`, so
+  the residual stack slot 0 value passes) followed by `Y = 9` confirm on Wine and Unicorn: reporter
+  `0x45cb70`/`0x45ef50` is called (`flag = 1`), stop byte becomes `1`, decoder returns `0`, and
+  `arg_int` for `Y` (`i = 2`) is written with `9` while `kw_table[3] = 1`, `kw_table[4] = 2` are set. On
+  `ERROR[COM_CG = <undeclared slot 1999>]` (handler `0x45aa4c` SDK / `0x45ca6c` game, `int_stack0`
+  pre-set to `1` so `kind = 3` range `0..1` passes), the handler body executes and writes its side-effect
+  byte (`0x665a41` SDK / `0x6677e1` game, prefilled `0x5A`, observed `0x01` in both Wine and Unicorn);
+  the scheduler then sees stop byte `1` and never dispatches the next instruction (`IFBLEND` at
+  `pc = 1`, `0x43e880` SDK / `0x43f55c` game: **0 hardware-breakpoint hits** in W2, while the dispatch
+  instruction `0x40436f`/`0x40441f` hits exactly once per dispatched `w2_sched_` case), leaving
+  `ctx->pc = 1` and `[0x7e04d8]` `= 0`.
+- **Counterexample to unconditional "A-type handler body runs to completion":** running the full real
+  `CG` handler (`0x42041c` / `0x420900`) on `CG[X = <undeclared slot 1999>, Y = 9]` faults on both Wine
+  and Unicorn with `0xC0000005` reading address `0` at `0x40cc64` (SDK) / `0x40cfb4` (game), the
+  instruction `mov ebx, dword ptr [eax]` in helper `0x40cc50` / `0x40cfa0` entered with `eax = 0`
+  (a NULL pointer passed to that helper from the `CG` body), with `completed = 0` and FPCW `0x027f`
+  in both engines (the counting `DialogBoxParamA` stub records `dlg_calls = 1` from the tag
+  reporter before the body faults, in both Wine and Unicorn). What is universal in both Wine
+  and Unicorn is **decoder-level** continuation (later windows still decoded into `arg_int`)
+  and **scheduler** stop after the slice exits; body-level completion is handler-specific.
+- **Harness artifact avoided in this comparison:** `uc_task_loop.py` (`step_frame`) zeroes `0x7e05e8`
+  at frame start and replaces reporter entries with record-only callbacks that return immediately
+  without executing the reporter store. Its full-loop B-type observation (`stop = 0`, `ret_byte = 0xff`
+  causing exit via `0x40439e` when `mode` byte `0x7e033c != 0`) is a property of that harness's stubs,
+  not a contradiction of the real reporter writing `stop = 1`. The W1/W2 Wine comparisons here run the
+  real reporter and formatter instructions (only `DialogBoxParamA` and `ShowCursor` IAT slots are
+  counting stubs), and Unicorn is run with the identical IAT stub semantics plus a `< 0x1000` non-`fs:`
+  NULL-read guard. See
+  [`08-reproducing-and-verification.md`](08-reproducing-and-verification.md#174-verifying-the-documentation-against-the-engine)
+  and [`docs/REPRODUCING.md`](../REPRODUCING.md) (`compare_wine_unicorn.py`, `wine_cases.py`,
+  `wine_unicorn_oracle.py`).
+
 ### 4.1 Keyword range kinds and float-to-int conversion [S, U, C]
 
 Range jump table `0x56d7bc` (SDK) / `0x5707bc` (game) is indexed by `kind` (`0` entry unused):

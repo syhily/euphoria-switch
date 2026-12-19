@@ -272,3 +272,194 @@ Not every historical reverse-engineering input lives inside the two `.exe` files
 - **Windows GDI glyph pixels and movie oracles:** `§0.1` and `§15.7` define these boundaries — Unicorn
   stubs GDI object calls and does not rasterize real Windows fonts; `common.new_uc()` sets FPCW `0x027F`
   to match the running engine.
+- **`check_doc_refs.py` pre-existing baseline debt from external `crates/` refactors:** with `pefile` and
+  both executables available (`YURIS_SDK_EXE`, `YURIS_GAME_EXE`, so `address check skipped` never
+  appears), `python3 reverse/scripts/check_doc_refs.py --reverse` and
+  `python3 reverse/scripts/check_doc_refs.py --reverse --strict-paths` currently report the same set
+  of pre-existing dangling Rust test paths and `frame_skip_tests` symbol on clean `origin/main`
+  (`50018179`) and on this worktree — `crates/yu-engine/tests/engine/frame_skip_tests.rs`,
+  `blend_transition_tests.rs`, `crates/yu-gfx/tests/state/snapshot_index_tests.rs`,
+  `crates/yu-render/tests/soft/imageop/reachability_tests.rs`, `extent_tests.rs`, `matrix_tests.rs`,
+  `transition2_tests.rs`, `crates/yu-devtools/tests/normal_runtime_parity/emergency_tests.rs`,
+  `emergency_tests.rs`, and symbol `frame_skip_tests` (10 entries across `01`, `03`, `05`, `06`). This
+  verification layer adds zero new dangling references (`ALLOW_CRATES_CHANGES=false` leaves those
+  external doc strings untouched). Full-tree default scans (`docs/*.md` without `--reverse`) also
+  include external top-level documents such as `docs/REFACTOR-2.0.md` that carry pre-existing
+  external ref chains.
+- **Public GitHub Actions (`reverse-doc-checks.yml`):** `.github/workflows/reverse-doc-checks.yml` runs
+  `public-checks` on every push/PR touching reverse docs, claims, or scripts: `/usr/bin/python3` and
+  `python3` `--fast` with no third-party packages, `sha256sum -c reverse/SHA256SUMS`,
+  `requirements-verify.txt` install, `verify_smt_equivalence.py` (no `.exe` needed), and
+  `markdownlint-cli2` on explicit reverse doc paths only (`docs/translate/**` never matched). The
+  `wine-unicorn-binary` job is gated by
+  `if: ${{ github.event_name == 'workflow_dispatch' && vars.REVERSE_BINARY_RUNNER == 'true' }}`
+  and targets a self-hosted `wine-reverse` runner label, so GitHub-hosted public runners never attempt
+  to read copyrighted executables. Public CI uploads no trace text or game assets.
+
+#### Cross-oracle Wine verification in Docker
+
+`reverse/wine/` provides the only sanctioned environment for running the two Windows executables in
+this verification layer: **Wine inside a Linux Docker container** on macOS (or on Linux Docker).
+Never run Wine, CrossOver, Parallels, or a macOS-native `wine` binary on the macOS host as verification,
+and never pass the repository root or `game/` as a `docker build` context.
+
+Build and run on macOS from the repository root:
+
+```sh
+bash reverse/wine/run-in-docker.sh \
+  --sdk-exe /path/to/yu-ris.exe \
+  --game-exe /path/to/euphoriaHD.exe \
+  --game-data game \
+  --task all --write-claims
+```
+
+`reverse/wine/run-in-docker.sh` accepts `--sdk-exe`, `--game-exe`, `--game-data`, `--platform` (default
+`linux/amd64`), `--task` (`all`, `w1-w2-suite`, `smt`, `fast`, `verify`), `--image`, `--apt-mirror`
+(default `http://mirrors.ustc.edu.cn/ubuntu`; pass `--apt-mirror http://archive.ubuntu.com/ubuntu`
+to use Ubuntu's default archive), `--no-build`, `--keep-stage`, `--skip-boot-smoke` (skips the
+whole-exe startup observation), and `--write-claims`.
+
+How `reverse/wine/run-in-docker.sh` enforces copyright and isolation rules:
+
+- Docker build context is a temporary directory containing only `reverse/wine/` source files and
+  `reverse/scripts/requirements-verify.txt`. The script refuses to build if that context contains any
+  `.exe`, `.dll`, `.ypf`, or `.ybn` file.
+- `reverse/wine/Dockerfile` pins `ubuntu:24.04` by digest, enables `i386` multiarch, installs Ubuntu's
+  `wine` + `wine32:i386` + `wine64` + `libwine:i386` packages (verified to run 32-bit PEs with a pure
+  32-bit `WINEARCH=win32` prefix via `WINELOADER=/usr/lib/wine/wine` and
+  `WINESERVER=/usr/lib/wine/wineserver32`), `xvfb`, Mesa `llvmpipe` libraries, `gcc-mingw-w64-i686`,
+  and Python venv dependencies from `requirements-verify.txt` (`unicorn==2.1.4`, `capstone==5.0.9`,
+  `pefile==2024.8.26`, `z3-solver==4.13.4.0`). During `docker build` a 32-bit PE smoke gate compiles
+  `smoke.c` (`fputs("SMOKE_OK", stdout)` and exit code `42`) and fails the build unless `wine`
+  execution yields exact stdout `SMOKE_OK` and exit status `42`.
+- The container gets the staging code copy at `/work` (no `.git`, no pre-existing `reverse/.work`) and
+  read-only bind mounts only: `-v <sdk>:/inputs/sdk.exe:ro`, `-v <game>:/inputs/game_exe.exe:ro`,
+  `-v <game_data>:/inputs/game_data:ro`. Inside the container `YURIS_SDK_EXE=/inputs/sdk.exe`,
+  `YURIS_GAME_EXE=/inputs/game_exe.exe`, `YURIS_GAME_DATA=/inputs/game_data`, and `YURIS_RE_WORK` points
+  into the staging work directory. Results copied back land in gitignored `reverse/.work/wine-results/`
+  (except deterministic `reverse/claims/wine_trace_summary.json` when `--write-claims` is passed).
+- All `.exe`/`.dll` helpers compiled by `reverse/wine/build-runner.sh` (`wine_launcher.exe`,
+  `wine_worker.dll`, and `smoke32.exe`) are produced inside the container under `.work` and are
+  gitignored/untracked build outputs, never committed.
+
+**CPU execution class labels (`execution_class`).** Each Wine summary records `macos_arch` (host
+`uname -m`), `container_uname_m`, `rosetta_detected` (`/run/rosetta` or `/proc/sys/abi/rosetta`),
+`qemu_detected` (process maps), `docker_backend`, `wine_version`, and `wine_build_arch` (`win32`):
+
+- `wine-x86-on-intel-vm`: Intel macOS (`x86_64` host) running an `x86_64` Linux VM (Docker Desktop /
+  OrbStack / Colima VM) where Wine executes x86 instructions directly on the VM's x86 CPU. It is native
+  x86 machine-code execution inside a Linux VM, **not** bare-metal Windows and **not** macOS.
+- `wine-x86-via-rosetta`: Apple Silicon (`arm64` host) container running x86 code translated by Rosetta.
+  Results from this label are never described as bare-metal Intel execution.
+- `wine-x86-via-qemu`: Apple Silicon container running x86 code translated by QEMU. Likewise not
+  native x86 execution.
+
+**W1 (mapped-PE native caller, Wine loader) vs W2 (full process + hardware execution breakpoints):**
+
+- W1 uses `CreateProcessA(..., CREATE_SUSPENDED)` without ever resuming the game's main thread (so game
+  `WinMain` startup dialogs and initialization never interfere). Wine's loader maps the PE at its
+  preferred image base `0x00400000` (both exes have `BASERELOC` size 0 and load at 0x400000)
+  and
+  resolves every IAT import against Wine's real DLL exports. The helper DLL is loaded on a separate
+  thread via `CreateRemoteThread(LoadLibraryA)` and calls target functions with the exact register and
+  stack conventions from disassembly (`abi.S`: `eax`/`edx`/`ecx` inputs, stack arguments, FPCW forced to
+  `0x027F` before every call and saved `st0`/`fpcw`/`stack_delta` after). VEH + `setjmp`/`longjmp`
+  catches faults per case so one fault never discards the batch. Only two IAT slots are replaced:
+  `DialogBoxParamA` (`0x56d334` SDK / `0x57033c` game, stdcall `ret 0x14`) and `ShowCursor` (`0x56d314` /
+  `0x57031c`, stdcall `ret 4`), returning `1` and incrementing counters at `0x10f00000`. Their behavior
+  is identical in Unicorn (`wine_unicorn_oracle.py`), which also enforces FPCW `0x027F` and a
+  non-`fs:` NULL-page (`< 0x1000`) read guard.
+- W2 (`launcher --mode w2`) uses `CreateProcessA(DEBUG_ONLY_THIS_PROCESS)` plus `DR0`–`DR3` hardware
+  execution breakpoints (`Dr7 = 0x55`) armed on every debuggee thread, sets `EFLAGS.RF` (`0x10000`) on
+  each breakpoint hit to avoid re-hit loops, and passes non-breakpoint exceptions to the target's own
+  SEH/VEH (`DBG_EXCEPTION_NOT_HANDLED`). It writes zero code bytes into the target (memory patches in
+  W1/W2 cases are data/initial-context patches, never `.text` patches).
+
+#### Z3 SMT proofs, mutation audit, and independent oracle
+
+Commands (host venv with `requirements-verify.txt`, or inside the Wine container):
+
+```sh
+python3 reverse/scripts/verify_smt_equivalence.py
+python3 reverse/scripts/verify_smt_equivalence.py --with-binaries --sdk-exe /path/to/yu-ris.exe
+python3 reverse/scripts/verify_smt_equivalence.py --fault val8_base
+python3 reverse/scripts/independent_recompute.py
+python3 reverse/scripts/audit_wine_image.py
+python3 reverse/scripts/independent_recompute.py --write-claims
+python3 reverse/scripts/verify_doc_claims.py --recompute-corpus
+python3 reverse/scripts/verify_doc_claims.py --with-smt
+python3 reverse/scripts/verify_doc_claims.py --with-wine
+python3 reverse/scripts/mutation_audit.py --build both
+python3 reverse/scripts/mutation_audit.py --build sdk --target reporter_stores --dummy-suite
+python3 reverse/scripts/expand_corpus_coverage.py --check
+python3 reverse/scripts/run_vm_fingerprint_diff.py
+python3 reverse/scripts/plan_rust_evidence_bindings.py --write-claims
+python3 reverse/scripts/check_evidence_links.py
+```
+
+- `verify_smt_equivalence.py` needs only `z3-solver` (and never needs either `.exe` unless
+  `--with-binaries` byte-checks the modeled instruction spans). It exits `0` only when every
+  proposition is `unsat` and every negative control is `sat`. `--fault val8_base` is an intentional
+  fault-injection mode that changes the reference `0x61` base to `0x62`, finds a `sat` counterexample,
+  and exits `1`.
+- `audit_wine_image.py` scans the built Wine image's `docker history` command strings, a live container's
+  file system (names, `.ypf` suffixes, and SHA-256 against the SDK exe, game exe, and `bn.ypf`
+  blacklist), and every tar layer blob in `docker save` output; any hit exits `1` and writes a JSON
+  report only under `reverse/.work/results/`.
+- `independent_recompute.py` is standard-library-only and imports neither Unicorn harnesses nor
+  `bootstrap.py`; `--out` writes the full per-keyword result JSON (default
+  `reverse/.work/results/independent_recompute.json`) and `--write-claims` refreshes
+  `reverse/claims/recompute_summary.json`.
+- `mutation_audit.py` mutates only a memory copy of the PE image at `capstone`-decoded instruction
+  boundaries (`jcc_flip`, immediate `imm_xor1`/`imm_plus1`, displacement `disp_plus1`/`disp_minus1`,
+  and store `store_skip` hooks / `int3` / operand-byte flips, reported separately). Each mutant runs
+  in a fresh Unicorn instance with instruction-count caps and timeout classification. Default and
+  `--write-claims` write only `.work/mutation/` and (with `--write-claims`)
+  `reverse/claims/mutation_summary.json`. `--dummy-suite` runs a deliberately assertion-free dummy
+  suite, which must produce a low kill rate and exit non-zero. The committed summary records
+  `mutation_mutants_total` = 1750 mutants across both builds with `mutation_assertion_kill_bps` = 10000
+  (every non-equivalent mutant killed by a probe assertion; 32 mutants per build are classified
+  equivalent with per-EIP justifications in the claims file). The pre-augmentation probe suites on the
+  same mutants achieved only `mutation_baseline_pure_assertion_kill_bps` = 5813 (58.13% pure assertion
+  kill) and `mutation_baseline_total_detection_bps` = 5884 (58.84% detection including loop-bounds,
+  with 694 non-equivalent survivors), and augmentation raised non-equivalent survivors from 694 to 0. The
+  full per-target baseline-vs-augmented table and representative kills are in
+  [`§15.6.2`](06-semantics-and-boundaries.md#1562-scriptpos-ctx-serializer-pair-taskinfo-write-task-read-and-exact-gosub-depth-bounds-s-u-c).
+  Each mutant records `mutation_id`, `build`, `function`, `operator`, `eip`, `original_bytes_hex`,
+  `mutated_bytes_hex`, and classification in `.work/mutation/mutation_results_{sdk,game}.jsonl`.
+  `--sdk-exe`/`--game-exe` pass explicit PE paths (default `paths.py` resolution); `--budget` sets the
+  per-mutant wall-time budget in seconds.
+- `expand_corpus_coverage.py` defaults to writing `reverse/.work/results/`; it writes
+  `reverse/evidence/corpus_coverage_expansion.json` only when `--write-evidence` is explicitly passed,
+  and `--check` compares read-only against the committed file. `run_vm_fingerprint_diff.py` writes
+  per-step traces only under `reverse/.work/results/`.
+- `check_evidence_links.py` and `plan_rust_evidence_bindings.py` audit `crates/` read-only. When
+  `ALLOW_CRATES_CHANGES` is false (default), `crates/` and `Cargo.toml` are never modified; unified-diff
+  previews go only to `reverse/.work/rust_binding_preview/`.
+
+#### Scope of Wine evidence and verification boundaries
+
+- Wine is a clean-room open-source implementation of the Windows API, **not** Microsoft Windows. A Wine
+  trace proves what these exact machine-code paths do on Wine 9.0's `user32`, `kernel32`, `gdi32`,
+  and x87/CPU environment (itself running inside a Linux VM and, on Apple Silicon, possibly under
+  Rosetta/QEMU). Combining Wine traces with exact static instruction pairing supports inference about
+  Microsoft Windows for pure CPU/instruction and API-contract behavior, but Wine-specific behavior
+  (modal dialog resource quirks, D3D/audio/media initialization, CRT corner cases) must be labeled
+  **observed on Wine, not observed on Microsoft Windows**.
+- Bulk W1/W2 cases stub `DialogBoxParamA` and `ShowCursor` at the IAT only. The unstubbed real
+  `DialogBoxParamA` path is verified separately in `real_wine_dialogboxparama_sdk` and
+  `real_wine_dialogboxparama_game` by driving the dialog's native `WM_COMMAND 0x40a` close command; an
+  unassisted modal dialog on headless Xvfb blocks until timeout.
+- Whole-exe startup under Wine stops at in-engine modal error dialogs (game error `100230` from
+  `0x4232de`, SDK diagnostic `901030` from `0x454f33`) before verified first-screen gameplay VM
+  execution. This boundary is reported as measured and is not counted as a full-game pass.
+- SMT proofs cover only integer/bit-vector formulas and exact `double` bit patterns listed in
+  `claims/smt_summary.json`; they do not prove x87 80-bit extended-stack floating-point semantics.
+- Independent cold-context blind reviews (`claims/blind_review_reconciliation.json`) used separate
+  subagent contexts restricted from reading the documentation or existing evidence/harness scripts,
+  given only the PE paths, `common.new_uc()`, function addresses, and neutral questions, and running
+  their own Unicorn probes before answering. At execution time the configured default subagent model
+  alias and DeepSeek review alias were unavailable in the local harness configuration, so the three
+  cold-context reviewers ran on `kimi-code/k3-256k` subagents; their context isolation (no document
+  text or expected answers supplied) was enforced by prompt and their scripts were written
+  independently under `/tmp/blind_*`.

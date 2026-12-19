@@ -54,8 +54,8 @@ dialog `0x457ac4` (SDK) / `0x459c74` (game) (which has its own re-entry guard by
 
 | Class | Representative error codes / triggers | Reporter (SDK / game) | Stop byte written by reporter | Decoder return `al` | Later windows decoded? | Handler runs / non-atomic partial writes? | Final task `pc` and stack depth effects | When scheduler stops this task's slice | Detail |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1. Decoder `kind` range failure (B-type) | `0x18a88` (`101000`), `0x18b64` (`101220`), e.g. `CG[A=999]` | `0x45cb10` / `0x45eef0` (`flag = 1`) | Writes **`1`** (`flag`) | **`-1`** (`mov eax, 0xffffffff` epilogue) | **No** — decoder stops immediately; earlier decoded windows remain in `arg_int` | **Handler body skipped** — prologue `movsx eax, al; test eax, eax; jne` returns `-1` | `ctx->pc` remains scheduler-preincremented `pc + 1`; IF/LOOP/GOSUB depths unchanged by body | Stop byte is `1`: scheduler exits inner task loop after current handler returns (`0x404331`–`0x404382` SDK stop-byte checks; game `0x404427`/`0x404437` region) | [`§4`](02-commands-and-vm.md#4-argument-decoding-s-u-c) |
-| 2. Tag-machine expression error (A-type) | `108010` (`0x1a5ea` undeclared var), `107010` (`0x1a202` OOB index), `160010` (`0x2710a` string index), `900030` (`0xdbbbe` unknown tag) | Tag reporter `0x45cb70` / `0x45ef50` (`flag = 1`) | Writes **`1`** | **`0`** — tag machine returns `-1` (`0x41d851` SDK / `0x41dd35` game), but typed evaluator ignores it and returns stack slot 0 residual; decoder sees no error | **Yes** — later windows still evaluated and stored (e.g. `Y=9` after failing `X` still writes `arg_int[2] = 9`) | **Handler body executes** with residual/partial `arg_int` (side effects are not rolled back) | `ctx->pc` advances normally during scheduler dispatch and handler; depths/state modified by handler body persist | Scheduler reads stop byte `1` after handler returns and stops running further instructions of this task slice | [`§4`](02-commands-and-vm.md#4-argument-decoding-s-u-c) |
+| 1. Decoder `kind` range failure (B-type) | `0x18a88` (`101000`), `0x18b64` (`101220`), e.g. `CG[A=999]` | `0x45cb10` / `0x45eef0` (`flag = 1`) | Writes **`1`** (`flag`) | **`-1`** (`mov eax, 0xffffffff` epilogue) | **No** — decoder stops immediately; earlier windows and **the failing window itself** already wrote `arg_int` (`0x4203b4` / `0x420898` stores before range check, e.g. `arg_int[1] = 999` on `CG[A=999]`); only later unprocessed windows keep their sentinels | **Handler body skipped** — prologue `movsx eax, al; test eax, eax; jne` returns `-1` | `ctx->pc` remains scheduler-preincremented `pc + 1`; IF/LOOP/GOSUB depths unchanged by body | Stop byte is `1`: scheduler exits inner task loop after current handler returns (`0x404331`–`0x404382` SDK stop-byte checks; game `0x404427`/`0x404437` region) | [`§4`](02-commands-and-vm.md#4-argument-decoding-s-u-c) |
+| 2. Tag-machine expression error (A-type) | `108010` (`0x1a5ea` undeclared var), `107010` (`0x1a202` OOB index), `160010` (`0x2710a` string index), `900030` (`0xdbbbe` unknown tag) | Tag reporter `0x45cb70` / `0x45ef50` (`flag = 1`) | Writes **`1`** | **`0`** — tag machine returns `-1` (`0x41d851` SDK / `0x41dd35` game), but typed evaluator ignores it and returns stack slot 0 residual; decoder sees no error | **Yes** — later windows still evaluated and stored (e.g. `Y=9` after failing `X` still writes `arg_int[2] = 9`) | **Handler body executes** with residual/partial `arg_int` when body memory accesses permit (side effects are not rolled back); `CG[X=<undeclared>]` faults in its body (`0x40cc64` / `0x40cfb4` `mov ebx, [eax]` NULL read with `eax = 0`, reproduced in both Wine and Unicorn) whereas `ERROR[COM_CG=<undeclared>]` runs its body to completion (`0x665a41`/`0x6677e1` written) | `ctx->pc` advances normally during scheduler dispatch and handler; depths/state modified by handler body persist | Scheduler reads stop byte `1` after handler returns and stops running further instructions of this task slice | [`§4`](02-commands-and-vm.md#4-argument-decoding-s-u-c) |
 | 3. Direct four-reporter call (matrix below) | Any `(code, flag)` call to one of the 4 reporters | `0x45cb10` / `0x45cb40` / `0x45cb70` / `0x45cb9c` (game `0x45eef0` / `0x45ef20` / `0x45ef50` / `0x45ef7c`) | **Writes `flag` verbatim** (`0`→`0`, `1`→`1`, `2`→`2`, `127`→`127`), even overwriting initial `7` | Not applicable | Not applicable | Not applicable (writes static message buffer and formatter context fields, not `ctx` stacks) | Does not modify task `pc` or IF/LOOP/GOSUB depths | If `flag = 0`, stop byte becomes `0` and scheduler does **not** stop for it; when `flag != 0` (engine callers pass `1`), stop byte is nonzero | [`§4`](02-commands-and-vm.md#4-argument-decoding-s-u-c) |
 | 4. Handler business error returning `-1` | `IFEND` depth 0 `0x18bb4` (`101300`); `GOSUB` `pre_D == 63` `0x18ce0` (`101600`); `GO`/`GOSUB` missing label `0x1a694` (`108180`); `LOOPEND` depth 0 `0x1a658` (`108120`); `IF`/`LOOP` overflow `0x18ce0` (`101600`) | `0x45cb10` or `0x45cb40` / game `0x45eef0` or `0x45ef20` (`flag = 1` at these call sites) | Writes **`1`** | `0` (decoder succeeded) | Yes (decode already finished) | Handler returns `-1`, **partial writes vary**: `GOSUB pre_D==63` and `IFEND`/`LOOPEND` depth 0 write zero `ctx` stack data; `GOSUB` label miss has **already written parameter slots** in step 3; `IF`/`LOOP` overflow has **written slot 63 and set depth to `64`** | `pc` not redirected by body (stays scheduler-advanced `pc + 1`); `IF`/`LOOP` overflow leaves depth `64`, `GOSUB pre_D==63` leaves depth `63` | Stop byte `1` halts subsequent instructions of this task slice after handler returns | [`§6.1`](02-commands-and-vm.md#61-flow-commands-s-u-p) |
 | 5. Non-error control flow / silent ignore returning `0` | `LOOP` `limit == 0` (jump `exit_pc`, 0 body iterations); `TASKINFO` `LET` target non-type-3 (skip serialization, return `0`); `MOUSE` `CURSOR` outside `1..13` (default arrow IDC `0x7F00`); tag `37` `%` and tag `47` `/` integer division/modulo by zero (`result: 0`) | None | **Unchanged** (`0` stays `0`) | `0` | Yes | Handler **runs and returns `0`** (`tag 37`/`tag 47` push integer `0` — distinct from float `LET` `%=` `0.1 %= 0.2` hardware `#DE` fault listed in §15.2) | `pc` and depths follow normal non-error semantics (e.g. `LOOP` jumps to `exit_pc` and `LOOPEND` pops it) | Scheduler **continues** executing subsequent instructions of the task | [`§15.3`](06-semantics-and-boundaries.md#153-expression-evaluator-and-tag-machine-s-u-c-p) |
@@ -97,3 +97,45 @@ becomes `1`). Direct Unicorn reproduction (read-only, never writes `reverse/evid
   `-1` (`0x41d851` SDK / `0x41dd35` game), but the evaluator returns stack slot 0's residual value, so
   the decoder finishes decoding remaining windows and the handler body executes. Subsequent instructions
   of that task are skipped by the scheduler once it observes stop byte `1` after the handler returns.
+
+**Wine cross-oracle confirmation (`[U]` Wine execution of unmodified `.text` in a 32-bit Wine process):**
+
+- In `reverse/scripts/run_wine_suite.py` (`wine_launcher.exe` in `--mode w1` and `--mode w2`), both PEs
+  run inside a 32-bit `win32` Wine 9.0 prefix in a `linux/amd64` Docker container. Main-thread game
+  entry points are never started for W1 cases (process stays `CREATE_SUSPENDED`; the worker DLL is
+  loaded via `CreateRemoteThread(LoadLibraryA)` on a separate thread, mapping the PE through Wine's
+  native loader at preferred base `0x00400000` with its real IAT resolved to Wine exports). Only the
+  `DialogBoxParamA` and `ShowCursor` IAT slots are replaced by stdcall counting stubs (returning `1`,
+  `ret 0x14` and `ret 4`); no `.text` byte is modified (`wine_text_code_bytes_written = 0`).
+- `wine_trace_summary.json` records 8 scenarios with `mismatched_fields = 0` and
+  `all_nonzero_completed = true`:
+  - `wine_scenarios` = 8 total scenarios (4 W1/W2 shared-input comparison scenarios plus 2 unstubbed
+    `DialogBoxParamA` scenarios and 2 whole-exe startup-observation scenarios);
+  - `wine_w1_cases_per_build` = 54 shared W1 cases per build (108 across SDK + game) matched against
+    Unicorn (`reporter` 32-case `init ∈ {0,7}` × `flag ∈ {0,1,2,127}` matrix, `SER`/`DESER` including
+    `0x106` path clamp and non-zero `0x5A` `ctx` sentinels, `GOSUB` `pre_D ∈ {0,1,62,63,64}`, direct
+    decoder A/B cases, tag `94` XOR, and 3 scheduler/full-handler cases including the `0xC0000005`
+    fault at `0x40cc64`/`0x40cfb4`);
+  - 15 W2 cases per build (30 across SDK + game) under `CreateProcessA(DEBUG_ONLY_THIS_PROCESS)` with
+    hardware execution breakpoints in `DR0`–`DR3` (`Dr7 = 0x55`): stop-store EIPs `0x45cc60`/`0x45f040`
+    (`bp0` = 14 hits per build), range reporter `0x45cb10`/`0x45eef0` (`bp1` = 11), scheduler dispatch
+    `call [ecx+edi*4]` at `0x40436f`/`0x40441f` (`bp2` = 2), and next-instruction `IFBLEND` entry
+    `0x43e880`/`0x43f55c` (`bp3` = **0** hits per build — neither `w2_sched_b_cg_a999` nor
+    `w2_sched_a_err_com_cg_undef` executes its `pc = 1` successor). All 15 per build match Unicorn.
+- **Unstubbed real `DialogBoxParamA` matrix** (`real_wine_dialogboxparama_sdk` and
+  `real_wine_dialogboxparama_game`): with the IAT pointing at Wine's real `user32!DialogBoxParamA`, the
+  modal dialog `IDD_YSE` opens under Xvfb and blocks until answered (nobody clicks on Xvfb; an
+  un-assisted modal loop blocks indefinitely until the per-case timeout). The dialog procedure
+  `0x45b1c8` (SDK) / `0x45d1e8` (game) ignores `IDOK` and `WM_CLOSE` (its `WM_INITDIALOG` removes
+  `SC_CLOSE` from the system menu via `DeleteMenu`) and calls `EndDialog` only for `WM_COMMAND` `0x40a`
+  (`0x45b2ca`–`0x45b2e5` SDK). Driving that native close message (`WM_COMMAND 0x40a`) from an external
+  thread closes the dialog cleanly with `EndDialog` returning `eax = 0x40a` (`1034`): all 6 cases
+  per build (`init ∈ {0,7}` × `flag ∈ {0,1,2,127}` subset `{0,1}` plus `{2,127}`) complete with
+  `stop_after == flag` and match Unicorn on `completed`, `fpcw`, and read regions. This also pins down
+  the reporter's `eax` convention: `eax` is the return value of modal function `0x457ac4`/`0x459c74`
+  (the `DialogBoxParamA` return value on the dialog path, or buffer pointer on re-entry-guard early
+  return).
+- **Anti-debug check and W2 equivalence:** neither PE imports `IsDebuggerPresent`,
+  `CheckRemoteDebuggerPresent`, `NtQueryInformationProcess`, or `NtSetInformationThread`, and none of
+  those strings occurs in either file. W2 launches both targets under `DEBUG_ONLY_THIS_PROCESS` and
+  produces the same results as W1 on identical inputs.

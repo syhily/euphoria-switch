@@ -40,7 +40,10 @@ Jump straight to the reference section for common porting and verification tasks
   `77`/`78` vs YSTB `opcode` `78`): [`§1.1` index-space
   vocabulary](reverse/01-binaries-and-layout.md#11-vm-decoder-and-task-globals-s)
 - **Bootstrap the environment and verify the documentation yourself** (venv, providing the two exes,
-  extracting `bn.ypf`, running `verify_doc_claims.py`): [`§17`](reverse/08-reproducing-and-verification.md#17-reproducing-and-verification-s-u-c-p)
+  extracting `bn.ypf`, running `verify_doc_claims.py`):
+  [`§17`](reverse/08-reproducing-and-verification.md#17-reproducing-and-verification-s-u-c-p), quick index
+  [`docs/REPRODUCING.md`](REPRODUCING.md#reproducing-and-cross-oracle-verification), and Docker Wine
+  verification [`Cross-oracle Wine verification`](reverse/08-reproducing-and-verification.md#cross-oracle-wine-verification-in-docker)
 - **Port contract and layering boundaries** (`SAVE` vs port full-game snapshot vs `SCRIPTPOS` snapshot,
   port policy boundaries): [`§13`](reverse/05-save-corpus-and-port.md#13-implications-for-the-switch-port-including-the-emergency-screen-s-u-c-p),
   [`§15.5`](reverse/06-semantics-and-boundaries.md#155-remaining-uncovered-items-and-explicit-boundaries-s-u-c-p),
@@ -63,6 +66,15 @@ Full rules and binary artifact hashes are in [`docs/reverse/01-binaries-and-layo
   never overriding `[S]`/`[U]`.
 - **`[P]` Port source / contract** — Switch port Rust source, configuration, tests, or deliberate port
   policy (`crates/`), kept distinct from original-engine behavior.
+
+Cross-oracle reinforcement evidence (`[U]` machine-code execution and `[S]` instruction models) uses
+three complementary sources described in
+[`§0.1`](reverse/01-binaries-and-layout.md#01-evidence-grades-and-discipline): Wine execution of the
+unmodified x86 machine code inside a `linux/amd64` container (`reverse/wine/`, cross-checked against
+Unicorn on identical memory inputs), Z3 bit-vector proofs of integer formulas translated from the
+instruction stream, and a standard-library-only parser/formula re-implementation
+(`reverse/scripts/independent_recompute.py`). Wine runs verify behavior on Wine's Windows API
+implementation, not on Microsoft's official Windows kernel.
 
 ## Section directory
 
