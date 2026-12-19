@@ -65,8 +65,9 @@ Three index spaces must be distinguished:
 - The remaining slots without an explicit `mov` store keep the **default error handler** from the
   pre-fill loop — they are **never `NULL`** in the running engine (`[S]` verified by scanning all
   writes to the table range; `uc_task_loop.py` `_noop_handler` also maps unassigned script handlers to
-  `0x445bf0`/`0x4514f0` as a harness choice). Default handler behavior verified under Unicorn on both
-  builds (`[U]` pure-memory execution): `0x4514f0` / `0x452d28` executes `push 1; push 0xdbbd2; call 0x45cb9c /
+  `0x445bf0` (game) / `0x4514f0` (SDK) as a harness choice). Default handler behavior verified under
+  Unicorn on both builds (`[U]` pure-memory execution): `0x4514f0` (SDK) / `0x452d28` (game) executes
+  `push 1; push 0xdbbd2; call 0x45cb9c /
   0x45ef7c; mov eax, -1; ret` → calls error reporter with code `0xdbbd2` (**900050**,
   `yse.ybn` message `"[内部エラー] スクリプト実行エラーが発生しました。"`) and returns `-1`.
   Unstored SDK slots (`14` slots, `103 − 89 = 14`) are `24, 25, 26, 27` (`G_FLT`/`G_INT`/`G_STR`/`G_VAR`),
@@ -76,9 +77,8 @@ Three index spaces must be distinguished:
   `24..27`, `45`, `68`, `96, 97, 98` (`_IFDEF`/`_IFNDEF`/`_IFEND`), and `100..103`
   (`SYSTEMMODE`/`COMPILEMODE`/`RELEASEMODE`/`PROJECTFOLDER`). Game slot `99` **is** explicitly stored with `0x452b38`
   (`PRODUCT`), whereas SDK slot `99` is `SYSTEMMODE` (not stored in the SDK loader, so default `0x4514f0`); SDK slot
-  `98` is `);` (also default `0x4514f0`). Slot `0` (`CDDA`) holds `0x41ff10` / `0x4203f4` (decoder wrapper calling the
-  decoder with
-  `eax=0`).
+  `98` is `);` (also default `0x4514f0`). Slot `0` (`CDDA`) holds `0x41ff10` (SDK) / `0x4203f4` (game)
+  (decoder wrapper calling the decoder with `eax=0`).
 
 ### 3.1 Complete dual command and handler table (slots 0–103) `[S]`
 
@@ -934,7 +934,7 @@ global `[0x7e04c4]` SDK / `[0x7e4474]` game — in `TASK` step-2 resolve target 
    `if_snap` overwrites `ctx+0x24d` with `byte [ctx+0xa]` before `inc byte [ctx+0x24d]`
    (measured `3` → `4`, not `0`; full table and read/write traces in §15.6.2).
 
-`RETURNBREAK` is `0x4905c0` / `0x445bf0` (`xor eax, eax; ret`). `TASK` / `TASKEND` spawn/end tasks
+`RETURNBREAK` is `0x4905c0` (SDK) / `0x445bf0` (game) (`xor eax, eax; ret`). `TASK` / `TASKEND` spawn/end tasks
 (`TASK` `0x4484f0` SDK / `0x449690` game, `TASKEND` `0x449c90` SDK / `0x44afe4` game — `TASK` is SDK slot 77 / game slot
 78, `TASKEND` is SDK slot 78 / game slot 79 per §3.1).
 

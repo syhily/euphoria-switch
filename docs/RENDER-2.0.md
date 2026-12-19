@@ -12,7 +12,7 @@ repository root.
 1. The in-game 0.474 build (`game/euphoriaHD.exe`) is authoritative where it differs from the 2012 SDK
    build (`yu-ris.exe`); the SDK build cross-checks structure and formulas. Both builds' addresses,
    offsets, and behavioral differences are recorded side by side in `RE-EUPHORIA.md`. Reverse-engineered
-   `[S]` (static), `[U]` (Unicorn), and `[C]` (corpus) evidence take precedence over 0.495 rules, old
+   `[S]` (static), `[U]` (Unicorn), and `[C]` (corpus) evidence take precedence over 474 game rules, old
    comments, and implementation guesses.
 2. No Windows runtime, micro-script, screenshot, or GDI differential verification. Correctness sources
    are static control flow and integer formulas, Unicorn vectors, independent mathematical references,

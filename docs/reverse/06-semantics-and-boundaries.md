@@ -186,7 +186,7 @@ from `p3_eval_tags_vectors.json`):**
 | `41` (`0x29`) | `0x41e360` / `0x41e844` | Array subscript close/apply (`]` close), 0-based row-major indexing with unsigned bounds check (`107010` out-of-bounds, `160010` string index). Exact stack layout, byte records, and error paths below. |
 | `42` (`0x2a`) | `0x41f3d4` / `0x41f8b8` | Binary multiply `*`. `tag_42_mul` (`i8(3)` + `i8(4)` + tag 42) → `result: 12`. |
 | `43` (`0x2b`) | `0x41ecf8` / `0x41f1dc` | Binary `+` (numeric add or string concatenate). Decrements stack depth and inspects slot's string handle `word [0x7981c2 + 2*idx]` and type word `word [0x7981c0 + 2*idx]` (`0x41ed0b`–`0x41ed2a`): non-zero string handle → string concatenation (`"AB"` + `"CD"` → `result_hex` `41424344` = `"ABCD"`); numeric → float `fadd` (`1.5 + 2.25 = 3.75` in `tag_43_add_float`) or integer add (`3 + 4 = 7` in `tag_43_add_int`). |
-| `44` (`0x2c`) | `0x4905c0` / `0x445bf0` | Explicit no-op stub (`xor eax, eax; ret`, shared with command stubs `LABEL`/`DEBUGLIST`). Leaves value stack untouched: `tag_44_noop` = `i8(7)` (`42 01 00 07`) + `44 01 00 00` → `result: 7`. None of the 63 vectors emits tag `44` for array subscripts (multi-index vectors use consecutive `i8` pushes followed by one `tag 41`), so do not claim tag `44` is required between array dimensions. |
+| `44` (`0x2c`) | `0x4905c0` (SDK) / `0x445bf0` (game) | Explicit no-op stub (`xor eax, eax; ret`, shared with command stubs `LABEL`/`DEBUGLIST`). Leaves value stack untouched: `tag_44_noop` = `i8(7)` (`42 01 00 07`) + `44 01 00 00` → `result: 7`. None of the 63 vectors emits tag `44` for array subscripts (multi-index vectors use consecutive `i8` pushes followed by one `tag 41`), so do not claim tag `44` is required between array dimensions. |
 | `45` (`0x2d`) | `0x41f370` / `0x41f854` | Binary subtract `-`. `i8(3)` − `i8(4)` + tag 45 → `result: -1`. |
 | `47` (`0x2f`) | `0x41f44c` / `0x41f930` | Binary divide `/` (signed truncation toward zero). `tag_47_div_negative` = `i8(-7)` (`f9`) / `i8(2)` → `result: -3`; `tag_47_div_zero` = `1 / 0` → `result: 0` (no `#DE` raised). |
 | `60` (`0x3c`) | `0x41f1a4` / `0x41f688` | Binary `<`. `tag_60_lt` (`i8(2)`, `i8(3)`) → `1`. |
@@ -722,9 +722,9 @@ list is explicitly shown; decimal error codes verified against `yse.ybn` (`[S]`)
 
 - **Stub and end commands `[U]`:**
   - `S_INT`, `S_FLT`, `S_STR` (`0+0` case): all `ret = 0`, `vars` unchanged (`{"0": -999}` sentinel
-    intact), `global_writes: []` — explicit stub `0x4905c0` / game `0x445bf0` (`xor eax, eax; ret`).
-    Contrast with *unassigned* handler-table slots which point to default error handler `0x4514f0` /
-    game `0x452d28` reporting `0xdbbd2` = `900050` and returning `-1` (§3).
+    intact), `global_writes: []` — explicit stub `0x4905c0` (SDK) / `0x445bf0` (game) (`xor eax, eax; ret`).
+    Contrast with *unassigned* handler-table slots which point to default error handler `0x4514f0` (SDK) /
+    `0x452d28` (game) reporting `0xdbbd2` = `900050` and returning `-1` (§3).
   - `END` (`0x4394dc` SDK / `0x439554` game, slot `12` both): `(none)` writes byte `1` at `0x7e05e8` (`0x439505` `mov
     byte ptr [0x7e05e8], 1`; `gw` shows `[0]→[1]`), `ret = 0`; `END[RESTART]` also writes the low byte of the `RESTART`
     keyword value to `0x7e0284` (`0x439500` `mov byte ptr [0x7e0284], al` — vector used `RESTART=1` so `gw` lists

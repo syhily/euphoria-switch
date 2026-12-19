@@ -43,11 +43,58 @@ zlib compress via 0x482b04 (SDK) / 0x484eb0 (game); error -4 (Z_STREAM_ERROR) �
   verbatim) is structurally identical, but the embedded `0x600`-byte image header uses **2014 field
   offsets** in game-written files (`w/h` `+0x78`, `x/y` `+0x68`, alpha `+0x80`, E `+0x89`) vs SDK offsets
   (`w/h` `+0x70`, `x/y` `+0x60`, alpha `+0x78`, E `+0x81`) — so SDK and game `.sd` image payloads are not
-  byte-header-compatible. Port uses its own `yu-save` format (`SaveState`/`SlotFile`) and does not load
-  raw original `.sd` headers.
-- **YSSD container:** magic `YSSD`, header `0x138` bytes, `0x400`-byte slot records. Variable/array
-  blocks inside slots use header `[0, 1, 0, 0] + u32(comp_len) + u32(raw_len)` + zlib stream over
-  `u32(vtype) u32(ndims) u32 dims[] u32(payload_len) payload` (§15.6, `p1_var_save_vectors.json`).
+  byte-header-compatible. `[P]` Port (`yu-save` `SaveState` backed by `yu-format` `YssdWriter`/`YssdSave`;
+  `crates/yu-save/src/state/container.rs`, `crates/yu-format/src/save/yssd/`) reads and writes this same
+  `YSSD` container (version `0x138`, Modern `u32` file-offset table of `0x400` slots, zlib block bodies via
+  `flate2`) and uses the game-version `0x600` image-block layout (`btype = 1`, `WH_OFFSET = 0x78` in
+  `crates/yu-save/src/image_block.rs`, so `w/h` at `+0x78/+0x7c`, `alpha` at `+0x80`, `E` at `+0x89`, with
+  BGRA pixel bytes on disk; Port's in-memory `CapturedImage` is RGBA and is converted to/from BGRA by an R/B
+  swap `image_block::swap_rb`). Original game-written `.sd` files therefore load directly in Port, subject
+  to the `[P]` differences listed below.
+- **YSSD container (474 layout `[S]`):** fixed `0x10`-byte header: `+0x00` `u32` magic `'YSSD'` (`0x44535359`
+  LE), `+0x04` `u32` container version `0x138` (a version field value, not a header byte count), `+0x08` `u32`
+  `block_count`, `+0x0c` `u32` offset-table `capacity` (`0x400` = 1024 slots). From `+0x10` follows an offset
+  table of `capacity` (`0x400`) `u32` file offsets (`0x1000` bytes), so header plus default table occupy
+  `0x10 + 0x1000 = 0x1010` bytes and the first block record starts at `0x1010`. `LOAD` (`0x440208`) looks up
+  slot `dno - 1` at file offset `0x10 + 4*(dno - 1)` (equivalently reads the block's `u32` file offset at file
+  offset `0xc + 4*dno`), seeks to that block offset `+4` to skip the leading `dno` dword, and decompresses
+  with the exe's embedded zlib 1.2.3 (`SAVE` `0x445ccc` compresses with it; not Snappy). Each block record at
+  its table offset is laid out as: 4-byte `u32 dno` prefix + 12-byte block header
+  `[u8 btype][u8 strict][u16 var_id][u32 clen][u32 ulen]` + `clen` bytes of zlib stream (`ulen` = uncompressed
+  byte length). Engine-written blocks have `strict = 1` and `var_id = 0`, so the first 4 bytes of the 12-byte
+  block header are `[btype, 1, 0, 0]` — `[0, 1, 0, 0]` for variable blocks (`btype = 0`; the leading `0` is
+  `btype`, not a fixed marker) and `[1, 1, 0, 0]` for image blocks (`btype = 1`). A variable block
+  (`btype = 0`) inflates to `u32 vtype (1=Int, 2=Flt, 3=Str) + u32 ndims + u32 dims[] + u32 payload_len +
+  payload` (a scalar INT/FLT has `ndims = 0` and an 8-byte `payload`, giving `ulen = 0x14`). An image block
+  (`btype = 1`) inflates to `u32 a_len (0x600) + u32 b_len (w*h*4) + 0x600-byte game image header +
+  w*h*4 pixel bytes` (`0x608 + w*h*4` bytes total, §15.6). 474 game vectors `p1_var_save_vectors_game.json`
+  (`reverse/evidence/p1_var_save_vectors_game.json`) record `slot_hdr4 = [0, 1, 0, 0]` for all three
+  variable cases (`int_2d_2x3`, `flt_1d_3`, `str_1d_3`; e.g. `int_2d_2x3` has `vtype=1, ndims=2, dims=[2,3]`,
+  `payload_len=48`, `uncomp_len=68`).
+- **Port `[P]` differences from 474 in YSSD container handling** (implementation contract of `yu-save` /
+  `yu-format`, not official engine behavior; 474 layout above is authoritative):
+  - **Offset-table and file-layout strictness on read:** `YssdSave::parse`
+    (`crates/yu-format/src/save/yssd/reader/file.rs`) parses the whole file eagerly and rejects `version !=
+    0x138`, `capacity == 0` or `capacity > 0x10000`, and files where the `block_count` blocks are not
+    physically contiguous starting at `0x10 + 4*capacity` (each preceded by its 4-byte `dno` and followed by
+    its 12-byte header and `clen` bytes). It also requires each `dno` in `1..=capacity` with no duplicates,
+    requires `table[dno - 1]` to equal that block's sequential scan offset, and rejects non-zero trailing
+    bytes after the last block (all-zero padding is accepted). 474 `LOAD` instead reads only `table[dno - 1]`
+    and seeks straight to `offset + 4` (failing if the table entry is `0`): it ignores `block_count` and file
+    tail, tolerates sparse, non-contiguous, or out-of-order block placement when each table entry points to
+    its block, and skips the 4-byte `dno` prefix without comparing it to `DNO` or table order. Port lookup
+    (`load_var`/`load_image` in `crates/yu-save/src/state/load.rs`) uses the parsed `dno` index and also
+    requires `btype == 0` for variable loads and `btype == 1` for image loads. Game-written `.sd` files meet
+    Port's stricter layout because game `SAVE` emits blocks contiguously in ascending `dno` order (`dno =
+    1..0x400` loop at `0x446135`–`0x44618a`) and fills `table[dno - 1]` with each block's exact offset.
+  - **Block-body and header construction on write:** new reservations are written via `encode_block_body(0,
+    1, 0, ...)` / `encode_block_body(1, 1, 0, ...)` (`strict = 1`, `var_id = 0`) and compressed at zlib level
+    1 (`zlib_compress_level1`), whereas 474 uses its embedded zlib 1.2.3 default stream parameters. Preserved
+    blocks from an existing container keep their parsed `btype`/`strict`/`var_id` and raw compressed bytes
+    (`crates/yu-save/src/state/container.rs`). `image_block::encode` writes a zero-initialized `0x600`
+    descriptor containing only `w`, `h`, `alpha = 256`, and `E = 1` (rather than 474 `SAVE`'s `memcpy` of the
+    live `0x600` image object header with its `x/y` and other fields), and `image_block::decode` checks
+    `a_len == 0x600`, `b_end == raw.len()`, and `b_len == w*h*4` with `w, h != 0`.
 
 ### 9.1 `LOAD` restores one variable or one layer image [S, U, C]
 
@@ -94,6 +141,42 @@ identical on game; minimal in-memory YSSD, file I/O and inflate stubbed, real ha
 Euphoria has **235 `LOAD` commands**: 234 variable loads and exactly 1 image load
 (`es_saveload.yst` pc563/L1018 for `_TMP_OF`). Game-level save system is **script code** rebuilding the
 scene with variable loads and ordinary `CG`/control flow.
+
+- **Port `SAVE`/`LOAD` runtime behavior `[P]` (container format matches 474; runtime differences below):**
+  (`op_save`/`op_load` in `crates/yu-vm/src/vm/handlers/file_io/save.rs` and `load.rs`, `SaveState` in
+  `crates/yu-save/src/state/`):
+  - **Write timing and batching (same staging model as 474, different parameter guards):** 474 `SAVE`
+    stages serialized blocks in per-slot memory buffers (`0x7db9bc`/`0x7dcabc` indexed by `dno`), merges
+    them with existing container blocks and writes the `.sd` file on a `FILE`-bearing `SAVE` (writing the
+    `YSSD`/`0x138` header and `0x400`-entry table at `0x4460e4`–`0x4461dc`), and releases the staging
+    buffers (`SAVEEND` at `0x447364` calls `0x45c954(-1)`, which frees and clears all slot buffers without
+    writing any file). Port follows the same staging flow with `BTreeMap<u32, ReservedFact>` reservations:
+    `SAVE[SET]` / `SAVE[ID]` call `reserve` / `reserve_image` without touching disk; `SAVE` carrying `FILE`
+    calls `flush` (`crates/yu-save/src/state/write.rs`) to write the container synchronously (preserving
+    existing on-disk blocks not overwritten by a reservation) and clear reservations; `SAVEEND` clears
+    pending reservations without flushing (`op_saveend` → `SaveState::save_end`), and duplicate `DNO`
+    reservations before a flush are refused (matching 474's non-empty slot-buffer check at `0x445fa7`).
+    Port-only guards `[P]`: `DNO` must be `1..=1024` (`MAX_SAVE_DNO`), `FILE` must contain no `/` or `\` path
+    separators and fit within 32 CP932 bytes before `.sd` is appended (`op_save`), and read-only save roots
+    reject `flush` (`SAVE[FILE] rejected: the save root is read-only by construction`).
+  - **Variable `LOAD`:** `SaveState::load_var` parses and inflates via `YssdSave` (`btype` must be `0`),
+    and `restore_snapshot` (`crates/yu-vm/src/vm/handlers/file_io/snapshot.rs`) requires a declared `LET`
+    variable of matching type; whole-variable restore requires exact dimension equality and writes via
+    `VarSpace::restore_elements` (bypassing the LET setter side-effect dispatcher, matching engine).
+    Unlike engine `LOAD` (which compares the saved dimensions and total element count against the whole
+    variable declaration), Port also accepts an indexed `LET` target (`indices` matching the variable's
+    dimension count) and writes just that single element via `store.write` — element-level restore that
+    474 `LOAD` does not perform. `DNO` is restricted to `1..=1024` and `FILE` to a bare file name
+    (`ensure_sd_ext` appends `.sd`).
+  - **Image `LOAD`:** `SaveState::load_image` (`btype` must be `1`) decodes `w`, `h` and BGRA pixels into an
+    RGBA `CapturedImage` via `image_block::decode`, then `op_load_layer` calls `GfxCapture::restore`
+    (`crates/yu-engine/src/capture/layer_capture.rs`), which encodes those pixels to PNG in the composite
+    asset overlay and rebinds the layer texture via `GfxState::set_layer_asset`
+    (`crates/yu-gfx/src/state/cg/assets.rs`) instead of allocating a fresh `0x38` tree node and `0x600`
+    image object. It resets `alpha = 256`, `visible = true`, and pending alpha/visibility flags on the
+    existing node, but preserves the node's `Z`, position, and tree membership rather than performing
+    474's tree release-and-reinsert (`layer.reset_status()` clears status flags). If the target layer or
+    its parent group does not exist, `set_layer_asset` does not create a rootless node.
 
 ### 9.2 Port-owned full-game snapshot contract [P]
 
