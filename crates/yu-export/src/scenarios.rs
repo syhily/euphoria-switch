@@ -1,3 +1,6 @@
+use yu_engine::project::scenario_walk::find_scenario_dirs;
+use yu_engine::project::scenario_walk::walk_files;
+
 mod extract;
 mod lines;
 mod literals;
@@ -18,19 +21,17 @@ pub(super) use literals::scenario_text_samples;
 pub(super) use literals::text_literal_ok;
 pub use literals::text_quoted_segments;
 pub(super) use literals::window_payload;
+use yu_engine::Failure;
+use yu_engine::project::CODEC;
+use yu_engine::project::Project;
 use yu_vfs::DataSource;
-use yu_vfs::EntryKind;
 use yu_vfs::LookupKey;
 
-use crate::Failure;
-use crate::export::ExportFormat;
-use crate::export::ExportReport;
-use crate::export::is_scenario_dir;
-use crate::export::translate::sanitized_rel_path;
-use crate::export::translate::write_csv;
-use crate::export::translate::write_text;
-use crate::project::CODEC;
-use crate::project::Project;
+use crate::ExportFormat;
+use crate::ExportReport;
+use crate::translate::sanitized_rel_path;
+use crate::translate::write_csv;
+use crate::translate::write_text;
 
 pub(super) fn scenario_variant(dir: &str, fallback: yu_format::Codec) -> (String, yu_format::Codec) {
     let leaf = dir.rsplit('/').next().unwrap_or(dir);
@@ -61,104 +62,6 @@ pub(super) fn output_rel_prefix(project: &Project, out: &Path) -> Option<Vec<u8>
         }
     }
     None
-}
-
-pub(crate) fn find_scenario_dirs(
-    source: &dyn DataSource,
-    dir_bytes: &[u8],
-    display: &str,
-    depth: usize,
-    skip_prefix: Option<&[u8]>,
-    out: &mut Vec<(String, Vec<u8>)>,
-) -> Result<(), Failure> {
-    if depth > 3 {
-        return Ok(());
-    }
-    let key = if dir_bytes.is_empty() {
-        LookupKey::root()
-    } else {
-        LookupKey::new(dir_bytes, CODEC).map_err(|e| Failure::runtime(format!("invalid directory key: {e}")))?
-    };
-    let entries = match source.list(&key) {
-        Ok(entries) => entries,
-        Err(diag) if diag.is_missing() => return Ok(()),
-        Err(diag) => return Err(Failure::runtime(format!("failed to list {display}: {diag}"))),
-    };
-    for entry in entries {
-        if !matches!(entry.kind, EntryKind::Dir) {
-            continue;
-        }
-        let name = display_name(&entry.name);
-        let mut child = dir_bytes.to_vec();
-        if !child.is_empty() {
-            child.push(b'/');
-        }
-        child.extend_from_slice(&entry.name);
-        let child_display = if display.is_empty() {
-            name.clone()
-        } else {
-            format!("{display}/{name}")
-        };
-        if let Some(skip) = skip_prefix {
-            let inside = child.starts_with(skip) && (child.len() == skip.len() || child.get(skip.len()) == Some(&b'/'));
-            if inside {
-                continue;
-            }
-        }
-
-        let mut marker = child.clone();
-        marker.extend_from_slice(b"/manifest.json");
-        if LookupKey::new(&marker, CODEC)
-            .map(|key| source.exists(&key))
-            .unwrap_or(false)
-        {
-            continue;
-        }
-        if is_scenario_dir(&name) {
-            out.push((child_display, child));
-        } else {
-            find_scenario_dirs(source, &child, &child_display, depth + 1, skip_prefix, out)?;
-        }
-    }
-    Ok(())
-}
-
-pub(crate) fn walk_files(
-    source: &dyn DataSource,
-    dir_bytes: &[u8],
-    dir_display: &str,
-    depth: usize,
-    out: &mut Vec<(String, Vec<u8>)>,
-) -> Result<(), Failure> {
-    if depth > 3 {
-        return Ok(());
-    }
-    let key = LookupKey::new(dir_bytes, CODEC).map_err(|e| Failure::runtime(format!("invalid directory key: {e}")))?;
-    let entries = match source.list(&key) {
-        Ok(entries) => entries,
-        Err(diag) if diag.is_missing() => return Ok(()),
-        Err(diag) => return Err(Failure::runtime(format!("failed to list {dir_display}: {diag}"))),
-    };
-    for entry in entries {
-        let mut child = dir_bytes.to_vec();
-        child.push(b'/');
-        child.extend_from_slice(&entry.name);
-        let child_display = format!("{dir_display}/{}", display_name(&entry.name));
-        match entry.kind {
-            EntryKind::Dir => walk_files(source, &child, &child_display, depth + 1, out)?,
-            EntryKind::File => {
-                let lower = child_display.to_ascii_lowercase();
-                if lower.ends_with(".txt") {
-                    out.push((child_display, child));
-                }
-            }
-        }
-    }
-    Ok(())
-}
-
-pub(super) fn display_name(bytes: &[u8]) -> String {
-    yu_format::Codec::Cp932.decode_lossy(bytes).0.into_iter().collect()
 }
 
 pub(crate) fn export_scenarios(

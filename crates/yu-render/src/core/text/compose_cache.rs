@@ -1,5 +1,4 @@
 use std::collections::BTreeMap;
-use std::time::Instant;
 
 use yu_gfx::LayerId;
 use yu_gfx::TextDraw;
@@ -98,7 +97,6 @@ impl TextComposer {
         {
             self.cache_clock += 1;
             hit.last_use = self.cache_clock;
-            self.frame_stats.hits += 1;
             let composed = ComposedLayer {
                 texture: hit.texture.clone(),
                 hash: hit.hash,
@@ -124,8 +122,6 @@ impl TextComposer {
                 CachedKind::Layout { .. } => false,
             };
             if extends {
-                self.frame_stats.incremental += 1;
-                let t0 = Instant::now();
                 let CachedKind::Draws { baked: old_baked } = hit.kind else {
                     unreachable!("extends only holds for Draws");
                 };
@@ -141,13 +137,8 @@ impl TextComposer {
                     &draws[baked_len..],
                     images,
                 );
-                let paint_t = t0.elapsed();
-                let h0 = Instant::now();
 
                 let hash = incremental_identity(hit.hash, revision, draws.len() as u64, base_key);
-                let hash_t = h0.elapsed();
-                self.frame_stats.paint_ms += paint_t.as_secs_f64() * 1e3;
-                self.frame_stats.hash_ms += hash_t.as_secs_f64() * 1e3;
 
                 let mut baked = old_baked;
                 baked.extend(draws[baked_len..].iter().map(|d| d.dedup_key()));
@@ -192,24 +183,12 @@ impl TextComposer {
 
             self.cache_bytes = self.cache_bytes.saturating_sub(hit.bytes);
         }
-        self.frame_stats.full_bakes += 1;
-        let b0 = Instant::now();
-        let r0 = Instant::now();
         let base = resolve_base()?;
-        self.frame_stats.base_ms += r0.elapsed().as_secs_f64() * 1e3;
         let (out, stats) = self.compose_layer_refs_assets(&base, draws, None, images);
         let Some(texture) = out else {
             return Ok((None, stats));
         };
-        let h0 = Instant::now();
         let hash = content_hash_rgba(texture.width, texture.height, &texture.rgba);
-        let hash_t = h0.elapsed();
-        let bake_t = b0.elapsed();
-        self.frame_stats.bake_ms += bake_t.as_secs_f64() * 1e3;
-        self.frame_stats.hash_ms += hash_t.as_secs_f64() * 1e3;
-        if (texture.width, texture.height) > self.frame_stats.max_dims {
-            self.frame_stats.max_dims = (texture.width, texture.height);
-        }
         let bytes = texture.rgba.len() as u64;
         let texture = Rc::new(texture);
         if image_missing {

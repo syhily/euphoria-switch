@@ -16,7 +16,6 @@ use crate::wgpu::passes::merge_text_stats;
 use crate::wgpu::passes::note_text_diag;
 use crate::wgpu::pipelines::PipelineCache;
 use crate::wgpu::plan::CpuBaseInfo;
-use crate::wgpu::plan::TextGpuStats;
 use crate::wgpu::plan::TextUploads;
 use crate::wgpu::plan::image::finish_content;
 use crate::wgpu::plan::image::resolve_source;
@@ -50,9 +49,7 @@ pub(super) struct TextLayerInput<'a> {
     pub(super) tuning: crate::core::RenderTuning,
     pub(super) draws_by_target: &'a HashMap<&'a LayerId, Vec<&'a yu_gfx::TextDraw>>,
     pub(super) ctx: &'a GpuContext,
-    pub(super) cpu_base_us: &'a mut u64,
     pub(super) cpu_info: &'a mut CpuBaseInfo,
-    pub(super) gpu_stats: &'a mut TextGpuStats,
 }
 
 pub(super) fn apply_text_for_layer(input: TextLayerInput<'_>) {
@@ -75,9 +72,7 @@ pub(super) fn apply_text_for_layer(input: TextLayerInput<'_>) {
         tuning,
         draws_by_target,
         ctx,
-        cpu_base_us,
         cpu_info,
-        gpu_stats,
     } = input;
     let Some(layer) = layers.get(&id).copied() else {
         note_text_diag(acc, format!("text.layer_missing: {}", id.display()));
@@ -152,7 +147,6 @@ pub(super) fn apply_text_for_layer(input: TextLayerInput<'_>) {
         ctx,
         dims: &dims,
         draws,
-        gpu_stats,
         has_image_glyph: &has_image_glyph,
         id: &id,
         layout: &layout,
@@ -168,7 +162,6 @@ pub(super) fn apply_text_for_layer(input: TextLayerInput<'_>) {
         return;
     };
 
-    let cpu_started = std::time::Instant::now();
     let cpu_base: Result<Rc<Texture>, Diag> = if let Some(hit) = text.cached_base(&id, base_key) {
         Ok(hit)
     } else if let Some(asset) = asset_identity_base(ctx, layers, textures, gpu, targets, bases, &id, &raw) {
@@ -187,8 +180,6 @@ pub(super) fn apply_text_for_layer(input: TextLayerInput<'_>) {
                 }
                 cpu_info.readback_us = cpu_info.readback_us.saturating_add(info.readback_us);
                 cpu_info.readbacks = cpu_info.readbacks.saturating_add(info.readbacks);
-                cpu_info.asset_us = cpu_info.asset_us.saturating_add(info.asset_us);
-                cpu_info.asset_bytes = cpu_info.asset_bytes.saturating_add(info.asset_bytes);
                 let texture = Rc::new(texture);
                 text.store_base(&id, base_key, Rc::clone(&texture));
                 Ok(texture)
@@ -196,7 +187,6 @@ pub(super) fn apply_text_for_layer(input: TextLayerInput<'_>) {
             Err(reason) => Err(reason),
         }
     };
-    *cpu_base_us = cpu_base_us.saturating_add(u64::try_from(cpu_started.elapsed().as_micros()).unwrap_or(u64::MAX));
     let images = text_images_for_draws(textures, draws);
     let image_missing = draws.iter().any(|draw| {
         draw.image

@@ -146,39 +146,17 @@ pub struct Vm {
     pub(super) unfused: bool,
 
     pub(super) hit_mark: Vec<u64>,
-
-    pub(super) prof_commands: bool,
-
-    pub(super) prof_ns: Vec<u64>,
-
-    pub(super) prof_calls: u64,
     pub(super) fused_commands: Option<usize>,
     pub(super) aot_stats: AotStats,
     pub(super) native_profile: Option<Box<NativeProfile>>,
     #[cfg(yu_aot)]
     pub(super) archive_compatible: std::cell::OnceCell<bool>,
 
-    pub(super) prof_sample: u64,
-
-    pub(super) prof_hits: Vec<u64>,
-
     pub(super) globals_restore: Vec<GlobalRestore>,
 
     pub(super) last_global_restore: Vec<Option<u64>>,
-
-    pub(super) varact_calls: u64,
-    pub(super) varact_init_calls: u64,
-    pub(super) varact_type_calls: u64,
     pub(super) restore_skips: u64,
     pub(super) restore_rows: u64,
-
-    pub(super) prof_varact_sites: BTreeMap<(u32, u32), u64>,
-
-    pub(super) prof_sites: rustc_hash::FxHashMap<(u8, u32, u32), u64>,
-
-    pub(super) varact_ops: [u64; 8],
-
-    pub(super) varact_bytes: u64,
 
     pub(super) script_slot_hits: u64,
 
@@ -225,4 +203,5 @@ pub struct Vm {
     pub(super) movie: MovieState,
 
     pub(super) movie_host: Option<Box<dyn yu_model::event::MovieHost>>,
+    pub(super) prof: crate::vm::profiler::VmProfiler,
 }

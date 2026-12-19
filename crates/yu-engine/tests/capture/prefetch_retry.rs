@@ -77,7 +77,7 @@ pub(super) fn normal_runtime_prefetch_retries_deferred_image_op_without_preload(
     assert_eq!(store.prefetch_request(&[b"late.png".to_vec()]), 1);
     loop {
         store.begin_frame();
-        if store.prefetch_stats().4 == 0 {
+        if store.prefetch_stats().pending == 0 {
             break;
         }
         std::thread::sleep(std::time::Duration::from_millis(1));
@@ -137,7 +137,7 @@ pub(super) fn normal_runtime_prefetch_missing_asset_recovery_without_preload() {
     assert_eq!(store.prefetch_request(&[b"late.png".to_vec()]), 1);
     loop {
         store.begin_frame();
-        if store.prefetch_stats().4 == 0 {
+        if store.prefetch_stats().pending == 0 {
             break;
         }
         std::thread::sleep(std::time::Duration::from_millis(1));

@@ -151,10 +151,11 @@ fn render_phases_exclude_reused_frames_and_keep_peak_sample() {
     let mut stats = StepStats::new("test", false, false, 0);
 
     let phases = RenderPhases {
-        plan_us: 2000,
-
-        submit_us: 500,
-
+        timing: yu_render::core::RenderTiming {
+            plan_us: 2000,
+            submit_us: 500,
+            ..Default::default()
+        },
         ..Default::default()
     };
 
@@ -167,8 +168,10 @@ fn render_phases_exclude_reused_frames_and_keep_peak_sample() {
         true,
         1.0,
         Some(RenderPhases {
-            readback_us: 1000,
-
+            timing: yu_render::core::RenderTiming {
+                readback_us: 1000,
+                ..Default::default()
+            },
             ..Default::default()
         }),
     );
@@ -186,8 +189,10 @@ fn render_phases_exclude_reused_frames_and_keep_peak_sample() {
         true,
         1.5,
         Some(RenderPhases {
-            submit_us: 1200,
-
+            timing: yu_render::core::RenderTiming {
+                submit_us: 1200,
+                ..Default::default()
+            },
             ..Default::default()
         }),
     );

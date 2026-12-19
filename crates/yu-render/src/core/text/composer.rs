@@ -12,7 +12,6 @@ use yu_gfx::TextLayoutFrame;
 
 use crate::core::RenderTuning;
 use crate::core::text::ComposeCacheEntry;
-use crate::core::text::ComposeFrameStats;
 use crate::core::text::DecodedDisplay;
 use crate::core::text::FaceFallback;
 use crate::core::text::FaceKey;
@@ -62,8 +61,6 @@ pub struct TextComposer {
     pub(super) host_font_bytes: Vec<std::sync::Arc<Vec<u8>>>,
 
     pub(super) cache_clock: u64,
-
-    pub(super) frame_stats: ComposeFrameStats,
 }
 
 impl Default for TextComposer {
@@ -129,14 +126,5 @@ impl TextComposer {
             stats.merge(self.paint_layout(&mut out.rgba, out.width, out.height, layout));
         }
         (Some(out), stats)
-    }
-
-    pub fn begin_frame_stats(&mut self) {
-        self.frame_stats = ComposeFrameStats::default();
-    }
-
-    #[must_use]
-    pub fn take_frame_stats(&mut self) -> ComposeFrameStats {
-        std::mem::take(&mut self.frame_stats)
     }
 }

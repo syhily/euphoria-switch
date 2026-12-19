@@ -2022,6 +2022,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "yu-export"
+version = "2.0.0"
+dependencies = [
+ "yu-diag",
+ "yu-engine",
+ "yu-format",
+ "yu-model",
+ "yu-vfs",
+ "yu-vm",
+]
+
+[[package]]
 name = "yu-font"
 version = "2.0.0"
 dependencies = [

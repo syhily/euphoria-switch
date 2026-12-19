@@ -96,23 +96,6 @@ impl TextPaintStats {
     }
 }
 
-#[derive(Clone, Copy, Debug, Default)]
-pub struct ComposeFrameStats {
-    pub hits: u32,
-    pub incremental: u32,
-    pub full_bakes: u32,
-    pub bake_ms: f64,
-    pub hash_ms: f64,
-    pub paint_ms: f64,
-    pub base_ms: f64,
-
-    pub max_dims: (u32, u32),
-
-    pub base_cache_hits: u32,
-
-    pub base_cache_stores: u32,
-}
-
 pub struct ComposeCacheEntry {
     revision: u64,
     base_key: u64,

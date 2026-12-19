@@ -20,7 +20,7 @@ pub fn split_leading_command(line: &str) -> (Option<String>, Option<String>) {
     }
 }
 
-pub(in crate::export) fn leading_command_end(line: &str) -> Option<(String, usize)> {
+pub(crate) fn leading_command_end(line: &str) -> Option<(String, usize)> {
     let chars: Vec<char> = line.chars().collect();
     if chars.first() != Some(&'\u{5C}') {
         return None;

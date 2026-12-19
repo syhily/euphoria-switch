@@ -7,7 +7,7 @@ pub(super) use write::write_manifest;
 pub(super) use write::write_text;
 pub(super) use write::write_translate_json;
 
-use crate::export::ExportReport;
+use crate::ExportReport;
 
 pub(super) fn safe_name(path: &str) -> String {
     let mut out = String::new();

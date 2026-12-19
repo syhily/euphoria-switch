@@ -1,4 +1,5 @@
 mod assemble;
+pub mod scenario_walk;
 mod sources;
 
 use std::fs::File;

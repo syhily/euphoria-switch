@@ -33,10 +33,11 @@ fn slot_num(flags: &[(u8, i64)], slot: Option<u8>) -> i64 {
 
 impl Vm {
     pub(crate) fn op_varact(&mut self, st: &ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
-        self.varact_calls = self.varact_calls.saturating_add(1);
-        if self.prof_commands {
+        self.prof.varact_calls = self.prof.varact_calls.saturating_add(1);
+        if self.prof.commands {
             *self
-                .prof_varact_sites
+                .prof
+                .varact_sites
                 .entry((self.cur_script, self.cur_pc))
                 .or_insert(0) += 1;
         }
@@ -143,7 +144,7 @@ impl Vm {
         if !flag_slot(flags, plan.type_slot) {
             return Ok(None);
         }
-        self.varact_type_calls = self.varact_type_calls.saturating_add(1);
+        self.prof.varact_type_calls = self.prof.varact_type_calls.saturating_add(1);
 
         let target = letv
             .or(set_lvalue)
@@ -175,7 +176,7 @@ impl Vm {
         if !flag_slot(flags, plan.init_slot) && !any_g {
             return Ok(None);
         }
-        self.varact_init_calls = self.varact_init_calls.saturating_add(1);
+        self.prof.varact_init_calls = self.prof.varact_init_calls.saturating_add(1);
         if !flag_slot(flags, plan.init_slot) {
             return Ok(Some(StepOutcome::Continue));
         }
@@ -309,35 +310,35 @@ impl Vm {
             }
         };
 
-        self.varact_bytes = self.varact_bytes.saturating_add(bytes.len() as u64);
+        self.prof.varact_bytes = self.prof.varact_bytes.saturating_add(bytes.len() as u64);
         let out = if flag_slot(flags, plan.copy_slot) || flag_slot(flags, plan.cut_slot) {
             let pos = slot_num(flags, plan.pos_slot).max(1) as usize;
             let len = slot_num(flags, plan.length_slot).max(0) as usize;
             if flag_slot(flags, plan.copy_slot) {
-                self.varact_ops[0] = self.varact_ops[0].saturating_add(1);
+                self.prof.varact_ops[0] = self.prof.varact_ops[0].saturating_add(1);
                 copy_chars(bytes, pos, len, codec)
             } else {
-                self.varact_ops[1] = self.varact_ops[1].saturating_add(1);
+                self.prof.varact_ops[1] = self.prof.varact_ops[1].saturating_add(1);
                 cut_chars(bytes, pos, len, codec)
             }
         } else if flag_slot(flags, plan.upper_slot) {
-            self.varact_ops[2] = self.varact_ops[2].saturating_add(1);
+            self.prof.varact_ops[2] = self.prof.varact_ops[2].saturating_add(1);
             ascii_case(bytes, true, codec)
         } else if flag_slot(flags, plan.upper2_slot) {
-            self.varact_ops[3] = self.varact_ops[3].saturating_add(1);
+            self.prof.varact_ops[3] = self.prof.varact_ops[3].saturating_add(1);
             fullwidth_case(bytes, true, codec)
         } else if flag_slot(flags, plan.lower_slot) {
-            self.varact_ops[4] = self.varact_ops[4].saturating_add(1);
+            self.prof.varact_ops[4] = self.prof.varact_ops[4].saturating_add(1);
             ascii_case(bytes, false, codec)
         } else if flag_slot(flags, plan.lower2_slot) {
-            self.varact_ops[5] = self.varact_ops[5].saturating_add(1);
+            self.prof.varact_ops[5] = self.prof.varact_ops[5].saturating_add(1);
             fullwidth_case(bytes, false, codec)
         } else if flag_slot(flags, plan.hantozen_slot) {
-            self.varact_ops[6] = self.varact_ops[6].saturating_add(1);
+            self.prof.varact_ops[6] = self.prof.varact_ops[6].saturating_add(1);
 
             crate::case_tables::hantozen_with(bytes, codec)
         } else if flag_slot(flags, plan.zentohan_slot) {
-            self.varact_ops[7] = self.varact_ops[7].saturating_add(1);
+            self.prof.varact_ops[7] = self.prof.varact_ops[7].saturating_add(1);
 
             crate::case_tables::zentohan_with(bytes, codec)
         } else {

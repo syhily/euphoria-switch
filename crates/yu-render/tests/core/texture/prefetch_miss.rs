@@ -16,7 +16,7 @@ fn prefetch_miss_falls_back_to_sync_load() {
     assert_eq!(store.prefetch_request(&[b"img/missing".to_vec()]), 0);
     assert!(store.resolve(b"img/missing").is_err());
     assert_eq!(
-        store.prefetch_stats().2,
+        store.prefetch_stats().errors,
         0,
         "pack read failures must not count as decode failures"
     );
@@ -57,7 +57,7 @@ fn missing_failure_recovers_through_prefetch_on_a_later_frame() {
     assert!(store.try_promote_for_upload(b"img/late"));
     let texture = store.resolve(b"img/late").expect("recovered asset");
     assert_eq!(texture.pixel(0, 0), Some([255, 0, 0, 255]));
-    assert_eq!(store.prefetch_stats().0, 1);
+    assert_eq!(store.prefetch_stats().hits, 1);
     assert_eq!(store.decoded_count(), 1);
 }
 
@@ -75,16 +75,16 @@ fn prefetch_budget_drops_results_but_sync_path_still_works() {
     assert_eq!(store.prefetch_request(&[b"img/a".to_vec(), b"img/b".to_vec()]), 2);
     wait_prefetch_idle(&mut store);
     assert_eq!(
-        store.prefetch_stats().3,
+        store.prefetch_stats().bytes,
         0,
         "over-budget results must not stay in the pool"
     );
-    assert!(store.prefetch_stats().1 >= 1, "over-budget must count as dropped");
+    assert!(store.prefetch_stats().dropped >= 1, "over-budget must count as dropped");
     assert_eq!(store.cache_len(), 0);
 
     let tex = store.resolve(b"img/a").expect("sync fallback");
     assert_eq!(tex.pixel(0, 0), Some([1, 2, 3, 255]));
-    assert_eq!(store.prefetch_stats().0, 0, "this one is not a prefetch hit");
+    assert_eq!(store.prefetch_stats().hits, 0, "this one is not a prefetch hit");
 }
 
 #[test]

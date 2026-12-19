@@ -10,18 +10,17 @@ use crate::stream::Stream;
 
 impl SoundState {
     pub fn take_decode_stats(&mut self) -> DecodeStats {
-        let (decode_us, decoded_frames, seeks, seek_us, slow_seeks, underruns, decode_errors) =
-            self.stream_counters.take();
+        let yu_sound_stream_snapshot = self.stream_counters.take();
         let stats = DecodeStats {
             full_decodes: self.full_decodes,
-            decode_us,
+            decode_us: yu_sound_stream_snapshot.decode_us,
             tick_decode_us: self.tick_decode_us,
-            decoded_frames,
-            seeks,
-            seek_us,
-            slow_seeks,
-            underruns,
-            decode_errors,
+            decoded_frames: yu_sound_stream_snapshot.decoded_frames,
+            seeks: yu_sound_stream_snapshot.seeks,
+            seek_us: yu_sound_stream_snapshot.seek_us,
+            slow_seeks: yu_sound_stream_snapshot.slow_seeks,
+            underruns: yu_sound_stream_snapshot.underruns,
+            decode_errors: yu_sound_stream_snapshot.decode_errors,
         };
         self.full_decodes = 0;
         self.tick_decode_us = 0;

@@ -124,16 +124,16 @@ impl Vm {
 
         st.pc = st.pc.wrapping_add(1);
 
-        let rate = self.prof_sample;
-        let sample = self.prof_commands && self.prof_calls.is_multiple_of(rate);
-        self.prof_calls = self.prof_calls.wrapping_add(1);
+        let rate = self.prof.sample;
+        let sample = self.prof.commands && self.prof.calls.is_multiple_of(rate);
+        self.prof.calls = self.prof.calls.wrapping_add(1);
         let opcode = usize::from(entry.opcode);
-        if self.prof_commands {
-            if let Some(slot) = self.prof_hits.get_mut(opcode) {
+        if self.prof.commands {
+            if let Some(slot) = self.prof.hits.get_mut(opcode) {
                 *slot = slot.saturating_add(1);
             }
             if sample {
-                *self.prof_sites.entry((entry.opcode, site.0, site.1)).or_insert(0) += 1;
+                *self.prof.sites.entry((entry.opcode, site.0, site.1)).or_insert(0) += 1;
             }
         }
         let profile_started = sample.then(Instant::now);
@@ -154,7 +154,7 @@ impl Vm {
         self.drain_extension_read_diags();
         if let Some(started) = profile_started {
             let ns = u64::try_from(started.elapsed().as_nanos()).unwrap_or(u64::MAX);
-            if let Some(slot) = self.prof_ns.get_mut(opcode) {
+            if let Some(slot) = self.prof.ns.get_mut(opcode) {
                 *slot = slot.saturating_add(ns.saturating_mul(rate));
             }
         }

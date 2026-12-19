@@ -91,18 +91,18 @@ impl StepStats {
         if self.peak_render.is_none_or(|peak| render_ms > peak.render_ms) {
             self.peak_render = Some(sample);
         }
-        if phases.submit_us > 0
+        if phases.timing.submit_us > 0
             && self
                 .peak_submit
-                .is_none_or(|peak| phases.submit_us > peak.phases.submit_us)
+                .is_none_or(|peak| phases.timing.submit_us > peak.phases.timing.submit_us)
         {
             self.peak_submit = Some(sample);
         }
         let us = [
-            phases.plan_us,
-            phases.encode_us,
-            phases.submit_us + phases.readback_us,
-            phases.tail_us,
+            phases.timing.plan_us,
+            phases.timing.encode_us,
+            phases.timing.submit_us + phases.timing.readback_us,
+            phases.timing.tail_us,
         ];
         for (sum, value) in self.phases.iter_mut().zip(us) {
             *sum += value as f64 / 1000.0;

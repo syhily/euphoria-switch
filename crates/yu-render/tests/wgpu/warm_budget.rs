@@ -175,7 +175,7 @@ fn warm_uploads_refill_after_worker_queue_saturates() {
     while !renderer.warm_uploads.is_empty() && std::time::Instant::now() < deadline {
         frame.frame += 1;
         renderer.render_frame_streaming(&frame).unwrap();
-        assert!(renderer.render_phases().uploads <= 1);
+        assert!(renderer.render_phases().transfer.uploads <= 1);
     }
     assert_eq!(
         keys.iter()

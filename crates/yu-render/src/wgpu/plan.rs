@@ -137,20 +137,9 @@ fn text_gpu_identity(revision: u64, signature: u64, raw_hash: u64, base_key: u64
 }
 
 #[derive(Default, Clone, Copy)]
-struct TextGpuStats {
-    layers: u64,
-    glyphs: u64,
-    draws: u64,
-    cached: u64,
-    fallback: u64,
-}
-
-#[derive(Default, Clone, Copy)]
-struct CpuBaseInfo {
-    readback_us: u64,
-    readbacks: u64,
-    asset_us: u64,
-    asset_bytes: u64,
+pub(crate) struct CpuBaseInfo {
+    pub(crate) readback_us: u64,
+    pub(crate) readbacks: u64,
 }
 
 const SOURCE_TEXT_SUFFIX: &[u8] = b"\0#t";

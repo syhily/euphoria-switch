@@ -8,6 +8,8 @@ mod load;
 mod movie;
 mod paths;
 mod prefetch;
+pub use prefetch::PrefetchStats;
+
 mod preload;
 mod store;
 

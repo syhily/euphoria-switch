@@ -59,101 +59,50 @@ impl IntoSkip for String {
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct RenderPhases {
+pub struct RenderTiming {
     pub plan_us: u64,
-
-    pub snap_us: u64,
-
     pub image_us: u64,
-
     pub text_us: u64,
-
-    pub copy_text_us: u64,
-
-    pub rest_us: u64,
-
     pub encode_us: u64,
-
     pub submit_us: u64,
     pub readback_us: u64,
     pub asset_upload_us: u64,
-    pub image_ops: u64,
-    pub copy_ops: u64,
     pub apply_copy_us: Option<u64>,
-
     pub tail_us: u64,
+}
 
-    pub text_bake_us: u64,
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct TextRenderPhases {
+    pub cpu_readback_us: u64,
+    pub cpu_readbacks: u64,
+}
 
-    pub text_hash_us: u64,
-
-    pub text_paint_us: u64,
-
-    pub text_base_us: u64,
-
-    pub text_cpu_base_us: u64,
-
-    pub text_cpu_readback_us: u64,
-    pub text_cpu_readbacks: u64,
-
-    pub text_cpu_asset_us: u64,
-    pub text_cpu_asset_bytes: u64,
-
-    pub text_cpu_cached: u64,
-    pub text_cpu_stores: u64,
-
-    pub text_gpu_layers: u64,
-    pub text_gpu_glyphs: u64,
-    pub text_gpu_draws: u64,
-    pub text_gpu_cached: u64,
-    pub text_gpu_fallback: u64,
-
-    pub image_paint_us: u64,
-
-    pub image_pixel_us: u64,
-
-    pub image_composite_us: u64,
-
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct RenderTransfer {
     pub uploads: u64,
-
     pub upload_bytes: u64,
-
     pub upload_asset_bytes: u64,
-
-    pub draw_calls: u64,
-
     pub readback_bytes: u64,
-
     pub copy_bytes: u64,
-
-    pub copy_count: u64,
-
-    pub snapshot_alloc: u64,
-
     pub decode_us: u64,
     pub decode_bytes: u64,
+}
 
-    pub image_merge_ops: u64,
-    pub image_merge2_ops: u64,
-    pub image_transition_ops: u64,
-    pub image_bitwise_ops: u64,
-    pub image_paint_ops: u64,
-    pub image_pixel_ops: u64,
-    pub image_sampled_ops: u64,
-
-    pub memo_chains: u64,
-    pub memo_hits: u64,
-
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct RenderPhases {
+    pub timing: RenderTiming,
+    pub text: TextRenderPhases,
+    pub transfer: RenderTransfer,
+    pub image_ops: u64,
+    pub copy_ops: u64,
+    pub draw_calls: u64,
+    pub copy_count: u64,
+    pub snapshot_alloc: u64,
     pub surface_passes: u64,
-
     pub blits: u64,
-
     pub alias_hits: u64,
-
     pub reused_layers: u64,
-
     pub materialized: u64,
-
     pub cpu_fallbacks: u64,
 }
 

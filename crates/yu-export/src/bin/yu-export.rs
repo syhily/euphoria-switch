@@ -1,11 +1,11 @@
 use std::path::Path;
 use std::path::PathBuf;
 
-use yu_engine::export::ExportFormat;
-use yu_engine::export::ExportOptions;
-use yu_engine::export::TextCodecChoice;
-use yu_engine::export::TextProfile;
 use yu_engine::project::Project;
+use yu_export::ExportFormat;
+use yu_export::ExportOptions;
+use yu_export::TextCodecChoice;
+use yu_export::TextProfile;
 
 fn main() {
     if let Err(error) = run() {
@@ -117,7 +117,7 @@ fn run() -> Result<(), String> {
             text_profile,
             ..ExportOptions::default()
         };
-        yu_engine::export::export_project(&project, Path::new(out), &options)
+        yu_export::export_project(&project, Path::new(out), &options)
     });
 
     match result {

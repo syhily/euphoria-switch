@@ -1,9 +1,11 @@
 mod characters;
+mod output;
 mod profile;
 mod project;
 mod scenarios;
 mod text_codec;
 mod translate;
+pub mod unpack;
 
 pub use profile::ExportFormat;
 pub use profile::ExportOptions;
@@ -14,22 +16,19 @@ pub use profile::TextProfile;
 pub use project::export_project;
 pub use scenarios::clean_line;
 pub use scenarios::extract_macros;
-pub(crate) use scenarios::find_scenario_dirs;
 pub use scenarios::group_arg_literals;
 pub use scenarios::quoted_segments;
 pub use scenarios::split_leading_command;
 pub use scenarios::text_quoted_segments;
-pub(crate) use scenarios::walk_files;
 use scenarios::window_payload;
 pub use translate::output_layout;
 pub use translate::summary;
 pub use translate::summary_translate;
+use yu_engine::Failure;
+use yu_engine::project::CODEC;
 use yu_vfs::DataSource;
 use yu_vfs::EntryKind;
 use yu_vfs::LookupKey;
-
-use crate::Failure;
-use crate::project::CODEC;
 
 const BOM: &[u8] = &[0xef, 0xbb, 0xbf];
 
@@ -110,11 +109,6 @@ fn trim_ascii(bytes: &[u8]) -> &[u8] {
 fn word_payload<'a>(group: &yu_format::script::ystb::Group, args: &'a [u8]) -> Option<&'a [u8]> {
     let window = group.windows.first()?;
     window_payload(&window.bytes, args)
-}
-
-fn is_scenario_dir(name: &str) -> bool {
-    let lower = name.to_ascii_lowercase();
-    lower == "scenario" || lower.ends_with("_scenario")
 }
 
 const CHARACTER_HEADER: [&str; 8] = [

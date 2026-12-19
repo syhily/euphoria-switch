@@ -1,3 +1,12 @@
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct PrefetchStats {
+    pub hits: u64,
+    pub dropped: u64,
+    pub errors: u64,
+    pub bytes: usize,
+    pub pending: usize,
+}
+
 use rustc_hash::FxHashSet;
 use yu_vfs::DataSource;
 
@@ -84,14 +93,14 @@ impl TextureStore {
     }
 
     #[must_use]
-    pub fn prefetch_stats(&self) -> (u64, u64, u64, usize, usize) {
-        (
-            self.prefetch_hits,
-            self.prefetch_dropped,
-            self.prefetch_errors,
-            self.prefetch_bytes,
-            self.prefetch.as_ref().map_or(0, |w| w.pending.len()),
-        )
+    pub fn prefetch_stats(&self) -> PrefetchStats {
+        PrefetchStats {
+            hits: self.prefetch_hits,
+            dropped: self.prefetch_dropped,
+            errors: self.prefetch_errors,
+            bytes: self.prefetch_bytes,
+            pending: self.prefetch.as_ref().map_or(0, |w| w.pending.len()),
+        }
     }
 
     #[cfg(feature = "backend-wgpu")]

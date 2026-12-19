@@ -1,3 +1,14 @@
+#[derive(Default)]
+pub(crate) struct StreamCountersSnapshot {
+    pub(crate) decode_us: u64,
+    pub(crate) decoded_frames: u64,
+    pub(crate) seeks: u64,
+    pub(crate) seek_us: u64,
+    pub(crate) slow_seeks: u64,
+    pub(crate) underruns: u64,
+    pub(crate) decode_errors: u64,
+}
+
 mod buffer;
 mod seek;
 mod window;
@@ -211,16 +222,16 @@ impl StreamCounters {
         self.errors.fetch_add(1, Ordering::Relaxed);
     }
 
-    pub(crate) fn take(&self) -> (u64, u64, u64, u64, u64, u64, u64) {
-        (
-            self.decode_us.swap(0, Ordering::Relaxed),
-            self.decoded_frames.swap(0, Ordering::Relaxed),
-            self.seeks.swap(0, Ordering::Relaxed),
-            self.seek_us.swap(0, Ordering::Relaxed),
-            self.slow_seeks.swap(0, Ordering::Relaxed),
-            self.underruns.swap(0, Ordering::Relaxed),
-            self.errors.swap(0, Ordering::Relaxed),
-        )
+    pub(crate) fn take(&self) -> StreamCountersSnapshot {
+        StreamCountersSnapshot {
+            decode_us: self.decode_us.swap(0, Ordering::Relaxed),
+            decoded_frames: self.decoded_frames.swap(0, Ordering::Relaxed),
+            seeks: self.seeks.swap(0, Ordering::Relaxed),
+            seek_us: self.seek_us.swap(0, Ordering::Relaxed),
+            slow_seeks: self.slow_seeks.swap(0, Ordering::Relaxed),
+            underruns: self.underruns.swap(0, Ordering::Relaxed),
+            decode_errors: self.errors.swap(0, Ordering::Relaxed),
+        }
     }
 }
 

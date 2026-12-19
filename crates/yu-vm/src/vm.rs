@@ -104,6 +104,7 @@ mod boot;
 mod events;
 mod hosts;
 mod profile;
+mod profiler;
 mod step;
 mod tasks;
 mod vars;

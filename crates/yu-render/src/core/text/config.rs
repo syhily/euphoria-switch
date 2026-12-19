@@ -8,7 +8,6 @@ use yu_font::cache::CacheLimits;
 use yu_format::text::TextTransform;
 use yu_format::text::TunnelTable;
 
-use crate::core::text::ComposeFrameStats;
 use crate::core::text::composer::TextComposer;
 use crate::core::tuning::RenderTuning;
 
@@ -36,7 +35,6 @@ impl TextComposer {
             base_cache_enabled: tuning.text_base_cache,
             tuning,
             cache_clock: 0,
-            frame_stats: ComposeFrameStats::default(),
             host_font_bytes: Vec::new(),
         }
     }
@@ -72,7 +70,6 @@ impl TextComposer {
             base_cache_enabled: tuning.text_base_cache,
             tuning,
             cache_clock: 0,
-            frame_stats: ComposeFrameStats::default(),
             host_font_bytes: Vec::new(),
         }
     }

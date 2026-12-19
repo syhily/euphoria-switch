@@ -59,13 +59,14 @@ impl Vm {
 
     pub fn varact_stats(&self) -> [u64; 6] {
         let other = self
+            .prof
             .varact_calls
-            .saturating_sub(self.varact_init_calls)
-            .saturating_sub(self.varact_type_calls);
+            .saturating_sub(self.prof.varact_init_calls)
+            .saturating_sub(self.prof.varact_type_calls);
         [
-            self.varact_calls,
-            self.varact_init_calls,
-            self.varact_type_calls,
+            self.prof.varact_calls,
+            self.prof.varact_init_calls,
+            self.prof.varact_type_calls,
             other,
             self.restore_skips,
             self.restore_rows,
@@ -73,44 +74,45 @@ impl Vm {
     }
 
     pub fn take_varact_sites(&mut self, limit: usize) -> Vec<((u32, u32), u64)> {
-        let mut out: Vec<((u32, u32), u64)> = self.prof_varact_sites.iter().map(|(k, v)| (*k, *v)).collect();
+        let mut out: Vec<((u32, u32), u64)> = self.prof.varact_sites.iter().map(|(k, v)| (*k, *v)).collect();
         out.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
         out.truncate(limit);
-        self.prof_varact_sites.clear();
+        self.prof.varact_sites.clear();
         out
     }
 
     pub fn varact_op_stats(&self) -> ([u64; 8], u64) {
-        (self.varact_ops, self.varact_bytes)
+        (self.prof.varact_ops, self.prof.varact_bytes)
     }
 
     pub fn set_command_profile_sample(&mut self, sample: u64) {
-        self.prof_sample = sample.max(1);
+        self.prof.sample = sample.max(1);
     }
 
     pub fn set_command_profile(&mut self, on: bool) {
-        self.prof_commands = on;
+        self.prof.commands = on;
     }
 
     pub fn reset_command_profile(&mut self) {
-        self.prof_ns.fill(0);
-        self.prof_hits.fill(0);
-        self.prof_calls = 0;
-        self.prof_varact_sites.clear();
-        self.prof_sites.clear();
-        self.varact_calls = 0;
-        self.varact_init_calls = 0;
-        self.varact_type_calls = 0;
+        self.prof.ns.fill(0);
+        self.prof.hits.fill(0);
+        self.prof.calls = 0;
+        self.prof.varact_sites.clear();
+        self.prof.sites.clear();
+        self.prof.varact_calls = 0;
+        self.prof.varact_init_calls = 0;
+        self.prof.varact_type_calls = 0;
         self.restore_skips = 0;
         self.restore_rows = 0;
-        self.varact_ops = [0; 8];
-        self.varact_bytes = 0;
+        self.prof.varact_ops = [0; 8];
+        self.prof.varact_bytes = 0;
     }
 
     pub fn take_command_profile(&mut self, limit: usize) -> (Vec<(String, u64, u64)>, u64) {
-        let total_ns = self.prof_ns.iter().copied().fold(0u64, u64::saturating_add);
+        let total_ns = self.prof.ns.iter().copied().fold(0u64, u64::saturating_add);
         let mut rows: Vec<(String, u64, u64)> = self
-            .prof_ns
+            .prof
+            .ns
             .iter()
             .enumerate()
             .filter(|(_, ns)| **ns > 0)
@@ -120,15 +122,15 @@ impl Vm {
                     .and_then(|index| self.tables.boot.yscm.command(index))
                     .map(|decl| decl.name.clone())
                     .unwrap_or_else(|| format!("#{index}"));
-                let hits = self.prof_hits.get(index).copied().unwrap_or(0);
+                let hits = self.prof.hits.get(index).copied().unwrap_or(0);
                 (name, hits, *ns)
             })
             .collect();
         rows.sort_by(|a, b| b.2.cmp(&a.2).then_with(|| a.0.cmp(&b.0)));
         rows.truncate(limit);
-        self.prof_ns.fill(0);
-        self.prof_hits.fill(0);
-        self.prof_calls = 0;
+        self.prof.ns.fill(0);
+        self.prof.hits.fill(0);
+        self.prof.calls = 0;
         (rows, total_ns)
     }
 

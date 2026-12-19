@@ -218,12 +218,11 @@ pub(crate) fn plan(input: PlanInput<'_>) -> Result<(FramePlan, RenderReport, Ren
     }
     let t_ops = started.elapsed() - mark_ops;
     let mark_text = started.elapsed();
-    text.begin_frame_stats();
     if let Some(gpu_text) = text_gpu.as_mut() {
         gpu_text.begin_frame();
     }
     let mut text_jobs: Vec<crate::wgpu::text_gpu::TextGpuJob> = Vec::new();
-    let (text_cpu_base_us, text_cpu_info, text_gpu_stats) = apply_text(TextPassInput {
+    let text_cpu_info = apply_text(TextPassInput {
         ctx,
         frame,
         layers: &layer_index,
@@ -241,7 +240,6 @@ pub(crate) fn plan(input: PlanInput<'_>) -> Result<(FramePlan, RenderReport, Ren
         text_jobs: &mut text_jobs,
         tuning,
     });
-    let text_stats = text.take_frame_stats();
     let mark_text_done = started.elapsed();
     plan_offscreen_pass_ops(PassOpsInput {
         acc: &mut acc,
@@ -292,10 +290,7 @@ pub(crate) fn plan(input: PlanInput<'_>) -> Result<(FramePlan, RenderReport, Ren
         stats: &stats,
         t_ops,
         t_text,
-        text_cpu_base_us,
         text_cpu_info: &text_cpu_info,
-        text_gpu_stats: &text_gpu_stats,
-        text_stats: &text_stats,
         timing,
         total,
         textures,

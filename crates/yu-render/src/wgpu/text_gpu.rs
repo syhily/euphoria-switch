@@ -32,8 +32,6 @@ pub(crate) struct TextGpuJob {
     pub base: Rc<TexRef>,
     pub target: Rc<TexRef>,
     bind_group: wgpu::BindGroup,
-    pub draw_count: u32,
-    pub glyphs: u32,
     pub copy_base: bool,
 }
 
@@ -269,8 +267,6 @@ impl TextGpuRenderer {
                 base: Rc::clone(&base),
                 target: Rc::clone(&target),
                 bind_group,
-                draw_count,
-                glyphs: if copy_base { glyph_keys.unique_len() as u32 } else { 0 },
                 copy_base,
             });
             copy_base = false;

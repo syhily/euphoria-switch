@@ -192,21 +192,21 @@ impl WgpuRenderer {
 
         *self.screen_surface.borrow_mut() = self.targets.screen().map(surfaces::TexRef::from_target);
         let t_readback = started.elapsed() - t_read0;
-        phases.plan_us = t_plan.as_micros() as u64;
-        phases.encode_us = t_encode.as_micros() as u64;
+        phases.timing.plan_us = t_plan.as_micros() as u64;
+        phases.timing.encode_us = t_encode.as_micros() as u64;
         if needs_cpu_screen {
-            phases.readback_us = t_readback.as_micros() as u64;
+            phases.timing.readback_us = t_readback.as_micros() as u64;
         } else {
-            phases.submit_us = t_readback.as_micros() as u64;
+            phases.timing.submit_us = t_readback.as_micros() as u64;
         }
-        phases.asset_upload_us = self.gpu_textures.asset_upload_us.saturating_sub(asset_us_before);
+        phases.timing.asset_upload_us = self.gpu_textures.asset_upload_us.saturating_sub(asset_us_before);
         phases.draw_calls = draw_calls;
-        phases.copy_bytes = self.frame_copy_bytes;
+        phases.transfer.copy_bytes = self.frame_copy_bytes;
         phases.copy_count = self.frame_copy_count;
         phases.snapshot_alloc = self.targets.resource_counts().2.saturating_sub(snapshots_before) as u64;
-        phases.uploads = self.gpu_textures.total_uploads - uploads_before;
-        phases.upload_bytes = self.gpu_textures.total_upload_bytes - bytes_before;
-        phases.upload_asset_bytes = self.gpu_textures.asset_upload_bytes.saturating_sub(asset_before);
+        phases.transfer.uploads = self.gpu_textures.total_uploads - uploads_before;
+        phases.transfer.upload_bytes = self.gpu_textures.total_upload_bytes - bytes_before;
+        phases.transfer.upload_asset_bytes = self.gpu_textures.asset_upload_bytes.saturating_sub(asset_before);
 
         let readback_bytes;
         let surface = match scale {
@@ -224,7 +224,7 @@ impl WgpuRenderer {
                 let surface =
                     self.scale_readback
                         .read_now(&self.ctx, &target.texture, output.width, output.height, encoder)?;
-                phases.readback_us += (started.elapsed() - scale_start).as_micros() as u64;
+                phases.timing.readback_us += (started.elapsed() - scale_start).as_micros() as u64;
                 readback_bytes = screen_readback_bytes + surface.rgba.len() as u64;
                 Arc::new(surface)
             }
@@ -242,8 +242,9 @@ impl WgpuRenderer {
         };
         self.backbuffer = Some(screen_surface);
         let total = started.elapsed();
-        phases.tail_us = (total.as_micros() as u64)
-            .saturating_sub(phases.plan_us + phases.encode_us + phases.submit_us + phases.readback_us);
+        phases.timing.tail_us = (total.as_micros() as u64).saturating_sub(
+            phases.timing.plan_us + phases.timing.encode_us + phases.timing.submit_us + phases.timing.readback_us,
+        );
         if timing {
             log::trace!(
                 target: "yu-render",
@@ -251,14 +252,14 @@ impl WgpuRenderer {
                 total.as_secs_f64() * 1e3,
                 t_plan.as_secs_f64() * 1e3,
                 t_encode.as_secs_f64() * 1e3,
-                phases.submit_us as f64 / 1000.0,
-                phases.readback_us as f64 / 1000.0,
-                phases.tail_us as f64 / 1000.0,
-                phases.uploads,
-                phases.upload_bytes,
+                phases.timing.submit_us as f64 / 1000.0,
+                phases.timing.readback_us as f64 / 1000.0,
+                phases.timing.tail_us as f64 / 1000.0,
+                phases.transfer.uploads,
+                phases.transfer.upload_bytes,
             );
         }
-        phases.readback_bytes = readback_bytes;
+        phases.transfer.readback_bytes = readback_bytes;
         self.last_phases = phases;
         let stats = GpuStats {
             adapter: self.ctx.adapter_info.clone(),

@@ -27,7 +27,6 @@ impl TextComposer {
         let entry = self.base_cache.get_mut(&key)?;
         self.cache_clock += 1;
         entry.last_use = self.cache_clock;
-        self.frame_stats.base_cache_hits += 1;
         Some(Rc::clone(&entry.texture))
     }
 
@@ -57,7 +56,6 @@ impl TextComposer {
                 self.base_cache_bytes = self.base_cache_bytes.saturating_sub(old.bytes);
             }
         }
-        self.frame_stats.base_cache_stores += 1;
         self.cache_clock += 1;
         self.base_cache.insert(
             key,

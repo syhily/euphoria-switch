@@ -8,7 +8,6 @@ use crate::core::TextComposer;
 use crate::wgpu::device::GpuContext;
 use crate::wgpu::passes::Accum;
 use crate::wgpu::passes::merge_text_stats;
-use crate::wgpu::plan::TextGpuStats;
 use crate::wgpu::plan::image::finish_content;
 use crate::wgpu::plan::text_gpu_identity;
 use crate::wgpu::surfaces::Content;
@@ -22,7 +21,6 @@ pub(super) struct GpuTextLayerInput<'a> {
     pub(super) ctx: &'a GpuContext,
     pub(super) dims: &'a (u32, u32),
     pub(super) draws: &'a [&'a TextDraw],
-    pub(super) gpu_stats: &'a mut TextGpuStats,
     pub(super) has_image_glyph: &'a bool,
     pub(super) id: &'a LayerId,
     pub(super) layout: &'a Option<&'a TextLayoutFrame>,
@@ -44,7 +42,6 @@ pub(super) fn try_gpu_text_layer(input: GpuTextLayerInput<'_>) -> Option<()> {
         ctx,
         dims,
         draws,
-        gpu_stats,
         has_image_glyph,
         id,
         layout,
@@ -110,7 +107,6 @@ pub(super) fn try_gpu_text_layer(input: GpuTextLayerInput<'_>) -> Option<()> {
                         ..crate::core::TextPaintStats::default()
                     },
                 );
-                gpu_stats.cached += 1;
                 let content = finish_content(surfaces, target, dims.0, dims.1, raw.display, Some(raw.bilinear));
                 surfaces.set_text_content(id, content.clone(), raw.clone());
                 surfaces.note_text_baked(id, *revision, *signature, raw.hash);
@@ -127,10 +123,7 @@ pub(super) fn try_gpu_text_layer(input: GpuTextLayerInput<'_>) -> Option<()> {
                             ..crate::core::TextPaintStats::default()
                         },
                     );
-                    gpu_stats.layers += 1;
                     for job in jobs {
-                        gpu_stats.glyphs += u64::from(job.glyphs);
-                        gpu_stats.draws += u64::from(job.draw_count);
                         text_jobs.push(job);
                     }
                     let content = finish_content(surfaces, target, dims.0, dims.1, raw.display, Some(raw.bilinear));
@@ -148,7 +141,6 @@ pub(super) fn try_gpu_text_layer(input: GpuTextLayerInput<'_>) -> Option<()> {
                             id.display(), draws.len(), gpu_glyphs, raw.width, raw.height
                         );
                     }
-                    gpu_stats.fallback += 1;
                 }
             }
         } else {
@@ -173,7 +165,6 @@ pub(super) fn try_gpu_text_layer(input: GpuTextLayerInput<'_>) -> Option<()> {
                     id.display(), draws.len(), gpu_glyphs, raw.width, raw.height
                 );
             }
-            gpu_stats.fallback += 1;
         }
     }
     Some(())

@@ -1,16 +1,16 @@
+use yu_engine::Failure;
+use yu_engine::project::CODEC;
+use yu_engine::project::scenario_walk::find_scenario_dirs;
+use yu_engine::project::scenario_walk::walk_files;
 use yu_vfs::DataSource;
 use yu_vfs::LookupKey;
 
-use crate::Failure;
-use crate::export::AUTO_SAMPLE_BYTES;
-use crate::export::is_text_sample;
-use crate::export::scenarios::find_scenario_dirs;
-use crate::export::scenarios::scenario_variant;
-use crate::export::scenarios::walk_files;
-use crate::export::trim_ascii;
-use crate::project::CODEC;
+use crate::AUTO_SAMPLE_BYTES;
+use crate::is_text_sample;
+use crate::scenarios::scenario_variant;
+use crate::trim_ascii;
 
-pub(in crate::export) fn scenario_text_samples(source: &dyn DataSource) -> Result<Vec<Vec<u8>>, Failure> {
+pub(crate) fn scenario_text_samples(source: &dyn DataSource) -> Result<Vec<Vec<u8>>, Failure> {
     let mut dirs = Vec::new();
     find_scenario_dirs(source, &[], "", 0, None, &mut dirs)?;
     let mut out = Vec::new();
@@ -65,7 +65,7 @@ pub(in crate::export) fn scenario_text_samples(source: &dyn DataSource) -> Resul
     Ok(out)
 }
 
-pub(in crate::export) fn window_payload<'a>(window: &[u8; 12], args: &'a [u8]) -> Option<&'a [u8]> {
+pub(crate) fn window_payload<'a>(window: &[u8; 12], args: &'a [u8]) -> Option<&'a [u8]> {
     let len = u32::from_le_bytes(window[4..8].try_into().ok()?) as usize;
     let off = u32::from_le_bytes(window[8..12].try_into().ok()?) as usize;
     if len == 0 {
@@ -74,7 +74,7 @@ pub(in crate::export) fn window_payload<'a>(window: &[u8; 12], args: &'a [u8]) -
     args.get(off..off.checked_add(len)?)
 }
 
-pub(in crate::export) fn group_literal_bytes<'a>(
+pub(crate) fn group_literal_bytes<'a>(
     group: &yu_format::script::ystb::Group,
     args: &'a [u8],
     codec: yu_format::Codec,
@@ -119,7 +119,7 @@ pub fn text_quoted_segments(bytes: &[u8]) -> Vec<&[u8]> {
     out
 }
 
-pub(in crate::export) fn group_literals(
+pub(crate) fn group_literals(
     group: &yu_format::script::ystb::Group,
     args: &[u8],
     codec: yu_format::Codec,
@@ -151,7 +151,7 @@ pub fn group_arg_literals(
     out
 }
 
-pub(in crate::export) fn decode_text(
+pub(crate) fn decode_text(
     codec: yu_format::Codec,
     tunnel: Option<&yu_format::text::TunnelTable>,
     bytes: &[u8],
@@ -163,7 +163,7 @@ pub(in crate::export) fn decode_text(
     (chars.into_iter().collect(), invalid)
 }
 
-pub(in crate::export) fn text_literal_ok(text: &str, invalid: usize) -> bool {
+pub(crate) fn text_literal_ok(text: &str, invalid: usize) -> bool {
     if invalid > 0 || text.is_empty() || text.starts_with("es.") {
         return false;
     }
@@ -192,7 +192,7 @@ pub(in crate::export) fn text_literal_ok(text: &str, invalid: usize) -> bool {
     true
 }
 
-pub(in crate::export) fn looks_binary(bytes: &[u8]) -> bool {
+pub(crate) fn looks_binary(bytes: &[u8]) -> bool {
     bytes.len() > 4096
         || bytes
             .iter()

@@ -108,7 +108,7 @@ pub fn emit_fragmented_statement(
         ),
         Sink::Shift(v, string, push) => {
             let space = if *string { "Dollar" } else { "At" };
-            writeln!(out, "vm.store.shift_1d(VarRef::new(VarSpace::{space},{v}),r{val}.max(0) as usize,{push}).ok()?;vm.varact_calls=vm.varact_calls.saturating_add(1);")
+            writeln!(out, "vm.store.shift_1d(VarRef::new(VarSpace::{space},{v}),r{val}.max(0) as usize,{push}).ok()?;vm.prof.varact_calls=vm.prof.varact_calls.saturating_add(1);")
         }
         Sink::Else(next) => {
             if *next == 0 {

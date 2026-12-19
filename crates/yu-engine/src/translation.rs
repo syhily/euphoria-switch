@@ -187,10 +187,10 @@ fn collect_source_pairs(source: &dyn DataSource, script_key: [u8; 4]) -> Result<
 
 fn collect_scenario_pairs(source: &dyn DataSource, used: &mut BTreeSet<[u8; 2]>) -> Result<(), Failure> {
     let mut dirs = Vec::new();
-    crate::export::find_scenario_dirs(source, &[], "", 0, None, &mut dirs)?;
+    crate::project::scenario_walk::find_scenario_dirs(source, &[], "", 0, None, &mut dirs)?;
     for (dir_name, dir_bytes) in dirs {
         let mut files = Vec::new();
-        crate::export::walk_files(source, &dir_bytes, &dir_name, 0, &mut files)?;
+        crate::project::scenario_walk::walk_files(source, &dir_bytes, &dir_name, 0, &mut files)?;
         for (_rel, name_bytes) in files {
             let key = yu_vfs::LookupKey::new(&name_bytes, crate::project::CODEC)
                 .map_err(|e| Failure::runtime(format!("translation tunnel scan: invalid script key {e}")))?;

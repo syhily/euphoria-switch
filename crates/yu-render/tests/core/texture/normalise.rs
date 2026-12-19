@@ -1,4 +1,5 @@
 use yu_gfx::ImageFormat;
+use yu_render::core::texture::PrefetchStats;
 use yu_render::core::texture::*;
 use yu_test_support::evidence::get;
 use yu_test_support::evidence::ints;
@@ -163,7 +164,13 @@ fn prefetch_decodes_off_thread_and_promotes_without_second_decode() {
     assert!(store.prefetch_enabled());
     assert_eq!(store.prefetch_request(&[b"img/foo".to_vec()]), 1);
     wait_prefetch_idle(&mut store);
-    let (hits, dropped, errors, bytes, pending) = store.prefetch_stats();
+    let PrefetchStats {
+        hits,
+        dropped,
+        errors,
+        bytes,
+        pending,
+    } = store.prefetch_stats();
     assert_eq!((hits, dropped, errors, pending), (0, 0, 0, 0));
     assert!(bytes > 0, "background results must enter the prefetch pool");
     assert_eq!(store.cache_len(), 0, "prefetch must not write the main cache early");
@@ -174,7 +181,7 @@ fn prefetch_decodes_off_thread_and_promotes_without_second_decode() {
     assert_eq!(tex.pixel(1, 0), Some([0, 255, 0, 128]));
     assert_eq!(store.resolved_path(b"img/foo"), Some(b"img/foo.png".as_slice()));
     assert_eq!(store.decoded_count(), 1);
-    assert_eq!(store.prefetch_stats().0, 1);
+    assert_eq!(store.prefetch_stats().hits, 1);
     let _ = store.resolve(b"img/foo").expect("cached");
     assert_eq!(store.decoded_count(), 1, "the second lookup must hit the main cache");
 }

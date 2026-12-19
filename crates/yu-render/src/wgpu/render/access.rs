@@ -3,6 +3,7 @@ use std::rc::Rc;
 use yu_diag::Diag;
 use yu_gfx::CopyId;
 
+use crate::core::texture::PrefetchStats;
 use crate::wgpu::Surface;
 use crate::wgpu::VertexBufferSlot;
 use crate::wgpu::WgpuRenderer;
@@ -59,7 +60,13 @@ impl WgpuRenderer {
             .text_gpu
             .as_ref()
             .map_or_else(|| "-".to_string(), |text| text.atlas_stats());
-        let (pf_hits, _, pf_errors, pf_bytes, pf_pending) = self.textures.prefetch_stats();
+        let PrefetchStats {
+            hits: pf_hits,
+            errors: pf_errors,
+            bytes: pf_bytes,
+            pending: pf_pending,
+            ..
+        } = self.textures.prefetch_stats();
         format!(
             "created={} reused={} released={} mat={} passes={} blits={} dd={} dfr={} \
              dsw={} tel={} live={}/{}MB pooled={}/{}MB comps={} off={} snap={} \

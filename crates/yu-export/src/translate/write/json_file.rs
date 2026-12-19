@@ -1,13 +1,13 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
+use yu_engine::Failure;
+use yu_engine::project::Project;
 use yu_format::json;
 use yu_format::json::Value;
 
-use crate::Failure;
-use crate::export::ExportReport;
-use crate::export::TextProfile;
-use crate::project::Project;
+use crate::ExportReport;
+use crate::TextProfile;
 
 pub(crate) fn write_translate_json(
     project: &Project,

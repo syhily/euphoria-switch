@@ -26,7 +26,6 @@ use crate::wgpu::device::GpuContext;
 use crate::wgpu::passes::Accum;
 use crate::wgpu::pipelines::PipelineCache;
 use crate::wgpu::plan::CpuBaseInfo;
-use crate::wgpu::plan::TextGpuStats;
 use crate::wgpu::plan::TextUploads;
 use crate::wgpu::plan::content_region;
 use crate::wgpu::plan::fnv_bytes;
@@ -141,20 +140,8 @@ pub(super) fn content_cpu(
     let mut texture = if !contents.contains_key(id) {
         let layer = layers.get(id).copied();
         match layer.map(|layer| &layer.texture) {
-            Some(TextureRef::Asset(key)) => {
-                let t = std::time::Instant::now();
-                let texture = textures.resolve(key).cloned()?;
-                info.asset_us = u64::try_from(t.elapsed().as_micros()).unwrap_or(u64::MAX);
-                info.asset_bytes = texture.rgba.len() as u64;
-                texture
-            }
-            Some(TextureRef::Movie { asset, frame }) => {
-                let t = std::time::Instant::now();
-                let texture = textures.resolve_movie(asset, *frame).cloned()?;
-                info.asset_us = u64::try_from(t.elapsed().as_micros()).unwrap_or(u64::MAX);
-                info.asset_bytes = texture.rgba.len() as u64;
-                texture
-            }
+            Some(TextureRef::Asset(key)) => textures.resolve(key).cloned()?,
+            Some(TextureRef::Movie { asset, frame }) => textures.resolve_movie(asset, *frame).cloned()?,
             Some(TextureRef::SolidBlack1x1) => {
                 let rgba = layer.and_then(|layer| layer.fill).unwrap_or(SOLID_BLACK_PX);
                 return Ok((
@@ -310,7 +297,7 @@ pub(crate) struct TextPassInput<'a> {
     pub(crate) tuning: crate::core::RenderTuning,
 }
 
-pub(crate) fn apply_text(input: TextPassInput<'_>) -> (u64, CpuBaseInfo, TextGpuStats) {
+pub(crate) fn apply_text(input: TextPassInput<'_>) -> CpuBaseInfo {
     let TextPassInput {
         ctx,
         frame,
@@ -329,9 +316,7 @@ pub(crate) fn apply_text(input: TextPassInput<'_>) -> (u64, CpuBaseInfo, TextGpu
         text_jobs,
         tuning,
     } = input;
-    let mut cpu_base_us = 0u64;
     let mut cpu_info = CpuBaseInfo::default();
-    let mut gpu_stats = TextGpuStats::default();
     let mut ids: BTreeSet<LayerId> = frame.text_draws.iter().map(|d| d.target.clone()).collect();
     if let Some(layout) = &frame.text_layout
         && let Some(target) = &layout.target
@@ -363,11 +348,9 @@ pub(crate) fn apply_text(input: TextPassInput<'_>) -> (u64, CpuBaseInfo, TextGpu
             tuning,
             draws_by_target: &draws_by_target,
             ctx,
-            cpu_base_us: &mut cpu_base_us,
             cpu_info: &mut cpu_info,
-            gpu_stats: &mut gpu_stats,
         });
     }
 
-    (cpu_base_us, cpu_info, gpu_stats)
+    cpu_info
 }

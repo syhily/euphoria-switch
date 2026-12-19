@@ -1,5 +1,3 @@
-use std::time::Instant;
-
 use yu_gfx::LayerId;
 use yu_gfx::TextLayoutFrame;
 
@@ -90,7 +88,6 @@ impl TextComposer {
                         unreachable!("baked_visible must come from Layout entries only");
                     };
                     let stats = stats.paint_stats(layout.chars);
-                    self.frame_stats.hits += 1;
                     let composed = ComposedLayer {
                         texture: Rc::clone(&hit.texture),
                         hash: hit.hash,
@@ -101,7 +98,6 @@ impl TextComposer {
                     return Ok((Some(composed), stats));
                 }
                 Some(baked) if visible > baked => {
-                    self.frame_stats.incremental += 1;
                     let CachedKind::Layout {
                         stats: cached_stats, ..
                     } = &hit.kind
@@ -114,7 +110,6 @@ impl TextComposer {
                         Ok(texture) => texture,
                         Err(rc) => (*rc).clone(),
                     };
-                    let t0 = Instant::now();
                     let painted = self.paint_layout_range(
                         &mut texture.rgba,
                         texture.width,
@@ -133,13 +128,8 @@ impl TextComposer {
                             for d in tail.diags {
                                 stats.note(&d);
                             }
-                            let paint_t = t0.elapsed();
-                            let h0 = Instant::now();
 
                             let hash = incremental_identity(hit.hash, revision, visible as u64, base_key);
-                            let hash_t = h0.elapsed();
-                            self.frame_stats.paint_ms += paint_t.as_secs_f64() * 1e3;
-                            self.frame_stats.hash_ms += hash_t.as_secs_f64() * 1e3;
                             let bytes = texture.rgba.len() as u64;
                             let texture = Rc::new(texture);
                             self.cache_bytes = self.cache_bytes + bytes - bytes_before;
@@ -184,26 +174,13 @@ impl TextComposer {
                 }
             }
         }
-
-        self.frame_stats.full_bakes += 1;
-        let b0 = Instant::now();
-        let r0 = Instant::now();
         let base = resolve_base()?;
-        self.frame_stats.base_ms += r0.elapsed().as_secs_f64() * 1e3;
         let base = match Rc::try_unwrap(base) {
             Ok(texture) => texture,
             Err(rc) => (*rc).clone(),
         };
         let (texture, stats) = self.compose_layer_layout_owned(base, layout);
-        let h0 = Instant::now();
         let hash = content_hash_rgba(texture.width, texture.height, &texture.rgba);
-        let hash_t = h0.elapsed();
-        let bake_t = b0.elapsed();
-        self.frame_stats.bake_ms += bake_t.as_secs_f64() * 1e3;
-        self.frame_stats.hash_ms += hash_t.as_secs_f64() * 1e3;
-        if (texture.width, texture.height) > self.frame_stats.max_dims {
-            self.frame_stats.max_dims = (texture.width, texture.height);
-        }
         let bytes = texture.rgba.len() as u64;
         let texture = Rc::new(texture);
         self.cache_bytes += bytes;
