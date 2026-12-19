@@ -5,11 +5,10 @@
 
 <h1 align="center">Euphoria Switch</h1>
 
-<p align="center">
-  A native Nintendo Switch port of <em>Euphoria HD</em>, built on the YU-RIS engine reimplementation from
-  <a href="https://github.com/NotFaceGUI/yuris-kernel">NotFaceGUI/yuris-kernel</a>.<br>
-  Full Simplified Chinese localization, native controller and touch input, and Horizon system saves.
-</p>
+A native Nintendo Switch port of **Euphoria HD**, built on a self-maintained YU-RIS engine implementation
+that lives entirely in this repository.
+
+Full Simplified Chinese localization, native controller and touch input, and Horizon system saves.
 
 <p align="center">
   <a href="https://github.com/syhily/euphoria-switch/releases"><img src="https://img.shields.io/github/v/release/syhily/euphoria-switch?include_prereleases&style=for-the-badge&label=release" alt="Release"></a>
@@ -67,6 +66,13 @@ for published builds and [docs/BUILD.md](docs/BUILD.md) for the full build and p
 
 See [docs/CONTROLS.md](docs/CONTROLS.md) for the full controller, touch, and pointer manual.
 
+## Engine and codebase
+
+The YU-RIS runtime in this repository was originally derived from
+[NotFaceGUI/yuris-kernel](https://github.com/NotFaceGUI/yuris-kernel), but it is now **independently maintained here**
+and has diverged substantially from upstream. We do not track, merge, or sync with upstream `yuris-kernel`. Every
+engine change is driven by the needs of this Switch port.
+
 ## Documentation
 
 | Document | Contents |
@@ -102,6 +108,9 @@ integrity. Use at your own risk.
 
 ## License
 
-- GPL-3.0-or-later, matching `yuris-kernel`. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
-- Third-party license texts are collected in [switch/licenses/](switch/licenses/) and packaged as `romfs:/licenses/`.
-- The bundled localization carries its own redistribution notice in [switch/licenses/Euphoria-Localization-License.txt](switch/licenses/Euphoria-Localization-License.txt).
+GPL-3.0-or-later. This codebase originated from `yuris-kernel` (see [NOTICE](NOTICE) for the original upstream
+  commit and third-party attributions) and is now maintained independently in this repository. See [LICENSE](LICENSE).
+
+Third-party license texts are collected in [switch/licenses/](switch/licenses/) and packaged as `romfs:/licenses/`.
+
+The bundled localization carries its own redistribution notice in [switch/licenses/Euphoria-Localization-License.txt](switch/licenses/Euphoria-Localization-License.txt).
