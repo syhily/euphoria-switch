@@ -49,7 +49,6 @@ fn ydg_vertical_tiles_are_assembled_into_one_image() {
 #[test]
 fn decode_normalizes_only_fully_transparent_rgb() {
     let encoded = qoi(3, 1, &[[1, 2, 3, 0], [4, 5, 6, 1], [7, 8, 9, 255]]);
-    let texture =
-        decode_asset(&encoded, yu_render::core::RenderTuning::default()).expect("decode qoi");
+    let texture = decode_asset(&encoded, yu_render::core::RenderTuning::default()).expect("decode qoi");
     assert_eq!(texture.rgba, [128, 128, 128, 0, 4, 5, 6, 1, 7, 8, 9, 255]);
 }

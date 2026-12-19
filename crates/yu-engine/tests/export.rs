@@ -99,10 +99,7 @@ fn gosub_arg_literals_keep_positions_for_empty_and_dynamic_params() {
 #[test]
 fn text_quoted_segments_reads_script_quote_styles() {
     let line = br#"\CHAR.NAME("A", 'B', `C`) // D"#;
-    assert_eq!(
-        text_quoted_segments(line),
-        vec![&b"A"[..], &b"B"[..], &b"C"[..]]
-    );
+    assert_eq!(text_quoted_segments(line), vec![&b"A"[..], &b"B"[..], &b"C"[..]]);
 }
 
 #[test]

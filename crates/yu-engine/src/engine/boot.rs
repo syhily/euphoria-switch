@@ -1,5 +1,5 @@
-mod boot_group;
-pub(super) use boot_group::boot;
+mod run;
+pub(super) use run::boot;
 
 use super::*;
 
@@ -42,12 +42,7 @@ impl StoreSampler {
         self.with_texture(texture, |texture| (texture.width, texture.height))
     }
 
-    pub(super) fn resolve_pixel(
-        &mut self,
-        texture: &TextureRef,
-        x: i64,
-        y: i64,
-    ) -> Option<[u8; 4]> {
+    pub(super) fn resolve_pixel(&mut self, texture: &TextureRef, x: i64, y: i64) -> Option<[u8; 4]> {
         if x < 0 || y < 0 {
             return None;
         }
@@ -86,11 +81,7 @@ pub(super) fn resolve_math3d_scale(opts: &EngineOptions, project: &Project) -> f
 pub(super) fn compare_reports(soft: &RenderReport, wgpu: &RenderReport) -> Result<(), Failure> {
     let fields = [
         ("layers", soft.layers as i64, wgpu.layers as i64),
-        (
-            "visible_layers",
-            soft.visible_layers as i64,
-            wgpu.visible_layers as i64,
-        ),
+        ("visible_layers", soft.visible_layers as i64, wgpu.visible_layers as i64),
         ("passes", soft.passes as i64, wgpu.passes as i64),
         (
             "offscreen_passes",
@@ -147,10 +138,7 @@ pub(super) fn device_options(opts: &EngineOptions) -> DeviceOptions {
     }
 }
 
-pub(super) fn host_paths(
-    save_root: &std::path::Path,
-    overrides: &HostPathOverrides,
-) -> yu_vm::vm::HostPaths {
+pub(super) fn host_paths(save_root: &std::path::Path, overrides: &HostPathOverrides) -> yu_vm::vm::HostPaths {
     crate::host_paths::resolve_host_paths(save_root, overrides, &HostPlatformHome::resolve())
 }
 
@@ -223,15 +211,11 @@ pub fn detect_save_container_version(root: &std::path::Path) -> Option<u32> {
 }
 
 pub fn first_version_cmp(window: &[u8]) -> Option<u32> {
-    let read = |at: usize| {
-        u32::from_le_bytes([window[at], window[at + 1], window[at + 2], window[at + 3]])
-    };
+    let read = |at: usize| u32::from_le_bytes([window[at], window[at + 1], window[at + 2], window[at + 3]]);
     let mut at = 0usize;
     while at < window.len() {
         let imm = match window[at] {
-            0x81 if at + 6 <= window.len()
-                && matches!(window[at + 1], 0xfa | 0xf9 | 0xfe | 0xff | 0xfb | 0xfd) =>
-            {
+            0x81 if at + 6 <= window.len() && matches!(window[at + 1], 0xfa | 0xf9 | 0xfe | 0xff | 0xfb | 0xfd) => {
                 Some(read(at + 2))
             }
 
@@ -248,7 +232,5 @@ pub fn first_version_cmp(window: &[u8]) -> Option<u32> {
 }
 
 pub(super) fn find_subslice(haystack: &[u8], needle: &[u8]) -> Option<usize> {
-    haystack
-        .windows(needle.len())
-        .position(|window| window == needle)
+    haystack.windows(needle.len()).position(|window| window == needle)
 }

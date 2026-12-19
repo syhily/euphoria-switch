@@ -1,12 +1,19 @@
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
+use std::sync::Mutex;
 
 use yu_diag::Diag;
-use yu_model::event::{ArgValue, Domain, SoundHost as SoundHostTrait, VmEvent};
+use yu_model::event::ArgValue;
+use yu_model::event::Domain;
+use yu_model::event::SoundHost as SoundHostTrait;
+use yu_model::event::VmEvent;
 use yu_model::tables::YscmTable;
 use yu_model::value::Value;
 
-use crate::error::{self, code};
-use crate::state::{QueryField, SoundCommand, SoundState};
+use crate::error::code;
+use crate::error::{self};
+use crate::state::QueryField;
+use crate::state::SoundCommand;
+use crate::state::SoundState;
 
 #[derive(Clone)]
 pub struct SoundHost {
@@ -76,12 +83,13 @@ impl SoundHostTrait for SoundHost {
                         self.state.lock().unwrap().apply_sound(&cmd);
                     }
                     "SOUNDEND" => {
-                        let id = args.iter().find(|(n, _)| n.as_ref() == "ID").and_then(
-                            |(_, v)| match v {
+                        let id = args
+                            .iter()
+                            .find(|(n, _)| n.as_ref() == "ID")
+                            .and_then(|(_, v)| match v {
                                 Value::Str(s) => Some(s.clone()),
                                 _ => None,
-                            },
-                        );
+                            });
                         if let Some(id) = id {
                             self.state.lock().unwrap().apply_soundend(&id);
                         }
@@ -106,13 +114,9 @@ impl SoundHostTrait for SoundHost {
             ));
         }
 
-        let decl = self
-            .yscm
-            .index_of("SOUNDINFO")
-            .and_then(|i| self.yscm.command(i as u8));
-        let name_of = |slot: u8| -> Option<&str> {
-            decl.and_then(|c| c.params.get(usize::from(slot)).map(|p| p.name.as_str()))
-        };
+        let decl = self.yscm.index_of("SOUNDINFO").and_then(|i| self.yscm.command(i as u8));
+        let name_of =
+            |slot: u8| -> Option<&str> { decl.and_then(|c| c.params.get(usize::from(slot)).map(|p| p.name.as_str())) };
         let mut id: Option<Vec<u8>> = None;
         let mut fields: Vec<QueryField> = Vec::new();
         for a in args {
@@ -137,10 +141,7 @@ impl SoundHostTrait for SoundHost {
             }
         }
         let Some(id) = id else {
-            return Err(error::recoverable(
-                code::ARG_MISSING,
-                "SOUNDINFO missing ID",
-            ));
+            return Err(error::recoverable(code::ARG_MISSING, "SOUNDINFO missing ID"));
         };
         self.state.lock().unwrap().query(&id, &fields)
     }

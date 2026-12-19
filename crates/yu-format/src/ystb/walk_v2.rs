@@ -69,10 +69,8 @@ pub(super) fn walk_v2(
         for slot in 0..usize::from(argc) {
             let w = at + slot * 12;
             let typ = code[w + 2];
-            let size =
-                u32::from_le_bytes([code[w + 4], code[w + 5], code[w + 6], code[w + 7]]) as usize;
-            let offset =
-                u32::from_le_bytes([code[w + 8], code[w + 9], code[w + 10], code[w + 11]]) as usize;
+            let size = u32::from_le_bytes([code[w + 4], code[w + 5], code[w + 6], code[w + 7]]) as usize;
+            let offset = u32::from_le_bytes([code[w + 8], code[w + 9], code[w + 10], code[w + 11]]) as usize;
             if typ != 0 && size > 0 {
                 let fits = offset.checked_add(size).is_some_and(|v| v <= expr_size);
                 if !fits {

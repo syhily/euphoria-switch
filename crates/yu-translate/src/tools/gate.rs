@@ -1,6 +1,8 @@
 use super::*;
 use crate::review::documents::Index;
-use crate::review::{export_translation, git_text, hash};
+use crate::review::export_translation;
+use crate::review::git_text;
+use crate::review::hash;
 
 struct Snapshot {
     _dir: tempfile::TempDir,
@@ -58,23 +60,14 @@ impl Draft {
             }
         }
         for link in docs.mismatches(&corpus.text) {
-            issues.insert(format!(
-                "exact replay {} {}",
-                link.title,
-                link.keys.join("、")
-            ));
+            issues.insert(format!("exact replay {} {}", link.title, link.keys.join("、")));
         }
         corpus.text.extend(extra);
         ensure!(
-            corpus.text.len() == corpus.jp.len()
-                && corpus.text.iter().all(|r| corpus.jp.contains_key(key(r))),
+            corpus.text.len() == corpus.jp.len() && corpus.text.iter().all(|r| corpus.jp.contains_key(key(r))),
             "Japanese and manuscript keys differ"
         );
-        Ok(Self {
-            docs,
-            corpus,
-            issues,
-        })
+        Ok(Self { docs, corpus, issues })
     }
     fn verdict(&self, r: &Value) -> (BTreeSet<String>, BTreeSet<String>) {
         let k = key(r);
@@ -114,16 +107,13 @@ fn compare(current: &Draft, base: Option<&Draft>, strict: bool) -> Result<()> {
     for r in &current.corpus.text {
         let k = key(r);
         let prev = previous.get(k);
-        let same = prev.is_some_and(|v| *v == r)
-            && base.is_some_and(|b| b.corpus.jp.get(k) == current.corpus.jp.get(k));
+        let same =
+            prev.is_some_and(|v| *v == r) && base.is_some_and(|b| b.corpus.jp.get(k) == current.corpus.jp.get(k));
         if !changed && same {
             continue;
         }
         let (errors, rules) = current.verdict(r);
-        let (prior, old_rules) = base
-            .zip(prev)
-            .map(|(b, row)| b.verdict(row))
-            .unwrap_or_default();
+        let (prior, old_rules) = base.zip(prev).map(|(b, row)| b.verdict(row)).unwrap_or_default();
         if rules != old_rules {
             affected.push(k);
         }
@@ -140,32 +130,18 @@ fn compare(current: &Draft, base: Option<&Draft>, strict: bool) -> Result<()> {
             "Terminology and mechanical decisions affect {} scenes, {} entries: {}",
             scenes.len(),
             affected.len(),
-            affected
-                .iter()
-                .take(12)
-                .copied()
-                .collect::<Vec<_>>()
-                .join("、")
+            affected.iter().take(12).copied().collect::<Vec<_>>().join("、")
         );
     }
     for risk in &risks {
         eprintln!("[TR401] {risk}");
     }
     if !failures.is_empty() {
-        let label = if base.is_some() {
-            "new violations"
-        } else {
-            "violations"
-        };
+        let label = if base.is_some() { "new violations" } else { "violations" };
         let message = format!(
             "{label} {} items:\n{}",
             failures.len(),
-            failures
-                .iter()
-                .take(20)
-                .cloned()
-                .collect::<Vec<_>>()
-                .join("\n")
+            failures.iter().take(20).cloned().collect::<Vec<_>>().join("\n")
         );
         if strict {
             bail!("{message}");
@@ -188,9 +164,7 @@ pub(super) fn run(p: &Project, mut args: Vec<String>) -> Result<i32> {
     let staged = flag(&mut args, "--staged");
     let diff = option(&mut args, "--diff")?;
     ensure!(
-        args.is_empty()
-            && (check || diff.is_some())
-            && !(staged && p.input != p.root.join("switch/translate")),
+        args.is_empty() && (check || diff.is_some()) && !(staged && p.input != p.root.join("switch/translate")),
         "rules --check [--strict] [--staged] or rules --diff REV [--staged]"
     );
     let index = staged.then(|| Snapshot::read(&p.root, None)).transpose()?;

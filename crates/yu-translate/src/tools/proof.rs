@@ -14,8 +14,7 @@ const NAMES: [(&str, &str); 11] = [
     ("聖", "圣"),
 ];
 fn numbers(s: &str) -> HashSet<String> {
-    static NUM: LazyLock<Regex> =
-        LazyLock::new(|| Regex::new("[0-9０-９]+|[〇零一二两三四五六七八九十百]+").unwrap());
+    static NUM: LazyLock<Regex> = LazyLock::new(|| Regex::new("[0-9０-９]+|[〇零一二两三四五六七八九十百]+").unwrap());
     let s = s.replace("二の腕", "");
     NUM.find_iter(&s)
         .map(|m| {
@@ -23,9 +22,7 @@ fn numbers(s: &str) -> HashSet<String> {
             let digit = |x: &str| match x {
                 "零" => Some(0),
                 "两" => Some(2),
-                _ if x.chars().count() == 1 => "〇一二三四五六七八九"
-                    .chars()
-                    .position(|c| x.starts_with(c)),
+                _ if x.chars().count() == 1 => "〇一二三四五六七八九".chars().position(|c| x.starts_with(c)),
                 _ => None,
             };
             if let Some((a, b)) = t.split_once('十') {
@@ -47,16 +44,11 @@ fn numbers(s: &str) -> HashSet<String> {
         .collect()
 }
 pub(super) fn scan(sid: u32, v: &Versions, catalog: &crate::terms::Catalog) {
-    static JP: LazyLock<Regex> =
-        LazyLock::new(|| Regex::new("[ぁ-ゖァ-ヺー「」『』〜・]").unwrap());
+    static JP: LazyLock<Regex> = LazyLock::new(|| Regex::new("[ぁ-ゖァ-ヺー「」『』〜・]").unwrap());
     let mut flags = vec![];
     let mut untranslated = 0;
     for (r, j, m, h) in v.entries() {
-        for f in catalog
-            .evaluate(key(r), j, m)
-            .into_iter()
-            .filter(|f| f.violation)
-        {
+        for f in catalog.evaluate(key(r), j, m).into_iter().filter(|f| f.violation) {
             flags.push(format!(
                 "  [{}] {} · {} · {}",
                 f.level.name(),
@@ -104,18 +96,14 @@ pub(super) fn scan(sid: u32, v: &Versions, catalog: &crate::terms::Catalog) {
     }
 }
 fn negative(j: &str) -> bool {
-    static NEG: LazyLock<Regex> = LazyLock::new(|| {
-        Regex::new("ません|なかった|だめ|駄目|違う|違っ|無理|やめろ|やめて|禁止").unwrap()
-    });
+    static NEG: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new("ません|なかった|だめ|駄目|違う|違っ|無理|やめろ|やめて|禁止").unwrap());
     NEG.is_match(j)
         || j.char_indices().any(|(i, c)| {
             let before = |excluded: &str| j[..i].ends_with(|x| excluded.contains(x));
             match c {
                 'な' => !before("つ") && j[i..].starts_with("ない"),
-                'ぬ' => {
-                    !before("死")
-                        && !j[i + c.len_utf8()..].starts_with(|x| "けるぐくいち".contains(x))
-                }
+                'ぬ' => !before("死") && !j[i + c.len_utf8()..].starts_with(|x| "けるぐくいち".contains(x)),
                 'ず' => !before("がわ必後なまたうき恥と") && !j[i..].starts_with("ずる"),
                 _ => false,
             }
@@ -134,18 +122,12 @@ fn exempt(j: &str, m: &str) -> bool {
     ].into_iter().map(|(a,b)|(Regex::new(a).unwrap(),Regex::new(b).unwrap())).collect()
     });
     let n = j.chars().count();
-    (n <= 40
-        && j.chars()
-            .filter(|&c| "ぁぃぅぇぉっー぀-ゖァ-ヺ".contains(c))
-            .count()
-            * 10
-            > n * 7)
+    (n <= 40 && j.chars().filter(|&c| "ぁぃぅぇぉっー぀-ゖァ-ヺ".contains(c)).count() * 10 > n * 7)
         || PAIRS.iter().any(|(a, b)| a.is_match(j) && b.is_match(m))
 }
 fn negation(j: &str, m: &str) -> Option<&'static str> {
-    static CN: LazyLock<Regex> = LazyLock::new(|| {
-        Regex::new("[不没别无非未莫休岂少]|哪里|怎么可|谁能|何曾|错[了世]|难以|难掩").unwrap()
-    });
+    static CN: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new("[不没别无非未莫休岂少]|哪里|怎么可|谁能|何曾|错[了世]|难以|难掩").unwrap());
     if !negative(j) || CN.is_match(m) || exempt(j, m) {
         return None;
     }
@@ -162,8 +144,7 @@ fn negation(j: &str, m: &str) -> Option<&'static str> {
 fn direction(j: &str, m: &str) -> Option<&'static str> {
     static PASS: LazyLock<Regex> =
         LazyLock::new(|| Regex::new("される|された|れている|れていた|られる|られた").unwrap());
-    static CAUS: LazyLock<Regex> =
-        LazyLock::new(|| Regex::new("させる|させた|させて|せる|せろ|せよ").unwrap());
+    static CAUS: LazyLock<Regex> = LazyLock::new(|| Regex::new("させる|させた|させて|せる|せろ|せよ").unwrap());
     if m.chars().count() < 14 {
         return None;
     }
@@ -180,10 +161,7 @@ fn direction(j: &str, m: &str) -> Option<&'static str> {
     }
 }
 pub(super) fn run(p: &Project, kind: &str, ids: Vec<u32>) -> Result<()> {
-    ensure!(
-        matches!(kind, "negation" | "direction"),
-        "proof negation|direction"
-    );
+    ensure!(matches!(kind, "negation" | "direction"), "proof negation|direction");
     let mut total = 0;
     let mut first = 0;
     for sid in ids {

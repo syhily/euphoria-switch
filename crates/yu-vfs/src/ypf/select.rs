@@ -35,23 +35,12 @@ pub(super) fn select_layout(
             continue;
         }
         let data_start = (HEADER_LEN + index_len) as u32;
-        let candidate = parse_index(
-            &block[..index_len],
-            entry_count,
-            data_start,
-            file_len,
-            profile,
-            loose,
-        );
+        let candidate = parse_index(&block[..index_len], entry_count, data_start, file_len, profile, loose);
         if candidate.full() {
             best = Some(candidate);
             break;
         }
-        failures.push(format!(
-            "{}: {}",
-            profile.describe(),
-            candidate.reject_detail()
-        ));
+        failures.push(format!("{}: {}", profile.describe(), candidate.reject_detail()));
         let better = match &best {
             None => true,
             Some(current) => {
@@ -67,14 +56,12 @@ pub(super) fn select_layout(
     }
 
     let Some(candidate) = best else {
-        return Err(
-            Diag::unimplemented(code::vfs::YPF_UNKNOWN_DIALECT, Boundary::Data)
-                .at_data(path_bytes(path), INDEX_START as u64)
-                .with_detail(format!(
-                    "no YPF profile validated; tried: {}",
-                    summarize_failures(&failures)
-                )),
-        );
+        return Err(Diag::unimplemented(code::vfs::YPF_UNKNOWN_DIALECT, Boundary::Data)
+            .at_data(path_bytes(path), INDEX_START as u64)
+            .with_detail(format!(
+                "no YPF profile validated; tried: {}",
+                summarize_failures(&failures)
+            )));
     };
 
     if !candidate.full() {

@@ -1,5 +1,6 @@
 use yu_engine::keys::*;
-use yu_format::key::{crc32, DEFAULT_KEY_BYTES};
+use yu_format::key::DEFAULT_KEY_BYTES;
+use yu_format::key::crc32;
 
 #[test]
 fn script_key_parse_hex_accepts_all_documented_forms() {
@@ -27,11 +28,7 @@ fn script_key_parse_hex_rejects_wrong_forms() {
 
 fn synthetic_script(key: [u8; 4]) -> Vec<u8> {
     fn xor(bytes: &[u8], key: [u8; 4]) -> Vec<u8> {
-        bytes
-            .iter()
-            .enumerate()
-            .map(|(i, b)| b ^ key[i & 3])
-            .collect()
+        bytes.iter().enumerate().map(|(i, b)| b ^ key[i & 3]).collect()
     }
     let mut out = Vec::new();
     out.extend_from_slice(b"YSTB");
@@ -155,11 +152,7 @@ fn v2_probe_rejects_unknown_key() {
         version: 292,
     }];
     let error = resolve_v2_key(&samples, &table).unwrap_err();
-    assert!(
-        error.to_string().contains("V2 key bootstrap failed"),
-        "{}",
-        error
-    );
+    assert!(error.to_string().contains("V2 key bootstrap failed"), "{}", error);
 }
 
 #[test]
@@ -191,9 +184,7 @@ fn exe_scan_finds_crc32_of_string() {
 
     let dir = std::env::var_os("YURIS_TEST_TMP")
         .map(std::path::PathBuf::from)
-        .unwrap_or_else(|| {
-            std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/test-tmp")
-        });
+        .unwrap_or_else(|| std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/test-tmp"));
     std::fs::create_dir_all(&dir).unwrap();
     let exe = dir.join(format!(
         "fake-key-{}-{}.exe",

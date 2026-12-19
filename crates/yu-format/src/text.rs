@@ -1,12 +1,12 @@
 mod tunnel_table;
 pub use tunnel_table::TunnelTable;
 mod text_codec;
-pub use text_codec::TextCodec;
-
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use yu_diag::{Boundary, Diag};
+pub use text_codec::TextCodec;
+use yu_diag::Boundary;
+use yu_diag::Diag;
 
 use crate::code;
 use crate::codec::Codec;
@@ -223,11 +223,7 @@ impl TextTransform {
         if self.rules.is_empty() {
             return chars;
         }
-        if self
-            .rules
-            .iter()
-            .all(|rule| matches!(rule, TextRule::ReplaceChars(_)))
-        {
+        if self.rules.iter().all(|rule| matches!(rule, TextRule::ReplaceChars(_))) {
             return chars.into_iter().map(|ch| self.map_char(ch)).collect();
         }
         let text: String = chars.into_iter().collect();
@@ -238,8 +234,7 @@ impl TextTransform {
 fn valid_tunnel_pair(pair: [u8; 2]) -> bool {
     let lead = matches!(pair[0], 0x81..=0x9F | 0xE0..=0xFC);
     let standard_trail = matches!(pair[1], 0x40..=0x7E | 0x80..=0xFC);
-    let tunnel_trail =
-        (0x01..=0x3f).contains(&pair[1]) && !matches!(pair[1], 0x09 | 0x0a | 0x0d | 0x20 | 0x2c);
+    let tunnel_trail = (0x01..=0x3f).contains(&pair[1]) && !matches!(pair[1], 0x09 | 0x0a | 0x0d | 0x20 | 0x2c);
     lead && (standard_trail || tunnel_trail)
 }
 

@@ -1,5 +1,5 @@
-mod validate_group;
-pub use validate_group::validate;
+mod check;
+pub use check::validate;
 
 use super::*;
 
@@ -10,12 +10,7 @@ pub struct Issue {
     pub detail: String,
 }
 impl Issue {
-    pub fn new(
-        severity: &'static str,
-        k: &str,
-        rule: &'static str,
-        detail: impl Into<String>,
-    ) -> Self {
+    pub fn new(severity: &'static str, k: &str, rule: &'static str, detail: impl Into<String>) -> Self {
         Self {
             severity,
             key: k.into(),
@@ -24,10 +19,7 @@ impl Issue {
         }
     }
     pub fn line(&self) -> String {
-        format!(
-            "{}\t{}\t{}\t{}\n",
-            self.severity, self.key, self.rule, self.detail
-        )
+        format!("{}\t{}\t{}\t{}\n", self.severity, self.key, self.rule, self.detail)
     }
 }
 pub struct Report {
@@ -46,11 +38,7 @@ fn strings(v: &Value) -> Vec<String> {
         .collect()
 }
 fn first<'a>(v: &'a Value, fields: &[&str]) -> &'a str {
-    fields
-        .iter()
-        .map(|k| val(v, k))
-        .find(|s| !s.is_empty())
-        .unwrap_or("")
+    fields.iter().map(|k| val(v, k)).find(|s| !s.is_empty()).unwrap_or("")
 }
 pub(super) fn profile(meta: &Value, args: &mut Vec<String>) -> Result<Value> {
     let mut profile = if meta["meta"]["text_pipeline"].is_object() {
@@ -99,8 +87,7 @@ pub(super) fn profile(meta: &Value, args: &mut Vec<String>) -> Result<Value> {
     if sep.is_empty() {
         sep = val(&profile["two_part"], "separator");
     }
-    profile["two_part_separator"] =
-        json!(option(args, "--two-part-separator")?.unwrap_or_else(|| sep.to_owned()));
+    profile["two_part_separator"] = json!(option(args, "--two-part-separator")?.unwrap_or_else(|| sep.to_owned()));
     ensure!(args.is_empty(), "unknown argument {args:?}");
     Ok(profile)
 }
@@ -119,11 +106,7 @@ pub fn run(p: &Project, mut args: Vec<String>) -> Result<i32> {
     let strict = flag(&mut args, "--strict");
     let corpus = p.all()?;
     let report = validate(p, &corpus, args)?;
-    let hard = report
-        .issues
-        .iter()
-        .filter(|i| i.severity == "hard")
-        .count();
+    let hard = report.issues.iter().filter(|i| i.severity == "hard").count();
     let medium = report.issues.len() - hard;
     println!(
         "profile schema='{}' marks={} ruby_policy='{}'",
@@ -131,10 +114,7 @@ pub fn run(p: &Project, mut args: Vec<String>) -> Result<i32> {
         report.profile["marks"],
         val(&report.profile, "ruby_policy")
     );
-    println!(
-        "speaker lines checked={} hard={hard} medium={medium}",
-        report.checked
-    );
+    println!("speaker lines checked={} hard={hard} medium={medium}", report.checked);
     for issue in report.issues.iter().take(30) {
         print!("{}", issue.line());
     }

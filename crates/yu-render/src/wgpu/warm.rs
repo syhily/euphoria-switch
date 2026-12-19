@@ -41,10 +41,8 @@ impl WgpuRenderer {
         }
         let count = self.warm_requests.len().min(self.textures.prefetch_slots());
         if count > 0 {
-            self.textures
-                .prefetch_request(&self.warm_requests.as_slice()[..count]);
-            self.warm_uploads
-                .extend(self.warm_requests.by_ref().take(count));
+            self.textures.prefetch_request(&self.warm_requests.as_slice()[..count]);
+            self.warm_uploads.extend(self.warm_requests.by_ref().take(count));
         }
     }
 
@@ -68,18 +66,13 @@ impl WgpuRenderer {
             let within_budget = self
                 .textures
                 .resolve_shared(&key)
-                .map(|texture| {
-                    Self::warm_bytes_allowed(self.tuning.warm_upload_max_bytes, texture.rgba.len())
-                })
+                .map(|texture| Self::warm_bytes_allowed(self.tuning.warm_upload_max_bytes, texture.rgba.len()))
                 .unwrap_or(true);
             if !within_budget {
                 log::debug!(target:"yu-render", "warm upload skipped: byte budget exceeded");
                 return;
             }
-            if let Err(error) = self
-                .gpu_textures
-                .ensure_asset(&self.ctx, &mut self.textures, &key)
-            {
+            if let Err(error) = self.gpu_textures.ensure_asset(&self.ctx, &mut self.textures, &key) {
                 log::debug!(target:"yu-render", "warm upload skipped: {error}");
             }
         } else if self.textures.prefetch_pending(&key) {

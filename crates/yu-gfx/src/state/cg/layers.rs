@@ -1,11 +1,7 @@
 use super::*;
 impl GfxState {
     pub(crate) fn publish_empty_file_canvas(&mut self, path: &LayerId) {
-        let Some(size) = self
-            .nodes
-            .get(path)
-            .and_then(|node| node.layer.image_size())
-        else {
+        let Some(size) = self.nodes.get(path).and_then(|node| node.layer.image_size()) else {
             return;
         };
         let Some(fill) = crate::FrozenFill::empty_file_canvas(size) else {
@@ -20,13 +16,7 @@ impl GfxState {
                 tinted_glyph: false,
             },
         );
-        let layer = Arc::make_mut(
-            &mut self
-                .nodes
-                .get_mut(path)
-                .expect("empty file layer exists")
-                .layer,
-        );
+        let layer = Arc::make_mut(&mut self.nodes.get_mut(path).expect("empty file layer exists").layer);
         layer.texture = TextureRef::Snapshot(id);
         layer.fill = None;
 
@@ -82,11 +72,7 @@ impl GfxState {
             );
             return;
         }
-        let Some(existing_id) = self
-            .nodes
-            .get(path_buf.as_slice())
-            .map(|n| n.layer.id.clone())
-        else {
+        let Some(existing_id) = self.nodes.get(path_buf.as_slice()).map(|n| n.layer.id.clone()) else {
             self.push_diag(
                 "CGEND",
                 error::verbose(
@@ -122,12 +108,7 @@ impl GfxState {
         }
     }
 
-    pub(crate) fn create_cgact_target(
-        &mut self,
-        path: &LayerId,
-        texture: TextureRef,
-        size: Option<SizeU32>,
-    ) -> bool {
+    pub(crate) fn create_cgact_target(&mut self, path: &LayerId, texture: TextureRef, size: Option<SizeU32>) -> bool {
         if !self.parent_group_exists(path) {
             self.push_diag(
                 "CGACT",
@@ -159,9 +140,7 @@ impl GfxState {
         self.baked_images.borrow_mut().remove(path);
 
         let frame_start = self.frame_start_seq;
-        if self.image_target_counts.contains_key(path)
-            || self.image_source_counts.contains_key(path)
-        {
+        if self.image_target_counts.contains_key(path) || self.image_source_counts.contains_key(path) {
             let previous_len = self.image_log.len();
             self.image_log.retain(|i| {
                 let target = i.target.as_ref().unwrap_or(&i.source);
@@ -171,11 +150,7 @@ impl GfxState {
                 if i.source == *path {
                     let immutable_source = matches!(
                         i.source_texture,
-                        Some(
-                            TextureRef::Snapshot(_)
-                                | TextureRef::Asset(_)
-                                | TextureRef::Movie { .. }
-                        )
+                        Some(TextureRef::Snapshot(_) | TextureRef::Asset(_) | TextureRef::Movie { .. })
                     );
                     return i.seq >= frame_start || immutable_source;
                 }

@@ -48,28 +48,19 @@ impl TextureStore {
     }
 
     pub fn trim_bounds(&mut self, key: &[u8], mask: i64) -> Option<(u32, u32, u32, u32)> {
-        if let Some(hit) = self
-            .trim_bounds
-            .get(key)
-            .and_then(|by_mask| by_mask.get(&mask))
-        {
+        if let Some(hit) = self.trim_bounds.get(key).and_then(|by_mask| by_mask.get(&mask)) {
             return *hit;
         }
         let bounds = match self.resolve(key) {
             Ok(tex) => trim_bounds_of(tex, mask),
             Err(_) => None,
         };
-        self.trim_bounds
-            .entry(key.to_vec())
-            .or_default()
-            .insert(mask, bounds);
+        self.trim_bounds.entry(key.to_vec()).or_default().insert(mask, bounds);
         bounds
     }
 
     pub fn resident(&self, key: &[u8]) -> bool {
-        self.cache
-            .get(key)
-            .is_some_and(|entry| entry.cached.result.is_ok())
+        self.cache.get(key).is_some_and(|entry| entry.cached.result.is_ok())
     }
 
     pub fn cached(&self, key: &[u8]) -> bool {
@@ -125,11 +116,7 @@ impl TextureStore {
     }
 
     pub(super) fn adopt_published(&mut self, key: &[u8]) -> bool {
-        if self
-            .cache
-            .get(key)
-            .is_some_and(|entry| entry.cached.result.is_ok())
-        {
+        if self.cache.get(key).is_some_and(|entry| entry.cached.result.is_ok()) {
             return false;
         }
         let Some(pixels) = self.resident_assets.shared(key) else {

@@ -1,9 +1,13 @@
 use std::cell::RefCell;
-use std::rc::{Rc, Weak};
+use std::rc::Rc;
+use std::rc::Weak;
 
-use rustc_hash::{FxHashMap, FxHashSet};
+use rustc_hash::FxHashMap;
+use rustc_hash::FxHashSet;
 
-use super::{PixelStorage, SizeU32, Texture};
+use super::PixelStorage;
+use super::SizeU32;
+use super::Texture;
 
 #[derive(Clone)]
 pub struct FrozenAsset {
@@ -29,9 +33,7 @@ impl FrozenAsset {
         self.origin == (0, 0)
             && self.covered == self.canvas
             && match &self.storage {
-                PixelStorage::Ready(pixels) => {
-                    (pixels.width, pixels.height) == (self.canvas.width, self.canvas.height)
-                }
+                PixelStorage::Ready(pixels) => (pixels.width, pixels.height) == (self.canvas.width, self.canvas.height),
                 PixelStorage::Composite(op) => op.size() == self.canvas,
             }
     }

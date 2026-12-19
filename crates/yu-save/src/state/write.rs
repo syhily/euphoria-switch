@@ -51,10 +51,7 @@ impl SaveState {
         self.fs.write(&path, &bytes).map_err(|e| {
             error::recoverable(
                 code::FILE_WRITE,
-                format!(
-                    "SAVE[FILE={file}] write failed: {e} (target {})",
-                    path.display()
-                ),
+                format!("SAVE[FILE={file}] write failed: {e} (target {})", path.display()),
             )
         })?;
         if had_pack {
@@ -114,10 +111,7 @@ impl SaveState {
             let raw_len = u32::try_from(raw.len()).map_err(|_| {
                 error::fatal(
                     code::INTERNAL,
-                    format!(
-                        "SAVE[MEM=99999]: slot {slot} length {} exceeds u32",
-                        raw.len()
-                    ),
+                    format!("SAVE[MEM=99999]: slot {slot} length {} exceeds u32", raw.len()),
                 )
             })?;
 

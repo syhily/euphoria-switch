@@ -1,13 +1,11 @@
 mod catalog;
 
-use super::*;
 use Level::*;
+
+use super::*;
 fn range(s: &str) -> Result<(u32, u32)> {
     let (a, b) = s.split_once(['-', '–']).unwrap_or((s, s));
-    let (a, b) = (
-        a.parse()?,
-        b.trim_start_matches("pc").trim_start_matches('s').parse()?,
-    );
+    let (a, b) = (a.parse()?, b.trim_start_matches("pc").trim_start_matches('s').parse()?);
     ensure!(a <= b, "reversed range {s}");
     Ok((a, b))
 }

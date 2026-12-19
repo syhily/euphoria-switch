@@ -13,9 +13,7 @@ impl TextureStore {
                     let outcome = match source.open(&job.lookup) {
                         Ok(bytes) => {
                             let result = std::panic::catch_unwind(|| decode_asset(&bytes, tuning))
-                                .unwrap_or_else(|_| {
-                                    Err("prefetch decode thread panicked".to_string())
-                                });
+                                .unwrap_or_else(|_| Err("prefetch decode thread panicked".to_string()));
                             PrefetchOutcome::Decoded(result, source_has_alpha_channel(&bytes))
                         }
                         Err(_) => PrefetchOutcome::ReadFailed,
@@ -82,9 +80,9 @@ impl TextureStore {
 
     #[cfg(feature = "backend-wgpu")]
     pub(crate) fn prefetch_slots(&self) -> usize {
-        self.prefetch.as_ref().map_or(0, |worker| {
-            PREFETCH_MAX_PENDING.saturating_sub(worker.pending.len())
-        })
+        self.prefetch
+            .as_ref()
+            .map_or(0, |worker| PREFETCH_MAX_PENDING.saturating_sub(worker.pending.len()))
     }
 
     pub fn prefetch_request(&mut self, keys: &[Vec<u8>]) -> u64 {
@@ -136,8 +134,7 @@ impl TextureStore {
             });
             if sent {
                 worker.pending.insert(key.clone());
-                self.frame_load_attempts
-                    .insert(std::rc::Rc::from(key.as_slice()));
+                self.frame_load_attempts.insert(std::rc::Rc::from(key.as_slice()));
                 queued += 1;
             }
         }
@@ -179,8 +176,7 @@ impl TextureStore {
                         alpha_channel,
                     };
                     if let Some(old) = self.prefetch_pool.insert(result.key, entry) {
-                        self.prefetch_bytes =
-                            self.prefetch_bytes.saturating_sub(old.tex.rgba.len());
+                        self.prefetch_bytes = self.prefetch_bytes.saturating_sub(old.tex.rgba.len());
                     }
                     self.prefetch_bytes = self.prefetch_bytes.saturating_add(bytes);
                     self.evict_prefetch();
@@ -217,9 +213,7 @@ impl TextureStore {
         let Some(entry) = self.prefetch_pool.get(key) else {
             return false;
         };
-        if self.budget_bytes != 0
-            && entry.tex.rgba.len() > self.budget_bytes.saturating_sub(self.resident_bytes)
-        {
+        if self.budget_bytes != 0 && entry.tex.rgba.len() > self.budget_bytes.saturating_sub(self.resident_bytes) {
             return false;
         }
         self.promote_prefetch(key)
@@ -341,11 +335,8 @@ impl TextureStore {
                                 Ok(bytes) => {
                                     let len = bytes.len();
                                     let has_alpha = source_has_alpha_channel(&bytes);
-                                    let result =
-                                        std::panic::catch_unwind(|| decode_asset(&bytes, tuning))
-                                            .unwrap_or_else(|_| {
-                                                Err("PNG decode thread panicked".to_string())
-                                            });
+                                    let result = std::panic::catch_unwind(|| decode_asset(&bytes, tuning))
+                                        .unwrap_or_else(|_| Err("PNG decode thread panicked".to_string()));
                                     Ok((len, has_alpha, result))
                                 }
                                 Err(diag) => Err(diag),
@@ -356,18 +347,18 @@ impl TextureStore {
                     }));
                 }
                 handles
-                .into_iter()
-                .flat_map(|handle| match handle.join() {
-                    Ok(rows) => rows,
-                    Err(_) => {
-                        log::error!(
-                            target: "yu-render",
-                            "[asset] preload worker panic; affected assets fall back to lazy decode"
-                        );
-                        Vec::new()
-                    }
-                })
-                .collect()
+                    .into_iter()
+                    .flat_map(|handle| match handle.join() {
+                        Ok(rows) => rows,
+                        Err(_) => {
+                            log::error!(
+                                target: "yu-render",
+                                "[asset] preload worker panic; affected assets fall back to lazy decode"
+                            );
+                            Vec::new()
+                        }
+                    })
+                    .collect()
             });
         let elapsed_us = u64::try_from(started.elapsed().as_micros()).unwrap_or(u64::MAX);
         self.decode_us = self.decode_us.saturating_add(elapsed_us);
@@ -421,10 +412,7 @@ impl TextureStore {
                 resolved: Some(std::rc::Rc::from(candidate.as_slice())),
                 result: Err(Diag::recoverable(code::DECODE, Boundary::Data)
                     .at_data(candidate.clone(), 0)
-                    .with_detail(format!(
-                        "hit {} but decoding failed: {err}",
-                        display_bytes(candidate)
-                    ))),
+                    .with_detail(format!("hit {} but decoding failed: {err}", display_bytes(candidate)))),
             },
         };
         self.insert_cached(std::rc::Rc::from(key.as_slice()), cached);
@@ -444,12 +432,7 @@ impl TextureStore {
             out.push((candidate, Some(*format)));
         }
 
-        if !has_extension(key, self.codec)
-            && !self
-                .probe_order
-                .iter()
-                .any(|f| f.extension() == Some(".webp"))
-        {
+        if !has_extension(key, self.codec) && !self.probe_order.iter().any(|f| f.extension() == Some(".webp")) {
             let mut candidate = key.to_vec();
             candidate.extend_from_slice(b".webp");
             out.push((candidate, Some(ImageFormat::Webp)));

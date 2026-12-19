@@ -48,9 +48,7 @@ pub(super) fn probe_opus(name: &[u8], bytes: &[u8]) -> Result<AudioMeta, Diag> {
         bits: 16,
 
         sample_rate: 48_000,
-        total_frames: page
-            .total_frames
-            .map(|granule| granule.saturating_sub(pre_skip)),
+        total_frames: page.total_frames.map(|granule| granule.saturating_sub(pre_skip)),
     })
 }
 
@@ -67,9 +65,7 @@ pub(super) fn probe_ogg(name: &[u8], bytes: &[u8]) -> Result<AudioMeta, Diag> {
         .ok_or_else(|| fail("missing first page payload".to_string()))?;
 
     if payload.len() < 16 || payload[0] != 0x01 || &payload[1..7] != b"vorbis" {
-        return Err(fail(
-            "first packet is not the Vorbis ident header".to_string(),
-        ));
+        return Err(fail("first packet is not the Vorbis ident header".to_string()));
     }
     let channels = u16::from(payload[11]);
     let sample_rate = u32::from_le_bytes([payload[12], payload[13], payload[14], payload[15]]);
@@ -97,19 +93,13 @@ pub(super) fn probe_wav(name: &[u8], bytes: &[u8]) -> Result<AudioMeta, Diag> {
     let (fmt_off, fmt_len) = wav_chunk(bytes, b"fmt ").ok_or_else(|| {
         error::recoverable(
             code::DECODE_FAILED,
-            format!(
-                "WAVE header parse failed ({}): missing fmt chunk",
-                display(name)
-            ),
+            format!("WAVE header parse failed ({}): missing fmt chunk", display(name)),
         )
     })?;
     if fmt_len < 16 {
         return Err(error::recoverable(
             code::DECODE_FAILED,
-            format!(
-                "WAVE fmt chunk too short ({}): {fmt_len} bytes",
-                display(name)
-            ),
+            format!("WAVE fmt chunk too short ({}): {fmt_len} bytes", display(name)),
         ));
     }
     let tag = u16::from_le_bytes([bytes[fmt_off], bytes[fmt_off + 1]]);

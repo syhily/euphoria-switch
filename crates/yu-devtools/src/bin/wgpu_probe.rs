@@ -1,8 +1,13 @@
 use std::path::Path;
 
-use yu_engine::engine::{Backend, Engine, EngineOptions, FontChoice};
+use yu_engine::engine::Backend;
+use yu_engine::engine::Engine;
+use yu_engine::engine::EngineOptions;
+use yu_engine::engine::FontChoice;
 use yu_engine::project::Project;
-use yu_render::wgpu::{DeviceOptions, GpuBackend, GpuContext};
+use yu_render::wgpu::DeviceOptions;
+use yu_render::wgpu::GpuBackend;
+use yu_render::wgpu::GpuContext;
 
 struct StderrLog;
 impl log::Log for StderrLog {

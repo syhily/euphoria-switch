@@ -1,22 +1,21 @@
 use std::collections::BTreeSet;
+
 use yu_diag::Boundary;
+use yu_model::code;
+use yu_model::diag;
 use yu_model::expr::*;
-use yu_model::value::{Value, VarRef};
-use yu_model::{code, diag};
+use yu_model::value::Value;
+use yu_model::value::VarRef;
 use yu_test_support::evidence;
-use yu_test_support::evidence::{get, int, ints};
+use yu_test_support::evidence::get;
+use yu_test_support::evidence::int;
+use yu_test_support::evidence::ints;
 
 struct EvalStore;
 
 impl VarAccess for EvalStore {
     fn read(&mut self, var: VarRef, indices: &[i64]) -> Result<Value, yu_diag::Diag> {
-        let bound = |detail: &str| {
-            Err(diag::fatal(
-                code::rt::VAR_TYPE,
-                Boundary::Script,
-                detail.to_string(),
-            ))
-        };
+        let bound = |detail: &str| Err(diag::fatal(code::rt::VAR_TYPE, Boundary::Script, detail.to_string()));
         let flat = |dims: &[usize], values: &[i64]| -> Result<Value, yu_diag::Diag> {
             if indices.len() != dims.len() {
                 return bound("array rank mismatch");
@@ -56,9 +55,7 @@ fn unhex(text: &str) -> Vec<u8> {
 
 fn eval_int(window: &[u8]) -> Result<Value, yu_diag::Diag> {
     let mut store = EvalStore;
-    Evaluator::new(&mut store)
-        .with_int_flavor()
-        .eval_value(window)
+    Evaluator::new(&mut store).with_int_flavor().eval_value(window)
 }
 
 fn eval_auto(window: &[u8]) -> Result<Value, yu_diag::Diag> {
@@ -86,8 +83,8 @@ fn real_evaluator_tags_match_0474_vectors() {
     assert_eq!(
         tags,
         vec![
-            0, 33, 37, 38, 41, 42, 43, 44, 45, 47, 60, 61, 62, 65, 66, 70, 72, 73, 76, 77, 79, 82,
-            83, 86, 87, 90, 94, 105, 115, 118, 124
+            0, 33, 37, 38, 41, 42, 43, 44, 45, 47, 60, 61, 62, 65, 66, 70, 72, 73, 76, 77, 79, 82, 83, 86, 87, 90, 94,
+            105, 115, 118, 124
         ]
     );
     let names: BTreeSet<String> = evidence
@@ -102,15 +99,8 @@ fn real_evaluator_tags_match_0474_vectors() {
         let kind = get(&evidence, &format!("{base}.kind")).trim_matches('"');
         let errors = ints(get(&evidence, &format!("{base}.errors")));
         if name == "string_concat_4095" || name == "string_concat_4096" {
-            let total = if name.ends_with("4095") {
-                4095usize
-            } else {
-                4096
-            };
-            assert_eq!(
-                int(get(&evidence, &format!("{base}.result_length"))) as usize,
-                total
-            );
+            let total = if name.ends_with("4095") { 4095usize } else { 4096 };
+            assert_eq!(int(get(&evidence, &format!("{base}.result_length"))) as usize, total);
             assert_eq!(
                 get(&evidence, &format!("{base}.overflowed_slot")),
                 if total == 4096 { "true" } else { "false" }
@@ -123,21 +113,14 @@ fn real_evaluator_tags_match_0474_vectors() {
                 ints(get(&evidence, &format!("{base}.temp_slot_malloc_bytes"))),
                 vec![4096, 4096]
             );
-            assert_eq!(
-                int(get(&evidence, &format!("{base}.adjacent_temp_slot_bytes"))),
-                4096
-            );
+            assert_eq!(int(get(&evidence, &format!("{base}.adjacent_temp_slot_bytes"))), 4096);
             let mut window = string_literal(&vec![b'A'; 3000]);
             window.extend_from_slice(&string_literal(&vec![b'B'; total - 3000]));
             window.extend_from_slice(&[0x2b, 0, 0]);
             let Value::Str(result) = eval_auto(&window).expect("string concatenation") else {
                 panic!("{name}: concatenation must produce a string");
             };
-            assert_eq!(
-                result.len(),
-                total,
-                "{name}: the port keeps the full length"
-            );
+            assert_eq!(result.len(), total, "{name}: the port keeps the full length");
             assert!(result[..3000].iter().all(|b| *b == b'A'), "{name}");
             assert!(result[3000..].iter().all(|b| *b == b'B'), "{name}");
             checked += 1;
@@ -173,16 +156,14 @@ fn real_evaluator_tags_match_0474_vectors() {
             },
             "float" => match eval_auto(&expr).unwrap_or_else(|e| panic!("{name}: {e:?}")) {
                 Value::Float(v) => {
-                    let expected =
-                        yu_test_support::evidence::float(get(&evidence, &format!("{base}.result")));
+                    let expected = yu_test_support::evidence::float(get(&evidence, &format!("{base}.result")));
                     assert_eq!(v.to_bits(), expected.to_bits(), "{name}");
                 }
                 other => panic!("{name}: expected float, got {other:?}"),
             },
             "string" => match eval_auto(&expr).unwrap_or_else(|e| panic!("{name}: {e:?}")) {
                 Value::Str(v) => {
-                    let expected =
-                        unhex(get(&evidence, &format!("{base}.result_hex")).trim_matches('"'));
+                    let expected = unhex(get(&evidence, &format!("{base}.result_hex")).trim_matches('"'));
                     assert_eq!(v, expected, "{name}");
                     assert_eq!(
                         v.len(),
@@ -214,11 +195,7 @@ fn int64_and_float_to_int_boundaries_match_evaluator() {
         let base = format!("vectors.{name}");
         let expr = unhex(get(&evidence, &format!("{base}.expression_hex")).trim_matches('"'));
         assert_eq!(eval_int(&expr).unwrap(), Value::Int(expected), "{name}");
-        assert_eq!(
-            int(get(&evidence, &format!("{base}.result"))),
-            expected,
-            "{name}"
-        );
+        assert_eq!(int(get(&evidence, &format!("{base}.result"))), expected, "{name}");
         assert_eq!(get(&evidence, &format!("{base}.errors")), "[]", "{name}");
     }
     for name in [
@@ -255,12 +232,6 @@ fn eval_tag_vectors_are_identical_on_the_game_build() {
     assert_eq!(get(&diff, "differing_leaves"), "0");
     assert_eq!(get(&diff, "identical_cases"), "4");
     let check = evidence!("sdk_game_address_check.flat.tsv");
-    assert_eq!(
-        get(&diff, "twins.int_eval"),
-        get(&check, "code.eval_int.generated")
-    );
-    assert_eq!(
-        get(&diff, "twins.float_eval"),
-        get(&check, "code.eval_flt.generated")
-    );
+    assert_eq!(get(&diff, "twins.int_eval"), get(&check, "code.eval_int.generated"));
+    assert_eq!(get(&diff, "twins.float_eval"), get(&check, "code.eval_flt.generated"));
 }

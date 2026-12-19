@@ -1,11 +1,15 @@
-mod decode_group;
-pub use decode_group::decode;
-
+mod ogg;
+mod opus;
+mod wav;
 use std::io::Cursor;
 
+use ogg::decode_ogg;
+use opus::decode_opus;
+use wav::decode_wav;
 use yu_diag::Diag;
 
-use crate::error::{self, code};
+use crate::error::code;
+use crate::error::{self};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Codec {
@@ -55,12 +59,7 @@ fn wav_chunk(bytes: &[u8], want: &[u8; 4]) -> Option<(usize, usize)> {
     let mut off = 12usize;
     while off + 8 <= bytes.len() {
         let id = &bytes[off..off + 4];
-        let size = u32::from_le_bytes([
-            bytes[off + 4],
-            bytes[off + 5],
-            bytes[off + 6],
-            bytes[off + 7],
-        ]) as usize;
+        let size = u32::from_le_bytes([bytes[off + 4], bytes[off + 5], bytes[off + 6], bytes[off + 7]]) as usize;
         let data = off + 8;
         if id == want && data + size <= bytes.len() {
             return Some((data, size));
@@ -90,4 +89,20 @@ fn display(bytes: &[u8]) -> String {
         }
     }
     s
+}
+
+pub fn decode(name: &[u8], bytes: &[u8]) -> Result<Pcm, Diag> {
+    if bytes.len() >= 4 && &bytes[0..4] == b"OggS" {
+        return decode_ogg(name, bytes);
+    }
+    if bytes.len() >= 12 && &bytes[0..4] == b"RIFF" && &bytes[8..12] == b"WAVE" {
+        return decode_wav(name, bytes);
+    }
+    Err(error::recoverable(
+        code::DECODE_FAILED,
+        format!(
+            "unrecognized audio container ({} bytes; only OGG/RIFF WAVE are evidenced)",
+            bytes.len()
+        ),
+    ))
 }

@@ -1,14 +1,15 @@
 mod scheduler;
 pub use scheduler::Scheduler;
 mod pump;
-use pump::pump_node;
-
 use std::collections::BTreeMap;
-use std::time::{Duration, Instant};
+use std::time::Duration;
+use std::time::Instant;
 
+use pump::pump_node;
 use yu_diag::Boundary;
 
-use crate::{code, diag};
+use crate::code;
+use crate::diag;
 
 pub type TaskId = String;
 
@@ -182,11 +183,7 @@ pub trait TaskExecutor {
 
     fn step_command(&mut self, task: &mut TaskNode) -> Result<StepOutcome, String>;
 
-    fn step_burst(
-        &mut self,
-        task: &mut TaskNode,
-        limit: usize,
-    ) -> (usize, Result<StepOutcome, String>) {
+    fn step_burst(&mut self, task: &mut TaskNode, limit: usize) -> (usize, Result<StepOutcome, String>) {
         let _ = limit;
         (1, self.step_command(task))
     }
@@ -221,9 +218,7 @@ pub trait TaskExecutor {
 fn insert_sorted(nodes: &mut Vec<TaskNode>, node: TaskNode) -> usize {
     let pos = nodes
         .iter()
-        .position(|n| {
-            n.priority < node.priority || (n.priority == node.priority && n.seq < node.seq)
-        })
+        .position(|n| n.priority < node.priority || (n.priority == node.priority && n.seq < node.seq))
         .unwrap_or(nodes.len());
     nodes.insert(pos, node);
     pos
@@ -283,10 +278,7 @@ fn waiting(node: &mut TaskNode, exec: &mut dyn TaskExecutor, now_ms: u32) -> boo
 }
 
 pub fn task_ids(nodes: &[TaskNode]) -> BTreeMap<&str, (u32, u32)> {
-    nodes
-        .iter()
-        .map(|n| (n.id.as_str(), (n.script_id, n.pc)))
-        .collect()
+    nodes.iter().map(|n| (n.id.as_str(), (n.script_id, n.pc))).collect()
 }
 
 pub fn nesting_error(what: &str, depth: usize, limit: usize) -> yu_diag::Diag {

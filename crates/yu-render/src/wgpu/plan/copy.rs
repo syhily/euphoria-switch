@@ -1,5 +1,5 @@
-mod copy_group;
-pub(super) use copy_group::apply_copy;
+mod apply;
+pub(super) use apply::apply_copy;
 mod screen_snapshot_content;
 pub(super) use screen_snapshot_content::screen_snapshot_content;
 
@@ -12,14 +12,7 @@ pub(super) fn materialize_snapshot_copy(
     writes: &mut SurfaceWrites<'_>,
     snapshot: &DeferredSnapshot,
 ) -> Result<Rc<TexRef>, String> {
-    let materialized = materialize(
-        ctx,
-        pipelines,
-        surfaces,
-        writes,
-        &snapshot.source,
-        "copy source",
-    )?;
+    let materialized = materialize(ctx, pipelines, surfaces, writes, &snapshot.source, "copy source")?;
     crop_texture(
         ctx,
         surfaces,
@@ -82,9 +75,7 @@ pub(super) fn backbuffer_content(
         let id = gpu
             .upload(ctx, width, height, &rgba, "backbuffer initial clear")
             .map_err(|diag| diag.code.to_string())?;
-        let uploaded = gpu
-            .get(id)
-            .ok_or_else(|| "gpu.upload_missing".to_string())?;
+        let uploaded = gpu.get(id).ok_or_else(|| "gpu.upload_missing".to_string())?;
         let tex = Rc::new(TexRef {
             id,
             width: uploaded.width,
@@ -121,9 +112,7 @@ pub(super) fn backbuffer_content(
         gpu.remove(old_id, pipelines);
     }
     *backbuffer_gpu = Some((hash, id));
-    let uploaded = gpu
-        .get(id)
-        .ok_or_else(|| "gpu.upload_missing".to_string())?;
+    let uploaded = gpu.get(id).ok_or_else(|| "gpu.upload_missing".to_string())?;
     let tex = Rc::new(TexRef {
         id,
         width: uploaded.width,

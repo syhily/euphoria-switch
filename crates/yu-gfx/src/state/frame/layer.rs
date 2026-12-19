@@ -16,14 +16,9 @@ impl GfxState {
         }
         match &layer.texture {
             TextureRef::SolidBlack1x1 => crate::FrozenFill::new(
-                layer.image_size().unwrap_or(SizeU32 {
-                    width: 1,
-                    height: 1,
-                }),
+                layer.image_size().unwrap_or(SizeU32 { width: 1, height: 1 }),
                 match edit {
-                    Some(SurfaceEdit::Draw(_) | SurfaceEdit::Merge(..))
-                        if layer.image_size().is_some() =>
-                    {
+                    Some(SurfaceEdit::Draw(_) | SurfaceEdit::Merge(..)) if layer.image_size().is_some() => {
                         layer.fill.unwrap_or([0, 0, 0, 255])
                     }
                     _ => layer.fill?,
@@ -32,14 +27,10 @@ impl GfxState {
             .map(crate::FrozenSurface::Fill),
             TextureRef::Asset(key) => match self.resident_asset(key) {
                 Some(asset) => Some(crate::FrozenSurface::Asset(asset)),
-                None if self.resident_assets.is_missing(key) => crate::FrozenFill::new(
-                    SizeU32 {
-                        width: 1,
-                        height: 1,
-                    },
-                    [128, 128, 128, 0],
-                )
-                .map(crate::FrozenSurface::Fill),
+                None if self.resident_assets.is_missing(key) => {
+                    crate::FrozenFill::new(SizeU32 { width: 1, height: 1 }, [128, 128, 128, 0])
+                        .map(crate::FrozenSurface::Fill)
+                }
                 None => None,
             },
             TextureRef::Snapshot(id) => self.frozen_surface(*id).cloned(),
@@ -83,10 +74,7 @@ impl GfxState {
                 .nodes
                 .get(group)
                 .map(|node| self.set_canvas_size(group, &node.layer)),
-            TextureRef::SolidBlack1x1 => layer.image_size().or(Some(SizeU32 {
-                width: 1,
-                height: 1,
-            })),
+            TextureRef::SolidBlack1x1 => layer.image_size().or(Some(SizeU32 { width: 1, height: 1 })),
             TextureRef::None => None,
         }
     }

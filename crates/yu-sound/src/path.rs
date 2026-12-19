@@ -14,19 +14,12 @@ pub fn normalize(id: &[u8]) -> Option<NormalizedId> {
         let mut key = SOUND_ROOT.to_vec();
         key.push(b'/');
         key.extend_from_slice(id);
-        return Some(NormalizedId {
-            key,
-            trailing_slash,
-        });
+        return Some(NormalizedId { key, trailing_slash });
     }
 
     let mut tmp: Vec<u8> = Vec::new();
     let rest = if id.first() == Some(&b':') {
-        if id.get(1) == Some(&b'/') {
-            &id[2..]
-        } else {
-            &id[1..]
-        }
+        if id.get(1) == Some(&b'/') { &id[2..] } else { &id[1..] }
     } else {
         tmp.extend_from_slice(SOUND_ROOT);
         if id.first() != Some(&b'/') {
@@ -72,8 +65,5 @@ pub fn normalize(id: &[u8]) -> Option<NormalizedId> {
         }
         key.extend_from_slice(seg);
     }
-    Some(NormalizedId {
-        key,
-        trailing_slash,
-    })
+    Some(NormalizedId { key, trailing_slash })
 }

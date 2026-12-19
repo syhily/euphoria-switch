@@ -1,4 +1,5 @@
-mod vm;
+mod cg;
+mod variable;
 
 use super::*;
 

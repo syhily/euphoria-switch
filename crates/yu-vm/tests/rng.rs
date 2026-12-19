@@ -10,7 +10,8 @@ fn reference_sequence_seed_5489() {
 
 #[test]
 fn math_functions_and_rnd_match_0474_vectors() {
-    use yu_test_support::evidence::{get, int};
+    use yu_test_support::evidence::get;
+    use yu_test_support::evidence::int;
     let evidence = evidence!("p1_word_font_math_win_vectors.flat.tsv");
     let val = |name: &str| -> f64 {
         get(&evidence, &format!("p1_4_math_and_math3d.{name}.val"))
@@ -34,14 +35,8 @@ fn math_functions_and_rnd_match_0474_vectors() {
     close("atan2_1_1", 1.0_f64.atan2(1.0));
     let mut rng = Mt19937::new(5489);
     let first = u64::from(rng.next_u32());
-    let expected = int(get(
-        &evidence,
-        "p1_4_math_and_math3d.rnd_mt19937_seed5489_10_20",
-    ));
+    let expected = int(get(&evidence, "p1_4_math_and_math3d.rnd_mt19937_seed5489_10_20"));
     assert_eq!(10 + (first % 11) as i64, expected);
-    assert_eq!(
-        int(get(&evidence, "p1_4_math_and_math3d.rnd_reversed_20_10")),
-        expected
-    );
+    assert_eq!(int(get(&evidence, "p1_4_math_and_math3d.rnd_reversed_20_10")), expected);
     assert_eq!(int(get(&evidence, "p1_4_math_and_math3d.math3d_ret")), 0);
 }

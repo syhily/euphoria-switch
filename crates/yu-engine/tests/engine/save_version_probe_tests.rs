@@ -1,29 +1,15 @@
-use yu_engine::engine::{detect_save_container_version, first_version_cmp};
+use yu_engine::engine::detect_save_container_version;
+use yu_engine::engine::first_version_cmp;
 
 #[test]
 fn version_cmp_reads_register_immediate() {
-    assert_eq!(
-        first_version_cmp(&[0x81, 0xfa, 0xe0, 0x01, 0x00, 0x00]),
-        Some(0x1e0)
-    );
-    assert_eq!(
-        first_version_cmp(&[0x81, 0xf9, 0x38, 0x01, 0x00, 0x00]),
-        Some(0x138)
-    );
+    assert_eq!(first_version_cmp(&[0x81, 0xfa, 0xe0, 0x01, 0x00, 0x00]), Some(0x1e0));
+    assert_eq!(first_version_cmp(&[0x81, 0xf9, 0x38, 0x01, 0x00, 0x00]), Some(0x138));
 
-    assert_eq!(
-        first_version_cmp(&[0x3d, 0xc0, 0x00, 0x00, 0x00]),
-        Some(0x0c0)
-    );
+    assert_eq!(first_version_cmp(&[0x3d, 0xc0, 0x00, 0x00, 0x00]), Some(0x0c0));
 
-    assert_eq!(
-        first_version_cmp(&[0x81, 0xfa, 0x00, 0x00, 0x00, 0x00]),
-        None
-    );
-    assert_eq!(
-        first_version_cmp(&[0x81, 0xfa, 0x59, 0x53, 0x53, 0x44]),
-        None
-    );
+    assert_eq!(first_version_cmp(&[0x81, 0xfa, 0x00, 0x00, 0x00, 0x00]), None);
+    assert_eq!(first_version_cmp(&[0x81, 0xfa, 0x59, 0x53, 0x53, 0x44]), None);
 }
 
 #[test]
@@ -59,9 +45,7 @@ fn detect_skips_installer_exe() {
 #[test]
 fn detect_reads_official_0495_constant() {
     let Some(sdk) = std::env::var_os("YURIS_SAMPLE_SDK0495") else {
-        eprintln!(
-            "skip: YURIS_SAMPLE_SDK0495 not set (no official SDK sample; skipping explicitly)"
-        );
+        eprintln!("skip: YURIS_SAMPLE_SDK0495 not set (no official SDK sample; skipping explicitly)");
         return;
     };
     let sdk = std::path::PathBuf::from(&sdk);

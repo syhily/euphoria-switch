@@ -3,9 +3,7 @@ use super::*;
 pub fn zlib_prefix(raw: &[u8], want: usize) -> Option<Vec<u8>> {
     let mut out = vec![0u8; want];
     let mut decoder = Decompress::new(true);
-    decoder
-        .decompress(raw, &mut out, FlushDecompress::Finish)
-        .ok()?;
+    decoder.decompress(raw, &mut out, FlushDecompress::Finish).ok()?;
     (decoder.total_out() as usize == want).then_some(out)
 }
 
@@ -40,9 +38,7 @@ pub(super) fn zlib_header_raw_payload(raw: &[u8], expected: u32) -> Result<Vec<u
         ));
     }
     if produced != want {
-        return Err(format!(
-            "decompressed {produced} bytes, index declares {expected}"
-        ));
+        return Err(format!("decompressed {produced} bytes, index declares {expected}"));
     }
     out.truncate(want);
     Ok(out)
@@ -60,9 +56,7 @@ pub(super) fn zlib_payload(raw: &[u8], expected: u32) -> Result<Vec<u8>, String>
         .map_err(|error| format!("zlib inflate failed: {error}"))?;
     let produced = decoder.total_out() as usize;
     if status != Status::StreamEnd || produced != want {
-        return Err(format!(
-            "decompressed {produced} bytes, index declares {expected}"
-        ));
+        return Err(format!("decompressed {produced} bytes, index declares {expected}"));
     }
     out.truncate(want);
     Ok(out)

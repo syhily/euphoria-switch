@@ -213,12 +213,8 @@ pub fn detect_patch_font_in(root: &Path) -> Result<Option<PatchFont>, Failure> {
     let Some(hook) = find_hook_ini(root) else {
         return Ok(None);
     };
-    let meta = std::fs::metadata(&hook).map_err(|e| {
-        Failure::runtime(format!(
-            "failed to read patch config {}: {e}",
-            hook.display()
-        ))
-    })?;
+    let meta = std::fs::metadata(&hook)
+        .map_err(|e| Failure::runtime(format!("failed to read patch config {}: {e}", hook.display())))?;
     if meta.len() > HOOK_INI_MAX_BYTES {
         return Err(Failure::runtime(format!(
             "patch config {} exceeds {}KiB",
@@ -226,19 +222,10 @@ pub fn detect_patch_font_in(root: &Path) -> Result<Option<PatchFont>, Failure> {
             HOOK_INI_MAX_BYTES / 1024
         )));
     }
-    let bytes = std::fs::read(&hook).map_err(|e| {
-        Failure::runtime(format!(
-            "failed to read patch config {}: {e}",
-            hook.display()
-        ))
-    })?;
+    let bytes = std::fs::read(&hook)
+        .map_err(|e| Failure::runtime(format!("failed to read patch config {}: {e}", hook.display())))?;
     let parsed = parse_hook_font(&bytes);
-    let Some(file) = parsed
-        .file
-        .as_deref()
-        .map(str::trim)
-        .filter(|v| !v.is_empty())
-    else {
+    let Some(file) = parsed.file.as_deref().map(str::trim).filter(|v| !v.is_empty()) else {
         return Ok(None);
     };
 
@@ -266,9 +253,7 @@ pub fn detect_patch_font_in(root: &Path) -> Result<Option<PatchFont>, Failure> {
         )));
     };
     let size = std::fs::metadata(&path)
-        .map_err(|e| {
-            Failure::runtime(format!("failed to read patch font {}: {e}", path.display()))
-        })?
+        .map_err(|e| Failure::runtime(format!("failed to read patch font {}: {e}", path.display())))?
         .len();
     if size == 0 {
         return Err(Failure::runtime(format!(

@@ -1,7 +1,8 @@
 use core::arch::asm;
 use core::ffi::c_void;
 
-use libc::{pthread_attr_t, pthread_t};
+use libc::pthread_attr_t;
+use libc::pthread_t;
 
 #[link(name = "nx")]
 unsafe extern "C" {
@@ -41,7 +42,7 @@ extern "C" fn trampoline(opaque: *mut c_void) -> *mut c_void {
     (start.start)(start.argument)
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 extern "C" fn __wrap_pthread_create(
     thread: *mut pthread_t,
     attribute: *const pthread_attr_t,
@@ -69,5 +70,5 @@ extern "C" fn main_thread_pointer() {
 }
 
 #[used]
-#[link_section = ".init_array.00101"]
+#[unsafe(link_section = ".init_array.00101")]
 static MAIN_THREAD_POINTER: extern "C" fn() = main_thread_pointer;

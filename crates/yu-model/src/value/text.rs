@@ -17,13 +17,10 @@ impl VariableStore {
             self.push_store_row(var, slot, &mut row);
             let digest = crate::sysvar_abi::sha256_hex(row.as_bytes());
             for index in 0..32 {
-                fingerprint[index] ^= u8::from_str_radix(&digest[index * 2..index * 2 + 2], 16)
-                    .expect("sha256 hex digit");
+                fingerprint[index] ^=
+                    u8::from_str_radix(&digest[index * 2..index * 2 + 2], 16).expect("sha256 hex digit");
             }
         }
-        fingerprint
-            .iter()
-            .map(|byte| format!("{byte:02x}"))
-            .collect()
+        fingerprint.iter().map(|byte| format!("{byte:02x}")).collect()
     }
 }

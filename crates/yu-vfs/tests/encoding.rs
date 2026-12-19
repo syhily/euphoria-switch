@@ -69,9 +69,6 @@ fn scores_cover_every_candidate_in_fixed_order() {
 #[test]
 fn evidence_line_is_stable() {
     let decision = detect(b"abc", None);
-    assert_eq!(
-        decision.evidence_line(),
-        detect(b"abc", None).evidence_line()
-    );
+    assert_eq!(decision.evidence_line(), detect(b"abc", None).evidence_line());
     assert!(decision.evidence_line().starts_with("encoding=cp932"));
 }

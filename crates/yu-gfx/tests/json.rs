@@ -1,6 +1,13 @@
-use yu_gfx::frame::{CompositorFrame, Viewport};
+use yu_gfx::frame::CompositorFrame;
+use yu_gfx::frame::Viewport;
 use yu_gfx::json::*;
-use yu_gfx::layer::{BlendMode, Layer, LayerId, LayerKind, LayerStatus, TextureRef, Transform};
+use yu_gfx::layer::BlendMode;
+use yu_gfx::layer::Layer;
+use yu_gfx::layer::LayerId;
+use yu_gfx::layer::LayerKind;
+use yu_gfx::layer::LayerStatus;
+use yu_gfx::layer::TextureRef;
+use yu_gfx::layer::Transform;
 
 fn sample() -> CompositorFrame {
     let mut f = CompositorFrame::new(3, Viewport::new(800, 600));

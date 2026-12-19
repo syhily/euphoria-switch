@@ -12,18 +12,46 @@ pub mod render;
 pub mod source;
 pub mod style;
 
-pub use cache::{CacheLimits, CacheStats, GlyphCache, GlyphKey};
-pub use color::{Rgb, Rgba};
-pub use config::{FontCommand, FontSlot};
-pub use image::{GlyphBitmap, GlyphImage, GlyphRun};
-pub use layout::{HorizontalLayout, PlacedGlyph, TextLayout};
-pub use raster::{RasterParams, Rasterizer};
-pub use render::{compose_glyph, render_glyph_once, FontRenderer};
-pub use source::{
-    families_from_bytes, FaceId, FaceInfo, FaceOrigin, FaceStyle, FamilyEntry, FontSource,
-    ResolvedFace, ENGINE_DEFAULT_FAMILIES,
-};
-pub use style::{
-    AaMode, Capability, DrawMode, Gradation, GradationScope, Italic, Kerning, Outline, OutlineJoin,
-    Rotation, Shadow, StylePolicy, Support, TextStyle, CAPABILITIES,
-};
+pub use cache::CacheLimits;
+pub use cache::CacheStats;
+pub use cache::GlyphCache;
+pub use cache::GlyphKey;
+pub use color::Rgb;
+pub use color::Rgba;
+pub use config::FontCommand;
+pub use config::FontSlot;
+pub use image::GlyphBitmap;
+pub use image::GlyphImage;
+pub use image::GlyphRun;
+pub use layout::HorizontalLayout;
+pub use layout::PlacedGlyph;
+pub use layout::TextLayout;
+pub use raster::RasterParams;
+pub use raster::Rasterizer;
+pub use render::FontRenderer;
+pub use render::compose_glyph;
+pub use render::render_glyph_once;
+pub use source::ENGINE_DEFAULT_FAMILIES;
+pub use source::FaceId;
+pub use source::FaceInfo;
+pub use source::FaceOrigin;
+pub use source::FaceStyle;
+pub use source::FamilyEntry;
+pub use source::FontSource;
+pub use source::ResolvedFace;
+pub use source::families_from_bytes;
+pub use style::AaMode;
+pub use style::CAPABILITIES;
+pub use style::Capability;
+pub use style::DrawMode;
+pub use style::Gradation;
+pub use style::GradationScope;
+pub use style::Italic;
+pub use style::Kerning;
+pub use style::Outline;
+pub use style::OutlineJoin;
+pub use style::Rotation;
+pub use style::Shadow;
+pub use style::StylePolicy;
+pub use style::Support;
+pub use style::TextStyle;

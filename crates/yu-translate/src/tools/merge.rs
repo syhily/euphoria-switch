@@ -1,13 +1,11 @@
+use std::io::Read;
+use std::io::{self};
+
 use super::*;
-use std::io::{self, Read};
 
 pub(super) fn decision_ids(p: &Project) -> Result<Vec<u32>> {
     let dir = p.reports.join("merge/decisions");
-    if dir.try_exists()? {
-        ids(&dir)
-    } else {
-        Ok(vec![])
-    }
+    if dir.try_exists()? { ids(&dir) } else { Ok(vec![]) }
 }
 fn select(mut ids: Vec<u32>, args: &[String], optional: bool) -> Result<Vec<u32>> {
     let (lo, hi) = match args {
@@ -44,19 +42,11 @@ fn record(p: &Project, sid: u32, verdict: &str, note: &str) -> Result<()> {
     ensure!(ids.contains(&sid), "unknown scene s{sid}");
     let mut rows = progress(p)?;
     let path = p.decisions(sid);
-    let n = if path.try_exists()? {
-        read(&path)?.len()
-    } else {
-        0
-    };
+    let n = if path.try_exists()? { read(&path)?.len() } else { 0 };
     rows.insert(sid, format!("{sid}\t{verdict}\t{n}\t{note}"));
     let data = rows.values().map(|s| format!("{s}\n")).collect::<String>();
     save(&p.reports.join("merge/progress.tsv"), &data)?;
-    println!(
-        "s{sid}: {verdict} decisions={n} | done {}/{}",
-        rows.len(),
-        ids.len()
-    );
+    println!("s{sid}: {verdict} decisions={n} | done {}/{}", rows.len(), ids.len());
     Ok(())
 }
 fn export(sid: u32, v: &Versions) -> String {
@@ -69,11 +59,7 @@ fn export(sid: u32, v: &Versions) -> String {
             writeln!(
                 out,
                 "MT: {m}\nHU: {}",
-                if h == j {
-                    "(untranslated, same as Japanese)"
-                } else {
-                    h
-                }
+                if h == j { "(untranslated, same as Japanese)" } else { h }
             )
             .unwrap();
         }
@@ -99,12 +85,7 @@ fn dump(sid: u32, v: &Versions) {
                 mark = " <<<";
             }
         }
-        println!(
-            "[{}|pc{}|{d}] {}\n  JP: {j}\n  MT: {m}",
-            r["line"],
-            r["pc"],
-            key(r)
-        );
+        println!("[{}|pc{}|{d}] {}\n  JP: {j}\n  MT: {m}", r["line"], r["pc"], key(r));
         if !h.is_empty() {
             println!("  HU: {h}{mark}");
         }
@@ -123,24 +104,16 @@ pub fn decide(p: &Project, sid: u32, data: &str) -> Result<()> {
             continue;
         }
         let n = idx + 1;
-        let (k, text) = line
-            .split_once('\t')
-            .with_context(|| format!("L{n}: missing tab"))?;
+        let (k, text) = line.split_once('\t').with_context(|| format!("L{n}: missing tab"))?;
         let k = k.trim();
-        ensure!(
-            keys.contains(k) && jp.contains_key(k),
-            "L{n}: s{sid} missing {k}"
-        );
+        ensure!(keys.contains(k) && jp.contains_key(k), "L{n}: s{sid} missing {k}");
         ensure!(seen.insert(k), "L{n}: duplicate {k}");
         let fixed = normalize::decision(text).with_context(|| format!("L{n}: {k}"))?;
         docs.contract.enforce(k, &jp[k], &fixed)?;
         catalog.enforce(k, &jp[k], &fixed)?;
         decisions.push(json!({"key":k,"text":fixed}));
     }
-    ensure!(
-        !decisions.is_empty(),
-        "input is empty; keeping existing decisions"
-    );
+    ensure!(!decisions.is_empty(), "input is empty; keeping existing decisions");
     changes(vec![(p.decisions(sid), serialize(&decisions))])?;
     println!("s{sid}: wrote {} decisions", decisions.len());
     Ok(())
@@ -152,11 +125,7 @@ fn apply(p: &Project, sids: &[u32], check: bool) -> Result<i32> {
     let mut pending = vec![];
     let mut decisions = vec![];
     let mut changed = 0;
-    let mut indexes: HashMap<_, _> = corpus
-        .text
-        .iter_mut()
-        .map(|r| (key(r).to_owned(), r))
-        .collect();
+    let mut indexes: HashMap<_, _> = corpus.text.iter_mut().map(|r| (key(r).to_owned(), r)).collect();
     let mut seen = HashSet::new();
     for &sid in sids {
         let path = p.scene(sid, "");
@@ -166,9 +135,7 @@ fn apply(p: &Project, sids: &[u32], check: bool) -> Result<i32> {
         for mut d in read(&p.decisions(sid))? {
             let k = key(&d);
             ensure!(seen.insert(k.to_owned()), "duplicate decision {k}");
-            let row = by_key
-                .get_mut(k)
-                .with_context(|| format!("s{sid} does not have {k}"))?;
+            let row = by_key.get_mut(k).with_context(|| format!("s{sid} does not have {k}"))?;
             ensure!(corpus.jp.contains_key(k), "{k} missing Japanese source");
             let fixed = normalize::decision(val(&d, "text")).with_context(|| k.to_owned())?;
             docs.contract.enforce(k, &corpus.jp[k], &fixed)?;
@@ -212,10 +179,7 @@ fn apply(p: &Project, sids: &[u32], check: bool) -> Result<i32> {
     Ok(i32::from(check && changed > 0))
 }
 pub fn run(p: &Project, mut args: Vec<String>) -> Result<i32> {
-    ensure!(
-        !args.is_empty(),
-        "specify a merge subcommand; see merge --help"
-    );
+    ensure!(!args.is_empty(), "specify a merge subcommand; see merge --help");
     let mode = args.remove(0);
     match mode.as_str() {
         "decide" if args.len() == 1 => {
@@ -224,26 +188,19 @@ pub fn run(p: &Project, mut args: Vec<String>) -> Result<i32> {
             io::stdin().read_to_string(&mut data)?;
             decide(p, sid, &data)?;
         }
-        "progress" if args.len() >= 2 => {
-            record(p, args[0].parse()?, &args[1], &args[2..].join(" "))?
-        }
+        "progress" if args.len() >= 2 => record(p, args[0].parse()?, &args[1], &args[2..].join(" "))?,
         "apply" => {
             let check = flag(&mut args, "--check");
             return apply(p, &select(decision_ids(p)?, &args, true)?, check);
         }
         "proof" => {
-            let (kind, range) = args
-                .split_first()
-                .context("proof negation|direction [SID [END]]")?;
+            let (kind, range) = args.split_first().context("proof negation|direction [SID [END]]")?;
             proof::run(p, kind, select(p.ids()?, range, true)?)?;
         }
         "dump" | "export" | "scan" => {
             let ids = if mode == "export" && args == ["--todo"] {
                 let done = progress(p)?;
-                p.ids()?
-                    .into_iter()
-                    .filter(|id| !done.contains_key(id))
-                    .collect()
+                p.ids()?.into_iter().filter(|id| !done.contains_key(id)).collect()
             } else {
                 select(p.ids()?, &args, false)?
             };

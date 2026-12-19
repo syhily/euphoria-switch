@@ -1,22 +1,20 @@
 use std::rc::Rc;
-use yu_gfx::surface::scale::{self, ScaleProfile};
-use yu_gfx::surface::*;
+
 use yu_gfx::SizeU32;
+use yu_gfx::surface::scale::ScaleProfile;
+use yu_gfx::surface::scale::{self};
+use yu_gfx::surface::*;
 
 #[test]
 fn size4_identity_copies_the_source_pixels() {
-    let size = SizeU32 {
-        width: 5,
-        height: 4,
-    };
+    let size = SizeU32 { width: 5, height: 4 };
     let pixels = Rc::new(Texture {
         width: size.width,
         height: size.height,
         rgba: (0..80).map(|i| (i * 7) as u8).collect(),
     });
-    let surface = FrozenSurface::Asset(
-        FrozenAsset::from_pixels(Rc::from(b"img/a.png".as_slice()), Rc::clone(&pixels)).unwrap(),
-    );
+    let surface =
+        FrozenSurface::Asset(FrozenAsset::from_pixels(Rc::from(b"img/a.png".as_slice()), Rc::clone(&pixels)).unwrap());
     let full = [0, 0, 4, 3];
     let rect = full.map(i64::from);
     let identity = surface
@@ -28,13 +26,8 @@ fn size4_identity_copies_the_source_pixels() {
         identity.to_texture().rgba,
         scale::size4(&pixels, size, rect, ScaleProfile::default()).unwrap()
     );
-    let half = SizeU32 {
-        width: 2,
-        height: 2,
-    };
-    let resampled = surface
-        .size4(half, Some(full), ScaleProfile::default())
-        .unwrap();
+    let half = SizeU32 { width: 2, height: 2 };
+    let resampled = surface.size4(half, Some(full), ScaleProfile::default()).unwrap();
     assert_eq!(
         resampled.to_texture().rgba,
         scale::size4(&pixels, half, rect, ScaleProfile::default()).unwrap()

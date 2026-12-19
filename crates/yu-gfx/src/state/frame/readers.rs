@@ -84,8 +84,7 @@ impl GfxState {
                     queue.push(other.clone());
                 }
                 if is_group && read_groups.insert(other.clone()) {
-                    let more =
-                        self.collect_composited(std::slice::from_ref(&other), &mut parts.probe);
+                    let more = self.collect_composited(std::slice::from_ref(&other), &mut parts.probe);
                     for id in more {
                         if readers.insert(id.clone()) {
                             queue.push(id);

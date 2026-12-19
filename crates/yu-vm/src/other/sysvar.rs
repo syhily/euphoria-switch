@@ -1,11 +1,15 @@
 mod read;
 pub(crate) use read::read;
-
-use crate::other::State;
-use crate::value::{Value, VarRef, VarSpace};
-use crate::vm::{ExecState, Vm};
-use crate::{code, diag};
 use yu_diag::Boundary;
+
+use crate::code;
+use crate::diag;
+use crate::other::State;
+use crate::value::Value;
+use crate::value::VarRef;
+use crate::value::VarSpace;
+use crate::vm::ExecState;
+use crate::vm::Vm;
 
 fn dynamic_slot_index(indices: &[i64]) -> Result<Option<(i64, i64)>, yu_diag::Diag> {
     match indices {

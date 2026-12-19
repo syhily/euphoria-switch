@@ -22,8 +22,7 @@ pub(crate) fn spacing(s: &str) -> String {
 pub fn spacing_needed(s: &str) -> bool {
     let mut prev = ' ';
     s.chars().any(|c| {
-        let hit =
-            (cjk(c) && prev.is_ascii_alphanumeric()) || (cjk(prev) && c.is_ascii_alphanumeric());
+        let hit = (cjk(c) && prev.is_ascii_alphanumeric()) || (cjk(prev) && c.is_ascii_alphanumeric());
         prev = c;
         hit
     })
@@ -44,8 +43,7 @@ fn punctuation(s: &str) -> String {
     result
         .chars()
         .map(|c| {
-            if matches!(c,'Ａ'..='Ｚ'|'ａ'..='ｚ'|'０'..='９') || "％＆＠＃＊＋－＝＼＄".contains(c)
-            {
+            if matches!(c,'Ａ'..='Ｚ'|'ａ'..='ｚ'|'０'..='９') || "％＆＠＃＊＋－＝＼＄".contains(c) {
                 char::from_u32(c as u32 - 0xfee0).unwrap()
             } else {
                 c
@@ -57,10 +55,7 @@ pub(super) fn decision(text: &str) -> Result<String> {
     let t = format(text, true, true);
     for (l, r) in [('“', '”'), ('‘', '’')] {
         if t.contains(l) && t.contains(r) {
-            ensure!(
-                t.matches(l).count() == t.matches(r).count(),
-                "unbalanced quotes"
-            );
+            ensure!(t.matches(l).count() == t.matches(r).count(), "unbalanced quotes");
         }
     }
     Ok(t)
@@ -69,16 +64,8 @@ pub fn format(s: &str, space: bool, punct: bool) -> String {
     let pure = s
         .chars()
         .all(|c| c.is_ascii_alphanumeric() || "·・－—–-.　 ".contains(c));
-    let t = if punct && !pure {
-        punctuation(s)
-    } else {
-        s.to_owned()
-    };
-    if space {
-        spacing(&t)
-    } else {
-        t
-    }
+    let t = if punct && !pure { punctuation(s) } else { s.to_owned() };
+    if space { spacing(&t) } else { t }
 }
 pub fn run(p: &Project, mut args: Vec<String>) -> Result<i32> {
     let apply = flag(&mut args, "--apply");

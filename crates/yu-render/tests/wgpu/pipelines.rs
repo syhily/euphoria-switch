@@ -1,9 +1,11 @@
-use yu_gfx::{BlendMode, FilterMode};
+use yu_gfx::BlendMode;
+use yu_gfx::FilterMode;
 use yu_render::wgpu::pipelines::*;
 use yu_test_support::evidence;
 #[test]
 fn sampler_filters_match_the_presentation_vectors() {
-    use yu_test_support::evidence::{get, int};
+    use yu_test_support::evidence::get;
+    use yu_test_support::evidence::int;
     let evidence = evidence!("render_sampler_vectors.flat.tsv");
     let port_filter = |cfg: i64| match cfg {
         0 => FilterKind::Point,
@@ -12,16 +14,10 @@ fn sampler_filters_match_the_presentation_vectors() {
     };
     let engine_filter = |case: &str, state: &str| -> String {
         let n = (0..)
-            .find(|i| {
-                !evidence
-                    .iter()
-                    .any(|(p, _)| p == &format!("{case}.samplers.{i}.state"))
-            })
+            .find(|i| !evidence.iter().any(|(p, _)| p == &format!("{case}.samplers.{i}.state")))
             .unwrap_or(0);
         (0..n)
-            .find(|&i| {
-                get(&evidence, &format!("{case}.samplers.{i}.state")).trim_matches('"') == state
-            })
+            .find(|&i| get(&evidence, &format!("{case}.samplers.{i}.state")).trim_matches('"') == state)
             .map(|i| {
                 get(&evidence, &format!("{case}.samplers.{i}.label"))
                     .trim_matches('"')
@@ -164,12 +160,6 @@ fn add_and_subtract_use_reverse_engineered_d3d9_factors() {
 #[test]
 fn filter_kind_maps_anisotropic_to_linear() {
     assert_eq!(FilterKind::from_mode(FilterMode::Point), FilterKind::Point);
-    assert_eq!(
-        FilterKind::from_mode(FilterMode::Linear),
-        FilterKind::Linear
-    );
-    assert_eq!(
-        FilterKind::from_mode(FilterMode::Anisotropic),
-        FilterKind::Linear
-    );
+    assert_eq!(FilterKind::from_mode(FilterMode::Linear), FilterKind::Linear);
+    assert_eq!(FilterKind::from_mode(FilterMode::Anisotropic), FilterKind::Linear);
 }

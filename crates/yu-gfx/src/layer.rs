@@ -1,17 +1,28 @@
 mod engine_value;
 mod texture;
 pub use engine_value::EngineValue;
-pub use texture::{CopyId, ImageFormat, TextureRef};
+pub use texture::CopyId;
+pub use texture::ImageFormat;
+pub use texture::TextureRef;
 
 pub mod blend;
-pub use blend::{
-    BlendConfidence, BlendFactor, BlendMode, BlendOp, FixedPipelineState, StageArg, StageOp,
-    StageState, TextureFactorRule,
-};
+pub use blend::BlendConfidence;
+pub use blend::BlendFactor;
+pub use blend::BlendMode;
+pub use blend::BlendOp;
+pub use blend::FixedPipelineState;
+pub use blend::StageArg;
+pub use blend::StageOp;
+pub use blend::StageState;
+pub use blend::TextureFactorRule;
 mod affine;
-pub use affine::{mask_transition_alpha, mask_transition_normal, Affine, Transform, Transition};
-
 use std::collections::BTreeMap;
+
+pub use affine::Affine;
+pub use affine::Transform;
+pub use affine::Transition;
+pub use affine::mask_transition_alpha;
+pub use affine::mask_transition_normal;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Layer {
@@ -109,10 +120,7 @@ impl Layer {
     }
 
     pub fn affine_scale(&self) -> (f64, f64) {
-        (
-            self.transform.affine.bx / 10000.0,
-            self.transform.affine.by / 10000.0,
-        )
+        (self.transform.affine.bx / 10000.0, self.transform.affine.by / 10000.0)
     }
 
     pub(crate) fn refresh_status(&mut self) {

@@ -38,10 +38,7 @@ impl GfxState {
             if !self.nodes.contains_key(t) {
                 let size = matches!(
                     action,
-                    ImageAction::RectPaint2
-                        | ImageAction::Reverse
-                        | ImageAction::Horizontal
-                        | ImageAction::Vertical
+                    ImageAction::RectPaint2 | ImageAction::Reverse | ImageAction::Horizontal | ImageAction::Vertical
                 )
                 .then(|| self.layer_surface_size(source))
                 .flatten();
@@ -67,19 +64,14 @@ impl GfxState {
             && set2.is_none()
             && set_str.is_none()
             && !self.glyph_chains.contains_key(source)
-            && self
-                .layer(source)
-                .is_some_and(|layer| match &layer.texture {
-                    TextureRef::Asset(_) => true,
-                    TextureRef::Snapshot(id) => {
-                        self.frozen_surface(*id)
-                            .is_some_and(|surface| match surface {
-                                crate::FrozenSurface::Fill(_) => true,
-                                crate::FrozenSurface::Asset(_) => surface.source_file().is_some(),
-                            })
-                    }
-                    _ => false,
-                })
+            && self.layer(source).is_some_and(|layer| match &layer.texture {
+                TextureRef::Asset(_) => true,
+                TextureRef::Snapshot(id) => self.frozen_surface(*id).is_some_and(|surface| match surface {
+                    crate::FrozenSurface::Fill(_) => true,
+                    crate::FrozenSurface::Asset(_) => surface.source_file().is_some(),
+                }),
+                _ => false,
+            })
         {
             if let Some(gain) = set.as_ref().and_then(EngineValue::as_int) {
                 if self.update_surface(source, None, SurfaceEdit::Meido(gain)) {
@@ -103,13 +95,7 @@ impl GfxState {
             return;
         }
 
-        let region_whole = region_covers_whole(
-            self.nodes.get(source).and_then(|n| n.layer.image_size()),
-            x,
-            y,
-            x2,
-            y2,
-        );
+        let region_whole = region_covers_whole(self.nodes.get(source).and_then(|n| n.layer.image_size()), x, y, x2, y2);
         let explicit_target = target.is_some();
         let target = target.or_else(|| Some(source.clone()));
         if action == ImageAction::Rotation
@@ -133,9 +119,7 @@ impl GfxState {
                 }
             }
         }
-        let target_base = target
-            .as_ref()
-            .and_then(|target| self.image_target_base(target));
+        let target_base = target.as_ref().and_then(|target| self.image_target_base(target));
         let status = if matches!(
             action,
             ImageAction::RectPaint | ImageAction::RectPaint2 | ImageAction::RectPaint3
@@ -160,9 +144,7 @@ impl GfxState {
                     .map(|n| (&n.layer.texture, n.layer.texture_status))
                 {
                     Some((
-                        texture @ (TextureRef::Snapshot(_)
-                        | TextureRef::Asset(_)
-                        | TextureRef::SolidBlack1x1),
+                        texture @ (TextureRef::Snapshot(_) | TextureRef::Asset(_) | TextureRef::SolidBlack1x1),
                         LayerStatus::Executable,
                     )) => {
                         let snapshot = matches!(texture, TextureRef::Snapshot(_));
@@ -176,9 +158,7 @@ impl GfxState {
                             OpStatus::Executable
                         }
                     }
-                    Some((TextureRef::Movie { .. }, LayerStatus::Executable)) => {
-                        OpStatus::Executable
-                    }
+                    Some((TextureRef::Movie { .. }, LayerStatus::Executable)) => OpStatus::Executable,
                     _ => OpStatus::Unimplemented("gfx.imageop.copy_source.unsupported"),
                 }
             }
@@ -237,9 +217,7 @@ impl GfxState {
                 OpStatus::Unimplemented("gfx.imageop.set.type")
             } else if action.is_trim() && trim_mask.is_some_and(|v| !(0..=15).contains(&v)) {
                 OpStatus::Unimplemented("gfx.imageop.set.range")
-            } else if (x.is_some() || y.is_some() || x2.is_some() || y2.is_some())
-                && !action.is_resize()
-            {
+            } else if (x.is_some() || y.is_some() || x2.is_some() || y2.is_some()) && !action.is_resize() {
                 OpStatus::Unimplemented("gfx.imageop.region.unsupported")
             } else {
                 match self.nodes.get(source) {
@@ -341,9 +319,7 @@ impl GfxState {
                 if let Some(source) = self.layer_surface_size(source) {
                     let skipped = match image_action {
                         ImageAction::Other("size4") => source.width / size.width == 0,
-                        ImageAction::Other("size4ss") => {
-                            size.width > source.width || size.height > source.height
-                        }
+                        ImageAction::Other("size4ss") => size.width > source.width || size.height > source.height,
                         _ => false,
                     };
                     if skipped {
@@ -364,23 +340,14 @@ impl GfxState {
                         if let Some(hundredths) = hundredths {
                             SurfaceEdit::ScaleHundredths(source, size, hundredths)
                         } else {
-                            SurfaceEdit::Scale(
-                                source,
-                                size,
-                                image_action.is_bilinear_scale(),
-                                region,
-                            )
+                            SurfaceEdit::Scale(source, size, image_action.is_bilinear_scale(), region)
                         }
                     }
                 };
                 if matches!(
                     image_action,
-                    ImageAction::SizeNearest
-                        | ImageAction::SizeBilinear
-                        | ImageAction::Other("size4" | "size4ss")
-                ) && (region.is_some()
-                    || hundredths.is_some()
-                    || [x, y, x2, y2].iter().all(Option::is_none))
+                    ImageAction::SizeNearest | ImageAction::SizeBilinear | ImageAction::Other("size4" | "size4ss")
+                ) && (region.is_some() || hundredths.is_some() || [x, y, x2, y2].iter().all(Option::is_none))
                     && (1..=8192).contains(&size.width)
                     && (1..=8192).contains(&size.height)
                     && size.width * size.height <= 128 * 1024 * 1024 / 4
@@ -449,11 +416,7 @@ impl GfxState {
                     {
                         return;
                     }
-                    if self.update_surface(
-                        &dest,
-                        flag,
-                        SurfaceEdit::Resize(source, dx, dy, dx2, dy2),
-                    ) {
+                    if self.update_surface(&dest, flag, SurfaceEdit::Resize(source, dx, dy, dx2, dy2)) {
                         self.resize_layer_record(&dest, new_w, new_h);
                         self.next_texture_seq();
                         return;
@@ -462,15 +425,12 @@ impl GfxState {
                 }
             }
         }
-        let (texts, texts_signature) = if executable
-            && explicit_target
-            && target.as_ref() != Some(source)
-            && image_action.reads_source_pixels()
-        {
-            self.source_text_snapshot(source)
-        } else {
-            (Vec::new(), 0)
-        };
+        let (texts, texts_signature) =
+            if executable && explicit_target && target.as_ref() != Some(source) && image_action.reads_source_pixels() {
+                self.source_text_snapshot(source)
+            } else {
+                (Vec::new(), 0)
+            };
         self.push_image_log(ImageOp {
             seq,
             source: source.clone(),

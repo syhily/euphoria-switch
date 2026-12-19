@@ -11,11 +11,7 @@ pub(super) fn resolve_text_codec(
     if let TextCodecChoice::Fixed(codec) = options.text_codec {
         return Ok((codec, "cli".into(), None));
     }
-    if let Some(codec) = options
-        .text_profile
-        .as_ref()
-        .and_then(|profile| profile.codec)
-    {
+    if let Some(codec) = options.text_profile.as_ref().and_then(|profile| profile.codec) {
         return Ok((codec, "profile".into(), None));
     }
     let origin = b"yu-cli export codec";
@@ -73,14 +69,11 @@ pub(super) fn resolve_text_codec(
             let Ok(segs) = ystb::Segments::decrypt(&data, key, origin) else {
                 continue;
             };
-            let Ok(script) = ystb::decode(&segs, *sid, table, yu_format::Codec::Cp932, origin)
-            else {
+            let Ok(script) = ystb::decode(&segs, *sid, table, yu_format::Codec::Cp932, origin) else {
                 continue;
             };
             for group in &script.groups {
-                for (_, _, literal) in
-                    group_literal_bytes(group, &segs.args_data, yu_format::Codec::Cp932)
-                {
+                for (_, _, literal) in group_literal_bytes(group, &segs.args_data, yu_format::Codec::Cp932) {
                     if looks_binary(literal) || !is_text_sample(literal) {
                         continue;
                     }

@@ -1,5 +1,7 @@
-use std::path::{Path, PathBuf};
-use std::{env, fs};
+use std::env;
+use std::fs;
+use std::path::Path;
+use std::path::PathBuf;
 
 fn main() {
     let manifest = PathBuf::from(env::var_os("CARGO_MANIFEST_DIR").expect("manifest dir"));
@@ -13,13 +15,7 @@ fn bake_pointers(manifest: &Path, out: &Path) {
     fs::write(out.join("pointer_meta.rs"), meta).expect("write pointer metadata");
 }
 
-fn bake_cursor(
-    manifest: &Path,
-    out: &Path,
-    source_name: &str,
-    prefix: &str,
-    hotspot: (f32, f32),
-) -> String {
+fn bake_cursor(manifest: &Path, out: &Path, source_name: &str, prefix: &str, hotspot: (f32, f32)) -> String {
     let source = manifest.join("assets").join(source_name);
     println!("cargo:rerun-if-changed={}", source.display());
     let (width, height, rgba) = decode_rgba(&source, source_name);
@@ -28,14 +24,10 @@ fn bake_cursor(
     let mut padded = vec![0u8; padded_row * height];
     for row in 0..height {
         let start = row * row_bytes;
-        padded[row * padded_row..row * padded_row + row_bytes]
-            .copy_from_slice(&rgba[start..start + row_bytes]);
+        padded[row * padded_row..row * padded_row + row_bytes].copy_from_slice(&rgba[start..start + row_bytes]);
     }
-    fs::write(
-        out.join(format!("{}.rgba", prefix.to_ascii_lowercase())),
-        padded,
-    )
-    .unwrap_or_else(|error| panic!("write {prefix} RGBA: {error}"));
+    fs::write(out.join(format!("{}.rgba", prefix.to_ascii_lowercase())), padded)
+        .unwrap_or_else(|error| panic!("write {prefix} RGBA: {error}"));
     format!(
         "pub const {prefix}_SRC_W: u32 = {};\n\
          pub const {prefix}_SRC_H: u32 = {};\n\
@@ -47,13 +39,10 @@ fn bake_cursor(
 }
 
 fn decode_rgba(source: &Path, source_name: &str) -> (usize, usize, Vec<u8>) {
-    let bytes =
-        fs::read(source).unwrap_or_else(|error| panic!("read assets/{source_name}: {error}"));
+    let bytes = fs::read(source).unwrap_or_else(|error| panic!("read assets/{source_name}: {error}"));
     let mut decoder = rusty_png::Decoder::new(bytes.as_slice());
     decoder.set_transformations(
-        rusty_png::Transformations::EXPAND
-            | rusty_png::Transformations::STRIP_16
-            | rusty_png::Transformations::ALPHA,
+        rusty_png::Transformations::EXPAND | rusty_png::Transformations::STRIP_16 | rusty_png::Transformations::ALPHA,
     );
     let mut reader = decoder
         .read_info()

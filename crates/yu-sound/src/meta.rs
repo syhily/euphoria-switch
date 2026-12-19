@@ -1,10 +1,10 @@
 mod probe;
 pub use probe::probe;
-
 use yu_diag::Diag;
 
 use crate::decode::Codec;
-use crate::error::{self, code};
+use crate::error::code;
+use crate::error::{self};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct AudioMeta {
@@ -22,8 +22,7 @@ impl AudioMeta {
         if self.sample_rate == 0 {
             return Some(0);
         }
-        let ms = (u128::from(frames) * 1000 + u128::from(self.sample_rate) / 2)
-            / u128::from(self.sample_rate);
+        let ms = (u128::from(frames) * 1000 + u128::from(self.sample_rate) / 2) / u128::from(self.sample_rate);
         Some(ms as i64)
     }
 
@@ -50,8 +49,8 @@ fn ogg_scan(bytes: &[u8]) -> Option<OggScan<'_>> {
     let first = first_page(bytes)?;
     let first_payload = Some(first.payload);
 
-    if let Some(total) = last_granule(bytes, first.serial, 8 * 1024)
-        .or_else(|| last_granule(bytes, first.serial, 160 * 1024))
+    if let Some(total) =
+        last_granule(bytes, first.serial, 8 * 1024).or_else(|| last_granule(bytes, first.serial, 160 * 1024))
     {
         return Some(OggScan {
             first_payload,
@@ -105,12 +104,7 @@ fn parse_page(bytes: &[u8], off: usize) -> Option<Page> {
         bytes[off + 12],
         bytes[off + 13],
     ]);
-    let serial = u32::from_le_bytes([
-        bytes[off + 14],
-        bytes[off + 15],
-        bytes[off + 16],
-        bytes[off + 17],
-    ]);
+    let serial = u32::from_le_bytes([bytes[off + 14], bytes[off + 15], bytes[off + 16], bytes[off + 17]]);
     let segments = usize::from(bytes[off + 26]);
     if segments == 0 || off + 27 + segments > bytes.len() {
         return None;
@@ -183,11 +177,7 @@ fn scan_forward<'a>(bytes: &'a [u8], first_payload: Option<&'a [u8]>) -> Option<
     }
     Some(OggScan {
         first_payload,
-        total_frames: if other_audio_stream {
-            None
-        } else {
-            last_granule
-        },
+        total_frames: if other_audio_stream { None } else { last_granule },
     })
 }
 
@@ -198,12 +188,7 @@ fn wav_chunk(bytes: &[u8], want: &[u8; 4]) -> Option<(usize, usize)> {
     let mut off = 12usize;
     while off + 8 <= bytes.len() {
         let id = &bytes[off..off + 4];
-        let size = u32::from_le_bytes([
-            bytes[off + 4],
-            bytes[off + 5],
-            bytes[off + 6],
-            bytes[off + 7],
-        ]) as usize;
+        let size = u32::from_le_bytes([bytes[off + 4], bytes[off + 5], bytes[off + 6], bytes[off + 7]]) as usize;
         let data = off + 8;
         if id == want && data + size <= bytes.len() {
             return Some((data, size));

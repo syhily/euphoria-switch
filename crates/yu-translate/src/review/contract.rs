@@ -1,6 +1,7 @@
-use super::*;
 use std::collections::BTreeSet;
 use std::path::Path;
+
+use super::*;
 
 #[derive(Default)]
 pub(crate) struct Contract {
@@ -35,17 +36,11 @@ impl Contract {
                 active = line == "## 机械检查契约";
                 continue;
             }
-            if !active
-                || !line.starts_with('|')
-                || line.trim_matches(['|', '-', ':', ' ']).is_empty()
-            {
+            if !active || !line.starts_with('|') || line.trim_matches(['|', '-', ':', ' ']).is_empty() {
                 continue;
             }
             let doc = format!("checks.md:L{}", i + 1);
-            ensure!(
-                line.ends_with('|'),
-                "{doc} mechanical check table missing terminator"
-            );
+            ensure!(line.ends_with('|'), "{doc} mechanical check table missing terminator");
             let cells: Vec<_> = line.trim_matches('|').split('|').map(str::trim).collect();
             if !header {
                 ensure!(
@@ -65,11 +60,7 @@ impl Contract {
             );
             let block = *level == "阻断";
             ensure!(
-                block
-                    || !matches!(
-                        *id,
-                        "gbk" | "empty" | "newline_tab" | "speaker_prefix" | "registration"
-                    ),
+                block || !matches!(*id, "gbk" | "empty" | "newline_tab" | "speaker_prefix" | "registration"),
                 "{doc} data-integrity constraint must be blocking"
             );
             ensure!(
@@ -88,10 +79,7 @@ impl Contract {
             );
         }
         for id in known {
-            ensure!(
-                self.rules.contains_key(id),
-                "checks.md missing detector contract {id}"
-            );
+            ensure!(self.rules.contains_key(id), "checks.md missing detector contract {id}");
         }
         Ok(())
     }

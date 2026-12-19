@@ -1,5 +1,6 @@
 mod resolve;
-pub(super) use resolve::{resolve_source, resolve_target_base};
+pub(super) use resolve::resolve_source;
+pub(super) use resolve::resolve_target_base;
 
 use super::*;
 

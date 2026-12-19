@@ -109,17 +109,13 @@ impl GfxState {
             if !ok {
                 let why = "gfx.imageop.copy_source.unsupported";
                 if let Some(node) = self.nodes.get_mut(*id) {
-                    Arc::make_mut(&mut node.layer)
-                        .set_texture_status(LayerStatus::Unimplemented(why));
+                    Arc::make_mut(&mut node.layer).set_texture_status(LayerStatus::Unimplemented(why));
                 }
                 self.push_diag(
                     "CGACT",
                     error::unimplemented(
                         error::code::IMAGEOP_UNSUPPORTED,
-                        format!(
-                            "{label} source `{}` pixels cannot be resolved: {why}",
-                            id.display()
-                        ),
+                        format!("{label} source `{}` pixels cannot be resolved: {why}", id.display()),
                     ),
                 );
                 return;

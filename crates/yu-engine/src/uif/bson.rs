@@ -29,12 +29,7 @@ pub(super) fn bson_document(bytes: &[u8], at: usize) -> Result<(Value, usize), S
     Ok((Value::Object(object), end))
 }
 
-pub(super) fn bson_value(
-    bytes: &[u8],
-    kind: u8,
-    at: usize,
-    end: usize,
-) -> Result<(Value, usize), String> {
+pub(super) fn bson_value(bytes: &[u8], kind: u8, at: usize, end: usize) -> Result<(Value, usize), String> {
     match kind {
         0x01 => {
             let value = f64::from_le_bytes(read_exact::<8>(bytes, at, end)?);
@@ -47,8 +42,8 @@ pub(super) fn bson_value(
             }
             let start = at + 4;
             let stop = start + length as usize - 1;
-            let text = std::str::from_utf8(&bytes[start..stop])
-                .map_err(|e| format!("BSON string is not UTF-8: {e}"))?;
+            let text =
+                std::str::from_utf8(&bytes[start..stop]).map_err(|e| format!("BSON string is not UTF-8: {e}"))?;
             Ok((Value::String(text.to_string()), start + length as usize))
         }
         0x03 => bson_document(bytes, at),
@@ -65,10 +60,7 @@ pub(super) fn bson_value(
                 items.push((index, value));
             }
             items.sort_by_key(|(index, _)| *index);
-            Ok((
-                Value::Array(items.into_iter().map(|(_, value)| value).collect()),
-                next,
-            ))
+            Ok((Value::Array(items.into_iter().map(|(_, value)| value).collect()), next))
         }
         0x05 => {
             let length = read_i32(bytes, at, end)?;
@@ -109,7 +101,6 @@ pub(super) fn bson_cstring(bytes: &[u8], at: usize, end: usize) -> Result<(Strin
     if pos >= end {
         return Err("BSON cstring out of bounds".to_string());
     }
-    let text =
-        std::str::from_utf8(&bytes[at..pos]).map_err(|e| format!("BSON key is not UTF-8: {e}"))?;
+    let text = std::str::from_utf8(&bytes[at..pos]).map_err(|e| format!("BSON key is not UTF-8: {e}"))?;
     Ok((text.to_string(), pos + 1))
 }

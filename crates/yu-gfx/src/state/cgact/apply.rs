@@ -1,12 +1,12 @@
-use super::super::cg::{image_action, selected_cgact_action};
+use super::super::cg::image_action;
+use super::super::cg::selected_cgact_action;
 use super::*;
 
 impl GfxState {
     pub(crate) fn apply_cgact(&mut self, args: &[ArgValue]) {
         let mut ids: [Option<&[u8]>; 4] = [None, None, None, None];
         let mut idnos: [Option<i64>; 4] = [None, None, None, None];
-        let mut params: smallvec::SmallVec<[(std::rc::Rc<str>, EngineValue, bool); 8]> =
-            smallvec::SmallVec::new();
+        let mut params: smallvec::SmallVec<[(std::rc::Rc<str>, EngineValue, bool); 8]> = smallvec::SmallVec::new();
         for a in args {
             let Some(name) = self.cgact_names.get(usize::from(a.slot)).cloned().flatten() else {
                 self.arg_slot_missing("CGACT", a.slot);
@@ -202,10 +202,7 @@ impl GfxState {
             }
             Some(name) => {
                 let name = if name == "SIZE4" {
-                    match find_value(&params, "SIZE4")
-                        .as_ref()
-                        .and_then(EngineValue::as_int)
-                    {
+                    match find_value(&params, "SIZE4").as_ref().and_then(EngineValue::as_int) {
                         Some(1) => "SIZE4SS",
                         Some(4) | None => name,
                         Some(other) => {

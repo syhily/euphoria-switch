@@ -1,19 +1,32 @@
 mod container;
 mod fileact;
 mod load;
+mod load_block;
+mod reserve;
 mod slots;
 mod write;
 
-use std::collections::{BTreeMap, BTreeSet};
-use std::path::{Path, PathBuf};
+use std::collections::BTreeMap;
+use std::collections::BTreeSet;
+use std::path::Path;
+use std::path::PathBuf;
 
 use yu_diag::Diag;
-use yu_vm::event::{Domain, LoadedBlock, LoadedVar, VarSnapshot, VmEvent};
+use yu_vm::event::Domain;
+use yu_vm::event::LoadedBlock;
+use yu_vm::event::LoadedVar;
+use yu_vm::event::VarSnapshot;
+use yu_vm::event::VmEvent;
 use yu_vm::tables::YscmTable;
-use yu_vm::value::{ElemType, Value, VarRef, VarSpace};
+use yu_vm::value::ElemType;
+use yu_vm::value::Value;
+use yu_vm::value::VarRef;
+use yu_vm::value::VarSpace;
 
-use crate::error::{self, code};
-use crate::fs::{NativeSaveFs, SaveFsHandle};
+use crate::error::code;
+use crate::error::{self};
+use crate::fs::NativeSaveFs;
+use crate::fs::SaveFsHandle;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SlotFile {
@@ -117,11 +130,9 @@ pub const MAX_MEM_SLOT_BYTES: u32 = 64 * 1024 * 1024;
 
 fn has_absolute_root(path: &Path) -> bool {
     path.is_absolute()
-        || ["save:/", "sdmc:/", "romfs:/"].iter().any(|prefix| {
-            path.as_os_str()
-                .as_encoded_bytes()
-                .starts_with(prefix.as_bytes())
-        })
+        || ["save:/", "sdmc:/", "romfs:/"]
+            .iter()
+            .any(|prefix| path.as_os_str().as_encoded_bytes().starts_with(prefix.as_bytes()))
 }
 
 pub fn script_visible_root(root: &Path) -> PathBuf {
@@ -133,8 +144,6 @@ pub fn script_visible_root(root: &Path) -> PathBuf {
         .map(PathBuf::from)
         .unwrap_or_else(|_| PathBuf::from(text))
 }
-
-impl SaveState {}
 
 fn snapshot_payload(snap: &VarSnapshot) -> Result<yu_format::yssd::YssdValue, Diag> {
     let ty = match snap.ty {
@@ -211,11 +220,7 @@ fn container_version_of(head: &[u8]) -> Option<u32> {
     Some(u32::from_le_bytes([head[4], head[5], head[6], head[7]]))
 }
 
-fn payload_to_snapshot(
-    value: &yu_format::yssd::YssdValue,
-    origin: &[u8],
-    dno: u32,
-) -> Result<VarSnapshot, Diag> {
+fn payload_to_snapshot(value: &yu_format::yssd::YssdValue, origin: &[u8], dno: u32) -> Result<VarSnapshot, Diag> {
     let ty = match value.ty {
         yu_format::yssd::YssdValueType::Int => ElemType::Int,
         yu_format::yssd::YssdValueType::Flt => ElemType::Float,
@@ -227,13 +232,9 @@ fn payload_to_snapshot(
         ElemType::Int | ElemType::Float => {
             for chunk in value.data.chunks_exact(8) {
                 if ty == ElemType::Int {
-                    data.push(Value::Int(i64::from_le_bytes(
-                        chunk.try_into().expect("8B"),
-                    )));
+                    data.push(Value::Int(i64::from_le_bytes(chunk.try_into().expect("8B"))));
                 } else {
-                    data.push(Value::Float(f64::from_le_bytes(
-                        chunk.try_into().expect("8B"),
-                    )));
+                    data.push(Value::Float(f64::from_le_bytes(chunk.try_into().expect("8B"))));
                 }
             }
         }

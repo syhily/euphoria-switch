@@ -1,21 +1,26 @@
 mod texture_cache;
 pub use texture_cache::TextureCache;
 mod target_set;
-pub use target_set::TargetSet;
-
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
+use std::collections::BTreeSet;
 use std::rc::Rc;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::AtomicU64;
+use std::sync::atomic::Ordering;
+
+use bytemuck::Pod;
+pub use target_set::TargetSet;
+use yu_diag::Diag;
+use yu_gfx::CopyId;
+use yu_gfx::LayerId;
 
 use crate::core::TextureStore;
-use bytemuck::Pod;
-use yu_gfx::{CopyId, LayerId};
-
-use crate::wgpu::surfaces::{Content, LayerSurfaces, TexRef};
-use yu_diag::Diag;
-
-use crate::wgpu::device::{code, GpuContext};
-use crate::wgpu::pipelines::{PipelineCache, TARGET_FORMAT};
+use crate::wgpu::device::GpuContext;
+use crate::wgpu::device::code;
+use crate::wgpu::pipelines::PipelineCache;
+use crate::wgpu::pipelines::TARGET_FORMAT;
+use crate::wgpu::surfaces::Content;
+use crate::wgpu::surfaces::LayerSurfaces;
+use crate::wgpu::surfaces::TexRef;
 
 static NEXT_TEXTURE_ID: AtomicU64 = AtomicU64::new(1);
 
@@ -75,12 +80,7 @@ const MAX_TARGET_BYTES: usize = 128 * 1024 * 1024;
 
 const MAX_TOTAL_TARGET_BYTES: usize = 2 * 1024 * 1024 * 1024;
 
-fn create_target(
-    ctx: &GpuContext,
-    width: u32,
-    height: u32,
-    what: &'static str,
-) -> Result<RenderTarget, Diag> {
+fn create_target(ctx: &GpuContext, width: u32, height: u32, what: &'static str) -> Result<RenderTarget, Diag> {
     ctx.check_dimensions(width, height, what)?;
     let descriptor = wgpu::TextureDescriptor {
         texture_binding_view_dimension: None,

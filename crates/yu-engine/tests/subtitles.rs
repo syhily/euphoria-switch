@@ -1,4 +1,5 @@
 use std::path::Path;
+
 use yu_engine::subtitles::*;
 
 const SAMPLE: &str = "\u{feff}[Script Info]\r\nTitle: t\r\n\r\n\
@@ -31,10 +32,7 @@ fn line_at_is_start_inclusive_end_exclusive() {
     assert_eq!(track.line_at(2_100).unwrap().0, 1);
     assert_eq!(track.line_at(2_099).unwrap().0, 0);
     assert_eq!(track.line_at(17_779).map(|(i, _)| i), Some(2));
-    assert!(
-        track.line_at(17_780).is_none(),
-        "the last entry's end is excluded"
-    );
+    assert!(track.line_at(17_780).is_none(), "the last entry's end is excluded");
 }
 
 #[test]
@@ -47,18 +45,9 @@ fn bad_time_is_explicit_error() {
 fn stems_match_game_resources() {
     assert_eq!(normalize_stem(b"pac/OP.ypf").as_deref(), Some("op"));
     assert_eq!(normalize_stem(b"pac\\OP.ypf").as_deref(), Some("op"));
-    assert_eq!(
-        normalize_stem(b"voice/nem_comment.ogg").as_deref(),
-        Some("nem_comment")
-    );
-    assert_eq!(
-        normalize_stem(b"voice/kan_coment.ogg").as_deref(),
-        Some("kan_coment")
-    );
-    assert_eq!(
-        normalize_stem(b"NAT_COMMENTE.ASS").as_deref(),
-        Some("nat_commente")
-    );
+    assert_eq!(normalize_stem(b"voice/nem_comment.ogg").as_deref(), Some("nem_comment"));
+    assert_eq!(normalize_stem(b"voice/kan_coment.ogg").as_deref(), Some("kan_coment"));
+    assert_eq!(normalize_stem(b"NAT_COMMENTE.ASS").as_deref(), Some("nat_commente"));
     assert_eq!(normalize_stem(b"bare").as_deref(), Some("bare"));
     assert_eq!(normalize_stem(b"dir/.hidden"), None);
     assert_eq!(normalize_stem(b""), None);

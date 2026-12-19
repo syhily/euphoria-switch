@@ -1,6 +1,7 @@
 mod transition2;
-pub use transition2::{transition2_into, transition2_pixel, transition2_weight_table};
-
+pub use transition2::transition2_into;
+pub use transition2::transition2_pixel;
+pub use transition2::transition2_weight_table;
 use yu_gfx::ImageAction;
 
 use crate::soft::texture::Texture;
@@ -24,13 +25,7 @@ pub fn apply_horizontal(texture: &mut Texture) {
     yu_gfx::surface::PixelTransform::Horizontal.apply(texture);
 }
 
-pub fn apply_resize(
-    texture: &mut Texture,
-    x: i64,
-    y: i64,
-    x2: i64,
-    y2: i64,
-) -> Result<(), &'static str> {
+pub fn apply_resize(texture: &mut Texture, x: i64, y: i64, x2: i64, y2: i64) -> Result<(), &'static str> {
     let new_w = i64::from(texture.width) + x + x2;
     let new_h = i64::from(texture.height) + y + y2;
 
@@ -78,8 +73,7 @@ pub fn apply_trim(texture: &mut Texture, mask: i64) {
         (0..tex.width as usize).all(|x| tex.rgba[row + x * 4 + 3] == 0)
     };
     let col_clear = |tex: &Texture, x: u32| -> bool {
-        (0..tex.height as usize)
-            .all(|y| tex.rgba[(y * (tex.width as usize) + x as usize) * 4 + 3] == 0)
+        (0..tex.height as usize).all(|y| tex.rgba[(y * (tex.width as usize) + x as usize) * 4 + 3] == 0)
     };
     let mut top = 0u32;
     let mut bottom = 0u32;
@@ -160,12 +154,7 @@ pub fn transition_pixel(from: [u8; 4], to: [u8; 4], weight: u32, scalar_tail: bo
     out
 }
 
-pub fn blend_transition(
-    from: &Texture,
-    to: &Texture,
-    blend: i64,
-    size: Option<(u32, u32)>,
-) -> Texture {
+pub fn blend_transition(from: &Texture, to: &Texture, blend: i64, size: Option<(u32, u32)>) -> Texture {
     let f = (blend.clamp(0, 255) as u32) + 1;
     let (w, h) = size.unwrap_or((to.width, to.height));
     if w == 0 || h == 0 {
@@ -234,14 +223,7 @@ pub fn blend_transition(
     }
 }
 
-pub fn transition_into(
-    base: Texture,
-    from: &Texture,
-    to: &Texture,
-    dx: i64,
-    dy: i64,
-    blend: i64,
-) -> Texture {
+pub fn transition_into(base: Texture, from: &Texture, to: &Texture, dx: i64, dy: i64, blend: i64) -> Texture {
     let dx = dx.clamp(i64::from(i32::MIN), i64::from(i32::MAX));
     let dy = dy.clamp(i64::from(i32::MIN), i64::from(i32::MAX));
     let mut out = base;
@@ -278,30 +260,14 @@ pub fn transition_into(
     out
 }
 
-fn transition_rect(
-    base: &Texture,
-    from: &Texture,
-    dx: i64,
-    dy: i64,
-) -> (i64, i64, i64, i64, usize, usize) {
+fn transition_rect(base: &Texture, from: &Texture, dx: i64, dy: i64) -> (i64, i64, i64, i64, usize, usize) {
     let x_start = dx.max(0);
     let y_start = dy.max(0);
-    let x_end = dx
-        .saturating_add(i64::from(from.width))
-        .min(i64::from(base.width));
-    let y_end = dy
-        .saturating_add(i64::from(from.height))
-        .min(i64::from(base.height));
+    let x_end = dx.saturating_add(i64::from(from.width)).min(i64::from(base.width));
+    let y_end = dy.saturating_add(i64::from(from.height)).min(i64::from(base.height));
     let ux0 = (x_start - dx) as usize;
     let uy0 = (y_start - dy) as usize;
-    (
-        x_start,
-        y_start,
-        x_end.max(x_start),
-        y_end.max(y_start),
-        ux0,
-        uy0,
-    )
+    (x_start, y_start, x_end.max(x_start), y_end.max(y_start), ux0, uy0)
 }
 
 pub fn apply_vertical(texture: &mut Texture) {

@@ -2,9 +2,7 @@ use super::*;
 
 impl SoundState {
     pub fn movie_audio_push(&mut self, info: yu_model::event::MovieAudioInfo, samples: &[i16]) {
-        self.movie
-            .get_mut()
-            .push(info.sample_rate, info.channels, samples);
+        self.movie.get_mut().push(info.sample_rate, info.channels, samples);
     }
 
     pub fn movie_audio_push_with_pts(

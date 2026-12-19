@@ -24,25 +24,14 @@ pub(super) fn apply_copy_op(
             } else {
                 match last_screen {
                     Some(surface) => surface.clone(),
-                    None => Surface::new(
-                        frame.viewport.width,
-                        frame.viewport.height,
-                        frame.clear.rgba,
-                    ),
+                    None => Surface::new(frame.viewport.width, frame.viewport.height, frame.clear.rgba),
                 }
             }
         }
         CopySource::Group(id) => compose_group(textures, snapshots, frame, id, st)?,
         CopySource::Layer(_) if copy.has_frozen_empty_source() => Surface::new(1, 1, SOLID_EMPTY),
         CopySource::Layer(id) => {
-            let mut surface = match layer_surface(
-                textures,
-                snapshots,
-                frame,
-                id,
-                st,
-                copy.source_texture.as_ref(),
-            ) {
+            let mut surface = match layer_surface(textures, snapshots, frame, id, st, copy.source_texture.as_ref()) {
                 Err(reason)
                     if copy.blank_if_source_missing
                         && copy.texts.is_empty()
@@ -84,9 +73,7 @@ pub(super) fn compose_copy_texts(
     };
     let refs: Vec<&TextDraw> = copy.texts.iter().collect();
     let images = text_images_for_draws(textures, &refs);
-    let (composed, stats) = st
-        .text
-        .compose_layer_assets(&base, &copy.texts, None, &images);
+    let (composed, stats) = st.text.compose_layer_assets(&base, &copy.texts, None, &images);
     merge_text_stats(&mut st.report, stats);
     if let Some(texture) = composed {
         surface.width = texture.width;
@@ -180,11 +167,7 @@ pub(super) fn compose_screen_snapshot(
             .iter()
             .find(|pass| matches!(pass.target, PassTarget::Screen))
             .ok_or_else(|| "gfx.copy.screen_snapshot.pass_missing".to_string())?;
-        let mut surface = Surface::new(
-            frame.viewport.width,
-            frame.viewport.height,
-            frame.clear.rgba,
-        );
+        let mut surface = Surface::new(frame.viewport.width, frame.viewport.height, frame.clear.rgba);
         for op in &screen_pass.ops {
             draw_op(textures, snapshots, &snap_frame, op, &mut surface, st);
         }

@@ -4,10 +4,8 @@ pub(super) fn read_manifest(project: &Project) -> Result<Option<PatchProfile>, F
     let Some(bytes) = read_any(project, b"codecs.json", "codecs.json")? else {
         return Ok(None);
     };
-    let text = std::str::from_utf8(&bytes)
-        .map_err(|e| Failure::runtime(format!("codecs.json is not UTF-8: {e}")))?;
-    let value = json::parse(text)
-        .map_err(|e| Failure::runtime(format!("codecs.json parse failed: {e}")))?;
+    let text = std::str::from_utf8(&bytes).map_err(|e| Failure::runtime(format!("codecs.json is not UTF-8: {e}")))?;
+    let value = json::parse(text).map_err(|e| Failure::runtime(format!("codecs.json parse failed: {e}")))?;
     let object = value
         .as_object()
         .ok_or_else(|| Failure::runtime("the codecs.json top level must be an object"))?;
@@ -120,10 +118,7 @@ pub fn load_tunnel(project: &Project) -> Result<Option<TunnelTable>, Failure> {
     read_tunnel(project, None)
 }
 
-pub(super) fn read_tunnel(
-    project: &Project,
-    path: Option<&str>,
-) -> Result<Option<TunnelTable>, Failure> {
+pub(super) fn read_tunnel(project: &Project, path: Option<&str>) -> Result<Option<TunnelTable>, Failure> {
     let path = path.unwrap_or("sjis_ext.bin");
     let Some(bytes) = read_any(project, path.as_bytes(), path)? else {
         return Ok(None);
@@ -131,16 +126,12 @@ pub(super) fn read_tunnel(
     if bytes.len() > 1024 * 1024 {
         return Err(Failure::runtime(format!("{path} exceeds 1MiB")));
     }
-    let table = TunnelTable::from_bytes(&bytes)
-        .map_err(|d| Failure::runtime(format!("failed to parse {path}: {d}")))?;
+    let table =
+        TunnelTable::from_bytes(&bytes).map_err(|d| Failure::runtime(format!("failed to parse {path}: {d}")))?;
     Ok((!table.is_empty()).then_some(table))
 }
 
-pub(super) fn read_any(
-    project: &Project,
-    key: &[u8],
-    root_name: &str,
-) -> Result<Option<Vec<u8>>, Failure> {
+pub(super) fn read_any(project: &Project, key: &[u8], root_name: &str) -> Result<Option<Vec<u8>>, Failure> {
     let source = project.open_source()?;
     if let Ok(key) = LookupKey::new(key, CODEC) {
         if let Ok(bytes) = source.open(&key) {
@@ -156,9 +147,9 @@ pub(super) fn read_any(
     if let Some(patch_root) = project.patch_root() {
         let fallback = patch_root.join(root_name);
         if fallback.is_file() {
-            return std::fs::read(&fallback).map(Some).map_err(|e| {
-                Failure::runtime(format!("failed to read {}: {e}", fallback.display()))
-            });
+            return std::fs::read(&fallback)
+                .map(Some)
+                .map_err(|e| Failure::runtime(format!("failed to read {}: {e}", fallback.display())));
         }
     }
     Ok(None)

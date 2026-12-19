@@ -1,17 +1,33 @@
 mod build_handler_table;
 pub use build_handler_table::build_handler_table;
-mod vm;
+mod dispatch;
 
 use yu_diag::Boundary;
 
-use crate::event::{ArgValue, Domain, JumpKind, VmEvent};
+use crate::code;
+use crate::diag;
+use crate::event::ArgValue;
+use crate::event::Domain;
+use crate::event::JumpKind;
+use crate::event::VmEvent;
 use crate::expr::LValue;
-use crate::task::{Effect, StepOutcome, TaskSeed};
-use crate::value::{ElemType, Value, VarRef, VarSpace};
-use crate::vm::{
-    Cmd, CmdWindow, ExecState, GosubFrame, IfFrame, LoopFrame, VaractPlan, Vm, VmError,
-};
-use crate::{code, diag, scriptpos};
+use crate::scriptpos;
+use crate::task::Effect;
+use crate::task::StepOutcome;
+use crate::task::TaskSeed;
+use crate::value::ElemType;
+use crate::value::Value;
+use crate::value::VarRef;
+use crate::value::VarSpace;
+use crate::vm::Cmd;
+use crate::vm::CmdWindow;
+use crate::vm::ExecState;
+use crate::vm::GosubFrame;
+use crate::vm::IfFrame;
+use crate::vm::LoopFrame;
+use crate::vm::VaractPlan;
+use crate::vm::Vm;
+use crate::vm::VmError;
 
 pub const NEST_LIMIT: usize = 64;
 
@@ -166,15 +182,7 @@ const DEFAULT_SLOT_COMMANDS_0555: &[&str] = &[
     "PROJECTFOLDER",
 ];
 
-const NOOP_COMMANDS_0555: &[&str] = &[
-    "ALIAS",
-    "DEBUGLIST",
-    "PREP",
-    "RETURNBREAK",
-    "S_INT",
-    "S_FLT",
-    "S_STR",
-];
+const NOOP_COMMANDS_0555: &[&str] = &["ALIAS", "DEBUGLIST", "PREP", "RETURNBREAK", "S_INT", "S_FLT", "S_STR"];
 
 const GUARD_NOOP_COMMANDS_0555: &[&str] = &["LABEL", "SAVEINFO", "VAR"];
 
@@ -188,6 +196,6 @@ pub mod system;
 mod text;
 pub mod variables;
 
-use helpers::{compose_window_arg, domain_of};
-
 pub(crate) use helpers::build_varact_plan;
+use helpers::compose_window_arg;
+use helpers::domain_of;

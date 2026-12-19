@@ -1,8 +1,20 @@
+mod pad;
+mod time;
+pub use pad::pad_code;
+pub use pad::parse_pad_name;
+pub use time::civil_from_days;
+pub use time::days_from_civil;
+pub use time::time_field;
+pub use time::time_field_local;
 use yu_diag::Boundary;
 
-use crate::value::{Value, VarRef};
-use crate::vm::{ExecState, HostLocalTime, Vm};
-use crate::{code, diag};
+use crate::code;
+use crate::diag;
+use crate::value::Value;
+use crate::value::VarRef;
+use crate::vm::ExecState;
+use crate::vm::HostLocalTime;
+use crate::vm::Vm;
 
 pub fn read(vm: &Vm, st: &ExecState, var: VarRef, indices: &[i64]) -> Result<Value, yu_diag::Diag> {
     let Some(decl) = vm.sysvars().get(var.id) else {
@@ -35,21 +47,14 @@ pub fn read(vm: &Vm, st: &ExecState, var: VarRef, indices: &[i64]) -> Result<Val
             match name {
                 "_PINT" => Ok(frame.args[n].clone().unwrap_or(Value::Int(0))),
                 "_PFLT" => Ok(Value::Float(
-                    frame.args[n]
-                        .as_ref()
-                        .and_then(|v| v.as_f64())
-                        .unwrap_or(0.0),
+                    frame.args[n].as_ref().and_then(|v| v.as_f64()).unwrap_or(0.0),
                 )),
-                _ => Ok(frame.args[n]
-                    .clone()
-                    .unwrap_or_else(|| Value::Str(Vec::new()))),
+                _ => Ok(frame.args[n].clone().unwrap_or_else(|| Value::Str(Vec::new()))),
             }
         }
         "_PFLG" => {
             let n = param_index(indices)?;
-            Ok(Value::Int(
-                st.frames.last().map(|f| f.arg_flags[n] as i64).unwrap_or(0),
-            ))
+            Ok(Value::Int(st.frames.last().map(|f| f.arg_flags[n] as i64).unwrap_or(0)))
         }
         "_RINT" | "_RFLT" | "_RSTR" => {
             let n = param_index(indices)?;
@@ -63,21 +68,14 @@ pub fn read(vm: &Vm, st: &ExecState, var: VarRef, indices: &[i64]) -> Result<Val
             match name {
                 "_RINT" => Ok(frame.ret[n].clone().unwrap_or(Value::Int(0))),
                 "_RFLT" => Ok(Value::Float(
-                    frame.ret[n]
-                        .as_ref()
-                        .and_then(|v| v.as_f64())
-                        .unwrap_or(0.0),
+                    frame.ret[n].as_ref().and_then(|v| v.as_f64()).unwrap_or(0.0),
                 )),
-                _ => Ok(frame.ret[n]
-                    .clone()
-                    .unwrap_or_else(|| Value::Str(Vec::new()))),
+                _ => Ok(frame.ret[n].clone().unwrap_or_else(|| Value::Str(Vec::new()))),
             }
         }
         "_RFLG" => {
             let n = param_index(indices)?;
-            Ok(Value::Int(
-                st.frames.last().map(|f| f.ret_flags[n] as i64).unwrap_or(0),
-            ))
+            Ok(Value::Int(st.frames.last().map(|f| f.ret_flags[n] as i64).unwrap_or(0)))
         }
 
         "_TINT" | "_TFLT" | "_TSTR" => {
@@ -110,7 +108,7 @@ pub fn read(vm: &Vm, st: &ExecState, var: VarRef, indices: &[i64]) -> Result<Val
                         code::rt::SYSVAR_UNIMPLEMENTED,
                         Boundary::Script,
                         "_TIME needs two indices (row 0=current / 1=startup, column 0..7)",
-                    ))
+                    ));
                 }
             };
             match vm.local_time() {
@@ -168,9 +166,7 @@ pub fn read(vm: &Vm, st: &ExecState, var: VarRef, indices: &[i64]) -> Result<Val
             if n < 0 {
                 return Ok(Value::Str(Vec::new()));
             }
-            Ok(Value::Str(
-                vm.argv().get(n as usize).cloned().unwrap_or_default(),
-            ))
+            Ok(Value::Str(vm.argv().get(n as usize).cloned().unwrap_or_default()))
         }
 
         "_SYSTEM_PATH" | "_SAVE_PATH" | "_APPDATA_PATH" | "_PERSONAL_PATH" | "_PROJECT_PATH" => {
@@ -187,7 +183,9 @@ pub fn read(vm: &Vm, st: &ExecState, var: VarRef, indices: &[i64]) -> Result<Val
                 None => Err(diag::unimplemented(
                     code::rt::SYSVAR_UNIMPLEMENTED,
                     Boundary::Script,
-                    format!("{name}: the host did not inject a path (A2: the kernel does not guess filesystem layouts; DIV-RT-010)"),
+                    format!(
+                        "{name}: the host did not inject a path (A2: the kernel does not guess filesystem layouts; DIV-RT-010)"
+                    ),
                 )),
             }
         }
@@ -259,9 +257,7 @@ pub fn read(vm: &Vm, st: &ExecState, var: VarRef, indices: &[i64]) -> Result<Val
         "_MENUCODE" => Ok(Value::Int(vm.menu_code())),
 
         "_WINDOW_EXEC_MAX" | "_WINDOW_EXEC_MIN" | "_WINDOW_EXEC_CLOSE" | "_WINDOW_EXEC_CAPTION" => {
-            Ok(Value::Int(
-                vm.window_exec(name.rsplit('_').next().unwrap_or("")),
-            ))
+            Ok(Value::Int(vm.window_exec(name.rsplit('_').next().unwrap_or(""))))
         }
 
         "_WINDOW_INIT_POS" => Ok(Value::Int(vm.window_init_pos())),
@@ -271,37 +267,6 @@ pub fn read(vm: &Vm, st: &ExecState, var: VarRef, indices: &[i64]) -> Result<Val
         "_RET" => Ok(Value::Int(999)),
 
         _ => Err(undoc(name)),
-    }
-}
-
-pub fn parse_pad_name(name: &str) -> Option<(&str, bool)> {
-    let button = name.trim_start_matches('_');
-    let is_num = name.starts_with("_PADNUM_");
-    button
-        .strip_prefix("PADNUM_")
-        .or_else(|| button.strip_prefix("PAD_"))
-        .map(|rest| (rest, is_num))
-}
-
-pub fn pad_code(rest: &str, indices: &[i64]) -> Option<i64> {
-    match (rest, indices) {
-        ("UP" | "DOWN" | "LEFT" | "RIGHT", [n]) => {
-            let dir = match rest {
-                "UP" => 0,
-                "DOWN" => 1,
-                "LEFT" => 2,
-                _ => 3,
-            };
-            Some(crate::input::pad_dir_code(dir, *n))
-        }
-        ("BUTTON", [n, m]) => Some(crate::input::pad_button_code(*n, *m)),
-        (button, [n]) if button.starts_with("BUTTON") => {
-            let number = button["BUTTON".len()..].parse::<i64>().ok()?;
-            (1..=32)
-                .contains(&number)
-                .then(|| crate::input::pad_button_code(*n, number - 1))
-        }
-        _ => None,
     }
 }
 
@@ -318,9 +283,7 @@ fn read_button(vm: &Vm, name: &str, indices: &[i64], id: u16) -> Result<Value, y
 
         "_MOUSE_X0" => return Ok(Value::Int(vm.input().cursor().0)),
         "_MOUSE_Y0" => return Ok(Value::Int(vm.input().cursor().1)),
-        "_MOUSE_X1" | "_MOUSE_X2" | "_MOUSE_X3" | "_MOUSE_Y1" | "_MOUSE_Y2" | "_MOUSE_Y3" => {
-            return Ok(Value::Int(0))
-        }
+        "_MOUSE_X1" | "_MOUSE_X2" | "_MOUSE_X3" | "_MOUSE_Y1" | "_MOUSE_Y2" | "_MOUSE_Y3" => return Ok(Value::Int(0)),
         "_KEY_ANY" => return Ok(Value::Int(vm.input().any_counter())),
         _ => {}
     }
@@ -347,9 +310,7 @@ fn read_button(vm: &Vm, name: &str, indices: &[i64], id: u16) -> Result<Value, y
         diag::fatal(
             code::rt::SYSVAR_UNIMPLEMENTED,
             Boundary::Script,
-            format!(
-                "{name}: the project's ycd does not declare this button (input binding missing)"
-            ),
+            format!("{name}: the project's ycd does not declare this button (input binding missing)"),
         )
     })?;
     let _ = id;
@@ -366,77 +327,6 @@ fn param_index(indices: &[i64]) -> Result<usize, yu_diag::Diag> {
         ));
     }
     Ok((n - 1) as usize)
-}
-
-pub fn time_field(ms: u32, col: i64) -> Result<Value, yu_diag::Diag> {
-    time_field_ms(i64::from(ms), col)
-}
-
-pub fn time_field_local(
-    base: HostLocalTime,
-    elapsed_ms: i64,
-    col: i64,
-) -> Result<Value, yu_diag::Diag> {
-    let days = days_from_civil(base.year, base.month, base.day);
-    let base_ms = (days * 86_400 + base.hour * 3_600 + base.minute * 60 + base.second) * 1_000
-        + base.millisecond;
-    time_field_ms(base_ms + elapsed_ms, col)
-}
-
-fn time_field_ms(ms: i64, col: i64) -> Result<Value, yu_diag::Diag> {
-    let secs = ms.div_euclid(1_000);
-    let millis = ms.rem_euclid(1_000);
-    let days = secs.div_euclid(86_400);
-    let rem = secs.rem_euclid(86_400);
-    let (y, m, d, wd) = civil_from_days(days);
-    let value = match col {
-        0 => y,
-        1 => m,
-        2 => d,
-        3 => wd,
-        4 => rem / 3600,
-        5 => (rem % 3600) / 60,
-        6 => rem % 60,
-        7 => millis,
-        other => {
-            return Err(diag::fatal(
-                code::rt::SYSVAR_UNIMPLEMENTED,
-                Boundary::Script,
-                format!("_TIME column {other} outside the manual's 0..7"),
-            ))
-        }
-    };
-    Ok(Value::Int(value))
-}
-
-pub fn civil_from_days(z: i64) -> (i64, i64, i64, i64) {
-    let z = z + 719_468;
-    let era = if z >= 0 { z } else { z - 146_096 } / 146_097;
-    let doe = z - era * 146_097;
-    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
-    let y = yoe + era * 400;
-    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
-    let mp = (5 * doy + 2) / 153;
-    let d = doy - (153 * mp + 2) / 5 + 1;
-    let m = if mp < 10 { mp + 3 } else { mp - 9 };
-    let y = if m <= 2 { y + 1 } else { y };
-
-    let wd = (days_since_epoch(z) + 4).rem_euclid(7);
-    (y, m, d, wd)
-}
-
-fn days_since_epoch(z: i64) -> i64 {
-    z - 719_468
-}
-
-pub fn days_from_civil(y: i64, m: i64, d: i64) -> i64 {
-    let y = if m <= 2 { y - 1 } else { y };
-    let era = if y >= 0 { y } else { y - 399 } / 400;
-    let yoe = y - era * 400;
-    let mp = if m > 2 { m - 3 } else { m + 9 };
-    let doy = (153 * mp + 2) / 5 + d - 1;
-    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
-    era * 146_097 + doe - 719_468
 }
 
 fn undoc(name: &str) -> yu_diag::Diag {

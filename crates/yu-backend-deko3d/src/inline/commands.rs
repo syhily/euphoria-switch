@@ -1,19 +1,24 @@
 use core::ffi::c_void;
 
-use crate::ffi::{
-    dkCmdBufBindBlendStates, dkCmdBufBindImages, dkCmdBufBindRenderTargets,
-    dkCmdBufBindStorageBuffers, dkCmdBufBindTextures, dkCmdBufBindUniformBuffers,
-    dkCmdBufBindVtxBuffers, dkCmdBufClearColor, DkBlendState, DkBufExtents, DkCmdBuf, DkGpuAddr,
-    DkImage, DkImageLayout, DkImageView, DkResHandle, DkStage,
-};
+use crate::ffi::DkBlendState;
+use crate::ffi::DkBufExtents;
+use crate::ffi::DkCmdBuf;
+use crate::ffi::DkGpuAddr;
+use crate::ffi::DkImage;
+use crate::ffi::DkImageLayout;
+use crate::ffi::DkImageView;
+use crate::ffi::DkResHandle;
+use crate::ffi::DkStage;
+use crate::ffi::dkCmdBufBindBlendStates;
+use crate::ffi::dkCmdBufBindImages;
+use crate::ffi::dkCmdBufBindRenderTargets;
+use crate::ffi::dkCmdBufBindStorageBuffers;
+use crate::ffi::dkCmdBufBindTextures;
+use crate::ffi::dkCmdBufBindUniformBuffers;
+use crate::ffi::dkCmdBufBindVtxBuffers;
+use crate::ffi::dkCmdBufClearColor;
 
-pub unsafe fn dkCmdBufBindUniformBuffer(
-    obj: DkCmdBuf,
-    stage: DkStage,
-    id: u32,
-    bufAddr: DkGpuAddr,
-    bufSize: u32,
-) {
+pub unsafe fn dkCmdBufBindUniformBuffer(obj: DkCmdBuf, stage: DkStage, id: u32, bufAddr: DkGpuAddr, bufSize: u32) {
     let extents = DkBufExtents {
         addr: bufAddr,
         size: bufSize,
@@ -21,13 +26,7 @@ pub unsafe fn dkCmdBufBindUniformBuffer(
     dkCmdBufBindUniformBuffers(obj, stage, id, &extents, 1);
 }
 
-pub unsafe fn dkCmdBufBindStorageBuffer(
-    obj: DkCmdBuf,
-    stage: DkStage,
-    id: u32,
-    bufAddr: DkGpuAddr,
-    bufSize: u32,
-) {
+pub unsafe fn dkCmdBufBindStorageBuffer(obj: DkCmdBuf, stage: DkStage, id: u32, bufAddr: DkGpuAddr, bufSize: u32) {
     let extents = DkBufExtents {
         addr: bufAddr,
         size: bufSize,

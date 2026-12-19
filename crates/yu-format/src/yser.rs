@@ -1,6 +1,9 @@
+use yu_diag::Boundary;
+use yu_diag::Diag;
+
 use crate::code;
-use crate::container::{find_nul, read_header};
-use yu_diag::{Boundary, Diag};
+use crate::container::find_nul;
+use crate::container::read_header;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Entry {

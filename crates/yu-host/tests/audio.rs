@@ -1,7 +1,11 @@
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
+use std::sync::Mutex;
+use std::sync::atomic::AtomicBool;
+use std::sync::atomic::Ordering;
 use std::time::Duration;
-use yu_host::audio::{AudioInner, Slot};
+
+use yu_host::audio::AudioInner;
+use yu_host::audio::Slot;
 
 #[test]
 fn drop_stops_and_joins_the_mixer_thread() {
@@ -23,8 +27,5 @@ fn drop_stops_and_joins_the_mixer_thread() {
 
     drop(inner);
 
-    assert!(
-        finished_rx.try_recv().is_ok(),
-        "Drop must wait for the mixer to exit"
-    );
+    assert!(finished_rx.try_recv().is_ok(), "Drop must wait for the mixer to exit");
 }

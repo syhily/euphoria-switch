@@ -1,7 +1,10 @@
 mod export;
-pub(super) use export::{export_characters, export_runtime_characters};
+mod runtime;
+pub(super) use export::export_characters;
+pub(super) use runtime::export_runtime_characters;
 mod extract;
-pub(super) use extract::{extract_character_rows, extract_choice_rows};
+pub(super) use extract::extract_character_rows;
+pub(super) use extract::extract_choice_rows;
 
 use super::*;
 
@@ -17,13 +20,9 @@ pub(super) fn write_character_outputs(
         return Ok(());
     }
     write_csv(&out.join("characters.csv"), &CHARACTER_HEADER, rows)?;
-    let mut by_variant: std::collections::BTreeMap<&str, Vec<[String; 8]>> =
-        std::collections::BTreeMap::new();
+    let mut by_variant: std::collections::BTreeMap<&str, Vec<[String; 8]>> = std::collections::BTreeMap::new();
     for row in rows {
-        by_variant
-            .entry(row[0].as_str())
-            .or_default()
-            .push(row.clone());
+        by_variant.entry(row[0].as_str()).or_default().push(row.clone());
     }
     for (variant, variant_rows) in by_variant {
         write_csv(
@@ -43,10 +42,7 @@ pub(super) fn write_character_outputs(
     Ok(())
 }
 
-pub(super) fn character_variant(
-    path: &str,
-    fallback: yu_format::Codec,
-) -> (String, yu_format::Codec) {
+pub(super) fn character_variant(path: &str, fallback: yu_format::Codec) -> (String, yu_format::Codec) {
     let lower = path.to_ascii_lowercase();
     if lower.contains("_cn") || lower.contains("_chs") {
         ("cn".into(), yu_format::Codec::Gbk)

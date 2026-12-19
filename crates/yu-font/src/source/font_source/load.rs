@@ -14,10 +14,7 @@ impl FontSource {
         let mut by_db = HashMap::new();
         for info in db.faces() {
             let families: Vec<String> = info.families.iter().map(|(n, _)| n.clone()).collect();
-            let family_key = families
-                .first()
-                .map(|n| normalize_name(n))
-                .unwrap_or_default();
+            let family_key = families.first().map(|n| normalize_name(n)).unwrap_or_default();
             by_db.insert(info.id, FaceId(faces.len() as u32));
             faces.push(FaceRecord {
                 db_id: info.id,
@@ -41,8 +38,7 @@ impl FontSource {
             });
         }
         if faces.is_empty() {
-            return Err(Diag::fatal(code::font::BAD_FACE, Boundary::Data)
-                .with_detail("fontdb exposed no usable face"));
+            return Err(Diag::fatal(code::font::BAD_FACE, Boundary::Data).with_detail("fontdb exposed no usable face"));
         }
         Ok(Self {
             db,
@@ -71,10 +67,7 @@ impl FontSource {
         let mut by_db = HashMap::new();
         for info in db.faces() {
             let families: Vec<String> = info.families.iter().map(|(n, _)| n.clone()).collect();
-            let family_key = families
-                .first()
-                .map(|n| normalize_name(n))
-                .unwrap_or_default();
+            let family_key = families.first().map(|n| normalize_name(n)).unwrap_or_default();
             by_db.insert(info.id, FaceId(faces.len() as u32));
             faces.push(FaceRecord {
                 db_id: info.id,

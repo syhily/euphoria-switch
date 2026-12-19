@@ -74,13 +74,10 @@ impl Report {
                 if !rule.hint.is_empty() && !hints.contains(&rule.hint) {
                     hints.push(rule.hint.clone());
                 }
-                self.patterns
-                    .add(&format!("{}\t{}", rule.cat, rule.pattern));
+                self.patterns.add(&format!("{}\t{}", rule.cat, rule.pattern));
             }
             let d = similarity(j, m, h);
-            let signal = if mechanical.values().any(|s| s.block)
-                || hits.iter().any(|f| f.level.blocking())
-            {
+            let signal = if mechanical.values().any(|s| s.block) || hits.iter().any(|f| f.level.blocking()) {
                 0
             } else if d.is_some_and(|n| n < 0.10) {
                 1
@@ -103,10 +100,7 @@ impl Report {
             }
             self.signals[signal] += 1;
             *self.scenes.entry((origin.into(), sid)).or_default() += 1;
-            let distance = d.map_or_else(
-                || json!(""),
-                |n| json!(format!("{n:.3}").parse::<f64>().unwrap()),
-            );
+            let distance = d.map_or_else(|| json!(""), |n| json!(format!("{n:.3}").parse::<f64>().unwrap()));
             self.rows.push(json!({
                 "key": key(r), "origin": origin, "signal": SIGNALS[signal], "cats": cats.join("+"),
                 "d": distance, "hints": hints, "jp": j, "mt": m, "hu": h
@@ -117,7 +111,9 @@ impl Report {
         let [hot, diverge, marker, rule, same] = self.signals;
         let mut out = format!(
             "# special_scan summary\n\n- scanned {} lines (valid candidate sources), {} with human reference\n- candidate {} lines: hot={hot} (fixed-rule conflict or marker+human divergence 0.10~0.30), diverge={diverge} (human divergence<0.10), marker={marker} (marker only), rule={rule} (decisions.md criteria met, review), same={same} (current translation≈human)\n\n## By category\n\n",
-            self.jp, self.hu, self.rows.len()
+            self.jp,
+            self.hu,
+            self.rows.len()
         );
         for (c, (n, _)) in self.cats.ranked() {
             writeln!(out, "- {c}: {n}").unwrap();
@@ -140,11 +136,7 @@ impl Report {
     }
     pub(super) fn output(mut self, dir: &Path, preview: bool) -> Result<()> {
         fn order(r: &Value) -> (Option<usize>, &str, &str) {
-            (
-                SIGNALS.iter().position(|s| r["signal"] == *s),
-                val(r, "cats"),
-                key(r),
-            )
+            (SIGNALS.iter().position(|s| r["signal"] == *s), val(r, "cats"), key(r))
         }
         self.rows.sort_by(|a, b| order(a).cmp(&order(b)));
         let mut table = String::from("signal\tcats\tkey\tdice\thint\tjp\tmt\thu\n");
@@ -194,12 +186,7 @@ impl Report {
         ])?;
         println!(
             "{}\n-> {}/summary.md",
-            summary
-                .lines()
-                .skip(2)
-                .take(2)
-                .collect::<Vec<_>>()
-                .join("\n"),
+            summary.lines().skip(2).take(2).collect::<Vec<_>>().join("\n"),
             dir.display()
         );
         Ok(())

@@ -3,17 +3,11 @@ use yu_render::wgpu::device::*;
 #[test]
 fn gpu_backend_accepts_both_legacy_value_sets() {
     for value in ["dx12", "d3d12", "vulkan", "gl", "gles", "primary", "all"] {
-        assert!(
-            GpuBackend::parse(value).is_ok(),
-            "`{value}` should be accepted"
-        );
+        assert!(GpuBackend::parse(value).is_ok(), "`{value}` should be accepted");
     }
 
     for value in ["auto", "gles", "gl", "vulkan"] {
-        assert!(
-            GpuBackend::parse(value).is_ok(),
-            "`{value}` should be accepted"
-        );
+        assert!(GpuBackend::parse(value).is_ok(), "`{value}` should be accepted");
     }
     assert_eq!(GpuBackend::parse(""), Ok(GpuBackend::Auto));
     assert_eq!(GpuBackend::parse(" GLES "), Ok(GpuBackend::Gl));

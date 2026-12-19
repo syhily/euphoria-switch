@@ -1,13 +1,13 @@
 use std::collections::BTreeSet;
 use std::path::Path;
+
 use yu_engine::translation::*;
-use yu_format::text::TunnelTable;
 use yu_format::Codec;
+use yu_format::text::TunnelTable;
 
 #[test]
 fn characters_v2_separate_match_and_name_strings() {
-    let path =
-        std::env::temp_dir().join(format!("yu-translate-char-v2-{}.json", std::process::id()));
+    let path = std::env::temp_dir().join(format!("yu-translate-char-v2-{}.json", std::process::id()));
     std::fs::write(
         &path,
         r#"{"schema":"yuris-translate-2","characters":[
@@ -48,8 +48,7 @@ fn characters_v2_separate_match_and_name_strings() {
 
 #[test]
 fn legacy_v1_character_translation_maps_display_to_match() {
-    let path =
-        std::env::temp_dir().join(format!("yu-translate-char-v1-{}.json", std::process::id()));
+    let path = std::env::temp_dir().join(format!("yu-translate-char-v1-{}.json", std::process::id()));
     std::fs::write(
         &path,
         r#"{"schema":"yuris-translate-1","characters":[
@@ -77,8 +76,7 @@ fn legacy_v1_character_translation_maps_display_to_match() {
 
 #[test]
 fn load_keeps_two_segment_prefix_and_ruby_verbatim() {
-    let path =
-        std::env::temp_dir().join(format!("yu-translate-name-tag-{}.json", std::process::id()));
+    let path = std::env::temp_dir().join(format!("yu-translate-name-tag-{}.json", std::process::id()));
     std::fs::write(
         &path,
         r#"{"schema":"yuris-translate-1","text":[{"codec":"utf8","key":"word:s1:pc2","line":1,"pc":2,"script_id":1,"source":"word","translation":"？？？／恵輔「≪専制／せんせい≫……」","unit":0}]}"#,
@@ -111,15 +109,7 @@ fn true_name_data_flows_through_load_and_boot() {
         .unwrap();
     let source = project.open_source().unwrap();
     let aux = project.open_aux().unwrap();
-    let mut loaded = load(
-        &packed,
-        &profile,
-        source.as_ref(),
-        Some(aux.as_ref()),
-        key.bytes,
-        false,
-    )
-    .unwrap();
+    let mut loaded = load(&packed, &profile, source.as_ref(), Some(aux.as_ref()), key.bytes, false).unwrap();
 
     let codec = loaded.display.default;
     let tunnel = loaded.display.tunnel.clone();
@@ -169,15 +159,7 @@ fn true_name_data_flows_through_load_and_boot() {
         "translations must not leave ruby notation behind"
     );
 
-    let mut true_loaded = load(
-        &packed,
-        &profile,
-        source.as_ref(),
-        Some(aux.as_ref()),
-        key.bytes,
-        true,
-    )
-    .unwrap();
+    let mut true_loaded = load(&packed, &profile, source.as_ref(), Some(aux.as_ref()), key.bytes, true).unwrap();
     assert_eq!(call(&mut true_loaded, 5, 0), "？？？／惠辅");
     assert_eq!(call(&mut true_loaded, 5, 1), "惠辅");
     assert_eq!(call(&mut true_loaded, 142, 1), "凛音");
@@ -229,17 +211,18 @@ fn tunnel_allocation_skips_source_and_forbidden_pairs() {
     source.insert(yu_format::text::idx_to_code_point(0));
     let (allocated, mapping) = allocate_tunnel(['这', '们'].into_iter(), None, &source).unwrap();
     assert_eq!(allocated.len(), 2);
-    assert!(!allocated
-        .iter()
-        .any(|(pair, _)| source.contains(pair) || !valid_tunnel_pair(*pair)));
+    assert!(
+        !allocated
+            .iter()
+            .any(|(pair, _)| source.contains(pair) || !valid_tunnel_pair(*pair))
+    );
     assert_eq!(mapping.len(), 2);
 }
 
 #[test]
 fn tunnel_reuses_existing_mapping() {
     let base = TunnelTable::from_pairs([([0xf0, 0x40], '这')]).unwrap();
-    let (allocated, mapping) =
-        allocate_tunnel(['这', '们'].into_iter(), Some(&base), &BTreeSet::new()).unwrap();
+    let (allocated, mapping) = allocate_tunnel(['这', '们'].into_iter(), Some(&base), &BTreeSet::new()).unwrap();
     assert_eq!(mapping[&'这'], [0xf0, 0x40]);
     assert_eq!(allocated.len(), 1);
 }

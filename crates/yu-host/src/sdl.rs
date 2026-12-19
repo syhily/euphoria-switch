@@ -17,11 +17,7 @@ impl CursorSink for Engine {
     }
 }
 
-pub fn sync_cursor_state(
-    cursor: (i64, i64),
-    sent: &mut Option<(i64, i64)>,
-    sink: &mut impl CursorSink,
-) {
+pub fn sync_cursor_state(cursor: (i64, i64), sent: &mut Option<(i64, i64)>, sink: &mut impl CursorSink) {
     if *sent != Some(cursor) {
         sink.set_cursor(cursor.0, cursor.1);
         *sent = Some(cursor);

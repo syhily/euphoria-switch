@@ -1,8 +1,11 @@
 use std::rc::Rc;
 
-use crate::error;
 use yu_model::event::ArgValue;
-use yu_model::tables::{BootTables, ParamDecl, YscmTable};
+use yu_model::tables::BootTables;
+use yu_model::tables::ParamDecl;
+use yu_model::tables::YscmTable;
+
+use crate::error;
 
 #[derive(Clone, Debug)]
 pub struct ParamTable {
@@ -63,11 +66,7 @@ impl ParamTable {
             .filter(|n| !n.is_empty())
     }
 
-    pub fn resolve<'a>(
-        &'a self,
-        command: &str,
-        args: &'a [ArgValue],
-    ) -> impl Iterator<Item = ResolvedArg<'a>> + 'a {
+    pub fn resolve<'a>(&'a self, command: &str, args: &'a [ArgValue]) -> impl Iterator<Item = ResolvedArg<'a>> + 'a {
         let names = self.names_for(command);
         args.iter().map(move |a| ResolvedArg {
             name: names.and_then(|n| n.get(usize::from(a.slot)).and_then(|x| x.as_deref())),

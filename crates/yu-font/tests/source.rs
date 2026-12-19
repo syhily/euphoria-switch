@@ -1,12 +1,11 @@
 use yu_font::code;
-use yu_font::source::{FaceOrigin, FontSource, *};
+use yu_font::source::FaceOrigin;
+use yu_font::source::FontSource;
+use yu_font::source::*;
 
 #[test]
 fn engine_font_name_folds_fullwidth_ascii() {
-    assert_eq!(
-        normalize_name("ＭＳ ゴシック"),
-        normalize_name("ＭＳ　ゴシック")
-    );
+    assert_eq!(normalize_name("ＭＳ ゴシック"), normalize_name("ＭＳ　ゴシック"));
     assert_eq!(normalize_name("ＭＳ Ｐゴシック"), "mspゴシック");
     assert_ne!(normalize_name("ＭＳ 明朝"), normalize_name("ＭＳ ゴシック"));
 }

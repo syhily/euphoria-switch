@@ -11,8 +11,9 @@ fn header(width: u32, height: u32, method: u32) -> Vec<u8> {
 }
 
 fn zlib(data: &[u8]) -> Vec<u8> {
-    use flate2::write::ZlibEncoder;
     use std::io::Write as _;
+
+    use flate2::write::ZlibEncoder;
     let mut encoder = ZlibEncoder::new(Vec::new(), flate2::Compression::default());
     encoder.write_all(data).expect("zlib write");
     encoder.finish().expect("zlib finish")
@@ -77,17 +78,11 @@ fn rejects_unsupported_method_and_bad_lengths() {
     bytes[0x24..0x28].copy_from_slice(&0u32.to_le_bytes());
     bytes[0x30..0x34].copy_from_slice(&4u32.to_le_bytes());
     bytes[0x34..0x38].copy_from_slice(&0u32.to_le_bytes());
-    assert!(
-        decode(&bytes).is_err(),
-        "raw1+raw2 must equal the pixel bytes"
-    );
+    assert!(decode(&bytes).is_err(), "raw1+raw2 must equal the pixel bytes");
 }
 
 #[test]
 fn respects_official_dimension_limit() {
     let bytes = header(MAX_DIMENSION + 1, 1, 0);
-    assert!(
-        decode(&bytes).is_err(),
-        "sizes above 0x2000 must be rejected"
-    );
+    assert!(decode(&bytes).is_err(), "sizes above 0x2000 must be rejected");
 }

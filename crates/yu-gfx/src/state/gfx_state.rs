@@ -40,8 +40,7 @@ pub struct GfxState {
 
     pub(super) text_draws_rev: u64,
 
-    pub(super) text_draws_cache:
-        std::cell::RefCell<Option<(u64, std::sync::Arc<[crate::text::TextDraw]>)>>,
+    pub(super) text_draws_cache: std::cell::RefCell<Option<(u64, std::sync::Arc<[crate::text::TextDraw]>)>>,
 
     pub(super) glyph_chains: BTreeMap<LayerId, GlyphChain>,
     pub resident_assets: crate::ResidentAssets,
@@ -206,8 +205,7 @@ impl GfxState {
             None => Vec::new(),
         };
         let idno_alias = params.names_for("CGINFO").is_some_and(|names| {
-            names.iter().flatten().any(|n| &**n == "NO")
-                && !names.iter().flatten().any(|n| &**n == "IDNO")
+            names.iter().flatten().any(|n| &**n == "NO") && !names.iter().flatten().any(|n| &**n == "IDNO")
         });
         let text_codec = config.display.default;
         let mut s = Self {
@@ -366,8 +364,7 @@ impl GfxState {
             return std::rc::Rc::clone(hit);
         }
         let label: std::rc::Rc<str> = std::rc::Rc::from(format!("s{script}").as_str());
-        self.script_labels
-            .insert(script, std::rc::Rc::clone(&label));
+        self.script_labels.insert(script, std::rc::Rc::clone(&label));
         label
     }
     pub(super) fn arg_slot_missing(&mut self, command: &str, slot: u8) {
@@ -384,10 +381,7 @@ impl GfxState {
             command,
             error::recoverable(
                 error::code::ARG_TYPE,
-                format!(
-                    "argument `{name}` expects {expected}, got {}",
-                    value.type_name()
-                ),
+                format!("argument `{name}` expects {expected}, got {}", value.type_name()),
             ),
         );
     }

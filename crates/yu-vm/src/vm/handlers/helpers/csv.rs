@@ -14,11 +14,7 @@ pub(crate) fn array_needle(
         Some(ElemType::Int) => "INT",
         None => return Ok(None),
     };
-    let Some(slot) = varinfo_names
-        .iter()
-        .position(|n| n == want)
-        .map(|i| i as u8)
-    else {
+    let Some(slot) = varinfo_names.iter().position(|n| n == want).map(|i| i as u8) else {
         return Ok(None);
     };
     for w in &cmd.windows {
@@ -125,11 +121,7 @@ pub fn csv_line_count_0466(bytes: &[u8]) -> usize {
     while pos < bytes.len() {
         match bytes[pos] {
             b'\r' => {
-                pos += if bytes.get(pos + 1) == Some(&b'\n') {
-                    2
-                } else {
-                    1
-                };
+                pos += if bytes.get(pos + 1) == Some(&b'\n') { 2 } else { 1 };
                 lines += 1;
             }
             b'\n' => {

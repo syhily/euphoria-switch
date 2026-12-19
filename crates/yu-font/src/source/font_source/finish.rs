@@ -13,12 +13,7 @@ impl FontSource {
                 u32::MAX - idx as u32,
             );
 
-            let catalog_score = (
-                (f.origin == FaceOrigin::Embedded) as u8,
-                score.0,
-                score.1,
-                score.2,
-            );
+            let catalog_score = ((f.origin == FaceOrigin::Embedded) as u8, score.0, score.1, score.2);
             let primary = f
                 .families
                 .first()
@@ -70,11 +65,9 @@ impl FontSource {
             .iter()
             .copied()
             .find(|name| family_index.contains_key(&normalize_name(name)));
-        self.default_face_id = self.default_hit.and_then(|name| {
-            family_index
-                .get(&normalize_name(name))
-                .map(|(face, _)| *face)
-        });
+        self.default_face_id = self
+            .default_hit
+            .and_then(|name| family_index.get(&normalize_name(name)).map(|(face, _)| *face));
         self.family_index = family_index;
         self.embedded_family_index = embedded_family_index;
         self

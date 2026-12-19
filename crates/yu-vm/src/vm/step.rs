@@ -49,15 +49,8 @@ impl Vm {
 
 impl Vm {
     #[inline(always)]
-    pub(super) fn step_one_fast(
-        &mut self,
-        st: &mut ExecState,
-        task: &mut TaskNode,
-    ) -> Result<StepOutcome, VmError> {
-        if self
-            .command_limit
-            .is_some_and(|limit| self.command_hits.total >= limit)
-        {
+    pub(super) fn step_one_fast(&mut self, st: &mut ExecState, task: &mut TaskNode) -> Result<StepOutcome, VmError> {
+        if self.command_limit.is_some_and(|limit| self.command_hits.total >= limit) {
             return Ok(StepOutcome::ExitProgram { restart: false });
         }
         let script_id = st.script_id;
@@ -104,15 +97,8 @@ impl Vm {
         }
     }
 
-    pub(super) fn step_one(
-        &mut self,
-        st: &mut ExecState,
-        task: &mut TaskNode,
-    ) -> Result<StepOutcome, VmError> {
-        if self
-            .command_limit
-            .is_some_and(|limit| self.command_hits.total >= limit)
-        {
+    pub(super) fn step_one(&mut self, st: &mut ExecState, task: &mut TaskNode) -> Result<StepOutcome, VmError> {
+        if self.command_limit.is_some_and(|limit| self.command_hits.total >= limit) {
             return Ok(StepOutcome::ExitProgram { restart: false });
         }
         let site = (st.script_id, st.pc);
@@ -132,10 +118,7 @@ impl Vm {
                 *slot = slot.saturating_add(1);
             }
             if sample {
-                *self
-                    .prof_sites
-                    .entry((entry.opcode, site.0, site.1))
-                    .or_insert(0) += 1;
+                *self.prof_sites.entry((entry.opcode, site.0, site.1)).or_insert(0) += 1;
             }
         }
         let profile_started = sample.then(Instant::now);
@@ -187,9 +170,7 @@ impl Vm {
         if self.compiled.get(index).is_none_or(Option::is_none) {
             self.ensure_script(script_id)?;
         }
-        let table = self.compiled[index]
-            .as_ref()
-            .expect("script compiled above");
+        let table = self.compiled[index].as_ref().expect("script compiled above");
         match table.ops.get(pc as usize) {
             Some(op) => Ok(*op),
             None => Err(diag::fatal(
@@ -208,9 +189,7 @@ impl Vm {
         if self.compiled.get(index).is_none_or(Option::is_none) {
             self.ensure_script(script_id)?;
         }
-        let table = self.compiled[index]
-            .as_mut()
-            .expect("script compiled above");
+        let table = self.compiled[index].as_mut().expect("script compiled above");
         if let Some(cmd) = table.cmds.get_mut(pc as usize).and_then(Option::take) {
             return Ok(cmd);
         }

@@ -12,8 +12,7 @@ fn main() -> Result<(), String> {
             .unwrap_or("crates/yu-render/src/wgpu/shaders"),
     );
     let index = dir.join("manifest.tsv");
-    let manifest =
-        std::fs::read_to_string(&index).map_err(|e| format!("{}: {e}", index.display()))?;
+    let manifest = std::fs::read_to_string(&index).map_err(|e| format!("{}: {e}", index.display()))?;
     let mut shipped = BTreeSet::new();
     for line in manifest.lines() {
         let (key, name) = line
@@ -41,10 +40,6 @@ fn main() -> Result<(), String> {
             missing.into_iter().collect::<Vec<_>>().join(", ")
         ));
     }
-    println!(
-        "dksh-check: {} shader stages match {}",
-        current.len(),
-        dir.display()
-    );
+    println!("dksh-check: {} shader stages match {}", current.len(), dir.display());
     Ok(())
 }

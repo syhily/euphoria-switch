@@ -3,9 +3,7 @@ mod events;
 
 use super::*;
 
-pub fn alias_legacy_layer_names(
-    names: Vec<Option<std::rc::Rc<str>>>,
-) -> Vec<Option<std::rc::Rc<str>>> {
+pub fn alias_legacy_layer_names(names: Vec<Option<std::rc::Rc<str>>>) -> Vec<Option<std::rc::Rc<str>>> {
     let has = |target: &str| names.iter().flatten().any(|n| &**n == target);
     let idno = has("IDNO");
     let tidno = has("TIDNO");
@@ -42,10 +40,7 @@ pub(super) fn note_at(existing: &mut error::FrameDiag, script: &str, pc: u32, cm
 }
 
 pub fn arg_type_diag(command: &str, name: &str, expected: &str) -> Diag {
-    error::recoverable(
-        error::code::ARG_TYPE,
-        format!("{command}[{name}] expects {expected}"),
-    )
+    error::recoverable(error::code::ARG_TYPE, format!("{command}[{name}] expects {expected}"))
 }
 
 pub fn mark_param_unimplemented(layer: &mut Layer, reason: &'static str) {

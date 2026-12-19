@@ -1,7 +1,13 @@
+use yu_diag::Boundary;
+use yu_diag::Diag;
+use yu_diag::Severity;
+
+use crate::code;
+use crate::diag;
 use crate::value::ElemType;
-use crate::vm::{CmdWindow, ExecState, Vm};
-use crate::{code, diag};
-use yu_diag::{Boundary, Diag, Severity};
+use crate::vm::CmdWindow;
+use crate::vm::ExecState;
+use crate::vm::Vm;
 
 pub(crate) fn apply_script_statics(vm: &mut Vm, script_id: u32) -> Result<(), Diag> {
     if vm.semantics().script_decls != crate::semantics::ScriptDeclMode::LoadTime {
@@ -17,12 +23,7 @@ pub(crate) fn apply_script_statics(vm: &mut Vm, script_id: u32) -> Result<(), Di
         let Some(group) = script.group(pc) else {
             continue;
         };
-        let name = vm
-            .tables()
-            .boot
-            .yscm
-            .command(group.opcode)
-            .map(|c| c.name.as_str());
+        let name = vm.tables().boot.yscm.command(group.opcode).map(|c| c.name.as_str());
         let ty = match name {
             Some("S_INT" | "INT") => ElemType::Int,
             Some("S_FLT" | "FLT") => ElemType::Float,

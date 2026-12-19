@@ -109,11 +109,7 @@ fn roundtrip_v555_uses_1680_descriptor() {
     assert_eq!(decode(&raw).unwrap(), img);
 
     let body = yu_format::yssd::encode_block_body_zlib9(1, 1, 0, &raw);
-    assert_eq!(
-        &body[12..14],
-        &[0x78, 0xda],
-        "v555 image block zlib level 9"
-    );
+    assert_eq!(&body[12..14], &[0x78, 0xda], "v555 image block zlib level 9");
     let clen = u32::from_le_bytes(body[8..12].try_into().unwrap());
     let restored = yu_format::yssd::zlib_decompress(&body[12..], clen, b"image", 3).unwrap();
     assert_eq!(restored, raw);
@@ -145,10 +141,7 @@ fn disk_pixel_order_is_official_bgra() {
         };
         let raw = encode(&img, layout);
         let b_at = 8 + layout.descriptor_len;
-        assert_eq!(
-            &raw[b_at..b_at + 8],
-            &[0x30, 0x20, 0x10, 0xff, 0x60, 0x50, 0x40, 0x80]
-        );
+        assert_eq!(&raw[b_at..b_at + 8], &[0x30, 0x20, 0x10, 0xff, 0x60, 0x50, 0x40, 0x80]);
         assert_eq!(decode(&raw).unwrap(), img);
     }
 }

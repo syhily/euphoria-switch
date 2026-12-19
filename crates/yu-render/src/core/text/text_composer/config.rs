@@ -88,9 +88,7 @@ impl TextComposer {
 
     #[must_use]
     pub fn glyph_cache_stats(&self) -> Option<yu_font::CacheStats> {
-        self.renderer
-            .as_ref()
-            .map(|renderer| renderer.cache_stats())
+        self.renderer.as_ref().map(|renderer| renderer.cache_stats())
     }
 
     pub fn set_force_font(&mut self, family: Option<String>) {

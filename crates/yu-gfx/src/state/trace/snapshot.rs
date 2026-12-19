@@ -11,11 +11,7 @@ impl GfxState {
                 base = Some(*size);
             } else if let Some(file) = self.snapshot_files.get(&current) {
                 if let Some(size) = self.asset_sizes.get(file) {
-                    let region = self
-                        .snapshot_regions
-                        .get(&current)
-                        .copied()
-                        .unwrap_or(CopyRegion::Full);
+                    let region = self.snapshot_regions.get(&current).copied().unwrap_or(CopyRegion::Full);
                     base = snapshot_region_display(*size, region).map(|(display, _)| display);
                 }
             }
@@ -26,12 +22,7 @@ impl GfxState {
                 return Some(size);
             }
             let source = self.snapshot_sources.get(&current)?;
-            regions.push(
-                self.snapshot_regions
-                    .get(&current)
-                    .copied()
-                    .unwrap_or(CopyRegion::Full),
-            );
+            regions.push(self.snapshot_regions.get(&current).copied().unwrap_or(CopyRegion::Full));
             current = *source;
         }
         None
@@ -61,9 +52,7 @@ impl GfxState {
         self.screen_contract_key_cache_hits.get()
     }
 
-    pub fn capture_screen_snapshot(
-        &mut self,
-    ) -> Option<std::sync::Arc<crate::frame::ScreenSnapshot>> {
+    pub fn capture_screen_snapshot(&mut self) -> Option<std::sync::Arc<crate::frame::ScreenSnapshot>> {
         self.screen_snapshot_requests += 1;
         let mut passes = Vec::new();
         let mut emitted_groups = rustc_hash::FxHashSet::default();
@@ -78,21 +67,9 @@ impl GfxState {
                 .and_then(|w| w.layer_set.as_ref())
                 .unwrap_or(&self.config.main_layer_set);
             if self.nodes.get(main).is_some_and(|n| n.layer.is_group()) {
-                self.emit_children_ops(
-                    main,
-                    &mut screen_ops,
-                    &emitted_groups,
-                    &produced,
-                    &mut probe,
-                );
+                self.emit_children_ops(main, &mut screen_ops, &emitted_groups, &produced, &mut probe);
             } else {
-                self.emit_node_ops(
-                    main,
-                    &mut screen_ops,
-                    &emitted_groups,
-                    &produced,
-                    &mut probe,
-                );
+                self.emit_node_ops(main, &mut screen_ops, &emitted_groups, &produced, &mut probe);
             }
         }
         passes.push(Pass {

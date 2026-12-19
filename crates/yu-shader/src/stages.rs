@@ -1,14 +1,15 @@
-use std::path::{Path, PathBuf};
+use std::path::Path;
+use std::path::PathBuf;
 
 use naga::back::glsl::BindingMap;
 use naga::back::pipeline_constants::process_overrides;
-use naga::valid::{Capabilities, ValidationFlags, Validator};
-use sha2::{Digest, Sha256};
+use naga::valid::Capabilities;
+use naga::valid::ValidationFlags;
+use naga::valid::Validator;
+use sha2::Digest;
+use sha2::Sha256;
 
-const OVERRIDE_VALUES: &[(&str, &[f64])] = &[
-    ("SRC_MODE", &[0.0, 1.0, 2.0, 3.0]),
-    ("OPAQUE_TEX", &[0.0, 1.0]),
-];
+const OVERRIDE_VALUES: &[(&str, &[f64])] = &[("SRC_MODE", &[0.0, 1.0, 2.0, 3.0]), ("OPAQUE_TEX", &[0.0, 1.0])];
 
 pub struct Stage {
     pub source: PathBuf,
@@ -33,10 +34,8 @@ pub fn collect(shaders: &Path) -> Result<Vec<Stage>, String> {
     files.sort();
     let mut stages = Vec::new();
     for file in files {
-        let wgsl =
-            std::fs::read_to_string(&file).map_err(|e| format!("{}: {e}", file.display()))?;
-        let parsed =
-            naga::front::wgsl::parse_str(&wgsl).map_err(|e| format!("{}: {e}", file.display()))?;
+        let wgsl = std::fs::read_to_string(&file).map_err(|e| format!("{}: {e}", file.display()))?;
+        let parsed = naga::front::wgsl::parse_str(&wgsl).map_err(|e| format!("{}: {e}", file.display()))?;
         let info = Validator::new(ValidationFlags::all(), Capabilities::all())
             .validate(&parsed)
             .map_err(|e| format!("{}: {e}", file.display()))?;
@@ -45,15 +44,12 @@ pub fn collect(shaders: &Path) -> Result<Vec<Stage>, String> {
             for ep in &parsed.entry_points {
                 if !matches!(
                     ep.stage,
-                    naga::ShaderStage::Vertex
-                        | naga::ShaderStage::Fragment
-                        | naga::ShaderStage::Compute
+                    naga::ShaderStage::Vertex | naga::ShaderStage::Fragment | naga::ShaderStage::Compute
                 ) {
                     continue;
                 }
-                let (module, info) =
-                    process_overrides(&parsed, &info, Some((ep.stage, ep.name.as_str())), &cmap)
-                        .map_err(|e| format!("{}: {e}", file.display()))?;
+                let (module, info) = process_overrides(&parsed, &info, Some((ep.stage, ep.name.as_str())), &cmap)
+                    .map_err(|e| format!("{}: {e}", file.display()))?;
                 let glsl = crate::write_glsl(&module, &info, ep.stage, &ep.name, map.clone(), true)
                     .map_err(|e| format!("{}: {e}", file.display()))?
                     .0;
@@ -70,20 +66,14 @@ pub fn collect(shaders: &Path) -> Result<Vec<Stage>, String> {
 }
 
 fn variants(module: &naga::Module) -> Result<Vec<naga::back::PipelineConstants>, String> {
-    let names: Vec<&str> = module
-        .overrides
-        .iter()
-        .filter_map(|(_, o)| o.name.as_deref())
-        .collect();
+    let names: Vec<&str> = module.overrides.iter().filter_map(|(_, o)| o.name.as_deref()).collect();
     let mut result = vec![naga::back::PipelineConstants::new()];
     for name in names {
         let values = OVERRIDE_VALUES
             .iter()
             .find(|(candidate, _)| *candidate == name)
             .map(|(_, values)| *values)
-            .ok_or_else(|| {
-                format!("unknown shader override `{name}`; add its value domain to OVERRIDE_VALUES")
-            })?;
+            .ok_or_else(|| format!("unknown shader override `{name}`; add its value domain to OVERRIDE_VALUES"))?;
         let mut next = Vec::new();
         for base in &result {
             for value in values {

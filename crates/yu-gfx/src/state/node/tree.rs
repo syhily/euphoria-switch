@@ -13,11 +13,7 @@ impl GfxState {
     }
 
     pub(crate) fn is_window_root(&self, id: &LayerId) -> bool {
-        self.is_main_group(id)
-            || self
-                .windows
-                .values()
-                .any(|w| w.layer_set.as_ref() == Some(id))
+        self.is_main_group(id) || self.windows.values().any(|w| w.layer_set.as_ref() == Some(id))
     }
 
     pub(crate) fn set_canvas_size(&self, id: &LayerId, layer: &Layer) -> SizeU32 {
@@ -25,10 +21,7 @@ impl GfxState {
             if self.is_window_root(id) {
                 viewport_to_size(self.config.viewport)
             } else {
-                SizeU32 {
-                    width: 0,
-                    height: 0,
-                }
+                SizeU32 { width: 0, height: 0 }
             }
         })
     }
@@ -48,9 +41,7 @@ impl GfxState {
     }
 
     pub fn take_preloads(&mut self) -> Vec<Vec<u8>> {
-        std::mem::take(&mut self.preload_pending)
-            .into_iter()
-            .collect()
+        std::mem::take(&mut self.preload_pending).into_iter().collect()
     }
 
     pub(crate) fn next_seq(&mut self) -> u64 {
@@ -127,9 +118,7 @@ impl GfxState {
         if path::is_root(&parent) {
             return true;
         }
-        self.nodes
-            .get(&parent)
-            .is_some_and(|node| node.layer.is_group())
+        self.nodes.get(&parent).is_some_and(|node| node.layer.is_group())
     }
 
     pub fn create_group(&mut self, path: &LayerId) {

@@ -1,21 +1,36 @@
 mod reader;
-pub use reader::{
-    encode_multi_body, parse_multi_payload, zlib_decompress, YssdEntry, YssdSave, YssdSubBlock,
-    YssdSubBlockRaw,
-};
+pub use reader::YssdEntry;
+pub use reader::YssdSave;
+pub use reader::YssdSubBlock;
+pub use reader::YssdSubBlockRaw;
+pub use reader::encode_multi_body;
+pub use reader::parse_multi_payload;
+pub use reader::zlib_decompress;
 mod codec;
-use codec::{assemble_block_body, codec_diag, limit, zlib_compress};
-pub use codec::{BlockCodec, MEM_PACK_DNO};
+pub use codec::BlockCodec;
+pub use codec::MEM_PACK_DNO;
+use codec::assemble_block_body;
+use codec::codec_diag;
+use codec::limit;
+use codec::zlib_compress;
 mod value;
-pub use value::{YssdValue, YssdValueType};
+pub use value::YssdValue;
+pub use value::YssdValueType;
 mod writer;
-pub use writer::{YssdConfigPayload, YssdLegacyWriter, YssdWriter};
+use std::io::Read;
+use std::io::Write;
 
-use std::io::{Read, Write};
+pub use writer::YssdConfigPayload;
+pub use writer::YssdLegacyWriter;
+pub use writer::YssdWriter;
+use yu_diag::Boundary;
+use yu_diag::Diag;
 
 use crate::code;
-use crate::container::{read_header, truncated, u16_at, u32_at};
-use yu_diag::{Boundary, Diag};
+use crate::container::read_header;
+use crate::container::truncated;
+use crate::container::u16_at;
+use crate::container::u32_at;
 
 pub const MAGIC: [u8; 4] = *b"YSSD";
 
@@ -45,13 +60,7 @@ pub fn encode_block_body(btype: u8, strict: u8, var_id: u16, raw_payload: &[u8])
 }
 
 #[must_use]
-pub fn encode_block_body_with(
-    codec: BlockCodec,
-    btype: u8,
-    strict: u8,
-    var_id: u16,
-    raw_payload: &[u8],
-) -> Vec<u8> {
+pub fn encode_block_body_with(codec: BlockCodec, btype: u8, strict: u8, var_id: u16, raw_payload: &[u8]) -> Vec<u8> {
     let compressed = codec.compress(raw_payload);
     assemble_block_body(btype, strict, var_id, raw_payload.len(), &compressed)
 }

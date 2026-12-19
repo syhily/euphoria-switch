@@ -14,8 +14,14 @@ pub mod state;
 pub mod stream;
 
 pub use host::SoundHost;
-pub use loader::{MemoryLoader, SoundLoader};
+pub use loader::MemoryLoader;
+pub use loader::SoundLoader;
 pub use meta::AudioMeta;
-pub use state::{
-    DecodeStats, FileType, Layer, PlayState, PrewarmedStream, QueryField, SoundCommand, SoundState,
-};
+pub use state::DecodeStats;
+pub use state::FileType;
+pub use state::Layer;
+pub use state::PlayState;
+pub use state::PrewarmedStream;
+pub use state::QueryField;
+pub use state::SoundCommand;
+pub use state::SoundState;

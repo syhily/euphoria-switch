@@ -1,10 +1,13 @@
 mod font_source;
-pub use font_source::FontSource;
-
 use std::collections::HashMap;
 use std::path::PathBuf;
-use std::sync::{Arc, Mutex, PoisonError};
-use yu_diag::{Boundary, Diag};
+use std::sync::Arc;
+use std::sync::Mutex;
+use std::sync::PoisonError;
+
+pub use font_source::FontSource;
+use yu_diag::Boundary;
+use yu_diag::Diag;
 
 use crate::code;
 use crate::style::Italic;
@@ -119,11 +122,7 @@ pub fn families_from_bytes(bytes: &[u8]) -> Vec<String> {
 }
 
 pub fn parse_kern_format0(table: &[u8], left: u16, right: u16) -> Option<i16> {
-    let u16_at = |at: usize| -> Option<u16> {
-        table
-            .get(at..at + 2)
-            .map(|b| u16::from_be_bytes([b[0], b[1]]))
-    };
+    let u16_at = |at: usize| -> Option<u16> { table.get(at..at + 2).map(|b| u16::from_be_bytes([b[0], b[1]])) };
     let n_tables = u16_at(2)?;
     let mut at = 4usize;
     for _ in 0..n_tables {

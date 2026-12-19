@@ -1,14 +1,15 @@
 use std::path::Path;
 
 use yu_engine::project::Project;
-use yu_format::{yscm, ystb, Codec as TextCodec};
-use yu_vfs::{Codec, LookupKey};
+use yu_format::Codec as TextCodec;
+use yu_format::yscm;
+use yu_format::ystb;
+use yu_vfs::Codec;
+use yu_vfs::LookupKey;
 
 fn main() {
     let mut args = std::env::args().skip(1);
-    let root = args
-        .next()
-        .expect("usage: cmdscan <game-root> <command> [start] [end]");
+    let root = args.next().expect("usage: cmdscan <game-root> <command> [start] [end]");
     let want = args.next().expect("command").to_ascii_uppercase();
     let from: u32 = args.next().map(|v| v.parse().expect("start")).unwrap_or(0);
     let to: u32 = args.next().map(|v| v.parse().expect("end")).unwrap_or(160);
@@ -16,21 +17,17 @@ fn main() {
     let project = Project::discover(Path::new(&root), None).expect("project");
     let source = project.open_source().expect("source");
     let key = project.resolve_script_key(None).expect("key");
-    let ysc =
-        yscm::CommandTable::parse(&read(source.as_ref(), "ysbin/ysc.ybn"), b"ysc").expect("ysc");
+    let ysc = yscm::CommandTable::parse(&read(source.as_ref(), "ysbin/ysc.ybn"), b"ysc").expect("ysc");
 
     for script_id in from..to {
         let path = format!("ysbin/yst{script_id:05}.ybn");
         let Some(bytes) = read_opt(source.as_ref(), &path) else {
             continue;
         };
-        let Ok(segs) =
-            ystb::Segments::decrypt_with_table(&bytes, &key.bytes, &ysc, path.as_bytes())
-        else {
+        let Ok(segs) = ystb::Segments::decrypt_with_table(&bytes, &key.bytes, &ysc, path.as_bytes()) else {
             continue;
         };
-        let Ok(script) = ystb::decode(&segs, script_id, &ysc, TextCodec::Cp932, path.as_bytes())
-        else {
+        let Ok(script) = ystb::decode(&segs, script_id, &ysc, TextCodec::Cp932, path.as_bytes()) else {
             continue;
         };
         for (pc, group) in script.groups.iter().enumerate() {
@@ -46,13 +43,7 @@ fn main() {
                         let off = u32::from_le_bytes(w.bytes[8..12].try_into().ok()?) as usize;
                         let start = segs.args_data.get(off..off + len)?;
                         let text: Vec<u8> = start.iter().copied().filter(|b| *b != 0).collect();
-                        Some(
-                            TextCodec::Cp932
-                                .decode_lossy(&text)
-                                .0
-                                .into_iter()
-                                .collect::<String>(),
-                        )
+                        Some(TextCodec::Cp932.decode_lossy(&text).0.into_iter().collect::<String>())
                     })
                     .unwrap_or_default()
             } else {

@@ -42,10 +42,7 @@ impl GfxState {
         sorted
     }
 
-    pub(crate) fn build_order(
-        &self,
-        children: &rustc_hash::FxHashSet<LayerId>,
-    ) -> std::rc::Rc<[LayerId]> {
+    pub(crate) fn build_order(&self, children: &rustc_hash::FxHashSet<LayerId>) -> std::rc::Rc<[LayerId]> {
         let mut keyed: Vec<(i64, u64, LayerId)> = children
             .iter()
             .filter_map(|id| {
@@ -58,11 +55,7 @@ impl GfxState {
             .collect();
 
         keyed.sort_unstable();
-        keyed
-            .into_iter()
-            .map(|(_, _, id)| id)
-            .collect::<Vec<_>>()
-            .into()
+        keyed.into_iter().map(|(_, _, id)| id).collect::<Vec<_>>().into()
     }
 
     pub(crate) fn has_later_same_z_sibling(&self, id: &LayerId, z: i64) -> bool {

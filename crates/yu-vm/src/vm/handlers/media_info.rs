@@ -1,9 +1,9 @@
+mod commands;
 mod info;
 mod math3d;
 mod movie;
 mod movieinfo;
 mod resolve;
-mod vm;
 
 use super::helpers::*;
 pub use super::*;
@@ -24,13 +24,10 @@ impl Vm {
         self.note_cg_asset_size_slot(slot, args);
     }
     pub(in crate::vm) fn note_cg_asset_size_slot(&mut self, slot: u8, args: &[ArgValue]) {
-        let key = args
-            .iter()
-            .find(|a| a.slot == slot)
-            .and_then(|a| match &a.value {
-                Value::Str(bytes) if !bytes.is_empty() => Some(bytes.clone()),
-                _ => None,
-            });
+        let key = args.iter().find(|a| a.slot == slot).and_then(|a| match &a.value {
+            Value::Str(bytes) if !bytes.is_empty() => Some(bytes.clone()),
+            _ => None,
+        });
         let Some(key) = key else {
             return;
         };

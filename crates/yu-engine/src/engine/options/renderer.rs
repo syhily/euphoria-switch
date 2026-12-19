@@ -36,9 +36,7 @@ impl Renderer {
     pub(crate) fn reset(&mut self) {
         match self {
             Renderer::Soft(renderer) => renderer.reset(),
-            Renderer::Wgpu {
-                renderer, check, ..
-            } => {
+            Renderer::Wgpu { renderer, check, .. } => {
                 renderer.reset();
                 if let Some(soft) = check.as_mut() {
                     soft.reset();
@@ -78,9 +76,7 @@ impl Renderer {
     pub(crate) fn add_font_bytes(&mut self, bytes: &[Vec<u8>]) {
         match self {
             Renderer::Soft(renderer) => renderer.text_composer().add_font_bytes(bytes),
-            Renderer::Wgpu {
-                renderer, check, ..
-            } => {
+            Renderer::Wgpu { renderer, check, .. } => {
                 renderer.text_composer().add_font_bytes(bytes);
                 if let Some(soft) = check.as_mut() {
                     soft.text_composer().add_font_bytes(bytes);
@@ -92,9 +88,7 @@ impl Renderer {
     pub fn warm_text(&mut self) {
         match self {
             Renderer::Soft(renderer) => renderer.warm_text(),
-            Renderer::Wgpu {
-                renderer, check, ..
-            } => {
+            Renderer::Wgpu { renderer, check, .. } => {
                 renderer.warm_text();
                 if let Some(soft) = check.as_mut() {
                     soft.warm_text();
@@ -115,9 +109,7 @@ impl Renderer {
     pub fn glyph_cache_stats(&self) -> Option<yu_font::CacheStats> {
         match self {
             Renderer::Soft(renderer) => renderer.glyph_cache_stats(),
-            Renderer::Wgpu {
-                renderer, check, ..
-            } => renderer
+            Renderer::Wgpu { renderer, check, .. } => renderer
                 .glyph_cache_stats()
                 .or_else(|| check.as_ref().and_then(|soft| soft.glyph_cache_stats())),
         }
@@ -140,9 +132,7 @@ impl Renderer {
     pub(crate) fn set_default_font(&mut self, family: Option<String>) {
         match self {
             Renderer::Soft(renderer) => renderer.text_composer().set_default_font(family),
-            Renderer::Wgpu {
-                renderer, check, ..
-            } => {
+            Renderer::Wgpu { renderer, check, .. } => {
                 renderer.text_composer().set_default_font(family.clone());
                 if let Some(soft) = check.as_mut() {
                     soft.text_composer().set_default_font(family);
@@ -161,18 +151,14 @@ impl Renderer {
     pub(crate) fn engine_default_names_cp932(&mut self) -> Vec<Vec<u8>> {
         match self {
             Renderer::Soft(renderer) => renderer.text_composer().engine_default_names_cp932(),
-            Renderer::Wgpu { renderer, .. } => {
-                renderer.text_composer().engine_default_names_cp932()
-            }
+            Renderer::Wgpu { renderer, .. } => renderer.text_composer().engine_default_names_cp932(),
         }
     }
 
     pub(crate) fn set_text_tunnel(&mut self, tunnel: Option<yu_format::text::TunnelTable>) {
         match self {
             Renderer::Soft(renderer) => renderer.text_composer().set_tunnel(tunnel),
-            Renderer::Wgpu {
-                renderer, check, ..
-            } => {
+            Renderer::Wgpu { renderer, check, .. } => {
                 renderer.text_composer().set_tunnel(tunnel.clone());
                 if let Some(soft) = check.as_mut() {
                     soft.text_composer().set_tunnel(tunnel);
@@ -181,18 +167,11 @@ impl Renderer {
         }
     }
 
-    pub(crate) fn set_text_transform(
-        &mut self,
-        transform: std::sync::Arc<yu_format::text::TextTransform>,
-    ) {
+    pub(crate) fn set_text_transform(&mut self, transform: std::sync::Arc<yu_format::text::TextTransform>) {
         match self {
             Renderer::Soft(renderer) => renderer.text_composer().set_transform(Some(transform)),
-            Renderer::Wgpu {
-                renderer, check, ..
-            } => {
-                renderer
-                    .text_composer()
-                    .set_transform(Some(transform.clone()));
+            Renderer::Wgpu { renderer, check, .. } => {
+                renderer.text_composer().set_transform(Some(transform.clone()));
                 if let Some(soft) = check.as_mut() {
                     soft.text_composer().set_transform(Some(transform));
                 }
@@ -223,18 +202,12 @@ impl Renderer {
                 let out = renderer.render_frame(frame);
                 Ok((out.surface, Arc::new(out.report), None))
             }
-            Renderer::Wgpu {
-                renderer, check, ..
-            } => {
+            Renderer::Wgpu { renderer, check, .. } => {
                 if check.is_none() {
                     let streaming = renderer
                         .render_frame_streaming(frame)
                         .map_err(|d| Failure::runtime(format!("wgpu render failed: {d}")))?;
-                    let screen = Some((
-                        streaming.screen_id,
-                        streaming.screen_width,
-                        streaming.screen_height,
-                    ));
+                    let screen = Some((streaming.screen_id, streaming.screen_width, streaming.screen_height));
                     return Ok((streaming.surface, Arc::new(streaming.report), screen));
                 }
 

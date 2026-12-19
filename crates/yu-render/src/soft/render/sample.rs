@@ -1,23 +1,11 @@
 use super::*;
 
-pub fn sample(
-    image: ImageRef<'_>,
-    dx: u32,
-    dy: u32,
-    dest_width: u32,
-    dest_height: u32,
-    filter: FilterMode,
-) -> [u8; 4] {
+pub fn sample(image: ImageRef<'_>, dx: u32, dy: u32, dest_width: u32, dest_height: u32, filter: FilterMode) -> [u8; 4] {
     match filter {
         FilterMode::Point => {
-            let sx = (i64::from(dx) * 2 + 1).saturating_mul(i64::from(image.width))
-                / (i64::from(dest_width) * 2);
-            let sy = (i64::from(dy) * 2 + 1).saturating_mul(i64::from(image.height))
-                / (i64::from(dest_height) * 2);
-            image.pixel(
-                (sx as u32).min(image.width - 1),
-                (sy as u32).min(image.height - 1),
-            )
+            let sx = (i64::from(dx) * 2 + 1).saturating_mul(i64::from(image.width)) / (i64::from(dest_width) * 2);
+            let sy = (i64::from(dy) * 2 + 1).saturating_mul(i64::from(image.height)) / (i64::from(dest_height) * 2);
+            image.pixel((sx as u32).min(image.width - 1), (sy as u32).min(image.height - 1))
         }
         FilterMode::Linear | FilterMode::Anisotropic => {
             let (x0, fx) = axis_sample(dx, dest_width, image.width);
@@ -35,11 +23,7 @@ pub fn sample(
             let w01 = (65536 - fx) * fy;
             let w11 = fx * fy;
             let mix = |a: u8, b: u8, c: u8, d: u8| -> u8 {
-                let sum = u64::from(a) * w00
-                    + u64::from(b) * w10
-                    + u64::from(c) * w01
-                    + u64::from(d) * w11
-                    + (1 << 31);
+                let sum = u64::from(a) * w00 + u64::from(b) * w10 + u64::from(c) * w01 + u64::from(d) * w11 + (1 << 31);
                 (sum >> 32).min(255) as u8
             };
             [

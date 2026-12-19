@@ -1,9 +1,6 @@
 use super::*;
 
-pub(super) fn probe_codec_by_script_literals(
-    project: &Project,
-    candidates: &[Codec],
-) -> Option<Codec> {
+pub(super) fn probe_codec_by_script_literals(project: &Project, candidates: &[Codec]) -> Option<Codec> {
     const MAX_SCRIPTS: usize = 512;
     const MAX_TOTAL_BYTES: u64 = 32 * 1024 * 1024;
     const MAX_SCRIPT_BYTES: u64 = 8 * 1024 * 1024;
@@ -96,9 +93,7 @@ pub(super) fn probe_codec_by_script_literals(
     order.sort_by_key(|&index| scores[index].score);
     let best = scores[order[0]];
     let second = scores[order[1]];
-    if best.closed + best.unterminated < MIN_LITERALS
-        || best.non_ascii < MIN_NON_ASCII
-        || best.score + 8 > second.score
+    if best.closed + best.unterminated < MIN_LITERALS || best.non_ascii < MIN_NON_ASCII || best.score + 8 > second.score
     {
         return None;
     }

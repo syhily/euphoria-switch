@@ -1,8 +1,11 @@
 mod common;
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
+use std::path::PathBuf;
+
 use yu_engine::engine::Engine;
-use yu_render::wgpu::{DeviceOptions, GpuContext};
+use yu_render::wgpu::DeviceOptions;
+use yu_render::wgpu::GpuContext;
 
 struct Saves(PathBuf);
 impl Drop for Saves {
@@ -49,41 +52,24 @@ fn advance(e: &mut Engine, clicks: usize) {
 fn reference_size4_half(scene: &yu_render::core::Surface) -> yu_render::core::Surface {
     let width = scene.width / 2;
     let height = scene.height / 2;
-    let sample = |x: u32, y: u32, channel: usize| {
-        u32::from(scene.rgba[((y * scene.width + x) * 4) as usize + channel])
-    };
+    let sample = |x: u32, y: u32, channel: usize| u32::from(scene.rgba[((y * scene.width + x) * 4) as usize + channel]);
     let mut rgba = Vec::with_capacity(width as usize * height as usize * 4);
     for y in 0..height {
         for x in 0..width {
             for channel in 0..4 {
-                let left =
-                    (sample(2 * x, 2 * y, channel) + sample(2 * x, 2 * y + 1, channel) + 1) / 2;
-                let right =
-                    (sample(2 * x + 1, 2 * y, channel) + sample(2 * x + 1, 2 * y + 1, channel) + 1)
-                        / 2;
+                let left = (sample(2 * x, 2 * y, channel) + sample(2 * x, 2 * y + 1, channel) + 1) / 2;
+                let right = (sample(2 * x + 1, 2 * y, channel) + sample(2 * x + 1, 2 * y + 1, channel) + 1) / 2;
                 rgba.push(((left + right + 1) / 2) as u8);
             }
         }
     }
-    yu_render::core::Surface {
-        width,
-        height,
-        rgba,
-    }
+    yu_render::core::Surface { width, height, rgba }
 }
 
-fn reference_size2_threaded(
-    scene: &yu_render::core::Surface,
-    width: u32,
-    height: u32,
-) -> yu_render::core::Surface {
+fn reference_size2_threaded(scene: &yu_render::core::Surface, width: u32, height: u32) -> yu_render::core::Surface {
     let axis = |source: u32, output: u32, index: u32| {
         let rx = i64::from(source - 1) * 100;
-        let den = if output == 1 {
-            100
-        } else {
-            i64::from(output - 1) * 100
-        };
+        let den = if output == 1 { 100 } else { i64::from(output - 1) * 100 };
         let mapped = rx * i64::from(index * 256) / den;
         ((mapped >> 8) as u32, (mapped & 255) as u32)
     };
@@ -99,21 +85,14 @@ fn reference_size2_threaded(
         for x in 0..width {
             let (ix, fx) = axis(scene.width, width, x);
             for channel in 0..4 {
-                let top = sample(ix, iy, channel) * u64::from(256 - fx)
-                    + sample(ix + 1, iy, channel) * u64::from(fx);
-                let bottom = sample(ix, iy + 1, channel) * u64::from(256 - fx)
-                    + sample(ix + 1, iy + 1, channel) * u64::from(fx);
-                rgba.push(
-                    (top * u64::from(256 - fy) / 65536 + bottom * u64::from(fy) / 65536) as u8,
-                );
+                let top = sample(ix, iy, channel) * u64::from(256 - fx) + sample(ix + 1, iy, channel) * u64::from(fx);
+                let bottom =
+                    sample(ix, iy + 1, channel) * u64::from(256 - fx) + sample(ix + 1, iy + 1, channel) * u64::from(fx);
+                rgba.push((top * u64::from(256 - fy) / 65536 + bottom * u64::from(fy) / 65536) as u8);
             }
         }
     }
-    yu_render::core::Surface {
-        width,
-        height,
-        rgba,
-    }
+    yu_render::core::Surface { width, height, rgba }
 }
 
 fn check_thumbnail(raw: &[u8], scene: &yu_render::core::Surface) {
@@ -129,21 +108,14 @@ fn check_thumbnail(raw: &[u8], scene: &yu_render::core::Surface) {
     assert_eq!((scene.width, scene.height), (1024, 768));
     let pixels = &raw[8 + descriptor_len..];
     assert_eq!(pixels.len(), 112 * 84 * 4);
-    assert!(
-        pixels.chunks_exact(4).any(|px| px != &pixels[..4]),
-        "blank thumbnail"
-    );
+    assert!(pixels.chunks_exact(4).any(|px| px != &pixels[..4]), "blank thumbnail");
 
     let mut reduced = reference_size4_half(scene);
     reduced = reference_size4_half(&reduced);
     reduced = reference_size4_half(&reduced);
     assert_eq!((reduced.width, reduced.height), (128, 96));
     let expected = reference_size2_threaded(&reduced, 112, 84);
-    for (i, (bgra, rgba)) in pixels
-        .chunks_exact(4)
-        .zip(expected.rgba.chunks_exact(4))
-        .enumerate()
-    {
+    for (i, (bgra, rgba)) in pixels.chunks_exact(4).zip(expected.rgba.chunks_exact(4)).enumerate() {
         assert_eq!(
             [bgra[2], bgra[1], bgra[0], bgra[3]],
             [rgba[0], rgba[1], rgba[2], rgba[3]],
@@ -171,8 +143,7 @@ fn save_restart_and_continue() {
     })
     .unwrap();
     let boot = || {
-        let mut e =
-            yu_host::create_engine_with_gpu(&game, &saves.0, Some(ctx.clone()), false).unwrap();
+        let mut e = yu_host::create_engine_with_gpu(&game, &saves.0, Some(ctx.clone()), false).unwrap();
         tick(&mut e, 540);
         advance(&mut e, 53);
         let stats = e.aot_stats();
@@ -183,10 +154,7 @@ fn save_restart_and_continue() {
             assert_eq!(stats.native, 0);
             assert_eq!(stats.native_chains, 0);
         }
-        assert_eq!(
-            stats.logical_commands(),
-            e.command_hits().iter().sum::<u64>()
-        );
+        assert_eq!(stats.logical_commands(), e.command_hits().iter().sum::<u64>());
         e
     };
     let mut e = boot();
@@ -196,9 +164,10 @@ fn save_restart_and_continue() {
     e.gfx_state()
         .unwrap()
         .watch_screen_copy(yu_gfx::LayerId::new(b":/W0/SLTEMP"));
-    assert!(e
-        .call_task_at_label("es.IDBtnTask", b"ES.GAMEMAIN.BTN.MENU.ON")
-        .unwrap());
+    assert!(
+        e.call_task_at_label("es.IDBtnTask", b"ES.GAMEMAIN.BTN.MENU.ON")
+            .unwrap()
+    );
     tick(&mut e, 1);
     let frozen = e
         .gfx_state()

@@ -1,5 +1,6 @@
-use super::*;
 use std::fmt::Write;
+
+use super::*;
 
 const TEMPLATE: &str = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/assets/review.html"));
 macro_rules! bundle {($($file:literal),+) => {concat!($(include_str!(concat!("../../assets/",$file)),"\n"),+)}}
@@ -66,9 +67,7 @@ pub fn html(data: &Value) -> Result<Vec<u8>> {
     let mut rest = TEMPLATE;
     while let Some((prefix, tail)) = rest.split_once("{{") {
         page.push_str(prefix);
-        let (name, next) = tail
-            .split_once("}}")
-            .context("incomplete template marker")?;
+        let (name, next) = tail.split_once("}}").context("incomplete template marker")?;
         rest = next;
         match name {
             "CSS" => page.push_str(CSS),

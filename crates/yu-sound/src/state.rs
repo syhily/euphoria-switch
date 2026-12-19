@@ -2,30 +2,42 @@ mod sound_state;
 pub use sound_state::SoundState;
 
 mod layer;
-use layer::{advance_layer, pcm_data_sample_inner, start_play, stop_play};
-pub use layer::{FileType, Layer, QueryField};
+pub use layer::FileType;
+pub use layer::Layer;
+pub use layer::QueryField;
+use layer::advance_layer;
+use layer::pcm_data_sample_inner;
+use layer::start_play;
+use layer::stop_play;
 mod prewarm;
 pub use prewarm::PrewarmedStream;
 mod advance;
 mod clock;
 mod diagnostics;
+mod load_file;
 mod loading;
 mod movie_audio;
 mod prefetch;
 mod query;
 
-use std::cell::{RefCell, RefMut};
+use std::cell::RefCell;
+use std::cell::RefMut;
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use yu_diag::Diag;
 use yu_model::value::Value;
 
-use crate::decode::{decode, Codec, Pcm};
-use crate::error::{self, code};
+use crate::decode::Codec;
+use crate::decode::Pcm;
+use crate::decode::decode;
+use crate::error::code;
+use crate::error::{self};
 use crate::loader::SoundLoader;
 use crate::meta;
-use crate::stream::{Stream, StreamCounters, LEAD_MS};
+use crate::stream::LEAD_MS;
+use crate::stream::Stream;
+use crate::stream::StreamCounters;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PlayState {
@@ -38,10 +50,7 @@ pub enum PlayState {
 
 impl PlayState {
     pub const fn audible(self) -> bool {
-        matches!(
-            self,
-            PlayState::Playing | PlayState::Steady | PlayState::FadingOut
-        )
+        matches!(self, PlayState::Playing | PlayState::Steady | PlayState::FadingOut)
     }
 }
 
@@ -242,10 +251,7 @@ fn div_round(num: i64, den: i64) -> i64 {
 fn pcm_data_sample(layer: &Layer, right: bool) -> (i64, u64) {
     let started = std::time::Instant::now();
     let value = pcm_data_sample_inner(layer, right);
-    (
-        value,
-        u64::try_from(started.elapsed().as_micros()).unwrap_or(u64::MAX),
-    )
+    (value, u64::try_from(started.elapsed().as_micros()).unwrap_or(u64::MAX))
 }
 
 pub fn normalize_name(file: &[u8]) -> Vec<u8> {
@@ -275,10 +281,7 @@ fn ends_with_ascii_ci(name: &[u8], suffix: &[u8]) -> bool {
 
 pub fn probe_names(file: &[u8]) -> Vec<Vec<u8>> {
     let mut out = vec![file.to_vec()];
-    if !(ends_with_ascii_ci(file, b".ogg")
-        || ends_with_ascii_ci(file, b".wav")
-        || ends_with_ascii_ci(file, b".opus"))
-    {
+    if !(ends_with_ascii_ci(file, b".ogg") || ends_with_ascii_ci(file, b".wav") || ends_with_ascii_ci(file, b".opus")) {
         let mut ogg = file.to_vec();
         ogg.extend_from_slice(b".ogg");
         out.push(ogg);
@@ -291,10 +294,7 @@ pub fn probe_names(file: &[u8]) -> Vec<Vec<u8>> {
 
 pub fn probe_names_opus(file: &[u8]) -> Vec<Vec<u8>> {
     let mut out = vec![file.to_vec()];
-    if !(ends_with_ascii_ci(file, b".ogg")
-        || ends_with_ascii_ci(file, b".wav")
-        || ends_with_ascii_ci(file, b".opus"))
-    {
+    if !(ends_with_ascii_ci(file, b".ogg") || ends_with_ascii_ci(file, b".wav") || ends_with_ascii_ci(file, b".opus")) {
         for ext in [b".wav".as_slice(), b".ogg", b".opus"] {
             let mut name = file.to_vec();
             name.extend_from_slice(ext);

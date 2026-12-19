@@ -1,6 +1,9 @@
+mod layout;
+use layout::*;
 mod blend;
+mod build;
+mod cache;
 mod composite;
-mod core;
 mod paint;
 mod scale;
 mod transform;
@@ -8,11 +11,13 @@ mod transform;
 use std::collections::BTreeMap;
 
 use yu_diag::Diag;
-use yu_gfx::{BlendMode, FilterMode};
+use yu_gfx::BlendMode;
+use yu_gfx::FilterMode;
 
-use crate::wgpu::device::{code, GpuContext};
-use crate::wgpu::textures::Vertex;
 use crate::wgpu::ScaleFilter;
+use crate::wgpu::device::GpuContext;
+use crate::wgpu::device::code;
+use crate::wgpu::textures::Vertex;
 
 pub const TARGET_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
 
@@ -32,7 +37,9 @@ impl FilterKind {
 }
 
 pub fn blend_state(mode: BlendMode) -> Option<wgpu::BlendState> {
-    pub use wgpu::{BlendComponent, BlendFactor, BlendOperation};
+    pub use wgpu::BlendComponent;
+    pub use wgpu::BlendFactor;
+    pub use wgpu::BlendOperation;
 
     let color = |src_factor, dst_factor, operation| BlendComponent {
         src_factor,
@@ -57,18 +64,10 @@ pub fn blend_state(mode: BlendMode) -> Option<wgpu::BlendState> {
             BlendOperation::ReverseSubtract,
         ),
         BlendMode::Multiply => both(BlendFactor::Zero, BlendFactor::Src, BlendOperation::Add),
-        BlendMode::Screen => both(
-            BlendFactor::OneMinusDst,
-            BlendFactor::One,
-            BlendOperation::Add,
-        ),
+        BlendMode::Screen => both(BlendFactor::OneMinusDst, BlendFactor::One, BlendOperation::Add),
         BlendMode::Lighten => both(BlendFactor::One, BlendFactor::One, BlendOperation::Max),
         BlendMode::Darken => both(BlendFactor::One, BlendFactor::One, BlendOperation::Min),
-        BlendMode::Exclusion => both(
-            BlendFactor::OneMinusDst,
-            BlendFactor::OneMinusSrc,
-            BlendOperation::Add,
-        ),
+        BlendMode::Exclusion => both(BlendFactor::OneMinusDst, BlendFactor::OneMinusSrc, BlendOperation::Add),
         _ => return None,
     })
 }
@@ -189,138 +188,4 @@ pub struct PipelineCache {
 enum TransitionVariant {
     PsC,
     PsD,
-}
-
-impl PipelineCache {}
-
-fn texture_entry(binding: u32) -> wgpu::BindGroupLayoutEntry {
-    wgpu::BindGroupLayoutEntry {
-        binding,
-        visibility: wgpu::ShaderStages::FRAGMENT,
-        ty: wgpu::BindingType::Texture {
-            sample_type: wgpu::TextureSampleType::Float { filterable: true },
-            view_dimension: wgpu::TextureViewDimension::D2,
-            multisampled: false,
-        },
-        count: None,
-    }
-}
-
-fn texture_entry_unfilterable(binding: u32) -> wgpu::BindGroupLayoutEntry {
-    wgpu::BindGroupLayoutEntry {
-        binding,
-        visibility: wgpu::ShaderStages::FRAGMENT,
-        ty: wgpu::BindingType::Texture {
-            sample_type: wgpu::TextureSampleType::Float { filterable: false },
-            view_dimension: wgpu::TextureViewDimension::D2,
-            multisampled: false,
-        },
-        count: None,
-    }
-}
-
-fn fullscreen_pipeline(
-    ctx: &GpuContext,
-    label: &str,
-    shader: &wgpu::ShaderModule,
-    layout: &wgpu::PipelineLayout,
-) -> wgpu::RenderPipeline {
-    ctx.device
-        .create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            multiview_mask: None,
-            label: Some(label),
-            layout: Some(layout),
-            vertex: wgpu::VertexState {
-                module: shader,
-                entry_point: Some("vs_main"),
-                compilation_options: wgpu::PipelineCompilationOptions::default(),
-                buffers: &[],
-            },
-            primitive: primitive_state(),
-            depth_stencil: None,
-            multisample: wgpu::MultisampleState::default(),
-            fragment: Some(wgpu::FragmentState {
-                module: shader,
-                entry_point: Some("fs_main"),
-                compilation_options: wgpu::PipelineCompilationOptions::default(),
-                targets: &[Some(wgpu::ColorTargetState {
-                    format: TARGET_FORMAT,
-                    blend: None,
-                    write_mask: wgpu::ColorWrites::ALL,
-                })],
-            }),
-            cache: None,
-        })
-}
-
-fn sampler_entry(binding: u32) -> wgpu::BindGroupLayoutEntry {
-    wgpu::BindGroupLayoutEntry {
-        binding,
-        visibility: wgpu::ShaderStages::FRAGMENT,
-        ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
-        count: None,
-    }
-}
-
-fn vertex_state(shader: &wgpu::ShaderModule) -> wgpu::VertexState<'_> {
-    wgpu::VertexState {
-        module: shader,
-        entry_point: Some("vs_main"),
-        compilation_options: wgpu::PipelineCompilationOptions::default(),
-        buffers: &[Some(wgpu::VertexBufferLayout {
-            array_stride: Vertex::SIZE,
-            step_mode: wgpu::VertexStepMode::Vertex,
-            attributes: &[
-                wgpu::VertexAttribute {
-                    format: wgpu::VertexFormat::Float32x2,
-                    offset: 0,
-                    shader_location: 0,
-                },
-                wgpu::VertexAttribute {
-                    format: wgpu::VertexFormat::Float32x2,
-                    offset: 8,
-                    shader_location: 1,
-                },
-                wgpu::VertexAttribute {
-                    format: wgpu::VertexFormat::Float32,
-                    offset: 16,
-                    shader_location: 2,
-                },
-            ],
-        })],
-    }
-}
-
-fn primitive_state() -> wgpu::PrimitiveState {
-    wgpu::PrimitiveState {
-        topology: wgpu::PrimitiveTopology::TriangleList,
-        strip_index_format: None,
-        front_face: wgpu::FrontFace::Ccw,
-        cull_mode: None,
-        unclipped_depth: false,
-        polygon_mode: wgpu::PolygonMode::Fill,
-        conservative: false,
-    }
-}
-
-fn make_sampler(ctx: &GpuContext, kind: FilterKind) -> wgpu::Sampler {
-    let filter = match kind {
-        FilterKind::Point => wgpu::FilterMode::Nearest,
-        FilterKind::Linear => wgpu::FilterMode::Linear,
-    };
-    ctx.device.create_sampler(&wgpu::SamplerDescriptor {
-        label: Some("yu-backend-wgpu sampler"),
-        address_mode_u: wgpu::AddressMode::ClampToEdge,
-        address_mode_v: wgpu::AddressMode::ClampToEdge,
-        address_mode_w: wgpu::AddressMode::ClampToEdge,
-        mag_filter: filter,
-        min_filter: filter,
-
-        mipmap_filter: wgpu::MipmapFilterMode::Nearest,
-        lod_min_clamp: 0.0,
-        lod_max_clamp: 0.0,
-        compare: None,
-        anisotropy_clamp: 1,
-        border_color: None,
-    })
 }

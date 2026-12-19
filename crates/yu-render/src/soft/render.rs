@@ -3,46 +3,84 @@ pub use sample::sample;
 use sample::sample_subpixel;
 
 mod draw;
-use draw::{axis_sample, draw_op, OwnedImage};
-pub use draw::{draw_direct_normal, draw_image, Snapshot};
+use draw::OwnedImage;
+pub use draw::Snapshot;
+use draw::axis_sample;
+pub use draw::draw_direct_normal;
+pub use draw::draw_image;
+use draw::draw_op;
 mod lifecycle;
-pub use lifecycle::{frame_has_drawable_output, SoftRenderer};
-use lifecycle::{pick_filter, RenderState};
+use lifecycle::RenderState;
+pub use lifecycle::SoftRenderer;
+pub use lifecycle::frame_has_drawable_output;
+use lifecycle::pick_filter;
 mod image_op;
+pub use image_op::ImageRef;
+pub use image_op::TransitionMask;
 use image_op::apply_image_op;
-pub use image_op::{ImageRef, TransitionMask};
 mod copy;
-use copy::{apply_copy_op, compose_group};
+use copy::apply_copy_op;
+use copy::compose_group;
 mod text;
-use text::{
-    apply_layer_text, compose_source_texts, layer_surface, merge_text_stats, source_text_base_key,
-    text_images_for_draws,
-};
-
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
+use std::collections::BTreeSet;
 use std::rc::Rc;
 use std::sync::Arc;
 
-use yu_gfx::surface::composite::{blend_pixel_shader, layer_alpha, mul255};
+use text::apply_layer_text;
+use text::compose_source_texts;
+use text::layer_surface;
+use text::merge_text_stats;
+use text::source_text_base_key;
+use text::text_images_for_draws;
+use yu_gfx::BlendMode;
+use yu_gfx::Clear;
+use yu_gfx::CompositorFrame;
+use yu_gfx::CopyId;
+use yu_gfx::CopyOp;
+use yu_gfx::CopySource;
+use yu_gfx::FilterMode;
+use yu_gfx::ImageAction;
+use yu_gfx::ImageOp;
+use yu_gfx::ImageTargetBase;
+use yu_gfx::Layer;
+use yu_gfx::LayerId;
+use yu_gfx::Op;
+use yu_gfx::OpStatus;
+use yu_gfx::PassTarget;
+use yu_gfx::ScreenSnapshot;
+use yu_gfx::TextDraw;
+use yu_gfx::TextureRef;
+use yu_gfx::surface::composite::blend_pixel_shader;
+use yu_gfx::surface::composite::layer_alpha;
+use yu_gfx::surface::composite::mul255;
 use yu_gfx::surface::kernels::RowKernel;
-use yu_gfx::{
-    BlendMode, Clear, CompositorFrame, CopyId, CopyOp, CopySource, FilterMode, ImageAction,
-    ImageOp, ImageTargetBase, Layer, LayerId, Op, OpStatus, PassTarget, ScreenSnapshot, TextDraw,
-    TextureRef,
-};
 
-use crate::core::{
-    blit, ImageCacheKey, ImageOpSig, ImageSource, RenderReport, SizeSource, SkippedOp, Surface,
-    SOLID_BLACK_PX, SOLID_EMPTY,
-};
-use crate::soft::imageop::{
-    apply_horizontal, apply_meido, apply_rect_paint, apply_resize, apply_reverse, apply_trim,
-    apply_vertical,
-};
-use crate::soft::text::{
-    layer_base, layer_base_dims, text_base_key, texture_content_hash, TextComposer, TextPaintStats,
-};
-use crate::soft::texture::{Texture, TextureStore};
+use crate::core::ImageCacheKey;
+use crate::core::ImageOpSig;
+use crate::core::ImageSource;
+use crate::core::RenderReport;
+use crate::core::SOLID_BLACK_PX;
+use crate::core::SOLID_EMPTY;
+use crate::core::SizeSource;
+use crate::core::SkippedOp;
+use crate::core::Surface;
+use crate::core::blit;
+use crate::soft::imageop::apply_horizontal;
+use crate::soft::imageop::apply_meido;
+use crate::soft::imageop::apply_rect_paint;
+use crate::soft::imageop::apply_resize;
+use crate::soft::imageop::apply_reverse;
+use crate::soft::imageop::apply_trim;
+use crate::soft::imageop::apply_vertical;
+use crate::soft::text::TextComposer;
+use crate::soft::text::TextPaintStats;
+use crate::soft::text::layer_base;
+use crate::soft::text::layer_base_dims;
+use crate::soft::text::text_base_key;
+use crate::soft::text::texture_content_hash;
+use crate::soft::texture::Texture;
+use crate::soft::texture::TextureStore;
 
 #[derive(Clone, Debug)]
 pub struct RenderOutput {

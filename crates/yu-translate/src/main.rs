@@ -1,5 +1,7 @@
 use std::path::PathBuf;
-use yu_translate::{pack_cli, review};
+
+use yu_translate::pack_cli;
+use yu_translate::review;
 
 fn main() -> anyhow::Result<()> {
     let mut args = std::env::args().skip(1).peekable();
@@ -8,10 +10,7 @@ fn main() -> anyhow::Result<()> {
             args.next();
             review::run(args)
         }
-        Some(
-            "layout" | "validate" | "rules" | "sync-names" | "qa" | "split" | "merge" | "normalize"
-            | "scan",
-        ) => {
+        Some("layout" | "validate" | "rules" | "sync-names" | "qa" | "split" | "merge" | "normalize" | "scan") => {
             let command = args.next().unwrap();
             match yu_translate::tools::run(&command, args) {
                 Ok(0) => Ok(()),
@@ -23,7 +22,10 @@ fn main() -> anyhow::Result<()> {
             }
         }
         Some("--help" | "-h") => {
-            println!("yu-translate [pack] [--input DIR] [--output FILE]\nyu-translate review [--full] [--base REV | --pr PR] [PATH...]\n{}", yu_translate::tools::HELP);
+            println!(
+                "yu-translate [pack] [--input DIR] [--output FILE]\nyu-translate review [--full] [--base REV | --pr PR] [PATH...]\n{}",
+                yu_translate::tools::HELP
+            );
             Ok(())
         }
         _ => {

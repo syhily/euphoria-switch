@@ -1,11 +1,7 @@
 use super::*;
 
 #[must_use]
-pub fn compose_glyph(
-    base: GlyphBitmap,
-    style: &TextStyle,
-    gradient_range: Option<(f32, f32)>,
-) -> GlyphImage {
+pub fn compose_glyph(base: GlyphBitmap, style: &TextStyle, gradient_range: Option<(f32, f32)>) -> GlyphImage {
     if base.is_empty() {
         return GlyphImage::empty(base.advance);
     }
@@ -25,15 +21,13 @@ pub fn compose_glyph(
     } else {
         None
     };
-    let silhouette_rect = style
-        .shadow
-        .map_or((base_left, base_top, base_w, base_h), |s| {
-            if s.include_outline {
-                outline_rect.unwrap_or((base_left, base_top, base_w, base_h))
-            } else {
-                (base_left, base_top, base_w, base_h)
-            }
-        });
+    let silhouette_rect = style.shadow.map_or((base_left, base_top, base_w, base_h), |s| {
+        if s.include_outline {
+            outline_rect.unwrap_or((base_left, base_top, base_w, base_h))
+        } else {
+            (base_left, base_top, base_w, base_h)
+        }
+    });
     let shadow_rect = style.shadow.map(|s| {
         (
             silhouette_rect.0 + i32::from(s.dx),
@@ -118,10 +112,7 @@ pub fn compose_glyph(
                 sw: base_w,
                 sh: base_h,
             }
-            .at(
-                i32::from(s.dx) + (base_left - x0),
-                i32::from(s.dy) + (base_top - y0),
-            ),
+            .at(i32::from(s.dx) + (base_left - x0), i32::from(s.dy) + (base_top - y0)),
         }
         Some(cov)
     });

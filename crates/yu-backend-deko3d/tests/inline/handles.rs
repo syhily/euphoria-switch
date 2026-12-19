@@ -1,4 +1,6 @@
-use yu_backend_deko3d::inline::{dkMakeImageHandle, dkMakeSamplerHandle, dkMakeTextureHandle};
+use yu_backend_deko3d::inline::dkMakeImageHandle;
+use yu_backend_deko3d::inline::dkMakeSamplerHandle;
+use yu_backend_deko3d::inline::dkMakeTextureHandle;
 
 #[test]
 fn image_handles_keep_the_low_twenty_bits() {

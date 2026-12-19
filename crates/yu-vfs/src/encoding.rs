@@ -1,5 +1,8 @@
 mod scan;
-use scan::{scan_big5, scan_cp932, scan_gbk, scan_utf8};
+use scan::scan_big5;
+use scan::scan_cp932;
+use scan::scan_gbk;
+use scan::scan_utf8;
 
 pub use crate::codec::Codec;
 
@@ -143,12 +146,7 @@ pub fn detect(bytes: &[u8], preferred: Option<TextEncoding>) -> Decision {
         };
     }
 
-    let scores = [
-        scan_utf8(bytes),
-        scan_cp932(bytes),
-        scan_gbk(bytes),
-        scan_big5(bytes),
-    ];
+    let scores = [scan_utf8(bytes), scan_cp932(bytes), scan_gbk(bytes), scan_big5(bytes)];
 
     let viable: Vec<usize> = scores
         .iter()

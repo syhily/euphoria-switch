@@ -1,7 +1,13 @@
-use southstar_codecs::plmpeg::{Frame as PlmFrame, Plm};
 use std::rc::Rc;
-use yu_diag::{Boundary, Diag};
-use yu_model::event::{MovieAudioInfo, MovieFrame, MovieGeometry, MovieHost};
+
+use southstar_codecs::plmpeg::Frame as PlmFrame;
+use southstar_codecs::plmpeg::Plm;
+use yu_diag::Boundary;
+use yu_diag::Diag;
+use yu_model::event::MovieAudioInfo;
+use yu_model::event::MovieFrame;
+use yu_model::event::MovieGeometry;
+use yu_model::event::MovieHost;
 pub struct PlmMovieHost {
     pub(super) plm: Option<Plm>,
 
@@ -281,11 +287,7 @@ impl MovieHost for PlmMovieHost {
         self.take_audio_limited(out, usize::MAX)
     }
 
-    fn take_audio_limited(
-        &mut self,
-        out: &mut Vec<i16>,
-        max_frames: usize,
-    ) -> Option<MovieAudioInfo> {
+    fn take_audio_limited(&mut self, out: &mut Vec<i16>, max_frames: usize) -> Option<MovieAudioInfo> {
         if !self.has_audio || self.audio_rate == 0 {
             return None;
         }

@@ -1,6 +1,11 @@
 use std::collections::BTreeMap;
 use std::rc::Rc;
-use yu_gfx::{LayerId, TextDraw, TextImage, TextLayoutFrame, TextStyle};
+
+use yu_gfx::LayerId;
+use yu_gfx::TextDraw;
+use yu_gfx::TextImage;
+use yu_gfx::TextLayoutFrame;
+use yu_gfx::TextStyle;
 use yu_render::core::text::*;
 use yu_render::core::texture::Texture;
 
@@ -8,12 +13,7 @@ fn image_draw(x: i64, y: i64, tint: Option<u32>) -> TextDraw {
     image_draw_with(x, y, tint, None)
 }
 
-fn image_draw_with(
-    x: i64,
-    y: i64,
-    tint: Option<u32>,
-    cell: Option<(u32, u32, u32, u32)>,
-) -> TextDraw {
+fn image_draw_with(x: i64, y: i64, tint: Option<u32>, cell: Option<(u32, u32, u32, u32)>) -> TextDraw {
     TextDraw {
         target: LayerId::new(b"T".to_vec()),
         bytes: Vec::new(),
@@ -63,20 +63,12 @@ fn image_glyph_cell_samples_subrect_only() {
     for y in 0..2 {
         for x in 0..2 {
             let i = (y * 8 + x) * 4;
-            assert_eq!(
-                &out.rgba[i..i + 4],
-                &[255, 255, 255, 255],
-                "cell unit pixels"
-            );
+            assert_eq!(&out.rgba[i..i + 4], &[255, 255, 255, 255], "cell unit pixels");
         }
     }
 
     let i = (2 * 8) * 4;
-    assert_eq!(
-        &out.rgba[i..i + 4],
-        &[0, 0, 0, 0],
-        "outside the cell stays transparent"
-    );
+    assert_eq!(&out.rgba[i..i + 4], &[0, 0, 0, 0], "outside the cell stays transparent");
     assert_eq!(stats.glyphs, 1);
 }
 
@@ -95,8 +87,7 @@ fn image_glyph_paints_and_tints() {
     };
     let mut assets = BTreeMap::new();
     assets.insert(b"g".to_vec(), Rc::new(glyph));
-    let (out, stats) =
-        composer.compose_layer_assets(&base, &[image_draw(2, 2, Some(0x40_4040))], None, &assets);
+    let (out, stats) = composer.compose_layer_assets(&base, &[image_draw(2, 2, Some(0x40_4040))], None, &assets);
     let out = out.expect("composed");
     let px = &out.rgba[((2 * 8 + 2) * 4)..((2 * 8 + 2) * 4 + 4)];
     assert_eq!(
@@ -104,11 +95,7 @@ fn image_glyph_paints_and_tints() {
         [128, 128, 128, 255],
         "MEIDO 0x40 on 255: 255 - ((255 * 64) >> 7) = 128 per 0x42ef58"
     );
-    assert_eq!(
-        &out.rgba[0..4],
-        [0, 0, 0, 0],
-        "outside the image stays transparent"
-    );
+    assert_eq!(&out.rgba[0..4], [0, 0, 0, 0], "outside the image stays transparent");
     assert_eq!(stats.glyphs, 1);
     assert!(!stats.diags.iter().any(|d| d.contains("missing")));
 }
@@ -147,28 +134,14 @@ fn mixed_layout_cache_preserves_image_prefix_across_replay() {
     let (reference, _) = composer.compose_layer_refs_assets(&base, &both, Some(&layout), &images);
     let reference = reference.expect("uncached mixed surface");
     assert_eq!(reference.rgba[3], 128, "prefix fixture must have ink");
-    for (rev, draws) in [
-        (1, first.as_slice()),
-        (2, both.as_slice()),
-        (2, both.as_slice()),
-    ] {
+    for (rev, draws) in [(1, first.as_slice()), (2, both.as_slice()), (2, both.as_slice())] {
         let (actual, _) = composer
-            .compose_layer_cached_assets(
-                &layer,
-                rev,
-                1,
-                (8, 4),
-                draws,
-                Some(&layout),
-                &images,
-                || Ok(Rc::clone(&base)),
-            )
+            .compose_layer_cached_assets(&layer, rev, 1, (8, 4), draws, Some(&layout), &images, || {
+                Ok(Rc::clone(&base))
+            })
             .expect("mixed surface");
         let actual = actual.expect("baked");
-        assert_eq!(
-            actual.texture.rgba[3], 128,
-            "prefix dropped or double-painted"
-        );
+        assert_eq!(actual.texture.rgba[3], 128, "prefix dropped or double-painted");
         if rev == 2 {
             assert_eq!(actual.texture.rgba, reference.rgba);
         }
@@ -188,16 +161,9 @@ fn missing_image_is_not_cached_and_retries() {
     let draws = [&draw];
 
     let (out, stats) = composer
-        .compose_layer_cached_assets(
-            &layer,
-            1,
-            42,
-            (8, 8),
-            &draws,
-            None,
-            &BTreeMap::new(),
-            || Ok(Rc::clone(&base)),
-        )
+        .compose_layer_cached_assets(&layer, 1, 42, (8, 8), &draws, None, &BTreeMap::new(), || {
+            Ok(Rc::clone(&base))
+        })
         .expect("compose");
     assert!(out.is_some());
     assert_eq!(stats.missing, 1);
@@ -216,9 +182,7 @@ fn missing_image_is_not_cached_and_retries() {
         }),
     );
     let (out, stats) = composer
-        .compose_layer_cached_assets(&layer, 1, 42, (8, 8), &draws, None, &assets, || {
-            Ok(Rc::clone(&base))
-        })
+        .compose_layer_cached_assets(&layer, 1, 42, (8, 8), &draws, None, &assets, || Ok(Rc::clone(&base)))
         .expect("compose");
     assert_eq!(stats.glyphs, 1);
     let out = out.expect("composed");

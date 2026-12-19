@@ -1,9 +1,10 @@
 mod affine;
 mod size;
 
-use super::*;
 use affine::apply_affine_param;
 use size::resolve_layer_size;
+
+use super::*;
 
 fn keyword_int(v: &EngineValue) -> Option<i64> {
     match v {
@@ -87,9 +88,7 @@ pub fn apply_layer_params(
 
             "TEX" => match keyword_int(value) {
                 Some(n) => {
-                    layer
-                        .extra
-                        .insert(std::rc::Rc::from("TEX"), EngineValue::Int(n));
+                    layer.extra.insert(std::rc::Rc::from("TEX"), EngineValue::Int(n));
                     layer.tex = n;
                 }
                 None => diags.push(error::recoverable(
@@ -97,46 +96,46 @@ pub fn apply_layer_params(
                     "argument `TEX` expects an integer",
                 )),
             },
-            "MODE" => match keyword_int(value) {
-                Some(n) => match BlendMode::from_code(n) {
-                    Some(m) => {
-                        layer.blend = m;
-                        match m.confidence() {
-                            BlendConfidence::Confirmed | BlendConfidence::Likely => {}
+            "MODE" => {
+                match keyword_int(value) {
+                    Some(n) => match BlendMode::from_code(n) {
+                        Some(m) => {
+                            layer.blend = m;
+                            match m.confidence() {
+                                BlendConfidence::Confirmed | BlendConfidence::Likely => {}
 
-                            BlendConfidence::Unsupported => {}
-                            BlendConfidence::Unverified => {
-                                mark_param_unimplemented(layer, "gfx.blend.unverified");
-                                diags.push(error::unimplemented(
+                                BlendConfidence::Unsupported => {}
+                                BlendConfidence::Unverified => {
+                                    mark_param_unimplemented(layer, "gfx.blend.unverified");
+                                    diags.push(error::unimplemented(
                                     error::code::BLEND_UNVERIFIED,
                                     format!("MODE={n} ({}) fixed-pipeline state is evidenced; semantics not cross-checked", m.name()),
                                 ));
-                            }
-                            BlendConfidence::Unimplemented => {
-                                mark_param_unimplemented(layer, "gfx.blend.unsupported");
-                                diags.push(error::unimplemented(
-                                    error::code::BLEND_UNSUPPORTED,
-                                    format!("MODE={n} ({}) shader path is not evidenced", m.name()),
-                                ));
+                                }
+                                BlendConfidence::Unimplemented => {
+                                    mark_param_unimplemented(layer, "gfx.blend.unsupported");
+                                    diags.push(error::unimplemented(
+                                        error::code::BLEND_UNSUPPORTED,
+                                        format!("MODE={n} ({}) shader path is not evidenced", m.name()),
+                                    ));
+                                }
                             }
                         }
-                    }
-                    None => {
-                        layer
-                            .extra
-                            .insert(std::rc::Rc::from("MODE"), EngineValue::Int(n));
-                        mark_param_unimplemented(layer, "gfx.blend.unsupported");
-                        diags.push(error::unimplemented(
-                            error::code::BLEND_UNSUPPORTED,
-                            format!("MODE={n} outside the manual's 0..18"),
-                        ));
-                    }
-                },
-                None => diags.push(error::recoverable(
-                    error::code::ARG_TYPE,
-                    "argument `MODE` expects an integer",
-                )),
-            },
+                        None => {
+                            layer.extra.insert(std::rc::Rc::from("MODE"), EngineValue::Int(n));
+                            mark_param_unimplemented(layer, "gfx.blend.unsupported");
+                            diags.push(error::unimplemented(
+                                error::code::BLEND_UNSUPPORTED,
+                                format!("MODE={n} outside the manual's 0..18"),
+                            ));
+                        }
+                    },
+                    None => diags.push(error::recoverable(
+                        error::code::ARG_TYPE,
+                        "argument `MODE` expects an integer",
+                    )),
+                }
+            }
             "T" | "TA" => {
                 let Some(n) = keyword_int(value) else {
                     diags.push(error::recoverable(
@@ -222,8 +221,8 @@ pub fn apply_layer_params(
                 layer.extra.insert(std::rc::Rc::clone(name), value.clone());
             }
 
-            "FX" | "FY" | "FBX" | "FBY" | "FCX" | "FCY" | "FEX" | "FEY" | "FEZ" | "FRX" | "FRY"
-            | "FRZ" | "FSD" | "FMD" | "FQU" | "F" => {
+            "FX" | "FY" | "FBX" | "FBY" | "FCX" | "FCY" | "FEX" | "FEY" | "FEZ" | "FRX" | "FRY" | "FRZ" | "FSD"
+            | "FMD" | "FQU" | "F" => {
                 affine_touched |= apply_affine_param(layer, name, value, *offset, &mut diags);
             }
             "FID" => {
@@ -254,17 +253,12 @@ pub fn apply_layer_params(
     } else {
         match layer.blend.confidence() {
             BlendConfidence::Unverified => mark_param_unimplemented(layer, "gfx.blend.unverified"),
-            BlendConfidence::Unimplemented => {
-                mark_param_unimplemented(layer, "gfx.blend.unsupported")
-            }
+            BlendConfidence::Unimplemented => mark_param_unimplemented(layer, "gfx.blend.unsupported"),
             _ => {}
         }
     }
 
-    if affine_touched
-        && !effect_fields_before
-        && layer.transform.affine.has_unimplemented_effect_fields()
-    {
+    if affine_touched && !effect_fields_before && layer.transform.affine.has_unimplemented_effect_fields() {
         diags.push(error::recoverable(
             error::code::AFFINE_EFFECT_UNVERIFIED,
             "affine geometry is implemented; this layer carries main-window/filter fields (rz/ex/ey/sd/md/F), so ordinary draws are no-ops",

@@ -1,16 +1,22 @@
 mod gpu_presenter;
-pub use gpu_presenter::GpuPresenter;
-
 use std::ptr::NonNull;
 
-use raw_window_handle::{
-    AndroidDisplayHandle, AndroidNdkWindowHandle, DisplayHandle, HandleError, HasDisplayHandle,
-    HasWindowHandle, RawDisplayHandle, RawWindowHandle, WindowHandle,
-};
+pub use gpu_presenter::GpuPresenter;
+use raw_window_handle::AndroidDisplayHandle;
+use raw_window_handle::AndroidNdkWindowHandle;
+use raw_window_handle::DisplayHandle;
+use raw_window_handle::HandleError;
+use raw_window_handle::HasDisplayHandle;
+use raw_window_handle::HasWindowHandle;
+use raw_window_handle::RawDisplayHandle;
+use raw_window_handle::RawWindowHandle;
+use raw_window_handle::WindowHandle;
 use yu_engine::engine::Engine;
-use yu_render::wgpu::{DeviceOptions, GpuContext};
+use yu_render::wgpu::DeviceOptions;
+use yu_render::wgpu::GpuContext;
 
-use crate::viewport::{fit_viewport, pointer_origin};
+use crate::viewport::fit_viewport;
+use crate::viewport::pointer_origin;
 
 const SHADER: &str = include_str!(concat!(
     env!("CARGO_MANIFEST_DIR"),
@@ -26,11 +32,7 @@ const HAND_BASE_HEIGHT: f32 = 30.0;
 
 unsafe extern "C" {
     fn nwindowGetDefault() -> *mut core::ffi::c_void;
-    fn nwindowGetDimensions(
-        window: *mut core::ffi::c_void,
-        width: *mut u32,
-        height: *mut u32,
-    ) -> i32;
+    fn nwindowGetDimensions(window: *mut core::ffi::c_void, width: *mut u32, height: *mut u32) -> i32;
 }
 
 struct NxWindow;

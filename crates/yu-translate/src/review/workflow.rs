@@ -1,23 +1,37 @@
-mod review;
-pub use review::Review;
+mod build;
+mod commit;
+mod preview;
 mod view;
+
+pub struct Review {
+    pub opt: Options,
+    pub page: Vec<u8>,
+    pub id: String,
+    pub head: String,
+    pub base: String,
+    pub scenes: BTreeMap<String, Scene>,
+    pub docs: documents::Index,
+    pub store: Store,
+}
+
+use std::collections::BTreeSet;
+use std::path::Component;
+use std::path::Path;
+
 use view::view;
 
 use super::model::*;
-use super::storage::{self, optional, Store};
+use super::storage::Store;
+use super::storage::optional;
+use super::storage::{self};
 use super::*;
-use std::collections::BTreeSet;
-use std::path::{Component, Path};
 
 fn safe_path(root: &Path, path: &str) -> Result<PathBuf> {
     let mut p = root.to_owned();
     for c in Path::new(path).components() {
         ensure!(matches!(c, Component::Normal(_)), "path escapes repository");
         p.push(c);
-        ensure!(
-            !p.is_symlink(),
-            "writing through symlink is not allowed: {path}"
-        );
+        ensure!(!p.is_symlink(), "writing through symlink is not allowed: {path}");
     }
     Ok(p)
 }

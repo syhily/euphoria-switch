@@ -3,31 +3,15 @@ pub(crate) fn write_text(path: &Path, text: &str) -> Result<(), Failure> {
     let mut bytes = Vec::with_capacity(text.len() + 3);
     bytes.extend_from_slice(BOM);
     bytes.extend_from_slice(text.as_bytes());
-    std::fs::write(path, bytes)
-        .map_err(|e| Failure::runtime(format!("failed to write {}: {e}", path.display())))
+    std::fs::write(path, bytes).map_err(|e| Failure::runtime(format!("failed to write {}: {e}", path.display())))
 }
 
-pub(crate) fn write_csv<const N: usize>(
-    path: &Path,
-    header: &[&str; N],
-    rows: &[[String; N]],
-) -> Result<(), Failure> {
+pub(crate) fn write_csv<const N: usize>(path: &Path, header: &[&str; N], rows: &[[String; N]]) -> Result<(), Failure> {
     let mut text = String::new();
-    text.push_str(
-        &header
-            .iter()
-            .map(|h| csv_escape(h))
-            .collect::<Vec<_>>()
-            .join(","),
-    );
+    text.push_str(&header.iter().map(|h| csv_escape(h)).collect::<Vec<_>>().join(","));
     text.push_str("\r\n");
     for row in rows {
-        text.push_str(
-            &row.iter()
-                .map(|field| csv_escape(field))
-                .collect::<Vec<_>>()
-                .join(","),
-        );
+        text.push_str(&row.iter().map(|field| csv_escape(field)).collect::<Vec<_>>().join(","));
         text.push_str("\r\n");
     }
     write_text(path, &text)
@@ -66,24 +50,15 @@ pub(crate) fn write_translate_json(
         Value::String(report.text_codec_source.clone()),
     );
     meta.insert("text_tunnel".into(), Value::Bool(report.text_tunnel));
-    meta.insert(
-        "script_key".into(),
-        Value::String(report.script_key_hex.clone()),
-    );
+    meta.insert("script_key".into(), Value::String(report.script_key_hex.clone()));
     meta.insert(
         "script_key_source".into(),
         Value::String(report.script_key_source.clone()),
     );
     let mut counts = BTreeMap::new();
-    counts.insert(
-        "characters".into(),
-        Value::Number(character_rows.len() as f64),
-    );
+    counts.insert("characters".into(), Value::Number(character_rows.len() as f64));
     counts.insert("word_units".into(), Value::Number(text_rows.len() as f64));
-    counts.insert(
-        "scenario_units".into(),
-        Value::Number(scenario_rows.len() as f64),
-    );
+    counts.insert("scenario_units".into(), Value::Number(scenario_rows.len() as f64));
     counts.insert(
         "text".into(),
         Value::Number((text_rows.len() + scenario_rows.len()) as f64),
@@ -111,10 +86,7 @@ pub(crate) fn write_translate_json(
             pipeline.insert("codec".into(), Value::String(codec.as_str().to_string()));
         }
         if let Some(codec) = profile.script_codec {
-            pipeline.insert(
-                "script_codec".into(),
-                Value::String(codec.as_str().to_string()),
-            );
+            pipeline.insert("script_codec".into(), Value::String(codec.as_str().to_string()));
         }
         if let Some(value) = &profile.char_def {
             pipeline.insert("char_def".into(), Value::String(value.clone()));
@@ -137,13 +109,7 @@ pub(crate) fn write_translate_json(
         if !profile.marks.is_empty() {
             pipeline.insert(
                 "marks".into(),
-                Value::Array(
-                    profile
-                        .marks
-                        .iter()
-                        .map(|mark| Value::String(mark.clone()))
-                        .collect(),
-                ),
+                Value::Array(profile.marks.iter().map(|mark| Value::String(mark.clone())).collect()),
             );
         }
         if let Some(ruby) = &profile.ruby {
@@ -154,10 +120,7 @@ pub(crate) fn write_translate_json(
             pipeline.insert("ruby".into(), Value::Object(markers));
         }
         if let Some(separator) = &profile.two_part_separator {
-            pipeline.insert(
-                "two_part_separator".into(),
-                Value::String(separator.clone()),
-            );
+            pipeline.insert("two_part_separator".into(), Value::String(separator.clone()));
         }
         meta.insert("text_pipeline".into(), Value::Object(pipeline));
     }
@@ -206,10 +169,7 @@ pub(crate) fn write_translate_json(
         let mut item = BTreeMap::new();
         item.insert(
             "key".into(),
-            Value::String(format!(
-                "literal:s{}:pc{}:w{}:s{}",
-                row[0], row[2], row[4], row[5]
-            )),
+            Value::String(format!("literal:s{}:pc{}:w{}:s{}", row[0], row[2], row[4], row[5])),
         );
         item.insert("script_id".into(), number(&row[0]));
         item.insert("script_path".into(), Value::String(row[1].clone()));
@@ -228,10 +188,7 @@ pub(crate) fn write_translate_json(
     let mut text = Vec::with_capacity(text_rows.len() + scenario_rows.len());
     for row in text_rows {
         let mut item = BTreeMap::new();
-        item.insert(
-            "key".into(),
-            Value::String(format!("word:s{}:pc{}", row[0], row[2])),
-        );
+        item.insert("key".into(), Value::String(format!("word:s{}:pc{}", row[0], row[2])));
         item.insert("source".into(), Value::String("word".into()));
         item.insert("script_id".into(), number(&row[0]));
         item.insert("script_path".into(), Value::String(row[1].clone()));
@@ -247,10 +204,7 @@ pub(crate) fn write_translate_json(
         let mut item = BTreeMap::new();
         item.insert(
             "key".into(),
-            Value::String(format!(
-                "scenario:{}:{}:{}:{}",
-                row[0], row[1], row[2], row[3]
-            )),
+            Value::String(format!("scenario:{}:{}:{}:{}", row[0], row[1], row[2], row[3])),
         );
         item.insert("source".into(), Value::String("scenario".into()));
         item.insert("variant".into(), Value::String(row[0].clone()));
@@ -289,10 +243,7 @@ pub(crate) fn write_manifest(
         "data_root".into(),
         Value::String(project.data_root().display().to_string()),
     );
-    root.insert(
-        "text_codec".into(),
-        Value::String(report.text_codec.as_str().into()),
-    );
+    root.insert("text_codec".into(), Value::String(report.text_codec.as_str().into()));
     root.insert(
         "text_codec_source".into(),
         Value::String(report.text_codec_source.clone()),
@@ -304,37 +255,19 @@ pub(crate) fn write_manifest(
         scores.insert("gbk".into(), Value::Number(gbk));
         root.insert("text_codec_scores".into(), Value::Object(scores));
     }
-    root.insert(
-        "script_key".into(),
-        Value::String(report.script_key_hex.clone()),
-    );
+    root.insert("script_key".into(), Value::String(report.script_key_hex.clone()));
     root.insert(
         "script_key_source".into(),
         Value::String(report.script_key_source.clone()),
     );
-    root.insert(
-        "include_literals".into(),
-        Value::Bool(options.include_literals),
-    );
+    root.insert("include_literals".into(), Value::Bool(options.include_literals));
     let mut counts = BTreeMap::new();
     counts.insert("scripts".into(), Value::Number(report.scripts as f64));
     counts.insert("text_units".into(), Value::Number(report.text_units as f64));
-    counts.insert(
-        "literal_units".into(),
-        Value::Number(report.literal_units as f64),
-    );
-    counts.insert(
-        "literal_skipped".into(),
-        Value::Number(report.literal_skipped as f64),
-    );
-    counts.insert(
-        "scenario_files".into(),
-        Value::Number(report.scenario_files as f64),
-    );
-    counts.insert(
-        "scenario_units".into(),
-        Value::Number(report.scenario_units as f64),
-    );
+    counts.insert("literal_units".into(), Value::Number(report.literal_units as f64));
+    counts.insert("literal_skipped".into(), Value::Number(report.literal_skipped as f64));
+    counts.insert("scenario_files".into(), Value::Number(report.scenario_files as f64));
+    counts.insert("scenario_units".into(), Value::Number(report.scenario_units as f64));
     counts.insert(
         "character_variants".into(),
         Value::Number(report.character_variants as f64),
@@ -351,23 +284,11 @@ pub(crate) fn write_manifest(
     root.insert("counts".into(), Value::Object(counts));
     root.insert(
         "skipped".into(),
-        Value::Array(
-            report
-                .skipped
-                .iter()
-                .map(|s| Value::String(s.clone()))
-                .collect(),
-        ),
+        Value::Array(report.skipped.iter().map(|s| Value::String(s.clone())).collect()),
     );
     root.insert(
         "warnings".into(),
-        Value::Array(
-            report
-                .warnings
-                .iter()
-                .map(|s| Value::String(s.clone()))
-                .collect(),
-        ),
+        Value::Array(report.warnings.iter().map(|s| Value::String(s.clone())).collect()),
     );
     let text = json::to_pretty(&Value::Object(root));
     std::fs::write(out.join("manifest.json"), text)

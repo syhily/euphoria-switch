@@ -1,9 +1,8 @@
-mod caches;
-mod compose;
 mod decode;
 mod fonts;
 mod paint;
 
+mod cache;
 mod config;
 
 use super::*;
@@ -60,6 +59,32 @@ impl Default for TextComposer {
 }
 
 impl TextComposer {
+    pub fn compose_layer_layout_owned(&mut self, base: Texture, layout: &TextLayoutFrame) -> (Texture, TextPaintStats) {
+        let mut out = base;
+        let stats = self.paint_layout(&mut out.rgba, out.width, out.height, layout);
+        (out, stats)
+    }
+
+    pub fn compose_layer(
+        &mut self,
+        base: &Texture,
+        draws: &[TextDraw],
+        layout: Option<&TextLayoutFrame>,
+    ) -> (Option<Texture>, TextPaintStats) {
+        self.compose_layer_assets(base, draws, layout, &BTreeMap::new())
+    }
+
+    pub fn compose_layer_assets(
+        &mut self,
+        base: &Texture,
+        draws: &[TextDraw],
+        layout: Option<&TextLayoutFrame>,
+        images: &BTreeMap<Vec<u8>, Rc<Texture>>,
+    ) -> (Option<Texture>, TextPaintStats) {
+        let refs: Vec<&TextDraw> = draws.iter().collect();
+        self.compose_layer_refs_assets(base, &refs, layout, images)
+    }
+
     #[must_use]
     pub fn new() -> Self {
         Self::with_tuning(RenderTuning::default())
@@ -83,8 +108,7 @@ impl TextComposer {
             return (None, TextPaintStats::default());
         }
         let mut out = base.clone();
-        let mut stats =
-            self.paint_draw_refs_assets(&mut out.rgba, out.width, out.height, draws, images);
+        let mut stats = self.paint_draw_refs_assets(&mut out.rgba, out.width, out.height, draws, images);
         if let Some(layout) = layout {
             stats.merge(self.paint_layout(&mut out.rgba, out.width, out.height, layout));
         }
@@ -140,9 +164,8 @@ impl TextComposer {
             let header = layout_header(layout);
 
             if let Some(hit) = self.compose_cache.remove(layer) {
-                let dims_ok = hit.base_key == base_key
-                    && hit.texture.width == base_dims.0
-                    && hit.texture.height == base_dims.1;
+                let dims_ok =
+                    hit.base_key == base_key && hit.texture.width == base_dims.0 && hit.texture.height == base_dims.1;
                 let baked_visible = match (&hit.kind, dims_ok) {
                     (
                         CachedKind::Layout {
@@ -183,8 +206,7 @@ impl TextComposer {
                     Some(baked) if visible > baked => {
                         self.frame_stats.incremental += 1;
                         let CachedKind::Layout {
-                            stats: cached_stats,
-                            ..
+                            stats: cached_stats, ..
                         } = &hit.kind
                         else {
                             unreachable!("baked_visible must come from Layout entries only");
@@ -217,12 +239,7 @@ impl TextComposer {
                                 let paint_t = t0.elapsed();
                                 let h0 = Instant::now();
 
-                                let hash = incremental_identity(
-                                    hit.hash,
-                                    revision,
-                                    visible as u64,
-                                    base_key,
-                                );
+                                let hash = incremental_identity(hit.hash, revision, visible as u64, base_key);
                                 let hash_t = h0.elapsed();
                                 self.frame_stats.paint_ms += paint_t.as_secs_f64() * 1e3;
                                 self.frame_stats.hash_ms += hash_t.as_secs_f64() * 1e3;
@@ -493,93 +510,5 @@ impl TextComposer {
             }),
             stats,
         ))
-    }
-    pub(super) fn evict_compose_cache(&mut self) {
-        while self.compose_cache.len() > COMPOSE_CACHE_MAX_ENTRIES
-            || self.cache_bytes > COMPOSE_CACHE_BUDGET_BYTES
-        {
-            let mut victims: Vec<(u64, LayerId)> = self
-                .compose_cache
-                .iter()
-                .map(|(id, entry)| (entry.last_use, id.clone()))
-                .collect();
-            if victims.is_empty() {
-                break;
-            }
-            victims.sort_unstable_by_key(|(last_use, _)| *last_use);
-            let drop_n = (victims.len() / 8).max(1);
-            for (_, id) in victims.into_iter().take(drop_n) {
-                if let Some(entry) = self.compose_cache.remove(&id) {
-                    self.cache_bytes = self.cache_bytes.saturating_sub(entry.bytes);
-                }
-            }
-        }
-    }
-    pub fn begin_frame_stats(&mut self) {
-        self.frame_stats = ComposeFrameStats::default();
-    }
-    #[must_use]
-    pub fn take_frame_stats(&mut self) -> ComposeFrameStats {
-        std::mem::replace(&mut self.frame_stats, ComposeFrameStats::default())
-    }
-    pub fn forget_compose_cache(&mut self, layer: &LayerId) {
-        if let Some(entry) = self.compose_cache.remove(layer) {
-            self.cache_bytes = self.cache_bytes.saturating_sub(entry.bytes);
-        }
-        self.base_cache.retain(|(id, _), _| id != layer);
-        self.base_cache_bytes = self.base_cache.values().map(|e| e.bytes).sum();
-    }
-    pub fn set_base_cache_enabled(&mut self, on: bool) {
-        self.base_cache_enabled = on;
-    }
-    pub fn cached_base(&mut self, layer: &LayerId, base_hash: u64) -> Option<Rc<Texture>> {
-        if !self.base_cache_enabled {
-            return None;
-        }
-        let key = (layer.clone(), base_hash);
-        let entry = self.base_cache.get_mut(&key)?;
-        self.cache_clock += 1;
-        entry.last_use = self.cache_clock;
-        self.frame_stats.base_cache_hits += 1;
-        Some(Rc::clone(&entry.texture))
-    }
-    pub fn store_base(&mut self, layer: &LayerId, base_hash: u64, texture: Rc<Texture>) {
-        if !self.base_cache_enabled {
-            return;
-        }
-        let bytes = texture.rgba.len() as u64;
-        let key = (layer.clone(), base_hash);
-        if let Some(old) = self.base_cache.remove(&key) {
-            self.base_cache_bytes = self.base_cache_bytes.saturating_sub(old.bytes);
-        }
-        if bytes > BASE_CACHE_BUDGET_BYTES {
-            return;
-        }
-        while self.base_cache_bytes + bytes > BASE_CACHE_BUDGET_BYTES
-            || self.base_cache.len() >= BASE_CACHE_MAX_ENTRIES
-        {
-            let victim = self
-                .base_cache
-                .iter()
-                .min_by_key(|(_, entry)| entry.last_use)
-                .map(|(key, _)| key.clone());
-            let Some(victim) = victim else {
-                break;
-            };
-            if let Some(old) = self.base_cache.remove(&victim) {
-                self.base_cache_bytes = self.base_cache_bytes.saturating_sub(old.bytes);
-            }
-        }
-        self.frame_stats.base_cache_stores += 1;
-        self.cache_clock += 1;
-        self.base_cache.insert(
-            key,
-            BaseCacheEntry {
-                texture,
-                last_use: self.cache_clock,
-                bytes,
-            },
-        );
-        self.base_cache_bytes += bytes;
     }
 }

@@ -11,8 +11,7 @@ impl TextureStore {
         } else {
             self.alpha_channel.remove(key);
         }
-        self.resident_assets
-            .set_alpha_channel(std::rc::Rc::from(key), present);
+        self.resident_assets.set_alpha_channel(std::rc::Rc::from(key), present);
     }
 
     pub fn has_alpha_channel(&self, key: &[u8]) -> bool {
@@ -44,21 +43,11 @@ impl TextureStore {
         spare
     }
 
-    pub fn insert_rgba(
-        &mut self,
-        key: &[u8],
-        width: u32,
-        height: u32,
-        rgba: Vec<u8>,
-    ) -> Option<Vec<u8>> {
+    pub fn insert_rgba(&mut self, key: &[u8], width: u32, height: u32, rgba: Vec<u8>) -> Option<Vec<u8>> {
         debug_assert_eq!(rgba.len(), width as usize * height as usize * 4);
         let spare = self.take_rgba_vec(key);
         self.set_alpha_channel(key, false);
-        let texture = std::rc::Rc::new(Texture {
-            width,
-            height,
-            rgba,
-        });
+        let texture = std::rc::Rc::new(Texture { width, height, rgba });
 
         let key: CacheKey = std::rc::Rc::from(key);
         let cached = Cached {
@@ -86,11 +75,7 @@ impl TextureStore {
     }
 
     pub fn issues(&self) -> Vec<AssetIssue> {
-        let mut out: Vec<AssetIssue> = self
-            .issues
-            .values()
-            .map(|issue| (**issue).clone())
-            .collect();
+        let mut out: Vec<AssetIssue> = self.issues.values().map(|issue| (**issue).clone()).collect();
 
         out.sort_by(|a, b| {
             a.key
@@ -110,9 +95,7 @@ impl TextureStore {
     }
 
     pub fn resolved_path(&self, key: &[u8]) -> Option<&[u8]> {
-        self.cache
-            .get(key)
-            .and_then(|entry| entry.cached.resolved.as_deref())
+        self.cache.get(key).and_then(|entry| entry.cached.resolved.as_deref())
     }
 
     pub(crate) fn load(&mut self, key: &[u8]) -> Cached {
@@ -312,10 +295,7 @@ impl TextureStore {
                 resolved: Some(std::rc::Rc::from(candidate.as_slice())),
                 result: Err(Diag::recoverable(code::DECODE, Boundary::Data)
                     .at_data(candidate.clone(), 0)
-                    .with_detail(format!(
-                        "hit {} but decoding failed: {err}",
-                        display_bytes(&candidate)
-                    ))),
+                    .with_detail(format!("hit {} but decoding failed: {err}", display_bytes(&candidate)))),
             },
         }
     }

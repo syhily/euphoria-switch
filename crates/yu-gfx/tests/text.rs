@@ -11,7 +11,8 @@ fn style() -> TextStyle {
 
 #[test]
 fn outline_pass_order_matches_the_0474_blits() {
-    use yu_test_support::evidence::{get, int};
+    use yu_test_support::evidence::get;
+    use yu_test_support::evidence::int;
     let evidence = evidence!("bno_command_vectors.flat.tsv");
     let recorded: Vec<(i32, i32)> = get(&evidence, "outline.coordinates")
         .trim()
@@ -39,11 +40,7 @@ fn outline_pass_order_matches_the_0474_blits() {
     };
     let (off, n) = d.composite_offsets();
     assert_eq!(n, 9);
-    assert_eq!(
-        &off[..9],
-        &recorded[..],
-        "x runs +1, 0, -1; y runs -1, 0, +1 inside it"
-    );
+    assert_eq!(&off[..9], &recorded[..], "x runs +1, 0, -1; y runs -1, 0, +1 inside it");
     assert_eq!(int(get(&evidence, "outline.blit_calls")), 9);
     assert_eq!(int(get(&evidence, "outline.changed_count")), 64);
     assert_eq!(

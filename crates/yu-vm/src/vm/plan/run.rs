@@ -1,13 +1,11 @@
-mod vm;
+mod complex;
+mod op;
 
 use super::*;
 
 pub fn fuse_if_end_ops(ops: &mut [Op]) {
     for pc in 0..ops.len() {
-        let Plan::If {
-            else_pc: 0, end_pc, ..
-        } = ops[pc].plan
-        else {
+        let Plan::If { else_pc: 0, end_pc, .. } = ops[pc].plan else {
             continue;
         };
         if end_pc as usize <= pc {
@@ -18,10 +16,7 @@ pub fn fuse_if_end_ops(ops: &mut [Op]) {
             opcode,
         }) = ops.get(end_pc as usize)
         {
-            if let Plan::If {
-                fused_end_opcode, ..
-            } = &mut ops[pc].plan
-            {
+            if let Plan::If { fused_end_opcode, .. } = &mut ops[pc].plan {
                 *fused_end_opcode = opcode;
             }
         }

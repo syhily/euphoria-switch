@@ -55,8 +55,7 @@ impl CompositorFrame {
             && self.image_prefixes == other.image_prefixes
             && self.text == other.text
             && self.text_layout == other.text_layout
-            && (Arc::ptr_eq(&self.text_draws, &other.text_draws)
-                || self.text_draws == other.text_draws)
+            && (Arc::ptr_eq(&self.text_draws, &other.text_draws) || self.text_draws == other.text_draws)
             && self.text_revisions == other.text_revisions
             && self.frozen_pixels == other.frozen_pixels
             && snapshots_same(&self.screen_snapshots, &other.screen_snapshots)

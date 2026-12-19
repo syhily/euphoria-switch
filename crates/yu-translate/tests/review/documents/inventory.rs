@@ -12,9 +12,7 @@ fn compare_tracks_deletion_downgrade_and_new_exemption() {
     let a = "| クリア | 通关 | 固定 | — |";
     let b = "| 後輩 | 后辈 | 复核 | — |";
     let original = inventory(&format!("{a}\n{b}"));
-    assert!(inventory(&format!("{b}\n{a}"))
-        .compare(&original)
-        .is_empty());
+    assert!(inventory(&format!("{b}\n{a}")).compare(&original).is_empty());
     assert_eq!(inventory(b).compare(&original).len(), 1);
     assert_eq!(
         inventory(&format!("{a}\n{b}").replace("固定", "参考"))

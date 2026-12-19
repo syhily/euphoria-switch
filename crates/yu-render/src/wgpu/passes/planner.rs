@@ -1,5 +1,7 @@
 mod draw;
-mod plan_ops;
+mod layer;
+mod op;
+mod source;
 
 use super::*;
 
@@ -96,14 +98,10 @@ impl Planner<'_> {
         };
         let filter = pick_filter(self.frame, from.1, from.2, width, height);
 
-        let per_channel =
-            !layer.alpha_aware && layer.alpha >= 256 && transition.ta > 0 && transition.ta < 256;
+        let per_channel = !layer.alpha_aware && layer.alpha >= 256 && transition.ta > 0 && transition.ta < 256;
         let ok = if per_channel {
-            self.pipelines
-                .ensure_transition_mask_normal_pipeline(self.ctx, 0)?
-                && self
-                    .pipelines
-                    .ensure_transition_mask_normal_pipeline(self.ctx, 1)?
+            self.pipelines.ensure_transition_mask_normal_pipeline(self.ctx, 0)?
+                && self.pipelines.ensure_transition_mask_normal_pipeline(self.ctx, 1)?
         } else {
             self.pipelines.ensure_psc_pipeline(self.ctx, blend)?
         };
@@ -149,13 +147,9 @@ impl Planner<'_> {
         );
         let from_texture = from.4.clone();
         let mask_texture = mask.4.clone();
-        let group = self.pipelines.create_transition_bind_group(
-            self.ctx,
-            &from_texture,
-            &mask_texture,
-            filter,
-            &uniform,
-        )?;
+        let group =
+            self.pipelines
+                .create_transition_bind_group(self.ctx, &from_texture, &mask_texture, filter, &uniform)?;
         let bind_index = self.transition_bind_groups.len() as u32;
         self.transition_bind_groups.push(group);
         self.transition_buffers.push(uniform);

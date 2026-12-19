@@ -1,4 +1,5 @@
-use yu_model::event::{ArgValue, VmEvent};
+use yu_model::event::ArgValue;
+use yu_model::event::VmEvent;
 use yu_model::json::*;
 use yu_model::value::Value;
 
@@ -47,7 +48,7 @@ fn stable_line_for_command_state() {
     };
     assert_eq!(
         event_line(&ev),
-            "{\"frame\":1,\"sub\":\"vm\",\"kind\":\"command_state\",\"script\":7,\"pc\":9,\
+        "{\"frame\":1,\"sub\":\"vm\",\"kind\":\"command_state\",\"script\":7,\"pc\":9,\
              \"name\":\"GOSUB\",\"task\":\"SYSTEM\",\"wait_frames\":0,\"deadline_ms\":null,\
              \"priority\":100,\"enabled\":true,\"active\":true,\"finished\":false,\
              \"task_order\":[\"SYSTEM\"],\"if_depth\":0,\"loop_depth\":0,\"gosub_depth\":1,\

@@ -1,15 +1,27 @@
 mod gfx_capture;
-pub use gfx_capture::GfxCapture;
-
-use std::collections::{BTreeMap, BTreeSet};
+mod layer_capture;
+use std::collections::BTreeMap;
+use std::collections::BTreeSet;
 use std::rc::Rc;
 use std::sync::Arc;
 
+pub use gfx_capture::GfxCapture;
 use yu_diag::Diag;
-use yu_gfx::{
-    CompositorFrame, CopyId, CopySource, GfxState, Layer, LayerCapture, Op, SizeU32, TextureRef,
-};
-use yu_render::soft::{png, scale_region_display, SoftRenderer, Surface, Texture, TextureStore};
+use yu_gfx::CompositorFrame;
+use yu_gfx::CopyId;
+use yu_gfx::CopySource;
+use yu_gfx::GfxState;
+use yu_gfx::Layer;
+use yu_gfx::LayerCapture;
+use yu_gfx::Op;
+use yu_gfx::SizeU32;
+use yu_gfx::TextureRef;
+use yu_render::soft::SoftRenderer;
+use yu_render::soft::Surface;
+use yu_render::soft::Texture;
+use yu_render::soft::TextureStore;
+use yu_render::soft::png;
+use yu_render::soft::scale_region_display;
 use yu_vfs::SharedMem;
 use yu_vm::event::CapturedImage;
 
@@ -92,12 +104,7 @@ impl LayerCapture for SharedCapture {
         self.0.borrow_mut().capture(state, id)
     }
 
-    fn restore(
-        &mut self,
-        state: &mut GfxState,
-        id: &[u8],
-        image: &CapturedImage,
-    ) -> Result<bool, Diag> {
+    fn restore(&mut self, state: &mut GfxState, id: &[u8], image: &CapturedImage) -> Result<bool, Diag> {
         self.0.borrow_mut().restore(state, id, image)
     }
 }
@@ -106,12 +113,7 @@ pub fn crop_mirror_region(base: MirrorPixels, copy: &yu_gfx::CopyOp) -> Option<M
     let (sw, sh) = (base.width(), base.height());
     let (x0, y0, x1, y1) = copy.region.resolve(sw, sh);
     let (width, height) = copy.output_size(sw, sh)?;
-    if (width, height) == (sw, sh)
-        && x0 <= 0
-        && y0 <= 0
-        && x1 >= i64::from(sw) - 1
-        && y1 >= i64::from(sh) - 1
-    {
+    if (width, height) == (sw, sh) && x0 <= 0 && y0 <= 0 && x1 >= i64::from(sw) - 1 && y1 >= i64::from(sh) - 1 {
         return Some(base);
     }
     let mut surface = Surface::new(width, height, [0; 4]);
@@ -120,7 +122,8 @@ pub fn crop_mirror_region(base: MirrorPixels, copy: &yu_gfx::CopyOp) -> Option<M
 }
 
 fn synthetic_key(png: &[u8]) -> Vec<u8> {
-    use sha2::{Digest, Sha256};
+    use sha2::Digest;
+    use sha2::Sha256;
     let digest = Sha256::digest(png);
     let mut key = b"__synth/thumb-".to_vec();
     for byte in &digest[..8] {

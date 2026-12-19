@@ -40,10 +40,7 @@ fn dialog_underscore_vectors_are_identical_on_the_game_build() {
     assert_eq!(get(&diff, "identical_cases"), "3");
     let check = evidence!("sdk_game_address_check.flat.tsv");
     assert_eq!(get(&diff, "twins.dialog"), get(&check, "handlers.10.game"));
-    assert_eq!(
-        get(&diff, "twins.underscore"),
-        get(&check, "handlers.94.game")
-    );
+    assert_eq!(get(&diff, "twins.underscore"), get(&check, "handlers.94.game"));
 }
 
 #[test]
@@ -70,17 +67,9 @@ fn messagebox_flags_and_let_values_match_0474() {
         let mode = get(&evidence, &format!("{base}.mode")).trim_matches('"');
         let buttons = buttons_of(mode);
         let expected = hex(get(&evidence, &format!("{base}.uType_hex")));
-        assert_eq!(
-            win32_utype(buttons, 1, DialogIcon::None),
-            expected,
-            "{mode}"
-        );
-        let ret = get(&evidence, &format!("{base}.win32_ret"))
-            .parse::<i64>()
-            .unwrap();
-        let let_int = get(&evidence, &format!("{base}.let_int"))
-            .parse::<i64>()
-            .unwrap();
+        assert_eq!(win32_utype(buttons, 1, DialogIcon::None), expected, "{mode}");
+        let ret = get(&evidence, &format!("{base}.win32_ret")).parse::<i64>().unwrap();
+        let let_int = get(&evidence, &format!("{base}.let_int")).parse::<i64>().unwrap();
         let mapped = match buttons {
             DialogButtons::Ok | DialogButtons::OkCancel => match ret {
                 1 => Some(1),
@@ -94,11 +83,7 @@ fn messagebox_flags_and_let_values_match_0474() {
                 _ => None,
             },
         };
-        assert_eq!(
-            mapped.map(i64::from).unwrap_or(-99),
-            let_int,
-            "{mode} ret {ret}"
-        );
+        assert_eq!(mapped.map(i64::from).unwrap_or(-99), let_int, "{mode} ret {ret}");
     }
     for (slot, flag) in [("1", "0x0"), ("2", "0x100"), ("3", "0x200"), ("4", "0x0")] {
         assert_eq!(
@@ -108,13 +93,7 @@ fn messagebox_flags_and_let_values_match_0474() {
         );
     }
     let icon_of = |slot: i64| DialogIcon::from_slot(slot);
-    for (slot, flag) in [
-        ("1", "0x40"),
-        ("2", "0x20"),
-        ("3", "0x30"),
-        ("4", "0x10"),
-        ("5", "0x0"),
-    ] {
+    for (slot, flag) in [("1", "0x40"), ("2", "0x20"), ("3", "0x30"), ("4", "0x10"), ("5", "0x0")] {
         assert_eq!(
             win32_utype(DialogButtons::Ok, 1, icon_of(slot.parse().unwrap())),
             hex(flag),
@@ -129,9 +108,7 @@ fn messagebox_flags_and_let_values_match_0474() {
         win32_utype(DialogButtons::YesNo, 1, DialogIcon::None),
         hex(get(&evidence, "dialog_messagebox.precedence_okc_yn"))
     );
-    let flt: f64 = get(&evidence, "dialog_messagebox.let_flt_yesno_no")
-        .parse()
-        .unwrap();
+    let flt: f64 = get(&evidence, "dialog_messagebox.let_flt_yesno_no").parse().unwrap();
     assert_eq!(flt, 2.0, "LET FLT receives the button number as a double");
     assert_eq!(
         get(&evidence, "dialog_messagebox.let_str_error").trim(),

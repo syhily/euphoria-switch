@@ -182,9 +182,5 @@ fn multiple_closing_layouts_are_rejected() {
 
     let error = Yscf::parse(&buf, b"ambiguous").unwrap_err();
     assert_eq!(error.code, code::YSCF_FIELD);
-    assert!(
-        error.detail.contains("multiple layouts"),
-        "{}",
-        error.detail
-    );
+    assert!(error.detail.contains("multiple layouts"), "{}", error.detail);
 }

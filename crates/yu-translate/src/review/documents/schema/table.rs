@@ -14,9 +14,7 @@ pub(super) fn table(
         errors.push(format!("{file}:{first} empty table"));
         return;
     };
-    let last = (begin..end)
-        .rfind(|&i| !lines[i].trim().is_empty())
-        .unwrap();
+    let last = (begin..end).rfind(|&i| !lines[i].trim().is_empty()).unwrap();
     if !starts.contains(&begin) || last < begin + 2 {
         errors.push(format!(
             "{file}:{} [TR101] requires a GitHub-recognizable header, separator row, and data row",
@@ -54,17 +52,11 @@ pub(super) fn table(
                 errors.push(format!("{at} [TR105] invalid separator row"));
             }
         } else {
-            if lines[i].trim_matches(['|', '-', ':', ' ']).is_empty()
-                || starts.contains(&i)
-                || values == columns
-            {
-                errors.push(format!(
-                    "{at} [TR106] extra header or separator row inside table"
-                ));
+            if lines[i].trim_matches(['|', '-', ':', ' ']).is_empty() || starts.contains(&i) || values == columns {
+                errors.push(format!("{at} [TR106] extra header or separator row inside table"));
             }
             for (col, value) in columns.iter().zip(&values) {
-                if *col == "级别" && !matches!(*value, "固定" | "参考" | "复核" | "禁用")
-                {
+                if *col == "级别" && !matches!(*value, "固定" | "参考" | "复核" | "禁用") {
                     errors.push(format!(
                         "{at} [TR107] unknown level {value}; expected 固定, 参考, 复核, or 禁用"
                     ));
@@ -89,14 +81,10 @@ pub(super) fn table(
                     }
                 }
                 if matches!(*col, "场号范围" | "场号" | "场景" | "阶段")
-                    && (file.ends_with("scenes.md") && *col != "阶段"
-                        || file.ends_with("h-scene-review.md"))
+                    && (file.ends_with("scenes.md") && *col != "阶段" || file.ends_with("h-scene-review.md"))
                 {
                     static SCOPE: LazyLock<Regex> = LazyLock::new(|| {
-                        Regex::new(
-                            r"^s?[0-9]+(?:[–-]s?[0-9]+)?(?:(?:、| → )s?[0-9]+(?:[–-]s?[0-9]+)?)*$",
-                        )
-                        .unwrap()
+                        Regex::new(r"^s?[0-9]+(?:[–-]s?[0-9]+)?(?:(?:、| → )s?[0-9]+(?:[–-]s?[0-9]+)?)*$").unwrap()
                     });
                     if !SCOPE.is_match(value)
                         || value

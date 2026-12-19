@@ -1,6 +1,8 @@
 use yu_test_support::evidence;
+use yu_vm::vm::ExecState;
+use yu_vm::vm::IfFrame;
+use yu_vm::vm::LoopFrame;
 use yu_vm::vm::handlers::control::*;
-use yu_vm::vm::{ExecState, IfFrame, LoopFrame};
 fn frame(entry_pc: u32, end_pc: u32, loop_depth: usize) -> IfFrame {
     IfFrame {
         entry_pc,
@@ -34,10 +36,7 @@ fn flow_command_vectors_are_identical_on_the_game_build() {
     assert_eq!(get(&diff, "differing_leaves"), "0");
     assert_eq!(get(&diff, "identical_cases"), "21");
     assert_eq!(
-        get(
-            &sdk,
-            "gosub_positional_params_up_to_ten.mixed_ten.int_at_position.10"
-        ),
+        get(&sdk, "gosub_positional_params_up_to_ten.mixed_ten.int_at_position.10"),
         "2567"
     );
     assert_eq!(
@@ -70,7 +69,8 @@ fn flow_command_vectors_are_identical_on_the_game_build() {
 
 #[test]
 fn if_break_and_continue_match_0474_flow_vectors() {
-    use yu_test_support::evidence::{get, int};
+    use yu_test_support::evidence::get;
+    use yu_test_support::evidence::int;
     let evidence = evidence!("flow_command_vectors.flat.tsv");
     let entry = int(get(&evidence, "loop_3.body")) as u32;
     assert_eq!(entry, 257, "the loop body pc of the LOOP vectors (sanity)");
@@ -115,16 +115,8 @@ fn if_break_and_continue_match_0474_flow_vectors() {
         for _ in 0..3 {
             st.if_stack.push(frame(1, 2, 0));
         }
-        assert_eq!(
-            apply_if_break(&mut st, 0, cont),
-            None,
-            "{key}: n = 0 is a no-op"
-        );
-        assert_eq!(
-            st.pc,
-            int(get(&evidence, &format!("{key}.pc"))) as u32,
-            "{key} pc"
-        );
+        assert_eq!(apply_if_break(&mut st, 0, cont), None, "{key}: n = 0 is a no-op");
+        assert_eq!(st.pc, int(get(&evidence, &format!("{key}.pc"))) as u32, "{key} pc");
         assert_eq!(
             st.if_stack.len(),
             int(get(&evidence, &format!("{key}.if_depth"))) as usize,
@@ -180,16 +172,13 @@ fn arg_range_vectors_are_identical_on_the_game_build() {
 
 #[test]
 fn wait_outcome_matches_the_0474_handler_returns() {
-    use yu_test_support::evidence::{get, int};
+    use yu_test_support::evidence::get;
+    use yu_test_support::evidence::int;
     let evidence = evidence!("p0_arg_range_vectors.flat.tsv");
     for label in ["WAIT FRAME=0", "WAIT FRAME=3", "WAIT FRAME=2147483647"] {
         let base = format!("commands.{label}");
         let ret = int(get(&evidence, &format!("{base}.ret")));
-        let frames: i64 = label
-            .rsplit('=')
-            .next()
-            .and_then(|v| v.parse().ok())
-            .unwrap_or(0);
+        let frames: i64 = label.rsplit('=').next().and_then(|v| v.parse().ok()).unwrap_or(0);
         let outcome = wait_outcome(Some(frames), None);
         assert!(
             matches!(outcome, WaitOutcome::Continue) == (ret == 0),
@@ -210,11 +199,7 @@ fn wait_outcome_matches_the_0474_handler_returns() {
     assert_eq!(wait_outcome(None, None), WaitOutcome::Continue, "bare WAIT");
     assert_eq!(wait_outcome(Some(0), Some(0)), WaitOutcome::Continue);
     assert_eq!(wait_outcome(None, Some(5)), WaitOutcome::Deadline(5));
-    assert_eq!(
-        wait_outcome(Some(2), Some(5)),
-        WaitOutcome::Frames(2),
-        "FRAME wins"
-    );
+    assert_eq!(wait_outcome(Some(2), Some(5)), WaitOutcome::Frames(2), "FRAME wins");
     assert_eq!(
         wait_outcome(Some(0x1_0000_0003), None),
         WaitOutcome::Frames(3),

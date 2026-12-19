@@ -1,4 +1,5 @@
 use std::fs;
+
 use yu_format::json;
 use yu_translate::*;
 
@@ -71,11 +72,7 @@ fn packs_metadata_groups_and_ordered_scenes() {
     );
     let packed = fs::read_to_string(&output).unwrap();
     assert!(packed.ends_with('\n'));
-    assert_eq!(
-        packed.lines().count(),
-        1,
-        "the output must be single-line JSON"
-    );
+    assert_eq!(packed.lines().count(), 1, "the output must be single-line JSON");
     let value = json::parse(&packed).unwrap();
     assert_eq!(value.get("schema").unwrap().as_str(), Some(SCHEMA_V2));
     let text = value.get("text").unwrap().as_array().unwrap();

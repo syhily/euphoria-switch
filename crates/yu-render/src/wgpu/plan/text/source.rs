@@ -27,25 +27,13 @@ pub(crate) fn source_with_texts(
     }
     let key = LayerId::new([id.as_bytes(), SOURCE_TEXT_SUFFIX].concat());
     let mut base_key = base_token(frame, targets, layers, id, fallback);
-    fnv_mix(
-        &mut base_key,
-        surfaces.raw_identity(id).unwrap_or(source.hash),
-    );
+    fnv_mix(&mut base_key, surfaces.raw_identity(id).unwrap_or(source.hash));
     let refs: Vec<&yu_gfx::TextDraw> = texts.iter().collect();
     let images = text_images_for_draws(textures, &refs);
-    let composed = text.compose_layer_cached_assets(
-        &key,
-        signature,
-        base_key,
-        dims,
-        &refs,
-        None,
-        &images,
-        || {
-            source_text_cpu_base(ctx, layers, textures, contents, id, fallback, &source)
-                .map(|(texture, _)| Rc::new(texture))
-        },
-    );
+    let composed = text.compose_layer_cached_assets(&key, signature, base_key, dims, &refs, None, &images, || {
+        source_text_cpu_base(ctx, layers, textures, contents, id, fallback, &source)
+            .map(|(texture, _)| Rc::new(texture))
+    });
     let (composed, stats) = match composed {
         Ok(value) => value,
         Err(reason) => {
@@ -57,14 +45,9 @@ pub(crate) fn source_with_texts(
     let Some(composed) = composed else {
         return Ok(source);
     };
-    let cached = uploads
-        .layers
-        .get(&key)
-        .map(|(hash, tex)| (*hash, Rc::clone(tex)));
+    let cached = uploads.layers.get(&key).map(|(hash, tex)| (*hash, Rc::clone(tex)));
     let reused = cached.as_ref().is_some_and(|(hash, tex)| {
-        *hash == composed.hash
-            && tex.width == composed.texture.width
-            && tex.height == composed.texture.height
+        *hash == composed.hash && tex.width == composed.texture.width && tex.height == composed.texture.height
     });
     let tex = if reused {
         cached.expect("reused checked above").1
@@ -81,9 +64,7 @@ pub(crate) fn source_with_texts(
                 "cgact source text",
             )
             .map_err(|diag| diag.code.to_string())?;
-        let uploaded = gpu
-            .get(id_upload)
-            .ok_or_else(|| "gpu.upload_missing".to_string())?;
+        let uploaded = gpu.get(id_upload).ok_or_else(|| "gpu.upload_missing".to_string())?;
         Rc::new(TexRef {
             id: id_upload,
             width: uploaded.width,
@@ -119,8 +100,7 @@ pub(crate) fn source_text_cpu_base(
     source: &Content,
 ) -> Result<(Texture, CpuBaseInfo), String> {
     let layer = layers.get(id).copied();
-    let replaced =
-        matches!((layer, fallback), (Some(layer), Some(fallback)) if layer.texture != *fallback);
+    let replaced = matches!((layer, fallback), (Some(layer), Some(fallback)) if layer.texture != *fallback);
     if !replaced && !contents.contains_key(id) && source.uv == [0.0, 0.0, 1.0, 1.0] {
         if let Some(layer) = layer {
             if matches!(layer.texture, TextureRef::SolidBlack1x1) {

@@ -23,19 +23,14 @@ fn rasterizer_defaults_fill_back_faces_defined_counter_clockwise() {
     assert_eq!(state.polygonModeBack(), DkPolygonMode::DkPolygonMode_Fill);
     assert_eq!(state.cullMode(), DkFace::DkFace_Back);
     assert_eq!(state.frontFace(), DkFrontFace::DkFrontFace_CCW);
-    assert_eq!(
-        state.provokingVertex(),
-        DkProvokingVertex::DkProvokingVertex_Last
-    );
+    assert_eq!(state.provokingVertex(), DkProvokingVertex::DkProvokingVertex_Last);
     assert_eq!(state.polygonSmoothEnableMask(), 0);
     assert_eq!(state.depthBiasEnableMask(), 0);
 }
 
 #[test]
 fn rasterizer_defaults_keep_the_unnamed_high_bits() {
-    let words = resulting_words::<DkRasterizerState>(0xff, |state| unsafe {
-        dkRasterizerStateDefaults(state)
-    });
+    let words = resulting_words::<DkRasterizerState>(0xff, |state| unsafe { dkRasterizerStateDefaults(state) });
     assert_eq!(words, [0xfffe_0751]);
 }
 
@@ -55,13 +50,8 @@ fn multisample_defaults_dither_coverage_at_the_default_sample_locations() {
     );
     assert_eq!(state.sampleLocations, [0x8888_8888; 4]);
 
-    let words = resulting_words::<DkMultisampleState>(0xff, |state| unsafe {
-        dkMultisampleStateDefaults(state)
-    });
-    assert_eq!(
-        words[0], 0xffff_c080,
-        "the 18 unnamed high bits are left alone"
-    );
+    let words = resulting_words::<DkMultisampleState>(0xff, |state| unsafe { dkMultisampleStateDefaults(state) });
+    assert_eq!(words[0], 0xffff_c080, "the 18 unnamed high bits are left alone");
 }
 
 #[test]
@@ -72,45 +62,28 @@ fn color_state_defaults_copy_without_blending_or_alpha_test() {
     assert_eq!(state.logicOp(), DkLogicOp::DkLogicOp_Copy);
     assert_eq!(state.alphaCompareOp(), DkCompareOp::DkCompareOp_Always);
 
-    let words =
-        resulting_words::<DkColorState>(0xff, |state| unsafe { dkColorStateDefaults(state) });
-    assert_eq!(
-        words,
-        [0xfff8_0300],
-        "the 12 unnamed high bits are left alone"
-    );
+    let words = resulting_words::<DkColorState>(0xff, |state| unsafe { dkColorStateDefaults(state) });
+    assert_eq!(words, [0xfff8_0300], "the 12 unnamed high bits are left alone");
 }
 
 #[test]
 fn color_state_blend_enable_sets_and_clears_single_bits() {
-    let words = resulting_words::<DkColorState>(0x00, |state| unsafe {
-        dkColorStateSetBlendEnable(state, 0, true)
-    });
+    let words = resulting_words::<DkColorState>(0x00, |state| unsafe { dkColorStateSetBlendEnable(state, 0, true) });
     assert_eq!(words, [0x1]);
-    let words = resulting_words::<DkColorState>(0x00, |state| unsafe {
-        dkColorStateSetBlendEnable(state, 5, true)
-    });
+    let words = resulting_words::<DkColorState>(0x00, |state| unsafe { dkColorStateSetBlendEnable(state, 5, true) });
     assert_eq!(words, [0x20]);
-    let words = resulting_words::<DkColorState>(0xff, |state| unsafe {
-        dkColorStateSetBlendEnable(state, 3, false)
-    });
+    let words = resulting_words::<DkColorState>(0xff, |state| unsafe { dkColorStateSetBlendEnable(state, 3, false) });
     assert_eq!(words, [0xffff_fff7]);
 }
 
 #[test]
 fn color_write_defaults_enable_every_channel_and_set_mask_replaces_one_nibble() {
-    let words = resulting_words::<DkColorWriteState>(0x00, |state| unsafe {
-        dkColorWriteStateDefaults(state)
-    });
+    let words = resulting_words::<DkColorWriteState>(0x00, |state| unsafe { dkColorWriteStateDefaults(state) });
     assert_eq!(words, [u32::MAX]);
 
-    let words = resulting_words::<DkColorWriteState>(0x00, |state| unsafe {
-        dkColorWriteStateSetMask(state, 1, 0xa)
-    });
+    let words = resulting_words::<DkColorWriteState>(0x00, |state| unsafe { dkColorWriteStateSetMask(state, 1, 0xa) });
     assert_eq!(words, [0x0000_00a0]);
-    let words = resulting_words::<DkColorWriteState>(0xff, |state| unsafe {
-        dkColorWriteStateSetMask(state, 7, 0x5)
-    });
+    let words = resulting_words::<DkColorWriteState>(0xff, |state| unsafe { dkColorWriteStateSetMask(state, 7, 0x5) });
     assert_eq!(words, [0x5fff_ffff]);
 }
 
@@ -119,26 +92,13 @@ fn blend_defaults_are_straight_alpha_blending() {
     let state = &mut unsafe { core::mem::zeroed::<DkBlendState>() };
     unsafe { dkBlendStateDefaults(state) };
     assert_eq!(state.colorBlendOp(), DkBlendOp::DkBlendOp_Add);
-    assert_eq!(
-        state.srcColorBlendFactor(),
-        DkBlendFactor::DkBlendFactor_SrcAlpha
-    );
-    assert_eq!(
-        state.dstColorBlendFactor(),
-        DkBlendFactor::DkBlendFactor_InvSrcAlpha
-    );
+    assert_eq!(state.srcColorBlendFactor(), DkBlendFactor::DkBlendFactor_SrcAlpha);
+    assert_eq!(state.dstColorBlendFactor(), DkBlendFactor::DkBlendFactor_InvSrcAlpha);
     assert_eq!(state.alphaBlendOp(), DkBlendOp::DkBlendOp_Add);
-    assert_eq!(
-        state.srcAlphaBlendFactor(),
-        DkBlendFactor::DkBlendFactor_One
-    );
-    assert_eq!(
-        state.dstAlphaBlendFactor(),
-        DkBlendFactor::DkBlendFactor_Zero
-    );
+    assert_eq!(state.srcAlphaBlendFactor(), DkBlendFactor::DkBlendFactor_One);
+    assert_eq!(state.dstAlphaBlendFactor(), DkBlendFactor::DkBlendFactor_Zero);
 
-    let words =
-        resulting_words::<DkBlendState>(0x00, |state| unsafe { dkBlendStateDefaults(state) });
+    let words = resulting_words::<DkBlendState>(0x00, |state| unsafe { dkBlendStateDefaults(state) });
     assert_eq!(words, [0x0108_8c29]);
 }
 
@@ -171,32 +131,16 @@ fn depth_stencil_defaults_test_depth_and_keep_replace_stencil() {
     assert_eq!(state.depthCompareOp(), DkCompareOp::DkCompareOp_Less);
     assert_eq!(state.stencilFrontFailOp(), DkStencilOp::DkStencilOp_Keep);
     assert_eq!(state.stencilFrontPassOp(), DkStencilOp::DkStencilOp_Replace);
-    assert_eq!(
-        state.stencilFrontDepthFailOp(),
-        DkStencilOp::DkStencilOp_Keep
-    );
-    assert_eq!(
-        state.stencilFrontCompareOp(),
-        DkCompareOp::DkCompareOp_Always
-    );
+    assert_eq!(state.stencilFrontDepthFailOp(), DkStencilOp::DkStencilOp_Keep);
+    assert_eq!(state.stencilFrontCompareOp(), DkCompareOp::DkCompareOp_Always);
     assert_eq!(state.stencilBackFailOp(), DkStencilOp::DkStencilOp_Keep);
     assert_eq!(state.stencilBackPassOp(), DkStencilOp::DkStencilOp_Replace);
-    assert_eq!(
-        state.stencilBackDepthFailOp(),
-        DkStencilOp::DkStencilOp_Keep
-    );
-    assert_eq!(
-        state.stencilBackCompareOp(),
-        DkCompareOp::DkCompareOp_Always
-    );
+    assert_eq!(state.stencilBackDepthFailOp(), DkStencilOp::DkStencilOp_Keep);
+    assert_eq!(state.stencilBackCompareOp(), DkCompareOp::DkCompareOp_Always);
 
-    let words = resulting_words::<DkDepthStencilState>(0x00, |state| unsafe {
-        dkDepthStencilStateDefaults(state)
-    });
+    let words = resulting_words::<DkDepthStencilState>(0x00, |state| unsafe { dkDepthStencilStateDefaults(state) });
     assert_eq!(words, [0x0000_0023, 0x8131_8131]);
-    let words = resulting_words::<DkDepthStencilState>(0xff, |state| unsafe {
-        dkDepthStencilStateDefaults(state)
-    });
+    let words = resulting_words::<DkDepthStencilState>(0xff, |state| unsafe { dkDepthStencilStateDefaults(state) });
     assert_eq!(words, [0xffff_ff2b, 0x8131_8131]);
 }
 

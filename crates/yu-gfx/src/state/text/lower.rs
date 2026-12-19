@@ -39,12 +39,10 @@ impl GfxState {
             let TextureRef::Asset(asset) = &src.layer.texture else {
                 return false;
             };
-            let empty = self.nodes.get(t).is_some_and(|n| {
-                matches!(
-                    n.layer.texture,
-                    TextureRef::SolidBlack1x1 | TextureRef::None
-                )
-            });
+            let empty = self
+                .nodes
+                .get(t)
+                .is_some_and(|n| matches!(n.layer.texture, TextureRef::SolidBlack1x1 | TextureRef::None));
             if !empty {
                 return false;
             }
@@ -67,9 +65,7 @@ impl GfxState {
         if action.is_meido() {
             let t = target.unwrap_or(source);
             if let Some(chain) = self.glyph_chains.get_mut(t) {
-                chain.tint = set
-                    .and_then(EngineValue::as_int)
-                    .map(|v| (v as u32) & 0x00ff_ffff);
+                chain.tint = set.and_then(EngineValue::as_int).map(|v| (v as u32) & 0x00ff_ffff);
             }
             return false;
         }
@@ -82,13 +78,10 @@ impl GfxState {
 
             if let Some(TextureRef::Snapshot(id)) = self.layer(source).map(|l| &l.texture) {
                 if self.frozen_pixels.get(id).is_some_and(|v| v.tinted_glyph) {
-                    if self.layer(source).is_none_or(|l| l.alpha < 256)
-                        || self.layer(t).is_none_or(|l| l.alpha < 256)
-                    {
+                    if self.layer(source).is_none_or(|l| l.alpha < 256) || self.layer(t).is_none_or(|l| l.alpha < 256) {
                         return false;
                     }
-                    let Some(crate::FrozenSurface::Asset(asset)) = self.layer_surface(source)
-                    else {
+                    let Some(crate::FrozenSurface::Asset(asset)) = self.layer_surface(source) else {
                         return false;
                     };
                     let glyph = crate::surface::glyph::ImageGlyph::from_tinted(asset.pixels());
@@ -117,10 +110,7 @@ impl GfxState {
                                     "CGACT",
                                     error::recoverable(
                                         error::code::PERF,
-                                        format!(
-                                            "glyph chain derivation missed `{}`: {reason}",
-                                            source.display()
-                                        ),
+                                        format!("glyph chain derivation missed `{}`: {reason}", source.display()),
                                     ),
                                 );
                             }
@@ -158,8 +148,7 @@ impl GfxState {
                 let Some(asset) = self.resident_assets.freeze(&image.asset) else {
                     return false;
                 };
-                let Some(glyph) = crate::surface::glyph::ImageGlyph::new(image, asset.pixels())
-                else {
+                let Some(glyph) = crate::surface::glyph::ImageGlyph::new(image, asset.pixels()) else {
                     return false;
                 };
                 let paint = glyph.at(draw.x, draw.y);

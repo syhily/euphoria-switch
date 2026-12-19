@@ -23,11 +23,7 @@ impl TextComposer {
         })
     }
 
-    pub(crate) fn decode_display_cached(
-        &mut self,
-        codec: Codec,
-        bytes: &[u8],
-    ) -> Rc<DecodedDisplay> {
+    pub(crate) fn decode_display_cached(&mut self, codec: Codec, bytes: &[u8]) -> Rc<DecodedDisplay> {
         let key = (codec, decode_fingerprint(bytes));
         if let Some(hit) = self.decode_cache.get(&key) {
             if hit.source == bytes {

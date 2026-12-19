@@ -54,11 +54,7 @@ pub fn run(p: &Project, mut args: Vec<String>) -> Result<i32> {
     }
     let mut rules: BTreeMap<String, String> = BTreeMap::new();
     let mut counts = HashMap::new();
-    for (prefix, list) in [
-        ("", &issues),
-        ("pipeline_", &pipeline.issues),
-        ("group_", &other),
-    ] {
+    for (prefix, list) in [("", &issues), ("pipeline_", &pipeline.issues), ("group_", &other)] {
         for i in list {
             *counts.entry(i.severity).or_insert(0usize) += 1;
             writeln!(
@@ -70,8 +66,7 @@ pub fn run(p: &Project, mut args: Vec<String>) -> Result<i32> {
             )?;
         }
     }
-    let [hard, high, medium] =
-        ["hard", "high", "medium"].map(|s| counts.get(s).copied().unwrap_or_default());
+    let [hard, high, medium] = ["hard", "high", "medium"].map(|s| counts.get(s).copied().unwrap_or_default());
     let mut summary = format!(
         "# QA summary\n\n\
          - issues: {} (hard={hard}, high={high}, medium={medium})\n\
@@ -107,10 +102,7 @@ pub fn run(p: &Project, mut args: Vec<String>) -> Result<i32> {
         ("terms.tsv", terms),
         ("examples.tsv", examples),
         ("address.tsv", addresses),
-        (
-            "pipeline.tsv",
-            pipeline.issues.iter().map(Issue::line).collect(),
-        ),
+        ("pipeline.tsv", pipeline.issues.iter().map(Issue::line).collect()),
         ("duplicate.tsv", duplicates),
         ("decision_dup.tsv", warnings.concat()),
         ("summary.md", summary.clone()),
@@ -119,7 +111,5 @@ pub fn run(p: &Project, mut args: Vec<String>) -> Result<i32> {
     }
     changes(files)?;
     println!("{summary}-> {}/summary.md", out.display());
-    Ok(i32::from(
-        strict && (!counts.is_empty() || !warnings.is_empty()),
-    ))
+    Ok(i32::from(strict && (!counts.is_empty() || !warnings.is_empty())))
 }

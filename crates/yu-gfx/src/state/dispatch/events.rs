@@ -143,12 +143,7 @@ impl GfxState {
                 }
             }
             None => {
-                let mut frame_diag = error::FrameDiag::new(
-                    d.code.to_string(),
-                    d.severity,
-                    command,
-                    d.detail.clone(),
-                );
+                let mut frame_diag = error::FrameDiag::new(d.code.to_string(), d.severity, command, d.detail.clone());
                 if let Some(at) = at {
                     frame_diag.push_at(&at);
                 }

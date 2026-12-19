@@ -1,4 +1,5 @@
-use super::{FrozenSurface, Texture};
+use super::FrozenSurface;
+use super::Texture;
 
 pub struct Blend {
     pub second: bool,
@@ -28,15 +29,7 @@ impl FrozenSurface {
                     &materialized
                 }
             };
-            apply_merge_at_layers(
-                lower,
-                texture,
-                blend.second,
-                dx,
-                dy,
-                blend.src_alpha,
-                blend.dst_alpha,
-            );
+            apply_merge_at_layers(lower, texture, blend.second, dx, dy, blend.src_alpha, blend.dst_alpha);
         })
     }
 }
@@ -90,11 +83,7 @@ pub fn apply_merge_at_layers(
     dst_layer_alpha: u32,
 ) {
     let src_la = src_layer_alpha.min(256);
-    let dst_la = if merge2 {
-        dst_layer_alpha.min(256)
-    } else {
-        256
-    };
+    let dst_la = if merge2 { dst_layer_alpha.min(256) } else { 256 };
     let (uw, uh) = (upper.width as i64, upper.height as i64);
     if uw == 0 || uh == 0 || lower.width == 0 || lower.height == 0 {
         return;
@@ -132,8 +121,7 @@ pub fn apply_merge_at_layers(
         };
         let dy_row = (y_start as usize) + y;
         let dx_col = (x_start as usize) + x0;
-        let lrow = &mut lower.rgba
-            [dy_row * lstride + dx_col * 4..dy_row * lstride + (dx_col + (x1 - x0) + 1) * 4];
+        let lrow = &mut lower.rgba[dy_row * lstride + dx_col * 4..dy_row * lstride + (dx_col + (x1 - x0) + 1) * 4];
         let urow = &urow[x0 * 4..(x1 + 1) * 4];
         for (lp, up) in lrow.chunks_exact_mut(4).zip(urow.chunks_exact(4)) {
             let la = i64::from(lp[3]);
@@ -141,11 +129,7 @@ pub fn apply_merge_at_layers(
             if ua == 0 && !merge2 {
                 continue;
             }
-            let d = if merge2 {
-                (la * i64::from(dst_la)) >> 8
-            } else {
-                la
-            };
+            let d = if merge2 { (la * i64::from(dst_la)) >> 8 } else { la };
             if src_la == 256 {
                 let t = i64::from(tb.t[((d as u32) << 8 | ua as u32) as usize]);
                 let a_out = (d + ua - t) & 255;

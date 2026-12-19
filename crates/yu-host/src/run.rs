@@ -1,33 +1,26 @@
 #[cfg(target_os = "horizon")]
 pub fn run() -> Result<(), String> {
-    use super::*;
-    use yu_platform::horizon::{RomFs, SystemSave};
+    use yu_platform::horizon::RomFs;
+    use yu_platform::horizon::SystemSave;
 
-    let system_save = SystemSave::mount()
-        .map_err(|result| format!("failed to mount the system save data: 0x{result:08x}"))?;
+    use super::*;
+
+    let system_save =
+        SystemSave::mount().map_err(|result| format!("failed to mount the system save data: 0x{result:08x}"))?;
     migrate_legacy_saves(&system_save);
     let romfs = RomFs::mount();
     let mounted = romfs.is_some();
-    let (data_root, patch_root) =
-        if mounted && Path::new(SWITCH_ROMFS_DATA_ROOT).join("pac").is_dir() {
-            (SWITCH_ROMFS_DATA_ROOT, None)
-        } else {
-            (
-                SWITCH_DATA_ROOT,
-                mounted.then_some(Path::new(SWITCH_ROMFS_DATA_ROOT)),
-            )
-        };
+    let (data_root, patch_root) = if mounted && Path::new(SWITCH_ROMFS_DATA_ROOT).join("pac").is_dir() {
+        (SWITCH_ROMFS_DATA_ROOT, None)
+    } else {
+        (SWITCH_DATA_ROOT, mounted.then_some(Path::new(SWITCH_ROMFS_DATA_ROOT)))
+    };
     let mut display = sdl::Display::new(1024, 768)?;
     let context = gpu::context()?;
     let mut presenter = gpu::GpuPresenter::new(&context)?;
 
     let true_names = std::fs::read_to_string("sdmc:/switch/euphoria/true_names.txt")
-        .map(|text| {
-            matches!(
-                text.trim().to_ascii_lowercase().as_str(),
-                "1" | "true" | "on" | "yes"
-            )
-        })
+        .map(|text| matches!(text.trim().to_ascii_lowercase().as_str(), "1" | "true" | "on" | "yes"))
         .unwrap_or(false);
     let engine_result = create_engine_with_gpu_and_patch(
         Path::new(data_root),

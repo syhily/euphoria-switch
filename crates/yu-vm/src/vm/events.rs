@@ -63,10 +63,7 @@ impl Vm {
         args: Vec<crate::event::ArgValue>,
     ) {
         if !self.record_events
-            && matches!(
-                domain,
-                crate::event::Domain::Graphics | crate::event::Domain::Window
-            )
+            && matches!(domain, crate::event::Domain::Graphics | crate::event::Domain::Window)
             && self.graphics_host.is_some()
         {
             let frame = self.frame;
@@ -129,12 +126,7 @@ impl Vm {
         }
     }
 
-    pub(crate) fn report_unimplemented_variant(
-        &mut self,
-        command: &str,
-        variant: &str,
-        detail: &str,
-    ) {
+    pub(crate) fn report_unimplemented_variant(&mut self, command: &str, variant: &str, detail: &str) {
         match self.unimplemented_cmds.get_mut(command) {
             Some(hit) => *hit += 1,
             None => {
@@ -176,21 +168,14 @@ impl Vm {
     ) {
         let generation = self.store.generation();
         let fingerprint = match &self.command_state_fingerprint {
-            Some((cached_generation, fingerprint)) if *cached_generation == generation => {
-                fingerprint.clone()
-            }
+            Some((cached_generation, fingerprint)) if *cached_generation == generation => fingerprint.clone(),
             _ => {
                 let fingerprint = self.store.store_fingerprint();
                 self.command_state_fingerprint = Some((generation, fingerprint.clone()));
                 fingerprint
             }
         };
-        let mut task_order: Vec<String> = self
-            .scheduler
-            .nodes()
-            .iter()
-            .map(|node| node.id.clone())
-            .collect();
+        let mut task_order: Vec<String> = self.scheduler.nodes().iter().map(|node| node.id.clone()).collect();
         if task_order.is_empty() {
             task_order = self.task_view.iter().map(|view| view.id.clone()).collect();
         }

@@ -105,17 +105,10 @@ fn game_build_math3d_difference_is_the_1_28_position_scale() {
         let (x, y, zx, zy) = math3d_project(1, 2, 0, 1024.0, 768.0, 0, scale, &|n| f[n as usize]);
         [x, y, zx, zy].map(|v| (v * 1e6).round() / 1e6)
     };
-    let evidence = |rows: &[(String, String)], path: &str| -> Vec<f64> {
-        yu_test_support::evidence::floats(get(rows, path))
-    };
-    assert_eq!(
-        evidence(&sdk, "p1_4_math_and_math3d.math3d_out_31_34"),
-        project(1.0)
-    );
-    assert_eq!(
-        evidence(&game, "p1_4_math_and_math3d.math3d_out_31_34"),
-        project(1.28)
-    );
+    let evidence =
+        |rows: &[(String, String)], path: &str| -> Vec<f64> { yu_test_support::evidence::floats(get(rows, path)) };
+    assert_eq!(evidence(&sdk, "p1_4_math_and_math3d.math3d_out_31_34"), project(1.0));
+    assert_eq!(evidence(&game, "p1_4_math_and_math3d.math3d_out_31_34"), project(1.28));
 }
 
 #[test]
@@ -143,8 +136,7 @@ fn font_slot_and_text_output_mode_match_both_builds() {
     assert_eq!(get(&sdk, "bno3_colors.ret"), "0");
     assert_eq!(get(&sdk, "bno3_colors.errors"), "[]");
     assert!(
-        !sdk.iter()
-            .any(|(path, _)| path.starts_with("bno3_colors.gdi_calls")),
+        !sdk.iter().any(|(path, _)| path.starts_with("bno3_colors.gdi_calls")),
         "no GDI call without a face"
     );
     for case in ["bno2_face0_24", "bno1_face0_12", "bno2_bold_antialiasing"] {
@@ -156,15 +148,8 @@ fn font_slot_and_text_output_mode_match_both_builds() {
         );
     }
     assert_eq!(get(&sdk, "no2_missing_face.ret"), "4294967295");
-    assert_eq!(
-        get(&sdk, "no2_missing_face.errors"),
-        r#"[["0x45cb10",101240]]"#
-    );
-    for case in [
-        "text_outputmode_0",
-        "text_outputmode_1",
-        "text_outputmode_2",
-    ] {
+    assert_eq!(get(&sdk, "no2_missing_face.errors"), r#"[["0x45cb10",101240]]"#);
+    for case in ["text_outputmode_0", "text_outputmode_1", "text_outputmode_2"] {
         assert_eq!(get(&sdk, &format!("{case}.command")), "\"TEXT\"");
         assert_eq!(get(&sdk, &format!("{case}.ret")), "0", "{case}");
         assert_eq!(get(&sdk, &format!("{case}.errors")), "[]", "{case}");

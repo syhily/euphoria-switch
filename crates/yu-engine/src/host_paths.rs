@@ -1,4 +1,5 @@
-use std::path::{Path, PathBuf};
+use std::path::Path;
+use std::path::PathBuf;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct HostPathOverrides {
@@ -56,9 +57,7 @@ fn home_dir() -> Option<PathBuf> {
 }
 
 fn non_empty_var(name: &str) -> Option<String> {
-    std::env::var(name)
-        .ok()
-        .filter(|value| !value.trim().is_empty())
+    std::env::var(name).ok().filter(|value| !value.trim().is_empty())
 }
 
 fn script_dir(path: &Path) -> Vec<u8> {
@@ -104,14 +103,8 @@ pub fn resolve_host_paths(
     platform: &PlatformHome,
 ) -> yu_vm::vm::HostPaths {
     let system_root = resolve_system_root(save_root, overrides);
-    let appdata = overrides
-        .appdata_path
-        .clone()
-        .or_else(|| platform.home.clone());
-    let personal = overrides
-        .personal_path
-        .clone()
-        .or_else(|| platform.documents.clone());
+    let appdata = overrides.appdata_path.clone().or_else(|| platform.home.clone());
+    let personal = overrides.personal_path.clone().or_else(|| platform.documents.clone());
     yu_vm::vm::HostPaths {
         system_path: Some(script_dir(&system_root)),
         save_path: Some(script_dir(save_root)),

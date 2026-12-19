@@ -40,11 +40,7 @@ pub unsafe fn dkColorWriteStateDefaults(state: *mut DkColorWriteState) {
     (*state).masks = u32::MAX;
 }
 
-pub unsafe fn dkColorWriteStateSetMask(
-    state: *mut DkColorWriteState,
-    id: u32,
-    colorWriteMask: u32,
-) {
+pub unsafe fn dkColorWriteStateSetMask(state: *mut DkColorWriteState, id: u32, colorWriteMask: u32) {
     let shift = id * 4;
     (*state).masks = ((*state).masks & !(0xfu32 << shift)) | ((colorWriteMask & 0xf) << shift);
 }
@@ -58,11 +54,7 @@ pub unsafe fn dkBlendStateDefaults(state: *mut DkBlendState) {
     (*state).set_dstAlphaBlendFactor(DkBlendFactor::DkBlendFactor_Zero);
 }
 
-pub unsafe fn dkBlendStateSetOps(
-    state: *mut DkBlendState,
-    colorBlendOp: DkBlendOp,
-    alphaBlendOp: DkBlendOp,
-) {
+pub unsafe fn dkBlendStateSetOps(state: *mut DkBlendState, colorBlendOp: DkBlendOp, alphaBlendOp: DkBlendOp) {
     (*state).set_colorBlendOp(colorBlendOp);
     (*state).set_alphaBlendOp(alphaBlendOp);
 }

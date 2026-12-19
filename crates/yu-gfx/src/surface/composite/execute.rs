@@ -4,9 +4,7 @@ impl Composite {
         let mut dst = Texture {
             width: self.size.width,
             height: self.size.height,
-            rgba: self
-                .clear
-                .repeat(self.size.width as usize * self.size.height as usize),
+            rgba: self.clear.repeat(self.size.width as usize * self.size.height as usize),
         };
         for Input {
             surface,
@@ -29,11 +27,7 @@ impl Composite {
             }
             let count = size.width as usize * 4;
             let sample = |column: u32, row: u32| {
-                if covered.width == 0
-                    || covered.height == 0
-                    || extent.width == 0
-                    || extent.height == 0
-                {
+                if covered.width == 0 || covered.height == 0 || extent.width == 0 || extent.height == 0 {
                     return [0; 4];
                 }
                 let mut px = i64::from(x + column) - origin.0;
@@ -44,13 +38,10 @@ impl Composite {
                 if flip.1 {
                     py = i64::from(extent.height) - 1 - py;
                 }
-                let pixel =
-                    |x: u32, y: u32| surface.pixel(i64::from(x), i64::from(y)).unwrap_or([0; 4]);
+                let pixel = |x: u32, y: u32| surface.pixel(i64::from(x), i64::from(y)).unwrap_or([0; 4]);
                 if filter == FilterMode::Point {
-                    let x = ((2 * px + 1) * i64::from(covered.width)
-                        / (2 * i64::from(extent.width))) as u32;
-                    let y = ((2 * py + 1) * i64::from(covered.height)
-                        / (2 * i64::from(extent.height))) as u32;
+                    let x = ((2 * px + 1) * i64::from(covered.width) / (2 * i64::from(extent.width))) as u32;
+                    let y = ((2 * py + 1) * i64::from(covered.height) / (2 * i64::from(extent.height))) as u32;
                     return pixel(x, y);
                 }
                 let axis = |d: i64, src: u32, dst: u32| {
@@ -88,9 +79,7 @@ impl Composite {
 
             let unscaled = transition.is_none() && flip == (false, false) && extent == covered;
             let source = match &surface {
-                FrozenSurface::Asset(asset)
-                    if unscaled && asset.origin == (0, 0) && asset.canvas == asset.covered =>
-                {
+                FrozenSurface::Asset(asset) if unscaled && asset.origin == (0, 0) && asset.canvas == asset.covered => {
                     Source::Rows(asset.pixels())
                 }
                 FrozenSurface::Fill(fill)
@@ -101,8 +90,7 @@ impl Composite {
                     Source::Uniform(fill.rgba)
                 }
                 FrozenSurface::Fill(fill)
-                    if unscaled
-                        && !matches!(filter, FilterMode::Linear | FilterMode::Anisotropic) =>
+                    if unscaled && !matches!(filter, FilterMode::Linear | FilterMode::Anisotropic) =>
                 {
                     Source::Canvas(fill)
                 }
@@ -113,14 +101,7 @@ impl Composite {
             let (source_rgba, source_padding, source_covered) = match &source {
                 Source::Canvas(fill) => (fill.rgba, fill.padding, fill.covered),
                 Source::Uniform(px) => (*px, [0; 4], covered),
-                _ => (
-                    [0; 4],
-                    [0; 4],
-                    SizeU32 {
-                        width: 0,
-                        height: 0,
-                    },
-                ),
+                _ => ([0; 4], [0; 4], SizeU32 { width: 0, height: 0 }),
             };
             let mut mm3 = [0; 4];
             for row in 0..size.height {
@@ -133,8 +114,7 @@ impl Composite {
                         let my = i64::from(y + row) - origin.1;
                         let mask = transition.mask.pixel(mx, my).unwrap_or([0; 4]);
 
-                        let per_channel =
-                            transition.layer_a >= 256 && transition.ta > 0 && transition.ta < 256;
+                        let per_channel = transition.layer_a >= 256 && transition.ta > 0 && transition.ta < 256;
 
                         let exact = if mode.engine_effective() == BlendMode::Normal {
                             crate::layer::mask_transition_normal(
@@ -178,8 +158,7 @@ impl Composite {
                     }
                 };
                 let mut kernel =
-                    RowKernel::new(mode, raw_alpha, pixel_alpha, offset, size.width as usize)
-                        .with_mm3(mm3);
+                    RowKernel::new(mode, raw_alpha, pixel_alpha, offset, size.width as usize).with_mm3(mm3);
                 if copy {
                     match &source {
                         Source::Rows(pixels) => {

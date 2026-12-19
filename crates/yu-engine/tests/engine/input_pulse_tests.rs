@@ -1,4 +1,5 @@
 use std::collections::BTreeSet;
+
 use yu_engine::engine::*;
 use yu_vm::input::InputTimeline;
 
@@ -8,25 +9,21 @@ fn consumed_pulse_writes_an_unpressed_successor_frame() {
     let mut pulses = BTreeSet::from(["MOUSE_U".to_string()]);
     let held = BTreeSet::new();
     write_input_timeline(&mut timeline, 1, &held, &pulses, (512, 384));
-    assert!(timeline
-        .effective_shared(1)
-        .expect("pulse frame")
-        .is_pressed("MOUSE_U"));
+    assert!(timeline.effective_shared(1).expect("pulse frame").is_pressed("MOUSE_U"));
 
     timeline.prune_before(1);
     expire_input_pulses(&mut pulses, &mut timeline, 1, &held, (512, 384));
     timeline.prune_before(2);
 
     assert!(pulses.is_empty());
-    assert!(!timeline
-        .effective_shared(2)
-        .expect("release frame")
-        .is_pressed("MOUSE_U"));
+    assert!(
+        !timeline
+            .effective_shared(2)
+            .expect("release frame")
+            .is_pressed("MOUSE_U")
+    );
     assert_eq!(timeline.at(2).expect("release frame").cursor, (512, 384));
-    assert!(!timeline
-        .effective_shared(3)
-        .expect("idle frame")
-        .is_pressed("MOUSE_U"));
+    assert!(!timeline.effective_shared(3).expect("idle frame").is_pressed("MOUSE_U"));
 }
 
 #[test]

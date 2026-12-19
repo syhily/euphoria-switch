@@ -1,13 +1,103 @@
-mod project_group;
-pub use project_group::Project;
+mod assemble;
+mod sources;
 
 use std::fs::File;
 use std::io::Read;
-use std::path::{Path, PathBuf};
+use std::path::Path;
+use std::path::PathBuf;
 
-use yu_vfs::{ChecksumPolicy, Codec, DataSource, DirSource, Mount, YpfSource};
+use yu_vfs::ChecksumPolicy;
+use yu_vfs::Codec;
+use yu_vfs::DataSource;
+use yu_vfs::DirSource;
+use yu_vfs::Mount;
+use yu_vfs::YpfSource;
 
-use crate::{Failure, EXIT_MISSING};
+use crate::EXIT_MISSING;
+use crate::Failure;
+
+#[derive(Clone, Debug)]
+pub struct Project {
+    pub(crate) root: PathBuf,
+    pub(crate) aux_root: PathBuf,
+
+    pub(crate) data_root: PathBuf,
+
+    pub(crate) packs: PackSet,
+
+    pub(crate) loose: Option<PathBuf>,
+
+    pub(crate) resources: Option<PathBuf>,
+
+    pub(crate) patch_root: Option<PathBuf>,
+
+    pub(crate) source_order: SourceOrder,
+
+    pub(crate) checksum_policy: ChecksumPolicy,
+
+    pub(crate) overlay: yu_vfs::SharedMem,
+}
+
+impl Project {
+    pub fn checksum_policy(&self) -> ChecksumPolicy {
+        self.checksum_policy
+    }
+
+    pub fn set_checksum_policy(&mut self, policy: ChecksumPolicy) {
+        self.checksum_policy = policy;
+    }
+
+    pub fn root(&self) -> &Path {
+        &self.root
+    }
+
+    #[must_use]
+    pub fn ysc_version(&self) -> Option<u32> {
+        let source = self.open_source().ok()?;
+        let key = yu_vfs::LookupKey::new(b"ysbin/ysc.ybn", CODEC).ok()?;
+        let bytes = source.open(&key).ok()?;
+        if bytes.len() < 8 || &bytes[..4] != b"YSCM" {
+            return None;
+        }
+        Some(u32::from_le_bytes([bytes[4], bytes[5], bytes[6], bytes[7]]))
+    }
+
+    pub fn aux_root(&self) -> &Path {
+        &self.aux_root
+    }
+
+    pub fn data_root(&self) -> &Path {
+        &self.data_root
+    }
+
+    pub fn packs(&self) -> &PackSet {
+        &self.packs
+    }
+
+    pub fn loose(&self) -> Option<&Path> {
+        self.loose.as_deref()
+    }
+
+    pub fn resources(&self) -> Option<&Path> {
+        self.resources.as_deref()
+    }
+
+    pub fn patch_root(&self) -> Option<&Path> {
+        self.patch_root.as_deref()
+    }
+
+    pub fn set_patch_root(&mut self, root: Option<PathBuf>) {
+        self.patch_root = root;
+    }
+
+    pub fn entry(&self) -> DataEntry {
+        if self.packs.is_empty() {
+            DataEntry::Loose(self.loose.clone().unwrap_or_else(|| self.data_root.clone()))
+        } else {
+            DataEntry::Packed(self.packs.clone())
+        }
+    }
+}
 
 pub const CODEC: Codec = Codec::Cp932;
 
@@ -129,9 +219,7 @@ impl DatasetInfo {
 }
 
 fn parent_dir(path: &Path) -> PathBuf {
-    path.parent()
-        .unwrap_or_else(|| Path::new("."))
-        .to_path_buf()
+    path.parent().unwrap_or_else(|| Path::new(".")).to_path_buf()
 }
 
 fn scan_dirs(roots: &[&Path]) -> Vec<PathBuf> {
@@ -147,8 +235,7 @@ fn scan_dirs(roots: &[&Path]) -> Vec<PathBuf> {
 }
 
 fn is_ypf_name(path: &Path) -> bool {
-    path.extension()
-        .is_some_and(|ext| ext.eq_ignore_ascii_case("ypf"))
+    path.extension().is_some_and(|ext| ext.eq_ignore_ascii_case("ypf"))
 }
 
 fn update_number(path: &Path) -> Option<u32> {
@@ -170,10 +257,7 @@ fn has_ypf_magic(path: &Path) -> bool {
 }
 
 fn looks_like_data_root(dir: &Path) -> bool {
-    dir.is_dir()
-        && CONTENT_MARKERS
-            .iter()
-            .any(|marker| dir.join(marker).is_dir())
+    dir.is_dir() && CONTENT_MARKERS.iter().any(|marker| dir.join(marker).is_dir())
 }
 
 fn open_ypf(path: &Path, checksum_policy: ChecksumPolicy) -> Result<YpfSource, Failure> {

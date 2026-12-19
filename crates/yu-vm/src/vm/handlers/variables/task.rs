@@ -1,5 +1,5 @@
 mod encode;
-mod task_group;
+mod handler;
 mod taskinfo;
 mod wire;
 
@@ -33,14 +33,9 @@ impl Vm {
     pub(crate) fn decode_scriptpos(&self, blob: &[u8]) -> Result<scriptpos::ScriptPos, VmError> {
         scriptpos::ScriptPos::decode_for_wire(blob, self.scriptpos_wire())
             .map(|(sp, _)| sp)
-            .map_err(|e| -> VmError {
-                diag::fatal(code::rt::SCRIPT_POS, Boundary::Script, e).into()
-            })
+            .map_err(|e| -> VmError { diag::fatal(code::rt::SCRIPT_POS, Boundary::Script, e).into() })
     }
-    pub(crate) fn decode_scriptpos_compat(
-        &self,
-        bytes: &[u8],
-    ) -> Result<(scriptpos::ScriptPos, Option<u32>), VmError> {
+    pub(crate) fn decode_scriptpos_compat(&self, bytes: &[u8]) -> Result<(scriptpos::ScriptPos, Option<u32>), VmError> {
         if bytes.len() == 8 && bytes != scriptpos::MAGIC.as_slice() {
             let sid = u32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]);
             let pc = u32::from_le_bytes([bytes[4], bytes[5], bytes[6], bytes[7]]);

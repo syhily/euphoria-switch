@@ -78,8 +78,7 @@ pub fn encode(image: &CapturedImage, layout: Layout) -> Vec<u8> {
     descriptor[wh + 4..wh + 8].copy_from_slice(&image.height.to_le_bytes());
     if layout.is_v555() {
         descriptor[WH_MIRROR_V555..WH_MIRROR_V555 + 4].copy_from_slice(&image.width.to_le_bytes());
-        descriptor[WH_MIRROR_V555 + 4..WH_MIRROR_V555 + 8]
-            .copy_from_slice(&image.height.to_le_bytes());
+        descriptor[WH_MIRROR_V555 + 4..WH_MIRROR_V555 + 8].copy_from_slice(&image.height.to_le_bytes());
     }
     let mut out = Vec::with_capacity(8 + descriptor.len() + image.rgba.len());
     out.extend_from_slice(&(descriptor.len() as u32).to_le_bytes());
@@ -134,11 +133,7 @@ pub fn detect_layout(raw: &[u8]) -> Option<Layout> {
         if w == 0 || h == 0 {
             continue;
         }
-        if (w as usize)
-            .checked_mul(h as usize)
-            .and_then(|n| n.checked_mul(4))
-            == Some(b_len)
-        {
+        if (w as usize).checked_mul(h as usize).and_then(|n| n.checked_mul(4)) == Some(b_len) {
             return Some(Layout {
                 descriptor_len: a_len,
                 wh_offset: off,
@@ -181,9 +176,7 @@ pub fn decode(raw: &[u8]) -> Result<CapturedImage, String> {
         if w == 0 || h == 0 {
             continue;
         }
-        let expected = (w as usize)
-            .checked_mul(h as usize)
-            .and_then(|n| n.checked_mul(4));
+        let expected = (w as usize).checked_mul(h as usize).and_then(|n| n.checked_mul(4));
         if expected == Some(b_len) {
             return Ok(CapturedImage {
                 width: w,

@@ -2,20 +2,20 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use yu_diag::Diag;
-use yu_model::event::{ArgValue, CapturedImage, Domain, GraphicsHost, VmEvent};
+use yu_model::event::ArgValue;
+use yu_model::event::CapturedImage;
+use yu_model::event::Domain;
+use yu_model::event::GraphicsHost;
+use yu_model::event::VmEvent;
 use yu_model::value::Value;
 
-use crate::state::{GfxState, TextureSampler};
+use crate::state::GfxState;
+use crate::state::TextureSampler;
 
 pub trait LayerCapture {
     fn capture(&mut self, state: &GfxState, id: &[u8]) -> Result<Option<CapturedImage>, Diag>;
 
-    fn restore(
-        &mut self,
-        state: &mut GfxState,
-        id: &[u8],
-        image: &CapturedImage,
-    ) -> Result<bool, Diag>;
+    fn restore(&mut self, state: &mut GfxState, id: &[u8], image: &CapturedImage) -> Result<bool, Diag>;
 }
 
 pub struct GfxHost {
@@ -108,19 +108,9 @@ impl GfxHost {
         }
     }
 
-    fn record_rows(
-        &mut self,
-        name: &str,
-        args: &[ArgValue],
-        direct: Option<(&[u8], Option<i64>)>,
-        frame: u64,
-    ) {
+    fn record_rows(&mut self, name: &str, args: &[ArgValue], direct: Option<(&[u8], Option<i64>)>, frame: u64) {
         if self.rows_enabled() {
-            self.pending_rows = Some(
-                self.state
-                    .borrow_mut()
-                    .trace_command_rows(name, args, direct),
-            );
+            self.pending_rows = Some(self.state.borrow_mut().trace_command_rows(name, args, direct));
         }
         if self.state_enabled(frame) {
             self.pending_state = Some(String::new());
@@ -228,9 +218,7 @@ impl GraphicsHost for GfxHost {
         script: Option<u32>,
         pc: Option<u32>,
     ) {
-        self.state
-            .borrow_mut()
-            .on_domain(domain, name, args, frame, script, pc);
+        self.state.borrow_mut().on_domain(domain, name, args, frame, script, pc);
         if domain == Domain::Graphics {
             self.record_rows(name, args, None, frame);
         }
@@ -238,9 +226,7 @@ impl GraphicsHost for GfxHost {
 
     fn query(&mut self, command: &str, args: &[ArgValue]) -> Result<Value, Diag> {
         let GfxHost { state, sampler, .. } = self;
-        let sampler = sampler
-            .as_mut()
-            .map(|boxed| boxed.as_mut() as &mut dyn TextureSampler);
+        let sampler = sampler.as_mut().map(|boxed| boxed.as_mut() as &mut dyn TextureSampler);
         state.borrow().query_info_with(command, args, sampler)
     }
 

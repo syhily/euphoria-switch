@@ -11,9 +11,7 @@ fn sample() -> Option<Vec<u8>> {
 fn decodes_official_sample() {
     let Some(bytes) = sample() else {
         if std::env::var("YURIS_REQUIRE_SAMPLES").ok().as_deref() == Some("1") {
-            panic!(
-                "YURIS_REQUIRE_SAMPLES=1 but YURIS_SAMPLE_SDK0495/data/pac/op_movie.mpg is missing"
-            );
+            panic!("YURIS_REQUIRE_SAMPLES=1 but YURIS_SAMPLE_SDK0495/data/pac/op_movie.mpg is missing");
         }
         return;
     };
@@ -27,21 +25,11 @@ fn decodes_official_sample() {
     let frame = host.frame(500).expect("frame at 0.5s");
     assert_eq!((frame.width, frame.height), (800, 600));
     assert_eq!(frame.rgba.len(), 800 * 600 * 4);
-    assert!(
-        frame.rgba.chunks_exact(4).all(|p| p[3] == 255),
-        "alpha is always 255"
-    );
+    assert!(frame.rgba.chunks_exact(4).all(|p| p[3] == 255), "alpha is always 255");
 
-    let distinct: std::collections::BTreeSet<[u8; 4]> = frame
-        .rgba
-        .chunks_exact(4)
-        .map(|p| [p[0], p[1], p[2], p[3]])
-        .collect();
-    assert!(
-        distinct.len() > 64,
-        "too few distinct colors: {}",
-        distinct.len()
-    );
+    let distinct: std::collections::BTreeSet<[u8; 4]> =
+        frame.rgba.chunks_exact(4).map(|p| [p[0], p[1], p[2], p[3]]).collect();
+    assert!(distinct.len() > 64, "too few distinct colors: {}", distinct.len());
 
     host.set_playing(false).expect("pause");
     let paused = host.frame(10_000).expect("paused frame");
@@ -94,10 +82,7 @@ fn decodes_mp2_audio_track() {
             nonzero |= pcm.iter().any(|s| *s != 0);
         }
     }
-    assert!(
-        host.audio_packets() > 0,
-        "should decode at least one MP2 packet"
-    );
+    assert!(host.audio_packets() > 0, "should decode at least one MP2 packet");
     assert!(
         frames > 40_000,
         "a 1.5s movie should deliver >0.8s of audio, got {frames} frames"

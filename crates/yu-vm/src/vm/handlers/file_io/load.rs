@@ -1,11 +1,7 @@
 use super::*;
 
 impl Vm {
-    pub(crate) fn op_load(
-        &mut self,
-        st: &mut ExecState,
-        cmd: &Cmd,
-    ) -> Result<StepOutcome, VmError> {
+    pub(crate) fn op_load(&mut self, st: &mut ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
         let names: &[String] = &cmd.param_names;
 
         let idno_name = if names.iter().any(|n| n == "IDNO") {
@@ -26,10 +22,7 @@ impl Vm {
             if w.rec.length == 0 {
                 continue;
             }
-            let name = names
-                .get(usize::from(w.rec.kind))
-                .map(String::as_str)
-                .unwrap_or("");
+            let name = names.get(usize::from(w.rec.kind)).map(String::as_str).unwrap_or("");
             match name {
                 "LET" => {
                     let lv = self.eval_lvalue_window(st, w)?;
@@ -45,9 +38,7 @@ impl Vm {
                             file = Some(
                                 yu_format::Codec::Cp932
                                     .decode(bytes, b"load-file")
-                                    .unwrap_or_else(|_| {
-                                        String::from_utf8_lossy(bytes).into_owned()
-                                    }),
+                                    .unwrap_or_else(|_| String::from_utf8_lossy(bytes).into_owned()),
                             );
                         }
                         args.push(ArgValue::new(w.rec.kind, v));

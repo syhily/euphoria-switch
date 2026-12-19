@@ -1,6 +1,11 @@
 use yu_font::color::Rgb;
 use yu_font::source::FaceId;
-use yu_font::style::{AaMode, DrawMode, Gradation, Rotation, StylePolicy, TextStyle};
+use yu_font::style::AaMode;
+use yu_font::style::DrawMode;
+use yu_font::style::Gradation;
+use yu_font::style::Rotation;
+use yu_font::style::StylePolicy;
+use yu_font::style::TextStyle;
 
 #[test]
 fn engine_defaults_match_re_facts() {

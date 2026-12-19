@@ -1,4 +1,5 @@
 use std::collections::BTreeSet;
+
 use yu_diag::code::*;
 
 #[test]
@@ -12,9 +13,6 @@ fn codes_are_unique() {
 #[test]
 fn codes_have_namespace_prefix() {
     for code in ALL_CODES {
-        assert!(
-            code.starts_with("vfs."),
-            "code lacks registered namespace: {code}"
-        );
+        assert!(code.starts_with("vfs."), "code lacks registered namespace: {code}");
     }
 }

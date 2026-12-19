@@ -11,16 +11,13 @@ fn random_fill(buf: &mut [u8]) -> Result<(), getrandom::Error> {
 }
 getrandom::register_custom_getrandom!(random_fill);
 
-#[no_mangle]
-unsafe extern "Rust" fn __getrandom_v03_custom(
-    dest: *mut u8,
-    len: usize,
-) -> Result<(), getrandom03::Error> {
+#[unsafe(no_mangle)]
+unsafe extern "Rust" fn __getrandom_v03_custom(dest: *mut u8, len: usize) -> Result<(), getrandom03::Error> {
     unsafe { randomGet(dest.cast(), len) };
     Ok(())
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 extern "C" fn getrandom(buf: *mut c_void, len: usize, _flags: u32) -> libc::c_int {
     unsafe { randomGet(buf, len) };
     len as libc::c_int

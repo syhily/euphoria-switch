@@ -8,8 +8,6 @@ mod paint;
 
 use super::*;
 
-impl GfxState {}
-
 #[derive(Clone, Debug, Default)]
 pub struct LayerTexts {
     pub draws: std::collections::VecDeque<TextDraw>,

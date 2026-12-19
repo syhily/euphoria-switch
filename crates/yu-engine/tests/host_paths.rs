@@ -1,4 +1,6 @@
-use std::path::{Path, PathBuf};
+use std::path::Path;
+use std::path::PathBuf;
+
 use yu_engine::host_paths::*;
 
 #[test]
@@ -11,21 +13,14 @@ fn save_path_is_normalized_with_trailing_slash() {
     assert_eq!(paths.save_path.as_deref(), Some(b"proj/save/".as_slice()));
     assert_eq!(paths.system_path.as_deref(), Some(b"proj/".as_slice()));
     assert_eq!(paths.appdata_path.as_deref(), Some(b"/home/u/".as_slice()));
-    assert_eq!(
-        paths.personal_path.as_deref(),
-        Some(b"/home/u/Documents/".as_slice())
-    );
+    assert_eq!(paths.personal_path.as_deref(), Some(b"/home/u/Documents/".as_slice()));
     assert_eq!(paths.project_path, None, "manual has no page ⇒ no guessing");
 }
 
 #[test]
 fn non_ascii_save_root_is_injected_as_cp932() {
     let root = Path::new("D:/games/サンプル/save");
-    let paths = resolve_host_paths(
-        root,
-        &HostPathOverrides::default(),
-        &PlatformHome::default(),
-    );
+    let paths = resolve_host_paths(root, &HostPathOverrides::default(), &PlatformHome::default());
     let bytes = paths.save_path.expect("save_path");
     let decoded = yu_format::Codec::Cp932
         .decode(&bytes, b"test")
@@ -49,22 +44,10 @@ fn overrides_win_over_platform_defaults() {
         &PlatformHome::explicit("/home/u"),
     );
     assert_eq!(paths.system_path.as_deref(), Some(b"/game/".as_slice()));
-    assert_eq!(
-        paths.save_path.as_deref(),
-        Some(b"/data/app/save/".as_slice())
-    );
-    assert_eq!(
-        paths.appdata_path.as_deref(),
-        Some(b"/data/app/".as_slice())
-    );
-    assert_eq!(
-        paths.personal_path.as_deref(),
-        Some(b"/sdcard/Documents/".as_slice())
-    );
-    assert_eq!(
-        paths.project_path.as_deref(),
-        Some(b"/game/project".as_slice())
-    );
+    assert_eq!(paths.save_path.as_deref(), Some(b"/data/app/save/".as_slice()));
+    assert_eq!(paths.appdata_path.as_deref(), Some(b"/data/app/".as_slice()));
+    assert_eq!(paths.personal_path.as_deref(), Some(b"/sdcard/Documents/".as_slice()));
+    assert_eq!(paths.project_path.as_deref(), Some(b"/game/project".as_slice()));
 }
 
 #[test]
@@ -75,13 +58,7 @@ fn absolute_save_root_keeps_its_own_parent_as_system_path() {
         &PlatformHome::default(),
     );
     assert_eq!(paths.system_path.as_deref(), Some(b"/opt/game/".as_slice()));
-    assert_eq!(
-        paths.save_path.as_deref(),
-        Some(b"/opt/game/save/".as_slice())
-    );
-    assert_eq!(
-        paths.appdata_path, None,
-        "no home directory means we do not invent one"
-    );
+    assert_eq!(paths.save_path.as_deref(), Some(b"/opt/game/save/".as_slice()));
+    assert_eq!(paths.appdata_path, None, "no home directory means we do not invent one");
     assert_eq!(paths.personal_path, None);
 }

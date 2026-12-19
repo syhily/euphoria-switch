@@ -7,10 +7,7 @@ pub fn lower(op: Op, exprs: &[ExprOp]) -> Option<Statement> {
         Plan::IfBlend => Some(Sink::Blend),
         Plan::LoopEnd => Some(Sink::EndLoop),
         Plan::Gosub(i) => Some(Sink::Call(i)),
-        Plan::Return {
-            rets_start,
-            rets_len,
-        } => Some(Sink::Return(rets_start, rets_len)),
+        Plan::Return { rets_start, rets_len } => Some(Sink::Return(rets_start, rets_len)),
         _ => None,
     };
     if let Some(sink) = control {
@@ -63,12 +60,8 @@ pub fn lower(op: Op, exprs: &[ExprOp]) -> Option<Statement> {
         });
     }
     let string = match op.plan {
-        Plan::LetStrParts { var, start, len } if var.space == VarSpace::Dollar => {
-            Some((var.id, start, len, false))
-        }
-        Plan::DeclareStrParts { var, start, len } if var.space == VarSpace::Dollar => {
-            Some((var.id, start, len, true))
-        }
+        Plan::LetStrParts { var, start, len } if var.space == VarSpace::Dollar => Some((var.id, start, len, false)),
+        Plan::DeclareStrParts { var, start, len } if var.space == VarSpace::Dollar => Some((var.id, start, len, true)),
         _ => None,
     };
     if let Some((var, start, len, declare)) = string {
@@ -106,12 +99,8 @@ pub fn lower(op: Op, exprs: &[ExprOp]) -> Option<Statement> {
                     ExprRef::Var(VarRef::new(VarSpace::At, pos)),
                     Sink::Shift(var.id, var.space == VarSpace::Dollar, push),
                 ),
-                Plan::DeclareInt { var, init } if var.space == VarSpace::At => {
-                    (init, Sink::Declare(var.id))
-                }
-                Plan::LetScalar { var, op, value } if var.space == VarSpace::At => {
-                    (value, Sink::Assign(var.id, op))
-                }
+                Plan::DeclareInt { var, init } if var.space == VarSpace::At => (init, Sink::Declare(var.id)),
+                Plan::LetScalar { var, op, value } if var.space == VarSpace::At => (value, Sink::Assign(var.id, op)),
                 Plan::If {
                     cond,
                     else_pc,
@@ -131,9 +120,7 @@ pub fn lower(op: Op, exprs: &[ExprOp]) -> Option<Statement> {
                     single[0] = ExprOp::LoadVar(v);
                     &single[..]
                 }
-                ExprRef::Code { start, len } => {
-                    exprs.get(start as usize..start as usize + len as usize)?
-                }
+                ExprRef::Code { start, len } => exprs.get(start as usize..start as usize + len as usize)?,
                 ExprRef::Direct(_) => return None,
             };
             (code, sink, 0)

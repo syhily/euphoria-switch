@@ -170,8 +170,7 @@ impl GfxState {
                         continue;
                     };
 
-                    let has_surface =
-                        !matches!(node.layer.texture, TextureRef::None) || produced.contains(id);
+                    let has_surface = !matches!(node.layer.texture, TextureRef::None) || produced.contains(id);
                     if node.layer.visible && has_surface && node.layer.alpha > 0 {
                         out.push(self.op_for_layer(&node.layer, cache));
                     }
@@ -180,15 +179,10 @@ impl GfxState {
         }
     }
 
-    pub(crate) fn op_for_layer<'a>(
-        &'a self,
-        layer: &'a Arc<Layer>,
-        cache: &mut ProbeCache<'a>,
-    ) -> Op {
+    pub(crate) fn op_for_layer<'a>(&'a self, layer: &'a Arc<Layer>, cache: &mut ProbeCache<'a>) -> Op {
         if !layer.parts.is_empty() {
             let mut l = Arc::clone(layer);
-            Arc::make_mut(&mut l)
-                .set_texture_status(LayerStatus::Unimplemented("gfx.parts.unsupported"));
+            Arc::make_mut(&mut l).set_texture_status(LayerStatus::Unimplemented("gfx.parts.unsupported"));
             return Op::Layer(l);
         }
 

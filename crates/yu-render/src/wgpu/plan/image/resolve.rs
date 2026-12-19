@@ -49,7 +49,7 @@ pub(crate) fn resolve_target_base(
                 } else {
                     "gfx.imageop.target.unsupported"
                 }
-                .to_string())
+                .to_string());
             }
         }
     };
@@ -77,17 +77,7 @@ pub(crate) fn resolve_target_base(
             Err("gfx.imageop.copy_source.unsupported".to_string())
         }
         texture => {
-            let tex = resolve_ref(
-                ctx,
-                textures,
-                gpu,
-                targets,
-                id,
-                texture,
-                fill,
-                SOLID_EMPTY,
-                bases,
-            )?;
+            let tex = resolve_ref(ctx, textures, gpu, targets, id, texture, fill, SOLID_EMPTY, bases)?;
 
             let (width, height) = match texture {
                 TextureRef::SolidBlack1x1 => explicit_size.unwrap_or((tex.width, tex.height)),
@@ -145,9 +135,7 @@ pub(crate) fn resolve_source(
         }
     }
     let texture = match (layer, fallback) {
-        (Some(layer), Some(fallback)) if !layer.is_group() && layer.texture != *fallback => {
-            fallback
-        }
+        (Some(layer), Some(fallback)) if !layer.is_group() && layer.texture != *fallback => fallback,
         (Some(layer), _) if !layer.is_group() => &layer.texture,
         (Some(_), _) => return Err("gfx.copy.source.group_unsupported".to_string()),
         (None, Some(fallback)) => fallback,

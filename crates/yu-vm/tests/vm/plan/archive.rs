@@ -1,4 +1,5 @@
-use yu_vm::value::{VarRef, VarSpace};
+use yu_vm::value::VarRef;
+use yu_vm::value::VarSpace;
 use yu_vm::vm::plan::archive::*;
 use yu_vm::vm::plan::*;
 

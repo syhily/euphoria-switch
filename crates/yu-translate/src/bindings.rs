@@ -1,9 +1,15 @@
-use crate::review::{field, key, parse_rows};
-use anyhow::{ensure, Context, Result};
-use serde_json::Value;
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::Path;
+
+use anyhow::Context;
+use anyhow::Result;
+use anyhow::ensure;
+use serde_json::Value;
+
+use crate::review::field;
+use crate::review::key;
+use crate::review::parse_rows;
 
 #[derive(Default, serde::Serialize, serde::Deserialize, PartialEq)]
 pub(crate) struct Bindings {
@@ -27,13 +33,9 @@ impl Bindings {
         let choices = read("choices", ".jp")?;
         let mut groups = BTreeMap::<(u64, &str), Vec<String>>::new();
         for choice in &choices {
-            if let (Some(sid), Some(text)) = (choice["script_id"].as_u64(), choice["text"].as_str())
-            {
+            if let (Some(sid), Some(text)) = (choice["script_id"].as_u64(), choice["text"].as_str()) {
                 if !text.is_empty() && !text.chars().all(|c| c == '…') {
-                    groups
-                        .entry((sid, text))
-                        .or_default()
-                        .push(key(choice).into());
+                    groups.entry((sid, text)).or_default().push(key(choice).into());
                 }
             }
         }
@@ -71,9 +73,7 @@ impl Bindings {
         }
         let jp = field(literals, "text");
         for row in read("characters", "")? {
-            let (Some(src), Some(target)) =
-                (row["match"].as_str(), row["match_translation"].as_str())
-            else {
+            let (Some(src), Some(target)) = (row["match"].as_str(), row["match_translation"].as_str()) else {
                 continue;
             };
             if src.is_empty() || target.is_empty() {
@@ -81,28 +81,18 @@ impl Bindings {
             }
             for (from, to) in marks {
                 let to = to.as_str().context("invalid mark mapping")?;
-                result
-                    .prefixes
-                    .insert(format!("{src}{from}"), format!("{target}{to}"));
+                result.prefixes.insert(format!("{src}{from}"), format!("{target}{to}"));
             }
             if let (Some(sid), Some(pc)) = (row["script_id"].as_u64(), row["pc"].as_u64()) {
                 for (window, col) in [(1, "match_translation"), (2, "name_translation")] {
                     let site = format!("literal:s{sid}:pc{pc}:w{window}:s0");
                     if jp.contains_key(&site) {
                         if window == 1 {
-                            result
-                                .sites
-                                .entry(src.into())
-                                .or_default()
-                                .push(site.clone());
+                            result.sites.entry(src.into()).or_default().push(site.clone());
                         }
-                        result.registered.insert(
-                            site,
-                            row[col]
-                                .as_str()
-                                .context("missing name-tag translation")?
-                                .into(),
-                        );
+                        result
+                            .registered
+                            .insert(site, row[col].as_str().context("missing name-tag translation")?.into());
                     }
                 }
             }
@@ -131,17 +121,14 @@ impl Bindings {
             .iter()
             .filter(|g| {
                 !values.contains_key(g[0].as_str())
-                    || g.iter()
-                        .any(|k| values.get(k.as_str()) != values.get(g[0].as_str()))
+                    || g.iter().any(|k| values.get(k.as_str()) != values.get(g[0].as_str()))
             })
             .collect()
     }
     pub fn expected(&self, key: &str, jp: &str) -> Option<&str> {
         if key.starts_with("word:") {
             let (name, mark) = self.prefix(jp)?;
-            self.prefixes
-                .get(&jp[..name.len() + mark.len()])
-                .map(String::as_str)
+            self.prefixes.get(&jp[..name.len() + mark.len()]).map(String::as_str)
         } else {
             self.registered.get(key).map(String::as_str)
         }

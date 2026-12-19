@@ -36,20 +36,11 @@ fn wav_total_frames_from_data_len() {
 
 #[test]
 fn wav_total_matches_pcm_conversion_exactly() {
-    for (frames, rate) in [
-        (1u32, 44100u32),
-        (1000, 44100),
-        (132300, 44100),
-        (48001, 48000),
-    ] {
+    for (frames, rate) in [(1u32, 44100u32), (1000, 44100), (132300, 44100), (48001, 48000)] {
         let bytes = wav(frames, rate, 1);
         let meta = probe(b"a", &bytes).expect("probe");
         let pcm = yu_sound::decode::decode(b"a", &bytes).expect("decode");
-        assert_eq!(
-            meta.total_ms(),
-            Some(pcm.total_ms()),
-            "frames={frames} rate={rate}"
-        );
+        assert_eq!(meta.total_ms(), Some(pcm.total_ms()), "frames={frames} rate={rate}");
     }
 }
 
@@ -97,10 +88,7 @@ fn ogg_ident_and_granule_are_read_without_decoding() {
     ident.push(0xb8);
     let mut bytes = page(7, 0, &ident);
     bytes.extend_from_slice(&page(7, 12345, &[0u8; 4]));
-    assert!(
-        !ogg_is_opus(&bytes),
-        "Vorbis must not be misdetected as Opus"
-    );
+    assert!(!ogg_is_opus(&bytes), "Vorbis must not be misdetected as Opus");
     let meta = probe(b"a.ogg", &bytes).expect("probe");
     assert_eq!(meta.codec, Codec::Ogg);
     assert_eq!(meta.channels, 2);

@@ -1,10 +1,12 @@
-use super::ffi::{DkImageFormat, DkImageType};
 use wgpu_hal as hal;
 use wgpu_types as wgt;
 
+use super::ffi::DkImageFormat;
+use super::ffi::DkImageType;
+
 pub(crate) fn dk_format(format: wgt::TextureFormat) -> Option<DkImageFormat> {
-    use wgt::TextureFormat as T;
     use DkImageFormat as F;
+    use wgt::TextureFormat as T;
     Some(match format {
         T::R8Unorm => F::DkImageFormat_R8_Unorm,
         T::R8Snorm => F::DkImageFormat_R8_Snorm,
@@ -90,8 +92,8 @@ pub(crate) fn image_type(desc: &hal::TextureDescriptor) -> DkImageType {
 }
 
 pub(crate) fn view_type(dim: wgt::TextureViewDimension, multisample: bool) -> DkImageType {
-    use wgt::TextureViewDimension as V;
     use DkImageType as I;
+    use wgt::TextureViewDimension as V;
     match dim {
         V::D1 => I::DkImageType_2D,
         V::D2 if multisample => I::DkImageType_2DMS,

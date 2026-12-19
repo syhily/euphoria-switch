@@ -2,16 +2,14 @@ use super::*;
 
 impl GfxState {
     pub(crate) fn supersede_image_op(&mut self, op: &ImageOp) {
-        let anchored_transition =
-            op.action == ImageAction::Other("transition") && (op.x.is_some() || op.y.is_some());
+        let anchored_transition = op.action == ImageAction::Other("transition") && (op.x.is_some() || op.y.is_some());
         let full_cover = self.transition_covers_target(op);
         let pure_write = op.action.is_scale()
             || matches!(
                 op.action,
                 ImageAction::Horizontal | ImageAction::Vertical | ImageAction::Other("mask_alpha")
             )
-            || (op.action == ImageAction::Other("transition")
-                && (!anchored_transition || full_cover))
+            || (op.action == ImageAction::Other("transition") && (!anchored_transition || full_cover))
             || (op.action == ImageAction::Other("transition2") && full_cover);
         if !pure_write {
             return;
@@ -19,8 +17,7 @@ impl GfxState {
 
         let target = op.target.as_ref().unwrap_or(&op.source);
 
-        let is_transition_family =
-            matches!(op.action, ImageAction::Other("transition" | "transition2"));
+        let is_transition_family = matches!(op.action, ImageAction::Other("transition" | "transition2"));
         if target == &op.source && !is_transition_family {
             return;
         }
@@ -51,9 +48,10 @@ impl GfxState {
                 return false;
             }
             true
-        }) || self.copy_log.iter().any(|copy| {
-            copy.seq > later_seq && matches!(&copy.source, CopySource::Layer(id) if id == target)
-        });
+        }) || self
+            .copy_log
+            .iter()
+            .any(|copy| copy.seq > later_seq && matches!(&copy.source, CopySource::Layer(id) if id == target));
         if read_later {
             return;
         }
@@ -96,9 +94,7 @@ impl GfxState {
                 .chain(
                     self.copy_log
                         .iter()
-                        .filter(
-                            |copy| matches!(&copy.source, CopySource::Layer(id) if id == target),
-                        )
+                        .filter(|copy| matches!(&copy.source, CopySource::Layer(id) if id == target))
                         .map(|copy| copy.seq),
                 )
                 .collect();

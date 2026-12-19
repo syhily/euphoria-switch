@@ -9,10 +9,7 @@ impl SoundState {
         let mut acc: Option<i64> = None;
         let mut start = 0usize;
         loop {
-            let next = key[start..]
-                .iter()
-                .position(|&b| b == b'/')
-                .map(|p| start + p);
+            let next = key[start..].iter().position(|&b| b == b'/').map(|p| start + p);
             let end = next.unwrap_or(key.len());
             if let Some(layer) = self.layers.get(&key[..end]) {
                 let own = if layer.enabled {

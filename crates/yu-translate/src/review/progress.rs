@@ -1,6 +1,7 @@
 use std::cell::RefCell;
 use std::io::IsTerminal;
-use std::time::{Duration, Instant};
+use std::time::Duration;
+use std::time::Instant;
 
 struct State {
     reason: String,
@@ -45,21 +46,11 @@ pub(super) fn tick(done: usize, total: usize, detail: impl std::fmt::Display) {
             if done != total && now.duration_since(state.shown) < INTERVAL {
                 return;
             }
-            let text = format!(
-                "[{} {}] {done}/{total} {}",
-                state.reason,
-                elapsed(state),
-                detail
-            );
+            let text = format!("[{} {}] {done}/{total} {}", state.reason, elapsed(state), detail);
             eprint!("\r\x1b[K{}", clip(&text));
             state.live = true;
         } else if done > 0 && (done.is_multiple_of(50) || done == total) {
-            let text = format!(
-                "[{} {}] {done}/{total} {}",
-                state.reason,
-                elapsed(state),
-                detail
-            );
+            let text = format!("[{} {}] {done}/{total} {}", state.reason, elapsed(state), detail);
             eprintln!("{}", clip(&text));
         }
         state.shown = now;
@@ -67,11 +58,7 @@ pub(super) fn tick(done: usize, total: usize, detail: impl std::fmt::Display) {
 }
 
 pub(super) fn seconds() -> Option<f32> {
-    STATE.with(|cell| {
-        cell.borrow()
-            .as_ref()
-            .map(|state| state.start.elapsed().as_secs_f32())
-    })
+    STATE.with(|cell| cell.borrow().as_ref().map(|state| state.start.elapsed().as_secs_f32()))
 }
 
 pub(super) fn newline() {
@@ -98,11 +85,7 @@ fn elapsed(state: &State) -> String {
 }
 
 fn clip(text: &str) -> String {
-    let mut out: String = text
-        .chars()
-        .filter(|c| !c.is_control())
-        .take(WIDTH)
-        .collect();
+    let mut out: String = text.chars().filter(|c| !c.is_control()).take(WIDTH).collect();
     if text.chars().count() > WIDTH {
         out.push('…');
     }

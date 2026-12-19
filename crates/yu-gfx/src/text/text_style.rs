@@ -68,22 +68,14 @@ impl TextStyle {
         } else {
             self.size_x
         };
-        if full {
-            sx
-        } else {
-            sx / 2
-        }
+        if full { sx } else { sx / 2 }
     }
 
     pub fn line_height(&self) -> i64 {
         if let Some(v) = self.line_spacing {
             return v;
         }
-        if self.size_y == 0 {
-            20
-        } else {
-            self.size_y
-        }
+        if self.size_y == 0 { 20 } else { self.size_y }
     }
 
     pub fn font_request(&self) -> TextFontRequest {

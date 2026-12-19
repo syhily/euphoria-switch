@@ -1,7 +1,8 @@
 mod args;
 
-use super::*;
 use args::WindowArgs;
+
+use super::*;
 
 impl GfxState {
     pub fn apply_window(&mut self, args: &[ArgValue]) {
@@ -40,10 +41,7 @@ impl GfxState {
         }
         if !unknown.is_empty() {
             let detail = format!("unclassified window argument: {}", unknown.join(","));
-            self.push_diag(
-                "WINDOW",
-                error::unimplemented(error::code::WINDOW_UNSUPPORTED, detail),
-            );
+            self.push_diag("WINDOW", error::unimplemented(error::code::WINDOW_UNSUPPORTED, detail));
         }
         let mut pending: Option<Diag> = None;
         let alpha = match a {
@@ -203,10 +201,7 @@ impl GfxState {
                 }
                 (None, None) => unreachable!(),
             };
-            entry.outer_size = Some(SizeU32 {
-                width: cw,
-                height: ch,
-            });
+            entry.outer_size = Some(SizeU32 { width: cw, height: ch });
         }
         if let Some(v) = minimized {
             entry.minimized = v != 0;

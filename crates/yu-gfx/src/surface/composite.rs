@@ -1,16 +1,28 @@
 mod blend;
 mod execute;
-pub use blend::{
-    blend_channel_shader, blend_normal_integer, blend_pixel, blend_pixel_shader, layer_alpha,
-    mul255,
-};
+use std::cell::OnceCell;
+use std::cell::RefCell;
+use std::rc::Rc;
+use std::rc::Weak;
 
-use std::cell::{OnceCell, RefCell};
-use std::rc::{Rc, Weak};
+pub use blend::blend_channel_shader;
+pub use blend::blend_normal_integer;
+pub use blend::blend_pixel;
+pub use blend::blend_pixel_shader;
+pub use blend::layer_alpha;
+pub use blend::mul255;
 
+use super::FrozenAsset;
+use super::FrozenFill;
+use super::FrozenSurface;
+use super::PixelStorage;
+use super::SizeU32;
+use super::Texture;
 use super::kernels::RowKernel;
-use super::{FrozenAsset, FrozenFill, FrozenSurface, PixelStorage, SizeU32, Texture};
-use crate::{BlendMode, FilterMode, Layer, TextureFilter};
+use crate::BlendMode;
+use crate::FilterMode;
+use crate::Layer;
+use crate::TextureFilter;
 
 const MAX_PENDING_DEPTH: u8 = 16;
 
@@ -25,11 +37,7 @@ pub struct Deferred {
 
 impl Deferred {
     pub(super) fn depth(&self) -> u8 {
-        if self.result.get().is_some() {
-            0
-        } else {
-            self.depth
-        }
+        if self.result.get().is_some() { 0 } else { self.depth }
     }
 
     pub(super) fn pixels(&self) -> &Rc<Texture> {
@@ -85,19 +93,13 @@ impl Composite {
         let mode = layer.blend.engine_effective();
         let ((sx, sy), covered) = match &surface {
             FrozenSurface::Fill(fill) if fill.covered == fill.canvas => ((0, 0), extent),
-            FrozenSurface::Fill(fill) if fill.padding != [0; 4] && extent == fill.canvas => {
-                ((0, 0), extent)
-            }
+            FrozenSurface::Fill(fill) if fill.padding != [0; 4] && extent == fill.canvas => ((0, 0), extent),
             FrozenSurface::Fill(fill)
                 if fill.padding == [0; 4] && (extent == fill.covered || extent == fill.canvas) =>
             {
                 ((0, 0), fill.covered)
             }
-            FrozenSurface::Asset(asset)
-                if mode == BlendMode::Normal || extent == asset.canvas() =>
-            {
-                asset.region()
-            }
+            FrozenSurface::Asset(asset) if mode == BlendMode::Normal || extent == asset.canvas() => asset.region(),
             _ => return None,
         };
         let (scale_x, scale_y) = layer.affine_scale();
@@ -118,12 +120,8 @@ impl Composite {
         let y = if flip.1 { y - extent.height as i64 } else { y };
         let left = x.max(0);
         let top = y.max(0);
-        let right = x
-            .saturating_add(extent.width.into())
-            .min(self.size.width.into());
-        let bottom = y
-            .saturating_add(extent.height.into())
-            .min(self.size.height.into());
+        let right = x.saturating_add(extent.width.into()).min(self.size.width.into());
+        let bottom = y.saturating_add(extent.height.into()).min(self.size.height.into());
         if left >= right || top >= bottom {
             return Some(());
         }
@@ -132,12 +130,7 @@ impl Composite {
             height: (bottom - top) as u32,
         };
 
-        if transition.is_none()
-            && size == self.size
-            && mode == BlendMode::Normal
-            && raw_alpha >= 256
-            && !pixel_alpha
-        {
+        if transition.is_none() && size == self.size && mode == BlendMode::Normal && raw_alpha >= 256 && !pixel_alpha {
             if let FrozenSurface::Fill(fill) = &surface {
                 if fill.covered == fill.canvas && fill.rgba[3] == 255 {
                     self.inputs.clear();
@@ -174,12 +167,10 @@ impl Composite {
             .inputs
             .iter()
             .map(|input| {
-                input.surface.pending_depth().max(
-                    input
-                        .transition
-                        .as_ref()
-                        .map_or(0, |t| t.mask.pending_depth()),
-                )
+                input
+                    .surface
+                    .pending_depth()
+                    .max(input.transition.as_ref().map_or(0, |t| t.mask.pending_depth()))
             })
             .max()
             .unwrap_or(0);
@@ -246,15 +237,7 @@ enum Source<'a> {
 }
 
 #[allow(clippy::too_many_arguments)]
-fn row_slice_start(
-    pixels: &Texture,
-    sx: u32,
-    sy: u32,
-    x: u32,
-    y: u32,
-    row: u32,
-    origin: (i64, i64),
-) -> usize {
+fn row_slice_start(pixels: &Texture, sx: u32, sy: u32, x: u32, y: u32, row: u32, origin: (i64, i64)) -> usize {
     let source_x = sx + (i64::from(x) - origin.0) as u32;
     let source_y = sy + (i64::from(y + row) - origin.1) as u32;
     (source_y as usize * pixels.width as usize + source_x as usize) * 4

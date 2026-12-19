@@ -97,9 +97,7 @@ impl VariableStore {
             return Err(diag::fatal(
                 code::rt::VAR_SHAPE,
                 Boundary::Script,
-                format!(
-                    "DIMSIZE new length {new_len} exceeds the defensive cap {MAX_ELEMS} (malformed script)"
-                ),
+                format!("DIMSIZE new length {new_len} exceeds the defensive cap {MAX_ELEMS} (malformed script)"),
             ));
         }
         let Some(slot) = self.cell_mut(r) else {

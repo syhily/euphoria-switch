@@ -160,9 +160,7 @@ pub(super) fn pump_node(
                     nodes[cur].pc,
                     nodes[cur].main,
                 );
-                report
-                    .errors
-                    .push(format!("task {id} s{script_id} pc{pc}: {e}"));
+                report.errors.push(format!("task {id} s{script_id} pc{pc}: {e}"));
                 if main {
                     report.main_finished = true;
                 }

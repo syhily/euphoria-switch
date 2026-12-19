@@ -1,9 +1,15 @@
-use yu_diag::{Boundary, Diag};
+use yu_diag::Boundary;
+use yu_diag::Diag;
 
 use crate::code;
 use crate::color::Rgb;
 use crate::source::FontSource;
-use crate::style::{AaMode, DrawMode, Gradation, Rotation, StylePolicy, TextStyle};
+use crate::style::AaMode;
+use crate::style::DrawMode;
+use crate::style::Gradation;
+use crate::style::Rotation;
+use crate::style::StylePolicy;
+use crate::style::TextStyle;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct FontCommand {
@@ -69,11 +75,7 @@ impl FontSlot {
             };
             self.no = no;
             if let Ok(info) = source.face_info(face) {
-                self.name = info
-                    .families
-                    .first()
-                    .cloned()
-                    .unwrap_or(info.post_script_name);
+                self.name = info.families.first().cloned().unwrap_or(info.post_script_name);
             }
         }
         if let Some(name) = &cmd.name {
@@ -82,11 +84,7 @@ impl FontSlot {
                     .with_detail(format!("FONT[NAME=\"{name}\"] is not installed")));
             };
             if let Ok(info) = source.face_info(face) {
-                self.name = info
-                    .families
-                    .first()
-                    .cloned()
-                    .unwrap_or(info.post_script_name);
+                self.name = info.families.first().cloned().unwrap_or(info.post_script_name);
             }
         }
         if let Some(v) = cmd.bno {
@@ -138,9 +136,7 @@ impl FontSlot {
         s.gradation = if self.gradation == 0 {
             Gradation::None
         } else {
-            Gradation::Direction {
-                octant: self.gradation,
-            }
+            Gradation::Direction { octant: self.gradation }
         };
         s.rotation = Rotation::from_script(i64::from(self.rotation)).unwrap_or(Rotation::None);
         s.draw_mode = if self.drawmode {

@@ -1,15 +1,16 @@
-mod project_group;
 mod resolve_v2_key;
-pub use resolve_v2_key::resolve_v2_key;
-
+mod script_key;
 use std::collections::HashMap;
 use std::path::PathBuf;
 
-use yu_format::key::{crc32, DEFAULT_KEY_BYTES};
+pub use resolve_v2_key::resolve_v2_key;
+use yu_format::key::DEFAULT_KEY_BYTES;
+use yu_format::key::crc32;
 use yu_vfs::LookupKey;
 
-use crate::project::{Project, CODEC};
 use crate::Failure;
+use crate::project::CODEC;
+use crate::project::Project;
 
 const MAX_SAMPLE_BYTES: u64 = 4 * 1024 * 1024;
 
@@ -66,9 +67,7 @@ impl ScriptKey {
             .or_else(|| cleaned.strip_prefix("0X"))
             .unwrap_or(&cleaned);
         if hex.len() != 8 || !hex.bytes().all(|b| b.is_ascii_hexdigit()) {
-            return Err(format!(
-                "script_key needs 8 hex digits (4 bytes), got `{value}`"
-            ));
+            return Err(format!("script_key needs 8 hex digits (4 bytes), got `{value}`"));
         }
         let mut key = [0u8; 4];
         for (index, slot) in key.iter_mut().enumerate() {
@@ -95,11 +94,7 @@ pub struct Sample {
 }
 
 fn hex4(bytes: &[u8; 4]) -> String {
-    bytes
-        .iter()
-        .map(|b| format!("{b:02X}"))
-        .collect::<Vec<_>>()
-        .join(" ")
+    bytes.iter().map(|b| format!("{b:02X}")).collect::<Vec<_>>().join(" ")
 }
 
 pub fn rx_yuris_key(samples: &[Sample]) -> Option<[u8; 4]> {
@@ -127,33 +122,21 @@ pub fn editor_vote_key(samples: &[Sample]) -> Option<[u8; 4]> {
             continue;
         };
         let args_start = 0x20 + header.inst_index;
-        if header.args_index == 0
-            || header.args_index % 12 != 0
-            || args_start + header.args_index > data.len()
-        {
+        if header.args_index == 0 || header.args_index % 12 != 0 || args_start + header.args_index > data.len() {
             continue;
         }
         let mut at = args_start;
         while at + 12 <= args_start + header.args_index {
             let key = [data[at], data[at + 1], data[at + 2], data[at + 3]];
-            let size = u32::from_le_bytes(data[at + 4..at + 8].try_into().unwrap())
-                ^ u32::from_le_bytes(key);
-            let offset = u32::from_le_bytes(data[at + 8..at + 12].try_into().unwrap())
-                ^ u32::from_le_bytes(key);
-            if size > 0
-                && size <= MAX_WINDOW_SIZE
-                && offset <= header.args_data
-                && size <= header.args_data - offset
-            {
+            let size = u32::from_le_bytes(data[at + 4..at + 8].try_into().unwrap()) ^ u32::from_le_bytes(key);
+            let offset = u32::from_le_bytes(data[at + 8..at + 12].try_into().unwrap()) ^ u32::from_le_bytes(key);
+            if size > 0 && size <= MAX_WINDOW_SIZE && offset <= header.args_data && size <= header.args_data - offset {
                 *votes.entry(key).or_insert(0) += 1;
             }
             at += 12;
         }
     }
-    votes
-        .into_iter()
-        .max_by_key(|(_, count)| *count)
-        .map(|(key, _)| key)
+    votes.into_iter().max_by_key(|(_, count)| *count).map(|(key, _)| key)
 }
 
 struct Header {
@@ -206,11 +189,7 @@ pub fn validate_key(key: [u8; 4], samples: &[Sample], command_count: Option<usiz
     true
 }
 
-pub fn scan_one_exe(
-    path: &std::path::Path,
-    samples: &[Sample],
-    command_count: Option<usize>,
-) -> Option<ScriptKey> {
+pub fn scan_one_exe(path: &std::path::Path, samples: &[Sample], command_count: Option<usize>) -> Option<ScriptKey> {
     const MAX_EXE_BYTES: usize = 64 * 1024 * 1024;
     const MAX_TEXT: usize = 48;
     const MAX_RUNS: usize = 500_000;
@@ -262,13 +241,9 @@ fn ascii_runs<'a>(data: &'a [u8], max_text: usize, max_runs: usize) -> Vec<&'a [
 }
 
 fn is_script_name(name: &[u8]) -> bool {
-    name.len() == 12
-        && name.starts_with(b"yst")
-        && name.ends_with(b".ybn")
-        && name[3..8].iter().all(u8::is_ascii_digit)
+    name.len() == 12 && name.starts_with(b"yst") && name.ends_with(b".ybn") && name[3..8].iter().all(u8::is_ascii_digit)
 }
 
 fn has_extension(path: &std::path::Path, ext: &str) -> bool {
-    path.extension()
-        .is_some_and(|value| value.eq_ignore_ascii_case(ext))
+    path.extension().is_some_and(|value| value.eq_ignore_ascii_case(ext))
 }

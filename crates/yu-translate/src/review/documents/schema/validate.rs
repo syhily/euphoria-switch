@@ -13,13 +13,8 @@ pub fn validate(sources: &BTreeMap<String, String>) -> Result<()> {
         let mut expected = declarations(name, &speakers);
         let marked = !expected.is_empty();
         let lines: Vec<_> = raw.lines().collect();
-        if !raw.starts_with("# ")
-            || lines.iter().filter(|l| l.starts_with("# ")).count() != 1
-            || lines.len() < 3
-        {
-            errors.push(format!(
-                "{file}:1 [TR100] requires a unique level-1 heading and body"
-            ));
+        if !raw.starts_with("# ") || lines.iter().filter(|l| l.starts_with("# ")).count() != 1 || lines.len() < 3 {
+            errors.push(format!("{file}:1 [TR100] requires a unique level-1 heading and body"));
         }
         let offsets: Vec<_> = std::iter::once(0)
             .chain(raw.match_indices('\n').map(|(i, _)| i + 1))
@@ -43,10 +38,8 @@ pub fn validate(sources: &BTreeMap<String, String>) -> Result<()> {
                     };
                     if !source.is_some_and(|s| {
                         anchor.is_empty()
-                            || s.lines().any(|l| {
-                                l.starts_with('#')
-                                    && slug(l.trim_start_matches('#').trim()) == anchor
-                            })
+                            || s.lines()
+                                .any(|l| l.starts_with('#') && slug(l.trim_start_matches('#').trim()) == anchor)
                     }) {
                         errors.push(format!("{file}:{} [TR130] broken link {dest_url}", i + 1));
                     }
@@ -62,25 +55,16 @@ pub fn validate(sources: &BTreeMap<String, String>) -> Result<()> {
                 || line.starts_with("=======")
                 || line.starts_with(">>>>>>>")
             {
-                errors.push(format!(
-                    "{at} zero-width character or merge-conflict marker"
-                ));
+                errors.push(format!("{at} zero-width character or merge-conflict marker"));
             }
-            if let Some(id) = line
-                .strip_prefix("<!-- yu:table ")
-                .and_then(|s| s.strip_suffix(" -->"))
-            {
+            if let Some(id) = line.strip_prefix("<!-- yu:table ").and_then(|s| s.strip_suffix(" -->")) {
                 if active.is_some() || !comments.contains(&i) {
-                    errors.push(format!(
-                        "{at} [TR110] declaration nested or hidden by Markdown"
-                    ));
+                    errors.push(format!("{at} [TR110] declaration nested or hidden by Markdown"));
                 }
                 if let Some(header) = expected.remove(id) {
                     active = Some((i + 1, header));
                 } else {
-                    errors.push(format!(
-                        "{at} [TR111] unknown or duplicate declaration {id}"
-                    ));
+                    errors.push(format!("{at} [TR111] unknown or duplicate declaration {id}"));
                 }
             } else if line == "<!-- yu:end -->" {
                 if let Some((begin, header)) = active.take() {
@@ -89,14 +73,10 @@ pub fn validate(sources: &BTreeMap<String, String>) -> Result<()> {
                     errors.push(format!("{at} [TR112] extra yu:end"));
                 }
                 if !comments.contains(&i) {
-                    errors.push(format!(
-                        "{at} [TR113] blank line required before end marker"
-                    ));
+                    errors.push(format!("{at} [TR113] blank line required before end marker"));
                 }
             } else if line.trim_start().starts_with("<!-- yu:")
-                || (active.is_none()
-                    && marked
-                    && (line.trim().starts_with('|') || starts.contains(&i)))
+                || (active.is_none() && marked && (line.trim().starts_with('|') || starts.contains(&i)))
             {
                 errors.push(format!("{at} [TR114] undeclared table or invalid marker"));
             }

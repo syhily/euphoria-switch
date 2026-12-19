@@ -1,4 +1,5 @@
 use std::path::PathBuf;
+
 use yu_engine::patch::*;
 use yu_format::Codec;
 
@@ -10,10 +11,7 @@ fn temp_root(tag: &str) -> PathBuf {
         .duration_since(std::time::UNIX_EPOCH)
         .unwrap()
         .as_nanos();
-    let dir = base.join(format!(
-        "yu-patch-font-{tag}-{}-{unique}",
-        std::process::id()
-    ));
+    let dir = base.join(format!("yu-patch-font-{tag}-{}-{unique}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     dir
 }
@@ -148,9 +146,5 @@ fn static_lead_table_absent_or_ambiguous_is_none() {
     let mut both = Vec::new();
     both.extend_from_slice(&lead_table(Codec::Cp932));
     both.extend_from_slice(&lead_table(Codec::Gbk));
-    assert_eq!(
-        static_codec_in_bytes(&both),
-        None,
-        "both tables hit; no guessing"
-    );
+    assert_eq!(static_codec_in_bytes(&both), None, "both tables hit; no guessing");
 }

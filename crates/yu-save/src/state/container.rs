@@ -68,11 +68,7 @@ impl SaveState {
         mem_pack_block: Option<Vec<u8>>,
     ) -> Result<Vec<u8>, Diag> {
         let codec = self.block_codec.unwrap_or_default();
-        let version = match self
-            .container_version
-            .or(self.learned_version)
-            .or(target_version)
-        {
+        let version = match self.container_version.or(self.learned_version).or(target_version) {
             Some(version) => version,
             None => {
                 let version = codec.default_container_version();
@@ -127,13 +123,7 @@ impl SaveState {
                     };
                     writer.set_block(
                         fact.dno,
-                        yu_format::yssd::encode_block_body_with(
-                            codec,
-                            0,
-                            1,
-                            var_id,
-                            &payload.to_bytes(),
-                        ),
+                        yu_format::yssd::encode_block_body_with(codec, 0, 1, var_id, &payload.to_bytes()),
                     );
                 }
                 2 => {
@@ -144,15 +134,9 @@ impl SaveState {
                     }
                     let subs: Vec<yu_format::yssd::YssdSubBlockRaw<'_>> = raws
                         .iter()
-                        .map(|(var_id, raw)| yu_format::yssd::YssdSubBlockRaw {
-                            var_id: *var_id,
-                            raw,
-                        })
+                        .map(|(var_id, raw)| yu_format::yssd::YssdSubBlockRaw { var_id: *var_id, raw })
                         .collect();
-                    writer.set_block(
-                        fact.dno,
-                        yu_format::yssd::encode_multi_body_with(codec, &subs),
-                    );
+                    writer.set_block(fact.dno, yu_format::yssd::encode_multi_body_with(codec, &subs));
                 }
                 1 => {
                     let Some(image) = &fact.image else { continue };

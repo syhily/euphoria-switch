@@ -1,4 +1,5 @@
-use std::mem::{offset_of, size_of};
+use std::mem::offset_of;
+use std::mem::size_of;
 
 use yu_backend_deko3d::ffi::*;
 use yu_backend_deko3d::inline::*;
@@ -51,10 +52,7 @@ impl<T> Drop for Slot<T> {
 fn device_maker_defaults_clear_the_callbacks() {
     let bytes = applied::<DkDeviceMaker>(ONES, |maker| unsafe { dkDeviceMakerDefaults(maker) });
     assert!(bytes[..36].iter().all(|byte| *byte == 0));
-    assert!(
-        untouched(&bytes, 36..40),
-        "the tail padding is not part of the struct"
-    );
+    assert!(untouched(&bytes, 36..40), "the tail padding is not part of the struct");
 }
 
 #[test]
@@ -64,10 +62,7 @@ fn mem_block_maker_defaults_are_cpu_uncached_and_gpu_cached() {
     unsafe { dkMemBlockMakerDefaults(maker, device, 0x10000) };
     assert_eq!(maker.device as usize, device as usize);
     assert_eq!(maker.size, 0x10000);
-    assert_eq!(
-        maker.flags,
-        DkMemBlockFlags_CpuUncached | DkMemBlockFlags_GpuCached
-    );
+    assert_eq!(maker.flags, DkMemBlockFlags_CpuUncached | DkMemBlockFlags_GpuCached);
     assert!(maker.storage.is_null());
 }
 
@@ -85,10 +80,7 @@ fn queue_maker_defaults_match_the_header_limits() {
     unsafe { dkQueueMakerDefaults(maker, core::ptr::null_mut()) };
     assert_eq!(
         maker.flags,
-        DkQueueFlags_Graphics
-            | DkQueueFlags_Compute
-            | DkQueueFlags_MediumPrio
-            | DkQueueFlags_EnableZcull
+        DkQueueFlags_Graphics | DkQueueFlags_Compute | DkQueueFlags_MediumPrio | DkQueueFlags_EnableZcull
     );
     assert_eq!(maker.commandMemorySize, 0x1_0000);
     assert_eq!(maker.flushThreshold, 0x2000);
@@ -98,10 +90,7 @@ fn queue_maker_defaults_match_the_header_limits() {
     let bytes = applied::<DkQueueMaker>(ONES, |maker| unsafe {
         dkQueueMakerDefaults(maker, core::ptr::null_mut())
     });
-    assert!(
-        untouched(&bytes, 28..32),
-        "the tail padding is not part of the struct"
-    );
+    assert!(untouched(&bytes, 28..32), "the tail padding is not part of the struct");
 }
 
 #[test]
@@ -165,10 +154,7 @@ fn sampler_defaults_sample_nearest_with_repeat_wrapping() {
     assert_eq!((sampler.lodBias, sampler.lodSnap), (0.0, 0.0));
     assert!(!sampler.compareEnable);
     assert_eq!(sampler.compareOp, DkCompareOp::DkCompareOp_Less);
-    assert!(sampler
-        .borderColor
-        .iter()
-        .all(|color| unsafe { color.value_ui } == 0));
+    assert!(sampler.borderColor.iter().all(|color| unsafe { color.value_ui } == 0));
     assert_eq!(sampler.maxAnisotropy, 1.0);
     assert_eq!(
         sampler.reductionMode,
@@ -177,10 +163,7 @@ fn sampler_defaults_sample_nearest_with_repeat_wrapping() {
 
     let bytes = applied::<DkSampler>(ONES, |sampler| unsafe { dkSamplerDefaults(sampler) });
     let hole = offset_of!(DkSampler, compareOp) - 3..offset_of!(DkSampler, compareOp);
-    assert!(
-        untouched(&bytes, hole),
-        "the alignment hole is not part of the struct"
-    );
+    assert!(untouched(&bytes, hole), "the alignment hole is not part of the struct");
 }
 
 #[test]
@@ -204,8 +187,5 @@ fn swapchain_maker_defaults_copy_the_image_list() {
         )
     });
     assert_eq!(word(&bytes, 24), 2);
-    assert!(
-        untouched(&bytes, 28..32),
-        "the tail padding is not part of the struct"
-    );
+    assert!(untouched(&bytes, 28..32), "the tail padding is not part of the struct");
 }

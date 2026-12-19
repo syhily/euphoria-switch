@@ -16,10 +16,7 @@ pub(super) fn read_characters(
         "display_translation"
     };
     for item in items {
-        let key = item
-            .get("key")
-            .and_then(Value::as_str)
-            .unwrap_or("<character>");
+        let key = item.get("key").and_then(Value::as_str).unwrap_or("<character>");
         let Some(script_id) = item.get("script_id").and_then(Value::as_u64) else {
             report.warnings.push(format!(
                 "character {key}: missing script_id (legacy export); character-name replacement skipped"
@@ -33,10 +30,7 @@ pub(super) fn read_characters(
             continue;
         };
         let display_raw = item.get(match_field).and_then(Value::as_str).unwrap_or("");
-        let name_raw = item
-            .get("name_translation")
-            .and_then(Value::as_str)
-            .unwrap_or("");
+        let name_raw = item.get("name_translation").and_then(Value::as_str).unwrap_or("");
         let display_empty = display_raw.trim().is_empty();
         let name_empty = name_raw.trim().is_empty();
         if display_empty && name_empty {
@@ -51,19 +45,13 @@ pub(super) fn read_characters(
         } else {
             left.trim().to_string()
         };
-        let script_id = u32::try_from(script_id).map_err(|_| {
-            Failure::runtime(format!("character {key}: script_id out of u32 range"))
-        })?;
-        let pc = u32::try_from(pc)
-            .map_err(|_| Failure::runtime(format!("character {key}: pc out of u32 range")))?;
+        let script_id = u32::try_from(script_id)
+            .map_err(|_| Failure::runtime(format!("character {key}: script_id out of u32 range")))?;
+        let pc = u32::try_from(pc).map_err(|_| Failure::runtime(format!("character {key}: pc out of u32 range")))?;
         if !display_empty {
             pending.push(Pending {
                 origin: format!("character {key} match"),
-                target: PendingTarget::Call {
-                    script_id,
-                    pc,
-                    arg: 0,
-                },
+                target: PendingTarget::Call { script_id, pc, arg: 0 },
                 text: display_raw.to_string(),
                 codec: entry_codec(item),
             });
@@ -71,11 +59,7 @@ pub(super) fn read_characters(
         if !shown.is_empty() {
             pending.push(Pending {
                 origin: format!("character {key} name"),
-                target: PendingTarget::Call {
-                    script_id,
-                    pc,
-                    arg: 1,
-                },
+                target: PendingTarget::Call { script_id, pc, arg: 1 },
                 text: shown,
                 codec: entry_codec(item),
             });
@@ -95,10 +79,7 @@ pub(super) fn read_choices(
     };
     let mut filled = 0usize;
     for item in items {
-        let key = item
-            .get("key")
-            .and_then(Value::as_str)
-            .unwrap_or("<choice>");
+        let key = item.get("key").and_then(Value::as_str).unwrap_or("<choice>");
         let translation = item
             .get("translation")
             .and_then(Value::as_str)
@@ -123,13 +104,10 @@ pub(super) fn read_choices(
         pending.push(Pending {
             origin: format!("choice {key}"),
             target: PendingTarget::Call {
-                script_id: u32::try_from(script_id).map_err(|_| {
-                    Failure::runtime(format!("choice {key}: script_id out of u32 range"))
-                })?,
-                pc: u32::try_from(pc)
-                    .map_err(|_| Failure::runtime(format!("choice {key}: pc out of u32 range")))?,
-                arg: u32::try_from(arg)
-                    .map_err(|_| Failure::runtime(format!("choice {key}: arg out of u32 range")))?,
+                script_id: u32::try_from(script_id)
+                    .map_err(|_| Failure::runtime(format!("choice {key}: script_id out of u32 range")))?,
+                pc: u32::try_from(pc).map_err(|_| Failure::runtime(format!("choice {key}: pc out of u32 range")))?,
+                arg: u32::try_from(arg).map_err(|_| Failure::runtime(format!("choice {key}: arg out of u32 range")))?,
             },
             text: translation,
             codec: entry_codec(item),
@@ -145,10 +123,7 @@ pub(super) fn read_literals(document: &Value, pending: &mut Vec<Pending>) -> Res
         return Ok(());
     };
     for item in items {
-        let key = item
-            .get("key")
-            .and_then(Value::as_str)
-            .unwrap_or("<literal>");
+        let key = item.get("key").and_then(Value::as_str).unwrap_or("<literal>");
         let translation = item
             .get("translation")
             .and_then(Value::as_str)
@@ -216,12 +191,10 @@ pub(super) fn read_text(
                 pending.push(Pending {
                     origin: key.to_string(),
                     target: PendingTarget::Word {
-                        script_id: u32::try_from(script_id).map_err(|_| {
-                            Failure::runtime(format!("word {key}: script_id out of u32 range"))
-                        })?,
-                        pc: u32::try_from(pc).map_err(|_| {
-                            Failure::runtime(format!("word {key}: pc out of u32 range"))
-                        })?,
+                        script_id: u32::try_from(script_id)
+                            .map_err(|_| Failure::runtime(format!("word {key}: script_id out of u32 range")))?,
+                        pc: u32::try_from(pc)
+                            .map_err(|_| Failure::runtime(format!("word {key}: pc out of u32 range")))?,
                     },
                     text: translation,
                     codec: entry_codec(item),
@@ -245,9 +218,9 @@ pub(super) fn read_text(
                     Some("macro") => UnitKind::Macro,
                     Some("text") | None => UnitKind::Text,
                     Some(other) => {
-                        report.warnings.push(format!(
-                            "scenario {key}: unknown kind `{other}`, treating as text"
-                        ));
+                        report
+                            .warnings
+                            .push(format!("scenario {key}: unknown kind `{other}`, treating as text"));
                         UnitKind::Text
                     }
                 };
@@ -262,12 +235,10 @@ pub(super) fn read_text(
                     origin: key.to_string(),
                     target: PendingTarget::Scenario {
                         file,
-                        line: u32::try_from(line).map_err(|_| {
-                            Failure::runtime(format!("scenario {key}: line out of u32 range"))
-                        })?,
-                        seq: u32::try_from(seq).map_err(|_| {
-                            Failure::runtime(format!("scenario {key}: seq out of u32 range"))
-                        })?,
+                        line: u32::try_from(line)
+                            .map_err(|_| Failure::runtime(format!("scenario {key}: line out of u32 range")))?,
+                        seq: u32::try_from(seq)
+                            .map_err(|_| Failure::runtime(format!("scenario {key}: seq out of u32 range")))?,
                         kind,
                         macro_name,
                     },

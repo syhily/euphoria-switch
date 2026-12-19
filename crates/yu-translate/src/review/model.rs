@@ -1,6 +1,9 @@
-use super::*;
-use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
+
+use serde::Deserialize;
+use serde::Serialize;
+
+use super::*;
 
 pub type Rows = Vec<Value>;
 pub type Choices = BTreeMap<String, BTreeMap<String, Choice>>;
@@ -14,11 +17,7 @@ pub enum Base {
 #[serde(untagged)]
 pub enum Choice {
     Pick(Base),
-    Edit {
-        kind: Custom,
-        base: Base,
-        text: String,
-    },
+    Edit { kind: Custom, base: Base, text: String },
 }
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
 #[serde(rename_all = "lowercase")]
@@ -37,8 +36,7 @@ pub fn parse_rows(bytes: &[u8], path: &str) -> Result<Rows> {
         if line.trim().is_empty() {
             continue;
         }
-        let row: Value =
-            serde_json::from_str(line).with_context(|| format!("{path}:{} invalid JSON", i + 1))?;
+        let row: Value = serde_json::from_str(line).with_context(|| format!("{path}:{} invalid JSON", i + 1))?;
         let k = row["key"]
             .as_str()
             .with_context(|| format!("{path}:{} missing key", i + 1))?;
@@ -83,10 +81,7 @@ impl Scene {
         }
     }
     pub fn pair(&self, k: &str) -> Result<(Option<&Value>, Option<&Value>)> {
-        let (a, b) = self
-            .pairs
-            .get(k)
-            .with_context(|| format!("unknown entry {k}"))?;
+        let (a, b) = self.pairs.get(k).with_context(|| format!("unknown entry {k}"))?;
         if let Some(offers) = &self.offers {
             let local = b.map(|i| &self.work[i]);
             return Ok((local, offers.get(k).map(|o| &o.row).or(local)));
@@ -124,10 +119,7 @@ impl Scene {
         self.merged_from(if commit { &self.head } else { &self.work }, choices)
     }
     pub fn merged_remote(&self, choices: &BTreeMap<String, Choice>) -> Result<Rows> {
-        let remote = self
-            .remote
-            .as_ref()
-            .context("PR source snapshot required")?;
+        let remote = self.remote.as_ref().context("PR source snapshot required")?;
         self.merged_from(remote, choices)
     }
     fn merged_from(&self, src: &Rows, choices: &BTreeMap<String, Choice>) -> Result<Rows> {

@@ -77,17 +77,11 @@ pub fn tokenize_stateful(line: &[u8], codec: yu_format::Codec, state: &mut LexSt
                 };
 
                 if b == b'#' && line.get(i + 1) == Some(&b'=') {
-                    out.push(Token {
-                        code,
-                        text: vec![b'#'],
-                    });
+                    out.push(Token { code, text: vec![b'#'] });
                     i += 2;
                     continue;
                 }
-                out.push(Token {
-                    code,
-                    text: vec![b],
-                });
+                out.push(Token { code, text: vec![b] });
                 i += 1;
             }
             b'"' => {

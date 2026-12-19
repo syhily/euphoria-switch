@@ -1,8 +1,8 @@
 use yu_model::input::InputSettings;
-use yu_test_support::evidence;
-use yu_test_support::evidence::{get, int};
-
 use yu_platform::input::*;
+use yu_test_support::evidence;
+use yu_test_support::evidence::get;
+use yu_test_support::evidence::int;
 
 #[test]
 fn key_codes_match_abi() {
@@ -24,18 +24,9 @@ fn key_codes_match_abi() {
 
 #[test]
 fn pointer_and_wheel_map_to_engine_buttons() {
-    assert_eq!(
-        PointerButton::from_index(0).unwrap().name(),
-        Some("MOUSE_L")
-    );
-    assert_eq!(
-        PointerButton::from_index(1).unwrap().name(),
-        Some("MOUSE_M")
-    );
-    assert_eq!(
-        PointerButton::from_index(2).unwrap().name(),
-        Some("MOUSE_R")
-    );
+    assert_eq!(PointerButton::from_index(0).unwrap().name(), Some("MOUSE_L"));
+    assert_eq!(PointerButton::from_index(1).unwrap().name(), Some("MOUSE_M"));
+    assert_eq!(PointerButton::from_index(2).unwrap().name(), Some("MOUSE_R"));
     assert_eq!(PointerButton::from_index(3).unwrap().name(), None);
     assert_eq!(wheel_button(120.0), Some("MOUSE_U"));
     assert_eq!(wheel_button(-120.0), Some("MOUSE_D"));
@@ -48,15 +39,9 @@ fn cursor_mode_policy_matches_manual() {
         mouse_mode: 0,
         ..Default::default()
     };
-    assert!(
-        !cursor_visible(&s, CursorClock::default()),
-        "MODE 0 stays hidden"
-    );
+    assert!(!cursor_visible(&s, CursorClock::default()), "MODE 0 stays hidden");
     s.mouse_mode = 2;
-    assert!(
-        cursor_visible(&s, CursorClock::default()),
-        "MODE 2 stays visible"
-    );
+    assert!(cursor_visible(&s, CursorClock::default()), "MODE 2 stays visible");
     s.mouse_mode = 1;
     s.mouse_time_ms = 2500;
     let clock = CursorClock {
@@ -75,20 +60,14 @@ fn cursor_mode_policy_matches_manual() {
         last_move_ms: 5_000,
         ..Default::default()
     };
-    assert!(
-        !cursor_visible(&s, clock),
-        "hidden after TIME without input"
-    );
+    assert!(!cursor_visible(&s, clock), "hidden after TIME without input");
     let clock = CursorClock {
         now_ms: 12_000,
         last_keyboard_ms: 9_000,
         last_move_ms: 11_000,
         ..Default::default()
     };
-    assert!(
-        cursor_visible(&s, clock),
-        "mouse input makes it visible again"
-    );
+    assert!(cursor_visible(&s, clock), "mouse input makes it visible again");
 }
 
 #[test]
@@ -160,9 +139,7 @@ fn load_cursor_id(calls: &str) -> i64 {
     let needle = "\"LoadCursorA\",0,";
     let start = calls.find(needle).expect("LoadCursorA call") + needle.len();
     let rest = &calls[start..];
-    let end = rest
-        .find(|c: char| !c.is_ascii_digit())
-        .unwrap_or(rest.len());
+    let end = rest.find(|c: char| !c.is_ascii_digit()).unwrap_or(rest.len());
     rest[..end].parse().expect("cursor id")
 }
 
@@ -231,11 +208,7 @@ fn frame_loop_cursor_vectors_drive_cursor_frame() {
                 .unwrap_or(0)
         };
         let settings = InputSettings {
-            mouse_mode: if int(row("state.autohide")) != 0 {
-                1
-            } else {
-                0
-            },
+            mouse_mode: if int(row("state.autohide")) != 0 { 1 } else { 0 },
             mouse_time_ms: int(row("state.time")),
             move_reactive: int(row("state.move")) != 0,
             click_reactive: int(row("state.click")) != 0,
@@ -252,29 +225,13 @@ fn frame_loop_cursor_vectors_drive_cursor_frame() {
         };
         let now = int(row("state.now")) as u64;
         let out = cursor_frame(&settings, state, input, now);
-        assert_eq!(
-            out.state.shown,
-            int(row("cursor_shown_59675c")) != 0,
-            "{name} shown"
-        );
-        assert_eq!(
-            i64::from(out.command),
-            int(row("cursor_cmd_7e05dc")),
-            "{name} command"
-        );
-        assert_eq!(
-            out.state.awake,
-            int(row("win_awake_2b9")) != 0,
-            "{name} awake"
-        );
+        assert_eq!(out.state.shown, int(row("cursor_shown_59675c")) != 0, "{name} shown");
+        assert_eq!(i64::from(out.command), int(row("cursor_cmd_7e05dc")), "{name} command");
+        assert_eq!(out.state.awake, int(row("win_awake_2b9")) != 0, "{name} awake");
         let time_calls = int(row("time_calls"));
         assert_eq!(out.time_requested, time_calls > 0, "{name} time");
         if time_calls == 0 {
-            assert_eq!(
-                out.state.wake_ms as i64,
-                int(row("win_wake_2bc")),
-                "{name} wake"
-            );
+            assert_eq!(out.state.wake_ms as i64, int(row("win_wake_2bc")), "{name} wake");
         }
     }
 }

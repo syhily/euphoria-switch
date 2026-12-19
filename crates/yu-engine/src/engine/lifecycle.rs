@@ -24,20 +24,14 @@ impl Engine {
         indices: &[i64],
         value: &yu_vm::value::Value,
     ) -> Option<Result<(), yu_diag::Diag>> {
-        self.vm
-            .as_mut()
-            .map(|vm| vm.store_mut().write(var, indices, value))
+        self.vm.as_mut().map(|vm| vm.store_mut().write(var, indices, value))
     }
 
     pub fn vm_time(&self) -> Option<(u32, u32)> {
         self.vm.as_ref().map(|vm| (vm.tick_now_ms(), vm.start_ms()))
     }
 
-    pub fn read_sysvar(
-        &self,
-        id: u16,
-        indices: &[i64],
-    ) -> Option<Result<yu_vm::value::Value, yu_diag::Diag>> {
+    pub fn read_sysvar(&self, id: u16, indices: &[i64]) -> Option<Result<yu_vm::value::Value, yu_diag::Diag>> {
         self.vm.as_ref().map(|vm| vm.debug_sysvar(id, indices))
     }
 
@@ -91,10 +85,7 @@ impl Engine {
     }
 
     pub fn take_diags(&mut self) -> Vec<yu_diag::Diag> {
-        self.vm
-            .as_mut()
-            .map(|vm| vm.take_diags())
-            .unwrap_or_default()
+        self.vm.as_mut().map(|vm| vm.take_diags()).unwrap_or_default()
     }
 
     pub fn set_registry_host(&mut self, host: Box<dyn yu_vm::event::RegistryHost>) {
@@ -122,12 +113,7 @@ impl Engine {
         }
     }
 
-    pub fn answer_dialog(
-        &mut self,
-        id: u64,
-        button: u8,
-        text: Option<&[u8]>,
-    ) -> Result<(), yu_diag::Diag> {
+    pub fn answer_dialog(&mut self, id: u64, button: u8, text: Option<&[u8]>) -> Result<(), yu_diag::Diag> {
         match self.vm.as_mut() {
             Some(vm) => vm.answer_dialog(id, button, text),
             None => Err(yu_vm::diag::recoverable(
@@ -140,9 +126,7 @@ impl Engine {
 
     #[doc(hidden)]
     pub fn debug_text_state(&self) -> Option<(Vec<u8>, Vec<u8>)> {
-        self.vm
-            .as_ref()
-            .map(|vm| (vm.text_bytes().to_vec(), vm.text_flags()))
+        self.vm.as_ref().map(|vm| (vm.text_bytes().to_vec(), vm.text_flags()))
     }
 
     #[doc(hidden)]

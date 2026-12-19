@@ -146,12 +146,7 @@ impl Scheduler {
         report
     }
 
-    pub(super) fn step_frame(
-        &mut self,
-        exec: &mut dyn TaskExecutor,
-        now_ms: u32,
-        report: &mut ChainReport,
-    ) {
+    pub(super) fn step_frame(&mut self, exec: &mut dyn TaskExecutor, now_ms: u32, report: &mut ChainReport) {
         let stamp = self.frame;
         let mut nodes = std::mem::take(&mut self.nodes);
 

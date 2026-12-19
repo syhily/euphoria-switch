@@ -1,8 +1,8 @@
 use yu_diag::code;
+use yu_vfs::DataSource;
 use yu_vfs::codec::Codec;
 use yu_vfs::key::LookupKey;
 use yu_vfs::mem::MemSource;
-use yu_vfs::DataSource;
 
 #[test]
 fn insert_and_read_with_case_folding() {

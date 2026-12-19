@@ -15,9 +15,7 @@ pub(super) fn write_file(
         Err(error) => {
             report.failed += 1;
             if report.errors.len() < 100 {
-                report
-                    .errors
-                    .push(format!("{virtual_path}: read failed: {error}"));
+                report.errors.push(format!("{virtual_path}: read failed: {error}"));
             }
             manifest.record(virtual_path, "file", None, Some(target), "read-error");
             return;
@@ -25,22 +23,14 @@ pub(super) fn write_file(
     };
     if target.exists() && !force {
         report.skipped += 1;
-        manifest.record(
-            virtual_path,
-            "file",
-            Some(data.len() as u64),
-            Some(target),
-            "exists",
-        );
+        manifest.record(virtual_path, "file", Some(data.len() as u64), Some(target), "exists");
         return;
     }
     if let Some(parent) = target.parent() {
         if let Err(error) = fs::create_dir_all(parent) {
             report.failed += 1;
             if report.errors.len() < 100 {
-                report
-                    .errors
-                    .push(format!("{virtual_path}: mkdir failed: {error}"));
+                report.errors.push(format!("{virtual_path}: mkdir failed: {error}"));
             }
             manifest.record(
                 virtual_path,
@@ -64,20 +54,12 @@ pub(super) fn write_file(
             Ok(()) => {
                 report.files += 1;
                 report.bytes += data.len() as u64;
-                manifest.record(
-                    virtual_path,
-                    "file",
-                    Some(data.len() as u64),
-                    Some(target),
-                    "ok",
-                );
+                manifest.record(virtual_path, "file", Some(data.len() as u64), Some(target), "ok");
             }
             Err(error) => {
                 report.failed += 1;
                 if report.errors.len() < 100 {
-                    report
-                        .errors
-                        .push(format!("{virtual_path}: write failed: {error}"));
+                    report.errors.push(format!("{virtual_path}: write failed: {error}"));
                 }
                 manifest.record(
                     virtual_path,
@@ -91,9 +73,7 @@ pub(super) fn write_file(
         Err(error) => {
             report.failed += 1;
             if report.errors.len() < 100 {
-                report
-                    .errors
-                    .push(format!("{virtual_path}: create failed: {error}"));
+                report.errors.push(format!("{virtual_path}: create failed: {error}"));
             }
             manifest.record(
                 virtual_path,

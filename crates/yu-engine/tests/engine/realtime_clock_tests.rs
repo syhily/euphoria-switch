@@ -1,4 +1,6 @@
-use std::time::{Duration, Instant};
+use std::time::Duration;
+use std::time::Instant;
+
 use yu_engine::engine::RealtimeClock;
 
 #[test]
@@ -30,10 +32,7 @@ fn clearing_cap_restores_lossless_clock() {
     clock.cap_ms = None;
     let (now_ms, delta_ms, dropped_ms) = clock.advance(t0 + Duration::from_millis(1400));
     assert_eq!((now_ms, delta_ms, dropped_ms), (1200, 700, 0));
-    assert_eq!(
-        clock.dropped_total_ms, 200,
-        "no new drops once the cap is cleared"
-    );
+    assert_eq!(clock.dropped_total_ms, 200, "no new drops once the cap is cleared");
 }
 
 #[test]
@@ -44,8 +43,7 @@ fn pause_reset_discards_without_rewinding() {
     assert_eq!(before, 100);
 
     clock.reset(t0 + Duration::from_secs(5));
-    let (after, delta_ms, _) =
-        clock.advance(t0 + Duration::from_secs(5) + Duration::from_millis(16));
+    let (after, delta_ms, _) = clock.advance(t0 + Duration::from_secs(5) + Duration::from_millis(16));
     assert_eq!(after, 116);
     assert_eq!(delta_ms, 16);
 }

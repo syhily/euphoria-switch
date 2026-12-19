@@ -1,6 +1,9 @@
-mod draw_group;
-pub(super) use draw_group::draw_op;
-pub use draw_group::{draw_direct_normal, draw_image};
+mod image;
+mod layer;
+mod op;
+pub use image::draw_direct_normal;
+pub use image::draw_image;
+pub(super) use op::draw_op;
 
 use super::*;
 
@@ -20,9 +23,7 @@ impl Snapshot {
         let input = surface.clone();
         Self::Pending {
             canvas: input.canvas(),
-            pixels: std::cell::LazyCell::new(Box::new(move || {
-                Arc::new(Surface::from_frozen(&input))
-            })),
+            pixels: std::cell::LazyCell::new(Box::new(move || Arc::new(Surface::from_frozen(&input)))),
         }
     }
 

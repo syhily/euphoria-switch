@@ -22,23 +22,15 @@ fn skip_reuses_output_and_preserves_the_dirty_frame() {
         yu_vm::event::ArgValue::new(7, yu_vm::value::Value::Int(1)),
         yu_vm::event::ArgValue::new(1, yu_vm::value::Value::Int(1)),
     ];
-    engine.state.as_ref().unwrap().borrow_mut().apply_cg_parts(
-        b"SKIP_TEST",
-        None,
-        &args,
-        engine.frame,
-        None,
-        None,
-    );
+    engine
+        .state
+        .as_ref()
+        .unwrap()
+        .borrow_mut()
+        .apply_cg_parts(b"SKIP_TEST", None, &args, engine.frame, None, None);
     let path = yu_gfx::path::normalize(b"SKIP_TEST", None, false).path;
     assert!(
-        engine
-            .state
-            .as_ref()
-            .unwrap()
-            .borrow()
-            .layer(&path)
-            .is_some(),
+        engine.state.as_ref().unwrap().borrow().layer(&path).is_some(),
         "the test layer must be created"
     );
     let skipped = engine.tick().unwrap();
@@ -55,7 +47,10 @@ fn skip_reuses_output_and_preserves_the_dirty_frame() {
 
 #[test]
 fn decoder_table_matches_the_real_decoder_on_every_command() {
-    use yu_test_support::evidence::{children, get, int, ints};
+    use yu_test_support::evidence::children;
+    use yu_test_support::evidence::get;
+    use yu_test_support::evidence::int;
+    use yu_test_support::evidence::ints;
     let sdk = evidence!("p3_decoder_table_vectors.flat.tsv");
     let game = evidence!("p3_decoder_table_vectors_game.flat.tsv");
     for (path, value) in &sdk {
@@ -69,10 +64,7 @@ fn decoder_table_matches_the_real_decoder_on_every_command() {
     assert_eq!(get(&diff, "differing_leaves"), "1");
     assert_eq!(get(&diff, "leaves.0.path"), "\"jump_table\"");
     let check = evidence!("sdk_game_address_check.flat.tsv");
-    assert_eq!(
-        get(&diff, "twins.decoder"),
-        get(&check, "code.decoder.generated")
-    );
+    assert_eq!(get(&diff, "twins.decoder"), get(&check, "code.decoder.generated"));
     assert_eq!(int(get(&sdk, "ysc_version")), 474);
     assert_eq!(int(get(&sdk, "command_count")), 104);
     assert_eq!(int(get(&sdk, "keyword_count")), 925);
@@ -94,15 +86,7 @@ fn decoder_table_matches_the_real_decoder_on_every_command() {
     opts.backend = Backend::Soft;
     opts.render = false;
     let engine = Engine::new(project, opts).unwrap();
-    let table = engine
-        .vm
-        .as_ref()
-        .unwrap()
-        .tables()
-        .boot
-        .yscm
-        .format
-        .clone();
+    let table = engine.vm.as_ref().unwrap().tables().boot.yscm.format.clone();
     let commands = children(&sdk, "commands");
     assert_eq!(commands.len(), 104);
     assert_eq!(table.commands.len(), 104);
@@ -126,31 +110,16 @@ fn decoder_table_matches_the_real_decoder_on_every_command() {
                 .join(",")
         );
         assert_eq!(get(&sdk, &format!("{base}.kw")), &kw_text, "{base}.kw");
-        assert_eq!(
-            int(get(&sdk, &format!("{base}.none.ret"))),
-            0,
-            "{base}.none"
-        );
+        assert_eq!(int(get(&sdk, &format!("{base}.none.ret"))), 0, "{base}.none");
         assert_eq!(get(&sdk, &format!("{base}.none.errors")), "[]");
-        assert_eq!(
-            int(get(&sdk, &format!("{base}.full.ret"))),
-            0,
-            "{base}.full"
-        );
+        assert_eq!(int(get(&sdk, &format!("{base}.full.ret"))), 0, "{base}.full");
         assert_eq!(get(&sdk, &format!("{base}.full.errors")), "[]");
         let has = |path: String| sdk.iter().any(|(k, _)| *k == path);
         for (j, arg) in cmd.args.iter().enumerate() {
             if arg.flag & 1 != 0 {
-                assert_eq!(
-                    get(&sdk, &format!("{base}.full.strs.{j}")),
-                    "\"S\"",
-                    "{base}.strs.{j}"
-                );
+                assert_eq!(get(&sdk, &format!("{base}.full.strs.{j}")), "\"S\"", "{base}.strs.{j}");
             } else if arg.flag & 2 == 0 {
-                assert!(
-                    has(format!("{base}.full.ints.{j}")),
-                    "{base}.ints.{j} decoded"
-                );
+                assert!(has(format!("{base}.full.ints.{j}")), "{base}.ints.{j} decoded");
             } else {
                 assert!(
                     ints(get(&sdk, &format!("{base}.full.var_ref_skipped"))).contains(&(j as i64)),
@@ -168,26 +137,13 @@ fn decoder_table_matches_the_real_decoder_on_every_command() {
                     get(&sdk, &format!("{r}.name")),
                     &format!("\"{}\"", cmd.args[kw_index].name)
                 );
-                assert_eq!(
-                    int(get(&sdk, &format!("{r}.kind"))),
-                    i64::from(cmd.args[kw_index].kind)
-                );
+                assert_eq!(int(get(&sdk, &format!("{r}.kind"))), i64::from(cmd.args[kw_index].kind));
                 for (which, below) in [("low", true), ("high", false)] {
                     if has(format!("{r}.{which}.ret")) {
                         range_checks += 1;
-                        assert_eq!(
-                            int(get(&sdk, &format!("{r}.{which}.ret"))),
-                            -1,
-                            "{r}.{which}"
-                        );
-                        if let Some(code) =
-                            expected_error(i64::from(cmd.args[kw_index].kind), below)
-                        {
-                            assert_eq!(
-                                ints(get(&sdk, &format!("{r}.{which}.errors"))),
-                                [code],
-                                "{r}.{which}"
-                            );
+                        assert_eq!(int(get(&sdk, &format!("{r}.{which}.ret"))), -1, "{r}.{which}");
+                        if let Some(code) = expected_error(i64::from(cmd.args[kw_index].kind), below) {
+                            assert_eq!(ints(get(&sdk, &format!("{r}.{which}.errors"))), [code], "{r}.{which}");
                         }
                     }
                 }

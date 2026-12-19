@@ -120,10 +120,7 @@ pub enum VmEvent {
 }
 
 impl VmEvent {
-    pub fn domain_args<'a>(
-        &'a self,
-        yscm: &'a crate::tables::YscmTable,
-    ) -> Option<Vec<DomainArg<'a>>> {
+    pub fn domain_args<'a>(&'a self, yscm: &'a crate::tables::YscmTable) -> Option<Vec<DomainArg<'a>>> {
         let VmEvent::DomainCall { name, args, .. } = self else {
             return None;
         };

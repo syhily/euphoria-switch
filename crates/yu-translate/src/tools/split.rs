@@ -1,10 +1,6 @@
 use super::*;
 
-const VARIANTS: [(&str, &str); 3] = [
-    ("", "translation"),
-    (".jp", "japanese"),
-    (".human", "human"),
-];
+const VARIANTS: [(&str, &str); 3] = [("", "translation"), (".jp", "japanese"), (".human", "human")];
 fn sources(p: &Project) -> Result<BTreeMap<PathBuf, Rows>> {
     let mut expected = BTreeMap::new();
     let mut result: BTreeMap<PathBuf, Rows> = BTreeMap::new();
@@ -79,10 +75,7 @@ pub fn check(p: &Project) -> Result<(usize, usize)> {
                 let k = key(&row);
                 ensure!(row[column].is_string(), "{k}: missing {column}");
                 if suffix.is_empty() {
-                    ensure!(
-                        seen.insert(k.to_owned()),
-                        "duplicate key across scenes: {k}"
-                    );
+                    ensure!(seen.insert(k.to_owned()), "duplicate key across scenes: {k}");
                     ensure!(
                         row.get("script_id").is_none_or(|id| id == sid),
                         "{k}: script_id does not match scene"
@@ -94,10 +87,7 @@ pub fn check(p: &Project) -> Result<(usize, usize)> {
             if suffix.is_empty() {
                 original = keys;
             } else {
-                ensure!(
-                    keys == original,
-                    "s{sid}{suffix}: key does not match manuscript"
-                );
+                ensure!(keys == original, "s{sid}{suffix}: key does not match manuscript");
             }
         }
     }
@@ -106,19 +96,14 @@ pub fn check(p: &Project) -> Result<(usize, usize)> {
 pub fn run(p: &Project, mut args: Vec<String>) -> Result<i32> {
     let apply = flag(&mut args, "--apply");
     let check_only = flag(&mut args, "--check");
-    ensure!(
-        args.is_empty() && !(apply && check_only),
-        "split [--check | --apply]"
-    );
+    ensure!(args.is_empty() && !(apply && check_only), "split [--check | --apply]");
     if !VARIANTS
         .iter()
         .any(|(s, _)| p.input.join(format!("text{s}.jsonl")).exists())
     {
         ensure!(!apply, "missing merged source files");
         let (n, count) = check(p)?;
-        println!(
-            "Validation passed: {n} files, {count} entries, three-version keys match one-to-one"
-        );
+        println!("Validation passed: {n} files, {count} entries, three-version keys match one-to-one");
         return Ok(0);
     }
     let output = sources(p)?;
@@ -133,11 +118,7 @@ pub fn run(p: &Project, mut args: Vec<String>) -> Result<i32> {
             pending.push((path, serialize(&rows)));
         }
     }
-    println!(
-        "Scene changes: {} files, stale {}",
-        pending.len(),
-        stale.len()
-    );
+    println!("Scene changes: {} files, stale {}", pending.len(), stale.len());
     if !apply {
         return Ok(i32::from(!pending.is_empty() || !stale.is_empty()));
     }

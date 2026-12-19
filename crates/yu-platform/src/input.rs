@@ -181,8 +181,7 @@ pub fn cursor_visible(settings: &InputSettings, clock: CursorClock) -> bool {
                     0
                 });
             if clock.last_keyboard_ms > last_mouse {
-                clock.now_ms.saturating_sub(clock.last_keyboard_ms)
-                    < settings.mouse_time_ms.max(0) as u64
+                clock.now_ms.saturating_sub(clock.last_keyboard_ms) < settings.mouse_time_ms.max(0) as u64
             } else {
                 true
             }
@@ -214,12 +213,7 @@ pub struct CursorFrame {
     pub time_requested: bool,
 }
 
-pub fn cursor_frame(
-    settings: &InputSettings,
-    state: CursorState,
-    input: CursorInput,
-    now_ms: u64,
-) -> CursorFrame {
+pub fn cursor_frame(settings: &InputSettings, state: CursorState, input: CursorInput, now_ms: u64) -> CursorFrame {
     let autohide = settings.mouse_mode == 1;
     let time_ms = settings.mouse_time_ms.max(0) as u64;
     let mut shown = state.shown;
@@ -252,11 +246,7 @@ pub fn cursor_frame(
         }
     }
     CursorFrame {
-        state: CursorState {
-            shown,
-            awake,
-            wake_ms,
-        },
+        state: CursorState { shown, awake, wake_ms },
         command,
         time_requested,
     }

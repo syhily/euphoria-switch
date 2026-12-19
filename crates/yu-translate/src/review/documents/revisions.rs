@@ -5,15 +5,8 @@ impl Index {
     pub fn baseline(&self) -> Value {
         json!({"sources":self.sources,"bindings":self.contract.bindings})
     }
-    pub(in crate::review) fn previous(
-        snapshot: &Value,
-        aux: bool,
-        checks_fallback: Option<&str>,
-    ) -> Result<Self> {
-        let mut index = Self::from_sources(
-            serde_json::from_value(snapshot["sources"].clone())?,
-            checks_fallback,
-        )?;
+    pub(in crate::review) fn previous(snapshot: &Value, aux: bool, checks_fallback: Option<&str>) -> Result<Self> {
+        let mut index = Self::from_sources(serde_json::from_value(snapshot["sources"].clone())?, checks_fallback)?;
         index.contract.bindings = serde_json::from_value(snapshot["bindings"].clone())?;
         if aux {
             index.link_choices();
@@ -31,14 +24,10 @@ impl Index {
                 return Ok(true);
             }
         }
-        Ok(self.contract.bindings
-            != crate::bindings::Bindings::load(&root.join("switch/translate"))?)
+        Ok(self.contract.bindings != crate::bindings::Bindings::load(&root.join("switch/translate"))?)
     }
     pub fn verify_files(&self, root: &Path) -> Result<()> {
-        ensure!(
-            !self.files_changed(root)?,
-            "契约、角色表或绑定已更新，请重新生成审校页"
-        );
+        ensure!(!self.files_changed(root)?, "契约、角色表或绑定已更新，请重新生成审校页");
         Ok(())
     }
     fn citation(&self, id: &str) -> String {
@@ -90,12 +79,7 @@ impl Index {
             rules.insert(format!("名签：{prefix}"));
         }
         for f in self.catalog.evaluate(k, jp, text) {
-            rules.insert(format!(
-                "{} · {} · {}",
-                f.message(),
-                f.reason,
-                self.citation(f.doc)
-            ));
+            rules.insert(format!("{} · {} · {}", f.message(), f.reason, self.citation(f.doc)));
             if f.violation {
                 rank = rank.max(if f.level.blocking() { 2 } else { 1 });
             }
@@ -108,11 +92,7 @@ impl Index {
                 }
             }
         }
-        for doc in address
-            .into_iter()
-            .flatten()
-            .filter_map(|a| a["doc"].as_str())
-        {
+        for doc in address.into_iter().flatten().filter_map(|a| a["doc"].as_str()) {
             rules.insert(self.citation(doc));
         }
         for name in speakers {
@@ -122,12 +102,7 @@ impl Index {
         }
         (rules, rank)
     }
-    pub(in crate::review) fn changes(
-        &self,
-        old: &Index,
-        scene: &Scene,
-        state: &Value,
-    ) -> BTreeMap<String, Value> {
+    pub(in crate::review) fn changes(&self, old: &Index, scene: &Scene, state: &Value) -> BTreeMap<String, Value> {
         let mut result = BTreeMap::new();
         let prior = old.context(scene);
         let current = self.context(scene);
@@ -147,12 +122,7 @@ impl Index {
             let choice = &state["choices"][&scene.id][k];
             let work = translation(r).unwrap_or("");
             let text = if choice == "old" {
-                scene
-                    .pair(k)
-                    .ok()
-                    .and_then(|p| p.0)
-                    .and_then(translation)
-                    .unwrap_or("")
+                scene.pair(k).ok().and_then(|p| p.0).and_then(translation).unwrap_or("")
             } else {
                 choice["text"].as_str().unwrap_or(work)
             };
@@ -161,12 +131,7 @@ impl Index {
             for base in ["old", "new"] {
                 if let Some(draft) = state["drafts"][format!("{k}:{base}")].as_str() {
                     for (index, set) in [(old, &mut before), (self, &mut after)] {
-                        for f in index
-                            .catalog
-                            .evaluate(k, jp, draft)
-                            .into_iter()
-                            .filter(|f| f.violation)
-                        {
+                        for f in index.catalog.evaluate(k, jp, draft).into_iter().filter(|f| f.violation) {
                             set.insert(format!("草稿：{} · {}", f.message(), f.reason));
                         }
                         for (id, spec) in index.contract.check(k, draft, jp) {
@@ -186,10 +151,7 @@ impl Index {
             let added = after.difference(&before).collect::<Vec<_>>();
             let status = if rank == 2 {
                 "明确违反"
-            } else if rank == 1
-                || added.is_empty()
-                || added.iter().any(|s| !s.starts_with("固定："))
-            {
+            } else if rank == 1 || added.is_empty() || added.iter().any(|s| !s.starts_with("固定：")) {
                 "需重审"
             } else {
                 "现稿符合"

@@ -94,8 +94,7 @@ impl TextComposer {
             }
         }
         for entry in renderer.source().catalog() {
-            let renamed =
-                host_bytes.is_some() && renderer.source().is_engine_default_family(&entry.name);
+            let renamed = host_bytes.is_some() && renderer.source().is_engine_default_family(&entry.name);
             let bytes = if renamed {
                 host_bytes.clone().expect("checked above")
             } else {
@@ -235,11 +234,7 @@ impl TextComposer {
         }
     }
 
-    pub(crate) fn default_face_for(
-        &self,
-        source: &FontSource,
-        host_default: Option<&str>,
-    ) -> Option<yu_font::FaceId> {
+    pub(crate) fn default_face_for(&self, source: &FontSource, host_default: Option<&str>) -> Option<yu_font::FaceId> {
         if let Some(name) = host_default {
             if let Some(face) = source.find_family_prefer(name, yu_font::FaceOrigin::Embedded) {
                 return Some(face);
@@ -345,10 +340,7 @@ impl TextComposer {
         face
     }
 
-    pub(crate) fn font_style(
-        &mut self,
-        style: &yu_gfx::TextStyle,
-    ) -> Option<(FontStyle, u16, FaceFallback)> {
+    pub(crate) fn font_style(&mut self, style: &yu_gfx::TextStyle) -> Option<(FontStyle, u16, FaceFallback)> {
         let key = FaceKey::of_style(style);
         let (face, fallback) = self.resolve_face(&key)?;
 
@@ -368,8 +360,7 @@ impl TextComposer {
         s.color = Rgb::from_rgb_u32(style.color & 0x00ff_ffff);
 
         s.color2 = Rgb::from_rgb_u32(style.color2.unwrap_or(style.color) & 0x00ff_ffff);
-        s.gradation =
-            Gradation::from_script(style.gradation).unwrap_or(Gradation::Direction { octant: 1 });
+        s.gradation = Gradation::from_script(style.gradation).unwrap_or(Gradation::Direction { octant: 1 });
         s.rotation = Rotation::from_script(style.rotation).unwrap_or(Rotation::None);
         s.draw_mode = if style.draw_mode != 0 {
             DrawMode::Blend

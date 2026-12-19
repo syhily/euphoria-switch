@@ -94,18 +94,11 @@ pub fn frame_has_drawable_output(frame: &CompositorFrame) -> bool {
     for pass in &frame.passes {
         match &pass.target {
             PassTarget::Offscreen(id) => {
-                let drawable = pass
-                    .ops
-                    .iter()
-                    .any(|op| op_predict_drawable(op, &offscreen_drawable));
+                let drawable = pass.ops.iter().any(|op| op_predict_drawable(op, &offscreen_drawable));
                 offscreen_drawable.insert(id, drawable);
             }
             PassTarget::Screen => {
-                if pass
-                    .ops
-                    .iter()
-                    .any(|op| op_predict_drawable(op, &offscreen_drawable))
-                {
+                if pass.ops.iter().any(|op| op_predict_drawable(op, &offscreen_drawable)) {
                     return true;
                 }
             }

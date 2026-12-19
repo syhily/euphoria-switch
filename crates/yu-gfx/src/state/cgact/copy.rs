@@ -12,13 +12,10 @@ impl GfxState {
         x2: Option<f64>,
         y2: Option<f64>,
     ) {
-        let source_flag = self
-            .nodes
-            .get(source)
-            .and_then(|node| match &node.layer.texture {
-                TextureRef::Asset(key) => Some(self.resident_assets.has_alpha_channel(key)),
-                _ => None,
-            });
+        let source_flag = self.nodes.get(source).and_then(|node| match &node.layer.texture {
+            TextureRef::Asset(key) => Some(self.resident_assets.has_alpha_channel(key)),
+            _ => None,
+        });
         if let Some(flag) = source_flag {
             let layer = Arc::make_mut(&mut self.nodes.get_mut(source).expect("source node").layer);
             layer.alpha_aware = flag;
@@ -107,9 +104,7 @@ impl GfxState {
         let frozen = if texture_copy {
             None
         } else if source_missing {
-            blank_size.and_then(|size| {
-                crate::FrozenFill::new(size, [0; 4]).map(crate::FrozenSurface::Fill)
-            })
+            blank_size.and_then(|size| crate::FrozenFill::new(size, [0; 4]).map(crate::FrozenSurface::Fill))
         } else if source_is_group {
             self.freeze_composite(source, region)
         } else {
@@ -248,8 +243,7 @@ impl GfxState {
             return;
         }
         if let Some(snapshot) = screen_snapshot {
-            self.last_screen_capture =
-                Some((snapshot.contract_key, std::sync::Arc::clone(&snapshot)));
+            self.last_screen_capture = Some((snapshot.contract_key, std::sync::Arc::clone(&snapshot)));
             self.screen_snapshots.insert(copy_id, snapshot);
             self.snapshot_layers_rev = self.snapshot_layers_rev.wrapping_add(1);
         }
@@ -257,10 +251,7 @@ impl GfxState {
         let mut snap_file = None;
         let mut snap_source = None;
         if source_is_group {
-            snap_size = self
-                .nodes
-                .get(source)
-                .map(|n| self.set_canvas_size(source, &n.layer));
+            snap_size = self.nodes.get(source).map(|n| self.set_canvas_size(source, &n.layer));
         } else if let Some(src_node) = self.nodes.get(source) {
             snap_size = match &src_node.layer.texture {
                 TextureRef::Asset(key) => {
@@ -276,16 +267,10 @@ impl GfxState {
                     width: m.width,
                     height: m.height,
                 }),
-                TextureRef::None | TextureRef::SolidBlack1x1 => {
-                    src_node.layer.image_size().or_else(|| {
-                        matches!(src_node.layer.texture, TextureRef::SolidBlack1x1).then_some(
-                            SizeU32 {
-                                width: 1,
-                                height: 1,
-                            },
-                        )
-                    })
-                }
+                TextureRef::None | TextureRef::SolidBlack1x1 => src_node.layer.image_size().or_else(|| {
+                    matches!(src_node.layer.texture, TextureRef::SolidBlack1x1)
+                        .then_some(SizeU32 { width: 1, height: 1 })
+                }),
             };
         }
 

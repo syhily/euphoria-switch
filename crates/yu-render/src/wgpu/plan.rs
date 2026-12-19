@@ -1,44 +1,91 @@
-mod plan;
-pub(super) use plan::{plan, plan_reads, prepare_frozen};
-use plan::{MergePatches, SnapshotDedupKey};
+mod build;
+pub(in crate::wgpu) use build::plan;
+pub(in crate::wgpu) use build::plan_reads;
+mod merge;
+mod prepare_frozen;
+use merge::MergePatches;
+use merge::SnapshotDedupKey;
+use merge::dead_full_writes;
+pub(in crate::wgpu) use prepare_frozen::prepare_frozen;
 mod pixels;
 use pixels::apply_image;
 mod image;
-use image::{
-    finish_content, materialize, merge_patch_rect, push_blit, resolve_source, resolve_target_base,
-    texref_token,
-};
+use image::finish_content;
+use image::materialize;
+use image::merge_patch_rect;
+use image::push_blit;
+use image::resolve_source;
+use image::resolve_target_base;
+use image::texref_token;
 mod copy;
-use copy::{apply_copy, crop_texture, materialize_snapshot_copy};
+use copy::apply_copy;
+use copy::crop_texture;
+use copy::materialize_snapshot_copy;
 mod text;
-use text::{
-    apply_text, base_token_of, content_cpu, image_signature, source_with_texts,
-    text_images_for_draws,
-};
-
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::BTreeMap;
+use std::collections::BTreeSet;
+use std::collections::HashMap;
 use std::rc::Rc;
 use std::sync::Arc;
 
-use crate::core::{
-    RenderPhases, RenderReport, Surface, TextComposer, Texture, TextureStore, SOLID_BLACK_PX,
-    SOLID_EMPTY,
-};
+use text::apply_text;
+use text::base_token_of;
+use text::content_cpu;
+use text::image_signature;
+use text::source_with_texts;
+use text::text_images_for_draws;
 use yu_diag::Diag;
-use yu_gfx::{
-    Clear, CompositorFrame, CopyId, CopyOp, CopySource, ImageAction, ImageOp, ImageTargetBase,
-    Layer, LayerId, Op, OpStatus, PassTarget, ScreenSnapshot, TextureRef,
-};
+use yu_gfx::Clear;
+use yu_gfx::CompositorFrame;
+use yu_gfx::CopyId;
+use yu_gfx::CopyOp;
+use yu_gfx::CopySource;
+use yu_gfx::ImageAction;
+use yu_gfx::ImageOp;
+use yu_gfx::ImageTargetBase;
+use yu_gfx::Layer;
+use yu_gfx::LayerId;
+use yu_gfx::Op;
+use yu_gfx::OpStatus;
+use yu_gfx::PassTarget;
+use yu_gfx::ScreenSnapshot;
+use yu_gfx::TextureRef;
 
-use crate::wgpu::device::{code, GpuContext};
-use crate::wgpu::passes::{
-    clear_color, group_surface_size, hash_rgba, live_snapshots, merge_text_stats, note_text_diag,
-    push_quad, Accum, AuxPipeline, BlitCmd, FramePlan, PaintCmd, PlannedPass, PlannedTarget,
-    Planner, SurfaceWrites,
-};
+use crate::core::RenderPhases;
+use crate::core::RenderReport;
+use crate::core::SOLID_BLACK_PX;
+use crate::core::SOLID_EMPTY;
+use crate::core::Surface;
+use crate::core::TextComposer;
+use crate::core::Texture;
+use crate::core::TextureStore;
+use crate::wgpu::device::GpuContext;
+use crate::wgpu::device::code;
+use crate::wgpu::passes::Accum;
+use crate::wgpu::passes::AuxPipeline;
+use crate::wgpu::passes::BlitCmd;
+use crate::wgpu::passes::FramePlan;
+use crate::wgpu::passes::PaintCmd;
+use crate::wgpu::passes::PlannedPass;
+use crate::wgpu::passes::PlannedTarget;
+use crate::wgpu::passes::Planner;
+use crate::wgpu::passes::SurfaceWrites;
+use crate::wgpu::passes::clear_color;
+use crate::wgpu::passes::group_surface_size;
+use crate::wgpu::passes::hash_rgba;
+use crate::wgpu::passes::live_snapshots;
+use crate::wgpu::passes::merge_text_stats;
+use crate::wgpu::passes::note_text_diag;
+use crate::wgpu::passes::push_quad;
 use crate::wgpu::pipelines::PipelineCache;
-use crate::wgpu::surfaces::{Content, Contents, LayerSurfaces, TexRef};
-use crate::wgpu::textures::{DeferredSnapshot, TargetSet, TextureCache, Vertex};
+use crate::wgpu::surfaces::Content;
+use crate::wgpu::surfaces::Contents;
+use crate::wgpu::surfaces::LayerSurfaces;
+use crate::wgpu::surfaces::TexRef;
+use crate::wgpu::textures::DeferredSnapshot;
+use crate::wgpu::textures::TargetSet;
+use crate::wgpu::textures::TextureCache;
+use crate::wgpu::textures::Vertex;
 
 const SLOW_OP_WARN_US: u64 = 20_000;
 
@@ -78,23 +125,19 @@ pub(crate) fn resolve_ref(
             let gpu_id = gpu
                 .ensure_movie(ctx, textures, asset, *frame)
                 .map_err(|diag| diag.code.to_string())?;
-            gpu.shared(gpu_id)
-                .ok_or_else(|| "gpu.asset_missing".to_string())?
+            gpu.shared(gpu_id).ok_or_else(|| "gpu.asset_missing".to_string())?
         }
         TextureRef::Asset(key) => {
             let gpu_id = gpu
                 .ensure_asset(ctx, textures, key)
                 .map_err(|diag| diag.code.to_string())?;
-            gpu.shared(gpu_id)
-                .ok_or_else(|| "gpu.asset_missing".to_string())?
+            gpu.shared(gpu_id).ok_or_else(|| "gpu.asset_missing".to_string())?
         }
         TextureRef::SolidBlack1x1 => {
             let gpu_id = gpu
                 .ensure_solid_color(ctx, fill.unwrap_or(blank))
                 .map_err(|diag| diag.code.to_string())?;
-            let uploaded = gpu
-                .get(gpu_id)
-                .ok_or_else(|| "gpu.solid_missing".to_string())?;
+            let uploaded = gpu.get(gpu_id).ok_or_else(|| "gpu.solid_missing".to_string())?;
             Rc::new(TexRef {
                 id: uploaded.id,
                 width: uploaded.width,
@@ -139,8 +182,6 @@ fn snapshot_content(id: CopyId, tex: Rc<TexRef>) -> Content {
 pub(crate) struct TextUploads {
     layers: BTreeMap<LayerId, (u64, Rc<TexRef>)>,
 }
-
-impl TextUploads {}
 
 fn text_gpu_identity(revision: u64, signature: u64, raw_hash: u64, base_key: u64) -> u64 {
     let mut hash = 0xcbf2_9ce4_8422_2325u64;

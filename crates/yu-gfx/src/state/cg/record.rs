@@ -1,11 +1,7 @@
 use super::*;
 
 impl GfxState {
-    pub(crate) fn record_mask_op(
-        &mut self,
-        target: &LayerId,
-        params: &[(std::rc::Rc<str>, EngineValue, bool)],
-    ) {
+    pub(crate) fn record_mask_op(&mut self, target: &LayerId, params: &[(std::rc::Rc<str>, EngineValue, bool)]) {
         let Some(mask_raw) = find_str(params, "MID") else {
             return;
         };
@@ -29,27 +25,19 @@ impl GfxState {
             );
             return;
         }
-        let mask_texture = self
-            .nodes
-            .get(&mask_path)
-            .map(|n| n.layer.texture.clone())
-            .filter(|t| {
-                matches!(
-                    t,
-                    TextureRef::Asset(_)
-                        | TextureRef::Snapshot(_)
-                        | TextureRef::SolidBlack1x1
-                        | TextureRef::Movie { .. }
-                )
-            });
+        let mask_texture = self.nodes.get(&mask_path).map(|n| n.layer.texture.clone()).filter(|t| {
+            matches!(
+                t,
+                TextureRef::Asset(_) | TextureRef::Snapshot(_) | TextureRef::SolidBlack1x1 | TextureRef::Movie { .. }
+            )
+        });
         let seq = self.next_texture_seq();
         let mask_size = self.layer(&mask_path).and_then(Layer::image_size);
         let mask = self.layer_surface(&mask_path);
         let mismatch = target_size.zip(mask_size).is_some_and(|(t, m)| t != m)
-            || mask.as_ref().is_some_and(|m| {
-                self.layer_surface(target)
-                    .is_some_and(|t| t.canvas() != m.canvas())
-            });
+            || mask
+                .as_ref()
+                .is_some_and(|m| self.layer_surface(target).is_some_and(|t| t.canvas() != m.canvas()));
         if mismatch
             || mask
                 .as_ref()
@@ -75,11 +63,7 @@ impl GfxState {
         } else {
             OpStatus::Unimplemented("gfx.mask.source.unsupported")
         };
-        let source_alpha = self
-            .nodes
-            .get(&mask_path)
-            .map(|n| n.layer.alpha)
-            .unwrap_or(256);
+        let source_alpha = self.nodes.get(&mask_path).map(|n| n.layer.alpha).unwrap_or(256);
 
         let target_base = self.image_target_base(&target);
         let snapshot_texts = self.source_text_snapshot(&mask_path);
@@ -97,11 +81,7 @@ impl GfxState {
             } else {
                 snapshot_texts.0
             },
-            texts_signature: if mask_path == *target {
-                0
-            } else {
-                snapshot_texts.1
-            },
+            texts_signature: if mask_path == *target { 0 } else { snapshot_texts.1 },
             action: ImageAction::Other("mask_alpha"),
             set: None,
             set2: None,

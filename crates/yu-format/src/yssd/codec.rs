@@ -1,15 +1,11 @@
 use super::*;
 
 pub(super) fn zlib_compress(raw: &[u8], level: u32) -> Vec<u8> {
-    let mut encoder = flate2::write::ZlibEncoder::new(
-        Vec::with_capacity(raw.len() / 2 + 64),
-        flate2::Compression::new(level),
-    );
+    let mut encoder =
+        flate2::write::ZlibEncoder::new(Vec::with_capacity(raw.len() / 2 + 64), flate2::Compression::new(level));
 
     let _ = encoder.write_all(raw);
-    encoder
-        .finish()
-        .expect("ZlibEncoder finish over Vec never fails")
+    encoder.finish().expect("ZlibEncoder finish over Vec never fails")
 }
 
 pub(super) fn codec_diag(origin: &[u8], dno: u32, detail: String) -> Diag {
@@ -37,9 +33,7 @@ impl BlockCodec {
         match value.trim().to_ascii_lowercase().as_str() {
             "zlib" => Ok(Self::Zlib),
             "snappy" => Ok(Self::Snappy),
-            other => Err(format!(
-                "save_codec accepts only zlib|snappy, got `{other}`"
-            )),
+            other => Err(format!("save_codec accepts only zlib|snappy, got `{other}`")),
         }
     }
 
@@ -86,13 +80,7 @@ pub(super) fn looks_like_zlib(src: &[u8]) -> bool {
     }
 }
 
-pub(super) fn assemble_block_body(
-    btype: u8,
-    strict: u8,
-    var_id: u16,
-    raw_len: usize,
-    compressed: &[u8],
-) -> Vec<u8> {
+pub(super) fn assemble_block_body(btype: u8, strict: u8, var_id: u16, raw_len: usize, compressed: &[u8]) -> Vec<u8> {
     let mut out = Vec::with_capacity(12 + compressed.len());
     out.push(btype);
     out.push(strict);

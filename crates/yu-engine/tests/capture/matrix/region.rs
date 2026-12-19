@@ -1,3 +1,6 @@
+use super::rng::Rng;
+use super::rng::consume_source;
+use super::runner::Runner;
 use super::*;
 
 fn rect(rng: &mut Rng, size: (usize, usize)) -> Rect {
@@ -12,13 +15,7 @@ fn rect(rng: &mut Rng, size: (usize, usize)) -> Rect {
     ]
 }
 
-fn sequence(
-    size: (usize, usize),
-    region: Rect,
-    attrs: bool,
-    cross_frame: bool,
-    rgb: u32,
-) -> Vec<Step> {
+fn sequence(size: (usize, usize), region: Rect, attrs: bool, cross_frame: bool, rgb: u32) -> Vec<Step> {
     let mut steps = vec![
         Canvas(0, size),
         Modify(0, Paint(1, !rgb, None)),
@@ -60,13 +57,7 @@ pub(super) fn cases(runner: &mut Runner) {
 
 pub(super) fn generate(rng: &mut Rng, size: (usize, usize), steps: &mut Vec<Step>) {
     let region = rect(rng, size);
-    steps.extend(sequence(
-        size,
-        region,
-        rng.take(2) == 0,
-        rng.take(2) == 0,
-        rng.next(),
-    ));
+    steps.extend(sequence(size, region, rng.take(2) == 0, rng.take(2) == 0, rng.next()));
     let target = (
         (region[2] - region[0] + 1) as usize,
         (region[3] - region[1] + 1) as usize,

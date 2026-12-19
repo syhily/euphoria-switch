@@ -53,12 +53,7 @@ impl FontRenderer {
         self.cache.clear();
     }
 
-    pub fn render_glyph(
-        &mut self,
-        ch: char,
-        style: &TextStyle,
-        policy: StylePolicy,
-    ) -> Result<Arc<GlyphImage>, Diag> {
+    pub fn render_glyph(&mut self, ch: char, style: &TextStyle, policy: StylePolicy) -> Result<Arc<GlyphImage>, Diag> {
         style.validate(policy)?;
         if style.gradation_scope == GradationScope::WholeRun {
             let base = self.rasterize_base(ch, style)?;
@@ -73,11 +68,7 @@ impl FontRenderer {
         Ok(self.cache.insert(key, image))
     }
 
-    pub(super) fn rasterize_base(
-        &mut self,
-        ch: char,
-        style: &TextStyle,
-    ) -> Result<GlyphBitmap, Diag> {
+    pub(super) fn rasterize_base(&mut self, ch: char, style: &TextStyle) -> Result<GlyphBitmap, Diag> {
         let params = RasterParams {
             sx: style.sx,
             sy: style.sy,
@@ -85,10 +76,7 @@ impl FontRenderer {
             italic: style.italic,
             aa: style.aa,
         };
-        match self
-            .rasterizer
-            .rasterize(&self.source, style.face, ch, params)
-        {
+        match self.rasterizer.rasterize(&self.source, style.face, ch, params) {
             Ok(base) => Ok(base),
 
             Err(diag) if self.fallback && diag.code == code::font::GLYPH_MISSING => {
@@ -131,12 +119,7 @@ impl FontRenderer {
 
     pub(super) fn pick_fallback_face(&self, primary: FaceId, ch: char) -> Option<FaceId> {
         for origin in [FaceOrigin::Embedded, FaceOrigin::System] {
-            for entry in self
-                .source
-                .catalog()
-                .iter()
-                .filter(|entry| entry.origin == origin)
-            {
+            for entry in self.source.catalog().iter().filter(|entry| entry.origin == origin) {
                 if entry.face == primary {
                     continue;
                 }
@@ -148,18 +131,11 @@ impl FontRenderer {
         None
     }
 
-    pub fn render_run(
-        &mut self,
-        text: &str,
-        style: &TextStyle,
-        policy: StylePolicy,
-    ) -> Result<GlyphRun, Diag> {
+    pub fn render_run(&mut self, text: &str, style: &TextStyle, policy: StylePolicy) -> Result<GlyphRun, Diag> {
         style.validate(policy)?;
         if text.contains('\n') || text.contains('\r') {
-            return Err(
-                Diag::unimplemented(code::font::UNIMPLEMENTED, Boundary::Domain)
-                    .with_detail("line breaking is outside yu-font; render each line separately"),
-            );
+            return Err(Diag::unimplemented(code::font::UNIMPLEMENTED, Boundary::Domain)
+                .with_detail("line breaking is outside yu-font; render each line separately"));
         }
         if text.is_empty() {
             return Ok(GlyphRun {
@@ -184,13 +160,7 @@ impl FontRenderer {
 
             bases
                 .into_iter()
-                .map(|base| {
-                    Arc::new(compose_glyph(
-                        base,
-                        style,
-                        Some((min_top as f32, max_bottom as f32)),
-                    ))
-                })
+                .map(|base| Arc::new(compose_glyph(base, style, Some((min_top as f32, max_bottom as f32)))))
                 .collect()
         } else {
             let mut out = Vec::with_capacity(text.chars().count());
@@ -205,9 +175,7 @@ impl FontRenderer {
         let mut prev_gid: Option<u16> = None;
         for (i, (ch, img)) in text.chars().zip(images.iter()).enumerate() {
             if i > 0 && style.kerning == crate::style::Kerning::Font {
-                if let (Some(left), Ok(Some(right))) =
-                    (prev_gid, self.source.glyph_index(style.face, ch))
-                {
+                if let (Some(left), Ok(Some(right))) = (prev_gid, self.source.glyph_index(style.face, ch)) {
                     let k = self.source.kerning_units(style.face, left, right)?;
                     if k != 0 {
                         let upem = self.source.units_per_em(style.face)?;

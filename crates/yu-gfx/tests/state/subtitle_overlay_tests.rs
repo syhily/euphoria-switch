@@ -1,10 +1,11 @@
+use yu_gfx::RectI;
 use yu_gfx::frame::Viewport;
-use yu_gfx::layer::{MovieOverlay, SubtitleOverlay};
+use yu_gfx::layer::MovieOverlay;
+use yu_gfx::layer::SubtitleOverlay;
 use yu_gfx::op::Op;
 use yu_gfx::pass::PassTarget;
 use yu_gfx::state::*;
 use yu_gfx::table::ParamTable;
-use yu_gfx::RectI;
 use yu_model::tables::YscmTable;
 
 fn state() -> GfxState {
@@ -69,11 +70,7 @@ fn movie_frame_draws_subtitle_above_movie() {
     assert!(frame.layers.iter().any(|l| l.id.display() == ":/MOVIE"));
     let last = frame.layers.last().unwrap();
     assert_eq!(last.id.display(), ":/SUBTITLE");
-    assert_eq!(
-        frame.passes.len(),
-        1,
-        "movie mode is still a single screen pass"
-    );
+    assert_eq!(frame.passes.len(), 1, "movie mode is still a single screen pass");
     assert_eq!(frame.passes[0].ops.len(), 2, "movie layer + subtitle layer");
 }
 
@@ -92,10 +89,7 @@ fn snapshot_capture_excludes_subtitle() {
     state.set_subtitle_overlay(Some(subtitle()));
     if let Some(snapshot) = state.capture_screen_snapshot() {
         assert!(
-            snapshot
-                .layer_ids
-                .iter()
-                .all(|id| id.display() != ":/SUBTITLE"),
+            snapshot.layer_ids.iter().all(|id| id.display() != ":/SUBTITLE"),
             "screen snapshots must not include the subtitle layer"
         );
     }

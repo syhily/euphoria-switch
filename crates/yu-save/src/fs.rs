@@ -1,5 +1,6 @@
 use std::io;
-use std::path::{Path, PathBuf};
+use std::path::Path;
+use std::path::PathBuf;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FsEntry {
@@ -133,9 +134,8 @@ impl SaveFs for NativeSaveFs {
 
 #[cfg(target_os = "horizon")]
 fn commit_save_device() -> io::Result<()> {
-    yu_platform::horizon::commit_save_device().map_err(|result| {
-        io::Error::other(format!("fsdevCommitDevice(save) failed: 0x{result:08x}"))
-    })
+    yu_platform::horizon::commit_save_device()
+        .map_err(|result| io::Error::other(format!("fsdevCommitDevice(save) failed: 0x{result:08x}")))
 }
 
 #[cfg(not(target_os = "horizon"))]

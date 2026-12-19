@@ -51,11 +51,8 @@ impl SoundState {
         {
             return;
         }
-        prewarmed
-            .stream
-            .rebind_counters(Arc::clone(&self.stream_counters));
-        self.prewarmed_streams
-            .insert(prewarmed.resolved, prewarmed.stream);
+        prewarmed.stream.rebind_counters(Arc::clone(&self.stream_counters));
+        self.prewarmed_streams.insert(prewarmed.resolved, prewarmed.stream);
     }
 
     #[must_use]

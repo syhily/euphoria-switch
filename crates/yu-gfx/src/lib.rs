@@ -11,36 +11,93 @@ pub mod pass;
 pub mod path;
 pub mod state;
 pub mod surface;
+pub use surface::FrozenAsset;
+pub use surface::FrozenSurface;
+pub use surface::ResidentAssets;
 pub use surface::scale::ScaleProfile;
-pub use surface::{FrozenAsset, FrozenSurface, ResidentAssets};
 pub mod table;
 pub mod text;
 pub mod transition;
 
-pub use error::{DiagAt, FrameDiag, MAX_FRAME_AT};
-pub use frame::{
-    probe_order_from_codes, probe_order_from_codes_v500, Clear, ColorSpace, CompositorFrame,
-    FilterMode, FilterSource, FrozenFill, MipFilter, ScreenSnapshot, TextureFilter, Viewport,
-    WindowState,
-};
-pub use host::{GfxHost, LayerCapture};
-pub use layer::{
-    fixed_pipeline_alpha, mask_transition_alpha, mask_transition_normal, shader_alpha, Affine,
-    BlendConfidence, BlendFactor, BlendMode, BlendOp, CopyId, EngineValue, FixedPipelineState,
-    ImageFormat, Layer, LayerId, LayerKind, LayerStatus, MovieInfo, MovieOverlay, MovieState,
-    RectI, SizeU32, StageArg, StageOp, StageState, SubtitleOverlay, TextureFactorRule, TextureRef,
-    Transform, Transition,
-};
+pub use error::DiagAt;
+pub use error::FrameDiag;
+pub use error::MAX_FRAME_AT;
+pub use frame::Clear;
+pub use frame::ColorSpace;
+pub use frame::CompositorFrame;
+pub use frame::FilterMode;
+pub use frame::FilterSource;
+pub use frame::FrozenFill;
+pub use frame::MipFilter;
+pub use frame::ScreenSnapshot;
+pub use frame::TextureFilter;
+pub use frame::Viewport;
+pub use frame::WindowState;
+pub use frame::probe_order_from_codes;
+pub use frame::probe_order_from_codes_v500;
+pub use host::GfxHost;
+pub use host::LayerCapture;
+pub use layer::Affine;
+pub use layer::BlendConfidence;
+pub use layer::BlendFactor;
+pub use layer::BlendMode;
+pub use layer::BlendOp;
+pub use layer::CopyId;
+pub use layer::EngineValue;
+pub use layer::FixedPipelineState;
+pub use layer::ImageFormat;
+pub use layer::Layer;
+pub use layer::LayerId;
+pub use layer::LayerKind;
+pub use layer::LayerStatus;
+pub use layer::MovieInfo;
+pub use layer::MovieOverlay;
+pub use layer::MovieState;
+pub use layer::RectI;
+pub use layer::SizeU32;
+pub use layer::StageArg;
+pub use layer::StageOp;
+pub use layer::StageState;
+pub use layer::SubtitleOverlay;
+pub use layer::TextureFactorRule;
+pub use layer::TextureRef;
+pub use layer::Transform;
+pub use layer::Transition;
+pub use layer::fixed_pipeline_alpha;
+pub use layer::mask_transition_alpha;
+pub use layer::mask_transition_normal;
+pub use layer::shader_alpha;
+pub use op::CopyKind;
+pub use op::CopyOp;
+pub use op::CopyRegion;
+pub use op::CopySource;
+pub use op::CopyTiming;
 pub use op::GroupDraw;
-pub use op::{
-    CopyKind, CopyOp, CopyRegion, CopySource, CopyTiming, ImageAction, ImageOp, ImageTargetBase,
-    MaskDraw, Op, OpStatus,
-};
-pub use pass::{Pass, PassTarget};
-pub use state::{GfxConfig, GfxState, TextView, TextureSampler};
-pub use table::{ParamTable, ResolvedArg};
-pub use text::{
-    GlyphAtlasRef, TextDraw, TextDrawKey, TextFlagsSource, TextFontRequest, TextGlyph,
-    TextGlyphStyle, TextImage, TextLayoutFrame, TextRun, TextStroke, TextStyle,
-};
-pub use transition::{MaskTransform, TransitionDraw};
+pub use op::ImageAction;
+pub use op::ImageOp;
+pub use op::ImageTargetBase;
+pub use op::MaskDraw;
+pub use op::Op;
+pub use op::OpStatus;
+pub use pass::Pass;
+pub use pass::PassTarget;
+pub use state::GfxConfig;
+pub use state::GfxState;
+pub use state::TextView;
+pub use state::TextureSampler;
+pub use table::ParamTable;
+pub use table::ResolvedArg;
+pub use text::GlyphAtlasRef;
+pub use text::TextDraw;
+pub use text::TextDrawKey;
+pub use text::TextFlagsSource;
+pub use text::TextFontRequest;
+pub use text::TextGlyph;
+pub use text::TextGlyphStyle;
+pub use text::TextImage;
+pub use text::TextLayoutFrame;
+pub use text::TextRun;
+pub use text::TextStroke;
+pub use text::TextStyle;
+pub use transition::MaskTransform;
+pub use transition::TransitionDraw;

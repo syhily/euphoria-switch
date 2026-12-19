@@ -113,9 +113,7 @@ impl SoftRenderer {
     }
 
     pub fn snapshot_surface(&self, id: CopyId) -> Option<&Surface> {
-        self.snapshots
-            .get(&id)
-            .map(|entry| entry.resolve().as_ref())
+        self.snapshots.get(&id).map(|entry| entry.resolve().as_ref())
     }
 
     pub fn snapshot_surface_arc(&self, id: CopyId) -> Option<Arc<Surface>> {
@@ -126,9 +124,7 @@ impl SoftRenderer {
         self.textures.begin_frame_for(frame);
         prune_snapshots(&mut self.snapshots, frame);
         for (&id, pixels) in &frame.frozen_pixels {
-            self.snapshots
-                .entry(id)
-                .or_insert_with(|| Snapshot::frozen(pixels));
+            self.snapshots.entry(id).or_insert_with(|| Snapshot::frozen(pixels));
         }
         let mut st = RenderState::new(frame, &mut self.text, &mut self.diffusion_seed);
         let mut screen: Option<Surface> = None;
@@ -190,14 +186,7 @@ impl SoftRenderer {
                     let clear = pass.clear.unwrap_or(Clear::explicit([0, 0, 0, 0]));
                     let mut surface = Surface::new(width, height, clear.rgba);
                     for op in &pass.ops {
-                        draw_op(
-                            &mut self.textures,
-                            &self.snapshots,
-                            frame,
-                            op,
-                            &mut surface,
-                            &mut st,
-                        );
+                        draw_op(&mut self.textures, &self.snapshots, frame, op, &mut surface, &mut st);
                     }
                     st.report.offscreen_passes += 1;
 
@@ -205,17 +194,9 @@ impl SoftRenderer {
                 }
                 PassTarget::Screen => {
                     let clear = frame.clear;
-                    let mut surface =
-                        Surface::new(frame.viewport.width, frame.viewport.height, clear.rgba);
+                    let mut surface = Surface::new(frame.viewport.width, frame.viewport.height, clear.rgba);
                     for op in &pass.ops {
-                        draw_op(
-                            &mut self.textures,
-                            &self.snapshots,
-                            frame,
-                            op,
-                            &mut surface,
-                            &mut st,
-                        );
+                        draw_op(&mut self.textures, &self.snapshots, frame, op, &mut surface, &mut st);
                     }
                     screen = Some(surface);
                 }
@@ -228,13 +209,8 @@ impl SoftRenderer {
             "every op must be either drawn or skipped exactly once"
         );
         st.report.missing_assets = self.textures.issues();
-        let mut surface = screen.unwrap_or_else(|| {
-            Surface::new(
-                frame.viewport.width,
-                frame.viewport.height,
-                frame.clear.rgba,
-            )
-        });
+        let mut surface =
+            screen.unwrap_or_else(|| Surface::new(frame.viewport.width, frame.viewport.height, frame.clear.rgba));
 
         if let Some(layout) = frame.text_layout.as_ref() {
             if let Some(target) = &layout.target {

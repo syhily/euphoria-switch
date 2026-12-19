@@ -1,13 +1,16 @@
 mod create;
-pub use create::{
-    create_engine, create_engine_at, create_engine_with_gpu, create_engine_with_gpu_and_patch,
-};
+pub use create::create_engine;
+pub use create::create_engine_at;
+pub use create::create_engine_with_gpu;
+pub use create::create_engine_with_gpu_and_patch;
 mod run;
-pub use run::run;
-
 use std::path::Path;
 
-use yu_engine::engine::{Backend, Engine, EngineOptions, FontChoice};
+pub use run::run;
+use yu_engine::engine::Backend;
+use yu_engine::engine::Engine;
+use yu_engine::engine::EngineOptions;
+use yu_engine::engine::FontChoice;
 use yu_engine::project::Project;
 #[cfg(target_os = "horizon")]
 use yu_platform::horizon::SystemSave;
@@ -28,18 +31,9 @@ pub const SWITCH_SAVE_ROOT: &str = "save:/";
 #[cfg(target_os = "horizon")]
 const SWITCH_LEGACY_SAVE_ROOT: &str = "sdmc:/switch/euphoria/save";
 
-static FONT_MISANS: &[u8] = include_bytes!(concat!(
-    env!("CARGO_MANIFEST_DIR"),
-    "/../../switch/fonts/MiSans.ttf"
-));
-static FONT_OPPOSANS: &[u8] = include_bytes!(concat!(
-    env!("CARGO_MANIFEST_DIR"),
-    "/../../switch/fonts/OPPOSans.ttf"
-));
-static FONT_OPPOSERIF: &[u8] = include_bytes!(concat!(
-    env!("CARGO_MANIFEST_DIR"),
-    "/../../switch/fonts/OPPOSerif.ttf"
-));
+static FONT_MISANS: &[u8] = include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../switch/fonts/MiSans.ttf"));
+static FONT_OPPOSANS: &[u8] = include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../switch/fonts/OPPOSans.ttf"));
+static FONT_OPPOSERIF: &[u8] = include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../switch/fonts/OPPOSerif.ttf"));
 
 #[cfg(target_os = "horizon")]
 fn migrate_legacy_saves(save: &SystemSave) {
@@ -59,9 +53,7 @@ fn migrate_legacy_saves(save: &SystemSave) {
     let mut copied = false;
     for entry in entries.flatten() {
         let path = entry.path();
-        if !entry.file_type().is_ok_and(|kind| kind.is_file())
-            || path.extension().is_none_or(|ext| ext != "sd")
-        {
+        if !entry.file_type().is_ok_and(|kind| kind.is_file()) || path.extension().is_none_or(|ext| ext != "sd") {
             continue;
         }
         let destination = Path::new(SWITCH_SAVE_ROOT).join(entry.file_name());

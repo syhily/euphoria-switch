@@ -1,7 +1,14 @@
+mod paths;
+pub use paths::has_extension;
+pub use paths::known_extension_format;
+pub use paths::last_component;
+use paths::split_dir_name;
+use paths::strip_image_ext;
 mod texture_store;
 pub use texture_store::TextureStore;
 mod decode;
-pub use decode::{decode_asset, decode_bmp32_bgra};
+pub use decode::decode_asset;
+pub use decode::decode_bmp32_bgra;
 
 mod budget;
 mod frame;
@@ -9,11 +16,17 @@ mod load;
 mod movie;
 mod prefetch;
 
-use rustc_hash::{FxHashMap, FxHashSet};
-
-use yu_diag::{Boundary, Diag, Severity};
-use yu_gfx::{ImageFormat, TextureRef};
-use yu_vfs::{Codec, DataSource, EntryKind, LookupKey};
+use rustc_hash::FxHashMap;
+use rustc_hash::FxHashSet;
+use yu_diag::Boundary;
+use yu_diag::Diag;
+use yu_diag::Severity;
+use yu_gfx::ImageFormat;
+use yu_gfx::TextureRef;
+use yu_vfs::Codec;
+use yu_vfs::DataSource;
+use yu_vfs::EntryKind;
+use yu_vfs::LookupKey;
 
 use crate::core::tuning::RenderTuning;
 
@@ -196,82 +209,6 @@ fn unimplemented(code: &'static str, path: Vec<u8>, detail: impl Into<String>) -
         .with_detail(detail)
 }
 
-pub fn has_extension(key: &[u8], codec: Codec) -> bool {
-    let name = last_component(key, codec);
-    match name.iter().rposition(|&b| b == b'.') {
-        Some(0) | None => false,
-        Some(_) => true,
-    }
-}
-
-pub fn last_component(key: &[u8], codec: Codec) -> &[u8] {
-    let mut start = 0;
-    let mut i = 0;
-    while i < key.len() {
-        let step = if key[i] >= 0x80 && codec.is_lead(key[i]) && i + 1 < key.len() {
-            2
-        } else {
-            1
-        };
-        if step == 1 && (key[i] == b'/' || key[i] == b'\\') {
-            start = i + 1;
-        }
-        i += step;
-    }
-    &key[start..]
-}
-
-fn split_dir_name(key: &[u8], codec: Codec) -> (&[u8], &[u8]) {
-    let name = last_component(key, codec);
-    let dir_len = key.len() - name.len();
-    (&key[..dir_len], name)
-}
-
-fn strip_image_ext(text: &str) -> &str {
-    const EXTS: [&str; 10] = [
-        ".png", ".bmp", ".jpg", ".jpeg", ".gif", ".psb", ".ydg", ".jxl", ".qoi", ".avif",
-    ];
-    let bytes = text.as_bytes();
-    for ext in EXTS {
-        if bytes.len() > ext.len()
-            && bytes[bytes.len() - ext.len()..].eq_ignore_ascii_case(ext.as_bytes())
-        {
-            return &text[..bytes.len() - ext.len()];
-        }
-    }
-    text
-}
-
-fn ends_with_ascii_ci(name: &[u8], suffix: &[u8]) -> bool {
-    name.len() >= suffix.len() && name[name.len() - suffix.len()..].eq_ignore_ascii_case(suffix)
-}
-
-pub fn known_extension_format(key: &[u8]) -> Option<ImageFormat> {
-    if ends_with_ascii_ci(key, b".png") {
-        Some(ImageFormat::Png)
-    } else if ends_with_ascii_ci(key, b".bmp") {
-        Some(ImageFormat::Bmp)
-    } else if ends_with_ascii_ci(key, b".jpg") || ends_with_ascii_ci(key, b".jpeg") {
-        Some(ImageFormat::Jpg)
-    } else if ends_with_ascii_ci(key, b".gif") {
-        Some(ImageFormat::Gif)
-    } else if ends_with_ascii_ci(key, b".psb") {
-        Some(ImageFormat::Psb)
-    } else if ends_with_ascii_ci(key, b".ydg") {
-        Some(ImageFormat::Ydg)
-    } else if ends_with_ascii_ci(key, b".jxl") {
-        Some(ImageFormat::Jxl)
-    } else if ends_with_ascii_ci(key, b".qoi") {
-        Some(ImageFormat::Qoi)
-    } else if ends_with_ascii_ci(key, b".avif") {
-        Some(ImageFormat::Avif)
-    } else if ends_with_ascii_ci(key, b".webp") {
-        Some(ImageFormat::Webp)
-    } else {
-        None
-    }
-}
-
 fn source_has_alpha_channel(bytes: &[u8]) -> bool {
     if bytes.len() >= 26 && bytes.starts_with(b"\x89PNG\r\n\x1a\n") && &bytes[12..16] == b"IHDR" {
         return matches!(bytes[25], 4 | 6);
@@ -317,9 +254,8 @@ pub fn trim_bounds_of(tex: &Texture, mask: i64) -> Option<(u32, u32, u32, u32)> 
         let row = (y as usize) * (w as usize) * 4;
         (0..w as usize).all(|x| tex.rgba[row + x * 4 + 3] == 0)
     };
-    let col_clear = |x: u32| -> bool {
-        (0..h as usize).all(|y| tex.rgba[(y * (w as usize) + x as usize) * 4 + 3] == 0)
-    };
+    let col_clear =
+        |x: u32| -> bool { (0..h as usize).all(|y| tex.rgba[(y * (w as usize) + x as usize) * 4 + 3] == 0) };
     let (mut top, mut bottom, mut left, mut right) = (0u32, 0u32, 0u32, 0u32);
     if mask & 8 != 0 {
         while top < h && row_clear(top) {

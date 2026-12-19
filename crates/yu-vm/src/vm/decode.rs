@@ -1,4 +1,6 @@
-mod vm;
+mod script;
+mod variable;
+mod window;
 
 use super::*;
 
@@ -48,9 +50,7 @@ pub(super) fn param_index_bytes(name: &[u8]) -> usize {
     n as usize
 }
 
-pub(super) fn build_param_plans(
-    yscm: &crate::tables::YscmTable,
-) -> Vec<Vec<(usize, crate::expr::ParamTy)>> {
+pub(super) fn build_param_plans(yscm: &crate::tables::YscmTable) -> Vec<Vec<(usize, crate::expr::ParamTy)>> {
     (0..yscm.len())
         .map(|index| {
             let Ok(opcode) = u8::try_from(index) else {

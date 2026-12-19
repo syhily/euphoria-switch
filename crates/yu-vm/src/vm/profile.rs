@@ -68,11 +68,7 @@ impl Vm {
     }
 
     pub fn take_varact_sites(&mut self, limit: usize) -> Vec<((u32, u32), u64)> {
-        let mut out: Vec<((u32, u32), u64)> = self
-            .prof_varact_sites
-            .iter()
-            .map(|(k, v)| (*k, *v))
-            .collect();
+        let mut out: Vec<((u32, u32), u64)> = self.prof_varact_sites.iter().map(|(k, v)| (*k, *v)).collect();
         out.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
         out.truncate(limit);
         self.prof_varact_sites.clear();
@@ -139,12 +135,7 @@ impl Vm {
         self.scheduler.set_pump_cap(cap);
     }
 
-    pub(crate) fn record_command(
-        &mut self,
-        st: &ExecState,
-        cmd: &Cmd,
-        args: Vec<crate::event::ArgValue>,
-    ) {
+    pub(crate) fn record_command(&mut self, st: &ExecState, cmd: &Cmd, args: Vec<crate::event::ArgValue>) {
         self.command_hits.add(cmd.opcode, 1);
         if !self.record_events {
             return;

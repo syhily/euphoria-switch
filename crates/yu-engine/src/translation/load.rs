@@ -8,18 +8,10 @@ pub fn load(
     script_key: [u8; 4],
     true_names: bool,
 ) -> Result<LoadedTranslation, Failure> {
-    let bytes = std::fs::read(path).map_err(|e| {
-        Failure::runtime(format!(
-            "failed to read the translation file {}: {e}",
-            path.display()
-        ))
-    })?;
-    let text = std::str::from_utf8(&bytes).map_err(|e| {
-        Failure::runtime(format!(
-            "the translation file {} is not UTF-8: {e}",
-            path.display()
-        ))
-    })?;
+    let bytes = std::fs::read(path)
+        .map_err(|e| Failure::runtime(format!("failed to read the translation file {}: {e}", path.display())))?;
+    let text = std::str::from_utf8(&bytes)
+        .map_err(|e| Failure::runtime(format!("the translation file {} is not UTF-8: {e}", path.display())))?;
     let document = json::parse(text).map_err(|e| {
         Failure::runtime(format!(
             "the translation file {} failed JSON parsing: {e}",
@@ -101,9 +93,8 @@ pub fn load(
             all_pairs.extend(base.pairs());
         }
         all_pairs.extend(pairs.iter().copied());
-        let table = TunnelTable::from_pairs(all_pairs).map_err(|d| {
-            Failure::runtime(format!("failed to build the extended tunnel table: {d}"))
-        })?;
+        let table = TunnelTable::from_pairs(all_pairs)
+            .map_err(|d| Failure::runtime(format!("failed to build the extended tunnel table: {d}")))?;
         report.tunnel_chars = pairs.len();
         tunnel = Some(table);
 
@@ -124,13 +115,7 @@ pub fn load(
     let mut table = TranslationTable::default();
     let mut scenario_map: BTreeMap<(String, u32), Vec<ScenarioUnit>> = BTreeMap::new();
     for entry in pending {
-        let encoded = encode_text(
-            &entry.text,
-            codec,
-            tunnel.as_ref(),
-            &entry.origin,
-            &mut report,
-        )?;
+        let encoded = encode_text(&entry.text, codec, tunnel.as_ref(), &entry.origin, &mut report)?;
         report.encoded_bytes += encoded.len();
         match entry.target {
             PendingTarget::Word { script_id, pc } => {
@@ -156,15 +141,12 @@ pub fn load(
                 kind,
                 macro_name,
             } => {
-                scenario_map
-                    .entry((file, line))
-                    .or_default()
-                    .push(ScenarioUnit {
-                        seq,
-                        kind,
-                        name: macro_name,
-                        bytes: encoded,
-                    });
+                scenario_map.entry((file, line)).or_default().push(ScenarioUnit {
+                    seq,
+                    kind,
+                    name: macro_name,
+                    bytes: encoded,
+                });
             }
         }
     }

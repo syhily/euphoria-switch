@@ -39,8 +39,7 @@ impl SoundState {
         if let Ok(mut slot) = self.debug_capture.lock() {
             *slot = Some(Vec::with_capacity(samples.min(1 << 22)));
 
-            self.capture_active
-                .store(true, std::sync::atomic::Ordering::Relaxed);
+            self.capture_active.store(true, std::sync::atomic::Ordering::Relaxed);
         }
     }
 
@@ -51,23 +50,19 @@ impl SoundState {
             Err(_) => None,
         };
 
-        self.capture_active
-            .store(false, std::sync::atomic::Ordering::Relaxed);
+        self.capture_active.store(false, std::sync::atomic::Ordering::Relaxed);
         taken
     }
 
     pub fn clipped_samples(&self) -> u64 {
-        self.clipped_samples
-            .load(std::sync::atomic::Ordering::Relaxed)
+        self.clipped_samples.load(std::sync::atomic::Ordering::Relaxed)
     }
 
     pub fn rt_silence_samples(&self) -> u64 {
-        self.rt_silence_samples
-            .load(std::sync::atomic::Ordering::Relaxed)
+        self.rt_silence_samples.load(std::sync::atomic::Ordering::Relaxed)
     }
 
     pub fn rt_miss_samples(&self) -> u64 {
-        self.rt_miss_samples
-            .load(std::sync::atomic::Ordering::Relaxed)
+        self.rt_miss_samples.load(std::sync::atomic::Ordering::Relaxed)
     }
 }

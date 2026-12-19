@@ -11,10 +11,7 @@ impl FrozenSurface {
     }
 
     pub(crate) fn resized(&self, x: i64, y: i64, x2: i64, y2: i64) -> Option<Self> {
-        let (w, h) = (
-            i64::from(self.canvas().width),
-            i64::from(self.canvas().height),
-        );
+        let (w, h) = (i64::from(self.canvas().width), i64::from(self.canvas().height));
         let (new_w, new_h) = (w + x + x2, h + y + y2);
         if new_w < 1 || new_h < 1 || new_w > 0x2000 || new_h > 0x2000 {
             return None;
@@ -67,9 +64,7 @@ impl FrozenSurface {
             for (y, row) in target.rgba.chunks_exact_mut(stride).enumerate() {
                 let mut alphas = row.iter_mut().skip(3).step_by(4);
                 match mask {
-                    Self::Asset(asset)
-                        if asset.covered.width > 0 && y < asset.covered.height as usize =>
-                    {
+                    Self::Asset(asset) if asset.covered.width > 0 && y < asset.covered.height as usize => {
                         let start = ((y + asset.origin.1 as usize) * asset.pixels().width as usize
                             + asset.origin.0 as usize)
                             * 4;

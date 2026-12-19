@@ -43,29 +43,48 @@ impl DirectExpr {
                 slot: (n - 1) as u8,
                 ret: matches!(op, LoadRint),
             }),
-            [LoadVar(i), LoadArr1(arr), ConstI32(n), Bin(op)] => {
-                Some(Self::IndexedBinary(arr, i, op, n))
-            }
-            [LoadVar(a), ConstI32(x), Bin(0x3d), LoadVar(b), ConstI32(y), Bin(0x3d), Bin(0x7c)]
-                if x == y =>
-            {
-                Some(Self::Either(a, b, x))
-            }
-            [LoadVar(row), ConstI32(col), LoadArr2(array), LoadVar(selector), ConstI32(expected), Bin(0x3d), Bin(0x2a)] => {
-                Some(Self::SelectedCell {
-                    row,
-                    col,
-                    array,
-                    selector,
-                    expected,
-                })
-            }
-            [LoadVar(base), LoadLc, ConstI32(n), Bin(0x2d), Bin(0x2b)] => {
-                Some(Self::LoopOffset(base, n))
-            }
-            [i, LoadArr1(tags), ConstI32(tag), Bin(0x3d), j, LoadArr1(values), LoadVar(a), Bin(0x3d), k, LoadArr1(other), LoadVar(b), Bin(0x3d), Bin(0x7c), Bin(0x26)]
-                if values == other =>
-            {
+            [LoadVar(i), LoadArr1(arr), ConstI32(n), Bin(op)] => Some(Self::IndexedBinary(arr, i, op, n)),
+            [
+                LoadVar(a),
+                ConstI32(x),
+                Bin(0x3d),
+                LoadVar(b),
+                ConstI32(y),
+                Bin(0x3d),
+                Bin(0x7c),
+            ] if x == y => Some(Self::Either(a, b, x)),
+            [
+                LoadVar(row),
+                ConstI32(col),
+                LoadArr2(array),
+                LoadVar(selector),
+                ConstI32(expected),
+                Bin(0x3d),
+                Bin(0x2a),
+            ] => Some(Self::SelectedCell {
+                row,
+                col,
+                array,
+                selector,
+                expected,
+            }),
+            [LoadVar(base), LoadLc, ConstI32(n), Bin(0x2d), Bin(0x2b)] => Some(Self::LoopOffset(base, n)),
+            [
+                i,
+                LoadArr1(tags),
+                ConstI32(tag),
+                Bin(0x3d),
+                j,
+                LoadArr1(values),
+                LoadVar(a),
+                Bin(0x3d),
+                k,
+                LoadArr1(other),
+                LoadVar(b),
+                Bin(0x3d),
+                Bin(0x7c),
+                Bin(0x26),
+            ] if values == other => {
                 let index = match (i, j, k) {
                     (LoadLc, LoadLc, LoadLc) => None,
                     (LoadVar(x), LoadVar(y), LoadVar(z)) if x == y && y == z => Some(x),
@@ -83,19 +102,23 @@ impl DirectExpr {
             [LoadVar(i), LoadArr1(arr)] => Some(Self::Index(arr, i)),
             [LoadVar(a), LoadVar(b), Bin(op)] => Some(Self::Binary(a, op, b)),
             [LoadVar(a), ConstI32(b), Bin(op)] => Some(Self::Immediate(a, op, b)),
-            [LoadVar(a), ConstI32(b), Neg, Bin(op)] => {
-                Some(Self::Immediate(a, op, b.checked_neg()?))
-            }
-            [LoadVar(index), LoadArr1(low), LoadVar(value), Bin(0x53), LoadVar(j), LoadArr1(high), LoadVar(v), Bin(0x5a), Bin(0x26)]
-                if index == j && value == v =>
-            {
-                Some(Self::Range {
-                    index,
-                    value,
-                    low,
-                    high,
-                })
-            }
+            [LoadVar(a), ConstI32(b), Neg, Bin(op)] => Some(Self::Immediate(a, op, b.checked_neg()?)),
+            [
+                LoadVar(index),
+                LoadArr1(low),
+                LoadVar(value),
+                Bin(0x53),
+                LoadVar(j),
+                LoadArr1(high),
+                LoadVar(v),
+                Bin(0x5a),
+                Bin(0x26),
+            ] if index == j && value == v => Some(Self::Range {
+                index,
+                value,
+                low,
+                high,
+            }),
             _ => None,
         }
     }
@@ -157,14 +180,10 @@ impl DirectExpr {
                 let value = store.array_int_1d(values, i)?;
                 let lhs = store.scalar_int(a)?;
                 let rhs = store.scalar_int(b)?;
-                Some(i64::from(
-                    actual == i64::from(tag) && (value == lhs || value == rhs),
-                ))
+                Some(i64::from(actual == i64::from(tag) && (value == lhs || value == rhs)))
             }
             Self::Index(arr, i) => store.array_int_1d(arr, store.scalar_int(i)?),
-            Self::Binary(a, op, b) => {
-                Some(int_binary(op, store.scalar_int(a)?, store.scalar_int(b)?))
-            }
+            Self::Binary(a, op, b) => Some(int_binary(op, store.scalar_int(a)?, store.scalar_int(b)?)),
             Self::Immediate(a, op, b) => Some(int_binary(op, store.scalar_int(a)?, i64::from(b))),
             Self::Range {
                 index,

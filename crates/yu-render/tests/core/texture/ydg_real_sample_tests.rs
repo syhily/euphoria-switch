@@ -1,4 +1,5 @@
-use yu_render::core::texture::{decode_asset, decode_bmp32_bgra};
+use yu_render::core::texture::decode_asset;
+use yu_render::core::texture::decode_bmp32_bgra;
 
 #[test]
 fn real_bmp32_sample_preserves_alpha() {
@@ -49,9 +50,7 @@ fn bmp32_bi_rgb_uses_alpha_channel() {
     assert_eq!(&t.rgba[8..12], &[30, 20, 10, 0]);
     assert_eq!(&t.rgba[12..16], &[60, 50, 40, 128]);
 
-    let opaque = decode_bmp32_bgra(&bmp32(1, 1, &[[1, 2, 3, 0]]))
-        .unwrap()
-        .unwrap();
+    let opaque = decode_bmp32_bgra(&bmp32(1, 1, &[[1, 2, 3, 0]])).unwrap().unwrap();
     assert_eq!(&opaque.rgba[..], &[3, 2, 1, 255]);
 }
 

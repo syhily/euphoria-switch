@@ -24,14 +24,8 @@ pub enum RewriteError {
 impl std::fmt::Display for RewriteError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Self::Malformed => write!(
-                f,
-                "string literal record header/quote segment is incomplete"
-            ),
-            Self::TooLong => write!(
-                f,
-                "string literal exceeds the u16 length limit after replacement"
-            ),
+            Self::Malformed => write!(f, "string literal record header/quote segment is incomplete"),
+            Self::TooLong => write!(f, "string literal exceeds the u16 length limit after replacement"),
         }
     }
 }

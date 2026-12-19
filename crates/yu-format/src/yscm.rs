@@ -1,5 +1,9 @@
-use crate::container::{find_nul, read_header, truncated, u32_at};
 use yu_diag::Diag;
+
+use crate::container::find_nul;
+use crate::container::read_header;
+use crate::container::truncated;
+use crate::container::u32_at;
 
 pub const MESSAGE_COUNT: usize = 37;
 
@@ -43,28 +47,21 @@ impl CommandTable {
         for _index in 0..count {
             let name_end = find_nul(buf, at, origin, "YSCM command name")?;
             let name = &buf[at..name_end];
-            let argc = *buf.get(name_end + 1).ok_or_else(|| {
-                truncated(
-                    origin,
-                    name_end + 2,
-                    buf.len(),
-                    "YSCM command argument count",
-                )
-            })?;
+            let argc = *buf
+                .get(name_end + 1)
+                .ok_or_else(|| truncated(origin, name_end + 2, buf.len(), "YSCM command argument count"))?;
             let mut at_arg = name_end + 2;
             let mut args = Vec::with_capacity(usize::from(argc));
             for _ in 0..argc {
                 let end = find_nul(buf, at_arg, origin, "YSCM argument name")?;
-                let flag = *buf.get(end + 1).ok_or_else(|| {
-                    truncated(origin, end + 2, buf.len(), "YSCM argument metadata")
-                })?;
-                let kind = *buf.get(end + 2).ok_or_else(|| {
-                    truncated(origin, end + 3, buf.len(), "YSCM argument metadata")
-                })?;
+                let flag = *buf
+                    .get(end + 1)
+                    .ok_or_else(|| truncated(origin, end + 2, buf.len(), "YSCM argument metadata"))?;
+                let kind = *buf
+                    .get(end + 2)
+                    .ok_or_else(|| truncated(origin, end + 3, buf.len(), "YSCM argument metadata"))?;
                 args.push(Arg {
-                    name: String::from_utf8_lossy(&buf[at_arg..end])
-                        .into_owned()
-                        .into(),
+                    name: String::from_utf8_lossy(&buf[at_arg..end]).into_owned().into(),
                     flag,
                     kind,
                 });
@@ -105,9 +102,7 @@ impl CommandTable {
 
     #[must_use]
     pub fn name_of(&self, index: u16) -> Option<&str> {
-        self.commands
-            .get(usize::from(index))
-            .map(|c| c.name.as_ref())
+        self.commands.get(usize::from(index)).map(|c| c.name.as_ref())
     }
 
     #[must_use]

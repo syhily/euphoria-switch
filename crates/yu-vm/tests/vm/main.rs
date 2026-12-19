@@ -28,3 +28,9 @@ fn host_clock_advances_with_wall_time() {
         "the anchor should add 50ms of wall clock to base_ms; got {now}"
     );
 }
+mod adjacent_row_reads_keep_column_tests;
+mod direct_filters_check_both_tests;
+mod guarded_array_scan_requires_a_tests;
+mod push_i64_decimal_matches_std_tests;
+mod scalar_forwarding_stops_after_a_tests;
+mod shift_block_reuses_position_and_tests;

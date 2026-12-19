@@ -1,12 +1,7 @@
 use super::*;
 
 impl FontSource {
-    pub fn resolve_style(
-        &self,
-        face: FaceId,
-        bold: bool,
-        italic: Italic,
-    ) -> Result<ResolvedFace, Diag> {
+    pub fn resolve_style(&self, face: FaceId, bold: bool, italic: Italic) -> Result<ResolvedFace, Diag> {
         let base = self.record(face)?;
         let want_italic = matches!(italic, Italic::Face);
         let want_style = if want_italic {
@@ -45,14 +40,10 @@ impl FontSource {
             Italic::Synthetic { .. } => true,
             Italic::Face => rec.style == FaceStyle::Normal,
         };
-        let index = self
-            .faces
-            .iter()
-            .position(|f| f.db_id == rec.db_id)
-            .ok_or_else(|| {
-                Diag::fatal(code::font::BAD_FACE, Boundary::Data)
-                    .with_detail("resolved face is missing from the source table")
-            })?;
+        let index = self.faces.iter().position(|f| f.db_id == rec.db_id).ok_or_else(|| {
+            Diag::fatal(code::font::BAD_FACE, Boundary::Data)
+                .with_detail("resolved face is missing from the source table")
+        })?;
         Ok(ResolvedFace {
             face: FaceId(index as u32),
             synthetic_bold,

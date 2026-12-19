@@ -93,12 +93,7 @@ impl Diag {
         json::write_string(out, self.boundary.as_str());
         out.push_str(",\"where\":");
         match &self.where_ {
-            Loc::Script {
-                file,
-                label,
-                pc,
-                cmd,
-            } => {
+            Loc::Script { file, label, pc, cmd } => {
                 out.push_str("{\"kind\":\"script\",\"file\":");
                 json::write_string(out, file);
                 out.push_str(",\"label\":");
@@ -150,11 +145,9 @@ impl Diag {
         let obj = json::as_obj(value)?;
         let code = json::as_str(required(obj, "code")?)?.to_string();
         let severity_text = json::as_str(required(obj, "severity")?)?;
-        let severity = Severity::parse(severity_text)
-            .ok_or_else(|| format!("unknown severity `{severity_text}`"))?;
+        let severity = Severity::parse(severity_text).ok_or_else(|| format!("unknown severity `{severity_text}`"))?;
         let boundary_text = json::as_str(required(obj, "boundary")?)?;
-        let boundary = Boundary::parse(boundary_text)
-            .ok_or_else(|| format!("unknown boundary `{boundary_text}`"))?;
+        let boundary = Boundary::parse(boundary_text).ok_or_else(|| format!("unknown boundary `{boundary_text}`"))?;
         let where_ = parse_loc(required(obj, "where")?)?;
         let detail = json::as_str(required(obj, "detail")?)?.to_string();
         let causes = json::as_arr(required(obj, "causes")?)?

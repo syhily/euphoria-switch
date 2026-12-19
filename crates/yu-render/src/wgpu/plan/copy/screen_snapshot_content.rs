@@ -25,11 +25,7 @@ pub(crate) fn screen_snapshot_content(
     snap_frame.filter = frame.filter;
     snap_frame.image_probe_order = frame.image_probe_order.clone();
     snap_frame.layers = snapshot.replay_layers();
-    let snap_layers: HashMap<&LayerId, &Layer> = snap_frame
-        .layers
-        .iter()
-        .map(|l| (&l.id, l.as_ref()))
-        .collect();
+    let snap_layers: HashMap<&LayerId, &Layer> = snap_frame.layers.iter().map(|l| (&l.id, l.as_ref())).collect();
     snap_frame.passes = snapshot.passes.clone();
     snap_frame.text_draws = snapshot.text_draws.clone();
     snap_frame.text_revisions = snapshot.text_revisions.clone();
@@ -39,22 +35,14 @@ pub(crate) fn screen_snapshot_content(
         .iter()
         .find(|pass| matches!(pass.target, PassTarget::Screen))
         .ok_or_else(|| "gfx.copy.screen_snapshot.pass_missing".to_string())?;
-    let target = surfaces.acquire(
-        ctx,
-        frame.viewport.width,
-        frame.viewport.height,
-        "frozen screen",
-    )?;
+    let target = surfaces.acquire(ctx, frame.viewport.width, frame.viewport.height, "frozen screen")?;
 
     let mut snap_contents = contents.clone();
 
     let mut snap_bases = bases.clone();
     for snap_layer in &snap_frame.layers {
         let id = &snap_layer.id;
-        if layers
-            .get(id)
-            .is_some_and(|live| live.texture != snap_layer.texture)
-        {
+        if layers.get(id).is_some_and(|live| live.texture != snap_layer.texture) {
             snap_contents.remove(id);
             continue;
         }

@@ -33,11 +33,7 @@ pub fn loop_continues(limit: i64, counter: i64) -> bool {
 
 #[inline]
 pub(crate) fn canonical_loop_limit(limit: i64) -> i64 {
-    if limit < -1 {
-        1
-    } else {
-        limit
-    }
+    if limit < -1 { 1 } else { limit }
 }
 
 #[derive(Default)]

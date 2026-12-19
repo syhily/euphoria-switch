@@ -1,17 +1,19 @@
+use yu_diag::Boundary;
+
+use crate::code;
+use crate::diag;
 use crate::event::VmEvent;
 use crate::expr::LValue;
 use crate::task::StepOutcome;
-use crate::value::{ElemType, Value};
-use crate::vm::{Cmd, ExecState, Vm, VmError};
-use crate::{code, diag};
-use yu_diag::Boundary;
+use crate::value::ElemType;
+use crate::value::Value;
+use crate::vm::Cmd;
+use crate::vm::ExecState;
+use crate::vm::Vm;
+use crate::vm::VmError;
 
 impl Vm {
-    pub(crate) fn other_op_text_file(
-        &mut self,
-        st: &mut ExecState,
-        cmd: &Cmd,
-    ) -> Result<StepOutcome, VmError> {
+    pub(crate) fn other_op_text_file(&mut self, st: &mut ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
         let names: &[String] = &cmd.param_names;
         let mut file: Option<Vec<u8>> = None;
         let mut target: Option<LValue> = None;
@@ -20,10 +22,7 @@ impl Vm {
             if w.rec.length == 0 {
                 continue;
             }
-            let name = names
-                .get(usize::from(w.rec.kind))
-                .map(String::as_str)
-                .unwrap_or("");
+            let name = names.get(usize::from(w.rec.kind)).map(String::as_str).unwrap_or("");
             match name {
                 "FILE" => match self.eval_window(st, w)? {
                     Value::Str(bytes) => file = Some(bytes),
@@ -138,10 +137,7 @@ impl Vm {
             if index >= limit {
                 break;
             }
-            if let Err(d) = self
-                .store_mut()
-                .write(var, &[index as i64], &Value::Str(line))
-            {
+            if let Err(d) = self.store_mut().write(var, &[index as i64], &Value::Str(line)) {
                 self.report(d);
                 break;
             }
@@ -154,12 +150,7 @@ impl Vm {
         Ok(StepOutcome::Continue)
     }
 
-    fn rewrite_scenario_lines(
-        &mut self,
-        st: &ExecState,
-        path: &[u8],
-        lines: Vec<Vec<u8>>,
-    ) -> Vec<Vec<u8>> {
+    fn rewrite_scenario_lines(&mut self, st: &ExecState, path: &[u8], lines: Vec<Vec<u8>>) -> Vec<Vec<u8>> {
         if self.translation.is_none() {
             return lines;
         }

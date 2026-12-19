@@ -1,7 +1,10 @@
-mod event_group;
-pub use event_group::event_line;
+mod event;
+pub use event::event_line;
 
-use crate::event::{ArgValue, Domain, JumpKind, VmEvent};
+use crate::event::ArgValue;
+use crate::event::Domain;
+use crate::event::JumpKind;
+use crate::event::VmEvent;
 use crate::value::Value;
 
 pub fn esc_str(out: &mut String, s: &str) {

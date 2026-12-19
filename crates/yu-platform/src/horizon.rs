@@ -14,7 +14,9 @@ mod thread;
 #[cfg(target_os = "horizon")]
 pub use romfs::RomFs;
 #[cfg(target_os = "horizon")]
-pub use save::{commit_save_device, SystemSave};
+pub use save::SystemSave;
+#[cfg(target_os = "horizon")]
+pub use save::commit_save_device;
 
 #[cfg(not(target_os = "horizon"))]
 pub fn commit_save_device() -> Result<(), i32> {

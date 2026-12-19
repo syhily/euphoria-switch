@@ -3,7 +3,9 @@ use sdl2::event::Event;
 use sdl2::keyboard::Keycode;
 use sdl2::mouse::MouseButton;
 
-use crate::input::{axis_value, map_coordinate, YuEvent};
+use crate::input::YuEvent;
+use crate::input::axis_value;
+use crate::input::map_coordinate;
 use crate::viewport::fit_viewport;
 
 pub(super) const SCREEN_WIDTH: u32 = 1280;
@@ -19,8 +21,7 @@ pub struct Viewport {
 
 impl Viewport {
     pub fn new(game_width: u32, game_height: u32) -> Self {
-        let (x, y, width, height) =
-            fit_viewport(SCREEN_WIDTH, SCREEN_HEIGHT, game_width, game_height);
+        let (x, y, width, height) = fit_viewport(SCREEN_WIDTH, SCREEN_HEIGHT, game_width, game_height);
         Self {
             x: x as i32,
             y: y as i32,
@@ -55,16 +56,15 @@ pub fn translate(event: Event, viewport: &Viewport, out: &mut Vec<YuEvent>) {
         Event::ControllerButtonUp { button, .. } => {
             out.push(YuEvent::pad_button(button as u8, false));
         }
-        Event::KeyDown {
-            keycode: Some(key), ..
-        } => out.extend(keyboard_code(key).map(|code| YuEvent::button(code, true))),
-        Event::KeyUp {
-            keycode: Some(key), ..
-        } => out.extend(keyboard_code(key).map(|code| YuEvent::button(code, false))),
-        Event::MouseMotion { x, y, .. } => out.push(viewport.cursor(
-            x as f32 / SCREEN_WIDTH as f32,
-            y as f32 / SCREEN_HEIGHT as f32,
-        )),
+        Event::KeyDown { keycode: Some(key), .. } => {
+            out.extend(keyboard_code(key).map(|code| YuEvent::button(code, true)))
+        }
+        Event::KeyUp { keycode: Some(key), .. } => {
+            out.extend(keyboard_code(key).map(|code| YuEvent::button(code, false)))
+        }
+        Event::MouseMotion { x, y, .. } => {
+            out.push(viewport.cursor(x as f32 / SCREEN_WIDTH as f32, y as f32 / SCREEN_HEIGHT as f32))
+        }
         Event::MouseButtonDown { mouse_btn, .. } => {
             out.extend(mouse_code(mouse_btn).map(|code| YuEvent::button(code, true)));
         }

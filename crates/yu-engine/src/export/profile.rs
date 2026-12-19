@@ -37,9 +37,7 @@ impl ExportFormat {
         match value.trim().to_ascii_lowercase().as_str() {
             "csv" | "" => Ok(Self::Csv),
             "translate-json" | "translate" | "json" => Ok(Self::TranslateJson),
-            other => Err(format!(
-                "format accepts only csv|translate-json, got `{other}`"
-            )),
+            other => Err(format!("format accepts only csv|translate-json, got `{other}`")),
         }
     }
 }
@@ -105,19 +103,16 @@ impl TextProfile {
                     .collect()
             })
             .unwrap_or_default();
-        let ruby = object
-            .get("ruby")
-            .and_then(Value::as_object)
-            .and_then(|ruby| {
-                let open = ruby.get("open").and_then(Value::as_str)?.to_string();
-                let mid = ruby.get("mid").and_then(Value::as_str)?.to_string();
-                let close = ruby.get("close").and_then(Value::as_str)?.to_string();
-                if open.is_empty() || mid.is_empty() || close.is_empty() {
-                    None
-                } else {
-                    Some(RubyMarkers { open, mid, close })
-                }
-            });
+        let ruby = object.get("ruby").and_then(Value::as_object).and_then(|ruby| {
+            let open = ruby.get("open").and_then(Value::as_str)?.to_string();
+            let mid = ruby.get("mid").and_then(Value::as_str)?.to_string();
+            let close = ruby.get("close").and_then(Value::as_str)?.to_string();
+            if open.is_empty() || mid.is_empty() || close.is_empty() {
+                None
+            } else {
+                Some(RubyMarkers { open, mid, close })
+            }
+        });
         let two_part_separator = object
             .get("two_part")
             .and_then(|two| {

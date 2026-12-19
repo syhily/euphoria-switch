@@ -1,31 +1,46 @@
 mod literals;
-use literals::{attach_uif, is_literal_quote, strip_terminator};
-pub use literals::{
-    is_helper_exe, lead_table, script_id_of_name, static_codec_for_v555, static_codec_in_bytes,
-    LiteralScore,
-};
+pub use literals::LiteralScore;
+use literals::attach_uif;
+pub use literals::is_helper_exe;
+use literals::is_literal_quote;
+pub use literals::lead_table;
+pub use literals::script_id_of_name;
+pub use literals::static_codec_for_v555;
+pub use literals::static_codec_in_bytes;
+use literals::strip_terminator;
 mod hooks;
-use hooks::{attach_patch_font, find_hook_ini, HOOK_INI_MAX_BYTES};
-pub use hooks::{parse_hook_font, HookFont};
+use hooks::HOOK_INI_MAX_BYTES;
+pub use hooks::HookFont;
+use hooks::attach_patch_font;
+use hooks::find_hook_ini;
+pub use hooks::parse_hook_font;
 mod manifest;
+use manifest::has_yuris_tools_signature;
 pub use manifest::load_tunnel;
-use manifest::{has_yuris_tools_signature, read_manifest, read_tunnel};
+use manifest::read_manifest;
+use manifest::read_tunnel;
 
 mod patch_selection;
 pub use patch_selection::PatchSelection;
 mod detect;
-pub use detect::{detect, detect_patch_font, detect_patch_font_in};
+pub use detect::detect;
+pub use detect::detect_patch_font;
+pub use detect::detect_patch_font_in;
 mod probe_codec_by_script_literals;
+use std::path::Path;
+use std::path::PathBuf;
+
 use probe_codec_by_script_literals::probe_codec_by_script_literals;
-
-use std::path::{Path, PathBuf};
-
-use yu_format::text::{CodecConfig, DisplayConfig, TunnelTable};
 use yu_format::Codec;
+use yu_format::text::CodecConfig;
+use yu_format::text::DisplayConfig;
+use yu_format::text::TunnelTable;
 use yu_vfs::LookupKey;
 
-use crate::project::{Project, CODEC};
-use crate::{json, Failure};
+use crate::Failure;
+use crate::json;
+use crate::project::CODEC;
+use crate::project::Project;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum PatchKind {
@@ -154,12 +169,8 @@ impl PatchFont {
     pub const MAX_BYTES: u64 = 64 * 1024 * 1024;
 
     pub fn load(&self) -> Result<Vec<u8>, Failure> {
-        let meta = std::fs::metadata(&self.path).map_err(|e| {
-            Failure::runtime(format!(
-                "failed to read patch font {}: {e}",
-                self.path.display()
-            ))
-        })?;
+        let meta = std::fs::metadata(&self.path)
+            .map_err(|e| Failure::runtime(format!("failed to read patch font {}: {e}", self.path.display())))?;
         if meta.len() == 0 {
             return Err(Failure::runtime(format!(
                 "patch font {} is an empty file",
@@ -173,12 +184,8 @@ impl PatchFont {
                 Self::MAX_BYTES / (1024 * 1024)
             )));
         }
-        std::fs::read(&self.path).map_err(|e| {
-            Failure::runtime(format!(
-                "failed to read patch font {}: {e}",
-                self.path.display()
-            ))
-        })
+        std::fs::read(&self.path)
+            .map_err(|e| Failure::runtime(format!("failed to read patch font {}: {e}", self.path.display())))
     }
 }
 
@@ -226,9 +233,5 @@ impl PatchProfile {
 
 pub fn describe(project: &Project) -> Result<String, Failure> {
     let profile = detect(project)?;
-    Ok(format!(
-        "{} evidence={:?}",
-        profile.summary(),
-        profile.evidence
-    ))
+    Ok(format!("{} evidence={:?}", profile.summary(), profile.evidence))
 }

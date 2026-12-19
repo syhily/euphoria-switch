@@ -12,18 +12,8 @@ fn header(count: u32) -> Vec<u8> {
 fn old16_layout_parses_v474_shape() {
     let mut buf = header(2);
     for (idx, name, var, label) in [
-        (
-            0u32,
-            &b"data\\script\\advlib\\adv.yst"[..],
-            0x7bu32,
-            0x63u32,
-        ),
-        (
-            1,
-            &b"data\\script\\advlib\\global.txt"[..],
-            u32::MAX,
-            u32::MAX,
-        ),
+        (0u32, &b"data\\script\\advlib\\adv.yst"[..], 0x7bu32, 0x63u32),
+        (1, &b"data\\script\\advlib\\global.txt"[..], u32::MAX, u32::MAX),
     ] {
         buf.extend_from_slice(&idx.to_le_bytes());
         buf.extend_from_slice(&(name.len() as u32).to_le_bytes());
@@ -42,10 +32,7 @@ fn old16_layout_parses_v474_shape() {
     assert_eq!(list.entries[0].name, b"data\\script\\advlib\\adv.yst");
     assert_eq!(list.entries[0].var_count, 0x7b);
     assert_eq!(list.entries[0].label_count, 0x63);
-    assert_eq!(
-        list.entries[0].text_count, 0,
-        "Old16 has no text_count field"
-    );
+    assert_eq!(list.entries[0].text_count, 0, "Old16 has no text_count field");
     assert!(!list.entries[1].has_script());
 }
 

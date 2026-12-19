@@ -32,7 +32,7 @@ pub(crate) fn base_texture(
                 } else {
                     "gfx.imageop.target.unsupported"
                 }
-                .to_string())
+                .to_string());
             }
         }
     };

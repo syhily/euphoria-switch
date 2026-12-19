@@ -9,10 +9,7 @@ pub struct TextCodec<'a> {
 impl<'a> TextCodec<'a> {
     #[must_use]
     pub const fn new(codec: Codec) -> Self {
-        Self {
-            codec,
-            tunnel: None,
-        }
+        Self { codec, tunnel: None }
     }
 
     #[must_use]

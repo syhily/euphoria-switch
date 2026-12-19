@@ -1,8 +1,17 @@
-use yu_host::input::{
-    adopt_engine_cursor, advance_pointer_axis, apply_axis_event, axis_value, button_names,
-    host_action, map_coordinate, pad_button_code, pointer_velocity, wheel_button, wheel_direction,
-    HostAction, PointerMotion, YuEvent,
-};
+use yu_host::input::HostAction;
+use yu_host::input::PointerMotion;
+use yu_host::input::YuEvent;
+use yu_host::input::adopt_engine_cursor;
+use yu_host::input::advance_pointer_axis;
+use yu_host::input::apply_axis_event;
+use yu_host::input::axis_value;
+use yu_host::input::button_names;
+use yu_host::input::host_action;
+use yu_host::input::map_coordinate;
+use yu_host::input::pad_button_code;
+use yu_host::input::pointer_velocity;
+use yu_host::input::wheel_button;
+use yu_host::input::wheel_direction;
 
 #[test]
 fn stick_axis_values_are_deadzoned_and_normalized() {
@@ -143,10 +152,7 @@ fn wheel_axis_drives_the_engine_wheel_counters() {
     let up = wheel_button(direction).expect("wheel up button");
     assert_eq!(up, "MOUSE_U");
     let code = yu_vm::input::button_code(up).expect("engine button code");
-    assert_eq!(
-        code, 5,
-        "MOUSE_U is engine counter 5, the WHEEL-flag wheel counter"
-    );
+    assert_eq!(code, 5, "MOUSE_U is engine counter 5, the WHEEL-flag wheel counter");
     let mut timeline = yu_vm::input::InputTimeline::new();
     timeline.set(
         0,
@@ -189,10 +195,7 @@ fn special_buttons_have_distinct_game_actions() {
     assert_eq!(HostAction::SaveMenu.label(), b"ES.GAMEMAIN.BTN.SAVE.ON");
     assert_eq!(HostAction::LoadMenu.label(), b"ES.GAMEMAIN.BTN.LOAD.ON");
     assert_eq!(HostAction::Config.label(), b"ES.GAMEMAIN.BTN.MENU.ON");
-    assert_eq!(
-        HostAction::QuickSave.label(),
-        b"ES.GAMEMAIN.BTN.QSAVE.ON.LEnd"
-    );
+    assert_eq!(HostAction::QuickSave.label(), b"ES.GAMEMAIN.BTN.QSAVE.ON.LEnd");
 }
 
 #[test]

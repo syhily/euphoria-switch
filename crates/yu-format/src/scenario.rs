@@ -199,18 +199,14 @@ pub fn rewrite_line(
             continue;
         }
         if replacement.bytes.iter().any(|b| *b == b'\r' || *b == b'\n') {
-            return Err(RewriteError::LineBreak {
-                seq: replacement.seq,
-            });
+            return Err(RewriteError::LineBreak { seq: replacement.seq });
         }
         let Some(unit) = units.iter().find(|unit| {
             unit.seq == replacement.seq
                 && unit.kind == replacement.kind
                 && (unit.kind == UnitKind::Text || unit.name == uppercase_name(replacement.name))
         }) else {
-            return Err(RewriteError::MissingSpan {
-                seq: replacement.seq,
-            });
+            return Err(RewriteError::MissingSpan { seq: replacement.seq });
         };
         if unit.kind == UnitKind::Text {
             let trimmed = replacement
@@ -218,14 +214,9 @@ pub fn rewrite_line(
                 .iter()
                 .position(|b| !b.is_ascii_whitespace())
                 .map_or(replacement.bytes, |at| &replacement.bytes[at..]);
-            let comment = replacement
-                .bytes
-                .windows(2)
-                .any(|pair| pair == b"//" || pair == b"/*");
+            let comment = replacement.bytes.windows(2).any(|pair| pair == b"//" || pair == b"/*");
             if comment || matches!(trimmed.first(), Some(b'#') | Some(b'\\')) {
-                return Err(RewriteError::Syntax {
-                    seq: replacement.seq,
-                });
+                return Err(RewriteError::Syntax { seq: replacement.seq });
             }
         }
         let mut bytes = replacement.bytes.to_vec();

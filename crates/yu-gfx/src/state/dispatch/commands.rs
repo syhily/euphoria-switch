@@ -1,10 +1,6 @@
 use super::*;
 impl GfxState {
-    pub(crate) fn keyword_name(
-        &self,
-        table: &[Option<std::rc::Rc<str>>],
-        slot: u8,
-    ) -> Option<std::rc::Rc<str>> {
+    pub(crate) fn keyword_name(&self, table: &[Option<std::rc::Rc<str>>], slot: u8) -> Option<std::rc::Rc<str>> {
         table.get(usize::from(slot)).cloned().flatten()
     }
 
@@ -102,7 +98,9 @@ impl GfxState {
                         other,
                         error::unimplemented(
                             error::code::COMMAND_UNKNOWN,
-                            format!("command `{other}` is not in the project's ysc table; argument names cannot be resolved"),
+                            format!(
+                                "command `{other}` is not in the project's ysc table; argument names cannot be resolved"
+                            ),
                         ),
                     );
                     return;
@@ -130,19 +128,14 @@ impl GfxState {
                         other,
                         error::unimplemented(
                             error::code::COMMAND_UNKNOWN,
-                            format!(
-                                "window domain command `{other}` is not in the project's ysc table"
-                            ),
+                            format!("window domain command `{other}` is not in the project's ysc table"),
                         ),
                     );
                     return;
                 }
                 self.push_diag(
                     other,
-                    error::unimplemented(
-                        error::code::COMMAND_UNIMPLEMENTED,
-                        "window domain command not wired",
-                    ),
+                    error::unimplemented(error::code::COMMAND_UNIMPLEMENTED, "window domain command not wired"),
                 );
             }
         }
@@ -161,19 +154,14 @@ impl GfxState {
                         other,
                         error::unimplemented(
                             error::code::COMMAND_UNKNOWN,
-                            format!(
-                                "movie domain command `{other}` is not in the project's ysc table"
-                            ),
+                            format!("movie domain command `{other}` is not in the project's ysc table"),
                         ),
                     );
                     return;
                 }
                 self.push_diag(
                     other,
-                    error::unimplemented(
-                        error::code::COMMAND_UNIMPLEMENTED,
-                        "movie domain command not wired",
-                    ),
+                    error::unimplemented(error::code::COMMAND_UNIMPLEMENTED, "movie domain command not wired"),
                 );
             }
         }

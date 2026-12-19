@@ -1,6 +1,5 @@
 mod text_style;
 pub use text_style::TextStyle;
-
 use yu_format::Codec;
 
 use crate::layer::LayerId;
@@ -175,7 +174,8 @@ impl TextDraw {
 
     #[must_use]
     pub fn fingerprint(&self) -> u64 {
-        use std::hash::{Hash, Hasher};
+        use std::hash::Hash;
+        use std::hash::Hasher;
         let mut h = rustc_hash::FxHasher::default();
         self.bytes.hash(&mut h);
         self.codec.hash(&mut h);

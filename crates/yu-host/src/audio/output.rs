@@ -1,14 +1,20 @@
-use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
+use std::sync::Mutex;
+use std::sync::atomic::AtomicBool;
+use std::sync::atomic::AtomicU32;
+use std::sync::atomic::Ordering;
 use std::thread::JoinHandle;
 use std::time::Duration;
 
-use sdl2::audio::{AudioFormat, AudioQueue, AudioSpecDesired};
 use sdl2::AudioSubsystem;
+use sdl2::audio::AudioFormat;
+use sdl2::audio::AudioQueue;
+use sdl2::audio::AudioSpecDesired;
 use yu_engine::engine::AudioOut;
 use yu_sound::SoundState;
 
-use super::{AudioInner, Slot};
+use super::AudioInner;
+use super::Slot;
 
 const RATE: u32 = 48_000;
 const CHANNELS: usize = 2;
@@ -83,19 +89,11 @@ impl AudioOut for Audio {
             guard.set_external_clock(true);
             guard.set_async_decode(true);
         }
-        *self
-            .inner
-            .slot
-            .lock()
-            .unwrap_or_else(|error| error.into_inner()) = Some(state);
+        *self.inner.slot.lock().unwrap_or_else(|error| error.into_inner()) = Some(state);
     }
 
     fn detach(&mut self) {
-        *self
-            .inner
-            .slot
-            .lock()
-            .unwrap_or_else(|error| error.into_inner()) = None;
+        *self.inner.slot.lock().unwrap_or_else(|error| error.into_inner()) = None;
     }
 
     fn latency_ms(&self) -> u32 {
@@ -119,10 +117,7 @@ fn spawn_mixer(mixer: Mixer) -> Result<JoinHandle<()>, String> {
             while running.load(Ordering::Acquire) {
                 let level = queue.0.size() as usize / (CHANNELS * size_of::<i16>());
                 let queued_frames = level / CHANNELS + DEVICE_FRAMES * 2;
-                latency_ms.store(
-                    (queued_frames * 1000 / RATE as usize) as u32,
-                    Ordering::Release,
-                );
+                latency_ms.store((queued_frames * 1000 / RATE as usize) as u32, Ordering::Release);
                 if level > TARGET_SAMPLES - BURST_SAMPLES {
                     std::thread::sleep(Duration::from_millis(5));
                     continue;
@@ -134,10 +129,7 @@ fn spawn_mixer(mixer: Mixer) -> Result<JoinHandle<()>, String> {
                     std::thread::sleep(Duration::from_millis(5));
                     continue;
                 }
-                let state = slot
-                    .lock()
-                    .unwrap_or_else(|error| error.into_inner())
-                    .clone();
+                let state = slot.lock().unwrap_or_else(|error| error.into_inner()).clone();
                 let Some(state) = state else {
                     std::thread::sleep(Duration::from_millis(5));
                     continue;

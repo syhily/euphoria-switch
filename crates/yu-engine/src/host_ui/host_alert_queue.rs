@@ -77,13 +77,7 @@ impl HostAlertQueue {
         } else {
             diag.detail.clone()
         };
-        let mut alert = HostAlert::new(
-            severity,
-            "YU-RIS Debug Info",
-            text,
-            diag.code.to_string(),
-            "engine",
-        );
+        let mut alert = HostAlert::new(severity, "YU-RIS Debug Info", text, diag.code.to_string(), "engine");
         alert.location = location;
         alert.detail = diag_detail(diag);
         self.push(alert)

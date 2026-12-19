@@ -1,5 +1,7 @@
+use yu_diag::Boundary;
+use yu_diag::Diag;
+
 use crate::code;
-use yu_diag::{Boundary, Diag};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Header {

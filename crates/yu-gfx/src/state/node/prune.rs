@@ -1,19 +1,14 @@
 use super::*;
 impl GfxState {
     pub(crate) fn drop_ops_for(&mut self, removed: &rustc_hash::FxHashSet<LayerId>) {
-        if removed
-            .iter()
-            .any(|id| self.copy_dest_counts.contains_key(id))
-        {
+        if removed.iter().any(|id| self.copy_dest_counts.contains_key(id)) {
             self.prune_copy_log(|c| removed.contains(&c.dest));
         }
         if removed.is_empty() {
             return;
         }
 
-        let no_image_ops = !removed
-            .iter()
-            .any(|id| self.image_target_counts.contains_key(id));
+        let no_image_ops = !removed.iter().any(|id| self.image_target_counts.contains_key(id));
         let mut needed: rustc_hash::FxHashSet<LayerId> = rustc_hash::FxHashSet::default();
 
         if !no_image_ops {
@@ -33,10 +28,7 @@ impl GfxState {
                 } else {
                     let rev = self.snapshot_layers_rev;
                     let mut cache = self.snapshot_layers_cache.borrow_mut();
-                    if cache
-                        .as_ref()
-                        .is_none_or(|(cached_rev, _)| *cached_rev != rev)
-                    {
+                    if cache.as_ref().is_none_or(|(cached_rev, _)| *cached_rev != rev) {
                         let set: std::collections::HashSet<LayerId> = self
                             .screen_snapshots
                             .values()
@@ -51,9 +43,7 @@ impl GfxState {
 
                 let target = op.target.as_ref().unwrap_or(&op.source);
                 if removed.contains(target) && !needed.contains(target) {
-                    let in_snapshot = snapshot_layers
-                        .as_ref()
-                        .is_some_and(|set| set.contains(target));
+                    let in_snapshot = snapshot_layers.as_ref().is_some_and(|set| set.contains(target));
                     if in_snapshot {
                         needed.insert(target.clone());
                     } else {
@@ -82,10 +72,7 @@ impl GfxState {
             }
         }
 
-        if removed
-            .iter()
-            .any(|id| self.copy_dest_counts.contains_key(id))
-        {
+        if removed.iter().any(|id| self.copy_dest_counts.contains_key(id)) {
             self.prune_copy_log(|c| removed.contains(&c.dest));
         }
     }
@@ -96,15 +83,10 @@ impl GfxState {
             Some(2) if self.copy_log_dropped == 0 => {}
             _ => return self.prune_copy_log(|c| c.dest == *dest && c.id != current),
         }
-        let prev = self
-            .copy_log
-            .last()
-            .and_then(|op| match &op.dest_texture_before {
-                Some(TextureRef::Snapshot(id)) => {
-                    self.copy_log.binary_search_by_key(id, |c| c.id).ok()
-                }
-                _ => None,
-            });
+        let prev = self.copy_log.last().and_then(|op| match &op.dest_texture_before {
+            Some(TextureRef::Snapshot(id)) => self.copy_log.binary_search_by_key(id, |c| c.id).ok(),
+            _ => None,
+        });
         let is_previous = |op: &CopyOp| op.dest == *dest && op.id != current;
         let Some(pos) = prev
             .filter(|&pos| is_previous(&self.copy_log[pos]))
@@ -146,9 +128,10 @@ impl GfxState {
             .map(|i| {
                 let copy = &self.copy_log[i];
 
-                let dest_holds = self.nodes.get(&copy.dest).is_some_and(
-                    |n| matches!(n.layer.texture, TextureRef::Snapshot(id) if id == copy.id),
-                );
+                let dest_holds = self
+                    .nodes
+                    .get(&copy.dest)
+                    .is_some_and(|n| matches!(n.layer.texture, TextureRef::Snapshot(id) if id == copy.id));
                 !remove(copy)
                     || dest_holds
                     || self
@@ -213,9 +196,7 @@ impl GfxState {
         self.rebuild_log_indices();
 
         let live: rustc_hash::FxHashSet<CopyId> = self.copy_log.iter().map(|c| c.id).collect();
-        self.baked_copies
-            .borrow_mut()
-            .retain(|id| live.contains(id));
+        self.baked_copies.borrow_mut().retain(|id| live.contains(id));
         self.screen_snapshots
             .retain(|id, snapshot| live.contains(id) || snapshot.frame == self.frame);
         self.snapshot_layers_rev = self.snapshot_layers_rev.wrapping_add(1);

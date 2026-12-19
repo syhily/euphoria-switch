@@ -8,22 +8,10 @@ fn gamepad_names_and_legacy_button_numbers_resolve_to_expected_codes() {
     assert_eq!(parse_pad_name("_PADNUM_BUTTON12"), Some(("BUTTON12", true)));
     assert_eq!(parse_pad_name("_KEY_A"), None);
     assert_eq!(pad_code("UP", &[2]), Some(yu_vm::input::pad_dir_code(0, 2)));
-    assert_eq!(
-        pad_code("LEFT", &[1]),
-        Some(yu_vm::input::pad_dir_code(2, 1))
-    );
-    assert_eq!(
-        pad_code("BUTTON", &[1, 3]),
-        Some(yu_vm::input::pad_button_code(1, 3))
-    );
-    assert_eq!(
-        pad_code("BUTTON1", &[2]),
-        Some(yu_vm::input::pad_button_code(2, 0))
-    );
-    assert_eq!(
-        pad_code("BUTTON32", &[2]),
-        Some(yu_vm::input::pad_button_code(2, 31))
-    );
+    assert_eq!(pad_code("LEFT", &[1]), Some(yu_vm::input::pad_dir_code(2, 1)));
+    assert_eq!(pad_code("BUTTON", &[1, 3]), Some(yu_vm::input::pad_button_code(1, 3)));
+    assert_eq!(pad_code("BUTTON1", &[2]), Some(yu_vm::input::pad_button_code(2, 0)));
+    assert_eq!(pad_code("BUTTON32", &[2]), Some(yu_vm::input::pad_button_code(2, 31)));
     assert_eq!(pad_code("BUTTON0", &[2]), None);
     assert_eq!(pad_code("BUTTON33", &[2]), None);
     assert_eq!(pad_code("BUTTON1", &[]), None);
@@ -57,11 +45,7 @@ fn local_time_fields_and_midnight_carry() {
     assert_eq!(field(0, 0), Value::Int(2026));
     assert_eq!(field(0, 1), Value::Int(10));
     assert_eq!(field(0, 2), Value::Int(26));
-    assert_eq!(
-        field(0, 3),
-        Value::Int(1),
-        "2026-10-26 = Monday with 0=Sunday"
-    );
+    assert_eq!(field(0, 3), Value::Int(1), "2026-10-26 = Monday with 0=Sunday");
     assert_eq!(field(0, 4), Value::Int(23));
     assert_eq!(field(0, 5), Value::Int(59));
     assert_eq!(field(0, 6), Value::Int(59));

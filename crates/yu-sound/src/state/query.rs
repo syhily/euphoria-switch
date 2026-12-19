@@ -99,31 +99,15 @@ impl SoundState {
                 QueryField::LoopCount => Value::Int(layer.loop_count),
                 QueryField::Time => Value::Int(layer.position_ms),
                 QueryField::TotalTime => Value::Int(layer.total_ms),
-                QueryField::Channel => Value::Int(
-                    layer
-                        .meta
-                        .as_ref()
-                        .map(|m| i64::from(m.channels))
-                        .unwrap_or(0),
-                ),
-                QueryField::Bit => {
-                    Value::Int(layer.meta.as_ref().map(|m| i64::from(m.bits)).unwrap_or(0))
-                }
-                QueryField::Sampling => Value::Int(
-                    layer
-                        .meta
-                        .as_ref()
-                        .map(|m| i64::from(m.sample_rate))
-                        .unwrap_or(0),
-                ),
+                QueryField::Channel => Value::Int(layer.meta.as_ref().map(|m| i64::from(m.channels)).unwrap_or(0)),
+                QueryField::Bit => Value::Int(layer.meta.as_ref().map(|m| i64::from(m.bits)).unwrap_or(0)),
+                QueryField::Sampling => Value::Int(layer.meta.as_ref().map(|m| i64::from(m.sample_rate)).unwrap_or(0)),
                 QueryField::DataLeft | QueryField::DataRight => {
                     let (v, us) = pcm_data_sample(layer, field == QueryField::DataRight);
                     query_decode_us = query_decode_us.saturating_add(us);
                     Value::Int(v)
                 }
-                QueryField::Codec => {
-                    Value::Int(layer.meta.as_ref().map(|m| m.codec.value()).unwrap_or(0))
-                }
+                QueryField::Codec => Value::Int(layer.meta.as_ref().map(|m| m.codec.value()).unwrap_or(0)),
             });
         }
         self.tick_decode_us = self.tick_decode_us.saturating_add(query_decode_us);

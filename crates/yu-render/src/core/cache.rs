@@ -9,11 +9,7 @@ pub enum ImageSource {
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum ImageOpSig {
-    Size {
-        bilinear: bool,
-        width: u32,
-        height: u32,
-    },
+    Size { bilinear: bool, width: u32, height: u32 },
 
     Reverse,
 

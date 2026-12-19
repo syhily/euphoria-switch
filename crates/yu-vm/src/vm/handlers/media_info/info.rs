@@ -1,12 +1,7 @@
 use super::*;
 
 impl Vm {
-    pub(crate) fn op_info(
-        &mut self,
-        st: &mut ExecState,
-        cmd: &Cmd,
-        name: &str,
-    ) -> Result<StepOutcome, VmError> {
+    pub(crate) fn op_info(&mut self, st: &mut ExecState, cmd: &Cmd, name: &str) -> Result<StepOutcome, VmError> {
         let params: &[String] = &cmd.param_names;
 
         let mut targets: smallvec::SmallVec<[crate::expr::LValue; 1]> = smallvec::SmallVec::new();
@@ -17,10 +12,7 @@ impl Vm {
             if w.rec.length == 0 {
                 continue;
             }
-            let pname = params
-                .get(usize::from(w.rec.kind))
-                .map(String::as_str)
-                .unwrap_or("");
+            let pname = params.get(usize::from(w.rec.kind)).map(String::as_str).unwrap_or("");
             if pname == "LET" {
                 let lv = self.eval_lvalue_window(st, w)?;
 
@@ -68,12 +60,7 @@ impl Vm {
             params
                 .get(usize::from(a.slot))
                 .map(String::as_str)
-                .filter(|n| {
-                    matches!(
-                        *n,
-                        "SX" | "SY" | "COLOR" | "ONMOUSE" | "ONMOUSE2" | "ONMOUSE3"
-                    )
-                })
+                .filter(|n| matches!(*n, "SX" | "SY" | "COLOR" | "ONMOUSE" | "ONMOUSE2" | "ONMOUSE3"))
         });
         let result = host.query(name, &query_args);
         let mut value = match result {
@@ -81,8 +68,7 @@ impl Vm {
             Err(d) => {
                 let mut resolved = None;
                 if name == "CGINFO" && wanted.is_some() {
-                    let slot_of =
-                        |want: &str| params.iter().position(|p| p == want).map(|i| i as u8);
+                    let slot_of = |want: &str| params.iter().position(|p| p == want).map(|i| i as u8);
                     if let (Some(mfile_slot), Some(id_slot)) = (slot_of("MFILE"), slot_of("ID")) {
                         let idno_slot = slot_of("IDNO").or_else(|| slot_of("NO"));
                         let mut ask: Vec<ArgValue> = query_args
@@ -121,10 +107,7 @@ impl Vm {
             for t in &targets {
                 if name == "WINDOWINFO" && matches!(v, Value::Str(_)) {
                     let var = self.canonical_var(t.var);
-                    if !matches!(
-                        self.store.shape(var),
-                        Some((crate::value::ElemType::Str, _))
-                    ) {
+                    if !matches!(self.store.shape(var), Some((crate::value::ElemType::Str, _))) {
                         continue;
                     }
                 }

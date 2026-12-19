@@ -1,9 +1,11 @@
 use yu_diag::Diag;
+use yu_vfs::DataSource;
+use yu_vfs::Entry;
 use yu_vfs::codec::Codec;
 use yu_vfs::key::LookupKey;
 use yu_vfs::mem::MemSource;
+use yu_vfs::missing;
 use yu_vfs::mount::Mount;
-use yu_vfs::{missing, DataSource, Entry};
 
 fn mem(files: &[(&[u8], &[u8])]) -> Box<dyn DataSource> {
     let mut source = MemSource::new(Codec::Cp932);
@@ -28,10 +30,7 @@ fn later_source_overrides_earlier() {
 
     let root = mount.list_path(b"").unwrap();
     let names: Vec<&[u8]> = root.iter().map(|e| e.name.as_slice()).collect();
-    assert_eq!(
-        names,
-        vec![b"a.txt".as_slice(), b"only_base.txt", b"only_update.txt"]
-    );
+    assert_eq!(names, vec![b"a.txt".as_slice(), b"only_base.txt", b"only_update.txt"]);
 
     assert_eq!(root[0].size, Some(6));
 }

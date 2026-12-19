@@ -1,11 +1,7 @@
 use super::*;
 
 impl Vm {
-    pub(crate) fn op_fileinfo(
-        &mut self,
-        st: &mut ExecState,
-        cmd: &Cmd,
-    ) -> Result<StepOutcome, VmError> {
+    pub(crate) fn op_fileinfo(&mut self, st: &mut ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
         let names: &[String] = &cmd.param_names;
         let mut file: Option<Vec<u8>> = None;
         let mut folder: Option<Vec<u8>> = None;
@@ -20,10 +16,7 @@ impl Vm {
             if w.rec.length == 0 {
                 continue;
             }
-            let name = names
-                .get(usize::from(w.rec.kind))
-                .map(String::as_str)
-                .unwrap_or("");
+            let name = names.get(usize::from(w.rec.kind)).map(String::as_str).unwrap_or("");
 
             match name {
                 "LET" => {
@@ -116,10 +109,7 @@ impl Vm {
                 return Ok(StepOutcome::Continue);
             }
             if relation {
-                let ty = self
-                    .var_shape(target.var)
-                    .map(|(t, _)| t)
-                    .unwrap_or(ElemType::Int);
+                let ty = self.var_shape(target.var).map(|(t, _)| t).unwrap_or(ElemType::Int);
 
                 let v = match ty {
                     ElemType::Int => Value::Int(0),
@@ -133,10 +123,7 @@ impl Vm {
 
         if relation {
             let Some(bytes) = file.clone() else {
-                self.report_unimplemented(
-                    "FILEINFO",
-                    "RELATION=1 missing FILE (file/fileinfo.html example 4)",
-                );
+                self.report_unimplemented("FILEINFO", "RELATION=1 missing FILE (file/fileinfo.html example 4)");
                 return Ok(StepOutcome::Continue);
             };
             if let Some(target) = target.clone() {
@@ -151,10 +138,7 @@ impl Vm {
 
         if size {
             let Some(bytes) = file.clone() else {
-                self.report_unimplemented(
-                    "FILEINFO",
-                    "SIZE=1 missing FILE (file/fileinfo.html example 3)",
-                );
+                self.report_unimplemented("FILEINFO", "SIZE=1 missing FILE (file/fileinfo.html example 3)");
                 return Ok(StepOutcome::Continue);
             };
             let len = self
@@ -176,9 +160,7 @@ impl Vm {
             return Ok(StepOutcome::Continue);
         };
         let mut present = match yu_vfs::LookupKey::new(&bytes, yu_vfs::Codec::Cp932) {
-            Ok(key) => {
-                self.src.exists(&key) || self.aux.as_ref().is_some_and(|aux| aux.exists(&key))
-            }
+            Ok(key) => self.src.exists(&key) || self.aux.as_ref().is_some_and(|aux| aux.exists(&key)),
             Err(diag) => {
                 self.report(diag);
                 false

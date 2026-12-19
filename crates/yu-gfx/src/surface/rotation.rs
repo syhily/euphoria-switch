@@ -83,16 +83,8 @@ pub fn apply(source: &Texture, target: &mut Texture, degrees: i64) {
             } else {
                 let a = span(pair[0], h, s, c);
                 let b = span(pair[1], h, s, c);
-                let start = if angle < 180 {
-                    a.2.max(b.3)
-                } else {
-                    a.3.max(b.2)
-                };
-                let end = if angle < 180 {
-                    a.1.min(b.0)
-                } else {
-                    a.0.min(b.1)
-                };
+                let start = if angle < 180 { a.2.max(b.3) } else { a.3.max(b.2) };
+                let end = if angle < 180 { a.1.min(b.0) } else { a.0.min(b.1) };
                 (start, end)
             };
             start = start.max(0);

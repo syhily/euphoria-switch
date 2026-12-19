@@ -1,11 +1,25 @@
+mod label;
 mod script_file;
-pub use script_file::ScriptFile;
+mod var;
+mod yscm;
 use std::collections::BTreeMap;
 
+pub use label::Label;
+pub use label::LabelTable;
+pub use script_file::ScriptFile;
+pub use var::VarImage;
+pub use var::VarInit;
+pub use var::VarRecord;
+pub use var::decode_str_init;
+pub use yscm::CommandDecl;
+pub use yscm::ParamDecl;
+pub use yscm::ParamKind;
+pub use yscm::YscmTable;
 use yu_diag::Boundary;
 
+use crate::code;
+use crate::diag;
 use crate::value::ElemType;
-use crate::{code, diag};
 
 pub const DEFAULT_SCRIPT_KEY: [u8; 4] = yu_format::key::DEFAULT_KEY_BYTES;
 
@@ -18,312 +32,6 @@ pub fn wrap_table(what: &str, cause: yu_diag::Diag) -> yu_diag::Diag {
     diag::fatal(code, Boundary::Table, format!("{what}: {}", cause.detail))
         .at_table(what)
         .caused_by(cause)
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum ParamKind {
-    Numeric,
-
-    String,
-
-    VariableRef,
-
-    NumericOffset,
-
-    Other(u8),
-}
-
-impl ParamKind {
-    pub const fn from_code(b: u8) -> Self {
-        match b {
-            0 => ParamKind::Numeric,
-            1 => ParamKind::String,
-            2 => ParamKind::NumericOffset,
-            4 | 5 | 6 | 8 => ParamKind::VariableRef,
-            other => ParamKind::Other(other),
-        }
-    }
-
-    pub const fn is_string(self) -> bool {
-        matches!(self, ParamKind::String)
-    }
-
-    pub const fn is_var_ref(self) -> bool {
-        matches!(self, ParamKind::VariableRef)
-    }
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct ParamDecl {
-    pub name: String,
-
-    pub kind: ParamKind,
-
-    pub checker: u8,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct CommandDecl {
-    pub name: String,
-    pub params: Vec<ParamDecl>,
-}
-
-#[derive(Clone, Debug)]
-pub struct YscmTable {
-    pub version: u32,
-    pub commands: Vec<CommandDecl>,
-    by_name: BTreeMap<String, usize>,
-
-    pub format: yu_format::yscm::CommandTable,
-}
-
-impl YscmTable {
-    pub fn from_format(fmt: yu_format::yscm::CommandTable) -> Result<Self, yu_diag::Diag> {
-        let mut by_name = BTreeMap::new();
-        let mut commands = Vec::with_capacity(fmt.commands.len());
-        for (i, c) in fmt.commands.iter().enumerate() {
-            if by_name.insert(c.name.to_string(), i).is_some() {
-                return Err(diag::fatal(
-                    code::table::INCOMPLETE,
-                    Boundary::Table,
-                    format!("ysc.ybn: duplicate command name `{}`", c.name),
-                )
-                .at_table("ysc.ybn"));
-            }
-            commands.push(CommandDecl {
-                name: c.name.to_string(),
-                params: c
-                    .args
-                    .iter()
-                    .map(|a| ParamDecl {
-                        name: a.name.to_string(),
-                        kind: ParamKind::from_code(a.flag),
-                        checker: a.kind,
-                    })
-                    .collect(),
-            });
-        }
-        Ok(Self {
-            version: fmt.version,
-            commands,
-            by_name,
-            format: fmt,
-        })
-    }
-
-    pub fn command(&self, index: u8) -> Option<&CommandDecl> {
-        self.commands.get(index as usize)
-    }
-
-    pub fn index_of(&self, name: &str) -> Option<usize> {
-        self.by_name.get(name).copied()
-    }
-
-    pub fn len(&self) -> usize {
-        self.commands.len()
-    }
-
-    pub fn is_empty(&self) -> bool {
-        self.commands.is_empty()
-    }
-
-    pub fn param(&self, index: u8, slot: u8) -> Option<&ParamDecl> {
-        self.command(index)?.params.get(slot as usize)
-    }
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Label {
-    pub name_bytes: Vec<u8>,
-
-    pub name: String,
-
-    pub hash: u32,
-
-    pub pc: u32,
-
-    pub script_id: u16,
-
-    pub base_a: u8,
-
-    pub base_b: u8,
-}
-
-#[derive(Clone, Debug)]
-pub struct LabelTable {
-    pub version: u32,
-    pub labels: Vec<Label>,
-    by_name: BTreeMap<Vec<u8>, usize>,
-}
-
-impl LabelTable {
-    pub fn from_format(fmt: yu_format::yslb::YslLabels) -> Result<Self, yu_diag::Diag> {
-        let mut by_name = BTreeMap::new();
-        let mut labels = Vec::with_capacity(fmt.entries.len());
-        for (i, e) in fmt.entries.iter().enumerate() {
-            if by_name.insert(e.name.clone(), i).is_some() {
-                return Err(diag::fatal(
-                    code::table::INCOMPLETE,
-                    Boundary::Table,
-                    format!(
-                        "ysl.ybn: duplicate label name `{}`",
-                        String::from_utf8_lossy(&e.name)
-                    ),
-                )
-                .at_table("ysl.ybn"));
-            }
-            labels.push(Label {
-                name_bytes: e.name.clone(),
-                name: String::from_utf8_lossy(&e.name).into_owned(),
-                hash: e.field_a,
-                pc: e.field_b,
-                script_id: e.script_no,
-                base_a: e.field_d,
-                base_b: e.field_e,
-            });
-        }
-        Ok(Self {
-            version: fmt.version,
-            labels,
-            by_name,
-        })
-    }
-
-    pub fn get_bytes(&self, name: &[u8]) -> Option<&Label> {
-        self.by_name.get(name).map(|&i| &self.labels[i])
-    }
-
-    pub fn get(&self, name: &str) -> Option<&Label> {
-        self.by_name.get(name.as_bytes()).map(|&i| &self.labels[i])
-    }
-
-    pub fn len(&self) -> usize {
-        self.labels.len()
-    }
-
-    pub fn is_empty(&self) -> bool {
-        self.labels.is_empty()
-    }
-
-    pub fn iter(&self) -> impl Iterator<Item = &Label> {
-        self.labels.iter()
-    }
-}
-
-#[derive(Clone, Debug, PartialEq)]
-pub enum VarInit {
-    Int(i64),
-    Float(f64),
-    Str(Vec<u8>),
-
-    None,
-}
-
-#[derive(Clone, Debug, PartialEq)]
-pub struct VarRecord {
-    pub kind: u8,
-
-    pub group: u8,
-
-    pub script_id: u16,
-
-    pub var_id: u16,
-
-    pub value_type: u8,
-    pub dims: Vec<u32>,
-    pub init: VarInit,
-}
-
-#[derive(Clone, Debug)]
-pub struct VarImage {
-    pub version: u32,
-    pub records: Vec<VarRecord>,
-}
-
-impl VarImage {
-    pub fn from_format(fmt: yu_format::ysvr::VarDecls) -> Result<Self, yu_diag::Diag> {
-        use yu_format::Init;
-        let records = fmt
-            .decls
-            .iter()
-            .map(|d| VarRecord {
-                kind: d.kind,
-                group: d.flag,
-                script_id: d.file_id,
-                var_id: d.slot,
-                value_type: d.ty,
-                dims: d.dims.clone(),
-                init: match &d.init {
-                    Init::None => VarInit::None,
-                    Init::Int(v) => VarInit::Int(*v),
-                    Init::Float(v) => VarInit::Float(*v),
-                    Init::Str(s) => VarInit::Str(s.clone()),
-                },
-            })
-            .collect();
-        Ok(Self {
-            version: fmt.version,
-            records,
-        })
-    }
-
-    pub fn globals(&self) -> impl Iterator<Item = &VarRecord> {
-        self.records.iter().filter(|r| matches!(r.kind, 1 | 3))
-    }
-
-    pub fn locals_of(&self, script_id: u16) -> impl Iterator<Item = &VarRecord> {
-        self.records
-            .iter()
-            .filter(move |r| r.kind == 2 && r.script_id == script_id)
-    }
-}
-
-impl VarRecord {
-    pub fn elem_type(&self) -> Option<ElemType> {
-        ElemType::from_code(self.value_type)
-    }
-
-    pub fn init_value(&self) -> Option<crate::value::Value> {
-        match &self.init {
-            VarInit::Int(v) => Some(crate::value::Value::Int(*v)),
-            VarInit::Float(v) => Some(crate::value::Value::Float(*v)),
-            VarInit::Str(v) => Some(crate::value::Value::Str(decode_str_init(v))),
-            VarInit::None => None,
-        }
-    }
-
-    pub fn str_init_needs_eval(&self) -> bool {
-        let VarInit::Str(raw) = &self.init else {
-            return false;
-        };
-        if raw.is_empty() {
-            return false;
-        }
-        match crate::expr::decode(raw) {
-            Ok(ins) => !(ins.len() == 1 && ins[0].op == 0x4d),
-            Err(_) => false,
-        }
-    }
-
-    pub fn str_init_bytes(&self) -> Option<&[u8]> {
-        match &self.init {
-            VarInit::Str(raw) => Some(raw),
-            _ => None,
-        }
-    }
-}
-
-pub fn decode_str_init(raw: &[u8]) -> Vec<u8> {
-    let Ok(instrs) = crate::expr::decode(raw) else {
-        return raw.to_vec();
-    };
-    let [ins] = instrs.as_slice() else {
-        return raw.to_vec();
-    };
-    if ins.op != 0x4d {
-        return raw.to_vec();
-    }
-    crate::expr::decode_string_literal(&ins.payload).unwrap_or_else(|_| raw.to_vec())
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -372,9 +80,7 @@ impl ScriptList {
     }
 
     pub fn path_of(&self, script_id: u16) -> Option<&[u8]> {
-        self.entries
-            .get(script_id as usize)
-            .map(|e| e.path.as_slice())
+        self.entries.get(script_id as usize).map(|e| e.path.as_slice())
     }
 
     pub fn len(&self) -> usize {
@@ -428,8 +134,8 @@ pub struct BootTables {
 
 pub fn required_commands(yscm: &crate::tables::YscmTable) -> Result<(), yu_diag::Diag> {
     const REQUIRED: &[&str] = &[
-        "GOSUB", "RETURN", "GO", "IF", "ELSE", "IFBLEND", "IFEND", "LOOP", "LOOPEND", "WAIT",
-        "LET", "INT", "FLT", "STR", "END",
+        "GOSUB", "RETURN", "GO", "IF", "ELSE", "IFBLEND", "IFEND", "LOOP", "LOOPEND", "WAIT", "LET", "INT", "FLT",
+        "STR", "END",
     ];
     for name in REQUIRED {
         if yscm.index_of(name).is_none() {

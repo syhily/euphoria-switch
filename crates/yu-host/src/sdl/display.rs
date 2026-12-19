@@ -1,17 +1,32 @@
-use std::time::{Duration, Instant};
+use std::time::Duration;
+use std::time::Instant;
 
+use sdl2::EventPump;
+use sdl2::GameControllerSubsystem;
+use sdl2::Sdl;
+use sdl2::VideoSubsystem;
 use sdl2::controller::GameController;
 use sdl2::event::Event;
 use sdl2::video::Window;
-use sdl2::{EventPump, GameControllerSubsystem, Sdl, VideoSubsystem};
 use yu_engine::engine::Engine;
 
-use super::events::{translate, Viewport, SCREEN_HEIGHT, SCREEN_WIDTH};
-use crate::input::{
-    adopt_engine_cursor, advance_pointer_axis, apply_axis_event, button_names, host_action,
-    pad_button_code, wheel_button, wheel_direction, HostAction, PointerMotion, YuEvent,
-};
-use crate::sdl::{config_visible, sync_cursor_state};
+use super::events::SCREEN_HEIGHT;
+use super::events::SCREEN_WIDTH;
+use super::events::Viewport;
+use super::events::translate;
+use crate::input::HostAction;
+use crate::input::PointerMotion;
+use crate::input::YuEvent;
+use crate::input::adopt_engine_cursor;
+use crate::input::advance_pointer_axis;
+use crate::input::apply_axis_event;
+use crate::input::button_names;
+use crate::input::host_action;
+use crate::input::pad_button_code;
+use crate::input::wheel_button;
+use crate::input::wheel_direction;
+use crate::sdl::config_visible;
+use crate::sdl::sync_cursor_state;
 
 const MAX_CONTROLLERS: usize = 8;
 const EVENT_CAPACITY: usize = 32;
@@ -130,8 +145,7 @@ impl Display {
                     }
                 }
                 Event::ControllerDeviceRemoved { which, .. } => {
-                    self.controllers
-                        .retain(|controller| controller.instance_id() != which);
+                    self.controllers.retain(|controller| controller.instance_id() != which);
                 }
                 event => translate(event, &self.viewport, &mut events),
             }
@@ -193,11 +207,7 @@ impl Display {
 
     fn activate(&mut self, action: HostAction, engine: &mut Engine) {
         let title = engine.script_running("scenario_start.txt");
-        let task = if title {
-            "es.IDSubTask"
-        } else {
-            "es.IDBtnTask"
-        };
+        let task = if title { "es.IDSubTask" } else { "es.IDBtnTask" };
         let label = if action == HostAction::Config && title {
             action.title_label()
         } else {
@@ -213,18 +223,8 @@ impl Display {
         let elapsed = now.duration_since(self.pointer_updated).as_secs_f32();
         self.pointer_updated = now;
         let (dx, dy) = self.motion.step(self.pointer_stick, elapsed);
-        let (x, carry_x) = advance_pointer_axis(
-            self.cursor.0,
-            self.pointer_subpixel.0,
-            dx,
-            self.width as i64 - 1,
-        );
-        let (y, carry_y) = advance_pointer_axis(
-            self.cursor.1,
-            self.pointer_subpixel.1,
-            dy,
-            self.height as i64 - 1,
-        );
+        let (x, carry_x) = advance_pointer_axis(self.cursor.0, self.pointer_subpixel.0, dx, self.width as i64 - 1);
+        let (y, carry_y) = advance_pointer_axis(self.cursor.1, self.pointer_subpixel.1, dy, self.height as i64 - 1);
         self.cursor = (x, y);
         self.pointer_subpixel = (carry_x, carry_y);
         self.sync_cursor(engine);

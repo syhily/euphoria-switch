@@ -1,6 +1,7 @@
 mod asset;
 mod frozen_surface;
-pub use asset::{FrozenAsset, ResidentAssets};
+pub use asset::FrozenAsset;
+pub use asset::ResidentAssets;
 pub use frozen_surface::FrozenSurface;
 
 pub mod composite;
@@ -12,7 +13,8 @@ pub mod scale;
 
 use std::rc::Rc;
 
-use crate::{FrozenFill, SizeU32};
+use crate::FrozenFill;
+use crate::SizeU32;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Texture {
@@ -71,13 +73,8 @@ impl PixelTransform {
                 }
             }
             Self::Vertical => {
-                let (top, bottom) = texture
-                    .rgba
-                    .split_at_mut(texture.height as usize / 2 * stride);
-                for (a, b) in top
-                    .chunks_exact_mut(stride)
-                    .zip(bottom.rchunks_exact_mut(stride))
-                {
+                let (top, bottom) = texture.rgba.split_at_mut(texture.height as usize / 2 * stride);
+                for (a, b) in top.chunks_exact_mut(stride).zip(bottom.rchunks_exact_mut(stride)) {
                     a.swap_with_slice(b);
                 }
             }
@@ -124,17 +121,10 @@ impl Paint {
             return;
         }
         let stride = texture.width as usize * 4;
-        for row in texture
-            .rgba
-            .chunks_exact_mut(stride)
-            .skip(y as usize)
-            .take(h as usize)
-        {
+        for row in texture.rgba.chunks_exact_mut(stride).skip(y as usize).take(h as usize) {
             let span = &mut row[x as usize * 4..(x + w) as usize * 4];
             match self {
-                Self::Color(px) => span
-                    .chunks_exact_mut(4)
-                    .for_each(|dst| dst.copy_from_slice(&px)),
+                Self::Color(px) => span.chunks_exact_mut(4).for_each(|dst| dst.copy_from_slice(&px)),
                 Self::Alpha(a) => span.chunks_exact_mut(4).for_each(|dst| dst[3] = a),
             }
         }
@@ -160,9 +150,7 @@ impl PixelStorage {
         if let Self::Composite(op) = self {
             *self = Self::Ready(op.pixels().clone());
         }
-        let Self::Ready(pixels) = self else {
-            unreachable!()
-        };
+        let Self::Ready(pixels) = self else { unreachable!() };
         Rc::make_mut(pixels)
     }
 }

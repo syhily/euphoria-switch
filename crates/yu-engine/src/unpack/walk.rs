@@ -11,12 +11,9 @@ pub(super) fn walk(
     report: &mut UnpackReport,
     manifest: &mut Manifest,
 ) -> CliResult<()> {
-    let entries = source.list(key).map_err(|error| {
-        Failure::runtime(format!(
-            "failed to list {}: {error}",
-            display_key(key, codec)
-        ))
-    })?;
+    let entries = source
+        .list(key)
+        .map_err(|error| Failure::runtime(format!("failed to list {}: {error}", display_key(key, codec))))?;
     for entry in entries {
         let name = match list_target_name(&entry.name, codec) {
             Ok(name) => name,
@@ -41,17 +38,13 @@ pub(super) fn walk(
                         report.failed += 1;
                         status = "mkdir-error";
                         if report.errors.len() < 100 {
-                            report
-                                .errors
-                                .push(format!("{virtual_path}: mkdir failed: {error}"));
+                            report.errors.push(format!("{virtual_path}: mkdir failed: {error}"));
                         }
                     }
                 }
                 manifest.record(&virtual_path, "dir", None, target.as_deref(), status);
                 if status == "ok" || out_dir.is_none() {
-                    if let Err(error) = walk(
-                        source, &child, &child_rel, out_dir, codec, force, report, manifest,
-                    ) {
+                    if let Err(error) = walk(source, &child, &child_rel, out_dir, codec, force, report, manifest) {
                         report.failed += 1;
                         if report.errors.len() < 100 {
                             report.errors.push(error.message);
@@ -65,22 +58,12 @@ pub(super) fn walk(
                 }
                 let target = out_dir.map(|root| root.join(&child_rel));
                 if let Some(target) = target.as_deref() {
-                    write_file(
-                        source,
-                        &child,
-                        &virtual_path,
-                        target,
-                        force,
-                        report,
-                        manifest,
-                    );
+                    write_file(source, &child, &virtual_path, target, force, report, manifest);
                 } else {
                     manifest.record(&virtual_path, "file", entry.size, None, "listed");
                     output::line(format!(
                         "file\t{}\t{}",
-                        entry
-                            .size
-                            .map_or_else(|| "-".to_string(), |size| size.to_string()),
+                        entry.size.map_or_else(|| "-".to_string(), |size| size.to_string()),
                         virtual_path
                     ));
                 }

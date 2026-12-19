@@ -124,11 +124,7 @@ pub fn mask_transition_alpha(mask_b: u8, t: i16, ta: i16, layer_a: i16) -> u8 {
         let ta = i32::from(ta.clamp(0, 256));
         let m = i32::from(mask_b);
         if ta >= 256 {
-            if m < 256 - t {
-                0
-            } else {
-                256
-            }
+            if m < 256 - t { 0 } else { 256 }
         } else {
             let v = ((m * ta) >> 1) + (ta >> 1) * t - 128 * ta + t;
             (v.min(255) + 1).max(0)
@@ -162,11 +158,7 @@ pub fn mask_transition_normal(
     }
     let lut_weight = |m: i32| -> i32 {
         let raw = if ta >= 256 {
-            if m < 256 - t {
-                0
-            } else {
-                256
-            }
+            if m < 256 - t { 0 } else { 256 }
         } else {
             let v = ((m * ta) >> 1) + (ta >> 1) * t - 128 * ta + t;
             let v = if v > 255 { 255 } else { v };

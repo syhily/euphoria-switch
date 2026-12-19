@@ -9,18 +9,11 @@ pub struct Voices {
 }
 
 impl Voices {
-    pub(super) fn for_speaker<'a>(
-        &'a self,
-        sid: &str,
-        name: &str,
-    ) -> impl Iterator<Item = &'a String> {
-        self.profiles.get(name).into_iter().chain(
-            self.by_scene
-                .get(sid)
-                .and_then(|m| m.get(name))
-                .into_iter()
-                .flatten(),
-        )
+    pub(super) fn for_speaker<'a>(&'a self, sid: &str, name: &str) -> impl Iterator<Item = &'a String> {
+        self.profiles
+            .get(name)
+            .into_iter()
+            .chain(self.by_scene.get(sid).and_then(|m| m.get(name)).into_iter().flatten())
     }
     pub(super) fn has_profile(&self, name: &str) -> bool {
         self.profiles.contains_key(name)
@@ -69,22 +62,12 @@ impl Index {
                     bail!("{id} character table needs five columns")
                 };
                 ensure!(
-                    self.voices
-                        .profiles
-                        .insert(name.to_string(), id.clone())
-                        .is_none(),
+                    self.voices.profiles.insert(name.to_string(), id.clone()).is_none(),
                     "{id} duplicate character {name}"
                 );
-                for alias in std::iter::once(*name)
-                    .chain(labels.split('、').map(str::trim).filter(|s| *s != "—"))
-                {
+                for alias in std::iter::once(*name).chain(labels.split('、').map(str::trim).filter(|s| *s != "—")) {
                     ensure!(
-                        !alias.is_empty()
-                            && self
-                                .voices
-                                .aliases
-                                .insert(alias.into(), name.to_string())
-                                .is_none(),
+                        !alias.is_empty() && self.voices.aliases.insert(alias.into(), name.to_string()).is_none(),
                         "{id} name-tag conflict {alias}"
                     );
                 }
@@ -101,8 +84,7 @@ impl Index {
                     "{id} unregistered character {section}"
                 );
                 ensure!(
-                    sid.strip_prefix('s')
-                        .is_some_and(|v| v.parse::<u32>().is_ok()),
+                    sid.strip_prefix('s').is_some_and(|v| v.parse::<u32>().is_ok()),
                     "{id} invalid scene number {sid}"
                 );
                 let keys = self.voice_refs(sid, note, &id)?;
@@ -159,10 +141,7 @@ impl Index {
             );
         }
         for (k, id) in &self.voices.anchors {
-            ensure!(
-                keys.contains(k.as_str()),
-                "{id} voice coordinate does not exist: {k}"
-            );
+            ensure!(keys.contains(k.as_str()), "{id} voice coordinate does not exist: {k}");
         }
         Ok(())
     }
@@ -187,9 +166,7 @@ impl Index {
         {
             let raw = label.rsplit('／').next().unwrap().trim();
             let name = self.voices.aliases.get(raw).map_or(raw, String::as_str);
-            if (self.voices.profiles.contains_key(name) || self.examples.contains_key(name))
-                && !names.contains(&name)
-            {
+            if (self.voices.profiles.contains_key(name) || self.examples.contains_key(name)) && !names.contains(&name) {
                 names.push(name);
             }
         }

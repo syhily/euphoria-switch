@@ -1,7 +1,7 @@
 mod text_style;
 pub use text_style::TextStyle;
-
-use yu_diag::{Boundary, Diag};
+use yu_diag::Boundary;
+use yu_diag::Diag;
 
 use crate::code;
 use crate::color::Rgb;
@@ -156,9 +156,7 @@ impl Gradation {
     pub fn from_script(value: i64) -> Option<Self> {
         match value {
             0 => Some(Self::None),
-            1..=8 => Some(Self::Direction {
-                octant: value as u8,
-            }),
+            1..=8 => Some(Self::Direction { octant: value as u8 }),
             _ => None,
         }
     }
@@ -282,7 +280,6 @@ pub enum StylePolicy {
 }
 
 fn unverified(feature: &str, why: &str) -> Diag {
-    Diag::unimplemented(code::font::UNVERIFIED, Boundary::Domain).with_detail(format!(
-        "{feature}: {why}; use StylePolicy::Reference to render it"
-    ))
+    Diag::unimplemented(code::font::UNVERIFIED, Boundary::Domain)
+        .with_detail(format!("{feature}: {why}; use StylePolicy::Reference to render it"))
 }

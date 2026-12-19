@@ -10,35 +10,13 @@ fn system_screen_vectors_match_the_screen_contract() {
             assert_eq!(get(&game, path), value, "{path}");
         }
     }
-    for key in [
-        "screen_x_044c",
-        "window_x_06ec",
-        "client_x_0444",
-        "backbuffer_x_0454",
-    ] {
-        assert_eq!(
-            get(&sdk, &format!("system_screen.set_1280x720.{key}")),
-            "1280"
-        );
+    for key in ["screen_x_044c", "window_x_06ec", "client_x_0444", "backbuffer_x_0454"] {
+        assert_eq!(get(&sdk, &format!("system_screen.set_1280x720.{key}")), "1280");
     }
-    for key in [
-        "screen_y_0450",
-        "window_y_06ec",
-        "client_y_0448",
-        "backbuffer_y_0458",
-    ] {
-        assert_eq!(
-            get(&sdk, &format!("system_screen.set_1280x720.{key}")),
-            "720"
-        );
+    for key in ["screen_y_0450", "window_y_06ec", "client_y_0448", "backbuffer_y_0458"] {
+        assert_eq!(get(&sdk, &format!("system_screen.set_1280x720.{key}")), "720");
     }
     assert_eq!(get(&sdk, "system_screen.set_1280x720.ret"), "0");
-    assert_eq!(
-        get(&sdk, "system_screen.nonpositive_ignored.screen_x_044c"),
-        "1280"
-    );
-    assert_eq!(
-        get(&sdk, "system_screen.nonpositive_ignored.screen_y_0450"),
-        "720"
-    );
+    assert_eq!(get(&sdk, "system_screen.nonpositive_ignored.screen_x_044c"), "1280");
+    assert_eq!(get(&sdk, "system_screen.nonpositive_ignored.screen_y_0450"), "720");
 }

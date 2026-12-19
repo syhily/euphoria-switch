@@ -1,5 +1,6 @@
 use yu_test_support::evidence;
-use yu_test_support::evidence::{get, int};
+use yu_test_support::evidence::get;
+use yu_test_support::evidence::int;
 use yu_vm::value::Value;
 use yu_vm::vm::handlers::helpers::compose_window_arg;
 
@@ -11,10 +12,7 @@ fn cg_compound_operator_matrix_matches_0474() {
     let mut checked = 0;
     for i in 0.. {
         let base = format!("cg_alpha_operator_matrix.operators.{i}");
-        if !evidence
-            .iter()
-            .any(|(p, _)| p == &format!("{base}.operator"))
-        {
+        if !evidence.iter().any(|(p, _)| p == &format!("{base}.operator")) {
             break;
         }
         let op = int(get(&evidence, &format!("{base}.operator")));

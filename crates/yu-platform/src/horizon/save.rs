@@ -1,4 +1,5 @@
-use core::ffi::{c_char, c_void};
+use core::ffi::c_char;
+use core::ffi::c_void;
 
 const DEVICE: &core::ffi::CStr = c"save";
 const TITLE_ID: u64 = 0x05e0f0a100000000;
@@ -46,10 +47,7 @@ unsafe extern "C" {
     fn accountInitialize(service_type: u32) -> u32;
     fn accountExit();
     fn accountGetPreselectedUser(uid: *mut AccountUid) -> u32;
-    fn accountTrySelectUserWithoutInteraction(
-        uid: *mut AccountUid,
-        network_account_required: bool,
-    ) -> u32;
+    fn accountTrySelectUserWithoutInteraction(uid: *mut AccountUid, network_account_required: bool) -> u32;
     fn fsCreateSaveDataFileSystem(
         attribute: *const FsSaveDataAttribute,
         creation: *const FsSaveDataCreationInfo,
@@ -99,8 +97,7 @@ impl SystemSave {
             save_data_space_id: SAVE_DATA_SPACE_ID_USER,
             ..Default::default()
         };
-        let result =
-            unsafe { fsCreateSaveDataFileSystem(&attribute, &creation, core::ptr::null()) };
+        let result = unsafe { fsCreateSaveDataFileSystem(&attribute, &creation, core::ptr::null()) };
         if result != 0 {
             return Err(result);
         }
@@ -126,9 +123,5 @@ impl Drop for SystemSave {
 
 pub fn commit_save_device() -> Result<(), i32> {
     let result = unsafe { fsdevCommitDevice(DEVICE.as_ptr()) };
-    if result == 0 {
-        Ok(())
-    } else {
-        Err(result as i32)
-    }
+    if result == 0 { Ok(()) } else { Err(result as i32) }
 }

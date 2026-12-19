@@ -9,14 +9,8 @@ impl Engine {
         if files.is_empty() {
             return Ok(());
         }
-        let source = self
-            .project
-            .open_source()
-            .map_err(|error| error.to_string())?;
-        let probe_opus = self
-            .vm
-            .as_ref()
-            .is_some_and(|vm| vm.semantics().is_v555_family());
+        let source = self.project.open_source().map_err(|error| error.to_string())?;
+        let probe_opus = self.vm.as_ref().is_some_and(|vm| vm.semantics().is_v555_family());
         let handle = std::thread::Builder::new()
             .name("yu-sound-prewarm".to_string())
             .spawn(move || {
@@ -83,12 +77,7 @@ impl Engine {
     pub fn sound_snapshot(&self) -> Vec<yu_sound::state::SoundSnapshot> {
         self.sound
             .as_ref()
-            .map(|state| {
-                state
-                    .lock()
-                    .unwrap_or_else(|poisoned| poisoned.into_inner())
-                    .snapshot()
-            })
+            .map(|state| state.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).snapshot())
             .unwrap_or_default()
     }
 
@@ -112,10 +101,7 @@ pub(super) struct VfsSoundLoader {
 impl SoundLoader for VfsSoundLoader {
     fn load(&self, name: &[u8]) -> Result<Option<Vec<u8>>, yu_diag::Diag> {
         let key = yu_vfs::LookupKey::new(name, CODEC).map_err(|d| {
-            yu_sound::error::recoverable(
-                yu_sound::error::code::FILE_READ,
-                format!("invalid sound path: {d}"),
-            )
+            yu_sound::error::recoverable(yu_sound::error::code::FILE_READ, format!("invalid sound path: {d}"))
         })?;
         if !self.source.exists(&key) {
             return Ok(None);

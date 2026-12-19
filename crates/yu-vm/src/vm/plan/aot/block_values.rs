@@ -18,10 +18,7 @@ impl BlockValues {
     pub fn commit(&mut self, sink: &Sink, ids: &[usize], result: usize) {
         self.live.retain(|key, _| !matches!(key, Reg::SysInt(_)));
         match *sink {
-            Sink::Declare(v)
-            | Sink::Assign(v, _)
-            | Sink::Array(v, ..)
-            | Sink::Shift(v, false, _) => {
+            Sink::Declare(v) | Sink::Assign(v, _) | Sink::Array(v, ..) | Sink::Shift(v, false, _) => {
                 self.live.retain(|key, _| {
                     !matches!(
                         key,
@@ -71,13 +68,7 @@ pub(super) fn clear_rows(ops: &[Op], builder: &ScriptBuilder, pc: usize) -> Opti
     if row.regs != [Reg::Counter]
         || flag.result != 3
         || indices != [2]
-        || flag.regs
-            != [
-                Reg::Load(counter),
-                Reg::Imm(1),
-                Reg::Binary(0x2d, 0, 1),
-                Reg::Imm(0),
-            ]
+        || flag.regs != [Reg::Load(counter), Reg::Imm(1), Reg::Binary(0x2d, 0, 1), Reg::Imm(0)]
     {
         return None;
     }
@@ -90,8 +81,7 @@ pub(super) fn clear_rows(ops: &[Op], builder: &ScriptBuilder, pc: usize) -> Opti
             return None;
         };
         let p = builder.loop_fills.get(index as usize)?;
-        let (Some(ExprRef::Code { start, len: 3 }), ExprRef::Const(cols @ 1..)) = (p.row, p.limit)
-        else {
+        let (Some(ExprRef::Code { start, len: 3 }), ExprRef::Const(cols @ 1..)) = (p.row, p.limit) else {
             return None;
         };
         let start = start as usize;
@@ -125,12 +115,7 @@ pub(super) fn clear_rows(ops: &[Op], builder: &ScriptBuilder, pc: usize) -> Opti
     Some(head)
 }
 
-pub(super) fn descending_rows(
-    ops: &[Op],
-    exprs: &[ExprOp],
-    rows: &[RowCopy],
-    pc: usize,
-) -> Option<Statement> {
+pub(super) fn descending_rows(ops: &[Op], exprs: &[ExprOp], rows: &[RowCopy], pc: usize) -> Option<Statement> {
     let Plan::Loop { end_pc: end, .. } = ops.get(pc)?.plan else {
         return None;
     };
@@ -148,8 +133,13 @@ pub(super) fn descending_rows(
     }
     let src = lower(body[1], exprs)?;
     let dst = lower(body[2], exprs)?;
-    let [Reg::Load(base), Reg::Counter, Reg::Binary(0x2d, 0, 1), Reg::Imm(1), Reg::Binary(0x2b, 2, 3)] =
-        src.regs.as_slice()
+    let [
+        Reg::Load(base),
+        Reg::Counter,
+        Reg::Binary(0x2d, 0, 1),
+        Reg::Imm(1),
+        Reg::Binary(0x2b, 2, 3),
+    ] = src.regs.as_slice()
     else {
         return None;
     };
@@ -161,9 +151,7 @@ pub(super) fn descending_rows(
         || dst.regs[5] != Reg::Binary(0x2b, 4, 3)
         || src.sink != Sink::Assign(inner.src.id, 0)
         || dst.sink != Sink::Assign(inner.dst.id, 0)
-        || indices
-            .iter()
-            .any(|v| v.space != VarSpace::At || v.id == *base)
+        || indices.iter().any(|v| v.space != VarSpace::At || v.id == *base)
         || inner.src == inner.dst
         || inner
             .arrays
@@ -177,9 +165,7 @@ pub(super) fn descending_rows(
     if body[3].opcode != hits[1]
         || body[body.len() - 2].opcode != hits[2]
         || body[2].opcode != hits[0]
-        || body[4..body.len() - 2]
-            .iter()
-            .any(|op| op.opcode != hits[0])
+        || body[4..body.len() - 2].iter().any(|op| op.opcode != hits[0])
     {
         return None;
     }
@@ -203,8 +189,7 @@ pub struct BlockValues {
 }
 
 pub(super) fn row_run(body: &[Statement]) -> usize {
-    let [Reg::Load(row), Reg::Imm(first), Reg::Cell(array, 0, 1), ..] = body[0].regs.as_slice()
-    else {
+    let [Reg::Load(row), Reg::Imm(first), Reg::Cell(array, 0, 1), ..] = body[0].regs.as_slice() else {
         return 0;
     };
     if !(0..=i64::from(i32::MAX)).contains(first) {
@@ -330,12 +315,7 @@ pub(super) fn scan_prefix(
 
 #[cfg(yu_aot)]
 #[inline(always)]
-pub fn scan_false_iterations(
-    st: &mut ExecState,
-    values: &[i64],
-    op: u8,
-    constant: Option<i64>,
-) -> usize {
+pub fn scan_false_iterations(st: &mut ExecState, values: &[i64], op: u8, constant: Option<i64>) -> usize {
     let Some(top) = st.loops.last_mut() else {
         return 0;
     };

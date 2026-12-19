@@ -1,4 +1,5 @@
 use std::sync::Arc;
+
 use yu_render::wgpu::text_gpu::*;
 
 fn glyph(rgba: [u8; 4]) -> Arc<yu_font::GlyphImage> {
@@ -14,19 +15,13 @@ fn glyph(rgba: [u8; 4]) -> Arc<yu_font::GlyphImage> {
 
 #[test]
 fn glyph_shader_validates_with_storage_texture_barrier() {
-    let source = include_str!(concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/src/wgpu/shaders/text_glyph.wgsl"
-    ));
+    let source = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/wgpu/shaders/text_glyph.wgsl"));
     assert!(source.contains("textureBarrier();"));
     assert!(!source.contains("workgroupBarrier();"));
     let module = naga::front::wgsl::parse_str(source).expect("valid text glyph WGSL");
-    naga::valid::Validator::new(
-        naga::valid::ValidationFlags::all(),
-        naga::valid::Capabilities::all(),
-    )
-    .validate(&module)
-    .expect("text glyph shader must pass naga validation");
+    naga::valid::Validator::new(naga::valid::ValidationFlags::all(), naga::valid::Capabilities::all())
+        .validate(&module)
+        .expect("text glyph shader must pass naga validation");
 }
 
 #[test]

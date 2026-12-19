@@ -1,19 +1,34 @@
 mod font_renderer;
 pub use font_renderer::FontRenderer;
 mod compose_glyph;
-pub use compose_glyph::compose_glyph;
-
 use std::sync::Arc;
 
-use yu_diag::{Boundary, Diag};
+pub use compose_glyph::compose_glyph;
+use yu_diag::Boundary;
+use yu_diag::Diag;
 
-use crate::cache::{CacheLimits, CacheStats, GlyphCache, GlyphKey};
+use crate::cache::CacheLimits;
+use crate::cache::CacheStats;
+use crate::cache::GlyphCache;
+use crate::cache::GlyphKey;
 use crate::code;
-use crate::color::{Rgb, Rgba};
-use crate::image::{GlyphBitmap, GlyphImage, GlyphRun};
-use crate::raster::{RasterParams, Rasterizer};
-use crate::source::{FaceId, FaceOrigin, FontSource};
-use crate::style::{DrawMode, Gradation, GradationScope, Outline, Shadow, StylePolicy, TextStyle};
+use crate::color::Rgb;
+use crate::color::Rgba;
+use crate::image::GlyphBitmap;
+use crate::image::GlyphImage;
+use crate::image::GlyphRun;
+use crate::raster::RasterParams;
+use crate::raster::Rasterizer;
+use crate::source::FaceId;
+use crate::source::FaceOrigin;
+use crate::source::FontSource;
+use crate::style::DrawMode;
+use crate::style::Gradation;
+use crate::style::GradationScope;
+use crate::style::Outline;
+use crate::style::Shadow;
+use crate::style::StylePolicy;
+use crate::style::TextStyle;
 
 const FALLBACK_MEMO_CAP: usize = 4096;
 
@@ -133,15 +148,9 @@ fn paint_gradient(
             let (u, v) = match range {
                 Some((top, bottom)) if bottom > top => {
                     let gy = origin_y as f32 + y as f32;
-                    (
-                        (x as f32) / (w.max(2) - 1) as f32,
-                        (gy - top) / (bottom - top),
-                    )
+                    ((x as f32) / (w.max(2) - 1) as f32, (gy - top) / (bottom - top))
                 }
-                _ => (
-                    x as f32 / (w.max(2) - 1) as f32,
-                    y as f32 / (h.max(2) - 1) as f32,
-                ),
+                _ => (x as f32 / (w.max(2) - 1) as f32, y as f32 / (h.max(2) - 1) as f32),
             };
             let t = gradation_t(style.gradation, u, v);
             let color = style.color.lerp(style.color2, t);
@@ -267,12 +276,7 @@ fn sample_bilinear(img: &GlyphImage, x: f32, y: f32) -> Option<(Rgba, f32)> {
     let a = acc[3] / wsum;
     let un = |v: f32| (v / wsum / a).round().clamp(0.0, 255.0) as u8;
     Some((
-        Rgba::new(
-            un(acc[0]),
-            un(acc[1]),
-            un(acc[2]),
-            (a * 255.0).round() as u8,
-        ),
+        Rgba::new(un(acc[0]), un(acc[1]), un(acc[2]), (a * 255.0).round() as u8),
         wsum,
     ))
 }

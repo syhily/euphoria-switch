@@ -21,8 +21,8 @@ pub struct ScriptFile {
 impl ScriptFile {
     pub fn parse(script_id: u32, data: &[u8], key: [u8; 4]) -> Result<Self, yu_diag::Diag> {
         let origin = format!("ysbin/yst{script_id:05}.ybn");
-        let segs = yu_format::ystb::Segments::decrypt(data, &key, origin.as_bytes())
-            .map_err(|d| wrap_table(&origin, d))?;
+        let segs =
+            yu_format::ystb::Segments::decrypt(data, &key, origin.as_bytes()).map_err(|d| wrap_table(&origin, d))?;
         Self::from_segments(script_id, segs)
     }
 
@@ -33,16 +33,12 @@ impl ScriptFile {
         table: &yu_format::yscm::CommandTable,
     ) -> Result<Self, yu_diag::Diag> {
         let origin = format!("ysbin/yst{script_id:05}.ybn");
-        let segs =
-            yu_format::ystb::Segments::decrypt_with_table(data, &key, table, origin.as_bytes())
-                .map_err(|d| wrap_table(&origin, d))?;
+        let segs = yu_format::ystb::Segments::decrypt_with_table(data, &key, table, origin.as_bytes())
+            .map_err(|d| wrap_table(&origin, d))?;
         Self::from_segments(script_id, segs)
     }
 
-    pub(super) fn from_segments(
-        script_id: u32,
-        segs: yu_format::ystb::Segments,
-    ) -> Result<Self, yu_diag::Diag> {
+    pub(super) fn from_segments(script_id: u32, segs: yu_format::ystb::Segments) -> Result<Self, yu_diag::Diag> {
         let count = segs.count as usize;
         let mut groups = Vec::with_capacity(count);
         let mut first_window = Vec::with_capacity(count);
@@ -58,11 +54,7 @@ impl ScriptFile {
             acc += g.window_count as usize;
             groups.push(g);
         }
-        let windows: Vec<WindowRec> = segs
-            .args_index
-            .chunks_exact(12)
-            .map(WindowRec::from_bytes)
-            .collect();
+        let windows: Vec<WindowRec> = segs.args_index.chunks_exact(12).map(WindowRec::from_bytes).collect();
         let code_offsets = segs.code_offsets;
         let mut window_offsets: Vec<u32> = windows.iter().map(|w| w.offset).collect();
         window_offsets.sort_unstable();
@@ -124,9 +116,7 @@ impl ScriptFile {
         let index = self
             .window_offsets
             .partition_point(|&offset| (offset as usize) <= start);
-        self.window_offsets
-            .get(index)
-            .map(|&offset| offset as usize)
+        self.window_offsets.get(index).map(|&offset| offset as usize)
     }
 
     pub fn part4(&self) -> &[u8] {

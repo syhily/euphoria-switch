@@ -1,6 +1,9 @@
+use yu_diag::Boundary;
+use yu_diag::Diag;
+
 use crate::code;
-use crate::container::{read_header, truncated};
-use yu_diag::{Boundary, Diag};
+use crate::container::read_header;
+use crate::container::truncated;
 
 pub const HASH_BLOCK_BYTES: usize = 0x400;
 
@@ -42,9 +45,10 @@ impl YslLabels {
         let mut at = records_at;
         let mut entries = Vec::with_capacity(count.min(8192));
         for _ in 0..count {
-            let name_len = *buf.get(at).ok_or_else(|| {
-                truncated(origin, at.saturating_add(1), buf.len(), "YSLB name length")
-            })? as usize;
+            let name_len = *buf
+                .get(at)
+                .ok_or_else(|| truncated(origin, at.saturating_add(1), buf.len(), "YSLB name length"))?
+                as usize;
             let name_at = at
                 .checked_add(1)
                 .ok_or_else(|| limit(origin, at as u64, "YSLB name start"))?;
@@ -57,9 +61,7 @@ impl YslLabels {
             if end > buf.len() {
                 return Err(truncated(origin, end, buf.len(), "YSLB record tail"));
             }
-            let word = |i: usize| {
-                u32::from_le_bytes(buf[tail_at + i..tail_at + i + 4].try_into().unwrap())
-            };
+            let word = |i: usize| u32::from_le_bytes(buf[tail_at + i..tail_at + i + 4].try_into().unwrap());
             entries.push(LabelRecord {
                 name: buf[name_at..tail_at].to_vec(),
                 field_a: word(0),

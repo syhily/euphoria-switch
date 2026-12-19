@@ -1,6 +1,7 @@
 use yu_gfx::layer::LayerId;
 use yu_gfx::path::*;
-use yu_test_support::{evidence, repo_str};
+use yu_test_support::evidence;
+use yu_test_support::repo_str;
 
 fn n(id: &str) -> String {
     normalize(id.as_bytes(), None, false).path.display()
@@ -13,10 +14,7 @@ fn idno_paths_match_manual_joins() {
     assert_eq!(n("es.BT.NO", Some(-7)), ":/W0/es.BT.NO.-7");
     assert_eq!(n("es.BT.NO", Some(0)), ":/W0/es.BT.NO.0");
     assert_eq!(n("es.BT.NO", None), ":/W0/es.BT.NO");
-    assert_eq!(
-        normalize(b":/a/../b//c/", None, false).path.display(),
-        ":/b//c"
-    );
+    assert_eq!(normalize(b":/a/../b//c/", None, false).path.display(), ":/b//c");
     assert_eq!(normalize(b"layer", None, true).is_dir, true);
     assert_eq!(normalize(b"", None, false).path.display(), ":/W0");
 }
@@ -104,10 +102,7 @@ fn interner_stays_bounded_under_unique_names() {
     assert!(interner.stats().2 <= PATH_INTERN_LIMIT);
     let first = interner.normalize(b"hot", None, false);
     let second = interner.normalize(b"hot", None, false);
-    assert_eq!(
-        first.path.as_bytes().as_ptr(),
-        second.path.as_bytes().as_ptr()
-    );
+    assert_eq!(first.path.as_bytes().as_ptr(), second.path.as_bytes().as_ptr());
 }
 
 #[test]
@@ -187,12 +182,7 @@ fn normalize_matches_the_real_id_classifier() {
         mismatches.is_empty(),
         "{} of {rows} rows differ:\n{}",
         mismatches.len(),
-        mismatches
-            .iter()
-            .take(60)
-            .cloned()
-            .collect::<Vec<_>>()
-            .join("\n")
+        mismatches.iter().take(60).cloned().collect::<Vec<_>>().join("\n")
     );
 }
 

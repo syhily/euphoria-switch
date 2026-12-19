@@ -1,8 +1,9 @@
-pub use crate::layer::Transition;
-
 use std::sync::Arc;
 
-use crate::layer::{Layer, LayerId, TextureRef};
+use crate::layer::Layer;
+use crate::layer::LayerId;
+use crate::layer::TextureRef;
+pub use crate::layer::Transition;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct MaskTransform {

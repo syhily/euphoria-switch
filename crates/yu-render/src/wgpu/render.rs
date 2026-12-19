@@ -1,7 +1,6 @@
-mod encode;
-mod render_group;
-mod wgpu_renderer;
+mod access;
+mod encode_passes;
+mod encode_scale;
+mod frame;
 
 use super::*;
-
-impl WgpuRenderer {}

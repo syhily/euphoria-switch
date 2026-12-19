@@ -29,12 +29,7 @@ impl Vm {
                     self.report(diag::recoverable(
                         code::rt::MOVIE_ASSET,
                         Boundary::Script,
-                        format!(
-                            "`{}`:{} {}",
-                            String::from_utf8_lossy(&path),
-                            err.code,
-                            err.detail
-                        ),
+                        format!("`{}`:{} {}", String::from_utf8_lossy(&path), err.code, err.detail),
                     ));
                     break 'probe;
                 }
@@ -81,9 +76,7 @@ impl Vm {
             let size = match self.open_asset_prefix(&path, IMAGE_HEADER_PROBE) {
                 Some(prefix) => match crate::image::pixel_size(&prefix) {
                     Some(size) => Some(size),
-                    None => self
-                        .open_asset(&path)
-                        .and_then(|full| crate::image::pixel_size(&full)),
+                    None => self.open_asset(&path).and_then(|full| crate::image::pixel_size(&full)),
                 },
                 None => None,
             };

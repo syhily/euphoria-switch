@@ -10,10 +10,7 @@ fn safe_component_strips_windows_unsafe_chars() {
 
 #[test]
 fn safe_component_keeps_japanese_names() {
-    assert_eq!(
-        safe_component("キャラ名定義.txt").as_deref(),
-        Some("キャラ名定義.txt")
-    );
+    assert_eq!(safe_component("キャラ名定義.txt").as_deref(), Some("キャラ名定義.txt"));
 }
 
 #[test]

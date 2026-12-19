@@ -1,5 +1,8 @@
 mod write;
-pub(super) use write::{write_csv, write_manifest, write_text, write_translate_json};
+pub(super) use write::write_csv;
+pub(super) use write::write_manifest;
+pub(super) use write::write_text;
+pub(super) use write::write_translate_json;
 
 use super::*;
 
@@ -15,18 +18,11 @@ pub(super) fn safe_name(path: &str) -> String {
         }
     }
     let trimmed = out.trim_matches('_').to_string();
-    if trimmed.is_empty() {
-        "unnamed".into()
-    } else {
-        trimmed
-    }
+    if trimmed.is_empty() { "unnamed".into() } else { trimmed }
 }
 
 pub(super) fn csv_escape(field: &str) -> String {
-    if field
-        .chars()
-        .any(|c| c == ',' || c == '"' || c == '\n' || c == '\r')
-    {
+    if field.chars().any(|c| c == ',' || c == '"' || c == '\n' || c == '\r') {
         format!("\"{}\"", field.replace('"', "\"\""))
     } else {
         field.to_string()

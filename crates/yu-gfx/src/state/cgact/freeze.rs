@@ -15,12 +15,7 @@ impl GfxState {
         let (Some(_), Some(tid)) = (t.fade_value(), t.tid.as_ref()) else {
             return Ok(None);
         };
-        if !layer.transform.affine.is_default()
-            || self
-                .image_log
-                .iter()
-                .any(|op| op.target.as_ref() == Some(tid))
-        {
+        if !layer.transform.affine.is_default() || self.image_log.iter().any(|op| op.target.as_ref() == Some(tid)) {
             return Err(());
         }
         let mask = self.layer_surface(tid).ok_or(())?;
@@ -39,11 +34,7 @@ impl GfxState {
         }))
     }
 
-    pub fn freeze_composite(
-        &self,
-        source: &LayerId,
-        region: CopyRegion,
-    ) -> Option<crate::FrozenSurface> {
+    pub fn freeze_composite(&self, source: &LayerId, region: CopyRegion) -> Option<crate::FrozenSurface> {
         let group = self.nodes.get(source)?;
         let screen = self.is_main_group(source);
         let size = if screen {
@@ -58,24 +49,14 @@ impl GfxState {
             self.set_canvas_size(source, &group.layer)
         };
         let (x0, y0, x1, y1) = region.resolve(size.width, size.height);
-        if x0 < 0
-            || y0 < 0
-            || x1 < x0
-            || y1 < y0
-            || x1 >= i64::from(size.width)
-            || y1 >= i64::from(size.height)
-        {
+        if x0 < 0 || y0 < 0 || x1 < x0 || y1 < y0 || x1 >= i64::from(size.width) || y1 >= i64::from(size.height) {
             return None;
         }
         let output = SizeU32 {
             width: (x1 - x0 + 1) as u32,
             height: (y1 - y0 + 1) as u32,
         };
-        let clear = if screen {
-            self.config.clear.rgba
-        } else {
-            [0; 4]
-        };
+        let clear = if screen { self.config.clear.rgba } else { [0; 4] };
         use crate::surface::composite::Composite;
         struct Scope<'a> {
             cache: &'a crate::surface::composite::PendingCache,
@@ -103,16 +84,9 @@ impl GfxState {
                     let surface = current.composite.finish(current.cache)?;
                     let extent = surface.canvas();
                     let transition = self.freeze_transition(layer, &surface).ok()?;
-                    parent.composite.push(
-                        surface,
-                        extent,
-                        left,
-                        top,
-                        layer,
-                        false,
-                        self.config.filter,
-                        transition,
-                    )?;
+                    parent
+                        .composite
+                        .push(surface, extent, left, top, layer, false, self.config.filter, transition)?;
                     parent.visible = true;
                 }
                 current = parent;
@@ -171,9 +145,7 @@ impl GfxState {
                 continue;
             }
             let surface = self.layer_surface(id)?;
-            let extent = if layer.blend == BlendMode::Normal
-                && !matches!(layer.texture, TextureRef::SolidBlack1x1)
-            {
+            let extent = if layer.blend == BlendMode::Normal && !matches!(layer.texture, TextureRef::SolidBlack1x1) {
                 surface.size()
             } else {
                 surface.canvas()

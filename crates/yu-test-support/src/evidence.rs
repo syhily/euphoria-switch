@@ -36,17 +36,11 @@ pub fn children(rows: &[(String, String)], prefix: &str) -> Vec<usize> {
 }
 
 pub fn ints(value: &str) -> Vec<i64> {
-    let inner: String = value
-        .chars()
-        .filter(|c| !matches!(c, '[' | ']' | ' '))
-        .collect();
+    let inner: String = value.chars().filter(|c| !matches!(c, '[' | ']' | ' ')).collect();
     if inner.is_empty() {
         return Vec::new();
     }
-    inner
-        .split(',')
-        .map(|v| v.trim().parse().expect("integer"))
-        .collect()
+    inner.split(',').map(|v| v.trim().parse().expect("integer")).collect()
 }
 
 pub fn nested_u8(value: &str) -> Vec<u8> {
@@ -71,10 +65,7 @@ pub fn floats(value: &str) -> Vec<f64> {
     if inner.trim().is_empty() {
         return Vec::new();
     }
-    inner
-        .split(',')
-        .map(|v| v.trim().parse().expect("float"))
-        .collect()
+    inner.split(',').map(|v| v.trim().parse().expect("float")).collect()
 }
 
 pub fn float(value: &str) -> f64 {

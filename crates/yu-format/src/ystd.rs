@@ -1,6 +1,9 @@
+use yu_diag::Boundary;
+use yu_diag::Diag;
+
 use crate::code;
-use crate::container::{read_header, u32_at};
-use yu_diag::{Boundary, Diag};
+use crate::container::read_header;
+use crate::container::u32_at;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct YstdHeader {
@@ -15,12 +18,7 @@ impl YstdHeader {
     pub fn parse(buf: &[u8], origin: &[u8]) -> Result<Self, Diag> {
         let header = read_header(buf, origin, b"YSTD")?;
         if buf.len() < 16 {
-            return Err(crate::container::truncated(
-                origin,
-                16,
-                buf.len(),
-                "YSTD header",
-            ));
+            return Err(crate::container::truncated(origin, 16, buf.len(), "YSTD header"));
         }
         let var_count = u32_at(buf, 8);
         if var_count == u32::MAX {

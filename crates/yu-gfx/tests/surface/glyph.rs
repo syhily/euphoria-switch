@@ -1,10 +1,12 @@
-use yu_gfx::surface::glyph::*;
-use yu_gfx::surface::Texture;
 use yu_gfx::TextImage;
+use yu_gfx::surface::Texture;
+use yu_gfx::surface::glyph::*;
 use yu_test_support::evidence;
 #[test]
 fn text_cell_paint_matches_the_0474_blits() {
-    use yu_test_support::evidence::{get, int, nested_u8};
+    use yu_test_support::evidence::get;
+    use yu_test_support::evidence::int;
+    use yu_test_support::evidence::nested_u8;
     let evidence = evidence!("bno_command_vectors.flat.tsv");
     let ink_bgra = {
         let v = nested_u8(get(&evidence, "default_drawmode0_full_cell.ink_pixel"));
@@ -28,13 +30,7 @@ fn text_cell_paint_matches_the_0474_blits() {
         width: 8,
         height: 8,
         rgba: (0..64)
-            .flat_map(|i| {
-                if i == 0 {
-                    ink
-                } else {
-                    background.unwrap_or([0; 4])
-                }
-            })
+            .flat_map(|i| if i == 0 { ink } else { background.unwrap_or([0; 4]) })
             .collect(),
     };
     let destination = |fill: [u8; 4]| vec![fill[0], fill[1], fill[2], fill[3]].repeat(64);
@@ -67,14 +63,8 @@ fn text_cell_paint_matches_the_0474_blits() {
     assert_eq!(&dst[..4], &ink);
     assert_eq!(&dst[4..], &before[4..]);
 
-    assert_eq!(
-        int(get(&evidence, "negative_x_clamped_to_zero.coordinate")),
-        0
-    );
-    assert_eq!(
-        get(&evidence, "right_edge_rejects_whole_cell.unchanged"),
-        "true"
-    );
+    assert_eq!(int(get(&evidence, "negative_x_clamped_to_zero.coordinate")), 0);
+    assert_eq!(get(&evidence, "right_edge_rejects_whole_cell.unchanged"), "true");
     for (x, y) in [(1, 0), (0, 1)] {
         let mut dst = before.clone();
         assert!(!glyph.paint(&mut dst, 8, 8, x, y));

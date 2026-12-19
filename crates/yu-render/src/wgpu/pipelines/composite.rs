@@ -6,32 +6,31 @@ impl PipelineCache {
             return Ok(());
         }
         let pipeline = ctx.checked(code::TARGET, "merge pipeline", || {
-            ctx.device
-                .create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-                    multiview_mask: None,
-                    label: Some("yu-backend-wgpu merge"),
-                    layout: Some(&self.layer_merge_pipeline_layout),
-                    vertex: wgpu::VertexState {
-                        module: &self.layer_merge_shader,
-                        entry_point: Some("vs_main"),
-                        compilation_options: wgpu::PipelineCompilationOptions::default(),
-                        buffers: &[],
-                    },
-                    primitive: primitive_state(),
-                    depth_stencil: None,
-                    multisample: wgpu::MultisampleState::default(),
-                    fragment: Some(wgpu::FragmentState {
-                        module: &self.layer_merge_shader,
-                        entry_point: Some("fs_main"),
-                        compilation_options: wgpu::PipelineCompilationOptions::default(),
-                        targets: &[Some(wgpu::ColorTargetState {
-                            format: TARGET_FORMAT,
-                            blend: None,
-                            write_mask: wgpu::ColorWrites::ALL,
-                        })],
-                    }),
-                    cache: None,
-                })
+            ctx.device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+                multiview_mask: None,
+                label: Some("yu-backend-wgpu merge"),
+                layout: Some(&self.layer_merge_pipeline_layout),
+                vertex: wgpu::VertexState {
+                    module: &self.layer_merge_shader,
+                    entry_point: Some("vs_main"),
+                    compilation_options: wgpu::PipelineCompilationOptions::default(),
+                    buffers: &[],
+                },
+                primitive: primitive_state(),
+                depth_stencil: None,
+                multisample: wgpu::MultisampleState::default(),
+                fragment: Some(wgpu::FragmentState {
+                    module: &self.layer_merge_shader,
+                    entry_point: Some("fs_main"),
+                    compilation_options: wgpu::PipelineCompilationOptions::default(),
+                    targets: &[Some(wgpu::ColorTargetState {
+                        format: TARGET_FORMAT,
+                        blend: None,
+                        write_mask: wgpu::ColorWrites::ALL,
+                    })],
+                }),
+                cache: None,
+            })
         })?;
         self.layer_merge_pipeline = Some(pipeline);
         self.total_pipelines_created += 1;
@@ -159,16 +158,7 @@ impl PipelineCache {
         dx: i32,
         dy: i32,
     ) -> Result<wgpu::BindGroup, Diag> {
-        let uniform = [
-            mode,
-            src_layer_alpha,
-            dst_layer_alpha,
-            dx as u32,
-            dy as u32,
-            0,
-            0,
-            0,
-        ];
+        let uniform = [mode, src_layer_alpha, dst_layer_alpha, dx as u32, dy as u32, 0, 0, 0];
         let buffer = wgpu::util::DeviceExt::create_buffer_init(
             &ctx.device,
             &wgpu::util::BufferInitDescriptor {

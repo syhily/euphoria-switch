@@ -37,7 +37,11 @@ pub fn emit(out: &mut String, id: u32, pc: usize, body: &[Statement]) {
                         let len = row_run(&body[i..]);
                         if len > 1 {
                             window = i..i + len;
-                            writeln!(out, "let row{i}=vm.store.int_row_window::<{len}>(at({v}),r{a},r{b} as usize);").unwrap();
+                            writeln!(
+                                out,
+                                "let row{i}=vm.store.int_row_window::<{len}>(at({v}),r{a},r{b} as usize);"
+                            )
+                            .unwrap();
                         }
                     }
                     if ids.len() == 3 && window.contains(&i) {
@@ -160,11 +164,7 @@ pub fn emit(out: &mut String, id: u32, pc: usize, body: &[Statement]) {
         values.commit(&stmt.sink, &ids, stmt.result);
         match stmt.sink {
             Sink::Loop(end) if loop_body => {
-                writeln!(
-                    out,
-                    "if r{val}<0 {{return Some(());}} loop {{ if st.pc != {end} {{"
-                )
-                .unwrap();
+                writeln!(out, "if r{val}<0 {{return Some(());}} loop {{ if st.pc != {end} {{").unwrap();
             }
             Sink::Branch(..) if loop_body => {
                 writeln!(out, "if st.pc=={} {{", here + 1).unwrap();

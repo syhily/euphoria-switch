@@ -59,14 +59,8 @@ impl GfxState {
                         if !self.resident_assets.is_missing(key) {
                             return None;
                         }
-                        crate::FrozenFill::new(
-                            SizeU32 {
-                                width: 1,
-                                height: 1,
-                            },
-                            [128, 128, 128, 0],
-                        )
-                        .map(crate::FrozenSurface::Fill)
+                        crate::FrozenFill::new(SizeU32 { width: 1, height: 1 }, [128, 128, 128, 0])
+                            .map(crate::FrozenSurface::Fill)
                     });
                 fill.as_ref()
             }

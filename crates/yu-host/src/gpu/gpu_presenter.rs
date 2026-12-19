@@ -38,15 +38,9 @@ impl GpuPresenter {
             })
             .or_else(|| capabilities.formats.first().copied())
             .ok_or_else(|| "Switch surface has no supported formats".to_string())?;
-        let present_mode = if capabilities
-            .present_modes
-            .contains(&wgpu::PresentMode::Fifo)
-        {
+        let present_mode = if capabilities.present_modes.contains(&wgpu::PresentMode::Fifo) {
             wgpu::PresentMode::Fifo
-        } else if capabilities
-            .present_modes
-            .contains(&wgpu::PresentMode::AutoVsync)
-        {
+        } else if capabilities.present_modes.contains(&wgpu::PresentMode::AutoVsync) {
             wgpu::PresentMode::AutoVsync
         } else {
             capabilities
@@ -74,42 +68,36 @@ impl GpuPresenter {
             view_formats: vec![],
         };
         surface.configure(&ctx.device, &config);
-        let layout = ctx
-            .device
-            .create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-                label: Some("Switch present layout"),
-                entries: &[
-                    wgpu::BindGroupLayoutEntry {
-                        binding: 0,
-                        visibility: wgpu::ShaderStages::FRAGMENT,
-                        ty: wgpu::BindingType::Texture {
-                            sample_type: wgpu::TextureSampleType::Float { filterable: true },
-                            view_dimension: wgpu::TextureViewDimension::D2,
-                            multisampled: false,
-                        },
-                        count: None,
+        let layout = ctx.device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("Switch present layout"),
+            entries: &[
+                wgpu::BindGroupLayoutEntry {
+                    binding: 0,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Texture {
+                        sample_type: wgpu::TextureSampleType::Float { filterable: true },
+                        view_dimension: wgpu::TextureViewDimension::D2,
+                        multisampled: false,
                     },
-                    wgpu::BindGroupLayoutEntry {
-                        binding: 1,
-                        visibility: wgpu::ShaderStages::FRAGMENT,
-                        ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
-                        count: None,
-                    },
-                ],
-            });
-        let pipeline_layout = ctx
-            .device
-            .create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-                label: Some("Switch present pipeline layout"),
-                bind_group_layouts: &[Some(&layout)],
-                immediate_size: 0,
-            });
-        let shader = ctx
-            .device
-            .create_shader_module(wgpu::ShaderModuleDescriptor {
-                label: Some("Switch present shader"),
-                source: wgpu::ShaderSource::Wgsl(SHADER.into()),
-            });
+                    count: None,
+                },
+                wgpu::BindGroupLayoutEntry {
+                    binding: 1,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+                    count: None,
+                },
+            ],
+        });
+        let pipeline_layout = ctx.device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            label: Some("Switch present pipeline layout"),
+            bind_group_layouts: &[Some(&layout)],
+            immediate_size: 0,
+        });
+        let shader = ctx.device.create_shader_module(wgpu::ShaderModuleDescriptor {
+            label: Some("Switch present shader"),
+            source: wgpu::ShaderSource::Wgsl(SHADER.into()),
+        });
         let screen_pipeline = present_pipeline(
             &ctx.device,
             &pipeline_layout,
@@ -178,13 +166,7 @@ impl GpuPresenter {
         self.config.present_mode != wgpu::PresentMode::Fifo
     }
 
-    pub fn present(
-        &mut self,
-        engine: &Engine,
-        cursor: (i64, i64),
-        hand: bool,
-        visible: bool,
-    ) -> Result<(), String> {
+    pub fn present(&mut self, engine: &Engine, cursor: (i64, i64), hand: bool, visible: bool) -> Result<(), String> {
         let renderer = engine
             .wgpu_renderer()
             .ok_or_else(|| "wgpu renderer is unavailable".to_string())?;
@@ -218,14 +200,11 @@ impl GpuPresenter {
         }
         use wgpu::CurrentSurfaceTexture;
         let frame = match self.surface.get_current_texture() {
-            CurrentSurfaceTexture::Success(frame) | CurrentSurfaceTexture::Suboptimal(frame) => {
-                frame
-            }
+            CurrentSurfaceTexture::Success(frame) | CurrentSurfaceTexture::Suboptimal(frame) => frame,
             CurrentSurfaceTexture::Outdated | CurrentSurfaceTexture::Lost => {
                 self.surface.configure(&self.device, &self.config);
                 match self.surface.get_current_texture() {
-                    CurrentSurfaceTexture::Success(frame)
-                    | CurrentSurfaceTexture::Suboptimal(frame) => frame,
+                    CurrentSurfaceTexture::Success(frame) | CurrentSurfaceTexture::Suboptimal(frame) => frame,
                     CurrentSurfaceTexture::Timeout => return Ok(()),
                     other => return Err(format!("reacquire Switch frame failed: {other:?}")),
                 }
@@ -234,17 +213,10 @@ impl GpuPresenter {
             other => return Err(format!("acquire Switch frame failed: {other:?}")),
         };
         let target = frame.texture.create_view(&Default::default());
-        let mut encoder = self
-            .device
-            .create_command_encoder(&wgpu::CommandEncoderDescriptor {
-                label: Some("Switch present encoder"),
-            });
-        let viewport = fit_viewport(
-            self.config.width,
-            self.config.height,
-            width.max(1),
-            height.max(1),
-        );
+        let mut encoder = self.device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
+            label: Some("Switch present encoder"),
+        });
+        let viewport = fit_viewport(self.config.width, self.config.height, width.max(1), height.max(1));
         {
             let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: Some("Switch present pass"),
@@ -286,8 +258,7 @@ impl GpuPresenter {
                         (ARROW_HOTSPOT_X, ARROW_HOTSPOT_Y),
                     )
                 };
-                let pointer_height =
-                    (self.config.height as f32 * base_height / 720.0).clamp(20.0, 34.0);
+                let pointer_height = (self.config.height as f32 * base_height / 720.0).clamp(20.0, 34.0);
                 let (x, y, pointer_width, pointer_height) = pointer_rect(
                     self.config.width,
                     self.config.height,

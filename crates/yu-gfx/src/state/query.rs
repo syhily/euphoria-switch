@@ -36,15 +36,11 @@ pub fn trunc_f64_to_i64(f: f64) -> i64 {
 }
 
 pub(super) const CGINFO_FLAG_ORDER: &[&str] = &[
-    "EXIST", "E", "A", "T", "TID", "TA", "X", "Y", "Z", "MODE", "SX", "SY", "FX", "FY", "FBX",
-    "FBY", "FEX", "FEY", "FEZ", "TEX", "ONMOUSE", "ONMOUSE2", "ONMOUSE3", "COLOR", "TRIM", "LINT",
-    "LINT2", "MFILE",
+    "EXIST", "E", "A", "T", "TID", "TA", "X", "Y", "Z", "MODE", "SX", "SY", "FX", "FY", "FBX", "FBY", "FEX", "FEY",
+    "FEZ", "TEX", "ONMOUSE", "ONMOUSE2", "ONMOUSE3", "COLOR", "TRIM", "LINT", "LINT2", "MFILE",
 ];
 
-pub(super) fn single_flag<'a>(
-    flags: &BTreeMap<&'a str, i64>,
-    command: &str,
-) -> Result<Option<(&'a str, i64)>, Diag> {
+pub(super) fn single_flag<'a>(flags: &BTreeMap<&'a str, i64>, command: &str) -> Result<Option<(&'a str, i64)>, Diag> {
     if flags.len() > 1 {
         return Err(error::unimplemented(
             error::code::INFO_MULTI,
@@ -65,14 +61,8 @@ pub fn flag_value(v: &Value) -> bool {
     }
 }
 
-pub fn find_value(
-    params: &[(std::rc::Rc<str>, EngineValue, bool)],
-    name: &str,
-) -> Option<EngineValue> {
-    params
-        .iter()
-        .find(|(n, _, _)| &**n == name)
-        .map(|(_, v, _)| v.clone())
+pub fn find_value(params: &[(std::rc::Rc<str>, EngineValue, bool)], name: &str) -> Option<EngineValue> {
+    params.iter().find(|(n, _, _)| &**n == name).map(|(_, v, _)| v.clone())
 }
 
 pub fn find_int(params: &[(std::rc::Rc<str>, EngineValue, bool)], name: &str) -> Option<i64> {
@@ -95,10 +85,7 @@ pub(super) fn display_key(key: &[u8]) -> String {
     LayerId::new(key.to_vec()).display()
 }
 
-pub fn find_str<'a>(
-    params: &'a [(std::rc::Rc<str>, EngineValue, bool)],
-    name: &str,
-) -> Option<&'a [u8]> {
+pub fn find_str<'a>(params: &'a [(std::rc::Rc<str>, EngineValue, bool)], name: &str) -> Option<&'a [u8]> {
     params
         .iter()
         .find(|(n, _, _)| &**n == name)

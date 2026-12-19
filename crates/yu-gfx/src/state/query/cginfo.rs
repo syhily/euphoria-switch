@@ -31,16 +31,10 @@ impl GfxState {
                 },
                 Some("LET") => {}
                 Some("SET") => {
-                    set = Some(
-                        int_arg(r.value)
-                            .ok_or_else(|| arg_type_diag("CGINFO", "SET", "integer"))?,
-                    );
+                    set = Some(int_arg(r.value).ok_or_else(|| arg_type_diag("CGINFO", "SET", "integer"))?);
                 }
                 Some("SET2") => {
-                    set2 = Some(
-                        int_arg(r.value)
-                            .ok_or_else(|| arg_type_diag("CGINFO", "SET2", "integer"))?,
-                    );
+                    set2 = Some(int_arg(r.value).ok_or_else(|| arg_type_diag("CGINFO", "SET2", "integer"))?);
                 }
                 Some(name) => {
                     let Some(v) = int_arg(r.value) else {
@@ -73,17 +67,12 @@ impl GfxState {
             ));
         };
         let Some(id) = id else {
-            return Err(error::recoverable(
-                error::code::ARG_MISSING,
-                "CGINFO missing ID",
-            ));
+            return Err(error::recoverable(error::code::ARG_MISSING, "CGINFO missing ID"));
         };
         let mut path_buf = smallvec::SmallVec::<[u8; 64]>::new();
         path::normalize_into(id, idno, id.ends_with(b"/"), &mut path_buf);
         if flag == "EXIST" {
-            return Ok(Value::Int(i64::from(
-                self.nodes.contains_key(path_buf.as_slice()),
-            )));
+            return Ok(Value::Int(i64::from(self.nodes.contains_key(path_buf.as_slice()))));
         }
         let Some(node) = self.nodes.get(path_buf.as_slice()) else {
             return Ok(Value::Int(0));
@@ -107,13 +96,9 @@ impl GfxState {
             "Z" => Value::Int(layer.z),
             "MODE" => Value::Int(i64::from(layer.blend.code())),
 
-            "LINT" | "LINT2" if self.config.button_number_info => Value::Int(
-                layer
-                    .extra
-                    .get(flag)
-                    .and_then(EngineValue::as_int)
-                    .unwrap_or(0),
-            ),
+            "LINT" | "LINT2" if self.config.button_number_info => {
+                Value::Int(layer.extra.get(flag).and_then(EngineValue::as_int).unwrap_or(0))
+            }
             "T" => Value::Int(i64::from(layer.transition.as_ref().map_or(256, |t| t.t))),
             "TA" => Value::Int(i64::from(layer.transition.as_ref().map_or(0, |t| t.ta))),
             "TID" => Value::Str(
@@ -126,9 +111,7 @@ impl GfxState {
             "MFILE" => Value::Str(match &layer.texture {
                 TextureRef::Asset(key) => key.clone(),
                 TextureRef::Snapshot(id) => match self.frozen_surface(*id) {
-                    Some(surface) => surface
-                        .source_file()
-                        .map_or_else(Vec::new, |file| file.to_vec()),
+                    Some(surface) => surface.source_file().map_or_else(Vec::new, |file| file.to_vec()),
                     None => self.snapshot_files.get(id).cloned().unwrap_or_default(),
                 },
                 _ => Vec::new(),
@@ -144,9 +127,7 @@ impl GfxState {
                 let sampler = sampler.ok_or_else(|| {
                     error::unimplemented(
                         error::code::INFO_UNSUPPORTED,
-                        format!(
-                            "CGINFO[{flag}] needs a texture sampler (not injected by the host)"
-                        ),
+                        format!("CGINFO[{flag}] needs a texture sampler (not injected by the host)"),
                     )
                 })?;
 

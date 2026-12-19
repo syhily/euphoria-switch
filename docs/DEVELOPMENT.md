@@ -3,6 +3,13 @@
 Host development happens at the repository root (the cargo workspace root). The pinned nightly
 applies automatically through `rust-toolchain.toml`.
 
+`cargo fmt` needs the nightly rustfmt: a stable one ignores the nightly-only options in
+`rustfmt.toml` (`group_imports`, `imports_granularity`, `comment_width`, `wrap_comments`,
+`format_code_in_doc_comments`) and prints `unstable features are only available in nightly channel`
+warnings. `cargo`, `cargo-fmt` and `rustfmt` must resolve to the rustup proxies in `~/.cargo/bin`
+(a Homebrew `rust` earlier in `PATH` shadows them), and the pinned toolchain needs its `rustfmt`
+component (`rustup component add rustfmt --toolchain nightly-2026-11-25`).
+
 ## Checks
 
 ```bash
@@ -34,7 +41,7 @@ for `src/foo.rs` are in `tests/foo.rs`, the tests for `src/foo/bar.rs` are in `t
 with the test crate root at `tests/foo/main.rs`, and tests of the crate root go to
 `tests/<crate>.rs`. Every entry file is one integration test crate; the lib is built without
 `cfg(test)`, so items under test are `pub` and test-only helpers live in the test files. The one
-exception is `yu-host/src/bin/perf.rs`: a binary target cannot be imported by an
+exception is `yu-devtools/src/bin/perf.rs`: a binary target cannot be imported by an
 integration test, so its unit tests stay in the file.
 
 `yu-test-support` is the shared dev-dependency. `evidence!("name.flat.tsv")` reads
@@ -44,7 +51,12 @@ crate's `CARGO_MANIFEST_DIR`, so moving a test file never breaks a path.
 
 Large modules are split by responsibility into submodules (`yu-gfx/src/state/`, `yu-vm/src/vm/`,
 `yu-render/src/wgpu/plan/`, ...). The parent re-exports the public items, so existing paths keep
-working; members that only sibling modules need are `pub(super)` or `pub(crate)`.
+working; members that only sibling modules need are `pub(super)` or `pub(crate)`. Name a split
+file after what it holds (`cg/apply.rs`, `frame/order.rs`, `handlers/control/loops.rs`), never
+after the type it implements (`vm.rs`, `gfx_state.rs`) or with a `_group` suffix; when a module
+only forwards to children, fold it into its parent instead of keeping an empty `impl` shell. Test
+crates follow the same rule: a large `tests/foo.rs` becomes `tests/foo/main.rs` plus themed
+`tests/foo/<topic>_tests.rs` files, and shared helpers stay in the crate root as `pub` items.
 
 `python3 tools/check_rust_layout.py` (also run by the pre-commit hook) enforces the layout: no
 test code under `src/`, no direct `reverse/evidence` path outside `yu-test-support`, and a

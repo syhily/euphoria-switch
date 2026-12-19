@@ -1,6 +1,9 @@
-use yu_format::yscm::{Arg, Command, CommandTable};
+use yu_format::yscm::Arg;
+use yu_format::yscm::Command;
+use yu_format::yscm::CommandTable;
 use yu_test_support::evidence;
-use yu_test_support::evidence::{get, int};
+use yu_test_support::evidence::get;
+use yu_test_support::evidence::int;
 use yu_vm::tables::YscmTable;
 use yu_vm::vm::handlers::*;
 
@@ -46,10 +49,7 @@ fn table_for(version: u32) -> Vec<HandlerKind> {
         key_table: Box::new([0u8; 256]),
     })
     .expect("synthetic yscm");
-    build_handler_table(
-        &yscm,
-        &yu_vm::semantics::SemanticProfile::from_yscm_version(version),
-    )
+    build_handler_table(&yscm, &yu_vm::semantics::SemanticProfile::from_yscm_version(version))
 }
 
 #[test]
@@ -59,9 +59,7 @@ fn remaining_commands_match_on_both_builds() {
     let diff = evidence!("p2_remaining_commands_game_diff.flat.tsv");
     for (path, _) in &game {
         assert!(
-            path.starts_with("PRODUCT.")
-                || path.starts_with("SYSTEMINFO.")
-                || sdk.iter().any(|(k, _)| k == path),
+            path.starts_with("PRODUCT.") || path.starts_with("SYSTEMINFO.") || sdk.iter().any(|(k, _)| k == path),
             "{path}: the game run adds PRODUCT only"
         );
     }
@@ -99,21 +97,14 @@ fn remaining_commands_match_on_both_builds() {
             "\"read\"",
             "{case}"
         );
-        assert_eq!(
-            get(&game, &format!("SYSTEMINFO.{case}.ret")),
-            "null",
-            "{case}"
-        );
+        assert_eq!(get(&game, &format!("SYSTEMINFO.{case}.ret")), "null", "{case}");
     }
     for name in COMMANDS.iter().filter(|n| **n != "FILEACT") {
         assert_eq!(get(&diff, &format!("{name}.identical")), "true", "{name}");
     }
     assert_eq!(get(&diff, "FILEACT.identical"), "false");
     for (i, (path, s, g)) in documented.into_iter().enumerate() {
-        assert_eq!(
-            get(&diff, &format!("leaves.{i}.path")),
-            &format!("\"{path}\"")
-        );
+        assert_eq!(get(&diff, &format!("leaves.{i}.path")), &format!("\"{path}\""));
         assert_eq!(int(get(&diff, &format!("leaves.{i}.sdk"))), s);
         assert_eq!(int(get(&diff, &format!("leaves.{i}.game"))), g);
     }
@@ -127,16 +118,10 @@ fn remaining_commands_match_on_both_builds() {
             "{name}: twin {twin} is a generator-verified game handler"
         );
     }
-    assert_eq!(
-        get(&diff, "twins.product"),
-        get(&check, "game_extra_commands.99.game")
-    );
+    assert_eq!(get(&diff, "twins.product"), get(&check, "game_extra_commands.99.game"));
 
     assert_eq!(get(&sdk, "FLASH.FILE+PLAY.ret"), "4294967295");
-    assert_eq!(
-        get(&sdk, "FLASH.FILE+PLAY.errors"),
-        "[[\"0x45cb10\",104060]]"
-    );
+    assert_eq!(get(&sdk, "FLASH.FILE+PLAY.errors"), "[[\"0x45cb10\",104060]]");
     assert_eq!(get(&sdk, "FLASH.FILE+PLAY.global_write_count"), "2");
     assert_eq!(get(&diff, "FLASH.identical"), "true");
 
@@ -167,14 +152,8 @@ fn remaining_commands_match_on_both_builds() {
     assert_eq!(get(&sdk, "END.(none).global_writes.0.addr"), "\"0x7e05e8\"");
     assert_eq!(get(&sdk, "END.(none).global_writes.0.new"), "[1]");
     assert_eq!(get(&sdk, "END.RESTART.global_write_count"), "2");
-    assert_eq!(
-        get(&sdk, "END.RESTART.global_writes.0.addr"),
-        "\"0x7e0284\""
-    );
-    assert_eq!(
-        get(&sdk, "END.RESTART.global_writes.1.addr"),
-        "\"0x7e05e8\""
-    );
+    assert_eq!(get(&sdk, "END.RESTART.global_writes.0.addr"), "\"0x7e0284\"");
+    assert_eq!(get(&sdk, "END.RESTART.global_writes.1.addr"), "\"0x7e05e8\"");
     assert_eq!(get(&sdk, "LABELINFO.#+LET+EXIST.vars.LET"), "1");
     assert_eq!(get(&sdk, "LABELINFO.#+LET.vars.LET"), "-999");
     assert_eq!(
@@ -182,10 +161,7 @@ fn remaining_commands_match_on_both_builds() {
         "4",
         "MOVIE[X,Y,SX,SY] stores the rectangle"
     );
-    for (i, addr) in ["0x7e050c", "0x7e0510", "0x7e0514", "0x7e0518"]
-        .into_iter()
-        .enumerate()
-    {
+    for (i, addr) in ["0x7e050c", "0x7e0510", "0x7e0514", "0x7e0518"].into_iter().enumerate() {
         assert_eq!(
             get(&sdk, &format!("MOVIE.X+Y+SX+SY.global_writes.{i}.addr")),
             &format!("\"{addr}\"")

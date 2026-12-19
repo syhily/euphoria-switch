@@ -34,16 +34,14 @@ pub(super) fn structured_loop(ops: &[Op], exprs: &[ExprOp], pc: usize) -> Option
                 loops.push((inner_end as usize, closes.len()));
             }
             Sink::EndLoop
-                if loops.last().is_some_and(|&(loop_end, if_depth)| {
-                    loop_end == here && closes.len() == if_depth
-                }) =>
+                if loops
+                    .last()
+                    .is_some_and(|&(loop_end, if_depth)| loop_end == here && closes.len() == if_depth) =>
             {
                 loops.pop();
             }
             _ if here == end => return None,
-            Sink::Branch(0, target, opcode)
-                if opcode != 0 && (target as usize) > here && (target as usize) < bound =>
-            {
+            Sink::Branch(0, target, opcode) if opcode != 0 && (target as usize) > here && (target as usize) < bound => {
                 closes.push(target as usize)
             }
             Sink::Branch(_, target, _) if (target as usize) > here && (target as usize) < bound => {
@@ -128,10 +126,7 @@ pub fn guarded_scan(ops: &[Op], exprs: &[ExprOp], pc: usize) -> Option<Statement
         return None;
     };
     let tail = end as usize;
-    if tail < pc + 4
-        || !matches!(ops.get(tail)?.plan, Plan::LoopEnd)
-        || !matches!(ops[tail - 1].plan, Plan::IfEnd)
-    {
+    if tail < pc + 4 || !matches!(ops.get(tail)?.plan, Plan::LoopEnd) || !matches!(ops[tail - 1].plan, Plan::IfEnd) {
         return None;
     }
     let first = lower(ops[pc + 1], exprs)?;
@@ -154,16 +149,16 @@ pub fn guarded_scan(ops: &[Op], exprs: &[ExprOp], pc: usize) -> Option<Statement
         {
             (*v, *op, Some(*n))
         }
-        [Reg::Imm(0), Reg::Index(a, 0), Reg::Counter, Reg::Index(b, 2), Reg::Binary(op, 1, 3)]
-            if a == b =>
-        {
-            (*a, *op, None)
-        }
+        [
+            Reg::Imm(0),
+            Reg::Index(a, 0),
+            Reg::Counter,
+            Reg::Index(b, 2),
+            Reg::Binary(op, 1, 3),
+        ] if a == b => (*a, *op, None),
         _ => return None,
     };
-    if !matches!(op, 0x21 | 0x3c | 0x3d | 0x3e | 0x53 | 0x5a)
-        || guard.result + 1 != guard.regs.len()
-    {
+    if !matches!(op, 0x21 | 0x3c | 0x3d | 0x3e | 0x53 | 0x5a) || guard.result + 1 != guard.regs.len() {
         return None;
     }
     let mut head = lower(ops[pc], exprs)?;
@@ -178,11 +173,7 @@ pub fn guarded_scan(ops: &[Op], exprs: &[ExprOp], pc: usize) -> Option<Statement
     Some(head)
 }
 
-pub fn local_return_sites(
-    id: u32,
-    ops: &[Op],
-    builder: &ScriptBuilder,
-) -> std::collections::BTreeSet<usize> {
+pub fn local_return_sites(id: u32, ops: &[Op], builder: &ScriptBuilder) -> std::collections::BTreeSet<usize> {
     ops.iter()
         .enumerate()
         .filter_map(|(pc, op)| {
@@ -215,12 +206,7 @@ pub fn if_control_ends(ops: &[Op]) -> std::collections::BTreeMap<usize, usize> {
     ends
 }
 
-pub fn native_block(
-    ops: &[Op],
-    builder: &ScriptBuilder,
-    rows: &[RowCopy],
-    pc: usize,
-) -> Vec<Statement> {
+pub fn native_block(ops: &[Op], builder: &ScriptBuilder, rows: &[RowCopy], pc: usize) -> Vec<Statement> {
     if let Some(head) = descending_rows(ops, &builder.exprs, rows, pc) {
         return vec![head];
     }

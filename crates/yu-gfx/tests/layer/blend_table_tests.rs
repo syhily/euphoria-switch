@@ -1,5 +1,6 @@
 use yu_gfx::layer::*;
-use yu_test_support::{evidence, repo_str};
+use yu_test_support::evidence;
+use yu_test_support::repo_str;
 
 #[test]
 fn blend_factors_match_0474_presenter_states() {
@@ -16,10 +17,7 @@ fn blend_factors_match_0474_presenter_states() {
         let src = fields.next().unwrap();
         let dst = fields.next().unwrap();
         let op = fields.next().unwrap();
-        let state = BlendMode::from_code(i64::from(code))
-            .unwrap()
-            .fixed_state()
-            .unwrap();
+        let state = BlendMode::from_code(i64::from(code)).unwrap().fixed_state().unwrap();
         if src == "-" {
             assert!(matches!(
                 BlendMode::from_code(i64::from(code)),
@@ -58,7 +56,9 @@ fn sampler_vectors_are_identical_on_the_game_build() {
 
 #[test]
 fn fixed_pipeline_states_match_0474_presenter_vectors() {
-    use yu_test_support::evidence::{get, ints, nested_u8};
+    use yu_test_support::evidence::get;
+    use yu_test_support::evidence::ints;
+    use yu_test_support::evidence::nested_u8;
     for evidence in [
         evidence!("render_state_vectors.flat.tsv"),
         evidence!("render_state_vectors_game.flat.tsv"),
@@ -72,10 +72,7 @@ fn fixed_pipeline_states_match_0474_presenter_vectors() {
                 .filter(|s| !s.trim().is_empty())
                 .map(|s| {
                     let (a, b) = s.split_once(',').expect("pair");
-                    (
-                        a.trim().parse().expect("state"),
-                        b.trim().parse().expect("value"),
-                    )
+                    (a.trim().parse().expect("state"), b.trim().parse().expect("value"))
                 })
                 .collect()
         };
@@ -113,26 +110,14 @@ fn fixed_pipeline_states_match_0474_presenter_vectors() {
                 );
                 continue;
             }
-            assert_eq!(
-                src,
-                vec![i64::from(state.src_blend.d3d_code())],
-                "MODE {code} SRCBLEND"
-            );
+            assert_eq!(src, vec![i64::from(state.src_blend.d3d_code())], "MODE {code} SRCBLEND");
             assert_eq!(
                 dst,
                 vec![i64::from(state.dst_blend.d3d_code())],
                 "MODE {code} DESTBLEND"
             );
-            assert_eq!(
-                ops,
-                vec![i64::from(state.blend_op.d3d_code())],
-                "MODE {code} BLENDOP"
-            );
-            let texture_factor: Vec<i64> = states
-                .iter()
-                .filter(|(s, _)| *s == 60)
-                .map(|(_, v)| *v)
-                .collect();
+            assert_eq!(ops, vec![i64::from(state.blend_op.d3d_code())], "MODE {code} BLENDOP");
+            let texture_factor: Vec<i64> = states.iter().filter(|(s, _)| *s == 60).map(|(_, v)| *v).collect();
             let expected_factor: Vec<i64> = match state.texture_factor {
                 TextureFactorRule::LayerAlphaBlack => vec![0xff00_0000],
                 TextureFactorRule::Unset => Vec::new(),
@@ -174,11 +159,7 @@ fn fixed_pipeline_states_match_0474_presenter_vectors() {
                     model.alpha_arg2.map(|a| a.d3d_code()),
                 ];
                 for kind in 1..=6 {
-                    assert_eq!(
-                        seen[kind],
-                        want[kind - 1],
-                        "MODE {code} stage {stage} state {kind}"
-                    );
+                    assert_eq!(seen[kind], want[kind - 1], "MODE {code} stage {stage} state {kind}");
                 }
             }
         }

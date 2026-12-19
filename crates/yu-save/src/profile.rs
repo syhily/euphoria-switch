@@ -1,5 +1,9 @@
-use crate::image_block::{self, Layout};
-use yu_vm::scriptpos::{ScriptPosWire, WIRE_GOSUB_U16, WIRE_GOSUB_U8};
+use yu_vm::scriptpos::ScriptPosWire;
+use yu_vm::scriptpos::WIRE_GOSUB_U8;
+use yu_vm::scriptpos::WIRE_GOSUB_U16;
+
+use crate::image_block::Layout;
+use crate::image_block::{self};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Btype0VarId {

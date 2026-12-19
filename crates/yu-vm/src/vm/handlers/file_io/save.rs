@@ -11,10 +11,7 @@ impl Vm {
         let rel: &[u8] = match self.paths.save_path.as_deref() {
             Some(prefix) if path.starts_with(prefix) => &path[prefix.len()..],
             _ => {
-                if let Some(rest) = path
-                    .strip_prefix(b"save/")
-                    .or_else(|| path.strip_prefix(b"save\\"))
-                {
+                if let Some(rest) = path.strip_prefix(b"save/").or_else(|| path.strip_prefix(b"save\\")) {
                     rest
                 } else if !path.is_empty() && !path.contains(&b'/') && !path.contains(&b'\\') {
                     path
@@ -56,11 +53,7 @@ impl Vm {
         self.save_root_path(path).is_some_and(|p| p.exists())
     }
 
-    pub(crate) fn op_save(
-        &mut self,
-        st: &mut ExecState,
-        cmd: &Cmd,
-    ) -> Result<StepOutcome, VmError> {
+    pub(crate) fn op_save(&mut self, st: &mut ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
         let names: &[String] = &cmd.param_names;
 
         let idno_name = if names.iter().any(|n| n == "IDNO") {
@@ -84,10 +77,7 @@ impl Vm {
             if w.rec.length == 0 {
                 continue;
             }
-            let name = names
-                .get(usize::from(w.rec.kind))
-                .map(String::as_str)
-                .unwrap_or("");
+            let name = names.get(usize::from(w.rec.kind)).map(String::as_str).unwrap_or("");
             match name {
                 "SET" => {
                     let lv = self.eval_lvalue_window(st, w)?;
@@ -102,9 +92,7 @@ impl Vm {
                             file = Some(
                                 yu_format::Codec::Cp932
                                     .decode(bytes, b"save-file")
-                                    .unwrap_or_else(|_| {
-                                        String::from_utf8_lossy(bytes).into_owned()
-                                    }),
+                                    .unwrap_or_else(|_| String::from_utf8_lossy(bytes).into_owned()),
                             );
                         }
                         args.push(ArgValue::new(w.rec.kind, v));
@@ -137,8 +125,8 @@ impl Vm {
                         args.push(ArgValue::new(w.rec.kind, v));
                     }
                 }
-                "G_INT" | "G_INT2" | "G_INT3" | "G_INT4" | "G_FLT" | "G_FLT2" | "G_FLT3"
-                | "G_FLT4" | "G_STR" | "G_STR2" | "G_STR3" | "G_STR4" => {
+                "G_INT" | "G_INT2" | "G_INT3" | "G_INT4" | "G_FLT" | "G_FLT2" | "G_FLT3" | "G_FLT4" | "G_STR"
+                | "G_STR2" | "G_STR3" | "G_STR4" => {
                     if group_slot.is_none() {
                         if let Ok(v) = self.eval_window(st, w) {
                             group_slot = Some(Self::group_of_name(name));
@@ -297,9 +285,7 @@ impl Vm {
                 self.report(diag::recoverable(
                     code::rt::CMD_SLOT,
                     Boundary::Script,
-                    format!(
-                        "SAVE[FILE] name with .sd exceeds 32 bytes (manual file/save.html): {file}"
-                    ),
+                    format!("SAVE[FILE] name with .sd exceeds 32 bytes (manual file/save.html): {file}"),
                 ));
                 return Ok(StepOutcome::Continue);
             }

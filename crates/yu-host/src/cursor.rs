@@ -1,6 +1,12 @@
-use yu_engine::{CompositorFrame, LayerId, LayerStatus, RectI, SizeU32};
+use yu_engine::CompositorFrame;
+use yu_engine::LayerId;
+use yu_engine::LayerStatus;
+use yu_engine::RectI;
+use yu_engine::SizeU32;
 use yu_model::input::InputSettings;
-use yu_platform::input::{cursor_frame, CursorInput, CursorState};
+use yu_platform::input::CursorInput;
+use yu_platform::input::CursorState;
+use yu_platform::input::cursor_frame;
 
 pub fn pointer_is_hand(frame: Option<&CompositorFrame>, cursor: (i64, i64)) -> bool {
     let Some(frame) = frame else {
@@ -22,11 +28,7 @@ pub fn pointer_is_hand(frame: Option<&CompositorFrame>, cursor: (i64, i64)) -> b
     })
 }
 
-pub fn pointer_hand(
-    settings: Option<&InputSettings>,
-    frame: Option<&CompositorFrame>,
-    cursor: (i64, i64),
-) -> bool {
+pub fn pointer_hand(settings: Option<&InputSettings>, frame: Option<&CompositorFrame>, cursor: (i64, i64)) -> bool {
     pointer_hand_for(
         settings.map_or(0, |settings| settings.cursor),
         pointer_is_hand(frame, cursor),
@@ -105,12 +107,9 @@ impl PointerVisibility {
 
 pub fn is_button_layer(id: &LayerId) -> bool {
     const MARKER: &[u8] = b".BTN.";
-    id.as_bytes().windows(MARKER.len()).any(|window| {
-        window
-            .iter()
-            .zip(MARKER)
-            .all(|(a, b)| a.eq_ignore_ascii_case(b))
-    })
+    id.as_bytes()
+        .windows(MARKER.len())
+        .any(|window| window.iter().zip(MARKER).all(|(a, b)| a.eq_ignore_ascii_case(b)))
 }
 
 pub fn rect_contains(

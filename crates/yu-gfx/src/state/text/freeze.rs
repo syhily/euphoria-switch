@@ -79,16 +79,11 @@ impl GfxState {
         let Some(load) = self.glyph_loader.as_ref() else {
             return Ok(None);
         };
-        if region == CopyRegion::Full
-            && self
-                .asset_size(key)
-                .is_some_and(|s| s.width > 512 || s.height > 512)
-        {
+        if region == CopyRegion::Full && self.asset_size(key).is_some_and(|s| s.width > 512 || s.height > 512) {
             return Ok(None);
         }
         let pixels = load(key).ok_or(())?;
-        let asset =
-            crate::FrozenAsset::from_pixels(std::rc::Rc::from(key.as_slice()), pixels).ok_or(())?;
+        let asset = crate::FrozenAsset::from_pixels(std::rc::Rc::from(key.as_slice()), pixels).ok_or(())?;
         Ok(Some(crate::FrozenSurface::Asset(asset)))
     }
 
@@ -100,15 +95,12 @@ impl GfxState {
         if self
             .asset_size(key)
             .or_else(|| layer.image_size())
-            .is_some_and(|size| {
-                u64::from(size.width) * u64::from(size.height) > 128 * 1024 * 1024 / 4
-            })
+            .is_some_and(|size| u64::from(size.width) * u64::from(size.height) > 128 * 1024 * 1024 / 4)
         {
             return None;
         }
         let pixels = self.glyph_loader.as_ref()?(key)?;
-        crate::FrozenAsset::from_pixels(std::rc::Rc::from(key.as_slice()), pixels)
-            .map(crate::FrozenSurface::Asset)
+        crate::FrozenAsset::from_pixels(std::rc::Rc::from(key.as_slice()), pixels).map(crate::FrozenSurface::Asset)
     }
 
     pub(crate) fn glyph_cell_candidate(
@@ -124,11 +116,7 @@ impl GfxState {
             return None;
         }
 
-        if self
-            .text_draws
-            .get(source)
-            .is_some_and(|texts| !texts.draws.is_empty())
-        {
+        if self.text_draws.get(source).is_some_and(|texts| !texts.draws.is_empty()) {
             return None;
         }
         let region = match (x, y, x2, y2) {
@@ -144,35 +132,26 @@ impl GfxState {
             _ => return None,
         };
 
-        let (asset, snapshot_cell, snapshot_size) =
-            match self.nodes.get(source).map(|n| &n.layer.texture) {
-                Some(TextureRef::Asset(key)) => (key.clone(), None, None),
-                Some(TextureRef::Snapshot(parent)) if region.is_none() => {
-                    let key = self.snapshot_files.get(parent)?.clone();
-                    let size = self.snapshot_display_size(*parent)?;
-                    let (ox, oy) = self.snapshot_origins.get(parent).copied().unwrap_or((0, 0));
-                    if ox < 0 || oy < 0 || size.width == 0 || size.height == 0 {
-                        return None;
-                    }
-                    (
-                        key,
-                        Some((ox as u32, oy as u32, size.width, size.height)),
-                        Some(size),
-                    )
+        let (asset, snapshot_cell, snapshot_size) = match self.nodes.get(source).map(|n| &n.layer.texture) {
+            Some(TextureRef::Asset(key)) => (key.clone(), None, None),
+            Some(TextureRef::Snapshot(parent)) if region.is_none() => {
+                let key = self.snapshot_files.get(parent)?.clone();
+                let size = self.snapshot_display_size(*parent)?;
+                let (ox, oy) = self.snapshot_origins.get(parent).copied().unwrap_or((0, 0));
+                if ox < 0 || oy < 0 || size.width == 0 || size.height == 0 {
+                    return None;
                 }
-                _ => return None,
-            };
+                (key, Some((ox as u32, oy as u32, size.width, size.height)), Some(size))
+            }
+            _ => return None,
+        };
         let dest_node = self.nodes.get(dest)?;
         if dest_node.layer.is_group() {
             return None;
         }
 
         let known = self.glyph_chains.contains_key(dest);
-        let empty = known
-            || matches!(
-                dest_node.layer.texture,
-                TextureRef::SolidBlack1x1 | TextureRef::None
-            );
+        let empty = known || matches!(dest_node.layer.texture, TextureRef::SolidBlack1x1 | TextureRef::None);
         if !empty {
             return None;
         }

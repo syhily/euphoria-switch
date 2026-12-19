@@ -6,8 +6,9 @@ impl FontSource {
         let before = db.len();
         db.load_font_data(bytes);
         if db.len() == before {
-            return Err(Diag::fatal(code::font::BAD_FACE, Boundary::Data)
-                .with_detail("font bytes contain no sfnt/TTC face"));
+            return Err(
+                Diag::fatal(code::font::BAD_FACE, Boundary::Data).with_detail("font bytes contain no sfnt/TTC face")
+            );
         }
         let ids: Vec<fontdb::ID> = db.faces().map(|f| f.id).collect();
         let mut faces = Vec::new();
@@ -15,10 +16,7 @@ impl FontSource {
         for id in ids {
             let Some(info) = db.face(id) else { continue };
             let families: Vec<String> = info.families.iter().map(|(n, _)| n.clone()).collect();
-            let family_key = families
-                .first()
-                .map(|n| normalize_name(n))
-                .unwrap_or_default();
+            let family_key = families.first().map(|n| normalize_name(n)).unwrap_or_default();
             let record = FaceRecord {
                 db_id: id,
                 families,
@@ -38,8 +36,7 @@ impl FontSource {
             faces.push(record);
         }
         if faces.is_empty() {
-            return Err(Diag::fatal(code::font::BAD_FACE, Boundary::Data)
-                .with_detail("fontdb exposed no usable face"));
+            return Err(Diag::fatal(code::font::BAD_FACE, Boundary::Data).with_detail("fontdb exposed no usable face"));
         }
         Ok(Self {
             db,

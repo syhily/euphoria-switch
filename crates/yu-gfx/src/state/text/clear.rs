@@ -28,11 +28,7 @@ impl GfxState {
         let Some((draws, images)) = self.text_draws.get(id).map(|texts| {
             (
                 texts.draws.len(),
-                texts
-                    .draws
-                    .iter()
-                    .filter(|draw| draw.image.is_some())
-                    .count(),
+                texts.draws.iter().filter(|draw| draw.image.is_some()).count(),
             )
         }) else {
             return;

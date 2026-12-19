@@ -1,12 +1,7 @@
 use super::*;
 
 impl Vm {
-    pub(crate) fn encode_scriptpos(
-        &self,
-        exec: Option<&ExecState>,
-        sid: u32,
-        pc: u32,
-    ) -> Result<Vec<u8>, VmError> {
+    pub(crate) fn encode_scriptpos(&self, exec: Option<&ExecState>, sid: u32, pc: u32) -> Result<Vec<u8>, VmError> {
         let fallback;
         let exec = match exec {
             Some(e) => e,
@@ -74,8 +69,6 @@ impl Vm {
         };
 
         sp.encode_with_wire(self.scriptpos_wire())
-            .map_err(|e| -> VmError {
-                diag::fatal(code::rt::SCRIPT_POS, Boundary::Script, e).into()
-            })
+            .map_err(|e| -> VmError { diag::fatal(code::rt::SCRIPT_POS, Boundary::Script, e).into() })
     }
 }

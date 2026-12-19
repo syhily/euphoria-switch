@@ -37,11 +37,7 @@ impl Chain<'_> {
     }
 
     #[inline(never)]
-    pub(super) fn record(
-        &mut self,
-        site: crate::vm::NativeSite,
-        partial: Option<crate::vm::NativeSite>,
-    ) {
+    pub(super) fn record(&mut self, site: crate::vm::NativeSite, partial: Option<crate::vm::NativeSite>) {
         let p = self.profile.as_deref_mut().unwrap();
         *p.blocks.entry(site).or_default() += 1;
         if let Some(from) = self.previous.replace(site) {
@@ -196,13 +192,7 @@ pub fn start_loop(st: &mut ExecState, pc: u32, end: u32, limit: i64) -> Option<(
 }
 
 #[cfg(yu_aot)]
-pub(super) fn call(
-    vm: &mut Vm,
-    st: &mut ExecState,
-    id: usize,
-    pc: u32,
-    index: usize,
-) -> Option<()> {
+pub(super) fn call(vm: &mut Vm, st: &mut ExecState, id: usize, pc: u32, index: usize) -> Option<()> {
     if st.frames.len() > GOSUB_MAX_CALLS {
         return None;
     }
@@ -263,19 +253,13 @@ pub(super) fn ret(vm: &mut Vm, st: &mut ExecState, id: usize, start: usize, len:
 
 #[cfg(yu_aot)]
 pub(crate) fn load(vm: &Vm, id: u32) -> Option<(Vec<Op>, ScriptBuilder)> {
-    if vm.other.is_some()
-        || vm.data_loose
-        || !*vm
-            .archive_compatible
-            .get_or_init(|| archive::abi(vm) == ABI)
-    {
+    if vm.other.is_some() || vm.data_loose || !*vm.archive_compatible.get_or_init(|| archive::abi(vm) == ABI) {
         return None;
     }
     let script = vm.tables.script(id)?;
     let (range, fingerprint, digest) = archive_slot(id)?;
     let bytes = include_bytes!(env!("YU_AOT_ARCHIVE")).get(range)?;
-    if archive::fingerprint(script) != fingerprint || crate::sysvar_abi::sha256_hex(bytes) != digest
-    {
+    if archive::fingerprint(script) != fingerprint || crate::sysvar_abi::sha256_hex(bytes) != digest {
         return None;
     }
     let (mut ops, builder) = archive::decode(bytes, script.group_count())?;
@@ -288,14 +272,10 @@ pub(crate) fn load(vm: &Vm, id: u32) -> Option<(Vec<Op>, ScriptBuilder)> {
             if translations.has_literals(id, pc)
                 || (matches!(op.plan, Plan::Gosub(_)) && translations.has_call(id, pc))
                 || (matches!(op.plan, Plan::LoopFill(_) | Plan::TransferRow { .. })
-                    && (translations.has_literals(id, pc + 1)
-                        || translations.has_literals(id, pc + 2)))
+                    && (translations.has_literals(id, pc + 1) || translations.has_literals(id, pc + 2)))
             {
                 op.plan = Plan::Generic;
-            } else if let Plan::If {
-                fused_end_opcode, ..
-            } = &mut op.plan
-            {
+            } else if let Plan::If { fused_end_opcode, .. } = &mut op.plan {
                 *fused_end_opcode = 0;
             }
         }
@@ -305,12 +285,7 @@ pub(crate) fn load(vm: &Vm, id: u32) -> Option<(Vec<Op>, ScriptBuilder)> {
 }
 
 #[cfg(yu_aot)]
-pub(crate) fn install(
-    id: u32,
-    ops: &mut [Op],
-    builder: &ScriptBuilder,
-    rows: &[RowCopy],
-) -> Box<[(Dispatch, Op)]> {
+pub(crate) fn install(id: u32, ops: &mut [Op], builder: &ScriptBuilder, rows: &[RowCopy]) -> Box<[(Dispatch, Op)]> {
     install_entries(entries(id), ops, builder, rows)
 }
 

@@ -27,15 +27,11 @@ pub(crate) fn rules(p: &Project, mut args: Vec<String>) -> Result<i32> {
         let jp = get(&c.jp, &k);
         println!("{k}\nJapanese: {jp}\nTranslation: {text}");
         for f in catalog.evaluate(&k, jp, text) {
-            for t in terms.iter().filter(|t| {
-                t["source"] == f.source && t["doc"] != f.doc && f.level != crate::terms::Level::Hard
-            }) {
-                println!(
-                    "Default: {} → {} · {}",
-                    f.source,
-                    val(t, "expected"),
-                    val(t, "doc")
-                );
+            for t in terms
+                .iter()
+                .filter(|t| t["source"] == f.source && t["doc"] != f.doc && f.level != crate::terms::Level::Hard)
+            {
+                println!("Default: {} → {} · {}", f.source, val(t, "expected"), val(t, "doc"));
             }
             println!("{} · {} · {} · {}", f.verdict, f.message(), f.reason, f.doc);
         }
@@ -85,11 +81,7 @@ pub(crate) fn rules(p: &Project, mut args: Vec<String>) -> Result<i32> {
             let hints = catalog
                 .evaluate(k, jp, cn)
                 .into_iter()
-                .filter(|f| {
-                    f.violation
-                        || q.contains(f.source)
-                        || !catalog.groups(f.source).is_disjoint(&groups)
-                })
+                .filter(|f| f.violation || q.contains(f.source) || !catalog.groups(f.source).is_disjoint(&groups))
                 .map(|f| format!("{} {}", f.message(), f.doc))
                 .collect::<Vec<_>>();
             println!("{k}\t{jp}\t{cn}\t{}", hints.join("；"));

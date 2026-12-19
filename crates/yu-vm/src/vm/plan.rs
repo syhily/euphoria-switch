@@ -1,35 +1,63 @@
 pub mod expr;
-pub use expr::{DirectExpr, ExprOp, StrPart};
+pub use expr::DirectExpr;
+pub use expr::ExprOp;
+pub use expr::StrPart;
 pub mod compile;
-pub(super) use compile::{CgActPlan, LoopFillPlan};
+pub(super) use compile::CgActPlan;
+pub(super) use compile::LoopFillPlan;
 pub mod apply;
 pub use apply::Plan;
 pub mod script;
-pub use script::{
-    enter_loop, numbered_layers, row_copy_plan, CompiledScript, RowCopy, ScriptBuilder,
-};
+pub use script::CompiledScript;
+pub use script::RowCopy;
+pub use script::ScriptBuilder;
+pub use script::enter_loop;
+pub use script::numbered_layers;
+pub use script::row_copy_plan;
 pub mod run;
+pub use run::fuse_if_end_ops;
+pub use run::int_binary;
+pub use run::push_i64_decimal;
+pub use run::skip_fused_if_end;
 use run::var_of_instr;
-pub use run::{fuse_if_end_ops, int_binary, push_i64_decimal, skip_fused_if_end};
 
 pub mod aot;
 pub mod archive;
 
 use rustc_hash::FxHashMap;
-use smallvec::{smallvec, SmallVec};
-use yu_diag::{Boundary, Diag};
+use smallvec::SmallVec;
+use smallvec::smallvec;
+use yu_diag::Boundary;
+use yu_diag::Diag;
 
-use crate::event::{ArgValue, Domain};
-use crate::expr::{ParamTy, RawInstr, SimpleExpr};
-use crate::semantics::{RefIntParamMode, SjisCodeMode, WindowPayloadMode};
-use crate::tables::{ScriptFile, WindowRec};
-use crate::task::StepOutcome;
-use crate::value::{ElemType, Value, VarRef, VarSpace};
-use crate::{code, diag};
-
+use super::Cmd;
+use super::ExecState;
+use super::IfFrame;
+use super::LabelTarget;
+use super::LoopFrame;
+use super::Vm;
+use super::VmError;
+use super::handlers::GOSUB_MAX_CALLS;
+use super::handlers::HandlerKind;
+use super::handlers::NEST_LIMIT;
 use super::handlers::helpers::str_char_count_with;
-use super::handlers::{HandlerKind, GOSUB_MAX_CALLS, NEST_LIMIT};
-use super::{Cmd, ExecState, IfFrame, LabelTarget, LoopFrame, Vm, VmError};
+use crate::code;
+use crate::diag;
+use crate::event::ArgValue;
+use crate::event::Domain;
+use crate::expr::ParamTy;
+use crate::expr::RawInstr;
+use crate::expr::SimpleExpr;
+use crate::semantics::RefIntParamMode;
+use crate::semantics::SjisCodeMode;
+use crate::semantics::WindowPayloadMode;
+use crate::tables::ScriptFile;
+use crate::tables::WindowRec;
+use crate::task::StepOutcome;
+use crate::value::ElemType;
+use crate::value::Value;
+use crate::value::VarRef;
+use crate::value::VarSpace;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum IntExpr {
@@ -132,8 +160,6 @@ enum StrTerm {
 }
 
 const EVAL_STACK_CAP: usize = 16;
-
-impl Vm {}
 
 pub struct NumberedLayers {
     limit: ExprRef,

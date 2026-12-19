@@ -1,14 +1,16 @@
 mod store;
-pub use store::Store;
-
-use super::model::{Choices, Scene};
-use super::*;
-use base64::engine::general_purpose::STANDARD;
-use base64::Engine;
 use std::collections::HashSet;
 use std::fs;
 use std::io::Write;
 use std::path::Path;
+
+use base64::Engine;
+use base64::engine::general_purpose::STANDARD;
+pub use store::Store;
+
+use super::model::Choices;
+use super::model::Scene;
+use super::*;
 
 pub fn canonical(value: &Value, ascii: bool) -> String {
     fn append(v: &Value, s: &mut String, ascii: bool) {
@@ -190,12 +192,7 @@ fn save(path: &Path, data: &Value, always: bool) -> Result<()> {
         let mut files: Vec<_> = fs::read_dir(&folder)?
             .filter_map(|f| f.ok())
             .map(|f| f.path())
-            .filter(|f| {
-                f.file_name()
-                    .unwrap()
-                    .to_string_lossy()
-                    .starts_with(&prefix)
-            })
+            .filter(|f| f.file_name().unwrap().to_string_lossy().starts_with(&prefix))
             .collect();
         files.sort();
         if always

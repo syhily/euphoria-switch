@@ -25,10 +25,7 @@ fn no_flag_layout_parses_v474_shape() {
     assert_eq!(decls.version, 474);
     assert_eq!(decls.layout, YsvLayout::NoFlag);
     assert_eq!(decls.decls.len(), 2);
-    assert_eq!(
-        decls.decls[0].flag, 0,
-        "the no-flag layout always has flag 0"
-    );
+    assert_eq!(decls.decls[0].flag, 0, "the no-flag layout always has flag 0");
     assert_eq!(decls.decls[0].slot, 10);
     assert_eq!(decls.decls[0].init, Init::Int(400));
     assert_eq!(decls.decls[1].file_id, 7);

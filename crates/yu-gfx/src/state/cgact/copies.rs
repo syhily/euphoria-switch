@@ -1,20 +1,17 @@
 use super::*;
 impl GfxState {
     pub(crate) fn copy_target_is_clear(&self, dest: &LayerId) -> bool {
-        if self.layer_fill(dest).is_some_and(|fill| {
-            fill.rgba == [0; 4] && (fill.covered == fill.canvas || fill.padding == [0; 4])
-        }) {
+        if self
+            .layer_fill(dest)
+            .is_some_and(|fill| fill.rgba == [0; 4] && (fill.covered == fill.canvas || fill.padding == [0; 4]))
+        {
             return true;
         }
         let Some(node) = self.nodes.get(dest) else {
             return false;
         };
-        if self
-            .text_draws
-            .get(dest)
-            .is_some_and(|texts| !texts.draws.is_empty())
-            || (self.text_surface.layer.as_ref() == Some(dest)
-                && !self.text_surface.glyphs.is_empty())
+        if self.text_draws.get(dest).is_some_and(|texts| !texts.draws.is_empty())
+            || (self.text_surface.layer.as_ref() == Some(dest) && !self.text_surface.glyphs.is_empty())
         {
             return false;
         }
@@ -46,11 +43,7 @@ impl GfxState {
                 .any(|copy| &copy.dest == dest && copy.status == OpStatus::Executable)
     }
 
-    pub fn prune_rebound_image_ops(
-        &mut self,
-        dest: &LayerId,
-        file_reset: bool,
-    ) -> rustc_hash::FxHashSet<CopyId> {
+    pub fn prune_rebound_image_ops(&mut self, dest: &LayerId, file_reset: bool) -> rustc_hash::FxHashSet<CopyId> {
         let mut released = rustc_hash::FxHashSet::default();
 
         if !file_reset && !self.image_target_counts.contains_key(dest) {

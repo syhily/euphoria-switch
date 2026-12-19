@@ -15,10 +15,7 @@ impl GfxState {
                 "CGACT",
                 error::recoverable(
                     error::code::LAYER_MISSING,
-                    format!(
-                        "CGACT[TEXT] target layer `{}` does not exist",
-                        target.display()
-                    ),
+                    format!("CGACT[TEXT] target layer `{}` does not exist", target.display()),
                 ),
             );
             return;

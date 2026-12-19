@@ -50,8 +50,7 @@ impl GfxState {
         );
         f.screen_snapshots = self.screen_snapshots.clone();
 
-        self.last_screen_key
-            .set(Some(self.cached_screen_contract_key()));
+        self.last_screen_key.set(Some(self.cached_screen_contract_key()));
         f
     }
 
@@ -60,20 +59,17 @@ impl GfxState {
         f.clear = self.config.clear;
         f.filter = self.config.filter;
 
-        f.image_probe_order
-            .clone_from(&self.config.image_probe_order);
+        f.image_probe_order.clone_from(&self.config.image_probe_order);
         f.color_space = ColorSpace::GammaEncodedSrgb8;
-        f.image_prefixes
-            .extend(
-                self.baked_images
-                    .borrow()
-                    .iter()
-                    .filter_map(|(id, (texture, alpha, seq))| {
-                        let layer = &self.nodes.get(id)?.layer;
-                        (&layer.texture == texture && layer.alpha == *alpha)
-                            .then(|| (id.clone(), *seq))
-                    }),
-            );
+        f.image_prefixes.extend(
+            self.baked_images
+                .borrow()
+                .iter()
+                .filter_map(|(id, (texture, alpha, seq))| {
+                    let layer = &self.nodes.get(id)?.layer;
+                    (&layer.texture == texture && layer.alpha == *alpha).then(|| (id.clone(), *seq))
+                }),
+        );
     }
 
     fn build_screen_passes<'a>(&'a self, parts: &mut FrameParts<'a>, passes: &mut Vec<Pass>) {
@@ -91,21 +87,9 @@ impl GfxState {
                 .and_then(|w| w.layer_set.as_ref())
                 .unwrap_or(&self.config.main_layer_set);
             if self.nodes.get(main).is_some_and(|n| n.layer.is_group()) {
-                self.emit_children_ops(
-                    main,
-                    &mut screen_ops,
-                    &emitted_groups,
-                    &produced,
-                    &mut parts.probe,
-                );
+                self.emit_children_ops(main, &mut screen_ops, &emitted_groups, &produced, &mut parts.probe);
             } else {
-                self.emit_node_ops(
-                    main,
-                    &mut screen_ops,
-                    &emitted_groups,
-                    &produced,
-                    &mut parts.probe,
-                );
+                self.emit_node_ops(main, &mut screen_ops, &emitted_groups, &produced, &mut parts.probe);
             }
         }
 

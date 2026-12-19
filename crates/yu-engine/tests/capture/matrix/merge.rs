@@ -1,3 +1,4 @@
+use super::runner::Runner;
 use super::*;
 
 fn t1(d: i64, s: i64) -> i64 {
@@ -5,11 +6,7 @@ fn t1(d: i64, s: i64) -> i64 {
 }
 
 fn t2(a: i64, s: i64) -> i64 {
-    if a == 0 {
-        0
-    } else {
-        256 * s / a
-    }
+    if a == 0 { 0 } else { 256 * s / a }
 }
 
 fn core(lower: &mut [u8], upper: &[u8], d: i64) {
@@ -64,14 +61,7 @@ fn blend(lower: &mut [u8], upper: &[u8], second: bool, src: i64, dst: i64) {
 }
 
 impl Model {
-    pub(super) fn merge(
-        &mut self,
-        src: usize,
-        dst: usize,
-        second: bool,
-        dx: i64,
-        dy: i64,
-    ) -> Option<()> {
+    pub(super) fn merge(&mut self, src: usize, dst: usize, second: bool, dx: i64, dy: i64) -> Option<()> {
         let upper = self.layers[src].as_ref()?.clone();
         let lower = self.layers[dst].as_mut()?;
         let (sw, sh) = self.sizes[src];
@@ -81,13 +71,7 @@ impl Model {
             let y = (i / dw) as i64 - dy;
             if (0..sw as i64).contains(&x) && (0..sh as i64).contains(&y) {
                 let offset = (y as usize * sw + x as usize) * 4;
-                blend(
-                    px,
-                    &upper[offset..offset + 4],
-                    second,
-                    self.alpha[src],
-                    self.alpha[dst],
-                );
+                blend(px, &upper[offset..offset + 4], second, self.alpha[src], self.alpha[dst]);
             }
         }
         Some(())
@@ -220,20 +204,12 @@ pub(super) fn glyph_cases(runner: &mut Runner) {
                     }
                     steps.push(Render);
                     runner
-                        .run_stream(
-                            size,
-                            42,
-                            steps.iter().copied(),
-                            |runner, frame, model, gfx| {
-                                if model.layers.iter().all(Option::is_none) {
-                                    assert!(
-                                        frame.frozen_pixels.is_empty(),
-                                        "retained glyph versions: {steps:?}"
-                                    );
-                                }
-                                runner.render(frame, model, gfx)
-                            },
-                        )
+                        .run_stream(size, 42, steps.iter().copied(), |runner, frame, model, gfx| {
+                            if model.layers.iter().all(Option::is_none) {
+                                assert!(frame.frozen_pixels.is_empty(), "retained glyph versions: {steps:?}");
+                            }
+                            runner.render(frame, model, gfx)
+                        })
                         .unwrap_or_else(|e| panic!("{steps:?}: {e:?}"));
                 }
             }
@@ -252,15 +228,9 @@ pub(super) fn cases(runner: &mut Runner) {
             for (dx, dy) in [(0, 0), (-1, 1), (1, -1), (size.0 as i64, 0)] {
                 for (src, setup) in [
                     (0, vec![Create(0)]),
-                    (
-                        0,
-                        vec![Canvas(0, size), Modify(0, Paint(3, 0x7fcb3146, None))],
-                    ),
+                    (0, vec![Canvas(0, size), Modify(0, Paint(3, 0x7fcb3146, None))]),
                     (1, vec![Create(0), Copy(0, 1, true, None), End(0)]),
-                    (
-                        1,
-                        vec![Create(0), Copy(0, 1, false, Some([1, 0, 2, 2])), End(0)],
-                    ),
+                    (1, vec![Create(0), Copy(0, 1, false, Some([1, 0, 2, 2])), End(0)]),
                 ] {
                     for target in [
                         vec![Create(2)],
@@ -272,11 +242,7 @@ pub(super) fn cases(runner: &mut Runner) {
                             for visible in [false, true] {
                                 let mut steps = setup.clone();
                                 steps.extend_from_slice(&target);
-                                steps.extend([
-                                    Copy(2, 3, false, None),
-                                    Show(src, visible),
-                                    Show(2, !visible),
-                                ]);
+                                steps.extend([Copy(2, 3, false, None), Show(src, visible), Show(2, !visible)]);
                                 if cross {
                                     steps.push(Render);
                                 }

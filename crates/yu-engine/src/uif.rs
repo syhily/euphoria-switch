@@ -1,18 +1,40 @@
+mod api_mask;
+mod profile;
+pub use api_mask::ApiMask;
+use api_mask::Sink;
+use api_mask::all_api_names;
+use api_mask::char_map_lenient;
+use api_mask::collect_mask;
+use api_mask::enabled;
+use api_mask::mask_applies;
+use api_mask::read_exact;
+use api_mask::read_i32;
+use api_mask::resolve_relative;
+use api_mask::tunnel_from_mapping;
+pub use profile::UifProfile;
+pub use profile::detect;
 mod parse;
+pub use parse::parse_api_mask;
+pub use parse::parse_bson;
+pub use parse::parse_custom_api_sets;
 use parse::parse_profile;
-pub use parse::{parse_api_mask, parse_bson, parse_custom_api_sets};
 mod bson;
+use std::collections::BTreeMap;
+use std::collections::BTreeSet;
+use std::path::Path;
+use std::path::PathBuf;
+
 use bson::bson_document;
+use yu_format::text::CharMap;
+use yu_format::text::TextRule;
+use yu_format::text::TextTransform;
+use yu_format::text::TunnelTable;
 
-use std::collections::{BTreeMap, BTreeSet};
-use std::path::{Path, PathBuf};
-
-use yu_format::text::{CharMap, TextRule, TextTransform, TunnelTable};
-
-use crate::json::{self, Value};
+use crate::Failure;
+use crate::json::Value;
+use crate::json::{self};
 use crate::patch::PatchFont;
 use crate::project::Project;
-use crate::Failure;
 
 const UIF_KEYS: &[&str] = &[
     "injector",
@@ -93,10 +115,7 @@ const DEFAULT_API_SETS: &[(&str, &[&str])] = &[
         "gettextextentpoint32",
         &["gettextextentpoint32a", "gettextextentpoint32w"],
     ),
-    (
-        "gettextextentpoint",
-        &["gettextextentpointa", "gettextextentpointw"],
-    ),
+    ("gettextextentpoint", &["gettextextentpointa", "gettextextentpointw"]),
     ("textout", &["textouta", "textoutw"]),
     ("exttextout", &["exttextouta", "exttextoutw"]),
     ("appendmenu", &["appendmenua", "appendmenuw"]),
@@ -111,93 +130,9 @@ const DEFAULT_API_SETS: &[(&str, &[&str])] = &[
     ("tabbedtextout", &["tabbedtextouta", "tabbedtextoutw"]),
     ("messagebox", &["messageboxa", "messageboxw"]),
     ("messageboxex", &["messageboxexa", "messageboxexw"]),
-    (
-        "messageboxindirect",
-        &["messageboxindirecta", "messageboxindirectw"],
-    ),
+    ("messageboxindirect", &["messageboxindirecta", "messageboxindirectw"]),
     ("msg", &["nccreate", "settext"]),
 ];
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct UifProfile {
-    pub render: TextTransform,
-
-    pub ui: TextTransform,
-
-    pub font: Option<PatchFont>,
-
-    pub window_title: Option<String>,
-
-    pub tunnel: Option<TunnelTable>,
-
-    pub conversion_codepage: u32,
-
-    pub evidence: Vec<String>,
-}
-
-impl UifProfile {
-    #[must_use]
-    pub fn summary(&self) -> String {
-        format!(
-            "render_rules={} ui_rules={} font={} title={} tunnel={} codepage={}",
-            self.render.rules.len(),
-            self.ui.rules.len(),
-            self.font
-                .as_ref()
-                .map_or_else(|| "-".to_string(), |f| f.path.display().to_string()),
-            self.window_title.as_deref().unwrap_or("-"),
-            self.tunnel.is_some(),
-            self.conversion_codepage
-        )
-    }
-
-    #[must_use]
-    pub fn apply_ui(&self, text: &str) -> String {
-        if self.ui.is_empty() {
-            text.to_string()
-        } else {
-            self.ui.apply(text)
-        }
-    }
-}
-
-pub fn detect(project: &Project) -> Result<Option<UifProfile>, Failure> {
-    let root = project.root();
-    let Some((path, value)) = load_config(root)? else {
-        return Ok(None);
-    };
-    parse_profile(&path, root, &value)
-}
-
-fn load_config(root: &Path) -> Result<Option<(PathBuf, Value)>, Failure> {
-    let mut dir = Some(root);
-    while let Some(current) = dir {
-        let json_path = current.join("uif_config.json");
-        if json_path.is_file() {
-            let text = std::fs::read_to_string(&json_path).map_err(|e| {
-                Failure::runtime(format!("failed to read {}: {e}", json_path.display()))
-            })?;
-
-            let text = text.strip_prefix('\u{feff}').unwrap_or(&text);
-            let text = strip_json_comments(text);
-            let value = json::parse(&text)
-                .map_err(|e| Failure::runtime(format!("uif_config.json parse failed: {e}")))?;
-            return Ok(Some((json_path, value)));
-        }
-        let dat_path = current.join("uif_config.dat");
-        if dat_path.is_file() {
-            let bytes = std::fs::read(&dat_path).map_err(|e| {
-                Failure::runtime(format!("failed to read {}: {e}", dat_path.display()))
-            })?;
-            let value = parse_bson(&bytes).map_err(|e| {
-                Failure::runtime(format!("uif_config.dat (BSON) parse failed: {e}"))
-            })?;
-            return Ok(Some((dat_path, value)));
-        }
-        dir = current.parent();
-    }
-    Ok(None)
-}
 
 pub fn strip_json_comments(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
@@ -281,9 +216,7 @@ fn warn_unsupported_features(object: &BTreeMap<String, Value>, evidence: &mut Ve
                     target: "yu-engine::uif",
                     "[uif] memory_patcher has {patches} memory patches; the kernel does not rewrite process memory"
                 );
-                evidence.push(format!(
-                    "uif: memory_patcher patches={patches} (unsupported)"
-                ));
+                evidence.push(format!("uif: memory_patcher patches={patches} (unsupported)"));
             }
         }
     }
@@ -325,146 +258,4 @@ fn pick_font_for_face(files: &[PathBuf], face: Option<&str>) -> Option<usize> {
         }
     }
     None
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum ApiMask {
-    All,
-    Set(BTreeSet<String>),
-}
-
-impl ApiMask {
-    pub fn matches(&self, api: &str) -> bool {
-        match self {
-            ApiMask::All => true,
-            ApiMask::Set(set) => set.contains(api),
-        }
-    }
-}
-
-fn collect_mask(
-    value: &Value,
-    custom_sets: &BTreeMap<String, BTreeSet<String>>,
-    set: &mut BTreeSet<String>,
-    all: &mut bool,
-    evidence: &mut Vec<String>,
-) {
-    match value {
-        Value::Array(items) => {
-            for item in items {
-                collect_mask(item, custom_sets, set, all, evidence);
-            }
-        }
-        Value::String(name) => {
-            let name = name.trim();
-            if name == "*" {
-                *all = true;
-            } else if let Some(set_name) = name.strip_prefix('@') {
-                let key = set_name.to_ascii_lowercase();
-                if let Some(members) = custom_sets.get(&key) {
-                    set.extend(members.iter().cloned());
-                } else if let Some(members) = default_api_set(&key) {
-                    set.extend(members.iter().map(|m| (*m).to_string()));
-                } else {
-                    log::warn!(
-                        target: "yu-engine::uif",
-                        "[uif] unknown api set `@{set_name}` (ignored per UIF behavior)"
-                    );
-                    evidence.push(format!("uif: unknown api set @{set_name}"));
-                }
-            } else if !name.is_empty() {
-                set.insert(name.to_ascii_lowercase());
-            }
-        }
-        _ => {}
-    }
-}
-
-fn default_api_set(name: &str) -> Option<&'static [&'static str]> {
-    DEFAULT_API_SETS
-        .iter()
-        .find(|(set, _)| *set == name)
-        .map(|(_, members)| *members)
-}
-
-fn all_api_names() -> BTreeSet<String> {
-    RENDER_APIS
-        .iter()
-        .chain(UI_APIS)
-        .map(|name| (*name).to_string())
-        .collect()
-}
-
-#[derive(Clone, Copy)]
-enum Sink {
-    Render,
-    Ui,
-}
-
-fn mask_applies(rule: &ApiMask, enabled: &ApiMask, sink: Sink) -> bool {
-    let apis: &[&str] = match sink {
-        Sink::Render => RENDER_APIS,
-        Sink::Ui => UI_APIS,
-    };
-    apis.iter()
-        .any(|api| rule.matches(api) && enabled.matches(api))
-}
-
-fn enabled(section: &Value) -> bool {
-    section.get("enable").and_then(Value::as_bool) == Some(true)
-}
-
-fn resolve_relative(root: &Path, rel: &str) -> PathBuf {
-    let path = PathBuf::from(rel);
-    if path.is_absolute() {
-        path
-    } else {
-        root.join(path)
-    }
-}
-
-fn char_map_lenient(source: Option<&str>, target: Option<&str>, context: &str) -> Option<CharMap> {
-    let (Some(source), Some(target)) = (source, target) else {
-        return None;
-    };
-    let source: Vec<char> = source.chars().collect();
-    let target: Vec<char> = target.chars().collect();
-    if source.len() != target.len() {
-        log::warn!(
-            target: "yu-engine::uif",
-            "[uif] {context}: source {} chars, target {} chars; the shorter length wins per UIF behavior",
-            source.len(),
-            target.len()
-        );
-    }
-    let count = source.len().min(target.len());
-    if count == 0 {
-        return None;
-    }
-    let source: String = source[..count].iter().collect();
-    let target: String = target[..count].iter().collect();
-    CharMap::from_pairs(&source, &target).ok()
-}
-
-fn tunnel_from_mapping(mapping: &str) -> Result<TunnelTable, Failure> {
-    let mut bytes = Vec::with_capacity(mapping.len().saturating_mul(2));
-    for unit in mapping.encode_utf16() {
-        bytes.extend_from_slice(&unit.to_le_bytes());
-    }
-    TunnelTable::from_bytes(&bytes)
-        .map_err(|d| Failure::runtime(format!("invalid UIF tunnel_mapping: {d}")))
-}
-
-fn read_exact<const N: usize>(bytes: &[u8], at: usize, end: usize) -> Result<[u8; N], String> {
-    if at + N > end || at + N > bytes.len() {
-        return Err("BSON read out of bounds".to_string());
-    }
-    let mut out = [0u8; N];
-    out.copy_from_slice(&bytes[at..at + N]);
-    Ok(out)
-}
-
-fn read_i32(bytes: &[u8], at: usize, end: usize) -> Result<i32, String> {
-    let raw = read_exact::<4>(bytes, at, end)?;
-    Ok(i32::from_le_bytes(raw))
 }

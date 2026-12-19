@@ -7,12 +7,21 @@ pub mod text;
 pub mod texture;
 pub mod tuning;
 
-pub use cache::{ImageCacheKey, ImageOpSig, ImageSource, SizeKey, SizeSource};
-pub use report::{RenderPhases, RenderReport, SkippedOp};
-pub use scale::{
-    scale_region, scale_region_display, scale_region_hundredths, scale_region_with_profile,
-};
-pub use surface::{blit, blit_rgba, Surface};
+pub use cache::ImageCacheKey;
+pub use cache::ImageOpSig;
+pub use cache::ImageSource;
+pub use cache::SizeKey;
+pub use cache::SizeSource;
+pub use report::RenderPhases;
+pub use report::RenderReport;
+pub use report::SkippedOp;
+pub use scale::scale_region;
+pub use scale::scale_region_display;
+pub use scale::scale_region_hundredths;
+pub use scale::scale_region_with_profile;
+pub use surface::Surface;
+pub use surface::blit;
+pub use surface::blit_rgba;
 pub use tuning::RenderTuning;
 
 pub trait SnapshotSource {
@@ -22,8 +31,15 @@ pub trait SnapshotSource {
         None
     }
 }
-pub use text::{
-    content_hash_rgba, text_base_key, texture_content_hash, ComposedLayer, GlyphPlacement,
-    TextComposer, TextPaintStats,
-};
-pub use texture::{AssetIssue, Texture, TextureStore, SOLID_BLACK_PX, SOLID_EMPTY};
+pub use text::ComposedLayer;
+pub use text::GlyphPlacement;
+pub use text::TextComposer;
+pub use text::TextPaintStats;
+pub use text::content_hash_rgba;
+pub use text::text_base_key;
+pub use text::texture_content_hash;
+pub use texture::AssetIssue;
+pub use texture::SOLID_BLACK_PX;
+pub use texture::SOLID_EMPTY;
+pub use texture::Texture;
+pub use texture::TextureStore;

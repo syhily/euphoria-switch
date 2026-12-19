@@ -1,4 +1,6 @@
-mod vm;
+mod call;
+mod loop_fill;
+mod lower;
 
 use super::*;
 
@@ -101,12 +103,7 @@ impl ScriptBuilder {
     }
 }
 
-pub fn enter_loop(
-    st: &mut ExecState,
-    pc: u32,
-    end_pc: u32,
-    limit: i64,
-) -> Result<Option<StepOutcome>, VmError> {
+pub fn enter_loop(st: &mut ExecState, pc: u32, end_pc: u32, limit: i64) -> Result<Option<StepOutcome>, VmError> {
     if st.loops.len() >= NEST_LIMIT {
         return Err(crate::task::nesting_error("LOOP", st.loops.len(), NEST_LIMIT).into());
     }
@@ -152,12 +149,16 @@ pub fn numbered_layers(ops: &[Op], builder: &ScriptBuilder, pc: usize) -> Option
         return None;
     };
     let start = id_start as usize;
-    let [StrPart::Lit(prefix), StrPart::Arr1(names, index), StrPart::Int(ExprRef::Const(tail))] =
-        builder.str_parts[start..start + 3]
+    let [
+        StrPart::Lit(prefix),
+        StrPart::Arr1(names, index),
+        StrPart::Int(ExprRef::Const(tail)),
+    ] = builder.str_parts[start..start + 3]
     else {
         return None;
     };
-    let counter = |expr| matches!(expr,ExprRef::Code {start,len:1} if matches!(builder.exprs[start as usize],ExprOp::LoadLc));
+    let counter =
+        |expr| matches!(expr,ExprRef::Code {start,len:1} if matches!(builder.exprs[start as usize],ExprOp::LoadLc));
     if !counter(index) || !counter(value) || names.space != VarSpace::Dollar {
         return None;
     }
@@ -183,21 +184,13 @@ pub struct RowCopy {
 
 impl RowCopy {
     pub fn apply(&self, store: &mut crate::value::VariableStore) -> bool {
-        let (Some(src), Some(dst)) = (store.scalar_int(self.src), store.scalar_int(self.dst))
-        else {
+        let (Some(src), Some(dst)) = (store.scalar_int(self.src), store.scalar_int(self.dst)) else {
             return false;
         };
         let (Ok(src), Ok(dst)) = (usize::try_from(src), usize::try_from(dst)) else {
             return false;
         };
-        store.copy_int_rows(
-            &self.arrays,
-            src,
-            dst,
-            self.column,
-            self.start,
-            self.count as usize,
-        )
+        store.copy_int_rows(&self.arrays, src, dst, self.column, self.start, self.count as usize)
     }
 }
 
@@ -244,9 +237,7 @@ pub fn row_copy_plan(ops: &[Op], exprs: &[ExprOp], pc: usize) -> Option<RowCopy>
             return None;
         };
         let i = code_start as usize;
-        let [LoadVar(dst), LoadVar(a), LoadVar(src), LoadVar(b), LoadArr2(array)] =
-            &exprs[i..i + 5]
-        else {
+        let [LoadVar(dst), LoadVar(a), LoadVar(src), LoadVar(b), LoadArr2(array)] = &exprs[i..i + 5] else {
             return None;
         };
         if *a != column

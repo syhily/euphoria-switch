@@ -1,6 +1,7 @@
-use yu_gfx::surface::rotation::*;
 use yu_gfx::surface::Texture;
-use yu_test_support::{evidence, repo_str};
+use yu_gfx::surface::rotation::*;
+use yu_test_support::evidence;
+use yu_test_support::repo_str;
 
 fn source(width: u32, height: u32) -> Texture {
     Texture {
@@ -27,7 +28,9 @@ fn reused_negative_rotation_keeps_target() {
 
 #[test]
 fn rotation_4x4_45_under_crt_word_matches_fpcw_vector() {
-    use yu_test_support::evidence::{get, int, ints};
+    use yu_test_support::evidence::get;
+    use yu_test_support::evidence::int;
+    use yu_test_support::evidence::ints;
     let evidence = evidence!("p0_fpcw_vectors.flat.tsv");
     let base = "dynamic.rotation_kernel_4x4_45.crt_word_0x027f";
     let input = source(4, 4);
@@ -40,10 +43,7 @@ fn rotation_4x4_45_under_crt_word_matches_fpcw_vector() {
         .filter(|(_, px)| **px != [0, 0, 0, 0] && **px != [204; 4])
         .map(|(i, _)| i as i64)
         .collect();
-    assert_eq!(
-        drawn,
-        ints(get(&evidence, &format!("{base}.source_pixels_drawn")))
-    );
+    assert_eq!(drawn, ints(get(&evidence, &format!("{base}.source_pixels_drawn"))));
     assert_eq!(
         pixels.iter().filter(|px| **px == [0, 0, 0, 0]).count() as i64,
         int(get(&evidence, &format!("{base}.zero_pixels")))
@@ -63,11 +63,7 @@ fn rotation_4x4_45_under_crt_word_matches_fpcw_vector() {
         &evidence,
         "dynamic.rotation_kernel_4x4_45.unicorn_reset_word_0x0000.source_pixels_drawn",
     );
-    assert_eq!(
-        reset.trim(),
-        "[]",
-        "the harness word matters: 0x0000 draws nothing"
-    );
+    assert_eq!(reset.trim(), "[]", "the harness word matters: 0x0000 draws nothing");
 }
 
 #[test]
@@ -105,12 +101,7 @@ fn matches_unicorn_vectors() {
                     0 => [0; 4],
                     _ => {
                         let i = (index - 1) as usize * 4;
-                        [
-                            input.rgba[i],
-                            input.rgba[i + 1],
-                            input.rgba[i + 2],
-                            input.rgba[i + 3],
-                        ]
+                        [input.rgba[i], input.rgba[i + 1], input.rgba[i + 2], input.rgba[i + 3]]
                     }
                 }
             })

@@ -93,20 +93,12 @@ impl Store {
             .cloned()
             .collect()
     }
-    pub fn original(
-        &mut self,
-        id: &str,
-        path: &str,
-        bytes: Option<Vec<u8>>,
-    ) -> Result<Option<Vec<u8>>> {
+    pub fn original(&mut self, id: &str, path: &str, bytes: Option<Vec<u8>>) -> Result<Option<Vec<u8>>> {
         let f = &self.saved["files"][path];
         if f.is_object() && f["digest"] == json!(bytes.as_deref().map(hash)) {
             self.applied
                 .insert(id.into(), serde_json::from_value(f["choices"].clone())?);
-            return Ok(f["bytes"]
-                .as_str()
-                .map(|s| STANDARD.decode(s))
-                .transpose()?);
+            return Ok(f["bytes"].as_str().map(|s| STANDARD.decode(s)).transpose()?);
         }
         Ok(bytes)
     }
@@ -114,13 +106,7 @@ impl Store {
         for key in s.pairs.keys() {
             let (a, b) = s.pair(key)?;
             let offer = s.offers.as_ref().and_then(|m| m.get(key));
-            let item = signature(
-                key,
-                a,
-                b,
-                s.jp.get(key).map(String::as_str),
-                offer.map(|o| &o.detail),
-            );
+            let item = signature(key, a, b, s.jp.get(key).map(String::as_str), offer.map(|o| &o.detail));
             self.signatures
                 .insert(key.clone(), hash(item.as_bytes())[..24].to_owned());
         }
@@ -282,9 +268,7 @@ impl Store {
                             !action["changes"].as_array().into_iter().flatten().any(|p| {
                                 let k = p[1].as_str().unwrap_or("");
                                 match p[0].as_str() {
-                                    Some("checks" | "riskChecks" | "ruleReview") => {
-                                        keys.contains(k)
-                                    }
+                                    Some("checks" | "riskChecks" | "ruleReview") => keys.contains(k),
                                     Some("issueStates") => invalid_issue(k),
                                     Some("finished" | "blockReviews") => {
                                         affected.contains(k.split(':').next().unwrap_or(""))
@@ -300,11 +284,7 @@ impl Store {
         state["applied"] = applied;
         self.saved["state"] = state.clone();
         public["resume"] = state;
-        public["preferences"] = self
-            .saved
-            .get("preferences")
-            .cloned()
-            .unwrap_or_else(|| json!({}));
+        public["preferences"] = self.saved.get("preferences").cloned().unwrap_or_else(|| json!({}));
         public["stale"] = json!(invalid.into_keys().collect::<Vec<_>>());
         public["sessionRevision"] = json!(self.revision);
         public["notebook"] = self.notebook()?;
@@ -369,12 +349,7 @@ impl Store {
         self.revision += 1;
         Ok(())
     }
-    pub fn save(
-        &mut self,
-        head: &str,
-        scenes: &BTreeMap<String, Scene>,
-        state: Option<&Value>,
-    ) -> Result<()> {
+    pub fn save(&mut self, head: &str, scenes: &BTreeMap<String, Scene>, state: Option<&Value>) -> Result<()> {
         let mut saved = read(&self.path)?;
         ensure!(
             saved["revision"].as_u64().unwrap_or(0) == self.revision,
@@ -394,7 +369,8 @@ impl Store {
         let mut files = json!({});
         for (id, c) in &self.applied {
             let scene = scenes.get(id).context("unknown scene")?;
-            files[&scene.path] = json!({"choices":c,"digest":scene.digest,"bytes":scene.original.as_ref().map(|v|STANDARD.encode(v))});
+            files[&scene.path] =
+                json!({"choices":c,"digest":scene.digest,"bytes":scene.original.as_ref().map(|v|STANDARD.encode(v))});
         }
         saved["files"] = files;
         saved["head"] = json!(head);

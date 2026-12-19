@@ -1,5 +1,6 @@
-mod image;
-pub(super) use image::apply_image_op;
+mod apply;
+mod source;
+pub(super) use apply::apply_image_op;
 mod base_texture;
 pub(super) use base_texture::base_texture;
 
@@ -31,12 +32,7 @@ impl<'a> ImageRef<'a> {
 
     pub(super) fn pixel(&self, x: u32, y: u32) -> [u8; 4] {
         let i = ((y as usize) * (self.width as usize) + x as usize) * 4;
-        [
-            self.rgba[i],
-            self.rgba[i + 1],
-            self.rgba[i + 2],
-            self.rgba[i + 3],
-        ]
+        [self.rgba[i], self.rgba[i + 1], self.rgba[i + 2], self.rgba[i + 3]]
     }
 }
 

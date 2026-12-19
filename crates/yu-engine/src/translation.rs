@@ -1,22 +1,28 @@
 mod load;
 pub use load::load;
 mod read;
-use read::{read_characters, read_choices, read_literals, read_text};
-
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
+use std::collections::BTreeSet;
 use std::path::Path;
 
-use yu_format::scenario::UnitKind;
-use yu_format::text::{DisplayConfig, TunnelTable};
+use read::read_characters;
+use read::read_choices;
+use read::read_literals;
+use read::read_text;
 use yu_format::Codec;
+use yu_format::scenario::UnitKind;
+use yu_format::text::DisplayConfig;
+use yu_format::text::TunnelTable;
 use yu_vfs::DataSource;
-use yu_vm::tables::VarInit;
-use yu_vm::translation::{ScenarioUnit, TranslationTable};
 use yu_vm::TableSet;
+use yu_vm::tables::VarInit;
+use yu_vm::translation::ScenarioUnit;
+use yu_vm::translation::TranslationTable;
 
-use crate::json::{self, Value};
-use crate::patch::PatchProfile;
 use crate::Failure;
+use crate::json::Value;
+use crate::json::{self};
+use crate::patch::PatchProfile;
 
 #[derive(Clone, Debug)]
 pub struct LoadedTranslation {
@@ -148,21 +154,14 @@ fn valid_cp932_pair(pair: [u8; 2]) -> bool {
 pub fn valid_tunnel_pair(pair: [u8; 2]) -> bool {
     let lead = matches!(pair[0], 0x81..=0x9F | 0xE0..=0xFC);
     let standard = matches!(pair[1], 0x40..=0x7E | 0x80..=0xFC);
-    let low =
-        (0x01..=0x3f).contains(&pair[1]) && !matches!(pair[1], 0x09 | 0x0a | 0x0d | 0x20 | 0x2c);
+    let low = (0x01..=0x3f).contains(&pair[1]) && !matches!(pair[1], 0x09 | 0x0a | 0x0d | 0x20 | 0x2c);
     lead && (standard || low)
 }
 
-fn collect_source_pairs(
-    source: &dyn DataSource,
-    script_key: [u8; 4],
-) -> Result<BTreeSet<[u8; 2]>, Failure> {
+fn collect_source_pairs(source: &dyn DataSource, script_key: [u8; 4]) -> Result<BTreeSet<[u8; 2]>, Failure> {
     let mut used = BTreeSet::new();
-    let mut tables = TableSet::load(source, script_key).map_err(|d| {
-        Failure::runtime(format!(
-            "translation tunnel scan: failed to load the tables {d}"
-        ))
-    })?;
+    let mut tables = TableSet::load(source, script_key)
+        .map_err(|d| Failure::runtime(format!("translation tunnel scan: failed to load the tables {d}")))?;
     let ids: Vec<u32> = tables
         .boot
         .scripts
@@ -193,26 +192,22 @@ fn collect_source_pairs(
     Ok(used)
 }
 
-fn collect_scenario_pairs(
-    source: &dyn DataSource,
-    used: &mut BTreeSet<[u8; 2]>,
-) -> Result<(), Failure> {
+fn collect_scenario_pairs(source: &dyn DataSource, used: &mut BTreeSet<[u8; 2]>) -> Result<(), Failure> {
     let mut dirs = Vec::new();
     crate::export::find_scenario_dirs(source, &[], "", 0, None, &mut dirs)?;
     for (dir_name, dir_bytes) in dirs {
         let mut files = Vec::new();
         crate::export::walk_files(source, &dir_bytes, &dir_name, 0, &mut files)?;
         for (_rel, name_bytes) in files {
-            let key = yu_vfs::LookupKey::new(&name_bytes, crate::project::CODEC).map_err(|e| {
-                Failure::runtime(format!("translation tunnel scan: invalid script key {e}"))
-            })?;
+            let key = yu_vfs::LookupKey::new(&name_bytes, crate::project::CODEC)
+                .map_err(|e| Failure::runtime(format!("translation tunnel scan: invalid script key {e}")))?;
             match source.open(&key) {
                 Ok(bytes) => collect_pairs(&bytes, used),
                 Err(diag) => {
                     return Err(Failure::runtime(format!(
                         "translation tunnel scan: failed to read script {}: {diag}",
                         String::from_utf8_lossy(&name_bytes)
-                    )))
+                    )));
                 }
             }
         }

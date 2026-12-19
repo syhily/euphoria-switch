@@ -1,7 +1,7 @@
 mod parser;
-use parser::Parser;
-
 use std::fmt::Write as _;
+
+use parser::Parser;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Json {

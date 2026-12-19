@@ -1,11 +1,7 @@
 use super::*;
 
 impl Vm {
-    pub(crate) fn op_varact(
-        &mut self,
-        st: &mut ExecState,
-        cmd: &Cmd,
-    ) -> Result<StepOutcome, VmError> {
+    pub(crate) fn op_varact(&mut self, st: &mut ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
         self.varact_calls = self.varact_calls.saturating_add(1);
         if self.prof_commands {
             *self
@@ -72,13 +68,10 @@ impl Vm {
         if flag_slot(plan.type_slot) {
             self.varact_type_calls = self.varact_type_calls.saturating_add(1);
 
-            let target = letv.as_ref().or(set_lvalue.as_ref()).ok_or_else(|| {
-                diag::fatal(
-                    code::rt::CMD_SLOT,
-                    Boundary::Script,
-                    "VARACT missing SET/LET",
-                )
-            })?;
+            let target = letv
+                .as_ref()
+                .or(set_lvalue.as_ref())
+                .ok_or_else(|| diag::fatal(code::rt::CMD_SLOT, Boundary::Script, "VARACT missing SET/LET"))?;
             let ty = self.var_shape(target.var).map(|s| s.0).ok_or_else(|| {
                 diag::unimplemented(
                     code::rt::VAR_UNDECLARED,
@@ -152,12 +145,7 @@ impl Vm {
                 3 => old * operand,
                 4 => {
                     if operand == 0 {
-                        return Err(diag::fatal(
-                            code::rt::EXPR_DIV_ZERO,
-                            Boundary::Script,
-                            "DIMSIZE /= 0",
-                        )
-                        .into());
+                        return Err(diag::fatal(code::rt::EXPR_DIV_ZERO, Boundary::Script, "DIMSIZE /= 0").into());
                     }
                     old / operand
                 }
@@ -167,7 +155,7 @@ impl Vm {
                         Boundary::Script,
                         format!("DIMSIZE compound code {other} is not implemented"),
                     )
-                    .into())
+                    .into());
                 }
             };
             self.resize_1d(set_var, ty, new_len.max(0) as usize)?;
@@ -180,13 +168,9 @@ impl Vm {
             return Ok(StepOutcome::Continue);
         }
 
-        let target = letv.or(set_lvalue).ok_or_else(|| {
-            diag::fatal(
-                code::rt::CMD_SLOT,
-                Boundary::Script,
-                "VARACT missing SET/LET",
-            )
-        })?;
+        let target = letv
+            .or(set_lvalue)
+            .ok_or_else(|| diag::fatal(code::rt::CMD_SLOT, Boundary::Script, "VARACT missing SET/LET"))?;
         let codec = self.script_text_codec(st.script_id);
         let owned_fallback: Vec<u8>;
         let bytes: &[u8] = {
@@ -200,7 +184,7 @@ impl Vm {
                             Boundary::Script,
                             "VARACT string ops need a string source variable",
                         )
-                        .into())
+                        .into());
                     }
                 }
             } else {
@@ -215,7 +199,7 @@ impl Vm {
                                 other.type_name()
                             ),
                         )
-                        .into())
+                        .into());
                     }
                 };
                 &owned_fallback

@@ -1,7 +1,8 @@
-use rustc_hash::{FxHashMap, FxHashSet};
+use rustc_hash::FxHashMap;
+use rustc_hash::FxHashSet;
+use yu_format::scenario::UnitKind;
 
 use crate::value::Value;
-use yu_format::scenario::UnitKind;
 
 #[must_use]
 pub fn normalize_scenario_path(path: &str) -> String {
@@ -85,10 +86,7 @@ pub struct TranslationTable {
 impl TranslationTable {
     #[must_use]
     pub fn is_empty(&self) -> bool {
-        self.words.is_empty()
-            && self.scenarios.is_empty()
-            && self.calls.is_empty()
-            && self.literals.is_empty()
+        self.words.is_empty() && self.scenarios.is_empty() && self.calls.is_empty() && self.literals.is_empty()
     }
 
     #[must_use]
@@ -138,14 +136,7 @@ impl TranslationTable {
         }
     }
 
-    pub fn insert_literal(
-        &mut self,
-        script_id: u32,
-        pc: u32,
-        window: u16,
-        segment: u32,
-        bytes: Vec<u8>,
-    ) {
+    pub fn insert_literal(&mut self, script_id: u32, pc: u32, window: u16, segment: u32, bytes: Vec<u8>) {
         if bytes.is_empty() {
             return;
         }
@@ -171,12 +162,7 @@ impl TranslationTable {
             .collect()
     }
 
-    pub fn lookup_literals(
-        &mut self,
-        script_id: u32,
-        pc: u32,
-        window: u16,
-    ) -> Option<Vec<LiteralSegment>> {
+    pub fn lookup_literals(&mut self, script_id: u32, pc: u32, window: u16) -> Option<Vec<LiteralSegment>> {
         self.literals.get(&(script_id, pc, window)).cloned()
     }
 

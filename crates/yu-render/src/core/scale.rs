@@ -7,14 +7,7 @@ pub fn scale_region(
     region: Option<(i64, i64, i64, i64)>,
     bilinear: bool,
 ) -> Texture {
-    scale_region_with_profile(
-        src,
-        dst_w,
-        dst_h,
-        region,
-        bilinear,
-        yu_gfx::ScaleProfile::Modern,
-    )
+    scale_region_with_profile(src, dst_w, dst_h, region, bilinear, yu_gfx::ScaleProfile::Modern)
 }
 
 pub fn scale_region_hundredths(
@@ -56,8 +49,7 @@ pub fn scale_region_display(
             rgba: Vec::new(),
         };
     }
-    let (x0, y0, x1, y1) =
-        region.unwrap_or((0, 0, i64::from(src.width) - 1, i64::from(src.height) - 1));
+    let (x0, y0, x1, y1) = region.unwrap_or((0, 0, i64::from(src.width) - 1, i64::from(src.height) - 1));
     let cw = (x1 - x0 + 1).max(1);
     let ch = (y1 - y0 + 1).max(1);
     let mut out = vec![0u8; (dst_w as usize) * (dst_h as usize) * 4];
@@ -68,12 +60,7 @@ pub fn scale_region_display(
             return [0, 0, 0, 0];
         }
         let i = ((y as usize) * (src.width as usize) + x as usize) * 4;
-        [
-            src.rgba[i],
-            src.rgba[i + 1],
-            src.rgba[i + 2],
-            src.rgba[i + 3],
-        ]
+        [src.rgba[i], src.rgba[i + 1], src.rgba[i + 2], src.rgba[i + 3]]
     };
     for dy in 0..dst_h as i64 {
         for dx in 0..dst_w as i64 {

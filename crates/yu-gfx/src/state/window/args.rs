@@ -76,11 +76,7 @@ impl GfxState {
 
                 "CAPTION" => match &r.value {
                     Value::Str(b) => {
-                        args.caption = Some(if b.is_empty() {
-                            b" ".to_vec()
-                        } else {
-                            b.clone()
-                        });
+                        args.caption = Some(if b.is_empty() { b" ".to_vec() } else { b.clone() });
                     }
                     _ => self.arg_type("WINDOW", name, "string", &r.value),
                 },
@@ -98,8 +94,7 @@ impl GfxState {
 
                 "WSX" => args.wsx = int_arg(&r.value),
                 "WSY" => args.wsy = int_arg(&r.value),
-                "FLASH" | "FLASHTIME" | "MENUID" | "REGIONID" | "DRAGID" | "RESIZE"
-                | "MAXIMIZE" => {}
+                "FLASH" | "FLASHTIME" | "MENUID" | "REGIONID" | "DRAGID" | "RESIZE" | "MAXIMIZE" => {}
                 other => args.unknown.push(other.to_string()),
             }
         }

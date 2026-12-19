@@ -1,28 +1,69 @@
 use super::*;
 
 mod block_values;
-use block_values::row_run;
 pub use block_values::BlockValues;
-use block_values::{clear_rows, descending_rows};
+use block_values::clear_rows;
+use block_values::descending_rows;
 #[cfg(yu_aot)]
-use block_values::{move_rows, reset_rows, scan_counted_prefix, scan_prefix};
+use block_values::move_rows;
 #[cfg(yu_aot)]
-pub use block_values::{next_loop, scan_false_iterations};
+pub use block_values::next_loop;
+#[cfg(yu_aot)]
+use block_values::reset_rows;
+use block_values::row_run;
+#[cfg(yu_aot)]
+use block_values::scan_counted_prefix;
+#[cfg(yu_aot)]
+pub use block_values::scan_false_iterations;
+#[cfg(yu_aot)]
+use block_values::scan_prefix;
 
 mod chain;
 #[cfg(yu_aot)]
-use chain::{at, branch, call, cg, cgact, hit, ret, str_parts, varinfo};
+pub use chain::Chain;
 #[cfg(yu_aot)]
-pub(crate) use chain::{install, load};
+pub use chain::Dispatch;
 #[cfg(yu_aot)]
-pub use chain::{install_entries, start_loop, Chain, Dispatch, Entry, Flow};
+pub use chain::Entry;
+#[cfg(yu_aot)]
+pub use chain::Flow;
+#[cfg(yu_aot)]
+use chain::at;
+#[cfg(yu_aot)]
+use chain::branch;
+#[cfg(yu_aot)]
+use chain::call;
+#[cfg(yu_aot)]
+use chain::cg;
+#[cfg(yu_aot)]
+use chain::cgact;
+#[cfg(yu_aot)]
+use chain::hit;
+#[cfg(yu_aot)]
+pub(crate) use chain::install;
+#[cfg(yu_aot)]
+pub use chain::install_entries;
+#[cfg(yu_aot)]
+pub(crate) use chain::load;
+#[cfg(yu_aot)]
+use chain::ret;
+#[cfg(yu_aot)]
+pub use chain::start_loop;
+#[cfg(yu_aot)]
+use chain::str_parts;
+#[cfg(yu_aot)]
+use chain::varinfo;
 
 mod control_flow;
+pub use control_flow::Statement;
+pub use control_flow::block;
+pub use control_flow::guarded_scan;
+pub use control_flow::if_control_ends;
 use control_flow::is_loop;
-pub use control_flow::{
-    block, guarded_scan, if_control_ends, local_return_sites, loop_frames, loop_segments,
-    native_block, Statement,
-};
+pub use control_flow::local_return_sites;
+pub use control_flow::loop_frames;
+pub use control_flow::loop_segments;
+pub use control_flow::native_block;
 
 mod emit;
 pub use emit::emit;
@@ -38,7 +79,8 @@ pub use fragmented::is_fragmented_loop;
 mod lower;
 pub use lower::lower;
 
-mod vm;
+mod generate;
+mod native;
 
 #[cfg(yu_aot)]
 include!(env!("YU_AOT_PATH"));
@@ -121,11 +163,7 @@ pub enum Sink {
 #[cfg(yu_aot)]
 pub type Native = fn(&mut Vm, &mut ExecState) -> Option<()>;
 #[cfg(yu_aot)]
-type Runtime =
-    fn(&mut Vm, &mut ExecState, &mut crate::task::TaskNode, &Cmd) -> Result<StepOutcome, VmError>;
+type Runtime = fn(&mut Vm, &mut ExecState, &mut crate::task::TaskNode, &Cmd) -> Result<StepOutcome, VmError>;
 
 #[cfg(yu_aot)]
 pub type Link = fn(&mut Vm, &mut ExecState, &mut Chain) -> Flow;
-
-#[cfg(yu_aot)]
-impl Chain<'_> {}

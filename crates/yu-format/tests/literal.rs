@@ -1,5 +1,5 @@
-use yu_format::literal::*;
 use yu_format::Codec;
+use yu_format::literal::*;
 
 fn m_record(content: &[u8]) -> Vec<u8> {
     let mut out = vec![0x4d];

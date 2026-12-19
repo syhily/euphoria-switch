@@ -85,11 +85,7 @@ pub fn normalize_into(
     normalize_bytes_into(&bytes, trailing_slash, out)
 }
 
-pub fn normalize_bytes_into(
-    bytes: &[u8],
-    trailing_slash: bool,
-    out: &mut smallvec::SmallVec<[u8; 64]>,
-) -> bool {
+pub fn normalize_bytes_into(bytes: &[u8], trailing_slash: bool, out: &mut smallvec::SmallVec<[u8; 64]>) -> bool {
     out.clear();
     let mut is_dir = trailing_slash;
     let mut rest = bytes;

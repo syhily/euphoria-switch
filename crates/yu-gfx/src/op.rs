@@ -1,9 +1,14 @@
 mod image_action;
-pub use image_action::ImageAction;
-
 use std::sync::Arc;
 
-use crate::layer::{CopyId, EngineValue, Layer, LayerId, SizeU32, TextureRef};
+pub use image_action::ImageAction;
+
+use crate::layer::CopyId;
+use crate::layer::EngineValue;
+use crate::layer::Layer;
+use crate::layer::LayerId;
+use crate::layer::SizeU32;
+use crate::layer::TextureRef;
 use crate::text::TextDraw;
 use crate::transition::TransitionDraw;
 

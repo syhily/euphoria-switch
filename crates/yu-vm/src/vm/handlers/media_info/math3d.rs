@@ -1,19 +1,12 @@
 use super::*;
 
 impl Vm {
-    pub(crate) fn op_math3d(
-        &mut self,
-        st: &mut ExecState,
-        cmd: &Cmd,
-    ) -> Result<StepOutcome, VmError> {
+    pub(crate) fn op_math3d(&mut self, st: &mut ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
         if cmd.windows.len() < 2 {
             return Err(diag::fatal(
                 code::rt::CMD_WINDOWS,
                 Boundary::Script,
-                format!(
-                    "MATH3D needs both INT+FLT array windows; got {}",
-                    cmd.windows.len()
-                ),
+                format!("MATH3D needs both INT+FLT array windows; got {}", cmd.windows.len()),
             )
             .into());
         }
@@ -41,18 +34,10 @@ impl Vm {
         };
 
         let rd_i = |store: &crate::value::VariableStore, i: i64| -> i64 {
-            store
-                .read(int_var, &[i])
-                .ok()
-                .and_then(|v| v.as_int())
-                .unwrap_or(0)
+            store.read(int_var, &[i]).ok().and_then(|v| v.as_int()).unwrap_or(0)
         };
         let rd_f = |store: &crate::value::VariableStore, i: i64| -> f64 {
-            store
-                .read(flt_var, &[i])
-                .ok()
-                .and_then(|v| v.as_f64())
-                .unwrap_or(0.0)
+            store.read(flt_var, &[i]).ok().and_then(|v| v.as_f64()).unwrap_or(0.0)
         };
         let i1 = rd_i(&self.store, 1);
         let i2 = rd_i(&self.store, 2);
@@ -60,16 +45,9 @@ impl Vm {
         let wsx = rd_i(&self.store, 5) as f64;
         let wsy = rd_i(&self.store, 6) as f64;
         let tip = rd_i(&self.store, 7);
-        let (x, y, zx, zy) = math3d_project(
-            i1,
-            i2,
-            i4,
-            wsx,
-            wsy,
-            tip,
-            self.math3d_position_scale,
-            &|n| rd_f(&self.store, n),
-        );
+        let (x, y, zx, zy) = math3d_project(i1, i2, i4, wsx, wsy, tip, self.math3d_position_scale, &|n| {
+            rd_f(&self.store, n)
+        });
         let out_ty = self
             .store
             .shape(flt_var)

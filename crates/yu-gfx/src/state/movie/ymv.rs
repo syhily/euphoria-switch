@@ -44,10 +44,7 @@ impl GfxState {
             ));
         };
         let Some(id) = id else {
-            return Err(error::recoverable(
-                error::code::ARG_MISSING,
-                "YMVINFO missing ID",
-            ));
+            return Err(error::recoverable(error::code::ARG_MISSING, "YMVINFO missing ID"));
         };
 
         let value = self
@@ -63,11 +60,7 @@ impl GfxState {
         Ok(Value::Int(value))
     }
 
-    pub(crate) fn movie_layer(
-        &mut self,
-        command: &str,
-        args: &[ArgValue],
-    ) -> Option<(LayerId, Vec<(String, Value)>)> {
+    pub(crate) fn movie_layer(&mut self, command: &str, args: &[ArgValue]) -> Option<(LayerId, Vec<(String, Value)>)> {
         let mut id: Option<Vec<u8>> = None;
         let mut idno: Option<i64> = None;
         let mut rest: Vec<(String, Value)> = Vec::new();

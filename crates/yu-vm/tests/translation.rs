@@ -4,18 +4,9 @@ use yu_vm::value::Value;
 
 #[test]
 fn normalizes_scenario_paths() {
-    assert_eq!(
-        normalize_scenario_path("scenario\\Foo.TXT"),
-        "scenario/foo.txt"
-    );
-    assert_eq!(
-        normalize_scenario_path("./scenario/foo.txt"),
-        "scenario/foo.txt"
-    );
-    assert_eq!(
-        normalize_scenario_path("/scenario/foo.txt"),
-        "scenario/foo.txt"
-    );
+    assert_eq!(normalize_scenario_path("scenario\\Foo.TXT"), "scenario/foo.txt");
+    assert_eq!(normalize_scenario_path("./scenario/foo.txt"), "scenario/foo.txt");
+    assert_eq!(normalize_scenario_path("/scenario/foo.txt"), "scenario/foo.txt");
 }
 
 #[test]
@@ -55,10 +46,7 @@ fn call_translation_replaces_only_strings_and_known_args() {
         table.translate_call_arg(5, 12, 0, Value::Str(b"old".to_vec())),
         Value::Str(b"name".to_vec())
     );
-    assert_eq!(
-        table.translate_call_arg(5, 12, 0, Value::Int(1)),
-        Value::Int(1)
-    );
+    assert_eq!(table.translate_call_arg(5, 12, 0, Value::Int(1)), Value::Int(1));
     assert_eq!(
         table.translate_call_arg(5, 12, 7, Value::Str(b"x".to_vec())),
         Value::Str(b"x".to_vec())

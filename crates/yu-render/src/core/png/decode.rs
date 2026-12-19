@@ -1,4 +1,7 @@
-use rusty_png::{BitDepth, ColorType, Decoder, Transformations};
+use rusty_png::BitDepth;
+use rusty_png::ColorType;
+use rusty_png::Decoder;
+use rusty_png::Transformations;
 
 use crate::core::texture::Texture;
 
@@ -6,18 +9,14 @@ const MAX_PIXELS: u64 = 64 * 1024 * 1024;
 
 pub fn decode(bytes: &[u8]) -> Result<(u32, u32, Vec<u8>), String> {
     let mut decoder = Decoder::new(bytes);
-    decoder.set_transformations(
-        Transformations::EXPAND | Transformations::STRIP_16 | Transformations::ALPHA,
-    );
+    decoder.set_transformations(Transformations::EXPAND | Transformations::STRIP_16 | Transformations::ALPHA);
     let mut reader = decoder.read_info().map_err(|e| e.to_string())?;
     let (width, height) = reader.info().size();
     if width == 0 || height == 0 {
         return Err("size is 0".to_string());
     }
     if u64::from(width) * u64::from(height) > MAX_PIXELS {
-        return Err(format!(
-            "{width}x{height} exceeds the {MAX_PIXELS} pixel limit"
-        ));
+        return Err(format!("{width}x{height} exceeds the {MAX_PIXELS} pixel limit"));
     }
     let (color, depth) = reader.output_color_type();
     if depth != BitDepth::Eight {
@@ -31,11 +30,7 @@ pub fn decode(bytes: &[u8]) -> Result<(u32, u32, Vec<u8>), String> {
 
 pub fn decode_texture(bytes: &[u8]) -> Result<Texture, String> {
     let (width, height, rgba) = decode(bytes)?;
-    Ok(Texture {
-        width,
-        height,
-        rgba,
-    })
+    Ok(Texture { width, height, rgba })
 }
 
 fn to_rgba(buf: &[u8], color: ColorType, width: u32, height: u32) -> Result<Vec<u8>, String> {

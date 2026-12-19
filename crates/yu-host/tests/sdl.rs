@@ -1,4 +1,5 @@
-use yu_host::sdl::{sync_cursor_state, CursorSink};
+use yu_host::sdl::CursorSink;
+use yu_host::sdl::sync_cursor_state;
 
 #[derive(Default)]
 struct CursorLog {

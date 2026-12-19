@@ -38,11 +38,7 @@ impl<'a, A: VarAccess + ?Sized> Evaluator<'a, A> {
         self.eval_instrs(instrs, stack)
     }
 
-    pub fn eval_instrs(
-        &mut self,
-        instrs: &[RawInstr],
-        stack: &mut Vec<Slot>,
-    ) -> Result<(), yu_diag::Diag> {
+    pub fn eval_instrs(&mut self, instrs: &[RawInstr], stack: &mut Vec<Slot>) -> Result<(), yu_diag::Diag> {
         stack.clear();
         for (n, ins) in instrs.iter().enumerate() {
             self.step(ins, stack, n + 1 == instrs.len())?;
@@ -69,11 +65,7 @@ impl<'a, A: VarAccess + ?Sized> Evaluator<'a, A> {
         self.eval_value_instrs(instrs, stack)
     }
 
-    pub fn eval_value_instrs(
-        &mut self,
-        instrs: &[RawInstr],
-        stack: &mut Vec<Slot>,
-    ) -> Result<Value, yu_diag::Diag> {
+    pub fn eval_value_instrs(&mut self, instrs: &[RawInstr], stack: &mut Vec<Slot>) -> Result<Value, yu_diag::Diag> {
         self.eval_instrs(instrs, stack)?;
         match stack.pop() {
             Some(Slot::Val(v)) => Ok(v),
@@ -164,16 +156,13 @@ impl<'a, A: VarAccess + ?Sized> Evaluator<'a, A> {
             }
             self.step(ins, stack, false)?;
         }
-        let at = stack
-            .iter()
-            .position(|s| matches!(s, Slot::Ref(_)))
-            .ok_or_else(|| {
-                diag::fatal(
-                    code::rt::EXPR_MALFORMED,
-                    Boundary::Script,
-                    "the lvalue window has no variable reference",
-                )
-            })?;
+        let at = stack.iter().position(|s| matches!(s, Slot::Ref(_))).ok_or_else(|| {
+            diag::fatal(
+                code::rt::EXPR_MALFORMED,
+                Boundary::Script,
+                "the lvalue window has no variable reference",
+            )
+        })?;
         let mut indices = smallvec::SmallVec::<[i64; 4]>::new();
         for slot in stack.iter().skip(at + 1) {
             match slot {
@@ -189,10 +178,7 @@ impl<'a, A: VarAccess + ?Sized> Evaluator<'a, A> {
                     return Err(diag::fatal(
                         code::rt::EXPR_MALFORMED,
                         Boundary::Script,
-                        format!(
-                            "the index list mixes in a variable reference {}",
-                            r.display()
-                        ),
+                        format!("the index list mixes in a variable reference {}", r.display()),
                     ));
                 }
             }
@@ -270,36 +256,23 @@ impl<'a, A: VarAccess + ?Sized> Evaluator<'a, A> {
                 }
             }
         }
-        Ok(LValue {
-            var: plan.var,
-            indices,
-        })
+        Ok(LValue { var: plan.var, indices })
     }
 
-    pub(crate) fn step(
-        &mut self,
-        ins: &RawInstr,
-        stack: &mut Vec<Slot>,
-        is_last: bool,
-    ) -> Result<(), yu_diag::Diag> {
+    pub(crate) fn step(&mut self, ins: &RawInstr, stack: &mut Vec<Slot>, is_last: bool) -> Result<(), yu_diag::Diag> {
         match ins.op {
-            0x42 if ins.payload.len() == 1 => {
-                stack.push(Slot::Val(Value::Int(ins.payload[0] as i8 as i64)))
-            }
-            0x57 if ins.payload.len() == 2 => stack.push(Slot::Val(Value::Int(
-                i16::from_le_bytes([ins.payload[0], ins.payload[1]]) as i64,
-            ))),
-            0x49 if ins.payload.len() == 4 => {
-                stack.push(Slot::Val(Value::Int(i32::from_le_bytes([
-                    ins.payload[0],
-                    ins.payload[1],
-                    ins.payload[2],
-                    ins.payload[3],
-                ]) as i64)))
-            }
-            0x4c if ins.payload.len() == 8 => {
-                stack.push(Slot::Val(Value::Int(read_i64(&ins.payload)?)))
-            }
+            0x42 if ins.payload.len() == 1 => stack.push(Slot::Val(Value::Int(ins.payload[0] as i8 as i64))),
+            0x57 if ins.payload.len() == 2 => stack
+                .push(Slot::Val(Value::Int(
+                    i16::from_le_bytes([ins.payload[0], ins.payload[1]]) as i64,
+                ))),
+            0x49 if ins.payload.len() == 4 => stack.push(Slot::Val(Value::Int(i32::from_le_bytes([
+                ins.payload[0],
+                ins.payload[1],
+                ins.payload[2],
+                ins.payload[3],
+            ]) as i64))),
+            0x4c if ins.payload.len() == 8 => stack.push(Slot::Val(Value::Int(read_i64(&ins.payload)?))),
             0x46 if ins.payload.len() == 8 => {
                 let v = f64::from_bits(read_i64(&ins.payload)? as u64);
 
@@ -314,9 +287,7 @@ impl<'a, A: VarAccess + ?Sized> Evaluator<'a, A> {
                 self.codec,
             )?))),
             0x48 | 0x56 | 0x76 => {
-                let r = var_of(ins).ok_or_else(|| {
-                    malformed(ins, "the variable reference payload is not 3 bytes")
-                })?;
+                let r = var_of(ins).ok_or_else(|| malformed(ins, "the variable reference payload is not 3 bytes"))?;
                 if ins.op == 0x48 {
                     let v = self.access.read(r, &[])?;
 
@@ -334,16 +305,13 @@ impl<'a, A: VarAccess + ?Sized> Evaluator<'a, A> {
                 }
             }
             0x29 => {
-                let at = stack
-                    .iter()
-                    .rposition(|s| matches!(s, Slot::Ref(_)))
-                    .ok_or_else(|| {
-                        diag::fatal(
-                            code::rt::EXPR_MALFORMED,
-                            Boundary::Script,
-                            "array indexing has no variable reference (engine 0x1a5ea family)",
-                        )
-                    })?;
+                let at = stack.iter().rposition(|s| matches!(s, Slot::Ref(_))).ok_or_else(|| {
+                    diag::fatal(
+                        code::rt::EXPR_MALFORMED,
+                        Boundary::Script,
+                        "array indexing has no variable reference (engine 0x1a5ea family)",
+                    )
+                })?;
                 let var = match &stack[at] {
                     Slot::Ref(r) => *r,
                     Slot::Val(_) => unreachable!(),
@@ -360,10 +328,7 @@ impl<'a, A: VarAccess + ?Sized> Evaluator<'a, A> {
                             return Err(diag::fatal(
                                 code::rt::VAR_TYPE,
                                 Boundary::Script,
-                                format!(
-                                    "array indices must be integers; got {}",
-                                    other.type_name()
-                                ),
+                                format!("array indices must be integers; got {}", other.type_name()),
                             ));
                         }
                         Slot::Ref(r) => {
@@ -380,8 +345,8 @@ impl<'a, A: VarAccess + ?Sized> Evaluator<'a, A> {
                 stack.push(Slot::Val(v));
             }
             0x2c => {}
-            0x21 | 0x25 | 0x26 | 0x2a | 0x2b | 0x2d | 0x2f | 0x3c | 0x3d | 0x3e | 0x41 | 0x4f
-            | 0x53 | 0x5a | 0x5e | 0x7c => {
+            0x21 | 0x25 | 0x26 | 0x2a | 0x2b | 0x2d | 0x2f | 0x3c | 0x3d | 0x3e | 0x41 | 0x4f | 0x53 | 0x5a | 0x5e
+            | 0x7c => {
                 let rhs = match stack.pop() {
                     Some(Slot::Val(v)) => v,
                     Some(Slot::Ref(r)) => self.access.read(r, &[])?,

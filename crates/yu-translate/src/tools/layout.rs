@@ -1,5 +1,7 @@
 use super::*;
-use crate::review::layout::{addresses, audit, slots};
+use crate::review::layout::addresses;
+use crate::review::layout::audit;
+use crate::review::layout::slots;
 
 pub(super) fn run(p: &Project, mut args: Vec<String>) -> Result<i32> {
     let check = flag(&mut args, "--check");
@@ -32,15 +34,12 @@ pub(super) fn run(p: &Project, mut args: Vec<String>) -> Result<i32> {
     let forms = addresses(&p.root, &translations)?;
     let empty = String::new();
     let mut items = vec![];
-    for group in corpus.text.chunk_by(|a, b| {
-        a["line"].is_u64() && a["line"] == b["line"] && a["script_id"] == b["script_id"]
-    }) {
+    for group in corpus
+        .text
+        .chunk_by(|a, b| a["line"].is_u64() && a["line"] == b["line"] && a["script_id"] == b["script_id"])
+    {
         let sid = format!("s{}", group[0]["script_id"]);
-        let dynamic = |r: &Value| {
-            positions[&sid]
-                .as_array()
-                .is_some_and(|v| v.contains(&r["pc"]))
-        };
+        let dynamic = |r: &Value| positions[&sid].as_array().is_some_and(|v| v.contains(&r["pc"]));
         let names: &[String] = if group.iter().any(dynamic) {
             ensure!(
                 !forms.is_empty(),

@@ -40,10 +40,7 @@ impl GfxState {
                     "CGACT",
                     error::recoverable(
                         error::code::LAYER_MISSING,
-                        format!(
-                            "the SWAP source vanished during the swap: `{}`",
-                            source.display()
-                        ),
+                        format!("the SWAP source vanished during the swap: `{}`", source.display()),
                     ),
                 );
                 return;
@@ -64,10 +61,7 @@ impl GfxState {
                     "CGACT",
                     error::recoverable(
                         error::code::LAYER_MISSING,
-                        format!(
-                            "the SWAP target vanished during the swap: `{}`",
-                            dest.display()
-                        ),
+                        format!("the SWAP target vanished during the swap: `{}`", dest.display()),
                     ),
                 );
                 return;

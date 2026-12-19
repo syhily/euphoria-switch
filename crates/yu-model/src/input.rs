@@ -1,24 +1,26 @@
 mod input_binding;
+mod settings;
 pub use input_binding::InputBinding;
 mod button_code_abi;
 use button_code_abi::BUTTON_CODE_ABI;
 mod input_state;
-pub use input_state::InputState;
-
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
+use std::collections::BTreeSet;
 use std::rc::Rc;
 
+pub use input_state::InputState;
 use rustc_hash::FxHashMap;
+pub use settings::InputSettings;
+pub use settings::InputSource;
+pub use settings::source_of_code;
 
 pub type ButtonName = String;
 
 fn is_mouse_button(rest: &str) -> bool {
     let base = rest.trim_start_matches("NUM_");
     let mut chars = base.chars();
-    matches!(
-        chars.next(),
-        Some('L') | Some('R') | Some('M') | Some('U') | Some('D')
-    ) && chars.all(|c| c.is_ascii_digit())
+    matches!(chars.next(), Some('L') | Some('R') | Some('M') | Some('U') | Some('D'))
+        && chars.all(|c| c.is_ascii_digit())
 }
 
 pub fn button_code(base: &str) -> Option<u16> {
@@ -58,16 +60,13 @@ pub fn pad_button_code(pad: i64, button: i64) -> i64 {
 
 pub fn button_of_code(code: i64) -> Option<String> {
     let code = u16::try_from(code).ok()?;
-    BUTTON_CODE_ABI
-        .iter()
-        .find(|(_, c)| *c == code)
-        .map(|(n, _)| {
-            if n.starts_with("MOUSE") {
-                (*n).to_string()
-            } else {
-                format!("KEY_{n}")
-            }
-        })
+    BUTTON_CODE_ABI.iter().find(|(_, c)| *c == code).map(|(n, _)| {
+        if n.starts_with("MOUSE") {
+            (*n).to_string()
+        } else {
+            format!("KEY_{n}")
+        }
+    })
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -129,10 +128,7 @@ impl InputTimeline {
     }
 
     pub fn effective_shared(&self, frame: u64) -> Option<Rc<InputFrame>> {
-        self.frames
-            .range(..=frame)
-            .next_back()
-            .map(|(_, f)| Rc::clone(f))
+        self.frames.range(..=frame).next_back().map(|(_, f)| Rc::clone(f))
     }
 
     pub fn prune_before(&mut self, frame: u64) {
@@ -145,72 +141,6 @@ impl InputTimeline {
 
     pub fn is_empty(&self) -> bool {
         self.frames.is_empty()
-    }
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct InputSettings {
-    pub keyboard: bool,
-
-    pub mouse: bool,
-
-    pub pad: bool,
-
-    pub mouse_mode: u8,
-
-    pub mouse_time_ms: i64,
-
-    pub move_reactive: bool,
-
-    pub click_reactive: bool,
-
-    pub wheel_reactive: bool,
-
-    pub cursor: i64,
-
-    pub cursor_hotspot: (i64, i64),
-
-    pub cursor_id: Vec<u8>,
-
-    pub cursor_warp: Option<(Option<i64>, Option<i64>)>,
-}
-
-impl Default for InputSettings {
-    fn default() -> Self {
-        Self {
-            keyboard: true,
-            mouse: true,
-            pad: true,
-
-            mouse_mode: 1,
-            mouse_time_ms: 2500,
-            move_reactive: true,
-            click_reactive: true,
-            wheel_reactive: true,
-            cursor: 0,
-            cursor_hotspot: (0, 0),
-            cursor_id: Vec::new(),
-            cursor_warp: None,
-        }
-    }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum InputSource {
-    Keyboard,
-    Mouse,
-    Pad,
-}
-
-pub fn source_of_code(code: u16) -> InputSource {
-    if code == 0 {
-        InputSource::Keyboard
-    } else if code <= 7 {
-        InputSource::Mouse
-    } else if code >= PAD_BASE as u16 {
-        InputSource::Pad
-    } else {
-        InputSource::Keyboard
     }
 }
 
@@ -234,11 +164,7 @@ impl Counter {
 
     pub fn write(&mut self, value: i64) {
         self.value = if self.down {
-            if value > 0 {
-                value
-            } else {
-                0
-            }
+            if value > 0 { value } else { 0 }
         } else if value >= 0 {
             0
         } else {
@@ -290,10 +216,7 @@ fn code_of_button_name(name: &str) -> Option<u16> {
 
 fn pad_code_of_name(rest: &str) -> Option<u16> {
     let (kind, rest) = rest.split_once(|c: char| c.is_ascii_digit())?;
-    let number = rest
-        .chars()
-        .take_while(|c| c.is_ascii_digit())
-        .collect::<String>();
+    let number = rest.chars().take_while(|c| c.is_ascii_digit()).collect::<String>();
     let pad: i64 = number.parse().ok()?;
     let code = match kind {
         "UP" => pad_dir_code(0, pad),

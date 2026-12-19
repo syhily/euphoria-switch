@@ -1,4 +1,6 @@
-use std::path::{Path, PathBuf};
+use std::path::Path;
+use std::path::PathBuf;
+
 use yu_engine::patch::*;
 use yu_engine::project::Project;
 use yu_format::Codec;
@@ -11,10 +13,7 @@ fn temp_root(tag: &str) -> PathBuf {
         .duration_since(std::time::UNIX_EPOCH)
         .unwrap()
         .as_nanos();
-    let dir = base.join(format!(
-        "yu-patch-static-{tag}-{}-{unique}",
-        std::process::id()
-    ));
+    let dir = base.join(format!("yu-patch-static-{tag}-{}-{unique}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     dir
 }
@@ -51,12 +50,7 @@ fn helper_exe_names_are_classified() {
             "{name} should be classified as a helper"
         );
     }
-    for name in [
-        "MainGame.exe",
-        "Sample5.exe",
-        "ゲーム本体.exe",
-        "sample.exe",
-    ] {
+    for name in ["MainGame.exe", "Sample5.exe", "ゲーム本体.exe", "sample.exe"] {
         assert!(!is_helper_exe(Path::new(name)), "{name} is not a helper");
     }
 }
@@ -65,10 +59,7 @@ fn helper_exe_names_are_classified() {
 fn helper_exe_encoding_does_not_poison_or_override_main_exe() {
     let (project, root) = synthetic_555(
         "helper",
-        &[
-            ("MainGame.exe", Codec::Cp932, 1024),
-            ("游戏设置.exe", Codec::Gbk, 0),
-        ],
+        &[("MainGame.exe", Codec::Cp932, 1024), ("游戏设置.exe", Codec::Gbk, 0)],
     );
     let (codec, evidence) = static_codec_for_v555(&project).expect("the main-exe static table");
     assert_eq!(codec, Codec::Cp932);
@@ -81,10 +72,7 @@ fn helper_exe_encoding_does_not_poison_or_override_main_exe() {
 fn main_exe_conflict_is_none() {
     let (project, root) = synthetic_555(
         "conflict",
-        &[
-            ("main_a.exe", Codec::Cp932, 1024),
-            ("main_b.exe", Codec::Gbk, 512),
-        ],
+        &[("main_a.exe", Codec::Cp932, 1024), ("main_b.exe", Codec::Gbk, 512)],
     );
     assert_eq!(
         static_codec_for_v555(&project),

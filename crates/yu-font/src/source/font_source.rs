@@ -1,5 +1,5 @@
-mod font_source_group;
-pub use font_source_group::FontSource;
+mod query;
+pub use query::FontSource;
 mod finish;
 mod from;
 mod load;
@@ -47,11 +47,7 @@ impl FontSource {
             .insert(face, declared);
         declared
     }
-    pub fn with_face_data<T>(
-        &self,
-        face: FaceId,
-        f: impl FnOnce(&[u8], u32) -> T,
-    ) -> Result<T, Diag> {
+    pub fn with_face_data<T>(&self, face: FaceId, f: impl FnOnce(&[u8], u32) -> T) -> Result<T, Diag> {
         let (bytes, index) = self.shared_face_data(face)?;
         Ok(f(bytes.as_ref().as_ref(), index))
     }

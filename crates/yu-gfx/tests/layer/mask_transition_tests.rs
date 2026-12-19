@@ -1,5 +1,6 @@
 use yu_gfx::layer::*;
-use yu_gfx::surface::composite::{blend_channel_shader, mul255};
+use yu_gfx::surface::composite::blend_channel_shader;
+use yu_gfx::surface::composite::mul255;
 use yu_test_support::evidence;
 #[test]
 fn transition_mask_vectors_are_identical_on_the_game_build() {
@@ -11,11 +12,7 @@ fn transition_mask_vectors_are_identical_on_the_game_build() {
         assert_eq!(get(&game, path), value, "{path}");
     }
     let diff = evidence!("p0_transition_mask_vectors_game_diff.flat.tsv");
-    for case in [
-        "lut_and_polarity",
-        "kernel_edges",
-        "mid_channel_and_ctor_defaults",
-    ] {
+    for case in ["lut_and_polarity", "kernel_edges", "mid_channel_and_ctor_defaults"] {
         assert_eq!(get(&diff, &format!("{case}.identical")), "true", "{case}");
     }
     assert_eq!(get(&diff, "identical_cases"), "3");
@@ -23,13 +20,12 @@ fn transition_mask_vectors_are_identical_on_the_game_build() {
 
 #[test]
 fn mask_transition_normal_matches_kernel_edges_evidence() {
-    use yu_test_support::evidence::{get, int, nested_u8};
+    use yu_test_support::evidence::get;
+    use yu_test_support::evidence::int;
+    use yu_test_support::evidence::nested_u8;
     let evidence = evidence!("p0_transition_mask_vectors_game.flat.tsv");
     let mask_flat = nested_u8(get(&evidence, "kernel_edges.t128_ta65_a256_op.mask"));
-    let masks: Vec<[u8; 4]> = mask_flat
-        .chunks_exact(4)
-        .map(|m| [m[0], m[1], m[2], m[3]])
-        .collect();
+    let masks: Vec<[u8; 4]> = mask_flat.chunks_exact(4).map(|m| [m[0], m[1], m[2], m[3]]).collect();
     for tag in [
         "t128_ta65_a256_op",
         "t128_ta65_a128_op",
@@ -64,12 +60,7 @@ fn mask_transition_normal_matches_kernel_edges_evidence() {
                 pixel_alpha,
             )
             .unwrap();
-            let expected = [
-                pixels[i * 4 + 2],
-                pixels[i * 4 + 1],
-                pixels[i * 4],
-                pixels[i * 4 + 3],
-            ];
+            let expected = [pixels[i * 4 + 2], pixels[i * 4 + 1], pixels[i * 4], pixels[i * 4 + 3]];
             assert_eq!(out, expected, "{tag} pixel {i}");
         }
     }
@@ -77,22 +68,17 @@ fn mask_transition_normal_matches_kernel_edges_evidence() {
 
 #[test]
 fn transition_mask_lut_and_pixels_match_0474() {
-    use yu_test_support::evidence::{get, int, nested_u8};
+    use yu_test_support::evidence::get;
+    use yu_test_support::evidence::int;
+    use yu_test_support::evidence::nested_u8;
     let evidence = evidence!("p0_transition_mask_vectors.flat.tsv");
     assert_eq!(
-        int(get(
-            &evidence,
-            "lut_and_polarity.total_lut_entries_verified"
-        )),
+        int(get(&evidence, "lut_and_polarity.total_lut_entries_verified")),
         17920
     );
     let raw = |m: i32, t: i32, ta: i32| -> i32 {
         if ta >= 256 {
-            if m < 256 - t {
-                0
-            } else {
-                256
-            }
+            if m < 256 - t { 0 } else { 256 }
         } else {
             ((m * ta) / 2 + (ta / 2) * t - 128 * ta + t).min(255) + 1
         }
@@ -116,12 +102,7 @@ fn transition_mask_lut_and_pixels_match_0474() {
         let parts: Vec<i32> = key
             .trim_start_matches('t')
             .split("_")
-            .map(|p| {
-                p.trim_start_matches("ta")
-                    .trim_start_matches("a")
-                    .parse()
-                    .unwrap()
-            })
+            .map(|p| p.trim_start_matches("ta").trim_start_matches("a").parse().unwrap())
             .collect();
         let (t, ta, la) = (parts[0], parts[1], parts[2]);
         let samples: Vec<i32> = get(&evidence, &format!("{base}.lut_samples_0_64_128_255"))
@@ -134,11 +115,10 @@ fn transition_mask_lut_and_pixels_match_0474() {
         for (i, m) in [0, 64, 128, 255].iter().enumerate() {
             assert_eq!(lut(*m, t, ta, la), samples[i], "{key} lut[{m}]");
         }
-        let pixels: Vec<[u8; 4]> =
-            nested_u8(get(&evidence, &format!("{base}.pixels_b_0_64_128_255")))
-                .chunks(4)
-                .map(|c| [c[0], c[1], c[2], c[3]])
-                .collect();
+        let pixels: Vec<[u8; 4]> = nested_u8(get(&evidence, &format!("{base}.pixels_b_0_64_128_255")))
+            .chunks(4)
+            .map(|c| [c[0], c[1], c[2], c[3]])
+            .collect();
         for (i, m) in mask.iter().enumerate() {
             let mut out = [0u8; 4];
             let per_channel = la >= 256 && ta > 0 && ta < 256;
@@ -166,9 +146,7 @@ fn transition_mask_lut_and_pixels_match_0474() {
             if out == pixels[i] {
                 exact += 1;
             } else {
-                let delta: Vec<i32> = (0..3)
-                    .map(|c| i32::from(out[c]) - i32::from(pixels[i][c]))
-                    .collect();
+                let delta: Vec<i32> = (0..3).map(|c| i32::from(out[c]) - i32::from(pixels[i][c])).collect();
                 assert!(
                     delta.iter().all(|d| d.abs() <= 1),
                     "{key} pixel {i}: {out:?} vs {:?} ({delta:?})",

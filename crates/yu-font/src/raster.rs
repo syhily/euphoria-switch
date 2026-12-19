@@ -1,15 +1,22 @@
 use std::borrow::Borrow;
 use std::collections::HashMap;
 
+use freetype::Library;
+use freetype::RenderMode;
 use freetype::bitmap::PixelMode;
 use freetype::face::LoadFlag;
-use freetype::{ffi, Library, RenderMode};
-use yu_diag::{Boundary, Diag};
+use freetype::ffi;
+use yu_diag::Boundary;
+use yu_diag::Diag;
 
 use crate::code;
 use crate::image::GlyphBitmap;
-use crate::source::{FaceId, FontSource, ResolvedFace, SharedFaceData};
-use crate::style::{AaMode, Italic};
+use crate::source::FaceId;
+use crate::source::FontSource;
+use crate::source::ResolvedFace;
+use crate::source::SharedFaceData;
+use crate::style::AaMode;
+use crate::style::Italic;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct RasterParams {
@@ -102,11 +109,8 @@ impl Rasterizer {
         params: RasterParams,
     ) -> Result<GlyphBitmap, Diag> {
         if params.aa == AaMode::ClearType {
-            return Err(
-                Diag::unimplemented(code::font::UNIMPLEMENTED, Boundary::Domain).with_detail(
-                    "ClearType is not used by the 0.495 engine and is not implemented",
-                ),
-            );
+            return Err(Diag::unimplemented(code::font::UNIMPLEMENTED, Boundary::Domain)
+                .with_detail("ClearType is not used by the 0.495 engine and is not implemented"));
         }
         if params.sx == 0 || params.sy == 0 {
             return Ok(GlyphBitmap::empty(0));
@@ -133,13 +137,11 @@ impl Rasterizer {
                 0
             } else {
                 face.get_char_index(ch as usize).ok_or_else(|| {
-                    Diag::recoverable(code::font::GLYPH_MISSING, Boundary::Data).with_detail(
-                        format!(
-                            "U+{:04X} has no glyph in face {}",
-                            ch as u32,
-                            resolved.face.index()
-                        ),
-                    )
+                    Diag::recoverable(code::font::GLYPH_MISSING, Boundary::Data).with_detail(format!(
+                        "U+{:04X} has no glyph in face {}",
+                        ch as u32,
+                        resolved.face.index()
+                    ))
                 })?
             };
             let t1 = t0.elapsed();
@@ -164,8 +166,7 @@ impl Rasterizer {
             let t2 = t0.elapsed();
 
             let linear_advance = face.glyph().linear_hori_advance();
-            let advance = ((linear_advance + 128) >> 8) as i32
-                + if resolved.synthetic_bold { 256 } else { 0 };
+            let advance = ((linear_advance + 128) >> 8) as i32 + if resolved.synthetic_bold { 256 } else { 0 };
             if ch == '\0' {
                 return Ok(GlyphBitmap::empty(advance));
             }
@@ -231,8 +232,7 @@ impl Rasterizer {
 }
 
 fn ft_error(operation: &str, error: freetype::Error) -> Diag {
-    Diag::fatal(code::font::BAD_FACE, Boundary::Data)
-        .with_detail(format!("FreeType failed to {operation}: {error:?}"))
+    Diag::fatal(code::font::BAD_FACE, Boundary::Data).with_detail(format!("FreeType failed to {operation}: {error:?}"))
 }
 
 fn copy_gray_bitmap(bitmap: freetype::Bitmap) -> Result<(u32, u32, Vec<u8>), Diag> {
@@ -252,17 +252,13 @@ fn copy_gray_bitmap(bitmap: freetype::Bitmap) -> Result<(u32, u32, Vec<u8>), Dia
     }
     let raw = bitmap.raw();
     if raw.buffer.is_null() {
-        return Err(Diag::fatal(code::font::BAD_FACE, Boundary::Data)
-            .with_detail("FreeType returned a null coverage buffer"));
+        return Err(
+            Diag::fatal(code::font::BAD_FACE, Boundary::Data).with_detail("FreeType returned a null coverage buffer")
+        );
     }
     let mut coverage = vec![0; width as usize * height as usize];
     for y in 0..height as usize {
-        let src = unsafe {
-            std::slice::from_raw_parts(
-                raw.buffer.offset(y as isize * pitch as isize),
-                width as usize,
-            )
-        };
+        let src = unsafe { std::slice::from_raw_parts(raw.buffer.offset(y as isize * pitch as isize), width as usize) };
         coverage[y * width as usize..(y + 1) * width as usize].copy_from_slice(src);
     }
     Ok((width as u32, height as u32, coverage))

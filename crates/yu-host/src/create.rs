@@ -38,12 +38,8 @@ pub fn create_engine_at(
     true_names: bool,
     local_time: Option<yu_model::HostLocalTime>,
 ) -> Result<Engine, String> {
-    std::fs::create_dir_all(save_root).map_err(|error| {
-        format!(
-            "failed to create the save directory {}: {error}",
-            save_root.display()
-        )
-    })?;
+    std::fs::create_dir_all(save_root)
+        .map_err(|error| format!("failed to create the save directory {}: {error}", save_root.display()))?;
     let mut project = Project::discover(data_root, None).map_err(|error| error.to_string())?;
     if let Some(patch_root) = patch_root {
         project.set_patch_root(Some(patch_root.to_path_buf()));
@@ -78,11 +74,7 @@ pub fn create_engine_at(
         },
         gpu_backend: yu_render::wgpu::GpuBackend::Gl,
         gpu_context,
-        font_bytes: vec![
-            FONT_MISANS.to_vec(),
-            FONT_OPPOSANS.to_vec(),
-            FONT_OPPOSERIF.to_vec(),
-        ],
+        font_bytes: vec![FONT_MISANS.to_vec(), FONT_OPPOSANS.to_vec(), FONT_OPPOSERIF.to_vec()],
         font: FontChoice::HostFont(0),
         font_lock: false,
         warm_text: true,
@@ -104,9 +96,7 @@ pub fn create_engine_at(
         ..EngineOptions::default()
     };
     let mut engine = Engine::new(project, options).map_err(|error| error.to_string())?;
-    let mut sound_prewarm: Vec<Vec<u8>> = (1..=6)
-        .map(|index| format!("SE/SYS{index:03}").into_bytes())
-        .collect();
+    let mut sound_prewarm: Vec<Vec<u8>> = (1..=6).map(|index| format!("SE/SYS{index:03}").into_bytes()).collect();
     sound_prewarm.extend([b"bgm/op".to_vec(), b"voice/NEM_M01_0980".to_vec()]);
     engine.prewarm_sound(sound_prewarm)?;
     if let Some(renderer) = engine.wgpu_renderer_mut() {
@@ -125,15 +115,9 @@ pub fn create_engine_at(
         .iter()
         .map(|name| format!("cgsys/config/{name}").into_bytes())
         .collect();
-        keys.extend(
-            [0, 1, 2, 3, 4, 5, 6, 7, 99]
-                .map(|i| format!("cgsys/config/voice/btn_s{i:02}_bt4").into_bytes()),
-        );
+        keys.extend([0, 1, 2, 3, 4, 5, 6, 7, 99].map(|i| format!("cgsys/config/voice/btn_s{i:02}_bt4").into_bytes()));
         keys.extend([b"cgsys/wide_left".to_vec(), b"cgsys/wide_right".to_vec()]);
-        keys.extend([
-            b"cgsys/title/back_43".to_vec(),
-            b"cgsys/title/back_53".to_vec(),
-        ]);
+        keys.extend([b"cgsys/title/back_43".to_vec(), b"cgsys/title/back_53".to_vec()]);
         keys.extend(
             ["tab_sound", "tab_voice", "cfginit", "title", "back"]
                 .map(|name| format!("cgsys/config/btn_{name}_bt3").into_bytes()),

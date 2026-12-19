@@ -22,34 +22,22 @@ pub(crate) fn has_image_extension_with(key: &[u8], codec: yu_format::Codec) -> b
 }
 
 pub(crate) fn button_family_rest(name: &str) -> Option<&str> {
-    let rest = name
-        .strip_prefix("_KEY_")
-        .or_else(|| name.strip_prefix("_MOUSE_"))?;
+    let rest = name.strip_prefix("_KEY_").or_else(|| name.strip_prefix("_MOUSE_"))?;
     let excluded = matches!(rest, "LAST" | "X" | "Y")
         || rest
             .strip_suffix(['0', '1', '2', '3'])
             .map(|base| matches!(base, "X" | "Y"))
             .unwrap_or(false)
-        || rest
-            .chars()
-            .next()
-            .map(|c| c.is_ascii_digit())
-            .unwrap_or(true);
+        || rest.chars().next().map(|c| c.is_ascii_digit()).unwrap_or(true);
     (!excluded).then_some(rest)
 }
 
 pub fn domain_of(name: &str) -> Domain {
     if name.starts_with("CG") {
         Domain::Graphics
-    } else if name.starts_with("SOUND")
-        || name == "CDDA"
-        || name == "MIDI"
-        || name == "MIDIEND"
-        || name == "MIDIINFO"
-    {
+    } else if name.starts_with("SOUND") || name == "CDDA" || name == "MIDI" || name == "MIDIEND" || name == "MIDIINFO" {
         Domain::Sound
-    } else if name == "SAVE" || name == "LOAD" || name.starts_with("SAVEINFO") || name == "SAVEEND"
-    {
+    } else if name == "SAVE" || name == "LOAD" || name.starts_with("SAVEINFO") || name == "SAVEEND" {
         Domain::Save
     } else if name.starts_with("FILE") {
         Domain::File

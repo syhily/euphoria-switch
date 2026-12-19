@@ -1,4 +1,5 @@
-use crate::state::{Layer, SoundState};
+use crate::state::Layer;
+use crate::state::SoundState;
 
 const PAN_FULL: i64 = 10_000;
 
@@ -12,21 +13,13 @@ pub fn pan_hundredths_db(pan: i64) -> i64 {
     }
     let db = ((gauge as f64 / 256.0).log10() * 4000.0).round() as i64;
     let db = db.clamp(-PAN_FULL, 0);
-    if pan > 256 {
-        -db
-    } else {
-        db
-    }
+    if pan > 256 { -db } else { db }
 }
 
 pub fn pan_gains(pan: i64) -> (f32, f32) {
     let db = pan_hundredths_db(pan) as f64 / 100.0;
     let left = if db < 0.0 { 10f64.powf(db / 20.0) } else { 1.0 };
-    let right = if db > 0.0 {
-        10f64.powf(-db / 20.0)
-    } else {
-        1.0
-    };
+    let right = if db > 0.0 { 10f64.powf(-db / 20.0) } else { 1.0 };
     (left as f32, right as f32)
 }
 
@@ -71,10 +64,7 @@ impl SoundState {
 
         self.movie.borrow_mut().render(out, out_rate, channels);
 
-        if self
-            .capture_active
-            .load(std::sync::atomic::Ordering::Relaxed)
-        {
+        if self.capture_active.load(std::sync::atomic::Ordering::Relaxed) {
             if let Ok(mut slot) = self.debug_capture.lock() {
                 if let Some(buffer) = slot.as_mut() {
                     buffer.extend_from_slice(out);

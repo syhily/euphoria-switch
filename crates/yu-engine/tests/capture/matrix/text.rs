@@ -1,12 +1,11 @@
+use super::rng::Rng;
+use super::rng::consume_source;
+use super::runner::Runner;
 use super::*;
 
 fn setup(size: (usize, usize), screen: bool, bitmap: bool, rgb: u32, steps: &mut Vec<Step>) {
     if screen {
-        steps.extend([
-            Canvas(0, size),
-            Modify(0, Paint(1, !rgb, None)),
-            ScreenTile(1, 1),
-        ]);
+        steps.extend([Canvas(0, size), Modify(0, Paint(1, !rgb, None)), ScreenTile(1, 1)]);
     } else {
         steps.extend([
             Child(0, 0, 0, 0, true),
@@ -23,11 +22,7 @@ fn setup(size: (usize, usize), screen: bool, bitmap: bool, rgb: u32, steps: &mut
             GroupBitmap
         });
     } else {
-        steps.push(if screen {
-            Text(1, b'A', 0, 0)
-        } else {
-            GroupText(b'A')
-        });
+        steps.push(if screen { Text(1, b'A', 0, 0) } else { GroupText(b'A') });
     }
 }
 
@@ -41,12 +36,7 @@ pub(super) fn cases(runner: &mut Runner) {
                     steps.push(Render);
                 }
                 if screen {
-                    steps.extend([
-                        ScreenCopy(attrs),
-                        Copy(3, 2, false, None),
-                        Show(2, false),
-                        End(3),
-                    ]);
+                    steps.extend([ScreenCopy(attrs), Copy(3, 2, false, None), Show(2, false), End(3)]);
                 } else {
                     steps.extend([GroupCopy(3, attrs, None), GroupCopy(1, false, None)]);
                 }
@@ -58,11 +48,7 @@ pub(super) fn cases(runner: &mut Runner) {
                         GroupBitmap
                     });
                 } else {
-                    steps.push(if screen {
-                        Text(1, b'B', 0, 0)
-                    } else {
-                        GroupText(b'B')
-                    });
+                    steps.push(if screen { Text(1, b'B', 0, 0) } else { GroupText(b'B') });
                 }
                 if screen {
                     steps.extend([ScreenCopy(attrs), End(1), End(0)]);
@@ -96,13 +82,7 @@ pub(super) fn generate(rng: &mut Rng, size: (usize, usize), steps: &mut Vec<Step
         if bitmap {
             steps.push(BitmapEnd);
         }
-        steps.extend([
-            Create(2),
-            consume_source(rng, size, 3, 2),
-            Render,
-            End(2),
-            End(3),
-        ]);
+        steps.extend([Create(2), consume_source(rng, size, 3, 2), Render, End(2), End(3)]);
     }
 }
 

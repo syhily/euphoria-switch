@@ -1,11 +1,7 @@
 use super::*;
 
 impl GfxState {
-    pub(super) fn collect_active_layers<'a>(
-        &'a self,
-        parts: &mut FrameParts<'a>,
-        f: &CompositorFrame,
-    ) {
+    pub(super) fn collect_active_layers<'a>(&'a self, parts: &mut FrameParts<'a>, f: &CompositorFrame) {
         let mut active_ids = std::mem::take(&mut parts.readers);
         for pass in &f.passes {
             if let PassTarget::Offscreen(id) = &pass.target {
@@ -37,17 +33,10 @@ impl GfxState {
         parts.active_ids = active_ids;
     }
 
-    pub(super) fn project_layers<'a>(
-        &'a self,
-        parts: &mut FrameParts<'a>,
-        f: &mut CompositorFrame,
-    ) {
+    pub(super) fn project_layers<'a>(&'a self, parts: &mut FrameParts<'a>, f: &mut CompositorFrame) {
         {
             let mut cache = self.windows_cache.borrow_mut();
-            if cache
-                .as_ref()
-                .is_none_or(|(rev, _)| *rev != self.windows_rev)
-            {
+            if cache.as_ref().is_none_or(|(rev, _)| *rev != self.windows_rev) {
                 let view: Vec<WindowState> = self.windows.values().cloned().collect();
                 *cache = Some((self.windows_rev, view));
             }
@@ -83,12 +72,12 @@ impl GfxState {
         let baked = self.baked_images.borrow();
         let copies = self.baked_copies.borrow();
         let mut extra = rustc_hash::FxHashSet::default();
-        for id in parts.active_ids.iter().chain(baked.keys()).chain(
-            self.copy_log
-                .iter()
-                .filter(|c| copies.contains(&c.id))
-                .map(|c| &c.dest),
-        ) {
+        for id in parts
+            .active_ids
+            .iter()
+            .chain(baked.keys())
+            .chain(self.copy_log.iter().filter(|c| copies.contains(&c.id)).map(|c| &c.dest))
+        {
             if let Some(node) = self.nodes.get(id) {
                 if node.hidden_leaf() && extra.insert(id) {
                     f.layers.push(project(node));
@@ -141,9 +130,7 @@ impl GfxState {
             if cache.as_ref().is_none_or(|(rev, _)| *rev != self.diags_rev) {
                 let view: Vec<error::FrameDiag> = {
                     let mut view: Vec<error::FrameDiag> = self.diags.values().cloned().collect();
-                    view.sort_by(|a, b| {
-                        (&a.code, &a.command, &a.detail).cmp(&(&b.code, &b.command, &b.detail))
-                    });
+                    view.sort_by(|a, b| (&a.code, &a.command, &a.detail).cmp(&(&b.code, &b.command, &b.detail)));
                     view
                 };
                 *cache = Some((self.diags_rev, view));
@@ -151,20 +138,14 @@ impl GfxState {
             f.diagnostics.clone_from(
                 &cache
                     .as_ref()
-                    .expect(
-                        "the diagnostic projection cache was already filled per generation above",
-                    )
+                    .expect("the diagnostic projection cache was already filled per generation above")
                     .1,
             );
         }
 
         let mut extra_diags = false;
         for (id, texts) in &self.text_draws {
-            let images = texts
-                .draws
-                .iter()
-                .filter(|draw| draw.image.is_some())
-                .count();
+            let images = texts.draws.iter().filter(|draw| draw.image.is_some()).count();
             if images > 0 {
                 extra_diags = true;
                 f.diagnostics.push(crate::error::FrameDiag::new(
@@ -182,9 +163,8 @@ impl GfxState {
         }
 
         if extra_diags {
-            f.diagnostics.sort_by(|a, b| {
-                (&a.code, &a.command, &a.detail).cmp(&(&b.code, &b.command, &b.detail))
-            });
+            f.diagnostics
+                .sort_by(|a, b| (&a.code, &a.command, &a.detail).cmp(&(&b.code, &b.command, &b.detail)));
         }
     }
 }

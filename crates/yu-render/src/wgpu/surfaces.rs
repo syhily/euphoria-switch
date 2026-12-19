@@ -1,13 +1,16 @@
 mod layer_surfaces;
-pub use layer_surfaces::LayerSurfaces;
-
-use std::collections::{BTreeMap, BTreeSet};
-use std::ops::{Deref, DerefMut};
+use std::collections::BTreeMap;
+use std::collections::BTreeSet;
+use std::ops::Deref;
+use std::ops::DerefMut;
 use std::rc::Rc;
-use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
+use std::sync::atomic::AtomicU64;
+use std::sync::atomic::Ordering;
 
-use yu_gfx::{LayerId, TextureRef};
+pub use layer_surfaces::LayerSurfaces;
+use yu_gfx::LayerId;
+use yu_gfx::TextureRef;
 
 use crate::wgpu::device::GpuContext;
 use crate::wgpu::pipelines::TARGET_FORMAT;
@@ -69,9 +72,7 @@ impl Content {
     }
 
     pub fn is_identity(&self) -> bool {
-        self.uv == [0.0, 0.0, 1.0, 1.0]
-            && self.width == self.tex.width
-            && self.height == self.tex.height
+        self.uv == [0.0, 0.0, 1.0, 1.0] && self.width == self.tex.width && self.height == self.tex.height
     }
 }
 

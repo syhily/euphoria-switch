@@ -3,11 +3,7 @@ pub fn pixel_size(bytes: &[u8]) -> Option<(u32, u32)> {
         let w = le32(&bytes[4..8]);
         let h = le32(&bytes[8..12]);
 
-        if w > 0
-            && h > 0
-            && w <= yu_format::ycg::MAX_DIMENSION
-            && h <= yu_format::ycg::MAX_DIMENSION
-        {
+        if w > 0 && h > 0 && w <= yu_format::ycg::MAX_DIMENSION && h <= yu_format::ycg::MAX_DIMENSION {
             return Some((w, h));
         }
     }

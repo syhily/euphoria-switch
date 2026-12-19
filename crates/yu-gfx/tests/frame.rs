@@ -10,10 +10,7 @@ fn v500_probe_order_maps_code_five_to_ydg() {
     assert_eq!(order[3], ImageFormat::Webp);
     assert_eq!(order[7], ImageFormat::Jpg);
     let legacy = probe_order_from_codes(&[1, 2, 5, 0, 0, 0, 0, 0]);
-    assert_eq!(
-        legacy,
-        vec![ImageFormat::Png, ImageFormat::Bmp, ImageFormat::Psb]
-    );
+    assert_eq!(legacy, vec![ImageFormat::Png, ImageFormat::Bmp, ImageFormat::Psb]);
 }
 
 #[test]

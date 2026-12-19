@@ -9,10 +9,7 @@ pub struct HookFont {
 
 pub(super) const HOOK_INI_MAX_BYTES: u64 = 256 * 1024;
 
-pub(super) fn attach_patch_font(
-    profile: &mut PatchProfile,
-    project: &Project,
-) -> Result<(), Failure> {
+pub(super) fn attach_patch_font(profile: &mut PatchProfile, project: &Project) -> Result<(), Failure> {
     if profile.font.is_some() {
         return Ok(());
     }
@@ -73,10 +70,7 @@ pub fn parse_hook_font(bytes: &[u8]) -> HookFont {
             continue;
         };
         let key = key.trim().to_ascii_lowercase();
-        let value = value
-            .trim()
-            .trim_matches(|ch| ch == '"' || ch == '\'')
-            .trim();
+        let value = value.trim().trim_matches(|ch| ch == '"' || ch == '\'').trim();
         if value.is_empty() {
             continue;
         }

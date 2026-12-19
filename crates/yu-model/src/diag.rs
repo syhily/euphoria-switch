@@ -1,4 +1,7 @@
-use yu_diag::{Boundary, Diag, Loc, Severity};
+use yu_diag::Boundary;
+use yu_diag::Diag;
+use yu_diag::Loc;
+use yu_diag::Severity;
 
 use crate::code;
 

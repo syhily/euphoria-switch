@@ -1,5 +1,6 @@
 use crate::source::FontSource;
-use crate::style::{Kerning, TextStyle};
+use crate::style::Kerning;
+use crate::style::TextStyle;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct PlacedGlyph {
@@ -33,10 +34,7 @@ impl TextLayout for HorizontalLayout {
         let mut prev: Option<u16> = None;
 
         let upem = if self.kerning == Kerning::Font {
-            source
-                .units_per_em(style.face)
-                .ok()
-                .filter(|&units| units != 0)
+            source.units_per_em(style.face).ok().filter(|&units| units != 0)
         } else {
             None
         };

@@ -21,15 +21,9 @@ pub(crate) fn extract_character_rows(
     for (pc, group) in script.groups.iter().enumerate() {
         let labels = group_literals(group, args, codec, tunnel);
         let is_gosub = group.command.eq_ignore_ascii_case("GOSUB");
-        let has_name = is_gosub
-            && labels
-                .iter()
-                .any(|text| text.eq_ignore_ascii_case(name_api));
-        let has_mark = is_gosub
-            && !mark_api.is_empty()
-            && labels
-                .iter()
-                .any(|text| text.eq_ignore_ascii_case(mark_api));
+        let has_name = is_gosub && labels.iter().any(|text| text.eq_ignore_ascii_case(name_api));
+        let has_mark =
+            is_gosub && !mark_api.is_empty() && labels.iter().any(|text| text.eq_ignore_ascii_case(mark_api));
         if has_name {
             let params = group_arg_literals(group, args, codec, tunnel);
             let display = params.get(match_arg).cloned().flatten().unwrap_or_default();

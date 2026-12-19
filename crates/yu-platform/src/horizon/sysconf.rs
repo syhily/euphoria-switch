@@ -1,4 +1,5 @@
 use core::ffi::c_int;
+
 use libc::c_long;
 
 const PAGE_SIZE_QUERY: c_int = 8;
@@ -12,7 +13,7 @@ unsafe extern "C" {
     fn svcGetInfo(out: *mut u64, id0: u32, handle: u32, id1: u64) -> u32;
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 extern "C" fn sysconf(name: c_int) -> c_long {
     if name == PAGE_SIZE_QUERY {
         return PAGE_SIZE;

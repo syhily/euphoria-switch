@@ -1,11 +1,18 @@
 use yu_format::Codec;
 use yu_test_support::evidence;
 use yu_test_support::evidence::get;
-use yu_vm::vm::handlers::helpers::{
-    ascii_case, compound, copy_chars, count_csv_cells, count_csv_cells_0466, csv_line_count_0466,
-    cut_chars, fullwidth_case, math3d_project, parse_csv_cells, parse_csv_cells_lined,
-    str_char_count_with,
-};
+use yu_vm::vm::handlers::helpers::ascii_case;
+use yu_vm::vm::handlers::helpers::compound;
+use yu_vm::vm::handlers::helpers::copy_chars;
+use yu_vm::vm::handlers::helpers::count_csv_cells;
+use yu_vm::vm::handlers::helpers::count_csv_cells_0466;
+use yu_vm::vm::handlers::helpers::csv_line_count_0466;
+use yu_vm::vm::handlers::helpers::cut_chars;
+use yu_vm::vm::handlers::helpers::fullwidth_case;
+use yu_vm::vm::handlers::helpers::math3d_project;
+use yu_vm::vm::handlers::helpers::parse_csv_cells;
+use yu_vm::vm::handlers::helpers::parse_csv_cells_lined;
+use yu_vm::vm::handlers::helpers::str_char_count_with;
 
 #[test]
 fn let_compound_ops_match_the_0474_operator_table() {
@@ -95,10 +102,7 @@ fn flow_let_ops_vectors_are_identical_on_the_game_build() {
     }
     let diff = evidence!("p0_flow_let_ops_vectors_game_diff.flat.tsv");
     assert_eq!(get(&diff, "differing_leaves"), "1");
-    assert_eq!(
-        get(&diff, "leaves.0.path"),
-        "\"let_ops.float.%=.0.1 %= 0.2.fault\""
-    );
+    assert_eq!(get(&diff, "leaves.0.path"), "\"let_ops.float.%=.0.1 %= 0.2.fault\"");
     assert_eq!(get(&diff, "identical_cases"), "3");
     let check = evidence!("sdk_game_address_check.flat.tsv");
     for (twin, cmd) in [
@@ -173,18 +177,9 @@ fn lined_cells_carry_one_based_line_numbers() {
 #[test]
 fn csvinfo_0466_counts_eof_cell_and_filters_line() {
     assert_eq!(count_csv_cells_0466(b"a,b\r\nc,d", Codec::Cp932, None), 4);
-    assert_eq!(
-        count_csv_cells_0466(b"a,b\r\nc,d", Codec::Cp932, Some(1)),
-        2
-    );
-    assert_eq!(
-        count_csv_cells_0466(b"a,b\r\nc,d", Codec::Cp932, Some(2)),
-        2
-    );
-    assert_eq!(
-        count_csv_cells_0466(b"a,b\r\nc,d", Codec::Cp932, Some(3)),
-        0
-    );
+    assert_eq!(count_csv_cells_0466(b"a,b\r\nc,d", Codec::Cp932, Some(1)), 2);
+    assert_eq!(count_csv_cells_0466(b"a,b\r\nc,d", Codec::Cp932, Some(2)), 2);
+    assert_eq!(count_csv_cells_0466(b"a,b\r\nc,d", Codec::Cp932, Some(3)), 0);
 
     assert_eq!(count_csv_cells_0466(b"a\r\n\r\n", Codec::Cp932, None), 1);
 }
@@ -211,14 +206,8 @@ fn varact_copy_cut_count_cp932_characters_from_one() {
 #[test]
 fn varact_upper_lower_touch_ascii_half_width_only() {
     let mixed = b"aZ\x82\x81\x82\x79\x82\xa01";
-    assert_eq!(
-        ascii_case(mixed, true, Codec::Cp932),
-        b"AZ\x82\x81\x82\x79\x82\xa01"
-    );
-    assert_eq!(
-        ascii_case(mixed, false, Codec::Cp932),
-        b"az\x82\x81\x82\x79\x82\xa01"
-    );
+    assert_eq!(ascii_case(mixed, true, Codec::Cp932), b"AZ\x82\x81\x82\x79\x82\xa01");
+    assert_eq!(ascii_case(mixed, false, Codec::Cp932), b"az\x82\x81\x82\x79\x82\xa01");
     assert_eq!(ascii_case(b"\xb1\xb2", true, Codec::Cp932), b"\xb1\xb2");
 }
 
@@ -232,17 +221,13 @@ fn varact_full_width_case_is_a_port_contract() {
         fullwidth_case(b"\x82\x60\x82\x61\x82\x79", false, Codec::Cp932),
         b"\x82\x81\x82\x82\x82\x9a"
     );
-    assert_eq!(
-        fullwidth_case(b"ab\x82\xa0", true, Codec::Cp932),
-        b"AB\x82\xa0"
-    );
+    assert_eq!(fullwidth_case(b"ab\x82\xa0", true, Codec::Cp932), b"AB\x82\xa0");
 }
 
 #[test]
 fn math3d_project_matches_euphoria_hd_unicorn_vectors() {
     let evidence = evidence!("p1_math3d_and_blends_vectors.flat.tsv");
-    let array =
-        |path: &str| -> Vec<f64> { yu_test_support::evidence::floats(get(&evidence, path)) };
+    let array = |path: &str| -> Vec<f64> { yu_test_support::evidence::floats(get(&evidence, path)) };
     let ints = |path: &str| -> Vec<i64> { yu_test_support::evidence::ints(get(&evidence, path)) };
     let mut names: Vec<&str> = Vec::new();
     for (path, _) in &evidence {
@@ -257,10 +242,7 @@ fn math3d_project_matches_euphoria_hd_unicorn_vectors() {
     let mut checked = 0;
     for name in names {
         let case = format!("euphoria_hd_math3d.{name}");
-        if !evidence
-            .iter()
-            .any(|(path, _)| path == &format!("{case}.int_in"))
-        {
+        if !evidence.iter().any(|(path, _)| path == &format!("{case}.int_in")) {
             continue;
         }
         let int_in = ints(&format!("{case}.int_in"));

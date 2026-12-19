@@ -1,7 +1,12 @@
 use yu_format::codec::Codec;
-use yu_format::text::{
-    CharMap, CodecConfig, StringDomain, TextCodec, TextRule, TextTransform, TunnelTable, *,
-};
+use yu_format::text::CharMap;
+use yu_format::text::CodecConfig;
+use yu_format::text::StringDomain;
+use yu_format::text::TextCodec;
+use yu_format::text::TextRule;
+use yu_format::text::TextTransform;
+use yu_format::text::TunnelTable;
+use yu_format::text::*;
 
 fn utf16le(chars: &[char]) -> Vec<u8> {
     let mut out = Vec::new();

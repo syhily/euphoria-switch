@@ -1,7 +1,12 @@
-use std::path::{Path, PathBuf};
+use std::path::Path;
+use std::path::PathBuf;
 
 use yu_format::Codec as TextCodec;
-use yu_vfs::{Codec, DataSource, EntryKind, LookupKey, YpfSource};
+use yu_vfs::Codec;
+use yu_vfs::DataSource;
+use yu_vfs::EntryKind;
+use yu_vfs::LookupKey;
+use yu_vfs::YpfSource;
 
 fn decode(name: &[u8]) -> String {
     TextCodec::Cp932.decode_lossy(name).0.into_iter().collect()
@@ -9,13 +14,8 @@ fn decode(name: &[u8]) -> String {
 
 fn main() {
     let mut args = std::env::args().skip(1);
-    let pack = args
-        .next()
-        .expect("usage: ypf-unpack <pack.ypf> <out-dir> [--list]");
-    let out = PathBuf::from(
-        args.next()
-            .expect("usage: ypf-unpack <pack.ypf> <out-dir> [--list]"),
-    );
+    let pack = args.next().expect("usage: ypf-unpack <pack.ypf> <out-dir> [--list]");
+    let out = PathBuf::from(args.next().expect("usage: ypf-unpack <pack.ypf> <out-dir> [--list]"));
     let list_only = args.next().as_deref() == Some("--list");
 
     let source = YpfSource::open(Path::new(&pack), Codec::Cp932).expect("open pack");

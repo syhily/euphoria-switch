@@ -1,11 +1,7 @@
 use super::*;
 
 impl Vm {
-    pub(crate) fn op_movieinfo(
-        &mut self,
-        st: &mut ExecState,
-        cmd: &Cmd,
-    ) -> Result<StepOutcome, VmError> {
+    pub(crate) fn op_movieinfo(&mut self, st: &mut ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
         let params: &[String] = &cmd.param_names;
         let mut targets: Vec<crate::expr::LValue> = Vec::new();
         let mut event_args: Vec<ArgValue> = Vec::new();
@@ -16,10 +12,7 @@ impl Vm {
             if w.rec.length == 0 {
                 continue;
             }
-            let pname = params
-                .get(usize::from(w.rec.kind))
-                .map(String::as_str)
-                .unwrap_or("");
+            let pname = params.get(usize::from(w.rec.kind)).map(String::as_str).unwrap_or("");
             if pname == "LET" {
                 let lv = self.eval_lvalue_window(st, w)?;
                 let var = self.canonical_var(lv.var);

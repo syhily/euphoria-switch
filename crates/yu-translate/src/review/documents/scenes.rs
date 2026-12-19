@@ -25,11 +25,7 @@ fn word_scene(key: &str) -> Option<u32> {
 
 impl Index {
     pub(in crate::review) fn link_choices(&mut self) {
-        let binding = self
-            .docs
-            .get("binding:choices")
-            .cloned()
-            .unwrap_or_default();
+        let binding = self.docs.get("binding:choices").cloned().unwrap_or_default();
         for keys in &self.contract.bindings.choices {
             let doc = format!("choice:{}", keys[0]);
             let title = format!("选项 {}", keys[0]);
@@ -107,17 +103,12 @@ impl Index {
                 }
                 ("阶段|场号范围|剧情|对读重点", [_, scope, _, _])
                 | ("场景|类型|事件|审校要点", [scope, "H" | "情感", _, _]) => {
-                    ensure!(
-                        !numbers(scope).is_empty(),
-                        "scenes.md:{n} invalid scene range"
-                    );
+                    ensure!(!numbers(scope).is_empty(), "scenes.md:{n} invalid scene range");
                     self.guide_row("scenes.md", section, n, line);
                 }
                 ("场景|H 行|主要说话人|样例 key", [scene, h, speakers, key]) => {
                     ensure!(
-                        section
-                            .strip_prefix("seg")
-                            .is_some_and(|s| s.parse::<u32>().is_ok()),
+                        section.strip_prefix("seg").is_some_and(|s| s.parse::<u32>().is_ok()),
                         "scenes.md:{n} missing segment heading"
                     );
                     let sid = scene
@@ -144,10 +135,7 @@ impl Index {
                         "scenes.md:{n} duplicate scene number {scene}"
                     );
                 }
-                (
-                    "核对方式|事件|对应 key|取舍依据",
-                    [mode @ ("逐字" | "对读"), title, coords, note],
-                ) => {
+                ("核对方式|事件|对应 key|取舍依据", [mode @ ("逐字" | "对读"), title, coords, note]) => {
                     let keys: Vec<_> = coords
                         .split('、')
                         .map(|s| s.trim().trim_matches('`').to_owned())
@@ -162,10 +150,7 @@ impl Index {
                     );
                     let doc = format!("scenes.md:L{n}");
                     for key in &keys {
-                        ensure!(
-                            word_scene(key).is_some(),
-                            "scenes.md:{n} invalid link coordinate {key}"
-                        );
+                        ensure!(word_scene(key).is_some(), "scenes.md:{n} invalid link coordinate {key}");
                         self.refs.entry(key.clone()).or_default().push(doc.clone());
                     }
                     self.docs.insert(doc.clone(),json!({"id":doc,"title":format!("{mode} · {title}"),"path":source_path("scenes.md"),"line":n,"kind":"link","excerpt":note}));
@@ -186,10 +171,7 @@ impl Index {
         let keys: BTreeSet<_> = rows.iter().map(key).collect();
         for k in &keys {
             if let Some(id) = word_scene(k) {
-                ensure!(
-                    self.scenes.contains_key(&id),
-                    "scenes.md missing scene s{id}"
-                );
+                ensure!(self.scenes.contains_key(&id), "scenes.md missing scene s{id}");
             }
         }
         for (&id, info) in &self.scenes {
@@ -223,18 +205,12 @@ impl Index {
             "scene samples {}, exact replay groups {exact}, parallel-reading groups {}, voice decisions {}",
             self.scenes.len(),
             self.links.len() - exact,
-            self.docs
-                .values()
-                .filter(|doc| doc["kind"] == "voice")
-                .count()
+            self.docs.values().filter(|doc| doc["kind"] == "voice").count()
         )
     }
 
     pub fn mismatches(&self, rows: &[Value]) -> Vec<&SceneLink> {
-        let by_key: BTreeMap<_, _> = rows
-            .iter()
-            .map(|r| (key(r), r["translation"].as_str()))
-            .collect();
+        let by_key: BTreeMap<_, _> = rows.iter().map(|r| (key(r), r["translation"].as_str())).collect();
         self.links
             .iter()
             .filter(|g| {

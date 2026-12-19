@@ -1,5 +1,6 @@
 mod blend;
-pub use blend::{blend, blend_pixel_isolated};
+pub use blend::blend;
+pub use blend::blend_pixel_isolated;
 mod row_kernel;
 pub use row_kernel::RowKernel;
 
@@ -72,11 +73,7 @@ pub fn table(mode: BlendMode, d: i32, s: i32) -> i32 {
 
 #[inline]
 fn pixel_eff(sa: i32, a: i32) -> i32 {
-    if a >= 256 {
-        sa + 1
-    } else {
-        (sa + 1) * a >> 8
-    }
+    if a >= 256 { sa + 1 } else { (sa + 1) * a >> 8 }
 }
 
 #[inline]
@@ -95,22 +92,14 @@ fn normal_opaque(dst: [u8; 4], src: [u8; 4], a: i32, mmx: bool) -> [u8; 4] {
 }
 
 #[inline]
-fn normal_pixel_mmx(
-    dst: [u8; 4],
-    src: [u8; 4],
-    a: i32,
-    build: KernelBuild,
-    carry: &mut [u32; 4],
-) -> [u8; 4] {
+fn normal_pixel_mmx(dst: [u8; 4], src: [u8; 4], a: i32, build: KernelBuild, carry: &mut [u32; 4]) -> [u8; 4] {
     let sa = u32::from(src[3]);
     if a >= 256 {
         if build == KernelBuild::Game {
             let words = std::array::from_fn::<u32, 4, _>(|c| (u32::from(dst[c]) << 8) | carry[c]);
             let product = std::array::from_fn::<u32, 4, _>(|c| hi(words[c], 256 - sa));
             *carry = mm3_thread(product);
-            return std::array::from_fn(|c| {
-                sat((u32::from(src[c]) * (sa + 1) >> 8) as i32 + product[c] as i32)
-            });
+            return std::array::from_fn(|c| sat((u32::from(src[c]) * (sa + 1) >> 8) as i32 + product[c] as i32));
         }
         let factor = (sa << 8) | u32::from(src[0]);
         return std::array::from_fn(|c| {
@@ -131,20 +120,10 @@ fn normal_pixel_mmx(
 
 #[inline(always)]
 fn mm3_thread(product: [u32; 4]) -> [u32; 4] {
-    [
-        product[1] & 0xff,
-        product[2] >> 8,
-        product[2] & 0xff,
-        product[1] >> 8,
-    ]
+    [product[1] & 0xff, product[2] >> 8, product[2] & 0xff, product[1] >> 8]
 }
 
-fn screen_full_mmx(
-    dst: [u8; 4],
-    src: [u8; 4],
-    carry: &mut [u32; 4],
-    build: KernelBuild,
-) -> [u8; 4] {
+fn screen_full_mmx(dst: [u8; 4], src: [u8; 4], carry: &mut [u32; 4], build: KernelBuild) -> [u8; 4] {
     let words = [
         (u32::from(dst[0]) << 8) | (carry[1] & 0xff),
         u32::from(dst[1]) << 8,
@@ -153,9 +132,7 @@ fn screen_full_mmx(
     ];
     let bump = u32::from(build == KernelBuild::Game);
     let product = std::array::from_fn(|c| hi(words[c], u32::from(src[c]) + bump));
-    let out = std::array::from_fn(|c| {
-        sat(i32::from(dst[c]) + (i32::from(src[c]) - product[c] as i32).max(0))
-    });
+    let out = std::array::from_fn(|c| sat(i32::from(dst[c]) + (i32::from(src[c]) - product[c] as i32).max(0)));
     *carry = product;
     out
 }
@@ -200,11 +177,7 @@ fn normal_pixel_mmx_part(dst: [u8; 4], src: [u8; 4], a: i32) -> [u8; 4] {
 #[inline(always)]
 fn normal_pixel_scalar(dst: [u8; 4], src: [u8; 4], full: bool, a: i32) -> [u8; 4] {
     let sa = i32::from(src[3]);
-    let eff = if full {
-        sa + 1
-    } else {
-        (((sa * a) >> 8) & 0xff) + 1
-    };
+    let eff = if full { sa + 1 } else { (((sa * a) >> 8) & 0xff) + 1 };
     let mut out = dst;
     for c in 0..3 {
         out[c] = sat(lerp(i32::from(dst[c]), i32::from(src[c]), eff));

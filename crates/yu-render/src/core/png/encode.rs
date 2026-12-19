@@ -1,7 +1,13 @@
+use std::fs;
+use std::io;
 use std::path::Path;
-use std::{fs, io};
 
-use rusty_png::{BitDepth, ColorType, Compression, Encoder, EncodingError, FilterType};
+use rusty_png::BitDepth;
+use rusty_png::ColorType;
+use rusty_png::Compression;
+use rusty_png::Encoder;
+use rusty_png::EncodingError;
+use rusty_png::FilterType;
 
 use crate::core::surface::Surface;
 

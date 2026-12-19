@@ -1,4 +1,4 @@
-mod index_group;
+mod index;
 
 use super::*;
 
@@ -32,9 +32,7 @@ fn rows<'a>(raw: &'a str, section: &str, header: &[&str]) -> Result<Vec<(usize, 
         let n = i + 1;
         let cells: Vec<_> = line.trim_matches('|').split('|').map(str::trim).collect();
         ensure!(
-            line.ends_with('|')
-                && cells.len() == header.len()
-                && cells.iter().all(|s| !s.is_empty()),
+            line.ends_with('|') && cells.len() == header.len() && cells.iter().all(|s| !s.is_empty()),
             "{section}:L{n} invalid column count or content"
         );
         if !found {

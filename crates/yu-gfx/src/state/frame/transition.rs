@@ -1,11 +1,7 @@
 use super::*;
 
 impl GfxState {
-    pub(crate) fn transition_pair<'a>(
-        &'a self,
-        tid: &'a LayerId,
-        cache: &mut ProbeCache<'a>,
-    ) -> Option<TextureRef> {
+    pub(crate) fn transition_pair<'a>(&'a self, tid: &'a LayerId, cache: &mut ProbeCache<'a>) -> Option<TextureRef> {
         self.nodes.get(tid).and_then(|n| {
             if n.layer.is_group() {
                 if self.group_has_visible_content(tid, cache) {
@@ -34,26 +30,18 @@ impl GfxState {
 
     pub(crate) fn transition_mask_base_uncached(&self, tid: &LayerId) -> Option<TextureRef> {
         let node = self.nodes.get(tid)?;
-        if !matches!(
-            node.layer.texture,
-            TextureRef::None | TextureRef::SolidBlack1x1
-        ) {
+        if !matches!(node.layer.texture, TextureRef::None | TextureRef::SolidBlack1x1) {
             return Some(node.layer.texture.clone());
         }
         self.image_log.iter().rev().find_map(|op| {
             if op.target.as_ref() != Some(tid) || op.status != OpStatus::Executable {
                 return None;
             }
-            if !matches!(
-                op.action,
-                ImageAction::SizeNearest | ImageAction::SizeBilinear
-            ) {
+            if !matches!(op.action, ImageAction::SizeNearest | ImageAction::SizeBilinear) {
                 return None;
             }
             match &op.source_texture {
-                Some(texture)
-                    if !matches!(texture, TextureRef::None | TextureRef::SolidBlack1x1) =>
-                {
+                Some(texture) if !matches!(texture, TextureRef::None | TextureRef::SolidBlack1x1) => {
                     Some(texture.clone())
                 }
                 _ => None,

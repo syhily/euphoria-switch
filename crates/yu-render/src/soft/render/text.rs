@@ -50,16 +50,11 @@ pub(super) fn compose_source_texts(
     let images = text_images_for_draws(textures, &draws);
     let key = LayerId::new([source.as_bytes(), b"\0#t"].concat());
     let base = Rc::new(base);
-    let (composed, _stats) = st.text.compose_layer_cached_assets(
-        &key,
-        texts_signature,
-        base_key,
-        dims,
-        &draws,
-        None,
-        &images,
-        || Ok(Rc::clone(&base)),
-    )?;
+    let (composed, _stats) =
+        st.text
+            .compose_layer_cached_assets(&key, texts_signature, base_key, dims, &draws, None, &images, || {
+                Ok(Rc::clone(&base))
+            })?;
     Ok(composed.map_or(base, |composed| composed.texture))
 }
 
@@ -85,10 +80,7 @@ pub(super) fn layer_surface(
             .filter(|_| !st.text_override_ids.contains(id))
         {
             let provenance_ok = match fallback {
-                Some(fallback) => st
-                    .override_bases
-                    .get(id)
-                    .map_or(!replaced, |base| base == fallback),
+                Some(fallback) => st.override_bases.get(id).map_or(!replaced, |base| base == fallback),
                 None => true,
             };
             if provenance_ok {
@@ -111,9 +103,7 @@ pub(super) fn layer_surface(
             .resolve_movie(asset, *frame)
             .map(Surface::from_texture)
             .map_err(|diag| diag.code.to_string()),
-        TextureRef::SolidBlack1x1 => Ok(Surface::from_texture(&solid_fill_texture(
-            layer.map(|l| l.as_ref()),
-        ))),
+        TextureRef::SolidBlack1x1 => Ok(Surface::from_texture(&solid_fill_texture(layer.map(|l| l.as_ref())))),
         TextureRef::Snapshot(copy_id) => snapshots
             .get(copy_id)
             .map(|surface| (**surface).clone())
@@ -130,11 +120,7 @@ pub(super) fn apply_layer_text(
     layer: &Layer,
     st: &mut RenderState,
 ) {
-    let draws: Vec<&TextDraw> = frame
-        .text_draws
-        .iter()
-        .filter(|d| d.target == layer.id)
-        .collect();
+    let draws: Vec<&TextDraw> = frame.text_draws.iter().filter(|d| d.target == layer.id).collect();
     let layout = frame
         .text_layout
         .as_ref()
@@ -174,19 +160,13 @@ pub(super) fn apply_layer_text(
     let composed = match dims {
         Ok(dims) => {
             let overrides = &st.texture_overrides;
-            st.text.compose_layer_cached_assets(
-                &layer.id,
-                revision,
-                base_key,
-                dims,
-                &draws,
-                layout,
-                &images,
-                || match overrides.get(&layer.id) {
-                    Some(t) => Ok(t.clone()),
-                    None => layer_base(textures, snapshots, layer).map(Rc::new),
-                },
-            )
+            st.text
+                .compose_layer_cached_assets(&layer.id, revision, base_key, dims, &draws, layout, &images, || {
+                    match overrides.get(&layer.id) {
+                        Some(t) => Ok(t.clone()),
+                        None => layer_base(textures, snapshots, layer).map(Rc::new),
+                    }
+                })
         }
         Err(reason) => Err(reason),
     };
@@ -205,8 +185,7 @@ pub(super) fn apply_layer_text(
         }
     };
     if let Some(composed) = composed {
-        st.texture_overrides
-            .insert(layer.id.clone(), composed.texture);
+        st.texture_overrides.insert(layer.id.clone(), composed.texture);
         st.text_override_ids.insert(layer.id.clone());
     }
 }

@@ -1,5 +1,6 @@
 use yu_format::Codec;
-use yu_vm::other::handlers::text::{normalize_text_file_path, text_file_lines};
+use yu_vm::other::handlers::text::normalize_text_file_path;
+use yu_vm::other::handlers::text::text_file_lines;
 
 #[test]
 fn utf8_invalid_lead_does_not_hide_ascii_path_bytes() {
@@ -87,8 +88,5 @@ fn lf_cr_and_mixed_terminators() {
 
 #[test]
 fn empty_file_keeps_terminator_rows() {
-    assert_eq!(
-        text_file_lines(b""),
-        vec![b"\r".to_vec(), Vec::new(), Vec::new()]
-    );
+    assert_eq!(text_file_lines(b""), vec![b"\r".to_vec(), Vec::new(), Vec::new()]);
 }

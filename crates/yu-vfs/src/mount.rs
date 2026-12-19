@@ -1,5 +1,11 @@
-use crate::{missing, not_dir, Codec, DataSource, Entry, LookupKey};
 use yu_diag::Diag;
+
+use crate::Codec;
+use crate::DataSource;
+use crate::Entry;
+use crate::LookupKey;
+use crate::missing;
+use crate::not_dir;
 
 pub struct Mount {
     codec: Codec,

@@ -5,11 +5,7 @@ impl PipelineCache {
         self.transition_mask_normal_pipelines.get(pass)?.as_ref()
     }
 
-    pub fn ensure_transition_mask_normal_pipeline(
-        &mut self,
-        ctx: &GpuContext,
-        pass: usize,
-    ) -> Result<bool, Diag> {
+    pub fn ensure_transition_mask_normal_pipeline(&mut self, ctx: &GpuContext, pass: usize) -> Result<bool, Diag> {
         if pass > 1 {
             return Ok(false);
         }
@@ -27,32 +23,31 @@ impl PipelineCache {
             operation: wgpu::BlendOperation::Add,
         };
         let pipeline = ctx.checked(code::TARGET, "transition mask normal pipeline", || {
-            ctx.device
-                .create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-                    multiview_mask: None,
-                    label: Some("yu-backend-wgpu transition mask normal"),
-                    layout: Some(&self.transition_pipeline_layout),
-                    vertex: vertex_state(&self.transition_mask_normal_shader),
-                    primitive: primitive_state(),
-                    depth_stencil: None,
-                    multisample: wgpu::MultisampleState::default(),
-                    fragment: Some(wgpu::FragmentState {
-                        module: &self.transition_mask_normal_shader,
-                        entry_point: Some(if pass == 0 { "fs_main" } else { "fs_add" }),
-                        compilation_options: wgpu::PipelineCompilationOptions::default(),
-                        targets: &[Some(wgpu::ColorTargetState {
-                            format: TARGET_FORMAT,
-                            blend: Some(wgpu::BlendState {
-                                color: component,
-                                alpha: component,
-                            }),
-                            write_mask: wgpu::ColorWrites::RED
-                                .union(wgpu::ColorWrites::GREEN)
-                                .union(wgpu::ColorWrites::BLUE),
-                        })],
-                    }),
-                    cache: None,
-                })
+            ctx.device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+                multiview_mask: None,
+                label: Some("yu-backend-wgpu transition mask normal"),
+                layout: Some(&self.transition_pipeline_layout),
+                vertex: vertex_state(&self.transition_mask_normal_shader),
+                primitive: primitive_state(),
+                depth_stencil: None,
+                multisample: wgpu::MultisampleState::default(),
+                fragment: Some(wgpu::FragmentState {
+                    module: &self.transition_mask_normal_shader,
+                    entry_point: Some(if pass == 0 { "fs_main" } else { "fs_add" }),
+                    compilation_options: wgpu::PipelineCompilationOptions::default(),
+                    targets: &[Some(wgpu::ColorTargetState {
+                        format: TARGET_FORMAT,
+                        blend: Some(wgpu::BlendState {
+                            color: component,
+                            alpha: component,
+                        }),
+                        write_mask: wgpu::ColorWrites::RED
+                            .union(wgpu::ColorWrites::GREEN)
+                            .union(wgpu::ColorWrites::BLUE),
+                    })],
+                }),
+                cache: None,
+            })
         })?;
         self.transition_mask_normal_pipelines[pass] = Some(pipeline);
         self.total_pipelines_created += 1;
@@ -89,27 +84,26 @@ impl PipelineCache {
         };
         let label = format!("yu-backend-wgpu {} {}", label, mode.name());
         let pipeline = ctx.checked(code::TARGET, "transition pipeline", || {
-            ctx.device
-                .create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-                    multiview_mask: None,
-                    label: Some(&label),
-                    layout: Some(&self.transition_pipeline_layout),
-                    vertex: vertex_state(shader),
-                    primitive: primitive_state(),
-                    depth_stencil: None,
-                    multisample: wgpu::MultisampleState::default(),
-                    fragment: Some(wgpu::FragmentState {
-                        module: shader,
-                        entry_point: Some("fs_main"),
-                        compilation_options: wgpu::PipelineCompilationOptions::default(),
-                        targets: &[Some(wgpu::ColorTargetState {
-                            format: TARGET_FORMAT,
-                            blend: Some(blend),
-                            write_mask: wgpu::ColorWrites::ALL,
-                        })],
-                    }),
-                    cache: None,
-                })
+            ctx.device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+                multiview_mask: None,
+                label: Some(&label),
+                layout: Some(&self.transition_pipeline_layout),
+                vertex: vertex_state(shader),
+                primitive: primitive_state(),
+                depth_stencil: None,
+                multisample: wgpu::MultisampleState::default(),
+                fragment: Some(wgpu::FragmentState {
+                    module: shader,
+                    entry_point: Some("fs_main"),
+                    compilation_options: wgpu::PipelineCompilationOptions::default(),
+                    targets: &[Some(wgpu::ColorTargetState {
+                        format: TARGET_FORMAT,
+                        blend: Some(blend),
+                        write_mask: wgpu::ColorWrites::ALL,
+                    })],
+                }),
+                cache: None,
+            })
         })?;
         match variant {
             TransitionVariant::PsC => {
@@ -176,32 +170,31 @@ impl PipelineCache {
             return Ok(());
         }
         let pipeline = ctx.checked(code::TARGET, "lerp pipeline", || {
-            ctx.device
-                .create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-                    multiview_mask: None,
-                    label: Some("yu-backend-wgpu lerp"),
-                    layout: Some(&self.lerp_pipeline_layout),
-                    vertex: wgpu::VertexState {
-                        module: &self.lerp_shader,
-                        entry_point: Some("vs_main"),
-                        compilation_options: wgpu::PipelineCompilationOptions::default(),
-                        buffers: &[],
-                    },
-                    primitive: primitive_state(),
-                    depth_stencil: None,
-                    multisample: wgpu::MultisampleState::default(),
-                    fragment: Some(wgpu::FragmentState {
-                        module: &self.lerp_shader,
-                        entry_point: Some("fs_main"),
-                        compilation_options: wgpu::PipelineCompilationOptions::default(),
-                        targets: &[Some(wgpu::ColorTargetState {
-                            format: TARGET_FORMAT,
-                            blend: None,
-                            write_mask: wgpu::ColorWrites::ALL,
-                        })],
-                    }),
-                    cache: None,
-                })
+            ctx.device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+                multiview_mask: None,
+                label: Some("yu-backend-wgpu lerp"),
+                layout: Some(&self.lerp_pipeline_layout),
+                vertex: wgpu::VertexState {
+                    module: &self.lerp_shader,
+                    entry_point: Some("vs_main"),
+                    compilation_options: wgpu::PipelineCompilationOptions::default(),
+                    buffers: &[],
+                },
+                primitive: primitive_state(),
+                depth_stencil: None,
+                multisample: wgpu::MultisampleState::default(),
+                fragment: Some(wgpu::FragmentState {
+                    module: &self.lerp_shader,
+                    entry_point: Some("fs_main"),
+                    compilation_options: wgpu::PipelineCompilationOptions::default(),
+                    targets: &[Some(wgpu::ColorTargetState {
+                        format: TARGET_FORMAT,
+                        blend: None,
+                        write_mask: wgpu::ColorWrites::ALL,
+                    })],
+                }),
+                cache: None,
+            })
         })?;
         self.lerp_pipeline = Some(pipeline);
         self.total_pipelines_created += 1;

@@ -11,11 +11,7 @@ pub(crate) fn windows_error(cmd: &Cmd, detail: &str) -> yu_diag::Diag {
     diag::fatal(
         code::rt::CMD_WINDOWS,
         Boundary::Script,
-        format!(
-            "{}: {detail} (actually got {} windows)",
-            cmd.name,
-            cmd.windows.len()
-        ),
+        format!("{}: {detail} (actually got {} windows)", cmd.name, cmd.windows.len()),
     )
 }
 
@@ -44,12 +40,7 @@ pub fn cut_chars(bytes: &[u8], pos: usize, len: usize, codec: yu_format::Codec) 
     out
 }
 
-pub(crate) fn slice_chars_with(
-    codec: yu_format::Codec,
-    bytes: &[u8],
-    start: usize,
-    end: usize,
-) -> Vec<u8> {
+pub(crate) fn slice_chars_with(codec: yu_format::Codec, bytes: &[u8], start: usize, end: usize) -> Vec<u8> {
     if start >= end {
         return Vec::new();
     }

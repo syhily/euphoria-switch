@@ -3,18 +3,23 @@ pub use segments::Segments;
 mod walk_v2;
 use walk_v2::walk_v2;
 mod decode;
-pub use decode::decode;
-
 use std::borrow::Cow;
 
-use yu_diag::{Boundary, Diag};
+pub use decode::decode;
+use yu_diag::Boundary;
+use yu_diag::Diag;
 
+use crate::Codec;
+use crate::DecodedScript;
+use crate::Group;
+use crate::LabelRef;
+use crate::LabelTable;
+use crate::Window;
 use crate::code;
-use crate::container::{truncated, u32_at};
+use crate::container::truncated;
+use crate::container::u32_at;
 use crate::key::xor_segment;
 use crate::yscm::CommandTable;
-
-use crate::{Codec, DecodedScript, Group, LabelRef, LabelTable, Window};
 
 const V2_MIN: u32 = 200;
 const V2_MAX: u32 = 300;
@@ -124,18 +129,11 @@ fn returncode_op(table: &CommandTable, origin: &[u8]) -> Result<u8, Diag> {
         .ok_or_else(|| {
             Diag::fatal(code::YBN_OPCODE, Boundary::Format)
                 .at_data(origin, 0)
-                .with_detail(
-                    "V2 decoding requires `RETURNCODE` in the ysc table (by name; no hardcoding)",
-                )
+                .with_detail("V2 decoding requires `RETURNCODE` in the ysc table (by name; no hardcoding)")
         })
 }
 
-pub fn v2_code_offsets(
-    data: &[u8],
-    key: &[u8; 4],
-    table: &CommandTable,
-    origin: &[u8],
-) -> Result<Vec<u32>, Diag> {
+pub fn v2_code_offsets(data: &[u8], key: &[u8; 4], table: &CommandTable, origin: &[u8]) -> Result<Vec<u32>, Diag> {
     let version = ystb_version(data, origin)?;
     if !is_v2(version) {
         return Err(Diag::fatal(code::YBN_LAYOUT, Boundary::Format)
@@ -148,12 +146,7 @@ pub fn v2_code_offsets(
     let code_end = checked_at(0x20, code_size, origin)?;
     let expr_end = checked_at(expr_offset, expr_size, origin)?;
     if expr_end > data.len() {
-        return Err(truncated(
-            origin,
-            expr_end,
-            data.len(),
-            "YSTB V2 expr region",
-        ));
+        return Err(truncated(origin, expr_end, data.len(), "YSTB V2 expr region"));
     }
     let mut code = data[0x20..code_end].to_vec();
     xor_segment(&mut code, key);
@@ -197,17 +190,12 @@ fn collect_label_refs(
         if size < 5 || end > args_data.len() || args_data[offset] != b'M' {
             continue;
         }
-        let len =
-            usize::from(u16::from(args_data[offset + 1]) | u16::from(args_data[offset + 2]) << 8);
+        let len = usize::from(u16::from(args_data[offset + 1]) | u16::from(args_data[offset + 2]) << 8);
         let start = offset + 3;
         let Some(end) = start.checked_add(len) else {
             continue;
         };
-        if end > args_data.len()
-            || len < 2
-            || args_data[start] != b'"'
-            || args_data[end - 1] != b'"'
-        {
+        if end > args_data.len() || len < 2 || args_data[start] != b'"' || args_data[end - 1] != b'"' {
             continue;
         }
         let inner = &args_data[start + 1..end - 1];

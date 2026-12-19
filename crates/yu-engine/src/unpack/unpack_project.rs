@@ -3,9 +3,8 @@ use super::*;
 pub fn unpack_project(project: &Project, options: &UnpackOptions) -> CliResult<UnpackReport> {
     let source = project.open_source()?;
     let encoded = encode_virtual_path(&options.path, options.name_codec);
-    let key = LookupKey::new(&encoded, PathCodec::Cp932).map_err(|error| {
-        Failure::runtime(format!("invalid virtual path `{}`: {error}", options.path))
-    })?;
+    let key = LookupKey::new(&encoded, PathCodec::Cp932)
+        .map_err(|error| Failure::runtime(format!("invalid virtual path `{}`: {error}", options.path)))?;
 
     if let Some(out) = options.out_dir.as_deref() {
         if out.exists() {
@@ -16,9 +15,7 @@ pub fn unpack_project(project: &Project, options: &UnpackOptions) -> CliResult<U
                 )));
             }
             let non_empty = fs::read_dir(out)
-                .map_err(|error| {
-                    Failure::runtime(format!("failed to read out-dir {}: {error}", out.display()))
-                })?
+                .map_err(|error| Failure::runtime(format!("failed to read out-dir {}: {error}", out.display())))?
                 .next()
                 .is_some();
             if non_empty && !options.force {
@@ -28,25 +25,15 @@ pub fn unpack_project(project: &Project, options: &UnpackOptions) -> CliResult<U
                 )));
             }
         } else {
-            fs::create_dir_all(out).map_err(|error| {
-                Failure::runtime(format!(
-                    "failed to create out-dir {}: {error}",
-                    out.display()
-                ))
-            })?;
+            fs::create_dir_all(out)
+                .map_err(|error| Failure::runtime(format!("failed to create out-dir {}: {error}", out.display())))?;
         }
     }
 
-    let manifest_path = options
-        .out_dir
-        .as_ref()
-        .map(|out| out.join("unpack-manifest.jsonl"));
+    let manifest_path = options.out_dir.as_ref().map(|out| out.join("unpack-manifest.jsonl"));
     let writer = match manifest_path.as_deref() {
         Some(path) => Some(BufWriter::new(File::create(path).map_err(|error| {
-            Failure::runtime(format!(
-                "failed to create manifest {}: {error}",
-                path.display()
-            ))
+            Failure::runtime(format!("failed to create manifest {}: {error}", path.display()))
         })?)),
         None => None,
     };
@@ -137,12 +124,8 @@ pub fn unpack_project(project: &Project, options: &UnpackOptions) -> CliResult<U
                 .join(",")
         );
         let summary_path = out.join("unpack-summary.json");
-        fs::write(&summary_path, format!("{summary}\n")).map_err(|error| {
-            Failure::runtime(format!(
-                "failed to write {}: {error}",
-                summary_path.display()
-            ))
-        })?;
+        fs::write(&summary_path, format!("{summary}\n"))
+            .map_err(|error| Failure::runtime(format!("failed to write {}: {error}", summary_path.display())))?;
     }
 
     Ok(report)

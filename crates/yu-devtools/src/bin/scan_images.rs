@@ -3,7 +3,9 @@ use std::path::Path;
 
 use yu_engine::project::Project;
 use yu_format::Codec as TextCodec;
-use yu_vfs::{Codec, EntryKind, LookupKey};
+use yu_vfs::Codec;
+use yu_vfs::EntryKind;
+use yu_vfs::LookupKey;
 
 fn decode(name: &[u8]) -> String {
     TextCodec::Cp932.decode_lossy(name).0.into_iter().collect()
@@ -33,8 +35,7 @@ fn dims(bytes: &[u8]) -> Option<(u32, u32)> {
                 continue;
             }
             let marker = bytes[i + 1];
-            if (0xc0..=0xcf).contains(&marker) && marker != 0xc4 && marker != 0xc8 && marker != 0xcc
-            {
+            if (0xc0..=0xcf).contains(&marker) && marker != 0xc4 && marker != 0xc8 && marker != 0xcc {
                 let h = u16::from_be_bytes(bytes[i + 5..i + 7].try_into().ok()?) as u32;
                 let w = u16::from_be_bytes(bytes[i + 7..i + 9].try_into().ok()?) as u32;
                 return Some((w, h));
@@ -87,11 +88,7 @@ fn walk(
                         println!("1280x768: {path}");
                     }
                     let root = dir.split('/').next().unwrap_or(dir).to_string();
-                    *stats
-                        .entry(root.clone())
-                        .or_default()
-                        .entry((w, h))
-                        .or_default() += 1;
+                    *stats.entry(root.clone()).or_default().entry((w, h)).or_default() += 1;
                     let list = samples.entry(root).or_default();
                     if list.len() < 8 {
                         list.push(format!("{path} ({w}x{h})"));

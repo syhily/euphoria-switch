@@ -13,10 +13,7 @@ impl GfxState {
         if layer.is_group() {
             return self.set_canvas_size(id, layer);
         }
-        if let (Ok(width), Ok(height)) = (
-            self.query_layer_size(layer, true),
-            self.query_layer_size(layer, false),
-        ) {
+        if let (Ok(width), Ok(height)) = (self.query_layer_size(layer, true), self.query_layer_size(layer, false)) {
             if width > 0 || height > 0 {
                 return SizeU32 {
                     width: u32::try_from(width).unwrap_or(0),
@@ -32,10 +29,7 @@ impl GfxState {
             _ => None,
         }
         .or_else(|| layer.image_size())
-        .unwrap_or(SizeU32 {
-            width: 1,
-            height: 1,
-        })
+        .unwrap_or(SizeU32 { width: 1, height: 1 })
     }
 
     pub fn trace_snapshot(&self) -> String {
@@ -86,11 +80,7 @@ impl GfxState {
             } else {
                 self.layer_surface(id).map(|surface| {
                     let texture = surface.to_texture();
-                    (
-                        texture.width,
-                        texture.height,
-                        buffer_sha256_hex(&texture.rgba),
-                    )
+                    (texture.width, texture.height, buffer_sha256_hex(&texture.rgba))
                 })
             };
             if let Some((width, height, hash)) = summary {
@@ -175,10 +165,7 @@ impl GfxState {
             }
             match ids[i] {
                 Some(id) => {
-                    let path = self
-                        .path_interner
-                        .normalize(id, idnos[i], id.ends_with(b"/"))
-                        .path;
+                    let path = self.path_interner.normalize(id, idnos[i], id.ends_with(b"/")).path;
                     match self.nodes.get(&path) {
                         Some(_) => self.trace_row_into(&path, &mut out),
                         None => out.push_str("null"),

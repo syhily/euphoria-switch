@@ -1,6 +1,5 @@
-use crate::SizeU32;
-
 use super::Texture;
+use crate::SizeU32;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum ScaleProfile {
@@ -14,11 +13,7 @@ pub fn axis(start: i64, end: i64, output: u32, index: u32) -> (i64, i64) {
     let dw = i64::from(output) * 100;
     let den = if dw == 100 { 100 } else { dw - 100 };
     let fraction = (start % 100) * 256 / 100;
-    let (a, b) = if dw < rx {
-        (fraction, 0)
-    } else {
-        (0, fraction)
-    };
+    let (a, b) = if dw < rx { (fraction, 0) } else { (0, fraction) };
     let mapped = rx * (i64::from(index) * 256 + a) / den + b;
     (start / 100 + (mapped >> 8), mapped & 255)
 }
@@ -48,12 +43,7 @@ pub fn texel(src: &Texture, x: i64, y: i64) -> [u8; 4] {
         return [0; 4];
     }
     let at = (y as usize * src.width as usize + x as usize) * 4;
-    [
-        src.rgba[at],
-        src.rgba[at + 1],
-        src.rgba[at + 2],
-        src.rgba[at + 3],
-    ]
+    [src.rgba[at], src.rgba[at + 1], src.rgba[at + 2], src.rgba[at + 3]]
 }
 
 pub fn nearest(src: &Texture, size: SizeU32, region: [i64; 4]) -> Vec<u8> {
@@ -97,9 +87,7 @@ pub fn bilinear_pixel(
         let top = u64::from(p00[c]) * u64::from(256 - fx) + u64::from(p01[c]) * u64::from(fx);
         let bottom = u64::from(p10[c]) * u64::from(256 - fx) + u64::from(p11[c]) * u64::from(fx);
         let value = match profile {
-            ScaleProfile::Modern => {
-                top * u64::from(256 - fy) / 65536 + bottom * u64::from(fy) / 65536
-            }
+            ScaleProfile::Modern => top * u64::from(256 - fy) / 65536 + bottom * u64::from(fy) / 65536,
             ScaleProfile::Legacy => {
                 let h0 = top / 256;
                 let h1 = bottom / 256;
@@ -115,12 +103,7 @@ pub fn bilinear(src: &Texture, size: SizeU32, region: [i64; 4], profile: ScalePr
     bilinear_hundredths(src, size, [left, top, right, bottom], profile)
 }
 
-pub fn bilinear_hundredths(
-    src: &Texture,
-    size: SizeU32,
-    region: [i64; 4],
-    profile: ScaleProfile,
-) -> Vec<u8> {
+pub fn bilinear_hundredths(src: &Texture, size: SizeU32, region: [i64; 4], profile: ScaleProfile) -> Vec<u8> {
     let [left, top, right, bottom] = region;
     let mut out = vec![0u8; size.width as usize * size.height as usize * 4];
     let stride = size.width as usize * 4;
@@ -157,9 +140,7 @@ pub fn size4_supersample(src: &Texture, size: SizeU32, region: [i64; 4]) -> Opti
     if i64::from(size.width) > region_w || i64::from(size.height) > region_h {
         return None;
     }
-    let map = |k: u32, out: u32, span: i64| -> i64 {
-        ((i64::from(k) * 65536 / i64::from(2 * out)) * span) >> 8
-    };
+    let map = |k: u32, out: u32, span: i64| -> i64 { ((i64::from(k) * 65536 / i64::from(2 * out)) * span) >> 8 };
     let maps = |axis: &mut Vec<i64>, out: u32, span: i64| {
         axis.clear();
         for k in 0..2 * out {
@@ -180,12 +161,7 @@ pub fn size4_supersample(src: &Texture, size: SizeU32, region: [i64; 4]) -> Opti
         let (iy, fy) = (top + (y >> 8), (y & 255) as i32);
         let p = |px: i64, py: i64| -> [i32; 4] {
             let t = texel(src, px, py);
-            [
-                i32::from(t[0]),
-                i32::from(t[1]),
-                i32::from(t[2]),
-                i32::from(t[3]),
-            ]
+            [i32::from(t[0]), i32::from(t[1]), i32::from(t[2]), i32::from(t[3])]
         };
         let p00 = p(ix, iy);
         let p01 = p(ix + 1, iy);
@@ -217,12 +193,7 @@ pub fn average(pair: (u32, u32)) -> u32 {
     (u32::from(pair.0) + u32::from(pair.1) + 1) / 2
 }
 
-pub fn size4(
-    src: &Texture,
-    size: SizeU32,
-    region: [i64; 4],
-    profile: ScaleProfile,
-) -> Option<Vec<u8>> {
+pub fn size4(src: &Texture, size: SizeU32, region: [i64; 4], profile: ScaleProfile) -> Option<Vec<u8>> {
     let ratio = src.width / size.width;
     if ratio == 0 {
         return None;

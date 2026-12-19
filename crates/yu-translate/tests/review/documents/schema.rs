@@ -1,5 +1,6 @@
-use anyhow::Result;
 use std::path::Path;
+
+use anyhow::Result;
 use yu_translate::review::documents::schema::*;
 use yu_translate::review::documents::*;
 
@@ -9,19 +10,9 @@ fn strict_documents_reject_silent_row_loss_and_invalid_references() -> Result<()
     let mut sources = Index::load(&root)?.sources;
     for (file, needle, bad, code) in [
         ("glossary.md", "| 高遠恵輔 |", " 高遠恵輔 |", "TR102"),
-        (
-            "glossary.md",
-            "| 高遠恵輔 |",
-            "| 高遠恵輔 | 多余 |",
-            "TR103",
-        ),
+        ("glossary.md", "| 高遠恵輔 |", "| 高遠恵輔 | 多余 |", "TR103"),
         ("glossary.md", "| 日文 | 译法 |", "| 原词 | 译法 |", "TR104"),
-        (
-            "glossary.md",
-            "glossary.people",
-            "glossary.address",
-            "TR111",
-        ),
+        ("glossary.md", "glossary.people", "glossary.address", "TR111"),
         ("glossary.md", "| 固定 |", "| 强制 |", "TR107"),
         ("examples.md", "  > ", "> ", "TR120"),
         ("scenes.md", "#逐句关联", "#不存在", "TR130"),

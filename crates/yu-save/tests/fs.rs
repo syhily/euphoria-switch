@@ -1,6 +1,8 @@
 use std::io;
 use std::path::PathBuf;
-use yu_save::fs::{NativeSaveFs, SaveFs};
+
+use yu_save::fs::NativeSaveFs;
+use yu_save::fs::SaveFs;
 
 fn temp_root(tag: &str) -> PathBuf {
     let base = std::env::var_os("YURIS_TEST_TMP")
@@ -32,10 +34,7 @@ fn native_lists_sorted_and_reports_dirs() {
 fn native_missing_is_not_found() {
     let fs = NativeSaveFs;
     let missing = temp_root("fs-port-missing").join("x.sd");
-    assert_eq!(
-        fs.read(&missing).unwrap_err().kind(),
-        io::ErrorKind::NotFound
-    );
+    assert_eq!(fs.read(&missing).unwrap_err().kind(), io::ErrorKind::NotFound);
     assert!(!fs.exists(&missing));
     assert!(fs.canonicalize(&missing).is_none());
 }

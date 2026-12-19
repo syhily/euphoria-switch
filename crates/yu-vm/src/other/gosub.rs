@@ -2,10 +2,15 @@ use crate::event::JumpKind;
 use crate::expr::ParamTy;
 use crate::semantics::RefIntParamMode;
 use crate::task::StepOutcome;
-use crate::value::{ElemType, Value};
-use crate::vm::handlers::helpers::{checked_param_index, windows_error};
+use crate::value::ElemType;
+use crate::value::Value;
+use crate::vm::Cmd;
+use crate::vm::ExecState;
+use crate::vm::Vm;
+use crate::vm::VmError;
 use crate::vm::handlers::GOSUB_MAX_CALLS;
-use crate::vm::{Cmd, ExecState, Vm, VmError};
+use crate::vm::handlers::helpers::checked_param_index;
+use crate::vm::handlers::helpers::windows_error;
 
 #[derive(Clone, Debug, Default)]
 pub(crate) struct GosubFrame {
@@ -20,11 +25,7 @@ pub(crate) struct GosubFrame {
 }
 
 impl Vm {
-    pub(crate) fn other_op_gosub(
-        &mut self,
-        st: &mut ExecState,
-        cmd: &Cmd,
-    ) -> Result<StepOutcome, VmError> {
+    pub(crate) fn other_op_gosub(&mut self, st: &mut ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
         if cmd.windows.is_empty() {
             return Err(windows_error(cmd, "at least one # label window is required").into());
         }
@@ -43,10 +44,7 @@ impl Vm {
                 && w.lvalue_plan.is_some();
             let value = if ref_slot {
                 let lv = self.eval_lvalue_window(st, w)?;
-                let is_str_array = self
-                    .store()
-                    .slot(lv.var)
-                    .is_some_and(|s| matches!(s.ty, ElemType::Str));
+                let is_str_array = self.store().slot(lv.var).is_some_and(|s| matches!(s.ty, ElemType::Str));
 
                 if !lv.indices.is_empty() && (is_str_array || lv.var.space.is_legacy()) {
                     Value::Int(i64::from(lv.var.id))
@@ -74,9 +72,7 @@ impl Vm {
             frame.arg_flags[idx] = true;
         }
         if st.frames.len() > GOSUB_MAX_CALLS {
-            return Err(
-                crate::task::nesting_error("GOSUB", st.frames.len() - 1, GOSUB_MAX_CALLS).into(),
-            );
+            return Err(crate::task::nesting_error("GOSUB", st.frames.len() - 1, GOSUB_MAX_CALLS).into());
         }
         let mut shared = st.alloc_frame(st.script_id, st.pc, st.base_a);
         shared.if_depth = st.if_stack.len();
@@ -98,22 +94,11 @@ impl Vm {
         }
 
         let base_a = st.base_a;
-        self.jump_to(
-            st,
-            label.script_id as u32,
-            label.pc,
-            base_a,
-            JumpKind::Gosub,
-            cmd.pc,
-        )?;
+        self.jump_to(st, label.script_id as u32, label.pc, base_a, JumpKind::Gosub, cmd.pc)?;
         Ok(StepOutcome::Continue)
     }
 
-    pub(crate) fn other_op_return(
-        &mut self,
-        st: &mut ExecState,
-        cmd: &Cmd,
-    ) -> Result<StepOutcome, VmError> {
+    pub(crate) fn other_op_return(&mut self, st: &mut ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
         if st.frames.len() <= 1 {
             return Ok(StepOutcome::Finish);
         }
@@ -155,14 +140,7 @@ impl Vm {
                 }
             }
         }
-        self.jump_to(
-            st,
-            return_script,
-            return_pc,
-            base_a,
-            JumpKind::Return,
-            cmd.pc,
-        )?;
+        self.jump_to(st, return_script, return_pc, base_a, JumpKind::Return, cmd.pc)?;
         Ok(StepOutcome::Continue)
     }
 }

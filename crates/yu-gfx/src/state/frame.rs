@@ -32,10 +32,7 @@ impl GfxState {
 
     #[must_use]
     pub fn hidden_leaf_count(&self) -> usize {
-        self.nodes
-            .values()
-            .filter(|node| node.hidden_leaf())
-            .count()
+        self.nodes.values().filter(|node| node.hidden_leaf()).count()
     }
 }
 

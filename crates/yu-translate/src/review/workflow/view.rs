@@ -9,11 +9,7 @@ pub(super) fn view(
 ) -> Result<Value> {
     let sid = &scene.id;
     let num = sid.trim_start_matches('s').parse().unwrap_or(0);
-    let heads: BTreeMap<_, _> = scene
-        .head
-        .iter()
-        .map(|row| (key(row), translation(row)))
-        .collect();
+    let heads: BTreeMap<_, _> = scene.head.iter().map(|row| (key(row), translation(row))).collect();
     let remote_heads: BTreeMap<_, _> = scene
         .remote
         .iter()
@@ -36,12 +32,11 @@ pub(super) fn view(
     let mut entries = vec![];
     let mut count = 0;
     let mut summary = json!({"introduced":0,"fixed":0,"both":0,"review":0,"reference":0});
-    for row in scene.work.iter().chain(
-        scene
-            .base
-            .iter()
-            .filter(|row| scene.pairs[key(row)].1.is_none()),
-    ) {
+    for row in scene
+        .work
+        .iter()
+        .chain(scene.base.iter().filter(|row| scene.pairs[key(row)].1.is_none()))
+    {
         let k = key(row);
         let (a, b) = scene.pair(k)?;
         let old = a.and_then(translation);
@@ -69,9 +64,7 @@ pub(super) fn view(
             .into_iter()
             .find(|&s| cards.iter().any(|c| c["status"] == s));
 
-        let global_line = first
-            .zip(scene.pairs[k].1)
-            .map(|(start, index)| start + index);
+        let global_line = first.zip(scene.pairs[k].1).map(|(start, index)| start + index);
 
         let mut entry = json!({
             "key": k, "pc": row["pc"], "line": row["line"], "globalLine": global_line,

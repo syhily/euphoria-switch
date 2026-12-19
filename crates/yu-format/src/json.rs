@@ -1,8 +1,8 @@
 #![forbid(unsafe_code)]
 mod parser;
-use parser::Parser;
-
 use std::collections::BTreeMap;
+
+use parser::Parser;
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Value {
@@ -80,10 +80,7 @@ pub fn parse(text: &str) -> Result<Value, String> {
     let value = parser.value()?;
     parser.skip_ws();
     if parser.at != parser.bytes.len() {
-        return Err(format!(
-            "json: {} trailing bytes",
-            parser.bytes.len() - parser.at
-        ));
+        return Err(format!("json: {} trailing bytes", parser.bytes.len() - parser.at));
     }
     Ok(value)
 }

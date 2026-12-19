@@ -1,23 +1,13 @@
 use super::*;
 
 pub(crate) fn attach_pr(opt: &mut Options, mut info: Value) -> Result<()> {
-    let field = |k: &str| {
-        info[k]
-            .as_str()
-            .with_context(|| format!("missing PR field {k}"))
-    };
+    let field = |k: &str| info[k].as_str().with_context(|| format!("missing PR field {k}"));
     let n = info["number"].as_u64().context("invalid PR number")?;
     let head = field("headRefOid")?.to_owned();
     let branch = field("headRefName")?.to_owned();
-    text(
-        &opt.root,
-        &["check-ref-format", &format!("refs/heads/{branch}")],
-    )?;
+    text(&opt.root, &["check-ref-format", &format!("refs/heads/{branch}")])?;
     for (oid, reference) in [
-        (
-            field("baseRefOid")?,
-            format!("refs/heads/{}", field("baseRefName")?),
-        ),
+        (field("baseRefOid")?, format!("refs/heads/{}", field("baseRefName")?)),
         (&head, format!("refs/pull/{n}/head")),
     ] {
         ensure!(
@@ -64,15 +54,7 @@ pub(crate) fn attach_pr(opt: &mut Options, mut info: Value) -> Result<()> {
     info["repository"] = json!(repo);
     let files = bytes(
         &opt.root,
-        &[
-            "diff",
-            "--no-renames",
-            "--name-only",
-            "-z",
-            &opt.base,
-            &head,
-            "--",
-        ],
+        &["diff", "--no-renames", "--name-only", "-z", &opt.base, &head, "--"],
     )?;
     let mut excluded = vec![];
     let mut manuscripts = vec![];

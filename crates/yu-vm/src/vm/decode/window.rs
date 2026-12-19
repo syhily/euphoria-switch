@@ -1,0 +1,144 @@
+use super::*;
+impl Vm {
+    pub(crate) fn decoded_window(&mut self, payload: &[u8]) -> Result<Rc<[crate::expr::RawInstr]>, Diag> {
+        let key = window_hash(payload);
+        if let Some(bucket) = self.decode_cache.get(&key) {
+            if let Some(hit) = bucket.iter().find(|entry| entry.payload == payload) {
+                return Ok(Rc::clone(&hit.instrs));
+            }
+        }
+        let decoded: Rc<[crate::expr::RawInstr]> = crate::expr::decode(payload)?.into();
+        if self.decode_cache_entries >= DECODE_CACHE_CAP {
+            self.decode_cache.clear();
+            self.decode_cache_entries = 0;
+        }
+        self.decode_cache.entry(key).or_default().push(DecodedWindow {
+            payload: payload.to_vec(),
+            instrs: Rc::clone(&decoded),
+        });
+        self.decode_cache_entries += 1;
+        Ok(decoded)
+    }
+
+    pub(crate) fn eval_window(&mut self, st: &ExecState, w: &CmdWindow) -> Result<Value, Diag> {
+        if let Some(value) = &w.const_value {
+            return Ok(value.clone());
+        }
+        if let Some(expr) = w.int_expr {
+            if let Some(value) = self.eval_int_expr(expr) {
+                return Ok(Value::Int(value));
+            }
+        }
+        if let Some(simple) = w.simple {
+            let codec = self.script_codec;
+            let mut access = VmAccess { vm: self, st };
+            return Evaluator::with_codec(&mut access, codec).eval_simple(&simple);
+        }
+        let decoded;
+        let instrs = match &w.instrs {
+            Some(instrs) => instrs.as_ref(),
+            None => {
+                decoded = self.decoded_window(&w.payload)?;
+                decoded.as_ref()
+            }
+        };
+        if let Some(var) = crate::expr::single_value_var(instrs) {
+            let mut access = VmAccess { vm: self, st };
+            return access.read(var, &[]);
+        }
+        let mut stack = std::mem::take(&mut self.eval_scratch);
+        let mut access = VmAccess { vm: self, st };
+        let r = Evaluator::with_codec(&mut access, self.script_codec).eval_value_instrs(instrs, &mut stack);
+        self.eval_scratch = stack;
+        r
+    }
+
+    pub(crate) fn eval_window_int(&mut self, st: &ExecState, w: &CmdWindow) -> Result<i64, Diag> {
+        if let Some(value) = &w.const_value {
+            return value.to_int_param();
+        }
+        if let Some(expr) = w.int_expr {
+            if let Some(value) = self.eval_int_expr(expr) {
+                return Ok(value);
+            }
+        }
+        if let Some(simple) = w.simple {
+            let codec = self.script_codec;
+            let mut access = VmAccess { vm: self, st };
+            return Evaluator::with_codec(&mut access, codec)
+                .with_int_flavor()
+                .eval_simple(&simple)?
+                .to_int_param();
+        }
+        let decoded;
+        let instrs = match &w.instrs {
+            Some(instrs) => instrs.as_ref(),
+            None => {
+                decoded = self.decoded_window(&w.payload)?;
+                decoded.as_ref()
+            }
+        };
+        if let Some(var) = crate::expr::single_value_var(instrs) {
+            let mut access = VmAccess { vm: self, st };
+            return access.read(var, &[])?.to_int_param();
+        }
+        let mut stack = std::mem::take(&mut self.eval_scratch);
+        let mut access = VmAccess { vm: self, st };
+        let r = Evaluator::with_codec(&mut access, self.script_codec)
+            .with_int_flavor()
+            .eval_value_instrs(instrs, &mut stack)
+            .and_then(|v| v.to_int_param());
+        self.eval_scratch = stack;
+        r
+    }
+
+    pub(crate) fn eval_window_ref<'a>(
+        &mut self,
+        st: &ExecState,
+        w: &'a CmdWindow,
+    ) -> Result<std::borrow::Cow<'a, Value>, Diag> {
+        if let Some(value) = &w.const_value {
+            return Ok(std::borrow::Cow::Borrowed(value));
+        }
+        Ok(std::borrow::Cow::Owned(self.eval_window(st, w)?))
+    }
+
+    pub(crate) fn eval_lvalue_window(&mut self, st: &ExecState, w: &CmdWindow) -> Result<LValue, Diag> {
+        if let Some(plan) = &w.lvalue_plan {
+            let codec = self.script_codec;
+            let mut access = VmAccess { vm: self, st };
+            return Evaluator::with_codec(&mut access, codec).eval_lvalue_plan(plan);
+        }
+        let decoded;
+        let instrs = match &w.instrs {
+            Some(instrs) => instrs.as_ref(),
+            None => {
+                decoded = self.decoded_window(&w.payload)?;
+                decoded.as_ref()
+            }
+        };
+        if let Some(var) = crate::expr::single_var(instrs) {
+            return Ok(crate::expr::LValue {
+                var,
+                indices: smallvec::SmallVec::new(),
+            });
+        }
+        let mut stack = std::mem::take(&mut self.eval_scratch);
+        let mut access = VmAccess { vm: self, st };
+        let r = Evaluator::with_codec(&mut access, self.script_codec).eval_lvalue_instrs_with(instrs, &mut stack);
+        self.eval_scratch = stack;
+        r
+    }
+
+    pub(crate) fn param_plan(&self, opcode: u8, slot: u8) -> (usize, crate::expr::ParamTy) {
+        self.param_plans
+            .get(usize::from(opcode))
+            .and_then(|plan| plan.get(usize::from(slot)))
+            .copied()
+            .unwrap_or((1, crate::expr::ParamTy::Raw))
+    }
+
+    pub(crate) fn param_name(&self, opcode: u8, slot: u8) -> Option<String> {
+        self.tables.boot.yscm.param(opcode, slot).map(|p| p.name.clone())
+    }
+}

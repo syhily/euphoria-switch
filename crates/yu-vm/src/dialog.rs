@@ -128,10 +128,7 @@ impl DialogRequest {
         Self::encode_input_with(yu_format::Codec::Cp932, text)
     }
 
-    pub fn encode_input_with(
-        codec: yu_format::Codec,
-        text: &str,
-    ) -> Result<Vec<u8>, yu_diag::Diag> {
+    pub fn encode_input_with(codec: yu_format::Codec, text: &str) -> Result<Vec<u8>, yu_diag::Diag> {
         codec.encode(text, &[])
     }
 }

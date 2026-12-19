@@ -34,10 +34,7 @@ impl Accum {
             viewport_width: frame.viewport.width,
             viewport_height: frame.viewport.height,
             layers: frame.layers.len(),
-            active_layers: frame
-                .active_layers
-                .as_ref()
-                .map_or(frame.layers.len(), Vec::len),
+            active_layers: frame.active_layers.as_ref().map_or(frame.layers.len(), Vec::len),
             visible_layers: frame.layers.iter().filter(|l| l.visible).count(),
             passes: 0,
             offscreen_passes: 0,

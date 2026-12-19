@@ -48,14 +48,10 @@ impl GfxState {
                 if let Some(n) = no {
                     let idx = if n >= 1 { (n - 1) as usize } else { usize::MAX };
 
-                    return Ok(Value::Str(
-                        self.font_families.get(idx).cloned().unwrap_or_default(),
-                    ));
+                    return Ok(Value::Str(self.font_families.get(idx).cloned().unwrap_or_default()));
                 }
                 match &self.style.name {
-                    Some(n)
-                        if !n.is_empty() && !self.font_engine_families.iter().any(|f| f == n) =>
-                    {
+                    Some(n) if !n.is_empty() && !self.font_engine_families.iter().any(|f| f == n) => {
                         Value::Str(n.clone())
                     }
 

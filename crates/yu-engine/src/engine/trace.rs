@@ -2,20 +2,14 @@ use super::*;
 
 pub(super) fn frame_digest_env() -> Option<std::io::BufWriter<std::fs::File>> {
     let path = std::env::var("EUPHORIA_FRAME_DIGEST").ok()?;
-    std::fs::File::create(path)
-        .ok()
-        .map(std::io::BufWriter::new)
+    std::fs::File::create(path).ok().map(std::io::BufWriter::new)
 }
 
 pub fn vm_store_text(store: &yu_vm::value::VariableStore) -> String {
     store.store_text()
 }
 
-pub(super) fn write_frame_digest(
-    sink: &mut Option<std::io::BufWriter<std::fs::File>>,
-    frame: u64,
-    surface: &Surface,
-) {
+pub(super) fn write_frame_digest(sink: &mut Option<std::io::BufWriter<std::fs::File>>, frame: u64, surface: &Surface) {
     use std::io::Write;
     let Some(file) = sink.as_mut() else {
         return;
@@ -79,16 +73,9 @@ impl TraceSink {
         if path.is_none() && coverage_path.is_none() {
             return None;
         }
-        let file = path.and_then(|path| {
-            std::fs::File::create(path)
-                .ok()
-                .map(std::io::BufWriter::new)
-        });
-        let coverage_file = coverage_path.and_then(|path| {
-            std::fs::File::create(path)
-                .ok()
-                .map(std::io::BufWriter::new)
-        });
+        let file = path.and_then(|path| std::fs::File::create(path).ok().map(std::io::BufWriter::new));
+        let coverage_file =
+            coverage_path.and_then(|path| std::fs::File::create(path).ok().map(std::io::BufWriter::new));
         let frame_limit = std::env::var("EUPHORIA_COMMAND_TRACE_FRAMES")
             .ok()
             .and_then(|v| v.parse().ok())
@@ -139,10 +126,7 @@ impl TraceSink {
         if !self.open() {
             return;
         }
-        self.write(&format!(
-            "{{\"frame\":{frame},{}",
-            snapshot.trim_start_matches('{')
-        ));
+        self.write(&format!("{{\"frame\":{frame},{}", snapshot.trim_start_matches('{')));
         self.frame_ended();
     }
 

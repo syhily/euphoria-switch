@@ -1,12 +1,12 @@
 mod direct_expr;
+mod rpn;
+mod stack;
 pub use direct_expr::DirectExpr;
-mod compile_group;
+mod compile;
 mod eval;
-mod vm;
+mod window;
 
 use super::*;
-
-impl Vm {}
 
 #[derive(Clone, Copy)]
 pub enum ExprOp {

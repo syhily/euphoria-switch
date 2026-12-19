@@ -2,23 +2,14 @@ use yu_format::movie::*;
 
 #[test]
 fn mpeg1_pack_header() {
-    assert_eq!(
-        probe_codec(&[0x00, 0x00, 0x01, 0xba, 0x21]),
-        MovieCodec::Mpeg1
-    );
+    assert_eq!(probe_codec(&[0x00, 0x00, 0x01, 0xba, 0x21]), MovieCodec::Mpeg1);
 
-    assert_eq!(
-        probe_codec(&[0x00, 0x00, 0x01, 0xba, 0x2f]),
-        MovieCodec::Mpeg1
-    );
+    assert_eq!(probe_codec(&[0x00, 0x00, 0x01, 0xba, 0x2f]), MovieCodec::Mpeg1);
 }
 
 #[test]
 fn mpeg2_pack_header() {
-    assert_eq!(
-        probe_codec(&[0x00, 0x00, 0x01, 0xba, 0x44]),
-        MovieCodec::Mpeg2
-    );
+    assert_eq!(probe_codec(&[0x00, 0x00, 0x01, 0xba, 0x44]), MovieCodec::Mpeg2);
 }
 
 #[test]

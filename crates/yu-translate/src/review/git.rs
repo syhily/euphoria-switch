@@ -1,10 +1,12 @@
 mod attach_pr;
+use std::io::Write;
+use std::path::Path;
+use std::path::PathBuf;
+use std::process::Command;
+
 pub(super) use attach_pr::attach_pr;
 
 use super::*;
-use std::io::Write;
-use std::path::{Path, PathBuf};
-use std::process::Command;
 
 pub fn bytes(root: &Path, args: &[&str]) -> Result<Vec<u8>> {
     let output = Command::new("git").current_dir(root).args(args).output()?;
@@ -38,10 +40,7 @@ pub fn paths(opt: &Options, base: &str) -> Result<Vec<String>> {
             if opt.pr.is_some() && !proposals::manuscript(file) {
                 continue;
             }
-            if file.ends_with(".jsonl")
-                && !file.ends_with(".human.jsonl")
-                && !file.ends_with(".jp.jsonl")
-            {
+            if file.ends_with(".jsonl") && !file.ends_with(".human.jsonl") && !file.ends_with(".jp.jsonl") {
                 paths.insert(file.to_owned());
             }
         }
@@ -109,12 +108,7 @@ pub fn export_translation(root: &Path, rev: Option<&str>, dest: &Path) -> Result
     Ok(())
 }
 
-fn blobs(
-    root: &Path,
-    revision: &str,
-    names: Vec<String>,
-    hashes: Vec<u8>,
-) -> Result<BTreeMap<String, Vec<u8>>> {
+fn blobs(root: &Path, revision: &str, names: Vec<String>, hashes: Vec<u8>) -> Result<BTreeMap<String, Vec<u8>>> {
     let mut input = tempfile::tempfile()?;
     input.write_all(&hashes)?;
     std::io::Seek::rewind(&mut input)?;
@@ -123,17 +117,11 @@ fn blobs(
         .args(["cat-file", "--batch"])
         .stdin(input)
         .output()?;
-    ensure!(
-        result.status.success(),
-        "cannot read Git snapshot {revision}"
-    );
+    ensure!(result.status.success(), "cannot read Git snapshot {revision}");
     let mut data = result.stdout.as_slice();
     let mut files = BTreeMap::new();
     for file in names {
-        let end = data
-            .iter()
-            .position(|&c| c == b'\n')
-            .context("invalid Git snapshot")?;
+        let end = data.iter().position(|&c| c == b'\n').context("invalid Git snapshot")?;
         let size = std::str::from_utf8(&data[..end])?
             .split_whitespace()
             .last()
@@ -156,7 +144,7 @@ pub struct PullRequest {
 
 pub(super) fn pr_info(root: &Path, id: &str) -> Result<Value> {
     ensure!(!id.starts_with('-'), "invalid PR");
-    let fields="number,title,url,state,baseRefName,baseRefOid,headRefName,headRefOid,headRepository,headRepositoryOwner,isCrossRepository,maintainerCanModify";
+    let fields = "number,title,url,state,baseRefName,baseRefOid,headRefName,headRefOid,headRepository,headRepositoryOwner,isCrossRepository,maintainerCanModify";
     let o = Command::new("gh")
         .current_dir(root)
         .args(["pr", "view", id, "--json", fields])
@@ -185,12 +173,7 @@ pub(super) fn live_pr(root: &Path, pr: &PullRequest) -> Result<Value> {
     if Path::new(&pr.url).is_dir() {
         let remote = text(
             root,
-            &[
-                "ls-remote",
-                "--",
-                &pr.url,
-                &format!("refs/heads/{}", pr.branch),
-            ],
+            &["ls-remote", "--", &pr.url, &format!("refs/heads/{}", pr.branch)],
         )?;
         let mut info = pr.info.clone();
         info["headRefOid"] = json!(remote.split_whitespace().next().context("缺少 PR HEAD")?);
@@ -235,20 +218,13 @@ impl Staged {
         );
         Ok(())
     }
-    pub fn commit(
-        self,
-        root: &Path,
-        expected: &str,
-        msg: &str,
-        files: &BTreeMap<String, Vec<u8>>,
-    ) -> Result<String> {
+    pub fn commit(self, root: &Path, expected: &str, msg: &str, files: &BTreeMap<String, Vec<u8>>) -> Result<String> {
         ensure!(head(root)? == expected, "HEAD changed");
         self.git(root, &["commit", "-m", msg])?;
         let id = head(root)?;
         let mut args = vec!["restore", "--staged", "--source", &id, "--"];
         args.extend(files.keys().map(String::as_str));
-        text(root, &args)
-            .with_context(|| format!("commit {id} was created, but staging area update failed"))?;
+        text(root, &args).with_context(|| format!("commit {id} was created, but staging area update failed"))?;
         Ok(id)
     }
     pub(super) fn write(self, root: &Path, parent: &str, msg: &str) -> Result<String> {
@@ -272,20 +248,10 @@ pub fn stage(root: &Path, expected: &str, files: &BTreeMap<String, Vec<u8>>) -> 
     for (i, (path, data)) in files.iter().enumerate() {
         let blob = staged.tmp.path().join(i.to_string());
         std::fs::write(&blob, data)?;
-        let id = text(
-            root,
-            &["hash-object", "-w", blob.to_str().context("invalid path")?],
-        )?;
+        let id = text(root, &["hash-object", "-w", blob.to_str().context("invalid path")?])?;
         let old = text(root, &["ls-tree", expected, "--", path])?;
-        let mode = if old.starts_with("100755") {
-            "100755"
-        } else {
-            "100644"
-        };
-        staged.git(
-            root,
-            &["update-index", "--add", "--cacheinfo", mode, &id, path],
-        )?;
+        let mode = if old.starts_with("100755") { "100755" } else { "100644" };
+        staged.git(root, &["update-index", "--add", "--cacheinfo", mode, &id, path])?;
     }
     staged.git(root, &["diff", "--cached", "--check", expected])?;
     Ok(staged)

@@ -18,14 +18,7 @@ pub trait GraphicsHost {
             id.extend_from_slice(name);
             id.extend_from_slice(batch.suffix);
             let arg = ArgValue::new(batch.slot, Value::Int(i as i64 + 1));
-            self.apply_cg(
-                &id,
-                None,
-                &[arg],
-                batch.frame,
-                Some(batch.script),
-                Some(batch.pc),
-            );
+            self.apply_cg(&id, None, &[arg], batch.frame, Some(batch.script), Some(batch.pc));
         }
     }
 

@@ -143,9 +143,10 @@ impl InputState {
             }
         }
 
-        let any_down = self.counters.iter().any(|(code, _)| {
-            source_of_code(*code) == InputSource::Keyboard && *code != 0 && down.contains(*code)
-        });
+        let any_down = self
+            .counters
+            .iter()
+            .any(|(code, _)| source_of_code(*code) == InputSource::Keyboard && *code != 0 && down.contains(*code));
 
         let keyboard = self.settings.keyboard;
         let mouse = self.settings.mouse;
@@ -160,11 +161,7 @@ impl InputState {
             if !allowed {
                 continue;
             }
-            let pressed = if *code == 0 {
-                any_down
-            } else {
-                down.contains(*code)
-            };
+            let pressed = if *code == 0 { any_down } else { down.contains(*code) };
             let rising = pressed && !counter.down;
             counter.step(pressed);
             if rising {
@@ -172,9 +169,7 @@ impl InputState {
                 match source {
                     InputSource::Keyboard => self.keylast = i64::from(*code),
 
-                    InputSource::Mouse if matches!(*code, 1 | 2 | 4) => {
-                        self.mouselast = i64::from(*code)
-                    }
+                    InputSource::Mouse if matches!(*code, 1 | 2 | 4) => self.mouselast = i64::from(*code),
                     _ => {}
                 }
             }
@@ -234,11 +229,7 @@ impl InputState {
         self.code_overrides.insert(id, value);
     }
 
-    pub fn text_advance_requested(
-        &self,
-        click_buttons: &[i64; 4],
-        skip_buttons: &[i64; 4],
-    ) -> bool {
+    pub fn text_advance_requested(&self, click_buttons: &[i64; 4], skip_buttons: &[i64; 4]) -> bool {
         self.text_click_requested(click_buttons) || self.text_skip_requested(skip_buttons)
     }
 

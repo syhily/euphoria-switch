@@ -8,9 +8,7 @@ pub fn decode(
     origin: &[u8],
 ) -> Result<DecodedScript, Diag> {
     let count = usize::try_from(segs.count).map_err(|_| limit(origin, 8, "count"))?;
-    let inst_bytes = count
-        .checked_mul(4)
-        .ok_or_else(|| limit(origin, 8, "count × 4"))?;
+    let inst_bytes = count.checked_mul(4).ok_or_else(|| limit(origin, 8, "count × 4"))?;
     if inst_bytes > segs.inst.len() {
         return Err(Diag::fatal(code::COUNT, Boundary::Format)
             .at_data(origin, 8)

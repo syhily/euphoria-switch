@@ -21,11 +21,7 @@ pub(crate) struct RenderState<'a> {
 }
 
 impl<'a> RenderState<'a> {
-    pub(crate) fn new(
-        frame: &CompositorFrame,
-        text: &'a mut TextComposer,
-        diffusion_seed: &'a mut u32,
-    ) -> Self {
+    pub(crate) fn new(frame: &CompositorFrame, text: &'a mut TextComposer, diffusion_seed: &'a mut u32) -> Self {
         let visible_layers = frame.layers.iter().filter(|l| l.visible).count();
         Self {
             offscreens: BTreeMap::new(),

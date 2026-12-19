@@ -1,12 +1,21 @@
 use std::sync::Arc;
-use yu_font::cache::{CacheLimits, GlyphCache, GlyphKey};
+
+use yu_font::cache::CacheLimits;
+use yu_font::cache::GlyphCache;
+use yu_font::cache::GlyphKey;
 use yu_font::color::Rgb;
 use yu_font::image::GlyphImage;
 use yu_font::source::FaceId;
-use yu_font::style::{
-    AaMode, DrawMode, Gradation, GradationScope, Italic, Kerning, Outline, Rotation, Shadow,
-    TextStyle,
-};
+use yu_font::style::AaMode;
+use yu_font::style::DrawMode;
+use yu_font::style::Gradation;
+use yu_font::style::GradationScope;
+use yu_font::style::Italic;
+use yu_font::style::Kerning;
+use yu_font::style::Outline;
+use yu_font::style::Rotation;
+use yu_font::style::Shadow;
+use yu_font::style::TextStyle;
 
 fn img(w: u32, h: u32) -> Arc<GlyphImage> {
     Arc::new(GlyphImage {
@@ -61,10 +70,7 @@ fn font_changes_and_character_edits_never_reuse_a_glyph() {
         ("gradation", Box::new(|s| s.gradation = Gradation::None)),
         ("draw mode", Box::new(|s| s.draw_mode = DrawMode::Blend)),
         ("rotation", Box::new(|s| s.rotation = Rotation::Octant(1))),
-        (
-            "outline",
-            Box::new(|s| s.outline = Some(Outline::new(1, Rgb::BLACK))),
-        ),
+        ("outline", Box::new(|s| s.outline = Some(Outline::new(1, Rgb::BLACK)))),
         (
             "shadow",
             Box::new(|s| {

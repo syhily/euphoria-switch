@@ -5,19 +5,12 @@ impl GfxState {
         self.font_families = families;
     }
 
-    pub fn set_font_selection_meta(
-        &mut self,
-        default_name: Option<Vec<u8>>,
-        engine_families: Vec<Vec<u8>>,
-    ) {
+    pub fn set_font_selection_meta(&mut self, default_name: Option<Vec<u8>>, engine_families: Vec<Vec<u8>>) {
         self.font_default_name = default_name;
         self.font_engine_families = engine_families;
     }
 
-    pub fn set_text_rasterizer(
-        &mut self,
-        rasterize: impl FnMut(&TextDraw) -> Option<TextPaint> + 'static,
-    ) {
+    pub fn set_text_rasterizer(&mut self, rasterize: impl FnMut(&TextDraw) -> Option<TextPaint> + 'static) {
         self.text_rasterizer = Some(Box::new(rasterize));
     }
 

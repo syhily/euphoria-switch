@@ -68,10 +68,7 @@ impl GfxState {
             self.note_snapshot_read(op.source_texture.as_ref(), op.seq);
         }
         let target = op.target.as_ref().unwrap_or(&op.source);
-        *self
-            .image_source_counts
-            .entry(op.source.clone())
-            .or_insert(0) += 1;
+        *self.image_source_counts.entry(op.source.clone()).or_insert(0) += 1;
         *self.image_target_counts.entry(target.clone()).or_insert(0) += 1;
         let tail = self.layer_tail.entry(target.clone()).or_default();
         if op.status != OpStatus::Executable || !op.action.is_meido() || target != &op.source {

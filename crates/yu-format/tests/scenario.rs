@@ -1,5 +1,5 @@
-use yu_format::scenario::*;
 use yu_format::Codec;
+use yu_format::scenario::*;
 
 #[test]
 fn scans_dialogue_macro_and_comment() {
@@ -19,10 +19,7 @@ fn scans_bare_text_and_strips_comment() {
     let units = scan_units(Codec::Cp932, line, &mut state);
     assert_eq!(units.len(), 1);
     assert_eq!(units[0].kind, UnitKind::Text);
-    assert_eq!(
-        &line[units[0].text_start..units[0].text_end],
-        b"\x96\x7b\x95\xb6"
-    );
+    assert_eq!(&line[units[0].text_start..units[0].text_end], b"\x96\x7b\x95\xb6");
 }
 
 #[test]
@@ -33,10 +30,7 @@ fn scans_inline_text_after_command_chain() {
     assert_eq!(units.len(), 1);
     assert_eq!(units[0].kind, UnitKind::Text);
     assert_eq!(units[0].name, b"");
-    assert_eq!(
-        &line[units[0].text_start..units[0].text_end],
-        b"\x81\x79name\x81\x7a"
-    );
+    assert_eq!(&line[units[0].text_start..units[0].text_end], b"\x81\x79name\x81\x7a");
 }
 
 #[test]

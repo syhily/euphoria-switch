@@ -49,10 +49,8 @@ impl FrozenSurface {
                 let (x, y) = asset.origin;
                 let len = asset.covered.width as usize * 4;
                 for row in 0..asset.covered.height as usize {
-                    let start =
-                        ((y as usize + row) * asset.pixels().width as usize + x as usize) * 4;
-                    rgba[row * stride..row * stride + len]
-                        .copy_from_slice(&asset.pixels().rgba[start..start + len]);
+                    let start = ((y as usize + row) * asset.pixels().width as usize + x as usize) * 4;
+                    rgba[row * stride..row * stride + len].copy_from_slice(&asset.pixels().rgba[start..start + len]);
                 }
             }
             Self::Fill(fill) => {
@@ -62,19 +60,12 @@ impl FrozenSurface {
                     }
                 }
                 let row = fill.rgba.repeat(fill.covered.width as usize);
-                for dst in rgba
-                    .chunks_exact_mut(stride)
-                    .take(fill.covered.height as usize)
-                {
+                for dst in rgba.chunks_exact_mut(stride).take(fill.covered.height as usize) {
                     dst[..row.len()].copy_from_slice(&row);
                 }
             }
         }
-        Texture {
-            width,
-            height,
-            rgba,
-        }
+        Texture { width, height, rgba }
     }
 
     pub(crate) fn repaint(self, paint: Paint, region: Option<(i64, i64, i64, i64)>) -> Self {
@@ -90,9 +81,7 @@ impl FrozenSurface {
             let source_file = self.source_file().cloned();
             let color = match (&self, paint) {
                 (_, Paint::Color(rgba)) => Some(rgba),
-                (Self::Fill(fill), Paint::Alpha(_)) if fill.covered == canvas => {
-                    Some(paint.color(fill.rgba))
-                }
+                (Self::Fill(fill), Paint::Alpha(_)) if fill.covered == canvas => Some(paint.color(fill.rgba)),
                 _ => None,
             };
             if let Some(rgba) = color {
@@ -156,12 +145,8 @@ impl FrozenSurface {
             }
             Self::Asset(asset) if x < asset.canvas.width && y < asset.canvas.height => Some([0; 4]),
             Self::Asset(_) => None,
-            Self::Fill(fill) if x < fill.covered.width && y < fill.covered.height => {
-                Some(fill.rgba)
-            }
-            Self::Fill(fill) if x < fill.canvas.width && y < fill.canvas.height => {
-                Some(fill.padding)
-            }
+            Self::Fill(fill) if x < fill.covered.width && y < fill.covered.height => Some(fill.rgba),
+            Self::Fill(fill) if x < fill.canvas.width && y < fill.canvas.height => Some(fill.padding),
             Self::Fill(_) => None,
         }
     }

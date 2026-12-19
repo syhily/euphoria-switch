@@ -1,8 +1,20 @@
-use crate::{missing, Codec, DataSource, DirTree, Entry, LookupKey};
 use std::collections::HashMap;
-use std::path::{Component, Path, PathBuf};
-use std::{fs, io};
-use yu_diag::{code, Boundary, Diag};
+use std::fs;
+use std::io;
+use std::path::Component;
+use std::path::Path;
+use std::path::PathBuf;
+
+use yu_diag::Boundary;
+use yu_diag::Diag;
+use yu_diag::code;
+
+use crate::Codec;
+use crate::DataSource;
+use crate::DirTree;
+use crate::Entry;
+use crate::LookupKey;
+use crate::missing;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DirSkip {
@@ -145,11 +157,7 @@ impl DirSource {
             }
             bytes.extend_from_slice(&encoded);
         }
-        if bytes.is_empty() {
-            None
-        } else {
-            Some(bytes)
-        }
+        if bytes.is_empty() { None } else { Some(bytes) }
     }
 }
 
@@ -172,7 +180,9 @@ impl DataSource for DirSource {
     }
 
     fn open_range(&self, path: &LookupKey, offset: u64, len: usize) -> Result<Vec<u8>, Diag> {
-        use std::io::{Read, Seek, SeekFrom};
+        use std::io::Read;
+        use std::io::Seek;
+        use std::io::SeekFrom;
 
         let Some(real) = self.files.get(path) else {
             return Err(missing(path, self.source_name()));
@@ -192,17 +202,14 @@ impl DataSource for DirSource {
             return Ok(Vec::new());
         }
         let want = (size - offset).min(len as u64) as usize;
-        file.seek(SeekFrom::Start(offset))
-            .map_err(|e| io_error(real, e))?;
+        file.seek(SeekFrom::Start(offset)).map_err(|e| io_error(real, e))?;
         let mut bytes = vec![0u8; want];
         file.read_exact(&mut bytes).map_err(|e| io_error(real, e))?;
         Ok(bytes)
     }
 
     fn file_len(&self, path: &LookupKey) -> Option<u64> {
-        fs::metadata(self.files.get(path)?)
-            .ok()
-            .map(|metadata| metadata.len())
+        fs::metadata(self.files.get(path)?).ok().map(|metadata| metadata.len())
     }
 
     fn exists(&self, path: &LookupKey) -> bool {

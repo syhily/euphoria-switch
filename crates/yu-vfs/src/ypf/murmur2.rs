@@ -9,12 +9,7 @@ pub fn murmur2_xor(data: &[u8], key: u8, seed: u32) -> u32 {
     let mut h: u32 = seed ^ (data.len() as u32);
     let mut chunks = data.chunks_exact(4);
     for chunk in &mut chunks {
-        let mut k = u32::from_le_bytes([
-            chunk[0] ^ key,
-            chunk[1] ^ key,
-            chunk[2] ^ key,
-            chunk[3] ^ key,
-        ]);
+        let mut k = u32::from_le_bytes([chunk[0] ^ key, chunk[1] ^ key, chunk[2] ^ key, chunk[3] ^ key]);
         k = k.wrapping_mul(M);
         k ^= k >> R;
         k = k.wrapping_mul(M);

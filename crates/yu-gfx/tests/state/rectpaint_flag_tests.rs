@@ -1,8 +1,12 @@
-use yu_gfx::layer::{EngineValue, SizeU32};
+use yu_gfx::layer::EngineValue;
+use yu_gfx::layer::SizeU32;
 use yu_gfx::op::ImageAction;
 use yu_gfx::state::*;
 use yu_test_support::evidence;
-use yu_test_support::evidence::{children, get, int, ints};
+use yu_test_support::evidence::children;
+use yu_test_support::evidence::get;
+use yu_test_support::evidence::int;
+use yu_test_support::evidence::ints;
 #[test]
 fn paint_flag_matches_0474_rectpaint_vectors() {
     let evidence = evidence!("rectpaint_flag_vectors.flat.tsv");
@@ -44,10 +48,7 @@ fn rectpaint_flag_vectors_are_identical_on_the_game_build() {
     assert_eq!(get(&diff, "differing_leaves"), "0");
     assert_eq!(get(&diff, "identical_cases"), "1");
     let check = evidence!("sdk_game_address_check.flat.tsv");
-    assert_eq!(
-        get(&check, "code.rectpaint.generated"),
-        get(&diff, "twins.rectpaint")
-    );
+    assert_eq!(get(&check, "code.rectpaint.generated"), get(&diff, "twins.rectpaint"));
 }
 
 #[test]
@@ -74,10 +75,7 @@ fn boundary_vectors_are_identical_on_the_game_build() {
 #[test]
 fn paint_flag_boundary_regions_match_0474_vectors() {
     let evidence = evidence!("render_boundary_vectors.flat.tsv");
-    let size = Some(SizeU32 {
-        width: 4,
-        height: 4,
-    });
+    let size = Some(SizeU32 { width: 4, height: 4 });
     for key in [
         "rectpaint52_2_2_9_9_set020304",
         "rectpaint52_-1_-1_2_2_set020304",
@@ -97,10 +95,7 @@ fn paint_flag_boundary_regions_match_0474_vectors() {
         let set = i64::from_str_radix(fields[5].trim_start_matches("set"), 16).unwrap();
         let changed = ints(get(&evidence, &format!("{key}.changed")));
         if region[2] < region[0] || region[3] < region[1] {
-            assert!(
-                changed.is_empty(),
-                "{key}: a reversed region writes nothing"
-            );
+            assert!(changed.is_empty(), "{key}: a reversed region writes nothing");
         }
         let whole = region_covers_whole(
             size,
@@ -117,20 +112,8 @@ fn paint_flag_boundary_regions_match_0474_vectors() {
         }
     }
     assert!(region_covers_whole(size, None, None, None, None));
-    assert!(!region_covers_whole(
-        size,
-        Some(0.0),
-        Some(0.0),
-        Some(2.0),
-        Some(3.0)
-    ));
-    assert!(!region_covers_whole(
-        size,
-        Some(0.0),
-        Some(0.0),
-        Some(3.0),
-        Some(2.0)
-    ));
+    assert!(!region_covers_whole(size, Some(0.0), Some(0.0), Some(2.0), Some(3.0)));
+    assert!(!region_covers_whole(size, Some(0.0), Some(0.0), Some(3.0), Some(2.0)));
     assert!(region_covers_whole(
         size,
         Some(-9.0),

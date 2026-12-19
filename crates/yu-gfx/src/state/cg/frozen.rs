@@ -9,14 +9,11 @@ impl GfxState {
         copies: &'a [CopyOp],
         images: &'a [ImageOp],
     ) -> impl Iterator<Item = CopyId> + 'a {
-        let bases = copies
-            .iter()
-            .filter_map(|op| op.dest_texture_before.as_ref())
-            .chain(
-                images
-                    .iter()
-                    .filter_map(|op| op.target_base.as_ref().map(|base| &base.texture)),
-            );
+        let bases = copies.iter().filter_map(|op| op.dest_texture_before.as_ref()).chain(
+            images
+                .iter()
+                .filter_map(|op| op.target_base.as_ref().map(|base| &base.texture)),
+        );
         screens
             .values()
             .flat_map(|snap| snap.snapshot_textures.iter().copied())
@@ -30,9 +27,7 @@ impl GfxState {
         let mut orphaned: rustc_hash::FxHashSet<_> = self
             .copy_log
             .iter()
-            .filter(|op| {
-                !self.nodes.contains_key(&op.dest) && !self.snapshot_reads.contains_key(&op.id)
-            })
+            .filter(|op| !self.nodes.contains_key(&op.dest) && !self.snapshot_reads.contains_key(&op.id))
             .map(|op| op.id)
             .collect();
         if orphaned.is_empty() {

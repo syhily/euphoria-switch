@@ -86,10 +86,7 @@ pub fn transition2_weight_table(f: i32, set2: i32) -> [i32; 256] {
         }
         return table;
     }
-    let base = (set2 >> 1)
-        .wrapping_mul(f)
-        .wrapping_sub(set2 << 7)
-        .wrapping_add(f);
+    let base = (set2 >> 1).wrapping_mul(f).wrapping_sub(set2 << 7).wrapping_add(f);
     let mut acc = 0i32;
     for w in table.iter_mut() {
         let v = (acc >> 1).wrapping_add(base);

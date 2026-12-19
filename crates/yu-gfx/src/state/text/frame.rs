@@ -13,13 +13,11 @@ impl GfxState {
 
     pub fn apply_text_frame(&mut self, frame: &yu_model::text::TextFrame) {
         let id = text_layer_path(&frame.layer_id);
-        let changed = self.text_surface.layer.as_ref() != Some(&id)
-            || self.text_surface.page_seq != frame.page_clear_seq;
+        let changed =
+            self.text_surface.layer.as_ref() != Some(&id) || self.text_surface.page_seq != frame.page_clear_seq;
         let pending_style = self.style.clone();
         let pending_changed = self.text_pending.as_ref().is_none_or(|p| {
-            p.bytes != frame.bytes
-                || p.flags.as_deref() != Some(frame.flags.as_slice())
-                || p.style != pending_style
+            p.bytes != frame.bytes || p.flags.as_deref() != Some(frame.flags.as_slice()) || p.style != pending_style
         });
         if !changed && !pending_changed && frame.steps.is_empty() && self.current_text == id {
             return;
@@ -63,10 +61,7 @@ impl GfxState {
                                 "TEXT",
                                 error::recoverable(
                                     error::code::TEXTURE_MISSING,
-                                    format!(
-                                        "PageClear could not publish a zero surface for `{}`",
-                                        layer.display()
-                                    ),
+                                    format!("PageClear could not publish a zero surface for `{}`", layer.display()),
                                 ),
                             );
                         }
@@ -141,16 +136,12 @@ impl GfxState {
             .flat_map(|t| t.draws.iter().cloned())
             .collect::<Vec<_>>()
             .into();
-        *self.text_draws_cache.borrow_mut() =
-            Some((self.text_draws_rev, std::sync::Arc::clone(&draws)));
+        *self.text_draws_cache.borrow_mut() = Some((self.text_draws_rev, std::sync::Arc::clone(&draws)));
         draws
     }
 
     pub(crate) fn text_revisions_now(&self) -> BTreeMap<LayerId, u64> {
-        self.text_draws
-            .iter()
-            .map(|(id, t)| (id.clone(), t.revision))
-            .collect()
+        self.text_draws.iter().map(|(id, t)| (id.clone(), t.revision)).collect()
     }
 
     pub(crate) fn current_text_codec(&self) -> yu_format::Codec {

@@ -1,5 +1,5 @@
-mod yssd_save;
-pub use yssd_save::YssdSave;
+mod save;
+pub use save::YssdSave;
 
 use super::*;
 
@@ -29,66 +29,37 @@ impl YssdEntry {
     }
 }
 
-pub(super) fn legacy_value_end(
-    buf: &[u8],
-    at: usize,
-    origin: &[u8],
-    dno: u32,
-) -> Result<usize, Diag> {
+pub(super) fn legacy_value_end(buf: &[u8], at: usize, origin: &[u8], dno: u32) -> Result<usize, Diag> {
     if at + 8 > buf.len() {
-        return Err(truncated(
-            origin,
-            at + 8,
-            buf.len(),
-            "YSSD legacy value header",
-        ));
+        return Err(truncated(origin, at + 8, buf.len(), "YSSD legacy value header"));
     }
     let ty = u32_at(buf, at);
     if !matches!(ty, 1..=3) {
         return Err(Diag::fatal(code::COUNT, Boundary::Format)
             .at_data(origin, at as u64)
-            .with_detail(format!(
-                "YSSD legacy record DNO={dno}: value type {ty} outside 1..=3"
-            )));
+            .with_detail(format!("YSSD legacy record DNO={dno}: value type {ty} outside 1..=3")));
     }
     let dim = u32_at(buf, at + 4) as usize;
     if dim > 8 {
         return Err(Diag::fatal(code::LIMIT, Boundary::Format)
             .at_data(origin, (at + 4) as u64)
-            .with_detail(format!(
-                "YSSD legacy record DNO={dno}: dimensions {dim} > 8"
-            )));
+            .with_detail(format!("YSSD legacy record DNO={dno}: dimensions {dim} > 8")));
     }
     let head = at + 8 + dim * 4 + 4;
     if head > buf.len() {
-        return Err(truncated(
-            origin,
-            head,
-            buf.len(),
-            "YSSD legacy value boundary",
-        ));
+        return Err(truncated(origin, head, buf.len(), "YSSD legacy value boundary"));
     }
     let dlen = u32_at(buf, at + 8 + dim * 4) as usize;
     let end = head
         .checked_add(dlen)
         .ok_or_else(|| limit(origin, head as u64, "YSSD legacy value payload"))?;
     if end > buf.len() {
-        return Err(truncated(
-            origin,
-            end,
-            buf.len(),
-            "YSSD legacy value payload",
-        ));
+        return Err(truncated(origin, end, buf.len(), "YSSD legacy value payload"));
     }
     Ok(end)
 }
 
-pub fn zlib_decompress(
-    src: &[u8],
-    expected_len: u32,
-    origin: &[u8],
-    dno: u32,
-) -> Result<Vec<u8>, Diag> {
+pub fn zlib_decompress(src: &[u8], expected_len: u32, origin: &[u8], dno: u32) -> Result<Vec<u8>, Diag> {
     let mut out = Vec::with_capacity(expected_len as usize);
     let mut decoder = flate2::read::ZlibDecoder::new(src);
     decoder
@@ -108,19 +79,9 @@ pub fn zlib_decompress(
     Ok(out)
 }
 
-pub(super) fn legacy_image_end(
-    buf: &[u8],
-    at: usize,
-    origin: &[u8],
-    dno: u32,
-) -> Result<usize, Diag> {
+pub(super) fn legacy_image_end(buf: &[u8], at: usize, origin: &[u8], dno: u32) -> Result<usize, Diag> {
     if at + 8 > buf.len() {
-        return Err(truncated(
-            origin,
-            at + 8,
-            buf.len(),
-            "YSSD legacy image header",
-        ));
+        return Err(truncated(origin, at + 8, buf.len(), "YSSD legacy image header"));
     }
     let a_len = u32_at(buf, at) as usize;
     let b_len = u32_at(buf, at + 4) as usize;
@@ -134,9 +95,7 @@ pub(super) fn legacy_image_end(
     if b_len == 0 {
         return Err(Diag::fatal(code::LIMIT, Boundary::Format)
             .at_data(origin, (at + 4) as u64)
-            .with_detail(format!(
-                "YSSD legacy record DNO={dno}: image B segment length is 0"
-            )));
+            .with_detail(format!("YSSD legacy record DNO={dno}: image B segment length is 0")));
     }
     let end = at
         .checked_add(8)
@@ -144,12 +103,7 @@ pub(super) fn legacy_image_end(
         .and_then(|n| n.checked_add(b_len))
         .ok_or_else(|| limit(origin, at as u64, "YSSD legacy image payload"))?;
     if end > buf.len() {
-        return Err(truncated(
-            origin,
-            end,
-            buf.len(),
-            "YSSD legacy image payload",
-        ));
+        return Err(truncated(origin, end, buf.len(), "YSSD legacy image payload"));
     }
     Ok(end)
 }
@@ -168,12 +122,7 @@ impl YssdSubBlock {
     }
 }
 
-pub(super) fn decompress_payload(
-    src: &[u8],
-    expected_len: u32,
-    origin: &[u8],
-    dno: u32,
-) -> Result<Vec<u8>, Diag> {
+pub(super) fn decompress_payload(src: &[u8], expected_len: u32, origin: &[u8], dno: u32) -> Result<Vec<u8>, Diag> {
     match zlib_decompress(src, expected_len, origin, dno) {
         Ok(raw) => Ok(raw),
         Err(zlib_err) => match crate::snappy::decompress(src, expected_len) {

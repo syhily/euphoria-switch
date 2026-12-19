@@ -37,11 +37,7 @@ pub fn blend(
             if mmx {
                 return normal_pixel_mmx(dst, src, a, build, carry);
             }
-            let eff = if full {
-                sa + 1
-            } else {
-                (((sa * a) >> 8) & 0xff) + 1
-            };
+            let eff = if full { sa + 1 } else { (((sa * a) >> 8) & 0xff) + 1 };
             for c in 0..3 {
                 out[c] = sat(lerp(d[c], s[c], eff));
             }
@@ -111,11 +107,7 @@ pub fn blend(
                 per_pixel(pixel_eff(sa, a), t, &mut out);
             }
         }
-        BlendMode::Divide
-        | BlendMode::Lighten
-        | BlendMode::Darken
-        | BlendMode::Difference
-        | BlendMode::Exclusion => {
+        BlendMode::Divide | BlendMode::Lighten | BlendMode::Darken | BlendMode::Difference | BlendMode::Exclusion => {
             let t = std::array::from_fn::<i32, 4, _>(|c| table(mode, d[c], s[c]));
             if !pixel_alpha {
                 for c in 0..4 {
@@ -136,13 +128,7 @@ pub fn blend(
     out
 }
 
-pub fn blend_pixel_isolated(
-    dst: [u8; 4],
-    src: [u8; 4],
-    mode: BlendMode,
-    layer_a: i16,
-    pixel_alpha: bool,
-) -> [u8; 4] {
+pub fn blend_pixel_isolated(dst: [u8; 4], src: [u8; 4], mode: BlendMode, layer_a: i16, pixel_alpha: bool) -> [u8; 4] {
     blend(
         dst,
         src,

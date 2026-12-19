@@ -4,9 +4,7 @@ use yu_vfs::ChecksumPolicy;
 #[test]
 fn real_patch_font_is_detected_and_forced() {
     let Some(root) = std::env::var_os("YURIS_SAMPLE_FONT_PATCH") else {
-        eprintln!(
-            "skip: YURIS_SAMPLE_FONT_PATCH not set (no font patch sample; skipping explicitly)"
-        );
+        eprintln!("skip: YURIS_SAMPLE_FONT_PATCH not set (no font patch sample; skipping explicitly)");
         return;
     };
     let font = yu_engine::patch::detect_patch_font_in(std::path::Path::new(&root))
@@ -46,10 +44,7 @@ fn real_patch_font_is_detected_and_forced() {
         ..EngineOptions::default()
     };
     apply_patch_font(&mut opts, &font).unwrap();
-    assert!(
-        opts.font_lock,
-        "an unlocked host font cannot decode the carrier glyphs"
-    );
+    assert!(opts.font_lock, "an unlocked host font cannot decode the carrier glyphs");
     assert_eq!(opts.font_bytes.len(), 1);
 
     let mut opts = EngineOptions {
@@ -59,10 +54,7 @@ fn real_patch_font_is_detected_and_forced() {
     };
     apply_patch_font(&mut opts, &font).unwrap();
     assert!(opts.font_lock);
-    assert!(
-        opts.font_bytes.is_empty(),
-        "an explicitly locked host font wins"
-    );
+    assert!(opts.font_bytes.is_empty(), "an explicitly locked host font wins");
 }
 
 #[test]

@@ -1,12 +1,15 @@
 use std::path::PathBuf;
-use yu_vfs::{Codec, DirSource, Mount, YpfSource};
-use yu_vm::{BootConfig, Vm};
+
+use yu_vfs::Codec;
+use yu_vfs::DirSource;
+use yu_vfs::Mount;
+use yu_vfs::YpfSource;
+use yu_vm::BootConfig;
+use yu_vm::Vm;
 
 fn main() -> Result<(), String> {
     let mut args = std::env::args_os().skip(1).map(PathBuf::from);
-    let root = args
-        .next()
-        .ok_or("usage: yu-aot GAME OUTPUT.rs [PROFILE.tsv]")?;
+    let root = args.next().ok_or("usage: yu-aot GAME OUTPUT.rs [PROFILE.tsv]")?;
     let output = args.next().ok_or("missing output file")?;
     let mut source = Mount::new(Codec::Cp932);
     if root.join("ysbin").is_dir() {
@@ -14,8 +17,7 @@ fn main() -> Result<(), String> {
             DirSource::open(&root, Codec::Cp932).map_err(|e| e.to_string())?,
         ));
     }
-    let archive =
-        YpfSource::open(root.join("pac/bn.ypf"), Codec::Cp932).map_err(|e| e.to_string())?;
+    let archive = YpfSource::open(root.join("pac/bn.ypf"), Codec::Cp932).map_err(|e| e.to_string())?;
     source.push(Box::new(archive));
     let cfg = BootConfig {
         script_key: yu_format::key::SCRIPT_KEY,
@@ -31,18 +33,9 @@ fn main() -> Result<(), String> {
     for (i, line) in profile.lines().enumerate() {
         let mut cols = line.split_whitespace();
         let invalid = || format!("invalid AOT profile line {}", i + 1);
-        let id = cols
-            .next()
-            .and_then(|v| v.parse().ok())
-            .ok_or_else(invalid)?;
-        let pc = cols
-            .next()
-            .and_then(|v| v.parse().ok())
-            .ok_or_else(invalid)?;
-        let hits = cols
-            .next()
-            .and_then(|v| v.parse().ok())
-            .ok_or_else(invalid)?;
+        let id = cols.next().and_then(|v| v.parse().ok()).ok_or_else(invalid)?;
+        let pc = cols.next().and_then(|v| v.parse().ok()).ok_or_else(invalid)?;
+        let hits = cols.next().and_then(|v| v.parse().ok()).ok_or_else(invalid)?;
         if cols.next().is_some() || counts.insert((id, pc), hits).is_some() {
             return Err(invalid());
         }

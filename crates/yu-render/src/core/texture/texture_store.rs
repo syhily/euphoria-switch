@@ -7,8 +7,7 @@ pub struct TextureStore {
     pub(super) cache: FxHashMap<CacheKey, Entry>,
     pub(super) resident_assets: yu_gfx::ResidentAssets,
 
-    pub(super) issues:
-        FxHashMap<(Vec<u8>, std::borrow::Cow<'static, str>), std::rc::Rc<AssetIssue>>,
+    pub(super) issues: FxHashMap<(Vec<u8>, std::borrow::Cow<'static, str>), std::rc::Rc<AssetIssue>>,
     pub(super) solid: Texture,
     pub(super) decoded: u64,
 

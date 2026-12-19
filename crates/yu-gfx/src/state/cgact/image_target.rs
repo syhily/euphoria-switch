@@ -47,16 +47,12 @@ impl GfxState {
 
     pub(crate) fn transition_covers_target(&self, op: &ImageOp) -> bool {
         let is_t2 = op.action == ImageAction::Other("transition2");
-        let anchored_t1 =
-            op.action == ImageAction::Other("transition") && (op.x.is_some() || op.y.is_some());
+        let anchored_t1 = op.action == ImageAction::Other("transition") && (op.x.is_some() || op.y.is_some());
         if !is_t2 && !anchored_t1 {
             return false;
         }
         let target = op.target.as_ref().unwrap_or(&op.source);
-        if target == &op.source
-            || op.source2.as_ref() == Some(target)
-            || op.source3.as_ref() == Some(target)
-        {
+        if target == &op.source || op.source2.as_ref() == Some(target) || op.source3.as_ref() == Some(target) {
             return false;
         }
         let Some(target_size) = self.layer_surface_size(target) else {
@@ -86,9 +82,6 @@ impl GfxState {
         let y_start = dy.max(0);
         let x_end = dx.saturating_add(i64::from(from_size.width));
         let y_end = dy.saturating_add(i64::from(from_size.height));
-        x_start == 0
-            && y_start == 0
-            && x_end >= i64::from(target_size.width)
-            && y_end >= i64::from(target_size.height)
+        x_start == 0 && y_start == 0 && x_end >= i64::from(target_size.width) && y_end >= i64::from(target_size.height)
     }
 }

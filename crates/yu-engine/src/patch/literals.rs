@@ -118,10 +118,7 @@ pub fn static_codec_for_v555(project: &Project) -> Option<(Codec, String)> {
         [] => None,
         [(codec, name)] => Some((
             *codec,
-            format!(
-                "heuristic: v555 static lead table in {name} = {}",
-                codec.as_str()
-            ),
+            format!("heuristic: v555 static lead table in {name} = {}", codec.as_str()),
         )),
         _ => {
             let candidates: Vec<Codec> = evidence.iter().map(|(codec, _)| *codec).collect();
@@ -227,11 +224,7 @@ pub fn static_codec_in_bytes(bytes: &[u8]) -> Option<Codec> {
             hits.push(codec);
         }
     }
-    if hits.len() == 1 {
-        Some(hits[0])
-    } else {
-        None
-    }
+    if hits.len() == 1 { Some(hits[0]) } else { None }
 }
 
 pub fn lead_table(codec: Codec) -> [u8; 256] {

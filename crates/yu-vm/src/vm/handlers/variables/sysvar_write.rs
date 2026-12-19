@@ -1,0 +1,275 @@
+use super::*;
+
+impl Vm {
+    pub(super) fn assign_system_var(
+        &mut self,
+        st: &mut ExecState,
+        lval: &crate::expr::LValue,
+        cmd: &Cmd,
+    ) -> Result<Option<StepOutcome>, VmError> {
+        if let Some(code) = self.binding().key_code_of_id(lval.var.id) {
+            let rhs = self.eval_window(st, &cmd.windows[1])?;
+            let v = rhs.as_int().unwrap_or(0);
+            self.input_state_mut().set_counter_code(i64::from(code), v);
+            return Ok(Some(StepOutcome::Continue));
+        }
+
+        let button_family = {
+            let name = self.sysvars().get(lval.var.id).map(|d| d.name.as_str()).unwrap_or("");
+            button_family_rest(name).is_some()
+        };
+        if button_family {
+            let button_name = self
+                .sysvars()
+                .get(lval.var.id)
+                .map(|d| d.name.trim_start_matches('_').to_string())
+                .unwrap_or_default();
+            let rhs = self.eval_window(st, &cmd.windows[1])?;
+            let v = rhs.to_int_lossy();
+            self.input_state_mut().set_counter(&button_name, v);
+            return Ok(Some(StepOutcome::Continue));
+        }
+
+        let name: String = self
+            .sysvars()
+            .get(lval.var.id)
+            .map(|d| d.name.clone())
+            .unwrap_or_default();
+
+        if name == "_INP" {
+            let rhs = self.eval_window(st, &cmd.windows[1])?;
+            let v = rhs.as_int().unwrap_or(0);
+
+            let code = lval.indices.first().copied().unwrap_or(0);
+
+            self.input_state_mut().set_counter_code(code, v);
+            return Ok(Some(StepOutcome::Continue));
+        }
+
+        if name == "_KEYLAST" || name == "_MOUSELAST" {
+            let rhs = self.eval_window(st, &cmd.windows[1])?;
+            let v = rhs.as_int().unwrap_or(0);
+
+            self.input_state_mut().set_last(name == "_KEYLAST", v);
+            return Ok(Some(StepOutcome::Continue));
+        }
+
+        if name == "_MENUCODE" {
+            let rhs = self.eval_window(st, &cmd.windows[1])?;
+            let v = rhs.as_int().unwrap_or(0);
+            self.set_menu_code(v);
+            return Ok(Some(StepOutcome::Continue));
+        }
+        if name == "_WINDOW_EXEC_MAX"
+            || name == "_WINDOW_EXEC_MIN"
+            || name == "_WINDOW_EXEC_CLOSE"
+            || name == "_WINDOW_EXEC_CAPTION"
+        {
+            let rhs = self.eval_window(st, &cmd.windows[1])?;
+            let v = rhs.as_int().unwrap_or(0);
+            let which = name.rsplit('_').next().unwrap_or("").to_string();
+            self.set_window_exec(&which, v);
+            return Ok(Some(StepOutcome::Continue));
+        }
+
+        if name == "_TEXT" {
+            let rhs = self.eval_window(st, &cmd.windows[1])?;
+            let bytes = into_str_bytes(rhs)?;
+            self.set_text(bytes);
+            return Ok(Some(StepOutcome::Continue));
+        }
+
+        if name == "_TEXT_FLAG" {
+            let rhs = self.eval_window(st, &cmd.windows[1])?;
+            let bytes = into_str_bytes(rhs)?;
+            self.set_text_flags(bytes);
+            return Ok(Some(StepOutcome::Continue));
+        }
+
+        if name.starts_with("_CODE_") {
+            let rhs = self.eval_window(st, &cmd.windows[1])?;
+            let v = rhs.as_int().unwrap_or(0);
+            let id = lval.var.id;
+            self.input_state_mut().set_code(id, v);
+            return Ok(Some(StepOutcome::Continue));
+        }
+
+        if writable_pad_name(&name) {
+            let is_num = name.starts_with("_PADNUM_");
+            let base = name
+                .strip_prefix("_PADNUM_")
+                .or_else(|| name.strip_prefix("_PAD_"))
+                .unwrap_or("");
+            let idx: Vec<i64> = lval.indices.iter().copied().collect();
+            let code = match (base, idx.as_slice()) {
+                ("UP", [n]) | ("DOWN", [n]) | ("LEFT", [n]) | ("RIGHT", [n]) => {
+                    let dir = match base {
+                        "UP" => 0,
+                        "DOWN" => 1,
+                        "LEFT" => 2,
+                        _ => 3,
+                    };
+                    crate::input::pad_dir_code(dir, *n)
+                }
+                ("BUTTON", [n, m]) => crate::input::pad_button_code(*n, *m),
+                _ => {
+                    return Err(diag::fatal(
+                        code::rt::SYSVAR_WRITE,
+                        Boundary::Script,
+                        format!("{name}: write index shape mismatch"),
+                    )
+                    .into());
+                }
+            };
+            let rhs = self.eval_window(st, &cmd.windows[1])?;
+            let v = rhs.as_int().unwrap_or(0);
+            self.input_state_mut().set_pad_counter(code, v, is_num);
+            return Ok(Some(StepOutcome::Continue));
+        }
+
+        if self.other.is_some() {
+            if name == "_DROPFILE_NUM" {
+                let rhs = self.eval_window(st, &cmd.windows[1])?;
+
+                self.note_lossy_int_rhs("_DROPFILE_NUM", &rhs);
+                let v = rhs.to_int_lossy();
+                if let Some(state) = self.other.as_mut() {
+                    state.drop_file_num = v as i32;
+                }
+                return Ok(Some(StepOutcome::Continue));
+            }
+
+            if name == "_INT" {
+                let (slot, index) = match lval.indices.as_slice() {
+                    [slot] => (*slot, 0i64),
+                    [slot, index] => (*slot, *index),
+                    _ => {
+                        self.report(diag::recoverable(
+                            code::rt::SYSVAR_WRITE,
+                            Boundary::Script,
+                            format!(
+                                "_INT writes need 1..2 indices (slot[, element]); got {}",
+                                lval.indices.len()
+                            ),
+                        ));
+                        return Ok(Some(StepOutcome::Continue));
+                    }
+                };
+
+                if !(0..=i64::from(u16::MAX)).contains(&slot) {
+                    self.report(diag::recoverable(
+                        code::rt::SYSVAR_WRITE,
+                        Boundary::Script,
+                        format!("_INT target slot {slot} exceeds the variable id width 0..={}", u16::MAX),
+                    ));
+                    return Ok(Some(StepOutcome::Continue));
+                }
+                let Some(var) = self.store().find_by_id(slot as u16, VarSpace::At) else {
+                    self.report(diag::recoverable(
+                        code::rt::VAR_UNDECLARED,
+                        Boundary::Script,
+                        format!("_INT target variable @{slot} is not declared (official 0x1a6c6)"),
+                    ));
+                    return Ok(Some(StepOutcome::Continue));
+                };
+                let Some(shape) = self.store().slot(var) else {
+                    self.report(diag::recoverable(
+                        code::rt::VAR_UNDECLARED,
+                        Boundary::Script,
+                        format!("_INT target variable @{slot} is not declared (official 0x1a6c6)"),
+                    ));
+                    return Ok(Some(StepOutcome::Continue));
+                };
+                if shape.ty != ElemType::Int {
+                    self.report(diag::recoverable(
+                        code::rt::VAR_TYPE,
+                        Boundary::Script,
+                        format!("_INT target @{slot} is not an int (official 0x1a6c6)"),
+                    ));
+                    return Ok(Some(StepOutcome::Continue));
+                }
+                let scalar = shape.dims.is_empty();
+
+                let write_index: &[i64] = if scalar {
+                    if index != 0 {
+                        self.report(diag::recoverable(
+                            code::rt::VAR_SHAPE,
+                            Boundary::Script,
+                            format!("_INT target @{slot} is a scalar; element index {index} out of bounds"),
+                        ));
+                        return Ok(Some(StepOutcome::Continue));
+                    }
+                    &[]
+                } else {
+                    core::slice::from_ref(&index)
+                };
+                let rhs = self.eval_window(st, &cmd.windows[1])?;
+                self.note_lossy_int_rhs("_INT", &rhs);
+                let rhs = Value::Int(rhs.to_int_lossy());
+                let op = (cmd.windows[0].rec.slot >> 8) as u8;
+                let cur = self.store().read(var, write_index).unwrap_or(Value::Int(0));
+                let value = if op == 0 { rhs } else { compound(op, &cur, &rhs)? };
+                self.store.write(var, write_index, &value)?;
+                return Ok(Some(StepOutcome::Continue));
+            }
+
+            if name == "_PINT" {
+                let Some(&n) = lval.indices.first() else {
+                    self.report(diag::recoverable(
+                        code::rt::SYSVAR_WRITE,
+                        Boundary::Script,
+                        "_PINT write missing the parameter number (official missing-argument behavior not evidenced; no guessing)",
+                    ));
+                    return Ok(Some(StepOutcome::Continue));
+                };
+                if !(1..=16).contains(&n) {
+                    self.report(diag::recoverable(
+                        code::rt::SYSVAR_WRITE,
+                        Boundary::Script,
+                        format!("_PINT parameter number {n} outside 1..16"),
+                    ));
+                    return Ok(Some(StepOutcome::Continue));
+                }
+                if lval.indices.len() > 1 {
+                    self.report(diag::recoverable(
+                        code::rt::SYSVAR_WRITE,
+                        Boundary::Script,
+                        format!(
+                            "_PINT writes accept exactly one parameter number; got {} indices",
+                            lval.indices.len()
+                        ),
+                    ));
+                    return Ok(Some(StepOutcome::Continue));
+                }
+                let idx = (n - 1) as usize;
+                let task = self.current_task().to_string();
+                let frame = self
+                    .other
+                    .as_ref()
+                    .and_then(|s| s.gosub_frames.get(&task))
+                    .and_then(|f| f.last());
+                let Some(frame) = frame else {
+                    self.report(diag::recoverable(
+                        code::rt::SYSVAR_WRITE,
+                        Boundary::Script,
+                        "_PINT write outside a GOSUB frame (official 0x18b1e)",
+                    ));
+                    return Ok(Some(StepOutcome::Continue));
+                };
+                let cur = frame.args_int[idx].clone().unwrap_or(Value::Int(0));
+                let rhs = self.eval_window(st, &cmd.windows[1])?;
+                self.note_lossy_int_rhs("_PINT", &rhs);
+                let rhs = Value::Int(rhs.to_int_lossy());
+                let op = (cmd.windows[0].rec.slot >> 8) as u8;
+                let value = if op == 0 { rhs } else { compound(op, &cur, &rhs)? };
+                if let Some(state) = self.other.as_mut() {
+                    if let Some(frame) = state.gosub_frames.get_mut(&task).and_then(|f| f.last_mut()) {
+                        frame.args_int[idx] = Some(value);
+                    }
+                }
+                return Ok(Some(StepOutcome::Continue));
+            }
+        }
+        Ok(None)
+    }
+}

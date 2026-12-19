@@ -18,13 +18,7 @@ pub struct RowKernel {
 }
 
 impl RowKernel {
-    pub fn new(
-        mode: BlendMode,
-        layer_a: i16,
-        pixel_alpha: bool,
-        dst_offset: usize,
-        width: usize,
-    ) -> Self {
+    pub fn new(mode: BlendMode, layer_a: i16, pixel_alpha: bool, dst_offset: usize, width: usize) -> Self {
         Self {
             mode,
             layer_a: i32::from(layer_a),
@@ -145,22 +139,13 @@ impl RowKernel {
             let pairs = (pixels - head) & !1;
             let (dst, src) = (&mut *dst, &*src);
             if head == 1 {
-                let out = normal_pixel_scalar(
-                    dst[..4].try_into().unwrap(),
-                    src[..4].try_into().unwrap(),
-                    full,
-                    a,
-                );
+                let out = normal_pixel_scalar(dst[..4].try_into().unwrap(), src[..4].try_into().unwrap(), full, a);
                 dst[..4].copy_from_slice(&out);
             }
             let body = &mut dst[head * 4..(head + pairs) * 4];
             let body_src = &src[head * 4..(head + pairs) * 4];
             for (d, s) in body.chunks_exact_mut(4).zip(body_src.chunks_exact(4)) {
-                let out = normal_pixel_mmx_full(
-                    d.try_into().unwrap(),
-                    s.try_into().unwrap(),
-                    &mut self.mm3,
-                );
+                let out = normal_pixel_mmx_full(d.try_into().unwrap(), s.try_into().unwrap(), &mut self.mm3);
                 d.copy_from_slice(&out);
             }
             if pairs != pixels - head {

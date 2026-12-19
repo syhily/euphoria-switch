@@ -1,5 +1,6 @@
 use yu_format::code;
-use yu_format::codec::{auto, Codec};
+use yu_format::codec::Codec;
+use yu_format::codec::auto;
 
 fn every_valid_code_roundtrips(codec: Codec, minimum: usize) {
     let mut checked = 0usize;
@@ -77,8 +78,8 @@ fn windows_byte_vectors_roundtrip() {
         Codec::Cp932,
         "あいうえお日本語試用ｱｲ",
         &[
-            0x82, 0xa0, 0x82, 0xa2, 0x82, 0xa4, 0x82, 0xa6, 0x82, 0xa8, 0x93, 0xfa, 0x96, 0x7b,
-            0x8c, 0xea, 0x8e, 0x8e, 0x97, 0x70, 0xb1, 0xb2,
+            0x82, 0xa0, 0x82, 0xa2, 0x82, 0xa4, 0x82, 0xa6, 0x82, 0xa8, 0x93, 0xfa, 0x96, 0x7b, 0x8c, 0xea, 0x8e, 0x8e,
+            0x97, 0x70, 0xb1, 0xb2,
         ],
     );
     known_bytes(
@@ -104,9 +105,7 @@ fn invalid_sequences_report_the_offset() {
     let err = Codec::Cp932.decode(&[0x82, 0xa0, 0x81], b"t").unwrap_err();
     assert_eq!(err.code, code::CODEC_INVALID);
     assert!(err.detail.contains("0x81"), "{}", err.detail);
-    let err = Codec::Cp932
-        .decode(&[0x82, 0xa0, 0x81, 0x20], b"t")
-        .unwrap_err();
+    let err = Codec::Cp932.decode(&[0x82, 0xa0, 0x81, 0x20], b"t").unwrap_err();
     assert!(err.detail.contains("0x81"), "{}", err.detail);
     assert!(Codec::Gbk.decode(&[0x81, 0x30, 0x81, 0x30], b"t").is_err());
     assert!(Codec::Big5.decode(&[0x81, 0x80], b"t").is_err());
@@ -120,12 +119,7 @@ fn invalid_sequences_report_the_offset() {
 #[test]
 fn every_decodable_character_encodes_back() {
     for codec in [Codec::Cp932, Codec::Big5] {
-        let ch = codec
-            .decode(&[0xf0, 0x40], b"t")
-            .unwrap()
-            .chars()
-            .next()
-            .unwrap();
+        let ch = codec.decode(&[0xf0, 0x40], b"t").unwrap().chars().next().unwrap();
         let re = codec.encode(&ch.to_string(), b"t").unwrap();
         assert_eq!(codec.decode(&re, b"t").unwrap(), ch.to_string());
     }

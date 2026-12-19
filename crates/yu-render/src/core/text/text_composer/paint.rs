@@ -1,14 +1,7 @@
 use super::*;
 
 impl TextComposer {
-    pub(crate) fn paint_one(
-        &mut self,
-        dst: &mut [u8],
-        w: u32,
-        h: u32,
-        draw: &TextDraw,
-        stats: &mut TextPaintStats,
-    ) {
+    pub(crate) fn paint_one(&mut self, dst: &mut [u8], w: u32, h: u32, draw: &TextDraw, stats: &mut TextPaintStats) {
         if !self.ensure() {
             if let Some(why) = self.failure.clone() {
                 stats.note(&format!("text.font_unavailable: {why}"));
@@ -26,10 +19,9 @@ impl TextComposer {
         };
         match &fallback {
             FaceFallback::None => {}
-            FaceFallback::Name(bytes) => stats.note(&format!(
-                "text.font.name_fallback: {}",
-                String::from_utf8_lossy(bytes)
-            )),
+            FaceFallback::Name(bytes) => {
+                stats.note(&format!("text.font.name_fallback: {}", String::from_utf8_lossy(bytes)))
+            }
         }
         let Some(ascent) = self.ascent_px(font_style.face, sy) else {
             stats.draws += 1;
@@ -105,26 +97,20 @@ impl TextComposer {
     }
 
     pub fn collect_glyphs(&mut self, draw: &TextDraw) -> Result<Vec<GlyphPlacement>, String> {
-        self.collect_glyphs_skipping_missing(draw)
-            .and_then(|(items, missing)| {
-                if missing > 0 {
-                    Err(format!("text.glyph_missing: {missing}"))
-                } else {
-                    Ok(items)
-                }
-            })
+        self.collect_glyphs_skipping_missing(draw).and_then(|(items, missing)| {
+            if missing > 0 {
+                Err(format!("text.glyph_missing: {missing}"))
+            } else {
+                Ok(items)
+            }
+        })
     }
 
     pub(crate) fn is_skippable_glyph_error(reason: &str) -> bool {
-        reason.contains("has no glyph in face")
-            || reason.ends_with("font.glyph_missing")
-            || reason.contains("no glyph")
+        reason.contains("has no glyph in face") || reason.ends_with("font.glyph_missing") || reason.contains("no glyph")
     }
 
-    pub fn collect_glyphs_skipping_missing(
-        &mut self,
-        draw: &TextDraw,
-    ) -> Result<(Vec<GlyphPlacement>, usize), String> {
+    pub fn collect_glyphs_skipping_missing(&mut self, draw: &TextDraw) -> Result<(Vec<GlyphPlacement>, usize), String> {
         if draw.image.is_some() {
             return Err("text.image_glyph_not_gpu".to_string());
         }
@@ -177,13 +163,7 @@ impl TextComposer {
         Ok((out, missing))
     }
 
-    pub fn paint_draws(
-        &mut self,
-        dst: &mut [u8],
-        w: u32,
-        h: u32,
-        draws: &[TextDraw],
-    ) -> TextPaintStats {
+    pub fn paint_draws(&mut self, dst: &mut [u8], w: u32, h: u32, draws: &[TextDraw]) -> TextPaintStats {
         let refs: Vec<&TextDraw> = draws.iter().collect();
         self.paint_draw_refs(dst, w, h, &refs)
     }
@@ -200,13 +180,7 @@ impl TextComposer {
         self.paint_draw_refs_assets(dst, w, h, &refs, images)
     }
 
-    pub fn paint_draw_refs(
-        &mut self,
-        dst: &mut [u8],
-        w: u32,
-        h: u32,
-        draws: &[&TextDraw],
-    ) -> TextPaintStats {
+    pub fn paint_draw_refs(&mut self, dst: &mut [u8], w: u32, h: u32, draws: &[&TextDraw]) -> TextPaintStats {
         self.paint_draw_refs_assets(dst, w, h, draws, &BTreeMap::new())
     }
 
@@ -260,10 +234,7 @@ impl TextComposer {
             stats.note("text.image_size_unknown");
             return;
         };
-        let yu_gfx::SizeU32 {
-            width: tw,
-            height: th,
-        } = glyph.size();
+        let yu_gfx::SizeU32 { width: tw, height: th } = glyph.size();
         touch_rect(
             &mut stats.dirty,
             draw.x as i32,
@@ -280,13 +251,7 @@ impl TextComposer {
         }
     }
 
-    pub fn paint_layout(
-        &mut self,
-        dst: &mut [u8],
-        w: u32,
-        h: u32,
-        layout: &TextLayoutFrame,
-    ) -> TextPaintStats {
+    pub fn paint_layout(&mut self, dst: &mut [u8], w: u32, h: u32, layout: &TextLayoutFrame) -> TextPaintStats {
         self.paint_layout_with(dst, w, h, layout, None)
     }
 
@@ -339,9 +304,7 @@ impl TextComposer {
                 glyph.style.antialias,
                 glyph.style.bold,
             );
-            if let Some((_, font_style, ascent)) =
-                style_cache.iter().find(|(cached, _, _)| *cached == key)
-            {
+            if let Some((_, font_style, ascent)) = style_cache.iter().find(|(cached, _, _)| *cached == key) {
                 prepared.push((font_style.clone(), *ascent));
                 continue;
             }
@@ -361,10 +324,9 @@ impl TextComposer {
             if !fallback_noted {
                 match &fallback {
                     FaceFallback::None => {}
-                    FaceFallback::Name(bytes) => stats.note(&format!(
-                        "text.font.name_fallback: {}",
-                        String::from_utf8_lossy(bytes)
-                    )),
+                    FaceFallback::Name(bytes) => {
+                        stats.note(&format!("text.font.name_fallback: {}", String::from_utf8_lossy(bytes)))
+                    }
                 }
                 fallback_noted = true;
             }
@@ -384,13 +346,8 @@ impl TextComposer {
             .map(|glyph| self.decode_display_char(glyph.codec, &glyph.bytes))
             .collect();
         let renderer = self.renderer.as_mut().expect("ensured above");
-        for ((glyph, ch), (mut font_style, ascent)) in layout
-            .glyphs
-            .iter()
-            .take(to)
-            .skip(from)
-            .zip(decoded)
-            .zip(prepared)
+        for ((glyph, ch), (mut font_style, ascent)) in
+            layout.glyphs.iter().take(to).skip(from).zip(decoded).zip(prepared)
         {
             let Some(ch) = ch else {
                 stats.missing += 1;
@@ -400,23 +357,15 @@ impl TextComposer {
 
             font_style.color = Rgb::from_rgb_u32(glyph.style.fg & 0x00ff_ffff);
             font_style.color2 = Rgb::from_rgb_u32(glyph.style.bg & 0x00ff_ffff);
-            font_style.gradation = Gradation::from_script(i64::from(glyph.style.gradation))
-                .unwrap_or(Gradation::Direction { octant: 1 });
+            font_style.gradation =
+                Gradation::from_script(i64::from(glyph.style.gradation)).unwrap_or(Gradation::Direction { octant: 1 });
             let blended = blend_override.unwrap_or(font_style.draw_mode == DrawMode::Blend);
             match renderer.render_glyph(ch, &font_style, StylePolicy::Reference) {
                 Ok(image) => {
                     let gx = glyph.x as i32 + image.left;
                     let gy = glyph.y as i32 + ascent + image.top;
                     image.draw_onto(dst, w, h, gx, gy, blended);
-                    touch_rect(
-                        &mut stats.dirty,
-                        gx,
-                        gy,
-                        image.width as i32,
-                        image.height as i32,
-                        w,
-                        h,
-                    );
+                    touch_rect(&mut stats.dirty, gx, gy, image.width as i32, image.height as i32, w, h);
                     stats.glyphs += 1;
                 }
                 Err(diag) => {

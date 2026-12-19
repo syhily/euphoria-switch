@@ -19,10 +19,7 @@ impl GfxState {
                 None => {
                     return Err(error::unimplemented(
                         error::code::ARG_MISSING,
-                        format!(
-                            "WINDOWINFO slot {} is not in the ysc argument table",
-                            r.slot
-                        ),
+                        format!("WINDOWINFO slot {} is not in the ysc argument table", r.slot),
                     ));
                 }
             }
@@ -49,15 +46,12 @@ impl GfxState {
         let Some(window) = window else {
             return Ok(match flag {
                 "CAPTION" => Value::Str(Vec::new()),
-                "A" | "E" | "X" | "Y" | "SX" | "SY" | "WSX" | "WSY" | "DISPLAYNO"
-                | "FULLSCREEN" | "FULLSCREEN2" | "FULLSCREENBUTTON" | "MINIMIZE" | "CLOSEMODE"
-                | "MAXMODE" | "MINMODE" | "ACTIVE" => Value::Int(0),
+                "A" | "E" | "X" | "Y" | "SX" | "SY" | "WSX" | "WSY" | "DISPLAYNO" | "FULLSCREEN" | "FULLSCREEN2"
+                | "FULLSCREENBUTTON" | "MINIMIZE" | "CLOSEMODE" | "MAXMODE" | "MINMODE" | "ACTIVE" => Value::Int(0),
                 other => {
                     return Err(error::unimplemented(
                         error::code::INFO_UNSUPPORTED,
-                        format!(
-                            "WINDOWINFO[{other}] semantics not evidenced (beyond host window state)"
-                        ),
+                        format!("WINDOWINFO[{other}] semantics not evidenced (beyond host window state)"),
                     ));
                 }
             });
@@ -67,26 +61,20 @@ impl GfxState {
             "E" => Value::Int(i64::from(window.visible)),
             "X" => Value::Int(window.x),
             "Y" => Value::Int(window.y),
-            "SX" => Value::Int(i64::from(
-                window.size.map_or(self.config.viewport.width, |s| s.width),
-            )),
-            "SY" => Value::Int(i64::from(
-                window
-                    .size
-                    .map_or(self.config.viewport.height, |s| s.height),
-            )),
+            "SX" => Value::Int(i64::from(window.size.map_or(self.config.viewport.width, |s| s.width))),
+            "SY" => Value::Int(i64::from(window.size.map_or(self.config.viewport.height, |s| s.height))),
 
-            "WSX" => Value::Int(i64::from(window.outer_size.map_or(
-                window.size.map_or(self.config.viewport.width, |s| s.width),
-                |s| s.width,
-            ))),
+            "WSX" => Value::Int(i64::from(
+                window
+                    .outer_size
+                    .map_or(window.size.map_or(self.config.viewport.width, |s| s.width), |s| s.width),
+            )),
             "WSY" => Value::Int(i64::from(
-                window.outer_size.map_or(
-                    window
-                        .size
-                        .map_or(self.config.viewport.height, |s| s.height),
-                    |s| s.height,
-                ),
+                window
+                    .outer_size
+                    .map_or(window.size.map_or(self.config.viewport.height, |s| s.height), |s| {
+                        s.height
+                    }),
             )),
 
             "DISPLAYNO" => Value::Int(window.display_no),
@@ -107,9 +95,7 @@ impl GfxState {
             other => {
                 return Err(error::unimplemented(
                     error::code::INFO_UNSUPPORTED,
-                    format!(
-                        "WINDOWINFO[{other}] semantics not evidenced (beyond host window state)"
-                    ),
+                    format!("WINDOWINFO[{other}] semantics not evidenced (beyond host window state)"),
                 ));
             }
         })

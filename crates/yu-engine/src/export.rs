@@ -1,40 +1,64 @@
-mod export_group;
-pub use export_group::export_project;
+mod project;
+pub use project::export_project;
 mod resolve_text_codec;
 use resolve_text_codec::resolve_text_codec;
 
 mod profile;
-pub use profile::{
-    ExportFormat, ExportOptions, ExportReport, RubyMarkers, TextCodecChoice, TextProfile,
-};
+pub use profile::ExportFormat;
+pub use profile::ExportOptions;
+pub use profile::ExportReport;
+pub use profile::RubyMarkers;
+pub use profile::TextCodecChoice;
+pub use profile::TextProfile;
 mod scenarios;
-pub use scenarios::{
-    clean_line, extract_macros, group_arg_literals, quoted_segments, split_leading_command,
-    text_quoted_segments,
-};
-use scenarios::{
-    decode_text, export_scenarios, group_literal_bytes, group_literals, looks_binary,
-    output_rel_prefix, scenario_text_samples, text_literal_ok, window_payload,
-};
-pub(crate) use scenarios::{find_scenario_dirs, walk_files};
+pub use scenarios::clean_line;
+use scenarios::decode_text;
+use scenarios::export_scenarios;
+pub use scenarios::extract_macros;
+pub(crate) use scenarios::find_scenario_dirs;
+pub use scenarios::group_arg_literals;
+use scenarios::group_literal_bytes;
+use scenarios::group_literals;
+use scenarios::looks_binary;
+use scenarios::output_rel_prefix;
+pub use scenarios::quoted_segments;
+use scenarios::scenario_text_samples;
+pub use scenarios::split_leading_command;
+use scenarios::text_literal_ok;
+pub use scenarios::text_quoted_segments;
+pub(crate) use scenarios::walk_files;
+use scenarios::window_payload;
 mod characters;
-use characters::{export_characters, export_runtime_characters, extract_choice_rows};
+use characters::export_characters;
+use characters::export_runtime_characters;
+use characters::extract_choice_rows;
 mod translate;
-pub use translate::{output_layout, summary, summary_translate};
-use translate::{
-    safe_name, sanitized_rel_path, write_csv, write_manifest, write_text, write_translate_json,
-};
-
 use std::collections::BTreeMap;
-use std::path::{Path, PathBuf};
+use std::path::Path;
+use std::path::PathBuf;
 
+pub use translate::output_layout;
+use translate::safe_name;
+use translate::sanitized_rel_path;
+pub use translate::summary;
+pub use translate::summary_translate;
+use translate::write_csv;
+use translate::write_manifest;
+use translate::write_text;
+use translate::write_translate_json;
 use yu_format::codec::auto;
-use yu_format::{yscm, ystb, ystl};
-use yu_vfs::{DataSource, EntryKind, LookupKey};
+use yu_format::yscm;
+use yu_format::ystb;
+use yu_format::ystl;
+use yu_vfs::DataSource;
+use yu_vfs::EntryKind;
+use yu_vfs::LookupKey;
 
-use crate::json::{self, Value};
-use crate::project::{Project, CODEC};
 use crate::Failure;
+use crate::json::Value;
+use crate::json::{self};
+use crate::project::CODEC;
+use crate::project::Project;
 
 const BOM: &[u8] = &[0xef, 0xbb, 0xbf];
 
@@ -61,8 +85,8 @@ fn read_optional(source: &dyn DataSource, path: &str) -> Result<Option<Vec<u8>>,
 }
 
 fn collect_scripts(source: &dyn DataSource) -> Result<Vec<u32>, Failure> {
-    let key = LookupKey::new(b"ysbin", CODEC)
-        .map_err(|e| Failure::runtime(format!("invalid ysbin lookup key: {e}")))?;
+    let key =
+        LookupKey::new(b"ysbin", CODEC).map_err(|e| Failure::runtime(format!("invalid ysbin lookup key: {e}")))?;
     let entries = source
         .list(&key)
         .map_err(|e| Failure::runtime(format!("failed to list ysbin: {e}")))?;
@@ -73,10 +97,7 @@ fn collect_scripts(source: &dyn DataSource) -> Result<Vec<u32>, Failure> {
         }
         let name = yu_format::Codec::Cp932.decode_lossy(&entry.name).0;
         let name: String = name.into_iter().collect();
-        let Some(digits) = name
-            .strip_prefix("yst")
-            .and_then(|rest| rest.strip_suffix(".ybn"))
-        else {
+        let Some(digits) = name.strip_prefix("yst").and_then(|rest| rest.strip_suffix(".ybn")) else {
             continue;
         };
         if digits.len() == 5 && digits.bytes().all(|b| b.is_ascii_digit()) {
@@ -98,9 +119,7 @@ fn is_text_sample(bytes: &[u8]) -> bool {
 }
 
 fn samples_have_text(samples: &[Vec<u8>]) -> bool {
-    samples
-        .iter()
-        .any(|sample| sample.iter().any(|b| *b >= 0x80))
+    samples.iter().any(|sample| sample.iter().any(|b| *b >= 0x80))
 }
 
 fn trim_ascii(bytes: &[u8]) -> &[u8] {

@@ -3,10 +3,7 @@ impl TextureStore {
     pub fn resolve_movie(&mut self, asset: &[u8], frame: u32) -> Result<&Texture, Diag> {
         let key = movie_cache_key(asset, frame);
         self.movie_frame_keyed(asset, frame, &key)?;
-        let entry = self
-            .cache
-            .get(key.as_slice())
-            .expect("movie frame ensured above");
+        let entry = self.cache.get(key.as_slice()).expect("movie frame ensured above");
         Ok(entry
             .cached
             .result
@@ -14,11 +11,7 @@ impl TextureStore {
             .expect("movie_frame_keyed returns Ok only when the frame succeeded"))
     }
 
-    pub fn resolve_movie_shared(
-        &mut self,
-        asset: &[u8],
-        frame: u32,
-    ) -> Result<std::rc::Rc<Texture>, Diag> {
+    pub fn resolve_movie_shared(&mut self, asset: &[u8], frame: u32) -> Result<std::rc::Rc<Texture>, Diag> {
         let key = movie_cache_key(asset, frame);
         self.movie_frame_keyed(asset, frame, &key)
     }
@@ -40,29 +33,25 @@ impl TextureStore {
                 continue;
             }
             if let Some(file_len) = self.source.file_len(&lookup) {
-                let Ok(header) = self
-                    .source
-                    .open_prefix(&lookup, yu_format::ymv::HEADER_BYTES)
-                else {
+                let Ok(header) = self.source.open_prefix(&lookup, yu_format::ymv::HEADER_BYTES) else {
                     continue;
                 };
-                slot =
-                    match yu_format::ymv::Ymv::parse_header(&header, &candidate).and_then(|info| {
-                        let need = yu_format::ymv::YmvIndex::tables_len(info, &candidate)?;
-                        let tables = self.source.open_prefix(&lookup, need)?;
-                        yu_format::ymv::YmvIndex::parse_tables(&tables, file_len, &candidate)
-                    }) {
-                        Ok(index) => MovieSlot::Indexed {
-                            path: candidate,
-                            lookup,
-                            index: std::rc::Rc::new(index),
-                        },
-                        Err(diag) => MovieSlot::Broken {
-                            path: candidate,
-                            code: diag.code.to_string(),
-                            detail: diag.detail.clone(),
-                        },
-                    };
+                slot = match yu_format::ymv::Ymv::parse_header(&header, &candidate).and_then(|info| {
+                    let need = yu_format::ymv::YmvIndex::tables_len(info, &candidate)?;
+                    let tables = self.source.open_prefix(&lookup, need)?;
+                    yu_format::ymv::YmvIndex::parse_tables(&tables, file_len, &candidate)
+                }) {
+                    Ok(index) => MovieSlot::Indexed {
+                        path: candidate,
+                        lookup,
+                        index: std::rc::Rc::new(index),
+                    },
+                    Err(diag) => MovieSlot::Broken {
+                        path: candidate,
+                        code: diag.code.to_string(),
+                        detail: diag.detail.clone(),
+                    },
+                };
                 break;
             }
             let Ok(bytes) = self.source.open(&lookup) else {
@@ -115,8 +104,7 @@ impl TextureStore {
         }
 
         let (diag, issue) = Self::failure_issue(entry, asset);
-        self.issues
-            .insert((asset.to_vec(), diag.code.clone()), issue);
+        self.issues.insert((asset.to_vec(), diag.code.clone()), issue);
         Err(diag)
     }
 
@@ -163,18 +151,12 @@ impl TextureStore {
                         resolved: Some(std::rc::Rc::from(path.as_slice())),
                         result: Err(Diag::recoverable(code::MOVIE, Boundary::Data)
                             .at_data(asset.to_vec(), 0)
-                            .with_detail(format!(
-                                "the segment range of frame {frame} is unreadable"
-                            ))),
+                            .with_detail(format!("the segment range of frame {frame} is unreadable"))),
                     };
                 };
                 (path.clone(), color, alpha)
             }
-            MovieSlot::Indexed {
-                path,
-                lookup,
-                index,
-            } => {
+            MovieSlot::Indexed { path, lookup, index } => {
                 let info = index.info();
                 if frame >= info.frames {
                     return movie_frame_error(path, asset, frame, info.frames);
@@ -184,9 +166,7 @@ impl TextureStore {
                         resolved: Some(std::rc::Rc::from(path.as_slice())),
                         result: Err(Diag::recoverable(code::MOVIE, Boundary::Data)
                             .at_data(asset.to_vec(), 0)
-                            .with_detail(format!(
-                                "the segment range of frame {frame} is unreadable"
-                            ))),
+                            .with_detail(format!("the segment range of frame {frame} is unreadable"))),
                     };
                 };
                 let total = color_len.saturating_add(alpha_len);
@@ -230,9 +210,7 @@ impl TextureStore {
                     resolved: Some(std::rc::Rc::from(candidate.as_slice())),
                     result: Err(Diag::recoverable(code::DECODE, Boundary::Data)
                         .at_data(asset.to_vec(), 0)
-                        .with_detail(format!(
-                            "color plane JPEG decode failed (frame {frame}): {err}"
-                        ))),
+                        .with_detail(format!("color plane JPEG decode failed (frame {frame}): {err}"))),
                 };
             }
         };
@@ -276,11 +254,7 @@ impl TextureStore {
         let pixel_count = rgb.len() / 3;
         let mut rgba = vec![0u8; pixel_count * 4];
         if let Some(alpha) = alpha.as_deref() {
-            for ((dst, px), &alpha) in rgba
-                .chunks_exact_mut(4)
-                .zip(rgb.chunks_exact(3))
-                .zip(alpha.iter())
-            {
+            for ((dst, px), &alpha) in rgba.chunks_exact_mut(4).zip(rgb.chunks_exact(3)).zip(alpha.iter()) {
                 dst[..3].copy_from_slice(px);
                 dst[3] = alpha;
             }
@@ -302,11 +276,7 @@ impl TextureStore {
         self.decoded += 1;
         Cached {
             resolved: Some(std::rc::Rc::from(candidate.as_slice())),
-            result: Ok(std::rc::Rc::new(Texture {
-                width,
-                height,
-                rgba,
-            })),
+            result: Ok(std::rc::Rc::new(Texture { width, height, rgba })),
         }
     }
 }

@@ -48,8 +48,7 @@ impl GpuContext {
         let format_flags = adapter
             .get_texture_format_features(wgpu::TextureFormat::Rgba8Unorm)
             .flags;
-        let text_storage =
-            format_flags.contains(wgpu::TextureFormatFeatureFlags::STORAGE_READ_WRITE);
+        let text_storage = format_flags.contains(wgpu::TextureFormatFeatureFlags::STORAGE_READ_WRITE);
         let features = if text_storage {
             adapter.features() & wgpu::Features::TEXTURE_ADAPTER_SPECIFIC_FORMAT_FEATURES
         } else {
@@ -105,8 +104,7 @@ impl GpuContext {
         }
         let max = self.max_texture_dimension_2d();
         if width > max || height > max {
-            let detail =
-                format!("{what} size {width}x{height} exceeds max_texture_dimension_2d={max}");
+            let detail = format!("{what} size {width}x{height} exceeds max_texture_dimension_2d={max}");
             log::warn!(target: "yu-render", "[wgpu] {detail}");
             return Err(Diag::fatal(code::LIMIT, Boundary::Platform).with_detail(detail));
         }
@@ -134,12 +132,7 @@ impl GpuContext {
         Ok(value)
     }
 
-    pub fn checked<T>(
-        &self,
-        code: &'static str,
-        what: &str,
-        f: impl FnOnce() -> T,
-    ) -> Result<T, Diag> {
+    pub fn checked<T>(&self, code: &'static str, what: &str, f: impl FnOnce() -> T) -> Result<T, Diag> {
         let guard = self.device.push_error_scope(wgpu::ErrorFilter::Validation);
         let value = f();
         match pollster::block_on(guard.pop()) {

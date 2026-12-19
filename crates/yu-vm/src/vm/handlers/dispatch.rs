@@ -15,12 +15,7 @@ impl Vm {
         args
     }
 
-    pub(crate) fn eval_arg_windows_into(
-        &mut self,
-        st: &mut ExecState,
-        cmd: &Cmd,
-        args: &mut Vec<ArgValue>,
-    ) {
+    pub(crate) fn eval_arg_windows_into(&mut self, st: &mut ExecState, cmd: &Cmd, args: &mut Vec<ArgValue>) {
         args.clear();
         let ref_name = Self::reference_slot_names(&cmd.name);
         let ref_slots: smallvec::SmallVec<[u8; 4]> = ref_name
@@ -85,10 +80,7 @@ impl Vm {
         match domain {
             Domain::System if matches!(cmd.name.as_str(), "INPUT" | "MOUSE") => false,
             Domain::Sound if cmd.name == "SOUNDINFO" && self.sound_host.is_some() => false,
-            Domain::Save
-                if self.save_host.is_some()
-                    && matches!(cmd.name.as_str(), "SAVE" | "LOAD" | "SAVEEND") =>
-            {
+            Domain::Save if self.save_host.is_some() && matches!(cmd.name.as_str(), "SAVE" | "LOAD" | "SAVEEND") => {
                 false
             }
             _ => true,
@@ -249,9 +241,7 @@ impl Vm {
                 }
 
                 if domain == Domain::Graphics && cmd.name == "FONT" {
-                    let args = domain_args
-                        .take()
-                        .unwrap_or_else(|| self.eval_arg_windows(st, cmd));
+                    let args = domain_args.take().unwrap_or_else(|| self.eval_arg_windows(st, cmd));
                     self.apply_text_font(cmd, &args);
                     self.emit_domain_borrowed(domain, &cmd.name, args);
                     return Ok(StepOutcome::Continue);
@@ -273,27 +263,21 @@ impl Vm {
                     return Ok(StepOutcome::Continue);
                 }
 
-                let args = domain_args
-                    .take()
-                    .unwrap_or_else(|| self.eval_arg_windows(st, cmd));
+                let args = domain_args.take().unwrap_or_else(|| self.eval_arg_windows(st, cmd));
                 if domain == Domain::Graphics && cmd.name == "CG" {
                     self.note_cg_asset_size(cmd, &args);
                 }
                 self.emit_domain_borrowed(domain, &cmd.name, args);
 
-                let handled = (self.graphics_host.is_some()
-                    && matches!(domain, Domain::Graphics | Domain::Window))
+                let handled = (self.graphics_host.is_some() && matches!(domain, Domain::Graphics | Domain::Window))
                     || (self.graphics_host.is_some()
                         && domain == Domain::Menu
                         && matches!(cmd.name.as_str(), "MENU" | "MENUEND"))
-                    || (self.graphics_host.is_some()
-                        && domain == Domain::Movie
-                        && cmd.name == "YMVEND")
+                    || (self.graphics_host.is_some() && domain == Domain::Movie && cmd.name == "YMVEND")
                     || (self.sound_host.is_some()
                         && domain == Domain::Sound
                         && matches!(cmd.name.as_str(), "SOUND" | "SOUNDEND"))
-                    || (self.save_host.is_some()
-                        && matches!(cmd.name.as_str(), "FILEACT" | "FILEINFO"));
+                    || (self.save_host.is_some() && matches!(cmd.name.as_str(), "FILEACT" | "FILEINFO"));
                 if !handled {
                     if matches!(cmd.name.as_str(), "MIDI" | "MIDIEND" | "MIDIINFO" | "CDDA") {
                         self.report_aligned_stub(

@@ -15,25 +15,36 @@ pub mod surfaces;
 pub mod text_gpu;
 pub mod textures;
 
-pub use device::{AdapterSummary, DeviceOptions, GpuBackend, GpuContext};
-pub use readback::ReadbackCache;
-pub use textures::{GpuTexture, RenderTarget, TextureCache};
-
-pub use crate::core::{AssetIssue, RenderReport, SkippedOp, Surface, TextureStore};
-
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::rc::Rc;
 use std::sync::Arc;
 
+pub use device::AdapterSummary;
+pub use device::DeviceOptions;
+pub use device::GpuBackend;
+pub use device::GpuContext;
+pub use readback::ReadbackCache;
+pub use textures::GpuTexture;
+pub use textures::RenderTarget;
+pub use textures::TextureCache;
 use yu_diag::Diag;
-use yu_gfx::{BlendMode, CompositorFrame, CopyId, Viewport};
+use yu_gfx::BlendMode;
+use yu_gfx::CompositorFrame;
+use yu_gfx::CopyId;
+use yu_gfx::Viewport;
 
+pub use crate::core::AssetIssue;
+pub use crate::core::RenderReport;
+pub use crate::core::SkippedOp;
+pub use crate::core::Surface;
+pub use crate::core::TextureStore;
 use crate::wgpu::device::backend_name;
 use crate::wgpu::passes::PlannedTarget;
 use crate::wgpu::pipelines::PipelineCache;
 use crate::wgpu::surfaces::LayerSurfaces;
-use crate::wgpu::textures::{TargetSet, Vertex};
+use crate::wgpu::textures::TargetSet;
+use crate::wgpu::textures::Vertex;
 
 #[derive(Clone, Copy, Debug, Default)]
 pub struct TextureInventory {
@@ -124,15 +135,10 @@ impl crate::core::SnapshotSource for WgpuSnapshotSource {
             let target = registry.get(&id)?;
             (target.width, target.height, target.texture.clone())
         };
-        let encoder = self
-            .ctx
-            .device
-            .create_command_encoder(&wgpu::CommandEncoderDescriptor {
-                label: Some("yu-backend-wgpu snapshot source"),
-            });
-        self.readback
-            .read_now(&self.ctx, &texture, width, height, encoder)
-            .ok()
+        let encoder = self.ctx.device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
+            label: Some("yu-backend-wgpu snapshot source"),
+        });
+        self.readback.read_now(&self.ctx, &texture, width, height, encoder).ok()
     }
 
     fn read_screen(&mut self) -> Option<Surface> {
@@ -141,12 +147,9 @@ impl crate::core::SnapshotSource for WgpuSnapshotSource {
             let target = screen.as_ref()?;
             (target.width, target.height, target.texture.clone())
         };
-        let encoder = self
-            .ctx
-            .device
-            .create_command_encoder(&wgpu::CommandEncoderDescriptor {
-                label: Some("yu-backend-wgpu screen source"),
-            });
+        let encoder = self.ctx.device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
+            label: Some("yu-backend-wgpu screen source"),
+        });
         let surface = self
             .readback
             .read_now(&self.ctx, &texture, width, height, encoder)
@@ -203,8 +206,6 @@ pub struct WgpuRenderer {
 
     pub tuning: crate::core::RenderTuning,
 }
-
-impl WgpuRenderer {}
 
 fn frame_needs_cpu_backbuffer(frame: &yu_gfx::CompositorFrame) -> bool {
     for pass in &frame.passes {

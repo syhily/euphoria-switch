@@ -14,40 +14,24 @@ pub fn run(p: &Project, mut args: Vec<String>) -> Result<i32> {
         "usage: sync-names [--check | --apply]"
     );
     let meta: Value = serde_json::from_slice(&fs::read(p.input.join("metadata.json"))?)?;
-    ensure!(
-        meta["schema"] == crate::SCHEMA_V2,
-        "name-tag sync requires v2 data"
-    );
+    ensure!(meta["schema"] == crate::SCHEMA_V2, "name-tag sync requires v2 data");
     let profile = validate::profile(&meta, &mut args)?;
-    let marks = profile["mark_map"]
-        .as_object()
-        .context("missing mark_map")?;
-    let sites = profile["mark_sites"]
-        .as_object()
-        .context("missing mark_sites")?;
-    let sources = profile["source_marks"]
-        .as_array()
-        .context("missing source_marks")?;
+    let marks = profile["mark_map"].as_object().context("missing mark_map")?;
+    let sites = profile["mark_sites"].as_object().context("missing mark_sites")?;
+    let sources = profile["source_marks"].as_array().context("missing source_marks")?;
     let targets = profile["marks"].as_array().context("missing marks")?;
-    ensure!(
-        !sources.is_empty() && !sites.is_empty(),
-        "recognition marks are empty"
-    );
+    ensure!(!sources.is_empty() && !sites.is_empty(), "recognition marks are empty");
     let mut expected = BTreeMap::new();
     for source in sources {
         let mark = source.as_str().context("invalid mark")?;
         ensure!(
-            sites.values().any(|s| s == source)
-                && marks.get(mark).is_some_and(|m| targets.contains(m)),
+            sites.values().any(|s| s == source) && marks.get(mark).is_some_and(|m| targets.contains(m)),
             "missing mark registration or mapping {mark}"
         );
     }
     for (k, source) in sites {
         let mark = source.as_str().context("invalid mark_sites")?;
-        ensure!(
-            sources.contains(source),
-            "unregistered recognition mark {mark}"
-        );
+        ensure!(sources.contains(source), "unregistered recognition mark {mark}");
         expected.insert(k.clone(), (mark, val(&profile["mark_map"], mark)));
     }
     let names = read(&p.group("characters", ""))?;
@@ -64,10 +48,7 @@ pub fn run(p: &Project, mut args: Vec<String>) -> Result<i32> {
                 let pc = row["pc"].as_u64().context("registration is missing pc")?;
                 ensure!(
                     table
-                        .insert(
-                            pc,
-                            (val(row, "match").to_owned(), val(row, "name").to_owned())
-                        )
+                        .insert(pc, (val(row, "match").to_owned(), val(row, "name").to_owned()))
                         .is_none(),
                     "duplicate pc{pc}"
                 );
@@ -100,10 +81,7 @@ pub fn run(p: &Project, mut args: Vec<String>) -> Result<i32> {
                 "external name tags for pc{pc} differ"
             );
         }
-        ensure!(
-            table.is_empty(),
-            "external name tags contain extra registrations"
-        );
+        ensure!(table.is_empty(), "external name tags contain extra registrations");
     }
     let by_key: HashMap<_, _> = original.iter().map(|r| (key(r), r)).collect();
     ensure!(
@@ -113,10 +91,7 @@ pub fn run(p: &Project, mut args: Vec<String>) -> Result<i32> {
     let path = p.group("literals", "");
     let mut literals = read(&path)?;
     let jp_literals = field(read(&p.group("literals", ".jp"))?, "text");
-    let old: HashMap<_, _> = literals
-        .iter()
-        .map(|row| (key(row), val(row, "translation")))
-        .collect();
+    let old: HashMap<_, _> = literals.iter().map(|row| (key(row), val(row, "translation"))).collect();
     let mut prefixes = HashMap::new();
     let sep = val(&profile, "two_part_separator");
     for row in &names {
@@ -169,10 +144,7 @@ pub fn run(p: &Project, mut args: Vec<String>) -> Result<i32> {
                     );
                     ensure!(
                         prefixes
-                            .insert(
-                                format!("{src}{mark}"),
-                                (format!("{prior}{out}"), format!("{cn}{out}"))
-                            )
+                            .insert(format!("{src}{mark}"), (format!("{prior}{out}"), format!("{cn}{out}")))
                             .is_none(),
                         "{k} duplicate name tag"
                     );
@@ -186,21 +158,14 @@ pub fn run(p: &Project, mut args: Vec<String>) -> Result<i32> {
     for row in &mut literals {
         let k = key(row);
         if let Some((src, cn)) = expected.remove(k) {
-            ensure!(
-                get(&jp_literals, k) == src,
-                "{k} registered source text does not match"
-            );
+            ensure!(get(&jp_literals, k) == src, "{k} registered source text does not match");
             if row["translation"] != cn {
                 row["translation"] = json!(cn);
                 changed += 1;
             }
         }
     }
-    ensure!(
-        expected.is_empty(),
-        "missing registration point {:?}",
-        expected.keys()
-    );
+    ensure!(expected.is_empty(), "missing registration point {:?}", expected.keys());
     if changed > 0 {
         pending.push((path, serialize(&literals)));
     }
@@ -233,9 +198,7 @@ pub fn run(p: &Project, mut args: Vec<String>) -> Result<i32> {
             let cn = val(row, "translation");
             if !cn.starts_with(target) {
                 let body = cn.strip_prefix(prior).with_context(|| {
-                    format!(
-                        "{k} translation prefix does not match registration; verify manually first"
-                    )
+                    format!("{k} translation prefix does not match registration; verify manually first")
                 })?;
                 row["translation"] = json!(format!("{target}{body}"));
                 dirty = true;

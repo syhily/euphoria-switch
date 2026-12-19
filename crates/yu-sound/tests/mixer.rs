@@ -1,7 +1,6 @@
+use yu_sound::mixer::*;
 use yu_test_support::evidence;
 use yu_test_support::evidence::get;
-
-use yu_sound::mixer::*;
 
 #[test]
 fn pan_out_of_range_resets_to_center_per_0474() {
@@ -53,8 +52,5 @@ fn system_media_vectors_are_identical_on_the_game_build() {
             get(&check, &format!("paired.{twin}.game"))
         );
     }
-    assert_eq!(
-        get(&diff, "twins.vfs_lookup"),
-        get(&check, "derived.vfs_lookup.game")
-    );
+    assert_eq!(get(&diff, "twins.vfs_lookup"), get(&check, "derived.vfs_lookup.game"));
 }

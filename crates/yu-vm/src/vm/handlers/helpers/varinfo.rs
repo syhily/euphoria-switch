@@ -83,8 +83,5 @@ pub(crate) fn varinfo_no_slot(varinfo_names: &[String]) -> Option<u8> {
 }
 
 pub(crate) fn varinfo_slot(varinfo_names: &[String], name: &str) -> Option<u8> {
-    varinfo_names
-        .iter()
-        .position(|n| n == name)
-        .map(|i| i as u8)
+    varinfo_names.iter().position(|n| n == name).map(|i| i as u8)
 }

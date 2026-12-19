@@ -1,20 +1,11 @@
 use super::*;
 
 impl Vm {
-    pub(crate) fn scriptpos_value(
-        &self,
-        exec: Option<&ExecState>,
-        sid: u32,
-        pc: u32,
-    ) -> Result<Value, VmError> {
+    pub(crate) fn scriptpos_value(&self, exec: Option<&ExecState>, sid: u32, pc: u32) -> Result<Value, VmError> {
         Ok(Value::Str(self.encode_scriptpos(exec, sid, pc)?))
     }
 
-    pub(crate) fn scriptpos_wire_to_pc(
-        &self,
-        mut sp: scriptpos::ScriptPos,
-        sid: u32,
-    ) -> scriptpos::ScriptPos {
+    pub(crate) fn scriptpos_wire_to_pc(&self, mut sp: scriptpos::ScriptPos, sid: u32) -> scriptpos::ScriptPos {
         let to_pc = |script_sid: u32, offset: u32| -> u32 {
             self.tables
                 .script(script_sid)
@@ -67,14 +58,9 @@ impl Vm {
             })
             .collect();
         exec.frames.clear();
-        exec.frames
-            .push(Box::new(GosubFrame::new(sid, sp.pc, base_a)));
+        exec.frames.push(Box::new(GosubFrame::new(sid, sp.pc, base_a)));
         for e in &sp.gosub_entries {
-            let mut f = Box::new(GosubFrame::new(
-                e.return_script as u32,
-                e.return_pc,
-                e.if_depth,
-            ));
+            let mut f = Box::new(GosubFrame::new(e.return_script as u32, e.return_pc, e.if_depth));
             f.if_depth = e.if_depth as usize;
             f.loop_depth = e.loop_depth as usize;
             exec.frames.push(f);

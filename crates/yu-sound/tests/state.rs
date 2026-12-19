@@ -1,5 +1,7 @@
-use yu_sound::state::{Layer, SoundState, *};
 use yu_sound::MemoryLoader;
+use yu_sound::state::Layer;
+use yu_sound::state::SoundState;
+use yu_sound::state::*;
 
 #[test]
 fn query_field_order_is_an_inverse_mapping() {
@@ -20,10 +22,7 @@ fn prewarm_loader() -> MemoryLoader {
 
 fn loaded_layer(state: &mut SoundState) -> Layer {
     let mut layer = Layer::new();
-    assert_eq!(
-        state.load_file(&mut layer, b"se/prewarm"),
-        LoadOutcome::Loaded
-    );
+    assert_eq!(state.load_file(&mut layer, b"se/prewarm"), LoadOutcome::Loaded);
     layer
 }
 

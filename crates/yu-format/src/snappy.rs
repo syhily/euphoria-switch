@@ -57,13 +57,9 @@ pub fn decompress(src: &[u8], expected_len: u32) -> Result<Vec<u8>, String> {
                             return Err("Snappy 4-byte copy offset truncated".to_string());
                         }
                         let len = usize::from(tag >> 2) + 1;
-                        let offset = usize::try_from(u32::from_le_bytes([
-                            src[at],
-                            src[at + 1],
-                            src[at + 2],
-                            src[at + 3],
-                        ]))
-                        .map_err(|_| "Snappy copy offset exceeds 32 bits".to_string())?;
+                        let offset =
+                            usize::try_from(u32::from_le_bytes([src[at], src[at + 1], src[at + 2], src[at + 3]]))
+                                .map_err(|_| "Snappy copy offset exceeds 32 bits".to_string())?;
                         at += 4;
                         (len, offset)
                     }

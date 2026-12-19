@@ -1,16 +1,171 @@
-mod stream_group;
-pub use stream_group::Stream;
+mod buffer;
+mod seek;
+mod window;
+
+pub struct Stream {
+    pub(crate) name: Vec<u8>,
+    pub(crate) channels: u16,
+    pub(crate) bits: u16,
+    pub(crate) sample_rate: u32,
+    pub(crate) codec: Codec,
+    pub(crate) total_frames: u64,
+    pub(crate) total_ms: i64,
+    pub(crate) kind: Kind,
+
+    pub(crate) window: Vec<i16>,
+
+    pub(crate) window_read: usize,
+    pub(crate) window_start: u64,
+    pub(crate) eof: bool,
+    pub(crate) pending_seek: Option<u64>,
+    pub(crate) error: Option<Diag>,
+
+    pub(crate) underrun_note: Option<String>,
+
+    pub(crate) underrun_reported: bool,
+    pub(crate) counters: Arc<StreamCounters>,
+}
+
+impl Stream {
+    pub fn ogg(name: Vec<u8>, bytes: Vec<u8>, meta: &AudioMeta, counters: Arc<StreamCounters>) -> Result<Self, Diag> {
+        let bytes: Arc<[u8]> = Arc::from(bytes.into_boxed_slice());
+        let kind = if crate::meta::ogg_is_opus(&bytes) {
+            let reader = OggOpusReader::new(Cursor::new(Arc::clone(&bytes))).map_err(|e| {
+                error::recoverable(
+                    code::DECODE_FAILED,
+                    format!("Ogg Opus header parse failed ({}): {e}", display(&name)),
+                )
+            })?;
+            let head = reader.head().clone();
+            let channels = usize::from(head.channel_count);
+            let decoder = head.decoder(48_000).map_err(|e| {
+                error::recoverable(
+                    code::DECODE_FAILED,
+                    format!("Ogg Opus decoder init failed ({}): {e}", display(&name)),
+                )
+            })?;
+            let trim = Trim::new(&head, 48_000, channels).map_err(|e| {
+                error::recoverable(
+                    code::DECODE_FAILED,
+                    format!("Ogg Opus pre-skip parse failed ({}): {e}", display(&name)),
+                )
+            })?;
+            Kind::Opus {
+                reader,
+                head,
+                decoder,
+                trim,
+                packet: OggPacket::new(Vec::new(), -1, false),
+                block: vec![0i16; opus_pure::MAX_PACKET_SAMPLES * channels],
+            }
+        } else {
+            let reader = lewton::inside_ogg::OggStreamReader::new(Cursor::new(Arc::clone(&bytes))).map_err(|e| {
+                error::recoverable(
+                    code::DECODE_FAILED,
+                    format!("OGG header parse failed ({}): {e}", display(&name)),
+                )
+            })?;
+            Kind::Ogg { bytes, reader }
+        };
+        Ok(Self {
+            name,
+            channels: meta.channels,
+            bits: meta.bits,
+            sample_rate: meta.sample_rate,
+            codec: meta.codec,
+            total_frames: meta.total_frames.unwrap_or(0),
+            total_ms: meta.total_ms().unwrap_or(0),
+            kind,
+            window: Vec::new(),
+            window_read: 0,
+            window_start: 0,
+            eof: false,
+            pending_seek: None,
+            error: None,
+            underrun_note: None,
+            underrun_reported: false,
+            counters,
+        })
+    }
+
+    pub fn pcm(name: Vec<u8>, pcm: Arc<Pcm>, counters: Arc<StreamCounters>) -> Self {
+        let channels = pcm.channels;
+        let bits = pcm.bits;
+        let sample_rate = pcm.sample_rate;
+        let codec = pcm.codec;
+        let total_ms = pcm.total_ms();
+        let total_frames = pcm.frames();
+        Self {
+            name,
+            channels,
+            bits,
+            sample_rate,
+            codec,
+            total_frames,
+            total_ms,
+            kind: Kind::Pcm(pcm),
+            window: Vec::new(),
+            window_read: 0,
+            window_start: 0,
+            eof: false,
+            pending_seek: None,
+            error: None,
+            underrun_note: None,
+            underrun_reported: false,
+            counters,
+        }
+    }
+
+    pub fn channels(&self) -> u16 {
+        self.channels
+    }
+
+    pub fn bits(&self) -> u16 {
+        self.bits
+    }
+
+    pub fn sample_rate(&self) -> u32 {
+        self.sample_rate
+    }
+
+    pub fn codec(&self) -> Codec {
+        self.codec
+    }
+
+    pub fn total_frames(&self) -> u64 {
+        self.total_frames
+    }
+
+    pub fn total_ms(&self) -> i64 {
+        self.total_ms
+    }
+
+    pub fn take_error(&mut self) -> Option<Diag> {
+        self.error.take()
+    }
+
+    pub(crate) fn rebind_counters(&mut self, counters: Arc<StreamCounters>) {
+        self.counters = counters;
+    }
+}
 
 use std::io::Cursor;
-use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
+use std::sync::atomic::AtomicU64;
+use std::sync::atomic::Ordering;
 use std::time::Instant;
 
-use opus_pure::{OggOpusReader, OggPacket, OpusDecoder, OpusHead, Trim};
+use opus_pure::OggOpusReader;
+use opus_pure::OggPacket;
+use opus_pure::OpusDecoder;
+use opus_pure::OpusHead;
+use opus_pure::Trim;
 use yu_diag::Diag;
 
-use crate::decode::{Codec, Pcm};
-use crate::error::{self, code};
+use crate::decode::Codec;
+use crate::decode::Pcm;
+use crate::error::code;
+use crate::error::{self};
 use crate::meta::AudioMeta;
 
 pub const LEAD_MS: i64 = 1500;

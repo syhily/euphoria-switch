@@ -93,15 +93,13 @@ impl Planner<'_> {
         let ready = if matches!(kind, DrawKind::QuadPixel) {
             self.pipelines.ensure_normal_pixel_pipeline(self.ctx)?
         } else {
-            self.pipelines
-                .ensure_pipeline(self.ctx, blend, opaque_tex)?
+            self.pipelines.ensure_pipeline(self.ctx, blend, opaque_tex)?
         };
         if !ready {
             return Err(Diag::fatal(code::TARGET, yu_diag::Boundary::Platform)
                 .with_detail(format!("no pipeline built for blend {}", blend.name())));
         }
-        self.pipelines
-            .ensure_bind_group(self.ctx, texture_id, view, filter)?;
+        self.pipelines.ensure_bind_group(self.ctx, texture_id, view, filter)?;
         if width != 0.0 && height != 0.0 {
             let alpha = if matches!(kind, DrawKind::QuadPixel) {
                 alpha.min(0.999_999) + self.dst_width as f32

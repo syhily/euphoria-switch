@@ -8,16 +8,29 @@ pub mod mem;
 pub mod mount;
 pub mod ypf;
 
+use std::collections::BTreeMap;
+use std::collections::BTreeSet;
+
 pub use codec::Codec;
 pub use dir::DirSource;
-pub use encoding::{detect as detect_encoding, Decision as EncodingDecision, TextEncoding};
-pub use key::{normalize_component, split_components, LookupKey};
-pub use mem::{MemSource, SharedMem};
+pub use encoding::Decision as EncodingDecision;
+pub use encoding::TextEncoding;
+pub use encoding::detect as detect_encoding;
+pub use key::LookupKey;
+pub use key::normalize_component;
+pub use key::split_components;
+pub use mem::MemSource;
+pub use mem::SharedMem;
 pub use mount::Mount;
-pub use ypf::{ChecksumPolicy, YpfDialect, YpfEntryInfo, YpfHeader, YpfParseStats, YpfSource};
-
-use std::collections::{BTreeMap, BTreeSet};
-use yu_diag::{code, Boundary, Diag};
+pub use ypf::ChecksumPolicy;
+pub use ypf::YpfDialect;
+pub use ypf::YpfEntryInfo;
+pub use ypf::YpfHeader;
+pub use ypf::YpfParseStats;
+pub use ypf::YpfSource;
+use yu_diag::Boundary;
+use yu_diag::Diag;
+use yu_diag::code;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum EntryKind {
@@ -52,9 +65,7 @@ pub trait DataSource: Send + Sync {
 
     fn open_range(&self, path: &LookupKey, offset: u64, len: usize) -> Result<Vec<u8>, Diag> {
         let bytes = self.open(path)?;
-        let start = usize::try_from(offset)
-            .unwrap_or(bytes.len())
-            .min(bytes.len());
+        let start = usize::try_from(offset).unwrap_or(bytes.len()).min(bytes.len());
         let end = start.saturating_add(len).min(bytes.len());
         Ok(bytes[start..end].to_vec())
     }
@@ -162,11 +173,7 @@ impl DirTree {
         Ok(())
     }
 
-    fn note_child_order(
-        order: &mut BTreeMap<LookupKey, Vec<Vec<u8>>>,
-        parent: LookupKey,
-        name: Vec<u8>,
-    ) {
+    fn note_child_order(order: &mut BTreeMap<LookupKey, Vec<Vec<u8>>>, parent: LookupKey, name: Vec<u8>) {
         let names = order.entry(parent).or_default();
         if !names.contains(&name) {
             names.push(name);
@@ -186,9 +193,6 @@ impl DirTree {
         let Some(order) = self.child_order.get(path) else {
             return Ok(children.values().cloned().collect());
         };
-        Ok(order
-            .iter()
-            .filter_map(|name| children.get(name).cloned())
-            .collect())
+        Ok(order.iter().filter_map(|name| children.get(name).cloned()).collect())
     }
 }

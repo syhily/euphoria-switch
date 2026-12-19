@@ -1,7 +1,9 @@
-use anyhow::Result;
-use serde_json::{json, Value};
 use std::collections::BTreeMap;
 use std::path::Path;
+
+use anyhow::Result;
+use serde_json::Value;
+use serde_json::json;
 use yu_translate::review::layout::*;
 #[test]
 fn derives_address_forms_from_script_assignments() -> Result<()> {
@@ -13,19 +15,11 @@ fn derives_address_forms_from_script_assignments() -> Result<()> {
     let translations: BTreeMap<String, String> = rows
         .lines()
         .filter_map(|line| serde_json::from_str::<Value>(line).ok())
-        .filter_map(|row| {
-            Some((
-                row["key"].as_str()?.to_owned(),
-                row["translation"].as_str()?.to_owned(),
-            ))
-        })
+        .filter_map(|row| Some((row["key"].as_str()?.to_owned(), row["translation"].as_str()?.to_owned())))
         .collect();
     let forms = addresses(&root, &translations)?;
     assert_eq!(forms, vec!["凛音".to_owned(), "白夜同学".to_owned()]);
-    assert_eq!(
-        split_address("白夜同学／凛音", "／"),
-        vec!["白夜同学", "凛音"]
-    );
+    assert_eq!(split_address("白夜同学／凛音", "／"), vec!["白夜同学", "凛音"]);
     Ok(())
 }
 #[test]

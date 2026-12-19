@@ -73,10 +73,7 @@ impl InputBinding {
     }
 
     pub fn button_of_id(&self, id: u16) -> Option<&str> {
-        self.key_ids
-            .iter()
-            .find(|(_, &v)| v == id)
-            .map(|(k, _)| k.as_str())
+        self.key_ids.iter().find(|&(_, &v)| v == id).map(|(k, _)| k.as_str())
     }
 
     pub fn count_id(&self, button: &str) -> Option<u16> {
@@ -112,10 +109,7 @@ impl InputBinding {
     }
 
     pub fn count_code_of_id(&self, id: u16) -> Option<u16> {
-        self.count_code_by_id
-            .get(usize::from(id))
-            .copied()
-            .flatten()
+        self.count_code_by_id.get(usize::from(id)).copied().flatten()
     }
 
     pub fn buttons(&self) -> impl Iterator<Item = &str> {

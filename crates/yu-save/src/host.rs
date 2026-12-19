@@ -1,9 +1,13 @@
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
+use std::sync::Mutex;
 
 use yu_diag::Diag;
-use yu_vm::event::{LoadedBlock, VarSnapshot, VmEvent};
+use yu_vm::event::LoadedBlock;
+use yu_vm::event::VarSnapshot;
+use yu_vm::event::VmEvent;
 use yu_vm::tables::YscmTable;
-use yu_vm::value::{ElemType, VarRef};
+use yu_vm::value::ElemType;
+use yu_vm::value::VarRef;
 
 use crate::state::SaveState;
 
@@ -26,10 +30,7 @@ impl SaveHost {
     }
 
     pub fn apply_event(&self, ev: &VmEvent) {
-        let mut state = self
-            .state
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let mut state = self.state.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         state.apply_event(ev, &self.yscm);
     }
 
@@ -40,9 +41,7 @@ impl SaveHost {
     }
 
     fn lock(&self) -> std::sync::MutexGuard<'_, SaveState> {
-        self.state
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
+        self.state.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
     }
 }
 
@@ -55,13 +54,7 @@ impl yu_vm::event::SaveHost for SaveHost {
         self.lock().reserve(dno, var, snap)
     }
 
-    fn reserve_group(
-        &mut self,
-        dno: u32,
-        ty: ElemType,
-        group: u8,
-        vars: &[(u16, VarSnapshot)],
-    ) -> Result<(), Diag> {
+    fn reserve_group(&mut self, dno: u32, ty: ElemType, group: u8, vars: &[(u16, VarSnapshot)]) -> Result<(), Diag> {
         self.lock().reserve_group(dno, ty, group, vars)
     }
 

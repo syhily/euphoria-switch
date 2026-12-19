@@ -1,6 +1,9 @@
+use yu_diag::Boundary;
+use yu_diag::Diag;
+
 use crate::code;
-use crate::container::{read_header, truncated};
-use yu_diag::{Boundary, Diag};
+use crate::container::read_header;
+use crate::container::truncated;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum YstlLayout {
@@ -99,12 +102,7 @@ impl ScriptList {
     }
 }
 
-fn parse_records(
-    buf: &[u8],
-    count: usize,
-    origin: &[u8],
-    layout: YstlLayout,
-) -> Result<(Vec<Entry>, usize), Diag> {
+fn parse_records(buf: &[u8], count: usize, origin: &[u8], layout: YstlLayout) -> Result<(Vec<Entry>, usize), Diag> {
     let tail_len = layout.tail_len();
     let mut at = 0x0cusize;
     let mut entries = Vec::with_capacity(count.min(4096));
@@ -116,8 +114,7 @@ fn parse_records(
             return Err(truncated(origin, rec_end, buf.len(), "YSTL record header"));
         }
         let index = u32::from_le_bytes([buf[at], buf[at + 1], buf[at + 2], buf[at + 3]]);
-        let name_len =
-            u32::from_le_bytes([buf[at + 4], buf[at + 5], buf[at + 6], buf[at + 7]]) as usize;
+        let name_len = u32::from_le_bytes([buf[at + 4], buf[at + 5], buf[at + 6], buf[at + 7]]) as usize;
         let name_at = at
             .checked_add(8)
             .ok_or_else(|| limit(origin, at as u64, "YSTL name start"))?;
@@ -138,11 +135,7 @@ fn parse_records(
             file_time: ((word(0) as u64) << 32) | word(4) as u64,
             var_count: word(8),
             label_count: word(12),
-            text_count: if layout == YstlLayout::New20 {
-                word(16)
-            } else {
-                0
-            },
+            text_count: if layout == YstlLayout::New20 { word(16) } else { 0 },
         });
         at = end;
     }

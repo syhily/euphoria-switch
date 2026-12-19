@@ -1,6 +1,7 @@
-use yu_gfx::surface::merge::apply_merge_at_layers;
 use yu_gfx::surface::Texture;
-use yu_test_support::{evidence, repo_str};
+use yu_gfx::surface::merge::apply_merge_at_layers;
+use yu_test_support::evidence;
+use yu_test_support::repo_str;
 
 fn rgba(text: &str) -> [u8; 4] {
     let inner = text.trim_matches(|c| c == '(' || c == ')');
@@ -15,10 +16,7 @@ fn rgba(text: &str) -> [u8; 4] {
 fn matches_22540_unicorn_vectors() {
     let mut cases = 0;
     let mut direct_probes = 0;
-    for line in repo_str!("/reverse/evidence/merge_golden_full.tsv")
-        .lines()
-        .skip(1)
-    {
+    for line in repo_str!("/reverse/evidence/merge_golden_full.tsv").lines().skip(1) {
         let mut fields = line.split('\t');
         let (kernel, path) = (fields.next().unwrap(), fields.next().unwrap());
         let dst = rgba(fields.next().unwrap());
@@ -48,10 +46,7 @@ fn matches_22540_unicorn_vectors() {
             rgba: src.to_vec(),
         };
         apply_merge_at_layers(&mut lower, &upper, merge2, 0, 0, src_alpha, dst_alpha);
-        assert_eq!(
-            lower.rgba, expected,
-            "{path} dst={dst:?} src={src:?} D={d} S={s}"
-        );
+        assert_eq!(lower.rgba, expected, "{path} dst={dst:?} src={src:?} D={d} S={s}");
         cases += 1;
     }
     assert_eq!((cases, direct_probes), (20580, 1960));
@@ -123,7 +118,9 @@ fn dispatch_cases_match_their_golden_rows() {
 
 #[test]
 fn overflow_vectors_match_the_reachable_kernels() {
-    use yu_test_support::evidence::{get, int, nested_u8};
+    use yu_test_support::evidence::get;
+    use yu_test_support::evidence::int;
+    use yu_test_support::evidence::nested_u8;
     let evidence = evidence!("merge_overflow_vectors.flat.tsv");
     let px4 = |path: &str| -> [u8; 4] {
         let v = nested_u8(get(&evidence, path));
@@ -142,11 +139,7 @@ fn overflow_vectors_match_the_reachable_kernels() {
         "the direct 0x402340 probe is not what any command reaches at S = 256"
     );
     let count = (0..)
-        .take_while(|i| {
-            evidence
-                .iter()
-                .any(|(p, _)| p == &format!("scalar_alpha.{i}.S"))
-        })
+        .take_while(|i| evidence.iter().any(|(p, _)| p == &format!("scalar_alpha.{i}.S")))
         .count();
     assert!(count >= 3);
     for i in 0..count {
@@ -163,11 +156,7 @@ fn overflow_vectors_match_the_reachable_kernels() {
             continue;
         }
         apply_merge_at_layers(&mut lower, &upper, false, 0, 0, s, 256);
-        assert_eq!(
-            lower.rgba,
-            px4(&format!("{base}.official")),
-            "0x402514 S={s}"
-        );
+        assert_eq!(lower.rgba, px4(&format!("{base}.official")), "0x402514 S={s}");
     }
 }
 
@@ -195,7 +184,10 @@ fn merge_copy_vectors_are_identical_on_the_game_build() {
 
 #[test]
 fn merge2_region_and_dual_alpha_match_the_handler_vectors() {
-    use yu_test_support::evidence::{get, int, ints, nested_u8};
+    use yu_test_support::evidence::get;
+    use yu_test_support::evidence::int;
+    use yu_test_support::evidence::ints;
+    use yu_test_support::evidence::nested_u8;
     let evidence = evidence!("merge_copy_vectors.flat.tsv");
     let px4 = |path: &str| -> [u8; 4] {
         let v = nested_u8(get(&evidence, path));
@@ -233,22 +225,13 @@ fn merge2_region_and_dual_alpha_match_the_handler_vectors() {
         .filter(|(_, p)| *p != target)
         .map(|(i, _)| i as i64)
         .collect();
-    assert_eq!(
-        changed,
-        ints(get(&evidence, "opaque_region.changed_indices"))
-    );
-    assert!(lower
-        .rgba
-        .chunks_exact(4)
-        .all(|p| *p == source || *p == target));
+    assert_eq!(changed, ints(get(&evidence, "opaque_region.changed_indices")));
+    assert!(lower.rgba.chunks_exact(4).all(|p| *p == source || *p == target));
     assert_eq!(get(&evidence, "opaque_region.outside_unchanged"), "true");
 
     let src_alpha = int(get(&evidence, "dual_alpha_dispatch.source_alpha")) as u32;
     let dst_alpha = int(get(&evidence, "dual_alpha_dispatch.target_alpha")) as u32;
-    assert_eq!(
-        calls("dual_alpha_dispatch.kernel_calls"),
-        vec!["0x402340"; 4]
-    );
+    assert_eq!(calls("dual_alpha_dispatch.kernel_calls"), vec!["0x402340"; 4]);
     let mut semi = source;
     semi[3] = src_alpha.min(255) as u8;
     let (mut lower, upper) = one(target, semi);

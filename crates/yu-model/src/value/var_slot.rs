@@ -234,8 +234,7 @@ impl VarSlot {
             if self.search_hits < 4 {
                 return None;
             }
-            let mut map =
-                rustc_hash::FxHashMap::with_capacity_and_hasher(values.len(), Default::default());
+            let mut map = rustc_hash::FxHashMap::with_capacity_and_hasher(values.len(), Default::default());
             for (index, bytes) in values.iter().enumerate() {
                 if !map.contains_key(bytes.as_slice()) {
                     map.insert(bytes.as_slice().into(), index);
@@ -263,8 +262,7 @@ impl VarSlot {
             if self.search_hits < 4 {
                 return None;
             }
-            let mut map =
-                rustc_hash::FxHashMap::with_capacity_and_hasher(values.len(), Default::default());
+            let mut map = rustc_hash::FxHashMap::with_capacity_and_hasher(values.len(), Default::default());
             for (index, value) in values.iter().enumerate() {
                 map.entry(*value).or_insert(index);
             }

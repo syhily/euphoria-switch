@@ -98,18 +98,13 @@ impl Inventory {
             };
             let weakened = old.len() > new.len()
                 || match key.split_whitespace().next().unwrap() {
-                    "检测器" | "词条" => {
-                        old.iter().map(level).max() > new.iter().map(level).max()
-                    }
+                    "检测器" | "词条" => old.iter().map(level).max() > new.iter().map(level).max(),
                     "语境" | "豁免" | "限定" => old
                         .iter()
                         .map(|s| s.split(" | ").take(3).collect::<Vec<_>>())
-                        .ne(new
-                            .iter()
-                            .map(|s| s.split(" | ").take(3).collect::<Vec<_>>())),
+                        .ne(new.iter().map(|s| s.split(" | ").take(3).collect::<Vec<_>>())),
                     "关联" => {
-                        old.iter().any(|s| s.starts_with("逐字 |"))
-                            && new.iter().all(|s| !s.starts_with("逐字 |"))
+                        old.iter().any(|s| s.starts_with("逐字 |")) && new.iter().all(|s| !s.starts_with("逐字 |"))
                     }
                     _ => false,
                 };

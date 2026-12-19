@@ -15,14 +15,12 @@ pub(crate) fn read(
     match name {
         "_PINT" | "_PFLT" | "_PSTR" => Some(read_pint(frames, st, name, indices)),
         "_RINT" | "_RFLT" | "_RSTR" => Some(read_rint(frames, st, name, indices)),
-        "_PFLG" => Some(
-            param_index(indices)
-                .map(|n| Value::Int(frames.last().map(|f| f.arg_flags[n] as i64).unwrap_or(0))),
-        ),
-        "_RFLG" => Some(
-            param_index(indices)
-                .map(|n| Value::Int(frames.last().map(|f| f.ret_flags[n] as i64).unwrap_or(0))),
-        ),
+        "_PFLG" => {
+            Some(param_index(indices).map(|n| Value::Int(frames.last().map(|f| f.arg_flags[n] as i64).unwrap_or(0))))
+        }
+        "_RFLG" => {
+            Some(param_index(indices).map(|n| Value::Int(frames.last().map(|f| f.ret_flags[n] as i64).unwrap_or(0))))
+        }
         "_DROPFILE_NUM" => Some(Ok(Value::Int(i64::from(state.drop_file_num)))),
         "_DROPFILE" => {
             let n = indices.first().copied().unwrap_or(0);
@@ -30,11 +28,7 @@ pub(crate) fn read(
                 return Some(Ok(Value::Str(Vec::new())));
             }
             Some(Ok(Value::Str(
-                state
-                    .drop_files
-                    .get(n as usize)
-                    .cloned()
-                    .unwrap_or_default(),
+                state.drop_files.get(n as usize).cloned().unwrap_or_default(),
             )))
         }
         "_STR" => Some(read_str(vm, state, st, indices)),
@@ -52,9 +46,7 @@ pub(crate) fn read_pint(
     let n = param_index(indices)?;
     let frame = frames.last();
     let out = match name {
-        "_PINT" => Ok(frame
-            .and_then(|f| f.args_int[n].clone())
-            .unwrap_or(Value::Int(0))),
+        "_PINT" => Ok(frame.and_then(|f| f.args_int[n].clone()).unwrap_or(Value::Int(0))),
         "_PFLT" => Ok(Value::Float(
             frame
                 .and_then(|f| f.args_flt[n].as_ref())
@@ -78,9 +70,7 @@ pub(crate) fn read_rint(
 
     let frame = frames.last();
     let out = match name {
-        "_RINT" => Ok(frame
-            .and_then(|f| f.ret_int[n].clone())
-            .unwrap_or(Value::Int(0))),
+        "_RINT" => Ok(frame.and_then(|f| f.ret_int[n].clone()).unwrap_or(Value::Int(0))),
         "_RFLT" => Ok(Value::Float(
             frame
                 .and_then(|f| f.ret_flt[n].as_ref())
@@ -110,12 +100,7 @@ pub(crate) fn note_read(state: &State, d: yu_diag::Diag) {
     state.read_diags.borrow_mut().push(d);
 }
 
-pub(crate) fn read_str(
-    vm: &Vm,
-    state: &State,
-    st: &ExecState,
-    indices: &[i64],
-) -> Result<Value, yu_diag::Diag> {
+pub(crate) fn read_str(vm: &Vm, state: &State, st: &ExecState, indices: &[i64]) -> Result<Value, yu_diag::Diag> {
     let Some((slot, index)) = dynamic_slot_index(indices)? else {
         note_read(
             state,
@@ -212,9 +197,7 @@ pub(crate) fn read_str(
             diag::verbose(
                 code::rt::VAR_UNDECLARED,
                 Boundary::Script,
-                format!(
-                    "_STR slot {slot} has no declared string variable: returns an empty string"
-                ),
+                format!("_STR slot {slot} has no declared string variable: returns an empty string"),
             ),
         );
         return Ok(Value::Str(Vec::new()));
@@ -282,11 +265,7 @@ pub(crate) fn read_int(vm: &Vm, state: &State, indices: &[i64]) -> Result<Value,
         return Ok(Value::Int(0));
     };
 
-    let scalar = vm
-        .store()
-        .slot(var)
-        .map(|s| s.dims.is_empty())
-        .unwrap_or(true);
+    let scalar = vm.store().slot(var).map(|s| s.dims.is_empty()).unwrap_or(true);
     let read_index: &[i64] = if scalar {
         if index != 0 {
             note_read(
@@ -328,11 +307,7 @@ pub(crate) fn read_int(vm: &Vm, state: &State, indices: &[i64]) -> Result<Value,
                 diag::recoverable(
                     code::rt::VAR_TYPE,
                     Boundary::Script,
-                    format!(
-                        "_INT {} read back {}; treated as 0",
-                        var.display(),
-                        other.type_name()
-                    ),
+                    format!("_INT {} read back {}; treated as 0", var.display(), other.type_name()),
                 ),
             );
             Ok(Value::Int(0))

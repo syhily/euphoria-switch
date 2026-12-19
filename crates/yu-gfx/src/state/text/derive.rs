@@ -31,10 +31,7 @@ impl GfxState {
         })
     }
 
-    pub(crate) fn derive_chain_from_copy(
-        &self,
-        dest: &LayerId,
-    ) -> Result<GlyphChain, &'static str> {
+    pub(crate) fn derive_chain_from_copy(&self, dest: &LayerId) -> Result<GlyphChain, &'static str> {
         let node = self.nodes.get(dest).ok_or("dest missing")?;
         if node.layer.is_group() {
             return Err("dest is group");
@@ -96,9 +93,7 @@ impl GfxState {
                     .get(parent)
                     .ok_or("snapshot source not a single asset")?
                     .clone();
-                let size = self
-                    .snapshot_display_size(*parent)
-                    .ok_or("snapshot size unknown")?;
+                let size = self.snapshot_display_size(*parent).ok_or("snapshot size unknown")?;
                 let (ox, oy) = self.snapshot_origins.get(parent).copied().unwrap_or((0, 0));
                 if ox < 0 || oy < 0 || size.width == 0 || size.height == 0 {
                     return Err("snapshot region invalid");

@@ -1,12 +1,7 @@
 use super::*;
 
 impl GfxState {
-    pub(crate) fn update_surface(
-        &mut self,
-        target: &LayerId,
-        flag: Option<bool>,
-        edit: SurfaceEdit<'_>,
-    ) -> bool {
+    pub(crate) fn update_surface(&mut self, target: &LayerId, flag: Option<bool>, edit: SurfaceEdit<'_>) -> bool {
         let Some(layer) = self.layer(target) else {
             return false;
         };
@@ -38,34 +33,27 @@ impl GfxState {
                 | SurfaceEdit::Rotation(input, ..)
                 | SurfaceEdit::Resize(input, ..),
             ) => self.layer_surface(input),
-            (_, _, SurfaceEdit::Meido(_)) => {
-                match self.freeze_glyph_input(target, CopyRegion::Full) {
-                    Ok(surface) => surface,
-                    Err(()) if self.layer_surface(target).is_some() => {
-                        return false;
-                    }
-                    Err(()) => {
-                        self.push_diag(
-                            "CGACT",
-                            error::recoverable(
-                                error::code::TEXTURE_MISSING,
-                                format!("MEIDO could not freeze `{}`", target.display()),
-                            ),
-                        );
-                        return true;
-                    }
+            (_, _, SurfaceEdit::Meido(_)) => match self.freeze_glyph_input(target, CopyRegion::Full) {
+                Ok(surface) => surface,
+                Err(()) if self.layer_surface(target).is_some() => {
+                    return false;
                 }
-            }
-            (_, _, SurfaceEdit::Draw(_) | SurfaceEdit::Merge(..)) => {
-                self.layer_surface_with(target, Some(&edit))
-            }
+                Err(()) => {
+                    self.push_diag(
+                        "CGACT",
+                        error::recoverable(
+                            error::code::TEXTURE_MISSING,
+                            format!("MEIDO could not freeze `{}`", target.display()),
+                        ),
+                    );
+                    return true;
+                }
+            },
+            (_, _, SurfaceEdit::Draw(_) | SurfaceEdit::Merge(..)) => self.layer_surface_with(target, Some(&edit)),
             (_, _, SurfaceEdit::Mask(_)) => self.layer_surface(target),
             (Some(id), _, _) => self.frozen_surface(id).cloned(),
             (_, true, SurfaceEdit::Repaint(_, None)) => crate::FrozenFill::new(
-                layer.image_size().unwrap_or(SizeU32 {
-                    width: 1,
-                    height: 1,
-                }),
+                layer.image_size().unwrap_or(SizeU32 { width: 1, height: 1 }),
                 layer.fill.unwrap_or_default(),
             )
             .map(crate::FrozenSurface::Fill),
@@ -86,21 +74,18 @@ impl GfxState {
             return false;
         }
         if u64::from(canvas.width) * u64::from(canvas.height) > 128 * 1024 * 1024 / 4
-            || self.image_log.iter().any(|op| {
-                op.source2.as_ref() == Some(target) || op.source3.as_ref() == Some(target)
-            })
+            || self
+                .image_log
+                .iter()
+                .any(|op| op.source2.as_ref() == Some(target) || op.source3.as_ref() == Some(target))
         {
             return false;
         }
         let cross_file = match edit {
-            SurfaceEdit::Scale(input, ..) | SurfaceEdit::ScaleHundredths(input, ..)
-                if input != target =>
-            {
+            SurfaceEdit::Scale(input, ..) | SurfaceEdit::ScaleHundredths(input, ..) if input != target => {
                 Some(match &layer.texture {
                     TextureRef::Asset(key) => Some(std::rc::Rc::<[u8]>::from(key.as_slice())),
-                    TextureRef::Snapshot(id) => self
-                        .frozen_surface(*id)
-                        .and_then(|s| s.source_file().cloned()),
+                    TextureRef::Snapshot(id) => self.frozen_surface(*id).and_then(|s| s.source_file().cloned()),
                     _ => None,
                 })
             }
@@ -120,9 +105,7 @@ impl GfxState {
                 let source = match &edit {
                     SurfaceEdit::Scale(input, ..)
                     | SurfaceEdit::ScaleHundredths(input, ..)
-                    | SurfaceEdit::Size4(input, ..) => {
-                        self.nodes.get(*input).map(|n| n.layer.texture.clone())
-                    }
+                    | SurfaceEdit::Size4(input, ..) => self.nodes.get(*input).map(|n| n.layer.texture.clone()),
                     _ => None,
                 };
                 (key, source)
@@ -161,9 +144,7 @@ impl GfxState {
         let next = match edit {
             SurfaceEdit::PageClear => surface,
             SurfaceEdit::Meido(gain) => surface.tint_glyph(gain),
-            SurfaceEdit::Draw(paint) => {
-                surface.edit_pixels(|dst| paint(&mut dst.rgba, dst.width, dst.height))
-            }
+            SurfaceEdit::Draw(paint) => surface.edit_pixels(|dst| paint(&mut dst.rgba, dst.width, dst.height)),
             SurfaceEdit::Rotation(_, degrees, reuse) => {
                 let Some(source) = rotation_source else {
                     return false;
@@ -217,9 +198,7 @@ impl GfxState {
         if solid {
             if let crate::FrozenSurface::Fill(fill) = &next {
                 if fill.canvas == fill.covered && fill.source_file.is_none() {
-                    let layer = Arc::make_mut(
-                        &mut self.nodes.get_mut(target).expect("surface target").layer,
-                    );
+                    let layer = Arc::make_mut(&mut self.nodes.get_mut(target).expect("surface target").layer);
                     layer.fill = Some(fill.rgba);
                     if let Some(value) = flag {
                         layer.alpha_aware = value;

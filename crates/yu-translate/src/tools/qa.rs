@@ -2,9 +2,9 @@ mod run;
 pub use run::run;
 mod rules;
 pub(super) use rules::rules;
+use validate::Issue;
 
 use super::*;
-use validate::Issue;
 
 fn check(
     docs: &crate::review::documents::Index,
@@ -21,13 +21,7 @@ fn check(
                 continue;
             }
             let msg = format!("{} · {} · {}", f.message(), f.reason, f.doc);
-            writeln!(
-                report,
-                "{}\t{k}\t{msg}\t{}\t{text}",
-                f.level.name(),
-                get(jp, k)
-            )
-            .unwrap();
+            writeln!(report, "{}\t{k}\t{msg}\t{}\t{text}", f.level.name(), get(jp, k)).unwrap();
             if f.level.blocking() {
                 issues.push(Issue::new(
                     "hard",
@@ -145,11 +139,7 @@ fn reports(docs: &crate::review::documents::Index, c: &Corpus) -> (String, Strin
         .enumerate()
         .map(|(i, r)| (key(r), (i, val(r, "translation"))))
         .collect();
-    let render = |m: BTreeMap<String, String>| {
-        m.into_iter()
-            .map(|(k, v)| format!("{k}\t{v}\n"))
-            .collect::<String>()
-    };
+    let render = |m: BTreeMap<String, String>| m.into_iter().map(|(k, v)| format!("{k}\t{v}\n")).collect::<String>();
     (
         render(docs.examples_check(&current).1),
         render(docs.address_warnings(&c.text, &c.jp)),

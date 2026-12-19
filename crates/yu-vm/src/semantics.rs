@@ -95,11 +95,7 @@ impl SemanticProfile {
             } else {
                 TextMode::Attributes
             },
-            textinfo: if v555 {
-                TextInfoMode::Inert
-            } else {
-                TextInfoMode::Query
-            },
+            textinfo: if v555 { TextInfoMode::Inert } else { TextInfoMode::Query },
             returncode: if v555 {
                 ReturnCodeMode::EndOnly
             } else {

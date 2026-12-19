@@ -3,17 +3,26 @@ use write_file::write_file;
 mod walk;
 use walk::walk;
 mod unpack_project;
+use std::fs::File;
+use std::fs::OpenOptions;
+use std::fs::{self};
+use std::io::BufWriter;
+use std::io::Write;
+use std::path::Path;
+use std::path::PathBuf;
+
 pub use unpack_project::unpack_project;
-
-use std::fs::{self, File, OpenOptions};
-use std::io::{BufWriter, Write};
-use std::path::{Path, PathBuf};
-
 use yu_format::Codec as TextCodec;
-use yu_vfs::{Codec as PathCodec, DataSource, EntryKind, LookupKey};
+use yu_vfs::Codec as PathCodec;
+use yu_vfs::DataSource;
+use yu_vfs::EntryKind;
+use yu_vfs::LookupKey;
 
-use crate::project::{json_escape, Project};
-use crate::{output, CliResult, Failure};
+use crate::CliResult;
+use crate::Failure;
+use crate::output;
+use crate::project::Project;
+use crate::project::json_escape;
 
 #[derive(Clone, Debug)]
 pub struct UnpackOptions {
@@ -72,14 +81,7 @@ struct Manifest {
 }
 
 impl Manifest {
-    fn record(
-        &mut self,
-        virtual_path: &str,
-        kind: &str,
-        size: Option<u64>,
-        target: Option<&Path>,
-        status: &str,
-    ) {
+    fn record(&mut self, virtual_path: &str, kind: &str, size: Option<u64>, target: Option<&Path>, status: &str) {
         let Some(writer) = self.writer.as_mut() else {
             return;
         };

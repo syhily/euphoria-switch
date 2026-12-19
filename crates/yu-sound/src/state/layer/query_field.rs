@@ -1,0 +1,82 @@
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum QueryField {
+    Exist,
+    E,
+    Play,
+    Pause,
+    Volume,
+    Pan,
+    Pitch,
+    FileType,
+    File,
+    Start,
+    Restart,
+    End,
+    Loop,
+    LoopCount,
+    Time,
+    TotalTime,
+    Channel,
+    Bit,
+    Sampling,
+    DataLeft,
+    DataRight,
+    Codec,
+}
+
+impl QueryField {
+    pub fn from_name(name: &str) -> Option<Self> {
+        Some(match name {
+            "EXIST" => Self::Exist,
+            "E" => Self::E,
+            "PLAY" => Self::Play,
+            "PAUSE" => Self::Pause,
+            "VOLUME" => Self::Volume,
+            "PAN" => Self::Pan,
+            "PITCH" => Self::Pitch,
+            "FILETYPE" => Self::FileType,
+            "FILE" => Self::File,
+            "START" => Self::Start,
+            "RESTART" => Self::Restart,
+            "END" => Self::End,
+            "LOOP" => Self::Loop,
+            "LOOPCOUNT" => Self::LoopCount,
+            "TIME" => Self::Time,
+            "TOTALTIME" => Self::TotalTime,
+            "CHANNEL" => Self::Channel,
+            "BIT" => Self::Bit,
+            "SAMPLE" | "SAMPLING" => Self::Sampling,
+            "DATALEFT" => Self::DataLeft,
+            "DATARIGHT" => Self::DataRight,
+            "CODEC" => Self::Codec,
+            _ => return None,
+        })
+    }
+
+    pub const fn order(self) -> u8 {
+        match self {
+            Self::Exist => 0,
+            Self::E => 1,
+            Self::Play => 2,
+            Self::Pause => 3,
+            Self::Volume => 4,
+            Self::Pan => 5,
+            Self::Pitch => 6,
+            Self::FileType => 7,
+            Self::File => 8,
+            Self::Start => 9,
+            Self::Restart => 10,
+            Self::End => 11,
+            Self::Loop => 12,
+            Self::LoopCount => 13,
+            Self::Time => 14,
+            Self::TotalTime => 15,
+            Self::Channel => 16,
+            Self::Bit => 17,
+            Self::Sampling => 18,
+            Self::DataLeft => 19,
+            Self::DataRight => 20,
+            Self::Codec => 21,
+        }
+    }
+}

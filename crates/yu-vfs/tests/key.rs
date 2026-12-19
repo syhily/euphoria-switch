@@ -62,22 +62,14 @@ fn normalizes_dot_components() {
 
 #[test]
 fn normalizes_parent_components() {
-    assert_eq!(
-        LookupKey::new(b"a/../b", Codec::Cp932).unwrap().as_bytes(),
-        b"b"
-    );
+    assert_eq!(LookupKey::new(b"a/../b", Codec::Cp932).unwrap().as_bytes(), b"b");
     assert_eq!(
         LookupKey::new(b"cgsys/../system/window/windowbg.png", Codec::Cp932)
             .unwrap()
             .as_bytes(),
         b"system/window/windowbg.png"
     );
-    assert_eq!(
-        LookupKey::new(b"a/b/../../c", Codec::Cp932)
-            .unwrap()
-            .as_bytes(),
-        b"c"
-    );
+    assert_eq!(LookupKey::new(b"a/b/../../c", Codec::Cp932).unwrap().as_bytes(), b"c");
 
     assert!(LookupKey::new(b"a/..", Codec::Cp932).unwrap().is_root());
 }
@@ -100,13 +92,6 @@ fn parent_and_file_name() {
     assert_eq!(key.file_name(), Some(b"c.bin".as_slice()));
     assert_eq!(key.parent().unwrap().as_bytes(), b"a/b");
     assert_eq!(key.parent().unwrap().parent().unwrap().as_bytes(), b"a");
-    assert!(key
-        .parent()
-        .unwrap()
-        .parent()
-        .unwrap()
-        .parent()
-        .unwrap()
-        .is_root());
+    assert!(key.parent().unwrap().parent().unwrap().parent().unwrap().is_root());
     assert!(LookupKey::root().parent().is_none());
 }

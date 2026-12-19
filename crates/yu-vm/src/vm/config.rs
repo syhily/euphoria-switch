@@ -1,6 +1,6 @@
-use super::*;
-
 pub use yu_model::clock::HostLocalTime;
+
+use super::*;
 
 #[derive(Clone, Debug)]
 pub struct BootConfig {

@@ -107,11 +107,7 @@ impl Vm {
         let is_self = id == task.id;
 
         let facts = {
-            let exec: Option<&ExecState> = if is_self {
-                Some(&*st)
-            } else {
-                self.exec_of(&id)
-            };
+            let exec: Option<&ExecState> = if is_self { Some(&*st) } else { self.exec_of(&id) };
             match exec {
                 Some(exec) => TaskinfoFacts {
                     sid: exec.script_id,
@@ -154,11 +150,7 @@ impl Vm {
             "LOOPNEST" => Value::Int(facts.loop_nest),
 
             "SCRIPTPOS" => {
-                let exec = if is_self {
-                    Some(&*st)
-                } else {
-                    self.exec_of(&id)
-                };
+                let exec = if is_self { Some(&*st) } else { self.exec_of(&id) };
                 self.scriptpos_value(exec, facts.sid, facts.pc)?
             }
             _ => unreachable!("ORDER covers every branch"),
@@ -173,11 +165,7 @@ impl Vm {
                 .is_some_and(|slot| present.contains(&slot));
             if query == "FILENO0" && scriptpos_present {
                 let blob = {
-                    let exec = if is_self {
-                        Some(&*st)
-                    } else {
-                        self.exec_of(&id)
-                    };
+                    let exec = if is_self { Some(&*st) } else { self.exec_of(&id) };
                     self.scriptpos_value(exec, facts.sid, facts.pc)?
                 };
                 self.write_taskinfo_value(st, t, "SCRIPTPOS", &blob)?;

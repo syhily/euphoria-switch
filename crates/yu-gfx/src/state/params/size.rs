@@ -16,10 +16,7 @@ pub(super) fn resolve_layer_size(
             match (u32::try_from(sx), u32::try_from(sy)) {
                 (Ok(w), Ok(h)) => {
                     layer.kind = LayerKind::Group {
-                        size: Some(SizeU32 {
-                            width: w,
-                            height: h,
-                        }),
+                        size: Some(SizeU32 { width: w, height: h }),
                     };
                 }
                 _ => diags.push(error::recoverable(
@@ -30,14 +27,10 @@ pub(super) fn resolve_layer_size(
         }
     } else {
         if let Some(v) = sx {
-            layer
-                .extra
-                .insert(std::rc::Rc::from("SX"), EngineValue::Int(v));
+            layer.extra.insert(std::rc::Rc::from("SX"), EngineValue::Int(v));
         }
         if let Some(v) = sy {
-            layer
-                .extra
-                .insert(std::rc::Rc::from("SY"), EngineValue::Int(v));
+            layer.extra.insert(std::rc::Rc::from("SY"), EngineValue::Int(v));
         }
 
         let current = if sx.is_some() || sy.is_some() {
@@ -51,10 +44,7 @@ pub(super) fn resolve_layer_size(
             (Some(w), Some(h)) => match (u32::try_from(w), u32::try_from(h)) {
                 (Ok(w), Ok(h)) => {
                     layer.kind = LayerKind::Image {
-                        size: Some(SizeU32 {
-                            width: w,
-                            height: h,
-                        }),
+                        size: Some(SizeU32 { width: w, height: h }),
                     };
 
                     layer.display_rect = None;
@@ -70,10 +60,7 @@ pub(super) fn resolve_layer_size(
                 match (u32::try_from(w), u32::try_from(h)) {
                     (Ok(w), Ok(h)) => {
                         layer.kind = LayerKind::Image {
-                            size: Some(SizeU32 {
-                                width: w,
-                                height: h,
-                            }),
+                            size: Some(SizeU32 { width: w, height: h }),
                         };
 
                         layer.display_rect = None;

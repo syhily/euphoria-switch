@@ -1,11 +1,7 @@
 use super::*;
 
 impl GfxState {
-    pub(crate) fn group_has_visible_content<'a>(
-        &'a self,
-        id: &'a LayerId,
-        cache: &mut ProbeCache<'a>,
-    ) -> bool {
+    pub(crate) fn group_has_visible_content<'a>(&'a self, id: &'a LayerId, cache: &mut ProbeCache<'a>) -> bool {
         if let Some(hit) = cache.visible.get(id) {
             return *hit;
         }

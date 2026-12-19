@@ -1,14 +1,16 @@
 #![allow(unsafe_code)]
 
+#[cfg(windows)]
+pub use imp::convert;
+#[cfg(windows)]
+pub use imp::decode_acm_wave;
 use yu_diag::Diag;
 
 #[cfg(windows)]
 use crate::decode::Codec;
 use crate::decode::Pcm;
-use crate::error::{self, code};
-
-#[cfg(windows)]
-pub use imp::{convert, decode_acm_wave};
+use crate::error::code;
+use crate::error::{self};
 
 #[cfg(windows)]
 #[repr(C)]
@@ -147,8 +149,13 @@ mod imp {
 
     use yu_diag::Diag;
 
-    use super::{attach, build_pcm, display, Pcm, WinFormat};
-    use crate::error::{self, code};
+    use super::Pcm;
+    use super::WinFormat;
+    use super::attach;
+    use super::build_pcm;
+    use super::display;
+    use crate::error::code;
+    use crate::error::{self};
 
     const ACM_FORMATSUGGESTF_WFORMATTAG: u32 = 0x0001_0000;
 
@@ -183,7 +190,7 @@ mod imp {
     }
 
     #[link(name = "msacm32")]
-    extern "system" {
+    unsafe extern "system" {
         fn acmFormatSuggest(
             had: Hacmstream,
             pwfx_src: *const c_void,
@@ -201,27 +208,10 @@ mod imp {
             dw_instance: usize,
             fdw_open: u32,
         ) -> Mmresult;
-        fn acmStreamSize(
-            has: Hacmstream,
-            cb_input: u32,
-            pdw_output_byte_size: *mut u32,
-            fdw_size: u32,
-        ) -> Mmresult;
-        fn acmStreamPrepareHeader(
-            has: Hacmstream,
-            pash: *mut AcmStreamHeader,
-            fdw_prepare: u32,
-        ) -> Mmresult;
-        fn acmStreamConvert(
-            has: Hacmstream,
-            pash: *mut AcmStreamHeader,
-            fdw_convert: u32,
-        ) -> Mmresult;
-        fn acmStreamUnprepareHeader(
-            has: Hacmstream,
-            pash: *mut AcmStreamHeader,
-            fdw_unprepare: u32,
-        ) -> Mmresult;
+        fn acmStreamSize(has: Hacmstream, cb_input: u32, pdw_output_byte_size: *mut u32, fdw_size: u32) -> Mmresult;
+        fn acmStreamPrepareHeader(has: Hacmstream, pash: *mut AcmStreamHeader, fdw_prepare: u32) -> Mmresult;
+        fn acmStreamConvert(has: Hacmstream, pash: *mut AcmStreamHeader, fdw_convert: u32) -> Mmresult;
+        fn acmStreamUnprepareHeader(has: Hacmstream, pash: *mut AcmStreamHeader, fdw_unprepare: u32) -> Mmresult;
         fn acmStreamClose(has: Hacmstream, fdw_close: u32) -> Mmresult;
     }
 
@@ -328,10 +318,7 @@ mod imp {
             } else {
                 Err(error::recoverable(
                     code::DECODE_FAILED,
-                    format!(
-                        "acmStreamConvert output length invalid used={used} buf={}",
-                        out.len()
-                    ),
+                    format!("acmStreamConvert output length invalid used={used} buf={}", out.len()),
                 ))
             }
         } else {

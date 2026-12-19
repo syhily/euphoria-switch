@@ -69,10 +69,7 @@ pub(crate) fn coerce_param(name: &str, v: Value) -> Value {
             other => Value::Str(other.to_event_repr().into_bytes()),
         }
     } else if name.starts_with("PINT") || name.starts_with("RINT") {
-        Value::Int(
-            v.as_int()
-                .unwrap_or_else(|| v.as_f64().unwrap_or(0.0) as i64),
-        )
+        Value::Int(v.as_int().unwrap_or_else(|| v.as_f64().unwrap_or(0.0) as i64))
     } else {
         v
     }
@@ -117,11 +114,7 @@ pub(super) fn compound_div_rem(code: u8, cur: &Value, rhs: &Value) -> Result<Val
         }
         (Value::Float(c), other) => {
             let Some(r) = other.as_f64() else {
-                return if code == 4 {
-                    cur.div(other)
-                } else {
-                    cur.rem(other)
-                };
+                return if code == 4 { cur.div(other) } else { cur.rem(other) };
             };
             if r == 0.0 {
                 return Ok(cur.clone());
@@ -129,10 +122,7 @@ pub(super) fn compound_div_rem(code: u8, cur: &Value, rhs: &Value) -> Result<Val
             if code == 4 {
                 Ok(Value::Float(c / r))
             } else {
-                let (a, b) = (
-                    crate::value::trunc_f64_to_i64(*c),
-                    crate::value::trunc_f64_to_i64(r),
-                );
+                let (a, b) = (crate::value::trunc_f64_to_i64(*c), crate::value::trunc_f64_to_i64(r));
 
                 if b == 0 {
                     return Ok(cur.clone());
@@ -148,10 +138,7 @@ pub(super) fn compound_div_rem(code: u8, cur: &Value, rhs: &Value) -> Result<Val
 pub(super) fn compound_bitwise(code: u8, cur: &Value, rhs: &Value) -> Result<Value, yu_diag::Diag> {
     if let Value::Float(c) = cur {
         if let Some(r) = rhs.as_f64() {
-            let (a, b) = (
-                crate::value::trunc_f64_to_i64(*c),
-                crate::value::trunc_f64_to_i64(r),
-            );
+            let (a, b) = (crate::value::trunc_f64_to_i64(*c), crate::value::trunc_f64_to_i64(r));
             let v = match code {
                 6 => a & b,
                 7 => a | b,

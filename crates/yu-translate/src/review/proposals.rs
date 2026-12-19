@@ -1,7 +1,8 @@
-use super::model::*;
-use super::*;
 use std::collections::BTreeSet;
 use std::path::Path;
+
+use super::model::*;
+use super::*;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Target {
@@ -65,12 +66,7 @@ pub fn compare(
     let before: BTreeMap<_, _> = ancestor.iter().map(|r| (key(r), r)).collect();
     let after: BTreeMap<_, _> = remote.iter().map(|r| (key(r), r)).collect();
     let mut offers = BTreeMap::new();
-    for k in before
-        .keys()
-        .chain(after.keys())
-        .copied()
-        .collect::<BTreeSet<_>>()
-    {
+    for k in before.keys().chain(after.keys()).copied().collect::<BTreeSet<_>>() {
         let a = before.get(k).copied();
         let b = after.get(k).copied();
         let old = a.and_then(translation);
@@ -103,15 +99,9 @@ pub fn compare(
         let mut row = local.clone();
         row["translation"] = json!(new);
         let blocked = matches!(status, "原文变化" | "结构变化");
-        let detail = json!({"status":status,"ancestor":old,"blocked":blocked,"source":if blocked {pr_jp.get(k)}else{None}});
-        offers.insert(
-            k.into(),
-            Offer {
-                row,
-                detail,
-                blocked,
-            },
-        );
+        let detail =
+            json!({"status":status,"ancestor":old,"blocked":blocked,"source":if blocked {pr_jp.get(k)}else{None}});
+        offers.insert(k.into(), Offer { row, detail, blocked });
     }
     offers
 }
@@ -169,8 +159,7 @@ pub fn refresh(opt: &mut Options) -> Result<()> {
     }
     let info = git::live_pr(&opt.root, &pr)
         .context("PR was updated, failed to read latest version; reopen the review page")?;
-    git::attach_pr(opt, info)
-        .context("PR was updated, failed to load latest version; reopen the review page")
+    git::attach_pr(opt, info).context("PR was updated, failed to load latest version; reopen the review page")
 }
 
 pub fn feedback(root: &Path, pr: &git::PullRequest, p: &Value) -> Result<Value> {
@@ -186,31 +175,16 @@ pub fn feedback(root: &Path, pr: &git::PullRequest, p: &Value) -> Result<Value> 
     );
     current(root, pr)?;
     let mut cmd = std::process::Command::new("gh");
-    let route = format!(
-        "repos/{{owner}}/{{repo}}/pulls/{}/reviews",
-        pr.info["number"]
-    );
+    let route = format!("repos/{{owner}}/{{repo}}/pulls/{}/reviews", pr.info["number"]);
     let payload = json!({"commit_id":pr.info["headRefOid"],"event":event,"body":body});
     let mut child = cmd
         .current_dir(root)
-        .args([
-            "api",
-            "--method",
-            "POST",
-            &route,
-            "--input",
-            "-",
-            "--jq",
-            ".html_url",
-        ])
+        .args(["api", "--method", "POST", &route, "--input", "-", "--jq", ".html_url"])
         .stdin(std::process::Stdio::piped())
         .stdout(std::process::Stdio::piped())
         .stderr(std::process::Stdio::piped())
         .spawn()?;
-    serde_json::to_writer(
-        child.stdin.take().context("cannot send feedback")?,
-        &payload,
-    )?;
+    serde_json::to_writer(child.stdin.take().context("cannot send feedback")?, &payload)?;
     let result = child.wait_with_output()?;
     ensure!(
         result.status.success(),

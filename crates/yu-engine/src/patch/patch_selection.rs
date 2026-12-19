@@ -70,9 +70,7 @@ impl PatchSelection {
             },
             PatchKind::Tunnel => {
                 let tunnel = read_tunnel(project, None)?.ok_or_else(|| {
-                    Failure::runtime(
-                        "patch type tunnel needs the game root's sjis_ext.bin (not found)",
-                    )
+                    Failure::runtime("patch type tunnel needs the game root's sjis_ext.bin (not found)")
                 })?;
                 PatchProfile {
                     kind: PatchKind::Tunnel,

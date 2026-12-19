@@ -54,9 +54,7 @@ impl YpfSource {
         } else {
             return Err(Diag::fatal(code::vfs::YPF_BAD_MAGIC, Boundary::Data)
                 .at_data(path_bytes(&path), 0)
-                .with_detail(format!(
-                    "expected YPF\\0 or MZ/YSER-embedded pack, found {magic:02x?}"
-                )));
+                .with_detail(format!("expected YPF\\0 or MZ/YSER-embedded pack, found {magic:02x?}")));
         };
         let file_len = total_len - base_offset;
 
@@ -125,9 +123,7 @@ impl YpfSource {
         if entry_count as usize > MAX_ENTRY_COUNT {
             return Err(Diag::fatal(code::vfs::YPF_BAD_HEADER, Boundary::Data)
                 .at_data(path_bytes(&path), 8)
-                .with_detail(format!(
-                    "entryCount {entry_count} exceeds engine cap {MAX_ENTRY_COUNT}"
-                )));
+                .with_detail(format!("entryCount {entry_count} exceeds engine cap {MAX_ENTRY_COUNT}")));
         }
 
         let profiles = candidate_profiles();
@@ -277,11 +273,7 @@ impl YpfSource {
         self.read_stored_part(entry, entry.compressed_size as usize)
     }
 
-    pub(crate) fn read_stored_part(
-        &self,
-        entry: &YpfEntryInfo,
-        len: usize,
-    ) -> Result<Vec<u8>, Diag> {
+    pub(crate) fn read_stored_part(&self, entry: &YpfEntryInfo, len: usize) -> Result<Vec<u8>, Diag> {
         let mut file = self.file.lock().map_err(|_| {
             Diag::fatal(code::vfs::IO, Boundary::Data)
                 .at_data(entry.name.clone(), entry.data_offset)
@@ -302,11 +294,7 @@ impl YpfSource {
         Ok(raw)
     }
 
-    pub(crate) fn verify_payload_hash(
-        &self,
-        entry: &YpfEntryInfo,
-        stored: &[u8],
-    ) -> Result<(), Diag> {
+    pub(crate) fn verify_payload_hash(&self, entry: &YpfEntryInfo, stored: &[u8]) -> Result<(), Diag> {
         let actual = entry.data_hash_alg.hash(stored);
         if actual == entry.payload_hash {
             return Ok(());
@@ -321,9 +309,7 @@ impl YpfSource {
             if entry.data_hash_alg.hash(&unscrambled) == entry.payload_hash {
                 return Ok(());
             }
-            if entry.data_hash_alg != HashAlg::Xxh32
-                && HashAlg::Xxh32.hash(&unscrambled) == entry.payload_hash
-            {
+            if entry.data_hash_alg != HashAlg::Xxh32 && HashAlg::Xxh32.hash(&unscrambled) == entry.payload_hash {
                 return Ok(());
             }
         }
@@ -358,9 +344,7 @@ impl YpfSource {
         }
         Err(Diag::unimplemented(code::vfs::YPF_CHECKSUM, Boundary::Data)
             .at_data(entry.name.clone(), entry.data_offset)
-            .with_detail(format!(
-                "{hashes}; engine multi-segment fallback is unimplemented"
-            )))
+            .with_detail(format!("{hashes}; engine multi-segment fallback is unimplemented")))
     }
 
     pub fn checksum_policy(&self) -> ChecksumPolicy {
@@ -412,9 +396,7 @@ impl DataSource for YpfSource {
         let entry = &self.entries[idx];
         if entry.compressed {
             let bytes = self.open(path)?;
-            let start = usize::try_from(offset)
-                .unwrap_or(bytes.len())
-                .min(bytes.len());
+            let start = usize::try_from(offset).unwrap_or(bytes.len()).min(bytes.len());
             let end = start.saturating_add(len).min(bytes.len());
             return Ok(bytes[start..end].to_vec());
         }
@@ -436,17 +418,13 @@ impl DataSource for YpfSource {
                 .at_data(entry.name.clone(), entry.data_offset)
                 .with_detail("ypf file mutex poisoned")
         })?;
-        file.seek(SeekFrom::Start(
-            self.base_offset + entry.data_offset + offset,
-        ))
-        .map_err(|e| io_error(&self.path, e))?;
+        file.seek(SeekFrom::Start(self.base_offset + entry.data_offset + offset))
+            .map_err(|e| io_error(&self.path, e))?;
         let mut raw = vec![0u8; want];
         file.read_exact(&mut raw).map_err(|e| {
             Diag::fatal(code::vfs::YPF_BAD_ENTRY, Boundary::Data)
                 .at_data(entry.name.clone(), entry.data_offset + offset)
-                .with_detail(format!(
-                    "payload range read failed ({want} bytes at +{offset:#x}): {e}"
-                ))
+                .with_detail(format!("payload range read failed ({want} bytes at +{offset:#x}): {e}"))
         })?;
         self.payload_bytes_read.fetch_add(want, Ordering::Relaxed);
         Ok(raw)
@@ -466,12 +444,7 @@ impl DataSource for YpfSource {
         self.verify_payload_hash(entry, &raw)?;
 
         if entry.compressed {
-            decompress_payload(
-                &raw,
-                entry.uncompressed_size,
-                path.as_bytes(),
-                entry.data_offset,
-            )
+            decompress_payload(&raw, entry.uncompressed_size, path.as_bytes(), entry.data_offset)
         } else {
             if entry.compressed_size != entry.uncompressed_size {
                 return Err(Diag::fatal(code::vfs::YPF_BAD_ENTRY, Boundary::Data)

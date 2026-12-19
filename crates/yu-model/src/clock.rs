@@ -11,15 +11,7 @@ pub struct HostLocalTime {
 
 impl HostLocalTime {
     #[must_use]
-    pub fn new(
-        year: i64,
-        month: i64,
-        day: i64,
-        hour: i64,
-        minute: i64,
-        second: i64,
-        millisecond: i64,
-    ) -> Option<Self> {
+    pub fn new(year: i64, month: i64, day: i64, hour: i64, minute: i64, second: i64, millisecond: i64) -> Option<Self> {
         if !(1..=12).contains(&month)
             || !(1..=31).contains(&day)
             || !(0..=23).contains(&hour)
@@ -56,7 +48,6 @@ impl HostClock {
         let elapsed = std::time::Instant::now()
             .saturating_duration_since(self.anchor)
             .as_millis();
-        self.base_ms
-            .saturating_add(u32::try_from(elapsed).unwrap_or(u32::MAX))
+        self.base_ms.saturating_add(u32::try_from(elapsed).unwrap_or(u32::MAX))
     }
 }

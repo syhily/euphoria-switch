@@ -22,11 +22,7 @@ pub fn decode(window: &[u8]) -> Result<Vec<RawInstr>, yu_diag::Diag> {
     Ok(out)
 }
 
-pub fn decode_self_delimited(
-    window: &[u8],
-    tail: &[u8],
-    codec: yu_format::Codec,
-) -> Option<(Vec<RawInstr>, usize)> {
+pub fn decode_self_delimited(window: &[u8], tail: &[u8], codec: yu_format::Codec) -> Option<(Vec<RawInstr>, usize)> {
     let limit = window.len() + tail.len();
     let mut out = Vec::new();
     let mut pos = 0usize;
@@ -94,10 +90,7 @@ pub fn decode_string_literal(payload: &[u8]) -> Result<Vec<u8>, yu_diag::Diag> {
     decode_string_literal_with(payload, yu_format::Codec::Cp932)
 }
 
-pub fn decode_string_literal_with(
-    payload: &[u8],
-    codec: yu_format::Codec,
-) -> Result<Vec<u8>, yu_diag::Diag> {
+pub fn decode_string_literal_with(payload: &[u8], codec: yu_format::Codec) -> Result<Vec<u8>, yu_diag::Diag> {
     let (Some(&term), true) = (payload.first(), payload.len() >= 2) else {
         return Err(diag::fatal(
             code::rt::EXPR_MALFORMED,

@@ -20,19 +20,13 @@ impl GfxState {
             let op = self.image_log[index].clone();
             let retryable = op.status == OpStatus::Executable
                 && self.nodes.contains_key(&op.source)
-                && op
-                    .target
-                    .as_ref()
-                    .is_none_or(|t| self.nodes.contains_key(t));
+                && op.target.as_ref().is_none_or(|t| self.nodes.contains_key(t));
             if !retryable {
                 index += 1;
                 continue;
             }
             let layers = touches(&op);
-            if blocked
-                .iter()
-                .any(|earlier| overlaps(earlier, touches(&op)))
-            {
+            if blocked.iter().any(|earlier| overlaps(earlier, touches(&op))) {
                 blocked.push(layers);
                 index += 1;
                 continue;

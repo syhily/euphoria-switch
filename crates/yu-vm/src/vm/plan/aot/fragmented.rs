@@ -12,10 +12,7 @@ pub fn is_fragmented_loop(body: &[Statement]) -> bool {
                     | Sink::Return(..)
                     | Sink::Branch(_, _, 0)
             ) || matches!(stmt.sink, Sink::Branch(alt, _, _) if alt != 0)
-        }) || body
-            .iter()
-            .skip(1)
-            .any(|stmt| matches!(stmt.sink, Sink::Loop(..))))
+        }) || body.iter().skip(1).any(|stmt| matches!(stmt.sink, Sink::Loop(..))))
 }
 
 pub fn emit_fragmented_statement(
@@ -137,9 +134,7 @@ pub fn emit_fragmented_statement(
 }
 
 pub(super) fn emit_fragmented_loop(out: &mut String, id: u32, pc: usize, body: &[Statement]) {
-    let Sink::Loop(_) = body[0].sink else {
-        unreachable!()
-    };
+    let Sink::Loop(_) = body[0].sink else { unreachable!() };
     writeln!(
         out,
         "#[allow(unused_variables)] fn block_{id}_{pc}(vm:&mut Vm,st:&mut ExecState)->Option<()> {{let mut entry_pc=Some(st.pc);if st.pc!={pc} && st.loops.last().is_some_and(|frame|frame.limit<0) {{return None;}}"

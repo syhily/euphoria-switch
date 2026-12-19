@@ -1,5 +1,10 @@
-use yu_diag::{Boundary, Diag};
-use yu_vm::event::{MovieAudioInfo, MovieBackend, MovieFrame, MovieGeometry, MovieHost};
+use yu_diag::Boundary;
+use yu_diag::Diag;
+use yu_vm::event::MovieAudioInfo;
+use yu_vm::event::MovieBackend;
+use yu_vm::event::MovieFrame;
+use yu_vm::event::MovieGeometry;
+use yu_vm::event::MovieHost;
 
 use crate::engine::EngineOptions;
 
@@ -47,11 +52,7 @@ pub struct MovieHostSelector {
 }
 
 impl MovieHostSelector {
-    pub fn new(
-        mode: MovieBackend,
-        builtin: Box<dyn MovieHost>,
-        external: Option<Box<dyn MovieHost>>,
-    ) -> Self {
+    pub fn new(mode: MovieBackend, builtin: Box<dyn MovieHost>, external: Option<Box<dyn MovieHost>>) -> Self {
         Self {
             mode,
             builtin,
@@ -123,9 +124,8 @@ impl MovieHost for MovieHostSelector {
 
         if self.mode == MovieBackend::Auto
             && self.external.is_some()
-            && yu_format::movie::probe_codec(
-                &bytes[..bytes.len().min(yu_format::movie::PROBE_BYTES)],
-            ) == yu_format::movie::MovieCodec::Mpeg1
+            && yu_format::movie::probe_codec(&bytes[..bytes.len().min(yu_format::movie::PROBE_BYTES)])
+                == yu_format::movie::MovieCodec::Mpeg1
         {
             match self.open_builtin(file, bytes) {
                 Ok(()) => return Ok(()),
@@ -225,21 +225,14 @@ impl MovieHost for MovieHostSelector {
         self.active_host_mut()?.take_audio(out)
     }
 
-    fn take_audio_limited(
-        &mut self,
-        out: &mut Vec<i16>,
-        max_frames: usize,
-    ) -> Option<MovieAudioInfo> {
+    fn take_audio_limited(&mut self, out: &mut Vec<i16>, max_frames: usize) -> Option<MovieAudioInfo> {
         self.active_host_mut()?.take_audio_limited(out, max_frames)
     }
 
     fn audio_written_pts(&self) -> Option<f64> {
         match self.active {
             Some(Active::Builtin) => self.builtin.audio_written_pts(),
-            Some(Active::External) => self
-                .external
-                .as_deref()
-                .and_then(|host| host.audio_written_pts()),
+            Some(Active::External) => self.external.as_deref().and_then(|host| host.audio_written_pts()),
             None => None,
         }
     }
@@ -253,10 +246,7 @@ impl MovieHost for MovieHostSelector {
     fn backend_label(&self) -> &'static str {
         match self.active {
             Some(Active::Builtin) => self.builtin.backend_label(),
-            Some(Active::External) => self
-                .external
-                .as_deref()
-                .map_or("external", |host| host.backend_label()),
+            Some(Active::External) => self.external.as_deref().map_or("external", |host| host.backend_label()),
             None => "none",
         }
     }

@@ -1,14 +1,9 @@
+use super::rng::Rng;
+use super::rng::consume_source;
+use super::runner::Runner;
 use super::*;
 
-pub(super) fn reference(
-    dst: &mut [u8],
-    src: &[u8],
-    mask: &[u8],
-    t: i64,
-    ta: i64,
-    layer_alpha: i64,
-    pixel_alpha: bool,
-) {
+pub(super) fn reference(dst: &mut [u8], src: &[u8], mask: &[u8], t: i64, ta: i64, layer_alpha: i64, pixel_alpha: bool) {
     if let Some(out) = yu_gfx::mask_transition_normal(
         [dst[0], dst[1], dst[2], dst[3]],
         [src[0], src[1], src[2], src[3]],
@@ -31,11 +26,7 @@ pub(super) fn reference(
         } else {
             let ta = ta.clamp(0, 256) as i32;
             if ta >= 256 {
-                if m < 256 - t {
-                    0
-                } else {
-                    256
-                }
+                if m < 256 - t { 0 } else { 256 }
             } else {
                 let v = ((m * ta) >> 1) + (ta >> 1) * t - 128 * ta + t;
                 (v.min(255) + 1).max(0)
@@ -58,14 +49,7 @@ pub(super) fn reference(
     }
 }
 
-fn sequence(
-    size: (usize, usize),
-    screen: bool,
-    t: i64,
-    ta: i64,
-    attrs: bool,
-    rgb: u32,
-) -> Vec<Step> {
+fn sequence(size: (usize, usize), screen: bool, t: i64, ta: i64, attrs: bool, rgb: u32) -> Vec<Step> {
     let mut steps = if screen {
         vec![
             Canvas(0, size),
@@ -178,13 +162,7 @@ pub(super) fn generate(rng: &mut Rng, size: (usize, usize), steps: &mut Vec<Step
             let change = [None, Some(H), Some(V), Some(Invert)][rng.take(4)];
             steps.extend(group_sequence(size, screen, t, attrs, rgb, change));
         }
-        steps.extend([
-            Create(2),
-            consume_source(rng, size, 3, 2),
-            Render,
-            End(2),
-            End(3),
-        ]);
+        steps.extend([Create(2), consume_source(rng, size, 3, 2), Render, End(2), End(3)]);
     }
 }
 

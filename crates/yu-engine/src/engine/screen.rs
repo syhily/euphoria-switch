@@ -20,12 +20,9 @@ impl Engine {
 
     #[must_use]
     pub fn take_audio_capture(&self) -> Option<Vec<f32>> {
-        self.sound.as_ref().and_then(|sound| {
-            sound
-                .lock()
-                .ok()
-                .and_then(|state| state.take_debug_capture())
-        })
+        self.sound
+            .as_ref()
+            .and_then(|sound| sound.lock().ok().and_then(|state| state.take_debug_capture()))
     }
 
     pub fn write_png(&self, path: &std::path::Path) -> CliResult<usize> {
@@ -34,12 +31,10 @@ impl Engine {
             .as_deref()
             .ok_or_else(|| Failure::runtime("no frame to write"))?;
         if let Some(parent) = path.parent() {
-            std::fs::create_dir_all(parent).map_err(|e| {
-                Failure::runtime(format!("failed to create {}: {e}", parent.display()))
-            })?;
+            std::fs::create_dir_all(parent)
+                .map_err(|e| Failure::runtime(format!("failed to create {}: {e}", parent.display())))?;
         }
-        let bytes = png::png_bytes(surface)
-            .map_err(|e| Failure::runtime(format!("PNG encode failed: {e}")))?;
+        let bytes = png::png_bytes(surface).map_err(|e| Failure::runtime(format!("PNG encode failed: {e}")))?;
         std::fs::write(path, &bytes)
             .map_err(|e| Failure::runtime(format!("failed to write {}: {e}", path.display())))?;
         Ok(bytes.len())
@@ -47,15 +42,12 @@ impl Engine {
 
     pub fn dump_layers(&mut self, dir: &std::path::Path, filter: &str) -> CliResult<usize> {
         let out_dir = dir.join("layers");
-        std::fs::create_dir_all(&out_dir).map_err(|e| {
-            Failure::runtime(format!("failed to create {}: {e}", out_dir.display()))
-        })?;
+        std::fs::create_dir_all(&out_dir)
+            .map_err(|e| Failure::runtime(format!("failed to create {}: {e}", out_dir.display())))?;
         let mut failures: Vec<String> = Vec::new();
         let count = {
             let Renderer::Wgpu { renderer, .. } = &mut self.renderer else {
-                return Err(Failure::runtime(
-                    "layer export supports the wgpu backend only",
-                ));
+                return Err(Failure::runtime("layer export supports the wgpu backend only"));
             };
             renderer
                 .dump_layers(filter, |name, surface| {
@@ -101,8 +93,7 @@ impl Engine {
     }
 
     pub fn snapshot_count(&self) -> Option<usize> {
-        self.gpu_resource_counts()
-            .map(|(_, _, snapshots)| snapshots)
+        self.gpu_resource_counts().map(|(_, _, snapshots)| snapshots)
     }
 
     pub fn screen_handle(&self) -> Option<(u64, u32, u32)> {

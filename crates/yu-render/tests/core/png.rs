@@ -1,6 +1,11 @@
-use rusty_png::{BitDepth, ColorType, Encoder};
-use yu_render::core::png::{decode, decode_texture, png_bytes, write_png};
+use rusty_png::BitDepth;
+use rusty_png::ColorType;
+use rusty_png::Encoder;
 use yu_render::core::Surface;
+use yu_render::core::png::decode;
+use yu_render::core::png::decode_texture;
+use yu_render::core::png::png_bytes;
+use yu_render::core::png::write_png;
 
 fn encode(
     width: u32,
@@ -34,21 +39,8 @@ fn rgba(pixels: &[[u8; 4]]) -> Vec<u8> {
 
 #[test]
 fn rgba8_passes_through() {
-    let pixels = [
-        [1, 2, 3, 4],
-        [5, 6, 7, 8],
-        [9, 10, 11, 12],
-        [13, 14, 15, 16],
-    ];
-    let png = encode(
-        2,
-        2,
-        ColorType::Rgba,
-        BitDepth::Eight,
-        &rgba(&pixels),
-        None,
-        None,
-    );
+    let pixels = [[1, 2, 3, 4], [5, 6, 7, 8], [9, 10, 11, 12], [13, 14, 15, 16]];
+    let png = encode(2, 2, ColorType::Rgba, BitDepth::Eight, &rgba(&pixels), None, None);
     let (w, h, data) = decode(&png).expect("decode rgba8");
     assert_eq!((w, h), (2, 2));
     assert_eq!(data, rgba(&pixels));
@@ -117,15 +109,7 @@ fn palette_with_trns_expands_to_rgba() {
 
 #[test]
 fn one_bit_gray_expands_to_black_and_white() {
-    let png = encode(
-        8,
-        1,
-        ColorType::Grayscale,
-        BitDepth::One,
-        &[0b1010_0000],
-        None,
-        None,
-    );
+    let png = encode(8, 1, ColorType::Grayscale, BitDepth::One, &[0b1010_0000], None, None);
     let (_, _, data) = decode(&png).expect("decode gray1");
     let mut expected = Vec::new();
     for bit in [1, 0, 1, 0, 0, 0, 0, 0] {
@@ -154,15 +138,7 @@ fn sixteen_bit_rgb_keeps_the_high_bytes() {
 fn truncated_and_foreign_inputs_are_rejected() {
     assert!(decode(&[]).is_err());
     assert!(decode(b"not a png").is_err());
-    let png = encode(
-        2,
-        2,
-        ColorType::Rgba,
-        BitDepth::Eight,
-        &rgba(&[[1; 4]; 4]),
-        None,
-        None,
-    );
+    let png = encode(2, 2, ColorType::Rgba, BitDepth::Eight, &rgba(&[[1; 4]; 4]), None, None);
     assert!(decode(&png[..png.len() / 2]).is_err());
 }
 
@@ -176,12 +152,7 @@ fn decode_texture_reports_the_frame_size() {
 
 #[test]
 fn png_bytes_round_trips_through_decode() {
-    let pixels = rgba(&[
-        [255, 0, 0, 255],
-        [0, 255, 0, 128],
-        [0, 0, 255, 0],
-        [1, 2, 3, 4],
-    ]);
+    let pixels = rgba(&[[255, 0, 0, 255], [0, 255, 0, 128], [0, 0, 255, 0], [1, 2, 3, 4]]);
     let surface = Surface {
         width: 2,
         height: 2,

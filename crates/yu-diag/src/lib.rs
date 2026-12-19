@@ -109,12 +109,7 @@ impl Loc {
         Loc::Table { name: name.into() }
     }
 
-    pub fn script(
-        file: impl Into<String>,
-        label: Option<String>,
-        pc: u32,
-        cmd: Option<String>,
-    ) -> Self {
+    pub fn script(file: impl Into<String>, label: Option<String>, pc: u32, cmd: Option<String>) -> Self {
         Loc::Script {
             file: file.into(),
             label,
@@ -172,13 +167,10 @@ fn parse_loc(value: &json::Json) -> Result<Loc, String> {
         "data" => {
             let path = json::bytes_from_string(json::as_str(required(obj, "path")?)?)?;
             let offset = json::as_i64(required(obj, "offset")?)?;
-            let offset =
-                u64::try_from(offset).map_err(|_| format!("offset out of range: {offset}"))?;
+            let offset = u64::try_from(offset).map_err(|_| format!("offset out of range: {offset}"))?;
             Ok(Loc::data(path, offset))
         }
-        "table" => Ok(Loc::table(
-            json::as_str(required(obj, "name")?)?.to_string(),
-        )),
+        "table" => Ok(Loc::table(json::as_str(required(obj, "name")?)?.to_string())),
         "none" => Ok(Loc::None),
         other => Err(format!("unknown location kind `{other}`")),
     }
@@ -188,12 +180,7 @@ impl fmt::Display for Diag {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "{}[{}] ", self.severity.as_str(), self.code.as_ref())?;
         match &self.where_ {
-            Loc::Script {
-                file,
-                label,
-                pc,
-                cmd,
-            } => {
+            Loc::Script { file, label, pc, cmd } => {
                 write!(f, "Script({file}")?;
                 if let Some(label) = label {
                     write!(f, "#{label}")?;

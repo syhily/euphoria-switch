@@ -174,11 +174,7 @@ pub fn layer(out: &mut String, l: &Layer) {
     out.push_str(",\"pending_alpha\":");
     out.push_str(&l.pending_alpha.to_string());
     out.push_str(",\"pending_alpha_dirty\":");
-    out.push_str(if l.pending_alpha_dirty {
-        "true"
-    } else {
-        "false"
-    });
+    out.push_str(if l.pending_alpha_dirty { "true" } else { "false" });
     out.push_str(",\"blend\":");
     blend(out, l.blend);
     out.push_str(",\"visible\":");
@@ -186,11 +182,7 @@ pub fn layer(out: &mut String, l: &Layer) {
     out.push_str(",\"pending_visible\":");
     out.push_str(if l.pending_visible { "true" } else { "false" });
     out.push_str(",\"pending_visible_dirty\":");
-    out.push_str(if l.pending_visible_dirty {
-        "true"
-    } else {
-        "false"
-    });
+    out.push_str(if l.pending_visible_dirty { "true" } else { "false" });
     out.push_str(",\"kind\":");
     match &l.kind {
         LayerKind::Image { size: image_size } => {

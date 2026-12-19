@@ -53,12 +53,7 @@ impl ExecState {
     }
 
     #[inline]
-    pub(crate) fn alloc_frame(
-        &mut self,
-        return_script: u32,
-        return_pc: u32,
-        base_a: u8,
-    ) -> Box<GosubFrame> {
+    pub(crate) fn alloc_frame(&mut self, return_script: u32, return_pc: u32, base_a: u8) -> Box<GosubFrame> {
         if let Some(mut frame) = self.free_frames.pop() {
             frame.return_script = return_script;
             frame.return_pc = return_pc;

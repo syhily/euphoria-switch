@@ -25,21 +25,14 @@ pub unsafe fn dkCmdBufMakerDefaults(maker: *mut DkCmdBufMaker, device: DkDevice)
 
 pub unsafe fn dkQueueMakerDefaults(maker: *mut DkQueueMaker, device: DkDevice) {
     (*maker).device = device;
-    (*maker).flags = DkQueueFlags_Graphics
-        | DkQueueFlags_Compute
-        | DkQueueFlags_MediumPrio
-        | DkQueueFlags_EnableZcull;
+    (*maker).flags = DkQueueFlags_Graphics | DkQueueFlags_Compute | DkQueueFlags_MediumPrio | DkQueueFlags_EnableZcull;
     (*maker).commandMemorySize = DK_QUEUE_MIN_CMDMEM_SIZE;
     (*maker).flushThreshold = DK_QUEUE_MIN_CMDMEM_SIZE / 8;
     (*maker).perWarpScratchMemorySize = 4 * DK_PER_WARP_SCRATCH_MEM_ALIGNMENT;
     (*maker).maxConcurrentComputeJobs = DK_DEFAULT_MAX_COMPUTE_CONCURRENT_JOBS;
 }
 
-pub unsafe fn dkShaderMakerDefaults(
-    maker: *mut DkShaderMaker,
-    codeMem: DkMemBlock,
-    codeOffset: u32,
-) {
+pub unsafe fn dkShaderMakerDefaults(maker: *mut DkShaderMaker, codeMem: DkMemBlock, codeOffset: u32) {
     (*maker).codeMem = codeMem;
     (*maker).control = core::ptr::null();
     (*maker).codeOffset = codeOffset;

@@ -31,15 +31,12 @@ impl Engine {
 
 pub fn apply_patch_font(opts: &mut EngineOptions, font: &crate::patch::PatchFont) -> CliResult<()> {
     let bytes = font.load()?;
-    let family = yu_font::families_from_bytes(&bytes)
-        .into_iter()
-        .next()
-        .ok_or_else(|| {
-            Failure::runtime(format!(
-                "patch font {} has no usable family (fontdb did not recognize it)",
-                font.path.display()
-            ))
-        })?;
+    let family = yu_font::families_from_bytes(&bytes).into_iter().next().ok_or_else(|| {
+        Failure::runtime(format!(
+            "patch font {} has no usable family (fontdb did not recognize it)",
+            font.path.display()
+        ))
+    })?;
     if !font.force {
         if !font_bytes_has_family(opts, &family) {
             opts.font_bytes.push(bytes);

@@ -21,10 +21,7 @@ fn gbk_covers_0x81_through_0xfe() {
 fn cp932_backslash_can_be_a_trail_byte() {
     assert!(Codec::Cp932.is_trail(0x5c));
     assert!(Codec::Gbk.is_trail(0x5c));
-    assert!(
-        Codec::Big5.is_trail(0x5c),
-        "Big5 trail bytes include 0x40..=0x7E"
-    );
+    assert!(Codec::Big5.is_trail(0x5c), "Big5 trail bytes include 0x40..=0x7E");
 }
 
 #[test]

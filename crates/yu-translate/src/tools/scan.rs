@@ -19,22 +19,13 @@ impl Matcher {
     fn compile(pattern: &str) -> Result<Self> {
         if let Some(rest) = pattern.strip_prefix("(?<!") {
             let (exclude, word) = rest.split_once(')').context("invalid precondition")?;
-            ensure!(
-                exclude.chars().count() == 1,
-                "expected single-character precondition"
-            );
-            return Ok(Self::Regex(Regex::new(&format!(
-                "(?:^|[^{exclude}]){word}"
-            ))?));
+            ensure!(exclude.chars().count() == 1, "expected single-character precondition");
+            return Ok(Self::Regex(Regex::new(&format!("(?:^|[^{exclude}]){word}"))?));
         }
         for (op, want) in [("(?=", true), ("(?!", false)] {
             if let Some((word, end)) = pattern.split_once(op) {
                 let suffix = end.strip_suffix(')').context("invalid postcondition")?;
-                return Ok(Self::Suffix(
-                    word.into(),
-                    Regex::new(&format!("^(?:{suffix})"))?,
-                    want,
-                ));
+                return Ok(Self::Suffix(word.into(), Regex::new(&format!("^(?:{suffix})"))?, want));
             }
         }
         Ok(Self::Regex(Regex::new(pattern)?))
@@ -53,8 +44,8 @@ impl Rule {
 }
 fn rule_rows(root: &Path) -> Result<Vec<(String, String, String, String)>> {
     let path = root.join("docs/translate/contracts/decisions.md");
-    let raw = std::fs::read_to_string(&path)
-        .with_context(|| format!("missing scan rules contract {}", path.display()))?;
+    let raw =
+        std::fs::read_to_string(&path).with_context(|| format!("missing scan rules contract {}", path.display()))?;
     let lines: Vec<_> = raw.lines().collect();
     let start = lines
         .iter()
@@ -75,11 +66,7 @@ fn rule_rows(root: &Path) -> Result<Vec<(String, String, String, String)>> {
             .map(|cell| cell.trim().trim_matches('`').trim())
             .collect();
         if fields.len() != 4 {
-            bail!(
-                "{}:{} scan rule needs 4 columns",
-                path.display(),
-                offset + 1
-            );
+            bail!("{}:{} scan rule needs 4 columns", path.display(), offset + 1);
         }
         if fields[0] == "类别" || fields.iter().all(|cell| cell.chars().all(|c| c == '-')) {
             continue;
@@ -146,9 +133,8 @@ fn similarity(j: &str, m: &str, h: &str) -> Option<f64> {
     if h.is_empty()
         || h == j
         || j.chars().count() < 30
-            && j.chars().all(|c| {
-                matches!(c,'ぁ'..='ゖ'|'ァ'..='ヺ') || "ー「」『』…！？・。、　".contains(c)
-            })
+            && j.chars()
+                .all(|c| matches!(c,'ぁ'..='ゖ'|'ァ'..='ヺ') || "ー「」『』…！？・。、　".contains(c))
     {
         return None;
     }
@@ -180,28 +166,14 @@ pub fn run(p: &Project, mut args: Vec<String>) -> Result<i32> {
     let ids = if all {
         p.ids()?
     } else {
-        args.iter()
-            .map(|s| s.parse::<u32>())
-            .collect::<Result<Vec<_>, _>>()?
+        args.iter().map(|s| s.parse::<u32>()).collect::<Result<Vec<_>, _>>()?
     };
     for sid in ids {
-        report.collect(
-            &catalog,
-            &rules,
-            "scene",
-            sid,
-            Versions::load(|s| p.scene(sid, s))?,
-        );
+        report.collect(&catalog, &rules, "scene", sid, Versions::load(|s| p.scene(sid, s))?);
     }
     if all {
         for group in ["choices", "literals"] {
-            report.collect(
-                &catalog,
-                &rules,
-                group,
-                0,
-                Versions::load(|s| p.group(group, s))?,
-            );
+            report.collect(&catalog, &rules, group, 0, Versions::load(|s| p.group(group, s))?);
         }
     }
     report.output(&out, !all)?;

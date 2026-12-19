@@ -58,20 +58,16 @@ pub fn parse_index(
         let name_enc = block[name_start..name_end].to_vec();
         let file_type = block[name_end];
         let compression = block[name_end + 1];
-        let uncompressed_size =
-            u32::from_le_bytes(block[name_end + 2..name_end + 6].try_into().unwrap());
-        let compressed_size =
-            u32::from_le_bytes(block[name_end + 6..name_end + 10].try_into().unwrap());
+        let uncompressed_size = u32::from_le_bytes(block[name_end + 2..name_end + 6].try_into().unwrap());
+        let compressed_size = u32::from_le_bytes(block[name_end + 6..name_end + 10].try_into().unwrap());
         let (data_offset, unknown0, payload_hash) = if profile.offset_u64() {
             let low = u32::from_le_bytes(block[name_end + 10..name_end + 14].try_into().unwrap());
             let high = u32::from_le_bytes(block[name_end + 14..name_end + 18].try_into().unwrap());
-            let checksum =
-                u32::from_le_bytes(block[name_end + 18..name_end + 22].try_into().unwrap());
+            let checksum = u32::from_le_bytes(block[name_end + 18..name_end + 22].try_into().unwrap());
             ((u64::from(high) << 32) | u64::from(low), high, checksum)
         } else {
             let off = u32::from_le_bytes(block[name_end + 10..name_end + 14].try_into().unwrap());
-            let checksum =
-                u32::from_le_bytes(block[name_end + 14..name_end + 18].try_into().unwrap());
+            let checksum = u32::from_le_bytes(block[name_end + 14..name_end + 18].try_into().unwrap());
             (u64::from(off), 0, checksum)
         };
         pos = meta_end;
@@ -129,10 +125,7 @@ pub fn parse_index(
             }
         }
         if compressed_size == 0 && data_offset != 0 && data_offset < u64::from(data_start) {
-            reject = Some((
-                name_end,
-                format!("entry {i}: empty payload offset {data_offset:#x}"),
-            ));
+            reject = Some((name_end, format!("entry {i}: empty payload offset {data_offset:#x}")));
             break;
         }
     }
@@ -140,8 +133,7 @@ pub fn parse_index(
     if reject.is_none() && pos != block.len() {
         let tail = &block[pos..];
         let complete = entries.len() == entry_count as usize;
-        let zero_padding =
-            complete && !tail.is_empty() && tail.len() <= 7 && tail.iter().all(|&b| b == 0);
+        let zero_padding = complete && !tail.is_empty() && tail.len() <= 7 && tail.iter().all(|&b| b == 0);
         let legacy_repack_tail = complete
             && profile.meta_len() == LEGACY_ENTRY_META_LEN
             && tail.len() == entry_count as usize * LEGACY_REPACK_TAIL_PER_ENTRY;
@@ -169,8 +161,7 @@ pub fn parse_index(
     if !entries.is_empty() {
         name_key = detect_name_key(&entries, profile.name_hash, profile.name_key, exhaustive);
         for entry in &mut entries {
-            entry.name_hash_ok =
-                profile.name_hash.hash_xor(&entry.name_enc, name_key) == entry.name_hash;
+            entry.name_hash_ok = profile.name_hash.hash_xor(&entry.name_enc, name_key) == entry.name_hash;
             if entry.name_hash_ok {
                 name_hash_matches += 1;
             }
@@ -187,8 +178,7 @@ pub fn parse_index(
         index_len: block.len(),
         entries,
         consumed: pos.saturating_sub(skip),
-        closed: (pos == block.len() || zero_padded || legacy_tail_ignored || loose_tail_ignored)
-            && reject.is_none(),
+        closed: (pos == block.len() || zero_padded || legacy_tail_ignored || loose_tail_ignored) && reject.is_none(),
         name_hash_matches,
         name_key,
         type_counts: type_counts.into_iter().collect(),

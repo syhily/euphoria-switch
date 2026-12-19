@@ -2,8 +2,9 @@ use std::collections::BTreeMap;
 
 use yu_diag::Boundary;
 
+use crate::code;
+use crate::diag;
 use crate::tables::*;
-use crate::{code, diag};
 
 #[derive(Clone)]
 pub struct TableSet {
@@ -29,36 +30,24 @@ impl TableSet {
         yscf_lenient: bool,
     ) -> Result<Self, yu_diag::Diag> {
         let yscm = YscmTable::from_format(
-            yu_format::yscm::CommandTable::parse(
-                &read(src, b"ysbin/ysc.ybn", "ysc")?,
-                b"ysbin/ysc.ybn",
-            )
-            .map_err(|d| wrap_table("ysc.ybn", d))?,
+            yu_format::yscm::CommandTable::parse(&read(src, b"ysbin/ysc.ybn", "ysc")?, b"ysbin/ysc.ybn")
+                .map_err(|d| wrap_table("ysc.ybn", d))?,
         )?;
         let mut labels = LabelTable::from_format(
-            yu_format::yslb::YslLabels::parse(
-                &read(src, b"ysbin/ysl.ybn", "ysl")?,
-                b"ysbin/ysl.ybn",
-            )
-            .map_err(|d| wrap_table("ysl.ybn", d))?,
+            yu_format::yslb::YslLabels::parse(&read(src, b"ysbin/ysl.ybn", "ysl")?, b"ysbin/ysl.ybn")
+                .map_err(|d| wrap_table("ysl.ybn", d))?,
         )?;
 
         if yu_format::ystb::is_v2(labels.version) {
             convert_v2_labels(src, &mut labels, &yscm.format, key)?;
         }
         let vars = VarImage::from_format(
-            yu_format::ysvr::VarDecls::parse(
-                &read(src, b"ysbin/ysv.ybn", "ysv")?,
-                b"ysbin/ysv.ybn",
-            )
-            .map_err(|d| wrap_table("ysv.ybn", d))?,
+            yu_format::ysvr::VarDecls::parse(&read(src, b"ysbin/ysv.ybn", "ysv")?, b"ysbin/ysv.ybn")
+                .map_err(|d| wrap_table("ysv.ybn", d))?,
         )?;
         let scripts = ScriptList::from_format(
-            yu_format::ystl::ScriptList::parse(
-                &read(src, b"ysbin/yst_list.ybn", "yst_list")?,
-                b"ysbin/yst_list.ybn",
-            )
-            .map_err(|d| wrap_table("yst_list.ybn", d))?,
+            yu_format::ystl::ScriptList::parse(&read(src, b"ysbin/yst_list.ybn", "yst_list")?, b"ysbin/yst_list.ybn")
+                .map_err(|d| wrap_table("yst_list.ybn", d))?,
         )?;
         let yscfg_bytes = read(src, b"ysbin/yscfg.ybn", "yscfg")?;
         let config = if yscf_lenient {
@@ -92,16 +81,11 @@ impl TableSet {
         })
     }
 
-    pub fn load_script(
-        &mut self,
-        src: &dyn yu_vfs::DataSource,
-        script_id: u32,
-    ) -> Result<&ScriptFile, yu_diag::Diag> {
+    pub fn load_script(&mut self, src: &dyn yu_vfs::DataSource, script_id: u32) -> Result<&ScriptFile, yu_diag::Diag> {
         if self.script(script_id).is_none() {
             let path = format!("ysbin/yst{script_id:05}.ybn");
             let bytes = read(src, path.as_bytes(), "script")?;
-            let file =
-                ScriptFile::parse_with_table(script_id, &bytes, self.key, &self.boot.yscm.format)?;
+            let file = ScriptFile::parse_with_table(script_id, &bytes, self.key, &self.boot.yscm.format)?;
             let index = script_id as usize;
             if self.scripts.len() <= index {
                 self.scripts.resize_with(index + 1, || None);
@@ -112,9 +96,7 @@ impl TableSet {
     }
 
     pub fn script(&self, script_id: u32) -> Option<&ScriptFile> {
-        self.scripts
-            .get(script_id as usize)
-            .and_then(|file| file.as_deref())
+        self.scripts.get(script_id as usize).and_then(|file| file.as_deref())
     }
 
     pub fn script_path(&self, script_id: u32) -> String {

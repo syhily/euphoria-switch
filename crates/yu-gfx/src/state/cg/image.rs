@@ -36,12 +36,12 @@ impl GfxState {
             } else {
                 if !params.iter().any(|(name, _, _)| &**name == "Z") {
                     self.push_diag(
-                    "CG",
-                    error::recoverable(
-                        error::code::IMAGE_Z_MISSING,
-                        "CG creates a layer only with FILE or RID and Z: Z is missing (engine error 0x18790)",
-                    ),
-                );
+                        "CG",
+                        error::recoverable(
+                            error::code::IMAGE_Z_MISSING,
+                            "CG creates a layer only with FILE or RID and Z: Z is missing (engine error 0x18790)",
+                        ),
+                    );
                     return;
                 }
                 let texture = file.clone().expect("file checked above");
@@ -55,10 +55,7 @@ impl GfxState {
                             .layer,
                     );
                     layer.kind = LayerKind::Image {
-                        size: Some(SizeU32 {
-                            width: 1,
-                            height: 1,
-                        }),
+                        size: Some(SizeU32 { width: 1, height: 1 }),
                     };
                     layer.fill = Some([128, 128, 128, 0]);
                     layer.alpha_aware = false;
@@ -66,10 +63,7 @@ impl GfxState {
             }
         } else if let Some(texture) = file {
             let replacement_size = match &texture {
-                _ if empty_file => Some(SizeU32 {
-                    width: 1,
-                    height: 1,
-                }),
+                _ if empty_file => Some(SizeU32 { width: 1, height: 1 }),
                 TextureRef::Asset(key) => self.asset_sizes.get(key).copied(),
                 _ => None,
             };
@@ -80,9 +74,7 @@ impl GfxState {
 
                 layer.display_rect = None;
                 if resets_size {
-                    layer.kind = LayerKind::Image {
-                        size: replacement_size,
-                    };
+                    layer.kind = LayerKind::Image { size: replacement_size };
                 }
 
                 layer.alpha_aware = false;
@@ -105,15 +97,10 @@ impl GfxState {
             self.clear_layer_texts(path);
         }
 
-        let copy_rect = if params
-            .iter()
-            .any(|(name, _, _)| &**name == "SX" || &**name == "SY")
-        {
-            self.nodes.get(path).and_then(|n| {
-                n.layer
-                    .display_rect
-                    .map(|id| self.snapshot_display_size(id))
-            })
+        let copy_rect = if params.iter().any(|(name, _, _)| &**name == "SX" || &**name == "SY") {
+            self.nodes
+                .get(path)
+                .and_then(|n| n.layer.display_rect.map(|id| self.snapshot_display_size(id)))
         } else {
             None
         };
@@ -121,19 +108,8 @@ impl GfxState {
         let (diags, prev_z, new_z, alpha_changed) = {
             let node = self.nodes.get_mut(path).expect("layer just ensured");
             let prev = (node.layer.alpha > 0, node.layer.z);
-            let diags = apply_layer_params(
-                Arc::make_mut(&mut node.layer),
-                params,
-                compound,
-                false,
-                copy_rect,
-            );
-            (
-                diags,
-                prev.1,
-                node.layer.z,
-                (node.layer.alpha > 0) != prev.0,
-            )
+            let diags = apply_layer_params(Arc::make_mut(&mut node.layer), params, compound, false, copy_rect);
+            (diags, prev.1, node.layer.z, (node.layer.alpha > 0) != prev.0)
         };
         let z_reordered = has_z && self.reinsert_z_tail(path, prev_z, new_z);
         if alpha_changed || z_reordered || new_z != prev_z {

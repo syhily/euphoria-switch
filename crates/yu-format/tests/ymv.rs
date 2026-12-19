@@ -105,16 +105,10 @@ fn alpha_flag_zero_yields_no_second_plane() {
 fn rejects_bad_magic_and_truncation() {
     let mut bytes = build(1, true, 1, 1, 24);
     bytes[0] = b'X';
-    assert_eq!(
-        Ymv::parse(&bytes, b"x").expect_err("magic").code,
-        code::MAGIC
-    );
+    assert_eq!(Ymv::parse(&bytes, b"x").expect_err("magic").code, code::MAGIC);
 
     let bytes = build(1, true, 1, 1, 24);
-    assert_eq!(
-        Ymv::parse(&bytes[..10], b"x").expect_err("short").code,
-        code::TRUNCATED
-    );
+    assert_eq!(Ymv::parse(&bytes[..10], b"x").expect_err("short").code, code::TRUNCATED);
     assert_eq!(
         Ymv::parse(&bytes[..HEADER_BYTES + 4], b"x")
             .expect_err("tables cut")
@@ -129,10 +123,7 @@ fn rejects_frame_span_outside_file() {
 
     let at = HEADER_BYTES + 2 * 4;
     bytes[at..at + 4].copy_from_slice(&0xffff_ffffu32.to_le_bytes());
-    assert_eq!(
-        Ymv::parse(&bytes, b"x").expect_err("span").code,
-        code::LIMIT
-    );
+    assert_eq!(Ymv::parse(&bytes, b"x").expect_err("span").code, code::LIMIT);
 }
 
 #[test]
@@ -172,17 +163,9 @@ fn sdk_samples_parse() {
             let last = ymv
                 .frame_jpegs(frames - 1)
                 .unwrap_or_else(|| panic!("{name} last frame decodes"));
-            assert_eq!(
-                &last.0[0..4],
-                &[0xff, 0xd8, 0xff, 0xe0],
-                "{name} color segment JPEG"
-            );
+            assert_eq!(&last.0[0..4], &[0xff, 0xd8, 0xff, 0xe0], "{name} color segment JPEG");
             let alpha = last.1.expect("alpha");
-            assert_eq!(
-                &alpha[0..4],
-                &[0xff, 0xd8, 0xff, 0xe0],
-                "{name} alpha segment JPEG"
-            );
+            assert_eq!(&alpha[0..4], &[0xff, 0xd8, 0xff, 0xe0], "{name} alpha segment JPEG");
             checked += 1;
         }
     }

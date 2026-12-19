@@ -42,11 +42,7 @@ impl TextureStore {
             }
         }
         self.clock = self.clock.wrapping_add(1);
-        let bytes = cached
-            .result
-            .as_ref()
-            .map(|texture| texture.rgba.len())
-            .unwrap_or(0);
+        let bytes = cached.result.as_ref().map(|texture| texture.rgba.len()).unwrap_or(0);
         let entry = Entry {
             cached,
             bytes,
@@ -90,11 +86,7 @@ impl TextureStore {
         }
     }
 
-    pub(super) fn budget_victim(
-        &self,
-        skip_fresh: bool,
-        live: &FxHashSet<&[u8]>,
-    ) -> Option<CacheKey> {
+    pub(super) fn budget_victim(&self, skip_fresh: bool, live: &FxHashSet<&[u8]>) -> Option<CacheKey> {
         self.cache
             .iter()
             .filter(|(_, entry)| entry.bytes > 0)

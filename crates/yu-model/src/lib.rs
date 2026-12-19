@@ -15,5 +15,6 @@ pub mod tables;
 pub mod text;
 pub mod value;
 
-pub use clock::{HostClock, HostLocalTime};
+pub use clock::HostClock;
+pub use clock::HostLocalTime;
 pub use yu_diag::Diag;

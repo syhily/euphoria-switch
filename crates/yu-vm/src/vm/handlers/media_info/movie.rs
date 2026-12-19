@@ -1,12 +1,7 @@
 use super::*;
 
 impl Vm {
-    pub(crate) fn movie_int_arg(
-        &self,
-        params: &[String],
-        args: &[ArgValue],
-        name: &str,
-    ) -> Option<i64> {
+    pub(crate) fn movie_int_arg(&self, params: &[String], args: &[ArgValue], name: &str) -> Option<i64> {
         let slot = params.iter().position(|p| p == name)?;
         args.iter()
             .find(|a| usize::from(a.slot) == slot)
@@ -17,12 +12,7 @@ impl Vm {
             })
     }
 
-    pub(crate) fn movie_float_arg(
-        &self,
-        params: &[String],
-        args: &[ArgValue],
-        name: &str,
-    ) -> Option<f64> {
+    pub(crate) fn movie_float_arg(&self, params: &[String], args: &[ArgValue], name: &str) -> Option<f64> {
         let slot = params.iter().position(|p| p == name)?;
         args.iter()
             .find(|a| usize::from(a.slot) == slot)
@@ -40,11 +30,7 @@ impl Vm {
         }
     }
 
-    pub(crate) fn op_movie(
-        &mut self,
-        st: &mut ExecState,
-        cmd: &Cmd,
-    ) -> Result<StepOutcome, VmError> {
+    pub(crate) fn op_movie(&mut self, st: &mut ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
         let args = self.eval_arg_windows(st, cmd);
         let params: &[String] = &cmd.param_names;
 
@@ -92,10 +78,7 @@ impl Vm {
                                 _ => Err(diag::recoverable(
                                     code::rt::MOVIE_FILE,
                                     Boundary::Script,
-                                    format!(
-                                        "MOVIE movie read failed: {}",
-                                        String::from_utf8_lossy(file)
-                                    ),
+                                    format!("MOVIE movie read failed: {}", String::from_utf8_lossy(file)),
                                 )),
                             };
                             if let Err(d) = result {

@@ -6,16 +6,11 @@ impl GfxState {
 
     pub(crate) fn paint_command_text(&mut self, target: &LayerId, draw: &TextDraw) -> bool {
         if self.text_rasterizer.is_none()
-            || (self.text_surface.layer.as_ref() == Some(target)
-                && !self.text_surface.glyphs.is_empty())
+            || (self.text_surface.layer.as_ref() == Some(target) && !self.text_surface.glyphs.is_empty())
         {
             return false;
         }
-        let Some(paint) = self
-            .text_rasterizer
-            .as_mut()
-            .and_then(|rasterize| rasterize(draw))
-        else {
+        let Some(paint) = self.text_rasterizer.as_mut().and_then(|rasterize| rasterize(draw)) else {
             return false;
         };
         self.draw_pixels(target, paint.as_ref())

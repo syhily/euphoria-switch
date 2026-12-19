@@ -85,8 +85,7 @@ impl GfxState {
         f.clear = Clear::default_black();
         f.dx_mode = self.config.dx_mode;
         f.filter = self.config.filter;
-        f.image_probe_order
-            .clone_from(&self.config.image_probe_order);
+        f.image_probe_order.clone_from(&self.config.image_probe_order);
         f.color_space = ColorSpace::GammaEncodedSrgb8;
         let layer = Arc::new(Layer {
             id: LayerId::new(b":/MOVIE".to_vec()),

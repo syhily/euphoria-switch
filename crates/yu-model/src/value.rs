@@ -1,360 +1,287 @@
-mod value_group;
-pub use value_group::Value;
+mod coerce;
+mod index;
+mod var_ref;
+pub use var_ref::ElemType;
+pub use var_ref::VarRef;
+pub use var_ref::VarSpace;
 mod var_slot;
 pub use var_slot::VarSlot;
 
 mod declare;
+mod fill;
 mod read;
+mod rows;
+mod search;
 mod text;
 mod write;
-
+use coerce::SearchIndex;
+use coerce::ShiftEnd;
+pub use coerce::SlotData;
+use coerce::coerce_float;
+use coerce::coerce_int;
+use coerce::coerce_str;
+use coerce::coerce_str_owned;
+use coerce::coerce_to;
+use coerce::format_float;
+pub use coerce::trunc_f64_to_i64;
+use coerce::type_mix;
+use index::array_index_bounds_error;
+use index::element_count;
+pub use index::linear_offset;
+pub use index::linear_offset_for;
+pub use index::linear_offset_prefix_for;
 use yu_diag::Boundary;
 
-use crate::{code, diag};
+use crate::code;
+use crate::diag;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub enum VarSpace {
-    At,
-
-    Dollar,
-
-    LegacyNum,
-
-    LegacyStr,
-
-    Other(u8),
+#[derive(Clone, Debug, PartialEq)]
+pub enum Value {
+    Int(i64),
+    Float(f64),
+    Str(Vec<u8>),
 }
 
-impl VarSpace {
-    pub const fn from_prefix(b: u8) -> Self {
-        match b {
-            0x40 => VarSpace::At,
-            0x24 => VarSpace::Dollar,
-            0x23 => VarSpace::LegacyStr,
-            0x60 => VarSpace::LegacyNum,
-            other => VarSpace::Other(other),
-        }
-    }
-
-    pub const fn for_elem(ty: ElemType) -> Self {
-        match ty {
-            ElemType::Int | ElemType::Float => VarSpace::At,
-            ElemType::Str => VarSpace::Dollar,
-        }
-    }
-
-    pub const fn is_legacy(self) -> bool {
-        matches!(self, VarSpace::LegacyNum | VarSpace::LegacyStr)
-    }
-
-    pub const fn prefix(self) -> u8 {
+impl Value {
+    pub fn type_name(&self) -> &'static str {
         match self {
-            VarSpace::At => 0x40,
-            VarSpace::Dollar => 0x24,
-            VarSpace::LegacyStr => 0x23,
-            VarSpace::LegacyNum => 0x60,
-            VarSpace::Other(b) => b,
+            Value::Int(_) => "INT",
+            Value::Float(_) => "FLT",
+            Value::Str(_) => "STR",
         }
     }
-}
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct VarRef {
-    pub space: VarSpace,
-    pub id: u16,
-}
-
-impl VarRef {
-    pub const fn new(space: VarSpace, id: u16) -> Self {
-        Self { space, id }
-    }
-
-    pub fn display(&self) -> String {
-        format!("{}{}", self.space.prefix() as char, self.id)
-    }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum ElemType {
-    Int,
-    Float,
-    Str,
-}
-
-impl ElemType {
-    pub const fn from_code(code: u8) -> Option<Self> {
-        match code {
-            1 => Some(ElemType::Int),
-            2 => Some(ElemType::Float),
-            3 => Some(ElemType::Str),
+    pub fn as_int(&self) -> Option<i64> {
+        match self {
+            Value::Int(v) => Some(*v),
             _ => None,
         }
     }
 
-    pub const fn default_value(self) -> Value {
+    #[must_use]
+    pub fn to_int_lossy(&self) -> i64 {
+        match coerce_to(ElemType::Int, self) {
+            Value::Int(v) => v,
+            _ => 0,
+        }
+    }
+
+    pub fn to_int_param(&self) -> Result<i64, yu_diag::Diag> {
         match self {
-            ElemType::Int => Value::Int(0),
-            ElemType::Float => Value::Float(0.0),
-            ElemType::Str => Value::Str(Vec::new()),
+            Value::Int(v) => Ok(*v),
+            Value::Float(v) => Ok(trunc_f64_to_i64(*v)),
+            Value::Str(_) => Err(diag::fatal(
+                code::rt::VAR_TYPE,
+                Boundary::Script,
+                format!("integer parameter received {}", self.type_name()),
+            )),
         }
     }
 
-    pub const fn as_str(self) -> &'static str {
+    pub fn as_f64(&self) -> Option<f64> {
         match self {
-            ElemType::Int => "INT",
-            ElemType::Float => "FLT",
-            ElemType::Str => "STR",
+            Value::Int(v) => Some(*v as f64),
+            Value::Float(v) => Some(*v),
+            Value::Str(_) => None,
         }
     }
-}
 
-fn format_float(v: f64) -> String {
-    if v.is_nan() {
-        "nan".to_string()
-    } else if v.is_infinite() {
-        if v > 0.0 {
-            "inf".to_string()
-        } else {
-            "-inf".to_string()
+    pub fn truthy(&self) -> Result<bool, yu_diag::Diag> {
+        match self {
+            Value::Int(v) => Ok(*v != 0),
+            Value::Float(v) => Ok(*v != 0.0),
+            Value::Str(_) => Err(diag::unimplemented(
+                code::rt::UNDETERMINED,
+                Boundary::Script,
+                "string truthiness semantics are not evidenced (the manual only defines numeric/string comparison; DIV-RT-002)",
+            )),
         }
-    } else if v == v.trunc() && v.abs() < 1e15 {
-        format!("{v:.1}")
-    } else {
-        format!("{v:?}")
     }
-}
 
-fn type_mix(op: &str, a: &Value, b: &Value) -> yu_diag::Diag {
-    fn show(value: &Value) -> String {
-        match value {
+    pub fn to_event_repr(&self) -> String {
+        match self {
             Value::Int(v) => v.to_string(),
-            Value::Float(v) => format!("{v:?}"),
+            Value::Float(v) => format_float(*v),
+            Value::Str(bytes) => format!("{:?}", String::from_utf8_lossy(bytes)),
+        }
+    }
+
+    pub fn add(&self, rhs: &Value) -> Result<Value, yu_diag::Diag> {
+        match (self, rhs) {
+            (Value::Str(a), Value::Str(b)) => {
+                let mut v = Vec::with_capacity(a.len() + b.len());
+                v.extend_from_slice(a);
+                v.extend_from_slice(b);
+                Ok(Value::Str(v))
+            }
+            (Value::Int(a), Value::Int(b)) => Ok(Value::Int(a.wrapping_add(*b))),
+            _ => match (self.as_f64(), rhs.as_f64()) {
+                (Some(a), Some(b)) => Ok(Value::Float(a + b)),
+                _ => Err(type_mix("+", self, rhs)),
+            },
+        }
+    }
+
+    pub fn sub(&self, rhs: &Value) -> Result<Value, yu_diag::Diag> {
+        match (self, rhs) {
+            (Value::Int(a), Value::Int(b)) => Ok(Value::Int(a.wrapping_sub(*b))),
+            _ => match (self.as_f64(), rhs.as_f64()) {
+                (Some(a), Some(b)) => Ok(Value::Float(a - b)),
+                _ => Err(type_mix("-", self, rhs)),
+            },
+        }
+    }
+
+    pub fn mul(&self, rhs: &Value) -> Result<Value, yu_diag::Diag> {
+        match (self, rhs) {
+            (Value::Int(a), Value::Int(b)) => Ok(Value::Int(a.wrapping_mul(*b))),
+            _ => match (self.as_f64(), rhs.as_f64()) {
+                (Some(a), Some(b)) => Ok(Value::Float(a * b)),
+                _ => Err(type_mix("*", self, rhs)),
+            },
+        }
+    }
+
+    pub fn div(&self, rhs: &Value) -> Result<Value, yu_diag::Diag> {
+        match (self, rhs) {
+            (Value::Int(_), Value::Int(0)) => Ok(Value::Int(0)),
+            (Value::Int(a), Value::Int(b)) => Ok(Value::Int(a.wrapping_div(*b))),
+            _ => match (self.as_f64(), rhs.as_f64()) {
+                (Some(a), Some(0.0)) => Ok(Value::Float(a)),
+                (Some(a), Some(b)) => Ok(Value::Float(a / b)),
+                _ => Err(type_mix("/", self, rhs)),
+            },
+        }
+    }
+
+    pub fn rem(&self, rhs: &Value) -> Result<Value, yu_diag::Diag> {
+        match (self, rhs) {
+            (Value::Int(_), Value::Int(0)) => Ok(Value::Int(0)),
+            (Value::Int(a), Value::Int(b)) => Ok(Value::Int(a.wrapping_rem(*b))),
+            _ => match (self.as_f64(), rhs.as_f64()) {
+                (Some(a), Some(0.0)) => Ok(Value::Float(a)),
+                (Some(a), Some(b)) => Ok(Value::Float(a % b)),
+                _ => Err(type_mix("%", self, rhs)),
+            },
+        }
+    }
+
+    pub fn eq(&self, rhs: &Value) -> Result<bool, yu_diag::Diag> {
+        match (self, rhs) {
+            (Value::Str(a), Value::Str(b)) => Ok(a == b),
+            (Value::Int(a), Value::Int(b)) => Ok(a == b),
+            (Value::Float(a), Value::Float(b)) => Ok(a == b),
+            _ => match (self.as_f64(), rhs.as_f64()) {
+                (Some(a), Some(b)) => Ok(a == b),
+                _ => Err(type_mix("==", self, rhs)),
+            },
+        }
+    }
+
+    pub fn ne(&self, rhs: &Value) -> Result<bool, yu_diag::Diag> {
+        Ok(!self.eq(rhs)?)
+    }
+
+    pub(super) fn ordering_number(&self) -> f64 {
+        match self {
+            Value::Int(v) => *v as f64,
+            Value::Float(v) => *v,
+            Value::Str(_) => 0.0,
+        }
+    }
+
+    pub(super) fn cmp(&self, rhs: &Value) -> Result<std::cmp::Ordering, yu_diag::Diag> {
+        let (a, b) = (self.ordering_number(), rhs.ordering_number());
+        Ok(match a.partial_cmp(&b) {
+            Some(o) => o,
+            None => std::cmp::Ordering::Greater,
+        })
+    }
+
+    pub fn lt(&self, rhs: &Value) -> Result<bool, yu_diag::Diag> {
+        Ok(self.cmp(rhs)? == std::cmp::Ordering::Less)
+    }
+    pub fn le(&self, rhs: &Value) -> Result<bool, yu_diag::Diag> {
+        Ok(self.cmp(rhs)? != std::cmp::Ordering::Greater)
+    }
+    pub fn gt(&self, rhs: &Value) -> Result<bool, yu_diag::Diag> {
+        Ok(self.cmp(rhs)? == std::cmp::Ordering::Greater)
+    }
+    pub fn ge(&self, rhs: &Value) -> Result<bool, yu_diag::Diag> {
+        Ok(self.cmp(rhs)? != std::cmp::Ordering::Less)
+    }
+
+    pub fn bitand(&self, rhs: &Value) -> Result<Value, yu_diag::Diag> {
+        match (self, rhs) {
+            (Value::Int(a), Value::Int(b)) => Ok(Value::Int(a & b)),
+            _ => Err(type_mix("&", self, rhs)),
+        }
+    }
+    pub fn bitor(&self, rhs: &Value) -> Result<Value, yu_diag::Diag> {
+        match (self, rhs) {
+            (Value::Int(a), Value::Int(b)) => Ok(Value::Int(a | b)),
+            _ => Err(type_mix("|", self, rhs)),
+        }
+    }
+    pub fn bitxor(&self, rhs: &Value) -> Result<Value, yu_diag::Diag> {
+        match (self, rhs) {
+            (Value::Int(a), Value::Int(b)) => Ok(Value::Int(a ^ b)),
+            _ => Err(type_mix("^", self, rhs)),
+        }
+    }
+
+    pub fn logand(&self, rhs: &Value) -> Result<Value, yu_diag::Diag> {
+        Ok(Value::Int((self.truthy()? && rhs.truthy()?) as i64))
+    }
+    pub fn logor(&self, rhs: &Value) -> Result<Value, yu_diag::Diag> {
+        Ok(Value::Int((self.truthy()? || rhs.truthy()?) as i64))
+    }
+
+    pub fn neg(&self) -> Result<Value, yu_diag::Diag> {
+        match self {
+            Value::Int(v) => Ok(Value::Int(v.wrapping_neg())),
+            Value::Float(v) => Ok(Value::Float(-v)),
+            Value::Str(_) => Err(type_mix("unary -", self, self)),
+        }
+    }
+
+    pub fn cast_to_str(&self) -> Result<Value, yu_diag::Diag> {
+        Ok(match self {
+            Value::Str(_) => self.clone(),
+            Value::Int(v) => Value::Str(v.to_string().into_bytes()),
+            Value::Float(v) => Value::Str(format!("{v:.6}").into_bytes()),
+        })
+    }
+
+    pub fn cast_to_int(&self) -> Result<Value, yu_diag::Diag> {
+        match self {
+            Value::Int(_) => Ok(self.clone()),
+            Value::Float(v) => Ok(Value::Int(trunc_f64_to_i64(*v))),
             Value::Str(bytes) => {
-                let head = &bytes[..bytes.len().min(32)];
-                let text: String = head
-                    .iter()
-                    .map(|&b| {
-                        if (0x20..0x7f).contains(&b) {
-                            b as char
-                        } else {
-                            '.'
-                        }
-                    })
-                    .collect();
-                format!("STR(len={} \"{}\")", bytes.len(), text)
+                let text = String::from_utf8_lossy(bytes);
+                let t = text.trim();
+
+                if t.is_empty() {
+                    return Ok(Value::Int(0));
+                }
+                let parsed = if let Some(hex) = t.strip_prefix("0x").or_else(|| t.strip_prefix("0X")) {
+                    i64::from_str_radix(hex, 16).ok()
+                } else if t.contains('.') {
+                    t.parse::<f64>().ok().map(trunc_f64_to_i64)
+                } else {
+                    t.parse::<i64>().ok()
+                };
+                match parsed {
+                    Some(v) => Ok(Value::Int(v)),
+                    None => Err(diag::unimplemented(
+                        code::rt::UNDETERMINED,
+                        Boundary::Script,
+                        format!("string-to-number conversion failed: {t:?} (manual: β version uncertain; DIV-RT-002)"),
+                    )),
+                }
             }
         }
     }
-    diag::unimplemented(
-        code::rt::VAR_TYPE,
-        Boundary::Script,
-        format!(
-            "{op} operand types are unsupported: {} {op} {} (engine load-time conversion details not evidenced; DIV-RT-002)",
-            show(a),
-            show(b)
-        ),
-    )
-}
-
-#[derive(Debug)]
-enum SearchIndex {
-    Str(rustc_hash::FxHashMap<Box<[u8]>, usize>),
-    Int(rustc_hash::FxHashMap<i64, usize>),
-}
-
-#[derive(Clone, Debug, PartialEq)]
-pub enum SlotData {
-    ScalarInt(i64),
-    Int(Vec<i64>),
-    Float(Vec<f64>),
-    Str(Vec<Vec<u8>>),
-}
-
-#[derive(Clone, Copy, Debug)]
-enum ShiftEnd {
-    Uninitialized,
-    Full,
-    End(usize),
-}
-
-#[inline]
-fn coerce_int(v: &Value) -> i64 {
-    match v {
-        Value::Int(i) => *i,
-        Value::Float(f) => trunc_f64_to_i64(*f),
-        Value::Str(s) => String::from_utf8_lossy(s)
-            .trim()
-            .parse::<i64>()
-            .unwrap_or(0),
-    }
-}
-
-#[inline]
-fn coerce_float(v: &Value) -> f64 {
-    match v {
-        Value::Int(i) => *i as f64,
-        Value::Float(f) => *f,
-        Value::Str(s) => String::from_utf8_lossy(s)
-            .trim()
-            .parse::<f64>()
-            .unwrap_or(0.0),
-    }
-}
-
-#[inline]
-fn coerce_str(v: &Value) -> Vec<u8> {
-    match v {
-        Value::Str(s) => s.clone(),
-        Value::Int(i) => i.to_string().into_bytes(),
-        Value::Float(f) => format!("{f:.6}").into_bytes(),
-    }
-}
-
-#[inline]
-fn coerce_str_owned(v: Value) -> Vec<u8> {
-    match v {
-        Value::Str(s) => s,
-        Value::Int(i) => i.to_string().into_bytes(),
-        Value::Float(f) => format!("{f:.6}").into_bytes(),
-    }
-}
-
-pub fn trunc_f64_to_i64(f: f64) -> i64 {
-    const TWO63: f64 = 9_223_372_036_854_775_808.0;
-    if f.is_finite() && f < TWO63 && f >= -TWO63 {
-        f as i64
-    } else {
-        i64::MIN
-    }
-}
-
-fn coerce_to(ty: ElemType, v: &Value) -> Value {
-    match (ty, v) {
-        (ElemType::Int, Value::Int(i)) => Value::Int(*i),
-        (ElemType::Int, Value::Float(f)) => Value::Int(trunc_f64_to_i64(*f)),
-        (ElemType::Int, Value::Str(s)) => {
-            let t = String::from_utf8_lossy(s);
-            Value::Int(t.trim().parse::<i64>().unwrap_or(0))
-        }
-        (ElemType::Float, Value::Int(i)) => Value::Float(*i as f64),
-        (ElemType::Float, Value::Float(f)) => Value::Float(*f),
-        (ElemType::Float, Value::Str(s)) => {
-            let t = String::from_utf8_lossy(s);
-            Value::Float(t.trim().parse::<f64>().unwrap_or(0.0))
-        }
-        (ElemType::Str, Value::Str(s)) => Value::Str(s.clone()),
-        (ElemType::Str, Value::Int(i)) => Value::Str(i.to_string().into_bytes()),
-        (ElemType::Str, Value::Float(f)) => Value::Str(format!("{f:.6}").into_bytes()),
-    }
-}
-
-fn element_count(dims: &[usize]) -> usize {
-    if dims.is_empty() {
-        1
-    } else {
-        const MAX_ELEMS: usize = 1 << 26;
-        dims.iter()
-            .try_fold(1usize, |a, &d| a.checked_mul(d))
-            .filter(|n| *n <= MAX_ELEMS)
-            .unwrap_or(MAX_ELEMS)
-    }
-}
-
-pub fn linear_offset(dims: &[usize], indices: &[i64]) -> Result<usize, yu_diag::Diag> {
-    linear_offset_for(None, dims, indices)
-}
-
-fn array_index_bounds_error(
-    var: Option<VarRef>,
-    k: usize,
-    idx: i64,
-    dim: usize,
-    dims: &[usize],
-    negative: bool,
-) -> yu_diag::Diag {
-    let who = var.map(|v| format!("{} ", v.display())).unwrap_or_default();
-    let detail = if negative && dim == 0 {
-        format!(
-            "{who} index [{k}] is negative: {idx} (dims {dims:?}); official 0x4284b9's unsigned comparison underflows and lets it pass when a dim is 0,\
-             then reads out of bounds; the kernel rejects out-of-bounds access to empty arrays (DIV-RT-002)"
-        )
-    } else if negative {
-        format!(
-            "{who} index [{k}] is negative: {idx} (dims {dims:?}); official reports 0x1a202 as an unsigned out-of-bounds\
-             (0.495 0x4284b9 cmp/ja; manual says negative value specified), ignoring this access (DIV-RT-002)"
-        )
-    } else {
-        format!(
-            "{who} index [{k}]={idx} out of bounds (dimension {k} length {dim}, all dims {dims:?});\
-             official reports 0x1a202 and takes the script error path; ignoring this access (DIV-RT-002)"
-        )
-    };
-    diag::recoverable(code::rt::VAR_SHAPE, Boundary::Script, detail)
-}
-
-pub fn linear_offset_for(
-    var: Option<VarRef>,
-    dims: &[usize],
-    indices: &[i64],
-) -> Result<usize, yu_diag::Diag> {
-    if indices.len() != dims.len() {
-        return Err(diag::fatal(
-            code::rt::VAR_SHAPE,
-            Boundary::Script,
-            format!(
-                "array dimension mismatch: target has {} dimensions, got {} indices",
-                dims.len(),
-                indices.len()
-            ),
-        ));
-    }
-    let mut flat: usize = 0;
-    for (k, (&dim, &idx)) in dims.iter().zip(indices.iter()).enumerate() {
-        if idx < 0 {
-            return Err(array_index_bounds_error(var, k, idx, dim, dims, true));
-        }
-        let idx = idx as usize;
-        if idx >= dim {
-            return Err(array_index_bounds_error(
-                var, k, idx as i64, dim, dims, false,
-            ));
-        }
-        flat = flat * dim + idx;
-    }
-    Ok(flat)
-}
-
-pub fn linear_offset_prefix_for(
-    var: Option<VarRef>,
-    dims: &[usize],
-    indices: &[i64],
-) -> Result<usize, yu_diag::Diag> {
-    if indices.len() > dims.len() {
-        return Err(diag::fatal(
-            code::rt::VAR_SHAPE,
-            Boundary::Script,
-            format!(
-                "array dimension mismatch: target has {} dimensions, got {} indices",
-                dims.len(),
-                indices.len()
-            ),
-        ));
-    }
-    let mut flat: usize = 0;
-    for (k, &idx) in indices.iter().enumerate() {
-        let dim = dims[k];
-        if idx < 0 {
-            return Err(array_index_bounds_error(var, k, idx, dim, dims, true));
-        }
-        let idx = idx as usize;
-        if idx >= dim {
-            return Err(array_index_bounds_error(
-                var, k, idx as i64, dim, dims, false,
-            ));
-        }
-        flat = flat * dim + idx;
-    }
-    Ok(flat)
 }
 
 #[derive(Clone, Debug, Default)]

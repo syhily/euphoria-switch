@@ -1,5 +1,8 @@
-mod text_group;
-pub(super) use text_group::{apply_text, text_images_for_draws};
+mod apply;
+mod signature;
+pub(super) use apply::apply_text;
+pub(super) use signature::text_images_for_draws;
+pub(super) use signature::text_signature;
 mod source;
 pub(super) use source::source_with_texts;
 
@@ -26,11 +29,7 @@ impl TextUploads {
         removed
     }
 
-    pub fn retain_derived(
-        &mut self,
-        live: &rustc_hash::FxHashSet<&LayerId>,
-        suffix: &[u8],
-    ) -> Vec<u64> {
+    pub fn retain_derived(&mut self, live: &rustc_hash::FxHashSet<&LayerId>, suffix: &[u8]) -> Vec<u64> {
         let mut removed = Vec::new();
         self.layers
             .retain(|id, (_, tex)| match id.as_bytes().strip_suffix(suffix) {
@@ -112,10 +111,7 @@ pub(super) fn content_cpu(
         match layer.map(|layer| &layer.texture) {
             Some(TextureRef::Asset(key)) => {
                 let t = std::time::Instant::now();
-                let texture = textures
-                    .resolve(key)
-                    .cloned()
-                    .map_err(|diag| diag.code.to_string())?;
+                let texture = textures.resolve(key).cloned().map_err(|diag| diag.code.to_string())?;
                 info.asset_us = u64::try_from(t.elapsed().as_micros()).unwrap_or(u64::MAX);
                 info.asset_bytes = texture.rgba.len() as u64;
                 texture
@@ -172,13 +168,8 @@ pub(super) fn content_cpu(
 }
 
 pub(super) fn read_back(ctx: &GpuContext, content: &Content) -> Result<Texture, String> {
-    let surface = crate::wgpu::readback::read_texture(
-        ctx,
-        &content.tex.texture,
-        content.tex.width,
-        content.tex.height,
-    )
-    .map_err(|diag| diag.code.to_string())?;
+    let surface = crate::wgpu::readback::read_texture(ctx, &content.tex.texture, content.tex.width, content.tex.height)
+        .map_err(|diag| diag.code.to_string())?;
     Ok(Texture {
         width: surface.width,
         height: surface.height,
@@ -222,10 +213,7 @@ pub(super) fn base_token_of(
     let mut hash = 0xcbf2_9ce4_8422_2325u64;
     fnv_bytes(&mut hash, id.as_bytes());
 
-    fnv_mix(
-        &mut hash,
-        layer.map_or(256, |layer| layer.alpha as u16 as u64),
-    );
+    fnv_mix(&mut hash, layer.map_or(256, |layer| layer.alpha as u16 as u64));
 
     let live = layer
         .map(|layer| &layer.texture)
@@ -261,20 +249,13 @@ pub(super) fn base_token_of(
             let snapshot_tex = targets
                 .snapshot(*copy_id)
                 .map(|target| target.id)
-                .or_else(|| {
-                    targets
-                        .snapshot_content(*copy_id)
-                        .map(|content| content.tex.id)
-                });
+                .or_else(|| targets.snapshot_content(*copy_id).map(|content| content.tex.id));
             fnv_mix(&mut hash, snapshot_tex.unwrap_or(0));
         }
         Some(TextureRef::Offscreen(group)) => {
             fnv_mix(&mut hash, 4);
             fnv_bytes(&mut hash, group.as_bytes());
-            fnv_mix(
-                &mut hash,
-                targets.offscreen(group).map_or(0, |target| target.id),
-            );
+            fnv_mix(&mut hash, targets.offscreen(group).map_or(0, |target| target.id));
         }
         Some(TextureRef::None) | None => fnv_mix(&mut hash, 5),
     }

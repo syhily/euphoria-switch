@@ -1,17 +1,12 @@
+use super::rng::Rng;
+use super::rng::consume_source;
+use super::runner::Runner;
 use super::*;
 
-pub(super) fn contains_sized(
-    x: i64,
-    y: i64,
-    dx: i64,
-    dy: i64,
-    source: (usize, usize),
-    scale: (i64, i64),
-) -> bool {
+pub(super) fn contains_sized(x: i64, y: i64, dx: i64, dy: i64, source: (usize, usize), scale: (i64, i64)) -> bool {
     let sx = if scale.0 < 0 { x - dx - 1 } else { dx - x };
     let sy = if scale.1 < 0 { y - dy - 1 } else { dy - y };
-    (0..source.0 as i64 * scale.0.abs()).contains(&sx)
-        && (0..source.1 as i64 * scale.1.abs()).contains(&sy)
+    (0..source.0 as i64 * scale.0.abs()).contains(&sx) && (0..source.1 as i64 * scale.1.abs()).contains(&sy)
 }
 
 pub(super) fn sample_sized(
@@ -28,13 +23,12 @@ pub(super) fn sample_sized(
     let dh = source_size.1 as i64 * scale.1.abs();
     let sx = if scale.0 < 0 { x - dx - 1 } else { dx - x };
     let sy = if scale.1 < 0 { y - dy - 1 } else { dy - y };
-    if source_size.0 == 0 || source_size.1 == 0 || !(0..dw).contains(&sx) || !(0..dh).contains(&sy)
-    {
+    if source_size.0 == 0 || source_size.1 == 0 || !(0..dw).contains(&sx) || !(0..dh).contains(&sy) {
         return [0; 4];
     }
     if !linear {
-        return source[(sy * source_size.1 as i64 / dh * source_size.0 as i64
-            + sx * source_size.0 as i64 / dw) as usize];
+        return source
+            [(sy * source_size.1 as i64 / dh * source_size.0 as i64 + sx * source_size.0 as i64 / dw) as usize];
     }
     let axis = |d: i64, extent: i64, source_len: usize| {
         let position = ((d as f64 + 0.5) / extent as f64 - 0.5).clamp(0.0, 1.0);
@@ -45,12 +39,7 @@ pub(super) fn sample_sized(
     let (y0, fy) = axis(sy, scale.1.abs(), source_size.1);
     let x1 = (x0 + 1).min(source_size.0 - 1);
     let y1 = (y0 + 1).min(source_size.1 - 1);
-    let weights = [
-        (1.0 - fx) * (1.0 - fy),
-        fx * (1.0 - fy),
-        (1.0 - fx) * fy,
-        fx * fy,
-    ];
+    let weights = [(1.0 - fx) * (1.0 - fy), fx * (1.0 - fy), (1.0 - fx) * fy, fx * fy];
     let taps = [
         source[y0 * source_size.0 + x0],
         source[y0 * source_size.0 + x1],
@@ -67,26 +56,11 @@ pub(super) fn sample_sized(
     })
 }
 
-pub(super) fn sample(
-    source: &[[u8; 4]],
-    x: i64,
-    y: i64,
-    dx: i64,
-    dy: i64,
-    scale: (i64, i64),
-    linear: bool,
-) -> [u8; 4] {
+pub(super) fn sample(source: &[[u8; 4]], x: i64, y: i64, dx: i64, dy: i64, scale: (i64, i64), linear: bool) -> [u8; 4] {
     sample_sized(source, (2, 2), x, y, dx, dy, scale, linear)
 }
 
-fn sequence(
-    size: (usize, usize),
-    screen: bool,
-    crop: bool,
-    scale: (i64, i64),
-    attrs: bool,
-    rgb: u32,
-) -> Vec<Step> {
+fn sequence(size: (usize, usize), screen: bool, crop: bool, scale: (i64, i64), attrs: bool, rgb: u32) -> Vec<Step> {
     let mut steps = if screen {
         vec![Canvas(0, size), Modify(0, Paint(1, !rgb, None))]
     } else {
@@ -121,12 +95,7 @@ fn sequence(
     if screen {
         steps.extend([ScreenCopy(attrs), End(1), End(0)]);
     } else {
-        steps.extend([
-            GroupCopy(3, attrs, None),
-            GroupCopy(1, false, None),
-            DropGroup,
-            End(1),
-        ]);
+        steps.extend([GroupCopy(3, attrs, None), GroupCopy(1, false, None), DropGroup, End(1)]);
     }
     steps
 }
@@ -165,13 +134,7 @@ pub(super) fn generate(rng: &mut Rng, size: (usize, usize), steps: &mut Vec<Step
             rng.take(2) == 0,
             rng.next(),
         ));
-        steps.extend([
-            Create(2),
-            consume_source(rng, size, 3, 2),
-            Render,
-            End(2),
-            End(3),
-        ]);
+        steps.extend([Create(2), consume_source(rng, size, 3, 2), Render, End(2), End(3)]);
     }
 }
 

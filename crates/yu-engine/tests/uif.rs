@@ -1,4 +1,5 @@
 use std::collections::BTreeMap;
+
 use yu_engine::json::Value;
 use yu_engine::uif::*;
 use yu_format::json;
@@ -7,11 +8,7 @@ use yu_format::json;
 fn msg_api_set_only_covers_window_text() {
     let custom = BTreeMap::new();
     let mut evidence = Vec::new();
-    let mask = parse_api_mask(
-        Some(&json::Value::String("@MSG".into())),
-        &custom,
-        &mut evidence,
-    );
+    let mask = parse_api_mask(Some(&json::Value::String("@MSG".into())), &custom, &mut evidence);
     assert!(mask.matches("nccreate"));
     assert!(mask.matches("settext"));
     assert!(!mask.matches("messageboxa"));
@@ -32,11 +29,7 @@ fn custom_api_sets_override_defaults() {
     let mut evidence = Vec::new();
     let custom = parse_custom_api_sets(&tp, &mut evidence);
     let mut evidence = Vec::new();
-    let mask = parse_api_mask(
-        Some(&json::Value::String("@MSG".into())),
-        &custom,
-        &mut evidence,
-    );
+    let mask = parse_api_mask(Some(&json::Value::String("@MSG".into())), &custom, &mut evidence);
     assert!(mask.matches("textouta"));
     assert!(!mask.matches("nccreate"));
     let glyph = parse_api_mask(
@@ -51,11 +44,7 @@ fn custom_api_sets_override_defaults() {
 #[test]
 fn star_mask_enables_all_apis() {
     let mut evidence = Vec::new();
-    let mask = parse_api_mask(
-        Some(&json::Value::String("*".into())),
-        &BTreeMap::new(),
-        &mut evidence,
-    );
+    let mask = parse_api_mask(Some(&json::Value::String("*".into())), &BTreeMap::new(), &mut evidence);
     assert!(matches!(mask, ApiMask::All));
 }
 
@@ -118,10 +107,7 @@ fn bson_roundtrip_supports_uif_config_subset() {
     }
     let value = parse_bson(&bytes).unwrap();
     assert_eq!(
-        value
-            .get("rules")
-            .and_then(Value::as_array)
-            .map(|items| items.len()),
+        value.get("rules").and_then(Value::as_array).map(|items| items.len()),
         Some(2)
     );
 }

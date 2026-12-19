@@ -1,10 +1,17 @@
-use std::collections::{BTreeMap, HashMap};
+use std::collections::BTreeMap;
+use std::collections::HashMap;
 use std::sync::Arc;
 
 use crate::color::Rgb;
 use crate::image::GlyphImage;
 use crate::source::FaceId;
-use crate::style::{AaMode, DrawMode, Gradation, GradationScope, Italic, Rotation, TextStyle};
+use crate::style::AaMode;
+use crate::style::DrawMode;
+use crate::style::Gradation;
+use crate::style::GradationScope;
+use crate::style::Italic;
+use crate::style::Rotation;
+use crate::style::TextStyle;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct GlyphKey {

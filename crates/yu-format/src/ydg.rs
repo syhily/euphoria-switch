@@ -1,4 +1,5 @@
-use yu_diag::{Boundary, Diag};
+use yu_diag::Boundary;
+use yu_diag::Diag;
 
 use crate::code;
 
@@ -78,27 +79,18 @@ pub fn parse(bytes: &[u8]) -> Result<Ydg<'_>, Diag> {
     let width = u16_at(0x20)?;
     let height = u16_at(0x22)?;
     if width == 0 || height == 0 || width > MAX_DIM || height > MAX_DIM {
-        return Err(broken(
-            code::LIMIT,
-            format!("invalid YDG canvas: {width}x{height}"),
-        ));
+        return Err(broken(code::LIMIT, format!("invalid YDG canvas: {width}x{height}")));
     }
     let file_size = u32_at(0x14)? as usize;
     if file_size > bytes.len() {
         return Err(broken(
             code::COUNT,
-            format!(
-                "YDG header declares {file_size} bytes, file has {}",
-                bytes.len()
-            ),
+            format!("YDG header declares {file_size} bytes, file has {}", bytes.len()),
         ));
     }
     let count = u32_at(0x30)? as usize;
     if count == 0 || count > MAX_FRAMES {
-        return Err(broken(
-            code::LIMIT,
-            format!("invalid YDG frame count: {count}"),
-        ));
+        return Err(broken(code::LIMIT, format!("invalid YDG frame count: {count}")));
     }
     let mut frames = Vec::with_capacity(count);
     let mut total_height = 0u32;
@@ -109,10 +101,7 @@ pub fn parse(bytes: &[u8]) -> Result<Ydg<'_>, Diag> {
         let codec = YdgCodec::from_code(bytes[base + 8]);
         let frame_h = u16_at(base + 0x0a)?;
         if frame_h == 0 {
-            return Err(broken(
-                code::LIMIT,
-                format!("YDG frame {index} has height 0"),
-            ));
+            return Err(broken(code::LIMIT, format!("YDG frame {index} has height 0")));
         }
         let end = offset
             .checked_add(len)
@@ -120,10 +109,7 @@ pub fn parse(bytes: &[u8]) -> Result<Ydg<'_>, Diag> {
         if end > bytes.len() {
             return Err(broken(
                 code::COUNT,
-                format!(
-                    "YDG frame {index} crosses EOF: {offset:#x}+{len:#x} > {}",
-                    bytes.len()
-                ),
+                format!("YDG frame {index} crosses EOF: {offset:#x}+{len:#x} > {}", bytes.len()),
             ));
         }
         total_height = total_height.saturating_add(u32::from(frame_h));
@@ -139,11 +125,7 @@ pub fn parse(bytes: &[u8]) -> Result<Ydg<'_>, Diag> {
             format!("YDG canvas height {height} != frame height sum {total_height}"),
         ));
     }
-    Ok(Ydg {
-        width,
-        height,
-        frames,
-    })
+    Ok(Ydg { width, height, frames })
 }
 
 pub struct QoiImage {
@@ -161,22 +143,13 @@ pub fn decode_qoi(bytes: &[u8], expect: (u16, u16)) -> Result<QoiImage, Diag> {
     let channels = bytes[12];
     let colorspace = bytes[13];
     if width == 0 || height == 0 || width > 0x2000 || height > 0x2000 {
-        return Err(broken(
-            code::LIMIT,
-            format!("invalid QOI size: {width}x{height}"),
-        ));
+        return Err(broken(code::LIMIT, format!("invalid QOI size: {width}x{height}")));
     }
     if channels != 3 && channels != 4 {
-        return Err(broken(
-            code::LIMIT,
-            format!("invalid QOI channels: {channels}"),
-        ));
+        return Err(broken(code::LIMIT, format!("invalid QOI channels: {channels}")));
     }
     if colorspace > 1 {
-        return Err(broken(
-            code::LIMIT,
-            format!("invalid QOI colorspace: {colorspace}"),
-        ));
+        return Err(broken(code::LIMIT, format!("invalid QOI colorspace: {colorspace}")));
     }
     if u32::from(expect.0) != width || u32::from(expect.1) != height {
         return Err(broken(
@@ -202,12 +175,9 @@ pub fn decode_qoi(bytes: &[u8], expect: (u16, u16)) -> Result<QoiImage, Diag> {
     let mut p = 14usize;
     let mut produced = 0u64;
     while produced < pixels {
-        let op = *bytes.get(p).ok_or_else(|| {
-            broken(
-                code::TRUNCATED,
-                "QOI data truncated before the pixels complete",
-            )
-        })?;
+        let op = *bytes
+            .get(p)
+            .ok_or_else(|| broken(code::TRUNCATED, "QOI data truncated before the pixels complete"))?;
         p += 1;
         match op {
             0x00..=0x3f => px = index[op as usize],
@@ -258,10 +228,7 @@ pub fn decode_qoi(bytes: &[u8], expect: (u16, u16)) -> Result<QoiImage, Diag> {
         }
         out.extend_from_slice(&px);
         produced += 1;
-        index[(usize::from(px[0]) * 3
-            + usize::from(px[1]) * 5
-            + usize::from(px[2]) * 7
-            + usize::from(px[3]) * 11)
+        index[(usize::from(px[0]) * 3 + usize::from(px[1]) * 5 + usize::from(px[2]) * 7 + usize::from(px[3]) * 11)
             % 64] = px;
     }
     Ok(QoiImage {

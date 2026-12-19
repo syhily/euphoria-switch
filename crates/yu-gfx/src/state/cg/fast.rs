@@ -1,11 +1,6 @@
 use super::*;
 impl GfxState {
-    pub(crate) fn try_apply_cg_fast(
-        &mut self,
-        id: &[u8],
-        idno: Option<i64>,
-        args: &[ArgValue],
-    ) -> FastCg {
+    pub(crate) fn try_apply_cg_fast(&mut self, id: &[u8], idno: Option<i64>, args: &[ArgValue]) -> FastCg {
         if args.iter().any(|arg| arg.compound > 2) {
             return FastCg::Miss;
         }
@@ -18,11 +13,7 @@ impl GfxState {
             return FastCg::Miss;
         }
         if let [arg] = args {
-            if let Some(name) = self
-                .cg_names
-                .get(usize::from(arg.slot))
-                .and_then(Option::as_ref)
-            {
+            if let Some(name) = self.cg_names.get(usize::from(arg.slot)).and_then(Option::as_ref) {
                 if matches!(&**name, "LINT" | "LINT2") {
                     if let Value::Int(value) = arg.value {
                         return node.set_number(name, value);
@@ -45,11 +36,7 @@ impl GfxState {
         let mut has_z = false;
 
         for a in args {
-            let Some(name) = self
-                .cg_names
-                .get(usize::from(a.slot))
-                .and_then(Option::as_deref)
-            else {
+            let Some(name) = self.cg_names.get(usize::from(a.slot)).and_then(Option::as_deref) else {
                 return FastCg::Miss;
             };
             match name {
@@ -97,8 +84,7 @@ impl GfxState {
         }
 
         let layer_id = node.layer.id.clone();
-        let needs_z_reinsert =
-            has_z && (z != prev_z || self.has_later_same_z_sibling(&layer_id, z));
+        let needs_z_reinsert = has_z && (z != prev_z || self.has_later_same_z_sibling(&layer_id, z));
         if pending_visible == prev_pending_visible
             && pending_alpha == prev_pending_alpha
             && x.to_bits() == prev_x.to_bits()
@@ -108,10 +94,7 @@ impl GfxState {
             return FastCg::NoOp;
         }
         let next_seq = needs_z_reinsert.then(|| self.next_seq());
-        let node = self
-            .nodes
-            .get_mut(&layer_id)
-            .expect("node verified present above");
+        let node = self.nodes.get_mut(&layer_id).expect("node verified present above");
         let layer = Arc::make_mut(&mut node.layer);
         (layer.pending_visible, layer.pending_visible_dirty) = pending_visible;
         (layer.pending_alpha, layer.pending_alpha_dirty) = pending_alpha;

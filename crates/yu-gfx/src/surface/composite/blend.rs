@@ -30,13 +30,7 @@ pub fn blend_normal_integer(dst: [u8; 4], src: [u8; 4], src_alpha: u8) -> [u8; 4
 }
 
 #[inline]
-pub fn blend_pixel(
-    dst: [u8; 4],
-    mut src: [u8; 4],
-    _alpha: u8,
-    coverage: u8,
-    mode: BlendMode,
-) -> [u8; 4] {
+pub fn blend_pixel(dst: [u8; 4], mut src: [u8; 4], _alpha: u8, coverage: u8, mode: BlendMode) -> [u8; 4] {
     let mode = mode.engine_effective();
     match mode {
         BlendMode::Normal => return blend_normal_integer(dst, src, coverage),
@@ -57,12 +51,7 @@ pub fn blend_pixel(
 }
 
 #[inline]
-pub fn blend_pixel_shader(
-    dst: [u8; 4],
-    mut src: [u8; 4],
-    coverage: u8,
-    mode: BlendMode,
-) -> [u8; 4] {
+pub fn blend_pixel_shader(dst: [u8; 4], mut src: [u8; 4], coverage: u8, mode: BlendMode) -> [u8; 4] {
     src[3] = coverage;
     let combine = |f: fn(u8, u8, u8) -> u8| std::array::from_fn(|i| f(dst[i], src[i], coverage));
     match mode.engine_effective() {

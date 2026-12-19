@@ -17,9 +17,7 @@ impl Engine {
     pub fn tick_realtime_at(&mut self, now: Instant) -> CliResult<RenderedFrame> {
         let (now_ms, delta_ms, dropped_ms) = self.clock.advance(now);
         self.last_clock_drop_ms = dropped_ms;
-        if dropped_ms > 0
-            && (self.clock.dropped_frames <= 3 || self.clock.dropped_frames % 600 == 0)
-        {
+        if dropped_ms > 0 && (self.clock.dropped_frames <= 3 || self.clock.dropped_frames % 600 == 0) {
             log::warn!(
                 target: "yu-cli::engine",
                 "[clock] explicit max_step cap dropped {dropped_ms}ms this frame; {}ms / {} frames total —— \
@@ -63,24 +61,14 @@ impl Engine {
         }
     }
 
-    pub(crate) fn tick_inner(
-        &mut self,
-        now_ms: u32,
-        _audio_delta_ms: u32,
-    ) -> CliResult<RenderedFrame> {
-        let vm = self
-            .vm
-            .as_mut()
-            .ok_or_else(|| Failure::runtime("engine not started"))?;
+    pub(crate) fn tick_inner(&mut self, now_ms: u32, _audio_delta_ms: u32) -> CliResult<RenderedFrame> {
+        let vm = self.vm.as_mut().ok_or_else(|| Failure::runtime("engine not started"))?;
         let tick_started = Instant::now();
 
         if self.renderer.prefetch_enabled() {
             vm.active_script_ids(&mut self.prefetch_scripts_scratch);
             if self.frame % 60 == 0 || self.prefetch_scripts_scratch != self.prefetch_scripts {
-                std::mem::swap(
-                    &mut self.prefetch_scripts,
-                    &mut self.prefetch_scripts_scratch,
-                );
+                std::mem::swap(&mut self.prefetch_scripts, &mut self.prefetch_scripts_scratch);
                 let keys = vm.prefetch_declarations(self.opts.tuning.prefetch_window);
                 if !keys.is_empty() {
                     self.renderer.prefetch_assets(&keys);
@@ -127,10 +115,7 @@ impl Engine {
         if self.renderer.prefetch_enabled() {
             vm.active_script_ids(&mut self.prefetch_scripts_scratch);
             if self.prefetch_scripts_scratch != self.prefetch_scripts {
-                std::mem::swap(
-                    &mut self.prefetch_scripts,
-                    &mut self.prefetch_scripts_scratch,
-                );
+                std::mem::swap(&mut self.prefetch_scripts, &mut self.prefetch_scripts_scratch);
                 let keys = vm.prefetch_declarations(self.opts.tuning.prefetch_window);
                 if !keys.is_empty() {
                     self.renderer.prefetch_assets(&keys);
@@ -146,9 +131,7 @@ impl Engine {
         }
         let mut sound_stats = yu_sound::DecodeStats::default();
         if let Some(sound) = &self.sound {
-            let mut guard = sound
-                .lock()
-                .unwrap_or_else(|poisoned| poisoned.into_inner());
+            let mut guard = sound.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
             sound_stats = guard.take_decode_stats();
             let mut fresh = guard.take_diags();
             self.sound_diags.append(&mut fresh);
@@ -185,8 +168,7 @@ impl Engine {
                         ) && (vm_lines
                             || !matches!(
                                 e,
-                                yu_vm::event::VmEvent::Command { .. }
-                                    | yu_vm::event::VmEvent::Jump { .. }
+                                yu_vm::event::VmEvent::Command { .. } | yu_vm::event::VmEvent::Jump { .. }
                             ))
                     })
                     .cloned()
@@ -204,8 +186,8 @@ impl Engine {
         let skip_frame = vm.take_skip();
 
         let text_frame = if vm.text_output_mode() == 1 {
-            let same = vm.text_layer_id() == self.text_layer_seq.as_slice()
-                && vm.text_page_clear_seq() == self.text_page_seq;
+            let same =
+                vm.text_layer_id() == self.text_layer_seq.as_slice() && vm.text_page_clear_seq() == self.text_page_seq;
             let since = if same { self.text_applied } else { 0 };
             let frame = vm.text_frame(since);
             self.text_applied = frame.total_steps;
@@ -334,9 +316,7 @@ impl Engine {
                 }
                 for draw in frame.text_draws.iter() {
                     let Some(image) = &draw.image else { continue };
-                    if !self.renderer.asset_cached(&image.asset)
-                        && seen.insert(image.asset.as_slice())
-                    {
+                    if !self.renderer.asset_cached(&image.asset) && seen.insert(image.asset.as_slice()) {
                         missing_assets.push(image.asset.clone());
                     }
                 }
@@ -415,12 +395,10 @@ impl Engine {
                     Renderer::Wgpu { renderer, .. } => {
                         for id in fresh {
                             if let Some(surface) = renderer.read_snapshot(id) {
-                                bridge.0.borrow_mut().insert_mirror(
-                                    id,
-                                    surface.width,
-                                    surface.height,
-                                    surface.rgba,
-                                );
+                                bridge
+                                    .0
+                                    .borrow_mut()
+                                    .insert_mirror(id, surface.width, surface.height, surface.rgba);
                             }
                         }
                     }
@@ -474,10 +452,7 @@ impl Engine {
         self.last_render = Some(report);
         push_history(&mut self.tick_history, tick_ms);
         push_history(&mut self.render_history, render_ms);
-        Ok(RenderedFrame {
-            surface,
-            report: out,
-        })
+        Ok(RenderedFrame { surface, report: out })
     }
 
     pub fn set_timeline(&mut self, timeline: InputTimeline) {

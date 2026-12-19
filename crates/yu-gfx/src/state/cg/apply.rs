@@ -22,10 +22,8 @@ impl GfxState {
         self.cur_call = script.zip(pc);
         self.cur_call_cmd.clear();
         self.cur_call_cmd.push_str("CG");
-        let mut params: smallvec::SmallVec<[(std::rc::Rc<str>, EngineValue, bool); 8]> =
-            smallvec::SmallVec::new();
-        let mut compound: smallvec::SmallVec<[(std::rc::Rc<str>, u8); 8]> =
-            smallvec::SmallVec::new();
+        let mut params: smallvec::SmallVec<[(std::rc::Rc<str>, EngineValue, bool); 8]> = smallvec::SmallVec::new();
+        let mut compound: smallvec::SmallVec<[(std::rc::Rc<str>, u8); 8]> = smallvec::SmallVec::new();
         for a in args {
             let Some(name) = self.cg_names.get(usize::from(a.slot)).cloned().flatten() else {
                 self.arg_slot_missing("CG", a.slot);
@@ -44,10 +42,8 @@ impl GfxState {
         let mut id: Option<&[u8]> = None;
         let mut idno: Option<i64> = None;
 
-        let mut params: smallvec::SmallVec<[(std::rc::Rc<str>, EngineValue, bool); 8]> =
-            smallvec::SmallVec::new();
-        let mut compound: smallvec::SmallVec<[(std::rc::Rc<str>, u8); 8]> =
-            smallvec::SmallVec::new();
+        let mut params: smallvec::SmallVec<[(std::rc::Rc<str>, EngineValue, bool); 8]> = smallvec::SmallVec::new();
+        let mut compound: smallvec::SmallVec<[(std::rc::Rc<str>, u8); 8]> = smallvec::SmallVec::new();
         for a in args {
             let Some(name) = self.cg_names.get(usize::from(a.slot)).cloned().flatten() else {
                 self.arg_slot_missing("CG", a.slot);
@@ -71,10 +67,7 @@ impl GfxState {
         let Some(id) = id else {
             self.push_diag(
                 "CG",
-                error::recoverable(
-                    error::code::ARG_MISSING,
-                    "CG missing ID (cannot locate the layer)",
-                ),
+                error::recoverable(error::code::ARG_MISSING, "CG missing ID (cannot locate the layer)"),
             );
             return;
         };
@@ -203,11 +196,7 @@ impl GfxState {
             let value = (i + 1) as i64;
             if let Some(property) = &property {
                 if simple_prefix && !name.contains(&b'/') {
-                    if let Some(node) = self
-                        .nodes
-                        .get_mut(path.as_slice())
-                        .filter(|n| n.accepts_fast_cg(false))
-                    {
+                    if let Some(node) = self.nodes.get_mut(path.as_slice()).filter(|n| n.accepts_fast_cg(false)) {
                         changed |= matches!(node.set_number(property, value), FastCg::Changed);
                         continue;
                     }

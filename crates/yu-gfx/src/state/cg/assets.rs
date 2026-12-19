@@ -11,15 +11,7 @@ impl GfxState {
             .snapshot_files
             .iter()
             .filter(|(id, file)| file.as_slice() == key && !self.snapshot_sizes.contains_key(id))
-            .map(|(id, _)| {
-                (
-                    *id,
-                    self.snapshot_regions
-                        .get(id)
-                        .copied()
-                        .unwrap_or(CopyRegion::Full),
-                )
-            })
+            .map(|(id, _)| (*id, self.snapshot_regions.get(id).copied().unwrap_or(CopyRegion::Full)))
             .collect();
         for (id, region) in pending {
             if let Some((display, origin)) = snapshot_region_display(size, region) {
@@ -90,17 +82,11 @@ impl GfxState {
         self.asset_sizes.get(key).copied()
     }
 
-    pub fn set_glyph_loader(
-        &mut self,
-        load: impl Fn(&[u8]) -> Option<std::rc::Rc<crate::surface::Texture>> + 'static,
-    ) {
+    pub fn set_glyph_loader(&mut self, load: impl Fn(&[u8]) -> Option<std::rc::Rc<crate::surface::Texture>> + 'static) {
         self.glyph_loader = Some(Box::new(load));
     }
 
-    pub fn set_asset_loader(
-        &mut self,
-        load: impl Fn(&[u8]) -> Option<std::rc::Rc<crate::surface::Texture>> + 'static,
-    ) {
+    pub fn set_asset_loader(&mut self, load: impl Fn(&[u8]) -> Option<std::rc::Rc<crate::surface::Texture>> + 'static) {
         self.asset_loader = Some(Box::new(load));
     }
 
@@ -112,8 +98,7 @@ impl GfxState {
             return None;
         }
         let pixels = self.asset_loader.as_ref()?(key)?;
-        self.resident_assets
-            .publish(std::rc::Rc::from(key), &pixels);
+        self.resident_assets.publish(std::rc::Rc::from(key), &pixels);
         self.resident_assets.freeze(key)
     }
 

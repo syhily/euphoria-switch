@@ -27,17 +27,25 @@ pub mod ysvr;
 
 use std::borrow::Cow;
 
-pub use codec::{auto, Codec};
-pub use text::{
-    CharMap, CodecConfig, DisplayConfig, StringDomain, TextCodec, TextRule, TextTransform,
-    TunnelTable,
-};
+pub use codec::Codec;
+pub use codec::auto;
+pub use text::CharMap;
+pub use text::CodecConfig;
+pub use text::DisplayConfig;
+pub use text::StringDomain;
+pub use text::TextCodec;
+pub use text::TextRule;
+pub use text::TextTransform;
+pub use text::TunnelTable;
 pub use yscm::CommandTable;
-pub use yslb::{LabelRecord, YslLabels};
+pub use yslb::LabelRecord;
+pub use yslb::YslLabels;
 pub use ystb::Segments;
 pub use ystd::YstdHeader;
 pub use ystl::ScriptList;
-pub use ysvr::{Init, VarDecl, VarDecls};
+pub use ysvr::Init;
+pub use ysvr::VarDecl;
+pub use ysvr::VarDecls;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct DecodedScript {

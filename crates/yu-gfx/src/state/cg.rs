@@ -10,25 +10,17 @@ mod record;
 use super::*;
 
 pub fn buffer_sha256_hex(bytes: &[u8]) -> String {
-    use sha2::{Digest, Sha256};
+    use sha2::Digest;
+    use sha2::Sha256;
     format!("{:x}", Sha256::digest(bytes))
 }
 
-pub fn snapshot_region_display(
-    size: SizeU32,
-    region: CopyRegion,
-) -> Option<(SizeU32, Option<(i64, i64)>)> {
+pub fn snapshot_region_display(size: SizeU32, region: CopyRegion) -> Option<(SizeU32, Option<(i64, i64)>)> {
     if matches!(region, CopyRegion::Full) {
         return Some((size, None));
     }
     if size.width == 0 || size.height == 0 {
-        return Some((
-            SizeU32 {
-                width: 0,
-                height: 0,
-            },
-            None,
-        ));
+        return Some((SizeU32 { width: 0, height: 0 }, None));
     }
     let max_x = i64::from(size.width - 1);
     let max_y = i64::from(size.height - 1);
@@ -107,10 +99,7 @@ pub fn rect_paint_precheck(
 
     let node = node.ok_or("gfx.imageop.target.unsupported")?;
     match &node.layer.texture {
-        TextureRef::Asset(_)
-        | TextureRef::SolidBlack1x1
-        | TextureRef::Snapshot(_)
-        | TextureRef::Movie { .. } => {}
+        TextureRef::Asset(_) | TextureRef::SolidBlack1x1 | TextureRef::Snapshot(_) | TextureRef::Movie { .. } => {}
         TextureRef::Offscreen(_) => return Err("gfx.imageop.target.group"),
         TextureRef::None => return Err("gfx.imageop.texture.none"),
     }
@@ -183,16 +172,10 @@ pub fn region_covers_whole(
     }
 }
 
-pub fn paint_flag(
-    action: &ImageAction,
-    set: Option<&EngineValue>,
-    whole_layer: bool,
-) -> Option<bool> {
+pub fn paint_flag(action: &ImageAction, set: Option<&EngineValue>, whole_layer: bool) -> Option<bool> {
     let alpha = set.and_then(EngineValue::as_int);
     match action {
-        ImageAction::RectPaint3 => {
-            Some(alpha.map_or(true, |value| ((value as u32 >> 24) & 0xff) != 0xff))
-        }
+        ImageAction::RectPaint3 => Some(alpha.map_or(true, |value| ((value as u32 >> 24) & 0xff) != 0xff)),
         ImageAction::RectPaint2 if alpha == Some(255) => Some(!whole_layer),
         ImageAction::RectPaint2 => Some(true),
 
@@ -250,14 +233,9 @@ pub(super) static CGACT_PRIORITY: &[&str] = &[
     "TEXSSCOPY",
 ];
 
-pub(super) fn selected_cgact_action(
-    params: &[(std::rc::Rc<str>, EngineValue, bool)],
-) -> Option<&'static str> {
+pub(super) fn selected_cgact_action(params: &[(std::rc::Rc<str>, EngineValue, bool)]) -> Option<&'static str> {
     let active = active_params(params);
-    CGACT_PRIORITY
-        .iter()
-        .find(|name| active.contains(**name))
-        .copied()
+    CGACT_PRIORITY.iter().find(|name| active.contains(**name)).copied()
 }
 
 pub(super) fn image_action(name: &str) -> Option<ImageAction> {

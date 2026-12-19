@@ -1,9 +1,11 @@
-mod ymv_group;
-pub use ymv_group::Ymv;
+mod parser;
+pub use parser::Ymv;
+use yu_diag::Boundary;
+use yu_diag::Diag;
 
 use crate::code;
-use crate::container::{truncated, u32_at};
-use yu_diag::{Boundary, Diag};
+use crate::container::truncated;
+use crate::container::u32_at;
 
 pub const MAGIC: [u8; 4] = *b"YSMV";
 
@@ -73,12 +75,7 @@ impl YmvIndex {
         let info = Ymv::parse_header(buf, origin)?;
         let tables_end = Self::tables_len(info, origin)?;
         if buf.len() < tables_end {
-            return Err(truncated(
-                origin,
-                tables_end,
-                buf.len(),
-                "YSMV three tables",
-            ));
+            return Err(truncated(origin, tables_end, buf.len(), "YSMV three tables"));
         }
         let frames = info.frames as usize;
         let color_lens = HEADER_BYTES + frames * 4;
@@ -96,13 +93,7 @@ impl YmvIndex {
             let end = start
                 .checked_add(color_len as u64)
                 .and_then(|value| value.checked_add(alpha_len as u64))
-                .ok_or_else(|| {
-                    limit_diag(
-                        origin,
-                        tables_end_u64,
-                        format!("segment range of frame {i} overflows"),
-                    )
-                })?;
+                .ok_or_else(|| limit_diag(origin, tables_end_u64, format!("segment range of frame {i} overflows")))?;
             if end > file_len || start < tables_end_u64 {
                 return Err(Diag::fatal(code::LIMIT, Boundary::Format)
                     .at_data(origin, tables_end_u64)
@@ -136,13 +127,11 @@ impl DecryptedYmv {
             let borrowed = Ymv::parse(&buf, origin)?;
             let mut spans = Vec::with_capacity(borrowed.frames() as usize);
             for i in 0..borrowed.frames() {
-                spans.push(borrowed.frame_spans(i).ok_or_else(|| {
-                    limit_diag(
-                        origin,
-                        0,
-                        format!("segment range of frame {i} is unreadable"),
-                    )
-                })?);
+                spans.push(
+                    borrowed
+                        .frame_spans(i)
+                        .ok_or_else(|| limit_diag(origin, 0, format!("segment range of frame {i} is unreadable")))?,
+                );
             }
             (borrowed.info(), spans)
         };
@@ -166,10 +155,7 @@ impl DecryptedYmv {
         let (start, color_len, alpha_len) = *self.spans.get(index as usize)?;
         let color = self.buf.get(start..start + color_len)?;
         let alpha = if alpha_len > 0 {
-            Some(
-                self.buf
-                    .get(start + color_len..start + color_len + alpha_len)?,
-            )
+            Some(self.buf.get(start + color_len..start + color_len + alpha_len)?)
         } else {
             None
         };

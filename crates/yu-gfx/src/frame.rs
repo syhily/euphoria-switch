@@ -1,15 +1,23 @@
 mod compositor_frame;
 mod filter;
-pub use compositor_frame::CompositorFrame;
-pub use filter::{FilterMode, FilterSource, MipFilter, TextureFilter};
-
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
+pub use compositor_frame::CompositorFrame;
+pub use filter::FilterMode;
+pub use filter::FilterSource;
+pub use filter::MipFilter;
+pub use filter::TextureFilter;
+
 use crate::error::FrameDiag;
-use crate::layer::{ImageFormat, Layer, LayerId, SizeU32};
+use crate::layer::ImageFormat;
+use crate::layer::Layer;
+use crate::layer::LayerId;
+use crate::layer::SizeU32;
 use crate::pass::Pass;
-use crate::text::{TextDraw, TextLayoutFrame, TextRun};
+use crate::text::TextDraw;
+use crate::text::TextLayoutFrame;
+use crate::text::TextRun;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Viewport {
@@ -137,33 +145,26 @@ pub struct FrozenFill {
 impl FrozenFill {
     pub(crate) fn new(canvas: SizeU32, rgba: [u8; 4]) -> Option<Self> {
         let pixels = u64::from(canvas.width) * u64::from(canvas.height);
-        (1..=128 * 1024 * 1024 / 4)
-            .contains(&pixels)
-            .then_some(Self {
-                canvas,
-                covered: canvas,
-                source_file: None,
-                display: canvas,
-                rgba,
-                padding: [0; 4],
-            })
+        (1..=128 * 1024 * 1024 / 4).contains(&pixels).then_some(Self {
+            canvas,
+            covered: canvas,
+            source_file: None,
+            display: canvas,
+            rgba,
+            padding: [0; 4],
+        })
     }
 
     pub(crate) fn empty_file_canvas(canvas: SizeU32) -> Option<Self> {
         let pixels = u64::from(canvas.width) * u64::from(canvas.height);
-        (2..=128 * 1024 * 1024 / 4)
-            .contains(&pixels)
-            .then_some(Self {
-                canvas,
-                covered: SizeU32 {
-                    width: 1,
-                    height: 1,
-                },
-                source_file: None,
-                display: canvas,
-                rgba: [128, 128, 128, 0],
-                padding: [0, 0, 0, 255],
-            })
+        (2..=128 * 1024 * 1024 / 4).contains(&pixels).then_some(Self {
+            canvas,
+            covered: SizeU32 { width: 1, height: 1 },
+            source_file: None,
+            display: canvas,
+            rgba: [128, 128, 128, 0],
+            padding: [0, 0, 0, 255],
+        })
     }
 
     pub(crate) fn crop(mut self, region: crate::CopyRegion, display: SizeU32) -> Self {

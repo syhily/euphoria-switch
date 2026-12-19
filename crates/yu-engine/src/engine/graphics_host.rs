@@ -12,8 +12,7 @@ impl yu_vm::event::GraphicsHost for TraceHost {
         } = ev
         {
             self.log_domain(*domain, name, args, *frame, *script, *pc);
-            self.rows_name =
-                (*domain == yu_vm::event::Domain::Graphics).then_some((name.clone(), *frame));
+            self.rows_name = (*domain == yu_vm::event::Domain::Graphics).then_some((name.clone(), *frame));
         }
         if let yu_vm::event::VmEvent::FrameStart { frame } = ev {
             self.frame = *frame;
@@ -67,22 +66,12 @@ impl yu_vm::event::GraphicsHost for TraceHost {
         pc: Option<u32>,
     ) {
         let mut all = Vec::with_capacity(args.len() + 2);
-        all.push(yu_vm::event::ArgValue::new(
-            0,
-            yu_vm::value::Value::Str(id.to_vec()),
-        ));
+        all.push(yu_vm::event::ArgValue::new(0, yu_vm::value::Value::Str(id.to_vec())));
         if let Some(n) = idno {
             all.push(yu_vm::event::ArgValue::new(1, yu_vm::value::Value::Int(n)));
         }
         all.extend_from_slice(args);
-        self.log_domain(
-            yu_vm::event::Domain::Graphics,
-            "CG",
-            &all,
-            frame,
-            script,
-            pc,
-        );
+        self.log_domain(yu_vm::event::Domain::Graphics, "CG", &all, frame, script, pc);
         self.inner.apply_cg(id, idno, args, frame, script, pc);
         self.log_rows("CG", frame, false);
     }
@@ -97,18 +86,13 @@ impl yu_vm::event::GraphicsHost for TraceHost {
         pc: Option<u32>,
     ) {
         self.log_domain(domain, name, args, frame, script, pc);
-        self.inner
-            .apply_domain(domain, name, args, frame, script, pc);
+        self.inner.apply_domain(domain, name, args, frame, script, pc);
         if domain == yu_vm::event::Domain::Graphics {
             self.log_rows(name, frame, false);
         }
     }
 
-    fn query(
-        &mut self,
-        command: &str,
-        args: &[yu_vm::event::ArgValue],
-    ) -> Result<yu_vm::value::Value, yu_diag::Diag> {
+    fn query(&mut self, command: &str, args: &[yu_vm::event::ArgValue]) -> Result<yu_vm::value::Value, yu_diag::Diag> {
         let pointer = self.inner.pointer();
         let result = self.inner.query(command, args);
         if self.sink.open() {
@@ -141,18 +125,11 @@ impl yu_vm::event::GraphicsHost for TraceHost {
         self.inner.set_pointer(x, y);
     }
 
-    fn capture_layer(
-        &mut self,
-        id: &[u8],
-    ) -> Result<Option<yu_vm::event::CapturedImage>, yu_diag::Diag> {
+    fn capture_layer(&mut self, id: &[u8]) -> Result<Option<yu_vm::event::CapturedImage>, yu_diag::Diag> {
         self.inner.capture_layer(id)
     }
 
-    fn restore_layer(
-        &mut self,
-        id: &[u8],
-        image: &yu_vm::event::CapturedImage,
-    ) -> Result<bool, yu_diag::Diag> {
+    fn restore_layer(&mut self, id: &[u8], image: &yu_vm::event::CapturedImage) -> Result<bool, yu_diag::Diag> {
         self.inner.restore_layer(id, image)
     }
 }

@@ -1,5 +1,8 @@
-use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
+use std::sync::Mutex;
+use std::sync::atomic::AtomicBool;
+use std::sync::atomic::AtomicU32;
+use std::sync::atomic::Ordering;
 use std::thread::JoinHandle;
 
 use yu_sound::SoundState;
@@ -21,12 +24,7 @@ pub struct AudioInner {
 impl Drop for AudioInner {
     fn drop(&mut self) {
         self.running.store(false, Ordering::Release);
-        if let Some(mixer) = self
-            .mixer
-            .lock()
-            .unwrap_or_else(|error| error.into_inner())
-            .take()
-        {
+        if let Some(mixer) = self.mixer.lock().unwrap_or_else(|error| error.into_inner()).take() {
             let _ = mixer.join();
         }
     }

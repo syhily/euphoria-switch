@@ -8,10 +8,17 @@ pub mod image_block;
 pub mod profile;
 pub mod state;
 
-pub use fs::{FsEntry, NativeSaveFs, SaveFs, SaveFsHandle};
+pub use fs::FsEntry;
+pub use fs::NativeSaveFs;
+pub use fs::SaveFs;
+pub use fs::SaveFsHandle;
 pub use host::SaveHost;
-pub use profile::{Btype0VarId, SaveProfile};
-pub use state::{ReservedFact, SaveSnapshot, SaveState, SlotFile};
+pub use profile::Btype0VarId;
+pub use profile::SaveProfile;
+pub use state::ReservedFact;
+pub use state::SaveSnapshot;
+pub use state::SaveState;
+pub use state::SlotFile;
 
 pub fn ensure_save_root(dir: &std::path::Path) -> Result<(), String> {
     ensure_save_root_with(dir, &NativeSaveFs)

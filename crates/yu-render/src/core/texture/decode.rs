@@ -11,13 +11,9 @@ pub fn decode_asset(bytes: &[u8], tuning: RenderTuning) -> Result<Texture, Strin
     })
 }
 
-pub(super) fn decode_asset_unnormalized(
-    bytes: &[u8],
-    _tuning: RenderTuning,
-) -> Result<Texture, String> {
+pub(super) fn decode_asset_unnormalized(bytes: &[u8], _tuning: RenderTuning) -> Result<Texture, String> {
     if yu_format::ycg::is_ycg(bytes) {
-        let image = yu_format::ycg::decode(bytes)
-            .map_err(|diag| format!("{}: {}", diag.code, diag.detail))?;
+        let image = yu_format::ycg::decode(bytes).map_err(|diag| format!("{}: {}", diag.code, diag.detail))?;
         return Ok(Texture {
             width: image.width,
             height: image.height,
@@ -26,8 +22,7 @@ pub(super) fn decode_asset_unnormalized(
     }
 
     if yu_format::ydg::is_ydg(bytes) {
-        let ydg = yu_format::ydg::parse(bytes)
-            .map_err(|diag| format!("{}: {}", diag.code, diag.detail))?;
+        let ydg = yu_format::ydg::parse(bytes).map_err(|diag| format!("{}: {}", diag.code, diag.detail))?;
         let width = u32::from(ydg.width);
         let height = u32::from(ydg.height);
         let mut rgba = vec![0u8; (width * height * 4) as usize];
@@ -44,8 +39,9 @@ pub(super) fn decode_asset_unnormalized(
                     }
                 }
 
-                yu_format::ydg::YdgCodec::WebP => decode_with_image(frame.bytes)
-                    .map_err(|e| format!("YDG frame {index} WebP: {e}"))?,
+                yu_format::ydg::YdgCodec::WebP => {
+                    decode_with_image(frame.bytes).map_err(|e| format!("YDG frame {index} WebP: {e}"))?
+                }
                 yu_format::ydg::YdgCodec::Other(code) => {
                     return Err(format!("YDG frame codec {code} has no decoder wired"));
                 }
@@ -64,22 +60,16 @@ pub(super) fn decode_asset_unnormalized(
             }
             y += piece.height;
         }
-        return Ok(Texture {
-            width,
-            height,
-            rgba,
-        });
+        return Ok(Texture { width, height, rgba });
     }
 
     if bytes.len() >= 14 && bytes.starts_with(b"qoif") {
         let w = u16::try_from(u32::from_be_bytes([bytes[4], bytes[5], bytes[6], bytes[7]]))
             .map_err(|_| "QOI width exceeds u16".to_string())?;
-        let h = u16::try_from(u32::from_be_bytes([
-            bytes[8], bytes[9], bytes[10], bytes[11],
-        ]))
-        .map_err(|_| "QOI height exceeds u16".to_string())?;
-        let image = yu_format::ydg::decode_qoi(bytes, (w, h))
-            .map_err(|diag| format!("{}: {}", diag.code, diag.detail))?;
+        let h = u16::try_from(u32::from_be_bytes([bytes[8], bytes[9], bytes[10], bytes[11]]))
+            .map_err(|_| "QOI height exceeds u16".to_string())?;
+        let image =
+            yu_format::ydg::decode_qoi(bytes, (w, h)).map_err(|diag| format!("{}: {}", diag.code, diag.detail))?;
         return Ok(Texture {
             width: image.width,
             height: image.height,
@@ -101,12 +91,8 @@ pub fn decode_bmp32_bgra(bytes: &[u8]) -> Option<Result<Texture, String>> {
         return None;
     }
     let u16_at = |off: usize| u16::from_le_bytes([bytes[off], bytes[off + 1]]);
-    let u32_at = |off: usize| {
-        u32::from_le_bytes([bytes[off], bytes[off + 1], bytes[off + 2], bytes[off + 3]])
-    };
-    let i32_at = |off: usize| {
-        i32::from_le_bytes([bytes[off], bytes[off + 1], bytes[off + 2], bytes[off + 3]])
-    };
+    let u32_at = |off: usize| u32::from_le_bytes([bytes[off], bytes[off + 1], bytes[off + 2], bytes[off + 3]]);
+    let i32_at = |off: usize| i32::from_le_bytes([bytes[off], bytes[off + 1], bytes[off + 2], bytes[off + 3]]);
     let data_off = u32_at(10) as usize;
     let dib = u32_at(14);
     if dib < 40 {

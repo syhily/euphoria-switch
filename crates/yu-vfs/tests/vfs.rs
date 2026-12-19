@@ -35,10 +35,7 @@ fn dir_tree_reports_file_and_missing() {
     tree.insert_file(&a, 1).unwrap();
     assert_eq!(tree.list(&a, "test").unwrap_err().code, code::vfs::NOT_DIR);
     let missing_key = LookupKey::new(b"nope", Codec::Cp932).unwrap();
-    assert_eq!(
-        tree.list(&missing_key, "test").unwrap_err().code,
-        code::vfs::MISSING
-    );
+    assert_eq!(tree.list(&missing_key, "test").unwrap_err().code, code::vfs::MISSING);
 }
 
 #[test]
@@ -47,8 +44,5 @@ fn dir_tree_rejects_file_dir_collision() {
     let a = LookupKey::new(b"a", Codec::Cp932).unwrap();
     let ab = LookupKey::new(b"a/b", Codec::Cp932).unwrap();
     tree.insert_file(&a, 1).unwrap();
-    assert_eq!(
-        tree.insert_file(&ab, 2).unwrap_err().code,
-        code::vfs::PATH_COLLISION
-    );
+    assert_eq!(tree.insert_file(&ab, 2).unwrap_err().code, code::vfs::PATH_COLLISION);
 }

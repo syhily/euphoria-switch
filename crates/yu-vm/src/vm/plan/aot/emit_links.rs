@@ -36,10 +36,7 @@ pub fn emit_links(
             Sink::Else(alt) => targets.push(if alt != 0 {
                 alt as usize
             } else {
-                control_ends
-                    .get(&(*id, pc + body.len() - 1))
-                    .copied()
-                    .unwrap_or(0)
+                control_ends.get(&(*id, pc + body.len() - 1)).copied().unwrap_or(0)
             }),
             Sink::Blend => {
                 targets.clear();
@@ -77,9 +74,7 @@ pub fn emit_links(
             if is_return || is_call {
                 entry_ops.contains_key(&(*id, to))
             } else {
-                depths
-                    .get(&(*id, to))
-                    .is_some_and(|&(depth, _)| depth < MAX_DEPTH)
+                depths.get(&(*id, to)).is_some_and(|&(depth, _)| depth < MAX_DEPTH)
             }
         });
         let depth = targets
@@ -101,10 +96,7 @@ pub fn emit_links(
         writeln!(code, "match c.step(vm,st,{id},{pc},{opcode},block_{id}_{pc}) {{Flow::Next if st.script_id=={id}=>{{}}, other=>return other}} match st.pc {{").unwrap();
         for &to in &targets {
             let (depth, op) = if is_return || is_call {
-                (
-                    depths.get(&(*id, to)).map_or(0, |entry| entry.0),
-                    entry_ops[&(*id, to)],
-                )
+                (depths.get(&(*id, to)).map_or(0, |entry| entry.0), entry_ops[&(*id, to)])
             } else {
                 depths[&(*id, to)]
             };

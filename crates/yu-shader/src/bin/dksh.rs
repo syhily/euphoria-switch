@@ -21,16 +21,11 @@ fn main() -> Result<(), String> {
             naga::ShaderStage::Compute => uam::Stage::Compute,
             _ => continue,
         };
-        let dksh = uam::compile(uam_stage, &stage.glsl)
-            .map_err(|e| format!("{}: {e}", stage.source.display()))?;
+        let dksh = uam::compile(uam_stage, &stage.glsl).map_err(|e| format!("{}: {e}", stage.source.display()))?;
         std::fs::write(out.join(stage.name()), &dksh).map_err(|e| e.to_string())?;
         manifest.push_str(&format!("{}\t{}\n", stage.key, stage.name()));
     }
     std::fs::write(out.join("manifest.tsv"), &manifest).map_err(|e| e.to_string())?;
-    println!(
-        "dksh: compiled {} shader stages into {}",
-        stages.len(),
-        out.display()
-    );
+    println!("dksh: compiled {} shader stages into {}", stages.len(), out.display());
     Ok(())
 }
