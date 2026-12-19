@@ -1106,7 +1106,7 @@ class Checker:
         rel = "docs/reverse/06-semantics-and-boundaries.md"
         matched = 0
         for l in t6.splitlines():
-            m = re.match(r"^\| `(\d+)` \(`0x[0-9a-f]+`\) \| `0x([0-9a-f]+)` / `0x([0-9a-f]+)` \|", l)
+            m = re.match(r"^\| `(\d+)` \(`0x[0-9a-f]+`\) \| `0x([0-9a-f]+)`(?: \(SDK\))? / `0x([0-9a-f]+)`(?: \(game\))? \|", l)
             if m:
                 tag, sa, ga = int(m.group(1)), int(m.group(2), 16), int(m.group(3), 16)
                 ln = self.line_of(t6, t6.find(l))
