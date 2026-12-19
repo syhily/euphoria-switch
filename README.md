@@ -4,20 +4,17 @@
 </p>
 
 <h1 align="center">Euphoria Switch</h1>
+<!-- markdownlint-restore -->
 
 A native Nintendo Switch port of **Euphoria HD**, built on a self-maintained YU-RIS engine implementation
-that lives entirely in this repository.
+that lives entirely in this repository. Full Simplified Chinese localization, native controller and touch input,
+and Horizon system saves.
 
-Full Simplified Chinese localization, native controller and touch input, and Horizon system saves.
-
-<p align="center">
-  <a href="https://github.com/syhily/euphoria-switch/releases"><img src="https://img.shields.io/github/v/release/syhily/euphoria-switch?include_prereleases&style=for-the-badge&label=release" alt="Release"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/github/license/syhily/euphoria-switch?style=for-the-badge" alt="License"></a>
-  <img src="https://img.shields.io/badge/platform-Nintendo%20Switch-e60012?style=for-the-badge" alt="Platform: Nintendo Switch">
-  <img src="https://img.shields.io/badge/build-Docker-2496ED?style=for-the-badge&logo=docker&logoColor=white" alt="Build: Docker">
-  <img src="https://img.shields.io/badge/engine-Rust-orange?style=for-the-badge&logo=rust&logoColor=white" alt="Engine: Rust">
-</p>
-<!-- markdownlint-restore -->
+[![Release](https://img.shields.io/github/v/release/syhily/euphoria-switch?include_prereleases&style=for-the-badge&label=release)](https://github.com/syhily/euphoria-switch/releases)
+[![License](https://img.shields.io/github/license/syhily/euphoria-switch?style=for-the-badge)](LICENSE)
+![Platform: Nintendo Switch](https://img.shields.io/badge/platform-Nintendo%20Switch-e60012?style=for-the-badge)
+![Build: Docker](https://img.shields.io/badge/build-Docker-2496ED?style=for-the-badge&logo=docker&logoColor=white)
+![Engine: Rust](https://img.shields.io/badge/engine-Rust-orange?style=for-the-badge&logo=rust&logoColor=white)
 
 ## Features
 
@@ -107,6 +104,8 @@ The software is provided "as is", without warranties of any kind regarding compa
 integrity. Use at your own risk.
 
 ## License
+
+[![GPLv3 Logo](https://www.gnu.org/graphics/gplv3-127x51.png)](LICENSE)
 
 GPL-3.0-or-later. This codebase originated from `yuris-kernel` (see [NOTICE](NOTICE) for the original upstream
   commit and third-party attributions) and is now maintained independently in this repository. See [LICENSE](LICENSE).
