@@ -5,7 +5,7 @@ pub mod cp932;
 pub mod face;
 pub mod image;
 pub mod raster;
-pub mod render;
+mod render;
 pub mod source;
 pub mod style;
 

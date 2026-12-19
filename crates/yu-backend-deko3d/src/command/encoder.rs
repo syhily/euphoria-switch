@@ -266,10 +266,14 @@ impl hal::CommandEncoder for CommandEncoder {
             })
             .collect();
 
-        let filler = views.iter().flatten().next().map(core::ptr::from_ref);
+        let filler = views
+            .iter()
+            .flatten()
+            .next()
+            .map_or(core::ptr::null(), core::ptr::from_ref);
         let colors: Vec<*const DkImageView> = views
             .iter()
-            .map(|v| v.as_ref().map_or(filler.unwrap_or_default(), core::ptr::from_ref))
+            .map(|v| v.as_ref().map_or(filler, core::ptr::from_ref))
             .collect();
         self.state.resolves = desc
             .color_attachments

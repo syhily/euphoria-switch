@@ -41,13 +41,13 @@ pub(crate) fn screen_snapshot_content(
     snap_frame.clear = frame.clear;
     snap_frame.color_space = frame.color_space;
     snap_frame.filter = frame.filter;
-    snap_frame.image_probe_order = frame.image_probe_order.clone();
+    snap_frame.image_probe_order.clone_from(&frame.image_probe_order);
     snap_frame.layers = snapshot.replay_layers();
     let snap_layers: HashMap<&LayerId, &Layer> = snap_frame.layers.iter().map(|l| (&l.id, l.as_ref())).collect();
-    snap_frame.passes = snapshot.passes.clone();
+    snap_frame.passes.clone_from(&snapshot.passes);
     snap_frame.text_draws = snapshot.text_draws.clone();
     snap_frame.text_revisions = snapshot.text_revisions.clone();
-    snap_frame.text_layout = snapshot.text_layout.clone();
+    snap_frame.text_layout.clone_from(&snapshot.text_layout);
     let screen_pass = snapshot
         .passes
         .iter()

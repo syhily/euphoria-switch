@@ -137,7 +137,7 @@ impl SaveState {
 
             let visible_root = script_visible_root(&self.root);
             let (target, lexical_ok) = if raw == visible_root.as_path() || raw.starts_with(&visible_root) {
-                let rel = raw.strip_prefix(&visible_root).unwrap_or(Path::new(""));
+                let rel = raw.strip_prefix(&visible_root).unwrap_or_else(|_| Path::new(""));
                 let target = self.root.join(rel);
                 let ok = target == self.root || target.starts_with(&self.root);
                 (target, ok)

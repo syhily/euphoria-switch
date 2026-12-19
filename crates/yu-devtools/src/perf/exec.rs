@@ -48,7 +48,7 @@ pub(super) fn take_audit(
         });
         entry.count = entry.count.saturating_add(count);
         if entry.sample.is_empty() {
-            entry.sample = diag.detail.clone();
+            entry.sample.clone_from(&diag.detail);
         }
     }
     for diag in engine.take_diags() {

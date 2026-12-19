@@ -36,11 +36,11 @@ fn buffer_side(buffer: &Buffer, tex: &Texture, copy: &hal::BufferTextureCopy) ->
     let row = copy
         .buffer_layout
         .bytes_per_row
-        .map_or(copy.size.width.div_ceil(bw) as u64 * mem_block, u64::from);
+        .map_or_else(|| copy.size.width.div_ceil(bw) as u64 * mem_block, u64::from);
     let rows = copy
         .buffer_layout
         .rows_per_image
-        .map_or(copy.size.height.div_ceil(bh), |r| r.div_ceil(bh)) as u64;
+        .map_or_else(|| copy.size.height.div_ceil(bh), |r| r.div_ceil(bh)) as u64;
     let image = row * rows;
     (
         DkCopyBuf {

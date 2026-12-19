@@ -58,6 +58,8 @@ opt-level = 2
 lto = false
 codegen-units = 16
 debug = 1
+debug-assertions = true
+overflow-checks = true
 
 [workspace.lints.rust]
 unreachable_pub = "deny"
@@ -66,17 +68,16 @@ unexpected_cfgs = { level = "deny", check-cfg = ["cfg(yu_aot)", "cfg(webgl)"] }
 
 [workspace.lints.clippy]
 all = { level = "deny", priority = -1 }
-# Deliberate emulation constants and exact IEEE-754 boundary vectors
 approx_constant = "allow"
 excessive_precision = "allow"
 chunks_exact_to_as_chunks = "allow"
-# Never commit debug leftovers or placeholder panics
 dbg_macro = "deny"
 todo = "deny"
 unimplemented = "deny"
-# High-signal clarity lints beyond `all`
 manual_is_variant_and = "deny"
 no_effect_underscore_binding = "deny"
 checked_conversions = "deny"
 undocumented_unsafe_blocks = "deny"
+assigning_clones = "deny"
+or_fun_call = "deny"
 unnecessary_semicolon = "deny"

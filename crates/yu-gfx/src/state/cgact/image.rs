@@ -207,8 +207,8 @@ impl GfxState {
         {
             x = x.or(Some(0.0));
             y = y.or(Some(0.0));
-            x2 = x2.or(Some(f64::from(base_w - 1)));
-            y2 = y2.or(Some(f64::from(base_h - 1)));
+            x2 = x2.or_else(|| Some(f64::from(base_w - 1)));
+            y2 = y2.or_else(|| Some(f64::from(base_h - 1)));
             let (dx, dy, dx2, dy2) = (
                 x.map_or(0.0, |v| v.round()) as i64,
                 y.map_or(0.0, |v| v.round()) as i64,

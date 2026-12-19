@@ -151,7 +151,7 @@ fn start(args: impl Iterator<Item = String>) -> Result<()> {
     }
     opt.output = opt.project.join(&opt.output);
     ensure!(target.is_none() || pr.is_some(), "--target requires --pr");
-    opt.target = target.unwrap_or(if pr.is_some() { Target::Sync } else { Target::Local });
+    opt.target = target.unwrap_or_else(|| if pr.is_some() { Target::Sync } else { Target::Local });
     if let Some(number) = pr {
         ensure!(
             opt.paths.iter().all(|p| p == SCENES || proposals::manuscript(p)),

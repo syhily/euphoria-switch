@@ -305,14 +305,15 @@ pub(super) fn decode_back_map(codec: Codec) -> &'static HashMap<char, u16> {
         let mut map = HashMap::new();
         for lead in 0x80u8..=0xff {
             if let Some((ch, _)) = codec.next_char(&[lead], 0) {
-                map.entry(ch).or_insert(u16::from(lead));
+                map.entry(ch).or_insert_with(|| u16::from(lead));
             }
             if !codec.is_lead(lead) {
                 continue;
             }
             for trail in 0x00u8..=0xff {
                 if let Some((ch, _)) = codec.next_char(&[lead, trail], 0) {
-                    map.entry(ch).or_insert(u16::from(lead) | (u16::from(trail) << 8));
+                    map.entry(ch)
+                        .or_insert_with(|| u16::from(lead) | (u16::from(trail) << 8));
                 }
             }
         }

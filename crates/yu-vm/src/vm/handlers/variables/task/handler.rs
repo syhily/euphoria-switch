@@ -141,7 +141,7 @@ impl Vm {
                 let mut fresh = ExecState::new(seed.script_id, seed.pc);
                 fresh.task_ints = tints;
                 fresh.task_floats = tflts;
-                fresh.task_strs = tstrs.clone();
+                fresh.task_strs.clone_from(&tstrs);
                 if seed.id == task.id {
                     fresh.text_line = st.text_line;
                     fresh.next_voice = st.next_voice;

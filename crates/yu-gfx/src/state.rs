@@ -70,9 +70,9 @@ fn copy_attributes(src: &Layer, dst: &mut Layer) {
 
     dst.alpha_aware = src.alpha_aware;
     dst.transform = src.transform.clone();
-    dst.parts = src.parts.clone();
-    dst.mask = src.mask.clone();
-    dst.transition = src.transition.clone();
+    dst.parts.clone_from(&src.parts);
+    dst.mask.clone_from(&src.mask);
+    dst.transition.clone_from(&src.transition);
     dst.clip = src.clip;
     dst.extra = src.extra.clone();
     dst.texture_status = src.texture_status;

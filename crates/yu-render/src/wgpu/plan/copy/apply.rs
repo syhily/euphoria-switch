@@ -44,6 +44,7 @@ use crate::wgpu::surfaces::TexRef;
 use crate::wgpu::textures::DeferredSnapshot;
 use crate::wgpu::textures::TargetSet;
 use crate::wgpu::textures::TextureCache;
+
 pub(crate) struct CopyInput<'a, 'w> {
     pub(crate) ctx: &'a GpuContext,
     pub(crate) frame: &'a CompositorFrame,
@@ -66,209 +67,47 @@ pub(crate) struct CopyInput<'a, 'w> {
     pub(crate) tuning: crate::core::RenderTuning,
 }
 
+impl<'a, 'w> CopyInput<'a, 'w> {
+    fn reborrow<'s>(&'s mut self) -> CopyInput<'s, 'w>
+    where
+        'w: 's,
+    {
+        CopyInput {
+            ctx: self.ctx,
+            frame: self.frame,
+            layers: self.layers,
+            textures: &mut *self.textures,
+            gpu: &mut *self.gpu,
+            pipelines: &mut *self.pipelines,
+            targets: &mut *self.targets,
+            surfaces: &mut *self.surfaces,
+            contents: &mut *self.contents,
+            bases: &mut *self.bases,
+            writes: self.writes,
+            backbuffer: self.backbuffer,
+            backbuffer_gpu: &mut *self.backbuffer_gpu,
+            screen_surface: self.screen_surface,
+            text: &mut *self.text,
+            acc: &mut *self.acc,
+            reads: self.reads,
+            dedup: &mut *self.dedup,
+            tuning: self.tuning,
+        }
+    }
+}
+
 pub(crate) fn apply_copy(input: CopyInput<'_, '_>, pass_target: &LayerId, copy: &CopyOp) -> Result<(), Diag> {
-    let CopyInput {
-        ctx,
-        frame,
-        layers,
-        textures,
-        gpu,
-        pipelines,
-        targets,
-        surfaces,
-        contents,
-        bases,
-        writes,
-        backbuffer,
-        backbuffer_gpu,
-        screen_surface,
-        text,
-        acc,
-        reads,
-        dedup,
-        tuning,
-    } = input;
+    let mut input = input;
     if &copy.dest != pass_target {
         return Err(code_diag("gfx.copy.target.mismatch"));
     }
-    if targets.has_snapshot(copy.id) {
+    if input.targets.has_snapshot(copy.id) {
         return Ok(());
     }
-    let layer_source = match &copy.source {
-        CopySource::Layer(id) if !copy.has_frozen_empty_source() => Some(id),
-        _ => None,
-    };
-    if let Some(id) = layer_source {
-        let current_content = contents.contains_key(id) && contents.base_matches(id, copy.source_texture.as_ref());
-        if layers.contains_key(id) || !current_content {
-            let token = base_token(frame, targets, layers, id, copy.source_texture.as_ref());
-            if surfaces.sync_base(id, token) {
-                contents.remove(id);
-            }
-        }
-    }
+    sync_layer_source_base(&mut input, copy);
 
     let screen_source = copy.source.is_screen();
-    let source = match &copy.source {
-        CopySource::Layer(id) if copy.has_frozen_empty_source() => {
-            let tex = resolve_ref(
-                ctx,
-                textures,
-                gpu,
-                targets,
-                id,
-                &TextureRef::SolidBlack1x1,
-                None,
-                SOLID_EMPTY,
-                bases,
-            )?;
-            Content::identity(tex, 0)
-        }
-        CopySource::Layer(id) => {
-            let content = match resolve_source(
-                &mut SourceContext {
-                    ctx,
-                    frame,
-                    layers,
-                    textures: &mut *textures,
-                    gpu: &mut *gpu,
-                    targets: &*targets,
-                    surfaces: &*surfaces,
-                    contents: &*contents,
-                    bases: &mut *bases,
-                },
-                id,
-                copy.source_texture.as_ref(),
-                copy.seq,
-                "gfx.copy.source.gone",
-            ) {
-                Err(reason)
-                    if copy.blank_if_source_missing
-                        && copy.texts.is_empty()
-                        && matches!(copy.source_texture, Some(TextureRef::Asset(_)))
-                        && reason.code == crate::core::texture::code::MISSING =>
-                {
-                    let tex = resolve_ref(
-                        ctx,
-                        textures,
-                        gpu,
-                        targets,
-                        id,
-                        &TextureRef::SolidBlack1x1,
-                        None,
-                        SOLID_EMPTY,
-                        bases,
-                    )?;
-                    Content::identity(tex, 0)
-                }
-                result => result?,
-            };
-            if copy.texts.is_empty() {
-                content
-            } else {
-                let raw = surfaces.raw_content(id).unwrap_or_else(|| content.clone());
-                let (cpu, _info) = content_cpu(ctx, layers, textures, contents, id, &raw)?;
-                let refs: Vec<&yu_gfx::TextDraw> = copy.texts.iter().collect();
-                let images = text_images_for_draws(textures, &refs);
-                let (composed, stats) = text.compose_layer_assets(&cpu, &copy.texts, None, &images);
-                merge_text_stats(acc, stats);
-                match composed {
-                    Some(composed) => {
-                        let id_upload =
-                            gpu.upload(ctx, composed.width, composed.height, &composed.rgba, "copy text source")?;
-                        let uploaded = gpu.get(id_upload).ok_or_else(|| code_diag("gpu.upload_missing"))?;
-                        let tex = Rc::new(TexRef {
-                            id: id_upload,
-                            width: uploaded.width,
-                            height: uploaded.height,
-                            texture: uploaded.texture.clone(),
-                            view: uploaded.view.clone(),
-                        });
-
-                        gpu.remove(id_upload, pipelines);
-                        Content {
-                            tex,
-                            uv: [0.0, 0.0, 1.0, 1.0],
-                            width: composed.width,
-                            height: composed.height,
-                            bilinear: false,
-                            display: None,
-                            hash: 0,
-                        }
-                    }
-                    None => raw,
-                }
-            }
-        }
-
-        CopySource::Screen(_) => {
-            if let Some(snapshot) = frame.screen_snapshots.get(&copy.id) {
-                Content::identity(
-                    screen_snapshot_content(
-                        &mut CopyInput {
-                            ctx,
-                            frame,
-                            layers,
-                            textures: &mut *textures,
-                            gpu: &mut *gpu,
-                            pipelines: &mut *pipelines,
-                            targets: &mut *targets,
-                            surfaces: &mut *surfaces,
-                            contents: &mut *contents,
-                            bases: &mut *bases,
-                            writes: &mut *writes,
-                            backbuffer,
-                            backbuffer_gpu: &mut *backbuffer_gpu,
-                            screen_surface,
-                            text: &mut *text,
-                            acc: &mut *acc,
-                            reads,
-                            dedup: &mut *dedup,
-                            tuning,
-                        },
-                        snapshot,
-                        copy.id,
-                    )?,
-                    0,
-                )
-            } else if let Some(screen) = screen_surface {
-                Content::identity(Rc::new(screen.clone()), 0)
-            } else {
-                backbuffer_content(ctx, frame, gpu, pipelines, backbuffer, backbuffer_gpu, writes)?
-            }
-        }
-        CopySource::Group(group) => {
-            let pass = frame
-                .passes
-                .iter()
-                .find(|pass| matches!(&pass.target, PassTarget::Offscreen(target) if target == group))
-                .ok_or_else(|| code_diag("gfx.copy.source.offscreen_missing"))?;
-            let (width, height) = group_surface_size(frame, group);
-            if width == 0 || height == 0 {
-                return Err(code_diag("group.size.zero"));
-            }
-            let tex = surfaces.acquire(ctx, width, height, "frozen group")?;
-            let group_layers = frame.layers.iter().map(|layer| (&layer.id, layer.as_ref())).collect();
-            compose_copy_pass(
-                CopyPassInput {
-                    ctx,
-                    frame,
-                    textures: &mut *textures,
-                    gpu: &mut *gpu,
-                    pipelines: &mut *pipelines,
-                    targets: &mut *targets,
-                    layers: &group_layers,
-                    contents: &*contents,
-                    bases: &mut *bases,
-                    writes: &mut *writes,
-                },
-                &tex,
-                &pass.ops,
-                pass.clear.unwrap_or(Clear::explicit([0, 0, 0, 0])),
-            )?;
-            Content::identity(tex, 0)
-        }
-    };
+    let source = resolve_copy_source(&mut input, copy)?;
     let (sw, sh) = (source.width, source.height);
     let (x0, y0, x1, y1) = copy.region.resolve(sw, sh);
     let (out_w, out_h) = copy
@@ -281,7 +120,7 @@ pub(crate) fn apply_copy(input: CopyInput<'_, '_>, pass_target: &LayerId, copy: 
     let clip_h = (y1.clamp(-1, i64::from(sh) - 1) + 1 - clip_y0).max(0) as u32;
     let snapshot = DeferredSnapshot {
         dest: copy.dest.clone(),
-        source: source.clone(),
+        source,
         out_w,
         out_h,
         clip_x0,
@@ -290,10 +129,10 @@ pub(crate) fn apply_copy(input: CopyInput<'_, '_>, pass_target: &LayerId, copy: 
         clip_h,
     };
 
-    let reusable = !screen_source && !targets.is_offscreen_texture(source.tex.id);
+    let reusable = !screen_source && !input.targets.is_offscreen_texture(snapshot.source.tex.id);
     let dedup_key = (copy.texts.is_empty() && reusable).then(|| SnapshotDedupKey {
-        source_tex: source.tex.id,
-        source_hash: source.hash,
+        source_tex: snapshot.source.tex.id,
+        source_hash: snapshot.source.hash,
         x0,
         y0,
         x1,
@@ -302,38 +141,225 @@ pub(crate) fn apply_copy(input: CopyInput<'_, '_>, pass_target: &LayerId, copy: 
         out_h,
         full,
     });
+    let may_defer = copy.texts.is_empty()
+        && reusable
+        && !input.reads.snapshots.contains(&copy.id)
+        && !input.reads.layers.contains(&copy.dest);
+    let frozen_screen = screen_source && input.frame.screen_snapshots.contains_key(&copy.id);
 
-    let may_defer =
-        copy.texts.is_empty() && reusable && !reads.snapshots.contains(&copy.id) && !reads.layers.contains(&copy.dest);
-    let frozen_screen = screen_source && frame.screen_snapshots.contains_key(&copy.id);
-    let tex = if (reusable || frozen_screen) && full && source.is_identity() && out_w == sw && out_h == sh {
-        surfaces.note_alias_hit();
-        source.tex.clone()
-    } else if let Some(hit) = dedup_key.as_ref().and_then(|key| dedup.get(key).cloned()) {
-        surfaces.note_alias_hit();
-        surfaces.stats_mut().snapshot_deduped += 1;
+    let tex = if (reusable || frozen_screen) && full && snapshot.source.is_identity() && out_w == sw && out_h == sh {
+        input.surfaces.note_alias_hit();
+        snapshot.source.tex.clone()
+    } else if let Some(hit) = dedup_key.as_ref().and_then(|key| input.dedup.get(key).cloned()) {
+        input.surfaces.note_alias_hit();
+        input.surfaces.stats_mut().snapshot_deduped += 1;
         hit
-    } else if targets.defer_enabled() && may_defer {
-        targets.defer_snapshot(copy.id, snapshot);
-        surfaces.stats_mut().snapshots_deferred += 1;
+    } else if input.targets.defer_enabled() && may_defer {
+        input.targets.defer_snapshot(copy.id, snapshot);
+        input.surfaces.stats_mut().snapshots_deferred += 1;
         return Ok(());
     } else {
-        let tex = materialize_snapshot_copy(ctx, pipelines, surfaces, writes, &snapshot)?;
+        let tex = materialize_snapshot_copy(input.ctx, input.pipelines, input.surfaces, input.writes, &snapshot)?;
         if let Some(key) = dedup_key {
-            dedup.insert(key, tex.clone());
+            input.dedup.insert(key, tex.clone());
         }
         tex
     };
-    targets.set_snapshot(copy.id, tex.clone());
+    input.targets.set_snapshot(copy.id, tex.clone());
     let content = snapshot_content(copy.id, tex);
 
-    let dest_holds = layers
+    let dest_holds = input
+        .layers
         .get(&copy.dest)
         .is_none_or(|layer| matches!(&layer.texture, TextureRef::Snapshot(sid) if *sid == copy.id));
     if dest_holds {
-        contents.insert(copy.dest.clone(), content.clone());
-        contents.set_base(&copy.dest, TextureRef::Snapshot(copy.id));
-        surfaces.set_content(&copy.dest, content);
+        input.contents.insert(copy.dest.clone(), content.clone());
+        input.contents.set_base(&copy.dest, TextureRef::Snapshot(copy.id));
+        input.surfaces.set_content(&copy.dest, content);
     }
     Ok(())
+}
+
+fn sync_layer_source_base(input: &mut CopyInput<'_, '_>, copy: &CopyOp) {
+    let CopySource::Layer(id) = &copy.source else {
+        return;
+    };
+    if copy.has_frozen_empty_source() {
+        return;
+    }
+    let current_content =
+        input.contents.contains_key(id) && input.contents.base_matches(id, copy.source_texture.as_ref());
+    if input.layers.contains_key(id) || !current_content {
+        let token = base_token(
+            input.frame,
+            input.targets,
+            input.layers,
+            id,
+            copy.source_texture.as_ref(),
+        );
+        if input.surfaces.sync_base(id, token) {
+            input.contents.remove(id);
+        }
+    }
+}
+
+fn empty_layer_source(
+    ctx: &GpuContext,
+    textures: &mut TextureStore,
+    gpu: &mut TextureCache,
+    targets: &TargetSet,
+    id: &LayerId,
+    bases: &mut BTreeMap<(LayerId, u64), Rc<TexRef>>,
+) -> Result<Content, Diag> {
+    let tex = resolve_ref(
+        ctx,
+        textures,
+        gpu,
+        targets,
+        id,
+        &TextureRef::SolidBlack1x1,
+        None,
+        SOLID_EMPTY,
+        bases,
+    )?;
+    Ok(Content::identity(tex, 0))
+}
+
+fn resolve_layer_copy_content(input: &mut CopyInput<'_, '_>, id: &LayerId, copy: &CopyOp) -> Result<Content, Diag> {
+    let content = match resolve_source(
+        &mut SourceContext {
+            ctx: input.ctx,
+            frame: input.frame,
+            layers: input.layers,
+            textures: &mut *input.textures,
+            gpu: &mut *input.gpu,
+            targets: &*input.targets,
+            surfaces: &*input.surfaces,
+            contents: &*input.contents,
+            bases: &mut *input.bases,
+        },
+        id,
+        copy.source_texture.as_ref(),
+        copy.seq,
+        "gfx.copy.source.gone",
+    ) {
+        Err(reason)
+            if copy.blank_if_source_missing
+                && copy.texts.is_empty()
+                && matches!(copy.source_texture, Some(TextureRef::Asset(_)))
+                && reason.code == crate::core::texture::code::MISSING =>
+        {
+            empty_layer_source(input.ctx, input.textures, input.gpu, input.targets, id, input.bases)?
+        }
+        result => result?,
+    };
+    if copy.texts.is_empty() {
+        return Ok(content);
+    }
+    let raw = input.surfaces.raw_content(id).unwrap_or_else(|| content.clone());
+    let (cpu, _info) = content_cpu(input.ctx, input.layers, input.textures, input.contents, id, &raw)?;
+    let refs: Vec<&yu_gfx::TextDraw> = copy.texts.iter().collect();
+    let images = text_images_for_draws(input.textures, &refs);
+    let (composed, stats) = input.text.compose_layer_assets(&cpu, &copy.texts, None, &images);
+    merge_text_stats(input.acc, stats);
+    match composed {
+        Some(composed) => {
+            let id_upload = input.gpu.upload(
+                input.ctx,
+                composed.width,
+                composed.height,
+                &composed.rgba,
+                "copy text source",
+            )?;
+            let uploaded = input
+                .gpu
+                .get(id_upload)
+                .ok_or_else(|| code_diag("gpu.upload_missing"))?;
+            let tex = Rc::new(TexRef {
+                id: id_upload,
+                width: uploaded.width,
+                height: uploaded.height,
+                texture: uploaded.texture.clone(),
+                view: uploaded.view.clone(),
+            });
+            input.gpu.remove(id_upload, input.pipelines);
+            Ok(Content {
+                tex,
+                uv: [0.0, 0.0, 1.0, 1.0],
+                width: composed.width,
+                height: composed.height,
+                bilinear: false,
+                display: None,
+                hash: 0,
+            })
+        }
+        None => Ok(raw),
+    }
+}
+
+fn resolve_copy_source(input: &mut CopyInput<'_, '_>, copy: &CopyOp) -> Result<Content, Diag> {
+    match &copy.source {
+        CopySource::Layer(id) if copy.has_frozen_empty_source() => {
+            empty_layer_source(input.ctx, input.textures, input.gpu, input.targets, id, input.bases)
+        }
+        CopySource::Layer(id) => resolve_layer_copy_content(input, id, copy),
+        CopySource::Screen(_) => {
+            if let Some(snapshot) = input.frame.screen_snapshots.get(&copy.id) {
+                let mut reborrowed = input.reborrow();
+                Ok(Content::identity(
+                    screen_snapshot_content(&mut reborrowed, snapshot, copy.id)?,
+                    0,
+                ))
+            } else if let Some(screen) = input.screen_surface {
+                Ok(Content::identity(Rc::new(screen.clone()), 0))
+            } else {
+                backbuffer_content(
+                    input.ctx,
+                    input.frame,
+                    input.gpu,
+                    input.pipelines,
+                    input.backbuffer,
+                    input.backbuffer_gpu,
+                    input.writes,
+                )
+            }
+        }
+        CopySource::Group(group) => {
+            let pass = input
+                .frame
+                .passes
+                .iter()
+                .find(|pass| matches!(&pass.target, PassTarget::Offscreen(target) if target == group))
+                .ok_or_else(|| code_diag("gfx.copy.source.offscreen_missing"))?;
+            let (width, height) = group_surface_size(input.frame, group);
+            if width == 0 || height == 0 {
+                return Err(code_diag("group.size.zero"));
+            }
+            let tex = input.surfaces.acquire(input.ctx, width, height, "frozen group")?;
+            let group_layers = input
+                .frame
+                .layers
+                .iter()
+                .map(|layer| (&layer.id, layer.as_ref()))
+                .collect();
+            compose_copy_pass(
+                CopyPassInput {
+                    ctx: input.ctx,
+                    frame: input.frame,
+                    textures: &mut *input.textures,
+                    gpu: &mut *input.gpu,
+                    pipelines: &mut *input.pipelines,
+                    targets: &mut *input.targets,
+                    layers: &group_layers,
+                    contents: &*input.contents,
+                    bases: &mut *input.bases,
+                    writes: &mut *input.writes,
+                },
+                &tex,
+                &pass.ops,
+                pass.clear.unwrap_or(Clear::explicit([0, 0, 0, 0])),
+            )?;
+            Ok(Content::identity(tex, 0))
+        }
+    }
 }

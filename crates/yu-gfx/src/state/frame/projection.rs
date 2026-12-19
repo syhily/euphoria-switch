@@ -131,7 +131,7 @@ impl GfxState {
             })
             .unwrap_or_default();
 
-        f.text_layout = parts.text_layout.clone();
+        f.text_layout.clone_from(&parts.text_layout);
         f.text_draws = Arc::clone(&parts.text_draws);
         f.text_revisions = self.text_revisions_now();
     }

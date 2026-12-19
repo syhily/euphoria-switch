@@ -7,7 +7,7 @@ use crate::TextStyle;
 use crate::image::GlyphImage;
 use crate::render::rotate_image;
 #[must_use]
-pub fn compose_glyph(base: GlyphBitmap, style: &TextStyle, gradient_range: Option<(f32, f32)>) -> GlyphImage {
+pub(crate) fn compose_glyph(base: GlyphBitmap, style: &TextStyle, gradient_range: Option<(f32, f32)>) -> GlyphImage {
     if base.is_empty() {
         return GlyphImage::empty(base.advance);
     }

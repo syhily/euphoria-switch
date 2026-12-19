@@ -68,7 +68,8 @@ impl Model {
                     }
                 }
                 self.layers[dst] = Some(out);
-                self.scale_bases[dst] = self.scale_bases[src].clone();
+                let base = self.scale_bases[src].clone();
+                self.scale_bases[dst] = base;
             }
             Swap(a, b) => {
                 self.layers[a].as_ref()?;

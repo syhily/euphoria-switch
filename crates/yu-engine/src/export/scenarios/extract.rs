@@ -22,7 +22,7 @@ pub(crate) fn extract_scenario_lines(
         if let Some(rest) = cleaned.trim_start().strip_prefix('#') {
             let name = rest.trim().to_string();
             if scene.is_empty() {
-                scene = name.clone();
+                scene.clone_from(&name);
             }
             label = name;
         }

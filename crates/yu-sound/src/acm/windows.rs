@@ -21,7 +21,7 @@ const OFFICIAL_BUFFER_SLACK: usize = 0x400;
 type Mmresult = u32;
 type Hacmstream = *mut c_void;
 
-pub fn decode_acm_wave(name: &[u8], fmt_chunk: &[u8], data: &[u8]) -> Result<Pcm, Diag> {
+pub(crate) fn decode_acm_wave(name: &[u8], fmt_chunk: &[u8], data: &[u8]) -> Result<Pcm, Diag> {
     let src = src_format(fmt_chunk);
     let dst = suggest_pcm_format(&src, name)?;
     let out = convert(&src, &dst.to_bytes(), data).map_err(|d| attach(name, d))?;
@@ -70,7 +70,7 @@ unsafe extern "system" {
     fn acmStreamClose(has: Hacmstream, fdw_close: u32) -> Mmresult;
 }
 
-pub fn src_format(fmt_chunk: &[u8]) -> Vec<u8> {
+pub(crate) fn src_format(fmt_chunk: &[u8]) -> Vec<u8> {
     let mut buf = vec![0u8; fmt_chunk.len().max(18)];
     buf[..fmt_chunk.len()].copy_from_slice(fmt_chunk);
     if buf.len() >= 18 {
@@ -82,7 +82,7 @@ pub fn src_format(fmt_chunk: &[u8]) -> Vec<u8> {
     buf
 }
 
-pub fn suggest_pcm_format(src: &[u8], name: &[u8]) -> Result<WinFormat, Diag> {
+pub(crate) fn suggest_pcm_format(src: &[u8], name: &[u8]) -> Result<WinFormat, Diag> {
     let mut dst = WinFormat::PCM_ZEROED;
     // SAFETY: src/dst point to valid WinFormat buffers of their declared byte sizes and driver handle is null for
     // system search.
@@ -107,7 +107,7 @@ pub fn suggest_pcm_format(src: &[u8], name: &[u8]) -> Result<WinFormat, Diag> {
     Ok(dst)
 }
 
-pub fn convert(src: &[u8], dst: &[u8], data: &[u8]) -> Result<Vec<u8>, Diag> {
+pub(crate) fn convert(src: &[u8], dst: &[u8], data: &[u8]) -> Result<Vec<u8>, Diag> {
     let mut has: Hacmstream = std::ptr::null_mut();
     // SAFETY: src and dst format structs live through the call and has points to valid writable handle storage.
     let rc = unsafe {

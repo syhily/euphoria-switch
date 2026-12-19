@@ -15,8 +15,8 @@ pub(super) fn resolve_layer_size(
 ) {
     if is_group {
         let current = layer.group_size();
-        let sx = sx.or(current.map(|s| i64::from(s.width)));
-        let sy = sy.or(current.map(|s| i64::from(s.height)));
+        let sx = sx.or_else(|| current.map(|s| i64::from(s.width)));
+        let sy = sy.or_else(|| current.map(|s| i64::from(s.height)));
         if let (Some(sx), Some(sy)) = (sx, sy) {
             match (u32::try_from(sx), u32::try_from(sy)) {
                 (Ok(w), Ok(h)) => {

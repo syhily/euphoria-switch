@@ -76,7 +76,7 @@ pub(super) fn profile(meta: &Value, args: &mut Vec<String>) -> Result<Value> {
             marks = strings(&profile[name]);
         }
         if marks.is_empty() {
-            marks = fallback.clone();
+            marks.clone_from(&fallback);
         }
         if marks.is_empty() && name == "source_marks" {
             marks = strings(&profile["marks"]);

@@ -74,18 +74,14 @@ impl GfxState {
             "SX" => Value::Int(i64::from(window.size.map_or(self.config.viewport.width, |s| s.width))),
             "SY" => Value::Int(i64::from(window.size.map_or(self.config.viewport.height, |s| s.height))),
 
-            "WSX" => Value::Int(i64::from(
-                window
-                    .outer_size
-                    .map_or(window.size.map_or(self.config.viewport.width, |s| s.width), |s| s.width),
-            )),
-            "WSY" => Value::Int(i64::from(
-                window
-                    .outer_size
-                    .map_or(window.size.map_or(self.config.viewport.height, |s| s.height), |s| {
-                        s.height
-                    }),
-            )),
+            "WSX" => Value::Int(i64::from(window.outer_size.map_or_else(
+                || window.size.map_or(self.config.viewport.width, |s| s.width),
+                |s| s.width,
+            ))),
+            "WSY" => Value::Int(i64::from(window.outer_size.map_or_else(
+                || window.size.map_or(self.config.viewport.height, |s| s.height),
+                |s| s.height,
+            ))),
 
             "DISPLAYNO" => Value::Int(window.display_no),
 

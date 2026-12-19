@@ -4,7 +4,6 @@
 mod windows;
 
 #[cfg(windows)]
-#[cfg(windows)]
 pub(crate) use windows::decode_acm_wave;
 use yu_diag::Diag;
 
@@ -17,19 +16,19 @@ use crate::error::{self};
 #[cfg(windows)]
 #[repr(C)]
 #[derive(Clone, Copy)]
-pub struct WinFormat {
-    pub w_format_tag: u16,
-    pub n_channels: u16,
-    pub n_samples_per_sec: u32,
-    pub n_avg_bytes_per_sec: u32,
-    pub n_block_align: u16,
-    pub w_bits_per_sample: u16,
-    pub cb_size: u16,
+pub(crate) struct WinFormat {
+    pub(crate) w_format_tag: u16,
+    pub(crate) n_channels: u16,
+    pub(crate) n_samples_per_sec: u32,
+    pub(crate) n_avg_bytes_per_sec: u32,
+    pub(crate) n_block_align: u16,
+    pub(crate) w_bits_per_sample: u16,
+    pub(crate) cb_size: u16,
 }
 
 #[cfg(windows)]
 impl WinFormat {
-    pub const PCM_ZEROED: Self = Self {
+    pub(crate) const PCM_ZEROED: Self = Self {
         w_format_tag: 1,
         n_channels: 0,
         n_samples_per_sec: 0,
@@ -39,7 +38,7 @@ impl WinFormat {
         cb_size: 0,
     };
 
-    pub fn to_bytes(self) -> Vec<u8> {
+    pub(crate) fn to_bytes(self) -> Vec<u8> {
         let mut out = Vec::with_capacity(18);
         out.extend_from_slice(&self.w_format_tag.to_le_bytes());
         out.extend_from_slice(&self.n_channels.to_le_bytes());

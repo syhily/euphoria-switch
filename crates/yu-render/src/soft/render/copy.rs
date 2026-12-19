@@ -118,12 +118,12 @@ pub(super) fn compose_screen_snapshot(
     snap_frame.clear = frame.clear;
     snap_frame.color_space = frame.color_space;
     snap_frame.filter = frame.filter;
-    snap_frame.image_probe_order = frame.image_probe_order.clone();
-    snap_frame.layers = snapshot.layers.clone();
-    snap_frame.passes = snapshot.passes.clone();
+    snap_frame.image_probe_order.clone_from(&frame.image_probe_order);
+    snap_frame.layers.clone_from(&snapshot.layers);
+    snap_frame.passes.clone_from(&snapshot.passes);
     snap_frame.text_draws = snapshot.text_draws.clone();
     snap_frame.text_revisions = snapshot.text_revisions.clone();
-    snap_frame.text_layout = snapshot.text_layout.clone();
+    snap_frame.text_layout.clone_from(&snapshot.text_layout);
 
     let saved_offscreens = std::mem::take(&mut st.offscreens);
     let saved_overrides = std::mem::take(&mut st.texture_overrides);

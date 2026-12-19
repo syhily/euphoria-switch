@@ -188,7 +188,7 @@ pub(super) fn run(p: &Project, mut args: Vec<String>) -> Result<i32> {
     );
     let index = staged.then(|| Snapshot::read(&p.root, None)).transpose()?;
     let draft = Draft::load(index.as_ref().map_or(p, |s| &s.project), false)?;
-    let revision = diff.as_deref().or(staged.then_some("HEAD"));
+    let revision = diff.as_deref().or_else(|| staged.then_some("HEAD"));
     let baseline = if let Some(rev) = revision {
         let id = git_text(
             &p.root,

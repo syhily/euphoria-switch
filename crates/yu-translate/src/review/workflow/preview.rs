@@ -50,7 +50,7 @@ impl Review {
         if now != self.head {
             let previous = std::mem::replace(&mut self.head, now.clone());
             if self.opt.pr.is_none() && self.base == previous {
-                self.base = now.clone();
+                self.base.clone_from(&now);
             }
             self.store.moved(&now);
         }

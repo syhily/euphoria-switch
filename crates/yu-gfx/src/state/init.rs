@@ -43,14 +43,14 @@ impl GfxState {
             config.viewport = Viewport::new(cfg.width, cfg.height);
         }
         if config.window_title.is_empty() && !cfg.title.is_empty() {
-            config.window_title = cfg.title.clone();
+            config.window_title.clone_from(&cfg.title);
         }
         Ok(Self::new(params, config))
     }
     pub fn new(params: ParamTable, config: GfxConfig) -> Self {
         let mut windows = BTreeMap::new();
         let mut main_win = WindowState::new(0, Some(config.main_layer_set.clone()));
-        main_win.caption = config.window_title.clone();
+        main_win.caption.clone_from(&config.window_title);
         windows.insert(0, main_win);
 
         let cg_names = alias_legacy_layer_names(match params.names_for("CG") {

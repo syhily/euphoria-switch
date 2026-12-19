@@ -55,7 +55,7 @@ impl SoundHostTrait for SoundHost {
                         for (pname, value) in &args {
                             match pname.as_ref() {
                                 "ID" => match value {
-                                    Value::Str(s) => cmd.id = s.clone(),
+                                    Value::Str(s) => cmd.id.clone_from(s),
                                     _ => arg_type(&self.state, "ID", value),
                                 },
                                 "FILE" => {

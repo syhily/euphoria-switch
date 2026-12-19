@@ -127,7 +127,7 @@ pub(super) fn compare(layer: usize, got: &[u8], expected: &[u8]) -> Result<(), F
             .iter()
             .zip(expected)
             .position(|(a, b)| a != b)
-            .unwrap_or(got.len().min(expected.len()));
+            .unwrap_or_else(|| got.len().min(expected.len()));
         return Err(Failure::Pixel {
             layer,
             offset,

@@ -12,7 +12,7 @@ pub mod state;
 pub mod surface;
 pub mod table;
 pub mod text;
-pub mod transition;
+mod transition;
 
 pub use error::DiagAt;
 pub use error::FrameDiag;

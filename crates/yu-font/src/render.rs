@@ -2,7 +2,6 @@ mod compose;
 mod paint;
 mod renderer;
 
-pub use compose::compose_glyph;
 use paint::sample_bilinear;
 pub use renderer::FontRenderer;
 
@@ -12,7 +11,7 @@ use crate::style::Gradation;
 const FALLBACK_MEMO_CAP: usize = 4096;
 
 #[must_use]
-pub fn gradation_t(gradation: Gradation, u: f32, v: f32) -> f32 {
+pub(crate) fn gradation_t(gradation: Gradation, u: f32, v: f32) -> f32 {
     let octant = match gradation {
         Gradation::None => 0,
         Gradation::Direction { octant } => octant,
@@ -31,7 +30,7 @@ pub fn gradation_t(gradation: Gradation, u: f32, v: f32) -> f32 {
 }
 
 #[must_use]
-pub fn rotate_image(img: &GlyphImage, degrees: f32) -> GlyphImage {
+pub(crate) fn rotate_image(img: &GlyphImage, degrees: f32) -> GlyphImage {
     if degrees == 0.0 || img.is_empty() {
         return img.clone();
     }

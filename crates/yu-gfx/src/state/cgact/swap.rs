@@ -88,7 +88,7 @@ impl GfxState {
                 a.visible = b.visible;
                 a.alpha = b.alpha;
                 a.blend = b.blend;
-                a.transition = b.transition.clone();
+                a.transition.clone_from(&b.transition);
             };
             let Some(s) = self.nodes.get_mut(source) else {
                 self.push_diag(

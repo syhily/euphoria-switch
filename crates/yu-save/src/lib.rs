@@ -2,7 +2,7 @@
 
 pub mod error;
 pub mod fs;
-pub mod host;
+mod host;
 pub mod image_block;
 pub mod profile;
 pub mod state;

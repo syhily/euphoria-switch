@@ -60,7 +60,7 @@ impl Engine {
                     if self.movie_audio_file.is_some() {
                         self.finish_movie_audio("movie change");
                     }
-                    self.movie_audio_file = probe.file.clone();
+                    self.movie_audio_file.clone_from(&probe.file);
                     self.movie_audio_samples = 0;
                     self.movie_audio_track = false;
                     self.movie_audio_born = false;
