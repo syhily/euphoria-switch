@@ -118,7 +118,7 @@ becomes `1`). Direct Unicorn reproduction (read-only, never writes `reverse/evid
     fault at `0x40cc64`/`0x40cfb4`);
   - 15 W2 cases per build (30 across SDK + game) under `CreateProcessA(DEBUG_ONLY_THIS_PROCESS)` with
     hardware execution breakpoints in `DR0`–`DR3` (`Dr7 = 0x55`): stop-store EIPs `0x45cc60`/`0x45f040`
-    (`bp0` = 14 hits per build), range reporter `0x45cb10`/`0x45eef0` (`bp1` = 11), scheduler dispatch
+    (`bp0` = 15 hits per build), range reporter `0x45cb10`/`0x45eef0` (`bp1` = 11), scheduler dispatch
     `call [ecx+edi*4]` at `0x40436f`/`0x40441f` (`bp2` = 2), and next-instruction `IFBLEND` entry
     `0x43e880`/`0x43f55c` (`bp3` = **0** hits per build — neither `w2_sched_b_cg_a999` nor
     `w2_sched_a_err_com_cg_undef` executes its `pc = 1` successor). All 15 per build match Unicorn.
