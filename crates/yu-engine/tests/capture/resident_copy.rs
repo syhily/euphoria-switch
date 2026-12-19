@@ -102,8 +102,10 @@ pub(super) fn resident_copy_before_render_soft_and_save() {
 }
 
 #[test]
-#[ignore = "requires a GPU adapter"]
 pub(super) fn resident_copy_before_render_gpu() {
+    if !yu_render::wgpu::gpu_adapter_available() {
+        return;
+    }
     let mut store = glyph_store();
     let (gfx, ids) = replace_before_render(&mut store);
     let mut renderer = yu_render::wgpu::WgpuRenderer::new(store).unwrap();
@@ -236,8 +238,10 @@ pub(super) fn transform_crop_save_and_soft() {
 }
 
 #[test]
-#[ignore = "requires a GPU adapter"]
 pub(super) fn transform_crop_gpu() {
+    if !yu_render::wgpu::gpu_adapter_available() {
+        return;
+    }
     let mut store = glyph_store();
     let (gfx, ids) = transformed_crop(&mut store);
     let mut renderer = yu_render::wgpu::WgpuRenderer::new(store).unwrap();

@@ -11,7 +11,7 @@ use crate::vm::ExecState;
 use crate::vm::Vm;
 use crate::vm::VmError;
 impl Vm {
-    pub(crate) fn op_clipact(&mut self, st: &mut ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
+    pub(crate) fn op_clipact(&mut self, st: &ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
         let params = std::rc::Rc::clone(&cmd.param_names);
         let mut text_present = false;
         let mut set: Option<Vec<u8>> = None;
@@ -61,7 +61,7 @@ impl Vm {
         Ok(StepOutcome::Continue)
     }
 
-    pub(crate) fn op_clipinfo(&mut self, st: &mut ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
+    pub(crate) fn op_clipinfo(&mut self, st: &ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
         let params = std::rc::Rc::clone(&cmd.param_names);
         let mut text_present = false;
         let mut target: Option<crate::expr::LValue> = None;

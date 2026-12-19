@@ -11,6 +11,7 @@ use std::rc::Rc;
 pub(super) use signature::text_images_for_draws;
 pub(crate) use source::TextSourceInput;
 pub(super) use source::source_with_texts;
+use yu_diag::Diag;
 use yu_gfx::CompositorFrame;
 use yu_gfx::ImageOp;
 use yu_gfx::Layer;
@@ -135,24 +136,21 @@ pub(super) fn content_cpu(
     contents: &Contents,
     id: &LayerId,
     content: &Content,
-) -> Result<(Texture, CpuBaseInfo), String> {
+) -> Result<(Texture, CpuBaseInfo), Diag> {
     let mut info = CpuBaseInfo::default();
     let mut texture = if !contents.contains_key(id) {
         let layer = layers.get(id).copied();
         match layer.map(|layer| &layer.texture) {
             Some(TextureRef::Asset(key)) => {
                 let t = std::time::Instant::now();
-                let texture = textures.resolve(key).cloned().map_err(|diag| diag.code.to_string())?;
+                let texture = textures.resolve(key).cloned()?;
                 info.asset_us = u64::try_from(t.elapsed().as_micros()).unwrap_or(u64::MAX);
                 info.asset_bytes = texture.rgba.len() as u64;
                 texture
             }
             Some(TextureRef::Movie { asset, frame }) => {
                 let t = std::time::Instant::now();
-                let texture = textures
-                    .resolve_movie(asset, *frame)
-                    .cloned()
-                    .map_err(|diag| diag.code.to_string())?;
+                let texture = textures.resolve_movie(asset, *frame).cloned()?;
                 info.asset_us = u64::try_from(t.elapsed().as_micros()).unwrap_or(u64::MAX);
                 info.asset_bytes = texture.rgba.len() as u64;
                 texture
@@ -198,9 +196,9 @@ pub(super) fn content_cpu(
     Ok((texture, info))
 }
 
-pub(super) fn read_back(ctx: &GpuContext, content: &Content) -> Result<Texture, String> {
-    let surface = crate::wgpu::readback::read_texture(ctx, &content.tex.texture, content.tex.width, content.tex.height)
-        .map_err(|diag| diag.code.to_string())?;
+pub(super) fn read_back(ctx: &GpuContext, content: &Content) -> Result<Texture, Diag> {
+    let surface =
+        crate::wgpu::readback::read_texture(ctx, &content.tex.texture, content.tex.width, content.tex.height)?;
     Ok(Texture {
         width: surface.width,
         height: surface.height,

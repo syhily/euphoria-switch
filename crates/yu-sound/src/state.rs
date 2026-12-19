@@ -71,6 +71,16 @@ pub struct SoundState {
 }
 
 impl SoundState {
+    pub fn lock(mutex: &std::sync::Mutex<Self>) -> std::sync::MutexGuard<'_, Self> {
+        mutex.lock().unwrap_or_else(|poisoned| {
+            static LOGGED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+            if !LOGGED.swap(true, std::sync::atomic::Ordering::Relaxed) {
+                log::warn!(target: "yu-sound", "sound state mutex was poisoned; recovering state");
+            }
+            poisoned.into_inner()
+        })
+    }
+
     pub fn new(loader: Box<dyn SoundLoader>) -> Self {
         let mut layers = BTreeMap::new();
         layers.insert(crate::path::SOUND_ROOT.to_vec(), Layer::container());

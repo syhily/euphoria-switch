@@ -24,7 +24,7 @@ impl ScriptFile {
         let origin = format!("ysbin/yst{script_id:05}.ybn");
         let segs = yu_format::script::ystb::Segments::decrypt(data, &key, origin.as_bytes())
             .map_err(|d| wrap_table(&origin, d))?;
-        Self::from_segments(script_id, segs)
+        Ok(Self::from_segments(script_id, segs))
     }
 
     pub fn parse_with_table(
@@ -36,13 +36,10 @@ impl ScriptFile {
         let origin = format!("ysbin/yst{script_id:05}.ybn");
         let segs = yu_format::script::ystb::Segments::decrypt_with_table(data, &key, table, origin.as_bytes())
             .map_err(|d| wrap_table(&origin, d))?;
-        Self::from_segments(script_id, segs)
+        Ok(Self::from_segments(script_id, segs))
     }
 
-    pub(super) fn from_segments(
-        script_id: u32,
-        segs: yu_format::script::ystb::Segments,
-    ) -> Result<Self, yu_diag::Diag> {
+    pub(super) fn from_segments(script_id: u32, segs: yu_format::script::ystb::Segments) -> Self {
         let count = segs.count as usize;
         let mut groups = Vec::with_capacity(count);
         let mut first_window = Vec::with_capacity(count);
@@ -71,7 +68,7 @@ impl ScriptFile {
         window_offsets.dedup();
         let mut pool = segs.args_data;
         pool.extend_from_slice(&segs.line_numbers);
-        Ok(Self {
+        Self {
             script_id,
             version: segs.version,
             groups,
@@ -81,7 +78,7 @@ impl ScriptFile {
             part4: segs.line_numbers,
             code_offsets,
             window_offsets,
-        })
+        }
     }
 
     pub fn group_count(&self) -> usize {

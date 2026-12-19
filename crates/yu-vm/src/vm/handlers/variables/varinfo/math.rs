@@ -10,7 +10,7 @@ use crate::vm::ExecState;
 use crate::vm::Vm;
 use crate::vm::VmError;
 impl Vm {
-    pub(crate) fn op_math(&mut self, st: &mut ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
+    pub(crate) fn op_math(&mut self, st: &ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
         let mut target: Option<LValue> = None;
         let mut set_raw: Option<Value> = None;
         let mut set: f64 = 0.0;

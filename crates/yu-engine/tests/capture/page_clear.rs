@@ -197,8 +197,10 @@ pub(super) fn page_clear_zeroes_image_text_and_same_tick_save() {
 }
 
 #[test]
-#[ignore = "requires a GPU adapter"]
 pub(super) fn page_clear_zeroes_image_text_and_same_tick_save_gpu() {
+    if !yu_render::wgpu::gpu_adapter_available() {
+        return;
+    }
     let (gfx, id) = page_clear_scenario();
     let mut renderer = yu_render::wgpu::WgpuRenderer::new(glyph_store()).unwrap();
     renderer.render_frame_streaming(&gfx.frame()).unwrap();

@@ -8,7 +8,7 @@ license.workspace = true
 yu-diag = { path = "../yu-diag" }
 flate2 = { workspace = true, features = ["zlib"] }
 libz-sys = "=1.1.22"
-encoding_rs = { version = "0.8", default-features = false, features = ["alloc"] }
+encoding_rs = { workspace = true, default-features = false, features = ["alloc"] }
 
 [dev-dependencies]
 yu-test-support = { path = "../yu-test-support" }

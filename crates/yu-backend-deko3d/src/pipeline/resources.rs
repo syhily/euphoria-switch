@@ -1,8 +1,6 @@
-use std::boxed::Box;
 use std::sync::Arc;
 use std::vec::Vec;
 
-use naga::back::glsl;
 use wgpu_hal as hal;
 use wgpu_types as wgt;
 
@@ -33,40 +31,19 @@ impl Device {
     }
 
     pub(crate) fn new_pipeline_layout(&self, desc: &hal::PipelineLayoutDescriptor<BindGroupLayout>) -> PipelineLayout {
-        let mut counts = [0u8; 5];
-        let mut binding_map = glsl::BindingMap::default();
-        let mut groups = Vec::with_capacity(desc.bind_group_layouts.len());
-        for (g, bgl) in desc.bind_group_layouts.iter().enumerate() {
-            let Some(bgl) = *bgl else {
-                groups.push(GroupLayout { slots: Box::default() });
-                continue;
-            };
-            let max_binding = bgl.entries.iter().map(|e| e.binding as usize + 1).max().unwrap_or(0);
-            let mut slots = vec![!0u8; max_binding].into_boxed_slice();
-            for e in bgl.entries.iter() {
-                let kind = match e.ty {
-                    wgt::BindingType::Buffer {
-                        ty: wgt::BufferBindingType::Uniform,
-                        ..
-                    } => 0,
-                    wgt::BindingType::Buffer { .. } => 1,
-                    wgt::BindingType::Texture { .. } => 2,
-                    wgt::BindingType::Sampler(_) => 3,
-                    wgt::BindingType::StorageTexture { .. } => 4,
-                    _ => continue,
-                };
-                slots[e.binding as usize] = counts[kind];
-                binding_map.insert(
-                    naga::ResourceBinding {
-                        group: g as u32,
-                        binding: e.binding,
-                    },
-                    counts[kind],
-                );
-                counts[kind] += e.count.map_or(1, |c| c.get() as u8);
-            }
-            groups.push(GroupLayout { slots });
-        }
+        let entries: Vec<Vec<wgt::BindGroupLayoutEntry>> = desc
+            .bind_group_layouts
+            .iter()
+            .map(|bgl| bgl.map(|b| b.entries.to_vec()).unwrap_or_default())
+            .collect();
+        let groups: Vec<GroupLayout> = entries
+            .iter()
+            .map(|group| GroupLayout {
+                slots: yu_shader::pipeline::group_slots(Some(group)),
+            })
+            .collect();
+        let binding_map =
+            yu_shader::pipeline::layout_binding_map(entries.iter().enumerate().map(|(i, g)| (i as u32, g.as_slice())));
         PipelineLayout {
             groups: groups.into_boxed_slice(),
             binding_map,

@@ -209,3 +209,20 @@ fn backends_name(backends: wgpu::Backends) -> &'static str {
         "custom"
     }
 }
+
+#[cfg(target_os = "horizon")]
+pub fn gpu_adapter_available() -> bool {
+    false
+}
+
+#[cfg(not(target_os = "horizon"))]
+pub fn gpu_adapter_available() -> bool {
+    static AVAILABLE: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *AVAILABLE.get_or_init(|| {
+        crate::wgpu::GpuContext::new(&DeviceOptions {
+            backends: None,
+            ..DeviceOptions::default()
+        })
+        .is_ok()
+    })
+}

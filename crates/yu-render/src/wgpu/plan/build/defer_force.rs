@@ -20,7 +20,7 @@ pub(crate) fn sync_layers_and_force_materialize(
     frame: &CompositorFrame,
     plan_layers: &[Rc<Layer>],
     surfaces: &mut LayerSurfaces,
-    targets: &mut TargetSet,
+    targets: &TargetSet,
 ) -> BTreeSet<LayerId> {
     for layer in plan_layers {
         let token = base_token_of(frame, targets, &layer.id, Some(layer), None);

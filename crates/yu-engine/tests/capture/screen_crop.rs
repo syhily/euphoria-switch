@@ -189,8 +189,10 @@ pub(super) fn soft_copy_clips_and_preserves_alpha() {
 }
 
 #[test]
-#[ignore = "requires a GPU adapter"]
 pub(super) fn gpu_copy_clips_and_preserves_alpha() {
+    if !yu_render::wgpu::gpu_adapter_available() {
+        return;
+    }
     check_crops(|rect, pixels, expected| {
         let (gfx, id) = cropped_copy(rect, b"src");
         let mut renderer = yu_render::wgpu::WgpuRenderer::new(patch_store(pixels)).unwrap();

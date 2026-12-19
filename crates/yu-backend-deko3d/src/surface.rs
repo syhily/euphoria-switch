@@ -141,6 +141,8 @@ unsafe fn fill_start(shared: &Shared, images: &[DkImage], extent: wgt::Extent3d)
     }
 }
 
+// External constraint: wgpu-hal trait signatures include parameters that deko3d does not consume.
+#[allow(unused_variables)]
 impl hal::Surface for Surface {
     type A = Api;
 

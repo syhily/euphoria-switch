@@ -6,11 +6,11 @@ license.workspace = true
 description = "YU-RIS font loading, glyph rasterization and text style composition"
 
 [dependencies]
-log = "0.4"
+log.workspace = true
 yu-diag = { path = "../yu-diag" }
 freetype-rs = "0.38"
 fontdb = { version = "0.24", default-features = false, features = ["std", "fs"] }
-encoding_rs = "0.8"
+encoding_rs.workspace = true
 ttf-parser = { version = "0.25", default-features = false, features = ["std"] }
 
 

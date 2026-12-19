@@ -1,5 +1,4 @@
 #![cfg(not(test))]
-#![allow(unused_variables)]
 
 use wgpu_hal as hal;
 use wgpu_types as wgt;
@@ -139,6 +138,7 @@ pub struct Resource;
 
 type DeviceResult<T> = Result<T, hal::DeviceError>;
 
+// External constraint: wgpu::Instance::from_hal registers A::VARIANT; wgpu has no deko3d Backend variant, so claim Gl.
 impl hal::Api for Api {
     const VARIANT: wgt::Backend = wgt::Backend::Gl;
 
@@ -215,6 +215,8 @@ impl core::borrow::Borrow<dyn hal::DynTexture> for Texture {
     }
 }
 
+// External constraint: wgpu-hal trait signatures include parameters that deko3d does not consume.
+#[allow(unused_variables)]
 impl hal::Instance for Instance {
     type A = Api;
 

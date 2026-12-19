@@ -49,7 +49,7 @@ impl TextureStore {
     }
 
     pub fn resolve(&mut self, key: &[u8]) -> Result<&Texture, Diag> {
-        self.ensure(key)?;
+        self.ensure(key);
         let entry = Self::touched_entry(&mut self.cache, &mut self.clock, key);
         if let Ok(tex) = &entry.cached.result {
             return Ok(tex.as_ref());
@@ -95,7 +95,7 @@ impl TextureStore {
     }
 
     pub fn resolve_shared(&mut self, key: &[u8]) -> Result<std::rc::Rc<Texture>, Diag> {
-        self.ensure(key)?;
+        self.ensure(key);
         let entry = Self::touched_entry(&mut self.cache, &mut self.clock, key);
         if let Ok(tex) = &entry.cached.result {
             return Ok(std::rc::Rc::clone(tex));
@@ -105,25 +105,24 @@ impl TextureStore {
         Err(diag)
     }
 
-    pub(super) fn ensure(&mut self, key: &[u8]) -> Result<(), Diag> {
+    pub(super) fn ensure(&mut self, key: &[u8]) {
         let retry = self.retryable_failure(key);
         if self.cache.contains_key(key) && !retry {
-            return Ok(());
+            return;
         }
         self.drain_prefetch();
         if self.promote_prefetch(key) {
-            return Ok(());
+            return;
         }
         if self.adopt_published(key) {
-            return Ok(());
+            return;
         }
         if retry && self.frame_load_attempts.contains(key) {
-            return Ok(());
+            return;
         }
         self.frame_load_attempts.insert(std::rc::Rc::from(key));
         let cached = self.load(key);
         self.insert_cached(std::rc::Rc::from(key), cached);
-        Ok(())
     }
 
     pub(super) fn adopt_published(&mut self, key: &[u8]) -> bool {

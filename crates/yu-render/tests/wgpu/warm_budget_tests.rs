@@ -50,8 +50,10 @@ fn warm_upload_off_and_oversize_skip_real_requests() {
 }
 
 #[test]
-#[ignore = "requires a GPU adapter"]
 fn copy_keeps_group_pixels_after_group_is_redrawn() {
+    if !yu_render::wgpu::gpu_adapter_available() {
+        return;
+    }
     let mut renderer = test_renderer();
     let mut frame = CompositorFrame::new(1, Viewport::new(4, 2));
     let group = LayerId::new("group");
@@ -77,8 +79,10 @@ fn copy_keeps_group_pixels_after_group_is_redrawn() {
 }
 
 #[test]
-#[ignore = "requires a GPU adapter"]
 fn copy_keeps_deferred_crop_after_same_size_asset_update() {
+    if !yu_render::wgpu::gpu_adapter_available() {
+        return;
+    }
     let mut renderer = test_renderer();
     renderer.set_defer_snapshots(true);
     let mut frame = CompositorFrame::new(1, Viewport::new(4, 2));
@@ -118,8 +122,10 @@ fn copy_keeps_deferred_crop_after_same_size_asset_update() {
 }
 
 #[test]
-#[ignore = "requires a GPU adapter"]
 fn copy_keeps_pixels_after_same_size_asset_update() {
+    if !yu_render::wgpu::gpu_adapter_available() {
+        return;
+    }
     let mut renderer = test_renderer();
     let mut frame = CompositorFrame::new(1, Viewport::new(4, 2));
     let key = b"live";
@@ -145,8 +151,10 @@ fn copy_keeps_pixels_after_same_size_asset_update() {
 }
 
 #[test]
-#[ignore = "requires a GPU adapter"]
 fn warm_uploads_refill_after_worker_queue_saturates() {
+    if !yu_render::wgpu::gpu_adapter_available() {
+        return;
+    }
     let mut png = Vec::new();
     let mut encoder = rusty_png::Encoder::new(&mut png, 1, 1);
     encoder.set_color(rusty_png::ColorType::Rgba);

@@ -1,6 +1,6 @@
 use crate::case_tables::WideToNarrow;
 #[rustfmt::skip]
-pub(crate) static WIDE_TO_NARROW: [WideToNarrow; 126] = [
+pub(crate)  static WIDE_TO_NARROW: [WideToNarrow; 126] = [
     WideToNarrow { src: 0xa7, dst: 0x8340, span: 1 },
     WideToNarrow { src: 0xb1, dst: 0x8341, span: 1 },
     WideToNarrow { src: 0xa8, dst: 0x8342, span: 1 },

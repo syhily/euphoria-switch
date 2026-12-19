@@ -1,10 +1,8 @@
+pub mod pipeline;
 mod shadows;
 
-#[cfg(feature = "check")]
-pub mod stages;
-
 #[cfg(feature = "compiler")]
-pub mod compile;
+pub mod uam;
 
 pub const FIRST_INSTANCE_SLOT: u32 = 15;
 

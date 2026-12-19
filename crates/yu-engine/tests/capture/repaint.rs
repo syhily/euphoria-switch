@@ -159,8 +159,10 @@ pub(super) fn partial_repaint_save_and_soft() {
 }
 
 #[test]
-#[ignore = "requires a GPU adapter"]
 pub(super) fn partial_repaint_gpu() {
+    if !yu_render::wgpu::gpu_adapter_available() {
+        return;
+    }
     let mut store = glyph_store();
     let (gfx, ids) = partial_repaint(&mut store);
     let mut renderer = yu_render::wgpu::WgpuRenderer::new(store).unwrap();
@@ -200,8 +202,10 @@ pub(super) fn repaint_crop_soft_and_save() {
 }
 
 #[test]
-#[ignore = "requires a GPU adapter"]
 pub(super) fn repaint_crop_gpu() {
+    if !yu_render::wgpu::gpu_adapter_available() {
+        return;
+    }
     let mut store = glyph_store();
     let (before, gfx, ids) = repaint_crop(&mut store);
     let mut renderer = yu_render::wgpu::WgpuRenderer::new(store).unwrap();
@@ -231,8 +235,10 @@ pub(super) fn resident_crop_chain_soft_and_save() {
 }
 
 #[test]
-#[ignore = "requires a GPU adapter"]
 pub(super) fn resident_crop_chain_gpu() {
+    if !yu_render::wgpu::gpu_adapter_available() {
+        return;
+    }
     let mut store = glyph_store();
     let (gfx, ids) = resident_crop_chain(&mut store);
     let mut renderer = yu_render::wgpu::WgpuRenderer::new(store).unwrap();
@@ -247,8 +253,10 @@ pub(super) fn resident_crop_chain_gpu() {
 }
 
 #[test]
-#[ignore = "requires a GPU adapter"]
 pub(super) fn hidden_resident_crop_releases_gpu_storage_and_can_reappear() {
+    if !yu_render::wgpu::gpu_adapter_available() {
+        return;
+    }
     let mut store = glyph_store();
     let (gfx, ids) = resident_crop_chain(&mut store);
     let mut renderer = yu_render::wgpu::WgpuRenderer::new(store).unwrap();

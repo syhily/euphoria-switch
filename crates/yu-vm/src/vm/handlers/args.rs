@@ -10,7 +10,7 @@ impl Vm {
         args
     }
 
-    pub(crate) fn eval_arg_windows_into(&mut self, st: &mut ExecState, cmd: &Cmd, args: &mut Vec<ArgValue>) {
+    pub(crate) fn eval_arg_windows_into(&mut self, st: &ExecState, cmd: &Cmd, args: &mut Vec<ArgValue>) {
         args.clear();
         let ref_name = Self::reference_slot_names(&cmd.name);
         let ref_slots: smallvec::SmallVec<[u8; 4]> = ref_name

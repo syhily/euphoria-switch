@@ -10,8 +10,8 @@ DIST="$ROOT/dist"
 BUILD="$ROOT/target/nsp"
 ELF="$ROOT/target/aarch64-nintendo-switch-newlib/release/euphoria-switch.elf"
 
-cargo run --locked --release --quiet -p yu-shader --features check --bin dksh-check -- \
-  "$ROOT/switch/shaders" "$ROOT/crates/yu-render/src/wgpu/shaders"
+cargo run --locked --release --quiet -p yu-render --features backend-wgpu --bin shader-dksh-check -- \
+  "$ROOT/switch/shaders"
 
 unset YU_AOT_RS
 case "${EUPHORIA_AOT:-auto}" in

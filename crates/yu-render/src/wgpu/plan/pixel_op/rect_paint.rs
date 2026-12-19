@@ -1,9 +1,11 @@
+use yu_diag::Diag;
 use yu_gfx::ImageAction;
 use yu_gfx::ImageOp;
 use yu_gfx::LayerId;
 use yu_gfx::TextureRef;
 
 use super::PixelOpEnv;
+use crate::core::report::code_diag;
 use crate::wgpu::passes::PaintCmd;
 use crate::wgpu::passes::PlannedPass;
 use crate::wgpu::passes::PlannedTarget;
@@ -20,7 +22,7 @@ pub(crate) fn apply_rect_paint_ops(
     image: &ImageOp,
     target_fallback: Option<&TextureRef>,
     int_region: Option<(i64, i64, i64, i64)>,
-) -> Result<bool, String> {
+) -> Result<bool, Diag> {
     let PixelOpEnv {
         ctx,
         frame,
@@ -41,7 +43,7 @@ pub(crate) fn apply_rect_paint_ops(
             ImageAction::RectPaint | ImageAction::RectPaint2 | ImageAction::RectPaint3
         ) {
             let Some(set) = image.set.as_ref().and_then(|value| value.as_int()) else {
-                return Err("gfx.imageop.set.missing".to_string());
+                return Err(code_diag("gfx.imageop.set.missing"));
             };
             let current = match contents.get(target).cloned() {
                 Some(content) => content,
@@ -123,12 +125,8 @@ pub(crate) fn apply_rect_paint_ops(
                     writes.passes.push(pass);
                     surfaces.stats_mut().surface_passes += 1;
                 } else {
-                    pipelines
-                        .ensure_paint_pipeline(ctx, alpha_only)
-                        .map_err(|d| d.code.to_string())?;
-                    pipelines
-                        .ensure_paint_bind_group(ctx, alpha_only, color)
-                        .map_err(|diag| diag.code.to_string())?;
+                    pipelines.ensure_paint_pipeline(ctx, alpha_only)?;
+                    pipelines.ensure_paint_bind_group(ctx, alpha_only, color)?;
                     let first_vertex = writes.vertices.len() as u32;
                     push_quad(
                         writes.vertices,

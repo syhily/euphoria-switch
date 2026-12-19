@@ -18,8 +18,10 @@ use crate::support::copy;
 use crate::support::test_renderer;
 
 #[test]
-#[ignore = "requires a GPU adapter"]
 fn recycled_copy_clears_uncovered_pixels() {
+    if !yu_render::wgpu::gpu_adapter_available() {
+        return;
+    }
     let mut renderer = test_renderer();
     renderer.set_defer_snapshots(false);
     let mut frame = CompositorFrame::new(0, Viewport::new(4, 1));
@@ -73,8 +75,10 @@ fn recycled_copy_clears_uncovered_pixels() {
 }
 
 #[test]
-#[ignore = "requires a GPU adapter"]
 fn deferred_crops_share_only_identical_pixels() {
+    if !yu_render::wgpu::gpu_adapter_available() {
+        return;
+    }
     let mut renderer = test_renderer();
     renderer.set_defer_snapshots(true);
     let mut frame = CompositorFrame::new(0, Viewport::new(4, 1));
@@ -111,8 +115,10 @@ fn deferred_crops_share_only_identical_pixels() {
 }
 
 #[test]
-#[ignore = "requires a GPU adapter"]
 fn screen_copies_freeze_before_redraw_and_resize() {
+    if !yu_render::wgpu::gpu_adapter_available() {
+        return;
+    }
     let mut renderer = test_renderer();
     let mut reader = renderer.snapshot_source();
     let mut frame = CompositorFrame::new(0, Viewport::new(8, 4));

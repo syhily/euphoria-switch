@@ -10,6 +10,7 @@ use std::collections::BTreeMap;
 use std::collections::HashMap;
 use std::rc::Rc;
 
+use yu_diag::Diag;
 use yu_gfx::CompositorFrame;
 use yu_gfx::ImageAction;
 use yu_gfx::ImageOp;
@@ -18,6 +19,7 @@ use yu_gfx::LayerId;
 use yu_gfx::TextureRef;
 
 use crate::core::TextureStore;
+use crate::core::report::code_diag;
 use crate::wgpu::LayerSurfaces;
 use crate::wgpu::PipelineCache;
 use crate::wgpu::device::GpuContext;
@@ -52,7 +54,7 @@ pub(crate) fn apply_image_pixels(
     source2: Option<Content>,
     source3: Option<Content>,
     force_bilinear_scale: bool,
-) -> Result<(), String> {
+) -> Result<(), Diag> {
     let PixelOpEnv {
         ctx,
         frame,
@@ -109,7 +111,7 @@ pub(crate) fn apply_image_pixels(
                 }
             }
             (None, None, None, None) => None,
-            _ => return Err("gfx.imageop.region.partial".to_string()),
+            _ => return Err(code_diag("gfx.imageop.region.partial")),
         }
     } else {
         None
@@ -132,7 +134,7 @@ pub(crate) fn apply_image_pixels(
     )? {
         return Ok(());
     }
-    if flip::apply_flip_op(surfaces, contents, target, image, source.clone())? {
+    if flip::apply_flip_op(surfaces, contents, target, image, source.clone()) {
         return Ok(());
     }
     if transition::apply_transition_ops(

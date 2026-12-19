@@ -1,6 +1,5 @@
 use std::vec::Vec;
 
-use naga::back::glsl;
 use wgpu_hal as hal;
 use wgpu_types as wgt;
 
@@ -55,15 +54,15 @@ impl Device {
             return Err(hal::PipelineError::EntryPoint(naga::ShaderStage::Task));
         };
         let mut sampling = Sampling::default();
-        let glsl_vs = self.glsl(vertex_stage, naga::ShaderStage::Vertex, desc.layout, &mut sampling)?;
-        let first_instance = glsl_vs.contains(glsl::FIRST_INSTANCE_BINDING);
-        let mut push_constants = glsl_vs.contains("_push_constant_binding_");
-        let vs = self.compile(&glsl_vs, naga::ShaderStage::Vertex)?;
+        let vs_stage = self.glsl(vertex_stage, naga::ShaderStage::Vertex, desc.layout, &mut sampling)?;
+        let first_instance = vs_stage.first_instance;
+        let mut push_constants = vs_stage.push_constants;
+        let vs = self.compile(&vs_stage, naga::ShaderStage::Vertex)?;
         let fs = match &desc.fragment_stage {
             Some(f) => {
-                let g = self.glsl(f, naga::ShaderStage::Fragment, desc.layout, &mut sampling)?;
-                push_constants |= g.contains("_push_constant_binding_");
-                Some(self.compile(&g, naga::ShaderStage::Fragment)?)
+                let fs_out = self.glsl(f, naga::ShaderStage::Fragment, desc.layout, &mut sampling)?;
+                push_constants |= fs_out.push_constants;
+                Some(self.compile(&fs_out, naga::ShaderStage::Fragment)?)
             }
             None => None,
         };
@@ -243,7 +242,7 @@ impl Device {
         let mut sampling = Sampling::default();
         let g = self.glsl(&desc.stage, naga::ShaderStage::Compute, desc.layout, &mut sampling)?;
         Ok(ComputePipeline {
-            push_constants: g.contains("_push_constant_binding_"),
+            push_constants: g.push_constants,
             cs: self.compile(&g, naga::ShaderStage::Compute)?,
             sampling,
         })

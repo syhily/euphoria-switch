@@ -140,8 +140,10 @@ pub(super) fn plain_text_copy_soft_and_save() {
 }
 
 #[test]
-#[ignore = "requires a GPU adapter"]
 pub(super) fn plain_text_copy_gpu() {
+    if !yu_render::wgpu::gpu_adapter_available() {
+        return;
+    }
     for copy in ["COPY", "COPY2"] {
         let (frame, id, expected) = frozen_plain_text(copy);
         let mut renderer = yu_render::wgpu::WgpuRenderer::new(glyph_store()).unwrap();
@@ -164,8 +166,10 @@ pub(super) fn cold_glyph_copy_soft_and_save() {
 }
 
 #[test]
-#[ignore = "requires a GPU adapter"]
 pub(super) fn cold_glyph_copy_gpu() {
+    if !yu_render::wgpu::gpu_adapter_available() {
+        return;
+    }
     for base in ["asset", "fill", "snapshot"] {
         for copy in ["COPY", "COPY2"] {
             let mut renderer = yu_render::wgpu::WgpuRenderer::new(patch_store(&Surface::new(3, 2, PAPER))).unwrap();
@@ -190,8 +194,10 @@ pub(super) fn resident_glyph_copy_soft_and_save() {
 }
 
 #[test]
-#[ignore = "requires a GPU adapter"]
 pub(super) fn resident_glyph_copy_gpu() {
+    if !yu_render::wgpu::gpu_adapter_available() {
+        return;
+    }
     for base in ["asset", "fill", "snapshot"] {
         for copy in ["COPY", "COPY2"] {
             let mut renderer = yu_render::wgpu::WgpuRenderer::new(glyph_store()).unwrap();
@@ -217,8 +223,10 @@ pub(super) fn soft_glyph_copy_pixels() {
 }
 
 #[test]
-#[ignore = "requires a GPU adapter"]
 pub(super) fn gpu_glyph_copy_pixels() {
+    if !yu_render::wgpu::gpu_adapter_available() {
+        return;
+    }
     for base in ["asset", "fill", "snapshot"] {
         let mut renderer = yu_render::wgpu::WgpuRenderer::new(glyph_store()).unwrap();
         check_glyph_copy(base, |frame, id| {

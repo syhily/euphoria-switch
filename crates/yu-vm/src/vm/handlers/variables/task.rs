@@ -21,7 +21,7 @@ use crate::vm::handlers::helpers::cp932_lossy;
 impl Vm {
     pub(crate) fn op_taskend(
         &mut self,
-        st: &mut ExecState,
+        st: &ExecState,
         task: &crate::task::TaskNode,
         cmd: &Cmd,
     ) -> Result<StepOutcome, VmError> {

@@ -6,6 +6,7 @@ license.workspace = true
 description = "YU-RIS sound domain host: SOUND / SOUNDINFO / SOUNDEND state machine"
 
 [dependencies]
+log.workspace = true
 yu-model = { path = "../yu-model" }
 yu-diag = { path = "../yu-diag" }
 hound = "3"

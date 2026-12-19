@@ -12,7 +12,7 @@ use crate::vm::ExecState;
 impl Vm {
     pub(super) fn product_com_text_host(
         &mut self,
-        st: &mut ExecState,
+        st: &ExecState,
         com: i64,
         target: Option<crate::expr::LValue>,
         pints: [Option<i64>; 3],

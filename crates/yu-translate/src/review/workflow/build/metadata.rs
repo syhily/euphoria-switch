@@ -1,7 +1,6 @@
 use std::collections::BTreeMap;
 use std::collections::BTreeSet;
 
-use anyhow::Result;
 use serde_json::Value;
 use serde_json::json;
 
@@ -20,7 +19,7 @@ pub(crate) struct ReviewMetadataInput<'a> {
     pub views: Vec<Value>,
 }
 
-pub(crate) fn populate_review_metadata(input: ReviewMetadataInput<'_>) -> Result<()> {
+pub(crate) fn populate_review_metadata(input: ReviewMetadataInput<'_>) {
     let ReviewMetadataInput {
         corpus,
         docs,
@@ -94,5 +93,4 @@ pub(crate) fn populate_review_metadata(input: ReviewMetadataInput<'_>) -> Result
             result["commitUrl"], "target" : result["target"], }
         );
     }
-    Ok(())
 }

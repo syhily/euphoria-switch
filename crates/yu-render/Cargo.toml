@@ -7,13 +7,15 @@ description = "Renderer contracts shared by both backends, plus the deterministi
 
 [features]
 backend-soft = []
-backend-wgpu = ["dep:wgpu", "dep:raw-window-handle", "dep:bytemuck", "dep:pollster"]
+backend-wgpu = ["dep:wgpu", "dep:raw-window-handle", "dep:bytemuck", "dep:pollster", "dep:naga", "dep:yu-shader"]
+shader-compiler = ["backend-wgpu", "yu-shader/compiler"]
 
 [dependencies]
+yu-shader = { path = "../yu-shader", optional = true }
 image = { version = "0.25", default-features = false, features = ["bmp", "gif", "jpeg", "webp"] }
 rusty_png = "0.3"
-log = "0.4"
-rustc-hash = "2"
+log.workspace = true
+rustc-hash.workspace = true
 yu-font = { path = "../yu-font" }
 yu-format = { path = "../yu-format" }
 yu-gfx = { path = "../yu-gfx" }
@@ -21,12 +23,13 @@ yu-diag = { path = "../yu-diag" }
 yu-vfs = { path = "../yu-vfs" }
 bytemuck = { version = "1.25", features = ["derive"], optional = true }
 pollster = { version = "0.4", optional = true }
-wgpu = { version = "31", optional = true }
-raw-window-handle = { version = "0.6", optional = true }
+wgpu = { workspace = true, optional = true }
+naga = { workspace = true, optional = true, features = ["wgsl-in"] }
+raw-window-handle = { workspace = true, optional = true }
 
 [dev-dependencies]
 yu-test-support = { path = "../yu-test-support" }
-naga = { version = "31", features = ["wgsl-in"] }
+naga = { workspace = true, features = ["wgsl-in"] }
 
 [lib]
 name = "yu_render"
@@ -37,3 +40,13 @@ yu-backend-deko3d = { path = "../yu-backend-deko3d" }
 
 [lints]
 workspace = true
+
+[[bin]]
+name = "shader-dksh"
+path = "src/bin/shader_dksh.rs"
+required-features = ["shader-compiler"]
+
+[[bin]]
+name = "shader-dksh-check"
+path = "src/bin/shader_dksh_check.rs"
+required-features = ["backend-wgpu"]

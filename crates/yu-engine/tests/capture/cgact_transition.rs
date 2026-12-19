@@ -124,8 +124,10 @@ pub(super) fn soft_cgact_transition_matches_0474_vectors() {
 }
 
 #[test]
-#[ignore = "requires a GPU adapter"]
 pub(super) fn gpu_cgact_transition_matches_0474_vectors() {
+    if !yu_render::wgpu::gpu_adapter_available() {
+        return;
+    }
     let mut renderer = yu_render::wgpu::WgpuRenderer::new(cgact_transition_store()).unwrap();
     for set in [63, 127, 200] {
         for source in TRANSITION_SOURCES {

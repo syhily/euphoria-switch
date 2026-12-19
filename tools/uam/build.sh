@@ -4,8 +4,7 @@ ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 cd "$ROOT"
 
 OUT=$(mktemp -d)
-cargo run --locked --release --quiet -p yu-shader --features compiler --bin dksh -- \
-  "$OUT" "$ROOT/crates/yu-render/src/wgpu/shaders"
+cargo run --locked --release --quiet -p yu-render --features shader-compiler --bin shader-dksh -- "$OUT"
 
 SHADERS="$ROOT/switch/shaders"
 rm -f "$SHADERS"/*.dksh "$SHADERS/manifest.tsv"

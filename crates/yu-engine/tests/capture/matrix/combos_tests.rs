@@ -27,8 +27,10 @@ fn all_ordered_pairs_and_triples() {
 }
 
 #[test]
-#[ignore = "requires a GPU adapter"]
 fn gpu_ordered_pairs_and_triples() {
+    if !yu_render::wgpu::gpu_adapter_available() {
+        return;
+    }
     exhaust(true);
 }
 
@@ -94,8 +96,10 @@ fn layer_alpha_boundaries() {
 }
 
 #[test]
-#[ignore = "requires a GPU adapter"]
 fn gpu_layer_alpha_boundaries() {
+    if !yu_render::wgpu::gpu_adapter_available() {
+        return;
+    }
     alpha_boundaries(true);
 }
 
@@ -161,7 +165,9 @@ fn clipped_rectangles_and_channel_extremes() {
 }
 
 #[test]
-#[ignore = "requires a GPU adapter"]
 fn gpu_clipped_rectangles_and_channel_extremes() {
+    if !yu_render::wgpu::gpu_adapter_available() {
+        return;
+    }
     pixel_boundaries(true);
 }

@@ -6,7 +6,6 @@ use crate::wgpu::device::code;
 use crate::wgpu::pipelines::FilterKind;
 use crate::wgpu::pipelines::PipelineCache;
 use crate::wgpu::pipelines::TARGET_FORMAT;
-use crate::wgpu::pipelines::TransitionVariant;
 use crate::wgpu::pipelines::blend_state;
 use crate::wgpu::pipelines::layout::primitive_state;
 use crate::wgpu::pipelines::layout::vertex_state;
@@ -65,34 +64,14 @@ impl PipelineCache {
     }
 
     pub fn ensure_psc_pipeline(&mut self, ctx: &GpuContext, mode: BlendMode) -> Result<bool, Diag> {
-        self.ensure_transition_variant(ctx, TransitionVariant::PsC, mode)
-    }
-
-    pub fn ensure_psd_pipeline(&mut self, ctx: &GpuContext, mode: BlendMode) -> Result<bool, Diag> {
-        self.ensure_transition_variant(ctx, TransitionVariant::PsD, mode)
-    }
-
-    pub(super) fn ensure_transition_variant(
-        &mut self,
-        ctx: &GpuContext,
-        variant: TransitionVariant,
-        mode: BlendMode,
-    ) -> Result<bool, Diag> {
-        let cached = match variant {
-            TransitionVariant::PsC => self.transition_psc_pipelines.contains_key(&mode),
-            TransitionVariant::PsD => self.transition_psd_pipelines.contains_key(&mode),
-        };
-        if cached {
+        if self.transition_psc_pipelines.contains_key(&mode) {
             return Ok(true);
         }
         let Some(blend) = blend_state(mode) else {
             return Ok(false);
         };
-        let (shader, label) = match variant {
-            TransitionVariant::PsC => (&self.transition_psc_shader, "transition psC"),
-            TransitionVariant::PsD => (&self.transition_psd_shader, "transition psD"),
-        };
-        let label = format!("yu-backend-wgpu {} {}", label, mode.name());
+        let shader = &self.transition_psc_shader;
+        let label = format!("yu-backend-wgpu transition psC {}", mode.name());
         let pipeline = ctx.checked(code::TARGET, "transition pipeline", || {
             ctx.device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
                 multiview_mask: None,
@@ -115,24 +94,13 @@ impl PipelineCache {
                 cache: None,
             })
         })?;
-        match variant {
-            TransitionVariant::PsC => {
-                self.transition_psc_pipelines.insert(mode, pipeline);
-            }
-            TransitionVariant::PsD => {
-                self.transition_psd_pipelines.insert(mode, pipeline);
-            }
-        }
+        self.transition_psc_pipelines.insert(mode, pipeline);
         self.total_pipelines_created += 1;
         Ok(true)
     }
 
     pub fn psc_pipeline(&self, mode: BlendMode) -> Option<&wgpu::RenderPipeline> {
         self.transition_psc_pipelines.get(&mode)
-    }
-
-    pub fn psd_pipeline(&self, mode: BlendMode) -> Option<&wgpu::RenderPipeline> {
-        self.transition_psd_pipelines.get(&mode)
     }
 
     pub fn create_transition_bind_group(

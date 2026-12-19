@@ -118,9 +118,6 @@ pub(crate) struct FramePlan {
 
     pub transition_bind_groups: Vec<wgpu::BindGroup>,
 
-    #[allow(dead_code)]
-    pub transition_buffers: Vec<wgpu::Buffer>,
-
     pub aux_bind_groups: Vec<wgpu::BindGroup>,
 
     pub views: std::collections::BTreeMap<u64, wgpu::TextureView>,
@@ -162,10 +159,6 @@ pub(crate) fn status_reason(op: &Op) -> Option<&'static str> {
         OpStatus::Executable => None,
         OpStatus::Unimplemented(why) => Some(why),
     }
-}
-
-pub(crate) fn supported_blend(mode: BlendMode) -> Option<BlendMode> {
-    Some(mode.engine_effective())
 }
 
 pub(crate) fn pick_filter(

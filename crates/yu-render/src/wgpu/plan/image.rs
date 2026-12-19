@@ -5,8 +5,10 @@ use std::rc::Rc;
 pub(crate) use resolve::SourceContext;
 pub(super) use resolve::resolve_source;
 pub(super) use resolve::resolve_target_base;
+use yu_diag::Diag;
 use yu_gfx::TextureRef;
 
+use crate::core::report::detail_diag;
 use crate::wgpu::device::GpuContext;
 use crate::wgpu::passes::AuxPipeline;
 use crate::wgpu::passes::BlitCmd;
@@ -54,24 +56,20 @@ pub(super) fn materialize(
     writes: &mut SurfaceWrites<'_>,
     content: &Content,
     what: &'static str,
-) -> Result<Content, String> {
+) -> Result<Content, Diag> {
     if content.is_identity() {
         return Ok(content.clone());
     }
     let (x0, y0, x1, y1) = content_region(content);
     let target = surfaces.acquire(ctx, content.width, content.height, what)?;
-    pipelines
-        .ensure_resample_pipeline(ctx)
-        .map_err(|d| d.code.to_string())?;
-    let bind = pipelines
-        .create_resample_bind_group(
-            ctx,
-            &content.tex.view,
-            (x0, y0, x1, y1),
-            (content.width, content.height),
-            content.bilinear,
-        )
-        .map_err(|diag| diag.code.to_string())?;
+    pipelines.ensure_resample_pipeline(ctx)?;
+    let bind = pipelines.create_resample_bind_group(
+        ctx,
+        &content.tex.view,
+        (x0, y0, x1, y1),
+        (content.width, content.height),
+        content.bilinear,
+    )?;
     writes.fullscreen(&target, bind, AuxPipeline::Resample);
     surfaces.stats_mut().materialized += 1;
     let hash = surfaces.bump_hash();
@@ -112,7 +110,7 @@ pub(super) fn push_blit(
     dst_origin: (u32, u32),
     width: u32,
     height: u32,
-) -> Result<(), String> {
+) -> Result<(), Diag> {
     if width == 0 || height == 0 {
         return Ok(());
     }
@@ -121,9 +119,12 @@ pub(super) fn push_blit(
         || dst_origin.0 + width > dst.width
         || dst_origin.1 + height > dst.height
     {
-        return Err(format!(
-            "gpu.blit.oob {label}: src {}x{} origin {:?} extent {}x{} -> dst {}x{} origin {:?}",
-            src.width, src.height, src_origin, width, height, dst.width, dst.height, dst_origin
+        return Err(detail_diag(
+            "gpu.blit.oob",
+            format!(
+                "{label}: src {}x{} origin {:?} extent {}x{} -> dst {}x{} origin {:?}",
+                src.width, src.height, src_origin, width, height, dst.width, dst.height, dst_origin
+            ),
         ));
     }
     writes.remember(src);

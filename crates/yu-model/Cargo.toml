@@ -5,8 +5,8 @@ edition.workspace = true
 license.workspace = true
 
 [dependencies]
-rustc-hash = "2"
-smallvec = "1"
+rustc-hash.workspace = true
+smallvec.workspace = true
 yu-diag = { path = "../yu-diag" }
 yu-format = { path = "../yu-format" }
 

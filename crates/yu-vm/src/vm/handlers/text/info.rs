@@ -11,7 +11,7 @@ use crate::vm::Vm;
 use crate::vm::VmError;
 use crate::vm::handlers::helpers::into_str_bytes;
 impl Vm {
-    pub(crate) fn op_textinfo(&mut self, st: &mut ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
+    pub(crate) fn op_textinfo(&mut self, st: &ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
         let names: &[String] = &cmd.param_names;
         let mut target: Option<crate::expr::LValue> = None;
 
@@ -58,7 +58,7 @@ impl Vm {
         Ok(StepOutcome::Continue)
     }
 
-    pub(crate) fn op_text_out(&mut self, st: &mut ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
+    pub(crate) fn op_text_out(&mut self, st: &ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
         for w in &cmd.windows {
             if w.rec.length == 0 {
                 continue;
@@ -100,7 +100,7 @@ impl Vm {
         Ok(StepOutcome::Continue)
     }
 
-    pub(crate) fn op_word(&mut self, st: &mut ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
+    pub(crate) fn op_word(&mut self, st: &ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
         let Some(w) = cmd.windows.first() else {
             return Err(diag::fatal(code::rt::CMD_WINDOWS, Boundary::Script, "WORD missing text window").into());
         };

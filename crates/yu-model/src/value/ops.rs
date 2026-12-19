@@ -90,25 +90,24 @@ impl Value {
         }
     }
 
-    pub(super) fn cmp(&self, rhs: &Value) -> Result<std::cmp::Ordering, yu_diag::Diag> {
-        let (a, b) = (self.ordering_number(), rhs.ordering_number());
-        Ok(match a.partial_cmp(&b) {
+    pub(super) fn cmp(&self, rhs: &Value) -> std::cmp::Ordering {
+        match self.ordering_number().partial_cmp(&rhs.ordering_number()) {
             Some(o) => o,
             None => std::cmp::Ordering::Greater,
-        })
+        }
     }
 
     pub fn lt(&self, rhs: &Value) -> Result<bool, yu_diag::Diag> {
-        Ok(self.cmp(rhs)? == std::cmp::Ordering::Less)
+        Ok(self.cmp(rhs) == std::cmp::Ordering::Less)
     }
     pub fn le(&self, rhs: &Value) -> Result<bool, yu_diag::Diag> {
-        Ok(self.cmp(rhs)? != std::cmp::Ordering::Greater)
+        Ok(self.cmp(rhs) != std::cmp::Ordering::Greater)
     }
     pub fn gt(&self, rhs: &Value) -> Result<bool, yu_diag::Diag> {
-        Ok(self.cmp(rhs)? == std::cmp::Ordering::Greater)
+        Ok(self.cmp(rhs) == std::cmp::Ordering::Greater)
     }
     pub fn ge(&self, rhs: &Value) -> Result<bool, yu_diag::Diag> {
-        Ok(self.cmp(rhs)? != std::cmp::Ordering::Less)
+        Ok(self.cmp(rhs) != std::cmp::Ordering::Less)
     }
 
     pub fn bitand(&self, rhs: &Value) -> Result<Value, yu_diag::Diag> {

@@ -119,8 +119,10 @@ pub(super) fn soft_masked_transition_pixels() {
 }
 
 #[test]
-#[ignore = "requires a GPU adapter"]
 pub(super) fn gpu_masked_transition_pixels() {
+    if !yu_render::wgpu::gpu_adapter_available() {
+        return;
+    }
     let mut renderer = yu_render::wgpu::WgpuRenderer::new(masked_transition_store()).unwrap();
     renderer.set_defer_snapshots(true);
     for assets in [None, Some(renderer.textures_mut().resident_assets())] {

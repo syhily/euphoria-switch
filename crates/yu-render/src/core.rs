@@ -12,6 +12,8 @@ pub use cache::ImageOpSig;
 pub use cache::ImageSource;
 pub use cache::SizeKey;
 pub use cache::SizeSource;
+#[cfg(any(feature = "backend-soft", feature = "backend-wgpu"))]
+pub(crate) use report::IntoSkip;
 pub use report::RenderPhases;
 pub use report::RenderReport;
 pub use report::SkippedOp;

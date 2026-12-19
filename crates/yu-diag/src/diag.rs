@@ -170,24 +170,29 @@ impl Diag {
         Self::new(code, Severity::Info, boundary)
     }
 
+    #[must_use]
     pub fn with_detail(mut self, detail: impl Into<String>) -> Self {
         self.detail = detail.into();
         self
     }
 
+    #[must_use]
     pub fn at(mut self, loc: Loc) -> Self {
         self.where_ = loc;
         self
     }
 
+    #[must_use]
     pub fn at_data(self, path: impl Into<Vec<u8>>, offset: u64) -> Self {
         self.at(Loc::data(path, offset))
     }
 
+    #[must_use]
     pub fn at_table(self, name: impl Into<String>) -> Self {
         self.at(Loc::table(name))
     }
 
+    #[must_use]
     pub fn caused_by(mut self, cause: Diag) -> Self {
         self.causes.push(cause);
         self

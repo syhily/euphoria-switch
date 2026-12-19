@@ -1,9 +1,11 @@
+use yu_diag::Diag;
 use yu_gfx::ImageAction;
 use yu_gfx::ImageOp;
 use yu_gfx::LayerId;
 use yu_gfx::TextureRef;
 
 use super::PixelOpEnv;
+use crate::core::report::code_diag;
 use crate::wgpu::passes::AuxPipeline;
 use crate::wgpu::plan::image::SourceContext;
 use crate::wgpu::plan::image::finish_content;
@@ -19,7 +21,7 @@ pub(crate) fn apply_transition_ops(
     source2: Option<Content>,
     source3: Option<Content>,
     target_fallback: Option<&TextureRef>,
-) -> Result<bool, String> {
+) -> Result<bool, Diag> {
     let PixelOpEnv {
         ctx,
         frame,
@@ -40,7 +42,7 @@ pub(crate) fn apply_transition_ops(
             || (matches!(&image.action, ImageAction::Other("transition")) && (image.x.is_some() || image.y.is_some()));
         if anchored {
             let Some(to) = source2.as_ref() else {
-                return Err("gfx.imageop.source.missing".to_string());
+                return Err(code_diag("gfx.imageop.source.missing"));
             };
 
             let base_content = match contents.get(target).cloned() {
@@ -71,7 +73,7 @@ pub(crate) fn apply_transition_ops(
             let to_m = materialize(ctx, pipelines, surfaces, writes, to, "transition to")?;
             let mask = if is_t2 {
                 let Some(mask) = source3.as_ref() else {
-                    return Err("gfx.imageop.source.missing".to_string());
+                    return Err(code_diag("gfx.imageop.source.missing"));
                 };
                 materialize(ctx, pipelines, surfaces, writes, mask, "transition mask")?
             } else {
@@ -82,23 +84,19 @@ pub(crate) fn apply_transition_ops(
             let set = image.set.as_ref().and_then(|v| v.as_int()).unwrap_or(0).clamp(0, 256) as i32;
             let set2 = image.set2.as_ref().and_then(|v| v.as_int()).unwrap_or(0).clamp(0, 256) as i32;
             let out = surfaces.acquire(ctx, base.width, base.height, "transition anchored surface")?;
-            pipelines
-                .ensure_anchor_transition_pipeline(ctx)
-                .map_err(|d| d.code.to_string())?;
-            let bind = pipelines
-                .create_anchor_transition_bind_group(
-                    ctx,
-                    &base.tex.view,
-                    &from.tex.view,
-                    &to_m.tex.view,
-                    &mask.tex.view,
-                    u32::from(is_t2),
-                    dx,
-                    dy,
-                    set,
-                    set2,
-                )
-                .map_err(|diag| diag.code.to_string())?;
+            pipelines.ensure_anchor_transition_pipeline(ctx)?;
+            let bind = pipelines.create_anchor_transition_bind_group(
+                ctx,
+                &base.tex.view,
+                &from.tex.view,
+                &to_m.tex.view,
+                &mask.tex.view,
+                u32::from(is_t2),
+                dx,
+                dy,
+                set,
+                set2,
+            )?;
             writes.fullscreen(&out, bind, AuxPipeline::Transition);
             surfaces.stats_mut().surface_passes += 1;
             let content = finish_content(surfaces, out, base.width, base.height, base_content.display, None);
@@ -109,7 +107,7 @@ pub(crate) fn apply_transition_ops(
 
         if matches!(&image.action, ImageAction::Other("transition")) {
             let Some(to) = source2 else {
-                return Err("gfx.imageop.source.missing".to_string());
+                return Err(code_diag("gfx.imageop.source.missing"));
             };
             let blend = image.set.as_ref().and_then(|value| value.as_int()).unwrap_or(0);
 
@@ -148,10 +146,8 @@ pub(crate) fn apply_transition_ops(
             }
             let out = surfaces.acquire(ctx, target_size.0, target_size.1, "transition surface")?;
 
-            pipelines.ensure_lerp_pipeline(ctx).map_err(|d| d.code.to_string())?;
-            let bind = pipelines
-                .create_lerp_bind_group(ctx, &source.tex.view, &to.tex.view, f, target_size.0)
-                .map_err(|diag| diag.code.to_string())?;
+            pipelines.ensure_lerp_pipeline(ctx)?;
+            let bind = pipelines.create_lerp_bind_group(ctx, &source.tex.view, &to.tex.view, f, target_size.0)?;
             writes.fullscreen(&out, bind, AuxPipeline::Lerp);
             surfaces.stats_mut().surface_passes += 1;
             let content = finish_content(surfaces, out, target_size.0, target_size.1, target_base.display, None);

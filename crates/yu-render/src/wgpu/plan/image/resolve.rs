@@ -2,6 +2,7 @@ use std::collections::BTreeMap;
 use std::collections::HashMap;
 use std::rc::Rc;
 
+use yu_diag::Diag;
 use yu_gfx::CompositorFrame;
 use yu_gfx::ImageTargetBase;
 use yu_gfx::Layer;
@@ -10,6 +11,7 @@ use yu_gfx::TextureRef;
 
 use crate::core::SOLID_EMPTY;
 use crate::core::TextureStore;
+use crate::core::report::code_diag;
 use crate::wgpu::device::GpuContext;
 use crate::wgpu::plan::base_token;
 use crate::wgpu::plan::fnv_bytes;
@@ -39,7 +41,7 @@ pub(crate) fn resolve_target_base(
     fallback: Option<&TextureRef>,
     recorded: Option<&ImageTargetBase>,
     solid_size: Option<(u32, u32)>,
-) -> Result<Content, String> {
+) -> Result<Content, Diag> {
     let SourceContext {
         ctx,
         frame,
@@ -61,7 +63,7 @@ pub(crate) fn resolve_target_base(
     if let Some(layer) = layer
         && layer.is_group()
     {
-        return Err("gfx.imageop.target.group".to_string());
+        return Err(code_diag("gfx.imageop.target.group"));
     }
 
     let recorded_texture = if layer.is_none() {
@@ -81,11 +83,10 @@ pub(crate) fn resolve_target_base(
             (None, Some(fallback)) => fallback,
             (None, None) => {
                 return Err(if layer.is_some() {
-                    "gfx.imageop.texture.none"
+                    code_diag("gfx.imageop.texture.none")
                 } else {
-                    "gfx.imageop.target.unsupported"
-                }
-                .to_string());
+                    code_diag("gfx.imageop.target.unsupported")
+                });
             }
         }
     };
@@ -110,7 +111,7 @@ pub(crate) fn resolve_target_base(
             if let Some(content) = targets.snapshot_content(*copy_id) {
                 return Ok(content.clone());
             }
-            Err("gfx.imageop.copy_source.unsupported".to_string())
+            Err(code_diag("gfx.imageop.copy_source.unsupported"))
         }
         texture => {
             let tex = resolve_ref(ctx, textures, gpu, targets, id, texture, fill, SOLID_EMPTY, bases)?;
@@ -142,7 +143,7 @@ pub(crate) fn resolve_source(
     fallback: Option<&TextureRef>,
     consumer_seq: u64,
     missing: &'static str,
-) -> Result<Content, String> {
+) -> Result<Content, Diag> {
     let SourceContext {
         ctx,
         frame,
@@ -175,9 +176,9 @@ pub(crate) fn resolve_source(
     let texture = match (layer, fallback) {
         (Some(layer), Some(fallback)) if !layer.is_group() && layer.texture != *fallback => fallback,
         (Some(layer), _) if !layer.is_group() => &layer.texture,
-        (Some(_), _) => return Err("gfx.copy.source.group_unsupported".to_string()),
+        (Some(_), _) => return Err(code_diag("gfx.copy.source.group_unsupported")),
         (None, Some(fallback)) => fallback,
-        (None, None) => return Err(missing.to_string()),
+        (None, None) => return Err(code_diag(missing)),
     };
     if let TextureRef::Snapshot(copy_id) = texture
         && let Some(content) = targets.snapshot_content(*copy_id)

@@ -11,7 +11,6 @@ use crate::wgpu::passes::TextureRef;
 use crate::wgpu::passes::pick_filter;
 use crate::wgpu::passes::planner::Planner;
 use crate::wgpu::passes::status_reason;
-use crate::wgpu::passes::supported_blend;
 use crate::wgpu::pipelines::FilterKind;
 impl Planner<'_> {
     pub(crate) fn plan_layer(&mut self, op: &Op, layer: &Layer, out: &mut PlannedPass) -> Result<(), Diag> {
@@ -27,10 +26,7 @@ impl Planner<'_> {
             self.skip(op, "gfx.parts.unsupported");
             return Ok(());
         }
-        let Some(blend) = supported_blend(layer.blend) else {
-            self.skip(op, format!("blend.{}", layer.blend.name()));
-            return Ok(());
-        };
+        let blend = layer.blend.engine_effective();
         let explicit_size = layer.image_size();
         let (x, y) = (layer.transform.x, layer.transform.y);
 
@@ -134,7 +130,7 @@ impl Planner<'_> {
                         )
                     }
                     Err(diag) if diag.code.starts_with("asset.") => {
-                        self.skip(op, diag.code.to_string());
+                        self.skip(op, &diag);
                         Ok(())
                     }
                     Err(diag) => Err(diag),
@@ -167,7 +163,7 @@ impl Planner<'_> {
                         )
                     }
                     Err(diag) if diag.code.starts_with("asset.") => {
-                        self.skip(op, diag.code.to_string());
+                        self.skip(op, &diag);
                         Ok(())
                     }
                     Err(diag) => Err(diag),

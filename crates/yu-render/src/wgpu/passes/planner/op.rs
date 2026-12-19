@@ -6,7 +6,6 @@ use crate::wgpu::passes::DrawKind;
 use crate::wgpu::passes::PlannedPass;
 use crate::wgpu::passes::planner::Planner;
 use crate::wgpu::passes::status_reason;
-use crate::wgpu::passes::supported_blend;
 use crate::wgpu::pipelines::FilterKind;
 impl Planner<'_> {
     pub(crate) fn plan_op(&mut self, op: &Op, out: &mut PlannedPass) -> Result<(), Diag> {
@@ -29,10 +28,7 @@ impl Planner<'_> {
                     self.skip(op, why);
                     return Ok(());
                 }
-                let Some(blend) = supported_blend(group.layer.blend) else {
-                    self.skip(op, format!("blend.{}", group.layer.blend.name()));
-                    return Ok(());
-                };
+                let blend = group.layer.blend.engine_effective();
                 let Some(target) = self.targets.offscreen(&group.offscreen) else {
                     self.skip(op, "offscreen.missing");
                     return Ok(());

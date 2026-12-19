@@ -127,9 +127,6 @@ pub struct PipelineCache {
     transition_mask_normal_shader: wgpu::ShaderModule,
     transition_mask_normal_pipelines: [Option<wgpu::RenderPipeline>; 2],
 
-    transition_psd_shader: wgpu::ShaderModule,
-    transition_psd_pipelines: BTreeMap<BlendMode, wgpu::RenderPipeline>,
-
     scale_layout: wgpu::BindGroupLayout,
     scale_pipeline_layout: wgpu::PipelineLayout,
     scale_shaders: [wgpu::ShaderModule; 2],
@@ -177,10 +174,4 @@ pub struct PipelineCache {
     anchor_transition_pipeline: Option<wgpu::RenderPipeline>,
     pub total_pipelines_created: u64,
     pub total_bind_groups_created: u64,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum TransitionVariant {
-    PsC,
-    PsD,
 }

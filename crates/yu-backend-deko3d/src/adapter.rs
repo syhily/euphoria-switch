@@ -49,7 +49,8 @@ pub(crate) fn adapter_info() -> wgt::AdapterInfo {
         device_type: wgt::DeviceType::IntegratedGpu,
         driver: String::from("deko3d"),
         driver_info: String::from("yu-backend-deko3d"),
-        backend: wgt::Backend::Gl,
+        backend: wgt::Backend::Gl, /* External constraint: matches Api::VARIANT so wgpu_core::Device::backend()
+                                    * selects this HAL instance */
         device_pci_bus_id: String::new(),
         subgroup_min_size: 1,
         subgroup_max_size: 1,
@@ -108,6 +109,8 @@ pub(crate) fn capabilities() -> hal::Capabilities {
 
 const SURFACE_FORMATS: [wgt::TextureFormat; 2] = [wgt::TextureFormat::Rgba8UnormSrgb, wgt::TextureFormat::Rgba8Unorm];
 
+// External constraint: wgpu-hal trait signatures include parameters that deko3d does not consume.
+#[allow(unused_variables)]
 impl hal::Adapter for Adapter {
     fn get_ordered_buffer_usages(&self) -> wgt::BufferUses {
         wgt::BufferUses::empty()

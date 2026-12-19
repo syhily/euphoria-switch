@@ -122,7 +122,7 @@ impl SaveState {
             match fact.btype {
                 0 => {
                     let Some(snap) = &fact.snap else { continue };
-                    let payload = snapshot_payload(snap)?;
+                    let payload = snapshot_payload(snap);
 
                     let var_id = match btype0_var_id {
                         Some(crate::profile::Btype0VarId::Zero) => 0,
@@ -136,7 +136,7 @@ impl SaveState {
                 2 => {
                     let mut raws = Vec::with_capacity(fact.subs.len());
                     for (var_id, snap) in &fact.subs {
-                        let payload = snapshot_payload(snap)?;
+                        let payload = snapshot_payload(snap);
                         raws.push((*var_id, payload.to_bytes()));
                     }
                     let subs: Vec<yu_format::save::yssd::YssdSubBlockRaw<'_>> = raws
@@ -182,7 +182,7 @@ impl SaveState {
     }
 
     pub(super) fn build_legacy_container(
-        &mut self,
+        &self,
         version: u32,
         source: &str,
         diags: &mut Vec<Diag>,
@@ -210,7 +210,7 @@ impl SaveState {
             match fact.btype {
                 0 => {
                     let Some(snap) = &fact.snap else { continue };
-                    let payload = snapshot_payload(snap)?;
+                    let payload = snapshot_payload(snap);
                     writer.set_block(fact.dno, 0, 0, 0, payload.to_bytes());
                 }
                 1 => {

@@ -35,8 +35,10 @@ pub(super) fn cgact_pixels_match_0474_unicorn_vectors() {
 }
 
 #[test]
-#[ignore = "requires a GPU adapter"]
 pub(super) fn gpu_cgact_pixels_match_0474_unicorn_vectors() {
+    if !yu_render::wgpu::gpu_adapter_available() {
+        return;
+    }
     cgact_pixels_against_vectors(true);
 }
 
@@ -273,8 +275,10 @@ pub(super) fn soft_cgact_saido_covers_full_set_domain() {
 }
 
 #[test]
-#[ignore = "requires a GPU adapter"]
 pub(super) fn gpu_cgact_saido_covers_full_set_domain() {
+    if !yu_render::wgpu::gpu_adapter_available() {
+        return;
+    }
     let mut renderer = yu_render::wgpu::WgpuRenderer::new(cgact_saido_store()).unwrap();
     for set in [0, 32, 127, 128, 129, 200, 255, 256] {
         let gfx = cgact_saido_state(set);

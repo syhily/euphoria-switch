@@ -163,8 +163,10 @@ pub(super) fn compositor_oracle_z_reinsert_group_opaque_and_clipping_soft() {
 }
 
 #[test]
-#[ignore = "requires a GPU adapter"]
 pub(super) fn compositor_oracle_z_reinsert_group_opaque_and_clipping_gpu() {
+    if !yu_render::wgpu::gpu_adapter_available() {
+        return;
+    }
     let (store, frame_z, frame_g) = compositor_oracle_scenario();
     let mut renderer = yu_render::wgpu::WgpuRenderer::new(store).unwrap();
     let out_z = renderer.render_frame(&frame_z).unwrap().surface;

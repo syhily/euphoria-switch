@@ -7,6 +7,7 @@ use std::rc::Rc;
 
 pub(super) use apply::CopyInput;
 pub(super) use apply::apply_copy;
+use yu_diag::Diag;
 use yu_gfx::Clear;
 use yu_gfx::CompositorFrame;
 use yu_gfx::Layer;
@@ -15,6 +16,7 @@ use yu_gfx::Op;
 
 use crate::core::Surface;
 use crate::core::TextureStore;
+use crate::core::report::code_diag;
 use crate::wgpu::device::GpuContext;
 use crate::wgpu::passes::Accum;
 use crate::wgpu::passes::PlannedPass;
@@ -40,7 +42,7 @@ pub(super) fn materialize_snapshot_copy(
     surfaces: &mut LayerSurfaces,
     writes: &mut SurfaceWrites<'_>,
     snapshot: &DeferredSnapshot,
-) -> Result<Rc<TexRef>, String> {
+) -> Result<Rc<TexRef>, Diag> {
     let materialized = materialize(ctx, pipelines, surfaces, writes, &snapshot.source, "copy source")?;
     crop_texture(
         ctx,
@@ -61,7 +63,7 @@ pub(super) fn crop_texture(
     (out_w, out_h): (u32, u32),
     origin: (u32, u32),
     (width, height): (u32, u32),
-) -> Result<Rc<TexRef>, String> {
+) -> Result<Rc<TexRef>, Diag> {
     let out = surfaces.acquire(ctx, out_w, out_h, "copy snapshot")?;
     writes.remember(&out);
 
@@ -89,7 +91,7 @@ pub(super) fn backbuffer_content(
     backbuffer: Option<&Surface>,
     backbuffer_gpu: &mut Option<(u64, u64)>,
     writes: &mut SurfaceWrites<'_>,
-) -> Result<Content, String> {
+) -> Result<Content, Diag> {
     let Some(buffer) = backbuffer else {
         let (width, height) = (frame.viewport.width, frame.viewport.height);
         let rgba = frame
@@ -100,10 +102,8 @@ pub(super) fn backbuffer_content(
             .cycle()
             .take(width as usize * height as usize * 4)
             .collect::<Vec<u8>>();
-        let id = gpu
-            .upload(ctx, width, height, &rgba, "backbuffer initial clear")
-            .map_err(|diag| diag.code.to_string())?;
-        let uploaded = gpu.get(id).ok_or_else(|| "gpu.upload_missing".to_string())?;
+        let id = gpu.upload(ctx, width, height, &rgba, "backbuffer initial clear")?;
+        let uploaded = gpu.get(id).ok_or_else(|| code_diag("gpu.upload_missing"))?;
         let tex = Rc::new(TexRef {
             id,
             width: uploaded.width,
@@ -131,15 +131,13 @@ pub(super) fn backbuffer_content(
         writes.remember(&tex);
         return Ok(Content::identity(tex, hash));
     }
-    let id = gpu
-        .upload(ctx, buffer.width, buffer.height, &buffer.rgba, "backbuffer")
-        .map_err(|diag| diag.code.to_string())?;
+    let id = gpu.upload(ctx, buffer.width, buffer.height, &buffer.rgba, "backbuffer")?;
 
     if let Some((_, old_id)) = *backbuffer_gpu {
         gpu.remove(old_id, pipelines);
     }
     *backbuffer_gpu = Some((hash, id));
-    let uploaded = gpu.get(id).ok_or_else(|| "gpu.upload_missing".to_string())?;
+    let uploaded = gpu.get(id).ok_or_else(|| code_diag("gpu.upload_missing"))?;
     let tex = Rc::new(TexRef {
         id,
         width: uploaded.width,
@@ -169,7 +167,7 @@ pub(super) fn compose_copy_pass(
     target: &Rc<TexRef>,
     ops: &[Op],
     clear: Clear,
-) -> Result<(), String> {
+) -> Result<(), Diag> {
     let CopyPassInput {
         ctx,
         frame,
@@ -206,16 +204,13 @@ pub(super) fn compose_copy_pass(
             bases,
             views: writes.views,
             transition_bind_groups: writes.transition,
-            transition_buffers: writes.transition_buffers,
             dst_width: width,
             dst_height: height,
             counted: false,
             trace_geometry: false,
         };
         for op in ops {
-            planner
-                .plan_op(op, &mut planned)
-                .map_err(|diag| diag.code.to_string())?;
+            planner.plan_op(op, &mut planned)?;
         }
     }
     writes.passes.push(planned);

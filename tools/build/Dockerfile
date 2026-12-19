@@ -16,6 +16,6 @@ RUN git clone --filter=blob:none https://github.com/rlaphoenix/hacBrewPack.git /
 
 RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | \
     sh -s -- -y --profile minimal --default-toolchain none && \
-    rustup toolchain install nightly-2026-11-25 --profile minimal --component rust-src
+    rustup toolchain install nightly-2026-11-25 --profile minimal --component rust-src,clippy
 
 WORKDIR /work

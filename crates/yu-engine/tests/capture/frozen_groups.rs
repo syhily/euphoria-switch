@@ -187,8 +187,10 @@ pub(super) fn filled_group_copy_soft_and_save() {
 }
 
 #[test]
-#[ignore = "requires a GPU adapter"]
 pub(super) fn filled_group_copy_gpu() {
+    if !yu_render::wgpu::gpu_adapter_available() {
+        return;
+    }
     for kind in ["COPY", "COPY2"] {
         for visible in [true, false] {
             let (frame, versions) = frozen_group_versions(kind, visible);

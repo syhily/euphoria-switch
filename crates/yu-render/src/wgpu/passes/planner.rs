@@ -23,7 +23,6 @@ use crate::wgpu::passes::PlannedPass;
 use crate::wgpu::passes::pick_filter;
 use crate::wgpu::passes::push_quad_uv;
 use crate::wgpu::passes::status_reason;
-use crate::wgpu::passes::supported_blend;
 use crate::wgpu::pipelines::PipelineCache;
 use crate::wgpu::surfaces::Contents;
 use crate::wgpu::surfaces::TexRef;
@@ -49,7 +48,6 @@ pub(crate) struct Planner<'a> {
 
     pub(crate) views: &'a BTreeMap<u64, wgpu::TextureView>,
     pub(crate) transition_bind_groups: &'a mut Vec<wgpu::BindGroup>,
-    pub(crate) transition_buffers: &'a mut Vec<wgpu::Buffer>,
     pub(crate) dst_width: u32,
     pub(crate) dst_height: u32,
 
@@ -59,7 +57,7 @@ pub(crate) struct Planner<'a> {
 }
 
 impl Planner<'_> {
-    pub(crate) fn skip(&mut self, op: &Op, reason: impl Into<String>) {
+    pub(crate) fn skip(&mut self, op: &Op, reason: impl crate::core::report::IntoSkip) {
         if self.counted {
             self.acc.skip(op, reason);
         }
@@ -84,10 +82,7 @@ impl Planner<'_> {
             self.skip(op, why);
             return Ok(());
         }
-        let Some(blend) = supported_blend(layer.blend) else {
-            self.skip(op, format!("blend.{}", layer.blend.name()));
-            return Ok(());
-        };
+        let blend = layer.blend.engine_effective();
 
         let from = match self.transition_source(transition.from_layer.as_ref(), &transition.from) {
             Ok(value) => value,
@@ -177,7 +172,6 @@ impl Planner<'_> {
                 .create_transition_bind_group(self.ctx, &from_texture, &mask_texture, filter, &uniform)?;
         let bind_index = self.transition_bind_groups.len() as u32;
         self.transition_bind_groups.push(group);
-        self.transition_buffers.push(uniform);
         let (x, y) = (layer.transform.x, layer.transform.y);
         let (scale_x, scale_y) = layer.affine_scale();
         let draw_w = draw_w * scale_x;

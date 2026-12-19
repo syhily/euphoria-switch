@@ -72,8 +72,10 @@ fn last_reader_releases_copies_from_an_earlier_frame() {
 }
 
 #[test]
-#[ignore = "requires a GPU adapter"]
 fn hidden_scaled_surface_uploads_only_when_read() {
+    if !yu_render::wgpu::gpu_adapter_available() {
+        return;
+    }
     let table = screen_copy_table();
     let mut gfx = GfxState::new(table.clone(), GfxConfig::new(Viewport::new(5, 4)));
     let mut gpu = WgpuRenderer::new(empty_store()).unwrap();
@@ -235,8 +237,10 @@ fn command_oracle() {
 }
 
 #[test]
-#[ignore = "requires a GPU adapter"]
 fn gpu_command_oracle() {
+    if !yu_render::wgpu::gpu_adapter_available() {
+        return;
+    }
     let mut runner = Runner::new(true);
     parameterized(&mut runner);
     cropped_glyph_cases(&mut runner);

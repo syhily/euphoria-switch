@@ -2,32 +2,6 @@ use crate::wgpu::device::GpuContext;
 use crate::wgpu::pipelines::FilterKind;
 use crate::wgpu::pipelines::TARGET_FORMAT;
 use crate::wgpu::textures::Vertex;
-pub(super) fn texture_entry(binding: u32) -> wgpu::BindGroupLayoutEntry {
-    wgpu::BindGroupLayoutEntry {
-        binding,
-        visibility: wgpu::ShaderStages::FRAGMENT,
-        ty: wgpu::BindingType::Texture {
-            sample_type: wgpu::TextureSampleType::Float { filterable: true },
-            view_dimension: wgpu::TextureViewDimension::D2,
-            multisampled: false,
-        },
-        count: None,
-    }
-}
-
-pub(super) fn texture_entry_unfilterable(binding: u32) -> wgpu::BindGroupLayoutEntry {
-    wgpu::BindGroupLayoutEntry {
-        binding,
-        visibility: wgpu::ShaderStages::FRAGMENT,
-        ty: wgpu::BindingType::Texture {
-            sample_type: wgpu::TextureSampleType::Float { filterable: false },
-            view_dimension: wgpu::TextureViewDimension::D2,
-            multisampled: false,
-        },
-        count: None,
-    }
-}
-
 pub(super) fn fullscreen_pipeline(
     ctx: &GpuContext,
     label: &str,
@@ -59,15 +33,6 @@ pub(super) fn fullscreen_pipeline(
         }),
         cache: None,
     })
-}
-
-pub(super) fn sampler_entry(binding: u32) -> wgpu::BindGroupLayoutEntry {
-    wgpu::BindGroupLayoutEntry {
-        binding,
-        visibility: wgpu::ShaderStages::FRAGMENT,
-        ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
-        count: None,
-    }
 }
 
 pub(super) fn vertex_state(shader: &wgpu::ShaderModule) -> wgpu::VertexState<'_> {

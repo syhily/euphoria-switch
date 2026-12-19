@@ -1,3 +1,4 @@
+use yu_diag::Diag;
 use yu_gfx::ImageAction;
 use yu_gfx::ImageOp;
 use yu_gfx::LayerId;
@@ -16,7 +17,7 @@ pub(crate) fn apply_filters_op(
     target: &LayerId,
     image: &ImageOp,
     target_fallback: Option<&TextureRef>,
-) -> Result<Option<Content>, String> {
+) -> Result<Option<Content>, Diag> {
     let PixelOpEnv {
         ctx,
         frame,
@@ -107,9 +108,7 @@ pub(crate) fn apply_filters_op(
         }
         let (x1, y1) = (i64::from(width) - 1, i64::from(height) - 1);
         let rows = (y1 + 1) / 2;
-        pipelines
-            .ensure_transform_pipeline(ctx)
-            .map_err(|d| format!("{}: {}", d.code, d.detail))?;
+        pipelines.ensure_transform_pipeline(ctx)?;
         let mut current = base.tex.clone();
         for it in 0..passes {
             let nx = (x1 - it + 1) / 2;
@@ -119,15 +118,13 @@ pub(crate) fn apply_filters_op(
             for dir in 0..2u32 {
                 let out = surfaces.acquire(ctx, width, height, "diffusion pass")?;
                 let base_k = surfaces.diffusion_blocks();
-                let bind = pipelines
-                    .create_transform_bind_group_n(
-                        ctx,
-                        &current.view,
-                        [20, 0, 0, 0],
-                        [0.0; 4],
-                        [dir, it as u32, base_k, nx as u32],
-                    )
-                    .map_err(|diag| format!("{}: {}", diag.code, diag.detail))?;
+                let bind = pipelines.create_transform_bind_group_n(
+                    ctx,
+                    &current.view,
+                    [20, 0, 0, 0],
+                    [0.0; 4],
+                    [dir, it as u32, base_k, nx as u32],
+                )?;
                 writes.fullscreen(&out, bind, AuxPipeline::Transform);
                 surfaces.stats_mut().surface_passes += 1;
                 surfaces.advance_diffusion_blocks((rows * nx) as u32);
@@ -150,18 +147,12 @@ pub(crate) fn apply_filters_op(
             return Ok(None);
         }
         let radius = image.set.as_ref().and_then(|v| v.as_int()).unwrap_or(0).max(1) as i32;
-        pipelines
-            .ensure_transform_pipeline(ctx)
-            .map_err(|d| format!("{}: {}", d.code, d.detail))?;
+        pipelines.ensure_transform_pipeline(ctx)?;
         let mid = surfaces.acquire(ctx, width, height, "blur horizontal")?;
         let out = surfaces.acquire(ctx, width, height, "blur vertical")?;
-        let bind_x = pipelines
-            .create_transform_bind_group(ctx, &base.tex.view, [10, radius, 0, 0], [0.0; 4])
-            .map_err(|diag| format!("{}: {}", diag.code, diag.detail))?;
+        let bind_x = pipelines.create_transform_bind_group(ctx, &base.tex.view, [10, radius, 0, 0], [0.0; 4])?;
         writes.fullscreen(&mid, bind_x, AuxPipeline::Transform);
-        let bind_y = pipelines
-            .create_transform_bind_group(ctx, &mid.view, [11, radius, 0, 0], [0.0; 4])
-            .map_err(|diag| format!("{}: {}", diag.code, diag.detail))?;
+        let bind_y = pipelines.create_transform_bind_group(ctx, &mid.view, [11, radius, 0, 0], [0.0; 4])?;
         writes.fullscreen(&out, bind_y, AuxPipeline::Transform);
         surfaces.stats_mut().surface_passes += 2;
         let content = finish_content(surfaces, out, width, height, base.display, None);
@@ -177,9 +168,7 @@ pub(crate) fn apply_filters_op(
         let set = image.set.as_ref().and_then(|v| v.as_int()).unwrap_or(0) as i32;
         let set2 = image.set2.as_ref().and_then(|v| v.as_int()).unwrap_or(0) as i32;
         let out = surfaces.acquire(ctx, width, height, "filter surface")?;
-        pipelines
-            .ensure_transform_pipeline(ctx)
-            .map_err(|d| format!("{}: {}", d.code, d.detail))?;
+        pipelines.ensure_transform_pipeline(ctx)?;
 
         let n = if mode == 19 {
             let hyp = (f64::from(width)).powi(2) + (f64::from(height)).powi(2);
@@ -197,9 +186,7 @@ pub(crate) fn apply_filters_op(
         } else {
             [0.0, 0.0, 0.0, 0.0]
         };
-        let bind = pipelines
-            .create_transform_bind_group_n(ctx, &base.tex.view, [mode, set, set2, 0], m, n)
-            .map_err(|diag| format!("{}: {}", diag.code, diag.detail))?;
+        let bind = pipelines.create_transform_bind_group_n(ctx, &base.tex.view, [mode, set, set2, 0], m, n)?;
         writes.fullscreen(&out, bind, AuxPipeline::Transform);
         surfaces.stats_mut().surface_passes += 1;
         let content = finish_content(surfaces, out, width, height, base.display, None);

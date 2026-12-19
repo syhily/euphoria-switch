@@ -19,8 +19,10 @@ pub(super) fn soft_screen_blend_pixels() {
 }
 
 #[test]
-#[ignore = "requires a GPU adapter"]
 pub(super) fn gpu_normal_mmx_matches_game_capture_within_fixed_pipeline_rounding() {
+    if !yu_render::wgpu::gpu_adapter_available() {
+        return;
+    }
     check_blend_pixels_file(
         repo_str!("/reverse/evidence/cpu_blend_capture_game.tsv"),
         Some(0),
@@ -39,8 +41,10 @@ pub(super) fn gpu_normal_mmx_matches_game_capture_within_fixed_pipeline_rounding
 }
 
 #[test]
-#[ignore = "requires a GPU adapter"]
 pub(super) fn gpu_normal_pixel_does_not_leak_source_red() {
+    if !yu_render::wgpu::gpu_adapter_available() {
+        return;
+    }
     let mut outputs = Vec::new();
     for red in [0, 255] {
         let pixels = Surface {
@@ -65,8 +69,10 @@ pub(super) fn gpu_normal_pixel_does_not_leak_source_red() {
 }
 
 #[test]
-#[ignore = "requires a GPU adapter"]
 pub(super) fn gpu_screen_blend_pixels() {
+    if !yu_render::wgpu::gpu_adapter_available() {
+        return;
+    }
     check_blend_pixels_gpu_contract(|frame, pixels| {
         yu_render::wgpu::WgpuRenderer::new(patch_store(pixels))
             .unwrap()
@@ -110,8 +116,10 @@ pub(super) fn soft_screen_scale_pixels() {
 }
 
 #[test]
-#[ignore = "requires a GPU adapter"]
 pub(super) fn gpu_screen_scale_pixels() {
+    if !yu_render::wgpu::gpu_adapter_available() {
+        return;
+    }
     check_scale_pixels(|frame, pixels| {
         yu_render::wgpu::WgpuRenderer::new(patch_store(pixels))
             .unwrap()

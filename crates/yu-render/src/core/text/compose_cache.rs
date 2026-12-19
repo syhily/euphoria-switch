@@ -17,7 +17,7 @@ use crate::core::text::content_hash_rgba;
 use crate::core::text::hash::incremental_identity;
 use crate::core::texture::Texture;
 impl TextComposer {
-    pub fn compose_layer_cached(
+    pub fn compose_layer_cached<E>(
         &mut self,
         layer: &LayerId,
         revision: u64,
@@ -25,8 +25,8 @@ impl TextComposer {
         base_dims: (u32, u32),
         draws: &[&TextDraw],
         layout: Option<&TextLayoutFrame>,
-        resolve_base: impl FnOnce() -> Result<Rc<Texture>, String>,
-    ) -> Result<(Option<ComposedLayer>, TextPaintStats), String> {
+        resolve_base: impl FnOnce() -> Result<Rc<Texture>, E>,
+    ) -> Result<(Option<ComposedLayer>, TextPaintStats), E> {
         self.compose_layer_cached_assets(
             layer,
             revision,
@@ -39,7 +39,7 @@ impl TextComposer {
         )
     }
 
-    pub fn compose_layer_cached_assets(
+    pub fn compose_layer_cached_assets<E>(
         &mut self,
         layer: &LayerId,
         revision: u64,
@@ -48,8 +48,8 @@ impl TextComposer {
         draws: &[&TextDraw],
         layout: Option<&TextLayoutFrame>,
         images: &BTreeMap<Vec<u8>, Rc<Texture>>,
-        resolve_base: impl FnOnce() -> Result<Rc<Texture>, String>,
-    ) -> Result<(Option<ComposedLayer>, TextPaintStats), String> {
+        resolve_base: impl FnOnce() -> Result<Rc<Texture>, E>,
+    ) -> Result<(Option<ComposedLayer>, TextPaintStats), E> {
         if layout.is_some() && !draws.is_empty() {
             self.forget_compose_cache(layer);
             let base = resolve_base()?;
@@ -68,7 +68,7 @@ impl TextComposer {
         self.compose_layer_cached_draws(layer, revision, base_key, base_dims, draws, images, resolve_base)
     }
 
-    pub(crate) fn compose_layer_cached_draws(
+    pub(crate) fn compose_layer_cached_draws<E>(
         &mut self,
         layer: &LayerId,
         revision: u64,
@@ -76,8 +76,8 @@ impl TextComposer {
         base_dims: (u32, u32),
         draws: &[&TextDraw],
         images: &BTreeMap<Vec<u8>, Rc<Texture>>,
-        resolve_base: impl FnOnce() -> Result<Rc<Texture>, String>,
-    ) -> Result<(Option<ComposedLayer>, TextPaintStats), String> {
+        resolve_base: impl FnOnce() -> Result<Rc<Texture>, E>,
+    ) -> Result<(Option<ComposedLayer>, TextPaintStats), E> {
         if draws.is_empty() {
             return Ok((None, TextPaintStats::default()));
         }

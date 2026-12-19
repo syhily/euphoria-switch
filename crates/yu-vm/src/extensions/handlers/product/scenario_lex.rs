@@ -10,7 +10,7 @@ use crate::vm::ExecState;
 impl Vm {
     pub(super) fn product_com_scenario_lex(
         &mut self,
-        st: &mut ExecState,
+        st: &ExecState,
         com: i64,
         target: Option<crate::expr::LValue>,
         pstr: Option<Vec<u8>>,

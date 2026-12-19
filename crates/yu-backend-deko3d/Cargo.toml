@@ -8,21 +8,21 @@ publish = false
 
 [dependencies]
 yu-shader = { path = "../yu-shader" }
-naga = { version = "31", features = ["glsl-out"] }
-arrayvec = { version = "0.7", default-features = false }
-raw-window-handle = "0.6"
-parking_lot = "0.12"
-log = "0.4"
-sha2 = "0.10"
-wgpu-hal = { version = "31", default-features = false }
-wgpu-types = { version = "31", default-features = false }
+naga = { workspace = true, features = ["glsl-out"] }
+arrayvec = { workspace = true, default-features = false }
+raw-window-handle.workspace = true
+parking_lot.workspace = true
+log.workspace = true
+sha2.workspace = true
+wgpu-hal = { workspace = true, default-features = false }
+wgpu-types = { workspace = true, default-features = false }
 
 [lib]
 name = "yu_backend_deko3d"
 path = "src/lib.rs"
 
 [target.'cfg(target_os = "horizon")'.dependencies]
-wgpu = "31"
+wgpu.workspace = true
 
 [lints]
 workspace = true

@@ -235,8 +235,10 @@ fn cold_sheet_failure_preserves_target_until_rebind() {
 }
 
 #[test]
-#[ignore = "requires a GPU adapter"]
 fn cold_sheet_gpu() {
+    if !yu_render::wgpu::gpu_adapter_available() {
+        return;
+    }
     cold_sheet_cases(&mut Runner::new(true));
 }
 

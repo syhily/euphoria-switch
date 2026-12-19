@@ -7,6 +7,7 @@ use yu_gfx::LayerId;
 use yu_gfx::Op;
 use yu_gfx::TextureRef;
 
+use crate::core::IntoSkip;
 use crate::core::RenderReport;
 use crate::core::SkippedOp;
 use crate::core::Surface;
@@ -27,7 +28,7 @@ pub(crate) struct RenderState<'a> {
     pub(crate) text_override_ids: BTreeSet<LayerId>,
 
     pub(crate) text_composed: BTreeSet<LayerId>,
-    pub(crate) skipped: BTreeMap<(&'static str, String, String), u32>,
+    pub(crate) skipped: BTreeMap<(&'static str, String, String, String), u32>,
 
     pub(crate) failed_targets: BTreeSet<Vec<u8>>,
     pub(crate) report: RenderReport,
@@ -69,6 +70,7 @@ impl<'a> RenderState<'a> {
                 text_glyphs: 0,
                 text_missing: 0,
                 text_diags: Vec::new(),
+                diags: Vec::new(),
                 filter_mag: frame.filter.mag.as_str(),
                 filter_min: frame.filter.min.as_str(),
                 filter_mip: frame.filter.mip.as_str(),
@@ -78,12 +80,16 @@ impl<'a> RenderState<'a> {
         }
     }
 
-    pub(crate) fn skip_op(&mut self, op: &Op, reason: impl Into<String>) {
+    pub(crate) fn skip_op(&mut self, op: &Op, reason: impl IntoSkip) {
         self.report.skipped_ops_total += 1;
         if let Some(target) = texture_target_bytes(op) {
             self.failed_targets.insert(target.to_vec());
         }
-        let key = (op_kind(op), reason.into(), op_target(op));
+        let (code, detail, diag) = reason.into_skip();
+        if let Some(diag) = diag {
+            self.report.diags.push(diag);
+        }
+        let key = (op_kind(op), code, detail, op_target(op));
         *self.skipped.entry(key).or_insert(0) += 1;
     }
 
@@ -91,9 +97,10 @@ impl<'a> RenderState<'a> {
         self.report.skipped = self
             .skipped
             .into_iter()
-            .map(|((kind, reason, target), count)| SkippedOp {
+            .map(|((kind, reason, detail, target), count)| SkippedOp {
                 kind,
                 reason,
+                detail,
                 target,
                 count,
             })

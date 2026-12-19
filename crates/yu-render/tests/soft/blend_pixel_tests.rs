@@ -1,7 +1,6 @@
 use yu_gfx::BlendMode;
 use yu_gfx::surface::composite::blend_pixel;
 use yu_gfx::surface::composite::mul255;
-use yu_render::soft::render::*;
 
 use crate::support::stage_reduce;
 
@@ -66,12 +65,6 @@ fn d3d9_equation_from_state(
 #[test]
 fn blend_pixel_matches_generic_d3d9_equation_from_state_table() {
     for mode in BlendMode::ALL {
-        assert_eq!(
-            supported_blend(mode).is_some(),
-            mode.fixed_state().is_some(),
-            "mode {} executable set disagrees with the state table",
-            mode.code()
-        );
         let Some(state) = mode.fixed_state() else {
             continue;
         };

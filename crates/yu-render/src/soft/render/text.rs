@@ -72,7 +72,7 @@ pub(super) fn compose_source_texts(
     let (composed, _stats) =
         st.text
             .compose_layer_cached_assets(&key, texts_signature, base_key, dims, &draws, None, &images, || {
-                Ok(Rc::clone(&base))
+                Ok::<_, String>(Rc::clone(&base))
             })?;
     Ok(composed.map_or(base, |composed| composed.texture))
 }

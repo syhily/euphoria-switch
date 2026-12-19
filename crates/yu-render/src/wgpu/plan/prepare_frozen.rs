@@ -8,7 +8,6 @@ use yu_gfx::CopyId;
 
 use crate::core::TextureStore;
 use crate::wgpu::device::GpuContext;
-use crate::wgpu::device::code;
 use crate::wgpu::passes::FramePlan;
 use crate::wgpu::passes::PaintCmd;
 use crate::wgpu::passes::PlannedPass;
@@ -57,7 +56,6 @@ pub(in crate::wgpu) fn prepare_frozen(
         vertices: &mut plan.vertices,
         aux: &mut plan.aux_bind_groups,
         transition: &mut plan.transition_bind_groups,
-        transition_buffers: &mut plan.transition_buffers,
         views: &mut plan.views,
         textures: &mut plan.textures,
         keepalive: &mut keepalive,
@@ -93,8 +91,7 @@ pub(in crate::wgpu) fn prepare_frozen(
                         (canvas.width, canvas.height),
                         origin,
                         (size.width, size.height),
-                    )
-                    .map_err(|detail| Diag::fatal(code::TARGET, yu_diag::Boundary::Platform).with_detail(detail))?;
+                    )?;
                     crops.insert(key, Rc::clone(&tex));
                     tex
                 };
@@ -109,9 +106,7 @@ pub(in crate::wgpu) fn prepare_frozen(
             targets.set_snapshot(id, gpu.shared(tex).expect("solid color texture"));
             continue;
         }
-        let out = surfaces
-            .acquire(ctx, width, height, "frozen fill")
-            .map_err(|detail| Diag::fatal(code::TARGET, yu_diag::Boundary::Platform).with_detail(detail))?;
+        let out = surfaces.acquire(ctx, width, height, "frozen fill")?;
         let mut pass = PlannedPass {
             target: Some(PlannedTarget::Commands),
             ..PlannedPass::default()

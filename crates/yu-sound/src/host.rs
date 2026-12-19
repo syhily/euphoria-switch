@@ -41,7 +41,7 @@ impl SoundHostTrait for SoundHost {
     fn apply_event(&mut self, ev: &VmEvent) {
         match ev {
             VmEvent::FrameStart { frame } => {
-                self.state.lock().unwrap().set_frame(*frame);
+                SoundState::lock(&self.state).set_frame(*frame);
             }
             VmEvent::DomainCall {
                 domain: Domain::Sound,
@@ -80,7 +80,7 @@ impl SoundHostTrait for SoundHost {
                                 _ => {}
                             }
                         }
-                        self.state.lock().unwrap().apply_sound(&cmd);
+                        SoundState::lock(&self.state).apply_sound(&cmd);
                     }
                     "SOUNDEND" => {
                         let id = args
@@ -91,7 +91,7 @@ impl SoundHostTrait for SoundHost {
                                 _ => None,
                             });
                         if let Some(id) = id {
-                            self.state.lock().unwrap().apply_soundend(&id);
+                            SoundState::lock(&self.state).apply_soundend(&id);
                         }
                     }
 
@@ -103,7 +103,7 @@ impl SoundHostTrait for SoundHost {
     }
 
     fn advance(&mut self, now_ms: u32) {
-        self.state.lock().unwrap().advance(now_ms);
+        SoundState::lock(&self.state).advance(now_ms);
     }
 
     fn query(&mut self, command: &str, args: &[ArgValue]) -> Result<Value, Diag> {
@@ -143,7 +143,7 @@ impl SoundHostTrait for SoundHost {
         let Some(id) = id else {
             return Err(error::recoverable(code::ARG_MISSING, "SOUNDINFO missing ID"));
         };
-        self.state.lock().unwrap().query(&id, &fields)
+        SoundState::lock(&self.state).query(&id, &fields)
     }
 }
 
@@ -152,5 +152,5 @@ fn number(v: &Value) -> Option<i64> {
 }
 
 fn arg_type(state: &Arc<Mutex<SoundState>>, name: &str, v: &Value) {
-    state.lock().unwrap().report_arg_type(name, v);
+    SoundState::lock(state).report_arg_type(name, v);
 }

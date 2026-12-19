@@ -7,7 +7,7 @@ use crate::vm::plan::Plan;
 impl Vm {
     pub(super) fn run_assign_plan(
         &mut self,
-        st: &mut ExecState,
+        st: &ExecState,
         script_id: u32,
         plan: Plan,
     ) -> Result<Option<StepOutcome>, VmError> {

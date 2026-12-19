@@ -232,7 +232,9 @@ fn deferred_composite_owns_inputs_until_read_or_release() {
 }
 
 #[test]
-#[ignore = "requires a GPU adapter"]
 fn deferred_composite_gpu() {
+    if !yu_render::wgpu::gpu_adapter_available() {
+        return;
+    }
     deferred_composite_cases(&mut Runner::new(true));
 }

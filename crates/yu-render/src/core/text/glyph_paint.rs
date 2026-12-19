@@ -176,7 +176,7 @@ impl TextComposer {
     }
 
     pub(crate) fn paint_image(
-        &mut self,
+        &self,
         dst: &mut [u8],
         w: u32,
         h: u32,

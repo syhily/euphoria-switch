@@ -3,6 +3,9 @@ use std::collections::BTreeSet;
 use std::collections::HashMap;
 use std::sync::Arc;
 
+use yu_diag::Diag;
+
+use crate::core::report::code_diag;
 use crate::wgpu::device::GpuContext;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -170,7 +173,7 @@ impl GlyphAtlas {
         ctx: &GpuContext,
         key: GlyphAtlasKey,
         image: &yu_font::GlyphImage,
-    ) -> Result<(usize, u32, u32, u32, u32), String> {
+    ) -> Result<(usize, u32, u32, u32, u32), Diag> {
         debug_assert_eq!(
             (key.width, key.height),
             (image.width, image.height),
@@ -183,10 +186,10 @@ impl GlyphAtlas {
         }
         let (width, height) = (image.width, image.height);
         if width == 0 || height == 0 {
-            return Err("text.gpu.atlas_empty_glyph".to_string());
+            return Err(code_diag("text.gpu.atlas_empty_glyph"));
         }
         if width > ATLAS_PAGE || height > ATLAS_PAGE {
-            return Err("text.gpu.atlas_glyph_too_large".to_string());
+            return Err(code_diag("text.gpu.atlas_glyph_too_large"));
         }
         let (page_index, x, y) = self.allocate(ctx, width, height)?;
         let page = &mut self.pages[page_index];
@@ -224,7 +227,7 @@ impl GlyphAtlas {
         Ok((page_index, x, y, width, height))
     }
 
-    fn allocate(&mut self, ctx: &GpuContext, width: u32, height: u32) -> Result<(usize, u32, u32), String> {
+    fn allocate(&mut self, ctx: &GpuContext, width: u32, height: u32) -> Result<(usize, u32, u32), Diag> {
         for (index, page) in self.pages.iter_mut().enumerate() {
             if page.x + width > ATLAS_PAGE {
                 page.y += page.row_h;
@@ -253,7 +256,7 @@ impl GlyphAtlas {
             }
         }
         if self.pages.len() >= budget_pages {
-            return Err("text.gpu.atlas_full".to_string());
+            return Err(code_diag("text.gpu.atlas_full"));
         }
         let texture = ctx.device.create_texture(&wgpu::TextureDescriptor {
             texture_binding_view_dimension: None,

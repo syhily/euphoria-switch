@@ -6,8 +6,8 @@ license.workspace = true
 publish = false
 
 [dependencies]
-log = "0.4"
-wgpu = "31"
+log.workspace = true
+wgpu.workspace = true
 yu-engine = { path = "../yu-engine" }
 yu-format = { path = "../yu-format" }
 yu-host = { path = "../yu-host" }

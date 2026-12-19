@@ -9,6 +9,7 @@ use atlas::atlas_page_bytes;
 use yu_diag::Diag;
 use yu_gfx::LayerId;
 
+use crate::core::report::code_diag;
 use crate::wgpu::device::GpuContext;
 use crate::wgpu::surfaces::LayerSurfaces;
 use crate::wgpu::surfaces::TexRef;
@@ -75,51 +76,11 @@ impl TextGpuRenderer {
             label: Some("yu-backend-wgpu text glyph"),
             source: wgpu::ShaderSource::Wgsl(include_str!("shaders/text_glyph.wgsl").into()),
         });
-        let layout = ctx.device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("yu-backend-wgpu text glyph layout"),
-            entries: &[
-                wgpu::BindGroupLayoutEntry {
-                    binding: 0,
-                    visibility: wgpu::ShaderStages::COMPUTE,
-                    ty: wgpu::BindingType::StorageTexture {
-                        access: wgpu::StorageTextureAccess::ReadWrite,
-                        format: wgpu::TextureFormat::Rgba8Unorm,
-                        view_dimension: wgpu::TextureViewDimension::D2,
-                    },
-                    count: None,
-                },
-                wgpu::BindGroupLayoutEntry {
-                    binding: 1,
-                    visibility: wgpu::ShaderStages::COMPUTE,
-                    ty: wgpu::BindingType::Texture {
-                        sample_type: wgpu::TextureSampleType::Uint,
-                        view_dimension: wgpu::TextureViewDimension::D2,
-                        multisampled: false,
-                    },
-                    count: None,
-                },
-                wgpu::BindGroupLayoutEntry {
-                    binding: 2,
-                    visibility: wgpu::ShaderStages::COMPUTE,
-                    ty: wgpu::BindingType::Buffer {
-                        ty: wgpu::BufferBindingType::Storage { read_only: true },
-                        has_dynamic_offset: false,
-                        min_binding_size: None,
-                    },
-                    count: None,
-                },
-                wgpu::BindGroupLayoutEntry {
-                    binding: 3,
-                    visibility: wgpu::ShaderStages::COMPUTE,
-                    ty: wgpu::BindingType::Buffer {
-                        ty: wgpu::BufferBindingType::Uniform,
-                        has_dynamic_offset: false,
-                        min_binding_size: None,
-                    },
-                    count: None,
-                },
-            ],
-        });
+        let layout = crate::wgpu::layout_entries::create_layout(
+            &ctx.device,
+            "yu-backend-wgpu text glyph layout",
+            &crate::wgpu::layout_entries::text_glyph_entries(),
+        );
         let pipeline_layout = ctx.device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("yu-backend-wgpu text glyph pipeline layout"),
             bind_group_layouts: &[Some(&layout)],
@@ -198,9 +159,9 @@ impl TextGpuRenderer {
         identity: u64,
         base: Rc<TexRef>,
         placements: &[crate::core::GlyphPlacement],
-    ) -> Result<(Rc<TexRef>, Vec<TextGpuJob>), String> {
+    ) -> Result<(Rc<TexRef>, Vec<TextGpuJob>), Diag> {
         if placements.is_empty() {
-            return Err("text.gpu.no_glyphs".to_string());
+            return Err(code_diag("text.gpu.no_glyphs"));
         }
         let width = base.width;
         let height = base.height;

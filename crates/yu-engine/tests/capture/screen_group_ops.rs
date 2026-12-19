@@ -137,8 +137,10 @@ pub(super) fn empty_visible_group_covers_its_parent_with_black() {
 }
 
 #[test]
-#[ignore = "requires a GPU adapter"]
 pub(super) fn gpu_screen_group_image_ops_preserve_visible_layers() {
+    if !yu_render::wgpu::gpu_adapter_available() {
+        return;
+    }
     let mut renderer = yu_render::wgpu::WgpuRenderer::new(cgact_transition_store()).unwrap();
     let gfx = screen_group_image_op_state();
     let out = renderer.render_frame(&gfx.frame()).unwrap();

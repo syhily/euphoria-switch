@@ -87,7 +87,7 @@ impl ReadbackCache {
         Ok(())
     }
 
-    fn take_mapped(&mut self) -> Result<Option<Surface>, Diag> {
+    fn take_mapped(&self) -> Result<Option<Surface>, Diag> {
         let (Some(buffer), Some((width, height, padded_row))) = (self.buffer.as_ref(), self.layout) else {
             return Ok(None);
         };

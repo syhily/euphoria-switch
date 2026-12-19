@@ -6,13 +6,13 @@ license.workspace = true
 build = "build.rs"
 
 [dependencies]
-log = "0.4"
+log.workspace = true
 yu-engine = { path = "../yu-engine" }
 yu-model = { path = "../yu-model" }
 yu-render = { path = "../yu-render", features = ["backend-wgpu"] }
 yu-sound = { path = "../yu-sound" }
-raw-window-handle = "0.6"
-wgpu = "31"
+raw-window-handle.workspace = true
+wgpu.workspace = true
 
 [target.'cfg(target_os = "horizon")'.dependencies]
 yu-horizon = { path = "../yu-horizon" }

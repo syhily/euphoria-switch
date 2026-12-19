@@ -17,7 +17,7 @@ use crate::vm::handlers::helpers::copy_chars;
 use crate::vm::handlers::helpers::cut_chars;
 use crate::vm::handlers::helpers::fullwidth_case;
 impl Vm {
-    pub(crate) fn op_varact(&mut self, st: &mut ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
+    pub(crate) fn op_varact(&mut self, st: &ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
         self.varact_calls = self.varact_calls.saturating_add(1);
         if self.prof_commands {
             *self

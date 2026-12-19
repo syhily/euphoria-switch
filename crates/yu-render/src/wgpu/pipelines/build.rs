@@ -36,7 +36,6 @@ impl PipelineCache {
         warm!(self.ensure_merge_pipeline(ctx, false));
         warm!(self.ensure_merge_pipeline(ctx, true));
         warm!(self.ensure_psc_pipeline(ctx, BlendMode::Normal));
-        warm!(self.ensure_psd_pipeline(ctx, BlendMode::Normal));
         if failures > 0 {
             log::debug!(
                 target : "yu-render",
@@ -50,7 +49,6 @@ impl PipelineCache {
             bind_group_layout,
             layout,
             transition_psc_shader,
-            transition_psd_shader,
             transition_mask_normal_shader,
             transition_layout,
             transition_pipeline_layout,
@@ -95,8 +93,6 @@ impl PipelineCache {
             transition_psc_pipelines: BTreeMap::new(),
             transition_mask_normal_shader,
             transition_mask_normal_pipelines: [None, None],
-            transition_psd_shader,
-            transition_psd_pipelines: BTreeMap::new(),
             scale_layout,
             scale_pipeline_layout,
             scale_shaders: [scale_psb_shader, scale_psa_shader],

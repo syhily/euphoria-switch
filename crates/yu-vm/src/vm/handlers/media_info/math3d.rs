@@ -10,7 +10,7 @@ use crate::vm::Vm;
 use crate::vm::VmError;
 use crate::vm::handlers::helpers::math3d_project;
 impl Vm {
-    pub(crate) fn op_math3d(&mut self, st: &mut ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
+    pub(crate) fn op_math3d(&mut self, st: &ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
         if cmd.windows.len() < 2 {
             return Err(diag::fatal(
                 code::rt::CMD_WINDOWS,

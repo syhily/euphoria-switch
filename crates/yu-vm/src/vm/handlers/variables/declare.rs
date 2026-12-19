@@ -13,7 +13,7 @@ use crate::vm::VmError;
 use crate::vm::handlers::helpers::target_var;
 use crate::vm::handlers::helpers::windows_error;
 impl Vm {
-    pub(crate) fn op_declare(&mut self, st: &mut ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
+    pub(crate) fn op_declare(&mut self, st: &ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
         if cmd.windows.is_empty() {
             return Err(windows_error(cmd, "the declare command is missing its variable window").into());
         }

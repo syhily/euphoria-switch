@@ -3,6 +3,7 @@ use std::collections::BTreeSet;
 use std::collections::HashMap;
 use std::rc::Rc;
 
+use yu_diag::Diag;
 use yu_gfx::CompositorFrame;
 use yu_gfx::ImageOp;
 use yu_gfx::Layer;
@@ -11,6 +12,7 @@ use yu_gfx::TextureRef;
 
 use crate::core::TextComposer;
 use crate::core::TextureStore;
+use crate::core::report::code_diag;
 use crate::wgpu::LayerSurfaces;
 use crate::wgpu::PipelineCache;
 use crate::wgpu::device::GpuContext;
@@ -55,7 +57,7 @@ pub(crate) fn apply_image(
     pass_target: &LayerId,
     force_materialize: bool,
     image: &ImageOp,
-) -> Result<(), String> {
+) -> Result<(), Diag> {
     let ImageApplyInput {
         ctx,
         frame,
@@ -79,7 +81,7 @@ pub(crate) fn apply_image(
     } = input;
     let target = image.target.as_ref().unwrap_or(&image.source);
     if target != pass_target {
-        return Err("gfx.imageop.target.mismatch".to_string());
+        return Err(code_diag("gfx.imageop.target.mismatch"));
     }
 
     let target_fallback = if target == &image.source {

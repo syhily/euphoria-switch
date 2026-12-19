@@ -5,6 +5,7 @@ use yu_gfx::CompositorFrame;
 use yu_gfx::Op;
 
 use crate::core::AssetIssue;
+use crate::core::IntoSkip;
 use crate::core::RenderReport;
 use crate::core::SkippedOp;
 use crate::wgpu::passes::op_kind;
@@ -22,7 +23,8 @@ pub(crate) struct Accum {
     pub(crate) ops_total: usize,
     pub(crate) ops_drawn: usize,
     pub(crate) skipped_ops_total: u32,
-    pub(crate) skipped: BTreeMap<(&'static str, String, String), u32>,
+    pub(crate) skipped: BTreeMap<(&'static str, String, String, String), u32>,
+    pub(crate) diags: Vec<yu_diag::Diag>,
 
     pub(crate) failed_targets: BTreeSet<Vec<u8>>,
     pub(crate) skipped_text: usize,
@@ -52,6 +54,7 @@ impl Accum {
             ops_drawn: 0,
             skipped_ops_total: 0,
             skipped: BTreeMap::new(),
+            diags: Vec::new(),
             failed_targets: BTreeSet::new(),
             skipped_text: frame.text.iter().filter(|t| t.flags.is_none()).count(),
             text_draws: 0,
@@ -66,12 +69,16 @@ impl Accum {
         }
     }
 
-    pub(crate) fn skip(&mut self, op: &Op, reason: impl Into<String>) {
+    pub(crate) fn skip(&mut self, op: &Op, reason: impl IntoSkip) {
         self.skipped_ops_total += 1;
         if let Some(target) = texture_target_bytes(op) {
             self.failed_targets.insert(target.to_vec());
         }
-        let key = (op_kind(op), reason.into(), op_target(op));
+        let (code, detail, diag) = reason.into_skip();
+        if let Some(diag) = diag {
+            self.diags.push(diag);
+        }
+        let key = (op_kind(op), code, detail, op_target(op));
         *self.skipped.entry(key).or_insert(0) += 1;
     }
 
@@ -96,9 +103,10 @@ impl Accum {
             skipped: self
                 .skipped
                 .into_iter()
-                .map(|((kind, reason, target), count)| SkippedOp {
+                .map(|((kind, reason, detail, target), count)| SkippedOp {
                     kind,
                     reason,
+                    detail,
                     target,
                     count,
                 })
@@ -110,6 +118,7 @@ impl Accum {
             text_glyphs: self.text_glyphs,
             text_missing: self.text_missing,
             text_diags: self.text_diags,
+            diags: self.diags,
             filter_mag: self.filter_mag,
             filter_min: self.filter_min,
             filter_mip: self.filter_mip,

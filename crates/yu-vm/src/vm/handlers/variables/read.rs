@@ -9,7 +9,7 @@ use crate::vm::Vm;
 use crate::vm::VmError;
 impl Vm {
     pub(crate) fn read_string_var<'a>(
-        &'a mut self,
+        &'a self,
         st: &ExecState,
         var: VarRef,
         indices: &[i64],

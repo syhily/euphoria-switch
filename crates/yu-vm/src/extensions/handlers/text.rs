@@ -13,7 +13,7 @@ use crate::vm::Vm;
 use crate::vm::VmError;
 
 impl Vm {
-    pub(crate) fn extension_op_text_file(&mut self, st: &mut ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
+    pub(crate) fn extension_op_text_file(&mut self, st: &ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
         let names: &[String] = &cmd.param_names;
         let mut file: Option<Vec<u8>> = None;
         let mut target: Option<LValue> = None;

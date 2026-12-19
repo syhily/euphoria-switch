@@ -3,7 +3,6 @@ use std::collections::HashMap;
 use std::rc::Rc;
 
 use wgpu::BindGroup;
-use wgpu::Buffer;
 use wgpu::Texture;
 use wgpu::TextureView;
 use yu_diag::Diag;
@@ -37,7 +36,6 @@ pub(crate) struct DeferredTargetsInput<'a> {
     pub(crate) targets: &'a mut TargetSet,
     pub(crate) textures_map: &'a mut BTreeMap<u64, Texture>,
     pub(crate) transition_bind_groups: &'a mut Vec<BindGroup>,
-    pub(crate) transition_buffers: &'a mut Vec<Buffer>,
     pub(crate) vertices: &'a mut Vec<Vertex>,
     pub(crate) views: &'a mut BTreeMap<u64, TextureView>,
 }
@@ -56,7 +54,6 @@ pub(crate) fn prepare_deferred_targets(input: DeferredTargetsInput<'_>) -> Resul
         targets,
         textures_map,
         transition_bind_groups,
-        transition_buffers,
         vertices,
         views,
     } = input;
@@ -79,7 +76,6 @@ pub(crate) fn prepare_deferred_targets(input: DeferredTargetsInput<'_>) -> Resul
                 vertices: &mut *vertices,
                 aux: &mut *aux,
                 transition: &mut *transition_bind_groups,
-                transition_buffers: &mut *transition_buffers,
                 views: &mut *views,
                 textures: &mut *textures_map,
                 keepalive: &mut *keepalive,

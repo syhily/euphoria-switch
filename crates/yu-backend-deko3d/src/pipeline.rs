@@ -2,7 +2,6 @@ use std::boxed::Box;
 use std::sync::Arc;
 use std::vec::Vec;
 
-use naga::back::glsl;
 use wgpu_hal as hal;
 use wgpu_types as wgt;
 
@@ -49,13 +48,7 @@ pub(crate) struct GroupLayout {
 #[derive(Debug)]
 pub struct PipelineLayout {
     pub(crate) groups: Box<[GroupLayout]>,
-    binding_map: glsl::BindingMap,
-}
-
-impl PipelineLayout {
-    fn slot(&self, br: &naga::ResourceBinding) -> u8 {
-        self.groups[br.group as usize].slots[br.binding as usize]
-    }
+    pub(crate) binding_map: naga::back::glsl::BindingMap,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -91,13 +84,7 @@ pub(crate) struct CompiledStage {
     pub(crate) cost: (u32, u32, u32),
 }
 
-#[derive(Debug, Default, Clone)]
-pub(crate) struct Sampling {
-    pub(crate) textures: Vec<(u8, u8, Option<u8>)>,
-    pub(crate) images: Vec<u8>,
-}
-
-const SPLIT_GROUP: u32 = 0xffff;
+pub(crate) use yu_shader::pipeline::StageSampling as Sampling;
 
 const LAST_UNIT: u8 = DK_NUM_TEXTURE_BINDINGS as u8 - 1;
 

@@ -262,7 +262,7 @@ impl Review {
             scenes: &scenes,
             skipped: &skipped,
             views,
-        })?;
+        });
 
         progress::stage("restoring session progress");
         store.restore(&mut public, &docs, &scenes)?;

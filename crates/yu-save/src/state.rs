@@ -138,7 +138,7 @@ pub fn script_visible_root(root: &Path) -> PathBuf {
         .unwrap_or_else(|_| PathBuf::from(text))
 }
 
-fn snapshot_payload(snap: &VarSnapshot) -> Result<yu_format::save::yssd::YssdValue, Diag> {
+fn snapshot_payload(snap: &VarSnapshot) -> yu_format::save::yssd::YssdValue {
     let ty = match snap.ty {
         ElemType::Int => yu_format::save::yssd::YssdValueType::Int,
         ElemType::Float => yu_format::save::yssd::YssdValueType::Flt,
@@ -158,11 +158,11 @@ fn snapshot_payload(snap: &VarSnapshot) -> Result<yu_format::save::yssd::YssdVal
             (ElemType::Str, _) => data.extend_from_slice(&0u32.to_le_bytes()),
         }
     }
-    Ok(yu_format::save::yssd::YssdValue {
+    yu_format::save::yssd::YssdValue {
         ty,
         dims: snap.dims.clone(),
         data,
-    })
+    }
 }
 
 fn elect_version(samples: &[(String, u32)]) -> Option<u32> {

@@ -17,7 +17,7 @@ use crate::vm::handlers::variables::writable_pad_name;
 impl Vm {
     pub(super) fn assign_system_var(
         &mut self,
-        st: &mut ExecState,
+        st: &ExecState,
         lval: &crate::expr::LValue,
         cmd: &Cmd,
     ) -> Result<Option<StepOutcome>, VmError> {

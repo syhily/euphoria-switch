@@ -11,7 +11,7 @@ use crate::vm::ExecState;
 use crate::vm::Vm;
 use crate::vm::VmError;
 impl Vm {
-    pub(crate) fn op_movieinfo(&mut self, st: &mut ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
+    pub(crate) fn op_movieinfo(&mut self, st: &ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
         let params: &[String] = &cmd.param_names;
         let mut targets: Vec<crate::expr::LValue> = Vec::new();
         let mut event_args: Vec<ArgValue> = Vec::new();

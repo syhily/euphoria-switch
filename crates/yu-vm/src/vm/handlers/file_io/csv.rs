@@ -15,7 +15,7 @@ use crate::vm::handlers::helpers::flat_indices;
 use crate::vm::handlers::helpers::parse_csv_cells;
 use crate::vm::handlers::helpers::parse_csv_cells_lined;
 impl Vm {
-    pub(crate) fn op_csv(&mut self, st: &mut ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
+    pub(crate) fn op_csv(&mut self, st: &ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
         let names: &[String] = &cmd.param_names;
         let mut file: Option<Vec<u8>> = None;
         let mut target: Option<crate::expr::LValue> = None;
@@ -133,7 +133,7 @@ impl Vm {
         Ok(())
     }
 
-    pub(crate) fn op_csvinfo(&mut self, st: &mut ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
+    pub(crate) fn op_csvinfo(&mut self, st: &ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
         let names: &[String] = &cmd.param_names;
 
         let has_line = names.iter().any(|p| p == "LINE");

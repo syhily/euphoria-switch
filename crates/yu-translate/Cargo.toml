@@ -12,15 +12,15 @@ yu-vm = { path = "../yu-vm" }
 yu-vfs = { path = "../yu-vfs" }
 anyhow = "1"
 base64 = "0.22"
-encoding_rs = "0.8"
+encoding_rs.workspace = true
 getrandom = "0.3"
 pulldown-cmark = { version = "0.13", default-features = false }
 regex = "1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-sha2 = "0.10"
+sha2.workspace = true
 tempfile = "3"
-time = { version = "0.3", features = ["formatting"] }
+time = { workspace = true, features = ["formatting"] }
 tiny_http = "0.12"
 ttf-parser = { version = "0.25", default-features = false, features = ["std"] }
 

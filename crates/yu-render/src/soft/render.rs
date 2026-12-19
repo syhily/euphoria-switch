@@ -18,7 +18,6 @@ use lifecycle::RenderState;
 pub use lifecycle::SoftRenderer;
 pub use lifecycle::frame_has_drawable_output;
 pub use sample::sample;
-use yu_gfx::BlendMode;
 use yu_gfx::CompositorFrame;
 use yu_gfx::CopyId;
 use yu_gfx::Layer;
@@ -159,10 +158,6 @@ fn status_reason(op: &Op) -> Option<&'static str> {
         OpStatus::Executable => None,
         OpStatus::Unimplemented(why) => Some(why),
     }
-}
-
-pub fn supported_blend(mode: BlendMode) -> Option<BlendMode> {
-    Some(mode.engine_effective())
 }
 
 fn op_kind(op: &Op) -> &'static str {

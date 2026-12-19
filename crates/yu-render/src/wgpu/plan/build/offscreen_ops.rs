@@ -24,7 +24,6 @@ pub(crate) fn plan_offscreen_pass_ops(input: PassOpsInput<'_>) -> Result<(), Dia
         textures,
         trace_geometry,
         transition_bind_groups,
-        transition_buffers,
         vertices,
         views,
     } = input;
@@ -63,7 +62,6 @@ pub(crate) fn plan_offscreen_pass_ops(input: PassOpsInput<'_>) -> Result<(), Dia
                 bases: &mut *bases,
                 views,
                 transition_bind_groups: &mut *transition_bind_groups,
-                transition_buffers: &mut *transition_buffers,
                 dst_width: width,
                 dst_height: height,
                 counted: true,

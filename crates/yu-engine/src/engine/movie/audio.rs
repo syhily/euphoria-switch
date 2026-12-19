@@ -9,7 +9,7 @@ impl Engine {
         let audio_free = self
             .sound
             .as_ref()
-            .and_then(|sound| sound.lock().ok().map(|state| state.movie_audio_free_frames()))
+            .map(|sound| yu_sound::SoundState::lock(sound).movie_audio_free_frames())
             .unwrap_or(usize::MAX);
         let probe = {
             let Some(vm) = self.vm.as_mut() else {
@@ -69,7 +69,7 @@ impl Engine {
                     self.movie_audio_silent_warned = false;
                     self.movie_clock = None;
                     if let Some(sound) = &self.sound {
-                        let mut state = sound.lock().unwrap();
+                        let mut state = yu_sound::SoundState::lock(sound);
                         state.movie_audio_clear();
                         self.movie_audio_stats_base = state.movie_audio_stats();
                     }
@@ -88,7 +88,7 @@ impl Engine {
                     self.movie_audio_samples += probe.samples as u64;
                 }
                 if let Some(sound) = &self.sound {
-                    let mut state = sound.lock().unwrap();
+                    let mut state = yu_sound::SoundState::lock(sound);
 
                     if let Some(info) = probe.info {
                         self.movie_audio_track = true;
@@ -157,16 +157,10 @@ impl Engine {
         let (src_rate, out_rate) = self
             .sound
             .as_ref()
-            .map(|sound| match sound.lock() {
-                Ok(state) => state.movie_audio_rates(),
-                Err(poisoned) => poisoned.into_inner().movie_audio_rates(),
-            })
+            .map(|sound| yu_sound::SoundState::lock(sound).movie_audio_rates())
             .unwrap_or((0, 0));
         let ended = if let Some(sound) = &self.sound {
-            let mut guard = match sound.lock() {
-                Ok(guard) => guard,
-                Err(poisoned) => poisoned.into_inner(),
-            };
+            let mut guard = yu_sound::SoundState::lock(sound);
             let state = &mut *guard;
             let stats = state.movie_audio_stats();
             let base = self.movie_audio_stats_base;
@@ -224,6 +218,6 @@ impl Engine {
     pub fn movie_audio_stats(&self) -> Option<yu_sound::movie::MovieAudioStats> {
         self.sound
             .as_ref()
-            .and_then(|sound| sound.lock().ok().map(|state| state.movie_audio_stats()))
+            .map(|sound| yu_sound::SoundState::lock(sound).movie_audio_stats())
     }
 }

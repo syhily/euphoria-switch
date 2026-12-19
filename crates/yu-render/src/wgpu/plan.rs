@@ -9,6 +9,9 @@ mod image;
 mod pixel_op;
 mod pixels;
 use image::texref_token;
+use yu_diag::Diag;
+
+use crate::core::report::code_diag;
 mod copy;
 mod text;
 use std::collections::BTreeMap;
@@ -56,7 +59,7 @@ pub(crate) fn resolve_ref(
 
     blank: [u8; 4],
     bases: &mut BTreeMap<(LayerId, u64), Rc<TexRef>>,
-) -> Result<Rc<TexRef>, String> {
+) -> Result<Rc<TexRef>, Diag> {
     let key = (
         id.clone(),
         texref_token(texture) ^ fill_token(fill) ^ fill_token(Some(blank)).rotate_left(17),
@@ -66,22 +69,16 @@ pub(crate) fn resolve_ref(
     }
     let tex: Rc<TexRef> = match texture {
         TextureRef::Movie { asset, frame } => {
-            let gpu_id = gpu
-                .ensure_movie(ctx, textures, asset, *frame)
-                .map_err(|diag| diag.code.to_string())?;
-            gpu.shared(gpu_id).ok_or_else(|| "gpu.asset_missing".to_string())?
+            let gpu_id = gpu.ensure_movie(ctx, textures, asset, *frame)?;
+            gpu.shared(gpu_id).ok_or_else(|| code_diag("gpu.asset_missing"))?
         }
         TextureRef::Asset(key) => {
-            let gpu_id = gpu
-                .ensure_asset(ctx, textures, key)
-                .map_err(|diag| diag.code.to_string())?;
-            gpu.shared(gpu_id).ok_or_else(|| "gpu.asset_missing".to_string())?
+            let gpu_id = gpu.ensure_asset(ctx, textures, key)?;
+            gpu.shared(gpu_id).ok_or_else(|| code_diag("gpu.asset_missing"))?
         }
         TextureRef::SolidBlack1x1 => {
-            let gpu_id = gpu
-                .ensure_solid_color(ctx, fill.unwrap_or(blank))
-                .map_err(|diag| diag.code.to_string())?;
-            let uploaded = gpu.get(gpu_id).ok_or_else(|| "gpu.solid_missing".to_string())?;
+            let gpu_id = gpu.ensure_solid_color(ctx, fill.unwrap_or(blank))?;
+            let uploaded = gpu.get(gpu_id).ok_or_else(|| code_diag("gpu.solid_missing"))?;
             Rc::new(TexRef {
                 id: uploaded.id,
                 width: uploaded.width,
@@ -93,13 +90,13 @@ pub(crate) fn resolve_ref(
         TextureRef::Snapshot(copy_id) => targets
             .snapshot(*copy_id)
             .cloned()
-            .ok_or_else(|| "gfx.copy.source.snapshot_missing".to_string())?,
+            .ok_or_else(|| code_diag("gfx.copy.source.snapshot_missing"))?,
         TextureRef::Offscreen(group) => targets
             .offscreen(group)
             .map(TexRef::from_target)
             .map(Rc::new)
-            .ok_or_else(|| "gfx.copy.source.offscreen_missing".to_string())?,
-        TextureRef::None => return Err("gfx.copy.source.texture_none".to_string()),
+            .ok_or_else(|| code_diag("gfx.copy.source.offscreen_missing"))?,
+        TextureRef::None => return Err(code_diag("gfx.copy.source.texture_none")),
     };
     bases.insert(key, tex.clone());
     Ok(tex)

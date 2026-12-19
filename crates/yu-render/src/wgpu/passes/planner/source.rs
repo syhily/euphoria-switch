@@ -1,7 +1,9 @@
+use yu_diag::Diag;
 use yu_gfx::LayerId;
 use yu_gfx::TextureRef;
 
 use crate::core::SOLID_BLACK_PX;
+use crate::core::report::code_diag;
 use crate::wgpu::passes::planner::Planner;
 use crate::wgpu::passes::view_by_id;
 impl Planner<'_> {
@@ -13,7 +15,7 @@ impl Planner<'_> {
         &mut self,
         id: Option<&LayerId>,
         fallback: &TextureRef,
-    ) -> Result<(u64, u32, u32, [f32; 4], wgpu::TextureView), String> {
+    ) -> Result<(u64, u32, u32, [f32; 4], wgpu::TextureView), Diag> {
         if let Some(id) = id {
             if let Some(content) = self.contents.for_layer(id, fallback).cloned() {
                 return Ok((
@@ -29,7 +31,7 @@ impl Planner<'_> {
                     let view = self
                         .view_of(tex_id)
                         .cloned()
-                        .ok_or_else(|| "transition.source_missing".to_string())?;
+                        .ok_or_else(|| code_diag("transition.source_missing"))?;
                     Ok((tex_id, width, height, [0.0, 0.0, 1.0, 1.0], view))
                 }
                 Err(reason) => Err(reason),
@@ -39,23 +41,19 @@ impl Planner<'_> {
         let view = self
             .view_of(tex_id)
             .cloned()
-            .ok_or_else(|| "transition.source_missing".to_string())?;
+            .ok_or_else(|| code_diag("transition.source_missing"))?;
         Ok((tex_id, width, height, [0.0, 0.0, 1.0, 1.0], view))
     }
 
-    pub(crate) fn group_image(&self, id: &LayerId) -> Result<(u64, u32, u32), String> {
+    pub(crate) fn group_image(&self, id: &LayerId) -> Result<(u64, u32, u32), Diag> {
         let target = self
             .targets
             .offscreen(id)
-            .ok_or_else(|| "gfx.copy.source.offscreen_missing".to_string())?;
+            .ok_or_else(|| code_diag("gfx.copy.source.offscreen_missing"))?;
         Ok((target.id, target.width, target.height))
     }
 
-    pub(crate) fn layer_image(
-        &mut self,
-        id: &LayerId,
-        fallback: Option<&TextureRef>,
-    ) -> Result<(u64, u32, u32), String> {
+    pub(crate) fn layer_image(&mut self, id: &LayerId, fallback: Option<&TextureRef>) -> Result<(u64, u32, u32), Diag> {
         let identity_ok = fallback.is_none_or(|base| self.contents.base_matches(id, Some(base)));
         if identity_ok && let Some(content) = self.contents.get(id) {
             return Ok((content.tex.id, content.width, content.height));
@@ -67,10 +65,10 @@ impl Planner<'_> {
 
         let texture = match (identity_ok, layer) {
             (true, Some(layer)) => &layer.texture,
-            _ => fallback.ok_or_else(|| "gfx.copy.source.gone".to_string())?,
+            _ => fallback.ok_or_else(|| code_diag("gfx.copy.source.gone"))?,
         };
         if matches!(texture, TextureRef::None) {
-            return Err("gfx.copy.source.texture_none".to_string());
+            return Err(code_diag("gfx.copy.source.texture_none"));
         }
         let tex = crate::wgpu::plan::resolve_ref(
             self.ctx,

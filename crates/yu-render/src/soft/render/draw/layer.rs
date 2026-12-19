@@ -12,7 +12,6 @@ use crate::soft::render::lifecycle::RenderState;
 use crate::soft::render::lifecycle::pick_filter;
 use crate::soft::render::scaled_dims;
 use crate::soft::render::status_reason;
-use crate::soft::render::supported_blend;
 use crate::soft::texture::TextureStore;
 pub(crate) fn draw_layer(
     textures: &mut TextureStore,
@@ -35,10 +34,7 @@ pub(crate) fn draw_layer(
         st.skip_op(op, "gfx.parts.unsupported");
         return;
     }
-    let Some(mode) = supported_blend(layer.blend) else {
-        st.skip_op(op, format!("blend.{}", layer.blend.name()));
-        return;
-    };
+    let mode = layer.blend.engine_effective();
     let (scale_x, scale_y) = layer.affine_scale();
 
     let pixel_alpha = layer.alpha_aware
@@ -114,7 +110,7 @@ pub(crate) fn draw_layer(
                 }
                 st.report.ops_drawn += 1;
             }
-            Err(diag) => st.skip_op(op, diag.code.to_string()),
+            Err(diag) => st.skip_op(op, diag),
         },
         TextureRef::Asset(key) => match textures.resolve(key) {
             Ok(texture) => {
@@ -144,7 +140,7 @@ pub(crate) fn draw_layer(
                 }
                 st.report.ops_drawn += 1;
             }
-            Err(diag) => st.skip_op(op, diag.code.to_string()),
+            Err(diag) => st.skip_op(op, diag),
         },
         TextureRef::SolidBlack1x1 => {
             let width = explicit_width.unwrap_or(1);

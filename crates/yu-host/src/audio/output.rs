@@ -85,7 +85,7 @@ impl Audio {
 impl AudioOut for Audio {
     fn attach(&mut self, state: Arc<Mutex<SoundState>>) {
         {
-            let mut guard = state.lock().unwrap_or_else(|error| error.into_inner());
+            let mut guard = yu_sound::SoundState::lock(&state);
             guard.set_external_clock(true);
             guard.set_async_decode(true);
         }
@@ -140,10 +140,7 @@ fn spawn_mixer(mixer: Mixer) -> Result<JoinHandle<()>, String> {
                     queue.0.clear();
                 }
                 let len = frames * CHANNELS;
-                state
-                    .lock()
-                    .unwrap_or_else(|error| error.into_inner())
-                    .render_and_advance(&mut scratch[..len], RATE, CHANNELS);
+                yu_sound::SoundState::lock(&state).render_and_advance(&mut scratch[..len], RATE, CHANNELS);
                 for (output, sample) in samples[..len].iter_mut().zip(&scratch[..len]) {
                     *output = (sample.clamp(-1.0, 1.0) * f32::from(i16::MAX)) as i16;
                 }

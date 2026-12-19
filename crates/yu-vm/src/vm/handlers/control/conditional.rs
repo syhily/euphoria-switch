@@ -109,7 +109,7 @@ impl Vm {
         Ok(StepOutcome::Continue)
     }
 
-    pub(crate) fn eval_condition(&mut self, st: &mut ExecState, w: &CmdWindow) -> Result<bool, VmError> {
+    pub(crate) fn eval_condition(&mut self, st: &ExecState, w: &CmdWindow) -> Result<bool, VmError> {
         match self.eval_window(st, w) {
             Ok(v) => Ok(v.truthy()?),
             Err(d) => {
@@ -184,7 +184,7 @@ impl Vm {
         Ok(StepOutcome::Continue)
     }
 
-    pub(crate) fn op_ifend(&mut self, st: &mut ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
+    pub(crate) fn op_ifend(&self, st: &mut ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
         if st.if_stack.pop().is_none() {
             return Err(diag::fatal(
                 code::rt::CMD_WINDOWS,

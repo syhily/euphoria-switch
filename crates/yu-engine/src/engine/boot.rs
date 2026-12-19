@@ -52,7 +52,7 @@ pub(super) struct StoreSampler {
 
 impl StoreSampler {
     pub(super) fn with_texture<T>(
-        &mut self,
+        &self,
         texture: &TextureRef,
         read: impl FnOnce(&yu_gfx::surface::Texture) -> T,
     ) -> Option<T> {

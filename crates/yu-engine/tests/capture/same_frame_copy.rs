@@ -138,8 +138,10 @@ pub(super) fn same_frame_copy_freezes_each_paint_soft() {
 }
 
 #[test]
-#[ignore = "requires a GPU adapter"]
 pub(super) fn same_frame_copy_freezes_each_paint_gpu() {
+    if !yu_render::wgpu::gpu_adapter_available() {
+        return;
+    }
     for recreate in [false, true] {
         let (gfx, [red, blue]) = same_frame_copies(recreate);
         let frame = gfx.frame();

@@ -1,10 +1,12 @@
 use std::rc::Rc;
 
+use yu_diag::Diag;
 use yu_gfx::CompositorFrame;
 use yu_gfx::ImageOp;
 use yu_gfx::LayerId;
 
 use crate::core::TextureStore;
+use crate::core::report::code_diag;
 use crate::wgpu::LayerSurfaces;
 use crate::wgpu::device::GpuContext;
 use crate::wgpu::plan::source_asset_key;
@@ -25,11 +27,11 @@ pub(crate) fn apply_scale_op(
     source: Content,
     force_bilinear_scale: bool,
     region: Option<(f64, f64, f64, f64)>,
-) -> Result<bool, String> {
+) -> Result<bool, Diag> {
     {
         if image.action.is_scale() {
             let (Some(dw), Some(dh)) = (image.sx, image.sy) else {
-                return Err("gfx.imageop.size.missing".to_string());
+                return Err(code_diag("gfx.imageop.size.missing"));
             };
             if dw <= 0.0 || dh <= 0.0 || dw < 1.0 || dh < 1.0 {
                 return Ok(true);
@@ -50,10 +52,8 @@ pub(crate) fn apply_scale_op(
                         ],
                         yu_gfx::ScaleProfile::default(),
                     );
-                    let id = gpu
-                        .upload(ctx, scaled.width, scaled.height, &scaled.rgba, "fixed-region scale")
-                        .map_err(|diag| diag.code.to_string())?;
-                    let uploaded = gpu.get(id).ok_or_else(|| "gpu.upload_missing".to_string())?;
+                    let id = gpu.upload(ctx, scaled.width, scaled.height, &scaled.rgba, "fixed-region scale")?;
+                    let uploaded = gpu.get(id).ok_or_else(|| code_diag("gpu.upload_missing"))?;
                     let tex = Rc::new(TexRef {
                         id,
                         width: uploaded.width,

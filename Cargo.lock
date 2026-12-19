@@ -2126,6 +2126,7 @@ dependencies = [
  "yu-font",
  "yu-format",
  "yu-gfx",
+ "yu-shader",
  "yu-test-support",
  "yu-vfs",
 ]
@@ -2147,6 +2148,7 @@ version = "2.0.0"
 dependencies = [
  "naga",
  "sha2",
+ "wgpu-types",
 ]
 
 [[package]]
@@ -2155,6 +2157,7 @@ version = "2.0.0"
 dependencies = [
  "hound",
  "lewton",
+ "log",
  "opus-pure",
  "yu-diag",
  "yu-model",

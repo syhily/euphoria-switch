@@ -15,7 +15,6 @@ use yu_gfx::PassTarget;
 use yu_gfx::TextureRef;
 
 use crate::soft::render::Snapshots;
-use crate::soft::render::supported_blend;
 
 pub(super) fn prune_snapshots(snapshots: &mut Snapshots, frame: &CompositorFrame) {
     if snapshots.is_empty() {
@@ -54,14 +53,12 @@ pub(super) fn op_predict_drawable(op: &Op, offscreens: &BTreeMap<&LayerId, bool>
         Op::Group(group) => {
             group.layer.visible
                 && group.layer.parts.is_empty()
-                && supported_blend(group.layer.blend).is_some()
                 && offscreens.get(&group.offscreen).copied().unwrap_or(false)
         }
 
         Op::Transition(transition) => {
             transition.layer.visible
                 && transition.layer.parts.is_empty()
-                && supported_blend(transition.layer.blend).is_some()
                 && matches!(
                     transition.from,
                     TextureRef::Asset(_) | TextureRef::SolidBlack1x1 | TextureRef::Movie { .. }
@@ -73,7 +70,7 @@ pub(super) fn op_predict_drawable(op: &Op, offscreens: &BTreeMap<&LayerId, bool>
 }
 
 pub(super) fn layer_predict_drawable(layer: &Layer, offscreens: &BTreeMap<&LayerId, bool>) -> bool {
-    if !layer.visible || !layer.parts.is_empty() || supported_blend(layer.blend).is_none() {
+    if !layer.visible || !layer.parts.is_empty() {
         return false;
     }
     match &layer.texture {

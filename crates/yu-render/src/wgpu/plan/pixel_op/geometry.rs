@@ -1,8 +1,10 @@
+use yu_diag::Diag;
 use yu_gfx::CompositorFrame;
 use yu_gfx::ImageOp;
 use yu_gfx::LayerId;
 
 use crate::core::TextureStore;
+use crate::core::report::code_diag;
 use crate::wgpu::LayerSurfaces;
 use crate::wgpu::device::GpuContext;
 use crate::wgpu::passes::PlannedPass;
@@ -19,14 +21,14 @@ pub(crate) fn apply_geometry_ops(
     ctx: &GpuContext,
     frame: &CompositorFrame,
     textures: &mut TextureStore,
-    gpu: &mut TextureCache,
+    gpu: &TextureCache,
     surfaces: &mut LayerSurfaces,
     contents: &mut Contents,
     writes: &mut SurfaceWrites<'_>,
     target: &LayerId,
     image: &ImageOp,
     base: Content,
-) -> Result<(), String> {
+) -> Result<(), Diag> {
     if image.action.is_resize() {
         let (x, y, x2, y2) = (
             image.x.unwrap_or(0.0).round() as i64,
@@ -37,10 +39,10 @@ pub(crate) fn apply_geometry_ops(
         let new_w = i64::from(base.width) + x + x2;
         let new_h = i64::from(base.height) + y + y2;
         if new_w < 1 || new_h < 1 {
-            return Err("gfx.imageop.resize.invalid".to_string());
+            return Err(code_diag("gfx.imageop.resize.invalid"));
         }
         if new_w > 0x2000 {
-            return Err("gfx.imageop.resize.too_large".to_string());
+            return Err(code_diag("gfx.imageop.resize.too_large"));
         }
         let (new_w, new_h) = (new_w as u32, new_h as u32);
         let out = surfaces.acquire(ctx, new_w, new_h, "resize surface")?;
@@ -97,8 +99,7 @@ pub(crate) fn apply_geometry_ops(
                     };
                     b
                 } else {
-                    let bounds = crate::wgpu::readback::trim_bounds(ctx, &base.tex.texture, width, height, set)
-                        .map_err(|diag| diag.code.to_string())?;
+                    let bounds = crate::wgpu::readback::trim_bounds(ctx, &base.tex.texture, width, height, set)?;
                     surfaces.stats_mut().cpu_fallbacks += 1;
                     surfaces.set_content_trim_bounds(
                         key,
@@ -137,5 +138,5 @@ pub(crate) fn apply_geometry_ops(
         contents.insert(target.clone(), content);
         return Ok(());
     }
-    Err("gfx.imageop.unsupported".to_string())
+    Err(code_diag("gfx.imageop.unsupported"))
 }

@@ -1,3 +1,5 @@
+use yu_diag::Diag;
+
 use super::Arc;
 use super::GpuContext;
 use super::LayerId;
@@ -12,6 +14,8 @@ use super::Rc;
 use super::SurfaceStats;
 use super::TARGET_FORMAT;
 use super::TexRef;
+use crate::core::report::code_diag;
+use crate::core::report::detail_diag;
 impl LayerSurfaces {
     pub fn acquire(
         &mut self,
@@ -19,13 +23,13 @@ impl LayerSurfaces {
         width: u32,
         height: u32,
         what: &'static str,
-    ) -> Result<Rc<TexRef>, String> {
+    ) -> Result<Rc<TexRef>, Diag> {
         if width == 0 || height == 0 {
-            return Err("gpu.surface.zero_size".to_string());
+            return Err(code_diag("gpu.surface.zero_size"));
         }
         let bytes = (width as usize) * (height as usize) * 4;
         if bytes > MAX_SURFACE_BYTES {
-            return Err(format!("gpu.surface.too_large {width}x{height}"));
+            return Err(detail_diag("gpu.surface.too_large", format!("{width}x{height}")));
         }
         if let Some(list) = self.pool.get_mut(&(width, height))
             && let Some(tex) = list.pop()
@@ -38,14 +42,13 @@ impl LayerSurfaces {
         if self.live_bytes() + bytes > MAX_SURFACE_TOTAL_BYTES {
             self.drop_pool();
             if self.live_bytes() + bytes > MAX_SURFACE_TOTAL_BYTES {
-                return Err(format!(
-                    "gpu.surface.budget {width}x{height} (resident {}MB)",
-                    self.live_bytes() / (1024 * 1024)
+                return Err(detail_diag(
+                    "gpu.surface.budget",
+                    format!("{width}x{height} (resident {}MB)", self.live_bytes() / (1024 * 1024)),
                 ));
             }
         }
-        ctx.check_dimensions(width, height, what)
-            .map_err(|diag| diag.code.to_string())?;
+        ctx.check_dimensions(width, height, what)?;
         let descriptor = wgpu::TextureDescriptor {
             texture_binding_view_dimension: None,
             label: Some(what),
@@ -65,11 +68,9 @@ impl LayerSurfaces {
                 | wgpu::TextureUsages::STORAGE_BINDING,
             view_formats: &[],
         };
-        let texture = ctx
-            .checked_oom(&format!("{what} {width}x{height}"), || {
-                ctx.device.create_texture(&descriptor)
-            })
-            .map_err(|diag| diag.code.to_string())?;
+        let texture = ctx.checked_oom(&format!("{what} {width}x{height}"), || {
+            ctx.device.create_texture(&descriptor)
+        })?;
         let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
         self.stats.created += 1;
         let id = crate::wgpu::textures::allocate_texture_id();

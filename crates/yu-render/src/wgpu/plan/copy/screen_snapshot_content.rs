@@ -1,12 +1,14 @@
 use std::collections::HashMap;
 use std::rc::Rc;
 
+use yu_diag::Diag;
 use yu_gfx::CompositorFrame;
 use yu_gfx::Layer;
 use yu_gfx::LayerId;
 use yu_gfx::PassTarget;
 use yu_gfx::ScreenSnapshot;
 
+use crate::core::report::code_diag;
 use crate::wgpu::passes::Accum;
 use crate::wgpu::plan::TextUploads;
 use crate::wgpu::plan::copy::compose_copy_pass;
@@ -17,7 +19,7 @@ pub(crate) fn screen_snapshot_content(
     input: &mut super::CopyInput<'_, '_>,
     snapshot: &ScreenSnapshot,
     copy_id: yu_gfx::CopyId,
-) -> Result<Rc<TexRef>, String> {
+) -> Result<Rc<TexRef>, Diag> {
     let super::CopyInput {
         ctx,
         frame,
@@ -50,7 +52,7 @@ pub(crate) fn screen_snapshot_content(
         .passes
         .iter()
         .find(|pass| matches!(pass.target, PassTarget::Screen))
-        .ok_or_else(|| "gfx.copy.screen_snapshot.pass_missing".to_string())?;
+        .ok_or_else(|| code_diag("gfx.copy.screen_snapshot.pass_missing"))?;
     let target = surfaces.acquire(ctx, frame.viewport.width, frame.viewport.height, "frozen screen")?;
 
     let mut snap_contents = contents.clone();

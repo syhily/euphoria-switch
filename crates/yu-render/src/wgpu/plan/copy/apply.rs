@@ -2,6 +2,7 @@ use std::collections::BTreeMap;
 use std::collections::HashMap;
 use std::rc::Rc;
 
+use yu_diag::Diag;
 use yu_gfx::Clear;
 use yu_gfx::CompositorFrame;
 use yu_gfx::CopyOp;
@@ -15,6 +16,7 @@ use crate::core::SOLID_EMPTY;
 use crate::core::Surface;
 use crate::core::TextComposer;
 use crate::core::TextureStore;
+use crate::core::report::code_diag;
 use crate::wgpu::device::GpuContext;
 use crate::wgpu::passes::Accum;
 use crate::wgpu::passes::SurfaceWrites;
@@ -64,7 +66,7 @@ pub(crate) struct CopyInput<'a, 'w> {
     pub(crate) tuning: crate::core::RenderTuning,
 }
 
-pub(crate) fn apply_copy(input: CopyInput<'_, '_>, pass_target: &LayerId, copy: &CopyOp) -> Result<(), String> {
+pub(crate) fn apply_copy(input: CopyInput<'_, '_>, pass_target: &LayerId, copy: &CopyOp) -> Result<(), Diag> {
     let CopyInput {
         ctx,
         frame,
@@ -87,7 +89,7 @@ pub(crate) fn apply_copy(input: CopyInput<'_, '_>, pass_target: &LayerId, copy: 
         tuning,
     } = input;
     if &copy.dest != pass_target {
-        return Err("gfx.copy.target.mismatch".to_string());
+        return Err(code_diag("gfx.copy.target.mismatch"));
     }
     if targets.has_snapshot(copy.id) {
         return Ok(());
@@ -144,7 +146,7 @@ pub(crate) fn apply_copy(input: CopyInput<'_, '_>, pass_target: &LayerId, copy: 
                     if copy.blank_if_source_missing
                         && copy.texts.is_empty()
                         && matches!(copy.source_texture, Some(TextureRef::Asset(_)))
-                        && reason == crate::core::texture::code::MISSING =>
+                        && reason.code == crate::core::texture::code::MISSING =>
                 {
                     let tex = resolve_ref(
                         ctx,
@@ -172,10 +174,9 @@ pub(crate) fn apply_copy(input: CopyInput<'_, '_>, pass_target: &LayerId, copy: 
                 merge_text_stats(acc, stats);
                 match composed {
                     Some(composed) => {
-                        let id_upload = gpu
-                            .upload(ctx, composed.width, composed.height, &composed.rgba, "copy text source")
-                            .map_err(|diag| diag.code.to_string())?;
-                        let uploaded = gpu.get(id_upload).ok_or_else(|| "gpu.upload_missing".to_string())?;
+                        let id_upload =
+                            gpu.upload(ctx, composed.width, composed.height, &composed.rgba, "copy text source")?;
+                        let uploaded = gpu.get(id_upload).ok_or_else(|| code_diag("gpu.upload_missing"))?;
                         let tex = Rc::new(TexRef {
                             id: id_upload,
                             width: uploaded.width,
@@ -241,10 +242,10 @@ pub(crate) fn apply_copy(input: CopyInput<'_, '_>, pass_target: &LayerId, copy: 
                 .passes
                 .iter()
                 .find(|pass| matches!(&pass.target, PassTarget::Offscreen(target) if target == group))
-                .ok_or_else(|| "gfx.copy.source.offscreen_missing".to_string())?;
+                .ok_or_else(|| code_diag("gfx.copy.source.offscreen_missing"))?;
             let (width, height) = group_surface_size(frame, group);
             if width == 0 || height == 0 {
-                return Err("group.size.zero".to_string());
+                return Err(code_diag("group.size.zero"));
             }
             let tex = surfaces.acquire(ctx, width, height, "frozen group")?;
             let group_layers = frame.layers.iter().map(|layer| (&layer.id, layer.as_ref())).collect();
@@ -272,7 +273,7 @@ pub(crate) fn apply_copy(input: CopyInput<'_, '_>, pass_target: &LayerId, copy: 
     let (x0, y0, x1, y1) = copy.region.resolve(sw, sh);
     let (out_w, out_h) = copy
         .output_size(sw, sh)
-        .ok_or_else(|| "gfx.copy.region.too_large".to_string())?;
+        .ok_or_else(|| code_diag("gfx.copy.region.too_large"))?;
     let full = x0 == 0 && y0 == 0 && x1 == i64::from(sw) - 1 && y1 == i64::from(sh) - 1;
     let clip_x0 = x0.clamp(0, i64::from(sw));
     let clip_y0 = y0.clamp(0, i64::from(sh));

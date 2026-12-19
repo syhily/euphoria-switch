@@ -11,7 +11,7 @@ use crate::vm::ExecState;
 use crate::vm::Vm;
 use crate::vm::VmError;
 impl Vm {
-    pub(crate) fn op_info(&mut self, st: &mut ExecState, cmd: &Cmd, name: &str) -> Result<StepOutcome, VmError> {
+    pub(crate) fn op_info(&mut self, st: &ExecState, cmd: &Cmd, name: &str) -> Result<StepOutcome, VmError> {
         let params: &[String] = &cmd.param_names;
 
         let mut targets: smallvec::SmallVec<[crate::expr::LValue; 1]> = smallvec::SmallVec::new();

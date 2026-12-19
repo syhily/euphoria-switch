@@ -11,7 +11,7 @@ pub(crate) type NamedCommandArgs<'a> = smallvec::SmallVec<[(u8, &'a str, crate::
 impl Vm {
     pub(crate) fn named_command_values<'a>(
         &mut self,
-        st: &mut ExecState,
+        st: &ExecState,
         cmd: &'a Cmd,
     ) -> Result<NamedCommandArgs<'a>, VmError> {
         let names: &[String] = &cmd.param_names;

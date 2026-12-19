@@ -31,7 +31,7 @@ impl Vm {
         }
     }
 
-    pub(crate) fn op_text(&mut self, st: &mut ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
+    pub(crate) fn op_text(&mut self, st: &ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
         use crate::text::flag as tflag;
 
         let names: &[String] = &cmd.param_names;

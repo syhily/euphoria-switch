@@ -1,9 +1,11 @@
+use yu_diag::Diag;
 use yu_gfx::ImageAction;
 use yu_gfx::ImageOp;
 use yu_gfx::LayerId;
 use yu_gfx::TextureRef;
 
 use super::PixelOpEnv;
+use crate::core::report::code_diag;
 use crate::wgpu::passes::AuxPipeline;
 use crate::wgpu::plan::image::SourceContext;
 use crate::wgpu::plan::image::finish_content;
@@ -19,7 +21,7 @@ pub(crate) fn apply_composite_op(
     image: &ImageOp,
     source: Content,
     target_fallback: Option<&TextureRef>,
-) -> Result<bool, String> {
+) -> Result<bool, Diag> {
     let PixelOpEnv {
         ctx,
         frame,
@@ -69,7 +71,7 @@ pub(crate) fn apply_composite_op(
             if image.action == ImageAction::Other("mask_alpha")
                 && (lower.tex.width != upper_content.tex.width || lower.tex.height != upper_content.tex.height)
             {
-                return Err("gfx.mask.size.mismatch".to_string());
+                return Err(code_diag("gfx.mask.size.mismatch"));
             }
 
             let src_la = u32::try_from(image.source_alpha.clamp(0, 256)).unwrap_or(256);
@@ -92,12 +94,17 @@ pub(crate) fn apply_composite_op(
                         tex
                     }
                 };
-                pipelines
-                    .ensure_layer_merge_pipeline(ctx)
-                    .map_err(|d| d.code.to_string())?;
-                let bind = pipelines
-                    .create_layer_merge_bind_group(ctx, &out.view, &upper_content.tex.view, src_la, 256, origin, dx, dy)
-                    .map_err(|d| d.code.to_string())?;
+                pipelines.ensure_layer_merge_pipeline(ctx)?;
+                let bind = pipelines.create_layer_merge_bind_group(
+                    ctx,
+                    &out.view,
+                    &upper_content.tex.view,
+                    src_la,
+                    256,
+                    origin,
+                    dx,
+                    dy,
+                )?;
                 if !reuse {
                     push_blit(
                         writes,
@@ -129,22 +136,18 @@ pub(crate) fn apply_composite_op(
             let dst_la = u32::try_from(image.target_alpha.clamp(0, 256)).unwrap_or(256);
 
             let (bind, pipeline) = if image.action == ImageAction::Merge {
-                pipelines
-                    .ensure_layer_merge_pipeline(ctx)
-                    .map_err(|d| d.code.to_string())?;
+                pipelines.ensure_layer_merge_pipeline(ctx)?;
                 (
-                    pipelines
-                        .create_layer_merge_bind_group(
-                            ctx,
-                            &lower.tex.view,
-                            &upper_content.tex.view,
-                            src_la,
-                            256,
-                            (0, 0),
-                            dx,
-                            dy,
-                        )
-                        .map_err(|diag| diag.code.to_string())?,
+                    pipelines.create_layer_merge_bind_group(
+                        ctx,
+                        &lower.tex.view,
+                        &upper_content.tex.view,
+                        src_la,
+                        256,
+                        (0, 0),
+                        dx,
+                        dy,
+                    )?,
                     AuxPipeline::LayerMerge,
                 )
             } else {
@@ -155,21 +158,17 @@ pub(crate) fn apply_composite_op(
                     ImageAction::Other("mask_alpha") => 3,
                     _ => 2,
                 };
-                pipelines
-                    .ensure_composite_pipeline(ctx)
-                    .map_err(|d| d.code.to_string())?;
-                let bg = pipelines
-                    .create_composite_bind_group(
-                        ctx,
-                        &lower.tex.view,
-                        &upper_content.tex.view,
-                        mode,
-                        src_la,
-                        dst_la,
-                        dx,
-                        dy,
-                    )
-                    .map_err(|diag| diag.code.to_string())?;
+                pipelines.ensure_composite_pipeline(ctx)?;
+                let bg = pipelines.create_composite_bind_group(
+                    ctx,
+                    &lower.tex.view,
+                    &upper_content.tex.view,
+                    mode,
+                    src_la,
+                    dst_la,
+                    dx,
+                    dy,
+                )?;
                 (bg, AuxPipeline::Composite)
             };
             writes.fullscreen(&out, bind, pipeline);

@@ -11,7 +11,7 @@ use crate::vm::VmError;
 impl Vm {
     pub(crate) fn op_wait(
         &mut self,
-        st: &mut ExecState,
+        st: &ExecState,
         task: &mut crate::task::TaskNode,
         cmd: &Cmd,
     ) -> Result<StepOutcome, VmError> {
@@ -67,7 +67,7 @@ impl Vm {
         }
     }
 
-    pub(crate) fn op_fps(&mut self, st: &mut ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
+    pub(crate) fn op_fps(&mut self, st: &ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
         let mut fps = self.fps();
         let mut skip = self.skip();
         for w in &cmd.windows {
@@ -108,7 +108,7 @@ impl Vm {
         Ok(StepOutcome::Continue)
     }
 
-    pub(crate) fn op_end(&mut self, st: &mut ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
+    pub(crate) fn op_end(&mut self, st: &ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
         let mut restart = false;
         for w in &cmd.windows {
             if w.rec.length == 0 {

@@ -12,7 +12,7 @@ pub(crate) fn apply_flip_op(
     target: &LayerId,
     image: &ImageOp,
     source: Content,
-) -> Result<bool, String> {
+) -> bool {
     {
         if matches!(image.action, ImageAction::Horizontal | ImageAction::Vertical) {
             let mut uv = source.uv;
@@ -33,8 +33,8 @@ pub(crate) fn apply_flip_op(
             contents.remove(target);
             surfaces.set_sampled(target, content.clone());
             contents.insert(target.clone(), content);
-            return Ok(true);
+            return true;
         }
     }
-    Ok(false)
+    false
 }

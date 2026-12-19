@@ -23,7 +23,7 @@ pub(super) struct VarInfoQueryContext<'a> {
 impl Vm {
     pub(super) fn compute_varinfo_query(
         &mut self,
-        st: &mut ExecState,
+        st: &ExecState,
         set: &crate::expr::LValue,
         cmd: &Cmd,
         slot: u8,

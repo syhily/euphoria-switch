@@ -2,6 +2,7 @@ use std::collections::BTreeMap;
 use std::collections::HashMap;
 use std::rc::Rc;
 
+use yu_diag::Diag;
 use yu_gfx::CompositorFrame;
 use yu_gfx::Layer;
 use yu_gfx::LayerId;
@@ -167,7 +168,7 @@ pub(super) fn apply_text_for_layer(input: TextLayerInput<'_>) {
     };
 
     let cpu_started = std::time::Instant::now();
-    let cpu_base: Result<Rc<Texture>, String> = if let Some(hit) = text.cached_base(&id, base_key) {
+    let cpu_base: Result<Rc<Texture>, Diag> = if let Some(hit) = text.cached_base(&id, base_key) {
         Ok(hit)
     } else if let Some(asset) = asset_identity_base(ctx, layers, textures, gpu, targets, bases, &id, &raw) {
         text.store_base(&id, base_key, Rc::clone(&asset));

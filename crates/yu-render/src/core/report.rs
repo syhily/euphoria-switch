@@ -1,3 +1,5 @@
+use yu_diag::Diag;
+
 use crate::core::texture::AssetIssue;
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -6,9 +8,54 @@ pub struct SkippedOp {
 
     pub reason: String,
 
+    pub detail: String,
+
     pub target: String,
 
     pub count: u32,
+}
+
+#[cfg(feature = "backend-wgpu")]
+pub(crate) fn code_diag(code: &'static str) -> Diag {
+    Diag::recoverable(code, yu_diag::Boundary::Domain)
+}
+
+#[cfg(feature = "backend-wgpu")]
+pub(crate) fn detail_diag(code: &'static str, detail: impl Into<String>) -> Diag {
+    Diag::recoverable(code, yu_diag::Boundary::Domain).with_detail(detail)
+}
+
+#[cfg(any(feature = "backend-soft", feature = "backend-wgpu"))]
+pub(crate) trait IntoSkip {
+    fn into_skip(self) -> (String, String, Option<Diag>);
+}
+
+#[cfg(any(feature = "backend-soft", feature = "backend-wgpu"))]
+impl IntoSkip for Diag {
+    fn into_skip(self) -> (String, String, Option<Diag>) {
+        (self.code.to_string(), self.detail.clone(), Some(self))
+    }
+}
+
+#[cfg(any(feature = "backend-soft", feature = "backend-wgpu"))]
+impl IntoSkip for &Diag {
+    fn into_skip(self) -> (String, String, Option<Diag>) {
+        (self.code.to_string(), self.detail.clone(), Some(self.clone()))
+    }
+}
+
+#[cfg(any(feature = "backend-soft", feature = "backend-wgpu"))]
+impl IntoSkip for &str {
+    fn into_skip(self) -> (String, String, Option<Diag>) {
+        (self.to_string(), String::new(), None)
+    }
+}
+
+#[cfg(any(feature = "backend-soft", feature = "backend-wgpu"))]
+impl IntoSkip for String {
+    fn into_skip(self) -> (String, String, Option<Diag>) {
+        (self, String::new(), None)
+    }
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -143,6 +190,8 @@ pub struct RenderReport {
     pub text_missing: usize,
 
     pub text_diags: Vec<String>,
+
+    pub diags: Vec<Diag>,
     pub filter_mag: &'static str,
     pub filter_min: &'static str,
     pub filter_mip: &'static str,

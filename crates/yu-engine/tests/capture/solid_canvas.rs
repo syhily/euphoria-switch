@@ -111,8 +111,10 @@ pub(super) fn solid_canvas_capture_and_soft_pixels() {
 }
 
 #[test]
-#[ignore = "requires a GPU adapter"]
 pub(super) fn solid_canvas_gpu_pixels() {
+    if !yu_render::wgpu::gpu_adapter_available() {
+        return;
+    }
     let (gfx, ids) = painted_canvas();
     let mut renderer = yu_render::wgpu::WgpuRenderer::new(TextureStore::new(
         Box::new(MemSource::new(Codec::Cp932)),

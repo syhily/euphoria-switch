@@ -3,11 +3,13 @@
 
 mod context;
 pub mod device;
+pub mod layout_entries;
 pub mod passes;
 pub mod pipelines;
 pub(crate) mod plan;
 pub mod readback;
 mod render;
+pub mod shader_specs;
 mod shaders;
 pub mod surfaces;
 pub mod text_gpu;
@@ -23,6 +25,7 @@ pub use device::AdapterSummary;
 pub use device::DeviceOptions;
 pub use device::GpuBackend;
 pub use device::GpuContext;
+pub use device::gpu_adapter_available;
 pub use readback::ReadbackCache;
 pub use textures::GpuTexture;
 pub use textures::RenderTarget;

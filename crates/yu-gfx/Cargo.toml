@@ -11,9 +11,9 @@ capture-probe = []
 yu-diag = { path = "../yu-diag" }
 yu-model = { path = "../yu-model" }
 yu-format = { path = "../yu-format" }
-rustc-hash = "2"
-sha2 = "0.10"
-smallvec = "1"
+rustc-hash.workspace = true
+sha2.workspace = true
+smallvec.workspace = true
 
 [lib]
 name = "yu_gfx"

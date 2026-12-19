@@ -60,3 +60,23 @@ fn prewarmed_vorbis_stream_preserves_decoder_position() {
         }
     }
 }
+
+#[test]
+fn sound_state_lock_recovers_after_poisoning() {
+    use std::sync::Arc;
+    use std::sync::Mutex;
+
+    let mutex = Arc::new(Mutex::new(SoundState::new(Box::new(MemoryLoader::new()))));
+    let worker = {
+        let mutex = Arc::clone(&mutex);
+        std::thread::spawn(move || {
+            let mut guard = SoundState::lock(&mutex);
+            guard.set_external_clock(true);
+            panic!("poison sound state deliberately");
+        })
+    };
+    assert!(worker.join().is_err());
+    assert!(mutex.is_poisoned());
+    let recovered = SoundState::lock(&mutex);
+    assert!(recovered.external_clock());
+}

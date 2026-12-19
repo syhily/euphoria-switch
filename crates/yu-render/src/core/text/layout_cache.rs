@@ -47,15 +47,15 @@ impl LayoutStats {
 }
 
 impl TextComposer {
-    pub(crate) fn compose_layer_cached_layout(
+    pub(crate) fn compose_layer_cached_layout<E>(
         &mut self,
         layer: &LayerId,
         revision: u64,
         base_key: u64,
         base_dims: (u32, u32),
         layout: &TextLayoutFrame,
-        resolve_base: impl FnOnce() -> Result<Rc<Texture>, String>,
-    ) -> Result<(Option<ComposedLayer>, TextPaintStats), String> {
+        resolve_base: impl FnOnce() -> Result<Rc<Texture>, E>,
+    ) -> Result<(Option<ComposedLayer>, TextPaintStats), E> {
         let visible = layout.glyphs.len();
         let header = layout_header(layout);
 

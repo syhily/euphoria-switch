@@ -72,7 +72,7 @@ impl Vm {
         Ok(StepOutcome::Continue)
     }
 
-    pub(crate) fn open_asset(&mut self, path: &[u8]) -> Option<Vec<u8>> {
+    pub(crate) fn open_asset(&self, path: &[u8]) -> Option<Vec<u8>> {
         let lookup = yu_vfs::LookupKey::new(path, yu_vfs::Codec::Cp932).ok()?;
         match self.src.open(&lookup) {
             Ok(bytes) => Some(bytes),
@@ -80,7 +80,7 @@ impl Vm {
         }
     }
 
-    pub(crate) fn open_asset_prefix(&mut self, path: &[u8], max: usize) -> Option<Vec<u8>> {
+    pub(crate) fn open_asset_prefix(&self, path: &[u8], max: usize) -> Option<Vec<u8>> {
         let lookup = yu_vfs::LookupKey::new(path, yu_vfs::Codec::Cp932).ok()?;
         match self.src.open_prefix(&lookup, max) {
             Ok(bytes) => Some(bytes),
@@ -88,7 +88,7 @@ impl Vm {
         }
     }
 
-    pub(crate) fn op_soundinfo(&mut self, st: &mut ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
+    pub(crate) fn op_soundinfo(&mut self, st: &ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
         let params: &[String] = &cmd.param_names;
         let mut targets: Vec<crate::expr::LValue> = Vec::new();
         let mut event_args: Vec<ArgValue> = Vec::new();

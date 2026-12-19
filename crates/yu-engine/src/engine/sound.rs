@@ -26,10 +26,7 @@ impl Engine {
                     let Some(prewarmed) = worker.prewarm_file(&file) else {
                         continue;
                     };
-                    sound
-                        .lock()
-                        .unwrap_or_else(|poisoned| poisoned.into_inner())
-                        .install_prewarmed(prewarmed);
+                    yu_sound::SoundState::lock(&sound).install_prewarmed(prewarmed);
                 }
             })
             .map_err(|error| format!("failed to start sound prewarm: {error}"))?;
@@ -60,7 +57,7 @@ impl Engine {
     pub fn sound_clipped_samples(&self) -> u64 {
         self.sound
             .as_ref()
-            .and_then(|sound| sound.lock().ok().map(|state| state.clipped_samples()))
+            .map(|sound| yu_sound::SoundState::lock(sound).clipped_samples())
             .unwrap_or(0)
     }
 
@@ -68,7 +65,7 @@ impl Engine {
     pub fn sound_rt_silence_samples(&self) -> u64 {
         self.sound
             .as_ref()
-            .and_then(|sound| sound.lock().ok().map(|state| state.rt_silence_samples()))
+            .map(|sound| yu_sound::SoundState::lock(sound).rt_silence_samples())
             .unwrap_or(0)
     }
 
@@ -76,26 +73,21 @@ impl Engine {
     pub fn sound_rt_miss_samples(&self) -> u64 {
         self.sound
             .as_ref()
-            .and_then(|sound| sound.lock().ok().map(|state| state.rt_miss_samples()))
+            .map(|sound| yu_sound::SoundState::lock(sound).rt_miss_samples())
             .unwrap_or(0)
     }
 
     pub fn sound_snapshot(&self) -> Vec<yu_sound::state::SoundSnapshot> {
         self.sound
             .as_ref()
-            .map(|state| state.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).snapshot())
+            .map(|state| yu_sound::SoundState::lock(state).snapshot())
             .unwrap_or_default()
     }
 
     pub fn sound_layers(&self) -> usize {
         self.sound
             .as_ref()
-            .map(|state| {
-                state
-                    .lock()
-                    .unwrap_or_else(|poisoned| poisoned.into_inner())
-                    .layers_len()
-            })
+            .map(|state| yu_sound::SoundState::lock(state).layers_len())
             .unwrap_or(0)
     }
 }

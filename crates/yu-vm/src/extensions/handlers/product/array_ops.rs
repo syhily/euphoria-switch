@@ -11,7 +11,7 @@ use crate::vm::ExecState;
 impl Vm {
     pub(super) fn product_com_array(
         &mut self,
-        st: &mut ExecState,
+        st: &ExecState,
         com: i64,
         target: Option<crate::expr::LValue>,
     ) -> Result<StepOutcome, VmError> {

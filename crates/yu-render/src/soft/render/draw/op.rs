@@ -12,7 +12,6 @@ use crate::soft::render::lifecycle::pick_filter;
 use crate::soft::render::resolve_source_with_override;
 use crate::soft::render::scaled_dims;
 use crate::soft::render::status_reason;
-use crate::soft::render::supported_blend;
 use crate::soft::render::text::apply_layer_text;
 use crate::soft::texture::TextureStore;
 
@@ -39,10 +38,7 @@ pub(crate) fn draw_op(
                 st.skip_op(op, why);
                 return;
             }
-            let Some(mode) = supported_blend(group.layer.blend) else {
-                st.skip_op(op, format!("blend.{}", group.layer.blend.name()));
-                return;
-            };
+            let mode = group.layer.blend.engine_effective();
             let Some(surface) = st.offscreens.get(&group.offscreen) else {
                 st.skip_op(op, "offscreen.missing");
                 return;
@@ -107,10 +103,7 @@ pub(crate) fn draw_transition(
         st.skip_op(op, why);
         return;
     }
-    let Some(mode) = supported_blend(layer.blend) else {
-        st.skip_op(op, format!("blend.{}", layer.blend.name()));
-        return;
-    };
+    let mode = layer.blend.engine_effective();
 
     let Some(to) = transition.to.as_ref() else {
         draw_layer(textures, snapshots, frame, op, layer, dst, st);

@@ -1,6 +1,7 @@
 use std::collections::HashMap;
 use std::rc::Rc;
 
+use yu_diag::Diag;
 use yu_gfx::CompositorFrame;
 use yu_gfx::Layer;
 use yu_gfx::LayerId;
@@ -10,6 +11,7 @@ use crate::core::SOLID_EMPTY;
 use crate::core::TextComposer;
 use crate::core::Texture;
 use crate::core::TextureStore;
+use crate::core::report::code_diag;
 use crate::wgpu::device::GpuContext;
 use crate::wgpu::passes::Accum;
 use crate::wgpu::passes::merge_text_stats;
@@ -50,7 +52,7 @@ pub(crate) fn source_with_texts(
     source: Content,
     texts: &[yu_gfx::TextDraw],
     signature: u64,
-) -> Result<Content, String> {
+) -> Result<Content, Diag> {
     let TextSourceInput {
         ctx,
         frame,
@@ -100,16 +102,14 @@ pub(crate) fn source_with_texts(
         if let Some((_, old_tex)) = cached {
             gpu.remove(old_tex.id, pipelines);
         }
-        let id_upload = gpu
-            .upload(
-                ctx,
-                composed.texture.width,
-                composed.texture.height,
-                &composed.texture.rgba,
-                "cgact source text",
-            )
-            .map_err(|diag| diag.code.to_string())?;
-        let uploaded = gpu.get(id_upload).ok_or_else(|| "gpu.upload_missing".to_string())?;
+        let id_upload = gpu.upload(
+            ctx,
+            composed.texture.width,
+            composed.texture.height,
+            &composed.texture.rgba,
+            "cgact source text",
+        )?;
+        let uploaded = gpu.get(id_upload).ok_or_else(|| code_diag("gpu.upload_missing"))?;
         Rc::new(TexRef {
             id: id_upload,
             width: uploaded.width,
@@ -142,7 +142,7 @@ pub(crate) fn source_text_cpu_base(
     id: &LayerId,
     fallback: Option<&TextureRef>,
     source: &Content,
-) -> Result<(Texture, CpuBaseInfo), String> {
+) -> Result<(Texture, CpuBaseInfo), Diag> {
     let layer = layers.get(id).copied();
     let replaced = matches!((layer, fallback), (Some(layer), Some(fallback)) if layer.texture != *fallback);
     if !replaced

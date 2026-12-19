@@ -17,8 +17,11 @@ fn main() -> Result<(), String> {
             DirSource::open(&root, Codec::Cp932).map_err(|e| e.to_string())?,
         ));
     }
-    let archive = YpfSource::open(root.join("pac/bn.ypf"), Codec::Cp932).map_err(|e| e.to_string())?;
-    source.push(Box::new(archive));
+    let pack = root.join("pac/bn.ypf");
+    if pack.is_file() {
+        let archive = YpfSource::open(pack, Codec::Cp932).map_err(|e| e.to_string())?;
+        source.push(Box::new(archive));
+    }
     let cfg = BootConfig {
         script_key: yu_format::key::SCRIPT_KEY,
         record_events: false,

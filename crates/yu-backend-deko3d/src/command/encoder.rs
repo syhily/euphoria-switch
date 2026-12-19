@@ -84,6 +84,8 @@ use crate::pipeline::PUSH_CONSTANT_SIZE;
 use crate::pipeline::PipelineLayout;
 use crate::pipeline::RenderPipeline;
 
+// External constraint: wgpu-hal trait signatures include parameters that deko3d does not consume.
+#[allow(unused_variables)]
 impl hal::CommandEncoder for CommandEncoder {
     type A = Api;
 

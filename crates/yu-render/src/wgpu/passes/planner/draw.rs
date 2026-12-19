@@ -2,6 +2,7 @@ use yu_diag::Diag;
 use yu_gfx::BlendMode;
 use yu_gfx::TextureRef;
 
+use crate::core::report::code_diag;
 use crate::wgpu::device::code;
 use crate::wgpu::passes::Draw;
 use crate::wgpu::passes::DrawKind;
@@ -10,14 +11,12 @@ use crate::wgpu::passes::planner::Planner;
 use crate::wgpu::passes::push_quad_uv;
 use crate::wgpu::pipelines::FilterKind;
 impl Planner<'_> {
-    pub(crate) fn image_ref(&mut self, texture: &TextureRef) -> Result<(u64, u32, u32), String> {
+    pub(crate) fn image_ref(&mut self, texture: &TextureRef) -> Result<(u64, u32, u32), Diag> {
         match texture {
             TextureRef::Movie { asset, frame } => {
                 let gpu = &mut *self.gpu;
                 let textures = &mut *self.textures;
-                let id = gpu
-                    .ensure_movie(self.ctx, textures, asset, *frame)
-                    .map_err(|diag| diag.code.to_string())?;
+                let id = gpu.ensure_movie(self.ctx, textures, asset, *frame)?;
                 let t = gpu.get(id).expect("uploaded movie frame exists");
                 Ok((id, t.width, t.height))
             }
@@ -28,17 +27,12 @@ impl Planner<'_> {
                     TextureRef::Asset(key) => {
                         let gpu = &mut *self.gpu;
                         let textures = &mut *self.textures;
-                        let id = gpu
-                            .ensure_asset(self.ctx, textures, key)
-                            .map_err(|diag| diag.code.to_string())?;
+                        let id = gpu.ensure_asset(self.ctx, textures, key)?;
                         let t = gpu.get(id).expect("uploaded asset exists");
                         Ok((id, t.width, t.height))
                     }
                     _ => {
-                        let id = self
-                            .gpu
-                            .ensure_solid_black(self.ctx)
-                            .map_err(|diag| diag.code.to_string())?;
+                        let id = self.gpu.ensure_solid_black(self.ctx)?;
                         Ok((id, 1, 1))
                     }
                 }
@@ -48,10 +42,10 @@ impl Planner<'_> {
                 let target = self
                     .targets
                     .snapshot(*copy_id)
-                    .ok_or_else(|| "snapshot.unsupported".to_string())?;
+                    .ok_or_else(|| code_diag("snapshot.unsupported"))?;
                 Ok((target.id, target.width, target.height))
             }
-            TextureRef::None => Err("texture.none".to_string()),
+            TextureRef::None => Err(code_diag("texture.none")),
         }
     }
 

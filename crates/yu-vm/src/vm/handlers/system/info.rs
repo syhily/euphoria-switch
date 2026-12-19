@@ -11,7 +11,7 @@ use crate::vm::ExecState;
 use crate::vm::Vm;
 use crate::vm::VmError;
 impl Vm {
-    pub(crate) fn op_systeminfo(&mut self, st: &mut ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
+    pub(crate) fn op_systeminfo(&mut self, st: &ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
         let mut target: Option<crate::expr::LValue> = None;
         let mut no: Option<i64> = None;
         let mut want = [false; 4];
@@ -74,7 +74,7 @@ impl Vm {
         Ok(StepOutcome::Continue)
     }
 
-    pub(crate) fn op_reginfo(&mut self, st: &mut ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
+    pub(crate) fn op_reginfo(&mut self, st: &ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
         let params = std::rc::Rc::clone(&cmd.param_names);
         let mut key: Option<Vec<u8>> = None;
         let mut name: Option<Vec<u8>> = None;
@@ -164,7 +164,7 @@ impl Vm {
         Ok(StepOutcome::Continue)
     }
 
-    pub(crate) fn op_labelinfo(&mut self, st: &mut ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
+    pub(crate) fn op_labelinfo(&mut self, st: &ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
         let mut target: Option<LValue> = None;
         let mut name: Option<Vec<u8>> = None;
         let mut exist = false;
@@ -191,7 +191,7 @@ impl Vm {
         Ok(StepOutcome::Continue)
     }
 
-    pub(crate) fn apply_system_screen(&mut self, st: &mut ExecState, cmd: &Cmd) {
+    pub(crate) fn apply_system_screen(&mut self, st: &ExecState, cmd: &Cmd) {
         let names: &[String] = &cmd.param_names;
         let mut sx: Option<i64> = None;
         let mut sy: Option<i64> = None;
