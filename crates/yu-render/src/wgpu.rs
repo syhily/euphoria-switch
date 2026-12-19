@@ -27,23 +27,16 @@ pub use readback::ReadbackCache;
 pub use textures::GpuTexture;
 pub use textures::RenderTarget;
 pub use textures::TextureCache;
-use yu_diag::Diag;
-use yu_gfx::BlendMode;
-use yu_gfx::CompositorFrame;
 use yu_gfx::CopyId;
-use yu_gfx::Viewport;
 
 pub use crate::core::AssetIssue;
 pub use crate::core::RenderReport;
 pub use crate::core::SkippedOp;
 pub use crate::core::Surface;
 pub use crate::core::TextureStore;
-use crate::wgpu::device::backend_name;
-use crate::wgpu::passes::PlannedTarget;
 use crate::wgpu::pipelines::PipelineCache;
 use crate::wgpu::surfaces::LayerSurfaces;
 use crate::wgpu::textures::TargetSet;
-use crate::wgpu::textures::Vertex;
 
 #[derive(Clone, Copy, Debug, Default)]
 pub struct TextureInventory {

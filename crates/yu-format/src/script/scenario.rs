@@ -15,13 +15,9 @@ pub enum UnitKind {
 pub struct UnitSpan {
     pub seq: u32,
     pub kind: UnitKind,
-
     pub name: Vec<u8>,
-
     pub text_start: usize,
-
     pub text_end: usize,
-
     pub quote: Option<u8>,
 }
 

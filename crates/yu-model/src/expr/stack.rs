@@ -1,5 +1,11 @@
-use super::*;
+use yu_diag::Boundary;
 
+use crate::code;
+use crate::diag;
+use crate::expr::RawInstr;
+use crate::expr::Slot;
+use crate::value::Value;
+use crate::value::VarRef;
 pub trait VarAccess {
     fn read(&mut self, var: VarRef, indices: &[i64]) -> Result<Value, yu_diag::Diag>;
 

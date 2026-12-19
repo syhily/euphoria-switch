@@ -1,25 +1,34 @@
-use super::*;
+use yu_diag::Boundary;
+use yu_diag::Diag;
 
+use crate::code;
+use crate::container::truncated;
+use crate::container::u32_at;
+use crate::key::xor_segment;
+use crate::script::yscm::CommandTable;
+use crate::script::ystb::Layout;
+use crate::script::ystb::V2Raw;
+use crate::script::ystb::checked_at;
+use crate::script::ystb::control_ops;
+use crate::script::ystb::encrypt_v2;
+use crate::script::ystb::is_v2;
+use crate::script::ystb::key_suspect;
+use crate::script::ystb::limit;
+use crate::script::ystb::returncode_op;
+use crate::script::ystb::v2_header;
+use crate::script::ystb::walk_v2::walk_v2;
+use crate::script::ystb::ystb_version;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Segments {
     pub version: u32,
-
     pub layout: Layout,
-
     pub count: u32,
-
     pub inst: Vec<u8>,
-
     pub args_index: Vec<u8>,
-
     pub args_data: Vec<u8>,
-
     pub line_numbers: Vec<u8>,
-
     pub tail_word: u32,
-
     pub trailing: Vec<u8>,
-
     pub code_offsets: Vec<u32>,
 }
 

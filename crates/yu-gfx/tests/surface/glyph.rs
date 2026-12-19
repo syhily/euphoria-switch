@@ -2,6 +2,7 @@ use yu_gfx::TextImage;
 use yu_gfx::surface::Texture;
 use yu_gfx::surface::glyph::*;
 use yu_test_support::evidence;
+
 #[test]
 fn text_cell_paint_matches_the_0474_blits() {
     use yu_test_support::evidence::get;

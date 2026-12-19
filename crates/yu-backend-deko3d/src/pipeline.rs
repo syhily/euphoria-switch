@@ -1,5 +1,4 @@
 use std::boxed::Box;
-use std::string::String;
 use std::sync::Arc;
 use std::vec::Vec;
 
@@ -7,8 +6,18 @@ use naga::back::glsl;
 use wgpu_hal as hal;
 use wgpu_types as wgt;
 
-use super::ffi::*;
-use super::inline::*;
+use crate::ffi::DK_NUM_TEXTURE_BINDINGS;
+use crate::ffi::DkBlendState;
+use crate::ffi::DkColorState;
+use crate::ffi::DkColorWriteState;
+use crate::ffi::DkDepthStencilState;
+use crate::ffi::DkGpuAddr;
+use crate::ffi::DkMultisampleState;
+use crate::ffi::DkPrimitive;
+use crate::ffi::DkRasterizerState;
+use crate::ffi::DkShader;
+use crate::ffi::DkVtxAttribState;
+use crate::ffi::DkVtxBufferState;
 
 pub(crate) const FIRST_INSTANCE_SLOT: u32 = yu_shader::FIRST_INSTANCE_SLOT;
 

@@ -1,8 +1,15 @@
 mod args;
 
 use args::WindowArgs;
+use yu_diag::Diag;
+use yu_model::event::ArgValue;
 
-use super::*;
+use crate::error;
+use crate::frame::WindowState;
+use crate::layer::SizeU32;
+use crate::path;
+use crate::state::GfxState;
+use crate::state::query::int_arg;
 
 impl GfxState {
     pub fn apply_window(&mut self, args: &[ArgValue]) {

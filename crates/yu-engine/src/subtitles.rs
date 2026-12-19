@@ -1,21 +1,12 @@
 mod ass;
-mod subtitle_rasterizer;
+mod rasterizer;
 
 use std::collections::BTreeMap;
 use std::path::Path;
 use std::path::PathBuf;
 
 pub use ass::parse_ass;
-pub use subtitle_rasterizer::SubtitleRasterizer;
-use yu_font::CacheLimits;
-use yu_font::FaceOrigin;
-use yu_font::FontRenderer;
-use yu_font::FontSource;
-use yu_font::Outline;
-use yu_font::OutlineJoin;
-use yu_font::Rgb;
-use yu_font::StylePolicy;
-use yu_font::TextStyle;
+pub use rasterizer::SubtitleRasterizer;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SubtitleLine {

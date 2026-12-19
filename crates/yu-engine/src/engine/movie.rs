@@ -1,7 +1,7 @@
 mod audio;
 mod subtitles;
 
-use super::*;
+use crate::engine::Engine;
 
 impl Engine {
     pub fn movie_active(&self) -> bool {

@@ -1,5 +1,15 @@
-use super::*;
+use yu_format::Codec;
+use yu_format::text::CodecConfig;
+use yu_format::text::TunnelTable;
+use yu_vfs::LookupKey;
 
+use crate::Failure;
+use crate::json;
+use crate::patch::PatchKind;
+use crate::patch::PatchProfile;
+use crate::patch::PatchSource;
+use crate::project::CODEC;
+use crate::project::Project;
 pub(super) fn read_manifest(project: &Project) -> Result<Option<PatchProfile>, Failure> {
     let Some(bytes) = read_any(project, b"codecs.json", "codecs.json")? else {
         return Ok(None);

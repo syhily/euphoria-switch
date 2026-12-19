@@ -1,6 +1,21 @@
-use super::runner::Runner;
-use super::*;
+use yu_test_support::repo_str;
 
+use crate::matrix::Change::Paint;
+use crate::matrix::Model;
+use crate::matrix::SIZES;
+use crate::matrix::Step::Alpha;
+use crate::matrix::Step::Canvas;
+use crate::matrix::Step::CellDraw;
+use crate::matrix::Step::CellTint;
+use crate::matrix::Step::Copy;
+use crate::matrix::Step::Create;
+use crate::matrix::Step::End;
+use crate::matrix::Step::Merge;
+use crate::matrix::Step::Modify;
+use crate::matrix::Step::Render;
+use crate::matrix::Step::Show;
+use crate::matrix::Step::Text;
+use crate::matrix::runner::Runner;
 fn t1(d: i64, s: i64) -> i64 {
     d * s / 255
 }

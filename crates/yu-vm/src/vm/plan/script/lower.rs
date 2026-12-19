@@ -1,5 +1,21 @@
-use super::*;
+use rustc_hash::FxHashMap;
+use yu_model::event::Domain;
 
+use crate::tables::ScriptFile;
+use crate::tables::WindowRec;
+use crate::vm::HandlerKind;
+use crate::vm::Vm;
+use crate::vm::plan::DirectExpr;
+use crate::vm::plan::ExprRef;
+use crate::vm::plan::Op;
+use crate::vm::plan::Plan;
+#[cfg(yu_aot)]
+use crate::vm::plan::aot;
+use crate::vm::plan::fuse_if_end_ops;
+use crate::vm::plan::script::CompiledScript;
+use crate::vm::plan::script::ScriptBuilder;
+use crate::vm::plan::script::numbered_layers;
+use crate::vm::plan::script::row_copy_plan;
 impl Vm {
     pub(crate) fn lower_script(&self, script_id: u32) -> (Vec<Op>, ScriptBuilder) {
         let count = self.tables.script(script_id).map_or(0, ScriptFile::group_count);

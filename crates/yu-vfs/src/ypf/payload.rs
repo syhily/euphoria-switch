@@ -1,5 +1,11 @@
-use super::*;
+use flate2::Decompress;
+use flate2::FlushDecompress;
+use flate2::Status;
+use yu_diag::Boundary;
+use yu_diag::Diag;
+use yu_diag::code;
 
+use crate::ypf::MAX_INFLATE_BYTES;
 pub fn zlib_prefix(raw: &[u8], want: usize) -> Option<Vec<u8>> {
     let mut out = vec![0u8; want];
     let mut decoder = Decompress::new(true);

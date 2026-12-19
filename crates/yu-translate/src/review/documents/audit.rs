@@ -1,6 +1,12 @@
 mod index;
 
-use super::*;
+use std::collections::BTreeMap;
+
+use anyhow::Result;
+use anyhow::ensure;
+
+use crate::review::documents::heading;
+use crate::review::documents::schema;
 
 #[derive(Default)]
 pub struct Signals {

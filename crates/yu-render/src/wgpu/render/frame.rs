@@ -1,5 +1,20 @@
-use super::*;
+use std::sync::Arc;
 
+use yu_diag::Diag;
+use yu_gfx::CompositorFrame;
+use yu_gfx::Viewport;
+
+use crate::wgpu::GpuStats;
+use crate::wgpu::ScaleFilter;
+use crate::wgpu::StreamingFrameOutput;
+use crate::wgpu::Surface;
+use crate::wgpu::WgpuRenderOutput;
+use crate::wgpu::WgpuRenderer;
+use crate::wgpu::device;
+use crate::wgpu::frame_needs_cpu_backbuffer;
+use crate::wgpu::plan;
+use crate::wgpu::surfaces;
+use crate::wgpu::textures::Vertex;
 impl WgpuRenderer {
     pub fn render_frame(&mut self, frame: &CompositorFrame) -> Result<WgpuRenderOutput, Diag> {
         self.render_inner(frame, None, false).map(|(out, _)| out)

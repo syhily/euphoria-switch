@@ -1,23 +1,28 @@
 mod file;
 
-pub use file::YssdSave;
+use std::io::Read;
 
-use super::*;
+pub use file::YssdSave;
+use yu_diag::Boundary;
+use yu_diag::Diag;
+
+use crate::code;
+use crate::container::truncated;
+use crate::container::u16_at;
+use crate::container::u32_at;
+use crate::save::yssd::codec::BlockCodec;
+use crate::save::yssd::codec::codec_diag;
+use crate::save::yssd::codec::limit;
+use crate::save::yssd::encode_multi_body_with;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct YssdEntry {
     pub dno: u32,
-
     pub btype: u8,
-
     pub strict: u8,
-
     pub var_id: u16,
-
     pub ulen: u32,
-
     pub compressed: Vec<u8>,
-
     pub raw: Option<Vec<u8>>,
 }
 

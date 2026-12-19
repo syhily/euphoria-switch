@@ -1,5 +1,29 @@
-use super::*;
+use std::collections::BTreeMap;
+use std::collections::BTreeSet;
+use std::path::Path;
 
+use yu_format::Codec;
+use yu_format::text::DisplayConfig;
+use yu_format::text::TunnelTable;
+use yu_vfs::DataSource;
+use yu_vm::translation::ScenarioUnit;
+use yu_vm::translation::TranslationTable;
+
+use crate::Failure;
+use crate::json;
+use crate::json::Value;
+use crate::patch::PatchProfile;
+use crate::translation::LoadedTranslation;
+use crate::translation::Pending;
+use crate::translation::PendingTarget;
+use crate::translation::TranslationReport;
+use crate::translation::allocate_tunnel;
+use crate::translation::collect_source_pairs;
+use crate::translation::encode_text;
+use crate::translation::read::read_characters;
+use crate::translation::read::read_choices;
+use crate::translation::read::read_literals;
+use crate::translation::read::read_text;
 pub fn load(
     path: &Path,
     profile: &PatchProfile,

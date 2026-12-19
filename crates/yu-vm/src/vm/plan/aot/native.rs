@@ -1,6 +1,19 @@
 #[cfg(yu_aot)]
-use super::*;
-
+use super::RUNTIME;
+#[cfg(yu_aot)]
+use crate::vm::ExecState;
+#[cfg(yu_aot)]
+use crate::vm::Vm;
+#[cfg(yu_aot)]
+use crate::vm::plan::Plan;
+#[cfg(yu_aot)]
+use crate::vm::plan::aot::Chain;
+#[cfg(yu_aot)]
+use crate::vm::plan::aot::Dispatch;
+#[cfg(yu_aot)]
+use crate::vm::plan::aot::Flow;
+#[cfg(yu_aot)]
+use crate::vm::plan::aot::Runtime;
 #[cfg(yu_aot)]
 impl Vm {
     #[inline]

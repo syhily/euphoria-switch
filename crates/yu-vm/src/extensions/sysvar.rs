@@ -5,12 +5,6 @@ use yu_diag::Boundary;
 
 use crate::code;
 use crate::diag;
-use crate::extensions::State;
-use crate::value::Value;
-use crate::value::VarRef;
-use crate::value::VarSpace;
-use crate::vm::ExecState;
-use crate::vm::Vm;
 
 fn dynamic_slot_index(indices: &[i64]) -> Result<Option<(i64, i64)>, yu_diag::Diag> {
     match indices {

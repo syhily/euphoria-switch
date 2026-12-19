@@ -1,15 +1,5 @@
-use std::rc::Rc;
-use std::sync::Arc;
-
-use yu_gfx::CompositorFrame;
-use yu_gfx::GfxState;
-use yu_gfx::LayerCapture;
-use yu_gfx::SizeU32;
-use yu_gfx::TextureRef;
-use yu_render::soft::SoftRenderer;
-use yu_render::soft::Surface;
-use yu_render::soft::TextureStore;
-use yu_vfs::SharedMem;
+use fixtures::PanelChild;
+use step::send_step;
 mod affine;
 mod blend;
 mod campaign;
@@ -35,29 +25,15 @@ mod runner;
 mod seeds;
 mod sequences;
 mod soak;
+mod stats;
 mod step;
 mod step_event;
 mod text;
 mod transition;
 mod vm_text;
-
-use fixtures::PanelChild;
-use step::send_step;
-use yu_render::core::RenderReport;
-use yu_render::wgpu::WgpuRenderer;
-
-use super::glyph_helpers::INK;
-use super::glyph_helpers::OTHER;
-use super::glyph_helpers::PAPER;
-use super::glyph_helpers::cold_glyph_source;
-use super::glyph_helpers::cold_sheet_source;
-use super::resident_copy::NoLookup;
-use super::*;
-
 const SIZES: [(usize, usize); 3] = [(3, 3), (4, 4), (7, 5)];
 const NAMES: [&[u8]; 4] = [b"A", b"B", b"C", b"D"];
 type Rect = [i64; 4];
-
 #[derive(Clone, Copy, Debug)]
 enum Change {
     H,
@@ -65,7 +41,6 @@ enum Change {
     Invert,
     Paint(u8, u32, Option<Rect>),
 }
-
 #[derive(Clone, Copy, Debug)]
 enum Step {
     Create(usize),
@@ -124,10 +99,6 @@ enum Step {
     Swap(usize, usize),
     Render,
 }
-
-use Change::*;
-use Step::*;
-
 #[derive(Clone)]
 struct Model {
     w: usize,
@@ -164,9 +135,9 @@ struct Model {
     pending_bitmap: Option<u32>,
     tinted: bool,
 }
-mod all_ordered_pairs_and_triples_tests;
-mod campaigns_never_reassign_tests;
-mod empty_canvas_composites_opaque_tests;
-mod empty_multiply_group_does_not_tests;
+mod campaigns_tests;
+mod canvas_tests;
+mod combos_tests;
 mod explore_tests;
+mod multiply_tests;
 mod vm_variable_text_tests;

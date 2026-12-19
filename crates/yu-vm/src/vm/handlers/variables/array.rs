@@ -1,5 +1,7 @@
-use super::*;
-
+use crate::value::ElemType;
+use crate::value::VarRef;
+use crate::vm::Vm;
+use crate::vm::VmError;
 impl Vm {
     pub(crate) fn resize_1d(&mut self, var: VarRef, _ty: ElemType, new_len: usize) -> Result<(), VmError> {
         if new_len == 0 {

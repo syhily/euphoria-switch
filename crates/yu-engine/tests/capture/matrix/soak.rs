@@ -2,13 +2,21 @@ use yu_gfx::CompositorFrame;
 use yu_gfx::CopyId;
 use yu_gfx::GfxState;
 use yu_gfx::TextureRef;
+use yu_render::wgpu::WgpuRenderer;
 
-use super::runner::Runner;
-use super::step::Failure;
-use super::step::check_report;
-use super::step::compare;
-use super::*;
-
+use crate::matrix::Change::Paint;
+use crate::matrix::Model;
+use crate::matrix::NAMES;
+use crate::matrix::Step;
+use crate::matrix::Step::Copy;
+use crate::matrix::Step::Create;
+use crate::matrix::Step::End;
+use crate::matrix::Step::Modify;
+use crate::matrix::Step::Render;
+use crate::matrix::runner::Runner;
+use crate::matrix::step::Failure;
+use crate::matrix::step::check_report;
+use crate::matrix::step::compare;
 const SIZE: (usize, usize) = (7, 5);
 const SEED: u64 = 73;
 const SETUP: [Step; 4] = [Create(0), Copy(0, 3, true, None), End(0), Render];

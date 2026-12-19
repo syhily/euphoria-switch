@@ -1,5 +1,15 @@
-use super::*;
+use anyhow::Context;
+use anyhow::Result;
+use anyhow::ensure;
+use serde_json::Value;
+use serde_json::json;
 
+use crate::review::Options;
+use crate::review::git::PullRequest;
+use crate::review::git::bytes;
+use crate::review::git::text;
+use crate::review::progress;
+use crate::review::proposals;
 pub(crate) fn attach_pr(opt: &mut Options, mut info: Value) -> Result<()> {
     let field = |k: &str| info[k].as_str().with_context(|| format!("missing PR field {k}"));
     let n = info["number"].as_u64().context("invalid PR number")?;

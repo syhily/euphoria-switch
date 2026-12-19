@@ -1,6 +1,23 @@
 mod snapshots;
 
-use super::*;
+use std::collections::BTreeMap;
+use std::collections::BTreeSet;
+
+use yu_diag::Diag;
+use yu_gfx::CopyId;
+use yu_gfx::LayerId;
+
+use crate::wgpu::device::GpuContext;
+use crate::wgpu::device::code;
+use crate::wgpu::surfaces::Content;
+use crate::wgpu::surfaces::LayerSurfaces;
+use crate::wgpu::surfaces::TexRef;
+use crate::wgpu::textures::COMPOSITE_TARGET_CAP;
+use crate::wgpu::textures::DeferredSnapshot;
+use crate::wgpu::textures::MAX_TARGET_BYTES;
+use crate::wgpu::textures::MAX_TOTAL_TARGET_BYTES;
+use crate::wgpu::textures::RenderTarget;
+use crate::wgpu::textures::create_target;
 
 pub struct TargetSet {
     pub(super) screen: Option<RenderTarget>,

@@ -1,5 +1,15 @@
-use super::*;
+use std::collections::BTreeMap;
+use std::collections::BTreeSet;
 
+use yu_gfx::CopyId;
+use yu_gfx::LayerId;
+
+use crate::wgpu::surfaces::Content;
+use crate::wgpu::surfaces::LayerSurfaces;
+use crate::wgpu::surfaces::TexRef;
+use crate::wgpu::textures::DeferredSnapshot;
+use crate::wgpu::textures::RenderTarget;
+use crate::wgpu::textures::targets::TargetSet;
 impl TargetSet {
     pub fn defer_enabled(&self) -> bool {
         self.defer_enabled

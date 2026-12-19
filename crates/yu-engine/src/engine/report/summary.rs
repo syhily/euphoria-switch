@@ -1,5 +1,15 @@
-use super::*;
+use std::collections::BTreeMap;
 
+use yu_gfx::CompositorFrame;
+use yu_gfx::Op;
+use yu_gfx::PassTarget;
+use yu_gfx::json;
+use yu_render::core::RenderReport;
+
+use crate::engine::Engine;
+use crate::engine::FrameOpSummary;
+use crate::engine::Renderer;
+use crate::engine::vm_store_text;
 impl Engine {
     pub(crate) fn write_vm_digest(&mut self, frame: u64) {
         if self.vm_digest.is_none() && self.vm_dump_dir.is_none() {

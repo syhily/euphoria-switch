@@ -1,4 +1,15 @@
-use super::*;
+use std::sync::Arc;
+
+use yu_diag::Diag;
+use yu_model::event::ArgValue;
+use yu_model::event::Domain;
+use yu_model::event::VmEvent;
+
+use crate::error;
+use crate::state::GfxState;
+use crate::state::dispatch::note_at;
+use crate::state::text::TextPending;
+use crate::state::text::text_layer_path;
 impl GfxState {
     pub fn on_domain(
         &mut self,

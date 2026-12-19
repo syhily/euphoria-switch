@@ -1,5 +1,18 @@
-use super::*;
+use std::collections::BTreeMap;
 
+use anyhow::Context;
+use anyhow::Result;
+use anyhow::bail;
+use anyhow::ensure;
+
+use crate::terms::Catalog;
+use crate::terms::Level::Hard;
+use crate::terms::Level::Reference;
+use crate::terms::Level::Required;
+use crate::terms::Rule;
+use crate::terms::Scope;
+use crate::terms::markdown::level;
+use crate::terms::markdown::matcher;
 impl Catalog {
     pub fn parse(&mut self, file: &str, raw: &str) -> Result<()> {
         let mut header = String::new();

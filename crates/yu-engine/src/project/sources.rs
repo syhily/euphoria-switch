@@ -1,5 +1,15 @@
-use super::*;
+use std::path::PathBuf;
 
+use yu_vfs::DataSource;
+use yu_vfs::DirSource;
+use yu_vfs::Mount;
+
+use crate::Failure;
+use crate::project::CODEC;
+use crate::project::DatasetInfo;
+use crate::project::Project;
+use crate::project::SourceOrder;
+use crate::project::open_ypf;
 impl Project {
     pub fn update_packs(&self) -> Vec<PathBuf> {
         self.packs.updates.clone()

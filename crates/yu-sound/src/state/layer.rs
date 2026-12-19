@@ -1,8 +1,13 @@
 mod access;
 mod query_field;
+use std::cell::RefCell;
+
 pub use query_field::QueryField;
 
-use super::*;
+use crate::state::Fade;
+use crate::state::PlayState;
+use crate::state::query::SoundMeta;
+use crate::stream::Stream;
 
 #[derive(Debug)]
 pub struct Layer {

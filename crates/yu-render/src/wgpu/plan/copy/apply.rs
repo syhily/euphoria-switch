@@ -1,5 +1,45 @@
-use super::*;
+use std::collections::BTreeMap;
+use std::collections::HashMap;
+use std::rc::Rc;
 
+use yu_gfx::Clear;
+use yu_gfx::CompositorFrame;
+use yu_gfx::CopyOp;
+use yu_gfx::CopySource;
+use yu_gfx::Layer;
+use yu_gfx::LayerId;
+use yu_gfx::PassTarget;
+use yu_gfx::TextureRef;
+
+use crate::core::SOLID_EMPTY;
+use crate::core::Surface;
+use crate::core::TextComposer;
+use crate::core::TextureStore;
+use crate::wgpu::device::GpuContext;
+use crate::wgpu::passes::Accum;
+use crate::wgpu::passes::SurfaceWrites;
+use crate::wgpu::passes::group_surface_size;
+use crate::wgpu::passes::merge_text_stats;
+use crate::wgpu::pipelines::PipelineCache;
+use crate::wgpu::plan::PlanReads;
+use crate::wgpu::plan::base_token;
+use crate::wgpu::plan::copy::backbuffer_content;
+use crate::wgpu::plan::copy::compose_copy_pass;
+use crate::wgpu::plan::copy::materialize_snapshot_copy;
+use crate::wgpu::plan::copy::screen_snapshot_content::screen_snapshot_content;
+use crate::wgpu::plan::image::resolve_source;
+use crate::wgpu::plan::merge::SnapshotDedupKey;
+use crate::wgpu::plan::resolve_ref;
+use crate::wgpu::plan::snapshot_content;
+use crate::wgpu::plan::text::content_cpu;
+use crate::wgpu::plan::text::text_images_for_draws;
+use crate::wgpu::surfaces::Content;
+use crate::wgpu::surfaces::Contents;
+use crate::wgpu::surfaces::LayerSurfaces;
+use crate::wgpu::surfaces::TexRef;
+use crate::wgpu::textures::DeferredSnapshot;
+use crate::wgpu::textures::TargetSet;
+use crate::wgpu::textures::TextureCache;
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn apply_copy(
     ctx: &GpuContext,

@@ -1,10 +1,37 @@
 mod apply;
 mod screen_snapshot_content;
 
-pub(super) use apply::apply_copy;
-pub(super) use screen_snapshot_content::screen_snapshot_content;
+use std::collections::BTreeMap;
+use std::collections::HashMap;
+use std::rc::Rc;
 
-use super::*;
+pub(super) use apply::apply_copy;
+use yu_gfx::Clear;
+use yu_gfx::CompositorFrame;
+use yu_gfx::Layer;
+use yu_gfx::LayerId;
+use yu_gfx::Op;
+
+use crate::core::Surface;
+use crate::core::TextureStore;
+use crate::wgpu::device::GpuContext;
+use crate::wgpu::passes::Accum;
+use crate::wgpu::passes::PlannedPass;
+use crate::wgpu::passes::PlannedTarget;
+use crate::wgpu::passes::Planner;
+use crate::wgpu::passes::SurfaceWrites;
+use crate::wgpu::passes::clear_color;
+use crate::wgpu::passes::hash_rgba;
+use crate::wgpu::pipelines::PipelineCache;
+use crate::wgpu::plan::image::materialize;
+use crate::wgpu::plan::image::push_blit;
+use crate::wgpu::surfaces::Content;
+use crate::wgpu::surfaces::Contents;
+use crate::wgpu::surfaces::LayerSurfaces;
+use crate::wgpu::surfaces::TexRef;
+use crate::wgpu::textures::DeferredSnapshot;
+use crate::wgpu::textures::TargetSet;
+use crate::wgpu::textures::TextureCache;
 
 pub(super) fn materialize_snapshot_copy(
     ctx: &GpuContext,

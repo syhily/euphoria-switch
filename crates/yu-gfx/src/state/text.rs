@@ -6,7 +6,14 @@ mod freeze;
 mod lower;
 mod paint;
 
-use super::*;
+use crate::layer::CopyId;
+use crate::layer::LayerId;
+use crate::text::MAX_TEXT_DRAWS_PER_LAYER;
+use crate::text::TextDraw;
+use crate::text::TextDrawKey;
+use crate::text::TextGlyph;
+use crate::text::TextGlyphStyle;
+use crate::text::TextStyle;
 
 #[derive(Clone, Debug, Default)]
 pub struct LayerTexts {

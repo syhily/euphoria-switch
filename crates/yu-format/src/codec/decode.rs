@@ -1,5 +1,12 @@
-use super::*;
+use std::collections::HashMap;
+use std::sync::OnceLock;
 
+use encoding_rs::DecoderResult;
+use encoding_rs::Encoding;
+use yu_diag::Diag;
+
+use crate::Codec;
+use crate::codec::invalid;
 impl Codec {
     pub fn decode_lossy(self, bytes: &[u8]) -> (Vec<char>, usize) {
         let mut chars = Vec::with_capacity(bytes.len());

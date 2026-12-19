@@ -2,9 +2,17 @@ use std::fs;
 
 use anyhow::Result;
 use serde_json::json;
+use yu_translate::review::SCENES;
+use yu_translate::review::git;
+use yu_translate::review::model;
+use yu_translate::review::quality;
 
-use super::*;
-
+use crate::FILE;
+use crate::Fixture;
+use crate::pick;
+use crate::public;
+use crate::request;
+use crate::rows;
 #[test]
 fn qa_and_encoding() {
     for (sample, issue) in [

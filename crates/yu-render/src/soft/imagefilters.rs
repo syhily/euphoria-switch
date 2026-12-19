@@ -24,8 +24,6 @@ pub use noise::apply_diffusion;
 pub use noise::apply_raster;
 pub use noise::apply_whirlpool;
 
-use crate::core::Texture;
-
 fn texel(src: &[u8], w: i64, h: i64, x: i64, y: i64) -> [u8; 4] {
     if x < 0 || y < 0 || x >= w || y >= h {
         return [0, 0, 0, 0];

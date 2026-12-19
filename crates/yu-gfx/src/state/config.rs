@@ -1,5 +1,10 @@
-use super::*;
+use yu_format::text::DisplayConfig;
 
+use crate::frame::Clear;
+use crate::frame::TextureFilter;
+use crate::frame::Viewport;
+use crate::layer::ImageFormat;
+use crate::layer::LayerId;
 #[derive(Clone, Debug)]
 pub struct GfxConfig {
     pub viewport: Viewport,

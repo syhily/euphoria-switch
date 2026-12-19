@@ -1,9 +1,29 @@
+use std::boxed::Box;
+use std::sync::Arc;
+use std::vec::Vec;
+
+use naga::back::glsl;
+use wgpu_hal as hal;
+use wgpu_types as wgt;
+
 use super::convert::compare_op;
-use super::*;
 use crate::Buffer;
+use crate::DK_UNIFORM_BUF_MAX_SIZE;
 use crate::Device;
+use crate::DkFilter;
+use crate::DkMipFilter;
+use crate::DkSampler;
+use crate::DkWrapMode;
 use crate::Resource;
 use crate::TextureView;
+use crate::dkSamplerDefaults;
+use crate::pipeline::BindGroup;
+use crate::pipeline::BindGroupLayout;
+use crate::pipeline::BoundResource;
+use crate::pipeline::GroupLayout;
+use crate::pipeline::Kind;
+use crate::pipeline::PipelineLayout;
+use crate::pipeline::Sampler;
 
 impl Device {
     pub(crate) fn new_bind_group_layout(&self, desc: &hal::BindGroupLayoutDescriptor) -> BindGroupLayout {

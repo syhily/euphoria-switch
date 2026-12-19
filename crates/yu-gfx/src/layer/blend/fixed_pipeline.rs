@@ -1,10 +1,13 @@
-use super::*;
+use crate::layer::blend::BlendMode;
+use crate::layer::blend::FixedPipelineState;
+use crate::layer::blend::StageState;
+use crate::layer::blend::TextureFactorRule;
 impl BlendMode {
     pub fn fixed_state(self) -> Option<FixedPipelineState> {
-        use BlendFactor as B;
-        use BlendOp as O;
-        use StageArg as A;
-        use StageOp as P;
+        use crate::layer::blend::BlendFactor as B;
+        use crate::layer::blend::BlendOp as O;
+        use crate::layer::blend::StageArg as A;
+        use crate::layer::blend::StageOp as P;
 
         let disable = StageState::disabled();
         Some(match self.engine_effective() {

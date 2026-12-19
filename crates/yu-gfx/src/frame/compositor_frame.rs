@@ -1,5 +1,24 @@
-use super::*;
+use std::collections::BTreeMap;
+use std::sync::Arc;
 
+use crate::error::FrameDiag;
+use crate::frame::Clear;
+use crate::frame::ColorSpace;
+use crate::frame::ScreenSnapshot;
+use crate::frame::TextureFilter;
+use crate::frame::Viewport;
+use crate::frame::WindowState;
+use crate::frame::default_probe_order;
+use crate::frame::layers_same;
+use crate::frame::passes_same;
+use crate::frame::snapshots_same;
+use crate::layer::ImageFormat;
+use crate::layer::Layer;
+use crate::layer::LayerId;
+use crate::pass::Pass;
+use crate::text::TextDraw;
+use crate::text::TextLayoutFrame;
+use crate::text::TextRun;
 #[derive(Clone, Debug, PartialEq)]
 pub struct CompositorFrame {
     pub frame: u64,

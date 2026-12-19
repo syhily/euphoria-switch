@@ -7,6 +7,7 @@ use yu_test_support::evidence::children;
 use yu_test_support::evidence::get;
 use yu_test_support::evidence::int;
 use yu_test_support::evidence::ints;
+
 #[test]
 fn paint_flag_matches_0474_rectpaint_vectors() {
     let evidence = evidence!("rectpaint_flag_vectors.flat.tsv");

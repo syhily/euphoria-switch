@@ -5,6 +5,7 @@ mod load;
 mod movie;
 mod paths;
 mod prefetch;
+mod preload;
 mod store;
 
 pub use decode::decode_asset;
@@ -12,22 +13,13 @@ pub use decode::decode_bmp32_bgra;
 pub use paths::has_extension;
 pub use paths::known_extension_format;
 pub use paths::last_component;
-use paths::split_dir_name;
-use paths::strip_image_ext;
-use rustc_hash::FxHashMap;
 use rustc_hash::FxHashSet;
 pub use store::TextureStore;
 use yu_diag::Boundary;
 use yu_diag::Diag;
 use yu_diag::Severity;
-use yu_gfx::ImageFormat;
 use yu_gfx::TextureRef;
-use yu_vfs::Codec;
-use yu_vfs::DataSource;
-use yu_vfs::EntryKind;
 use yu_vfs::LookupKey;
-
-use crate::core::tuning::RenderTuning;
 
 pub mod code {
 

@@ -2,10 +2,6 @@ mod layer;
 pub use layer::FileType;
 pub use layer::Layer;
 pub use layer::QueryField;
-use layer::advance_layer;
-use layer::pcm_data_sample_inner;
-use layer::start_play;
-use layer::stop_play;
 mod prewarm;
 pub use load_file::LoadOutcome;
 pub use loading::SoundCommand;
@@ -13,7 +9,6 @@ pub use prewarm::PrewarmedStream;
 pub use query::SoundMeta;
 pub use query::SoundSnapshot;
 mod advance;
-mod clock;
 mod diagnostics;
 mod load_file;
 mod loading;
@@ -21,21 +16,13 @@ mod movie_audio;
 mod prefetch;
 mod query;
 
-use std::cell::RefCell;
-use std::cell::RefMut;
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use yu_diag::Diag;
-use yu_model::value::Value;
 
-use crate::decode::Codec;
 use crate::decode::Pcm;
-use crate::decode::decode;
-use crate::error::code;
-use crate::error::{self};
 use crate::loader::SoundLoader;
-use crate::meta;
 use crate::stream::LEAD_MS;
 use crate::stream::Stream;
 use crate::stream::StreamCounters;
@@ -250,4 +237,22 @@ fn display(bytes: &[u8]) -> String {
         }
     }
     s
+}
+
+impl SoundState {
+    pub fn set_external_clock(&mut self, on: bool) {
+        self.external_clock = on;
+    }
+
+    pub fn external_clock(&self) -> bool {
+        self.external_clock
+    }
+
+    pub fn set_async_decode(&mut self, on: bool) {
+        self.async_decode = on;
+    }
+
+    pub fn async_decode(&self) -> bool {
+        self.async_decode
+    }
 }

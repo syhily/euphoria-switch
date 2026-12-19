@@ -1,5 +1,14 @@
-use super::*;
+use std::sync::Arc;
 
+use yu_gfx::CompositorFrame;
+use yu_render::core::RenderReport;
+use yu_render::core::Surface;
+use yu_render::core::TextureStore;
+use yu_render::soft::SoftRenderer;
+use yu_render::wgpu::WgpuRenderer;
+
+use crate::Failure;
+use crate::engine::boot::compare_reports;
 pub(crate) enum Renderer {
     Soft(SoftRenderer),
     Wgpu {

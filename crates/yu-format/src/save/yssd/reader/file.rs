@@ -1,13 +1,23 @@
-use super::*;
+use yu_diag::Boundary;
+use yu_diag::Diag;
 
+use crate::code;
+use crate::container::read_header;
+use crate::container::truncated;
+use crate::container::u16_at;
+use crate::container::u32_at;
+use crate::save::yssd::MAGIC;
+use crate::save::yssd::YssdLayout;
+use crate::save::yssd::codec::limit;
+use crate::save::yssd::reader::YssdEntry;
+use crate::save::yssd::reader::legacy_image_end;
+use crate::save::yssd::reader::legacy_value_end;
+use crate::save::yssd::value::YssdValue;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct YssdSave {
     pub version: u32,
-
     pub layout: YssdLayout,
-
     pub entries: Vec<YssdEntry>,
-
     pub(crate) index: std::collections::BTreeMap<u32, u16>,
 }
 

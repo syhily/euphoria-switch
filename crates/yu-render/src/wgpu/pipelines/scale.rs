@@ -1,5 +1,14 @@
-use super::*;
+use yu_diag::Diag;
 
+use crate::wgpu::ScaleFilter;
+use crate::wgpu::device::GpuContext;
+use crate::wgpu::device::code;
+use crate::wgpu::pipelines::FilterKind;
+use crate::wgpu::pipelines::PipelineCache;
+use crate::wgpu::pipelines::ScaleVariant;
+use crate::wgpu::pipelines::TARGET_FORMAT;
+use crate::wgpu::pipelines::layout::fullscreen_pipeline;
+use crate::wgpu::pipelines::layout::primitive_state;
 impl PipelineCache {
     pub fn ensure_scale_pipeline(&mut self, ctx: &GpuContext, filter: ScaleFilter) -> Result<(), Diag> {
         let variant = ScaleVariant::from_filter(filter);

@@ -1,5 +1,17 @@
-use super::*;
+use rustc_hash::FxHashMap;
+use rustc_hash::FxHashSet;
+use yu_gfx::ImageFormat;
+use yu_vfs::Codec;
+use yu_vfs::DataSource;
 
+use crate::core::texture::AssetIssue;
+use crate::core::texture::CacheKey;
+use crate::core::texture::Entry;
+use crate::core::texture::MovieSlot;
+use crate::core::texture::PrefetchWorker;
+use crate::core::texture::Prefetched;
+use crate::core::texture::Texture;
+use crate::core::tuning::RenderTuning;
 pub struct TextureStore {
     pub(super) source: std::sync::Arc<dyn DataSource>,
     pub(super) codec: Codec,

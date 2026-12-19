@@ -1,6 +1,23 @@
-use super::runner::Runner;
-use super::*;
-
+use crate::matrix::Change::H;
+use crate::matrix::Change::Invert;
+use crate::matrix::Change::Paint;
+use crate::matrix::Change::V;
+use crate::matrix::Model;
+use crate::matrix::SIZES;
+use crate::matrix::Step::BitmapEnd;
+use crate::matrix::Step::Canvas;
+use crate::matrix::Step::ColdBitmapAtlas;
+use crate::matrix::Step::ColdFullCopy;
+use crate::matrix::Step::Copy;
+use crate::matrix::Step::Create;
+use crate::matrix::Step::End;
+use crate::matrix::Step::Modify;
+use crate::matrix::Step::Render;
+use crate::matrix::Step::Scale;
+use crate::matrix::Step::Scale4;
+use crate::matrix::Step::ScaleTo;
+use crate::matrix::Step::Show;
+use crate::matrix::runner::Runner;
 pub(super) fn cold_full_copy_cases(runner: &mut Runner) {
     for attrs in [false, true] {
         for cross_frame in [false, true] {

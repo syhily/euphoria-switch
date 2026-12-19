@@ -2,14 +2,8 @@ mod decode;
 mod playback;
 use std::rc::Rc;
 
-use southstar_codecs::plmpeg::Frame as PlmFrame;
 use southstar_codecs::plmpeg::Plm;
-use yu_diag::Boundary;
-use yu_diag::Diag;
-use yu_model::event::MovieAudioInfo;
-use yu_model::event::MovieFrame;
 use yu_model::event::MovieGeometry;
-use yu_model::event::MovieHost;
 pub struct PlmMovieHost {
     pub(super) plm: Option<Plm>,
 

@@ -1,6 +1,19 @@
-use super::solid_canvas::same_frame_copies;
-use super::*;
+use yu_engine::capture::GfxCapture;
+use yu_gfx::LayerCapture;
+use yu_gfx::Op;
+use yu_render::soft::SoftRenderer;
+use yu_render::soft::Surface;
+use yu_render::soft::TextureStore;
+use yu_vfs::Codec;
+use yu_vfs::MemSource;
+use yu_vfs::SharedMem;
+use yu_vm::event::VmEvent;
+use yu_vm::value::Value;
 
+use crate::arg;
+use crate::call;
+use crate::screen_copy_table;
+use crate::solid_canvas::same_frame_copies;
 #[test]
 pub(super) fn same_frame_copy_freezes_each_paint_for_save_before_render() {
     let (gfx, _) = same_frame_copies(true);

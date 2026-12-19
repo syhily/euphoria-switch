@@ -1,5 +1,18 @@
-use super::*;
+use std::collections::BTreeMap;
+use std::collections::BTreeSet;
+use std::rc::Rc;
 
+use yu_gfx::CompositorFrame;
+use yu_gfx::CopySource;
+use yu_gfx::ImageAction;
+use yu_gfx::ImageOp;
+use yu_gfx::LayerId;
+use yu_gfx::Op;
+use yu_gfx::OpStatus;
+use yu_gfx::PassTarget;
+
+use crate::wgpu::plan::image_target;
+use crate::wgpu::surfaces::TexRef;
 #[derive(Default)]
 pub(super) struct MergePatches {
     pub(super) eligible: BTreeSet<LayerId>,

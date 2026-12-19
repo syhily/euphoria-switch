@@ -10,7 +10,7 @@ use yu_model::tables::YscmTable;
 use yu_model::value::Value;
 use yu_test_support::evidence;
 
-use super::alpha_zero_leaf_tests::add;
+use crate::support::add;
 
 #[test]
 fn cgact_command_vectors_match_0474_handler() {

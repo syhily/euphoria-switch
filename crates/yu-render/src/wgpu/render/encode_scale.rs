@@ -1,5 +1,9 @@
-use super::*;
+use yu_diag::Diag;
+use yu_gfx::Viewport;
 
+use crate::wgpu::ScaleFilter;
+use crate::wgpu::WgpuRenderer;
+use crate::wgpu::device;
 impl WgpuRenderer {
     pub(crate) fn encode_scale(
         &mut self,

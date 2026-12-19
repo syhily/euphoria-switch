@@ -1,5 +1,9 @@
+use std::collections::BTreeMap;
+
 use yu_gfx::BlendMode;
+use yu_gfx::surface::kernels::*;
 use yu_test_support::repo_str;
+
 fn rgba(px: [u8; 4]) -> [u8; 4] {
     [px[2], px[1], px[0], px[3]]
 }
@@ -7,10 +11,6 @@ fn rgba(px: [u8; 4]) -> [u8; 4] {
 pub(super) fn rgba_mm3(b: [u32; 4]) -> [u32; 4] {
     [b[2], b[1], b[0], b[3]]
 }
-
-use std::collections::BTreeMap;
-
-use yu_gfx::surface::kernels::*;
 
 pub(super) fn parse(text: &str) -> Vec<Vec<i32>> {
     text.lines()

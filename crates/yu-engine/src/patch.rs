@@ -1,45 +1,31 @@
 mod detect;
 mod hooks;
+mod literal_probe;
 mod literals;
 mod manifest;
-mod patch_selection;
-mod probe_codec_by_script_literals;
+mod selection;
 
-use std::path::Path;
 use std::path::PathBuf;
 
 pub use detect::detect;
 pub use detect::detect_patch_font;
 pub use detect::detect_patch_font_in;
-use hooks::HOOK_INI_MAX_BYTES;
 pub use hooks::HookFont;
-use hooks::attach_patch_font;
-use hooks::find_hook_ini;
 pub use hooks::parse_hook_font;
 pub use literals::LiteralScore;
-use literals::attach_uif;
 pub use literals::is_helper_exe;
-use literals::is_literal_quote;
 pub use literals::lead_table;
 pub use literals::script_id_of_name;
 pub use literals::static_codec_for_v555;
 pub use literals::static_codec_in_bytes;
-use literals::strip_terminator;
-use manifest::has_yuris_tools_signature;
 pub use manifest::load_tunnel;
-use manifest::read_manifest;
-use manifest::read_tunnel;
-pub use patch_selection::PatchSelection;
-use probe_codec_by_script_literals::probe_codec_by_script_literals;
+pub use selection::PatchSelection;
 use yu_format::Codec;
 use yu_format::text::CodecConfig;
 use yu_format::text::DisplayConfig;
 use yu_format::text::TunnelTable;
-use yu_vfs::LookupKey;
 
 use crate::Failure;
-use crate::json;
-use crate::project::CODEC;
 use crate::project::Project;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

@@ -1,40 +1,16 @@
 use std::sync::Arc;
 
-use yu_gfx::frame::CompositorFrame;
-use yu_gfx::frame::Viewport;
 use yu_gfx::layer::EngineValue;
 use yu_gfx::layer::LayerId;
 use yu_gfx::layer::SizeU32;
 use yu_gfx::layer::TextureRef;
-use yu_gfx::op::Op;
-use yu_gfx::pass::PassTarget;
 use yu_gfx::path;
-use yu_gfx::state::config::GfxConfig;
 use yu_gfx::state::frame::ProbeCache;
 use yu_gfx::state::*;
-use yu_gfx::table::ParamTable;
-use yu_model::tables::YscmTable;
 
-pub(super) fn state() -> GfxState {
-    let table = yu_format::script::yscm::CommandTable {
-        version: 495,
-        commands: Vec::new(),
-        messages: Vec::new(),
-        key_table: Box::new([0; yu_format::script::yscm::KEY_TABLE_BYTES]),
-    };
-    let params = ParamTable::new(YscmTable::from_format(table).unwrap());
-    GfxState::new(params, GfxConfig::new(Viewport::new(1024, 768)))
-}
-
-pub(super) fn add(state: &mut GfxState, name: &str, alpha: i16, z: i64) -> LayerId {
-    let id = LayerId::new(format!(":/W0/{name}").into_bytes());
-    state.create_image(&id, TextureRef::SolidBlack1x1, Some(SizeU32 { width: 8, height: 8 }));
-    let layer = Arc::make_mut(&mut state.nodes.get_mut(&id).expect("layer").layer);
-    layer.alpha = alpha;
-    layer.z = z;
-    state.invalidate_order(&id);
-    id
-}
+use crate::support::add;
+use crate::support::screen_layer_ids;
+use crate::support::state;
 
 #[test]
 fn missing_cg_property_writes_do_not_create_layers() {
@@ -70,22 +46,6 @@ fn empty_file_still_creates_a_layer() {
     assert!(matches!(layer.texture, TextureRef::SolidBlack1x1));
     assert_eq!(layer.image_size(), Some(SizeU32 { width: 1, height: 1 }));
     assert_eq!(layer.fill, Some([128, 128, 128, 0]));
-}
-
-pub(super) fn screen_layer_ids(frame: &CompositorFrame) -> Vec<String> {
-    let screen = frame
-        .passes
-        .iter()
-        .find(|p| p.target == PassTarget::Screen)
-        .expect("the screen pass");
-    screen
-        .ops
-        .iter()
-        .filter_map(|op| match op {
-            Op::Layer(layer) => Some(layer.id.display()),
-            _ => None,
-        })
-        .collect()
 }
 
 #[test]

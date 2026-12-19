@@ -1,7 +1,7 @@
-mod blend_mode;
 mod fixed_pipeline;
+mod mode;
 
-pub use blend_mode::BlendMode;
+pub use mode::BlendMode;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum BlendConfidence {

@@ -8,9 +8,7 @@ use crate::container::u32_at;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct YstdHeader {
     pub version: u32,
-
     pub var_count: u32,
-
     pub unknown: u32,
 }
 

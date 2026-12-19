@@ -1,5 +1,19 @@
-use super::*;
+use std::collections::BTreeMap;
+use std::collections::BTreeSet;
 
+use anyhow::Result;
+use anyhow::ensure;
+use pulldown_cmark::Event;
+use pulldown_cmark::Options;
+use pulldown_cmark::Parser;
+use pulldown_cmark::Tag;
+
+use crate::review::documents::schema::cells;
+use crate::review::documents::schema::declarations;
+use crate::review::documents::schema::examples;
+use crate::review::documents::schema::slug;
+use crate::review::documents::schema::table::table;
+use crate::review::documents::source_path;
 pub fn validate(sources: &BTreeMap<String, String>) -> Result<()> {
     let mut errors = vec![];
     let speakers: Vec<_> = sources[&source_path("voices.md")]

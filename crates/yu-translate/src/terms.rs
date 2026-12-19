@@ -1,15 +1,6 @@
 mod catalog;
-use std::collections::BTreeMap;
-use std::collections::BTreeSet;
 
-use anyhow::Context;
-use anyhow::Result;
-use anyhow::bail;
-use anyhow::ensure;
 pub use catalog::Catalog;
-use regex::Regex;
-use serde_json::Value;
-use serde_json::json;
 
 mod markdown;
 

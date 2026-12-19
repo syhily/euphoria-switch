@@ -1,7 +1,21 @@
 mod runtime;
 mod text;
 
-use super::*;
+use crate::input::InputBinding;
+use crate::input::InputState;
+use crate::task::MAIN_TASK_ID;
+use crate::task::Scheduler;
+use crate::task::TaskView;
+use crate::value::Value;
+use crate::value::VariableStore;
+use crate::vm::ExecState;
+use crate::vm::HostClock;
+use crate::vm::HostLocalTime;
+use crate::vm::HostPaths;
+use crate::vm::MovieState;
+use crate::vm::TableSet;
+use crate::vm::Vm;
+use crate::vm::take_skip_flag;
 
 impl Vm {
     pub fn tables(&self) -> &TableSet {

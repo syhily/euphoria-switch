@@ -1,55 +1,35 @@
-use super::*;
+use crate::text::TextCell;
+use crate::text::TextFontState;
+use crate::text::TextFrame;
+use crate::text::TextStep;
+use crate::text::flag;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TextState {
     pub codec: yu_format::Codec,
-
     pub layer_id: Vec<u8>,
-
     pub bytes: Vec<u8>,
-
     pub flags: Vec<u8>,
-
     pub cells: Vec<TextCell>,
-
     pub font: TextFontState,
-
     pub output_mode: u8,
-
     pub wait_ms: i64,
-
     pub autoreturn: i64,
-
     pub autopage: i64,
-
     pub autoclick: i64,
-
     pub click: bool,
-
     pub clear_pending: bool,
-
     pub clear_seq: u64,
-
     pub page_clear_seq: u64,
-
     pub reveal_flags: usize,
-
     pub reveal_bytes: usize,
-
     pub timer_reset: bool,
-
     pub skip_mode: bool,
-
     pub cursor_x: i64,
     pub cursor_y: i64,
-
     pub click_buttons: [i64; 4],
-
     pub skip_buttons: [i64; 4],
-
     pub(crate) window: Option<(i64, i64)>,
-
     pub(crate) last_char_ms: u32,
-
     pub steps: Vec<TextStep>,
 }
 
@@ -262,6 +242,47 @@ impl TextState {
             self.reveal_flags = self.reveal_flags.saturating_add(1);
         } else if !self.line_complete() {
             self.skip_mode = true;
+        }
+    }
+}
+
+impl TextState {
+    pub fn set_output_mode(&mut self, v: i64) {
+        self.output_mode = v as u8;
+    }
+
+    pub fn set_button(slot: &mut i64, v: i64) {
+        *slot = if v == 0 { 0x3ff } else { v };
+    }
+
+    #[must_use]
+    pub fn font_param(&self, name: &str) -> Option<i64> {
+        Some(match name {
+            "SX" => i64::from(self.font.sx),
+            "SY" => i64::from(self.font.sy),
+            "COLOR" => i64::from(self.font.color),
+            "COLOR2" => i64::from(self.font.color2),
+            "ANTIALIASING" => i64::from(self.font.antialias),
+            "GRADATION" => i64::from(self.font.gradation),
+            "BOLD" => i64::from(self.font.bold),
+            "DRAWMODE" => i64::from(self.font.draw_mode),
+            "BNO" => i64::from(self.font.bno),
+            _ => return None,
+        })
+    }
+
+    pub fn apply_font_param(&mut self, name: &str, value: i64) {
+        match name {
+            "SX" => self.font.sx = value.clamp(0, 0x100) as i32,
+            "SY" => self.font.sy = value.clamp(0, 0x100) as i32,
+            "COLOR" => self.font.color = (value as u32) & 0x00ff_ffff,
+            "COLOR2" => self.font.color2 = (value as u32) & 0x00ff_ffff,
+            "ANTIALIASING" => self.font.antialias = value as u8,
+            "GRADATION" => self.font.gradation = value.clamp(0, 8) as u8,
+            "BOLD" => self.font.bold = value as u8,
+            "DRAWMODE" => self.font.draw_mode = value.clamp(0, 1) as u8,
+            "BNO" => self.font.bno = value as u8,
+            _ => {}
         }
     }
 }

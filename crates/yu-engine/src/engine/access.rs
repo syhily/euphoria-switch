@@ -1,5 +1,10 @@
-use super::*;
+use yu_gfx::Viewport;
+use yu_render::wgpu::WgpuRenderer;
 
+use crate::engine::Engine;
+use crate::engine::FrameReport;
+use crate::engine::Renderer;
+use crate::project::Project;
 impl Engine {
     pub fn viewport(&self) -> Viewport {
         self.viewport

@@ -1,5 +1,27 @@
-use super::*;
+use std::collections::BTreeMap;
+use std::collections::HashMap;
+use std::rc::Rc;
 
+use yu_gfx::CompositorFrame;
+use yu_gfx::Layer;
+use yu_gfx::LayerId;
+use yu_gfx::PassTarget;
+use yu_gfx::ScreenSnapshot;
+
+use crate::core::TextComposer;
+use crate::core::TextureStore;
+use crate::wgpu::device::GpuContext;
+use crate::wgpu::passes::Accum;
+use crate::wgpu::passes::SurfaceWrites;
+use crate::wgpu::pipelines::PipelineCache;
+use crate::wgpu::plan::TextUploads;
+use crate::wgpu::plan::copy::compose_copy_pass;
+use crate::wgpu::plan::text::apply_text;
+use crate::wgpu::surfaces::Contents;
+use crate::wgpu::surfaces::LayerSurfaces;
+use crate::wgpu::surfaces::TexRef;
+use crate::wgpu::textures::TargetSet;
+use crate::wgpu::textures::TextureCache;
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn screen_snapshot_content(
     ctx: &GpuContext,

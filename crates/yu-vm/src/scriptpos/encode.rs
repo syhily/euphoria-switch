@@ -1,5 +1,11 @@
 use super::reader::push_byte;
-use super::*;
+use crate::scriptpos::GosubCount;
+use crate::scriptpos::MAGIC;
+use crate::scriptpos::MAX_SCRIPT_NAME;
+use crate::scriptpos::ScriptPos;
+use crate::scriptpos::ScriptPosWire;
+use crate::scriptpos::WIRE_GOSUB_U8;
+use crate::scriptpos::push_u32;
 impl ScriptPos {
     pub fn encode(&self) -> Result<Vec<u8>, String> {
         self.encode_with(WIRE_GOSUB_U8)

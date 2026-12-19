@@ -1,6 +1,16 @@
-use super::cgact_transition::TransitionSource;
-use super::*;
+use std::sync::Arc;
 
+use yu_gfx::GfxConfig;
+use yu_gfx::GfxState;
+use yu_gfx::SizeU32;
+use yu_gfx::Viewport;
+use yu_vm::event::VmEvent;
+use yu_vm::value::Value;
+
+use crate::arg;
+use crate::call;
+use crate::cgact_transition::TransitionSource;
+use crate::screen_copy_table;
 pub(super) const TRANSITION_SOURCES: [TransitionSource; 7] = [
     TransitionSource::Asset,
     TransitionSource::Copy,

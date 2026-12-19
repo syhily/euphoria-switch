@@ -12,11 +12,9 @@ use raw_window_handle::HasWindowHandle;
 use raw_window_handle::RawDisplayHandle;
 use raw_window_handle::RawWindowHandle;
 use raw_window_handle::WindowHandle;
-use yu_engine::engine::Engine;
 use yu_render::wgpu::DeviceOptions;
 use yu_render::wgpu::GpuContext;
 
-use crate::viewport::fit_viewport;
 use crate::viewport::pointer_origin;
 
 const SHADER: &str = include_str!(concat!(

@@ -1,5 +1,4 @@
-use super::*;
-
+use crate::ypf::hash::build_table;
 pub(super) const NAME_LEN_SWAPS_00: [(u8, u8); 12] = [
     (3, 0x48),
     (6, 0x35),

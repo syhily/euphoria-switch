@@ -1,6 +1,13 @@
-use super::screen_crop::patch_frame;
-use super::*;
+use std::sync::Arc;
 
+use yu_gfx::CompositorFrame;
+use yu_render::soft::Surface;
+use yu_render::soft::TextureStore;
+use yu_test_support::repo_str;
+use yu_vfs::Codec;
+use yu_vfs::MemSource;
+
+use crate::screen_crop::patch_frame;
 pub(super) fn gpu_contract_alpha(mode: i64, src_alpha: u8, layer_alpha: i64) -> u8 {
     let layer8 = layer_alpha.clamp(0, 255) as f64;
     let a = if mode == 0 {

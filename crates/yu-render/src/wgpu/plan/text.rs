@@ -2,12 +2,35 @@ mod apply;
 mod signature;
 mod source;
 
+use std::collections::BTreeMap;
+use std::collections::BTreeSet;
+use std::collections::HashMap;
+use std::rc::Rc;
+
 pub(super) use apply::apply_text;
 pub(super) use signature::text_images_for_draws;
-pub(super) use signature::text_signature;
 pub(super) use source::source_with_texts;
+use yu_gfx::CompositorFrame;
+use yu_gfx::ImageOp;
+use yu_gfx::Layer;
+use yu_gfx::LayerId;
+use yu_gfx::TextureRef;
 
-use super::*;
+use crate::core::SOLID_BLACK_PX;
+use crate::core::Texture;
+use crate::core::TextureStore;
+use crate::wgpu::device::GpuContext;
+use crate::wgpu::plan::CpuBaseInfo;
+use crate::wgpu::plan::TextUploads;
+use crate::wgpu::plan::content_region;
+use crate::wgpu::plan::fnv_bytes;
+use crate::wgpu::plan::fnv_mix;
+use crate::wgpu::plan::resolve_ref;
+use crate::wgpu::surfaces::Content;
+use crate::wgpu::surfaces::Contents;
+use crate::wgpu::surfaces::TexRef;
+use crate::wgpu::textures::TargetSet;
+use crate::wgpu::textures::TextureCache;
 
 impl TextUploads {
     pub fn clear(&mut self) -> Vec<u64> {

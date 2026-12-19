@@ -1,5 +1,13 @@
-use super::*;
+use yu_diag::Boundary;
+use yu_diag::Diag;
 
+use crate::code;
+use crate::diag;
+use crate::event::VmEvent;
+use crate::task::Effect;
+use crate::vm::Cmd;
+use crate::vm::ExecState;
+use crate::vm::Vm;
 impl Vm {
     pub fn events(&self) -> &[VmEvent] {
         &self.events

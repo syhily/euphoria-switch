@@ -1,5 +1,23 @@
-use super::*;
+use std::fmt::Write;
 
+use yu_diag::Boundary;
+use yu_diag::Diag;
+
+use crate::code;
+use crate::diag;
+use crate::vm::HandlerKind;
+use crate::vm::Vm;
+use crate::vm::plan::Plan;
+use crate::vm::plan::aot::Sink;
+use crate::vm::plan::aot::control_flow::is_loop;
+use crate::vm::plan::aot::emit;
+use crate::vm::plan::aot::emit_links;
+use crate::vm::plan::aot::if_control_ends;
+use crate::vm::plan::aot::is_fragmented_loop;
+use crate::vm::plan::aot::local_return_sites;
+use crate::vm::plan::aot::loop_segments;
+use crate::vm::plan::aot::native_block;
+use crate::vm::plan::archive;
 impl Vm {
     pub fn generate_aot(
         mut self,

@@ -2,6 +2,7 @@ use yu_gfx::layer::*;
 use yu_gfx::surface::composite::blend_channel_shader;
 use yu_gfx::surface::composite::mul255;
 use yu_test_support::evidence;
+
 #[test]
 fn transition_mask_vectors_are_identical_on_the_game_build() {
     use yu_test_support::evidence::get;

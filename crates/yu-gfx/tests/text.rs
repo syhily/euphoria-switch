@@ -1,6 +1,7 @@
 use yu_gfx::layer::LayerId;
 use yu_gfx::text::*;
 use yu_test_support::evidence;
+
 fn style() -> TextStyle {
     TextStyle {
         size_x: 12,

@@ -1,20 +1,14 @@
 mod layers;
 
 use std::collections::BTreeMap;
-use std::collections::BTreeSet;
 use std::ops::Deref;
 use std::ops::DerefMut;
 use std::rc::Rc;
-use std::sync::Arc;
-use std::sync::atomic::AtomicU64;
-use std::sync::atomic::Ordering;
 
 pub use layers::LayerSurfaces;
 use yu_gfx::LayerId;
 use yu_gfx::TextureRef;
 
-use crate::wgpu::device::GpuContext;
-use crate::wgpu::pipelines::TARGET_FORMAT;
 use crate::wgpu::textures::RenderTarget;
 
 #[derive(Clone)]

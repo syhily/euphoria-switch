@@ -1,5 +1,12 @@
-use super::*;
+use std::sync::Arc;
 
+use crate::frame::ColorSpace;
+use crate::frame::CompositorFrame;
+use crate::op::Op;
+use crate::pass::Pass;
+use crate::pass::PassTarget;
+use crate::state::GfxState;
+use crate::state::frame::FrameParts;
 impl GfxState {
     pub fn frame(&self) -> CompositorFrame {
         if let Some(overlay) = &self.movie_overlay {

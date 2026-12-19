@@ -3,15 +3,9 @@ mod reader;
 mod value;
 mod writer;
 
-use std::io::Read;
-use std::io::Write;
-
 pub use codec::BlockCodec;
 pub use codec::MEM_PACK_DNO;
 use codec::assemble_block_body;
-use codec::codec_diag;
-use codec::limit;
-use codec::zlib_compress;
 pub use reader::YssdEntry;
 pub use reader::YssdSave;
 pub use reader::YssdSubBlock;
@@ -24,14 +18,8 @@ pub use value::YssdValueType;
 pub use writer::YssdConfigPayload;
 pub use writer::YssdLegacyWriter;
 pub use writer::YssdWriter;
-use yu_diag::Boundary;
-use yu_diag::Diag;
 
-use crate::code;
-use crate::container::read_header;
-use crate::container::truncated;
-use crate::container::u16_at;
-use crate::container::u32_at;
+use crate::save::yssd::codec::zlib_compress;
 
 pub const MAGIC: [u8; 4] = *b"YSSD";
 

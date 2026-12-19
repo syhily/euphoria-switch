@@ -1,4 +1,11 @@
-use super::*;
+use std::collections::BTreeMap;
+use std::sync::Arc;
+
+use crate::layer::CopyId;
+use crate::layer::TextureRef;
+use crate::op::CopyOp;
+use crate::op::ImageOp;
+use crate::state::GfxState;
 impl GfxState {
     pub fn frozen_surface(&self, id: CopyId) -> Option<&crate::FrozenSurface> {
         self.frozen_pixels.get(&id).map(|version| &version.surface)

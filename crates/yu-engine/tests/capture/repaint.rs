@@ -1,8 +1,23 @@
-use super::glyph_helpers::glyph_store;
-use super::resident_copy::resident_crop_chain;
-use super::resident_copy::resident_crop_expected;
-use super::*;
+use yu_engine::capture::GfxCapture;
+use yu_gfx::CompositorFrame;
+use yu_gfx::CopyId;
+use yu_gfx::GfxState;
+use yu_gfx::LayerCapture;
+use yu_gfx::TextureRef;
+use yu_render::soft::SoftRenderer;
+use yu_render::soft::Surface;
+use yu_render::soft::TextureStore;
+use yu_vfs::Codec;
+use yu_vfs::SharedMem;
+use yu_vm::event::VmEvent;
+use yu_vm::value::Value;
 
+use crate::arg;
+use crate::call;
+use crate::glyph_helpers::glyph_store;
+use crate::resident_copy::resident_crop_chain;
+use crate::resident_copy::resident_crop_expected;
+use crate::screen_copy_table;
 pub(super) fn repaint_crop(store: &mut TextureStore) -> (CompositorFrame, GfxState, [CopyId; 3]) {
     let (mut gfx, [old, _, _]) = resident_crop_chain(store);
     let before = gfx.frame();

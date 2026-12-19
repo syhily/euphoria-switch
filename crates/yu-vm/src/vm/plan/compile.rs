@@ -1,7 +1,9 @@
 mod cg;
 mod variable;
 
-use super::*;
+use crate::value::VarRef;
+use crate::vm::plan::ExprRef;
+use crate::vm::plan::LoopFillValue;
 
 #[derive(Clone, Copy)]
 pub struct CgActPlan {

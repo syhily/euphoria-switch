@@ -2,12 +2,16 @@ mod export;
 mod extract;
 mod runtime;
 
+use std::path::Path;
+
 pub(super) use export::export_characters;
-pub(super) use extract::extract_character_rows;
 pub(super) use extract::extract_choice_rows;
 pub(super) use runtime::export_runtime_characters;
 
-use super::*;
+use crate::Failure;
+use crate::export::CHARACTER_HEADER;
+use crate::export::ExportReport;
+use crate::export::translate::write_csv;
 
 pub(super) fn write_character_outputs(
     out: &Path,

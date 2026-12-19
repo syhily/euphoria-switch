@@ -1,5 +1,8 @@
-use super::*;
-
+use crate::Value;
+use crate::value::VarRef;
+use crate::vm::ExecState;
+use crate::vm::plan::expr::ExprOp;
+use crate::vm::plan::int_binary;
 #[derive(Clone, Copy)]
 pub enum DirectExpr {
     Arg {

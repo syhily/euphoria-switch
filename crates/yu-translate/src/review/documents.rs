@@ -8,15 +8,11 @@ mod revisions;
 pub mod scenes;
 pub mod schema;
 mod voices;
-use std::collections::BTreeSet;
-use std::path::Path;
 use std::sync::LazyLock;
 
 use regex::Regex;
 pub(super) use scenes::SceneInfo;
-
-use super::model::Scene;
-use super::*;
+use serde_json::Value;
 
 pub const CONTRACTS: &str = "docs/translate/contracts";
 pub(crate) fn legacy_files() -> impl Iterator<Item = String> {

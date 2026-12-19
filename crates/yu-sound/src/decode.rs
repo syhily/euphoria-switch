@@ -1,10 +1,8 @@
 mod ogg;
 mod opus;
 mod wav;
-use std::io::Cursor;
 
 use ogg::decode_ogg;
-use opus::decode_opus;
 use wav::decode_wav;
 use yu_diag::Diag;
 

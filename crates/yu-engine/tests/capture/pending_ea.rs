@@ -1,5 +1,13 @@
-use super::*;
+use yu_gfx::GfxConfig;
+use yu_gfx::GfxState;
+use yu_gfx::ParamTable;
+use yu_gfx::Viewport;
+use yu_vm::event::VmEvent;
+use yu_vm::value::Value;
 
+use crate::arg;
+use crate::call;
+use crate::screen_copy_table;
 pub(super) fn ea_canvas(table: &ParamTable, id: &[u8]) -> VmEvent {
     call(
         1,

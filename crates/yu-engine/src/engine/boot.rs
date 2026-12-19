@@ -1,8 +1,30 @@
 mod run;
 
-pub(super) use run::boot;
+use std::cell::RefCell;
+use std::collections::VecDeque;
+use std::rc::Rc;
+use std::sync::Arc;
+use std::sync::Mutex;
 
-use super::*;
+pub(super) use run::boot;
+use yu_gfx::GfxState;
+use yu_gfx::SizeU32;
+use yu_gfx::TextureRef;
+use yu_gfx::TextureSampler;
+use yu_gfx::Viewport;
+use yu_render::core::RenderReport;
+use yu_render::core::TextureStore;
+use yu_render::wgpu::DeviceOptions;
+use yu_save::SaveHost;
+use yu_sound::SoundState;
+use yu_vm::Vm;
+
+use crate::Failure;
+use crate::engine::EngineOptions;
+use crate::engine::trace::TraceSink;
+use crate::host_paths::HostPathOverrides;
+use crate::host_paths::PlatformHome as HostPlatformHome;
+use crate::project::Project;
 
 pub(super) struct BootBundle {
     pub(super) vm: Vm,

@@ -1,5 +1,13 @@
-use super::*;
+use std::fs;
+use std::fs::OpenOptions;
+use std::io::Write;
+use std::path::Path;
 
+use yu_vfs::DataSource;
+use yu_vfs::LookupKey;
+
+use crate::unpack::Manifest;
+use crate::unpack::UnpackReport;
 #[allow(clippy::too_many_arguments)]
 pub(super) fn write_file(
     source: &dyn DataSource,

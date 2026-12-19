@@ -1,4 +1,17 @@
-use super::*;
+use std::collections::BTreeMap;
+use std::rc::Rc;
+
+use rustc_hash::FxHashMap;
+
+use crate::input::Counter;
+use crate::input::DownSet;
+use crate::input::InputFrame;
+use crate::input::InputTimeline;
+use crate::input::button_code_abi::BUTTON_CODE_ABI;
+use crate::input::code_of_button_name;
+use crate::input::settings::InputSettings;
+use crate::input::settings::InputSource;
+use crate::input::settings::source_of_code;
 #[derive(Clone, Debug)]
 pub struct InputState {
     pub(crate) counters: BTreeMap<u16, Counter>,

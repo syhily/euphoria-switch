@@ -1,5 +1,7 @@
-use super::*;
-
+use crate::value::ElemType;
+use crate::value::VarRef;
+use crate::value::VarSpace;
+use crate::vm::Vm;
 impl Vm {
     pub(crate) fn scenario_token_vars(&mut self, pint: i64, pint2: i64, pint3: i64) -> Option<(VarRef, VarRef)> {
         let records = &self.tables().boot.vars.records;

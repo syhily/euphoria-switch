@@ -1,10 +1,7 @@
 mod probe;
 pub use probe::probe;
-use yu_diag::Diag;
 
 use crate::decode::Codec;
-use crate::error::code;
-use crate::error::{self};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct AudioMeta {

@@ -1,5 +1,28 @@
-use super::*;
+use std::boxed::Box;
+use std::sync::Arc;
 
+use parking_lot::Mutex;
+use wgpu_hal as hal;
+use wgpu_types as wgt;
+
+use crate::Api;
+use crate::DeviceResult;
+use crate::command::CommandBuffer;
+use crate::ffi::DkFence;
+use crate::ffi::DkResult;
+use crate::ffi::dkFenceWait;
+use crate::ffi::dkQueueFlush;
+use crate::ffi::dkQueuePresentImage;
+use crate::ffi::dkQueueSignalFence;
+use crate::ffi::dkQueueSubmitCommands;
+use crate::ffi::dkQueueWaitIdle;
+use crate::shared::FLUSH_ENTRIES;
+use crate::shared::Pending;
+use crate::shared::RING_BUDGET;
+use crate::shared::Shared;
+use crate::stats;
+use crate::surface::Surface;
+use crate::texture::Texture;
 impl hal::Queue for Queue {
     type A = Api;
 

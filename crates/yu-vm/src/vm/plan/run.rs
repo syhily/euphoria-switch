@@ -1,7 +1,16 @@
+mod assign_plan;
+mod call_flow;
 mod complex;
+mod loops;
 mod op;
 
-use super::*;
+use crate::VarSpace;
+use crate::expr::RawInstr;
+use crate::value::VarRef;
+use crate::vm::ExecState;
+use crate::vm::handlers::NEST_LIMIT;
+use crate::vm::plan::Op;
+use crate::vm::plan::Plan;
 
 pub fn fuse_if_end_ops(ops: &mut [Op]) {
     for pc in 0..ops.len() {

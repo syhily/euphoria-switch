@@ -1,5 +1,20 @@
-use super::*;
+use std::fs;
+use std::path::Path;
 
+use yu_format::Codec as TextCodec;
+use yu_vfs::DataSource;
+use yu_vfs::EntryKind;
+use yu_vfs::LookupKey;
+
+use crate::CliResult;
+use crate::Failure;
+use crate::output;
+use crate::unpack::Manifest;
+use crate::unpack::UnpackReport;
+use crate::unpack::child_key;
+use crate::unpack::display_key;
+use crate::unpack::list_target_name;
+use crate::unpack::write_file::write_file;
 #[allow(clippy::too_many_arguments)]
 pub(super) fn walk(
     source: &dyn DataSource,

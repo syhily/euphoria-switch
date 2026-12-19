@@ -1,5 +1,17 @@
-use super::*;
+use std::collections::HashMap;
+use std::sync::Mutex;
 
+use yu_diag::Boundary;
+use yu_diag::Diag;
+
+use crate::code;
+use crate::face::FaceId;
+use crate::face::FaceOrigin;
+use crate::face::FaceStyle;
+use crate::source::FaceRecord;
+use crate::source::FontSource;
+use crate::source::normalize_name;
+use crate::source::source_path_of;
 impl FontSource {
     pub fn from_bytes(bytes: Vec<u8>, origin: FaceOrigin) -> Result<Self, Diag> {
         let mut db = fontdb::Database::new();

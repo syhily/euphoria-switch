@@ -1,8 +1,25 @@
-use super::legal_steps::legal;
-use super::mix_source::source_mix;
-use super::rng::Rng;
-use super::*;
-
+use crate::matrix::Change::H;
+use crate::matrix::Change::Invert;
+use crate::matrix::Change::Paint;
+use crate::matrix::Change::V;
+use crate::matrix::Step;
+use crate::matrix::Step::Alpha;
+use crate::matrix::Step::Canvas;
+use crate::matrix::Step::Copy;
+use crate::matrix::Step::Create;
+use crate::matrix::Step::End;
+use crate::matrix::Step::Mask;
+use crate::matrix::Step::Merge;
+use crate::matrix::Step::Modify;
+use crate::matrix::Step::Render;
+use crate::matrix::Step::Rotate;
+use crate::matrix::Step::Scale;
+use crate::matrix::Step::ScaleTo;
+use crate::matrix::Step::Show;
+use crate::matrix::Step::Swap;
+use crate::matrix::legal_steps::legal;
+use crate::matrix::mix_source::source_mix;
+use crate::matrix::rng::Rng;
 pub(super) fn generate(seed: u64, size: (usize, usize)) -> Vec<Step> {
     let mut rng = Rng(seed);
     let mut steps = vec![

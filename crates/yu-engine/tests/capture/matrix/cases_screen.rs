@@ -1,13 +1,33 @@
-use super::legal_steps::legal;
-use super::runner::Runner;
-use super::step::Failure;
-use super::step::check_history;
-use super::step::check_report;
-use super::step::check_state;
-use super::step::compare;
-use super::step_event::event;
-use super::*;
+use yu_gfx::GfxConfig;
+use yu_gfx::GfxState;
+use yu_gfx::Viewport;
+use yu_vm::value::Value;
 
+use crate::arg;
+use crate::call;
+use crate::matrix::Change::H;
+use crate::matrix::Change::Paint;
+use crate::matrix::Model;
+use crate::matrix::Step::Canvas;
+use crate::matrix::Step::Copy;
+use crate::matrix::Step::Create;
+use crate::matrix::Step::End;
+use crate::matrix::Step::Modify;
+use crate::matrix::Step::Render;
+use crate::matrix::Step::Rotate;
+use crate::matrix::Step::Scale;
+use crate::matrix::Step::ScaleTo;
+use crate::matrix::Step::ScreenCopy;
+use crate::matrix::Step::ScreenTile;
+use crate::matrix::Step::Show;
+use crate::matrix::legal_steps::legal;
+use crate::matrix::runner::Runner;
+use crate::matrix::step::Failure;
+use crate::matrix::step::check_history;
+use crate::matrix::step::check_report;
+use crate::matrix::step::check_state;
+use crate::matrix::step::compare;
+use crate::matrix::step_event::event;
 #[test]
 fn screen_snapshot_uses_command_pixels_and_survives_source_deletion() {
     let mut runner = Runner::new(false);

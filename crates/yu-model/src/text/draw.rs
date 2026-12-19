@@ -1,5 +1,9 @@
-use super::*;
-
+use crate::text::TextCell;
+use crate::text::TextGlyphDraw;
+use crate::text::TextGlyphStyle;
+use crate::text::TextStep;
+use crate::text::flag;
+use crate::text::state::TextState;
 impl TextState {
     pub(crate) fn cell(&self, idx: usize) -> TextCell {
         self.cells.get(idx).copied().unwrap_or_default()

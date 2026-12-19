@@ -2,16 +2,11 @@ mod compose;
 mod paint;
 mod renderer;
 
-use std::sync::Arc;
-
 pub use compose::compose_glyph;
 use paint::sample_bilinear;
 pub use renderer::FontRenderer;
-use yu_diag::Boundary;
 
-use crate::color::Rgb;
-use crate::color::Rgba;
-use crate::image::GlyphImage;
+use crate::GlyphImage;
 use crate::style::Gradation;
 
 const FALLBACK_MEMO_CAP: usize = 4096;

@@ -1,5 +1,5 @@
-use super::*;
-
+use crate::soft::imageop::transition_rect;
+use crate::soft::texture::Texture;
 #[allow(clippy::too_many_arguments)]
 pub fn transition2_into(
     base: Texture,

@@ -14,9 +14,7 @@ pub const MAX_DIM: u16 = 0x2000;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum YdgCodec {
     Qoi,
-
     WebP,
-
     Other(u8),
 }
 

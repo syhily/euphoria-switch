@@ -8,9 +8,9 @@ use yu_gfx::pass::PassTarget;
 use yu_gfx::path;
 use yu_test_support::evidence;
 
-use super::alpha_zero_leaf_tests::add;
-use super::alpha_zero_leaf_tests::screen_layer_ids;
-use super::alpha_zero_leaf_tests::state;
+use crate::support::add;
+use crate::support::screen_layer_ids;
+use crate::support::state;
 
 #[test]
 fn unsized_set_is_never_composed() {

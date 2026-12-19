@@ -1,5 +1,6 @@
-use super::*;
+use std::collections::BTreeMap;
 
+use crate::vm::Vm;
 impl Vm {
     pub fn texts(&self) -> &BTreeMap<String, Vec<u8>> {
         &self.texts

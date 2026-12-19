@@ -1,8 +1,36 @@
+#[cfg(yu_aot)]
+use crate::vm::plan::aot;
+
 mod call;
 mod loop_fill;
 mod lower;
 
-use super::*;
+use rustc_hash::FxHashMap;
+use yu_diag::Diag;
+
+use crate::task::StepOutcome;
+use crate::value::VarRef;
+use crate::value::VarSpace;
+use crate::vm::Cmd;
+use crate::vm::ExecState;
+use crate::vm::LoopFrame;
+use crate::vm::VmError;
+use crate::vm::handlers::NEST_LIMIT;
+use crate::vm::plan::CallArg;
+use crate::vm::plan::CallArgExpr;
+use crate::vm::plan::CallPlan;
+use crate::vm::plan::CgArg;
+use crate::vm::plan::DirectExpr;
+use crate::vm::plan::ExprOp;
+use crate::vm::plan::ExprRef;
+use crate::vm::plan::NumberedLayers;
+use crate::vm::plan::Op;
+use crate::vm::plan::Plan;
+use crate::vm::plan::StrPart;
+use crate::vm::plan::VarInfoPlan;
+use crate::vm::plan::archive;
+use crate::vm::plan::compile::CgActPlan;
+use crate::vm::plan::compile::LoopFillPlan;
 
 pub struct CompiledScript {
     pub(crate) from_archive: bool,

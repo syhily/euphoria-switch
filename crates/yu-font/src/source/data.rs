@@ -1,5 +1,14 @@
-use super::*;
+use std::sync::Arc;
+use std::sync::PoisonError;
 
+use yu_diag::Boundary;
+use yu_diag::Diag;
+
+use crate::code;
+use crate::face::FaceId;
+use crate::face::FaceInfo;
+use crate::source::FontSource;
+use crate::source::SharedFaceData;
 impl FontSource {
     pub fn face_info(&self, face: FaceId) -> Result<FaceInfo, Diag> {
         let r = self.record(face)?;

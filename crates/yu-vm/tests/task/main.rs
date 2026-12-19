@@ -1,12 +1,14 @@
+mod loop_vectors_tests;
+mod profile_tests;
+mod scheduler_seed_tests;
+mod scheduler_vectors_tests;
+mod support;
+
 use std::collections::HashMap;
 use std::collections::VecDeque;
 
 use yu_vm::task::*;
 
-mod fixed_seed_randomized_scheduler_tests;
-mod profile_counts_waits_across_tests;
-mod scheduler_vectors_match_0474_tests;
-mod vm_task_loop_vectors_match_port_tests;
 struct MockExec {
     scripts: HashMap<String, VecDeque<StepOutcome>>,
     effects_on_first: HashMap<String, Vec<Effect>>,

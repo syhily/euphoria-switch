@@ -1,5 +1,18 @@
-use super::*;
+use rustc_hash::FxHashMap;
+use rustc_hash::FxHashSet;
+use yu_diag::Diag;
+use yu_gfx::TextureRef;
 
+use crate::core::texture::AssetIssue;
+use crate::core::texture::CacheKey;
+use crate::core::texture::Cached;
+use crate::core::texture::Entry;
+use crate::core::texture::Texture;
+use crate::core::texture::TextureStore;
+use crate::core::texture::code;
+use crate::core::texture::live_asset_keys;
+use crate::core::texture::trim_bounds_of;
+use crate::core::texture::unimplemented;
 impl TextureStore {
     pub fn begin_frame(&mut self) {
         self.begin_frame_inner(None);

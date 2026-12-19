@@ -1,5 +1,16 @@
-use super::*;
+use yu_diag::Diag;
+use yu_model::expr::VarAccess;
 
+use crate::expr::Evaluator;
+use crate::tables::VarRecord;
+use crate::value::ElemType;
+use crate::value::Value;
+use crate::value::VarRef;
+use crate::value::VarSpace;
+use crate::vm::ExecState;
+use crate::vm::Vm;
+use crate::vm::decode::GlobalRestore;
+use crate::vm::vars::VmAccess;
 impl Vm {
     pub(crate) fn ysv_init_value(&mut self, r: &VarRecord, ty: ElemType, script_id: u32) -> Value {
         if let Some(raw) = r.str_init_bytes().filter(|_| r.str_init_needs_eval()) {

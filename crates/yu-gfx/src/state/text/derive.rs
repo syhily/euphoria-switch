@@ -1,5 +1,11 @@
-use super::*;
-
+use crate::CopyRegion;
+use crate::TextureRef;
+use crate::layer::LayerId;
+use crate::op::CopyKind;
+use crate::op::CopySource;
+use crate::op::OpStatus;
+use crate::state::GfxState;
+use crate::state::text::GlyphChain;
 impl GfxState {
     pub(crate) fn derive_chain_from_layer_asset(&self, source: &LayerId) -> Option<GlyphChain> {
         let node = self.nodes.get(source)?;

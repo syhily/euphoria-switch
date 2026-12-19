@@ -1,5 +1,5 @@
-use super::*;
-
+use crate::value::VarRef;
+use crate::value::VarSpace;
 pub(super) trait Wire: Sized {
     fn put(&self, out: &mut Vec<u8>);
     fn get(input: &mut &[u8]) -> Option<Self>;

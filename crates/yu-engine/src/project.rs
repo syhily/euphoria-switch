@@ -8,12 +8,8 @@ use std::path::PathBuf;
 
 use yu_vfs::ChecksumPolicy;
 use yu_vfs::Codec;
-use yu_vfs::DataSource;
-use yu_vfs::DirSource;
-use yu_vfs::Mount;
 use yu_vfs::YpfSource;
 
-use crate::EXIT_MISSING;
 use crate::Failure;
 
 #[derive(Clone, Debug)]

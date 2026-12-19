@@ -1,11 +1,9 @@
 mod graphics_host;
+mod message;
 mod movie;
-mod vm_event;
-
-use std::fmt;
-use std::sync::Arc;
 
 pub use graphics_host::GraphicsHost;
+pub use message::VmEvent;
 pub use movie::MovieAudioInfo;
 pub use movie::MovieBackend;
 pub use movie::MovieFrame;
@@ -14,7 +12,6 @@ pub use movie::MovieHost;
 pub use movie::MovieHostFactory;
 pub use movie::MovieInfo;
 pub use movie::NumberedCg;
-pub use vm_event::VmEvent;
 use yu_diag::Diag;
 
 use crate::value::ElemType;

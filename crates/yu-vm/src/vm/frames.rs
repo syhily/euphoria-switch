@@ -1,10 +1,16 @@
 mod exec_state;
 mod gosub_frame;
 
+use std::rc::Rc;
+
 pub use exec_state::ExecState;
 pub use gosub_frame::GosubFrame;
+use rustc_hash::FxHashMap;
 
-use super::*;
+use crate::tables::WindowRec;
+use crate::value::Value;
+use crate::vm::NativeSite;
+use crate::vm::plan::IntExpr;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct IfFrame {

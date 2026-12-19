@@ -1,5 +1,28 @@
-use super::*;
+use std::sync::Arc;
 
+use yu_gfx::Clear;
+use yu_gfx::CompositorFrame;
+use yu_gfx::CopyOp;
+use yu_gfx::CopySource;
+use yu_gfx::LayerId;
+use yu_gfx::PassTarget;
+use yu_gfx::ScreenSnapshot;
+use yu_gfx::TextDraw;
+
+use crate::core::SOLID_EMPTY;
+use crate::core::Surface;
+use crate::core::blit;
+use crate::soft::render::Snapshot;
+use crate::soft::render::Snapshots;
+use crate::soft::render::TextureRef;
+use crate::soft::render::draw::draw_op;
+use crate::soft::render::group_surface_size;
+use crate::soft::render::lifecycle::RenderState;
+use crate::soft::render::text::layer_surface;
+use crate::soft::render::text::merge_text_stats;
+use crate::soft::render::text::text_images_for_draws;
+use crate::soft::texture::Texture;
+use crate::soft::texture::TextureStore;
 #[allow(clippy::too_many_arguments)]
 pub(super) fn apply_copy_op(
     textures: &mut TextureStore,

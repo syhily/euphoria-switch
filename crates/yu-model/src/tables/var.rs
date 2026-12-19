@@ -1,5 +1,4 @@
-use super::*;
-
+use crate::value::ElemType;
 #[derive(Clone, Debug, PartialEq)]
 pub enum VarInit {
     Int(i64),

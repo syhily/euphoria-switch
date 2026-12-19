@@ -1,5 +1,8 @@
-use super::*;
+use std::collections::BTreeMap;
+use std::collections::BTreeSet;
 
+use crate::review::documents::Index;
+use crate::review::documents::schema;
 #[derive(Default, PartialEq, Eq)]
 pub struct Inventory(BTreeMap<String, Vec<String>>);
 

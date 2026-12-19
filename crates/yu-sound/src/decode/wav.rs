@@ -1,5 +1,14 @@
-use super::*;
+use std::io::Cursor;
 
+use yu_diag::Diag;
+
+use crate::decode::Codec;
+use crate::decode::Pcm;
+use crate::decode::display;
+use crate::decode::scale_to_i16;
+use crate::decode::wav_chunk;
+use crate::error;
+use crate::error::code;
 pub(super) fn decode_wav(name: &[u8], bytes: &[u8]) -> Result<Pcm, Diag> {
     match wav_chunk(bytes, b"fmt ") {
         Some((off, len)) if len >= 2 => {

@@ -3,7 +3,33 @@ mod layer;
 mod op;
 mod source;
 
-use super::*;
+use std::collections::BTreeMap;
+use std::collections::HashMap;
+use std::rc::Rc;
+
+use yu_diag::Diag;
+use yu_gfx::CompositorFrame;
+use yu_gfx::Layer;
+use yu_gfx::LayerId;
+use yu_gfx::Op;
+use yu_gfx::shader_alpha;
+
+use crate::core::TextureStore;
+use crate::wgpu::device::GpuContext;
+use crate::wgpu::passes::Accum;
+use crate::wgpu::passes::Draw;
+use crate::wgpu::passes::DrawKind;
+use crate::wgpu::passes::PlannedPass;
+use crate::wgpu::passes::pick_filter;
+use crate::wgpu::passes::push_quad_uv;
+use crate::wgpu::passes::status_reason;
+use crate::wgpu::passes::supported_blend;
+use crate::wgpu::pipelines::PipelineCache;
+use crate::wgpu::surfaces::Contents;
+use crate::wgpu::surfaces::TexRef;
+use crate::wgpu::textures::TargetSet;
+use crate::wgpu::textures::TextureCache;
+use crate::wgpu::textures::Vertex;
 
 #[allow(clippy::too_many_arguments)]
 pub(crate) struct Planner<'a> {

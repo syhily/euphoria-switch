@@ -1,9 +1,0 @@
-use yu_render::soft::texture::Texture;
-
-pub fn tex(w: u32, h: u32, px: [u8; 4]) -> Texture {
-    Texture {
-        width: w,
-        height: h,
-        rgba: px.iter().copied().cycle().take((w * h * 4) as usize).collect(),
-    }
-}

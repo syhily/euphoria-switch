@@ -1,5 +1,35 @@
-use super::*;
+use std::collections::HashMap;
+use std::fs::File;
+use std::io::Read;
+use std::io::Seek;
+use std::io::SeekFrom;
+use std::path::Path;
+use std::sync::Mutex;
+use std::sync::atomic::AtomicBool;
+use std::sync::atomic::AtomicUsize;
 
+use yu_diag::Boundary;
+use yu_diag::Diag;
+use yu_diag::code;
+
+use crate::Codec;
+use crate::DirTree;
+use crate::LookupKey;
+use crate::ypf::HEADER_LEN;
+use crate::ypf::MAX_ENTRY_COUNT;
+use crate::ypf::VERIFIED_MAX_VERSION;
+use crate::ypf::YPF_MAGIC;
+use crate::ypf::candidate::find_embedded_ypf;
+use crate::ypf::candidate::io_error;
+use crate::ypf::candidate::path_bytes;
+use crate::ypf::header::ChecksumPolicy;
+use crate::ypf::header::YpfHeader;
+use crate::ypf::header::YpfParseStats;
+use crate::ypf::profile::YpfDialect;
+use crate::ypf::profile::candidate_profiles;
+use crate::ypf::profile::index_len_for;
+use crate::ypf::select::select_layout;
+use crate::ypf::source::YpfSource;
 impl YpfSource {
     pub fn open_with_policy(
         path: impl AsRef<Path>,

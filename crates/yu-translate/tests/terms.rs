@@ -3,6 +3,7 @@ use std::collections::BTreeSet;
 
 use anyhow::Result;
 use yu_translate::terms::*;
+
 const HEADER: &str = "## 测试\n| 日文 | 译法 | 级别 | 说明 |\n| --- | --- | --- | --- |\n";
 #[test]
 fn changes_are_driven_by_markdown() -> Result<()> {

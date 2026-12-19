@@ -1,6 +1,20 @@
 mod assets;
 
-use super::*;
+use std::collections::BTreeMap;
+use std::collections::BTreeSet;
+use std::rc::Rc;
+
+use yu_diag::Diag;
+
+use crate::wgpu::device::GpuContext;
+use crate::wgpu::device::code;
+use crate::wgpu::pipelines::PipelineCache;
+use crate::wgpu::pipelines::TARGET_FORMAT;
+use crate::wgpu::surfaces::TexRef;
+use crate::wgpu::textures::FrozenEntry;
+use crate::wgpu::textures::GpuTexture;
+use crate::wgpu::textures::MovieSlot;
+use crate::wgpu::textures::allocate_texture_id;
 
 pub struct TextureCache {
     pub(super) textures: BTreeMap<u64, Rc<GpuTexture>>,

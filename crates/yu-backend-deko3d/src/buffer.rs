@@ -1,6 +1,14 @@
 use wgpu_hal as hal;
 
-use super::ffi::*;
+use crate::ffi::DK_MEMBLOCK_ALIGNMENT;
+use crate::ffi::DkDevice;
+use crate::ffi::DkGpuAddr;
+use crate::ffi::DkMemBlock;
+use crate::ffi::DkMemBlockFlags_CpuUncached;
+use crate::ffi::DkMemBlockFlags_GpuCached;
+use crate::ffi::dkMemBlockDestroy;
+use crate::ffi::dkMemBlockGetCpuAddr;
+use crate::ffi::dkMemBlockGetGpuAddr;
 
 #[derive(Debug)]
 pub struct Buffer {

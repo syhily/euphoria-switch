@@ -1,5 +1,42 @@
-use super::*;
+mod metadata;
+mod snapshots;
 
+use std::collections::BTreeMap;
+use std::path::Path;
+
+use anyhow::Context;
+use anyhow::Result;
+use anyhow::bail;
+use anyhow::ensure;
+use metadata::populate_review_metadata;
+use serde_json::Value;
+use serde_json::json;
+use snapshots::collect_paths_and_snapshots;
+
+use crate::review::AUX;
+use crate::review::Options;
+use crate::review::SCENES;
+use crate::review::corpus;
+use crate::review::documents;
+use crate::review::field;
+use crate::review::git;
+use crate::review::hash;
+use crate::review::key;
+use crate::review::layout;
+use crate::review::model::Scene;
+use crate::review::model::translation;
+use crate::review::now;
+use crate::review::parse_rows;
+use crate::review::progress;
+use crate::review::proposals;
+use crate::review::render;
+use crate::review::storage;
+use crate::review::storage::Store;
+use crate::review::storage::optional;
+use crate::review::token;
+use crate::review::workflow::Review;
+use crate::review::workflow::safe_path;
+use crate::review::workflow::view::view;
 impl Review {
     pub fn build(opt: Options, last: Option<&Value>) -> Result<Self> {
         let root = &opt.root;
@@ -20,43 +57,16 @@ impl Review {
             .as_ref()
             .map(|pr| pr.info["headRefOid"].as_str().context("missing PR HEAD"))
             .transpose()?;
-        let mut skipped = vec![];
-        let mut paths = git::paths(&opt, &base)?;
-        paths.extend(store.paths());
-        let aux = opt.paths.iter().chain(&paths).any(|s| AUX.contains(&s.as_str()));
-        if aux {
-            paths.extend(AUX.map(str::to_owned));
-        }
-        if opt.pr.is_some() {
-            paths.retain(|p| proposals::manuscript(p));
-        }
-        paths.sort();
-        paths.dedup();
-        let dirs: BTreeSet<_> = paths
+        let (aux, paths, mut skipped, snapshots) =
+            collect_paths_and_snapshots(&base, &head, &opt, proposal, root, &store)?;
+        let dirs: Vec<&str> = paths
             .iter()
             .filter_map(|p| Path::new(p).parent()?.to_str())
             .map(|p| if p.is_empty() { "." } else { p })
+            .collect::<std::collections::BTreeSet<_>>()
+            .into_iter()
             .collect();
-        let dirs: Vec<_> = dirs.into_iter().collect();
-        let mut snapshots = BTreeMap::new();
-        if !dirs.is_empty() {
-            for rev in [head.as_str(), base.as_str()].into_iter().chain(proposal) {
-                if !snapshots.contains_key(rev) {
-                    progress::stage(format!(
-                        "reading Git snapshot · {} · {} files",
-                        if rev == head {
-                            "HEAD"
-                        } else if rev == base {
-                            "base"
-                        } else {
-                            "PR"
-                        },
-                        paths.len()
-                    ));
-                    snapshots.insert(rev.to_owned(), git::snapshot(root, rev, &dirs)?);
-                }
-            }
-        }
+
         progress::stage("parsing review contracts");
         let mut docs = match &opt.partial_contracts {
             Some(fallback) => documents::Index::load_partial(root, fallback)?,
@@ -242,72 +252,8 @@ impl Review {
                 .map(|&id| (format!("s{id}"), docs.route(id)))
                 .collect::<BTreeMap<_, _>>()
         );
-        public["constraints"] = docs.metadata();
-        let mut related = BTreeMap::<&str, BTreeSet<&str>>::new();
-        for row in corpus.as_array().unwrap().iter().filter(|r| !r[2].is_null()) {
-            for group in docs.catalog.groups(row[1].as_str().unwrap()) {
-                related.entry(group).or_default().insert(row[0].as_str().unwrap());
-            }
-        }
-        for scene in scenes.values() {
-            for (key, jp) in &scene.jp {
-                for group in docs.catalog.groups(jp) {
-                    related.entry(group).or_default().insert(key);
-                }
-            }
-        }
-        let mut sites = BTreeMap::new();
-        for scene in scenes.values() {
-            for (k, jp) in &scene.jp {
-                if k.starts_with("word:") {
-                    if let Some(name) = docs.contract.bindings.expected(k, jp) {
-                        sites.entry(name).or_insert_with(|| docs.contract.bindings.sites(jp));
-                    }
-                }
-            }
-        }
-        for (target, origins) in &docs.catalog.landings {
-            for (k, _) in origins {
-                public["landings"][k] = json!(target);
-            }
-        }
-        public["nameSites"] = json!(sites);
-        public["sceneLinks"] = json!(docs.links);
-        public["related"] = json!(related);
-        let current = corpus
-            .as_array()
-            .unwrap()
-            .iter()
-            .enumerate()
-            .filter_map(|(i, r)| Some((r[0].as_str()?, (i, r[2].as_str()?))))
-            .collect();
-        public["exampleWarnings"] = json!(docs.examples_check(&current).1);
-        public["corpus"] = corpus;
-        public["scenes"] = Value::Array(views);
-        if let Some(pr) = &opt.pr {
-            public["pr"] = pr.info.clone();
-            public["pr"]["skipped"] = json!(skipped);
-            let mut counts = BTreeMap::<&str, usize>::new();
-            for offer in scenes
-                .values()
-                .filter_map(|s| s.offers.as_ref())
-                .flat_map(|offers| offers.values())
-            {
-                *counts.entry(offer.detail["status"].as_str().unwrap()).or_default() += 1;
-            }
-            println!("PR #{} · {} · {counts:?}", pr.info["number"], opt.target.name());
-            public["pr"]["counts"] = json!(counts);
-        }
-        if let Some(result) = last {
-            public["lastCommit"] = json!({
-                "hash": result["commit"],
-                "local": result["localCommit"],
-                "source": result["sourceCommit"],
-                "message": result["message"],
-                "url": result["commitUrl"],
-                "target": result["target"],
-            });
-        }
+        populate_review_metadata(&corpus, &docs, last, &opt, &mut public, &scenes, &skipped, views)?;
+
         progress::stage("restoring session progress");
         store.restore(&mut public, &docs, &scenes)?;
         progress::stage("rendering page");

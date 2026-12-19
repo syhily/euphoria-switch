@@ -1,5 +1,17 @@
-use super::*;
+use yu_diag::Boundary;
 
+use crate::code;
+use crate::diag;
+use crate::value::Value;
+use crate::value::coerce::SlotData;
+use crate::value::coerce::coerce_float;
+use crate::value::coerce::coerce_int;
+use crate::value::coerce::coerce_str_owned;
+use crate::value::store::VariableStore;
+use crate::value::store::int_compound_op;
+use crate::value::var_ref::ElemType;
+use crate::value::var_ref::VarRef;
+use crate::value::var_slot::VarSlot;
 impl VariableStore {
     #[inline]
     pub fn write_scalar_int_op(&mut self, r: VarRef, op: u8, rhs: i64) -> bool {

@@ -1,5 +1,10 @@
-use super::*;
-
+use crate::text::KINSOKU_LINE_END;
+use crate::text::KINSOKU_LINE_START;
+use crate::text::KINSOKU_PAIR_HEAD;
+use crate::text::KINSOKU_PAIR_TAIL;
+use crate::text::TextStep;
+use crate::text::flag;
+use crate::text::state::TextState;
 impl TextState {
     pub(crate) fn layout(&mut self, now_ms: u32) -> Option<u8> {
         loop {

@@ -1,5 +1,14 @@
 use super::reader::Reader;
-use super::*;
+use crate::scriptpos::GosubCount;
+use crate::scriptpos::GosubEntry;
+use crate::scriptpos::IfEntry;
+use crate::scriptpos::LoopEntry;
+use crate::scriptpos::MAGIC;
+use crate::scriptpos::MAX_SCRIPT_NAME;
+use crate::scriptpos::ScriptPos;
+use crate::scriptpos::ScriptPosWire;
+use crate::scriptpos::WIRE_GOSUB_U8;
+use crate::scriptpos::WIRE_GOSUB_U16;
 impl ScriptPos {
     pub fn decode(blob: &[u8]) -> Result<Self, String> {
         if blob.len() == 8 && blob != MAGIC {

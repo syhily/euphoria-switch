@@ -1,6 +1,28 @@
-use super::screen_crop::patch_store;
-use super::*;
+use std::cell::RefCell;
+use std::rc::Rc;
+use std::sync::Arc;
 
+use yu_engine::capture::GfxCapture;
+use yu_engine::capture::SharedCapture;
+use yu_gfx::CompositorFrame;
+use yu_gfx::CopyId;
+use yu_gfx::GfxConfig;
+use yu_gfx::GfxState;
+use yu_gfx::SizeU32;
+use yu_gfx::Viewport;
+use yu_render::soft::Surface;
+use yu_render::soft::TextureStore;
+use yu_render::soft::png;
+use yu_vfs::Codec;
+use yu_vfs::MemSource;
+use yu_vfs::SharedMem;
+use yu_vm::event::VmEvent;
+use yu_vm::value::Value;
+
+use crate::arg;
+use crate::call;
+use crate::screen_copy_table;
+use crate::screen_crop::patch_store;
 pub(super) const INK: [u8; 4] = [220, 180, 40, 255];
 pub(super) const PAPER: [u8; 4] = [12, 36, 54, 255];
 pub(super) const OTHER: [u8; 4] = [70, 40, 120, 255];

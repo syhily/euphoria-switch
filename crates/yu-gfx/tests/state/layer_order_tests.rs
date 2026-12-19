@@ -12,9 +12,9 @@ use yu_model::tables::YscmTable;
 use yu_model::value::Value;
 use yu_test_support::evidence;
 
-use super::alpha_zero_leaf_tests::add;
-use super::alpha_zero_leaf_tests::screen_layer_ids;
-use super::alpha_zero_leaf_tests::state;
+use crate::support::add;
+use crate::support::screen_layer_ids;
+use crate::support::state;
 
 #[test]
 fn zz_probe_es53back_z() {
@@ -171,7 +171,7 @@ fn cg_z_update_reinserts_at_tail_of_target_z_bucket() {
             .map(|name| format!(":/W0/{name}"))
             .collect();
         assert_eq!(screen_layer_ids(&state.frame()), drawn, "siblings ascend in Z");
-        let mut state = super::alpha_zero_leaf_tests::state();
+        let mut state = crate::support::state();
         for (name, z) in order("before_reinsert") {
             add(&mut state, &name, 256, z);
         }
@@ -195,7 +195,7 @@ fn cg_z_update_reinserts_at_tail_of_target_z_bucket() {
             before.same_output(&after),
             "re-assigning the tail layer to its own Z leaves frame output unchanged"
         );
-        let mut extreme = super::alpha_zero_leaf_tests::state();
+        let mut extreme = crate::support::state();
         for (name, z) in [("lo", i64::MIN), ("mid", 0), ("hi", i64::MAX)] {
             add(&mut extreme, name, 256, z);
         }

@@ -1,5 +1,16 @@
-use super::*;
+use yu_diag::Boundary;
 
+use crate::code;
+use crate::diag;
+use crate::sysvar::param_index;
+use crate::sysvar::read_button;
+use crate::sysvar::time_field;
+use crate::sysvar::time_field_local;
+use crate::sysvar::undoc;
+use crate::value::Value;
+use crate::value::VarRef;
+use crate::vm::ExecState;
+use crate::vm::Vm;
 pub fn read(vm: &Vm, st: &ExecState, var: VarRef, indices: &[i64]) -> Result<Value, yu_diag::Diag> {
     let Some(decl) = vm.sysvars().get(var.id) else {
         return Err(diag::fatal(

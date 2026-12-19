@@ -6,8 +6,6 @@ use yu_diag::Diag;
 
 use crate::code;
 use crate::color::Rgb;
-use crate::face::FaceId;
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Support {
     Confirmed,

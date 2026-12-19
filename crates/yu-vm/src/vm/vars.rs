@@ -1,5 +1,14 @@
-use super::*;
+use yu_diag::Boundary;
+use yu_diag::Diag;
 
+use crate::code;
+use crate::diag;
+use crate::expr::VarAccess;
+use crate::value::Value;
+use crate::value::VarRef;
+use crate::value::VarSpace;
+use crate::vm::ExecState;
+use crate::vm::Vm;
 pub(super) struct VmAccess<'a> {
     pub(super) vm: &'a Vm,
     pub(super) st: &'a ExecState,

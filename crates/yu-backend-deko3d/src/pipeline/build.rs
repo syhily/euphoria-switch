@@ -1,11 +1,46 @@
+use std::vec::Vec;
+
+use naga::back::glsl;
+use wgpu_hal as hal;
+use wgpu_types as wgt;
+
 use super::convert::blend_factor;
 use super::convert::blend_op;
 use super::convert::compare_op;
 use super::convert::stencil_op;
 use super::convert::vertex_format;
-use super::*;
 use crate::Device;
+use crate::DkFace;
+use crate::DkFrontFace;
+use crate::DkPolygonFlag_All;
+use crate::DkPolygonMode;
+use crate::DkVtxAttribSize;
+use crate::DkVtxAttribType;
 use crate::Resource;
+use crate::dkBlendStateDefaults;
+use crate::dkBlendStateSetFactors;
+use crate::dkBlendStateSetOps;
+use crate::dkColorStateDefaults;
+use crate::dkColorStateSetBlendEnable;
+use crate::dkColorWriteStateDefaults;
+use crate::dkColorWriteStateSetMask;
+use crate::dkDepthStencilStateDefaults;
+use crate::dkMultisampleStateDefaults;
+use crate::dkRasterizerStateDefaults;
+use crate::ffi::DkBlendState;
+use crate::ffi::DkColorState;
+use crate::ffi::DkColorWriteState;
+use crate::ffi::DkDepthStencilState;
+use crate::ffi::DkMultisampleState;
+use crate::ffi::DkPrimitive;
+use crate::ffi::DkRasterizerState;
+use crate::ffi::DkVtxAttribState;
+use crate::ffi::DkVtxBufferState;
+use crate::pipeline::ComputePipeline;
+use crate::pipeline::PipelineLayout;
+use crate::pipeline::RenderPipeline;
+use crate::pipeline::Sampling;
+use crate::pipeline::ShaderModule;
 
 impl Device {
     pub(crate) fn new_render_pipeline(

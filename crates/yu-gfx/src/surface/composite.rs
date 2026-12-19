@@ -19,7 +19,6 @@ use super::FrozenSurface;
 use super::PixelStorage;
 use super::SizeU32;
 use super::Texture;
-use super::kernels::RowKernel;
 use crate::BlendMode;
 use crate::FilterMode;
 use crate::Layer;

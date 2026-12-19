@@ -12,7 +12,7 @@ use yu_model::tables::YscmTable;
 use yu_model::value::Value;
 use yu_test_support::evidence;
 
-use super::alpha_zero_leaf_tests::add;
+use crate::support::add;
 
 #[test]
 fn cginfo_color_reads_packed_pixels_and_rejects_outside() {

@@ -1,5 +1,31 @@
-use super::*;
+use std::collections::BTreeMap;
+use std::rc::Rc;
 
+use rustc_hash::FxHashMap;
+use yu_diag::Diag;
+use yu_format::text::DisplayConfig;
+
+use crate::event::VmEvent;
+use crate::input::InputBinding;
+use crate::input::InputState;
+use crate::task::Effect;
+use crate::task::Scheduler;
+use crate::task::TaskView;
+use crate::value::Value;
+use crate::value::VariableStore;
+use crate::vm::AotStats;
+use crate::vm::CommandHits;
+use crate::vm::ExecState;
+use crate::vm::HostClock;
+use crate::vm::HostLocalTime;
+use crate::vm::HostPaths;
+use crate::vm::LabelTarget;
+use crate::vm::MovieState;
+use crate::vm::NativeProfile;
+use crate::vm::TableSet;
+use crate::vm::decode::DecodedWindow;
+use crate::vm::decode::GlobalRestore;
+use crate::vm::plan::CompiledScript;
 pub struct Vm {
     pub(super) src: Box<dyn yu_vfs::DataSource>,
 

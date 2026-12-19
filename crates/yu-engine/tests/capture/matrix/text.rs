@@ -1,8 +1,28 @@
-use super::rng::Rng;
-use super::rng::consume_source;
-use super::runner::Runner;
-use super::*;
-
+use crate::matrix::Change::Paint;
+use crate::matrix::Step;
+use crate::matrix::Step::BitmapAtlas;
+use crate::matrix::Step::BitmapDraw;
+use crate::matrix::Step::BitmapEnd;
+use crate::matrix::Step::BitmapTint;
+use crate::matrix::Step::Canvas;
+use crate::matrix::Step::Child;
+use crate::matrix::Step::Copy;
+use crate::matrix::Step::Create;
+use crate::matrix::Step::DropGroup;
+use crate::matrix::Step::End;
+use crate::matrix::Step::GroupBitmap;
+use crate::matrix::Step::GroupCopy;
+use crate::matrix::Step::GroupText;
+use crate::matrix::Step::Modify;
+use crate::matrix::Step::Render;
+use crate::matrix::Step::ScreenCopy;
+use crate::matrix::Step::ScreenTile;
+use crate::matrix::Step::Show;
+use crate::matrix::Step::Text;
+use crate::matrix::Step::Tint;
+use crate::matrix::rng::Rng;
+use crate::matrix::rng::consume_source;
+use crate::matrix::runner::Runner;
 fn setup(size: (usize, usize), screen: bool, bitmap: bool, rgb: u32, steps: &mut Vec<Step>) {
     if screen {
         steps.extend([Canvas(0, size), Modify(0, Paint(1, !rgb, None)), ScreenTile(1, 1)]);

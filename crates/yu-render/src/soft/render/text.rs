@@ -1,5 +1,24 @@
-use super::*;
+use std::rc::Rc;
 
+use yu_gfx::CompositorFrame;
+use yu_gfx::Layer;
+use yu_gfx::LayerId;
+use yu_gfx::TextDraw;
+use yu_gfx::TextureRef;
+
+use crate::core::RenderReport;
+use crate::core::Surface;
+use crate::soft::render::Snapshots;
+use crate::soft::render::copy::compose_group;
+use crate::soft::render::lifecycle::RenderState;
+use crate::soft::render::solid_fill_texture;
+use crate::soft::text::TextPaintStats;
+use crate::soft::text::layer_base;
+use crate::soft::text::layer_base_dims;
+use crate::soft::text::text_base_key;
+use crate::soft::text::texture_content_hash;
+use crate::soft::texture::Texture;
+use crate::soft::texture::TextureStore;
 pub(super) fn source_text_base_key(
     frame: &CompositorFrame,
     st: &RenderState,

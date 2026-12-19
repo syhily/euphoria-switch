@@ -2,6 +2,8 @@ mod extract;
 mod lines;
 mod literals;
 
+use std::path::Path;
+
 pub use extract::extract_macros;
 pub(super) use extract::extract_scenario_lines;
 pub use lines::clean_line;
@@ -16,8 +18,19 @@ pub(super) use literals::scenario_text_samples;
 pub(super) use literals::text_literal_ok;
 pub use literals::text_quoted_segments;
 pub(super) use literals::window_payload;
+use yu_vfs::DataSource;
+use yu_vfs::EntryKind;
+use yu_vfs::LookupKey;
 
-use super::*;
+use crate::Failure;
+use crate::export::ExportFormat;
+use crate::export::ExportReport;
+use crate::export::is_scenario_dir;
+use crate::export::translate::sanitized_rel_path;
+use crate::export::translate::write_csv;
+use crate::export::translate::write_text;
+use crate::project::CODEC;
+use crate::project::Project;
 
 pub(super) fn scenario_variant(dir: &str, fallback: yu_format::Codec) -> (String, yu_format::Codec) {
     let leaf = dir.rsplit('/').next().unwrap_or(dir);

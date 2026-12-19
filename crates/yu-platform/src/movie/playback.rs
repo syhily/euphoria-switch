@@ -1,5 +1,12 @@
-use super::*;
+use southstar_codecs::plmpeg::Plm;
+use yu_diag::Boundary;
+use yu_diag::Diag;
+use yu_model::event::MovieAudioInfo;
+use yu_model::event::MovieFrame;
+use yu_model::event::MovieGeometry;
+use yu_model::event::MovieHost;
 
+use crate::movie::PlmMovieHost;
 impl MovieHost for PlmMovieHost {
     fn open(&mut self, _file: &[u8], bytes: &[u8]) -> Result<(), Diag> {
         let mut plm = Plm::new(bytes.to_vec());

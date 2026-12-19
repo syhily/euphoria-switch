@@ -1,15 +1,12 @@
-use yu_engine::host_ui::*;
 use yu_vm::dialog::DialogButtons;
 use yu_vm::dialog::DialogIcon;
 use yu_vm::dialog::DialogRequest;
-
-mod host_dialog_maps_display_text_tests;
+mod dialog_tests;
 fn cp932(text: &str) -> Vec<u8> {
     yu_format::Codec::Cp932
         .encode(text, &[])
         .expect("the test text must be encodable")
 }
-
 fn input_request() -> DialogRequest {
     DialogRequest {
         id: 7,
@@ -28,7 +25,6 @@ fn input_request() -> DialogRequest {
         codec: yu_format::Codec::Cp932,
     }
 }
-
 fn yes_no_request() -> DialogRequest {
     DialogRequest {
         id: 8,

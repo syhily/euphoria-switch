@@ -1,5 +1,12 @@
-use super::*;
-
+use crate::ElemType;
+use crate::task::StepOutcome;
+use crate::value::Value;
+use crate::vm::Cmd;
+use crate::vm::ExecState;
+use crate::vm::Vm;
+use crate::vm::VmError;
+use crate::vm::handlers::helpers::TaskinfoFacts;
+use crate::vm::handlers::helpers::cp932_lossy;
 impl Vm {
     pub(crate) fn op_taskinfo(
         &mut self,

@@ -1,5 +1,7 @@
-use super::*;
+use std::path::Path;
+use std::path::PathBuf;
 
+use crate::identity::decode::decode_dib_icon;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct IconImage {
     pub width: u32,

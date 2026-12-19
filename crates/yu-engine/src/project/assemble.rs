@@ -1,5 +1,20 @@
-use super::*;
+use std::path::Path;
+use std::path::PathBuf;
 
+use yu_vfs::ChecksumPolicy;
+
+use crate::EXIT_MISSING;
+use crate::Failure;
+use crate::project::CODEC;
+use crate::project::PackSet;
+use crate::project::Project;
+use crate::project::SourceOrder;
+use crate::project::has_ypf_magic;
+use crate::project::is_ypf_name;
+use crate::project::looks_like_data_root;
+use crate::project::parent_dir;
+use crate::project::scan_dirs;
+use crate::project::update_number;
 impl Project {
     pub fn discover(root: &Path, data_override: Option<&Path>) -> Result<Self, Failure> {
         let overlay = yu_vfs::SharedMem::new(CODEC);

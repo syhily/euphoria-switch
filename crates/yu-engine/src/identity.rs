@@ -1,17 +1,9 @@
 mod decode;
 mod icon;
 
-use std::path::Path;
-use std::path::PathBuf;
-
-use decode::decode_dib_icon;
 use decode::decode_title;
 pub use icon::IconImage;
 use icon::load_icon;
-use icon::read_i32;
-use icon::read_u16;
-use icon::read_u32;
-use yu_format::Codec as TextCodec;
 
 use crate::project::Project;
 use crate::project::json_escape;

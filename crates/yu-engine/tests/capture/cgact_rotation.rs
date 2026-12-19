@@ -1,5 +1,21 @@
-use super::*;
+use yu_gfx::CopyId;
+use yu_gfx::GfxConfig;
+use yu_gfx::GfxState;
+use yu_gfx::SizeU32;
+use yu_gfx::TextureRef;
+use yu_gfx::Viewport;
+use yu_render::soft::SoftRenderer;
+use yu_render::soft::Texture;
+use yu_render::soft::TextureStore;
+use yu_test_support::repo_str;
+use yu_vfs::Codec;
+use yu_vfs::MemSource;
+use yu_vm::event::VmEvent;
+use yu_vm::value::Value;
 
+use crate::arg;
+use crate::call;
+use crate::screen_copy_table;
 pub(super) fn rotation_cases() -> Vec<(Texture, i64, Vec<u8>)> {
     let mut cases = Vec::new();
     for line in repo_str!("/reverse/evidence/rotation_vectors.tsv").lines() {

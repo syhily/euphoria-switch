@@ -13,7 +13,7 @@ use yu_gfx::state::node::FrozenVersion;
 use yu_gfx::state::*;
 use yu_test_support::evidence;
 
-use super::alpha_zero_leaf_tests::state;
+use crate::support::state;
 
 #[test]
 fn composite_masked_transition_matches_compositor_evidence() {

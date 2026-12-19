@@ -1,9 +1,23 @@
-use super::glyph_helpers::PAPER;
-use super::glyph_helpers::glyph_store;
-use super::resident_copy::NoLookup;
-use super::screen_crop::patch_store;
-use super::*;
+use yu_engine::capture::GfxCapture;
+use yu_gfx::CopyId;
+use yu_gfx::GfxConfig;
+use yu_gfx::GfxState;
+use yu_gfx::LayerCapture;
+use yu_gfx::TextureRef;
+use yu_gfx::Viewport;
+use yu_render::soft::SoftRenderer;
+use yu_render::soft::Surface;
+use yu_vfs::Codec;
+use yu_vfs::SharedMem;
+use yu_vm::value::Value;
 
+use crate::arg;
+use crate::call;
+use crate::glyph_helpers::PAPER;
+use crate::glyph_helpers::glyph_store;
+use crate::resident_copy::NoLookup;
+use crate::screen_copy_table;
+use crate::screen_crop::patch_store;
 #[test]
 pub(super) fn capture_blank_canvas_matches_transparent_origin_and_black_padding() {
     let table = screen_copy_table();

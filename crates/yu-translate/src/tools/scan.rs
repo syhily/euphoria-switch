@@ -1,7 +1,20 @@
 mod report;
+use std::collections::HashMap;
+use std::path::Path;
+use std::path::PathBuf;
+use std::sync::LazyLock;
+
+use anyhow::Context;
+use anyhow::Result;
+use anyhow::bail;
+use anyhow::ensure;
+use regex::Regex;
 pub use report::Report;
 
-use super::*;
+use crate::tools::Project;
+use crate::tools::Versions;
+use crate::tools::dice;
+use crate::tools::option;
 
 const SIGNALS: [&str; 5] = ["hot", "diverge", "marker", "rule", "same"];
 struct Rule {

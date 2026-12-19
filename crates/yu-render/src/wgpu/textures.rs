@@ -1,8 +1,6 @@
 mod cache;
 mod targets;
 
-use std::collections::BTreeMap;
-use std::collections::BTreeSet;
 use std::rc::Rc;
 use std::sync::atomic::AtomicU64;
 use std::sync::atomic::Ordering;
@@ -11,16 +9,11 @@ use bytemuck::Pod;
 pub use cache::TextureCache;
 pub use targets::TargetSet;
 use yu_diag::Diag;
-use yu_gfx::CopyId;
 use yu_gfx::LayerId;
 
-use crate::core::TextureStore;
 use crate::wgpu::device::GpuContext;
-use crate::wgpu::device::code;
-use crate::wgpu::pipelines::PipelineCache;
 use crate::wgpu::pipelines::TARGET_FORMAT;
 use crate::wgpu::surfaces::Content;
-use crate::wgpu::surfaces::LayerSurfaces;
 use crate::wgpu::surfaces::TexRef;
 
 static NEXT_TEXTURE_ID: AtomicU64 = AtomicU64::new(1);

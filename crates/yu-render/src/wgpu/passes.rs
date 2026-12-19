@@ -2,10 +2,7 @@ mod accum;
 mod planner;
 mod quads;
 
-use std::collections::BTreeMap;
 use std::collections::BTreeSet;
-use std::collections::HashMap;
-use std::rc::Rc;
 
 pub(crate) use accum::Accum;
 pub(crate) use planner::Planner;
@@ -14,33 +11,16 @@ pub(crate) use quads::clear_color;
 pub(crate) use quads::push_quad;
 pub(crate) use quads::push_quad_uv;
 pub(crate) use quads::view_by_id;
-use yu_diag::Diag;
 use yu_gfx::BlendMode;
-use yu_gfx::Clear;
 use yu_gfx::CompositorFrame;
 use yu_gfx::CopyId;
-use yu_gfx::Layer;
 use yu_gfx::LayerId;
 use yu_gfx::Op;
 use yu_gfx::OpStatus;
 use yu_gfx::TextureRef;
-use yu_gfx::fixed_pipeline_alpha;
-use yu_gfx::shader_alpha;
 
-use crate::core::AssetIssue;
-use crate::core::RenderReport;
-use crate::core::SOLID_BLACK_PX;
-use crate::core::SkippedOp;
 use crate::core::TextPaintStats;
-use crate::core::TextureStore;
-use crate::wgpu::device::GpuContext;
-use crate::wgpu::device::code;
 use crate::wgpu::pipelines::FilterKind;
-use crate::wgpu::pipelines::PipelineCache;
-use crate::wgpu::surfaces::Contents;
-use crate::wgpu::surfaces::TexRef;
-use crate::wgpu::textures::TargetSet;
-use crate::wgpu::textures::TextureCache;
 use crate::wgpu::textures::Vertex;
 
 #[derive(Clone, Debug, PartialEq, Eq)]

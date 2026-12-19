@@ -1,26 +1,19 @@
 use std::collections::BTreeMap;
-use std::collections::BTreeSet;
-use std::collections::HashMap;
 use std::collections::HashSet;
-use std::fmt::Write as _;
 use std::fs;
 use std::path::Path;
 use std::path::PathBuf;
-use std::sync::LazyLock;
 
 use anyhow::Context;
 use anyhow::Result;
 use anyhow::bail;
 use anyhow::ensure;
-use regex::Regex;
 use serde_json::Value;
-use serde_json::json;
 
 use crate::review::Rows;
 use crate::review::field;
 use crate::review::key;
 use crate::review::parse_rows;
-use crate::review::serialize;
 use crate::review::write;
 
 mod gate;
@@ -33,7 +26,6 @@ mod proof;
 pub mod qa;
 pub mod scan;
 pub mod split;
-
 pub mod validate;
 
 pub const HELP: &str = "yu-translate validate    data integrity, name tags, punctuation registration, and ruby\nyu-translate rules       terminology rules and related translations\nyu-translate sync-names  sync v2 character name tags and recognition marks\nyu-translate layout      full paragraph layout and font checks\nyu-translate qa          quality report, duplicate translations, decision consistency\nyu-translate split       split text*.jsonl or check scenes\nyu-translate merge       export, compare, decide, apply, and progress\nyu-translate normalize   normalize punctuation and CJK/Latin spacing\nyu-translate scan        special expressions and multi-version divergence\nrun yu-translate <command> --help for options";

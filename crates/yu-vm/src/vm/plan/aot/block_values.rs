@@ -1,5 +1,13 @@
-use super::*;
-
+#[cfg(yu_aot)]
+use crate::vm::ExecState;
+#[cfg(yu_aot)]
+use crate::vm::Vm;
+use crate::vm::plan::aot::Reg;
+use crate::vm::plan::aot::Sink;
+#[cfg(yu_aot)]
+use crate::vm::plan::aot::runtime::at;
+#[cfg(yu_aot)]
+use crate::vm::plan::aot::runtime::scan_false_iterations;
 impl BlockValues {
     pub(super) fn operand(reg: &Reg, ids: &[usize]) -> Reg {
         match *reg {

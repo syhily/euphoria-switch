@@ -1,5 +1,15 @@
-use super::*;
+use yu_gfx::CompositorFrame;
+use yu_gfx::LayerId;
+use yu_gfx::TextureRef;
 
+use crate::core::Surface;
+use crate::soft::render::Snapshots;
+use crate::soft::render::lifecycle::RenderState;
+use crate::soft::render::text::compose_source_texts;
+use crate::soft::render::text::layer_surface;
+use crate::soft::render::text::source_text_base_key;
+use crate::soft::texture::Texture;
+use crate::soft::texture::TextureStore;
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn image_source_surface(
     textures: &mut TextureStore,

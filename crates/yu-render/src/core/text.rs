@@ -1,49 +1,27 @@
+mod base_cache;
+mod catalog;
+mod compose_cache;
+mod composer;
+mod config;
+mod decode;
 mod face;
+mod font_resolve;
+mod glyph_paint;
 mod hash;
-mod text_composer;
+mod layout_cache;
+mod layout_paint;
 
-use std::collections::BTreeMap;
-use std::hash::Hash;
-use std::hash::Hasher;
 use std::rc::Rc;
-use std::sync::Arc;
-use std::time::Instant;
 
+pub use composer::TextComposer;
 pub use face::FaceFallback;
 pub use face::FaceKey;
-use face::font_source_summary;
 pub use hash::content_hash_rgba;
-use hash::decode_fingerprint;
-use hash::layout_header;
-use hash::layout_prefix;
 pub use hash::text_base_key;
 pub use hash::texture_content_hash;
-use rustc_hash::FxHashMap;
-pub use text_composer::TextComposer;
-use yu_font::AaMode;
-use yu_font::DrawMode;
-use yu_font::ENGINE_DEFAULT_FAMILIES;
-use yu_font::FontRenderer;
-use yu_font::FontSource;
-use yu_font::Gradation;
-use yu_font::Rgb;
-use yu_font::Rotation;
-use yu_font::StylePolicy;
-use yu_font::TextStyle as FontStyle;
-use yu_font::cache::CacheLimits;
-use yu_font::cp932;
-use yu_format::Codec;
-use yu_format::text::TextCodec;
-use yu_format::text::TextTransform;
-use yu_format::text::TunnelTable;
-use yu_gfx::LayerId;
-use yu_gfx::TextDraw;
 use yu_gfx::TextDrawKey;
-use yu_gfx::TextLayoutFrame;
-use yu_gfx::TextureRef;
 
 use crate::core::texture::Texture;
-use crate::core::tuning::RenderTuning;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct TextRect {
@@ -87,13 +65,6 @@ fn touch_rect(dirty: &mut Option<TextRect>, x: i32, y: i32, w: i32, h: i32, sw: 
     });
 }
 
-fn incremental_identity(prev: u64, revision: u64, visible: u64, base_key: u64) -> u64 {
-    let mut h = prev ^ 0x9e37_79b9_7f4a_7c15;
-    h = (h ^ revision).wrapping_mul(0x100_0000_01b3);
-    h = (h ^ visible).wrapping_mul(0x100_0000_01b3);
-    (h ^ base_key).wrapping_mul(0x100_0000_01b3)
-}
-
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct TextPaintStats {
     pub draws: usize,
@@ -124,15 +95,6 @@ impl TextPaintStats {
         }
     }
 }
-
-struct BaseCacheEntry {
-    texture: Rc<Texture>,
-    last_use: u64,
-    bytes: u64,
-}
-
-const BASE_CACHE_BUDGET_BYTES: u64 = 64 * 1024 * 1024;
-const BASE_CACHE_MAX_ENTRIES: usize = 32;
 
 #[derive(Clone, Copy, Debug, Default)]
 pub struct ComposeFrameStats {
@@ -165,6 +127,8 @@ pub struct ComposeCacheEntry {
     bytes: u64,
 }
 
+use layout_cache::LayoutStats;
+
 enum CachedKind {
     Draws {
         baked: Vec<TextDrawKey>,
@@ -176,38 +140,6 @@ enum CachedKind {
         visible: usize,
         stats: LayoutStats,
     },
-}
-
-#[derive(Clone, Default)]
-struct LayoutStats {
-    glyphs: usize,
-    missing: usize,
-    diags: Vec<String>,
-}
-
-impl LayoutStats {
-    fn of(stats: &TextPaintStats) -> Self {
-        Self {
-            glyphs: stats.glyphs,
-            missing: stats.missing,
-            diags: stats
-                .diags
-                .iter()
-                .filter(|d| !d.starts_with("text.font_init: "))
-                .cloned()
-                .collect(),
-        }
-    }
-
-    fn paint_stats(&self, chars: usize) -> TextPaintStats {
-        TextPaintStats {
-            draws: chars,
-            glyphs: self.glyphs,
-            missing: self.missing,
-            diags: self.diags.clone(),
-            dirty: None,
-        }
-    }
 }
 
 const COMPOSE_CACHE_BUDGET_BYTES: u64 = 256 * 1024 * 1024;

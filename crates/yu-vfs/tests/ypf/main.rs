@@ -1,8 +1,8 @@
 use yu_vfs::ypf::*;
 
-mod compressed_open_prefix_inflates_tests;
-mod loose_policy_ignores_arbitrary_tests;
-mod name_len_table_is_an_involution_tests;
+mod loose_policy_tests;
+mod name_table_tests;
+mod prefix_tests;
 const MODERN: YpfProfile = YpfProfile {
     index_size: IndexSizeMode::AbsoluteDataStart,
     entry_width: EntryWidth::Meta22,

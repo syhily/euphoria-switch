@@ -1,10 +1,15 @@
-use super::blend_pixels::check_blend_pixels_file;
-use super::blend_pixels::check_blend_pixels_gpu_contract;
-use super::blend_pixels::check_blend_pixels_soft;
-use super::screen_crop::patch_frame;
-use super::screen_crop::patch_store;
-use super::*;
+use std::sync::Arc;
 
+use yu_gfx::CompositorFrame;
+use yu_render::soft::SoftRenderer;
+use yu_render::soft::Surface;
+use yu_test_support::repo_str;
+
+use crate::blend_pixels::check_blend_pixels_file;
+use crate::blend_pixels::check_blend_pixels_gpu_contract;
+use crate::blend_pixels::check_blend_pixels_soft;
+use crate::screen_crop::patch_frame;
+use crate::screen_crop::patch_store;
 #[test]
 pub(super) fn soft_screen_blend_pixels() {
     check_blend_pixels_soft(|frame, store, pixels| {

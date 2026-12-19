@@ -1,5 +1,6 @@
-use super::*;
-
+use crate::engine::Engine;
+use crate::engine::options::MovieAudioDelta;
+use crate::engine::options::Probe;
 impl Engine {
     pub(crate) fn sync_movie_audio(&mut self) {
         let mut buf = std::mem::take(&mut self.movie_audio_buf);

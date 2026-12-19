@@ -1,11 +1,8 @@
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum MovieCodec {
     Missing,
-
     Mpeg1,
-
     Mpeg2,
-
     Other,
 }
 

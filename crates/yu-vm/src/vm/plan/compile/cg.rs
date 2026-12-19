@@ -1,5 +1,12 @@
-use super::*;
-
+use crate::tables::ScriptFile;
+use crate::tables::WindowRec;
+use crate::value::VarSpace;
+use crate::vm::Vm;
+use crate::vm::plan::CallArgExpr;
+use crate::vm::plan::CgArg;
+use crate::vm::plan::Plan;
+use crate::vm::plan::ScriptBuilder;
+use crate::vm::plan::compile::CgActPlan;
 impl Vm {
     pub(crate) fn compile_cg(
         &self,

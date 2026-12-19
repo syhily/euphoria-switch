@@ -1,5 +1,18 @@
-use super::*;
+mod resources;
+use std::collections::BTreeMap;
 
+use resources::PipelineResources;
+use yu_diag::Diag;
+use yu_gfx::BlendMode;
+
+use crate::wgpu::ScaleFilter;
+use crate::wgpu::device::GpuContext;
+use crate::wgpu::device::code;
+use crate::wgpu::pipelines::PipelineCache;
+use crate::wgpu::pipelines::TARGET_FORMAT;
+use crate::wgpu::pipelines::blend_state;
+use crate::wgpu::pipelines::src_mode;
+use crate::wgpu::textures::Vertex;
 impl PipelineCache {
     pub fn prewarm(&mut self, ctx: &GpuContext) {
         let mut failures = 0u32;
@@ -22,336 +35,52 @@ impl PipelineCache {
         warm!(self.ensure_paint_pipeline(ctx, true));
         warm!(self.ensure_merge_pipeline(ctx, false));
         warm!(self.ensure_merge_pipeline(ctx, true));
-
         warm!(self.ensure_psc_pipeline(ctx, BlendMode::Normal));
         warm!(self.ensure_psd_pipeline(ctx, BlendMode::Normal));
         if failures > 0 {
             log::debug!(
-                target: "yu-render",
+                target : "yu-render",
                 "[pipeline] prewarm has {failures} failures (retried on first use with the usual diagnostics)"
             );
         }
     }
-
     pub fn new(ctx: &GpuContext) -> Result<Self, Diag> {
-        let shader = ctx.device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("yu-backend-wgpu quad"),
-            source: wgpu::ShaderSource::Wgsl(SHADER.into()),
-        });
-        let bind_group_layout = ctx.device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("yu-backend-wgpu texture+sampler"),
-            entries: &[
-                wgpu::BindGroupLayoutEntry {
-                    binding: 0,
-                    visibility: wgpu::ShaderStages::FRAGMENT,
-                    ty: wgpu::BindingType::Texture {
-                        sample_type: wgpu::TextureSampleType::Float { filterable: true },
-                        view_dimension: wgpu::TextureViewDimension::D2,
-                        multisampled: false,
-                    },
-                    count: None,
-                },
-                wgpu::BindGroupLayoutEntry {
-                    binding: 1,
-                    visibility: wgpu::ShaderStages::FRAGMENT,
-                    ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
-                    count: None,
-                },
-            ],
-        });
-        let layout = ctx.device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: Some("yu-backend-wgpu layout"),
-            bind_group_layouts: &[Some(&bind_group_layout)],
-            immediate_size: 0,
-        });
-        let transition_psc_shader = ctx.device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("yu-backend-wgpu transition psC"),
-            source: wgpu::ShaderSource::Wgsl(crate::wgpu::shaders::TRANSITION_PSC.into()),
-        });
-        let transition_psd_shader = ctx.device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("yu-backend-wgpu transition psD"),
-            source: wgpu::ShaderSource::Wgsl(crate::wgpu::shaders::TRANSITION_PSD.into()),
-        });
-        let transition_mask_normal_shader = ctx.device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("yu-backend-wgpu transition mask normal"),
-            source: wgpu::ShaderSource::Wgsl(crate::wgpu::shaders::TRANSITION_MASK_NORMAL.into()),
-        });
-        let transition_layout = ctx.device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("yu-backend-wgpu transition layout"),
-            entries: &[
-                texture_entry(0),
-                sampler_entry(1),
-                texture_entry(2),
-                sampler_entry(3),
-                wgpu::BindGroupLayoutEntry {
-                    binding: 4,
-                    visibility: wgpu::ShaderStages::FRAGMENT,
-                    ty: wgpu::BindingType::Buffer {
-                        ty: wgpu::BufferBindingType::Uniform,
-                        has_dynamic_offset: false,
-                        min_binding_size: None,
-                    },
-                    count: None,
-                },
-            ],
-        });
-        let transition_pipeline_layout = ctx.device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: Some("yu-backend-wgpu transition pipeline layout"),
-            bind_group_layouts: &[Some(&transition_layout)],
-            immediate_size: 0,
-        });
-        let paint_shader = ctx.device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("yu-backend-wgpu paint"),
-            source: wgpu::ShaderSource::Wgsl(PAINT_SHADER.into()),
-        });
-        let paint_layout = ctx.device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("yu-backend-wgpu paint layout"),
-            entries: &[wgpu::BindGroupLayoutEntry {
-                binding: 0,
-                visibility: wgpu::ShaderStages::FRAGMENT,
-                ty: wgpu::BindingType::Buffer {
-                    ty: wgpu::BufferBindingType::Uniform,
-                    has_dynamic_offset: false,
-                    min_binding_size: None,
-                },
-                count: None,
-            }],
-        });
-        let paint_pipeline_layout = ctx.device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: Some("yu-backend-wgpu paint pipeline layout"),
-            bind_group_layouts: &[Some(&paint_layout)],
-            immediate_size: 0,
-        });
-
-        let lerp_shader = ctx.device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("yu-backend-wgpu lerp"),
-            source: wgpu::ShaderSource::Wgsl(crate::wgpu::shaders::LERP.into()),
-        });
-        let lerp_layout = ctx.device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("yu-backend-wgpu lerp layout"),
-            entries: &[
-                wgpu::BindGroupLayoutEntry {
-                    binding: 0,
-                    visibility: wgpu::ShaderStages::FRAGMENT,
-                    ty: wgpu::BindingType::Texture {
-                        sample_type: wgpu::TextureSampleType::Float { filterable: false },
-                        view_dimension: wgpu::TextureViewDimension::D2,
-                        multisampled: false,
-                    },
-                    count: None,
-                },
-                wgpu::BindGroupLayoutEntry {
-                    binding: 1,
-                    visibility: wgpu::ShaderStages::FRAGMENT,
-                    ty: wgpu::BindingType::Texture {
-                        sample_type: wgpu::TextureSampleType::Float { filterable: false },
-                        view_dimension: wgpu::TextureViewDimension::D2,
-                        multisampled: false,
-                    },
-                    count: None,
-                },
-                wgpu::BindGroupLayoutEntry {
-                    binding: 2,
-                    visibility: wgpu::ShaderStages::FRAGMENT,
-                    ty: wgpu::BindingType::Buffer {
-                        ty: wgpu::BufferBindingType::Uniform,
-                        has_dynamic_offset: false,
-                        min_binding_size: None,
-                    },
-                    count: None,
-                },
-            ],
-        });
-        let lerp_pipeline_layout = ctx.device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: Some("yu-backend-wgpu lerp pipeline layout"),
-            bind_group_layouts: &[Some(&lerp_layout)],
-            immediate_size: 0,
-        });
-
-        let layer_merge_shader = ctx.device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("yu-backend-wgpu merge"),
-            source: wgpu::ShaderSource::Wgsl(crate::wgpu::shaders::MERGE.into()),
-        });
-        let layer_merge_layout = ctx.device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("yu-backend-wgpu merge layout"),
-            entries: &[
-                wgpu::BindGroupLayoutEntry {
-                    binding: 0,
-                    visibility: wgpu::ShaderStages::FRAGMENT,
-                    ty: wgpu::BindingType::Texture {
-                        sample_type: wgpu::TextureSampleType::Float { filterable: false },
-                        view_dimension: wgpu::TextureViewDimension::D2,
-                        multisampled: false,
-                    },
-                    count: None,
-                },
-                wgpu::BindGroupLayoutEntry {
-                    binding: 1,
-                    visibility: wgpu::ShaderStages::FRAGMENT,
-                    ty: wgpu::BindingType::Texture {
-                        sample_type: wgpu::TextureSampleType::Float { filterable: false },
-                        view_dimension: wgpu::TextureViewDimension::D2,
-                        multisampled: false,
-                    },
-                    count: None,
-                },
-                wgpu::BindGroupLayoutEntry {
-                    binding: 2,
-                    visibility: wgpu::ShaderStages::FRAGMENT,
-                    ty: wgpu::BindingType::Buffer {
-                        ty: wgpu::BufferBindingType::Uniform,
-                        has_dynamic_offset: false,
-                        min_binding_size: None,
-                    },
-                    count: None,
-                },
-            ],
-        });
-        let layer_merge_pipeline_layout = ctx.device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: Some("yu-backend-wgpu merge pipeline layout"),
-            bind_group_layouts: &[Some(&layer_merge_layout)],
-            immediate_size: 0,
-        });
-
-        let composite_shader = ctx.device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("yu-backend-wgpu composite"),
-            source: wgpu::ShaderSource::Wgsl(crate::wgpu::shaders::COMPOSITE.into()),
-        });
-        let composite_layout = ctx.device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("yu-backend-wgpu composite layout"),
-            entries: &[
-                texture_entry_unfilterable(0),
-                texture_entry_unfilterable(1),
-                wgpu::BindGroupLayoutEntry {
-                    binding: 2,
-                    visibility: wgpu::ShaderStages::FRAGMENT,
-                    ty: wgpu::BindingType::Buffer {
-                        ty: wgpu::BufferBindingType::Uniform,
-                        has_dynamic_offset: false,
-                        min_binding_size: None,
-                    },
-                    count: None,
-                },
-            ],
-        });
-        let composite_pipeline_layout = ctx.device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: Some("yu-backend-wgpu composite pipeline layout"),
-            bind_group_layouts: &[Some(&composite_layout)],
-            immediate_size: 0,
-        });
-
-        let transform_shader = ctx.device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("yu-backend-wgpu transform"),
-            source: wgpu::ShaderSource::Wgsl(crate::wgpu::shaders::TRANSFORM.into()),
-        });
-        let transform_layout = ctx.device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("yu-backend-wgpu transform layout"),
-            entries: &[
-                texture_entry_unfilterable(0),
-                wgpu::BindGroupLayoutEntry {
-                    binding: 1,
-                    visibility: wgpu::ShaderStages::FRAGMENT,
-                    ty: wgpu::BindingType::Buffer {
-                        ty: wgpu::BufferBindingType::Uniform,
-                        has_dynamic_offset: false,
-                        min_binding_size: None,
-                    },
-                    count: None,
-                },
-            ],
-        });
-        let transform_pipeline_layout = ctx.device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: Some("yu-backend-wgpu transform pipeline layout"),
-            bind_group_layouts: &[Some(&transform_layout)],
-            immediate_size: 0,
-        });
-        let resample_shader = ctx.device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("yu-backend-wgpu resample"),
-            source: wgpu::ShaderSource::Wgsl(crate::wgpu::shaders::RESAMPLE.into()),
-        });
-        let resample_layout = ctx.device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("yu-backend-wgpu resample layout"),
-            entries: &[
-                texture_entry_unfilterable(0),
-                wgpu::BindGroupLayoutEntry {
-                    binding: 1,
-                    visibility: wgpu::ShaderStages::FRAGMENT,
-                    ty: wgpu::BindingType::Buffer {
-                        ty: wgpu::BufferBindingType::Uniform,
-                        has_dynamic_offset: false,
-                        min_binding_size: None,
-                    },
-                    count: None,
-                },
-            ],
-        });
-        let resample_pipeline_layout = ctx.device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: Some("yu-backend-wgpu resample pipeline layout"),
-            bind_group_layouts: &[Some(&resample_layout)],
-            immediate_size: 0,
-        });
-        let transition_anchor_shader = ctx.device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("yu-backend-wgpu transition anchored"),
-            source: wgpu::ShaderSource::Wgsl(crate::wgpu::shaders::TRANSITION.into()),
-        });
-        let transition_anchor_layout = ctx.device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("yu-backend-wgpu transition anchored layout"),
-            entries: &[
-                texture_entry_unfilterable(0),
-                texture_entry_unfilterable(1),
-                texture_entry_unfilterable(2),
-                texture_entry_unfilterable(3),
-                wgpu::BindGroupLayoutEntry {
-                    binding: 4,
-                    visibility: wgpu::ShaderStages::FRAGMENT,
-                    ty: wgpu::BindingType::Buffer {
-                        ty: wgpu::BufferBindingType::Uniform,
-                        has_dynamic_offset: false,
-                        min_binding_size: None,
-                    },
-                    count: None,
-                },
-            ],
-        });
-        let transition_anchor_pipeline_layout = ctx.device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: Some("yu-backend-wgpu transition anchored pipeline layout"),
-            bind_group_layouts: &[Some(&transition_anchor_layout)],
-            immediate_size: 0,
-        });
-        let samplers = [
-            make_sampler(ctx, FilterKind::Point),
-            make_sampler(ctx, FilterKind::Linear),
-        ];
-        let scale_psb_shader = ctx.device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("yu-backend-wgpu scale psB"),
-            source: wgpu::ShaderSource::Wgsl(crate::wgpu::shaders::SCALE_PSB.into()),
-        });
-        let scale_psa_shader = ctx.device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("yu-backend-wgpu scale psA"),
-            source: wgpu::ShaderSource::Wgsl(crate::wgpu::shaders::SCALE_PSA.into()),
-        });
-        let scale_layout = ctx.device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("yu-backend-wgpu scale layout"),
-            entries: &[
-                texture_entry(0),
-                sampler_entry(1),
-                wgpu::BindGroupLayoutEntry {
-                    binding: 2,
-                    visibility: wgpu::ShaderStages::FRAGMENT,
-                    ty: wgpu::BindingType::Buffer {
-                        ty: wgpu::BufferBindingType::Uniform,
-                        has_dynamic_offset: false,
-                        min_binding_size: None,
-                    },
-                    count: None,
-                },
-            ],
-        });
-        let scale_pipeline_layout = ctx.device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: Some("yu-backend-wgpu scale pipeline layout"),
-            bind_group_layouts: &[Some(&scale_layout)],
-            immediate_size: 0,
-        });
+        let PipelineResources {
+            shader,
+            bind_group_layout,
+            layout,
+            transition_psc_shader,
+            transition_psd_shader,
+            transition_mask_normal_shader,
+            transition_layout,
+            transition_pipeline_layout,
+            paint_shader,
+            paint_layout,
+            paint_pipeline_layout,
+            lerp_shader,
+            lerp_layout,
+            lerp_pipeline_layout,
+            layer_merge_shader,
+            layer_merge_layout,
+            layer_merge_pipeline_layout,
+            composite_shader,
+            composite_layout,
+            composite_pipeline_layout,
+            transform_shader,
+            transform_layout,
+            transform_pipeline_layout,
+            resample_shader,
+            resample_layout,
+            resample_pipeline_layout,
+            transition_anchor_shader,
+            transition_anchor_layout,
+            transition_anchor_pipeline_layout,
+            samplers,
+            scale_psb_shader,
+            scale_psa_shader,
+            scale_layout,
+            scale_pipeline_layout,
+        } = PipelineResources::build(ctx);
         Ok(Self {
             bind_group_layout,
             layout,
@@ -407,7 +136,6 @@ impl PipelineCache {
             total_bind_groups_created: 0,
         })
     }
-
     pub(crate) fn ensure_pipeline_inner(
         &mut self,
         ctx: &GpuContext,

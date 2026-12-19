@@ -1,4 +1,10 @@
-use super::*;
+use crate::CopySource;
+use crate::layer::CopyId;
+use crate::layer::LayerId;
+use crate::layer::TextureRef;
+use crate::op::CopyOp;
+use crate::op::ImageOp;
+use crate::state::GfxState;
 impl GfxState {
     pub(crate) fn drop_ops_for(&mut self, removed: &rustc_hash::FxHashSet<LayerId>) {
         if removed.iter().any(|id| self.copy_dest_counts.contains_key(id)) {

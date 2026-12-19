@@ -1,5 +1,10 @@
-use super::*;
+use yu_diag::Diag;
 
+use crate::error;
+use crate::layer::EngineValue;
+use crate::layer::Layer;
+use crate::state::cg::affine_slot;
+use crate::state::params::keyword_int;
 pub(super) fn apply_affine_param(
     layer: &mut Layer,
     name: &str,

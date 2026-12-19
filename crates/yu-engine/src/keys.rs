@@ -5,13 +5,7 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 
 pub use resolve_v2_key::resolve_v2_key;
-use yu_format::key::DEFAULT_KEY_BYTES;
 use yu_format::key::crc32;
-use yu_vfs::LookupKey;
-
-use crate::Failure;
-use crate::project::CODEC;
-use crate::project::Project;
 
 const MAX_SAMPLE_BYTES: u64 = 4 * 1024 * 1024;
 

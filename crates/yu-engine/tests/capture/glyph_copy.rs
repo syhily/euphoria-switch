@@ -1,11 +1,30 @@
-use super::glyph_helpers::PAPER;
-use super::glyph_helpers::check_glyph_copy;
-use super::glyph_helpers::glyph_store;
-use super::image_glyph_freeze::frozen_image_glyph;
-use super::plain_text_freeze::frozen_plain_text;
-use super::screen_crop::patch_store;
-use super::*;
+use std::cell::RefCell;
+use std::rc::Rc;
 
+use yu_engine::capture::GfxCapture;
+use yu_gfx::GfxConfig;
+use yu_gfx::GfxState;
+use yu_gfx::LayerCapture;
+use yu_gfx::Viewport;
+use yu_render::soft::SoftRenderer;
+use yu_render::soft::Surface;
+use yu_render::soft::Texture;
+use yu_test_support::repo_bytes;
+use yu_vfs::Codec;
+use yu_vfs::SharedMem;
+use yu_vm::event::CapturedImage;
+use yu_vm::event::VmEvent;
+use yu_vm::value::Value;
+
+use crate::arg;
+use crate::call;
+use crate::glyph_helpers::PAPER;
+use crate::glyph_helpers::check_glyph_copy;
+use crate::glyph_helpers::glyph_store;
+use crate::image_glyph_freeze::frozen_image_glyph;
+use crate::plain_text_freeze::frozen_plain_text;
+use crate::screen_copy_table;
+use crate::screen_crop::patch_store;
 #[test]
 pub(super) fn plain_text_embedded_font_freezes_clamped_pixels_before_render() {
     let font = yu_font::FontSource::from_bytes(

@@ -1,6 +1,29 @@
-use super::screen_crop::cropped_screen;
-use super::*;
+use std::cell::RefCell;
+use std::rc::Rc;
+use std::sync::Arc;
 
+use yu_engine::capture::GfxCapture;
+use yu_engine::capture::MirrorPixels;
+use yu_engine::capture::crop_mirror_region;
+use yu_gfx::CopyId;
+use yu_gfx::GfxConfig;
+use yu_gfx::GfxState;
+use yu_gfx::LayerCapture;
+use yu_gfx::Viewport;
+use yu_render::soft::Surface;
+use yu_render::soft::TextureStore;
+use yu_vfs::Codec;
+use yu_vfs::MemSource;
+use yu_vfs::SharedMem;
+use yu_vm::event::VmEvent;
+use yu_vm::value::Value;
+
+use crate::FakeSource;
+use crate::ScreenSource;
+use crate::arg;
+use crate::call;
+use crate::screen_copy_table;
+use crate::screen_crop::cropped_screen;
 pub(super) fn screen_copy_state() -> GfxState {
     let table = screen_copy_table();
     let mut config = GfxConfig::new(Viewport::new(800, 600));

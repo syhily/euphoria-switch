@@ -3,8 +3,8 @@ use std::sync::Arc;
 use yu_gfx::layer::SizeU32;
 use yu_test_support::evidence;
 
-use super::alpha_zero_leaf_tests::add;
-use super::alpha_zero_leaf_tests::state;
+use crate::support::add;
+use crate::support::state;
 
 #[test]
 fn load_image_layer_matches_0474_vectors() {

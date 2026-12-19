@@ -1,12 +1,36 @@
-use super::cases_copy::cross_scale_cases;
-use super::cases_copy::direct_changes;
-use super::cases_copy::scale_cases;
-use super::fixtures::fixture;
-use super::runner::Runner;
-use super::step::empty_store;
-use super::step_event::event;
-use super::*;
+use yu_engine::capture::GfxCapture;
+use yu_gfx::GfxConfig;
+use yu_gfx::GfxState;
+use yu_gfx::LayerCapture;
+use yu_gfx::Viewport;
+use yu_vfs::Codec;
+use yu_vfs::SharedMem;
 
+use crate::matrix::Change::H;
+use crate::matrix::Change::Invert;
+use crate::matrix::Change::Paint;
+use crate::matrix::Change::V;
+use crate::matrix::SIZES;
+use crate::matrix::Step::Alpha;
+use crate::matrix::Step::Canvas;
+use crate::matrix::Step::Copy;
+use crate::matrix::Step::Create;
+use crate::matrix::Step::End;
+use crate::matrix::Step::Mask;
+use crate::matrix::Step::Modify;
+use crate::matrix::Step::Render;
+use crate::matrix::Step::Scale;
+use crate::matrix::Step::ScaleTo;
+use crate::matrix::Step::Show;
+use crate::matrix::cases_copy::cross_scale_cases;
+use crate::matrix::cases_copy::direct_changes;
+use crate::matrix::cases_copy::scale_cases;
+use crate::matrix::fixtures::fixture;
+use crate::matrix::merge;
+use crate::matrix::runner::Runner;
+use crate::matrix::step::empty_store;
+use crate::matrix::step_event::event;
+use crate::screen_copy_table;
 #[test]
 fn mismatched_mask_rejects_write_and_keeps_known_pixels() {
     let table = screen_copy_table();

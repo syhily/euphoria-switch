@@ -1,5 +1,10 @@
-use super::*;
+use std::collections::BTreeSet;
+use std::sync::LazyLock;
 
+use regex::Regex;
+
+use crate::review::documents::numbers;
+use crate::review::documents::schema::cells;
 pub(super) fn table(
     lines: &[&str],
     first: usize,

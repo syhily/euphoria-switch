@@ -1,4 +1,7 @@
-use super::*;
+use std::fmt;
+use std::sync::Arc;
+
+use yu_diag::Diag;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct MovieInfo {

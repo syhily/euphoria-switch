@@ -1,5 +1,4 @@
-use super::*;
-
+use crate::layer::LayerId;
 #[derive(Clone, Debug, PartialEq)]
 pub struct Affine {
     pub bx: f64,

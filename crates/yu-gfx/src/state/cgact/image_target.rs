@@ -1,4 +1,16 @@
-use super::*;
+use std::sync::Arc;
+
+use crate::TextureRef;
+use crate::layer::Layer;
+use crate::layer::LayerId;
+use crate::layer::LayerKind;
+use crate::layer::SizeU32;
+use crate::op::ImageAction;
+use crate::op::ImageOp;
+use crate::op::ImageTargetBase;
+use crate::state::GfxState;
+use crate::state::ScaleEdit;
+use crate::state::cg::SurfaceEdit;
 impl GfxState {
     pub(crate) fn layer_pixel_alpha(&self, layer: &Layer) -> bool {
         layer.alpha_aware

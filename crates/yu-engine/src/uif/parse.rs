@@ -1,9 +1,17 @@
 mod font_manager;
 mod profile;
 
+use std::collections::BTreeMap;
+use std::collections::BTreeSet;
+
 pub(super) use profile::parse_profile;
 
-use super::*;
+use crate::Failure;
+use crate::json::Value;
+use crate::uif::ApiMask;
+use crate::uif::api_mask::all_api_names;
+use crate::uif::api_mask::collect_mask;
+use crate::uif::bson::bson_document;
 
 pub fn parse_api_mask(
     value: Option<&Value>,

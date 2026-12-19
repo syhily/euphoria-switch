@@ -1,6 +1,21 @@
+use yu_model::event::ArgValue;
+use yu_model::value::Value;
+
 use super::super::cg::image_action;
 use super::super::cg::selected_cgact_action;
-use super::*;
+use crate::error;
+use crate::layer::EngineValue;
+use crate::layer::LayerId;
+use crate::op::CopyKind;
+use crate::path;
+use crate::state::GfxState;
+use crate::state::query::active_params;
+use crate::state::query::find_f64;
+use crate::state::query::find_int;
+use crate::state::query::find_str;
+use crate::state::query::find_value;
+use crate::state::query::flag;
+use crate::state::query::int_arg;
 
 impl GfxState {
     pub(crate) fn apply_cgact(&mut self, args: &[ArgValue]) {

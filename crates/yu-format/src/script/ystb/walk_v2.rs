@@ -1,5 +1,13 @@
-use super::*;
+use yu_diag::Boundary;
+use yu_diag::Diag;
 
+use crate::code;
+use crate::script::yscm::CommandTable;
+use crate::script::ystb::V2Inst;
+use crate::script::ystb::checked_at;
+use crate::script::ystb::key_suspect;
+use crate::script::ystb::limit;
+use crate::script::ystb::returncode_op;
 pub(super) fn walk_v2(
     code: &[u8],
     version: u32,

@@ -1,5 +1,8 @@
-use super::*;
+use yu_model::value::Value;
+
+use crate::state::GfxState;
 use crate::state::node::OwnedArg;
+use crate::state::query::int_arg;
 
 pub(super) struct WindowArgs {
     pub no: Option<i64>,

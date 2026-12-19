@@ -14,9 +14,6 @@ use yu_diag::Boundary;
 use crate::code;
 use crate::diag;
 use crate::value::Value;
-use crate::value::VarRef;
-use crate::vm::ExecState;
-use crate::vm::HostLocalTime;
 use crate::vm::Vm;
 
 fn param_index(indices: &[i64]) -> Result<usize, yu_diag::Diag> {

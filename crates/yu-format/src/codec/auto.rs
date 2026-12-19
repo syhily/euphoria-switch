@@ -5,19 +5,12 @@ pub const TIE_THRESHOLD: f64 = 1.0;
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Score {
     pub illegal_bytes: usize,
-
     pub total_bytes: usize,
-
     pub kana: usize,
-
     pub half_kana: usize,
-
     pub han: usize,
-
     pub jp_punct: usize,
-
     pub controls: usize,
-
     pub points: f64,
 }
 
@@ -41,11 +34,8 @@ impl Score {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Detection {
     pub codec: Codec,
-
     pub cp932: Score,
-
     pub gbk: Score,
-
     pub utf8: Score,
 }
 

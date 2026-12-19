@@ -1,5 +1,12 @@
-use super::*;
+use std::collections::HashMap;
 
+use crate::face::FaceId;
+use crate::face::FaceOrigin;
+use crate::face::FaceStyle;
+use crate::face::FamilyEntry;
+use crate::source::ENGINE_DEFAULT_FAMILIES;
+use crate::source::FontSource;
+use crate::source::normalize_name;
 impl FontSource {
     pub(crate) fn finish(mut self) -> Self {
         let mut best_by_name: HashMap<String, (FaceId, (u8, u8, u8, u32))> = HashMap::new();

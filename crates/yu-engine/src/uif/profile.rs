@@ -1,5 +1,17 @@
-use super::*;
+use std::path::Path;
+use std::path::PathBuf;
 
+use yu_format::text::TextTransform;
+use yu_format::text::TunnelTable;
+
+use crate::Failure;
+use crate::json;
+use crate::json::Value;
+use crate::patch::PatchFont;
+use crate::project::Project;
+use crate::uif::parse::parse_profile;
+use crate::uif::parse_bson;
+use crate::uif::strip_json_comments;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct UifProfile {
     pub render: TextTransform,

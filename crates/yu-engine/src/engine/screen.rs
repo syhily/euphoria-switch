@@ -1,5 +1,12 @@
-use super::*;
+use std::sync::Arc;
 
+use yu_render::core::Surface;
+use yu_render::core::png;
+
+use crate::CliResult;
+use crate::Failure;
+use crate::engine::Engine;
+use crate::engine::Renderer;
 impl Engine {
     pub fn last_surface(&self) -> Option<&Surface> {
         self.last_surface.as_deref()

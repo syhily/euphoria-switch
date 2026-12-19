@@ -2,7 +2,6 @@ use std::rc::Rc;
 
 use yu_gfx::SizeU32;
 use yu_gfx::surface::scale::ScaleProfile;
-use yu_gfx::surface::scale::{self};
 use yu_gfx::surface::*;
 
 #[test]

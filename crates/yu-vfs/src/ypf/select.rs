@@ -1,5 +1,23 @@
-use super::*;
+use std::path::Path;
 
+use yu_diag::Boundary;
+use yu_diag::Diag;
+use yu_diag::code;
+
+use crate::Codec;
+use crate::LookupKey;
+use crate::ypf::HEADER_LEN;
+use crate::ypf::INDEX_START;
+use crate::ypf::candidate::Candidate;
+use crate::ypf::candidate::LayoutOutcome;
+use crate::ypf::candidate::dialect_for;
+use crate::ypf::candidate::path_bytes;
+use crate::ypf::candidate::summarize_failures;
+use crate::ypf::header::YpfEntryInfo;
+use crate::ypf::header::YpfParseStats;
+use crate::ypf::parse::parse_index;
+use crate::ypf::profile::YpfProfile;
+use crate::ypf::profile::index_len_for;
 pub(super) fn select_layout(
     block: &[u8],
     profiles: &[YpfProfile],

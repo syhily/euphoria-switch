@@ -1,5 +1,20 @@
-use super::*;
+use std::collections::BTreeMap;
+use std::collections::BTreeSet;
+use std::rc::Rc;
 
+use yu_gfx::CompositorFrame;
+use yu_gfx::LayerId;
+use yu_gfx::Op;
+use yu_gfx::TextureRef;
+
+use crate::core::RenderReport;
+use crate::core::SkippedOp;
+use crate::core::Surface;
+use crate::soft::render::op_kind;
+use crate::soft::render::op_target;
+use crate::soft::render::texture_target_bytes;
+use crate::soft::text::TextComposer;
+use crate::soft::texture::Texture;
 pub(crate) struct RenderState<'a> {
     pub(crate) offscreens: BTreeMap<LayerId, Surface>,
 

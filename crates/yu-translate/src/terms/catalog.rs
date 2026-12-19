@@ -1,5 +1,16 @@
-use super::*;
+use std::collections::BTreeMap;
+use std::collections::BTreeSet;
 
+use anyhow::Result;
+use anyhow::ensure;
+use regex::Regex;
+use serde_json::Value;
+use serde_json::json;
+
+use crate::terms::Finding;
+use crate::terms::Level;
+use crate::terms::Rule;
+use crate::terms::Scope;
 #[derive(Default)]
 pub struct Catalog {
     pub(super) rules: BTreeMap<String, Vec<Rule>>,

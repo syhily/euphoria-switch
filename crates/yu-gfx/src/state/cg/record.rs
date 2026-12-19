@@ -1,5 +1,17 @@
-use super::*;
+use std::sync::Arc;
 
+use crate::error;
+use crate::layer::EngineValue;
+use crate::layer::Layer;
+use crate::layer::LayerId;
+use crate::layer::TextureRef;
+use crate::op::ImageAction;
+use crate::op::ImageOp;
+use crate::op::OpStatus;
+use crate::path;
+use crate::state::GfxState;
+use crate::state::cg::SurfaceEdit;
+use crate::state::query::find_str;
 impl GfxState {
     pub(crate) fn record_mask_op(&mut self, target: &LayerId, params: &[(std::rc::Rc<str>, EngineValue, bool)]) {
         let Some(mask_raw) = find_str(params, "MID") else {

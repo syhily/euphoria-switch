@@ -10,7 +10,6 @@ pub use filter::FilterSource;
 pub use filter::MipFilter;
 pub use filter::TextureFilter;
 
-use crate::error::FrameDiag;
 use crate::layer::ImageFormat;
 use crate::layer::Layer;
 use crate::layer::LayerId;
@@ -20,7 +19,6 @@ pub use crate::pass::ClearSource;
 use crate::pass::Pass;
 use crate::text::TextDraw;
 use crate::text::TextLayoutFrame;
-use crate::text::TextRun;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Viewport {

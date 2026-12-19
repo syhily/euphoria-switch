@@ -1,5 +1,12 @@
-use super::*;
+use yu_diag::Diag;
 
+use crate::event::ArgValue;
+use crate::event::CapturedImage;
+use crate::event::Domain;
+use crate::event::message::VmEvent;
+use crate::event::movie::MovieInfo;
+use crate::event::movie::NumberedCg;
+use crate::value::Value;
 pub trait GraphicsHost {
     fn apply_event(&mut self, ev: &VmEvent);
 

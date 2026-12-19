@@ -1,4 +1,8 @@
-use super::*;
+use crate::CopySource;
+use crate::layer::LayerId;
+use crate::op::Op;
+use crate::state::GfxState;
+use crate::state::frame::ProbeCache;
 impl GfxState {
     pub(crate) fn collect_composited(
         &self,

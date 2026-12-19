@@ -1,5 +1,21 @@
-use super::*;
+use yu_diag::Boundary;
 
+use crate::ElemType;
+use crate::code;
+use crate::diag;
+use crate::task::StepOutcome;
+use crate::value::Value;
+use crate::value::VarRef;
+use crate::value::VarSpace;
+use crate::vm::Cmd;
+use crate::vm::ExecState;
+use crate::vm::Vm;
+use crate::vm::VmError;
+use crate::vm::handlers::build_varact_plan;
+use crate::vm::handlers::helpers::ascii_case;
+use crate::vm::handlers::helpers::copy_chars;
+use crate::vm::handlers::helpers::cut_chars;
+use crate::vm::handlers::helpers::fullwidth_case;
 impl Vm {
     pub(crate) fn op_varact(&mut self, st: &mut ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
         self.varact_calls = self.varact_calls.saturating_add(1);

@@ -1,4 +1,10 @@
-use super::*;
+use crate::layer::CopyId;
+use crate::layer::LayerId;
+use crate::layer::TextureRef;
+use crate::op::CopyRegion;
+use crate::state::GfxState;
+use crate::state::text::GlyphChain;
+use crate::text::TextDraw;
 impl GfxState {
     pub fn layer_fill(&self, id: &LayerId) -> Option<crate::FrozenFill> {
         match self.layer_surface(id)? {

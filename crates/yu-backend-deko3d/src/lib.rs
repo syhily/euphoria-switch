@@ -19,15 +19,9 @@ macro_rules! impl_dyn_resource {
     };
 }
 use core::ffi::c_void;
-use core::ops::Range;
-use core::ptr;
-use core::time::Duration;
-use std::boxed::Box;
 use std::string::String;
-use std::sync::Arc;
 use std::vec::Vec;
 
-use hal::TlasInstance;
 use parking_lot::Mutex;
 
 mod adapter;
@@ -72,12 +66,6 @@ pub use pipeline::Sampler;
 pub use pipeline::ShaderModule;
 pub use queue::Fence;
 pub use queue::Queue;
-use shared::CodeMemory;
-use shared::Descriptors;
-pub(crate) use shared::FLUSH_ENTRIES;
-use shared::Pending;
-use shared::QueueState;
-pub(crate) use shared::RING_BUDGET;
 pub(crate) use shared::Shared;
 pub use surface::Surface;
 pub use texture::Texture;

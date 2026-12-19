@@ -1,6 +1,5 @@
 mod draw;
 mod layout;
-mod output;
 mod state;
 
 pub use state::TextState;

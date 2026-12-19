@@ -1,5 +1,20 @@
+use yu_gfx::CompositorFrame;
+use yu_gfx::Op;
+
 use super::layer::draw_layer;
-use super::*;
+use crate::core::Surface;
+use crate::soft::render::ImageRef;
+use crate::soft::render::Snapshots;
+use crate::soft::render::TransitionMask;
+use crate::soft::render::draw::draw_image;
+use crate::soft::render::lifecycle::RenderState;
+use crate::soft::render::lifecycle::pick_filter;
+use crate::soft::render::resolve_source_with_override;
+use crate::soft::render::scaled_dims;
+use crate::soft::render::status_reason;
+use crate::soft::render::supported_blend;
+use crate::soft::render::text::apply_layer_text;
+use crate::soft::texture::TextureStore;
 
 pub(crate) fn draw_op(
     textures: &mut TextureStore,

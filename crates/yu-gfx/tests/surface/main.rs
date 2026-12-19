@@ -1,11 +1,12 @@
-mod blend_row_matches_per_pixel_tests;
-mod default_paths_are_identical_on_tests;
-mod game_build_blend_modes_match_the_tests;
+mod blend_row_tests;
+mod default_paths_tests;
+mod game_blend_tests;
 mod glyph;
 mod kernels;
 mod merge;
 mod rotation;
-mod row_sampled_kernels_match_the_tests;
-mod scale;
+mod sampled_kernels_tests;
+mod scale_reference;
 mod size4_tests;
 mod size4_uses_ratio_and_pavgb_tests;
+mod support;

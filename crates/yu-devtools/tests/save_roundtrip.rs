@@ -1,11 +1,11 @@
-mod common;
-
 use std::path::Path;
 use std::path::PathBuf;
 
 use yu_engine::engine::Engine;
 use yu_render::wgpu::DeviceOptions;
 use yu_render::wgpu::GpuContext;
+
+mod common;
 
 struct Saves(PathBuf);
 impl Drop for Saves {

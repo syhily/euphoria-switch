@@ -1,11 +1,33 @@
-use super::cases_composite::PictureView;
-use super::legal_steps::legal;
-use super::runner::Runner;
-use super::step::check_state;
-use super::step::send_step;
-use super::step_event::event;
-use super::*;
+use std::rc::Rc;
 
+use yu_gfx::GfxConfig;
+use yu_gfx::GfxState;
+use yu_gfx::SizeU32;
+use yu_gfx::Viewport;
+
+use crate::matrix::Change::Invert;
+use crate::matrix::Change::Paint;
+use crate::matrix::SIZES;
+use crate::matrix::Step::Canvas;
+use crate::matrix::Step::Child;
+use crate::matrix::Step::DropGroup;
+use crate::matrix::Step::DropNested;
+use crate::matrix::Step::End;
+use crate::matrix::Step::GroupCopy;
+use crate::matrix::Step::Modify;
+use crate::matrix::Step::NestedImage;
+use crate::matrix::Step::Picture;
+use crate::matrix::Step::PlaceGroup;
+use crate::matrix::Step::Render;
+use crate::matrix::Step::ScreenCopy;
+use crate::matrix::Step::ScreenTile;
+use crate::matrix::Step::Tint;
+use crate::matrix::cases_composite::PictureView;
+use crate::matrix::legal_steps::legal;
+use crate::matrix::runner::Runner;
+use crate::matrix::step::check_state;
+use crate::matrix::step::send_step;
+use crate::matrix::step_event::event;
 pub(super) fn nested_cases(runner: &mut Runner) {
     for size in SIZES {
         for screen in [false, true] {

@@ -1,5 +1,4 @@
-use super::*;
-
+use crate::matrix::Rect;
 pub(super) fn fixture(w: usize, h: usize, seed: u64, index: usize) -> Vec<u8> {
     let salt = (seed as u8).wrapping_add(index as u8 * 53);
     (0..w * h)

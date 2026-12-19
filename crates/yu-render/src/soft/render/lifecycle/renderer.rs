@@ -1,5 +1,28 @@
-use super::*;
+use std::collections::BTreeMap;
+use std::rc::Rc;
+use std::sync::Arc;
 
+use yu_gfx::Clear;
+use yu_gfx::CompositorFrame;
+use yu_gfx::CopyId;
+use yu_gfx::OpStatus;
+use yu_gfx::PassTarget;
+
+use crate::core::ImageCacheKey;
+use crate::core::Surface;
+use crate::soft::render::Op;
+use crate::soft::render::RenderOutput;
+use crate::soft::render::Snapshot;
+use crate::soft::render::Snapshots;
+use crate::soft::render::copy::apply_copy_op;
+use crate::soft::render::draw::draw_op;
+use crate::soft::render::group_surface_size;
+use crate::soft::render::image_op::apply_image_op;
+use crate::soft::render::lifecycle::frame_state::RenderState;
+use crate::soft::render::lifecycle::prune_snapshots;
+use crate::soft::text::TextComposer;
+use crate::soft::texture::Texture;
+use crate::soft::texture::TextureStore;
 pub struct SoftRenderer {
     pub(crate) textures: TextureStore,
     pub(crate) snapshots: Snapshots,

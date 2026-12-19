@@ -1,5 +1,8 @@
-use super::*;
+use std::fmt::Write;
 
+use crate::vm::LabelTarget;
+use crate::vm::plan::aot::Sink;
+use crate::vm::plan::aot::Statement;
 pub fn emit_links(
     code: &mut String,
     selected: &[(u64, u32, usize, Vec<Statement>)],

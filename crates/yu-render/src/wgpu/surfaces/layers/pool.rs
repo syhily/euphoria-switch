@@ -1,0 +1,152 @@
+use super::Arc;
+use super::GpuContext;
+use super::LayerId;
+use super::LayerSurfaces;
+use super::MAX_SURFACE_BYTES;
+use super::MAX_SURFACE_TOTAL_BYTES;
+use super::Ordering;
+use super::POOL_MAX_BYTES;
+use super::POOL_MAX_TEXTURE_BYTES;
+use super::POOL_PER_SIZE;
+use super::Rc;
+use super::SurfaceStats;
+use super::TARGET_FORMAT;
+use super::TexRef;
+impl LayerSurfaces {
+    pub fn acquire(
+        &mut self,
+        ctx: &GpuContext,
+        width: u32,
+        height: u32,
+        what: &'static str,
+    ) -> Result<Rc<TexRef>, String> {
+        if width == 0 || height == 0 {
+            return Err("gpu.surface.zero_size".to_string());
+        }
+        let bytes = (width as usize) * (height as usize) * 4;
+        if bytes > MAX_SURFACE_BYTES {
+            return Err(format!("gpu.surface.too_large {width}x{height}"));
+        }
+        if let Some(list) = self.pool.get_mut(&(width, height)) {
+            if let Some(tex) = list.pop() {
+                self.pooled_bytes = self.pooled_bytes.saturating_sub(tex.bytes());
+                self.stats.reused += 1;
+                self.checked_out.push(Rc::clone(&tex));
+                return Ok(tex);
+            }
+        }
+        if self.live_bytes() + bytes > MAX_SURFACE_TOTAL_BYTES {
+            self.drop_pool();
+            if self.live_bytes() + bytes > MAX_SURFACE_TOTAL_BYTES {
+                return Err(format!(
+                    "gpu.surface.budget {width}x{height} (resident {}MB)",
+                    self.live_bytes() / (1024 * 1024)
+                ));
+            }
+        }
+        let ctx_checked = ctx
+            .check_dimensions(width, height, what)
+            .map_err(|diag| diag.code.to_string())?;
+        let _ = ctx_checked;
+        let descriptor = wgpu::TextureDescriptor {
+            texture_binding_view_dimension: None,
+            label: Some(what),
+            size: wgpu::Extent3d {
+                width,
+                height,
+                depth_or_array_layers: 1,
+            },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: TARGET_FORMAT,
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT
+                | wgpu::TextureUsages::TEXTURE_BINDING
+                | wgpu::TextureUsages::COPY_SRC
+                | wgpu::TextureUsages::COPY_DST
+                | wgpu::TextureUsages::STORAGE_BINDING,
+            view_formats: &[],
+        };
+        let texture = ctx
+            .checked_oom(&format!("{what} {width}x{height}"), || {
+                ctx.device.create_texture(&descriptor)
+            })
+            .map_err(|diag| diag.code.to_string())?;
+        let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
+        self.stats.created += 1;
+        let id = crate::wgpu::textures::allocate_texture_id();
+        let tex = Rc::new(TexRef {
+            id,
+            width,
+            height,
+            texture,
+            view,
+        });
+        self.checked_out.push(Rc::clone(&tex));
+        Ok(tex)
+    }
+    pub fn end_frame(&mut self, live: &rustc_hash::FxHashSet<&LayerId>) {
+        self.layers.retain(|id, state| {
+            state.last_frame = self.frame;
+            live.contains(id)
+        });
+        self.pool.retain(|_, list| !list.is_empty());
+        self.stats.live_surfaces = self.live_textures();
+        self.stats.live_bytes = self.live_bytes();
+        self.stats.pooled = self.pool.values().map(Vec::len).sum();
+        self.stats.pooled_bytes = self.pooled_bytes;
+    }
+    pub(crate) fn after_submit(&mut self, queue: &wgpu::Queue) {
+        let serial = self.submitted + 1;
+        let mut index = 0;
+        while index < self.checked_out.len() {
+            if Rc::strong_count(&self.checked_out[index]) != 1 {
+                index += 1;
+                continue;
+            }
+            let tex = self.checked_out.swap_remove(index);
+            let bytes = tex.bytes();
+            if bytes > POOL_MAX_TEXTURE_BYTES || self.pending_bytes + self.pooled_bytes + bytes > POOL_MAX_BYTES {
+                continue;
+            }
+            self.pending_bytes += bytes;
+            self.pending.push_back((serial, tex));
+        }
+        if self.pending.back().is_some_and(|(id, _)| *id == serial) {
+            self.submitted = serial;
+            let completed = Arc::clone(&self.completed);
+            queue.on_submitted_work_done(move || {
+                completed.fetch_max(serial, Ordering::Release);
+            });
+        }
+    }
+    pub(crate) fn recycle(&mut self, serial: u64, tex: Rc<TexRef>) {
+        if Rc::strong_count(&tex) != 1 {
+            return;
+        }
+        let entry = self.pool.entry((tex.width, tex.height)).or_default();
+        if entry.len() >= POOL_PER_SIZE {
+            return;
+        }
+        self.pooled_bytes += tex.bytes();
+        entry.push(tex);
+        self.stats.released += 1;
+        self.stats.last_recycled = serial;
+    }
+    pub(crate) fn drop_pool(&mut self) {
+        self.dropped_pooled += self.pool.values().map(|list| list.len() as u64).sum::<u64>();
+        self.pool.clear();
+        self.pooled_bytes = 0;
+    }
+    pub fn reset(&mut self) -> usize {
+        let removed = self.layers.len();
+        self.layers.clear();
+        self.content_trim.clear();
+        self.checked_out.clear();
+        self.pending.clear();
+        self.pending_bytes = 0;
+        self.stats = SurfaceStats::default();
+        self.drop_pool();
+        removed
+    }
+}

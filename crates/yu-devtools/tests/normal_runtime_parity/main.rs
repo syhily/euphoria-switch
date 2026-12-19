@@ -1,13 +1,13 @@
-#[path = "../common/mod.rs"]
-mod common;
-
 use std::path::Path;
 use std::path::PathBuf;
 
 use yu_engine::engine::Engine;
 
-mod minus_escape_toggles_the_tests;
-mod normal_runtime_soft_save_load_tests;
+#[path = "../common/mod.rs"]
+mod common;
+mod emergency_tests;
+mod navigation_tests;
+mod save_load_tests;
 struct Saves(PathBuf);
 
 impl Drop for Saves {

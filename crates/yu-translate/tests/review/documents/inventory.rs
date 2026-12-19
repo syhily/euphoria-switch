@@ -1,4 +1,5 @@
 use yu_translate::review::documents::*;
+
 #[test]
 fn compare_tracks_deletion_downgrade_and_new_exemption() {
     let inventory = |rows: &str| {

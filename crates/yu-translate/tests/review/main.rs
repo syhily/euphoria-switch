@@ -1,20 +1,22 @@
-use anyhow::Result;
-use serde_json::Value;
-use serde_json::json;
-mod documents;
-mod layout;
 use std::fs;
 use std::path::Path;
 
+use anyhow::Result;
+use serde_json::Value;
+use serde_json::json;
 use yu_translate::review::storage::serialize;
 use yu_translate::review::workflow::Review;
 use yu_translate::review::*;
-mod builds_full_and_changed_scenes_tests;
-mod entry_signatures_match_the_tests;
-mod guides_do_not_participate_in_tests;
-mod pr_review_rejects_foreign_files_tests;
-mod pr_sync_updates_main_and_pr_tests;
+
+mod build_tests;
+mod documents;
+mod guides_tests;
+mod layout;
+mod pr_review_tests;
+mod pr_support;
+mod pr_sync_tests;
 mod qa_and_encoding_tests;
+mod signatures_tests;
 const FILE: &str = "switch/translate/scenes/s1.jsonl";
 struct Fixture {
     dir: tempfile::TempDir,

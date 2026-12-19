@@ -1,5 +1,9 @@
+use yu_diag::Boundary;
+use yu_diag::Diag;
+
 use super::decode::decode_back_map;
-use super::*;
+use crate::code;
+use crate::codec::Codec;
 
 impl Codec {
     pub fn encode_char(self, ch: char) -> Option<u16> {

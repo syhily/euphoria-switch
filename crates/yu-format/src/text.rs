@@ -1,24 +1,19 @@
-mod text_codec;
-mod tunnel_table;
+mod codec;
+mod tunnel;
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-pub use text_codec::TextCodec;
-pub use tunnel_table::TunnelTable;
-use yu_diag::Boundary;
-use yu_diag::Diag;
+pub use codec::TextCodec;
+pub use tunnel::TunnelTable;
 
-use crate::code;
-use crate::codec::Codec;
+use crate::Codec;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum StringDomain {
     #[default]
     Script,
-
     Text,
-
     Path,
 }
 

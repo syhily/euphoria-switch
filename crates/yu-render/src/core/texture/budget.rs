@@ -1,5 +1,10 @@
-use super::*;
+use rustc_hash::FxHashSet;
 
+use crate::core::texture::CacheKey;
+use crate::core::texture::Cached;
+use crate::core::texture::Entry;
+use crate::core::texture::MAX_FAILED_CACHE_ENTRIES;
+use crate::core::texture::TextureStore;
 impl TextureStore {
     pub fn set_budget_bytes(&mut self, bytes: usize) {
         self.budget_bytes = bytes;

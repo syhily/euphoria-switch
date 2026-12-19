@@ -1,6 +1,35 @@
 #[cfg(yu_aot)]
-use super::*;
-
+use super::ABI;
+#[cfg(yu_aot)]
+use super::archive_slot;
+#[cfg(yu_aot)]
+use super::entries;
+#[cfg(yu_aot)]
+use crate::vm::ExecState;
+#[cfg(yu_aot)]
+use crate::vm::Vm;
+#[cfg(yu_aot)]
+use crate::vm::plan::Op;
+#[cfg(yu_aot)]
+use crate::vm::plan::Plan;
+#[cfg(yu_aot)]
+use crate::vm::plan::RowCopy;
+#[cfg(yu_aot)]
+use crate::vm::plan::ScriptBuilder;
+#[cfg(yu_aot)]
+use crate::vm::plan::aot::Link;
+#[cfg(yu_aot)]
+use crate::vm::plan::aot::Native;
+#[cfg(yu_aot)]
+use crate::vm::plan::aot::is_fragmented_loop;
+#[cfg(yu_aot)]
+use crate::vm::plan::aot::loop_segments;
+#[cfg(yu_aot)]
+use crate::vm::plan::aot::native_block;
+#[cfg(yu_aot)]
+use crate::vm::plan::archive;
+#[cfg(yu_aot)]
+use crate::vm::plan::fuse_if_end_ops;
 #[cfg(yu_aot)]
 impl Chain<'_> {
     #[inline(always)]

@@ -1,5 +1,14 @@
-use super::*;
+use yu_diag::Boundary;
 
+use crate::code;
+use crate::diag;
+use crate::task::StepOutcome;
+use crate::value::Value;
+use crate::vm::Cmd;
+use crate::vm::ExecState;
+use crate::vm::Vm;
+use crate::vm::VmError;
+use crate::vm::handlers::helpers::math3d_project;
 impl Vm {
     pub(crate) fn op_math3d(&mut self, st: &mut ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
         if cmd.windows.len() < 2 {

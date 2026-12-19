@@ -1,4 +1,14 @@
-use super::*;
+use std::collections::BTreeMap;
+
+use yu_diag::Diag;
+use yu_model::event::ArgValue;
+use yu_model::value::Value;
+
+use crate::error;
+use crate::state::GfxState;
+use crate::state::dispatch::arg_type_diag;
+use crate::state::query::int_arg;
+use crate::state::query::single_flag;
 impl GfxState {
     pub(crate) fn query_fontinfo(&self, args: &[ArgValue]) -> Result<Value, Diag> {
         let resolved = self.params.resolve("FONTINFO", args);

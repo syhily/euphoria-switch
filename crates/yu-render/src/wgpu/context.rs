@@ -1,5 +1,24 @@
-use super::*;
+use std::cell::RefCell;
+use std::collections::BTreeMap;
+use std::rc::Rc;
 
+use yu_diag::Diag;
+use yu_gfx::CopyId;
+
+use crate::wgpu::AdapterSummary;
+use crate::wgpu::DeviceOptions;
+use crate::wgpu::GpuContext;
+use crate::wgpu::ReadbackCache;
+use crate::wgpu::TextureCache;
+use crate::wgpu::TextureInventory;
+use crate::wgpu::TextureStore;
+use crate::wgpu::WgpuRenderer;
+use crate::wgpu::device::backend_name;
+use crate::wgpu::pipelines::PipelineCache;
+use crate::wgpu::plan;
+use crate::wgpu::surfaces::LayerSurfaces;
+use crate::wgpu::text_gpu;
+use crate::wgpu::textures::TargetSet;
 impl WgpuRenderer {
     pub fn new(textures: TextureStore) -> Result<Self, Diag> {
         Self::new_with_options(textures, &DeviceOptions::default())

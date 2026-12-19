@@ -1,5 +1,13 @@
-use super::*;
+use std::collections::BTreeMap;
+use std::collections::BTreeSet;
 
+use serde_json::Value;
+use serde_json::json;
+
+use crate::review::documents::Quotation;
+use crate::review::documents::index::Index;
+use crate::review::model::Scene;
+use crate::review::quality;
 impl Index {
     pub fn approved_rows(&self, current: &BTreeMap<&str, (usize, &str)>) -> BTreeSet<usize> {
         self.examples_check(current).0

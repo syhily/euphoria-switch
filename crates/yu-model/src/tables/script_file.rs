@@ -1,5 +1,6 @@
-use super::*;
-
+use crate::tables::GroupRec;
+use crate::tables::WindowRec;
+use crate::tables::wrap_table;
 #[derive(Clone, Debug)]
 pub struct ScriptFile {
     pub script_id: u32,

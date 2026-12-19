@@ -1,5 +1,14 @@
-use super::*;
-
+use crate::BlendMode;
+use crate::surface::kernels::KernelBuild;
+use crate::surface::kernels::KernelPath;
+use crate::surface::kernels::cpu_kernel_mode;
+use crate::surface::kernels::lerp;
+use crate::surface::kernels::normal_opaque;
+use crate::surface::kernels::normal_pixel_mmx;
+use crate::surface::kernels::pixel_eff;
+use crate::surface::kernels::sat;
+use crate::surface::kernels::screen_full_mmx;
+use crate::surface::kernels::table;
 pub fn blend(
     dst: [u8; 4],
     src: [u8; 4],

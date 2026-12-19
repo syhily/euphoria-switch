@@ -1,5 +1,14 @@
-use super::*;
+use std::sync::Arc;
 
+use crate::layer::Layer;
+use crate::layer::LayerId;
+use crate::layer::LayerStatus;
+use crate::layer::TextureRef;
+use crate::op::Op;
+use crate::state::GfxState;
+use crate::state::frame::ProbeCache;
+use crate::transition::MaskTransform;
+use crate::transition::TransitionDraw;
 impl GfxState {
     pub(crate) fn group_has_visible_content<'a>(&'a self, id: &'a LayerId, cache: &mut ProbeCache<'a>) -> bool {
         if let Some(hit) = cache.visible.get(id) {

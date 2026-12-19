@@ -1,7 +1,15 @@
 mod profile;
 mod summary;
 
-use super::*;
+use yu_gfx::CompositorFrame;
+use yu_render::core::RenderPhases;
+
+use crate::engine::DiagReport;
+use crate::engine::Engine;
+use crate::engine::Renderer;
+use crate::engine::WaitingTask;
+use crate::engine::boot::average;
+use crate::engine::options::FrameDiagTotal;
 
 impl Engine {
     pub fn render_phases(&self) -> Option<RenderPhases> {

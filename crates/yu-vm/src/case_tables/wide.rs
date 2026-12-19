@@ -1,4 +1,4 @@
-use super::*;
+use crate::case_tables::WideToNarrow;
 #[rustfmt::skip]
 pub(crate) static WIDE_TO_NARROW: [WideToNarrow; 126] = [
     WideToNarrow { src: 0xa7, dst: 0x8340, span: 1 },

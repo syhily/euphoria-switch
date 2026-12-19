@@ -6,9 +6,7 @@ use crate::code;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Header {
     pub version: u32,
-
     pub word08: u32,
-
     pub word0c: u32,
 }
 

@@ -1,9 +1,27 @@
-use wire::Wire;
-use wire::record;
-use wire::variants;
-
-use super::*;
+use super::CallArg;
+use super::wire::Wire;
+use crate::expr::RawInstr;
 use crate::sysvar_abi::sha256_hex;
+use crate::tables::ScriptFile;
+use crate::vm::LabelTarget;
+use crate::vm::Vm;
+use crate::vm::plan::CallArgExpr;
+use crate::vm::plan::CallPlan;
+use crate::vm::plan::CgActPlan;
+use crate::vm::plan::CgArg;
+use crate::vm::plan::ExprOp;
+use crate::vm::plan::ExprRef;
+use crate::vm::plan::LoopFillPlan;
+use crate::vm::plan::LoopFillValue;
+use crate::vm::plan::Op;
+use crate::vm::plan::ParamTy;
+use crate::vm::plan::Plan;
+use crate::vm::plan::ScriptBuilder;
+use crate::vm::plan::StrPart;
+use crate::vm::plan::VarInfoKind;
+use crate::vm::plan::VarInfoPlan;
+use crate::vm::plan::wire::record;
+use crate::vm::plan::wire::variants;
 
 #[derive(Default)]
 pub struct WindowPlans {

@@ -3,13 +3,8 @@ mod read;
 
 use std::collections::BTreeMap;
 use std::collections::BTreeSet;
-use std::path::Path;
 
 pub use load::load;
-use read::read_characters;
-use read::read_choices;
-use read::read_literals;
-use read::read_text;
 use yu_format::Codec;
 use yu_format::script::scenario::UnitKind;
 use yu_format::text::DisplayConfig;
@@ -17,13 +12,10 @@ use yu_format::text::TunnelTable;
 use yu_vfs::DataSource;
 use yu_vm::TableSet;
 use yu_vm::tables::VarInit;
-use yu_vm::translation::ScenarioUnit;
 use yu_vm::translation::TranslationTable;
 
 use crate::Failure;
 use crate::json::Value;
-use crate::json::{self};
-use crate::patch::PatchProfile;
 
 #[derive(Clone, Debug)]
 pub struct LoadedTranslation {

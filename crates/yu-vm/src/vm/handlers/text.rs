@@ -1,7 +1,17 @@
 mod info;
 
-use super::helpers::*;
-use super::*;
+use yu_diag::Boundary;
+
+use crate::code;
+use crate::diag;
+use crate::event::ArgValue;
+use crate::event::VmEvent;
+use crate::task::StepOutcome;
+use crate::value::Value;
+use crate::vm::Cmd;
+use crate::vm::ExecState;
+use crate::vm::Vm;
+use crate::vm::VmError;
 
 impl Vm {
     pub(crate) fn apply_text_font(&mut self, cmd: &Cmd, args: &[ArgValue]) {

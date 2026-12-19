@@ -1,5 +1,15 @@
-use super::*;
-
+use crate::Value;
+use crate::expr::RawInstr;
+use crate::expr::SimpleExpr;
+use crate::semantics::WindowPayloadMode;
+use crate::value::VarRef;
+use crate::value::VarSpace;
+use crate::vm::ExecState;
+use crate::vm::Vm;
+use crate::vm::plan::ExprRef;
+use crate::vm::plan::IntExpr;
+use crate::vm::plan::ScriptBuilder;
+use crate::vm::plan::expr::ExprOp;
 impl Vm {
     pub(crate) fn plain_var(&self, var: VarRef) -> bool {
         matches!(var.space, VarSpace::At | VarSpace::Dollar) && var.id >= self.sys_count

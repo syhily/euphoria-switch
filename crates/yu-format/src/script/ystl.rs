@@ -31,15 +31,10 @@ impl YstlLayout {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Entry {
     pub index: u32,
-
     pub name: Vec<u8>,
-
     pub file_time: u64,
-
     pub var_count: u32,
-
     pub label_count: u32,
-
     pub text_count: u32,
 }
 
@@ -53,9 +48,7 @@ impl Entry {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ScriptList {
     pub version: u32,
-
     pub layout: YstlLayout,
-
     pub entries: Vec<Entry>,
 }
 

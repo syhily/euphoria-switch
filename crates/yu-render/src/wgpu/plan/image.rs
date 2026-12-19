@@ -1,9 +1,24 @@
 mod resolve;
 
+use std::rc::Rc;
+
 pub(super) use resolve::resolve_source;
 pub(super) use resolve::resolve_target_base;
+use yu_gfx::TextureRef;
 
-use super::*;
+use crate::wgpu::device::GpuContext;
+use crate::wgpu::passes::AuxPipeline;
+use crate::wgpu::passes::BlitCmd;
+use crate::wgpu::passes::PlannedPass;
+use crate::wgpu::passes::PlannedTarget;
+use crate::wgpu::passes::SurfaceWrites;
+use crate::wgpu::pipelines::PipelineCache;
+use crate::wgpu::plan::content_region;
+use crate::wgpu::plan::fnv_bytes;
+use crate::wgpu::plan::fnv_mix;
+use crate::wgpu::surfaces::Content;
+use crate::wgpu::surfaces::LayerSurfaces;
+use crate::wgpu::surfaces::TexRef;
 
 pub(super) fn texref_token(texture: &TextureRef) -> u64 {
     let mut hash = 0xcbf2_9ce4_8422_2325u64;

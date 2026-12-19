@@ -1,6 +1,15 @@
 mod prefetch;
 
-use super::*;
+use yu_diag::Boundary;
+
+use crate::code;
+use crate::diag;
+use crate::event::VmEvent;
+use crate::value::Value;
+use crate::vm::ExecState;
+use crate::vm::LabelTarget;
+use crate::vm::Vm;
+use crate::vm::VmError;
 
 impl Vm {
     #[must_use]

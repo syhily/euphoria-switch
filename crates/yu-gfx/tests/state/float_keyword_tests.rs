@@ -8,7 +8,7 @@ use yu_model::tables::YscmTable;
 use yu_model::value::Value;
 use yu_test_support::evidence;
 
-use super::alpha_zero_leaf_tests::add;
+use crate::support::add;
 
 #[test]
 fn float_typed_integer_keywords_truncate_toward_zero() {

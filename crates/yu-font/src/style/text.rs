@@ -1,5 +1,21 @@
-use super::*;
+use yu_diag::Boundary;
+use yu_diag::Diag;
 
+use crate::code;
+use crate::color::Rgb;
+use crate::face::FaceId;
+use crate::style::AaMode;
+use crate::style::DrawMode;
+use crate::style::Gradation;
+use crate::style::GradationScope;
+use crate::style::Italic;
+use crate::style::Kerning;
+use crate::style::Outline;
+use crate::style::OutlineJoin;
+use crate::style::Rotation;
+use crate::style::Shadow;
+use crate::style::StylePolicy;
+use crate::style::unverified;
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct TextStyle {
     pub face: FaceId,

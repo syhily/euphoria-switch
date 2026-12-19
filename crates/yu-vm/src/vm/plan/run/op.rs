@@ -1,5 +1,18 @@
-use super::*;
+use yu_diag::Boundary;
 
+use crate::code;
+use crate::diag;
+use crate::task::StepOutcome;
+use crate::vm::ExecState;
+use crate::vm::IfFrame;
+use crate::vm::LoopFrame;
+use crate::vm::Vm;
+use crate::vm::VmError;
+use crate::vm::handlers::NEST_LIMIT;
+use crate::vm::plan::Op;
+use crate::vm::plan::Plan;
+use crate::vm::plan::enter_loop;
+use crate::vm::plan::run::skip_fused_if_end;
 impl Vm {
     #[inline(always)]
     pub(crate) fn run_op(

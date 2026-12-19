@@ -1,5 +1,12 @@
-use super::*;
+use std::path::Path;
 
+use crate::Failure;
+use crate::json::Value;
+use crate::patch::PatchFont;
+use crate::uif::api_mask::enabled;
+use crate::uif::api_mask::resolve_relative;
+use crate::uif::parse::parse_string_list;
+use crate::uif::pick_font_for_face;
 pub(crate) fn parse_font_manager(
     root: &Path,
     section: Option<&Value>,

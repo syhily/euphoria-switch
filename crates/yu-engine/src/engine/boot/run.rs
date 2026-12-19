@@ -1,7 +1,35 @@
-use super::*;
+mod save_audio;
+use std::cell::RefCell;
+use std::rc::Rc;
+use std::time::Instant;
+
+use save_audio::init_sound_and_save;
+use yu_gfx::GfxConfig;
+use yu_gfx::GfxHost;
+use yu_gfx::GfxState;
+use yu_gfx::Viewport;
+use yu_gfx::probe_order_from_codes;
+use yu_gfx::probe_order_from_codes_v500;
+use yu_render::core::TextureStore;
+use yu_save::NativeSaveFs;
+use yu_vfs::ChecksumPolicy;
+use yu_vm::BootConfig;
+use yu_vm::Vm;
+
+use crate::CliResult;
+use crate::Failure;
+use crate::engine::EngineOptions;
+use crate::engine::boot::BootBundle;
+use crate::engine::boot::StoreSampler;
+use crate::engine::boot::host_paths;
+use crate::engine::boot::read_save_path_type;
+use crate::engine::boot::resolve_math3d_scale;
+use crate::engine::trace::TraceHost;
+use crate::engine::trace::TraceSink;
+use crate::project::CODEC;
+use crate::project::Project;
 pub(crate) fn boot(project: &Project, opts: &EngineOptions) -> CliResult<BootBundle> {
     let boot_started = Instant::now();
-
     struct ResetBootProgress;
     impl Drop for ResetBootProgress {
         fn drop(&mut self) {
@@ -10,7 +38,6 @@ pub(crate) fn boot(project: &Project, opts: &EngineOptions) -> CliResult<BootBun
     }
     let _boot_progress_reset = ResetBootProgress;
     crate::host_ui::report_boot_progress("project", "reading project data…");
-
     let save_root: std::path::PathBuf = match &opts.save_root {
         Some(dir) => dir.clone(),
         None => project.root().join("save"),
@@ -20,24 +47,17 @@ pub(crate) fn boot(project: &Project, opts: &EngineOptions) -> CliResult<BootBun
     let source = project.open_source()?;
     let aux = project.open_aux()?;
     crate::host_ui::report_boot_progress("mount", "mounting game data…");
-
     let script_key = project.resolve_script_key(opts.script_key)?;
     log::info!(
-        target: "yu-cli::engine",
-        "script key: {} (source={})",
-        script_key.hex(),
+        target : "yu-cli::engine", "script key: {} (source={})", script_key.hex(),
         script_key.source.describe()
     );
-
     let patch_profile = opts.patch.profile(project)?;
     log::info!(
-        target: "yu-cli::engine",
-        "patch: {} evidence={:?}",
-        patch_profile.summary(),
+        target : "yu-cli::engine", "patch: {} evidence={:?}", patch_profile.summary(),
         patch_profile.evidence
     );
     let mut display = patch_profile.display();
-
     let translation = match &opts.translate {
         Some(path) => {
             let loaded = crate::translation::load(
@@ -49,35 +69,30 @@ pub(crate) fn boot(project: &Project, opts: &EngineOptions) -> CliResult<BootBun
                 opts.true_names,
             )?;
             for warning in &loaded.report.warnings {
-                log::warn!(target: "yu-cli::engine", "translate: {warning}");
+                log::warn!(target : "yu-cli::engine", "translate: {warning}");
             }
             log::info!(
-                target: "yu-cli::engine",
-                "translate: {} (source={})",
-                loaded.report.summary(),
-                path.display()
+                target : "yu-cli::engine", "translate: {} (source={})", loaded.report
+                .summary(), path.display()
             );
             display = loaded.display;
             Some(loaded.table)
         }
         None => None,
     };
-
     let patch_font = patch_profile.font.clone();
     let uif = patch_profile.uif.clone();
-
     let font_fallback = patch_profile.execution != yu_format::Codec::Cp932;
     let yscf_lenient = project.checksum_policy() == ChecksumPolicy::Loose;
     if yscf_lenient {
         log::info!(
-            target: "yu-kernel",
+            target : "yu-kernel",
             "[boot] yscfg lenient parsing: clamping title length to remaining file bytes (compat=loose)"
         );
     }
     let boot = BootConfig {
         entry_label: opts.entry.clone(),
         fps: opts.fps,
-
         local_time: opts.local_time,
         record_events: opts.record_events,
         debug_mode: opts.debug_mode,
@@ -87,14 +102,10 @@ pub(crate) fn boot(project: &Project, opts: &EngineOptions) -> CliResult<BootBun
         media_readonly: opts.media_readonly,
         frame_ms: opts.frame_ms(),
         script_key: script_key.bytes,
-
         paths: host_paths(&save_root, &opts.path_overrides),
-
         save_root: Some(save_root.clone()),
         system_root: Some(crate::host_paths::resolve_system_root(&save_root, &opts.path_overrides)),
-
         save_path_type: i64::from(read_save_path_type(project.root(), project.aux_root())),
-
         disk_free_bytes: yu_platform::disk::free_bytes(&save_root),
         codecs: patch_profile.codecs(),
         display: display.clone(),
@@ -123,21 +134,18 @@ pub(crate) fn boot(project: &Project, opts: &EngineOptions) -> CliResult<BootBun
         vm.set_command_state_recording(true);
     }
     crate::host_ui::report_boot_progress("vm", "initializing the VM…");
-
     if vm.semantics().is_v555_family() {
         vm.install_extension_runtime();
     }
-
     let identity = crate::identity::Identity::from_boot(
         project,
         &vm.tables().boot.config.title,
         vm.tables().boot.yscm.version,
         opts.with_icon,
     );
-    log::info!(target: "yu-cli::engine", "identity: {}", identity.summary());
+    log::info!(target : "yu-cli::engine", "identity: {}", identity.summary());
     log::info!(
-        target: "yu-cli::engine",
-        "startup: vm boot (tables/entry/script)={:.1}ms",
+        target : "yu-cli::engine", "startup: vm boot (tables/entry/script)={:.1}ms",
         boot_started.elapsed().as_secs_f64() * 1000.0
     );
     let viewport = Viewport::new(vm.tables().boot.config.width, vm.tables().boot.config.height);
@@ -162,21 +170,18 @@ pub(crate) fn boot(project: &Project, opts: &EngineOptions) -> CliResult<BootBun
     let mut gfx_config = GfxConfig::new(viewport)
         .with_display(display.clone())
         .with_button_number_info(vm.semantics().is_v555_family());
-
     if !vm.tables().boot.config.layout.has_image_ext_order() {
         gfx_config = gfx_config.with_image_probe_order(probe_order.clone());
     }
     crate::host_ui::report_boot_progress("render", "initializing rendering…");
     let mut gfx_state = GfxState::from_tables(&vm.tables().boot, gfx_config)
         .map_err(|d| Failure::runtime(format!("GfxState construction failed: {d}")))?;
-
     gfx_state.set_filter(yu_gfx::TextureFilter::engine_settings(
         yu_gfx::FilterMode::Linear,
         yu_gfx::FilterMode::Linear,
         yu_gfx::MipFilter::Point,
     ));
     let state = Rc::new(RefCell::new(gfx_state));
-
     {
         let gfx = Rc::clone(&state);
         vm.set_text_layer_probe(Some(Box::new(move |id: &[u8]| {
@@ -184,7 +189,6 @@ pub(crate) fn boot(project: &Project, opts: &EngineOptions) -> CliResult<BootBun
         })));
     }
     let mut gfx_host = GfxHost::new(state.clone());
-
     if let Ok(source) = project.open_source() {
         let sampler = Rc::new(RefCell::new(TextureStore::new_with_tuning(
             source,
@@ -206,7 +210,6 @@ pub(crate) fn boot(project: &Project, opts: &EngineOptions) -> CliResult<BootBun
             store: Rc::clone(&sampler),
         }));
     }
-
     let capture_bridge = if let Ok(source) = project.open_source() {
         let capture = Rc::new(RefCell::new(crate::capture::GfxCapture::new(
             TextureStore::new_with_tuning(source, CODEC, probe_order.clone(), opts.tuning),
@@ -230,61 +233,10 @@ pub(crate) fn boot(project: &Project, opts: &EngineOptions) -> CliResult<BootBun
         None => Box::new(gfx_host),
     };
     vm.set_graphics_host(gfx_host);
-
     vm.set_movie_host(crate::movie::build_movie_host(opts));
-    let sound_state = if opts.os_sound {
-        let loader = VfsSoundLoader {
-            source: project.open_source()?,
-        };
-
-        let sound_state = Arc::new(Mutex::new({
-            let mut sound = SoundState::new(Box::new(loader));
-
-            sound.set_probe_opus(vm.semantics().is_v555_family());
-            sound
-        }));
-        let yscm = vm.tables().boot.yscm.clone();
-        vm.set_sound_host(Box::new(SoundHost::new(sound_state.clone(), yscm)));
-        Some(sound_state)
-    } else {
-        None
-    };
-
-    let save_host = {
-        let save_state = Arc::new(Mutex::new(SaveState::new(save_root.clone(), true)));
-
-        if let Ok(mut state) = save_state.lock() {
-            let codec = opts.save_codec.unwrap_or_else(|| detect_block_codec(project.root()));
-            state.set_block_codec(codec);
-
-            if vm.semantics().save_image == yu_vm::semantics::SaveImageMode::V555 {
-                state.set_image_layout_override(Some(yu_save::image_block::LAYOUT_V555));
-            }
-
-            state.set_duplicate_dno_error(vm.semantics().save_mem_pack);
-
-            if let Some(version) = detect_save_container_version(project.root()) {
-                state.set_container_version(version);
-
-                let wire = yu_save::profile::profile_for(version)
-                    .map(|p| p.scriptpos)
-                    .unwrap_or(yu_vm::scriptpos::WIRE_GOSUB_U8);
-                vm.set_scriptpos_wire(wire);
-            }
-        }
-        let yscm = vm.tables().boot.yscm.clone();
-        let host = SaveHost::new(save_state, yscm);
-
-        host.state()
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
-            .refresh_slots();
-        vm.set_save_host(Box::new(host.clone()));
-        Some(host)
-    };
+    let (save_host, sound_state) = init_sound_and_save(opts, project, &save_root, &mut vm)?;
     log::info!(
-        target: "yu-cli::engine",
-        "startup: boot rest (gfx/sound/save)={:.1}ms",
+        target : "yu-cli::engine", "startup: boot rest (gfx/sound/save)={:.1}ms",
         boot_started.elapsed().as_secs_f64() * 1000.0
     );
     Ok(BootBundle {

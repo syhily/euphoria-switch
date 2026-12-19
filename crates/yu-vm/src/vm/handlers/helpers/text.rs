@@ -1,5 +1,9 @@
-use super::*;
+use yu_diag::Boundary;
 
+use crate::code;
+use crate::diag;
+use crate::value::Value;
+use crate::vm::Cmd;
 pub(crate) fn str_less_ci(a: &[u8], b: &[u8]) -> bool {
     a.iter()
         .map(u8::to_ascii_lowercase)

@@ -10,7 +10,18 @@ mod readers;
 mod texture_ops;
 mod transition;
 
-use super::*;
+use std::sync::Arc;
+
+use crate::SizeU32;
+use crate::layer::CopyId;
+use crate::layer::Layer;
+use crate::layer::LayerId;
+use crate::layer::TextureRef;
+use crate::op::Op;
+use crate::state::GfxState;
+use crate::text::TextDraw;
+use crate::text::TextLayoutFrame;
+use crate::transition::MaskTransform;
 
 impl GfxState {
     pub(crate) fn surface_has_pending_draws(&self, id: &LayerId) -> bool {

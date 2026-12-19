@@ -4,38 +4,18 @@ mod parse;
 mod profile;
 
 use std::collections::BTreeMap;
-use std::collections::BTreeSet;
-use std::path::Path;
 use std::path::PathBuf;
 
 pub use api_mask::ApiMask;
-use api_mask::Sink;
-use api_mask::all_api_names;
-use api_mask::char_map_lenient;
-use api_mask::collect_mask;
 use api_mask::enabled;
-use api_mask::mask_applies;
-use api_mask::read_exact;
-use api_mask::read_i32;
-use api_mask::resolve_relative;
-use api_mask::tunnel_from_mapping;
-use bson::bson_document;
 pub use parse::parse_api_mask;
 pub use parse::parse_bson;
 pub use parse::parse_custom_api_sets;
-use parse::parse_profile;
 pub use profile::UifProfile;
 pub use profile::detect;
-use yu_format::text::CharMap;
-use yu_format::text::TextRule;
-use yu_format::text::TextTransform;
-use yu_format::text::TunnelTable;
 
-use crate::Failure;
 use crate::json::Value;
-use crate::json::{self};
 use crate::patch::PatchFont;
-use crate::project::Project;
 
 const UIF_KEYS: &[&str] = &[
     "injector",

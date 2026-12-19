@@ -1,5 +1,11 @@
-use super::*;
-
+use crate::event::Domain;
+use crate::vm::handlers::DEFAULT_SLOT_COMMANDS_0495;
+use crate::vm::handlers::DEFAULT_SLOT_COMMANDS_0555;
+use crate::vm::handlers::GUARD_NOOP_COMMANDS_0555;
+use crate::vm::handlers::HandlerKind;
+use crate::vm::handlers::NOOP_COMMANDS_0495;
+use crate::vm::handlers::NOOP_COMMANDS_0555;
+use crate::vm::handlers::helpers::domain_of;
 pub fn build_handler_table(
     yscm: &crate::tables::YscmTable,
     semantics: &crate::semantics::SemanticProfile,

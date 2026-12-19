@@ -1,7 +1,7 @@
 mod container;
 mod fileact;
-mod load;
 mod load_block;
+mod load_pack;
 mod reserve;
 mod slots;
 mod write;
@@ -12,20 +12,13 @@ use std::path::Path;
 use std::path::PathBuf;
 
 use yu_diag::Diag;
-use yu_vm::event::Domain;
-use yu_vm::event::LoadedBlock;
-use yu_vm::event::LoadedVar;
 use yu_vm::event::VarSnapshot;
-use yu_vm::event::VmEvent;
-use yu_vm::tables::YscmTable;
 use yu_vm::value::ElemType;
 use yu_vm::value::Value;
-use yu_vm::value::VarRef;
 use yu_vm::value::VarSpace;
 
 use crate::error::code;
 use crate::error::{self};
-use crate::fs::NativeSaveFs;
 use crate::fs::SaveFsHandle;
 
 #[derive(Clone, Debug, PartialEq, Eq)]

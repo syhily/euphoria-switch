@@ -1,17 +1,13 @@
 mod characters;
 mod profile;
 mod project;
-mod resolve_text_codec;
 mod scenarios;
+mod text_codec;
 mod translate;
 
-use std::collections::BTreeMap;
 use std::path::Path;
 use std::path::PathBuf;
 
-use characters::export_characters;
-use characters::export_runtime_characters;
-use characters::extract_choice_rows;
 pub use profile::ExportFormat;
 pub use profile::ExportOptions;
 pub use profile::ExportReport;
@@ -19,46 +15,24 @@ pub use profile::RubyMarkers;
 pub use profile::TextCodecChoice;
 pub use profile::TextProfile;
 pub use project::export_project;
-use resolve_text_codec::resolve_text_codec;
 pub use scenarios::clean_line;
-use scenarios::decode_text;
-use scenarios::export_scenarios;
 pub use scenarios::extract_macros;
 pub(crate) use scenarios::find_scenario_dirs;
 pub use scenarios::group_arg_literals;
-use scenarios::group_literal_bytes;
-use scenarios::group_literals;
-use scenarios::looks_binary;
-use scenarios::output_rel_prefix;
 pub use scenarios::quoted_segments;
-use scenarios::scenario_text_samples;
 pub use scenarios::split_leading_command;
-use scenarios::text_literal_ok;
 pub use scenarios::text_quoted_segments;
 pub(crate) use scenarios::walk_files;
 use scenarios::window_payload;
 pub use translate::output_layout;
-use translate::safe_name;
-use translate::sanitized_rel_path;
 pub use translate::summary;
 pub use translate::summary_translate;
-use translate::write_csv;
-use translate::write_manifest;
-use translate::write_text;
-use translate::write_translate_json;
-use yu_format::codec::auto;
-use yu_format::script::yscm;
-use yu_format::script::ystb;
-use yu_format::script::ystl;
 use yu_vfs::DataSource;
 use yu_vfs::EntryKind;
 use yu_vfs::LookupKey;
 
 use crate::Failure;
-use crate::json::Value;
-use crate::json::{self};
 use crate::project::CODEC;
-use crate::project::Project;
 
 const BOM: &[u8] = &[0xef, 0xbb, 0xbf];
 

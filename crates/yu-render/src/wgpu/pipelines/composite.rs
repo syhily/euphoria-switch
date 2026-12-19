@@ -1,5 +1,11 @@
-use super::*;
+use yu_diag::Diag;
 
+use crate::wgpu::device::GpuContext;
+use crate::wgpu::device::code;
+use crate::wgpu::pipelines::PipelineCache;
+use crate::wgpu::pipelines::TARGET_FORMAT;
+use crate::wgpu::pipelines::layout::fullscreen_pipeline;
+use crate::wgpu::pipelines::layout::primitive_state;
 impl PipelineCache {
     pub fn ensure_layer_merge_pipeline(&mut self, ctx: &GpuContext) -> Result<(), Diag> {
         if self.layer_merge_pipeline.is_some() {

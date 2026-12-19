@@ -10,7 +10,6 @@ use std::rc::Rc;
 
 pub use binding::InputBinding;
 use button_code_abi::BUTTON_CODE_ABI;
-use rustc_hash::FxHashMap;
 pub use settings::InputSettings;
 pub use settings::InputSource;
 pub use settings::source_of_code;

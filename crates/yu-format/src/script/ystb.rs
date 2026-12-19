@@ -23,9 +23,7 @@ const V2_MAX: u32 = 300;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct V2Raw {
     pub code: Vec<u8>,
-
     pub expr: Vec<u8>,
-
     pub padding: [u32; 3],
 }
 
@@ -104,9 +102,7 @@ struct V2Inst {
     op: u8,
     argc: u8,
     line: u32,
-
     args_at: usize,
-
     args_len: usize,
 }
 
@@ -233,9 +229,7 @@ fn key_suspect(origin: &[u8], detail: String) -> Diag {
 #[derive(Clone, Debug, PartialEq)]
 pub struct DecodedScript {
     pub script_id: u32,
-
     pub groups: Vec<Group>,
-
     pub labels: LabelTable,
 }
 

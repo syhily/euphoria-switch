@@ -1,8 +1,29 @@
-use super::rng::Rng;
-use super::rng::consume_source;
-use super::runner::Runner;
-use super::*;
-
+use crate::matrix::Change;
+use crate::matrix::Change::H;
+use crate::matrix::Change::Invert;
+use crate::matrix::Change::Paint;
+use crate::matrix::Change::V;
+use crate::matrix::Step;
+use crate::matrix::Step::Canvas;
+use crate::matrix::Step::Child;
+use crate::matrix::Step::Create;
+use crate::matrix::Step::DropGroup;
+use crate::matrix::Step::DropNested;
+use crate::matrix::Step::End;
+use crate::matrix::Step::GroupCopy;
+use crate::matrix::Step::GroupTransition;
+use crate::matrix::Step::Modify;
+use crate::matrix::Step::NestedImage;
+use crate::matrix::Step::Picture;
+use crate::matrix::Step::PlaceGroup;
+use crate::matrix::Step::Render;
+use crate::matrix::Step::ScreenCopy;
+use crate::matrix::Step::Tint;
+use crate::matrix::Step::Transition;
+use crate::matrix::Step::TransitionMask;
+use crate::matrix::rng::Rng;
+use crate::matrix::rng::consume_source;
+use crate::matrix::runner::Runner;
 pub(super) fn reference(dst: &mut [u8], src: &[u8], mask: &[u8], t: i64, ta: i64, layer_alpha: i64, pixel_alpha: bool) {
     if let Some(out) = yu_gfx::mask_transition_normal(
         [dst[0], dst[1], dst[2], dst[3]],

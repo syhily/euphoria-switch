@@ -1,5 +1,23 @@
 #[cfg(yu_aot)]
-use super::*;
+use crate::value::Value;
+#[cfg(yu_aot)]
+use crate::value::VarRef;
+#[cfg(yu_aot)]
+use crate::value::VarSpace;
+#[cfg(yu_aot)]
+use crate::vm::ExecState;
+#[cfg(yu_aot)]
+use crate::vm::IfFrame;
+#[cfg(yu_aot)]
+use crate::vm::Vm;
+#[cfg(yu_aot)]
+use crate::vm::handlers::GOSUB_MAX_CALLS;
+#[cfg(yu_aot)]
+use crate::vm::handlers::NEST_LIMIT;
+#[cfg(yu_aot)]
+use crate::vm::plan::enter_loop;
+#[cfg(yu_aot)]
+use crate::vm::plan::int_binary;
 
 #[cfg(yu_aot)]
 pub(super) fn at(id: u16) -> VarRef {

@@ -1,5 +1,8 @@
-use super::*;
-
+use crate::value::coerce::SlotData;
+use crate::value::store::VariableStore;
+use crate::value::store::dense_index;
+use crate::value::var_ref::VarRef;
+use crate::value::var_slot::VarSlot;
 impl VariableStore {
     #[cfg(yu_aot)]
     pub fn clear_rows(&mut self, ids: [u16; 4], rows: usize, cols: usize) -> bool {

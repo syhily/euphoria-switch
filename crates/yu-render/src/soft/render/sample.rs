@@ -1,5 +1,7 @@
-use super::*;
+use yu_gfx::FilterMode;
 
+use crate::soft::render::ImageRef;
+use crate::soft::render::draw::axis_sample;
 pub fn sample(image: ImageRef<'_>, dx: u32, dy: u32, dest_width: u32, dest_height: u32, filter: FilterMode) -> [u8; 4] {
     match filter {
         FilterMode::Point => {

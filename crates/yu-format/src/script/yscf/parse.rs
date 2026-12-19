@@ -1,5 +1,13 @@
-use super::*;
+use yu_diag::Boundary;
+use yu_diag::Diag;
 
+use crate::code;
+use crate::container::truncated;
+use crate::container::u16_at;
+use crate::container::u32_at;
+use crate::script::yscf::Yscf;
+use crate::script::yscf::YscfLayout;
+use crate::script::yscf::limit;
 pub(super) fn parse_with_layout(
     buf: &[u8],
     origin: &[u8],

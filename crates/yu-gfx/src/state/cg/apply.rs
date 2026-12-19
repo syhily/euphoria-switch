@@ -1,4 +1,15 @@
-use super::*;
+use yu_model::event::ArgValue;
+use yu_model::value::Value;
+
+use crate::error;
+use crate::layer::EngineValue;
+use crate::layer::LayerId;
+use crate::layer::TextureRef;
+use crate::path;
+use crate::state::GfxState;
+use crate::state::frame::FastCg;
+use crate::state::query::int_arg;
+use crate::state::take_file;
 impl GfxState {
     pub fn apply_cg_parts(
         &mut self,

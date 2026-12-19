@@ -1,14 +1,18 @@
-mod control;
-mod file_io;
-mod helpers;
-mod media_info;
-mod system;
-mod variables;
 use yu_format::script::yscm::Arg;
 use yu_format::script::yscm::Command;
 use yu_format::script::yscm::CommandTable;
 use yu_vm::tables::YscmTable;
 use yu_vm::vm::handlers::*;
+
+mod csv_parse_tests;
+mod fileinfo_relation_tests;
+mod if_break_tests;
+mod image_extension_tests;
+mod math3d_tests;
+mod remaining_commands_tests;
+mod system_screen_tests;
+mod variables;
+mod window_ops_tests;
 
 fn synthetic(version: u32) -> YscmTable {
     let mut commands = Vec::with_capacity(121);

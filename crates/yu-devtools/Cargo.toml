@@ -18,7 +18,3 @@ yu-vm = { path = "../yu-vm" }
 [dev-dependencies]
 yu-gfx = { path = "../yu-gfx", features = ["capture-probe"] }
 yu-test-support = { path = "../yu-test-support" }
-
-[[bin]]
-name = "euphoria-perf"
-path = "src/bin/perf/main.rs"

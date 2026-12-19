@@ -1,28 +1,20 @@
-mod unpack_project;
+mod project;
 mod walk;
 mod write_file;
 
 use std::fs::File;
-use std::fs::OpenOptions;
-use std::fs::{self};
 use std::io::BufWriter;
 use std::io::Write;
 use std::path::Path;
 use std::path::PathBuf;
 
-pub use unpack_project::unpack_project;
-use walk::walk;
-use write_file::write_file;
+pub use project::unpack_project;
 use yu_format::Codec as TextCodec;
 use yu_vfs::Codec as PathCodec;
-use yu_vfs::DataSource;
-use yu_vfs::EntryKind;
 use yu_vfs::LookupKey;
 
 use crate::CliResult;
 use crate::Failure;
-use crate::output;
-use crate::project::Project;
 use crate::project::json_escape;
 
 #[derive(Clone, Debug)]

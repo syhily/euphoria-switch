@@ -1,5 +1,14 @@
-use super::*;
+use yu_vfs::DataSource;
+use yu_vfs::LookupKey;
 
+use crate::Failure;
+use crate::export::AUTO_SAMPLE_BYTES;
+use crate::export::is_text_sample;
+use crate::export::scenarios::find_scenario_dirs;
+use crate::export::scenarios::scenario_variant;
+use crate::export::scenarios::walk_files;
+use crate::export::trim_ascii;
+use crate::project::CODEC;
 pub(in crate::export) fn scenario_text_samples(source: &dyn DataSource) -> Result<Vec<Vec<u8>>, Failure> {
     let mut dirs = Vec::new();
     find_scenario_dirs(source, &[], "", 0, None, &mut dirs)?;

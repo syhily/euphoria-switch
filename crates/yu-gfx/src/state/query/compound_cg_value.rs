@@ -1,5 +1,9 @@
-use super::*;
-
+use crate::layer::EngineValue;
+use crate::layer::Layer;
+use crate::layer::SizeU32;
+use crate::state::query::compound_float;
+use crate::state::query::compound_int;
+use crate::state::query::trunc_f64_to_i64;
 pub fn compound_cg_value(layer: &Layer, name: &str, rhs: &EngineValue, op: u8) -> EngineValue {
     let int_rhs = || match rhs {
         EngineValue::Int(n) => Some(*n),

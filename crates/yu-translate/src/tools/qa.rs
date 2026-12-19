@@ -1,10 +1,20 @@
 mod run;
 pub use run::run;
 mod rules;
-pub(super) use rules::rules;
-use validate::Issue;
 
-use super::*;
+use std::collections::BTreeMap;
+use std::collections::HashMap;
+use std::fmt::Write;
+
+pub(super) use rules::rules;
+use serde_json::Value;
+
+use super::validate::Issue;
+use crate::review::key;
+use crate::tools::Corpus;
+use crate::tools::cut;
+use crate::tools::get;
+use crate::tools::val;
 
 fn check(
     docs: &crate::review::documents::Index,

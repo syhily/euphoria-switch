@@ -2,11 +2,8 @@ use std::fs;
 use std::ops::Range;
 use std::path::Path;
 
-pub(super) use super::explore_tests::Stats;
-use super::explore_tests::git;
 use super::runner::Runner;
 use super::seeds::check_seed;
-
 const FIXED_END: u64 = 10_000;
 
 pub(super) fn reserve(root: &Path, count: u64) -> std::io::Result<Range<u64>> {
@@ -41,6 +38,8 @@ pub(super) fn reserve(root: &Path, count: u64) -> std::io::Result<Range<u64>> {
 }
 
 pub(super) type OpName = &'static str;
+
+pub(super) use super::stats::Stats;
 
 pub(super) fn run(tier: &str) {
     use std::io::Write;
@@ -137,4 +136,15 @@ pub(super) fn run(tier: &str) {
         "matrix: {tier} passed, {} unsupported=0 skipped=0 replay=0",
         summary.replace(['\t', '\n'], " ")
     );
+}
+
+pub(super) fn git(args: &[&str]) -> String {
+    std::process::Command::new("git")
+        .args(args)
+        .current_dir(env!("CARGO_MANIFEST_DIR"))
+        .output()
+        .ok()
+        .filter(|out| out.status.success())
+        .map(|out| String::from_utf8_lossy(&out.stdout).trim().to_owned())
+        .unwrap_or_else(|| "unknown".into())
 }

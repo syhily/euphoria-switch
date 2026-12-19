@@ -1,5 +1,36 @@
-use super::*;
+use core::ptr;
+use std::boxed::Box;
+use std::vec::Vec;
 
+use parking_lot::Mutex;
+use wgpu_hal as hal;
+
+use crate::CODE_MEMORY_SIZE;
+use crate::align_up;
+use crate::buffer;
+use crate::ffi::DK_SHADER_CODE_ALIGNMENT;
+use crate::ffi::DK_SHADER_CODE_UNUSABLE_SIZE;
+use crate::ffi::DkDevice;
+use crate::ffi::DkFence;
+use crate::ffi::DkImageDescriptor;
+use crate::ffi::DkImageView;
+use crate::ffi::DkMemBlock;
+use crate::ffi::DkQueue;
+use crate::ffi::DkResult;
+use crate::ffi::DkSampler;
+use crate::ffi::DkSamplerDescriptor;
+use crate::ffi::DkShader;
+use crate::ffi::DkShaderMaker;
+use crate::ffi::dkDeviceDestroy;
+use crate::ffi::dkFenceWait;
+use crate::ffi::dkImageDescriptorInitialize;
+use crate::ffi::dkMemBlockDestroy;
+use crate::ffi::dkMemBlockGetCpuAddr;
+use crate::ffi::dkQueueDestroy;
+use crate::ffi::dkQueueWaitIdle;
+use crate::ffi::dkSamplerDescriptorInitialize;
+use crate::ffi::dkShaderInitialize;
+use crate::inline::dkShaderMakerDefaults;
 #[derive(Debug)]
 pub(crate) struct CodeMemory {
     pub(crate) mem_block: DkMemBlock,

@@ -1,5 +1,8 @@
-use super::*;
-
+use crate::expr::IndexExpr;
+use crate::expr::RawInstr;
+use crate::expr::instr::read_i64;
+use crate::expr::instr::var_of;
+use crate::value::VarRef;
 #[derive(Clone, Debug, PartialEq)]
 pub struct LValuePlan {
     pub var: VarRef,

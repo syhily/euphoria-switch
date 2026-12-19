@@ -17,8 +17,6 @@ pub use run::fuse_if_end_ops;
 pub use run::int_binary;
 pub use run::push_i64_decimal;
 pub use run::skip_fused_if_end;
-use run::var_of_instr;
-use rustc_hash::FxHashMap;
 pub use script::CompiledScript;
 pub use script::RowCopy;
 pub use script::ScriptBuilder;
@@ -26,38 +24,10 @@ pub use script::enter_loop;
 pub use script::numbered_layers;
 pub use script::row_copy_plan;
 use smallvec::SmallVec;
-use smallvec::smallvec;
-use yu_diag::Boundary;
-use yu_diag::Diag;
 
-use super::Cmd;
-use super::ExecState;
-use super::IfFrame;
 use super::LabelTarget;
-use super::LoopFrame;
-use super::Vm;
-use super::VmError;
-use super::handlers::GOSUB_MAX_CALLS;
-use super::handlers::HandlerKind;
-use super::handlers::NEST_LIMIT;
-use super::handlers::helpers::str_char_count_with;
-use crate::code;
-use crate::diag;
-use crate::event::ArgValue;
-use crate::event::Domain;
 use crate::expr::ParamTy;
-use crate::expr::RawInstr;
-use crate::expr::SimpleExpr;
-use crate::semantics::RefIntParamMode;
-use crate::semantics::SjisCodeMode;
-use crate::semantics::WindowPayloadMode;
-use crate::tables::ScriptFile;
-use crate::tables::WindowRec;
-use crate::task::StepOutcome;
-use crate::value::ElemType;
-use crate::value::Value;
 use crate::value::VarRef;
-use crate::value::VarSpace;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum IntExpr {

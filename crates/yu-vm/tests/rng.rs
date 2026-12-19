@@ -1,5 +1,6 @@
 use yu_test_support::evidence;
 use yu_vm::rng::*;
+
 #[test]
 fn reference_sequence_seed_5489() {
     let mut r = Mt19937::new(5489);

@@ -1,7 +1,27 @@
-use super::legal_steps::legal;
-use super::runner::Runner;
-use super::*;
-
+use crate::matrix::Change::Paint;
+use crate::matrix::Rect;
+use crate::matrix::Step;
+use crate::matrix::Step::Alpha;
+use crate::matrix::Step::Canvas;
+use crate::matrix::Step::Child;
+use crate::matrix::Step::DropGroup;
+use crate::matrix::Step::DropNested;
+use crate::matrix::Step::End;
+use crate::matrix::Step::FreezePicture;
+use crate::matrix::Step::GroupAlpha;
+use crate::matrix::Step::GroupCopy;
+use crate::matrix::Step::Modify;
+use crate::matrix::Step::NestedImage;
+use crate::matrix::Step::Picture;
+use crate::matrix::Step::PlaceGroup;
+use crate::matrix::Step::Render;
+use crate::matrix::Step::ScreenCopy;
+use crate::matrix::Step::ScreenTile;
+use crate::matrix::Step::ShowPicture;
+use crate::matrix::Step::Tint;
+use crate::matrix::Step::TintPicture;
+use crate::matrix::legal_steps::legal;
+use crate::matrix::runner::Runner;
 #[derive(Clone, Copy)]
 pub(super) enum PictureView {
     Resident,

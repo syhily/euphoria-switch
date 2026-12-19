@@ -1,9 +1,13 @@
+use std::cell::RefCell;
 use std::rc::Rc;
 
 use yu_format::script::ystb::Layout;
 use yu_format::script::ystb::Segments;
+use yu_gfx::GfxConfig;
 use yu_gfx::GfxHost;
 use yu_gfx::GfxState;
+use yu_gfx::ParamTable;
+use yu_gfx::Viewport;
 use yu_vm::BootConfig;
 use yu_vm::ElemType;
 use yu_vm::InputTimeline;
@@ -11,13 +15,13 @@ use yu_vm::VarRef;
 use yu_vm::VarSpace;
 use yu_vm::Vm;
 use yu_vm::tables::ScriptFile;
+use yu_vm::tables::YscmTable;
+use yu_vm::value::Value;
 
-use super::vm_text::int;
-use super::vm_text::literal;
-use super::vm_text::run;
-use super::vm_text::variable;
-use super::*;
-
+use crate::matrix::vm_text::int;
+use crate::matrix::vm_text::literal;
+use crate::matrix::vm_text::run;
+use crate::matrix::vm_text::variable;
 #[test]
 #[ignore = "requires the local RomFS command and variable tables"]
 fn vm_variable_text() {

@@ -1,6 +1,6 @@
 mod apply;
-mod copies;
 mod copy;
+mod copy_binding;
 mod freeze;
 mod image;
 mod image_target;
@@ -10,5 +10,3 @@ mod swap;
 mod text;
 mod transition;
 mod update;
-
-use super::*;

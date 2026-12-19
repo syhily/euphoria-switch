@@ -1,6 +1,31 @@
 mod globals;
 
-use super::*;
+use std::collections::BTreeMap;
+use std::rc::Rc;
+
+use rustc_hash::FxHashMap;
+use yu_diag::Boundary;
+use yu_diag::Diag;
+
+use crate::code;
+use crate::diag;
+use crate::event::VmEvent;
+use crate::input::InputBinding;
+use crate::input::InputState;
+use crate::task::MAIN_TASK_ID;
+use crate::task::Scheduler;
+use crate::task::TaskSeed;
+use crate::value::VariableStore;
+use crate::vm::AotStats;
+use crate::vm::BootConfig;
+use crate::vm::CommandHits;
+use crate::vm::DEFAULT_EVENT_CAPACITY;
+use crate::vm::ExecState;
+use crate::vm::GLOBAL_RESTORE_KEYS;
+use crate::vm::MovieState;
+use crate::vm::TableSet;
+use crate::vm::Vm;
+use crate::vm::decode::build_param_plans;
 
 impl Vm {
     pub fn boot(src: Box<dyn yu_vfs::DataSource>, cfg: BootConfig) -> Result<Self, Diag> {

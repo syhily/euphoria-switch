@@ -1,7 +1,11 @@
 mod commands;
 mod events;
 
-use super::*;
+use yu_diag::Diag;
+
+use crate::error;
+use crate::layer::Layer;
+use crate::layer::LayerStatus;
 
 pub fn alias_legacy_layer_names(names: Vec<Option<std::rc::Rc<str>>>) -> Vec<Option<std::rc::Rc<str>>> {
     let has = |target: &str| names.iter().flatten().any(|n| &**n == target);

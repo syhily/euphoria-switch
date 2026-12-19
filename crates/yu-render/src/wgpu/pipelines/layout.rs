@@ -1,5 +1,7 @@
-use super::*;
-
+use crate::wgpu::device::GpuContext;
+use crate::wgpu::pipelines::FilterKind;
+use crate::wgpu::pipelines::TARGET_FORMAT;
+use crate::wgpu::textures::Vertex;
 pub(super) fn texture_entry(binding: u32) -> wgpu::BindGroupLayoutEntry {
     wgpu::BindGroupLayoutEntry {
         binding,

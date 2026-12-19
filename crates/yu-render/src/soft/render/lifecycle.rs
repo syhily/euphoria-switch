@@ -1,10 +1,21 @@
 mod frame_state;
 mod renderer;
 
+use std::collections::BTreeMap;
+
 pub(super) use frame_state::RenderState;
 pub use renderer::SoftRenderer;
+use yu_gfx::CompositorFrame;
+use yu_gfx::FilterMode;
+use yu_gfx::Layer;
+use yu_gfx::LayerId;
+use yu_gfx::Op;
+use yu_gfx::OpStatus;
+use yu_gfx::PassTarget;
+use yu_gfx::TextureRef;
 
-use super::*;
+use crate::soft::render::Snapshots;
+use crate::soft::render::supported_blend;
 
 pub(super) fn prune_snapshots(snapshots: &mut Snapshots, frame: &CompositorFrame) {
     if snapshots.is_empty() {

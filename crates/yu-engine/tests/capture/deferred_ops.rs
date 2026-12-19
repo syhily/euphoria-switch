@@ -1,8 +1,22 @@
-use super::glyph_helpers::PAPER;
-use super::glyph_helpers::glyph_store;
-use super::pending_ea::ea_canvas;
-use super::*;
+use yu_engine::capture::GfxCapture;
+use yu_gfx::GfxConfig;
+use yu_gfx::GfxState;
+use yu_gfx::LayerCapture;
+use yu_gfx::SizeU32;
+use yu_gfx::Viewport;
+use yu_render::soft::TextureStore;
+use yu_vfs::Codec;
+use yu_vfs::MemSource;
+use yu_vfs::SharedMem;
+use yu_vm::event::VmEvent;
+use yu_vm::value::Value;
 
+use crate::arg;
+use crate::call;
+use crate::glyph_helpers::PAPER;
+use crate::glyph_helpers::glyph_store;
+use crate::pending_ea::ea_canvas;
+use crate::screen_copy_table;
 #[test]
 pub(super) fn cgact_size_wins_regardless_of_parameter_order() {
     let table = screen_copy_table();

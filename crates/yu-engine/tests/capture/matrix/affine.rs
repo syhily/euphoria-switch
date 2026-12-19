@@ -1,8 +1,23 @@
-use super::rng::Rng;
-use super::rng::consume_source;
-use super::runner::Runner;
-use super::*;
-
+use crate::matrix::Change::Paint;
+use crate::matrix::Step;
+use crate::matrix::Step::AffinePicture;
+use crate::matrix::Step::Canvas;
+use crate::matrix::Step::Child;
+use crate::matrix::Step::Create;
+use crate::matrix::Step::DropGroup;
+use crate::matrix::Step::End;
+use crate::matrix::Step::FreezePicture;
+use crate::matrix::Step::GroupCopy;
+use crate::matrix::Step::Modify;
+use crate::matrix::Step::NestedImage;
+use crate::matrix::Step::Picture;
+use crate::matrix::Step::PlaceGroup;
+use crate::matrix::Step::Render;
+use crate::matrix::Step::ScreenCopy;
+use crate::matrix::Step::Tint;
+use crate::matrix::rng::Rng;
+use crate::matrix::rng::consume_source;
+use crate::matrix::runner::Runner;
 pub(super) fn contains_sized(x: i64, y: i64, dx: i64, dy: i64, source: (usize, usize), scale: (i64, i64)) -> bool {
     let sx = if scale.0 < 0 { x - dx - 1 } else { dx - x };
     let sy = if scale.1 < 0 { y - dy - 1 } else { dy - y };

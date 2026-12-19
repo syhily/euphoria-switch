@@ -7,8 +7,8 @@ use yu_vfs::LookupKey;
 use yu_vfs::ypf::murmur2;
 use yu_vfs::ypf::name_len_code;
 
-mod preferred_pack_overrides_base_tests;
-mod update_packs_enumerate_in_tests;
+mod preferred_pack_tests;
+mod update_packs_tests;
 fn temp_root(tag: &str) -> PathBuf {
     let base = std::env::var_os("YURIS_TEST_TMP")
         .map(PathBuf::from)

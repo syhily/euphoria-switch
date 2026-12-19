@@ -1,5 +1,15 @@
-use super::*;
+use smallvec::SmallVec;
+use smallvec::smallvec;
 
+use crate::expr::RawInstr;
+use crate::value::VarSpace;
+use crate::vm::Vm;
+use crate::vm::plan::ExprOp;
+use crate::vm::plan::ExprRef;
+use crate::vm::plan::ScriptBuilder;
+use crate::vm::plan::StrTerm;
+use crate::vm::plan::expr::StrPart;
+use crate::vm::plan::run::var_of_instr;
 impl Vm {
     pub(crate) fn compile_str_expr_checked(
         &self,

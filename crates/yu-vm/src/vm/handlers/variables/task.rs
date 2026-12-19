@@ -3,7 +3,20 @@ mod handler;
 mod taskinfo;
 mod wire;
 
-use super::*;
+use yu_diag::Boundary;
+
+use crate::code;
+use crate::diag;
+use crate::scriptpos;
+use crate::task::Effect;
+use crate::task::StepOutcome;
+use crate::value::ElemType;
+use crate::value::Value;
+use crate::vm::Cmd;
+use crate::vm::ExecState;
+use crate::vm::Vm;
+use crate::vm::VmError;
+use crate::vm::handlers::helpers::cp932_lossy;
 
 impl Vm {
     pub(crate) fn op_taskend(

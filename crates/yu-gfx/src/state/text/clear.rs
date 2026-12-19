@@ -1,5 +1,7 @@
-use super::*;
-
+use crate::error;
+use crate::layer::LayerId;
+use crate::state::GfxState;
+use crate::state::text::TextSurface;
 impl GfxState {
     pub fn clear_text_pending(&mut self) {
         if self.text_pending.is_none() {

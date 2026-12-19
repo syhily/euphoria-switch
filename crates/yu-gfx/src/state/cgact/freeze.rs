@@ -1,5 +1,12 @@
-use super::*;
-
+use crate::layer::BlendMode;
+use crate::layer::Layer;
+use crate::layer::LayerId;
+use crate::layer::LayerStatus;
+use crate::layer::SizeU32;
+use crate::layer::TextureRef;
+use crate::op::CopyRegion;
+use crate::state::GfxState;
+use crate::state::query::viewport_to_size;
 impl GfxState {
     pub(crate) fn freeze_transition(
         &self,

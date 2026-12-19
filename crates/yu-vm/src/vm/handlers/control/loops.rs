@@ -1,5 +1,17 @@
-use super::*;
+use yu_diag::Boundary;
 
+use crate::code;
+use crate::diag;
+use crate::event::JumpKind;
+use crate::event::VmEvent;
+use crate::task::StepOutcome;
+use crate::vm::Cmd;
+use crate::vm::ExecState;
+use crate::vm::LoopFrame;
+use crate::vm::Vm;
+use crate::vm::VmError;
+use crate::vm::handlers::NEST_LIMIT;
+use crate::vm::handlers::helpers::windows_error;
 impl Vm {
     pub(crate) fn op_loop(&mut self, st: &mut ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
         if cmd.windows.len() < 2 {

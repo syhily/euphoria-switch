@@ -1,6 +1,6 @@
-mod text_style;
+mod style;
 
-pub use text_style::TextStyle;
+pub use style::TextStyle;
 use yu_format::Codec;
 
 use crate::layer::LayerId;

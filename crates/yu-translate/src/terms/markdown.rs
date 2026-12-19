@@ -1,8 +1,21 @@
 mod catalog;
 
-use Level::*;
+use std::collections::BTreeMap;
 
-use super::*;
+use anyhow::Context;
+use anyhow::Result;
+use anyhow::bail;
+use anyhow::ensure;
+use regex::Regex;
+
+use crate::terms::Level;
+use crate::terms::Level::Hard;
+use crate::terms::Level::Reference;
+use crate::terms::Level::Required;
+use crate::terms::Level::Review;
+use crate::terms::Rule;
+use crate::terms::Scope;
+
 fn range(s: &str) -> Result<(u32, u32)> {
     let (a, b) = s.split_once(['-', '–']).unwrap_or((s, s));
     let (a, b) = (a.parse()?, b.trim_start_matches("pc").trim_start_matches('s').parse()?);

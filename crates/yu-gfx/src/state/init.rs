@@ -1,5 +1,22 @@
-use super::*;
+use std::collections::BTreeMap;
+use std::collections::BTreeSet;
 
+use rustc_hash::FxHashMap;
+use yu_diag::Diag;
+use yu_model::tables::BootTables;
+
+use crate::error;
+use crate::frame::Viewport;
+use crate::frame::WindowState;
+use crate::frame::probe_order_from_codes;
+use crate::frame::probe_order_from_codes_v500;
+use crate::layer::LayerId;
+use crate::state::GfxConfig;
+use crate::state::GfxState;
+use crate::state::dispatch::alias_legacy_layer_names;
+use crate::state::text::TextSurface;
+use crate::table::ParamTable;
+use crate::text::TextStyle;
 impl GfxState {
     pub fn from_tables(boot: &BootTables, mut config: GfxConfig) -> Result<Self, Diag> {
         let params = ParamTable::from_tables(boot);

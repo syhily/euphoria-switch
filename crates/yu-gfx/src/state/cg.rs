@@ -7,7 +7,17 @@ mod image;
 mod layers;
 mod record;
 
-use super::*;
+use crate::layer::CopyId;
+use crate::layer::EngineValue;
+use crate::layer::LayerId;
+use crate::layer::LayerStatus;
+use crate::layer::SizeU32;
+use crate::layer::TextureRef;
+use crate::op::CopyRegion;
+use crate::op::ImageAction;
+use crate::state::Node;
+use crate::state::PixelPaint;
+use crate::state::query::active_params;
 
 pub fn buffer_sha256_hex(bytes: &[u8]) -> String {
     use sha2::Digest;

@@ -1,6 +1,26 @@
-use super::step_event::event;
-use super::*;
+use yu_gfx::GfxState;
+use yu_gfx::ParamTable;
+use yu_render::core::RenderReport;
+use yu_render::soft::TextureStore;
+use yu_vfs::Codec;
+use yu_vfs::MemSource;
+use yu_vm::value::Value;
 
+use crate::arg;
+use crate::call;
+use crate::matrix::Model;
+use crate::matrix::Step;
+use crate::matrix::Step::AffinePicture;
+use crate::matrix::Step::Child;
+use crate::matrix::Step::GroupAlpha;
+use crate::matrix::Step::GroupCopy;
+use crate::matrix::Step::GroupTransition;
+use crate::matrix::Step::Mode;
+use crate::matrix::Step::NestedImage;
+use crate::matrix::Step::Picture;
+use crate::matrix::Step::PlaceGroup;
+use crate::matrix::Step::Transition;
+use crate::matrix::step_event::event;
 pub(super) fn ensure_group(
     gfx: &mut GfxState,
     table: &ParamTable,

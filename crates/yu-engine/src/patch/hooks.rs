@@ -1,5 +1,10 @@
-use super::*;
+use std::path::Path;
+use std::path::PathBuf;
 
+use crate::Failure;
+use crate::patch::PatchProfile;
+use crate::patch::detect_patch_font;
+use crate::project::Project;
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct HookFont {
     pub name: Option<String>,

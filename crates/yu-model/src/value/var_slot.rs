@@ -1,5 +1,13 @@
-use super::*;
-
+use crate::value::Value;
+use crate::value::coerce::SearchIndex;
+use crate::value::coerce::ShiftEnd;
+use crate::value::coerce::SlotData;
+use crate::value::coerce::coerce_float;
+use crate::value::coerce::coerce_int;
+use crate::value::coerce::coerce_str;
+use crate::value::coerce::coerce_str_owned;
+use crate::value::index::element_count;
+use crate::value::var_ref::ElemType;
 #[derive(Debug)]
 pub struct VarSlot {
     pub ty: ElemType,

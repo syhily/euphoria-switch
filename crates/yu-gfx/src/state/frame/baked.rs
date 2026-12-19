@@ -1,4 +1,10 @@
-use super::*;
+use std::collections::BTreeSet;
+
+use crate::layer::LayerId;
+use crate::layer::TextureRef;
+use crate::op::ImageOp;
+use crate::op::OpStatus;
+use crate::state::GfxState;
 impl GfxState {
     pub(crate) fn retry_deferred_image_ops(&mut self) {
         let touches = |op: &ImageOp| {

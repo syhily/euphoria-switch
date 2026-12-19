@@ -5,6 +5,7 @@ use anyhow::Result;
 use serde_json::Value;
 use serde_json::json;
 use yu_translate::review::layout::*;
+
 #[test]
 fn derives_address_forms_from_script_assignments() -> Result<()> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");

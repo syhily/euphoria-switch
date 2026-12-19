@@ -1,7 +1,17 @@
-use super::*;
+use std::string::String;
+use std::vec::Vec;
+
+use naga::back::glsl;
+use wgpu_hal as hal;
+use wgpu_types as wgt;
+
 use crate::Device;
 use crate::PipelineLayout;
 use crate::ShaderModule;
+use crate::pipeline::CompiledStage;
+use crate::pipeline::LAST_UNIT;
+use crate::pipeline::SPLIT_GROUP;
+use crate::pipeline::Sampling;
 
 pub(super) fn split_shared_images(
     module: &mut naga::Module,

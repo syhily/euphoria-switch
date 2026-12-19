@@ -1,5 +1,18 @@
-use super::*;
+use std::borrow::Cow;
 
+use yu_diag::Boundary;
+use yu_diag::Diag;
+
+use crate::Codec;
+use crate::code;
+use crate::script::yscm::CommandTable;
+use crate::script::ystb::DecodedScript;
+use crate::script::ystb::Group;
+use crate::script::ystb::LabelTable;
+use crate::script::ystb::Window;
+use crate::script::ystb::collect_label_refs;
+use crate::script::ystb::limit;
+use crate::script::ystb::segments::Segments;
 pub fn decode(
     segs: &Segments,
     script_id: u32,

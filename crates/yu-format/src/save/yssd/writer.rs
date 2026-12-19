@@ -1,5 +1,10 @@
-use super::*;
+use yu_diag::Diag;
 
+use crate::container::truncated;
+use crate::container::u32_at;
+use crate::save::yssd::DEFAULT_OFFSET_TABLE_LEN;
+use crate::save::yssd::DEFAULT_TABLE_END;
+use crate::save::yssd::MAGIC;
 #[derive(Debug)]
 pub struct YssdWriter {
     pub(super) blocks: Vec<(u32, Vec<u8>)>,

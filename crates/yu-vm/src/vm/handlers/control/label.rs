@@ -1,5 +1,14 @@
-use super::*;
+use yu_diag::Boundary;
 
+use crate::Value;
+use crate::code;
+use crate::diag;
+use crate::vm::Cmd;
+use crate::vm::ExecState;
+use crate::vm::Vm;
+use crate::vm::VmError;
+use crate::vm::handlers::helpers::cp932_lossy;
+use crate::vm::handlers::helpers::windows_error;
 impl Vm {
     pub(crate) fn label_from_window(
         &mut self,

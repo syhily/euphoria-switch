@@ -1,5 +1,10 @@
-use super::*;
+use yu_diag::Boundary;
 
+use crate::code;
+use crate::diag;
+use crate::vm::Vm;
+use crate::vm::handlers::IMAGE_HEADER_PROBE;
+use crate::vm::handlers::helpers::has_image_extension_with;
 impl Vm {
     pub(crate) fn resolve_movie_meta(&mut self, key: &[u8]) -> Option<crate::event::MovieInfo> {
         if let Some(hit) = self.movie_meta_cache.get(key) {

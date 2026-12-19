@@ -1,6 +1,14 @@
+use yu_vm::event::Domain;
 mod delete;
 
-use super::*;
+use yu_vm::event::VmEvent;
+use yu_vm::tables::YscmTable;
+use yu_vm::value::Value;
+
+use crate::error;
+use crate::error::code;
+use crate::state::SaveState;
+use crate::state::decode_name;
 
 impl SaveState {
     pub fn apply_event(&mut self, ev: &VmEvent, yscm: &YscmTable) {

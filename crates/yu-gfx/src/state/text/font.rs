@@ -1,4 +1,13 @@
-use super::*;
+use yu_model::event::ArgValue;
+use yu_model::value::Value;
+
+use crate::TextDraw;
+use crate::error;
+use crate::state::GfxState;
+use crate::state::TextPaint;
+use crate::state::query::clamp_color;
+use crate::state::query::flag_value;
+use crate::state::query::int_arg;
 impl GfxState {
     pub fn set_font_families(&mut self, families: Vec<Vec<u8>>) {
         self.invalidate_frame();

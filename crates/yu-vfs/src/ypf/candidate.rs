@@ -1,5 +1,21 @@
-use super::*;
+use std::fs::File;
+use std::io::Read;
+use std::io::Seek;
+use std::io::SeekFrom;
+use std::path::Path;
 
+use yu_diag::Boundary;
+use yu_diag::Diag;
+use yu_diag::code;
+
+use crate::ypf::EntryWidth;
+use crate::ypf::INDEX_START;
+use crate::ypf::YPF_MAGIC;
+use crate::ypf::header::YpfEntryInfo;
+use crate::ypf::header::YpfParseStats;
+use crate::ypf::profile::HashAlg;
+use crate::ypf::profile::YpfDialect;
+use crate::ypf::profile::YpfProfile;
 #[derive(Clone, Debug)]
 pub struct RawEntry {
     pub(super) name_enc: Vec<u8>,

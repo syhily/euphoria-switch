@@ -1,5 +1,12 @@
-use super::*;
+use std::boxed::Box;
+use std::sync::Arc;
 
+use wgpu_types as wgt;
+
+use crate::ffi::DkImage;
+use crate::ffi::DkImageView;
+use crate::ffi::DkMemBlock;
+use crate::shared::Shared;
 #[derive(Debug)]
 pub struct Texture {
     pub(crate) image: Box<DkImage>,

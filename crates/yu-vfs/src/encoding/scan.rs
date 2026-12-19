@@ -1,5 +1,8 @@
-use super::*;
-
+use crate::Codec;
+use crate::encoding::Score;
+use crate::encoding::TextEncoding;
+use crate::encoding::base_points;
+use crate::encoding::is_allowed_control;
 pub(super) fn scan_utf8(bytes: &[u8]) -> Score {
     let mut score = Score::new(TextEncoding::Utf8);
     let mut controls = 0usize;

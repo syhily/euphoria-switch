@@ -1,110 +1,29 @@
-use super::*;
-pub fn detect(project: &Project) -> Result<PatchProfile, Failure> {
-    let mut profile = detect_route(project)?;
-    attach_patch_font(&mut profile, project)?;
-    attach_uif(&mut profile, project)?;
-    Ok(profile)
-}
+mod route;
+use std::path::Path;
+use std::path::PathBuf;
 
-pub(crate) fn detect_route(project: &Project) -> Result<PatchProfile, Failure> {
-    if let Some(manifest) = read_manifest(project)? {
-        return Ok(manifest);
-    }
+use yu_format::Codec;
+use yu_vfs::LookupKey;
 
-    if let Some(tunnel) = read_tunnel(project, None)? {
-        return Ok(PatchProfile {
-            kind: PatchKind::Tunnel,
-            execution: Codec::Cp932,
-            text_default: Codec::Cp932,
-            name: Codec::Cp932,
-            tunnel: Some(tunnel),
-            source: PatchSource::Heuristic,
-            evidence: vec!["heuristic: sjis_ext.bin".to_string()],
-            ..PatchProfile::default()
-        });
-    }
-
-    if has_yuris_tools_signature(project) {
-        return Ok(PatchProfile {
-            kind: PatchKind::Gbk,
-            execution: Codec::Gbk,
-            text_default: Codec::Gbk,
-            name: Codec::Cp932,
-            source: PatchSource::Heuristic,
-            evidence: vec![
-                "heuristic: YURIS_TOOLS signature (MyDll PDB/import);                  prefer explicit --patch gbk for correctness"
-                    .to_string(),
-            ],
-            ..PatchProfile::default()
-        });
-    }
-
-    if let Some((codec, evidence)) = static_codec_for_v555(project) {
-        let mut profile = match codec {
-            Codec::Gbk => PatchProfile {
-                kind: PatchKind::Gbk,
-                execution: Codec::Gbk,
-                text_default: Codec::Gbk,
-                name: Codec::Cp932,
-                source: PatchSource::Heuristic,
-                ..PatchProfile::default()
-            },
-            Codec::Big5 => PatchProfile {
-                kind: PatchKind::Big5,
-                execution: Codec::Big5,
-                text_default: Codec::Big5,
-                name: Codec::Cp932,
-                source: PatchSource::Heuristic,
-                ..PatchProfile::default()
-            },
-            Codec::Cp949 => PatchProfile {
-                kind: PatchKind::Cp949,
-                execution: Codec::Cp949,
-                text_default: Codec::Cp949,
-                name: Codec::Cp932,
-                source: PatchSource::Heuristic,
-                ..PatchProfile::default()
-            },
-            Codec::Cp1252 => PatchProfile {
-                kind: PatchKind::Cp1252,
-                execution: Codec::Cp1252,
-                text_default: Codec::Cp1252,
-                name: Codec::Cp932,
-                source: PatchSource::Heuristic,
-                ..PatchProfile::default()
-            },
-            Codec::Cp932 => PatchProfile {
-                source: PatchSource::Heuristic,
-                ..PatchProfile::default()
-            },
-            Codec::Utf8 => PatchProfile {
-                kind: PatchKind::Utf8,
-                execution: Codec::Utf8,
-                text_default: Codec::Utf8,
-                name: Codec::Cp932,
-                source: PatchSource::Heuristic,
-                ..PatchProfile::default()
-            },
-        };
-        profile.evidence.push(evidence);
-        return Ok(profile);
-    }
-
-    if let Some(evidence) = detect_utf8_by_script_literals(project) {
-        return Ok(PatchProfile {
-            kind: PatchKind::Utf8,
-            execution: Codec::Utf8,
-            text_default: Codec::Utf8,
-            name: Codec::Cp932,
-            source: PatchSource::Heuristic,
-            evidence: vec![evidence],
-            ..PatchProfile::default()
-        });
-    }
-
-    Ok(PatchProfile::default())
-}
-
+use crate::Failure;
+use crate::patch::PatchFont;
+use crate::patch::PatchKind;
+use crate::patch::PatchProfile;
+use crate::patch::PatchSource;
+use crate::patch::hooks::HOOK_INI_MAX_BYTES;
+use crate::patch::hooks::attach_patch_font;
+use crate::patch::hooks::find_hook_ini;
+use crate::patch::hooks::parse_hook_font;
+use crate::patch::literals::attach_uif;
+use crate::patch::literals::is_literal_quote;
+use crate::patch::literals::script_id_of_name;
+use crate::patch::literals::static_codec_for_v555;
+use crate::patch::literals::strip_terminator;
+use crate::patch::manifest::has_yuris_tools_signature;
+use crate::patch::manifest::read_manifest;
+use crate::patch::manifest::read_tunnel;
+use crate::project::CODEC;
+use crate::project::Project;
 pub(crate) fn detect_utf8_by_script_literals(project: &Project) -> Option<String> {
     const MAX_SCRIPTS: usize = 512;
     const MAX_TOTAL_BYTES: u64 = 32 * 1024 * 1024;
@@ -113,7 +32,6 @@ pub(crate) fn detect_utf8_by_script_literals(project: &Project) -> Option<String
     const PER_SCRIPT_LITERALS: usize = 64;
     const MIN_LITERALS: u32 = 8;
     const MIN_NON_ASCII: u64 = 64;
-
     let key = project.resolve_script_key(None).ok()?;
     let source = project.open_source().ok()?;
     let dir = LookupKey::new(b"ysbin", CODEC).ok()?;
@@ -132,7 +50,6 @@ pub(crate) fn detect_utf8_by_script_literals(project: &Project) -> Option<String
         .collect();
     names.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.cmp(&b.1)));
     names.truncate(MAX_SCRIPTS);
-
     let mut literals = 0u32;
     let mut multibyte_chars = 0u64;
     let mut total_bytes = 0u64;
@@ -173,7 +90,6 @@ pub(crate) fn detect_utf8_by_script_literals(project: &Project) -> Option<String
                     }
                     if op == 0x4d {
                         let body = &payload[pos + 3..end];
-
                         let content = body
                             .first()
                             .filter(|b| is_literal_quote(**b))
@@ -204,11 +120,9 @@ pub(crate) fn detect_utf8_by_script_literals(project: &Project) -> Option<String
         "heuristic: script literals are valid UTF-8 ({literals} literals,          {multibyte_chars} non-ASCII bytes) -> utf8"
     ))
 }
-
 pub fn detect_patch_font(project: &Project) -> Result<Option<PatchFont>, Failure> {
     detect_patch_font_in(project.root())
 }
-
 pub fn detect_patch_font_in(root: &Path) -> Result<Option<PatchFont>, Failure> {
     let Some(hook) = find_hook_ini(root) else {
         return Ok(None);
@@ -228,7 +142,6 @@ pub fn detect_patch_font_in(root: &Path) -> Result<Option<PatchFont>, Failure> {
     let Some(file) = parsed.file.as_deref().map(str::trim).filter(|v| !v.is_empty()) else {
         return Ok(None);
     };
-
     let relative = file.replace('\\', "/");
     let hook_dir = hook.parent().unwrap_or(root);
     let hook_fonts = hook_dir.join("fonts");
@@ -283,3 +196,4 @@ pub fn detect_patch_font_in(root: &Path) -> Result<Option<PatchFont>, Failure> {
         force: true,
     }))
 }
+pub use route::detect;

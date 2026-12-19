@@ -8,20 +8,11 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::Mutex;
-use std::sync::PoisonError;
 
-use yu_diag::Boundary;
-use yu_diag::Diag;
-
-use crate::code;
-use crate::face::FaceId;
-use crate::face::FaceInfo;
-use crate::face::FaceOrigin;
+use crate::FaceId;
+use crate::FaceOrigin;
 use crate::face::FaceStyle;
 use crate::face::FamilyEntry;
-use crate::face::ResolvedFace;
-use crate::style::Italic;
-
 fn source_path_of(source: &fontdb::Source) -> Option<PathBuf> {
     match source {
         fontdb::Source::File(path) => Some(path.clone()),

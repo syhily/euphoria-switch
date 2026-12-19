@@ -3,8 +3,6 @@ mod script_file;
 mod var;
 mod yscm;
 
-use std::collections::BTreeMap;
-
 pub use label::Label;
 pub use label::LabelTable;
 pub use script_file::ScriptFile;
@@ -20,7 +18,6 @@ use yu_diag::Boundary;
 
 use crate::code;
 use crate::diag;
-use crate::value::ElemType;
 
 pub const DEFAULT_SCRIPT_KEY: [u8; 4] = yu_format::key::DEFAULT_KEY_BYTES;
 

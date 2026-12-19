@@ -1,5 +1,8 @@
-use super::*;
-
+use crate::TextureRef;
+use crate::layer::LayerId;
+use crate::layer::SizeU32;
+use crate::state::GfxState;
+use crate::state::cg::SurfaceEdit;
 impl GfxState {
     pub fn layer_surface(&self, id: &LayerId) -> Option<crate::FrozenSurface> {
         self.layer_surface_with(id, None)

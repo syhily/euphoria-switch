@@ -3,6 +3,17 @@ mod commit;
 mod preview;
 mod view;
 
+use std::collections::BTreeMap;
+use std::path::PathBuf;
+
+use anyhow::Result;
+use anyhow::ensure;
+
+use crate::review::Options;
+use crate::review::documents;
+use crate::review::git;
+use crate::review::model::Scene;
+
 pub struct Review {
     pub opt: Options,
     pub page: Vec<u8>,
@@ -14,17 +25,10 @@ pub struct Review {
     pub store: Store,
 }
 
-use std::collections::BTreeSet;
 use std::path::Component;
 use std::path::Path;
 
-use view::view;
-
-use super::model::*;
 use super::storage::Store;
-use super::storage::optional;
-use super::storage::{self};
-use super::*;
 
 fn safe_path(root: &Path, path: &str) -> Result<PathBuf> {
     let mut p = root.to_owned();

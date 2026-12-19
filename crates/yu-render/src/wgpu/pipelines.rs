@@ -9,15 +9,10 @@ mod transform;
 
 use std::collections::BTreeMap;
 
-use layout::*;
-use yu_diag::Diag;
 use yu_gfx::BlendMode;
 use yu_gfx::FilterMode;
 
 use crate::wgpu::ScaleFilter;
-use crate::wgpu::device::GpuContext;
-use crate::wgpu::device::code;
-use crate::wgpu::textures::Vertex;
 
 pub const TARGET_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
 

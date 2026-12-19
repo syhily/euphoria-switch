@@ -1,5 +1,16 @@
-use super::*;
+use yu_diag::Boundary;
 
+use crate::code;
+use crate::diag;
+use crate::value::SlotData;
+use crate::value::Value;
+use crate::value::coerce::ShiftEnd;
+use crate::value::store::DENSE_CAP;
+use crate::value::store::VariableStore;
+use crate::value::store::dense_index;
+use crate::value::var_ref::ElemType;
+use crate::value::var_ref::VarRef;
+use crate::value::var_slot::VarSlot;
 impl VariableStore {
     #[inline]
     pub fn reset_scalar_int(&mut self, r: VarRef, value: i64) {

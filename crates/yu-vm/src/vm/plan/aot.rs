@@ -1,3 +1,26 @@
+#[cfg(yu_aot)]
+use crate::event::Domain;
+#[cfg(yu_aot)]
+use crate::task::StepOutcome;
+#[cfg(yu_aot)]
+use crate::value::Value;
+#[cfg(yu_aot)]
+use crate::value::VarRef;
+#[cfg(yu_aot)]
+use crate::value::VarSpace;
+#[cfg(yu_aot)]
+use crate::vm::Cmd;
+#[cfg(yu_aot)]
+use crate::vm::ExecState;
+#[cfg(yu_aot)]
+use crate::vm::HandlerKind;
+#[cfg(yu_aot)]
+use crate::vm::Vm;
+#[cfg(yu_aot)]
+use crate::vm::VmError;
+#[cfg(yu_aot)]
+use crate::vm::plan::int_binary;
+
 mod block_values;
 mod chain;
 mod control_flow;
@@ -33,24 +56,19 @@ pub use control_flow::Statement;
 pub use control_flow::block;
 pub use control_flow::guarded_scan;
 pub use control_flow::if_control_ends;
-use control_flow::is_loop;
 pub use control_flow::local_return_sites;
 pub use control_flow::loop_frames;
 pub use control_flow::loop_segments;
 pub use control_flow::native_block;
 pub use emit::emit;
 pub use emit_links::emit_links;
-use fragmented::emit_fragmented_loop;
 pub use fragmented::emit_fragmented_statement;
 pub use fragmented::is_fragmented_loop;
 pub use lower::lower;
-use rows::clear_rows;
-use rows::descending_rows;
 #[cfg(yu_aot)]
 use rows::move_rows;
 #[cfg(yu_aot)]
 use rows::reset_rows;
-use rows::row_run;
 #[cfg(yu_aot)]
 use runtime::at;
 #[cfg(yu_aot)]
@@ -76,11 +94,8 @@ use runtime::str_parts;
 #[cfg(yu_aot)]
 use runtime::varinfo;
 
-use super::*;
-
 #[cfg(yu_aot)]
 include!(env!("YU_AOT_PATH"));
-use std::fmt::Write;
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Reg {

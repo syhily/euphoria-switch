@@ -1,6 +1,14 @@
-use super::ExprOp::*;
-use super::*;
-
+use crate::value::VarRef;
+use crate::value::VarSpace;
+use crate::vm::plan::ExprOp;
+use crate::vm::plan::ExprOp::*;
+use crate::vm::plan::ExprRef;
+use crate::vm::plan::Op;
+use crate::vm::plan::Plan;
+use crate::vm::plan::aot::Reg;
+use crate::vm::plan::aot::Sink;
+use crate::vm::plan::aot::Statement;
+use crate::vm::plan::int_binary;
 pub fn lower(op: Op, exprs: &[ExprOp]) -> Option<Statement> {
     let control = match op.plan {
         Plan::IfEnd => Some(Sink::EndIf),

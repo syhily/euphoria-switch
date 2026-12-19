@@ -1,62 +1,35 @@
-use super::*;
+mod compat_boot;
+mod renderer_init;
+use std::cell::RefCell;
+use std::collections::BTreeMap;
+use std::collections::BTreeSet;
+use std::collections::HashSet;
+use std::collections::VecDeque;
+use std::rc::Rc;
+use std::time::Instant;
 
+use compat_boot::boot_with_compat;
+use renderer_init::init_renderer_and_fonts;
+use yu_vm::input::InputTimeline;
+
+use crate::CliResult;
+use crate::engine::CompatMode;
+use crate::engine::Engine;
+use crate::engine::EngineOptions;
+use crate::engine::FrameReport;
+use crate::engine::apply_patch_font;
+use crate::engine::boot::BootBundle;
+use crate::engine::clock::RealtimeClock;
+use crate::engine::options::connect_command_text;
+use crate::engine::trace::frame_digest_env;
+use crate::project::Project;
 impl Engine {
     pub fn set_render_enabled(&mut self, enabled: bool) {
         self.opts.render = enabled;
     }
     pub fn new(mut project: Project, mut opts: EngineOptions) -> CliResult<Self> {
         let boot_started = Instant::now();
-        if std::env::var_os("EUPHORIA_COMMAND_TRACE").is_some()
-            || std::env::var_os("EUPHORIA_COMMAND_COVERAGE").is_some()
-        {
-            opts.record_events = true;
-        }
-
-        if opts.translate.is_some() {
-            opts.tuning.font_fallback = true;
-        }
-
-        let requested_compat = opts.compat;
-        let (boot_bundle, resolved_compat) = match requested_compat {
-            CompatMode::Auto => {
-                project.set_checksum_policy(CompatMode::Strict.checksum_policy());
-                match boot(&project, &opts) {
-                    Ok(bundle) => (bundle, CompatMode::Strict),
-                    Err(strict_failure) => {
-                        log::warn!(
-                            target: "yu-kernel",
-                            "[boot] compat-mode=auto: strict startup failed; retrying loose: {strict_failure}"
-                        );
-                        project.set_checksum_policy(CompatMode::Loose.checksum_policy());
-                        match boot(&project, &opts) {
-                            Ok(bundle) => (bundle, CompatMode::Loose),
-                            Err(loose_failure) => {
-                                return Err(Failure::new(
-                                    strict_failure.exit,
-                                    format!(
-                                        "compat mode auto: both strict and loose startup failed\n\
-                                         strict: {strict_failure}\n\
-                                         loose: {loose_failure}"
-                                    ),
-                                ));
-                            }
-                        }
-                    }
-                }
-            }
-            mode => {
-                project.set_checksum_policy(mode.checksum_policy());
-                (boot(&project, &opts)?, mode)
-            }
-        };
-        opts.compat = resolved_compat;
-        log::info!(
-            target: "yu-kernel",
-            "[boot] compat-mode: requested={} resolved={} checksum-policy={:?}",
-            requested_compat.as_str(),
-            resolved_compat.as_str(),
-            project.checksum_policy()
-        );
+        let (boot_bundle, resolved_compat) = boot_with_compat(&mut project, &mut opts)?;
         let BootBundle {
             mut vm,
             trace,
@@ -73,189 +46,32 @@ impl Engine {
             font_fallback,
         } = boot_bundle;
         vm.set_data_loose(resolved_compat == CompatMode::Loose);
-
         if font_fallback {
             opts.tuning.font_fallback = true;
             log::info!(
-                target: "yu-font",
+                target : "yu-font",
                 "[patch] non-CP932 patch route: enabling per-glyph missing-glyph fallback"
             );
         }
-
         if let Some(font) = patch_font.as_ref() {
             apply_patch_font(&mut opts, font)?;
         }
-
         if opts.tuning.vm_profile {
             vm.set_command_profile(true);
             vm.set_command_profile_sample(1);
-            log::warn!(target: "yu-kernel", "[boot] VM opcode profiling ON");
+            log::warn!(target : "yu-kernel", "[boot] VM opcode profiling ON");
         }
         let boot_ms = boot_started.elapsed().as_secs_f64() * 1000.0;
-
-        let renderer_started = Instant::now();
-        let store = TextureStore::new_with_tuning(Box::new(project.mount()?), CODEC, probe_order.clone(), opts.tuning);
-        state.borrow_mut().set_resident_assets(store.resident_assets());
-        let mut renderer = match opts.backend {
-            Backend::Soft => Renderer::Soft(SoftRenderer::new_with_tuning(store, opts.tuning)),
-            Backend::Wgpu => {
-                let wgpu = match &opts.gpu_context {
-                    Some(context) => WgpuRenderer::new_with_context_and_tuning(store, context.clone(), opts.tuning),
-                    None => {
-                        let device = device_options(&opts);
-                        WgpuRenderer::new_with_options_and_tuning(store, &device, opts.tuning)
-                    }
-                }
-                .map_err(|d| {
-                    Failure::runtime(format!(
-                        "wgpu init failed: {d}; try --wgpu-backend/--wgpu-adapter, or switch to --backend soft"
-                    ))
-                })?;
-                let configured = opts.reconcile;
-                let check = if opts.reconcile {
-                    let store =
-                        TextureStore::new_with_tuning(Box::new(project.mount()?), CODEC, probe_order, opts.tuning);
-                    Some(SoftRenderer::new_with_tuning(store, opts.tuning))
-                } else {
-                    None
-                };
-                Renderer::Wgpu {
-                    renderer: Box::new(wgpu),
-                    check,
-                    configured,
-                }
-            }
-        };
-        if let Some(path) = std::env::var_os("EUPHORIA_PRELOAD_FILE") {
-            if let Ok(raw) = std::fs::read(path) {
-                let keys: Vec<Vec<u8>> = raw
-                    .split(|b| *b == 0)
-                    .filter(|path| !path.is_empty())
-                    .map(<[u8]>::to_vec)
-                    .collect();
-                if !keys.is_empty() {
-                    let _ = renderer.preload_assets(&keys);
-                }
-            }
-        }
-        if let Some(bridge) = capture_bridge.as_mut() {
-            match &renderer {
-                Renderer::Wgpu { renderer, .. } => {
-                    bridge.set_source(renderer.snapshot_source());
-                    bridge.set_eager(false);
-                }
-                Renderer::Soft(_) => bridge.set_eager(true),
-            }
-        }
-
-        if display.tunnel.is_some() {
-            renderer.set_text_tunnel(display.tunnel.clone());
-        }
-
-        if let Some(transform) = display.transform.clone() {
-            renderer.set_text_transform(transform);
-        }
-
-        if !opts.font_bytes.is_empty() {
-            renderer.add_font_bytes(&opts.font_bytes);
-        }
-        let text_warm_ms = if opts.warm_text {
-            let started = Instant::now();
-            renderer.warm_text();
-            started.elapsed().as_secs_f64() * 1000.0
-        } else {
-            0.0
-        };
-
-        match &opts.font {
-            FontChoice::Script => {}
-            FontChoice::Family(family) => {
-                if opts.font_lock {
-                    renderer.set_force_font(Some(family.clone()));
-                    log::info!(
-                        target: "yu-font",
-                        "[font] locked by host: all FONT requests -> family \"{family}\" \
-                         (script NAME/NO/BNO and in-game selection ignored)"
-                    );
-                } else {
-                    renderer.set_default_font(Some(family.clone()));
-                    log::info!(
-                        target: "yu-font",
-                        "[font] host default family \"{family}\" \
-                         (engine-default/empty names map to it; explicit in-game choice still wins)"
-                    );
-                }
-            }
-            FontChoice::HostFont(index) => {
-                let bytes = opts.font_bytes.get(*index).ok_or_else(|| {
-                    Failure::runtime(format!(
-                        "FontChoice::HostFont({index}) out of range: font_bytes has {} entries",
-                        opts.font_bytes.len()
-                    ))
-                })?;
-                let family = yu_font::families_from_bytes(bytes).into_iter().next().ok_or_else(|| {
-                    Failure::runtime(format!(
-                        "font_bytes[{index}] has no usable family (fontdb did not recognize it)"
-                    ))
-                })?;
-                if opts.font_lock {
-                    renderer.set_force_font(Some(family.clone()));
-                    log::info!(
-                        target: "yu-font",
-                        "[font] locked by host: font_bytes[{index}] -> family \"{family}\""
-                    );
-                } else {
-                    renderer.set_default_font(Some(family.clone()));
-                    log::info!(
-                        target: "yu-font",
-                        "[font] host default from font_bytes[{index}] -> family \"{family}\""
-                    );
-                }
-            }
-        }
-
-        {
-            let families = renderer.font_families();
-            let default_name = renderer.host_default_cp932();
-            let mut engine_families = renderer.engine_default_names_cp932();
-            for name in yu_font::ENGINE_DEFAULT_FAMILIES {
-                let Ok(bytes) = yu_format::Codec::Cp932.encode(name, b"fontlist") else {
-                    continue;
-                };
-                if !bytes.is_empty() && !engine_families.contains(&bytes) {
-                    engine_families.push(bytes);
-                }
-            }
-
-            for name in ["MS Gothic", "MS PGothic", "MS Mincho", "MS PMincho"] {
-                let Ok(bytes) = yu_format::Codec::Cp932.encode(name, b"fontlist") else {
-                    continue;
-                };
-                if !bytes.is_empty() && !engine_families.contains(&bytes) {
-                    engine_families.push(bytes);
-                }
-            }
-            log::info!(
-                target: "yu-font",
-                "[font] host font list for FONTINFO: {} entries ({})",
-                families.len(),
-                if opts.font_lock {
-                    "font lock: in-game selection ignored"
-                } else {
-                    "in-game selector enabled"
-                }
-            );
-            let mut state = state.borrow_mut();
-            state.set_font_families(families);
-            state.set_font_selection_meta(default_name, engine_families);
-        }
-        log::info!(
-            target: "yu-cli::engine",
-            "startup: boot={boot_ms:.1}ms renderer={:.1}ms text_warm={text_warm_ms:.1}ms total={:.1}ms",
-            renderer_started.elapsed().as_secs_f64() * 1000.0,
-            boot_started.elapsed().as_secs_f64() * 1000.0
-        );
-
+        let renderer = init_renderer_and_fonts(
+            &project,
+            &opts,
+            boot_ms,
+            boot_started,
+            probe_order.clone(),
+            &state,
+            &mut capture_bridge,
+            &display,
+        )?;
         let command_text = Rc::new(RefCell::new(yu_render::core::TextComposer::new()));
         connect_command_text(&mut state.borrow_mut(), command_text.clone());
         Ok(Self {
@@ -323,25 +139,19 @@ impl Engine {
             boot_ms,
             events_drained: 0,
             command_trace: trace,
-
             frame_digest: frame_digest_env(),
-
             vm_digest: std::env::var("EUPHORIA_VM_DIGEST")
                 .ok()
                 .and_then(|path| std::fs::File::create(path).ok())
                 .map(std::io::BufWriter::new),
-
             vm_dump_dir: std::env::var_os("EUPHORIA_VM_DUMP_DIR").map(std::path::PathBuf::from),
-
             frame_dump_dir: std::env::var_os("EUPHORIA_FRAME_DUMP_DIR").map(std::path::PathBuf::from),
-
             frame_dump_frames: std::env::var("EUPHORIA_FRAME_DUMP_FRAMES").ok().map(|value| {
                 value
                     .split(',')
                     .filter_map(|item| item.trim().parse::<u64>().ok())
                     .collect::<HashSet<u64>>()
             }),
-
             frame_dump_all: std::env::var("EUPHORIA_FRAME_DUMP_FRAMES")
                 .ok()
                 .is_some_and(|value| value.trim() == "all"),

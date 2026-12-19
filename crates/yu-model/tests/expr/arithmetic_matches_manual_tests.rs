@@ -1,12 +1,11 @@
-use tests::Fixed;
 use yu_model::expr::*;
 use yu_model::value::Value;
 use yu_model::value::VarRef;
 use yu_model::value::VarSpace;
 use yu_test_support::evidence;
 
-use super::tests::ev;
-use super::*;
+use crate::fixture::Fixed;
+use crate::fixture::ev;
 
 #[test]
 fn arithmetic_matches_manual_examples() {

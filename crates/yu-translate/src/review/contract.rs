@@ -1,7 +1,13 @@
+use std::collections::BTreeMap;
 use std::collections::BTreeSet;
 use std::path::Path;
 
-use super::*;
+use anyhow::Result;
+use anyhow::bail;
+use anyhow::ensure;
+
+use crate::review::documents;
+use crate::review::quality;
 
 #[derive(Default)]
 pub(crate) struct Contract {

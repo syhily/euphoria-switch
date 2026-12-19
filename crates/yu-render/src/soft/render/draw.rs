@@ -2,11 +2,14 @@ mod image;
 mod layer;
 mod op;
 
+use std::sync::Arc;
+
 pub use image::draw_direct_normal;
 pub use image::draw_image;
 pub(super) use op::draw_op;
 
-use super::*;
+use crate::core::Surface;
+use crate::soft::render::ImageRef;
 
 pub enum Snapshot {
     Ready(Arc<Surface>),

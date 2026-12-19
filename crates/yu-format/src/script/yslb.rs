@@ -10,24 +10,17 @@ pub const HASH_BLOCK_BYTES: usize = 0x400;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LabelRecord {
     pub name: Vec<u8>,
-
     pub field_a: u32,
-
     pub field_b: u32,
-
     pub script_no: u16,
-
     pub field_d: u8,
-
     pub field_e: u8,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct YslLabels {
     pub version: u32,
-
     pub hash_block: Box<[u8; HASH_BLOCK_BYTES]>,
-
     pub entries: Vec<LabelRecord>,
 }
 

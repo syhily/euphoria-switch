@@ -1,4 +1,15 @@
-use super::*;
+use wgpu_hal as hal;
+
+use crate::Buffer;
+use crate::DkCopyBuf;
+use crate::DkDsSource;
+use crate::DkImageRect;
+use crate::Texture;
+use crate::dkCmdBufCopyBufferToImage;
+use crate::dkCmdBufCopyImageToBuffer;
+use crate::dkImageViewDefaults;
+use crate::ffi::DkCmdBuf;
+use crate::ffi::DkImageView;
 
 pub(super) fn subresource_view(tex: &Texture, base: &hal::TextureCopyBase, is_3d: bool) -> DkImageView {
     let mut view = unsafe { core::mem::zeroed::<DkImageView>() };

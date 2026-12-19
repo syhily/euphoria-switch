@@ -1,5 +1,5 @@
-use super::*;
-
+use crate::vm::CmdWindow;
+use crate::vm::VaractPlan;
 #[derive(Default)]
 pub(crate) struct TaskinfoFacts {
     pub(crate) sid: u32,

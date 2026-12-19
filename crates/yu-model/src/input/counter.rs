@@ -1,5 +1,5 @@
-use super::*;
-
+use crate::input::code_of_button_name;
+use crate::input::state::InputState;
 impl InputState {
     pub fn counter(&self, button: &str) -> i64 {
         code_of_button_name(button)

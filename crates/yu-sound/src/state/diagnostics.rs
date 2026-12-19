@@ -1,5 +1,10 @@
-use super::*;
+use yu_diag::Diag;
+use yu_model::value::Value;
 
+use crate::error;
+use crate::error::code;
+use crate::state::DIAG_CAP;
+use crate::state::SoundState;
 impl SoundState {
     pub fn report_unimplemented(&mut self, command: &str) {
         self.report(error::unimplemented(

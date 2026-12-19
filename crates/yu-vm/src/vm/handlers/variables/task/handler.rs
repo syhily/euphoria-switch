@@ -1,5 +1,18 @@
-use super::*;
+use yu_diag::Boundary;
 
+use crate::Value;
+use crate::code;
+use crate::diag;
+use crate::event::VmEvent;
+use crate::task::Effect;
+use crate::task::StepOutcome;
+use crate::task::TaskSeed;
+use crate::vm::Cmd;
+use crate::vm::ExecState;
+use crate::vm::Vm;
+use crate::vm::VmError;
+use crate::vm::handlers::helpers::cp932_lossy;
+use crate::vm::handlers::helpers::family_index;
 impl Vm {
     pub(crate) fn op_task(
         &mut self,
@@ -41,26 +54,17 @@ impl Vm {
                     enabled_param = true;
                 }
 
-
-
-
-
                 Some("A") => {
                     active = self.eval_window(st, w)?.as_int().unwrap_or(1) != 0;
                     active_param = true;
                 }
                 Some("Z") => priority = self.eval_window(st, w)?.as_int().unwrap_or(1),
 
-
-
-
                 Some("SCRIPTPOS") => {
                     if let Value::Str(bytes) = self.eval_window(st, w)? {
                         script_pos = Some(bytes);
                     }
                 }
-
-
 
                 Some("#" | "") => {
                     if let Value::Str(bytes) = self.eval_window(st, w)? {
@@ -91,27 +95,12 @@ impl Vm {
                     }
                 }
 
-
-
-
-
-
-
-
-
-
-
-
-
-
                 Some("RESTART") => {
                     let on = self.eval_window(st, w)?.as_int().unwrap_or(0) != 0;
                     if on {
                         request_restart = true;
                     }
                 }
-
-
 
                 Some("TEXTPOS") => {
                     let _ = self.eval_window(st, w)?;

@@ -1,4 +1,22 @@
-use super::*;
+use std::path::Path;
+
+use yu_format::script::yscm;
+use yu_format::script::ystb;
+use yu_format::script::ystl;
+use yu_vfs::DataSource;
+use yu_vfs::LookupKey;
+
+use crate::Failure;
+use crate::export::ExportFormat;
+use crate::export::ExportReport;
+use crate::export::TextProfile;
+use crate::export::characters::character_variant;
+use crate::export::characters::extract::extract_character_rows;
+use crate::export::characters::write_character_outputs;
+use crate::export::read_optional;
+use crate::export::scenarios::decode_text;
+use crate::export::text_quoted_segments;
+use crate::project::CODEC;
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn export_characters(
     source: &dyn DataSource,

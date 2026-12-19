@@ -1,5 +1,13 @@
-use super::*;
+use std::collections::BTreeMap;
 
+use crate::ypf::HEADER_LEN;
+use crate::ypf::INDEX_START;
+use crate::ypf::LEGACY_ENTRY_META_LEN;
+use crate::ypf::LEGACY_REPACK_TAIL_PER_ENTRY;
+use crate::ypf::candidate::Candidate;
+use crate::ypf::candidate::RawEntry;
+use crate::ypf::candidate::detect_name_key;
+use crate::ypf::profile::YpfProfile;
 pub fn parse_index(
     block: &[u8],
     entry_count: u32,

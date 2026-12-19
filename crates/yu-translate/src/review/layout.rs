@@ -1,6 +1,10 @@
+use std::collections::BTreeMap;
 use std::path::Path;
 
-use serde::Deserialize;
+use anyhow::Context;
+use anyhow::Result;
+use serde_json::Value;
+use serde_json::json;
 use yu_format::Codec;
 use yu_format::script::yscm;
 use yu_format::script::ystb;
@@ -8,10 +12,6 @@ use yu_vfs::Codec as VfsCodec;
 use yu_vfs::DataSource;
 use yu_vfs::LookupKey;
 use yu_vfs::YpfSource;
-use yu_vm::TextState;
-use yu_vm::text::TextStep;
-
-use super::*;
 
 fn is_address_expression(raw: &[u8]) -> bool {
     (11..=16).contains(&raw.len()) && u16::from_le_bytes([raw[9], raw[10]]) == 2000

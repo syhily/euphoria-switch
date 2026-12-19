@@ -1,5 +1,25 @@
-use super::*;
-
+use crate::value::VarRef;
+use crate::value::VarSpace;
+#[cfg(yu_aot)]
+use crate::vm::ExecState;
+#[cfg(yu_aot)]
+use crate::vm::Vm;
+#[cfg(yu_aot)]
+use crate::vm::handlers::NEST_LIMIT;
+use crate::vm::plan::ExprOp;
+use crate::vm::plan::ExprRef;
+use crate::vm::plan::LoopFillValue;
+use crate::vm::plan::Op;
+use crate::vm::plan::Plan;
+use crate::vm::plan::RowCopy;
+use crate::vm::plan::ScriptBuilder;
+use crate::vm::plan::aot::Reg;
+use crate::vm::plan::aot::Sink;
+use crate::vm::plan::aot::Statement;
+use crate::vm::plan::aot::lower;
+#[cfg(yu_aot)]
+use crate::vm::plan::aot::runtime::at;
+use crate::vm::plan::row_copy_plan;
 pub(super) fn clear_rows(ops: &[Op], builder: &ScriptBuilder, pc: usize) -> Option<Statement> {
     let Plan::Loop { end_pc, .. } = ops.get(pc)?.plan else {
         return None;

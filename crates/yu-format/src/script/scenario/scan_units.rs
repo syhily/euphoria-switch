@@ -1,5 +1,12 @@
-use super::*;
-
+use crate::Codec;
+use crate::script::scenario::LineState;
+use crate::script::scenario::UnitKind;
+use crate::script::scenario::UnitSpan;
+use crate::script::scenario::is_dialogue_macro;
+use crate::script::scenario::macro_call;
+use crate::script::scenario::skip_ascii_space;
+use crate::script::scenario::step;
+use crate::script::scenario::uppercase_name;
 pub fn scan_units(codec: Codec, line: &[u8], state: &mut LineState) -> Vec<UnitSpan> {
     let mut units = Vec::new();
     let mut i = 0usize;

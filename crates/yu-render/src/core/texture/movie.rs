@@ -1,4 +1,16 @@
-use super::*;
+use yu_diag::Boundary;
+use yu_diag::Diag;
+use yu_vfs::LookupKey;
+
+use crate::core::texture::Cached;
+use crate::core::texture::MovieSlot;
+use crate::core::texture::Texture;
+use crate::core::texture::TextureStore;
+use crate::core::texture::code;
+use crate::core::texture::display_bytes;
+use crate::core::texture::movie_cache_key;
+use crate::core::texture::movie_frame_error;
+use crate::core::texture::unimplemented;
 impl TextureStore {
     pub fn resolve_movie(&mut self, asset: &[u8], frame: u32) -> Result<&Texture, Diag> {
         let key = movie_cache_key(asset, frame);

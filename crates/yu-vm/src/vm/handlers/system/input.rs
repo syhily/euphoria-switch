@@ -1,5 +1,10 @@
-use super::*;
-
+use crate::Value;
+use crate::event::Domain;
+use crate::task::StepOutcome;
+use crate::vm::Cmd;
+use crate::vm::ExecState;
+use crate::vm::Vm;
+use crate::vm::VmError;
 impl Vm {
     pub(crate) fn op_input(&mut self, st: &mut ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
         let vals = self.named_command_values(st, cmd)?;

@@ -1,5 +1,9 @@
-use super::*;
+use std::collections::BTreeMap;
 
+use yu_diag::Boundary;
+
+use crate::code;
+use crate::diag;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Label {
     pub name_bytes: Vec<u8>,

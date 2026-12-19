@@ -1,5 +1,13 @@
-use super::*;
+use smallvec::SmallVec;
 
+use crate::expr::RawInstr;
+use crate::value::VarSpace;
+use crate::vm::Vm;
+use crate::vm::plan::EVAL_STACK_CAP;
+use crate::vm::plan::ScriptBuilder;
+use crate::vm::plan::expr::ExprOp;
+use crate::vm::plan::expr::SymVal;
+use crate::vm::plan::run::var_of_instr;
 impl Vm {
     pub(crate) fn compile_rpn_into(
         &self,

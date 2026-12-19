@@ -7,7 +7,8 @@ mod window;
 
 pub use direct_expr::DirectExpr;
 
-use super::*;
+use crate::value::VarRef;
+use crate::vm::plan::ExprRef;
 
 #[derive(Clone, Copy)]
 pub enum ExprOp {

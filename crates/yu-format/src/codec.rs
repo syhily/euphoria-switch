@@ -2,12 +2,8 @@ pub mod auto;
 mod decode;
 mod encode;
 
-use std::collections::HashMap;
-use std::sync::OnceLock;
-
 use decode::decode_one;
 use encoding_rs::BIG5;
-use encoding_rs::DecoderResult;
 use encoding_rs::EUC_KR;
 use encoding_rs::Encoding;
 use encoding_rs::GBK;
@@ -36,15 +32,10 @@ fn invalid(origin: &[u8], at: usize, detail: &str) -> Diag {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Codec {
     Cp932,
-
     Gbk,
-
     Big5,
-
     Cp949,
-
     Cp1252,
-
     Utf8,
 }
 

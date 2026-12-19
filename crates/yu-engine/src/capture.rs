@@ -1,29 +1,19 @@
-mod gfx_capture;
 mod layer_capture;
+mod soft_capture;
 
-use std::collections::BTreeMap;
-use std::collections::BTreeSet;
 use std::rc::Rc;
 use std::sync::Arc;
 
-pub use gfx_capture::GfxCapture;
+pub use soft_capture::GfxCapture;
 use yu_diag::Diag;
-use yu_gfx::CompositorFrame;
-use yu_gfx::CopyId;
 use yu_gfx::CopySource;
 use yu_gfx::GfxState;
 use yu_gfx::Layer;
 use yu_gfx::LayerCapture;
-use yu_gfx::Op;
 use yu_gfx::SizeU32;
 use yu_gfx::TextureRef;
-use yu_render::soft::SoftRenderer;
 use yu_render::soft::Surface;
 use yu_render::soft::Texture;
-use yu_render::soft::TextureStore;
-use yu_render::soft::png;
-use yu_render::soft::scale_region_display;
-use yu_vfs::SharedMem;
 use yu_vm::event::CapturedImage;
 
 #[derive(Clone)]

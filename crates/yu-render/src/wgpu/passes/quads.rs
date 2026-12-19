@@ -1,5 +1,16 @@
-use super::*;
+use yu_gfx::BlendMode;
+use yu_gfx::Clear;
 
+use crate::wgpu::passes::AuxPipeline;
+use crate::wgpu::passes::Draw;
+use crate::wgpu::passes::DrawKind;
+use crate::wgpu::passes::PlannedPass;
+use crate::wgpu::passes::PlannedTarget;
+use crate::wgpu::pipelines::FilterKind;
+use crate::wgpu::surfaces::TexRef;
+use crate::wgpu::textures::TargetSet;
+use crate::wgpu::textures::TextureCache;
+use crate::wgpu::textures::Vertex;
 pub(crate) struct SurfaceWrites<'a> {
     pub(crate) passes: &'a mut Vec<PlannedPass>,
     pub(crate) vertices: &'a mut Vec<Vertex>,

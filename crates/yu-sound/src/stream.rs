@@ -153,7 +153,6 @@ use std::io::Cursor;
 use std::sync::Arc;
 use std::sync::atomic::AtomicU64;
 use std::sync::atomic::Ordering;
-use std::time::Instant;
 
 use opus_pure::OggOpusReader;
 use opus_pure::OggPacket;

@@ -1,5 +1,46 @@
-use super::*;
+use std::string::String;
+use std::sync::Arc;
+use std::vec::Vec;
 
+use parking_lot::Mutex;
+use wgpu_hal as hal;
+use wgpu_types as wgt;
+
+use crate::Api;
+use crate::CODE_MEMORY_SIZE;
+use crate::DeviceResult;
+use crate::MAX_IMAGES;
+use crate::MAX_SAMPLERS;
+use crate::ZEROS_SIZE;
+use crate::align_up;
+use crate::buffer;
+use crate::conv;
+use crate::debug_callback;
+use crate::device::Device;
+use crate::ffi::DK_MEMBLOCK_ALIGNMENT;
+use crate::ffi::DkDeviceMaker;
+use crate::ffi::DkImageDescriptor;
+use crate::ffi::DkMemBlockFlags_Code;
+use crate::ffi::DkMemBlockFlags_CpuUncached;
+use crate::ffi::DkMemBlockFlags_GpuCached;
+use crate::ffi::DkMemBlockFlags_ZeroFillInit;
+use crate::ffi::DkQueueFlags_Compute;
+use crate::ffi::DkQueueFlags_Graphics;
+use crate::ffi::DkQueueFlags_HighPrio;
+use crate::ffi::DkQueueMaker;
+use crate::ffi::DkSamplerDescriptor;
+use crate::ffi::dkDeviceCreate;
+use crate::ffi::dkDeviceDestroy;
+use crate::ffi::dkQueueCreate;
+use crate::inline::dkDeviceMakerDefaults;
+use crate::inline::dkQueueMakerDefaults;
+use crate::mem_block;
+use crate::queue::Queue;
+use crate::shared::CodeMemory;
+use crate::shared::Descriptors;
+use crate::shared::QueueState;
+use crate::shared::Shared;
+use crate::surface::Surface;
 pub(crate) fn adapter_info() -> wgt::AdapterInfo {
     wgt::AdapterInfo {
         name: String::from("NVIDIA Tegra X1 (deko3d)"),

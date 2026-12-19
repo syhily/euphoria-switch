@@ -4,7 +4,13 @@ use yu_diag::Boundary;
 
 use crate::code;
 use crate::diag;
-use crate::tables::*;
+use crate::tables::BootTables;
+use crate::tables::LabelTable;
+use crate::tables::ScriptFile;
+use crate::tables::ScriptList;
+use crate::tables::VarImage;
+use crate::tables::YscmTable;
+use crate::tables::wrap_table;
 
 #[derive(Clone)]
 pub struct TableSet {

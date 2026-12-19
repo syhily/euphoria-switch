@@ -12,29 +12,22 @@ pub const KEY_TABLE_BYTES: usize = 0x100;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Arg {
     pub name: Box<str>,
-
     pub flag: u8,
-
     pub kind: u8,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Command {
     pub name: Box<str>,
-
     pub argc: u8,
-
     pub args: Vec<Arg>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CommandTable {
     pub version: u32,
-
     pub commands: Vec<Command>,
-
     pub messages: Vec<Vec<u8>>,
-
     pub key_table: Box<[u8; KEY_TABLE_BYTES]>,
 }
 

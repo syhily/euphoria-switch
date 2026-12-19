@@ -1,11 +1,16 @@
 mod apply;
 mod base_texture;
+mod filters;
+mod flip_op;
+mod layer_composite;
+mod scale_op;
 mod source;
+mod transition_op;
 
 pub(super) use apply::apply_image_op;
-pub(super) use base_texture::base_texture;
 
-use super::*;
+use crate::core::Surface;
+use crate::soft::texture::Texture;
 
 #[derive(Clone, Copy)]
 pub struct ImageRef<'a> {

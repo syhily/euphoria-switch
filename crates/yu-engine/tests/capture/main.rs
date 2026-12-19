@@ -1,22 +1,17 @@
-use std::sync::Arc;
+use std::cell::RefCell;
+use std::rc::Rc;
 
-use yu_gfx::CompositorFrame;
+use yu_format::script::yscm::Arg as FmtArg;
+use yu_format::script::yscm::Command as FmtCommand;
+use yu_format::script::yscm::CommandTable;
 use yu_gfx::CopyId;
-use yu_gfx::GfxState;
-use yu_gfx::LayerCapture;
-use yu_gfx::Op;
-use yu_gfx::SizeU32;
-use yu_gfx::TextureRef;
-use yu_render::soft::SoftRenderer;
+use yu_gfx::ParamTable;
 use yu_render::soft::Surface;
-use yu_render::soft::Texture;
-use yu_render::soft::TextureStore;
-use yu_render::soft::png;
-use yu_test_support::evidence;
-use yu_test_support::repo_bytes;
-use yu_test_support::repo_str;
-use yu_vfs::SharedMem;
-use yu_vm::event::CapturedImage;
+use yu_vm::event::ArgValue;
+use yu_vm::event::Domain;
+use yu_vm::event::VmEvent;
+use yu_vm::tables::YscmTable;
+use yu_vm::value::Value;
 mod blend_pixels;
 mod cgact_filters;
 mod cgact_rotation;
@@ -43,52 +38,28 @@ mod screen_crop;
 mod screen_group_ops;
 mod screen_scale;
 mod solid_canvas;
-
-use std::cell::RefCell;
-use std::rc::Rc;
-
-use yu_engine::capture::*;
-use yu_format::script::yscm::Arg as FmtArg;
-use yu_format::script::yscm::Command as FmtCommand;
-use yu_format::script::yscm::CommandTable;
-use yu_gfx::GfxConfig;
-use yu_gfx::ParamTable;
-use yu_gfx::Viewport;
-use yu_vfs::Codec;
-use yu_vfs::MemSource;
-use yu_vm::event::ArgValue;
-use yu_vm::event::Domain;
-use yu_vm::event::VmEvent;
-use yu_vm::tables::YscmTable;
-use yu_vm::value::Value;
-
 struct FakeSource {
     calls: Rc<RefCell<u32>>,
 }
-
 impl yu_render::core::SnapshotSource for FakeSource {
     fn read(&mut self, id: CopyId) -> Option<Surface> {
         *self.calls.borrow_mut() += 1;
         (id.0 == 7).then(|| Surface::new(2, 2, [1, 2, 3, 255]))
     }
 }
-
 struct ScreenSource {
     surface: Option<Surface>,
     calls: Rc<RefCell<u32>>,
 }
-
 impl yu_render::core::SnapshotSource for ScreenSource {
     fn read(&mut self, _id: CopyId) -> Option<Surface> {
         None
     }
-
     fn read_screen(&mut self) -> Option<Surface> {
         *self.calls.borrow_mut() += 1;
         self.surface.clone()
     }
 }
-
 fn command(name: &str, params: &[&str]) -> FmtCommand {
     FmtCommand {
         name: name.into(),
@@ -103,7 +74,6 @@ fn command(name: &str, params: &[&str]) -> FmtCommand {
             .collect(),
     }
 }
-
 fn screen_copy_table() -> ParamTable {
     let fmt = CommandTable {
         version: 495,
@@ -166,7 +136,6 @@ fn screen_copy_table() -> ParamTable {
     };
     ParamTable::new(YscmTable::from_format(fmt).expect("synthetic yscm"))
 }
-
 fn slot(table: &ParamTable, cmd: &str, name: &str) -> u8 {
     table
         .params(cmd)
@@ -176,11 +145,9 @@ fn slot(table: &ParamTable, cmd: &str, name: &str) -> u8 {
         .map(|i| u8::try_from(i).expect("slot"))
         .expect("param")
 }
-
 fn arg(table: &ParamTable, cmd: &str, name: &str, value: Value) -> ArgValue {
     ArgValue::new(slot(table, cmd, name), value)
 }
-
 fn call(frame: u64, name: &str, args: Vec<ArgValue>) -> VmEvent {
     VmEvent::DomainCall {
         frame,

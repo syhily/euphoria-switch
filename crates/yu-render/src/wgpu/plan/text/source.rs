@@ -1,5 +1,33 @@
-use super::*;
+use std::collections::HashMap;
+use std::rc::Rc;
 
+use yu_gfx::CompositorFrame;
+use yu_gfx::Layer;
+use yu_gfx::LayerId;
+use yu_gfx::TextureRef;
+
+use crate::core::SOLID_EMPTY;
+use crate::core::TextComposer;
+use crate::core::Texture;
+use crate::core::TextureStore;
+use crate::wgpu::device::GpuContext;
+use crate::wgpu::passes::Accum;
+use crate::wgpu::passes::merge_text_stats;
+use crate::wgpu::passes::note_text_diag;
+use crate::wgpu::pipelines::PipelineCache;
+use crate::wgpu::plan::CpuBaseInfo;
+use crate::wgpu::plan::SOURCE_TEXT_SUFFIX;
+use crate::wgpu::plan::TextUploads;
+use crate::wgpu::plan::base_token;
+use crate::wgpu::plan::fnv_mix;
+use crate::wgpu::plan::text::content_cpu;
+use crate::wgpu::plan::text::signature::text_images_for_draws;
+use crate::wgpu::surfaces::Content;
+use crate::wgpu::surfaces::Contents;
+use crate::wgpu::surfaces::LayerSurfaces;
+use crate::wgpu::surfaces::TexRef;
+use crate::wgpu::textures::TargetSet;
+use crate::wgpu::textures::TextureCache;
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn source_with_texts(
     ctx: &GpuContext,

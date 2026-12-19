@@ -1,5 +1,13 @@
-use super::*;
-
+use crate::matrix::Change::H;
+use crate::matrix::Change::Invert;
+use crate::matrix::Change::V;
+use crate::matrix::Rect;
+use crate::matrix::Step;
+use crate::matrix::Step::Copy;
+use crate::matrix::Step::Mask;
+use crate::matrix::Step::Merge;
+use crate::matrix::Step::Modify;
+use crate::matrix::Step::Scale;
 pub(super) struct Rng(pub(super) u64);
 impl Rng {
     pub(super) fn next(&mut self) -> u32 {

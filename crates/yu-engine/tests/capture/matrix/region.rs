@@ -1,8 +1,18 @@
-use super::rng::Rng;
-use super::rng::consume_source;
-use super::runner::Runner;
-use super::*;
-
+use crate::matrix::Change::Paint;
+use crate::matrix::Rect;
+use crate::matrix::SIZES;
+use crate::matrix::Step;
+use crate::matrix::Step::Canvas;
+use crate::matrix::Step::Create;
+use crate::matrix::Step::End;
+use crate::matrix::Step::Modify;
+use crate::matrix::Step::Render;
+use crate::matrix::Step::Scale;
+use crate::matrix::Step::ScreenCopyRegion;
+use crate::matrix::Step::ScreenTile;
+use crate::matrix::rng::Rng;
+use crate::matrix::rng::consume_source;
+use crate::matrix::runner::Runner;
 fn rect(rng: &mut Rng, size: (usize, usize)) -> Rect {
     let (w, h) = size;
     let left = rng.take(w) as i64;

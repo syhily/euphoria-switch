@@ -1,4 +1,13 @@
-use super::*;
+use wgpu_hal as hal;
+use wgpu_types as wgt;
+
+use crate::DkBlendFactor;
+use crate::DkBlendOp;
+use crate::DkCompareOp;
+use crate::DkStencilOp;
+use crate::DkVtxAttribSize;
+use crate::DkVtxAttribType;
+use crate::pipeline::ComputePipeline;
 
 pub(crate) fn compare_op(c: wgt::CompareFunction) -> DkCompareOp {
     use DkCompareOp as D;

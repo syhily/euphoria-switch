@@ -1,5 +1,25 @@
-use super::*;
+use std::collections::BTreeMap;
+use std::collections::HashMap;
+use std::fs;
 
+use anyhow::Context;
+use anyhow::Result;
+use anyhow::ensure;
+use serde_json::Value;
+use serde_json::json;
+
+use crate::review::key;
+use crate::tools::Corpus;
+use crate::tools::Project;
+use crate::tools::get;
+use crate::tools::read;
+use crate::tools::val;
+use crate::tools::validate::Issue;
+use crate::tools::validate::Report;
+use crate::tools::validate::first;
+use crate::tools::validate::profile;
+use crate::tools::validate::spans;
+use crate::tools::validate::strings;
 pub fn validate(p: &Project, corpus: &Corpus, mut args: Vec<String>) -> Result<Report> {
     let meta: Value = serde_json::from_slice(&fs::read(p.input.join("metadata.json"))?)?;
     ensure!(

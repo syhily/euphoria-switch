@@ -1,13 +1,9 @@
 mod table;
-use table::table;
 mod validate;
-use pulldown_cmark::Event;
-use pulldown_cmark::Options;
-use pulldown_cmark::Parser;
-use pulldown_cmark::Tag;
-pub use validate::validate;
+use std::collections::BTreeMap;
 
-use super::*;
+use regex::Regex;
+pub use validate::validate;
 
 const TABLES: &[(&str, &str, &str)] = &[
     (

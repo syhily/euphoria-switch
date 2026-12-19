@@ -1,5 +1,16 @@
-use super::*;
-
+use crate::CopySource;
+use crate::error;
+use crate::frame::CompositorFrame;
+use crate::layer::CopyId;
+use crate::layer::LayerId;
+use crate::layer::TextureRef;
+use crate::op::CopyKind;
+use crate::op::CopyOp;
+use crate::op::ImageOp;
+use crate::op::Op;
+use crate::op::OpStatus;
+use crate::state::GfxState;
+use crate::state::frame::FrameParts;
 impl GfxState {
     fn frame_old_copy_base(&self, op: &ImageOp) -> Option<CopyId> {
         let target = op.target.as_ref().unwrap_or(&op.source);

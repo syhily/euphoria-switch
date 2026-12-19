@@ -1,5 +1,15 @@
-use super::*;
+use std::collections::BTreeSet;
 
+use crate::host_ui::AlertSeverity;
+use crate::host_ui::DialogButtons;
+use crate::host_ui::DialogIcon;
+use crate::host_ui::HOST_DIALOG_ID_BASE;
+use crate::host_ui::HostAlert;
+use crate::host_ui::HostDialog;
+use crate::host_ui::HostDialogSource;
+use crate::host_ui::MAX_ALERTS;
+use crate::host_ui::alert::diag_detail;
+use crate::host_ui::alert::format_loc;
 #[derive(Debug)]
 pub struct HostAlertQueue {
     pub(super) next_id: u64,

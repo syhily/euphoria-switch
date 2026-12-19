@@ -1,5 +1,19 @@
-use super::*;
+use yu_diag::Boundary;
 
+use crate::code;
+use crate::diag;
+use crate::value::SlotData;
+use crate::value::Value;
+use crate::value::index::array_index_bounds_error;
+use crate::value::index::linear_offset_for;
+use crate::value::index::linear_offset_prefix_for;
+use crate::value::store::DENSE_CAP;
+use crate::value::store::VariableStore;
+use crate::value::store::dense_index;
+use crate::value::var_ref::ElemType;
+use crate::value::var_ref::VarRef;
+use crate::value::var_ref::VarSpace;
+use crate::value::var_slot::VarSlot;
 impl VariableStore {
     #[inline]
     pub(crate) fn cell(&self, r: VarRef) -> Option<&VarSlot> {
@@ -207,8 +221,6 @@ impl VariableStore {
 
     pub fn read(&self, r: VarRef, indices: &[i64]) -> Result<Value, yu_diag::Diag> {
         let slot = self.cell(r).ok_or_else(|| {
-
-
 
             diag::fatal(
                 code::rt::VAR_UNDECLARED,

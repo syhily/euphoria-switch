@@ -1,29 +1,50 @@
 use core::ffi::c_void;
-use core::ops::Range;
 use std::boxed::Box;
 use std::vec::Vec;
 
 use wgpu_hal as hal;
 use wgpu_types as wgt;
 
-use super::Api;
-use super::Buffer;
 use super::DeviceResult;
-use super::Resource;
-use super::Texture;
-use super::TextureView;
-use super::ffi::*;
-use super::inline::*;
-use super::pipeline::BindGroup;
-use super::pipeline::ComputePipeline;
-use super::pipeline::FIRST_INSTANCE_SLOT;
-use super::pipeline::Kind;
 use super::pipeline::PUSH_CONSTANT_OFFSET;
 use super::pipeline::PUSH_CONSTANT_SIZE;
 use super::pipeline::PUSH_CONSTANT_SLOT;
-use super::pipeline::PipelineLayout;
-use super::pipeline::RenderPipeline;
 use super::pipeline::Sampling;
+use crate::ffi::DK_MEMBLOCK_ALIGNMENT;
+use crate::ffi::DK_NUM_IMAGE_BINDINGS;
+use crate::ffi::DK_NUM_TEXTURE_BINDINGS;
+use crate::ffi::DkBarrier;
+use crate::ffi::DkCmdBuf;
+use crate::ffi::DkCmdBufMaker;
+use crate::ffi::DkCmdList;
+use crate::ffi::DkDevice;
+use crate::ffi::DkGpuAddr;
+use crate::ffi::DkIdxFormat;
+use crate::ffi::DkImageView;
+use crate::ffi::DkInvalidateFlags_Descriptors;
+use crate::ffi::DkInvalidateFlags_Image;
+use crate::ffi::DkInvalidateFlags_Shader;
+use crate::ffi::DkMemBlock;
+use crate::ffi::DkMemBlockFlags_CpuUncached;
+use crate::ffi::DkMemBlockFlags_GpuCached;
+use crate::ffi::DkPrimitive;
+use crate::ffi::DkResHandle;
+use crate::ffi::DkStage;
+use crate::ffi::dkCmdBufAddMemory;
+use crate::ffi::dkCmdBufBarrier;
+use crate::ffi::dkCmdBufBindImageDescriptorSet;
+use crate::ffi::dkCmdBufBindImages;
+use crate::ffi::dkCmdBufBindSamplerDescriptorSet;
+use crate::ffi::dkCmdBufBindTextures;
+use crate::ffi::dkCmdBufCreate;
+use crate::ffi::dkCmdBufDestroy;
+use crate::ffi::dkCmdBufFinishList;
+use crate::ffi::dkCmdBufPushConstants;
+use crate::ffi::dkMemBlockDestroy;
+use crate::inline::dkCmdBufBindUniformBuffer;
+use crate::inline::dkCmdBufMakerDefaults;
+use crate::inline::dkMakeImageHandle;
+use crate::inline::dkMakeTextureHandle;
 
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct DeviceAddrs {
@@ -275,6 +296,4 @@ impl Drop for CommandEncoder {
 }
 
 mod copy;
-use copy::copy_buffer_texture;
-use copy::subresource_view;
 mod encoder;

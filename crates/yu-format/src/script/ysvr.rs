@@ -39,37 +39,26 @@ impl YsvLayout {
 #[derive(Clone, Debug, PartialEq)]
 pub enum Init {
     None,
-
     Int(i64),
-
     Float(f64),
-
     Str(Vec<u8>),
 }
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct VarDecl {
     pub kind: u8,
-
     pub flag: u8,
-
     pub file_id: u16,
-
     pub slot: u16,
-
     pub ty: u8,
-
     pub dims: Vec<u32>,
-
     pub init: Init,
 }
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct VarDecls {
     pub version: u32,
-
     pub layout: YsvLayout,
-
     pub decls: Vec<VarDecl>,
 }
 

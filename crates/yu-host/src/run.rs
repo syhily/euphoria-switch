@@ -1,9 +1,54 @@
 #[cfg(target_os = "horizon")]
+use std::path::Path;
+
+#[cfg(target_os = "horizon")]
+const SWITCH_LEGACY_SAVE_ROOT: &str = "sdmc:/switch/euphoria/save";
+
+#[cfg(target_os = "horizon")]
+fn migrate_legacy_saves(save: &yu_platform::horizon::SystemSave) {
+    use crate::SWITCH_SAVE_ROOT;
+
+    let system_has_saves = std::fs::read_dir(SWITCH_SAVE_ROOT)
+        .map(|entries| {
+            entries
+                .flatten()
+                .any(|entry| entry.path().extension().is_some_and(|ext| ext == "sd"))
+        })
+        .unwrap_or(false);
+    if system_has_saves {
+        return;
+    }
+    let Ok(entries) = std::fs::read_dir(SWITCH_LEGACY_SAVE_ROOT) else {
+        return;
+    };
+    let mut copied = false;
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if !entry.file_type().is_ok_and(|kind| kind.is_file()) || path.extension().is_none_or(|ext| ext != "sd") {
+            continue;
+        }
+        let destination = Path::new(SWITCH_SAVE_ROOT).join(entry.file_name());
+        copied |= std::fs::copy(path, destination).is_ok();
+    }
+    if copied {
+        let _ = save.commit();
+    }
+}
+
+#[cfg(target_os = "horizon")]
 pub fn run() -> Result<(), String> {
     use yu_platform::horizon::RomFs;
     use yu_platform::horizon::SystemSave;
 
-    use super::*;
+    use crate::SWITCH_DATA_ROOT;
+    use crate::SWITCH_ROMFS_DATA_ROOT;
+    use crate::SWITCH_SAVE_ROOT;
+    use crate::audio;
+    use crate::create_engine_with_gpu_and_patch;
+    use crate::cursor;
+    use crate::enable_emergency_escape;
+    use crate::gpu;
+    use crate::sdl;
 
     let system_save =
         SystemSave::mount().map_err(|result| format!("failed to mount the system save data: 0x{result:08x}"))?;

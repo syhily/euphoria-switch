@@ -1,5 +1,6 @@
-use super::*;
-
+use yu_model::input::InputFrame;
+use yu_model::input::InputState;
+use yu_model::input::InputTimeline;
 #[test]
 fn wheel_pulse_is_one_frame() {
     let mut tl = InputTimeline::new();

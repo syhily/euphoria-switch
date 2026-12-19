@@ -1,5 +1,10 @@
-use super::*;
+use std::hash::Hash;
+use std::hash::Hasher;
 
+use yu_gfx::TextLayoutFrame;
+use yu_gfx::TextureRef;
+
+use crate::core::texture::Texture;
 pub(super) fn decode_fingerprint(bytes: &[u8]) -> u64 {
     let mut h = 0xcbf2_9ce4_8422_2325_u64;
     for &b in bytes {
@@ -99,4 +104,11 @@ pub(super) fn layout_prefix(layout: &TextLayoutFrame, len: usize) -> u64 {
         glyph.bno.hash(&mut hasher);
     }
     hasher.finish()
+}
+
+pub(super) fn incremental_identity(prev: u64, revision: u64, visible: u64, base_key: u64) -> u64 {
+    let mut h = prev ^ 0x9e37_79b9_7f4a_7c15;
+    h = (h ^ revision).wrapping_mul(0x100_0000_01b3);
+    h = (h ^ visible).wrapping_mul(0x100_0000_01b3);
+    (h ^ base_key).wrapping_mul(0x100_0000_01b3)
 }

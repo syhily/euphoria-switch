@@ -1,8 +1,16 @@
-use super::cgact_transition::TransitionSource;
-use super::cgact_transition::cgact_transition_state;
-use super::cgact_transition_composite::cgact_transition_composite_state;
-use super::*;
+use yu_gfx::GfxConfig;
+use yu_gfx::GfxState;
+use yu_gfx::SizeU32;
+use yu_gfx::Viewport;
+use yu_vm::event::VmEvent;
+use yu_vm::value::Value;
 
+use crate::arg;
+use crate::call;
+use crate::cgact_transition::TransitionSource;
+use crate::cgact_transition::cgact_transition_state;
+use crate::cgact_transition_composite::cgact_transition_composite_state;
+use crate::screen_copy_table;
 pub(super) fn cgact_transition_variant_state(set: i64, anchored: bool, source: TransitionSource) -> GfxState {
     if matches!(source, TransitionSource::Asset) {
         return cgact_transition_state(set, anchored);

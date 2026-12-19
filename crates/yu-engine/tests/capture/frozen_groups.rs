@@ -1,8 +1,23 @@
-use super::glyph_helpers::OTHER;
-use super::glyph_helpers::PAPER;
-use super::glyph_helpers::glyph_store;
-use super::*;
+use yu_engine::capture::GfxCapture;
+use yu_gfx::CompositorFrame;
+use yu_gfx::CopyId;
+use yu_gfx::GfxConfig;
+use yu_gfx::GfxState;
+use yu_gfx::LayerCapture;
+use yu_gfx::TextureRef;
+use yu_gfx::Viewport;
+use yu_render::soft::SoftRenderer;
+use yu_vfs::Codec;
+use yu_vfs::SharedMem;
+use yu_vm::event::VmEvent;
+use yu_vm::value::Value;
 
+use crate::arg;
+use crate::call;
+use crate::glyph_helpers::OTHER;
+use crate::glyph_helpers::PAPER;
+use crate::glyph_helpers::glyph_store;
+use crate::screen_copy_table;
 #[test]
 pub(super) fn rectpaint_coordinates_clamp_to_last_source_pixel() {
     let table = screen_copy_table();

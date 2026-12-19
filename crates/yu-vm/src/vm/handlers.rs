@@ -3,32 +3,8 @@ mod build_handler_table;
 mod dispatch;
 
 pub use build_handler_table::build_handler_table;
-use yu_diag::Boundary;
 
-use crate::code;
-use crate::diag;
-use crate::event::ArgValue;
 use crate::event::Domain;
-use crate::event::JumpKind;
-use crate::event::VmEvent;
-use crate::expr::LValue;
-use crate::scriptpos;
-use crate::task::Effect;
-use crate::task::StepOutcome;
-use crate::task::TaskSeed;
-use crate::value::ElemType;
-use crate::value::Value;
-use crate::value::VarRef;
-use crate::value::VarSpace;
-use crate::vm::Cmd;
-use crate::vm::CmdWindow;
-use crate::vm::ExecState;
-use crate::vm::GosubFrame;
-use crate::vm::IfFrame;
-use crate::vm::LoopFrame;
-use crate::vm::VaractPlan;
-use crate::vm::Vm;
-use crate::vm::VmError;
 
 pub const NEST_LIMIT: usize = 64;
 
@@ -198,5 +174,3 @@ mod text;
 pub mod variables;
 
 pub(crate) use helpers::build_varact_plan;
-use helpers::compose_window_arg;
-use helpers::domain_of;

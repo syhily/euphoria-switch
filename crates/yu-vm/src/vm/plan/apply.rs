@@ -1,6 +1,8 @@
 mod compiled;
 
-use super::*;
+use crate::value::VarRef;
+use crate::vm::LabelTarget;
+use crate::vm::plan::ExprRef;
 
 #[derive(Clone, Copy)]
 pub enum Plan {

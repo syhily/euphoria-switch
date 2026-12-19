@@ -1,5 +1,8 @@
-use super::*;
-
+use crate::value::Value;
+use crate::value::coerce::SlotData;
+use crate::value::store::VariableStore;
+use crate::value::var_ref::ElemType;
+use crate::value::var_ref::VarRef;
 impl VariableStore {
     #[inline]
     pub fn search_1d_int(&mut self, r: VarRef, start: usize, needle: i64) -> Option<Option<usize>> {

@@ -1,5 +1,26 @@
-use super::*;
+use std::collections::BTreeMap;
+use std::collections::HashMap;
+use std::rc::Rc;
 
+use yu_gfx::CompositorFrame;
+use yu_gfx::ImageTargetBase;
+use yu_gfx::Layer;
+use yu_gfx::LayerId;
+use yu_gfx::TextureRef;
+
+use crate::core::SOLID_EMPTY;
+use crate::core::TextureStore;
+use crate::wgpu::device::GpuContext;
+use crate::wgpu::plan::base_token;
+use crate::wgpu::plan::fnv_bytes;
+use crate::wgpu::plan::fnv_mix;
+use crate::wgpu::plan::resolve_ref;
+use crate::wgpu::surfaces::Content;
+use crate::wgpu::surfaces::Contents;
+use crate::wgpu::surfaces::LayerSurfaces;
+use crate::wgpu::surfaces::TexRef;
+use crate::wgpu::textures::TargetSet;
+use crate::wgpu::textures::TextureCache;
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn resolve_target_base(
     ctx: &GpuContext,

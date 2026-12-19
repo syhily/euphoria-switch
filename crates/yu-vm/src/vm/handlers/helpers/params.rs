@@ -1,5 +1,12 @@
-use super::*;
+use yu_diag::Boundary;
 
+use crate::code;
+use crate::diag;
+use crate::value::Value;
+use crate::value::VarRef;
+use crate::value::VarSpace;
+use crate::vm::CmdWindow;
+use crate::vm::VmError;
 pub(crate) fn checked_param_index(
     n: usize,
     opcode: u8,
@@ -184,4 +191,15 @@ pub(crate) fn target_var(w: &CmdWindow) -> Result<VarRef, yu_diag::Diag> {
         VarSpace::from_prefix(first.payload[0]),
         u16::from_le_bytes([first.payload[1], first.payload[2]]),
     ))
+}
+
+pub(crate) fn button_family_rest(name: &str) -> Option<&str> {
+    let rest = name.strip_prefix("_KEY_").or_else(|| name.strip_prefix("_MOUSE_"))?;
+    let excluded = matches!(rest, "LAST" | "X" | "Y")
+        || rest
+            .strip_suffix(['0', '1', '2', '3'])
+            .map(|base| matches!(base, "X" | "Y"))
+            .unwrap_or(false)
+        || rest.chars().next().map(|c| c.is_ascii_digit()).unwrap_or(true);
+    (!excluded).then_some(rest)
 }

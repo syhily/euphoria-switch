@@ -1,5 +1,4 @@
-use super::*;
-
+use crate::input::PAD_BASE;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct InputSettings {
     pub keyboard: bool,

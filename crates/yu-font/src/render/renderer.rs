@@ -1,6 +1,8 @@
+use std::sync::Arc;
+
+use yu_diag::Boundary;
 use yu_diag::Diag;
 
-use super::*;
 use crate::CacheLimits;
 use crate::CacheStats;
 use crate::DrawMode;
@@ -17,6 +19,9 @@ use crate::Rasterizer;
 use crate::StylePolicy;
 use crate::TextStyle;
 use crate::code;
+use crate::image::GlyphImage;
+use crate::render::FALLBACK_MEMO_CAP;
+use crate::render::compose::compose_glyph;
 pub struct FontRenderer {
     pub(super) source: FontSource,
     pub(super) rasterizer: Rasterizer,

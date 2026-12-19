@@ -1,5 +1,12 @@
-use super::*;
+use yu_diag::Diag;
+use yu_vm::event::VarSnapshot;
+use yu_vm::value::ElemType;
+use yu_vm::value::VarRef;
 
+use crate::error;
+use crate::error::code;
+use crate::state::ReservedFact;
+use crate::state::SaveState;
 impl SaveState {
     pub fn reserve(&mut self, dno: u32, var: VarRef, snap: &VarSnapshot) -> Result<(), Diag> {
         self.save_calls += 1;

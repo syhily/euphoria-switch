@@ -1,4 +1,18 @@
-use super::*;
+use std::rc::Rc;
+
+use yu_diag::Diag;
+use yu_model::expr::VarAccess;
+
+use crate::expr::Evaluator;
+use crate::expr::LValue;
+use crate::value::Value;
+use crate::vm::CmdWindow;
+use crate::vm::DECODE_CACHE_CAP;
+use crate::vm::ExecState;
+use crate::vm::Vm;
+use crate::vm::decode::DecodedWindow;
+use crate::vm::decode::window_hash;
+use crate::vm::vars::VmAccess;
 impl Vm {
     pub(crate) fn decoded_window(&mut self, payload: &[u8]) -> Result<Rc<[crate::expr::RawInstr]>, Diag> {
         let key = window_hash(payload);

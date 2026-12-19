@@ -1,10 +1,19 @@
-use super::fixtures::bitmap_fixture;
-use super::step::Failure;
-use super::step::check_report;
-use super::step::compare;
-use super::step::empty_store;
-use super::*;
+use yu_gfx::CompositorFrame;
+use yu_gfx::GfxState;
+use yu_gfx::ParamTable;
+use yu_gfx::TextureRef;
+use yu_render::soft::SoftRenderer;
+use yu_render::wgpu::WgpuRenderer;
 
+use crate::matrix::Model;
+use crate::matrix::NAMES;
+use crate::matrix::Step;
+use crate::matrix::fixtures::bitmap_fixture;
+use crate::matrix::step::Failure;
+use crate::matrix::step::check_report;
+use crate::matrix::step::compare;
+use crate::matrix::step::empty_store;
+use crate::screen_copy_table;
 pub(super) struct Runner {
     pub(super) linear: bool,
     pub(super) table: ParamTable,

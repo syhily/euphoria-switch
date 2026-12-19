@@ -1,5 +1,8 @@
-use super::*;
+use std::cell::RefCell;
+use std::collections::HashSet;
+use std::rc::Rc;
 
+use yu_render::core::Surface;
 pub(super) fn frame_digest_env() -> Option<std::io::BufWriter<std::fs::File>> {
     let path = std::env::var("EUPHORIA_FRAME_DIGEST").ok()?;
     std::fs::File::create(path).ok().map(std::io::BufWriter::new)

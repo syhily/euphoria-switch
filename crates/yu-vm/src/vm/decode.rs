@@ -2,7 +2,11 @@ mod script;
 mod variable;
 mod window;
 
-use super::*;
+use std::rc::Rc;
+
+use crate::value::ElemType;
+use crate::value::Value;
+use crate::value::VarRef;
 
 pub(super) struct DecodedWindow {
     pub(super) payload: Vec<u8>,

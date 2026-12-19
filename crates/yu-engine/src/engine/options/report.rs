@@ -1,5 +1,6 @@
-use super::*;
+use std::sync::Arc;
 
+use yu_render::core::Surface;
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct FrameReport {
     pub frame: u64,

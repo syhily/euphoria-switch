@@ -1,9 +1,26 @@
 use std::collections::BTreeSet;
 
-use super::legal_steps::legal;
-use super::runner::Runner;
-use super::*;
-
+use crate::matrix::Change::H;
+use crate::matrix::Change::Invert;
+use crate::matrix::Change::Paint;
+use crate::matrix::Change::V;
+use crate::matrix::Step;
+use crate::matrix::Step::Alpha;
+use crate::matrix::Step::Canvas;
+use crate::matrix::Step::Copy;
+use crate::matrix::Step::Create;
+use crate::matrix::Step::End;
+use crate::matrix::Step::Mask;
+use crate::matrix::Step::Merge;
+use crate::matrix::Step::Modify;
+use crate::matrix::Step::Render;
+use crate::matrix::Step::Scale;
+use crate::matrix::Step::ScaleTo;
+use crate::matrix::Step::Show;
+use crate::matrix::Step::Swap;
+use crate::matrix::campaign;
+use crate::matrix::legal_steps::legal;
+use crate::matrix::runner::Runner;
 type Name = &'static str;
 const CLASSES: &[Name] = &[
     "CG",

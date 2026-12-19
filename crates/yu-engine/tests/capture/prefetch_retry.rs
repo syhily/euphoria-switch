@@ -1,5 +1,18 @@
-use super::*;
+use yu_gfx::GfxConfig;
+use yu_gfx::GfxState;
+use yu_gfx::SizeU32;
+use yu_gfx::Viewport;
+use yu_render::soft::Surface;
+use yu_render::soft::TextureStore;
+use yu_render::soft::png;
+use yu_vfs::Codec;
+use yu_vfs::SharedMem;
+use yu_vm::event::VmEvent;
+use yu_vm::value::Value;
 
+use crate::arg;
+use crate::call;
+use crate::screen_copy_table;
 #[test]
 pub(super) fn normal_runtime_prefetch_retries_deferred_image_op_without_preload() {
     let source = SharedMem::new(Codec::Cp932);

@@ -1,5 +1,24 @@
-use super::*;
+mod prepare;
+mod record;
+mod rotation;
+mod status;
 
+use std::sync::Arc;
+
+use crate::error;
+use crate::layer::EngineValue;
+use crate::layer::LayerId;
+use crate::layer::LayerStatus;
+use crate::layer::SizeU32;
+use crate::layer::TextureRef;
+use crate::op::ImageAction;
+use crate::op::ImageOp;
+use crate::op::OpStatus;
+use crate::state::GfxState;
+use crate::state::cg::SurfaceEdit;
+use crate::state::cg::rect_paint_precheck;
+use crate::state::paint_flag;
+use crate::state::region_covers_whole;
 impl GfxState {
     #[allow(clippy::too_many_arguments)]
     pub fn cgact_image(
@@ -19,225 +38,38 @@ impl GfxState {
         mut y2: Option<f64>,
         region_from_fixed: bool,
     ) {
-        if !self.nodes.contains_key(source) {
-            if !self.nodes.contains_key(source) {
-                self.push_diag(
-                    "CGACT",
-                    error::recoverable(
-                        error::code::LAYER_MISSING,
-                        format!("image-op source `{}` does not exist", source.display()),
-                    ),
-                );
-                return;
-            }
-        }
-
+        let Some(()) =
+            self.prepare_cgact_image_target(&action, source, &target, &set, &set2, &set_str, sx, sy, x, y, x2, y2)
+        else {
+            return;
+        };
+        let region_whole = region_covers_whole(self.nodes.get(source).and_then(|n| n.layer.image_size()), x, y, x2, y2);
         let explicit_target = target.is_some();
         let target = target.or_else(|| Some(source.clone()));
-        if let Some(t) = &target {
-            if !self.nodes.contains_key(t) {
-                let size = matches!(
-                    action,
-                    ImageAction::RectPaint2 | ImageAction::Reverse | ImageAction::Horizontal | ImageAction::Vertical
-                )
-                .then(|| self.layer_surface_size(source))
-                .flatten();
-                if !self.create_cgact_target(t, TextureRef::SolidBlack1x1, size) {
-                    return;
-                }
-            }
-            if self.nodes.get(t).is_some_and(|n| n.layer.is_group()) {
-                self.push_diag(
-                    "CGACT",
-                    error::unimplemented(
-                        error::code::IMAGEOP_UNSUPPORTED,
-                        "image-op target is a layer group: write-to-composite-texture semantics are not evidenced",
-                    ),
-                );
-                return;
-            }
-        }
+        let Some(()) = self.try_fast_rotation(&action, &set, &set2, &set_str, source, sx, sy, &target, x, x2, y, y2)
+        else {
+            return ();
+        };
 
-        if action.is_meido()
-            && !explicit_target
-            && [sx, sy, x, y, x2, y2].iter().all(Option::is_none)
-            && set2.is_none()
-            && set_str.is_none()
-            && !self.glyph_chains.contains_key(source)
-            && self.layer(source).is_some_and(|layer| match &layer.texture {
-                TextureRef::Asset(_) => true,
-                TextureRef::Snapshot(id) => self.frozen_surface(*id).is_some_and(|surface| match surface {
-                    crate::FrozenSurface::Fill(_) => true,
-                    crate::FrozenSurface::Asset(_) => surface.source_file().is_some(),
-                }),
-                _ => false,
-            })
-        {
-            if let Some(gain) = set.as_ref().and_then(EngineValue::as_int) {
-                if self.update_surface(source, None, SurfaceEdit::Meido(gain)) {
-                    self.next_texture_seq();
-                    return;
-                }
-            }
-        }
-
-        if self.lower_glyph_chain(
+        let target_base = target.as_ref().and_then(|target| self.image_target_base(target));
+        let Some(status) = self.compute_image_op_status(
             &action,
             source,
-            target.as_ref(),
+            &target,
             explicit_target,
-            set.as_ref(),
+            &set,
+            &set2,
+            &set_str,
             sx,
             sy,
             x,
             y,
-        ) {
+            x2,
+            y2,
+        ) else {
             return;
-        }
-
-        let region_whole = region_covers_whole(self.nodes.get(source).and_then(|n| n.layer.image_size()), x, y, x2, y2);
-        let explicit_target = target.is_some();
-        let target = target.or_else(|| Some(source.clone()));
-        if action == ImageAction::Rotation
-            && [sx, sy, x, y, x2, y2].iter().all(Option::is_none)
-            && set2.is_none()
-            && set_str.is_none()
-            && !self.glyph_chains.contains_key(source)
-        {
-            if let Some(degrees) = set.as_ref().and_then(EngineValue::as_int) {
-                let reuse = target.as_ref() != Some(source);
-                if self.update_surface(
-                    target.as_ref().unwrap(),
-                    None,
-                    SurfaceEdit::Rotation(source, degrees, reuse),
-                ) {
-                    if let Some(node) = self.nodes.get_mut(target.as_ref().unwrap()) {
-                        Arc::make_mut(&mut node.layer).alpha_aware = degrees % 180 != 0;
-                    }
-                    self.next_texture_seq();
-                    return;
-                }
-            }
-        }
-        let target_base = target.as_ref().and_then(|target| self.image_target_base(target));
-        let status = if matches!(
-            action,
-            ImageAction::RectPaint | ImageAction::RectPaint2 | ImageAction::RectPaint3
-        ) {
-            if explicit_target && target.as_ref() != Some(source) {
-                OpStatus::Unimplemented("gfx.imageop.id2.unsupported")
-            } else {
-                match rect_paint_precheck(self.nodes.get(source), &set, &set2, &set_str, sx, sy) {
-                    Ok(()) => OpStatus::Executable,
-                    Err(reason) => OpStatus::Unimplemented(reason),
-                }
-            }
-        } else if let Some(transform) = crate::surface::PixelTransform::from_action(&action) {
-            if explicit_target && target.as_ref() != Some(source) {
-                OpStatus::Unimplemented("gfx.imageop.id2.unsupported")
-            } else if x.is_some() || y.is_some() || x2.is_some() || y2.is_some() {
-                OpStatus::Unimplemented("gfx.imageop.region.unsupported")
-            } else {
-                match self
-                    .nodes
-                    .get(source)
-                    .map(|n| (&n.layer.texture, n.layer.texture_status))
-                {
-                    Some((
-                        texture @ (TextureRef::Snapshot(_) | TextureRef::Asset(_) | TextureRef::SolidBlack1x1),
-                        LayerStatus::Executable,
-                    )) => {
-                        let snapshot = matches!(texture, TextureRef::Snapshot(_));
-                        if self.update_surface(source, None, SurfaceEdit::Transform(transform)) {
-                            self.next_texture_seq();
-                            return;
-                        }
-                        if snapshot {
-                            OpStatus::Unimplemented("gfx.imageop.copy_source.unsupported")
-                        } else {
-                            OpStatus::Executable
-                        }
-                    }
-                    Some((TextureRef::Movie { .. }, LayerStatus::Executable)) => OpStatus::Executable,
-                    _ => OpStatus::Unimplemented("gfx.imageop.copy_source.unsupported"),
-                }
-            }
-        } else if action.is_scale() {
-            match (sx, sy) {
-                (Some(w), Some(h)) if w > 0.0 && h > 0.0 => match self.nodes.get(source) {
-                    Some(n)
-                        if matches!(
-                            n.layer.texture,
-                            TextureRef::Asset(_)
-                                | TextureRef::Snapshot(_)
-                                | TextureRef::SolidBlack1x1
-                                | TextureRef::Movie { .. }
-                        ) && n.layer.texture_status == LayerStatus::Executable =>
-                    {
-                        OpStatus::Executable
-                    }
-                    _ => OpStatus::Unimplemented("gfx.imageop.copy_source.unsupported"),
-                },
-                _ => OpStatus::Unimplemented("gfx.imageop.size.missing"),
-            }
-        } else if action.is_layer_composite() {
-            let upper = self.nodes.get(source);
-            match (upper, target.as_ref().and_then(|t| self.nodes.get(t))) {
-                (Some(upper), Some(lower))
-                    if lower.layer.texture_status == LayerStatus::Executable
-                        && upper.layer.texture_status == LayerStatus::Executable
-                        && matches!(
-                            lower.layer.texture,
-                            TextureRef::Asset(_)
-                                | TextureRef::Snapshot(_)
-                                | TextureRef::SolidBlack1x1
-                                | TextureRef::Movie { .. }
-                        )
-                        && matches!(
-                            upper.layer.texture,
-                            TextureRef::Asset(_)
-                                | TextureRef::Snapshot(_)
-                                | TextureRef::SolidBlack1x1
-                                | TextureRef::Movie { .. }
-                        ) =>
-                {
-                    OpStatus::Executable
-                }
-                _ => OpStatus::Unimplemented("gfx.imageop.copy_source.unsupported"),
-            }
-        } else if action.is_in_place_filter() {
-            let trim_mask = if action.is_trim() {
-                set.as_ref().and_then(EngineValue::as_int)
-            } else {
-                None
-            };
-            if explicit_target && target.as_ref() != Some(source) && !action.is_in_place_filter() {
-                OpStatus::Unimplemented("gfx.imageop.id2.unsupported")
-            } else if action.is_trim() && set.is_some() && trim_mask.is_none() {
-                OpStatus::Unimplemented("gfx.imageop.set.type")
-            } else if action.is_trim() && trim_mask.is_some_and(|v| !(0..=15).contains(&v)) {
-                OpStatus::Unimplemented("gfx.imageop.set.range")
-            } else if (x.is_some() || y.is_some() || x2.is_some() || y2.is_some()) && !action.is_resize() {
-                OpStatus::Unimplemented("gfx.imageop.region.unsupported")
-            } else {
-                match self.nodes.get(source) {
-                    Some(n)
-                        if matches!(
-                            n.layer.texture,
-                            TextureRef::Asset(_)
-                                | TextureRef::Snapshot(_)
-                                | TextureRef::SolidBlack1x1
-                                | TextureRef::Movie { .. }
-                        ) && n.layer.texture_status == LayerStatus::Executable =>
-                    {
-                        OpStatus::Executable
-                    }
-                    _ => OpStatus::Unimplemented("gfx.imageop.copy_source.unsupported"),
-                }
-            }
-        } else {
-            OpStatus::Unimplemented("gfx.imageop.unsupported")
         };
+
         let executable = status == OpStatus::Executable;
         let color_only = action.is_color_filter();
 
@@ -425,22 +257,12 @@ impl GfxState {
                 }
             }
         }
-        let (texts, texts_signature) =
-            if executable && explicit_target && target.as_ref() != Some(source) && image_action.reads_source_pixels() {
-                self.source_text_snapshot(source)
-            } else {
-                (Vec::new(), 0)
-            };
-        self.push_image_log(ImageOp {
+        self.record_cgact_image_log(
             seq,
-            source: source.clone(),
-            source2: None,
-            source3: None,
+            source,
+            &target,
             source_texture,
             target_base,
-            target: target.clone(),
-            texts,
-            texts_signature,
             action,
             set,
             set2,
@@ -453,59 +275,18 @@ impl GfxState {
             y2,
             region_from_fixed,
             alpha_aware,
-            source_alpha: source_layer_alpha,
-            target_alpha: target_layer_alpha,
+            source_layer_alpha,
+            target_layer_alpha,
             resize_base,
             status,
-        });
+            flag_effect,
+            scaled_size,
+            scale_source_alpha,
+            explicit_target,
+            executable,
+            &image_action,
+        );
 
-        if image_action.is_meido() {
-            let t = target.as_ref().unwrap_or(&source);
-            if let Some(chain) = self.glyph_chains.get_mut(t) {
-                chain.meido_seq = Some(seq);
-            }
-        }
-        if let Some(value) = flag_effect {
-            if let Some(node) = self.nodes.get_mut(source) {
-                Arc::make_mut(&mut node.layer).alpha_aware = value;
-            }
-        }
-
-        if let (Some(t), Some(size)) = (target.as_ref(), scaled_size) {
-            if image_action.is_scale() {
-                if let Some(node) = self.nodes.get_mut(t) {
-                    Arc::make_mut(&mut node.layer).alpha_aware = scale_source_alpha;
-                }
-            }
-            self.set_scaled_size(t, size);
-        }
-        if !executable {
-            let reason = match status {
-                OpStatus::Unimplemented(reason) => reason,
-                OpStatus::Executable => unreachable!(),
-            };
-
-            self.push_diag(
-                "CGACT",
-                error::unimplemented(
-                    error::code::IMAGEOP_UNSUPPORTED,
-                    format!(
-                        "image op `{name}` not executed: {reason}; only the raw arguments are recorded,\
-                         keeping the layer's existing base image/processed result for drawing"
-                    ),
-                ),
-            );
-        } else {
-            if color_only {
-                return;
-            }
-
-            if keeps_text_on_composite {
-                return;
-            }
-            if let Some(t) = target {
-                self.clear_layer_texts(&t);
-            }
-        }
+        self.finish_cgact_image(name, executable, color_only, keeps_text_on_composite, target, status);
     }
 }

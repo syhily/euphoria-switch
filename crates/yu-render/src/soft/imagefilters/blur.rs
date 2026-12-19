@@ -1,5 +1,6 @@
-use super::*;
-
+use crate::core::Texture;
+use crate::soft::imagefilters::BlurChannels;
+use crate::soft::imagefilters::texel;
 fn box_blur_pass(src: &[u8], w: i64, h: i64, r: i64, horizontal: bool, ch: BlurChannels) -> Vec<u8> {
     let mut out = vec![0u8; src.len()];
     for y in 0..h {

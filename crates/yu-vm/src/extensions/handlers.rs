@@ -2,20 +2,9 @@ pub(crate) mod product;
 mod scenario_tokens;
 pub mod text;
 
-use yu_diag::Boundary;
-
-use crate::code;
-use crate::diag;
-use crate::event::ArgValue;
-use crate::event::Domain;
-use crate::expr::LValue;
 use crate::semantics::TextInfoMode;
 use crate::semantics::TextMode;
 use crate::task::StepOutcome;
-use crate::value::ElemType;
-use crate::value::Value;
-use crate::value::VarRef;
-use crate::value::VarSpace;
 use crate::vm::Cmd;
 use crate::vm::ExecState;
 use crate::vm::Vm;

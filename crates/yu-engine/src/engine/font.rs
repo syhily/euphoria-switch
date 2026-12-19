@@ -1,5 +1,8 @@
-use super::*;
-
+use crate::CliResult;
+use crate::Failure;
+use crate::engine::Engine;
+use crate::engine::EngineOptions;
+use crate::engine::FontChoice;
 impl Engine {
     pub fn warm_text(&mut self) {
         self.renderer.warm_text();

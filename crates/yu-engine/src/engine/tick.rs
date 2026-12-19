@@ -1,19 +1,28 @@
-use super::*;
+mod render_stage;
+use std::sync::Arc;
+use std::time::Instant;
+
+use crate::CliResult;
+use crate::Failure;
+use crate::engine::Engine;
+use crate::engine::FrameReport;
+use crate::engine::RenderedFrame;
+use crate::engine::Renderer;
+use crate::engine::SOUND_DIAG_CAP;
+use crate::engine::boot::push_history;
+use crate::engine::expire_input_pulses;
 impl Engine {
     pub fn tick(&mut self) -> CliResult<RenderedFrame> {
         let now_ms = (self.frame as u32).saturating_mul(self.opts.frame_ms());
         self.last_clock_drop_ms = 0;
-
         if let Some(vm) = self.vm.as_mut() {
             vm.set_live_clock(None);
         }
         self.tick_inner(now_ms, 0)
     }
-
     pub(crate) fn tick_inner(&mut self, now_ms: u32, _audio_delta_ms: u32) -> CliResult<RenderedFrame> {
         let vm = self.vm.as_mut().ok_or_else(|| Failure::runtime("engine not started"))?;
         let tick_started = Instant::now();
-
         if self.renderer.prefetch_enabled() {
             vm.active_script_ids(&mut self.prefetch_scripts_scratch);
             if self.frame % 60 == 0 || self.prefetch_scripts_scratch != self.prefetch_scripts {
@@ -24,7 +33,6 @@ impl Engine {
                 }
             }
         }
-
         {
             let layer = vm.text_layer_id().to_vec();
             let size = self.state.as_ref().and_then(|state| {
@@ -91,7 +99,6 @@ impl Engine {
             }
         }
         self.frame = self.frame.saturating_add(1);
-
         let events = vm.take_events();
         self.events_drained += events.len() as u64;
         if let Some(trace) = self.command_trace.clone() {
@@ -133,7 +140,6 @@ impl Engine {
             }
         }
         let skip_frame = vm.take_skip();
-
         let text_frame = if vm.text_output_mode() == 1 {
             let same =
                 vm.text_layer_id() == self.text_layer_seq.as_slice() && vm.text_page_clear_seq() == self.text_page_seq;
@@ -146,14 +152,12 @@ impl Engine {
         } else {
             None
         };
-
         let warp = vm.input_state_mut().take_cursor_warp();
         let (cursor_x, cursor_y) = vm.input().cursor();
         if let Some((x, y)) = warp {
             self.cursor = (x.unwrap_or(cursor_x), y.unwrap_or(cursor_y));
             self.sync_input();
         }
-
         expire_input_pulses(
             &mut self.pulses,
             &mut self.timeline,
@@ -161,7 +165,6 @@ impl Engine {
             &self.held,
             self.cursor,
         );
-
         if !self.deferred_release.is_empty() {
             let releases = std::mem::take(&mut self.deferred_release);
             for name in releases {
@@ -170,7 +173,6 @@ impl Engine {
             }
             self.sync_input();
         }
-
         let preloads = self
             .state
             .as_ref()
@@ -198,144 +200,25 @@ impl Engine {
         self.sync_movie_overlay(u64::from(now_ms));
         self.sync_movie_audio();
         self.sync_subtitles(u64::from(now_ms));
-
         let t_after_movie = tick_started.elapsed();
-
-        {
-            let state = self
-                .state
-                .as_ref()
-                .ok_or_else(|| Failure::runtime("engine not started"))?;
-            let mut gfx = state.borrow_mut();
-            match text_frame {
-                Some(frame) => {
-                    gfx.apply_text_frame(&frame);
-                }
-                None => {
-                    gfx.clear_text_pending();
-                }
-            }
-        }
-        let t_after_text = tick_started.elapsed();
-        let build_started = Instant::now();
-        let frame = self
-            .state
-            .as_ref()
-            .ok_or_else(|| Failure::runtime("engine not started"))?
-            .borrow()
-            .frame();
-        self.last_frame_build_ms = build_started.elapsed().as_secs_f64() * 1000.0;
-        let tick_ms = tick_started.elapsed().as_secs_f64() * 1000.0;
-        if self.opts.tuning.tick_split && tick_ms >= 8.0 {
-            log::warn!(
-                target: "yu-kernel",
-                "[ticksplit] frame={} total={:.1}ms setup={:.1} pump={:.1} post={:.1} preload={:.1} movie={:.1} text={:.1} build={:.1} cmds={}",
-                self.frame,
-                tick_ms,
-                before_vm.as_secs_f64() * 1e3,
-                pump_ms,
-                ((t_after_preload - t_vm).as_secs_f64() * 1e3 - tick_preload_ms).max(0.0),
-                tick_preload_ms,
-                (t_after_movie - t_after_preload).as_secs_f64() * 1e3,
-                (t_after_text - t_after_movie).as_secs_f64() * 1e3,
-                self.last_frame_build_ms,
-                commands_pumped
-            );
-        }
-        let drawable = frame_has_drawable_output(&frame);
-
-        let unchanged = self
-            .last_frame
-            .as_ref()
-            .is_some_and(|previous| frame.same_output(previous));
-        let will_render = ((self.opts.render && !unchanged) || self.last_render_out.is_none())
-            && (!skip_frame || self.last_render_out.is_none());
-
-        if will_render {
-            let sweep_started = Instant::now();
-            let mut missing_assets: Vec<Vec<u8>> = Vec::new();
-            {
-                let mut seen: std::collections::BTreeSet<&[u8]> = std::collections::BTreeSet::new();
-                for layer in &frame.layers {
-                    if let TextureRef::Asset(key) = &layer.texture {
-                        if !self.renderer.asset_cached(key) && seen.insert(key.as_slice()) {
-                            missing_assets.push(key.clone());
-                        }
-                    }
-                }
-                for draw in frame.text_draws.iter() {
-                    let Some(image) = &draw.image else { continue };
-                    if !self.renderer.asset_cached(&image.asset) && seen.insert(image.asset.as_slice()) {
-                        missing_assets.push(image.asset.clone());
-                    }
-                }
-            }
-            if !missing_assets.is_empty() {
-                let (assets, errors) = self.renderer.preload_assets(&missing_assets);
-                let ms = sweep_started.elapsed().as_secs_f64() * 1000.0;
-                self.last_preload_ms += ms;
-                self.last_preload_assets += assets;
-                self.last_preload_errors += errors;
-            }
-        }
-
-        let render_started = Instant::now();
-
-        let (surface, report, screen, rendered_now) = if will_render {
-            let out = self.renderer.render(&frame)?;
-            self.last_render_out = Some(out.clone());
-            (out.0, out.1, out.2, true)
-        } else {
-            (
-                self.last_render_out
-                    .as_ref()
-                    .map(|out| out.0.clone())
-                    .ok_or_else(|| Failure::runtime("no cached render output"))?,
-                self.last_render_out
-                    .as_ref()
-                    .map(|out| Arc::clone(&out.1))
-                    .ok_or_else(|| Failure::runtime("no cached render output"))?,
-                self.last_render_out.as_ref().and_then(|out| out.2.clone()),
-                false,
-            )
-        };
-
-        if let Some(state) = &self.state {
-            if rendered_now && self.renderer.is_wgpu() {
-                state.borrow().commit_baked(&report.failed_targets);
-            } else if !skip_frame {
-                state.borrow().discard_baked();
-            }
-        }
-        if let Some(trace) = self.command_trace.clone() {
-            if let Some(frame) = trace.take_pending_snapshot() {
-                if let Some(state) = &self.state {
-                    let snapshot = state.borrow().trace_snapshot();
-                    trace.write_snapshot(frame, &snapshot);
-                }
-            }
-        }
-        write_frame_digest(&mut self.frame_digest, self.frame, &surface);
-        self.write_vm_digest(self.frame);
-        if let Some(dir) = &self.frame_dump_dir {
-            dump_frame_surface(
-                dir,
-                self.frame_dump_frames.as_ref(),
-                self.frame_dump_all,
-                self.frame,
-                &surface,
-            );
-        }
-        self.last_screen = screen;
-        let render_ms = render_started.elapsed().as_secs_f64() * 1000.0;
+        let (frame, tick_ms, surface, report, rendered_now, render_ms, drawable) = self.apply_text_and_render_frame(
+            text_frame,
+            skip_frame,
+            tick_started,
+            t_after_movie,
+            t_after_preload,
+            tick_preload_ms,
+            t_vm,
+            before_vm,
+            pump_ms,
+            commands_pumped,
+        )?;
         if let Renderer::Wgpu { renderer, .. } = &self.renderer {
             renderer.refresh_snapshot_registry();
         }
-
         if let Some(bridge) = &self.capture_bridge {
             bridge.set_last_screen(Some(Arc::clone(&surface)));
         }
-
         let capture_started = Instant::now();
         if let Some(bridge) = &self.capture_bridge {
             let fresh = bridge.0.borrow_mut().observe(&frame);
@@ -362,7 +245,6 @@ impl Engine {
             }
         }
         self.last_capture_ms = capture_started.elapsed().as_secs_f64() * 1000.0;
-
         let out = FrameReport {
             frame: frame.frame,
             ops: report.ops_total as u32,

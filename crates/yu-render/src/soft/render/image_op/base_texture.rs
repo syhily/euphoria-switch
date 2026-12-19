@@ -1,5 +1,12 @@
-use super::*;
+use yu_gfx::CompositorFrame;
+use yu_gfx::ImageTargetBase;
+use yu_gfx::LayerId;
+use yu_gfx::TextureRef;
 
+use crate::soft::render::Snapshots;
+use crate::soft::render::solid_fill_texture_with;
+use crate::soft::texture::Texture;
+use crate::soft::texture::TextureStore;
 pub(crate) fn base_texture(
     textures: &mut TextureStore,
     snapshots: &Snapshots,

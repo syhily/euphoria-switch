@@ -1,5 +1,18 @@
-use super::*;
+use yu_gfx::CompositorFrame;
+use yu_gfx::GfxConfig;
+use yu_gfx::GfxState;
+use yu_gfx::Viewport;
+use yu_render::soft::SoftRenderer;
+use yu_render::soft::Surface;
+use yu_render::soft::TextureStore;
+use yu_vfs::Codec;
+use yu_vfs::MemSource;
+use yu_vm::event::VmEvent;
+use yu_vm::value::Value;
 
+use crate::arg;
+use crate::call;
+use crate::screen_copy_table;
 pub(super) fn compositor_oracle_scenario() -> (TextureStore, CompositorFrame, CompositorFrame) {
     let table = screen_copy_table();
     let mut store = TextureStore::new(Box::new(MemSource::new(Codec::Cp932)), Codec::Cp932, Vec::new());

@@ -11,9 +11,9 @@ use yu_model::event::VmEvent;
 use yu_model::tables::YscmTable;
 use yu_model::value::Value;
 
-use super::alpha_zero_leaf_tests::add;
-use super::alpha_zero_leaf_tests::screen_layer_ids;
-use super::alpha_zero_leaf_tests::state;
+use crate::support::add;
+use crate::support::screen_layer_ids;
+use crate::support::state;
 
 #[test]
 fn lint_and_lint2_queries_match_numbered_and_scalar_writes() {

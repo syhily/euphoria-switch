@@ -6,22 +6,14 @@ use yu_diag::Diag;
 
 use crate::code;
 use crate::container::read_header;
-use crate::container::truncated;
-use crate::container::u16_at;
-use crate::container::u32_at;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum YscfLayout {
     New,
-
     Old,
-
     V292,
-
     V263,
-
     V255,
-
     V500,
 }
 
@@ -86,29 +78,17 @@ fn limit(origin: &[u8], at: u64, what: &str) -> Diag {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Yscf {
     pub version: u32,
-
     pub layout: YscfLayout,
-
     pub width: u32,
-
     pub height: u32,
-
     pub flag_18: u32,
-
     pub image_ext_order: [u8; 8],
-
     pub sound_ext_order: [u8; 4],
-
     pub flag_28: u32,
-
     pub switches: [u8; 8],
-
     pub file_priority_raw: [u32; 7],
-
     pub unknown_34: [u8; 0x14],
-
     pub unknown_48: u32,
-
     pub title: Vec<u8>,
 }
 

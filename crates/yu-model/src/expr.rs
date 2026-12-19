@@ -14,25 +14,18 @@ pub use decode::decode_string_literal_with;
 pub use evaluator::Evaluator;
 pub use instr::const_value_instrs;
 pub use instr::instr_supported;
-use instr::read_i64;
 pub use instr::scan_literal_term;
 pub use instr::single_value_var;
 pub use instr::single_var;
-use instr::split_record;
-use instr::var_of;
 pub use instr::window_literal_unclosed;
 pub use lvalue::LValuePlan;
 pub use lvalue::lvalue_plan;
 pub use simple::simple_expr;
 pub use stack::VarAccess;
 pub use stack::binary;
-use yu_diag::Boundary;
 
-use crate::code;
-use crate::diag;
 use crate::value::Value;
 use crate::value::VarRef;
-use crate::value::VarSpace;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RawInstr {

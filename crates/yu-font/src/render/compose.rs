@@ -2,9 +2,10 @@ use super::paint::Blit;
 use super::paint::dilate;
 use super::paint::paint_gradient;
 use super::paint::paint_solid;
-use super::*;
 use crate::GlyphBitmap;
 use crate::TextStyle;
+use crate::image::GlyphImage;
+use crate::render::rotate_image;
 #[must_use]
 pub fn compose_glyph(base: GlyphBitmap, style: &TextStyle, gradient_range: Option<(f32, f32)>) -> GlyphImage {
     if base.is_empty() {
