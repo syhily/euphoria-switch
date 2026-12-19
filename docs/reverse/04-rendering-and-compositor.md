@@ -1,0 +1,391 @@
+# 04 — Rendering, Dirty Rectangles, Blend Modes, and Compositors
+
+YU-RIS 0.474 (`yu-ris.exe` 2012 SDK build and `game/euphoriaHD.exe` 2014 game build) reverse-engineering reference — sections §8 of the complete reference.
+
+- **Index and full section directory:** [`docs/RE-EUPHORIA.md`](../RE-EUPHORIA.md)
+- **Grades and binary artifacts:** §0.1–§0.2 in [`01-binaries-and-layout.md`](01-binaries-and-layout.md). Section numbers (`§`) are global to the whole reference and are unchanged across volumes.
+
+---
+
+## 8. Rendering: dirty rectangles, compositor, and presentation [S, U, P]
+
+Main scene composition in YU-RIS 0.474 is a **CPU BGRA compositor** followed by a single fullscreen
+upload/present per window. D3D `DXDRAW` per-layer path (`0x40d040` / `0x40d390`) is not used by Euphoria.
+
+### 8.1 Dirty-rect propagation [U]
+
+`0x408320` (`0x408670` game) walks **up** parent pointers (`+0x10`) and unions each ancestor's **own
+image bounds** into that ancestor's dirty rect (not the child's changed sub-rectangle). `0x426b68`
+(`0x426628` game) marks the node and its **ancestors** dirty — not descendants.
+
+`render_dirty_vectors.json` (`run_render_dirty.py`) executes real `0x408320`/`0x426b68` on synthetic
+trees (dirty fields `+0x04` counter, `+0x28/+0x30/+0x38/+0x40` i64 rect, `+0x48` valid, `+0x4a` subtree):
+
+| Case | Observed |
+|---|---|
+| Child `(2,3)` 4×4 inside 8×8 parent | Parent rect `(2,3)–(5,6)`, valid=`1`, subtree=`1`, counter=`1` |
+| Child `(6,6)` 4×4 overhanging 8×8 parent | Parent rect `(6,6)–(9,9)` — **not clipped** to parent size |
+| Child starts at `x=8` (outside) | No update at all (`valid`/`subtree` stay `0`) |
+| Child starts at `x=−2` | Negative origin kept: `(−2,1)–(1,4)` |
+| Two children | Rectangles unioned at each level |
+| Grandparent chain (parent at `(2,3)` 16×16) | Parent gets child rect `(1,1)–(4,4)`; grandparent gets **parent's own bounds** `(2,3)–(17,18)` |
+| Parent entirely outside grandparent | Grandparent skipped, parent still updated |
+| `0x426b68` on parent | Parent `+0x4a=1` and dirty valid=`1`; child remains clean |
+
+Port consequence: wgpu dirty rectangles reach partial uploads only for text layers (`touch_rect` clamps
+them; `draws_incremental_reports_dirty_rect_covering_changes`).
+
+### 8.2 D3D9 presenter blend modes (`MODE`) [S, U]
+
+`render_state_vectors.json` and `render_state_table.tsv` (`run_render_states.py`, run on both builds —
+game presenter `0x40d390`) execute real presenter `0x40d040` against a stubbed D3D9 device for `MODE`
+0–9 and record `SetRenderState` (`vtable+0xe4`), SetTextureStageState (`+0x10c`), SetPixelShader, and
+`DrawPrimitiveUP`. `yu-gfx` consumes `render_state_table.tsv` mechanically
+(`blend_factors_match_0474_presenter_states` and `fixed_pipeline_states_match_0474_presenter_vectors`).
+
+Constants: `SRCBLEND=0x13`, `DESTBLEND=0x14`, `BLENDOP=0xab` (`ADD=1`, `SUBTRACT=2`, `REVSUBTRACT=3`,
+`MIN=4`, `MAX=5`); factors `ZERO=1`, `ONE=2`, `SRCCOLOR=3`, `INVSRCCOLOR=4`, `SRCALPHA=5`, `INVSRCALPHA=6`,
+`INVDESTCOLOR=10`. Recorded fixed-function triples (`SRCBLEND, DESTBLEND, BLENDOP`):
+modes `0, 1, 2, 3, 5, 6, 7, 9` → `(5,6,1), (5,2,1), (1,4,3), (1,3,1), (10,2,1), (2,2,5), (2,2,4), (10,4,1)`.
+
+| `MODE` | Manual name | SRCBLEND | DESTBLEND | BLENDOP | D3D9 colour result | Port CPU `RowKernel` / GPU handling |
+|---|---|---|---|---|---|---|
+| 0 | Normal (`通常`) | SRCALPHA (5) | INVSRCALPHA (6) | ADD (1) | Standard alpha blend | CPU `RowKernel` exact Normal |
+| 1 | Add (`加算`) | SRCALPHA (5) | ONE (2) | ADD (1) | `dst + src·src_alpha` | CPU exact Add kernel; GPU `SrcAlpha/One/Add` (`RENDER-2.0.md` §2) |
+| 2 | Subtract (`減算`) | ZERO (1) | INVSRCCOLOR (4) | REVSUBTRACT (3) | `dst*(1 − src)` | **CPU kernel differs from D3D9**: CPU worker computes `max(src−dst,0)` (§8.3); GPU `wgpu` matches D3D9 (`ZERO / ONE_MINUS_SRC / REVERSE_SUBTRACT`) |
+| 3 | Multiply (`乗算`) | ZERO (1) | SRCCOLOR (3) | ADD (1) | `dst*src` | CPU `lerp(dst, d*s, eff)` |
+| 5 | Screen (`スクリーン`) | INVDESTCOLOR (10) | ONE (2) | ADD (1) | Screen blend | CPU Screen kernel (`Game` full-effect kernel) |
+| 6 | Lighten (`比較(明)`) | ONE (2) | ONE (2) | MAX (5) | `max(dst, src)` | CPU `lerp(dst, max(d,s), eff)` |
+| 7 | Darken (`比較(暗)`) | ONE (2) | ONE (2) | MIN (4) | `min(dst, src)` | CPU `lerp(dst, min(d,s), eff)` |
+| 9 | Exclusion (`除外`) | INVDESTCOLOR (10) | INVSRCCOLOR (4) | ADD (1) | `src*(1−dst) + dst*(1−src)` | CPU Exclusion kernel |
+| 4, 8, 10–18 | Shader-only modes | — (set none of these states) | — | — | Pixel shader path (CreatePixelShader `0x414614` / `0x414970`) | 0 literal corpus sites; explicit diagnostics per mode |
+| Other (incl. 100, 98) | Fallback | SRCALPHA (5) | ONE (2) | ADD (1) | Add blend; vertex alpha forced `0xFF000000` for shader modes and 100/98 per mode switch | — |
+
+`render_state_table.tsv` holds the exact `(SRCBLEND, DESTBLEND, BLENDOP)` triples above. In `yu-gfx`
+(`layer.rs`), modes `4` and `8` issue no fixed-pipeline states and are handled with explicit
+status/diagnostics rather than silently treated as exact fixed-pipeline modes.
+
+When shader mode selected, `0x40d040` picks vertex/pixel shader variants by `mode` range switch (`2–3`,
+`4–7`, `8–15`, `16–31`, `32–63`, `64–127`, `128–255`). Each draw is
+`DrawPrimitiveUP(TRIANGLESTRIP, 2, data, stride=0x54)` (two triangles, 4 vertices, stride 84).
+Function issues `SetPixelShader(0)` and does not call `SetSamplerState`/`SetFVF`/`SetVertexDeclaration`
+(done by device setup).
+
+**Texture stage states** (SetTextureStageState vtable `+0x10c`; stage enums `1 COLOROP, 2 COLORARG1,
+3 COLORARG2, 4 ALPHAOP, 5 ALPHAARG1, 6 ALPHAARG2`; `TEXTUREFACTOR` state `60`):
+- MODE 0: stage 0 `SELECTARG1(TEXTURE)`, alpha `MODULATE(TEXTURE, TFACTOR)`, stages 1/2 `DISABLE`,
+  factor `a << 24` (layer alpha only).
+- MODE 1: stage 0 alpha `MODULATE(TEXTURE, DIFFUSE)`, no factor write.
+- MODE 2: stage 0 `MODULATE(TEXTURE, DIFFUSE)` for colour and alpha, no factor.
+- MODE 3 / 5: stage 0 `MODULATE(TEXTURE, DIFFUSE)` (alpha MODE 3 `SELECTARG1(TEXTURE)` / MODE 5
+  `MODULATE(TEXTURE, DIFFUSE)`), stage 1 `MODULATEALPHA_ADDCOLOR(CURRENT, TEXTURE)` with alpha
+  `SELECTARG1(CURRENT)`; MODE 3 writes factor `0xFFFFFFFF`, MODE 5 none.
+- MODE 6: stage 0 as MODE 5, stage 1 `DISABLE`, no factor. MODE 7: as MODE 3 but stage 1 arg 2 `TFACTOR`
+  and factor `0xFFFFFFFF`. MODE 9: stage 0 as MODE 5, stage 1 `DISABLE`, no factor.
+
+**Corpus usage `[C]`:** 36 `CG` sites specify `MODE` (7 distinct static sets): literal `MODE=0`
+(`es_button.yst` L3105, `es_oprain.yst` L42–43, `es_sprite.yst` L529/5847/5850–5851, `es_cgmode_bgv.yst`
+L425) and `MODE=5` Screen (`es_opsnow.yst` L281–282, with animated `A`); remaining 26 read `MODE` from
+script variables in `es_button.yst`/`es_sprite.yst`. No literal site uses shader-only modes.
+
+### 8.3 CPU scene compositor, frame timing, and sampler states [S, U, P]
+
+#### 8.3.1 Real pipeline [S, U]
+
+Binary imports only `Direct3DCreate9` and has only two `DrawPrimitiveUP` call sites (`0x40d735` SDK /
+`0x40da8b` game under `CG[DXDRAW]`, and `0x411afd` / `0x411e55` final fullscreen quad). Corpus uses
+`DXDRAW` 0 times.
+
+Main frame tick `0x403f2c` (game `0x403fdc`) executes in order:
+
+1. `0x41208c` (`0x4123e4`) pre-tick bookkeeping.
+2. `do { 0x404208 [0x4042b8] } while ([0x7e06c0] != 0)` — scheduler loop (text step `0x404598` /
+   `0x404648`, `WAIT`); rerun flag `[0x7e06c0]` (`0x7e4674` game) loops scheduler before flush.
+3. `0x426c74` (`0x426734`) global E/A flush across root tree.
+4. 4-window loop `0x408618` (`0x408968`) → `0x421911` (`0x421ecd`) recursive CPU scene compositor.
+5. `0x412644` (`0x41299c`) frame pacing and next-frame skip flag `[0x5b3600]` (`0x5b4600`). When set
+   (`FPS[SKIP=1]`), VM and E/A flush still ran but compose, present, and dirty-clear are skipped for
+   that frame and flag consumed (`render_frame_timing_vectors.json` `frame_skip_0x5b3600` — live alpha
+   updated, dirty preserved, flag cleared; also `render_frame_timing_vectors_game.json`).
+6. `0x412748` (`0x412aa0`) fullscreen menu bar check.
+7. 4-window loop `0x40f424` (`0x40f780`) → `0x40f538` (`0x40f894`) → `0x41127c` (`0x4115d4`): uploads
+   single composed CPU buffer of `window+0x124` via `UpdateSurface` and draws one fullscreen quad
+   (`game/yscfg.dat` dword[8] = 1 selects D3D9 present mode 2, GDI `StretchDIBits` fallback).
+8. `0x412858` (`0x412bb0`) present FPS counter → `0x412864` (`0x412bbc`) recursive dirty-state clear.
+
+Group `CG[ID='G/' SX=…]` synchronously runs `0x426c74` flush and `0x421911` compose inside `CG`
+(`render_frame_timing_vectors.json`); group `CGACT` runs flush at entry and composes `in_dl=1` (§7.1.1, §8.3.2).
+
+#### 8.3.2 Composition rules, group canvases, and Z order [U]
+
+Vectors `render_compositor_vectors.json` and game counterpart files (`run_render_compositor.py`; structural leaves
+identical across builds, 7 differing pixel leaves confined to the two kernels changed in 2014 per
+`render_compositor_vectors_game_diff.json`), `group_canvas_history_vectors.json`
+(`run_group_canvas_history.py`, identical on both builds):
+
+- **Siblings and Z:** stored in ascending signed 64-bit Z by `0x457c44` (`0x459df4` game), strict `<`
+  (equal Z appends at tail). `CG[Z=…]` calls `0x429ecc` (`0x429954` game) to **unlink and reinsert at tail
+  of target Z bucket even when Z is unchanged** (port `reinsert_z_tail`, test
+  `cg_z_update_reinserts_at_tail_of_target_z_bucket`).
+- **Occluder cull:** `0x421911` scans tail-to-head for a topmost full-cover opaque Normal occluder
+  (`MODE=0`, `A=256`, `flag7e=0`); if found, skips dirty-rect zeroing and lower siblings.
+- **Skipped layers:** skips `E=0`, `A=0`, `0×0` (including unsized/zero-dim groups and their children),
+  and `TA=0` masked layers.
+- **Groups:** recurse in **post-order** with `in_DL = 1`, forcing `child_group->img+0x7e = 0` — child
+  group composites into parent as **opaque** surface ignoring per-pixel alpha (modulated by group `A`
+  and optional `T/TID/TA` mask). Empty visible groups clear their canvas and cover parent in black
+  (port `empty_visible_group_covers_its_parent_with_black`); hidden `E=0` groups skip parent draw but
+  still refresh dirty child buffers when dirtied via `0x426b68`, reusing retained canvas when shown.
+- **Group canvas history:** when group dirty rect is valid, `0x421911` clamps it to canvas and zeroes it
+  before redrawing visible children (becomes black zeros, never stale pixels); child change propagates
+  old+new bounds union to group. Clean group is not recomposed (sibling-only dirt reuses its canvas).
+- **Child coordinates and clipping:** child `(x, y)` are parent-local integer coordinates clipped by
+  `0x4227c0` with sub-rect dirty preservation. `TSX`/`TSY` unread by `CG`; `FX..FPY` belong only to
+  unused `DXDRAW`.
+
+Synchronous Unicorn compositor harness `reverse/scripts/uc_compositor.py` (and game twin
+`uc_compositor_game.py`) loads real PE via `common.new_uc()` (`0x027F` x87 word), runs startup init
+(`0x403254` CPU levels, `0x453650` blend init, `0x458cd5` startup), sets `DAT_005966f4 = 1`, and hooks
+`SetEvent`/`WaitForSingleObject` IAT slots with a synchronous trampoline calling real workers
+(`0x41cf04`/`0x41cdc4`/`0x41cccc`/`0x41cb9c`, plus image workers `0x0b`/`0x15`/`0x29` where needed) inline.
+No D3D/GDI calls occur in `0x421911`.
+
+Out-of-scope D3D details: texture tiling (`0x40b438`), `D3DFORMAT`/mip chains/`LockRect`, `DXDRAW`
+(`0x40d040`), `FX..FPY`, `TSX/TSY`, `RID`, shader blend modes 4/8/10–18.
+
+#### 8.3.3 Integer CPU blend kernels and build differences [U]
+
+Evidence: `cpu_blend_grid.tsv` / `cpu_blend_rows.tsv` / `cpu_blend_capture.tsv` and game twins
+(`run_cpu_blend_grid.py`, reference model `blend_reference.py` with 0 mismatches on 24,316 pixels; game
+`cpu_blend_grid_game_diff.json` and `cpu_blend_mm3_game.json`), plus `p1_math3d_and_blends_vectors.json`.
+
+Per row call `kernel(dst_row, src_row, A, w*4)` with slot `A>>8` and `A=0` scheduling no job. Port surfaces
+are RGBA; evidence rows are BGRA converted before reaching kernels. Port `RowKernel` in
+`crates/yu-gfx/src/surface/kernels/row_kernel.rs` and `kernels/blend.rs` models `KernelBuild::{Sdk, Game}`
+and **ships `KernelBuild::Game`** (`soft/render.rs` and GfxState `surface/composite.rs`).
+
+**Scalar kernels** (`d + ((T[d][s] − d) * eff >> 8)` with `sarl`):
+- Targets `T`: Multiply `floor(d*s/255)`, Screen `d+s−T`, Exclusion `d+s−2T`, Lighten/Darken `max`/`min`,
+  Difference `|d−s|`, Divide `min(255, s*255/d)` with `d=0 → 255`. Add target `min(d+s, 255)`; Subtract
+  target `max(s−d, 0)` (CPU kernel `0x414cc4` SDK / `0x415020` game).
+- `eff = ((sa + 1) * A) >> 8` (`sa + 1` when `A >= 256`) for per-pixel path (`flag7e=1`).
+- Opaque kernels (`flag7e=0`) write all 4 bytes; per-pixel kernels (`flag7e=1`) write B/G/R only and
+  leave alpha untouched (`full` scalar per-pixel `eff = sa + 1`). Identical in both builds for scalar
+  formulas except where MMX path is selected.
+
+**MMX kernels (what the game runs) and SDK vs game differences:**
+- **Normal opaque (`flag7e=0`):** `A < 128` → `d + ((s−d)*A >> 8)`; `A = 128` → `pavgb` `(d+s+1)>>1`;
+  `A > 128` → `s + ((d−s)*(256−A) >> 8)` (same both builds).
+- **Normal per-pixel `A < 256`** (`0x401d8c` SDK): with `e = (A·sa) >> 8`:
+  - SDK: `hi(s*e) + hi(d*(e ^ 0xFF))` (weights sum to 255).
+  - **Game:** `hi(s*(e+1)) + hi(d*((e ^ 0xFF)+1))` (weights sum to 256).
+- **Normal per-pixel `A >= 256`:**
+  - **SDK `0x4020d4`:** folds `(sa<<8) | src_R` into every channel (`out_c = hi(s_c*f) + hi(d_c*(f^0xFF00))`,
+    where `hi` is high word of product — a fully opaque pixel is not an exact copy).
+  - **Game `0x4020f8`:** clean per-channel `sat((s_c*(sa+1))>>8 + (d_c*(256−sa))>>8)` computed via
+    `pmulhuw` on destination words in `mm3` without clearing `mm3` first: after pixel `k`, `mm3` holds
+    `[pB,pG,pR,pA]`, and pixel `k+1`'s `punpcklbw` interleaves its low 4 bytes `[lo(pB),hi(pB),lo(pG),hi(pG)]`
+    with `[dB,dG,dR,dA]`, putting `(dB<<8)|lo(pB_prev)` in the B word and `(dR<<8)|lo(pG_prev)` in the R
+    word (B/R ±1 carry from second pixel of pair on; G/A carry zero high bytes; `mm3` threads across a
+    job's row calls and starts from prior kernel state — recorded job-entry state in
+    `cpu_blend_mm3_game.json` is `0` for every cell). Port `RowKernel` applies this carry per physical
+    channel on RGBA surfaces (mapping verified against `cpu_blend_rows_game.tsv` via both `RowKernel`
+    and `draw_image`).
+- **Full-effect Screen:** SDK `d+s−(d*s>>8)` → **game `0x4028c4`** `d+s−(d*(s+1)>>8)` (`paddusw` before
+  `pmulhuw`/`psubusw`), both with previous-pair product leakage in B/R (`mm0/mm2` never cleared).
+- **Other MMX:** opaque Add `min(255, d + (s*A >> 8))`; full-effect Multiply `d*(s+1) >> 8`;
+  Lighten/Darken `pmaxub`/`pminub` over all four bytes (dst alpha gets `max(d_a,s_a)`/`min`); Subtract
+  `max(src−dst, 0)` zeroing dst alpha.
+- **Row shape:** Normal kernels run scalar head pixels until dst pointer 8-byte aligned and a scalar
+  tail when `w` odd; Multiply full runs one pixel per iteration.
+
+`render_compositor_vectors_game_diff.json` records 7 pixel leaves differing between SDK and game runs
+(attributable to these changed kernels; game `r2_cpu_blend_modes` matches `KernelBuild::Game`).
+
+**Sampler and present (`render_sampler_vectors.json`):** `0x4599f8` (`0x45ba18` game) programs
+`MAGFILTER=LINEAR`, `MINFILTER=LINEAR`, `MIPFILTER=POINT`, `ADDRESSU/V=CLAMP` on stages 0–2 from defaults
+`0x5966e4=1, 0x5966e8=1, 0x7e01e0=0` and `FVF=0x444` for present mode 2. Present scaling `0x41127c` modes
+`0–3` (`0x7e046c` = 0 centered 1:1, 1 fit-width, 2 fit-height, 3 stretch; plus D3D half-texel bias) are
+Windows desktop policies. Switch port uses `fit_viewport` (`crates/yu-host/src/viewport.rs`, 4:3
+centered letterbox/pillarbox to 1280×720 / 1920×1080 with linear filtering, no `-0.5` bias) and
+`TextureFilter::engine_settings(Linear, Linear, Point)` (`crates/yu-engine/src/engine.rs`).
+
+**Residuals (`render_residual_vectors.json`):** `CGINFO[COLOR]` local-coordinate bounds and
+`B | G<<8 | R<<16` packing and `SAVE` thumbnail serializer (`0x445b34` + real zlib `0x482b04`) verified
+byte-identical round-trip for 2×2 and 112×84 (§7.9, §9). `p1_word_font_math_win_vectors.json` and game counterpart files
+(`run_p1_word_font_math_win.py`) record the game-only `MATH3D` 1.28 scale difference (§15.6).
+
+**Replay oracle and 16-scenario frame matrix** (`RE-GOAL.md` holds harness detail): real CPU compositor
+root `0x421904` (SDK) / `0x421ec0` (game) on root window with opaque-black prefill compares against soft
+`last_surface` RGB digests (`EUPHORIA_FRAME_DIGEST`). Across 16 scenarios game build strict RGB matches
+100% of non-GDI frames (`boot-title` 780/780, `title-config` 540/540, `full-run` 540/540, other 13
+917/917 each); SDK matches `boot-title`/`title-config`/`full-run` and has the documented 127-frame
+kernel-build delta (frames 621–747, max delta 1) in the other 13. Post-`CGACT TEXT` frames are
+`pixel_not_comparable["gdi-text"]`. Port CPU rendering is verified exact against game vectors; GPU
+keeps its explicit contract (§8.3.4 and `RENDER-2.0.md` §2).
+
+#### 8.3.4 Explicit port contracts vs closed items [S, U, P]
+
+| Item | Engine 0.474 (both builds unless noted) | Port status / contract |
+|---|---|---|
+| CPU Normal/Add/Screen/Lighten/Darken/Subtract kernels | Integer `RowKernel` rules above (`KernelBuild::Game`) | **Closed** in soft and `GfxState` composites |
+| wgpu fixed-function blend | Uses fixed-function `blend_state` (`pipelines.rs`) + `src_mode` reduction | Explicit GPU contract (`RENDER-2.0.md` §2) |
+| GPU `MODE=2` Subtract | D3D9 `dst*(1−src)` vs CPU `max(src−dst,0)` | wgpu matches D3D9 (`Zero / OneMinusSrc / ReverseSubtract`); CPU paths use `RowKernel` |
+| GPU `MODE=1` Add (`flag7e=1`) | CPU `dst + ((min(dst+src,255)−dst)*a >> 8)` | wgpu uses `SrcAlpha / One / Add` (avoids dst ping-pong; explicit contract) |
+| `MEIDO`, `MID`, mask transitions Normal | §7.10/§7.8/§8.4 integer formulas | Exact on CPU (`meido_channel`, `FrozenSurface::masked`, `mask_transition_normal`); GPU Normal masked keeps coverage passes (§8.4) |
+| Screen mapping | Windows `0x41127c` modes 0–3 | Switch contract `fit_viewport` (4:3 centered, linear) |
+| Transparent flag plumbing | `TextureStore::has_alpha_channel` + `Layer::alpha_aware`; `FILE=''` clear | Verified by `soft_screen_blend_pixels`, `empty_canvas_composites_opaque_like_job_0x65`, `soft_glyph_copy_pixels` |
+
+### 8.4 Mask transitions `CG[T/TID/TA]` in CPU compositor [S, U, P]
+
+Compositor rebuilds a 256-entry `i32` LUT at **`0x767060` (SDK) / `0x768e00` (game)** (`[S]` verified:
+SDK compositor `0x421911` writes at `0x421f77`/`0x421f94`/`0x42214c`/`0x422381`, game compositor `0x421ecd`
+references `0x768dfc`/`0x768e00`). This is the **same global 256-entry buffer address also used by
+`TRANSITION2`** (§7.6.2), shared across sequential non-overlapping operations. Inputs are live `T`
+(`word +0x7a` SDK / `+0x82` game), `TA` (`word +0x7c` / `+0x84`), and layer alpha `A` (`word +0x78` / `+0x80`).
+**17,920 LUT entries** (`total_lut_entries_verified: 17920` = 70 parameter combinations × 256 entries) match
+the model in `p0_transition_mask_vectors.json`, and `p0_transition_mask_vectors_game_diff.json` reports
+**`identical_cases: 3`** (all 3 groups `lut_and_polarity`, `kernel_edges`, `mid_channel_and_ctor_defaults`
+identical on game).
+
+**LUT weight formula (`eff`)** — verified in Python against all 7 `T/TA/A` `lut_samples_0_64_128_255` vectors
+at indices `[0, 64, 128, 255]` with **0 mismatches** (the values stored in the LUT are already scaled by
+layer `A`):
+
+```text
+t = clamp(T, 0, 256);  la = clamp(A, 0, 256)
+raw(m) = 0                                                            if t <= 0 or la <= 0
+       = 256                                                          if t >= 256
+       = (0 if m < 256 - t else 256)                                  if TA >= 256
+       = min(((m*TA)>>1) + ((TA>>1)*t) - 128*TA + t, 255) + 1         otherwise
+       # `min(v, 255)` only clamps above: negative v stays negative (e.g. raw(0) = -8063 for T=128, TA=128)
+eff(m) = (raw(m) * la) >> 8                                           # arithmetic >> 8 (`sar` at 0x421f9d)
+```
+
+**Layer skip and job selection in compositor `[S]`** (`0x421b13`–`0x4225cf`, `job` IDs stored to job slot
+`[0x791464 + stride]`):
+- Pre-checks before pixel blend (`0x421b2d`–`0x421b5d`): live `E` byte (`+0x81`) == 0 or live `A` word (`+0x78`)
+  == 0 skips the layer. Then `img+0x4c` string first byte is checked (`movsx edi, byte [ecx]` where `ecx =
+  [ebx+0x4c]` at `0x421b4b`–`0x421b4e`):
+  - If byte at `[img+0x4c]` is `0`: `T` is **not** tested and flow continues at `0x421b62` (note
+    `uc_compositor.py`'s `add_node` sets `img+0x4c` to `mask_str`, which is empty `""` when `mask_name=""`
+    and non-empty `"M"` when a mask layer name is set).
+  - If byte at `[img+0x4c]` is non-zero: `word [img+0x7a]` (`T`) is tested and `T == 0` skips the layer
+    (`0x421b52`–`0x421b5d`).
+- After dirty-rect and bounds checks (`0x421b62`–`0x421c11` area), on the non-`flag7e` path (`byte [img+0x7e] != 1`
+  at `0x421da7`, where `+0x7e` is `flag7e` in engine while harness writes `flag7e` there too):
+  - If `T >= 256` (`movsx ecx, word [ebx+0x7a]; cmp ecx, 0x100; jl 0x421f04` at `0x421db9`–`0x421dc3`):
+    sets job **`0x65`** at `0x421dd8` (unmasked blend) — so `T >= 256` ignores the mask (`op_ta256_t64_a128`
+    / `op_ta256_t64` in `r2_mask_transition_tid_ta`).
+  - If `T < 256` (`0x421f04`): compares layer dimensions `img->w/h` (`+0x70/+0x74`) against mask dimensions
+    (`0x421f04`–`0x421f2a`), then reads `TA` (`word [ebx+0x7c]` at `0x421f30`) and layer `A`:
+    - `TA != 256`: builds LUT with `TA != 256` branch formula and scales by `A` (`0x421f47`–`0x421faf`), job
+      **`0x66`** (`0x421fc0`) when `flag7e == 0` (job **`0x68`** stored into `[0x791464]` at `0x4221ec` on the `flag7e == 1` branch starting `0x4221c5`–`0x4221dd` condition).
+    - `TA == 256` (`cmp eax, 0x100; je 0x4220f6` at `0x421f3c`–`0x421f41`): hard-threshold LUT branch at
+      `0x4220f6` (`T` threshold `m < 256 - T` → `0`, else `256`, scaled by `A`).
+
+**Worker dispatch and exact pixel kernels `[S, U]`** (verified by executing these machine-code functions
+directly in Unicorn and matching all 6 `kernel_edges` rows pixel-for-pixel on SDK and game):
+
+- **Job `0x66` worker `0x41cdc4`:** selects function pointer from table `0x7876a0` indexed by
+  `mode*8 + (A >> 8)*4` (`0x41ce3d`–`0x41ce51`), calls it with **6 stack args `(dst_row, src_row, mask_row, T,
+  TA, byte_count)`** (`0x41cec6`–`0x41cedb`):
+  - For `MODE = 0` and `A < 256` (`A >> 8 == 0`): table entry = **`0x414854`** (game twin **`0x414bb0`** at
+    table `0x789440[0]`). Machine code (`0x414854`–`0x4148f5`):
+    reads `w = LUT[mask_blue]` where `mask_blue` is **mask byte `+0` (`[eax + mask_row]` at byte offset
+    multiple of 4, `0x41487c`–`0x414880`)**; skips pixel when `w <= 1` signed (`cmp ebp, 1; jle skip`);
+    otherwise for **3 colour bytes only** (`c = 0, 1, 2`):
+    `out[c] = dst[c] + (((src[c] − dst[c]) * w) >> 8)` (arithmetic `sar 8`, low byte stored), **alpha byte
+    `+3` untouched**! Reproduced `t128_ta65_a128_op` `[[20,40,60,255],[20,40,60,255],[45,60,75,255],[120,120,120,255]]`
+    exactly via Unicorn with `eff` LUT.
+  - For `MODE = 0` and `A >= 256` (`A >> 8 == 1`, i.e. `A = 256`): table entry = **`0x414830`** (game twin
+    **`0x414b8c`**, verified as `0x789440[1]` / `0x7876a4` slot). Wrapper `0x414830` forwards the 6 stack
+    args `(dst_row, src_row, mask_row, T, TA, byte_count)` unchanged to **`call [0x5b349c]`** (game pointer
+    global `[0x5b449c]`). Pointer global initialization writes `0x4030d8` at level 1 (`0x4032ec`) and
+    `0x402f40` at levels 2 and 3 (`0x4033e5` / `0x4034de`); both bodies verified `[S, U]`:
+    - **`0x402f40` (SDK) / `0x402fe4` (game) non-LUT MMX path (`TA != 256`):**
+      - Setup (`0x402f5e`–`0x402f75`): `ecx = TA >> 1` (signed `sar 1`), `mm6` = `ecx` low 16 bits repeated
+        per 16-bit lane (`shl 16; add` pattern), `eax` = `T + T*(TA>>1) − (TA << 7)` (32-bit arithmetic),
+        `mm5` = `u16(eax)` repeated per 16-bit lane, `mm4` = `1` per 16-bit lane (`0x00010001`).
+      - Per 8-byte mask block (`0x402fcb`–`0x40303d`): `w_raw[c] = (m[c] * (TA>>1) + (T + T*(TA>>1) − 128*TA)) & 0xFFFF`
+        for each mask byte `m[c]` (`c` indexes the 4 bytes of each pixel, **all 4 bytes including alpha**);
+        `packuswb` saturates signed 16-bit `w_raw` to `0..255` (`w_sat`); unpacked `w_sat` is incremented
+        by `1` (`paddw mm2, mm4`) giving **`w2 = w_sat + 1`** (`1..256`).
+      - First 4 pixels of each MMX block pair use `punpcklbw mm1, mm3` (`0x402fec`) where `mm1` is **not
+        zeroed inside the kernel**: its low 4 bytes before unpack form bits `0..7` of `s_eff` while
+        `src` byte goes to bits `8..15` (`s_eff = (mm1_byte | (src_byte << 8)) & 0xFFFF`). The next 4
+        bytes of the block pair use `movd mm3, src` (zero-extended `mm3`) with clean `s_eff = src_byte << 8`.
+        In job `0x66` caller `0x41cdc4` (game `0x41d290`), `mm1` is not loaded with a constant before
+        `call eax` (`0x41cedb`), so those first 4 byte lanes depend on prior MMX register contents
+        (`[S]` machine-code fact).
+      - Output per byte lane: `out = sat_u8(dst + ((s_eff * w2) >> 16) − ((dst << 8) * w2 >> 16))`
+        (`pmulhuw`, `paddw`/`psubw`, `packuswb` — written to all **4 bytes including alpha**). When
+        `mm1` low bytes are zero (`s_eff = src << 8`), this simplifies to
+        `out = sat_u8(dst + ((src*w2) >> 8) − ((dst*w2) >> 8))`. Python transcription of these exact MMX
+        lane semantics matches direct Unicorn execution of `0x402f40` **bit-for-bit** across multi-block
+        32-byte runs with arbitrary initial `mm1` for `TA ∈ {0, 65, 128, 255}` (`[U]` reproduced read-only).
+    - **`TA == 256` branch (`0x4030b0` → scalar helper `0x4030d8` entry `0x4030e4` SDK; game twin helper
+      `0x403188` — game instruction start verified):** builds LUT via `w = [0x767060 + 4*mask_byte]`
+      (nonzero LUT path) and for `w > 1` computes for **3 colour bytes only** (`c = 0, 1, 2`):
+      `out[c] = dst[c] − (((dst[c] − src[c]) * w) >> 8)` (identical algebra to `dst + ((src − dst)*w)>>8`),
+      **leaving byte `+3` (alpha) untouched** (`0x40311c`–`0x403166` never writes `+3` in the `TA == 256`
+      branch).All four bytes **including alpha** are written (verified: `t128_ta65_a256_op_alpha` with `dst alpha=200`,
+    `src alpha=128` outputs alpha `128` on all 4 pixels — alpha is written from the blend, not preserved!).
+  - **Job `0x68` worker (`0x41cb9c`)** (`MODE = 0` → table `[0x787740]` = **`0x4148f8`**, game reads LUT at
+    `0x768e00`): per-pixel path (`flag7e = 1`), disassembly `0x4148f8`–`0x4149a1`: reads `w = LUT[mask_blue]`
+    (`0x414924`–`0x414928`, mask Blue byte), skips when `w <= 1` (`cmp ecx, 1; jle` at `0x414932`/`0x414935`),
+    otherwise for `c = 0, 1, 2` computes
+    `out[c] = dst[c] + (((src[c] − dst[c]) * (src[3] * w)) >> 16)` (`src[3]` is `src` alpha byte at `+3`,
+    loaded at `0x414937` from `[esi + eax − 1]` with `eax` pre-incremented by 4; `imul` by `w`, `sar 0x10`,
+    `add` to `dst[c]`), and **leaves alpha byte `+3` untouched** (`0x414937`–`0x414983` never writes
+    `[...+3]`). Executing `0x4148f8` with `eff` LUT reproduced both `flag7e = 1` rows of `kernel_edges`
+    (`t128_ta65_a256_al` and `t128_ta65_a128_al`) **bit-for-bit**, and on game the twin kernel leaves alpha
+    untouched identically (`p0_transition_mask_vectors_game_diff.json` `kernel_edges` identical).
+
+**Recorded `kernel_edges` reference rows (`p0_transition_mask_vectors.json`)** — masks per pixel are
+BGRA `[0,0,255,255], [64,0,191,255], [128,0,127,255], [255,0,0,255]` (`mask Blue` byte 0 values `0, 64, 128,
+255`; `mask byte 2` values `255, 191, 127, 0` for per-channel `A=256` kernel), `dst = (20,40,60,dst_a)`,
+`src = (220,200,180,src_a)`, `T=128` (except last `192`), `TA=65`:
+
+| Vector key | Params (`A`, `flag7e`, `src_a`, `dst_a`) | Job | Recorded output BGRA pixels (also identical on game) |
+|---|---|---|---|
+| `t128_ta65_a256_op` | `A=256, flag7e=0, src_a=255, dst_a=255` | `0x66` | `[20,40,180,255]`, `[20,40,180,255]`, `[20,40,60,255]`, `[220,40,60,255]` |
+| `t128_ta65_a128_op` | `A=128, flag7e=0, src_a=255, dst_a=255` | `0x66` | `[20,40,60,255]`, `[20,40,60,255]`, `[45,60,75,255]`, `[120,120,120,255]` |
+| `t128_ta65_a256_op_alpha` | `A=256, flag7e=0, src_a=128, dst_a=200` | `0x66` | `[20,40,180,128]`, `[20,40,180,128]`, `[20,40,60,128]`, `[220,40,60,128]` (alpha overwritten to `128`) |
+| `t128_ta65_a256_al` | `A=256, flag7e=1, src_a=255, dst_a=255` | `0x68` | `[20,40,60,255]`, `[20,40,60,255]`, `[70,80,90,255]`, `[219,199,179,255]` (alpha kept `255`) |
+| `t128_ta65_a128_al` | `A=128, flag7e=1, src_a=128, dst_a=255` | `0x68` | `[20,40,60,255]`, `[20,40,60,255]`, `[32,50,67,255]`, `[70,80,90,255]` (alpha kept `255`) |
+| `t192_ta65_a256_op` | `A=256, flag7e=0, src_a=255, dst_a=255` | `0x66` | `[20,40,180,255]`, `[70,40,180,255]`, `[220,40,180,255]`, `[220,40,60,255]` |
+
+Constructor defaults (`mid_channel_and_ctor_defaults` in `p0_transition_mask_vectors.json`, identical on
+game): image constructor sets `live_e = 1, live_a = 256, t(+0x7a) = 256, ta(+0x7c) = 0` — so default `TA` is
+`0` (uniform fade transition softness `0`, not `256` hard threshold; at `TA = 0` and `T = 128`, LUT `raw`
+formula gives `min(0 + 0 − 0 + 128, 255) + 1 = 129`, matching `t128_ta0_a256` sample `[129, 129, 129, 129]`).
+Also `mid_sets_flag7e: 1` (`CG[MID]` sets `flag7e = 1` and copies mask bytes).
+
+Port `[P]`: `mask_transition_normal` implements the Normal masked CPU behavior in soft `draw_image` /
+`GfxState` composites (`mask_transition_normal_matches_kernel_edges_evidence`,
+`mask_transition_tid_ta_matches_0474_compositor_vectors`, `composite_masked_transition_matches_compositor_evidence`,
+`soft_masked_transition_pixels`); GPU `transition_mask_normal.wgsl` uses fixed-function coverage passes
+(alpha writes disabled on GPU — explicit GPU contract, §8.3.4).
+
+### 8.5 `CGINFO` hit testing and keyword slots [U]
+
+`CGINFO` (`0x437600` SDK / `0x437114` game) with `ONMOUSE`/`ONMOUSE2`/`ONMOUSE3`
+(`p0_cginfo_vectors.json` and game counterpart files — game run `p0_cginfo_vectors_game.json` leaf-identical apart
+from keyword index slots below):
+
+- Query point is window cursor (`window+0x2ac`/`+0x2b0`) or explicit `SET`/`SET2` override. First checked
+  against **window client size** (`0..w_win−1`, `0..h_win−1`), then converted to layer-local coordinates
+  by subtracting the layer's own `X`/`Y` **and every ancestor group's `X`/`Y`** (parent walk stops at
+  root whose name pointer is NULL).
+- Out-of-window or negative or `>= w_img`/`>= h_img` local coordinates return **`-1`**.
+- Packing: `ONMOUSE` → `B | G<<8 | R<<16`; `ONMOUSE2` → alpha byte; `ONMOUSE3` → `A<<24 | R<<16 | G<<8 | B`.
+  **`E=0` and `A=0` do not gate the result** (`cginfo_onmouse_of_a_hidden_transparent_layer_answers_its_own_pixel`).
+- `TRIM` writes four LET targets (alpha bounding box); `COLOR` uses local `SET/SET2` coordinates with
+  same `B | G<<8 | R<<16` packing and `-1` bounds rule (§7.9).
+- **Keyword numbering difference:** game inserted `LINT2` at keyword 20 of `CGINFO`, so handler reads
+  `LET`, `SET`, `SET2` at keyword indices **`21/22/23` on game** vs **`20/21/22` on SDK**
+  (`arg_types` base `0x660ca0` SDK / `0x662a40` game, `0x7e46a0` game window table — verified by
+  `check_game_addresses.py` `keywords` 3/3 via `derived_displacement`). Port resolves keywords by name
+  (unaffected). Harnesses must use game slots on game; `run_p4_replay_oracle.py` `oracle_args` maps
+  trace 2014 slots `21/22/23` to SDK `20/21/22` for SDK replays.

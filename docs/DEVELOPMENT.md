@@ -1,14 +1,12 @@
 # Development
 
-Host development happens at the repository root (the cargo workspace root). The pinned nightly
-applies automatically through `rust-toolchain.toml`.
+Host development runs at the repository root (the Cargo workspace root) with the pinned nightly from
+`rust-toolchain.toml` (`nightly-2026-11-25`).
 
-`cargo fmt` needs the nightly rustfmt: a stable one ignores the nightly-only options in
-`rustfmt.toml` (`group_imports`, `imports_granularity`, `comment_width`, `wrap_comments`,
-`format_code_in_doc_comments`) and prints `unstable features are only available in nightly channel`
-warnings. `cargo`, `cargo-fmt` and `rustfmt` must resolve to the rustup proxies in `~/.cargo/bin`
-(a Homebrew `rust` earlier in `PATH` shadows them), and the pinned toolchain needs its `rustfmt`
-component (`rustup component add rustfmt --toolchain nightly-2026-11-25`).
+`cargo fmt` needs the nightly rustfmt: a stable toolchain ignores the nightly-only options in
+`rustfmt.toml` and warns about unstable features. `cargo`, `cargo-fmt`, and `rustfmt` must resolve to
+the rustup proxies in `~/.cargo/bin` (a Homebrew Rust earlier in `PATH` shadows them), and the pinned
+toolchain needs its `rustfmt` component (`rustup component add rustfmt --toolchain nightly-2026-11-25`).
 
 ## Checks
 
@@ -16,134 +14,150 @@ component (`rustup component add rustfmt --toolchain nightly-2026-11-25`).
 cargo fmt --all --check
 cargo check --workspace --all-targets --locked
 cargo test --workspace --tests
+python3 tools/check_rust_layout.py
+python3 tools/check_crate_layers.py
 ```
 
-`--tests` skips doctests: there are no doc comments to test. In `yu-backend-deko3d` the AArch64
-register read and the libnx import are compiled only for the targets that provide them, so its unit
-tests also run on an x86 host.
+`--tests` skips doctests. Tests are integration tests under `crates/<crate>/tests/` (not `src/` unit
+tests), so run package tests without `--lib` unless you specifically intend to filter to the library
+target.
 
-A few `yu-save` tests are `#[ignore]`d and require local sample corpora (`YURIS_*`
-environment variables). The AOT tests in `yu-vm` compile only when `YU_AOT_RS` points at a
-`yu-aot` build, which sets the `yu_aot` cfg they are gated on:
+A few `yu-save` tests are `#[ignore]`d and need local corpora (`YURIS_OFFICIAL_SAVE`, `YURIS_*`). The
+AOT tests in `yu-vm` are compiled only when `YU_AOT_RS` points at a `yu-aot` output pair, which enables
+the `yu_aot` cfg in `crates/yu-vm/build.rs`:
 
 ```bash
 cargo run --locked -p yu-aot -- game target/yu-native.rs
 YU_AOT_RS="$PWD/target/yu-native.rs" cargo test -p yu-vm
 ```
 
-`yu-render`'s backend tests are gated on their features: `cargo test -p yu-render --features
-backend-soft,backend-wgpu`.
+`yu-render` backend tests are gated on features:
+`cargo test -p yu-render --features backend-soft,backend-wgpu`.
 
-## Test layout
+### Game-data smoke tests
 
-Tests live in `crates/<crate>/tests/`, never under `src/`. The tree mirrors `src/`: the tests
-for `src/foo.rs` are in `tests/foo.rs`, the tests for `src/foo/bar.rs` are in `tests/foo/bar.rs`
-with the test crate root at `tests/foo/main.rs`, and tests of the crate root go to
-`tests/<crate>.rs`. Every entry file is one integration test crate; the lib is built without
-`cfg(test)`, so items under test are `pub` and test-only helpers live in the test files. The one
-exception is the `euphoria-perf` binary under `yu-devtools/src/bin/perf/`: a binary target cannot
-be imported by an integration test, so its unit tests stay in the files they cover.
-
-`yu-test-support` is the shared dev-dependency. `evidence!("name.flat.tsv")` reads
-`reverse/evidence/` rows, `repo_str!`/`repo_bytes!` include a repository-relative file, and
-`yu_test_support::evidence::{get, ints, floats, ...}` decode the rows. All of them anchor at the
-crate's `CARGO_MANIFEST_DIR`, so moving a test file never breaks a path.
-
-Large modules are split by responsibility into submodules (`yu-gfx/src/state/`, `yu-vm/src/vm/`,
-`yu-render/src/wgpu/plan/`, ...). The parent re-exports the public items, so existing paths keep
-working; members that only sibling modules need are `pub(super)` or `pub(crate)`. Name a split
-file after what it holds (`cg/apply.rs`, `frame/order.rs`, `handlers/control/loops.rs`), never
-after the type it implements (`vm.rs`, `gfx_state.rs`) or with a `_group` suffix; when a module
-only forwards to children, fold it into its parent instead of keeping an empty `impl` shell.
-Per-format siblings sit under a namespace module (`yu-format/src/script.rs`, `image.rs`,
-`movie.rs`, `save.rs`), and a type several siblings need (`FaceId`, `Clear`) gets its own module
-so they do not cycle. Test crates follow the same rule: a large `tests/foo.rs` becomes
-`tests/foo/main.rs` plus themed `tests/foo/<topic>_tests.rs` files, and shared helpers stay in
-the crate root as `pub` items.
-
-`python3 tools/check_rust_layout.py` (also run by the pre-commit hook) enforces the layout: no
-test code under `src/`, no direct `reverse/evidence` path outside `yu-test-support`, and a
-300-line limit for handwritten `.rs` files in `src/` and `tests/`. Files that still exceed the
-limit are listed explicitly in the script's exemption lists, each with its reason (data table,
-bindgen output, single `hal` trait impl); split one, then remove its entry.
-
-For the desktop save/load smoke test, run from the repository root with local game data and a Metal or GL adapter. It uses a temporary save directory under `target/`, checks the on-disk thumbnail against the full-resolution scene frozen when the menu opens, restarts the engine, loads the first player slot and checks scenario progress and text.
+Desktop save/load smoke tests need local game data, a Metal or GL adapter, and (for AOT / resource
+lifecycle cases) native AOT outputs and `ps`. They run from the repository root; the binaries live in
+`crates/yu-devtools/tests/`:
 
 ```bash
-cargo run --locked -p yu-aot -- game target/save-smoke.rs
-YU_AOT_RS="$PWD/../target/save-smoke.rs" cargo test --profile fast --locked -p yu-devtools --test save_roundtrip -- --ignored
+cargo run --locked -p yu-aot -- game target/yu-native.rs
+export YU_AOT_RS="$PWD/target/yu-native.rs"
+cargo test --profile fast --locked -p yu-devtools --test save_roundtrip -- --ignored --test-threads=1
+cargo test --profile fast --locked -p yu-devtools --test resource_lifecycle -- --ignored --test-threads=1
+cargo test --profile fast --locked -p yu-devtools --test normal_runtime_parity -- --ignored --test-threads=1
 ```
 
-After building a bundled NSP, use the staged RomFS to test the translation and resources selected for that package. `YU_SMOKE_GAME` accepts an absolute path or a path relative to the repository root. It defaults to `game/`; an explicit directory must contain `pac/bn.ypf`. Saves still go to temporary directories under `target/`.
+`save_roundtrip` checks thumbnail capture against the scene frozen when the save menu opens, restarts
+the engine, and verifies loading the first player slot and resuming. After packaging a bundled NSP, pass
+`YU_SMOKE_GAME=target/nsp/romfs/game` (absolute, or relative to the repository root) to run these tests
+against the staged RomFS and packed translations. Without `YU_SMOKE_GAME`, they use `game/`. Saves go to
+temporary directories under `target/`; tests sharing a scenario save directory must not run
+concurrently (`--test-threads=1`).
 
-```bash
-YU_SMOKE_GAME=target/nsp/romfs/game YU_AOT_RS="$PWD/../target/yu-native.rs" \
-  cargo test --profile fast --locked -p yu-devtools --test save_roundtrip --test resource_lifecycle -- --ignored --test-threads=1
-```
+### Pre-commit hooks
 
-Install [pre-commit](https://pre-commit.com) once per machine (`brew install pre-commit` or `pipx install pre-commit`), then enable the hook once per clone: `pre-commit install`. The hooks are defined in `.pre-commit-config.yaml`. They block commits with unformatted Rust or a broken Rust layout, and check staged [translation contracts](translate/maintenance.md#提交前校验) when a Markdown file under `docs/translate/contracts/` changes. Hooks see only the staged content. The editable guides live directly in `docs/translate/`.
+Install pre-commit once (`brew install pre-commit` or `pipx install pre-commit`), then enable it once
+per clone with `pre-commit install`. Hooks in `.pre-commit-config.yaml` run `cargo fmt --all --check`,
+`tools/check_rust_layout.py`, `tools/check_crate_layers.py`, and translation-contract checks when
+`docs/translate/contracts/*.md` files are staged. Hooks only see staged content.
 
-## Translation tools
+## Code and test layout
 
-See the [translation guide](translate/README.md) for building and testing `yu-translate`, reviewing translations, restoring sessions and maintaining contracts.
+Tests live in `crates/<crate>/tests/`, never under `src/`. The tree mirrors `src/`:
 
-## Layout
+- A module at `src/<name>.rs` is tested in `tests/<name>` (a flat test file or a directory with test crate root `main.rs`); for example the tests for `src/state.rs` live in `tests/state/` rooted at `main.rs`.
+- A nested module `src/` subdirectory maps to a `tests/` subdirectory with the same name, whose test crate root is `main.rs` (Cargo target name = directory name). For example `tests/capture/main.rs` defines the `capture` target and its matrix suites are `matrix::<module>::<test>` (real Rust module paths).
+- Tests of the crate root live in a top-level integration test file named after the crate (for example `tests/perf.rs` in `yu-devtools`).
+- Every entry file is its own integration test crate, compiled against the library built without
+  `cfg(test)`, so items under test are `pub` and test-only helpers live in the test tree.
 
-| Path | Contents |
+`yu-test-support` is the shared dev-dependency: `evidence!("name.flat.tsv")` reads `reverse/evidence/`,
+`repo_str!` / `repo_bytes!` include repository files, and `yu_test_support::evidence` decodes rows. All
+of them resolve relative to `CARGO_MANIFEST_DIR`, so moving a test never breaks paths.
+
+Modules use `foo.rs` alongside a `foo/` directory for children (not `foo/mod.rs`). Large modules are
+split by responsibility (`cg/apply.rs`, `frame/order.rs`, `handlers/control/loops.rs`), not by type name
+(generic file names like `vm` or `state` repeated everywhere) or `_group` suffix. Parents declare their
+own types or re-export child items; child modules import explicitly instead of `use super::*`. A module
+that only forwards to children is folded into its parent. Per-format siblings sit under namespace
+modules (`crates/yu-format/src/script.rs`, `image.rs`, `movie.rs`, `save.rs`), and types shared by
+siblings get their own module to avoid cycles. Large top-level integration test files likewise become
+`tests/foo/main.rs` plus themed `tests/foo/<topic>_tests.rs` files. Test files never import from each
+other (`*_tests`); shared fixtures and helpers live in a non-test support module (such as
+`tests/foo/support.rs` or `tests/foo/fixtures.rs`) or in `main.rs`.
+
+`python3 tools/check_rust_layout.py` enforces: no `#[test]`/`#[cfg(test)]` or `mod tests` code under `src/`,
+no direct `reverse/evidence` string in non-`yu-test-support` `src/` files, and a 300-line limit for every
+`.rs` file in `src/` and `tests/`. The only exemptions are the exact paths in `LINE_EXEMPT` (external
+constraints such as generated bindings and single trait implementations that cannot be split); keep the
+list unchanged unless an external constraint requires it.
+
+Every crate may depend only on strictly lower layers in `tools/check_crate_layers.py` (normal and
+target dependencies; dev-dependencies are exempt). `tools/check_crate_layers.py` is the source of
+truth for the layer table.
+
+| Layer | Crates |
 | --- | --- |
-| `crates/yu-diag` | Layer 0: `Diag` error records with severity, boundary and location. |
-| `crates/yu-format` | Layer 1: YU-RIS file formats, text codecs and JSON. |
-| `crates/yu-font` | Layer 1: font loading and rasterization. |
-| `crates/yu-shader` | Layer 1: GLSL generation for deko3d; the host tools `dksh` (`compiler` feature) and `dksh-check` (`check` feature) live here. |
-| `crates/yu-model` | Layer 2: shared value, event, table, text, input and clock types. |
-| `crates/yu-vfs` | Layer 2: archive mounting, path lookup and encoding detection. |
-| `crates/yu-platform` | Layer 3: Horizon glue, disk query, input translation, movie decode. |
-| `crates/yu-sound` | Layer 3: audio decoding and mixing. |
-| `crates/yu-backend-deko3d` | Layer 3: first-party wgpu-hal backend on deko3d. |
-| `crates/yu-vm` | Layer 4: script VM and scenario execution. |
-| `crates/yu-gfx` | Layer 4: compositor frame model and command semantics. |
-| `crates/yu-save` | Layer 5: save data. |
-| `crates/yu-render` | Layer 5: renderer contracts plus the soft and wgpu backends. |
-| `crates/yu-engine` | Layer 6: boot, frame scheduling and scenario flow. |
-| `crates/yu-host` | Layer 7: Switch host: app loop, presenter, audio, save wiring. |
-| `crates/yu-translate` | Tool: translation review and packing. |
-| `crates/yu-aot` | Tool: script ahead-of-time compiler. |
-| `crates/yu-devtools` | Tool: developer binaries such as `euphoria-perf`, `disasm` and `ypf-unpack`. |
-| `crates/yu-test-support` | Shared test readers for `reverse/evidence/` and repository files. |
+| 0 | `yu-diag` (`Diag` records), `yu-test-support` (evidence readers) |
+| 1 | `yu-format` (YU-RIS formats, text codecs, JSON), `yu-font` (font loading/rasterization), `yu-shader` (GLSL and DKSH tools) |
+| 2 | `yu-model` (value, event, table, text, input, clock types), `yu-vfs` (archives, path lookup, encodings) |
+| 3 | `yu-platform` (Horizon glue, input translation, movie decode), `yu-sound` (audio decode and mixing), `yu-backend-deko3d` (first-party wgpu-hal on deko3d) |
+| 4 | `yu-vm` (script VM and AOT), `yu-gfx` (layer model and command semantics) |
+| 5 | `yu-save` (save data), `yu-render` (soft and wgpu backends) |
+| 6 | `yu-engine` (boot, frame scheduling, scenario flow) |
+| 7 | `yu-host` (Switch host: SDL window/events, presenter, audio, save wiring) |
+| 8 | `yu-translate`, `yu-aot`, `yu-devtools` (tools) |
 
-Every crate may only depend on a lower layer. `tools/check_crate_layers.py` checks the
-dependency sections of each manifest against the layer table at the top of that script.
-
-The `dksh` binary in `yu-shader` is a host build tool gated behind the `compiler` feature: it compiles
-the WGSL shaders to DKSH through libuam and is only built by `tools/uam/docker-build.sh`, which stores
-the result in `switch/shaders/`. The NSP build runs `dksh-check` instead: it regenerates and hashes the
-GLSL of every shader stage and fails when the committed set does not match (see [UAM.md](UAM.md)). The
-library part, which the game binary links, only generates GLSL.
+The `dksh` binary in `yu-shader` (`compiler` feature) compiles WGSL to DKSH via libuam and is run by
+`tools/uam/docker-build.sh` into `switch/shaders/`. The NSP build runs `dksh-check` (`check` feature)
+to verify that committed set ([UAM.md](UAM.md)); the game links only the GLSL generator library.
 
 ## Performance suite
 
-`euphoria-perf` drives the real game data through the main screens (title, dialogue, settings,
-save/load, log, CG gallery, hover, idle) plus bottleneck probes: `s139-sprites` (sprite-switch
-stretch via a debug jump), `log-scale` (opens LOG after ~1500 fast-forwarded frames), `save-storm`
-(four quick saves in a row) and `movie` (the real `es.MOVIEPLAY.SET` call site).
+`euphoria-perf` (`crates/yu-devtools/src/bin/euphoria-perf.rs`, driving `yu_devtools::perf` in
+`crates/yu-devtools/src/perf/`) runs 16 real-data scenarios (`--list` prints them):
+`boot-title`, `title-config`, `dialogue`, `s139-sprites`, `log-scale`, `save-storm`, `movie`,
+`menu-config`, `save-page`, `load-page`, `qsave-qload`, `log-page`, `cgmode`, `hover-buttons`,
+`full-run`, and `idle`.
 
 ```bash
 cargo build --profile fast -p yu-devtools --bin euphoria-perf
-cd .. && ./target/fast/euphoria-perf game            # regular scenarios
-./target/fast/euphoria-perf game --long              # add a 3000-frame story scan
+./target/fast/euphoria-perf game                                # default scenarios
+./target/fast/euphoria-perf game --long                         # add a 3000-frame story scan
 ./target/fast/euphoria-perf game --scenario s139-sprites --shots
-./target/fast/euphoria-perf game --vm-profile        # per-command cost for page entries
+./target/fast/euphoria-perf game --vm-profile                   # per-command cost
 ./target/fast/euphoria-perf game --gpu --render-profile --scenario title-config,menu-config
 ./target/fast/euphoria-perf game --baseline target/perf/baseline.json
 ```
 
-`euphoria-perf` starts the script clock at 2026-11-12 12:34:20 for repeatable menu and save timestamp formatting. Use `--clock HH:MM:SS` to exercise other times on that date. Frame timings still use the host monotonic clock.
+Other flags (`crates/yu-devtools/src/perf/options.rs`): `--unfused`, `--pump-cap <n>`, `--native-profile`,
+`--aot-profile`, `--graphics-profile`, `--strict`, `--true-names`, `--clock HH:MM:SS`, `--out <dir>`,
+`--save-baseline <file>`, `--fail-on never|critical|warn`. `--native-profile` conflicts with
+`--vm-profile` and `--aot-profile` because command tracing disables native dispatch.
 
-In each scenario, `aot_blocks` counts executed native blocks and `aot_chains` counts runs of consecutive blocks. Their ratio measures the average number of blocks per VM dispatch into native code. Compute native coverage as `aot_commands / logical_commands` (sum both fields across scenarios before dividing). `logical_commands` counts each executed opcode, including iterations inside fused loops. `scheduled_commands` sums the scheduler's step counts. Run the same scenarios with `--unfused` to dispatch each command through the interpreter and compare `opcode_hits` by opcode, audits and screenshots. Keep reference timings separate from performance measurements.
+`euphoria-perf` sets the script clock to `2026-11-12 12:34:20` for repeatable menu and save timestamp
+formatting (`--clock` changes the time on that date). Frame timings use the host monotonic clock.
 
-With `--gpu`, each step in `report.json` includes `rendered_frames` and `peak_render` and `peak_submit` samples for the slowest render and the longest submission without screen readback, respectively. `mean_render_phases_ms` averages plan, encode, submit or readback, and tail over all ticks, counting reused frames as zero. `--render-profile` enables per-COPY timing. `apply_copy_us` is part of `image_and_copy_us`; asset upload and decode can overlap these measurements. Submit and readback measure host time, including any waits.
+In each scenario's `report.json` entry (written under `--out`, default `target/perf`):
+
+- `logical_commands = native + archived + runtime + generic + unbound` counts every executed command
+  (including fused-loop iterations); `scheduled_commands` sums scheduler step counts.
+- `aot_commands` is the `native` counter (commands executed through native code); `aot_blocks` and
+  `aot_chains` count native blocks and runs of consecutive blocks. Native dynamic share is
+  `aot_commands / logical_commands` (sum both fields over scenarios before dividing).
+- `generic_commands` / `unbound_commands` / `runtime_commands` and `lowered_scripts` expose non-AOT or
+  non-bound execution. Run with `--unfused` to route commands through the unfused/interpreter path and
+  compare `opcode_hits`, diagnostics, and screenshots.
+- With `--gpu`, each step records `rendered_frames` plus `peak_render` and `peak_submit` (slowest render
+  and longest submission without readback). `mean_render_phases_ms` averages plan, encode, submit or
+  readback, and tail over ticks (reused frames count as zero). `--render-profile` enables per-`COPY`
+  timing (`apply_copy_us` inside `image_and_copy_us`); submit and readback measure host time including
+  waits.
 
 ## Switch smoke
 
-Build the NSP and run the [hardware check](UAM.md#hardware-check) on it; it verifies
-that every shader the runtime requests was precompiled.
+Build the NSP ([BUILD.md](BUILD.md)) and run the [hardware check](UAM.md#hardware-check) on the console
+to confirm that every shader requested at runtime was precompiled.
+
+For translation review and contract tooling, see the [translation guide](translate/README.md).

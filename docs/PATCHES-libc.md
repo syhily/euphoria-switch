@@ -1,38 +1,45 @@
 # libc for the Switch
 
-`libc` comes from the [`syhily/rust-libc`](https://github.com/syhily/rust-libc) fork of rust-lang/libc,
-branch
-`switch`: the release the pinned nightly's `std` expects (currently `0.2.191`) plus one commit with
-the Switch patch. `Cargo.toml` applies it as
-`[patch.crates-io] libc = { git = "https://github.com/syhily/rust-libc", branch = "switch" }`, `Cargo.lock`
-pins the commit, and cargo fetches it like any other dependency. No libc source is stored in this
-repository.
+`libc` comes from the [`syhily/rust-libc`](https://github.com/syhily/rust-libc) fork, branch `switch`:
+release `0.2.191` (matching the pinned nightly's `std`) plus one Switch patch commit. `Cargo.toml`
+applies it through
+`[patch.crates-io] libc = { git = "https://github.com/syhily/rust-libc", branch = "switch" }`,
+`Cargo.lock` pins the exact commit, and no libc source is stored in this repository.
 
-Why a patch is unavoidable: upstream rust-libc has no aarch64-Horizon support. Its newlib type
-module falls into `compile_error!("unsupported target")` for aarch64, and its Horizon module still
-describes the 32-bit 3DS. We rebuild `std` with `-Zbuild-std`, so std's libc dependency must be a
-crate that compiles for the target and matches devkitA64's newlib ABI.
+Upstream rust-libc cannot compile for `aarch64` Horizon newlib: its newlib module fails with
+`compile_error!("unsupported target")` on aarch64, and its Horizon module describes 32-bit 3DS layouts.
+Because the build uses `-Zbuild-std=std,panic_abort`, `std`'s own `libc` dependency must use this fork.
 
-The commit touches three files and does not alter the crate version:
+The patch changes (all gated on `target_os = "horizon"` and `target_arch = "aarch64"`, so host builds are
+unaffected, and without changing the crate version):
 
 - `src/unix/newlib/mod.rs`: aarch64-Horizon `blkcnt_t`, `blksize_t`, `dev_t`, `ino_t`, `off_t`,
-  `suseconds_t` (devkitA64 newlib uses 64-bit `off_t`; the 3DS sizes put `st_size` at the wrong
-  offset), `struct stat`/`struct dirent` layouts, and `pthread_attr_t`/`pthread_mutex_t`/
-  `pthread_rwlock_t`/`pthread_mutexattr_t` alignment (8/4 bytes on devkitA64). These back our
-  `std::fs`, `std::time`, `std::sync` and `std::thread` usage.
-- `src/new/mod.rs`, `src/new/horizon/mod.rs`: export the `horizon` module and `BUFSIZ`.
+  `suseconds_t`, `struct stat` / `struct dirent` layouts, and pthread mutex, rwlock, attribute, and condition-variable opaque type alignment (8-byte pthread mutex/attr, 4-byte others on devkitA64). devkitA64 newlib uses
+  64-bit `off_t`, whereas the 3DS sizes put `st_size` at the wrong offset and break `std::fs`,
+  `std::time`, and synchronization types.
+- `src/new/mod.rs` and `src/new/horizon/mod.rs`: export the `horizon` module and `BUFSIZ`.
 
-Everything is gated on `target_os = "horizon"` and `target_arch = "aarch64"`, so host builds use the
-same crate unchanged. The socket-layout patch from wotlk-nx is intentionally **omitted**: this engine
-never uses `std::net`, so upstream's 3DS socket structs are never touched at runtime.
+The wotlk-nx socket-layout patch is omitted on purpose: the engine never uses `std::net`.
 
-`tools/build/env.sh` rebuilds `std` from a copy of the pinned nightly's source in
-`target/switch-rust-src`. It appends the same git patch to the copy's `Cargo.toml` and replaces the
-`libc` entry of its `Cargo.lock` with the one from this repository's `Cargo.lock`, refusing a version
-older than the one `std` expects. `.euphoria-switch-libc` in the copy records that entry, so a new
-commit on the branch prepares a fresh copy and cargo recompiles `libc` and `std`.
+## How `env.sh` wires it into `std`
 
-To adopt a newer upstream release, rebase the patch in the fork:
+`tools/build/env.sh` rebuilds `std` from a copy of the pinned nightly's `library/` directory in
+`target/switch-rust-src`:
+
+1. It reads the `libc` version and git source from the repository's `Cargo.lock` and requires the source
+   to be `git+$LIBC_GIT?branch=switch#...` (`LIBC_GIT` defaults to `https://github.com/syhily/rust-libc`).
+2. On a fresh copy (or when the stamped source changes, recorded in
+   `target/switch-rust-src/library/.euphoria-switch-libc`), it appends the fork's `libc` dependency to
+   `library/Cargo.toml` and rewrites the `libc` entry of `library/Cargo.lock` to match the repository's
+   lock entry.
+3. It checks that the fork version has the same `major.minor` as the `libc` expected by `std` and is not
+   older than it, failing the build otherwise.
+4. It exports `BUILD_STD`, `__CARGO_TESTS_ONLY_SRC_ROOT`, and target `RUSTFLAGS`
+   (`--cfg getrandom_backend="custom" -C force-frame-pointers=yes`).
+
+## Rebasing to a newer release
+
+Rebase the patch in the fork onto the new upstream tag:
 
 ```sh
 git clone https://github.com/syhily/rust-libc && cd rust-libc
@@ -42,6 +49,7 @@ git rebase --onto <new-tag> 0.2.191
 git push --force-with-lease origin switch
 ```
 
-then, here, run `cargo update -p libc` and rebuild. The build fails if the new version is older than
-the `libc` in the pinned nightly's `std` lockfile. `LIBC_GIT=<url>` points `env.sh` at another
-repository with the same layout; change `Cargo.toml` and `Cargo.lock` to match.
+Back in this repository, update the base version reference above if it changed, run
+`cargo update -p libc`, and rebuild. `env.sh` rejects a libc version older than the pinned nightly's
+`std` lockfile or from a different `0.2.x` minor series. `LIBC_GIT=<url>` points `env.sh` at a different
+fork with the same branch layout; keep `Cargo.toml` and `Cargo.lock` consistent with it.

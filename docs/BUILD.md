@@ -4,93 +4,84 @@
 
 | Command | Result |
 | --- | --- |
-| `./tools/build/docker-build.sh` | Builds inside the `euphoria-switch-devkit` Docker image and packages an NSP. |
-| `./tools/build/build.sh` | Runs inside the container (or a devkitPro environment); the actual build and packaging steps. |
-| `./tools/build/review.sh` | Builds `yu-translate` on first run and opens Review; forwards all arguments to `yu-translate review`. |
+| `./tools/build/docker-build.sh` | Builds the `euphoria-switch-devkit` image and runs `tools/build/build.sh` inside it. |
+| `./tools/build/build.sh` | Actual build and packaging steps, run inside the container or a devkitPro shell. |
+| `./tools/build/review.sh` | Builds `yu-translate` into `target/fast/` when stale and runs `yu-translate review`. |
 
-Environment variables:
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `SWITCH_KEYSET` | `$HOME/.switch/prod.keys` | Path to `prod.keys`; mounted read-only into Docker. |
+| `EUPHORIA_BUNDLE_GAME` | `auto` | `1` embeds `game/pac` and `ys*.dat` in the NSP, `0` omits them, `auto` bundles when `game/pac` exists. |
+| `EUPHORIA_AOT` | `auto` | `1` builds native script plans (requires `game/pac/bn.ypf`), `0` builds the interpreter-only binary, `auto` enables AOT when `game/pac/bn.ypf` exists. |
 
-| Variable | Meaning |
-| --- | --- |
-| `SWITCH_KEYSET` | Path to `prod.keys` (defaults to `$HOME/.switch/prod.keys`). |
-| `EUPHORIA_BUNDLE_GAME` | `1` embeds `game/` in the NSP; `0` builds a program-only NSP; `auto` decides from `game/pac`. |
-| `EUPHORIA_AOT` | `auto` generates native blocks if `game/pac/bn.ypf` is present. `1` requires local scripts; `0` builds the interpreter for comparison. |
+Output: `dist/euphoria-switch.nsp` and `dist/euphoria-switch.nacp`.
 
-Output: `dist/euphoria-switch.nsp`.
+For a program-only build (`EUPHORIA_BUNDLE_GAME=0`), copy `game/` to
+`sdmc:/switch/euphoria/game/` on the SD card.
 
 ## Repository layout
 
-The repository root is the cargo workspace; `tools/build/` holds the Switch build and packaging entry
-points with their container definition, and `switch/` holds the inputs they package.
+The repository root is the Cargo workspace. `tools/build/` holds the container definition and build
+scripts; `switch/` holds the inputs they package:
 
 ```text
-crates/                 cargo workspace members, one yu-* crate per concern
-docs/                   manuals and design notes
-.pre-commit-config.yaml pre-commit hook definitions
-switch/                 application.json, icon.jpg, assets/ (localized cg/cgsys), fonts/, translate/, licenses/, subtitles/,
-                        shaders/ (the committed DKSH set)
-tools/                  build/ (env.sh, build.sh, docker-build.sh, Dockerfile, review.sh), uam/ (libuam
-                        image and shader regeneration), decrypt/, license generator, layout check
+crates/                  Cargo workspace members (`yu-*` crates)
+switch/                  application.json, icon.jpg, assets/, fonts/, licenses/, subtitles/,
+                         translate/, sjis_ext.bin, aarch64-nintendo-switch-newlib.json,
+                         shaders/ (committed DKSH set and manifest.tsv)
+tools/build/             Dockerfile, env.sh, build.sh, docker-build.sh, review.sh
+tools/uam/               libuam image and shader regeneration (see UAM.md)
+tools/decrypt/           Offline localization-patch decryption helpers (see DECRYPT.md)
 ```
 
 ## Build steps
 
-`tools/build/build.sh` performs, in order:
+`tools/build/build.sh` runs in this order:
 
-1. **Environment** — `tools/build/env.sh` pins the Rust nightly (`rust-toolchain.toml`), exports
-   target-specific compiler variables, and prepares the `-Zbuild-std` source tree with the
-   `libc` patch that `Cargo.toml` takes from the `syhily/rust-libc` fork; see
-   [PATCHES-libc.md](PATCHES-libc.md).
-2. **Shader check** — `dksh-check` (`yu-shader`, `check` feature) regenerates the GLSL of every
-   `.wgsl` shader and override variant, hashes it, and verifies that `switch/shaders/` holds
-   exactly that set of DKSH files. A missing or stale entry fails the build; the set is
-   regenerated with `./tools/uam/docker-build.sh` (see [UAM.md](UAM.md)).
-3. **Script AOT and game build** — `yu-aot` emits `target/yu-native.yuir` (the execution plans for all
-   available scripts) and `target/yu-native.rs` (native blocks and loops selected using the execution
-   counts in `crates/yu-aot/src/hot.tsv`). `YU_AOT_RS` selects the pair at compile time. The VM
-   checks the command ABI, script and plan digests before using the embedded plans. Incompatible
-   scripts are lowered locally. Hot forward links are installed only when every reachable target
-   validates. Regenerate the Rust/IR pair after changing the generator. Capped execution and command
-   tracing bypass native blocks; `--native-profile` preserves direct and indirect dispatch. The target
-   command is `cargo build -p yu-host --bin euphoria-switch --release` for the custom
-   `aarch64-nintendo-switch-newlib` target with `-Zbuild-std`.
-4. **Packaging** — `hacbrewpack` assembles the NSP: the executable, NACP/NPDM metadata, licenses,
-   the precompiled shaders from `switch/shaders/` under `romfs:/shaders/`, the localization assets (`resources/`,
-   `subtitles/`, packed `translate.json`, `sjis_ext.bin`) under `romfs:/game/`, and, when bundling
-   the game, `pac/` and `ys*.dat`.
+1. **Environment** (`tools/build/env.sh`): pins `nightly-2026-11-25`, exports devkitA64 `CC`/`CXX`/`AR`/
+   `PKG_CONFIG` and `CFLAGS`/`CXXFLAGS`, prepares the patched `libc` copy of the toolchain's `library/`
+   for `-Zbuild-std` ([PATCHES-libc.md](PATCHES-libc.md)), and sets `BUILD_STD` to
+   `-Zbuild-std=std,panic_abort -Zjson-target-spec --target switch/aarch64-nintendo-switch-newlib.json`
+   plus target `RUSTFLAGS`.
+2. **Shader check**: runs `dksh-check` (`yu-shader`, `check` feature) to regenerate the GLSL of every
+   stage and override variant and verify that `switch/shaders/` matches it exactly ([UAM.md](UAM.md)).
+3. **Script AOT** (when enabled): runs `yu-aot` with `game` and `target/yu-native.rs`, using
+   `crates/yu-aot/src/hot.tsv` unless a profile path is passed. This writes `target/yu-native.rs` and
+   `target/yu-native.yuir`; `YU_AOT_RS` points at the `.rs` file and enables the `yu_aot` cfg in
+   `crates/yu-vm/build.rs`, which embeds and digest-checks both. Scripts that fail digest or command-ABI
+   validation are lowered locally at runtime.
+4. **Compile**: `cargo build -p yu-host --bin euphoria-switch --release --no-default-features $BUILD_STD`.
+5. **Package**:
+   - `nacptool` writes `dist/euphoria-switch.nacp` (title `euphoria HDリマスター`, author `CLOCKUP`,
+     version `2.0.0`, title ID `05E0F0A100000000`).
+   - `elf2nso` and `npdmtool` populate `exefs/`; `switch/icon.jpg` becomes the control icon.
+   - RomFS staging: `switch/shaders/` → `shaders/`, `LICENSE`/`NOTICE`/`switch/licenses/` → `licenses/`,
+     `switch/assets/` → `game/resources/`, `switch/subtitles/` → `game/subtitles/`, `switch/ysbin/` (if
+     present) → `game/ysbin/`, `switch/sjis_ext.bin` → `game/sjis_ext.bin`, and packed
+     `switch/translate/` → `game/translate.json` (via `pack-translation`). With `EUPHORIA_BUNDLE_GAME=1`,
+     `game/pac/` (excluding `*.bak`) and `game/yscfg.dat`/`game/yssfs.dat` (if present) go to `game/`.
+   - `hacbrewpack` assembles the NSP and moves it to `dist/euphoria-switch.nsp`.
 
-The runtime loads DKSH by SHA-256 of the generated GLSL; a missing entry is reported in
-`sdmc:/switch/euphoria/error.txt` rather than falling back to runtime compilation. See
-[UAM.md](UAM.md#hardware-check).
+At runtime the renderer looks up each shader by the SHA-256 of its generated GLSL. A missing entry is
+reported in `sdmc:/switch/euphoria/error.txt`; there is no runtime shader compiler fallback
+([UAM.md](UAM.md#hardware-check)).
 
 ## Container
 
-`tools/build/Dockerfile` is based on `devkitpro/devkita64`, installs deko3d, `hacbrewpack` at a pinned
-commit, and the Rust nightly with `rust-src`. `docker-build.sh` mounts the repository at `/work`,
-keeps the cargo cache in `target/cargo-home`, and passes `prod.keys` read-only. This image
-has no shader compiler: it only verifies and packages `switch/shaders/`. Regenerating the
-shaders uses the separate `tools/uam/Dockerfile` image; see [UAM.md](UAM.md).
+`tools/build/Dockerfile` extends `devkitpro/devkita64:20260219`, installs
+`deko3d`, builds `hacBrewPack` at `HACBREWPACK_COMMIT`, and installs the pinned nightly with `rust-src`.
+`docker-build.sh` mounts the repository at `/work`, keeps the cargo registry cache in
+`target/cargo-home`, and passes `SWITCH_KEYSET` read-only at `/run/euphoria-switch/prod.keys`. The build
+image contains no shader compiler; shader regeneration uses the separate `tools/uam/Dockerfile` image.
 
-## Toolchain and target
+## Third-party dependencies
 
-- `rust-toolchain.toml`: nightly with `rust-src` (needed for `-Zbuild-std`).
-- `switch/aarch64-nintendo-switch-newlib.json`: the custom target spec; `--target` takes its path and the
-  file name fixes the target name used for `target/aarch64-nintendo-switch-newlib/` and the
-  `CARGO_TARGET_AARCH64_NINTENDO_SWITCH_NEWLIB_*` variables.
-- `tools/build/env.sh`: `BUILD_STD` (`-Zbuild-std=std,panic_abort -Zjson-target-spec --target ...`) and
-  target-suffixed `CC`/`CXX`/`AR`/`PKG_CONFIG` variables, so host-side build scripts keep using
-  the native compiler.
-
-## Third-party maintenance
-
-- libc: the `switch` branch of the `syhily/rust-libc` fork, pinned in `Cargo.lock`;
-  [PATCHES-libc.md](PATCHES-libc.md) covers rebases and bumps.
-- uam: `syhily/libuam` at the commit pinned in `tools/uam/Dockerfile`; its DKSH output is
-  committed under `switch/shaders/`. [UAM.md](UAM.md) covers regeneration and bumps.
-- wgpu: an ordinary crates.io dependency; the deko3d backend is first-party. See
-  [DEKO3D-PORT.md](DEKO3D-PORT.md).
-- SDL2: the `sdl2` crate (features `static-link` and `use-pkgconfig`) links devkitPro's `switch-sdl2`
-  static library; its build script is the consumer of the `PKG_CONFIG_aarch64_nintendo_switch_newlib`
-  variable exported by `tools/build/env.sh`.
-  The port only delivers touch events while an SDL window exists, so `yu-host` opens a 1280x720
-  window next to its deko3d surface.
+- **libc**: `switch` branch of `syhily/rust-libc`, pinned in `Cargo.lock` and patched via
+  `[patch.crates-io]`. See [PATCHES-libc.md](PATCHES-libc.md).
+- **uam (shaders)**: `syhily/libuam` at `LIBUAM_COMMIT` in `tools/uam/Dockerfile`; DKSH outputs are
+  committed under `switch/shaders/`. See [UAM.md](UAM.md).
+- **wgpu / deko3d**: `wgpu` is a crates.io dependency; the workspace's first-party `wgpu-hal` crate
+  provides the deko3d backend.
+- **SDL2**: `sdl2` (`static-link`, `use-pkgconfig`) links devkitPro's `switch-sdl2` through
+  `PKG_CONFIG_aarch64_nintendo_switch_newlib` from `env.sh`. SDL2 only delivers touch events while an
+  SDL window exists, so `yu-host` keeps a 1280×720 SDL window alongside its deko3d surface.

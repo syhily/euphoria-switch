@@ -1,228 +1,237 @@
-# Reverse-Engineering Coverage Goal · From Vector Evidence to Full-Run Differencing
+# Reverse-Engineering Goal · Evidence and Full-Run Differencing
 
-This is the sole execution entry point for reverse engineering. The goal is to close the loop **binary execution → evidence file → mechanically read by Rust tests** for every executed command and rendering result, and to bring a complete real-script run into automatic differencing so port correctness no longer depends on hand-copied vectors or manual review. Findings are shared with phase Ⅰ of [GOAL-2.0](GOAL-2.0.md); execution is independent, and performance belongs to GOAL-2.0.
+Execution entry point for reverse engineering. Goal: close the loop **binary execution → evidence file
+→ mechanically read by Rust tests** for commands, kernels, and rendering, and run complete real-script
+traces against an automatic Unicorn oracle so port correctness rests on recorded evidence rather than
+hand-copied vectors. Phase Ⅰ of [GOAL-2.0.md](GOAL-2.0.md) consumes semantic fixes found here; rendering
+performance belongs to GOAL-2.0.
 
-Correctness sources follow [RENDER-2.0](RENDER-2.0.md): static control flow and integer formulas, Unicorn vectors, independent mathematical references, and real game replay. Pure-Unicorn replay and test harnesses do not execute a Windows runtime or perform GDI differential comparison. External Windows/Wine GDI reference frames and decoded video/movie pixel oracles are not required because this host has no Windows environment and the target environment cannot guarantee identical output on these points; they are tracked in the Backlog. Reverse-execution results are the only certainty; everything else is a hypothesis.
+Correctness sources follow [RENDER-2.0.md](RENDER-2.0.md): static control flow and integer formulas,
+Unicorn vectors, independent mathematical references, and real game replay. Pure-Unicorn harnesses do
+not run a Windows runtime. External Windows/Wine GDI glyph reference frames and decoded video pixel
+oracles are **Backlog (out of scope)** — see [Backlog](#backlog). Reverse-execution results on real engine
+code are the certainty; assumptions are hypotheses until executed. Both builds are covered:
+SDK 2012 (`yu-ris.exe`) and game 2014 (`game/euphoriaHD.exe`), with game-specific behavior and address
+twins derived by the mapping scripts.
 
-## Status
+Former phase labels used in script docstrings and `reverse/README.md`: **Phase Ⅰ** (evidence-to-Rust closure)
+and **Phase Ⅱ/Ⅲ** (game-build `--game` runs and dynamic verification of formerly static sections) are
+established and covered by §2 and `reverse/README.md`; **Phase Ⅳ** (full-run trace differencing, VM task
+loop, and the frame-pixel oracle) is §1–§4; **Phase Ⅴ** (closeout guards and Backlog boundaries) is §5 and
+[Backlog](#backlog).
 
-| Area | State | Summary |
+## 1. Current status
+
+| Area | Status | Current fact |
 |---|---|---|
-| Phase Ⅰ · Evidence closure | Completed | 181 evidence files mechanically read by Rust; zero hand-copied debt (`check_evidence_links.py`). |
-| Phase Ⅱ · Game-build execution | Completed | All command, rendering, kernel, VM, text, window, media, and save suites have `--game` runs on `game/euphoriaHD.exe`; addresses/structures are generator-derived; §15.2 is fully `[U]`. |
-| Phase Ⅲ · Static to dynamic | Completed | TRANSITION2, screen-copy timing, remaining 21 commands, decoder table, §7.1 CG creation/update, §7.4 image-op dispatcher, and §15.3 evaluator tags are closed on both builds. |
-| Phase Ⅳ · Full-run differencing | In progress | 16 scenarios have zero faults and zero layer/row divergence on both builds; frame-pixel oracle matrix, query parity, corpus coverage, continuous `full-run`, randomized checks, and normal-runtime parity are implemented. The scenario-level VM task-loop oracle matches the first 450,000 real `boot-title` commands on the game build, including real-asset `CGINFO` and `FILEINFO` branches; full boot/input/timer coverage remains. |
-| Phase Ⅳ extension · Frame pixels | Completed | Strict RGB pixel oracle matches on the game build and the documented SDK-vs-game frame difference; GDI/video pixel truth is Backlog, not acceptance. |
-| Phase Ⅴ · Closeout and guards | Completed | Evidence/doc guards, full Rust workspace library tests, and all 54 default-build Python/Unicorn suites pass on the latest tree; closeout facts and Backlog boundaries are recorded below. |
-| Backlog | Out of scope | External Windows/Wine GDI reference frames and movie/video decoded pixel oracle. |
+| Evidence closure and game-build execution | Established | Command, rendering, kernel, VM, text, window, media, and save suites run on the SDK build and (where supported) `--game` on `euphoriaHD.exe`. Game addresses and structure offsets come from `map_sdk_to_game.py` / `map_normalized.py` / `game_map.py`. Evidence files and which Rust suites read them are listed in `reverse/README.md`; run `check_evidence_links.py` to audit current consumers. |
+| Command, kernel, and compositor coverage | Closed | Behavioral sections of `RE-EUPHORIA.md` (volumes in `docs/reverse/`) carry explicit evidence grades (`[S]`/`[U]`/`[C]`/`[M]`/`[P]`); `[U]` claims without a build qualifier are backed by both-build Unicorn evidence. All 104 commands decode on the game decoder (`run_p3_decoder_table.py`), 31 evaluator tags are exercised (`run_p3_eval_tags.py`), all corpus `(command, keyword_set)` pairs are classified (`corpus_unreachable.json` is empty). |
+| Replay oracle: layer state, queries, strict pixels | Closed on 16 scenarios | 16 scenarios (`boot-title`, `title-config`, `dialogue`, `s139-sprites`, `log-scale`, `save-storm`, `movie`, `menu-config`, `save-page`, `load-page`, `qsave-qload`, `log-page`, `cgmode`, `hover-buttons`, `full-run`, `idle`) have zero harness faults and zero layer/row divergence on both builds. Game-build strict pre-GDI RGB frames match on all 16; SDK differs only on the documented 127 kernel-build frames in 13 scenarios (§4). |
+| VM task-loop differencing | In progress | Scheduler-level VM harness (`uc_task_loop.py`) and scenario-level `SYSTEM_START` task-graph harness (`run_vm_scenario_task_loop.py`) compare per-command task/wait/depth/store fingerprints. Committed vectors verify the first 1,000 `boot-title` commands across port/SDK/game and prefixes up to 450,000 commands on port/game (`vm_scenario_boot_title_{1000,450000}.json`, plus `55435` branch-lock vector). Full boot through its first `WAIT` (`run_vm_boot_task_loop_oracle.py`), full input/timer timelines, and the later multi-task graph are still open. |
 
-## Remaining work
+## 2. Verification infrastructure (current components)
 
-- [ ] **Scenario-level VM task-loop execution**: drive the complete scenario boot/task graph with real labels/GOSUB flow, cross-script loading, full scenario inputs and timers, and compare per-command VM variable/scheduler/timer state with `EUPHORIA_COMMAND_TRACE`/`EUPHORIA_VM_DIGEST`. The harness now runs the real `SYSTEM_START` graph through `reverse/scripts/run_vm_scenario_task_loop.py`, loads scripts/labels/global and script-local variables on demand, executes real `TASK` nodes through the engine root list, and records per-command state through `reverse/scripts/compare_vm_scenario_task_loop.py`. `EUPHORIA_VM_COMMAND_LIMIT` bounds the port run, `EUPHORIA_EVENT_CAPACITY` prevents trace loss, and `EUPHORIA_COMMAND_TRACE_STATE_VM=1` emits `command_state` events with task/wait/depth/order fields and a canonical variable-store fingerprint. `reverse/scripts/run_vm_scenario_task_loop_oracle.py` generates the evidence. The first 1,000 `boot-title` commands are identical between the port and Unicorn on SDK and game builds, and the first 450,000 commands are identical between the port and game build through the real `cgsys/wide_left` and `FILEINFO` asset branches (`vm_scenario_boot_title_450000.json`); the remaining gap is the full boot through its first `WAIT`, scenario input/timer timelines, and the later multi-task graph.
-- [x] **Phase Ⅴ closeout**: completed — documentation grades/pending wording audited, `check_evidence_links.py` zero debt, `check_doc_refs.py` resolves all refs, `cargo check --profile fast --locked --tests --lib --workspace` and full workspace library tests pass, all 54 default-build Python/Unicorn suites pass on the latest tree, and `reverse/SHA256SUMS` verifies on the committed snapshot.
+### Binary-to-game mapping
 
-## Phase Ⅰ · Close existing evidence — Completed
+- `map_sdk_to_game.py` pairs functions by masked byte matching and instruction operand pairs;
+  `map_normalized.py` pairs remaining functions by normalized instruction shape; `game_map.py` resolves
+  game twins of handlers, globals, struct displacements, call targets, and evaluator tables from the
+  generated maps (`sdk_game_map.json`, `sdk_game_map_normalized.json`).
+- `INSERTED_COMMANDS = (77,)` in `game_map.py` shifts command slots from `SYSTEMINFO` (game command 77)
+  onward: SDK command `c` maps to game command `c` for `c < 77` and `c + 1` for `c >= 77`. See
+  `reverse/02-commands-and-vm.md` §3 for the complete dual command/handler table.
+- Game image layout shifts fields from `X`/`Y` through `E` by +8 bytes relative to SDK while keeping the
+  pixel buffer pointer at `+0x90` (`reverse/01-binaries-and-layout.md` §2.2).
 
-### Mechanical evidence pipeline
+### Evidence rules
 
-- All 181 evidence files are read by Rust tests and listed with their corresponding suites in `reverse/README.md`; `check_evidence_links.py` reports 181/181 read and zero hand-copied debt. `SHA256SUMS` changes are detected by tests.
-- Hand-copied expectations in `helpers.rs`, `value.rs`, and renderer/engine tests were replaced by reads from `reverse/evidence/`, including `p0_fpcw_vectors.json`, `p0_flow_let_ops_vectors.json`, `p1_math3d_and_blends_vectors.json`, `let_vectors`, `merge_golden_full.tsv`, `rotation_vectors.tsv`, and their game-build counterparts.
-- Evidence JSON is flattened to TSV where needed; Rust consumers assert SDK/game parity and use explicit `_game_diff` files for documented differences.
+- Rust tests read evidence via `yu-test-support` (`evidence!`, `repo_str!`, `repo_bytes!`), never via
+  direct `reverse/evidence` paths in `src/` and never via hand-copied expected numbers.
+- When SDK and game outputs are identical, Rust asserts exact parity against the base evidence; when
+  they differ legitimately (build-specific kernels, `MATH3D` position scale, command/keyword indices),
+  explicit `*_game` and `*_game_diff.*` files record the difference.
+- `reverse/SHA256SUMS` tracks hashes of curated `reverse/` sources and evidence. Update it whenever
+  intentionally changing tracked files (`cd reverse && shasum -a 256 -c SHA256SUMS`). Never edit an
+  evidence file to make a failing test pass.
 
-### Closed rendering and kernel evidence
+### Replay oracle pipeline
 
-- **CPU compositor blend kernels**: `run_cpu_blend_grid.py` produces `cpu_blend_grid/rows/capture` (24,316 engine pixels), matching the integer reference at zero deviation on both builds. Closed: Lighten/Darken `lerp`, Subtract `max(src−dst,0)`, alpha-channel writes, MMX Normal `src_R` leakage, Screen full-effect residue, and separate MODE 4/8 kernels. `RowKernel` replaced per-pixel soft blending. Masked-transition Normal kernels (`mask_transition_normal`, `0x402f40`/`0x4148f8`) match engine evidence (`soft_masked_transition_pixels` matches `t128_reverse` 96); `p0_transition_mask_vectors.json` covers odd-softness `TA=65` rows and opaque alpha writes, and `r2_mask_transition_tid_ta` records progress-256 ordinary-job cases on both builds. The remaining ±1 residual is the MMX first-pixel `mm1` carry; the GPU transition shader keeps its fixed-function approximation. Masked progress `T >= 256` uses the ordinary layer blend (`0x65`/`0x67`); `T = 0` leaves the layer undrawn.
-- **Compositor and command pixels**: `render_compositor_vectors`, `render_boundary_vectors`, `render_dirty_vectors`, `render_frame_timing_vectors`, `render_sampler_vectors`, `render_residual_vectors`, and `render_state_vectors` are consumed by Rust. Closed behaviors include Z reinsertion at the tail of the target Z bucket, child-group opacity/`flag7e`, dirty-rect propagation, rerun-flag and frame-skip semantics, parameter clamping to `w−1/h−1`, 12 raw-region keywords, COPY2/compact copy, RECTPAINT reverse/partial regions, and `FILE=''` extended-canvas rules.
-- **CGACT and kernels**: `cgact_pixels.tsv` (97 cases) runs through the real CG/CGACT pipeline on soft and wgpu; `cgact_matrix_vectors.json` (41 cases), `merge_copy_vectors`, `merge_overflow_vectors`, `rotation_vectors` (4,380 rows), `reachability_vectors`, `tone_kernels`, and `p0_transition_mask_vectors` (17,920-entry LUT) are mechanically consumed. Closed: RESIZE transparent-gray fill, SIZE2 fractional start and both rounding paths, SIZE4 integer box filtering, SAIDO high-gain behavior, MEIDO/MID channel rules, and ROTATION table parity.
-- **State and query semantics**: E/A lifecycle/sequence vectors, CGINFO basic/ONMOUSE/TRIM/COLOR, SAVE thumbnail serialization, and the screen COPY2 timing vector are consumed. Closed fixes: separate pending/live E/A, live-based relative A, COPY pending-E preservation, local-coordinate CGINFO[COLOR], and command-time frozen screen copies.
+- **Trace recording (port)**: `euphoria-perf` (`yu-engine` / `yu-gfx`) with `EUPHORIA_COMMAND_TRACE`
+  writes executed graphics/sound/save/window commands. `GfxState::trace_snapshot` exports frame-end
+  layer tables; `EUPHORIA_COMMAND_TRACE_ROWS=1` exports per-command `gfx_rows`;
+  `EUPHORIA_COMMAND_TRACE_STATE=1` (optional `_STATE_FRAMES`) exports per-command full layer tables,
+  numeric text styles, and image-buffer SHA-256 digests. `query_result` lines record `CGINFO`,
+  `WINDOWINFO`, and `FONTINFO` inputs/returns.
+- **Oracle**: `reverse/scripts/uc_oracle.py` loads the real PE under Unicorn and executes real handlers
+  (CG/CGACT/CGEND, `FONT`, truthy `CGACT TEXT`, `CGINFO`, `WINDOWINFO`, `FONTINFO`) with the real
+  allocator, layer tree, file loader (engine-decoded PNG pixels), ID classifier, and CPU compositor,
+  using IAT stubs for GDI/Win32 boundaries (inventory in [Appendix A](#appendix-a--harness-stubs-and-approximations)).
+- **Runner and comparison**: `run_p4_replay_oracle.py` replays a recorded trace against the oracle and
+  reports the first divergent frame/query/row/state, requiring zero faults and zero layer/row
+  divergence before comparing pixels. Faulted or layer-divergent frames are diagnostic only and are
+  never pixel ground truth.
+- **Coverage and first-hit audit**: `EUPHORIA_COMMAND_COVERAGE=<path>` records first-hit `(script, pc)`
+  `VmEvent::Command` entries; `audit_corpus_coverage.py` and `uc_coverage.py` classify executed and
+  suite-covered `(command, keyword_set)` pairs. Port normal-runtime coverage is checked in
+  `crates/yu-host/tests/corpus_replay_coverage.rs` against `corpus_replay_coverage.json`.
+- **Frame digests and pixel comparison**:
+  - `EUPHORIA_FRAME_DIGEST=<path>` writes per-frame RGBA and RGB SHA-256 digests of the deterministic
+    software renderer's `last_surface`. `EUPHORIA_FRAME_DUMP_DIR` plus `EUPHORIA_FRAME_DUMP_FRAMES`
+    writes raw RGBA for selected frames.
+  - `run_p4_replay_oracle.py --frame-digests <jsonl>` compares digests; `--frame-raw-dir` and
+    `--dump-oracle-pixels` compare raw bytes on mismatch and report `diff_pixels` and first differing
+    coordinate. Screen alpha is presentation-only; strict comparison is on RGB.
 
-### Closed command, VM, and runtime evidence
+### VM task-loop harness
 
-- **VM/control/LET**: `p0_flow_let_ops_vectors.json`, `let_vectors`, `input_loop_vectors.json`, `flow_command_vectors.json`, `flow_sequence_vectors.json`, and `p0_fpcw_vectors.json` are consumed on both builds. Closed: LOOP limits (only `-1` infinite; `≤-2` runs once), IFBREAK/IFCONTINUE loop-depth restoration, ELSE/IFBLEND behavior, guarded depth-0 IFEND, LET compound operators including zero division and float bitwise/modulo rules, x87 truncation, and the `0x027f` control word.
-- **Script and text semantics**: `p1_var_save_vectors` (VARACT/VARINFO/SAVE arrays and strings), `p1_word_font_math_win_vectors` (WORD/FONTINFO/MATH/MATH3D/WINDOWINFO), `text_state_vectors`, `bno_command_vectors`, `load_command_vectors`, `p0_dialog_underscore_vectors`, `p0_window_vectors`, `p2_system_media_vectors`, and `p0_arg_range_vectors` are consumed. Closed: VARACT CP932 indexing, SAVE array layout, WORD raw-byte append/error threshold, MATH MT19937 `RND`, DIALOG return-code mapping, WINDOW caption/geometry behavior, scheduler/input event producers, and typed-argument rules.
-- **Decoder and handler table**: `run_p0_arg_ranges.py` closed keyword range kinds on both builds; `run_p3_decoder_table.py` extended this to all 104 commands and the complete 925-keyword table.
+- `uc_task_loop.py` runs the real scheduler loop (`0x404208` SDK / `0x4042b8` game) with real LET/WAIT/
+  CG/CGINFO handlers, variable store, and task list over pre-bound synthetic tables and real `.ybn`
+  scripts (`uc_ystb.py`), variable images (`uc_ysv.py`), and label tables (`uc_ysl.py`).
+  `run_vm_task_loop_vectors.py` produces the 20-scenario suite (`vm_task_loop_vectors{_game}.json`).
+- Scenario-level runner `run_vm_scenario_task_loop.py` executes the real `SYSTEM_START`/`es.ERIS`
+  graph with on-demand script, label, and global/script-local YSVR loading and real `TASK` nodes.
+  `run_vm_scenario_task_loop_oracle.py` produces Unicorn oracle state;
+  `compare_vm_scenario_task_loop.py` compares it with the port's `command_state` trace
+  (`EUPHORIA_COMMAND_TRACE_STATE_VM=1`, bounded by `EUPHORIA_COMMAND_TRACE` command/frame limits and
+  event capacity settings, plus `EUPHORIA_VM_DIGEST`/`EUPHORIA_VM_DUMP_DIR` frame-level store digests).
+- Normalized asset roots are required for agreement: extracted archives contain nested roots such as
+  `cg/cg` and `cgsys/cgsys`, which both sides map to `cg/` and `cgsys/` with `switch/assets` taking
+  highest precedence, and archive-root `FILEINFO` checks apply the same VFS root mapping.
 
-## Phase Ⅱ · Full execution on the game binary — Completed
+## 3. Remaining work (Phase Ⅳ closeout)
 
-### Mapping infrastructure
+- [ ] **Full scenario-level VM task-loop coverage**: extend verified prefix parity to the complete
+  `SYSTEM_START` boot through its first real `WAIT` (`run_vm_boot_task_loop_oracle.py`), then to
+  scenario input/timer timelines (real cursor/key event injection on both sides) and the later
+  multi-task graph, comparing per-command task/wait/IF/LOOP/GOSUB state and variable-store fingerprints.
+- [ ] **New traces or input paths**: add new recorded traces and verify the same zero-fault, zero-layer/
+  row-divergence baseline before adding strict pixel comparisons.
+- [x] Query and host-call parity on existing traces: `CGINFO`/`WINDOWINFO` integer values and
+  `WINDOWINFO[CAPTION]` (via STR LET slot) compare exactly; `FONTINFO` numeric style fields compare
+  against `TEXT_CTX` while `NAME/NUM/LANG/PITCH` are `font-environment`; `CGINFO` `COLOR` and `ONMOUSE*`
+  compare using the trace cursor. Only declared environment classes (`font-environment`,
+  `WINDOWINFO[ACTIVE]`) and string results are excluded from exact value equality.
+- [x] Corpus coverage classification: replay executes 212/374 `(command, keyword_set)` pairs; of the
+  remaining 162, 92 are exact suite-executed and 70 have every keyword atom suite-executed
+  (`corpus_unreachable.json` is empty).
+- [x] Randomized differential tests and minimization: fixed-seed kernel (`RowKernel` vs per-pixel
+  reference), scheduler (`fixed_seed_randomized_scheduler_matches_reference_order_and_wait_gates`),
+  and navigation/input (`fixed_seed_randomized_navigation_and_input_search`) differential tests, plus
+  a delta-debugging minimizer (`minimize_failing`, `delta_debugging_minimizes_failing_sequence`). Any
+  newly found failing sequence must be minimized and committed as a deterministic vector.
 
-- `map_sdk_to_game.py` matches SDK function bodies with relocations wildcarded and pairs absolute operands instruction by instruction; `map_normalized.py` matches remaining functions by normalized shape; `map_calls.py` and `game_map.py` resolve calls, globals, structures, handler twins, and derived addresses at runtime for every `--game` suite.
-- Generator-backed coverage: code 28/28, data 38/38, handlers 89/89, evaluators 16/16, CRT 5/5, error reporters 5/5, derived 12/12, paired 32/32; wrapper lookup `0x423145`, image load `0x423650`, Z insertion `0x459df4`, and blend-table init `0x454f2c` are corrected.
-- The 2014 image structure shifts X/Y fields by +8 (`+0x68/+0x70` onward); command IDs shift by +1 from command 77 after SYSTEMINFO, with PRODUCT at index 99. Handler keyword structures and per-command argument tables are derived mechanically.
+## 4. Reachable scope and non-comparable categories
 
-### Suites executed on `euphoriaHD.exe`
+Strict pixel comparison applies **only** to fault-free frames with identical layer tables and rows,
+before Windows GDI text pixels make the frame non-comparable. Non-comparable or structural-only
+categories are always reported explicitly (`pixel_not_comparable` or `structural-only`), never silently
+counted as passes.
 
-- **Rendering, compositor, kernels**: `run_cpu_blend_grid.py --game`, `run_render_compositor.py --game` (10/10), `run_render_dirty.py --game` (8/8), `run_render_frame_timing.py --game` (4/4), `run_render_samplers.py --game` (4/4), `run_render_states.py --game` (10/10), `run_render_boundaries.py --game` (21/21), `run_render_residuals.py --game`, `run_p0_transition_mask.py --game` (2/2), `run_cgact_vectors.py --game` (8/8), `run_cgact_matrix.py --game` (41/41 including TEXT), `run_rectpaint_flag.py --game` (14/14), `run_merge_copy_vectors.py --game` (3/3), `run_default_paths.py --game` (5/5), `run_p0_tone_kernels.py --game` (5/5), `run_reachability_vectors.py --game` (10/10), `run_rotation_vectors.py --game` (4,380 rows), and `run_cgact_pixels.py` (97/97 both builds).
-- **Script, VM, save, text, window, media**: `run_let_vectors.py --game` (14/14), `run_input_loop.py --game` (5/5), `run_flow_vectors.py --game` (20/20), `run_flow_sequences.py --game` (11/11), `run_load_vectors.py --game` (2/2), `run_p1_var_and_save.py --game`, `run_p1_word_font_math_win.py --game`, `run_text_vectors.py --game` (6/6), `run_bno_vectors.py --game` (6/6), `run_p0_dialog_underscore.py --game`, `run_p0_window.py --game`, `run_p2_system_media.py --game` (4/4), `run_p0_arg_ranges.py --game`, `run_p0_redeclare.py --game` (2/2), `run_p0_transition2.py --game`, and `run_p2_remaining_commands.py --game`.
-- **Recorded game-build differences**: CPU blend kernel differences (three MMX loops, including stale `mm3` entry state), MATH3D `1.28` positional scale, RNG state address, CGINFO keyword indices, VFS path/status convention, FILEACT call-site offsets, zlib thumbnail length difference, and event/CRT-site differences. Identical results are asserted directly; real differences have explicit diff files.
+| Category | Verification boundary |
+|---|---|
+| GDI text and font pixels | `FONT`, `WORD`, `BNO`, and `CGACT TEXT` handlers, metrics, cache, layout, call order, and glyph blit rules run on real engine code with GDI API stubs (`uc_text.py`, fixed `0xff` DIB pattern, `skipped_text_commands == 0`). This validates calls, layout, and state — **not** Windows GDI glyph pixels. From the first `CGACT TEXT` onward, frames are `pixel_not_comparable["gdi-text"]` (443–2003 per scenario). |
+| SDK-vs-game blend kernels | Port soft kernels ship `KernelBuild::Game`. Game build matches 917/917 strict frames in every scenario (`boot-title` 780/780, `title-config` 540/540, `full-run` 540/540). SDK matches those three scenarios, and in the other 13 differs on 127 frames (621–747) by max channel delta 1 due to documented 2012 SDK vs 2014 game kernels (`src_R` fold in `0x4020d4` vs physical-channel carry in game `0x4020f8`, plus full-effect Screen kernel). Recorded in `cpu_blend_grid_game_diff.json`, not a port bug. |
+| Video / movie pixels | `MOVIE`, `YMV`, `MOVIEINFO`, `YMVINFO` semantics are verified by unit vectors (`p2_system_media_vectors`, `p1_word_font_math_win_vectors`); replay compares layer properties and presence. Decoded video frames are `structural-only` / Backlog. |
+| Window-system chrome | `WINDOW`, `WINDOWEND`, `WINDOWINFO` (caption, geometry, stacking, NO/A/E rules) are verified by `run_p0_window.py`; OS desktop/compositor chrome pixels are not compared. |
+| GPU / wgpu output | GPU checks follow the explicit GPU contract in `RENDER-2.0.md` §2 (fixed-function blend factors and `src_mode` reductions), not soft `RowKernel` bit equality where the contracts differ. `gpu_layer_alpha_boundaries` (`matrix/combos_tests.rs`, `--ignored`) and `gpu_screen_blend_pixels` assert the GPU fixed-function contract. |
+| Path classifier quirks | Real classifier `0x40ccbc` (game `0x40d00c`) is run over 20,508 distinct trace IDs plus edge cases (`run_path_normalize_vectors.py`, 20,570 cases / 41,140 rows per build, identical on game). Port `path::normalize` matches every row; the two engine memory-writing quirks not copied (`../` writing base first byte, `:/` empty write) are asserted in the Rust test (`crates/yu-gfx/tests/path.rs`). |
 
-### Phase Ⅱ acceptance
+### Wording discipline
 
-- Every command-level suite in `reverse/README.md` runs with `--game` and writes `*_game` evidence plus diff files.
-- All §15.2 rows are `[U]` on the game build.
-- §1, §2, and §8.3.4 address/structure tables are generated and checked by `check_game_addresses.py`.
+- Zero layer-table or row divergence across scenarios does **not** mean the whole engine is confirmed.
+- GDI API stubs and `skipped_text_commands == 0` do **not** mean Windows GDI glyph pixels are verified.
+- Matching frame digests or a strict-frame pass only covers the compared non-GDI RGB pixels, not GDI
+  glyph pixels or unexecuted scenarios.
+- Faulted runs, exception-continued runs, or skipped/stubbed commands are never valid passes.
+- GPU contract differences are neither engine bugs nor reasons to relax soft `RowKernel` exactness.
 
-## Phase Ⅲ · Static sections to dynamic — Completed
+## 5. Guards and validation
 
-- **TRANSITION2**: `run_p0_transition2.py` (both builds identical) settled `ID=A`, `ID2=B`, `ID3=mask`, `ID4=target`, `f = 256 − min(SET,255)`, and the LUT formula: only `SET2 == 256` is a hard-threshold table; otherwise 32-bit arithmetic with upper clamp. Covered 8 table pairs, 3 sweeps, and a 1,440-case grid replay through `transition2_into`; port clamping of SET2 to `0..=256` matches.
-- **Screen-copy timing**: `run_screen_copy_timing.py` on both builds executed a layer-set `CGACT[ID=:/W0/ COPY2]` scenario and proved the handler flushes the whole tree's pending E/A, marks the group dirty, synchronously composes with `in_dl=1`, then resolves ID2 and copies. Port command-time snapshot behavior is consistent; see `RE-EUPHORIA.md §7.3e`.
-- **Decoder table**: `run_p3_decoder_table.py` runs real decoder `0x41ff31`/`0x420415` over `ysc.ybn`: all 104 commands decode with no arguments and all keywords; port `YscmTable` matches 925 keyword names/flags/kinds in order; for the 70 commands used by Euphoria, all 195 corpus range-checked keywords pass 360 below/above boundary cases with expected error codes. Out-of-range matrix for unused commands is intentionally skipped.
-- **Remaining commands**: `run_p2_remaining_commands.py` covers the 21 commands with no other dynamic evidence, including `PRODUCT` on the game build.
-- **Unsized layer sets**: `run_unsized_set.py` (both builds identical, 14/14) executes real `CG`/`CGINFO`/`CGACT` and CPU compositor. Engine creates a set only when `CG[ID='G/' ...]` carries `Z`, `SX`, and `SY` (either axis may be 0); a 0-dimension set owns no canvas and is never composed, with `CGINFO[SX/SY]` 0, `CGACT` COPY2 from it a no-op, and `FILE`/`RID` on a group rejected (`0x18ba0`). A child whose parent is missing or an image layer is rejected (`0x18786`, return −1, nothing created); no implicit parent set is created. The port matches: 0×0 sets have no canvas/offscreen pass, group creation requires `Z`/`SX`/`SY`, child `CG`/`CGACT` target creation rejects missing/non-group parents, and the matrix creates containers explicitly.
-- **§7.1 `CG` creation/update**: `run_p3_cg.py` (both builds identical, 6/6) executes FILE/RID/Z creation rules, missing-Z error `0x18790`, no-FILE/no-RID no-op regardless of `A`, `FILE=''` 1×1 `(128,128,128,0)`, FILE rebind preserving pending E/A and flags, RID sharing one image object/buffer (`refcount=2`), the five `A=` operators with `/=0` leaving the property unchanged, int/float record type words, and `T/TID/TA` mask properties. `run_empty_canvas_flag.py` (both builds) proves `FILE=''` keeps `flag7e` clear and composites with job `0x65`; the port preserves kernel-written alpha (`empty_canvas_flag_vectors.json`).
-- **§7.4 image-op dispatcher**: `run_p3_dispatcher.py` (both builds identical, 27/27) executes every supported op through `0x429f19`/`0x4299a1` and records allocation/free, buffer replacement, in-place behavior, dispatch op/flag/mode, and pixels. It establishes allocation `4*w*h + 4*w + 4` (`(4*h + 4) * w + 4`; non-square cases 4×2 → 52 and 2×4 → 44), MONO and the three RECTPAINT variants (`0x16`, modes 1/2/3) as in-place without allocation, and COPY/COPY2 (`flag=1`, source `A`, target `B`, including 2×2 region copy). The port dispatcher test consumes these vectors.
-- **§15.3 evaluator tags**: `run_p3_eval_tags.py` (both builds identical, 4/4; 63 vectors) exercises all 31 tag handlers in `eval_tags.json`: nested parentheses, multi-dimensional indexes, out-of-bounds `0x1a202`, undeclared variables `0x1a5ea`, unknown tag `0xdbbbe`, int64 wrapping/division/remainder boundaries, x87 float-to-int boundaries, casts 105/115, string escapes, and the 4 KiB temporary-string boundary (4095 bytes fit; 4096 writes NUL into the adjacent slot). `eval_tags_game.json` matches the game startup table at `0x45cfb0`; port int-flavor float literal uses x87 truncation (`2^63 → INT64_MIN`).
+Run these guards and test suites after changing evidence, harness scripts, or `docs/`:
 
-Acceptance: only naturally static sections remain `[S]` (§1, §2, §3, §3.1 table, §8.3.4, §14, §12 manual); everything behavioral is `[U]`.
+```sh
+# From reverse/ (virtualenv with reverse/scripts/requirements.txt):
+python scripts/check_evidence_links.py     # reports evidence without a Rust consumer and hand-copied 0474/unicorn tests
+python scripts/check_doc_refs.py           # resolves backticked files, Rust/Python symbols, and 6-hex addresses in docs/*.md
+python scripts/check_game_addresses.py     # checks uc_cgact_game.G against the generated maps
+shasum -a 256 -c SHA256SUMS
 
-## Phase Ⅳ · Real-script full-run command differencing — In progress
+# Rust workspace tests and RE-affecting suites:
+cargo check --profile fast --locked --tests --workspace
+cargo test --profile fast --locked --workspace --tests
+```
 
-Goal: give the whole game an automatic oracle instead of relying only on manually approved keyframes.
+- Keep fixed-seed differential tests, normal-runtime parity tests (test directory `crates/yu-devtools/tests/normal_runtime_parity/`
+  — e.g. `normal_runtime_soft_save_load_roundtrip` and the prefetch/missing-asset recovery tests), and
+  minimized regression vectors in sync with any new evidence.
+- Code style: Rust production code follows the repo layout and comment rules (`AGENTS.md`,
+  `DEVELOPMENT.md`); Python scripts are formatted to 4-space indentation (`black` 88-column equivalent);
+  Rust formatting uses the pinned nightly rustfmt.
+- Large traces and raw dumps stay outside version control (work directory `/tmp/yure` or ignored
+  `target/` subdirectories). Do not commit multi-hundred-megabyte traces without an explicit artifact
+  policy and size/checksum limit.
 
-- **Offline script-stream expansion**: not implemented; trace streams are the Phase Ⅳ source of truth. Acceptance is defined on recorded `EUPHORIA_COMMAND_TRACE`: compare every executed command row/query return, audit executed script coverage with `audit_corpus_coverage.py`, and keep untaken branches as explicit uncovered pairs. No offline branch-equivalence claim is made.
-- **Oracle**: Unicorn loads the SDK/game binary and calls real handlers per command (real allocator, variables, layer table, file loader with engine-decoded pixels, GDI API stubs, minimal Win32 query stubs). Implemented snapshots: frame-end layer table, per-command layer rows, per-command graphics state (`gfx_state`: full layer table, numeric text style, image-buffer SHA-256 digests under `EUPHORIA_COMMAND_TRACE_STATE`), query results, and real CPU-compositor RGB digest.
-- **System under test**: `yu-vm`/`yu-engine` executes the same recorded trace via `euphoria-perf` and exports the same snapshots and frame digests.
-- **Comparison**: `reverse/scripts/run_p4_replay_oracle.py` compares frame-end layer tables, per-command rows, `CGINFO`/`WINDOWINFO` query results including `WINDOWINFO[CAPTION]`, and RGB frame digests; reports the first divergent frame and requires zero faults/zero layer-row divergence before pixel comparison.
-- **Branching and coverage**: both sides execute the recorded trace, so IF branches are those selected by the recording; query-dependent paths are validated through recorded query inputs/returns. Corpus coverage is measured below.
+## Implementation and execution order
 
-### Remaining acceptance items
+For each semantic change: update the relevant volume under `docs/reverse/` (indexed by `RE-EUPHORIA.md`) with evidence grade and addresses → add or update the
+Unicorn script and evidence vector (both builds where supported) → add the Rust consumer via
+`yu-test-support` → fix the port implementation if behavior deviates (and note any 2.0 impact in
+`GOAL-2.0.md` §Ⅰ) → update `reverse/SHA256SUMS` and run the guards above → commit only task files
+(protect concurrent work in the worktree).
 
-- [ ] **VM task-loop scenario state**: the port exports frame-end variable stores (`EUPHORIA_VM_DIGEST=<path>`: one JSON line per frame with slot count and SHA-256 of canonical store text — integers/floats before strings, by slot, rows `slot, type, dims, total, values`; `EUPHORIA_VM_DUMP_DIR` plus `EUPHORIA_FRAME_DUMP_FRAMES` writes text). `reverse/scripts/uc_task_loop.py` + `run_vm_task_loop_vectors.py` drives real scheduler loop (`0x404208`, game twin via `game_map`) with real LET/WAIT/CG/CGINFO handlers, variable store, task manager, and clock/cursor stubs over synthetic tables and real `.ybn` tables loaded by `reverse/scripts/uc_ystb.py` (YSTB v5 decryption/key recovery, handler/argc/args/expression/line tables, SDK keyword-slot remap). `reverse/scripts/uc_ysv.py` parses the YSVR variable image and `declare_ysv` creates real descriptors with ysv types/dimensions/initializers; array slots are snapshotted as deterministic store digests. `reverse/scripts/uc_ysl.py` parses the YSLB label table, sets up the engine label lookup hook, and resolves a real `es._strlen` record into script 67 pc 270 in the `GOSUB`/`GO` label-flow vector. Its 20-scenario suite covers LET arithmetic, WAIT FRAME/TIME gating and precedence, timestamp skip, text click-wait skip, 1100-command burst, per-command variable/scheduler/clock/wait snapshots, 1024-command cursor edge polling, END stop, multi-task timer wait, real LOOP/LOOPEND, task order/wait skip, VM-loop CGINFO queries, query-dependent IF branches (`query_branch_sequence`), and real scripts `yst00076` (72 LET commands over 128×128 int/string slots 1137/1138, 73 per-command snapshots, 58 int and 12 string nonzero cells) and `yst00082` (string LET writes into slot 1138 cells 2433/2434), identically on SDK and game (`vm_task_loop_vectors{_game}.json`). Build-specific keyword metadata is selected from game `ysc.ybn` and 0.474 `YSCD-0474` (`CGINFO LET` slot 20 on SDK vs slot 21 on game). `INFO_READ` records the query value and lets native LET variable storage execute. The scenario-level oracle now covers the first 1,000 real `boot-title` commands with identical per-command state on port/SDK/game; pending work is the full boot through its first `WAIT`, complete input/timer timelines, and the later multi-task graph. The replay oracle has no task loop and its trace records graphics/sound/save/window commands, not `LET`/`IF`; its engine variable table holds only the `CGINFO`/`FONTINFO` `LET` slot, so no engine-side scenario store exists to compare.
-- [x] **Query and host-call parity**: `CGINFO`, `WINDOWINFO`, and `FONTINFO` inputs/returns are recorded (`query_result`). Integer `CGINFO`/`WINDOWINFO` values match; `WINDOWINFO[CAPTION]` compares through a STR LET slot and initialized CP932 window caption; numeric `FONTINFO` style fields (`COLOR`, `COLOR2`, `GRADATION`, `ROTATION`, `DRAWMODE`, `SX`, `SY`, `BOLD`, `ANTIALIASING`) compare against engine `TEXT_CTX`; `FONTINFO[NAME/NUM/LANG/PITCH]` is classified `font-environment`. `CGINFO` `COLOR` and `ONMOUSE*` compare with the trace-recorded cursor (`trace query_result.pointer`, oracle window cursor); string-result, oracle-fault, and port-error classes are counted/classified. `FONT` and truthy `CGACT TEXT` use GDI/Win32 stubs. The beneath-layer fallback in `query_onmouse` was removed (`cginfo_onmouse_of_a_hidden_transparent_layer_answers_its_own_pixel`). Fresh preloaded game replays have zero query divergence beyond `font-environment`: `hover-buttons` (1465 frames; 31,478 `WINDOWINFO`, 36,363 `CGINFO`, 1,567 `FONTINFO`, 1,371 `font-environment`), `log-page` (1480; 29,569 / 40,371 / 1,737 / 1,373), `cgmode` (1720; 50,322 / 37,101 / 1,567 / 1,371). Port fixes: `CG[FILE=asset]` records header size at command time (missing asset → 1×1) so `CGINFO[SX]/[SY]` answers 1; missing layer answers 0 for every `CGINFO` field; missing-asset `CGINFO[COLOR]` answers `0x808080` from the engine 1×1 default surface. Unit tests `cginfo_on_a_missing_layer_answers_zero_for_every_field` and `cginfo_color_of_a_missing_asset_answers_the_default_gray` cover them; a fresh 780-frame `boot-title` game replay has 16,279 `WINDOWINFO`, 12,784 `CGINFO`, 1,373 `FONTINFO` queries and zero query-value divergences (1,371 `font-environment`). `oracle_args` maps 2014 `CGINFO` LET/SET/SET2 slots 21/22/23 to SDK 20/21/22; full `boot-title` SDK replay reports `query kinds {}`.
-- [x] **Corpus coverage**: `audit_corpus_coverage.py` over 15 scenarios + `story-scan` + `full-run` reports 212/374 named `(command, keyword_set)` pairs executed, 162 uncovered (154 in untaken branches of executed scripts, 8 in scripts not loaded), recorded in `reverse/evidence/corpus_replay_coverage.json` and consumed by `corpus_replay_coverage.rs::corpus_replay_coverage_report_matches_recorded_counts`. With `--harness-coverage` over `uc_coverage.py` handler keyword files, all 162 are classified: 92 exact suite-executed, 70 every keyword atom suite-executed, no documented pair remaining (`reverse/evidence/corpus_unreachable.json` is empty). `TASK ID+SCRIPTPOS` runs through real TASK in `run_p2_system_media.py`; `FLASH FILE+PLAY` reaches deterministic `fopen` failure (`-1`, error `0x1967c`; Windows Flash/ActiveX COM is a host boundary). Additional handler vectors: `run_p2_remaining_commands.py` (22 commands, including game `SYSTEMINFO` 77), `run_p2_system_media.py` (SOUND PAUSE/END, MOVIEINFO PLAY, TASKINFO FILENO, TASKEND ID, TASKINFO FILE+LET / FILE+ID+LET, SYSTEM SX+SY, FILEINFO RELATION with stubbed `FindExecutableA`; Switch returns empty association), `run_p0_window.py` (MINIMIZE/MAXIMIZE/MAXMODE/MINMODE and WINDOW CGID+NO / CAPTION+CGID+CLOSEMODE+NO+SX+SY+X+Y), `run_flow_vectors.py` (GOSUB positional parameters through position ten), `run_flow_sequences.py` (TASK #+ID+TINT+Z and #+ID+TINT+TINT2+TINT3+TINT4+Z), and `run_font_slots.py` (FONT BNO/NO, TEXT OUTPUTMODE, CG MIPMAP/TEX).
-- [x] **Randomized differential testing and minimization**: fixed recorded seeds are required; failing sequences must be minimized and committed as deterministic vectors. Existing checks: kernel differential `RowKernel::blend_row` vs per-pixel over 10 CPU modes, both `flag7e` values, alpha slots, offsets/widths, seed `0x9e3779b97f4a7c15` in `crates/yu-gfx/src/surface/kernels.rs::tests::blend_row_matches_per_pixel_blend`; navigation search `crates/yu-host/tests/normal_runtime_parity.rs::fixed_seed_randomized_title_navigation_search` (seed `0x123456789abcdef0`, 24 steps); scheduler differential `crates/yu-vm/src/task.rs::fixed_seed_randomized_scheduler_matches_reference_order_and_wait_gates` (seed `0x9e3779b97f4a7c15`, 64 trials); normal-runtime navigation/input search `fixed_seed_randomized_navigation_and_input_search` (seed `0x0ddc0ffeebadf00d`, 32 steps); delta-debugging minimizer `minimize_failing`, unit-tested by `delta_debugging_minimizes_failing_sequence` and exercised by `minimizer_consumes_fixed_seed_navigation_input_sequence`. No seeded failing sequence occurred.
+## Appendix A · Harness stubs and approximations
 
-### Current progress
-
-- **Scenario-level VM task-loop oracle**: `run_vm_scenario_task_loop.py` starts the real `SYSTEM_START`/`es.ERIS` graph, uses the real task root/list and `TASK` handler, loads `.ybn` scripts and YSL labels on demand, and applies global plus script-local YSVR declarations with evaluated string initializers. `uc_task_loop.py` now keeps command type/kind pointer tables separate (the former 0x100-byte spacing overlapped entries 64 apart), uses the real default handler for declaration commands (`0x4514f0` SDK / `0x445bf0` game), mirrors the real string-evaluator startup slots (`0x41d744` for types 16–18, `0x41d85c` for type 19), fills array initializers across every element, and records state after scheduler cleanup at the next command boundary. The boot scenario restores the binary startup system-variable table and sets `_SCREEN_COLOR=32` from the engine's default configuration. The real GOSUB loader semantics are reproduced: every keyword-0 record first has its type/op word cleared, then literal labels receive a patched index while computed labels remain runtime expressions. `FILEACT` host calls (`CopyFileA`/`DeleteFileA`/`CreateDirectoryA`/find APIs) use declared success/not-found stubs. The port emits `command_state` after each handler when `EUPHORIA_COMMAND_TRACE_STATE_VM=1`; its store fingerprint is the XOR of SHA-256 over each canonical `slot/type/dims/values` row, so unchanged stores reuse the cached fingerprint. `EUPHORIA_VM_COMMAND_LIMIT` provides a deterministic prefix boundary and `EUPHORIA_EVENT_CAPACITY` prevents the default 1M-event buffer from dropping the prefix. The 1,000-command `boot-title` vector is byte-identical across port, Unicorn SDK, and Unicorn game for command identity, task order/priority/enable state, waits, IF/LOOP/GOSUB depth, clock, store slot count, and store fingerprint (`reverse/evidence/vm_scenario_boot_title_1000.json`; Rust consumer `vm_scenario_boot_title_1000_matches_port_and_game`). Full boot to the first real `WAIT` and later scenario inputs/tasks remain in progress.
-- **Full-boot input normalization**: the extracted corpus keeps archive roots below `cg/cg`, `cgsys/cgsys`, `se/se`, `sn/bgm`, and `vo/voice`; the Unicorn asset index maps those to `cg/`, `cgsys/`, `se/`, `sn/`, and `vo/`. `run_vm_boot_task_loop_oracle.py` now builds the port VFS root with the same mapping and gives `switch/assets` highest precedence. Without this normalization the port reported `cgsys/wide_left` as a missing 1×1 gray layer. With it, the first 55,435 `boot-title` commands match the game build exactly: `CGINFO SX/SY/COLOR` write `128`, `768`, and `5992322` (`0x5B6F82`), and the `IF` at script 0 pc 1996 takes the same false branch. The normalized full port frame executes 1,943,231 commands and stops at task `SYSTEM`, script 9 pc 122; SDK/game full-frame comparison is running.
-- **Full-boot VFS query correction**: the first command-identity divergence was at command 447,721. Port executed script 0 pc 1330 after `FILEINFO EXIST` found `cgsys/config/text/tip_gauge_off.png`; Unicorn skipped it because its VFS index retained the extracted `cgsys/cgsys/...` prefix and treated the real file as missing. `uc_task_loop.py` now applies the same archive-root mapping and localized-resource precedence as the port/oracle asset index. The SDK/game 23-case task-loop suite includes this real nested asset and still matches 23/23. A fresh game trace now matches all 450,000 port command identities (`vm_scenario_boot_title_450000.json`).
-- **Trace/oracle capabilities**: `EUPHORIA_COMMAND_TRACE`, `EUPHORIA_COMMAND_TRACE_FRAMES`, `GfxState::trace_snapshot`, and `reverse/scripts/run_p4_replay_oracle.py` exist. The oracle runs real lookup/creation/insertion and CG/CGACT/CGEND handlers over the root tree with window roots, normalizes paths and `cg/`/`cgsys/` prefixes, routes compositor/image-worker jobs synchronously, loads corpus PNG pixels, and keeps the 1×1 default for missing assets. Bounded per-address hooks replaced the global hook; a 40-frame warm-up replay dropped from about 14 minutes to 75 seconds. Every scenario is zero-fault/zero-layer/zero-row on both builds: `boot-title` (780), `title-config` (1120), `s139-sprites` (1360), `movie` (1720), `save-storm` (1480), `cgmode` (1720, CP932 names included), `hover-buttons` (1465), `log-page` (1480), `qsave-qload` (1510), `dialogue` (2200), `load-page` (1990), `save-page` (2140), `menu-config` (2540), `log-scale` (2920), `idle` (2020). `EUPHORIA_COMMAND_TRACE_ROWS=1` compares 0.3–0.6 million `gfx_rows` lines per replay with no row-divergent command; `EUPHORIA_COMMAND_TRACE_STATE=1` exports per-command full-layer/text-style/buffer-digest lines (lazily only while trace sink is open; `EUPHORIA_COMMAND_TRACE_STATE_FRAMES` narrows frames). A 102-frame `boot-title` state-limited probe (frame 101) compared 190 `gfx_state` lines over up to 403 layers/401 buffers with zero divergences; a 541-frame `title-config` probe (frame 540) matched 190 lines with zero faults. Earlier harness artifacts are closed: compose instruction cap, unparseable CP932 snapshot lines, and oracle reading original archives instead of localized resources. Full traces generate/replay in parallel and stay in the work directory.
-- **Frame-pixel matrix**:
-
-  | Scenario | Total frames | Strict compared frames | Game build strict RGB | SDK build strict RGB |
-  |---|---|---|---|---|
-  | `boot-title` | 780 | 780 | 780/780 match | 780/780 match |
-  | `title-config` | 1120 | 540 | 540/540 match | 540/540 match |
-  | `full-run` | 4315 | 540 | 540/540 match | 540/540 match |
-  | other 13 | 1360–2920 each | 917 each | 917/917 match | 790/917 match; 127 frames (621–747) are the documented kernel-build difference |
-
-  Non-strict frames from first `CGACT TEXT` onward are `pixel_not_comparable["gdi-text"]` (443–2003 per scenario; 580 in `title-config`, 3775 in `full-run`). The SDK's 127 differing frames have max channel delta 1 because the port ships `KernelBuild::Game` while the SDK oracle executes SDK kernels (SDK `0x4020d4` `src_R` fold vs game `0x4020f8` physical-channel carry); this is recorded as a build difference, not a port error.
-
-- **Harness normalisation and replay corrections**: the oracle loader applies the engine post-decode normaliser (`0x426af0`/`0x4265b0`: `alpha == 0 → RGB (128,128,128)`), without which 23 game frames differed on transparent white pixels. Frame compose uses real CPU compositor (`0x421904`/`0x421ec0`) after prefilling the root buffer opaque black `(0,0,0,255)`, saves/restores root `+0x7e`, converts BGRA→RGBA, and compares RGB only (root alpha is presentation-only; raw alpha differences are diagnostic). `oracle_args` reconstructs compound-2 subtract values (double-negation fix at `full-run` frame 4001, 315 frames) and remaps 2014 `CGINFO` LET/SET/SET2 slots 21/22/23 to SDK 20/21/22. `cpu_blend_rows_game.tsv` pins physical-channel carry mapping. With physical-channel carry fix `4fe878d0`, stored oracle raw frames and regenerated port digests report zero RGB mismatches on every game strict frame.
-- **Continuous end-to-end replay**: `full-run` (`crates/yu-host/src/bin/perf.rs`) chains title configuration → start game → in-game dialogue (advance/fast-forward/advance) → CG-mode gallery/view → in-game menu/save slot write (`save-slot-1`, writes `target/perf/save/full-run/save00001.sd`) → quick-save → menu/load/confirm (`load-slot-1`, `load-confirm`) in one 4315-frame run on both builds. Trace data: 1,286,838 `CG`, 4862 `CGACT TEXT`, 4986 `TextOutA`, 916 `SAVE`, 205 `LOAD`, 4 `SAVEEND`, 15 `FILEACT`; replay: 4315/4315 frames, zero faults/layer/query divergences, `gdi_text_commands=4862`, `gdi_textout=4986`, `skipped_text_commands=0`, 540/540 strict pre-text RGB matches both builds, 50 missing asset keys consistently use 1×1 fallback. Queries: 173,773 `WINDOWINFO` (173,771 matches, 2 `ACTIVE` environment class), 57,549 `CGINFO`, 16,025 `FONTINFO` (14,592 numeric-style matched, 1,433 `font-environment`).
-- **Fresh v17 both-build matrix**: all 16 scenarios regenerated with preload and `EUPHORIA_FRAME_DIGEST`, replayed with `--skip-rows --frame-digests` on SDK/game; zero faults/layer-table divergences on both builds (30,760 frames per build, 61,520 build-frames), zero row divergence on the earlier row-enabled traces. Game strict RGB matches all scenarios; SDK matches `boot-title` 780/780, `title-config` 540/540, `full-run` 540/540, and records the 127-frame kernel-build difference in the other 13. `CGINFO`/`WINDOWINFO` query counts match after remap.
-- **Closed layer anomaly**: `CGS100` records `z = 4551686018427387903` because game `ysv.ybn` global `slot 1149` (kind 1, file_id 0, `value_type = 1` INT, no dims) stores raw `0x3f2ad6516179ffff` (IEEE-754 bytes of `0.00020475142877174332`); `ysv.ybn` has 2662 records, NoFlag layout, 1192 globals. `yst00007.ybn` pc384 is `INT var[0x40:1829] | var[0x40:1149]`, pc386 is `CG CGS100 Z=var[1829]`; engine loads `Init::Int(...)` from `ysvr.rs`/`ysv_init_value`, and the port matches.
-- **Normal-runtime parity**: fixes must also hold on ordinary non-trace runtime. Tests cover missing-asset 1×1 fallback and preload timing (`missing_asset_uses_engine_1x1_default_surface`, renderer preload/cache tests); `target/fast/euphoria-perf target/nsp/romfs/game --scenario full-run` without trace/preload/digest env completes 3775 non-warm frames with `audit_layers=446` and writes the save slot; `normal_runtime_parity.rs::normal_runtime_soft_save_load_roundtrip` exercises soft backend through title → story → save → advance → load confirm (`YU_SMOKE_GAME=target/nsp/romfs/game cargo test --profile fast --locked -p yu-host --test normal_runtime_parity -- --ignored`); async/prefetch coverage includes `normal_runtime_prefetch_missing_asset_recovery_without_preload`, `normal_runtime_prefetch_retries_deferred_image_op_without_preload`, `normal_runtime_prefetch_title_settles_without_trace_or_preload`, deferred-image ordering tests, and renderer prefetch tests. Fast and `--unfused` produce identical per-frame `EUPHORIA_FRAME_DIGEST` lines on `boot-title` (780/780), `title-config` (1120/1120), `hover-buttons` (1465/1465), `cgmode` (1720/1720), `dialogue` (2200/2200), `log-page` (1480/1480) and sequential `full-run` (4315/4315) with scenario preload; concurrent `full-run` processes share the scenario save directory and can race on `FILEINFO[EXIST]`. Compiled `CG` plans record asset sizes before applying the command (`vm_compiled_cg_records_missing_asset_size`).
-- **Regression assets and reproducibility**: every divergence fix records a minimal reproduction/vector plus full-scenario regression. Reproducible commands must record env vars (`EUPHORIA_COMMAND_TRACE`, `_FRAMES`, `_ROWS`, `_STATE`, `_STATE_FRAMES`, `EUPHORIA_PRELOAD_FILE`, `EUPHORIA_FRAME_DIGEST`, `EUPHORIA_FRAME_DUMP_DIR`, `EUPHORIA_FRAME_DUMP_FRAMES`, `EUPHORIA_VM_DIGEST`, `EUPHORIA_VM_DUMP_DIR`, `EUPHORIA_COMMAND_COVERAGE`), seed, and commit. Large traces stay outside the repository or follow an explicit compressed-artifact policy with size limit and checksum; never commit multi-hundred-megabyte traces without policy.
-
-### Phase Ⅳ acceptance
-
-At least one complete replay covering title, settings, in-game dialogue, CG effects, and save/load has zero snapshot divergence on both sides; every divergence fix gets a vector suite; every `(command, keyword_set)` from `audit_corpus_coverage.py` is executed at least once in replay or documented unreachable with reason.
-
-## Phase Ⅳ extension · Real-render frame-pixel oracle — Completed
-
-Prerequisite: Phase Ⅳ has zero harness faults and zero layer-table divergence for validated frames. Faulted replays are diagnostic only and never pixel ground truth.
-
-### Basis and current matrix
-
-- Phase Ⅳ provides `EUPHORIA_COMMAND_TRACE`, `GfxState::trace_snapshot`, `EUPHORIA_COMMAND_TRACE_ROWS`, and `reverse/scripts/run_p4_replay_oracle.py`, comparing frame-end layer tables, per-command rows, `CGINFO`/`WINDOWINFO` queries, and real CPU-compositor RGB digests. `EUPHORIA_COMMAND_TRACE_STATE` (with optional `_STATE_FRAMES`) adds per-command full layer table, numeric text style, and image-buffer digests. A Unicorn VM loop harness (`uc_task_loop.py`) covers variable/LET, WAIT timer/frame gates, scheduler order/wait gates, VM-loop query returns, query-dependent IF branches, ysv-backed real variable arrays (`uc_ysv.py`), ysl label resolution and cross-script loading (`uc_ysl.py`), and real `.ybn` scripts (`yst00076`, `yst00082`, and cross-script `yst00088`) loaded via `uc_ystb.py`; the complete scenario boot/task graph remains the Phase Ⅳ gap.
-- All 16 scenario traces are zero-fault/layer/row-divergent on both builds. Strict RGB matrix: `boot-title` 780/780, `title-config` 540/540, `full-run` 540/540 on both builds; other 13 scenarios 917/917 game and 790/917 SDK (127 kernel-build frames 621–747). Frames from first `CGACT TEXT` onward are `pixel_not_comparable["gdi-text"]` and glyph pixels remain unverified.
-- Query/text handling: `CGINFO` integer handler results compared; `WINDOWINFO` integer and `CAPTION` compared; numeric `FONTINFO` compared against `TEXT_CTX`, font enumeration is `font-environment`; `FONT` and truthy `CGACT TEXT` use GDI/Win32 stubs with `skipped_text_commands == 0`.
-
-### Reachable scope and boundary: GDI API simulation
-
-- GDI API stubs install by IAT replacement in Unicorn (`reverse/scripts/uc_text.py` covers `GetDC`, `CreateCompatibleDC`, `CreateFontIndirectA`, `CreateDIBSection`, `SetBkMode`, `SetTextColor`, `TextOutA`, `DeleteObject`, `ReleaseDC` and records calls/handles/test patterns). `0x43d819` executes with these stubs for font metrics, cache hits, call order, and layout semantics; `uc_oracle.py` runs real `FONT`/truthy `CGACT TEXT` with a fixed `0xff` DIB pattern and reports `gdi_text_commands`, `gdi_textout`, `gdi_calls`, `gdi_init_calls`. This validates calls, metrics, layout, caches, and structure only.
-- **Boundary**: `TextOutA` glyphs into a 1-bpp DIB come from the Windows GDI rasterizer (Windows version, fonts, hinting/antialiasing); this macOS host has no Windows GDI and Unicorn loads only the game executable, not full Windows DLLs/kernel. FreeType/Pillow can only approximate glyphs, never guarantee pixel equality. `docs/RE-EUPHORIA.md` excludes Windows runtime/GDI differential/GDI glyph pixel equality from the pure-Unicorn plan; pure-Unicorn stubs are never glyph pixel truth. External Windows/Wine GDI reference frames are not required and are tracked in Backlog.
-
-### Non-comparable categories and structural-only coverage
-
-- **GDI/font regions**: `run_text_vectors.py`, `run_bno_vectors.py`, `run_p1_word_font_math_win.py`, and `run_p0_dialog_underscore.py` validate metrics/layout/cache/call/geometry/text semantics; replays record GDI calls with `skipped_text_commands == 0`. Frames from first `CGACT TEXT` onward are `pixel_not_comparable["gdi-text"]`; glyph pixels are "GDI glyph pixels unverified" and the external frame item is Backlog.
-- **Recorded SDK-build RGB differences**: game build has zero strict-frame difference in all 16 scenarios. SDK has 127 frames/scenario (621–747) in the 13 title-prefix scenarios with max delta 1 because SDK `0x4020d4` folds `src_R` while game `0x4020f8` keeps physical-channel carry; recorded separately as a kernel-build difference, not a port error.
-- **Video/movie layers**: `run_p2_system_media.py` and `run_p1_word_font_math_win.py` validate metadata/query/media semantics; replay compares layer properties/presence. `movie` uses real `es_movieplay.yst` entry (script 12, pc 0), trace v18 executes 5 `MOVIE` + 595 `MOVIEINFO`, replays zero-fault/layer divergence over 1720 frames on both builds (917 strict frames: game 917/917, SDK 127 kernel-build frames; 803 `gdi-text`). Movie host reports zero active frames from the synthetic jump; decoded video pixels are structural-only/recorded-not-compared and the pixel oracle is Backlog because target decoding consistency cannot be guaranteed.
-- **Window-system paths**: `run_p0_window.py` validates `WINDOW`, `WINDOWEND`, `WINDOWINFO`, caption, geometry, stacking; OS chrome/desktop compositor pixels are not comparable.
-- **D3D9/GPU paths**: `run_cpu_blend_grid.py` and CPU compositor vectors define the software-composition contract. wgpu/GPU checks follow stated port/GPU contracts or tolerances; GPU disagreements are not real engine errors and not soft strict-pixel truth. Ignored `gpu_layer_alpha_boundaries` (`crates/yu-engine/src/capture/tests/matrix/exhaustive.rs`) asserts the fixed-function Quad contract (`alpha_aware=false`, Normal `SRCALPHA/INVSRCALPHA`, `a = clamp(A,0,255)/255`, color `round(255a)`, alpha `round(255·(1−a+a²))` ±1 vs soft `[A−1,255]`) and passes with `--include-ignored` on a GPU host. `gpu_screen_blend_pixels` (`capture.rs`) asserts the same contract for per-pixel-alpha and layer-alpha patches over an opaque background: colour bytes equal the soft kernel's, alpha is `round(255·(1−a+a²))` under Normal (per-pixel weight `eff/256`, `eff = sa+1` at full layer alpha), `255` under Add and Screen, `round(255·(1−a))` under Subtract, ±1.
-- **Recording rule**: every excluded frame/region must state `not-comparable` or `structural-only` with responsible suite/reference; silent passes and omitted categories are forbidden.
-
-### Frame-pixel comparison stage
-
-- **Reference side**: `Oracle.compose_surface` in `uc_oracle.py` calls real CPU compositor (`0x421904` SDK, `0x421ec0` game via `game_map`) with `in_dl=0` on root window after frame-start/flush, reads root BGRA at `img+0x90`, converts to RGBA, restores root `+0x7e` to keep rows comparable. Frame-end compose runs only for pixel comparison and never passes a faulted/layer-divergent frame.
-- **Port side**: `EUPHORIA_FRAME_DIGEST=<path>` writes per-frame `frame`, `width`, `height`, `digest` (RGBA SHA-256), `rgb_digest` (RGB SHA-256) from soft renderer `last_surface`; `EUPHORIA_FRAME_DUMP_DIR`/`EUPHORIA_FRAME_DUMP_FRAMES` dumps selected RGBA raw frames. GPU/wgpu is not strict pixel truth due to documented GPU/CPU contracts.
-- **Digest first, localize on mismatch**: `run_p4_replay_oracle.py --frame-digests <jsonl>` compares RGB digest; `--frame-raw-dir`/`--dump-oracle-pixels` load raw dumps, report `diff_pixels`/first coordinate, and retain oracle raw frame. Screen alpha is presentation-only (soft clears opaque black; empty engine root RGB=0 alpha=0); RGB equality is strict, raw dumps expose alpha differences.
-- **Explicit comparability scope**: strict pixels only for non-GDI frames with fault-free identical layer states/rows; `pixel_not_comparable["gdi-text"]` never claimed as pixel passes. Oracle applies transparent-pixel normaliser (`alpha==0 → RGB 128`); `FONTINFO` enumeration is `font-environment`; numeric style compares `TEXT_CTX`; movie/video and window-system stay structural-only; GPU contract differences are neither engine errors nor soft truth; SDK kernel-build differences are recorded separately.
-- **Cost control**: frame digests are cheap SHA-256 passes over `last_surface`; full 1024×768 raw exports happen only for selected frames or mismatch investigation.
-
-### Deliverables and acceptance
-
-1. Oracle integrates GDI API and minimum system-call stubs; complete scenario replays have zero harness faults on both builds. Implemented; verified on the 15-scenario matrix and `title-config` text probe through frame 550.
-2. All complete scenario traces reach zero layer-table divergence on both builds. Implemented/verified frame-end and per-command rows.
-3. Non-GDI scenario frames match the real CPU compositor pixel-for-pixel or every difference has an explicit explanation. Implemented via `run_p4_replay_oracle.py --frame-digests`; all 16 game strict frames match; `boot-title`, `title-config`, `full-run` SDK strict frames match; 127 SDK kernel-build frames/scenario in the other 13 are recorded.
-4. GDI/text frames record API calls and structure, distinguishing "layout/state passed" from "GDI glyph pixels unverified". Implemented (`gdi_text_commands`, `gdi_textout`, `gdi_calls`, `gdi_init_calls`, `skipped_text_commands == 0`; post-first-TEXT frames marked not comparable for strict pixels).
-5. External Windows/Wine GDI reference frames and decoded movie/video pixel oracles are excluded from acceptance and tracked in Backlog: no Windows host environment and target environment cannot guarantee identical GDI glyph rasterization or video decode output. GDI frames remain glyph-unverified; movie frames remain structural-only.
-
-Acceptance requires prerequisites: no pixel comparison passes for a faulted or layer-divergent frame; every excluded region/category is listed.
-
-### Wording and evidence discipline
-
-- Zero layer-table divergence does not mean the whole implementation is fully confirmed.
-- GDI API stubs do not mean Windows GDI glyph pixels are verified.
-- A passing frame digest is not every pixel passing; never claim pixel-level replay comparison without oracle pixel output.
-- Do not treat GPU-backend contract discrepancies as engine errors or use tolerance to hide soft-path pixel errors.
-
-## Phase Ⅴ · Closeout and continuous guards — Completed
-
-- Maintain CI-style local evidence-to-test link checks for "evidence without consumer" and "hand-copied expectation" debt. `check_evidence_links.py` must stay at zero output; current measurement: 181 evidence files, 181 read by Rust, 0 hand-copied debt, 0 unicorn-named tests without evidence read.
-- Extend/run `check_doc_refs.py` so every documented file and Rust/Python symbol resolves, including `docs/RE-GOAL.md`, `docs/RE-EUPHORIA.md`, and project documents; current measurement: 12 documents, 340 file refs, 260 symbol refs resolve. Keep archive-member handling documented.
-- Rewrite §15.5 remaining items: each is closed or states why it cannot be verified (GPU/GDI/timing); external Windows/Wine GDI frames and movie pixel oracles are Backlog items.
-- Recompute documentation grades from actual evidence and remove every `pending` phrase not backed by current evidence.
-- Carry Phase Ⅳ/extension results into final documentation and guards: per-frame/per-command status, pixel-oracle matrix and SDK-vs-game kernel-build difference, frame-digest/raw-dump flags, excluded/unverified GDI/font/video/window/GPU scopes, harness stub/approximation inventory (GDI APIs, Win32 query helpers, transparent-pixel normalisation, opaque-black root prefill, missing-asset fallback, allocator, preload), and both-build matrix results. Do not remove closeout/guard duties.
-- Keep all Rust suites and 37+ Unicorn suites passing on latest code; verify both-build parity, deterministic seeds/replays, `SHA256SUMS`, and evidence/vector/test synchronization. Current measurement on the latest tree: `cargo check --profile fast --locked --tests --lib --workspace` passes; `cargo test --profile fast --locked --workspace --lib` passes with zero failures; all 54 default-build `reverse/scripts/run_*.py` suites (excluding `run_p4_replay_oracle.py`, which needs trace arguments) exit 0, including long `run_cpu_blend_grid.py` and `run_p0_transition2.py`; `run_path_normalize_vectors.py --ids` passes 20,570 cases / 41,140 rows with identical game output; `reverse/SHA256SUMS` verifies all 475 entries on the committed snapshot.
-
-**Acceptance**: checks produce zero output (`check_evidence_links.py` zero no-consumer/debt; `check_doc_refs.py` resolves all docs); documentation grades match evidence one-to-one; all Rust and 37+ Unicorn suites pass with both-build parity; docs state current facts only (no historical "previously corrected" narratives; history stays in git log); every address/behavior has generator/execution evidence. Remaining closeout facts: 15-scenario + `full-run` runs are zero-fault/layer/row on both builds; frame-pixel exceptions are explicitly recorded; corpus coverage has no documented pair remaining (92 exact / 70 atom); outstanding functional gap is VM-level per-command variable/scheduler/timer/input state on full scenario inputs; GDI/video pixel truth is Backlog. Fixed-seed scheduler differential, normal-runtime navigation/input search, and minimizer coverage exist; `gfx_state` and preload-free async/deferred tests exist.
-
-Closeout must not claim:
-
-- zero layer-table divergence across scenarios means the whole implementation is fully confirmed;
-- a passing frame digest means every pixel passed;
-- pixel-level replay comparison was performed without oracle pixel output;
-- a faulted run, exception-continue run, or skipped/stubbed command is a valid pass;
-- GDI API stubs verify Windows GDI glyph pixels, or GPU contract differences are real engine errors masked by tolerance.
-
-## Implementation order and validation gates
-
-- Update `docs/RE-GOAL.md`, `docs/RE-EUPHORIA.md`, and guard scripts first, then implement against updated acceptance. Every new rule/fix syncs evidence/vectors, Rust/Python consumers, `SHA256SUMS`, and tests.
-- The 16-scenario v17 parallel trace replays are complete on SDK/game with zero harness faults and zero layer-table divergence after the replay-argument fix; final both-build frame-pixel matrix is recorded above. New scenarios/input paths need additional traces and the same zero-fault/layer-row baseline; never mark complete while faults remain.
-- Remaining Phase Ⅳ work: finish the full scenario-level VM task-loop boot through its first `WAIT`, then extend the same per-command state oracle across input/timer timelines and the later multi-task graph. The first 1,000 `boot-title` commands already match on port/SDK/game, and the first 450,000 match on port/game through the real-asset `CGINFO` and `FILEINFO` branches. External GDI reference frames and movie pixel oracles are out of scope/Backlog. Query parity is closed on both builds (`FONTINFO` `font-environment` and `WINDOWINFO[ACTIVE]` environment remain declared non-comparable). Randomized scheduler differential and minimization checks are in place.
-- Code style: Rust production code has no comments; Python is 4-space formatted (`black --line-length 88` equivalent); Rust formatting uses nightly rustfmt (`--unstable-features` when needed). Run applicable tests, doc/evidence guards, and `SHA256SUMS` verification before commit.
-- Commit only task files; the worktree may contain concurrent-session edits (for example `crates/yu-translate/assets/js/workbench.js`); never include or overwrite them.
-
-## Execution protocol
-
-Process phases in order and take the next item each round. For each completed item: make evidence mechanically readable → add Rust consumer → fix the port first for any discovered deviation (record in GOAL-2.0 Ⅰ) → update documentation grades → update `SHA256SUMS` → commit. Never replace mechanical links with hand-copied values; never edit evidence to make tests pass; document every harness stub/approximation and its effect.
-
-## Appendix A · Oracle harness stubs and approximations
-
-- **Bounded code hooks**: only image loader (decoded pixels), event/worker stubs, allocator hooks, and command error stubs are hooked per address; ID classifier, layer lookup/insertion and all other engine instructions execute natively. Every probe registers handled addresses with `_hook_addresses` (`INFO_READ`, error dialogs, MessageBox/dialog stubs, evaluator tags, frame-loop stages, `PATH_RESOLVER`); eight p0/p2/p3/render probes were repaired in the same change. Image jobs are synchronous with job index 0; worker jobs `0x0B`/`0x15`/`0x29` and compositor jobs `0x65`–`0x68` execute inline through `SET_EVENT_STUB` with saved scratch registers and stack index argument.
-- **GDI API stubs and text**: stdcall-correct IAT stubs (`SelectObject`, `TextOutA`, `CreateCompatibleDC`, `SetBkMode`, `CreateFontIndirectA`, `CreateDIBSection`, `DeleteObject`, `DeleteDC`, `GetDC`, `ReleaseDC`, `SetTextColor`) plus Win32 helpers (`GetLocalTime`, `GetClientRect`, `GetWindowRect`, `IsIconic`, `GetWindowLongA`). Real `FONT`/truthy `CGACT TEXT` run with recorded call counts (`skipped_text_commands` 0). Fixed all-`0xff` DIB is a test-glyph stand-in: calls/layout/metrics/caches/structure only, no GDI glyph pixel truth. `title-config` probe through frame 550 ran 4 `CGACT TEXT` + 48 `TextOutA` with zero faults/row/snapshot divergence; full matrix uses same stubs.
-- **ID classification and names**: real classifier `0x40ccbc` (game `0x40d00c`); harness enters startup at `0x458cd5` past writes at `0x458cc1` for `.`, `:`, `/` (`0x665ac0`, game `0x667860`), installed first. Strings are byte-exact end to end: port `trace_snapshot` writes `\u00XX` (`yu_vm::json::push_json_bytes`), oracle decodes latin-1 then re-encodes byte for byte and indexes corpus PNGs under CP932 bytes and filenames. `run_path_normalize_vectors.py` records classifier over 20,508 distinct phase-Ⅳ trace IDs plus edge cases; `yu-gfx/src/path.rs::normalize_matches_the_real_id_classifier` checks 41,140 rows/build and records two engine quirks not copied (`../` leaves base first byte `W`, `:/` writes nothing). No Windows VFS/case/encoding emulation.
-- **Trace strings**: `EUPHORIA_COMMAND_TRACE` snapshot lines (`GfxState::trace_snapshot`) escape layer IDs/texture names/masks byte-exact as JSON (510 of `cgmode`'s 1720 frames have CP932 layer names).
-- **Instruction budget**: `uc_kernels.Engine.run` caps kernel suites at 10 million instructions; replay oracle lifts cap (`max_instructions=0`). Group `CGACT` composes many children/tens of millions of row-loop instructions; hitting the cap used to stop inside compose and return stale `EAX` (`cgmode` frame 1121 snapshot layers stayed 1×1). A handler that returns without its own return is a harness fault, never engine evidence.
-- **Preload file**: `EUPHORIA_PRELOAD_FILE` is a NUL-separated raw asset-key list preloaded synchronously at boot for trace generation (first-pass keys); trace-workflow aid, not normal runtime; missing keys marked in `ResidentAssets`.
-- **Asset source**: `FILE=` resolves `switch/assets` first — localized patch images the port ships and game reads from `UPDATE2.YPF` ahead of original archives (282 `cgsys` PNGs + 2 new files differ from `cgsys.ypf`) — then original corpus tree. Reading only original archives made localized buttons two pixels short (`hover-buttons`, 146 frames).
-- **Decoded pixels and screen compose**: engine normaliser (`0x426af0`, game `0x4265b0`; `p0_redeclare_vectors.flat.tsv` `transparent_normalisation`) rewrites `alpha == 0` to RGB `(128,128,128)`; Pillow loader applies same before BGRA. Frame compose calls real CPU compositor (`0x421904`, game via `game_map.game_function`) with root `+0x7e` saved/restored; root buffer prefilled opaque black `(0,0,0,255)` to model cleared screen (hidden-layer approach rejected due to probe leakage), BGRA→RGBA, RGB digest ignores root alpha because presented port surface is opaque while engine root retains alpha; raw alpha differences (e.g. 3047 pixels on early frames) are dump-only.
-- **Missing assets**: failed preload/decode marks key missing; `GfxState` uses engine 1×1 default `(128,128,128,0)` and 1×1 size reporting; missing names recorded. Normal async fallback/recovery/deferred retry covered by preload-free capture tests named above.
-- **Deferred image ops**: executable image ops may queue when dependency unavailable and retry at `FrameStart`; preload makes trace path mostly eager, but normal-runtime ordering must not rely on it.
-- **Snapshot timing**: `TraceHost` queues frame-end snapshot and engine writes after render/bake (`pending_snapshot`), so sizes/alpha metadata loaded during frame are present; differs from raw FrameEnd and per-command snapshots.
-- **Allocator reuse**: malloc/realloc/free share Python bump allocator with exact-size free-list reuse; `uc_cmd.run_handler` releases per-command `ARG_STR` buffers before reuse. No coalescing/Windows heap granularity/cross-process layout; heap must stay mapped and below `0x80000000`; allocation-layout-sensitive behavior remains approximated.
-- **Executed-command coverage**: `EUPHORIA_COMMAND_COVERAGE=<path>` records first-hit `(script, pc)` `VmEvent::Command`; `audit_corpus_coverage.py --coverage-files ... --coverage-out ...` compares with corpus audit. Commands with no named YSC keywords form one positional `(none)` set. Report from 15 scenarios + `story-scan` + `full-run`: 212/374 pairs executed; 162 uncovered (154 untaken branch in executed script, 8 unloaded script). `--harness-coverage` classifies 92 exact suite-executed (including MOUSE sets `CLICK+MODE+TIME+WHEEL`, `CURSOR`, `HX+HY+ID` via `run_p2_mouse_vectors.py`), 70 every keyword atom suite-executed, no documented pair remaining (`corpus_unreachable.json` empty).
-- **VM task-loop harness**: `uc_task_loop.py` runs real scheduler `0x404208`, real LET/WAIT/CG/CGINFO handlers, real variable store over synthetic pre-bound tables and real `.ybn` tables built by `load_ystb`. `uc_ystb.py` decrypts YSTB v5 (header key recovery with default/zero fallback), copies pre-bound handler/argc/arg-window/expression-pool/line-number segments, and remaps game keyword slots to SDK slots. `uc_ysv.py` parses ysv.ybn and `declare_ysv` creates variables with real types and dimensions; array slots snapshot as deterministic store digests. `uc_ysl.py` loads the YSLB label table and hooks engine label lookup; `label_flow_sequence` executes real `GOSUB`/`GO` resolution of `es._strlen` to script 67 pc 270 with the expected GOSUB depth (1 versus 0). `register_script`/`ENSURE_SCRIPT` populate the engine script table on demand from real `.ybn` files, and `cross_script_sequence` executes real `GOSUB` to `ES.MENU.DEFINE` (`yst00088`), writes slot 1137 cell 2561=200, and returns to the caller's `LET 1001=7`. Real scripts `yst00076` and `yst00082` execute with per-command VM snapshots identically on both builds (20-scenario suite). `INFO_READ` records query return and returns normally so native LET storage executes; missing-layer query writes 0 via its own path without store hook. Build-specific metadata: game `ysc.ybn` vs 0.474 `YSCD-0474` (`CGINFO LET` slot 20 SDK vs 21 game). `timeGetTime`/`GetCursorPos` IAT slots return configured clock/cursor; text step `0x404598` stubbed to 0; LET operator tables initialized from SDK constants or game startup table. Win32 host boundaries added for the real boot path are `CopyFileA`/`DeleteFileA`/`CreateDirectoryA` success, find APIs not-found, `GetFullPathNameA` byte copy, `MessageBoxA=IDOK`, `DialogBoxParamA=0`, and cursor APIs (`ScreenToClient`/`ClientToScreen` identity, `SetCursorPos` updates the harness cursor, cursor/class-long handles null); these are declared harness stubs, not Windows runtime evidence. The scenario runner adds real `SYSTEM_START` execution, on-demand global/script-local YSVR declaration, evaluated string initializers, real `TASK` root/list management, and per-command state fingerprints. The first 1,000 `boot-title` commands match the port on SDK and game; full boot/input/timer coverage remains pending.
-- **Command coverage**: CG/CGACT/CGEND/FONT run through real handlers; `CGINFO` runs via trace `query_result` lines (`TraceHost::query`): oracle declares LET slot 0 (INT, or STR for `WINDOWINFO[CAPTION]` then restores INT), reads answer from variable (bare handler has no lvalue; missing layer stores 0 via another path). Hidden window caption at `win+0x1d` initialized to game CP932 title `euphoria ＨＤリマスター` from `p0_window_vectors`. `TEXT_CTX` initialized to port `TextStyle` defaults (20×20, fg/bg white `16777215`, gradation 1, bold/draw-mode/rotation 0, antialiasing 1; harness setup choice, not game startup default). Comparison classes: only integer `value` mismatch is port divergence; `string-result` (MFILE etc.) is counted; `COLOR` and `ONMOUSE*` compare using trace cursor (port `pointer` → oracle window cursor); `oracle-fault`/`port-error` counted. `FONTINFO` numeric style fields compare against `TEXT_CTX` (`query_compared["FONTINFO"]`, `query_matches`); `NAME/NUM/LANG/PITCH` are `font-environment` (host font enumeration). `WINDOWINFO` integer and `CAPTION` run through real handler with Win32 stubs. A 780-frame `boot-title` game replay reported 16,279/16,279 `WINDOWINFO` matches, zero faults/layer/row/pixel divergences, only `font-environment` not compared; `TIME_STUB` returns 0, heap mappings are harness-provided.
-- **Per-command rows**: `EUPHORIA_COMMAND_TRACE_ROWS=1` writes `gfx_rows` after every layer command (`GfxState::trace_command_rows`: rows of layers named, `IDNO` resolution, one row per numbered batch item); oracle compares rows right after command (`row_divergences`; numbered batch compares each item against state after whole batch). Frame-end snapshot alone misses divergences undone later — first case was implicit `CGACT` target `Z=0` port vs `Z=1` engine.
-- **Comparison tolerances**: layer fields compare exactly except texture-name normalization (`asset:`/`canvas:`/`black`/`snapshot`) in `run_p4_replay_oracle.py`; earlier black-canvas `alpha_aware` exception was removed. Faulted/layer-divergent frames are never regression evidence.
+- **Bounded code hooks**: only image loader (decoded pixels), event/worker stubs, allocator hooks, and
+  command error/dialog stubs are hooked per address (recorded in `_hook_addresses`). ID classification,
+  layer lookup/insertion, and other engine instructions execute natively. Worker jobs `0x0B`/`0x15`/
+  `0x29` (image scaling/box) and `0x65`–`0x68` (compositor blend) run inline synchronously with saved
+  scratch registers, instead of real threads. Kernel suites cap instructions at 10M; replay oracle lifts
+  the cap (`max_instructions=0`) because group `CGACT` can compose many children. Hitting an instruction
+  cap inside a handler is a harness fault, never engine evidence.
+- **GDI and Win32 IAT stubs**: stdcall-correct stubs for `SelectObject`, `TextOutA`, `CreateCompatibleDC`,
+  `SetBkMode`, `CreateFontIndirectA`, `CreateDIBSection`, `DeleteObject`, `DeleteDC`, `GetDC`,
+  `ReleaseDC`, `SetTextColor`, plus `GetLocalTime`, `GetClientRect`, `GetWindowRect`, `IsIconic`,
+  `GetWindowLongA`. The fixed all-`0xff` DIB is a test-glyph stand-in. Boot-path file Win32 calls use
+  declared stubs (`CopyFileA`/`DeleteFileA`/`CreateDirectoryA` return success, find APIs return
+  not-found, `GetFullPathNameA` copies bytes, `MessageBoxA` returns IDOK, `DialogBoxParamA` returns 0,
+  cursor coordinate conversion is identity). These are declared boundaries, not Windows runtime evidence.
+- **Byte-exact strings and CP932**: layer IDs and texture names are serialized byte-exact as JSON
+  (`\u00XX` escaping via `yu_vm::json::push_json_bytes`, decoded via latin-1 and re-encoded to bytes by
+  the oracle), preserving CP932 names and trail-byte `0x5C`. Layer-name lookup uses the real classifier
+  `0x40ccbc` with its startup path-special table (`0x665ac0` / game `0x667860`).
+- **Preload (`EUPHORIA_PRELOAD_FILE`)**: NUL-separated asset-key list preloaded synchronously at boot
+  during trace generation to avoid async timing noise. Missing keys are marked missing and fall back to
+  the engine's 1×1 `(128,128,128,0)` default surface (`alpha_aware=false`). Preload is a harness aid;
+  preload-free normal runtime recovery is tested separately in the normal-runtime parity suite (`crates/yu-devtools/tests/normal_runtime_parity/main.rs`) and renderer tests.
+- **Asset precedence**: `FILE=` resolution checks `switch/assets` first (the localized images shipped by
+  the port, matching `UPDATE2.YPF` precedence over original `cgsys.ypf`), then the original extracted
+  corpus tree. Reading only original archives makes localized button images the wrong size.
+- **Pixel normalizer and screen compose**: the oracle's PNG loader applies the engine's post-decode
+  normalizer (`alpha == 0` → RGB `(128,128,128)`; `0x426af0` SDK / `0x4265b0` game, vectors in
+  `p0_redeclare_vectors.flat.tsv`). Frame-end composition calls the real CPU compositor (`0x421904` /
+  `0x421ec0` root compose entry; `0x421911` / `0x421ecd` scene compositor) after prefilling the root
+  buffer opaque black `(0,0,0,255)`, saving/restoring root `+0x7e`, and comparing BGRA→RGBA **RGB bytes**
+  (root alpha is presentation-only).
+- **Allocator model**: malloc/realloc/free in Unicorn use a Python bump allocator with exact-size
+  free-list reuse (`uc_cmd.py` releases per-command `ARG_STR` buffers between commands). There is no
+  heap coalescing, Windows heap segment layout, or `0x80000000+` mapping. Allocation-layout-sensitive
+  behavior (such as `SIZE4=1` unwritten bytes) is only compared against explicit prefill/discard rules.
+- **Snapshot timing and query classes**: `TraceHost` emits `trace_snapshot` after render/bake so
+  frame-loaded sizes/alpha flags are present (distinct from raw `FrameEnd` or per-command snapshots).
+  Query comparison classes: integer value mismatch = port divergence; `font-environment` (font
+  enumeration), `WINDOWINFO[ACTIVE]` (window focus environment), `string-result`, `oracle-fault`, and
+  `port-error` are counted separately. `TEXT_CTX` in the harness is initialized to port default style
+  values (a harness setup choice, not a proven game startup default). The real `LET` store executes for
+  query results (`INFO_READ` hooks only capture the value).
 
 ## Backlog
 
-These items are explicitly outside RE-GOAL acceptance criteria and are not tracked as pending work:
+Explicitly outside acceptance criteria and not pending work:
 
-- **External Windows/Wine GDI reference frames**: not required. Capturing real Windows GDI glyph rasterization needs a Windows/Wine runtime unavailable on this macOS host; the Switch target environment also cannot guarantee pixel-identical Windows GDI glyph output. GDI API stubs remain layout/call/structure validation only; GDI glyph pixels remain recorded as unverified without an acceptance requirement.
-- **Video/movie decoded pixel oracle**: not required. Decoded video frames depend on the source Windows media decoding stack and cannot be guaranteed consistent on the Switch target environment; movie/video commands remain covered at metadata/query/layer structural level and decoded pixels stay out of pixel-oracle acceptance.
+- **External Windows/Wine GDI reference frames**: not required. Windows GDI 1-bpp glyph rasterization
+  depends on Windows version, font files, hinting, and anti-aliasing, cannot be reproduced by Unicorn
+  stubs or approximated FreeType rasterization with pixel equality, and is not part of Switch rendering.
+  GDI coverage stays at calls, metrics, layout, and structure.
+- **Decoded video / movie pixel oracle**: not required. Decoded frames depend on the Windows media
+  decoding stack and cannot be guaranteed identical on Switch. Movie/YMV commands are covered at
+  command, metadata, query, and layer-structure level.

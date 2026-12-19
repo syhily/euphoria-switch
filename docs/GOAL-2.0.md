@@ -1,68 +1,156 @@
-# Switch 2.0.0 Development Goal · 0.474 Architecture Baseline / G055
+# Switch 2.0.0 Development Goal · Execution Queue and Status
 
-Sole execution entry point. The goal is a fixed-game Nintendo Switch 2.0.0 port: normal scripts 100% AOT, graphics commands with one authoritative execution path, long-lived resource reuse with stable reclamation, and conformance with [technical and release acceptance](RENDER-2.0.md). Unexplained regressions are zero; except for the release hard gates stated here, optimization targets do not justify cutting correctness work.
+Sole execution entry point for Switch 2.0.0. The goal is a fixed-game Nintendo Switch 2.0.0 port with
+100% AOT on the normal script path, one authoritative pixel-execution path, long-lived resource reuse
+with stable reclamation, and conformance with [RENDER-2.0.md](RENDER-2.0.md). Unexplained regressions
+are zero; optimization targets never justify cutting correctness gates. Historical per-round commits
+and superseded measurements live in git history (`git log -- docs/GOAL-2.0.md`), not here.
 
-## Remaining and planned acceptance items
+## 1. Open items
 
-- **Release random replay**: release-tier `[40510000,50510000)` (10,000,000 cases) is running on the current engine from a clean checkout; report `target/render-campaigns-release/release-40510000-*.tsv`, one checkpoint per 10,000 cases; a passing `status` line closes this item. The earlier run on the G054q tree failed at seed 47118280 (scaling reuse keyed on a recycled buffer address, fixed in `c98c7e1`).
-- **Release build verification** (tree `92f810aa`, built from a clean checkout): AOT ARM aarch64 static-pie ELF `cb931552ef1722ba0eb2f36192cabba77bb7de9b5c87b0cbdeb5e3127448d905`, NSO `ac15efa2e79197a50157ffd4eb05277e2270fea1ef401f8162e5a3e366ea786c`, NSP `4ce44b0a6f816ba9211d5005dfdd91d28087b04f65bb917f2e3c77181d91edd8`; default ELF `31faf012b7b72229b66180af6c3b1e6d32395c163b7cc8467ceb0c2ff5a56669`, NSO `7e521af02d7b8ae1d4d58afbbef3a7cee28b907c55ff8451fec07c7e4c926e4c`, NSP `626007f50af6a135dbe076796164b565f43d4c03407ed3f6da5cba3ddb1aeae3`; NPDM `9e4224c4c51a1c36d5867d0297f80c1a785f366a0b7f5d75ea586ca489879326` and NACP `a100b88a0029d614eede36ac907768a1ebf868aff14230b503a564d585c5ae2e` shared; NSO0, PFS0, 44-stage DKSH manifest. Same-package replay of the AOT package (`/tmp/yure/g058/{normal.36XrDa,unfused.FGb9Tp,capped.NIFPbk,capped-unfused.hJRrUl,default.4wL89L}`): normal/unfused, capped/capped-unfused and normal/default agree on opcodes, audits, logical commands and diagnostics, critical=0, native dynamic share 96.092221%, `s139-sprites.png` SHA-256 `fe3f1ffed4610deb…` unchanged; same-package `save_roundtrip` passes on the default (37.7 s) and AOT (18.3 s) hosts, `resource_lifecycle` 4/4 (111 s). Two build regressions found on the way are fixed: `crates/yu-aot/src/main.rs` had been overwritten by the alloc string source (`ee82f0c9`), and the Switch-only cursor probe passed a `u16` key code to `input_counter`.
-- **Switch hardware acceptance**: complete the S1 hardware checklist in `RENDER-2.0.md` and collect device measurements.
-- **Performance closure**: backfill initialization / first-exit / reopen `≤30/25/35 ms` evidence from local and hardware measurements; verify the initialization reduction `≥50%` versus `1.1.0` (`c145a33`) and native dynamic share `≥95%`. Native dynamic share (`aot_commands / scheduled_commands` over the four replay scenarios) is 99.022409% on `62b87d75` (was 96.092221% on `d593713c`); native chains fell from 3,315,749 to 1,955,343. The normal AOT path reports `generic_commands = 0`, `unbound_commands = 0` and `lowered_scripts = 0` on every replay scenario (title-config: 37,596,797 logical commands, 380,564 prebound runtime host calls, 26,803 guards), so no command falls back to generic or runtime lowering. Local frame times on `62b87d75` (host, GPU, fixed clock, clean checkout): the formal protocol's median of three rounds of the maximum `max_ms` over open-0/1 and config-0/1/2 is 73.4 ms (128.2 ms on `d593713c`, 76.2 ms on `9ec0592d`); open-0 `max_vm` 44–47 ms, open-1 62–68 ms, config-0 47–52 ms, config-1/2 65–74 ms, warm-boot 156–169 ms (1.41 M commands) — the `≤30/25/35 ms` targets are not met. What changed: the settings scripts' `IF`/`LOOP` conditions over 1-D string array literals, `_INP`, key counters and system variables had no native form and ended the native chain (`5d1d48eb`), and the block budget keeps all 1,174 eligible sites (`9ec0592d`); reopening spent about 75 ms of its 115 ms VM pump in CGACT image operations, reduced to about 25–30 ms by skipping clean nodes in the pending E/A flush, copying at `SIZE4` identity, row-sampled scale kernels, the row-sampled box filter and reuse of an identical scale of the same input (`948b1f79`, `33e614b4`, `84409d1c`). Where the time still goes: about 26–32 ms of interpreter work for the 1.39 M commands of the settings-open frame (`yst00000` pc 2887–2895 runs 89,425 times per frame, `yst00026` pc 940–1432 runs 82k `IF`/`LOOPEND` iterations; `LET`, `LOOPEND`, `IF` and `IFEND` rank first by opcode), plus the remaining 25–30 ms of CGACT image operations on reopen. These final landing checks are still open even where intermediate measurements reached a target.
-- **Reverse-engineering port audit**: the port statements of `RE-EUPHORIA.md` §7.7–§7.9a and §8.1 were checked against `62b87d75`. One deviation was found and fixed (`62b87d75`): the `SIZE4` keyword value selects the kernel (`4` the integer box filter, `1` the mode-41 supersampler), while the port ran the box filter for every value and the random matrix generated `SIZE4=1`; other values now report `IMAGEOP_UNSUPPORTED` and leave the target untouched. §7.8a's SIZE2 allocation paths (new, same-size rewrite, REMALLOC reuse) are observationally equivalent to the port's frozen versions and pinned by `size2_remalloc_reuse`; §7.9a's slot invalidation holds because the glyph cache is keyed by character and every rasterising style field (`font_changes_and_character_edits_never_reuse_a_glyph`); §8.1's dirty rectangles reach the wgpu port only as text-layer partial uploads, clamped in `touch_rect` and covered by `draws_incremental_reports_dirty_rect_covering_changes`.
-- **Unresolved observation**: one `capped-unfused` replay exited 101 under triple concurrency (Docker build, release random replay, and replay); output was not captured and 15 subsequent replays did not reproduce it. Retain for investigation if it recurs.
-- **Remaining single-path cleanup**: text-layer source `SIZE`/`RECTPAINT` and screen `COPY2` whose inputs are not resident at the command still go through the image/copy logs and are composed by the renderer (`RENDER-2.0.md` §3 item 6). A command-time read of a layer whose `FILE` image is not resident yet now loads it through the graphics sampler's store and publishes the pixels with their alpha-channel flag; the renderer's store adopts them without a second decode (`7dd387c0`, `command_time_reads_load_an_asset_that_is_not_resident_yet`, `published_pixels_are_adopted_without_a_decode`). A replay tally over seven scenarios shows what is left: `RECTPAINT3` with `SET=0` and no region on text layers (58,903 entries) is the clear marker the text pipeline consumes; `SIZE2`/`SIZE4` whose source carries undrawn text (4,194 and 18) wait for the text pixels; `COPY2` of the screen (138) waits for the composition; the rest are missing files (`cg/face/face_back`, `cgsys/main/texticon/wide/icon_0*`) that keep the engine's 1×1 default surface. The remaining readers all belong to the text pipeline: in the replays the VM runs in text output mode 0, where it emits the revealed bytes with their flags and the renderer's composer lays them out, keeps the reveal timing and composes the text layer every frame (the VM-laid `TextFrame` glyph steps exist only for `TEXT[OUTPUTMODE=1]`, which no corpus site sets). Retiring them therefore means moving the host's reveal and layout into command-time painting of the layer pixels, together with the screen-`COPY2` composition order; that is a text-pipeline design item, not an asset-residency one. One explained difference against earlier builds: the `SIZE` (nearest) of sprite buffers (`SPLBUF*` → `SPL*`, 147 entries) now executes at the command and copies the source's transparency flag as `RE-EUPHORIA.md` §7.8a requires, while the deferred bake path had left the target flag alone; scaled sprites therefore blend with their source transparency (9,448 of 26,020 replay frames in 13 scenes differ by small shading deltas, composition unchanged).
+- **Single-path closeout (Ⅰ)**: `update_surface` is the single pixel-operation authority, and deferred
+  image ops retry at `FrameStart` through the same `cgact_image` path (`RENDER-2.0.md` §3 item 6). The
+  remaining readers of image/copy logs are text-layer source `SIZE`/`RECTPAINT` and screen `COPY2`
+  whose inputs are not resident at the command. These are dominated by mode-0 text pipeline work
+  (`RECTPAINT3` clear markers, `SIZE2`/`SIZE4` on text-bearing layers, and screen `COPY2` of composed
+  text). Closing them means moving mode-0 text reveal and layout into command-time painting of layer
+  pixels and fixing screen-`COPY2` composition order — a text-pipeline task, not an asset-residency one.
+- **Performance closeout (A4/A5/A8 and initialization)**:
+  - Native dynamic share (`sum(aot_commands) / sum(logical_commands)` per `RENDER-2.0.md` §6) and
+    `generic_commands`/`unbound_commands`/`lowered_scripts` = 0 on normal replay scenarios have been
+    demonstrated in local runs, but must be re-verified on the final tree and final Switch package.
+  - The formal optimization target of initialization / first exit / reopen `≤30/25/35 ms` is **not yet
+    met** (last local settings benchmark was ~73 ms median-of-three max `max_ms` across open/config
+    scenarios, dominated by interpreter `IF`/`LOOPEND`/`LET` loops in settings scripts and remaining
+    CGACT image operations on reopen). Both the hard gate (≥50% initialization reduction vs `1.1.0`
+    `c145a33`) and the `≤30/25/35 ms` stage targets require fresh measurements on the current tree and
+    on Switch hardware.
+  - The ≥95% native dynamic share and ≥70% indirect-dispatch reduction stage targets must be re-measured
+    on the release candidate with the formal protocol.
+- **Release verification (S1)**:
+  - **Release random replay**: run a clean-tree `release` tier campaign (10,000,000 cases, reserved
+    interval `target/render-campaigns/` or `YU_MATRIX_DIR`) to completion with `status` = passed.
+  - **Clean-checkout release build and same-package replay**: build default (`EUPHORIA_AOT=0`) and AOT
+    (`EUPHORIA_AOT=1`) packages from a clean checkout, record SHA-256 of ELF, NSO, NSP, NPDM, NACP, and
+    verify the 44-stage DKSH manifest. Verify same-package agreement of normal, `--unfused`,
+    `--pump-cap`, and default builds on `opcode_hits`, audits, `logical_commands`, diagnostics, and
+    zero critical findings, plus `save_roundtrip` and `resource_lifecycle` (§7 of `RENDER-2.0.md`).
+  - **Switch hardware acceptance**: complete every item in the S1 checklist of `RENDER-2.0.md` §6 on
+    physical Switch hardware (cold boot, frame distribution, P95/P99, pointer acceleration, click
+    latency, deko3d sync, instruction-cache/code size effects, memory, sleep/wake, long soak, save/load).
 
-## Fixed scope and evidence
+## 2. Fixed scope and evidence rules
 
-1. The target semantics are the **YU-RIS 0.474 game build used by Euphoria HD Remaster**. `[S]/[U]` in `RE-EUPHORIA.md` are proven behavior, `[C]` determines actual priorities, `[M]` only explains intent, and `[?]` must not be written as proven fact.
-2. Do not perform Windows runtime, micro-script, screenshot, or GDI differential verification, and do not list them as external release gaps. Reverse-engineered formulas are verified with independent mathematical references and Unicorn vectors; the actual game is accepted with fixed inputs, keyframes, CGINFO, save/load, and long-run replay.
-3. RESIZE fill, BNO/FONT, both SIZE2 rounding paths, SIZE4, SAIDO, and ROTATION=1 are closed by static disassembly/Unicorn evidence; see `RE-EUPHORIA.md §7.7b–§7.9a`. Compiled corpus only provides evidence at SAIDO SET=32/128 and RZ=0, but SD/RZ saves are not clamped, and high gain/ROTATION are reachable-by-state and must remain. Absolute unreachability requires a complete official execution trace. ROTATION RZ can be written by effects and saved, so it cannot be proven unreachable. The original has no pre-baked bitmap atlas; this port's proportional/bitmap font layout and rasterization are an independent contract, verified by layout properties and manually approved keyframes rather than Windows GDI pixel equality.
-4. Preserve existing general capabilities; TRANSITION2, RID, unused shader blends, and other functions absent from the corpus are not scheduled for new 2.0.0 adaptation. If real replay hits missing semantics, reopen the corresponding item immediately.
-5. The normal Switch path uses only build-time AArch64 AOT: no JIT, dynamic executable memory, or runtime re-lowering. 2.0.0 is unreleased and does not preserve old archives, save files, or AOT ABIs; same-version save/load must restore recoverable state exactly.
+1. Target semantics are **YU-RIS 0.474 in `game/euphoriaHD.exe`**, cross-checked against the 2012 SDK
+   `yu-ris.exe`. Where the two builds differ, both are recorded in `RE-EUPHORIA.md` and the game build
+   governs gameplay behavior. Grades: `[S]` static proof, `[U]` Unicorn execution, `[C]` compiled corpus,
+   `[M]` manual intent, `[?]` uncovered (never write `[?]` as proven fact).
+2. No Windows runtime, micro-script, screenshot, or GDI differential verification, and none is listed as
+   a release gap. Formulas are verified with independent mathematical references and Unicorn vectors;
+   the game is accepted with fixed inputs, keyframes, CGINFO, save/load, and long-run replay.
+3. Kernel reachability: RESIZE, BNO/FONT, both SIZE2 rounding paths, SIZE4, SAIDO, and ROTATION are closed
+   by static/Unicorn evidence (`reverse/03-graphics-commands.md` §7.5–§7.10). Only SAIDO `SET=32` and `RZ=0` are demonstrated
+   in normal compiled play, but SD and RZ are saved/restored without clamping, so high-gain SAIDO and
+   nonzero ROTATION remain reachable-by-state and stay implemented. Port font layout/rasterization is
+   an independent port contract, not Windows GDI pixel equality.
+4. Unused engine features (TRANSITION2, RID, shader-only blend modes) are not expanded for 2.0.0 unless
+   real replay hits missing semantics.
+5. Switch production execution uses build-time AArch64 AOT only — no JIT, dynamic executable memory, or
+   runtime native re-lowering. 2.0.0 is unreleased and does not promise cross-version compatibility for
+   saves or AOT archives; same-version save/load must restore recoverable state exactly.
 
-## Fixed architecture
+## 3. Fixed architecture
 
-Four deep modules reuse existing crates, with small stable interfaces and complex semantics kept in implementations; do not move directories or add parallel production pipelines.
+Four deep modules reuse existing crates; keep small stable interfaces and do not add parallel production
+pipelines or move crates between layers:
 
-- **Script Compiler / Runtime**: build time performs decoding, parameter binding, control-flow validation, and portable IR generation; generates native control flow, variables, and host calls. Runtime maintains only 0.474 tasks, IF/LOOP/GOSUB, variables, scheduling, and graphics state. Native code updates the same observable state at the same command boundaries.
-- **Asset Runtime**: provides immutable RGBA, dimensions, and load state keyed by content key and generation; measures read, decode, and upload separately. `CG[FILE]` always publishes a new layer version and performs the required reset, but fixed assets may reuse decoded pixels; do not decode repeatedly or cache results by writable layer identity.
-- **Surface Runtime**: one current logical version per layer; command time freezes all inputs, parameters, and order and publishes results. Copy-on-write, immutable old versions, empty surfaces, text pixels, group dependencies, and synchronous reads share one ownership model. Separate physical allocation from logical publication; deferred results must be recoverable.
-- **GPU Renderer**: consumes only frozen versions and ordered Composite work, owning local invalidation, batched encoding, final composition, readback, and post-completion reclamation. It does not reinterpret CG semantics, look up current sources by layer name, or expand history. The independent CPU reference is for tests only; the software production path is retired per H1–H4.
+- **Script Compiler / Runtime**: build time decodes, prebinds parameters, validates control flow, and
+  emits native blocks plus portable IR archive (`yu-aot`). Runtime keeps 0.474 tasks, IF/LOOP/GOSUB,
+  variables, scheduling, and command boundaries; native code updates the same observable state at the
+  same command boundaries. Prebound `Plan::Cg`/`Plan::CgAct` share `apply_compiled_cg`/`apply_compiled_cgact`
+  with runtime IR.
+- **Asset Runtime**: immutable RGBA, dimensions, and load state keyed by content key and generation;
+  read, decode, and upload measured separately. `FILE` always publishes a new layer generation and
+  resets required state; immutable decode results may be shared, writable layers never.
+- **Surface Runtime**: one current logical version per layer; commands freeze inputs, parameters, and
+  order and publish through `update_surface`/`SurfaceEdit`. Copy-on-write, immutable old versions,
+  text/group dependencies, and synchronous reads share one ownership model. Physical allocation is
+  separate from logical publication; deferred results must be recoverable.
+- **GPU Renderer**: consumes frozen versions and ordered composite work only — local invalidation,
+  batched encoding, final composition, readback, and post-completion reclamation. It never reinterprets
+  `CG` semantics, looks up live sources by layer name, or replays old logs. The independent CPU
+  reference model is for tests only; CPU `RowKernel` is used by the soft path and frozen-surface
+  composition.
 
-## Execution queue
+## 4. Execution queue
 
-### Ⅰ · 0.474 correctness closeout (remaining)
+### Ⅰ · 0.474 correctness and single-path closeout (open)
 
-1. **Single-path cleanup**: complex children are evaluated independently, static subtrees cached, local versions propagate invalidation to ancestors; delete affected old logs, replay paths, duplicate state, and full-screen hashes. Return renderer-composed text/screen pixels as frozen GfxState versions. Exit the phase with X1/X6, H1–H4, C1–C4, E1–E8, and real settings/button/font/save replays.
+1. **Finish single-path retirement**: close the remaining text-layer source `SIZE`/`RECTPAINT` and
+   screen `COPY2` log readers via command-time text layout/reveal painting. Remove affected log replay
+   readers and duplicate state once migrated.
+   - Exit: C4/X5/X6, H1–H4, C1–C4, E1–E8 checks pass, plus real settings/button/font/save replays with
+     zero migrated log entries and zero unexplained diffs.
 
-### Ⅱ · A4/A5/A8 script and initialization performance
+### Ⅱ · Script and initialization performance (open)
 
-Deepen AOT by measured corpus benefit rather than native block count alone:
+Deepen AOT by measured corpus benefit, not raw block count:
 
-1. **Button and path hotspots**: fuse `_inttostr`, integer-to-decimal conversion, string concatenation, and layer path normalization; intern stable strings/paths and prebind CG/CGACT parameters and source/target slots. Preserve script text edits, errors, and load recovery semantics; remove per-frame temporary strings and duplicate lookups.
-2. **Initialization and resources**: build-time resource set and first-use order, pre-read/pre-decode before first use, budgeted upload; FILE rebinding reuses only immutable decode results and does not cache writable layers or skip commands. Lightweight empty/solid representations, batch CGEND, and local invalidation jointly reduce settings-toggle slow frames.
-3. **Complete native control flow**: break/continue IF/LOOP depth restoration, nested backedges, static GOSUB/RETURN, GO label depth, and task yields; then induction variables, cross-fragment forwarding/CSE/DCE. LOOP=-2, over-deep break/continue, and 4 KiB string overflow must distinguish valid semantics from original memory corruption per `RE-EUPHORIA.md §15.3a`. Materialize before merges, aliases, exceptions, yields, saves, and host barriers.
-4. **System variables and numeric boundaries**: the 75 root writes split into 24 dedicated stores and 51 generic input-counter writes. Dedicated stores clear/set empty strings through dedicated setters that clear window events, menu codes, keyboard/mouse latches, or text context without triggering window/menu commands, clearing layers, or rebuilding glyphs; generic writes preserve the `_INP` index limit, state-dependent positive write-back, and later event updates without injecting input or aliasing LAST latches. Verify integer wrap, `INT64_MIN/-1`, and NaN/Inf conversion per §15.3a; LOAD variable restore bypasses LET side-effect dispatch, and image LOAD rebuilds only w/h/pixels and default image properties.
-5. **Cross-instruction and constants**: constant pool, string folding, borrowing, and path/number concatenation first; pure integer constant propagation and dead-write elimination reuse existing lowering. Delete dispatch and variable access replaced by native code; do not keep duplicate counters or shadow execution.
+1. **Button/path hotspots**: fuse `_inttostr`, decimal formatting, string concatenation, and layer-path
+   normalization; intern strings/paths; prebind CG/CGACT parameters and source/target slots without
+   breaking script text edits, error behavior, or LOAD recovery. Eliminate per-frame temporary strings
+   and duplicate lookups.
+2. **Initialization and resources**: build-time scene resource sets and first-use order, pre-read and
+   pre-decode before first use, time/byte-budgeted GPU upload, lightweight empty/solid representations,
+   batched CGEND, and local invalidation.
+3. **Complete native control flow**: break/continue depth restoration, nested backedges, static
+   GOSUB/RETURN, GO label depth, and task yields; then induction variables and cross-fragment
+   forwarding/CSE/DCE. Keep `LOOP` limits (`-1` infinite, `0` skip, `≤-2` once) and numeric rules exact
+   per `reverse/02-commands-and-vm.md` §6 and `reverse/06-semantics-and-boundaries.md` §15.3.1. Materialize before merges, aliases, exceptions, yields, saves,
+   and host barriers.
+4. **System variables and boundaries**: preserve the 24 dedicated stores and 51 generic input-counter
+   rules of `reverse/06-semantics-and-boundaries.md` §15.4–§15.4.1 (no window/menu side effects, state-dependent counter write
+   rule, no input injection). Integer wrap, `INT64_MIN / -1`, and NaN/Inf conversion follow §15.3.1.
+   Variable LOAD bypasses LET side-effect dispatch; image LOAD rebuilds only `w/h`/pixels with default
+   image state (`reverse/05-save-corpus-and-port.md` §9.1).
+5. **Cross-instruction constants**: constant pool, string folding, borrowing, path/number concatenation,
+   integer constant propagation, and dead-write elimination on top of existing lowering. Remove
+   dispatch and variable accesses replaced by native code; keep no duplicate shadow counters.
 
-Exit: stepwise diff of unfused/capped four combinations for C4/X5, recovery, same-version save/load, fixed real scenarios, and fixed random all pass; report native dynamic share, direct/indirect dispatch, VM overhead, string/path allocation, decode/upload, frame distribution, code size, and generation cost. Enter phase Ⅲ after reaching hard gates and showing optimization did not merely move the bottleneck.
+Exit of Ⅱ: stepwise diff of normal/unfused/capped combinations (C4/X5) passes; native dynamic share,
+direct/indirect dispatch, VM overhead, string/path allocations, decode/upload, frame distributions,
+code size, and AOT generation time are reported; stage targets or justified trade-offs are shown
+without moving the bottleneck.
 
-### Ⅲ · Resource, long-tail, and engineering closeout on the unified architecture
+### Ⅲ · Resource and long-tail closeout on the unified architecture
 
 | Work item | Completion condition |
 |---|---|
-| R1/R4/R5 | Dynamic text styles, mask transitions, failure retry, same-name rebuild, and async ownership are verified in the unified version pipeline; remaining software production dependencies have explicit deletion evidence. |
-| L0–L3 / Asset | Two 20-round groups plus long runs locate first-read, decode, upload, no-op, cache churn, and burst releases; generations are traceable end-to-end, GPU completes before pooling, and memory/physical resources stabilize. |
-| A1/A2/A3/A6/A7 | Hot-edge direct linking, stable slots/arrays, versioned structured IR, pre-generated index/translation dependencies, and short static-call specialization are completed per real measured benefit; normal path has no generic/unbound/runtime lowering. |
-| Q1–Q6 | Eliminate cross-crate configuration path coupling, Debug string checks, `shift_end` sentinel, LINT/LINT2 divergence, and count ambiguity; configure warm-up/upload budgets and test off/default/saturated/over-budget cases. |
+| R1/R4/R5 | Dynamic text styles, mask transitions, failure retry, same-name rebuild, and async ownership verified in the unified version pipeline. |
+| L0–L3 / Asset | Two 20-round cycle groups plus long runs locate first-read, decode, upload, no-op, cache churn, and burst releases; generations traceable end-to-end; GPU completion precedes pooling; memory and physical resources stabilize (§6 of `RENDER-2.0.md`). |
+| A1/A2/A3/A6/A7 | Hot-edge direct linking, stable slots/arrays, versioned structured IR, pre-generated index/translation dependencies, and short static-call specialization completed where measured benefit justifies them; normal Switch path has zero generic/unbound/runtime lowering. |
+| Q1–Q6 | Remove cross-crate configuration path coupling, debug string checks, `shift_end` sentinel, LINT/LINT2 divergence, and count ambiguity; configure warm-up/upload budgets and test off/default/saturated/over-budget cases. |
 
 ### Ⅳ · E1–E8 / S1 release acceptance
 
-Execute the full support matrix, conditional exhaustive search, property tests, fixed 10,000, new exploration, permanent cases, long sequences, and long resource stress; then manually approve real keyframes, default/AOT workspaces, ARM64 ELF/NSO/NPDM/NACP/NSP, and Nintendo Switch hardware. Windows differential verification is excluded. All technical-table hard gates and work items must pass before completion; reopen each gap individually.
+Run the full support matrix, conditional exhaustive search, property tests, fixed 10,000, new reserved
+exploration intervals, permanent regression cases, long sequences, and long resource stress. Manually
+approve real keyframes and verify default/AOT builds and Switch hardware per S1. All hard gates in
+`RENDER-2.0.md` must pass; reopen each remaining gap individually.
 
-## Per-round execution protocol
+## 5. Per-round protocol
 
-1. First verify this document, the technical table, `git status --short --branch`, the latest Goal commits and subsequent diffs, and `origin/main`. Select one verifiable slice along the current milestone; after locating it, implement rather than spending rounds on pure analysis/documentation.
-2. Correctness migrations update targeted tests, independent models, generators, and reducers together; every commit runs fixed 10,000 cases and every migration round runs at least 50,000 new sequences. Rerun only affected expensive checks; real commands must actually execute the new path, and skipped/unsupported cases are counted separately as errors.
-3. Commit each item independently and push `origin/main`, verify SHA, and protect parallel work and the index. Keys, game assets, raw traces, screenshots, archives, and NSPs stay local; releases and tags require separate authorization.
-4. Documents retain only current design, gates, recent evidence, gaps, and the next entry point. Use `git log` / `git show <SHA>:docs/RENDER-2.0.md` for history; when new evidence overturns an old assumption, update this document before the code.
+1. Verify `git status --short --branch`, current commits and diffs, and `origin/main`. Pick one
+   verifiable slice of the active milestone and implement it; do not spend whole rounds on
+   documentation-only churn.
+2. Correctness migrations update targeted tests, independent models, generators, and reducers together.
+   Every commit runs fixed 10,000 cases; every migration round runs at least 50,000 newly reserved seeds.
+   Re-run only affected expensive checks. Real commands must execute the new path — skipped/unsupported
+   cases count as errors, never silent passes.
+3. Commit each item independently and push `origin/main` only when authorized by the task; protect
+   concurrent edits and the index. Keys, game assets, raw traces, screenshots, archives, and NSPs stay
+   local; releases and tags require separate authorization.
+4. Keep documents current: retain design, gates, current measured status (with commit reference and
+   measurement date), open gaps, and next entry points. Put completed per-round narratives in git commit
+   messages, not in these documents. When new evidence overturns an assumption, update the relevant
+   volume in `docs/reverse/` (indexed by `RE-EUPHORIA.md`) and this file before changing code.

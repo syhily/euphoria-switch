@@ -5,19 +5,18 @@
 | Path | Purpose |
 | --- | --- |
 | `sdmc:/switch/euphoria/error.txt` | Crash and error diagnostics, including precompiled-shader misses. |
-| `sdmc:/switch/euphoria/game/` | Game data for a program-only build (`EUPHORIA_BUNDLE_GAME=0`). |
-| Horizon system SaveData | Saves are stored through the system SaveData interface, not as files under `sdmc:`. |
+| `sdmc:/switch/euphoria/game/` | Game data root for a program-only build (`EUPHORIA_BUNDLE_GAME=0`). Bundled builds read `romfs:/game` instead. |
+| `save:/` (Horizon system SaveData) | Save files, mounted through the system SaveData interface. Legacy saves under `sdmc:/switch/euphoria/save` are migrated on startup when system SaveData is empty. |
 
 ## Optional tuning files
 
-Plain-text files read from `sdmc:/switch/euphoria/`. Missing or unparsable files keep the default
-behavior.
+Plain-text files in `sdmc:/switch/euphoria/`. Missing or invalid files keep the default behavior.
 
 | File | Effect |
 | --- | --- |
-| `pump_cap.txt` | Decimal VM-command cap per task per frame (e.g. `100000`). |
-| `true_names.txt` | `1` / `true` / `on` shows the true (right-segment) names on name plates and in the backlog; for replay and extras. Default off (official behavior). |
+| `pump_cap.txt` | Positive decimal VM-command cap per task per tick (for example `200000`). Zero or non-numeric values are ignored. |
+| `true_names.txt` | `1`, `true`, `on`, or `yes` (case-insensitive) shows true (right-segment) names on name plates and in the backlog. Default off. |
 
 ## Localization
 
-See the [translation guide](translate/README.md) for source files, review settings and packaging.
+Source editing, review, and packaging are described in the [translation guide](translate/README.md).

@@ -6,7 +6,7 @@ Core reverse-engineering material for the Euphoria Switch port.
 
 | Path | Contents |
 |---|---|
-| `../docs/RE-EUPHORIA.md` | Single authoritative semantic reference and SDK↔game address map. Evidence grades: static `[S]`, Unicorn `[U]`, corpus `[C]`, manual `[M]`, uncovered `[?]`. Kept in `docs/` for existing users and not duplicated here. |
+| `../docs/RE-EUPHORIA.md` and `../docs/reverse/*.md` | Semantic reference and SDK↔game address map, indexed by `../docs/RE-EUPHORIA.md` and split by subsystem into six volumes in `../docs/reverse/` (global `§0`–`§15` numbering). Evidence grades: static `[S]`, Unicorn `[U]`, corpus `[C]`, manual `[M]`, port source/contract `[P]`. Kept under `docs/` and not duplicated here. |
 | `commands/` | 1-based SDK/game command definitions, handler tables, and script-path mapping. |
 | `evidence/` | Validated pixel/state vectors and focused corpus scans. `corpus/` holds command/keyword frequencies and combinations. |
 | `scripts/` | Executable analysis tools and Unicorn harness snapshots used to produce the evidence. |
