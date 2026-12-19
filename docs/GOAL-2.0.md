@@ -106,10 +106,12 @@ Deepen AOT by measured corpus benefit, not raw block count:
 3. **Complete native control flow**: break/continue depth restoration, nested backedges, static
    GOSUB/RETURN, GO label depth, and task yields; then induction variables and cross-fragment
    forwarding/CSE/DCE. Keep `LOOP` limits (`-1` infinite, `0` skip, `≤-2` once) and numeric rules exact
-   per `reverse/02-commands-and-vm.md` §6 and `reverse/06-semantics-and-boundaries.md` §15.3.1. Materialize before merges, aliases, exceptions, yields, saves,
+   per `reverse/02-commands-and-vm.md` §6 and `reverse/06-semantics-and-boundaries.md` §15.3.1. Materialize before
+   merges, aliases, exceptions, yields, saves,
    and host barriers.
 4. **System variables and boundaries**: preserve the 24 dedicated stores and 51 generic input-counter
-   rules of `reverse/06-semantics-and-boundaries.md` §15.4–§15.4.1 (no window/menu side effects, state-dependent counter write
+   rules of `reverse/06-semantics-and-boundaries.md` §15.4–§15.4.1 (no window/menu side effects, state-dependent counter
+   write
    rule, no input injection). Integer wrap, `INT64_MIN / -1`, and NaN/Inf conversion follow §15.3.1.
    Variable LOAD bypasses LET side-effect dispatch; image LOAD rebuilds only `w/h`/pixels with default
    image state (`reverse/05-save-corpus-and-port.md` §9.1).
@@ -125,7 +127,7 @@ without moving the bottleneck.
 ### Ⅲ · Resource and long-tail closeout on the unified architecture
 
 | Work item | Completion condition |
-|---|---|
+| --- | --- |
 | R1/R4/R5 | Dynamic text styles, mask transitions, failure retry, same-name rebuild, and async ownership verified in the unified version pipeline. |
 | L0–L3 / Asset | Two 20-round cycle groups plus long runs locate first-read, decode, upload, no-op, cache churn, and burst releases; generations traceable end-to-end; GPU completion precedes pooling; memory and physical resources stabilize (§6 of `RENDER-2.0.md`). |
 | A1/A2/A3/A6/A7 | Hot-edge direct linking, stable slots/arrays, versioned structured IR, pre-generated index/translation dependencies, and short static-call specialization completed where measured benefit justifies them; normal Switch path has zero generic/unbound/runtime lowering. |

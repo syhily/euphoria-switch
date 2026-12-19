@@ -27,11 +27,11 @@ yu-translate review --full
 | 想做什么 | 从这里开始 |
 | --- | --- |
 | 判断一句话怎么改 | [精校流程与中文风格](translation-style.md) · [中文词表](contracts/glossary.md) · [角色档案](contracts/voices.md) |
-| 联审选项、查上下文、审核 PR | [Review 操作](tools.md#在-review-里审校) · [术语和关联译文](tools.md#术语和关联译文) |
-| 暂缓、盲审、局部融合 | [连续走读与逐句取舍](tools.md#连续走读与逐句取舍) |
-| 查游戏换行、导出审校记录 | [排版与交付](tools.md#排版与交付) |
-| 检查译稿、排查问题 | [日常审校命令](tools.md#日常审校) · [看报告](tools.md#看报告) · [恢复会话](tools.md#恢复会话) |
-| 修改词表、声线或判例 | [维护翻译契约](maintenance.md) · [提交前校验](maintenance.md#提交前校验) · [处理规范变更](tools.md#处理规范变更) |
+| 联审选项、查上下文、审核 PR | [Review 操作](yu-translate.md#在-review-里审校) · [术语和关联译文](yu-translate.md#术语和关联译文) |
+| 暂缓、盲审、局部融合 | [连续走读与逐句取舍](yu-translate.md#连续走读与逐句取舍) |
+| 查游戏换行、导出审校记录 | [排版与交付](yu-translate.md#排版与交付) |
+| 检查译稿、排查问题 | [日常审校命令](yu-translate.md#日常审校) · [看报告](yu-translate.md#看报告) · [恢复会话](yu-translate.md#恢复会话) |
+| 修改词表、声线或判例 | [维护翻译契约](maintenance.md) · [提交前校验](maintenance.md#提交前校验) · [处理规范变更](yu-translate.md#处理规范变更) |
 
 ## 文档分两类
 

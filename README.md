@@ -42,11 +42,14 @@
    SWITCH_KEYSET="$PWD/prod.keys" EUPHORIA_BUNDLE_GAME=1 ./tools/build/docker-build.sh
    ```
 
-3. Grab `dist/euphoria-switch.nsp` and install it on your Switch with a homebrew installer, then launch it from the HOME Menu.
+3. Grab `dist/euphoria-switch.nsp` and install it on your Switch with a homebrew installer, then launch it from the HOME
+   Menu.
 
-`EUPHORIA_BUNDLE_GAME=1` embeds the game data in the NSP. Set it to `0` for a smaller program-only NSP; in that case copy `game/` to `sdmc:/switch/euphoria/game/` on your SD card.
+`EUPHORIA_BUNDLE_GAME=1` embeds the game data in the NSP. Set it to `0` for a smaller program-only NSP; in that case
+copy `game/` to `sdmc:/switch/euphoria/game/` on your SD card.
 
-> No prebuilt NSP is committed to this repository. See [Releases](https://github.com/syhily/euphoria-switch/releases) for published builds and [docs/BUILD.md](docs/BUILD.md) for the full build and packaging flow.
+> No prebuilt NSP is committed to this repository. See [Releases](https://github.com/syhily/euphoria-switch/releases)
+for published builds and [docs/BUILD.md](docs/BUILD.md) for the full build and packaging flow.
 
 ## Controls
 
@@ -78,17 +81,24 @@ See [docs/CONTROLS.md](docs/CONTROLS.md) for the full controller, touch, and poi
 
 ## Localization
 
-The bundled Simplified Chinese localization is built from editable JSONL sources. See the [translation guide](docs/translate/README.md) for editing, review commands, terminology, and style.
+The bundled Simplified Chinese localization is built from editable JSONL sources. See the [translation
+guide](docs/translate/README.md) for editing, review commands, terminology, and style.
 
 ## Disclaimer
 
-This project is an independent YU-RIS-compatible runtime implementation. It is not affiliated with, authorized by, or endorsed by the developer or publisher of the YU-RIS engine; all related product names and trademarks belong to their respective owners.
+This project is an independent YU-RIS-compatible runtime implementation. It is not affiliated with, authorized by, or
+endorsed by the developer or publisher of the YU-RIS engine; all related product names and trademarks belong to their
+respective owners.
 
-This repository does not contain official engine code, game data, save files, or game asset files. Screenshots in the documentation are used only to demonstrate compatibility, and all rights remain with the original game's rights holders. Users must lawfully obtain the game and related assets themselves.
+This repository does not contain official engine code, game data, save files, or game asset files. Screenshots in the
+documentation are used only to demonstrate compatibility, and all rights remain with the original game's rights holders.
+Users must lawfully obtain the game and related assets themselves.
 
-The project is intended for personal study, research, and compatibility testing. Please comply with local laws and the game's license agreement, and do not use it for piracy, unauthorized data distribution, or other infringing purposes.
+The project is intended for personal study, research, and compatibility testing. Please comply with local laws and the
+game's license agreement, and do not use it for piracy, unauthorized data distribution, or other infringing purposes.
 
-The software is provided "as is", without warranties of any kind regarding compatibility, stability, or save/data integrity. Use at your own risk.
+The software is provided "as is", without warranties of any kind regarding compatibility, stability, or save/data
+integrity. Use at your own risk.
 
 ## License
 

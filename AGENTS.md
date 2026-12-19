@@ -1,10 +1,10 @@
-## No comments
+# No comments
 
 No comments that describe our own code. Code we own should explain itself
 through names, types, and structure. Keep a comment only when it documents
 something outside our control that a reader could not learn from our code.
 
-### Keep
+## Keep
 
 A comment stays only if it is about an external system and is still accurate:
 
@@ -27,7 +27,7 @@ Also keep:
 - `@deprecated` tags (see the `deprecate-api` skill).
 - Comments in docs, MDX, and code snippets that are shown to users.
 
-### Delete
+## Delete
 
 - Narration of what the next lines do (`// Get the frame`, `// Loop over tracks`).
 - Restating names, types, or parameters.

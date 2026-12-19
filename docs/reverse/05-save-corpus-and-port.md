@@ -1,9 +1,11 @@
 # 05 — `SAVE`/`LOAD`, Corpus Statistics, SDK Manual, Port Mapping, and Method
 
-YU-RIS 0.474 (`yu-ris.exe` 2012 SDK build and `game/euphoriaHD.exe` 2014 game build) reverse-engineering reference — sections §9–§14 of the complete reference.
+YU-RIS 0.474 (`yu-ris.exe` 2012 SDK build and `game/euphoriaHD.exe` 2014 game build) reverse-engineering reference —
+sections §9–§14 of the complete reference.
 
 - **Index and full section directory:** [`docs/RE-EUPHORIA.md`](../RE-EUPHORIA.md)
-- **Grades and binary artifacts:** §0.1–§0.2 in [`01-binaries-and-layout.md`](01-binaries-and-layout.md). Section numbers (`§`) are global to the whole reference and are unchanged across volumes.
+- **Grades and binary artifacts:** §0.1–§0.2 in [`01-binaries-and-layout.md`](01-binaries-and-layout.md). Section
+  numbers (`§`) are global to the whole reference and are unchanged across volumes.
 
 ---
 
@@ -63,7 +65,7 @@ YSSD slot and inflates, then takes one of two exclusive paths:
   returns; normal dirty/upload/compose runs later. Releasing current text layer clears its text flag.
 
 | State | Variable `LOAD` | Image `LOAD` |
-|---|---|---|
+| --- | --- | --- |
 | Current task script and `pc` | Unchanged (advances to next instruction) | Same |
 | Other tasks, WAIT, click scheduling | Unchanged | Same |
 | IF/LOOP/GOSUB stacks and return slots | Unchanged | Same |
@@ -106,12 +108,13 @@ saves what engine `LOAD` leaves alone:
    invoking LET setters; GPU upload/present may follow. Verified by `save_roundtrip`
    (`save_restart_and_continue` in `crates/yu-devtools/tests/save_roundtrip.rs`) and
    `normal_runtime_soft_save_load_roundtrip` in `crates/yu-devtools/tests/normal_runtime_parity/`.
+
 ---
 
 ## 10. Six semantic questions — final answers [S, U, C]
 
 | Question | Answer (0.474 engine, verified on both builds unless noted) | Grade |
-|---|---|---|
+| --- | --- | --- |
 | `SIZE2` aliasing | Never creates an alias to another layer's image object: on dimension change allocates and replaces target buffer; on equal dimensions rewrites target's own buffer in place; `REMALLOC` (`img+0x99 == 1`) on two-axis shrink reuses target allocation but still runs the kernel and updates `w/h` (§7.9.2). Only `RID` in `CG` aliases image objects (`layer->img` shared, `refcount = 2`, §7.1). | [S, U] |
 | `COPY2` ordering and lifetime | Command-time allocation + copy into independent pixels; never shares source buffer; survives source `CGEND` and same-name `FILE` rebind (`copy2_freeze` in `merge_copy_vectors.json`, 3/3 identical on game; §7.1.1, §7.4). | [S, U] |
 | `MERGE` read order | In place on target `ID2`, `ID` = source (`merge_copy_vectors.json` direction). Source and target rows are read before blending into target; per-channel formulas and low-byte `& 0xFF` wrap in §7.5 (`22,540` golden TSV rows 0 mismatches against the 4 scalar formulas; engine test checks `20,580` dispatch-reachable + `1,960` direct-probe rows). | [S, U] |
@@ -122,13 +125,14 @@ saves what engine `LOAD` leaves alone:
 Corpus micro-test locations (verified directly from compiled YSTB `pc`/line tables `[C]`; static sites):
 
 | # | Behavior demonstrated | Verified compiled site(s) in YSTB |
-|---|---|---|
+| --- | --- | --- |
 | 1 | `SIZE2` into separate `ID2` targets that then persist while source `BUF` is reused | `es_font.yst` (`yst00010`) pc297/L494 (`ID="TX.GAIJI.BUF" ID2="TX.GAIJI1" SIZE2=1 SX SY`), pc301/L500 (`ID2="TX.GAIJI2"`), pc312/L515 (`ID2="TX.GAIJI3"`) |
 | 2 | `SIZE2` scaled output with color modifier between copies | `es_font.yst` pc297–pc302 (`SIZE2` into `TX.GAIJI1` then `MEIDO=1` at pc298/L495 on target while source `BUF` unchanged; same for `TX.GAIJI2` at pc301–302) |
 | 3 | `CG` canvas + `COPY2` → same-batch `SAVE` of thumbnail layer (only 1 `SAVE` with `ID` in entire corpus) | `es_saveload.yst` (`yst00017`) pc332/L430 `CG` on `ID=SLTEMP2` (`raw` window kw bytes present), pc333/L431 `CGACT[COPY2=1 ID=SLTEMP ID2=SLTEMP2]`, then pc339/L449 `SAVE[DNO=3 ID=SLTEMP2]` (`DNO=3` literal) — `SAVE` total is **234** commands corpus-wide (`SAVE` keyword counts: `DNO` 229, `SET` 228, `FILE` 5, `ID` **1**). §9 also cites thumbnail pre-shrink at L430–L449. |
 | 4 | `MERGE2` outline passes from source `ID` into target `ID2` (no `ID == ID2` self-merge in corpus) | `es_font.yst` pc303–pc308 / L503–L508: 6 `MERGE2` commands (`ID="TX.GAIJI2"`, `ID2` variable target layer, explicit `X`/`Y` offsets). Direct YSTB scan found **0** `CGACT[MERGE or MERGE2]` sites whose `kw 0` and `kw 1` windows carry identical raw expression bytes. |
 | 5 | `TEXT` repeated on same layer with changing parameters (no clear between draws) | `es_font.yst` **4** `CGACT[TEXT=1]` sites (not 18): pc348/L564 (`SET=11`), pc351/L571 (`SET=0`), pc356/L583 (`SET=1`), pc359/L589 (`SET=0`), separated by `GOSUB "es._txcolor"` color setup calls (`pc346/L561`, `pc355/L581`, `pc358/L587`) |
 | 6 | `CGEND` after `COPY2` into scratch layers | `es_scenario.yst` (`yst00018`) pc400–pc403 / L1196–L1199: pc400 `CGACT[COPY2=1 ID=":/W0/" ...]`, pc401 `RECTPAINT2`, pc402 `COPY2 ID=SLTEMP_ ID2=SLTEMP`, pc403 `CGEND[ID=SLTEMP_]` (all four sites verified; note ID string in pc400 window raw is `":/W0/"`). |
+
 ---
 
 ## 11. Euphoria corpus statistics [S, U, C, P]
@@ -137,8 +141,8 @@ Script list `yst_list.ybn` (`YSTL` v474, `New20` 20-byte record tails) has **594
 `0..593` contiguous; `pos` walk consumes all `58,438` bytes of the file to exact EOF). Of those 594
 entries, **588** have `has_script()` (`var_count != 0xFFFFFFFF` and `label_count != 0xFFFFFFFF`), and their
 `index` values are **exactly** the 588 `NNNNN` numbers of the compiled script files `ysbin/ystNNNNN.ybn`
-present in the game container (the remaining 6 indices `30, 31, 66, 69, 70, 113` have `var_count =
-label_count = 0xFFFFFFFF` and no standalone `yst{index:05d}.ybn` file — §3.3; `ysbin/yst.ybn` is a 16-byte
+present in the game container (the remaining 6 indices `30, 31, 66, 69, 70, 113` have `var_count = label_count =
+0xFFFFFFFF` and no standalone `yst{index:05d}.ybn` file — §3.3; `ysbin/yst.ybn` is a 16-byte
 `YSTD` header file and `yst_list.ybn` is `YSTL`, not script bodies). Static command audit `corpus_coverage_audit.json`
 scans **588** extracted script bodies (`scripts_scanned = 588`) containing **182,233 commands**, **454,106
 argument windows** (`sum` of `argc` across all 588 bodies recomputed directly from decrypted YSTB headers =
@@ -168,7 +172,10 @@ argument windows** (`sum` of `argc` across all 588 bodies recomputed directly fr
   - **Never used in corpus `CGACT`** (0 sites in `corpus_coverage_audit.json` `keywords_used`): `TRANSITION2`,
     `COPY`, `SWAP`/`SWAP2`, `TEXCOPY`, `XOR`, `AND`, `TRIM`, `SEPIA`, `MONO`, `VERTICAL`/`HORIZONTAL`,
     `MOSAIC`, `BLUR`/`BLUR2`/`BLUR3`/`BLUR4`, `DIFFUSION`, `RASTER`/`RASTER2`/`RASTER3`, `WHIRLPOOL`,
-        `SIZE3`/`SIZE5`, `ROTATION2`, `Z2`, plus non-switch parameter keywords `ID4`, `SET2`, `RECTPAINT` (exactly 29 unused keyword names out of 63 `CGACT` keywords in `ysc.ybn`; the other 34 used keyword names are listed above with their exact window `kw`-byte counts summing over all 357 `CGACT` instructions, verified by direct YSTB scan).
+        `SIZE3`/`SIZE5`, `ROTATION2`, `Z2`, plus non-switch parameter keywords `ID4`, `SET2`, `RECTPAINT` (exactly 29
+        unused keyword names out of 63 `CGACT` keywords in `ysc.ybn`; the other 34 used keyword names are listed above
+        with their exact window `kw`-byte counts summing over all 357 `CGACT` instructions, verified by direct YSTB
+        scan).
 - **`CG` keywords and sets** (765 `CG` commands; direct YSTB `kw` byte counts and `corpus_coverage_audit.json`):
   keyword occurrence counts `ID` 765, `E` 349, `X` 275, `Y` 252, `Z` 242, `FILE` 218, `A` 153, `SX`/`SY` 42 each,
   `MODE` 36, `TID` 8, `T` 6, `LINT2` 4, `LINT` 3, `TA` 3. Top keyword sets (`ID` + `E` shown sorted):
@@ -203,7 +210,8 @@ argument windows** (`sum` of `argc` across all 588 bodies recomputed directly fr
   (runtime execution counts from traced loops, not static instruction counts; static bytecode has only
   **80** `CG` sites carrying `A` without `FILE`/`RID`, executed repeatedly inside loops).
 - In 0.474 `CG` on a missing layer without `FILE`/`RID` returns `0` before node creation (`0x4215c6`–`0x421601`
-  SDK; verified `[U]` in `p3_cg_vectors.json` `no_file_no_rid_*` and in Unicorn `Oracle` runs on both SDK and game for `A=0 Z=1` and `Z=1`), so **the official engine allocates none of those 9,696 nodes**. Port
+  SDK; verified `[U]` in `p3_cg_vectors.json` `no_file_no_rid_*` and in Unicorn `Oracle` runs on both SDK and game for
+  `A=0 Z=1` and `Z=1`), so **the official engine allocates none of those 9,696 nodes**. Port
   follows the same no-node rule (`[P]`).
 - In SDK compositor loop `0x421b2a`–`0x421b40` (all addresses exact instruction starts `[S]`):
   `0x421b2a` loads image pointer `ebx = [ebp+0x34]`, `0x421b2d` reads live E byte `movsx ecx, byte [ebx+0x81]`,
@@ -217,6 +225,7 @@ argument windows** (`sum` of `argc` across all 588 bodies recomputed directly fr
   and never cache script-created writable slices across frames in a way that changes per-frame creation.
   `ERROR` command (`0x45aa4c`/`0x45ca6c`) only sets per-command missing-layer error flag
   `(&DAT_00665a41)[cmd-1]` (strict-missing-layer error `0x18b6e`, §7.1).
+
 ---
 
 ## 12. SDK manual essentials [M]
@@ -230,13 +239,14 @@ always wins.
   - Manual `FILE` description literally states: `※ FILE="" で1x1サイズの黒画像生成` ("`FILE=""` generates a
     1×1 black image") and example [3] `CG [ ID = BG Z = 3 FILE = "" ]` is described as generating a 1×1 black
     image. **Engine conflict `[S, U]`:** 0.474 `CG[FILE='']` with `Z` actually creates a layer with pixel
-    `(128, 128, 128, 0)` (BGRA, transparent grey) and `flag7e = 0` (`p3_cg_vectors.json` `creation.empty_file` — `w = 1, h = 1`, pixel `[128, 128, 128, 0]`, `flag7e = 0`, §7.1),
+    `(128, 128, 128, 0)` (BGRA, transparent grey) and `flag7e = 0` (`p3_cg_vectors.json` `creation.empty_file` — `w = 1,
+    h = 1`, pixel `[128, 128, 128, 0]`, `flag7e = 0`, §7.1),
     not opaque black `(0,0,0,255)`.
   - Manual lists `A = 値(0～256)` (`0`–`256`! Not `0–255` — the manual range matches engine decoder `kind = 12`
-    `0..256`), `T = 値(0～256)`, `TA = 値(0～256)`, `E = 値(0/1)`, `MODE = 値(0～18)` with names `0=通常 / 1=加算 /
-    2=減算 / 3=乗算 / 4=除算 / 5=スクリーン / 6=比較(明) / 7=比較(暗) / 8=差分 / 9=除外 / 10=オーバーレイ /
-    11=覆い焼きカラー / 12=焼き込みカラー / 13=焼き込みリニア / 14=ハードライト / 15=ソフトライト / 16=ビビットライト /
-    17=リニアライト / 18=ピンライト`. Engine decoder `MODE` `kind = 11` (`0..18`) matches range; manual mode 4
+    `0..256`), `T = 値(0～256)`, `TA = 値(0～256)`, `E = 値(0/1)`, `MODE = 値(0～18)` with names `0=通常 / 1=加算 / 2=減算 / 3=乗算 /
+    4=除算 / 5=スクリーン / 6=比較(明) / 7=比較(暗) / 8=差分 / 9=除外 / 10=オーバーレイ / 11=覆い焼きカラー / 12=焼き込みカラー / 13=焼き込みリニア / 14=ハードライト /
+    15=ソフトライト / 16=ビビットライト / 17=リニアライト / 18=ピンライト`. Engine decoder `MODE` `kind = 11` (`0..18`) matches range; manual
+    mode 4
     name is `除算` (divide), whereas engine CPU/D3D9 tables in §8.2 only cover `MODE` 0–9 (`[U]` for 0–9).
   - Manual says `SX`/`SY` are "レイヤセットの幅／高さ（※レイヤセットに対してのみ有効）" ("only valid on layer
     sets"). **Engine conflict/nuance `[S, U]`:** engine `CG` also uses `SX`/`SY` on image layers to allocate or
@@ -256,10 +266,10 @@ always wins.
     Consistent with engine group canvas behavior (§8.3.2), with group `COPY` specifics in §7.1.1.
 
 - **`cg/cgact.html` (`CGACT[ ]`):**
-  - Keyword list documented in `cgact.html`: `ID, ID2, SET, SET2, SETSTR, X, Y, X2, Y2, SX, SY, COPY, COPY2,
-    SWAP, SWAP2, SIZE, SIZE2, ROTATION, TRANSITION, RESIZE, TRIM, MERGE, MERGE2, SAIDO, MEIDO, AKARUSA, MONO,
-    VERTICAL, HORIZONTAL, MOSAIC, BLUR, DIFFUSION, REVERSE, WHIRLPOOL, RASTER, RASTER1, RASTER2, RECTPAINT,
-    RECTPAINT2, RECTPAINT3, TEXT`. **Not listed in the manual keyword list:** `SIZE3`, `SIZE4`, `SIZE5`,
+  - Keyword list documented in `cgact.html`: `ID, ID2, SET, SET2, SETSTR, X, Y, X2, Y2, SX, SY, COPY, COPY2, SWAP,
+    SWAP2, SIZE, SIZE2, ROTATION, TRANSITION, RESIZE, TRIM, MERGE, MERGE2, SAIDO, MEIDO, AKARUSA, MONO, VERTICAL,
+    HORIZONTAL, MOSAIC, BLUR, DIFFUSION, REVERSE, WHIRLPOOL, RASTER, RASTER1, RASTER2, RECTPAINT, RECTPAINT2,
+    RECTPAINT3, TEXT`. **Not listed in the manual keyword list:** `SIZE3`, `SIZE4`, `SIZE5`,
     `ROTATION2`, `SEPIA`, `MERGE` variants beyond `MERGE2`, `TRANSITION2`, `XOR`, `AND`, `BLUR2`–`BLUR4`,
     `TEXCOPY`, `Z2`, `ID3`, `ID4` — all present in `ysc.ybn`/`YSCD` schemas (§3.1–§3.2), showing schema extends
     beyond manual documentation. Note manual writes `RASTER1` where schema names kw 49 `RASTER2` etc.
@@ -267,16 +277,19 @@ always wins.
   - Manual `RECTPAINT` = "RGBチャンネルを指定した色で塗りつぶす" (**RGB channels**, matching engine writing
     `(SET & 0xFFFFFF) | 0xFF000000`), `RECTPAINT2` = alpha channel (`αチャンネル`, example [19] `SET = 0x80` sets
     alpha to `0x80` = 128 with note `完全透過が 0 で、完全不透明が 255`), `RECTPAINT3` = alpha and RGB
-    (example [20] `SET = 0xff2840ff` → alpha `0xff` and RGB value `2638079` (`0x28 << 16 | 0x40 << 8 | 0xff` — written with hex byte shifts, decimal packed integer) — matches §7.7 alpha = high byte of
+    (example [20] `SET = 0xff2840ff` → alpha `0xff` and RGB value `2638079` (`0x28 << 16 | 0x40 << 8 | 0xff` — written
+    with hex byte shifts, decimal packed integer) — matches §7.7 alpha = high byte of
     `SET` in example, while engine `RECTPAINT2` uses **low byte of `SET`**; for `SET = 0x80` both interpretations
-    give `0x80`, and for multi-byte `SET` engine uses low byte `0x56` in `0x80123456` §7.7). Manual `RECTPAINT` text refers to RGB channels while `RECTPAINT2` refers to alpha (`[M]`); engine `RECTPAINT2` writes the low byte of `SET` (`[S, U]`, §7.7).
+    give `0x80`, and for multi-byte `SET` engine uses low byte `0x56` in `0x80123456` §7.7). Manual `RECTPAINT` text
+    refers to RGB channels while `RECTPAINT2` refers to alpha (`[M]`); engine `RECTPAINT2` writes the low byte of `SET`
+    (`[S, U]`, §7.7).
   - Manual `RESIZE` (example [21]): `X = 10 Y = 20 X2 = -30 Y2 = -40` = left `+10`, top `+20`, right `−30`,
     bottom `−40` ("左方向に+10, 上方向に+20, 右方向に-30, 下方向に-40"), positive enlarges, negative crops,
     added region described as transparent ("サイズが増えた部分は透明部分になり") — engine fills added pixels
     with BGRA `(128,128,128,0)` which **is** transparent grey with alpha 0 (§7.9.1), consistent in alpha.
     Manual says `RESIZE` "レイヤを、画像はそのままの大きさでレイヤのサイズだけ変更する" (changes layer size
-    keeping image size unchanged); engine `RESIZE` actually changes image canvas dimensions `new_w = old_w +
-    X + X2` and `new_h = old_h + Y + Y2` and re-bounds pixel buffer (§7.9.1), so manual wording on canvas
+    keeping image size unchanged); engine `RESIZE` actually changes image canvas dimensions `new_w = old_w + X + X2` and
+    `new_h = old_h + Y + Y2` and re-bounds pixel buffer (§7.9.1), so manual wording on canvas
     dims vs pixels is loose.
   - Manual `TRIM` (example [22]): `TRIM = 1` trims transparent border; `SET` bit values **`8 = 上` (top),
     `4 = 下` (bottom), `2 = 左` (left), `1 = 右` (right)**, additive for multiple directions (right+bottom =
@@ -308,8 +321,8 @@ always wins.
 
 - **`cg/cginfo.html` (`CGINFO[ ]`):**
   - Keyword list has no `TRIM` keyword (23 keywords in `YSCD` includes `TRIM` kw 18 in schema, but manual
-    `cginfo.html` keyword list omits `TRIM` — manual lists `ID, LET, SET, SET2, EXIST, E, A, TID, T, TA, X, Y,
-    Z, SX, SY, MODE, COLOR, ONMOUSE, ONMOUSE2, ONMOUSE3`). Also manual says `ONMOUSE`/`2`/`3` are
+    `cginfo.html` keyword list omits `TRIM` — manual lists `ID, LET, SET, SET2, EXIST, E, A, TID, T, TA, X, Y, Z, SX,
+    SY, MODE, COLOR, ONMOUSE, ONMOUSE2, ONMOUSE3`). Also manual says `ONMOUSE`/`2`/`3` are
     `値(0/1)` and returns `-1` when mouse is not on layer; examples [8]–[10] explicitly pass
     `SET = @_MOUSE_X SET2 = @_MOUSE_Y` with `ONMOUSE` — engine supports explicit `SET`/`SET2` override
     (§8.5). `COLOR` example [7] passes `SET = 50 SET2 = 30`, matching §7.10.2 engine use of `SET`/`SET2` as
@@ -322,6 +335,7 @@ always wins.
   So the bracketed forms are `\[r]`, `\[p]`, `\[c]` (backslash + square brackets), which was right in
   concept; variable display macro is `_[expr]` (e.g. `_[@BANANA]`). Compiler compiles these text macros
   into the engine's stream control bytes handled in `§5` (`'R'`/`'r'`, `'P'`/`'p'`, `'C'` etc.).
+
 ---
 
 ## 13. Implications for the Switch port, including the emergency screen [S, U, C, P]
@@ -355,7 +369,8 @@ always wins.
       `48 03 00 40 ec 00` (`tag 72` slot `0x00ec` = **236**), `42 01 00 01` (`i8 1`), `3d 00 00` (`tag 61` `==`),
       `26 00 00` (`tag 38` `&&`), `48 03 00 40 60 00` (`tag 72` slot `0x0060` = **96**), `42 01 00 01` (`i8 1`),
       `3d 00 00` (`tag 61` `==`), `7c 00 00` (`tag 124` `||`).
-      Packet sequence in order: `[var(1067), i8(1), tag61(==), var(236), i8(1), tag61(==), tag38(&&), var(96), i8(1), tag61(==), tag124(||)]`
+      Packet sequence in order: `[var(1067), i8(1), tag61(==), var(236), i8(1), tag61(==), tag38(&&), var(96), i8(1),
+      tag61(==), tag124(||)]`
       RPN evaluation (each binary operator pops top two stack values) yields
       **`(((v1067 == 1) && (_KEY_ESC == 1)) || (_WINDOW_EXEC_MIN == 1))`**.
       Here slot 236 is `_KEY_ESC` (`DECLS_0474[236]`) and slot 96 is `_WINDOW_EXEC_MIN` (`DECLS_0474[96]`)
@@ -378,8 +393,8 @@ always wins.
       `TRAY E=1` with `ID="ICONCG"`, mutes `":/S0/"` volume to `0` (`pc34`), `SYSTEM BACKGROUNDEXEC=1`,
       exits fullscreen if active (`WINDOW FULLSCREEN=0`), and executes `WINDOW NO=0 MINIMIZE=1` (`pc41` / L100).
     - **Non-zero `mode` path** (`IFBLEND` / `ELSE` branch `pc227`–`pc235` / L551–L557): after the same optional
-      `ES.AUTO.LOOP` calls, executes `GOSUB "es.WindowCamouflage"` at **`pc235` / L557** with **`PINT =
-      array_1140[115, 17]`** (`PINT` value packets are exactly the same `var(1140), i8(115), tag44, i8(17), tag41`
+      `ES.AUTO.LOOP` calls, executes `GOSUB "es.WindowCamouflage"` at **`pc235` / L557** with **`PINT = array_1140[115,
+      17]`** (`PINT` value packets are exactly the same `var(1140), i8(115), tag44, i8(17), tag41`
       sequence — passes the mode integer itself).
   - **`es.WindowCamouflage` body** (`ysl.ybn` label `es.WindowCamouflage` = **script 20 (`es_screenchange.yst`),
     `pc = 56` / L150**, ends at `RETURN` `pc112` / L280):
@@ -438,6 +453,7 @@ always wins.
     which asserts initial setting `0`, port switch to `1`, and that pressing `KEY_ESC` creates
     `LayerId(":/W0/CAMOUFLAGE")` and `LayerId(":/W0/CAMOUFLAGE_BASE")` and a second `KEY_ESC` removes both with
     `e.script_errors().is_empty()`.
+
 ---
 
 ## 14. Method and reproduction [S]
@@ -474,7 +490,8 @@ always wins.
   - `YSLB` (`ysl.ybn`): `"YSLB"`, version `474`, `count u32` at `+8` = **3,222**, `0x400`-byte bucket index
     block, records from `0x40c` of layout `{u8 name_len, name bytes, u32 hash, u32 pc, u16 script_id, u8 base_if, u8 base_loop}`
     (`13 + name_len` bytes each, matching §2.3); exact walk ends at byte **`0x1765d` = 95,837** = file size.
-  - `YSTL` (`yst_list.ybn`): `"YSTL"`, version `474`, `count u32` at `+8` = **594**, records `{u32 index, u32 name_len, name, tail}`
+  - `YSTL` (`yst_list.ybn`): `"YSTL"`, version `474`, `count u32` at `+8` = **594**, records `{u32 index, u32 name_len,
+    name, tail}`
     with **20-byte `New20` tail** on game (`8 + name_len + 20` stride; SDK loader `0x454e08` uses `Old16`
     16-byte tail stride `8 + name_len + 16`); exact walk of game file ends at byte **58,438** = file size.
         `reverse/commands/YST-LIST-GAME.txt` is an unnumbered 594-line path list (matched by 0 lines in
@@ -490,7 +507,9 @@ always wins.
     97 `_WINDOW_EXEC_CLOSE`, 236 `_KEY_ESC`) `[P]`. It never loads `YSCom.ycd` at runtime.
 - **Character case-conversion tables (verified byte-for-byte in both PEs `[S]` and Rust source `[P]`):**
   - **`ASCII_FULL` (95 `u16` LE values, 190 bytes, `0x8140, 0x8149, ...`)**: located at **`0x597050` (SDK)** and
-    **`0x598050` (game)** — both confirmed by exact byte-pattern search in the memory-mapped images (note SDK and game `ASCII_FULL` addresses are identical offset `+0x1000` apart). Matches `ASCII_FULL` in `crates/yu-vm/src/case_tables.rs`
+    **`0x598050` (game)** — both confirmed by exact byte-pattern search in the memory-mapped images (note SDK and game
+    `ASCII_FULL` addresses are identical offset `+0x1000` apart). Matches `ASCII_FULL` in
+    `crates/yu-vm/src/case_tables.rs`
     in both builds.
   - **`WIDE_TO_NARROW` (126 entries of 4-byte struct `{src u8, span u8, dst u16 LE}`)**: immediately following
     `ASCII_FULL` at **`0x597110` (SDK)** and **`0x598110` (game)** (504 bytes, ending `0x597308` SDK /

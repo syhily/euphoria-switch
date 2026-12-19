@@ -12,7 +12,7 @@ The patch does not modify the original game's `pac\*.ypf` archives. Instead it a
 virtual file system (VFS) to the executable, and the game reads localized files from there.
 
 | Layer | Protects | Cipher / encoding | Key |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | SteelBox container (shell stub) | protection module, engine image | Custom 64-bit byte-oriented block cipher, CBC, IV = 0 | 15 bytes stored in plaintext in the container header |
 | Virtual file system (`QUICKBOX` / `STELPACK`) | all localized assets | Blowfish, CBC, IV = 0 (little-endian 32-bit halves), then zlib per block | Two 15-byte keys derived through MD5 |
 | YPF archives (`UPDATE2.YPF`, `UPDATE3.YPF`) | images, scripts | None (index obfuscation only) | — |
@@ -101,7 +101,7 @@ The module is a 358,912-byte image starting with `STEELBOX`. Code addresses belo
 `0x10000000 + offset in protection_module.bin`.
 
 | Address | Purpose |
-|---|---|
+| --- | --- |
 | `0x1002C736` | Obfuscated-string decoder |
 | `0x100299A0` | MD5 of a C string, returns the raw 16-byte digest |
 | `0x1003D560` | Blowfish key schedule (builds a `0x104C`-byte key object) |
@@ -125,7 +125,7 @@ out[i] = table[s + 1 + i] ^ ror8(table[s], i)
 Examples (`seed`, length, result):
 
 | Seed | Length | String |
-|---|---|---|
+| --- | --- | --- |
 | `0x195E7B76` | 0x21 | `7233DA04FCF24B388408701CB1F874F3` |
 | `0x19B97A99` | 9 | `STELPACK` |
 | `0x198C7A84` | 9 | `QUICKBOX` |
@@ -173,7 +173,7 @@ value 0, no final XOR): `crc = table[(crc ^ byte) & 0xFF] ^ (crc >> 8)`, table a
 ## 5. Keys
 
 | Key | Derivation | Value (hex) |
-|---|---|---|
+| --- | --- | --- |
 | Catalog key | `MD5("7233DA04FCF24B388408701CB1F874F3")[:15]` | `225d7483c2d911193674ba59b36e1b` |
 | Stream key | First 15 bytes of the catalog's 16-byte digest (`MD5("password")`) | `5f4dcc3b5aa765d61d8327deb882cf` |
 | YSTB key | Derived by the engine from `YS_BIN` (§8.1) | `78 1b 73 30` |
@@ -222,7 +222,7 @@ A stream takes its key from the table-2 entry with the same name. This build has
 ### 6.3 Stream header (`0x30` bytes at the stream offset)
 
 | Offset | Size | Field | Value |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | 0x00 | 4 | Directory block offset | `0x044897D7` |
 | 0x04 | 4 | Directory block size | `0x55A8` |
 | 0x08 | 4 | Default/name record offset relative to directory block | `0x54E6` |
@@ -237,8 +237,8 @@ A stream takes its key from the table-2 entry with the same name. This build has
 The directory block sits immediately before the header. `delta = stream_offset - data_reference`
 (`0x2BF5DB` here) converts the block offsets stored in records into file offsets.
 
-Decrypting the first 12 bytes of the data area with the stream key yields `QUICKBOX` plus `u32
-0x0270D68A` (purpose undetermined). The first file block starts at `delta + 0xC`.
+Decrypting the first 12 bytes of the data area with the stream key yields `QUICKBOX` plus `u32 0x0270D68A` (purpose
+undetermined). The first file block starts at `delta + 0xC`.
 
 ### 6.4 Directory block and records
 
@@ -248,7 +248,7 @@ record table is `count` `u32` offsets relative to the start of the directory blo
 Each record begins with a **`0x34`-byte header** (`<5I16s4I`):
 
 | Offset | Size | Field |
-|---|---|---|
+| --- | --- | --- |
 | 0x00 | 20 | Five `u32`, zero for files |
 | 0x14 | 16 | MD5 of the upper-case path (§9) |
 | 0x24 | 4 | File CRC-32 (zero for every file in this build) |
@@ -262,7 +262,7 @@ If bit 31 of `flags` is set (`0x80000001`), the record is a directory node and i
 (`flags = 7`) and each entry is a 12-byte block descriptor:
 
 | Entry offset | Size | Field |
-|---|---|---|
+| --- | --- | --- |
 | 0 | 2 | Stored size (multiple of 8) |
 | 2 | 2 | Original (uncompressed) size |
 | 4 | 2 | Flags: `4` = Blowfish-CBC, `2` = zlib (`6` = both) |
@@ -336,7 +336,7 @@ older V2 layouts). **Each region is XORed with the key starting at key byte 0** 
 `0x44A963`); the key index resets at each region boundary.
 
 | Region | Size | Content |
-|---|---|---|
+| --- | --- | --- |
 | A | count × 4 | `{u8 opcode, u8 argument count, u16}` |
 | B | total arguments × 12 | `{u8 argument kind, u8, u16 scratch, u32 length, u32 offset into C}` |
 | C | variable | Argument expression data |
@@ -358,7 +358,7 @@ An argument is a sequence of tagged items encoding an expression. Items with a t
 `tag, u16 length, data`; relevant tags:
 
 | Tag | Meaning |
-|---|---|
+| --- | --- |
 | `0x4D` | Quoted string: `u16 length`, then bytes including both `"` |
 | `0x48` | Variable reference (`u8 kind`, `u16 index`) |
 | `0x4C` / `0x49` / `0x42` | 64-bit / 32-bit / 8-bit integer |
@@ -382,7 +382,7 @@ backslash separators (`0x10029E20`). Candidates came from script strings, the or
 the two DLLs; all 17 names were recovered:
 
 | Path | Size | Content |
-|---|---|---|
+| --- | --- | --- |
 | `PAC\UPDATE2.YPF` | 48,205,403 | 329 PNGs: 284 replacements for Japanese `cgsys`, 45 new (`cg\ev\ev_kan_h10_*`) |
 | `PAC\UPDATE3.YPF` | 10,482,218 | 464 scripts `ysbin\yst*.ybn` |
 | `1.TTF`, `2.TTF` | 10.0 MB, 12.1 MB | Fonts |
@@ -429,7 +429,7 @@ the Python 3 standard library; `emulate_stub.py` needs `unicorn`. The minimal sn
 `pycryptodome` for brevity.
 
 | File | Function |
-|---|---|
+| --- | --- |
 | `tools/decrypt/stelpack_extract.py` | `乐园.exe` → all 17 VFS files → unpacked YPF archives |
 | `tools/decrypt/ystb_text.py` | `.ybn` scripts → UTF-8 text |
 | `tools/decrypt/modcipher.py` | Pure-Python Blowfish transcribed from the module (key schedule and CBC) |

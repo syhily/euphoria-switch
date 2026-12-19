@@ -12,10 +12,12 @@ and structures.
 
 ## How this reference is organized
 
-The reference is split by subsystem into six volumes under `docs/reverse/`. **Section numbers (`§0`–`§15`, including `§x.y` and `§x.y.z`) are global and unique across the volumes**, so a cross-reference like `§7.6.1` unambiguously identifies one section in one volume.
+The reference is split by subsystem into six volumes under `docs/reverse/`. **Section numbers (`§0`–`§15`, including
+`§x.y` and `§x.y.z`) are global and unique across the volumes**, so a cross-reference like `§7.6.1` unambiguously
+identifies one section in one volume.
 
 | Volume file (under `docs/`) | Global sections | Contents |
-|---|---|---|
+| --- | --- | --- |
 | `01-binaries-and-layout.md` ([`docs/reverse/01-binaries-and-layout.md`](reverse/01-binaries-and-layout.md#0-scope-evidence-grades-and-binaries-s)) | §0–§2 | Binaries, Evidence Grades, Address Maps, and Data Layouts |
 | `02-commands-and-vm.md` ([`docs/reverse/02-commands-and-vm.md`](reverse/02-commands-and-vm.md#3-command-slots-handler-tables-and-containers-s-u-c)) | §3–§6 | Command Schema, Argument Decoder, Main Loop, and Flow/Task VM |
 | `03-graphics-commands.md` ([`docs/reverse/03-graphics-commands.md`](reverse/03-graphics-commands.md#7-graphics-commands-s-u-c-p)) | §7 | Graphics Commands (`CG`, `CGACT`, `CGEND`, `CGINFO`, Pixel Kernels, `FONT`) |
@@ -25,13 +27,20 @@ The reference is split by subsystem into six volumes under `docs/reverse/`. **Se
 
 ## Evidence grades (summary)
 
-Full rules and binary artifact hashes are in [`docs/reverse/01-binaries-and-layout.md`](reverse/01-binaries-and-layout.md#0-scope-evidence-grades-and-binaries-s) (§0.1–§0.2). Every engine-behavior claim carries one or more grades:
+Full rules and binary artifact hashes are in
+[`docs/reverse/01-binaries-and-layout.md`](reverse/01-binaries-and-layout.md#0-scope-evidence-grades-and-binaries-s)
+(§0.1–§0.2). Every engine-behavior claim carries one or more grades:
 
-- **`[S]` Static** — proven in disassembly, PE layout, or binary schema/script container parsing (instruction addresses given for the build(s) named).
-- **`[U]` Unicorn** — real engine machine code executed under Unicorn with recorded state, pixel, or error outputs in `reverse/evidence/*.json`. Stated for both builds only when game-run evidence exists; otherwise labeled SDK.
-- **`[C]` Corpus** — observed in Euphoria’s 588 compiled YSTB script bodies (`ystNNNNN.ybn`, `pc`/line and/or counts). Static bytecode observation, never by itself promoted to runtime reachability.
-- **`[M]` Manual** — SDK Japanese HTML manual intent (`マニュアル/YU-RIS/html/`), cited for intent only and never overriding `[S]`/`[U]`.
-- **`[P]` Port source / contract** — Switch port Rust source, configuration, tests, or deliberate port policy (`crates/`), kept distinct from original-engine behavior.
+- **`[S]` Static** — proven in disassembly, PE layout, or binary schema/script container parsing (instruction addresses
+  given for the build(s) named).
+- **`[U]` Unicorn** — real engine machine code executed under Unicorn with recorded state, pixel, or error outputs in
+  `reverse/evidence/*.json`. Stated for both builds only when game-run evidence exists; otherwise labeled SDK.
+- **`[C]` Corpus** — observed in Euphoria’s 588 compiled YSTB script bodies (`ystNNNNN.ybn`, `pc`/line and/or counts).
+  Static bytecode observation, never by itself promoted to runtime reachability.
+- **`[M]` Manual** — SDK Japanese HTML manual intent (`マニュアル/YU-RIS/html/`), cited for intent only and never overriding
+  `[S]`/`[U]`.
+- **`[P]` Port source / contract** — Switch port Rust source, configuration, tests, or deliberate port policy
+  (`crates/`), kept distinct from original-engine behavior.
 
 ## Section directory
 
@@ -44,21 +53,28 @@ Every numbered section and subsection in its containing volume:
   - [`§0.2`](reverse/01-binaries-and-layout.md#02-binary-and-schema-artifacts-s) — Binary and schema artifacts
 - **[`§1`](reverse/01-binaries-and-layout.md#1-address-map-sdk--game-s)** — Address map (SDK ↔ game)
   - [`§1.1`](reverse/01-binaries-and-layout.md#11-vm-decoder-and-task-globals-s) — VM, decoder, and task globals
-  - [`§1.2`](reverse/01-binaries-and-layout.md#12-graphics-text-save-and-worker-globalsfunctions-s) — Graphics, text, save, and worker globals/functions
+  - [`§1.2`](reverse/01-binaries-and-layout.md#12-graphics-text-save-and-worker-globalsfunctions-s) — Graphics, text,
+    save, and worker globals/functions
 - **[`§2`](reverse/01-binaries-and-layout.md#2-data-structures-s-u-c)** — Data structures
   - [`§2.1`](reverse/01-binaries-and-layout.md#21-task-context-ctx-s-u-c) — Task context (`ctx`)
   - [`§2.2`](reverse/01-binaries-and-layout.md#22-layer-node-and-image-object-s) — Layer node and image object
-  - [`§2.3`](reverse/01-binaries-and-layout.md#23-variable-ysvr-and-label-yslb-records-s) — Variable (`YSVR`) and label (`YSLB`) records
+  - [`§2.3`](reverse/01-binaries-and-layout.md#23-variable-ysvr-and-label-yslb-records-s) — Variable (`YSVR`) and label
+    (`YSLB`) records
 
 ### §3–§6 — [`02-commands-and-vm.md`](reverse/02-commands-and-vm.md#3-command-slots-handler-tables-and-containers-s-u-c)
 
-- **[`§3`](reverse/02-commands-and-vm.md#3-command-slots-handler-tables-and-containers-s-u-c)** — Command slots, handler tables, and containers
-  - [`§3.1`](reverse/02-commands-and-vm.md#31-complete-dual-command-and-handler-table-slots-0103-s) — Complete dual command and handler table (slots 0–103)
-  - [`§3.2`](reverse/02-commands-and-vm.md#32-keyword-indices-flag-vs-kind-and-schema-differences-s-u-c) — Keyword indices, `flag` vs `kind`, and schema differences
+- **[`§3`](reverse/02-commands-and-vm.md#3-command-slots-handler-tables-and-containers-s-u-c)** — Command slots, handler
+  tables, and containers
+  - [`§3.1`](reverse/02-commands-and-vm.md#31-complete-dual-command-and-handler-table-slots-0103-s) — Complete dual
+    command and handler table (slots 0–103)
+  - [`§3.2`](reverse/02-commands-and-vm.md#32-keyword-indices-flag-vs-kind-and-schema-differences-s-u-c) — Keyword
+    indices, `flag` vs `kind`, and schema differences
   - [`§3.3`](reverse/02-commands-and-vm.md#33-script-variable-and-label-containers-s-c) — Script, variable, and label containers
 - **[`§4`](reverse/02-commands-and-vm.md#4-argument-decoding-s-u-c)** — Argument decoding
-  - [`§4.1`](reverse/02-commands-and-vm.md#41-keyword-range-kinds-and-float-to-int-conversion-s-u-c) — Keyword range kinds and float-to-int conversion
-- **[`§5`](reverse/02-commands-and-vm.md#5-main-loop-wait-and-the-text-engine-s-u-c-p)** — Main loop, WAIT, and the text engine
+  - [`§4.1`](reverse/02-commands-and-vm.md#41-keyword-range-kinds-and-float-to-int-conversion-s-u-c) — Keyword range
+    kinds and float-to-int conversion
+- **[`§5`](reverse/02-commands-and-vm.md#5-main-loop-wait-and-the-text-engine-s-u-c-p)** — Main loop, WAIT, and the text
+  engine
 - **[`§6`](reverse/02-commands-and-vm.md#6-control-flow-and-task-scheduler-s-u-p)** — Control flow and task scheduler
   - [`§6.1`](reverse/02-commands-and-vm.md#61-flow-commands-s-u-p) — Flow commands
   - [`§6.2`](reverse/02-commands-and-vm.md#62-task-scheduler-transitions-s-u) — Task scheduler transitions
@@ -70,66 +86,103 @@ Every numbered section and subsection in its containing volume:
     - [`§7.1.1`](reverse/03-graphics-commands.md#711-ea-pending-to-live-state-machine-s-u) — E/A pending-to-live state machine
     - [`§7.1.2`](reverse/03-graphics-commands.md#712-id-path-normalization-s-u) — ID path normalization
   - [`§7.2`](reverse/03-graphics-commands.md#72-cgend-s-u) — `CGEND`
-  - [`§7.3`](reverse/03-graphics-commands.md#73-cgact--fixed-priority-and-one-pixel-operation-s-u-c-p) — `CGACT` — fixed priority and one pixel operation
-  - [`§7.4`](reverse/03-graphics-commands.md#74-image-op-dispatcher-0x429f19-sdk--0x4299a1-game-s-u) — Image-op dispatcher `0x429f19` (SDK) / `0x4299a1` (game)
+  - [`§7.3`](reverse/03-graphics-commands.md#73-cgact--fixed-priority-and-one-pixel-operation-s-u-c-p) — `CGACT` — fixed
+    priority and one pixel operation
+  - [`§7.4`](reverse/03-graphics-commands.md#74-image-op-dispatcher-0x429f19-sdk--0x4299a1-game-s-u) — Image-op
+    dispatcher `0x429f19` (SDK) / `0x4299a1` (game)
   - [`§7.5`](reverse/03-graphics-commands.md#75-merge-and-merge2-kernels-s-u) — `MERGE` and `MERGE2` kernels
   - [`§7.6`](reverse/03-graphics-commands.md#76-transition-and-transition2-s-u-p) — `TRANSITION` and `TRANSITION2`
-    - [`§7.6.1`](reverse/03-graphics-commands.md#761-transition-0x436228-sdk--0x435d1c-game-s-u-p) — `TRANSITION` (`0x436228` SDK / `0x435d1c` game)
-    - [`§7.6.2`](reverse/03-graphics-commands.md#762-transition2-0x4363f4-sdk--0x435eec-game-s-u-p) — `TRANSITION2` (`0x4363f4` SDK / `0x435eec` game)
+    - [`§7.6.1`](reverse/03-graphics-commands.md#761-transition-0x436228-sdk--0x435d1c-game-s-u-p) — `TRANSITION`
+      (`0x436228` SDK / `0x435d1c` game)
+    - [`§7.6.2`](reverse/03-graphics-commands.md#762-transition2-0x4363f4-sdk--0x435eec-game-s-u-p) — `TRANSITION2`
+      (`0x4363f4` SDK / `0x435eec` game)
   - [`§7.7`](reverse/03-graphics-commands.md#77-rectpaint-family-s-u) — `RECTPAINT` family
-  - [`§7.8`](reverse/03-graphics-commands.md#78-tone-kernels-meido-akarusa-reverse-saido-s-u-c-p) — Tone kernels (`MEIDO`, `AKARUSA`, `REVERSE`, `SAIDO`)
+  - [`§7.8`](reverse/03-graphics-commands.md#78-tone-kernels-meido-akarusa-reverse-saido-s-u-c-p) — Tone kernels
+    (`MEIDO`, `AKARUSA`, `REVERSE`, `SAIDO`)
     - [`§7.8.1`](reverse/03-graphics-commands.md#781-saido-kernel-formula-s-u) — `SAIDO` kernel formula
-    - [`§7.8.2`](reverse/03-graphics-commands.md#782-reachability-vectors-and-conclusion-u-c) — Reachability vectors and conclusion
+    - [`§7.8.2`](reverse/03-graphics-commands.md#782-reachability-vectors-and-conclusion-u-c) — Reachability vectors and
+      conclusion
   - [`§7.9`](reverse/03-graphics-commands.md#79-size-resize-and-rotation-kernels-s-u-c) — Size, resize, and rotation kernels
     - [`§7.9.1`](reverse/03-graphics-commands.md#791-resize-and-img0x99-remalloc-s-u) — `RESIZE` and `img+0x99` (`REMALLOC`)
-    - [`§7.9.2`](reverse/03-graphics-commands.md#792-size-and-size2-allocation-and-sampling-s-u) — `SIZE` and `SIZE2` allocation and sampling
-    - [`§7.9.3`](reverse/03-graphics-commands.md#793-size44-mode-44-integer-box-filter-s-u) — `SIZE4=4` (mode 44) integer box filter
-    - [`§7.9.4`](reverse/03-graphics-commands.md#794-size41-mode-41-partial-supersampler-s-u) — `SIZE4=1` (mode 41) partial supersampler
+    - [`§7.9.2`](reverse/03-graphics-commands.md#792-size-and-size2-allocation-and-sampling-s-u) — `SIZE` and `SIZE2`
+      allocation and sampling
+    - [`§7.9.3`](reverse/03-graphics-commands.md#793-size44-mode-44-integer-box-filter-s-u) — `SIZE4=4` (mode 44)
+      integer box filter
+    - [`§7.9.4`](reverse/03-graphics-commands.md#794-size41-mode-41-partial-supersampler-s-u) — `SIZE4=1` (mode 41)
+      partial supersampler
     - [`§7.9.5`](reverse/03-graphics-commands.md#795-rotation1-and-rz-data-flow-s-u-c) — `ROTATION=1` and `RZ` data flow
   - [`§7.10`](reverse/03-graphics-commands.md#710-cgacttext-and-font-s-u-c) — `CGACT[TEXT]` and `FONT`
-    - [`§7.10.1`](reverse/03-graphics-commands.md#7101-font-slots-glyph-metrics-and-cache-invalidation-s-u-c) — `FONT` slots, glyph metrics, and cache invalidation
-    - [`§7.10.2`](reverse/03-graphics-commands.md#7102-cginfo-pixel-queries-color-and-trim-s-u) — `CGINFO` pixel queries (`COLOR` and `TRIM`)
+    - [`§7.10.1`](reverse/03-graphics-commands.md#7101-font-slots-glyph-metrics-and-cache-invalidation-s-u-c) — `FONT`
+      slots, glyph metrics, and cache invalidation
+    - [`§7.10.2`](reverse/03-graphics-commands.md#7102-cginfo-pixel-queries-color-and-trim-s-u) — `CGINFO` pixel queries
+      (`COLOR` and `TRIM`)
 
 ### §8 — [`04-rendering-and-compositor.md`](reverse/04-rendering-and-compositor.md#8-rendering-dirty-rectangles-compositor-and-presentation-s-u-p)
 
-- **[`§8`](reverse/04-rendering-and-compositor.md#8-rendering-dirty-rectangles-compositor-and-presentation-s-u-p)** — Rendering: dirty rectangles, compositor, and presentation
+- **[`§8`](reverse/04-rendering-and-compositor.md#8-rendering-dirty-rectangles-compositor-and-presentation-s-u-p)** —
+  Rendering: dirty rectangles, compositor, and presentation
   - [`§8.1`](reverse/04-rendering-and-compositor.md#81-dirty-rect-propagation-u) — Dirty-rect propagation
-  - [`§8.2`](reverse/04-rendering-and-compositor.md#82-d3d9-presenter-blend-modes-mode-s-u) — D3D9 presenter blend modes (`MODE`)
-  - [`§8.3`](reverse/04-rendering-and-compositor.md#83-cpu-scene-compositor-frame-timing-and-sampler-states-s-u-p) — CPU scene compositor, frame timing, and sampler states
+  - [`§8.2`](reverse/04-rendering-and-compositor.md#82-d3d9-presenter-blend-modes-mode-s-u) — D3D9 presenter blend modes
+    (`MODE`)
+  - [`§8.3`](reverse/04-rendering-and-compositor.md#83-cpu-scene-compositor-frame-timing-and-sampler-states-s-u-p) — CPU
+    scene compositor, frame timing, and sampler states
     - [`§8.3.1`](reverse/04-rendering-and-compositor.md#831-real-pipeline-s-u) — Real pipeline
-    - [`§8.3.2`](reverse/04-rendering-and-compositor.md#832-composition-rules-group-canvases-and-z-order-u) — Composition rules, group canvases, and Z order
-    - [`§8.3.3`](reverse/04-rendering-and-compositor.md#833-integer-cpu-blend-kernels-and-build-differences-u) — Integer CPU blend kernels and build differences
-    - [`§8.3.4`](reverse/04-rendering-and-compositor.md#834-explicit-port-contracts-vs-closed-items-s-u-p) — Explicit port contracts vs closed items
-  - [`§8.4`](reverse/04-rendering-and-compositor.md#84-mask-transitions-cgttidta-in-cpu-compositor-s-u-p) — Mask transitions `CG[T/TID/TA]` in CPU compositor
-  - [`§8.5`](reverse/04-rendering-and-compositor.md#85-cginfo-hit-testing-and-keyword-slots-u) — `CGINFO` hit testing and keyword slots
+    - [`§8.3.2`](reverse/04-rendering-and-compositor.md#832-composition-rules-group-canvases-and-z-order-u) —
+      Composition rules, group canvases, and Z order
+    - [`§8.3.3`](reverse/04-rendering-and-compositor.md#833-integer-cpu-blend-kernels-and-build-differences-u) — Integer
+      CPU blend kernels and build differences
+    - [`§8.3.4`](reverse/04-rendering-and-compositor.md#834-explicit-port-contracts-vs-closed-items-s-u-p) — Explicit
+      port contracts vs closed items
+  - [`§8.4`](reverse/04-rendering-and-compositor.md#84-mask-transitions-cgttidta-in-cpu-compositor-s-u-p) — Mask
+    transitions `CG[T/TID/TA]` in CPU compositor
+  - [`§8.5`](reverse/04-rendering-and-compositor.md#85-cginfo-hit-testing-and-keyword-slots-u) — `CGINFO` hit testing
+    and keyword slots
 
 ### §9–§14 — [`05-save-corpus-and-port.md`](reverse/05-save-corpus-and-port.md#9-save-and-thumbnails-s-u-c-p)
 
 - **[`§9`](reverse/05-save-corpus-and-port.md#9-save-and-thumbnails-s-u-c-p)** — SAVE and thumbnails
-  - [`§9.1`](reverse/05-save-corpus-and-port.md#91-load-restores-one-variable-or-one-layer-image-s-u-c) — `LOAD` restores one variable or one layer image
-  - [`§9.2`](reverse/05-save-corpus-and-port.md#92-port-owned-full-game-snapshot-contract-p) — Port-owned full-game snapshot contract
-- **[`§10`](reverse/05-save-corpus-and-port.md#10-six-semantic-questions--final-answers-s-u-c)** — Six semantic questions — final answers
+  - [`§9.1`](reverse/05-save-corpus-and-port.md#91-load-restores-one-variable-or-one-layer-image-s-u-c) — `LOAD`
+    restores one variable or one layer image
+  - [`§9.2`](reverse/05-save-corpus-and-port.md#92-port-owned-full-game-snapshot-contract-p) — Port-owned full-game
+    snapshot contract
+- **[`§10`](reverse/05-save-corpus-and-port.md#10-six-semantic-questions--final-answers-s-u-c)** — Six semantic
+  questions — final answers
 - **[`§11`](reverse/05-save-corpus-and-port.md#11-euphoria-corpus-statistics-s-u-c-p)** — Euphoria corpus statistics
-  - [`§11.1`](reverse/05-save-corpus-and-port.md#111-why-the-settings-screen-produces-many-empty-renders-c-s-p) — Why the settings screen produces many "empty renders"
+  - [`§11.1`](reverse/05-save-corpus-and-port.md#111-why-the-settings-screen-produces-many-empty-renders-c-s-p) — Why
+    the settings screen produces many "empty renders"
 - **[`§12`](reverse/05-save-corpus-and-port.md#12-sdk-manual-essentials-m)** — SDK manual essentials
-- **[`§13`](reverse/05-save-corpus-and-port.md#13-implications-for-the-switch-port-including-the-emergency-screen-s-u-c-p)** — Implications for the Switch port, including the emergency screen
-  - [`§13.1`](reverse/05-save-corpus-and-port.md#131-emergency-camouflage-screen-verified-script-flow-and-port-mapping-c-p) — Emergency (camouflage) screen: verified script flow and port mapping
+- **[`§13`](reverse/05-save-corpus-and-port.md#13-implications-for-the-switch-port-including-the-emergency-screen-s-u-c-p)**
+  — Implications for the Switch port, including the emergency screen
+  - [`§13.1`](reverse/05-save-corpus-and-port.md#131-emergency-camouflage-screen-verified-script-flow-and-port-mapping-c-p)
+    — Emergency (camouflage) screen: verified script flow and port mapping
 - **[`§14`](reverse/05-save-corpus-and-port.md#14-method-and-reproduction-s)** — Method and reproduction
 
 ### §15 — [`06-semantics-and-boundaries.md`](reverse/06-semantics-and-boundaries.md#15-cross-build-semantics-boundaries-and-port-contracts-s-u-c-p)
 
-- **[`§15`](reverse/06-semantics-and-boundaries.md#15-cross-build-semantics-boundaries-and-port-contracts-s-u-c-p)** — Cross-build semantics, boundaries, and port contracts
-  - [`§15.1`](reverse/06-semantics-and-boundaries.md#151-verified-0474-invariants-against-common-engine-assumptions-s-u-c-p) — Verified 0.474 invariants against common engine assumptions
-  - [`§15.2`](reverse/06-semantics-and-boundaries.md#152-game-build-verification-of-remaining-handlers-s-u-p) — Game-build verification of remaining handlers
-  - [`§15.3`](reverse/06-semantics-and-boundaries.md#153-expression-evaluator-and-tag-machine-s-u-c-p) — Expression evaluator and tag machine
-    - [`§15.3.1`](reverse/06-semantics-and-boundaries.md#1531-aot-numeric-and-nesting-boundaries-s-u-c-p) — AOT numeric and nesting boundaries
-  - [`§15.4`](reverse/06-semantics-and-boundaries.md#154-system-variable-root-writes-24-dedicated-stores-s-u-c) — System-variable root writes (24 dedicated stores)
-    - [`§15.4.1`](reverse/06-semantics-and-boundaries.md#1541-generic-input-counter-writes-51-roots-s-u-c) — Generic input-counter writes (51 roots)
-    - [`§15.4.2`](reverse/06-semantics-and-boundaries.md#1542-complete-let-dispatch-and-read-back-u) — Complete `LET` dispatch and read-back
+- **[`§15`](reverse/06-semantics-and-boundaries.md#15-cross-build-semantics-boundaries-and-port-contracts-s-u-c-p)** —
+  Cross-build semantics, boundaries, and port contracts
+  - [`§15.1`](reverse/06-semantics-and-boundaries.md#151-verified-0474-invariants-against-common-engine-assumptions-s-u-c-p)
+    — Verified 0.474 invariants against common engine assumptions
+  - [`§15.2`](reverse/06-semantics-and-boundaries.md#152-game-build-verification-of-remaining-handlers-s-u-p) —
+    Game-build verification of remaining handlers
+  - [`§15.3`](reverse/06-semantics-and-boundaries.md#153-expression-evaluator-and-tag-machine-s-u-c-p) — Expression
+    evaluator and tag machine
+    - [`§15.3.1`](reverse/06-semantics-and-boundaries.md#1531-aot-numeric-and-nesting-boundaries-s-u-c-p) — AOT numeric
+      and nesting boundaries
+  - [`§15.4`](reverse/06-semantics-and-boundaries.md#154-system-variable-root-writes-24-dedicated-stores-s-u-c) —
+    System-variable root writes (24 dedicated stores)
+    - [`§15.4.1`](reverse/06-semantics-and-boundaries.md#1541-generic-input-counter-writes-51-roots-s-u-c) — Generic
+      input-counter writes (51 roots)
+    - [`§15.4.2`](reverse/06-semantics-and-boundaries.md#1542-complete-let-dispatch-and-read-back-u) — Complete `LET`
+      dispatch and read-back
     - [`§15.4.3`](reverse/06-semantics-and-boundaries.md#1543-input-counter-event-loop-u) — Input-counter event loop
-  - [`§15.5`](reverse/06-semantics-and-boundaries.md#155-remaining-uncovered-items-and-explicit-boundaries-s-u-c-p) — Remaining uncovered items and explicit boundaries
-  - [`§15.6`](reverse/06-semantics-and-boundaries.md#156-corpus-driven-command-audit-and-remaining-command-semantics-s-u-c-p) — Corpus-driven command audit and remaining command semantics
-    - [`§15.6.1`](reverse/06-semantics-and-boundaries.md#1561-the-remaining-command-suite-run_p2_remaining_commandspy-u-s) — The remaining-command suite (`run_p2_remaining_commands.py`)
-  - [`§15.7`](reverse/06-semantics-and-boundaries.md#157-x87-control-word-of-the-running-engine-s-u) — x87 control word of the running engine
+  - [`§15.5`](reverse/06-semantics-and-boundaries.md#155-remaining-uncovered-items-and-explicit-boundaries-s-u-c-p) —
+    Remaining uncovered items and explicit boundaries
+  - [`§15.6`](reverse/06-semantics-and-boundaries.md#156-corpus-driven-command-audit-and-remaining-command-semantics-s-u-c-p)
+    — Corpus-driven command audit and remaining command semantics
+    - [`§15.6.1`](reverse/06-semantics-and-boundaries.md#1561-the-remaining-command-suite-run_p2_remaining_commandspy-u-s)
+      — The remaining-command suite (`run_p2_remaining_commands.py`)
+  - [`§15.7`](reverse/06-semantics-and-boundaries.md#157-x87-control-word-of-the-running-engine-s-u) — x87 control word
+    of the running engine
   - [`§15.8`](reverse/06-semantics-and-boundaries.md#158-dialog-and-_-text-out-s-u-c-p) — `DIALOG` and `_` text-out
   - [`§15.9`](reverse/06-semantics-and-boundaries.md#159-window-and-windowinfo-s-u-c-p) — `WINDOW` and `WINDOWINFO`

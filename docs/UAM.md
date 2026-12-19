@@ -7,7 +7,8 @@ shader compiler.
 The compiler is [`syhily/libuam`](https://github.com/syhily/libuam): devkitPro/uam 1.1.0 (`5a5afc2`)
 plus the SwitchWakerHD patch set from [nx-mod/wotlk-nx](https://github.com/nx-mod/wotlk-nx)
 (`third_party/uam`, branch `switch`, `d26e8a59`) and the C API of
-[averne/libuam](https://github.com/averne/libuam). The `libuam` repository's PATCHES document describes the patches; the pinned
+[averne/libuam](https://github.com/averne/libuam). The `libuam` repository's PATCHES document describes the patches; the
+pinned
 commit is `LIBUAM_COMMIT` in `tools/uam/Dockerfile`.
 
 ## The committed set

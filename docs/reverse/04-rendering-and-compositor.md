@@ -1,9 +1,11 @@
 # 04 — Rendering, Dirty Rectangles, Blend Modes, and Compositors
 
-YU-RIS 0.474 (`yu-ris.exe` 2012 SDK build and `game/euphoriaHD.exe` 2014 game build) reverse-engineering reference — sections §8 of the complete reference.
+YU-RIS 0.474 (`yu-ris.exe` 2012 SDK build and `game/euphoriaHD.exe` 2014 game build) reverse-engineering reference —
+sections §8 of the complete reference.
 
 - **Index and full section directory:** [`docs/RE-EUPHORIA.md`](../RE-EUPHORIA.md)
-- **Grades and binary artifacts:** §0.1–§0.2 in [`01-binaries-and-layout.md`](01-binaries-and-layout.md). Section numbers (`§`) are global to the whole reference and are unchanged across volumes.
+- **Grades and binary artifacts:** §0.1–§0.2 in [`01-binaries-and-layout.md`](01-binaries-and-layout.md). Section
+  numbers (`§`) are global to the whole reference and are unchanged across volumes.
 
 ---
 
@@ -22,7 +24,7 @@ image bounds** into that ancestor's dirty rect (not the child's changed sub-rect
 trees (dirty fields `+0x04` counter, `+0x28/+0x30/+0x38/+0x40` i64 rect, `+0x48` valid, `+0x4a` subtree):
 
 | Case | Observed |
-|---|---|
+| --- | --- |
 | Child `(2,3)` 4×4 inside 8×8 parent | Parent rect `(2,3)–(5,6)`, valid=`1`, subtree=`1`, counter=`1` |
 | Child `(6,6)` 4×4 overhanging 8×8 parent | Parent rect `(6,6)–(9,9)` — **not clipped** to parent size |
 | Child starts at `x=8` (outside) | No update at all (`valid`/`subtree` stay `0`) |
@@ -49,7 +51,7 @@ Constants: `SRCBLEND=0x13`, `DESTBLEND=0x14`, `BLENDOP=0xab` (`ADD=1`, `SUBTRACT
 modes `0, 1, 2, 3, 5, 6, 7, 9` → `(5,6,1), (5,2,1), (1,4,3), (1,3,1), (10,2,1), (2,2,5), (2,2,4), (10,4,1)`.
 
 | `MODE` | Manual name | SRCBLEND | DESTBLEND | BLENDOP | D3D9 colour result | Port CPU `RowKernel` / GPU handling |
-|---|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- | --- |
 | 0 | Normal (`通常`) | SRCALPHA (5) | INVSRCALPHA (6) | ADD (1) | Standard alpha blend | CPU `RowKernel` exact Normal |
 | 1 | Add (`加算`) | SRCALPHA (5) | ONE (2) | ADD (1) | `dst + src·src_alpha` | CPU exact Add kernel; GPU `SrcAlpha/One/Add` (`RENDER-2.0.md` §2) |
 | 2 | Subtract (`減算`) | ZERO (1) | INVSRCCOLOR (4) | REVSUBTRACT (3) | `dst*(1 − src)` | **CPU kernel differs from D3D9**: CPU worker computes `max(src−dst,0)` (§8.3); GPU `wgpu` matches D3D9 (`ZERO / ONE_MINUS_SRC / REVERSE_SUBTRACT`) |
@@ -71,8 +73,9 @@ When shader mode selected, `0x40d040` picks vertex/pixel shader variants by `mod
 Function issues `SetPixelShader(0)` and does not call `SetSamplerState`/`SetFVF`/`SetVertexDeclaration`
 (done by device setup).
 
-**Texture stage states** (SetTextureStageState vtable `+0x10c`; stage enums `1 COLOROP, 2 COLORARG1,
-3 COLORARG2, 4 ALPHAOP, 5 ALPHAARG1, 6 ALPHAARG2`; `TEXTUREFACTOR` state `60`):
+**Texture stage states** (SetTextureStageState vtable `+0x10c`; stage enums `1 COLOROP, 2 COLORARG1, 3 COLORARG2, 4
+ALPHAOP, 5 ALPHAARG1, 6 ALPHAARG2`; `TEXTUREFACTOR` state `60`):
+
 - MODE 0: stage 0 `SELECTARG1(TEXTURE)`, alpha `MODULATE(TEXTURE, TFACTOR)`, stages 1/2 `DISABLE`,
   factor `a << 24` (layer alpha only).
 - MODE 1: stage 0 alpha `MODULATE(TEXTURE, DIFFUSE)`, no factor write.
@@ -165,6 +168,7 @@ are RGBA; evidence rows are BGRA converted before reaching kernels. Port `RowKer
 and **ships `KernelBuild::Game`** (`soft/render.rs` and GfxState `surface/composite.rs`).
 
 **Scalar kernels** (`d + ((T[d][s] − d) * eff >> 8)` with `sarl`):
+
 - Targets `T`: Multiply `floor(d*s/255)`, Screen `d+s−T`, Exclusion `d+s−2T`, Lighten/Darken `max`/`min`,
   Difference `|d−s|`, Divide `min(255, s*255/d)` with `d=0 → 255`. Add target `min(d+s, 255)`; Subtract
   target `max(s−d, 0)` (CPU kernel `0x414cc4` SDK / `0x415020` game).
@@ -174,6 +178,7 @@ and **ships `KernelBuild::Game`** (`soft/render.rs` and GfxState `surface/compos
   formulas except where MMX path is selected.
 
 **MMX kernels (what the game runs) and SDK vs game differences:**
+
 - **Normal opaque (`flag7e=0`):** `A < 128` → `d + ((s−d)*A >> 8)`; `A = 128` → `pavgb` `(d+s+1)>>1`;
   `A > 128` → `s + ((d−s)*(256−A) >> 8)` (same both builds).
 - **Normal per-pixel `A < 256`** (`0x401d8c` SDK): with `e = (A·sa) >> 8`:
@@ -227,7 +232,7 @@ keeps its explicit contract (§8.3.4 and `RENDER-2.0.md` §2).
 #### 8.3.4 Explicit port contracts vs closed items [S, U, P]
 
 | Item | Engine 0.474 (both builds unless noted) | Port status / contract |
-|---|---|---|
+| --- | --- | --- |
 | CPU Normal/Add/Screen/Lighten/Darken/Subtract kernels | Integer `RowKernel` rules above (`KernelBuild::Game`) | **Closed** in soft and `GfxState` composites |
 | wgpu fixed-function blend | Uses fixed-function `blend_state` (`pipelines.rs`) + `src_mode` reduction | Explicit GPU contract (`RENDER-2.0.md` §2) |
 | GPU `MODE=2` Subtract | D3D9 `dst*(1−src)` vs CPU `max(src−dst,0)` | wgpu matches D3D9 (`Zero / OneMinusSrc / ReverseSubtract`); CPU paths use `RowKernel` |
@@ -264,9 +269,10 @@ eff(m) = (raw(m) * la) >> 8                                           # arithmet
 
 **Layer skip and job selection in compositor `[S]`** (`0x421b13`–`0x4225cf`, `job` IDs stored to job slot
 `[0x791464 + stride]`):
+
 - Pre-checks before pixel blend (`0x421b2d`–`0x421b5d`): live `E` byte (`+0x81`) == 0 or live `A` word (`+0x78`)
-  == 0 skips the layer. Then `img+0x4c` string first byte is checked (`movsx edi, byte [ecx]` where `ecx =
-  [ebx+0x4c]` at `0x421b4b`–`0x421b4e`):
+  == 0 skips the layer. Then `img+0x4c` string first byte is checked (`movsx edi, byte [ecx]` where `ecx = [ebx+0x4c]`
+  at `0x421b4b`–`0x421b4e`):
   - If byte at `[img+0x4c]` is `0`: `T` is **not** tested and flow continues at `0x421b62` (note
     `uc_compositor.py`'s `add_node` sets `img+0x4c` to `mask_str`, which is empty `""` when `mask_name=""`
     and non-empty `"M"` when a mask layer name is set).
@@ -280,7 +286,8 @@ eff(m) = (raw(m) * la) >> 8                                           # arithmet
   - If `T < 256` (`0x421f04`): compares layer dimensions `img->w/h` (`+0x70/+0x74`) against mask dimensions
     (`0x421f04`–`0x421f2a`), then reads `TA` (`word [ebx+0x7c]` at `0x421f30`) and layer `A`:
     - `TA != 256`: builds LUT with `TA != 256` branch formula and scales by `A` (`0x421f47`–`0x421faf`), job
-      **`0x66`** (`0x421fc0`) when `flag7e == 0` (job **`0x68`** stored into `[0x791464]` at `0x4221ec` on the `flag7e == 1` branch starting `0x4221c5`–`0x4221dd` condition).
+      **`0x66`** (`0x421fc0`) when `flag7e == 0` (job **`0x68`** stored into `[0x791464]` at `0x4221ec` on the `flag7e
+      == 1` branch starting `0x4221c5`–`0x4221dd` condition).
     - `TA == 256` (`cmp eax, 0x100; je 0x4220f6` at `0x421f3c`–`0x421f41`): hard-threshold LUT branch at
       `0x4220f6` (`T` threshold `m < 256 - T` → `0`, else `256`, scaled by `A`).
 
@@ -288,8 +295,8 @@ eff(m) = (raw(m) * la) >> 8                                           # arithmet
 directly in Unicorn and matching all 6 `kernel_edges` rows pixel-for-pixel on SDK and game):
 
 - **Job `0x66` worker `0x41cdc4`:** selects function pointer from table `0x7876a0` indexed by
-  `mode*8 + (A >> 8)*4` (`0x41ce3d`–`0x41ce51`), calls it with **6 stack args `(dst_row, src_row, mask_row, T,
-  TA, byte_count)`** (`0x41cec6`–`0x41cedb`):
+  `mode*8 + (A >> 8)*4` (`0x41ce3d`–`0x41ce51`), calls it with **6 stack args `(dst_row, src_row, mask_row, T, TA,
+  byte_count)`** (`0x41cec6`–`0x41cedb`):
   - For `MODE = 0` and `A < 256` (`A >> 8 == 0`): table entry = **`0x414854`** (game twin **`0x414bb0`** at
     table `0x789440[0]`). Machine code (`0x414854`–`0x4148f5`):
     reads `w = LUT[mask_blue]` where `mask_blue` is **mask byte `+0` (`[eax + mask_row]` at byte offset
@@ -343,12 +350,12 @@ directly in Unicorn and matching all 6 `kernel_edges` rows pixel-for-pixel on SD
     untouched identically (`p0_transition_mask_vectors_game_diff.json` `kernel_edges` identical).
 
 **Recorded `kernel_edges` reference rows (`p0_transition_mask_vectors.json`)** — masks per pixel are
-BGRA `[0,0,255,255], [64,0,191,255], [128,0,127,255], [255,0,0,255]` (`mask Blue` byte 0 values `0, 64, 128,
-255`; `mask byte 2` values `255, 191, 127, 0` for per-channel `A=256` kernel), `dst = (20,40,60,dst_a)`,
+BGRA `[0,0,255,255], [64,0,191,255], [128,0,127,255], [255,0,0,255]` (`mask Blue` byte 0 values `0, 64, 128, 255`; `mask
+byte 2` values `255, 191, 127, 0` for per-channel `A=256` kernel), `dst = (20,40,60,dst_a)`,
 `src = (220,200,180,src_a)`, `T=128` (except last `192`), `TA=65`:
 
 | Vector key | Params (`A`, `flag7e`, `src_a`, `dst_a`) | Job | Recorded output BGRA pixels (also identical on game) |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `t128_ta65_a256_op` | `A=256, flag7e=0, src_a=255, dst_a=255` | `0x66` | `[20,40,180,255]`, `[20,40,180,255]`, `[20,40,60,255]`, `[220,40,60,255]` |
 | `t128_ta65_a128_op` | `A=128, flag7e=0, src_a=255, dst_a=255` | `0x66` | `[20,40,60,255]`, `[20,40,60,255]`, `[45,60,75,255]`, `[120,120,120,255]` |
 | `t128_ta65_a256_op_alpha` | `A=256, flag7e=0, src_a=128, dst_a=200` | `0x66` | `[20,40,180,128]`, `[20,40,180,128]`, `[20,40,60,128]`, `[220,40,60,128]` (alpha overwritten to `128`) |

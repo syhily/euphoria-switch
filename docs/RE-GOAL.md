@@ -23,7 +23,7 @@ loop, and the frame-pixel oracle) is §1–§4; **Phase Ⅴ** (closeout guards a
 ## 1. Current status
 
 | Area | Status | Current fact |
-|---|---|---|
+| --- | --- | --- |
 | Evidence closure and game-build execution | Established | Command, rendering, kernel, VM, text, window, media, and save suites run on the SDK build and (where supported) `--game` on `euphoriaHD.exe`. Game addresses and structure offsets come from `map_sdk_to_game.py` / `map_normalized.py` / `game_map.py`. Evidence files and which Rust suites read them are listed in `reverse/README.md`; run `check_evidence_links.py` to audit current consumers. |
 | Command, kernel, and compositor coverage | Closed | Behavioral sections of `RE-EUPHORIA.md` (volumes in `docs/reverse/`) carry explicit evidence grades (`[S]`/`[U]`/`[C]`/`[M]`/`[P]`); `[U]` claims without a build qualifier are backed by both-build Unicorn evidence. All 104 commands decode on the game decoder (`run_p3_decoder_table.py`), 31 evaluator tags are exercised (`run_p3_eval_tags.py`), all corpus `(command, keyword_set)` pairs are classified (`corpus_unreachable.json` is empty). |
 | Replay oracle: layer state, queries, strict pixels | Closed on 16 scenarios | 16 scenarios (`boot-title`, `title-config`, `dialogue`, `s139-sprites`, `log-scale`, `save-storm`, `movie`, `menu-config`, `save-page`, `load-page`, `qsave-qload`, `log-page`, `cgmode`, `hover-buttons`, `full-run`, `idle`) have zero harness faults and zero layer/row divergence on both builds. Game-build strict pre-GDI RGB frames match on all 16; SDK differs only on the documented 127 kernel-build frames in 13 scenarios (§4). |
@@ -128,7 +128,7 @@ categories are always reported explicitly (`pixel_not_comparable` or `structural
 counted as passes.
 
 | Category | Verification boundary |
-|---|---|
+| --- | --- |
 | GDI text and font pixels | `FONT`, `WORD`, `BNO`, and `CGACT TEXT` handlers, metrics, cache, layout, call order, and glyph blit rules run on real engine code with GDI API stubs (`uc_text.py`, fixed `0xff` DIB pattern, `skipped_text_commands == 0`). This validates calls, layout, and state — **not** Windows GDI glyph pixels. From the first `CGACT TEXT` onward, frames are `pixel_not_comparable["gdi-text"]` (443–2003 per scenario). |
 | SDK-vs-game blend kernels | Port soft kernels ship `KernelBuild::Game`. Game build matches 917/917 strict frames in every scenario (`boot-title` 780/780, `title-config` 540/540, `full-run` 540/540). SDK matches those three scenarios, and in the other 13 differs on 127 frames (621–747) by max channel delta 1 due to documented 2012 SDK vs 2014 game kernels (`src_R` fold in `0x4020d4` vs physical-channel carry in game `0x4020f8`, plus full-effect Screen kernel). Recorded in `cpu_blend_grid_game_diff.json`, not a port bug. |
 | Video / movie pixels | `MOVIE`, `YMV`, `MOVIEINFO`, `YMVINFO` semantics are verified by unit vectors (`p2_system_media_vectors`, `p1_word_font_math_win_vectors`); replay compares layer properties and presence. Decoded video frames are `structural-only` / Backlog. |
@@ -173,7 +173,8 @@ cargo test --profile fast --locked --workspace --tests
 
 ## Implementation and execution order
 
-For each semantic change: update the relevant volume under `docs/reverse/` (indexed by `RE-EUPHORIA.md`) with evidence grade and addresses → add or update the
+For each semantic change: update the relevant volume under `docs/reverse/` (indexed by `RE-EUPHORIA.md`) with evidence
+grade and addresses → add or update the
 Unicorn script and evidence vector (both builds where supported) → add the Rust consumer via
 `yu-test-support` → fix the port implementation if behavior deviates (and note any 2.0 impact in
 `GOAL-2.0.md` §Ⅰ) → update `reverse/SHA256SUMS` and run the guards above → commit only task files
@@ -202,7 +203,8 @@ Unicorn script and evidence vector (both builds where supported) → add the Rus
 - **Preload (`EUPHORIA_PRELOAD_FILE`)**: NUL-separated asset-key list preloaded synchronously at boot
   during trace generation to avoid async timing noise. Missing keys are marked missing and fall back to
   the engine's 1×1 `(128,128,128,0)` default surface (`alpha_aware=false`). Preload is a harness aid;
-  preload-free normal runtime recovery is tested separately in the normal-runtime parity suite (`crates/yu-devtools/tests/normal_runtime_parity/main.rs`) and renderer tests.
+  preload-free normal runtime recovery is tested separately in the normal-runtime parity suite
+  (`crates/yu-devtools/tests/normal_runtime_parity/main.rs`) and renderer tests.
 - **Asset precedence**: `FILE=` resolution checks `switch/assets` first (the localized images shipped by
   the port, matching `UPDATE2.YPF` precedence over original `cgsys.ypf`), then the original extracted
   corpus tree. Reading only original archives makes localized button images the wrong size.

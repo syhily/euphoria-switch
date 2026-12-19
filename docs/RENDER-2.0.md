@@ -2,7 +2,10 @@
 
 [GOAL-2.0.md](GOAL-2.0.md) tracks the execution queue and open status. This document defines the
 target design, hard gates, and reproduction entry points. The semantic basis is
-[RE-EUPHORIA.md](RE-EUPHORIA.md) (rendering pipeline in [`reverse/04-rendering-and-compositor.md`](reverse/04-rendering-and-compositor.md) §8, graphics state tables in [`reverse/03-graphics-commands.md`](reverse/03-graphics-commands.md) §7). File and test paths below are relative to the repository root.
+[RE-EUPHORIA.md](RE-EUPHORIA.md) (rendering pipeline in
+[`reverse/04-rendering-and-compositor.md`](reverse/04-rendering-and-compositor.md) §8, graphics state tables in
+[`reverse/03-graphics-commands.md`](reverse/03-graphics-commands.md) §7). File and test paths below are relative to the
+repository root.
 
 ## 1. Semantic authority and 2.0.0 scope
 
@@ -22,7 +25,8 @@ target design, hard gates, and reproduction entry points. The semantic basis is
    observable results match.
 4. RESIZE fill, BNO/FONT, both SIZE2 rounding paths, SIZE4, SAIDO, and ROTATION=1 are closed by static
    and Unicorn evidence (`reverse/03-graphics-commands.md` §7.5–§7.10). Compiled setters pass only SAIDO
-   `SET=32/128` (and the `SAIDO` sites guard `SD != 128`) and default `RZ=0`, but SD/RZ are saved and restored by `LOAD` without range clamping, so high
+   `SET=32/128` (and the `SAIDO` sites guard `SD != 128`) and default `RZ=0`, but SD/RZ are saved and restored by `LOAD`
+   without range clamping, so high
    SAIDO gain and nonzero ROTATION remain reachable-by-state and must be implemented. Proving absolute
    unreachability would require a complete official execution trace.
 5. The original has no pre-baked bitmap font atlas. This port's proportional/bitmap font layout and
@@ -183,8 +187,9 @@ final visible-set composition → GPU completion → last reference released →
   `apply_compiled_cgact` with runtime IR, so PC does not advance on failure and successful commands never
   execute twice (`GfxState` still owns keyword priority, single ID lookup, freezing, and kernels). PGO
   requires ≥100 hits and separate cost weighting for direct CGACT so new sites do not crowd out hot blocks.
-- Native control flow preserves `(script, pc, task, if_depth, loop_depth, gosub_depth, counters/limits,
-  return slots)` (`reverse/01-binaries-and-layout.md` §2.1 and `reverse/02-commands-and-vm.md` §6). Loop rules: `-1` infinite, `0` skip, `≤−2` runs once
+- Native control flow preserves `(script, pc, task, if_depth, loop_depth, gosub_depth, counters/limits, return slots)`
+  (`reverse/01-binaries-and-layout.md` §2.1 and `reverse/02-commands-and-vm.md` §6). Loop rules: `-1` infinite, `0`
+  skip, `≤−2` runs once
   (`canonical_loop_limit`), `BREAK`/`CONTINUE` restore depth snapshots (`apply_if_break`), `GO` sets label
   depths, and `RETURN` not restoring IF/LOOP depths in engine matches valid flow (port truncates dangling
   frames on `RETURN`, observationally equivalent on well-formed flow).
@@ -233,7 +238,7 @@ bitmap; groups/screens cover their legal children. Every new source extends the 
 generator, reducer, and real follow-up consumption in the same change.
 
 | Operation | Image | Solid color | COPY | Cropped | Text | Group | Screen |
-|---|---|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- | --- | --- |
 | COPY / COPY2 | Matrix | Matrix | Matrix | Matrix | Case | Case | Case |
 | RECTPAINT family | Matrix | Matrix | Matrix | Matrix | Case | — | Case |
 | HORIZONTAL / VERTICAL / REVERSE | Matrix | Matrix | Matrix | Matrix | Case | — | Case |

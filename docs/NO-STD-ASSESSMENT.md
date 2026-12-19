@@ -63,6 +63,7 @@ Third-party `std` dependencies on Switch:
 Inspected sources: `nx` tag `0.6.0`, `cargo-nx` 0.2.0, `examples`, and `setup-guide`.
 
 **What `nx` provides:**
+
 - Startup (`nx::rrt0`, `mod0.s`, `rrt0.s`) for NRO/NSO, with hooks for custom entry and module name.
 - Heap allocator over `svcSetHeapSize` (`linked_list_allocator::LockedHeap`, customizable init).
 - Kernel-backed threads (`thread::Builder`, `spawn`, `JoinHandle`, `scope`, park/unpark, sleep/yield)

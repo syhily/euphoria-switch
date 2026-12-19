@@ -14,7 +14,8 @@ The patch changes (all gated on `target_os = "horizon"` and `target_arch = "aarc
 unaffected, and without changing the crate version):
 
 - `src/unix/newlib/mod.rs`: aarch64-Horizon `blkcnt_t`, `blksize_t`, `dev_t`, `ino_t`, `off_t`,
-  `suseconds_t`, `struct stat` / `struct dirent` layouts, and pthread mutex, rwlock, attribute, and condition-variable opaque type alignment (8-byte pthread mutex/attr, 4-byte others on devkitA64). devkitA64 newlib uses
+  `suseconds_t`, `struct stat` / `struct dirent` layouts, and pthread mutex, rwlock, attribute, and condition-variable
+  opaque type alignment (8-byte pthread mutex/attr, 4-byte others on devkitA64). devkitA64 newlib uses
   64-bit `off_t`, whereas the 3DS sizes put `st_size` at the wrong offset and break `std::fs`,
   `std::time`, and synchronization types.
 - `src/new/mod.rs` and `src/new/horizon/mod.rs`: export the `horizon` module and `BUFSIZ`.

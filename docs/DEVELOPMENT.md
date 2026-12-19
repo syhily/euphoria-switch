@@ -59,16 +59,21 @@ concurrently (`--test-threads=1`).
 
 Install pre-commit once (`brew install pre-commit` or `pipx install pre-commit`), then enable it once
 per clone with `pre-commit install`. Hooks in `.pre-commit-config.yaml` run `cargo fmt --all --check`,
-`tools/check_rust_layout.py`, `tools/check_crate_layers.py`, and translation-contract checks when
+`cargo clippy --workspace --all-targets --locked --quiet -- -D warnings`, `markdownlint-cli2` on all Markdown files
+(rules and custom rules are configured in `.markdownlint-cli2.jsonc`), and translation-contract checks when
 `docs/translate/contracts/*.md` files are staged. Hooks only see staged content.
 
 ## Code and test layout
 
 Tests live in `crates/<crate>/tests/`, never under `src/`. The tree mirrors `src/`:
 
-- A module at `src/<name>.rs` is tested in `tests/<name>` (a flat test file or a directory with test crate root `main.rs`); for example the tests for `src/state.rs` live in `tests/state/` rooted at `main.rs`.
-- A nested module `src/` subdirectory maps to a `tests/` subdirectory with the same name, whose test crate root is `main.rs` (Cargo target name = directory name). For example `tests/capture/main.rs` defines the `capture` target and its matrix suites are `matrix::<module>::<test>` (real Rust module paths).
-- Tests of the crate root live in a top-level integration test file named after the crate (for example `tests/perf.rs` in `yu-devtools`).
+- A module at `src/<name>.rs` is tested in `tests/<name>` (a flat test file or a directory with test crate root
+  `main.rs`); for example the tests for `src/state.rs` live in `tests/state/` rooted at `main.rs`.
+- A nested module `src/` subdirectory maps to a `tests/` subdirectory with the same name, whose test crate root is
+  `main.rs` (Cargo target name = directory name). For example `tests/capture/main.rs` defines the `capture` target and
+  its matrix suites are `matrix::<module>::<test>` (real Rust module paths).
+- Tests of the crate root live in a top-level integration test file named after the crate (for example `tests/perf.rs`
+  in `yu-devtools`).
 - Every entry file is its own integration test crate, compiled against the library built without
   `cfg(test)`, so items under test are `pub` and test-only helpers live in the test tree.
 

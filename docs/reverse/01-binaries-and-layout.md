@@ -1,9 +1,11 @@
 # 01 — Binaries, Evidence Grades, Address Maps, and Data Layouts
 
-YU-RIS 0.474 (`yu-ris.exe` 2012 SDK build and `game/euphoriaHD.exe` 2014 game build) reverse-engineering reference — sections §0–§2 of the complete reference.
+YU-RIS 0.474 (`yu-ris.exe` 2012 SDK build and `game/euphoriaHD.exe` 2014 game build) reverse-engineering reference —
+sections §0–§2 of the complete reference.
 
 - **Index and full section directory:** [`docs/RE-EUPHORIA.md`](../RE-EUPHORIA.md)
-- **Grades and binary artifacts:** §0.1–§0.2 in [`01-binaries-and-layout.md`](01-binaries-and-layout.md). Section numbers (`§`) are global to the whole reference and are unchanged across volumes.
+- **Grades and binary artifacts:** §0.1–§0.2 in [`01-binaries-and-layout.md`](01-binaries-and-layout.md). Section
+  numbers (`§`) are global to the whole reference and are unchanged across volumes.
 
 ---
 
@@ -16,14 +18,15 @@ verifies it; no claim is upgraded without the corresponding run or disassembly. 
 behavior and manual intent are never merged into engine grades.
 
 | Grade | Meaning | Proof required in this reference |
-|---|---|---|
+| --- | --- | --- |
 | **[S]** Static | Proven in disassembly / PE layout / schema or script binary parser (instruction addresses given). | Verified against `yu-ris.exe` and/or `euphoriaHD.exe` machine code or `.data` constants; where only one build is named, the claim applies to that build unless instruction/struct pairing is given. |
 | **[U]** Unicorn | Real engine machine code executed under Unicorn and resulting state, pixels, or errors recorded. | Recorded in `reverse/evidence/*.json` (or reproduced read-only). Marked **both builds** only when a game run (`*_game.json` or diff report) backs it; SDK-only vectors are labeled **SDK**. |
 | **[C]** Corpus | Observed in Euphoria's compiled scripts (`ystNNNNN.ybn`, script + `pc` and/or source line given, or counts from `corpus_coverage_audit.json`). | Static observation of compiled bytecode. Never upgraded to a runtime reachability proof without `[U]` or state linkage. |
 | **[M]** Manual | SDK Japanese HTML manual intent (`マニュアル/YU-RIS/html/`). | Cited for intent only; never overrides `[S]`/`[U]` on conflict. |
 | **[P]** Port source / contract | Switch port Rust code, configuration, tests, or deliberate port policy. | Verified against current `crates/` source/tests. Distinguished from original-engine behavior everywhere it appears. |
 
-**Section-heading grades** summarize the grades present in that section and its subsections (`§0.1` defines the grading scheme itself and carries no grade tag). Individual rows, table
+**Section-heading grades** summarize the grades present in that section and its subsections (`§0.1` defines the grading
+scheme itself and carries no grade tag). Individual rows, table
 cells, or bullets carrying a narrower or additional grade (for example `[S]` on a static address row,
 `[C]` on corpus counts, or `[P]` on a port-policy row) govern that item. A claim labeled `[S, U]` with
 no build qualifier is statically paired in both PEs and backed by Unicorn runs on both builds (or an
@@ -43,7 +46,7 @@ Dates below are PE header TimeDateStamp fields converted to UTC: `yu-ris.exe` = 
 (`2012-09-02 15:57:34 UTC`); `euphoriaHD.exe` = `1395106985` (`2014-03-18 01:43:05 UTC`).
 
 | Artifact | File | Full SHA-256 | Date (UTC) | Notes `[S]` |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | SDK engine (2012) | `システム/yu-ris.exe` | `828bdccc53981608c8c65181ed01af3e0b811db03c328c73ff384eedfd9262ad` | 2012-09-02 15:57:34 | `.text` `0x401000..0x56d000` (`Misc_VirtualSize 0x16bf1f`); static handler table `0x788ba0` (103 slots, `0..102`); default external path `/tmp/yure/yu-ris.exe` |
 | Game engine (2014) | `game/euphoriaHD.exe` | `e77a11486b6d94a42f9d7d39fd768b4e763f163b977d3eaed94cf9e13217f995` | 2014-03-18 01:43:05 | `.text` `0x401000..0x56f400` (`Misc_VirtualSize 0x16e34f`); static handler table `0x78a940` (104 slots, `0..103`) |
 | SDK command defs (converter input) | `システム/system/YSCom/YSCom.ycd` (`YSCD` v474, 26,752 B) | `ba66d7ecd298782710ab45b00cdd10d3ae6b3c2ac3ad8b0661dfb6ad6f520e96` | 2012-09-02 | 103 command records (`CDDA` at 0), 914 keywords; 4-byte metadata per keyword with `kind` at byte 3 (§3.2). **Not** loaded by `yu-ris.exe` at runtime (`0x4544bc` loads `ysbin\ysc.ybn`). |
@@ -86,7 +89,7 @@ column separates parallel items listed left-to-right in that cell's label (e.g. 
 ### 1.1 VM, decoder, and task globals [S]
 
 | Object | SDK | Game |
-|---|---|---|
+| --- | --- | --- |
 | Current task `ctx` pointer / current task node pointer | `0x7e04c4` / `0x7e04c8` | `0x7e4474` / `0x7e4478` |
 | **Variable descriptor pointer table** (`VARS[slot]` descriptor ptr; `[desc+0]` type, `[desc+1]` ndims) / **variable slot-count limit** (`[slot_limit]`, `ysv` bounds check `0x449aca` / `0x44ae1e`) | `0x7e04cc` / `0x7e04d0` | `0x7e447c` / `0x7e4480` |
 | Current instruction index (`pc` used by scheduler dispatch and decoder) / current instruction `argc` byte (`argc_global`) | `0x7e04d8` / `0x7e04dc` | `0x7e4488` / `0x7e448c` |
@@ -114,7 +117,7 @@ column separates parallel items listed left-to-right in that cell's label (e.g. 
 ### 1.2 Graphics, text, save, and worker globals/functions [S]
 
 | Object | SDK | Game | Notes |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | Main frame tick / pre-tick | `0x403f2c` / `0x41208c` | `0x403fdc` / `0x4123e4` | §8.3 |
 | Frame pace / FS menu check / FPS draw / dirty clear | `0x412644` / `0x412748` / `0x412858` / `0x412864` | `0x41299c` / `0x412aa0` / `0x412bb0` / `0x412bbc` | Skip flag `0x5b3600` → `0x5b4600`; rerun flag `0x7e06c0` → `0x7e4674` |
 | Compose gate / CPU scene compositor / root compose entry | `0x408618` / `0x421911` / `0x421904` | `0x408968` / `0x421ecd` / `0x421ec0` | §8.3 |
@@ -166,7 +169,7 @@ explicitly). For GOSUB arguments and RETURN results, `pos` is the **position ind
 one typed group (not a raw keyword index).
 
 | Offset | Type | Meaning `[S]` |
-|---|---|---|
+| --- | --- | --- |
 | `+0x00` / `+0x04` | i64 / u32 | Per-task timestamp (`lo` dword compared at `0x404283` against frame timestamp `[0x7e0158]` SDK / game paired; `+0x04` high dword) |
 | `+0x08` | u8 | Error/context latch: nonzero makes `RETURN` without a GOSUB frame report `0x18bb4` (`101300`) instead of unlinking the task (`0x444cc5` region; `return_without_frame` `[U]`). Also gates window creation (`0x45e66a` region) |
 | `+0x09` | u8 | Blocked on text click-wait (set to `1` by `RETURNCODE` at `0x444d9a`; scheduler tests it at `0x4042a4` and skips dispatch while nonzero; cleared by text step `0x4046c9`) |
@@ -201,10 +204,11 @@ one typed group (not a raw keyword index).
 | `+0x8020` / `+0x8024` | ptr | Expression byte pool base (`expr_pool + off` windows) / source line-number `u32` table (`[ptr + 4*pc]`). |
 | `+0x8028` | u16 | Current script id (`script_no`; `GO`/`GOSUB`/`RETURN` compare old vs new and reload `+0x8014..+0x8024` via script loader `0x4495bd` when changed, e.g. `0x444c0c`–`0x444c5b`). |
 
-**Loaded script descriptor** (`script_table[script_no]`, allocated `0x18` bytes at `0x4495e8`, fields copied into `ctx` on script switch at `0x444c28`–`0x444c5b` and boot `0x45c560`–`0x45c593`):
+**Loaded script descriptor** (`script_table[script_no]`, allocated `0x18` bytes at `0x4495e8`, fields copied into `ctx`
+on script switch at `0x444c28`–`0x444c5b` and boot `0x45c560`–`0x45c593`):
 
 | Script descriptor offset | Size | Contents |
-|---|---|---|
+| --- | --- | --- |
 | `+0x00` | u32 | Instruction count (`header.count`, `[esi+8]`) |
 | `+0x04` | ptr | `group` pointer: 8-byte pair of `u32[count]` handler arrays (`group[0]` mode-0 = `0x451508`/game `0x452d40`; `group[1]` mode-1 = `static_handler_table[opcode]`, prebound at `0x449855`/`0x44986d`/`0x449874` SDK and `0x44ab0f`/`0x44ab25`/`0x44ab2c` game) |
 | `+0x08` | ptr | `argc` byte array (`count` bytes; `[buf+0x21 + 4*pc]` after XOR decryption → `argc` at `0x449884`) |
@@ -212,7 +216,12 @@ one typed group (not a raw keyword index).
 | `+0x10` | ptr | Start of decrypted region C (expression byte pool, `buf + 0x20 + s1 + s2`, computed at `0x44967b`/`0x449685`), copied to `ctx+0x8020` |
 | `+0x14` | ptr | Start of decrypted region D (`u32[count]` source line numbers, `buf + 0x20 + s1 + s2 + s3`, computed at `0x449688`/`0x44968f`), copied to `ctx+0x8024` |
 
-Here `s1..s4` are the header `u32` size fields at `+0x0c/+0x10/+0x14/+0x18` (`[esi+0xc]`, `[esi+0x10]`, `[esi+0x14]`, `[esi+0x18]`). Loader allocation and pointer setup are at `0x44975f`–`0x44978e` (`desc+0xc` pointer array), `0x4497a1`–`0x4497fd` (`desc+0x04` dual table and `desc+0x08` `argc` array). Unicorn runs of the real script loader on `yst00000.ybn` (`[U]` both builds) confirmed `desc+0x10` offset from buffer base = `0x20 + s1 + s2`, `desc+0x14` first four `u32` values `9, 10, 11, 12` (source line numbers), `arr1[pc] == static_handler_table[A[pc].opcode]` with 0 mismatches, and `argc` byte array matching region A byte 1 with 0 mismatches (3,586 instructions).
+Here `s1..s4` are the header `u32` size fields at `+0x0c/+0x10/+0x14/+0x18` (`[esi+0xc]`, `[esi+0x10]`, `[esi+0x14]`,
+`[esi+0x18]`). Loader allocation and pointer setup are at `0x44975f`–`0x44978e` (`desc+0xc` pointer array),
+`0x4497a1`–`0x4497fd` (`desc+0x04` dual table and `desc+0x08` `argc` array). Unicorn runs of the real script loader on
+`yst00000.ybn` (`[U]` both builds) confirmed `desc+0x10` offset from buffer base = `0x20 + s1 + s2`, `desc+0x14` first
+four `u32` values `9, 10, 11, 12` (source line numbers), `arr1[pc] == static_handler_table[A[pc].opcode]` with 0
+mismatches, and `argc` byte array matching region A byte 1 with 0 mismatches (3,586 instructions).
 
 **Argument windows and compiler-prepared control-flow targets `[S, C]`.** A decoded window is 12 bytes
 `{kw u8, pad u8, type u8, op u8, len u32, off u32}` (decoder reads `word [p+2] & 0xff` as `type` at
@@ -251,7 +260,7 @@ identical addresses in both ctors `0x45c808`/`0x45e9fe`). Pixel pointer, `REMALL
 fields stay at identical offsets:
 
 | Field | SDK | Game | Type / width `[S]` and notes |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | Selected / current-TEXT flags | `+0x00` / `+0x01` | `+0x00` / `+0x01` | `u8` bytes. `TEXT[ID=…]` sets new layer `+0x01 = 1` (`0x44b306`) and clears previous text layer's `+0x01` (`0x44b21a`); `CGEND` clears `+0x01` (`0x437539`) |
 | Dirty fields | `+0x04` counter, `+0x28/+0x30/+0x38/+0x40` rect (four `i64`), `+0x48` valid byte, `+0x4a` subtree byte | Same | §8.1 (`render_dirty_vectors.json` `[U]`) |
 | File name / mask name pointers | `+0x4c` / `+0x1f8` | `+0x4c` / `+0x1f8` | `char*` (`malloc(0x105)` buffers, identical offset in both builds) |
@@ -271,7 +280,8 @@ fields stay at identical offsets:
 Window struct fields used by `WINDOW`/`WINDOWINFO`/`CGINFO` (`win+0x0c` client width, `+0x10` client
 height, `+0x14` A, `+0x18` E, `+0x1d` caption C-string buffer, `+0x2ac`/`+0x2b0` cursor X/Y, `+0x2b6`/
 `+0x2b7`/`+0x2b8` mouse move/click/wheel, `+0x2b9` cursor state byte) are at identical offsets in both
-builds (`[S]`: in `WINDOW` handler `0x44e4f0`, `A` keyword `kw = 2` store is `0x44eba0` `mov dword ptr [ecx + 0x14], edx` and `E` keyword `kw = 3` store is `0x44ebee` `mov byte ptr [ebp + 0x18], al`; §15.9). Engine scene buffers are
+builds (`[S]`: in `WINDOW` handler `0x44e4f0`, `A` keyword `kw = 2` store is `0x44eba0` `mov dword ptr [ecx + 0x14],
+edx` and `E` keyword `kw = 3` store is `0x44ebee` `mov byte ptr [ebp + 0x18], al`; §15.9). Engine scene buffers are
 CPU memory; the device-to-surface readback call in startup self-test `0x40f00c` (`0x40f05c` calling
 device vtable `+0x80`) is the only display self-test path touching it, not normal `CG`/`SAVE`/`CGINFO`.
 
@@ -282,13 +292,26 @@ Both schemas are fixed binary layouts read directly by engine loaders (`ysv` loa
 `0x4574ab`):
 
 **`YSVR` (`ysbin/ysv.ybn`):**
-- Header: `"YSVR"` (4 B), `version u32` (`474`), `count u16` (`+8` = **2,662**), records start at **`0x0a`** (`0x449a67` reads `movzx edx, word [esi+8]`; `0x449a6f add esi, 0xa`). The engine loader hardcodes a fixed **7-byte record header** — there is no runtime branch on a "with-flag" layout (`uc_ysv.py` probes two layouts for robustness, but this file parses with the 7-byte no-flag layout).
 
-Exact 7-byte header layout read by `0x449a9d`–`0x449b3e` (SDK) and `0x44adf1`–`0x44ae8f` (game), relative to record start `r`: `+0` `kind u8` (`byte [r]`), `+1` `file_id u16` (`word [r+1]` loaded at `0x449aa3` into `ecx` and compared with requested `script_id` at `0x449ab3`), `+3` `slot u16` (`word [r+3]` read via `word [edx+2]` with `edx = r+1` at `0x449ac6`, bounds-checked against `[[0x7e04d0]]` slot limit at `0x449aca` → error `0xdbbe6` (`900070`) when `slot >= slot_limit`), `+5` `type u8` (`byte [r+5]` at `0x449b23` / `0x449ada`), `+6` `ndims u8` (`byte [r+6]` at `0x449b34` / `0x449ade`). Record cursor `esi` advances by `4` (`r+3 + 4 = r+7`) past header after `kind`/`file_id` reads (`0x449b3b`), so `ndims × u32` dimension sizes start at `r+7` (`0x449b4f`–`0x449b67`); numeric/string initializer payload follows immediately after `4*ndims` dimension bytes (`0x449ae2`–`0x449b0c` computes skip stride for skipped records: `esi + 4*ndims + 4` plus `8` for types `1`/`2` or `2 + u16_len` for type `3`, `0` extra for type `0` or `>3`).
+- Header: `"YSVR"` (4 B), `version u32` (`474`), `count u16` (`+8` = **2,662**), records start at **`0x0a`** (`0x449a67`
+  reads `movzx edx, word [esi+8]`; `0x449a6f add esi, 0xa`). The engine loader hardcodes a fixed **7-byte record
+  header** — there is no runtime branch on a "with-flag" layout (`uc_ysv.py` probes two layouts for robustness, but this
+  file parses with the 7-byte no-flag layout).
+
+Exact 7-byte header layout read by `0x449a9d`–`0x449b3e` (SDK) and `0x44adf1`–`0x44ae8f` (game), relative to record
+start `r`: `+0` `kind u8` (`byte [r]`), `+1` `file_id u16` (`word [r+1]` loaded at `0x449aa3` into `ecx` and compared
+with requested `script_id` at `0x449ab3`), `+3` `slot u16` (`word [r+3]` read via `word [edx+2]` with `edx = r+1` at
+`0x449ac6`, bounds-checked against `[[0x7e04d0]]` slot limit at `0x449aca` → error `0xdbbe6` (`900070`) when `slot >=
+slot_limit`), `+5` `type u8` (`byte [r+5]` at `0x449b23` / `0x449ada`), `+6` `ndims u8` (`byte [r+6]` at `0x449b34` /
+`0x449ade`). Record cursor `esi` advances by `4` (`r+3 + 4 = r+7`) past header after `kind`/`file_id` reads
+(`0x449b3b`), so `ndims × u32` dimension sizes start at `r+7` (`0x449b4f`–`0x449b67`); numeric/string initializer
+payload follows immediately after `4*ndims` dimension bytes (`0x449ae2`–`0x449b0c` computes skip stride for skipped
+records: `esi + 4*ndims + 4` plus `8` for types `1`/`2` or `2 + u16_len` for type `3`, `0` extra for type `0` or `>3`).
 
 Loader selection logic (`eax` input parameter to `0x449a58` moved into `edi` at `0x449a5f`):
-- When `eax == -1` (`0xffffffff`, boot call at `0x45c3e1`): `cmp ebx, -1; je 0x449c22` → tests `kind ==
-  1` (`cmp ebp, 1`) and declares those records (`mov ebp, 1` → flag `ebp = 1` means *process this
+
+- When `eax == -1` (`0xffffffff`, boot call at `0x45c3e1`): `cmp ebx, -1; je 0x449c22` → tests `kind == 1` (`cmp ebp,
+  1`) and declares those records (`mov ebp, 1` → flag `ebp = 1` means *process this
   declaration*). This declares all **1,192** `kind=1` records (whose `file_id` is `0` in the file and
   ignored in this branch).
 - When called per script from script loader (`eax = script_id` at `0x4498b8` → `ebx = script_id`):
@@ -301,7 +324,9 @@ Loader selection logic (`eax` input parameter to `0x449a58` moved into `edi` at 
     loop stores the same `ebp:ecx` qword to `[data + index*8]` up to element count, confirming "a
     single scalar initializer fills every array element").
   - `2` = float (`f64` initializer: 8 bytes after dims; `0x449b79` calls `0x45add8`).
-  - `3` = string (`u16` byte length followed by payload bytes, `0x449b9c`–`0x449ba5`; payload passed to string evaluator slot `[0x7e0678]` SDK / `[0x7e462c]` game at `0x449bb0` and stored via `0x45ac2c`; `uc_task_loop._ysv_init_value` `[P]` also unwraps leading `0x4d` quoted-string packets and evaluates dynamic packets through `TagHarness`).
+  - `3` = string (`u16` byte length followed by payload bytes, `0x449b9c`–`0x449ba5`; payload passed to string evaluator
+    slot `[0x7e0678]` SDK / `[0x7e462c]` game at `0x449bb0` and stored via `0x45ac2c`; `uc_task_loop._ysv_init_value`
+    `[P]` also unwraps leading `0x4d` quoted-string packets and evaluates dynamic packets through `TagHarness`).
   - `0` (not handled by the `cmp 1 / cmp 2 / cmp 3` chain: falls straight through to `inc edi` at
     `0x449bf9` after advancing `esi` past `4 + 4*ndims` bytes without allocating/initializing values):
     `ysv.ybn` has **474** `type=0` records, all with `kind=1`, `ndims=0`, occupying `slot` values
@@ -312,13 +337,20 @@ Loader selection logic (`eax` input parameter to `0x449a58` moved into `edi` at 
     `1/2/3` and `type` `0/1/2/3` when parsing).
 
 **`YSLB` (`ysbin/ysl.ybn`) `[S]`:**
+
 - Header: `"YSLB"`, `version u32` (`474`), `count u32` (`+8` = **3,222**); then `0x400`-byte block of 256
   `u32` hash-bucket metadata copied to `0x789340` (SDK `0x4552e8`–`0x4552fe`, with entry `[0]` forced to
-  `0` at `0x4552fe`) / `0x78b0e0` (game `0x457503`–`0x457516`). Record stream starts at `0x0c + 0x400 =
-  0x40c` (`lea ebp, [edi + 0xc]` at `0x455298` then `0x400` bytes consumed by hash loop).
-- Each record on disk (`0x45531a`–`0x45538d`): `{u8 name_len, name bytes (not NUL-terminated on disk),
-  u32 hash, u32 pc, u16 script_id, u8 base_if, u8 base_loop}` (length `1 + name_len + 12` bytes).
+  `0` at `0x4552fe`) / `0x78b0e0` (game `0x457503`–`0x457516`). Record stream starts at `0x0c + 0x400 = 0x40c` (`lea
+  ebp, [edi + 0xc]` at `0x455298` then `0x400` bytes consumed by hash loop).
+- Each record on disk (`0x45531a`–`0x45538d`): `{u8 name_len, name bytes (not NUL-terminated on disk), u32 hash, u32 pc,
+  u16 script_id, u8 base_if, u8 base_loop}` (length `1 + name_len + 12` bytes).
 - In-memory label record allocated by loader is `0x10` bytes (`push 0x10` calloc `0x4552ba`): `+0x00`
   `char*` name (copied `name_len` bytes into `malloc(name_len + 1)`), `+0x04` hash (`0x45535a`), `+0x08`
   target `pc` (`0x455368`), `+0x0c` `script_id` `u16` (`0x455373`), `+0x0e` `base_if` `u8` (`0x45537f`),
-  `+0x0f` `base_loop` `u8` (`0x45538a`). The `count` pointers to these records are stored in an array at `[0x7e073c]` (SDK) / `[0x7e46f0]` (game), indexed sequentially `0..count-1` (`0x455329`–`0x455332` writes `ptr_array[i]` with `i = 0..count-1`). Label lookup `0x4499c4` (SDK) / `0x44ad18` (game) hashes the target name via `0x454c84`, uses top byte `hash >> 24` to index the 256-entry `u32` metadata array (`0x789340` SDK / `0x78b0e0` game — holds per-bucket start offsets from the YSLB header, with entry `0` set to `0` by the loader) as lower bound and `[0x7e0738]` (SDK) / `[0x7e46ec]` (game) (`count`) as upper bound, scanning sequentially and comparing `record->hash` and `strcmp(record->name, target)`.
+  `+0x0f` `base_loop` `u8` (`0x45538a`). The `count` pointers to these records are stored in an array at `[0x7e073c]`
+  (SDK) / `[0x7e46f0]` (game), indexed sequentially `0..count-1` (`0x455329`–`0x455332` writes `ptr_array[i]` with `i =
+  0..count-1`). Label lookup `0x4499c4` (SDK) / `0x44ad18` (game) hashes the target name via `0x454c84`, uses top byte
+  `hash >> 24` to index the 256-entry `u32` metadata array (`0x789340` SDK / `0x78b0e0` game — holds per-bucket start
+  offsets from the YSLB header, with entry `0` set to `0` by the loader) as lower bound and `[0x7e0738]` (SDK) /
+  `[0x7e46ec]` (game) (`count`) as upper bound, scanning sequentially and comparing `record->hash` and
+  `strcmp(record->name, target)`.

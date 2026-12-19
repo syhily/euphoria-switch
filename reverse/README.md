@@ -5,18 +5,22 @@ Core reverse-engineering material for the Euphoria Switch port.
 ## Layout
 
 | Path | Contents |
-|---|---|
+| --- | --- |
 | `../docs/RE-EUPHORIA.md` and `../docs/reverse/*.md` | Semantic reference and SDK↔game address map, indexed by `../docs/RE-EUPHORIA.md` and split by subsystem into six volumes in `../docs/reverse/` (global `§0`–`§15` numbering). Evidence grades: static `[S]`, Unicorn `[U]`, corpus `[C]`, manual `[M]`, port source/contract `[P]`. Kept under `docs/` and not duplicated here. |
 | `commands/` | 1-based SDK/game command definitions, handler tables, and script-path mapping. |
 | `evidence/` | Validated pixel/state vectors and focused corpus scans. `corpus/` holds command/keyword frequencies and combinations. |
 | `scripts/` | Executable analysis tools and Unicorn harness snapshots used to produce the evidence. |
 | `ghidra/` | Ghidra scripts for function creation, listing, vtable inspection, and decompilation. |
 
-Game assets remain in the project-level `game/`; there is deliberately no `reverse/game/`. SDK binaries, extracted game scripts, Ghidra projects, and raw disassembly/decompiler dumps are external inputs or regenerable intermediates and are not duplicated here.
+Game assets remain in the project-level `game/`; there is deliberately no `reverse/game/`. SDK binaries, extracted game
+scripts, Ghidra projects, and raw disassembly/decompiler dumps are external inputs or regenerable intermediates and are
+not duplicated here.
 
 ## Reproduction
 
-`scripts/common.py` locates all tables and evidence relative to `reverse/`; external SDK binaries and unpacked scripts default to `/tmp/yure` and can be relocated with `YURIS_RE_WORK` and `YURIS_SDK_EXE`. Install `scripts/requirements.txt` in a virtual environment, then run from `reverse/`:
+`scripts/common.py` locates all tables and evidence relative to `reverse/`; external SDK binaries and unpacked scripts
+default to `/tmp/yure` and can be relocated with `YURIS_RE_WORK` and `YURIS_SDK_EXE`. Install `scripts/requirements.txt`
+in a virtual environment, then run from `reverse/`:
 
 ```sh
 python -m venv .venv && . .venv/bin/activate
@@ -26,12 +30,15 @@ python scripts/<suite>.py          # SDK build
 python scripts/<suite>.py --game   # game build, where supported
 ```
 
-Unless marked **SDK only**, **both builds**, or **tool**, each `run_*.py` suite accepts `--game`, writes its base JSON/TSV under `evidence/`, and produces the matching `*_game` evidence plus `*_game_diff.json`/`*_game_diff.tsv` when different results are recorded. Failed superseded harnesses are excluded; `SHA256SUMS` covers the organized core sources and evidence (`__pycache__` is excluded).
+Unless marked **SDK only**, **both builds**, or **tool**, each `run_*.py` suite accepts `--game`, writes its base
+JSON/TSV under `evidence/`, and produces the matching `*_game` evidence plus `*_game_diff.json`/`*_game_diff.tsv` when
+different results are recorded. Failed superseded harnesses are excluded; `SHA256SUMS` covers the organized core sources
+and evidence (`__pycache__` is excluded).
 
 ### Rendering, compositor, and pixel suites
 
 | Script | Checks | Evidence output |
-|---|---|---|
+| --- | --- | --- |
 | `run_cgact_pixels.py` | Command-level pixels for every CGACT operation; **both builds**, rows must be identical | `cgact_pixels.tsv`, `cgact_pixels_game.tsv` |
 | `run_cgact_matrix.py` | Complete CGACT command matrix (TEXT/BNO included) | `cgact_matrix_vectors.json` |
 | `run_cgact_vectors.py` | CGACT clamp, COPY2, SIZE/MEIDO terminal behavior, RECTPAINT3 | `cgact_command_vectors.json` |
@@ -65,7 +72,7 @@ Unless marked **SDK only**, **both builds**, or **tool**, each `run_*.py` suite 
 ### Command, VM, save, text, and media suites
 
 | Script | Checks | Evidence output |
-|---|---|---|
+| --- | --- | --- |
 | `run_ea_vectors.py` | E/A lifecycle on real CG handler, flush worker, and release function | `ea_lifecycle_vectors.json` |
 | `run_ea_sequences.py` | E/A sequences: CGINFO live reads, relative A, group flush, COPY, FILE rebind/resize, alpha operators, CGEND, missing layer | `ea_sequence_vectors.json` |
 | `run_cgact_implicit.py` | Which layers a CGACT creates implicitly: every pixel operation on a missing ID and on a missing ID2 (`Z`, `A`, `E`, size; a missing ID is never created, a missing ID2 is created with `Z=1`), both builds (`--game`) | `cgact_implicit_vectors.json`, `cgact_implicit_vectors_game.json`, `cgact_implicit_vectors_game_diff.json` |
@@ -102,7 +109,7 @@ Unless marked **SDK only**, **both builds**, or **tool**, each `run_*.py` suite 
 ### Mapping, reporting, and guard tools
 
 | Script | Purpose | Output |
-|---|---|---|
+| --- | --- | --- |
 | `map_sdk_to_game.py` | Masked byte matching plus instruction-by-instruction operand pairing for SDK→game functions | `sdk_game_map.json` |
 | `map_normalized.py` | Shape matcher for functions the byte matcher cannot pair | `sdk_game_map_normalized.json` |
 | `map_calls.py` | Pairs relative call/jmp targets of matched functions by instruction index | — |
@@ -119,7 +126,7 @@ Unless marked **SDK only**, **both builds**, or **tool**, each `run_*.py` suite 
 These modules are imported by the runner suites and are not standalone command-line tools.
 
 | Module | Role |
-|---|---|
+| --- | --- |
 | `common.py` | Locates tables/evidence, loads binaries, and creates Unicorn instances with the real x87 control word (`0x027F`). |
 | `game_map.py` | Resolves game-build addresses and struct displacements directly from the generated maps for every `--game` suite. |
 | `uc_cmd.py` | Shared command-level Unicorn harness with real variable store, evaluator table, and `0x41ff31` decoder. |
@@ -133,7 +140,17 @@ These modules are imported by the runner suites and are not standalone command-l
 
 ### Notes on evidence coverage
 
-- The completed CGACT, BNO, font-metric/cache, text-state, LET, control-flow, LOAD, E/A lifecycle, MERGE2/COPY2, scheduler, default-path, reachability, integration-matrix, E/A-sequence, control-flow-sequence, input-loop, CPU scene compositor, frame-timing, sampler-state, SAVE/COLOR residual, corpus coverage, mask-transition, CGINFO hit-test, tone-kernel, VARACT/VARINFO/SAVE-array, WORD/FONTINFO/MATH/MATH3D/WINDOWINFO, DIALOG/`_`, WINDOW multi-window, game-binary MATH3D, CPU blend modes, decoder range kinds/float-typed keywords, FLT compound operators, 0.474 control-flow corrections, x87 control word, evaluator tags, `CG` creation/update, image-op dispatcher, and system/media vectors are reconciled into `../docs/RE-EUPHORIA.md`.
-- `scripts/uc_cgact_game.py` is the address-for-address twin of the CGACT harness for `game/euphoriaHD.exe`; its addresses come from `scripts/map_sdk_to_game.py`, `evidence/sdk_game_map.json`, and `scripts/eval_tags_game.json`.
-- Every harness creates its CPU through `scripts/common.py::new_uc()`, which installs the real process x87 control word (`0x027F`, set by the CRT FP initializer before `WinMain`); Unicorn's reset word `0x0000` rounds every x87 result to float and is an artefact (`run_p0_fpcw.py`, `RE-EUPHORIA.md §15.7`).
-- The command/state suites cover 63 checked scenarios plus the boundary, integration, and render suites listed above; host stubs and controlled-input boundaries are stated in the document and JSON evidence.
+- The completed CGACT, BNO, font-metric/cache, text-state, LET, control-flow, LOAD, E/A lifecycle, MERGE2/COPY2,
+  scheduler, default-path, reachability, integration-matrix, E/A-sequence, control-flow-sequence, input-loop, CPU scene
+  compositor, frame-timing, sampler-state, SAVE/COLOR residual, corpus coverage, mask-transition, CGINFO hit-test,
+  tone-kernel, VARACT/VARINFO/SAVE-array, WORD/FONTINFO/MATH/MATH3D/WINDOWINFO, DIALOG/`_`, WINDOW multi-window,
+  game-binary MATH3D, CPU blend modes, decoder range kinds/float-typed keywords, FLT compound operators, 0.474
+  control-flow corrections, x87 control word, evaluator tags, `CG` creation/update, image-op dispatcher, and
+  system/media vectors are reconciled into `../docs/RE-EUPHORIA.md`.
+- `scripts/uc_cgact_game.py` is the address-for-address twin of the CGACT harness for `game/euphoriaHD.exe`; its
+  addresses come from `scripts/map_sdk_to_game.py`, `evidence/sdk_game_map.json`, and `scripts/eval_tags_game.json`.
+- Every harness creates its CPU through `scripts/common.py::new_uc()`, which installs the real process x87 control word
+  (`0x027F`, set by the CRT FP initializer before `WinMain`); Unicorn's reset word `0x0000` rounds every x87 result to
+  float and is an artefact (`run_p0_fpcw.py`, `RE-EUPHORIA.md §15.7`).
+- The command/state suites cover 63 checked scenarios plus the boundary, integration, and render suites listed above;
+  host stubs and controlled-input boundaries are stated in the document and JSON evidence.

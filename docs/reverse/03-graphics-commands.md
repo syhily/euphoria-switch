@@ -1,9 +1,11 @@
 # 03 — Graphics Commands (`CG`, `CGACT`, `CGEND`, `CGINFO`, Pixel Kernels, `FONT`)
 
-YU-RIS 0.474 (`yu-ris.exe` 2012 SDK build and `game/euphoriaHD.exe` 2014 game build) reverse-engineering reference — sections §7 of the complete reference.
+YU-RIS 0.474 (`yu-ris.exe` 2012 SDK build and `game/euphoriaHD.exe` 2014 game build) reverse-engineering reference —
+sections §7 of the complete reference.
 
 - **Index and full section directory:** [`docs/RE-EUPHORIA.md`](../RE-EUPHORIA.md)
-- **Grades and binary artifacts:** §0.1–§0.2 in [`01-binaries-and-layout.md`](01-binaries-and-layout.md). Section numbers (`§`) are global to the whole reference and are unchanged across volumes.
+- **Grades and binary artifacts:** §0.1–§0.2 in [`01-binaries-and-layout.md`](01-binaries-and-layout.md). Section
+  numbers (`§`) are global to the whole reference and are unchanged across volumes.
 
 ---
 
@@ -21,6 +23,7 @@ Handler `0x42041c` (SDK) / `0x420900` (game); keyword indices in §3.2. Lookups 
 (`run_empty_canvas_flag.py`).
 
 **Creation and `FILE`/`RID`:**
+
 - **Missing image layer** is created only with **`FILE` (or `RID`) and `Z`**, and with an existing parent
   group:
   - `FILE`/`RID` present but `Z` missing → error `0x18790`, return `-1`, nothing created.
@@ -53,6 +56,7 @@ Handler `0x42041c` (SDK) / `0x420900` (game); keyword indices in §3.2. Lookups 
   a ghost node `[P]`.
 
 **`SX`/`SY` and groups:**
+
 - **Group (`ID` ending `/`) creation** requires **`Z`, `SX`, `SY` all present** (either axis may be `0`).
   Without any, returns `0` and creates nothing. `FILE` or `RID` on a group is rejected (`0x18ba0`, return
   `-1`).
@@ -79,7 +83,7 @@ alpha operator results are in §7.1.1.
 #### 7.1.1 E/A pending-to-live state machine [S, U]
 
 | Field | SDK | Game |
-|---|---|---|
+| --- | --- | --- |
 | Live E / pending E value / flag | `+0x81` / `+0x82` / `+0x83` | `+0x89` / `+0x8a` / `+0x8b` |
 | Live A (`0..256`) / pending A value / flag | `+0x78` / `+0x84` / `+0x86` | `+0x80` / `+0x8c` / `+0x8e` |
 
@@ -95,12 +99,14 @@ encoding: integer assign type byte `0` / type word `0x0000`, `+=` type word `0x0
 byte `2` / word `2`. Port `ArgValue` carries operator into `apply_layer_params` `[P]` (applied to live property,
 then clamped; `/= 0` preserves value).
 
-**Flush** (`0x426c74` / `0x426734`; entry alias `0x426c70` loads `[esp+4]` into `eax` then falls into `0x426c74` — note `0x426c70` loads `eax` while `0x426c74` expects `eax`/`ebx` tree root per disassembly) applies **E then A**, clears pending flags even when
+**Flush** (`0x426c74` / `0x426734`; entry alias `0x426c70` loads `[esp+4]` into `eax` then falls into `0x426c74` — note
+`0x426c70` loads `eax` while `0x426c74` expects `eax`/`ebx` tree root per disassembly) applies **E then A**, clears
+pending flags even when
 unchanged, dirties only on live change, and traverses **pre-order depth-first** (node, children, sibling).
 Exactly three triggers (`[S]` verified by enumerating all direct `call` sites of `0x426c74` / game `0x426734`):
 
 | Trigger | Scope / timing | Call site SDK / game |
-|---|---|---|
+| --- | --- | --- |
 | Frame loop | Whole root tree after VM and before compose | `0x404028` / `0x4040d8` |
 | Group-ID `CGACT` (`ID` ends `/`, ID classifier returns `1`) | Whole root tree at `CGACT` entry before `ID2`/`ID3` lookup and before pixel op; sets canvas dirtied and composed with `in_dl = 1` (§8.3.1–§8.3.2) | `0x4270c7` / `0x426b13` (traversal root from `0x7e04a4` via `0x421911` / `0x421ecd`) |
 | Group `SX`/`SY` in `CG` | Whole root tree after group canvas resize (two resize paths) | `0x420952` and `0x420a5d` / `0x420e3c` and `0x420f47` |
@@ -129,7 +135,9 @@ pixels/dimensions/transparency flag only. Port `apply_cgact` `[P]` follows these
 
 #### 7.1.2 ID path normalization [S, U]
 
-**ID classifier** `0x40ccbc` (SDK) / `0x40d00c` (game) before every `CG`/`CGACT`/`CGEND` lookup (`eax` char out / classifier status, `edx` ID, `ecx` base path string, stack flag; callers pass base from window/layer context, CG/CGACT pass current base ID):
+**ID classifier** `0x40ccbc` (SDK) / `0x40d00c` (game) before every `CG`/`CGACT`/`CGEND` lookup (`eax` char out /
+classifier status, `edx` ID, `ecx` base path string, stack flag; callers pass base from window/layer context, CG/CGACT
+pass current base ID):
 
 - Path-special table `0x665ac0` (game `0x667860`) marks `.`, `:`, `/` at startup (`0x458cc1`). Without a
   special byte, prefixes base only (`CGS1` → `W0/CGS1`), returns `0`.
@@ -176,7 +184,8 @@ ID (kw 0) / ID2 (kw 1) / ID3 (kw 2) / ID4 (kw 3) lookups and common coordinate l
 
 - **Keywords present in `ysc.ybn` but never read by `CGACT`** `[S]`: `kw 4 Z2` (`kw_table` byte `0x660ca4`)
   and `kw 26 ROTATION2` (`0x660cba`) have **zero reads** inside `CGACT` (the sole `.text` reference to
-  `0x660cba` is at `0x421136` (`movzx edx, byte ptr [0x660cba]`) inside an unrelated handler whose own kw index 26 lands on that global byte;
+  `0x660cba` is at `0x421136` (`movzx edx, byte ptr [0x660cba]`) inside an unrelated handler whose own kw index 26 lands
+  on that global byte;
   `kw 20 SIZE` is read via its address `0x660cb4` loaded as an immediate into a register, e.g. `mov ebp, 0x660cb4` at `0x427392`).
   `Z2` and `ROTATION2` therefore never trigger or select a `CGACT` operation on either engine build.
 - **BNO without TEXT** is not a pixel operation: after the `SIZE`/`ROTATION`/tone/`RECTPAINT` chain and
@@ -223,6 +232,7 @@ hundredths are handled in hundredths for `SIZE2` (§7.9.2).
 
 **Implicit targets** (`cgact_implicit_vectors.json`, `run_cgact_implicit.py`, **20/20 cases identical on
 both builds** in `cgact_implicit_vectors_game_diff.json`) `[U]`:
+
 - `CGACT` never creates a missing `ID` (returns `0`, nothing created). `COPY2` without `ID2` errors
   `0x18bb0` (`101296`).
 - Missing target `ID2` (`COPY`, `COPY2`, `SWAP`, `MERGE`, `SIZE`) is created with `Z=1`, live `A=256`,
@@ -236,6 +246,7 @@ both builds** in `cgact_implicit_vectors_game_diff.json`) `[U]`:
   corpus site resizes into `ID2` (`[C]`, `corpus_coverage_audit.json` `RESIZE` sites pass `ID` only).
 
 **`CGINFO` on missing layer vs missing asset:**
+
 - Missing layer → engine `CGINFO` writes `0` for every numeric field (verified in engine vectors and port
   test `cginfo_on_a_missing_layer_answers_zero_for_every_field` `[P]`).
 - Missing `FILE` asset → `CGINFO[SX]/[SY]` and `CGINFO[COLOR]` values from port
@@ -247,7 +258,7 @@ both builds** in `cgact_implicit_vectors_game_diff.json`) `[U]`:
 Core command vectors (`cgact_command_vectors.json`, **8/8 identical on game**) `[U]`:
 
 | Vector | Observed result |
-|---|---|
+| --- | --- |
 | `clamp_without_operation` (2×2, `X=-5,Y=99,X2=-7,Y2=88`) | Clamped locals `(0,1,0,1)`, no pixel write, return `0` |
 | `raw_reversed_region_with_operation` (+ `MERGE2`) | Raw locals `(-5,99,-7,88)`; pixels and `flag7e=0` unchanged |
 | `copy2_id_to_id2` | Lookups `["A","B"]`; independent target buffer |
@@ -257,6 +268,7 @@ Core command vectors (`cgact_command_vectors.json`, **8/8 identical on game**) `
 
 Port `CGACT_PRIORITY` contract `[P]` (`crates/yu-gfx/src/state/cg.rs:198`): the Rust slice has **45 entries**
 and is **not identical** to the engine's selection chain:
+
 - It adds `ROTATION2` (between `ROTATION` and `SAIDO`), `BLUR5` and `BLUR6` (between `BLUR4` and `DIFFUSION`),
   and `TEXSSCOPY` (after `TEXCOPY`) — four names that do not appear as `CGACT` pixel-op selectors in the
   0.474 handler (`TEXSSCOPY` is a port command action handling `GETSS`-style capture in
@@ -268,13 +280,16 @@ and is **not identical** to the engine's selection chain:
 
 ### 7.4 Image-op dispatcher `0x429f19` (SDK) / `0x4299a1` (game) [S, U]
 
-`al`/op = dispatcher operation; `[ebp+0x2c]` byte (`flag`) = whether a second layer is supplied (`test ecx, ecx; jne 0x42a95a` at `0x429f86`).
+`al`/op = dispatcher operation; `[ebp+0x2c]` byte (`flag`) = whether a second layer is supplied (`test ecx, ecx; jne
+0x42a95a` at `0x429f86`).
 `run_p3_dispatcher.py` executes all **27 cases** through real command pipeline on both builds —
 **27/27 identical, zero differing leaves** (`p3_dispatcher_vectors.json`, `p3_dispatcher_vectors_game_diff.json`).
 
 Dispatcher ops recorded: `1` AKARUSA, `2–5` BLUR..BLUR4, `6` COPY, `7` COPY2, `8` DIFFUSION,
 `9` HORIZONTAL, `0x0a` (10) MEIDO, `0x11` MONO, `0x12` MOSAIC, `0x13–0x15` RASTER..RASTER3,
-`0x16` RECTPAINT family (with `mode` 1/2/3; entries `0x17`/`0x18` also branch to in-place RECTPAINT paths via `0x429f9b`–`0x429fc0`: `cmp ebx, 0x17` → `je` target `0x42a171` (jump at `0x429fba`), `0x19` REVERSE, `0x1B` SAIDO, `0x23` VERTICAL,
+`0x16` RECTPAINT family (with `mode` 1/2/3; entries `0x17`/`0x18` also branch to in-place RECTPAINT paths via
+`0x429f9b`–`0x429fc0`: `cmp ebx, 0x17` → `je` target `0x42a171` (jump at `0x429fba`), `0x19` REVERSE, `0x1B` SAIDO,
+`0x23` VERTICAL,
 `0x24` SEPIA, `0x25` WHIRLPOOL.
 
 - **New-buffer self path:** allocates `4*w*h + 4*w + 4` bytes (`(4*h + 4)*w + 4` at `0x429fdf`: 4×4 → 84,
@@ -299,7 +314,7 @@ Target buffer is written in place; source/target rows are read before blending. 
 layer alpha `S`** (`0x100` = 256; target layer alpha `D` used in MERGE2):
 
 | Command | Source layer alpha `S` | Kernel SDK / game | Arguments |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | MERGE | `256` | `0x4025e4` / `0x402668` | `(dst, src, width*4)` |
 | MERGE | `≠ 256` | `0x402514` / `0x402598` | `(dst, src, S, w)` |
 | MERGE2 | `256` | `0x402444` / `0x4024c8` | `(dst, src, D, w)` |
@@ -333,9 +348,11 @@ kernels leaving `dst` untouched on zero-alpha source — and writes `lp[3] = a_o
 32-bit `imull` wrap in `0x402514` before `>>16` (`merge_overflow_vectors.json`): at extreme `S` (e.g.
 `S = 4096` with `As = 255`, `T2[Aout][As] = 290`, product `(Cs − Cd) * T2 * S` exceeds 32 bits for some
 channels) the 32-bit wrapped multiply and the unbounded i64 product differ by multiples of `65,536` after
-`>>16`, which vanish modulo `& 0xFF` on output bytes. In all 3 `scalar_alpha` probes (`S = 256, 4096,
-65535`) the recorded `official` output matches both `matches_wrapped` and `matches_math` (`true` for all
-entries in the JSON), so the low-byte result is identical either way. Port `apply_merge_at_layers` clamps `src_la`/`dst_la` with `.min(256)` `[P]` (`crates/yu-gfx/src/surface/merge.rs:85`); kernel `T2[a][s]` with `a = 0` is `0` in the table.
+`>>16`, which vanish modulo `& 0xFF` on output bytes. In all 3 `scalar_alpha` probes (`S = 256, 4096, 65535`) the
+recorded `official` output matches both `matches_wrapped` and `matches_math` (`true` for all
+entries in the JSON), so the low-byte result is identical either way. Port `apply_merge_at_layers` clamps
+`src_la`/`dst_la` with `.min(256)` `[P]` (`crates/yu-gfx/src/surface/merge.rs:85`); kernel `T2[a][s]` with `a = 0` is
+`0` in the table.
 
 Verified kernel outputs (`merge_golden_full.tsv` — 22,540 rows read by
 `matches_22540_unicorn_vectors` in `crates/yu-gfx/tests/surface/merge.rs:16`, which asserts
@@ -346,7 +363,7 @@ All **22,540** TSV rows also satisfy the four scalar formulas above (`0` mismatc
 re-evaluation).
 
 | Kernel | `dst` | `src` | `D` | `S` | Output |
-|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- |
 | `0x4025e4` | `(50,60,70,0)` | `(200,100,50,1)` | 256 | 256 | `(200,100,50,1)` |
 | `0x4025e4` | `(50,60,70,128)` | `(200,100,50,128)` | 256 | 256 | `(149,86,56,192)` |
 | `0x402514` | `(50,60,70,0)` | `(200,100,50,2)` | 256 | 200 | `(28,122,38,1)` (alpha wraps `50+234→28`) |
@@ -382,7 +399,7 @@ game, `[S]` stores at `0x4032f6` level 1 / `0x4033ef` level 2 / `0x4034e8` level
 `0x5b44a0` at `0x40339a` level 1 and `0x403493`/`0x40358c` levels 2/3):
 
 | CPU level | Row kernel SDK / game | Behaviour per BGRA byte (all shifts arithmetic) |
-|---|---|---|
+| --- | --- | --- |
 | Level 1 | `0x402cac` / `0x402d50` | Complete 8-byte MMX qwords (`count >> 3` qwords): `f < 128` → `A + ((B − A)*f >> 8)`; `f == 128` → **`(A >> 1) + (B >> 1)` (`psrlw 1` + `paddw`, rounds down)**; `f > 128` → `B + ((A − B)*(256 − f) >> 8)`. |
 | Level 2 or 3 | `0x402a48` / `0x402aec` | Same MMX formulas except **`f == 128` uses `pavgb` (`(A + B + 1) >> 1`, rounds up)**. |
 | Scalar tail (both levels) | Scalar loops in each kernel (`0x402b24` / `0x402d88` 4-byte steps + `0x402c77` / `0x402f0a` byte tail) | Last `byte_count & 7` bytes (for BGRA rows the last 0 or 4 bytes = final odd pixel) **always use `A + ((B − A) * f >> 8)`** for every `f`, including `f == 128` and `f > 128`. |
@@ -488,7 +505,7 @@ on game in `rectpaint_flag_vectors_game_diff.json` with `differing_leaves: 0`, c
 `cases`; port `paint_flag` in `crates/yu-gfx/src/state/cg.rs` and `state/cgact/image.rs` `[P]`):
 
 | Action | Flag condition | Resulting `flag7e` |
-|---|---|---|
+| --- | --- | --- |
 | `RECTPAINT` (52) | Always | Unchanged (`0` stays `0`, `1` stays `1`) |
 | `RECTPAINT2` (53) | `alpha == 255` AND region covers whole layer | `0` |
 | `RECTPAINT2` (53) | `alpha == 255` on partial region (e.g. `[0,0,0,0]` on 4×4) | `1` |
@@ -500,7 +517,8 @@ Verified vector rows: `RECTPAINT2 set=255 region=[-1,-1,-1,-1]` → `flag=0` (`r
 whole-layer default); `set=255 region=[0,0,0,0]` → `flag=1`; `RECTPAINT3 set=0xff030236` (`4278985782`)
 → `flag=0`; `set=0x000c2200` (`795702`, alpha `0`) → `flag=1` with `pixel0` unchanged.
 
-**Partial and boundary regions** (`cgact_pixels.tsv` non-comment rows — 98 data rows — are byte-identical to `cgact_pixels_game.tsv` row for
+**Partial and boundary regions** (`cgact_pixels.tsv` non-comment rows — 98 data rows — are byte-identical to
+`cgact_pixels_game.tsv` row for
 row `[S, U]`; `render_boundary_vectors.json` has `identical_cases: 21` in `render_boundary_vectors_game_diff.json`;
 port `rect_paint_precheck`, `paint_axis` and `region_covers_whole` in `yu-gfx` `[P]`):
 
@@ -587,13 +605,14 @@ One shared `gain` per pixel is applied to all three colour channels: both passes
 (`cmp ebx, eax; jle skip; mov ebx, eax` in each step, so signed minimum is kept). Example on `(10,100,250,7)`
 at `SET = 192`: `gray = 120`, `d = (−110, −20, +130)`, `a = 64` gives `trial = (−45, 90, 315)`. The overshoot
 pass on `R` (`trial = 315 > 255`) limits `gain` from `64` to `trunc((255−250)*128/130) = 4`; the undershoot
-pass on `B` (`trial = −45 < 0`) limits `gain` to `min(4, trunc((−10)*128/(−110)) = 11) = 4`. Output = `(10 + ((-110*4) >> 7), 100 + ((-20*4) >> 7), 250 + ((130*4) >> 7))` =
+pass on `B` (`trial = −45 < 0`) limits `gain` to `min(4, trunc((−10)*128/(−110)) = 11) = 4`. Output = `(10 + ((-110*4)
+>> 7), 100 + ((-20*4) >> 7), 250 + ((130*4) >> 7))` =
 `(10 − 4, 100 − 1, 250 + 4)` = `(6, 99, 254, 7)` — matches JSON and Unicorn trace.
 
 Outputs on input BGRA `(10, 100, 250, 7)` from `saido.boundary` (identical on game):
 
 | `SET` | Output |
-|---|---|
+| --- | --- |
 | `0` | `(120,120,120,7)` |
 | `127` | `(10,100,248,7)` |
 | `128` | `(10,100,250,7)` (identity) |
@@ -601,6 +620,7 @@ Outputs on input BGRA `(10, 100, 250, 7)` from `saido.boundary` (identical on ga
 | `192` / `200` / `255` | `(6,99,254,7)` |
 
 **Corpus `SAIDO` and `SD` data flow (`[C]` direct YSTB/YSLB/YSVR binary parse):**
+
 - All **7** `CGACT[SAIDO=1]` sites are in `es_sprite.yst` at `(pc, source line)`: `(3017, 4404)`, `(3055, 4460)`,
   `(3587, 5418)`, `(3617, 5455)`, `(3748, 5648)`, `(3866, 5861)`, `(5808, 8368)`. Each is inside an enclosing
   `IF (... != 128)` condition on the value passed as `SET` (verified by block-stack parse of enclosing `IF`
@@ -610,7 +630,11 @@ Outputs on input BGRA `(10, 100, 250, 7)` from `saido.boundary` (identical on ga
   `PINT = 32` 43 times, `PINT = 128` 43 times. In `ysl.ybn`, label `es.CM.SD.SET` is record index `2802`,
   **script 26 (`es_sprite.yst`), `pc = 4805`**. Its function body (`pc4805..4807`, L6837–L6839) calls
   `es.WA.SET` then executes `LET` writing global **slot 1084** (`V` packet `40 3c 04` → slot `0x043c` =
-  1084) from `_PINT[1]` (the first `PINT` argument). Exact window bytes at `pc4806` L6838 (`cid = 39` `LET`): target window 0 `48 03 00 40 3c 04` (tag `72` slot `0x043c` = **1084**) and RHS window 1 `56 03 00 40 32 00 42 01 00 01 29 01 00 00` (tag `86` reference to slot `0x0032` = **50**, which is `_PINT` in `DECLS_0474[50]`, indexed by `i8` `1` and closed by tag `41`; `_PINT[idx]` reads `ctx + 0xba0 + 88*g + 8*idx`, matching GOSUB `PINT` store slots — §2.1 and §13.1). Strings `es.SP.SD.SET` and `es.EF.COM.SD` appear **0** times in any
+  1084) from `_PINT[1]` (the first `PINT` argument). Exact window bytes at `pc4806` L6838 (`cid = 39` `LET`): target
+        window 0 `48 03 00 40 3c 04` (tag `72` slot `0x043c` = **1084**) and RHS window 1 `56 03 00 40 32 00 42 01 00 01
+        29 01 00 00` (tag `86` reference to slot `0x0032` = **50**, which is `_PINT` in `DECLS_0474[50]`, indexed by
+        `i8` `1` and closed by tag `41`; `_PINT[idx]` reads `ctx + 0xba0 + 88*g + 8*idx`, matching GOSUB `PINT` store
+        slots — §2.1 and §13.1). Strings `es.SP.SD.SET` and `es.EF.COM.SD` appear **0** times in any
   of the 588 YSTB expression pools.
 - Global **slot 1084** in `ysv.ybn` (`YSVR` parsed directly from `+0xa`, all 2,662 records consumed to exact
   EOF `37,647`) has `kind = 1, type = 1` (integer scalar, `ndims = 0`), **initial value `128`**.
@@ -691,7 +715,8 @@ instruction/function starts in respective PEs):
 
 #### 7.9.2 `SIZE` and `SIZE2` allocation and sampling [S, U]
 
-Shared dispatcher `0x430838` (SDK) / `0x430308` (game). `SX`/`SY` at `CGACT` are **absolute output pixel dimensions** (not percentages; `CGACT` `SX`/`SY` have
+Shared dispatcher `0x430838` (SDK) / `0x430308` (game). `SX`/`SY` at `CGACT` are **absolute output pixel dimensions**
+(not percentages; `CGACT` `SX`/`SY` have
 decoder `kind = 2` `>= 1` and the `CGACT` handler also checks `SX−1 <= 0x1FFF` unsigned, i.e. `1..8192`, at
 `0x427b4e` before calling the size dispatcher). Mode byte passed to dispatcher `0x430838` at `[esp+0x24]`
 (`movsx edi, byte ptr [esp + 0x84]` after pushes at `0x4308cf`): `SIZE` = fixed `10` (`0x0a`, immediate
@@ -700,6 +725,7 @@ decoder `kind = 2` `>= 1` and the `CGACT` handler also checks `SX−1 <= 0x1FFF`
 44, `SIZE4=1` → 41).
 
 **Allocation / reuse:**
+
 - No `ID2`: always allocates new output.
 - With `ID2` (`ID` input → `ID2` output): equal output dims reuse `ID2`'s own buffer (in-place overwrite);
   different dims allocate and replace — **except** `ID2` `img+0x99 == 1` and both dimensions shrinking →
@@ -751,7 +777,8 @@ Threaded:   out = floor((p00*(256−fx) + p01*fx)*(256−fy) / 65536)
 ```
 
 Direct uses `psrlw 8` after each horizontal `paddusw` (`0x410b4f`–`0x410b75`); threaded uses two `pmulhuw`
-and `paddusb`. RGB and alpha use identical arithmetic. Selection at `0x430bc5`–`0x430c61` (SDK) and `0x430695`–`0x430731` (game: threaded `0x410f8c` called at
+and `paddusb`. RGB and alpha use identical arithmetic. Selection at `0x430bc5`–`0x430c61` (SDK) and
+`0x430695`–`0x430731` (game: threaded `0x410f8c` called at
 `0x4306ef`, direct `0x4103a4` called at `0x430731`): threaded iff `[0x5b34ec] != 0` and `[0x59604c] != 0`
 (game `[0x5b44ec]` and `[0x59704c]`). `default_paths.json` records `size2_cpu_feature_0 = ['0x41004c']` and
 `size2_cpu_feature_1 = ['0x410c34']` (identical on game). Verified: direct
@@ -765,7 +792,7 @@ differential.
 Direct sample vectors (`p00=(10,20,30,40), p01=(50,60,70,80), p10=(90,100,110,120), p11=(130,140,150,160)`):
 
 | fx | out at fy=128 | fy | out at fx=0 |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | 0 | `(50,60,70,80)` | 0 | `(10,20,30,40)` |
 | 1 | `(50,60,70,80)` | 1 | `(10,20,30,40)` |
 | 127 | `(69,79,89,99)` | 127 | `(49,59,69,79)` |
@@ -780,7 +807,9 @@ Threaded `3×3→5×4` differs from direct **only** at flat row-major indices
 `5, 7, 10, 11, 12, 13, 14`, with threaded values `(84,152,157,127)`, `(121,54,187,181)`,
 `(158,212,131,149)`, `(134,121,146,176)`, `(110,29,159,201)`, `(128,67,174,143)`, `(146,103,189,84)`
 respectively. Full 20-pixel vectors are asserted by `hundredth_starts_match_the_0474_worker` / scale
-tests rather than duplicated here. Direct `5×4→3×3` rows are `(11,7,101,23) (85,153,159,129) (159,43,217,235)` / `(160,170,190,36) (106,60,120,142) (52,78,178,248)` / `(54,78,24,50) (128,224,82,156) (202,114,140,6)` (9 pixels, 3 rows — exact matrix).
+tests rather than duplicated here. Direct `5×4→3×3` rows are `(11,7,101,23) (85,153,159,129) (159,43,217,235)` /
+`(160,170,190,36) (106,60,120,142) (52,78,178,248)` / `(54,78,24,50) (128,224,82,156) (202,114,140,6)` (9 pixels, 3 rows
+— exact matrix).
 
 #### 7.9.3 `SIZE4=4` (mode 44) integer box filter [S, U]
 
@@ -793,8 +822,9 @@ CPU startup `0x403254` (SDK) / `0x4032f8` (game) picks CPU level from SSE bytes 
 and config bytes `0x59604c`/`0x596050` (`0x59704c`/`0x597050` game): level ≤ 1 installs **divide**
 helper `0x40171c` at `[0x5b34cc]` (`0x5b44cc` game); level ≥ 2 installs **MMX2 `pavgb`** helper `0x4016d8`.
 **Both helpers reside at identical addresses `0x40171c` and `0x4016d8` in SDK and game binaries** (code
-identical — verified byte comparison and game CPU init stores). `default_paths.json` / `default_paths_game.json` record `startup_cpu_levels = {level1: '0x40171c',
-level2: '0x4016d8', level3: '0x4016d8'}`, `size4_divide_pointer = ['0x40171c', '0x40171c']`, and
+identical — verified byte comparison and game CPU init stores). `default_paths.json` / `default_paths_game.json` record
+`startup_cpu_levels = {level1: '0x40171c', level2: '0x4016d8', level3: '0x4016d8'}`, `size4_divide_pointer =
+['0x40171c', '0x40171c']`, and
 `size4_pavgb_pointer = ['0x4016d8', '0x4016d8']` (`default_paths_game_diff.json` **5/5 identical**).
 `[0x5b34cc]` is stored twice in startup (`0x403364` writes `0x40171c`, `0x40345d` writes `0x4016d8`, level 3
 shares level 2's store — `[S]` verified store table).
@@ -823,7 +853,10 @@ Special `r = 2` path calls four-pixel row helper `[0x5b34cc]`:
 ```
 
 For channel `(0,0,0,3)` divide gives `0` and pavgb gives `1`; 999 of 1,000 random 2×2 BGRA inputs differ on
-at least one channel. In port `size4` (`crates/yu-gfx/src/surface/scale.rs`), `ratio == 2 && profile == ScaleProfile::Modern` computes `average(average(p00,p10), average(p01,p11))` with Rust `average(a,b) = (a+b+1)/2` (same nested round-up structure as `0x4016d8`), while other ratios and `ScaleProfile::Legacy` use `sum / (ratio*ratio)` integer division (the `0x40171c` divide structure).
+at least one channel. In port `size4` (`crates/yu-gfx/src/surface/scale.rs`), `ratio == 2 && profile ==
+ScaleProfile::Modern` computes `average(average(p00,p10), average(p01,p11))` with Rust `average(a,b) = (a+b+1)/2` (same
+nested round-up structure as `0x4016d8`), while other ratios and `ScaleProfile::Legacy` use `sum / (ratio*ratio)`
+integer division (the `0x40171c` divide structure).
 
 Worker-level vectors with `p(i) = (i, 10+i, 20+i, 30+i)`:
 
@@ -913,7 +946,7 @@ Per row use current `y` of named pair, clamp start to `>= 0` and end to `<= w−
 and advance pair `y` components after each row:
 
 | Angle range | Start | End (exclusive) | Pair advanced |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | 0…90 | `max(C(P0), D(P2))` | `min(B(P0), A(P2))` | P0, P2 |
 | 90…180 | `max(C(P1), D(P3))` | `min(B(P1), A(P3))` | P1, P3 |
 | 180…270 | `max(D(P0), C(P2))` | `min(A(P0), B(P2))` | P0, P2 |
@@ -924,13 +957,14 @@ and advance pair `y` components after each row:
   and leaves destination allocation untouched (`U`).
 
 Exact per-row write order: `memset(row, 0, start*4)` → `start <= x < end` sampling loop (no-write on
-out-of-bounds source leaves the just-zeroed pixel at `0` if inside span) → `memset(current_ptr, 0,
-(w − end)*4)` where `current_ptr` is `row + end*4` only when loop ran, else `row + start*4`. This order
+out-of-bounds source leaves the just-zeroed pixel at `0` if inside span) → `memset(current_ptr, 0, (w − end)*4)` where
+`current_ptr` is `row + end*4` only when loop ran, else `row + start*4`. This order
 explains even-sized 90°/270° and overhanging span bytes.
 
 Scalar model with this exact order matched **4,380 real-kernel vectors** (`rotation_vectors.tsv`,
 `run_rotation_vectors.py` over 3×3, 4×4, 5×5, 7×7, 4×6, 6×4, 8×8, 9×5, 12×12, 2×3, 1×1, 5×2 for every
 angle 0…359 plus −45, −1, 360, 450, 725):
+
 - Game kernel `0x434544` produces the identical table (`rotation_vectors_game.tsv`).
 - Requires process control word `0x027F`: under Unicorn reset `0x0000` (24-bit precision) `fsincos`
   collapses sin 45° and cos 45° and 45° square corners shift by one pixel (§15.7).
@@ -960,8 +994,9 @@ packet-exact): sole `ROTATION` site is `es_sprite.yst` **pc5335 / L7677** with a
 `ROTATION = 1` (`kw 25`), and `SET = (360 * 1000000) − slot_3435` (raw packets: `0x49` i32 `360`, `0x49` i32
 `1000000`, tag `42` `*`, tag `72` var-ref payload `40 6b 0d` → scope byte `0x40` and slot u16 `0x0d6b` =
 **3435**, tag `45` `-`). Kernel takes C remainder of the angle modulo `360` — **no divide by one million
-and no `48°` constant**. Since `360 * 1000000` is an exact multiple of `360`, `SET mod 360 == (−slot_3435)
-mod 360` (C signed remainder).
+and no `48°` constant**. Since `360 * 1000000` is an exact multiple of `360`, `SET mod 360 == (−slot_3435) mod 360` (C
+signed remainder).
+
 - **Slot 3435** is not a static record in `ysv.ybn` (`[S]` all 2,662 `YSVR` records parsed to exact EOF; no
   record has `slot == 3435`). Across all 588 script bodies it has **exactly one** assignment: `FLT` at
   **`es_sprite.yst` pc5161 / L7407** setting slot 3435 to `<arr A>[i] + <arr B>[i]` (two array elements summed
@@ -998,8 +1033,8 @@ mod 360` (C signed remainder).
     background** (`run_bno_vectors.py`, `bno_command_vectors.json`, both builds `bno_command_vectors_game.json`):
     - **`DRAWMODE = 0` (default, initialized at `0x45c1cb` by `mov byte ptr [edi + 0x5b35f8], dl` with `edx`
       zeroed at `0x45c1c9` — instruction start `0x45c1cb` verified in SDK `insn_starts`; game twin store to
-      `0x5b45f8` at `0x45e1ec` also verified): writes the whole cell** — `ink_pixel` `[0,
-      [3,2,1,255]]`, `non_ink_pixel` `[1, [0,0,0,255]]`, `changed_count = 64` on 8×8 (64 pixels changed),
+      `0x5b45f8` at `0x45e1ec` also verified): writes the whole cell** — `ink_pixel` `[0, [3,2,1,255]]`, `non_ink_pixel`
+      `[1, [0,0,0,255]]`, `changed_count = 64` on 8×8 (64 pixels changed),
       one raster call and one blit call. Bit `0` receives ink/foreground colour and bit `1` receives
       background colour, both alpha 255, no source-over.
     - **`DRAWMODE = 1`:** writes only ink pixels (`changed_pixels = [[0, [3,2,1,255]]]`), leaving non-ink
@@ -1009,8 +1044,8 @@ mod 360` (C signed remainder).
     → ink at `x=0`). Two 1-byte glyphs at requested width 16 advance 8, placing ink at `x=0` and `x=8`
     (`two_glyph_advance`).
   - `SET=1` on `CGACT[TEXT]` draws 9 blit passes (8 directional outline offsets plus centred fill) in
-    recorded order (`outline.coordinates` in `bno_command_vectors.json`): `(1,−1), (1,0), (1,1), (0,−1),
-    (0,0), (0,1), (−1,−1), (−1,0), (−1,1)` — outer loop `dx = +1, 0, −1`, inner loop `dy = −1, 0, +1`
+    recorded order (`outline.coordinates` in `bno_command_vectors.json`): `(1,−1), (1,0), (1,1), (0,−1), (0,0), (0,1),
+    (−1,−1), (−1,0), (−1,1)` — outer loop `dx = +1, 0, −1`, inner loop `dy = −1, 0, +1`
     (`4294967295` in the JSON dump is unsigned `−1`). Fill `(0,0)` is the **5th pass**, followed by
     `(0,+1), (−1,−1), (−1,0), (−1,+1)`. Port `TextDraw::composite_offsets` follows this order.
   - Whole-cell bounds: blitter `0x405d88` (`0x4060d0` game) rejects a cell when `x + size − 1 > w − 1` (or
@@ -1026,6 +1061,7 @@ style fields. Character mapping is OS CP932 font mapping — **no pre-baked bitm
 proportional/bitmap font stack and any port-side cache are port-owned contracts with their own metrics.
 
 `font_slot_vectors.json` (`run_font_slots.py`, **9/9 cases identical on game** in `font_slot_vectors_game_diff.json`):
+
 - `FONT[BNO=n COLOR COLOR2]` (corpus set) returns `0` with no GDI call.
 - `BNO` with an enumerated face `NO` the font list does not hold reports error `0x45cb10` code `101010`
   (`NO=0` with `BNO, SX, SY, BOLD, ANTIALIASING, COLOR, COLOR2`) or `101240` (`NO=2` alone).
@@ -1034,6 +1070,7 @@ proportional/bitmap font stack and any port-side cache are port-owned contracts 
 
 Each slot owns LOGFONT, HFONT, compatible HDC, and one `size×size` 1-bpp DIB (`0x43d819` / `0x43e4f5`).
 Per character `0x43d4c8` (`0x43e1a4`):
+
 1. Ensures GDI objects match face/height/cell/bold.
 2. Clears DIB to `0xFF`, selects font/bitmap, sets black text on white DIB, calls `TextOutA(0,0)` with byte
    length `char_width_table[first_byte] + 1` (1 or 2 CP932 bytes).
@@ -1052,13 +1089,14 @@ Proportional flag from `LOGFONTA.lfPitchAndFamily & 3` (`0x403621–0x403640`): 
 Controlled-DIB metric results (`requested_width=16, requested_height=20`):
 
 | Controlled input | `(advance, cell height)` |
-|---|---|
+| --- | --- |
 | Fixed-pitch, 1-byte char | `(8, 20)` |
 | Fixed-pitch, 2-byte char | `(16, 20)` |
 | Proportional ink pattern | `(6, 8)` |
 | Proportional blank space cell | `(4, 4)` |
 
 GDI object cache vs rasterization (real `0x43d819` and `0x43d4c8` executed with stubs):
+
 - `0x43d819` caches GDI objects per slot by glyph-pointer/face params, requested sizes, bold, and face
   index. Identical second call returns `0` with **no WinAPI calls**; changing `BOLD` calls `DeleteObject`/
   `DeleteDC` and recreates first.
@@ -1087,6 +1125,7 @@ pipeline: `TRIM` values `-1` and `5` fail decoder `kind = 7` and return `-1` wit
 `0` and `4` pass (`[U]` verified by direct runs of decoder `0x41ff31` with `kind[18] = 7`).
 
 **`CGINFO[COLOR]`** (`0x437efb`–`0x437f76` SDK) `[S, U]`:
+
 - Query coordinates are read from **`SET` and `SET2`** (`kw_table[21]` / `kw_table[22]` on SDK at
   `0x4377a5`–`0x4377d0`; on game `SET`/`SET2` sit at kw `22`/`23`). Supplying `X`/`Y` without `SET`/`SET2`
   does not set these query coordinates.
@@ -1099,13 +1138,15 @@ pipeline: `TRIM` values `-1` and `5` fail decoder `kind = 7` and return `-1` wit
   `3351057`, `(1,0)` → `6706500`, alpha-0 pixel `(0,1)` → `8421504` (the packed `(128,128,128,0)` value,
   `128 + 128*256 + 128*65536`), `(1,1)` → `13417386`; queries `(-1,0)`, `(0,-1)`, `(2,0)`, `(0,2)`, `(10,20)`
   all write `-1`. In `render_residual_vectors_game_diff.json` group `r6_cginfo_color` has 0 differing leaves —
-  the only 2 differing leaves in that file are `r6_save_thumbnail.euphoria_112x84.compressed_len` and `r6_save_thumbnail.euphoria_112x84.total_slot_bytes` (§9).
+  the only 2 differing leaves in that file are `r6_save_thumbnail.euphoria_112x84.compressed_len` and
+  `r6_save_thumbnail.euphoria_112x84.total_slot_bytes` (§9).
 - Also verified directly in Unicorn on **both** SDK `0x437600` and game `0x437114`: on a 4×4 layer at world
   `(100,200)` with pixel `(x,y)` bytes `(10x, 20y, 1, 255)`, `COLOR` with `SET=1, SET2=2` (`21, 22` on SDK;
   `22, 23` on game) returns `0x1280a` (`byte0 = 10` | `(40 << 8)` | `(1 << 16)` = `10 + 10240 + 65536 = 75786`,
   confirming `byte0` is the low byte of the packed integer), and `SET=-1, SET2=0` returns `-1`.
 
 **`CGINFO[TRIM]`** (`0x437b16`–`0x437c05` and `0x437e72`–`0x437ec1` SDK) `[S, U]`:
+
 - Scans all `w × h` pixels of `img->pixels` and tests **alpha byte `+3 != 0`** (`movzx edi, byte ptr [...+3]`
   at `0x437ba1`, `test edi, edi; je skip` — `alpha = 1` counts). Computes the non-empty alpha bounding box
   `(xmin, xmax, ymin, ymax)` in layer-local coordinates (all initialised to `-1` if no pixel has `alpha != 0`,

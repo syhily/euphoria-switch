@@ -1,9 +1,11 @@
 # 02 — Command Schema, Argument Decoder, Main Loop, and Flow/Task VM
 
-YU-RIS 0.474 (`yu-ris.exe` 2012 SDK build and `game/euphoriaHD.exe` 2014 game build) reverse-engineering reference — sections §3–§6 of the complete reference.
+YU-RIS 0.474 (`yu-ris.exe` 2012 SDK build and `game/euphoriaHD.exe` 2014 game build) reverse-engineering reference —
+sections §3–§6 of the complete reference.
 
 - **Index and full section directory:** [`docs/RE-EUPHORIA.md`](../RE-EUPHORIA.md)
-- **Grades and binary artifacts:** §0.1–§0.2 in [`01-binaries-and-layout.md`](01-binaries-and-layout.md). Section numbers (`§`) are global to the whole reference and are unchanged across volumes.
+- **Grades and binary artifacts:** §0.1–§0.2 in [`01-binaries-and-layout.md`](01-binaries-and-layout.md). Section
+  numbers (`§`) are global to the whole reference and are unchanged across volumes.
 
 ---
 
@@ -13,7 +15,8 @@ Three index spaces must be distinguished:
 
 1. **Command slot `cmd`**: 0-based index in the runtime schema (`ysbin/ysc.ybn` — the file actually
    loaded by `yu-ris.exe` at `0x4544bc` and by `euphoriaHD.exe` via its schema loader `0x455d88`). Both
-   schemas list `CDDA` at `0`, `CG` at `1`, `CGACT` at `2`, `SYSTEM` at `76`. The SDK runtime schema follows the **103** command records of `YSCD` in order (`count u32` in `YSCD`
+   schemas list `CDDA` at `0`, `CG` at `1`, `CGACT` at `2`, `SYSTEM` at `76`. The SDK runtime schema follows the **103**
+   command records of `YSCD` in order (`count u32` in `YSCD`
    is `103` at `+8`; `YSCom.exe` `YSCM` exporter writes `103` unconditionally at `0x402549` and loops
    `0..102` at `0x402560`–`0x402638`; SDK loader `0x4544ac` reads `count` records sequentially from
    file offset `0x10` with `pos` advancing past NUL and `3` bytes per keyword, with no slot-skipping
@@ -31,7 +34,8 @@ Three index spaces must be distinguished:
    `c + 1` for `c >= 77` (`INSERTED_COMMANDS = (77,)`), which is exact for all shared SDK runtime slots
    (`0..97` and `99..102`); it maps numeric SDK slot `98` to numeric game slot `99` (where `");"` has no
    counterpart and game `PRODUCT` sits). SDK's install directory ships `YSCom.ycd` for the converter;
-   `yu-ris.exe` opens `ysbin\ysc.ybn` at runtime (`0x4544bc`). `YSTB` bytecode `opcode` byte is this command slot (`[S]` verified by loader
+   `yu-ris.exe` opens `ysbin\ysc.ybn` at runtime (`0x4544bc`). `YSTB` bytecode `opcode` byte is this command slot (`[S]`
+   verified by loader
    prebinding `arr1[pc] = table[A[pc].opcode]` in Unicorn on both builds with 0 mismatches across 3,586
    instructions, and by handler `mov eax, cmd` prologues). Port `decode.rs` resolves `opcode` via
    `YscmTable` built from game `ysc.ybn` (`table.name_of(opcode)`).
@@ -47,7 +51,8 @@ Three index spaces must be distinguished:
    `CGINFO` differs because `LINT2` is inserted at kw index `20` on game (`LET`/`SET`/`SET2` are
    `20/21/22` in `YSCD` vs `21/22/23` in game `ysc.ybn`, §3.2 and §8.5).
 
-**Startup static handler table initialization `[S]` (`yu-ris.exe` `0x454612`–`0x4549ab`; `euphoriaHD.exe` `0x455ff0`–`0x45638a` last store / `0x45639d` `ret`):**
+**Startup static handler table initialization `[S]` (`yu-ris.exe` `0x454612`–`0x4549ab`; `euphoriaHD.exe`
+`0x455ff0`–`0x45638a` last store / `0x45639d` `ret`):**
 
 - First a loop pre-fills **every** command slot with the default handler `0x4514f0` (SDK, 103 slots
   `0..102`: `mov [eax + 0x788ba0], 0x4514f0` with `eax` stepping by 4 while `eax < 0x19c`) or `0x452d28`
@@ -60,20 +65,24 @@ Three index spaces must be distinguished:
   pre-fill loop — they are **never `NULL`** in the running engine (`[S]` verified by scanning all
   writes to the table range; `uc_task_loop.py` `_noop_handler` also maps unassigned script handlers to
   `0x445bf0`/`0x4514f0` as a harness choice). Default handler behavior verified under Unicorn on both
-  builds (`[U]` pure-memory execution): `0x4514f0` / `0x452d28` executes `push 1; push 0xdbbd2;
-  call 0x45cb9c / 0x45ef7c; mov eax, -1; ret` → calls error reporter with code `0xdbbd2` (**900050**,
+  builds (`[U]` pure-memory execution): `0x4514f0` / `0x452d28` executes `push 1; push 0xdbbd2; call 0x45cb9c /
+  0x45ef7c; mov eax, -1; ret` → calls error reporter with code `0xdbbd2` (**900050**,
   `yse.ybn` message `"[内部エラー] スクリプト実行エラーが発生しました。"`) and returns `-1`.
   Unstored SDK slots (`14` slots, `103 − 89 = 14`) are `24, 25, 26, 27` (`G_FLT`/`G_INT`/`G_STR`/`G_VAR`),
   `45` (`MACRO`), `68` (`S_VAR`), `95, 96, 97` (`_IFDEF`/`_IFNDEF`/`_IFEND`), **`98` (`);` in the SDK
   schema layout)**, and `99, 100, 101, 102` (`SYSTEMMODE`/`COMPILEMODE`/`RELEASEMODE`/`PROJECTFOLDER`).
   The game has `104 − 91 = 13` unstored slots:
   `24..27`, `45`, `68`, `96, 97, 98` (`_IFDEF`/`_IFNDEF`/`_IFEND`), and `100..103`
-  (`SYSTEMMODE`/`COMPILEMODE`/`RELEASEMODE`/`PROJECTFOLDER`). Game slot `99` **is** explicitly stored with `0x452b38` (`PRODUCT`), whereas SDK slot `99` is `SYSTEMMODE` (not stored in the SDK loader, so default `0x4514f0`); SDK slot `98` is `);` (also default `0x4514f0`). Slot `0` (`CDDA`) holds `0x41ff10` / `0x4203f4` (decoder wrapper calling the decoder with
+  (`SYSTEMMODE`/`COMPILEMODE`/`RELEASEMODE`/`PROJECTFOLDER`). Game slot `99` **is** explicitly stored with `0x452b38`
+  (`PRODUCT`), whereas SDK slot `99` is `SYSTEMMODE` (not stored in the SDK loader, so default `0x4514f0`); SDK slot
+  `98` is `);` (also default `0x4514f0`). Slot `0` (`CDDA`) holds `0x41ff10` / `0x4203f4` (decoder wrapper calling the
+  decoder with
   `eax=0`).
 
 ### 3.1 Complete dual command and handler table (slots 0–103) `[S]`
 
-Game slot = game `ysc.ybn` 0-based index = game handler-table slot. SDK slot = SDK runtime schema slot (`0..102`, §3 item 1). Values labeled `default` are **not** `NULL`: they are the startup
+Game slot = game `ysc.ybn` 0-based index = game handler-table slot. SDK slot = SDK runtime schema slot (`0..102`, §3
+item 1). Values labeled `default` are **not** `NULL`: they are the startup
 pre-filled default error handler `0x4514f0` (SDK) / `0x452d28` (game) (addresses shown once in column
 legend for compactness). Addresses from startup `mov` stores cross-checked with
 `game_map.handler_slots()` (89 mapped pairs + game-only `77` and `99`) and `game_map.handler()`
@@ -89,7 +98,7 @@ SDK slot `98` (`);`, default handler `0x4514f0`), which occupies the correspondi
 before `SYSTEMMODE` (`SYSTEMMODE` is SDK `99` / game `100`).
 
 | Game slot | Command (`ysc.ybn` name) | SDK slot | SDK handler | Game handler | Note |
-|---:|---|---:|---|---|---|
+| ---: | --- | ---: | --- | --- | --- |
 | 0 | CDDA | 0 | `0x41ff10` | `0x4203f4` | Decoder wrapper |
 | 1 | CG | 1 | `0x42041c` | `0x420900` | |
 | 2 | CGACT | 2 | `0x426fd4` | `0x426a20` | |
@@ -211,6 +220,7 @@ command arrays), while cross-build command-handler tests use `game_map.handler` 
 `decoder_table_matches_the_real_decoder_on_every_command`).
 
 **Runtime schema format vs `YSCom.ycd` `[S]`:**
+
 - Both engines load `ysbin\ysc.ybn` (`YSCM` magic): command record is `{name NUL, u8 argc}` followed by
   `argc` entries `{kw_name NUL, u8 flag, u8 kind}` (2 metadata bytes). The schema loader (`0x4544ac` SDK
   reading from `0x4544dc` after open, `0x455d88` game) stores into three pointer arrays per command:
@@ -223,20 +233,29 @@ command arrays), while cross-build command-handler tests use `game_map.handler` 
   `VAR` (1), `WORD` (1), `_` (1), `COMPILEMODE` (1), `RELEASEMODE` (1)), parsed by `YSCom.exe` loop
   `0x416a78`–`0x416b38`. Each keyword record is `name NUL` followed by **4 metadata bytes**, stride
   `name_len + 1 + 4` bytes; with `kw_NUL` = NUL terminator address, `YSCom.exe` stores `byte [kw_NUL+1]`
-  to compiler table `0x47e020` (`0x416af9`), `byte [kw_NUL+2]` to `0x4858e0` (`0x416b04`), **`byte
-  [kw_NUL+3]` (`flag`) to `0x480860` (`0x416b0f`)**, and **`byte [kw_NUL+4]` (`kind`) to `0x4830a0`
+  to compiler table `0x47e020` (`0x416af9`), `byte [kw_NUL+2]` to `0x4858e0` (`0x416b04`), **`byte [kw_NUL+3]` (`flag`)
+  to `0x480860` (`0x416b0f`)**, and **`byte [kw_NUL+4]` (`kind`) to `0x4830a0`
   (`0x416b1a`)**, then advances `edi` by 5 past the NUL (`0x416b21` `add edi, 5`). `YSCD` command records
   occupy bytes `0x10..10,007` (`10,007` bytes offset after last keyword = `0x2717`). Full `YSCD` tail
   verified against loader `0x416b3e`–`0x416d3a` (every section walked to exact EOF **26,752**):
-  - At `10,007`: `u32 count = 526` + `u32 0` (8 bytes header), then **526** records of `{name NUL, u8 f1, u8 count2, u32 payload[count2]}` (`0x416b66`–`0x416bb6` stores name pointer, reads bytes at NUL+1 and NUL+2 and skips `3 + 4*u8[NUL+2]` bytes from NUL: step `3 + 4*count` from NUL — walked to exact offset `16,875`) ending at byte **`16,875`**;
-  - At `16,875`: `u32 count = 121` + `u32 0` (8 bytes header), then **121** records of `{u32 code, cp932 text NUL}` (`0x416c02`–`0x416c25`) — these are the **121 YU-RIS script error messages** (first code `0x186aa` = `100010`, `メモリ不足です。`, matching `yse.ybn` error table content), ending at byte **`23,378`**;
-  - **37 NUL-terminated C runtime `errno` strings** (`0x416c31`–`0x416c53`, indices `0..36` since `edx += 4` up to `0x90` inclusive = 37 strings; e.g. index 2 `ファイルまたはディレクトリがありません。`, index 7 `引数リストが長すぎます。`, other entries `' '` — **not** engine script error messages) ending at byte **`24,167`**;
-  - `u32 dim = 23` + `u32 0` header (`0x416c55`–`0x416c5a`), then `23 × 23 = 529` bytes (`0x416c6d`–`0x416c81` double loop `eax × eax` bytes) ending at byte **`24,704`**;
-  - **8 contiguous `0x100`-byte tables** (`0x416c88`–`0x416d2f`, eight `256`-byte copy loops to `0x6b1c00`..`0x6b2200` and `0x6b2b80`) occupying `8 × 256 = 2,048` bytes → **`24,704 + 2,048 = 26,752` = exact file size**.
+  - At `10,007`: `u32 count = 526` + `u32 0` (8 bytes header), then **526** records of `{name NUL, u8 f1, u8 count2, u32
+    payload[count2]}` (`0x416b66`–`0x416bb6` stores name pointer, reads bytes at NUL+1 and NUL+2 and skips `3 +
+    4*u8[NUL+2]` bytes from NUL: step `3 + 4*count` from NUL — walked to exact offset `16,875`) ending at byte
+    **`16,875`**;
+  - At `16,875`: `u32 count = 121` + `u32 0` (8 bytes header), then **121** records of `{u32 code, cp932 text NUL}`
+    (`0x416c02`–`0x416c25`) — these are the **121 YU-RIS script error messages** (first code `0x186aa` = `100010`,
+    `メモリ不足です。`, matching `yse.ybn` error table content), ending at byte **`23,378`**;
+  - **37 NUL-terminated C runtime `errno` strings** (`0x416c31`–`0x416c53`, indices `0..36` since `edx += 4` up to
+    `0x90` inclusive = 37 strings; e.g. index 2 `ファイルまたはディレクトリがありません。`, index 7 `引数リストが長すぎます。`, other entries `' '` —
+    **not** engine script error messages) ending at byte **`24,167`**;
+  - `u32 dim = 23` + `u32 0` header (`0x416c55`–`0x416c5a`), then `23 × 23 = 529` bytes (`0x416c6d`–`0x416c81` double
+    loop `eax × eax` bytes) ending at byte **`24,704`**;
+  - **8 contiguous `0x100`-byte tables** (`0x416c88`–`0x416d2f`, eight `256`-byte copy loops to `0x6b1c00`..`0x6b2200`
+    and `0x6b2b80`) occupying `8 × 256 = 2,048` bytes → **`24,704 + 2,048 = 26,752` = exact file size**.
 
   `YSCom.exe` converts `YSCD` to runtime `ysc.ybn` (`YSCM` magic, 2 metadata bytes `{flag, kind}` per
-  keyword) by writing header count **`0x67` = 103** at `0x402549` and unconditionally looping `esi =
-  0..102` (`0x402560`–`0x402638` `cmp esi, 0x67; jl`) over all 103 command names (`0x473d80`) and keyword
+  keyword) by writing header count **`0x67` = 103** at `0x402549` and unconditionally looping `esi = 0..102`
+  (`0x402560`–`0x402638` `cmp esi, 0x67; jl`) over all 103 command names (`0x473d80`) and keyword
   lists, emitting `flag` byte from `0x480860` (`0x4025fc`) and `kind` byte from `0x4830a0` (`0x40260c`),
   then the **same 37 `errno` strings** (written NUL-terminated in loop `0x402640`–`0x402676`) and
   **only the `0x6b2b80` `0x100` table** (`0x402678`–`0x402683`) — a `ysc.ybn` total size of `8,431`
@@ -248,8 +267,10 @@ command arrays), while cross-build command-handler tests use `game_map.handler` 
   and `0x455d88`), never `YSCom.ycd`.
 
 **Schema differences between `YSCom.ycd` and game `ysc.ybn` (`[S]`, parsed directly from both files):**
+
 - `CG`: 39 keywords in `YSCD` vs **40** in `ysc.ybn` (`LINT2` added at index 39, flag 0, kind 0).
-- `CGINFO`: 23 keywords vs **24** (`LINT2` added at index 20, flag 0, kind 3; `LET`/`SET`/`SET2` sit at **`20/21/22`** in `YSCD` vs **`21/22/23`** in `ysc.ybn`, both lists verified directly from file bytes and handler `kw_table` reads).
+- `CGINFO`: 23 keywords vs **24** (`LINT2` added at index 20, flag 0, kind 3; `LET`/`SET`/`SET2` sit at **`20/21/22`**
+  in `YSCD` vs **`21/22/23`** in `ysc.ybn`, both lists verified directly from file bytes and handler `kw_table` reads).
 - `ERROR`: 97 vs **98** keywords (`COM_SYSTEMINFO` added).
 - `SYSTEMMODE`: 28 vs **31** keywords (`FILEPRIORITYDEVELOP`, `FILEPRIORITYDEBUG`, `FILEPRIORITYRELEASE`
   added at indices `18/19/20`, shifting subsequent keyword indices — so `WINDOW MINIMIZE` note below
@@ -270,20 +291,19 @@ command arrays), while cross-build command-handler tests use `game_map.handler` 
 
 **Keyword index lists (`CG` 0–38 and `CGACT` 0–62 identical in both `YSCD` and `ysc.ybn`; game `CG`
 adds `39 LINT2`):** `[S]`
-- **`CG`:** `0 ID, 1 E, 2 A, 3 X, 4 Y, 5 Z, 6 SX, 7 SY, 8 TSX, 9 TSY, 10 MIPMAP, 11 TEX, 12 DXBUF,
-  13 DXDRAW, 14 FX, 15 FY, 16 FBX, 17 FBY, 18 FRX, 19 FRY, 20 FRZ, 21 FCX, 22 FCY, 23 FSD, 24 FMD,
-  25 FQU, 26 FID, 27 F, 28 REMALLOC, 29 FILE, 30 RID, 31 MID, 32 MFILE, 33 T, 34 TID, 35 TA, 36 MODE,
-  37 CASH, 38 LINT` (game `39 LINT2`).
-- **`CGACT`:** `0 ID, 1 ID2, 2 ID3, 3 ID4, 4 Z2, 5 SET, 6 SET2, 7 SETSTR, 8 X, 9 Y, 10 X2, 11 Y2,
-  12 SX, 13 SY, 14 FX, 15 FY, 16 FX2, 17 FY2, 18 FSX, 19 FSY, 20 SIZE, 21 SIZE2, 22 SIZE3, 23 SIZE4,
-  24 SIZE5, 25 ROTATION, 26 ROTATION2, 27 SAIDO, 28 MEIDO, 29 SEPIA, 30 MERGE, 31 MERGE2, 32 TRANSITION,
-  33 TRANSITION2, 34 XOR, 35 AND, 36 TRIM, 37 RESIZE, 38 AKARUSA, 39 MONO, 40 VERTICAL, 41 HORIZONTAL,
-  42 MOSAIC, 43 BLUR, 44 BLUR2, 45 BLUR3, 46 BLUR4, 47 DIFFUSION, 48 RASTER, 49 RASTER2, 50 RASTER3,
-  51 REVERSE, 52 RECTPAINT, 53 RECTPAINT2, 54 RECTPAINT3, 55 WHIRLPOOL, 56 BNO, 57 TEXT, 58 COPY,
-  59 COPY2, 60 SWAP, 61 SWAP2, 62 TEXCOPY`.
-- **`CGINFO`:** on game (`ysc.ybn`, 24 keywords): `0 ID, 1 EXIST, 2 E, 3 A, 4 X, 5 Y, 6 Z, 7 MFILE, 8 T,
-  9 TID, 10 TA, 11 MODE, 12 SX, 13 SY, 14 ONMOUSE, 15 ONMOUSE2, 16 ONMOUSE3, 17 COLOR, 18 TRIM, 19 LINT,
-  20 LINT2, 21 LET, 22 SET, 23 SET2`. On `YSCD` (23 keywords): same list with `LINT2` absent, so `LINT`
+
+- **`CG`:** `0 ID, 1 E, 2 A, 3 X, 4 Y, 5 Z, 6 SX, 7 SY, 8 TSX, 9 TSY, 10 MIPMAP, 11 TEX, 12 DXBUF, 13 DXDRAW, 14 FX, 15
+  FY, 16 FBX, 17 FBY, 18 FRX, 19 FRY, 20 FRZ, 21 FCX, 22 FCY, 23 FSD, 24 FMD, 25 FQU, 26 FID, 27 F, 28 REMALLOC, 29
+  FILE, 30 RID, 31 MID, 32 MFILE, 33 T, 34 TID, 35 TA, 36 MODE, 37 CASH, 38 LINT` (game `39 LINT2`).
+- **`CGACT`:** `0 ID, 1 ID2, 2 ID3, 3 ID4, 4 Z2, 5 SET, 6 SET2, 7 SETSTR, 8 X, 9 Y, 10 X2, 11 Y2, 12 SX, 13 SY, 14 FX,
+  15 FY, 16 FX2, 17 FY2, 18 FSX, 19 FSY, 20 SIZE, 21 SIZE2, 22 SIZE3, 23 SIZE4, 24 SIZE5, 25 ROTATION, 26 ROTATION2, 27
+  SAIDO, 28 MEIDO, 29 SEPIA, 30 MERGE, 31 MERGE2, 32 TRANSITION, 33 TRANSITION2, 34 XOR, 35 AND, 36 TRIM, 37 RESIZE, 38
+  AKARUSA, 39 MONO, 40 VERTICAL, 41 HORIZONTAL, 42 MOSAIC, 43 BLUR, 44 BLUR2, 45 BLUR3, 46 BLUR4, 47 DIFFUSION, 48
+  RASTER, 49 RASTER2, 50 RASTER3, 51 REVERSE, 52 RECTPAINT, 53 RECTPAINT2, 54 RECTPAINT3, 55 WHIRLPOOL, 56 BNO, 57 TEXT,
+  58 COPY, 59 COPY2, 60 SWAP, 61 SWAP2, 62 TEXCOPY`.
+- **`CGINFO`:** on game (`ysc.ybn`, 24 keywords): `0 ID, 1 EXIST, 2 E, 3 A, 4 X, 5 Y, 6 Z, 7 MFILE, 8 T, 9 TID, 10 TA,
+  11 MODE, 12 SX, 13 SY, 14 ONMOUSE, 15 ONMOUSE2, 16 ONMOUSE3, 17 COLOR, 18 TRIM, 19 LINT, 20 LINT2, 21 LET, 22 SET, 23
+  SET2`. On `YSCD` (23 keywords): same list with `LINT2` absent, so `LINT`
   is `19` in both and `LET`/`SET`/`SET2` are `20/21/22` on `YSCD` vs `21/22/23` on game (verified by
   `game CGINFO` handler `0x437114` reading `0x662a55` = kw 21 `LET`, `0x662a56` = kw 22 `SET`,
   `0x662a57` = kw 23 `SET2` at `0x43718a`/`0x4372c5`/`0x4372e2`).
@@ -322,11 +342,28 @@ adds `39 LINT2`):** `[S]`
     returns `200 < version && version < 300` (`V2_MIN = 200`, `V2_MAX = 300`), selecting the two-region
     V2 layout (`[P]`). Version `474` (the value in header `u32` at `+4` of these YSTB files) is outside
     that range, so 0.474 scripts use the four-region layout above (called `V5` in `reverse/scripts/uc_ystb.py`).
-- **Script load prebinding and label/literal patching** (`[S]` `0x4497a1`–`0x4498af` prebind body / `0x4498b0` `arg=1` tag init entry):**
-  - Loader decrypts regions A–D in place (`0x4496ad`–`0x449742`), builds `desc+0xc` (`args[pc]` window pointers), allocates the 8-byte dual table and fills `arr0[pc]` with `0x451508` (SDK) / `0x452d40` (game) (`0x449855`), `arr1[pc]` with `static_handler_table[opcode]` (`0x788ba0`/`0x78a940`, store at `0x449874`), and `argc` byte array (`desc+8`) with `region A byte 1` (`argc`, `0x449884`), then handles two special command slots (`0x449887`–`0x449893`):
-    - **`opcode == 0x1d` (`29` = `GOSUB`)** (`0x4498c4`–`0x449954`): for every argument window `w` of the instruction (`12`-byte stride), if `w.kw == 0` (`#` label keyword) it first sets `word [w+2] = 0`, string-evaluates the window's expression bytes (`expr_pool + off`, length `len`) into buffer `0x5c0940` via `[0x7e0678]`, and if string evaluation succeeded (`byte [0x7e06c4] == 0`) looks up the label via `0x4499c4` returning index `i` into `[0x7e073c]`; when `i >= 0` it writes **`word [w+2] = i`** (`0x44993b` `mov word ptr [edi + 2], ax`). Unresolved/computed labels keep `word [w+2] == 0` and are evaluated at runtime by `GOSUB` (which calls `0x43e2e5` decoder-wrapper at `0x43ddd4` and label lookup `0x4499c4` at `0x43e0b8`).
-    - **`opcode == 0x1c` (`28` = `GO`)** (`0x449959`–`0x4499b7`): string-evaluates **window 0**'s expression (`off`, `len` from first window pointer `args[pc]`) into buffer `0x5c0d40` via `[0x7e0678]`; if evaluation succeeds and `0x4499c4` returns label index `i >= 0`, writes **`dword [w0+4] = 0x10000000 + i`** (`0x4499af`–`0x4499b4`) into window 0's `len` field (`0x10000000` tag bit plus direct label index). Literal labels are therefore prebound at script-load time, while computed labels fall through to runtime string evaluation.
-  - Harness note (`[P]`): `uc_task_loop.load_ystb` mirrors this prebinding in Python (`argptrs` per `pc`, `kw` remap on non-`--game`, `GOSUB` `word [w+2]` patching, `GO` `len = 0x10000000 | label_index`) using `HANDLERS` from its suite table and `uc_ysl.py` label records.
+- **Script load prebinding and label/literal patching** (`[S]` `0x4497a1`–`0x4498af` prebind body / `0x4498b0` `arg=1`
+  tag init entry):**
+  - Loader decrypts regions A–D in place (`0x4496ad`–`0x449742`), builds `desc+0xc` (`args[pc]` window pointers),
+    allocates the 8-byte dual table and fills `arr0[pc]` with `0x451508` (SDK) / `0x452d40` (game) (`0x449855`),
+    `arr1[pc]` with `static_handler_table[opcode]` (`0x788ba0`/`0x78a940`, store at `0x449874`), and `argc` byte array
+    (`desc+8`) with `region A byte 1` (`argc`, `0x449884`), then handles two special command slots
+    (`0x449887`–`0x449893`):
+    - **`opcode == 0x1d` (`29` = `GOSUB`)** (`0x4498c4`–`0x449954`): for every argument window `w` of the instruction
+      (`12`-byte stride), if `w.kw == 0` (`#` label keyword) it first sets `word [w+2] = 0`, string-evaluates the
+      window's expression bytes (`expr_pool + off`, length `len`) into buffer `0x5c0940` via `[0x7e0678]`, and if string
+      evaluation succeeded (`byte [0x7e06c4] == 0`) looks up the label via `0x4499c4` returning index `i` into
+      `[0x7e073c]`; when `i >= 0` it writes **`word [w+2] = i`** (`0x44993b` `mov word ptr [edi + 2], ax`).
+      Unresolved/computed labels keep `word [w+2] == 0` and are evaluated at runtime by `GOSUB` (which calls `0x43e2e5`
+      decoder-wrapper at `0x43ddd4` and label lookup `0x4499c4` at `0x43e0b8`).
+    - **`opcode == 0x1c` (`28` = `GO`)** (`0x449959`–`0x4499b7`): string-evaluates **window 0**'s expression (`off`,
+      `len` from first window pointer `args[pc]`) into buffer `0x5c0d40` via `[0x7e0678]`; if evaluation succeeds and
+      `0x4499c4` returns label index `i >= 0`, writes **`dword [w0+4] = 0x10000000 + i`** (`0x4499af`–`0x4499b4`) into
+      window 0's `len` field (`0x10000000` tag bit plus direct label index). Literal labels are therefore prebound at
+      script-load time, while computed labels fall through to runtime string evaluation.
+  - Harness note (`[P]`): `uc_task_loop.load_ystb` mirrors this prebinding in Python (`argptrs` per `pc`, `kw` remap on
+    non-`--game`, `GOSUB` `word [w+2]` patching, `GO` `len = 0x10000000 | label_index`) using `HANDLERS` from its suite
+    table and `uc_ysl.py` label records.
 - **YSTL (`ysbin/yst_list.ybn`) layout difference between SDK and game `[S]`:**
   - Common header: `"YSTL"`, `version u32` (`474`), `count u32` (`+8` = `594`). Records start at `0x0c`.
   - SDK YSTL loader (`0x454e08`, loop `0x454e8a`–`0x454eee`) uses a **16-byte record tail** (`Old16`):
@@ -341,7 +378,8 @@ adds `39 LINT2`):** `[S]`
     exactly at file length 58,438, `index` fields `0..593` in order; `New16` parsing fails at record 1).
     Tail layout per `crates/yu-format/src/script/ystl.rs` (`[P]`): `file_time` (two `u32` words),
     `var_count u32`, `label_count u32`, and `text_count u32` only in `New20` (e.g. `.yst` ERIS scripts
-    have `text_count = 0` and `.txt` user scripts have nonzero `text_count`). The script manifest path pointer table is `0x7e05d0` (SDK) / `0x7e4580` (game), indexed by `script_no`
+    have `text_count = 0` and `.txt` user scripts have nonzero `text_count`). The script manifest path pointer table is
+    `0x7e05d0` (SDK) / `0x7e4580` (game), indexed by `script_no`
     (`0..593` — equal to the record ordinal and `index` field, sequential in this file). `script_no` maps
     to filename `yst{script_no:05d}.ybn` for entries that have a compiled script body (see exact criterion below):
     verified `es_font.yst` → `script_no 10` (`yst00010.ybn`), `es_saveload.yst` → `17` (`yst00017.ybn`),
@@ -360,11 +398,26 @@ adds `39 LINT2`):** `[S]`
     `ysbin/` (`[C]` verified both directions). `label_count` matches `ysl.ybn`'s per-`script_id` label
     tally on sampled scripts (`script_no` 0: 152, 1: 3, 4: 11, 26: 304), and `text_count` is `0` on all
     71 `.yst` entries while nonzero on 453 of 523 `.txt` entries (`[C]`).
-    - Command dump text files in `reverse/commands/` (`[S]` file inspection — auxiliary text exports; **authoritative slots come from parsing the binary schemas directly as above, not from these text files**):
-    - `YST-LIST-GAME.txt`: 594 newline-delimited script path strings with no numeric prefix. `audit_corpus_coverage.py` `load_yst_names()` uses regex `r"\s*(\d+)\s+(.*)"`, matches **0** lines, and returns `{}`, so `src_name` in that script falls back to `ystNNNNN.ybn` basenames (which appear in `corpus_coverage_audit.json` `sample` strings as `ystNNNNN.ybn pc.../L...`).
-    - `YSC-GAME-0474.txt`: 106 lines; `load_ysc()` (regex `r"\s*(\d+)\s+(\S+)\s+\(\s*(\d+)\)"`) matches 104 lines labeled `1..104` with names `CG` (label 1), `SYSTEMINFO` (label 77), `PRODUCT` (label 99), `PROJECTFOLDER` (label 103) — labels `1..103` equal game `ysc.ybn` command indices (`CDDA` at index `0` is absent), while label `104` is a spurious record whose name is mojibake read past the command records into the trailing `errno` string area (it does not collide with labels `1..103`).
-    - `YSCD-0474.txt`: 104 lines with numeric labels `0..102` — **its label numbers are shifted by −1 relative to `YSCD` indices**: label `0` is named `CG` (true `YSCD` index 1), label `97` is `);` (true index 98), label `98` is `SYSTEMMODE` (true index 99), and label `102` contains raw non-command bytes from the tail (`0x020e` header). Its header line reports `consumed 10011` (off by 4 from the true `10,007` command-records end). Do not use `YSCD-0474.txt` label numbers as `YSCD`/SDK command slots.
-    - `TABLE-B-SDK.txt`: 95 tab-separated rows `slot` `0..94` → SDK explicit handler address. `TABLE-B-GAME.txt`: 110 rows labeled `0..109` (`0..94` explicit game handler addresses and `95..109` zeros outside the handler table). `TABLE-B-NAMED.txt`: header row plus 95 rows with columns `cmd_id`, `ysc_idx` (`cmd_id − 1` for SDK rows), `command`, `kw_count`, `handler`, `status` (SDK slots `0..94`).
+    - Command dump text files in `reverse/commands/` (`[S]` file inspection — auxiliary text exports; **authoritative
+      slots come from parsing the binary schemas directly as above, not from these text files**):
+    - `YST-LIST-GAME.txt`: 594 newline-delimited script path strings with no numeric prefix. `audit_corpus_coverage.py`
+      `load_yst_names()` uses regex `r"\s*(\d+)\s+(.*)"`, matches **0** lines, and returns `{}`, so `src_name` in that
+      script falls back to `ystNNNNN.ybn` basenames (which appear in `corpus_coverage_audit.json` `sample` strings as
+      `ystNNNNN.ybn pc.../L...`).
+    - `YSC-GAME-0474.txt`: 106 lines; `load_ysc()` (regex `r"\s*(\d+)\s+(\S+)\s+\(\s*(\d+)\)"`) matches 104 lines
+      labeled `1..104` with names `CG` (label 1), `SYSTEMINFO` (label 77), `PRODUCT` (label 99), `PROJECTFOLDER` (label
+      103) — labels `1..103` equal game `ysc.ybn` command indices (`CDDA` at index `0` is absent), while label `104` is
+      a spurious record whose name is mojibake read past the command records into the trailing `errno` string area (it
+      does not collide with labels `1..103`).
+    - `YSCD-0474.txt`: 104 lines with numeric labels `0..102` — **its label numbers are shifted by −1 relative to `YSCD`
+      indices**: label `0` is named `CG` (true `YSCD` index 1), label `97` is `);` (true index 98), label `98` is
+      `SYSTEMMODE` (true index 99), and label `102` contains raw non-command bytes from the tail (`0x020e` header). Its
+      header line reports `consumed 10011` (off by 4 from the true `10,007` command-records end). Do not use
+      `YSCD-0474.txt` label numbers as `YSCD`/SDK command slots.
+    - `TABLE-B-SDK.txt`: 95 tab-separated rows `slot` `0..94` → SDK explicit handler address. `TABLE-B-GAME.txt`: 110
+      rows labeled `0..109` (`0..94` explicit game handler addresses and `95..109` zeros outside the handler table).
+      `TABLE-B-NAMED.txt`: header row plus 95 rows with columns `cmd_id`, `ysc_idx` (`cmd_id − 1` for SDK rows),
+      `command`, `kw_count`, `handler`, `status` (SDK slots `0..94`).
 - **YSVR / YSLB**: layouts in §2.3.
 
 ---
@@ -385,7 +438,7 @@ Per-slot arrays written for `i = 1 .. argc` (1-based slot `i`, `p` advanced by `
 `0x41ffdb` / `0x4204bf`):
 
 | Array | SDK | Game | Written at (SDK / game) |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `kw_table[kw] = i` (`u8[100]`, zeroed at entry) | `0x660ca0` | `0x662a40` | `memset` `0x41ff39` / `0x42041d`; store `0x41ffde` / `0x4204c2` |
 | keyword index array (`u32[i] = kw`) | `0x65fa60` | `0x661800` | `0x41ffa0` / `0x420484` |
 | `type` array (`u32[i] = byte[p+2]`) | `0x65fc00` | `0x6619a0` | `0x41ffb5` / `0x420499` |
@@ -429,8 +482,8 @@ The decoder has **two distinct error paths that must not be conflated**:
    - On `kind` check failure, control jumps to a failure stub (e.g. `0x4201c3` or `0x420197` region on
      SDK, `0x4206a7` on game) which calls error reporter **`0x45cb10`** (SDK) / **`0x45eef0`** (game)
      with second stack argument `flag = 1`, `add esp, ...` (caller cleans stack), then executes
-     `mov eax, 1` (`0x4201c3` / game `0x4206a7`) and jumps to the epilogue (`0x42018a` `test eax, eax;
-     jne` → `0x420406` `mov eax, 0xffffffff` SDK; game `0x42066e` `test eax, eax; jne` → `0x4208ea`
+     `mov eax, 1` (`0x4201c3` / game `0x4206a7`) and jumps to the epilogue (`0x42018a` `test eax, eax; jne` → `0x420406`
+     `mov eax, 0xffffffff` SDK; game `0x42066e` `test eax, eax; jne` → `0x4208ea`
      `0xffffffff`). The decoder returns **`-1` (`0xffffffff`) immediately** and **does not decode or
      write any remaining argument windows**.
    - What the real error reporter does (`[S, U]` on both builds): reporter `0x45cb10` (SDK) / `0x45eef0`
@@ -450,8 +503,8 @@ The decoder has **two distinct error paths that must not be conflated**:
      (`call [0x56d334]` SDK / `call [0x57033c]` game, template resource `0x7e5fd0` SDK / `0x7e9fd0` game)
      and **returns normally without calling `ExitProcess`** (`[S, U]` — measured `ShowCursor` count `1`,
      `DialogBoxParamA` count `1`, reporter returned cleanly, abort byte became `1`).
-   - Command handlers conventionally start with `call decoder` then `movsx eax, al; test eax, eax;
-     jne fail` (e.g. `CG` `0x42041c` at `0x420391`–`0x42039d`, `LOOP` `0x440391`–`0x44039d`), so a `-1`
+   - Command handlers conventionally start with `call decoder` then `movsx eax, al; test eax, eax; jne fail` (e.g. `CG`
+     `0x42041c` at `0x420391`–`0x42039d`, `LOOP` `0x440391`–`0x44039d`), so a `-1`
      decoder return causes the handler to **return `-1` before executing its command logic** (arguments
      already decoded into `arg_int` slots *before* the failing window remain written there — measured:
      `X=7` before failing `Z=0` left `arg_int[1] = 7` while handler returned `-1`). Example: `CG[A=999]`
@@ -470,8 +523,8 @@ The decoder has **two distinct error paths that must not be conflated**:
      an error flag after the call either** — it stores `edx:eax` into `arg_int[i]` (`0x4203b4` SDK /
      `0x420898` game), copies lvalue globals, proceeds to `kind` range check on that residual value, and
      if `kind` passes returns **`0`** and **continues decoding all remaining windows**!
-   - Measured Unicorn results identical on both builds: `CG` windows `[undeclared var 1999 on kw 3 X, i8(9)
-     on kw 4 Y]` produced `decoder return = 0`, `arg_int[1] = 0` (residual slot-0 value), `arg_int[2] = 9`
+   - Measured Unicorn results identical on both builds: `CG` windows `[undeclared var 1999 on kw 3 X, i8(9) on kw 4 Y]`
+     produced `decoder return = 0`, `arg_int[1] = 0` (residual slot-0 value), `arg_int[2] = 9`
      (**second window still evaluated and written**), `ShowCursor`/`DialogBoxParamA` called **once**
      (re-entry guard suppressed a second modal), and `byte [0x7e05e8]`/`[0x7e459c]` = **`1`**. Contrast
      with B-type range failure where `decoder return = -1` and remaining windows are not decoded.
@@ -495,12 +548,18 @@ The decoder has **two distinct error paths that must not be conflated**:
 ### 4.1 Keyword range kinds and float-to-int conversion [S, U, C]
 
 Range jump table `0x56d7bc` (SDK) / `0x5707bc` (game) is indexed by `kind` (`0` entry unused):
-`1` and `2` → `0x420168` (SDK) / `0x42064c` (game) (`min[k]` lower bound, 64-bit signed), `3–23` → `0x42013a` / `0x42061e` (`min[k]..max[k]` unsigned 32-bit span),
+`1` and `2` → `0x420168` (SDK) / `0x42064c` (game) (`min[k]` lower bound, 64-bit signed), `3–23` → `0x42013a` /
+`0x42061e` (`min[k]..max[k]` unsigned 32-bit span),
 `24` → `0x420128`, `25` → `0x42011a`, `26` → `0x420107`, `27` → `0x4200f1`, `28` → `0x4200d1`.
-`min`/`max` arrays at `0x5965a0`/`0x596600` on SDK (game `0x5975a0`/`0x597600`) are read as `u32` only in `kind 3..23` (`mov edi, [eax*4 + max]; mov eax, [eax*4 + min]` at `0x42013e`/`0x420149`); `kind 1`–`2` read `min[k]` only (`mov eax, [eax*4 + 0x5965a0]` at `0x42016c`), and `kind 24`–`28` use immediates/globals instead of `min`/`max` table entries (their unused `k = 24..28` slots hold non-range `.rdata` adjacent data such as `0x4080c`, `0x40c08`). For `k = 0..23` both `min[k]` and `max[k]` are byte-identical between SDK and game (verified by comparing all `24 * 4 = 96` bytes of each table in both PEs `[S]`).
+`min`/`max` arrays at `0x5965a0`/`0x596600` on SDK (game `0x5975a0`/`0x597600`) are read as `u32` only in `kind 3..23`
+(`mov edi, [eax*4 + max]; mov eax, [eax*4 + min]` at `0x42013e`/`0x420149`); `kind 1`–`2` read `min[k]` only (`mov eax,
+[eax*4 + 0x5965a0]` at `0x42016c`), and `kind 24`–`28` use immediates/globals instead of `min`/`max` table entries
+(their unused `k = 24..28` slots hold non-range `.rdata` adjacent data such as `0x4080c`, `0x40c08`). For `k = 0..23`
+both `min[k]` and `max[k]` are byte-identical between SDK and game (verified by comparing all `24 * 4 = 96` bytes of
+each table in both PEs `[S]`).
 
 | Kind | Check on `esi:edi` (width and signedness from machine code) | Error code (hex / decimal) | `min[k]..max[k]` and keywords using this kind (`ysc.ybn` members; §3.2 schema differences noted) |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | 1 | 64-bit signed `value < min[1]` fails | `0x18a92` / 101010 | `min=0` (`>= 0`): `WAIT FRAME/TIME`, `VARACT PUSH/POP`, `SOUND FADE/LOOP`, `IFBREAK`/`IFCONTINUE`/`LOOPBREAK`/`LOOPCONTINUE LV`, `FONTINFO NO`, `MOUSE TIME`, `WINDOW FLASH/FLASHTIME`, `PREP TEXTVAL` |
 | 2 | 64-bit signed `value < min[2]` fails | `0x18a92` | `min=1` (`>= 1`): `CG Z`, `CGACT Z2/SX/SY/FX/FY/FSX/FSY`, `MENU Z/CODE`, `MOVIE SX/SY`, `TASK Z`, `VARACT POS/LENGTH/DIMSIZE`, `FONT NO`, `ERRORINFO NO` |
 | 3–23 | 32-bit unsigned span: `u32(value − min[k]) > u32(max[k] − min[k])` fails (`sub edx, eax; sub edi, eax; cmp edx, edi; ja fail` at `0x420154`–`0x42015c` — **low 32 bits only**) | `0x18a88` / 101000 | `3`: `0..1` (`CG E`, `CGACT SAIDO`/`MEIDO`/`TRIM`/`RESIZE`/`RECTPAINT*`/`MERGE*`/`TRANSITION*`/`COPY` switches, `CG REMALLOC`/`TEX`); `4`: `0..2` (`MOUSE MODE`, plus `WINDOW MINIMIZE` on game only); `5`: `0..3` (`WINDOW Z/CLOSEMODE`, `ROTATION` switch, `SIZE`/`SIZE2`/`SIZE3`/`SIZE5`, `FQU`); `6`: `1..3` (`DIALOG DEFBUTTON`); `7`: `0..4` (`SIZE4`, `ICON`, `ONMOUSE*`, `CGINFO TRIM`, `FILEACT CGCASH`); `8`: `0..8` (`GRADATION`); `9`: `1..8` (`PREP SERIAL_*`); `10`: `0..15` (`MIPMAP`); `11`: `0..18` (`MODE`); `12`: `0..256` (`A`, `T`, `TA`, `INPUTLIMIT`, `VOLUME`, `CURSOR`, `F`, `FSD`); `13`: `1..256` (`FONT SX/SY`, `FPS SET`); `14`: `0..512` (`PAN`/`PITCH`/`SPEED`); `15`: `0..1024` (`CLICKBUTTON*`/`SKIPBUTTON*`); `16`: `1..1024` (`LOAD`/`SAVE DNO`); `17`: `128..1024` and `19`: `1..2048` (table entries exist; **0 keywords use kinds 17 or 19** in both schemas); `18`: `0..2048` (`TEXT WAIT`); `20`: `0..8192` (`CG SX/SY`); `21`: `1..8192` (`CG TSX/TSY`); `22`: `16..8192` (`SYSTEM SY`, `WINDOW SY/WSY`); `23`: `128..8192` (`SYSTEM SX`, `WINDOW SX/WSX`) |
@@ -531,6 +590,7 @@ range-checked integer keywords, 23 `CG` instructions on `A/T/Z` and 3 `CGACT` in
 `FSX/FSY/SX/SY` have `type = 2`).
 
 **Verified vectors:**
+
 - `p3_decoder_table_vectors.json` (`run_p3_decoder_table.py`): real SDK decoder (`0x41ff31`) over all
   104 `ysc.ybn` commands with no args and with all keywords → returns `0`, no errors; `range` records
   cover **195** keywords on corpus-used commands (70 used commands in `corpus_coverage_audit.json`)
@@ -560,7 +620,8 @@ not enforce** range kinds (`ParamDecl.checker` has no enforcement consumer in `y
   `ctx+0x800c = now + t` (`timeGetTime`). Returns `-1` (yield) only for nonzero `FRAME` or `TIME`, with
   **`FRAME` taking precedence over `TIME`** (vectors `wait_frame`/`wait_zero`/`wait_time` in
   `flow_command_vectors.json`). `FRAME=0`, `TIME=0`, or bare `WAIT` return `0` and continue in the same tick
-  (verified in `p0_arg_range_vectors.json` `commands` group entries `WAIT FRAME=0` (`ret: 0`) and `WAIT FRAME=3` (`ret: 0xffffffff`); port `op_wait` uses `wait_outcome` `[P]`).
+  (verified in `p0_arg_range_vectors.json` `commands` group entries `WAIT FRAME=0` (`ret: 0`) and `WAIT FRAME=3` (`ret:
+  0xffffffff`); port `op_wait` uses `wait_outcome` `[P]`).
   Corpus `WAIT` usage from `corpus_coverage_audit.json` `keywords_used`: `FRAME` **132** sites, `TIME` **18**
   sites (sum `132 + 18 = 150` equals total `WAIT` command count `150`, so there are **0** bare `WAIT` sites).
 - **Cursor corner poll** `[S]` (`0x4043ec`–`0x40452f` inside scheduler):
@@ -660,7 +721,7 @@ not enforce** range kinds (`ParamDecl.checker` has no enforcement consumer in `y
 `identical_cases: 6, differing_leaves: 0`)** `[U]`:
 
 | Scenario key | Observed result |
-|---|---|
+| --- | --- |
 | `metrics` | `fixed_half` `[8, 20, 8, 20, 1]`, `fixed_full` `[16, 20, 16, 20, 2]`, `proportional_ink` `[6, 8, 6, 8, 3]`, `proportional_blank` `[4, 4, 4, 4, 4]`; `textout_after_same_address_rewrite` = `6` |
 | `gdi_object_cache` | first creates GDI objects (`GetDC, CreateDIBSection, ...` 7 calls); `hit` makes **0** calls (`[0, []]`); `bold_change` deletes and recreates |
 | `page_clear` (`P,E` on 4×4 buffer `(9,8,7,6)`) | all 16 pixels `[0,0,0,0]`, `index: 2`, `x: 0, y: 0`, `dirty_calls: 2` |
@@ -670,6 +731,7 @@ not enforce** range kinds (`ParamDecl.checker` has no enforcement consumer in `y
 
 **`SYSTEMINFO`** (game-only command at `ysc.ybn` slot **77**, game handler `0x449594`; absent from SDK static
 handler table — SDK slot 77 is `TASK`) `[S, U, C]`:
+
 - Keyword indices in game `ysc.ybn` verified directly from file bytes (5 keywords): `0 SCRIPTFILE`,
   `1 SCRIPTNUM`, `2 TEXTNUM`, `3 NO`, `4 LET`. Handler reads `kw_table` and `arg_int`/`arg_str` slots.
 - Static machine-code semantics `[S]` (`0x449594` disassembly):
@@ -703,13 +765,13 @@ disassembly and `[U]` in Unicorn on SDK):
 - **IF and LOOP stacks: maximum 64 active levels** — handler increments depth byte first and tests
   signed **`>= 64`** (`cmp edx, 0x40; jge` at `0x43e816`/`0x43e819` SDK for `IF` after `inc`/`mov` at
   `0x43e80b`–`0x43e810`; `LOOP` post-increment check at `0x44045e` region). At `pre_depth = 63` the
-  handler writes slot 63, sets depth to `64`, and returns `-1` (`0x18ce0`); tested values `pre_depth =
-  63` gave `depth_after = 64` and `ret = -1` for both `IF` (`cmd 30`) and `LOOP` (`cmd 41`).
+  handler writes slot 63, sets depth to `64`, and returns `-1` (`0x18ce0`); tested values `pre_depth = 63` gave
+  `depth_after = 64` and `ret = -1` for both `IF` (`cmd 30`) and `LOOP` (`cmd 41`).
 - **GOSUB stack: maximum 63 successfully pushed frames** — `GOSUB` checks **before** writing the frame
   at `0x43ddf0`–`0x43ddf6`: `movsx ecx, byte [ctx+0x24d]` (old depth `pre_D`), `lea edi, [ecx+1]`,
   `cmp edi, 0x40` (`64`), `je 0x43e206` — **equality `je` on `pre_D + 1 == 64` (i.e. `pre_D == 63`)**,
-  not `jge`! So when `pre_D == 63`, `GOSUB` branches to `0x43e206` (`push 0x40; ...; push 1; push
-  0x18ce0; call 0x45cb10` at `0x43e20e`–`0x43e219`) and returns `-1` **before pushing frame 63 or
+  not `jge`! So when `pre_D == 63`, `GOSUB` branches to `0x43e206` (`push 0x40; ...; push 1; push 0x18ce0; call
+  0x45cb10` at `0x43e20e`–`0x43e219`) and returns `-1` **before pushing frame 63 or
   incrementing `ctx[0x24d]`** (measured `[U]`: `pre_depth = 62` passes the depth check and proceeds to
   label/arg resolution; `pre_depth = 63` reports `errors: [101600]` and leaves `ctx[0x24d] = 63`
   unchanged; `pre_depth = 64` produces `pre_D + 1 = 65 != 64`, skips this `je`, and **pushes a 65th
@@ -731,7 +793,7 @@ execution in `flow_command_vectors.json` and `flow_sequence_vectors.json` on bot
 12/12 cases `identical` in their `*_game_diff.json` files).
 
 | Command (SDK / game handler) | Behavior `[S, U]` |
-|---|---|
+| --- | --- |
 | `IF` (`0x43e7c0` / `0x43f49c`) | Writes slot `D = if_depth` (`byte [ctx+0xa]`) before incrementing: `if_pc = current_pc` (`[0x7e04d8]` SDK) to `ctx + 4*D + 0x4c` (`0x43e7d9`), loop-depth snapshot `ctx[0x550]` to `ctx + D + 0x0b` (`0x43e7ee`), `endif_pc = window[2].len` (`[ebx+0x1c]`) to `ctx + 4*D + 0x14c` (`0x43e7ff`). Increments `if_depth` (`0x43e810`); `>= 64` → `0x18ce0` and `-1`. Evaluates window 0 (`type` byte `[w+2]` via `call [edx*4 + 0x7e0630]` at `0x43e82c` with `len` `[w+4]` and `expr_pool + off`); if `eax \| edx == 0` sets `ctx->pc` (`+0x8010`) to `window[1].len` (`[ebx+0x10]`) when nonzero else `endif_pc` (`0x43e83a`–`0x43e852`); true leaves scheduler-advanced `ctx->pc`. Returns `0`. |
 | `IFEND` (`0x43e9cc` / `0x43f6a8`) | `if_depth == 0` → reports `0x18bb4` (`101300`) and returns `-1` (`0x43e9d8` guard; game `0x43f6b4`). Else `if_depth--`, zeroes popped `endif_pc` slot `ctx + 4*(L−1) + 0x14c`, leaves `ctx->pc` at scheduler-advanced next instruction, returns `0`. |
 | `ELSE` (`0x439418` / `0x439490`) | `if_depth == 0` → reports `0x18bb4` and returns `-1` (`0x439424` `test eax, eax` / `0x439426` `je`). At `depth > 0`: `argc == 0` (`byte [type_arr + [0x7e04d8]] == 0`) returns `0` with no action (`0x43943c`–`0x439444`). Else evaluates window 0 (`0x43947c`); on false jumps `ctx->pc` to window 1 `len` (`[edi+0x10]` copied to `[0x65fda4]` at `0x439469`) if nonzero else current level's `endif_pc` at `[ctx + 4*depth + 0x148]` (`0x439499`–`0x4394a4`, equal to `+0x14c + 4*(depth−1)`); on true falls through. Returns `0`; never pops `if_depth`. |
@@ -750,8 +812,8 @@ execution in `flow_command_vectors.json` and `flow_sequence_vectors.json` on bot
 
 - `GOSUB` (`0x43ddc8` SDK / `0x43eaa4` game)
 
-  Exact execution order `[S, U]`: (1) calls `GOSUB`-specific argument decoder `0x43e2e5` (`mov eax,
-  0x1d; call 0x43e2e5` at `0x43ddcf`/`0x43ddd4`, `eax` = 29 command slot `GOSUB`); decoder non-zero
+  Exact execution order `[S, U]`: (1) calls `GOSUB`-specific argument decoder `0x43e2e5` (`mov eax, 0x1d; call 0x43e2e5`
+  at `0x43ddcf`/`0x43ddd4`, `eax` = 29 command slot `GOSUB`); decoder non-zero
   return (`test eax, eax; jne 0x43e1d0`) returns `-1` (`0x43e1d0`). (2) Pre-push GOSUB depth check
   `pre_D + 1 == 64` (`0x43ddf0`–`0x43ddf6`) → `0x43e206` reports `0x18ce0` (`101600`) and returns `-1`
   without modifying stack. (3) Zero-initializes receive slots for parameter positions `pos = 1..10`
@@ -778,17 +840,18 @@ execution in `flow_command_vectors.json` and `flow_sequence_vectors.json` on bot
   runs: `pre_depth = 62` with missing label reaches step 4 and reports `108180`, whereas
   `pre_depth = 63` stops at step 2 and reports `101600` — proving depth check precedes label lookup.)
 
-
 `RETURNBREAK` is `0x4905c0` / `0x445bf0` (`xor eax, eax; ret`). `TASK` / `TASKEND` spawn/end tasks
-(`TASK` `0x4484f0` SDK / `0x449690` game, `TASKEND` `0x449c90` SDK / `0x44afe4` game — `TASK` is SDK slot 77 / game slot 78, `TASKEND` is SDK slot 78 / game slot 79 per §3.1).
+(`TASK` `0x4484f0` SDK / `0x449690` game, `TASKEND` `0x449c90` SDK / `0x44afe4` game — `TASK` is SDK slot 77 / game slot
+78, `TASKEND` is SDK slot 78 / game slot 79 per §3.1).
 
 Boundary behavior `[S, U]`:
+
 - `LV = 0` (or omitted) selects `n = 1`: on `IFBREAK`/`IFCONTINUE` `d = depth` (unchanged `if_depth`),
   jumping to current top `endif_pc`/`if_pc` and restoring loop snapshot; on `LOOPBREAK`/`LOOPCONTINUE`
   `d = loop_depth`, targeting the innermost loop. In `flow_command_vectors.json` the `*_n0` harness
   vectors set only `ctx[0xa]` (or `ctx[0x550]`) and leave target `endif_pc`/`exit_pc` slots at the
-  harness's initialized `0x100` (`ifbreak_n0`/`ifcontinue_n0` record `pc: 256, if_depth: 3,
-  loop_depth: 0`; `loopbreak_n0`/`loopcontinue_n0` record `pc: 256, if_depth: 0, loop_depth: 2`), so
+  harness's initialized `0x100` (`ifbreak_n0`/`ifcontinue_n0` record `pc: 256, if_depth: 3, loop_depth: 0`;
+  `loopbreak_n0`/`loopcontinue_n0` record `pc: 256, if_depth: 0, loop_depth: 2`), so
   their `pc` reflects pre-seeded slot memory rather than a special `n = 0` no-op path.
 - `n = depth + 1` gives `d = 0` → clean error `0x18bb4` (`101300`) and return `-1` (guard `d == 0` is the
   only bounds check besides `n <= 0` fallback). For `n > depth + 1` (`d < 0`) the handlers test only
@@ -804,9 +867,11 @@ and `apply_if_break`. Port diagnoses invalid break/continue levels safely rather
 out-of-bounds writes.
 
 Unicorn evidence summary `[U]` (`reverse/evidence/`):
+
 - `flow_command_vectors.json`: **21 cases**, **21/21 identical** on game
-  (`flow_command_vectors_game_diff.json` `identical_cases: 21, differing_leaves: 0`). `loop_3` records `pc: 256, body: 257, exit: 12288, counter: 1, limit: 3, if_snapshot: 4,
-  return_code: 0`; `loop_0` records `pc: 12288, counter: 0, limit: 0, loop_depth: 1` (popped by the
+  (`flow_command_vectors_game_diff.json` `identical_cases: 21, differing_leaves: 0`). `loop_3` records `pc: 256, body:
+  257, exit: 12288, counter: 1, limit: 3, if_snapshot: 4, return_code: 0`; `loop_0` records `pc: 12288, counter: 0,
+  limit: 0, loop_depth: 1` (popped by the
   `LOOPEND` that follows).
 - `flow_sequence_vectors.json`: **12 cases**, **12/12 identical** on game
   (`flow_sequence_vectors_game_diff.json` `identical_cases: 12, differing_leaves: 0`):

@@ -1,9 +1,11 @@
 # 06 — Cross-Build Semantics, Expression/LET Boundaries, Sysvars, and Remaining Commands
 
-YU-RIS 0.474 (`yu-ris.exe` 2012 SDK build and `game/euphoriaHD.exe` 2014 game build) reverse-engineering reference — sections §15 of the complete reference.
+YU-RIS 0.474 (`yu-ris.exe` 2012 SDK build and `game/euphoriaHD.exe` 2014 game build) reverse-engineering reference —
+sections §15 of the complete reference.
 
 - **Index and full section directory:** [`docs/RE-EUPHORIA.md`](../RE-EUPHORIA.md)
-- **Grades and binary artifacts:** §0.1–§0.2 in [`01-binaries-and-layout.md`](01-binaries-and-layout.md). Section numbers (`§`) are global to the whole reference and are unchanged across volumes.
+- **Grades and binary artifacts:** §0.1–§0.2 in [`01-binaries-and-layout.md`](01-binaries-and-layout.md). Section
+  numbers (`§`) are global to the whole reference and are unchanged across volumes.
 
 ---
 
@@ -17,7 +19,7 @@ observation, `[M]` manual intent, `[P]` port source or deliberate port contract.
 ### 15.1 Verified 0.474 invariants against common engine assumptions [S, U, C, P]
 
 | Topic | 0.474 engine fact (verified on both builds) | Port contract `[P]` |
-|---|---|---|
+| --- | --- | --- |
 | Bare `CG[ID]` probe on a missing layer | Returns **`0`** at `0x4215f8` (`xor eax, eax`, SDK) without creating a node (`0x4215c6`–`0x421601`, game `0x421b35` `xor eax, eax` region). When the per-command strict flag byte `[0x665a41 + cmd − 1]` set by `ERROR` (`0x45aa4c`) is nonzero, it instead reports **`0x18b6e` (`101230`)** via `0x45cb10` at `0x4216ec` and returns `-1` (`0x4216d8`–`0x421700`; game strict flag byte `[0x6677e1]` read at `0x421b26`) (`[S]`). Under Unicorn the error reporter is a stubbed call boundary; in a Windows process the reporter chain (`0x45cb70` → `0x457ac4` SDK) calls `ShowCursor(1)` and a `DialogBoxParamA` modal dialog rather than terminating the process (`[S]`). | Returns `0` with no node and emits a verbose diagnostic. |
 | `CG` with `A` but no `FILE`/`RID` | `A` without `FILE`/`RID` does not create a layer. Explicit blank-layer creation is `CG[ID E=1 Z=1 FILE='']` (§7.1). Static `CG` sites carrying `A` without `FILE`/`RID` number **80** in Euphoria bytecode (`[C]`); dynamic loop traces in settings-close execution reach **9,696** missing-layer `CG` calls (`9,600` with `A=0` plus `96` with `E=0, A=0` — dynamic execution counts from traced runs, not static instruction counts) and still create **0** nodes in 0.474 (`[U]`). | Same no-node rule; bare `A` never allocates a layer. |
 | Layer pixel storage | Every layer owns an eager CPU pixel buffer at `img+0x90` (`[S]`); `COPY`/`COPY2` results do not lazily depend on a hidden source layer's pixels (`[U]`, §7.1.1). | Deferred composition versions must hold immutable pixels, a protected GPU resource, or a complete immutable dependency graph (`RENDER-2.0.md` §3). |
@@ -60,7 +62,7 @@ Game handler twins used most often (`game_map.handler(sdk_h)` → game address, 
 the `*_game_diff.json` files); port column is `[P]` throughout.
 
 | Item | Rule section | Game-build Unicorn evidence `[U]` and exact parity scope | Port status `[P]` |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | E/A pending/live, relative A, COPY pending E | §7.1.1 | `ea_lifecycle_vectors_game.json` (6/6 groups `identical`), `ea_sequence_vectors_game.json` (9/9 groups `identical`) | Consistent (`ea_sequence_matches_0474_vectors`) |
 | `CG[SX/SY]` canvas sizing (not scaling) | §7.1 | `render_compositor_vectors_game.json` group `r2_normal_file_sx_sy` (`identical: true` in `render_compositor_vectors_game_diff.json`) | Consistent (`resolve_layer_size`) |
 | Alpha-0 → `(128,128,128,0)` decode normalizer | §7.1 | `p0_redeclare_vectors_game.json` | Consistent (`decode_asset`) |
@@ -124,7 +126,7 @@ Tag machine `0x41d780` (SDK) / `0x41dc64` (game) walks `(tag u8, len u16 LE, pay
   `0x41ed1a` in `+` and in array index checks).
 
 | Evaluator entry (role verified from machine code `[S]`) | SDK | Game |
-|---|---|---|
+| --- | --- | --- |
 | Tag machine (`eax = expr_ptr`, `edx = byte_len`, returns `0` / `-1` in `eax`) | `0x41d780` | `0x41dc64` |
 | Integer evaluator: sets mode byte `1`, calls tag machine, **ignores tag machine `eax` return code** and unconditionally returns `edx:eax = qword [0x7931c0]` (stack slot 0) at `0x41d8b1`–`0x41d8bf` (`[0x7931b8]` set to `0`). | `0x41d890` | `0x41dd74` |
 | Float-to-int evaluator: sets mode byte `2`, calls tag machine (ignoring its `eax` return code), loads `double` from `qword [0x7951c0]`, sets FPCW `RC = 11` (`fnstcw` then `or eax, 0xc00` then `fldcw`), executes `fistp qword [esp+0x14]` and restores FPCW, returning int64 `edx:eax` (`0x41d8e1`–`0x41d90d`). This is the `eval_int2` used for float-typed integer keywords and for the `float_to_int_*` vectors (`FLT_TO_INT_EVAL` in `run_p3_eval_tags.py`). | `0x41d8c0` | `0x41dda4` |
@@ -140,6 +142,7 @@ evaluator slots are `0x7e4624`/`0x7e4628`/`0x7e462c`/`0x7e4630` (slot table base
 
 `0x45af90` initializes the 256-entry `tag_table` at `0x798e60` (SDK) by filling all 256 slots with
 default handler `0x41f7a8` (game `0x41fc8c`), then installing specific handlers:
+
 - **`arg = 1`** (runtime expression mode — startup calls `push 1; call 0x45af90` at `0x458e30` SDK,
   and `0x4498b0` `push 1` for script execution mode): slot `72` (`0x798f80` = table `+0x120`) =
   `0x41db78` (variable value read), slot `86` (`0x798fb8`) = `0x41e1c4` (variable reference / index), slot `118`
@@ -147,8 +150,8 @@ default handler `0x41f7a8` (game `0x41fc8c`), then installing specific handlers:
 - **`arg = 0`** (label-name pre-resolution during script load — `0x449800` `push 0` / `0x449802`
   `call 0x45af90`): those three slots all receive `0x41e350` (label/string reference mode).
 - Unregistered tags all fall through to slot **`0` default handler `0x41f7a8` (SDK) / `0x41fc8c`
-  (game)**. Handler `0x41f7a8` executes `push 1; push 0xdbbbe; call 0x45cb70; add esp, 8;
-  mov eax, 0xffffffff; ret` (`0x41f7a8`–`0x41f7bc` SDK; game `0x41fc8c`–`0x41fca0` pushes the same
+  (game)**. Handler `0x41f7a8` executes `push 1; push 0xdbbbe; call 0x45cb70; add esp, 8; mov eax, 0xffffffff; ret`
+  (`0x41f7a8`–`0x41f7bc` SDK; game `0x41fc8c`–`0x41fca0` pushes the same
   `0xdbbbe` and calls game reporter `0x45ef50`): reports **`0xdbbbe` = `900030`** (`yse.ybn`
   `[内部エラー] 不正な識別子を検出しました。`) and makes the tag machine return `-1`.
   In `p3_eval_tags_vectors.json` (`run_p3_eval_tags.py` `ev_int` wrapper), `tag_0_unknown` (expression
@@ -162,8 +165,8 @@ All **31 registered tag keys** (including `0`) in `reverse/scripts/eval_tags.jso
 `eval_tags_game.json` (game) match the address list below with 0 mismatches (verified by reading both
 JSON maps and comparing every key/address pair). `run_p3_eval_tags.py` executed **63 vectors**
 (`p3_eval_tags_vectors.json` `vectors` dict has 63 keys, `handler_count = 31`, `tags_exercised` lists
-the 31 tags `[0, 33, 37, 38, 41, 42, 43, 44, 45, 47, 60, 61, 62, 65, 66, 70, 72, 73, 76, 77, 79, 82, 83,
-86, 87, 90, 94, 105, 115, 118, 124]`) and recorded **4/4 groups `identical`** in
+the 31 tags `[0, 33, 37, 38, 41, 42, 43, 44, 45, 47, 60, 61, 62, 65, 66, 70, 72, 73, 76, 77, 79, 82, 83, 86, 87, 90, 94,
+105, 115, 118, 124]`) and recorded **4/4 groups `identical`** in
 `p3_eval_tags_vectors_game_diff.json` (`identical_cases: 4, compared_cases: 4, differing_leaves: 0`,
 `[U]` both builds). Every `expression_hex` quoted below was decoded into `(tag u8, len u16 LE, payload)`
 records directly from `p3_eval_tags_vectors.json` and matches the stated byte stream exactly.
@@ -172,7 +175,7 @@ records directly from `p3_eval_tags_vectors.json` and matches the stated byte st
 from `p3_eval_tags_vectors.json`):**
 
 | Tag (hex) | SDK / game handler | Verified meaning and exact vector record bytes → recorded result |
-|---:|---|---|
+| ---: | --- | --- |
 | `0` (`0x00`) | `0x41f7a8` / `0x41fc8c` | Default table entry for all unregistered tags (prefilled by `0x45af90` loop). Reports `900030` and makes tag machine return `-1`. Vector `tag_0_unknown` (`00 00 00` = tag 0, `len=0`) → `errors: [900030]`, harness slot 0 residual `result: 0`. |
 | `33` (`0x21`) | `0x41ef98` / `0x41f47c` | Binary `!=`. `tag_33_ne` records `[i8(3), i8(4), tag 33 len 1]` (`42 01 00 03 42 01 00 04 21 01 00`) → `result: 1`. |
 | `37` (`0x25`) | `0x41f500` / `0x41f9e4` | Binary remainder `%`. `tag_37_mod` = i8 `-7` (`f9`), i8 `2`, tag 37 → `result: -1`; `tag_37_mod_zero` = i8 `1`, i8 `0`, tag 37 → `result: 0` (division by zero returns `0`). |
@@ -219,10 +222,10 @@ from `p3_eval_tags_vectors.json`):**
   unsigned values; only `d < ndims` dimensions are bounds-checked, line `cmp ebx, edi; jl` compares
   loop index against collected count byte), computes row-major linear index with running multiplier
   over declared `ndims = byte [desc + 1]` (`movsx ebx, byte [ebp + 1]` at `0x41e472`), writes byte
-  offset `[0x793168]`/`[0x79316c]`, collapses stack depth back to `base` (`mov word ptr [0x7989c2],
-  cx` at `0x41e516`), and reads/stores element via `0x41e015` (int context: `(mode & 1) != 0` or `esi`
-  depth nonzero) or `0x41dc5d` (float context). Results `[U]`: `tag_41_array_read` (`56 03 00 40 4d
-  04` `42 01 00 01` `29 01 00 00` on slot `1101` `[10,20,30]`) → `20` (0-based index 1).
+  offset `[0x793168]`/`[0x79316c]`, collapses stack depth back to `base` (`mov word ptr [0x7989c2], cx` at `0x41e516`),
+  and reads/stores element via `0x41e015` (int context: `(mode & 1) != 0` or `esi`
+  depth nonzero) or `0x41dc5d` (float context). Results `[U]`: `tag_41_array_read` (`56 03 00 40 4d 04` `42 01 00 01`
+  `29 01 00 00` on slot `1101` `[10,20,30]`) → `20` (0-based index 1).
   `tag_41_array_two_dimensions` = tag `86` slot `1104` (`0x0450`, declared `dims (2,3)`, init flat
   `[1,2,3,4,5,6]`) + `i8(1)` + `i8(2)` + one `tag 41` → **`result: 6`** (row-major `i0 * 3 + i1` =
   `1*3 + 2 = 5` 0-based offset = element `6`; independently probed `idx(0,2) → 3`, `idx(1,0) → 4`,
@@ -232,8 +235,8 @@ from `p3_eval_tags_vectors.json`):**
   `word [0x7981c2 + ...] != 0` check at `0x41e3d5`–`0x41e3df` → reports **`0x2710a` = `160010`** and
   returns `-1` (`0x41e3e1`–`0x41e3f9`, `[S]`).
 
-
 Additional tag-machine facts `[S, U]`:
+
 - **Division `/` (`0x41f44c` / `0x41f930`) and remainder `%` (`0x41f500` / `0x41f9e4`) return `0` on
   division by zero** (no `#DE` in the expression evaluator), otherwise signed 64-bit `__alldiv`/`__allrem`
   truncating toward zero (`−7 / 2` → `−3`, `−7 % 2` → `−1`).
@@ -303,7 +306,7 @@ remainder sign of dividend. Values below are read directly from `p3_eval_tags_ve
 both builds, 4/4 groups `identical` in `p3_eval_tags_vectors_game_diff.json`):
 
 | Expression (vector key) | Engine int64 result `[U]` |
-|---|---|
+| --- | --- |
 | `INT64_MAX + 1` (`int64_max_add_1`) / `INT64_MIN − 1` (`int64_min_sub_1`) | `−9223372036854775808` (`INT64_MIN`) / `9223372036854775807` (`INT64_MAX`) |
 | `INT64_MAX * 2` (`int64_max_mul_2`) | `−2` |
 | `INT64_MIN * −1` (`int64_min_mul_minus_1`) / `−INT64_MIN` (`unary_neg_int64_min`) | `−9223372036854775808` (`INT64_MIN`) |
@@ -315,7 +318,7 @@ both builds, 4/4 groups `identical` in `p3_eval_tags_vectors_game_diff.json`):
 Float→int (`fistpll` after OR-ing control word with `0xC00`):
 
 | Double input (vector key) | Engine int64 `[U]` |
-|---|---|
+| --- | --- |
 | `1.9` (`float_to_int_1_9`) / `−1.9` (`float_to_int_neg_1_9`) | `1` / `−1` |
 | `2^63` (`float_to_int_2_pow_63`) or below `INT64_MIN` (`float_to_int_below_min`) | `INT64_MIN` (`−9223372036854775808`) |
 | `+Inf` (`float_to_int_pos_inf`), `−Inf` (`float_to_int_neg_inf`), `NaN` (`float_to_int_nan`) | `INT64_MIN` (`−9223372036854775808`) |
@@ -330,7 +333,7 @@ via `yu_model::value`, pinned by `trunc_f64_to_i64_follows_the_x87_integer_indef
 SDK / `0x45cb94` game. All 18 SDK and 18 game handler addresses below are exact instruction starts:
 
 | Op | INT SDK (game) | FLT SDK (game) |
-|---|---|---|
+| --- | --- | --- |
 | `=` | `0x41f7c0` (`0x41fca4`) | `0x41fad4` (`0x41ffb8`) |
 | `+=` | `0x41f810` (`0x41fcf4`) | `0x41fb24` (`0x420008`) |
 | `-=` | `0x41f860` (`0x41fd44`) | `0x41fb70` (`0x420054`) |
@@ -367,8 +370,8 @@ in `let_ops` noted below):
 Corpus `LET` operator byte distribution `[C]` (direct count of byte `+3` (`op` field in the 12-byte
 `LET` window record) across all **12,102** `LET` commands in the 588 YSTB scripts, opcode `39`):
 `=` (op `0`) **10,762**; `+=` (1) **960**; `-=` (2) **116**; `*=` (3) **203**; `/=` (4) **24**; `%=`
-(5) **10**; `&=` (6) **2**; `|=` (7) **25**; `^=` (8) **0**. Sum = `10762+960+116+203+24+10+2+25+0 =
-12,102`. `LET` in `ysc.ybn` has 0 named keywords (`nkw = 0`) and uses positional windows (`§4`).
+(5) **10**; `&=` (6) **2**; `|=` (7) **25**; `^=` (8) **0**. Sum = `10762+960+116+203+24+10+2+25+0 = 12,102`. `LET` in
+`ysc.ybn` has 0 named keywords (`nkw = 0`) and uses positional windows (`§4`).
 
 **4 KiB string temp boundary `[U]`:** covered in §15.3 — 4,095 non-NUL bytes + NUL fit in the 4,096-byte
 slot leaving the next slot's first byte (`66`) untouched; 4,096 non-NUL bytes write the terminating NUL
@@ -376,6 +379,7 @@ into the adjacent slot's first byte (`next_slot_first_byte: 0`, `overflowed_slot
 explicit safe-output policy (`[P]`).
 
 **Control-flow boundaries `[S, U]`** (matching §6.1 handler disassembly):
+
 - `LOOP` limit `-1` is infinite (`LOOPEND` `limit == -1` special branch); `0` skips body (`LOOP` jumps
   straight to `exit_pc` and `LOOPEND` pops); `< -1` (e.g. `-2`, `-3`) runs body **1** time and pops at
   first `LOOPEND` (`counter` starts at `1`, signed `1 < -2` false → pop). Verified by
@@ -436,7 +440,7 @@ SDK/game address pairs verified by `game_map.instruction()` and byte comparison 
 instruction encodings, e.g. `8bd0 8815 9c067e00` vs `8bd0 8815 50467e00` at `0x43f42a`/`0x440106`):
 
 | Script (`.yst`) | pc / line | Variable = value | Store block SDK / game | Effect |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | es_scenario | 204 / 472 | `_WINDOW_EXEC_CLOSE = 0` | `0x43f42a` / `0x440106` | W |
 | es_scenario | 217 / 536 | `_WINDOW_EXEC_MIN = 0` | `0x43f443` / `0x44011f` | W |
 | es_scenario | 239 / 565 | `_MENUCODE = 0` | `0x43f48e` / `0x44016a` | M |
@@ -467,7 +471,7 @@ on the named build; OS event producer addresses in the last column are SDK unles
 also given):
 
 | Variable | Backing state and read-back (SDK / game) `[S]` | Event producer / later consumer (SDK addresses `[S]`) |
-|---|---|---|
+| --- | --- | --- |
 | `_TEXT` | `text_ctx+0x38` is a `char*` pointing to the text byte buffer (text context global `[0x7e0584]` SDK / `[0x7e4534]` game); string-evaluator switch index `100` (`0x41deae` inside helper `0x41de04` on SDK, jump table `0x56d5f0[100]`) copies bytes from `[text_ctx+0x38]` | Text output adds char cursor `text_ctx+0x68` to base (`0x404afc`); `LET` does not move cursor |
 | `_TEXT_FLAG` | `text_ctx+0x3c` parallel per-character style/flag pointer (string-evaluator switch index `101` at `0x41de97` inside helper `0x41de04` on SDK, jump table `0x56d5f0[101]`, copies bytes from `[text_ctx+0x3c]`) | Text output reads flag byte at character offset (including `'2'` full-pitch branches in `0x404afc`) |
 | `_WINDOW_EXEC_MIN` | byte `0x7e0698` / `0x7e464c` (verified in store bytes above); read `0x4422d7` | OS handler writes at `0x4524a1`; script polls and clears |
@@ -481,7 +485,13 @@ also given):
 
 Remaining 9 variable names and site counts `[C]` (`5 + 21 + 2 + 4 + 2 + 2 + 2 + 11 + 2 = 51`):
 `_INP` (5), `_MOUSE_L` (21), `_MOUSE_R` (2), `_KEY_H` (4), `_KEY_F7` (2), `_KEY_F12` (2), `_KEY_BS`
-(2), `_KEY_ENTER` (11), `_KEY_SPACE` (2). `LET` maps ordinary key/button IDs through table byte `[ebp + 0x6658c3]` on SDK (`0x43f303` `movzx eax, byte ptr [ebp + 0x6658c3]`) and `[ebp + 0x667663]` on game (`0x43ffdf` `movzx eax, byte ptr [ebp + 0x667663]`) and calls common store helper `0x43f4b4` (SDK) / `0x440190` (game) at `0x43f316` SDK / `0x43fff2` game (all addresses verified in exact instruction-start sets `[S]`). `_INP` entry is `0x43f3a3` (SDK) / `0x44007f` (game): `_INP` index guard at `0x43f3a3`–`0x43f3aa` (`sub edi, 0; jl skip` then `or edi, ebx; je skip` on index register pair `edi:ebx`) skips `call 0x43f4b4` at `0x43f3b8` when the signed index is negative or zero (`je`/`jl` → `0x43f3ce` read-back). Harness vector confirms index `0` leaves initial value `7` unchanged (`[U]`).
+(2), `_KEY_ENTER` (11), `_KEY_SPACE` (2). `LET` maps ordinary key/button IDs through table byte `[ebp + 0x6658c3]` on
+SDK (`0x43f303` `movzx eax, byte ptr [ebp + 0x6658c3]`) and `[ebp + 0x667663]` on game (`0x43ffdf` `movzx eax, byte ptr
+[ebp + 0x667663]`) and calls common store helper `0x43f4b4` (SDK) / `0x440190` (game) at `0x43f316` SDK / `0x43fff2`
+game (all addresses verified in exact instruction-start sets `[S]`). `_INP` entry is `0x43f3a3` (SDK) / `0x44007f`
+(game): `_INP` index guard at `0x43f3a3`–`0x43f3aa` (`sub edi, 0; jl skip` then `or edi, ebx; je skip` on index register
+pair `edi:ebx`) skips `call 0x43f4b4` at `0x43f3b8` when the signed index is negative or zero (`je`/`jl` → `0x43f3ce`
+read-back). Harness vector confirms index `0` leaves initial value `7` unchanged (`[U]`).
 
 Backing storage `[S]`: signed 64-bit counters at `0x661740[index]` (SDK) / `0x6634e0[index]` (game)
 and per-counter state byte at `0x661340[index]` (SDK) / `0x6630e0[index]` (game) — both game addresses
@@ -500,10 +510,12 @@ SDK-only instruction addresses). Input processing updates counters at `0x4517c4`
 in both builds' instruction-start sets) and state/value at `0x4517f4`/`0x451814` (SDK instruction
 addresses). `LET` does not synthesize a key/click, flush the queue, or modify hardware state.
 
-All 51 sites `[C]` (`script pc/line = RHS` with evaluated constant RHS; the four `_INP` sites with value `11` store RHS expression bytes `42 01 00 10 42 01 00 05 2d 01 00 00` — i8 literal tag `0x42` values `0x10 = 16` and `5` joined by tag `0x2d` (`45`, subtraction) = `16 − 5 = 11` — verified from `system_lets.tsv` `rhs` field):
+All 51 sites `[C]` (`script pc/line = RHS` with evaluated constant RHS; the four `_INP` sites with value `11` store RHS
+expression bytes `42 01 00 10 42 01 00 05 2d 01 00 00` — i8 literal tag `0x42` values `0x10 = 16` and `5` joined by tag
+`0x2d` (`45`, subtraction) = `16 − 5 = 11` — verified from `system_lets.tsv` `rhs` field):
 
 | Variable | Count | Sites and RHS |
-|---|---:|---|
+| --- | ---: | --- |
 | `_INP` | 5 | es_sprite 1017/1373, 1020/1374, 1023/1375, 1026/1376 = 11; es_button 2751/3931 = 2 |
 | `_MOUSE_L` | 21 | es_sprite 1128/1477 = 2; es_log 235/527, 257/632 = 3; es_scenario 104/225, 507/1413 = 2; es_vomode 381/730, 413/797, 445/903, 467/1016 = 3; es_eris 61/129, 76/157, 91/185, 106/213, 127/255, 148/287, 171/323, 207/372 = 5; es_txexec 66/77 = 3; es_button 2787/4006, 2859/4108 = 2; es_button 2929/4273 = 0 |
 | `_MOUSE_R` | 2 | es_scenario 508/1414, es_text 2224/3829 = 3 |
@@ -521,13 +533,13 @@ as system-variable counter writes (`[P]`).
 #### 15.4.2 Complete `LET` dispatch and read-back [U]
 
 `run_let_vectors.py` produced `let_command_vectors.json` (**14 cases**) and
-`let_command_vectors_game.json`; `let_command_vectors_game_diff.json` records **`identical_cases:
-14, compared_cases: 14, differing_leaves: 0`** (14/14 identical on game). Twelve cases use real left
+`let_command_vectors_game.json`; `let_command_vectors_game_diff.json` records **`identical_cases: 14, compared_cases:
+14, differing_leaves: 0`** (14/14 identical on game). Twelve cases use real left
 and right expression packets and evaluators; two `_INP` cases control only the left-value result
 (slot `122` plus index) and then run the real `_INP` branch and store.
 
 | Case `[U]` | Write path and immediate read-back |
-|---|---|
+| --- | --- |
 | `_MENUCODE = 0x123` / `= 1.9` | `0x123` stored; `1.9` converted to `1` |
 | `_WINDOW_EXEC_MIN/CLOSE/CAPTION = 0` | Each nonzero byte → `0` |
 | `_KEYLAST / _MOUSELAST = 0` | Each nonzero latch → `0` |
@@ -544,8 +556,8 @@ closing the `LET → event producer → script read` loop on both builds:
 - `let_then_event_increment`: `_MOUSE_L` mapped to counter `5` with state `2`: `LET = 3` stores `3`
   (`after_let: 3`); producer `0x4517dc(5)` increments it to `4` (`after_producer: 4`, `counter: 4`,
   `state: 2`, `producer: '0x4517dc'`).
-- `reset_then_decrement`: producer `0x4517f4(5)` sets counter `-1` and state `0` (`after_reset:
-  [-1, -1, 0]`); `0x4517c4(5)` then decrements to `-2` (`after_decrement: [-2, -2, 0]`,
+- `reset_then_decrement`: producer `0x4517f4(5)` sets counter `-1` and state `0` (`after_reset: [-1, -1, 0]`);
+  `0x4517c4(5)` then decrements to `-2` (`after_decrement: [-2, -2, 0]`,
   `producers: ['0x4517f4', '0x4517c4']`).
 - `generic_event_leaves_latches`: generic event on counter `5` leaves dedicated `KEYLAST`/`MOUSELAST`
   latches at their prior `0x7f = 127` values (`keylast: 127, mouselast: 127`) — paths never alias.
@@ -610,7 +622,7 @@ variable store, evaluator table). Where a `*_game.json` or `*_game_diff.json` is
 `[S]` static cross-check on game. Full handler addresses per build are in §3.1 and globals in §1.
 
 | Command / subsystem | Verified behavior | Evidence `[U]` (and parity scope) |
-|---|---|---|
+| --- | --- | --- |
 | **`VARACT`** (309 corpus sites `[C]`) | `DIMSIZE=n` reallocates and zero-fills on growth, truncates on shrink (`+=`/`-=` adjust size). `PUSH=n` shifts right from 0-based `n` and zeroes slot `n`; `POP=n` shifts left and zeroes tail (string arrays same). `COPY`/`CUT` with `POS`/`LENGTH` count **CP932 characters** (1-based; `POS=0` acts as `1`). `UPPER`/`LOWER` fold ASCII half-width letters only. `UPPER2`/`LOWER2` use CRT `CharUpperA`/NLS — host NLS boundary; port `fullwidth_case` is a port contract for Japanese NLS (`[P]`). | `p1_var_save_vectors.json` and `p1_var_save_vectors_game.json`; `p1_var_save_vectors_game_diff.json` has **`differing_leaves: 0`** (`[U]` both builds, `varact` game twin `0x44d3b8`). |
 | **`VARINFO`** (114 corpus sites `[C]`) | `LENGTH` counts CP932 characters; `STRTYPE` returns `1` (single-byte first char) or `2` (double-byte), with empty string raising `0x18c4a`; `SEARCH` with `STR`/`NO` scans 1-D string array from 0-based `NO` returning index or `−1`. | `p1_var_save_vectors.json`, `p1_var_save_vectors_game.json` (`differing_leaves: 0` — `[U]` both builds; game `varinfo` twin `0x44ed04`). |
 | **SAVE arrays** | Slot header `[0,1,0,0]` + `u32(comp_len)` + `u32(raw_len)` followed by zlib stream over `u32(vtype) u32(ndims) u32 dims[] u32(payload_len) payload` (SDK serializer `0x445b34` + zlib `0x482b04`; game serializer `0x446a6c` (`save_serializer` twin) + zlib `0x484eb0` — all four verified as exact instruction starts in their respective PE `[S]`). 2-D `INT`, 1-D `FLT`, 1-D `STR` (CP932 and empty) round-trip exactly. | `p1_var_save_vectors.json`, `p1_var_save_vectors_game.json` (`differing_leaves: 0` — `[U]` both builds; thumbnail `.sd` slot header difference is separate, §9). |
@@ -630,8 +642,8 @@ variable store, evaluator table). Where a `*_game.json` or `*_game_diff.json` is
   Keywords (`ysc.ybn` slot `55`, 11 keywords with `kind`/`flag` verified `[S]`): `0 MODE` (`kind = 4`
   range `0..2` — so `MODE` `>2` or `<0` is rejected by the **decoder** with `0x18a88` before handler
   entry), `1 TIME` (`kind = 1` `>=0`), `2 MOVE` (`kind = 3` `0..1`), `3 CLICK` (`kind = 3`), `4 WHEEL`
-  (`kind = 3`), `5 X` (`kind = 26` client width), `6 Y` (`kind = 27` client height), `7 CURSOR` (`kind
-  = 12` `0..256`), `8 HX` (`kind = 12` `0..256`), `9 HY` (`kind = 12` `0..256`), `10 ID` (`flag = 1`
+  (`kind = 3`), `5 X` (`kind = 26` client width), `6 Y` (`kind = 27` client height), `7 CURSOR` (`kind = 12` `0..256`),
+  `8 HX` (`kind = 12` `0..256`), `9 HY` (`kind = 12` `0..256`), `10 ID` (`flag = 1`
   string). Handler `[S]` (`0x443374` SDK / `0x4440a4` game, slot `55` both): `MODE=0`
   (`0x4433be`–`0x4433e8`) if `[0x59675c] == 1` sets cursor flag `[0x7e05dc] = 2` and clears
   `[0x59675c]`, sets `win[+0x2b9]` and bytes `[0x596764]` and `[0x596760]` to `0`; `MODE=1` branch at
@@ -650,7 +662,6 @@ variable store, evaluator table). Where a `*_game.json` or `*_game_diff.json` is
   `0x443630`/`0x443647`); `ID` builds custom cursor from asset name (`0x443662` onwards, string slot
   `[0x660b00]`). `X`/`Y` store window cursor position and warp cursor via Win32 APIs. Port
   `InputState::apply_mouse`, `cursor_frame` follow (`[P]`).
-
 
 **MATH and MATH3D details (`[S, U, P]`):**
 
@@ -676,7 +687,6 @@ variable store, evaluator table). Where a `*_game.json` or `*_game_diff.json` is
   models game projection explicitly rather than comparing SDK vs game exes. `INT` outputs truncate via
   x87 (`fistpll` with RC truncation).
 
-
 #### 15.6.1 The remaining-command suite (`run_p2_remaining_commands.py`) [U, S]
 
 `p2_remaining_commands.json` and `p2_remaining_commands_game.json` each have **23 top-level command
@@ -689,6 +699,7 @@ strings (not executed values). On game all 23 run via startup handler table (`PR
 `SYSTEMINFO` slot `77`).
 
 Game parity from `p2_remaining_commands_game_diff.json` (`[U]`):
+
 - Summary fields in JSON: `identical_cases: 20, compared_cases: 21, differing_leaves: 3` (note: these
   summary counters count only the 21 shared command groups; `PRODUCT` and `SYSTEMINFO` entries in the
   same file carry `{"skipped": ...}` markers). Per-group `identical` flags: **20 of 21 shared groups
@@ -711,7 +722,11 @@ list is explicitly shown; decimal error codes verified against `yse.ybn` (`[S]`)
     intact), `global_writes: []` — explicit stub `0x4905c0` / game `0x445bf0` (`xor eax, eax; ret`).
     Contrast with *unassigned* handler-table slots which point to default error handler `0x4514f0` /
     game `0x452d28` reporting `0xdbbd2` = `900050` and returning `-1` (§3).
-  - `END` (`0x4394dc` SDK / `0x439554` game, slot `12` both): `(none)` writes byte `1` at `0x7e05e8` (`0x439505` `mov byte ptr [0x7e05e8], 1`; `gw` shows `[0]→[1]`), `ret = 0`; `END[RESTART]` also writes the low byte of the `RESTART` keyword value to `0x7e0284` (`0x439500` `mov byte ptr [0x7e0284], al` — vector used `RESTART=1` so `gw` lists `[0]→[1]` at `0x7e0284` plus `0x7e05e8`), `ret = 0`. Game twins verified in game disassembly: `[0x7e4224]` (`0x439578`) for `RESTART` and `[0x7e459c]` (`0x43957d`) for the end flag (`[S, U]`).
+  - `END` (`0x4394dc` SDK / `0x439554` game, slot `12` both): `(none)` writes byte `1` at `0x7e05e8` (`0x439505` `mov
+    byte ptr [0x7e05e8], 1`; `gw` shows `[0]→[1]`), `ret = 0`; `END[RESTART]` also writes the low byte of the `RESTART`
+    keyword value to `0x7e0284` (`0x439500` `mov byte ptr [0x7e0284], al` — vector used `RESTART=1` so `gw` lists
+    `[0]→[1]` at `0x7e0284` plus `0x7e05e8`), `ret = 0`. Game twins verified in game disassembly: `[0x7e4224]`
+    (`0x439578`) for `RESTART` and `[0x7e459c]` (`0x43957d`) for the end flag (`[S, U]`).
   - `SAVEEND` (`(none)`), `MOVIEEND` (`(none)`), `SOUNDEND` (`ID`), `YMVEND` (`(none)`): all `ret = 0`,
     `global_writes: []`, `vars: {}` (for `SOUNDEND` case `vars` unchanged).
   - **`FLASHEND` (`(none)`):** `ret: null` — stops at `user32.dll!DestroyWindow` import fetch at
@@ -740,7 +755,10 @@ list is explicitly shown; decimal error codes verified against `yse.ybn` (`[S]`)
     (`0x18b82` = `101250`, `yse.ybn` `指定したレイヤ[ID=%s] が見つかりません` — distinct hex `0x18b78`).
 - **`MOVIE`, `CLIPACT`, `TRAY` `[U]` (`identical: true` on game):**
   - `MOVIE`: `VOLUME` `ret = 0`; `PLAY` `ret = 0` (`PLAY` keyword slot untouched); `X+Y+SX+SY` `ret = 0`
-    and writes dwords at `0x7e050c`, `0x7e0510`, `0x7e0514`, `0x7e0518` on SDK (`MOVIE` handler `0x443b7c` writes them, e.g. `0x443bd6` / `0x443d03` reference `0x7e050c`) from `0` to `1` — game globals `0x7e44bc`, `0x7e44c0`, `0x7e44c4`, `0x7e44c8` verified in game `MOVIE` handler `0x4448ac` (`0x444906`/`0x444946`/`0x444986`/`0x4449c6` stores) (`[S]`); `FILE` has **`ret: null`** with `external` kind `object`,
+    and writes dwords at `0x7e050c`, `0x7e0510`, `0x7e0514`, `0x7e0518` on SDK (`MOVIE` handler `0x443b7c` writes them,
+    e.g. `0x443bd6` / `0x443d03` reference `0x7e050c`) from `0` to `1` — game globals `0x7e44bc`, `0x7e44c0`,
+    `0x7e44c4`, `0x7e44c8` verified in game `MOVIE` handler `0x4448ac` (`0x444906`/`0x444946`/`0x444986`/`0x4449c6`
+    stores) (`[S]`); `FILE` has **`ret: null`** with `external` kind `object`,
     `fault: read` (null/unloaded media object dereference — external boundary).
   - `CLIPACT`: `TEXT` (get) `ret = 0`; `TEXT+SET` has **`ret: null`** stopping at import
     `kernel32.dll!GlobalAlloc` fetch (`site_offset: 113`, arg `flags = 0x42 = 66`) — clipboard memory
@@ -772,7 +790,8 @@ list is explicitly shown; decimal error codes verified against `yse.ybn` (`[S]`)
     `COM+LET`, `COM+LET+PINT`, `COM+LET+PSTR` all record **`ret: null`** with `errors: []`, `LET` still
     at `-999`, and `external` kind `object`, `fault: read` — they stop at an external COM object read
     before producing a script-visible return value. No success `[U]` result is claimed for `PRODUCT`;
-    SDK has no `PRODUCT` command; SDK slot **98** is the compiler placeholder `");"` whose 32 keywords are all named `");"`, while game places `PRODUCT` at slot 99 and `SYSTEMMODE` at slot 100 (§3.1–§3.2).
+    SDK has no `PRODUCT` command; SDK slot **98** is the compiler placeholder `");"` whose 32 keywords are all named
+    `");"`, while game places `PRODUCT` at slot 99 and `SYSTEMMODE` at slot 100 (§3.1–§3.2).
   - `SYSTEMINFO` (game handler `0x449594`, 5 keywords `SCRIPTFILE`, `SCRIPTNUM`, `TEXTNUM`, `NO`,
     `LET`): all 3 game cases (`NO+LET+SCRIPTNUM`, `NO+LET+TEXTNUM`, `LET+SCRIPTFILE`) record
     **`ret: null`** at an external `object` read boundary (`LET` remains `-999` in JSON). Static
@@ -797,7 +816,9 @@ in §4).
 
 - **Write (`TASKINFO` → string variable):** handler `0x449f8c` (SDK) / `0x44b2e0` (game) (SDK command
   slot `79`, game slot `80`). `LET` (`kw` index `1`) supplies the destination variable index `esi` and
-  variable index `esi` and context value from the `LET` lvalue arrays (`[pos*4 + lvalue_a]` and `[pos*4 + lvalue_b]`, where `lvalue_a` = `0x6605a0` SDK / `0x662340` game and `lvalue_b` = `0x660740` SDK / `0x6624e0` game per §1.1; game instructions `0x44b30d`/`0x44b314`). Target task `ctx` (`ebx`) is the current
+  variable index `esi` and context value from the `LET` lvalue arrays (`[pos*4 + lvalue_a]` and `[pos*4 + lvalue_b]`,
+  where `lvalue_a` = `0x6605a0` SDK / `0x662340` game and `lvalue_b` = `0x660740` SDK / `0x6624e0` game per §1.1; game
+  instructions `0x44b30d`/`0x44b314`). Target task `ctx` (`ebx`) is the current
   task's `ctx` when `ID` is absent (`[0x7e04c4]` SDK / `[0x7e4474]` game, `0x449fdf` / `0x44b333`) or
   the matched task node's `ctx` `[node + 0x34]` when `ID` selects a task (`0x44a0fc` / `0x44b450`).
   At the `SCRIPTPOS` check (`0x44a260` / `0x44b5b4` — reads `byte [kw_table + 19]`, testing only that
@@ -847,8 +868,8 @@ in §4).
 - All scalar/vector fields after byte 7 are packed as consecutive **2-character groups** where each
   byte `b` (`0..255`) becomes two ASCII chars `('a' + ((b >> 4) & 0xF))`, `('a' + (b & 0xF))`.
   A 32-bit integer `v` occupies four groups (8 chars) in **most-significant byte first** order
-  (`v >> 24`, `v >> 16`, `v >> 8`, `v`; verified `ret_pc = 0xDEADBEEF` encodes as `'n' 'o' 'k' 'n' 'l'
-  'o' 'o' 'p'`, i.e. groups `0xDE 0xAD 0xBE 0xEF`). Loop counters (`counter`, `limit`, `i64` at
+  (`v >> 24`, `v >> 16`, `v >> 8`, `v`; verified `ret_pc = 0xDEADBEEF` encodes as `'n' 'o' 'k' 'n' 'l' 'o' 'o' 'p'`,
+  i.e. groups `0xDE 0xAD 0xBE 0xEF`). Loop counters (`counter`, `limit`, `i64` at
   `+0x798`/`+0x998`) serialize **only their low 32 bits** (`i64` high dword discarded on write); on
   read the 32-bit value is sign-extended with `cdq` to `i64` (`0x44927b`/`0x44930b` SDK).
 - Field order and character widths (in characters, after the 8-byte header):
@@ -865,8 +886,8 @@ in §4).
      field and one group per byte, MSB byte first within each field), loop counter `edx` runs
      `0 … signed8(D_byte) − 1` (`cmp edx, ebx` `jl` with `ebx = movsx byte [ctx+0x24d]` at
      `0x44908f`–`0x4490a3` SDK). Frame-relative fields: bytes `0` (`chars 0..1`) = `if_snap`
-     `ctx[0x24e + i]`; byte `1` (`chars 2..3`) = `loop_snap` `ctx[0x28e + i]`; bytes `2..5` (`chars
-     4..11`) = `ret_pc` `ctx[0x2d0 + 4*i]` (`u32`); bytes `6..9` (`chars 12..19`) = `ret_script`
+     `ctx[0x24e + i]`; byte `1` (`chars 2..3`) = `loop_snap` `ctx[0x28e + i]`; bytes `2..5` (`chars 4..11`) = `ret_pc`
+     `ctx[0x2d0 + 4*i]` (`u32`); bytes `6..9` (`chars 12..19`) = `ret_script`
      `ctx[0x3d0 + 2*i]` zero-extended to `u32` (`movzx` word read on serialize, `0x44aafd` SDK).
      `DESER` reads `if_snap` (`chars 0..1`), `loop_snap` (`chars 2..3`), `ret_pc` (`chars 4..11`, full
      `u32`), and the **low 16 bits** (`chars 16..19`) into `word [ctx + 0x3d0 + 2*i]` (`0x449087`), and
@@ -899,10 +920,11 @@ and a chosen GOSUB depth byte `D_byte` whose frames carry `if_snap = f_i`, `loop
   `D_byte` for `0 <= D_byte <= 127` and **`0` for `128 <= D_byte <= 255`** (negative `signed8` skips
   the frame loop; supplying extra frames shifts `loop_depth`/tail alignment and causes a mismatch).
 
-**Measured `DESER` / `TASK` write results for `ctx+0x24d` and downstream `GOSUB` behavior (`[U]` both builds, identical outputs):**
+**Measured `DESER` / `TASK` write results for `ctx+0x24d` and downstream `GOSUB` behavior (`[U]` both builds, identical
+outputs):**
 
 | Encoded `D_byte` | `DESER` frame loop iterations (`signed8` bound) | `ctx+0x24d` after `DESER` / `TASK` | `TASK` handler return | Subsequent `GOSUB` call result (`pre_D` = value in `ctx+0x24d`) |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | `0` | `0` | `0` | `0` (when string/script valid) | Pushes slot `0` at `+0x2d0 + 4*0`; `ctx+0x24d` → `1`; returns `0` |
 | `1`…`62` | `D_byte` (`1`…`62` frames, indices `0`…`D_byte − 1`) | `D_byte` | `0` | Normal push: `ctx+0x24d` → `D_byte + 1`; returns `0` |
 | `63` | `63` frames (indices `0`…`62`) | `63` | `0` | Rejected before stack write by `pre_D + 1 == 64` (`je 0x43e206` SDK / `0x43ead2` → `0x43eee2` game); reports `101600` (`0x18ce0`), returns **`-1`**, leaves `ctx+0x24d = 63` and `ctx->pc` unchanged |
@@ -912,8 +934,8 @@ and a chosen GOSUB depth byte `D_byte` whose frames carry `if_snap = f_i`, `loop
 
 - Parameter slots during these `GOSUB` calls use the **signed** `ecx` value (`pre_D` from `movsx ecx`
   at `0x43dde9` SDK, saved to `[esp+0xc]`): `PINT` position `pos` base is `+0xba0 + 88*(signed8(pre_D)+1)
-  + 8*pos` (measured for `pos = 1`, `kw_table[1] = 2`: `pre_D = 0 → ctx+0xc00`, `1 → +0xc58`,
-  `62 → +0x2150`, `64 → +0x2200`, `128 → ctx − 0x2000`, `255 → ctx + 0xba8`, identical on both builds).
+  - 8*pos` (measured for `pos = 1`,`kw_table[1] = 2`:`pre_D = 0 → ctx+0xc00`,`1 → +0xc58`,`62 → +0x2150`,`64 →
+    +0x2200`,`128 → ctx − 0x2000`,`255 → ctx + 0xba8`, identical on both builds).
 - **`GO` interaction (`[S]`):** `GO` handler `0x43dc28` (SDK) / `0x43e904` (game) reads `pre_D` with
   `movsx` (`0x43dcaf` SDK) and indexes the GOSUB IF/LOOP snapshot arrays as `byte [ctx + pre_D + 0x24d]`
   (`0x43dcba` SDK) and `byte [ctx + pre_D + 0x28d]` (`0x43dcca` SDK; game `movzx esi, byte [edi+ebp+0x24d]`
@@ -947,7 +969,7 @@ Static instruction counts `[S]` (from `p0_fpcw_vectors.json` per-build subobject
 `game_euphoriaHD_exe`, verified against exact instruction starts):
 
 | Item | SDK `yu-ris.exe` | Game `euphoriaHD.exe` |
-|---|---|---|
+| --- | --- | --- |
 | `fldcw` sites | **462** (`fldcw_frame_slot` **456** + `fldcw_absolute` **6**) | **490** (`fldcw_frame_slot` **484** + `fldcw_absolute` **6**) |
 | `fnstcw` sites | **238** | **252** |
 | `fninit` (`state_resets`) | **0** | **0** |
@@ -962,8 +984,8 @@ Static instruction counts `[S]` (from `p0_fpcw_vectors.json` per-build subobject
   reduction and restoring afterwards. Frame-slot `fldcw` sites are compiler `fistp` save/truncate/
   restore pairs (`fldcw` from `[esp+...]` stack slot after `fnstcw`).
 - CRT initialization (`crt_fp_initializer` in JSON `[S]`, dynamic Unicorn runs `[U]`): SDK leaf
-  `0x45f390` (`__xi_a` first entry at `xi_a = 0x596e48`, `startup_call = 0x45ffde`, `pc53_helper =
-  0x463bae` which executes `push 0x30000; push 0x10000; call 0x469cbc`); game leaf `0x461770`
+  `0x45f390` (`__xi_a` first entry at `xi_a = 0x596e48`, `startup_call = 0x45ffde`, `pc53_helper = 0x463bae` which
+  executes `push 0x30000; push 0x10000; call 0x469cbc`); game leaf `0x461770`
   (`xi_a = 0x597e48`, `startup_call = 0x4623be`, `pc53_helper = 0x465f7e` which executes
   `push 0x30000; push 0x10000; call 0x46c08c`). `WinMainCRTStartup` runs `__xi_a[0]` before `WinMain`,
   calling `_control87(_PC_53, _MCW_PC)` (`0x10000`/`0x30000`) and `fnclex`.
@@ -994,6 +1016,7 @@ separately because the address sets differ between builds):
   mask `0x30000`/`0xb001f`.
 
 Dynamic `_controlfp` runs from starting control word `0x027F` (`dynamic.controlfp_from_0x027f` `[U]`):
+
 - `(new = 0x0, mask = 0x30000)` (key `"0x0,0x30000"`, i.e. `_PC_64`) → **`0x37f` (`0x037F`)**.
 - `(new = 0x10000, mask = 0x30000)` (`_PC_53`) → **`0x27f` (`0x027F`)**.
 - `(new = -1, mask = 0x8001f)` → **`0x27f` (`0x027F`)**.
@@ -1009,7 +1032,7 @@ Float evaluator `0x41d940` (SDK) / `0x41de24` (game) and rotation kernel `0x434a
 dynamic groups, **not** the differing static `fldcw`/`fnstcw` address counts). Exact values `[U]`:
 
 | Control word | `0.1+0.2` | `123456789.0*1.0` | `1.0/3.0` | `-7.9-2.9` | `0.1*0.2` | Rotation 4×4 at 45° |
-|---|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- | --- |
 | `0x0000` (`unicorn_reset_word_0x0000`) | `0.30000001192092896` | `123456792.0` | `0.3333333432674408` | `-10.800000190734863` | `0.019999999552965164` | `source_pixels_drawn: []`, `zero_pixels: 16`, `fixed_point_sin: 46340`, `corner_k0: 2` (draws nothing — precision loss collapses transform) |
 | `0x027F` (`crt_word_0x027f`) | `0.30000000000000004` | `123456789.0` | `0.3333333333333333` | `-10.8` | `0.020000000000000004` | `source_pixels_drawn: [14]`, `zero_pixels: 15`, `fixed_point_sin: 46340`, `corner_k0: 1` |
 | `0x037F` (`library_word_0x037f`) | `0.30000000000000004` (same as `0x027F`) | `123456789.0` | `0.3333333333333333` | `-10.8` | `0.020000000000000004` | same as `0x027F` (`[14]`, 15 zeros) |
@@ -1021,8 +1044,8 @@ Both builds' script arithmetic is IEEE binary64 (`f64`) under `0x027F`/`0x037F` 
 ### 15.8 `DIALOG` and `_` text-out [S, U, C, P]
 
 `p0_dialog_underscore_vectors.json` and `p0_dialog_underscore_vectors_game.json` are **3/3 groups
-`identical`** in `p0_dialog_underscore_vectors_game_diff.json` (`identical_cases: 3, compared_cases:
-3, differing_leaves: 0` — `[U]` both builds; script `run_p0_dialog_underscore.py`).
+`identical`** in `p0_dialog_underscore_vectors_game_diff.json` (`identical_cases: 3, compared_cases: 3,
+differing_leaves: 0` — `[U]` both builds; script `run_p0_dialog_underscore.py`).
 Handlers (`§3.1`): `DIALOG` `0x438b9c` (SDK) / `0x438ad0` (game) — slot **10** in both builds,
 **21 corpus sites `[C]`**; `_` `0x44e138` (SDK) / `0x44f45c` (game) — slot **94 on SDK / 95 on game**
 (`ysc.ybn` index 95 confirmed), **3,775 corpus sites `[C]`**.
@@ -1071,7 +1094,9 @@ Handlers (`§3.1` `[S]`): `WINDOW` `0x44e4f0` (SDK, slot **87**) / `0x44f814` (g
 **40 corpus sites `[C]`**; `WINDOWEND` `0x4500b0` (SDK, slot **88**) / `0x451428` (game, slot **89**),
 **0 corpus sites `[C]`** (absent from the 70 corpus-observed commands).
 
-- **`NO` mapping and defaults `[S]`:** `NO` (`WINDOW` kw slot `0`, `kind = 28` 64-bit signed `0..3` — `< 0` fails with `0x18b64` (`101220`) and `>= 4` fails with `0x18b5a` (`101210`) per §4.1; `MINIMIZE` is `WINDOW` kw slot `14` with `kind` 3 (`0..1`) on SDK vs `kind` 4 (`0..2`) on game) maps through `u32` table `0x7e0494`
+- **`NO` mapping and defaults `[S]`:** `NO` (`WINDOW` kw slot `0`, `kind = 28` 64-bit signed `0..3` — `< 0` fails with
+  `0x18b64` (`101220`) and `>= 4` fails with `0x18b5a` (`101210`) per §4.1; `MINIMIZE` is `WINDOW` kw slot `14` with
+  `kind` 3 (`0..1`) on SDK vs `kind` 4 (`0..2`) on game) maps through `u32` table `0x7e0494`
   (SDK) / `0x7e4444` (game — verified at `0x45016e` SDK `mov ecx, [edi*4 + 0x7e0494]` and game
   `0x4514e6` `mov ecx, [edi*4 + 0x7e4444]`, where `−1` = no bound window). Window init (`0x458458`
   SDK) sets `A = 256`, `CLOSEMODE = 1`, `MINMODE = 1`, `MAXMODE = 1` when `NO == 0` else `0` and copies title
