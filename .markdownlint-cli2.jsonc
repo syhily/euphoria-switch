@@ -8,12 +8,8 @@
     },
     "MD024": {
       "siblings_only": true
-    },
-    "local-hr-blank-lines": true
+    }
   },
-  "customRules": [
-    "./tools/markdownlint-hr-blank-lines.mjs"
-  ],
   "overrides": [
     {
       "filter": ["docs/translate/**"],

@@ -60,7 +60,7 @@ concurrently (`--test-threads=1`).
 Install pre-commit once (`brew install pre-commit` or `pipx install pre-commit`), then enable it once
 per clone with `pre-commit install`. Hooks in `.pre-commit-config.yaml` run `cargo fmt --all --check`,
 `cargo clippy --workspace --all-targets --locked --quiet -- -D warnings`, `markdownlint-cli2` on all Markdown files
-(rules and custom rules are configured in `.markdownlint-cli2.jsonc`), and translation-contract checks when
+(rules are configured in `.markdownlint-cli2.jsonc`), and translation-contract checks when
 `docs/translate/contracts/*.md` files are staged. Hooks only see staged content.
 
 ## Code and test layout
