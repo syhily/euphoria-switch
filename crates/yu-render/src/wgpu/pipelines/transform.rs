@@ -4,6 +4,7 @@ use crate::wgpu::device::GpuContext;
 use crate::wgpu::device::code;
 use crate::wgpu::pipelines::PipelineCache;
 use crate::wgpu::pipelines::layout::fullscreen_pipeline;
+
 impl PipelineCache {
     pub fn ensure_transform_pipeline(&mut self, ctx: &GpuContext) -> Result<(), Diag> {
         if self.transform_pipeline.is_some() {

@@ -8,6 +8,7 @@ use crate::face::ResolvedFace;
 use crate::source::FaceRecord;
 use crate::source::FontSource;
 use crate::style::Italic;
+
 impl FontSource {
     pub fn resolve_style(&self, face: FaceId, bold: bool, italic: Italic) -> Result<ResolvedFace, Diag> {
         let base = self.record(face)?;

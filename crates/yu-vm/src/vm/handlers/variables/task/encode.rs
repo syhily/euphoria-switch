@@ -6,6 +6,7 @@ use crate::scriptpos;
 use crate::vm::ExecState;
 use crate::vm::Vm;
 use crate::vm::VmError;
+
 impl Vm {
     pub(crate) fn encode_scriptpos(&self, exec: Option<&ExecState>, sid: u32, pc: u32) -> Result<Vec<u8>, VmError> {
         let fallback;

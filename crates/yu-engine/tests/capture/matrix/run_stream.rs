@@ -43,6 +43,7 @@ use crate::matrix::step::check_state;
 use crate::matrix::step::compare;
 use crate::matrix::step::empty_store;
 use crate::matrix::step::send_step_model;
+
 impl Runner {
     pub(super) fn run_stream(
         &mut self,

@@ -14,6 +14,7 @@ use super::Value;
 use super::json;
 use super::key;
 use super::translation;
+
 impl Review {
     pub(crate) fn effective(&self, mut choices: Choices, commit: bool, target: Target) -> Result<Choices> {
         if self.opt.pr.is_none() {

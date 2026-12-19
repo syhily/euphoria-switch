@@ -10,6 +10,7 @@ use crate::vm::Cmd;
 use crate::vm::ExecState;
 use crate::vm::Vm;
 use crate::vm::VmError;
+
 impl Vm {
     pub(crate) fn op_systeminfo(&mut self, st: &ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
         let mut target: Option<crate::expr::LValue> = None;

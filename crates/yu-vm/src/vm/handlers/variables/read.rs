@@ -7,6 +7,7 @@ use crate::value::VarRef;
 use crate::vm::ExecState;
 use crate::vm::Vm;
 use crate::vm::VmError;
+
 impl Vm {
     pub(crate) fn read_string_var<'a>(
         &'a self,

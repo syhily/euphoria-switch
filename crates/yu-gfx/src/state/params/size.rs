@@ -5,6 +5,7 @@ use crate::layer::EngineValue;
 use crate::layer::Layer;
 use crate::layer::LayerKind;
 use crate::layer::SizeU32;
+
 pub(super) fn resolve_layer_size(
     layer: &mut Layer,
     sx: Option<i64>,

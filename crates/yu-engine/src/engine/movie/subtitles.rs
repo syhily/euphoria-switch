@@ -1,5 +1,6 @@
 use crate::engine::Engine;
 use crate::engine::SUBTITLE_KEY;
+
 impl Engine {
     pub(crate) fn sync_subtitles(&mut self, _now_ms: u64) {
         if !self.subtitles_checked {

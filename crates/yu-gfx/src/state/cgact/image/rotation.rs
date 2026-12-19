@@ -6,6 +6,7 @@ use super::ImageAction;
 use super::LayerId;
 use super::SurfaceEdit;
 use crate::op::ImageOpInput;
+
 impl GfxState {
     pub(crate) fn try_fast_rotation(&mut self, input: &ImageOpInput<'_>, target: &Option<LayerId>) -> Option<()> {
         let action = &input.action;

@@ -7,6 +7,7 @@ use crate::host_ui::DialogButtons;
 use crate::host_ui::DialogIcon;
 use crate::json;
 use crate::json::Value;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum HostDialogSource {
     Script,

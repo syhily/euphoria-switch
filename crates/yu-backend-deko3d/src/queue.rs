@@ -23,6 +23,7 @@ use crate::shared::Shared;
 use crate::stats;
 use crate::surface::Surface;
 use crate::texture::Texture;
+
 // External constraint: wgpu-hal trait signatures include parameters that deko3d does not consume.
 #[allow(unused_variables)]
 impl hal::Queue for Queue {

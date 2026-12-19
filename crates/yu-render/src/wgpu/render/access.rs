@@ -7,6 +7,7 @@ use crate::wgpu::Surface;
 use crate::wgpu::VertexBufferSlot;
 use crate::wgpu::WgpuRenderer;
 use crate::wgpu::device;
+
 impl WgpuRenderer {
     #[must_use]
     pub fn screen_target(&self) -> Option<(u64, u32, u32, &wgpu::Texture)> {

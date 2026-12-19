@@ -7,6 +7,7 @@ use crate::decode::Pcm;
 use crate::decode::display;
 use crate::error;
 use crate::error::code;
+
 pub(super) fn decode_opus(name: &[u8], bytes: &[u8]) -> Result<Pcm, Diag> {
     let mut reader = opus_pure::OggOpusReader::new(Cursor::new(bytes)).map_err(|e| {
         error::recoverable(

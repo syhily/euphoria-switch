@@ -8,6 +8,7 @@ use yu_vm::value::Value;
 use crate::arg;
 use crate::call;
 use crate::screen_copy_table;
+
 pub(super) fn ea_canvas(table: &ParamTable, id: &[u8]) -> VmEvent {
     call(
         1,

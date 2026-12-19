@@ -3,6 +3,7 @@ use std::collections::BTreeMap;
 use crate::json::Value;
 use crate::uif::api_mask::read_exact;
 use crate::uif::api_mask::read_i32;
+
 pub(super) fn bson_document(bytes: &[u8], at: usize) -> Result<(Value, usize), String> {
     let length = read_i32(bytes, at, bytes.len())?;
     if length < 5 {

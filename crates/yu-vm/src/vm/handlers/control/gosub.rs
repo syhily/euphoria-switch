@@ -13,6 +13,7 @@ use crate::vm::handlers::GOSUB_MAX_CALLS;
 use crate::vm::handlers::helpers::checked_param_index;
 use crate::vm::handlers::helpers::cp932_lossy;
 use crate::vm::handlers::helpers::windows_error;
+
 impl Vm {
     pub(crate) fn op_return(&mut self, st: &mut ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
         if st.frames.len() <= 1 {

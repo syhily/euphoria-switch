@@ -8,6 +8,7 @@ use crate::decode::display;
 use crate::decode::opus::decode_opus;
 use crate::error;
 use crate::error::code;
+
 pub(super) fn decode_ogg(name: &[u8], bytes: &[u8]) -> Result<Pcm, Diag> {
     if crate::meta::ogg_is_opus(bytes) {
         return decode_opus(name, bytes);

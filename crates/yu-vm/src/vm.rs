@@ -1,5 +1,6 @@
 mod state;
 pub use state::Vm;
+
 mod task_executor;
 impl Vm {
     pub fn input_settings(&self) -> &crate::input::InputSettings {
@@ -74,6 +75,7 @@ pub use config::HostLocalTime;
 pub use config::HostPaths;
 pub use config::MovieState;
 pub use config::VmError;
+
 pub mod frames;
 mod table_set;
 pub use frames::AotStats;
@@ -91,8 +93,10 @@ pub use frames::VaractPlan;
 pub(crate) use frames::canonical_loop_limit;
 pub use frames::loop_continues;
 pub use table_set::TableSet;
+
 mod decode;
 pub use decode::take_skip_flag;
+
 mod access;
 mod boot;
 mod events;

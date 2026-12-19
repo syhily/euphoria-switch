@@ -5,6 +5,7 @@ use crate::text::KINSOKU_PAIR_TAIL;
 use crate::text::TextStep;
 use crate::text::flag;
 use crate::text::state::TextState;
+
 impl TextState {
     pub(crate) fn layout(&mut self, now_ms: u32) -> Option<u8> {
         loop {

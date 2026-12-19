@@ -31,6 +31,7 @@ use crate::matrix::runner::Runner;
 use crate::matrix::step::empty_store;
 use crate::matrix::step_event::event;
 use crate::screen_copy_table;
+
 #[test]
 fn mismatched_mask_rejects_write_and_keeps_known_pixels() {
     let table = screen_copy_table();

@@ -8,6 +8,7 @@ fn text_cell_paint_matches_the_0474_blits() {
     use yu_test_support::evidence::get;
     use yu_test_support::evidence::int;
     use yu_test_support::evidence::nested_u8;
+
     let evidence = evidence!("bno_command_vectors.flat.tsv");
     let ink_bgra = {
         let v = nested_u8(get(&evidence, "default_drawmode0_full_cell.ink_pixel"));

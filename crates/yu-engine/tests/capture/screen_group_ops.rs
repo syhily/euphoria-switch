@@ -16,6 +16,7 @@ use crate::arg;
 use crate::call;
 use crate::cgact_transition::cgact_transition_store;
 use crate::screen_copy_table;
+
 pub(super) fn screen_group_image_op_state() -> GfxState {
     let table = screen_copy_table();
     let mut gfx = GfxState::new(table.clone(), GfxConfig::new(Viewport::new(1, 1)));
@@ -78,6 +79,7 @@ pub(super) fn soft_screen_group_image_ops_preserve_visible_layers() {
 pub(super) fn empty_visible_group_covers_its_parent_with_black() {
     use yu_test_support::evidence::get;
     use yu_test_support::evidence::ints;
+
     let evidence = evidence!("render_compositor_vectors.flat.tsv");
     let expected: Vec<[u8; 4]> = ints(get(&evidence, "r1_r2_nested_group_and_flag7e.empty_group_root_pixels"))
         .chunks(4)

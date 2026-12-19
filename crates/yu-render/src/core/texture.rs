@@ -1,5 +1,6 @@
 #[cfg(any(feature = "backend-soft", feature = "backend-wgpu"))]
 use yu_gfx::ImageTargetBase;
+
 mod budget;
 mod decode;
 mod frame;
@@ -289,6 +290,7 @@ pub(crate) fn select_base_texture<'a>(
     solid_size: Option<(u32, u32)>,
 ) -> Result<BaseTextureSpec<'a>, Diag> {
     use crate::core::report::code_diag;
+
     let recorded_texture = if layer.is_none() {
         recorded.map(|base| &base.texture)
     } else {

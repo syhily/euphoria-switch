@@ -20,6 +20,7 @@ use crate::pass::Pass;
 use crate::text::TextDraw;
 use crate::text::TextLayoutFrame;
 use crate::text::TextRun;
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct CompositorFrame {
     pub frame: u64,

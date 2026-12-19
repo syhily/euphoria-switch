@@ -10,6 +10,7 @@ use crate::source::FaceRecord;
 use crate::source::FontSource;
 use crate::source::normalize_name;
 use crate::source::parse_kern_format0;
+
 impl FontSource {
     pub(crate) fn empty_source_error() -> Diag {
         Diag::fatal(code::font::MISSING, Boundary::Platform).with_detail("system font enumeration returned zero faces")

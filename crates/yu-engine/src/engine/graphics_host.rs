@@ -1,4 +1,5 @@
 use crate::engine::trace::TraceHost;
+
 impl yu_vm::event::GraphicsHost for TraceHost {
     fn apply_event(&mut self, ev: &yu_vm::event::VmEvent) {
         if let yu_vm::event::VmEvent::DomainCall {

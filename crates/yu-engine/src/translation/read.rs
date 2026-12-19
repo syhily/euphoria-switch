@@ -7,6 +7,7 @@ use crate::translation::PendingTarget;
 use crate::translation::TranslationReport;
 use crate::translation::entry_codec;
 use crate::translation::split_name_segments;
+
 pub(super) fn read_characters(
     document: &Value,
     schema: &str,

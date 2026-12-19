@@ -51,6 +51,7 @@ pub fn write_glsl(
     zero_workgroup_memory: bool,
 ) -> Result<(String, naga::back::glsl::ReflectionInfo, bool, bool), String> {
     use naga::back::glsl;
+
     let options = glsl::Options {
         version: glsl::Version::Desktop(450),
         writer_flags: glsl::WriterFlags::FORCE_POINT_SIZE,

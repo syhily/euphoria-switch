@@ -14,6 +14,7 @@ use crate::wgpu::plan::text_gpu_identity;
 use crate::wgpu::surfaces::Content;
 use crate::wgpu::surfaces::Contents;
 use crate::wgpu::surfaces::LayerSurfaces;
+
 pub(super) struct GpuTextLayerInput<'a> {
     pub(super) acc: &'a mut Accum,
     pub(super) base_key: &'a u64,

@@ -88,6 +88,7 @@ impl Device {
 
         let p = &desc.primitive;
         use wgt::PrimitiveTopology as T;
+
         let primitive = match p.topology {
             T::PointList => DkPrimitive::DkPrimitive_Points,
             T::LineList => DkPrimitive::DkPrimitive_Lines,

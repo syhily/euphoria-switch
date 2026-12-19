@@ -12,6 +12,7 @@ use super::NxWindow;
 use super::SHADER;
 use super::pointer_texture;
 use super::present_pipeline;
+
 impl GpuPresenter {
     pub fn new(ctx: &GpuContext) -> Result<Self, String> {
         let surface = ctx

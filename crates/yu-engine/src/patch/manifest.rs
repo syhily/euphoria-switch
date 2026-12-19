@@ -10,6 +10,7 @@ use crate::patch::PatchProfile;
 use crate::patch::PatchSource;
 use crate::project::CODEC;
 use crate::project::Project;
+
 pub(super) fn read_manifest(project: &Project) -> Result<Option<PatchProfile>, Failure> {
     let Some(bytes) = read_any(project, b"codecs.json", "codecs.json")? else {
         return Ok(None);

@@ -11,6 +11,7 @@ use super::has_yuris_tools_signature;
 use super::read_manifest;
 use super::read_tunnel;
 use super::static_codec_for_v555;
+
 pub fn detect(project: &Project) -> Result<PatchProfile, Failure> {
     let mut profile = detect_route(project)?;
     attach_patch_font(&mut profile, project)?;

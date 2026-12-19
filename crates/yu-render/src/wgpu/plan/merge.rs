@@ -13,6 +13,7 @@ use yu_gfx::PassTarget;
 
 use crate::wgpu::plan::image_target;
 use crate::wgpu::surfaces::TexRef;
+
 #[derive(Default)]
 pub(super) struct MergePatches {
     pub(super) eligible: BTreeSet<LayerId>,

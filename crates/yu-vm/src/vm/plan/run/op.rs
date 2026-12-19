@@ -13,6 +13,7 @@ use crate::vm::plan::Op;
 use crate::vm::plan::Plan;
 use crate::vm::plan::enter_loop;
 use crate::vm::plan::run::skip_fused_if_end;
+
 impl Vm {
     #[inline(always)]
     pub(crate) fn run_op(

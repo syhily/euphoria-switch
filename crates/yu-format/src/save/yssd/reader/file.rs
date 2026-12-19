@@ -13,6 +13,7 @@ use crate::save::yssd::reader::YssdEntry;
 use crate::save::yssd::reader::legacy_image_end;
 use crate::save::yssd::reader::legacy_value_end;
 use crate::save::yssd::value::YssdValue;
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct YssdSave {
     pub version: u32,

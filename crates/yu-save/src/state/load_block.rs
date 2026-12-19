@@ -10,6 +10,7 @@ use crate::error::code;
 use crate::state::SaveState;
 use crate::state::payload_to_snapshot;
 use crate::state::space_for;
+
 impl SaveState {
     pub fn load_block(&mut self, file: &str, dno: u32) -> Result<LoadedBlock, Diag> {
         self.load_calls += 1;

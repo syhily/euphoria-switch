@@ -1,4 +1,5 @@
 use crate::ypf::CRC32_TABLE;
+
 pub fn adler32(data: &[u8]) -> u32 {
     const MOD: u32 = 65_521;
     const CHUNK: usize = 5_552;

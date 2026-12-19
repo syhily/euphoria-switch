@@ -4,6 +4,7 @@ use crate::task::StepOutcome;
 use crate::vm::ExecState;
 use crate::vm::plan::EVAL_STACK_CAP;
 use crate::vm::plan::Plan;
+
 impl Vm {
     pub(super) fn run_assign_plan(
         &mut self,

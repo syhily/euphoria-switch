@@ -22,6 +22,7 @@ use crate::gpu::pointer_rect;
 use crate::gpu::pointer_texture;
 use crate::gpu::present_pipeline;
 use crate::viewport::fit_viewport;
+
 pub struct GpuPresenter {
     pub(crate) surface: wgpu::Surface<'static>,
     pub(crate) device: wgpu::Device,
@@ -78,6 +79,7 @@ impl GpuPresenter {
             self.bound_screen = Some(screen_id);
         }
         use wgpu::CurrentSurfaceTexture;
+
         let frame = match self.surface.get_current_texture() {
             CurrentSurfaceTexture::Success(frame) | CurrentSurfaceTexture::Suboptimal(frame) => frame,
             CurrentSurfaceTexture::Outdated | CurrentSurfaceTexture::Lost => {

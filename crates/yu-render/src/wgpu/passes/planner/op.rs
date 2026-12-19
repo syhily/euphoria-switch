@@ -7,6 +7,7 @@ use crate::wgpu::passes::PlannedPass;
 use crate::wgpu::passes::planner::Planner;
 use crate::wgpu::passes::status_reason;
 use crate::wgpu::pipelines::FilterKind;
+
 impl Planner<'_> {
     pub(crate) fn plan_op(&mut self, op: &Op, out: &mut PlannedPass) -> Result<(), Diag> {
         if self.counted {

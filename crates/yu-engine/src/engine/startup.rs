@@ -23,6 +23,7 @@ use crate::engine::clock::RealtimeClock;
 use crate::engine::options::connect_command_text;
 use crate::engine::trace::frame_digest_env;
 use crate::project::Project;
+
 impl Engine {
     pub fn set_render_enabled(&mut self, enabled: bool) {
         self.opts.render = enabled;

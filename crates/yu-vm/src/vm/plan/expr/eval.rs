@@ -8,6 +8,7 @@ use crate::vm::plan::IntExpr;
 use crate::vm::plan::StrPart;
 use crate::vm::plan::int_binary;
 use crate::vm::plan::push_i64_decimal;
+
 impl Vm {
     pub(crate) fn eval_int_expr(&self, expr: IntExpr) -> Option<i64> {
         let read = |var: VarRef| self.store.scalar_int(var);

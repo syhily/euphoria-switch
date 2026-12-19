@@ -3,6 +3,7 @@ use crate::layer::LayerId;
 use crate::op::OpStatus;
 use crate::state::GfxState;
 use crate::state::frame::FrameParts;
+
 impl GfxState {
     pub(super) fn collect_readers<'a>(&'a self, parts: &mut FrameParts<'a>) {
         parts.needed_sources = parts.copy_reads.clone();

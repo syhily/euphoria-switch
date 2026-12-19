@@ -4,6 +4,7 @@ use crate::layer::CopyId;
 use crate::op::CopyOp;
 use crate::op::OpStatus;
 use crate::state::GfxState;
+
 impl GfxState {
     pub(crate) fn copy_source_unresolvable(&self, c: &CopyOp) -> bool {
         if c.has_frozen_empty_source() {

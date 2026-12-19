@@ -11,6 +11,7 @@ use yu_format::text::TunnelTable;
 use crate::core::text::ComposeFrameStats;
 use crate::core::text::composer::TextComposer;
 use crate::core::tuning::RenderTuning;
+
 impl TextComposer {
     #[must_use]
     pub fn with_tuning(tuning: RenderTuning) -> Self {

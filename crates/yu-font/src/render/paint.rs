@@ -3,6 +3,7 @@ use crate::color::Rgb;
 use crate::color::Rgba;
 use crate::image::GlyphImage;
 use crate::render::gradation_t;
+
 pub(super) struct Blit<'a> {
     pub(super) dst: &'a mut [u8],
     pub(super) dw: u32,

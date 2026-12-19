@@ -5,6 +5,7 @@ use super::SurfaceEdit;
 use super::TextureRef;
 use super::error;
 use crate::op::ImageOpInput;
+
 impl GfxState {
     pub(crate) fn prepare_cgact_image_target(&mut self, input: &ImageOpInput<'_>) -> Option<()> {
         let action = &input.action;

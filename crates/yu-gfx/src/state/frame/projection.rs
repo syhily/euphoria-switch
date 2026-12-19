@@ -11,6 +11,7 @@ use crate::layer::TextureRef;
 use crate::state::GfxState;
 use crate::state::Node;
 use crate::state::frame::FrameParts;
+
 impl GfxState {
     pub(super) fn collect_active_layers<'a>(&'a self, parts: &mut FrameParts<'a>, f: &CompositorFrame) {
         let mut active_ids = std::mem::take(&mut parts.readers);

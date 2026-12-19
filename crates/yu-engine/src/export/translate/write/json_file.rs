@@ -6,6 +6,7 @@ use super::Project;
 use super::TextProfile;
 use super::Value;
 use super::json;
+
 pub(crate) fn write_translate_json(
     project: &Project,
     out: &Path,

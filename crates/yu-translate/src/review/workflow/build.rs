@@ -38,6 +38,7 @@ use crate::review::token;
 use crate::review::workflow::Review;
 use crate::review::workflow::safe_path;
 use crate::review::workflow::view::view;
+
 impl Review {
     pub fn build(opt: Options, last: Option<&Value>) -> Result<Self> {
         let root = &opt.root;

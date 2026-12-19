@@ -15,6 +15,7 @@ use crate::project::looks_like_data_root;
 use crate::project::parent_dir;
 use crate::project::scan_dirs;
 use crate::project::update_number;
+
 impl Project {
     pub fn discover(root: &Path, data_override: Option<&Path>) -> Result<Self, Failure> {
         let overlay = yu_vfs::SharedMem::new(CODEC);

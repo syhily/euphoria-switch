@@ -1,5 +1,6 @@
 use yu_gfx::ImageFormat;
 use yu_vfs::Codec;
+
 pub fn has_extension(key: &[u8], codec: Codec) -> bool {
     let name = last_component(key, codec);
     match name.iter().rposition(|&b| b == b'.') {

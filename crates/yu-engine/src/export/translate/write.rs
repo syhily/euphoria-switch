@@ -11,6 +11,7 @@ use crate::export::translate::csv_escape;
 use crate::json;
 use crate::json::Value;
 use crate::project::Project;
+
 pub(crate) fn write_text(path: &Path, text: &str) -> Result<(), Failure> {
     let mut bytes = Vec::with_capacity(text.len() + 3);
     bytes.extend_from_slice(BOM);

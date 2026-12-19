@@ -13,6 +13,7 @@ use crate::soft::render::lifecycle::pick_filter;
 use crate::soft::render::scaled_dims;
 use crate::soft::render::status_reason;
 use crate::soft::texture::TextureStore;
+
 pub(crate) fn draw_layer(
     textures: &mut TextureStore,
     snapshots: &Snapshots,

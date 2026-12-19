@@ -21,6 +21,7 @@ use crate::matrix::Step::Swap;
 use crate::matrix::campaign;
 use crate::matrix::legal_steps::legal;
 use crate::matrix::runner::Runner;
+
 type Name = &'static str;
 const CLASSES: &[Name] = &[
     "CG",
@@ -99,6 +100,7 @@ struct State {
 impl State {
     pub(super) fn bind(mut self, op: Name, a: usize, b: usize) -> Option<(Self, Step)> {
         use Slot::*;
+
         let slot = self.slots[a];
         let step = match op {
             "FRAME" => return Some((self, Render)),

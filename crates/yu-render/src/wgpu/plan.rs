@@ -2,9 +2,11 @@ mod build;
 pub(in crate::wgpu) use build::PlanInput;
 pub(in crate::wgpu) use build::plan;
 pub(in crate::wgpu) use build::plan_reads;
+
 mod merge;
 mod prepare_frozen;
 pub(in crate::wgpu) use prepare_frozen::prepare_frozen;
+
 mod image;
 mod pixel_op;
 mod pixels;
@@ -12,6 +14,7 @@ use image::texref_token;
 use yu_diag::Diag;
 
 use crate::core::report::code_diag;
+
 mod copy;
 mod text;
 use std::collections::BTreeMap;

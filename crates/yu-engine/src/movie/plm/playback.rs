@@ -7,6 +7,7 @@ use yu_vm::event::MovieGeometry;
 use yu_vm::event::MovieHost;
 
 use crate::movie::plm::PlmMovieHost;
+
 impl MovieHost for PlmMovieHost {
     fn open(&mut self, _file: &[u8], bytes: &[u8]) -> Result<(), Diag> {
         let mut plm = Plm::new(bytes.to_vec());

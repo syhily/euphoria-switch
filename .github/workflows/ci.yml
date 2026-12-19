@@ -31,8 +31,10 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
           key: ${{ runner.os }}-cargo-${{ hashFiles('Cargo.lock') }}
-      - name: Check formatting
-        run: cargo fmt --all --check
+      - name: Check formatting and use-block spacing
+        run: |
+          cargo fmt --all --check
+          find crates -name '*.rs' -print0 | xargs -0 awk -f tools/check_use_blank.awk
       - name: Clippy workspace (all targets)
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - name: Clippy yu-render feature matrix
@@ -46,8 +48,6 @@ jobs:
           cargo test --locked -p yu-render --features backend-wgpu --test shader_manifest
       - name: Test workspace (fast profile, deterministic seeds)
         run: cargo test --workspace --tests --profile fast --locked --no-fail-fast
-      - name: Test matrix 10,000 fixed seeds explicitly
-        run: YU_MATRIX_TIER=fixed cargo test -p yu-engine --profile fast --locked --test capture stateful_sequences -- --exact
 
   aot:
     runs-on: ubuntu-latest
@@ -122,7 +122,7 @@ jobs:
             ~/.cargo/git
           key: ${{ runner.os }}-cargo-${{ hashFiles('Cargo.lock') }}
       - name: Clippy on Windows host target
-        run: cargo clippy -p yu-sound -p yu-vfs -p yu-host -p yu-engine -p yu-vm --all-targets --locked --features yu-font/freetype-bundled -- -D warnings
+        run: cargo clippy --workspace --all-targets --locked --config 'target.x86_64-pc-windows-msvc.freetype.rustc-link-lib=["freetype"]' -- -D warnings
 
   supply-chain:
     runs-on: ubuntu-latest

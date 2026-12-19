@@ -1,12 +1,12 @@
 #![cfg(feature = "backend-soft")]
-mod blend_normal_tests;
-mod blend_pixel_tests;
-mod blur_tests;
-mod diag_report_tests;
+mod blend_normal;
+mod blend_pixel;
+mod blur;
+mod diag_report;
 mod imageop;
-mod mask_transition_tests;
-mod merge_alpha_tests;
-mod odd_surfaces_tests;
-mod raster_tests;
+mod mask_transition;
+mod merge_alpha;
+mod odd_surfaces;
+mod raster;
 mod support;
-mod tone_tests;
+mod tone;

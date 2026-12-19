@@ -8,6 +8,7 @@ use crate::error::code;
 use crate::state::SaveState;
 use crate::state::has_absolute_root;
 use crate::state::script_visible_root;
+
 impl SaveState {
     pub(crate) fn fileact_delete_file(&mut self, frame: u64, file: Option<&str>) {
         let Some(file) = file else {

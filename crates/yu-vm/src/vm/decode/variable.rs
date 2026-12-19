@@ -5,6 +5,7 @@ use crate::value::VarRef;
 use crate::value::VarSpace;
 use crate::vm::ExecState;
 use crate::vm::Vm;
+
 impl Vm {
     pub(crate) fn read_var(&self, st: &ExecState, var: VarRef, indices: &[i64]) -> Result<Value, Diag> {
         if var.id < self.sys_count {

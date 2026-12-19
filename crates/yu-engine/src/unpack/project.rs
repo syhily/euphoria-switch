@@ -21,6 +21,7 @@ use crate::unpack::encode_virtual_path;
 use crate::unpack::safe_component;
 use crate::unpack::walk::walk;
 use crate::unpack::write_file::write_file;
+
 pub fn unpack_project(project: &Project, options: &UnpackOptions) -> CliResult<UnpackReport> {
     let source = project.open_source()?;
     let encoded = encode_virtual_path(&options.path, options.name_codec);

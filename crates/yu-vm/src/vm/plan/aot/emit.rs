@@ -8,6 +8,7 @@ use crate::vm::plan::aot::control_flow::is_loop;
 use crate::vm::plan::aot::fragmented::emit_fragmented_loop;
 use crate::vm::plan::aot::is_fragmented_loop;
 use crate::vm::plan::aot::rows::row_run;
+
 pub fn emit(out: &mut String, id: u32, pc: usize, body: &[Statement]) {
     if is_fragmented_loop(body) {
         emit_fragmented_loop(out, id, pc, body);

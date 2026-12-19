@@ -24,6 +24,7 @@ use crate::arg;
 use crate::call;
 use crate::screen_copy_table;
 use crate::screen_crop::cropped_screen;
+
 pub(super) fn screen_copy_state() -> GfxState {
     let table = screen_copy_table();
     let mut config = GfxConfig::new(Viewport::new(800, 600));

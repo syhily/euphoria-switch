@@ -8,6 +8,7 @@ use crate::surface::PixelTransform;
 use crate::surface::Texture;
 use crate::surface::frozen::FrozenSurface;
 use crate::surface::rotation;
+
 impl FrozenSurface {
     pub(crate) fn rotated(self, source: &Self, degrees: i64, reuse: bool) -> Self {
         if degrees % 360 < 0 && !reuse {

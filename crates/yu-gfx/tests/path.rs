@@ -193,6 +193,7 @@ fn hex(bytes: &[u8]) -> String {
 #[test]
 fn classifier_vectors_are_identical_on_the_game_build() {
     use yu_test_support::evidence::get;
+
     let diff = evidence!("path_normalize_vectors_game_diff.flat.tsv");
     assert_eq!(get(&diff, "sdk_rows"), "41140");
     assert_eq!(get(&diff, "game_rows"), "41140");

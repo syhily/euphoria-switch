@@ -18,6 +18,7 @@ use crate::ypf::header::YpfParseStats;
 use crate::ypf::parse::parse_index;
 use crate::ypf::profile::YpfProfile;
 use crate::ypf::profile::index_len_for;
+
 pub(super) struct IndexRegion<'a> {
     pub bytes: &'a [u8],
     pub entry_count: u32,

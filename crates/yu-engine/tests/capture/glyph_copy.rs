@@ -25,6 +25,7 @@ use crate::image_glyph_freeze::frozen_image_glyph;
 use crate::plain_text_freeze::frozen_plain_text;
 use crate::screen_copy_table;
 use crate::screen_crop::patch_store;
+
 #[test]
 pub(super) fn plain_text_embedded_font_freezes_clamped_pixels_before_render() {
     let font = yu_font::FontSource::from_bytes(

@@ -18,6 +18,7 @@ use crate::glyph_helpers::glyph_store;
 use crate::resident_copy::NoLookup;
 use crate::screen_copy_table;
 use crate::screen_crop::patch_store;
+
 #[test]
 pub(super) fn capture_blank_canvas_matches_transparent_origin_and_black_padding() {
     let table = screen_copy_table();

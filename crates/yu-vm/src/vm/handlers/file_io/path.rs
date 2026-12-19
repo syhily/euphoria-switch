@@ -1,4 +1,5 @@
 use crate::vm::Vm;
+
 impl Vm {
     pub(crate) fn cg_file_exists(&self, bytes: &[u8]) -> bool {
         let exists = |key: &[u8]| {

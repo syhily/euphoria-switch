@@ -8,6 +8,7 @@ use crate::ypf::candidate::Candidate;
 use crate::ypf::candidate::RawEntry;
 use crate::ypf::candidate::detect_name_key;
 use crate::ypf::profile::YpfProfile;
+
 pub fn parse_index(
     block: &[u8],
     entry_count: u32,

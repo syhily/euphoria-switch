@@ -64,8 +64,20 @@ impl LayerSurfaces {
         self.frame = frame;
         self.stats = SurfaceStats::default();
         let completed = self.completed.load(Ordering::Acquire);
-        while self.pending.front().is_some_and(|(serial, _)| *serial <= completed) {
-            let (serial, tex) = self.pending.pop_front().unwrap();
+        let limit = self.pending.len();
+        for _ in 0..limit {
+            let Some((serial, tex)) = self.pending.front() else {
+                break;
+            };
+            if *serial > completed {
+                break;
+            }
+            let serial = *serial;
+            if Rc::strong_count(tex) != 1 {
+                self.pending.rotate_left(1);
+                continue;
+            }
+            let (_, tex) = self.pending.pop_front().expect("front checked above");
             self.pending_bytes -= tex.bytes();
             self.recycle(serial, tex);
         }

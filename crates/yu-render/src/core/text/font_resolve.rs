@@ -15,6 +15,7 @@ use crate::core::text::FaceFallback;
 use crate::core::text::FaceKey;
 use crate::core::text::TextComposer;
 use crate::core::text::face::font_source_summary;
+
 impl TextComposer {
     #[must_use]
     pub fn default_font(&self) -> Option<&str> {

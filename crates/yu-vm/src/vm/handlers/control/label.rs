@@ -9,6 +9,7 @@ use crate::vm::Vm;
 use crate::vm::VmError;
 use crate::vm::handlers::helpers::cp932_lossy;
 use crate::vm::handlers::helpers::windows_error;
+
 impl Vm {
     pub(crate) fn label_from_window(
         &mut self,

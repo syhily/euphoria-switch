@@ -11,6 +11,7 @@ use crate::cgact_transition::TransitionSource;
 use crate::cgact_transition::cgact_transition_state;
 use crate::cgact_transition_composite::cgact_transition_composite_state;
 use crate::screen_copy_table;
+
 pub(super) fn cgact_transition_variant_state(set: i64, anchored: bool, source: TransitionSource) -> GfxState {
     if matches!(source, TransitionSource::Asset) {
         return cgact_transition_state(set, anchored);

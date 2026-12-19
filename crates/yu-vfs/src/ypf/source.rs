@@ -26,6 +26,7 @@ use crate::ypf::payload::wz_unscramble;
 use crate::ypf::profile::HashAlg;
 use crate::ypf::profile::YpfDialect;
 use crate::ypf::profile::YpfProfile;
+
 pub struct YpfSource {
     pub(crate) path: PathBuf,
     pub(crate) codec: Codec,

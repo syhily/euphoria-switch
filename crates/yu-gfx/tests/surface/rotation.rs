@@ -31,6 +31,7 @@ fn rotation_4x4_45_under_crt_word_matches_fpcw_vector() {
     use yu_test_support::evidence::get;
     use yu_test_support::evidence::int;
     use yu_test_support::evidence::ints;
+
     let evidence = evidence!("p0_fpcw_vectors.flat.tsv");
     let base = "dynamic.rotation_kernel_4x4_45.crt_word_0x027f";
     let input = source(4, 4);

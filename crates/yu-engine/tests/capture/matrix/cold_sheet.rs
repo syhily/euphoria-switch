@@ -45,6 +45,7 @@ use crate::matrix::step::check_state;
 use crate::matrix::step::empty_store;
 use crate::matrix::step_event::event;
 use crate::screen_copy_table;
+
 pub(super) fn cropped_glyph_cases(runner: &mut Runner) {
     for size in SIZES {
         for attrs in [true, false] {
@@ -292,5 +293,6 @@ fn page_clear_text_copy_cycle() {
 
 #[test]
 fn stateful_sequences() {
-    campaign::run("fixed");
+    let tier = std::env::var("YU_MATRIX_TIER").unwrap_or_else(|_| "fixed".to_string());
+    campaign::run(&tier);
 }

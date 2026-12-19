@@ -10,6 +10,7 @@ use crate::engine::Engine;
 use crate::engine::FrameOpSummary;
 use crate::engine::Renderer;
 use crate::engine::vm_store_text;
+
 impl Engine {
     pub(crate) fn write_vm_digest(&mut self, frame: u64) {
         if self.vm_digest.is_none() && self.vm_dump_dir.is_none() {
@@ -39,6 +40,7 @@ impl Engine {
         tasks_json.push(']');
         if let Some(file) = self.vm_digest.as_mut() {
             use std::io::Write;
+
             let digest = crate::sha::sha256_hex(text.as_bytes());
             let _ = writeln!(
                 file,

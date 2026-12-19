@@ -20,6 +20,7 @@ use crate::matrix::Step::Swap;
 use crate::matrix::legal_steps::legal;
 use crate::matrix::mix_source::source_mix;
 use crate::matrix::rng::Rng;
+
 pub(super) fn generate(seed: u64, size: (usize, usize)) -> Vec<Step> {
     let mut rng = Rng(seed);
     let mut steps = vec![

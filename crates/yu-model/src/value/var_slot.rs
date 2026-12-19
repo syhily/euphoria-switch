@@ -8,6 +8,7 @@ use crate::value::coerce::coerce_str;
 use crate::value::coerce::coerce_str_owned;
 use crate::value::index::element_count;
 use crate::value::var_ref::ElemType;
+
 #[derive(Debug)]
 pub struct VarSlot {
     pub ty: ElemType,

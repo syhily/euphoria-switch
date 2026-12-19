@@ -8,6 +8,7 @@ use crate::vm::plan::ExprOp;
 use crate::vm::plan::ExprRef;
 use crate::vm::plan::expr::DirectExpr;
 use crate::vm::plan::int_binary;
+
 impl Vm {
     #[inline]
     pub(crate) fn eval_expr_stack_at(&self, st: &ExecState, script_id: u32, start: u32, len: u16) -> Option<i64> {

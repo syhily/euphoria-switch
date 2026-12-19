@@ -14,6 +14,7 @@ use crate::arg;
 use crate::call;
 use crate::screen_copy_table;
 use crate::solid_canvas::same_frame_copies;
+
 #[test]
 pub(super) fn same_frame_copy_freezes_each_paint_for_save_before_render() {
     let (gfx, _) = same_frame_copies(true);

@@ -7,6 +7,7 @@ use crate::soft::render::Snapshots;
 use crate::soft::render::solid_fill_texture_with;
 use crate::soft::texture::Texture;
 use crate::soft::texture::TextureStore;
+
 pub(crate) fn base_texture(
     textures: &mut TextureStore,
     snapshots: &Snapshots,

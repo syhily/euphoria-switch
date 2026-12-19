@@ -19,6 +19,7 @@ use crate::soft::text::text_base_key;
 use crate::soft::text::texture_content_hash;
 use crate::soft::texture::Texture;
 use crate::soft::texture::TextureStore;
+
 pub(super) fn source_text_base_key(
     frame: &CompositorFrame,
     st: &RenderState,

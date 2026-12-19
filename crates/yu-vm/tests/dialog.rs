@@ -30,6 +30,7 @@ fn win32_utype(buttons: DialogButtons, default_button: u8, icon: DialogIcon) -> 
 #[test]
 fn dialog_underscore_vectors_are_identical_on_the_game_build() {
     use yu_test_support::evidence::get;
+
     let sdk = evidence!("p0_dialog_underscore_vectors.flat.tsv");
     let game = evidence!("p0_dialog_underscore_vectors_game.flat.tsv");
     assert_eq!(sdk.len(), game.len());
@@ -47,6 +48,7 @@ fn dialog_underscore_vectors_are_identical_on_the_game_build() {
 #[test]
 fn messagebox_flags_and_let_values_match_0474() {
     use yu_test_support::evidence::get;
+
     let evidence = evidence!("p0_dialog_underscore_vectors.flat.tsv");
     let buttons_of = |mode: &str| match mode {
         "OK_default" | "OK_kw" => DialogButtons::Ok,

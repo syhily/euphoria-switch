@@ -11,6 +11,7 @@ use crate::state::FrozenVersion;
 use crate::state::GfxState;
 use crate::state::cg::ImageResult;
 use crate::state::cg::SurfaceEdit;
+
 impl GfxState {
     pub(crate) fn update_surface(&mut self, target: &LayerId, flag: Option<bool>, edit: SurfaceEdit<'_>) -> bool {
         let Some(layer) = self.layer(target) else {

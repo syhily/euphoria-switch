@@ -177,6 +177,7 @@ impl TextDraw {
     pub fn fingerprint(&self) -> u64 {
         use std::hash::Hash;
         use std::hash::Hasher;
+
         let mut h = rustc_hash::FxHasher::default();
         self.bytes.hash(&mut h);
         self.codec.hash(&mut h);

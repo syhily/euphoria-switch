@@ -20,6 +20,7 @@ use super::storage;
 use super::translation;
 use crate::review::SCENES;
 use crate::review::hash;
+
 impl Review {
     pub(crate) fn snapshot(&self, scene: &Scene) -> Result<(PathBuf, Option<Vec<u8>>)> {
         let path = safe_path(&self.opt.root, &scene.path)?;

@@ -1,2 +1,2 @@
-mod blob_tests;
-mod layout_tests;
+mod blob;
+mod layout;

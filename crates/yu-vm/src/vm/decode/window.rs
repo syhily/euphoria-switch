@@ -13,6 +13,7 @@ use crate::vm::Vm;
 use crate::vm::decode::DecodedWindow;
 use crate::vm::decode::window_hash;
 use crate::vm::vars::VmAccess;
+
 impl Vm {
     pub(crate) fn decoded_window(&mut self, payload: &[u8]) -> Result<Rc<[crate::expr::RawInstr]>, Diag> {
         let key = window_hash(payload);

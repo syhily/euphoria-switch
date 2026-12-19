@@ -5,6 +5,7 @@ use crate::engine::Engine;
 use crate::engine::FrameReport;
 use crate::engine::Renderer;
 use crate::project::Project;
+
 impl Engine {
     pub fn viewport(&self) -> Viewport {
         self.viewport

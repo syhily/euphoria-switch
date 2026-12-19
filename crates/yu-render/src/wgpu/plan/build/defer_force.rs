@@ -14,6 +14,7 @@ use crate::wgpu::plan::text::base_token_of;
 use crate::wgpu::surfaces::Contents;
 use crate::wgpu::surfaces::LayerSurfaces;
 use crate::wgpu::textures::TargetSet;
+
 pub(crate) fn sync_layers_and_force_materialize(
     chain_index: &mut BTreeMap<LayerId, usize>,
     contents: &mut Contents,

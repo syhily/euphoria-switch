@@ -9,6 +9,7 @@ use crate::op::ImageAction;
 use crate::op::ImageOp;
 use crate::op::OpStatus;
 use crate::state::GfxState;
+
 impl GfxState {
     pub(crate) fn cgact_transition(
         &mut self,

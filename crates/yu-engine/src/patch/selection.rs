@@ -9,6 +9,7 @@ use crate::patch::hooks::attach_patch_font;
 use crate::patch::literals::attach_uif;
 use crate::patch::manifest::read_tunnel;
 use crate::project::Project;
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct PatchSelection {
     pub kind: PatchKind,

@@ -28,6 +28,7 @@ use crate::matrix::runner::Runner;
 use crate::matrix::step::check_state;
 use crate::matrix::step::send_step;
 use crate::matrix::step_event::event;
+
 pub(super) fn nested_cases(runner: &mut Runner) {
     for size in SIZES {
         for screen in [false, true] {

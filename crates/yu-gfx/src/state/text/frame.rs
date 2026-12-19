@@ -13,6 +13,7 @@ use crate::state::text::text_glyph_from_draw;
 use crate::state::text::text_layer_path;
 use crate::text::TextFlagsSource;
 use crate::text::TextLayoutFrame;
+
 impl GfxState {
     pub fn set_text_codec(&mut self, codec: Codec) {
         if self.text_codec == codec {

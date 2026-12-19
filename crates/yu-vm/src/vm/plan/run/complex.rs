@@ -4,6 +4,7 @@ use crate::task::StepOutcome;
 use crate::vm::ExecState;
 use crate::vm::plan::Op;
 use crate::vm::plan::Plan;
+
 impl Vm {
     pub(crate) fn run_complex_op(
         &mut self,

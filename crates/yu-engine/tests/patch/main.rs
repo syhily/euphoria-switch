@@ -1,2 +1,2 @@
-mod patch_font_tests;
-mod static_codec_scan_tests;
+mod patch_font;
+mod static_codec_scan;

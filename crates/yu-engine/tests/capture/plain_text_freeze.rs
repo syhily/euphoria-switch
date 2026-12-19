@@ -20,6 +20,7 @@ use crate::glyph_helpers::OTHER;
 use crate::glyph_helpers::PAPER;
 use crate::glyph_helpers::glyph_store;
 use crate::screen_copy_table;
+
 pub(super) fn frozen_plain_text(copy: &str) -> (CompositorFrame, CopyId, Vec<u8>) {
     let table = screen_copy_table();
     let mut gfx = GfxState::new(table.clone(), GfxConfig::new(Viewport::new(3, 2)));

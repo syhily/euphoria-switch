@@ -12,6 +12,7 @@ use crate::pipeline::ComputePipeline;
 pub(crate) fn compare_op(c: wgt::CompareFunction) -> DkCompareOp {
     use DkCompareOp as D;
     use wgt::CompareFunction as C;
+
     match c {
         C::Never => D::DkCompareOp_Never,
         C::Less => D::DkCompareOp_Less,
@@ -27,6 +28,7 @@ pub(crate) fn compare_op(c: wgt::CompareFunction) -> DkCompareOp {
 pub(crate) fn stencil_op(o: wgt::StencilOperation) -> DkStencilOp {
     use DkStencilOp as D;
     use wgt::StencilOperation as S;
+
     match o {
         S::Keep => D::DkStencilOp_Keep,
         S::Zero => D::DkStencilOp_Zero,
@@ -42,6 +44,7 @@ pub(crate) fn stencil_op(o: wgt::StencilOperation) -> DkStencilOp {
 pub(crate) fn blend_op(o: wgt::BlendOperation) -> DkBlendOp {
     use DkBlendOp as D;
     use wgt::BlendOperation as B;
+
     match o {
         B::Add => D::DkBlendOp_Add,
         B::Subtract => D::DkBlendOp_Sub,
@@ -54,6 +57,7 @@ pub(crate) fn blend_op(o: wgt::BlendOperation) -> DkBlendOp {
 pub(crate) fn blend_factor(f: wgt::BlendFactor) -> DkBlendFactor {
     use DkBlendFactor as D;
     use wgt::BlendFactor as B;
+
     match f {
         B::Zero => D::DkBlendFactor_Zero,
         B::One => D::DkBlendFactor_One,
@@ -79,6 +83,7 @@ pub(crate) fn vertex_format(f: wgt::VertexFormat) -> (DkVtxAttribSize, DkVtxAttr
     use DkVtxAttribSize as S;
     use DkVtxAttribType as T;
     use wgt::VertexFormat as V;
+
     let (s, t) = match f {
         V::Uint8 => (S::DkVtxAttribSize_1x8, T::DkVtxAttribType_Uint),
         V::Uint8x2 => (S::DkVtxAttribSize_2x8, T::DkVtxAttribType_Uint),

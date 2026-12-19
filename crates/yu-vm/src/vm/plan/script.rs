@@ -224,6 +224,7 @@ impl RowCopy {
 
 pub fn row_copy_plan(ops: &[Op], exprs: &[ExprOp], pc: usize) -> Option<RowCopy> {
     use ExprOp::*;
+
     let Plan::Loop {
         limit: ExprRef::Const(count @ 1..),
         end_pc,

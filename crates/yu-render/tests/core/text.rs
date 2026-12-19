@@ -1,4 +1,4 @@
-mod default_font_tests;
+mod default_font;
 mod fixtures;
-mod image_glyph_tests;
-mod transform_tests;
+mod image_glyph;
+mod transform;

@@ -6,6 +6,7 @@ use crate::core::SOLID_BLACK_PX;
 use crate::core::report::code_diag;
 use crate::wgpu::passes::planner::Planner;
 use crate::wgpu::passes::view_by_id;
+
 impl Planner<'_> {
     pub(crate) fn view_of(&self, id: u64) -> Option<&wgpu::TextureView> {
         self.views.get(&id).or_else(|| view_by_id(self.gpu, self.targets, id))

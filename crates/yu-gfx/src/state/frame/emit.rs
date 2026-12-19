@@ -13,6 +13,7 @@ use crate::state::GfxState;
 use crate::state::frame::ProbeCache;
 use crate::transition::MaskTransform;
 use crate::transition::TransitionDraw;
+
 impl GfxState {
     pub(crate) fn build_group_passes<'a>(
         &'a self,

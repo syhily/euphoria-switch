@@ -4,6 +4,7 @@ use crate::json::esc_bytes;
 use crate::json::esc_str;
 use crate::json::kind_str;
 use crate::json::write_args;
+
 pub fn event_line(ev: &VmEvent) -> String {
     let mut o = String::new();
     o.push_str("{\"frame\":");

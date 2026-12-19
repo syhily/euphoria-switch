@@ -5,6 +5,7 @@ use yu_sound::SoundState;
 use yu_vfs::ChecksumPolicy;
 
 use crate::Failure;
+
 pub trait AudioOut {
     fn attach(&mut self, state: Arc<Mutex<SoundState>>);
 

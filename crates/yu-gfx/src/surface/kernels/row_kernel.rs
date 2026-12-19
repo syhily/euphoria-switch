@@ -9,6 +9,7 @@ use crate::surface::kernels::normal_opaque;
 use crate::surface::kernels::normal_pixel_mmx_full;
 use crate::surface::kernels::normal_pixel_mmx_part;
 use crate::surface::kernels::normal_pixel_scalar;
+
 #[derive(Clone, Debug)]
 pub struct RowKernel {
     pub(super) mode: BlendMode,

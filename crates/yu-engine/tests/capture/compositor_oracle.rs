@@ -13,6 +13,7 @@ use yu_vm::value::Value;
 use crate::arg;
 use crate::call;
 use crate::screen_copy_table;
+
 pub(super) fn compositor_oracle_scenario() -> (TextureStore, CompositorFrame, CompositorFrame) {
     let table = screen_copy_table();
     let mut store = TextureStore::new(Box::new(MemSource::new(Codec::Cp932)), Codec::Cp932, Vec::new());

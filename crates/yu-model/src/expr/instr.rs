@@ -7,6 +7,7 @@ use crate::expr::decode::decode_string_literal;
 use crate::value::Value;
 use crate::value::VarRef;
 use crate::value::VarSpace;
+
 pub(super) fn split_record(window: &[u8], p: usize) -> Result<(usize, RawInstr), yu_diag::Diag> {
     if p + 3 > window.len() {
         return Err(diag::fatal(

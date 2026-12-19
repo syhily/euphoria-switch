@@ -2,6 +2,7 @@ use std::collections::BTreeMap;
 
 use crate::json::Value;
 use crate::json::utf8_width;
+
 pub(super) struct Parser<'a> {
     pub(super) bytes: &'a [u8],
     pub(super) at: usize,

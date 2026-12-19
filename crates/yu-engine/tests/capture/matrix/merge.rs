@@ -16,6 +16,7 @@ use crate::matrix::Step::Render;
 use crate::matrix::Step::Show;
 use crate::matrix::Step::Text;
 use crate::matrix::runner::Runner;
+
 fn t1(d: i64, s: i64) -> i64 {
     d * s / 255
 }

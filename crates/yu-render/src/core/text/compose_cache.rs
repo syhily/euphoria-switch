@@ -16,6 +16,7 @@ use crate::core::text::TextPaintStats;
 use crate::core::text::content_hash_rgba;
 use crate::core::text::hash::incremental_identity;
 use crate::core::texture::Texture;
+
 impl TextComposer {
     pub fn compose_layer_cached<E>(
         &mut self,

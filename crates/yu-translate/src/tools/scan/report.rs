@@ -17,6 +17,7 @@ use crate::tools::scan::Rule;
 use crate::tools::scan::SIGNALS;
 use crate::tools::scan::similarity;
 use crate::tools::val;
+
 #[derive(Default)]
 pub struct Report {
     pub(super) rows: Rows,

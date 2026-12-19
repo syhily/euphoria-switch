@@ -3,6 +3,7 @@ use crate::error::code;
 use crate::state::PlayState;
 use crate::state::SoundState;
 use crate::stream::LEAD_MS;
+
 impl SoundState {
     pub fn prefetch_now(&mut self) {
         self.prefetch_layers();

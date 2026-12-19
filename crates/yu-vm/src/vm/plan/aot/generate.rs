@@ -18,6 +18,7 @@ use crate::vm::plan::aot::local_return_sites;
 use crate::vm::plan::aot::loop_segments;
 use crate::vm::plan::aot::native_block;
 use crate::vm::plan::archive;
+
 impl Vm {
     pub fn generate_aot(
         mut self,

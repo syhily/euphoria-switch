@@ -1,5 +1,6 @@
 use fixtures::PanelChild;
 use step::send_step;
+
 mod affine;
 mod blend;
 mod campaign;
@@ -136,9 +137,9 @@ struct Model {
     pending_bitmap: Option<u32>,
     tinted: bool,
 }
-mod campaigns_tests;
-mod canvas_tests;
-mod combos_tests;
-mod explore_tests;
-mod multiply_tests;
-mod vm_variable_text_tests;
+mod campaigns;
+mod canvas;
+mod combos;
+mod explore;
+mod multiply;
+mod vm_variable_text;

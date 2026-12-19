@@ -15,6 +15,7 @@ use crate::wgpu::plan::copy::compose_copy_pass;
 use crate::wgpu::plan::text::TextPassInput;
 use crate::wgpu::plan::text::apply_text;
 use crate::wgpu::surfaces::TexRef;
+
 pub(crate) fn screen_snapshot_content(
     input: &mut super::CopyInput<'_, '_>,
     snapshot: &ScreenSnapshot,

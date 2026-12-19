@@ -20,6 +20,7 @@ use crate::vm::plan::aot::lower;
 #[cfg(yu_aot)]
 use crate::vm::plan::aot::runtime::at;
 use crate::vm::plan::row_copy_plan;
+
 pub(super) fn clear_rows(ops: &[Op], builder: &ScriptBuilder, pc: usize) -> Option<Statement> {
     let Plan::Loop { end_pc, .. } = ops.get(pc)?.plan else {
         return None;

@@ -61,6 +61,7 @@ impl GfxState {
 
     pub fn trace_state_snapshot(&self) -> String {
         use std::fmt::Write as _;
+
         let style = &self.style;
         let color2 = style.color2.map_or(-1, |c| i64::from(c as i32));
         let mut out = String::from("{\"layers\":[");
@@ -197,6 +198,7 @@ impl GfxState {
 
     pub(crate) fn trace_row_into(&self, id: &LayerId, out: &mut String) {
         use std::fmt::Write as _;
+
         let layer = &self.nodes[id].layer;
         let size = self.trace_layer_size(id, layer);
         let alpha_aware = self.layer_pixel_alpha(layer);

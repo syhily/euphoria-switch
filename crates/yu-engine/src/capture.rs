@@ -115,6 +115,7 @@ pub fn crop_mirror_region(base: MirrorPixels, copy: &yu_gfx::CopyOp) -> Option<M
 fn synthetic_key(png: &[u8]) -> Vec<u8> {
     use sha2::Digest;
     use sha2::Sha256;
+
     let digest = Sha256::digest(png);
     let mut key = b"__synth/thumb-".to_vec();
     for byte in &digest[..8] {

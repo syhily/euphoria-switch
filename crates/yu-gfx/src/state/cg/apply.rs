@@ -10,6 +10,7 @@ use crate::state::GfxState;
 use crate::state::frame::FastCg;
 use crate::state::query::int_arg;
 use crate::state::take_file;
+
 impl GfxState {
     pub fn apply_cg_parts(
         &mut self,

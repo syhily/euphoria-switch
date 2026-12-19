@@ -11,6 +11,7 @@ use crate::op::Op;
 use crate::op::OpStatus;
 use crate::state::GfxState;
 use crate::state::frame::FrameParts;
+
 impl GfxState {
     fn frame_old_copy_base(&self, op: &ImageOp) -> Option<CopyId> {
         let target = op.target.as_ref().unwrap_or(&op.source);

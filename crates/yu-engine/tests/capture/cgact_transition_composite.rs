@@ -11,6 +11,7 @@ use crate::arg;
 use crate::call;
 use crate::cgact_transition::TransitionSource;
 use crate::screen_copy_table;
+
 pub(super) const TRANSITION_SOURCES: [TransitionSource; 7] = [
     TransitionSource::Asset,
     TransitionSource::Copy,

@@ -5,8 +5,6 @@ use yu_engine::engine::Engine;
 use yu_render::wgpu::DeviceOptions;
 use yu_render::wgpu::GpuContext;
 
-mod common;
-
 struct Saves(PathBuf);
 impl Drop for Saves {
     fn drop(&mut self) {
@@ -133,7 +131,7 @@ fn save_restart_and_continue() {
         .join("../..")
         .canonicalize()
         .unwrap();
-    let game = common::game_root(&root);
+    let game = yu_test_support::game_root(&root);
     let path = root.join(format!("target/save-smoke-{}", std::process::id()));
     std::fs::create_dir(&path).unwrap();
     let saves = Saves(path);

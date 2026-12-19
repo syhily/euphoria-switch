@@ -64,6 +64,7 @@ fn sample(key: [u8; 4]) -> Sample {
 
 fn v2_table(version: u32) -> yu_format::script::yscm::CommandTable {
     use yu_format::script::yscm::Command;
+
     let cmd = |name: &str| Command {
         name: name.into(),
         argc: 0,

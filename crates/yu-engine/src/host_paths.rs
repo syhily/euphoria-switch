@@ -70,6 +70,7 @@ fn script_dir(path: &Path) -> Vec<u8> {
 
 fn script_text_bytes(text: &str) -> Vec<u8> {
     use yu_format::Codec;
+
     if let Ok(bytes) = Codec::Cp932.encode(text, b"host-path") {
         return bytes;
     }

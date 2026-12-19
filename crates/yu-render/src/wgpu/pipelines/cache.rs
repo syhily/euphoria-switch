@@ -4,6 +4,7 @@ use yu_gfx::BlendMode;
 use crate::wgpu::device::GpuContext;
 use crate::wgpu::pipelines::FilterKind;
 use crate::wgpu::pipelines::PipelineCache;
+
 impl PipelineCache {
     pub fn pipelines(&self) -> usize {
         self.pipelines.len()

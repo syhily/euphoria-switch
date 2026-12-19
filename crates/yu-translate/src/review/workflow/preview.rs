@@ -26,6 +26,7 @@ use crate::review::storage::optional;
 use crate::review::workflow::Review;
 use crate::review::workflow::Update;
 use crate::review::workflow::safe_path;
+
 impl Review {
     pub(crate) fn stale_reason(&self, deep: bool) -> Result<Option<String>> {
         let now = git::head(&self.opt.root)?;

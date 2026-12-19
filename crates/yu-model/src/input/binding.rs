@@ -3,6 +3,7 @@ use std::collections::BTreeMap;
 use crate::input::ButtonName;
 use crate::input::button_code;
 use crate::input::is_mouse_button;
+
 #[derive(Clone, Debug, Default)]
 pub struct InputBinding {
     pub(super) key_ids: BTreeMap<ButtonName, u16>,

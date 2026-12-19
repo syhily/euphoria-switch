@@ -1,4 +1,5 @@
 use crate::core::Texture;
+
 pub fn apply_bitwise(lower: &mut Texture, upper: &Texture, xor: bool) {
     apply_bitwise_at(lower, upper, xor, 0, 0);
 }

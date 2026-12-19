@@ -1,4 +1,5 @@
 use crate::BlendMode;
+
 #[inline]
 pub fn layer_alpha(alpha: i16) -> u8 {
     alpha.clamp(0, 255) as u8

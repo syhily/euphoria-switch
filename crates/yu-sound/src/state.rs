@@ -2,12 +2,14 @@ mod layer;
 pub use layer::FileType;
 pub use layer::Layer;
 pub use layer::QueryField;
+
 mod prewarm;
 pub use load_file::LoadOutcome;
 pub use loading::SoundCommand;
 pub use prewarm::PrewarmedStream;
 pub use query::SoundMeta;
 pub use query::SoundSnapshot;
+
 mod advance;
 mod diagnostics;
 mod load_file;

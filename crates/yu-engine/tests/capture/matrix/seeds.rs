@@ -5,6 +5,7 @@ use crate::matrix::campaign;
 use crate::matrix::generate_steps::generate;
 use crate::matrix::generate_steps::minimize;
 use crate::matrix::runner::Runner;
+
 pub(super) fn run_seed(runner: &mut Runner, seed: u64) {
     let mut stats = campaign::Stats::default();
     if let Err(detail) = check_seed(runner, seed, &mut stats) {

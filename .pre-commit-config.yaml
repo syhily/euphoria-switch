@@ -27,6 +27,11 @@ repos:
         language: system
         pass_filenames: false
         files: \.rs$
+      - id: rust-use-blank-line
+        name: rust use blank line
+        entry: awk -f tools/check_use_blank.awk
+        language: system
+        files: ^crates/.*\.rs$
       - id: clippy
         name: clippy
         entry: cargo clippy --workspace --all-targets --locked --quiet -- -D warnings

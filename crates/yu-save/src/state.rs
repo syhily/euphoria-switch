@@ -130,6 +130,7 @@ fn has_absolute_root(path: &Path) -> bool {
 
 pub fn script_visible_root(root: &Path) -> PathBuf {
     use yu_format::Codec;
+
     let text = root.to_string_lossy().replace('\\', "/");
     let bytes = Codec::Cp932.encode_lossy(&text);
     Codec::Cp932

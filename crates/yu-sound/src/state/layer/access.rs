@@ -6,6 +6,7 @@ use crate::state::PlayState;
 use crate::state::layer::FileType;
 use crate::state::layer::Layer;
 use crate::stream::Stream;
+
 impl Layer {
     pub fn new() -> Self {
         Self {

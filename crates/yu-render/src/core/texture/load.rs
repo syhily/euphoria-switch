@@ -17,6 +17,7 @@ use crate::core::texture::paths::split_dir_name;
 use crate::core::texture::paths::strip_image_ext;
 use crate::core::texture::source_has_alpha_channel;
 use crate::core::texture::unimplemented;
+
 impl TextureStore {
     #[must_use]
     pub fn decode_stats(&self) -> (u64, u64) {

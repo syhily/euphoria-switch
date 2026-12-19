@@ -28,6 +28,7 @@ use crate::matrix::step::check_report;
 use crate::matrix::step::check_state;
 use crate::matrix::step::compare;
 use crate::matrix::step_event::event;
+
 #[test]
 fn screen_snapshot_uses_command_pixels_and_survives_source_deletion() {
     let mut runner = Runner::new(false);

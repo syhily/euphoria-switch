@@ -8,6 +8,7 @@ use crate::wgpu::device::backends_name;
 use crate::wgpu::device::code;
 use crate::wgpu::device::record_horizon_error;
 use crate::wgpu::device::select_adapter_by_name;
+
 #[derive(Clone)]
 pub struct GpuContext {
     pub instance: wgpu::Instance,

@@ -14,6 +14,7 @@ fn zlib(data: &[u8]) -> Vec<u8> {
     use std::io::Write as _;
 
     use flate2::write::ZlibEncoder;
+
     let mut encoder = ZlibEncoder::new(Vec::new(), flate2::Compression::default());
     encoder.write_all(data).expect("zlib write");
     encoder.finish().expect("zlib finish")

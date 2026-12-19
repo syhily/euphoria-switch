@@ -12,6 +12,7 @@ use crate::tools::option;
 use crate::tools::qa::reports;
 use crate::tools::read;
 use crate::tools::val;
+
 pub(crate) fn rules(p: &Project, mut args: Vec<String>) -> Result<i32> {
     if args
         .iter()

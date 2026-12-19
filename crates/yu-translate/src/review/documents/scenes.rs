@@ -14,6 +14,7 @@ use crate::review::documents::numbers;
 use crate::review::documents::schema;
 use crate::review::documents::source_path;
 use crate::review::key;
+
 #[derive(Default)]
 pub struct SceneInfo {
     pub segment: String,

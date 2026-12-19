@@ -23,6 +23,7 @@ use crate::wgpu::surfaces::LayerSurfaces;
 use crate::wgpu::surfaces::TexRef;
 use crate::wgpu::textures::TargetSet;
 use crate::wgpu::textures::TextureCache;
+
 pub(crate) struct SourceContext<'a> {
     pub(crate) ctx: &'a GpuContext,
     pub(crate) frame: &'a CompositorFrame,

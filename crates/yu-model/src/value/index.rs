@@ -3,6 +3,7 @@ use yu_diag::Boundary;
 use crate::code;
 use crate::diag;
 use crate::value::var_ref::VarRef;
+
 pub(super) fn element_count(dims: &[usize]) -> usize {
     if dims.is_empty() {
         1

@@ -166,7 +166,8 @@ impl Rasterizer {
             let t2 = t0.elapsed();
 
             let linear_advance = face.glyph().linear_hori_advance();
-            let advance = ((linear_advance + 128) >> 8) as i32 + if resolved.synthetic_bold { 256 } else { 0 };
+            let advance: i32 = ((linear_advance + 128) >> 8) as _;
+            let advance = advance + if resolved.synthetic_bold { 256 } else { 0 };
             if ch == '\0' {
                 return Ok(GlyphBitmap::empty(advance));
             }

@@ -3,6 +3,7 @@ use crate::export::quoted_segments;
 use crate::export::scenarios::decode_text;
 use crate::export::scenarios::group_literals;
 use crate::export::scenarios::window_payload;
+
 pub(crate) fn extract_character_rows(
     script: &yu_format::script::ystb::DecodedScript,
     args: &[u8],

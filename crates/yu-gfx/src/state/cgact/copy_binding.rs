@@ -14,6 +14,7 @@ use crate::op::ImageOp;
 use crate::op::OpStatus;
 use crate::state::GfxState;
 use crate::state::copy_attributes;
+
 impl GfxState {
     pub(crate) fn copy_target_is_clear(&self, dest: &LayerId) -> bool {
         if self

@@ -5,6 +5,7 @@ use crate::layer::Layer;
 use crate::layer::LayerId;
 use crate::layer::TextureRef;
 use crate::state::GfxState;
+
 impl GfxState {
     pub(crate) fn cgact_swap(&mut self, source: &LayerId, dest: &LayerId, image_only: bool) {
         if self.nodes.contains_key(source)

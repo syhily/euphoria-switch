@@ -13,6 +13,7 @@ use crate::terms::Rule;
 use crate::terms::Scope;
 use crate::terms::markdown::level;
 use crate::terms::markdown::matcher;
+
 impl Catalog {
     pub fn parse(&mut self, file: &str, raw: &str) -> Result<()> {
         let mut header = String::new();

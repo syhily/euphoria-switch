@@ -22,6 +22,7 @@ use crate::code;
 use crate::image::GlyphImage;
 use crate::render::FALLBACK_MEMO_CAP;
 use crate::render::compose::compose_glyph;
+
 pub struct FontRenderer {
     pub(super) source: FontSource,
     pub(super) rasterizer: Rasterizer,

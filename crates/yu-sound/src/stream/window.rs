@@ -1,5 +1,6 @@
 use crate::stream::Kind;
 use crate::stream::Stream;
+
 impl Stream {
     pub(crate) fn is_windowed(&self) -> bool {
         matches!(self.kind, Kind::Ogg { .. } | Kind::Opus { .. })

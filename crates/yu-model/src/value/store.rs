@@ -1,5 +1,6 @@
 use crate::value::var_ref::VarSpace;
 use crate::value::var_slot::VarSlot;
+
 #[derive(Clone, Debug, Default)]
 pub struct VariableStore {
     pub(super) dense: [Vec<Option<VarSlot>>; 2],

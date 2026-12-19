@@ -16,6 +16,7 @@ use super::TARGET_FORMAT;
 use super::TexRef;
 use crate::core::report::code_diag;
 use crate::core::report::detail_diag;
+
 impl LayerSurfaces {
     pub fn acquire(
         &mut self,

@@ -1,3 +1,3 @@
-mod counter_tests;
-mod fingerprint_tests;
-mod trunc_tests;
+mod counter;
+mod fingerprint;
+mod trunc;

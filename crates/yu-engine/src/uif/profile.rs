@@ -12,6 +12,7 @@ use crate::project::Project;
 use crate::uif::parse::parse_profile;
 use crate::uif::parse_bson;
 use crate::uif::strip_json_comments;
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct UifProfile {
     pub render: TextTransform,

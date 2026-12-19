@@ -4,15 +4,15 @@ use yu_format::script::yscm::CommandTable;
 use yu_vm::tables::YscmTable;
 use yu_vm::vm::handlers::*;
 
-mod csv_parse_tests;
-mod fileinfo_relation_tests;
-mod if_break_tests;
-mod image_extension_tests;
-mod math3d_tests;
-mod remaining_commands_tests;
-mod system_screen_tests;
+mod csv_parse;
+mod fileinfo_relation;
+mod if_break;
+mod image_extension;
+mod math3d;
+mod remaining_commands;
+mod system_screen;
 mod variables;
-mod window_ops_tests;
+mod window_ops;
 
 fn synthetic(version: u32) -> YscmTable {
     let mut commands = Vec::with_capacity(121);

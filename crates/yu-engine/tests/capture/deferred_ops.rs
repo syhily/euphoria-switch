@@ -17,6 +17,7 @@ use crate::glyph_helpers::PAPER;
 use crate::glyph_helpers::glyph_store;
 use crate::pending_ea::ea_canvas;
 use crate::screen_copy_table;
+
 #[test]
 pub(super) fn cgact_size_wins_regardless_of_parameter_order() {
     let table = screen_copy_table();

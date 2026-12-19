@@ -7,6 +7,7 @@ use crate::CliResult;
 use crate::Failure;
 use crate::engine::Engine;
 use crate::engine::Renderer;
+
 impl Engine {
     pub fn last_surface(&self) -> Option<&Surface> {
         self.last_surface.as_deref()

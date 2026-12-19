@@ -14,6 +14,7 @@ use crate::vm::handlers::helpers::csv_line_count_0466;
 use crate::vm::handlers::helpers::flat_indices;
 use crate::vm::handlers::helpers::parse_csv_cells;
 use crate::vm::handlers::helpers::parse_csv_cells_lined;
+
 impl Vm {
     pub(crate) fn op_csv(&mut self, st: &ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
         let names: &[String] = &cmd.param_names;

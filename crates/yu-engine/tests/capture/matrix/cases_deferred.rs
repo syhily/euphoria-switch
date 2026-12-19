@@ -38,6 +38,7 @@ use crate::matrix::step::check_state;
 use crate::matrix::step::empty_store;
 use crate::matrix::step::send_step_model;
 use crate::matrix::step_event::event;
+
 pub(super) fn interleaved_draws(runner: &mut Runner) {
     for size in SIZES {
         for base in [

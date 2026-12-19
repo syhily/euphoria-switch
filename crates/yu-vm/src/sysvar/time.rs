@@ -4,6 +4,7 @@ use crate::code;
 use crate::diag;
 use crate::value::Value;
 use crate::vm::HostLocalTime;
+
 pub fn time_field(ms: u32, col: i64) -> Result<Value, yu_diag::Diag> {
     time_field_ms(i64::from(ms), col)
 }

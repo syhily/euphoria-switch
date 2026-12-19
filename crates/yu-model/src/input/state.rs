@@ -12,6 +12,7 @@ use crate::input::code_of_button_name;
 use crate::input::settings::InputSettings;
 use crate::input::settings::InputSource;
 use crate::input::settings::source_of_code;
+
 #[derive(Clone, Debug)]
 pub struct InputState {
     pub(crate) counters: BTreeMap<u16, Counter>,

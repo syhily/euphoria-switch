@@ -10,6 +10,7 @@ use crate::soft::render::ImageRef;
 use crate::soft::render::TransitionMask;
 use crate::soft::render::sample;
 use crate::soft::render::sample::sample_subpixel;
+
 pub fn draw_image(
     dst: &mut Surface,
     image: ImageRef<'_>,

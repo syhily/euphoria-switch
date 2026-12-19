@@ -2,6 +2,7 @@ use crate::op::CopySource;
 use crate::op::ImageAction;
 use crate::op::ImageOp;
 use crate::state::GfxState;
+
 impl GfxState {
     pub(crate) fn supersede_image_op(&mut self, op: &ImageOp) {
         let anchored_transition = op.action == ImageAction::Other("transition") && (op.x.is_some() || op.y.is_some());

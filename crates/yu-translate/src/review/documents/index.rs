@@ -23,6 +23,7 @@ use crate::review::documents::scenes::SceneInfo;
 use crate::review::documents::schema;
 use crate::review::documents::source_path;
 use crate::review::documents::voices;
+
 #[derive(Default)]
 pub struct Index {
     pub(crate) docs: BTreeMap<String, Value>,

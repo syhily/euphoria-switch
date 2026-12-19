@@ -153,20 +153,26 @@ pub use options::WaitingTask;
 pub use options::connect_command_text;
 pub use options::frame_total_to_diag;
 pub use options::text_paint;
+
 mod clock;
 pub use clock::RealtimeClock;
+
 mod font;
 mod sound;
 pub use font::apply_patch_font;
+
 mod trace;
 use trace::TraceSink;
 pub use trace::vm_store_text;
+
 mod boot;
 pub use boot::detect_save_container_version;
 pub use boot::first_version_cmp;
+
 mod input;
 pub use input::expire_input_pulses;
 pub use input::write_input_timeline;
+
 mod lifecycle;
 mod movie;
 mod report;

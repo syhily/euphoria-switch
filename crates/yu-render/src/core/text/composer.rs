@@ -20,6 +20,7 @@ use crate::core::text::Rc;
 use crate::core::text::TextPaintStats;
 use crate::core::text::base_cache::BaseCacheEntry;
 use crate::core::texture::Texture;
+
 pub struct TextComposer {
     pub renderer: Option<FontRenderer>,
 

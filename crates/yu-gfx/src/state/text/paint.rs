@@ -5,6 +5,7 @@ use crate::state::PixelPaint;
 use crate::state::cg::SurfaceEdit;
 use crate::text::MAX_TEXT_DRAWS_PER_LAYER;
 use crate::text::TextDraw;
+
 impl GfxState {
     pub(crate) fn bump_text_draws(&mut self) {
         self.text_draws_rev = self.text_draws_rev.wrapping_add(1);

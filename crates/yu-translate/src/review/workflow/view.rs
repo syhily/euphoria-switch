@@ -10,6 +10,7 @@ use crate::review::key;
 use crate::review::model::Scene;
 use crate::review::model::diff;
 use crate::review::model::translation;
+
 pub(super) fn view(
     scene: &Scene,
     docs: &documents::Index,

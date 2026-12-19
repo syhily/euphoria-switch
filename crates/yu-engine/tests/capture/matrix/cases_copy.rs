@@ -18,6 +18,7 @@ use crate::matrix::Step::Scale4;
 use crate::matrix::Step::ScaleTo;
 use crate::matrix::Step::Show;
 use crate::matrix::runner::Runner;
+
 pub(super) fn cold_full_copy_cases(runner: &mut Runner) {
     for attrs in [false, true] {
         for cross_frame in [false, true] {

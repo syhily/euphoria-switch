@@ -18,6 +18,7 @@ use crate::glyph_helpers::glyph_store;
 use crate::resident_copy::resident_crop_chain;
 use crate::resident_copy::resident_crop_expected;
 use crate::screen_copy_table;
+
 pub(super) fn repaint_crop(store: &mut TextureStore) -> (CompositorFrame, GfxState, [CopyId; 3]) {
     let (mut gfx, [old, _, _]) = resident_crop_chain(store);
     let before = gfx.frame();

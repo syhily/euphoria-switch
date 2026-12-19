@@ -9,6 +9,7 @@ use crate::value::VarRef;
 use crate::value::VarSpace;
 use crate::vm::ExecState;
 use crate::vm::Vm;
+
 pub(super) struct VmAccess<'a> {
     pub(super) vm: &'a Vm,
     pub(super) st: &'a ExecState,

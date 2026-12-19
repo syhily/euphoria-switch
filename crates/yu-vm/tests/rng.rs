@@ -13,6 +13,7 @@ fn reference_sequence_seed_5489() {
 fn math_functions_and_rnd_match_0474_vectors() {
     use yu_test_support::evidence::get;
     use yu_test_support::evidence::int;
+
     let evidence = evidence!("p1_word_font_math_win_vectors.flat.tsv");
     let val = |name: &str| -> f64 {
         get(&evidence, &format!("p1_4_math_and_math3d.{name}.val"))

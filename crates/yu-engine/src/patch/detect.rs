@@ -24,6 +24,7 @@ use crate::patch::manifest::read_manifest;
 use crate::patch::manifest::read_tunnel;
 use crate::project::CODEC;
 use crate::project::Project;
+
 pub(crate) fn detect_utf8_by_script_literals(project: &Project) -> Option<String> {
     const MAX_SCRIPTS: usize = 512;
     const MAX_TOTAL_BYTES: u64 = 32 * 1024 * 1024;

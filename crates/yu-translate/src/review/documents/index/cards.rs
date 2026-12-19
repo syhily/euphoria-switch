@@ -8,6 +8,7 @@ use crate::review::documents::Quotation;
 use crate::review::documents::index::Index;
 use crate::review::model::Scene;
 use crate::review::quality;
+
 impl Index {
     pub fn approved_rows(&self, current: &BTreeMap<&str, (usize, &str)>) -> BTreeSet<usize> {
         self.examples_check(current).0

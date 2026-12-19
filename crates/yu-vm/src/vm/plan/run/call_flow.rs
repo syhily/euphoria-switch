@@ -6,6 +6,7 @@ use crate::vm::ExecState;
 use crate::vm::handlers::GOSUB_MAX_CALLS;
 use crate::vm::handlers::NEST_LIMIT;
 use crate::vm::plan::Plan;
+
 impl Vm {
     pub(super) fn run_flow_call_plan(
         &mut self,

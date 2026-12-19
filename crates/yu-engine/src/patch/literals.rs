@@ -7,6 +7,7 @@ use crate::Failure;
 use crate::patch::PatchProfile;
 use crate::patch::literal_probe::probe_codec_by_script_literals;
 use crate::project::Project;
+
 pub(super) fn attach_uif(profile: &mut PatchProfile, project: &Project) -> Result<(), Failure> {
     let Some(uif) = crate::uif::detect(project)? else {
         return Ok(());

@@ -13,6 +13,7 @@ use crate::vm::Vm;
 use crate::vm::VmError;
 use crate::vm::handlers::helpers::cp932_lossy;
 use crate::vm::handlers::helpers::family_index;
+
 impl Vm {
     pub(crate) fn op_task(
         &mut self,

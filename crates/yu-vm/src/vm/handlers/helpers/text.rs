@@ -4,6 +4,7 @@ use crate::code;
 use crate::diag;
 use crate::value::Value;
 use crate::vm::Cmd;
+
 pub(crate) fn str_less_ci(a: &[u8], b: &[u8]) -> bool {
     a.iter()
         .map(u8::to_ascii_lowercase)
@@ -137,6 +138,7 @@ pub(crate) fn into_str_bytes(v: Value) -> Result<Vec<u8>, yu_diag::Diag> {
 
 pub(crate) fn cp932_lossy(bytes: &[u8]) -> String {
     use std::fmt::Write as _;
+
     let mut s = String::with_capacity(bytes.len());
     for &b in bytes {
         if (0x20..0x7f).contains(&b) {

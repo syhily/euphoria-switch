@@ -20,6 +20,7 @@ use crate::tools::validate::first;
 use crate::tools::validate::profile;
 use crate::tools::validate::spans;
 use crate::tools::validate::strings;
+
 pub fn validate(p: &Project, corpus: &Corpus, mut args: Vec<String>) -> Result<Report> {
     let meta: Value = serde_json::from_slice(&fs::read(p.input.join("metadata.json"))?)?;
     ensure!(

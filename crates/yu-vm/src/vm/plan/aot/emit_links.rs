@@ -3,6 +3,7 @@ use std::fmt::Write;
 use crate::vm::LabelTarget;
 use crate::vm::plan::aot::Sink;
 use crate::vm::plan::aot::Statement;
+
 pub fn emit_links(
     code: &mut String,
     selected: &[(u64, u32, usize, Vec<Statement>)],
@@ -11,6 +12,7 @@ pub fn emit_links(
     call_targets: &std::collections::BTreeMap<(u32, usize), LabelTarget>,
 ) -> std::collections::BTreeMap<(u32, usize), Vec<usize>> {
     use std::collections::BTreeMap;
+
     const MAX_DEPTH: usize = 8;
     const MIN_LINK_SCORE: u64 = 20_000;
     let entry_ops: BTreeMap<_, _> = selected

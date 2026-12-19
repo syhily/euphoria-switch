@@ -4,6 +4,7 @@ use yu_vm::input::InputFrame;
 use yu_vm::input::InputTimeline;
 
 use crate::engine::Engine;
+
 impl Engine {
     pub fn set_input(&mut self, button: &str, pressed: bool) {
         if pressed {

@@ -13,6 +13,7 @@ use crate::engine::RealtimeClock;
 use crate::engine::Renderer;
 use crate::engine::boot::boot;
 use crate::engine::connect_command_text;
+
 impl Engine {
     pub fn main_finished(&self) -> bool {
         self.main_finished

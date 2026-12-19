@@ -2,6 +2,7 @@ use southstar_codecs::plmpeg::Frame as PlmFrame;
 use yu_vm::event::MovieFrame;
 
 use crate::movie::plm::PlmMovieHost;
+
 impl PlmMovieHost {
     pub(super) fn convert_frame(&mut self, frame: &PlmFrame<'_>) {
         let (w, h) = (frame.width, frame.height);

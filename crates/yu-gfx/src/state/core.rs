@@ -40,6 +40,7 @@ use crate::state::text::TextSurface;
 use crate::table::ParamTable;
 use crate::text::TextLayoutFrame;
 use crate::text::TextStyle;
+
 pub struct GfxState {
     pub(super) text_rasterizer: Option<TextRasterizer>,
     pub(super) glyph_loader: Option<GlyphLoader>,

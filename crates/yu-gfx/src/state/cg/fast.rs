@@ -8,6 +8,7 @@ use crate::state::GfxState;
 use crate::state::frame::FastCg;
 use crate::state::query::int_arg;
 use crate::state::query::trunc_f64_to_i64;
+
 impl GfxState {
     pub(crate) fn try_apply_cg_fast(&mut self, id: &[u8], idno: Option<i64>, args: &[ArgValue]) -> FastCg {
         if args.iter().any(|arg| arg.compound > 2) {

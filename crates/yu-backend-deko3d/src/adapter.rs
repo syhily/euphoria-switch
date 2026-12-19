@@ -41,6 +41,7 @@ use crate::shared::Descriptors;
 use crate::shared::QueueState;
 use crate::shared::Shared;
 use crate::surface::Surface;
+
 pub(crate) fn adapter_info() -> wgt::AdapterInfo {
     wgt::AdapterInfo {
         name: String::from("NVIDIA Tegra X1 (deko3d)"),
@@ -197,12 +198,14 @@ impl hal::Adapter for Adapter {
 
     unsafe fn texture_format_capabilities(&self, format: wgt::TextureFormat) -> hal::TextureFormatCapabilities {
         use hal::TextureFormatCapabilities as C;
+
         if conv::dk_format(format).is_none() {
             return C::empty();
         }
 
         use wgt::TextureFormatFeatureFlags as F;
         use wgt::TextureUsages as U;
+
         let g = format.guaranteed_format_features(FEATURES);
         let (u, f) = (g.allowed_usages, g.flags);
         let mut caps = C::empty();

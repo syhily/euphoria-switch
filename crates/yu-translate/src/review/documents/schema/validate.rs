@@ -14,6 +14,7 @@ use crate::review::documents::schema::examples;
 use crate::review::documents::schema::slug;
 use crate::review::documents::schema::table::table;
 use crate::review::documents::source_path;
+
 pub fn validate(sources: &BTreeMap<String, String>) -> Result<()> {
     let mut errors = vec![];
     let speakers: Vec<_> = sources[&source_path("voices.md")]

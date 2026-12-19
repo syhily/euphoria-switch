@@ -16,6 +16,7 @@ use crate::ypf::header::YpfParseStats;
 use crate::ypf::profile::HashAlg;
 use crate::ypf::profile::YpfDialect;
 use crate::ypf::profile::YpfProfile;
+
 #[derive(Clone, Debug)]
 pub struct RawEntry {
     pub(super) name_enc: Vec<u8>,

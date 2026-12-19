@@ -63,6 +63,7 @@ impl SaveFs for NativeSaveFs {
 
     fn read_prefix(&self, path: &Path, max: usize) -> io::Result<Vec<u8>> {
         use std::io::Read;
+
         let mut head = vec![0u8; max];
         let mut file = std::fs::File::open(path)?;
         let mut filled = 0usize;

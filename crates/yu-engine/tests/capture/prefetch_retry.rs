@@ -13,6 +13,7 @@ use yu_vm::value::Value;
 use crate::arg;
 use crate::call;
 use crate::screen_copy_table;
+
 #[test]
 pub(super) fn normal_runtime_prefetch_retries_deferred_image_op_without_preload() {
     let source = SharedMem::new(Codec::Cp932);

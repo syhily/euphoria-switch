@@ -10,6 +10,7 @@ use crate::wgpu::pipelines::blend_state;
 use crate::wgpu::pipelines::layout::primitive_state;
 use crate::wgpu::pipelines::layout::vertex_state;
 use crate::wgpu::pipelines::src_mode;
+
 impl PipelineCache {
     pub fn ensure_paint_pipeline(&mut self, ctx: &GpuContext, alpha_only: bool) -> Result<(), Diag> {
         let index = usize::from(alpha_only);

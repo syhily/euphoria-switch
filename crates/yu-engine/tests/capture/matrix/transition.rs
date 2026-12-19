@@ -24,6 +24,7 @@ use crate::matrix::Step::TransitionMask;
 use crate::matrix::rng::Rng;
 use crate::matrix::rng::consume_source;
 use crate::matrix::runner::Runner;
+
 pub(super) fn reference(dst: &mut [u8], src: &[u8], mask: &[u8], t: i64, ta: i64, layer_alpha: i64, pixel_alpha: bool) {
     if let Some(out) = yu_gfx::mask_transition_normal(
         [dst[0], dst[1], dst[2], dst[3]],

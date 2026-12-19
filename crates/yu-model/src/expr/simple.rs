@@ -2,6 +2,7 @@ use crate::expr::RawInstr;
 use crate::expr::SimpleExpr;
 use crate::expr::instr::read_i64;
 use crate::expr::instr::var_of;
+
 #[must_use]
 pub fn simple_expr(instrs: &[RawInstr]) -> Option<SimpleExpr> {
     match instrs {

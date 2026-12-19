@@ -7,6 +7,7 @@ use crate::value::VarRef;
 use crate::value::VarSpace;
 use crate::vm::CmdWindow;
 use crate::vm::VmError;
+
 pub(crate) fn checked_param_index(
     n: usize,
     opcode: u8,

@@ -7,6 +7,7 @@ use crate::layer::TextureRef;
 use crate::op::CopyRegion;
 use crate::state::GfxState;
 use crate::state::query::viewport_to_size;
+
 impl GfxState {
     pub(crate) fn freeze_transition(
         &self,
@@ -65,6 +66,7 @@ impl GfxState {
         };
         let clear = if screen { self.config.clear.rgba } else { [0; 4] };
         use crate::surface::composite::Composite;
+
         struct Scope<'a> {
             cache: &'a crate::surface::composite::PendingCache,
             children: std::rc::Rc<[LayerId]>,

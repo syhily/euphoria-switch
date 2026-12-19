@@ -12,6 +12,7 @@ use crate::value::store::int_compound_op;
 use crate::value::var_ref::ElemType;
 use crate::value::var_ref::VarRef;
 use crate::value::var_slot::VarSlot;
+
 impl VariableStore {
     #[inline]
     pub fn write_scalar_int_op(&mut self, r: VarRef, op: u8, rhs: i64) -> bool {

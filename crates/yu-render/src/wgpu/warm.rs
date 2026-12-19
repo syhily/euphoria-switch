@@ -4,6 +4,7 @@ use crate::wgpu::TextureStore;
 use crate::wgpu::WgpuRenderer;
 use crate::wgpu::WgpuSnapshotSource;
 use crate::wgpu::readback;
+
 impl WgpuRenderer {
     pub fn preload_assets(&mut self, keys: &[Vec<u8>]) -> (u64, u64) {
         self.textures.preload_parallel(keys);

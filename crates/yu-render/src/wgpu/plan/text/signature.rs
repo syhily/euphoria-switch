@@ -5,6 +5,7 @@ use crate::core::Texture;
 use crate::core::TextureStore;
 use crate::wgpu::plan::fnv_bytes;
 use crate::wgpu::plan::fnv_mix;
+
 pub(crate) fn text_signature(
     draws: &[&yu_gfx::TextDraw],
     layout: Option<&yu_gfx::TextLayoutFrame>,

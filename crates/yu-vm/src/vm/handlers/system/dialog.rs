@@ -11,6 +11,7 @@ use crate::vm::Cmd;
 use crate::vm::ExecState;
 use crate::vm::Vm;
 use crate::vm::VmError;
+
 impl Vm {
     pub(crate) fn op_error(&mut self, st: &ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
         let params = std::rc::Rc::clone(&cmd.param_names);

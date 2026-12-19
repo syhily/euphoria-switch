@@ -8,6 +8,7 @@ use crate::error::code;
 use crate::state::MAX_MEM_SLOT_BYTES;
 use crate::state::PreservedBlock;
 use crate::state::SaveState;
+
 impl SaveState {
     pub fn load_mem_pack(&mut self, file: &str) -> Result<(), Diag> {
         self.load_calls += 1;

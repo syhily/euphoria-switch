@@ -14,6 +14,7 @@ use crate::vm::handlers::helpers::str_char_count_with;
 use crate::vm::handlers::helpers::str_less_ci;
 use crate::vm::handlers::helpers::varinfo_no_slot;
 use crate::vm::handlers::helpers::varinfo_slot;
+
 pub(super) struct VarInfoQueryContext<'a> {
     pub shape: (ElemType, &'a [usize]),
     pub varinfo_names: &'a [String],

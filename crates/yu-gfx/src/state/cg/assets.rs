@@ -9,6 +9,7 @@ use crate::layer::TextureRef;
 use crate::op::CopyRegion;
 use crate::state::GfxState;
 use crate::state::cg::snapshot_region_display;
+
 impl GfxState {
     pub fn set_asset_size(&mut self, key: &[u8], size: SizeU32) {
         self.invalidate_frame();

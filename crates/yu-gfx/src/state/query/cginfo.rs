@@ -12,6 +12,7 @@ use crate::state::TextureSampler;
 use crate::state::dispatch::arg_type_diag;
 use crate::state::query::CGINFO_FLAG_ORDER;
 use crate::state::query::int_arg;
+
 impl GfxState {
     pub(crate) fn query_cginfo(
         &self,

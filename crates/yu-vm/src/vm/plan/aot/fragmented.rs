@@ -7,6 +7,7 @@ use crate::vm::plan::aot::Statement;
 use crate::vm::plan::aot::control_flow::is_loop;
 use crate::vm::plan::aot::loop_frames;
 use crate::vm::plan::aot::loop_segments;
+
 pub fn is_fragmented_loop(body: &[Statement]) -> bool {
     is_loop(body)
         && (body.iter().any(|stmt| {

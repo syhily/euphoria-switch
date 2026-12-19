@@ -11,6 +11,7 @@ use crate::wgpu::surfaces::TexRef;
 use crate::wgpu::textures::TargetSet;
 use crate::wgpu::textures::TextureCache;
 use crate::wgpu::textures::Vertex;
+
 pub(crate) struct SurfaceWrites<'a> {
     pub(crate) passes: &'a mut Vec<PlannedPass>,
     pub(crate) vertices: &'a mut Vec<Vertex>,

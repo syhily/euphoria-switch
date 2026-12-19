@@ -7,6 +7,7 @@ use crate::core::text::DECODE_CACHE_MAX_ENTRIES;
 use crate::core::text::DecodedDisplay;
 use crate::core::text::composer::TextComposer;
 use crate::core::text::hash::decode_fingerprint;
+
 impl TextComposer {
     pub fn decode_display(&self, codec: Codec, bytes: &[u8]) -> (Vec<char>, usize) {
         let (chars, invalid) = match &self.tunnel {

@@ -6,6 +6,7 @@ use yu_diag::Diag;
 use crate::code;
 use crate::save::yssd::reader::YssdEntry;
 use crate::save::yssd::zlib_compress_level1;
+
 pub(super) fn zlib_compress(raw: &[u8], level: u32) -> Vec<u8> {
     let mut encoder =
         flate2::write::ZlibEncoder::new(Vec::with_capacity(raw.len() / 2 + 64), flate2::Compression::new(level));

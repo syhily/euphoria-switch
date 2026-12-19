@@ -6,6 +6,7 @@ use crate::value::ElemType;
 use crate::value::Value;
 use crate::value::VarRef;
 use crate::vm::Vm;
+
 impl Vm {
     pub(crate) fn var_snapshot(&self, var: VarRef) -> Option<crate::event::VarSnapshot> {
         let slot = self.store.slot(var)?;

@@ -12,6 +12,7 @@ use crate::wgpu::device::GpuContext;
 use crate::wgpu::pipelines::FilterKind;
 use crate::wgpu::pipelines::SHADER;
 use crate::wgpu::pipelines::layout::make_sampler;
+
 pub(super) struct PipelineResources {
     pub shader: wgpu::ShaderModule,
     pub bind_group_layout: wgpu::BindGroupLayout,

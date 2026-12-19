@@ -4,6 +4,7 @@ use super::Index;
 use super::Value;
 use super::json;
 use super::key;
+
 impl Index {
     pub fn addresses(&self, rows: &[Value], jp: &BTreeMap<String, String>) -> BTreeMap<String, Vec<Value>> {
         let mut recent = BTreeMap::<&str, (usize, &str)>::new();

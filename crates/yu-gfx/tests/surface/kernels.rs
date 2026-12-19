@@ -54,6 +54,7 @@ pub(super) fn check_capture(text: &str, build: KernelBuild) {
 pub(super) fn check_rows(text: &str, build: KernelBuild, mm3: Option<&[(String, String)]>) {
     use yu_test_support::evidence::get;
     use yu_test_support::evidence::ints;
+
     let meta = repo_str!("/reverse/evidence/cpu_blend_rows.json");
     let (group_w, src_w, src_x) = (7, 5, 1);
     assert!(meta.contains("\"group\":[7,5]") && meta.contains("\"src\":[5,4,1,1]"));

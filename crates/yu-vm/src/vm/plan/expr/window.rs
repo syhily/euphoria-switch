@@ -10,6 +10,7 @@ use crate::vm::plan::ExprRef;
 use crate::vm::plan::IntExpr;
 use crate::vm::plan::ScriptBuilder;
 use crate::vm::plan::expr::ExprOp;
+
 impl Vm {
     pub(crate) fn plain_var(&self, var: VarRef) -> bool {
         matches!(var.space, VarSpace::At | VarSpace::Dollar) && var.id >= self.sys_count

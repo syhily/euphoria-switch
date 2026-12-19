@@ -5,6 +5,7 @@ use crate::error;
 use crate::state::GfxState;
 use crate::state::node::MenuEntry;
 use crate::state::query::int_arg;
+
 impl GfxState {
     pub(crate) fn keyword_name(&self, table: &[Option<std::rc::Rc<str>>], slot: u8) -> Option<std::rc::Rc<str>> {
         table.get(usize::from(slot)).cloned().flatten()

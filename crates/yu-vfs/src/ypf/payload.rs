@@ -6,6 +6,7 @@ use yu_diag::Diag;
 use yu_diag::code;
 
 use crate::ypf::MAX_INFLATE_BYTES;
+
 pub fn zlib_prefix(raw: &[u8], want: usize) -> Option<Vec<u8>> {
     let mut out = vec![0u8; want];
     let mut decoder = Decompress::new(true);

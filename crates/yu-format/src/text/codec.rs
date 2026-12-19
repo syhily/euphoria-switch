@@ -1,5 +1,6 @@
 use crate::codec::Codec;
 use crate::text::TunnelTable;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct TextCodec<'a> {
     pub(super) codec: Codec,

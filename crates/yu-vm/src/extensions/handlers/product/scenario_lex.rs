@@ -7,6 +7,7 @@ use crate::code;
 use crate::diag;
 use crate::task::StepOutcome;
 use crate::vm::ExecState;
+
 impl Vm {
     pub(super) fn product_com_scenario_lex(
         &mut self,

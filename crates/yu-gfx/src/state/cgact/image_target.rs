@@ -11,6 +11,7 @@ use crate::op::ImageTargetBase;
 use crate::state::GfxState;
 use crate::state::ScaleEdit;
 use crate::state::cg::SurfaceEdit;
+
 impl GfxState {
     pub(crate) fn layer_pixel_alpha(&self, layer: &Layer) -> bool {
         layer.alpha_aware

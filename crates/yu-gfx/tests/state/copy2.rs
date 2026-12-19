@@ -1,0 +1,238 @@
+use std::rc::Rc;
+
+use yu_gfx::frame::Viewport;
+use yu_gfx::layer::LayerId;
+use yu_gfx::layer::LayerKind;
+use yu_gfx::layer::SizeU32;
+use yu_gfx::layer::TextureRef;
+use yu_gfx::state::config::GfxConfig;
+use yu_gfx::state::*;
+use yu_gfx::table::ParamTable;
+use yu_model::tables::YscmTable;
+use yu_model::value::Value;
+use yu_test_support::evidence;
+
+use crate::support::add;
+
+#[test]
+fn copy2_freezes_the_copy_independently_of_the_source() {
+    use yu_model::event::ArgValue;
+    use yu_model::event::Domain;
+    use yu_model::event::VmEvent;
+    use yu_test_support::evidence::get;
+    use yu_test_support::evidence::nested_u8;
+
+    let evidence = evidence!("merge_copy_vectors.flat.tsv");
+    let params = ["ID", "ID2", "COPY", "COPY2"];
+    let table = ParamTable::new(
+        YscmTable::from_format(yu_format::script::yscm::CommandTable {
+            version: 474,
+            commands: vec![yu_format::script::yscm::Command {
+                name: "CGACT".into(),
+                argc: params.len() as u8,
+                args: params
+                    .iter()
+                    .map(|n| yu_format::script::yscm::Arg {
+                        name: (*n).into(),
+                        flag: u8::from(matches!(*n, "ID" | "ID2")),
+                        kind: 0,
+                    })
+                    .collect(),
+            }],
+            messages: Vec::new(),
+            key_table: Box::new([0; yu_format::script::yscm::KEY_TABLE_BYTES]),
+        })
+        .unwrap(),
+    );
+    let v = nested_u8(get(&evidence, "copy2_freeze.copied_pixel"));
+    let copied = [v[0], v[1], v[2], v[3]];
+    let mut state = GfxState::new(table.clone(), GfxConfig::new(Viewport::new(16, 16)));
+    let a = add(&mut state, "A", 256, 0);
+    let b = add(&mut state, "B", 256, 1);
+    for (id, fill) in [(&a, copied), (&b, [1, 2, 3, 4])] {
+        let l = Rc::make_mut(&mut state.nodes.get_mut(id).expect("layer").layer);
+        l.fill = Some(fill);
+        l.kind = LayerKind::Image {
+            size: Some(SizeU32 { width: 4, height: 4 }),
+        };
+    }
+    let slot = |n: &str| table.params("CGACT").unwrap().iter().position(|p| p.name == n).unwrap() as u8;
+    state.consume_events(&[VmEvent::DomainCall {
+        frame: 1,
+        domain: Domain::Graphics,
+        name: "CGACT".into(),
+        args: vec![
+            ArgValue::new(slot("ID"), Value::Str(b"A".to_vec())),
+            ArgValue::new(slot("ID2"), Value::Str(b"B".to_vec())),
+            ArgValue::new(slot("COPY2"), Value::Int(1)),
+        ],
+        script: None,
+        pc: None,
+    }]);
+    let TextureRef::Snapshot(id) = state.nodes[&b].layer.texture else {
+        panic!(
+            "COPY2 must leave ID2 on a frozen snapshot: {:?}",
+            state.nodes[&b].layer.texture
+        );
+    };
+    let frozen = state.frozen_surface(id).expect("frozen copy").to_texture().rgba;
+    assert_eq!(frozen.chunks_exact(4).count(), 16);
+    assert!(frozen.chunks_exact(4).all(|p| p == copied));
+    let rebind = |state: &mut GfxState, texture: TextureRef, fill: Option<[u8; 4]>| {
+        let l = Rc::make_mut(&mut state.nodes.get_mut(&a).expect("A").layer);
+        l.texture = texture;
+        l.fill = fill;
+    };
+    assert_eq!(get(&evidence, "copy2_freeze.source_overwrite_ignored"), "true");
+    rebind(&mut state, TextureRef::SolidBlack1x1, Some([0x99; 4]));
+    assert_eq!(state.frozen_surface(id).expect("frozen copy").to_texture().rgba, frozen);
+    assert_eq!(get(&evidence, "copy2_freeze.source_destroy_ignored"), "true");
+    rebind(&mut state, TextureRef::None, None);
+    assert_eq!(state.frozen_surface(id).expect("frozen copy").to_texture().rgba, frozen);
+    assert_eq!(get(&evidence, "copy2_freeze.same_name_rebind_ignored"), "true");
+    rebind(&mut state, TextureRef::SolidBlack1x1, Some([0x77; 4]));
+    assert_eq!(state.frozen_surface(id).expect("frozen copy").to_texture().rgba, frozen);
+    assert_eq!(get(&evidence, "copy2_freeze.site_count"), "90");
+}
+
+#[test]
+fn copy2_region_boundaries_match_0474_vectors() {
+    use yu_model::event::ArgValue;
+    use yu_model::event::Domain;
+    use yu_model::event::VmEvent;
+    use yu_test_support::evidence::get;
+    use yu_test_support::evidence::nested_u8;
+
+    let evidence = evidence!("render_boundary_vectors.flat.tsv");
+    let params = ["ID", "ID2", "X", "Y", "X2", "Y2", "COPY2"];
+    let table = ParamTable::new(
+        YscmTable::from_format(yu_format::script::yscm::CommandTable {
+            version: 474,
+            commands: vec![yu_format::script::yscm::Command {
+                name: "CGACT".into(),
+                argc: params.len() as u8,
+                args: params
+                    .iter()
+                    .map(|n| yu_format::script::yscm::Arg {
+                        name: (*n).into(),
+                        flag: u8::from(matches!(*n, "ID" | "ID2")),
+                        kind: 0,
+                    })
+                    .collect(),
+            }],
+            messages: Vec::new(),
+            key_table: Box::new([0; yu_format::script::yscm::KEY_TABLE_BYTES]),
+        })
+        .unwrap(),
+    );
+    let v = nested_u8(get(&evidence, "copy2_same_layer_region.state.pixels"));
+    let corner = [v[0], v[1], v[2], v[3]];
+    assert_eq!(v.len(), 16, "a 2x2 window");
+    let size_of = |key: &str| -> (u32, u32) {
+        (
+            get(&evidence, &format!("{key}.state.w")).parse().unwrap(),
+            get(&evidence, &format!("{key}.state.h")).parse().unwrap(),
+        )
+    };
+    let copy = |args: &[(i64, i64, i64, i64)], same_layer: bool| -> GfxState {
+        let mut state = GfxState::new(table.clone(), GfxConfig::new(Viewport::new(16, 16)));
+        let a = add(&mut state, "A", 256, 0);
+        let b = add(&mut state, "B", 256, 1);
+        for (id, fill) in [(&a, corner), (&b, [9; 4])] {
+            let l = Rc::make_mut(&mut state.nodes.get_mut(id).expect("layer").layer);
+            l.fill = Some(fill);
+            l.kind = LayerKind::Image {
+                size: Some(SizeU32 { width: 4, height: 4 }),
+            };
+        }
+        let slot = |n: &str| table.params("CGACT").unwrap().iter().position(|p| p.name == n).unwrap() as u8;
+        let mut ev = vec![
+            ArgValue::new(slot("ID"), Value::Str(b"A".to_vec())),
+            ArgValue::new(slot("ID2"), Value::Str(if same_layer { b"A" } else { b"B" }.to_vec())),
+        ];
+        for (x, y, x2, y2) in args {
+            ev.push(ArgValue::new(slot("X"), Value::Int(*x)));
+            ev.push(ArgValue::new(slot("Y"), Value::Int(*y)));
+            ev.push(ArgValue::new(slot("X2"), Value::Int(*x2)));
+            ev.push(ArgValue::new(slot("Y2"), Value::Int(*y2)));
+        }
+        ev.push(ArgValue::new(slot("COPY2"), Value::Int(1)));
+        state.consume_events(&[VmEvent::DomainCall {
+            frame: 1,
+            domain: Domain::Graphics,
+            name: "CGACT".into(),
+            args: ev,
+            script: None,
+            pc: None,
+        }]);
+        state
+    };
+    for (key, region, same_layer) in [
+        ("copy2_same_layer_region", [(2, 2, 3, 3)], true),
+        ("copy2_overhang_clips_to_source", [(2, 2, 9, 9)], false),
+    ] {
+        let state = copy(&region, same_layer);
+        let target = if same_layer {
+            LayerId::new(b":/W0/A")
+        } else {
+            LayerId::new(b":/W0/B")
+        };
+        let TextureRef::Snapshot(id) = state.nodes[&target].layer.texture else {
+            panic!("{key}: COPY2 leaves a frozen snapshot");
+        };
+        let tex = state.frozen_surface(id).expect("frozen copy").to_texture();
+        assert_eq!((tex.width, tex.height), size_of(key), "{key}");
+        assert!(
+            tex.rgba.chunks_exact(4).all(|p| p == corner),
+            "{key}: the (2,2) corner pixel everywhere"
+        );
+    }
+    let one = nested_u8(get(&evidence, "copy2_1x1.state.pixels"));
+    let source_one = [one[0], one[1], one[2], one[3]];
+    let mut state = GfxState::new(table.clone(), GfxConfig::new(Viewport::new(16, 16)));
+    let a = add(&mut state, "A", 256, 0);
+    let b = add(&mut state, "B", 256, 1);
+    for (id, fill) in [(&a, source_one), (&b, [1, 2, 3, 4])] {
+        let l = Rc::make_mut(&mut state.nodes.get_mut(id).expect("layer").layer);
+        l.fill = Some(fill);
+        l.kind = LayerKind::Image {
+            size: Some(SizeU32 { width: 1, height: 1 }),
+        };
+    }
+    let slot = |n: &str| table.params("CGACT").unwrap().iter().position(|p| p.name == n).unwrap() as u8;
+    state.consume_events(&[VmEvent::DomainCall {
+        frame: 1,
+        domain: Domain::Graphics,
+        name: "CGACT".into(),
+        args: vec![
+            ArgValue::new(slot("ID"), Value::Str(b"A".to_vec())),
+            ArgValue::new(slot("ID2"), Value::Str(b"B".to_vec())),
+            ArgValue::new(slot("COPY2"), Value::Int(1)),
+        ],
+        script: None,
+        pc: None,
+    }]);
+    let TextureRef::Snapshot(id) = state.nodes[&b].layer.texture else {
+        panic!("copy2_1x1 onto B: COPY2 leaves a frozen snapshot");
+    };
+    let tex = state.frozen_surface(id).expect("copy").to_texture();
+    assert_eq!((tex.width, tex.height), size_of("copy2_1x1"));
+    assert_eq!(tex.rgba, source_one);
+
+    assert_eq!(get(&evidence, "copy2_reversed_degenerate.fault"), "null");
+    assert_eq!(
+        (
+            get(&evidence, "copy2_reversed_degenerate.w").parse::<u32>().unwrap(),
+            get(&evidence, "copy2_reversed_degenerate.h").parse::<u32>().unwrap(),
+        ),
+        (0xffff_fffe, 0xffff_fffe),
+        "the engine keeps the wrapped size; the port clamps to the corner pixel"
+    );
+    let state = copy(&[(3, 3, 0, 0)], false);
+    let TextureRef::Snapshot(id) = state.nodes[&LayerId::new(b":/W0/B")].layer.texture else {
+        panic!("reversed region: COPY2 leaves a frozen snapshot");
+    };
+    let tex = state.frozen_surface(id).expect("frozen copy").to_texture();
+    assert_eq!((tex.width, tex.height), (1, 1));
+    assert!(state.diagnostics().is_empty(), "{:?}", state.diagnostics());
+}

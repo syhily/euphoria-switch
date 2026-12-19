@@ -28,6 +28,7 @@ use crate::matrix::step::check_state;
 use crate::matrix::step::empty_store;
 use crate::matrix::step_event::event;
 use crate::screen_copy_table;
+
 #[test]
 #[ignore = "replay one saved matrix seed; optional GPU"]
 fn replay_seed() {

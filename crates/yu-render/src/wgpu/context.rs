@@ -19,6 +19,7 @@ use crate::wgpu::plan;
 use crate::wgpu::surfaces::LayerSurfaces;
 use crate::wgpu::text_gpu;
 use crate::wgpu::textures::TargetSet;
+
 impl WgpuRenderer {
     pub fn new(textures: TextureStore) -> Result<Self, Diag> {
         Self::new_with_options(textures, &DeviceOptions::default())

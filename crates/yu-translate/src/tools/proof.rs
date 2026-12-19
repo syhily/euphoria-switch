@@ -13,6 +13,7 @@ use crate::tools::cut;
 use crate::tools::get;
 use crate::tools::read;
 use crate::tools::val;
+
 const NAMES: [(&str, &str); 11] = [
     ("恵輔", "惠辅"),
     ("合歓", "合欢"),

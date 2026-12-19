@@ -23,6 +23,7 @@ use crate::matrix::Step::Tint;
 use crate::matrix::rng::Rng;
 use crate::matrix::rng::consume_source;
 use crate::matrix::runner::Runner;
+
 fn setup(size: (usize, usize), screen: bool, bitmap: bool, rgb: u32, steps: &mut Vec<Step>) {
     if screen {
         steps.extend([Canvas(0, size), Modify(0, Paint(1, !rgb, None)), ScreenTile(1, 1)]);

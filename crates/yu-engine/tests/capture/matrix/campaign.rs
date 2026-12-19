@@ -4,12 +4,14 @@ use std::path::Path;
 
 use super::runner::Runner;
 use super::seeds::check_seed;
+
 const FIXED_END: u64 = 10_000;
 
 pub(super) fn reserve(root: &Path, count: u64) -> std::io::Result<Range<u64>> {
     use std::io::Error;
     use std::io::ErrorKind;
     use std::io::Write;
+
     let lock = fs::File::options()
         .create(true)
         .truncate(false)
@@ -46,6 +48,7 @@ pub(super) fn run(tier: &str) {
 
     use sha2::Digest;
     use sha2::Sha256;
+
     let root = std::env::var_os("YU_MATRIX_DIR")
         .map(std::path::PathBuf::from)
         .unwrap_or_else(|| Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/render-campaigns"));

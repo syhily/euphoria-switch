@@ -13,6 +13,7 @@ use crate::source::FaceRecord;
 use crate::source::FontSource;
 use crate::source::normalize_name;
 use crate::source::source_path_of;
+
 impl FontSource {
     pub fn from_bytes(bytes: impl Into<Arc<Vec<u8>>>, origin: FaceOrigin) -> Result<Self, Diag> {
         let bytes: Arc<Vec<u8>> = bytes.into();

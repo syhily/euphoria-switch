@@ -7,6 +7,7 @@ use crate::error;
 use crate::error::code;
 use crate::state::ReservedFact;
 use crate::state::SaveState;
+
 impl SaveState {
     pub fn reserve(&mut self, dno: u32, var: VarRef, snap: &VarSnapshot) -> Result<(), Diag> {
         self.save_calls += 1;

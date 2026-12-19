@@ -9,6 +9,7 @@ use crate::diag;
 use crate::task::StepOutcome;
 use crate::vm::Cmd;
 use crate::vm::ExecState;
+
 impl Vm {
     pub(crate) fn op_varinfo(&mut self, st: &mut ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
         let varinfo_names: &[String] = &cmd.param_names;

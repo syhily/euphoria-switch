@@ -16,6 +16,7 @@ use yu_vfs::SharedMem;
 use crate::capture::MirrorPixels;
 use crate::capture::TextureRef;
 use crate::capture::crop_mirror_region;
+
 pub struct GfxCapture {
     pub soft: SoftRenderer,
 

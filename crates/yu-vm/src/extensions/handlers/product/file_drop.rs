@@ -8,6 +8,7 @@ use crate::diag;
 use crate::event::ArgValue;
 use crate::event::Domain;
 use crate::task::StepOutcome;
+
 impl Vm {
     pub(super) fn product_com_file_drop(
         &mut self,

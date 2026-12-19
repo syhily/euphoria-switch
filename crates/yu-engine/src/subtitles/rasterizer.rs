@@ -10,6 +10,7 @@ use yu_font::TextStyle;
 
 use crate::subtitles::SubtitleBitmap;
 use crate::subtitles::blit_glyph;
+
 pub struct SubtitleRasterizer {
     pub(super) renderer: FontRenderer,
     pub(super) sy: u16,

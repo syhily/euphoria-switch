@@ -13,6 +13,7 @@ use crate::review::documents::Index;
 use crate::review::documents::numbers;
 use crate::review::documents::schema;
 use crate::review::documents::source_path;
+
 #[derive(Default)]
 pub(crate) struct Voices {
     profiles: BTreeMap<String, String>,

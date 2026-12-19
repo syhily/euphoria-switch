@@ -13,6 +13,7 @@ use crate::matrix::Step::ScreenTile;
 use crate::matrix::rng::Rng;
 use crate::matrix::rng::consume_source;
 use crate::matrix::runner::Runner;
+
 fn rect(rng: &mut Rng, size: (usize, usize)) -> Rect {
     let (w, h) = size;
     let left = rng.take(w) as i64;

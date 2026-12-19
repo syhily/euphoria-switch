@@ -1,7 +1,7 @@
-mod dno_tests;
-mod fileact_tests;
-mod image_block_tests;
-mod load_pack_tests;
-mod official_style_tests;
-mod slot_refresh_tests;
+mod dno;
+mod fileact;
+mod image_block;
+mod load_pack;
+mod official_style;
+mod slot_refresh;
 mod support;

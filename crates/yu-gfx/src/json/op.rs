@@ -16,6 +16,7 @@ use crate::op::Op;
 use crate::op::OpStatus;
 use crate::pass::Pass;
 use crate::pass::PassTarget;
+
 pub(super) fn op_status(out: &mut String, s: OpStatus) {
     match s {
         OpStatus::Executable => out.push_str("{\"executable\":true}"),

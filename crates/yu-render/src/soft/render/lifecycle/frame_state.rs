@@ -16,6 +16,7 @@ use crate::soft::render::op_target;
 use crate::soft::render::texture_target_bytes;
 use crate::soft::text::TextComposer;
 use crate::soft::texture::Texture;
+
 pub(crate) struct RenderState<'a> {
     pub(crate) offscreens: BTreeMap<LayerId, Surface>,
 

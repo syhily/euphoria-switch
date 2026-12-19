@@ -15,6 +15,7 @@ use crate::ypf::name::NAME_LEN_TABLE_00;
 use crate::ypf::name::NAME_LEN_TABLE_04;
 use crate::ypf::name::NAME_LEN_TABLE_10;
 use crate::ypf::name::NAME_LEN_TABLE_V500;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum HashAlg {
     Crc32,

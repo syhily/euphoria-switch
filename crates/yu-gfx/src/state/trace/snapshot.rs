@@ -12,6 +12,7 @@ use crate::pass::PassTarget;
 use crate::state::GfxState;
 use crate::state::ProbeCache;
 use crate::state::cg::snapshot_region_display;
+
 impl GfxState {
     pub(crate) fn snapshot_display_size(&self, id: CopyId) -> Option<SizeU32> {
         let mut current = id;

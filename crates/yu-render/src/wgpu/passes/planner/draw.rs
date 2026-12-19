@@ -10,6 +10,7 @@ use crate::wgpu::passes::PlannedPass;
 use crate::wgpu::passes::planner::Planner;
 use crate::wgpu::passes::push_quad_uv;
 use crate::wgpu::pipelines::FilterKind;
+
 impl Planner<'_> {
     pub(crate) fn image_ref(&mut self, texture: &TextureRef) -> Result<(u64, u32, u32), Diag> {
         match texture {

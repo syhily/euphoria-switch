@@ -7,6 +7,7 @@ use super::ffi::DkImageType;
 pub(crate) fn dk_format(format: wgt::TextureFormat) -> Option<DkImageFormat> {
     use DkImageFormat as F;
     use wgt::TextureFormat as T;
+
     Some(match format {
         T::R8Unorm => F::DkImageFormat_R8_Unorm,
         T::R8Snorm => F::DkImageFormat_R8_Snorm,
@@ -77,6 +78,7 @@ pub(crate) fn dk_format(format: wgt::TextureFormat) -> Option<DkImageFormat> {
 
 pub(crate) fn image_type(desc: &hal::TextureDescriptor) -> DkImageType {
     use DkImageType as I;
+
     let layers = desc.size.depth_or_array_layers;
     match desc.dimension {
         wgt::TextureDimension::D1 if layers > 1 => I::DkImageType_2DArray,
@@ -94,6 +96,7 @@ pub(crate) fn image_type(desc: &hal::TextureDescriptor) -> DkImageType {
 pub(crate) fn view_type(dim: wgt::TextureViewDimension, multisample: bool) -> DkImageType {
     use DkImageType as I;
     use wgt::TextureViewDimension as V;
+
     match dim {
         V::D1 => I::DkImageType_2D,
         V::D2 if multisample => I::DkImageType_2DMS,
@@ -108,6 +111,7 @@ pub(crate) fn view_type(dim: wgt::TextureViewDimension, multisample: bool) -> Dk
 
 pub(crate) fn ms_mode(count: u32) -> super::ffi::DkMsMode {
     use super::ffi::DkMsMode as M;
+
     match count {
         2 => M::DkMsMode_2x,
         4 => M::DkMsMode_4x,

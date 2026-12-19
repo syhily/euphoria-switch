@@ -16,6 +16,7 @@ use crate::style::Rotation;
 use crate::style::Shadow;
 use crate::style::StylePolicy;
 use crate::style::unverified;
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct TextStyle {
     pub face: FaceId,

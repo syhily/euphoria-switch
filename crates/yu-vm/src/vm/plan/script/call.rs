@@ -14,6 +14,7 @@ use crate::vm::plan::CallPlan;
 use crate::vm::plan::ParamTy;
 use crate::vm::plan::Plan;
 use crate::vm::plan::script::ScriptBuilder;
+
 impl Vm {
     pub(crate) fn compile_call_arg(
         &self,

@@ -9,6 +9,7 @@ use crate::error::code;
 use crate::stream::Kind;
 use crate::stream::Stream;
 use crate::stream::display;
+
 impl Stream {
     pub(crate) fn apply_seek(&mut self, target: u64) {
         let target = target.min(self.total_frames);

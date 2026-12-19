@@ -11,6 +11,7 @@ use crate::state::node::MAX_OP_LOG;
 use crate::state::node::decrement_layer_count;
 use crate::state::paint_flag;
 use crate::state::region_covers_whole;
+
 impl GfxState {
     pub(crate) fn push_copy_log(&mut self, op: CopyOp) {
         if self.copy_log.len() >= MAX_OP_LOG {

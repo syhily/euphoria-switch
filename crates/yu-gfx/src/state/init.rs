@@ -17,6 +17,7 @@ use crate::state::dispatch::alias_legacy_layer_names;
 use crate::state::text::TextSurface;
 use crate::table::ParamTable;
 use crate::text::TextStyle;
+
 impl GfxState {
     pub fn from_tables(boot: &BootTables, mut config: GfxConfig) -> Result<Self, Diag> {
         let params = ParamTable::from_tables(boot);

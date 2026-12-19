@@ -3,6 +3,7 @@ use crate::vm::Cmd;
 use crate::vm::ExecState;
 use crate::vm::Vm;
 use crate::vm::handlers::helpers::compose_window_arg;
+
 impl Vm {
     pub(crate) fn eval_arg_windows(&mut self, st: &mut ExecState, cmd: &Cmd) -> Vec<ArgValue> {
         let mut args = Vec::with_capacity(cmd.windows.len());

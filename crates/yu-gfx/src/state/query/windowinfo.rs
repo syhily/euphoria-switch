@@ -9,6 +9,7 @@ use crate::state::GfxState;
 use crate::state::dispatch::arg_type_diag;
 use crate::state::query::int_arg;
 use crate::state::query::single_flag;
+
 impl GfxState {
     pub(crate) fn query_windowinfo(&self, args: &[ArgValue]) -> Result<Value, Diag> {
         let resolved = self.params.resolve("WINDOWINFO", args);

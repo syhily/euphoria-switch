@@ -6,6 +6,7 @@ use crate::task::TaskExecutor;
 use crate::task::TaskNode;
 use crate::task::TaskView;
 use crate::vm::Vm;
+
 impl TaskExecutor for Vm {
     fn begin_logical_frame(&mut self, frame: u64) {
         self.frame = frame;

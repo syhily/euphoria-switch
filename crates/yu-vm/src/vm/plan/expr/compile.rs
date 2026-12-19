@@ -10,6 +10,7 @@ use crate::vm::plan::ScriptBuilder;
 use crate::vm::plan::StrTerm;
 use crate::vm::plan::expr::StrPart;
 use crate::vm::plan::run::var_of_instr;
+
 impl Vm {
     pub(crate) fn compile_str_expr_checked(
         &self,

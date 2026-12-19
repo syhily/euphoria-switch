@@ -30,6 +30,7 @@ use crate::wgpu::surfaces::LayerSurfaces;
 use crate::wgpu::surfaces::TexRef;
 use crate::wgpu::textures::TargetSet;
 use crate::wgpu::textures::TextureCache;
+
 pub(super) struct TextLayerInput<'a> {
     pub(super) id: LayerId,
     pub(super) frame: &'a CompositorFrame,

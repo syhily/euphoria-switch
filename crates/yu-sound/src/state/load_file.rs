@@ -18,6 +18,7 @@ use crate::state::layer::Layer;
 use crate::state::query::SoundMeta;
 use crate::state::reset_for_load;
 use crate::stream::Stream;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum LoadOutcome {
     NotFound,

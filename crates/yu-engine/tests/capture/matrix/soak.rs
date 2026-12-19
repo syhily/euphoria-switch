@@ -17,6 +17,7 @@ use crate::matrix::runner::Runner;
 use crate::matrix::step::Failure;
 use crate::matrix::step::check_report;
 use crate::matrix::step::compare;
+
 const SIZE: (usize, usize) = (7, 5);
 const SEED: u64 = 73;
 const SETUP: [Step; 4] = [Create(0), Copy(0, 3, true, None), End(0), Render];

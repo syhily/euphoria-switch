@@ -4,6 +4,7 @@ use crate::value::store::VariableStore;
 use crate::value::store::dense_index;
 use crate::value::var_ref::ElemType;
 use crate::value::var_ref::VarRef;
+
 impl VariableStore {
     pub fn fill_1d_int(&mut self, r: VarRef, start: usize, count: usize, value: i64) -> bool {
         let Some(slot) = self.cell_mut(r) else {

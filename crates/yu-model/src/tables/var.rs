@@ -1,4 +1,5 @@
 use crate::value::ElemType;
+
 #[derive(Clone, Debug, PartialEq)]
 pub enum VarInit {
     Int(i64),
@@ -32,6 +33,7 @@ pub struct VarImage {
 impl VarImage {
     pub fn from_format(fmt: yu_format::script::ysvr::VarDecls) -> Result<Self, yu_diag::Diag> {
         use yu_format::script::ysvr::Init;
+
         let records = fmt
             .decls
             .iter()

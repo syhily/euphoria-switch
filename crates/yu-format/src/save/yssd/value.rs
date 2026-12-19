@@ -4,6 +4,7 @@ use yu_diag::Diag;
 use crate::code;
 use crate::container::truncated;
 use crate::container::u32_at;
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct YssdValue {
     pub ty: YssdValueType,

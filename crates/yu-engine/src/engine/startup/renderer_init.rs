@@ -13,6 +13,7 @@ use crate::engine::Renderer;
 use crate::engine::boot::device_options;
 use crate::project::CODEC;
 use crate::project::Project;
+
 pub(crate) fn init_renderer_and_fonts(
     project: &Project,
     opts: &EngineOptions,

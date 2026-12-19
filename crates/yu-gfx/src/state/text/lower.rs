@@ -6,6 +6,7 @@ use crate::op::ImageAction;
 use crate::state::GfxState;
 use crate::state::text::GlyphChain;
 use crate::text::TextDraw;
+
 impl GfxState {
     pub(crate) fn lower_glyph_chain(
         &mut self,

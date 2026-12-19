@@ -5,6 +5,7 @@ use crate::patch::LiteralScore;
 use crate::patch::script_id_of_name;
 use crate::project::CODEC;
 use crate::project::Project;
+
 pub(super) fn probe_codec_by_script_literals(project: &Project, candidates: &[Codec]) -> Option<Codec> {
     const MAX_SCRIPTS: usize = 512;
     const MAX_TOTAL_BYTES: u64 = 32 * 1024 * 1024;

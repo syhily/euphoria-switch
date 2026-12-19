@@ -4,6 +4,7 @@ use crate::identity::IconImage;
 use crate::identity::icon::read_i32;
 use crate::identity::icon::read_u16;
 use crate::identity::icon::read_u32;
+
 pub(super) fn decode_title(bytes: &[u8]) -> Option<String> {
     if bytes.is_empty() {
         return None;

@@ -15,6 +15,7 @@ use crate::arg;
 use crate::call;
 use crate::screen_copy_table;
 use crate::screen_crop::patch_store;
+
 pub(super) fn pixels_of(text: &str) -> Vec<u8> {
     text.split(';')
         .flat_map(|pixel| {

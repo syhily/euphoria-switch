@@ -10,6 +10,7 @@ use super::display_bytes;
 use super::split_dir_name;
 use super::strip_image_ext;
 use super::unimplemented;
+
 impl TextureStore {
     pub(crate) fn name_encoding_fallback(&self, candidate: &[u8]) -> Option<Vec<u8>> {
         if candidate.iter().all(|b| *b < 0x80) {

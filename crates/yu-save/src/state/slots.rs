@@ -14,6 +14,7 @@ use crate::state::SaveSnapshot;
 use crate::state::SaveState;
 use crate::state::SlotFile;
 use crate::state::elect_version;
+
 impl SaveState {
     pub fn new(root: impl Into<PathBuf>, writable: bool) -> Self {
         Self::with_fs(root, writable, SaveFsHandle::new(NativeSaveFs))

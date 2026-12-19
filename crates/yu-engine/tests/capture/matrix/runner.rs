@@ -14,6 +14,7 @@ use crate::matrix::step::check_report;
 use crate::matrix::step::compare;
 use crate::matrix::step::empty_store;
 use crate::screen_copy_table;
+
 pub(super) struct Runner {
     pub(super) linear: bool,
     pub(super) table: ParamTable,

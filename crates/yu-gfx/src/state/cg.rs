@@ -22,6 +22,7 @@ use crate::state::query::active_params;
 pub fn buffer_sha256_hex(bytes: &[u8]) -> String {
     use sha2::Digest;
     use sha2::Sha256;
+
     format!("{:x}", Sha256::digest(bytes))
 }
 

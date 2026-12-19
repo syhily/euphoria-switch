@@ -8,6 +8,7 @@ use crate::vm::plan::ScriptBuilder;
 use crate::vm::plan::expr::ExprOp;
 use crate::vm::plan::expr::SymVal;
 use crate::vm::plan::run::var_of_instr;
+
 impl Vm {
     pub(crate) fn compile_rpn_into(
         &self,

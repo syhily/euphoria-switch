@@ -10,6 +10,7 @@ use crate::vm::plan::Plan;
 use crate::vm::plan::compile::LoopFillPlan;
 use crate::vm::plan::run::var_of_instr;
 use crate::vm::plan::script::ScriptBuilder;
+
 impl Vm {
     pub(crate) fn is_lc_instr(&self, ins: &RawInstr) -> bool {
         ins.op == 0x48

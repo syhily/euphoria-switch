@@ -28,6 +28,7 @@ use crate::matrix::runner::Runner;
 use crate::matrix::step::check_report;
 use crate::matrix::step::check_state;
 use crate::matrix::step::empty_store;
+
 pub(super) fn literal(text: &str) -> Vec<u8> {
     let mut data = vec![b'M'];
     data.extend_from_slice(&u16::try_from(text.len() + 2).unwrap().to_le_bytes());

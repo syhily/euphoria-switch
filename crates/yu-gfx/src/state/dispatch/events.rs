@@ -10,6 +10,7 @@ use crate::state::GfxState;
 use crate::state::dispatch::note_at;
 use crate::state::text::TextPending;
 use crate::state::text::text_layer_path;
+
 impl GfxState {
     pub fn on_domain(
         &mut self,

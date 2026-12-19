@@ -8,6 +8,7 @@ use crate::task::Effect;
 use crate::vm::Cmd;
 use crate::vm::ExecState;
 use crate::vm::Vm;
+
 impl Vm {
     pub fn events(&self) -> &[VmEvent] {
         &self.events

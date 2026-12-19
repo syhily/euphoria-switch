@@ -7,6 +7,7 @@ use crate::wgpu::surfaces::Content;
 use crate::wgpu::surfaces::TexRef;
 use crate::wgpu::surfaces::fnv_mix;
 use crate::wgpu::surfaces::layers::LayerSurfaces;
+
 impl LayerSurfaces {
     pub fn content(&self, id: &LayerId) -> Option<&Content> {
         self.layers.get(id).and_then(|state| state.content.as_ref())

@@ -30,6 +30,7 @@ use crate::wgpu::surfaces::Contents;
 use crate::wgpu::surfaces::TexRef;
 use crate::wgpu::textures::TargetSet;
 use crate::wgpu::textures::TextureCache;
+
 pub(crate) struct ImageApplyInput<'a, 'w> {
     pub(crate) ctx: &'a GpuContext,
     pub(crate) frame: &'a CompositorFrame,

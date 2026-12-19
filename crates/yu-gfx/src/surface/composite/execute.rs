@@ -10,6 +10,7 @@ use crate::surface::composite::blend_channel_shader;
 use crate::surface::composite::mul255;
 use crate::surface::composite::row_slice_start;
 use crate::surface::kernels::RowKernel;
+
 impl Composite {
     pub(crate) fn execute(self) -> Texture {
         let mut dst = Texture {

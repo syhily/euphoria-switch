@@ -15,6 +15,7 @@ use crate::call;
 use crate::cgact_transition_composite::TRANSITION_SOURCES;
 use crate::cgact_transition_variant::cgact_transition_variant_state;
 use crate::screen_copy_table;
+
 pub(super) fn cgact_transition_store() -> TextureStore {
     let mut store = TextureStore::new(Box::new(MemSource::new(Codec::Cp932)), Codec::Cp932, Vec::new());
     store.insert_rgba(b"transition-a", 1, 1, [0, 0, 255, 255].to_vec());

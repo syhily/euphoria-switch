@@ -14,6 +14,7 @@ use crate::core::text::hash::incremental_identity;
 use crate::core::text::hash::layout_header;
 use crate::core::text::hash::layout_prefix;
 use crate::core::texture::Texture;
+
 #[derive(Clone, Default)]
 pub(in crate::core) struct LayoutStats {
     glyphs: usize,

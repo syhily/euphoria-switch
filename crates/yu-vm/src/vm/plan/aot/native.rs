@@ -14,6 +14,7 @@ use crate::vm::plan::aot::Dispatch;
 use crate::vm::plan::aot::Flow;
 #[cfg(yu_aot)]
 use crate::vm::plan::aot::Runtime;
+
 #[cfg(yu_aot)]
 impl Vm {
     #[inline]

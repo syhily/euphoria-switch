@@ -30,6 +30,7 @@ use crate::vm::plan::aot::native_block;
 use crate::vm::plan::archive;
 #[cfg(yu_aot)]
 use crate::vm::plan::fuse_if_end_ops;
+
 #[cfg(yu_aot)]
 impl Chain<'_> {
     #[inline(always)]

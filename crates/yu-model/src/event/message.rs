@@ -2,6 +2,7 @@ use crate::event::ArgValue;
 use crate::event::Domain;
 use crate::event::DomainArg;
 use crate::event::JumpKind;
+
 #[derive(Clone, Debug, PartialEq)]
 pub enum VmEvent {
     FrameStart {

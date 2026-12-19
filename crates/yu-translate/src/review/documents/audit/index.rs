@@ -13,6 +13,7 @@ use crate::review::documents::Index;
 use crate::review::documents::audit::rows;
 use crate::review::documents::source_path;
 use crate::review::key;
+
 impl Index {
     pub(crate) fn review_prompts(&mut self) -> Result<()> {
         let path = source_path("checks.md");

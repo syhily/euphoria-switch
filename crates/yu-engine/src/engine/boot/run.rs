@@ -28,6 +28,7 @@ use crate::engine::trace::TraceHost;
 use crate::engine::trace::TraceSink;
 use crate::project::CODEC;
 use crate::project::Project;
+
 pub(crate) fn boot(project: &Project, opts: &EngineOptions) -> CliResult<BootBundle> {
     let boot_started = Instant::now();
     struct ResetBootProgress;

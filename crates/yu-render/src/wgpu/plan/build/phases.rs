@@ -6,6 +6,7 @@ use crate::core::text::ComposeFrameStats;
 use crate::wgpu::plan::CpuBaseInfo;
 use crate::wgpu::plan::TextGpuStats;
 use crate::wgpu::surfaces::SurfaceStats;
+
 pub(crate) struct FramePhasesInput<'a> {
     pub(crate) copy_ops: u64,
     pub(crate) copy_time: Duration,

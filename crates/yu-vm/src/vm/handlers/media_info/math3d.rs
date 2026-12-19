@@ -9,6 +9,7 @@ use crate::vm::ExecState;
 use crate::vm::Vm;
 use crate::vm::VmError;
 use crate::vm::handlers::helpers::math3d_project;
+
 impl Vm {
     pub(crate) fn op_math3d(&mut self, st: &ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
         if cmd.windows.len() < 2 {

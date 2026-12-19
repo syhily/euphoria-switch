@@ -148,6 +148,7 @@ impl TextureCache {
         };
         let texture = ctx.checked_oom(&format!("{label} {width}x{height}"), || {
             use wgpu::util::DeviceExt as _;
+
             ctx.device
                 .create_texture_with_data(&ctx.queue, &descriptor, wgpu::util::TextureDataOrder::LayerMajor, rgba)
         })?;

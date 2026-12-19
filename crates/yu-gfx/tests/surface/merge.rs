@@ -121,6 +121,7 @@ fn overflow_vectors_match_the_reachable_kernels() {
     use yu_test_support::evidence::get;
     use yu_test_support::evidence::int;
     use yu_test_support::evidence::nested_u8;
+
     let evidence = evidence!("merge_overflow_vectors.flat.tsv");
     let px4 = |path: &str| -> [u8; 4] {
         let v = nested_u8(get(&evidence, path));
@@ -163,6 +164,7 @@ fn overflow_vectors_match_the_reachable_kernels() {
 #[test]
 fn merge_copy_vectors_are_identical_on_the_game_build() {
     use yu_test_support::evidence::get;
+
     let sdk = evidence!("merge_copy_vectors.flat.tsv");
     let game = evidence!("merge_copy_vectors_game.flat.tsv");
     assert_eq!(sdk.len(), game.len());
@@ -188,6 +190,7 @@ fn merge2_region_and_dual_alpha_match_the_handler_vectors() {
     use yu_test_support::evidence::int;
     use yu_test_support::evidence::ints;
     use yu_test_support::evidence::nested_u8;
+
     let evidence = evidence!("merge_copy_vectors.flat.tsv");
     let px4 = |path: &str| -> [u8; 4] {
         let v = nested_u8(get(&evidence, path));

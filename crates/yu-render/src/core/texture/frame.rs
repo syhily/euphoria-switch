@@ -13,6 +13,7 @@ use crate::core::texture::code;
 use crate::core::texture::live_asset_keys;
 use crate::core::texture::trim_bounds_of;
 use crate::core::texture::unimplemented;
+
 impl TextureStore {
     pub fn begin_frame(&mut self) {
         self.begin_frame_inner(None);

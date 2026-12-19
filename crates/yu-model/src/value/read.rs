@@ -14,6 +14,7 @@ use crate::value::var_ref::ElemType;
 use crate::value::var_ref::VarRef;
 use crate::value::var_ref::VarSpace;
 use crate::value::var_slot::VarSlot;
+
 impl VariableStore {
     #[inline]
     pub(crate) fn cell(&self, r: VarRef) -> Option<&VarSlot> {

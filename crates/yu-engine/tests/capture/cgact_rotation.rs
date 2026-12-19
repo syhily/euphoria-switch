@@ -16,6 +16,7 @@ use yu_vm::value::Value;
 use crate::arg;
 use crate::call;
 use crate::screen_copy_table;
+
 pub(super) fn rotation_cases() -> Vec<(Texture, i64, Vec<u8>)> {
     let mut cases = Vec::new();
     for line in repo_str!("/reverse/evidence/rotation_vectors.tsv").lines() {

@@ -12,6 +12,7 @@ use crate::state::layer::FileType;
 use crate::state::layer::Layer;
 use crate::state::layer::QueryField;
 use crate::state::layer::pcm_data_sample_inner;
+
 #[derive(Clone, Debug)]
 pub struct SoundMeta {
     pub(super) file_type: FileType,

@@ -1,4 +1,5 @@
 use crate::layer::blend::BlendConfidence;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum BlendMode {
     Normal,

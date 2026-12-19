@@ -1,2 +1,2 @@
-mod harness_tests;
-mod projection_tests;
+mod harness;
+mod projection;

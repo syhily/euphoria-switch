@@ -6,6 +6,7 @@ use super::LayerId;
 use super::OpStatus;
 use super::error;
 use crate::op::ImageOpLogMeta;
+
 impl GfxState {
     pub(crate) fn record_cgact_image_log(&mut self, op: &ImageOp, meta: &ImageOpLogMeta) {
         let seq = op.seq;

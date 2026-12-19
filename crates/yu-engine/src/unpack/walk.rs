@@ -15,6 +15,7 @@ use crate::unpack::child_key;
 use crate::unpack::display_key;
 use crate::unpack::list_target_name;
 use crate::unpack::write_file::write_file;
+
 pub(super) fn walk(
     source: &dyn DataSource,
     key: &LookupKey,

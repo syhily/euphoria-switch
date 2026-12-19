@@ -268,12 +268,14 @@ impl CommandEncoder {
 
 fn buffer_needs_barrier(t: &hal::StateTransition<wgt::BufferUses>) -> bool {
     use wgt::BufferUses as U;
+
     let gpu_from = t.from - (U::MAP_READ | U::MAP_WRITE);
     !gpu_from.is_empty() && (gpu_from.intersects(U::EXCLUSIVE) || t.to.intersects(U::EXCLUSIVE))
 }
 
 fn texture_needs_barrier(t: &hal::StateTransition<wgt::TextureUses>) -> bool {
     use wgt::TextureUses as U;
+
     let from = t.from - U::UNINITIALIZED;
     !from.is_empty() && (from.intersects(U::EXCLUSIVE) || t.to.intersects(U::EXCLUSIVE))
 }

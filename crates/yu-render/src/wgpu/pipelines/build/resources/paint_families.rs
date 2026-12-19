@@ -1,5 +1,6 @@
 use crate::wgpu::device::GpuContext;
 use crate::wgpu::pipelines::PAINT_SHADER;
+
 pub(super) struct PaintResources {
     pub paint_shader: wgpu::ShaderModule,
     pub paint_layout: wgpu::BindGroupLayout,

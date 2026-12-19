@@ -12,6 +12,7 @@ use yu_vm::event::CapturedImage;
 use crate::capture::GfxCapture;
 use crate::capture::intended_size;
 use crate::capture::synthetic_key;
+
 impl LayerCapture for GfxCapture {
     fn capture(&mut self, state: &GfxState, id: &[u8]) -> Result<Option<CapturedImage>, Diag> {
         self.soft.textures_mut().begin_frame();

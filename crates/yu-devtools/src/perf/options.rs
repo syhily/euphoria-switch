@@ -1,6 +1,7 @@
 use std::path::PathBuf;
 
 use super::scenario::scenario_defs;
+
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum FailOn {
     Never,

@@ -9,6 +9,7 @@ use crate::vm::plan::CallArgExpr;
 use crate::vm::plan::CgActPlan;
 use crate::vm::plan::CgArg;
 use crate::vm::plan::VarInfoKind;
+
 impl Vm {
     pub(crate) fn eval_compiled_cg_arg(&self, st: &ExecState, script_id: u32, arg: &CgArg) -> Option<ArgValue> {
         let table = self.compiled.get(script_id as usize)?.as_ref()?;

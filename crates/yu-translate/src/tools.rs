@@ -22,6 +22,7 @@ pub mod merge;
 pub mod names;
 pub mod normalize;
 pub(crate) use normalize::spacing_needed;
+
 mod proof;
 pub mod qa;
 pub mod scan;

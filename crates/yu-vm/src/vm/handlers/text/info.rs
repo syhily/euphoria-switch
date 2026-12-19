@@ -10,6 +10,7 @@ use crate::vm::ExecState;
 use crate::vm::Vm;
 use crate::vm::VmError;
 use crate::vm::handlers::helpers::into_str_bytes;
+
 impl Vm {
     pub(crate) fn op_textinfo(&mut self, st: &ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
         let names: &[String] = &cmd.param_names;

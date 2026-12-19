@@ -7,6 +7,7 @@ use crate::event::message::VmEvent;
 use crate::event::movie::MovieInfo;
 use crate::event::movie::NumberedCg;
 use crate::value::Value;
+
 pub trait GraphicsHost {
     fn apply_event(&mut self, ev: &VmEvent);
 

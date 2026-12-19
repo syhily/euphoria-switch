@@ -21,6 +21,7 @@ use crate::matrix::Step::Picture;
 use crate::matrix::Step::PlaceGroup;
 use crate::matrix::Step::Transition;
 use crate::matrix::step_event::event;
+
 pub(super) fn ensure_group(
     gfx: &mut GfxState,
     table: &ParamTable,

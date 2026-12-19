@@ -1,4 +1,5 @@
 use std::rc::Rc;
+
 mod prepare;
 mod record;
 mod rotation;
@@ -20,6 +21,7 @@ use crate::state::cg::SurfaceEdit;
 use crate::state::cg::rect_paint_precheck;
 use crate::state::paint_flag;
 use crate::state::region_covers_whole;
+
 impl GfxState {
     pub fn cgact_image(&mut self, input: ImageOpInput<'_>) {
         if self.prepare_cgact_image_target(&input).is_none() {

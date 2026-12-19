@@ -10,6 +10,7 @@ use crate::tools::Project;
 use crate::tools::changes;
 use crate::tools::flag;
 use crate::tools::read;
+
 static DASH: LazyLock<Regex> = LazyLock::new(|| Regex::new("[‐‒–—―─]+").unwrap());
 static ELL: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"…+|\.{2,}|···+").unwrap());
 static QUESTION: LazyLock<Regex> = LazyLock::new(|| Regex::new("(！+)(？+)").unwrap());

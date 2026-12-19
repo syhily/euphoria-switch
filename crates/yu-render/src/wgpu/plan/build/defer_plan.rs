@@ -23,6 +23,7 @@ use crate::wgpu::surfaces::LayerSurfaces;
 use crate::wgpu::surfaces::TexRef;
 use crate::wgpu::textures::TargetSet;
 use crate::wgpu::textures::Vertex;
+
 pub(crate) struct DeferredTargetsInput<'a> {
     pub(crate) aux: &'a mut Vec<BindGroup>,
     pub(crate) contents: &'a mut Contents,

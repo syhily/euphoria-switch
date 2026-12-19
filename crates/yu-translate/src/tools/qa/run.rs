@@ -21,6 +21,7 @@ use crate::tools::read;
 use crate::tools::val;
 use crate::tools::validate;
 use crate::tools::validate::Issue;
+
 pub fn run(p: &Project, mut args: Vec<String>) -> Result<i32> {
     let strict = flag(&mut args, "--strict");
     let out = option(&mut args, "--output")?

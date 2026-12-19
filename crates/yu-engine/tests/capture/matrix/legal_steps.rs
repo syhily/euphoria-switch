@@ -49,6 +49,7 @@ use crate::matrix::Step::Tint;
 use crate::matrix::Step::TintPicture;
 use crate::matrix::Step::Transition;
 use crate::matrix::Step::TransitionMask;
+
 pub(super) fn legal(steps: &[Step]) -> bool {
     let mut live = [false; 4];
     let mut children = [0; 2];

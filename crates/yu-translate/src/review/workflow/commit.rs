@@ -25,6 +25,7 @@ use crate::review::storage::optional;
 use crate::review::workflow::Review;
 use crate::review::workflow::docs_translate_changes;
 use crate::review::workflow::safe_path;
+
 impl Review {
     pub(crate) fn commit(&mut self, p: &Value, choices: Choices) -> Result<Value> {
         self.sync_head()?;

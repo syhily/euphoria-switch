@@ -12,6 +12,7 @@ use yu_vm::TextState;
 use yu_vm::text::TextStep;
 
 use crate::review::layout::split_label;
+
 #[derive(Deserialize)]
 struct Request {
     text: String,

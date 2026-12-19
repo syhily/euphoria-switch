@@ -64,6 +64,7 @@ use crate::shared::FLUSH_ENTRIES;
 use crate::shared::Shared;
 use crate::stats;
 use crate::texture::Texture;
+
 impl Surface {
     unsafe fn release(&self) {
         if let Some(c) = self.swapchain.lock().take() {

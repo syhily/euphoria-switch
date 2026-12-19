@@ -9,6 +9,7 @@ use crate::state::GfxState;
 use crate::state::frame::ProbeCache;
 use crate::transition::MaskTransform;
 use crate::transition::TransitionDraw;
+
 impl GfxState {
     pub(crate) fn group_has_visible_content<'a>(&'a self, id: &'a LayerId, cache: &mut ProbeCache<'a>) -> bool {
         if let Some(hit) = cache.visible.get(id) {

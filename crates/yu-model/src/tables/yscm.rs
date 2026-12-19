@@ -4,6 +4,7 @@ use yu_diag::Boundary;
 
 use crate::code;
 use crate::diag;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ParamKind {
     Numeric,

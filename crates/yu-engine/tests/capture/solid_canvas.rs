@@ -18,6 +18,7 @@ use crate::arg;
 use crate::call;
 use crate::screen_copy_table;
 use crate::screen_crop::patch_store;
+
 pub(super) fn painted_canvas() -> (GfxState, [CopyId; 3]) {
     let table = screen_copy_table();
     let mut gfx = GfxState::new(table.clone(), GfxConfig::new(Viewport::new(3, 2)));

@@ -62,6 +62,7 @@ use crate::inline::dkImageViewDefaults;
 use crate::mem_block;
 use crate::shared::Pending;
 use crate::stats;
+
 // External constraint: wgpu-hal trait signatures include parameters that deko3d does not consume.
 #[allow(unused_variables)]
 impl hal::Device for Device {

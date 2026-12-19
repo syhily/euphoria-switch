@@ -8,6 +8,7 @@ use crate::state::TextPaint;
 use crate::state::query::clamp_color;
 use crate::state::query::flag_value;
 use crate::state::query::int_arg;
+
 impl GfxState {
     pub fn set_font_families(&mut self, families: Vec<Vec<u8>>) {
         self.invalidate_frame();

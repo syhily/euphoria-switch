@@ -10,6 +10,7 @@ use crate::wgpu::textures::FrozenEntry;
 use crate::wgpu::textures::MOVIE_SLOTS;
 use crate::wgpu::textures::MovieSlot;
 use crate::wgpu::textures::cache::TextureCache;
+
 impl TextureCache {
     pub(crate) fn frozen_asset(
         &mut self,

@@ -5,6 +5,7 @@ use yu_gfx::TextLayoutFrame;
 use yu_gfx::TextureRef;
 
 use crate::core::texture::Texture;
+
 pub(super) fn decode_fingerprint(bytes: &[u8]) -> u64 {
     let mut h = 0xcbf2_9ce4_8422_2325_u64;
     for &b in bytes {

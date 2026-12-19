@@ -8,6 +8,7 @@ use crate::meta::display;
 use crate::meta::ogg_is_opus;
 use crate::meta::ogg_scan;
 use crate::meta::wav_chunk;
+
 pub fn probe(name: &[u8], bytes: &[u8]) -> Result<AudioMeta, Diag> {
     if bytes.len() >= 4 && &bytes[0..4] == b"OggS" {
         if ogg_is_opus(bytes) {

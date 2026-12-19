@@ -11,6 +11,7 @@ use crate::extensions::State;
 use crate::extensions::sysvar::dynamic_slot_index;
 use crate::extensions::sysvar::param_index;
 use crate::vm::ExecState;
+
 pub(crate) fn read(
     vm: &Vm,
     state: &State,

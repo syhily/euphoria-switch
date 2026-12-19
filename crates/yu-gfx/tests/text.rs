@@ -14,6 +14,7 @@ fn style() -> TextStyle {
 fn outline_pass_order_matches_the_0474_blits() {
     use yu_test_support::evidence::get;
     use yu_test_support::evidence::int;
+
     let evidence = evidence!("bno_command_vectors.flat.tsv");
     let recorded: Vec<(i32, i32)> = get(&evidence, "outline.coordinates")
         .trim()
@@ -55,6 +56,7 @@ fn outline_pass_order_matches_the_0474_blits() {
 #[test]
 fn bno_command_vectors_are_identical_on_the_game_build() {
     use yu_test_support::evidence::get;
+
     let sdk = evidence!("bno_command_vectors.flat.tsv");
     let game = evidence!("bno_command_vectors_game.flat.tsv");
     assert_eq!(sdk.len(), game.len());

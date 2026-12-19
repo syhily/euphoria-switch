@@ -20,6 +20,7 @@ use crate::review::storage::optional;
 use crate::review::storage::read;
 use crate::review::storage::save;
 use crate::review::storage::signature;
+
 pub struct Store {
     pub(crate) path: PathBuf,
     pub(crate) book: PathBuf,

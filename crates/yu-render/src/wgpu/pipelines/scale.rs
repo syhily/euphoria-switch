@@ -9,6 +9,7 @@ use crate::wgpu::pipelines::ScaleVariant;
 use crate::wgpu::pipelines::TARGET_FORMAT;
 use crate::wgpu::pipelines::layout::fullscreen_pipeline;
 use crate::wgpu::pipelines::layout::primitive_state;
+
 impl PipelineCache {
     pub fn ensure_scale_pipeline(&mut self, ctx: &GpuContext, filter: ScaleFilter) -> Result<(), Diag> {
         let variant = ScaleVariant::from_filter(filter);

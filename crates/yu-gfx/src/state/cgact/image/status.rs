@@ -8,6 +8,7 @@ use super::SurfaceEdit;
 use super::TextureRef;
 use super::rect_paint_precheck;
 use crate::op::ImageOpInput;
+
 impl GfxState {
     pub(crate) fn compute_image_op_status(
         &mut self,

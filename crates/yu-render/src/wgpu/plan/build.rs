@@ -2,6 +2,7 @@ mod defer_force;
 mod defer_plan;
 use defer_force::sync_layers_and_force_materialize;
 use defer_plan::prepare_deferred_targets;
+
 mod offscreen_ops;
 mod phases;
 mod screen_ops;
@@ -10,6 +11,7 @@ pub(crate) use offscreen_ops::plan_offscreen_pass_ops;
 use phases::build_frame_phases;
 use screen_ops::plan_screen_pass_ops;
 use texture_ops::plan_texture_pass_ops;
+
 mod reads;
 use std::collections::BTreeMap;
 use std::collections::BTreeSet;
@@ -46,6 +48,7 @@ use crate::wgpu::surfaces::TexRef;
 use crate::wgpu::textures::TargetSet;
 use crate::wgpu::textures::TextureCache;
 use crate::wgpu::textures::Vertex;
+
 pub(crate) struct PlanInput<'a> {
     pub(crate) ctx: &'a GpuContext,
     pub(crate) frame: &'a CompositorFrame,

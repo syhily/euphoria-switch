@@ -3,6 +3,7 @@ use yu_diag::Diag;
 use crate::core::Surface;
 use crate::wgpu::device::GpuContext;
 use crate::wgpu::readback::read_region_now_cached;
+
 pub fn trim_bounds(
     ctx: &GpuContext,
     texture: &wgpu::Texture,

@@ -10,6 +10,7 @@ use crate::state::layer::stop_play;
 use crate::state::load_file::LoadOutcome;
 use crate::state::prefetch_stream;
 use crate::state::reset_for_load;
+
 #[derive(Clone, Debug, Default)]
 pub struct SoundCommand {
     pub id: Vec<u8>,

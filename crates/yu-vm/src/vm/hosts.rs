@@ -1,4 +1,5 @@
 use crate::vm::Vm;
+
 impl Vm {
     pub fn with_event_capacity(mut self, cap: usize) -> Self {
         self.event_capacity = cap.max(1);

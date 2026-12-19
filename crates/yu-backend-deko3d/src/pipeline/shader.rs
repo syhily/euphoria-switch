@@ -72,6 +72,7 @@ pub(super) fn wgt_stage(e: naga::ShaderStage) -> wgt::ShaderStages {
 
 pub(super) fn load_precompiled(key: &str) -> Option<Vec<u8>> {
     use std::sync::OnceLock;
+
     static INDEX: OnceLock<std::collections::HashMap<String, String>> = OnceLock::new();
     let index = INDEX.get_or_init(|| {
         let mut map = std::collections::HashMap::new();

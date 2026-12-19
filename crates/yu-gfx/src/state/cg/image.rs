@@ -8,6 +8,7 @@ use crate::layer::SizeU32;
 use crate::layer::TextureRef;
 use crate::state::GfxState;
 use crate::state::params::apply_layer_params;
+
 pub(super) struct CgImageRequest<'a> {
     pub path: &'a LayerId,
     pub existing: Option<bool>,

@@ -8,6 +8,7 @@ use yu_gfx::TextureRef;
 
 use super::PlanReads;
 use super::TargetSet;
+
 pub(crate) fn plan_reads(frame: &CompositorFrame, targets: &TargetSet) -> PlanReads {
     if !targets.defer_enabled() {
         return PlanReads::default();

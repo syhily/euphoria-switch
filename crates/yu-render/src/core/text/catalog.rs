@@ -1,4 +1,5 @@
 use crate::core::text::TextComposer;
+
 impl TextComposer {
     pub fn catalog_cp932(&mut self) -> Vec<Vec<u8>> {
         if let Some(hit) = &self.catalog_cache {

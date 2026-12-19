@@ -9,6 +9,7 @@ use crate::wgpu::pipelines::TARGET_FORMAT;
 use crate::wgpu::pipelines::blend_state;
 use crate::wgpu::pipelines::layout::primitive_state;
 use crate::wgpu::pipelines::layout::vertex_state;
+
 impl PipelineCache {
     pub fn transition_mask_normal_pipeline(&self, pass: usize) -> Option<&wgpu::RenderPipeline> {
         self.transition_mask_normal_pipelines.get(pass)?.as_ref()

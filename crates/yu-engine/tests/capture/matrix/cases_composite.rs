@@ -22,6 +22,7 @@ use crate::matrix::Step::Tint;
 use crate::matrix::Step::TintPicture;
 use crate::matrix::legal_steps::legal;
 use crate::matrix::runner::Runner;
+
 #[derive(Clone, Copy)]
 pub(super) enum PictureView {
     Resident,

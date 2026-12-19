@@ -15,6 +15,7 @@ use crate::arg;
 use crate::call;
 use crate::screen_copy_table;
 use crate::screen_crop::patch_store;
+
 pub(super) fn masked_transition_store() -> TextureStore {
     let mut store = patch_store(&Surface::new(2, 2, [255; 4]));
     let mask = [0, 64, 128, 255].map(|b| [230, 11, b, 255]);

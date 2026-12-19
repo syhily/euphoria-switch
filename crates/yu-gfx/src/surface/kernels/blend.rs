@@ -9,6 +9,7 @@ use crate::surface::kernels::pixel_eff;
 use crate::surface::kernels::sat;
 use crate::surface::kernels::screen_full_mmx;
 use crate::surface::kernels::table;
+
 pub struct BlendParams<'a> {
     pub dst: [u8; 4],
     pub src: [u8; 4],

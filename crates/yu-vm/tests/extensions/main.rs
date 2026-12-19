@@ -1,2 +1,2 @@
 mod scenario;
-mod text_file_tests;
+mod text_file;

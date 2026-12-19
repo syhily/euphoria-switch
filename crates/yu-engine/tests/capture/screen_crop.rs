@@ -20,6 +20,7 @@ use yu_vm::value::Value;
 use crate::arg;
 use crate::call;
 use crate::screen_copy_table;
+
 pub(super) fn cropped_copy(rect: [i64; 4], source: &[u8]) -> (GfxState, CopyId) {
     let table = screen_copy_table();
     let mut gfx = GfxState::new(table.clone(), GfxConfig::new(Viewport::new(3, 2)));

@@ -49,6 +49,7 @@ use crate::matrix::text;
 use crate::matrix::transition;
 use crate::resident_copy::NoLookup;
 use crate::screen_copy_table;
+
 #[test]
 fn last_reader_releases_copies_from_an_earlier_frame() {
     let table = screen_copy_table();

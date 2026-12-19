@@ -8,6 +8,7 @@ use crate::vm::handlers::NEST_LIMIT;
 use crate::vm::plan::LoopFillValue;
 use crate::vm::plan::Plan;
 use crate::vm::plan::enter_loop;
+
 impl Vm {
     pub(super) fn run_loop_plan(
         &mut self,

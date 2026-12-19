@@ -7,6 +7,7 @@ use yu_test_support::evidence;
 fn sampler_filters_match_the_presentation_vectors() {
     use yu_test_support::evidence::get;
     use yu_test_support::evidence::int;
+
     let evidence = evidence!("render_sampler_vectors.flat.tsv");
     let port_filter = |cfg: i64| match cfg {
         0 => FilterKind::Point,

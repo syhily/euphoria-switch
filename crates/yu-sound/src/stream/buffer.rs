@@ -5,6 +5,7 @@ use crate::error::code;
 use crate::stream::Kind;
 use crate::stream::Stream;
 use crate::stream::display;
+
 impl Stream {
     #[must_use]
     pub fn peek(&self, frame: u64, ch: usize) -> Option<i16> {

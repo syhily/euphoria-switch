@@ -13,6 +13,7 @@ use crate::FaceId;
 use crate::FaceOrigin;
 use crate::face::FaceStyle;
 use crate::face::FamilyEntry;
+
 fn source_path_of(source: &fontdb::Source) -> Option<PathBuf> {
     match source {
         fontdb::Source::File(path) => Some(path.clone()),

@@ -5,6 +5,7 @@ use crate::layer::EngineValue;
 use crate::layer::LayerId;
 use crate::state::GfxState;
 use crate::state::params::apply_layer_params;
+
 impl GfxState {
     pub(super) fn apply_cg_group(
         &mut self,

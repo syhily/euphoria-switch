@@ -2,6 +2,7 @@ use crate::LookupKey;
 use crate::ypf::profile::HashAlg;
 use crate::ypf::profile::YpfProfile;
 use crate::ypf::source::YpfSource;
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct YpfHeader {
     pub version: u32,

@@ -10,6 +10,7 @@ use crate::wgpu::surfaces::TexRef;
 use crate::wgpu::textures::DeferredSnapshot;
 use crate::wgpu::textures::RenderTarget;
 use crate::wgpu::textures::targets::TargetSet;
+
 impl TargetSet {
     pub fn defer_enabled(&self) -> bool {
         self.defer_enabled

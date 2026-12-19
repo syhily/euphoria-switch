@@ -2,6 +2,7 @@ use crate::layer::blend::BlendMode;
 use crate::layer::blend::FixedPipelineState;
 use crate::layer::blend::StageState;
 use crate::layer::blend::TextureFactorRule;
+
 impl BlendMode {
     pub fn fixed_state(self) -> Option<FixedPipelineState> {
         use crate::layer::blend::BlendFactor as B;

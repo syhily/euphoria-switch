@@ -1,6 +1,7 @@
 use yu_vm::Vm;
 
 use crate::engine::Engine;
+
 impl Engine {
     pub fn save_snapshot(&self) -> Option<yu_save::SaveSnapshot> {
         self.save_host.as_ref().map(|host| {

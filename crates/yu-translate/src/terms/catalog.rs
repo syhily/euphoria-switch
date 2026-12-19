@@ -11,6 +11,7 @@ use crate::terms::Finding;
 use crate::terms::Level;
 use crate::terms::Rule;
 use crate::terms::Scope;
+
 #[derive(Default)]
 pub struct Catalog {
     pub(super) rules: BTreeMap<String, Vec<Rule>>,

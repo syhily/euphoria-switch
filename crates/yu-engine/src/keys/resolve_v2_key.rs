@@ -5,6 +5,7 @@ use crate::keys::KeySource;
 use crate::keys::Sample;
 use crate::keys::ScriptKey;
 use crate::keys::hex4;
+
 pub fn resolve_v2_key(samples: &[Sample], table: &yu_format::script::yscm::CommandTable) -> Result<ScriptKey, Failure> {
     let mut candidates: Vec<([u8; 4], KeySource)> = Vec::new();
     let push = |bytes: [u8; 4], source: KeySource, out: &mut Vec<([u8; 4], KeySource)>| {

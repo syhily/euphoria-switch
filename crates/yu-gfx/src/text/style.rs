@@ -1,6 +1,7 @@
 use crate::text::DEFAULT_FONT_SIZE;
 use crate::text::TextFontRequest;
 use crate::text::TextStroke;
+
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct TextStyle {
     pub name: Option<Vec<u8>>,

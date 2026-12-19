@@ -3,6 +3,7 @@ use crate::value::VarRef;
 use crate::vm::ExecState;
 use crate::vm::plan::expr::ExprOp;
 use crate::vm::plan::int_binary;
+
 #[derive(Clone, Copy)]
 pub enum DirectExpr {
     Arg {
@@ -41,6 +42,7 @@ pub enum DirectExpr {
 impl DirectExpr {
     pub fn lower(code: &[ExprOp]) -> Option<Self> {
         use ExprOp::*;
+
         match *code {
             [ConstI32(n @ 1..=16), op @ (LoadPint | LoadRint)] => Some(Self::Arg {
                 slot: (n - 1) as u8,

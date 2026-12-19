@@ -11,6 +11,7 @@ use crate::core::SkippedOp;
 use crate::wgpu::passes::op_kind;
 use crate::wgpu::passes::op_target;
 use crate::wgpu::passes::texture_target_bytes;
+
 pub(crate) struct Accum {
     pub(crate) frame: u64,
     pub(crate) viewport_width: u32,

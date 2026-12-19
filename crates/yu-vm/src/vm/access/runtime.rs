@@ -3,6 +3,7 @@ use std::collections::BTreeMap;
 use crate::vm::AotStats;
 use crate::vm::NativeProfile;
 use crate::vm::Vm;
+
 impl Vm {
     pub(crate) fn menu_code(&self) -> i64 {
         self.menu_code

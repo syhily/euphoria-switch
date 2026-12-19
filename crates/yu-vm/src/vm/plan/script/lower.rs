@@ -16,6 +16,7 @@ use crate::vm::plan::script::CompiledScript;
 use crate::vm::plan::script::ScriptBuilder;
 use crate::vm::plan::script::numbered_layers;
 use crate::vm::plan::script::row_copy_plan;
+
 impl Vm {
     pub(crate) fn lower_script(&self, script_id: u32) -> (Vec<Op>, ScriptBuilder) {
         let count = self.tables.script(script_id).map_or(0, ScriptFile::group_count);

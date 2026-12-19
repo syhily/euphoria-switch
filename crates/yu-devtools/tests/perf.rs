@@ -10,6 +10,7 @@ use yu_devtools::perf::step_json;
 use yu_engine::engine::FrameReport;
 use yu_format::json::Value as Json;
 use yu_render::core::RenderPhases;
+
 #[test]
 fn replay_clock_checks_time_fields() {
     assert_eq!(replay_clock("01:02:03").unwrap().minute, 2);

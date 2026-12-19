@@ -23,6 +23,7 @@ use crate::soft::render::lifecycle::prune_snapshots;
 use crate::soft::text::TextComposer;
 use crate::soft::texture::Texture;
 use crate::soft::texture::TextureStore;
+
 pub struct SoftRenderer {
     pub(crate) textures: TextureStore,
     pub(crate) snapshots: Snapshots,

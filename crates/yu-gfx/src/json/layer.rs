@@ -13,6 +13,7 @@ use crate::layer::SizeU32;
 use crate::layer::TextureRef;
 use crate::layer::Transform;
 use crate::layer::Transition;
+
 pub(super) fn image_format(out: &mut String, f: ImageFormat) {
     out.push_str("{\"name\":");
     esc_str(out, f.as_str());

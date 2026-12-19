@@ -20,6 +20,7 @@ use crate::glyph_helpers::PAPER;
 use crate::glyph_helpers::cold_glyph_source;
 use crate::glyph_helpers::glyph_store;
 use crate::screen_copy_table;
+
 pub(super) fn frozen_image_glyph(
     store: &mut TextureStore,
     base: &str,

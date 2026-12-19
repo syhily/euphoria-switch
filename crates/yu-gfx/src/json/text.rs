@@ -1,5 +1,6 @@
 use crate::json::primitives::esc_bytes;
 use crate::json::wid;
+
 pub(super) fn text(out: &mut String, t: &crate::text::TextRun) {
     out.push_str("{\"id\":");
     wid(out, &t.id);

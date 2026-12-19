@@ -1,5 +1,6 @@
 use crate::subtitles::SubtitleLine;
 use crate::subtitles::SubtitleTrack;
+
 pub(super) fn parse_ass_time(value: &str) -> Option<u64> {
     let (clock, centis) = value.rsplit_once('.')?;
     let mut parts = clock.split(':');

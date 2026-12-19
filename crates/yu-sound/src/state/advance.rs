@@ -7,6 +7,7 @@ use crate::state::PlayState;
 use crate::state::SoundState;
 use crate::state::layer::Layer;
 use crate::state::layer::advance_layer;
+
 impl SoundState {
     pub fn set_frame(&mut self, frame: u64) {
         self.frame = frame;

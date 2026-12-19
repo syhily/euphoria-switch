@@ -5,6 +5,7 @@ use crate::surface::FrozenAsset;
 use crate::surface::PixelStorage;
 use crate::surface::Texture;
 use crate::surface::frozen::FrozenSurface;
+
 impl FrozenSurface {
     pub fn scaled(
         mut self,

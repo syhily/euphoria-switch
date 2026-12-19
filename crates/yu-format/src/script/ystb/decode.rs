@@ -13,6 +13,7 @@ use crate::script::ystb::Window;
 use crate::script::ystb::collect_label_refs;
 use crate::script::ystb::limit;
 use crate::script::ystb::segments::Segments;
+
 pub fn decode(
     segs: &Segments,
     script_id: u32,

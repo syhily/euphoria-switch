@@ -7,6 +7,7 @@ use crate::state::layer::Layer;
 use crate::state::load_file::LoadOutcome;
 use crate::state::prefetch_stream;
 use crate::stream::Stream;
+
 impl SoundState {
     pub fn take_decode_stats(&mut self) -> DecodeStats {
         let (decode_us, decoded_frames, seeks, seek_us, slow_seeks, underruns, decode_errors) =

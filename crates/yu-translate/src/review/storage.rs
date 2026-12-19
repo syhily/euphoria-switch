@@ -14,6 +14,7 @@ pub use store::Store;
 pub fn canonical(value: &Value, ascii: bool) -> String {
     fn append(v: &Value, s: &mut String, ascii: bool) {
         use std::fmt::Write;
+
         match v {
             Value::Object(map) => {
                 s.push('{');
@@ -88,6 +89,7 @@ pub fn signature(
 
 fn write_ascii(value: &Value, out: &mut String) {
     use std::fmt::Write;
+
     match value {
         Value::Object(map) => {
             out.push('{');

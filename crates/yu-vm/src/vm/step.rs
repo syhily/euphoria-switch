@@ -14,6 +14,7 @@ use crate::vm::ExecState;
 use crate::vm::Vm;
 use crate::vm::VmError;
 use crate::vm::plan::Op;
+
 impl Vm {
     pub fn tick(&mut self, timeline: &InputTimeline) -> ChainReport {
         let next_frame = self.scheduler.frame().wrapping_add(1);

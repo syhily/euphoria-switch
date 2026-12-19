@@ -2,6 +2,7 @@ use crate::wgpu::device::GpuContext;
 use crate::wgpu::pipelines::FilterKind;
 use crate::wgpu::pipelines::TARGET_FORMAT;
 use crate::wgpu::textures::Vertex;
+
 pub(super) fn fullscreen_pipeline(
     ctx: &GpuContext,
     label: &str,

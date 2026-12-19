@@ -10,6 +10,7 @@ use crate::blend_pixels::check_blend_pixels_gpu_contract;
 use crate::blend_pixels::check_blend_pixels_soft;
 use crate::screen_crop::patch_frame;
 use crate::screen_crop::patch_store;
+
 #[test]
 pub(super) fn soft_screen_blend_pixels() {
     check_blend_pixels_soft(|frame, store, pixels| {
@@ -94,6 +95,7 @@ pub(super) fn gpu_screen_blend_pixels() {
 pub(super) fn check_scale_pixels(mut render: impl FnMut(&CompositorFrame, &Surface) -> Arc<Surface>) {
     use yu_gfx::FilterMode::Linear;
     use yu_gfx::FilterMode::Point;
+
     let ramp = |side, samples: &[u8]| Surface {
         width: side,
         height: side,

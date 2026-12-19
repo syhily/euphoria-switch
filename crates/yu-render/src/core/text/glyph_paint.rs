@@ -12,6 +12,7 @@ use crate::core::text::TextComposer;
 use crate::core::text::TextPaintStats;
 use crate::core::text::touch_rect;
 use crate::core::texture::Texture;
+
 impl TextComposer {
     pub(crate) fn paint_one(&mut self, dst: &mut [u8], w: u32, h: u32, draw: &TextDraw, stats: &mut TextPaintStats) {
         if !self.ensure() {

@@ -4,11 +4,13 @@ pub mod documents;
 pub mod git;
 pub(crate) use git::export_translation;
 pub(crate) use git::text as git_text;
+
 pub mod layout;
 pub mod model;
 mod progress;
 pub mod proposals;
 use proposals::Target;
+
 pub mod quality;
 mod render;
 pub mod server;

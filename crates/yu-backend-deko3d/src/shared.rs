@@ -31,6 +31,7 @@ use crate::ffi::dkQueueWaitIdle;
 use crate::ffi::dkSamplerDescriptorInitialize;
 use crate::ffi::dkShaderInitialize;
 use crate::inline::dkShaderMakerDefaults;
+
 #[derive(Debug)]
 pub(crate) struct CodeMemory {
     pub(crate) mem_block: DkMemBlock,

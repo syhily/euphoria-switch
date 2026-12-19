@@ -6,6 +6,7 @@ use crate::vm::handlers::HandlerKind;
 use crate::vm::handlers::NOOP_COMMANDS_0495;
 use crate::vm::handlers::NOOP_COMMANDS_0555;
 use crate::vm::handlers::helpers::domain_of;
+
 pub fn build_handler_table(
     yscm: &crate::tables::YscmTable,
     semantics: &crate::semantics::SemanticProfile,

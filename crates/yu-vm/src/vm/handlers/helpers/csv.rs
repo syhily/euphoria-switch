@@ -5,6 +5,7 @@ use crate::vm::Cmd;
 use crate::vm::ExecState;
 use crate::vm::Vm;
 use crate::vm::VmError;
+
 pub(crate) fn array_needle(
     varinfo_names: &[String],
     vm: &mut Vm,

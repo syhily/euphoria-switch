@@ -18,6 +18,7 @@ use crate::glyph_helpers::OTHER;
 use crate::glyph_helpers::PAPER;
 use crate::glyph_helpers::glyph_store;
 use crate::screen_copy_table;
+
 #[test]
 pub(super) fn rectpaint_coordinates_clamp_to_last_source_pixel() {
     let table = screen_copy_table();

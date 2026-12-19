@@ -11,6 +11,7 @@ use crate::core::texture::display_bytes;
 use crate::core::texture::movie_cache_key;
 use crate::core::texture::movie_frame_error;
 use crate::core::texture::unimplemented;
+
 impl TextureStore {
     pub fn resolve_movie(&mut self, asset: &[u8], frame: u32) -> Result<&Texture, Diag> {
         let key = movie_cache_key(asset, frame);

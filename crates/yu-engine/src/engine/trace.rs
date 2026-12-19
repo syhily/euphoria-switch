@@ -3,6 +3,7 @@ use std::collections::HashSet;
 use std::rc::Rc;
 
 use yu_render::core::Surface;
+
 pub(super) fn frame_digest_env() -> Option<std::io::BufWriter<std::fs::File>> {
     let path = std::env::var("EUPHORIA_FRAME_DIGEST").ok()?;
     std::fs::File::create(path).ok().map(std::io::BufWriter::new)
@@ -14,6 +15,7 @@ pub fn vm_store_text(store: &yu_vm::value::VariableStore) -> String {
 
 pub(super) fn write_frame_digest(sink: &mut Option<std::io::BufWriter<std::fs::File>>, frame: u64, surface: &Surface) {
     use std::io::Write;
+
     let Some(file) = sink.as_mut() else {
         return;
     };
@@ -60,6 +62,7 @@ pub(super) struct TraceSinkInner {
 impl Drop for TraceSinkInner {
     fn drop(&mut self) {
         use std::io::Write;
+
         if let Some(file) = self.file.as_mut() {
             let _ = file.flush();
         }
@@ -95,6 +98,7 @@ impl TraceSink {
 
     pub(super) fn record_coverage(&self, script: u32, pc: u32) {
         use std::io::Write;
+
         let mut inner = self.0.borrow_mut();
         if inner.coverage_file.is_none() || !inner.coverage_seen.insert((script, pc)) {
             return;
@@ -110,6 +114,7 @@ impl TraceSink {
 
     pub(super) fn write(&self, line: &str) {
         use std::io::Write;
+
         let mut inner = self.0.borrow_mut();
         if let Some(file) = inner.file.as_mut() {
             let _ = file.write_all(line.as_bytes());
@@ -135,6 +140,7 @@ impl TraceSink {
 
     pub(super) fn frame_ended(&self) {
         use std::io::Write;
+
         let mut inner = self.0.borrow_mut();
         inner.frames += 1;
         if let Some(file) = inner.coverage_file.as_mut() {

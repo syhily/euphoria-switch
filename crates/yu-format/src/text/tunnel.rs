@@ -8,6 +8,7 @@ use crate::text::digest_pairs;
 use crate::text::fnv1a64;
 use crate::text::idx_to_code_point;
 use crate::text::valid_tunnel_pair;
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TunnelTable {
     pub(super) chars: Vec<char>,

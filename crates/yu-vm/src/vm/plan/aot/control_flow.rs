@@ -8,6 +8,7 @@ use crate::vm::plan::aot::Sink;
 use crate::vm::plan::aot::lower;
 use crate::vm::plan::aot::rows::clear_rows;
 use crate::vm::plan::aot::rows::descending_rows;
+
 #[derive(Debug, PartialEq, Eq)]
 pub struct Statement {
     pub opcode: u8,

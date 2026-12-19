@@ -7,6 +7,7 @@ use crate::vm::plan::CgArg;
 use crate::vm::plan::Plan;
 use crate::vm::plan::ScriptBuilder;
 use crate::vm::plan::compile::CgActPlan;
+
 impl Vm {
     pub(crate) fn compile_cg(
         &self,

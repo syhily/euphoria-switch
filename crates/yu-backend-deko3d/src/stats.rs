@@ -1,5 +1,6 @@
 use core::sync::atomic::AtomicU64;
 use core::sync::atomic::Ordering::Relaxed;
+
 pub(crate) static BLOCKS: AtomicU64 = AtomicU64::new(0);
 pub(crate) static RING_WAITS: AtomicU64 = AtomicU64::new(0);
 pub(crate) static SUBMITS: AtomicU64 = AtomicU64::new(0);

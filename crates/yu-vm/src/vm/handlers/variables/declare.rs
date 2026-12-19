@@ -12,6 +12,7 @@ use crate::vm::Vm;
 use crate::vm::VmError;
 use crate::vm::handlers::helpers::target_var;
 use crate::vm::handlers::helpers::windows_error;
+
 impl Vm {
     pub(crate) fn op_declare(&mut self, st: &ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
         if cmd.windows.is_empty() {

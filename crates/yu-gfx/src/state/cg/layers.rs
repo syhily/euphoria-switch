@@ -18,6 +18,7 @@ use crate::state::FrozenVersion;
 use crate::state::GfxState;
 use crate::state::query::int_arg;
 use crate::state::text::TextSurface;
+
 impl GfxState {
     pub(crate) fn publish_empty_file_canvas(&mut self, path: &LayerId) {
         let Some(size) = self.nodes.get(path).and_then(|node| node.layer.image_size()) else {

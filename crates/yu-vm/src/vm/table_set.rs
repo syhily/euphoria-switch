@@ -123,6 +123,7 @@ pub(super) fn convert_v2_labels(
     key: [u8; 4],
 ) -> Result<(), yu_diag::Diag> {
     use std::collections::BTreeMap;
+
     let mut offsets_by_script: BTreeMap<u16, Vec<u32>> = BTreeMap::new();
     for label in &mut labels.labels {
         let script_id = label.script_id;

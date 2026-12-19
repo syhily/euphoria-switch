@@ -8,6 +8,7 @@ use yu_vfs::LookupKey;
 
 use crate::unpack::Manifest;
 use crate::unpack::UnpackReport;
+
 pub(super) fn write_file(
     source: &dyn DataSource,
     key: &LookupKey,

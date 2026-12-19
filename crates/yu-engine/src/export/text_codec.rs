@@ -17,6 +17,7 @@ use crate::export::scenarios::group_literal_bytes;
 use crate::export::scenarios::looks_binary;
 use crate::export::scenarios::scenario_text_samples;
 use crate::export::word_payload;
+
 pub(super) fn resolve_text_codec(
     source: &dyn DataSource,
     scripts: &[u32],

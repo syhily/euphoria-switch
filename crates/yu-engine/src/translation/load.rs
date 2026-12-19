@@ -24,6 +24,7 @@ use crate::translation::read::read_characters;
 use crate::translation::read::read_choices;
 use crate::translation::read::read_literals;
 use crate::translation::read::read_text;
+
 pub fn load(
     path: &Path,
     profile: &PatchProfile,

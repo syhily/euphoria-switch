@@ -3,6 +3,7 @@ use crate::text::TextFontState;
 use crate::text::TextFrame;
 use crate::text::TextStep;
 use crate::text::flag;
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TextState {
     pub codec: yu_format::Codec,

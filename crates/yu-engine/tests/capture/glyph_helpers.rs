@@ -23,6 +23,7 @@ use crate::arg;
 use crate::call;
 use crate::screen_copy_table;
 use crate::screen_crop::patch_store;
+
 pub(super) const INK: [u8; 4] = [220, 180, 40, 255];
 pub(super) const PAPER: [u8; 4] = [12, 36, 54, 255];
 pub(super) const OTHER: [u8; 4] = [70, 40, 120, 255];
