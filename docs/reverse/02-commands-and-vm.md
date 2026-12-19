@@ -366,6 +366,7 @@ adds `39 LINT2`):** `[S]`
     - `YSCD-0474.txt`: 104 lines with numeric labels `0..102` — **its label numbers are shifted by −1 relative to `YSCD` indices**: label `0` is named `CG` (true `YSCD` index 1), label `97` is `);` (true index 98), label `98` is `SYSTEMMODE` (true index 99), and label `102` contains raw non-command bytes from the tail (`0x020e` header). Its header line reports `consumed 10011` (off by 4 from the true `10,007` command-records end). Do not use `YSCD-0474.txt` label numbers as `YSCD`/SDK command slots.
     - `TABLE-B-SDK.txt`: 95 tab-separated rows `slot` `0..94` → SDK explicit handler address. `TABLE-B-GAME.txt`: 110 rows labeled `0..109` (`0..94` explicit game handler addresses and `95..109` zeros outside the handler table). `TABLE-B-NAMED.txt`: header row plus 95 rows with columns `cmd_id`, `ysc_idx` (`cmd_id − 1` for SDK rows), `command`, `kw_count`, `handler`, `status` (SDK slots `0..94`).
 - **YSVR / YSLB**: layouts in §2.3.
+
 ---
 
 ## 4. Argument decoding [S, U, C]
@@ -547,6 +548,7 @@ range-checked integer keywords, 23 `CG` instructions on `A/T/Z` and 3 `CGACT` in
 **Port policy:** the port converts floats with x87 truncation (`trunc_f64_to_i64`, `yu-gfx::int_arg`,
 `kw_int` in `apply_layer_params`; test `float_typed_integer_keywords_truncate_toward_zero`) but **does
 not enforce** range kinds (`ParamDecl.checker` has no enforcement consumer in `yu-vm`/`yu-gfx`).
+
 ---
 
 ## 5. Main loop, WAIT, and the text engine [S, U, C, P]
@@ -687,6 +689,7 @@ handler table — SDK slot 77 is `TASK`) `[S, U, C]`:
   YSTB parse at `(pc, line)` = `(2046, 3606)` (`kw 1 + LET`), `(2235, 3852)` (`kw 1 + LET`), `(2254, 3890)`
   (`kw 0 + NO + LET`), `(2255, 3891)` (`kw 2 + NO + LET`), `(2288, 3940)` (`kw 2 + NO + LET`) — source lines
   **L3606–L3940**. Used for script `KIDOKU` read-tracking queries.
+
 ---
 
 ## 6. Control flow and task scheduler [S, U, P]
@@ -709,9 +712,9 @@ disassembly and `[U]` in Unicorn on SDK):
   0x18ce0; call 0x45cb10` at `0x43e20e`–`0x43e219`) and returns `-1` **before pushing frame 63 or
   incrementing `ctx[0x24d]`** (measured `[U]`: `pre_depth = 62` passes the depth check and proceeds to
   label/arg resolution; `pre_depth = 63` reports `errors: [101600]` and leaves `ctx[0x24d] = 63`
-  unchanged; `pre_depth = 64` (already-corrupt state) produces `pre_D + 1 = 65 != 64`, skips this
-  `je` and proceeds to label resolution — boundary behavior stated exactly, never reached by
-  well-formed script since `63` is rejected).
+  unchanged; `pre_depth = 64` produces `pre_D + 1 = 65 != 64`, skips this `je`, and **pushes a 65th
+  frame** returning `0` with `ctx[0x24d] = 65` (`[U]` both builds — `64` is reachable from ordinary
+  script code via `TASK[SCRIPTPOS=...]`, see §15.6.2 and the `pre_D` boundary rules below).
 
 How `LV` (`n`) is read by `IFBREAK`/`IFCONTINUE`/`LOOPBREAK`/`LOOPCONTINUE` `[S]` (shown at `IFBREAK`
 `0x43e8d2`–`0x43e8ea`): decoder (`0x41ff31`) zeroes 100 bytes at `0x660ca0` (`0x41ff37`–`0x41ff44`) and
@@ -740,8 +743,41 @@ execution in `flow_command_vectors.json` and `flow_sequence_vectors.json` on bot
 | `LOOPBREAK` (`0x4404d8` / `0x4411b4`) | Same `n` rule and `d = loop_depth − n + 1`; `d == 0` → `0x18bb4` and `-1` (`0x44051b` `je`); `d != 0`: sets `loop_depth = d`, `ctx->pc = exit_pc` of slot `d` (`[ecx + edx*4 + 0x690]` = `+0x694 + 4*(d−1)` at `0x440526`), restores `if_depth` from loop snapshot `byte [ctx + edx + 0x550]` (`0x440533`–`0x44053b`), zeroes that slot's `counter` and `limit` (`+0x790/+0x798` and `+0x990/+0x998` via `edx` index), leaves `body_pc` intact; returns `0`. Vector `loopbreak` (`loop_depth = 2`, `LV = 1` → `d = 2`, slot `exit_pc` at `ctx+0x698` = `0x3000`) jumps to `0x3000` (`12288`) with `counter`/`limit` cleared and `loop_depth` still `2` (the `LOOPEND` at `0x3000` then pops it; `loopbreak_from_entry` shows post-`LOOPEND` `depth: 0`). |
 | `LOOPCONTINUE` (`0x440590` / `0x44126c`) | Same `n` rule and `d = loop_depth − n + 1` (`d == 0` → `0x18bb4`, `-1`). Sets `loop_depth = d`, `ctx->pc = exit_pc` of slot `d` (`0x4405d9`), restores `if_depth` from loop snapshot (`0x4405e6`–`0x4405ee`), and keeps `counter`/`limit` unchanged so the `LOOPEND` at `exit_pc` runs its normal counter test (`loopcontinue` keeps `counter: 4`, `limit: 9`, `pc` `12288`). Returns `0`. |
 | `GO` (`0x43dc28` / `0x43e904`) | Pre-bound label index in window 0 `len` high nibble `0x10000000` (`(len & 0xf0000000) != 0` → index `len & 0x0fffffff`); else string-evaluates label and resolves via `0x4499c4` (miss → `0x1a694` = `108180`, returns `-1`). Sets `if_depth` and `loop_depth` to label record base depths (`rec+0xe`/`rec+0xf`) plus active GOSUB-frame base snapshots when GOSUB depth `g > 0`; rejects `>= 64` with `0x18ce0`. Sets `ctx->pc` to label `pc` and reloads script tables on cross-script jump (`[0x7e04d4]` SDK). Returns `0` on success (`go_same_script_in_gosub`, `go_cross_script` vectors). |
-| `GOSUB` (`0x43ddc8` / `0x43eaa4`) | Exact execution order `[S, U]`: (1) calls `GOSUB`-specific argument decoder `0x43e2e5` (`mov eax, 0x1d; call 0x43e2e5` at `0x43ddcf`/`0x43ddd4`, `eax` = 29 command slot `GOSUB`); decoder non-zero return (`test eax, eax; jne 0x43e1d0`) returns `-1` (`0x43e1d0`). (2) Pre-push GOSUB depth check `pre_D + 1 == 64` (`0x43ddf0`–`0x43ddf6`) → `0x43e206` reports `0x18ce0` (`101600`) and returns `-1` without modifying stack. (3) Zero-initializes receive slots for parameter positions `pos = 1..10` and fills supplied typed parameter slots (`0x43ddfC`–`0x43dfec`): loops `ebp = pos` over `1..10` (`0x43de43` `mov ebp, 1` up to `eax = 11` step via `0x43de35`/`0x43de3a` and `cmp ebp, eax; jl` at `0x43dfe2`/`0x43dfe4`), testing `kw_table[pos]` (`PINT` group), `kw_table[10 + pos]` (`PFLT` group at `0x43debf` `byte [ebp + 0x660caa]`, where `0x660ca0 + 10 = 0x660caa`), and `kw_table[20 + pos]` (`PSTR` group at `0x43dece` `byte [ebp + 0x660cb4]`, where `0x660ca0 + 20 = 0x660cb4`); for each position `pos`, writes `PINT` i64 value from `arg_int` to `+0xba0 + 8*...` (`0x43dea0` region), `PFLT` `double` via `fstp` (`0x43dfc7`), or `PSTR` string into the frame's string slot, setting presence byte at `+0x7a7c` (`0x43deb2`/`0x43dfd2`) to `1` when supplied or `0` when omitted (`0x43e073` region). After the `1..10` loop finishes, `ebp` is `11` and `cmp ebp, 0xa; jg 0x43e081` (`0x43dfee`–`0x43dff1`) skips the tail-clearing loop (which also clears slots from `pos` up to `10` if any were left unvisited) and proceeds to label lookup. (4) Resolves target label (`0x43e081`–`0x43e0bf` via `call 0x4499c4` at `0x43e0b8` — miss `eax < 0` jumps `jl 0x43e1c0` which pushes `0x1a694` = `108180` at `0x43e1c3` and returns `-1`). (5) With old depth `pre_D = byte [ctx+0x24d]`: stores return `pc + 1` at `ctx + 4*pre_D + 0x2d0` (`0x43e0e8`), script id `word [ctx+0x8028]` at `ctx + 2*pre_D + 0x3d0` (`0x43e0fc`), line `[ctx+0x8024][pc]` at `ctx + 4*pre_D + 0x450` (`0x43e119`), IF snapshot `ctx[0xa]` at `ctx + pre_D + 0x24e` (`0x43e129`) and loop snapshot `ctx[0x550]` at `ctx + pre_D + 0x28e` (`0x43e13d`), then increments `ctx[0x24d]` (`0x43e14a`) and sets `ctx->pc = label_pc` (`0x43e150`). Reloads script tables when target script differs (`0x43e161`–`0x43e1b3`); IF/loop depths are **not** reset on entry (`gosub_return_sequence` after GOSUB has `if_depth: 3, loop_depth: 4`). Returns `0` on success. (Verified Unicorn boundary runs: `pre_depth = 62` with missing label reaches step 4 and reports `108180`, whereas `pre_depth = 63` stops at step 2 and reports `101600` — proving depth check precedes label lookup.) |
+| `GOSUB` (`0x43ddc8` / `0x43eaa4`) | Push GOSUB frame (max **63** successfully pushed frames), fill up to 10 typed parameter slots, resolve label and jump; exact 5-step order, stack offsets, and `pre_D` boundary probes below. |
 | `RETURN` (`0x444948` / `0x445868`) | **No GOSUB frame (`ctx+0x24d == 0`):** if `ctx[8] == 0` unlinks current task node (`0x449f14` / game `0x44b268`) and returns `-1`; if `ctx[8] != 0` reports `0x18bb4` and returns `-1` without unlinking (`p0_flow_let_ops_vectors.json` group `return_without_frame` sub-keys `no_frame_task_unlinked` / `no_frame_ctx8_set` — group identical on game). **With frame:** decrements GOSUB depth, writes supplied `RINT`/`RFLT`/`RSTR` values and present flags into caller receive slots (§2.1), restores caller `pc` and (if cross-script) script tables, and **does not restore IF/LOOP depths** (`with_frame_depths_kept` keeps IF `7`, LOOP `8`; `gosub_go_cross_script_return` restores script `2` and `pc` `257`). Returns `0` on normal return. |
+
+**GOSUB exact step order and stack frame (`[S, U]`):**
+
+- `GOSUB` (`0x43ddc8` SDK / `0x43eaa4` game)
+
+  Exact execution order `[S, U]`: (1) calls `GOSUB`-specific argument decoder `0x43e2e5` (`mov eax,
+  0x1d; call 0x43e2e5` at `0x43ddcf`/`0x43ddd4`, `eax` = 29 command slot `GOSUB`); decoder non-zero
+  return (`test eax, eax; jne 0x43e1d0`) returns `-1` (`0x43e1d0`). (2) Pre-push GOSUB depth check
+  `pre_D + 1 == 64` (`0x43ddf0`–`0x43ddf6`) → `0x43e206` reports `0x18ce0` (`101600`) and returns `-1`
+  without modifying stack. (3) Zero-initializes receive slots for parameter positions `pos = 1..10`
+  and fills supplied typed parameter slots (`0x43ddfC`–`0x43dfec`): loops `ebp = pos` over `1..10`
+  (`0x43de43` `mov ebp, 1` up to `eax = 11` step via `0x43de35`/`0x43de3a` and `cmp ebp, eax; jl` at
+  `0x43dfe2`/`0x43dfe4`), testing `kw_table[pos]` (`PINT` group), `kw_table[10 + pos]` (`PFLT` group
+  at `0x43debf` `byte [ebp + 0x660caa]`, where `0x660ca0 + 10 = 0x660caa`), and `kw_table[20 + pos]`
+  (`PSTR` group at `0x43dece` `byte [ebp + 0x660cb4]`, where `0x660ca0 + 20 = 0x660cb4`); for each
+  position `pos`, writes `PINT` i64 value from `arg_int` to `+0xba0 + 8*...` (`0x43dea0` region),
+  `PFLT` `double` via `fstp` (`0x43dfc7`), or `PSTR` string into the frame's string slot, setting
+  presence byte at `+0x7a7c` (`0x43deb2`/`0x43dfd2`) to `1` when supplied or `0` when omitted
+  (`0x43e073` region). After the `1..10` loop finishes, `ebp` is `11` and `cmp ebp, 0xa; jg 0x43e081`
+  (`0x43dfee`–`0x43dff1`) skips the tail-clearing loop (which also clears slots from `pos` up to `10`
+  if any were left unvisited) and proceeds to label lookup. (4) Resolves target label
+  (`0x43e081`–`0x43e0bf` via `call 0x4499c4` at `0x43e0b8` — miss `eax < 0` jumps `jl 0x43e1c0` which
+  pushes `0x1a694` = `108180` at `0x43e1c3` and returns `-1`). (5) With old depth
+  `pre_D = byte [ctx+0x24d]`: stores return `pc + 1` at `ctx + 4*pre_D + 0x2d0` (`0x43e0e8`), script
+  id `word [ctx+0x8028]` at `ctx + 2*pre_D + 0x3d0` (`0x43e0fc`), line `[ctx+0x8024][pc]` at
+  `ctx + 4*pre_D + 0x450` (`0x43e119`), IF snapshot `ctx[0xa]` at `ctx + pre_D + 0x24e` (`0x43e129`)
+  and loop snapshot `ctx[0x550]` at `ctx + pre_D + 0x28e` (`0x43e13d`), then increments `ctx[0x24d]`
+  (`0x43e14a`) and sets `ctx->pc = label_pc` (`0x43e150`). Reloads script tables when target script
+  differs (`0x43e161`–`0x43e1b3`); IF/loop depths are **not** reset on entry (`gosub_return_sequence`
+  after GOSUB has `if_depth: 3, loop_depth: 4`). Returns `0` on success. (Verified Unicorn boundary
+  runs: `pre_depth = 62` with missing label reaches step 4 and reports `108180`, whereas
+  `pre_depth = 63` stops at step 2 and reports `101600` — proving depth check precedes label lookup.)
+
 
 `RETURNBREAK` is `0x4905c0` / `0x445bf0` (`xor eax, eax; ret`). `TASK` / `TASKEND` spawn/end tasks
 (`TASK` `0x4484f0` SDK / `0x449690` game, `TASKEND` `0x449c90` SDK / `0x44afe4` game — `TASK` is SDK slot 77 / game slot 78, `TASKEND` is SDK slot 78 / game slot 79 per §3.1).

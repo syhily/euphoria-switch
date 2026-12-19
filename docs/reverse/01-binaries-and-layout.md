@@ -39,8 +39,8 @@ port contracts (`RENDER-2.0.md` §2).
 
 ### 0.2 Binary and schema artifacts [S]
 
-Dates below are PE header timestamp field PE TimeDateStamp converted to UTC (`yu-ris.exe` = `1346601454` = `2012-09-02
-15:57:34 UTC`; `euphoriaHD.exe` = `1395106985` = `2014-03-18 01:43:05 UTC`).
+Dates below are PE header TimeDateStamp fields converted to UTC: `yu-ris.exe` = `1346601454`
+(`2012-09-02 15:57:34 UTC`); `euphoriaHD.exe` = `1395106985` (`2014-03-18 01:43:05 UTC`).
 
 | Artifact | File | Full SHA-256 | Date (UTC) | Notes `[S]` |
 |---|---|---|---|---|
@@ -70,6 +70,7 @@ the port's 0474 system-variable ABI is `crates/yu-model/src/sysvar_abi.rs` (re-e
 against those maps (`reverse/evidence/sdk_game_address_check.json`: code 28/28, kernels 4/4, workers
 7/7, data 38/38, compositor code 8/8, job slots 10/10, image fields 14/14, derived 12/12, handlers
 89/89, evaluators 16/16, CRT 5/5, error reporters 5/5, keywords 3/3, paired 32/32, all `ok`).
+
 ---
 
 ## 1. Address map (SDK ↔ game) [S]
@@ -97,7 +98,7 @@ column separates parallel items listed left-to-right in that cell's label (e.g. 
 | Scheduler loop entry / per-instruction dispatch call sites (`call dword ptr [ecx + edi*4]`) | `0x404208` / `0x40436f`, `0x4043e4` | `0x4042b8` / `0x40441f`, `0x404494` |
 | Script loader (allocates descriptor, decrypts regions, prebinds dual per-PC arrays) / `ysv` declaration loader | `0x4495bd` / `0x449a58` | `0x44a75d` / `0x44adac` |
 | Mode-0 per-PC prebound handler value (`arr0[pc]` = message-pump wrapper) | `0x451508` (store at `0x449855`) | `0x452d40` (store at `0x44ab0f`) |
-| Argument decoder wrapper / body (`eax = cmd`; body returns `eax = 0` or `-1`, handlers read `al`) | `0x41ff2c` / `0x41ff31` | `0x420410` / `0x420415` |
+| Argument decoder wrapper / body (`eax = cmd`; returns `0` normally or `-1` on range-check failure; expression errors return `0` — §4) | `0x41ff2c` / `0x41ff31` | `0x420410` / `0x420415` |
 | `kw_table` (`kw` → 1-based assigned arg slot `u8[100]`) | `0x660ca0` | `0x662a40` |
 | `arg_int` (`i64` per slot `i` at `+8*i`) / `arg_str` (`char*` per slot `i` at `+4*i`) | `0x660280` / `0x660b00` | `0x662020` / `0x6628a0` |
 | Per-slot `u32` arrays: `kw_arr` / `type_arr` / `len_arr` / `op_arr` / `off_arr` (`[base + 4*i]`) | `0x65fa60` / `0x65fc00` / `0x65fda0` / `0x6600e0` / `0x65ff40` | `0x661800` / `0x6619a0` / `0x661b40` / `0x661e80` / `0x661ce0` |
@@ -149,6 +150,7 @@ column separates parallel items listed left-to-right in that cell's label (e.g. 
 | CPU SSE flag byte / SIZE4 row-helper slot / config switches | `0x5b34ec` / `0x5b34cc` / `0x59604c`, `0x596050` | `0x5b44ec` / `0x5b44cc` / `0x59704c`, `0x597050` | SIZE4 helpers `0x40171c` (divide) and `0x4016d8` (`pavgb`) at **identical addresses in both builds** |
 | CRT `zerofill` (`memset0`) / `fill32` / `memcpy` / `memset(dst,c,n)` helpers | `0x403184` / `0x4019a0` / `0x401780` / `0x401a88` | `0x403228` / `0x4019a0` / `0x401780` / `0x401a88` | Initialized at CRT init `0x403254` SDK / `0x4032f8` game; `0x5b3480` = `memset0` (2 args `(dst, byte_len)`) |
 | CRT helper pointer slots / blend init / startup init | `0x5b3480..0x5b348c` / `0x453650` / `0x458cd5` | `0x5b4480..0x5b448c` / `0x454f2c` / `0x45acf5` | `malloc` `0x45f17c`/`0x46155c`, `free` `0x45f3df`/`0x4617bf`, `realloc` `0x45f4c8`/`0x4618a8` |
+
 ---
 
 ## 2. Data structures [S, U, C]
@@ -172,14 +174,15 @@ one typed group (not a raw keyword index).
 | `+0x0b + (D − 1)` | u8 | Loop-depth snapshot of IF level `D` (`IF` writes `ctx[0x550]` at `[ctx + 0x0b + old_if_depth]` `0x43e7ee`; `IFBREAK`/`IFCONTINUE`/`LOOPBREAK` restore loop depth via `[ctx + depth_new + base]` equivalents — see §6.1 exact addresses) |
 | `+0x4c + 4*(D − 1)` | u32 | `if_pc` of IF level `D` (`IF` writes at `0x43e7d9` using pre-increment old IF depth, and `IFCONTINUE` reads `[ctx + 4*d + 0x48]` = `+0x4c + 4*(d − 1)` `0x43e98c`) |
 | `+0x14c + 4*(D − 1)` | u32 | `endif_pc` of IF level `D` (`IF` writes `[ebx+0x1c]` of window array at `[ctx + 4*old_if_depth + 0x14c]` `0x43e7ff`; `IFEND` decrements depth then clears `[ctx + 4*new_depth + 0x14c]` `0x43e9e1`; `IFBLEND` reads `[ctx + 4*depth + 0x148]` = same slot for `depth` `0x43e88e`) |
-| `+0x24d` | u8 | GOSUB frame depth (`0`…`64`; `GOSUB` checks `old_depth + 1 == 0x40` → overflow `0x18ce0` at `0x43ddf0`/`0x43e206`) |
+| `+0x24c` | u8 | Unnamed depth byte immediately preceding GOSUB depth: no `ctx`-field instruction reads it outside the `SCRIPTPOS` serializer (`0x44a77c` SDK / `0x44bad0` game) and deserializer (`0x448d80` SDK / `0x449f20` game); round-trips verbatim (`[S]` displacement scan, `[U]` reproduced read-only on both builds) |
+| `+0x24d` | u8 | GOSUB frame depth. Normal `GOSUB` pushes (`pre_D` sign-extended at `0x43ddf1` `movsx`) succeed for `pre_D` = `0`…`62` (producing depth `1`…`63`, array index `pre_D` = `0`…`62`); `pre_D == 63` is rejected by `pre_D + 1 == 0x40` (`je` at `0x43ddf6`, §6.1) with `0x18ce0` (`101600`) and returns `-1` without writing. **Not restricted to `0`…`63` in `ctx`:** `TASK[SCRIPTPOS=...]` (`kw` index `35`, §15.6.2) writes an arbitrary `u8` byte `0`…`255` directly to `ctx+0x24d` via the deserializer without calling `GOSUB` or any depth check (`[U]` reproduced read-only on both builds). See §6.1 for `GOSUB` behavior when `pre_D` is `64`…`255` |
 | `+0x24e + (D − 1)`, `+0x28e + (D − 1)` | u8 | IF and LOOP depth at GOSUB frame `D` (`gosub_no_params` `[U]` records `if_snapshot` `3`, `loop_snapshot` `4`) |
 | `+0x2d0 + 4*(D − 1)` / `+0x3d0 + 2*(D − 1)` / `+0x450 + 4*(D − 1)` | u32 / u16 / u32 | Return `pc` (scheduler-preincremented `ctx->pc` saved by `GOSUB`, e.g. `0x101` for instruction `0x100`), return script id, and source line (`u32` line table `[ctx+0x8024][pc]`) of GOSUB frame `D` (`gosub_no_params` `[U]` `return_pc=0x101, return_script=2, line=123`) |
 | `+0x550` | u8 | LOOP nesting depth (`0`…`64`; `LOOP` checks incremented depth `>= 64` at `0x44045e` → `0x18ce0`) |
 | `+0x551 + (D − 1)` | u8 | IF-depth snapshot of LOOP level `D` (`LOOP` writes `ctx[0xa]` at `0x4403cc`; `LOOPEND` on continue restores `ctx[0xa]` from `[ctx + loop_depth + 0x550]` at `0x4406d9` for current loop level `loop_depth`) |
 | `+0x594 + 4*(D − 1)` / `+0x694 + 4*(D − 1)` | u32 | Body `pc` (`LOOP pc + 1` in file instruction indices, `0x4403ad` `inc ebx` → stored at `0x4403b5`) / `exit_pc` (`LOOPEND` instruction index taken from argument window 1's `len` field via `len_arr[2]`, stored at `0x44040e` — see §3.1 note on compiler windows) of LOOP level `D`. In-loop instructions read these slots as `[ctx + 4*D + 0x590]` and `[ctx + 4*D + 0x690]` (`LOOPEND` `0x4406cc`/`0x4406cc`, `LOOPBREAK` `0x440526`), which are the exact same addresses (`0x590 + 4*D = 0x594 + 4*(D−1)`). |
 | `+0x798 + 8*(D − 1)` / `+0x998 + 8*(D − 1)` | i64 | Counter (`1` on entry with nonzero `limit`, `0` when `limit == 0`) / limit (`SET` value evaluated via `evaluator[type_arr[1]]`, stored at `0x44043f`). `LOOPEND` reads limit at `[ctx + 8*loop_depth + 0x990]` (`0x440639`) and counter at `[ctx + 8*loop_depth + 0x790]` (`0x440655`), which equal `+0x998 + 8*(D − 1)` and `+0x798 + 8*(D − 1)` for `D = loop_depth`. |
-| **GOSUB argument slots** (`D_new` = depth *after* GOSUB push, `1`…`64`; `pos` = group position `1`…`10`) | | Each position `pos` tests `kw_table[pos]` (int), `kw_table[10 + pos]` (float), `kw_table[20 + pos]` (string) at `0x43de67`/`0x43debf`/`0x43dece` (loop counter `ebp` runs `1..10` as `pos`); whichever group slot is nonzero supplies the value stored into position `pos` of that group's array: |
+| **GOSUB argument slots** (`D_new` = parameter-slot frame index computed as `movsx` signed `pre_D + 1` from `ecx = signed8(pre_D)` at `0x43dde9`, saved to `[esp+0xc]` (`0x43de63`); for ordinary `pre_D` `0`…`62` this is `1`…`63`, and for `pre_D` `64`…`255` it follows `signed8(pre_D) + 1` — verified `[U]` both builds; `pos` = group position `1`…`10`) | | Each position `pos` tests `kw_table[pos]` (int), `kw_table[10 + pos]` (float), `kw_table[20 + pos]` (string) at `0x43de67`/`0x43debf`/`0x43dece` (loop counter `ebp` runs `1..10` as `pos`); whichever group slot is nonzero supplies the value stored into position `pos` of that group's array: |
 | `+0xba0 + 88*D_new + 8*pos` | i64 | `PINT` group integer slot for `D_new` frame, position `pos` (e.g. `D_new=1, pos=1` → `0xc00`; `pos=5` → `0xc20`; verified `[U]`). Note this equals `ctx + (0xba0 + 88*D_new) + 8*pos` (in-loop store instruction uses `[edx + ebp*8 + 0xba0]` where `edx = ctx + 88*D_new` and `ebp = pos`, `0x43dea0`). |
 | `+0x21a0 + 88*D_new + 8*pos` | f64 | `PFLT` group double slot for `D_new` frame, position `pos` (`D_new=1, pos=2` → `0x2208`; store `0x43dfc7`). |
 | `+0x37a0 + 44*D_new + 4*pos` | char* | `PSTR` group string buffer pointer for `D_new` frame, position `pos` (`D_new=1, pos=3` → `0x37d8`; `lea` at `0x43def5` with `ebx = 4*pos`, helper `0x43e234` allocates/copies via `realloc` `0x45f4c8` and `memcpy`). |
@@ -318,4 +321,4 @@ Loader selection logic (`eax` input parameter to `0x449a58` moved into `edi` at 
 - In-memory label record allocated by loader is `0x10` bytes (`push 0x10` calloc `0x4552ba`): `+0x00`
   `char*` name (copied `name_len` bytes into `malloc(name_len + 1)`), `+0x04` hash (`0x45535a`), `+0x08`
   target `pc` (`0x455368`), `+0x0c` `script_id` `u16` (`0x455373`), `+0x0e` `base_if` `u8` (`0x45537f`),
-  `+0x0f` `base_loop` `u8` (`0x45538a`). `count` The `count` pointers to these records are stored in an array at `[0x7e073c]` (SDK) / `[0x7e46f0]` (game), indexed sequentially `0..count-1` (`0x455329`–`0x455332` writes `ptr_array[i]` with `i = 0..count-1`). Label lookup `0x4499c4` (SDK) / `0x44ad18` (game) hashes the target name via `0x454c84`, uses top byte `hash >> 24` to index the 256-entry `u32` metadata array (`0x789340` SDK / `0x78b0e0` game — holds per-bucket start offsets from the YSLB header, with entry `0` set to `0` by the loader) as lower bound and `[0x7e0738]` (SDK) / `[0x7e46ec]` (game) (`count`) as upper bound, scanning sequentially and comparing `record->hash` and `strcmp(record->name, target)`.
+  `+0x0f` `base_loop` `u8` (`0x45538a`). The `count` pointers to these records are stored in an array at `[0x7e073c]` (SDK) / `[0x7e46f0]` (game), indexed sequentially `0..count-1` (`0x455329`–`0x455332` writes `ptr_array[i]` with `i = 0..count-1`). Label lookup `0x4499c4` (SDK) / `0x44ad18` (game) hashes the target name via `0x454c84`, uses top byte `hash >> 24` to index the 256-entry `u32` metadata array (`0x789340` SDK / `0x78b0e0` game — holds per-bucket start offsets from the YSLB header, with entry `0` set to `0` by the loader) as lower bound and `[0x7e0738]` (SDK) / `[0x7e46ec]` (game) (`count`) as upper bound, scanning sequentially and comparing `record->hash` and `strcmp(record->name, target)`.
