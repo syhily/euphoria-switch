@@ -108,6 +108,7 @@ def resolve_binary(kind, cli_opts=None, local_config=None, verify=True, allow_un
         source = f"reverse/local.json {cfg_key}"
 
     default_candidates = [
+        REVERSE_ROOT / "executables" / ("yu-ris.exe" if kind == "sdk" else "euphoriaHD.exe"),
         REPO_ROOT / ("yu-ris.exe" if kind == "sdk" else "game/euphoriaHD.exe"),
         REVERSE_ROOT / ("yu-ris.exe" if kind == "sdk" else "euphoriaHD.exe"),
         Path.cwd() / ("yu-ris.exe" if kind == "sdk" else "euphoriaHD.exe"),

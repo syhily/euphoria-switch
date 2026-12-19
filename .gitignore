@@ -26,5 +26,6 @@ __pycache__/
 /.tmp/
 
 /reverse/.work/
+/reverse/executables/
 /reverse/.venv/
 /reverse/local.json

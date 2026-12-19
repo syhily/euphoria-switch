@@ -46,8 +46,10 @@ The **only two binary executables** a user must supply are:
    In a repository checkout that already keeps the game binary at `game/euphoriaHD.exe`, it is found
    automatically.
 
-Neither `.exe` is committed to this repository. Provide them by any of three methods (highest priority
-first):
+Neither `.exe` is committed to this repository. The conventional drop folder is
+**`reverse/executables/`** (gitignored), which `paths.py` checks automatically before any other default
+location. You can either drop both files there with no configuration at all, or provide them explicitly by
+one of the three methods below (highest priority first):
 
 **Method A — CLI flags** (supported by `bootstrap.py` and `verify_doc_claims.py`):
 
@@ -78,8 +80,10 @@ PY
 python3 reverse/scripts/bootstrap.py
 ```
 
-If none of those three is set, `paths.py` checks default candidates (`game/euphoriaHD.exe` under the
-repository root, `yu-ris.exe` in `システム/yu-ris.exe` or `reverse/.work/yu-ris.exe`, etc.).
+If none of those three is set, `paths.py` checks default candidates in order:
+`reverse/executables/<name>` first, then `yu-ris.exe` at the repository root or
+`システム/yu-ris.exe` (SDK) or `game/euphoriaHD.exe` (game), `reverse/` and current working directory
+fallbacks, and `reverse/.work/<name>`.
 
 - **SHA-256 identity check:** every script that resolves an executable through `paths.py` compares its
   full-file SHA-256 with the expected hashes above (also asserted against `§0.2` by
