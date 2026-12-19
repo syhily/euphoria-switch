@@ -122,7 +122,7 @@ jobs:
             ~/.cargo/git
           key: ${{ runner.os }}-cargo-${{ hashFiles('Cargo.lock') }}
       - name: Clippy on Windows host target
-        run: cargo clippy -p yu-sound -p yu-vfs -p yu-host -p yu-engine -p yu-vm --all-targets --locked -- -D warnings
+        run: cargo clippy -p yu-sound -p yu-vfs -p yu-host -p yu-engine -p yu-vm --all-targets --locked --features yu-font/freetype-bundled -- -D warnings
 
   supply-chain:
     runs-on: ubuntu-latest
