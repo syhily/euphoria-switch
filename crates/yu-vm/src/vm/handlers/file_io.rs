@@ -1,4 +1,4 @@
-mod csv;
+pub mod csv;
 mod fileinfo;
 mod load;
 mod path;

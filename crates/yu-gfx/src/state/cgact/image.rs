@@ -5,10 +5,7 @@ mod record;
 mod rotation;
 mod status;
 
-use crate::error;
 use crate::layer::EngineValue;
-use crate::layer::LayerId;
-use crate::layer::LayerStatus;
 use crate::layer::SizeU32;
 use crate::layer::TextureRef;
 use crate::op::ImageAction;
@@ -18,7 +15,6 @@ use crate::op::ImageOpLogMeta;
 use crate::op::OpStatus;
 use crate::state::GfxState;
 use crate::state::cg::SurfaceEdit;
-use crate::state::cg::rect_paint_precheck;
 use crate::state::paint_flag;
 use crate::state::region_covers_whole;
 

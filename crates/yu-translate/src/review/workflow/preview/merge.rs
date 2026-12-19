@@ -1,19 +1,20 @@
-use anyhow::Context;
-use anyhow::ensure;
+use std::collections::BTreeMap;
 
-use super::BTreeMap;
-use super::Base;
-use super::Choice;
-use super::Choices;
-use super::Result;
-use super::Review;
-use super::Rows;
-use super::Scene;
-use super::Target;
-use super::Value;
-use super::json;
-use super::key;
-use super::translation;
+use anyhow::Context;
+use anyhow::Result;
+use anyhow::ensure;
+use serde_json::Value;
+use serde_json::json;
+
+use crate::review::Rows;
+use crate::review::key;
+use crate::review::model::Base;
+use crate::review::model::Choice;
+use crate::review::model::Choices;
+use crate::review::model::Scene;
+use crate::review::model::translation;
+use crate::review::proposals::Target;
+use crate::review::workflow::Review;
 
 impl Review {
     pub(crate) fn effective(&self, mut choices: Choices, commit: bool, target: Target) -> Result<Choices> {

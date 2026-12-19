@@ -1,4 +1,4 @@
-use yu_vm::vm::handlers::helpers::has_image_extension;
+use yu_vm::vm::handlers::media_info::resolve::has_image_extension;
 
 #[test]
 fn cp932_trail_backslash_is_not_a_path_separator() {

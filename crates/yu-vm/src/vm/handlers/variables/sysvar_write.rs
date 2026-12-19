@@ -10,9 +10,8 @@ use crate::vm::Cmd;
 use crate::vm::ExecState;
 use crate::vm::Vm;
 use crate::vm::VmError;
-use crate::vm::handlers::helpers::button_family_rest;
-use crate::vm::handlers::helpers::compound;
-use crate::vm::handlers::helpers::into_str_bytes;
+use crate::vm::handlers::char_ops::into_str_bytes;
+use crate::vm::handlers::variables::assign::compound;
 use crate::vm::handlers::variables::writable_pad_name;
 
 impl Vm {
@@ -317,4 +316,15 @@ impl Vm {
         let op = (cmd.windows[0].rec.slot >> 8) as u8;
         if op == 0 { Ok(rhs) } else { Ok(compound(op, cur, &rhs)?) }
     }
+}
+
+fn button_family_rest(name: &str) -> Option<&str> {
+    let rest = name.strip_prefix("_KEY_").or_else(|| name.strip_prefix("_MOUSE_"))?;
+    let excluded = matches!(rest, "LAST" | "X" | "Y")
+        || rest
+            .strip_suffix(['0', '1', '2', '3'])
+            .map(|base| matches!(base, "X" | "Y"))
+            .unwrap_or(false)
+        || rest.chars().next().map(|c| c.is_ascii_digit()).unwrap_or(true);
+    (!excluded).then_some(rest)
 }

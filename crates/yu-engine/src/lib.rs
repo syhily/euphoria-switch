@@ -14,7 +14,7 @@ pub mod movie;
 mod output;
 pub mod patch;
 pub mod project;
-pub mod sha;
+pub mod sha256;
 pub mod subtitles;
 pub mod translation;
 pub mod uif;

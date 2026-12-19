@@ -19,12 +19,12 @@ pub(super) fn write_frame_digest(sink: &mut Option<std::io::BufWriter<std::fs::F
     let Some(file) = sink.as_mut() else {
         return;
     };
-    let digest = crate::sha::sha256_hex(&surface.rgba);
+    let digest = crate::sha256::sha256_hex(&surface.rgba);
     let mut rgb = Vec::with_capacity(surface.rgba.len() / 4 * 3);
     for pixel in surface.rgba.chunks_exact(4) {
         rgb.extend_from_slice(&pixel[..3]);
     }
-    let rgb_digest = crate::sha::sha256_hex(&rgb);
+    let rgb_digest = crate::sha256::sha256_hex(&rgb);
     let _ = writeln!(
         file,
         "{{\"frame\":{frame},\"width\":{},\"height\":{},\"digest\":\"{digest}\",\"rgb_digest\":\"{rgb_digest}\"}}",

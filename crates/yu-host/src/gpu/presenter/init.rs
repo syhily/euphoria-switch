@@ -1,17 +1,18 @@
-use super::ARROW_PIXELS;
-use super::ARROW_ROW_BYTES;
-use super::ARROW_SRC_H;
-use super::ARROW_SRC_W;
-use super::GpuContext;
+use yu_render::wgpu::GpuContext;
+
 use super::GpuPresenter;
-use super::HAND_PIXELS;
-use super::HAND_ROW_BYTES;
-use super::HAND_SRC_H;
-use super::HAND_SRC_W;
-use super::NxWindow;
-use super::SHADER;
-use super::pointer_texture;
-use super::present_pipeline;
+use crate::gpu::ARROW_PIXELS;
+use crate::gpu::ARROW_ROW_BYTES;
+use crate::gpu::ARROW_SRC_H;
+use crate::gpu::ARROW_SRC_W;
+use crate::gpu::HAND_PIXELS;
+use crate::gpu::HAND_ROW_BYTES;
+use crate::gpu::HAND_SRC_H;
+use crate::gpu::HAND_SRC_W;
+use crate::gpu::NxWindow;
+use crate::gpu::SHADER;
+use crate::gpu::pointer_texture;
+use crate::gpu::present_pipeline;
 
 impl GpuPresenter {
     pub fn new(ctx: &GpuContext) -> Result<Self, String> {

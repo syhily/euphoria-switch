@@ -6,8 +6,7 @@ use crate::vm::Cmd;
 use crate::vm::ExecState;
 use crate::vm::Vm;
 use crate::vm::VmError;
-use crate::vm::handlers::helpers::TaskinfoFacts;
-use crate::vm::handlers::helpers::cp932_lossy;
+use crate::vm::handlers::cp932_lossy;
 
 impl Vm {
     pub(crate) fn op_taskinfo(
@@ -191,4 +190,16 @@ impl Vm {
             ElemType::Str => Value::Str(Vec::new()),
         })
     }
+}
+
+#[derive(Default)]
+pub(crate) struct TaskinfoFacts {
+    pub(crate) sid: u32,
+    pub(crate) pc: u32,
+    pub(crate) origin: (u32, u32),
+    pub(crate) text_line: i64,
+    pub(crate) next_voice: i64,
+    pub(crate) if_nest: i64,
+    pub(crate) gosub_nest: i64,
+    pub(crate) loop_nest: i64,
 }

@@ -5,9 +5,6 @@ mod scenarios;
 mod text_codec;
 mod translate;
 
-use std::path::Path;
-use std::path::PathBuf;
-
 pub use profile::ExportFormat;
 pub use profile::ExportOptions;
 pub use profile::ExportReport;
@@ -130,7 +127,3 @@ const CHARACTER_HEADER: [&str; 8] = [
     "pc",
     "codec",
 ];
-
-pub fn default_output_dir(project_root: &Path) -> PathBuf {
-    project_root.join("export-text")
-}

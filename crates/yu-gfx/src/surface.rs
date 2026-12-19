@@ -13,9 +13,6 @@ pub use asset::FrozenAsset;
 pub use asset::ResidentAssets;
 pub use frozen::FrozenSurface;
 
-use crate::FrozenFill;
-use crate::SizeU32;
-
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Texture {
     pub width: u32,

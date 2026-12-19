@@ -5,7 +5,7 @@ use yu_model::value::Value;
 
 use crate::vm::ExecState;
 use crate::vm::Vm;
-use crate::vm::handlers::helpers::str_char_count_with;
+use crate::vm::handlers::char_ops::str_char_count_with;
 use crate::vm::plan::CallArgExpr;
 use crate::vm::plan::CgActPlan;
 use crate::vm::plan::CgArg;

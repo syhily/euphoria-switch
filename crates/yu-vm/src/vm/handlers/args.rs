@@ -1,9 +1,9 @@
 use yu_model::event::ArgValue;
+use yu_model::value::Value;
 
 use crate::vm::Cmd;
 use crate::vm::ExecState;
 use crate::vm::Vm;
-use crate::vm::handlers::helpers::compose_window_arg;
 
 impl Vm {
     pub(crate) fn eval_arg_windows(&mut self, st: &mut ExecState, cmd: &Cmd) -> Vec<ArgValue> {
@@ -69,4 +69,17 @@ impl Vm {
             }
         }
     }
+}
+
+pub fn compose_window_arg(comp: u16, value: Value) -> (Value, bool) {
+    let value = if comp == 2 {
+        match value {
+            Value::Int(n) => Value::Int(n.wrapping_neg()),
+            Value::Float(f) => Value::Float(-f),
+            other => other,
+        }
+    } else {
+        value
+    };
+    (value, matches!(comp, 1 | 2))
 }

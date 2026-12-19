@@ -1,11 +1,11 @@
 use std::rc::Rc;
 
-use super::GfxState;
-use super::ImageOp;
-use super::LayerId;
-use super::OpStatus;
-use super::error;
+use crate::error;
+use crate::layer::LayerId;
+use crate::op::ImageOp;
 use crate::op::ImageOpLogMeta;
+use crate::op::OpStatus;
+use crate::state::GfxState;
 
 impl GfxState {
     pub(crate) fn record_cgact_image_log(&mut self, op: &ImageOp, meta: &ImageOpLogMeta) {

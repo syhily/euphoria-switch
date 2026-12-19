@@ -41,7 +41,7 @@ impl Engine {
         if let Some(file) = self.vm_digest.as_mut() {
             use std::io::Write;
 
-            let digest = crate::sha::sha256_hex(text.as_bytes());
+            let digest = crate::sha256::sha256_hex(text.as_bytes());
             let _ = writeln!(
                 file,
                 "{{\"frame\":{frame},\"slots\":{slots},\"digest\":\"{digest}\",\"tasks\":{tasks_json}}}"

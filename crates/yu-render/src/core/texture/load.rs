@@ -1,9 +1,6 @@
 mod lookup;
 use yu_diag::Boundary;
 use yu_diag::Diag;
-use yu_gfx::ImageFormat;
-use yu_vfs::EntryKind;
-use yu_vfs::LookupKey;
 
 use crate::core::texture::AssetIssue;
 use crate::core::texture::CacheKey;
@@ -13,10 +10,7 @@ use crate::core::texture::TextureStore;
 use crate::core::texture::code;
 use crate::core::texture::decode_asset;
 use crate::core::texture::display_bytes;
-use crate::core::texture::paths::split_dir_name;
-use crate::core::texture::paths::strip_image_ext;
 use crate::core::texture::source_has_alpha_channel;
-use crate::core::texture::unimplemented;
 
 impl TextureStore {
     #[must_use]

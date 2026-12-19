@@ -8,14 +8,7 @@ use std::sync::atomic::Ordering;
 
 use yu_gfx::LayerId;
 
-use crate::wgpu::device::GpuContext;
-use crate::wgpu::pipelines::TARGET_FORMAT;
 use crate::wgpu::surfaces::LayerState;
-use crate::wgpu::surfaces::MAX_SURFACE_BYTES;
-use crate::wgpu::surfaces::MAX_SURFACE_TOTAL_BYTES;
-use crate::wgpu::surfaces::POOL_MAX_BYTES;
-use crate::wgpu::surfaces::POOL_MAX_TEXTURE_BYTES;
-use crate::wgpu::surfaces::POOL_PER_SIZE;
 use crate::wgpu::surfaces::SurfaceStats;
 use crate::wgpu::surfaces::TexRef;
 

@@ -1,15 +1,15 @@
+use yu_diag::Boundary;
+use yu_model::code;
+use yu_model::diag;
 use yu_model::value::Value;
 use yu_model::value::VarSpace;
 
-use super::Boundary;
-use super::ExecState;
-use super::State;
-use super::Vm;
-use super::code;
-use super::diag;
-use super::dynamic_slot_index;
 use super::note_read;
-use super::param_index;
+use crate::Vm;
+use crate::extensions::State;
+use crate::extensions::sysvar::dynamic_slot_index;
+use crate::extensions::sysvar::param_index;
+use crate::vm::ExecState;
 
 pub(crate) fn read_pint(
     frames: &[super::super::super::gosub::GosubFrame],

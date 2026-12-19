@@ -1,9 +1,9 @@
 mod commands;
 mod info;
-mod math3d;
+pub mod math3d;
 mod movie;
 mod movieinfo;
-mod resolve;
+pub mod resolve;
 
 use yu_model::event::ArgValue;
 use yu_model::value::Value;

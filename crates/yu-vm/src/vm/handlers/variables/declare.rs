@@ -3,6 +3,8 @@ use yu_model::code;
 use yu_model::diag;
 use yu_model::value::ElemType;
 use yu_model::value::Value;
+use yu_model::value::VarRef;
+use yu_model::value::VarSpace;
 
 use crate::task::StepOutcome;
 use crate::vm::Cmd;
@@ -10,8 +12,7 @@ use crate::vm::CmdWindow;
 use crate::vm::ExecState;
 use crate::vm::Vm;
 use crate::vm::VmError;
-use crate::vm::handlers::helpers::target_var;
-use crate::vm::handlers::helpers::windows_error;
+use crate::vm::handlers::windows::windows_error;
 
 impl Vm {
     pub(crate) fn op_declare(&mut self, st: &ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
@@ -141,4 +142,36 @@ impl Vm {
             ));
         }
     }
+}
+
+pub(crate) fn target_var(w: &CmdWindow) -> Result<VarRef, yu_diag::Diag> {
+    let decoded;
+    let instrs: &[yu_model::expr::RawInstr] = match &w.instrs {
+        Some(instrs) => instrs,
+        None => {
+            decoded = yu_model::expr::decode(&w.payload)?;
+            &decoded
+        }
+    };
+    let first = instrs
+        .iter()
+        .find(|i| matches!(i.op, 0x48 | 0x56 | 0x76))
+        .ok_or_else(|| {
+            diag::fatal(
+                code::rt::EXPR_MALFORMED,
+                Boundary::Script,
+                "the declare window has no variable reference",
+            )
+        })?;
+    if first.payload.len() != 3 {
+        return Err(diag::fatal(
+            code::rt::EXPR_MALFORMED,
+            Boundary::Script,
+            "the variable reference payload is not 3 bytes",
+        ));
+    }
+    Ok(VarRef::new(
+        VarSpace::from_prefix(first.payload[0]),
+        u16::from_le_bytes([first.payload[1], first.payload[2]]),
+    ))
 }

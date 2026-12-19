@@ -1,24 +1,4 @@
-use yu_diag::Boundary;
-use yu_model::code;
-use yu_model::diag;
 use yu_model::value::Value;
-
-use crate::vm::Cmd;
-
-pub(crate) fn str_less_ci(a: &[u8], b: &[u8]) -> bool {
-    a.iter()
-        .map(u8::to_ascii_lowercase)
-        .cmp(b.iter().map(u8::to_ascii_lowercase))
-        .is_lt()
-}
-
-pub(crate) fn windows_error(cmd: &Cmd, detail: &str) -> yu_diag::Diag {
-    diag::fatal(
-        code::rt::CMD_WINDOWS,
-        Boundary::Script,
-        format!("{}: {detail} (actually got {} windows)", cmd.name, cmd.windows.len()),
-    )
-}
 
 pub fn str_char_count_with(codec: yu_format::Codec, bytes: &[u8]) -> usize {
     let mut i = 0;
@@ -126,6 +106,13 @@ pub fn fullwidth_case(bytes: &[u8], upper: bool, codec: yu_format::Codec) -> Vec
     out
 }
 
+pub(crate) fn str_less_ci(a: &[u8], b: &[u8]) -> bool {
+    a.iter()
+        .map(u8::to_ascii_lowercase)
+        .cmp(b.iter().map(u8::to_ascii_lowercase))
+        .is_lt()
+}
+
 pub(crate) fn into_str_bytes(v: Value) -> Result<Vec<u8>, yu_diag::Diag> {
     match v {
         Value::Str(bytes) => Ok(bytes),
@@ -134,18 +121,4 @@ pub(crate) fn into_str_bytes(v: Value) -> Result<Vec<u8>, yu_diag::Diag> {
             _ => Ok(Vec::new()),
         },
     }
-}
-
-pub(crate) fn cp932_lossy(bytes: &[u8]) -> String {
-    use std::fmt::Write as _;
-
-    let mut s = String::with_capacity(bytes.len());
-    for &b in bytes {
-        if (0x20..0x7f).contains(&b) {
-            s.push(b as char);
-        } else {
-            let _ = write!(s, "\\x{b:02x}");
-        }
-    }
-    s
 }

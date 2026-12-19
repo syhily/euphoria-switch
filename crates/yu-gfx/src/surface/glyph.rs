@@ -1,7 +1,7 @@
-use super::FrozenSurface;
 use super::Texture;
 use crate::SizeU32;
 use crate::TextImage;
+use crate::surface::frozen::FrozenSurface;
 
 pub struct ImageGlyph<'a> {
     src: &'a Texture,

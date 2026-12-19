@@ -9,7 +9,6 @@ use crate::Failure;
 use crate::export::BOM;
 use crate::export::ExportOptions;
 use crate::export::ExportReport;
-use crate::export::TextProfile;
 use crate::export::translate::csv_escape;
 use crate::project::Project;
 

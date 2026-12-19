@@ -6,8 +6,8 @@ use rustc_hash::FxHashMap;
 use rustc_hash::FxHashSet;
 
 use super::PixelStorage;
-use super::SizeU32;
 use super::Texture;
+use crate::SizeU32;
 
 type SharedPixels = Rc<RefCell<FxHashMap<Rc<[u8]>, Weak<Texture>>>>;
 

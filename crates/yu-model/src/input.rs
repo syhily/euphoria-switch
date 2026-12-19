@@ -59,17 +59,6 @@ pub fn pad_button_code(pad: i64, button: i64) -> i64 {
     PAD_BASE + pad * PAD_STRIDE + PAD_BUTTON_OFFSET + button.rem_euclid(32)
 }
 
-pub fn button_of_code(code: i64) -> Option<String> {
-    let code = u16::try_from(code).ok()?;
-    BUTTON_CODE_ABI.iter().find(|(_, c)| *c == code).map(|(n, _)| {
-        if n.starts_with("MOUSE") {
-            (*n).to_string()
-        } else {
-            format!("KEY_{n}")
-        }
-    })
-}
-
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct InputFrame {
     pub pressed: BTreeSet<ButtonName>,

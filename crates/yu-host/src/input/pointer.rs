@@ -40,14 +40,6 @@ pub enum MouseActivity {
     Wheel,
 }
 
-pub fn mouse_activity_reactive(settings: &InputSettings, activity: MouseActivity) -> bool {
-    match activity {
-        MouseActivity::Move => settings.move_reactive,
-        MouseActivity::Click => settings.click_reactive,
-        MouseActivity::Wheel => settings.wheel_reactive,
-    }
-}
-
 pub fn wheel_button(delta_y: f64) -> Option<&'static str> {
     if delta_y > 0.0 {
         Some("MOUSE_U")

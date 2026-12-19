@@ -38,7 +38,7 @@ impl Engine {
         indices: &[i64],
         value: &yu_model::value::Value,
     ) -> Option<Result<(), yu_diag::Diag>> {
-        self.vm.as_mut().map(|vm| vm.store_mut().write(var, indices, value))
+        self.vm.as_mut().map(|vm| vm.write_variable(var, indices, value))
     }
 
     pub fn vm_time(&self) -> Option<(u32, u32)> {

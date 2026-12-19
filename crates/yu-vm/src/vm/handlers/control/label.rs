@@ -7,8 +7,8 @@ use crate::vm::Cmd;
 use crate::vm::ExecState;
 use crate::vm::Vm;
 use crate::vm::VmError;
-use crate::vm::handlers::helpers::cp932_lossy;
-use crate::vm::handlers::helpers::windows_error;
+use crate::vm::handlers::cp932_lossy;
+use crate::vm::handlers::windows::windows_error;
 
 impl Vm {
     pub(crate) fn label_from_window(

@@ -1,10 +1,10 @@
-use super::EngineValue;
-use super::GfxState;
-use super::ImageAction;
-use super::SurfaceEdit;
-use super::TextureRef;
-use super::error;
+use crate::error;
+use crate::layer::EngineValue;
+use crate::layer::TextureRef;
+use crate::op::ImageAction;
 use crate::op::ImageOpInput;
+use crate::state::GfxState;
+use crate::state::cg::SurfaceEdit;
 
 impl GfxState {
     pub(crate) fn prepare_cgact_image_target(&mut self, input: &ImageOpInput<'_>) -> Option<()> {

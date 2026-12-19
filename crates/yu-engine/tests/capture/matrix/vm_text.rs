@@ -177,7 +177,7 @@ pub(super) fn run(unfused: bool, gpu: bool) {
     let target = VarRef::new(VarSpace::Dollar, 60001);
     for slot in [var, target] {
         assert!(vm.store().slot(slot).is_none());
-        vm.store_mut().declare(slot, ElemType::Str, &[], &Value::Str(vec![]));
+        vm.declare_variable(slot, ElemType::Str, &[], &Value::Str(vec![]));
     }
     let id = vm.tables().boot.scripts.len() as u32;
     let table = &vm.tables().boot.yscm;
@@ -205,9 +205,7 @@ pub(super) fn run(unfused: bool, gpu: bool) {
     });
     let gfx = Rc::new(RefCell::new(gfx));
     let file = script(table, id, var, target);
-    let scripts = &mut vm.tables_mut().scripts;
-    scripts.resize_with(id as usize + 1, || None);
-    scripts[id as usize] = Some(Box::new(file));
+    vm.install_script_file(id, Box::new(file));
     vm.set_graphics_host(Box::new(GfxHost::new(gfx.clone())));
     assert!(vm.debug_jump_task(yu_vm::task::MAIN_TASK_ID, id, 0).unwrap());
     let mut capture = GfxCapture::new(empty_store(), SharedMem::new(Codec::Cp932));

@@ -1,26 +1,18 @@
 mod init;
 use yu_engine::engine::Engine;
-use yu_render::wgpu::GpuContext;
 
 use crate::gpu::ARROW_BASE_HEIGHT;
 use crate::gpu::ARROW_HOTSPOT_X;
 use crate::gpu::ARROW_HOTSPOT_Y;
-use crate::gpu::ARROW_PIXELS;
-use crate::gpu::ARROW_ROW_BYTES;
 use crate::gpu::ARROW_SRC_H;
 use crate::gpu::ARROW_SRC_W;
 use crate::gpu::HAND_BASE_HEIGHT;
 use crate::gpu::HAND_HOTSPOT_X;
 use crate::gpu::HAND_HOTSPOT_Y;
-use crate::gpu::HAND_PIXELS;
-use crate::gpu::HAND_ROW_BYTES;
 use crate::gpu::HAND_SRC_H;
 use crate::gpu::HAND_SRC_W;
 use crate::gpu::NxWindow;
-use crate::gpu::SHADER;
 use crate::gpu::pointer_rect;
-use crate::gpu::pointer_texture;
-use crate::gpu::present_pipeline;
 use crate::viewport::fit_viewport;
 
 pub struct GpuPresenter {

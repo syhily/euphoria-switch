@@ -1,16 +1,17 @@
-use super::Codec;
-use super::Failure;
-use super::PatchKind;
-use super::PatchProfile;
-use super::PatchSource;
-use super::Project;
-use super::attach_patch_font;
-use super::attach_uif;
+use yu_format::Codec;
+
 use super::detect_utf8_by_script_literals;
-use super::has_yuris_tools_signature;
-use super::read_manifest;
-use super::read_tunnel;
-use super::static_codec_for_v555;
+use crate::Failure;
+use crate::patch::PatchKind;
+use crate::patch::PatchProfile;
+use crate::patch::PatchSource;
+use crate::patch::hooks::attach_patch_font;
+use crate::patch::literals::attach_uif;
+use crate::patch::literals::static_codec_for_v555;
+use crate::patch::manifest::has_yuris_tools_signature;
+use crate::patch::manifest::read_manifest;
+use crate::patch::manifest::read_tunnel;
+use crate::project::Project;
 
 pub fn detect(project: &Project) -> Result<PatchProfile, Failure> {
     let mut profile = detect_route(project)?;

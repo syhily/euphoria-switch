@@ -27,7 +27,7 @@ use smallvec::SmallVec;
 use yu_model::expr::ParamTy;
 use yu_model::value::VarRef;
 
-use super::LabelTarget;
+use crate::vm::frames::LabelTarget;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum IntExpr {

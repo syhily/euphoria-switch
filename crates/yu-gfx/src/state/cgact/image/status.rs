@@ -1,13 +1,13 @@
-use super::EngineValue;
-use super::GfxState;
-use super::ImageAction;
-use super::LayerId;
-use super::LayerStatus;
-use super::OpStatus;
-use super::SurfaceEdit;
-use super::TextureRef;
-use super::rect_paint_precheck;
+use crate::layer::EngineValue;
+use crate::layer::LayerId;
+use crate::layer::LayerStatus;
+use crate::layer::TextureRef;
+use crate::op::ImageAction;
 use crate::op::ImageOpInput;
+use crate::op::OpStatus;
+use crate::state::GfxState;
+use crate::state::cg::SurfaceEdit;
+use crate::state::cg::rect_paint_precheck;
 
 impl GfxState {
     pub(crate) fn compute_image_op_status(

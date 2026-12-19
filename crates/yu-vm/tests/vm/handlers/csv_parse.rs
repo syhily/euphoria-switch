@@ -1,18 +1,18 @@
 use yu_format::Codec;
 use yu_test_support::evidence;
 use yu_test_support::evidence::get;
-use yu_vm::vm::handlers::helpers::ascii_case;
-use yu_vm::vm::handlers::helpers::compound;
-use yu_vm::vm::handlers::helpers::copy_chars;
-use yu_vm::vm::handlers::helpers::count_csv_cells;
-use yu_vm::vm::handlers::helpers::count_csv_cells_0466;
-use yu_vm::vm::handlers::helpers::csv_line_count_0466;
-use yu_vm::vm::handlers::helpers::cut_chars;
-use yu_vm::vm::handlers::helpers::fullwidth_case;
-use yu_vm::vm::handlers::helpers::math3d_project;
-use yu_vm::vm::handlers::helpers::parse_csv_cells;
-use yu_vm::vm::handlers::helpers::parse_csv_cells_lined;
-use yu_vm::vm::handlers::helpers::str_char_count_with;
+use yu_vm::vm::handlers::char_ops::ascii_case;
+use yu_vm::vm::handlers::char_ops::copy_chars;
+use yu_vm::vm::handlers::char_ops::cut_chars;
+use yu_vm::vm::handlers::char_ops::fullwidth_case;
+use yu_vm::vm::handlers::char_ops::str_char_count_with;
+use yu_vm::vm::handlers::file_io::csv::count_csv_cells;
+use yu_vm::vm::handlers::file_io::csv::count_csv_cells_0466;
+use yu_vm::vm::handlers::file_io::csv::csv_line_count_0466;
+use yu_vm::vm::handlers::file_io::csv::parse_csv_cells;
+use yu_vm::vm::handlers::file_io::csv::parse_csv_cells_lined;
+use yu_vm::vm::handlers::media_info::math3d::math3d_project;
+use yu_vm::vm::handlers::variables::assign::compound;
 
 #[test]
 fn let_compound_ops_match_the_0474_operator_table() {
@@ -251,7 +251,7 @@ fn math3d_project_matches_euphoria_hd_unicorn_vectors() {
         let scale = yu_test_support::evidence::float(get(&evidence, &format!("{case}.pos_scale")));
         let expected = array(&format!("{case}.exe_out_31_34"));
         let read = |n: i64| flt.get(n as usize).copied().unwrap_or(0.0);
-        let (x, y, zx, zy) = math3d_project(yu_vm::vm::handlers::helpers::Math3dProjection {
+        let (x, y, zx, zy) = math3d_project(yu_vm::vm::handlers::media_info::math3d::Math3dProjection {
             lno: int_in[1],
             lbg: int_in[2],
             parent: int_in[4],

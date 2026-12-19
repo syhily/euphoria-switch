@@ -278,7 +278,7 @@ impl Engine {
         let Some(vm) = self.vm.as_mut() else {
             return;
         };
-        let warp = vm.input_state_mut().take_cursor_warp();
+        let warp = vm.take_cursor_warp();
         let (cursor_x, cursor_y) = vm.input().cursor();
         if let Some((x, y)) = warp {
             self.cursor = (x.unwrap_or(cursor_x), y.unwrap_or(cursor_y));

@@ -164,15 +164,6 @@ pub fn normalize(id: &[u8], idno: Option<i64>, trailing_slash: bool) -> ParsedPa
     }
 }
 
-pub fn normalize_bytes(bytes: &[u8], trailing_slash: bool) -> ParsedPath {
-    let mut out = smallvec::SmallVec::<[u8; 64]>::new();
-    let is_dir = normalize_bytes_into(bytes, trailing_slash, &mut out);
-    ParsedPath {
-        path: LayerId::from_slice(&out),
-        is_dir,
-    }
-}
-
 pub fn parent(path: &LayerId) -> Option<LayerId> {
     let b = path.as_bytes();
     if b == b":/" {

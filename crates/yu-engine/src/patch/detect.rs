@@ -2,26 +2,16 @@ mod route;
 use std::path::Path;
 use std::path::PathBuf;
 
-use yu_format::Codec;
 use yu_vfs::LookupKey;
 
 use crate::Failure;
 use crate::patch::PatchFont;
-use crate::patch::PatchKind;
-use crate::patch::PatchProfile;
-use crate::patch::PatchSource;
 use crate::patch::hooks::HOOK_INI_MAX_BYTES;
-use crate::patch::hooks::attach_patch_font;
 use crate::patch::hooks::find_hook_ini;
 use crate::patch::hooks::parse_hook_font;
-use crate::patch::literals::attach_uif;
 use crate::patch::literals::is_literal_quote;
 use crate::patch::literals::script_id_of_name;
-use crate::patch::literals::static_codec_for_v555;
 use crate::patch::literals::strip_terminator;
-use crate::patch::manifest::has_yuris_tools_signature;
-use crate::patch::manifest::read_manifest;
-use crate::patch::manifest::read_tunnel;
 use crate::project::CODEC;
 use crate::project::Project;
 

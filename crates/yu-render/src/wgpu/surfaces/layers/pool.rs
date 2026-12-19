@@ -1,21 +1,22 @@
-use yu_diag::Diag;
+use std::rc::Rc;
+use std::sync::Arc;
+use std::sync::atomic::Ordering;
 
-use super::Arc;
-use super::GpuContext;
-use super::LayerId;
+use yu_diag::Diag;
+use yu_gfx::LayerId;
+
 use super::LayerSurfaces;
-use super::MAX_SURFACE_BYTES;
-use super::MAX_SURFACE_TOTAL_BYTES;
-use super::Ordering;
-use super::POOL_MAX_BYTES;
-use super::POOL_MAX_TEXTURE_BYTES;
-use super::POOL_PER_SIZE;
-use super::Rc;
-use super::SurfaceStats;
-use super::TARGET_FORMAT;
-use super::TexRef;
 use crate::core::report::code_diag;
 use crate::core::report::detail_diag;
+use crate::wgpu::device::GpuContext;
+use crate::wgpu::pipelines::TARGET_FORMAT;
+use crate::wgpu::surfaces::MAX_SURFACE_BYTES;
+use crate::wgpu::surfaces::MAX_SURFACE_TOTAL_BYTES;
+use crate::wgpu::surfaces::POOL_MAX_BYTES;
+use crate::wgpu::surfaces::POOL_MAX_TEXTURE_BYTES;
+use crate::wgpu::surfaces::POOL_PER_SIZE;
+use crate::wgpu::surfaces::SurfaceStats;
+use crate::wgpu::surfaces::TexRef;
 
 impl LayerSurfaces {
     pub fn acquire(

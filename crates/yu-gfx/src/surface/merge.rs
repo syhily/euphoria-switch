@@ -1,5 +1,5 @@
-use super::FrozenSurface;
 use super::Texture;
+use crate::surface::frozen::FrozenSurface;
 
 pub struct Blend {
     pub second: bool,

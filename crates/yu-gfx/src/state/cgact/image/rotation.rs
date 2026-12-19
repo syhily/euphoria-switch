@@ -1,11 +1,11 @@
 use std::rc::Rc;
 
-use super::EngineValue;
-use super::GfxState;
-use super::ImageAction;
-use super::LayerId;
-use super::SurfaceEdit;
+use crate::layer::EngineValue;
+use crate::layer::LayerId;
+use crate::op::ImageAction;
 use crate::op::ImageOpInput;
+use crate::state::GfxState;
+use crate::state::cg::SurfaceEdit;
 
 impl GfxState {
     pub(crate) fn try_fast_rotation(&mut self, input: &ImageOpInput<'_>, target: &Option<LayerId>) -> Option<()> {

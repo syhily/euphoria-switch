@@ -6,20 +6,20 @@ use anyhow::Context;
 use anyhow::Result;
 use anyhow::ensure;
 
-use super::Choices;
-use super::Review;
-use super::Scene;
-use super::Target;
-use super::field;
-use super::git;
-use super::key;
-use super::optional;
-use super::parse_rows;
-use super::safe_path;
-use super::storage;
-use super::translation;
 use crate::review::SCENES;
+use crate::review::field;
+use crate::review::git;
 use crate::review::hash;
+use crate::review::key;
+use crate::review::model::Choices;
+use crate::review::model::Scene;
+use crate::review::model::translation;
+use crate::review::parse_rows;
+use crate::review::proposals::Target;
+use crate::review::storage;
+use crate::review::storage::optional;
+use crate::review::workflow::Review;
+use crate::review::workflow::safe_path;
 
 impl Review {
     pub(crate) fn snapshot(&self, scene: &Scene) -> Result<(PathBuf, Option<Vec<u8>>)> {

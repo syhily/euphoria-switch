@@ -16,7 +16,7 @@ use crate::vm::Cmd;
 use crate::vm::ExecState;
 use crate::vm::Vm;
 use crate::vm::VmError;
-use crate::vm::handlers::helpers::cp932_lossy;
+use crate::vm::handlers::cp932_lossy;
 
 impl Vm {
     pub(crate) fn op_taskend(

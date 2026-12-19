@@ -13,10 +13,10 @@ use crate::vm::VaractPlan;
 use crate::vm::Vm;
 use crate::vm::VmError;
 use crate::vm::handlers::build_varact_plan;
-use crate::vm::handlers::helpers::ascii_case;
-use crate::vm::handlers::helpers::copy_chars;
-use crate::vm::handlers::helpers::cut_chars;
-use crate::vm::handlers::helpers::fullwidth_case;
+use crate::vm::handlers::char_ops::ascii_case;
+use crate::vm::handlers::char_ops::copy_chars;
+use crate::vm::handlers::char_ops::cut_chars;
+use crate::vm::handlers::char_ops::fullwidth_case;
 
 fn slot_present(flags: &[(u8, i64)], slot: u8) -> bool {
     flags.iter().any(|(s, _)| *s == slot)

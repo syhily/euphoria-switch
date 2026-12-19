@@ -1,6 +1,7 @@
 use yu_diag::Boundary;
 use yu_model::code;
 use yu_model::diag;
+use yu_model::value::Value;
 use yu_model::value::VarSpace;
 
 use crate::task::StepOutcome;
@@ -8,7 +9,6 @@ use crate::vm::Cmd;
 use crate::vm::ExecState;
 use crate::vm::Vm;
 use crate::vm::VmError;
-use crate::vm::handlers::helpers::compound;
 
 impl Vm {
     pub(crate) fn op_let(&mut self, st: &mut ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
@@ -115,5 +115,90 @@ impl Vm {
             indices.push(value);
         }
         Some(indices)
+    }
+}
+
+pub fn compound(code: u8, cur: &Value, rhs: &Value) -> Result<Value, yu_diag::Diag> {
+    let converted;
+    let rhs = match (cur, rhs) {
+        (Value::Int(_), Value::Float(f)) => {
+            converted = Value::Int(yu_model::value::trunc_f64_to_i64(*f));
+            &converted
+        }
+        _ => rhs,
+    };
+    Ok(match code {
+        0 => rhs.clone(),
+        1 => cur.add(rhs)?,
+        2 => cur.sub(rhs)?,
+        3 => cur.mul(rhs)?,
+        4 | 5 => compound_div_rem(code, cur, rhs)?,
+        6..=8 => compound_bitwise(code, cur, rhs)?,
+        other => {
+            return Err(diag::fatal(
+                code::rt::CMD_SLOT,
+                Boundary::Script,
+                format!("LET compound-assign code {other} exceeds the corpus-observed range 0..8"),
+            ));
+        }
+    })
+}
+
+pub(super) fn compound_div_rem(code: u8, cur: &Value, rhs: &Value) -> Result<Value, yu_diag::Diag> {
+    match (cur, rhs) {
+        (Value::Int(c), Value::Int(r)) => {
+            if *r == 0 {
+                Ok(cur.clone())
+            } else if code == 4 {
+                Ok(Value::Int(c.wrapping_div(*r)))
+            } else {
+                Ok(Value::Int(c.wrapping_rem(*r)))
+            }
+        }
+        (Value::Float(c), other) => {
+            let Some(r) = other.as_f64() else {
+                return if code == 4 { cur.div(other) } else { cur.rem(other) };
+            };
+            if r == 0.0 {
+                return Ok(cur.clone());
+            }
+            if code == 4 {
+                Ok(Value::Float(c / r))
+            } else {
+                let (a, b) = (
+                    yu_model::value::trunc_f64_to_i64(*c),
+                    yu_model::value::trunc_f64_to_i64(r),
+                );
+
+                if b == 0 {
+                    return Ok(cur.clone());
+                }
+                Ok(Value::Float(a.wrapping_rem(b) as f64))
+            }
+        }
+        _ if code == 4 => cur.div(rhs),
+        _ => cur.rem(rhs),
+    }
+}
+
+pub(super) fn compound_bitwise(code: u8, cur: &Value, rhs: &Value) -> Result<Value, yu_diag::Diag> {
+    if let Value::Float(c) = cur
+        && let Some(r) = rhs.as_f64()
+    {
+        let (a, b) = (
+            yu_model::value::trunc_f64_to_i64(*c),
+            yu_model::value::trunc_f64_to_i64(r),
+        );
+        let v = match code {
+            6 => a & b,
+            7 => a | b,
+            _ => a ^ b,
+        };
+        return Ok(Value::Float(v as f64));
+    }
+    match code {
+        6 => cur.bitand(rhs),
+        7 => cur.bitor(rhs),
+        _ => cur.bitxor(rhs),
     }
 }

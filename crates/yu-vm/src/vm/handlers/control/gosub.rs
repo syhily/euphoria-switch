@@ -10,9 +10,9 @@ use crate::vm::ExecState;
 use crate::vm::Vm;
 use crate::vm::VmError;
 use crate::vm::handlers::GOSUB_MAX_CALLS;
-use crate::vm::handlers::helpers::checked_param_index;
-use crate::vm::handlers::helpers::cp932_lossy;
-use crate::vm::handlers::helpers::windows_error;
+use crate::vm::handlers::cp932_lossy;
+use crate::vm::handlers::windows::checked_param_index;
+use crate::vm::handlers::windows::windows_error;
 
 impl Vm {
     pub(crate) fn op_return(&mut self, st: &mut ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {

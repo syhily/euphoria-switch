@@ -23,7 +23,7 @@ impl Vm {
         let file = self.script_name(self.cur_script);
         let task = (!self.cur_task.is_empty()).then(|| self.cur_task.clone());
         let cmd = self.current_cmd().map(|cmd| cmd.name.clone());
-        diag::at_script_task(d, file, task, self.cur_pc, cmd)
+        d.at(yu_diag::Loc::script(file, task, self.cur_pc, cmd))
     }
 
     pub(crate) fn ensure_script(&mut self, script_id: u32) -> Result<(), Diag> {

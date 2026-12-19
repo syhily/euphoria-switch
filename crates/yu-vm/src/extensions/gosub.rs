@@ -10,8 +10,8 @@ use crate::vm::ExecState;
 use crate::vm::Vm;
 use crate::vm::VmError;
 use crate::vm::handlers::GOSUB_MAX_CALLS;
-use crate::vm::handlers::helpers::checked_param_index;
-use crate::vm::handlers::helpers::windows_error;
+use crate::vm::handlers::windows::checked_param_index;
+use crate::vm::handlers::windows::windows_error;
 
 #[derive(Clone, Debug, Default)]
 pub(crate) struct GosubFrame {

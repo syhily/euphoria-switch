@@ -3,17 +3,14 @@ use yu_model::code;
 use yu_model::diag;
 use yu_model::value::ElemType;
 use yu_model::value::Value;
+use yu_model::value::VarRef;
 
-use crate::Vm;
-use crate::VmError;
 use crate::vm::Cmd;
 use crate::vm::ExecState;
-use crate::vm::handlers::helpers::array_needle;
-use crate::vm::handlers::helpers::flags_get;
-use crate::vm::handlers::helpers::str_char_count_with;
-use crate::vm::handlers::helpers::str_less_ci;
-use crate::vm::handlers::helpers::varinfo_no_slot;
-use crate::vm::handlers::helpers::varinfo_slot;
+use crate::vm::Vm;
+use crate::vm::VmError;
+use crate::vm::handlers::char_ops::str_char_count_with;
+use crate::vm::handlers::char_ops::str_less_ci;
 
 pub(super) struct VarInfoQueryContext<'a> {
     pub shape: (ElemType, &'a [usize]),
@@ -217,4 +214,43 @@ impl Vm {
             .into()),
         }
     }
+}
+
+fn array_needle(
+    varinfo_names: &[String],
+    vm: &mut Vm,
+    cmd: &Cmd,
+    st: &ExecState,
+    set: VarRef,
+) -> Result<Option<Value>, VmError> {
+    let ty = vm.store.shape(set).map(|s| s.0);
+    let want = match ty {
+        Some(ElemType::Str) => "STR",
+        Some(ElemType::Float) => "FLT",
+        Some(ElemType::Int) => "INT",
+        None => return Ok(None),
+    };
+    let Some(slot) = varinfo_names.iter().position(|n| n == want).map(|i| i as u8) else {
+        return Ok(None);
+    };
+    for w in &cmd.windows {
+        if w.rec.length == 0 || w.rec.kind != slot {
+            continue;
+        }
+        return Ok(Some(vm.eval_window(st, w)?));
+    }
+    let _ = cmd;
+    Ok(None)
+}
+
+fn flags_get(flags: &[(u8, i64)], slot: u8) -> Option<i64> {
+    flags.iter().find(|(s, _)| *s == slot).map(|(_, v)| *v)
+}
+
+fn varinfo_slot(varinfo_names: &[String], name: &str) -> Option<u8> {
+    varinfo_names.iter().position(|n| n == name).map(|i| i as u8)
+}
+
+fn varinfo_no_slot(varinfo_names: &[String]) -> Option<u8> {
+    varinfo_slot(varinfo_names, "NO")
 }

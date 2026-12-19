@@ -1,6 +1,8 @@
-mod args;
+pub mod args;
 mod build_handler_table;
+pub mod char_ops;
 mod dispatch;
+pub(crate) mod windows;
 
 pub use build_handler_table::build_handler_table;
 use yu_model::event::Domain;
@@ -165,11 +167,24 @@ const GUARD_NOOP_COMMANDS_0555: &[&str] = &["LABEL", "SAVEINFO", "VAR"];
 const IMAGE_HEADER_PROBE: usize = 4096;
 
 pub mod control;
-mod file_io;
-pub mod helpers;
+pub mod file_io;
 pub mod media_info;
 pub mod system;
 mod text;
 pub mod variables;
 
-pub(crate) use helpers::build_varact_plan;
+pub(crate) use variables::varinfo::build_varact_plan;
+
+pub(crate) fn cp932_lossy(bytes: &[u8]) -> String {
+    use std::fmt::Write as _;
+
+    let mut s = String::with_capacity(bytes.len());
+    for &b in bytes {
+        if (0x20..0x7f).contains(&b) {
+            s.push(b as char);
+        } else {
+            let _ = write!(s, "\\x{b:02x}");
+        }
+    }
+    s
+}

@@ -1,9 +1,11 @@
-use super::BTreeMap;
-use super::BTreeSet;
-use super::Index;
-use super::Value;
-use super::json;
-use super::key;
+use std::collections::BTreeMap;
+use std::collections::BTreeSet;
+
+use serde_json::Value;
+use serde_json::json;
+
+use crate::review::documents::Index;
+use crate::review::key;
 
 impl Index {
     pub fn addresses(&self, rows: &[Value], jp: &BTreeMap<String, String>) -> BTreeMap<String, Vec<Value>> {

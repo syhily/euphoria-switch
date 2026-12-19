@@ -1,7 +1,6 @@
 mod pump;
 mod scheduler;
 
-use std::collections::BTreeMap;
 use std::time::Duration;
 
 pub use scheduler::Scheduler;
@@ -273,10 +272,6 @@ fn waiting(node: &mut TaskNode, exec: &mut dyn TaskExecutor, now_ms: u32) -> boo
         node.deadline_ms = None;
     }
     node.wait_frames > 0
-}
-
-pub fn task_ids(nodes: &[TaskNode]) -> BTreeMap<&str, (u32, u32)> {
-    nodes.iter().map(|n| (n.id.as_str(), (n.script_id, n.pc))).collect()
 }
 
 pub fn nesting_error(what: &str, depth: usize, limit: usize) -> yu_diag::Diag {

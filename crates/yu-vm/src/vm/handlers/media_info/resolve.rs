@@ -4,7 +4,6 @@ use yu_model::diag;
 
 use crate::vm::Vm;
 use crate::vm::handlers::IMAGE_HEADER_PROBE;
-use crate::vm::handlers::helpers::has_image_extension_with;
 
 impl Vm {
     pub(crate) fn resolve_movie_meta(&mut self, key: &[u8]) -> Option<yu_model::event::MovieInfo> {
@@ -94,4 +93,25 @@ impl Vm {
         self.asset_size_cache.insert(key.to_vec(), found);
         found
     }
+}
+
+fn has_image_extension_with(key: &[u8], codec: yu_format::Codec) -> bool {
+    let mut start = 0;
+    let mut i = 0;
+    while i < key.len() {
+        let step = codec.char_len_at(key, i);
+        if step == 1 && (key[i] == b'/' || key[i] == b'\\') {
+            start = i + 1;
+        }
+        i += step;
+    }
+    let name = &key[start..];
+    match name.iter().rposition(|&b| b == b'.') {
+        Some(0) | None => false,
+        Some(_) => true,
+    }
+}
+
+pub fn has_image_extension(key: &[u8]) -> bool {
+    has_image_extension_with(key, yu_format::Codec::Cp932)
 }

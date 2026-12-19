@@ -2,7 +2,7 @@ use yu_model::value::Value;
 use yu_test_support::evidence;
 use yu_test_support::evidence::get;
 use yu_test_support::evidence::int;
-use yu_vm::vm::handlers::helpers::compose_window_arg;
+use yu_vm::vm::handlers::args::compose_window_arg;
 
 #[test]
 fn cg_compound_operator_matrix_matches_0474() {

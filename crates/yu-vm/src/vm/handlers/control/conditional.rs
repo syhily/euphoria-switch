@@ -12,7 +12,7 @@ use crate::vm::IfFrame;
 use crate::vm::Vm;
 use crate::vm::VmError;
 use crate::vm::handlers::NEST_LIMIT;
-use crate::vm::handlers::helpers::windows_error;
+use crate::vm::handlers::windows::windows_error;
 
 impl Vm {
     pub(crate) fn op_if(&mut self, st: &mut ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {

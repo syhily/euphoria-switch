@@ -9,10 +9,8 @@ use anyhow::ensure;
 use serde_json::Value;
 use serde_json::json;
 
-use crate::review::Rows;
 use crate::review::git;
 use crate::review::hash;
-use crate::review::key;
 use crate::review::model::Base;
 use crate::review::model::Choice;
 use crate::review::model::Choices;

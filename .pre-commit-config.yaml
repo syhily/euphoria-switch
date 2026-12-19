@@ -14,7 +14,6 @@ repos:
         language: system
         pass_filenames: false
         files: ^(docs/RE-EUPHORIA\.md|docs/reverse/.*\.md|reverse/claims/.*\.json|reverse/README\.md|reverse/SHA256SUMS|reverse/local\.example\.json|reverse/scripts/(verify_doc_claims|bootstrap|paths|evidence_io)\.py|reverse/commands/.*\.txt)$
-
       - id: translation-contracts
         name: translation contracts
         entry: cargo run --quiet --locked -p yu-translate --bin yu-translate -- rules --check --strict --staged

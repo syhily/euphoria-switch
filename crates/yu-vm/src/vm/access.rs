@@ -35,12 +35,6 @@ impl Vm {
         self.data_loose
     }
 
-    pub fn tables_mut(&mut self) -> &mut TableSet {
-        #[cfg(yu_aot)]
-        self.archive_compatible.take();
-        &mut self.tables
-    }
-
     pub fn movie_mode(&self) -> bool {
         self.movie.file.is_some()
     }
@@ -65,8 +59,35 @@ impl Vm {
         &self.store
     }
 
-    pub fn store_mut(&mut self) -> &mut VariableStore {
+    pub(crate) fn store_mut(&mut self) -> &mut VariableStore {
         &mut self.store
+    }
+
+    pub fn write_variable(
+        &mut self,
+        var: yu_model::value::VarRef,
+        indices: &[i64],
+        value: &Value,
+    ) -> Result<(), yu_diag::Diag> {
+        self.store.write(var, indices, value)
+    }
+
+    pub fn declare_variable(
+        &mut self,
+        var: yu_model::value::VarRef,
+        ty: yu_model::value::ElemType,
+        dims: &[usize],
+        init: &Value,
+    ) {
+        self.store.declare(var, ty, dims, init);
+    }
+
+    pub fn install_script_file(&mut self, id: u32, file: Box<yu_model::tables::ScriptFile>) {
+        #[cfg(yu_aot)]
+        self.archive_compatible.take();
+        let scripts = &mut self.tables.scripts;
+        scripts.resize_with(id as usize + 1, || None);
+        scripts[id as usize] = Some(file);
     }
 
     pub fn input(&self) -> &InputState {
@@ -187,8 +208,12 @@ impl Vm {
         self.exec_slot_seq = u64::MAX;
     }
 
-    pub fn input_state_mut(&mut self) -> &mut InputState {
+    pub(crate) fn input_state_mut(&mut self) -> &mut InputState {
         &mut self.input
+    }
+
+    pub fn take_cursor_warp(&mut self) -> Option<(Option<i64>, Option<i64>)> {
+        self.input.take_cursor_warp()
     }
 
     pub fn screen_color(&self) -> u32 {

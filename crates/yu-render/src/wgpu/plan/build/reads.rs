@@ -6,8 +6,8 @@ use yu_gfx::Op;
 use yu_gfx::OpStatus;
 use yu_gfx::TextureRef;
 
-use super::PlanReads;
-use super::TargetSet;
+use crate::wgpu::plan::PlanReads;
+use crate::wgpu::textures::TargetSet;
 
 pub(crate) fn plan_reads(frame: &CompositorFrame, targets: &TargetSet) -> PlanReads {
     if !targets.defer_enabled() {

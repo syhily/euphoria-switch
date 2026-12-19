@@ -107,15 +107,13 @@ fn run_cg_missing_asset_probe(unfused: bool) -> i64 {
     .unwrap();
     vm.set_unfused(unfused);
     let sx = VarRef::new(VarSpace::At, 60002);
-    vm.store_mut().declare(sx, ElemType::Int, &[], &Value::Int(-1));
+    vm.declare_variable(sx, ElemType::Int, &[], &Value::Int(-1));
     let id = vm.tables().boot.scripts.len() as u32;
     let table = &vm.tables().boot.yscm;
     let gfx = GfxState::new(ParamTable::new(table.clone()), GfxConfig::new(Viewport::new(4, 1)));
     let gfx = Rc::new(RefCell::new(gfx));
     let file = cg_missing_asset_probe_script(table, id, sx);
-    let scripts = &mut vm.tables_mut().scripts;
-    scripts.resize_with(id as usize + 1, || None);
-    scripts[id as usize] = Some(Box::new(file));
+    vm.install_script_file(id, Box::new(file));
     vm.set_graphics_host(Box::new(GfxHost::new(gfx)));
     assert!(vm.debug_jump_task(yu_vm::task::MAIN_TASK_ID, id, 0).unwrap());
     let report = vm.tick_at(16, &InputTimeline::new());

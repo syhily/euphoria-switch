@@ -1,5 +1,5 @@
 use yu_test_support::evidence;
-use yu_vm::vm::handlers::helpers::math3d_project;
+use yu_vm::vm::handlers::media_info::math3d::math3d_project;
 
 fn sample(fill: impl Fn(&mut [f64])) -> Vec<f64> {
     let mut f = vec![0.0; 40];
@@ -28,7 +28,7 @@ fn sample(fill: impl Fn(&mut [f64])) -> Vec<f64> {
 #[test]
 fn background_is_centered_and_unscaled() {
     let f = sample(|_| {});
-    let (x, y, zx, zy) = math3d_project(yu_vm::vm::handlers::helpers::Math3dProjection {
+    let (x, y, zx, zy) = math3d_project(yu_vm::vm::handlers::media_info::math3d::Math3dProjection {
         lno: 2,
         lbg: 2,
         parent: 0,
@@ -53,7 +53,7 @@ fn sprite_uses_layer_offset_center_and_zoom() {
 
         f[19] = 150.0;
     });
-    let (x, y, zx, zy) = math3d_project(yu_vm::vm::handlers::helpers::Math3dProjection {
+    let (x, y, zx, zy) = math3d_project(yu_vm::vm::handlers::media_info::math3d::Math3dProjection {
         lno: 6,
         lbg: 2,
         parent: 0,
@@ -76,7 +76,7 @@ fn tip_branch_skips_perspective() {
         f[18] = 200.0;
         f[19] = 150.0;
     });
-    let (x, y, zx, zy) = math3d_project(yu_vm::vm::handlers::helpers::Math3dProjection {
+    let (x, y, zx, zy) = math3d_project(yu_vm::vm::handlers::media_info::math3d::Math3dProjection {
         lno: 6,
         lbg: 2,
         parent: 0,
@@ -131,7 +131,7 @@ fn game_build_math3d_difference_is_the_1_28_position_scale() {
         f
     };
     let project = |scale: f64| {
-        let (x, y, zx, zy) = math3d_project(yu_vm::vm::handlers::helpers::Math3dProjection {
+        let (x, y, zx, zy) = math3d_project(yu_vm::vm::handlers::media_info::math3d::Math3dProjection {
             lno: 1,
             lbg: 2,
             parent: 0,
@@ -157,7 +157,7 @@ fn hd_build_scales_positions_by_1_28() {
         f[18] = 512.0;
         f[19] = 384.0;
     });
-    let (x, y, zx, zy) = math3d_project(yu_vm::vm::handlers::helpers::Math3dProjection {
+    let (x, y, zx, zy) = math3d_project(yu_vm::vm::handlers::media_info::math3d::Math3dProjection {
         lno: 1,
         lbg: 2,
         parent: 0,
