@@ -1,5 +1,3 @@
-use std::sync::Arc;
-
 use yu_render::core::Surface;
 use yu_render::core::png;
 
@@ -11,26 +9,6 @@ use crate::engine::Renderer;
 impl Engine {
     pub fn last_surface(&self) -> Option<&Surface> {
         self.last_surface.as_deref()
-    }
-
-    #[must_use]
-    pub fn last_surface_shared(&self) -> Option<Arc<Surface>> {
-        self.last_surface.as_ref().map(Arc::clone)
-    }
-
-    pub fn start_audio_capture(&self, samples: usize) {
-        if let Some(sound) = &self.sound
-            && let Ok(state) = sound.lock()
-        {
-            state.start_debug_capture(samples);
-        }
-    }
-
-    #[must_use]
-    pub fn take_audio_capture(&self) -> Option<Vec<f32>> {
-        self.sound
-            .as_ref()
-            .and_then(|sound| sound.lock().ok().and_then(|state| state.take_debug_capture()))
     }
 
     pub fn write_png(&self, path: &std::path::Path) -> CliResult<usize> {
@@ -82,54 +60,11 @@ impl Engine {
         Ok(count)
     }
 
-    pub fn sprite_surface_sizes(&self) -> Vec<(String, u32, u32)> {
-        let Renderer::Wgpu { renderer, .. } = &self.renderer else {
-            return Vec::new();
-        };
-        renderer
-            .materialized_layer_sizes()
-            .into_iter()
-            .filter(|(name, _, _)| name.contains("SPL"))
-            .collect()
-    }
-
-    pub fn render_resource_snapshot(&self) -> Option<String> {
-        match &self.renderer {
-            Renderer::Wgpu { renderer, .. } => Some(renderer.resource_snapshot()),
-            Renderer::Soft(_) => None,
-        }
-    }
-
     pub fn snapshot_count(&self) -> Option<usize> {
         self.gpu_resource_counts().map(|(_, _, snapshots)| snapshots)
     }
 
     pub fn screen_handle(&self) -> Option<(u64, u32, u32)> {
         self.last_screen
-    }
-
-    pub fn screen_texture(&self) -> Option<(u64, u32, u32, &wgpu::Texture)> {
-        match &self.renderer {
-            Renderer::Wgpu { renderer, .. } => {
-                let (id, w, h, texture) = renderer.screen_target()?;
-                Some((id, w, h, texture))
-            }
-            Renderer::Soft(_) => None,
-        }
-    }
-
-    pub fn refresh_screen_surface(&mut self) -> CliResult<()> {
-        let fresh = match &mut self.renderer {
-            Renderer::Wgpu { renderer, .. } => Some(
-                renderer
-                    .read_screen_now()
-                    .map_err(|d| Failure::runtime(format!("screen readback failed: {d}")))?,
-            ),
-            Renderer::Soft(_) => None,
-        };
-        if let Some(surface) = fresh {
-            self.last_surface = Some(Arc::new(surface));
-        }
-        Ok(())
     }
 }

@@ -122,10 +122,12 @@ impl Model {
                             let source = affine::sample_sized(
                                 child.pixels.as_ref()?,
                                 child.size,
-                                child.x,
-                                child.y,
-                                x,
-                                y,
+                                affine::SamplePos {
+                                    x: child.x,
+                                    y: child.y,
+                                    dx: x,
+                                    dy: y,
+                                },
                                 if flip { scale } else { (1, 1) },
                                 self.linear,
                             );

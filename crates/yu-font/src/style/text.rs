@@ -137,10 +137,4 @@ impl TextStyle {
         }
         out
     }
-
-    #[must_use]
-    pub fn with_face(mut self, face: FaceId) -> Self {
-        self.face = face;
-        self
-    }
 }

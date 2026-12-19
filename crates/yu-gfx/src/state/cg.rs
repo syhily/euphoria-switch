@@ -19,13 +19,6 @@ use crate::state::Node;
 use crate::state::PixelPaint;
 use crate::state::query::active_params;
 
-pub fn buffer_sha256_hex(bytes: &[u8]) -> String {
-    use sha2::Digest;
-    use sha2::Sha256;
-
-    format!("{:x}", Sha256::digest(bytes))
-}
-
 pub fn snapshot_region_display(size: SizeU32, region: CopyRegion) -> Option<(SizeU32, Option<(i64, i64)>)> {
     if matches!(region, CopyRegion::Full) {
         return Some((size, None));

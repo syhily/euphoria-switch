@@ -1,5 +1,6 @@
 use yu_model::input::InputSettings;
 use yu_model::input::InputState;
+use yu_model::input::MouseSettingsPatch;
 use yu_test_support::evidence;
 
 #[test]
@@ -24,19 +25,19 @@ fn mouse_keyword_vectors_drive_apply_mouse() {
         assert_eq!(row("counter_reads"), "[]");
         let mut st = InputState::new();
         st.settings_mut().mouse_mode = 1;
-        st.apply_mouse(
-            Some(1),
-            Some(2500),
-            Some(0),
-            Some(0),
-            Some(0),
-            None,
-            None,
-            None,
-            None,
-            None,
-            None,
-        );
+        st.apply_mouse(MouseSettingsPatch {
+            mode: Some(1),
+            time_ms: Some(2500),
+            move_reactive: Some(0),
+            click_reactive: Some(0),
+            wheel_reactive: Some(0),
+            cursor: None,
+            x: None,
+            y: None,
+            hx: None,
+            hy: None,
+            id: None,
+        });
         let s = st.settings();
         assert_eq!(i64::from(s.mouse_mode), int(row("mode_596760")));
         assert_eq!(s.mouse_mode == 1, int(row("autohide_596764")) != 0);
@@ -71,7 +72,19 @@ fn mouse_keyword_vectors_drive_apply_mouse() {
         let loaded: i64 = rest[..end].parse().expect("cursor id");
         assert_eq!(loaded, id, "{base}");
         let mut st = InputState::new();
-        st.apply_mouse(None, None, None, None, None, Some(index), None, None, None, None, None);
+        st.apply_mouse(MouseSettingsPatch {
+            mode: None,
+            time_ms: None,
+            move_reactive: None,
+            click_reactive: None,
+            wheel_reactive: None,
+            cursor: Some(index),
+            x: None,
+            y: None,
+            hx: None,
+            hy: None,
+            id: None,
+        });
         assert_eq!(st.settings().cursor, expected, "{base}");
     }
     for value in [0i64, 1, 2, 3, -1, 0x1_0000_0000] {
@@ -79,7 +92,19 @@ fn mouse_keyword_vectors_drive_apply_mouse() {
             let base = format!("mode_time_flags.mode_{value}_{state}");
             let mut st = InputState::new();
             st.settings_mut().mouse_mode = 1;
-            st.apply_mouse(Some(value), None, None, None, None, None, None, None, None, None, None);
+            st.apply_mouse(MouseSettingsPatch {
+                mode: Some(value),
+                time_ms: None,
+                move_reactive: None,
+                click_reactive: None,
+                wheel_reactive: None,
+                cursor: None,
+                x: None,
+                y: None,
+                hx: None,
+                hy: None,
+                id: None,
+            });
             assert_eq!(
                 i64::from(st.settings().mouse_mode),
                 int(get(&ev, &format!("{base}.mode_596760"))),
@@ -96,7 +121,19 @@ fn mouse_keyword_vectors_drive_apply_mouse() {
         let base = format!("mode_time_flags.time_{value}");
         let recorded = int(get(&ev, &format!("{base}.time_596768")));
         let mut st = InputState::new();
-        st.apply_mouse(None, Some(value), None, None, None, None, None, None, None, None, None);
+        st.apply_mouse(MouseSettingsPatch {
+            mode: None,
+            time_ms: Some(value),
+            move_reactive: None,
+            click_reactive: None,
+            wheel_reactive: None,
+            cursor: None,
+            x: None,
+            y: None,
+            hx: None,
+            hy: None,
+            id: None,
+        });
         assert_eq!(st.settings().mouse_time_ms as u32, recorded as u32, "{base}");
         assert_eq!(st.settings().mouse_time_ms, i64::from(recorded as i32), "{base}");
     }
@@ -115,7 +152,19 @@ fn mouse_keyword_vectors_drive_apply_mouse() {
                 _ => (None, None, Some(value)),
             };
             let mut st = InputState::new();
-            st.apply_mouse(None, None, m, c, w, None, None, None, None, None, None);
+            st.apply_mouse(MouseSettingsPatch {
+                mode: None,
+                time_ms: None,
+                move_reactive: m,
+                click_reactive: c,
+                wheel_reactive: w,
+                cursor: None,
+                x: None,
+                y: None,
+                hx: None,
+                hy: None,
+                id: None,
+            });
             let s = st.settings();
             let flag = match name {
                 "move" => s.move_reactive,
@@ -128,19 +177,19 @@ fn mouse_keyword_vectors_drive_apply_mouse() {
     {
         let base = "warp.x_y";
         let mut st = InputState::new();
-        st.apply_mouse(
-            None,
-            None,
-            None,
-            None,
-            None,
-            None,
-            Some(100),
-            Some(200),
-            None,
-            None,
-            None,
-        );
+        st.apply_mouse(MouseSettingsPatch {
+            mode: None,
+            time_ms: None,
+            move_reactive: None,
+            click_reactive: None,
+            wheel_reactive: None,
+            cursor: None,
+            x: Some(100),
+            y: Some(200),
+            hx: None,
+            hy: None,
+            id: None,
+        });
         assert_eq!(
             st.cursor(),
             (
@@ -156,7 +205,19 @@ fn mouse_keyword_vectors_drive_apply_mouse() {
         let base = "warp.x_only_keeps_y";
         let mut st = InputState::new();
         st.set_cursor(7, 9);
-        st.apply_mouse(None, None, None, None, None, None, Some(100), None, None, None, None);
+        st.apply_mouse(MouseSettingsPatch {
+            mode: None,
+            time_ms: None,
+            move_reactive: None,
+            click_reactive: None,
+            wheel_reactive: None,
+            cursor: None,
+            x: Some(100),
+            y: None,
+            hx: None,
+            hy: None,
+            id: None,
+        });
         assert_eq!(
             st.cursor(),
             (
@@ -173,19 +234,19 @@ fn mouse_keyword_vectors_drive_apply_mouse() {
         let base = format!("custom_cursor.{case}");
         let icon = ints(get(&ev, &format!("{base}.iconinfo")));
         let mut st = InputState::new();
-        st.apply_mouse(
-            None,
-            None,
-            None,
-            None,
-            None,
-            None,
-            None,
-            None,
-            Some(hx),
-            Some(hy),
-            Some(b"ES.MCURSOR"),
-        );
+        st.apply_mouse(MouseSettingsPatch {
+            mode: None,
+            time_ms: None,
+            move_reactive: None,
+            click_reactive: None,
+            wheel_reactive: None,
+            cursor: None,
+            x: None,
+            y: None,
+            hx: Some(hx),
+            hy: Some(hy),
+            id: Some(b"ES.MCURSOR"),
+        });
         assert_eq!(icon[0], 0, "{base} fIcon");
         assert_eq!(st.settings().cursor_hotspot, (icon[1], icon[2]), "{base}");
         assert_eq!(st.settings().cursor_id, b"ES.MCURSOR", "{base}");
@@ -193,19 +254,19 @@ fn mouse_keyword_vectors_drive_apply_mouse() {
     {
         let base = "keyword_groups.hx_hy_id_without_asset_list";
         let mut st = InputState::new();
-        st.apply_mouse(
-            None,
-            None,
-            None,
-            None,
-            None,
-            None,
-            None,
-            None,
-            Some(8),
-            Some(8),
-            Some(b"ES.MCURSOR"),
-        );
+        st.apply_mouse(MouseSettingsPatch {
+            mode: None,
+            time_ms: None,
+            move_reactive: None,
+            click_reactive: None,
+            wheel_reactive: None,
+            cursor: None,
+            x: None,
+            y: None,
+            hx: Some(8),
+            hy: Some(8),
+            id: Some(b"ES.MCURSOR"),
+        });
         assert_eq!(get(&ev, &format!("{base}.ret")), "0");
         assert_eq!(get(&ev, &format!("{base}.calls")), "[]");
         assert_eq!(st.settings().cursor_hotspot, (8, 8));

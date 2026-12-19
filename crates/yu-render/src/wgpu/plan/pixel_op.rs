@@ -25,6 +25,8 @@ use crate::wgpu::PipelineCache;
 use crate::wgpu::device::GpuContext;
 use crate::wgpu::passes::SurfaceWrites;
 use crate::wgpu::plan::merge::MergePatches;
+use crate::wgpu::plan::pixel_op::geometry::GeometryOpTarget;
+use crate::wgpu::plan::pixel_op::scale::ScaleOpRequest;
 use crate::wgpu::surfaces::Content;
 use crate::wgpu::surfaces::Contents;
 use crate::wgpu::surfaces::TexRef;
@@ -126,11 +128,13 @@ pub(crate) fn apply_image_pixels(
         gpu,
         surfaces,
         contents,
-        target,
-        image,
-        source.clone(),
-        force_bilinear_scale,
-        region,
+        ScaleOpRequest {
+            target,
+            image,
+            source: source.clone(),
+            force_bilinear_scale,
+            region,
+        },
     )? {
         return Ok(());
     }
@@ -228,6 +232,17 @@ pub(crate) fn apply_image_pixels(
         return Ok(());
     };
     geometry::apply_geometry_ops(
-        ctx, frame, textures, gpu, surfaces, contents, writes, target, image, base,
+        ctx,
+        frame,
+        textures,
+        gpu,
+        surfaces,
+        contents,
+        GeometryOpTarget {
+            writes,
+            target,
+            image,
+            base,
+        },
     )
 }

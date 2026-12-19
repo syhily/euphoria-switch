@@ -1,6 +1,7 @@
 mod base_cache;
 mod catalog;
 mod compose_cache;
+
 mod composer;
 mod config;
 mod decode;
@@ -13,6 +14,7 @@ mod layout_paint;
 
 use std::rc::Rc;
 
+pub use compose_cache::LayerComposeInput;
 pub use composer::TextComposer;
 pub use face::FaceFallback;
 pub use face::FaceKey;

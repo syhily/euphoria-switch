@@ -52,11 +52,7 @@ pub struct AssetIssue {
     pub detail: String,
 }
 
-impl AssetIssue {
-    pub fn key_display(&self) -> String {
-        display_bytes(&self.key)
-    }
-}
+impl AssetIssue {}
 
 const MAX_FAILED_CACHE_ENTRIES: usize = 4096;
 

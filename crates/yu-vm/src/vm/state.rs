@@ -20,7 +20,7 @@ use crate::vm::HostClock;
 use crate::vm::HostLocalTime;
 use crate::vm::HostPaths;
 use crate::vm::LabelTarget;
-use crate::vm::MovieState;
+use crate::vm::MoviePlayerState;
 use crate::vm::NativeProfile;
 use crate::vm::TableSet;
 use crate::vm::decode::DecodedWindow;
@@ -154,8 +154,6 @@ pub struct Vm {
 
     pub(super) clipboard: Vec<u8>,
 
-    pub(super) drop_files: Vec<Vec<u8>>,
-
     pub(super) last_text_lines: usize,
 
     pub(super) command_enable: Vec<u8>,
@@ -185,7 +183,7 @@ pub struct Vm {
 
     pub(super) movie_meta_cache: FxHashMap<Vec<u8>, Option<yu_model::event::MovieInfo>>,
 
-    pub(super) movie: MovieState,
+    pub(super) movie: MoviePlayerState,
 
     pub(super) movie_host: Option<Box<dyn yu_model::event::MovieHost>>,
     pub(super) prof: crate::vm::profiler::VmProfiler,

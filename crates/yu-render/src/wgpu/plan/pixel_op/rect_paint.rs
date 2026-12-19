@@ -9,7 +9,9 @@ use crate::core::report::code_diag;
 use crate::wgpu::passes::PaintCmd;
 use crate::wgpu::passes::PlannedPass;
 use crate::wgpu::passes::PlannedTarget;
+use crate::wgpu::passes::QuadRectU32;
 use crate::wgpu::passes::push_quad;
+use crate::wgpu::plan::image::BlitCopyRegion;
 use crate::wgpu::plan::image::SourceContext;
 use crate::wgpu::plan::image::finish_content;
 use crate::wgpu::plan::image::materialize;
@@ -88,7 +90,18 @@ pub(crate) fn apply_rect_paint_ops(
                 };
                 pass.clear_targets.push(out.id);
                 writes.passes.push(pass);
-                push_blit(writes, "paint", &base.tex, &out, (0, 0), (0, 0), width, height)?;
+                push_blit(
+                    writes,
+                    "paint",
+                    &base.tex,
+                    &out,
+                    BlitCopyRegion {
+                        src_origin: (0, 0),
+                        dst_origin: (0, 0),
+                        width,
+                        height,
+                    },
+                )?;
             }
             let (x0, y0, x1, y1) = match int_region {
                 Some(region) => region,
@@ -132,11 +145,13 @@ pub(crate) fn apply_rect_paint_ops(
                         writes.vertices,
                         width,
                         height,
-                        f64::from(x0),
-                        f64::from(y0),
-                        x1 - x0 + 1,
-                        y1 - y0 + 1,
-                        1.0,
+                        QuadRectU32 {
+                            x: f64::from(x0),
+                            y: f64::from(y0),
+                            width: x1 - x0 + 1,
+                            height: y1 - y0 + 1,
+                            alpha: 1.0,
+                        },
                     );
                     let mut pass = PlannedPass {
                         target: Some(PlannedTarget::Commands),

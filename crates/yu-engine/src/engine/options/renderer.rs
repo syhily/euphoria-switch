@@ -17,8 +17,6 @@ pub(crate) enum Renderer {
         renderer: Box<WgpuRenderer>,
 
         check: Option<SoftRenderer>,
-
-        configured: bool,
     },
 }
 
@@ -123,13 +121,6 @@ impl Renderer {
             Renderer::Wgpu { renderer, check, .. } => renderer
                 .glyph_cache_stats()
                 .or_else(|| check.as_ref().and_then(|soft| soft.glyph_cache_stats())),
-        }
-    }
-
-    pub(crate) fn force_font(&self) -> Option<&str> {
-        match self {
-            Renderer::Soft(renderer) => renderer.force_font(),
-            Renderer::Wgpu { renderer, .. } => renderer.force_font(),
         }
     }
 

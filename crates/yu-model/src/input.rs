@@ -14,6 +14,7 @@ pub use settings::InputSettings;
 pub use settings::InputSource;
 pub use settings::source_of_code;
 pub use state::InputState;
+pub use state::MouseSettingsPatch;
 
 pub type ButtonName = String;
 

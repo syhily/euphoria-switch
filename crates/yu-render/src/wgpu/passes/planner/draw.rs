@@ -9,7 +9,30 @@ use crate::wgpu::passes::DrawKind;
 use crate::wgpu::passes::PlannedPass;
 use crate::wgpu::passes::planner::Planner;
 use crate::wgpu::passes::push_quad_uv;
+use crate::wgpu::passes::quads::QuadRectF;
 use crate::wgpu::pipelines::FilterKind;
+
+pub(crate) struct UvDrawDesc {
+    pub x: f64,
+    pub y: f64,
+    pub width: f64,
+    pub height: f64,
+    pub alpha: f32,
+    pub kind: DrawKind,
+    pub uv: [f32; 4],
+}
+
+pub(crate) struct QuadDrawDesc<'p> {
+    pub texture_id: u64,
+    pub view: &'p wgpu::TextureView,
+    pub filter: FilterKind,
+    pub x: f64,
+    pub y: f64,
+    pub width: f64,
+    pub height: f64,
+    pub alpha: f32,
+    pub kind: DrawKind,
+}
 
 impl Planner<'_> {
     pub(crate) fn image_ref(&mut self, texture: &TextureRef) -> Result<(u64, u32, u32), Diag> {
@@ -54,27 +77,34 @@ impl Planner<'_> {
         &mut self,
         out: &mut PlannedPass,
         blend: BlendMode,
-        texture_id: u64,
-        view: &wgpu::TextureView,
-        filter: FilterKind,
-        x: f64,
-        y: f64,
-        width: f64,
-        height: f64,
-        alpha: f32,
-        kind: DrawKind,
+        params: QuadDrawDesc<'_>,
     ) -> Result<(), Diag> {
+        let QuadDrawDesc {
+            texture_id,
+            view,
+            filter,
+            x,
+            y,
+            width,
+            height,
+            alpha,
+            kind,
+        } = params;
         self.draw_uv(
             out,
             blend,
             texture_id,
             view,
             filter,
-            (x, y),
-            (width, height),
-            alpha,
-            kind,
-            [0.0, 0.0, 1.0, 1.0],
+            UvDrawDesc {
+                x,
+                y,
+                width,
+                height,
+                alpha,
+                kind,
+                uv: [0.0, 0.0, 1.0, 1.0],
+            },
         )
     }
 
@@ -85,12 +115,17 @@ impl Planner<'_> {
         texture_id: u64,
         view: &wgpu::TextureView,
         filter: FilterKind,
-        (x, y): (f64, f64),
-        (width, height): (f64, f64),
-        alpha: f32,
-        kind: DrawKind,
-        uv: [f32; 4],
+        params: UvDrawDesc,
     ) -> Result<(), Diag> {
+        let UvDrawDesc {
+            x,
+            y,
+            width,
+            height,
+            alpha,
+            kind,
+            uv,
+        } = params;
         let opaque_tex = matches!(kind, DrawKind::GroupQuad);
         let ready = if matches!(kind, DrawKind::QuadPixel) {
             self.pipelines.ensure_normal_pixel_pipeline(self.ctx)?
@@ -112,11 +147,13 @@ impl Planner<'_> {
                 self.vertices,
                 self.dst_width,
                 self.dst_height,
-                x,
-                y,
-                width,
-                height,
-                alpha,
+                QuadRectF {
+                    x,
+                    y,
+                    width,
+                    height,
+                    alpha,
+                },
                 uv,
             );
             out.draws.push(Draw {

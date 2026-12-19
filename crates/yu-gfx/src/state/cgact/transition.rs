@@ -10,22 +10,32 @@ use crate::op::ImageOp;
 use crate::op::OpStatus;
 use crate::state::GfxState;
 
+#[derive(Clone, Debug)]
+pub(crate) struct CgactTransitionExtra {
+    pub mask: Option<LayerId>,
+    pub blend: i64,
+    pub blend2: Option<i64>,
+    pub x: Option<f64>,
+    pub y: Option<f64>,
+    pub is_t2: bool,
+}
+
 impl GfxState {
     pub(crate) fn cgact_transition(
         &mut self,
         from: &LayerId,
         to: Option<LayerId>,
         dst: Option<LayerId>,
-
-        mask: Option<LayerId>,
-        blend: i64,
-
-        blend2: Option<i64>,
-        x: Option<f64>,
-        y: Option<f64>,
-
-        is_t2: bool,
+        params: CgactTransitionExtra,
     ) {
+        let CgactTransitionExtra {
+            mask,
+            blend,
+            blend2,
+            x,
+            y,
+            is_t2,
+        } = params;
         let action = if is_t2 {
             ImageAction::Other("transition2")
         } else {

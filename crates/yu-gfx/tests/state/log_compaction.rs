@@ -8,6 +8,7 @@ use yu_gfx::layer::SizeU32;
 use yu_gfx::layer::TextureRef;
 use yu_gfx::op::CopyKind;
 use yu_gfx::op::ImageAction;
+use yu_gfx::state::CopyOffsetPair;
 use yu_gfx::state::*;
 use yu_gfx::table::ParamTable;
 use yu_gfx::text::TextDraw;
@@ -61,7 +62,17 @@ fn replacing_copy_keeps_readers_and_releases_unreferenced_metadata() {
     let other = LayerId::new(b"other");
     state.create_image(&source, TextureRef::SolidBlack1x1, None);
     let copy = |state: &mut GfxState, from: &LayerId, to: &LayerId| {
-        state.cgact_copy(CopyKind::Copy2, from, to, None, None, None, None);
+        state.cgact_copy(
+            CopyKind::Copy2,
+            from,
+            to,
+            CopyOffsetPair {
+                x: None,
+                y: None,
+                x2: None,
+                y2: None,
+            },
+        );
         state.copy_log.last().unwrap().id
     };
     let first = copy(&mut state, &source, &dest);

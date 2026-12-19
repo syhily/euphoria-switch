@@ -68,15 +68,6 @@ impl FontSource {
         }
         .finish())
     }
-
-    pub fn from_file(path: impl AsRef<std::path::Path>) -> Result<Self, Diag> {
-        let path = path.as_ref();
-        let bytes = std::fs::read(path).map_err(|e| {
-            Diag::fatal(code::font::IO, Boundary::Platform)
-                .with_detail(format!("cannot read font {}: {e}", path.display()))
-        })?;
-        Self::from_bytes(bytes, FaceOrigin::Embedded)
-    }
 }
 
 impl FontSource {

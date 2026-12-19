@@ -6,6 +6,7 @@ use yu_host::gpu::HAND_HOTSPOT_X;
 use yu_host::gpu::HAND_HOTSPOT_Y;
 use yu_host::gpu::HAND_SRC_H;
 use yu_host::gpu::HAND_SRC_W;
+use yu_host::gpu::PointerRectParams;
 use yu_host::gpu::pointer_rect;
 use yu_host::viewport::pointer_origin;
 
@@ -17,7 +18,17 @@ const SHAPES: [(u32, u32, f32, (f32, f32)); 2] = [
 #[test]
 fn pointer_hotspot_follows_the_game_cursor() {
     for (src_w, src_h, height, hotspot) in SHAPES {
-        let (x, y, width, drawn_height) = pointer_rect(1280, 720, 1024, 768, (512, 384), src_w, src_h, height, hotspot);
+        let (x, y, width, drawn_height) = pointer_rect(PointerRectParams {
+            output_w: 1280,
+            output_h: 720,
+            game_w: 1024,
+            game_h: 768,
+            cursor: (512, 384),
+            src_w,
+            src_h,
+            height,
+            hotspot,
+        });
         let (origin_x, origin_y) = pointer_origin(1280, 720, 1024, 768, (512, 384));
         let scale = height / src_h as f32;
 
@@ -31,7 +42,17 @@ fn pointer_hotspot_follows_the_game_cursor() {
 #[test]
 fn pointer_stays_inside_the_output() {
     for (src_w, src_h, height, hotspot) in SHAPES {
-        let (x, y, width, drawn_height) = pointer_rect(1280, 720, 1024, 768, (0, 0), src_w, src_h, height, hotspot);
+        let (x, y, width, drawn_height) = pointer_rect(PointerRectParams {
+            output_w: 1280,
+            output_h: 720,
+            game_w: 1024,
+            game_h: 768,
+            cursor: (0, 0),
+            src_w,
+            src_h,
+            height,
+            hotspot,
+        });
         assert!(x >= 0.0 && y >= 0.0);
         assert!(x + width <= 1280.0);
         assert!(y + drawn_height <= 720.0);

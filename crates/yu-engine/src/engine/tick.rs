@@ -15,6 +15,7 @@ use crate::engine::Renderer;
 use crate::engine::SOUND_DIAG_CAP;
 use crate::engine::boot::push_history;
 use crate::engine::expire_input_pulses;
+use crate::engine::tick::render_stage::TickTimingMarks;
 
 struct PumpOutcome {
     graphics_host: Option<Arc<crate::graphics_profile::GraphicsProfile>>,
@@ -74,13 +75,15 @@ impl Engine {
             text_frame,
             skip_frame,
             tick_started,
-            t_after_movie,
-            t_after_preload,
-            tick_preload_ms,
-            pump.t_vm,
-            pump.before_vm,
-            pump.pump_ms,
-            pump.commands_pumped,
+            TickTimingMarks {
+                t_after_movie,
+                t_after_preload,
+                tick_preload_ms,
+                t_vm: pump.t_vm,
+                before_vm: pump.before_vm,
+                pump_ms: pump.pump_ms,
+                commands_pumped: pump.commands_pumped,
+            },
         )?;
         self.observe_capture(&frame, &surface);
 
@@ -227,7 +230,7 @@ impl Engine {
             }
         }
         let dropped = self.vm.as_ref().map_or(0, |vm| vm.events_dropped());
-        let vm_lines = std::env::var_os("EUPHORIA_COMMAND_TRACE_VM").is_some();
+        let vm_lines = self.opts.trace.command_trace_vm;
         if trace.open() {
             let rest: Vec<yu_model::event::VmEvent> = events
                 .iter()

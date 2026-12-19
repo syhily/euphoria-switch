@@ -76,14 +76,6 @@ impl InputBinding {
         self.key_ids.get(button).copied()
     }
 
-    pub fn button_of_id(&self, id: u16) -> Option<&str> {
-        self.key_ids.iter().find(|&(_, &v)| v == id).map(|(k, _)| k.as_str())
-    }
-
-    pub fn count_id(&self, button: &str) -> Option<u16> {
-        self.count_ids.get(button).copied()
-    }
-
     pub fn inp_id(&self) -> Option<u16> {
         self.inp_id
     }

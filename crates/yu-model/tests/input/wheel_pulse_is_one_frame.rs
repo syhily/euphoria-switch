@@ -1,6 +1,7 @@
 use yu_model::input::InputFrame;
 use yu_model::input::InputState;
 use yu_model::input::InputTimeline;
+use yu_model::input::MouseSettingsPatch;
 
 #[test]
 fn wheel_pulse_is_one_frame() {
@@ -48,19 +49,19 @@ fn inp_write_uses_same_clamp_as_named_buttons() {
 #[test]
 fn mouse_settings_are_script_visible() {
     let mut st = InputState::new();
-    st.apply_mouse(
-        Some(1),
-        Some(1500),
-        Some(1),
-        Some(0),
-        Some(0),
-        Some(11),
-        Some(50),
-        Some(20),
-        Some(8),
-        Some(8),
-        Some(b"ES.MCURSOR"),
-    );
+    st.apply_mouse(MouseSettingsPatch {
+        mode: Some(1),
+        time_ms: Some(1500),
+        move_reactive: Some(1),
+        click_reactive: Some(0),
+        wheel_reactive: Some(0),
+        cursor: Some(11),
+        x: Some(50),
+        y: Some(20),
+        hx: Some(8),
+        hy: Some(8),
+        id: Some(b"ES.MCURSOR"),
+    });
     let s = st.settings();
     assert_eq!(s.mouse_mode, 1);
     assert_eq!(s.mouse_time_ms, 1500);

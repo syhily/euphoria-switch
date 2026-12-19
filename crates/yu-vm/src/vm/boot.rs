@@ -21,7 +21,7 @@ use crate::vm::BootConfig;
 use crate::vm::CommandHits;
 use crate::vm::DEFAULT_EVENT_CAPACITY;
 use crate::vm::ExecState;
-use crate::vm::MovieState;
+use crate::vm::MoviePlayerState;
 use crate::vm::TableSet;
 use crate::vm::Vm;
 use crate::vm::decode::build_param_plans;
@@ -214,7 +214,6 @@ impl Vm {
             dialogs: Vec::new(),
             next_dialog_id: 1,
             clipboard: Vec::new(),
-            drop_files: Vec::new(),
             last_text_lines: 0,
             command_enable: vec![1u8; 128],
             unimplemented_cmds: BTreeMap::new(),
@@ -231,7 +230,7 @@ impl Vm {
             task_view: Vec::new(),
             asset_size_cache: FxHashMap::default(),
             movie_meta_cache: FxHashMap::default(),
-            movie: MovieState::default(),
+            movie: MoviePlayerState::default(),
             movie_host: None,
         };
         vm.apply_global_initial_values();

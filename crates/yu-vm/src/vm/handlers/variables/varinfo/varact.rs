@@ -18,6 +18,14 @@ use crate::vm::handlers::char_ops::copy_chars;
 use crate::vm::handlers::char_ops::cut_chars;
 use crate::vm::handlers::char_ops::fullwidth_case;
 
+#[derive(Clone, Debug)]
+pub(crate) struct VaractTargets<'a> {
+    pub letv: Option<&'a yu_model::expr::LValue>,
+    pub set_lvalue: Option<&'a yu_model::expr::LValue>,
+    pub set_var: VarRef,
+    pub set_indices: &'a [i64],
+}
+
 fn slot_present(flags: &[(u8, i64)], slot: u8) -> bool {
     flags.iter().any(|(s, _)| *s == slot)
 }
@@ -86,10 +94,12 @@ impl Vm {
 
         if let Some(done) = self.varact_type(
             st,
-            letv.as_ref(),
-            set_lvalue.as_ref(),
-            set_var,
-            &set.indices,
+            VaractTargets {
+                letv: letv.as_ref(),
+                set_lvalue: set_lvalue.as_ref(),
+                set_var,
+                set_indices: &set.indices,
+            },
             plan,
             &flags,
         )? {
@@ -111,10 +121,12 @@ impl Vm {
         }
         self.varact_string_op(
             st,
-            letv.as_ref(),
-            set_lvalue.as_ref(),
-            set_var,
-            &set.indices,
+            VaractTargets {
+                letv: letv.as_ref(),
+                set_lvalue: set_lvalue.as_ref(),
+                set_var,
+                set_indices: &set.indices,
+            },
             plan,
             &flags,
         )
@@ -123,13 +135,16 @@ impl Vm {
     fn varact_type(
         &mut self,
         st: &ExecState,
-        letv: Option<&yu_model::expr::LValue>,
-        set_lvalue: Option<&yu_model::expr::LValue>,
-        set_var: VarRef,
-        set_indices: &[i64],
+        params: VaractTargets<'_>,
         plan: &VaractPlan,
         flags: &[(u8, i64)],
     ) -> Result<Option<StepOutcome>, VmError> {
+        let VaractTargets {
+            letv,
+            set_lvalue,
+            set_var,
+            set_indices,
+        } = params;
         if !flag_slot(flags, plan.type_slot) {
             return Ok(None);
         }
@@ -226,13 +241,16 @@ impl Vm {
     fn varact_string_op(
         &mut self,
         st: &ExecState,
-        letv: Option<&yu_model::expr::LValue>,
-        set_lvalue: Option<&yu_model::expr::LValue>,
-        set_var: VarRef,
-        set_indices: &[i64],
+        params: VaractTargets<'_>,
         plan: &VaractPlan,
         flags: &[(u8, i64)],
     ) -> Result<StepOutcome, VmError> {
+        let VaractTargets {
+            letv,
+            set_lvalue,
+            set_var,
+            set_indices,
+        } = params;
         let target = letv
             .or(set_lvalue)
             .ok_or_else(|| diag::fatal(code::rt::CMD_SLOT, Boundary::Script, "VARACT missing SET/LET"))?;
@@ -306,7 +324,7 @@ impl Vm {
             return Err(diag::unimplemented(
                 code::rt::CMD_UNIMPLEMENTED,
                 Boundary::Script,
-                "VARACT has no recognized operation item (INIT/G_* have no manual page; DIV-RT-011)",
+                "VARACT has no recognized operation item (DIV-RT-011)",
             )
             .into());
         };

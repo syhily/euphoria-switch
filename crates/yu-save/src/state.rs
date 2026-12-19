@@ -138,7 +138,7 @@ fn payload_to_snapshot(value: &yu_format::save::yssd::YssdValue, origin: &[u8], 
                 let Some(head) = value.data.get(cursor..cursor + 4) else {
                     break;
                 };
-                let len = u32::from_le_bytes(head.try_into().expect("4B")) as usize;
+                let len = u32::from_le_bytes([head[0], head[1], head[2], head[3]]) as usize;
                 cursor += 4;
                 let Some(bytes) = value.data.get(cursor..cursor + len) else {
                     break;

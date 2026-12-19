@@ -103,11 +103,6 @@ impl TranslationTable {
         self.calls.len()
     }
 
-    #[must_use]
-    pub fn literal_count(&self) -> usize {
-        self.literals.len()
-    }
-
     pub fn insert_word(&mut self, script_id: u32, pc: u32, bytes: Vec<u8>) {
         if !bytes.is_empty() {
             self.words.insert((script_id, pc), bytes);
@@ -161,10 +156,6 @@ impl TranslationTable {
             .collect()
     }
 
-    pub fn lookup_literals(&mut self, script_id: u32, pc: u32, window: u16) -> Option<Vec<LiteralSegment>> {
-        self.literals.get(&(script_id, pc, window)).cloned()
-    }
-
     #[must_use]
     pub fn has_literals(&self, script_id: u32, pc: u32) -> bool {
         self.literal_sites.contains(&(script_id, pc))
@@ -213,10 +204,6 @@ impl TranslationTable {
 
     pub fn lookup_call(&mut self, script_id: u32, pc: u32) -> Option<Vec<CallArg>> {
         self.calls.get(&(script_id, pc)).cloned()
-    }
-
-    pub fn note_rewrite_error(&mut self) {
-        self.stats.scenario_rewrite_errors += 1;
     }
 
     #[must_use]

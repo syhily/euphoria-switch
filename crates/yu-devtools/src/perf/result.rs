@@ -7,6 +7,15 @@ use yu_engine::engine::FrameReport;
 use super::sample::RenderSample;
 use super::sample::TickSample;
 
+pub struct SlowObservation<'p> {
+    pub step: &'static str,
+    pub warm: bool,
+    pub wall_ms: f64,
+    pub build_ms: f64,
+    pub preload_ms: f64,
+    pub engine: &'p Engine,
+}
+
 pub struct StepResult {
     pub peak_tick: Option<TickSample>,
     pub name: &'static str,
@@ -207,16 +216,15 @@ impl ScenarioResult {
         });
     }
 
-    pub fn observe_slow(
-        &mut self,
-        report: &FrameReport,
-        step: &'static str,
-        warm: bool,
-        wall_ms: f64,
-        build_ms: f64,
-        preload_ms: f64,
-        engine: &Engine,
-    ) {
+    pub fn observe_slow(&mut self, report: &FrameReport, params: SlowObservation<'_>) {
+        let SlowObservation {
+            step,
+            warm,
+            wall_ms,
+            build_ms,
+            preload_ms,
+            engine,
+        } = params;
         const TOP: usize = 6;
         let list = if warm {
             &mut self.warm_frames

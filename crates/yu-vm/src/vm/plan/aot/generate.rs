@@ -63,11 +63,23 @@ impl Vm {
             for window in &script.windows {
                 builder.windows.push(script.window_payload(window).unwrap_or_default());
             }
-            let encoded = archive::encode(&ops, &builder);
-            let restored = archive::decode(&encoded, ops.len()).expect("valid generated IR");
+            let encoded = archive::encode(&ops, &builder).map_err(|_| {
+                diag::fatal(
+                    code::rt::SCRIPT_ERROR,
+                    Boundary::Script,
+                    format!("script {id} lowered to non-archivable IR"),
+                )
+            })?;
+            let restored = archive::decode(&encoded, ops.len()).ok_or_else(|| {
+                diag::fatal(
+                    code::rt::SCRIPT_ERROR,
+                    Boundary::Script,
+                    format!("script {id} failed IR round-trip decode"),
+                )
+            })?;
             assert_eq!(
-                archive::encode(&restored.0, &restored.1),
-                encoded,
+                archive::encode(&restored.0, &restored.1).ok(),
+                Some(encoded.clone()),
                 "script {id} failed IR round trip"
             );
             let fingerprint = archive::fingerprint(self.tables.script(id).expect("loaded script"));

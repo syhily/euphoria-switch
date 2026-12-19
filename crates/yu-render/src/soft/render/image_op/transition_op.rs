@@ -5,9 +5,11 @@ use yu_gfx::ImageAction;
 use yu_gfx::ImageOp;
 use yu_gfx::LayerId;
 
+use crate::soft::imageop::Transition2Params;
 use crate::soft::render::Snapshots;
 use crate::soft::render::TextureRef;
 use crate::soft::render::image_op::base_texture::base_texture;
+use crate::soft::render::image_op::source::SourceSurfaceQuery;
 use crate::soft::render::image_op::source::image_source_surface;
 use crate::soft::render::lifecycle::RenderState;
 use crate::soft::render::text::layer_surface;
@@ -34,10 +36,12 @@ pub(crate) fn apply_transition_op(
                 snapshots,
                 frame,
                 st,
-                from_id,
-                image.source_texture.as_ref(),
-                &image.texts,
-                image.texts_signature,
+                SourceSurfaceQuery {
+                    id: from_id,
+                    fallback: image.source_texture.as_ref(),
+                    texts: &image.texts,
+                    texts_signature: image.texts_signature,
+                },
             )?;
             let to = layer_surface(textures, snapshots, frame, to_id, st, None)?;
             let blend = image.set.as_ref().and_then(|v| v.as_int()).unwrap_or(0);
@@ -95,10 +99,12 @@ pub(crate) fn apply_transition_op(
                 snapshots,
                 frame,
                 st,
-                from_id,
-                image.source_texture.as_ref(),
-                &image.texts,
-                image.texts_signature,
+                SourceSurfaceQuery {
+                    id: from_id,
+                    fallback: image.source_texture.as_ref(),
+                    texts: &image.texts,
+                    texts_signature: image.texts_signature,
+                },
             )?;
             let to = layer_surface(textures, snapshots, frame, to_id, st, None)?;
             let from = crate::soft::texture::Texture {
@@ -151,7 +157,7 @@ pub(crate) fn apply_transition_op(
                 };
                 let set = image.set.as_ref().and_then(|v| v.as_int()).unwrap_or(0);
                 let set2 = image.set2.as_ref().and_then(|v| v.as_int()).unwrap_or(0);
-                crate::soft::imageop::transition2_into(base, &from, &to, &mask, dx, dy, set, set2)
+                crate::soft::imageop::transition2_into(base, &from, &to, &mask, Transition2Params { dx, dy, set, set2 })
             } else {
                 let blend = image.set.as_ref().and_then(|v| v.as_int()).unwrap_or(0);
                 crate::soft::imageop::transition_into(base, &from, &to, dx, dy, blend)

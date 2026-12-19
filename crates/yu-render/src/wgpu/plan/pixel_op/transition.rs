@@ -7,6 +7,7 @@ use yu_gfx::TextureRef;
 use super::PixelOpEnv;
 use crate::core::report::code_diag;
 use crate::wgpu::passes::AuxPipeline;
+use crate::wgpu::pipelines::AnchorTransitionParams;
 use crate::wgpu::plan::image::SourceContext;
 use crate::wgpu::plan::image::finish_content;
 use crate::wgpu::plan::image::materialize;
@@ -91,11 +92,13 @@ pub(crate) fn apply_transition_ops(
                 &from.tex.view,
                 &to_m.tex.view,
                 &mask.tex.view,
-                u32::from(is_t2),
-                dx,
-                dy,
-                set,
-                set2,
+                AnchorTransitionParams {
+                    mode: u32::from(is_t2),
+                    dx,
+                    dy,
+                    set,
+                    set2,
+                },
             )?;
             writes.fullscreen(&out, bind, AuxPipeline::Transition);
             surfaces.stats_mut().surface_passes += 1;

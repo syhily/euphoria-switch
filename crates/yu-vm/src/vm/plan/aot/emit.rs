@@ -16,7 +16,7 @@ pub fn emit(out: &mut String, id: u32, pc: usize, body: &[Statement]) {
     }
     writeln!(
         out,
-        "#[allow(unused_variables)] fn block_{id}_{pc}(vm:&mut Vm,st:&mut ExecState)->Option<()> {{"
+        "fn block_{id}_{pc}(vm:&mut Vm,st:&mut ExecState)->Option<()> {{let _=&*vm;let _=&*st;"
     )
     .unwrap();
     let loop_body = is_loop(body);
@@ -85,7 +85,7 @@ pub fn emit(out: &mut String, id: u32, pc: usize, body: &[Statement]) {
                 Reg::Binary(op, a, b) => format!("int_binary({op},r{a},r{b})"),
                 Reg::Negate(a) => format!("r{a}.wrapping_neg()"),
             };
-            writeln!(out, "let r{r}:i64={rhs};").unwrap();
+            writeln!(out, "let r{r}:i64={rhs};let _=r{r};").unwrap();
             values.live.insert(reg, r);
         }
         let val = ids.get(stmt.result).copied().unwrap_or_default();
@@ -112,7 +112,7 @@ pub fn emit(out: &mut String, id: u32, pc: usize, body: &[Statement]) {
             ),
             Sink::Cg { id_start, id_len, idno_start, idno_len, args_start, args_len, file_slot } => writeln!(
                 out,
-                "cg(vm,st,{id},{here},{id_start},{id_len},{idno_start},{idno_len},{args_start},{args_len},{file_slot})?;"
+                "cg(vm,st,{id},{here},CompiledCgSpans{{id_start:{id_start},id_len:{id_len},idno_start:{idno_start},idno_len:{idno_len},args_start:{args_start},args_len:{args_len},file_slot:{file_slot}}})?;"
             ),
             Sink::CgAct(index) => writeln!(out, "cgact(vm,st,{id},{here},{index})?;"),
             Sink::VarInfo(index) => writeln!(out, "varinfo(vm,st,{id},{here},{index})?;"),
@@ -127,7 +127,7 @@ pub fn emit(out: &mut String, id: u32, pc: usize, body: &[Statement]) {
                 } else {
                     writeln!(
                         out,
-                        "let end=st.if_stack.last()?.end_pc;st.pc=if r{val}!=0 {{{}}}else{{{next}}};",
+                        "st.if_stack.last()?;st.pc=if r{val}!=0 {{{}}}else{{{next}}};",
                         here + 1
                     )
                 }
@@ -136,7 +136,7 @@ pub fn emit(out: &mut String, id: u32, pc: usize, body: &[Statement]) {
             Sink::Blend => writeln!(out, "st.pc=st.if_stack.last()?.end_pc;"),
             Sink::Loop(end) => writeln!(out, "start_loop(st,{here},{end},r{val})?;"),
             Sink::MoveRows {base,indices,arrays,start,count,hits,end} => writeln!(out,
-                "move_rows(vm,st,r{val},{base},{indices:?},&{arrays:?}.map(at),{start},{count},{hits:?})?;st.pc={};", end+1),
+                "move_rows(vm,st,r{val},{base},{indices:?},&{arrays:?}.map(at),MoveRowsChunk{{start:{start},count:{count},hits:{hits:?}}})?;st.pc={};", end+1),
             Sink::ClearRows { ids, cols, hits } => writeln!(
                 out,
                 "reset_rows(vm,st,{ids:?},r{val},{cols},{hits:?})?;st.pc={};",

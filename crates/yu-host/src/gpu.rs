@@ -17,6 +17,19 @@ use yu_render::wgpu::GpuContext;
 
 use crate::viewport::pointer_origin;
 
+#[derive(Clone, Copy, Debug)]
+pub struct PointerRectParams {
+    pub output_w: u32,
+    pub output_h: u32,
+    pub game_w: u32,
+    pub game_h: u32,
+    pub cursor: (i64, i64),
+    pub src_w: u32,
+    pub src_h: u32,
+    pub height: f32,
+    pub hotspot: (f32, f32),
+}
+
 const SHADER: &str = include_str!(concat!(
     env!("CARGO_MANIFEST_DIR"),
     "/../yu-render/src/wgpu/shaders/present.wgsl"
@@ -187,17 +200,18 @@ fn pointer_texture(
     (texture, view, bind)
 }
 
-pub fn pointer_rect(
-    output_w: u32,
-    output_h: u32,
-    game_w: u32,
-    game_h: u32,
-    cursor: (i64, i64),
-    src_w: u32,
-    src_h: u32,
-    height: f32,
-    hotspot: (f32, f32),
-) -> (f32, f32, f32, f32) {
+pub fn pointer_rect(params: PointerRectParams) -> (f32, f32, f32, f32) {
+    let PointerRectParams {
+        output_w,
+        output_h,
+        game_w,
+        game_h,
+        cursor,
+        src_w,
+        src_h,
+        height,
+        hotspot,
+    } = params;
     let width = height * src_w as f32 / src_h as f32;
     let scale = height / src_h as f32;
     let (origin_x, origin_y) = pointer_origin(output_w, output_h, game_w, game_h, cursor);

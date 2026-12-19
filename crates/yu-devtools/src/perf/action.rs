@@ -8,6 +8,7 @@ use super::plan::Action;
 use super::plan::StepDef;
 use super::result::ScenarioResult;
 use super::stats::StepStats;
+use crate::perf::result::SlowObservation;
 
 pub(super) fn tick_sample(engine: &mut Engine, stats: &mut StepStats, result: &mut ScenarioResult) {
     let wall = Instant::now();
@@ -28,12 +29,14 @@ pub(super) fn tick_sample(engine: &mut Engine, stats: &mut StepStats, result: &m
     result.times.push((stats.warm, out.report.ms));
     result.observe_slow(
         &out.report,
-        stats.name,
-        stats.warm,
-        wall_ms,
-        build_ms,
-        preload_ms,
-        engine,
+        SlowObservation {
+            step: stats.name,
+            warm: stats.warm,
+            wall_ms,
+            build_ms,
+            preload_ms,
+            engine,
+        },
     );
 }
 

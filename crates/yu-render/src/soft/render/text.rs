@@ -8,6 +8,7 @@ use yu_gfx::TextureRef;
 
 use crate::core::RenderReport;
 use crate::core::Surface;
+use crate::core::text::LayerComposeInput;
 use crate::soft::render::Snapshots;
 use crate::soft::render::copy::compose_group;
 use crate::soft::render::lifecycle::RenderState;
@@ -70,11 +71,18 @@ pub(super) fn compose_source_texts(
     let images = text_images_for_draws(textures, &draws);
     let key = LayerId::new([source.as_bytes(), b"\0#t"].concat());
     let base = Rc::new(base);
-    let (composed, _stats) =
-        st.text
-            .compose_layer_cached_assets(&key, texts_signature, base_key, dims, &draws, None, &images, || {
-                Ok::<_, String>(Rc::clone(&base))
-            })?;
+    let (composed, _stats) = st.text.compose_layer_cached_assets(
+        &key,
+        texts_signature,
+        LayerComposeInput {
+            base_key,
+            base_dims: dims,
+            draws: &draws,
+            layout: None,
+        },
+        &images,
+        || Ok::<_, String>(Rc::clone(&base)),
+    )?;
     Ok(composed.map_or(base, |composed| composed.texture))
 }
 
@@ -179,13 +187,21 @@ pub(super) fn apply_layer_text(
     let composed = match dims {
         Ok(dims) => {
             let overrides = &st.texture_overrides;
-            st.text
-                .compose_layer_cached_assets(&layer.id, revision, base_key, dims, &draws, layout, &images, || {
-                    match overrides.get(&layer.id) {
-                        Some(t) => Ok(t.clone()),
-                        None => layer_base(textures, snapshots, layer).map(Rc::new),
-                    }
-                })
+            st.text.compose_layer_cached_assets(
+                &layer.id,
+                revision,
+                LayerComposeInput {
+                    base_key,
+                    base_dims: dims,
+                    draws: &draws,
+                    layout,
+                },
+                &images,
+                || match overrides.get(&layer.id) {
+                    Some(t) => Ok(t.clone()),
+                    None => layer_base(textures, snapshots, layer).map(Rc::new),
+                },
+            )
         }
         Err(reason) => Err(reason),
     };

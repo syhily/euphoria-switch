@@ -7,6 +7,12 @@ use crate::container::u16_at;
 use crate::container::u32_at;
 use crate::script::yscf::Yscf;
 
+fn array_field<const N: usize>(origin: &[u8], buf: &[u8], off: usize) -> Result<[u8; N], Diag> {
+    buf.get(off..off + N)
+        .and_then(|slice| slice.try_into().ok())
+        .ok_or_else(|| truncated(origin, off + N, buf.len(), "YSCF field"))
+}
+
 fn limit(origin: &[u8], at: u64, what: &str) -> Diag {
     Diag::fatal(code::LIMIT, Boundary::Format)
         .at_data(origin, at)
@@ -82,10 +88,10 @@ pub(super) fn parse_layout(buf: &[u8], origin: &[u8], version: u32, lenient: boo
         width,
         height,
         flag_18: u32_at(buf, 0x18),
-        image_ext_order: buf[0x1c..0x24].try_into().unwrap(),
-        sound_ext_order: buf[0x24..0x28].try_into().unwrap(),
+        image_ext_order: array_field(origin, buf, 0x1c)?,
+        sound_ext_order: array_field(origin, buf, 0x24)?,
         flag_28,
-        switches: buf[0x2c..0x34].try_into().unwrap(),
+        switches: array_field(origin, buf, 0x2c)?,
         file_priority_raw: [
             u32_at(buf, 0x2c),
             u32_at(buf, 0x30),
@@ -95,7 +101,7 @@ pub(super) fn parse_layout(buf: &[u8], origin: &[u8], version: u32, lenient: boo
             u32_at(buf, 0x40),
             u32_at(buf, 0x44),
         ],
-        unknown_34: buf[0x34..0x48].try_into().unwrap(),
+        unknown_34: array_field(origin, buf, 0x34)?,
         unknown_48: u32_at(buf, 0x48),
         title: buf[TITLE_OFF..end].to_vec(),
     })

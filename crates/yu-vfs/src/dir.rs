@@ -68,10 +68,6 @@ impl DirSource {
         self.skipped.len()
     }
 
-    pub fn file_count(&self) -> usize {
-        self.files.len()
-    }
-
     fn walk(&mut self, dir: &Path) -> Result<(), Diag> {
         let mut entries: Vec<_> = fs::read_dir(dir)
             .map_err(|e| io_error(dir, e))?

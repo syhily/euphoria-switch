@@ -10,7 +10,6 @@ use crate::layer::Layer;
 use crate::layer::LayerId;
 use crate::layer::SizeU32;
 use crate::state::GfxState;
-use crate::state::cg::buffer_sha256_hex;
 
 impl GfxState {
     #[must_use]
@@ -90,7 +89,11 @@ impl GfxState {
             } else {
                 self.layer_surface(id).map(|surface| {
                     let texture = surface.to_texture();
-                    (texture.width, texture.height, buffer_sha256_hex(&texture.rgba))
+                    (
+                        texture.width,
+                        texture.height,
+                        yu_model::sysvar_abi::sha256_hex(&texture.rgba),
+                    )
                 })
             };
             if let Some((width, height, hash)) = summary {

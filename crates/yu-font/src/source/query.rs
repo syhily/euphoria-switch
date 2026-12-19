@@ -79,11 +79,6 @@ impl FontSource {
     }
 
     #[must_use]
-    pub fn family_names(&self) -> Vec<String> {
-        self.catalog.iter().map(|e| e.name.clone()).collect()
-    }
-
-    #[must_use]
     pub fn find_family(&self, name: &str) -> Option<FaceId> {
         let want = normalize_name(name);
         self.family_index.get(&want).map(|(face, _)| *face)
@@ -120,21 +115,6 @@ impl FontSource {
                 "none of the engine default families is installed: {}",
                 ENGINE_DEFAULT_FAMILIES.join(", ")
             ))
-        })
-    }
-
-    #[must_use]
-    pub fn family_has_bold(&self, face: FaceId) -> bool {
-        let Ok(base) = self.record(face) else {
-            return false;
-        };
-        self.faces.iter().any(|f| {
-            f.family_key == base.family_key
-                && (f.weight >= 550
-                    || self
-                        .by_db
-                        .get(&f.db_id)
-                        .is_some_and(|&fid| self.face_declared_bold(fid)))
         })
     }
 

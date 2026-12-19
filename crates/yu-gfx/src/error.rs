@@ -161,12 +161,4 @@ impl FrameDiag {
             self.at_more += 1;
         }
     }
-
-    pub fn at_display(&self) -> String {
-        let mut parts: Vec<String> = self.at.iter().map(|a| a.display()).collect();
-        if self.at_more > 0 {
-            parts.push(format!("+{}", self.at_more));
-        }
-        parts.join(",")
-    }
 }

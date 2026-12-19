@@ -47,8 +47,8 @@ pub fn decode(raw: &[u8]) -> Result<CapturedImage, String> {
     }
     let a = &raw[8..a_end];
     let b = &raw[a_end..b_end];
-    let w = u32::from_le_bytes(a[WH_OFFSET..WH_OFFSET + 4].try_into().unwrap());
-    let h = u32::from_le_bytes(a[WH_OFFSET + 4..WH_OFFSET + 8].try_into().unwrap());
+    let w = u32::from_le_bytes([a[WH_OFFSET], a[WH_OFFSET + 1], a[WH_OFFSET + 2], a[WH_OFFSET + 3]]);
+    let h = u32::from_le_bytes([a[WH_OFFSET + 4], a[WH_OFFSET + 5], a[WH_OFFSET + 6], a[WH_OFFSET + 7]]);
     let expected = (w as usize).checked_mul(h as usize).and_then(|n| n.checked_mul(4));
     if w == 0 || h == 0 || expected != Some(b_len) {
         return Err(format!("image block size undecidable: w={w} h={h} B={b_len}"));

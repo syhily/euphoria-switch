@@ -16,16 +16,27 @@ use crate::unpack::display_key;
 use crate::unpack::list_target_name;
 use crate::unpack::write_file::write_file;
 
+pub(super) struct UnpackWalkOptions<'a> {
+    pub out_dir: Option<&'a Path>,
+    pub codec: TextCodec,
+    pub force: bool,
+    pub report: &'a mut UnpackReport,
+    pub manifest: &'a mut Manifest,
+}
+
 pub(super) fn walk(
     source: &dyn DataSource,
     key: &LookupKey,
     rel: &Path,
-    out_dir: Option<&Path>,
-    codec: TextCodec,
-    force: bool,
-    report: &mut UnpackReport,
-    manifest: &mut Manifest,
+    params: UnpackWalkOptions<'_>,
 ) -> CliResult<()> {
+    let UnpackWalkOptions {
+        out_dir,
+        codec,
+        force,
+        report,
+        manifest,
+    } = params;
     let entries = source
         .list(key)
         .map_err(|error| Failure::runtime(format!("failed to list {}: {error}", display_key(key, codec))))?;
@@ -59,7 +70,18 @@ pub(super) fn walk(
                 }
                 manifest.record(&virtual_path, "dir", None, target.as_deref(), status);
                 if (status == "ok" || out_dir.is_none())
-                    && let Err(error) = walk(source, &child, &child_rel, out_dir, codec, force, report, manifest)
+                    && let Err(error) = walk(
+                        source,
+                        &child,
+                        &child_rel,
+                        UnpackWalkOptions {
+                            out_dir,
+                            codec,
+                            force,
+                            report,
+                            manifest,
+                        },
+                    )
                 {
                     report.failed += 1;
                     if report.errors.len() < 100 {

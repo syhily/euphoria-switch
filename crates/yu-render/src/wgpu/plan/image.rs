@@ -23,6 +23,13 @@ use crate::wgpu::surfaces::Content;
 use crate::wgpu::surfaces::LayerSurfaces;
 use crate::wgpu::surfaces::TexRef;
 
+pub(crate) struct BlitCopyRegion {
+    pub src_origin: (u32, u32),
+    pub dst_origin: (u32, u32),
+    pub width: u32,
+    pub height: u32,
+}
+
 pub(super) fn texref_token(texture: &TextureRef) -> u64 {
     let mut hash = 0xcbf2_9ce4_8422_2325u64;
     match texture {
@@ -106,11 +113,14 @@ pub(super) fn push_blit(
     label: &'static str,
     src: &Rc<TexRef>,
     dst: &Rc<TexRef>,
-    src_origin: (u32, u32),
-    dst_origin: (u32, u32),
-    width: u32,
-    height: u32,
+    params: BlitCopyRegion,
 ) -> Result<(), Diag> {
+    let BlitCopyRegion {
+        src_origin,
+        dst_origin,
+        width,
+        height,
+    } = params;
     if width == 0 || height == 0 {
         return Ok(());
     }

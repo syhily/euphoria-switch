@@ -115,12 +115,6 @@ impl LayerSurfaces {
         state.content.as_ref()
     }
 
-    pub fn has_state(&self, id: &LayerId) -> bool {
-        self.layers
-            .get(id)
-            .is_some_and(|state| !state.applied.is_empty() || state.content.is_some())
-    }
-
     pub fn sync_base(&mut self, id: &LayerId, base: u64) -> bool {
         let state = self.layers.entry(id.clone()).or_default();
         if state.base == base {

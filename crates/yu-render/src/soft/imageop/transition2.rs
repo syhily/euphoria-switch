@@ -1,16 +1,22 @@
 use crate::soft::imageop::transition_rect;
 use crate::soft::texture::Texture;
 
+#[derive(Clone, Copy, Debug)]
+pub struct Transition2Params {
+    pub dx: i64,
+    pub dy: i64,
+    pub set: i64,
+    pub set2: i64,
+}
+
 pub fn transition2_into(
     base: Texture,
     from: &Texture,
     to: &Texture,
     mask: &Texture,
-    dx: i64,
-    dy: i64,
-    set: i64,
-    set2: i64,
+    params: Transition2Params,
 ) -> Texture {
+    let Transition2Params { dx, dy, set, set2 } = params;
     let dx = dx.clamp(i64::from(i32::MIN), i64::from(i32::MAX));
     let dy = dy.clamp(i64::from(i32::MIN), i64::from(i32::MAX));
     let mut out = base;

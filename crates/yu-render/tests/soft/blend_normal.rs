@@ -30,12 +30,14 @@ fn direct_normal_matches_row_kernel() {
                         height: 1,
                         rgba: &src,
                     },
-                    0,
-                    0,
+                    DirectNormalDraw {
+                        left: 0,
+                        top: 0,
+                        layer_a,
+                        pixel_alpha,
+                        clip: (0, 0, 1, 1),
+                    },
                     yu_render::soft::render::FlipMode::None,
-                    layer_a,
-                    pixel_alpha,
-                    (0, 0, 1, 1),
                 );
                 let mut kernel = RowKernel::new(BlendMode::Normal, layer_a, pixel_alpha, 0, 1);
                 assert_eq!(surface.rgba, kernel.blend(dst, src), "A={layer_a}");
@@ -128,15 +130,17 @@ fn draw_image_matches_game_build_compositor_grid() {
                 height: 2,
                 rgba: &source,
             },
-            0.0,
-            0.0,
-            2.0,
-            2.0,
-            a as i16,
-            mode,
-            FilterMode::Point,
+            DrawImageStyle {
+                x: 0.0,
+                y: 0.0,
+                dest_width: 2.0,
+                dest_height: 2.0,
+                layer_a: a as i16,
+                blend: mode,
+                filter: FilterMode::Point,
+                pixel_alpha,
+            },
             None,
-            pixel_alpha,
         );
         let recorded = |from: usize| -> [u8; 4] {
             [

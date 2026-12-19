@@ -12,28 +12,20 @@ use crate::core::text::FaceFallback;
 use crate::core::text::Rc;
 use crate::core::text::TextComposer;
 use crate::core::text::TextPaintStats;
+use crate::core::text::glyph_paint::GlyphImagePaint;
 use crate::core::text::touch_rect;
 use crate::core::texture::Texture;
 
+pub(crate) struct LayoutPaintSpan {
+    pub w: u32,
+    pub h: u32,
+    pub blend_override: Option<bool>,
+    pub from: usize,
+    pub to: usize,
+}
+
 type CachedFontStyle = ((u16, u16, bool, bool), FontStyle, i32);
 impl TextComposer {
-    pub fn paint_draws(&mut self, dst: &mut [u8], w: u32, h: u32, draws: &[TextDraw]) -> TextPaintStats {
-        let refs: Vec<&TextDraw> = draws.iter().collect();
-        self.paint_draw_refs(dst, w, h, &refs)
-    }
-
-    pub fn paint_draws_assets(
-        &mut self,
-        dst: &mut [u8],
-        w: u32,
-        h: u32,
-        draws: &[TextDraw],
-        images: &BTreeMap<Vec<u8>, Rc<Texture>>,
-    ) -> TextPaintStats {
-        let refs: Vec<&TextDraw> = draws.iter().collect();
-        self.paint_draw_refs_assets(dst, w, h, &refs, images)
-    }
-
     pub fn paint_draw_refs(&mut self, dst: &mut [u8], w: u32, h: u32, draws: &[&TextDraw]) -> TextPaintStats {
         self.paint_draw_refs_assets(dst, w, h, draws, &BTreeMap::new())
     }
@@ -52,7 +44,7 @@ impl TextComposer {
         }
         for draw in draws {
             if let Some(image) = &draw.image {
-                self.paint_image(dst, w, h, draw, image, images, &mut stats);
+                self.paint_image(dst, GlyphImagePaint { w, h, draw, image }, images, &mut stats);
             } else {
                 self.paint_one(dst, w, h, draw, &mut stats);
             }
@@ -73,7 +65,17 @@ impl TextComposer {
         blend_override: Option<bool>,
     ) -> TextPaintStats {
         let visible = layout.glyphs.len();
-        match self.paint_layout_range(dst, w, h, layout, blend_override, 0, visible) {
+        match self.paint_layout_range(
+            dst,
+            LayoutPaintSpan {
+                w,
+                h,
+                blend_override,
+                from: 0,
+                to: visible,
+            },
+            layout,
+        ) {
             Ok(stats) | Err(stats) => stats,
         }
     }
@@ -81,13 +83,16 @@ impl TextComposer {
     pub(crate) fn paint_layout_range(
         &mut self,
         dst: &mut [u8],
-        w: u32,
-        h: u32,
+        params: LayoutPaintSpan,
         layout: &TextLayoutFrame,
-        blend_override: Option<bool>,
-        from: usize,
-        to: usize,
     ) -> Result<TextPaintStats, TextPaintStats> {
+        let LayoutPaintSpan {
+            w,
+            h,
+            blend_override,
+            from,
+            to,
+        } = params;
         let mut stats = TextPaintStats::default();
         if w == 0 || h == 0 || dst.len() < (w as usize) * (h as usize) * 4 {
             return Err(stats);

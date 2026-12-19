@@ -119,30 +119,6 @@ impl BlendMode {
         }
     }
 
-    pub const fn manual_name(self) -> &'static str {
-        match self {
-            Self::Normal => "通常",
-            Self::Add => "加算",
-            Self::Subtract => "減算",
-            Self::Multiply => "乗算",
-            Self::Divide => "除算",
-            Self::Screen => "スクリーン",
-            Self::Lighten => "比較(明)",
-            Self::Darken => "比較(暗)",
-            Self::Difference => "差分",
-            Self::Exclusion => "除外",
-            Self::Overlay => "オーバーレイ",
-            Self::ColorDodge => "覆い焼きカラー",
-            Self::ColorBurn => "焼き込みカラー",
-            Self::LinearBurn => "焼き込みリニア",
-            Self::HardLight => "ハードライト",
-            Self::SoftLight => "ソフトライト",
-            Self::VividLight => "ビビッドライト",
-            Self::LinearLight => "リニアライト",
-            Self::PinLight => "ピンライト",
-        }
-    }
-
     pub const fn engine_effective(self) -> Self {
         match self {
             Self::Divide

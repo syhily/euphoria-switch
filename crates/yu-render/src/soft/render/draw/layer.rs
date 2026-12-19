@@ -8,6 +8,7 @@ use crate::soft::render::ImageRef;
 use crate::soft::render::Snapshots;
 use crate::soft::render::TextureRef;
 use crate::soft::render::draw::draw_image;
+use crate::soft::render::draw::image::DrawImageStyle;
 use crate::soft::render::lifecycle::RenderState;
 use crate::soft::render::lifecycle::pick_filter;
 use crate::soft::render::scaled_dims;
@@ -61,15 +62,17 @@ pub(crate) fn draw_layer(
             draw_image(
                 dst,
                 image,
-                x,
-                y,
-                draw_w,
-                draw_h,
-                layer.alpha,
-                mode,
-                filter,
+                DrawImageStyle {
+                    x,
+                    y,
+                    dest_width: draw_w,
+                    dest_height: draw_h,
+                    layer_a: layer.alpha,
+                    blend: mode,
+                    filter,
+                    pixel_alpha,
+                },
                 None,
-                pixel_alpha,
             );
         }
         st.report.ops_drawn += 1;
@@ -98,15 +101,17 @@ pub(crate) fn draw_layer(
                     draw_image(
                         dst,
                         image,
-                        x,
-                        y,
-                        f64::from(width) * scale_x,
-                        f64::from(height) * scale_y,
-                        layer.alpha,
-                        mode,
-                        filter,
+                        DrawImageStyle {
+                            x,
+                            y,
+                            dest_width: f64::from(width) * scale_x,
+                            dest_height: f64::from(height) * scale_y,
+                            layer_a: layer.alpha,
+                            blend: mode,
+                            filter,
+                            pixel_alpha,
+                        },
                         None,
-                        pixel_alpha,
                     );
                 }
                 st.report.ops_drawn += 1;
@@ -128,15 +133,17 @@ pub(crate) fn draw_layer(
                     draw_image(
                         dst,
                         image,
-                        x,
-                        y,
-                        f64::from(width) * scale_x,
-                        f64::from(height) * scale_y,
-                        layer.alpha,
-                        mode,
-                        filter,
+                        DrawImageStyle {
+                            x,
+                            y,
+                            dest_width: f64::from(width) * scale_x,
+                            dest_height: f64::from(height) * scale_y,
+                            layer_a: layer.alpha,
+                            blend: mode,
+                            filter,
+                            pixel_alpha,
+                        },
                         None,
-                        pixel_alpha,
                     );
                 }
                 st.report.ops_drawn += 1;
@@ -158,15 +165,17 @@ pub(crate) fn draw_layer(
                 draw_image(
                     dst,
                     image,
-                    x,
-                    y,
-                    f64::from(width) * scale_x,
-                    f64::from(height) * scale_y,
-                    layer.alpha,
-                    mode,
-                    filter,
+                    DrawImageStyle {
+                        x,
+                        y,
+                        dest_width: f64::from(width) * scale_x,
+                        dest_height: f64::from(height) * scale_y,
+                        layer_a: layer.alpha,
+                        blend: mode,
+                        filter,
+                        pixel_alpha,
+                    },
                     None,
-                    pixel_alpha,
                 );
             }
             st.report.ops_drawn += 1;
@@ -183,15 +192,17 @@ pub(crate) fn draw_layer(
                 draw_image(
                     dst,
                     image,
-                    x,
-                    y,
-                    f64::from(width) * scale_x,
-                    f64::from(height) * scale_y,
-                    layer.alpha,
-                    mode,
-                    frame.filter.mag,
+                    DrawImageStyle {
+                        x,
+                        y,
+                        dest_width: f64::from(width) * scale_x,
+                        dest_height: f64::from(height) * scale_y,
+                        layer_a: layer.alpha,
+                        blend: mode,
+                        filter: frame.filter.mag,
+                        pixel_alpha,
+                    },
                     None,
-                    pixel_alpha,
                 );
             }
             st.report.ops_drawn += 1;
@@ -212,15 +223,17 @@ pub(crate) fn draw_layer(
                 draw_image(
                     dst,
                     image,
-                    x,
-                    y,
-                    f64::from(width) * scale_x,
-                    f64::from(height) * scale_y,
-                    layer.alpha,
-                    mode,
-                    filter,
+                    DrawImageStyle {
+                        x,
+                        y,
+                        dest_width: f64::from(width) * scale_x,
+                        dest_height: f64::from(height) * scale_y,
+                        layer_a: layer.alpha,
+                        blend: mode,
+                        filter,
+                        pixel_alpha,
+                    },
                     None,
-                    pixel_alpha,
                 );
             }
             st.report.ops_drawn += 1;

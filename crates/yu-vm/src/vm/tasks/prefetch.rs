@@ -2,6 +2,15 @@ use yu_model::value::Value;
 
 use crate::vm::Vm;
 
+pub(crate) struct PrefetchScanState<'a> {
+    pub depth: u32,
+    pub budget: &'a mut usize,
+    pub seen_scripts: &'a mut std::collections::BTreeSet<u32>,
+    pub seen_labels: &'a mut std::collections::BTreeSet<(u16, u32)>,
+    pub seen_keys: &'a mut std::collections::BTreeSet<Vec<u8>>,
+    pub out: &'a mut Vec<Vec<u8>>,
+}
+
 impl Vm {
     #[must_use]
     pub fn prefetch_declarations(&self, window: usize) -> Vec<Vec<u8>> {
@@ -21,28 +30,28 @@ impl Vm {
             self.scan_prefetch(
                 node.script_id,
                 window,
-                0,
-                &mut budget,
-                &mut seen_scripts,
-                &mut seen_labels,
-                &mut seen_keys,
-                &mut out,
+                PrefetchScanState {
+                    depth: 0,
+                    budget: &mut budget,
+                    seen_scripts: &mut seen_scripts,
+                    seen_labels: &mut seen_labels,
+                    seen_keys: &mut seen_keys,
+                    out: &mut out,
+                },
             );
         }
         out
     }
 
-    pub(crate) fn scan_prefetch(
-        &self,
-        script_id: u32,
-        window: usize,
-        depth: u32,
-        budget: &mut usize,
-        seen_scripts: &mut std::collections::BTreeSet<u32>,
-        seen_labels: &mut std::collections::BTreeSet<(u16, u32)>,
-        seen_keys: &mut std::collections::BTreeSet<Vec<u8>>,
-        out: &mut Vec<Vec<u8>>,
-    ) {
+    pub(crate) fn scan_prefetch(&self, script_id: u32, window: usize, params: PrefetchScanState<'_>) {
+        let PrefetchScanState {
+            depth,
+            budget,
+            seen_scripts,
+            seen_labels,
+            seen_keys,
+            out,
+        } = params;
         if depth > 4 || *budget == 0 {
             return;
         }
@@ -97,12 +106,14 @@ impl Vm {
                             self.scan_prefetch(
                                 u32::from(label.script_id),
                                 window,
-                                depth + 1,
-                                budget,
-                                seen_scripts,
-                                seen_labels,
-                                seen_keys,
-                                out,
+                                PrefetchScanState {
+                                    depth: depth + 1,
+                                    budget,
+                                    seen_scripts,
+                                    seen_labels,
+                                    seen_keys,
+                                    out,
+                                },
                             );
                         }
                     }
@@ -110,9 +121,5 @@ impl Vm {
                 _ => {}
             }
         }
-    }
-
-    pub fn has_aux_source(&self) -> bool {
-        self.aux.is_some()
     }
 }

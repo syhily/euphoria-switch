@@ -94,10 +94,6 @@ impl Transition {
         }
         Some(f64::from(self.t.clamp(0, 256)))
     }
-
-    pub fn is_complete(&self) -> bool {
-        self.t >= 256
-    }
 }
 
 pub fn mask_transition_alpha(mask_b: u8, t: i16, ta: i16, layer_a: i16) -> u8 {

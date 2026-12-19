@@ -7,6 +7,7 @@ use super::ReadbackCache;
 use crate::core::Surface;
 use crate::wgpu::device::GpuContext;
 use crate::wgpu::device::code;
+use crate::wgpu::readback::map::CopyRegionRect;
 
 impl ReadbackCache {
     pub fn read_region_now(
@@ -38,10 +39,12 @@ impl ReadbackCache {
             &mut encoder,
             texture,
             &buffer,
-            origin.0,
-            origin.1,
-            width,
-            height,
+            CopyRegionRect {
+                origin_x: origin.0,
+                origin_y: origin.1,
+                width,
+                height,
+            },
             padded_row,
         )?;
         ctx.queue.submit(std::iter::once(encoder.finish()));

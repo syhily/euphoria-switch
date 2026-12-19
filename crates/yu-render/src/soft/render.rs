@@ -8,6 +8,8 @@ mod text;
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
+pub use draw::DirectNormalDraw;
+pub use draw::DrawImageStyle;
 pub use draw::FlipMode;
 use draw::OwnedImage;
 pub use draw::Snapshot;

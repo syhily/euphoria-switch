@@ -102,11 +102,6 @@ impl GlyphImage {
     }
 
     #[must_use]
-    pub fn alpha_mass(&self) -> u64 {
-        self.rgba.as_chunks::<4>().0.iter().map(|p| u64::from(p[3])).sum()
-    }
-
-    #[must_use]
     pub fn is_empty(&self) -> bool {
         self.width == 0 || self.height == 0
     }

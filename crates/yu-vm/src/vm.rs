@@ -75,7 +75,7 @@ mod config;
 pub use config::BootConfig;
 pub use config::HostLocalTime;
 pub use config::HostPaths;
-pub use config::MovieState;
+pub use config::MoviePlayerState;
 pub use config::VmError;
 
 pub mod frames;

@@ -1,7 +1,6 @@
 use crate::error;
 use crate::layer::LayerId;
 use crate::state::GfxState;
-use crate::state::text::TextSurface;
 
 impl GfxState {
     pub fn clear_text_pending(&mut self) {
@@ -10,17 +9,6 @@ impl GfxState {
         }
         self.invalidate_frame();
         self.text_pending = None;
-    }
-
-    pub fn clear_text(&mut self) {
-        self.invalidate_frame();
-        self.text_pending = None;
-        let rev = self.text_surface.rev.wrapping_add(1);
-        self.text_surface = TextSurface {
-            rev,
-            ..TextSurface::default()
-        };
-        self.current_text = LayerId::new(Vec::new());
     }
 
     pub fn clear_layer_texts(&mut self, id: &LayerId) {

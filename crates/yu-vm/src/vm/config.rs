@@ -105,7 +105,7 @@ pub enum VmError {
 }
 
 #[derive(Clone, Debug, PartialEq)]
-pub struct MovieState {
+pub struct MoviePlayerState {
     pub file: Option<Vec<u8>>,
 
     pub playing: bool,
@@ -115,7 +115,7 @@ pub struct MovieState {
     pub volume: i64,
 }
 
-impl Default for MovieState {
+impl Default for MoviePlayerState {
     fn default() -> Self {
         Self {
             file: None,

@@ -13,6 +13,14 @@ use crate::code;
 use crate::container::u32_at;
 use crate::script::yscm::CommandTable;
 
+pub(crate) struct LabelRefContext<'a> {
+    pub group_index: u32,
+    pub args_data: &'a [u8],
+    pub codec: Codec,
+    pub origin: &'a [u8],
+    pub labels: &'a mut LabelTable,
+}
+
 fn ystb_version(data: &[u8], origin: &[u8]) -> Result<u32, Diag> {
     if data.len() < 0x20 || &data[0..4] != b"YSTB" {
         return Err(Diag::fatal(code::MAGIC, Boundary::Format)
@@ -30,12 +38,15 @@ fn collect_label_refs(
     table: &CommandTable,
     name: &str,
     windows: &[Window],
-    group_index: u32,
-    args_data: &[u8],
-    codec: Codec,
-    origin: &[u8],
-    labels: &mut LabelTable,
+    params: LabelRefContext<'_>,
 ) -> Result<(), Diag> {
+    let LabelRefContext {
+        group_index,
+        args_data,
+        codec,
+        origin,
+        labels,
+    } = params;
     let Some(index) = by_name.get(name).copied() else {
         return Ok(());
     };

@@ -16,6 +16,7 @@ use crate::wgpu::WgpuRenderer;
 use crate::wgpu::device;
 use crate::wgpu::frame_needs_cpu_backbuffer;
 use crate::wgpu::plan;
+use crate::wgpu::plan::FrozenPrepareCaches;
 use crate::wgpu::surfaces;
 use crate::wgpu::textures::Vertex;
 
@@ -24,16 +25,6 @@ type StreamOutput = Result<(WgpuRenderOutput, Option<(u64, u32, u32)>), Diag>;
 impl WgpuRenderer {
     pub fn render_frame(&mut self, frame: &CompositorFrame) -> Result<WgpuRenderOutput, Diag> {
         self.render_inner(frame, None, false).map(|(out, _)| out)
-    }
-
-    pub fn render_frame_scaled(
-        &mut self,
-        frame: &CompositorFrame,
-        output: Viewport,
-        filter: ScaleFilter,
-    ) -> Result<WgpuRenderOutput, Diag> {
-        self.render_inner(frame, Some((output, filter)), false)
-            .map(|(out, _)| out)
     }
 
     pub fn render_frame_streaming(&mut self, frame: &CompositorFrame) -> Result<StreamingFrameOutput, Diag> {
@@ -87,10 +78,12 @@ impl WgpuRenderer {
             frame,
             &reads,
             &mut self.textures,
-            &mut self.gpu_textures,
-            &mut self.pipelines,
-            &mut self.targets,
-            &mut self.surfaces,
+            FrozenPrepareCaches {
+                gpu: &mut self.gpu_textures,
+                pipelines: &mut self.pipelines,
+                targets: &mut self.targets,
+                surfaces: &mut self.surfaces,
+            },
             &mut prepared,
         )?;
         if !prepared.is_empty() {

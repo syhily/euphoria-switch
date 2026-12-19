@@ -26,6 +26,7 @@ use crate::wgpu::passes::SurfaceWrites;
 use crate::wgpu::passes::clear_color;
 use crate::wgpu::passes::hash_rgba;
 use crate::wgpu::pipelines::PipelineCache;
+use crate::wgpu::plan::image::BlitCopyRegion;
 use crate::wgpu::plan::image::materialize;
 use crate::wgpu::plan::image::push_blit;
 use crate::wgpu::surfaces::Content;
@@ -78,7 +79,18 @@ pub(super) fn crop_texture(
     if width == 0 || height == 0 {
         return Ok(out);
     }
-    push_blit(writes, "copy", source, &out, origin, (0, 0), width, height)?;
+    push_blit(
+        writes,
+        "copy",
+        source,
+        &out,
+        BlitCopyRegion {
+            src_origin: origin,
+            dst_origin: (0, 0),
+            width,
+            height,
+        },
+    )?;
     surfaces.stats_mut().blits += 1;
     Ok(out)
 }

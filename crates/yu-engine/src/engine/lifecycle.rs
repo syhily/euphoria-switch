@@ -41,14 +41,6 @@ impl Engine {
         self.vm.as_mut().map(|vm| vm.write_variable(var, indices, value))
     }
 
-    pub fn vm_time(&self) -> Option<(u32, u32)> {
-        self.vm.as_ref().map(|vm| (vm.tick_now_ms(), vm.start_ms()))
-    }
-
-    pub fn read_sysvar(&self, id: u16, indices: &[i64]) -> Option<Result<yu_model::value::Value, yu_diag::Diag>> {
-        self.vm.as_ref().map(|vm| vm.debug_sysvar(id, indices))
-    }
-
     #[must_use]
     pub fn lifecycle(&self) -> Lifecycle {
         if self.exited {
@@ -59,17 +51,6 @@ impl Engine {
             Lifecycle::Finished
         } else {
             Lifecycle::Running
-        }
-    }
-
-    pub fn suspend(&mut self) {
-        if self.suspended {
-            return;
-        }
-        self.suspended = true;
-        self.clock.reset(Instant::now());
-        if let Some(audio) = self.audio.as_mut() {
-            audio.detach();
         }
     }
 
@@ -84,11 +65,6 @@ impl Engine {
         {
             audio.attach(sound);
         }
-    }
-
-    #[must_use]
-    pub fn is_suspended(&self) -> bool {
-        self.suspended
     }
 
     pub fn script_errors(&self) -> Vec<String> {
@@ -141,33 +117,6 @@ impl Engine {
     #[doc(hidden)]
     pub fn debug_text_state(&self) -> Option<(Vec<u8>, Vec<u8>)> {
         self.vm.as_ref().map(|vm| (vm.text_bytes().to_vec(), vm.text_flags()))
-    }
-
-    #[doc(hidden)]
-    pub fn debug_var_int(&self, id: u16) -> Option<i64> {
-        self.vm.as_ref().and_then(|vm| {
-            vm.store()
-                .scalar_int(yu_model::value::VarRef::new(yu_model::value::VarSpace::At, id))
-        })
-    }
-
-    #[doc(hidden)]
-    pub fn debug_var_value(&self, id: u16) -> Option<yu_model::value::Value> {
-        self.vm.as_ref().and_then(|vm| {
-            let r = yu_model::value::VarRef::new(yu_model::value::VarSpace::Dollar, id);
-            vm.store().slot(r).and_then(|s| s.first_value())
-        })
-    }
-
-    pub fn drain_diags(&mut self) {
-        self.drained_diags += self.take_diags().len() as u64;
-        self.drained_diags += self.take_save_diags().len() as u64;
-        self.drained_diags += self.sound_diags.len() as u64;
-        self.sound_diags.clear();
-    }
-
-    pub fn diags_drained(&self) -> u64 {
-        self.drained_diags
     }
 
     pub fn sound_diags_dropped(&self) -> u64 {

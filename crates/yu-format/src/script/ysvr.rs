@@ -103,14 +103,6 @@ impl VarDecls {
                 .with_detail("no structurally consistent record layout for ysv.ybn")
         }))
     }
-
-    pub fn loaded_at_init(&self) -> impl Iterator<Item = &VarDecl> {
-        self.decls.iter().filter(|d| matches!(d.kind, 1 | 3))
-    }
-
-    pub fn loaded_for_script(&self, file_id: u16) -> impl Iterator<Item = &VarDecl> {
-        self.decls.iter().filter(move |d| d.kind == 2 && d.file_id == file_id)
-    }
 }
 
 fn parse_records(buf: &[u8], count: usize, origin: &[u8], layout: YsvLayout) -> Result<(Vec<VarDecl>, usize), Diag> {
@@ -167,10 +159,14 @@ fn parse_records(buf: &[u8], count: usize, origin: &[u8], layout: YsvLayout) -> 
                 }
                 let raw = &buf[at..value_end];
                 at = value_end;
+                let arr: [u8; 8] = raw
+                    .get(..8)
+                    .and_then(|s| s.try_into().ok())
+                    .ok_or_else(|| truncated(origin, value_end, buf.len(), "YSVR numeric initial value"))?;
                 if ty == 1 {
-                    Init::Int(i64::from_le_bytes(raw.try_into().unwrap()))
+                    Init::Int(i64::from_le_bytes(arr))
                 } else {
-                    Init::Float(f64::from_le_bytes(raw.try_into().unwrap()))
+                    Init::Float(f64::from_le_bytes(arr))
                 }
             }
             _ => {

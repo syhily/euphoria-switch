@@ -1,5 +1,6 @@
 mod transition2;
 
+pub use transition2::Transition2Params;
 pub use transition2::transition2_into;
 pub use transition2::transition2_pixel;
 pub use transition2::transition2_weight_table;

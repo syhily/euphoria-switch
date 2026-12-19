@@ -9,19 +9,34 @@ use yu_format::json::Value;
 use crate::ExportReport;
 use crate::TextProfile;
 
+pub(crate) struct TranslateJsonRows<'a> {
+    pub codec: yu_format::Codec,
+    pub report: &'a ExportReport,
+    pub text_rows: &'a [[String; 7]],
+    pub scenario_rows: &'a [[String; 10]],
+    pub character_rows: &'a [[String; 8]],
+    pub character_marks: &'a [[String; 5]],
+    pub choice_rows: &'a [[String; 5]],
+    pub literal_rows: &'a [[String; 9]],
+    pub profile: Option<&'a TextProfile>,
+}
+
 pub(crate) fn write_translate_json(
     project: &Project,
     out: &Path,
-    codec: yu_format::Codec,
-    report: &ExportReport,
-    text_rows: &[[String; 7]],
-    scenario_rows: &[[String; 10]],
-    character_rows: &[[String; 8]],
-    character_marks: &[[String; 5]],
-    choice_rows: &[[String; 5]],
-    literal_rows: &[[String; 9]],
-    profile: Option<&TextProfile>,
+    params: TranslateJsonRows<'_>,
 ) -> Result<(), Failure> {
+    let TranslateJsonRows {
+        codec,
+        report,
+        text_rows,
+        scenario_rows,
+        character_rows,
+        character_marks,
+        choice_rows,
+        literal_rows,
+        profile,
+    } = params;
     let number = |value: &str| -> Value { Value::Number(value.parse::<f64>().unwrap_or(0.0)) };
     let mut root = BTreeMap::new();
     root.insert("schema".into(), Value::String("yuris-translate-2".into()));

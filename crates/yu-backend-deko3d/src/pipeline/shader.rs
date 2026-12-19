@@ -1,5 +1,6 @@
 use wgpu_hal as hal;
 use wgpu_types as wgt;
+use yu_shader::pipeline::StageBuildOptions;
 use yu_shader::pipeline::StageOutput;
 
 use crate::Device;
@@ -22,13 +23,15 @@ impl Device {
             &stage.module.naga.module,
             &stage.module.naga.info,
             naga_stage,
-            stage.entry_point,
-            stage.constants,
-            &slots,
-            &layout.binding_map,
-            stage.zero_initialize_workgroup_memory,
-            LAST_UNIT,
-            sampling,
+            StageBuildOptions {
+                entry_point: stage.entry_point,
+                constants: stage.constants,
+                slots: &slots,
+                base_binding_map: &layout.binding_map,
+                zero_initialize_workgroup_memory: stage.zero_initialize_workgroup_memory,
+                last_unit: LAST_UNIT,
+                sampling,
+            },
         )
         .map_err(|e| hal::PipelineError::Linkage(wgt_stage(naga_stage), e))
     }

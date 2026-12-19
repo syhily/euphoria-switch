@@ -54,7 +54,14 @@ impl YslLabels {
             if end > buf.len() {
                 return Err(truncated(origin, end, buf.len(), "YSLB record tail"));
             }
-            let word = |i: usize| u32::from_le_bytes(buf[tail_at + i..tail_at + i + 4].try_into().unwrap());
+            let word = |i: usize| {
+                u32::from_le_bytes([
+                    buf[tail_at + i],
+                    buf[tail_at + i + 1],
+                    buf[tail_at + i + 2],
+                    buf[tail_at + i + 3],
+                ])
+            };
             entries.push(LabelRecord {
                 name: buf[name_at..tail_at].to_vec(),
                 field_a: word(0),

@@ -12,6 +12,7 @@ use crate::gpu::HAND_HOTSPOT_Y;
 use crate::gpu::HAND_SRC_H;
 use crate::gpu::HAND_SRC_W;
 use crate::gpu::NxWindow;
+use crate::gpu::PointerRectParams;
 use crate::gpu::pointer_rect;
 use crate::viewport::fit_viewport;
 
@@ -132,17 +133,17 @@ impl GpuPresenter {
                     )
                 };
                 let pointer_height = (self.config.height as f32 * base_height / 720.0).clamp(20.0, 34.0);
-                let (x, y, pointer_width, pointer_height) = pointer_rect(
-                    self.config.width,
-                    self.config.height,
-                    width,
-                    height,
+                let (x, y, pointer_width, pointer_height) = pointer_rect(PointerRectParams {
+                    output_w: self.config.width,
+                    output_h: self.config.height,
+                    game_w: width,
+                    game_h: height,
                     cursor,
                     src_w,
                     src_h,
-                    pointer_height,
+                    height: pointer_height,
                     hotspot,
-                );
+                });
                 pass.set_pipeline(&self.pointer_pipeline);
                 pass.set_bind_group(0, bind, &[]);
                 pass.set_viewport(x, y, pointer_width, pointer_height, 0.0, 1.0);

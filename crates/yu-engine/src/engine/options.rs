@@ -1,6 +1,7 @@
 mod backend;
 mod renderer;
 mod report;
+mod trace;
 
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -20,6 +21,8 @@ pub(super) use report::Probe;
 pub use report::RenderedFrame;
 pub use report::WaitingTask;
 pub use report::frame_total_to_diag;
+pub use trace::FrameSelection;
+pub use trace::TraceConfig;
 use yu_gfx::GfxState;
 use yu_render::wgpu::GpuBackend;
 
@@ -75,7 +78,9 @@ pub struct EngineOptions {
     pub movie_backend: yu_model::event::MovieBackend,
     pub movie_external_factory: Option<yu_model::event::MovieHostFactory>,
     pub compat: CompatMode,
+    pub trace: TraceConfig,
 }
+
 impl Default for EngineOptions {
     fn default() -> Self {
         Self {
@@ -110,9 +115,11 @@ impl Default for EngineOptions {
             movie_backend: yu_model::event::MovieBackend::Auto,
             movie_external_factory: None,
             compat: CompatMode::Auto,
+            trace: TraceConfig::default(),
         }
     }
 }
+
 impl EngineOptions {
     pub fn frame_ms(&self) -> u32 {
         match 1000u32.checked_div(self.fps) {

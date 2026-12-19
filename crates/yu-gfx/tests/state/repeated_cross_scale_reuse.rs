@@ -5,6 +5,7 @@ use yu_gfx::layer::SizeU32;
 use yu_gfx::layer::TextureRef;
 use yu_gfx::op::CopyKind;
 use yu_gfx::op::ImageAction;
+use yu_gfx::state::CopyOffsetPair;
 use yu_gfx::state::*;
 use yu_gfx::table::ParamTable;
 use yu_model::tables::YscmTable;
@@ -50,7 +51,17 @@ fn repeated_cross_scale_reuse_follows_the_input_texture_not_a_buffer_address() {
         );
     }
     state.set_resident_assets(assets);
-    state.cgact_copy(CopyKind::Copy2, &a, &c, None, None, None, None);
+    state.cgact_copy(
+        CopyKind::Copy2,
+        &a,
+        &c,
+        CopyOffsetPair {
+            x: None,
+            y: None,
+            x2: None,
+            y2: None,
+        },
+    );
     let clean = |state: &GfxState| {
         assert!(
             state
@@ -90,7 +101,17 @@ fn repeated_cross_scale_reuse_follows_the_input_texture_not_a_buffer_address() {
     size2(&mut state, &c);
     assert_eq!(version(&state), first);
     let first_pixels = pixels(&state, first);
-    state.cgact_copy(CopyKind::Copy2, &d, &c, None, None, None, None);
+    state.cgact_copy(
+        CopyKind::Copy2,
+        &d,
+        &c,
+        CopyOffsetPair {
+            x: None,
+            y: None,
+            x2: None,
+            y2: None,
+        },
+    );
     clean(&state);
     assert!(matches!(state.nodes[&c].layer.texture, TextureRef::Snapshot(_)));
     size2(&mut state, &c);

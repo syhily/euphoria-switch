@@ -18,6 +18,7 @@ pub use core::GfxState;
 pub use cg::ScaleEdit;
 pub use cg::paint_flag;
 pub use cg::region_covers_whole;
+pub use cgact::CopyOffsetPair;
 pub use config::GfxConfig;
 pub use frame::ProbeCache;
 pub use frame::TextureSampler;

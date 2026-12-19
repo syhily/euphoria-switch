@@ -82,18 +82,6 @@ impl TextComposer {
         self.catalog_faces.as_ref()?.get(no).copied()
     }
 
-    pub fn default_family_cp932(&mut self) -> Option<Vec<u8>> {
-        if !self.ensure() {
-            return None;
-        }
-        let renderer = self.renderer.as_ref().expect("ensured above");
-        let name = renderer.source().default_family_hit()?;
-        yu_format::Codec::Cp932
-            .encode(name, b"fontlist")
-            .ok()
-            .filter(|b| !b.is_empty())
-    }
-
     pub fn engine_default_names_cp932(&mut self) -> Vec<Vec<u8>> {
         if !self.ensure() {
             return Vec::new();

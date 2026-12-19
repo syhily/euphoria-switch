@@ -13,6 +13,7 @@ use yu_gfx::LayerCapture;
 use yu_gfx::SizeU32;
 use yu_gfx::TextureRef;
 use yu_model::event::CapturedImage;
+use yu_render::core::surface::BlitRect;
 use yu_render::soft::Surface;
 use yu_render::soft::Texture;
 
@@ -108,7 +109,7 @@ pub fn crop_mirror_region(base: MirrorPixels, copy: &yu_gfx::CopyOp) -> Option<M
         return Some(base);
     }
     let mut surface = Surface::new(width, height, [0; 4]);
-    yu_render::core::blit_rgba(sw, sh, base.rgba(), &mut surface, x0, y0, x1, y1);
+    yu_render::core::blit_rgba(sw, sh, base.rgba(), &mut surface, BlitRect { x0, y0, x1, y1 });
     Some(MirrorPixels::Surface(Arc::new(surface)))
 }
 

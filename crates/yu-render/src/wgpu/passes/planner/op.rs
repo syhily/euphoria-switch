@@ -5,6 +5,7 @@ use yu_gfx::fixed_pipeline_alpha;
 use crate::wgpu::passes::DrawKind;
 use crate::wgpu::passes::PlannedPass;
 use crate::wgpu::passes::planner::Planner;
+use crate::wgpu::passes::planner::draw::QuadDrawDesc;
 use crate::wgpu::passes::status_reason;
 use crate::wgpu::pipelines::FilterKind;
 
@@ -47,15 +48,17 @@ impl Planner<'_> {
                 self.draw(
                     out,
                     blend,
-                    target.id,
-                    &view,
-                    filter,
-                    x,
-                    y,
-                    f64::from(width) * scale_x,
-                    f64::from(height) * scale_y,
-                    alpha,
-                    DrawKind::GroupQuad,
+                    QuadDrawDesc {
+                        texture_id: target.id,
+                        view: &view,
+                        filter,
+                        x,
+                        y,
+                        width: f64::from(width) * scale_x,
+                        height: f64::from(height) * scale_y,
+                        alpha,
+                        kind: DrawKind::GroupQuad,
+                    },
                 )
             }
             Op::Transition(transition) => self.plan_transition(op, transition, out),

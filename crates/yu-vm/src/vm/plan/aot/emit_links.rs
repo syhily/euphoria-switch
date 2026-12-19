@@ -25,11 +25,12 @@ pub fn emit_links(
         if *score < MIN_LINK_SCORE {
             continue;
         }
+        let Some(last) = body.last() else { continue };
         let next = pc + body.len();
-        let is_return = matches!(body.last().unwrap().sink, Sink::Return(..));
-        let is_call = matches!(body.last().unwrap().sink, Sink::Call(..));
+        let is_return = matches!(last.sink, Sink::Return(..));
+        let is_call = matches!(last.sink, Sink::Call(..));
         let mut targets = vec![next];
-        match body.last().unwrap().sink {
+        match last.sink {
             Sink::Branch(alt, end, fused) => {
                 let otherwise = if alt != 0 {
                     alt

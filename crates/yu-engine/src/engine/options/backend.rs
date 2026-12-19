@@ -76,11 +76,6 @@ impl Lifecycle {
     pub const fn restart(self) -> bool {
         matches!(self, Lifecycle::Exited { restart: true })
     }
-
-    #[must_use]
-    pub const fn host_code(self) -> i32 {
-        if self.is_terminal() { 1 } else { 0 }
-    }
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]

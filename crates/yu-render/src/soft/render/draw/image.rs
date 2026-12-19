@@ -11,19 +11,41 @@ use crate::soft::render::TransitionMask;
 use crate::soft::render::sample;
 use crate::soft::render::sample::sample_subpixel;
 
+pub struct DirectNormalDraw {
+    pub left: i64,
+    pub top: i64,
+    pub layer_a: i16,
+    pub pixel_alpha: bool,
+    pub clip: (i64, i64, i64, i64),
+}
+
+pub struct DrawImageStyle {
+    pub x: f64,
+    pub y: f64,
+    pub dest_width: f64,
+    pub dest_height: f64,
+    pub layer_a: i16,
+    pub blend: BlendMode,
+    pub filter: FilterMode,
+    pub pixel_alpha: bool,
+}
+
 pub fn draw_image(
     dst: &mut Surface,
     image: ImageRef<'_>,
-    x: f64,
-    y: f64,
-    dest_width: f64,
-    dest_height: f64,
-    layer_a: i16,
-    blend: BlendMode,
-    filter: FilterMode,
+    params: DrawImageStyle,
     transition: Option<TransitionMask<'_>>,
-    pixel_alpha: bool,
 ) {
+    let DrawImageStyle {
+        x,
+        y,
+        dest_width,
+        dest_height,
+        layer_a,
+        blend,
+        filter,
+        pixel_alpha,
+    } = params;
     if layer_a == 0 {
         return;
     }
@@ -70,12 +92,14 @@ pub fn draw_image(
         draw_direct_normal(
             dst,
             image,
-            left as i64,
-            top as i64,
+            DirectNormalDraw {
+                left: left as i64,
+                top: top as i64,
+                layer_a,
+                pixel_alpha,
+                clip: (clip_x0, clip_y0, clip_x1, clip_y1),
+            },
             FlipMode::from_bools(flip_x, flip_y),
-            layer_a,
-            pixel_alpha,
-            (clip_x0, clip_y0, clip_x1, clip_y1),
         );
         return;
     }
@@ -215,16 +239,14 @@ impl FlipMode {
     }
 }
 
-pub fn draw_direct_normal(
-    dst: &mut Surface,
-    image: ImageRef<'_>,
-    left: i64,
-    top: i64,
-    flip: FlipMode,
-    layer_a: i16,
-    pixel_alpha: bool,
-    clip: (i64, i64, i64, i64),
-) {
+pub fn draw_direct_normal(dst: &mut Surface, image: ImageRef<'_>, params: DirectNormalDraw, flip: FlipMode) {
+    let DirectNormalDraw {
+        left,
+        top,
+        layer_a,
+        pixel_alpha,
+        clip,
+    } = params;
     let (flip_x, flip_y) = flip.axes();
     let (clip_x0, clip_y0, clip_x1, clip_y1) = clip;
     let src_stride = image.width as usize;

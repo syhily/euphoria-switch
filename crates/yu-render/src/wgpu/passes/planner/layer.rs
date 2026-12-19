@@ -10,8 +10,17 @@ use crate::wgpu::passes::PlannedPass;
 use crate::wgpu::passes::TextureRef;
 use crate::wgpu::passes::pick_filter;
 use crate::wgpu::passes::planner::Planner;
+use crate::wgpu::passes::planner::draw::QuadDrawDesc;
+use crate::wgpu::passes::planner::draw::UvDrawDesc;
 use crate::wgpu::passes::status_reason;
 use crate::wgpu::pipelines::FilterKind;
+
+struct LayerDrawPlace<'p> {
+    pub explicit_size: Option<yu_gfx::SizeU32>,
+    pub x: f64,
+    pub y: f64,
+    pub style: &'p LayerDrawStyle,
+}
 
 struct LayerDrawStyle {
     blend: BlendMode,
@@ -59,7 +68,17 @@ impl Planner<'_> {
         self.trace_layer_geometry(layer, explicit_size, x, y);
 
         if let Some(content) = self.contents.for_layer(&layer.id, &layer.texture).cloned() {
-            return self.plan_content_layer(op, out, &content, explicit_size, x, y, &style);
+            return self.plan_content_layer(
+                op,
+                out,
+                &content,
+                LayerDrawPlace {
+                    explicit_size,
+                    x,
+                    y,
+                    style: &style,
+                },
+            );
         }
 
         match &layer.texture {
@@ -70,10 +89,12 @@ impl Planner<'_> {
                     out,
                     resolved,
                     "uploaded movie frame exists",
-                    explicit_size,
-                    x,
-                    y,
-                    &style,
+                    LayerDrawPlace {
+                        explicit_size,
+                        x,
+                        y,
+                        style: &style,
+                    },
                 )
             }
             TextureRef::Asset(key) => {
@@ -83,10 +104,12 @@ impl Planner<'_> {
                     out,
                     resolved,
                     "uploaded texture exists",
-                    explicit_size,
-                    x,
-                    y,
-                    &style,
+                    LayerDrawPlace {
+                        explicit_size,
+                        x,
+                        y,
+                        style: &style,
+                    },
                 )
             }
             TextureRef::SolidBlack1x1 => {
@@ -98,10 +121,12 @@ impl Planner<'_> {
                     out,
                     Ok(texture_id),
                     "solid texture exists",
-                    explicit_size,
-                    x,
-                    y,
-                    &style,
+                    LayerDrawPlace {
+                        explicit_size,
+                        x,
+                        y,
+                        style: &style,
+                    },
                 )
             }
             TextureRef::Offscreen(id) => {
@@ -115,18 +140,30 @@ impl Planner<'_> {
                 self.draw(
                     out,
                     style.blend,
-                    target.id,
-                    &view,
-                    filter,
-                    x,
-                    y,
-                    f64::from(width) * style.scale_x,
-                    f64::from(height) * style.scale_y,
-                    style.alpha,
-                    style.kind.clone(),
+                    QuadDrawDesc {
+                        texture_id: target.id,
+                        view: &view,
+                        filter,
+                        x,
+                        y,
+                        width: f64::from(width) * style.scale_x,
+                        height: f64::from(height) * style.scale_y,
+                        alpha: style.alpha,
+                        kind: style.kind.clone(),
+                    },
                 )
             }
-            TextureRef::Snapshot(copy_id) => self.plan_snapshot_layer(op, out, *copy_id, explicit_size, x, y, &style),
+            TextureRef::Snapshot(copy_id) => self.plan_snapshot_layer(
+                op,
+                out,
+                *copy_id,
+                LayerDrawPlace {
+                    explicit_size,
+                    x,
+                    y,
+                    style: &style,
+                },
+            ),
             TextureRef::None => {
                 self.skip(op, "texture.none");
                 Ok(())
@@ -163,11 +200,14 @@ impl Planner<'_> {
         op: &Op,
         out: &mut PlannedPass,
         content: &crate::wgpu::surfaces::Content,
-        explicit_size: Option<yu_gfx::SizeU32>,
-        x: f64,
-        y: f64,
-        style: &LayerDrawStyle,
+        params: LayerDrawPlace<'_>,
     ) -> Result<(), Diag> {
+        let LayerDrawPlace {
+            explicit_size,
+            x,
+            y,
+            style,
+        } = params;
         if content.width == 0 || content.height == 0 {
             self.skip(op, "layer.size.zero");
             return Ok(());
@@ -202,11 +242,15 @@ impl Planner<'_> {
             content.tex.id,
             &content.tex.view,
             filter,
-            (x, y),
-            (draw_w * style.scale_x, draw_h * style.scale_y),
-            style.alpha,
-            style.kind.clone(),
-            content.uv,
+            UvDrawDesc {
+                x,
+                y,
+                width: draw_w * style.scale_x,
+                height: draw_h * style.scale_y,
+                alpha: style.alpha,
+                kind: style.kind.clone(),
+                uv: content.uv,
+            },
         )
     }
 
@@ -216,11 +260,14 @@ impl Planner<'_> {
         out: &mut PlannedPass,
         resolved: Result<u64, Diag>,
         expect_msg: &str,
-        explicit_size: Option<yu_gfx::SizeU32>,
-        x: f64,
-        y: f64,
-        style: &LayerDrawStyle,
+        params: LayerDrawPlace,
     ) -> Result<(), Diag> {
+        let LayerDrawPlace {
+            explicit_size,
+            x,
+            y,
+            style,
+        } = params;
         match resolved {
             Ok(texture_id) => {
                 let texture = self.gpu.get(texture_id).expect(expect_msg);
@@ -232,15 +279,17 @@ impl Planner<'_> {
                 self.draw(
                     out,
                     style.blend,
-                    texture_id,
-                    &view,
-                    filter,
-                    x,
-                    y,
-                    f64::from(width) * style.scale_x,
-                    f64::from(height) * style.scale_y,
-                    style.alpha,
-                    style.kind.clone(),
+                    QuadDrawDesc {
+                        texture_id,
+                        view: &view,
+                        filter,
+                        x,
+                        y,
+                        width: f64::from(width) * style.scale_x,
+                        height: f64::from(height) * style.scale_y,
+                        alpha: style.alpha,
+                        kind: style.kind.clone(),
+                    },
                 )
             }
             Err(diag) if diag.code.starts_with("asset.") => {
@@ -256,11 +305,14 @@ impl Planner<'_> {
         op: &Op,
         out: &mut PlannedPass,
         copy_id: yu_gfx::CopyId,
-        explicit_size: Option<yu_gfx::SizeU32>,
-        x: f64,
-        y: f64,
-        style: &LayerDrawStyle,
+        params: LayerDrawPlace,
     ) -> Result<(), Diag> {
+        let LayerDrawPlace {
+            explicit_size,
+            x,
+            y,
+            style,
+        } = params;
         if let Some(content) = self.targets.snapshot_content(copy_id).cloned() {
             let (draw_w, draw_h) = match explicit_size {
                 Some(size) => (f64::from(size.width), f64::from(size.height)),
@@ -272,11 +324,15 @@ impl Planner<'_> {
                 content.tex.id,
                 &content.tex.view,
                 FilterKind::Point,
-                (x, y),
-                (draw_w * style.scale_x, draw_h * style.scale_y),
-                style.alpha,
-                style.kind.clone(),
-                content.uv,
+                UvDrawDesc {
+                    x,
+                    y,
+                    width: draw_w * style.scale_x,
+                    height: draw_h * style.scale_y,
+                    alpha: style.alpha,
+                    kind: style.kind.clone(),
+                    uv: content.uv,
+                },
             );
         }
         let Some(target) = self.targets.snapshot(copy_id) else {
@@ -293,15 +349,17 @@ impl Planner<'_> {
         self.draw(
             out,
             style.blend,
-            target.id,
-            &view,
-            filter,
-            x,
-            y,
-            f64::from(width) * style.scale_x,
-            f64::from(height) * style.scale_y,
-            style.alpha,
-            style.kind.clone(),
+            QuadDrawDesc {
+                texture_id: target.id,
+                view: &view,
+                filter,
+                x,
+                y,
+                width: f64::from(width) * style.scale_x,
+                height: f64::from(height) * style.scale_y,
+                alpha: style.alpha,
+                kind: style.kind.clone(),
+            },
         )
     }
 }

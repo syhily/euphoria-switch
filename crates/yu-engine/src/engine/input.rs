@@ -40,32 +40,12 @@ impl Engine {
         self.sync_input();
     }
 
-    pub fn release_all_inputs(&mut self) {
-        self.held.clear();
-        self.pressed_for.clear();
-        self.deferred_release.clear();
-        self.pulses.clear();
-        self.sync_input();
-    }
-
     pub fn input_settings(&self) -> Option<&yu_model::input::InputSettings> {
         self.vm.as_ref().map(|vm| vm.input_settings())
     }
 
-    pub fn input_cursor(&self) -> Option<(i64, i64)> {
-        self.vm.as_ref().map(|vm| vm.input().cursor())
-    }
-
-    pub fn input_inp(&self, index: i64) -> Option<Result<i64, yu_diag::Diag>> {
-        self.vm.as_ref().map(|vm| vm.input().inp(index))
-    }
-
     pub fn input_counter(&self, code: i64) -> Option<i64> {
         self.vm.as_ref().map(|vm| vm.input().counter_code(code))
-    }
-
-    pub fn held_buttons(&self) -> Vec<String> {
-        self.held.iter().cloned().collect()
     }
 
     pub(super) fn sync_input(&mut self) {

@@ -115,14 +115,6 @@ impl Layer {
     pub(crate) fn delay_ms(&self) -> f64 {
         self.delay_ms
     }
-
-    pub fn audible_volume(&self) -> i64 {
-        if self.enabled {
-            self.volume_current.clamp(0, 256)
-        } else {
-            0
-        }
-    }
 }
 
 impl Default for Layer {

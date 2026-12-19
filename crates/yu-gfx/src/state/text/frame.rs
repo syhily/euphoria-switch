@@ -1,7 +1,5 @@
 use std::collections::BTreeMap;
 
-use yu_format::Codec;
-
 use crate::error;
 use crate::layer::LayerId;
 use crate::state::GfxState;
@@ -15,16 +13,6 @@ use crate::text::TextFlagsSource;
 use crate::text::TextLayoutFrame;
 
 impl GfxState {
-    pub fn set_text_codec(&mut self, codec: Codec) {
-        if self.text_codec == codec {
-            return;
-        }
-        self.text_codec = codec;
-        self.text_layout_cache.replace(None);
-        self.text_draws_cache.replace(None);
-        self.invalidate_frame();
-    }
-
     pub fn apply_text_frame(&mut self, frame: &yu_model::text::TextFrame) {
         let id = text_layer_path(&frame.layer_id);
         let changed =

@@ -111,34 +111,6 @@ impl DialogRequest {
     pub fn requires_text(&self) -> bool {
         self.input
     }
-
-    pub fn caption_display(&self) -> String {
-        decode_display(&self.caption, self.codec)
-    }
-
-    pub fn text_display(&self) -> String {
-        decode_display(&self.text, self.codec)
-    }
-
-    pub fn default_input_display(&self) -> String {
-        decode_display(&self.default_input, self.codec)
-    }
-
-    pub fn encode_input(text: &str) -> Result<Vec<u8>, yu_diag::Diag> {
-        Self::encode_input_with(yu_format::Codec::Cp932, text)
-    }
-
-    pub fn encode_input_with(codec: yu_format::Codec, text: &str) -> Result<Vec<u8>, yu_diag::Diag> {
-        codec.encode(text, &[])
-    }
-}
-
-fn decode_display(bytes: &[u8], codec: yu_format::Codec) -> String {
-    match codec.decode(bytes, bytes) {
-        Ok(text) => text,
-
-        Err(_) => codec.decode_lossy(bytes).0.into_iter().collect(),
-    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

@@ -12,6 +12,7 @@ use crate::wgpu::passes::FramePlan;
 use crate::wgpu::passes::PaintCmd;
 use crate::wgpu::passes::PlannedPass;
 use crate::wgpu::passes::PlannedTarget;
+use crate::wgpu::passes::QuadRectU32;
 use crate::wgpu::passes::SurfaceWrites;
 use crate::wgpu::passes::live_snapshots;
 use crate::wgpu::passes::push_quad;
@@ -23,17 +24,27 @@ use crate::wgpu::surfaces::TexRef;
 use crate::wgpu::textures::TargetSet;
 use crate::wgpu::textures::TextureCache;
 
+pub(crate) struct FrozenPrepareCaches<'p> {
+    pub gpu: &'p mut TextureCache,
+    pub pipelines: &'p mut PipelineCache,
+    pub targets: &'p mut TargetSet,
+    pub surfaces: &'p mut LayerSurfaces,
+}
+
 pub(in crate::wgpu) fn prepare_frozen(
     ctx: &GpuContext,
     frame: &CompositorFrame,
     reads: &PlanReads,
     store: &mut TextureStore,
-    gpu: &mut TextureCache,
-    pipelines: &mut PipelineCache,
-    targets: &mut TargetSet,
-    surfaces: &mut LayerSurfaces,
+    params: FrozenPrepareCaches<'_>,
     prepared: &mut Vec<(CopyId, Rc<TexRef>)>,
 ) -> Result<FramePlan, Diag> {
+    let FrozenPrepareCaches {
+        gpu,
+        pipelines,
+        targets,
+        surfaces,
+    } = params;
     let materialized = targets.materialized_ids();
     let mut live = live_snapshots(frame, &materialized);
     for (&id, surface) in &frame.frozen_pixels {
@@ -129,11 +140,13 @@ pub(in crate::wgpu) fn prepare_frozen(
                 writes.vertices,
                 width,
                 height,
-                0.0,
-                0.0,
-                fill.covered.width,
-                fill.covered.height,
-                1.0,
+                QuadRectU32 {
+                    x: 0.0,
+                    y: 0.0,
+                    width: fill.covered.width,
+                    height: fill.covered.height,
+                    alpha: 1.0,
+                },
             );
             pass.paints.push(PaintCmd {
                 target_id: out.id,

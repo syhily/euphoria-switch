@@ -7,6 +7,7 @@ use crate::soft::render::ImageRef;
 use crate::soft::render::Snapshots;
 use crate::soft::render::TransitionMask;
 use crate::soft::render::draw::draw_image;
+use crate::soft::render::draw::image::DrawImageStyle;
 use crate::soft::render::lifecycle::RenderState;
 use crate::soft::render::lifecycle::pick_filter;
 use crate::soft::render::resolve_source_with_override;
@@ -56,15 +57,17 @@ pub(crate) fn draw_op(
                 draw_image(
                     dst,
                     image,
-                    x,
-                    y,
-                    draw_w,
-                    draw_h,
-                    group.layer.alpha,
-                    mode,
-                    filter,
+                    DrawImageStyle {
+                        x,
+                        y,
+                        dest_width: draw_w,
+                        dest_height: draw_h,
+                        layer_a: group.layer.alpha,
+                        blend: mode,
+                        filter,
+                        pixel_alpha: group.layer.alpha_aware,
+                    },
                     None,
-                    group.layer.alpha_aware,
                 );
             }
             st.report.ops_drawn += 1;
@@ -154,13 +157,16 @@ pub(crate) fn draw_transition(
     draw_image(
         dst,
         from_ref,
-        x,
-        y,
-        draw_w,
-        draw_h,
-        layer.alpha,
-        mode,
-        filter,
+        DrawImageStyle {
+            x,
+            y,
+            dest_width: draw_w,
+            dest_height: draw_h,
+            layer_a: layer.alpha,
+            blend: mode,
+            filter,
+            pixel_alpha: layer.alpha_aware,
+        },
         Some(TransitionMask {
             image: mask_ref,
             t: transition.t,
@@ -168,7 +174,6 @@ pub(crate) fn draw_transition(
             layer_a: layer.alpha,
             transform: transition.mask_transform,
         }),
-        layer.alpha_aware,
     );
     st.report.ops_drawn += 1;
 }

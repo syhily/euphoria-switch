@@ -3,7 +3,6 @@ use std::collections::BTreeMap;
 use yu_gfx::CompositorFrame;
 use yu_gfx::Op;
 use yu_gfx::PassTarget;
-use yu_gfx::json;
 use yu_render::core::RenderReport;
 
 use crate::engine::Engine;
@@ -16,8 +15,7 @@ impl Engine {
         if self.vm_digest.is_none() && self.vm_dump_dir.is_none() {
             return;
         }
-        let dump_selected = self.vm_dump_dir.is_some()
-            && (self.frame_dump_all || self.frame_dump_frames.as_ref().is_some_and(|set| set.contains(&frame)));
+        let dump_selected = self.vm_dump_dir.is_some() && self.frame_dump_selection.contains(frame);
         if self.vm_digest.is_none() && !dump_selected {
             return;
         }
@@ -41,7 +39,7 @@ impl Engine {
         if let Some(file) = self.vm_digest.as_mut() {
             use std::io::Write;
 
-            let digest = crate::sha256::sha256_hex(text.as_bytes());
+            let digest = yu_model::sysvar_abi::sha256_hex(text.as_bytes());
             let _ = writeln!(
                 file,
                 "{{\"frame\":{frame},\"slots\":{slots},\"digest\":\"{digest}\",\"tasks\":{tasks_json}}}"
@@ -54,20 +52,12 @@ impl Engine {
         }
     }
 
-    pub fn display_json(&self) -> Option<String> {
-        self.last_frame.as_ref().map(json::to_display_json)
-    }
-
     pub fn last_frame(&self) -> Option<&CompositorFrame> {
         self.last_frame.as_ref()
     }
 
     pub fn render_report(&self) -> Option<&RenderReport> {
         self.last_render.as_deref()
-    }
-
-    pub fn capture_ms(&self) -> f64 {
-        self.last_capture_ms
     }
 
     pub fn gpu_resource_counts(&self) -> Option<(usize, usize, usize)> {
@@ -90,10 +80,6 @@ impl Engine {
 
     pub fn preload_ms(&self) -> f64 {
         self.last_preload_ms
-    }
-
-    pub fn preload_counts(&self) -> (u64, u64) {
-        (self.last_preload_assets, self.last_preload_errors)
     }
 
     pub fn frame_op_summary(&self, top: usize) -> Option<FrameOpSummary> {

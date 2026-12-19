@@ -11,16 +11,26 @@ use crate::soft::render::text::source_text_base_key;
 use crate::soft::texture::Texture;
 use crate::soft::texture::TextureStore;
 
+pub(crate) struct SourceSurfaceQuery<'p> {
+    pub id: &'p LayerId,
+    pub fallback: Option<&'p TextureRef>,
+    pub texts: &'p [yu_gfx::TextDraw],
+    pub texts_signature: u64,
+}
+
 pub(crate) fn image_source_surface(
     textures: &mut TextureStore,
     snapshots: &Snapshots,
     frame: &CompositorFrame,
     st: &mut RenderState,
-    id: &LayerId,
-    fallback: Option<&TextureRef>,
-    texts: &[yu_gfx::TextDraw],
-    texts_signature: u64,
+    params: SourceSurfaceQuery<'_>,
 ) -> Result<Surface, String> {
+    let SourceSurfaceQuery {
+        id,
+        fallback,
+        texts,
+        texts_signature,
+    } = params;
     let surface = layer_surface(textures, snapshots, frame, id, st, fallback)?;
     if texts.is_empty() {
         return Ok(surface);

@@ -10,6 +10,8 @@ use crate::op::CopyKind;
 use crate::op::ImageAction;
 use crate::path;
 use crate::state::GfxState;
+use crate::state::cgact::copy::CopyOffsetPair;
+use crate::state::cgact::transition::CgactTransitionExtra;
 use crate::state::query::active_params;
 use crate::state::query::find_f64;
 use crate::state::query::find_int;
@@ -141,7 +143,7 @@ impl GfxState {
                     "COPY2" => CopyKind::Copy2,
                     _ => CopyKind::TexCopy,
                 };
-                self.cgact_copy(kind, &source, &dest, x, y, x2, y2);
+                self.cgact_copy(kind, &source, &dest, CopyOffsetPair { x, y, x2, y2 });
                 return;
             }
             Some("TRANSITION") => {
@@ -150,12 +152,14 @@ impl GfxState {
                     &source,
                     paths[1].clone(),
                     paths[2].clone(),
-                    None,
-                    blend,
-                    None,
-                    x,
-                    y,
-                    false,
+                    CgactTransitionExtra {
+                        mask: None,
+                        blend,
+                        blend2: None,
+                        x,
+                        y,
+                        is_t2: false,
+                    },
                 );
                 return;
             }
@@ -166,12 +170,14 @@ impl GfxState {
                     &source,
                     paths[1].clone(),
                     paths[3].clone(),
-                    paths[2].clone(),
-                    blend,
-                    Some(blend2),
-                    x,
-                    y,
-                    true,
+                    CgactTransitionExtra {
+                        mask: paths[2].clone(),
+                        blend,
+                        blend2: Some(blend2),
+                        x,
+                        y,
+                        is_t2: true,
+                    },
                 );
                 return;
             }

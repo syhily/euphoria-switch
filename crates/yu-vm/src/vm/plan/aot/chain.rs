@@ -50,8 +50,13 @@ impl Chain<'_> {
             }
             return Flow::Guard;
         }
-        if self.profile.is_some() {
-            self.record((script, pc), (!finished).then_some((st.script_id, st.pc)));
+        if let Some(p) = self.profile.as_deref_mut() {
+            Self::record(
+                p,
+                &mut self.previous,
+                (script, pc),
+                (!finished).then_some((st.script_id, st.pc)),
+            );
         }
         vm.command_hits.add(opcode, 1);
         self.blocks += 1;
@@ -67,10 +72,14 @@ impl Chain<'_> {
     }
 
     #[inline(never)]
-    pub(super) fn record(&mut self, site: crate::vm::NativeSite, partial: Option<crate::vm::NativeSite>) {
-        let p = self.profile.as_deref_mut().unwrap();
+    fn record(
+        p: &mut crate::vm::NativeProfile,
+        previous: &mut Option<crate::vm::NativeSite>,
+        site: crate::vm::NativeSite,
+        partial: Option<crate::vm::NativeSite>,
+    ) {
         *p.blocks.entry(site).or_default() += 1;
-        if let Some(from) = self.previous.replace(site) {
+        if let Some(from) = previous.replace(site) {
             *p.edges.entry((from, site)).or_default() += 1;
         }
         if let Some(to) = partial {

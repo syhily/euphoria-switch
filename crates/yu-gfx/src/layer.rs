@@ -200,10 +200,6 @@ impl LayerId {
         &self.0
     }
 
-    pub fn as_str_lossy(&self) -> std::borrow::Cow<'_, str> {
-        String::from_utf8_lossy(&self.0)
-    }
-
     pub fn display_bytes(bytes: &[u8]) -> String {
         let mut s = String::new();
         for &b in bytes {

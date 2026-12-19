@@ -8,6 +8,7 @@ use crate::code;
 use crate::script::yscm::CommandTable;
 use crate::script::ystb::DecodedScript;
 use crate::script::ystb::Group;
+use crate::script::ystb::LabelRefContext;
 use crate::script::ystb::LabelTable;
 use crate::script::ystb::Window;
 use crate::script::ystb::collect_label_refs;
@@ -78,11 +79,13 @@ pub fn decode(
             table,
             name,
             &windows,
-            u32::try_from(index).unwrap_or(u32::MAX),
-            &segs.args_data,
-            codec,
-            origin,
-            &mut labels,
+            LabelRefContext {
+                group_index: u32::try_from(index).unwrap_or(u32::MAX),
+                args_data: &segs.args_data,
+                codec,
+                origin,
+                labels: &mut labels,
+            },
         )?;
         groups.push(Group {
             command: Cow::Owned(name.to_string()),

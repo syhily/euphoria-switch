@@ -104,12 +104,6 @@ impl TargetSet {
         self.snapshot_contents.remove(&id);
     }
 
-    pub fn set_snapshot_content(&mut self, id: CopyId, content: Content) {
-        self.snapshot_rev = self.snapshot_rev.wrapping_add(1);
-        self.snapshot_contents.insert(id, content);
-        self.snapshots.remove(&id);
-    }
-
     pub fn prune_snapshots(
         &mut self,
         live: &std::collections::BTreeSet<CopyId>,

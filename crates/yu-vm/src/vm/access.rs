@@ -12,7 +12,7 @@ use crate::vm::ExecState;
 use crate::vm::HostClock;
 use crate::vm::HostLocalTime;
 use crate::vm::HostPaths;
-use crate::vm::MovieState;
+use crate::vm::MoviePlayerState;
 use crate::vm::TableSet;
 use crate::vm::Vm;
 use crate::vm::take_skip_flag;
@@ -34,7 +34,7 @@ impl Vm {
         self.movie.file.is_some()
     }
 
-    pub fn movie_state(&self) -> &MovieState {
+    pub fn movie_state(&self) -> &MoviePlayerState {
         &self.movie
     }
 
@@ -137,16 +137,6 @@ impl Vm {
     }
 
     #[must_use]
-    pub fn drop_files_len(&self) -> usize {
-        self.drop_files.len()
-    }
-
-    #[must_use]
-    pub fn drop_file(&self, index: usize) -> Option<&[u8]> {
-        self.drop_files.get(index).map(Vec::as_slice)
-    }
-
-    #[must_use]
     pub fn last_text_lines(&self) -> usize {
         self.last_text_lines
     }
@@ -230,39 +220,5 @@ impl Vm {
 
     pub fn sysvars(&self) -> &yu_model::sysvar_abi::SysVarTable {
         &self.tables.boot.sysvars
-    }
-
-    pub fn table_provenance(&self) -> Vec<String> {
-        vec![
-            format!(
-                "ysc: v{} ({} commands)",
-                self.tables.boot.yscm.version,
-                self.tables.boot.yscm.len()
-            ),
-            format!(
-                "ysl: v{} ({} labels)",
-                self.tables.boot.labels.version,
-                self.tables.boot.labels.len()
-            ),
-            format!(
-                "ysv: v{} ({} records)",
-                self.tables.boot.vars.version,
-                self.tables.boot.vars.records.len()
-            ),
-            format!(
-                "yst_list: v{} ({} entries)",
-                self.tables.boot.scripts.version,
-                self.tables.boot.scripts.len()
-            ),
-            format!(
-                "yscfg: v{} ({}x{})",
-                self.tables.boot.config.version, self.tables.boot.config.width, self.tables.boot.config.height
-            ),
-            format!(
-                "sysvars: {} entries <- fixed {} ABI",
-                self.tables.boot.sysvars.len(),
-                yu_model::sysvar_abi::ABI_VERSION
-            ),
-        ]
     }
 }

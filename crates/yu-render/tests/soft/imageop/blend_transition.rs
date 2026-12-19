@@ -1,3 +1,4 @@
+use yu_render::soft::imageop::Transition2Params;
 use yu_render::soft::imageop::*;
 use yu_render::soft::texture::Texture;
 use yu_test_support::repo_str;
@@ -219,9 +220,31 @@ fn transition2_endpoints_copy_sources() {
     let from = solid(2, 2, [200, 0, 0, 255]);
     let to = solid(2, 2, [0, 100, 0, 128]);
     let mask = solid(2, 2, [0, 0, 0, 255]);
-    let a = transition2_into(base.clone(), &from, &to, &mask, 0, 0, 0, 256);
+    let a = transition2_into(
+        base.clone(),
+        &from,
+        &to,
+        &mask,
+        Transition2Params {
+            dx: 0,
+            dy: 0,
+            set: 0,
+            set2: 256,
+        },
+    );
     assert_eq!(&a.rgba[0..4], &[200, 0, 0, 255]);
-    let b = transition2_into(base.clone(), &from, &to, &mask, 0, 0, 255, 256);
+    let b = transition2_into(
+        base.clone(),
+        &from,
+        &to,
+        &mask,
+        Transition2Params {
+            dx: 0,
+            dy: 0,
+            set: 255,
+            set2: 256,
+        },
+    );
     assert_eq!(&b.rgba[0..4], &[0, 100, 0, 128]);
 }
 
@@ -236,7 +259,18 @@ fn transition2_hard_threshold_uses_mask_blue() {
         height: 1,
         rgba: vec![0, 0, 0, 255, 0, 0, 255, 255],
     };
-    let out = transition2_into(base.clone(), &from, &to, &mask, 0, 0, 128, 256);
+    let out = transition2_into(
+        base.clone(),
+        &from,
+        &to,
+        &mask,
+        Transition2Params {
+            dx: 0,
+            dy: 0,
+            set: 128,
+            set2: 256,
+        },
+    );
     assert_eq!(&out.rgba[0..4], &[0, 100, 0, 255], "mask=0 → source B");
     assert_eq!(&out.rgba[4..8], &[200, 0, 0, 255], "mask=255 → source A");
 }

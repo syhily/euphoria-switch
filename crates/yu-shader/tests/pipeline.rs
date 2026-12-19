@@ -1,5 +1,6 @@
 use naga::ShaderStage;
 use naga::back::PipelineConstants;
+use yu_shader::pipeline::StageBuildOptions;
 use yu_shader::pipeline::StageSampling;
 use yu_shader::pipeline::build_stage;
 use yu_shader::pipeline::constants_map;
@@ -106,13 +107,15 @@ fn split_shared_images_and_build_stage_produce_deterministic_keys() {
         &parsed,
         &info,
         ShaderStage::Fragment,
-        "fs_main",
-        &PipelineConstants::new(),
-        &slots,
-        &map,
-        true,
-        31,
-        &mut sampling_a,
+        StageBuildOptions {
+            entry_point: "fs_main",
+            constants: &PipelineConstants::new(),
+            slots: &slots,
+            base_binding_map: &map,
+            zero_initialize_workgroup_memory: true,
+            last_unit: 31,
+            sampling: &mut sampling_a,
+        },
     )
     .expect("build stage succeeds");
 
@@ -121,13 +124,15 @@ fn split_shared_images_and_build_stage_produce_deterministic_keys() {
         &parsed,
         &info,
         ShaderStage::Fragment,
-        "fs_main",
-        &constants_map(&[]),
-        &slots,
-        &map,
-        true,
-        31,
-        &mut sampling_b,
+        StageBuildOptions {
+            entry_point: "fs_main",
+            constants: &constants_map(&[]),
+            slots: &slots,
+            base_binding_map: &map,
+            zero_initialize_workgroup_memory: true,
+            last_unit: 31,
+            sampling: &mut sampling_b,
+        },
     )
     .expect("build stage succeeds");
 

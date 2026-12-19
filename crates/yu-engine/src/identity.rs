@@ -6,16 +6,10 @@ pub use icon::IconImage;
 use icon::load_icon;
 
 use crate::project::Project;
-use crate::project::json_escape;
 
 pub const KERNEL_NAME: &str = "yuris-kernel";
 
 pub const KERNEL_VERSION: &str = env!("CARGO_PKG_VERSION");
-
-#[must_use]
-pub fn supported_engine_version(version: u32) -> bool {
-    version == 0 || version >= 255
-}
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Identity {
@@ -63,11 +57,6 @@ impl Identity {
     }
 
     #[must_use]
-    pub fn engine_supported(&self) -> bool {
-        supported_engine_version(self.engine_version)
-    }
-
-    #[must_use]
     pub fn window_title(&self) -> String {
         self.window_title_for(self.display_title())
     }
@@ -95,30 +84,6 @@ impl Identity {
             self.engine_version_text(),
             KERNEL_NAME,
             self.kernel_version
-        )
-    }
-
-    #[must_use]
-    pub fn to_json(&self) -> String {
-        let icon = match &self.icon {
-            Some(icon) => format!("\"icon\":\"{}x{}\"", icon.width, icon.height),
-            None => "\"icon\":null".to_string(),
-        };
-        let game = match &self.game_title {
-            Some(title) => format!("\"{}\"", json_escape(title)),
-            None => "null".to_string(),
-        };
-        let project = format!("\"{}\"", json_escape(&self.project_name));
-        format!(
-            "{{\"game\":{},\"project\":{},\"engine_version\":{},\
-             \"engine_version_text\":\"{}\",\"kernel\":\"{}\",\
-             \"kernel_version\":\"{}\",{icon}}}",
-            game,
-            project,
-            self.engine_version,
-            self.engine_version_text(),
-            KERNEL_NAME,
-            self.kernel_version,
         )
     }
 }

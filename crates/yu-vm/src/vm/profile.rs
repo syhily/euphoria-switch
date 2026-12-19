@@ -2,17 +2,12 @@ use yu_model::event::VmEvent;
 
 use crate::vm::Cmd;
 use crate::vm::ExecState;
-use crate::vm::HandlerKind;
 pub use crate::vm::profiler::VaractOpStats;
 
 pub type CommandProfile = (Vec<(String, u64, u64)>, u64);
 use crate::vm::Vm;
 
 impl Vm {
-    pub fn handler_kind(&self, opcode: u8) -> Option<HandlerKind> {
-        self.handler_of.get(opcode as usize).copied()
-    }
-
     pub fn varact_op_stats(&self) -> VaractOpStats {
         VaractOpStats {
             ops: self.prof.varact_ops,

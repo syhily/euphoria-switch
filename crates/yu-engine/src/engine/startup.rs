@@ -3,7 +3,6 @@ mod renderer_init;
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::collections::BTreeSet;
-use std::collections::HashSet;
 use std::collections::VecDeque;
 use std::rc::Rc;
 use std::time::Instant;
@@ -21,13 +20,11 @@ use crate::engine::apply_patch_font;
 use crate::engine::boot::BootBundle;
 use crate::engine::clock::RealtimeClock;
 use crate::engine::options::connect_command_text;
-use crate::engine::trace::frame_digest_env;
+use crate::engine::startup::renderer_init::RendererInitAssets;
+use crate::engine::trace::frame_digest_writer;
 use crate::project::Project;
 
 impl Engine {
-    pub fn set_render_enabled(&mut self, enabled: bool) {
-        self.opts.render = enabled;
-    }
     pub fn new(mut project: Project, mut opts: EngineOptions) -> CliResult<Self> {
         let boot_started = Instant::now();
         let (boot_bundle, resolved_compat) = boot_with_compat(&mut project, &mut opts)?;
@@ -66,15 +63,18 @@ impl Engine {
         let renderer = init_renderer_and_fonts(
             &project,
             &opts,
-            boot_ms,
-            boot_started,
-            probe_order.clone(),
-            &state,
-            &mut capture_bridge,
-            &display,
+            RendererInitAssets {
+                boot_ms,
+                boot_started,
+                probe_order: probe_order.clone(),
+                state: &state,
+                capture_bridge: &mut capture_bridge,
+                display: &display,
+            },
         )?;
         let command_text = Rc::new(RefCell::new(yu_render::core::TextComposer::new()));
         connect_command_text(&mut state.borrow_mut(), command_text.clone());
+        let trace_cfg = opts.trace.clone();
         Ok(Self {
             project,
             opts,
@@ -140,20 +140,15 @@ impl Engine {
             boot_ms,
             events_drained: 0,
             command_trace: trace,
-            frame_digest: frame_digest_env(),
-            vm_digest: std::env::var("EUPHORIA_VM_DIGEST")
-                .ok()
+            frame_digest: frame_digest_writer(trace_cfg.frame_digest.as_deref()),
+            vm_digest: trace_cfg
+                .vm_digest
+                .as_ref()
                 .and_then(|path| std::fs::File::create(path).ok())
                 .map(std::io::BufWriter::new),
-            vm_dump_dir: std::env::var_os("EUPHORIA_VM_DUMP_DIR").map(std::path::PathBuf::from),
-            frame_dump_dir: std::env::var_os("EUPHORIA_FRAME_DUMP_DIR").map(std::path::PathBuf::from),
-            frame_dump_frames: std::env::var("EUPHORIA_FRAME_DUMP_FRAMES").ok().map(|value| {
-                value
-                    .split(',')
-                    .filter_map(|item| item.trim().parse::<u64>().ok())
-                    .collect::<HashSet<u64>>()
-            }),
-            frame_dump_all: std::env::var("EUPHORIA_FRAME_DUMP_FRAMES").is_ok_and(|value| value.trim() == "all"),
+            vm_dump_dir: trace_cfg.vm_dump_dir.clone(),
+            frame_dump_dir: trace_cfg.frame_dump_dir.clone(),
+            frame_dump_selection: trace_cfg.frame_dump_selection,
             trace_dropped: 0,
             main_finished: false,
             restart_requested: false,

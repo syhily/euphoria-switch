@@ -19,6 +19,7 @@ use crate::unpack::decode_name;
 use crate::unpack::display_key;
 use crate::unpack::encode_virtual_path;
 use crate::unpack::safe_component;
+use crate::unpack::walk::UnpackWalkOptions;
 use crate::unpack::walk::walk;
 use crate::unpack::write_file::write_file;
 
@@ -70,11 +71,13 @@ pub fn unpack_project(project: &Project, options: &UnpackOptions) -> CliResult<U
             source.as_ref(),
             &key,
             Path::new(""),
-            options.out_dir.as_deref(),
-            options.name_codec,
-            options.force,
-            &mut report,
-            &mut manifest,
+            UnpackWalkOptions {
+                out_dir: options.out_dir.as_deref(),
+                codec: options.name_codec,
+                force: options.force,
+                report: &mut report,
+                manifest: &mut manifest,
+            },
         )?,
         Err(list_error) => {
             let data = source.open(&key).map_err(|open_error| {

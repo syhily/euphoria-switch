@@ -100,9 +100,7 @@ pub struct Engine {
 
     pub(crate) frame_dump_dir: Option<std::path::PathBuf>,
 
-    pub(crate) frame_dump_frames: Option<HashSet<u64>>,
-
-    pub(crate) frame_dump_all: bool,
+    pub(crate) frame_dump_selection: FrameSelection,
     pub(crate) trace_dropped: u64,
 
     pub(crate) main_finished: bool,
@@ -146,9 +144,11 @@ pub use options::FontChoice;
 use options::FrameDiagTotal;
 pub use options::FrameOpSummary;
 pub use options::FrameReport;
+pub use options::FrameSelection;
 pub use options::Lifecycle;
 pub use options::RenderedFrame;
 use options::Renderer;
+pub use options::TraceConfig;
 pub use options::WaitingTask;
 pub use options::connect_command_text;
 pub use options::frame_total_to_diag;
@@ -180,7 +180,6 @@ mod tick;
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::collections::BTreeSet;
-use std::collections::HashSet;
 use std::collections::VecDeque;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -205,9 +204,3 @@ type RenderOutputCache = Option<(Arc<Surface>, Arc<RenderReport>, Option<(u64, u
 const SOUND_DIAG_CAP: usize = 8192;
 
 const SUBTITLE_KEY: &[u8] = b":subtitle/current";
-
-pub fn tests_support_temp_root(tag: &str) -> std::path::PathBuf {
-    std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../target/tmp")
-        .join(tag)
-}

@@ -14,16 +14,28 @@ use crate::engine::boot::device_options;
 use crate::project::CODEC;
 use crate::project::Project;
 
+pub(crate) struct RendererInitAssets<'a> {
+    pub boot_ms: f64,
+    pub boot_started: Instant,
+    pub probe_order: Vec<yu_gfx::ImageFormat>,
+    pub state: &'a std::rc::Rc<std::cell::RefCell<yu_gfx::GfxState>>,
+    pub capture_bridge: &'a mut Option<crate::capture::SharedCapture>,
+    pub display: &'a yu_format::text::DisplayConfig,
+}
+
 pub(crate) fn init_renderer_and_fonts(
     project: &Project,
     opts: &EngineOptions,
-    boot_ms: f64,
-    boot_started: Instant,
-    probe_order: Vec<yu_gfx::ImageFormat>,
-    state: &std::rc::Rc<std::cell::RefCell<yu_gfx::GfxState>>,
-    capture_bridge: &mut Option<crate::capture::SharedCapture>,
-    display: &yu_format::text::DisplayConfig,
+    params: RendererInitAssets<'_>,
 ) -> CliResult<Renderer> {
+    let RendererInitAssets {
+        boot_ms,
+        boot_started,
+        probe_order,
+        state,
+        capture_bridge,
+        display,
+    } = params;
     let renderer_started = Instant::now();
     let store = TextureStore::new_with_tuning(Box::new(project.mount()?), CODEC, probe_order.clone(), opts.tuning);
     state.borrow_mut().set_resident_assets(store.resident_assets());
@@ -42,7 +54,6 @@ pub(crate) fn init_renderer_and_fonts(
                     "wgpu init failed: {d}; try --wgpu-backend/--wgpu-adapter, or switch to --backend soft"
                 ))
             })?;
-            let configured = opts.reconcile;
             let check = if opts.reconcile {
                 let store = TextureStore::new_with_tuning(Box::new(project.mount()?), CODEC, probe_order, opts.tuning);
                 Some(SoftRenderer::new_with_tuning(store, opts.tuning))
@@ -52,11 +63,10 @@ pub(crate) fn init_renderer_and_fonts(
             Renderer::Wgpu {
                 renderer: Box::new(wgpu),
                 check,
-                configured,
             }
         }
     };
-    if let Some(path) = std::env::var_os("EUPHORIA_PRELOAD_FILE")
+    if let Some(path) = &opts.trace.preload_file
         && let Ok(raw) = std::fs::read(path)
     {
         let keys: Vec<Vec<u8>> = raw

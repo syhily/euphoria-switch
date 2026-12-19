@@ -16,9 +16,6 @@ impl Engine {
     pub fn identity(&self) -> &crate::identity::Identity {
         &self.identity
     }
-    pub fn uif_profile(&self) -> Option<&crate::uif::UifProfile> {
-        self.uif.as_ref()
-    }
     pub fn window_title(&self) -> String {
         let Some(uif) = self.uif.as_ref() else {
             return self.identity.window_title();

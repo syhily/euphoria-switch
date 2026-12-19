@@ -1,7 +1,6 @@
 use std::time::Instant;
 
 use yu_model::clock::HostClock;
-use yu_model::input::InputTimeline;
 
 use crate::CliResult;
 use crate::engine::Engine;
@@ -85,31 +84,9 @@ impl Engine {
         self.timeline.prune_before(self.frame);
         result
     }
-    pub fn reset_realtime_clock(&mut self) {
-        self.clock.reset(Instant::now());
-    }
-    pub fn set_max_step_ms(&mut self, ms: u32) {
-        self.clock.cap_ms = Some(ms.max(1));
-    }
-    pub fn clear_max_step_ms(&mut self) {
-        self.clock.cap_ms = None;
-    }
-    pub fn max_step_ms(&self) -> u32 {
-        self.clock.cap_ms.unwrap_or(0)
-    }
-    pub fn clock_dropped_ms(&self) -> u64 {
-        self.clock.dropped_total_ms
-    }
     pub fn set_pump_cap(&mut self, cap: Option<usize>) {
         if let Some(vm) = self.vm.as_mut() {
             vm.set_pump_cap(cap);
         }
-    }
-    pub fn set_timeline(&mut self, timeline: InputTimeline) {
-        self.timeline = timeline;
-        self.held.clear();
-        self.pressed_for.clear();
-        self.deferred_release.clear();
-        self.pulses.clear();
     }
 }

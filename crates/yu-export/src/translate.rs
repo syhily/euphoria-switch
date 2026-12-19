@@ -2,6 +2,7 @@ mod write;
 
 use std::path::PathBuf;
 
+pub(crate) use write::TranslateJsonRows;
 pub(super) use write::write_csv;
 pub(super) use write::write_manifest;
 pub(super) use write::write_text;

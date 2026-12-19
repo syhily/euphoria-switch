@@ -1,4 +1,4 @@
-pub(crate) static DECLS_0474: &[(&str, u8, &[u32])] = &[
+pub(crate) static DECLS: &[(&str, u8, &[u32])] = &[
     ("_TIME", 1, &[2, 8]),
     ("_OS_TIME", 1, &[5]),
     ("_OS_VERSION", 1, &[]),

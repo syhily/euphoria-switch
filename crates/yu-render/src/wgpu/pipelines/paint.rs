@@ -99,10 +99,6 @@ impl PipelineCache {
         Ok(())
     }
 
-    pub fn merge_pipeline(&self, write_alpha: bool) -> Option<&wgpu::RenderPipeline> {
-        self.merge_pipelines[usize::from(write_alpha)].as_ref()
-    }
-
     pub fn paint_pipeline(&self, alpha_only: bool) -> Option<&wgpu::RenderPipeline> {
         self.paint_pipelines[usize::from(alpha_only)].as_ref()
     }

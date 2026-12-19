@@ -62,7 +62,18 @@ impl Model {
             let mut job = None;
             for px in left..right {
                 let at = (row * w + px as usize) * 4;
-                let source = affine::sample_sized(&grid, covered, x, y, px, row as i64, scale, linear);
+                let source = affine::sample_sized(
+                    &grid,
+                    covered,
+                    affine::SamplePos {
+                        x,
+                        y,
+                        dx: px,
+                        dy: row as i64,
+                    },
+                    scale,
+                    linear,
+                );
                 let dst: [u8; 4] = screen[at..at + 4].try_into().unwrap();
                 if let (Some((t, ta)), Some(mask)) = (transition.0, transition.1) {
                     let mask = affine::sample(&mask, x, y, px, row as i64, scale, linear);

@@ -85,51 +85,6 @@ pub struct LiteralScore {
     pub score: u64,
     pub closed: u32,
     pub unterminated: u32,
-    pub(super) non_ascii: u64,
-}
-
-impl LiteralScore {
-    pub fn score_literal(&mut self, payload: &[u8], codec: Codec) {
-        let Some(&term) = payload.first() else {
-            return;
-        };
-        if !matches!(term, b'"' | b'\'' | b'`') {
-            return;
-        }
-        let body = &payload[1..];
-        let mut index = 0usize;
-        let mut non_ascii = 0u64;
-        while index < body.len() {
-            let byte = body[index];
-            if byte == term {
-                self.closed += 1;
-                self.non_ascii += non_ascii;
-                return;
-            }
-            if byte == b'\\' {
-                index += 2;
-                continue;
-            }
-            if byte >= 0x80 {
-                non_ascii += 1;
-            }
-            if codec.is_lead(byte) {
-                if index + 1 < body.len() {
-                    index += 2;
-                    continue;
-                }
-
-                self.score += 12;
-                self.unterminated += 1;
-                self.non_ascii += non_ascii;
-                return;
-            }
-            index += 1;
-        }
-        self.score += 8;
-        self.unterminated += 1;
-        self.non_ascii += non_ascii;
-    }
 }
 
 pub fn script_id_of_name(name: &[u8]) -> Option<u32> {

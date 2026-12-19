@@ -10,7 +10,7 @@ pub(super) fn zlib_compress(raw: &[u8], level: u32) -> Vec<u8> {
         flate2::write::ZlibEncoder::new(Vec::with_capacity(raw.len() / 2 + 64), flate2::Compression::new(level));
 
     let _ = encoder.write_all(raw);
-    encoder.finish().expect("ZlibEncoder finish over Vec never fails")
+    encoder.finish().unwrap_or_default()
 }
 
 pub(super) fn codec_diag(origin: &[u8], dno: u32, detail: String) -> Diag {

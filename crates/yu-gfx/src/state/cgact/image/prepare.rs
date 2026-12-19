@@ -5,6 +5,7 @@ use crate::op::ImageAction;
 use crate::op::ImageOpInput;
 use crate::state::GfxState;
 use crate::state::cg::SurfaceEdit;
+use crate::state::text::GlyphChainOffsets;
 
 impl GfxState {
     pub(crate) fn prepare_cgact_image_target(&mut self, input: &ImageOpInput<'_>) -> Option<()> {
@@ -77,10 +78,7 @@ impl GfxState {
             target.as_ref(),
             explicit_target,
             set.as_ref(),
-            sx,
-            sy,
-            x,
-            y,
+            GlyphChainOffsets { sx, sy, x, y },
         ) {
             return None;
         }

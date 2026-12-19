@@ -28,10 +28,6 @@ impl Vm {
         self.movie_host = Some(host);
     }
 
-    pub fn take_movie_host(&mut self) -> Option<Box<dyn yu_model::event::MovieHost>> {
-        self.movie_host.take()
-    }
-
     pub fn movie_host_mut(&mut self) -> Option<&mut (dyn yu_model::event::MovieHost + 'static)> {
         self.movie_host.as_deref_mut()
     }
@@ -48,17 +44,7 @@ impl Vm {
         self.save_host = Some(host);
     }
 
-    pub fn take_save_host(&mut self) -> Option<Box<dyn yu_model::event::SaveHost>> {
-        self.save_host.take()
-    }
-
     pub fn set_registry_host(&mut self, host: Box<dyn yu_model::event::RegistryHost>) {
         self.registry_host = Some(host);
-    }
-
-    pub fn set_translation(&mut self, translation: Option<crate::translation::TranslationTable>) {
-        self.translation = translation;
-
-        self.compiled.clear();
     }
 }

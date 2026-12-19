@@ -67,6 +67,8 @@ pub use fragmented::emit_fragmented_statement;
 pub use fragmented::is_fragmented_loop;
 pub use lower::lower;
 #[cfg(yu_aot)]
+use rows::MoveRowsChunk;
+#[cfg(yu_aot)]
 use rows::move_rows;
 #[cfg(yu_aot)]
 use rows::reset_rows;
@@ -94,6 +96,9 @@ pub use runtime::start_loop;
 use runtime::str_parts;
 #[cfg(yu_aot)]
 use runtime::varinfo;
+
+#[cfg(yu_aot)]
+use crate::vm::plan::apply::CompiledCgSpans;
 
 #[cfg(yu_aot)]
 include!(env!("YU_AOT_PATH"));

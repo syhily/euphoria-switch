@@ -6,6 +6,7 @@ use crate::core::SOLID_BLACK_PX;
 use crate::core::report::code_diag;
 use crate::wgpu::passes::planner::Planner;
 use crate::wgpu::passes::view_by_id;
+use crate::wgpu::plan::ResolveRefRequest;
 
 impl Planner<'_> {
     pub(crate) fn view_of(&self, id: u64) -> Option<&wgpu::TextureView> {
@@ -76,10 +77,12 @@ impl Planner<'_> {
             self.textures,
             self.gpu,
             self.targets,
-            id,
-            texture,
-            layer.and_then(|layer| layer.fill),
-            SOLID_BLACK_PX,
+            ResolveRefRequest {
+                id,
+                texture,
+                fill: layer.and_then(|layer| layer.fill),
+                blank: SOLID_BLACK_PX,
+            },
             self.bases,
         )?;
         Ok((tex.id, tex.width, tex.height))

@@ -208,10 +208,6 @@ impl GfxState {
         self.invalidate_frame();
         self.config.filter = filter;
     }
-    pub fn set_dx_mode(&mut self, dx_mode: u32) {
-        self.invalidate_frame();
-        self.config.dx_mode = dx_mode;
-    }
     pub fn pointer(&self) -> (i64, i64) {
         self.pointer
     }
@@ -226,9 +222,6 @@ impl GfxState {
     }
     pub fn diagnostics(&self) -> Vec<error::FrameDiag> {
         self.diags.values().cloned().collect()
-    }
-    pub fn dropped_ops(&self) -> (u64, u64) {
-        (self.copy_log_dropped, self.image_log_dropped)
     }
     pub fn copies(&self) -> &[CopyOp] {
         &self.copy_log

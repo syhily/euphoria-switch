@@ -1,15 +1,21 @@
 use yu_model::value::VarRef;
 use yu_model::value::VarSpace;
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct WireError;
+
 pub(super) trait Wire: Sized {
-    fn put(&self, out: &mut Vec<u8>);
+    fn put(&self, out: &mut Vec<u8>) -> Result<(), WireError>;
     fn get(input: &mut &[u8]) -> Option<Self>;
 }
 
 macro_rules! integer {
     ($($ty:ty),*) => {$(
         impl Wire for $ty {
-            fn put(&self, out: &mut Vec<u8>) { out.extend_from_slice(&self.to_le_bytes()); }
+            fn put(&self, out: &mut Vec<u8>) -> Result<(), WireError> {
+                out.extend_from_slice(&self.to_le_bytes());
+                Ok(())
+            }
             fn get(input: &mut &[u8]) -> Option<Self> {
                 let (head, rest) = input.split_at_checked(size_of::<Self>())?;
                 *input = rest;
@@ -21,8 +27,8 @@ macro_rules! integer {
 integer!(u8, u16, u32, i32, i64);
 
 impl Wire for bool {
-    fn put(&self, out: &mut Vec<u8>) {
-        (*self as u8).put(out);
+    fn put(&self, out: &mut Vec<u8>) -> Result<(), WireError> {
+        (*self as u8).put(out)
     }
     fn get(input: &mut &[u8]) -> Option<Self> {
         match u8::get(input)? {
@@ -33,22 +39,24 @@ impl Wire for bool {
     }
 }
 impl<T: Wire> Wire for Option<T> {
-    fn put(&self, out: &mut Vec<u8>) {
-        self.is_some().put(out);
+    fn put(&self, out: &mut Vec<u8>) -> Result<(), WireError> {
+        self.is_some().put(out)?;
         if let Some(v) = self {
-            v.put(out);
+            v.put(out)?;
         }
+        Ok(())
     }
     fn get(input: &mut &[u8]) -> Option<Self> {
         Some(if bool::get(input)? { Some(T::get(input)?) } else { None })
     }
 }
 impl<T: Wire> Wire for Vec<T> {
-    fn put(&self, out: &mut Vec<u8>) {
-        u32::try_from(self.len()).expect("AOT vector too long").put(out);
+    fn put(&self, out: &mut Vec<u8>) -> Result<(), WireError> {
+        u32::try_from(self.len()).map_err(|_| WireError)?.put(out)?;
         for v in self {
-            v.put(out);
+            v.put(out)?;
         }
+        Ok(())
     }
     fn get(input: &mut &[u8]) -> Option<Self> {
         let count = u32::get(input)? as usize;
@@ -59,10 +67,11 @@ impl<T: Wire> Wire for Vec<T> {
     }
 }
 impl<T: Wire, const N: usize> Wire for [T; N] {
-    fn put(&self, out: &mut Vec<u8>) {
+    fn put(&self, out: &mut Vec<u8>) -> Result<(), WireError> {
         for value in self {
-            value.put(out);
+            value.put(out)?;
         }
+        Ok(())
     }
 
     fn get(input: &mut &[u8]) -> Option<Self> {
@@ -75,18 +84,20 @@ impl<T: Wire, const N: usize> Wire for [T; N] {
 }
 
 impl Wire for (u32, u32) {
-    fn put(&self, out: &mut Vec<u8>) {
-        self.0.put(out);
-        self.1.put(out);
+    fn put(&self, out: &mut Vec<u8>) -> Result<(), WireError> {
+        self.0.put(out)?;
+        self.1.put(out)?;
+        Ok(())
     }
     fn get(input: &mut &[u8]) -> Option<Self> {
         Some((u32::get(input)?, u32::get(input)?))
     }
 }
 impl Wire for VarRef {
-    fn put(&self, out: &mut Vec<u8>) {
-        self.space.prefix().put(out);
-        self.id.put(out);
+    fn put(&self, out: &mut Vec<u8>) -> Result<(), WireError> {
+        self.space.prefix().put(out)?;
+        self.id.put(out)?;
+        Ok(())
     }
     fn get(input: &mut &[u8]) -> Option<Self> {
         Some(Self::new(VarSpace::from_prefix(u8::get(input)?), u16::get(input)?))
@@ -95,42 +106,41 @@ impl Wire for VarRef {
 
 macro_rules! record {
     ($ty:ident {$($field:ident),+}) => {
-        impl Wire for $ty {
-            fn put(&self,out:&mut Vec<u8>) {$(self.$field.put(out);)+}
-            fn get(input:&mut &[u8])->Option<Self>{Some(Self{$($field:Wire::get(input)?),+})}
-        }
-    };
-}
-macro_rules! variants_impl {
-    ($ty:ident { $($tag:literal => $name:ident $(($($arg:ident),+))? $({$($field:ident),+})?),+ $(,)? } ; $($other:tt)*) => {
-        impl Wire for $ty {
-            fn put(&self, out:&mut Vec<u8>) {
-                match self {
-                    $(Self::$name $(($($arg),+))? $({$($field),+})? => {
-                        out.push($tag);
-                        $($($arg.put(out);)+)?
-                        $($($field.put(out);)+)?
-                    },)+
-                    $($other)*
-                }
+        impl super::wire::Wire for $ty {
+            fn put(&self, out: &mut Vec<u8>) -> Result<(), super::wire::WireError> {
+                $(super::wire::Wire::put(&self.$field, out)?;)+
+                Ok(())
             }
-            fn get(input:&mut &[u8])->Option<Self> {
-                Some(match u8::get(input)? {
-                    $($tag => Self::$name $(($(variants_impl!(@read $arg input)),+))? $({$($field:Wire::get(input)?),+})?,)+
-                    _=>return None,
-                })
+            fn get(input: &mut &[u8]) -> Option<Self> {
+                Some(Self { $($field: super::wire::Wire::get(input)?),+ })
             }
         }
     };
-    (@read $arg:ident $input:ident) => {Wire::get($input)?};
 }
 
 macro_rules! variants {
     ($ty:ident { $($tag:literal => $name:ident $(($($arg:ident),+))? $({$($field:ident),+})?),+ $(,)? }) => {
-        variants_impl!($ty { $($tag => $name $(($($arg),+))? $({$($field),+})?),+ };);
+        impl super::wire::Wire for $ty {
+            fn put(&self, out: &mut Vec<u8>) -> Result<(), super::wire::WireError> {
+                match self {
+                    $(Self::$name $(($($arg),+))? $({$($field),+})? => {
+                        out.push($tag);
+                        $($($arg.put(out)?;)+)?
+                        $($($field.put(out)?;)+)?
+                    },)+
+                }
+                Ok(())
+            }
+            fn get(input: &mut &[u8]) -> Option<Self> {
+                Some(match u8::get(input)? {
+                    $($tag => Self::$name $(($(variants!(@read $arg input)),+))? $({$($field: super::wire::Wire::get(input)?),+})?,)+
+                    _ => return None,
+                })
+            }
+        }
     };
+    (@read $arg:ident $input:ident) => {super::wire::Wire::get($input)?};
 }
 
 pub(super) use record;
 pub(super) use variants;
-pub(super) use variants_impl;

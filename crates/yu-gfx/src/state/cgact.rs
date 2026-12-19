@@ -10,3 +10,5 @@ mod swap;
 mod text;
 mod transition;
 mod update;
+
+pub use copy::CopyOffsetPair;

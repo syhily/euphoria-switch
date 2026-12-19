@@ -1,3 +1,4 @@
+use yu_render::soft::imageop::Transition2Params;
 use yu_render::soft::imageop::*;
 use yu_render::soft::texture::Texture;
 use yu_test_support::evidence;
@@ -23,10 +24,12 @@ fn transition2_sweeps_match_the_kernel_on_both_builds() {
             &tex(2, 2, rgba(a)),
             &tex(2, 2, rgba(b)),
             &tex(2, 2, rgba([mask, 0, 0, 255])),
-            0,
-            0,
-            set,
-            set2,
+            Transition2Params {
+                dx: 0,
+                dy: 0,
+                set,
+                set2,
+            },
         );
         rgba([out.rgba[0], out.rgba[1], out.rgba[2], out.rgba[3]])
     };
@@ -123,7 +126,18 @@ fn transition2_pads_narrow_b_and_mask_with_zero() {
         rgba: vec![0, 0, 255, 255, 0, 0, 255, 255],
     };
 
-    let out = transition2_into(base, &from, &to, &mask, -1, 0, 255, 0);
+    let out = transition2_into(
+        base,
+        &from,
+        &to,
+        &mask,
+        Transition2Params {
+            dx: -1,
+            dy: 0,
+            set: 255,
+            set2: 0,
+        },
+    );
     assert_eq!(
         &out.rgba[0..4],
         &[0, 0, 0, 0],

@@ -33,10 +33,6 @@ impl VariableStore {
         self.dense[dense_index(r.space)].get_mut(index).and_then(Option::as_mut)
     }
 
-    pub fn is_declared(&self, r: VarRef) -> bool {
-        self.cell(r).is_some()
-    }
-
     #[inline]
     pub fn scalar_int(&self, r: VarRef) -> Option<i64> {
         let slot = self.cell(r)?;

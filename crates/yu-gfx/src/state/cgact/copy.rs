@@ -15,6 +15,14 @@ use crate::state::FrozenVersion;
 use crate::state::GfxState;
 use crate::state::cg::snapshot_region_display;
 
+#[derive(Clone, Debug)]
+pub struct CopyOffsetPair {
+    pub x: Option<f64>,
+    pub y: Option<f64>,
+    pub x2: Option<f64>,
+    pub y2: Option<f64>,
+}
+
 struct SnapshotGeometry<'a> {
     blank_if_source_missing: bool,
     blank_size: Option<SizeU32>,
@@ -26,16 +34,8 @@ struct SnapshotGeometry<'a> {
 }
 
 impl GfxState {
-    pub fn cgact_copy(
-        &mut self,
-        kind: CopyKind,
-        source: &LayerId,
-        dest: &LayerId,
-        x: Option<f64>,
-        y: Option<f64>,
-        x2: Option<f64>,
-        y2: Option<f64>,
-    ) {
+    pub fn cgact_copy(&mut self, kind: CopyKind, source: &LayerId, dest: &LayerId, params: CopyOffsetPair) {
+        let CopyOffsetPair { x, y, x2, y2 } = params;
         let source_flag = self.nodes.get(source).and_then(|node| match &node.layer.texture {
             TextureRef::Asset(key) => Some(self.resident_assets.has_alpha_channel(key)),
             _ => None,

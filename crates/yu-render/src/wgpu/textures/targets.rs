@@ -170,34 +170,6 @@ impl TargetSet {
         Ok(self.offscreen.get(id).expect("offscreen target set above"))
     }
 
-    pub fn ensure_composite(
-        &mut self,
-        ctx: &GpuContext,
-        id: &LayerId,
-        slot: u8,
-        width: u32,
-        height: u32,
-        pipelines: &mut crate::wgpu::pipelines::PipelineCache,
-    ) -> Result<&RenderTarget, Diag> {
-        let key = (id.clone(), slot);
-        let reusable = self
-            .composites
-            .get(&key)
-            .is_some_and(|t| t.width == width && t.height == height);
-        if !reusable {
-            if !self.budget_ok(width, height) {
-                return Err(Diag::fatal(code::TARGET, yu_diag::Boundary::Platform)
-                    .with_detail("layer composite target over budget"));
-            }
-            if let Some(old) = self.composites.remove(&key) {
-                pipelines.forget_texture(old.id);
-            }
-            let target = create_target(ctx, width, height, "layer composite")?;
-            self.composites.insert(key.clone(), target);
-        }
-        Ok(self.composites.get(&key).expect("composite target set above"))
-    }
-
     pub fn resource_counts(&self) -> (usize, usize, usize) {
         (self.composites.len(), self.offscreen.len(), self.snapshots.len())
     }
@@ -229,10 +201,6 @@ impl TargetSet {
         for surfaces in self.snapshot_surfaces.values() {
             surfaces.visit_textures(visit);
         }
-    }
-
-    pub fn composite_count(&self) -> usize {
-        self.composites.len()
     }
 
     pub fn allocated_bytes(&self) -> usize {

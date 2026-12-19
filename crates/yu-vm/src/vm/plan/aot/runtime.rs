@@ -16,6 +16,8 @@ use crate::vm::handlers::GOSUB_MAX_CALLS;
 #[cfg(yu_aot)]
 use crate::vm::handlers::NEST_LIMIT;
 #[cfg(yu_aot)]
+use crate::vm::plan::apply::CompiledCgSpans;
+#[cfg(yu_aot)]
 use crate::vm::plan::enter_loop;
 #[cfg(yu_aot)]
 use crate::vm::plan::int_binary;
@@ -50,23 +52,8 @@ pub(super) fn str_parts(
 }
 
 #[cfg(yu_aot)]
-pub(super) fn cg(
-    vm: &mut Vm,
-    st: &ExecState,
-    id: u32,
-    pc: u32,
-    id_start: u32,
-    id_len: u16,
-    idno_start: u32,
-    idno_len: u16,
-    args_start: u32,
-    args_len: u8,
-    file_slot: u8,
-) -> Option<()> {
-    vm.apply_compiled_cg(
-        st, id, pc, id_start, id_len, idno_start, idno_len, args_start, args_len, file_slot,
-    )
-    .then_some(())
+pub(super) fn cg(vm: &mut Vm, st: &ExecState, id: u32, pc: u32, spans: CompiledCgSpans) -> Option<()> {
+    vm.apply_compiled_cg(st, id, pc, spans).then_some(())
 }
 
 #[cfg(yu_aot)]

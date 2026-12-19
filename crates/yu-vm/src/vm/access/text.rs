@@ -19,10 +19,6 @@ impl Vm {
         &self.text.bytes
     }
 
-    pub fn text_flags_ref(&self) -> &[u8] {
-        &self.text.flags
-    }
-
     pub fn text_output_mode(&self) -> u8 {
         self.text.output_mode
     }
@@ -33,10 +29,6 @@ impl Vm {
 
     pub fn text_frame(&self, since: usize) -> yu_model::text::TextFrame {
         self.text.text_frame(since)
-    }
-
-    pub fn text_steps_len(&self) -> usize {
-        self.text.steps_len()
     }
 
     pub fn text_page_clear_seq(&self) -> u64 {
@@ -74,10 +66,6 @@ impl Vm {
 
     pub fn set_text_window(&mut self, size: Option<(i64, i64)>) {
         self.text.set_window(size);
-    }
-
-    pub fn set_text_click(&mut self, click: bool) {
-        self.text.click = click;
     }
 
     pub(crate) fn append_text_for_script(&mut self, script_id: u32, bytes: &[u8]) -> yu_format::Codec {

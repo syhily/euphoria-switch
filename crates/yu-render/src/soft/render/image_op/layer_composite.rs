@@ -8,6 +8,7 @@ use yu_gfx::LayerId;
 use crate::soft::render::Snapshots;
 use crate::soft::render::TextureRef;
 use crate::soft::render::image_op::base_texture::base_texture;
+use crate::soft::render::image_op::source::SourceSurfaceQuery;
 use crate::soft::render::image_op::source::image_source_surface;
 use crate::soft::render::lifecycle::RenderState;
 use crate::soft::texture::TextureStore;
@@ -31,10 +32,12 @@ pub(crate) fn apply_layer_composite(
                 snapshots,
                 frame,
                 st,
-                &image.source,
-                image.source_texture.as_ref(),
-                &image.texts,
-                image.texts_signature,
+                SourceSurfaceQuery {
+                    id: &image.source,
+                    fallback: image.source_texture.as_ref(),
+                    texts: &image.texts,
+                    texts_signature: image.texts_signature,
+                },
             )?;
             let mut lower = match st.texture_overrides.remove(target) {
                 Some(t) => Rc::try_unwrap(t).unwrap_or_else(|rc| (*rc).clone()),

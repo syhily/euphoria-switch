@@ -12,25 +12,41 @@ use crate::ExportFormat;
 use crate::ExportReport;
 use crate::TextProfile;
 use crate::characters::character_variant;
+use crate::characters::extract::CharacterExtractQuery;
 use crate::characters::extract::extract_character_rows;
 use crate::characters::write_character_outputs;
 use crate::read_optional;
 use crate::scenarios::decode_text;
 use crate::text_quoted_segments;
 
+pub(crate) struct ExportCharacterRequest<'a> {
+    pub scripts: &'a [u32],
+    pub table: &'a yscm::CommandTable,
+    pub key: &'a [u8; 4],
+    pub fallback_codec: yu_format::Codec,
+    pub tunnel: Option<&'a yu_format::text::TunnelTable>,
+    pub format: ExportFormat,
+    pub out: &'a Path,
+    pub report: &'a mut ExportReport,
+    pub profile: Option<&'a TextProfile>,
+}
+
 type CharacterRows = (Vec<[String; 8]>, Vec<[String; 5]>);
 pub(crate) fn export_characters(
     source: &dyn DataSource,
-    scripts: &[u32],
-    table: &yscm::CommandTable,
-    key: &[u8; 4],
-    fallback_codec: yu_format::Codec,
-    tunnel: Option<&yu_format::text::TunnelTable>,
-    format: ExportFormat,
-    out: &Path,
-    report: &mut ExportReport,
-    profile: Option<&TextProfile>,
+    params: ExportCharacterRequest<'_>,
 ) -> Result<CharacterRows, Failure> {
+    let ExportCharacterRequest {
+        scripts,
+        table,
+        key,
+        fallback_codec,
+        tunnel,
+        format,
+        out,
+        report,
+        profile,
+    } = params;
     let origin = b"yu-cli export characters";
     let Some(profile) = profile else {
         return Ok((Vec::new(), Vec::new()));
@@ -179,16 +195,18 @@ pub(crate) fn export_characters(
         };
         let (rows, variant_marks) = extract_character_rows(
             &script,
-            &segs.args_data,
-            &variant,
-            &path,
-            row_codec,
-            file_tunnel,
-            entry.index,
-            name_api,
-            mark_api,
-            match_arg,
-            name_arg,
+            CharacterExtractQuery {
+                args: &segs.args_data,
+                variant: &variant,
+                table: &path,
+                codec: row_codec,
+                tunnel: file_tunnel,
+                sid: entry.index,
+                name_api,
+                mark_api,
+                match_arg,
+                name_arg,
+            },
         );
         if rows.is_empty() {
             continue;

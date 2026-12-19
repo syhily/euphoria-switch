@@ -101,15 +101,6 @@ impl TextComposer {
         self.compose_layer_refs_assets(base, &refs, layout, images)
     }
 
-    pub fn compose_layer_refs(
-        &mut self,
-        base: &Texture,
-        draws: &[&TextDraw],
-        layout: Option<&TextLayoutFrame>,
-    ) -> (Option<Texture>, TextPaintStats) {
-        self.compose_layer_refs_assets(base, draws, layout, &BTreeMap::new())
-    }
-
     pub fn compose_layer_refs_assets(
         &mut self,
         base: &Texture,

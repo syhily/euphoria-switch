@@ -13,6 +13,8 @@ use super::scale_op::apply_scale_op;
 use super::transition_op::apply_transition_op;
 use crate::core::ImageCacheKey;
 use crate::soft::render::Snapshots;
+use crate::soft::render::image_op::filters::FilterTargetRegion;
+use crate::soft::render::image_op::scale_op::SoftImageOpContext;
 use crate::soft::render::lifecycle::RenderState;
 use crate::soft::texture::Texture;
 use crate::soft::texture::TextureStore;
@@ -68,16 +70,29 @@ pub(crate) fn apply_image_op(
     if apply_layer_composite(textures, snapshots, frame, image, st, target, target_fallback)? {
         return Ok(());
     }
-    if apply_scale_op(textures, snapshots, frame, image, st, image_cache, target, region)? {
+    if apply_scale_op(
+        &mut SoftImageOpContext {
+            textures: &mut *textures,
+            snapshots,
+            frame,
+            st: &mut *st,
+            image_cache: &mut *image_cache,
+        },
+        image,
+        target,
+        region,
+    )? {
         return Ok(());
     }
     if apply_flip_op(
-        textures,
-        snapshots,
-        frame,
+        &mut SoftImageOpContext {
+            textures,
+            snapshots,
+            frame,
+            st,
+            image_cache,
+        },
         image,
-        st,
-        image_cache,
         target,
         target_fallback,
     )? {
@@ -86,6 +101,17 @@ pub(crate) fn apply_image_op(
     if apply_transition_op(textures, snapshots, frame, image, st, target, target_fallback)? {
         return Ok(());
     }
-    apply_filters(textures, snapshots, frame, image, st, target, target_fallback, region)?;
+    apply_filters(
+        &mut *textures,
+        snapshots,
+        frame,
+        image,
+        &mut *st,
+        FilterTargetRegion {
+            target,
+            target_fallback,
+            region,
+        },
+    )?;
     Ok(())
 }

@@ -8,6 +8,13 @@ use crate::core::Surface;
 use crate::wgpu::device::GpuContext;
 use crate::wgpu::device::code;
 
+pub(crate) struct CopyRegionRect {
+    pub origin_x: u32,
+    pub origin_y: u32,
+    pub width: u32,
+    pub height: u32,
+}
+
 impl ReadbackCache {
     pub(crate) fn record_copy(
         encoder: &mut wgpu::CommandEncoder,
@@ -17,19 +24,33 @@ impl ReadbackCache {
         height: u32,
         padded_row: u64,
     ) -> Result<(), Diag> {
-        Self::record_copy_region(encoder, texture, buffer, 0, 0, width, height, padded_row)
+        Self::record_copy_region(
+            encoder,
+            texture,
+            buffer,
+            CopyRegionRect {
+                origin_x: 0,
+                origin_y: 0,
+                width,
+                height,
+            },
+            padded_row,
+        )
     }
 
     pub(crate) fn record_copy_region(
         encoder: &mut wgpu::CommandEncoder,
         texture: &wgpu::Texture,
         buffer: &wgpu::Buffer,
-        origin_x: u32,
-        origin_y: u32,
-        width: u32,
-        height: u32,
+        params: CopyRegionRect,
         padded_row: u64,
     ) -> Result<(), Diag> {
+        let CopyRegionRect {
+            origin_x,
+            origin_y,
+            width,
+            height,
+        } = params;
         encoder.copy_texture_to_buffer(
             wgpu::TexelCopyTextureInfo {
                 texture,

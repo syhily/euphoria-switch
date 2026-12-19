@@ -24,10 +24,6 @@ impl GfxState {
         self.movie_metas.insert(key.to_vec(), info);
     }
 
-    pub fn movie_meta(&self, key: &[u8]) -> Option<MovieInfo> {
-        self.movie_metas.get(key).copied()
-    }
-
     pub fn set_movie_overlay(&mut self, overlay: Option<MovieOverlay>) {
         if self.movie_overlay == overlay {
             return;

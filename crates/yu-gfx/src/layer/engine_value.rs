@@ -32,14 +32,6 @@ impl EngineValue {
         }
     }
 
-    pub fn as_px(&self) -> Option<i64> {
-        match self {
-            Self::Int(i) => Some(*i),
-            Self::Float(f) if f.is_finite() => Some(f.round() as i64),
-            _ => None,
-        }
-    }
-
     pub fn as_bytes(&self) -> Option<&[u8]> {
         match self {
             Self::Str(b) => Some(b),

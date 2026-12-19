@@ -103,11 +103,6 @@ impl SoftRenderer {
         self.text.glyph_cache_stats()
     }
 
-    #[must_use]
-    pub fn force_font(&self) -> Option<&str> {
-        self.text.force_font()
-    }
-
     pub fn set_force_font(&mut self, family: Option<String>) {
         self.text.set_force_font(family);
     }

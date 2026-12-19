@@ -4,9 +4,8 @@ use std::rc::Rc;
 
 use yu_render::core::Surface;
 
-pub(super) fn frame_digest_env() -> Option<std::io::BufWriter<std::fs::File>> {
-    let path = std::env::var("EUPHORIA_FRAME_DIGEST").ok()?;
-    std::fs::File::create(path).ok().map(std::io::BufWriter::new)
+pub(super) fn frame_digest_writer(path: Option<&std::path::Path>) -> Option<std::io::BufWriter<std::fs::File>> {
+    std::fs::File::create(path?).ok().map(std::io::BufWriter::new)
 }
 
 pub fn vm_store_text(store: &yu_model::value::VariableStore) -> String {
@@ -19,12 +18,12 @@ pub(super) fn write_frame_digest(sink: &mut Option<std::io::BufWriter<std::fs::F
     let Some(file) = sink.as_mut() else {
         return;
     };
-    let digest = crate::sha256::sha256_hex(&surface.rgba);
+    let digest = yu_model::sysvar_abi::sha256_hex(&surface.rgba);
     let mut rgb = Vec::with_capacity(surface.rgba.len() / 4 * 3);
     for pixel in surface.rgba.chunks_exact(4) {
         rgb.extend_from_slice(&pixel[..3]);
     }
-    let rgb_digest = crate::sha256::sha256_hex(&rgb);
+    let rgb_digest = yu_model::sysvar_abi::sha256_hex(&rgb);
     let _ = writeln!(
         file,
         "{{\"frame\":{frame},\"width\":{},\"height\":{},\"digest\":\"{digest}\",\"rgb_digest\":\"{rgb_digest}\"}}",
@@ -35,12 +34,11 @@ pub(super) fn write_frame_digest(sink: &mut Option<std::io::BufWriter<std::fs::F
 
 pub(super) fn dump_frame_surface(
     dir: &std::path::Path,
-    frames: Option<&HashSet<u64>>,
-    all: bool,
+    selection: &crate::engine::FrameSelection,
     frame: u64,
     surface: &Surface,
 ) {
-    if !all && !frames.is_some_and(|set| set.contains(&frame)) {
+    if !selection.contains(frame) {
         return;
     }
     let _ = std::fs::create_dir_all(dir);
@@ -73,19 +71,19 @@ impl Drop for TraceSinkInner {
 }
 
 impl TraceSink {
-    pub(super) fn from_env() -> Option<Self> {
-        let path = std::env::var("EUPHORIA_COMMAND_TRACE").ok();
-        let coverage_path = std::env::var("EUPHORIA_COMMAND_COVERAGE").ok();
-        if path.is_none() && coverage_path.is_none() {
+    pub(super) fn from_config(cfg: &crate::engine::TraceConfig) -> Option<Self> {
+        if !cfg.enabled() {
             return None;
         }
-        let file = path.and_then(|path| std::fs::File::create(path).ok().map(std::io::BufWriter::new));
-        let coverage_file =
-            coverage_path.and_then(|path| std::fs::File::create(path).ok().map(std::io::BufWriter::new));
-        let frame_limit = std::env::var("EUPHORIA_COMMAND_TRACE_FRAMES")
-            .ok()
-            .and_then(|v| v.parse().ok())
-            .unwrap_or(u64::MAX);
+        let file = cfg
+            .command_trace
+            .as_ref()
+            .and_then(|path| std::fs::File::create(path).ok().map(std::io::BufWriter::new));
+        let coverage_file = cfg
+            .command_coverage
+            .as_ref()
+            .and_then(|path| std::fs::File::create(path).ok().map(std::io::BufWriter::new));
+        let frame_limit = cfg.command_trace_frames.unwrap_or(u64::MAX);
         Some(Self(Rc::new(RefCell::new(TraceSinkInner {
             file,
             coverage_file,

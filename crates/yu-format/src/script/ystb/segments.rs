@@ -100,8 +100,18 @@ impl Segments {
         for slot in 0..windows {
             let at = slot * 12;
             let ty = u16::from(self.args_index[at + 2]) | u16::from(self.args_index[at + 3]) << 8;
-            let size = u32::from_le_bytes(self.args_index[at + 4..at + 8].try_into().unwrap()) as usize;
-            let offset = u32::from_le_bytes(self.args_index[at + 8..at + 12].try_into().unwrap()) as usize;
+            let size = u32::from_le_bytes([
+                self.args_index[at + 4],
+                self.args_index[at + 5],
+                self.args_index[at + 6],
+                self.args_index[at + 7],
+            ]) as usize;
+            let offset = u32::from_le_bytes([
+                self.args_index[at + 8],
+                self.args_index[at + 9],
+                self.args_index[at + 10],
+                self.args_index[at + 11],
+            ]) as usize;
             if ty != 0 && size > 0 {
                 let fits = offset.checked_add(size).is_some_and(|v| v <= self.args_data.len());
                 if !fits {

@@ -9,6 +9,8 @@ use yu_format::script::ystl;
 use crate::ExportFormat;
 use crate::ExportOptions;
 use crate::ExportReport;
+use crate::characters::ExportCharacterRequest;
+use crate::characters::RuntimeCharacterExport;
 use crate::characters::export_characters;
 use crate::characters::export_runtime_characters;
 use crate::characters::extract_choice_rows;
@@ -22,6 +24,7 @@ use crate::scenarios::output_rel_prefix;
 use crate::scenarios::text_literal_ok;
 use crate::scenarios::window_payload;
 use crate::text_codec::resolve_text_codec;
+use crate::translate::TranslateJsonRows;
 use crate::translate::safe_name;
 use crate::translate::write_csv;
 use crate::translate::write_manifest;
@@ -241,27 +244,31 @@ pub fn export_project(project: &Project, out: &Path, options: &ExportOptions) ->
 
     let (character_rows, character_marks) = export_characters(
         source.as_ref(),
-        &scripts,
-        &table,
-        &key.bytes,
-        codec,
-        tunnel,
-        options.format,
-        out,
-        &mut report,
-        options.text_profile.as_ref(),
+        ExportCharacterRequest {
+            scripts: &scripts,
+            table: &table,
+            key: &key.bytes,
+            fallback_codec: codec,
+            tunnel,
+            format: options.format,
+            out,
+            report: &mut report,
+            profile: options.text_profile.as_ref(),
+        },
     )?;
     if options.runtime_characters
         && options.format == ExportFormat::Csv
         && let Err(e) = export_runtime_characters(
             project,
             &key.bytes,
-            codec,
-            tunnel,
-            &character_rows,
-            options.runtime_ticks,
-            out,
-            &mut report,
+            RuntimeCharacterExport {
+                codec,
+                tunnel,
+                static_rows: &character_rows,
+                ticks: options.runtime_ticks,
+                out,
+                report: &mut report,
+            },
         )
     {
         report.warnings.push(format!(
@@ -273,15 +280,17 @@ pub fn export_project(project: &Project, out: &Path, options: &ExportOptions) ->
         write_translate_json(
             project,
             out,
-            codec,
-            &report,
-            &text_rows,
-            &scenario_rows,
-            &character_rows,
-            &character_marks,
-            &choice_rows,
-            &literal_rows,
-            options.text_profile.as_ref(),
+            TranslateJsonRows {
+                codec,
+                report: &report,
+                text_rows: &text_rows,
+                scenario_rows: &scenario_rows,
+                character_rows: &character_rows,
+                character_marks: &character_marks,
+                choice_rows: &choice_rows,
+                literal_rows: &literal_rows,
+                profile: options.text_profile.as_ref(),
+            },
         )?;
         return Ok(report);
     }

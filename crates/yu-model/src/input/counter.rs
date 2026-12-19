@@ -95,8 +95,4 @@ impl InputState {
         }
         self.counters.entry(code).or_default().write(value);
     }
-
-    pub fn counter_codes(&self) -> impl Iterator<Item = u16> + '_ {
-        self.counters.keys().copied()
-    }
 }

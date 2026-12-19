@@ -54,37 +54,6 @@ impl Engine {
         std::mem::take(&mut self.sound_diags)
     }
 
-    #[must_use]
-    pub fn sound_clipped_samples(&self) -> u64 {
-        self.sound
-            .as_ref()
-            .map(|sound| yu_sound::SoundState::lock(sound).clipped_samples())
-            .unwrap_or(0)
-    }
-
-    #[must_use]
-    pub fn sound_rt_silence_samples(&self) -> u64 {
-        self.sound
-            .as_ref()
-            .map(|sound| yu_sound::SoundState::lock(sound).rt_silence_samples())
-            .unwrap_or(0)
-    }
-
-    #[must_use]
-    pub fn sound_rt_miss_samples(&self) -> u64 {
-        self.sound
-            .as_ref()
-            .map(|sound| yu_sound::SoundState::lock(sound).rt_miss_samples())
-            .unwrap_or(0)
-    }
-
-    pub fn sound_snapshot(&self) -> Vec<yu_sound::state::SoundSnapshot> {
-        self.sound
-            .as_ref()
-            .map(|state| yu_sound::SoundState::lock(state).snapshot())
-            .unwrap_or_default()
-    }
-
     pub fn sound_layers(&self) -> usize {
         self.sound
             .as_ref()

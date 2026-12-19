@@ -5,10 +5,6 @@ use crate::state::SoundState;
 use crate::stream::LEAD_MS;
 
 impl SoundState {
-    pub fn prefetch_now(&mut self) {
-        self.prefetch_layers();
-    }
-
     pub(super) fn prefetch_layers(&mut self) {
         let started = std::time::Instant::now();
         for layer in self.layers.values() {

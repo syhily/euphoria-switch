@@ -117,19 +117,13 @@ pub(crate) fn boot(project: &Project, opts: &EngineOptions) -> CliResult<BootBun
     crate::host_ui::report_boot_progress("tables", "loading scripts and tables…");
     let mut vm =
         Vm::boot_with_aux(source, Some(aux), boot).map_err(|d| Failure::runtime(format!("boot failed: {d}")))?;
-    if let Some(capacity) = std::env::var("EUPHORIA_EVENT_CAPACITY")
-        .ok()
-        .and_then(|value| value.parse::<usize>().ok())
-    {
+    if let Some(capacity) = opts.trace.event_capacity {
         vm = vm.with_event_capacity(capacity);
     }
-    if let Some(limit) = std::env::var("EUPHORIA_VM_COMMAND_LIMIT")
-        .ok()
-        .and_then(|value| value.parse::<u64>().ok())
-    {
+    if let Some(limit) = opts.trace.command_limit {
         vm.set_command_limit(Some(limit));
     }
-    if std::env::var_os("EUPHORIA_COMMAND_TRACE_STATE_VM").is_some() {
+    if opts.trace.command_trace_state_vm {
         vm.set_command_state_recording(true);
     }
     crate::host_ui::report_boot_progress("vm", "initializing the VM…");
@@ -177,7 +171,7 @@ pub(crate) fn boot(project: &Project, opts: &EngineOptions) -> CliResult<BootBun
             gfx.try_borrow().ok().and_then(|g| g.text_layer_surface(id))
         })));
     }
-    let mut gfx_host = GfxHost::new(state.clone());
+    let mut gfx_host = GfxHost::with_trace_config(state.clone(), opts.trace.gfx.clone());
     if let Ok(source) = project.open_source() {
         let sampler = Rc::new(RefCell::new(TextureStore::new_with_tuning(
             source,
@@ -211,7 +205,7 @@ pub(crate) fn boot(project: &Project, opts: &EngineOptions) -> CliResult<BootBun
     } else {
         None
     };
-    let trace = TraceSink::from_env();
+    let trace = TraceSink::from_config(&opts.trace);
     let gfx_host: Box<dyn yu_model::event::GraphicsHost> = match trace.clone() {
         Some(sink) => Box::new(TraceHost {
             inner: Box::new(gfx_host),

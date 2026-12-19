@@ -20,9 +20,9 @@ impl Vm {
             return Err(windows_error(cmd, "the declare command is missing its variable window").into());
         }
         let ty = match cmd.name.as_str() {
-            "INT" | "S_INT" => ElemType::Int,
-            "FLT" | "S_FLT" => ElemType::Float,
-            "STR" | "S_STR" => ElemType::Str,
+            "INT" => ElemType::Int,
+            "FLT" => ElemType::Float,
+            "STR" => ElemType::Str,
             _ => unreachable!(),
         };
 

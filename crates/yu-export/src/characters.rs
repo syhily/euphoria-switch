@@ -4,8 +4,10 @@ mod runtime;
 
 use std::path::Path;
 
+pub(super) use export::ExportCharacterRequest;
 pub(super) use export::export_characters;
 pub(super) use extract::extract_choice_rows;
+pub(super) use runtime::RuntimeCharacterExport;
 pub(super) use runtime::export_runtime_characters;
 use yu_engine::Failure;
 

@@ -1,5 +1,6 @@
 mod compiled;
 
+pub(crate) use compiled::CompiledCgSpans;
 use yu_model::value::VarRef;
 
 use crate::vm::LabelTarget;

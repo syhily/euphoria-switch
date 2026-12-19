@@ -30,6 +30,7 @@ pub use frame::Viewport;
 pub use frame::WindowState;
 pub use frame::probe_order_from_codes;
 pub use host::GfxHost;
+pub use host::GfxTraceConfig;
 pub use host::LayerCapture;
 pub use layer::Affine;
 pub use layer::BlendConfidence;

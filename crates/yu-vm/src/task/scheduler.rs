@@ -52,11 +52,6 @@ impl Scheduler {
             .count()
     }
 
-    pub fn with_pump_cap(mut self, cap: Option<usize>) -> Self {
-        self.pump_cap = cap;
-        self
-    }
-
     pub fn set_pump_cap(&mut self, cap: Option<usize>) {
         self.pump_cap = cap;
     }
@@ -87,16 +82,6 @@ impl Scheduler {
         }
     }
 
-    pub fn set_enabled(&mut self, id: &str, enabled: bool) -> bool {
-        match self.nodes.iter_mut().find(|n| n.id == id) {
-            Some(n) => {
-                n.enabled = enabled;
-                true
-            }
-            None => false,
-        }
-    }
-
     pub fn nodes(&self) -> &[TaskNode] {
         &self.nodes
     }
@@ -111,10 +96,6 @@ impl Scheduler {
 
     pub fn find_by_id(&self, id: &str) -> Option<&TaskNode> {
         self.nodes.iter().find(|n| n.id == id && !n.finished)
-    }
-
-    pub fn main_node(&self) -> Option<&TaskNode> {
-        self.nodes.iter().find(|n| n.main && !n.finished)
     }
 
     pub fn frame(&self) -> u64 {

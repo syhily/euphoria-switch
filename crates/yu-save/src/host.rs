@@ -32,12 +32,6 @@ impl SaveHost {
         state.apply_event(ev, &self.yscm);
     }
 
-    pub fn apply_events<'a>(&self, events: impl IntoIterator<Item = &'a VmEvent>) {
-        for ev in events {
-            self.apply_event(ev);
-        }
-    }
-
     fn lock(&self) -> std::sync::MutexGuard<'_, SaveState> {
         self.state.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
     }

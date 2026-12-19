@@ -9,6 +9,16 @@ use wgpu_types as wgt;
 
 use crate::write_glsl;
 
+pub struct StageBuildOptions<'a> {
+    pub entry_point: &'a str,
+    pub constants: &'a PipelineConstants,
+    pub slots: &'a [Box<[u8]>],
+    pub base_binding_map: &'a glsl::BindingMap,
+    pub zero_initialize_workgroup_memory: bool,
+    pub last_unit: u8,
+    pub sampling: &'a mut StageSampling,
+}
+
 const SPLIT_GROUP: u32 = 0xffff;
 
 type ReusedUnit = (
@@ -182,14 +192,17 @@ pub fn build_stage(
     module: &naga::Module,
     info: &naga::valid::ModuleInfo,
     stage: naga::ShaderStage,
-    entry_point: &str,
-    constants: &PipelineConstants,
-    slots: &[Box<[u8]>],
-    base_binding_map: &glsl::BindingMap,
-    zero_initialize_workgroup_memory: bool,
-    last_unit: u8,
-    sampling: &mut StageSampling,
+    params: StageBuildOptions<'_>,
 ) -> Result<StageOutput, String> {
+    let StageBuildOptions {
+        entry_point,
+        constants,
+        slots,
+        base_binding_map,
+        zero_initialize_workgroup_memory,
+        last_unit,
+        sampling,
+    } = params;
     let slot_of = |br: &naga::ResourceBinding| -> Result<u8, String> {
         slots
             .get(br.group as usize)

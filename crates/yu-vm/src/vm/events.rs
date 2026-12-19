@@ -18,16 +18,8 @@ impl Vm {
         std::mem::take(&mut self.events)
     }
 
-    pub fn drain_events(&mut self, out: &mut Vec<VmEvent>) {
-        out.append(&mut self.events);
-    }
-
     pub fn events_dropped(&self) -> u64 {
         self.events_dropped
-    }
-
-    pub fn event_jsonl(&self) -> String {
-        yu_model::json::to_jsonl(&self.events)
     }
 
     pub fn diags(&self) -> &[Diag] {
@@ -36,10 +28,6 @@ impl Vm {
 
     pub fn take_diags(&mut self) -> Vec<Diag> {
         std::mem::take(&mut self.diags)
-    }
-
-    pub fn clear_diags(&mut self) {
-        self.diags.clear();
     }
 
     pub fn script_errors(&self) -> &[String] {

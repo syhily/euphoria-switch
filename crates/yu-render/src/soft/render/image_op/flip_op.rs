@@ -1,7 +1,5 @@
-use std::collections::BTreeMap;
 use std::rc::Rc;
 
-use yu_gfx::CompositorFrame;
 use yu_gfx::ImageAction;
 use yu_gfx::ImageOp;
 use yu_gfx::LayerId;
@@ -12,23 +10,21 @@ use crate::soft::ImageOpSig;
 use crate::soft::imageop::apply_horizontal;
 use crate::soft::imageop::apply_reverse;
 use crate::soft::imageop::apply_vertical;
-use crate::soft::render::Snapshots;
 use crate::soft::render::TextureRef;
 use crate::soft::render::image_op::base_texture::base_texture;
-use crate::soft::render::lifecycle::RenderState;
-use crate::soft::texture::Texture;
-use crate::soft::texture::TextureStore;
+use crate::soft::render::image_op::scale_op::SoftImageOpContext;
 
 pub(crate) fn apply_flip_op(
-    textures: &mut TextureStore,
-    snapshots: &Snapshots,
-    frame: &CompositorFrame,
+    ctx: &mut SoftImageOpContext<'_, '_>,
     image: &ImageOp,
-    st: &mut RenderState,
-    image_cache: &mut BTreeMap<ImageCacheKey, Rc<Texture>>,
     target: &LayerId,
     target_fallback: Option<&TextureRef>,
 ) -> Result<bool, String> {
+    let textures = &mut *ctx.textures;
+    let snapshots = ctx.snapshots;
+    let frame = ctx.frame;
+    let st = &mut *ctx.st;
+    let image_cache = &mut *ctx.image_cache;
     {
         if matches!(
             image.action,

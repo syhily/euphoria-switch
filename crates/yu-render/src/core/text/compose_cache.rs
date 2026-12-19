@@ -16,40 +16,34 @@ use crate::core::text::content_hash_rgba;
 use crate::core::text::hash::incremental_identity;
 use crate::core::texture::Texture;
 
-impl TextComposer {
-    pub fn compose_layer_cached<E>(
-        &mut self,
-        layer: &LayerId,
-        revision: u64,
-        base_key: u64,
-        base_dims: (u32, u32),
-        draws: &[&TextDraw],
-        layout: Option<&TextLayoutFrame>,
-        resolve_base: impl FnOnce() -> Result<Rc<Texture>, E>,
-    ) -> Result<(Option<ComposedLayer>, TextPaintStats), E> {
-        self.compose_layer_cached_assets(
-            layer,
-            revision,
-            base_key,
-            base_dims,
-            draws,
-            layout,
-            &BTreeMap::new(),
-            resolve_base,
-        )
-    }
+pub(crate) struct CachedDrawsInput<'p> {
+    pub base_key: u64,
+    pub base_dims: (u32, u32),
+    pub draws: &'p [&'p TextDraw],
+}
 
+pub struct LayerComposeInput<'p> {
+    pub base_key: u64,
+    pub base_dims: (u32, u32),
+    pub draws: &'p [&'p TextDraw],
+    pub layout: Option<&'p TextLayoutFrame>,
+}
+
+impl TextComposer {
     pub fn compose_layer_cached_assets<E>(
         &mut self,
         layer: &LayerId,
         revision: u64,
-        base_key: u64,
-        base_dims: (u32, u32),
-        draws: &[&TextDraw],
-        layout: Option<&TextLayoutFrame>,
+        params: LayerComposeInput<'_>,
         images: &BTreeMap<Vec<u8>, Rc<Texture>>,
         resolve_base: impl FnOnce() -> Result<Rc<Texture>, E>,
     ) -> Result<(Option<ComposedLayer>, TextPaintStats), E> {
+        let LayerComposeInput {
+            base_key,
+            base_dims,
+            draws,
+            layout,
+        } = params;
         if layout.is_some() && !draws.is_empty() {
             self.forget_compose_cache(layer);
             let base = resolve_base()?;
@@ -65,19 +59,32 @@ impl TextComposer {
         if let Some(layout) = layout {
             return self.compose_layer_cached_layout(layer, revision, base_key, base_dims, layout, resolve_base);
         }
-        self.compose_layer_cached_draws(layer, revision, base_key, base_dims, draws, images, resolve_base)
+        self.compose_layer_cached_draws(
+            layer,
+            revision,
+            CachedDrawsInput {
+                base_key,
+                base_dims,
+                draws,
+            },
+            images,
+            resolve_base,
+        )
     }
 
     pub(crate) fn compose_layer_cached_draws<E>(
         &mut self,
         layer: &LayerId,
         revision: u64,
-        base_key: u64,
-        base_dims: (u32, u32),
-        draws: &[&TextDraw],
+        params: CachedDrawsInput<'_>,
         images: &BTreeMap<Vec<u8>, Rc<Texture>>,
         resolve_base: impl FnOnce() -> Result<Rc<Texture>, E>,
     ) -> Result<(Option<ComposedLayer>, TextPaintStats), E> {
+        let CachedDrawsInput {
+            base_key,
+            base_dims,
+            draws,
+        } = params;
         if draws.is_empty() {
             return Ok((None, TextPaintStats::default()));
         }

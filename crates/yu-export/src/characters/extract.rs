@@ -4,19 +4,35 @@ use crate::scenarios::decode_text;
 use crate::scenarios::group_literals;
 use crate::scenarios::window_payload;
 
+pub(crate) struct CharacterExtractQuery<'a> {
+    pub args: &'a [u8],
+    pub variant: &'a str,
+    pub table: &'a str,
+    pub codec: yu_format::Codec,
+    pub tunnel: Option<&'a yu_format::text::TunnelTable>,
+    pub sid: u32,
+    pub name_api: &'a str,
+    pub mark_api: &'a str,
+    pub match_arg: usize,
+    pub name_arg: usize,
+}
+
 pub(crate) fn extract_character_rows(
     script: &yu_format::script::ystb::DecodedScript,
-    args: &[u8],
-    variant: &str,
-    table: &str,
-    codec: yu_format::Codec,
-    tunnel: Option<&yu_format::text::TunnelTable>,
-    sid: u32,
-    name_api: &str,
-    mark_api: &str,
-    match_arg: usize,
-    name_arg: usize,
+    params: CharacterExtractQuery<'_>,
 ) -> (Vec<[String; 8]>, Vec<[String; 5]>) {
+    let CharacterExtractQuery {
+        args,
+        variant,
+        table,
+        codec,
+        tunnel,
+        sid,
+        name_api,
+        mark_api,
+        match_arg,
+        name_arg,
+    } = params;
     let mut rows = Vec::new();
     let mut marks = Vec::new();
     let mut index = 0u32;

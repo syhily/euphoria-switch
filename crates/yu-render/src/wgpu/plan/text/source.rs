@@ -12,6 +12,7 @@ use crate::core::TextComposer;
 use crate::core::Texture;
 use crate::core::TextureStore;
 use crate::core::report::code_diag;
+use crate::core::text::LayerComposeInput;
 use crate::wgpu::device::GpuContext;
 use crate::wgpu::passes::Accum;
 use crate::wgpu::passes::merge_text_stats;
@@ -78,10 +79,21 @@ pub(crate) fn source_with_texts(
     fnv_mix(&mut base_key, surfaces.raw_identity(id).unwrap_or(source.hash));
     let refs: Vec<&yu_gfx::TextDraw> = texts.iter().collect();
     let images = text_images_for_draws(textures, &refs);
-    let composed = text.compose_layer_cached_assets(&key, signature, base_key, dims, &refs, None, &images, || {
-        source_text_cpu_base(ctx, layers, textures, contents, id, fallback, &source)
-            .map(|(texture, _)| Rc::new(texture))
-    });
+    let composed = text.compose_layer_cached_assets(
+        &key,
+        signature,
+        LayerComposeInput {
+            base_key,
+            base_dims: dims,
+            draws: &refs,
+            layout: None,
+        },
+        &images,
+        || {
+            source_text_cpu_base(ctx, layers, textures, contents, id, fallback, &source)
+                .map(|(texture, _)| Rc::new(texture))
+        },
+    );
     let (composed, stats) = match composed {
         Ok(value) => value,
         Err(reason) => {

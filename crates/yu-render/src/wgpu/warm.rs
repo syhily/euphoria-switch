@@ -93,14 +93,6 @@ impl WgpuRenderer {
         self.targets.set_defer_enabled(enabled);
     }
 
-    pub fn defer_snapshots_enabled(&self) -> bool {
-        self.targets.defer_enabled()
-    }
-
-    pub fn set_force_bilinear_scale(&mut self, enabled: bool) {
-        self.force_bilinear_scale = enabled;
-    }
-
     pub fn refresh_snapshot_registry(&self) {
         let rev = self.targets.snapshot_rev();
         if self.snapshot_registry_rev.get() == rev {
@@ -131,11 +123,6 @@ impl WgpuRenderer {
     #[must_use]
     pub fn glyph_cache_stats(&self) -> Option<yu_font::CacheStats> {
         self.text.glyph_cache_stats()
-    }
-
-    #[must_use]
-    pub fn force_font(&self) -> Option<&str> {
-        self.text.force_font()
     }
 
     pub fn set_force_font(&mut self, family: Option<String>) {

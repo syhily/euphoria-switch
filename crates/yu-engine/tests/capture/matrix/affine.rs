@@ -25,16 +25,21 @@ pub(super) fn contains_sized(x: i64, y: i64, dx: i64, dy: i64, source: (usize, u
     (0..source.0 as i64 * scale.0.abs()).contains(&sx) && (0..source.1 as i64 * scale.1.abs()).contains(&sy)
 }
 
+pub(super) struct SamplePos {
+    pub x: i64,
+    pub y: i64,
+    pub dx: i64,
+    pub dy: i64,
+}
+
 pub(super) fn sample_sized(
     source: &[[u8; 4]],
     source_size: (usize, usize),
-    x: i64,
-    y: i64,
-    dx: i64,
-    dy: i64,
+    pos: SamplePos,
     scale: (i64, i64),
     linear: bool,
 ) -> [u8; 4] {
+    let SamplePos { x, y, dx, dy } = pos;
     let dw = source_size.0 as i64 * scale.0.abs();
     let dh = source_size.1 as i64 * scale.1.abs();
     let sx = if scale.0 < 0 { x - dx - 1 } else { dx - x };
@@ -73,7 +78,7 @@ pub(super) fn sample_sized(
 }
 
 pub(super) fn sample(source: &[[u8; 4]], x: i64, y: i64, dx: i64, dy: i64, scale: (i64, i64), linear: bool) -> [u8; 4] {
-    sample_sized(source, (2, 2), x, y, dx, dy, scale, linear)
+    sample_sized(source, (2, 2), SamplePos { x, y, dx, dy }, scale, linear)
 }
 
 fn sequence(size: (usize, usize), screen: bool, crop: bool, scale: (i64, i64), attrs: bool, rgb: u32) -> Vec<Step> {

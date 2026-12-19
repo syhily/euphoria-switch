@@ -22,6 +22,7 @@ use crate::wgpu::passes::DrawKind;
 use crate::wgpu::passes::PlannedPass;
 use crate::wgpu::passes::pick_filter;
 use crate::wgpu::passes::push_quad_uv;
+use crate::wgpu::passes::quads::QuadRectF;
 use crate::wgpu::passes::status_reason;
 use crate::wgpu::pipelines::PipelineCache;
 use crate::wgpu::surfaces::Contents;
@@ -182,11 +183,13 @@ impl Planner<'_> {
                     self.vertices,
                     self.dst_width,
                     self.dst_height,
-                    x,
-                    y,
-                    draw_w,
-                    draw_h,
-                    sa,
+                    QuadRectF {
+                        x,
+                        y,
+                        width: draw_w,
+                        height: draw_h,
+                        alpha: sa,
+                    },
                     draw_uv,
                 );
             }

@@ -1,5 +1,4 @@
 use crate::text::DEFAULT_FONT_SIZE;
-use crate::text::TextFontRequest;
 use crate::text::TextStroke;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
@@ -64,29 +63,10 @@ impl TextStyle {
         self.draw_mode = self.draw_mode.clamp(0, 1);
     }
 
-    pub fn cell_width(&self, full: bool) -> i64 {
-        let sx = if self.size_x == 0 {
-            DEFAULT_FONT_SIZE
-        } else {
-            self.size_x
-        };
-        if full { sx } else { sx / 2 }
-    }
-
     pub fn line_height(&self) -> i64 {
         if let Some(v) = self.line_spacing {
             return v;
         }
         if self.size_y == 0 { 20 } else { self.size_y }
-    }
-
-    pub fn font_request(&self) -> TextFontRequest {
-        if let Some(name) = &self.name {
-            TextFontRequest::Name(name.clone())
-        } else if let Some(no) = self.font_no {
-            TextFontRequest::No(no)
-        } else {
-            TextFontRequest::Default
-        }
     }
 }

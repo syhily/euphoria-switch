@@ -9,6 +9,17 @@ use crate::engine::Engine;
 use crate::engine::trace::dump_frame_surface;
 use crate::engine::trace::write_frame_digest;
 
+#[derive(Clone, Debug)]
+pub(crate) struct TickTimingMarks {
+    pub t_after_movie: std::time::Duration,
+    pub t_after_preload: std::time::Duration,
+    pub tick_preload_ms: f64,
+    pub t_vm: std::time::Duration,
+    pub before_vm: std::time::Duration,
+    pub pump_ms: f64,
+    pub commands_pumped: u64,
+}
+
 type StageRenderOutput = crate::CliResult<(
     yu_gfx::CompositorFrame,
     f64,
@@ -25,14 +36,17 @@ impl Engine {
         text_frame: Option<yu_model::text::TextFrame>,
         skip_frame: bool,
         tick_started: std::time::Instant,
-        t_after_movie: std::time::Duration,
-        t_after_preload: std::time::Duration,
-        tick_preload_ms: f64,
-        t_vm: std::time::Duration,
-        before_vm: std::time::Duration,
-        pump_ms: f64,
-        commands_pumped: u64,
+        params: TickTimingMarks,
     ) -> StageRenderOutput {
+        let TickTimingMarks {
+            t_after_movie,
+            t_after_preload,
+            tick_preload_ms,
+            t_vm,
+            before_vm,
+            pump_ms,
+            commands_pumped,
+        } = params;
         {
             let state = self
                 .state
@@ -140,13 +154,7 @@ impl Engine {
         write_frame_digest(&mut self.frame_digest, self.frame, &surface);
         self.write_vm_digest(self.frame);
         if let Some(dir) = &self.frame_dump_dir {
-            dump_frame_surface(
-                dir,
-                self.frame_dump_frames.as_ref(),
-                self.frame_dump_all,
-                self.frame,
-                &surface,
-            );
+            dump_frame_surface(dir, &self.frame_dump_selection, self.frame, &surface);
         }
         self.last_screen = screen;
         let render_ms = render_started.elapsed().as_secs_f64() * 1000.0;

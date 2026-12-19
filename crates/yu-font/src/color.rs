@@ -48,11 +48,6 @@ impl Rgb {
             b: f(self.b, other.b),
         }
     }
-
-    #[must_use]
-    pub const fn as_u32(self) -> u32 {
-        self.to_rgb_u32()
-    }
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
@@ -69,11 +64,6 @@ impl Rgba {
     #[must_use]
     pub const fn new(r: u8, g: u8, b: u8, a: u8) -> Self {
         Self { r, g, b, a }
-    }
-
-    #[must_use]
-    pub const fn from_rgb(c: Rgb) -> Self {
-        Self::new(c.r, c.g, c.b, 255)
     }
 
     #[must_use]

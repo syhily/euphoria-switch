@@ -19,11 +19,6 @@ impl Engine {
         self.renderer.glyph_cache_stats()
     }
 
-    #[must_use]
-    pub fn forced_font(&self) -> Option<&str> {
-        self.renderer.force_font()
-    }
-
     pub fn set_force_font(&mut self, family: Option<String>) {
         self.renderer.set_force_font(family);
     }

@@ -1,5 +1,13 @@
 use crate::core::texture::Texture;
 
+#[derive(Clone, Copy, Debug)]
+pub struct BlitRect {
+    pub x0: i64,
+    pub y0: i64,
+    pub x1: i64,
+    pub y1: i64,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Surface {
     pub width: u32,
@@ -73,19 +81,11 @@ pub fn alloc_filled_rgba(pixel_count: usize, rgba: [u8; 4]) -> Vec<u8> {
 }
 
 pub fn blit(src: &Surface, dst: &mut Surface, x0: i64, y0: i64, x1: i64, y1: i64) {
-    blit_rgba(src.width, src.height, &src.rgba, dst, x0, y0, x1, y1);
+    blit_rgba(src.width, src.height, &src.rgba, dst, BlitRect { x0, y0, x1, y1 });
 }
 
-pub fn blit_rgba(
-    src_width: u32,
-    src_height: u32,
-    src_rgba: &[u8],
-    dst: &mut Surface,
-    x0: i64,
-    y0: i64,
-    x1: i64,
-    y1: i64,
-) {
+pub fn blit_rgba(src_width: u32, src_height: u32, src_rgba: &[u8], dst: &mut Surface, rect: BlitRect) {
+    let BlitRect { x0, y0, x1, y1 } = rect;
     if x1 < x0 || y1 < y0 || src_width == 0 || src_height == 0 {
         return;
     }

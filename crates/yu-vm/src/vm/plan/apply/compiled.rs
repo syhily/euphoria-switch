@@ -11,6 +11,17 @@ use crate::vm::plan::CgActPlan;
 use crate::vm::plan::CgArg;
 use crate::vm::plan::VarInfoKind;
 
+#[derive(Clone, Debug)]
+pub(crate) struct CompiledCgSpans {
+    pub id_start: u32,
+    pub id_len: u16,
+    pub idno_start: u32,
+    pub idno_len: u16,
+    pub args_start: u32,
+    pub args_len: u8,
+    pub file_slot: u8,
+}
+
 impl Vm {
     pub(crate) fn eval_compiled_cg_arg(&self, st: &ExecState, script_id: u32, arg: &CgArg) -> Option<ArgValue> {
         let table = self.compiled.get(script_id as usize)?.as_ref()?;
@@ -161,14 +172,17 @@ impl Vm {
         st: &ExecState,
         script_id: u32,
         pc: u32,
-        id_start: u32,
-        id_len: u16,
-        idno_start: u32,
-        idno_len: u16,
-        args_start: u32,
-        args_len: u8,
-        file_slot: u8,
+        params: CompiledCgSpans,
     ) -> bool {
+        let CompiledCgSpans {
+            id_start,
+            id_len,
+            idno_start,
+            idno_len,
+            args_start,
+            args_len,
+            file_slot,
+        } = params;
         if self.graphics_host.is_none() {
             return false;
         }

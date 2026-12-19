@@ -23,6 +23,7 @@ struct Compiler(*mut core::ffi::c_void);
 
 impl Drop for Compiler {
     fn drop(&mut self) {
+        // SAFETY: self.0 is a live handle from uam_create_compiler and is freed exactly once here.
         unsafe { uam_free_compiler(self.0) };
     }
 }
@@ -38,7 +39,7 @@ fn worker() -> &'static Mutex<mpsc::Sender<Job>> {
             .stack_size(8 << 20)
             .spawn(move || {
                 for (stage, glsl, reply) in rx {
-                    let _ = reply.send(unsafe { compile_here(stage, &glsl) });
+                    let _ = reply.send(compile_here(stage, &glsl));
                 }
             })
             .expect("uam thread");
@@ -46,15 +47,19 @@ fn worker() -> &'static Mutex<mpsc::Sender<Job>> {
     })
 }
 
-unsafe fn compile_here(stage: StageKind, glsl: &CStr) -> Result<Vec<u8>, String> {
+fn compile_here(stage: StageKind, glsl: &CStr) -> Result<Vec<u8>, String> {
+    // SAFETY: stage is a valid libuam stage enum value.
     let compiler = Compiler(unsafe { uam_create_compiler(stage as i32) });
     if compiler.0.is_null() {
         return Err(String::from("uam_create_compiler failed"));
     }
+    // SAFETY: compiler.0 is non-null and owned by Compiler; glsl is a NUL-terminated string that outlives the call.
     if !unsafe { uam_compile_dksh(compiler.0, glsl.as_ptr()) } {
         return Err(String::from("libuam rejected the GLSL; its diagnostics are on stderr"));
     }
+    // SAFETY: compilation succeeded on compiler.0, so uam_get_code_size returns the exact output byte count.
     let mut dksh = vec![0u8; unsafe { uam_get_code_size(compiler.0) }];
+    // SAFETY: dksh has length uam_get_code_size(compiler.0) and compiler.0 stays alive for the write.
     unsafe { uam_write_code(compiler.0, dksh.as_mut_ptr().cast()) };
     Ok(dksh)
 }
@@ -64,7 +69,7 @@ pub fn compile(stage: StageKind, glsl: &str) -> Result<Vec<u8>, String> {
     let (tx, rx) = mpsc::channel();
     worker()
         .lock()
-        .unwrap()
+        .map_err(|_| String::from("uam worker mutex poisoned"))?
         .send((stage, glsl, tx))
         .map_err(|_| String::from("uam thread gone"))?;
     rx.recv().map_err(|_| String::from("uam thread gone"))?

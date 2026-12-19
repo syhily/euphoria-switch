@@ -1,6 +1,7 @@
 use naga::back::PipelineConstants;
 use wgpu::BindGroupLayoutEntry;
 use yu_gfx::BlendMode;
+use yu_shader::pipeline::StageBuildOptions;
 
 use crate::wgpu::layout_entries;
 use crate::wgpu::pipelines::blend_state;
@@ -259,13 +260,15 @@ pub fn collect_program_stages(programs: &[PipelineProgram]) -> Result<Vec<yu_sha
                 &parsed,
                 &info,
                 st.stage,
-                st.entry_point,
-                &st.constants,
-                &slots,
-                &binding_map,
-                true,
-                DEKO3D_LAST_TEXTURE_UNIT,
-                &mut sampling,
+                StageBuildOptions {
+                    entry_point: st.entry_point,
+                    constants: &st.constants,
+                    slots: &slots,
+                    base_binding_map: &binding_map,
+                    zero_initialize_workgroup_memory: true,
+                    last_unit: DEKO3D_LAST_TEXTURE_UNIT,
+                    sampling: &mut sampling,
+                },
             )
             .map_err(|e| format!("{} / {}: {e}", program.name, st.entry_point))?;
             by_key.entry(out.key.clone()).or_insert(out);

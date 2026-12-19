@@ -20,16 +20,25 @@ use crate::soft::render::text::compose_source_texts;
 use crate::soft::render::text::source_text_base_key;
 use crate::soft::texture::TextureStore;
 
+pub(crate) struct FilterTargetRegion<'p> {
+    pub target: &'p LayerId,
+    pub target_fallback: Option<&'p TextureRef>,
+    pub region: Option<(i64, i64, i64, i64)>,
+}
+
 pub(crate) fn apply_filters(
     textures: &mut TextureStore,
     snapshots: &Snapshots,
     frame: &CompositorFrame,
     image: &ImageOp,
     st: &mut RenderState,
-    target: &LayerId,
-    target_fallback: Option<&TextureRef>,
-    region: Option<(i64, i64, i64, i64)>,
+    params: FilterTargetRegion<'_>,
 ) -> Result<bool, String> {
+    let FilterTargetRegion {
+        target,
+        target_fallback,
+        region,
+    } = params;
     {
         let filter_from_source =
             image.target.as_ref().is_some_and(|t| t != &image.source) && image.action.is_in_place_filter();

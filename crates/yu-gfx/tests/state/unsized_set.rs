@@ -6,6 +6,7 @@ use yu_gfx::op::CopyKind;
 use yu_gfx::op::Op;
 use yu_gfx::pass::PassTarget;
 use yu_gfx::path;
+use yu_gfx::state::CopyOffsetPair;
 use yu_test_support::evidence;
 
 use crate::support::add;
@@ -191,7 +192,17 @@ fn unsized_set_is_never_composed() {
     );
     let source = path::normalize(b"A", None, false).path;
     let dest = path::normalize(b"G/A", None, false).path;
-    st.cgact_copy(CopyKind::Copy2, &source, &dest, None, None, None, None);
+    st.cgact_copy(
+        CopyKind::Copy2,
+        &source,
+        &dest,
+        CopyOffsetPair {
+            x: None,
+            y: None,
+            x2: None,
+            y2: None,
+        },
+    );
     assert!(
         !st.nodes.contains_key(&dest),
         "CGACT does not create an implicit parent set"

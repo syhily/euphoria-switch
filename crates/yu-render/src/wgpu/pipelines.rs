@@ -9,6 +9,9 @@ mod transform;
 
 use std::collections::BTreeMap;
 
+pub(crate) use composite::AnchorTransitionParams;
+pub(crate) use composite::CompositeBindParams;
+pub(crate) use composite::LayerMergeBindParams;
 use yu_gfx::BlendMode;
 use yu_gfx::FilterMode;
 

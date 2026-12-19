@@ -7,6 +7,30 @@ use crate::wgpu::pipelines::TARGET_FORMAT;
 use crate::wgpu::pipelines::layout::fullscreen_pipeline;
 use crate::wgpu::pipelines::layout::primitive_state;
 
+pub struct LayerMergeBindParams {
+    pub src_layer_alpha: u32,
+    pub dst_layer_alpha: u32,
+    pub origin: (u32, u32),
+    pub dx: i32,
+    pub dy: i32,
+}
+
+pub struct CompositeBindParams {
+    pub mode: u32,
+    pub src_layer_alpha: u32,
+    pub dst_layer_alpha: u32,
+    pub dx: i32,
+    pub dy: i32,
+}
+
+pub struct AnchorTransitionParams {
+    pub mode: u32,
+    pub dx: i32,
+    pub dy: i32,
+    pub set: i32,
+    pub set2: i32,
+}
+
 impl PipelineCache {
     pub fn ensure_layer_merge_pipeline(&mut self, ctx: &GpuContext) -> Result<(), Diag> {
         if self.layer_merge_pipeline.is_some() {
@@ -97,12 +121,15 @@ impl PipelineCache {
         from: &wgpu::TextureView,
         to: &wgpu::TextureView,
         mask: &wgpu::TextureView,
-        mode: u32,
-        dx: i32,
-        dy: i32,
-        set: i32,
-        set2: i32,
+        params: AnchorTransitionParams,
     ) -> Result<wgpu::BindGroup, Diag> {
+        let AnchorTransitionParams {
+            mode,
+            dx,
+            dy,
+            set,
+            set2,
+        } = params;
         let uniform = [
             mode,
             dx as u32,
@@ -158,12 +185,15 @@ impl PipelineCache {
         ctx: &GpuContext,
         lower: &wgpu::TextureView,
         upper: &wgpu::TextureView,
-        mode: u32,
-        src_layer_alpha: u32,
-        dst_layer_alpha: u32,
-        dx: i32,
-        dy: i32,
+        params: CompositeBindParams,
     ) -> Result<wgpu::BindGroup, Diag> {
+        let CompositeBindParams {
+            mode,
+            src_layer_alpha,
+            dst_layer_alpha,
+            dx,
+            dy,
+        } = params;
         let uniform = [mode, src_layer_alpha, dst_layer_alpha, dx as u32, dy as u32, 0, 0, 0];
         let buffer = wgpu::util::DeviceExt::create_buffer_init(
             &ctx.device,
@@ -202,12 +232,15 @@ impl PipelineCache {
         ctx: &GpuContext,
         lower: &wgpu::TextureView,
         upper: &wgpu::TextureView,
-        src_layer_alpha: u32,
-        dst_layer_alpha: u32,
-        origin: (u32, u32),
-        dx: i32,
-        dy: i32,
+        params: LayerMergeBindParams,
     ) -> Result<wgpu::BindGroup, Diag> {
+        let LayerMergeBindParams {
+            src_layer_alpha,
+            dst_layer_alpha,
+            origin,
+            dx,
+            dy,
+        } = params;
         let uniform = [
             src_layer_alpha,
             dst_layer_alpha,

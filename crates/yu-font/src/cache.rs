@@ -8,8 +8,6 @@ use crate::image::GlyphImage;
 use crate::style::AaMode;
 use crate::style::DrawMode;
 use crate::style::Gradation;
-use crate::style::GradationScope;
-use crate::style::Italic;
 use crate::style::Rotation;
 use crate::style::TextStyle;
 
@@ -67,31 +65,6 @@ impl GlyphKey {
                 Gradation::Direction { octant } => octant,
             },
             draw_mode: style.draw_mode,
-        }
-    }
-
-    #[must_use]
-    pub fn uses_per_glyph_gradient(style: &TextStyle) -> bool {
-        style.gradation_scope == GradationScope::PerGlyph
-    }
-
-    #[must_use]
-    pub fn italic_degrees(self) -> f32 {
-        match self.italic_q {
-            0 => 0.0,
-            i16::MIN => 12.0,
-            q => f32::from(q) / 100.0,
-        }
-    }
-
-    #[must_use]
-    pub fn italic_kind(self) -> Italic {
-        match self.italic_q {
-            0 => Italic::None,
-            i16::MIN => Italic::Face,
-            q => Italic::Synthetic {
-                degrees: f32::from(q) / 100.0,
-            },
         }
     }
 }

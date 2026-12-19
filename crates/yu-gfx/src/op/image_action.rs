@@ -110,10 +110,6 @@ impl ImageAction {
         )
     }
 
-    pub fn changes_extent(&self) -> bool {
-        self.is_resize() || self.is_trim()
-    }
-
     #[must_use]
     pub fn reads_source_pixels(&self) -> bool {
         !matches!(self, Self::RectPaint | Self::RectPaint2 | Self::RectPaint3)

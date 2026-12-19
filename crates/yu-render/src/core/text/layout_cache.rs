@@ -11,6 +11,7 @@ use crate::core::text::content_hash_rgba;
 use crate::core::text::hash::incremental_identity;
 use crate::core::text::hash::layout_header;
 use crate::core::text::hash::layout_prefix;
+use crate::core::text::layout_paint::LayoutPaintSpan;
 use crate::core::texture::Texture;
 
 #[derive(Clone, Default)]
@@ -112,12 +113,14 @@ impl TextComposer {
                     };
                     let painted = self.paint_layout_range(
                         &mut texture.rgba,
-                        texture.width,
-                        texture.height,
+                        LayoutPaintSpan {
+                            w: texture.width,
+                            h: texture.height,
+                            blend_override: None,
+                            from: baked,
+                            to: visible,
+                        },
                         layout,
-                        None,
-                        baked,
-                        visible,
                     );
                     match painted {
                         Ok(tail) => {

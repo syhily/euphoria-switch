@@ -30,9 +30,4 @@ impl YstdHeader {
             unknown: u32_at(buf, 0x0c),
         })
     }
-
-    #[must_use]
-    pub const fn slot_count(&self) -> u32 {
-        self.var_count.saturating_add(1)
-    }
 }

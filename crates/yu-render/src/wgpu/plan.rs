@@ -5,6 +5,8 @@ pub(in crate::wgpu) use build::plan_reads;
 
 mod merge;
 mod prepare_frozen;
+
+pub(crate) use prepare_frozen::FrozenPrepareCaches;
 pub(in crate::wgpu) use prepare_frozen::prepare_frozen;
 
 mod image;
@@ -37,6 +39,13 @@ use crate::wgpu::surfaces::TexRef;
 use crate::wgpu::textures::TargetSet;
 use crate::wgpu::textures::TextureCache;
 
+pub(crate) struct ResolveRefRequest<'p> {
+    pub id: &'p LayerId,
+    pub texture: &'p TextureRef,
+    pub fill: Option<[u8; 4]>,
+    pub blank: [u8; 4],
+}
+
 const SLOW_OP_WARN_US: u64 = 20_000;
 
 const SLOW_OP_TRACE_US: u64 = 5_000;
@@ -56,13 +65,15 @@ pub(crate) fn resolve_ref(
     textures: &mut TextureStore,
     gpu: &mut TextureCache,
     targets: &TargetSet,
-    id: &LayerId,
-    texture: &TextureRef,
-    fill: Option<[u8; 4]>,
-
-    blank: [u8; 4],
+    params: ResolveRefRequest<'_>,
     bases: &mut BTreeMap<(LayerId, u64), Rc<TexRef>>,
 ) -> Result<Rc<TexRef>, Diag> {
+    let ResolveRefRequest {
+        id,
+        texture,
+        fill,
+        blank,
+    } = params;
     let key = (
         id.clone(),
         texref_token(texture) ^ fill_token(fill) ^ fill_token(Some(blank)).rotate_left(17),

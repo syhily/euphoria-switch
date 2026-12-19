@@ -10,12 +10,20 @@ use crate::wgpu::device::GpuContext;
 use crate::wgpu::passes::PlannedPass;
 use crate::wgpu::passes::PlannedTarget;
 use crate::wgpu::passes::SurfaceWrites;
+use crate::wgpu::plan::image::BlitCopyRegion;
 use crate::wgpu::plan::image::finish_content;
 use crate::wgpu::plan::image::push_blit;
 use crate::wgpu::plan::source_asset_key;
 use crate::wgpu::surfaces::Content;
 use crate::wgpu::surfaces::Contents;
 use crate::wgpu::textures::TextureCache;
+
+pub(crate) struct GeometryOpTarget<'p, 'w> {
+    pub writes: &'p mut SurfaceWrites<'w>,
+    pub target: &'p LayerId,
+    pub image: &'p ImageOp,
+    pub base: Content,
+}
 
 pub(crate) fn apply_geometry_ops(
     ctx: &GpuContext,
@@ -24,11 +32,14 @@ pub(crate) fn apply_geometry_ops(
     gpu: &TextureCache,
     surfaces: &mut LayerSurfaces,
     contents: &mut Contents,
-    writes: &mut SurfaceWrites<'_>,
-    target: &LayerId,
-    image: &ImageOp,
-    base: Content,
+    params: GeometryOpTarget<'_, '_>,
 ) -> Result<(), Diag> {
+    let GeometryOpTarget {
+        writes,
+        target,
+        image,
+        base,
+    } = params;
     if image.action.is_resize() {
         let (x, y, x2, y2) = (
             image.x.unwrap_or(0.0).round() as i64,
@@ -65,10 +76,12 @@ pub(crate) fn apply_geometry_ops(
                 "resize",
                 &base.tex,
                 &out,
-                (sx0 as u32, sy0 as u32),
-                (dx0 as u32, dy0 as u32),
-                copy_w as u32,
-                copy_h as u32,
+                BlitCopyRegion {
+                    src_origin: (sx0 as u32, sy0 as u32),
+                    dst_origin: (dx0 as u32, dy0 as u32),
+                    width: copy_w as u32,
+                    height: copy_h as u32,
+                },
             )?;
         }
         surfaces.stats_mut().blits += 1;
@@ -127,10 +140,12 @@ pub(crate) fn apply_geometry_ops(
             "trim",
             &base.tex,
             &out,
-            (x0 as u32, y0 as u32),
-            (0, 0),
-            new_w,
-            new_h,
+            BlitCopyRegion {
+                src_origin: (x0 as u32, y0 as u32),
+                dst_origin: (0, 0),
+                width: new_w,
+                height: new_h,
+            },
         )?;
         surfaces.stats_mut().blits += 1;
         let content = finish_content(surfaces, out, new_w, new_h, None, None);

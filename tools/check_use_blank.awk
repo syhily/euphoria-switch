@@ -29,7 +29,7 @@ after_use {
         next
     }
     if (line !~ /^}/) {
-        printf "%s:%d: expected a blank line after the use block\n", FILENAME, NR
+        printf "%s:%d: expected a blank line after the use block\n", FILENAME, FNR
         bad = 1
     }
     after_use = 0

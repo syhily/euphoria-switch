@@ -15,6 +15,14 @@ use crate::wgpu::surfaces::Contents;
 use crate::wgpu::surfaces::TexRef;
 use crate::wgpu::textures::TextureCache;
 
+pub(crate) struct ScaleOpRequest<'p> {
+    pub target: &'p LayerId,
+    pub image: &'p ImageOp,
+    pub source: Content,
+    pub force_bilinear_scale: bool,
+    pub region: Option<(f64, f64, f64, f64)>,
+}
+
 pub(crate) fn apply_scale_op(
     ctx: &GpuContext,
     frame: &CompositorFrame,
@@ -22,12 +30,15 @@ pub(crate) fn apply_scale_op(
     gpu: &mut TextureCache,
     surfaces: &mut LayerSurfaces,
     contents: &mut Contents,
-    target: &LayerId,
-    image: &ImageOp,
-    source: Content,
-    force_bilinear_scale: bool,
-    region: Option<(f64, f64, f64, f64)>,
+    params: ScaleOpRequest<'_>,
 ) -> Result<bool, Diag> {
+    let ScaleOpRequest {
+        target,
+        image,
+        source,
+        force_bilinear_scale,
+        region,
+    } = params;
     {
         if image.action.is_scale() {
             let (Some(dw), Some(dh)) = (image.sx, image.sy) else {

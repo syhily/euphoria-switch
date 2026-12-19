@@ -24,6 +24,7 @@ use crate::wgpu::passes::group_surface_size;
 use crate::wgpu::passes::merge_text_stats;
 use crate::wgpu::pipelines::PipelineCache;
 use crate::wgpu::plan::PlanReads;
+use crate::wgpu::plan::ResolveRefRequest;
 use crate::wgpu::plan::base_token;
 use crate::wgpu::plan::copy::CopyPassInput;
 use crate::wgpu::plan::copy::backbuffer_content;
@@ -216,10 +217,12 @@ fn empty_layer_source(
         textures,
         gpu,
         targets,
-        id,
-        &TextureRef::SolidBlack1x1,
-        None,
-        SOLID_EMPTY,
+        ResolveRefRequest {
+            id,
+            texture: &TextureRef::SolidBlack1x1,
+            fill: None,
+            blank: SOLID_EMPTY,
+        },
         bases,
     )?;
     Ok(Content::identity(tex, 0))

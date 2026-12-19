@@ -37,32 +37,16 @@ impl Vm {
         self.set_window_exec("CLOSE", 1);
     }
 
-    pub fn request_window_maximize(&mut self) {
-        self.set_window_exec("MAX", 1);
-    }
-
     pub fn request_window_minimize(&mut self) {
         self.set_window_exec("MIN", 1);
-    }
-
-    pub fn request_window_caption(&mut self) {
-        self.set_window_exec("CAPTION", 1);
     }
 
     pub fn pending_dialogs(&self) -> &[crate::dialog::DialogRequest] {
         &self.dialogs
     }
 
-    pub fn dialog_of_task(&self, task: &str) -> Option<u64> {
-        self.dialogs.iter().find(|d| d.task == task).map(|d| d.id)
-    }
-
     pub fn clipboard(&self) -> &[u8] {
         &self.clipboard
-    }
-
-    pub fn set_clipboard(&mut self, bytes: Vec<u8>) {
-        self.clipboard = bytes;
     }
 
     pub fn command_enable(&self) -> &[u8] {
@@ -71,10 +55,6 @@ impl Vm {
 
     pub fn unimplemented_cmds(&self) -> &BTreeMap<String, u64> {
         &self.unimplemented_cmds
-    }
-
-    pub fn executed_commands(&self) -> u64 {
-        self.executed
     }
 
     pub fn aot_stats(&self) -> AotStats {

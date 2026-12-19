@@ -10,6 +10,7 @@ use yu_gfx::LayerId;
 use crate::core::TextComposer;
 use crate::core::Texture;
 use crate::core::TextureStore;
+use crate::core::text::LayerComposeInput;
 use crate::wgpu::device::GpuContext;
 use crate::wgpu::passes::Accum;
 use crate::wgpu::passes::merge_text_stats;
@@ -19,6 +20,7 @@ use crate::wgpu::plan::CpuBaseInfo;
 use crate::wgpu::plan::TextUploads;
 use crate::wgpu::plan::image::finish_content;
 use crate::wgpu::plan::image::resolve_source;
+use crate::wgpu::plan::text::AssetBaseCaches;
 use crate::wgpu::plan::text::asset_identity_base;
 use crate::wgpu::plan::text::content_cpu;
 use crate::wgpu::plan::text::layer_gpu::try_gpu_text_layer;
@@ -164,7 +166,18 @@ pub(super) fn apply_text_for_layer(input: TextLayerInput<'_>) {
 
     let cpu_base: Result<Rc<Texture>, Diag> = if let Some(hit) = text.cached_base(&id, base_key) {
         Ok(hit)
-    } else if let Some(asset) = asset_identity_base(ctx, layers, textures, gpu, targets, bases, &id, &raw) {
+    } else if let Some(asset) = asset_identity_base(
+        ctx,
+        layers,
+        AssetBaseCaches {
+            textures,
+            gpu,
+            targets,
+            bases,
+        },
+        &id,
+        &raw,
+    ) {
         text.store_base(&id, base_key, Rc::clone(&asset));
         Ok(asset)
     } else {
@@ -201,7 +214,18 @@ pub(super) fn apply_text_for_layer(input: TextLayerInput<'_>) {
             draws.len(), image_draws, images.len()
         );
     }
-    let composed = text.compose_layer_cached_assets(&id, revision, raw.hash, dims, draws, layout, &images, || cpu_base);
+    let composed = text.compose_layer_cached_assets(
+        &id,
+        revision,
+        LayerComposeInput {
+            base_key: raw.hash,
+            base_dims: dims,
+            draws,
+            layout,
+        },
+        &images,
+        || cpu_base,
+    );
     let (composed, stats) = match composed {
         Ok(value) => value,
         Err(reason) => {

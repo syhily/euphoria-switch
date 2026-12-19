@@ -67,7 +67,7 @@ pub fn emit_fragmented_statement(
             Reg::Binary(op, a, b) => format!("int_binary({op},r{a},r{b})"),
             Reg::Negate(a) => format!("r{a}.wrapping_neg()"),
         };
-        writeln!(out, "let r{r}:i64={rhs};").unwrap();
+        writeln!(out, "let r{r}:i64={rhs};let _=r{r};").unwrap();
         values.live.insert(reg, r);
     }
     let val = ids.get(stmt.result).copied().unwrap_or_default();
@@ -104,7 +104,7 @@ pub fn emit_fragmented_statement(
             file_slot,
         } => writeln!(
             out,
-            "cg(vm,st,{id},{here},{id_start},{id_len},{idno_start},{idno_len},{args_start},{args_len},{file_slot})?;"
+            "cg(vm,st,{id},{here},CompiledCgSpans{{id_start:{id_start},id_len:{id_len},idno_start:{idno_start},idno_len:{idno_len},args_start:{args_start},args_len:{args_len},file_slot:{file_slot}}})?;"
         ),
         Sink::CgAct(index) => writeln!(out, "cgact(vm,st,{id},{here},{index})?;"),
         Sink::VarInfo(index) => writeln!(out, "varinfo(vm,st,{id},{here},{index})?;"),
@@ -133,7 +133,7 @@ pub fn emit_fragmented_statement(
             } else {
                 writeln!(
                     out,
-                    "let end=st.if_stack.last()?.end_pc;st.pc=if r{val}!=0 {{{}}}else{{{next}}};",
+                    "st.if_stack.last()?;st.pc=if r{val}!=0 {{{}}}else{{{next}}};",
                     here + 1
                 )
             }
@@ -165,10 +165,15 @@ pub fn emit_fragmented_statement(
 }
 
 pub(super) fn emit_fragmented_loop(out: &mut String, id: u32, pc: usize, body: &[Statement]) {
-    let Sink::Loop(_) = body[0].sink else { unreachable!() };
+    let Some(Statement {
+        sink: Sink::Loop(_), ..
+    }) = body.first()
+    else {
+        return;
+    };
     writeln!(
         out,
-        "#[allow(unused_variables)] fn block_{id}_{pc}(vm:&mut Vm,st:&mut ExecState)->Option<()> {{let mut entry_pc=Some(st.pc);if st.pc!={pc} && st.loops.last().is_some_and(|frame|frame.limit<0) {{return None;}}"
+        "fn block_{id}_{pc}(vm:&mut Vm,st:&mut ExecState)->Option<()> {{let _=&*vm;let mut entry_pc=Some(st.pc);if st.pc!={pc} && st.loops.last().is_some_and(|frame|frame.limit<0) {{return None;}}"
     )
     .unwrap();
     writeln!(out, "if st.pc=={pc} {{").unwrap();
@@ -180,7 +185,9 @@ pub(super) fn emit_fragmented_loop(out: &mut String, id: u32, pc: usize, body: &
     .unwrap();
     let frames = loop_frames(pc, body);
     for (start, end) in loop_segments(body) {
-        let (body_pc, loop_end) = frames[start].unwrap();
+        let Some((body_pc, loop_end)) = frames[start] else {
+            continue;
+        };
         writeln!(out, "{}=>{{if !st.loops.last().is_some_and(|frame|frame.body_pc=={body_pc} && frame.end_pc=={loop_end}) {{return None;}}", pc + start).unwrap();
         let mut values = BlockValues::default();
         for (i, stmt) in body[start..end].iter().enumerate() {

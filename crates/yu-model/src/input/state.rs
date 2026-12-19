@@ -13,6 +13,21 @@ use crate::input::settings::InputSettings;
 use crate::input::settings::InputSource;
 use crate::input::settings::source_of_code;
 
+#[derive(Clone, Copy, Debug, Default)]
+pub struct MouseSettingsPatch<'a> {
+    pub mode: Option<i64>,
+    pub time_ms: Option<i64>,
+    pub move_reactive: Option<i64>,
+    pub click_reactive: Option<i64>,
+    pub wheel_reactive: Option<i64>,
+    pub cursor: Option<i64>,
+    pub x: Option<i64>,
+    pub y: Option<i64>,
+    pub hx: Option<i64>,
+    pub hy: Option<i64>,
+    pub id: Option<&'a [u8]>,
+}
+
 #[derive(Clone, Debug)]
 pub struct InputState {
     pub(crate) counters: BTreeMap<u16, Counter>,
@@ -85,20 +100,20 @@ impl InputState {
         }
     }
 
-    pub fn apply_mouse(
-        &mut self,
-        mode: Option<i64>,
-        time_ms: Option<i64>,
-        move_reactive: Option<i64>,
-        click_reactive: Option<i64>,
-        wheel_reactive: Option<i64>,
-        cursor: Option<i64>,
-        x: Option<i64>,
-        y: Option<i64>,
-        hx: Option<i64>,
-        hy: Option<i64>,
-        id: Option<&[u8]>,
-    ) {
+    pub fn apply_mouse(&mut self, patch: MouseSettingsPatch<'_>) {
+        let MouseSettingsPatch {
+            mode,
+            time_ms,
+            move_reactive,
+            click_reactive,
+            wheel_reactive,
+            cursor,
+            x,
+            y,
+            hx,
+            hy,
+            id,
+        } = patch;
         if let Some(v) = mode
             && (0..=2).contains(&v)
         {

@@ -89,9 +89,18 @@ fn layout_cache_incremental_matches_full_rebake() {
     let dims = (base.width, base.height);
     let full = layout_of(&[(b"\x82\xa0", 0), (b"\x82\xa2", 20)], 2);
     let compose = |text: &mut TextComposer, layout: &TextLayoutFrame| {
-        text.compose_layer_cached_assets(&layer, 1, 42, dims, &[], Some(layout), &BTreeMap::new(), || {
-            Ok::<_, yu_diag::Diag>(Rc::clone(&base_rc))
-        })
+        text.compose_layer_cached_assets(
+            &layer,
+            1,
+            LayerComposeInput {
+                base_key: 42,
+                base_dims: dims,
+                draws: &[],
+                layout: Some(layout),
+            },
+            &BTreeMap::new(),
+            || Ok::<_, yu_diag::Diag>(Rc::clone(&base_rc)),
+        )
         .expect("compose")
     };
 
@@ -195,9 +204,18 @@ fn draws_incremental_reports_dirty_rect_covering_changes() {
     let d0 = draw(0);
     let d1 = draw(20);
     let compose = |text: &mut TextComposer, revision: u64, draws: &[&TextDraw]| {
-        text.compose_layer_cached_assets(&layer, revision, 7, dims, draws, None, &BTreeMap::new(), || {
-            Ok::<_, yu_diag::Diag>(Rc::clone(&base_rc))
-        })
+        text.compose_layer_cached_assets(
+            &layer,
+            revision,
+            LayerComposeInput {
+                base_key: 7,
+                base_dims: dims,
+                draws,
+                layout: None,
+            },
+            &BTreeMap::new(),
+            || Ok::<_, yu_diag::Diag>(Rc::clone(&base_rc)),
+        )
         .expect("compose")
     };
 

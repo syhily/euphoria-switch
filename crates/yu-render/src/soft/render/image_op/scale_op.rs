@@ -10,21 +10,31 @@ use crate::soft::ImageOpSig;
 use crate::soft::SizeSource;
 use crate::soft::render::Snapshots;
 use crate::soft::render::TextureRef;
+use crate::soft::render::image_op::source::SourceSurfaceQuery;
 use crate::soft::render::image_op::source::image_source_surface;
 use crate::soft::render::lifecycle::RenderState;
 use crate::soft::texture::Texture;
 use crate::soft::texture::TextureStore;
 
+pub(crate) struct SoftImageOpContext<'p, 's> {
+    pub textures: &'p mut TextureStore,
+    pub snapshots: &'p Snapshots,
+    pub frame: &'p CompositorFrame,
+    pub st: &'p mut RenderState<'s>,
+    pub image_cache: &'p mut BTreeMap<ImageCacheKey, Rc<Texture>>,
+}
+
 pub(crate) fn apply_scale_op(
-    textures: &mut TextureStore,
-    snapshots: &Snapshots,
-    frame: &CompositorFrame,
+    ctx: &mut SoftImageOpContext<'_, '_>,
     image: &ImageOp,
-    st: &mut RenderState,
-    image_cache: &mut BTreeMap<ImageCacheKey, Rc<Texture>>,
     target: &LayerId,
     region: Option<(i64, i64, i64, i64)>,
 ) -> Result<bool, String> {
+    let textures = &mut *ctx.textures;
+    let snapshots = ctx.snapshots;
+    let frame = ctx.frame;
+    let st = &mut *ctx.st;
+    let image_cache = &mut *ctx.image_cache;
     {
         if image.action.is_scale() {
             let (Some(dw), Some(dh)) = (image.sx, image.sy) else {
@@ -72,14 +82,16 @@ pub(crate) fn apply_scale_op(
             }
 
             let source = image_source_surface(
-                textures,
+                &mut *textures,
                 snapshots,
                 frame,
-                st,
-                &image.source,
-                image.source_texture.as_ref(),
-                &image.texts,
-                image.texts_signature,
+                &mut *st,
+                SourceSurfaceQuery {
+                    id: &image.source,
+                    fallback: image.source_texture.as_ref(),
+                    texts: &image.texts,
+                    texts_signature: image.texts_signature,
+                },
             )?;
             if region.is_none() {
                 let texture = crate::soft::texture::Texture {

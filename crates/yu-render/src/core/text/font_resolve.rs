@@ -36,11 +36,6 @@ impl TextComposer {
             .filter(|bytes| !bytes.is_empty())
     }
 
-    #[must_use]
-    pub fn force_font(&self) -> Option<&str> {
-        self.force_font.as_deref()
-    }
-
     pub(crate) fn rebuild_source(&mut self) {
         if self.host_font_bytes.is_empty() {
             return;

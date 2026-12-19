@@ -127,7 +127,9 @@ impl VariableStore {
             }
         }
         for &id in arrays {
-            let slot = self.cell_mut(id).expect("validated array");
+            let Some(slot) = self.cell_mut(id) else {
+                return false;
+            };
             let width = slot.dims[1];
             let SlotData::Int(values) = &mut slot.storage else {
                 unreachable!()
@@ -181,7 +183,9 @@ impl VariableStore {
             }
         }
         for &var in arrays {
-            let slot = self.cell_mut(var).expect("validated array");
+            let Some(slot) = self.cell_mut(var) else {
+                return false;
+            };
             let width = slot.dims[1];
             let SlotData::Int(values) = &mut slot.storage else {
                 unreachable!()

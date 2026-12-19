@@ -45,13 +45,16 @@ fn mask_transition_tid_ta_matches_0474_compositor_vectors() {
                 height: 1,
                 rgba: &source,
             },
-            0.0,
-            0.0,
-            4.0,
-            1.0,
-            la,
-            BlendMode::Normal,
-            FilterMode::Point,
+            DrawImageStyle {
+                x: 0.0,
+                y: 0.0,
+                dest_width: 4.0,
+                dest_height: 1.0,
+                layer_a: la,
+                blend: BlendMode::Normal,
+                filter: FilterMode::Point,
+                pixel_alpha: flag7e,
+            },
             Some(TransitionMask {
                 image: ImageRef {
                     width: 4,
@@ -67,7 +70,6 @@ fn mask_transition_tid_ta_matches_0474_compositor_vectors() {
                     flip_v: false,
                 },
             }),
-            flag7e,
         );
         assert_eq!(dst.rgba, want, "{name}");
         checked += 4;
@@ -111,13 +113,16 @@ fn transition_mask_channel_reads_match_the_masked_jobs() {
                     height: 1,
                     rgba: &source,
                 },
-                0.0,
-                0.0,
-                1.0,
-                1.0,
-                la as i16,
-                BlendMode::Normal,
-                FilterMode::Point,
+                DrawImageStyle {
+                    x: 0.0,
+                    y: 0.0,
+                    dest_width: 1.0,
+                    dest_height: 1.0,
+                    layer_a: la as i16,
+                    blend: BlendMode::Normal,
+                    filter: FilterMode::Point,
+                    pixel_alpha: false,
+                },
                 Some(TransitionMask {
                     image: ImageRef {
                         width: 1,
@@ -133,7 +138,6 @@ fn transition_mask_channel_reads_match_the_masked_jobs() {
                         flip_v: false,
                     },
                 }),
-                false,
             );
             let got = [dst.rgba[2], dst.rgba[1], dst.rgba[0], dst.rgba[3]];
             let delta: Vec<i32> = (0..4).map(|c| i32::from(got[c]) - i32::from(want[i][c])).collect();
@@ -216,13 +220,16 @@ fn mask_kernel_notes_match_0474_compositor_vectors() {
                 height: 1,
                 rgba: &source,
             },
-            0.0,
-            0.0,
-            4.0,
-            1.0,
-            la,
-            BlendMode::Normal,
-            FilterMode::Point,
+            DrawImageStyle {
+                x: 0.0,
+                y: 0.0,
+                dest_width: 4.0,
+                dest_height: 1.0,
+                layer_a: la,
+                blend: BlendMode::Normal,
+                filter: FilterMode::Point,
+                pixel_alpha: flag7e,
+            },
             Some(TransitionMask {
                 image: ImageRef {
                     width: 4,
@@ -238,7 +245,6 @@ fn mask_kernel_notes_match_0474_compositor_vectors() {
                     flip_v: false,
                 },
             }),
-            flag7e,
         );
         let got: Vec<u8> = dst
             .rgba

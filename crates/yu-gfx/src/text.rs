@@ -12,26 +12,7 @@ pub struct TextStroke {
     pub width: i64,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub struct TextGlyphStyle {
-    pub fg: u32,
-    pub bg: u32,
-    pub antialias: bool,
-    pub gradation: u8,
-    pub bold: bool,
-}
-
-impl Default for TextGlyphStyle {
-    fn default() -> Self {
-        Self {
-            fg: 0x00ff_ffff,
-            bg: 0x00ff_ffff,
-            antialias: true,
-            gradation: 0,
-            bold: false,
-        }
-    }
-}
+pub use yu_model::text::TextGlyphStyle;
 
 const DEFAULT_FONT_SIZE: i64 = 20;
 

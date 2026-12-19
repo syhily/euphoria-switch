@@ -87,8 +87,11 @@ pub fn loop_segments(body: &[Statement]) -> Vec<(usize, usize)> {
             }
             continue;
         }
-        if stmt.sink == Sink::EndLoop && start.is_some_and(|start| start != i) {
-            segments.push((start.take().unwrap(), i));
+        if stmt.sink == Sink::EndLoop
+            && let Some(begin) = start.take()
+            && begin != i
+        {
+            segments.push((begin, i));
         }
         let begin = *start.get_or_insert(i);
         if matches!(

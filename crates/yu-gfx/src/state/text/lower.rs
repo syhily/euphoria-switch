@@ -7,6 +7,14 @@ use crate::state::GfxState;
 use crate::state::text::GlyphChain;
 use crate::text::TextDraw;
 
+#[derive(Clone, Debug)]
+pub(crate) struct GlyphChainOffsets {
+    pub sx: Option<f64>,
+    pub sy: Option<f64>,
+    pub x: Option<f64>,
+    pub y: Option<f64>,
+}
+
 impl GfxState {
     pub(crate) fn lower_glyph_chain(
         &mut self,
@@ -15,11 +23,9 @@ impl GfxState {
         target: Option<&LayerId>,
         explicit_target: bool,
         set: Option<&EngineValue>,
-        sx: Option<f64>,
-        sy: Option<f64>,
-        x: Option<f64>,
-        y: Option<f64>,
+        params: GlyphChainOffsets,
     ) -> bool {
+        let GlyphChainOffsets { sx, sy, x, y } = params;
         if action.is_scale() {
             if let (false, Some((w, h))) = (explicit_target, sx.zip(sy))
                 && let Some(chain) = self.glyph_chains.get_mut(source)

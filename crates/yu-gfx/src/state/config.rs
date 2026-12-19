@@ -52,28 +52,8 @@ impl GfxConfig {
         self
     }
 
-    pub fn with_image_probe_order(mut self, order: Vec<ImageFormat>) -> Self {
-        self.image_probe_order = order;
-        self
-    }
-
     pub fn with_button_number_info(mut self, enabled: bool) -> Self {
         self.button_number_info = enabled;
-        self
-    }
-
-    pub fn with_scale_profile(mut self, profile: crate::ScaleProfile) -> Self {
-        self.scale_profile = profile;
-        self
-    }
-
-    pub fn with_compact_image_log(mut self, enabled: bool) -> Self {
-        self.compact_image_log = enabled;
-        self
-    }
-
-    pub fn with_dx_mode(mut self, dx_mode: u32) -> Self {
-        self.dx_mode = dx_mode;
         self
     }
 }

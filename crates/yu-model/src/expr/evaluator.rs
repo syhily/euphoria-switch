@@ -9,7 +9,6 @@ use crate::expr::SimpleExpr;
 use crate::expr::Slot;
 use crate::expr::VarAccess;
 use crate::expr::decode::decode;
-use crate::expr::decode::decode_pooled;
 use crate::expr::instr::var_of;
 use crate::expr::lvalue::LValuePlan;
 use crate::expr::stack::binary;
@@ -44,16 +43,6 @@ impl<'a, A: VarAccess + ?Sized> Evaluator<'a, A> {
         self
     }
 
-    pub fn eval_pooled(
-        &mut self,
-        window: &[u8],
-        stack: &mut Vec<Slot>,
-        instrs: &mut Vec<RawInstr>,
-    ) -> Result<(), yu_diag::Diag> {
-        decode_pooled(window, instrs)?;
-        self.eval_instrs(instrs, stack)
-    }
-
     pub fn eval_instrs(&mut self, instrs: &[RawInstr], stack: &mut Vec<Slot>) -> Result<(), yu_diag::Diag> {
         stack.clear();
         for (n, ins) in instrs.iter().enumerate() {
@@ -69,16 +58,6 @@ impl<'a, A: VarAccess + ?Sized> Evaluator<'a, A> {
             self.step(ins, &mut stack, i + 1 == instrs.len())?;
         }
         Ok(stack)
-    }
-
-    pub fn eval_value_pooled(
-        &mut self,
-        window: &[u8],
-        stack: &mut Vec<Slot>,
-        instrs: &mut Vec<RawInstr>,
-    ) -> Result<Value, yu_diag::Diag> {
-        decode_pooled(window, instrs)?;
-        self.eval_value_instrs(instrs, stack)
     }
 
     pub fn eval_value_instrs(&mut self, instrs: &[RawInstr], stack: &mut Vec<Slot>) -> Result<Value, yu_diag::Diag> {

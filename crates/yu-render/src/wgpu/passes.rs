@@ -6,6 +6,7 @@ use std::collections::BTreeSet;
 
 pub(crate) use accum::Accum;
 pub(crate) use planner::Planner;
+pub(crate) use quads::QuadRectU32;
 pub(crate) use quads::SurfaceWrites;
 pub(crate) use quads::clear_color;
 pub(crate) use quads::push_quad;

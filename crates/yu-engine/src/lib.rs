@@ -12,7 +12,6 @@ pub mod math3d_scale;
 pub mod movie;
 pub mod patch;
 pub mod project;
-pub mod sha256;
 pub mod subtitles;
 pub mod translation;
 pub mod uif;

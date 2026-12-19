@@ -13,6 +13,13 @@ use crate::core::text::TextPaintStats;
 use crate::core::text::touch_rect;
 use crate::core::texture::Texture;
 
+pub(crate) struct GlyphImagePaint<'p> {
+    pub w: u32,
+    pub h: u32,
+    pub draw: &'p TextDraw,
+    pub image: &'p yu_gfx::TextImage,
+}
+
 impl TextComposer {
     pub(crate) fn paint_one(&mut self, dst: &mut [u8], w: u32, h: u32, draw: &TextDraw, stats: &mut TextPaintStats) {
         if !self.ensure() {
@@ -179,13 +186,11 @@ impl TextComposer {
     pub(crate) fn paint_image(
         &self,
         dst: &mut [u8],
-        w: u32,
-        h: u32,
-        draw: &TextDraw,
-        image: &yu_gfx::TextImage,
+        params: GlyphImagePaint<'_>,
         images: &BTreeMap<Vec<u8>, Rc<Texture>>,
         stats: &mut TextPaintStats,
     ) {
+        let GlyphImagePaint { w, h, draw, image } = params;
         stats.draws += 1;
         let Some(src) = images.get(&image.asset) else {
             stats.missing += 1;

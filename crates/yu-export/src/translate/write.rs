@@ -1,7 +1,9 @@
 mod json_file;
+
 use std::collections::BTreeMap;
 use std::path::Path;
 
+pub(crate) use json_file::TranslateJsonRows;
 use yu_engine::Failure;
 use yu_engine::project::Project;
 use yu_format::json;

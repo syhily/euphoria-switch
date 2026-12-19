@@ -7,6 +7,9 @@ use yu_gfx::TextureRef;
 use super::PixelOpEnv;
 use crate::core::report::code_diag;
 use crate::wgpu::passes::AuxPipeline;
+use crate::wgpu::pipelines::CompositeBindParams;
+use crate::wgpu::pipelines::LayerMergeBindParams;
+use crate::wgpu::plan::image::BlitCopyRegion;
 use crate::wgpu::plan::image::SourceContext;
 use crate::wgpu::plan::image::finish_content;
 use crate::wgpu::plan::image::materialize;
@@ -99,11 +102,13 @@ pub(crate) fn apply_composite_op(
                     ctx,
                     &out.view,
                     &upper_content.tex.view,
-                    src_la,
-                    256,
-                    origin,
-                    dx,
-                    dy,
+                    LayerMergeBindParams {
+                        src_layer_alpha: src_la,
+                        dst_layer_alpha: 256,
+                        origin,
+                        dx,
+                        dy,
+                    },
                 )?;
                 if !reuse {
                     push_blit(
@@ -111,15 +116,28 @@ pub(crate) fn apply_composite_op(
                         "merge private base",
                         &lower.tex,
                         &out,
-                        (0, 0),
-                        (0, 0),
-                        width,
-                        height,
+                        BlitCopyRegion {
+                            src_origin: (0, 0),
+                            dst_origin: (0, 0),
+                            width,
+                            height,
+                        },
                     )?;
                     surfaces.stats_mut().blits += 1;
                 }
                 writes.fullscreen(&patch, bind, AuxPipeline::LayerMerge);
-                push_blit(writes, "merge patch", &patch, &out, (0, 0), origin, extent.0, extent.1)?;
+                push_blit(
+                    writes,
+                    "merge patch",
+                    &patch,
+                    &out,
+                    BlitCopyRegion {
+                        src_origin: (0, 0),
+                        dst_origin: origin,
+                        width: extent.0,
+                        height: extent.1,
+                    },
+                )?;
                 let stats = surfaces.stats_mut();
                 stats.surface_passes += 1;
                 stats.blits += 1;
@@ -142,11 +160,13 @@ pub(crate) fn apply_composite_op(
                         ctx,
                         &lower.tex.view,
                         &upper_content.tex.view,
-                        src_la,
-                        256,
-                        (0, 0),
-                        dx,
-                        dy,
+                        LayerMergeBindParams {
+                            src_layer_alpha: src_la,
+                            dst_layer_alpha: 256,
+                            origin: (0, 0),
+                            dx,
+                            dy,
+                        },
                     )?,
                     AuxPipeline::LayerMerge,
                 )
@@ -163,11 +183,13 @@ pub(crate) fn apply_composite_op(
                     ctx,
                     &lower.tex.view,
                     &upper_content.tex.view,
-                    mode,
-                    src_la,
-                    dst_la,
-                    dx,
-                    dy,
+                    CompositeBindParams {
+                        mode,
+                        src_layer_alpha: src_la,
+                        dst_layer_alpha: dst_la,
+                        dx,
+                        dy,
+                    },
                 )?;
                 (bg, AuxPipeline::Composite)
             };

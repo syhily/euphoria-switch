@@ -32,10 +32,6 @@ impl ParamKind {
     pub const fn is_string(self) -> bool {
         matches!(self, ParamKind::String)
     }
-
-    pub const fn is_var_ref(self) -> bool {
-        matches!(self, ParamKind::VariableRef)
-    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

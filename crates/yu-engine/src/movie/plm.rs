@@ -1,6 +1,5 @@
 mod decode;
 mod playback;
-use std::rc::Rc;
 
 use southstar_codecs::plmpeg::Plm;
 use yu_model::event::MovieGeometry;
@@ -84,18 +83,7 @@ impl PlmMovieHost {
     }
 
     #[must_use]
-    pub fn pending_audio_samples(&self) -> usize {
-        self.audio_out.len()
-    }
-
-    #[must_use]
     pub fn media_size(&self) -> Option<(u32, u32)> {
         self.media
-    }
-
-    #[must_use]
-    pub fn frame_shared(&self) -> Option<(u32, u32, Rc<Vec<u8>>)> {
-        let frame = self.current()?;
-        Some((frame.width, frame.height, Rc::new(frame.rgba.to_vec())))
     }
 }

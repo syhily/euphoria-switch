@@ -136,9 +136,18 @@ fn mixed_layout_cache_preserves_image_prefix_across_replay() {
     assert_eq!(reference.rgba[3], 128, "prefix fixture must have ink");
     for (rev, draws) in [(1, first.as_slice()), (2, both.as_slice()), (2, both.as_slice())] {
         let (actual, _) = composer
-            .compose_layer_cached_assets(&layer, rev, 1, (8, 4), draws, Some(&layout), &images, || {
-                Ok::<_, yu_diag::Diag>(Rc::clone(&base))
-            })
+            .compose_layer_cached_assets(
+                &layer,
+                rev,
+                LayerComposeInput {
+                    base_key: 1,
+                    base_dims: (8, 4),
+                    draws,
+                    layout: Some(&layout),
+                },
+                &images,
+                || Ok::<_, yu_diag::Diag>(Rc::clone(&base)),
+            )
             .expect("mixed surface");
         let actual = actual.expect("baked");
         assert_eq!(actual.texture.rgba[3], 128, "prefix dropped or double-painted");
@@ -161,9 +170,18 @@ fn missing_image_is_not_cached_and_retries() {
     let draws = [&draw];
 
     let (out, stats) = composer
-        .compose_layer_cached_assets(&layer, 1, 42, (8, 8), &draws, None, &BTreeMap::new(), || {
-            Ok::<_, yu_diag::Diag>(Rc::clone(&base))
-        })
+        .compose_layer_cached_assets(
+            &layer,
+            1,
+            LayerComposeInput {
+                base_key: 42,
+                base_dims: (8, 8),
+                draws: &draws,
+                layout: None,
+            },
+            &BTreeMap::new(),
+            || Ok::<_, yu_diag::Diag>(Rc::clone(&base)),
+        )
         .expect("compose");
     assert!(out.is_some());
     assert_eq!(stats.missing, 1);
@@ -182,9 +200,18 @@ fn missing_image_is_not_cached_and_retries() {
         }),
     );
     let (out, stats) = composer
-        .compose_layer_cached_assets(&layer, 1, 42, (8, 8), &draws, None, &assets, || {
-            Ok::<_, yu_diag::Diag>(Rc::clone(&base))
-        })
+        .compose_layer_cached_assets(
+            &layer,
+            1,
+            LayerComposeInput {
+                base_key: 42,
+                base_dims: (8, 8),
+                draws: &draws,
+                layout: None,
+            },
+            &assets,
+            || Ok::<_, yu_diag::Diag>(Rc::clone(&base)),
+        )
         .expect("compose");
     assert_eq!(stats.glyphs, 1);
     let out = out.expect("composed");

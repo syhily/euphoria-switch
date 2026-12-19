@@ -13,6 +13,7 @@ use crate::core::SOLID_EMPTY;
 use crate::core::TextureStore;
 use crate::core::report::code_diag;
 use crate::wgpu::device::GpuContext;
+use crate::wgpu::plan::ResolveRefRequest;
 use crate::wgpu::plan::base_token;
 use crate::wgpu::plan::fnv_bytes;
 use crate::wgpu::plan::fnv_mix;
@@ -77,7 +78,19 @@ pub(crate) fn resolve_target_base(
             Err(code_diag("gfx.imageop.copy_source.unsupported"))
         }
         texture => {
-            let tex = resolve_ref(ctx, textures, gpu, targets, id, texture, fill, SOLID_EMPTY, bases)?;
+            let tex = resolve_ref(
+                ctx,
+                textures,
+                gpu,
+                targets,
+                ResolveRefRequest {
+                    id,
+                    texture,
+                    fill,
+                    blank: SOLID_EMPTY,
+                },
+                bases,
+            )?;
 
             let (width, height) = match texture {
                 TextureRef::SolidBlack1x1 => explicit_size.unwrap_or((tex.width, tex.height)),
@@ -153,10 +166,12 @@ pub(crate) fn resolve_source(
         textures,
         gpu,
         targets,
-        id,
-        texture,
-        layer.and_then(|layer| layer.fill),
-        SOLID_EMPTY,
+        ResolveRefRequest {
+            id,
+            texture,
+            fill: layer.and_then(|layer| layer.fill),
+            blank: SOLID_EMPTY,
+        },
         bases,
     )?;
     let mut hash = 0xcbf2_9ce4_8422_2325u64;

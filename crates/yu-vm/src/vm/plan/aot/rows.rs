@@ -181,6 +181,13 @@ pub(super) fn row_run(body: &[Statement]) -> usize {
 }
 
 #[cfg(yu_aot)]
+pub(super) struct MoveRowsChunk {
+    pub start: usize,
+    pub count: usize,
+    pub hits: [u8; 3],
+}
+
+#[cfg(yu_aot)]
 pub(super) fn move_rows(
     vm: &mut Vm,
     st: &ExecState,
@@ -188,10 +195,9 @@ pub(super) fn move_rows(
     base: u16,
     indices: [u16; 3],
     arrays: &[VarRef],
-    start: usize,
-    count: usize,
-    hits: [u8; 3],
+    chunk: MoveRowsChunk,
 ) -> Option<()> {
+    let MoveRowsChunk { start, count, hits } = chunk;
     let rows = usize::try_from(limit).ok()?;
     let last = usize::try_from(vm.store.scalar_int(at(base))?).ok()?;
     if st.loops.len() + 2 > NEST_LIMIT

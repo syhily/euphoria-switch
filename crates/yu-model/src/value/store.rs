@@ -69,10 +69,9 @@ impl VariableStore {
         for (var, slot) in self.iter() {
             let mut row = String::new();
             self.push_store_row(var, slot, &mut row);
-            let digest = crate::sysvar_abi::sha256_hex(row.as_bytes());
-            for index in 0..32 {
-                fingerprint[index] ^=
-                    u8::from_str_radix(&digest[index * 2..index * 2 + 2], 16).expect("sha256 hex digit");
+            let digest = crate::sysvar_abi::sha256_digest(row.as_bytes());
+            for (acc, byte) in fingerprint.iter_mut().zip(digest) {
+                *acc ^= byte;
             }
         }
         fingerprint.iter().map(|byte| format!("{byte:02x}")).collect()

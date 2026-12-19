@@ -26,6 +26,7 @@ use crate::wgpu::device::GpuContext;
 use crate::wgpu::passes::Accum;
 use crate::wgpu::pipelines::PipelineCache;
 use crate::wgpu::plan::CpuBaseInfo;
+use crate::wgpu::plan::ResolveRefRequest;
 use crate::wgpu::plan::TextUploads;
 use crate::wgpu::plan::content_region;
 use crate::wgpu::plan::fnv_bytes;
@@ -38,6 +39,13 @@ use crate::wgpu::surfaces::LayerSurfaces;
 use crate::wgpu::surfaces::TexRef;
 use crate::wgpu::textures::TargetSet;
 use crate::wgpu::textures::TextureCache;
+
+pub(crate) struct AssetBaseCaches<'p> {
+    pub textures: &'p mut TextureStore,
+    pub gpu: &'p mut TextureCache,
+    pub targets: &'p TargetSet,
+    pub bases: &'p mut BTreeMap<(LayerId, u64), Rc<TexRef>>,
+}
 
 impl TextUploads {
     pub(crate) fn clear(&mut self) -> Vec<u64> {
@@ -88,13 +96,16 @@ impl TextUploads {
 pub(super) fn asset_identity_base(
     ctx: &GpuContext,
     layers: &HashMap<&LayerId, &Layer>,
-    textures: &mut TextureStore,
-    gpu: &mut TextureCache,
-    targets: &TargetSet,
-    bases: &mut BTreeMap<(LayerId, u64), Rc<TexRef>>,
+    params: AssetBaseCaches<'_>,
     id: &LayerId,
     raw: &Content,
 ) -> Option<Rc<Texture>> {
+    let AssetBaseCaches {
+        textures,
+        gpu,
+        targets,
+        bases,
+    } = params;
     let layer = layers.get(id).copied()?;
     let TextureRef::Asset(key) = &layer.texture else {
         return None;
@@ -104,10 +115,12 @@ pub(super) fn asset_identity_base(
         textures,
         gpu,
         targets,
-        id,
-        &layer.texture,
-        None,
-        SOLID_BLACK_PX,
+        ResolveRefRequest {
+            id,
+            texture: &layer.texture,
+            fill: None,
+            blank: SOLID_BLACK_PX,
+        },
         bases,
     )
     .ok()?;

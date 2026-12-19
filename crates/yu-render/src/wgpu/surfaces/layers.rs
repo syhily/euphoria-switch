@@ -100,9 +100,6 @@ impl LayerSurfaces {
     pub fn note_alias_hit(&mut self) {
         self.stats.alias_hits += 1;
     }
-    pub fn note_cpu_fallback(&mut self) {
-        self.stats.cpu_fallbacks += 1;
-    }
     pub(super) fn next_hash(&mut self) -> u64 {
         let value = self.next_revision;
         self.next_revision = self.next_revision.wrapping_add(1).max(1);

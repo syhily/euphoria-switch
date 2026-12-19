@@ -7,7 +7,7 @@ use crate::engine::boot::boot;
 use crate::project::Project;
 
 pub(crate) fn boot_with_compat(project: &mut Project, opts: &mut EngineOptions) -> CliResult<(BootBundle, CompatMode)> {
-    if std::env::var_os("EUPHORIA_COMMAND_TRACE").is_some() || std::env::var_os("EUPHORIA_COMMAND_COVERAGE").is_some() {
+    if opts.trace.enabled() {
         opts.record_events = true;
     }
     if opts.translate.is_some() {

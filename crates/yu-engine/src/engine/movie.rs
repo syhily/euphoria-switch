@@ -8,13 +8,6 @@ impl Engine {
         self.vm.as_ref().is_some_and(|vm| vm.movie_mode())
     }
 
-    pub fn movie_backend_active(&mut self) -> &'static str {
-        match self.vm.as_mut().and_then(|vm| vm.movie_host_mut()) {
-            Some(host) => host.backend_label(),
-            None => "none",
-        }
-    }
-
     pub(crate) fn movie_audible_clock_ms(&mut self, now_ms: u64, playing: bool) -> Option<u64> {
         if !playing {
             if let Some((pts, _, raw)) = self.movie_clock {

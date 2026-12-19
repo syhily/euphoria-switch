@@ -6,6 +6,8 @@ mod freeze;
 mod lower;
 mod paint;
 
+pub(crate) use lower::GlyphChainOffsets;
+
 use crate::layer::CopyId;
 use crate::layer::LayerId;
 use crate::text::MAX_TEXT_DRAWS_PER_LAYER;

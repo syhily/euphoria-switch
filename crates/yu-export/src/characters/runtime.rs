@@ -7,16 +7,28 @@ use crate::ExportReport;
 use crate::scenarios::decode_text;
 use crate::translate::write_csv;
 
+pub(crate) struct RuntimeCharacterExport<'a> {
+    pub codec: yu_format::Codec,
+    pub tunnel: Option<&'a yu_format::text::TunnelTable>,
+    pub static_rows: &'a [[String; 8]],
+    pub ticks: u32,
+    pub out: &'a Path,
+    pub report: &'a mut ExportReport,
+}
+
 pub(crate) fn export_runtime_characters(
     project: &Project,
     key: &[u8; 4],
-    codec: yu_format::Codec,
-    tunnel: Option<&yu_format::text::TunnelTable>,
-    static_rows: &[[String; 8]],
-    ticks: u32,
-    out: &Path,
-    report: &mut ExportReport,
+    params: RuntimeCharacterExport<'_>,
 ) -> Result<(), Failure> {
+    let RuntimeCharacterExport {
+        codec,
+        tunnel,
+        static_rows,
+        ticks,
+        out,
+        report,
+    } = params;
     use yu_model::input::InputTimeline;
     use yu_model::value::Value;
     use yu_vm::BootConfig;

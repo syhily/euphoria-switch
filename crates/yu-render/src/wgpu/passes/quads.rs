@@ -12,6 +12,22 @@ use crate::wgpu::textures::TargetSet;
 use crate::wgpu::textures::TextureCache;
 use crate::wgpu::textures::Vertex;
 
+pub(crate) struct QuadRectU32 {
+    pub x: f64,
+    pub y: f64,
+    pub width: u32,
+    pub height: u32,
+    pub alpha: f32,
+}
+
+pub(crate) struct QuadRectF {
+    pub x: f64,
+    pub y: f64,
+    pub width: f64,
+    pub height: f64,
+    pub alpha: f32,
+}
+
 pub(crate) struct SurfaceWrites<'a> {
     pub(crate) passes: &'a mut Vec<PlannedPass>,
     pub(crate) vertices: &'a mut Vec<Vertex>,
@@ -56,13 +72,16 @@ pub(crate) fn push_quad_uv(
     vertices: &mut Vec<Vertex>,
     dst_width: u32,
     dst_height: u32,
-    x: f64,
-    y: f64,
-    width: f64,
-    height: f64,
-    alpha: f32,
+    params: QuadRectF,
     uv: [f32; 4],
 ) {
+    let QuadRectF {
+        x,
+        y,
+        width,
+        height,
+        alpha,
+    } = params;
     let (x, width, uv) = if width < 0.0 {
         (x + width, -width, [uv[2], uv[1], uv[0], uv[3]])
     } else {
@@ -116,16 +135,14 @@ pub(crate) fn view_by_id<'a>(gpu: &'a TextureCache, targets: &'a TargetSet, id: 
     targets.view_by_id(id)
 }
 
-pub(crate) fn push_quad(
-    vertices: &mut Vec<Vertex>,
-    dst_width: u32,
-    dst_height: u32,
-    x: f64,
-    y: f64,
-    width: u32,
-    height: u32,
-    alpha: f32,
-) {
+pub(crate) fn push_quad(vertices: &mut Vec<Vertex>, dst_width: u32, dst_height: u32, params: QuadRectU32) {
+    let QuadRectU32 {
+        x,
+        y,
+        width,
+        height,
+        alpha,
+    } = params;
     let target_w = f64::from(dst_width);
     let target_h = f64::from(dst_height);
     let left = 2.0 * x / target_w - 1.0;

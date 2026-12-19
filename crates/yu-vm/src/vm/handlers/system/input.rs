@@ -1,5 +1,6 @@
 use yu_model::event::ArgValue;
 use yu_model::event::Domain;
+use yu_model::input::MouseSettingsPatch;
 use yu_model::value::Value;
 
 use crate::task::StepOutcome;
@@ -26,19 +27,19 @@ impl Vm {
             Some(Value::Str(bytes)) => Some(bytes.as_slice()),
             _ => None,
         };
-        self.input.apply_mouse(
-            int("MODE"),
-            int("TIME"),
-            int("MOVE"),
-            int("CLICK"),
-            int("WHEEL"),
-            int("CURSOR"),
-            int("X"),
-            int("Y"),
-            int("HX"),
-            int("HY"),
+        self.input.apply_mouse(MouseSettingsPatch {
+            mode: int("MODE"),
+            time_ms: int("TIME"),
+            move_reactive: int("MOVE"),
+            click_reactive: int("CLICK"),
+            wheel_reactive: int("WHEEL"),
+            cursor: int("CURSOR"),
+            x: int("X"),
+            y: int("Y"),
+            hx: int("HX"),
+            hy: int("HY"),
             id,
-        );
+        });
         self.emit_domain_from_values("MOUSE", Domain::System, vals);
         Ok(StepOutcome::Continue)
     }

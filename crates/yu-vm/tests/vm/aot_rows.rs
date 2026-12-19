@@ -190,11 +190,11 @@ fn compiled_cg_stays_in_native_blocks_and_advances_pc() {
     {
         let mut generated = String::new();
         emit(&mut generated, 0, 40, &body);
-        assert!(generated.contains("cg(vm,st,0,41,10,3,20,2,30,4,255)?;"));
+        assert!(generated.contains("cg(vm,st,0,41,CompiledCgSpans{id_start:10,id_len:3,idno_start:20,idno_len:2,args_start:30,args_len:4,file_slot:255})?;"));
         assert!(generated.contains("st.pc=42;"));
         generated.clear();
         emit_fragmented_statement(&mut generated, 0, 41, &body[1], &mut BlockValues::default());
-        assert!(generated.contains("cg(vm,st,0,41,10,3,20,2,30,4,255)?;"));
+        assert!(generated.contains("cg(vm,st,0,41,CompiledCgSpans{id_start:10,id_len:3,idno_start:20,idno_len:2,args_start:30,args_len:4,file_slot:255})?;"));
         assert!(generated.contains("st.pc=42;"));
     }
 }

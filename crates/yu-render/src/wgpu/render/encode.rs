@@ -8,6 +8,13 @@ use crate::wgpu::device;
 use crate::wgpu::passes;
 use crate::wgpu::passes::PlannedTarget;
 
+pub(crate) struct CommandPassEncodeCtx<'p> {
+    pub encoder: &'p mut wgpu::CommandEncoder,
+    pub plan: &'p passes::FramePlan,
+    pub gpu: &'p crate::wgpu::textures::TextureCache,
+    pub targets: &'p crate::wgpu::textures::TargetSet,
+}
+
 impl WgpuRenderer {
     pub(crate) fn encode_passes(
         &mut self,
@@ -91,10 +98,12 @@ impl WgpuRenderer {
                 &mut self.frame_copy_count,
                 &self.pipelines,
                 pass,
-                encoder,
-                plan,
-                gpu,
-                targets,
+                CommandPassEncodeCtx {
+                    encoder,
+                    plan,
+                    gpu,
+                    targets,
+                },
                 vertex_buffer,
             );
         }
@@ -330,12 +339,15 @@ fn encode_command_pass(
     frame_copy_count: &mut u64,
     pipelines: &crate::wgpu::PipelineCache,
     pass: &passes::PlannedPass,
-    encoder: &mut wgpu::CommandEncoder,
-    plan: &passes::FramePlan,
-    gpu: &crate::wgpu::textures::TextureCache,
-    targets: &crate::wgpu::textures::TargetSet,
+    params: CommandPassEncodeCtx<'_>,
     vertex_buffer: Option<&wgpu::Buffer>,
 ) -> Result<u64, Diag> {
+    let CommandPassEncodeCtx {
+        encoder,
+        plan,
+        gpu,
+        targets,
+    } = params;
     let draw_calls = 0u64;
 
     for blit in &pass.blits {

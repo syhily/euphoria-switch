@@ -7,6 +7,7 @@ use crate::vm::ExecState;
 use crate::vm::handlers::GOSUB_MAX_CALLS;
 use crate::vm::handlers::NEST_LIMIT;
 use crate::vm::plan::Plan;
+use crate::vm::plan::apply::CompiledCgSpans;
 
 impl Vm {
     pub(super) fn run_flow_call_plan(
@@ -27,7 +28,18 @@ impl Vm {
                 file_slot,
             } => {
                 if self.apply_compiled_cg(
-                    st, script_id, pc, id_start, id_len, idno_start, idno_len, args_start, args_len, file_slot,
+                    st,
+                    script_id,
+                    pc,
+                    CompiledCgSpans {
+                        id_start,
+                        id_len,
+                        idno_start,
+                        idno_len,
+                        args_start,
+                        args_len,
+                        file_slot,
+                    },
                 ) {
                     Ok(Some(StepOutcome::Continue))
                 } else {

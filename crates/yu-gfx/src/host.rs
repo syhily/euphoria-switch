@@ -18,6 +18,45 @@ pub trait LayerCapture {
     fn restore(&mut self, state: &mut GfxState, id: &[u8], image: &CapturedImage) -> Result<bool, Diag>;
 }
 
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct GfxTraceConfig {
+    pub trace_rows: bool,
+    pub trace_state: bool,
+    pub trace_state_frames: Option<Vec<(u64, u64)>>,
+}
+
+impl GfxTraceConfig {
+    pub fn from_env() -> Self {
+        let trace_state_frames = std::env::var("EUPHORIA_COMMAND_TRACE_STATE_FRAMES")
+            .ok()
+            .and_then(|raw| parse_frame_ranges(&raw));
+        Self {
+            trace_rows: std::env::var_os("EUPHORIA_COMMAND_TRACE_ROWS").is_some(),
+            trace_state: std::env::var_os("EUPHORIA_COMMAND_TRACE_STATE").is_some(),
+            trace_state_frames,
+        }
+    }
+}
+
+pub(crate) fn parse_frame_ranges(raw: &str) -> Option<Vec<(u64, u64)>> {
+    let raw = raw.trim();
+    if raw.is_empty() || raw.eq_ignore_ascii_case("all") {
+        return None;
+    }
+    let mut ranges = Vec::new();
+    for part in raw.split(',') {
+        let part = part.trim();
+        if let Some((a, b)) = part.split_once('-') {
+            if let (Ok(a), Ok(b)) = (a.trim().parse(), b.trim().parse()) {
+                ranges.push((a, b));
+            }
+        } else if let Ok(a) = part.parse() {
+            ranges.push((a, a));
+        }
+    }
+    Some(ranges)
+}
+
 pub struct GfxHost {
     state: Rc<RefCell<GfxState>>,
 
@@ -25,84 +64,38 @@ pub struct GfxHost {
 
     capture: Option<Box<dyn LayerCapture>>,
 
-    trace_rows: Option<bool>,
+    trace: GfxTraceConfig,
 
     pending_rows: Option<String>,
-
-    trace_state: Option<bool>,
 
     pending_state: Option<String>,
 }
 
-fn trace_rows_enabled() -> bool {
-    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| std::env::var_os("EUPHORIA_COMMAND_TRACE_ROWS").is_some())
-}
-
-fn trace_state_enabled() -> bool {
-    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| std::env::var_os("EUPHORIA_COMMAND_TRACE_STATE").is_some())
-}
-
-fn trace_state_frames() -> Option<&'static [(u64, u64)]> {
-    static FRAMES: std::sync::OnceLock<Option<Vec<(u64, u64)>>> = std::sync::OnceLock::new();
-    FRAMES
-        .get_or_init(|| {
-            let raw = std::env::var("EUPHORIA_COMMAND_TRACE_STATE_FRAMES").ok()?;
-            let raw = raw.trim();
-            if raw.is_empty() || raw.eq_ignore_ascii_case("all") {
-                return None;
-            }
-            let mut ranges = Vec::new();
-            for part in raw.split(',') {
-                let part = part.trim();
-                if let Some((a, b)) = part.split_once('-') {
-                    if let (Ok(a), Ok(b)) = (a.trim().parse(), b.trim().parse()) {
-                        ranges.push((a, b));
-                    }
-                } else if let Ok(a) = part.parse() {
-                    ranges.push((a, a));
-                }
-            }
-            Some(ranges)
-        })
-        .as_deref()
-}
-
 impl GfxHost {
     pub fn new(state: Rc<RefCell<GfxState>>) -> Self {
+        Self::with_trace_config(state, GfxTraceConfig::default())
+    }
+
+    pub fn with_trace_config(state: Rc<RefCell<GfxState>>, trace: GfxTraceConfig) -> Self {
         Self {
             state,
             sampler: None,
             capture: None,
-            trace_rows: None,
+            trace,
             pending_rows: None,
-            trace_state: None,
             pending_state: None,
         }
     }
 
-    fn rows_enabled(&mut self) -> bool {
-        if let Some(on) = self.trace_rows {
-            return on;
-        }
-        let on = trace_rows_enabled();
-        self.trace_rows = Some(on);
-        on
+    fn rows_enabled(&self) -> bool {
+        self.trace.trace_rows
     }
 
-    fn state_enabled(&mut self, frame: u64) -> bool {
-        let on = if let Some(on) = self.trace_state {
-            on
-        } else {
-            let on = trace_state_enabled();
-            self.trace_state = Some(on);
-            on
-        };
-        if !on {
+    fn state_enabled(&self, frame: u64) -> bool {
+        if !self.trace.trace_state {
             return false;
         }
-        match trace_state_frames() {
+        match &self.trace.trace_state_frames {
             None => true,
             Some(ranges) => ranges.iter().any(|&(lo, hi)| lo <= frame && frame <= hi),
         }

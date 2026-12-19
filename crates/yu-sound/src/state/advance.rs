@@ -122,13 +122,6 @@ impl SoundState {
         }
     }
 
-    pub fn advance_ms(&mut self, delta_ms: u32) {
-        self.clock_ms = self.clock_ms.saturating_add(i64::from(delta_ms));
-        self.advance_delta(i64::from(delta_ms));
-        self.prefetch_layers();
-        self.drain_stream_errors();
-    }
-
     pub(super) fn advance_delta(&mut self, delta: i64) {
         if delta <= 0 {
             return;
