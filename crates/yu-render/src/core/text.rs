@@ -156,3 +156,23 @@ pub struct ComposedLayer {
 
     pub prev_hash: Option<u64>,
 }
+
+#[cfg(any(feature = "backend-soft", feature = "backend-wgpu"))]
+pub(crate) fn text_images_for_draws(
+    textures: &mut crate::core::TextureStore,
+    draws: &[&yu_gfx::TextDraw],
+) -> std::collections::BTreeMap<Vec<u8>, Rc<Texture>> {
+    let mut images = std::collections::BTreeMap::new();
+    for draw in draws {
+        let Some(image) = &draw.image else {
+            continue;
+        };
+        if images.contains_key(&image.asset) {
+            continue;
+        }
+        if let Ok(texture) = textures.resolve_shared(&image.asset) {
+            images.insert(image.asset.clone(), texture);
+        }
+    }
+    images
+}

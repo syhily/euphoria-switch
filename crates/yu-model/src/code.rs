@@ -66,8 +66,6 @@ pub mod rt {
 
     pub const SYSVAR_WRITE: &str = "rt.sysvar.write";
 
-    pub const SYSVAR_COMPAT: &str = "rt.sysvar.compat";
-
     pub const SCRIPT_ERROR: &str = "rt.script.error";
 
     pub const INTERNAL: &str = "rt.internal";

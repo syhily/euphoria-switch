@@ -2,7 +2,7 @@ use yu_diag::Boundary;
 use yu_diag::Diag;
 
 use crate::code;
-use crate::container::read_header;
+use crate::container::read_build_header;
 use crate::container::truncated;
 
 pub const HASH_BLOCK_BYTES: usize = 0x400;
@@ -26,7 +26,7 @@ pub struct YslLabels {
 
 impl YslLabels {
     pub fn parse(buf: &[u8], origin: &[u8]) -> Result<Self, Diag> {
-        let header = read_header(buf, origin, b"YSLB")?;
+        let header = read_build_header(buf, origin, b"YSLB")?;
         let count = header.word08 as usize;
         let block_at = 0x0cusize;
         let records_at = block_at + HASH_BLOCK_BYTES;

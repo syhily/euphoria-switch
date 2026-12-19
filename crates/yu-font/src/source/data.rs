@@ -56,19 +56,7 @@ impl FontSource {
     }
     #[must_use]
     pub fn face_has_char(&self, face: FaceId, ch: char) -> bool {
-        let Ok(record) = self.record(face) else {
-            return false;
-        };
-        if let Some(path) = &record.source_path {
-            let Ok(bytes) = std::fs::read(path) else {
-                return false;
-            };
-            let Ok(font) = ttf_parser::Face::parse(&bytes, record.index) else {
-                return false;
-            };
-            return ch == '\0' || font.glyph_index(ch).is_some();
-        }
-        matches!(self.glyph_index(face, ch), Ok(Some(gid)) if gid != 0)
+        matches!(self.glyph_index(face, ch), Ok(Some(gid)) if ch == '\0' || gid != 0)
     }
 
     pub(crate) fn shared_face_data(&self, face: FaceId) -> Result<(SharedFaceData, u32), Diag> {

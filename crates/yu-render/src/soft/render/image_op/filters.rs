@@ -4,6 +4,7 @@ use yu_gfx::CompositorFrame;
 use yu_gfx::ImageAction;
 use yu_gfx::ImageOp;
 use yu_gfx::LayerId;
+use yu_gfx::error::code;
 
 use crate::soft::apply_horizontal;
 use crate::soft::apply_meido;
@@ -76,12 +77,12 @@ pub(crate) fn apply_filters(
                 textures,
                 st,
                 &image.source,
-                texture,
+                std::rc::Rc::new(texture),
                 base_key,
                 &image.texts,
                 image.texts_signature,
             )?;
-            texture = (*composed).clone();
+            texture = std::rc::Rc::try_unwrap(composed).unwrap_or_else(|rc| (*rc).clone());
         }
         match image.action {
             ImageAction::RectPaint | ImageAction::RectPaint2 | ImageAction::RectPaint3 => {
@@ -194,11 +195,11 @@ pub(crate) fn apply_filters(
                     ),
 
                     "rotation2" => crate::soft::imagefilters::apply_rotation(&mut texture, set),
-                    _ => return Err("gfx.imageop.unsupported".to_string()),
+                    _ => return Err(code::IMAGEOP_UNSUPPORTED.to_string()),
                 }
             }
             ImageAction::Other("sepia") => crate::soft::imagefilters::apply_sepia(&mut texture),
-            _ => return Err("gfx.imageop.unsupported".to_string()),
+            _ => return Err(code::IMAGEOP_UNSUPPORTED.to_string()),
         }
         st.texture_overrides.insert(target.clone(), Rc::new(texture));
         Ok(true)

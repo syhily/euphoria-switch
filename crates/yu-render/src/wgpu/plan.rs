@@ -31,6 +31,7 @@ use yu_gfx::ImageOp;
 use yu_gfx::Layer;
 use yu_gfx::LayerId;
 use yu_gfx::TextureRef;
+use yu_gfx::error::code;
 
 use crate::core::TextureStore;
 use crate::wgpu::device::GpuContext;
@@ -104,7 +105,7 @@ pub(crate) fn resolve_ref(
         TextureRef::Snapshot(copy_id) => targets
             .snapshot(*copy_id)
             .cloned()
-            .ok_or_else(|| code_diag("gfx.copy.source.snapshot_missing"))?,
+            .ok_or_else(|| code_diag(code::COPY_SNAPSHOT_MISSING))?,
         TextureRef::Offscreen(group) => targets
             .offscreen(group)
             .map(TexRef::from_target)

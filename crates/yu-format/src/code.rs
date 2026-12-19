@@ -8,15 +8,11 @@ pub const COUNT: &str = "fmt.count";
 
 pub const LIMIT: &str = "fmt.limit";
 
-pub const YBN_UNSUPPORTED: &str = "fmt.ybn.unsupported";
-
 pub const YBN_KEY: &str = "fmt.ybn.key";
 
 pub const YBN_ARGS: &str = "fmt.ybn.args";
 
 pub const YBN_OPCODE: &str = "fmt.ybn.opcode";
-
-pub const YBN_LAYOUT: &str = "fmt.ybn.layout";
 
 pub const YSCF_FIELD: &str = "fmt.yscf.field";
 
@@ -40,11 +36,9 @@ pub const ALL_CODES: &[&str] = &[
     TRUNCATED,
     COUNT,
     LIMIT,
-    YBN_UNSUPPORTED,
     YBN_KEY,
     YBN_ARGS,
     YBN_OPCODE,
-    YBN_LAYOUT,
     YSCF_FIELD,
     YSV_FIELD,
     YSTL_FIELD,

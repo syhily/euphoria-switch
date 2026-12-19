@@ -8,10 +8,11 @@ use yu_gfx::LayerId;
 use crate::core::ImageCacheKey;
 use crate::soft::ImageOpSig;
 use crate::soft::SizeSource;
+use crate::soft::render::SharedSourceImage;
 use crate::soft::render::Snapshots;
 use crate::soft::render::TextureRef;
 use crate::soft::render::image_op::source::SourceSurfaceQuery;
-use crate::soft::render::image_op::source::image_source_surface;
+use crate::soft::render::image_op::source::image_source_shared;
 use crate::soft::render::lifecycle::RenderState;
 use crate::soft::texture::Texture;
 use crate::soft::texture::TextureStore;
@@ -81,7 +82,7 @@ pub(crate) fn apply_scale_op(
                 return Ok(true);
             }
 
-            let source = image_source_surface(
+            let source = image_source_shared(
                 &mut *textures,
                 snapshots,
                 frame,
@@ -94,27 +95,37 @@ pub(crate) fn apply_scale_op(
                 },
             )?;
             if region.is_none() {
-                let texture = crate::soft::texture::Texture {
-                    width: source.width,
-                    height: source.height,
-                    rgba: source.rgba,
+                let shared = match source {
+                    SharedSourceImage::Texture(rc) => rc,
+                    SharedSourceImage::Surface(arc) => Rc::new(Texture {
+                        width: arc.width,
+                        height: arc.height,
+                        rgba: arc.rgba.clone(),
+                    }),
                 };
-                let shared = Rc::new(texture);
                 if let Some(key) = key {
-                    image_cache.insert(key, shared.clone());
+                    image_cache.insert(key, Rc::clone(&shared));
                 }
                 st.texture_overrides.insert(target.clone(), shared);
                 return Ok(true);
             }
-            let source = crate::soft::texture::Texture {
-                width: source.width,
-                height: source.height,
-                rgba: source.rgba,
+            let img = source.image();
+            let owned;
+            let src_tex: &Texture = match &source {
+                SharedSourceImage::Texture(rc) => rc,
+                SharedSourceImage::Surface(_) => {
+                    owned = Texture {
+                        width: img.width,
+                        height: img.height,
+                        rgba: img.rgba.to_vec(),
+                    };
+                    &owned
+                }
             };
             let scaled = Rc::new(if image.region_from_fixed {
                 let hundredths = |value: f64| (value * 100.0).round() as i64;
                 crate::core::scale_region_hundredths(
-                    &source,
+                    src_tex,
                     dw,
                     dh,
                     [
@@ -126,7 +137,7 @@ pub(crate) fn apply_scale_op(
                     yu_gfx::ScaleProfile::default(),
                 )
             } else {
-                crate::core::scale_region(&source, dw, dh, region, image.action.is_bilinear_scale())
+                crate::core::scale_region(src_tex, dw, dh, region, image.action.is_bilinear_scale())
             });
             if let Some(key) = key {
                 image_cache.insert(key, scaled.clone());

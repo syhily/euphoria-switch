@@ -16,6 +16,22 @@ pub fn transition2_into(
     mask: &Texture,
     params: Transition2Params,
 ) -> Texture {
+    transition2_into_images(
+        base,
+        crate::soft::render::ImageRef::from_texture(from),
+        crate::soft::render::ImageRef::from_texture(to),
+        crate::soft::render::ImageRef::from_texture(mask),
+        params,
+    )
+}
+
+pub(crate) fn transition2_into_images(
+    base: Texture,
+    from: crate::soft::render::ImageRef<'_>,
+    to: crate::soft::render::ImageRef<'_>,
+    mask: crate::soft::render::ImageRef<'_>,
+    params: Transition2Params,
+) -> Texture {
     let Transition2Params { dx, dy, set, set2 } = params;
     let dx = dx.clamp(i64::from(i32::MIN), i64::from(i32::MAX));
     let dy = dy.clamp(i64::from(i32::MIN), i64::from(i32::MAX));

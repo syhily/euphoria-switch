@@ -11,7 +11,7 @@ use crate::op::ImageAction;
 use crate::path;
 use crate::state::GfxState;
 use crate::state::cgact::copy::CopyOffsetPair;
-use crate::state::cgact::transition::CgactTransitionExtra;
+use crate::state::cgact::transition::CgactTransitionBlend;
 use crate::state::query::active_params;
 use crate::state::query::find_f64;
 use crate::state::query::find_int;
@@ -152,7 +152,7 @@ impl GfxState {
                     &source,
                     paths[1].clone(),
                     paths[2].clone(),
-                    CgactTransitionExtra {
+                    CgactTransitionBlend {
                         mask: None,
                         blend,
                         blend2: None,
@@ -170,7 +170,7 @@ impl GfxState {
                     &source,
                     paths[1].clone(),
                     paths[3].clone(),
-                    CgactTransitionExtra {
+                    CgactTransitionBlend {
                         mask: paths[2].clone(),
                         blend,
                         blend2: Some(blend2),

@@ -9,6 +9,7 @@ use yu_gfx::ImageOp;
 use yu_gfx::Layer;
 use yu_gfx::LayerId;
 use yu_gfx::TextureRef;
+use yu_gfx::error::code;
 
 use crate::core::TextComposer;
 use crate::core::TextureStore;
@@ -133,7 +134,7 @@ pub(crate) fn apply_image(
         if image.action.is_scale() {
             "gfx.copy.source.missing"
         } else {
-            "gfx.copy.source.gone"
+            code::COPY_SOURCE_GONE
         },
     )?;
     let source = if image.texts.is_empty() {
@@ -177,7 +178,7 @@ pub(crate) fn apply_image(
             id,
             None,
             image.seq,
-            "gfx.copy.source.gone",
+            code::COPY_SOURCE_GONE,
         )?),
         None => None,
     };
@@ -197,7 +198,7 @@ pub(crate) fn apply_image(
             id,
             None,
             image.seq,
-            "gfx.copy.source.gone",
+            code::COPY_SOURCE_GONE,
         )?),
         None => None,
     };

@@ -57,10 +57,6 @@ impl Planner<'_> {
             self.skip(op, why);
             return Ok(());
         }
-        if !layer.parts.is_empty() {
-            self.skip(op, "gfx.parts.unsupported");
-            return Ok(());
-        }
         let blend = layer.blend.engine_effective();
         let explicit_size = layer.image_size();
         let (x, y) = (layer.transform.x, layer.transform.y);

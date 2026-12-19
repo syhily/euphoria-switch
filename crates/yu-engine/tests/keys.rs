@@ -32,7 +32,7 @@ fn synthetic_script(key: [u8; 4]) -> Vec<u8> {
     }
     let mut out = Vec::new();
     out.extend_from_slice(b"YSTB");
-    out.extend_from_slice(&495u32.to_le_bytes());
+    out.extend_from_slice(&474u32.to_le_bytes());
     out.extend_from_slice(&1u32.to_le_bytes());
 
     out.extend_from_slice(&4u32.to_le_bytes());
@@ -58,7 +58,7 @@ fn synthetic_script(key: [u8; 4]) -> Vec<u8> {
 fn sample(key: [u8; 4]) -> Sample {
     Sample {
         data: synthetic_script(key),
-        version: 495,
+        version: 474,
     }
 }
 

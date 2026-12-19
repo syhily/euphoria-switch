@@ -2,6 +2,7 @@ mod transition2;
 
 pub use transition2::Transition2Params;
 pub use transition2::transition2_into;
+pub(crate) use transition2::transition2_into_images;
 pub use transition2::transition2_pixel;
 pub use transition2::transition2_weight_table;
 use yu_gfx::ImageAction;
@@ -156,6 +157,20 @@ pub fn transition_pixel(from: [u8; 4], to: [u8; 4], weight: u32, scalar_tail: bo
 }
 
 pub fn blend_transition(from: &Texture, to: &Texture, blend: i64, size: Option<(u32, u32)>) -> Texture {
+    blend_transition_images(
+        crate::soft::render::ImageRef::from_texture(from),
+        crate::soft::render::ImageRef::from_texture(to),
+        blend,
+        size,
+    )
+}
+
+pub(crate) fn blend_transition_images(
+    from: crate::soft::render::ImageRef<'_>,
+    to: crate::soft::render::ImageRef<'_>,
+    blend: i64,
+    size: Option<(u32, u32)>,
+) -> Texture {
     let f = (blend.clamp(0, 255) as u32) + 1;
     let (w, h) = size.unwrap_or((to.width, to.height));
     if w == 0 || h == 0 {
@@ -225,6 +240,24 @@ pub fn blend_transition(from: &Texture, to: &Texture, blend: i64, size: Option<(
 }
 
 pub fn transition_into(base: Texture, from: &Texture, to: &Texture, dx: i64, dy: i64, blend: i64) -> Texture {
+    transition_into_images(
+        base,
+        crate::soft::render::ImageRef::from_texture(from),
+        crate::soft::render::ImageRef::from_texture(to),
+        dx,
+        dy,
+        blend,
+    )
+}
+
+pub(crate) fn transition_into_images(
+    base: Texture,
+    from: crate::soft::render::ImageRef<'_>,
+    to: crate::soft::render::ImageRef<'_>,
+    dx: i64,
+    dy: i64,
+    blend: i64,
+) -> Texture {
     let dx = dx.clamp(i64::from(i32::MIN), i64::from(i32::MAX));
     let dy = dy.clamp(i64::from(i32::MIN), i64::from(i32::MAX));
     let mut out = base;
@@ -261,7 +294,12 @@ pub fn transition_into(base: Texture, from: &Texture, to: &Texture, dx: i64, dy:
     out
 }
 
-fn transition_rect(base: &Texture, from: &Texture, dx: i64, dy: i64) -> (i64, i64, i64, i64, usize, usize) {
+pub(super) fn transition_rect(
+    base: &Texture,
+    from: crate::soft::render::ImageRef<'_>,
+    dx: i64,
+    dy: i64,
+) -> (i64, i64, i64, i64, usize, usize) {
     let x_start = dx.max(0);
     let y_start = dy.max(0);
     let x_end = dx.saturating_add(i64::from(from.width)).min(i64::from(base.width));

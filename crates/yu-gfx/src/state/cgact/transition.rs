@@ -11,7 +11,7 @@ use crate::op::OpStatus;
 use crate::state::GfxState;
 
 #[derive(Clone, Debug)]
-pub(crate) struct CgactTransitionExtra {
+pub(crate) struct CgactTransitionBlend {
     pub mask: Option<LayerId>,
     pub blend: i64,
     pub blend2: Option<i64>,
@@ -26,9 +26,9 @@ impl GfxState {
         from: &LayerId,
         to: Option<LayerId>,
         dst: Option<LayerId>,
-        params: CgactTransitionExtra,
+        params: CgactTransitionBlend,
     ) {
-        let CgactTransitionExtra {
+        let CgactTransitionBlend {
             mask,
             blend,
             blend2,

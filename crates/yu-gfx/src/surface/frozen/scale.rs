@@ -108,7 +108,7 @@ impl FrozenSurface {
         let rect = region.map(|r| r.map(i64::from)).unwrap_or(full);
         let source = self.to_texture();
         let rgba = if rect == full && source.width == size.width && source.height == size.height {
-            source.rgba.clone()
+            source.rgba
         } else {
             crate::surface::scale::size4(&source, size, rect, profile)?
         };

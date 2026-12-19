@@ -1,8 +1,3 @@
-use std::collections::BTreeMap;
-use std::rc::Rc;
-
-use crate::core::Texture;
-use crate::core::TextureStore;
 use crate::wgpu::plan::fnv_bytes;
 use crate::wgpu::plan::fnv_mix;
 
@@ -74,22 +69,4 @@ pub(crate) fn text_signature(
     hash
 }
 
-pub(crate) fn text_images_for_draws(
-    textures: &mut TextureStore,
-    draws: &[&yu_gfx::TextDraw],
-) -> BTreeMap<Vec<u8>, Rc<Texture>> {
-    let mut images = BTreeMap::new();
-    for draw in draws {
-        let Some(image) = &draw.image else {
-            continue;
-        };
-        if images.contains_key(&image.asset) {
-            continue;
-        }
-
-        if let Ok(texture) = textures.resolve_shared(&image.asset) {
-            images.insert(image.asset.clone(), texture);
-        }
-    }
-    images
-}
+pub(crate) use crate::core::text::text_images_for_draws;

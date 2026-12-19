@@ -1,3 +1,4 @@
+use crate::error::code;
 use crate::layer::EngineValue;
 use crate::layer::LayerId;
 use crate::layer::LayerStatus;
@@ -138,7 +139,7 @@ impl GfxState {
                 }
             }
         } else {
-            OpStatus::Unimplemented("gfx.imageop.unsupported")
+            OpStatus::Unimplemented(code::IMAGEOP_UNSUPPORTED)
         };
         Some(status)
     }

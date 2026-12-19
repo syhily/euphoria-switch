@@ -56,7 +56,7 @@ pub(crate) fn command(name: &str, params: &[&str]) -> FmtCommand {
 
 pub(crate) fn screen_copy_table() -> ParamTable {
     let fmt = CommandTable {
-        version: 495,
+        version: 474,
         commands: vec![
             command(
                 "CG",

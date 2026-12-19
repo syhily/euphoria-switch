@@ -215,23 +215,7 @@ pub fn layer(out: &mut String, l: &Layer) {
     }
     out.push_str(",\"texture\":");
     texture(out, &l.texture);
-    out.push_str(",\"parts\":[");
-    for (i, p) in l.parts.iter().enumerate() {
-        if i > 0 {
-            out.push(',');
-        }
-        out.push_str("{\"texture\":");
-        texture(out, &p.texture);
-        out.push_str(",\"raw\":[");
-        for (j, v) in p.raw.iter().enumerate() {
-            if j > 0 {
-                out.push(',');
-            }
-            out.push_str(&v.to_string());
-        }
-        out.push_str("]}");
-    }
-    out.push_str("],\"transform\":");
+    out.push_str(",\"parts\":[],\"transform\":");
     transform(out, &l.transform);
     out.push_str(",\"mask\":");
     match &l.mask {

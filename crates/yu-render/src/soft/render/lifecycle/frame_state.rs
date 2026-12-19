@@ -18,7 +18,7 @@ use crate::soft::text::TextComposer;
 use crate::soft::texture::Texture;
 
 pub(crate) struct RenderState<'a> {
-    pub(crate) offscreens: BTreeMap<LayerId, Surface>,
+    pub(crate) offscreens: BTreeMap<LayerId, std::sync::Arc<Surface>>,
 
     pub(crate) diffusion_seed: &'a mut u32,
 
@@ -35,10 +35,17 @@ pub(crate) struct RenderState<'a> {
     pub(crate) report: RenderReport,
 
     pub(crate) text: &'a mut TextComposer,
+
+    pub(crate) override_hash_memo: &'a mut std::collections::HashMap<usize, (std::rc::Weak<Texture>, u64)>,
 }
 
 impl<'a> RenderState<'a> {
-    pub(crate) fn new(frame: &CompositorFrame, text: &'a mut TextComposer, diffusion_seed: &'a mut u32) -> Self {
+    pub(crate) fn new(
+        frame: &CompositorFrame,
+        text: &'a mut TextComposer,
+        diffusion_seed: &'a mut u32,
+        override_hash_memo: &'a mut std::collections::HashMap<usize, (std::rc::Weak<Texture>, u64)>,
+    ) -> Self {
         let visible_layers = frame.layers.iter().filter(|l| l.visible).count();
         Self {
             offscreens: BTreeMap::new(),
@@ -50,6 +57,7 @@ impl<'a> RenderState<'a> {
             skipped: BTreeMap::new(),
             failed_targets: BTreeSet::new(),
             text,
+            override_hash_memo,
             report: RenderReport {
                 frame: frame.frame,
                 viewport_width: frame.viewport.width,
@@ -79,6 +87,21 @@ impl<'a> RenderState<'a> {
                 color_space: frame.color_space.as_str(),
             },
         }
+    }
+
+    pub(crate) fn memo_texture_hash(&mut self, texture: &Rc<Texture>) -> u64 {
+        let key = Rc::as_ptr(texture) as usize;
+        if let Some((weak, hash)) = self.override_hash_memo.get(&key)
+            && weak.upgrade().is_some_and(|live| Rc::ptr_eq(&live, texture))
+        {
+            return *hash;
+        }
+        let hash = crate::core::text::texture_content_hash(texture);
+        if self.override_hash_memo.len() > 4096 {
+            self.override_hash_memo.retain(|_, (weak, _)| weak.strong_count() > 0);
+        }
+        self.override_hash_memo.insert(key, (Rc::downgrade(texture), hash));
+        hash
     }
 
     pub(crate) fn skip_op(&mut self, op: &Op, reason: impl IntoSkip) {

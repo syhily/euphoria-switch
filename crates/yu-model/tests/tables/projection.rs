@@ -18,7 +18,7 @@ fn script_file_projection_roundtrip() {
     inst.extend_from_slice(&(windows.len() as u32).to_le_bytes());
     let mut data = Vec::new();
     data.extend_from_slice(b"YSTB");
-    data.extend_from_slice(&495u32.to_le_bytes());
+    data.extend_from_slice(&474u32.to_le_bytes());
     data.extend_from_slice(&1u32.to_le_bytes());
     data.extend_from_slice(&(inst.len() as u32).to_le_bytes());
     data.extend_from_slice(&(windows.len() as u32).to_le_bytes());
@@ -33,7 +33,7 @@ fn script_file_projection_roundtrip() {
     data.extend_from_slice(&xor(&payload));
     data.extend_from_slice(&xor(line_no.as_slice()));
     let sf = ScriptFile::parse(7, &data, k).expect("the synthetic YSTB projection");
-    assert_eq!(sf.version, 495);
+    assert_eq!(sf.version, 474);
     assert_eq!(sf.group_count(), 1);
     assert_eq!(sf.group(0).unwrap().opcode, 43);
     assert_eq!(sf.windows.len(), 1);

@@ -6,6 +6,7 @@ use yu_diag::Diag;
 use yu_gfx::CompositorFrame;
 use yu_gfx::Layer;
 use yu_gfx::LayerId;
+use yu_gfx::error::code;
 
 use crate::core::TextComposer;
 use crate::core::Texture;
@@ -107,7 +108,7 @@ pub(super) fn apply_text_for_layer(input: TextLayerInput<'_>) {
                 &id,
                 None,
                 u64::MAX,
-                "gfx.copy.source.gone",
+                code::COPY_SOURCE_GONE,
             ) {
                 Ok(content) => content,
                 Err(reason) => {

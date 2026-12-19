@@ -35,6 +35,8 @@ pub struct SoftRenderer {
     pub(crate) text: TextComposer,
 
     pub(crate) diffusion_seed: u32,
+
+    pub(crate) override_hash_memo: std::collections::HashMap<usize, (std::rc::Weak<Texture>, u64)>,
 }
 
 impl SoftRenderer {
@@ -50,6 +52,7 @@ impl SoftRenderer {
             image_cache: BTreeMap::new(),
             text: TextComposer::with_tuning(tuning),
             diffusion_seed: 1,
+            override_hash_memo: std::collections::HashMap::new(),
         }
     }
 
@@ -145,7 +148,12 @@ impl SoftRenderer {
         for (&id, pixels) in &frame.frozen_pixels {
             self.snapshots.entry(id).or_insert_with(|| Snapshot::frozen(pixels));
         }
-        let mut st = RenderState::new(frame, &mut self.text, &mut self.diffusion_seed);
+        let mut st = RenderState::new(
+            frame,
+            &mut self.text,
+            &mut self.diffusion_seed,
+            &mut self.override_hash_memo,
+        );
         let mut screen: Option<Surface> = None;
 
         for pass in &frame.passes {
@@ -209,7 +217,7 @@ impl SoftRenderer {
                     }
                     st.report.offscreen_passes += 1;
 
-                    st.offscreens.insert(id.clone(), surface);
+                    st.offscreens.insert(id.clone(), std::sync::Arc::new(surface));
                 }
                 PassTarget::Screen => {
                     let clear = frame.clear;

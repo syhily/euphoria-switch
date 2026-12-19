@@ -23,7 +23,6 @@ pub use yu_gfx::LayerStatus;
 pub use yu_gfx::RectI;
 pub use yu_gfx::SizeU32;
 
-pub const EXIT_OK: i32 = 0;
 pub const EXIT_FAIL: i32 = 2;
 pub const EXIT_MISSING: i32 = 3;
 

@@ -18,7 +18,7 @@ use yu_model::tables::YscmTable;
 
 pub(crate) fn state() -> GfxState {
     let table = yu_format::script::yscm::CommandTable {
-        version: 495,
+        version: 474,
         commands: Vec::new(),
         messages: Vec::new(),
         key_table: Box::new([0; yu_format::script::yscm::KEY_TABLE_BYTES]),

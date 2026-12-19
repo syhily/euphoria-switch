@@ -119,14 +119,32 @@ impl FontSource {
     }
 
     pub fn glyph_index(&self, face: FaceId, ch: char) -> Result<Option<u16>, Diag> {
-        self.with_face_data(face, |bytes, index| {
+        if let Some(hit) = self
+            .glyph_index_cache
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .get(&(face, ch))
+            .copied()
+        {
+            return Ok(hit);
+        }
+        let value = self.with_face_data(face, |bytes, index| {
             let font = ttf_parser::Face::parse(bytes, index).ok()?;
             if ch == '\0' {
                 Some(0)
             } else {
                 font.glyph_index(ch).map(|gid| gid.0)
             }
-        })
+        })?;
+        let mut cache = self
+            .glyph_index_cache
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if cache.len() >= 65_536 {
+            cache.clear();
+        }
+        cache.insert((face, ch), value);
+        Ok(value)
     }
 
     pub fn advance_px(&self, face: FaceId, gid: u16, sx: u16, sy: u16) -> Result<f32, Diag> {
@@ -147,6 +165,10 @@ impl FontSource {
     }
 
     pub fn units_per_em(&self, face: FaceId) -> Result<u16, Diag> {
+        let record = self.record(face)?;
+        if record.units_per_em != 0 {
+            return Ok(record.units_per_em);
+        }
         self.with_face_data(face, |bytes, index| {
             ttf_parser::Face::parse(bytes, index)
                 .map(|font| font.units_per_em())
@@ -157,6 +179,10 @@ impl FontSource {
     pub fn ascent_px(&self, face: FaceId, sy: u16) -> Result<f32, Diag> {
         if sy == 0 {
             return Ok(0.0);
+        }
+        let record = self.record(face)?;
+        if record.units_per_em != 0 {
+            return Ok(f32::from(record.ascender) * f32::from(sy) / f32::from(record.units_per_em));
         }
         self.with_face_data(face, |bytes, index| {
             ttf_parser::Face::parse(bytes, index)

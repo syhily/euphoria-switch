@@ -144,8 +144,8 @@ pub(crate) fn draw_transition(
             return;
         }
     };
-    let from_ref = from.as_image();
-    let mask_ref = mask.as_image();
+    let from_ref = from.image();
+    let mask_ref = mask.image();
     let (width, height) = match layer.image_size() {
         Some(size) => (size.width, size.height),
         None => (from_ref.width, from_ref.height),

@@ -3,6 +3,8 @@ use yu_diag::Diag;
 
 use crate::code;
 
+pub const BUILD_474_VERSION: u32 = 474;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Header {
     pub version: u32,
@@ -28,6 +30,25 @@ pub fn read_header(buf: &[u8], origin: &[u8], magic: &[u8; 4]) -> Result<Header,
         word08: u32_at(buf, 8),
         word0c: u32_at(buf, 0x0c),
     })
+}
+
+pub fn ensure_build_version(version: u32, origin: &[u8], what: &str) -> Result<(), Diag> {
+    if version == BUILD_474_VERSION {
+        return Ok(());
+    }
+    Err(Diag::fatal(code::VERSION, Boundary::Format)
+        .at_data(origin, 4)
+        .with_detail(format!("{what} version {version} is not 474")))
+}
+
+pub fn read_build_header(buf: &[u8], origin: &[u8], magic: &[u8; 4]) -> Result<Header, Diag> {
+    let header = read_header(buf, origin, magic)?;
+    ensure_build_version(
+        header.version,
+        origin,
+        std::str::from_utf8(magic).unwrap_or("container"),
+    )?;
+    Ok(header)
 }
 
 pub fn truncated(origin: &[u8], need: usize, have: usize, what: &str) -> Diag {

@@ -11,6 +11,7 @@ use yu_gfx::Layer;
 use yu_gfx::LayerId;
 use yu_gfx::PassTarget;
 use yu_gfx::TextureRef;
+use yu_gfx::error::code;
 
 use crate::core::SOLID_EMPTY;
 use crate::core::Surface;
@@ -244,7 +245,7 @@ fn resolve_layer_copy_content(input: &mut CopyInput<'_, '_>, id: &LayerId, copy:
         id,
         copy.source_texture.as_ref(),
         copy.seq,
-        "gfx.copy.source.gone",
+        code::COPY_SOURCE_GONE,
     ) {
         Err(reason)
             if copy.blank_if_source_missing

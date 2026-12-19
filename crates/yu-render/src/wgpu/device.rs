@@ -117,13 +117,6 @@ impl GpuBackend {
             Self::All => Some(wgpu::Backends::all()),
         }
     }
-
-    pub fn ladder(self) -> Vec<(&'static str, wgpu::Backends)> {
-        if let Some(backends) = self.backends() {
-            return vec![(self.as_str(), backends)];
-        }
-        vec![("primary", wgpu::Backends::PRIMARY)]
-    }
 }
 
 impl std::fmt::Debug for GpuContext {

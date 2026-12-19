@@ -188,7 +188,6 @@ impl GfxState {
             texture,
             display_rect: None,
             fill: None,
-            parts: Vec::new(),
             transform: Default::default(),
             mask: None,
             transition: None,

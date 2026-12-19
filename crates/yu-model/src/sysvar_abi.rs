@@ -8,8 +8,6 @@ use crate::diag;
 use crate::tables::VarImage;
 
 pub const ABI_VERSION: u32 = 474;
-pub const ABI_NAME: &str = "sysvar-abi";
-pub const ABI_SOURCE_YCD_SHA256: &str = "ba66d7ecd298782710ab45b00cdd10d3ae6b3c2ac3ad8b0661dfb6ad6f520e96";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SysVarDecl {

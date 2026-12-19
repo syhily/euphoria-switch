@@ -5,6 +5,7 @@ use yu_gfx::Layer;
 use yu_gfx::LayerId;
 use yu_gfx::TextDraw;
 use yu_gfx::TextureRef;
+use yu_gfx::error::code;
 
 use crate::core::RenderReport;
 use crate::core::Surface;
@@ -17,7 +18,6 @@ use crate::soft::text::TextPaintStats;
 use crate::soft::text::layer_base;
 use crate::soft::text::layer_base_dims;
 use crate::soft::text::text_base_key;
-use crate::soft::text::texture_content_hash;
 use crate::soft::texture::Texture;
 use crate::soft::texture::TextureStore;
 
@@ -58,7 +58,7 @@ pub(super) fn compose_source_texts(
     textures: &mut TextureStore,
     st: &mut RenderState,
     source: &LayerId,
-    base: Texture,
+    base: Rc<Texture>,
     base_key: u64,
     texts: &[yu_gfx::TextDraw],
     texts_signature: u64,
@@ -70,7 +70,6 @@ pub(super) fn compose_source_texts(
     let draws: Vec<&yu_gfx::TextDraw> = texts.iter().collect();
     let images = text_images_for_draws(textures, &draws);
     let key = LayerId::new([source.as_bytes(), b"\0#t"].concat());
-    let base = Rc::new(base);
     let (composed, _stats) = st.text.compose_layer_cached_assets(
         &key,
         texts_signature,
@@ -84,6 +83,66 @@ pub(super) fn compose_source_texts(
         || Ok::<_, String>(Rc::clone(&base)),
     )?;
     Ok(composed.map_or(base, |composed| composed.texture))
+}
+
+pub(super) fn layer_image_shared(
+    textures: &mut TextureStore,
+    snapshots: &Snapshots,
+    frame: &CompositorFrame,
+    id: &LayerId,
+    st: &mut RenderState,
+    fallback: Option<&TextureRef>,
+) -> Result<super::SharedSourceImage, String> {
+    let layer = frame.layers.iter().find(|layer| &layer.id == id);
+    let replaced = matches!(
+        (layer, fallback),
+        (Some(layer), Some(fallback)) if layer.texture != *fallback
+    );
+    if (!replaced || matches!(fallback, Some(TextureRef::Snapshot(_))))
+        && let Some(texture) = st
+            .texture_overrides
+            .get(id)
+            .filter(|_| !st.text_override_ids.contains(id))
+    {
+        let provenance_ok = match fallback {
+            Some(fallback) => st.override_bases.get(id).is_none_or(|base| base == fallback),
+            None => true,
+        };
+        if provenance_ok {
+            return Ok(super::SharedSourceImage::Texture(Rc::clone(texture)));
+        }
+    }
+    let texture = match (layer, fallback) {
+        (Some(layer), Some(fallback)) if layer.texture != *fallback => fallback,
+        (Some(layer), _) => &layer.texture,
+        (None, Some(fallback)) => fallback,
+        (None, None) => return Err(code::COPY_SOURCE_GONE.to_string()),
+    };
+    match texture {
+        TextureRef::Asset(key) => textures
+            .resolve_shared(key)
+            .map(super::SharedSourceImage::Texture)
+            .map_err(|diag| diag.code.to_string()),
+        TextureRef::Movie { asset, frame } => textures
+            .resolve_movie_shared(asset, *frame)
+            .map(super::SharedSourceImage::Texture)
+            .map_err(|diag| diag.code.to_string()),
+        TextureRef::SolidBlack1x1 => Ok(super::SharedSourceImage::Texture(Rc::new(solid_fill_texture(
+            layer.map(|l| l.as_ref()),
+        )))),
+        TextureRef::Snapshot(copy_id) => snapshots
+            .get(copy_id)
+            .map(|surface| super::SharedSourceImage::Surface(std::sync::Arc::clone(surface.resolve())))
+            .ok_or_else(|| code::COPY_SNAPSHOT_MISSING.to_string()),
+        TextureRef::Offscreen(group) => {
+            if let Some(surface) = st.offscreens.get(group) {
+                return Ok(super::SharedSourceImage::Surface(std::sync::Arc::clone(surface)));
+            }
+            compose_group(textures, snapshots, frame, group, st)
+                .map(|surface| super::SharedSourceImage::Surface(std::sync::Arc::new(surface)))
+        }
+        TextureRef::None => Err("gfx.copy.source.texture_none".to_string()),
+    }
 }
 
 pub(super) fn layer_surface(
@@ -119,7 +178,7 @@ pub(super) fn layer_surface(
         (Some(layer), Some(fallback)) if layer.texture != *fallback => fallback,
         (Some(layer), _) => &layer.texture,
         (None, Some(fallback)) => fallback,
-        (None, None) => return Err("gfx.copy.source.gone".to_string()),
+        (None, None) => return Err(code::COPY_SOURCE_GONE.to_string()),
     };
     match texture {
         TextureRef::Asset(key) => textures
@@ -134,7 +193,7 @@ pub(super) fn layer_surface(
         TextureRef::Snapshot(copy_id) => snapshots
             .get(copy_id)
             .map(|surface| (**surface).clone())
-            .ok_or_else(|| "gfx.copy.source.snapshot_missing".to_string()),
+            .ok_or_else(|| code::COPY_SNAPSHOT_MISSING.to_string()),
         TextureRef::Offscreen(group) => compose_group(textures, snapshots, frame, group, st),
         TextureRef::None => Err("gfx.copy.source.texture_none".to_string()),
     }
@@ -164,29 +223,26 @@ pub(super) fn apply_layer_text(
     }
 
     let revision = frame.text_revisions.get(&layer.id).copied().unwrap_or(0);
-    let override_hash = st
-        .texture_overrides
-        .get(&layer.id)
-        .map(|t| texture_content_hash(t))
-        .or_else(|| {
-            layer.fill.map(|px| {
-                let mut h = 0xcbf2_9ce4_8422_2325u64;
-                for b in px {
-                    h ^= u64::from(b);
-                    h = h.wrapping_mul(0x100_0000_01b3);
-                }
-                h
-            })
-        });
+    let override_rc = st.texture_overrides.get(&layer.id).cloned();
+    let override_hash = override_rc.as_ref().map(|t| st.memo_texture_hash(t)).or_else(|| {
+        layer.fill.map(|px| {
+            let mut h = 0xcbf2_9ce4_8422_2325u64;
+            for b in px {
+                h ^= u64::from(b);
+                h = h.wrapping_mul(0x100_0000_01b3);
+            }
+            h
+        })
+    });
     let base_key = text_base_key(&layer.texture, override_hash);
-    let dims = match st.texture_overrides.get(&layer.id) {
+    let dims = match &override_rc {
         Some(t) => Ok((t.width, t.height)),
         None => layer_base_dims(textures, snapshots, layer),
     };
     let images = text_images_for_draws(textures, &draws);
     let composed = match dims {
         Ok(dims) => {
-            let overrides = &st.texture_overrides;
+            let override_rc = override_rc.clone();
             st.text.compose_layer_cached_assets(
                 &layer.id,
                 revision,
@@ -197,7 +253,7 @@ pub(super) fn apply_layer_text(
                     layout,
                 },
                 &images,
-                || match overrides.get(&layer.id) {
+                || match &override_rc {
                     Some(t) => Ok(t.clone()),
                     None => layer_base(textures, snapshots, layer).map(Rc::new),
                 },
@@ -225,25 +281,7 @@ pub(super) fn apply_layer_text(
     }
 }
 
-pub(super) fn text_images_for_draws(
-    textures: &mut TextureStore,
-    draws: &[&TextDraw],
-) -> std::collections::BTreeMap<Vec<u8>, std::rc::Rc<Texture>> {
-    let mut images = std::collections::BTreeMap::new();
-    for draw in draws {
-        let Some(image) = &draw.image else {
-            continue;
-        };
-        if images.contains_key(&image.asset) {
-            continue;
-        }
-
-        if let Ok(texture) = textures.resolve_shared(&image.asset) {
-            images.insert(image.asset.clone(), texture);
-        }
-    }
-    images
-}
+pub(super) use crate::core::text::text_images_for_draws;
 
 pub(super) fn merge_text_stats(report: &mut RenderReport, stats: TextPaintStats) {
     report.text_draws += stats.draws;

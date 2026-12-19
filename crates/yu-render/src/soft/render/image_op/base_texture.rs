@@ -52,3 +52,28 @@ pub(crate) fn base_texture(
         TextureRef::None => Err("gfx.imageop.texture.none".to_string()),
     }
 }
+
+pub(crate) fn base_texture_dims(
+    textures: &mut TextureStore,
+    snapshots: &Snapshots,
+    frame: &CompositorFrame,
+    target: &LayerId,
+    fallback: Option<&TextureRef>,
+    recorded: Option<&ImageTargetBase>,
+    solid_size: Option<(u32, u32)>,
+) -> Option<(u32, u32)> {
+    let layer = frame.layers.iter().find(|layer| &layer.id == target).map(AsRef::as_ref);
+    let (texture, _, explicit_size) =
+        crate::core::texture::select_base_texture(layer, fallback, recorded, solid_size).ok()?;
+    match texture {
+        TextureRef::Asset(key) => textures.resolve_shared(key).ok().map(|t| (t.width, t.height)),
+        TextureRef::Movie { asset, frame } => textures
+            .resolve_movie_shared(asset, *frame)
+            .ok()
+            .map(|t| (t.width, t.height)),
+        TextureRef::SolidBlack1x1 => explicit_size.or(Some((1, 1))),
+        TextureRef::Snapshot(copy_id) => snapshots.get(copy_id).map(|s| s.dimensions()),
+        TextureRef::Offscreen(_) => None,
+        TextureRef::None => None,
+    }
+}

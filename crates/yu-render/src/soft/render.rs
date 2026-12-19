@@ -11,7 +11,6 @@ use std::sync::Arc;
 pub use draw::DirectNormalDraw;
 pub use draw::DrawImageStyle;
 pub use draw::FlipMode;
-use draw::OwnedImage;
 pub use draw::Snapshot;
 pub use draw::draw_direct_normal;
 pub use draw::draw_image;
@@ -76,22 +75,32 @@ fn solid_fill_texture_with(fill: Option<[u8; 4]>, size: Option<(u32, u32)>) -> T
     }
 }
 
-fn resolve_source_with_override(
-    textures: &mut TextureStore,
-    snapshots: &Snapshots,
-    st: &RenderState,
+pub(crate) enum SharedSourceImage {
+    Texture(std::rc::Rc<Texture>),
+    Surface(Arc<Surface>),
+}
+
+impl SharedSourceImage {
+    pub(crate) fn image(&self) -> ImageRef<'_> {
+        match self {
+            Self::Texture(t) => ImageRef::from_texture(t),
+            Self::Surface(s) => ImageRef::from_surface(s),
+        }
+    }
+}
+
+pub(super) fn resolve_source_with_override<'a>(
+    textures: &'a mut TextureStore,
+    snapshots: &'a Snapshots,
+    st: &'a RenderState,
     layer: Option<&LayerId>,
     fill: Option<[u8; 4]>,
-    texture: &TextureRef,
-) -> Result<OwnedImage, String> {
+    texture: &'a TextureRef,
+) -> Result<SharedSourceImage, String> {
     if let Some(id) = layer
         && let Some(owned) = st.texture_overrides.get(id)
     {
-        return Ok(OwnedImage {
-            width: owned.width,
-            height: owned.height,
-            rgba: owned.rgba.clone(),
-        });
+        return Ok(SharedSourceImage::Texture(std::rc::Rc::clone(owned)));
     }
     resolve_source(textures, snapshots, st, fill, texture)
 }
@@ -102,46 +111,29 @@ fn resolve_source(
     st: &RenderState,
     fill: Option<[u8; 4]>,
     texture: &TextureRef,
-) -> Result<OwnedImage, String> {
+) -> Result<SharedSourceImage, String> {
     match texture {
         TextureRef::Asset(key) => textures
-            .resolve(key)
-            .map(|texture| OwnedImage {
-                width: texture.width,
-                height: texture.height,
-                rgba: texture.rgba.clone(),
-            })
+            .resolve_shared(key)
+            .map(SharedSourceImage::Texture)
             .map_err(|diag| diag.code.to_string()),
         TextureRef::Movie { asset, frame } => textures
-            .resolve_movie(asset, *frame)
-            .map(|texture| OwnedImage {
-                width: texture.width,
-                height: texture.height,
-                rgba: texture.rgba.clone(),
-            })
+            .resolve_movie_shared(asset, *frame)
+            .map(SharedSourceImage::Texture)
             .map_err(|diag| diag.code.to_string()),
-
-        TextureRef::SolidBlack1x1 => Ok(OwnedImage {
+        TextureRef::SolidBlack1x1 => Ok(SharedSourceImage::Texture(std::rc::Rc::new(Texture {
             width: 1,
             height: 1,
             rgba: fill.unwrap_or(SOLID_BLACK_PX).to_vec(),
-        }),
+        }))),
         TextureRef::Snapshot(copy_id) => snapshots
             .get(copy_id)
-            .map(|surface| OwnedImage {
-                width: surface.width,
-                height: surface.height,
-                rgba: surface.rgba.clone(),
-            })
+            .map(|surface| SharedSourceImage::Surface(Arc::clone(surface.resolve())))
             .ok_or_else(|| "snapshot.unsupported".to_string()),
         TextureRef::Offscreen(id) => st
             .offscreens
             .get(id)
-            .map(|surface| OwnedImage {
-                width: surface.width,
-                height: surface.height,
-                rgba: surface.rgba.clone(),
-            })
+            .map(|surface| SharedSourceImage::Surface(Arc::clone(surface)))
             .ok_or_else(|| "offscreen.missing".to_string()),
         TextureRef::None => Err("texture.none".to_string()),
     }

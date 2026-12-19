@@ -1,6 +1,7 @@
 use yu_diag::Diag;
 use yu_gfx::LayerId;
 use yu_gfx::TextureRef;
+use yu_gfx::error::code;
 
 use crate::core::SOLID_BLACK_PX;
 use crate::core::report::code_diag;
@@ -67,7 +68,7 @@ impl Planner<'_> {
 
         let texture = match (identity_ok, layer) {
             (true, Some(layer)) => &layer.texture,
-            _ => fallback.ok_or_else(|| code_diag("gfx.copy.source.gone"))?,
+            _ => fallback.ok_or_else(|| code_diag(code::COPY_SOURCE_GONE))?,
         };
         if matches!(texture, TextureRef::None) {
             return Err(code_diag("gfx.copy.source.texture_none"));

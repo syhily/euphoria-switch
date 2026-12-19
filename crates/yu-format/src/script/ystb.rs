@@ -30,7 +30,9 @@ fn ystb_version(data: &[u8], origin: &[u8]) -> Result<u32, Diag> {
                 String::from_utf8_lossy(data.get(0..4).unwrap_or(b""))
             )));
     }
-    Ok(u32_at(data, 4))
+    let version = u32_at(data, 4);
+    crate::container::ensure_build_version(version, origin, "YSTB")?;
+    Ok(version)
 }
 
 fn collect_label_refs(

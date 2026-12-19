@@ -32,10 +32,6 @@ pub(crate) fn draw_layer(
         st.skip_op(op, why);
         return;
     }
-    if !layer.parts.is_empty() {
-        st.skip_op(op, "gfx.parts.unsupported");
-        return;
-    }
     let mode = layer.blend.engine_effective();
     let (scale_x, scale_y) = layer.affine_scale();
 

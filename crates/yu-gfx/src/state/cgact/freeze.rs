@@ -134,7 +134,6 @@ impl GfxState {
                 || y.fract() != 0.0
                 || layer.mask.is_some()
                 || layer.clip.is_some()
-                || !layer.parts.is_empty()
             {
                 return None;
             }

@@ -47,6 +47,8 @@ pub struct FontSource {
     pub(crate) data_cache: Mutex<HashMap<PathBuf, Arc<Vec<u8>>>>,
 
     pub(crate) bold_cache: Mutex<HashMap<FaceId, bool>>,
+
+    pub(crate) glyph_index_cache: Mutex<HashMap<(FaceId, char), Option<u16>>>,
 }
 
 #[derive(Clone, Debug)]
@@ -60,6 +62,8 @@ pub struct FaceRecord {
     index: u32,
     origin: FaceOrigin,
     source_path: Option<PathBuf>,
+    pub(crate) units_per_em: u16,
+    pub(crate) ascender: i16,
 }
 
 pub type SharedFaceData = Arc<dyn AsRef<[u8]> + Sync + Send>;
@@ -75,17 +79,63 @@ impl std::fmt::Debug for FontSource {
 
 #[must_use]
 pub fn families_from_bytes(bytes: &[u8]) -> Vec<String> {
-    let mut db = fontdb::Database::new();
-    db.load_font_data(bytes.to_vec());
-    let mut out = Vec::new();
-    for info in db.faces() {
-        for (name, _) in &info.families {
-            if !out.iter().any(|seen: &String| seen == name) {
-                out.push(name.clone());
+    let count = ttf_parser::fonts_in_collection(bytes).unwrap_or(1).min(64);
+    let mut out: Vec<String> = Vec::new();
+    for index in 0..count {
+        let Ok(font) = ttf_parser::Face::parse(bytes, index) else {
+            continue;
+        };
+        let names = font.names();
+        for name_id in [ttf_parser::name_id::TYPOGRAPHIC_FAMILY, ttf_parser::name_id::FAMILY] {
+            let mut families: Vec<(String, bool)> = Vec::new();
+            for name in names.into_iter().filter(|n| n.name_id == name_id) {
+                if name.is_unicode()
+                    && let Some(text) = name.to_string()
+                {
+                    let is_en = name.language() == ttf_parser::Language::English_UnitedStates;
+                    families.push((text, is_en));
+                }
             }
+            if !families.iter().any(|(_, en)| *en)
+                && let Some(mac) = names
+                    .into_iter()
+                    .find(|n| n.name_id == name_id && is_mac_roman(*n))
+                    .and_then(mac_roman_string)
+            {
+                families.push((mac, false));
+            }
+            if families.is_empty() {
+                continue;
+            }
+            for (name, _) in families
+                .iter()
+                .filter(|(_, is_en)| *is_en)
+                .chain(families.iter().filter(|(_, is_en)| !*is_en))
+            {
+                if !out.contains(name) {
+                    out.push(name.clone());
+                }
+            }
+            break;
         }
     }
     out
+}
+
+fn is_mac_roman(name: ttf_parser::name::Name<'_>) -> bool {
+    name.platform_id == ttf_parser::name::PlatformId::Macintosh && name.encoding_id == 0
+}
+
+fn mac_roman_string(name: ttf_parser::name::Name<'_>) -> Option<String> {
+    if name.name.is_empty() {
+        return None;
+    }
+    Some(
+        encoding_rs::MACINTOSH
+            .decode_without_bom_handling(name.name)
+            .0
+            .into_owned(),
+    )
 }
 
 pub fn parse_kern_format0(table: &[u8], left: u16, right: u16) -> Option<i16> {

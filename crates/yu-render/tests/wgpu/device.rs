@@ -37,13 +37,11 @@ fn gpu_backend_roundtrips_through_as_str() {
 }
 
 #[test]
-fn explicit_backend_yields_a_single_step_ladder() {
-    assert_eq!(GpuBackend::Vulkan.ladder().len(), 1);
-    assert_eq!(GpuBackend::Vulkan.ladder()[0].1, wgpu::Backends::VULKAN);
-    assert_eq!(GpuBackend::Gl.ladder()[0].1, wgpu::Backends::GL);
+fn explicit_backend_selects_exact_backends() {
+    assert_eq!(GpuBackend::Vulkan.backends(), Some(wgpu::Backends::VULKAN));
+    assert_eq!(GpuBackend::Gl.backends(), Some(wgpu::Backends::GL));
     assert!(
         GpuBackend::Auto.backends().is_none(),
         "Auto lets the platform pick the order"
     );
-    assert!(!GpuBackend::Auto.ladder().is_empty());
 }

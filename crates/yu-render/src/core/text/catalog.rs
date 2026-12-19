@@ -122,7 +122,19 @@ impl TextComposer {
     }
 
     pub fn add_font_bytes(&mut self, bytes: &[std::sync::Arc<Vec<u8>>]) {
-        self.host_font_bytes.extend(bytes.iter().cloned());
-        self.rebuild_source();
+        let mut added = false;
+        for item in bytes {
+            if !self
+                .host_font_bytes
+                .iter()
+                .any(|existing| std::sync::Arc::ptr_eq(existing, item))
+            {
+                self.host_font_bytes.push(std::sync::Arc::clone(item));
+                added = true;
+            }
+        }
+        if added {
+            self.rebuild_source();
+        }
     }
 }

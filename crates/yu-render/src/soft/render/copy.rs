@@ -11,7 +11,6 @@ use yu_gfx::TextDraw;
 
 use crate::core::SOLID_EMPTY;
 use crate::core::Surface;
-use crate::core::blit;
 use crate::soft::render::Snapshot;
 use crate::soft::render::Snapshots;
 use crate::soft::render::TextureRef;
@@ -43,42 +42,58 @@ pub(super) fn apply_copy_op(
     let source = match &copy.source {
         CopySource::Screen(_) => {
             if let Some(snapshot) = frame.screen_snapshots.get(&copy.id) {
-                compose_screen_snapshot(textures, snapshots, frame, snapshot, st)?
+                super::SharedSourceImage::Surface(Arc::new(compose_screen_snapshot(
+                    textures, snapshots, frame, snapshot, st,
+                )?))
+            } else if let Some(surface) = last_screen {
+                super::SharedSourceImage::Surface(Arc::new(surface.clone()))
             } else {
-                match last_screen {
-                    Some(surface) => surface.clone(),
-                    None => Surface::new(frame.viewport.width, frame.viewport.height, frame.clear.rgba),
-                }
+                super::SharedSourceImage::Surface(Arc::new(Surface::new(
+                    frame.viewport.width,
+                    frame.viewport.height,
+                    frame.clear.rgba,
+                )))
             }
         }
-        CopySource::Group(id) => compose_group(textures, snapshots, frame, id, st)?,
-        CopySource::Layer(_) if copy.has_frozen_empty_source() => Surface::new(1, 1, SOLID_EMPTY),
-        CopySource::Layer(id) => {
-            let mut surface = match layer_surface(textures, snapshots, frame, id, st, copy.source_texture.as_ref()) {
+        CopySource::Group(id) => {
+            super::SharedSourceImage::Surface(Arc::new(compose_group(textures, snapshots, frame, id, st)?))
+        }
+        CopySource::Layer(_) if copy.has_frozen_empty_source() => {
+            super::SharedSourceImage::Surface(Arc::new(Surface::new(1, 1, SOLID_EMPTY)))
+        }
+        CopySource::Layer(id) if copy.texts.is_empty() => {
+            match super::text::layer_image_shared(textures, snapshots, frame, id, st, copy.source_texture.as_ref()) {
+                Ok(image) => image,
                 Err(reason)
                     if copy.blank_if_source_missing
-                        && copy.texts.is_empty()
                         && matches!(copy.source_texture, Some(TextureRef::Asset(_)))
                         && reason == crate::core::texture::code::MISSING =>
                 {
-                    Surface::new(1, 1, SOLID_EMPTY)
+                    super::SharedSourceImage::Surface(Arc::new(Surface::new(1, 1, SOLID_EMPTY)))
                 }
-                result => result?,
-            };
-            if !copy.texts.is_empty() {
-                compose_copy_texts(textures, &mut surface, copy, st);
+                Err(reason) => return Err(reason),
             }
-            surface
+        }
+        CopySource::Layer(id) => {
+            let mut surface = layer_surface(textures, snapshots, frame, id, st, copy.source_texture.as_ref())?;
+            compose_copy_texts(textures, &mut surface, copy, st);
+            super::SharedSourceImage::Surface(Arc::new(surface))
         }
     };
 
-    let (x0, y0, x1, y1) = copy.region.resolve(source.width, source.height);
-
+    let image = source.image();
+    let (x0, y0, x1, y1) = copy.region.resolve(image.width, image.height);
     let (width, height) = copy
-        .output_size(source.width, source.height)
+        .output_size(image.width, image.height)
         .ok_or_else(|| "gfx.copy.region.too_large".to_string())?;
     let mut surface = Surface::new(width, height, [0, 0, 0, 0]);
-    blit(&source, &mut surface, x0, y0, x1, y1);
+    crate::core::blit_rgba(
+        image.width,
+        image.height,
+        image.rgba,
+        &mut surface,
+        crate::core::surface::BlitRect { x0, y0, x1, y1 },
+    );
     snapshots.insert(copy.id, Snapshot::Ready(Arc::new(surface)));
     Ok(())
 }
@@ -183,7 +198,7 @@ pub(super) fn compose_screen_snapshot(
             for op in &pass.ops {
                 draw_op(textures, snapshots, &snap_frame, op, &mut surface, st);
             }
-            st.offscreens.insert(id.clone(), surface);
+            st.offscreens.insert(id.clone(), std::sync::Arc::new(surface));
         }
         let screen_pass = snap_frame
             .passes
@@ -215,7 +230,7 @@ pub(super) fn compose_group(
     st: &mut RenderState,
 ) -> Result<Surface, String> {
     if let Some(surface) = st.offscreens.get(id) {
-        return Ok(surface.clone());
+        return Ok(surface.as_ref().clone());
     }
     let pass = frame
         .passes

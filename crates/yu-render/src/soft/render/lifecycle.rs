@@ -50,15 +50,10 @@ pub(super) fn op_predict_drawable(op: &Op, offscreens: &BTreeMap<&LayerId, bool>
     }
     match op {
         Op::Layer(layer) => layer_predict_drawable(layer, offscreens),
-        Op::Group(group) => {
-            group.layer.visible
-                && group.layer.parts.is_empty()
-                && offscreens.get(&group.offscreen).copied().unwrap_or(false)
-        }
+        Op::Group(group) => group.layer.visible && offscreens.get(&group.offscreen).copied().unwrap_or(false),
 
         Op::Transition(transition) => {
             transition.layer.visible
-                && transition.layer.parts.is_empty()
                 && matches!(
                     transition.from,
                     TextureRef::Asset(_) | TextureRef::SolidBlack1x1 | TextureRef::Movie { .. }
@@ -70,7 +65,7 @@ pub(super) fn op_predict_drawable(op: &Op, offscreens: &BTreeMap<&LayerId, bool>
 }
 
 pub(super) fn layer_predict_drawable(layer: &Layer, offscreens: &BTreeMap<&LayerId, bool>) -> bool {
-    if !layer.visible || !layer.parts.is_empty() {
+    if !layer.visible {
         return false;
     }
     match &layer.texture {

@@ -195,12 +195,6 @@ impl GfxState {
     }
 
     pub(crate) fn op_for_layer<'a>(&'a self, layer: &'a Rc<Layer>, cache: &mut ProbeCache<'a>) -> Op {
-        if !layer.parts.is_empty() {
-            let mut l = Rc::clone(layer);
-            Rc::make_mut(&mut l).set_texture_status(LayerStatus::Unimplemented("gfx.parts.unsupported"));
-            return Op::Layer(l);
-        }
-
         if let Some(t) = &layer.transition
             && let (Some(fade), Some(tid)) = (t.fade_value(), t.tid.as_ref())
         {

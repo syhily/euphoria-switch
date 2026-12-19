@@ -3,7 +3,7 @@ mod parse;
 use parse::parse_layout;
 use yu_diag::Diag;
 
-use crate::container::read_header;
+use crate::container::read_build_header;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Yscf {
@@ -31,7 +31,7 @@ impl Yscf {
     }
 
     fn parse_impl(buf: &[u8], origin: &[u8], lenient: bool) -> Result<Self, Diag> {
-        let header = read_header(buf, origin, b"YSCF")?;
+        let header = read_build_header(buf, origin, b"YSCF")?;
         parse_layout(buf, origin, header.version, lenient)
     }
 }

@@ -2,6 +2,7 @@ use yu_diag::Diag;
 use yu_gfx::CompositorFrame;
 use yu_gfx::ImageOp;
 use yu_gfx::LayerId;
+use yu_gfx::error::code;
 
 use crate::core::TextureStore;
 use crate::core::report::code_diag;
@@ -153,5 +154,5 @@ pub(crate) fn apply_geometry_ops(
         contents.insert(target.clone(), content);
         return Ok(());
     }
-    Err(code_diag("gfx.imageop.unsupported"))
+    Err(code_diag(code::IMAGEOP_UNSUPPORTED))
 }

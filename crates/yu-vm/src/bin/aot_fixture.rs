@@ -98,7 +98,6 @@ fn ysv() -> Vec<u8> {
     );
     for (id, decl) in sysvars.decls.iter().enumerate() {
         out.push(1);
-        out.push(0);
         out.extend_from_slice(&0u16.to_le_bytes());
         out.extend_from_slice(&(id as u16).to_le_bytes());
         out.push(decl.value_type);

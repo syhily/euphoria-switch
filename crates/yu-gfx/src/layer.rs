@@ -48,7 +48,6 @@ pub struct Layer {
 
     pub fill: Option<[u8; 4]>,
 
-    pub parts: Vec<Part>,
     pub transform: Transform,
 
     pub mask: Option<LayerId>,
@@ -89,7 +88,6 @@ impl Default for Layer {
             texture: TextureRef::None,
             display_rect: None,
             fill: None,
-            parts: Vec::new(),
             transform: Transform::default(),
             mask: None,
             transition: None,
@@ -262,13 +260,6 @@ pub fn fixed_pipeline_alpha(a: i16) -> f64 {
 
 pub fn shader_alpha(a: i16) -> f64 {
     f64::from(a) / 256.0
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Part {
-    pub texture: TextureRef,
-
-    pub raw: Vec<i32>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

@@ -87,18 +87,20 @@ impl Rasterizer {
     }
 
     fn face(&mut self, source: &FontSource, face: FaceId) -> Result<&FtFace, Diag> {
-        if !self.faces.contains_key(&face) {
-            let (bytes, index) = source.shared_face_data(face)?;
-            let library = self
-                .library
-                .as_ref()
-                .map_err(|&error| ft_error("initialize FreeType", error))?;
-            let ft_face = library
-                .new_memory_face2(SharedBytes(bytes), index as isize)
-                .map_err(|error| ft_error("open face", error))?;
-            self.faces.insert(face, ft_face);
+        match self.faces.entry(face) {
+            std::collections::hash_map::Entry::Occupied(entry) => Ok(entry.into_mut()),
+            std::collections::hash_map::Entry::Vacant(entry) => {
+                let (bytes, index) = source.shared_face_data(face)?;
+                let library = self
+                    .library
+                    .as_ref()
+                    .map_err(|&error| ft_error("initialize FreeType", error))?;
+                let ft_face = library
+                    .new_memory_face2(SharedBytes(bytes), index as isize)
+                    .map_err(|error| ft_error("open face", error))?;
+                Ok(entry.insert(ft_face))
+            }
         }
-        Ok(self.faces.get(&face).expect("face was inserted"))
     }
 
     pub fn rasterize(

@@ -12,7 +12,6 @@ pub use image::draw_image;
 pub(super) use op::draw_op;
 
 use crate::core::Surface;
-use crate::soft::render::ImageRef;
 
 pub enum Snapshot {
     Ready(Arc<Surface>),
@@ -45,22 +44,6 @@ impl Snapshot {
         match self {
             Self::Ready(surface) => surface,
             Self::Pending { pixels, .. } => pixels,
-        }
-    }
-}
-
-pub(super) struct OwnedImage {
-    pub(super) width: u32,
-    pub(super) height: u32,
-    pub(super) rgba: Vec<u8>,
-}
-
-impl OwnedImage {
-    pub(super) fn as_image(&self) -> ImageRef<'_> {
-        ImageRef {
-            width: self.width,
-            height: self.height,
-            rgba: &self.rgba,
         }
     }
 }

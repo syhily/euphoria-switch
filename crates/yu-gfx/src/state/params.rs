@@ -7,6 +7,7 @@ use yu_diag::Diag;
 
 use crate::BlendConfidence;
 use crate::error;
+use crate::error::code;
 use crate::layer::BlendMode;
 use crate::layer::EngineValue;
 use crate::layer::Layer;
@@ -118,14 +119,14 @@ pub fn apply_layer_params(
 
                                 BlendConfidence::Unsupported => {}
                                 BlendConfidence::Unverified => {
-                                    mark_param_unimplemented(layer, "gfx.blend.unverified");
+                                    mark_param_unimplemented(layer, code::BLEND_UNVERIFIED);
                                     diags.push(error::unimplemented(
                                     error::code::BLEND_UNVERIFIED,
                                     format!("MODE={n} ({}) fixed-pipeline state is evidenced; semantics not cross-checked", m.name()),
                                 ));
                                 }
                                 BlendConfidence::Unimplemented => {
-                                    mark_param_unimplemented(layer, "gfx.blend.unsupported");
+                                    mark_param_unimplemented(layer, code::BLEND_UNSUPPORTED);
                                     diags.push(error::unimplemented(
                                         error::code::BLEND_UNSUPPORTED,
                                         format!("MODE={n} ({}) shader path is not evidenced", m.name()),
@@ -135,7 +136,7 @@ pub fn apply_layer_params(
                         }
                         None => {
                             layer.extra.insert(std::rc::Rc::from("MODE"), EngineValue::Int(n));
-                            mark_param_unimplemented(layer, "gfx.blend.unsupported");
+                            mark_param_unimplemented(layer, code::BLEND_UNSUPPORTED);
                             diags.push(error::unimplemented(
                                 error::code::BLEND_UNSUPPORTED,
                                 format!("MODE={n} outside the manual's 0..18"),
@@ -200,7 +201,7 @@ pub fn apply_layer_params(
 
             "RID" => {
                 layer.extra.insert(std::rc::Rc::clone(name), value.clone());
-                mark_param_unimplemented(layer, "gfx.image.rid.unsupported");
+                mark_param_unimplemented(layer, code::IMAGE_RID_UNSUPPORTED);
                 diags.push(error::unimplemented(
                     error::code::IMAGE_RID_UNSUPPORTED,
                     "the `RID` resource-map image path is not implemented (no resource provider)",
@@ -250,11 +251,11 @@ pub fn apply_layer_params(
     }
 
     if layer.extra.contains_key("MODE") {
-        mark_param_unimplemented(layer, "gfx.blend.unsupported");
+        mark_param_unimplemented(layer, code::BLEND_UNSUPPORTED);
     } else {
         match layer.blend.confidence() {
-            BlendConfidence::Unverified => mark_param_unimplemented(layer, "gfx.blend.unverified"),
-            BlendConfidence::Unimplemented => mark_param_unimplemented(layer, "gfx.blend.unsupported"),
+            BlendConfidence::Unverified => mark_param_unimplemented(layer, code::BLEND_UNVERIFIED),
+            BlendConfidence::Unimplemented => mark_param_unimplemented(layer, code::BLEND_UNSUPPORTED),
             _ => {}
         }
     }

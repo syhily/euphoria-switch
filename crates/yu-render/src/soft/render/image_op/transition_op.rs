@@ -10,9 +10,9 @@ use crate::soft::render::Snapshots;
 use crate::soft::render::TextureRef;
 use crate::soft::render::image_op::base_texture::base_texture;
 use crate::soft::render::image_op::source::SourceSurfaceQuery;
-use crate::soft::render::image_op::source::image_source_surface;
+use crate::soft::render::image_op::source::image_source_shared;
 use crate::soft::render::lifecycle::RenderState;
-use crate::soft::render::text::layer_surface;
+use crate::soft::render::text::layer_image_shared;
 use crate::soft::texture::TextureStore;
 
 pub(crate) fn apply_transition_op(
@@ -31,7 +31,7 @@ pub(crate) fn apply_transition_op(
                 .source2
                 .as_ref()
                 .ok_or_else(|| "gfx.imageop.source.missing".to_string())?;
-            let from = image_source_surface(
+            let from = image_source_shared(
                 textures,
                 snapshots,
                 frame,
@@ -43,12 +43,12 @@ pub(crate) fn apply_transition_op(
                     texts_signature: image.texts_signature,
                 },
             )?;
-            let to = layer_surface(textures, snapshots, frame, to_id, st, None)?;
+            let to = layer_image_shared(textures, snapshots, frame, to_id, st, None)?;
             let blend = image.set.as_ref().and_then(|v| v.as_int()).unwrap_or(0);
 
             let size = match st.texture_overrides.get(target) {
                 Some(texture) => Some((texture.width, texture.height)),
-                None => base_texture(
+                None => super::base_texture::base_texture_dims(
                     textures,
                     snapshots,
                     frame,
@@ -56,24 +56,9 @@ pub(crate) fn apply_transition_op(
                     target_fallback,
                     image.target_base.as_ref(),
                     None,
-                )
-                .ok()
-                .map(|base| (base.width, base.height)),
+                ),
             };
-            let blended = crate::soft::imageop::blend_transition(
-                &crate::soft::texture::Texture {
-                    width: from.width,
-                    height: from.height,
-                    rgba: from.rgba,
-                },
-                &crate::soft::texture::Texture {
-                    width: to.width,
-                    height: to.height,
-                    rgba: to.rgba,
-                },
-                blend,
-                size,
-            );
+            let blended = crate::soft::imageop::blend_transition_images(from.image(), to.image(), blend, size);
             st.texture_overrides.insert(target.clone(), Rc::new(blended));
             return Ok(true);
         }
@@ -94,7 +79,7 @@ pub(crate) fn apply_transition_op(
             } else {
                 None
             };
-            let from = image_source_surface(
+            let from = image_source_shared(
                 textures,
                 snapshots,
                 frame,
@@ -106,17 +91,7 @@ pub(crate) fn apply_transition_op(
                     texts_signature: image.texts_signature,
                 },
             )?;
-            let to = layer_surface(textures, snapshots, frame, to_id, st, None)?;
-            let from = crate::soft::texture::Texture {
-                width: from.width,
-                height: from.height,
-                rgba: from.rgba,
-            };
-            let to = crate::soft::texture::Texture {
-                width: to.width,
-                height: to.height,
-                rgba: to.rgba,
-            };
+            let to = layer_image_shared(textures, snapshots, frame, to_id, st, None)?;
 
             let target_is_source = target == from_id || target == to_id || mask_id.is_some_and(|id| target == id);
             let base = if target_is_source {
@@ -149,18 +124,19 @@ pub(crate) fn apply_transition_op(
             let dx = image.x.map_or(0, |v| v.round() as i64);
             let dy = image.y.map_or(0, |v| v.round() as i64);
             let out = if let Some(mask_id) = mask_id {
-                let mask = layer_surface(textures, snapshots, frame, mask_id, st, None)?;
-                let mask = crate::soft::texture::Texture {
-                    width: mask.width,
-                    height: mask.height,
-                    rgba: mask.rgba,
-                };
+                let mask = layer_image_shared(textures, snapshots, frame, mask_id, st, None)?;
                 let set = image.set.as_ref().and_then(|v| v.as_int()).unwrap_or(0);
                 let set2 = image.set2.as_ref().and_then(|v| v.as_int()).unwrap_or(0);
-                crate::soft::imageop::transition2_into(base, &from, &to, &mask, Transition2Params { dx, dy, set, set2 })
+                crate::soft::imageop::transition2_into_images(
+                    base,
+                    from.image(),
+                    to.image(),
+                    mask.image(),
+                    Transition2Params { dx, dy, set, set2 },
+                )
             } else {
                 let blend = image.set.as_ref().and_then(|v| v.as_int()).unwrap_or(0);
-                crate::soft::imageop::transition_into(base, &from, &to, dx, dy, blend)
+                crate::soft::imageop::transition_into_images(base, from.image(), to.image(), dx, dy, blend)
             };
             st.texture_overrides.insert(target.clone(), Rc::new(out));
             return Ok(true);

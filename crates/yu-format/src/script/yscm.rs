@@ -1,7 +1,7 @@
 use yu_diag::Diag;
 
 use crate::container::find_nul;
-use crate::container::read_header;
+use crate::container::read_build_header;
 use crate::container::truncated;
 use crate::container::u32_at;
 
@@ -33,7 +33,7 @@ pub struct CommandTable {
 
 impl CommandTable {
     pub fn parse(buf: &[u8], origin: &[u8]) -> Result<Self, Diag> {
-        let header = read_header(buf, origin, b"YSCM")?;
+        let header = read_build_header(buf, origin, b"YSCM")?;
         let count = header.word08 as usize;
         let mut at = 0x10usize;
         let mut commands = Vec::with_capacity(count.min(4096));

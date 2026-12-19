@@ -2,39 +2,9 @@ use yu_diag::Boundary;
 use yu_diag::Diag;
 
 use crate::code;
-use crate::container::read_header;
+use crate::container::read_build_header;
 use crate::container::truncated;
 use crate::container::u16_at;
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum YsvLayout {
-    WithFlag,
-
-    NoFlag,
-}
-
-impl YsvLayout {
-    fn header_len(self) -> usize {
-        match self {
-            YsvLayout::WithFlag => 8,
-            YsvLayout::NoFlag => 7,
-        }
-    }
-
-    fn field_offsets(self) -> (usize, usize, usize) {
-        match self {
-            YsvLayout::WithFlag => (2, 4, 6),
-            YsvLayout::NoFlag => (1, 3, 5),
-        }
-    }
-
-    pub fn as_str(self) -> &'static str {
-        match self {
-            YsvLayout::WithFlag => "with-flag",
-            YsvLayout::NoFlag => "no-flag",
-        }
-    }
-}
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Init {
@@ -58,83 +28,54 @@ pub struct VarDecl {
 #[derive(Clone, Debug, PartialEq)]
 pub struct VarDecls {
     pub version: u32,
-    pub layout: YsvLayout,
     pub decls: Vec<VarDecl>,
 }
 
 impl VarDecls {
     pub fn parse(buf: &[u8], origin: &[u8]) -> Result<Self, Diag> {
-        let header = read_header(buf, origin, b"YSVR")?;
+        let header = read_build_header(buf, origin, b"YSVR")?;
         let count = u16_at(buf, 8) as usize;
-
-        let mut first_error: Option<Diag> = None;
-        for layout in [YsvLayout::WithFlag, YsvLayout::NoFlag] {
-            match parse_records(buf, count, origin, layout) {
-                Ok((decls, consumed)) => {
-                    if buf[consumed..].iter().all(|&b| b == 0) {
-                        return Ok(Self {
-                            version: header.version,
-                            layout,
-                            decls,
-                        });
-                    }
-                    if first_error.is_none() {
-                        first_error = Some(
-                            Diag::fatal(code::YSV_FIELD, Boundary::Format)
-                                .at_data(origin, consumed as u64)
-                                .with_detail(format!(
-                                    "{} layout still has {} non-zero trailing bytes after {count} records",
-                                    layout.as_str(),
-                                    buf.len() - consumed
-                                )),
-                        );
-                    }
-                }
-                Err(error) => {
-                    if first_error.is_none() {
-                        first_error = Some(error);
-                    }
-                }
-            }
+        let (decls, consumed) = parse_records(buf, count, origin)?;
+        if buf[consumed..].iter().any(|&b| b != 0) {
+            return Err(Diag::fatal(code::YSV_FIELD, Boundary::Format)
+                .at_data(origin, consumed as u64)
+                .with_detail(format!(
+                    "ysv.ybn has {} non-zero trailing bytes after {count} records",
+                    buf.len() - consumed
+                )));
         }
-        Err(first_error.unwrap_or_else(|| {
-            Diag::fatal(code::YSV_FIELD, Boundary::Format)
-                .at_data(origin, 0x0a)
-                .with_detail("no structurally consistent record layout for ysv.ybn")
-        }))
+        Ok(Self {
+            version: header.version,
+            decls,
+        })
     }
 }
 
-fn parse_records(buf: &[u8], count: usize, origin: &[u8], layout: YsvLayout) -> Result<(Vec<VarDecl>, usize), Diag> {
-    let head_len = layout.header_len();
-    let (fid_off, slot_off, ty_off) = layout.field_offsets();
+fn parse_records(buf: &[u8], count: usize, origin: &[u8]) -> Result<(Vec<VarDecl>, usize), Diag> {
+    const HEAD_LEN: usize = 7;
     let mut at = 0x0ausize;
     let mut decls = Vec::with_capacity(count.min(8192));
     for _ in 0..count {
         let head_end = at
-            .checked_add(head_len)
+            .checked_add(HEAD_LEN)
             .ok_or_else(|| limit(origin, at as u64, "YSVR record header"))?;
         if head_end > buf.len() {
             return Err(truncated(origin, head_end, buf.len(), "YSVR record header"));
         }
         let kind = buf[at];
-        let flag = if layout == YsvLayout::WithFlag { buf[at + 1] } else { 0 };
-        let file_id = u16_at(buf, at + fid_off);
-        let slot = u16_at(buf, at + slot_off);
-        let ty = buf[at + ty_off];
-        let dims = usize::from(buf[at + ty_off + 1]);
+        let file_id = u16_at(buf, at + 1);
+        let slot = u16_at(buf, at + 3);
+        let ty = buf[at + 5];
+        let dims = usize::from(buf[at + 6]);
         if !(1..=3).contains(&kind) {
             return Err(Diag::fatal(code::YSV_FIELD, Boundary::Format)
                 .at_data(origin, at as u64)
-                .with_detail(format!(
-                    "invalid variable kind byte: {kind} ({} layout)",
-                    layout.as_str()
-                )));
+                .with_detail(format!("invalid variable kind byte: {kind}")));
         }
         if !(0..=3).contains(&ty) {
             return Err(Diag::fatal(code::YSV_FIELD, Boundary::Format)
-                .at_data(origin, (at + ty_off) as u64)
-                .with_detail(format!("invalid variable type byte: {ty} ({} layout)", layout.as_str())));
+                .at_data(origin, (at + 5) as u64)
+                .with_detail(format!("invalid variable type byte: {ty}")));
         }
         at = head_end;
         let mut dim_sizes = Vec::with_capacity(dims);
@@ -190,7 +131,7 @@ fn parse_records(buf: &[u8], count: usize, origin: &[u8], layout: YsvLayout) -> 
         };
         decls.push(VarDecl {
             kind,
-            flag,
+            flag: 0,
             file_id,
             slot,
             ty,

@@ -27,8 +27,6 @@ pub mod code {
 
     pub const BLEND_UNVERIFIED: &str = "gfx.blend.unverified";
 
-    pub const TRANSITION_UNSUPPORTED: &str = "gfx.transition.unsupported";
-
     pub const MASK_UNSUPPORTED: &str = "gfx.mask.unsupported";
 
     pub const IMAGE_RID_UNSUPPORTED: &str = "gfx.image.rid.unsupported";
@@ -37,15 +35,9 @@ pub mod code {
 
     pub const PERF: &str = "gfx.perf";
 
-    pub const AFFINE_UNVERIFIED: &str = "gfx.affine.unverified";
-
     pub const AFFINE_EFFECT_UNVERIFIED: &str = "gfx.affine.effect-unverified";
 
-    pub const GROUP_UNSUPPORTED: &str = "gfx.group.unsupported";
-
     pub const COPY_UNSUPPORTED: &str = "gfx.copy.unsupported";
-
-    pub const PARTS_UNSUPPORTED: &str = "gfx.parts.unsupported";
 
     pub const IMAGEOP_UNSUPPORTED: &str = "gfx.imageop.unsupported";
 
@@ -76,8 +68,6 @@ pub mod code {
     pub const TABLE_MISSING: &str = "gfx.table.missing";
 
     pub const CONFIG_PROBE_ORDER_MISSING: &str = "gfx.config.probe_order_missing";
-
-    pub const COPY_NO_BACKBUFFER: &str = "gfx.copy.source.no_backbuffer";
 
     pub const COPY_SOURCE_GONE: &str = "gfx.copy.source.gone";
 

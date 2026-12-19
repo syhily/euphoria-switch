@@ -1,7 +1,7 @@
 use yu_format::script::ysvr::*;
 
 #[test]
-fn no_flag_layout_parses_v474_shape() {
+fn ysvr_474_layout_parses_without_flag_and_rejects_non_474_version() {
     let mut buf = Vec::new();
     buf.extend_from_slice(b"YSVR");
     buf.extend_from_slice(&474u32.to_le_bytes());
@@ -23,34 +23,18 @@ fn no_flag_layout_parses_v474_shape() {
 
     let decls = VarDecls::parse(&buf, b"v474/ysv.ybn").unwrap();
     assert_eq!(decls.version, 474);
-    assert_eq!(decls.layout, YsvLayout::NoFlag);
     assert_eq!(decls.decls.len(), 2);
-    assert_eq!(decls.decls[0].flag, 0, "the no-flag layout always has flag 0");
+    assert_eq!(decls.decls[0].flag, 0);
     assert_eq!(decls.decls[0].slot, 10);
     assert_eq!(decls.decls[0].init, Init::Int(400));
     assert_eq!(decls.decls[1].file_id, 7);
     assert_eq!(decls.decls[1].dims, vec![5]);
     assert_eq!(decls.decls[1].init, Init::Str(b"abc".to_vec()));
-}
 
-#[test]
-fn with_flag_layout_still_parses() {
-    let mut buf = Vec::new();
-    buf.extend_from_slice(b"YSVR");
-    buf.extend_from_slice(&495u32.to_le_bytes());
-    buf.extend_from_slice(&1u16.to_le_bytes());
-    buf.extend_from_slice(&[1, 2]);
-
-    buf.extend_from_slice(&0u16.to_le_bytes());
-
-    buf.extend_from_slice(&3u16.to_le_bytes());
-
-    buf.extend_from_slice(&[1, 0]);
-
-    buf.extend_from_slice(&9i64.to_le_bytes());
-
-    let decls = VarDecls::parse(&buf, b"v495/ysv.ybn").unwrap();
-    assert_eq!(decls.layout, YsvLayout::WithFlag);
-    assert_eq!(decls.decls[0].flag, 2);
-    assert_eq!(decls.decls[0].init, Init::Int(9));
+    let mut bad_version = buf.clone();
+    bad_version[4..8].copy_from_slice(&495u32.to_le_bytes());
+    assert_eq!(
+        VarDecls::parse(&bad_version, b"v495/ysv.ybn").unwrap_err().code,
+        yu_format::code::VERSION
+    );
 }
