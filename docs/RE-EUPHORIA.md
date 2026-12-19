@@ -26,7 +26,7 @@ so a cross-reference like `§7.6.1` unambiguously identifies one section in one 
 | [`reverse/05-save-corpus-and-port.md`](reverse/05-save-corpus-and-port.md#9-save-and-thumbnails-s-u-c-p) | §9–§14 | `SAVE`/`LOAD`, Corpus Statistics, SDK Manual, Port Mapping, and Method |
 | [`reverse/06-semantics-and-boundaries.md`](reverse/06-semantics-and-boundaries.md#15-cross-build-semantics-boundaries-and-port-contracts-s-u-c-p) | §15 | Cross-Build Semantics, Expression/LET Boundaries, Sysvars, and Remaining Commands |
 | [`reverse/07-cross-build-and-error-reference.md`](reverse/07-cross-build-and-error-reference.md#16-cross-build-differences-and-error-semantics-s-u-c-p) | §16 | Cross-Build Differences, Error/Return/Stop Semantics Summary Tables |
-| [`reverse/08-reproducing-and-verification.md`](reverse/08-reproducing-and-verification.md#17-reproducing-and-verification-s-u-c-p) | §17 | Reproducing, Archive Bootstrap, Verification Modes, and Evidence Write Policy |
+| [`reverse/08-reproducing-and-verification.md`](reverse/08-reproducing-and-verification.md#17-reproducing-and-verification-s-u-c-p) | §17 | Reproducing, Bootstrap, Verification Modes, Wine in Docker, SMT, Mutation Audit, and Evidence Policy |
 
 ## Reader routes by task
 
@@ -39,11 +39,9 @@ Jump straight to the reference section for common porting and verification tasks
 - **Index-space conversions** (`opcode`, `cmd_slot`, `kw_index`, `kw_pos`, `var_slot` — including `TASK`
   `77`/`78` vs YSTB `opcode` `78`): [`§1.1` index-space
   vocabulary](reverse/01-binaries-and-layout.md#11-vm-decoder-and-task-globals-s)
-- **Bootstrap the environment and verify the documentation yourself** (venv, providing the two exes,
-  extracting `bn.ypf`, running `verify_doc_claims.py`):
-  [`§17`](reverse/08-reproducing-and-verification.md#17-reproducing-and-verification-s-u-c-p), quick index
-  [`docs/REPRODUCING.md`](REPRODUCING.md#reproducing-and-cross-oracle-verification), and Docker Wine
-  verification [`Cross-oracle Wine verification`](reverse/08-reproducing-and-verification.md#cross-oracle-wine-verification-in-docker)
+- **Bootstrap the environment and verify the documentation yourself** (venv, exes, extraction,
+  verification modes, Docker Wine, SMT, mutation audit, evidence policy):
+  [`§17`](reverse/08-reproducing-and-verification.md#17-reproducing-and-verification-s-u-c-p)
 - **Port contract and layering boundaries** (`SAVE` vs port full-game snapshot vs `SCRIPTPOS` snapshot,
   port policy boundaries): [`§13`](reverse/05-save-corpus-and-port.md#13-implications-for-the-switch-port-including-the-emergency-screen-s-u-c-p),
   [`§15.5`](reverse/06-semantics-and-boundaries.md#155-remaining-uncovered-items-and-explicit-boundaries-s-u-c-p),
@@ -252,18 +250,25 @@ Every numbered section and subsection in its containing volume (all links carry 
 
 ### §17 — [`08-reproducing-and-verification.md`](reverse/08-reproducing-and-verification.md#17-reproducing-and-verification-s-u-c-p)
 
-- **[`§17`](reverse/08-reproducing-and-verification.md#17-reproducing-and-verification-s-u-c-p)** — .
-  Reproducing and verification
-  - [`§17.1`](reverse/08-reproducing-and-verification.md#171-prerequisites) — Prerequisites
-  - [`§17.2`](reverse/08-reproducing-and-verification.md#172-providing-the-two-executables) — Providing
-    the two executables
-  - [`§17.3`](reverse/08-reproducing-and-verification.md#173-bootstrap-and-automatic-extraction) —
-    Bootstrap and automatic extraction
+- **[`§17`](reverse/08-reproducing-and-verification.md#17-reproducing-and-verification-s-u-c-p)**
+    — Reproducing and verification
+  - [`§17.1`](reverse/08-reproducing-and-verification.md#171-prerequisites)
+    — Prerequisites
+  - [`§17.2`](reverse/08-reproducing-and-verification.md#172-providing-the-two-executables)
+    — Providing the two executables
+  - [`§17.3`](reverse/08-reproducing-and-verification.md#173-bootstrap-and-automatic-extraction)
+    — Bootstrap and automatic extraction
   - [`§17.4`](reverse/08-reproducing-and-verification.md#174-verifying-the-documentation-against-the-engine)
     — Verifying the documentation against the engine
   - [`§17.5`](reverse/08-reproducing-and-verification.md#175-running-and-updating-evidence-suites-safely)
     — Running and updating evidence suites safely
-  - [`§17.6`](reverse/08-reproducing-and-verification.md#176-what-runs-in-pre-commit) — What runs in
-    pre-commit
-  - [`§17.7`](reverse/08-reproducing-and-verification.md#177-known-external-boundaries) — Known external
-    boundaries
+  - [`§17.6`](reverse/08-reproducing-and-verification.md#176-what-runs-in-pre-commit-and-public-ci)
+    — What runs in pre-commit and public CI
+  - [`§17.7`](reverse/08-reproducing-and-verification.md#177-known-external-boundaries)
+    — Known external boundaries
+  - [`§17.8`](reverse/08-reproducing-and-verification.md#178-wine-in-docker-w1-w2-real-dialogboxparama-and-image-audit-s-u)
+    — Wine in Docker (W1, W2, real DialogBoxParamA, and image audit)
+  - [`§17.9`](reverse/08-reproducing-and-verification.md#179-smt-proofs-mutation-audit-independent-oracle-coverage-and-binding-audits-s-u)
+    — SMT proofs, mutation audit, independent oracle, coverage, and binding audits
+  - [`§17.10`](reverse/08-reproducing-and-verification.md#1710-cross-oracle-verification-boundaries-and-unverified-items-s-u)
+    — Cross-oracle verification boundaries and unverified items

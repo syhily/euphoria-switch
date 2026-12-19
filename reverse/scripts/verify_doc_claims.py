@@ -569,7 +569,7 @@ class Checker:
                            f"backticked `§{ref}` does not match any existing numbered heading")
 
     def check_all_links(self):
-        files = [self.doc_root / "docs/RE-EUPHORIA.md", self.doc_root / "docs/REPRODUCING.md"]
+        files = [self.doc_root / "docs/RE-EUPHORIA.md"]
         files += sorted((self.doc_root / "docs/reverse").glob("*.md"))
         slug_cache = {}
 
@@ -608,7 +608,7 @@ class Checker:
 
     def check_reproducing_commands(self):
         scripts_root = self.repo_root / "reverse/scripts"
-        for rel_doc in ("docs/reverse/08-reproducing-and-verification.md", "docs/REPRODUCING.md"):
+        for rel_doc in ("docs/reverse/08-reproducing-and-verification.md",):
             p = self.doc_root / rel_doc
             if not p.is_file():
                 if rel_doc.endswith("08-reproducing-and-verification.md"):
@@ -660,13 +660,11 @@ class Checker:
             "reverse/wine/src/worker.h",
             "reverse/wine/src/abi.S",
             "reverse/scripts/requirements-verify.txt",
-            "docs/REPRODUCING.md",
         )
         for rel in required_assets:
             self.check((self.repo_root / rel).is_file(), "wine-assets", rel, 1, "asset-exists", f"missing {rel}")
         doc_files = sorted((self.doc_root / "docs/reverse").glob("*.md")) + [
             self.doc_root / "docs/RE-EUPHORIA.md",
-            self.doc_root / "docs/REPRODUCING.md",
             self.repo_root / "reverse/README.md",
         ]
         for dp in doc_files:
@@ -730,9 +728,7 @@ class Checker:
     def _check_doc_marker_int(self, key, expected, label):
         pat = re.compile(r"`" + re.escape(key) + r"`\s*=\s*\*{0,2}(\d+)")
         found_any = False
-        for doc_p in sorted((self.doc_root / "docs/reverse").glob("*.md")) + [
-            self.doc_root / "docs/REPRODUCING.md",
-        ]:
+        for doc_p in sorted((self.doc_root / "docs/reverse").glob("*.md")):
             if not doc_p.is_file():
                 continue
             t = doc_p.read_text(encoding="utf-8")

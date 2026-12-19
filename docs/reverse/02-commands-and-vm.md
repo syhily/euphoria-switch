@@ -589,10 +589,8 @@ hardware execution breakpoints in W2):**
   not a contradiction of the real reporter writing `stop = 1`. The W1/W2 Wine comparisons here run the
   real reporter and formatter instructions (only `DialogBoxParamA` and `ShowCursor` IAT slots are
   counting stubs), and Unicorn is run with the identical IAT stub semantics plus a `< 0x1000` non-`fs:`
-  NULL-read guard. See
-  [`08-reproducing-and-verification.md`](08-reproducing-and-verification.md#174-verifying-the-documentation-against-the-engine)
-  and [`docs/REPRODUCING.md`](../REPRODUCING.md) (`compare_wine_unicorn.py`, `wine_cases.py`,
-  `wine_unicorn_oracle.py`).
+  NULL-read guard. See [`§17.8`](08-reproducing-and-verification.md#178-wine-in-docker-w1-w2-real-dialogboxparama-and-image-audit-s-u)
+  and `compare_wine_unicorn.py`, `wine_cases.py`, `wine_unicorn_oracle.py`.
 
 ### 4.1 Keyword range kinds and float-to-int conversion [S, U, C]
 

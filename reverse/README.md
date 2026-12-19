@@ -24,10 +24,9 @@ are never committed under `reverse/`.
 
 ## Reproduction
 
-Authoritative detailed guide: Volume `08` `§17`
-([`08-reproducing-and-verification.md`](../docs/reverse/08-reproducing-and-verification.md#17-reproducing-and-verification-s-u-c-p))
-and the quick index [`docs/REPRODUCING.md`](../docs/REPRODUCING.md) (including Docker-contained Wine
-verification, Z3 proofs, mutation audit, and cross-oracle boundaries).
+Single authoritative reproduction guide (quick start, extraction, verification modes, Docker Wine,
+Z3 proofs, mutation audit, independent oracle, and cross-oracle boundaries): Volume `08` `§17` at
+[`08-reproducing-and-verification.md`](../docs/reverse/08-reproducing-and-verification.md#17-reproducing-and-verification-s-u-c-p).
 
 ```sh
 python3 reverse/scripts/verify_doc_claims.py --fast

@@ -13,7 +13,7 @@ repos:
         entry: python3 reverse/scripts/verify_doc_claims.py --fast
         language: system
         pass_filenames: false
-        files: ^(docs/RE-EUPHORIA\.md|docs/REPRODUCING\.md|docs/reverse/.*\.md|reverse/README\.md|reverse/SHA256SUMS|reverse/local\.example\.json|reverse/claims/.*\.json|reverse/scripts/.*\.py|reverse/commands/.*)$
+        files: ^(docs/RE-EUPHORIA\.md|docs/reverse/.*\.md|reverse/README\.md|reverse/SHA256SUMS|reverse/local\.example\.json|reverse/claims/.*\.json|reverse/scripts/.*\.py|reverse/commands/.*)$
       - id: translation-contracts
         name: translation contracts
         entry: cargo run --quiet --locked -p yu-translate --bin yu-translate -- rules --check --strict --staged

@@ -6,7 +6,6 @@ on:
     paths:
       - "reverse/**"
       - "docs/RE-EUPHORIA.md"
-      - "docs/REPRODUCING.md"
       - "docs/reverse/**"
       - ".github/workflows/reverse-doc-checks.yml"
       - ".pre-commit-config.yaml"
@@ -14,7 +13,6 @@ on:
     paths:
       - "reverse/**"
       - "docs/RE-EUPHORIA.md"
-      - "docs/REPRODUCING.md"
       - "docs/reverse/**"
       - ".github/workflows/reverse-doc-checks.yml"
   workflow_dispatch:
@@ -42,7 +40,7 @@ jobs:
           python3 reverse/scripts/verify_smt_equivalence.py
       - name: Markdownlint on reverse reference docs only
         run: |
-          npx --yes markdownlint-cli2 "docs/RE-EUPHORIA.md" "docs/REPRODUCING.md" "docs/reverse/*.md" "reverse/README.md"
+          npx --yes markdownlint-cli2 "docs/RE-EUPHORIA.md" "docs/reverse/*.md" "reverse/README.md"
 
   wine-unicorn-binary:
     if: ${{ github.event_name == 'workflow_dispatch' && vars.REVERSE_BINARY_RUNNER == 'true' }}

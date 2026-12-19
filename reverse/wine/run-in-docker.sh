@@ -111,7 +111,6 @@ cp "$ROOT/reverse/README.md" "$ROOT/reverse/SHA256SUMS" "$ROOT/reverse/local.exa
 cp -R "$ROOT/reverse/wine" "$WORK_STAGE/reverse/wine"
 if [[ -d "$ROOT/reverse/ghidra" ]]; then cp -R "$ROOT/reverse/ghidra" "$WORK_STAGE/reverse/ghidra"; fi
 cp "$ROOT/docs/RE-EUPHORIA.md" "$WORK_STAGE/docs/" 2>/dev/null || true
-cp "$ROOT/docs/REPRODUCING.md" "$WORK_STAGE/docs/" 2>/dev/null || true
 cp -R "$ROOT/docs/reverse" "$WORK_STAGE/docs/reverse"
 # Remove caches and any accidental executables from staging
 find "$WORK_STAGE" \( -name '__pycache__' -o -name '*.pyc' -o -name '*.exe' -o -name '*.dll' -o -name '*.ypf' -o -name '*.ybn' \) -exec rm -rf {} + 2>/dev/null || true

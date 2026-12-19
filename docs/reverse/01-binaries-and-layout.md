@@ -94,9 +94,7 @@ template. Two independent layers counter that:
 Wine runs execute real engine machine code (`[U]`-class dynamic evidence, recorded as Wine cross-oracle
 runs) and SMT proofs check bit-vector instruction semantics (`[S]`-class static models). Neither replaces
 `[S]`/`[U]` on section headings, and Wine evidence is explicitly scoped to Wine's Windows API
-implementation (`[U]` Wine sub-run; see
-[`§17`](08-reproducing-and-verification.md#17-reproducing-and-verification-s-u-c-p) and
-[`docs/REPRODUCING.md`](../REPRODUCING.md)).
+implementation (`[U]` Wine sub-run; see [`§17.8`](08-reproducing-and-verification.md#178-wine-in-docker-w1-w2-real-dialogboxparama-and-image-audit-s-u)).
 
 **Reproducible mutation audit.** Byte-level mutants are produced only at instruction boundaries decoded
 by `capstone` from verified function entry points and executed against both the pre-augmentation
