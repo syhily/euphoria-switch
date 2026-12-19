@@ -37,7 +37,8 @@ from unicorn.x86_const import (
 
 from common import EVIDENCE_ROOT, REVERSE_ROOT, SDK_EXE, X87_CW_RUNTIME, new_uc
 
-GAME_EXE = REVERSE_ROOT.parent / "game" / "euphoriaHD.exe"
+from paths import game_exe_path as _game_exe_path
+GAME_EXE = _game_exe_path(verify=False)
 GAME = "--game" in sys.argv
 if GAME:
     import game_map

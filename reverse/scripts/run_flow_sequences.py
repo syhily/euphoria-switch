@@ -515,9 +515,8 @@ for label, extra in (
     }
 out["task_tint_create"] = tint_cases
 
-with (EVIDENCE_ROOT / f"flow_sequence_vectors{SUFFIX}.json").open("w") as fh:
-    json.dump(out, fh, indent=2)
-print(json.dumps(out, indent=2))
+from evidence_io import emit_json
+emit_json(f"flow_sequence_vectors{SUFFIX}.json", out)
 if GAME:
     write_diff(
         "flow_sequence_vectors",

@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+from paths import extracted_ysbin, extracted_root
 """The phase-IV replay oracle (RE-GOAL.md phase IV): the real engine code keeps the whole layer tree.
 
 `Oracle` is a `CmdHarness` whose layer lookup / creation (`0x422b61`), insertion (`0x457c44`), CG /
@@ -122,7 +123,7 @@ def _install_handlers():
     import game_map
 
     rows, _ = game_map.handler_slots()
-    _, commands = dec.parse_ysc(WORK_ROOT / "gamefull" / "ysbin" / "ysc.ybn")
+    _, commands = dec.parse_ysc(extracted_ysbin(WORK_ROOT) / "ysc.ybn")
     HANDLERS = {}
     for cmd, sdk_fn, game_fn in rows:
         args = commands[game_map.game_command(cmd)][1]
@@ -143,8 +144,8 @@ class Oracle(CmdHarness):
             assets
             if assets is not None
             else {
-                **_index_assets(WORK_ROOT / "gamefull" / "cg" / "cg", "cg/"),
-                **_index_assets(WORK_ROOT / "gamefull" / "cgsys" / "cgsys", "cgsys/"),
+                **_index_assets(extracted_root(WORK_ROOT) / "cg" / "cg", "cg/"),
+                **_index_assets(extracted_root(WORK_ROOT) / "cgsys" / "cgsys", "cgsys/"),
                 **_index_assets(
                     EVIDENCE_ROOT.parent.parent / "switch" / "assets"
                 ),
@@ -634,7 +635,7 @@ def _index_assets(root, prefix=""):
 
 def keyword_flags():
     """`{command name: {slot: flag}}` from the real `ysc.ybn`."""
-    _, commands = dec.parse_ysc(WORK_ROOT / "gamefull" / "ysbin" / "ysc.ybn")
+    _, commands = dec.parse_ysc(extracted_ysbin(WORK_ROOT) / "ysc.ybn")
     return {
         name: {i: flag for i, (_, flag, _) in enumerate(args)}
         for name, args in commands

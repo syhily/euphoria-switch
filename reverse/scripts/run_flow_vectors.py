@@ -353,9 +353,8 @@ out["task_create"] = {
     "script_tables_reloaded": True,
     "resource_lookup": "stub; real node/task construction",
 }
-with (EVIDENCE_ROOT / f"flow_command_vectors{SUFFIX}.json").open("w") as f:
-    json.dump(out, f, indent=2)
-print(json.dumps(out, indent=2))
+from evidence_io import emit_json
+emit_json(f"flow_command_vectors{SUFFIX}.json", out)
 if GAME:
     write_diff(
         "flow_command_vectors",

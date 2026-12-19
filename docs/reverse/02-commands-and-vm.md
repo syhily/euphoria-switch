@@ -43,11 +43,12 @@ Three index spaces must be distinguished:
    `cmd`**, not by `pc`. Used at script-load time (`0x44986d` SDK / `0x44ab25` game:
    `mov ebp, [edx*4 + 0x788ba0]`) to populate `arr1[pc]` of each loaded script. Runtime dispatch never
    indexes `0x788ba0` directly — it calls `arr[pc]` (§2.1 `+0x8014`).
-3. **Keyword index `kw` within a command**: 0-based position in that command's keyword list. Stored in
-   each argument window's `kw` byte; decoder writes `kw_table[kw] = i` (`i` = 1-based position of that
-   window among the instruction's `argc` windows) and per-slot arrays `kw_arr[i]`, `type_arr[i]`, etc.
-   Handlers read `kw_table[kw]` (nonzero = keyword present) and then index `arg_int` at `slot*8` or
-   `arg_str` at `slot*4` or `kw_arr` etc. at `slot*4` (`i` is 1-based so `arg_int[i]` is `[base + 8*i]`).
+3. **Keyword index `kw_index` and assigned position `kw_pos`**: `kw_index` is the 0-based position in a
+   command's keyword list, stored as the `kw` byte of each window. Decoder writes
+   `kw_table[kw_index] = kw_pos` (`kw_pos` = 1-based position `1..argc` of that window among supplied
+   argument windows) and per-position arrays `kw_arr[kw_pos]`, `type_arr[kw_pos]`, etc. Handlers read
+   `kw_table[kw_index]` (value = `kw_pos`) and index `arg_int` at `+8*kw_pos` or `arg_str` at
+   `+4*kw_pos`. See the index-space vocabulary table in §1.1 ([`§1.1`](01-binaries-and-layout.md#11-vm-decoder-and-task-globals-s)).
    `CGINFO` differs because `LINT2` is inserted at kw index `20` on game (`LET`/`SET`/`SET2` are
    `20/21/22` in `YSCD` vs `21/22/23` in game `ysc.ybn`, §3.2 and §8.5).
 
@@ -336,7 +337,7 @@ adds `39 LINT2`):** `[S]`
     binary layout where key storage `0x7E58C8` and code offset `0x44A963` belong to that build — neither
     `0x44A963` nor `0x7E58C8` is the key code/address in `euphoriaHD.exe`).
   - `opcode` byte is the game command slot (`ysc.ybn` index; prebinding maps it to handler
-    `static_handler_table[opcode]`). `port decode.rs` (`crates/yu-format/src/script/ystb/decode.rs`)
+    static handler table indexed by `opcode`). `port decode.rs` (`crates/yu-format/src/script/ystb/decode.rs`)
     resolves `opcode` via `table.name_of(opcode)` (`[P]`).
     - Layout selection by version number: `is_v2(version)` in `crates/yu-format/src/script/ystb.rs`
     returns `200 < version && version < 300` (`V2_MIN = 200`, `V2_MAX = 300`), selecting the two-region
@@ -346,7 +347,8 @@ adds `39 LINT2`):** `[S]`
   tag init entry):**
   - Loader decrypts regions A–D in place (`0x4496ad`–`0x449742`), builds `desc+0xc` (`args[pc]` window pointers),
     allocates the 8-byte dual table and fills `arr0[pc]` with `0x451508` (SDK) / `0x452d40` (game) (`0x449855`),
-    `arr1[pc]` with `static_handler_table[opcode]` (`0x788ba0`/`0x78a940`, store at `0x449874`), and `argc` byte array
+    `arr1[pc]` with the static handler table entry at `0x788ba0`/`0x78a940` indexed by `opcode`
+    (store at `0x449874`), and `argc` byte array
     (`desc+8`) with `region A byte 1` (`argc`, `0x449884`), then handles two special command slots
     (`0x449887`–`0x449893`):
     - **`opcode == 0x1d` (`29` = `GOSUB`)** (`0x4498c4`–`0x449954`): for every argument window `w` of the instruction
@@ -609,6 +611,10 @@ range-checked integer keywords, 23 `CG` instructions on `A/T/Z` and 3 `CGACT` in
 `kw_int` in `apply_layer_params`; test `float_typed_integer_keywords_truncate_toward_zero`) but **does
 not enforce** range kinds (`ParamDecl.checker` has no enforcement consumer in `yu-vm`/`yu-gfx`).
 
+Unified cross-build error, handler-return, and scheduler-stop semantics (and the four-reporter stop-byte matrix)
+are summarized in
+[`§16.2`](07-cross-build-and-error-reference.md#162-error-reporting-handler-return-values-and-scheduler-stop-semantics-s-u-c).
+
 ---
 
 ## 5. Main loop, WAIT, and the text engine [S, U, C, P]
@@ -783,10 +789,10 @@ disassembly and `[U]` in Unicorn on SDK):
 How `LV` (`n`) is read by `IFBREAK`/`IFCONTINUE`/`LOOPBREAK`/`LOOPCONTINUE` `[S]` (shown at `IFBREAK`
 `0x43e8d2`–`0x43e8ea`): decoder (`0x41ff31`) zeroes 100 bytes at `0x660ca0` (`0x41ff37`–`0x41ff44`) and
 stores keyword position `bl` (`1..argc`) at byte `[0x660ca0 + kw_index]` (`0x41ffde`). Handler reads
-`pos = byte [0x660ca0]` (keyword slot 0 position); if `pos == 0` (`LV` absent) `n = 1`; if `pos != 0` it
-loads `kw_val` from `qword [pos*8 + 0x660280]` and uses `kw_val` only when signed `kw_val > 0`
-(`test edx, edx; jg` at `0x43e8e4`–`0x43e8e6`), falling back to `n = 1` when `kw_val <= 0`. Decoder
-`kind = 1` on `LV` rejects `LV < 0` before handler entry (§4.1), so script code only ever produces
+`pos = byte [0x660ca0]` (`kw_table[kw_index=0]`, holding `kw_pos` of `LV`); if `pos == 0` (`LV` absent)
+`n = 1`; if `pos != 0` it loads `kw_val` from `qword [pos*8 + 0x660280]` and uses `kw_val` only when signed
+`kw_val > 0` (`test edx, edx; jg` at `0x43e8e4`–`0x43e8e6`), falling back to `n = 1` when `kw_val <= 0`.
+Decoder `kind = 1` on `LV` rejects `LV < 0` before handler entry (§4.1), so script code only ever produces
 `n = 1` (`LV` omitted or `LV = 0`) or `n = LV >= 1`.
 
 All handler addresses below are paired SDK / game command-handler entries (§3.1); internal instruction

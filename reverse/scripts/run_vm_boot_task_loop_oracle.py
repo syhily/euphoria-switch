@@ -10,6 +10,7 @@ import sys
 from pathlib import Path
 
 from common import WORK_ROOT
+from paths import extracted_root
 
 ROOT = Path(__file__).resolve().parents[2]
 PERF = ROOT / "target" / "fast" / "euphoria-perf"
@@ -27,7 +28,7 @@ def link_tree(source, target):
 
 
 def port_root(work):
-    source = WORK_ROOT / "gamefull"
+    source = extracted_root(WORK_ROOT)
     target = work / "port_root"
     link_tree(ROOT / "switch" / "assets", target)
     link_tree(source, target)
@@ -99,12 +100,14 @@ def unicorn_state(summary):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--work", type=Path, default=Path("/tmp/yure/vm_boot_oracle"))
+    parser.add_argument("--work", type=Path, default=None)
     parser.add_argument("--evidence", type=Path, default=ROOT / "reverse" / "evidence")
     parser.add_argument("--skip-port", action="store_true")
     parser.add_argument("--skip-unicorn", action="store_true")
     parser.add_argument("--game", action="store_true")
     args = parser.parse_args()
+    if args.work is None:
+        args.work = WORK_ROOT / "vm_boot_oracle"
     args.work.mkdir(parents=True, exist_ok=True)
     args.evidence.mkdir(parents=True, exist_ok=True)
     port_digest = args.work / "port_digest.jsonl"

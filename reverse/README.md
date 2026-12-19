@@ -6,34 +6,49 @@ Core reverse-engineering material for the Euphoria Switch port.
 
 | Path | Contents |
 | --- | --- |
-| `../docs/RE-EUPHORIA.md` and `../docs/reverse/*.md` | Semantic reference and SDK↔game address map, indexed by `../docs/RE-EUPHORIA.md` and split by subsystem into six volumes in `../docs/reverse/` (global `§0`–`§15` numbering). Evidence grades: static `[S]`, Unicorn `[U]`, corpus `[C]`, manual `[M]`, port source/contract `[P]`. Kept under `docs/` and not duplicated here. |
-| `commands/` | 1-based SDK/game command definitions, handler tables, and script-path mapping. |
-| `evidence/` | Validated pixel/state vectors and focused corpus scans. `corpus/` holds command/keyword frequencies and combinations. |
-| `scripts/` | Executable analysis tools and Unicorn harness snapshots used to produce the evidence. |
+| `../docs/RE-EUPHORIA.md` and `../docs/reverse/*.md` | Semantic reference and SDK↔game address map: eight volumes in `../docs/reverse/` (`01`–`08`, global `§0`–`§17` numbering), indexed by `../docs/RE-EUPHORIA.md`. Evidence grades: static `[S]`, Unicorn `[U]`, corpus `[C]`, manual `[M]`, port source/contract `[P]`. |
+| `../docs/reverse/08-reproducing-and-verification.md` (`§17`) | **Single authoritative reproduction and verification guide** (setup, two-exe provisioning, extraction, `verify_doc_claims.py` modes, evidence write policy, pre-commit, external boundaries), indexed as a volume of `RE-EUPHORIA.md`. |
+| `commands/` | 1-based/labelled command text tables used by guard checks (`TABLE-B-SDK.txt`, `TABLE-B-GAME.txt`, `YSC-GAME-0474.txt`, etc.); runtime schemas come from extracted `ysc.ybn`. |
+| `evidence/` | Committed validated pixel/state vectors, address maps (`sdk_game_map.json`), and corpus audits. Never modified by default suite runs or `--check`. |
+| `claims/` | Machine-checkable documentation-consistency baselines (currently `original_sections.json`, freezing the 80 original `§0`–`§15` section numbers, titles, and heading grades). |
+| `scripts/` | Executable analysis tools, `bootstrap.py` extractor, `verify_doc_claims.py` verifier, `paths.py` path/SHA-256 resolver, and Unicorn harness snapshots. |
 | `ghidra/` | Ghidra scripts for function creation, listing, vtable inspection, and decompilation. |
+| `local.example.json` | Committed template for `local.json` (`sdk_exe`, `game_exe`, `game_data`). |
+| `local.json` (gitignored) | Optional per-machine executable and game-data paths; never committed. |
+| `.work/` (gitignored) | Generated runtime data: `extracted/ysbin/*.ybn` (from `bootstrap.py`), `manifest.json`, `results/`, `harness_kw_coverage/`. |
+| `.venv/` (gitignored) | Optional per-user Python virtual environment inside `reverse/` for `scripts/requirements.txt`. |
 
-Game assets remain in the project-level `game/`; there is deliberately no `reverse/game/`. SDK binaries, extracted game
-scripts, Ghidra projects, and raw disassembly/decompiler dumps are external inputs or regenerable intermediates and are
-not duplicated here.
+Game assets remain in project-level `game/` (including `game/pac/bn.ypf`); `.exe` binaries and unpacked `.ybn` files
+are never committed under `reverse/`.
 
 ## Reproduction
 
-`scripts/common.py` locates all tables and evidence relative to `reverse/`; external SDK binaries and unpacked scripts
-default to `/tmp/yure` and can be relocated with `YURIS_RE_WORK` and `YURIS_SDK_EXE`. Install `scripts/requirements.txt`
-in a virtual environment, then run from `reverse/`:
+Full instructions (binary SHA-256 checks, `local.json` and environment variables, extraction layout, all
+`verify_doc_claims.py` modes, evidence write policy, and external boundaries) live in one place:
+Volume `08` §17:
+[`08-reproducing-and-verification.md`](../docs/reverse/08-reproducing-and-verification.md#17-reproducing-and-verification-s-u-c-p).
+
+Quick start (from repository root, after installing `scripts/requirements.txt` in a venv for Unicorn modes):
 
 ```sh
-python -m venv .venv && . .venv/bin/activate
-python -m pip install -r scripts/requirements.txt
-
-python scripts/<suite>.py          # SDK build
-python scripts/<suite>.py --game   # game build, where supported
+python3 reverse/scripts/verify_doc_claims.py --fast
+python3 reverse/scripts/bootstrap.py --sdk-exe /path/to/yu-ris.exe --game-exe game/euphoriaHD.exe
+python3 reverse/scripts/verify_doc_claims.py --with-binaries --sdk-exe /path/to/yu-ris.exe
+python3 reverse/scripts/verify_doc_claims.py --with-unicorn --sdk-exe /path/to/yu-ris.exe
 ```
 
-Unless marked **SDK only**, **both builds**, or **tool**, each `run_*.py` suite accepts `--game`, writes its base
-JSON/TSV under `evidence/`, and produces the matching `*_game` evidence plus `*_game_diff.json`/`*_game_diff.tsv` when
-different results are recorded. Failed superseded harnesses are excluded; `SHA256SUMS` covers the organized core sources
-and evidence (`__pycache__` is excluded).
+Evidence output rules:
+
+- **Default runs of migrated suites** write to gitignored `reverse/.work/results/` — never to `reverse/evidence/`.
+- **`--check`** (supported on the 7 migrated suites `run_flow_vectors.py`, `run_flow_sequences.py`,
+  `run_p3_eval_tags.py`, `run_p3_decoder_table.py`, `run_p0_arg_ranges.py`, `run_p2_remaining_commands.py`,
+  `run_let_vectors.py`, and read-only on the replay scripts `run_scriptpos_ctx_replay.py` / `run_mm3_initial_replay.py`)
+  compares in-memory results against `reverse/evidence/` and writes nothing, exiting `1` on mismatch.
+- **`--write-evidence` or `--update`** explicitly writes to `reverse/evidence/` (regenerate `SHA256SUMS` afterward).
+- **Unmigrated older `run_*.py` suites** (all `run_*.py` not in the 7-suite migrated list) still write directly to
+  `reverse/evidence/` when run; read committed JSONs or run only in a clean worktree if you intend to inspect them.
+  `common.py` and `paths.py` locate exes via `YURIS_SDK_EXE` / `YURIS_GAME_EXE` / `reverse/local.json` / defaults;
+  `bootstrap.py` extracts `ysbin` from `game/pac/bn.ypf` into `reverse/.work/extracted/ysbin/` (no `/tmp` default paths).
 
 ### Rendering, compositor, and pixel suites
 
@@ -77,15 +92,15 @@ and evidence (`__pycache__` is excluded).
 | `run_ea_sequences.py` | E/A sequences: CGINFO live reads, relative A, group flush, COPY, FILE rebind/resize, alpha operators, CGEND, missing layer | `ea_sequence_vectors.json` |
 | `run_cgact_implicit.py` | Which layers a CGACT creates implicitly: every pixel operation on a missing ID and on a missing ID2 (`Z`, `A`, `E`, size; a missing ID is never created, a missing ID2 is created with `Z=1`), both builds (`--game`) | `cgact_implicit_vectors.json`, `cgact_implicit_vectors_game.json`, `cgact_implicit_vectors_game_diff.json` |
 | `run_path_normalize_vectors.py` | ID classifier `0x40ccbc` (game `0x40d00c`) for real over the phase-Ⅳ trace IDs and the edge list, both flag values: base prefixing, absolute `:`, `./`/`../`, empty components, trailing-slash return, space error 100242, CP932 trail bytes (`--game`, `--ids`) | `path_normalize_vectors.tsv`, `path_normalize_vectors_game.tsv`, `path_normalize_vectors_game_diff.json` |
-| `run_let_vectors.py` | LET stores (menu/window/KEYLAST/MOUSELAST bytes, `_TEXT`, mouse-L counters, INP) | `let_command_vectors.json` |
-| `run_flow_vectors.py` | LOOP/IFBREAK/IFCONTINUE/LOOPBREAK/LOOPCONTINUE/WAIT/GO/GOSUB/RETURN/TASK entry vectors, including corpus-shaped GOSUB positional parameter lists up to position ten | `flow_command_vectors.json` |
-| `run_flow_sequences.py` | LOOP cycles, GOSUB→RETURN, cross-script GO, IFEND levels, guarded depth-0 IFEND, TASK Z insertion | `flow_sequence_vectors.json` |
+| `run_let_vectors.py` | LET stores (menu/window/KEYLAST/MOUSELAST bytes, `_TEXT`, mouse-L counters, INP); supports `--check` and default `.work/results/` output | `let_command_vectors.json` |
+| `run_flow_vectors.py` | LOOP/IFBREAK/IFCONTINUE/LOOPBREAK/LOOPCONTINUE/WAIT/GO/GOSUB/RETURN/TASK entry vectors, including corpus-shaped GOSUB positional parameter lists up to position ten; supports `--check` and default `.work/results/` output | `flow_command_vectors.json` |
+| `run_flow_sequences.py` | LOOP cycles, GOSUB→RETURN, cross-script GO, IFEND levels, guarded depth-0 IFEND, TASK Z insertion; supports `--check` and default `.work/results/` output | `flow_sequence_vectors.json` |
 | `run_input_loop.py` | Pad-counter producers (hold/reset/idle) | `input_loop_vectors.json` |
 | `run_load_vectors.py` | LOAD[ID] variable/image restore, file-I/O stubs, 2014 +8 image header | `load_command_vectors.json` |
 | `run_scheduler_vectors.py` | Scheduler loop, WAIT, click wait, timestamp skip, TASKEND unlink, new task | `scheduler_vectors.json` |
 | `run_text_vectors.py` | Glyph metrics, GDI object cache, page clear, click wait, newline, page-full prepass | `text_state_vectors.json` |
 | `run_bno_vectors.py` | BNO default/ink-only/right-edge rejection/negative-x clamp/outline/advance | `bno_command_vectors.json` |
-| `run_p0_arg_ranges.py` | Decoder keyword range kinds 1–28 and float-typed CG keyword truncation | `p0_arg_range_vectors.json` |
+| `run_p0_arg_ranges.py` | Decoder keyword range kinds 1–28 and float-typed CG keyword truncation; supports `--check` and default `.work/results/` output | `p0_arg_range_vectors.json` |
 | `run_p0_flow_let_ops.py` | LOOPEND/IFBREAK/ELSE/IFBLEND/RETURN and LET int+float operator tables | `p0_flow_let_ops_vectors.json` |
 | `run_p0_fpcw.py` | x87 control word under three control-word settings for evaluator and rotation kernel | `p0_fpcw_vectors.json` |
 | `run_p0_redeclare.py` | Post-decode transparent-pixel normalisation and INT/FLT/STR runtime redeclaration | `p0_redeclare_vectors.json` |
@@ -96,15 +111,25 @@ and evidence (`__pycache__` is excluded).
 | `run_p1_word_font_math_win.py` | WORD/FONTINFO/MATH/MATH3D/WINDOWINFO, including MT19937 RND | `p1_word_font_math_win_vectors.json` |
 | `run_p1_math3d_and_blends.py` | Game-binary MATH3D branches plus blend-mode vectors through the compositor | `p1_math3d_and_blends_vectors.json` |
 | `run_p2_system_media.py` | SOUND/MOVIE volume & pan, SOUND PAUSE/END, FPS, INPUT, MOUSE, MOVIEINFO (VOLUME/PLAY), YMVINFO, TASKINFO (LINE/FILE0/FILENO), FILEINFO | `p2_system_media_vectors.json` |
-| `run_p2_remaining_commands.py` | The 22 commands without other dynamic evidence (`S_INT..S_STR`, `END`, `*END`, `*INFO`, `MENU`, `CLIPACT`, `TRAY`, `FILEACT`, `ERROR`; game-only `PRODUCT` and `SYSTEMINFO`); handler addresses and command ids from `commands/TABLE-B-NAMED.txt` | `p2_remaining_commands.json` |
+| `run_p2_remaining_commands.py` (supports `--check` and default `.work/results/` output) | The 22 commands without other dynamic evidence (`S_INT..S_STR`, `END`, `*END`, `*INFO`, `MENU`, `CLIPACT`, `TRAY`, `FILEACT`, `ERROR`; game-only `PRODUCT` and `SYSTEMINFO`); handler addresses and command ids from `commands/TABLE-B-NAMED.txt` | `p2_remaining_commands.json` |
 | `run_font_slots.py` | FONT slot selection (BNO/NO/COLOR/COLOR2/BOLD/ANTIALIASING/SX/SY), TEXT OUTPUTMODE and CG MIPMAP/TEX through the real handlers on the replay oracle's GDI stubs | `font_slot_vectors.json` |
 | `run_p2_mouse_vectors.py` | MOUSE keyword sets no replay reaches (`CLICK+MODE+TIME+WHEEL`, `CURSOR`, `HX+HY+ID`), MODE/TIME/flags, the custom cursor asset path, X/Y warp and the frame-loop cursor policy | `p2_mouse_vectors.json` |
-| `run_p3_decoder_table.py` | Real decoder over real `ysc.ybn`: 104 commands with none/full arguments, keyword table, 70 corpus commands' range checks | `p3_decoder_table_vectors.json` |
+| `run_p3_decoder_table.py` | Real decoder over extracted `ysc.ybn` (run `bootstrap.py` first): 104 commands with none/full arguments, keyword table, 70 corpus commands' range checks; supports `--check` and default `.work/results/` output | `p3_decoder_table_vectors.json` |
 | `run_p3_cg.py` | `CG` creation/update: FILE/RID/Z rules, missing-Z `0x18790`, FILE rebind, RID alias, `A` operators and record bytes, T/TID/TA | `p3_cg_vectors.json` |
 | `run_p3_dispatcher.py` | Image-op dispatcher `0x429f19`/`0x4299a1`: all 27 cases, allocation formula, in-place MONO/RECTPAINT, COPY/COPY2 regions | `p3_dispatcher_vectors.json` |
-| `run_p3_eval_tags.py` | All 31 evaluator tag handlers: nesting, OOB, int64/x87 boundaries, casts 105/115, 4 KiB string boundary | `p3_eval_tags_vectors.json` |
+| `run_p3_eval_tags.py` | All 31 evaluator tag handlers: nesting, OOB, int64/x87 boundaries, casts 105/115, 4 KiB string boundary; supports `--check` and default `.work/results/` output | `p3_eval_tags_vectors.json` |
 | `run_screen_copy_timing.py` | Layer-set CGACT flushes E/A and composes synchronously (`in_dl=1`) before COPY2; records handler steps | `screen_copy_timing_vectors.json` |
 | `run_unsized_set.py` | CG group creation requires Z/SX/SY; a zero-dimension set owns no canvas and is never composed (children included), CGINFO 0, COPY2 a no-op; a child of a missing set is rejected | `unsized_set_vectors.json` |
+
+### Bootstrap, verification, and read-only replay scripts
+
+| Script | Purpose | Output |
+| --- | --- | --- |
+| `bootstrap.py` | Pure-stdlib `bn.ypf` (`YPF` v474) index parser and zlib/adler32 extractor for `ysbin/*.ybn` plus two-exe SHA-256 checks and `ysc`/`yse`/`yst_list` fingerprint assertions; `--check-only`, `--manual-dir` optional; idempotent | `reverse/.work/extracted/ysbin/*.ybn`, `reverse/.work/manifest.json` (or nothing with `--check-only`) |
+| `verify_doc_claims.py` | Bidirectional doc↔engine verifier: default/`--fast` pure stdlib (files/hashes, `§3.1` vs command tables and `sdk_game_map.json`, diff JSON counters, corpus counts and `.work` recomputation, README script registry, `SHA256SUMS`, frozen 80 `§0`–`§15` titles/grades and `§16` uniqueness, all links and `#` anchors, `08-reproducing-and-verification.md` (`§17`) command flags); `--with-binaries` (PE timestamps, range tables, rebuilt handler/tag tables vs `§3.1` and `§15.3`, evaluator starts, `yse` code pairs, `1.28` constants); `--with-unicorn` (read-only replays and `--check` suites) | Console report only (never writes `evidence/` or docs) |
+| `run_scriptpos_ctx_replay.py` | Read-only Unicorn replay of §15.6.2 snapshot scope write intervals (VARS and parameter slots and `+0x450` untouched), four-reporter stop-byte matrix, and GOSUB `pre_D` `0/62/63/64` boundaries on SDK/game (`--build`, `--game`, `--sdk-exe`, `--game-exe`, `--check`, `--no-output`) | Optional `reverse/.work/results/scriptpos_ctx_replay.json` (unless `--no-output`) |
+| `run_mm3_initial_replay.py` | Read-only Unicorn replay of §8.4 initial `mm1` dependence in kernel `0x402f40` (SDK) / `0x402fe4` (game): verifies `mm1` pass-through to first `punpcklbw` and exact 32-byte outputs across `TA ∈ {0, 65, 128, 255}` on both builds | Optional `reverse/.work/results/mm3_initial_replay.json` (unless `--no-output`) |
+| `run_resize_id2.py` | Unsized/`ID2` resize boundary suite (pre-existing script registered here; unmigrated output behavior — inspect before running) | Writes evidence JSON on execution (unmigrated) |
 
 ### Mapping, reporting, and guard tools
 
@@ -118,8 +143,8 @@ and evidence (`__pycache__` is excluded).
 | `uc_coverage.py` | Per-suite handler keyword coverage: records `(command, keyword_set)` at every `Engine.cdecl` handler entry from the engine context's argument records (`WORK_ROOT/harness_kw_coverage/<suite>[_game].json`) | — (input to `audit_corpus_coverage.py --harness-coverage`) |
 | `check_reference_frames.py` / `run_reference_frame_validator.py` | Validates the optional external Windows/Wine reference-frame manifest (`reverse/evidence/reference_frames/manifest.json`): required format/provenance fields, font/game/data hashes, approvals, and per-file SHA-256; exits 0 with a boundary notice when no external anchors are recorded; `run_reference_frame_validator.py` self-tests the empty/valid/tampered cases | — (optional supplementary evidence) |
 | `flatten_evidence.py` | Flattens JSON evidence to `<name>.flat.tsv` (`path<TAB>value`) for `include_str!` readers | `evidence/*.flat.tsv` |
-| `check_evidence_links.py` | Fails when evidence lacks a Rust consumer or a 0474/unicorn test has hand-copied expectations | — |
-| `check_doc_refs.py` | Fails when `docs/RE-EUPHORIA.md` cites a missing file, Rust/Python symbol, address, or Win32 name | — |
+| `check_evidence_links.py` | Audits evidence consumers against `crates/` (reads `include_str!`/`include_bytes!`, `concat!(...)` evidence paths, `evidence!` and `repo_str!`/`repo_bytes!` macros) and checks `0474`/`unicorn`-named tests for evidence links; exit 1 on any debt. Current result: 181/181 evidence files consumed, 0 hand-copied tests (exit 0) — not in pre-commit | — |
+| `check_doc_refs.py` | Checks file refs, Rust/Python symbols, and PE addresses in backticks (`--reverse` scopes to `RE-EUPHORIA.md` plus all `docs/reverse/*.md`; `--strict-paths` or `DOC_REFS_STRICT_PATHS=1` requires exact repository-relative `.rs` paths and `crate::` symbol resolution). Default scans `docs/*.md` (top-level external docs `REFACTOR-2.0.md`/`DEVELOPMENT.md` etc. carry pre-existing dangling refs from external refactors) | — |
 
 ### Core harness modules
 
@@ -127,7 +152,9 @@ These modules are imported by the runner suites and are not standalone command-l
 
 | Module | Role |
 | --- | --- |
-| `common.py` | Locates tables/evidence, loads binaries, and creates Unicorn instances with the real x87 control word (`0x027F`). |
+| `common.py` | Locates tables/evidence relative to `reverse/`, resolves `SDK_EXE` via `paths.py` and `WORK_ROOT` via `paths.work_root()` (defaults `reverse/.work`), and creates Unicorn CPUs with x87 control word `0x027F`. |
+| `paths.py` | Standard-library path resolution for `sdk_exe`/`game_exe` (CLI/env/`local.json`/defaults with SHA-256 check), `game_data` (`bn.ypf`), and `reverse/.work` (`extracted/`, `results/`) |
+| `evidence_io.py` | Shared `--check` comparison and output router (`.work/results/` default, `--write-evidence`/`--update` opt-in for `evidence/`) |
 | `game_map.py` | Resolves game-build addresses and struct displacements directly from the generated maps for every `--game` suite. |
 | `uc_cmd.py` | Shared command-level Unicorn harness with real variable store, evaluator table, and `0x41ff31` decoder. |
 | `uc_cg.py`, `uc_cgact.py`, `uc_cgact_game.py` | Real CG/CGACT command harnesses; `uc_cgact_game.py` is the address twin for `euphoriaHD.exe`. |
@@ -146,7 +173,7 @@ These modules are imported by the runner suites and are not standalone command-l
   tone-kernel, VARACT/VARINFO/SAVE-array, WORD/FONTINFO/MATH/MATH3D/WINDOWINFO, DIALOG/`_`, WINDOW multi-window,
   game-binary MATH3D, CPU blend modes, decoder range kinds/float-typed keywords, FLT compound operators, 0.474
   control-flow corrections, x87 control word, evaluator tags, `CG` creation/update, image-op dispatcher, and
-  system/media vectors are reconciled into `../docs/RE-EUPHORIA.md`.
+  system/media vectors are reconciled into `../docs/RE-EUPHORIA.md` and the eight volumes in `../docs/reverse/`.
 - `scripts/uc_cgact_game.py` is the address-for-address twin of the CGACT harness for `game/euphoriaHD.exe`; its
   addresses come from `scripts/map_sdk_to_game.py`, `evidence/sdk_game_map.json`, and `scripts/eval_tags_game.json`.
 - Every harness creates its CPU through `scripts/common.py::new_uc()`, which installs the real process x87 control word

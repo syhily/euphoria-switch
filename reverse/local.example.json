@@ -1,0 +1,5 @@
+{
+  "sdk_exe": "/path/to/システム/yu-ris.exe",
+  "game_exe": "game/euphoriaHD.exe",
+  "game_data": "game"
+}

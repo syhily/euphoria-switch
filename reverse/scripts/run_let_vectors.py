@@ -156,8 +156,8 @@ out["inp_zero_index_ignored"] = {
     "lvalue": "controlled slot/index result; real LET branch and store",
 }
 
-with (EVIDENCE_ROOT / f"let_command_vectors{SUFFIX}.json").open("w") as f:
-    json.dump(out, f, indent=2)
+from evidence_io import emit_json
+emit_json(f"let_command_vectors{SUFFIX}.json", out)
 print(json.dumps(out, indent=2))
 if GAME:
     write_diff("let_command_vectors", out, {"let": uc_let_game.LET_HANDLER})

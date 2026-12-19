@@ -1,0 +1,404 @@
+{
+  "baseline_sections": {
+    "0": {
+      "grade": 2,
+      "title": "0. Scope, evidence grades, and binaries [S]",
+      "volume": "docs/reverse/01-binaries-and-layout.md"
+    },
+    "0.1": {
+      "grade": 3,
+      "title": "0.1 Evidence grades and discipline",
+      "volume": "docs/reverse/01-binaries-and-layout.md"
+    },
+    "0.2": {
+      "grade": 3,
+      "title": "0.2 Binary and schema artifacts [S]",
+      "volume": "docs/reverse/01-binaries-and-layout.md"
+    },
+    "1": {
+      "grade": 2,
+      "title": "1. Address map (SDK ↔ game) [S]",
+      "volume": "docs/reverse/01-binaries-and-layout.md"
+    },
+    "1.1": {
+      "grade": 3,
+      "title": "1.1 VM, decoder, and task globals [S]",
+      "volume": "docs/reverse/01-binaries-and-layout.md"
+    },
+    "1.2": {
+      "grade": 3,
+      "title": "1.2 Graphics, text, save, and worker globals/functions [S]",
+      "volume": "docs/reverse/01-binaries-and-layout.md"
+    },
+    "2": {
+      "grade": 2,
+      "title": "2. Data structures [S, U, C]",
+      "volume": "docs/reverse/01-binaries-and-layout.md"
+    },
+    "2.1": {
+      "grade": 3,
+      "title": "2.1 Task context (`ctx`) [S, U, C]",
+      "volume": "docs/reverse/01-binaries-and-layout.md"
+    },
+    "2.2": {
+      "grade": 3,
+      "title": "2.2 Layer node and image object `[S]`",
+      "volume": "docs/reverse/01-binaries-and-layout.md"
+    },
+    "2.3": {
+      "grade": 3,
+      "title": "2.3 Variable (`YSVR`) and label (`YSLB`) records `[S]`",
+      "volume": "docs/reverse/01-binaries-and-layout.md"
+    },
+    "3": {
+      "grade": 2,
+      "title": "3. Command slots, handler tables, and containers [S, U, C]",
+      "volume": "docs/reverse/02-commands-and-vm.md"
+    },
+    "3.1": {
+      "grade": 3,
+      "title": "3.1 Complete dual command and handler table (slots 0–103) `[S]`",
+      "volume": "docs/reverse/02-commands-and-vm.md"
+    },
+    "3.2": {
+      "grade": 3,
+      "title": "3.2 Keyword indices, `flag` vs `kind`, and schema differences `[S, U, C]`",
+      "volume": "docs/reverse/02-commands-and-vm.md"
+    },
+    "3.3": {
+      "grade": 3,
+      "title": "3.3 Script, variable, and label containers `[S, C]`",
+      "volume": "docs/reverse/02-commands-and-vm.md"
+    },
+    "4": {
+      "grade": 2,
+      "title": "4. Argument decoding [S, U, C]",
+      "volume": "docs/reverse/02-commands-and-vm.md"
+    },
+    "4.1": {
+      "grade": 3,
+      "title": "4.1 Keyword range kinds and float-to-int conversion [S, U, C]",
+      "volume": "docs/reverse/02-commands-and-vm.md"
+    },
+    "5": {
+      "grade": 2,
+      "title": "5. Main loop, WAIT, and the text engine [S, U, C, P]",
+      "volume": "docs/reverse/02-commands-and-vm.md"
+    },
+    "6": {
+      "grade": 2,
+      "title": "6. Control flow and task scheduler [S, U, P]",
+      "volume": "docs/reverse/02-commands-and-vm.md"
+    },
+    "6.1": {
+      "grade": 3,
+      "title": "6.1 Flow commands [S, U, P]",
+      "volume": "docs/reverse/02-commands-and-vm.md"
+    },
+    "6.2": {
+      "grade": 3,
+      "title": "6.2 Task scheduler transitions [S, U]",
+      "volume": "docs/reverse/02-commands-and-vm.md"
+    },
+    "7": {
+      "grade": 2,
+      "title": "7. Graphics commands [S, U, C, P]",
+      "volume": "docs/reverse/03-graphics-commands.md"
+    },
+    "7.1": {
+      "grade": 3,
+      "title": "7.1 `CG` (create / update) [S, U]",
+      "volume": "docs/reverse/03-graphics-commands.md"
+    },
+    "7.1.1": {
+      "grade": 4,
+      "title": "7.1.1 E/A pending-to-live state machine [S, U]",
+      "volume": "docs/reverse/03-graphics-commands.md"
+    },
+    "7.1.2": {
+      "grade": 4,
+      "title": "7.1.2 ID path normalization [S, U]",
+      "volume": "docs/reverse/03-graphics-commands.md"
+    },
+    "7.2": {
+      "grade": 3,
+      "title": "7.2 `CGEND` [S, U]",
+      "volume": "docs/reverse/03-graphics-commands.md"
+    },
+    "7.3": {
+      "grade": 3,
+      "title": "7.3 `CGACT` — fixed priority and one pixel operation [S, U, C, P]",
+      "volume": "docs/reverse/03-graphics-commands.md"
+    },
+    "7.4": {
+      "grade": 3,
+      "title": "7.4 Image-op dispatcher `0x429f19` (SDK) / `0x4299a1` (game) [S, U]",
+      "volume": "docs/reverse/03-graphics-commands.md"
+    },
+    "7.5": {
+      "grade": 3,
+      "title": "7.5 `MERGE` and `MERGE2` kernels [S, U]",
+      "volume": "docs/reverse/03-graphics-commands.md"
+    },
+    "7.6": {
+      "grade": 3,
+      "title": "7.6 `TRANSITION` and `TRANSITION2` [S, U, P]",
+      "volume": "docs/reverse/03-graphics-commands.md"
+    },
+    "7.6.1": {
+      "grade": 4,
+      "title": "7.6.1 `TRANSITION` (`0x436228` SDK / `0x435d1c` game) [S, U, P]",
+      "volume": "docs/reverse/03-graphics-commands.md"
+    },
+    "7.6.2": {
+      "grade": 4,
+      "title": "7.6.2 `TRANSITION2` (`0x4363f4` SDK / `0x435eec` game) [S, U, P]",
+      "volume": "docs/reverse/03-graphics-commands.md"
+    },
+    "7.7": {
+      "grade": 3,
+      "title": "7.7 `RECTPAINT` family [S, U]",
+      "volume": "docs/reverse/03-graphics-commands.md"
+    },
+    "7.8": {
+      "grade": 3,
+      "title": "7.8 Tone kernels (`MEIDO`, `AKARUSA`, `REVERSE`, `SAIDO`) [S, U, C, P]",
+      "volume": "docs/reverse/03-graphics-commands.md"
+    },
+    "7.8.1": {
+      "grade": 4,
+      "title": "7.8.1 `SAIDO` kernel formula [S, U]",
+      "volume": "docs/reverse/03-graphics-commands.md"
+    },
+    "7.8.2": {
+      "grade": 4,
+      "title": "7.8.2 Reachability vectors and conclusion [U, C]",
+      "volume": "docs/reverse/03-graphics-commands.md"
+    },
+    "7.9": {
+      "grade": 3,
+      "title": "7.9 Size, resize, and rotation kernels [S, U, C]",
+      "volume": "docs/reverse/03-graphics-commands.md"
+    },
+    "7.9.1": {
+      "grade": 4,
+      "title": "7.9.1 `RESIZE` and `img+0x99` (`REMALLOC`) [S, U]",
+      "volume": "docs/reverse/03-graphics-commands.md"
+    },
+    "7.9.2": {
+      "grade": 4,
+      "title": "7.9.2 `SIZE` and `SIZE2` allocation and sampling [S, U]",
+      "volume": "docs/reverse/03-graphics-commands.md"
+    },
+    "7.9.3": {
+      "grade": 4,
+      "title": "7.9.3 `SIZE4=4` (mode 44) integer box filter [S, U]",
+      "volume": "docs/reverse/03-graphics-commands.md"
+    },
+    "7.9.4": {
+      "grade": 4,
+      "title": "7.9.4 `SIZE4=1` (mode 41) partial supersampler [S, U]",
+      "volume": "docs/reverse/03-graphics-commands.md"
+    },
+    "7.9.5": {
+      "grade": 4,
+      "title": "7.9.5 `ROTATION=1` and `RZ` data flow [S, U, C]",
+      "volume": "docs/reverse/03-graphics-commands.md"
+    },
+    "7.10": {
+      "grade": 3,
+      "title": "7.10 `CGACT[TEXT]` and `FONT` [S, U, C]",
+      "volume": "docs/reverse/03-graphics-commands.md"
+    },
+    "7.10.1": {
+      "grade": 4,
+      "title": "7.10.1 `FONT` slots, glyph metrics, and cache invalidation [S, U, C]",
+      "volume": "docs/reverse/03-graphics-commands.md"
+    },
+    "7.10.2": {
+      "grade": 4,
+      "title": "7.10.2 `CGINFO` pixel queries (`COLOR` and `TRIM`) [S, U]",
+      "volume": "docs/reverse/03-graphics-commands.md"
+    },
+    "8": {
+      "grade": 2,
+      "title": "8. Rendering: dirty rectangles, compositor, and presentation [S, U, P]",
+      "volume": "docs/reverse/04-rendering-and-compositor.md"
+    },
+    "8.1": {
+      "grade": 3,
+      "title": "8.1 Dirty-rect propagation [U]",
+      "volume": "docs/reverse/04-rendering-and-compositor.md"
+    },
+    "8.2": {
+      "grade": 3,
+      "title": "8.2 D3D9 presenter blend modes (`MODE`) [S, U]",
+      "volume": "docs/reverse/04-rendering-and-compositor.md"
+    },
+    "8.3": {
+      "grade": 3,
+      "title": "8.3 CPU scene compositor, frame timing, and sampler states [S, U, P]",
+      "volume": "docs/reverse/04-rendering-and-compositor.md"
+    },
+    "8.3.1": {
+      "grade": 4,
+      "title": "8.3.1 Real pipeline [S, U]",
+      "volume": "docs/reverse/04-rendering-and-compositor.md"
+    },
+    "8.3.2": {
+      "grade": 4,
+      "title": "8.3.2 Composition rules, group canvases, and Z order [U]",
+      "volume": "docs/reverse/04-rendering-and-compositor.md"
+    },
+    "8.3.3": {
+      "grade": 4,
+      "title": "8.3.3 Integer CPU blend kernels and build differences [U]",
+      "volume": "docs/reverse/04-rendering-and-compositor.md"
+    },
+    "8.3.4": {
+      "grade": 4,
+      "title": "8.3.4 Explicit port contracts vs closed items [S, U, P]",
+      "volume": "docs/reverse/04-rendering-and-compositor.md"
+    },
+    "8.4": {
+      "grade": 3,
+      "title": "8.4 Mask transitions `CG[T/TID/TA]` in CPU compositor [S, U, P]",
+      "volume": "docs/reverse/04-rendering-and-compositor.md"
+    },
+    "8.5": {
+      "grade": 3,
+      "title": "8.5 `CGINFO` hit testing and keyword slots [U]",
+      "volume": "docs/reverse/04-rendering-and-compositor.md"
+    },
+    "9": {
+      "grade": 2,
+      "title": "9. SAVE and thumbnails [S, U, C, P]",
+      "volume": "docs/reverse/05-save-corpus-and-port.md"
+    },
+    "9.1": {
+      "grade": 3,
+      "title": "9.1 `LOAD` restores one variable or one layer image [S, U, C]",
+      "volume": "docs/reverse/05-save-corpus-and-port.md"
+    },
+    "9.2": {
+      "grade": 3,
+      "title": "9.2 Port-owned full-game snapshot contract [P]",
+      "volume": "docs/reverse/05-save-corpus-and-port.md"
+    },
+    "10": {
+      "grade": 2,
+      "title": "10. Six semantic questions — final answers [S, U, C]",
+      "volume": "docs/reverse/05-save-corpus-and-port.md"
+    },
+    "11": {
+      "grade": 2,
+      "title": "11. Euphoria corpus statistics [S, U, C, P]",
+      "volume": "docs/reverse/05-save-corpus-and-port.md"
+    },
+    "11.1": {
+      "grade": 3,
+      "title": "11.1 Why the settings screen produces many \"empty renders\" [C, S, P]",
+      "volume": "docs/reverse/05-save-corpus-and-port.md"
+    },
+    "12": {
+      "grade": 2,
+      "title": "12. SDK manual essentials [M]",
+      "volume": "docs/reverse/05-save-corpus-and-port.md"
+    },
+    "13": {
+      "grade": 2,
+      "title": "13. Implications for the Switch port, including the emergency screen [S, U, C, P]",
+      "volume": "docs/reverse/05-save-corpus-and-port.md"
+    },
+    "13.1": {
+      "grade": 3,
+      "title": "13.1 Emergency (camouflage) screen: verified script flow and port mapping [C, P]",
+      "volume": "docs/reverse/05-save-corpus-and-port.md"
+    },
+    "14": {
+      "grade": 2,
+      "title": "14. Method and reproduction [S]",
+      "volume": "docs/reverse/05-save-corpus-and-port.md"
+    },
+    "15": {
+      "grade": 2,
+      "title": "15. Cross-build semantics, boundaries, and port contracts [S, U, C, P]",
+      "volume": "docs/reverse/06-semantics-and-boundaries.md"
+    },
+    "15.1": {
+      "grade": 3,
+      "title": "15.1 Verified 0.474 invariants against common engine assumptions [S, U, C, P]",
+      "volume": "docs/reverse/06-semantics-and-boundaries.md"
+    },
+    "15.2": {
+      "grade": 3,
+      "title": "15.2 Game-build verification of remaining handlers [S, U, P]",
+      "volume": "docs/reverse/06-semantics-and-boundaries.md"
+    },
+    "15.3": {
+      "grade": 3,
+      "title": "15.3 Expression evaluator and tag machine [S, U, C, P]",
+      "volume": "docs/reverse/06-semantics-and-boundaries.md"
+    },
+    "15.3.1": {
+      "grade": 4,
+      "title": "15.3.1 AOT numeric and nesting boundaries [S, U, C, P]",
+      "volume": "docs/reverse/06-semantics-and-boundaries.md"
+    },
+    "15.4": {
+      "grade": 3,
+      "title": "15.4 System-variable root writes (24 dedicated stores) [S, U, C]",
+      "volume": "docs/reverse/06-semantics-and-boundaries.md"
+    },
+    "15.4.1": {
+      "grade": 4,
+      "title": "15.4.1 Generic input-counter writes (51 roots) [S, U, C]",
+      "volume": "docs/reverse/06-semantics-and-boundaries.md"
+    },
+    "15.4.2": {
+      "grade": 4,
+      "title": "15.4.2 Complete `LET` dispatch and read-back [U]",
+      "volume": "docs/reverse/06-semantics-and-boundaries.md"
+    },
+    "15.4.3": {
+      "grade": 4,
+      "title": "15.4.3 Input-counter event loop [U]",
+      "volume": "docs/reverse/06-semantics-and-boundaries.md"
+    },
+    "15.5": {
+      "grade": 3,
+      "title": "15.5 Remaining uncovered items and explicit boundaries [S, U, C, P]",
+      "volume": "docs/reverse/06-semantics-and-boundaries.md"
+    },
+    "15.6": {
+      "grade": 3,
+      "title": "15.6 Corpus-driven command audit and remaining command semantics [S, U, C, P]",
+      "volume": "docs/reverse/06-semantics-and-boundaries.md"
+    },
+    "15.6.1": {
+      "grade": 4,
+      "title": "15.6.1 The remaining-command suite (`run_p2_remaining_commands.py`) [U, S]",
+      "volume": "docs/reverse/06-semantics-and-boundaries.md"
+    },
+    "15.6.2": {
+      "grade": 4,
+      "title": "15.6.2 `SCRIPTPOS` `ctx` serializer pair (`TASKINFO` write, `TASK` read) and exact GOSUB depth bounds [S, U, C]",
+      "volume": "docs/reverse/06-semantics-and-boundaries.md"
+    },
+    "15.7": {
+      "grade": 3,
+      "title": "15.7 x87 control word of the running engine [S, U]",
+      "volume": "docs/reverse/06-semantics-and-boundaries.md"
+    },
+    "15.8": {
+      "grade": 3,
+      "title": "15.8 `DIALOG` and `_` text-out [S, U, C, P]",
+      "volume": "docs/reverse/06-semantics-and-boundaries.md"
+    },
+    "15.9": {
+      "grade": 3,
+      "title": "15.9 `WINDOW` and `WINDOWINFO` [S, U, C, P]",
+      "volume": "docs/reverse/06-semantics-and-boundaries.md"
+    }
+  }
+}

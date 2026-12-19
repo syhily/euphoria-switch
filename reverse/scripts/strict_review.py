@@ -1,10 +1,13 @@
 #!/usr/bin/env python3
 import os, re, struct, json, collections
+from pathlib import Path
 from common import WORK_ROOT, EVIDENCE_ROOT, COMMAND_ROOT
+from paths import extracted_root
 
-ROOT = WORK_ROOT / "gamefull"
-OUT = EVIDENCE_ROOT
-os.makedirs(OUT, exist_ok=True)
+ROOT = extracted_root(WORK_ROOT)
+from paths import results_dir
+OUT = str(results_dir())
+Path(OUT).mkdir(parents=True, exist_ok=True)
 KEY = bytes.fromhex("781b7330")
 PATHS = (COMMAND_ROOT / "YST-LIST-GAME.txt").read_text().splitlines()
 CMD = {}

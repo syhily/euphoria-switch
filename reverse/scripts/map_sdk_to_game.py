@@ -22,7 +22,8 @@ from capstone.x86 import X86_OP_IMM, X86_OP_MEM
 
 from common import EVIDENCE_ROOT, REVERSE_ROOT, SDK_EXE
 
-GAME_EXE = REVERSE_ROOT.parent / "game" / "euphoriaHD.exe"
+from paths import game_exe_path as _game_exe_path
+GAME_EXE = _game_exe_path(verify=False)
 
 SDK_FUNCTIONS = [
     0x401780,

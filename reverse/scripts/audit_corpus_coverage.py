@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+from paths import extracted_ysbin, extracted_root
 """Corpus-driven (command, keyword_set) coverage audit for Euphoria (YU-RIS 0.474)."""
 
 import argparse
@@ -264,7 +265,7 @@ def main():
     args = parser.parse_args()
     cmd_names, kw_names = load_ysc()
     yst_sources = load_yst_names()
-    ysbin = WORK_ROOT / "gamefull" / "ysbin"
+    ysbin = extracted_ysbin(WORK_ROOT)
     scripts = sorted(ysbin.glob("yst[0-9]*.ybn"))
     assert len(scripts) >= 580, f"expected unpacked Euphoria scripts under {ysbin}"
 

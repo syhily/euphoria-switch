@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+from paths import extracted_ysbin, extracted_root
 """Real-VM task-loop harness for phase-IV variable, scheduler, timer, and input parity.
 
 `TaskLoop` extends the replay `Oracle` with the engine's real scheduler loop (`0x404208`, game
@@ -203,7 +204,17 @@ else:
     ROOT_ADDR = 0x7E04AC
     TASK_LIST_ADDR = 0x7E04BC
     LINK_TASK = 0x457C44
-_YSC_ENTRIES = dec.parse_ysc(WORK_ROOT / "gamefull" / "ysbin" / "ysc.ybn")[1]
+def _load_ysc_entries():
+    ysc_file = extracted_ysbin(WORK_ROOT) / "ysc.ybn"
+    if not ysc_file.is_file():
+        raise FileNotFoundError(
+            f"{ysc_file} not found: run `python3 reverse/scripts/bootstrap.py` first "
+            "to extract ysbin from game/pac/bn.ypf"
+        )
+    return dec.parse_ysc(ysc_file)[1]
+
+
+_YSC_ENTRIES = _load_ysc_entries()
 _SCRIPT_NAMES = [name for name, _ in _YSC_ENTRIES]
 _GAME_COMMANDS = {name: args for name, args in _YSC_ENTRIES}
 
@@ -527,7 +538,7 @@ class TaskLoop(Oracle):
         if self._vfs_index is None:
             index = {}
             roots = (
-                (WORK_ROOT / "gamefull", True),
+                (extracted_root(WORK_ROOT), True),
                 (REVERSE_ROOT.parent / "switch" / "assets", False),
             )
             for root, map_archive_root in roots:
@@ -907,7 +918,7 @@ class TaskLoop(Oracle):
 
     def load_ysl(self):
         image = uc_ysl.read_ysl(
-            WORK_ROOT / "gamefull" / "ysbin" / "ysl.ybn"
+            extracted_ysbin(WORK_ROOT) / "ysl.ybn"
         )
         entries = image["entries"]
         table = self.raw_alloc((len(entries) + 1) * 4)
@@ -962,7 +973,7 @@ class TaskLoop(Oracle):
     def _ysv_decls(self):
         if not hasattr(self, "_ysv_cache"):
             self._ysv_cache = uc_ysv.read_ysv(
-                WORK_ROOT / "gamefull" / "ysbin" / "ysv.ybn"
+                extracted_ysbin(WORK_ROOT) / "ysv.ybn"
             )
         return self._ysv_cache
 
@@ -1108,7 +1119,7 @@ class TaskLoop(Oracle):
 
     def load_ystb(self, script_id, path=None):
         source = path or (
-            WORK_ROOT / "gamefull" / "ysbin" / f"yst{script_id:05d}.ybn"
+            extracted_ysbin(WORK_ROOT) / f"yst{script_id:05d}.ybn"
         )
         parsed = uc_ystb.read_ystb(source, _SCRIPT_NAMES)
         count = parsed["count"]

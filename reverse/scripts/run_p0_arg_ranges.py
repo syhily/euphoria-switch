@@ -544,9 +544,8 @@ def main():
         "cg": case_cg(),
         "commands": case_commands(),
     }
-    dst = EVIDENCE_ROOT / f"p0_arg_range_vectors{SUFFIX}.json"
-    with dst.open("w") as f:
-        json.dump(out, f, indent=2)
+    from evidence_io import emit_json
+    dst = emit_json(f"p0_arg_range_vectors{SUFFIX}.json", out)
     print(json.dumps(out, indent=2))
     if GAME:
         write_diff(

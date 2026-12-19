@@ -285,7 +285,8 @@ def write_diff(stem, out, twins=None, skip_report_keys=()):
     """Write `<stem>_game.json` + `<stem>_game_diff.json` for a finished --game suite run:
     every top-level case compared leaf by leaf with the SDK run; `skip_report_keys` maps the
     cases the game run did not execute to the reason, recorded as skipped."""
-    sdk = json.loads((EVIDENCE_ROOT / f"{stem}.json").read_text())
+    from evidence_io import EVIDENCE_ROOT as _EVID, check_mode_enabled
+    sdk = json.loads(((_EVID / f"{stem}.json")).read_text(encoding="utf-8"))
     diffs = []
 
     def walk(path, a, b):
@@ -337,9 +338,8 @@ def write_diff(stem, out, twins=None, skip_report_keys=()):
     report["leaves"] = diffs
     if twins:
         report["twins"] = {k: hex(v) for k, v in twins.items()}
-    (EVIDENCE_ROOT / f"{stem}_game_diff.json").write_text(
-        json.dumps(report, indent=1, ensure_ascii=False) + "\n"
-    )
+    from evidence_io import emit_text
+    emit_text(f"{stem}_game_diff.json", json.dumps(report, indent=1, ensure_ascii=False) + "\n")
     print(
         f"{stem} game vs sdk: {report['identical_cases']}/{compared} cases identical, {len(diffs)} differing leaves{f', {len(skipped)} skipped' if skipped else ''}"
     )

@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+from paths import extracted_ysbin, extracted_root
 """Which layers a `CGACT` creates implicitly (RE-EUPHORIA.md §7.3, "Implicit layers"): the real
 handler on a missing `ID` and on a missing `ID2`, per pixel operation, on both builds
 (`--game` runs it on game/euphoriaHD.exe).
@@ -40,7 +41,7 @@ def main():
     from common import WORK_ROOT
     from uc_oracle import Oracle
 
-    _, commands = dec.parse_ysc(WORK_ROOT / "gamefull" / "ysbin" / "ysc.ybn")
+    _, commands = dec.parse_ysc(extracted_ysbin(WORK_ROOT) / "ysc.ybn")
     cgact_args = next(a for c, a in commands if c == "CGACT")
     slots = {name: i for i, (name, _, _) in enumerate(cgact_args)}
     out = {}

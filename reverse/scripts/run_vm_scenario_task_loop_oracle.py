@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Generate the scenario-level VM task-loop oracle evidence."""
 
+from common import WORK_ROOT
 import argparse
 import hashlib
 import json
@@ -67,11 +68,13 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--commands", type=int, default=1000)
     parser.add_argument("--evidence", type=Path, default=ROOT / "reverse" / "evidence")
-    parser.add_argument("--work", type=Path, default=Path("/tmp/yure/vm_scenario_oracle"))
+    parser.add_argument("--work", type=Path, default=None)
     parser.add_argument("--skip-port", action="store_true")
     parser.add_argument("--skip-unicorn", action="store_true")
     parser.add_argument("--game", action="store_true")
     args = parser.parse_args()
+    if args.work is None:
+        args.work = WORK_ROOT / "vm_scenario_oracle"
     args.evidence.mkdir(parents=True, exist_ok=True)
     args.work.mkdir(parents=True, exist_ok=True)
     stem = f"vm_scenario_boot_title_{args.commands}"

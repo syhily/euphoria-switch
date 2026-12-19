@@ -389,9 +389,8 @@ def main():
             }
         out[name] = res
         print(name, json.dumps(res)[:400])
-    dst = EVIDENCE_ROOT / f"p2_remaining_commands{SUFFIX}.json"
-    with dst.open("w") as f:
-        json.dump(out, f, indent=2)
+    from evidence_io import emit_json
+    dst = emit_json(f"p2_remaining_commands{SUFFIX}.json", out)
     if GAME:
         write_diff(
             "p2_remaining_commands", out, {n.lower(): HANDLERS[n] for n in HANDLERS}

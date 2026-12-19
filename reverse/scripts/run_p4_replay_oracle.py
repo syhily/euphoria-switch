@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
+from paths import extracted_ysbin, extracted_root
 """Phase IV: replay a recorded `EUPHORIA_COMMAND_TRACE` stream (RE-GOAL.md phase IV) through the real
 engine code and compare the layer table with the port's per-frame snapshot.
 
-    python reverse/scripts/run_p4_replay_oracle.py --trace /tmp/yure/trace_title.jsonl --scenario title-config [--max-frames N] [--game]
+    python reverse/scripts/run_p4_replay_oracle.py --trace reverse/.work/trace_title.jsonl --scenario title-config [--max-frames N] [--game]
 
 The trace comes from the port: `EUPHORIA_COMMAND_TRACE=<path> [EUPHORIA_COMMAND_TRACE_FRAMES=n]
 euphoria-perf <game-root> --scenario <name>` writes every graphics command (`domain_call`, domain
@@ -48,7 +49,7 @@ def _load_cginfo_slots():
     import run_p3_decoder_table as dec
     from common import WORK_ROOT
 
-    _, commands = dec.parse_ysc(WORK_ROOT / "gamefull" / "ysbin" / "ysc.ybn")
+    _, commands = dec.parse_ysc(extracted_ysbin(WORK_ROOT) / "ysc.ybn")
     for name, args in commands:
         if name == "CGINFO":
             for i, (arg_name, _, _) in enumerate(args):

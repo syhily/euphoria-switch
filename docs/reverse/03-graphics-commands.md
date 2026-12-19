@@ -502,7 +502,7 @@ Kernel `0x42ba64` (SDK) / `0x42b528` (game), in place over inclusive region `X..
 
 **Transparency flag (`flag7e`) rule** — `rectpaint_flag_vectors.json` (`cases` group is `identical: true`
 on game in `rectpaint_flag_vectors_game_diff.json` with `differing_leaves: 0`, covering all 14 case rows in
-`cases`; port `paint_flag` in `crates/yu-gfx/src/state/cg.rs` and `state/cgact/image.rs` `[P]`):
+`cases`; port `paint_flag` in `crates/yu-gfx/src/state/cg.rs` and `crates/yu-gfx/src/state/cgact/image.rs` `[P]`):
 
 | Action | Flag condition | Resulting `flag7e` |
 | --- | --- | --- |
@@ -840,7 +840,7 @@ out channel = sum(block channels) / (r*r)       # signed division truncating tow
 - `X2`/`Y2` and source height do not determine ratio. No clipping, boundary clamp, or zero fill: leftover
   rows/cols ignored when output smaller; excessive output reads beyond source allocation.
 - `r = 0` (upscale such as 3×3→5×4) reaches **division by zero (#DE)** — not an upscaler. Port skips
-  `SIZE4` when `source.width / size.width == 0` (`size4` branch in `state/cgact/image.rs`).
+  `SIZE4` when `source.width / size.width == 0` (`size4` branch in `crates/yu-gfx/src/state/cgact/image.rs`).
 - `r = 1` (including same size) copies top-left-aligned 1×1 grid.
 - Generic `r != 2` accumulation wraps as **signed 16-bit** before division and stores low byte; alpha
   averaged like RGB.

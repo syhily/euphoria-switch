@@ -352,10 +352,8 @@ def main():
         "tags_exercised": sorted(hits),
         "vectors": vectors,
     }
-    dst = EVIDENCE_ROOT / f"p3_eval_tags_vectors{SUFFIX}.json"
-    with dst.open("w") as f:
-        json.dump(out, f, indent=2)
-        f.write("\n")
+    from evidence_io import emit_json
+    dst = emit_json(f"p3_eval_tags_vectors{SUFFIX}.json", out)
     print(
         f"p3 eval-tag vectors: {len(TAG_JSON)} handlers, {len(vectors)} cases -> {dst}"
     )

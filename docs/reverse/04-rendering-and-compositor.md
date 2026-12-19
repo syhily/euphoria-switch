@@ -164,8 +164,9 @@ Evidence: `cpu_blend_grid.tsv` / `cpu_blend_rows.tsv` / `cpu_blend_capture.tsv` 
 
 Per row call `kernel(dst_row, src_row, A, w*4)` with slot `A>>8` and `A=0` scheduling no job. Port surfaces
 are RGBA; evidence rows are BGRA converted before reaching kernels. Port `RowKernel` in
-`crates/yu-gfx/src/surface/kernels/row_kernel.rs` and `kernels/blend.rs` models `KernelBuild::{Sdk, Game}`
-and **ships `KernelBuild::Game`** (`soft/render.rs` and GfxState `surface/composite.rs`).
+`crates/yu-gfx/src/surface/kernels/row_kernel.rs` and `crates/yu-gfx/src/surface/kernels/blend.rs` models
+`KernelBuild::{Sdk, Game}` and **ships `KernelBuild::Game`** (`crates/yu-render/src/soft/render.rs` and
+GfxState `crates/yu-gfx/src/surface/composite.rs`).
 
 **Scalar kernels** (`d + ((T[d][s] − d) * eff >> 8)` with `sarl`):
 
@@ -328,9 +329,17 @@ directly in Unicorn and matching all 6 `kernel_edges` rows pixel-for-pixel on SD
       - Output per byte lane: `out = sat_u8(dst + ((s_eff * w2) >> 16) − ((dst << 8) * w2 >> 16))`
         (`pmulhuw`, `paddw`/`psubw`, `packuswb` — written to all **4 bytes including alpha**). When
         `mm1` low bytes are zero (`s_eff = src << 8`), this simplifies to
-        `out = sat_u8(dst + ((src*w2) >> 8) − ((dst*w2) >> 8))`. Python transcription of these exact MMX
-        lane semantics matches direct Unicorn execution of `0x402f40` **bit-for-bit** across multi-block
-        32-byte runs with arbitrary initial `mm1` for `TA ∈ {0, 65, 128, 255}` (`[U]` reproduced read-only).
+        `out = sat_u8(dst + ((src*w2) >> 8) − ((dst*w2) >> 8))`.
+        `python3 reverse/scripts/run_mm3_initial_replay.py` reproduces this read-only on both builds (`0x402f40`
+        SDK / `0x402fe4` game with physical `mm1` preset via `UC_X86_REG_ST1`): `mm1` reaches the first
+        `punpcklbw mm1, mm3` (`0x402fec` SDK / `0x403090` game) unchanged, and fixed probe inputs (`dst`
+        bytes `16..47`, `src` `100..131`, `mask` `10..41`, `T = 128`, `byte_count = 32`) give exact
+        identical 32-byte outputs on SDK and game — for `TA = 0`, `mm1 = 0` yields hex
+        `3a3b3c3d3e3f404142444446464748494a4c4c4e4e4f5051525454565658585a` while `mm1 = 0xFFFFFFFFFFFFFFFF`
+        yields `3a3c3c3e3e3f404142444446464748494a4c4c4e4e4f5051525454565658585a` (differing at byte offsets
+        `1` and `3` via `punpcklbw` low-byte lane interleave), and for this probe `TA ∈ {65, 128, 255}`
+        yields identical bytes across tested `mm1` values (`[U]` replay script, never writes
+        `reverse/evidence/`).
     - **`TA == 256` branch (`0x4030b0` → scalar helper `0x4030d8` entry `0x4030e4` SDK; game twin helper
       `0x403188` — game instruction start verified):** builds LUT via `w = [0x767060 + 4*mask_byte]`
       (nonzero LUT path) and for `w > 1` computes for **3 colour bytes only** (`c = 0, 1, 2`):

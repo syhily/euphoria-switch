@@ -11,6 +11,10 @@ sections §9–§14 of the complete reference.
 
 ## 9. SAVE and thumbnails [S, U, C, P]
 
+Snapshot scope distinction: `SAVE`/`LOAD` persist variables or one layer image to `.sd`; port-owned full-game
+snapshots (§9.2) are separate, and the single-task `SCRIPTPOS` snapshot restores control-flow state only — see
+[`§15.6.2`](06-semantics-and-boundaries.md#1562-scriptpos-ctx-serializer-pair-taskinfo-write-task-read-and-exact-gosub-depth-bounds-s-u-c).
+
 `SAVE` (cmd 69, `0x444da8` / `0x445ccc`): `FILE` (gets `.sd`), `DNO` (slot buffer), `ID` (thumbnail
 source layer). Thumbnail branch of serializer `0x445b34` (`in_EDX ≠ 0`; game `0x446a6c`; slot table
 `0x7d9c20` → game `0x7db9c0`, cursor `0x7dad20` → `0x7dcac0`, verified by `function_pairs` on serializer):
@@ -169,25 +173,29 @@ argument windows** (`sum` of `argc` across all 588 bodies recomputed directly fr
   `BNO` 9, `AKARUSA` 7, `SAIDO` 7, `REVERSE` 4, `MERGE` 3, `SIZE4` 2 (`strict-review-summary.json`
   `target_values.SIZE4` = `{"4": 2}` — both pass `SIZE4=4`), `FX`/`FY`/`FX2`/`FY2`/`FSX`/`FSY` 2 each,
   `TRANSITION` 1, `ID3` 1, `ROTATION` 1.
-  - **Never used in corpus `CGACT`** (0 sites in `corpus_coverage_audit.json` `keywords_used`): `TRANSITION2`,
-    `COPY`, `SWAP`/`SWAP2`, `TEXCOPY`, `XOR`, `AND`, `TRIM`, `SEPIA`, `MONO`, `VERTICAL`/`HORIZONTAL`,
-    `MOSAIC`, `BLUR`/`BLUR2`/`BLUR3`/`BLUR4`, `DIFFUSION`, `RASTER`/`RASTER2`/`RASTER3`, `WHIRLPOOL`,
-        `SIZE3`/`SIZE5`, `ROTATION2`, `Z2`, plus non-switch parameter keywords `ID4`, `SET2`, `RECTPAINT` (exactly 29
-        unused keyword names out of 63 `CGACT` keywords in `ysc.ybn`; the other 34 used keyword names are listed above
-        with their exact window `kw`-byte counts summing over all 357 `CGACT` instructions, verified by direct YSTB
-        scan).
+  - **Never used in corpus `CGACT`** (each has **0 window occurrences** among `CGACT` windows in the 357
+    `CGACT` instructions and `0` entries in `corpus_coverage_audit.json` `keywords_used`; **exactly 29**
+    unused keyword names out of **63** `CGACT` keywords in `ysc.ybn`, flat list in ascending `kw_index`
+    order, `29 + 34 = 63`): `ID4` (kw 3, 0), `Z2` (kw 4, 0), `SET2` (kw 6, 0), `SIZE3` (kw 22, 0),
+    `SIZE5` (kw 24, 0), `ROTATION2` (kw 26, 0), `SEPIA` (kw 29, 0), `TRANSITION2` (kw 33, 0), `XOR` (kw
+    34, 0), `AND` (kw 35, 0), `TRIM` (kw 36, 0), `MONO` (kw 39, 0), `VERTICAL` (kw 40, 0), `HORIZONTAL`
+    (kw 41, 0), `MOSAIC` (kw 42, 0), `BLUR` (kw 43, 0), `BLUR2` (kw 44, 0), `BLUR3` (kw 45, 0), `BLUR4`
+    (kw 46, 0), `DIFFUSION` (kw 47, 0), `RASTER` (kw 48, 0), `RASTER2` (kw 49, 0), `RASTER3` (kw 50, 0),
+    `RECTPAINT` (kw 52, 0), `WHIRLPOOL` (kw 55, 0), `COPY` (kw 58, 0), `SWAP` (kw 60, 0), `SWAP2` (kw
+    61, 0), `TEXCOPY` (kw 62, 0). Each count is a window `kw`-byte occurrence count, verified by direct
+    YSTB scan and by `verify_doc_claims.py` recomputation.
 - **`CG` keywords and sets** (765 `CG` commands; direct YSTB `kw` byte counts and `corpus_coverage_audit.json`):
-  keyword occurrence counts `ID` 765, `E` 349, `X` 275, `Y` 252, `Z` 242, `FILE` 218, `A` 153, `SX`/`SY` 42 each,
-  `MODE` 36, `TID` 8, `T` 6, `LINT2` 4, `LINT` 3, `TA` 3. Top keyword sets (`ID` + `E` shown sorted):
-  `E+ID` 182, `ID+X` 110, `ID+Y` 88, `A+ID` 53, `FILE+ID+Z` 52, `E+FILE+ID+X+Y+Z` 30, `E+FILE+ID+Z` 28.
-  `RID` and `MID` occur **0** times. **`CG` with `A` but no `FILE`/`RID`** occurs at **80** static sites
-  (verified both by keyword sets and direct scan). `DXDRAW` occurs **0** times. `MODE` at **36** sites
-  (§8.2). `LINT2` (game-added kw 39 on `CG`) appears at 4 corpus sites — compiled script uses game schema
-  keyword numbering (`LINT2` = kw 39 in `ysc.ybn`, which exists in game 2014 compiled YSTBs).
-  Note on `LINT2` in Euphoria YSTBs: 4 sites carry `kw = 39` on `CG`; because `YSCD` `CG` only has 39
-  keywords (`0..38`), those 4 `kw=39` slots decode to `LINT2` only under `ysc.ybn` (game 2014 schema) and
-  are out-of-range of `YSCD`'s 39-entry name array — another proof that Euphoria's compiled bytecode
-  targets the game schema layout.
+  window `kw` byte occurrence counts `ID` 765, `E` 349, `X` 275, `Y` 252, `Z` 242, `FILE` 218, `A` 153, `SX`
+  and `SY` 42 each, `MODE` 36, `TID` 8, `T` 6, `LINT2` 4, `LINT` 3, `TA` 3, `REMALLOC` 1, `MIPMAP` 1, `TEX`
+  1 (18 nonzero keywords). Top keyword sets (`ID` + `E` shown sorted): `E+ID` 182, `ID+X` 110, `ID+Y` 88,
+  `A+ID` 53, `FILE+ID+Z` 52, `E+FILE+ID+X+Y+Z` 30, `E+FILE+ID+Z` 28. `RID` and `MID` occur **0** times.
+  **`CG` with `A` but no `FILE`/`RID`** occurs at **80** static sites (verified both by keyword sets and
+  direct scan). `DXDRAW` occurs **0** times. `MODE` at **36** sites (§8.2). `LINT2` (game-added kw 39 on
+  `CG`) appears at 4 corpus sites — compiled script uses game schema keyword numbering (`LINT2` = kw 39 in
+  `ysc.ybn`, which exists in game 2014 compiled YSTBs). Note on `LINT2` in Euphoria YSTBs: 4 sites carry
+  `kw = 39` on `CG`; because `YSCD` `CG` only has 39 keywords (`0..38`), those 4 `kw=39` slots decode to
+  `LINT2` only under `ysc.ybn` (game 2014 schema) and are out-of-range of `YSCD`'s 39-entry name array —
+  another proof that Euphoria's compiled bytecode targets the game schema layout.
 - **Distribution of `CGACT`** (direct YSTB script-body counts): `es_sprite.yst` 104, `es_button.yst` 57,
   `es_vomode.yst` 52, `es_log.yst` 35, `es_font.yst` 26, `es_eris.yst` 13, remaining across other scripts.
 - **Replay vs static coverage:** `corpus_replay_coverage.json` records `corpus_pairs = 374` and
@@ -230,9 +238,11 @@ argument windows** (`sum` of `argc` across all 588 bodies recomputed directly fr
 
 ## 12. SDK manual essentials [M]
 
-All entries below are quoted/summarized from the SDK HTML manual
-`/tmp/yure/sdk/yu-ris_0474_008/マニュアル/YU-RIS/html/` (cp932), checked directly from those files. Manual
-describes author intent and occasionally conflicts with 0.474 machine code — machine code (`[S]`/`[U]`)
+All entries below quote the Japanese original phrases verbatim (`[M]`, cp932 from SDK 0.474 HTML manual
+`マニュアル/YU-RIS/html/`) together with their page paths so they are self-contained without an external
+manual directory. Optional HTML presence checks on a user-supplied manual directory use
+`bootstrap.py --manual-dir` (see [`08-reproducing-and-verification.md`](08-reproducing-and-verification.md#177-known-external-boundaries)).
+Manual describes author intent and occasionally conflicts with 0.474 machine code — machine code (`[S]`/`[U]`)
 always wins.
 
 - **`cg/cg.html` (`CG[ ]`):**
@@ -463,27 +473,27 @@ always wins.
   exact instruction-start scanning from call/jump targets when scanning whole `.text`: plain linear
   disassembly without `skipdata` stops early on embedded data such as `0x45dbe1` and misses later instructions
   and `kw_table` references), `pefile` for PE/IAT layout, and Unicorn executing real machine code. Python
-  dependencies in `reverse/scripts/requirements.txt`. `reverse/scripts/common.py` resolves paths relative
-  to `reverse/`; external inputs default to `/tmp/yure/yu-ris.exe` (overridable via `YURIS_RE_WORK` and
-  `YURIS_SDK_EXE`), extracted game tree `/tmp/yure/gamefull`, and game PE `game/euphoriaHD.exe`.
-    Verification discipline: read `reverse/evidence/` files directly (or run read-only analysis scripts
-  outside the repository) to inspect values — never run a `run_*.py` suite's top-level `main()` just to
-  read a value, because suites overwrite files in `reverse/evidence/` (requiring regeneration of
-  `reverse/SHA256SUMS` when intentionally regenerated).
+  dependencies in `reverse/scripts/requirements.txt`. `reverse/scripts/paths.py` resolves executables (CLI flags, `YURIS_SDK_EXE`/`YURIS_GAME_EXE`,
+  `reverse/local.json`, default candidates with SHA-256 verification) and `reverse/.work/` paths.
+    Verification discipline: use `python3 reverse/scripts/verify_doc_claims.py` or suite `--check` runs
+  to verify values without writing files. Suites migrated to `evidence_io.py` write to `reverse/.work/results/`
+  by default and touch `reverse/evidence/` only with `--write-evidence` (full guide:
+  [`08-reproducing-and-verification.md`](08-reproducing-and-verification.md#175-running-and-updating-evidence-suites-safely)).
 - **Schemas and containers (directly byte-parsed during audit; all walks hit exact EOF):**
   - Runtime engine schema loaded by both executables is `ysbin\ysc.ybn` (`YSCM` v474; path string `0x7e58a4`
     SDK and `0x7e98a4` game; schema loaders `0x4544ac` and `0x455d88` read `kw_end+1` as `flag` and `kw_end+2`
-    as `kind` with `add edi, 3` step). Game `ysc.ybn` (`/tmp/yure/gamefull/ysbin/ysc.ybn`) parses via
-        `crates/yu-format/src/script/yscm.rs` (`end+3` step, 104 commands ending at byte `8,431`, then **37
-    MSVC CRT `errno` strings** — e.g. `ファイルまたはディレクトリがありません。` (`ENOENT`), `引数リストが長すぎます。` (`E2BIG`),
-    many entries `' '` placeholders, verified byte-identical to the 37 `errno` strings in `YSCD` and
-    distinct from `yse.ybn` script error messages — plus one `0x100`-byte key table, ending at exact byte
-    `9,476` = file length). SDK's install tree ships `システム/system/YSCom/YSCom.ycd` (`YSCD`
-    v474, input to `YSCom.exe` converter, 4 metadata bytes `[b0, b1, flag, kind]` with `flag` at `kw_end+3` and
-    `kind` at `kw_end+4` per converter loop `0x416af1`–`0x416b21`); `yu-ris.exe` does **not** read `YSCD` at
-    runtime. Shared-keyword comparison: `flag` has **0** differences, `kind` differs only on
-    `WINDOW.MINIMIZE` (`3` vs `4`); command slot shifts (`SYSTEMINFO` at 77, `PRODUCT` at 99 on game) and
-    keyword additions (`LINT2`, `COM_SYSTEMINFO`, `FILEPRIORITY*`) are in §3 and §3.2.
+    as `kind` with `add edi, 3` step). Game `ysc.ybn` (extracted to `reverse/.work/extracted/ysbin/ysc.ybn`
+    by `bootstrap.py` from `game/pac/bn.ypf`) parses via `crates/yu-format/src/script/yscm.rs` (`end+3`
+    step, 104 commands ending at byte `8,431`, then **37 MSVC CRT `errno` strings** — e.g.
+    `ファイルまたはディレクトリがありません。` (`ENOENT`), `引数リストが長すぎます。` (`E2BIG`), many entries `' '` placeholders, verified
+    byte-identical to the 37 `errno` strings in `YSCD` and distinct from `yse.ybn` script error messages —
+    plus one `0x100`-byte key table, ending at exact byte `9,476` = file length). SDK's install tree ships
+    `システム/system/YSCom/YSCom.ycd` (`YSCD` v474, input to `YSCom.exe` converter, 4 metadata bytes
+    `[b0, b1, flag, kind]` with `flag` at `kw_end+3` and `kind` at `kw_end+4` per converter loop `0x416af1`–`0x416b21`);
+    `yu-ris.exe` does **not** read `YSCD` at runtime. Shared-keyword comparison: `flag` has **0**
+    differences, `kind` differs only on `WINDOW.MINIMIZE` (`3` vs `4`); command slot shifts (`SYSTEMINFO` at
+    77, `PRODUCT` at 99 on game) and keyword additions (`LINT2`, `COM_SYSTEMINFO`, `FILEPRIORITY*`) are in
+    §3 and §3.2.
   - `YSVR` (`ysv.ybn`): `"YSVR"`, version `474` at `+4`, `count u16` at `+8` = **2,662**, records from `0x0a`,
     each `{kind u8, file_id u16, slot u16, type u8, ndims u8}` + `4*ndims` bytes dims + init (`type 1/2`:
     8 bytes, `type 3`: `u16 len + payload`, `type 0`: 0 extra bytes); exact walk ends at byte **37,647** = file size.
@@ -535,16 +545,19 @@ always wins.
     script-visible `KEY_*` variables live at `DECLS_0474` slots (e.g. `_KEY_ESC` at slot 236, verified).
 - **x87 rule:** create every Unicorn CPU via `common.new_uc()` which installs control word **`0x027F`** before
   engine code runs (§15.7); Unicorn's reset control word `0x0000` is a harness artifact.
-- **Running suites:** from `reverse/` in a venv with `requirements.txt`, run `python scripts/<suite>.py` (SDK)
-  or `python scripts/<suite>.py --game` where supported (full suite/evidence map in `reverse/README.md`).
-  Suites write their evidence files — do not run them just to inspect values, and update `SHA256SUMS` when
-  intentionally regenerating evidence.
+- **Running suites:** bootstrap first (`python3 reverse/scripts/bootstrap.py`), then run migrated suites with
+  `--check` for read-only comparison against `reverse/evidence/` (`run_flow_vectors.py`, `run_flow_sequences.py`,
+  `run_p3_eval_tags.py`, `run_p3_decoder_table.py`, `run_p0_arg_ranges.py`, `run_p2_remaining_commands.py`,
+  `run_let_vectors.py` — 7 suites). Read-only scripts `run_scriptpos_ctx_replay.py` and `run_mm3_initial_replay.py`
+  never write `reverse/evidence/`. Unmigrated older suites still write to `reverse/evidence/` on invocation; list
+  in [`08-reproducing-and-verification.md`](08-reproducing-and-verification.md#175-running-and-updating-evidence-suites-safely).
 - **Rust consumers:** integration tests under `crates/*/tests/` (use `cargo test -p <crate> --tests` or
   `--test <target>`, not `--lib`) read evidence through `yu-test-support` (`evidence!`, `repo_str!`,
   `repo_bytes!`). VM harness readers in `reverse/scripts/` include `uc_ystb.py`, `uc_ysv.py`, `uc_ysl.py`
   (all three files confirmed present in `reverse/scripts/`).
-- **Guards:** `reverse/scripts/check_doc_refs.py` (validates documentation file references, Rust/Python
-  symbol references, and code addresses cited in backticks — colour literals and non-address hex values are
-  therefore written in decimal or as channel expressions rather than bare 6-digit hex literals),
-  `check_game_addresses.py` (harness addresses vs generated maps), `check_evidence_links.py` (evidence
-  consumer and hand-copied expectation audit), and `cd reverse && shasum -a 256 -c SHA256SUMS`.
+- **Guards:** `reverse/scripts/verify_doc_claims.py` (doc ↔ evidence/schema/PE cross-check with `--fast`,
+  `--with-binaries`, and `--with-unicorn` modes, see [`08-reproducing-and-verification.md`](08-reproducing-and-verification.md#174-verifying-the-documentation-against-the-engine)),
+  `reverse/scripts/check_doc_refs.py` (validates documentation file references, Rust/Python symbol
+  references, code addresses, and `--strict-paths` for repository-relative `.rs` paths and `crate::`
+  symbols), `check_game_addresses.py` (harness addresses vs generated maps), `check_evidence_links.py`
+  (evidence consumer and hand-copied expectation audit), and `cd reverse && shasum -a 256 -c SHA256SUMS`.

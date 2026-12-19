@@ -20,7 +20,7 @@ behavior and manual intent are never merged into engine grades.
 | Grade | Meaning | Proof required in this reference |
 | --- | --- | --- |
 | **[S]** Static | Proven in disassembly / PE layout / schema or script binary parser (instruction addresses given). | Verified against `yu-ris.exe` and/or `euphoriaHD.exe` machine code or `.data` constants; where only one build is named, the claim applies to that build unless instruction/struct pairing is given. |
-| **[U]** Unicorn | Real engine machine code executed under Unicorn and resulting state, pixels, or errors recorded. | Recorded in `reverse/evidence/*.json` (or reproduced read-only). Marked **both builds** only when a game run (`*_game.json` or diff report) backs it; SDK-only vectors are labeled **SDK**. |
+| **[U]** Unicorn | Real engine machine code executed under Unicorn and resulting state, pixels, or errors recorded. | Recorded in `reverse/evidence/*.json` or reproduced read-only by scripts in `reverse/scripts/` that never write to `reverse/evidence/` on default runs (`run_scriptpos_ctx_replay.py`, `run_mm3_initial_replay.py`; see [`08-reproducing-and-verification.md`](08-reproducing-and-verification.md#174-verifying-the-documentation-against-the-engine)). Marked **both builds** only when a game run (`*_game.json` or diff report) backs it; SDK-only vectors are labeled **SDK**. |
 | **[C]** Corpus | Observed in Euphoria's compiled scripts (`ystNNNNN.ybn`, script + `pc` and/or source line given, or counts from `corpus_coverage_audit.json`). | Static observation of compiled bytecode. Never upgraded to a runtime reachability proof without `[U]` or state linkage. |
 | **[M]** Manual | SDK Japanese HTML manual intent (`マニュアル/YU-RIS/html/`). | Cited for intent only; never overrides `[S]`/`[U]` on conflict. |
 | **[P]** Port source / contract | Switch port Rust code, configuration, tests, or deliberate port policy. | Verified against current `crates/` source/tests. Distinguished from original-engine behavior everywhere it appears. |
@@ -30,7 +30,8 @@ scheme itself and carries no grade tag). Individual rows, table
 cells, or bullets carrying a narrower or additional grade (for example `[S]` on a static address row,
 `[C]` on corpus counts, or `[P]` on a port-policy row) govern that item. A claim labeled `[S, U]` with
 no build qualifier is statically paired in both PEs and backed by Unicorn runs on both builds (or an
-SDK Unicorn run plus a recorded game-parity diff). The strict rule "never guess" also means:
+SDK Unicorn run plus a recorded game-parity diff). Updated cross-volume references use anchor links. The strict rule
+"never guess" also means:
 "unregistered/unassigned" in the static handler table does **not** mean runtime `NULL` (§3), and
 unreachable/malformed inputs that fault in the original are stated as boundaries rather than hidden.
 
@@ -47,7 +48,7 @@ Dates below are PE header TimeDateStamp fields converted to UTC: `yu-ris.exe` = 
 
 | Artifact | File | Full SHA-256 | Date (UTC) | Notes `[S]` |
 | --- | --- | --- | --- | --- |
-| SDK engine (2012) | `システム/yu-ris.exe` | `828bdccc53981608c8c65181ed01af3e0b811db03c328c73ff384eedfd9262ad` | 2012-09-02 15:57:34 | `.text` `0x401000..0x56d000` (`Misc_VirtualSize 0x16bf1f`); static handler table `0x788ba0` (103 slots, `0..102`); default external path `/tmp/yure/yu-ris.exe` |
+| SDK engine (2012) | `システム/yu-ris.exe` | `828bdccc53981608c8c65181ed01af3e0b811db03c328c73ff384eedfd9262ad` | 2012-09-02 15:57:34 | `.text` `0x401000..0x56d000` (`Misc_VirtualSize 0x16bf1f`); static handler table `0x788ba0` (103 slots, `0..102`); supplied externally and located via `paths.py` (see [`08-reproducing-and-verification.md`](08-reproducing-and-verification.md#172-providing-the-two-executables)) |
 | Game engine (2014) | `game/euphoriaHD.exe` | `e77a11486b6d94a42f9d7d39fd768b4e763f163b977d3eaed94cf9e13217f995` | 2014-03-18 01:43:05 | `.text` `0x401000..0x56f400` (`Misc_VirtualSize 0x16e34f`); static handler table `0x78a940` (104 slots, `0..103`) |
 | SDK command defs (converter input) | `システム/system/YSCom/YSCom.ycd` (`YSCD` v474, 26,752 B) | `ba66d7ecd298782710ab45b00cdd10d3ae6b3c2ac3ad8b0661dfb6ad6f520e96` | 2012-09-02 | 103 command records (`CDDA` at 0), 914 keywords; 4-byte metadata per keyword with `kind` at byte 3 (§3.2). **Not** loaded by `yu-ris.exe` at runtime (`0x4544bc` loads `ysbin\ysc.ybn`). |
 | Game runtime schema | `game` VFS → `ysbin/ysc.ybn` (`YSCM` v474, 9,476 B) | `522bbe2ba884dcd030456fb4e01c779cf31b8611f52e8f056aa78b7efb644834` | 2014 | 104 commands (`CDDA` at 0, `SYSTEMINFO` at 77, `PRODUCT` at 99), 925 keywords; 2-byte metadata `[flag, kind]` |
@@ -102,8 +103,8 @@ column separates parallel items listed left-to-right in that cell's label (e.g. 
 | Script loader (allocates descriptor, decrypts regions, prebinds dual per-PC arrays) / `ysv` declaration loader | `0x4495bd` / `0x449a58` | `0x44a75d` / `0x44adac` |
 | Mode-0 per-PC prebound handler value (`arr0[pc]` = message-pump wrapper) | `0x451508` (store at `0x449855`) | `0x452d40` (store at `0x44ab0f`) |
 | Argument decoder wrapper / body (`eax = cmd`; returns `0` normally or `-1` on range-check failure; expression errors return `0` — §4) | `0x41ff2c` / `0x41ff31` | `0x420410` / `0x420415` |
-| `kw_table` (`kw` → 1-based assigned arg slot `u8[100]`) | `0x660ca0` | `0x662a40` |
-| `arg_int` (`i64` per slot `i` at `+8*i`) / `arg_str` (`char*` per slot `i` at `+4*i`) | `0x660280` / `0x660b00` | `0x662020` / `0x6628a0` |
+| `kw_table` (`kw_index` → `kw_pos` `u8[100]`; see the index-space vocabulary table below §1.1) | `0x660ca0` | `0x662a40` |
+| `arg_int` (`i64` per `kw_pos` `i` at `+8*i`) / `arg_str` (`char*` per `kw_pos` `i` at `+4*i`) | `0x660280` / `0x660b00` | `0x662020` / `0x6628a0` |
 | Per-slot `u32` arrays: `kw_arr` / `type_arr` / `len_arr` / `op_arr` / `off_arr` (`[base + 4*i]`) | `0x65fa60` / `0x65fc00` / `0x65fda0` / `0x6600e0` / `0x65ff40` | `0x661800` / `0x6619a0` / `0x661b40` / `0x661e80` / `0x661ce0` |
 | `flag=2` `expr_ptr` array / lvalue side arrays (`lvalue_a` / `lvalue_b` / byte flag) | `0x660960` / `0x6605a0` / `0x660740` / `0x6608e0` | `0x662700` / `0x662340` / `0x6624e0` / `0x662680` |
 | Lvalue result globals (copied into per-slot arrays after numeric/string eval) | `0x793160` / `0x793168` / `0x793171` | `0x794f00` / `0x794f08` / `0x794f11` |
@@ -113,6 +114,20 @@ column separates parallel items listed left-to-right in that cell's label (e.g. 
 | Error reporters: range formatted reporter / alt formatted reporter / non-`vsnprintf` reporter / wide-format reporter (all converge on modal error UI) | `0x45cb10` / `0x45cb40` / `0x45cb70` / `0x45cb9c` (converge on `0x457ac4` via `0x45cbc8`/`0x45cc84`, `0x40cb98` is another error helper) | `0x45eef0` / `0x45ef20` / `0x45ef50` / `0x45ef7c` (`game_map.call_target` verified; modal error UI `0x459c74`) |
 | Text engine context pointer global (`text_ctx`; `text_ctx+0` = current text layer node pointer) | `0x7e0584` | `0x7e4534` |
 | Window struct pointer table `WIN_TABLE` indexed by window slot `0..3` (`[WIN_TABLE + 4*idx]`, clamped `0..3` in `CGINFO` `0x437800`; SDK slot-0 window init writes `win_ptrs` at `0x7e06ec + 4*NO` from `0x4596af`) | `0x7e06e8` (`CGINFO` window table), `0x7e06ec` (window ptr array) | `0x7e469c` (`CGINFO` window table), `0x7e46a0` (window ptr array) |
+
+**Index-space vocabulary (fixed terms):**
+
+Five distinct index spaces are used throughout these volumes; never mix their names. Here `kw_index`
+indexes `kw_table` (`kw_table` is `u8[100]`, holding `kw_pos` values at byte offset `kw_index`), whereas
+`pos` in the `GOSUB` argument-slot rows of §2.1 is a separate parameter-position variable `1..10`.
+
+| Term | Definition and range | Concrete `TASK` / `SCRIPTPOS` example (`[S, U, C]`) | Engine address (SDK / game) |
+| --- | --- | --- | --- |
+| `opcode` | Byte `0` of a YSTB region-A 4-byte instruction record `{opcode u8, argc u8, param u16}` (§3.3). In Euphoria scripts it equals the game 0-based command slot (`ysc.ybn` index) and indexes the static handler table (`0x788ba0`/`0x78a940`) during prebinding. | `TASK` at `yst00017.ybn` `pc=440` has `opcode` **`78`** (`inst` bytes `4e 02 00 00`); `TASKINFO` at `es_scenario.yst` `pc=377` has `opcode` **`80`**. | YSTB region A byte `+0` per instruction (script data); prebound handler pointer stored in script `desc` arrays |
+| `cmd_slot` | 0-based runtime command slot in `ysc.ybn` and in the command handler table (`0..102` SDK / `0..103` game). Distinct from `opcode` across builds (`TASK` `77` SDK vs `78` game) and from the 1-based record ordinal (`ysc` index + 1: `TASK` ordinal `78` SDK / `79` game; `YSC-GAME-0474.txt` label `78` for `TASK` is a 1-based dump label that skips `CDDA` at index `0`, not an SDK `cmd_slot`). | `TASK` `cmd_slot` is **`77` (SDK) / `78` (game)**. Slot `77` of SDK table holds `0x4484f0`; slot `78` of game table holds `0x449690` (game slot `77` is `SYSTEMINFO` `0x449594`). | Static handler table `0x788ba0` (SDK) / `0x78a940` (game), entry byte offset `+4*cmd_slot` |
+| `kw_index` | 0-based keyword position within a command's keyword schema (`0..kw_count−1`); the `kw` byte of each 12-byte argument window. | `SCRIPTPOS` is `kw_index` **`35`** in `TASK` and **`19`** in `TASKINFO`; `ID` is `kw_index` **`0`** in both. | YSTB window byte `+0` (`kw`); indexes `kw_table` at `kw_index` |
+| `kw_pos` | 1-based argument position of a window among the instruction's `argc` windows (`1..argc`). Decoder stores `byte [kw_table + kw_index] = kw_pos` (`0` = absent). Handlers use this `kw_pos` value to index `arg_int`, `arg_str`, and other per-position arrays. | At `pc=440` (`ID` then `SCRIPTPOS`): `kw_table[0] = 1` and `kw_table[35] = 2`. `TASK` reads `arg_str` at `4*kw_pos` for `SCRIPTPOS` (`arg_str[2]`). | `kw_table` `0x660ca0` / `0x662a40` (`+kw_index`, holds `kw_pos`); `arg_int` `0x660280` / `0x662020` (`+8*kw_pos`); `arg_str` `0x660b00` / `0x6628a0` (`+4*kw_pos`) |
+| `var_slot` | Variable slot number (`u16` in variable-reference payloads; `tag 72` `len=3` payload is `(scope u8, slot u16 LE)`), used to index `VARS[var_slot]`. Stored as values in `lvalue_a` / `lvalue_b` arrays per position. | `24 23 04` → `var_slot` `1059` (`0x0423`); `24 24 04` → `1060`; `24 28 04` → `1064`; `24 71 08` → `2161` (§15.6.2). | `VARS` table `[0x7e04cc]` / `[0x7e447c]` (`+4*var_slot`); `lvalue_a` `0x6605a0` / `0x662340` and `lvalue_b` `0x660740` / `0x6624e0` (`+4*pos`, values hold `var_slot` and context dword) |
 
 ### 1.2 Graphics, text, save, and worker globals/functions [S]
 
@@ -199,7 +214,7 @@ one typed group (not a raw keyword index).
 | `+0x8004` / `+0x8005` | u8 | Task enable flags (`0x40424c`/`0x404253`: scheduler skips task if either is `0`); initialized to `1` by task-context constructor `0x45c745`–`0x45c74b`. |
 | `+0x8008` / `+0x800c` | u32 | `WAIT` frame counter and deadline (`timeGetTime + TIME`); decremented/polled by scheduler at `0x4042b0`–`0x4042fb` (§5). |
 | `+0x8010` | u32 | Next instruction index (`ctx->pc`). Scheduler pre-increments (`ctx->pc = edi + 1` with current instruction `edi` also written to `[0x7e04d8]` at `0x404337`–`0x404346` and `0x4043a6`–`0x4043bb`) **before** calling the handler. |
-| `+0x8014` | ptr | Pointer to 8-byte **dual per-PC handler-table descriptor**: `group[0]` = mode-0 `u32*` array (prebound to message-pump wrapper `0x451508` / `0x452d40`), `group[1]` = mode-1 `u32*` array (prebound to `static_handler_table[opcode]`). Scheduler selects `[group + 4*flag]` with `flag = byte[0x596700] \| (byte[0x7e0288] == 0)` (`0x40434c`–`0x40436f` SDK; `0x4043fc`–`0x40441f` game) and calls `array[pc_index]`. Default initial bytes make `flag = 1` → normal command handlers run (`[S]` + loader Unicorn `[U]`). |
+| `+0x8014` | ptr | Pointer to 8-byte **dual per-PC handler-table descriptor**: `group[0]` = mode-0 `u32*` array (prebound to message-pump wrapper `0x451508` / `0x452d40`), `group[1]` = mode-1 `u32*` array (prebound to the static handler table indexed by `opcode`). Scheduler selects `[group + 4*flag]` with `flag = byte[0x596700] \| (byte[0x7e0288] == 0)` (`0x40434c`–`0x40436f` SDK; `0x4043fc`–`0x40441f` game) and calls `array[pc_index]`. Default initial bytes make `flag = 1` → normal command handlers run (`[S]` + loader Unicorn `[U]`). |
 | `+0x8018` / `+0x801c` | ptr | `argc`: `u8` per instruction (`[ptr + pc]`) / `args`: `u32*` per instruction pointing to that instruction's `argc` 12-byte argument windows (`[ptr + 4*pc]`, each window `{kw u8 @0, pad u8 @1, type u8 @2, op u8 @3, len u32 @4, off u32 @8}`). |
 | `+0x8020` / `+0x8024` | ptr | Expression byte pool base (`expr_pool + off` windows) / source line-number `u32` table (`[ptr + 4*pc]`). |
 | `+0x8028` | u16 | Current script id (`script_no`; `GO`/`GOSUB`/`RETURN` compare old vs new and reload `+0x8014..+0x8024` via script loader `0x4495bd` when changed, e.g. `0x444c0c`–`0x444c5b`). |
@@ -210,7 +225,7 @@ on script switch at `0x444c28`–`0x444c5b` and boot `0x45c560`–`0x45c593`):
 | Script descriptor offset | Size | Contents |
 | --- | --- | --- |
 | `+0x00` | u32 | Instruction count (`header.count`, `[esi+8]`) |
-| `+0x04` | ptr | `group` pointer: 8-byte pair of `u32[count]` handler arrays (`group[0]` mode-0 = `0x451508`/game `0x452d40`; `group[1]` mode-1 = `static_handler_table[opcode]`, prebound at `0x449855`/`0x44986d`/`0x449874` SDK and `0x44ab0f`/`0x44ab25`/`0x44ab2c` game) |
+| `+0x04` | ptr | `group` pointer: 8-byte pair of `u32[count]` handler arrays (`group[0]` mode-0 = `0x451508`/game `0x452d40`; `group[1]` mode-1 = static handler table indexed by `opcode`, prebound at `0x449855`/`0x44986d`/`0x449874` SDK and `0x44ab0f`/`0x44ab25`/`0x44ab2c` game) |
 | `+0x08` | ptr | `argc` byte array (`count` bytes; `[buf+0x21 + 4*pc]` after XOR decryption → `argc` at `0x449884`) |
 | `+0x0c` | ptr | `u32[count]` per-instruction pointers into argument-window region B (`ptr[pc]` advances by `12 * window1.argc` per instruction — specifically `12 * byte[regionA + 4*pc + 1]` at `0x449787`–`0x449790`) |
 | `+0x10` | ptr | Start of decrypted region C (expression byte pool, `buf + 0x20 + s1 + s2`, computed at `0x44967b`/`0x449685`), copied to `ctx+0x8020` |
@@ -220,7 +235,8 @@ Here `s1..s4` are the header `u32` size fields at `+0x0c/+0x10/+0x14/+0x18` (`[e
 `[esi+0x18]`). Loader allocation and pointer setup are at `0x44975f`–`0x44978e` (`desc+0xc` pointer array),
 `0x4497a1`–`0x4497fd` (`desc+0x04` dual table and `desc+0x08` `argc` array). Unicorn runs of the real script loader on
 `yst00000.ybn` (`[U]` both builds) confirmed `desc+0x10` offset from buffer base = `0x20 + s1 + s2`, `desc+0x14` first
-four `u32` values `9, 10, 11, 12` (source line numbers), `arr1[pc] == static_handler_table[A[pc].opcode]` with 0
+four `u32` values `9, 10, 11, 12` (source line numbers), `arr1[pc]` equal to the static handler
+table entry for `A[pc].opcode` with 0
 mismatches, and `argc` byte array matching region A byte 1 with 0 mismatches (3,586 instructions).
 
 **Argument windows and compiler-prepared control-flow targets `[S, C]`.** A decoded window is 12 bytes

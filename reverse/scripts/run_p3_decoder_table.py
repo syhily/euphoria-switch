@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+from paths import extracted_ysbin, extracted_root
 """The real argument decoder (`0x41ff31`, game `0x420415`) over the real `ysc.ybn` (v474: 104
 commands, 925 keywords), called directly so no handler runs:
 
@@ -194,7 +195,7 @@ def in_range(h, kind):
 
 
 def main():
-    version, commands = parse_ysc(WORK_ROOT / "gamefull" / "ysbin" / "ysc.ybn")
+    version, commands = parse_ysc(extracted_ysbin(WORK_ROOT) / "ysc.ybn")
     audit = json.loads((EVIDENCE_ROOT / "corpus_coverage_audit.json").read_text())
     used = audit["commands"]
     h = CmdHarness()
@@ -298,9 +299,8 @@ def main():
                 )
             if str(kw) in c["full"]["strs"]:
                 assert c["full"]["strs"][str(kw)] == "S", (c["name"], n)
-    dst = EVIDENCE_ROOT / f"p3_decoder_table_vectors{SUFFIX}.json"
-    with dst.open("w") as f:
-        json.dump(out, f, indent=1)
+    from evidence_io import emit_text
+    dst = emit_text(f"p3_decoder_table_vectors{SUFFIX}.json", json.dumps(out, indent=1))
     print(
         f"p3 decoder table: {out['command_count']} commands, {out['keyword_count']} keywords, "
         f"{sum(len(c.get('range', {})) for c in out['commands'])} range checks -> {dst}"

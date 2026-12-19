@@ -23,7 +23,8 @@ import uc_coverage
 
 EVAL_TAGS_GAME = Path(__file__).with_name("eval_tags_game.json")
 
-GAME_EXE = REVERSE_ROOT.parent / "game" / "euphoriaHD.exe"
+from paths import game_exe_path as _game_exe_path
+GAME_EXE = _game_exe_path(verify=False)
 
 G = dict(
     zerofill=0x403228,

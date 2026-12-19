@@ -29,6 +29,9 @@ observation, `[M]` manual intent, `[P]` port source or deliberate port contract.
 
 ### 15.2 Game-build verification of remaining handlers [S, U, P]
 
+Per-handler game verification details below; cross-build differences and invariants summary is in
+[`§16.1`](07-cross-build-and-error-reference.md#161-sdk--game-differences-and-verified-invariants-s-u-c-p).
+
 `cgact_pixels_game.tsv` runs all **98 data rows** (100 file lines minus 2 `#` comment lines) of
 `cgact_pixels.tsv` on `euphoriaHD.exe` through `uc_cgact_game.py`; the 98 non-comment rows are
 line-for-line identical to SDK (`[U]`). Handler mapping comes from `map_sdk_to_game.py`,
@@ -39,8 +42,8 @@ when writing game harness code `[S]`:
   `TASK` to `78`, `WORD` to `91`, `_` to `95`, and appending `PRODUCT` at slot `99` (`0x452b38`);
   SDK has no `SYSTEMINFO` or `PRODUCT` (`WORD` 90, `_` 94; §3.1).
 - **Image fields `X`…`E` shift by `+8`** on game (`§2.2`); pixel buffer stays `+0x90`, `REMALLOC` `+0x99`.
-- **`CGINFO` keyword slots `LET`/`SET`/`SET2` are `21`/`22`/`23` on game vs `20`/`21`/`22` on SDK** (§8.5).
-- **`WINDOW MINIMIZE` (`WINDOW` kw slot `14`) range kind is `4` (`0..2`) on game vs `3` (`0..1`) on SDK**
+- **`CGINFO` `kw_index` positions `LET`/`SET`/`SET2` are `21`/`22`/`23` on game vs `20`/`21`/`22` on SDK** (§8.5).
+- **`WINDOW MINIMIZE` (`WINDOW` `kw_index` `14`) range kind is `4` (`0..2`) on game vs `3` (`0..1`) on SDK**
   (§3.2, §4.1).
 - **Data layout addresses paired in `function_pairs` / `uc_cgact_game.G`** (supplementing §1 tables,
   SDK addresses listed first where applicable):
@@ -754,12 +757,12 @@ list is explicitly shown; decimal error codes verified against `yse.ybn` (`[S]`)
   - `YMV` `ID+FRAME` and `ID+FILE` (unloaded layer ID): both **`ret = -1` with error `101250`**
     (`0x18b82` = `101250`, `yse.ybn` `指定したレイヤ[ID=%s] が見つかりません` — distinct hex `0x18b78`).
 - **`MOVIE`, `CLIPACT`, `TRAY` `[U]` (`identical: true` on game):**
-  - `MOVIE`: `VOLUME` `ret = 0`; `PLAY` `ret = 0` (`PLAY` keyword slot untouched); `X+Y+SX+SY` `ret = 0`
-    and writes dwords at `0x7e050c`, `0x7e0510`, `0x7e0514`, `0x7e0518` on SDK (`MOVIE` handler `0x443b7c` writes them,
-    e.g. `0x443bd6` / `0x443d03` reference `0x7e050c`) from `0` to `1` — game globals `0x7e44bc`, `0x7e44c0`,
-    `0x7e44c4`, `0x7e44c8` verified in game `MOVIE` handler `0x4448ac` (`0x444906`/`0x444946`/`0x444986`/`0x4449c6`
-    stores) (`[S]`); `FILE` has **`ret: null`** with `external` kind `object`,
-    `fault: read` (null/unloaded media object dereference — external boundary).
+  - `MOVIE`: `VOLUME` `ret = 0`; `PLAY` `ret = 0` (`PLAY` argument slot (`kw_pos` entry) untouched);
+    `X+Y+SX+SY` `ret = 0` and writes dwords at `0x7e050c`, `0x7e0510`, `0x7e0514`, `0x7e0518` on SDK (`MOVIE`
+    handler `0x443b7c` writes them, e.g. `0x443bd6` / `0x443d03` reference `0x7e050c`) from `0` to `1` —
+    game globals `0x7e44bc`, `0x7e44c0`, `0x7e44c4`, `0x7e44c8` verified in game `MOVIE` handler `0x4448ac`
+    (`0x444906`/`0x444946`/`0x444986`/`0x4449c6` stores) (`[S]`); `FILE` has **`ret: null`** with `external`
+    kind `object`, `fault: read` (null/unloaded media object dereference — external boundary).
   - `CLIPACT`: `TEXT` (get) `ret = 0`; `TEXT+SET` has **`ret: null`** stopping at import
     `kernel32.dll!GlobalAlloc` fetch (`site_offset: 113`, arg `flags = 0x42 = 66`) — clipboard memory
     allocation is the external boundary.
@@ -809,6 +812,57 @@ code under Unicorn on **both builds** (reproduced read-only per §0.1). Where `d
 bypassed to isolate handler logic, `kw_table`, `arg_str`, `arg_int`, and lvalue arrays were
 pre-populated using the post-decoder layout from §4 (and separately cross-checked by running the
 real decoder `0x41ff31` / `0x420415` on the corpus instructions quoted below).
+**Snapshot scope (`SER`/`DESER` coverage boundary, measured `[U]` on both builds):**
+
+Three snapshot mechanisms must be kept distinct: variable/image save files (`SAVE`/`LOAD`, §9 and [`§9.1`](05-save-corpus-and-port.md#91-load-restores-one-variable-or-one-layer-image-s-u-c)),
+the port's full-game snapshot (§9.2), and this single-task control-flow snapshot (`SCRIPTPOS`).
+`SCRIPTPOS` snapshots
+**only one target task's control-flow stacks, selected scalar fields, and script path/name**.
+
+Verified in Unicorn on both builds with donor `ctx` `if_depth = 3`, `D_byte = 3`, `loop_depth = 1`,
+non-zero `VARS` variables (integer slot `2000` = `777`, string slot `2001` = `"HELLO_VAR"`), non-zero
+parameter slots, and target `ctx` pre-filled with sentinel `0x5A` over `[ctx, ctx + 0x9000)`:
+
+- **`DESER` writes exactly 16 merged `ctx` byte intervals** (write-hook union, identical on both
+  builds): `0xa` to `0xd`, `0x4c` to `0x57`, `0x14c` to `0x157`, `0x24c` to `0x250`, `0x28e` to `0x290`,
+  `0x2d0` to `0x2db`, `0x3d0` to `0x3d5`, `0x550` to `0x551`, `0x594` to `0x597`, `0x694` to `0x697`,
+  `0x798` to `0x79f`, `0x998` to `0x99f`, `0xb98`, `0x7ffc` to `0x7fff`, `0x8010` to `0x8013`, `0x8028`
+  to `0x8029`. (`+0x8028` u16 `script_id` is written on manifest match at `0x44953d` SDK / `0x44a6dd`
+  game.) By field group:
+  - `+0x0a` (`if_depth` byte);
+  - IF frames (`i` in `0..max(0, int8(if_byte))−1`): `ctx[0xb + i]` byte, `ctx[0x4c + 4*i]` u32 `if_pc`,
+    `ctx[0x14c + 4*i]` u32 `endif_pc`;
+  - `+0x24c` byte and `+0x24d` `D_byte`;
+  - GOSUB frames (`i` in `0..max(0, int8(D_byte))−1`): `ctx[0x24e + i]` u8 `if_snap`, `ctx[0x28e + i]`
+    u8 `loop_snap`, `ctx[0x2d0 + 4*i]` u32 `ret_pc`, `ctx[0x3d0 + 2*i]` u16 `ret_script`;
+  - `+0x550` (`loop_depth` byte) and LOOP frames (`i` in `0..max(0, int8(loop_byte))−1`):
+    `ctx[0x551 + i]` u8, `ctx[0x594 + 4*i]` u32 `body_pc`, `ctx[0x694 + 4*i]` u32 `exit_pc`,
+    `ctx[0x798 + 8*i]` 8-byte `counter` (`eax` + `cdq` high dword), `ctx[0x998 + 8*i]` 8-byte `limit`;
+  - trailing `+0xb98` byte, `+0x7ffc` u32, `+0x8010` u32 `ctx->pc`, and matched `word [ctx+0x8028]`
+    `script_id`.
+- **`DESER` does not write** (verified unchanged from pre-call sentinels/values on both builds):
+  - ordinary script variable values in `VARS` (slot `2000` stayed `777`, slot `2001` stayed
+    `"HELLO_VAR"`);
+  - typed parameter slots `PINT`/`PFLT`/`PSTR` and presence flags (sample `PINT` dword qword at `+0xbc8`
+    stayed `0x5A5A5A5A5A5A5A5A`, flag bytes at `+0x7a88` stayed `0x5A`);
+  - `+0x450` source-line array directly (dwords `+0x450`…`+0x45c` stayed `0x5A5A5A5A` for
+    non-overlapping depths);
+  - any `ctx` byte outside the 16 intervals above — valid for non-overlapping depths `if_depth` `0..64`,
+    `D_byte` `0..64`, `loop_depth` `0..64` (64-slot arrays fill only their own slots: `if_pc`
+    `+0x4c..+0x14b`, `if_snap` `+0x24e..+0x28d`, `loop_snap` `+0x28e..+0x2cd`, `ret_pc` `+0x2d0..+0x3cf`,
+    `ret_script` `+0x3d0..+0x44f`, `line` untouched).
+- **Out-of-range boundary:** `D_byte` `65..127` (positive `int8` `> 64`) writes past the 64 GOSUB slots
+  into padding and neighboring arrays per the overlap order below, so this clean scope boundary no
+  longer applies. `D_byte` `128..255` has negative `int8` (`0` frame iterations) but still writes raw
+  `ctx+0x24d` to `128`…`255`.
+- **Versus `SAVE`/`LOAD` and port `§9.2`:** variable `LOAD` restores one declared variable without
+  touching `pc` or stacks; `SAVE` thumbnails write one layer image; port `§9.2` snapshots all tasks,
+  scheduler state, text, PRNG, and layers. `SCRIPTPOS` restores only one task's stacks/`pc`/`script_id`
+  in the running engine.
+
+Read-only replay of §15.6.2 (snapshot scope intervals, reporter matrix, `GOSUB pre_D` boundaries) on
+both builds: `python3 reverse/scripts/run_scriptpos_ctx_replay.py` (locates exes via `paths.py`; never
+writes `reverse/evidence/`; summary JSON optional under `reverse/.work/results/`). Guide: [`08-reproducing-and-verification.md`](08-reproducing-and-verification.md#174-verifying-the-documentation-against-the-engine).
 
 **Where `SCRIPTPOS` is handled (`[S, U]`):**
 
@@ -1364,19 +1418,19 @@ Handlers (`§3.1`): `DIALOG` `0x438b9c` (SDK) / `0x438ad0` (game) — slot **10*
     raises `0x18b14` = **`101140`**, `yse.ybn` `変数を初期化しないで使用しようとしました。`):
     `OK`/`OKCANCEL` write `IDOK(1)→1`, `IDCANCEL(2)→2`; `YESNO`/`YESNOCANCEL` write `IDYES(6)→1`,
     `IDNO(7)→2`, `IDCANCEL(2)→3`.
-  - `DEFBUTTON` (keyword slot `18`, `kind = 6` range `1..3` verified from `ysc.ybn`): handler maps
+  - `DEFBUTTON` (`kw_index` `18`, `kind = 6` range `1..3` verified from `ysc.ybn`): handler maps
     `1→0`, `2→0x100`, `3→0x200`, other values → `0` (default branch `[S]`). Value `4` is rejected
     earlier by decoder `kind 6` with error **`0x18a88` (`101000`)** (`p0_arg_range_vectors.json`
     confirms `DEFBUTTON=4` fails in decoder — `[U]` both builds via `p0_arg_range_vectors_game_diff`
     2/2 `identical`). Port implementation in `crates/yu-vm/src/vm/handlers/system.rs` (`[P]`).
-  - `ICON` (keyword slot `19`, `kind = 7` range `0..4` verified from `ysc.ybn`): maps `1→0x40`,
+  - `ICON` (`kw_index` `19`, `kind = 7` range `0..4` verified from `ysc.ybn`): maps `1→0x40`,
     `2→0x20`, `3→0x30`, `4→0x10`, others → `0` (`[S]`). `ICON=4` passes decoder, `ICON=5` fails `kind 7`
     with `0x18a88` (`101000`) (vectors confirm both).
-  - `INPUT` (kw slot `16`) opens modal template `"IDD_YSI"` via `DialogBoxParamA` (`DialogProc`
+  - `INPUT` (`kw_index` `16`) opens modal template `"IDD_YSI"` via `DialogBoxParamA` (`DialogProc`
     `0x4392f8` SDK / `0x439370` game — both verified instruction starts): `DialogProc` disables
-    `SC_CLOSE` and enforces `EM_SETLIMITTEXT` when `INPUTLIMIT > 0` (`INPUTLIMIT` kw slot `17`, `kind = 12`
+    `SC_CLOSE` and enforces `EM_SETLIMITTEXT` when `INPUTLIMIT > 0` (`INPUTLIMIT` `kw_index` `17`, `kind = 12`
     range `0..256` verified from `ysc.ybn`). On success writes `1` to `LET` and input bytes to
-    `LETSTR` (kw slot `10`; non-`STR` raises `0x18b14` = `101140`); if `DialogBoxParamA` returns `-1`
+    `LETSTR` (`kw_index` `10`; non-`STR` raises `0x18b14` = `101140`); if `DialogBoxParamA` returns `-1`
     handler returns `-1` leaving both untouched. Under Unicorn `DialogBoxParamA` / `MessageBoxA` are
     import-call boundaries scripted by the harness.
 - **`_` text-out `[S, U, P]`:**
@@ -1401,8 +1455,8 @@ Handlers (`§3.1` `[S]`): `WINDOW` `0x44e4f0` (SDK, slot **87**) / `0x44f814` (g
 **40 corpus sites `[C]`**; `WINDOWEND` `0x4500b0` (SDK, slot **88**) / `0x451428` (game, slot **89**),
 **0 corpus sites `[C]`** (absent from the 70 corpus-observed commands).
 
-- **`NO` mapping and defaults `[S]`:** `NO` (`WINDOW` kw slot `0`, `kind = 28` 64-bit signed `0..3` — `< 0` fails with
-  `0x18b64` (`101220`) and `>= 4` fails with `0x18b5a` (`101210`) per §4.1; `MINIMIZE` is `WINDOW` kw slot `14` with
+- **`NO` mapping and defaults `[S]`:** `NO` (`WINDOW` `kw_index` `0`, `kind = 28` 64-bit signed `0..3` — `< 0` fails with
+  `0x18b64` (`101220`) and `>= 4` fails with `0x18b5a` (`101210`) per §4.1; `MINIMIZE` is `WINDOW` `kw_index` `14` with
   `kind` 3 (`0..1`) on SDK vs `kind` 4 (`0..2`) on game) maps through `u32` table `0x7e0494`
   (SDK) / `0x7e4444` (game — verified at `0x45016e` SDK `mov ecx, [edi*4 + 0x7e0494]` and game
   `0x4514e6` `mov ecx, [edi*4 + 0x7e4444]`, where `−1` = no bound window). Window init (`0x458458`
@@ -1432,5 +1486,5 @@ Handlers (`§3.1` `[S]`): `WINDOW` `0x44e4f0` (SDK, slot **87**) / `0x44f814` (g
     `0x18bc8` when window `3` lacks required caption/setup (`p0_window_vectors.json`).
   - Exact decimal codes from `yse.ybn` (`[S]`): `0x18bc8` = **`101320`** (missing-window attribute
     message) and `0x18bbe` = **`101310`** (`%s[%s=%I64d]` main-window allowed range `0`–`2` message).
-- Port `[P]`: `yu-gfx` (`frame.rs`, `state.rs`) and `yu-vm` (`vm/handlers/media_info.rs`) implement
+- Port `[P]`: `yu-gfx` (`frame.rs`, `state.rs`) and `yu-vm` (`crates/yu-vm/src/vm/handlers/media_info.rs`) implement
   these rules, pinned by `window_and_windowinfo_match_0474_unicorn_vectors`.

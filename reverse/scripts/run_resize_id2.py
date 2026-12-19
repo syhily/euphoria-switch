@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+from paths import extracted_ysbin, extracted_root
 """`CGACT RESIZE` when `ID2` is missing or already exists (RE-EUPHORIA.md §7.3, §7.7b):
 the real handler through the replay oracle, on both builds (`--game` runs the game binary).
 
@@ -158,7 +159,7 @@ def main():
     import run_p3_decoder_table as dec
     from common import WORK_ROOT
 
-    _, commands = dec.parse_ysc(WORK_ROOT / "gamefull" / "ysbin" / "ysc.ybn")
+    _, commands = dec.parse_ysc(extracted_ysbin(WORK_ROOT) / "ysc.ybn")
     cgact_args = next(a for c, a in commands if c == "CGACT")
     slots = {name: i for i, (name, _, _) in enumerate(cgact_args)}
     out = {}

@@ -16,7 +16,7 @@ from pathlib import Path
 
 from common import EVIDENCE_ROOT, REVERSE_ROOT
 
-ENGINE = REVERSE_ROOT.parent / "engine" / "crates"
+ENGINE = REVERSE_ROOT.parent / "crates"
 SKIP_EVIDENCE = {
     "SHA256SUMS",
     "corpus_coverage_audit.json",
@@ -51,6 +51,19 @@ def main():
         included.update(
             re.findall(r'include_(?:str|bytes)!\(\s*"[^"]*evidence/([^"]+)"', text)
         )
+        included.update(
+            re.findall(r'include_(?:str|bytes)!\(\s*concat!\([^)]*reverse/evidence/\s*"\s*,\s*"([^"]+)"', text)
+        )
+        included.update(
+            re.findall(r'\bevidence!\(\s*"([^"]+)"\s*\)', text)
+        )
+        included.update(
+            re.findall(r'\brepo_(?:str|bytes)!\(\s*"/reverse/evidence/([^"]+)"\s*\)', text)
+        )
+        for block in re.findall(r'include_(?:str|bytes)!\(\s*concat!\((.*?)\)\s*\)', text, re.S):
+            included.update(
+                re.findall(r'reverse/evidence/([^"\n]+)\s*"', block)
+            )
 
     stems = {}
     for path in EVIDENCE_ROOT.iterdir():
@@ -91,7 +104,7 @@ def main():
 
     def linked(path, name, depth=0):
         body = fn_body.get((path, name), "")
-        if "evidence/" in body:
+        if "evidence/" in body or "evidence!(" in body:
             return True
         if depth == 0:
             for callee in set(re.findall(r"\b([a-z][a-z0-9_]*)\(", body)) - {
