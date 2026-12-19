@@ -10,7 +10,7 @@ use std::time::Instant;
 
 use compat_boot::boot_with_compat;
 use renderer_init::init_renderer_and_fonts;
-use yu_vm::input::InputTimeline;
+use yu_model::input::InputTimeline;
 
 use crate::CliResult;
 use crate::engine::CompatMode;

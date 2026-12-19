@@ -1,7 +1,8 @@
-use crate::ElemType;
-use crate::event::ArgValue;
-use crate::event::Domain;
-use crate::value::Value;
+use yu_model::event::ArgValue;
+use yu_model::event::Domain;
+use yu_model::value::ElemType;
+use yu_model::value::Value;
+
 use crate::vm::ExecState;
 use crate::vm::Vm;
 use crate::vm::handlers::helpers::str_char_count_with;

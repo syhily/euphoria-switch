@@ -1,10 +1,10 @@
 use yu_diag::Boundary;
+use yu_model::code;
+use yu_model::diag;
+use yu_model::event::ArgValue;
+use yu_model::event::Domain;
+use yu_model::value::Value;
 
-use crate::Value;
-use crate::code;
-use crate::diag;
-use crate::event::ArgValue;
-use crate::event::Domain;
 use crate::task::StepOutcome;
 use crate::vm::Cmd;
 use crate::vm::ExecState;
@@ -74,7 +74,7 @@ impl Vm {
     }
 
     pub(crate) fn open_asset(&self, path: &[u8]) -> Option<Vec<u8>> {
-        let lookup = yu_vfs::LookupKey::new(path, yu_vfs::Codec::Cp932).ok()?;
+        let lookup = yu_vfs::LookupKey::new(path, yu_format::Codec::Cp932).ok()?;
         match self.src.open(&lookup) {
             Ok(bytes) => Some(bytes),
             Err(_) => self.aux.as_ref().and_then(|aux| aux.open(&lookup).ok()),
@@ -82,7 +82,7 @@ impl Vm {
     }
 
     pub(crate) fn open_asset_prefix(&self, path: &[u8], max: usize) -> Option<Vec<u8>> {
-        let lookup = yu_vfs::LookupKey::new(path, yu_vfs::Codec::Cp932).ok()?;
+        let lookup = yu_vfs::LookupKey::new(path, yu_format::Codec::Cp932).ok()?;
         match self.src.open_prefix(&lookup, max) {
             Ok(bytes) => Some(bytes),
             Err(_) => self.aux.as_ref().and_then(|aux| aux.open_prefix(&lookup, max).ok()),
@@ -91,7 +91,7 @@ impl Vm {
 
     pub(crate) fn op_soundinfo(&mut self, st: &ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
         let params: &[String] = &cmd.param_names;
-        let mut targets: Vec<crate::expr::LValue> = Vec::new();
+        let mut targets: Vec<yu_model::expr::LValue> = Vec::new();
         let mut event_args: Vec<ArgValue> = Vec::new();
         let mut query_args: Vec<ArgValue> = Vec::new();
         for w in &cmd.windows {

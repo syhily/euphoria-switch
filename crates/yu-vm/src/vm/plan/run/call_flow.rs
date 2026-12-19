@@ -1,4 +1,5 @@
-use crate::Value;
+use yu_model::value::Value;
+
 use crate::Vm;
 use crate::VmError;
 use crate::task::StepOutcome;

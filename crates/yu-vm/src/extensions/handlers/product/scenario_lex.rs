@@ -1,10 +1,10 @@
 use yu_diag::Boundary;
+use yu_model::code;
+use yu_model::diag;
+use yu_model::value::Value;
 
-use crate::Value;
 use crate::Vm;
 use crate::VmError;
-use crate::code;
-use crate::diag;
 use crate::task::StepOutcome;
 use crate::vm::ExecState;
 
@@ -13,7 +13,7 @@ impl Vm {
         &mut self,
         st: &ExecState,
         com: i64,
-        target: Option<crate::expr::LValue>,
+        target: Option<yu_model::expr::LValue>,
         pstr: Option<Vec<u8>>,
         pints: [Option<i64>; 3],
     ) -> Result<StepOutcome, VmError> {

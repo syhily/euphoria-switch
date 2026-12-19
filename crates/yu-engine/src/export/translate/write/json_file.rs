@@ -1,3 +1,5 @@
+use yu_format::json;
+
 use super::BTreeMap;
 use super::ExportReport;
 use super::Failure;
@@ -5,7 +7,6 @@ use super::Path;
 use super::Project;
 use super::TextProfile;
 use super::Value;
-use super::json;
 
 pub(crate) fn write_translate_json(
     project: &Project,

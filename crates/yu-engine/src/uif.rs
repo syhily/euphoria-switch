@@ -13,8 +13,8 @@ pub use parse::parse_bson;
 pub use parse::parse_custom_api_sets;
 pub use profile::UifProfile;
 pub use profile::detect;
+use yu_format::json::Value;
 
-use crate::json::Value;
 use crate::patch::PatchFont;
 
 const UIF_KEYS: &[&str] = &[

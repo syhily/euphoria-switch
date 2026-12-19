@@ -1,7 +1,7 @@
 use rustc_hash::FxHashMap;
 use rustc_hash::FxHashSet;
+use yu_format::Codec;
 use yu_gfx::ImageFormat;
-use yu_vfs::Codec;
 use yu_vfs::DataSource;
 
 use crate::core::texture::AssetIssue;

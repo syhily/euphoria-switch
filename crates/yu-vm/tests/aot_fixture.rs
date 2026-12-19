@@ -1,11 +1,11 @@
 use std::path::PathBuf;
 
-use yu_vfs::Codec;
+use yu_format::Codec;
+use yu_model::tables::LabelTable;
+use yu_model::tables::ScriptFile;
 use yu_vfs::DirSource;
 use yu_vm::BootConfig;
 use yu_vm::Vm;
-use yu_vm::tables::LabelTable;
-use yu_vm::tables::ScriptFile;
 
 struct TempDir(PathBuf);
 

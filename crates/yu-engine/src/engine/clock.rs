@@ -1,7 +1,7 @@
 use std::time::Instant;
 
-use yu_vm::HostClock;
-use yu_vm::input::InputTimeline;
+use yu_model::clock::HostClock;
+use yu_model::input::InputTimeline;
 
 use crate::CliResult;
 use crate::engine::Engine;

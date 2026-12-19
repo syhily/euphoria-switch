@@ -1,7 +1,8 @@
 use std::path::Path;
 
+use yu_format::json::Value;
+
 use crate::Failure;
-use crate::json::Value;
 use crate::patch::PatchFont;
 use crate::uif::api_mask::enabled;
 use crate::uif::api_mask::resolve_relative;

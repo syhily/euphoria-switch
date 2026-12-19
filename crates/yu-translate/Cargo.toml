@@ -8,7 +8,7 @@ default-run = "yu-translate"
 
 [dependencies]
 yu-format = { path = "../yu-format" }
-yu-vm = { path = "../yu-vm" }
+yu-model = { path = "../yu-model" }
 yu-vfs = { path = "../yu-vfs" }
 anyhow = "1"
 base64 = "0.22"

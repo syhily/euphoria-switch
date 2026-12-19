@@ -22,7 +22,7 @@ type StageRenderOutput = crate::CliResult<(
 impl Engine {
     pub(crate) fn apply_text_and_render_frame(
         &mut self,
-        text_frame: Option<yu_vm::text::TextFrame>,
+        text_frame: Option<yu_model::text::TextFrame>,
         skip_frame: bool,
         tick_started: std::time::Instant,
         t_after_movie: std::time::Duration,

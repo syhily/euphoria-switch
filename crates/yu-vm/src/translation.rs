@@ -1,8 +1,7 @@
 use rustc_hash::FxHashMap;
 use rustc_hash::FxHashSet;
 use yu_format::script::scenario::UnitKind;
-
-use crate::value::Value;
+use yu_model::value::Value;
 
 #[must_use]
 pub fn normalize_scenario_path(path: &str) -> String {

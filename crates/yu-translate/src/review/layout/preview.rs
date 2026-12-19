@@ -8,8 +8,8 @@ use serde::Deserialize;
 use serde_json::Value;
 use serde_json::json;
 use yu_format::Codec;
-use yu_vm::TextState;
-use yu_vm::text::TextStep;
+use yu_model::text::TextState;
+use yu_model::text::TextStep;
 
 use crate::review::layout::split_label;
 

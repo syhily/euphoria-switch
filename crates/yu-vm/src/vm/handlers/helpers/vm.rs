@@ -1,12 +1,13 @@
-use crate::event::ArgValue;
-use crate::event::Domain;
-use crate::value::Value;
+use yu_model::event::ArgValue;
+use yu_model::event::Domain;
+use yu_model::value::Value;
+
 use crate::vm::Cmd;
 use crate::vm::ExecState;
 use crate::vm::Vm;
 use crate::vm::VmError;
 
-pub(crate) type NamedCommandArgs<'a> = smallvec::SmallVec<[(u8, &'a str, crate::value::Value); 8]>;
+pub(crate) type NamedCommandArgs<'a> = smallvec::SmallVec<[(u8, &'a str, yu_model::value::Value); 8]>;
 
 impl Vm {
     pub(crate) fn named_command_values<'a>(

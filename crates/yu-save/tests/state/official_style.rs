@@ -1,10 +1,10 @@
 use std::path::Path;
 use std::path::PathBuf;
 
+use yu_model::value::VarRef;
+use yu_model::value::VarSpace;
 use yu_save::error::code;
 use yu_save::state::SaveState;
-use yu_vm::value::VarRef;
-use yu_vm::value::VarSpace;
 
 use crate::support::int_snapshot;
 use crate::support::temp_root;
@@ -14,7 +14,7 @@ fn official_style_save_teaches_image_layout_and_var_id() {
     let root = temp_root("sv-unit-learn-layout");
     let _ = std::fs::remove_dir_all(&root);
     std::fs::create_dir_all(&root).unwrap();
-    let image = yu_vm::event::CapturedImage {
+    let image = yu_model::event::CapturedImage {
         width: 2,
         height: 2,
         rgba: vec![0x40; 16],
@@ -248,7 +248,7 @@ fn image_block_roundtrips_through_container() {
     std::fs::create_dir_all(&root).unwrap();
     let mut state = SaveState::new(&root, true);
     state.set_container_version(0x1e0);
-    let image = yu_vm::event::CapturedImage {
+    let image = yu_model::event::CapturedImage {
         width: 4,
         height: 3,
         rgba: (0..48).map(|i| (i * 5) as u8).collect(),

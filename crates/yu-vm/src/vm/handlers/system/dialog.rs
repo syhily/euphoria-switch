@@ -1,12 +1,12 @@
 use yu_diag::Boundary;
+use yu_model::code;
+use yu_model::diag;
+use yu_model::event::ArgValue;
+use yu_model::event::Domain;
+use yu_model::value::ElemType;
+use yu_model::value::Value;
 
-use crate::ElemType;
-use crate::code;
-use crate::diag;
-use crate::event::ArgValue;
-use crate::event::Domain;
 use crate::task::StepOutcome;
-use crate::value::Value;
 use crate::vm::Cmd;
 use crate::vm::ExecState;
 use crate::vm::Vm;
@@ -40,8 +40,8 @@ impl Vm {
         let mut caption = Vec::new();
         let mut text = Vec::new();
         let mut default_input = Vec::new();
-        let mut let_target: Option<crate::expr::LValue> = None;
-        let mut letstr_target: Option<crate::expr::LValue> = None;
+        let mut let_target: Option<yu_model::expr::LValue> = None;
+        let mut letstr_target: Option<yu_model::expr::LValue> = None;
         let mut okcancel = false;
         let mut yesno = false;
         let mut yesnocancel = false;

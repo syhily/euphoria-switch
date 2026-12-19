@@ -10,7 +10,7 @@ use std::path::PathBuf;
 
 pub use project::unpack_project;
 use yu_format::Codec as TextCodec;
-use yu_vfs::Codec as PathCodec;
+use yu_format::Codec as PathCodec;
 use yu_vfs::LookupKey;
 
 use crate::CliResult;

@@ -3,8 +3,8 @@ use std::path::Path;
 use yu_diag::Boundary;
 use yu_diag::Diag;
 use yu_diag::code;
+use yu_format::Codec;
 
-use crate::Codec;
 use crate::LookupKey;
 use crate::ypf::HEADER_LEN;
 use crate::ypf::INDEX_START;

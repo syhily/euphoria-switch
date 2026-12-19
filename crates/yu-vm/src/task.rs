@@ -6,9 +6,8 @@ use std::time::Duration;
 
 pub use scheduler::Scheduler;
 use yu_diag::Boundary;
-
-use crate::code;
-use crate::diag;
+use yu_model::code;
+use yu_model::diag;
 
 pub type TaskId = String;
 

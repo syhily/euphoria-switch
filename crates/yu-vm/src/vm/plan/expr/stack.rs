@@ -1,6 +1,7 @@
-use crate::Value;
-use crate::value::VarRef;
-use crate::value::VarSpace;
+use yu_model::value::Value;
+use yu_model::value::VarRef;
+use yu_model::value::VarSpace;
+
 use crate::vm::ExecState;
 use crate::vm::Vm;
 use crate::vm::plan::EVAL_STACK_CAP;

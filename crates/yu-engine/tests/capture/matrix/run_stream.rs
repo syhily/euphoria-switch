@@ -1,17 +1,17 @@
 use std::sync::Arc;
 
 use yu_engine::capture::GfxCapture;
+use yu_format::Codec;
 use yu_gfx::CompositorFrame;
 use yu_gfx::GfxConfig;
 use yu_gfx::GfxState;
 use yu_gfx::LayerCapture;
 use yu_gfx::SizeU32;
 use yu_gfx::Viewport;
+use yu_model::event::VmEvent;
+use yu_model::value::Value;
 use yu_render::wgpu::WgpuRenderer;
-use yu_vfs::Codec;
 use yu_vfs::SharedMem;
-use yu_vm::event::VmEvent;
-use yu_vm::value::Value;
 
 use crate::arg;
 use crate::glyph_helpers::OTHER;
@@ -129,7 +129,7 @@ impl Runner {
                 }
                 PageClear(i) => {
                     text_page_seq = text_page_seq.wrapping_add(1);
-                    gfx.apply_text_frame(&yu_vm::text::TextFrame {
+                    gfx.apply_text_frame(&yu_model::text::TextFrame {
                         layer_id: NAMES[i].to_vec(),
                         output_mode: 1,
                         page_clear_seq: text_page_seq,
@@ -141,7 +141,7 @@ impl Runner {
                         font: Default::default(),
                         first_step: 0,
                         total_steps: 1,
-                        steps: vec![yu_vm::text::TextStep::PageClear],
+                        steps: vec![yu_model::text::TextStep::PageClear],
                     });
                 }
                 BitmapEnd => cold = None,

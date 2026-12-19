@@ -1,8 +1,9 @@
+use yu_model::expr::RawInstr;
+use yu_model::sysvar_abi::sha256_hex;
+use yu_model::tables::ScriptFile;
+
 use super::CallArg;
 use super::wire::Wire;
-use crate::expr::RawInstr;
-use crate::sysvar_abi::sha256_hex;
-use crate::tables::ScriptFile;
 use crate::vm::LabelTarget;
 use crate::vm::Vm;
 use crate::vm::plan::CallArgExpr;
@@ -36,7 +37,7 @@ impl WindowPlans {
     }
 
     pub fn push(&mut self, bytes: &[u8]) {
-        let Ok(ops) = crate::expr::decode(bytes) else {
+        let Ok(ops) = yu_model::expr::decode(bytes) else {
             self.spans.push((0, u32::MAX));
             return;
         };

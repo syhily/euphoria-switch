@@ -1,7 +1,7 @@
-use yu_vm::value::ElemType;
-use yu_vm::value::Value;
-use yu_vm::value::VarRef;
-use yu_vm::value::VarSpace;
+use yu_model::value::ElemType;
+use yu_model::value::Value;
+use yu_model::value::VarRef;
+use yu_model::value::VarSpace;
 use yu_vm::vm::ExecState;
 use yu_vm::vm::plan::ExprOp::*;
 use yu_vm::vm::plan::*;
@@ -9,7 +9,7 @@ use yu_vm::vm::plan::*;
 #[test]
 fn direct_filters_check_both_operands_and_match_indices() {
     let [i, tags, values, a, b] = [1400, 1401, 1402, 1403, 1404].map(|id| VarRef::new(VarSpace::At, id));
-    let mut store = yu_vm::value::VariableStore::new();
+    let mut store = yu_model::value::VariableStore::new();
     let st = ExecState::new(0, 0);
     let mut code = [
         LoadVar(i),

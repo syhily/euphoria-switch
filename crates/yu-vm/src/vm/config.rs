@@ -75,7 +75,7 @@ impl Default for BootConfig {
             start_ms: 0,
             local_time: None,
             frame_ms: 16,
-            script_key: crate::tables::DEFAULT_SCRIPT_KEY,
+            script_key: yu_model::tables::DEFAULT_SCRIPT_KEY,
             debug_mode: false,
             argv: Vec::new(),
             screen_color: 32,
@@ -113,7 +113,7 @@ pub struct MovieState {
 
     pub playing: bool,
 
-    pub geometry: crate::event::MovieGeometry,
+    pub geometry: yu_model::event::MovieGeometry,
 
     pub volume: i64,
 }
@@ -123,7 +123,7 @@ impl Default for MovieState {
         Self {
             file: None,
             playing: false,
-            geometry: crate::event::MovieGeometry::default(),
+            geometry: yu_model::event::MovieGeometry::default(),
             volume: 256,
         }
     }

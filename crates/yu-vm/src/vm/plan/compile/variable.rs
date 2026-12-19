@@ -1,11 +1,12 @@
-use crate::Value;
+use yu_model::tables::ScriptFile;
+use yu_model::tables::WindowRec;
+use yu_model::value::ElemType;
+use yu_model::value::Value;
+use yu_model::value::VarRef;
+use yu_model::value::VarSpace;
+
 use crate::semantics::RefIntParamMode;
 use crate::semantics::SjisCodeMode;
-use crate::tables::ScriptFile;
-use crate::tables::WindowRec;
-use crate::value::ElemType;
-use crate::value::VarRef;
-use crate::value::VarSpace;
 use crate::vm::Vm;
 use crate::vm::plan::EVAL_STACK_CAP;
 use crate::vm::plan::ExprRef;
@@ -30,7 +31,7 @@ impl Vm {
             _ => return None,
         };
         let w0_instrs = self.decode_window_strict(script.window_payload(&windows[0]))?;
-        let var = crate::expr::single_var(&w0_instrs)?;
+        let var = yu_model::expr::single_var(&w0_instrs)?;
         if !self.plain_var(var) {
             return None;
         }
@@ -44,7 +45,7 @@ impl Vm {
                 Some(w) => {
                     let instrs = self.decode_window_strict(script.window_payload(w))?;
                     if self.semantics.ref_int_param == RefIntParamMode::SlotId
-                        && crate::expr::lvalue_plan(&instrs).is_some()
+                        && yu_model::expr::lvalue_plan(&instrs).is_some()
                     {
                         return None;
                     }
@@ -57,7 +58,7 @@ impl Vm {
                     None => 0.0,
                     Some(w) => {
                         let instrs = self.decode_window_strict(script.window_payload(w))?;
-                        match crate::expr::const_value_instrs(&instrs)? {
+                        match yu_model::expr::const_value_instrs(&instrs)? {
                             Value::Float(v) => v,
                             Value::Int(v) => v as f64,
                             Value::Str(_) => return None,
@@ -76,7 +77,7 @@ impl Vm {
                         let span = builder.add_str(&bytes)?;
                         return Some(Plan::DeclareStrLit { var, span });
                     }
-                    if let Some(src) = crate::expr::single_value_var(&instrs)
+                    if let Some(src) = yu_model::expr::single_value_var(&instrs)
                         && src.space == VarSpace::Dollar
                         && src.id >= self.sys_count
                     {
@@ -104,7 +105,7 @@ impl Vm {
             return None;
         }
         let lhs_instrs = self.decode_window_strict(lhs_payload)?;
-        if let Some(var) = crate::expr::single_var(&lhs_instrs) {
+        if let Some(var) = yu_model::expr::single_var(&lhs_instrs) {
             if !self.plain_var(var) {
                 return None;
             }
@@ -122,7 +123,7 @@ impl Vm {
                     let span = builder.add_str(&bytes)?;
                     return Some(Plan::LetStrLit { var, span });
                 }
-                if let Some(src) = crate::expr::single_value_var(&rhs_instrs)
+                if let Some(src) = yu_model::expr::single_value_var(&rhs_instrs)
                     && src.space == VarSpace::Dollar
                     && src.id >= self.sys_count
                 {
@@ -210,7 +211,7 @@ impl Vm {
             match w.kind {
                 0 => {
                     let instrs = self.decode_window_strict(script.window_payload(w))?;
-                    let var = crate::expr::single_var(&instrs)?;
+                    let var = yu_model::expr::single_var(&instrs)?;
                     if !self.plain_var(var) {
                         return None;
                     }
@@ -218,7 +219,7 @@ impl Vm {
                 }
                 1 => {
                     let instrs = self.decode_window_strict(script.window_payload(w))?;
-                    let var = crate::expr::single_var(&instrs)?;
+                    let var = yu_model::expr::single_var(&instrs)?;
                     if var.space != VarSpace::At || var.id < self.sys_count {
                         return None;
                     }
@@ -234,7 +235,7 @@ impl Vm {
                         _ => {
                             let is_helper = (name == "UTF8CODE" && !utf8_active) || (sjis_inert && name == "SJISCODE");
                             let instrs = self.decode_window_strict(script.window_payload(w))?;
-                            let Value::Int(n) = crate::expr::const_value_instrs(&instrs)? else {
+                            let Value::Int(n) = yu_model::expr::const_value_instrs(&instrs)? else {
                                 return None;
                             };
                             if is_helper {

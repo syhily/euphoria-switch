@@ -3,7 +3,7 @@ pub use state::Vm;
 
 mod task_executor;
 impl Vm {
-    pub fn input_settings(&self) -> &crate::input::InputSettings {
+    pub fn input_settings(&self) -> &yu_model::input::InputSettings {
         self.input.settings()
     }
     pub(crate) fn emit(&mut self, ev: VmEvent) {
@@ -13,7 +13,9 @@ impl Vm {
                 | VmEvent::FrameEnd { .. }
                 | VmEvent::Text { .. }
                 | VmEvent::DomainCall {
-                    domain: crate::event::Domain::Graphics | crate::event::Domain::Window | crate::event::Domain::Movie,
+                    domain: yu_model::event::Domain::Graphics
+                        | yu_model::event::Domain::Window
+                        | yu_model::event::Domain::Movie,
                     ..
                 }
         );
@@ -29,7 +31,7 @@ impl Vm {
             && matches!(
                 &ev,
                 VmEvent::DomainCall {
-                    domain: crate::event::Domain::Graphics | crate::event::Domain::Window,
+                    domain: yu_model::event::Domain::Graphics | yu_model::event::Domain::Window,
                     ..
                 }
             )
@@ -41,7 +43,7 @@ impl Vm {
             VmEvent::FrameStart { .. }
                 | VmEvent::FrameEnd { .. }
                 | VmEvent::DomainCall {
-                    domain: crate::event::Domain::Sound,
+                    domain: yu_model::event::Domain::Sound,
                     ..
                 }
         );
@@ -52,7 +54,7 @@ impl Vm {
         let save_relevant = matches!(
             &ev,
             VmEvent::DomainCall {
-                domain: crate::event::Domain::Save | crate::event::Domain::File,
+                domain: yu_model::event::Domain::Save | yu_model::event::Domain::File,
                 ..
             }
         );
@@ -106,7 +108,7 @@ mod step;
 mod tasks;
 mod vars;
 
-use crate::event::VmEvent;
+use yu_model::event::VmEvent;
 
 pub mod handlers;
 pub mod plan;

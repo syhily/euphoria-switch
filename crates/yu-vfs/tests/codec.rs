@@ -1,4 +1,4 @@
-use yu_vfs::Codec;
+use yu_format::Codec;
 
 #[test]
 fn cp932_halfwidth_kana_is_not_a_lead() {

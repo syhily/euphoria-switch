@@ -1,3 +1,4 @@
+use yu_format::Codec;
 use yu_gfx::CopyId;
 use yu_gfx::CopyKind;
 use yu_gfx::CopyOp;
@@ -11,7 +12,6 @@ use yu_gfx::Pass;
 use yu_gfx::PassTarget;
 use yu_render::core::TextureStore;
 use yu_render::wgpu::WgpuRenderer;
-use yu_vfs::Codec;
 use yu_vfs::MemSource;
 
 pub(crate) fn try_test_renderer() -> Option<WgpuRenderer> {

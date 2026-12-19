@@ -1,12 +1,12 @@
 use yu_diag::Boundary;
+use yu_model::code;
+use yu_model::diag;
+use yu_model::value::ElemType;
+use yu_model::value::Value;
+use yu_model::value::VarRef;
+use yu_model::value::VarSpace;
 
-use crate::ElemType;
-use crate::code;
-use crate::diag;
 use crate::task::StepOutcome;
-use crate::value::Value;
-use crate::value::VarRef;
-use crate::value::VarSpace;
 use crate::vm::Cmd;
 use crate::vm::ExecState;
 use crate::vm::VaractPlan;
@@ -40,8 +40,8 @@ impl Vm {
                 .entry((self.cur_script, self.cur_pc))
                 .or_insert(0) += 1;
         }
-        let mut set: Option<crate::expr::LValue> = None;
-        let mut letv: Option<crate::expr::LValue> = None;
+        let mut set: Option<yu_model::expr::LValue> = None;
+        let mut letv: Option<yu_model::expr::LValue> = None;
         let mut flags: smallvec::SmallVec<[(u8, i64); 8]> = smallvec::SmallVec::new();
         for w in &cmd.windows {
             if w.rec.length == 0 {
@@ -71,7 +71,7 @@ impl Vm {
         let set_missing = set.is_none();
 
         let set_lvalue = set.clone();
-        let set = set.unwrap_or(crate::expr::LValue {
+        let set = set.unwrap_or(yu_model::expr::LValue {
             var: VarRef::new(VarSpace::At, 0),
             indices: smallvec::SmallVec::new(),
         });
@@ -133,8 +133,8 @@ impl Vm {
     fn varact_type(
         &mut self,
         st: &ExecState,
-        letv: Option<&crate::expr::LValue>,
-        set_lvalue: Option<&crate::expr::LValue>,
+        letv: Option<&yu_model::expr::LValue>,
+        set_lvalue: Option<&yu_model::expr::LValue>,
         set_var: VarRef,
         set_indices: &[i64],
         plan: &VaractPlan,
@@ -264,8 +264,8 @@ impl Vm {
     fn varact_string_op(
         &mut self,
         st: &ExecState,
-        letv: Option<&crate::expr::LValue>,
-        set_lvalue: Option<&crate::expr::LValue>,
+        letv: Option<&yu_model::expr::LValue>,
+        set_lvalue: Option<&yu_model::expr::LValue>,
         set_var: VarRef,
         set_indices: &[i64],
         plan: &VaractPlan,

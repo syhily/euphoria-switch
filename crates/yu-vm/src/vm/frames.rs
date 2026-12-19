@@ -6,9 +6,9 @@ use std::rc::Rc;
 pub use exec_state::ExecState;
 pub use gosub_frame::GosubFrame;
 use rustc_hash::FxHashMap;
+use yu_model::tables::WindowRec;
+use yu_model::value::Value;
 
-use crate::tables::WindowRec;
-use crate::value::Value;
 use crate::vm::NativeSite;
 use crate::vm::plan::IntExpr;
 
@@ -85,13 +85,13 @@ pub struct CmdWindow {
     pub rec: WindowRec,
     pub payload: Vec<u8>,
 
-    pub instrs: Option<Rc<[crate::expr::RawInstr]>>,
+    pub instrs: Option<Rc<[yu_model::expr::RawInstr]>>,
 
     pub const_value: Option<Value>,
 
-    pub lvalue_plan: Option<crate::expr::LValuePlan>,
+    pub lvalue_plan: Option<yu_model::expr::LValuePlan>,
 
-    pub simple: Option<crate::expr::SimpleExpr>,
+    pub simple: Option<yu_model::expr::SimpleExpr>,
 
     pub eval_fails: bool,
 

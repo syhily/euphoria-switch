@@ -1,8 +1,8 @@
+use yu_format::Codec;
 use yu_gfx::ImageFormat;
 use yu_gfx::TextureRef;
 use yu_gfx::surface::Texture;
 use yu_render::core::texture::*;
-use yu_vfs::Codec;
 use yu_vfs::MemSource;
 
 use crate::texture::fixtures::CountingSource;

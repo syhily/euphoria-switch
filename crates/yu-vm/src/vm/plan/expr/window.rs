@@ -1,9 +1,10 @@
-use crate::Value;
-use crate::expr::RawInstr;
-use crate::expr::SimpleExpr;
+use yu_model::expr::RawInstr;
+use yu_model::expr::SimpleExpr;
+use yu_model::value::Value;
+use yu_model::value::VarRef;
+use yu_model::value::VarSpace;
+
 use crate::semantics::WindowPayloadMode;
-use crate::value::VarRef;
-use crate::value::VarSpace;
 use crate::vm::ExecState;
 use crate::vm::Vm;
 use crate::vm::plan::ExprRef;
@@ -36,11 +37,11 @@ impl Vm {
         let bytes = payload?;
         if (self.semantics.window_payload == WindowPayloadMode::RecordDelimited || self.data_loose)
             && bytes.first() == Some(&0x4d)
-            && crate::expr::window_literal_unclosed(bytes, self.script_codec)
+            && yu_model::expr::window_literal_unclosed(bytes, self.script_codec)
         {
             return None;
         }
-        crate::expr::decode(bytes).ok()
+        yu_model::expr::decode(bytes).ok()
     }
 
     pub(crate) fn decode_str_literal(&self, instrs: &[RawInstr]) -> Option<Vec<u8>> {
@@ -48,7 +49,7 @@ impl Vm {
         if ins.op != 0x4d {
             return None;
         }
-        crate::expr::decode_string_literal_with(&ins.payload, self.script_codec).ok()
+        yu_model::expr::decode_string_literal_with(&ins.payload, self.script_codec).ok()
     }
 
     pub(crate) fn str_sys_kind(&self, id: u16) -> Option<u8> {

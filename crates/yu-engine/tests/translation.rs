@@ -18,7 +18,7 @@ fn characters_v2_separate_match_and_name_strings() {
             ]}"#,
     )
     .unwrap();
-    let source = yu_vfs::MemSource::new(yu_vfs::Codec::Cp932);
+    let source = yu_vfs::MemSource::new(yu_format::Codec::Cp932);
     let profile = yu_engine::patch::PatchProfile {
         text_default: Codec::Utf8,
         ..yu_engine::patch::PatchProfile::default()
@@ -58,7 +58,7 @@ fn legacy_v1_character_translation_maps_display_to_match() {
             ]}"#,
     )
     .unwrap();
-    let source = yu_vfs::MemSource::new(yu_vfs::Codec::Cp932);
+    let source = yu_vfs::MemSource::new(yu_format::Codec::Cp932);
     let profile = yu_engine::patch::PatchProfile {
         text_default: Codec::Utf8,
         ..yu_engine::patch::PatchProfile::default()
@@ -85,7 +85,7 @@ fn load_keeps_two_segment_prefix_and_ruby_verbatim() {
         r#"{"schema":"yuris-translate-1","text":[{"codec":"utf8","key":"word:s1:pc2","line":1,"pc":2,"script_id":1,"source":"word","translation":"？？？／恵輔「≪専制／せんせい≫……」","unit":0}]}"#,
     )
     .unwrap();
-    let source = yu_vfs::MemSource::new(yu_vfs::Codec::Cp932);
+    let source = yu_vfs::MemSource::new(yu_format::Codec::Cp932);
     let profile = yu_engine::patch::PatchProfile {
         text_default: Codec::Utf8,
         ..yu_engine::patch::PatchProfile::default()
@@ -183,13 +183,13 @@ fn true_name_data_flows_through_load_and_boot() {
     )
     .unwrap();
     for frame in 0..600u32 {
-        let _ = vm.tick_at(frame, &yu_vm::InputTimeline::new());
+        let _ = vm.tick_at(frame, &yu_model::input::InputTimeline::new());
     }
     let mut found_match = false;
     let mut found_display = false;
     for (_var, slot) in vm.store().iter() {
         for value in slot.to_values() {
-            if let yu_vm::Value::Str(bytes) = value {
+            if let yu_model::value::Value::Str(bytes) = value {
                 let text = decode(&bytes);
                 found_match |= text.contains("？？？／惠辅");
 

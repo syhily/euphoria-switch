@@ -6,6 +6,7 @@ license.workspace = true
 publish = false
 
 [dependencies]
+yu-model = { path = "../yu-model" }
 log.workspace = true
 wgpu.workspace = true
 yu-engine = { path = "../yu-engine" }

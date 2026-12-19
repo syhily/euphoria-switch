@@ -1,10 +1,10 @@
 use yu_diag::Boundary;
+use yu_model::code;
+use yu_model::diag;
+use yu_model::event::VmEvent;
+use yu_model::value::Value;
 
-use crate::code;
-use crate::diag;
-use crate::event::VmEvent;
 use crate::task::StepOutcome;
-use crate::value::Value;
 use crate::vm::Cmd;
 use crate::vm::ExecState;
 use crate::vm::Vm;
@@ -14,7 +14,7 @@ use crate::vm::handlers::helpers::into_str_bytes;
 impl Vm {
     pub(crate) fn op_textinfo(&mut self, st: &ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
         let names: &[String] = &cmd.param_names;
-        let mut target: Option<crate::expr::LValue> = None;
+        let mut target: Option<yu_model::expr::LValue> = None;
 
         let mut present: smallvec::SmallVec<[u8; 8]> = smallvec::SmallVec::new();
         for w in &cmd.windows {
@@ -90,7 +90,7 @@ impl Vm {
                 return Ok(StepOutcome::Yield);
             }
             let codec = self.display.codec();
-            let folded = crate::text::TextState::fold_text_out_bytes(codec, &bytes);
+            let folded = yu_model::text::TextState::fold_text_out_bytes(codec, &bytes);
             self.append_text_for_script(st.script_id, &folded);
             self.emit(VmEvent::Text {
                 frame: self.frame(),
@@ -132,7 +132,7 @@ impl Vm {
     }
 
     pub(crate) fn op_returncode(&mut self, st: &mut ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
-        use crate::text::flag as tflag;
+        use yu_model::text::flag as tflag;
 
         let (line_id, packed_line, next_voice) = match cmd.windows.first() {
             Some(w) => {

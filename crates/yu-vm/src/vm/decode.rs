@@ -4,13 +4,13 @@ mod window;
 
 use std::rc::Rc;
 
-use crate::value::ElemType;
-use crate::value::Value;
-use crate::value::VarRef;
+use yu_model::value::ElemType;
+use yu_model::value::Value;
+use yu_model::value::VarRef;
 
 pub(super) struct DecodedWindow {
     pub(super) payload: Vec<u8>,
-    pub(super) instrs: Rc<[crate::expr::RawInstr]>,
+    pub(super) instrs: Rc<[yu_model::expr::RawInstr]>,
 }
 
 #[derive(Clone, Debug)]
@@ -54,7 +54,7 @@ pub(super) fn param_index_bytes(name: &[u8]) -> usize {
     n as usize
 }
 
-pub(super) fn build_param_plans(yscm: &crate::tables::YscmTable) -> Vec<Vec<(usize, crate::expr::ParamTy)>> {
+pub(super) fn build_param_plans(yscm: &yu_model::tables::YscmTable) -> Vec<Vec<(usize, yu_model::expr::ParamTy)>> {
     (0..yscm.len())
         .map(|index| {
             let Ok(opcode) = u8::try_from(index) else {
@@ -69,13 +69,13 @@ pub(super) fn build_param_plans(yscm: &crate::tables::YscmTable) -> Vec<Vec<(usi
                     let name = param.name.as_str();
                     let n = param_index_bytes(name.as_bytes());
                     let ty = if name.starts_with("PFLT") || name.starts_with("RFLT") {
-                        crate::expr::ParamTy::Float
+                        yu_model::expr::ParamTy::Float
                     } else if name.starts_with("PSTR") || name.starts_with("RSTR") {
-                        crate::expr::ParamTy::Str
+                        yu_model::expr::ParamTy::Str
                     } else if name.starts_with("PINT") || name.starts_with("RINT") {
-                        crate::expr::ParamTy::Int
+                        yu_model::expr::ParamTy::Int
                     } else {
-                        crate::expr::ParamTy::Raw
+                        yu_model::expr::ParamTy::Raw
                     };
                     (n, ty)
                 })

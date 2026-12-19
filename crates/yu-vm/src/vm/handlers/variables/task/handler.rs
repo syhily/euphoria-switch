@@ -1,9 +1,9 @@
 use yu_diag::Boundary;
+use yu_model::code;
+use yu_model::diag;
+use yu_model::event::VmEvent;
+use yu_model::value::Value;
 
-use crate::Value;
-use crate::code;
-use crate::diag;
-use crate::event::VmEvent;
 use crate::task::Effect;
 use crate::task::StepOutcome;
 use crate::task::TaskSeed;
@@ -28,7 +28,7 @@ impl Vm {
         let mut enabled_param = false;
         let mut active_param = false;
         let mut priority: i64 = 1;
-        let mut label: Option<crate::tables::Label> = None;
+        let mut label: Option<yu_model::tables::Label> = None;
 
         let names = std::rc::Rc::clone(&cmd.param_names);
         let mut tints = [0i64; 16];

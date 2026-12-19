@@ -1,4 +1,4 @@
-use crate::value::Value;
+use yu_model::value::Value;
 
 #[derive(Clone, Debug, Default)]
 pub struct GosubFrame {

@@ -34,7 +34,7 @@ impl Engine {
                 tasks_json.push(',');
             }
             tasks_json.push('[');
-            yu_vm::json::esc_str(&mut tasks_json, name);
+            yu_model::json::esc_str(&mut tasks_json, name);
             tasks_json.push_str(&format!(",{script},{pc}]"));
         }
         tasks_json.push(']');

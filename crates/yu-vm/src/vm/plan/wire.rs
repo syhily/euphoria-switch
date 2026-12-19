@@ -1,5 +1,5 @@
-use crate::value::VarRef;
-use crate::value::VarSpace;
+use yu_model::value::VarRef;
+use yu_model::value::VarSpace;
 
 pub(super) trait Wire: Sized {
     fn put(&self, out: &mut Vec<u8>);

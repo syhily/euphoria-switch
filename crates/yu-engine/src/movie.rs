@@ -2,11 +2,11 @@ pub mod plm;
 
 use yu_diag::Boundary;
 use yu_diag::Diag;
-use yu_vm::event::MovieAudioInfo;
-use yu_vm::event::MovieBackend;
-use yu_vm::event::MovieFrame;
-use yu_vm::event::MovieGeometry;
-use yu_vm::event::MovieHost;
+use yu_model::event::MovieAudioInfo;
+use yu_model::event::MovieBackend;
+use yu_model::event::MovieFrame;
+use yu_model::event::MovieGeometry;
+use yu_model::event::MovieHost;
 
 use crate::engine::EngineOptions;
 

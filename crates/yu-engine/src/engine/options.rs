@@ -48,7 +48,7 @@ pub struct EngineOptions {
     pub entry: String,
     pub record_events: bool,
     pub fps: u32,
-    pub local_time: Option<yu_vm::HostLocalTime>,
+    pub local_time: Option<yu_model::clock::HostLocalTime>,
     pub debug_mode: bool,
     pub screen_color: u32,
     pub dx_mode: u32,
@@ -73,8 +73,8 @@ pub struct EngineOptions {
     pub patch: crate::patch::PatchSelection,
     pub translate: Option<std::path::PathBuf>,
     pub true_names: bool,
-    pub movie_backend: yu_vm::event::MovieBackend,
-    pub movie_external_factory: Option<yu_vm::event::MovieHostFactory>,
+    pub movie_backend: yu_model::event::MovieBackend,
+    pub movie_external_factory: Option<yu_model::event::MovieHostFactory>,
     pub compat: CompatMode,
 }
 impl Default for EngineOptions {
@@ -109,7 +109,7 @@ impl Default for EngineOptions {
             patch: crate::patch::PatchSelection::default(),
             translate: None,
             true_names: false,
-            movie_backend: yu_vm::event::MovieBackend::Auto,
+            movie_backend: yu_model::event::MovieBackend::Auto,
             movie_external_factory: None,
             compat: CompatMode::Auto,
         }

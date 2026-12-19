@@ -1,6 +1,7 @@
 use std::collections::BTreeMap;
 
-use crate::json::Value;
+use yu_format::json::Value;
+
 use crate::uif::api_mask::read_exact;
 use crate::uif::api_mask::read_i32;
 

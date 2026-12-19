@@ -97,7 +97,7 @@ pub(super) fn scan_prefix(
     let Some(slot) = vm.store.slot(at(array)) else {
         return 0;
     };
-    let ([len], crate::value::SlotData::Int(values)) = (slot.dims.as_slice(), &slot.storage) else {
+    let ([len], yu_model::value::SlotData::Int(values)) = (slot.dims.as_slice(), &slot.storage) else {
         return 0;
     };
     let Some(values) = values.get(..*len) else {

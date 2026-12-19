@@ -1,6 +1,6 @@
-use yu_vm::scriptpos::GosubCount;
-use yu_vm::scriptpos::ScriptPos;
-use yu_vm::scriptpos::WIRE_GOSUB_U8;
+use yu_model::scriptpos::GosubCount;
+use yu_model::scriptpos::ScriptPos;
+use yu_model::scriptpos::WIRE_GOSUB_U8;
 
 #[test]
 fn official_0495_task_blob_roundtrips_byte_exact() {

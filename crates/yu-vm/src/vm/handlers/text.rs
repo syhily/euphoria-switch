@@ -1,13 +1,13 @@
 mod info;
 
 use yu_diag::Boundary;
+use yu_model::code;
+use yu_model::diag;
+use yu_model::event::ArgValue;
+use yu_model::event::VmEvent;
+use yu_model::value::Value;
 
-use crate::code;
-use crate::diag;
-use crate::event::ArgValue;
-use crate::event::VmEvent;
 use crate::task::StepOutcome;
-use crate::value::Value;
 use crate::vm::Cmd;
 use crate::vm::ExecState;
 use crate::vm::Vm;
@@ -32,7 +32,7 @@ impl Vm {
     }
 
     pub(crate) fn op_text(&mut self, st: &ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
-        use crate::text::flag as tflag;
+        use yu_model::text::flag as tflag;
 
         let names: &[String] = &cmd.param_names;
         let mut vals: smallvec::SmallVec<[(u8, Value); 8]> = smallvec::SmallVec::new();
@@ -85,12 +85,12 @@ impl Vm {
         const SKIP_BUTTONS: [&str; 4] = ["SKIPBUTTON", "SKIPBUTTON2", "SKIPBUTTON3", "SKIPBUTTON4"];
         for (i, name) in CLICK_BUTTONS.iter().enumerate() {
             if let Some(v) = get(name) {
-                crate::text::TextState::set_button(&mut self.text.click_buttons[i], v.as_int().unwrap_or(0));
+                yu_model::text::TextState::set_button(&mut self.text.click_buttons[i], v.as_int().unwrap_or(0));
             }
         }
         for (i, name) in SKIP_BUTTONS.iter().enumerate() {
             if let Some(v) = get(name) {
-                crate::text::TextState::set_button(&mut self.text.skip_buttons[i], v.as_int().unwrap_or(0));
+                yu_model::text::TextState::set_button(&mut self.text.skip_buttons[i], v.as_int().unwrap_or(0));
             }
         }
 

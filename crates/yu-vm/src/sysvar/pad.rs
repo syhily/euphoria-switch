@@ -16,14 +16,14 @@ pub fn pad_code(rest: &str, indices: &[i64]) -> Option<i64> {
                 "LEFT" => 2,
                 _ => 3,
             };
-            Some(crate::input::pad_dir_code(dir, *n))
+            Some(yu_model::input::pad_dir_code(dir, *n))
         }
-        ("BUTTON", [n, m]) => Some(crate::input::pad_button_code(*n, *m)),
+        ("BUTTON", [n, m]) => Some(yu_model::input::pad_button_code(*n, *m)),
         (button, [n]) if button.starts_with("BUTTON") => {
             let number = button["BUTTON".len()..].parse::<i64>().ok()?;
             (1..=32)
                 .contains(&number)
-                .then(|| crate::input::pad_button_code(*n, number - 1))
+                .then(|| yu_model::input::pad_button_code(*n, number - 1))
         }
         _ => None,
     }

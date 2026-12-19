@@ -5,10 +5,10 @@ mod startup;
 mod sysvar;
 
 use yu_diag::Diag;
+use yu_model::value::Value;
+use yu_model::value::VarRef;
 
 use crate::task::StepOutcome;
-use crate::value::Value;
-use crate::value::VarRef;
 use crate::vm::Cmd;
 use crate::vm::ExecState;
 use crate::vm::Vm;

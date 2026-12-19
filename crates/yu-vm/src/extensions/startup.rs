@@ -1,10 +1,10 @@
 use yu_diag::Boundary;
 use yu_diag::Diag;
 use yu_diag::Severity;
+use yu_model::code;
+use yu_model::diag;
+use yu_model::value::ElemType;
 
-use crate::code;
-use crate::diag;
-use crate::value::ElemType;
 use crate::vm::CmdWindow;
 use crate::vm::ExecState;
 use crate::vm::Vm;

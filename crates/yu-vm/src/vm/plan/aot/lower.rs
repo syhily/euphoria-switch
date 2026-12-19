@@ -1,5 +1,6 @@
-use crate::value::VarRef;
-use crate::value::VarSpace;
+use yu_model::value::VarRef;
+use yu_model::value::VarSpace;
+
 use crate::vm::plan::ExprOp;
 use crate::vm::plan::ExprOp::*;
 use crate::vm::plan::ExprRef;

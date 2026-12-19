@@ -1,10 +1,10 @@
 use yu_diag::Boundary;
+use yu_model::code;
+use yu_model::diag;
+use yu_model::value::ElemType;
+use yu_model::value::Value;
 
-use crate::code;
-use crate::diag;
 use crate::task::StepOutcome;
-use crate::value::ElemType;
-use crate::value::Value;
 use crate::vm::Cmd;
 use crate::vm::CmdWindow;
 use crate::vm::ExecState;
@@ -88,7 +88,7 @@ impl Vm {
     pub(crate) fn write_target(
         &mut self,
         _st: &ExecState,
-        target: &crate::expr::LValue,
+        target: &yu_model::expr::LValue,
         v: &Value,
     ) -> Result<(), VmError> {
         let var = self.canonical_var(target.var);
@@ -110,7 +110,7 @@ impl Vm {
     pub(crate) fn write_target_owned(
         &mut self,
         _st: &ExecState,
-        target: &crate::expr::LValue,
+        target: &yu_model::expr::LValue,
         v: Value,
     ) -> Result<(), VmError> {
         let var = self.canonical_var(target.var);

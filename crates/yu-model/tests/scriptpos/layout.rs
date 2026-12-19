@@ -1,13 +1,13 @@
-use yu_vm::scriptpos::GosubCount;
-use yu_vm::scriptpos::GosubEntry;
-use yu_vm::scriptpos::IfEntry;
-use yu_vm::scriptpos::LoopEntry;
-use yu_vm::scriptpos::MAGIC;
-use yu_vm::scriptpos::MAX_SCRIPT_NAME;
-use yu_vm::scriptpos::ScriptPos;
-use yu_vm::scriptpos::WIRE_GOSUB_U8;
-use yu_vm::scriptpos::WIRE_GOSUB_U16;
-use yu_vm::scriptpos::push_u32;
+use yu_model::scriptpos::GosubCount;
+use yu_model::scriptpos::GosubEntry;
+use yu_model::scriptpos::IfEntry;
+use yu_model::scriptpos::LoopEntry;
+use yu_model::scriptpos::MAGIC;
+use yu_model::scriptpos::MAX_SCRIPT_NAME;
+use yu_model::scriptpos::ScriptPos;
+use yu_model::scriptpos::WIRE_GOSUB_U8;
+use yu_model::scriptpos::WIRE_GOSUB_U16;
+use yu_model::scriptpos::push_u32;
 
 #[test]
 fn zero_stack_layout_matches_engine() {

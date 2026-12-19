@@ -8,8 +8,8 @@ use std::path::PathBuf;
 use yu_diag::Boundary;
 use yu_diag::Diag;
 use yu_diag::code;
+use yu_format::Codec;
 
-use crate::Codec;
 use crate::DataSource;
 use crate::DirTree;
 use crate::Entry;

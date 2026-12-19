@@ -1,12 +1,12 @@
 use std::path::Path;
 use std::path::PathBuf;
 
+use yu_format::json;
+use yu_format::json::Value;
 use yu_format::text::TextTransform;
 use yu_format::text::TunnelTable;
 
 use crate::Failure;
-use crate::json;
-use crate::json::Value;
 use crate::patch::PatchFont;
 use crate::project::Project;
 use crate::uif::parse::parse_profile;

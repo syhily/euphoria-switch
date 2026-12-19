@@ -1,6 +1,6 @@
 #![cfg(yu_aot)]
-use yu_vm::value::VarRef;
-use yu_vm::value::VarSpace;
+use yu_model::value::VarRef;
+use yu_model::value::VarSpace;
 use yu_vm::vm::ExecState;
 use yu_vm::vm::plan::aot::*;
 use yu_vm::vm::plan::apply::Plan;

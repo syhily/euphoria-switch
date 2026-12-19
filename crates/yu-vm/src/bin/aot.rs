@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use yu_vfs::Codec;
+use yu_format::Codec;
 use yu_vfs::DirSource;
 use yu_vfs::Mount;
 use yu_vfs::YpfSource;

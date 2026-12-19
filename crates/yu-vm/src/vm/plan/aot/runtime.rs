@@ -1,9 +1,10 @@
 #[cfg(yu_aot)]
-use crate::value::Value;
+use yu_model::value::Value;
 #[cfg(yu_aot)]
-use crate::value::VarRef;
+use yu_model::value::VarRef;
 #[cfg(yu_aot)]
-use crate::value::VarSpace;
+use yu_model::value::VarSpace;
+
 #[cfg(yu_aot)]
 use crate::vm::ExecState;
 #[cfg(yu_aot)]

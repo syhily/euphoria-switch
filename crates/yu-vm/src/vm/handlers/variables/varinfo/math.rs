@@ -1,10 +1,10 @@
 use yu_diag::Boundary;
+use yu_model::code;
+use yu_model::diag;
+use yu_model::expr::LValue;
+use yu_model::value::Value;
 
-use crate::code;
-use crate::diag;
-use crate::expr::LValue;
 use crate::task::StepOutcome;
-use crate::value::Value;
 use crate::vm::Cmd;
 use crate::vm::ExecState;
 use crate::vm::Vm;
@@ -85,7 +85,7 @@ impl Vm {
                 };
                 Value::Int((lo as i128 + r) as i64)
             }
-            "HASH" => Value::Int(i64::from(crate::hash::crc32(setstr.as_deref().unwrap_or_default()))),
+            "HASH" => Value::Int(i64::from(yu_model::hash::crc32(setstr.as_deref().unwrap_or_default()))),
             other => {
                 return Err(diag::fatal(
                     code::rt::CMD_SLOT,

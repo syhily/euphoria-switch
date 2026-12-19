@@ -43,7 +43,7 @@ fn hand_defaults_to_false_without_a_frame() {
 
 #[test]
 fn engine_cursor_index_selects_the_pointer_image() {
-    use yu_vm::input::InputSettings;
+    use yu_model::input::InputSettings;
 
     let hand = InputSettings {
         cursor: 11,
@@ -74,7 +74,7 @@ fn engine_cursor_index_selects_the_pointer_image() {
 
 #[test]
 fn pointer_visibility_follows_mode_time_and_activity() {
-    use yu_vm::input::InputSettings;
+    use yu_model::input::InputSettings;
 
     let settings = InputSettings {
         mouse_mode: 1,

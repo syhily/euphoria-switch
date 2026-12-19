@@ -29,7 +29,6 @@ pub use ypf::YpfSource;
 use yu_diag::Boundary;
 use yu_diag::Diag;
 use yu_diag::code;
-pub use yu_format::Codec;
 
 pub trait DataSource: Send + Sync {
     fn open(&self, path: &LookupKey) -> Result<Vec<u8>, Diag>;

@@ -191,14 +191,14 @@ use std::sync::Mutex;
 use yu_gfx::CompositorFrame;
 use yu_gfx::GfxState;
 use yu_gfx::Viewport;
+pub use yu_model::event::MovieBackend;
+pub use yu_model::event::MovieHostFactory;
+use yu_model::input::InputTimeline;
 use yu_render::core::RenderReport;
 use yu_render::core::Surface;
 use yu_save::SaveHost;
 use yu_sound::SoundState;
 use yu_vm::Vm;
-pub use yu_vm::event::MovieBackend;
-pub use yu_vm::event::MovieHostFactory;
-use yu_vm::input::InputTimeline;
 
 use crate::project::Project;
 

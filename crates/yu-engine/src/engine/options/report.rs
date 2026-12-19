@@ -140,7 +140,7 @@ pub(in crate::engine) struct Probe {
 
     pub(in crate::engine) backend: &'static str,
 
-    pub(in crate::engine) info: Option<yu_vm::event::MovieAudioInfo>,
+    pub(in crate::engine) info: Option<yu_model::event::MovieAudioInfo>,
 
     pub(in crate::engine) samples: usize,
 

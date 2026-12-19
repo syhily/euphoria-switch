@@ -30,6 +30,6 @@ fn main() {
 }
 
 fn read(source: &dyn yu_vfs::DataSource, path: &str) -> Vec<u8> {
-    let key = yu_vfs::LookupKey::new(path.as_bytes(), yu_vfs::Codec::Cp932).expect("key");
+    let key = yu_vfs::LookupKey::new(path.as_bytes(), yu_format::Codec::Cp932).expect("key");
     source.open(&key).unwrap_or_else(|e| panic!("open {path}: {e:?}"))
 }

@@ -13,8 +13,8 @@ use std::sync::atomic::Ordering;
 use yu_diag::Boundary;
 use yu_diag::Diag;
 use yu_diag::code;
+use yu_format::Codec;
 
-use crate::Codec;
 use crate::DirTree;
 use crate::LookupKey;
 use crate::ypf::candidate::io_error;

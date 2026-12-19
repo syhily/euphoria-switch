@@ -1,10 +1,10 @@
 use yu_format::Codec;
+use yu_format::json;
 use yu_format::text::CodecConfig;
 use yu_format::text::TunnelTable;
 use yu_vfs::LookupKey;
 
 use crate::Failure;
-use crate::json;
 use crate::patch::PatchKind;
 use crate::patch::PatchProfile;
 use crate::patch::PatchSource;

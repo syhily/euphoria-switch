@@ -1,11 +1,11 @@
 use yu_diag::Boundary;
+use yu_model::code;
+use yu_model::diag;
+use yu_model::value::ElemType;
+use yu_model::value::Value;
 
-use crate::ElemType;
-use crate::Value;
 use crate::Vm;
 use crate::VmError;
-use crate::code;
-use crate::diag;
 use crate::vm::Cmd;
 use crate::vm::ExecState;
 use crate::vm::handlers::helpers::array_needle;
@@ -25,7 +25,7 @@ impl Vm {
     pub(super) fn compute_varinfo_query(
         &mut self,
         st: &ExecState,
-        set: &crate::expr::LValue,
+        set: &yu_model::expr::LValue,
         cmd: &Cmd,
         slot: u8,
         ctx: &VarInfoQueryContext<'_>,

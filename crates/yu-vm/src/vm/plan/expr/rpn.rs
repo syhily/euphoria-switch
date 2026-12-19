@@ -1,7 +1,7 @@
 use smallvec::SmallVec;
+use yu_model::expr::RawInstr;
+use yu_model::value::VarSpace;
 
-use crate::expr::RawInstr;
-use crate::value::VarSpace;
 use crate::vm::Vm;
 use crate::vm::plan::EVAL_STACK_CAP;
 use crate::vm::plan::ScriptBuilder;
@@ -64,7 +64,7 @@ impl Vm {
                     rt_depth += 1;
                 }
                 0x4d => {
-                    let decoded = crate::expr::decode_string_literal_with(&ins.payload, self.script_codec).ok()?;
+                    let decoded = yu_model::expr::decode_string_literal_with(&ins.payload, self.script_codec).ok()?;
                     let span = builder.add_str(&decoded)?;
                     sym.push(SymVal::StrLit(span));
                 }

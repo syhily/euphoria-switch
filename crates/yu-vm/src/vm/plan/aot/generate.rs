@@ -2,9 +2,9 @@ use std::fmt::Write;
 
 use yu_diag::Boundary;
 use yu_diag::Diag;
+use yu_model::code;
+use yu_model::diag;
 
-use crate::code;
-use crate::diag;
 use crate::vm::HandlerKind;
 use crate::vm::Vm;
 use crate::vm::plan::Plan;
@@ -39,7 +39,7 @@ impl Vm {
             let path = format!("ysbin/yst{id:05}.ybn");
             if !self
                 .src
-                .exists(&yu_vfs::LookupKey::new(path.as_bytes(), yu_vfs::Codec::Cp932)?)
+                .exists(&yu_vfs::LookupKey::new(path.as_bytes(), yu_format::Codec::Cp932)?)
             {
                 missing += 1;
                 continue;
@@ -73,7 +73,7 @@ impl Vm {
             let fingerprint = archive::fingerprint(self.tables.script(id).expect("loaded script"));
             let start = data.len();
             data.extend_from_slice(&encoded);
-            let digest = crate::sysvar_abi::sha256_hex(&encoded);
+            let digest = yu_model::sysvar_abi::sha256_hex(&encoded);
             writeln!(
                 index,
                 "{id} => Some(({start}..{}, {fingerprint:?}, {digest:?})),",

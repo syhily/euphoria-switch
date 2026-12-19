@@ -1,12 +1,12 @@
 use yu_diag::Diag;
+use yu_model::expr::Evaluator;
 use yu_model::expr::VarAccess;
+use yu_model::tables::VarRecord;
+use yu_model::value::ElemType;
+use yu_model::value::Value;
+use yu_model::value::VarRef;
+use yu_model::value::VarSpace;
 
-use crate::expr::Evaluator;
-use crate::tables::VarRecord;
-use crate::value::ElemType;
-use crate::value::Value;
-use crate::value::VarRef;
-use crate::value::VarSpace;
 use crate::vm::ExecState;
 use crate::vm::Vm;
 use crate::vm::decode::GlobalRestore;
@@ -16,7 +16,7 @@ impl Vm {
     pub(crate) fn ysv_init_value(&mut self, r: &VarRecord, ty: ElemType, script_id: u32) -> Value {
         if let Some(raw) = r.str_init_bytes().filter(|_| r.str_init_needs_eval()) {
             return match self.eval_init_expr(raw, script_id) {
-                Ok(v) => crate::expr::ParamTy::Str.coerce(v),
+                Ok(v) => yu_model::expr::ParamTy::Str.coerce(v),
                 Err(d) => {
                     self.report(d);
                     Value::Str(Vec::new())
@@ -28,7 +28,7 @@ impl Vm {
 
     pub(crate) fn eval_init_expr(&mut self, raw: &[u8], script_id: u32) -> Result<Value, Diag> {
         let instrs = self.decoded_window(raw)?;
-        if let Some(var) = crate::expr::single_value_var(&instrs) {
+        if let Some(var) = yu_model::expr::single_value_var(&instrs) {
             let st = ExecState::new(script_id, 0);
             let mut access = VmAccess { vm: self, st: &st };
             return access.read(var, &[]);

@@ -1,4 +1,4 @@
-use crate::expr::LValue;
+use yu_model::expr::LValue;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DialogButtons {

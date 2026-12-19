@@ -1,5 +1,6 @@
 use std::rc::Rc;
 
+use yu_format::Codec;
 use yu_gfx::Clear;
 use yu_gfx::CompositorFrame;
 use yu_gfx::Layer;
@@ -14,7 +15,6 @@ use yu_gfx::Viewport;
 use yu_render::core::RenderTuning;
 use yu_render::core::TextureStore;
 use yu_render::soft::render::SoftRenderer;
-use yu_vfs::Codec;
 use yu_vfs::MemSource;
 
 #[test]

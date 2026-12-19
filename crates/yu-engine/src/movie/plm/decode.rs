@@ -1,5 +1,5 @@
 use southstar_codecs::plmpeg::Frame as PlmFrame;
-use yu_vm::event::MovieFrame;
+use yu_model::event::MovieFrame;
 
 use crate::movie::plm::PlmMovieHost;
 

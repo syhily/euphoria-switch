@@ -1,8 +1,9 @@
+use yu_model::value::Value;
+use yu_model::value::VarSpace;
+
 use super::Boundary;
 use super::ExecState;
 use super::State;
-use super::Value;
-use super::VarSpace;
 use super::Vm;
 use super::code;
 use super::diag;

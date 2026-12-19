@@ -1,6 +1,7 @@
-use crate::tables::ScriptFile;
-use crate::tables::WindowRec;
-use crate::value::VarSpace;
+use yu_model::tables::ScriptFile;
+use yu_model::tables::WindowRec;
+use yu_model::value::VarSpace;
+
 use crate::vm::Vm;
 use crate::vm::plan::CallArgExpr;
 use crate::vm::plan::CgArg;
@@ -54,7 +55,7 @@ impl Vm {
                             builder.rollback(int_mark);
                             if let Some(bytes) = self.decode_str_literal(&instrs) {
                                 CallArgExpr::StrLit(builder.add_str(&bytes)?)
-                            } else if let Some(var) = crate::expr::single_value_var(&instrs) {
+                            } else if let Some(var) = yu_model::expr::single_value_var(&instrs) {
                                 if var.space == VarSpace::Dollar && var.id >= self.sys_count {
                                     CallArgExpr::StrVar(var)
                                 } else {
@@ -165,7 +166,7 @@ impl Vm {
                         builder.rollback(int_mark);
                         if let Some(bytes) = self.decode_str_literal(&instrs) {
                             CallArgExpr::StrLit(builder.add_str(&bytes)?)
-                        } else if let Some(var) = crate::expr::single_value_var(&instrs) {
+                        } else if let Some(var) = yu_model::expr::single_value_var(&instrs) {
                             if var.space == VarSpace::Dollar && var.id >= self.sys_count {
                                 CallArgExpr::StrVar(var)
                             } else {

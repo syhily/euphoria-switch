@@ -6,16 +6,16 @@ use std::collections::BTreeSet;
 
 pub use load::load;
 use yu_format::Codec;
+use yu_format::json::Value;
 use yu_format::script::scenario::UnitKind;
 use yu_format::text::DisplayConfig;
 use yu_format::text::TunnelTable;
+use yu_model::tables::VarInit;
 use yu_vfs::DataSource;
 use yu_vm::TableSet;
-use yu_vm::tables::VarInit;
 use yu_vm::translation::TranslationTable;
 
 use crate::Failure;
-use crate::json::Value;
 
 #[derive(Clone, Debug)]
 pub struct LoadedTranslation {

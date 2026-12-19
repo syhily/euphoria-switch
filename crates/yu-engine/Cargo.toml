@@ -10,6 +10,7 @@ name = "yu_engine"
 path = "src/lib.rs"
 
 [dependencies]
+yu-model = { path = "../yu-model" }
 log.workspace = true
 southstar-codecs = { version = "1.0.5", default-features = false }
 memchr.workspace = true

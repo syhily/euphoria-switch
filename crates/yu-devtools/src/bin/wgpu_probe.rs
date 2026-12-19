@@ -78,7 +78,7 @@ fn main() {
             ..Default::default()
         },
         math3d_position_scale: Some(1.28),
-        movie_backend: yu_vm::event::MovieBackend::Builtin,
+        movie_backend: yu_model::event::MovieBackend::Builtin,
         patch,
         script_key: Some([0x78, 0x1b, 0x73, 0x30]),
         translate: translation.is_file().then_some(translation),

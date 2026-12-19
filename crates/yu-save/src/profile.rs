@@ -1,6 +1,6 @@
-use yu_vm::scriptpos::ScriptPosWire;
-use yu_vm::scriptpos::WIRE_GOSUB_U8;
-use yu_vm::scriptpos::WIRE_GOSUB_U16;
+use yu_model::scriptpos::ScriptPosWire;
+use yu_model::scriptpos::WIRE_GOSUB_U8;
+use yu_model::scriptpos::WIRE_GOSUB_U16;
 
 use crate::image_block::Layout;
 use crate::image_block::{self};

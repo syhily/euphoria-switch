@@ -1,4 +1,5 @@
-use crate::event::VmEvent;
+use yu_model::event::VmEvent;
+
 use crate::vm::Cmd;
 use crate::vm::ExecState;
 use crate::vm::HandlerKind;
@@ -139,7 +140,7 @@ impl Vm {
         self.scheduler.set_pump_cap(cap);
     }
 
-    pub(crate) fn record_command(&mut self, st: &ExecState, cmd: &Cmd, args: Vec<crate::event::ArgValue>) {
+    pub(crate) fn record_command(&mut self, st: &ExecState, cmd: &Cmd, args: Vec<yu_model::event::ArgValue>) {
         self.command_hits.add(cmd.opcode, 1);
         if !self.record_events {
             return;

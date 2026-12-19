@@ -20,7 +20,6 @@ pub mod translation;
 pub mod uif;
 pub mod unpack;
 
-pub use yu_format::json;
 pub use yu_format::key::SCRIPT_KEY;
 pub use yu_gfx::CompositorFrame;
 pub use yu_gfx::LayerId;

@@ -1,7 +1,7 @@
 use yu_diag::Diag;
-use yu_vm::event::VarSnapshot;
-use yu_vm::value::ElemType;
-use yu_vm::value::VarRef;
+use yu_model::event::VarSnapshot;
+use yu_model::value::ElemType;
+use yu_model::value::VarRef;
 
 use crate::error;
 use crate::error::code;
@@ -53,7 +53,7 @@ impl SaveState {
         Ok(())
     }
 
-    pub fn reserve_image(&mut self, dno: u32, image: &yu_vm::event::CapturedImage) -> Result<(), Diag> {
+    pub fn reserve_image(&mut self, dno: u32, image: &yu_model::event::CapturedImage) -> Result<(), Diag> {
         self.save_calls += 1;
         self.check_reservable_dno(dno)?;
         let expected = image.len_bytes();

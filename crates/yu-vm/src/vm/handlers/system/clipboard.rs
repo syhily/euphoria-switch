@@ -1,11 +1,11 @@
 use yu_diag::Boundary;
+use yu_model::code;
+use yu_model::diag;
+use yu_model::event::ArgValue;
+use yu_model::event::Domain;
+use yu_model::value::Value;
 
-use crate::code;
-use crate::diag;
-use crate::event::ArgValue;
-use crate::event::Domain;
 use crate::task::StepOutcome;
-use crate::value::Value;
 use crate::vm::Cmd;
 use crate::vm::ExecState;
 use crate::vm::Vm;
@@ -65,7 +65,7 @@ impl Vm {
     pub(crate) fn op_clipinfo(&mut self, st: &ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
         let params = std::rc::Rc::clone(&cmd.param_names);
         let mut text_present = false;
-        let mut target: Option<crate::expr::LValue> = None;
+        let mut target: Option<yu_model::expr::LValue> = None;
         let mut args: Vec<ArgValue> = Vec::new();
         for w in &cmd.windows {
             if w.rec.length == 0 {

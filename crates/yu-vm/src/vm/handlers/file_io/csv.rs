@@ -1,9 +1,9 @@
 use yu_diag::Boundary;
+use yu_model::code;
+use yu_model::diag;
+use yu_model::value::Value;
 
-use crate::code;
-use crate::diag;
 use crate::task::StepOutcome;
-use crate::value::Value;
 use crate::vm::Cmd;
 use crate::vm::ExecState;
 use crate::vm::Vm;
@@ -19,7 +19,7 @@ impl Vm {
     pub(crate) fn op_csv(&mut self, st: &ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
         let names: &[String] = &cmd.param_names;
         let mut file: Option<Vec<u8>> = None;
-        let mut target: Option<crate::expr::LValue> = None;
+        let mut target: Option<yu_model::expr::LValue> = None;
         let mut line: Option<i64> = None;
         for w in &cmd.windows {
             if w.rec.length == 0 {
@@ -86,7 +86,7 @@ impl Vm {
     pub(crate) fn write_csv_cells(
         &mut self,
         st: &ExecState,
-        target: &crate::expr::LValue,
+        target: &yu_model::expr::LValue,
         cells: Vec<Vec<u8>>,
         cmd: &str,
     ) -> Result<(), VmError> {
@@ -99,7 +99,7 @@ impl Vm {
             ));
             return Ok(());
         };
-        if ty != crate::value::ElemType::Str {
+        if ty != yu_model::value::ElemType::Str {
             self.report(diag::recoverable(
                 code::rt::VAR_TYPE,
                 Boundary::Script,
@@ -125,7 +125,7 @@ impl Vm {
                 break;
             }
             let indices = flat_indices(&dims, i);
-            let lv = crate::expr::LValue {
+            let lv = yu_model::expr::LValue {
                 var,
                 indices: indices.into_iter().collect(),
             };
@@ -142,7 +142,7 @@ impl Vm {
         let mut size = false;
         let mut data = false;
         let mut line: Option<i64> = None;
-        let mut target: Option<crate::expr::LValue> = None;
+        let mut target: Option<yu_model::expr::LValue> = None;
         for w in &cmd.windows {
             if w.rec.length == 0 {
                 continue;

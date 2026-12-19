@@ -1,4 +1,5 @@
-use crate::Codec;
+use yu_format::Codec;
+
 use crate::encoding::Score;
 use crate::encoding::TextEncoding;
 use crate::encoding::base_points;

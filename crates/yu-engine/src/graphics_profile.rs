@@ -5,15 +5,15 @@ use std::time::Duration;
 use std::time::Instant;
 
 use yu_diag::Diag;
+use yu_model::event::ArgValue;
+use yu_model::event::CapturedImage;
+use yu_model::event::Domain;
+use yu_model::event::GraphicsHost;
+use yu_model::event::MovieInfo;
+use yu_model::event::NumberedCg;
+use yu_model::event::VmEvent;
+use yu_model::value::Value;
 use yu_vm::Vm;
-use yu_vm::event::ArgValue;
-use yu_vm::event::CapturedImage;
-use yu_vm::event::Domain;
-use yu_vm::event::GraphicsHost;
-use yu_vm::event::MovieInfo;
-use yu_vm::event::NumberedCg;
-use yu_vm::event::VmEvent;
-use yu_vm::value::Value;
 
 #[derive(Debug, Default, PartialEq)]
 pub struct HostCost {
@@ -86,7 +86,7 @@ fn command(name: &str) -> &'static str {
     }
 }
 
-impl yu_vm::event::SoundHost for TimedHost<dyn yu_vm::event::SoundHost> {
+impl yu_model::event::SoundHost for TimedHost<dyn yu_model::event::SoundHost> {
     fn advance(&mut self, now_ms: u32) {
         self.measure("advance", 1, |host| host.advance(now_ms));
     }

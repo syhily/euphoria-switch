@@ -1,11 +1,11 @@
 use yu_diag::Boundary;
+use yu_model::code;
+use yu_model::diag;
+use yu_model::event::ArgValue;
+use yu_model::event::Domain;
+use yu_model::value::Value;
 
-use crate::code;
-use crate::diag;
-use crate::event::ArgValue;
-use crate::event::Domain;
 use crate::task::StepOutcome;
-use crate::value::Value;
 use crate::vm::Cmd;
 use crate::vm::ExecState;
 use crate::vm::Vm;
@@ -15,7 +15,7 @@ impl Vm {
     pub(crate) fn op_info(&mut self, st: &ExecState, cmd: &Cmd, name: &str) -> Result<StepOutcome, VmError> {
         let params: &[String] = &cmd.param_names;
 
-        let mut targets: smallvec::SmallVec<[crate::expr::LValue; 1]> = smallvec::SmallVec::new();
+        let mut targets: smallvec::SmallVec<[yu_model::expr::LValue; 1]> = smallvec::SmallVec::new();
 
         let mut event_args: Option<Vec<ArgValue>> = self.record_events.then(Vec::new);
         let mut query_args: smallvec::SmallVec<[ArgValue; 8]> = smallvec::SmallVec::new();
@@ -118,7 +118,7 @@ impl Vm {
             for t in &targets {
                 if name == "WINDOWINFO" && matches!(v, Value::Str(_)) {
                     let var = self.canonical_var(t.var);
-                    if !matches!(self.store.shape(var), Some((crate::value::ElemType::Str, _))) {
+                    if !matches!(self.store.shape(var), Some((yu_model::value::ElemType::Str, _))) {
                         continue;
                     }
                 }

@@ -1,4 +1,4 @@
-use crate::event::Domain;
+use yu_model::event::Domain;
 
 pub fn domain_of(name: &str) -> Domain {
     if name.starts_with("CG") {

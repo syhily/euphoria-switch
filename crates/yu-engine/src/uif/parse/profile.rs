@@ -1,11 +1,11 @@
 use std::path::Path;
 
+use yu_format::json::Value;
 use yu_format::text::TextRule;
 use yu_format::text::TextTransform;
 
 use super::font_manager::parse_font_manager;
 use crate::Failure;
-use crate::json::Value;
 use crate::uif::ApiMask;
 use crate::uif::UIF_KEYS;
 use crate::uif::UifProfile;

@@ -1,4 +1,4 @@
-use yu_vm::event::CapturedImage;
+use yu_model::event::CapturedImage;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Layout {

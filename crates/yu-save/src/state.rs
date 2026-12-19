@@ -12,10 +12,10 @@ use std::path::Path;
 use std::path::PathBuf;
 
 use yu_diag::Diag;
-use yu_vm::event::VarSnapshot;
-use yu_vm::value::ElemType;
-use yu_vm::value::Value;
-use yu_vm::value::VarSpace;
+use yu_model::event::VarSnapshot;
+use yu_model::value::ElemType;
+use yu_model::value::Value;
+use yu_model::value::VarSpace;
 
 use crate::error::code;
 use crate::error::{self};
@@ -44,7 +44,7 @@ pub struct ReservedFact {
 
     pub subs: Vec<(u16, VarSnapshot)>,
 
-    pub image: Option<yu_vm::event::CapturedImage>,
+    pub image: Option<yu_model::event::CapturedImage>,
 }
 
 pub enum PreservedBlock {

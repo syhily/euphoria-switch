@@ -2,8 +2,8 @@ use yu_gfx::GfxConfig;
 use yu_gfx::GfxState;
 use yu_gfx::ParamTable;
 use yu_gfx::Viewport;
-use yu_vm::event::VmEvent;
-use yu_vm::value::Value;
+use yu_model::event::VmEvent;
+use yu_model::value::Value;
 
 use crate::arg;
 use crate::call;

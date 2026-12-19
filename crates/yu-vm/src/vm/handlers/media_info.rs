@@ -5,8 +5,9 @@ mod movie;
 mod movieinfo;
 mod resolve;
 
-use crate::Value;
-use crate::event::ArgValue;
+use yu_model::event::ArgValue;
+use yu_model::value::Value;
+
 use crate::vm::Cmd;
 use crate::vm::Vm;
 

@@ -3,17 +3,17 @@ use std::rc::Rc;
 
 use yu_engine::capture::GfxCapture;
 use yu_engine::capture::SharedCapture;
+use yu_format::Codec;
 use yu_gfx::GfxConfig;
 use yu_gfx::GfxState;
 use yu_gfx::LayerCapture;
 use yu_gfx::SizeU32;
 use yu_gfx::Viewport;
+use yu_model::event::VmEvent;
 use yu_render::soft::Surface;
 use yu_render::soft::TextureStore;
-use yu_vfs::Codec;
 use yu_vfs::MemSource;
 use yu_vfs::SharedMem;
-use yu_vm::event::VmEvent;
 
 use crate::glyph_helpers::INK;
 use crate::glyph_helpers::OTHER;

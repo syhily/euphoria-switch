@@ -9,7 +9,7 @@ pub(super) fn frame_digest_env() -> Option<std::io::BufWriter<std::fs::File>> {
     std::fs::File::create(path).ok().map(std::io::BufWriter::new)
 }
 
-pub fn vm_store_text(store: &yu_vm::value::VariableStore) -> String {
+pub fn vm_store_text(store: &yu_model::value::VariableStore) -> String {
     store.store_text()
 }
 
@@ -158,7 +158,7 @@ impl TraceSink {
 }
 
 pub(super) struct TraceHost {
-    pub(super) inner: Box<dyn yu_vm::event::GraphicsHost>,
+    pub(super) inner: Box<dyn yu_model::event::GraphicsHost>,
     pub(super) sink: TraceSink,
     pub(super) rows_name: Option<(String, u64)>,
     pub(super) frame: u64,
@@ -167,9 +167,9 @@ pub(super) struct TraceHost {
 impl TraceHost {
     pub(super) fn log_domain(
         &self,
-        domain: yu_vm::event::Domain,
+        domain: yu_model::event::Domain,
         name: &str,
-        args: &[yu_vm::event::ArgValue],
+        args: &[yu_model::event::ArgValue],
         frame: u64,
         script: Option<u32>,
         pc: Option<u32>,
@@ -177,7 +177,7 @@ impl TraceHost {
         if !self.sink.open() {
             return;
         }
-        let line = yu_vm::json::to_jsonl(&[yu_vm::event::VmEvent::DomainCall {
+        let line = yu_model::json::to_jsonl(&[yu_model::event::VmEvent::DomainCall {
             frame,
             domain,
             name: name.to_string(),

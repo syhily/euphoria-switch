@@ -1,16 +1,15 @@
 use std::collections::BTreeMap;
 
 use yu_diag::Boundary;
-
-use crate::code;
-use crate::diag;
-use crate::tables::BootTables;
-use crate::tables::LabelTable;
-use crate::tables::ScriptFile;
-use crate::tables::ScriptList;
-use crate::tables::VarImage;
-use crate::tables::YscmTable;
-use crate::tables::wrap_table;
+use yu_model::code;
+use yu_model::diag;
+use yu_model::tables::BootTables;
+use yu_model::tables::LabelTable;
+use yu_model::tables::ScriptFile;
+use yu_model::tables::ScriptList;
+use yu_model::tables::VarImage;
+use yu_model::tables::YscmTable;
+use yu_model::tables::wrap_table;
 
 #[derive(Clone)]
 pub struct TableSet {
@@ -66,10 +65,10 @@ impl TableSet {
         }
         .map_err(|d| wrap_table("yscfg.ybn", d))?;
 
-        let sysvars = crate::sysvar_abi::SysVarTable::builtin_abi();
+        let sysvars = yu_model::sysvar_abi::SysVarTable::builtin_abi();
         sysvars.verify_against_ysvr(&vars)?;
 
-        crate::tables::required_commands(&yscm)?;
+        yu_model::tables::required_commands(&yscm)?;
 
         let mut script_paths = BTreeMap::new();
         for e in &scripts.entries {
@@ -152,7 +151,7 @@ pub(super) fn convert_v2_labels(
 }
 
 fn read(src: &dyn yu_vfs::DataSource, path: &[u8], what: &str) -> Result<Vec<u8>, yu_diag::Diag> {
-    let key = yu_vfs::LookupKey::new(path, yu_vfs::Codec::Cp932).map_err(|d| {
+    let key = yu_vfs::LookupKey::new(path, yu_format::Codec::Cp932).map_err(|d| {
         diag::fatal(
             code::table::MISSING,
             Boundary::Table,

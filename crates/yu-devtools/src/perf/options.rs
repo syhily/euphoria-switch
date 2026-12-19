@@ -26,13 +26,13 @@ pub struct Options {
     pub true_names: bool,
     pub pump_cap: Option<usize>,
     pub unfused: bool,
-    pub clock: yu_vm::HostLocalTime,
+    pub clock: yu_model::clock::HostLocalTime,
     pub baseline: Option<PathBuf>,
     pub save_baseline: Option<PathBuf>,
     pub fail_on: FailOn,
 }
 
-pub fn replay_clock(input: &str) -> Option<yu_vm::HostLocalTime> {
+pub fn replay_clock(input: &str) -> Option<yu_model::clock::HostLocalTime> {
     let mut fields = input.split(':');
     let hour = fields.next()?.parse().ok()?;
     let minute = fields.next()?.parse().ok()?;
@@ -40,7 +40,7 @@ pub fn replay_clock(input: &str) -> Option<yu_vm::HostLocalTime> {
     if fields.next().is_some() {
         return None;
     }
-    yu_vm::HostLocalTime::new(2026, 11, 12, hour, minute, second, 0)
+    yu_model::clock::HostLocalTime::new(2026, 11, 12, hour, minute, second, 0)
 }
 
 pub fn parse_args(mut args: impl Iterator<Item = String>) -> Options {

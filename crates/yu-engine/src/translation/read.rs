@@ -1,7 +1,7 @@
+use yu_format::json::Value;
 use yu_format::script::scenario::UnitKind;
 
 use crate::Failure;
-use crate::json::Value;
 use crate::translation::Pending;
 use crate::translation::PendingTarget;
 use crate::translation::TranslationReport;

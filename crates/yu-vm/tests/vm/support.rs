@@ -1,7 +1,7 @@
 #[cfg(yu_aot)]
-use yu_vm::value::VarRef;
+use yu_model::value::VarRef;
 #[cfg(yu_aot)]
-use yu_vm::value::VarSpace;
+use yu_model::value::VarSpace;
 #[cfg(yu_aot)]
 use yu_vm::vm::plan::ExprRef;
 #[cfg(yu_aot)]

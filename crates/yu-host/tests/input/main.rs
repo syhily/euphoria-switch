@@ -151,15 +151,15 @@ fn wheel_axis_drives_the_engine_wheel_counters() {
     assert_eq!(direction, -1, "negative scroll is wheel up");
     let up = wheel_button(direction).expect("wheel up button");
     assert_eq!(up, "MOUSE_U");
-    let code = yu_vm::input::button_code(up).expect("engine button code");
+    let code = yu_model::input::button_code(up).expect("engine button code");
     assert_eq!(code, 5, "MOUSE_U is engine counter 5, the WHEEL-flag wheel counter");
-    let mut timeline = yu_vm::input::InputTimeline::new();
+    let mut timeline = yu_model::input::InputTimeline::new();
     timeline.set(
         0,
-        yu_vm::input::InputFrame::new(std::iter::empty::<&str>()).with_pulse(up),
+        yu_model::input::InputFrame::new(std::iter::empty::<&str>()).with_pulse(up),
     );
-    timeline.set(1, yu_vm::input::InputFrame::new(std::iter::empty::<&str>()));
-    let mut state = yu_vm::input::InputState::new();
+    timeline.set(1, yu_model::input::InputFrame::new(std::iter::empty::<&str>()));
+    let mut state = yu_model::input::InputState::new();
     state.advance(0, &timeline);
     assert_eq!(state.counter_code(5), 1);
     state.advance(1, &timeline);
@@ -169,7 +169,7 @@ fn wheel_axis_drives_the_engine_wheel_counters() {
     let direction = wheel_direction(scroll_y);
     let down = wheel_button(direction).expect("positive scroll is wheel down");
     assert_eq!(down, "MOUSE_D");
-    assert_eq!(yu_vm::input::button_code(down), Some(6));
+    assert_eq!(yu_model::input::button_code(down), Some(6));
     assert_eq!(wheel_direction(0.2), 0);
     assert_eq!(wheel_button(0), None);
 }

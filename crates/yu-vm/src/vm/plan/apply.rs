@@ -1,6 +1,7 @@
 mod compiled;
 
-use crate::value::VarRef;
+use yu_model::value::VarRef;
+
 use crate::vm::LabelTarget;
 use crate::vm::plan::ExprRef;
 

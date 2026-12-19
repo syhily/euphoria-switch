@@ -1,7 +1,7 @@
 use yu_format::script::yscm::Arg;
 use yu_format::script::yscm::Command;
 use yu_format::script::yscm::CommandTable;
-use yu_vm::tables::YscmTable;
+use yu_model::tables::YscmTable;
 use yu_vm::vm::handlers::*;
 
 mod csv_parse;

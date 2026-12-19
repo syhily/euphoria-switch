@@ -1,6 +1,7 @@
-use crate::ElemType;
+use yu_model::value::ElemType;
+use yu_model::value::Value;
+
 use crate::task::StepOutcome;
-use crate::value::Value;
 use crate::vm::Cmd;
 use crate::vm::ExecState;
 use crate::vm::Vm;
@@ -17,7 +18,7 @@ impl Vm {
     ) -> Result<StepOutcome, VmError> {
         let names = std::rc::Rc::clone(&cmd.param_names);
         let mut id: Option<String> = None;
-        let mut target: Option<crate::expr::LValue> = None;
+        let mut target: Option<yu_model::expr::LValue> = None;
 
         let mut present: smallvec::SmallVec<[u8; 16]> = smallvec::SmallVec::new();
         for w in &cmd.windows {
@@ -182,7 +183,7 @@ impl Vm {
         Ok(StepOutcome::Continue)
     }
 
-    pub(crate) fn taskinfo_default(&self, target: &crate::expr::LValue) -> Option<Value> {
+    pub(crate) fn taskinfo_default(&self, target: &yu_model::expr::LValue) -> Option<Value> {
         let (ty, _) = self.var_shape(target.var)?;
         Some(match ty {
             ElemType::Int => Value::Int(0),

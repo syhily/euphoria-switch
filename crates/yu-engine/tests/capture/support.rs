@@ -6,12 +6,12 @@ use yu_format::script::yscm::Command as FmtCommand;
 use yu_format::script::yscm::CommandTable;
 use yu_gfx::CopyId;
 use yu_gfx::ParamTable;
+use yu_model::event::ArgValue;
+use yu_model::event::Domain;
+use yu_model::event::VmEvent;
+use yu_model::tables::YscmTable;
+use yu_model::value::Value;
 use yu_render::soft::Surface;
-use yu_vm::event::ArgValue;
-use yu_vm::event::Domain;
-use yu_vm::event::VmEvent;
-use yu_vm::tables::YscmTable;
-use yu_vm::value::Value;
 
 pub(crate) struct FakeSource {
     pub(crate) calls: Rc<RefCell<u32>>,

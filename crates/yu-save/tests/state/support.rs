@@ -1,9 +1,9 @@
 use std::path::Path;
 use std::path::PathBuf;
 
-use yu_vm::event::VarSnapshot;
-use yu_vm::value::ElemType;
-use yu_vm::value::Value;
+use yu_model::event::VarSnapshot;
+use yu_model::value::ElemType;
+use yu_model::value::Value;
 
 pub(crate) fn temp_root(name: &str) -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))

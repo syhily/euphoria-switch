@@ -1,14 +1,14 @@
 use yu_diag::Boundary;
+use yu_model::code;
+use yu_model::diag;
+use yu_model::value::Value;
+use yu_model::value::VarRef;
 
-use crate::code;
-use crate::diag;
 use crate::sysvar::param_index;
 use crate::sysvar::read_button;
 use crate::sysvar::time_field;
 use crate::sysvar::time_field_local;
 use crate::sysvar::undoc;
-use crate::value::Value;
-use crate::value::VarRef;
 use crate::vm::ExecState;
 use crate::vm::Vm;
 
@@ -223,9 +223,9 @@ pub fn read(vm: &Vm, st: &ExecState, var: VarRef, indices: &[i64]) -> Result<Val
                         "PAD_LEFT" => 2,
                         _ => 3,
                     };
-                    Ok(Value::Int(crate::input::pad_dir_code(dir, *n)))
+                    Ok(Value::Int(yu_model::input::pad_dir_code(dir, *n)))
                 }
-                ("PAD_BUTTON", [n, m]) => Ok(Value::Int(crate::input::pad_button_code(*n, *m))),
+                ("PAD_BUTTON", [n, m]) => Ok(Value::Int(yu_model::input::pad_button_code(*n, *m))),
                 (_, []) => {
                     let default = vm.binding().code_of_id(var.id).ok_or_else(|| {
                         diag::fatal(

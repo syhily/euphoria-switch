@@ -1,8 +1,8 @@
 use std::collections::BTreeMap;
 
 use yu_diag::Diag;
+use yu_format::Codec;
 
-use crate::Codec;
 use crate::DataSource;
 use crate::DirTree;
 use crate::Entry;

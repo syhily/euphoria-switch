@@ -1,7 +1,8 @@
-use crate::Value;
-use crate::expr::RawInstr;
-use crate::tables::ScriptFile;
-use crate::value::VarSpace;
+use yu_model::expr::RawInstr;
+use yu_model::tables::ScriptFile;
+use yu_model::value::Value;
+use yu_model::value::VarSpace;
+
 use crate::vm::Vm;
 use crate::vm::handlers::HandlerKind;
 use crate::vm::plan::ExprRef;
@@ -23,13 +24,13 @@ impl Vm {
         match instrs {
             [a] if self.is_lc_instr(a) => Some(0),
             [a, b, op] if self.is_lc_instr(a) && op.op == 0x2b => {
-                let Value::Int(v) = crate::expr::const_value_instrs(std::slice::from_ref(b))? else {
+                let Value::Int(v) = yu_model::expr::const_value_instrs(std::slice::from_ref(b))? else {
                     return None;
                 };
                 i32::try_from(v).ok()
             }
             [a, b, op] if self.is_lc_instr(a) && op.op == 0x2d => {
-                let Value::Int(v) = crate::expr::const_value_instrs(std::slice::from_ref(b))? else {
+                let Value::Int(v) = yu_model::expr::const_value_instrs(std::slice::from_ref(b))? else {
                     return None;
                 };
                 i32::try_from(v.checked_neg()?).ok()
@@ -157,11 +158,11 @@ impl Vm {
         let value = match var.space {
             VarSpace::At => {
                 let v = match rhs_instrs.as_slice() {
-                    [a] => match crate::expr::const_value_instrs(std::slice::from_ref(a)) {
+                    [a] => match yu_model::expr::const_value_instrs(std::slice::from_ref(a)) {
                         Some(Value::Int(v)) => Some(v),
                         _ => None,
                     },
-                    [a, neg] if neg.op == 0x52 => match crate::expr::const_value_instrs(std::slice::from_ref(a)) {
+                    [a, neg] if neg.op == 0x52 => match yu_model::expr::const_value_instrs(std::slice::from_ref(a)) {
                         Some(Value::Int(v)) => Some(v.wrapping_neg()),
                         _ => None,
                     },

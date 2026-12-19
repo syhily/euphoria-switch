@@ -1,9 +1,9 @@
 use yu_diag::Boundary;
 use yu_diag::Diag;
+use yu_model::code;
+use yu_model::diag;
+use yu_model::event::VmEvent;
 
-use crate::code;
-use crate::diag;
-use crate::event::VmEvent;
 use crate::task::Effect;
 use crate::vm::Cmd;
 use crate::vm::ExecState;
@@ -27,7 +27,7 @@ impl Vm {
     }
 
     pub fn event_jsonl(&self) -> String {
-        crate::json::to_jsonl(&self.events)
+        yu_model::json::to_jsonl(&self.events)
     }
 
     pub fn diags(&self) -> &[Diag] {
@@ -48,9 +48,9 @@ impl Vm {
 
     pub(crate) fn emit_domain(
         &mut self,
-        domain: crate::event::Domain,
+        domain: yu_model::event::Domain,
         name: impl Into<String>,
-        args: Vec<crate::event::ArgValue>,
+        args: Vec<yu_model::event::ArgValue>,
     ) {
         let frame = self.frame();
         let script = Some(self.cur_script);
@@ -67,12 +67,15 @@ impl Vm {
 
     pub(crate) fn emit_domain_borrowed(
         &mut self,
-        domain: crate::event::Domain,
+        domain: yu_model::event::Domain,
         name: &str,
-        args: Vec<crate::event::ArgValue>,
+        args: Vec<yu_model::event::ArgValue>,
     ) {
         if !self.record_events
-            && matches!(domain, crate::event::Domain::Graphics | crate::event::Domain::Window)
+            && matches!(
+                domain,
+                yu_model::event::Domain::Graphics | yu_model::event::Domain::Window
+            )
             && self.graphics_host.is_some()
         {
             let frame = self.frame;
@@ -88,9 +91,9 @@ impl Vm {
 
     pub(crate) fn emit_domain_slice(
         &mut self,
-        domain: crate::event::Domain,
+        domain: yu_model::event::Domain,
         name: &str,
-        args: &[crate::event::ArgValue],
+        args: &[yu_model::event::ArgValue],
     ) {
         let frame = self.frame;
         let script = Some(self.cur_script);

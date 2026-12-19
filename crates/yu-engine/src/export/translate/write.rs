@@ -2,14 +2,15 @@ mod json_file;
 use std::collections::BTreeMap;
 use std::path::Path;
 
+use yu_format::json;
+use yu_format::json::Value;
+
 use crate::Failure;
 use crate::export::BOM;
 use crate::export::ExportOptions;
 use crate::export::ExportReport;
 use crate::export::TextProfile;
 use crate::export::translate::csv_escape;
-use crate::json;
-use crate::json::Value;
 use crate::project::Project;
 
 pub(crate) fn write_text(path: &Path, text: &str) -> Result<(), Failure> {

@@ -1,10 +1,10 @@
 use yu_diag::Boundary;
+use yu_model::code;
+use yu_model::diag;
+use yu_model::event::ArgValue;
+use yu_model::event::Domain;
+use yu_model::value::Value;
 
-use crate::Value;
-use crate::code;
-use crate::diag;
-use crate::event::ArgValue;
-use crate::event::Domain;
 use crate::task::StepOutcome;
 use crate::vm::Cmd;
 use crate::vm::ExecState;
@@ -45,7 +45,7 @@ impl Vm {
         let args = self.eval_arg_windows(st, cmd);
         let params: &[String] = &cmd.param_names;
 
-        let geometry = crate::event::MovieGeometry {
+        let geometry = yu_model::event::MovieGeometry {
             x: self.movie_float_arg(params, &args, "X").unwrap_or(0.0),
 
             y: self.movie_float_arg(params, &args, "Y").unwrap_or(0.0),

@@ -16,43 +16,43 @@ impl Vm {
         self.command_state_fingerprint = None;
     }
 
-    pub fn set_graphics_host(&mut self, host: Box<dyn crate::event::GraphicsHost>) {
+    pub fn set_graphics_host(&mut self, host: Box<dyn yu_model::event::GraphicsHost>) {
         self.graphics_host = Some(host);
     }
 
-    pub fn take_graphics_host(&mut self) -> Option<Box<dyn crate::event::GraphicsHost>> {
+    pub fn take_graphics_host(&mut self) -> Option<Box<dyn yu_model::event::GraphicsHost>> {
         self.graphics_host.take()
     }
 
-    pub fn set_movie_host(&mut self, host: Box<dyn crate::event::MovieHost>) {
+    pub fn set_movie_host(&mut self, host: Box<dyn yu_model::event::MovieHost>) {
         self.movie_host = Some(host);
     }
 
-    pub fn take_movie_host(&mut self) -> Option<Box<dyn crate::event::MovieHost>> {
+    pub fn take_movie_host(&mut self) -> Option<Box<dyn yu_model::event::MovieHost>> {
         self.movie_host.take()
     }
 
-    pub fn movie_host_mut(&mut self) -> Option<&mut (dyn crate::event::MovieHost + 'static)> {
+    pub fn movie_host_mut(&mut self) -> Option<&mut (dyn yu_model::event::MovieHost + 'static)> {
         self.movie_host.as_deref_mut()
     }
 
-    pub fn set_sound_host(&mut self, host: Box<dyn crate::event::SoundHost>) {
+    pub fn set_sound_host(&mut self, host: Box<dyn yu_model::event::SoundHost>) {
         self.sound_host = Some(host);
     }
 
-    pub fn set_scriptpos_wire(&mut self, wire: crate::scriptpos::ScriptPosWire) {
+    pub fn set_scriptpos_wire(&mut self, wire: yu_model::scriptpos::ScriptPosWire) {
         self.scriptpos_wire = wire;
     }
 
-    pub fn scriptpos_wire(&self) -> crate::scriptpos::ScriptPosWire {
+    pub fn scriptpos_wire(&self) -> yu_model::scriptpos::ScriptPosWire {
         self.scriptpos_wire
     }
 
-    pub fn take_sound_host(&mut self) -> Option<Box<dyn crate::event::SoundHost>> {
+    pub fn take_sound_host(&mut self) -> Option<Box<dyn yu_model::event::SoundHost>> {
         self.sound_host.take()
     }
 
-    pub fn set_save_host(&mut self, host: Box<dyn crate::event::SaveHost>) {
+    pub fn set_save_host(&mut self, host: Box<dyn yu_model::event::SaveHost>) {
         self.save_host = Some(host);
     }
 
@@ -61,11 +61,11 @@ impl Vm {
         crate::extensions::apply_initial_script_statics(self);
     }
 
-    pub fn take_save_host(&mut self) -> Option<Box<dyn crate::event::SaveHost>> {
+    pub fn take_save_host(&mut self) -> Option<Box<dyn yu_model::event::SaveHost>> {
         self.save_host.take()
     }
 
-    pub fn set_registry_host(&mut self, host: Box<dyn crate::event::RegistryHost>) {
+    pub fn set_registry_host(&mut self, host: Box<dyn yu_model::event::RegistryHost>) {
         self.registry_host = Some(host);
     }
 

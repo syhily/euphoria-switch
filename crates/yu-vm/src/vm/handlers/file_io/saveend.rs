@@ -1,6 +1,7 @@
-use crate::event::Domain;
+use yu_model::event::Domain;
+use yu_model::value::ElemType;
+
 use crate::task::StepOutcome;
-use crate::value::ElemType;
 use crate::vm::Cmd;
 use crate::vm::ExecState;
 use crate::vm::Vm;

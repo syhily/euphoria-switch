@@ -4,15 +4,15 @@ use std::rc::Rc;
 use rustc_hash::FxHashMap;
 use yu_diag::Diag;
 use yu_format::text::DisplayConfig;
+use yu_model::event::VmEvent;
+use yu_model::input::InputBinding;
+use yu_model::input::InputState;
+use yu_model::value::Value;
+use yu_model::value::VariableStore;
 
-use crate::event::VmEvent;
-use crate::input::InputBinding;
-use crate::input::InputState;
 use crate::task::Effect;
 use crate::task::Scheduler;
 use crate::task::TaskView;
-use crate::value::Value;
-use crate::value::VariableStore;
 use crate::vm::AotStats;
 use crate::vm::CommandHits;
 use crate::vm::ExecState;
@@ -49,15 +49,15 @@ pub struct Vm {
     pub(super) input: InputState,
     pub(super) binding: InputBinding,
 
-    pub(super) graphics_host: Option<Box<dyn crate::event::GraphicsHost>>,
+    pub(super) graphics_host: Option<Box<dyn yu_model::event::GraphicsHost>>,
 
-    pub(super) sound_host: Option<Box<dyn crate::event::SoundHost>>,
+    pub(super) sound_host: Option<Box<dyn yu_model::event::SoundHost>>,
 
-    pub(super) save_host: Option<Box<dyn crate::event::SaveHost>>,
+    pub(super) save_host: Option<Box<dyn yu_model::event::SaveHost>>,
 
-    pub(super) scriptpos_wire: crate::scriptpos::ScriptPosWire,
+    pub(super) scriptpos_wire: yu_model::scriptpos::ScriptPosWire,
 
-    pub(super) registry_host: Option<Box<dyn crate::event::RegistryHost>>,
+    pub(super) registry_host: Option<Box<dyn yu_model::event::RegistryHost>>,
     pub(super) events: Vec<VmEvent>,
     pub(super) diags: Vec<Diag>,
     pub(super) pending_effects: Vec<Effect>,
@@ -102,24 +102,24 @@ pub struct Vm {
 
     pub(super) handler_of: Vec<crate::vm::handlers::HandlerKind>,
 
-    pub(super) param_plans: Vec<Vec<(usize, crate::expr::ParamTy)>>,
+    pub(super) param_plans: Vec<Vec<(usize, yu_model::expr::ParamTy)>>,
     pub(super) param_names: Vec<Rc<[String]>>,
 
     pub(super) compiled: Vec<Option<CompiledScript>>,
 
-    pub(super) eval_scratch: Vec<crate::expr::Slot>,
+    pub(super) eval_scratch: Vec<yu_model::expr::Slot>,
 
     pub(super) str_scratch: Vec<u8>,
 
     pub(super) call_ret_scratch: Vec<(u8, Value)>,
 
-    pub(super) domain_args_scratch: Vec<crate::event::ArgValue>,
+    pub(super) domain_args_scratch: Vec<yu_model::event::ArgValue>,
 
     pub(super) decode_cache: rustc_hash::FxHashMap<u64, Vec<DecodedWindow>>,
     pub(super) decode_cache_entries: usize,
     pub(super) texts: BTreeMap<String, Vec<u8>>,
 
-    pub(super) text: crate::text::TextState,
+    pub(super) text: yu_model::text::TextState,
 
     pub(super) text_layer_probe: Option<TextLayerProbe>,
 
@@ -220,9 +220,9 @@ pub struct Vm {
 
     pub(super) asset_size_cache: FxHashMap<Vec<u8>, Option<(u32, u32)>>,
 
-    pub(super) movie_meta_cache: FxHashMap<Vec<u8>, Option<crate::event::MovieInfo>>,
+    pub(super) movie_meta_cache: FxHashMap<Vec<u8>, Option<yu_model::event::MovieInfo>>,
 
     pub(super) movie: MovieState,
 
-    pub(super) movie_host: Option<Box<dyn crate::event::MovieHost>>,
+    pub(super) movie_host: Option<Box<dyn yu_model::event::MovieHost>>,
 }

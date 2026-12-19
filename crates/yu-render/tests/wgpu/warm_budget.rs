@@ -1,4 +1,5 @@
 #![cfg(feature = "backend-wgpu")]
+use yu_format::Codec;
 use yu_gfx::Clear;
 use yu_gfx::CompositorFrame;
 use yu_gfx::CopyId;
@@ -12,7 +13,6 @@ use yu_gfx::TextureRef;
 use yu_gfx::Viewport;
 use yu_render::core::TextureStore;
 use yu_render::wgpu::WgpuRenderer;
-use yu_vfs::Codec;
 use yu_vfs::MemSource;
 
 use crate::support::copy;

@@ -2,12 +2,12 @@ use std::collections::BTreeMap;
 use std::path::Path;
 use std::path::PathBuf;
 
+use yu_model::event::VarSnapshot;
+use yu_model::value::ElemType;
+use yu_model::value::Value;
+use yu_model::value::VarRef;
+use yu_model::value::VarSpace;
 use yu_save::state::SaveState;
-use yu_vm::event::VarSnapshot;
-use yu_vm::value::ElemType;
-use yu_vm::value::Value;
-use yu_vm::value::VarRef;
-use yu_vm::value::VarSpace;
 
 #[test]
 fn refresh_flushed_slot_updates_incrementally_and_falls_back_on_uppercase() {

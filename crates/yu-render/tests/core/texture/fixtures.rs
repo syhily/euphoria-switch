@@ -1,9 +1,9 @@
 use image::Rgba;
 use image::RgbaImage;
 use yu_diag::Diag;
+use yu_format::Codec;
 use yu_gfx::ImageFormat;
 use yu_render::core::texture::TextureStore;
-use yu_vfs::Codec;
 use yu_vfs::DataSource;
 use yu_vfs::LookupKey;
 use yu_vfs::MemSource;

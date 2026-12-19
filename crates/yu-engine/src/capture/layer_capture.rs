@@ -3,11 +3,11 @@ use yu_gfx::GfxState;
 use yu_gfx::LayerCapture;
 use yu_gfx::SizeU32;
 use yu_gfx::TextureRef;
+use yu_model::event::CapturedImage;
 use yu_render::soft::Surface;
 use yu_render::soft::Texture;
 use yu_render::soft::png;
 use yu_render::soft::scale_region_display;
-use yu_vm::event::CapturedImage;
 
 use crate::capture::GfxCapture;
 use crate::capture::intended_size;

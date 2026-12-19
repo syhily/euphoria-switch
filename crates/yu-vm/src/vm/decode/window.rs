@@ -1,11 +1,11 @@
 use std::rc::Rc;
 
 use yu_diag::Diag;
+use yu_model::expr::Evaluator;
+use yu_model::expr::LValue;
 use yu_model::expr::VarAccess;
+use yu_model::value::Value;
 
-use crate::expr::Evaluator;
-use crate::expr::LValue;
-use crate::value::Value;
 use crate::vm::CmdWindow;
 use crate::vm::DECODE_CACHE_CAP;
 use crate::vm::ExecState;
@@ -15,14 +15,14 @@ use crate::vm::decode::window_hash;
 use crate::vm::vars::VmAccess;
 
 impl Vm {
-    pub(crate) fn decoded_window(&mut self, payload: &[u8]) -> Result<Rc<[crate::expr::RawInstr]>, Diag> {
+    pub(crate) fn decoded_window(&mut self, payload: &[u8]) -> Result<Rc<[yu_model::expr::RawInstr]>, Diag> {
         let key = window_hash(payload);
         if let Some(bucket) = self.decode_cache.get(&key)
             && let Some(hit) = bucket.iter().find(|entry| entry.payload == payload)
         {
             return Ok(Rc::clone(&hit.instrs));
         }
-        let decoded: Rc<[crate::expr::RawInstr]> = crate::expr::decode(payload)?.into();
+        let decoded: Rc<[yu_model::expr::RawInstr]> = yu_model::expr::decode(payload)?.into();
         if self.decode_cache_entries >= DECODE_CACHE_CAP {
             self.decode_cache.clear();
             self.decode_cache_entries = 0;
@@ -57,7 +57,7 @@ impl Vm {
                 decoded.as_ref()
             }
         };
-        if let Some(var) = crate::expr::single_value_var(instrs) {
+        if let Some(var) = yu_model::expr::single_value_var(instrs) {
             let mut access = VmAccess { vm: self, st };
             return access.read(var, &[]);
         }
@@ -93,7 +93,7 @@ impl Vm {
                 decoded.as_ref()
             }
         };
-        if let Some(var) = crate::expr::single_value_var(instrs) {
+        if let Some(var) = yu_model::expr::single_value_var(instrs) {
             let mut access = VmAccess { vm: self, st };
             return access.read(var, &[])?.to_int_param();
         }
@@ -132,8 +132,8 @@ impl Vm {
                 decoded.as_ref()
             }
         };
-        if let Some(var) = crate::expr::single_var(instrs) {
-            return Ok(crate::expr::LValue {
+        if let Some(var) = yu_model::expr::single_var(instrs) {
+            return Ok(yu_model::expr::LValue {
                 var,
                 indices: smallvec::SmallVec::new(),
             });
@@ -145,12 +145,12 @@ impl Vm {
         r
     }
 
-    pub(crate) fn param_plan(&self, opcode: u8, slot: u8) -> (usize, crate::expr::ParamTy) {
+    pub(crate) fn param_plan(&self, opcode: u8, slot: u8) -> (usize, yu_model::expr::ParamTy) {
         self.param_plans
             .get(usize::from(opcode))
             .and_then(|plan| plan.get(usize::from(slot)))
             .copied()
-            .unwrap_or((1, crate::expr::ParamTy::Raw))
+            .unwrap_or((1, yu_model::expr::ParamTy::Raw))
     }
 
     pub(crate) fn param_name(&self, opcode: u8, slot: u8) -> Option<String> {

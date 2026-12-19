@@ -1,12 +1,12 @@
 use yu_diag::Boundary;
 use yu_diag::Diag;
+use yu_model::code;
+use yu_model::diag;
+use yu_model::expr::VarAccess;
+use yu_model::value::Value;
+use yu_model::value::VarRef;
+use yu_model::value::VarSpace;
 
-use crate::code;
-use crate::diag;
-use crate::expr::VarAccess;
-use crate::value::Value;
-use crate::value::VarRef;
-use crate::value::VarSpace;
 use crate::vm::ExecState;
 use crate::vm::Vm;
 

@@ -1,6 +1,7 @@
-use crate::ElemType;
-use crate::value::Value;
-use crate::value::VarRef;
+use yu_model::value::ElemType;
+use yu_model::value::Value;
+use yu_model::value::VarRef;
+
 use crate::vm::Cmd;
 use crate::vm::ExecState;
 use crate::vm::Vm;

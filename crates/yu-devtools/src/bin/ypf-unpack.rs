@@ -2,7 +2,7 @@ use std::path::Path;
 use std::path::PathBuf;
 
 use yu_format::Codec as TextCodec;
-use yu_vfs::Codec;
+use yu_format::Codec;
 use yu_vfs::DataSource;
 use yu_vfs::EntryKind;
 use yu_vfs::LookupKey;

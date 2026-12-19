@@ -2,10 +2,10 @@ use std::path::Path;
 
 use yu_engine::project::Project;
 use yu_format::Codec;
+use yu_format::Codec as VfsCodec;
 use yu_format::script::yscm;
 use yu_format::script::ystb;
 use yu_format::script::ystl;
-use yu_vfs::Codec as VfsCodec;
 use yu_vfs::LookupKey;
 
 fn cp932(bytes: &[u8]) -> String {

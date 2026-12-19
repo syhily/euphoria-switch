@@ -1,9 +1,9 @@
 use yu_diag::Boundary;
+use yu_model::code;
+use yu_model::diag;
+use yu_model::value::Value;
 
-use crate::code;
-use crate::diag;
 use crate::task::StepOutcome;
-use crate::value::Value;
 use crate::vm::Cmd;
 use crate::vm::ExecState;
 use crate::vm::Vm;
@@ -43,10 +43,10 @@ impl Vm {
             .into());
         };
 
-        let rd_i = |store: &crate::value::VariableStore, i: i64| -> i64 {
+        let rd_i = |store: &yu_model::value::VariableStore, i: i64| -> i64 {
             store.read(int_var, &[i]).ok().and_then(|v| v.as_int()).unwrap_or(0)
         };
-        let rd_f = |store: &crate::value::VariableStore, i: i64| -> f64 {
+        let rd_f = |store: &yu_model::value::VariableStore, i: i64| -> f64 {
             store.read(flt_var, &[i]).ok().and_then(|v| v.as_f64()).unwrap_or(0.0)
         };
         let i1 = rd_i(&self.store, 1);
@@ -69,10 +69,10 @@ impl Vm {
             .store
             .shape(flt_var)
             .map(|(t, _)| t)
-            .unwrap_or(crate::value::ElemType::Float);
+            .unwrap_or(yu_model::value::ElemType::Float);
         for (idx, value) in [(31i64, x), (32, y), (33, zx), (34, zy)] {
-            let stored = if out_ty == crate::value::ElemType::Int {
-                Value::Int(crate::value::trunc_f64_to_i64(value))
+            let stored = if out_ty == yu_model::value::ElemType::Int {
+                Value::Int(yu_model::value::trunc_f64_to_i64(value))
             } else {
                 Value::Float(value)
             };

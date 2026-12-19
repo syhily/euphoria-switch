@@ -1,13 +1,13 @@
 use yu_diag::Boundary;
+use yu_model::code;
+use yu_model::diag;
 
-use crate::code;
-use crate::diag;
 use crate::vm::Vm;
 use crate::vm::handlers::IMAGE_HEADER_PROBE;
 use crate::vm::handlers::helpers::has_image_extension_with;
 
 impl Vm {
-    pub(crate) fn resolve_movie_meta(&mut self, key: &[u8]) -> Option<crate::event::MovieInfo> {
+    pub(crate) fn resolve_movie_meta(&mut self, key: &[u8]) -> Option<yu_model::event::MovieInfo> {
         if let Some(hit) = self.movie_meta_cache.get(key) {
             return *hit;
         }
@@ -22,7 +22,7 @@ impl Vm {
             };
             match yu_format::movie::ymv::Ymv::parse_header(&bytes, &path) {
                 Ok(info) => {
-                    found = Some(crate::event::MovieInfo {
+                    found = Some(yu_model::event::MovieInfo {
                         frames: info.frames,
                         width: info.width,
                         height: info.height,

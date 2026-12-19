@@ -35,11 +35,11 @@ impl Vm {
         self.text.line_complete()
     }
 
-    pub fn text_state(&self) -> crate::text::TextSnapshot {
-        crate::text::TextSnapshot::from(&self.text)
+    pub fn text_state(&self) -> yu_model::text::TextSnapshot {
+        yu_model::text::TextSnapshot::from(&self.text)
     }
 
-    pub fn text_frame(&self, since: usize) -> crate::text::TextFrame {
+    pub fn text_frame(&self, since: usize) -> yu_model::text::TextFrame {
         self.text.text_frame(since)
     }
 

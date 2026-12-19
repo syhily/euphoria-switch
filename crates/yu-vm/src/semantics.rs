@@ -128,7 +128,7 @@ impl SemanticProfile {
     }
 
     #[must_use]
-    pub fn from_boot(boot: &crate::tables::BootTables) -> Self {
+    pub fn from_boot(boot: &yu_model::tables::BootTables) -> Self {
         let mut profile = Self::from_yscm_version(boot.yscm.version);
 
         let has_mem = ["SAVE", "LOAD"].iter().any(|name| {

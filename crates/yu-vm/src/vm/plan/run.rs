@@ -4,9 +4,10 @@ mod complex;
 mod loops;
 mod op;
 
-use crate::VarSpace;
-use crate::expr::RawInstr;
-use crate::value::VarRef;
+use yu_model::expr::RawInstr;
+use yu_model::value::VarRef;
+use yu_model::value::VarSpace;
+
 use crate::vm::ExecState;
 use crate::vm::handlers::NEST_LIMIT;
 use crate::vm::plan::Op;

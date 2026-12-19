@@ -1,11 +1,11 @@
 use yu_diag::Boundary;
+use yu_model::code;
+use yu_model::diag;
+use yu_model::value::ElemType;
+use yu_model::value::Value;
 
-use crate::ElemType;
-use crate::Value;
 use crate::Vm;
 use crate::VmError;
-use crate::code;
-use crate::diag;
 use crate::task::StepOutcome;
 use crate::vm::Cmd;
 use crate::vm::ExecState;
@@ -13,8 +13,8 @@ use crate::vm::ExecState;
 impl Vm {
     pub(crate) fn op_varinfo(&mut self, st: &mut ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
         let varinfo_names: &[String] = &cmd.param_names;
-        let mut target: Option<crate::expr::LValue> = None;
-        let mut set: Option<crate::expr::LValue> = None;
+        let mut target: Option<yu_model::expr::LValue> = None;
+        let mut set: Option<yu_model::expr::LValue> = None;
         let mut op: Option<(u8, i64)> = None;
 
         let sjis_inert = self.semantics().varinfo_sjis == crate::semantics::SjisCodeMode::Inert;

@@ -1,8 +1,8 @@
 use std::sync::Arc;
 use std::time::Instant;
 
+use yu_model::input::InputTimeline;
 use yu_vm::Vm;
-use yu_vm::input::InputTimeline;
 
 use super::boot::BootBundle;
 use crate::CliResult;
@@ -26,17 +26,17 @@ impl Engine {
 
     pub fn read_variable(
         &self,
-        var: yu_vm::value::VarRef,
+        var: yu_model::value::VarRef,
         indices: &[i64],
-    ) -> Option<Result<yu_vm::value::Value, yu_diag::Diag>> {
+    ) -> Option<Result<yu_model::value::Value, yu_diag::Diag>> {
         self.vm.as_ref().map(|vm| vm.store().read(var, indices))
     }
 
     pub fn write_variable(
         &mut self,
-        var: yu_vm::value::VarRef,
+        var: yu_model::value::VarRef,
         indices: &[i64],
-        value: &yu_vm::value::Value,
+        value: &yu_model::value::Value,
     ) -> Option<Result<(), yu_diag::Diag>> {
         self.vm.as_mut().map(|vm| vm.store_mut().write(var, indices, value))
     }
@@ -45,7 +45,7 @@ impl Engine {
         self.vm.as_ref().map(|vm| (vm.tick_now_ms(), vm.start_ms()))
     }
 
-    pub fn read_sysvar(&self, id: u16, indices: &[i64]) -> Option<Result<yu_vm::value::Value, yu_diag::Diag>> {
+    pub fn read_sysvar(&self, id: u16, indices: &[i64]) -> Option<Result<yu_model::value::Value, yu_diag::Diag>> {
         self.vm.as_ref().map(|vm| vm.debug_sysvar(id, indices))
     }
 
@@ -102,7 +102,7 @@ impl Engine {
         self.vm.as_mut().map(|vm| vm.take_diags()).unwrap_or_default()
     }
 
-    pub fn set_registry_host(&mut self, host: Box<dyn yu_vm::event::RegistryHost>) {
+    pub fn set_registry_host(&mut self, host: Box<dyn yu_model::event::RegistryHost>) {
         if let Some(vm) = self.vm.as_mut() {
             vm.set_registry_host(host);
         }
@@ -130,8 +130,8 @@ impl Engine {
     pub fn answer_dialog(&mut self, id: u64, button: u8, text: Option<&[u8]>) -> Result<(), yu_diag::Diag> {
         match self.vm.as_mut() {
             Some(vm) => vm.answer_dialog(id, button, text),
-            None => Err(yu_vm::diag::recoverable(
-                yu_vm::code::rt::CMD_SLOT,
+            None => Err(yu_model::diag::recoverable(
+                yu_model::code::rt::CMD_SLOT,
                 yu_diag::Boundary::Script,
                 format!("DIALOG#{id} cannot be answered: engine not started (no VM)"),
             )),
@@ -147,14 +147,14 @@ impl Engine {
     pub fn debug_var_int(&self, id: u16) -> Option<i64> {
         self.vm.as_ref().and_then(|vm| {
             vm.store()
-                .scalar_int(yu_vm::value::VarRef::new(yu_vm::value::VarSpace::At, id))
+                .scalar_int(yu_model::value::VarRef::new(yu_model::value::VarSpace::At, id))
         })
     }
 
     #[doc(hidden)]
-    pub fn debug_var_value(&self, id: u16) -> Option<yu_vm::value::Value> {
+    pub fn debug_var_value(&self, id: u16) -> Option<yu_model::value::Value> {
         self.vm.as_ref().and_then(|vm| {
-            let r = yu_vm::value::VarRef::new(yu_vm::value::VarSpace::Dollar, id);
+            let r = yu_model::value::VarRef::new(yu_model::value::VarSpace::Dollar, id);
             vm.store().slot(r).and_then(|s| s.first_value())
         })
     }

@@ -1,10 +1,10 @@
-use yu_vm::event::Domain;
+use yu_model::event::Domain;
 
 mod delete;
 
-use yu_vm::event::VmEvent;
-use yu_vm::tables::YscmTable;
-use yu_vm::value::Value;
+use yu_model::event::VmEvent;
+use yu_model::tables::YscmTable;
+use yu_model::value::Value;
 
 use crate::error;
 use crate::error::code;

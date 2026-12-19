@@ -1,6 +1,6 @@
 use yu_diag::Diag;
+use yu_format::Codec;
 
-use crate::Codec;
 use crate::DataSource;
 use crate::Entry;
 use crate::LookupKey;

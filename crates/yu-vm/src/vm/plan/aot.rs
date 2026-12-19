@@ -1,13 +1,14 @@
 #[cfg(yu_aot)]
-use crate::event::Domain;
+use yu_model::event::Domain;
+#[cfg(yu_aot)]
+use yu_model::value::Value;
+#[cfg(yu_aot)]
+use yu_model::value::VarRef;
+#[cfg(yu_aot)]
+use yu_model::value::VarSpace;
+
 #[cfg(yu_aot)]
 use crate::task::StepOutcome;
-#[cfg(yu_aot)]
-use crate::value::Value;
-#[cfg(yu_aot)]
-use crate::value::VarRef;
-#[cfg(yu_aot)]
-use crate::value::VarSpace;
 #[cfg(yu_aot)]
 use crate::vm::Cmd;
 #[cfg(yu_aot)]

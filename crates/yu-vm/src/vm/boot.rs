@@ -6,16 +6,16 @@ use std::rc::Rc;
 use rustc_hash::FxHashMap;
 use yu_diag::Boundary;
 use yu_diag::Diag;
+use yu_model::code;
+use yu_model::diag;
+use yu_model::event::VmEvent;
+use yu_model::input::InputBinding;
+use yu_model::input::InputState;
+use yu_model::value::VariableStore;
 
-use crate::code;
-use crate::diag;
-use crate::event::VmEvent;
-use crate::input::InputBinding;
-use crate::input::InputState;
 use crate::task::MAIN_TASK_ID;
 use crate::task::Scheduler;
 use crate::task::TaskSeed;
-use crate::value::VariableStore;
 use crate::vm::AotStats;
 use crate::vm::BootConfig;
 use crate::vm::CommandHits;
@@ -138,7 +138,7 @@ impl Vm {
             binding,
             graphics_host: None,
             sound_host: None,
-            scriptpos_wire: crate::scriptpos::WIRE_GOSUB_U8,
+            scriptpos_wire: yu_model::scriptpos::WIRE_GOSUB_U8,
             save_host: None,
             registry_host: None,
             events: Vec::new(),
@@ -185,7 +185,7 @@ impl Vm {
             decode_cache: rustc_hash::FxHashMap::default(),
             decode_cache_entries: 0,
             texts: BTreeMap::new(),
-            text: crate::text::TextState::with_codec(cfg.display.default),
+            text: yu_model::text::TextState::with_codec(cfg.display.default),
             text_layer_probe: None,
             script_codec: cfg.codecs.script,
             sjis_lead_remap: cfg.sjis_lead_remap,

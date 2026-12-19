@@ -1,10 +1,10 @@
+use yu_model::event::VarSnapshot;
+use yu_model::value::ElemType;
+use yu_model::value::Value;
+use yu_model::value::VarRef;
+use yu_model::value::VarSpace;
 use yu_save::error::code;
 use yu_save::state::SaveState;
-use yu_vm::event::VarSnapshot;
-use yu_vm::value::ElemType;
-use yu_vm::value::Value;
-use yu_vm::value::VarRef;
-use yu_vm::value::VarSpace;
 
 use crate::support::int_snapshot;
 use crate::support::temp_root;
@@ -192,7 +192,7 @@ fn legacy_layout_learned_from_disk_allows_high_dno_and_rewrites_exactly() {
     state
         .reserve(2010, VarRef::new(VarSpace::Dollar, 1112), &int_snapshot(&[7, 8], &[2]))
         .expect("reserve dno 2010");
-    let image = yu_vm::event::CapturedImage {
+    let image = yu_model::event::CapturedImage {
         width: 4,
         height: 3,
         rgba: (0..48).map(|i| (i * 5) as u8).collect(),

@@ -1,4 +1,5 @@
-use crate::event::ArgValue;
+use yu_model::event::ArgValue;
+
 use crate::vm::Cmd;
 use crate::vm::ExecState;
 use crate::vm::Vm;

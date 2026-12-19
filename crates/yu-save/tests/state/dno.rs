@@ -1,10 +1,10 @@
+use yu_model::event::VarSnapshot;
+use yu_model::value::ElemType;
+use yu_model::value::Value;
+use yu_model::value::VarRef;
+use yu_model::value::VarSpace;
 use yu_save::error::code;
 use yu_save::state::SaveState;
-use yu_vm::event::VarSnapshot;
-use yu_vm::value::ElemType;
-use yu_vm::value::Value;
-use yu_vm::value::VarRef;
-use yu_vm::value::VarSpace;
 
 #[test]
 fn dno_1024_is_ordinary_and_v555_rejects_duplicate_reservation() {

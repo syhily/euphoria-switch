@@ -4,8 +4,7 @@ use scan::scan_big5;
 use scan::scan_cp932;
 use scan::scan_gbk;
 use scan::scan_utf8;
-
-pub use crate::Codec;
+pub use yu_format::Codec;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum TextEncoding {

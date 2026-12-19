@@ -224,7 +224,7 @@ pub(crate) fn boot(project: &Project, opts: &EngineOptions) -> CliResult<BootBun
         None
     };
     let trace = TraceSink::from_env();
-    let gfx_host: Box<dyn yu_vm::event::GraphicsHost> = match trace.clone() {
+    let gfx_host: Box<dyn yu_model::event::GraphicsHost> = match trace.clone() {
         Some(sink) => Box::new(TraceHost {
             inner: Box::new(gfx_host),
             sink,

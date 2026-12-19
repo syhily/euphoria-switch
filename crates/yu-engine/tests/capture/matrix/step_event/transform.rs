@@ -1,7 +1,7 @@
 use yu_gfx::ParamTable;
-use yu_vm::event::ArgValue;
-use yu_vm::event::VmEvent;
-use yu_vm::value::Value;
+use yu_model::event::ArgValue;
+use yu_model::event::VmEvent;
+use yu_model::value::Value;
 
 use crate::arg;
 use crate::call;

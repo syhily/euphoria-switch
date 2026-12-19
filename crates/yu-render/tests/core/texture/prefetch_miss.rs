@@ -1,7 +1,7 @@
 use rustc_hash::FxHashSet;
+use yu_format::Codec;
 use yu_gfx::ImageFormat;
 use yu_render::core::texture::*;
-use yu_vfs::Codec;
 
 use crate::texture::fixtures::png_2x1;
 use crate::texture::fixtures::png_solid;

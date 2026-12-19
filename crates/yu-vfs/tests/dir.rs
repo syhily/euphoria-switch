@@ -3,7 +3,7 @@ use std::path::PathBuf;
 use std::time::SystemTime;
 use std::time::UNIX_EPOCH;
 
-use yu_vfs::Codec;
+use yu_format::Codec;
 use yu_vfs::DataSource;
 use yu_vfs::dir::DirSource;
 use yu_vfs::key::LookupKey;

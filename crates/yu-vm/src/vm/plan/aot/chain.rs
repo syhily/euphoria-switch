@@ -113,7 +113,7 @@ pub(crate) fn load(vm: &Vm, id: u32) -> Option<(Vec<Op>, ScriptBuilder)> {
     let script = vm.tables.script(id)?;
     let (range, fingerprint, digest) = archive_slot(id)?;
     let bytes = include_bytes!(env!("YU_AOT_ARCHIVE")).get(range)?;
-    if archive::fingerprint(script) != fingerprint || crate::sysvar_abi::sha256_hex(bytes) != digest {
+    if archive::fingerprint(script) != fingerprint || yu_model::sysvar_abi::sha256_hex(bytes) != digest {
         return None;
     }
     let (mut ops, builder) = archive::decode(bytes, script.group_count())?;

@@ -1,9 +1,10 @@
-use crate::Value;
+use yu_model::value::Value;
+
 use crate::vm::Vm;
 
 impl Vm {
     pub(crate) fn list_asset_dir(&self, prefix: &[u8]) -> Vec<Vec<u8>> {
-        let Ok(key) = yu_vfs::LookupKey::new(prefix, yu_vfs::Codec::Cp932) else {
+        let Ok(key) = yu_vfs::LookupKey::new(prefix, yu_format::Codec::Cp932) else {
             return Vec::new();
         };
         let entries = match self.src.list(&key) {
@@ -94,9 +95,9 @@ impl Vm {
                         let Some(payload) = script.window_payload(rec) else {
                             continue;
                         };
-                        let value = crate::expr::decode(payload)
+                        let value = yu_model::expr::decode(payload)
                             .ok()
-                            .and_then(|instrs| crate::expr::const_value_instrs(&instrs));
+                            .and_then(|instrs| yu_model::expr::const_value_instrs(&instrs));
                         let Some(Value::Str(key)) = value else {
                             continue;
                         };

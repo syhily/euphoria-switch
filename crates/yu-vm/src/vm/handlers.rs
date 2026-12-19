@@ -3,8 +3,7 @@ mod build_handler_table;
 mod dispatch;
 
 pub use build_handler_table::build_handler_table;
-
-use crate::event::Domain;
+use yu_model::event::Domain;
 
 pub const NEST_LIMIT: usize = 64;
 

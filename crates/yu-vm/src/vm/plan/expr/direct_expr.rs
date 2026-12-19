@@ -1,5 +1,6 @@
-use crate::Value;
-use crate::value::VarRef;
+use yu_model::value::Value;
+use yu_model::value::VarRef;
+
 use crate::vm::ExecState;
 use crate::vm::plan::expr::ExprOp;
 use crate::vm::plan::int_binary;
@@ -129,7 +130,7 @@ impl DirectExpr {
     }
 
     #[inline]
-    pub fn eval(self, store: &crate::value::VariableStore, st: &ExecState) -> Option<i64> {
+    pub fn eval(self, store: &yu_model::value::VariableStore, st: &ExecState) -> Option<i64> {
         match self {
             Self::Arg { slot, ret } => {
                 let frame = st.frames.last()?;

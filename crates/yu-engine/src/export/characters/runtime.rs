@@ -16,10 +16,10 @@ pub(crate) fn export_runtime_characters(
     out: &Path,
     report: &mut ExportReport,
 ) -> Result<(), Failure> {
+    use yu_model::input::InputTimeline;
+    use yu_model::value::Value;
     use yu_vm::BootConfig;
     use yu_vm::Vm;
-    use yu_vm::input::InputTimeline;
-    use yu_vm::value::Value;
 
     let names: std::collections::BTreeSet<&str> = static_rows
         .iter()
@@ -41,7 +41,7 @@ pub(crate) fn export_runtime_characters(
         BootConfig {
             entry_label: "SYSTEM_START".into(),
             script_key: *key,
-            codecs: yu_vm::CodecConfig {
+            codecs: yu_format::text::CodecConfig {
                 script: codec,
                 text: codec,
                 name: yu_format::Codec::Cp932,

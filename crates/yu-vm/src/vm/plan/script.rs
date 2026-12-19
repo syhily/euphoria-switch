@@ -7,10 +7,10 @@ mod lower;
 
 use rustc_hash::FxHashMap;
 use yu_diag::Diag;
+use yu_model::value::VarRef;
+use yu_model::value::VarSpace;
 
 use crate::task::StepOutcome;
-use crate::value::VarRef;
-use crate::value::VarSpace;
 use crate::vm::Cmd;
 use crate::vm::ExecState;
 use crate::vm::LoopFrame;
@@ -211,7 +211,7 @@ pub struct RowCopy {
 }
 
 impl RowCopy {
-    pub fn apply(&self, store: &mut crate::value::VariableStore) -> bool {
+    pub fn apply(&self, store: &mut yu_model::value::VariableStore) -> bool {
         let (Some(src), Some(dst)) = (store.scalar_int(self.src), store.scalar_int(self.dst)) else {
             return false;
         };

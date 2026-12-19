@@ -1,5 +1,6 @@
+use yu_model::event::VmEvent;
+
 use crate::VmError;
-use crate::event::VmEvent;
 use crate::task::Effect;
 use crate::task::StepOutcome;
 use crate::task::TaskExecutor;

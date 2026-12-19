@@ -6,6 +6,7 @@ license.workspace = true
 build = "build.rs"
 
 [dependencies]
+yu-format = { path = "../yu-format" }
 log.workspace = true
 yu-engine = { path = "../yu-engine" }
 yu-model = { path = "../yu-model" }

@@ -3,8 +3,7 @@ use std::borrow::Borrow;
 use yu_diag::Boundary;
 use yu_diag::Diag;
 use yu_diag::code;
-
-use crate::Codec;
+use yu_format::Codec;
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct LookupKey(Vec<u8>);

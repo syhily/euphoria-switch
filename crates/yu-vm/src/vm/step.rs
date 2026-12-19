@@ -2,10 +2,10 @@ use std::time::Instant;
 
 use yu_diag::Boundary;
 use yu_diag::Diag;
+use yu_model::code;
+use yu_model::diag;
+use yu_model::input::InputTimeline;
 
-use crate::code;
-use crate::diag;
-use crate::input::InputTimeline;
 use crate::task::ChainReport;
 use crate::task::StepOutcome;
 use crate::task::TaskNode;

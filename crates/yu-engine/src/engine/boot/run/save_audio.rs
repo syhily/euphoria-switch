@@ -48,7 +48,7 @@ pub(crate) fn init_sound_and_save(
                 state.set_container_version(version);
                 let wire = yu_save::profile::profile_for(version)
                     .map(|p| p.scriptpos)
-                    .unwrap_or(yu_vm::scriptpos::WIRE_GOSUB_U8);
+                    .unwrap_or(yu_model::scriptpos::WIRE_GOSUB_U8);
                 vm.set_scriptpos_wire(wire);
             }
         }

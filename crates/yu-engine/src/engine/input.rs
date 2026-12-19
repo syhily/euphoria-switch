@@ -1,7 +1,7 @@
 use std::collections::BTreeSet;
 
-use yu_vm::input::InputFrame;
-use yu_vm::input::InputTimeline;
+use yu_model::input::InputFrame;
+use yu_model::input::InputTimeline;
 
 use crate::engine::Engine;
 
@@ -48,7 +48,7 @@ impl Engine {
         self.sync_input();
     }
 
-    pub fn input_settings(&self) -> Option<&yu_vm::input::InputSettings> {
+    pub fn input_settings(&self) -> Option<&yu_model::input::InputSettings> {
         self.vm.as_ref().map(|vm| vm.input_settings())
     }
 

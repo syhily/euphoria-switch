@@ -7,9 +7,9 @@ use crate::ticks;
 #[ignore = "requires local game data"]
 fn minus_escape_toggles_the_emergency_screen() {
     use yu_gfx::layer::LayerId;
-    use yu_vm::value::Value;
-    use yu_vm::value::VarRef;
-    use yu_vm::value::VarSpace;
+    use yu_model::value::Value;
+    use yu_model::value::VarRef;
+    use yu_model::value::VarSpace;
 
     let esc_mode = VarRef::new(VarSpace::At, 0x0474);
     let (_saves, mut e) = boot("emergency-escape");

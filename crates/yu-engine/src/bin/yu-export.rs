@@ -38,7 +38,7 @@ fn load_profile(path: &str) -> Result<TextProfile, String> {
     let bytes = std::fs::read(path).map_err(|error| format!("failed to read text profile {path}: {error}"))?;
     let text = std::str::from_utf8(&bytes).map_err(|error| format!("text profile {path} is not UTF-8: {error}"))?;
     let value =
-        yu_engine::json::parse(text).map_err(|error| format!("text profile {path} JSON parse failed: {error}"))?;
+        yu_format::json::parse(text).map_err(|error| format!("text profile {path} JSON parse failed: {error}"))?;
     TextProfile::from_json(&value).map_err(|error| error.message)
 }
 

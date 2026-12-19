@@ -1,8 +1,8 @@
+use yu_model::value::ElemType;
+use yu_model::value::Value;
+use yu_model::value::VarRef;
+use yu_model::value::VarSpace;
 use yu_test_support::repo_str;
-use yu_vm::value::ElemType;
-use yu_vm::value::Value;
-use yu_vm::value::VarRef;
-use yu_vm::value::VarSpace;
 use yu_vm::vm::ExecState;
 use yu_vm::vm::IfFrame;
 use yu_vm::vm::plan::ExprOp::*;
@@ -26,7 +26,7 @@ fn int_binary_matches_expr_binary() {
     for &op in &ops {
         for &a in &vals {
             for &b in &vals {
-                let expected = match yu_vm::expr::binary(op, &Value::Int(a), &Value::Int(b)).unwrap() {
+                let expected = match yu_model::expr::binary(op, &Value::Int(a), &Value::Int(b)).unwrap() {
                     Value::Int(v) => v,
                     other => panic!("expected int, got {other:?}"),
                 };
@@ -120,7 +120,7 @@ fn row_copy_requires_matching_columns_and_validates_all_arrays_before_writing() 
         opcode: 3,
         plan: Plan::LoopEnd,
     });
-    let mut store = yu_vm::value::VariableStore::new();
+    let mut store = yu_model::value::VariableStore::new();
     for (var, val) in [(index, -1), (src, 0), (dst, 1)] {
         store.declare(var, ElemType::Int, &[], &Value::Int(val));
     }
@@ -241,7 +241,7 @@ fn fused_false_if_skips_stack_work_and_accounts_for_if_end() {
 
 #[test]
 fn lowered_expressions_preserve_bounds_and_argument_types() {
-    let mut store = yu_vm::value::VariableStore::new();
+    let mut store = yu_model::value::VariableStore::new();
     let mut st = ExecState::new(0, 0);
     let [idx, x, lo, hi] = [1400, 1401, 1402, 1403].map(|id| VarRef::new(VarSpace::At, id));
     store.reset_scalar_int(idx, 1);

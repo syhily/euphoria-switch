@@ -1,13 +1,13 @@
 use std::path::PathBuf;
 
+use yu_model::event::VarSnapshot;
+use yu_model::value::ElemType;
+use yu_model::value::Value;
+use yu_model::value::VarRef;
+use yu_model::value::VarSpace;
 use yu_save::error::code;
 use yu_save::state::SaveState;
 use yu_save::state::script_visible_root;
-use yu_vm::event::VarSnapshot;
-use yu_vm::value::ElemType;
-use yu_vm::value::Value;
-use yu_vm::value::VarRef;
-use yu_vm::value::VarSpace;
 
 use crate::support::int_snapshot;
 use crate::support::temp_root;
@@ -19,7 +19,7 @@ fn image_block_uses_0479_layout_when_container_is_0138() {
     std::fs::create_dir_all(&root).unwrap();
     let mut state = SaveState::new(&root, true);
     state.set_container_version(0x0138);
-    let image = yu_vm::event::CapturedImage {
+    let image = yu_model::event::CapturedImage {
         width: 137,
         height: 102,
         rgba: vec![0x11; 137 * 102 * 4],
@@ -56,7 +56,7 @@ fn image_block_is_skipped_for_unknown_container_version() {
     std::fs::create_dir_all(&root).unwrap();
     let mut state = SaveState::new(&root, true);
     state.set_container_version(0x0555);
-    let image = yu_vm::event::CapturedImage {
+    let image = yu_model::event::CapturedImage {
         width: 2,
         height: 2,
         rgba: vec![0x22; 16],

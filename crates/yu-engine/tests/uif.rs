@@ -1,8 +1,8 @@
 use std::collections::BTreeMap;
 
-use yu_engine::json::Value;
 use yu_engine::uif::*;
 use yu_format::json;
+use yu_format::json::Value;
 
 #[test]
 fn msg_api_set_only_covers_window_text() {

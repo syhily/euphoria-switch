@@ -1,10 +1,10 @@
 use yu_diag::Boundary;
+use yu_model::code;
+use yu_model::diag;
+use yu_model::tables::ScriptFile;
+use yu_model::tables::WindowRec;
+use yu_model::value::VarSpace;
 
-use crate::code;
-use crate::diag;
-use crate::tables::ScriptFile;
-use crate::tables::WindowRec;
-use crate::value::VarSpace;
 use crate::vm::ExecState;
 use crate::vm::Vm;
 use crate::vm::VmError;
@@ -34,7 +34,7 @@ impl Vm {
             ParamTy::Str => {
                 if let Some(bytes) = self.decode_str_literal(&instrs) {
                     CallArgExpr::StrLit(builder.add_str(&bytes)?)
-                } else if let Some(var) = crate::expr::single_value_var(&instrs) {
+                } else if let Some(var) = yu_model::expr::single_value_var(&instrs) {
                     if var.space == VarSpace::Dollar && var.id >= self.sys_count {
                         CallArgExpr::StrVar(var)
                     } else {
@@ -140,8 +140,8 @@ impl Vm {
             "POP" => false,
             _ => return None,
         };
-        let var = crate::expr::single_var(&self.decode_window_strict(script.window_payload(set))?)?;
-        let pos = crate::expr::single_value_var(&self.decode_window_strict(script.window_payload(action))?)?;
+        let var = yu_model::expr::single_var(&self.decode_window_strict(script.window_payload(set))?)?;
+        let pos = yu_model::expr::single_value_var(&self.decode_window_strict(script.window_payload(action))?)?;
         if !self.plain_var(var) || !self.plain_var(pos) || pos.space != VarSpace::At {
             return None;
         }

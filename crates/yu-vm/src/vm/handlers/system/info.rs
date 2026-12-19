@@ -1,11 +1,11 @@
 use yu_diag::Boundary;
+use yu_model::code;
+use yu_model::diag;
+use yu_model::expr::LValue;
+use yu_model::value::ElemType;
+use yu_model::value::Value;
 
-use crate::code;
-use crate::diag;
-use crate::expr::LValue;
 use crate::task::StepOutcome;
-use crate::value::ElemType;
-use crate::value::Value;
 use crate::vm::Cmd;
 use crate::vm::ExecState;
 use crate::vm::Vm;
@@ -13,7 +13,7 @@ use crate::vm::VmError;
 
 impl Vm {
     pub(crate) fn op_systeminfo(&mut self, st: &ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
-        let mut target: Option<crate::expr::LValue> = None;
+        let mut target: Option<yu_model::expr::LValue> = None;
         let mut no: Option<i64> = None;
         let mut want = [false; 4];
 
@@ -147,12 +147,12 @@ impl Vm {
             .and_then(|h| h.read_value(hive, subkey, name.as_deref()));
         match value {
             None => self.write_target(st, &target, &default)?,
-            Some(crate::event::RegistryValue::String(bytes)) => {
+            Some(yu_model::event::RegistryValue::String(bytes)) => {
                 if ty == ElemType::Str {
                     self.write_target(st, &target, &Value::Str(bytes))?;
                 }
             }
-            Some(crate::event::RegistryValue::Dword(raw)) => {
+            Some(yu_model::event::RegistryValue::Dword(raw)) => {
                 if ty == ElemType::Str {
                     let mut bytes = raw.to_le_bytes().to_vec();
                     if let Some(nul) = bytes.iter().position(|&b| b == 0) {

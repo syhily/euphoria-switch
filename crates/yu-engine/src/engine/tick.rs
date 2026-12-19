@@ -217,38 +217,38 @@ impl Engine {
         sound_stats
     }
 
-    fn record_command_trace(&mut self, events: &[yu_vm::event::VmEvent]) {
+    fn record_command_trace(&mut self, events: &[yu_model::event::VmEvent]) {
         let Some(trace) = self.command_trace.clone() else {
             return;
         };
         for event in events {
-            if let yu_vm::event::VmEvent::Command { script, pc, .. } = event {
+            if let yu_model::event::VmEvent::Command { script, pc, .. } = event {
                 trace.record_coverage(*script, *pc);
             }
         }
         let dropped = self.vm.as_ref().map_or(0, |vm| vm.events_dropped());
         let vm_lines = std::env::var_os("EUPHORIA_COMMAND_TRACE_VM").is_some();
         if trace.open() {
-            let rest: Vec<yu_vm::event::VmEvent> = events
+            let rest: Vec<yu_model::event::VmEvent> = events
                 .iter()
                 .filter(|e| {
                     !matches!(
                         e,
-                        yu_vm::event::VmEvent::DomainCall {
-                            domain: yu_vm::event::Domain::Graphics
-                                | yu_vm::event::Domain::Window
-                                | yu_vm::event::Domain::Movie,
+                        yu_model::event::VmEvent::DomainCall {
+                            domain: yu_model::event::Domain::Graphics
+                                | yu_model::event::Domain::Window
+                                | yu_model::event::Domain::Movie,
                             ..
-                        } | yu_vm::event::VmEvent::FrameEnd { .. }
+                        } | yu_model::event::VmEvent::FrameEnd { .. }
                     ) && (vm_lines
                         || !matches!(
                             e,
-                            yu_vm::event::VmEvent::Command { .. } | yu_vm::event::VmEvent::Jump { .. }
+                            yu_model::event::VmEvent::Command { .. } | yu_model::event::VmEvent::Jump { .. }
                         ))
                 })
                 .cloned()
                 .collect();
-            trace.write(yu_vm::json::to_jsonl(&rest).trim_end_matches('\n'));
+            trace.write(yu_model::json::to_jsonl(&rest).trim_end_matches('\n'));
             if dropped != self.trace_dropped {
                 trace.write(&format!(
                     "{{\"kind\":\"events_dropped\",\"frame\":{},\"dropped\":{}}}",
@@ -259,7 +259,7 @@ impl Engine {
         }
     }
 
-    fn collect_text_frame(&mut self) -> Option<yu_vm::text::TextFrame> {
+    fn collect_text_frame(&mut self) -> Option<yu_model::text::TextFrame> {
         let vm = self.vm.as_mut()?;
         if vm.text_output_mode() != 1 {
             return None;

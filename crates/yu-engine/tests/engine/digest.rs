@@ -1,9 +1,9 @@
 use yu_engine::engine::vm_store_text;
-use yu_vm::value::ElemType;
-use yu_vm::value::Value;
-use yu_vm::value::VarRef;
-use yu_vm::value::VarSpace;
-use yu_vm::value::VariableStore;
+use yu_model::value::ElemType;
+use yu_model::value::Value;
+use yu_model::value::VarRef;
+use yu_model::value::VarSpace;
+use yu_model::value::VariableStore;
 
 #[test]
 fn store_text_lists_ints_and_floats_before_strings_by_slot() {

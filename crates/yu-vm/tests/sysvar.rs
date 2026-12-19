@@ -1,5 +1,5 @@
+use yu_model::value::Value;
 use yu_vm::sysvar::*;
-use yu_vm::value::Value;
 use yu_vm::vm::HostLocalTime;
 
 #[test]
@@ -7,11 +7,17 @@ fn gamepad_names_and_legacy_button_numbers_resolve_to_expected_codes() {
     assert_eq!(parse_pad_name("_PAD_UP"), Some(("UP", false)));
     assert_eq!(parse_pad_name("_PADNUM_BUTTON12"), Some(("BUTTON12", true)));
     assert_eq!(parse_pad_name("_KEY_A"), None);
-    assert_eq!(pad_code("UP", &[2]), Some(yu_vm::input::pad_dir_code(0, 2)));
-    assert_eq!(pad_code("LEFT", &[1]), Some(yu_vm::input::pad_dir_code(2, 1)));
-    assert_eq!(pad_code("BUTTON", &[1, 3]), Some(yu_vm::input::pad_button_code(1, 3)));
-    assert_eq!(pad_code("BUTTON1", &[2]), Some(yu_vm::input::pad_button_code(2, 0)));
-    assert_eq!(pad_code("BUTTON32", &[2]), Some(yu_vm::input::pad_button_code(2, 31)));
+    assert_eq!(pad_code("UP", &[2]), Some(yu_model::input::pad_dir_code(0, 2)));
+    assert_eq!(pad_code("LEFT", &[1]), Some(yu_model::input::pad_dir_code(2, 1)));
+    assert_eq!(
+        pad_code("BUTTON", &[1, 3]),
+        Some(yu_model::input::pad_button_code(1, 3))
+    );
+    assert_eq!(pad_code("BUTTON1", &[2]), Some(yu_model::input::pad_button_code(2, 0)));
+    assert_eq!(
+        pad_code("BUTTON32", &[2]),
+        Some(yu_model::input::pad_button_code(2, 31))
+    );
     assert_eq!(pad_code("BUTTON0", &[2]), None);
     assert_eq!(pad_code("BUTTON33", &[2]), None);
     assert_eq!(pad_code("BUTTON1", &[]), None);

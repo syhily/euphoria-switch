@@ -1,8 +1,8 @@
 use rustc_hash::FxHashMap;
 use yu_model::event::Domain;
+use yu_model::tables::ScriptFile;
+use yu_model::tables::WindowRec;
 
-use crate::tables::ScriptFile;
-use crate::tables::WindowRec;
 use crate::vm::HandlerKind;
 use crate::vm::Vm;
 use crate::vm::plan::DirectExpr;

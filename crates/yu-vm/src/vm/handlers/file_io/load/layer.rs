@@ -1,7 +1,7 @@
 use yu_diag::Boundary;
+use yu_model::code;
+use yu_model::diag;
 
-use crate::code;
-use crate::diag;
 use crate::task::StepOutcome;
 use crate::vm::Vm;
 use crate::vm::VmError;

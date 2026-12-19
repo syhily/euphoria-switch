@@ -5,9 +5,9 @@ use std::rc::Rc;
 use yu_diag::Boundary;
 use yu_diag::Diag;
 use yu_engine::movie::*;
-use yu_vm::event::MovieBackend;
-use yu_vm::event::MovieGeometry;
-use yu_vm::event::MovieHost;
+use yu_model::event::MovieBackend;
+use yu_model::event::MovieGeometry;
+use yu_model::event::MovieHost;
 
 #[derive(Default)]
 struct FakeHost {

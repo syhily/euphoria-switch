@@ -6,8 +6,8 @@ mod stack;
 mod window;
 
 pub use direct_expr::DirectExpr;
+use yu_model::value::VarRef;
 
-use crate::value::VarRef;
 use crate::vm::plan::ExprRef;
 
 #[derive(Clone, Copy)]

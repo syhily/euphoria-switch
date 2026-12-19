@@ -1,11 +1,11 @@
 mod prefetch;
 
 use yu_diag::Boundary;
+use yu_model::code;
+use yu_model::diag;
+use yu_model::event::VmEvent;
+use yu_model::value::Value;
 
-use crate::code;
-use crate::diag;
-use crate::event::VmEvent;
-use crate::value::Value;
 use crate::vm::ExecState;
 use crate::vm::LabelTarget;
 use crate::vm::Vm;
@@ -96,7 +96,7 @@ impl Vm {
             pc: from.1,
             to_pc: pc,
             to_script: script_id,
-            kind: crate::event::JumpKind::Gosub,
+            kind: yu_model::event::JumpKind::Gosub,
         });
         Ok(true)
     }
@@ -119,12 +119,16 @@ impl Vm {
     }
 
     #[must_use]
-    pub(crate) fn static_label(&self, script: &crate::tables::ScriptFile, pc: usize) -> Option<crate::tables::Label> {
+    pub(crate) fn static_label(
+        &self,
+        script: &yu_model::tables::ScriptFile,
+        pc: usize,
+    ) -> Option<yu_model::tables::Label> {
         let rec = script.group_windows(pc).first()?;
         let payload = script.window_payload(rec)?;
-        let value = crate::expr::decode(payload)
+        let value = yu_model::expr::decode(payload)
             .ok()
-            .and_then(|instrs| crate::expr::const_value_instrs(&instrs))?;
+            .and_then(|instrs| yu_model::expr::const_value_instrs(&instrs))?;
         let Value::Str(name) = value else {
             return None;
         };
@@ -156,7 +160,7 @@ impl Vm {
         rows
     }
 
-    pub(crate) fn find_label(&self, name: &[u8]) -> Option<crate::tables::Label> {
+    pub(crate) fn find_label(&self, name: &[u8]) -> Option<yu_model::tables::Label> {
         self.tables.boot.labels.get_bytes(name).cloned()
     }
 

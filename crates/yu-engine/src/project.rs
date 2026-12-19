@@ -6,8 +6,8 @@ use std::io::Read;
 use std::path::Path;
 use std::path::PathBuf;
 
+use yu_format::Codec;
 use yu_vfs::ChecksumPolicy;
-use yu_vfs::Codec;
 use yu_vfs::YpfSource;
 
 use crate::Failure;

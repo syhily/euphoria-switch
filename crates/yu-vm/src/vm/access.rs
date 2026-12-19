@@ -1,13 +1,14 @@
 mod runtime;
 mod text;
 
-use crate::input::InputBinding;
-use crate::input::InputState;
+use yu_model::input::InputBinding;
+use yu_model::input::InputState;
+use yu_model::value::Value;
+use yu_model::value::VariableStore;
+
 use crate::task::MAIN_TASK_ID;
 use crate::task::Scheduler;
 use crate::task::TaskView;
-use crate::value::Value;
-use crate::value::VariableStore;
 use crate::vm::ExecState;
 use crate::vm::HostClock;
 use crate::vm::HostLocalTime;
@@ -109,7 +110,7 @@ impl Vm {
         let result = crate::sysvar::read(
             self,
             &st,
-            crate::value::VarRef::new(crate::value::VarSpace::At, id),
+            yu_model::value::VarRef::new(yu_model::value::VarSpace::At, id),
             indices,
         );
 
@@ -230,7 +231,7 @@ impl Vm {
         self.semantics.ysc_version
     }
 
-    pub fn sysvars(&self) -> &crate::sysvar_abi::SysVarTable {
+    pub fn sysvars(&self) -> &yu_model::sysvar_abi::SysVarTable {
         &self.tables.boot.sysvars
     }
 
@@ -263,7 +264,7 @@ impl Vm {
             format!(
                 "sysvars: {} entries <- fixed {} ABI",
                 self.tables.boot.sysvars.len(),
-                crate::sysvar_abi::ABI_VERSION
+                yu_model::sysvar_abi::ABI_VERSION
             ),
         ]
     }

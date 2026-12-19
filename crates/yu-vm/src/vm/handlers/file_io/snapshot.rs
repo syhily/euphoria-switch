@@ -1,16 +1,16 @@
 use yu_diag::Boundary;
+use yu_model::code;
+use yu_model::diag;
+use yu_model::value::ElemType;
+use yu_model::value::Value;
+use yu_model::value::VarRef;
 
-use crate::code;
-use crate::diag;
-use crate::value::ElemType;
-use crate::value::Value;
-use crate::value::VarRef;
 use crate::vm::Vm;
 
 impl Vm {
-    pub(crate) fn var_snapshot(&self, var: VarRef) -> Option<crate::event::VarSnapshot> {
+    pub(crate) fn var_snapshot(&self, var: VarRef) -> Option<yu_model::event::VarSnapshot> {
         let slot = self.store.slot(var)?;
-        Some(crate::event::VarSnapshot {
+        Some(yu_model::event::VarSnapshot {
             ty: slot.ty,
             dims: slot.dims.iter().map(|&d| d as u32).collect(),
             data: slot.to_values(),
@@ -22,7 +22,7 @@ impl Vm {
         var: VarRef,
         indices: &[i64],
         value: &Value,
-    ) -> Option<crate::event::VarSnapshot> {
+    ) -> Option<yu_model::event::VarSnapshot> {
         if indices.is_empty() {
             return self.var_snapshot(var);
         }
@@ -30,14 +30,14 @@ impl Vm {
         if indices.len() != slot.dims.len() {
             return None;
         }
-        Some(crate::event::VarSnapshot {
+        Some(yu_model::event::VarSnapshot {
             ty: slot.ty,
             dims: Vec::new(),
             data: vec![value.clone()],
         })
     }
 
-    pub(crate) fn globals_of_group(&self, ty: ElemType, group: u8) -> Vec<(u16, crate::event::VarSnapshot)> {
+    pub(crate) fn globals_of_group(&self, ty: ElemType, group: u8) -> Vec<(u16, yu_model::event::VarSnapshot)> {
         self.globals_restore
             .iter()
             .filter(|g| g.group == group && g.ty == ty)
@@ -52,7 +52,7 @@ impl Vm {
         &mut self,
         var: VarRef,
         indices: &[i64],
-        snap: &crate::event::VarSnapshot,
+        snap: &yu_model::event::VarSnapshot,
     ) -> Result<(), yu_diag::Diag> {
         let Some((ty, dims)) = self.var_shape(var) else {
             return Err(diag::recoverable(

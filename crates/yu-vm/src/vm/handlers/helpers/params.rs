@@ -1,10 +1,10 @@
 use yu_diag::Boundary;
+use yu_model::code;
+use yu_model::diag;
+use yu_model::value::Value;
+use yu_model::value::VarRef;
+use yu_model::value::VarSpace;
 
-use crate::code;
-use crate::diag;
-use crate::value::Value;
-use crate::value::VarRef;
-use crate::value::VarSpace;
 use crate::vm::CmdWindow;
 use crate::vm::VmError;
 
@@ -71,7 +71,7 @@ pub fn compound(code: u8, cur: &Value, rhs: &Value) -> Result<Value, yu_diag::Di
     let converted;
     let rhs = match (cur, rhs) {
         (Value::Int(_), Value::Float(f)) => {
-            converted = Value::Int(crate::value::trunc_f64_to_i64(*f));
+            converted = Value::Int(yu_model::value::trunc_f64_to_i64(*f));
             &converted
         }
         _ => rhs,
@@ -114,7 +114,10 @@ pub(super) fn compound_div_rem(code: u8, cur: &Value, rhs: &Value) -> Result<Val
             if code == 4 {
                 Ok(Value::Float(c / r))
             } else {
-                let (a, b) = (crate::value::trunc_f64_to_i64(*c), crate::value::trunc_f64_to_i64(r));
+                let (a, b) = (
+                    yu_model::value::trunc_f64_to_i64(*c),
+                    yu_model::value::trunc_f64_to_i64(r),
+                );
 
                 if b == 0 {
                     return Ok(cur.clone());
@@ -131,7 +134,10 @@ pub(super) fn compound_bitwise(code: u8, cur: &Value, rhs: &Value) -> Result<Val
     if let Value::Float(c) = cur
         && let Some(r) = rhs.as_f64()
     {
-        let (a, b) = (crate::value::trunc_f64_to_i64(*c), crate::value::trunc_f64_to_i64(r));
+        let (a, b) = (
+            yu_model::value::trunc_f64_to_i64(*c),
+            yu_model::value::trunc_f64_to_i64(r),
+        );
         let v = match code {
             6 => a & b,
             7 => a | b,
@@ -148,10 +154,10 @@ pub(super) fn compound_bitwise(code: u8, cur: &Value, rhs: &Value) -> Result<Val
 
 pub(crate) fn target_var(w: &CmdWindow) -> Result<VarRef, yu_diag::Diag> {
     let decoded;
-    let instrs: &[crate::expr::RawInstr] = match &w.instrs {
+    let instrs: &[yu_model::expr::RawInstr] = match &w.instrs {
         Some(instrs) => instrs,
         None => {
-            decoded = crate::expr::decode(&w.payload)?;
+            decoded = yu_model::expr::decode(&w.payload)?;
             &decoded
         }
     };

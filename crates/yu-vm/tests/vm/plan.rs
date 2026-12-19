@@ -1,5 +1,5 @@
-use yu_vm::value::VarRef;
-use yu_vm::value::VarSpace;
+use yu_model::value::VarRef;
+use yu_model::value::VarSpace;
 use yu_vm::vm::plan::ExprRef;
 use yu_vm::vm::plan::Op;
 use yu_vm::vm::plan::Plan;
@@ -20,7 +20,7 @@ fn predecoded_windows_keep_offsets_and_distinguish_invalid_payloads() {
         let index = windows.spans.len();
         windows.push(bytes);
         let decoded = windows.materialize(index, bytes).map(|ops| ops.to_vec());
-        assert_eq!(decoded, yu_vm::expr::decode(bytes).ok());
+        assert_eq!(decoded, yu_model::expr::decode(bytes).ok());
     }
     assert!(windows.materialize(0, b"\x42").is_none());
     assert!(windows.materialize(4, b"").is_none());

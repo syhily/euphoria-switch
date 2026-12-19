@@ -1,5 +1,6 @@
-use crate::VarRef;
-use crate::VarSpace;
+use yu_model::value::VarRef;
+use yu_model::value::VarSpace;
+
 use crate::Vm;
 use crate::VmError;
 use crate::task::StepOutcome;
@@ -36,14 +37,14 @@ impl Vm {
                     &mut self.fused_commands,
                     &mut self.graphics_host,
                     self.store.slot(plan.names),
-                ) && let ([len], crate::value::SlotData::Str(values), Ok(count)) =
+                ) && let ([len], yu_model::value::SlotData::Str(values), Ok(count)) =
                     (slot.dims.as_slice(), &slot.storage, usize::try_from(limit))
                     && count > 0
                     && count < *len
                     && count < values.len()
                     && st.loops.len() < NEST_LIMIT
                 {
-                    host.apply_numbered_cg(crate::event::NumberedCg {
+                    host.apply_numbered_cg(yu_model::event::NumberedCg {
                         prefix: table.str_bytes(plan.prefix),
                         names: &values[1..=count],
                         suffix: &plan.suffix,

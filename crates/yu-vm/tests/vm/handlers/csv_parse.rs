@@ -31,9 +31,9 @@ fn let_compound_ops_match_the_0474_operator_table() {
     };
     let number = |text: &str, float: bool| {
         if float {
-            yu_vm::value::Value::Float(text.parse().expect("float literal"))
+            yu_model::value::Value::Float(text.parse().expect("float literal"))
         } else {
-            yu_vm::value::Value::Int(text.parse().expect("int literal"))
+            yu_model::value::Value::Int(text.parse().expect("int literal"))
         }
     };
     let mut checked = 0;
@@ -56,14 +56,14 @@ fn let_compound_ops_match_the_0474_operator_table() {
             .expect("operator");
         if operands.is_empty() {
             let want = if value.contains('.') {
-                yu_vm::value::Value::Float(value.parse().unwrap())
+                yu_model::value::Value::Float(value.parse().unwrap())
             } else {
-                yu_vm::value::Value::Int(value.parse().unwrap())
+                yu_model::value::Value::Int(value.parse().unwrap())
             };
             let got = compound(
                 code_of(op),
-                &yu_vm::value::Value::Int(10),
-                &yu_vm::value::Value::Float(2.7),
+                &yu_model::value::Value::Int(10),
+                &yu_model::value::Value::Float(2.7),
             )
             .unwrap();
             assert_eq!(got, want, "{path}");

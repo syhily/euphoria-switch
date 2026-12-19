@@ -1,9 +1,10 @@
-use crate::event::JumpKind;
-use crate::expr::ParamTy;
+use yu_model::event::JumpKind;
+use yu_model::expr::ParamTy;
+use yu_model::value::ElemType;
+use yu_model::value::Value;
+
 use crate::semantics::RefIntParamMode;
 use crate::task::StepOutcome;
-use crate::value::ElemType;
-use crate::value::Value;
 use crate::vm::Cmd;
 use crate::vm::ExecState;
 use crate::vm::Vm;

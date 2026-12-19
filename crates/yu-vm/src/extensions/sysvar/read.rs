@@ -1,12 +1,12 @@
 mod int;
 use yu_diag::Boundary;
+use yu_model::code;
+use yu_model::diag;
+use yu_model::value::Value;
+use yu_model::value::VarRef;
+use yu_model::value::VarSpace;
 
-use crate::Value;
-use crate::VarRef;
-use crate::VarSpace;
 use crate::Vm;
-use crate::code;
-use crate::diag;
 use crate::extensions::State;
 use crate::extensions::sysvar::dynamic_slot_index;
 use crate::extensions::sysvar::param_index;

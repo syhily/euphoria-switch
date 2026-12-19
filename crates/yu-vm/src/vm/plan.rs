@@ -24,10 +24,10 @@ pub use script::enter_loop;
 pub use script::numbered_layers;
 pub use script::row_copy_plan;
 use smallvec::SmallVec;
+use yu_model::expr::ParamTy;
+use yu_model::value::VarRef;
 
 use super::LabelTarget;
-use crate::expr::ParamTy;
-use crate::value::VarRef;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum IntExpr {

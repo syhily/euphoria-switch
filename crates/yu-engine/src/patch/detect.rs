@@ -69,7 +69,7 @@ pub(crate) fn detect_utf8_by_script_literals(project: &Project) -> Option<String
         let Some(script_id) = script_id_of_name(&name) else {
             continue;
         };
-        let Ok(script) = yu_vm::tables::ScriptFile::parse(script_id, &data, key.bytes) else {
+        let Ok(script) = yu_model::tables::ScriptFile::parse(script_id, &data, key.bytes) else {
             continue;
         };
         total_bytes += size;

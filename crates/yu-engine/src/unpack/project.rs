@@ -4,7 +4,7 @@ use std::io::BufWriter;
 use std::io::Write;
 use std::path::Path;
 
-use yu_vfs::Codec as PathCodec;
+use yu_format::Codec as PathCodec;
 use yu_vfs::LookupKey;
 
 use crate::CliResult;

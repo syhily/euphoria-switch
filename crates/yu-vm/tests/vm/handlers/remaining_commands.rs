@@ -1,10 +1,10 @@
 use yu_format::script::yscm::Arg;
 use yu_format::script::yscm::Command;
 use yu_format::script::yscm::CommandTable;
+use yu_model::tables::YscmTable;
 use yu_test_support::evidence;
 use yu_test_support::evidence::get;
 use yu_test_support::evidence::int;
-use yu_vm::tables::YscmTable;
 use yu_vm::vm::handlers::*;
 
 const COMMANDS: [&str; 21] = [

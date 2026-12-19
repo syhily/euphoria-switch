@@ -1,4 +1,4 @@
-use yu_vfs::Codec;
+use yu_format::Codec;
 use yu_vfs::key::LookupKey;
 
 #[test]

@@ -2,9 +2,8 @@ mod read;
 
 pub(crate) use read::read;
 use yu_diag::Boundary;
-
-use crate::code;
-use crate::diag;
+use yu_model::code;
+use yu_model::diag;
 
 fn dynamic_slot_index(indices: &[i64]) -> Result<Option<(i64, i64)>, yu_diag::Diag> {
     match indices {

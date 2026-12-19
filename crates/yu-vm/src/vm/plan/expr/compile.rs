@@ -1,8 +1,8 @@
 use smallvec::SmallVec;
 use smallvec::smallvec;
+use yu_model::expr::RawInstr;
+use yu_model::value::VarSpace;
 
-use crate::expr::RawInstr;
-use crate::value::VarSpace;
 use crate::vm::Vm;
 use crate::vm::plan::ExprOp;
 use crate::vm::plan::ExprRef;
@@ -35,7 +35,8 @@ impl Vm {
         for (i, ins) in instrs.iter().enumerate() {
             match ins.op {
                 0x4d => {
-                    let Some(decoded) = crate::expr::decode_string_literal_with(&ins.payload, self.script_codec).ok()
+                    let Some(decoded) =
+                        yu_model::expr::decode_string_literal_with(&ins.payload, self.script_codec).ok()
                     else {
                         builder.rollback(mark);
                         return None;

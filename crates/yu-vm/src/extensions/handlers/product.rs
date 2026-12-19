@@ -1,4 +1,4 @@
-use crate::code;
+use yu_model::code;
 
 mod array_ops;
 mod file_drop;
@@ -6,12 +6,12 @@ mod scenario_lex;
 mod text_host;
 
 use yu_diag::Boundary;
+use yu_model::diag;
+use yu_model::expr::LValue;
+use yu_model::value::Value;
 
-use crate::Value;
 use crate::Vm;
 use crate::VmError;
-use crate::diag;
-use crate::expr::LValue;
 use crate::task::StepOutcome;
 use crate::vm::Cmd;
 use crate::vm::ExecState;

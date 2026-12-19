@@ -1,9 +1,9 @@
 use yu_diag::Boundary;
+use yu_model::code;
+use yu_model::diag;
+use yu_model::value::VarSpace;
 
-use crate::code;
-use crate::diag;
 use crate::task::StepOutcome;
-use crate::value::VarSpace;
 use crate::vm::Cmd;
 use crate::vm::ExecState;
 use crate::vm::Vm;
@@ -16,7 +16,7 @@ impl Vm {
             && let Some(plan) = &cmd.windows[0].lvalue_plan
         {
             let space = plan.var.space;
-            if matches!(space, crate::value::VarSpace::At | crate::value::VarSpace::Dollar)
+            if matches!(space, yu_model::value::VarSpace::At | yu_model::value::VarSpace::Dollar)
                 && plan.var.id >= self.sys_count
                 && let Some(value) = &cmd.windows[1].const_value
                 && let Some(indices) = self.lvalue_indices_fast(plan)
@@ -82,19 +82,22 @@ impl Vm {
         Ok(StepOutcome::Continue)
     }
 
-    pub(crate) fn lvalue_indices_fast(&self, plan: &crate::expr::LValuePlan) -> Option<smallvec::SmallVec<[i64; 4]>> {
+    pub(crate) fn lvalue_indices_fast(
+        &self,
+        plan: &yu_model::expr::LValuePlan,
+    ) -> Option<smallvec::SmallVec<[i64; 4]>> {
         let mut indices: smallvec::SmallVec<[i64; 4]> = smallvec::SmallVec::new();
         for expr in &plan.indices {
             let value = match *expr {
-                crate::expr::IndexExpr::Const(v) => v,
-                crate::expr::IndexExpr::Var(var) => {
-                    if var.space != crate::value::VarSpace::At || var.id < self.sys_count {
+                yu_model::expr::IndexExpr::Const(v) => v,
+                yu_model::expr::IndexExpr::Var(var) => {
+                    if var.space != yu_model::value::VarSpace::At || var.id < self.sys_count {
                         return None;
                     }
                     self.store.scalar_int(var)?
                 }
-                crate::expr::IndexExpr::VarOpConst { var, op, value } => {
-                    if var.space != crate::value::VarSpace::At || var.id < self.sys_count {
+                yu_model::expr::IndexExpr::VarOpConst { var, op, value } => {
+                    if var.space != yu_model::value::VarSpace::At || var.id < self.sys_count {
                         return None;
                     }
                     let lhs = self.store.scalar_int(var)?;

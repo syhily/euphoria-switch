@@ -1,9 +1,9 @@
 use yu_diag::Boundary;
+use yu_model::code;
+use yu_model::diag;
+use yu_model::value::Value;
+use yu_model::value::VarRef;
 
-use crate::code;
-use crate::diag;
-use crate::value::Value;
-use crate::value::VarRef;
 use crate::vm::ExecState;
 use crate::vm::Vm;
 use crate::vm::VmError;
@@ -39,7 +39,7 @@ impl Vm {
         }
     }
 
-    pub(crate) fn read_lvalue(&self, lval: &crate::expr::LValue) -> Result<Value, yu_diag::Diag> {
+    pub(crate) fn read_lvalue(&self, lval: &yu_model::expr::LValue) -> Result<Value, yu_diag::Diag> {
         self.store.read(lval.var, &lval.indices)
     }
 

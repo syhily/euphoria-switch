@@ -1,4 +1,4 @@
-use yu_vm::HostLocalTime;
+use yu_model::clock::HostLocalTime;
 
 pub fn local_now() -> Option<HostLocalTime> {
     let now = time::OffsetDateTime::now_local().ok()?;

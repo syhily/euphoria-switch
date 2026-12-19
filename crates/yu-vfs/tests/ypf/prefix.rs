@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 
 use yu_diag::code;
-use yu_vfs::Codec;
+use yu_format::Codec;
 use yu_vfs::DataSource;
 use yu_vfs::LookupKey;
 use yu_vfs::ypf::ENTRY_META_LEN;

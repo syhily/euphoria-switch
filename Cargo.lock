@@ -1995,6 +1995,7 @@ dependencies = [
  "yu-format",
  "yu-gfx",
  "yu-host",
+ "yu-model",
  "yu-render",
  "yu-test-support",
  "yu-vfs",
@@ -2023,6 +2024,7 @@ dependencies = [
  "yu-font",
  "yu-format",
  "yu-gfx",
+ "yu-model",
  "yu-render",
  "yu-save",
  "yu-sound",
@@ -2137,8 +2139,8 @@ dependencies = [
  "yu-diag",
  "yu-format",
  "yu-horizon",
+ "yu-model",
  "yu-test-support",
- "yu-vm",
 ]
 
 [[package]]
@@ -2185,9 +2187,9 @@ dependencies = [
  "tiny_http",
  "ttf-parser",
  "yu-format",
+ "yu-model",
  "yu-test-support",
  "yu-vfs",
- "yu-vm",
 ]
 
 [[package]]

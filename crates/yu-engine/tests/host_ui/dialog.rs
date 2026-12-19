@@ -8,8 +8,8 @@ use yu_engine::host_ui::boot_progress_json;
 use yu_engine::host_ui::dialogs_json;
 use yu_engine::host_ui::finish_boot_progress;
 use yu_engine::host_ui::report_boot_progress;
-use yu_engine::json::Value;
 use yu_format::json;
+use yu_format::json::Value;
 use yu_vm::dialog::DialogButtons;
 use yu_vm::dialog::DialogIcon;
 

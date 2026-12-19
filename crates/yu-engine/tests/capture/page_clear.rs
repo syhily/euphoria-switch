@@ -1,15 +1,15 @@
 use yu_engine::capture::GfxCapture;
+use yu_format::Codec;
 use yu_gfx::CopyId;
 use yu_gfx::GfxConfig;
 use yu_gfx::GfxState;
 use yu_gfx::LayerCapture;
 use yu_gfx::TextureRef;
 use yu_gfx::Viewport;
+use yu_model::value::Value;
 use yu_render::soft::SoftRenderer;
 use yu_render::soft::Surface;
-use yu_vfs::Codec;
 use yu_vfs::SharedMem;
-use yu_vm::value::Value;
 
 use crate::arg;
 use crate::call;
@@ -93,8 +93,8 @@ pub(super) fn capture_blank_canvas_matches_transparent_origin_and_black_padding(
     }
 }
 
-pub(super) fn page_text_frame(page_clear_seq: u64, steps: Vec<yu_vm::text::TextStep>) -> yu_vm::text::TextFrame {
-    yu_vm::text::TextFrame {
+pub(super) fn page_text_frame(page_clear_seq: u64, steps: Vec<yu_model::text::TextStep>) -> yu_model::text::TextFrame {
+    yu_model::text::TextFrame {
         layer_id: b"page".to_vec(),
         output_mode: 1,
         page_clear_seq,
@@ -155,17 +155,17 @@ pub(super) fn page_clear_scenario() -> (GfxState, CopyId) {
             act("SETSTR", Value::Str(b"A".to_vec())),
         ],
     )]);
-    let mut text = yu_vm::text::TextState::default();
+    let mut text = yu_model::text::TextState::default();
     text.set_window(Some((100, 100)));
     text.append_text(b"B");
     text.advance_reveal(0, false, false);
-    assert!(matches!(text.steps(), [yu_vm::text::TextStep::Glyph(_)]));
+    assert!(matches!(text.steps(), [yu_model::text::TextStep::Glyph(_)]));
     gfx.apply_text_frame(&page_text_frame(0, text.steps().to_vec()));
     let before = gfx.frame();
     assert_eq!(before.text_draws.len(), 1);
     assert!(before.text_layout.is_some());
 
-    gfx.apply_text_frame(&page_text_frame(1, vec![yu_vm::text::TextStep::PageClear]));
+    gfx.apply_text_frame(&page_text_frame(1, vec![yu_model::text::TextStep::PageClear]));
     gfx.consume_events(&[call(
         1,
         "CGACT",

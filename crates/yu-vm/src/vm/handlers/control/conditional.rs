@@ -1,9 +1,9 @@
 use yu_diag::Boundary;
+use yu_model::code;
+use yu_model::diag;
+use yu_model::event::JumpKind;
+use yu_model::event::VmEvent;
 
-use crate::code;
-use crate::diag;
-use crate::event::JumpKind;
-use crate::event::VmEvent;
 use crate::task::StepOutcome;
 use crate::vm::Cmd;
 use crate::vm::CmdWindow;

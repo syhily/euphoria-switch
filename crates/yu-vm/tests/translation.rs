@@ -1,6 +1,6 @@
 use yu_format::script::scenario::UnitKind;
+use yu_model::value::Value;
 use yu_vm::translation::*;
-use yu_vm::value::Value;
 
 #[test]
 fn normalizes_scenario_paths() {

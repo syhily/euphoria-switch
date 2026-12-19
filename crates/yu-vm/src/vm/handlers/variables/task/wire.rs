@@ -1,5 +1,6 @@
-use crate::scriptpos;
-use crate::value::Value;
+use yu_model::scriptpos;
+use yu_model::value::Value;
+
 use crate::vm::ExecState;
 use crate::vm::GosubFrame;
 use crate::vm::IfFrame;

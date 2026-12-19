@@ -2,9 +2,9 @@ use std::rc::Rc;
 
 use yu_diag::Boundary;
 use yu_diag::Diag;
+use yu_model::code;
+use yu_model::diag;
 
-use crate::code;
-use crate::diag;
 use crate::vm::Cmd;
 use crate::vm::CmdWindow;
 use crate::vm::Vm;
@@ -124,20 +124,20 @@ impl Vm {
             })?;
             let mut instrs = match plans {
                 Some((windows, start)) => windows.materialize(start + window_index, strict),
-                None => crate::expr::decode(strict)
+                None => yu_model::expr::decode(strict)
                     .ok()
-                    .map(Rc::<[crate::expr::RawInstr]>::from),
+                    .map(Rc::<[yu_model::expr::RawInstr]>::from),
             };
             let mut extended: Option<Vec<u8>> = None;
             if record_delimited {
                 let retry = strict.first() == Some(&0x4d)
                     && match &instrs {
-                        Some(_) => crate::expr::window_literal_unclosed(strict, window_codec),
+                        Some(_) => yu_model::expr::window_literal_unclosed(strict, window_codec),
                         None => true,
                     };
                 if retry
                     && let Some((window, tail)) = script.window_payload_with_tail(rec)
-                    && let Some((records, new_len)) = crate::expr::decode_self_delimited(window, tail, window_codec)
+                    && let Some((records, new_len)) = yu_model::expr::decode_self_delimited(window, tail, window_codec)
                 {
                     if new_len > window.len() {
                         let start = rec.offset as usize;
@@ -146,7 +146,7 @@ impl Vm {
                             stale_windows.push((rec.kind, rec.length, new_len as u32));
                         }
                     }
-                    instrs = Some(Rc::<[crate::expr::RawInstr]>::from(records));
+                    instrs = Some(Rc::<[yu_model::expr::RawInstr]>::from(records));
                 }
             }
             let mut payload: &[u8] = extended.as_deref().unwrap_or(strict);
@@ -169,9 +169,9 @@ impl Vm {
                         literal_applied += result.applied;
                         literal_missing += result.missing;
                         if let Some(bytes) = result.payload {
-                            instrs = crate::expr::decode(&bytes)
+                            instrs = yu_model::expr::decode(&bytes)
                                 .ok()
-                                .map(Rc::<[crate::expr::RawInstr]>::from);
+                                .map(Rc::<[yu_model::expr::RawInstr]>::from);
                             rewritten_payload = Some(bytes);
                         }
                     }
@@ -184,19 +184,19 @@ impl Vm {
             if let Some(bytes) = rewritten_payload.as_deref() {
                 payload = bytes;
             }
-            let const_value = instrs.as_deref().and_then(crate::expr::const_value_instrs);
-            let lvalue_plan = instrs.as_deref().and_then(crate::expr::lvalue_plan);
-            let simple = instrs.as_deref().and_then(crate::expr::simple_expr);
+            let const_value = instrs.as_deref().and_then(yu_model::expr::const_value_instrs);
+            let lvalue_plan = instrs.as_deref().and_then(yu_model::expr::lvalue_plan);
+            let simple = instrs.as_deref().and_then(yu_model::expr::simple_expr);
 
             let eval_fails = match &instrs {
                 None => !payload.is_empty(),
-                Some(instrs) => !instrs.iter().all(crate::expr::instr_supported),
+                Some(instrs) => !instrs.iter().all(yu_model::expr::instr_supported),
             };
             let label_const = instrs
                 .as_deref()
                 .is_some_and(|list| list.iter().all(|i| !matches!(i.op, 0x48 | 0x56 | 0x76)));
             let label = match (&const_value, label_const) {
-                (Some(crate::value::Value::Str(name)), true) if !name.is_empty() => self.find_label_target(name),
+                (Some(yu_model::value::Value::Str(name)), true) if !name.is_empty() => self.find_label_target(name),
                 _ => None,
             };
             cmd.windows.push(CmdWindow {
@@ -252,7 +252,7 @@ impl Vm {
     pub(crate) fn script_is_v2(&self, script_id: u32) -> bool {
         self.tables
             .script(script_id)
-            .is_some_and(crate::tables::ScriptFile::is_v2)
+            .is_some_and(yu_model::tables::ScriptFile::is_v2)
     }
 
     pub fn script_name(&self, script_id: u32) -> String {
