@@ -27,7 +27,13 @@ impl Runner {
             linear: false,
             table: screen_copy_table(),
             soft: SoftRenderer::new(empty_store()),
-            gpu: gpu.then(|| WgpuRenderer::new(empty_store()).unwrap()),
+            gpu: gpu.then(|| {
+                WgpuRenderer::new_with_context(
+                    empty_store(),
+                    yu_render::wgpu::test_gpu_context().expect("gpu adapter available"),
+                )
+                .unwrap()
+            }),
         }
     }
 

@@ -26,7 +26,11 @@ pub(crate) fn try_test_renderer_with(textures: TextureStore) -> Option<WgpuRende
     if !yu_render::wgpu::gpu_adapter_available() {
         return None;
     }
-    WgpuRenderer::new(textures).ok()
+    WgpuRenderer::new_with_context(
+        textures,
+        yu_render::wgpu::test_gpu_context().expect("gpu adapter available"),
+    )
+    .ok()
 }
 
 pub(crate) fn copy(id: u64) -> Pass {

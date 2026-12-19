@@ -66,13 +66,24 @@ pub fn create_engine_at(
     } else {
         "original"
     })?;
+    let (prefetch_mb, asset_cache_mb) = if cfg!(target_os = "horizon") {
+        (64, 128)
+    } else {
+        (192, 384)
+    };
     let tuning = yu_render::core::RenderTuning {
         prefetch: true,
-        prefetch_mb: 192,
-        asset_cache_mb: 384,
+        prefetch_mb,
+        asset_cache_mb,
         snapshot_defer: true,
         bilinear_scale: true,
         ..yu_render::core::RenderTuning::default()
+    };
+    let font_bytes = crate::host_fonts();
+    let font = if font_bytes.is_empty() {
+        FontChoice::Script
+    } else {
+        FontChoice::HostFont(0)
     };
     let options = EngineOptions {
         backend: if cfg!(target_os = "horizon") || gpu_context.is_some() {
@@ -82,8 +93,8 @@ pub fn create_engine_at(
         },
         gpu_backend: yu_render::wgpu::GpuBackend::Gl,
         gpu_context,
-        font_bytes: crate::host_fonts().to_vec(),
-        font: FontChoice::HostFont(0),
+        font_bytes,
+        font,
         font_lock: false,
         warm_text: true,
         save_root: Some(save_root.to_path_buf()),

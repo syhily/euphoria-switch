@@ -145,7 +145,11 @@ pub(super) fn gpu_cgact_rotation_matches_unicorn_vectors() {
     let cases = rotation_cases();
     let store = rotation_store(&cases);
     let assets = store.resident_assets();
-    let mut renderer = yu_render::wgpu::WgpuRenderer::new(store).unwrap();
+    let mut renderer = yu_render::wgpu::WgpuRenderer::new_with_context(
+        store,
+        yu_render::wgpu::test_gpu_context().expect("gpu adapter available"),
+    )
+    .unwrap();
     for (input, angle, expected) in cases {
         renderer.reset();
         let (gfx, id) = cgact_rotation_state(&input, angle, &assets);

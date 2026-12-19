@@ -116,11 +116,10 @@ pub(super) fn solid_canvas_gpu_pixels() {
         return;
     }
     let (gfx, ids) = painted_canvas();
-    let mut renderer = yu_render::wgpu::WgpuRenderer::new(TextureStore::new(
-        Box::new(MemSource::new(Codec::Cp932)),
-        Codec::Cp932,
-        vec![],
-    ))
+    let mut renderer = yu_render::wgpu::WgpuRenderer::new_with_context(
+        TextureStore::new(Box::new(MemSource::new(Codec::Cp932)), Codec::Cp932, vec![]),
+        yu_render::wgpu::test_gpu_context().expect("gpu adapter available"),
+    )
     .unwrap();
     let frame = gfx.frame();
     for _ in 0..2 {

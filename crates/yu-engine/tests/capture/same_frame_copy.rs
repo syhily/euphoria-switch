@@ -145,11 +145,10 @@ pub(super) fn same_frame_copy_freezes_each_paint_gpu() {
     for recreate in [false, true] {
         let (gfx, [red, blue]) = same_frame_copies(recreate);
         let frame = gfx.frame();
-        let mut renderer = yu_render::wgpu::WgpuRenderer::new(TextureStore::new(
-            Box::new(MemSource::new(Codec::Cp932)),
-            Codec::Cp932,
-            vec![],
-        ))
+        let mut renderer = yu_render::wgpu::WgpuRenderer::new_with_context(
+            TextureStore::new(Box::new(MemSource::new(Codec::Cp932)), Codec::Cp932, vec![]),
+            yu_render::wgpu::test_gpu_context().expect("gpu adapter available"),
+        )
         .unwrap();
         renderer.render_frame_streaming(&frame).unwrap();
         assert_eq!(

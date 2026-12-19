@@ -165,7 +165,11 @@ pub(super) fn partial_repaint_gpu() {
     }
     let mut store = glyph_store();
     let (gfx, ids) = partial_repaint(&mut store);
-    let mut renderer = yu_render::wgpu::WgpuRenderer::new(store).unwrap();
+    let mut renderer = yu_render::wgpu::WgpuRenderer::new_with_context(
+        store,
+        yu_render::wgpu::test_gpu_context().expect("gpu adapter available"),
+    )
+    .unwrap();
     renderer.render_frame_streaming(&gfx.frame()).unwrap();
     for (id, expected) in ids.into_iter().zip(partial_expected()) {
         assert_eq!(renderer.read_snapshot(id).unwrap().rgba, expected);
@@ -208,7 +212,11 @@ pub(super) fn repaint_crop_gpu() {
     }
     let mut store = glyph_store();
     let (before, gfx, ids) = repaint_crop(&mut store);
-    let mut renderer = yu_render::wgpu::WgpuRenderer::new(store).unwrap();
+    let mut renderer = yu_render::wgpu::WgpuRenderer::new_with_context(
+        store,
+        yu_render::wgpu::test_gpu_context().expect("gpu adapter available"),
+    )
+    .unwrap();
     renderer.render_frame_streaming(&before).unwrap();
     renderer.render_frame_streaming(&gfx.frame()).unwrap();
     for (id, expected) in ids.into_iter().zip(repaint_expected()) {
@@ -241,7 +249,11 @@ pub(super) fn resident_crop_chain_gpu() {
     }
     let mut store = glyph_store();
     let (gfx, ids) = resident_crop_chain(&mut store);
-    let mut renderer = yu_render::wgpu::WgpuRenderer::new(store).unwrap();
+    let mut renderer = yu_render::wgpu::WgpuRenderer::new_with_context(
+        store,
+        yu_render::wgpu::test_gpu_context().expect("gpu adapter available"),
+    )
+    .unwrap();
     renderer.set_defer_snapshots(false);
     let frame = gfx.frame();
     renderer.render_frame_streaming(&frame).unwrap();
@@ -259,7 +271,11 @@ pub(super) fn hidden_resident_crop_releases_gpu_storage_and_can_reappear() {
     }
     let mut store = glyph_store();
     let (gfx, ids) = resident_crop_chain(&mut store);
-    let mut renderer = yu_render::wgpu::WgpuRenderer::new(store).unwrap();
+    let mut renderer = yu_render::wgpu::WgpuRenderer::new_with_context(
+        store,
+        yu_render::wgpu::test_gpu_context().expect("gpu adapter available"),
+    )
+    .unwrap();
     renderer.set_defer_snapshots(true);
     let mut frame = gfx.frame();
     renderer.render_frame_streaming(&frame).unwrap();

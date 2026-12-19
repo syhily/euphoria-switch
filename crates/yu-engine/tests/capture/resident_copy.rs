@@ -108,7 +108,11 @@ pub(super) fn resident_copy_before_render_gpu() {
     }
     let mut store = glyph_store();
     let (gfx, ids) = replace_before_render(&mut store);
-    let mut renderer = yu_render::wgpu::WgpuRenderer::new(store).unwrap();
+    let mut renderer = yu_render::wgpu::WgpuRenderer::new_with_context(
+        store,
+        yu_render::wgpu::test_gpu_context().expect("gpu adapter available"),
+    )
+    .unwrap();
     renderer.render_frame_streaming(&gfx.frame()).unwrap();
     for (id, color) in ids.into_iter().zip([INK, PAPER]) {
         assert_eq!(renderer.read_snapshot(id).unwrap().rgba, color.repeat(2));
@@ -244,7 +248,11 @@ pub(super) fn transform_crop_gpu() {
     }
     let mut store = glyph_store();
     let (gfx, ids) = transformed_crop(&mut store);
-    let mut renderer = yu_render::wgpu::WgpuRenderer::new(store).unwrap();
+    let mut renderer = yu_render::wgpu::WgpuRenderer::new_with_context(
+        store,
+        yu_render::wgpu::test_gpu_context().expect("gpu adapter available"),
+    )
+    .unwrap();
     renderer.render_frame_streaming(&gfx.frame()).unwrap();
     for (id, expected) in ids.into_iter().zip(transform_expected()) {
         assert_eq!(renderer.read_snapshot(id).unwrap().rgba, expected);

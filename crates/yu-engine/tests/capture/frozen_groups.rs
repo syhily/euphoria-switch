@@ -194,7 +194,11 @@ pub(super) fn filled_group_copy_gpu() {
     for kind in ["COPY", "COPY2"] {
         for visible in [true, false] {
             let (frame, versions) = frozen_group_versions(kind, visible);
-            let mut renderer = yu_render::wgpu::WgpuRenderer::new(glyph_store()).unwrap();
+            let mut renderer = yu_render::wgpu::WgpuRenderer::new_with_context(
+                glyph_store(),
+                yu_render::wgpu::test_gpu_context().expect("gpu adapter available"),
+            )
+            .unwrap();
             renderer.set_defer_snapshots(false);
             renderer.render_frame_streaming(&frame).unwrap();
             for (id, expected) in versions {

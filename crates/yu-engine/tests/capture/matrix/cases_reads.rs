@@ -78,7 +78,11 @@ fn hidden_scaled_surface_uploads_only_when_read() {
     }
     let table = screen_copy_table();
     let mut gfx = GfxState::new(table.clone(), GfxConfig::new(Viewport::new(5, 4)));
-    let mut gpu = WgpuRenderer::new(empty_store()).unwrap();
+    let mut gpu = WgpuRenderer::new_with_context(
+        empty_store(),
+        yu_render::wgpu::test_gpu_context().expect("gpu adapter available"),
+    )
+    .unwrap();
     gpu.set_defer_snapshots(true);
     let input = fixture(3, 3, 42, 0);
     let expected = reference_scale(&input, (3, 3), (5, 4), true, None);

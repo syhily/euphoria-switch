@@ -88,7 +88,7 @@ impl Diag {
     }
 
     pub fn from_json_line(line: &str) -> Result<Self, String> {
-        let value = json::parse(line)?;
+        let value = json::parse(line).map_err(|e| format!("{} at byte {}", e.message, e.offset))?;
         Self::from_json(&value)
     }
 

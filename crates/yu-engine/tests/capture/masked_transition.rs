@@ -123,7 +123,11 @@ pub(super) fn gpu_masked_transition_pixels() {
     if !yu_render::wgpu::gpu_adapter_available() {
         return;
     }
-    let mut renderer = yu_render::wgpu::WgpuRenderer::new(masked_transition_store()).unwrap();
+    let mut renderer = yu_render::wgpu::WgpuRenderer::new_with_context(
+        masked_transition_store(),
+        yu_render::wgpu::test_gpu_context().expect("gpu adapter available"),
+    )
+    .unwrap();
     renderer.set_defer_snapshots(true);
     for assets in [None, Some(renderer.textures_mut().resident_assets())] {
         check_masked_transition(assets, false, |frame| renderer.render_frame(frame).unwrap().surface);

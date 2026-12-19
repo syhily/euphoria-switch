@@ -36,6 +36,7 @@ pub const EXIT_MISSING: i32 = 3;
 pub struct Failure {
     pub exit: i32,
     pub message: String,
+    pub diag: Option<Box<yu_diag::Diag>>,
 }
 
 impl Failure {
@@ -43,6 +44,15 @@ impl Failure {
         Self {
             exit,
             message: message.into(),
+            diag: None,
+        }
+    }
+
+    pub fn from_diag(diag: yu_diag::Diag) -> Self {
+        Self {
+            exit: EXIT_FAIL,
+            message: diag.to_string(),
+            diag: Some(Box::new(diag)),
         }
     }
 
@@ -68,6 +78,12 @@ impl std::fmt::Display for Failure {
 impl From<String> for Failure {
     fn from(value: String) -> Self {
         Self::runtime(value)
+    }
+}
+
+impl From<yu_diag::Diag> for Failure {
+    fn from(value: yu_diag::Diag) -> Self {
+        Self::from_diag(value)
     }
 }
 

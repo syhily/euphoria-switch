@@ -168,7 +168,11 @@ pub(super) fn compositor_oracle_z_reinsert_group_opaque_and_clipping_gpu() {
         return;
     }
     let (store, frame_z, frame_g) = compositor_oracle_scenario();
-    let mut renderer = yu_render::wgpu::WgpuRenderer::new(store).unwrap();
+    let mut renderer = yu_render::wgpu::WgpuRenderer::new_with_context(
+        store,
+        yu_render::wgpu::test_gpu_context().expect("gpu adapter available"),
+    )
+    .unwrap();
     let out_z = renderer.render_frame(&frame_z).unwrap().surface;
     let out_g = renderer.render_frame(&frame_g).unwrap().surface;
     assert_compositor_oracle_pixels(&out_z, &out_g);

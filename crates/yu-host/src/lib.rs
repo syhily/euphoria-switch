@@ -18,23 +18,22 @@ pub use run::run;
 pub const SWITCH_DATA_ROOT: &str = "sdmc:/switch/euphoria/game";
 pub const SWITCH_ROMFS_DATA_ROOT: &str = "romfs:/game";
 pub const SWITCH_SAVE_ROOT: &str = "save:/";
-pub(crate) fn host_fonts() -> [std::sync::Arc<Vec<u8>>; 3] {
-    static FONTS: std::sync::OnceLock<[std::sync::Arc<Vec<u8>>; 3]> = std::sync::OnceLock::new();
-    FONTS
-        .get_or_init(|| {
-            [
-                std::sync::Arc::new(
-                    include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../switch/fonts/MiSans.ttf")).to_vec(),
-                ),
-                std::sync::Arc::new(
-                    include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../switch/fonts/OPPOSans.ttf")).to_vec(),
-                ),
-                std::sync::Arc::new(
-                    include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../switch/fonts/OPPOSerif.ttf")).to_vec(),
-                ),
-            ]
-        })
-        .clone()
+
+pub(crate) fn host_fonts() -> Vec<std::sync::Arc<Vec<u8>>> {
+    const FONT_NAMES: [&str; 3] = ["MiSans.ttf", "OPPOSans.ttf", "OPPOSerif.ttf"];
+    const ROOTS: [&str; 3] = ["romfs:/fonts", "sdmc:/switch/euphoria/fonts", "switch/fonts"];
+    let mut fonts = Vec::new();
+    for name in FONT_NAMES {
+        let found = ROOTS
+            .iter()
+            .map(|root| std::path::Path::new(root).join(name))
+            .find(|path| path.is_file())
+            .and_then(|path| std::fs::read(path).ok());
+        if let Some(bytes) = found {
+            fonts.push(std::sync::Arc::new(bytes));
+        }
+    }
+    fonts
 }
 
 #[cfg(target_os = "horizon")]

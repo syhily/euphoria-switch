@@ -1,6 +1,7 @@
 mod parser;
 use std::fmt::Write as _;
 
+use parser::JsonError;
 use parser::Parser;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -60,7 +61,7 @@ pub(crate) fn bytes_from_string(s: &str) -> Result<Vec<u8>, String> {
     Ok(out)
 }
 
-pub(crate) fn parse(input: &str) -> Result<Json, String> {
+pub(crate) fn parse(input: &str) -> Result<Json, JsonError> {
     let mut p = Parser {
         bytes: input.as_bytes(),
         src: input,
@@ -69,7 +70,7 @@ pub(crate) fn parse(input: &str) -> Result<Json, String> {
     let v = p.value()?;
     p.ws();
     if p.pos != p.bytes.len() {
-        return Err(format!("trailing data at byte {}", p.pos));
+        return Err(JsonError::at(p.pos, "trailing data".to_string()));
     }
     Ok(v)
 }

@@ -124,7 +124,11 @@ pub(super) fn cgact_pixels_against_vectors(gpu: bool) {
             panic!("{name}: probe snapshot missing");
         };
         let image = if gpu {
-            let mut renderer = yu_render::wgpu::WgpuRenderer::new(store).unwrap();
+            let mut renderer = yu_render::wgpu::WgpuRenderer::new_with_context(
+                store,
+                yu_render::wgpu::test_gpu_context().expect("gpu adapter available"),
+            )
+            .unwrap();
             renderer.render_frame(&gfx.frame()).unwrap();
             renderer
                 .read_snapshot(id)
@@ -279,7 +283,11 @@ pub(super) fn gpu_cgact_saido_covers_full_set_domain() {
     if !yu_render::wgpu::gpu_adapter_available() {
         return;
     }
-    let mut renderer = yu_render::wgpu::WgpuRenderer::new(cgact_saido_store()).unwrap();
+    let mut renderer = yu_render::wgpu::WgpuRenderer::new_with_context(
+        cgact_saido_store(),
+        yu_render::wgpu::test_gpu_context().expect("gpu adapter available"),
+    )
+    .unwrap();
     for set in [0, 32, 127, 128, 129, 200, 255, 256] {
         let gfx = cgact_saido_state(set);
         assert_eq!(

@@ -25,6 +25,7 @@ pub use device::DeviceOptions;
 pub use device::GpuBackend;
 pub use device::GpuContext;
 pub use device::gpu_adapter_available;
+pub use device::test_gpu_context;
 pub use readback::ReadbackCache;
 pub use textures::GpuTexture;
 pub use textures::RenderTarget;

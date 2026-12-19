@@ -141,7 +141,11 @@ pub(super) fn gpu_screen_group_image_ops_preserve_visible_layers() {
     if !yu_render::wgpu::gpu_adapter_available() {
         return;
     }
-    let mut renderer = yu_render::wgpu::WgpuRenderer::new(cgact_transition_store()).unwrap();
+    let mut renderer = yu_render::wgpu::WgpuRenderer::new_with_context(
+        cgact_transition_store(),
+        yu_render::wgpu::test_gpu_context().expect("gpu adapter available"),
+    )
+    .unwrap();
     let gfx = screen_group_image_op_state();
     let out = renderer.render_frame(&gfx.frame()).unwrap();
     check_screen_group_image_ops(&gfx.frame(), &out.surface);

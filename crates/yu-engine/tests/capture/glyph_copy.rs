@@ -146,7 +146,11 @@ pub(super) fn plain_text_copy_gpu() {
     }
     for copy in ["COPY", "COPY2"] {
         let (frame, id, expected) = frozen_plain_text(copy);
-        let mut renderer = yu_render::wgpu::WgpuRenderer::new(glyph_store()).unwrap();
+        let mut renderer = yu_render::wgpu::WgpuRenderer::new_with_context(
+            glyph_store(),
+            yu_render::wgpu::test_gpu_context().expect("gpu adapter available"),
+        )
+        .unwrap();
         renderer.set_defer_snapshots(false);
         renderer.render_frame_streaming(&frame).unwrap();
         assert_eq!(renderer.read_snapshot(id).unwrap().rgba, expected);
@@ -172,7 +176,11 @@ pub(super) fn cold_glyph_copy_gpu() {
     }
     for base in ["asset", "fill", "snapshot"] {
         for copy in ["COPY", "COPY2"] {
-            let mut renderer = yu_render::wgpu::WgpuRenderer::new(patch_store(&Surface::new(3, 2, PAPER))).unwrap();
+            let mut renderer = yu_render::wgpu::WgpuRenderer::new_with_context(
+                patch_store(&Surface::new(3, 2, PAPER)),
+                yu_render::wgpu::test_gpu_context().expect("gpu adapter available"),
+            )
+            .unwrap();
             renderer.set_defer_snapshots(false);
             let (frame, id, expected) = frozen_image_glyph(renderer.textures_mut(), base, copy);
             renderer.render_frame_streaming(&frame).unwrap();
@@ -200,7 +208,11 @@ pub(super) fn resident_glyph_copy_gpu() {
     }
     for base in ["asset", "fill", "snapshot"] {
         for copy in ["COPY", "COPY2"] {
-            let mut renderer = yu_render::wgpu::WgpuRenderer::new(glyph_store()).unwrap();
+            let mut renderer = yu_render::wgpu::WgpuRenderer::new_with_context(
+                glyph_store(),
+                yu_render::wgpu::test_gpu_context().expect("gpu adapter available"),
+            )
+            .unwrap();
             renderer.set_defer_snapshots(false);
             let (frame, id, expected) = frozen_image_glyph(renderer.textures_mut(), base, copy);
             renderer.render_frame_streaming(&frame).unwrap();
@@ -228,7 +240,11 @@ pub(super) fn gpu_glyph_copy_pixels() {
         return;
     }
     for base in ["asset", "fill", "snapshot"] {
-        let mut renderer = yu_render::wgpu::WgpuRenderer::new(glyph_store()).unwrap();
+        let mut renderer = yu_render::wgpu::WgpuRenderer::new_with_context(
+            glyph_store(),
+            yu_render::wgpu::test_gpu_context().expect("gpu adapter available"),
+        )
+        .unwrap();
         check_glyph_copy(base, |frame, id| {
             (
                 renderer.render_frame(frame).unwrap().surface,

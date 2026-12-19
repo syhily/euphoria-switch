@@ -19,7 +19,7 @@ jobs:
       - name: Install system packages
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libfreetype-dev pkg-config mesa-vulkan-drivers
+          sudo apt-get install -y --no-install-recommends libfreetype-dev pkg-config
       - name: Install Rust toolchain
         run: |
           rustup toolchain install nightly-2026-11-25 --profile minimal --component rustfmt,clippy,rust-src
@@ -44,8 +44,10 @@ jobs:
         run: |
           cargo run --locked -p yu-render --features backend-wgpu --bin shader-dksh-check -- switch/shaders
           cargo test --locked -p yu-render --features backend-wgpu --test shader_manifest
-      - name: Test workspace
-        run: cargo test --workspace --tests --locked --no-fail-fast
+      - name: Test workspace (fast profile, deterministic seeds)
+        run: cargo test --workspace --tests --profile fast --locked --no-fail-fast
+      - name: Test matrix 10,000 fixed seeds explicitly
+        run: YU_MATRIX_TIER=fixed cargo test -p yu-engine --profile fast --locked --test capture stateful_sequences -- --exact
 
   aot:
     runs-on: ubuntu-latest
@@ -77,6 +79,59 @@ jobs:
       - name: Test yu-vm with cfg(yu_aot)
         run: |
           YU_AOT_RS="$GITHUB_WORKSPACE/target/yu-native.rs" cargo test -p yu-vm --tests --locked --no-fail-fast
+
+  gpu-lavapipe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - name: Install system packages and Vulkan software driver
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libfreetype-dev pkg-config mesa-vulkan-drivers
+      - name: Install Rust toolchain
+        run: |
+          rustup toolchain install nightly-2026-11-25 --profile minimal
+          rustup default nightly-2026-11-25
+      - name: Cache cargo
+        uses: actions/cache@v5
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+          key: ${{ runner.os }}-cargo-${{ hashFiles('Cargo.lock') }}
+      - name: Test yu-render wgpu backend on Lavapipe
+        run: cargo test -p yu-render --features backend-wgpu --profile fast --locked --test wgpu -- --test-threads=2
+      - name: Test yu-engine capture GPU cases on Lavapipe
+        run: cargo test -p yu-engine --profile fast --locked --test capture -- gpu_ --test-threads=2
+
+  windows-check:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - name: Install Rust toolchain
+        run: |
+          rustup toolchain install nightly-2026-11-25 --profile minimal --component clippy
+          rustup default nightly-2026-11-25
+      - name: Cache cargo
+        uses: actions/cache@v5
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+          key: ${{ runner.os }}-cargo-${{ hashFiles('Cargo.lock') }}
+      - name: Clippy on Windows host target
+        run: cargo clippy -p yu-sound -p yu-vfs -p yu-host -p yu-engine -p yu-vm --all-targets --locked -- -D warnings
+
+  supply-chain:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: rustsec/audit-check@v2
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
 
   switch-cross-check:
     runs-on: ubuntu-latest

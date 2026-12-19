@@ -77,6 +77,9 @@ cargo run -q -p yu-translate --bin pack-translation -- \
   --output "$ROMFS/game/translate.json"
 cp "$ROOT/switch/sjis_ext.bin" "$ROMFS/game/sjis_ext.bin"
 
+mkdir -p "$ROMFS/fonts"
+cp "$ROOT/switch/fonts/"*.ttf "$ROMFS/fonts/"
+
 set -- -k "$KEYSET" --nologo --keygeneration=1 \
   --titleid="$TITLE_ID" \
   --nspdir="$DIST" --ncadir="$BUILD/nca" --tempdir="$BUILD/temp" --backupdir="$BUILD/backup" \

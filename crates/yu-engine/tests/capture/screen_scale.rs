@@ -31,11 +31,14 @@ pub(super) fn gpu_normal_mmx_matches_game_capture_within_fixed_pipeline_rounding
         1,
         |frame, store, pixels| {
             let _ = pixels;
-            yu_render::wgpu::WgpuRenderer::new(store)
-                .unwrap()
-                .render_frame(frame)
-                .unwrap()
-                .surface
+            yu_render::wgpu::WgpuRenderer::new_with_context(
+                store,
+                yu_render::wgpu::test_gpu_context().expect("gpu adapter available"),
+            )
+            .unwrap()
+            .render_frame(frame)
+            .unwrap()
+            .surface
         },
     );
 }
@@ -56,11 +59,14 @@ pub(super) fn gpu_normal_pixel_does_not_leak_source_red() {
                 .collect(),
         };
         let frame = patch_frame(4, 1, b"patch", 0, 256, yu_gfx::FilterMode::Point);
-        let screen = yu_render::wgpu::WgpuRenderer::new(patch_store(&pixels))
-            .unwrap()
-            .render_frame(&frame)
-            .unwrap()
-            .surface;
+        let screen = yu_render::wgpu::WgpuRenderer::new_with_context(
+            patch_store(&pixels),
+            yu_render::wgpu::test_gpu_context().expect("gpu adapter available"),
+        )
+        .unwrap()
+        .render_frame(&frame)
+        .unwrap()
+        .surface;
         outputs.push((0..4).map(|x| screen.pixel(x, 0).unwrap()).collect::<Vec<_>>());
     }
     for (before, after) in outputs[0].iter().zip(&outputs[1]) {
@@ -74,11 +80,14 @@ pub(super) fn gpu_screen_blend_pixels() {
         return;
     }
     check_blend_pixels_gpu_contract(|frame, pixels| {
-        yu_render::wgpu::WgpuRenderer::new(patch_store(pixels))
-            .unwrap()
-            .render_frame(frame)
-            .unwrap()
-            .surface
+        yu_render::wgpu::WgpuRenderer::new_with_context(
+            patch_store(pixels),
+            yu_render::wgpu::test_gpu_context().expect("gpu adapter available"),
+        )
+        .unwrap()
+        .render_frame(frame)
+        .unwrap()
+        .surface
     });
 }
 
@@ -121,10 +130,13 @@ pub(super) fn gpu_screen_scale_pixels() {
         return;
     }
     check_scale_pixels(|frame, pixels| {
-        yu_render::wgpu::WgpuRenderer::new(patch_store(pixels))
-            .unwrap()
-            .render_frame(frame)
-            .unwrap()
-            .surface
+        yu_render::wgpu::WgpuRenderer::new_with_context(
+            patch_store(pixels),
+            yu_render::wgpu::test_gpu_context().expect("gpu adapter available"),
+        )
+        .unwrap()
+        .render_frame(frame)
+        .unwrap()
+        .surface
     });
 }

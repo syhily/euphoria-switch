@@ -195,7 +195,11 @@ pub(super) fn gpu_copy_clips_and_preserves_alpha() {
     }
     check_crops(|rect, pixels, expected| {
         let (gfx, id) = cropped_copy(rect, b"src");
-        let mut renderer = yu_render::wgpu::WgpuRenderer::new(patch_store(pixels)).unwrap();
+        let mut renderer = yu_render::wgpu::WgpuRenderer::new_with_context(
+            patch_store(pixels),
+            yu_render::wgpu::test_gpu_context().expect("gpu adapter available"),
+        )
+        .unwrap();
         renderer.render_frame_streaming(&gfx.frame()).unwrap();
         assert_eq!(renderer.read_snapshot(id).unwrap().rgba, expected, "rect={rect:?}");
     });
