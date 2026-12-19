@@ -55,20 +55,17 @@ working; members that only sibling modules need are `pub(super)` or `pub(crate)`
 file after what it holds (`cg/apply.rs`, `frame/order.rs`, `handlers/control/loops.rs`), never
 after the type it implements (`vm.rs`, `gfx_state.rs`) or with a `_group` suffix; when a module
 only forwards to children, fold it into its parent instead of keeping an empty `impl` shell.
-Format-heavy sibling files (`ystb.rs`, `ycg.rs`, ...) are grouped under a namespace module that
-only declares them (`yu-format/src/script.rs`, `image.rs`, `movie.rs`, `save.rs`); a type that
-several sibling modules depend on (`FaceId`, `Clear`, `Entry`) lives in its own module so the
-dependents do not cycle. Files that are one generated table (`sysvar_abi/decls.rs`,
-`perf/scenario_defs.rs`), one bindgen dump (`yu-backend-deko3d/src/ffi.rs`) or one `hal` trait
-implementation stay whole and are listed with a reason in `tools/check_rust_layout.py`. Test
-crates follow the same rule: a large `tests/foo.rs` becomes `tests/foo/main.rs` plus themed
-`tests/foo/<topic>_tests.rs` files, and shared helpers stay in the crate root as `pub` items.
+Per-format siblings sit under a namespace module (`yu-format/src/script.rs`, `image.rs`,
+`movie.rs`, `save.rs`), and a type several siblings need (`FaceId`, `Clear`) gets its own module
+so they do not cycle. Test crates follow the same rule: a large `tests/foo.rs` becomes
+`tests/foo/main.rs` plus themed `tests/foo/<topic>_tests.rs` files, and shared helpers stay in
+the crate root as `pub` items.
 
 `python3 tools/check_rust_layout.py` (also run by the pre-commit hook) enforces the layout: no
 test code under `src/`, no direct `reverse/evidence` path outside `yu-test-support`, and a
 300-line limit for handwritten `.rs` files in `src/` and `tests/`. Files that still exceed the
-limit are listed explicitly in the script's exemption lists; split one, then remove its entry.
-Generated files and FFI bindings are listed individually in `tools/check_rust_layout.py`.
+limit are listed explicitly in the script's exemption lists, each with its reason (data table,
+bindgen output, single `hal` trait impl); split one, then remove its entry.
 
 For the desktop save/load smoke test, run from the repository root with local game data and a Metal or GL adapter. It uses a temporary save directory under `target/`, checks the on-disk thumbnail against the full-resolution scene frozen when the menu opens, restarts the engine, loads the first player slot and checks scenario progress and text.
 

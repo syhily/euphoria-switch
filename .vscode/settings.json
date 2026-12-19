@@ -3,6 +3,7 @@
         "armv",
         "averne",
         "backupdir",
+        "bindgen",
         "buildtype",
         "cflags",
         "cgact",
