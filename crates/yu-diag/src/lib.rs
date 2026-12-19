@@ -6,4 +6,3 @@ pub use diag::Loc;
 pub use diag::Severity;
 
 pub mod code;
-mod json;

@@ -48,7 +48,6 @@ impl GfxState {
             "SX" => Value::Int(self.style.size_x),
             "SY" => Value::Int(self.style.size_y),
 
-            "SIZE" => Value::Int(self.style.size_y),
             "BOLD" => Value::Int(i64::from(self.style.bold)),
             "ANTIALIASING" => Value::Int(i64::from(self.style.antialias)),
             "DRAWMODE" => Value::Int(self.style.draw_mode),

@@ -52,21 +52,6 @@ impl ImageFormat {
         }
     }
 
-    pub fn from_code_v500(code: u8) -> Self {
-        match code {
-            1 => Self::Bmp,
-            2 => Self::Png,
-            3 => Self::Jpg,
-            4 => Self::Gif,
-            5 => Self::Ydg,
-            6 => Self::Webp,
-            7 => Self::Jxl,
-            8 => Self::Qoi,
-            9 => Self::Avif,
-            other => Self::Other(other),
-        }
-    }
-
     pub fn extension(self) -> Option<&'static str> {
         match self {
             Self::Png => Some(".png"),

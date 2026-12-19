@@ -16,7 +16,6 @@ use crate::layer::TextureRef;
 use crate::path;
 use crate::state::FrozenVersion;
 use crate::state::GfxState;
-use crate::state::query::int_arg;
 use crate::state::text::TextSurface;
 
 impl GfxState {
@@ -45,22 +44,16 @@ impl GfxState {
 
     pub fn apply_cgend(&mut self, args: &[ArgValue]) {
         let mut id: Option<&[u8]> = None;
-        let mut idno: Option<i64> = None;
         for a in args {
             let Some(name) = self.cgend_names.get(usize::from(a.slot)).cloned().flatten() else {
                 self.arg_slot_missing("CGEND", a.slot);
                 continue;
             };
-            match &*name {
-                "ID" => match &a.value {
+            if &*name == "ID" {
+                match &a.value {
                     Value::Str(b) => id = Some(b.as_slice()),
                     _ => self.arg_type("CGEND", "ID", "string", &a.value),
-                },
-                "IDNO" => match int_arg(&a.value) {
-                    Some(n) => idno = Some(n),
-                    None => self.arg_type("CGEND", "IDNO", "integer", &a.value),
-                },
-                _ => {}
+                }
             }
         }
         let Some(id) = id else {
@@ -71,7 +64,7 @@ impl GfxState {
             return;
         };
         let mut path_buf = smallvec::SmallVec::<[u8; 64]>::new();
-        path::normalize_into(id, idno, id.ends_with(b"/"), &mut path_buf);
+        path::normalize_into(id, None, id.ends_with(b"/"), &mut path_buf);
         if path::space_error(id) {
             self.push_diag(
                 "CGEND",

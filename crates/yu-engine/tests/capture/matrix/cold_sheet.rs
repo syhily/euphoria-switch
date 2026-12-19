@@ -88,7 +88,7 @@ pub(super) fn cold_sheet_cases(runner: &mut Runner) {
         bridge.connect_glyph_loader(&mut gfx);
         gfx.set_asset_size(b"A", SizeU32 { width: 513, height: 3 });
         let apply = |gfx: &mut GfxState, step| {
-            gfx.consume_events(&[event(&runner.table, 1, step)]);
+            gfx.on_event(&(event(&runner.table, 1, step)));
             check_state(gfx).unwrap_or_else(|err| panic!("{step:?}: {err:?}"));
         };
         apply(&mut gfx, Create(0));
@@ -125,12 +125,14 @@ pub(super) fn cold_sheet_cases(runner: &mut Runner) {
         output[4..12].copy_from_slice(&[110, 180, 253, 255, 6, 36, 253, 255]);
         model.layers[2] = Some(output);
         runner.render(&gfx.frame(), &model, &gfx).unwrap();
-        gfx.consume_events(&[
+        for ev in [
             VmEvent::FrameStart { frame: 2 },
             event(&runner.table, 2, End(1)),
             event(&runner.table, 2, End(2)),
             VmEvent::FrameEnd { frame: 2 },
-        ]);
+        ] {
+            gfx.on_event(&ev);
+        }
         assert!(gfx.frame().frozen_pixels.is_empty());
     }
 }
@@ -154,7 +156,7 @@ fn failed_meido_does_not_replay_on_rebound_pixels() {
     let bridge = invalid_sheet(&mut gfx);
     let send = |gfx: &mut GfxState, steps: &[Step]| {
         for &step in steps {
-            gfx.consume_events(&[event(&table, 1, step)]);
+            gfx.on_event(&(event(&table, 1, step)));
         }
     };
     send(
@@ -212,7 +214,7 @@ fn cold_sheet_failure_preserves_target_until_rebind() {
         Modify(1, Paint(3, 0xff0c2436, None)),
         copy,
     ] {
-        gfx.consume_events(&[event(&table, 1, step)]);
+        gfx.on_event(&(event(&table, 1, step)));
     }
     assert!(gfx.copies().is_empty());
     assert!(
@@ -229,7 +231,7 @@ fn cold_sheet_failure_preserves_target_until_rebind() {
         .textures_mut()
         .insert_rgba(b"A", 2, 1, [OTHER, INK].concat());
     for step in [End(0), Create(0), Show(0, false), copy] {
-        gfx.consume_events(&[event(&table, 1, step)]);
+        gfx.on_event(&(event(&table, 1, step)));
     }
     assert_eq!(capture.capture(&gfx, b"B").unwrap().unwrap().rgba, INK);
     assert!(gfx.copies().is_empty());

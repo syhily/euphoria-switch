@@ -29,7 +29,6 @@ pub use frame::TextureFilter;
 pub use frame::Viewport;
 pub use frame::WindowState;
 pub use frame::probe_order_from_codes;
-pub use frame::probe_order_from_codes_v500;
 pub use host::GfxHost;
 pub use host::LayerCapture;
 pub use layer::Affine;

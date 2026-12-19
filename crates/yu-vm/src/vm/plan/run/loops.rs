@@ -184,7 +184,6 @@ impl Vm {
                 let Some(index) = self.store.scalar_int(VarRef::new(VarSpace::At, pos)) else {
                     return Ok(None);
                 };
-                self.prof.varact_calls = self.prof.varact_calls.saturating_add(1);
                 self.store.shift_1d(var, index.max(0) as usize, push)?;
                 Ok(Some(StepOutcome::Continue))
             }

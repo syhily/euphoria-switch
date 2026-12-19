@@ -17,11 +17,6 @@ impl Vm {
         let mut set: Option<yu_model::expr::LValue> = None;
         let mut op: Option<(u8, i64)> = None;
 
-        let sjis_inert = self.semantics().varinfo_sjis == crate::semantics::SjisCodeMode::Inert;
-
-        let utf8_active = self.script_text_codec(st.script_id) == yu_format::Codec::Utf8;
-        let mut inert_stub: Option<&'static str> = None;
-
         let mut flags: smallvec::SmallVec<[(u8, i64); 8]> = smallvec::SmallVec::new();
         for w in &cmd.windows {
             if w.rec.length == 0 {
@@ -36,18 +31,7 @@ impl Vm {
                         flags.push((slot, n));
 
                         let name = varinfo_names.get(usize::from(slot)).map(String::as_str);
-                        let is_helper = matches!(name, Some("INT" | "FLT" | "STR" | "NO" | "NO2"))
-                            || (name == Some("UTF8CODE") && !utf8_active)
-                            || (sjis_inert && name == Some("SJISCODE"));
-                        if n != 0 {
-                            match name {
-                                Some("SJISCODE") if sjis_inert => inert_stub = Some("VARINFO.SJISCODE"),
-                                Some("UTF8CODE") if !utf8_active => inert_stub = Some("VARINFO.UTF8CODE"),
-
-                                Some("NO2") => inert_stub = Some("VARINFO.NO2"),
-                                _ => {}
-                            }
-                        }
+                        let is_helper = matches!(name, Some("INT" | "FLT" | "STR" | "NO"));
                         if op.is_none() && n != 0 && !is_helper {
                             op = Some((slot, n));
                         }
@@ -58,17 +42,6 @@ impl Vm {
         let (slot, _) = match op {
             Some(op) => op,
             None => {
-                if let Some(name) = inert_stub {
-                    let detail = if name == "VARINFO.NO2" {
-                        "VARINFO: NO2 is STRFIRST's end-index subordinate; when it appears alone\
-                         no query entry; aligned to no-op (v555 REA 0x455200)"
-                    } else {
-                        "VARINFO: the official 0.495 handler does not read that slot (0x456050..0x456ae4 for \
-                         0x68416f/0x684170 have zero references), aligned to no-op (no-manual; REA)"
-                    };
-                    self.report_aligned_stub(name, detail);
-                    return Ok(StepOutcome::Continue);
-                }
                 return Err(diag::fatal(
                     code::rt::CMD_SLOT,
                     Boundary::Script,

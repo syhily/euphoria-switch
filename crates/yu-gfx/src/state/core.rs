@@ -4,7 +4,6 @@ use std::rc::Rc;
 
 use rustc_hash::FxHashMap;
 use yu_format::Codec;
-use yu_model::event::VmEvent;
 use yu_model::value::Value;
 
 use crate::error;
@@ -122,8 +121,6 @@ pub struct GfxState {
 
     pub(super) menu_names: Vec<Option<std::rc::Rc<str>>>,
 
-    pub(super) idno_alias: bool,
-
     pub(super) menu: BTreeMap<Vec<u8>, MenuEntry>,
 
     pub windows: BTreeMap<u8, WindowState>,
@@ -131,6 +128,7 @@ pub struct GfxState {
     pub(super) asset_sizes: FxHashMap<Vec<u8>, SizeU32>,
 
     pub(super) movie_metas: FxHashMap<Vec<u8>, MovieInfo>,
+    pub(super) ymv_info: Option<MovieInfo>,
 
     pub(super) movie_overlay: Option<MovieOverlay>,
 
@@ -240,11 +238,6 @@ impl GfxState {
     }
     pub(super) fn payload_codec(&self, _bytes: &[u8]) -> Codec {
         self.text_codec
-    }
-    pub fn consume_events(&mut self, events: &[VmEvent]) {
-        for ev in events {
-            self.on_event(ev);
-        }
     }
     pub(super) fn invalidate_frame(&self) {
         self.screen_contract_epoch

@@ -18,20 +18,9 @@ use crate::state::query::int_arg;
 impl GfxState {
     pub(crate) fn query_ymvinfo(&self, args: &[ArgValue]) -> Result<Value, Diag> {
         let resolved = self.params.resolve("YMVINFO", args);
-        let mut id: Option<Vec<u8>> = None;
-        let mut idno: Option<i64> = None;
         let mut flags: BTreeMap<&str, i64> = BTreeMap::new();
         for r in resolved {
             match r.name {
-                Some("ID") => match r.value {
-                    Value::Str(b) => id = Some(b.clone()),
-                    _ => return Err(arg_type_diag("YMVINFO", "ID", "string")),
-                },
-                Some("IDNO") => match int_arg(r.value) {
-                    Some(n) => idno = Some(n),
-                    None => return Err(arg_type_diag("YMVINFO", "IDNO", "integer")),
-                },
-
                 Some("LET") => {}
                 Some(name) => {
                     let Some(v) = int_arg(r.value) else {
@@ -54,41 +43,26 @@ impl GfxState {
             .into_iter()
             .find(|name| flags.contains_key(name));
         let Some(flag) = flag else {
-            return Err(error::unimplemented(
-                error::code::INFO_MULTI,
-                "YMVINFO given no query field",
-            ));
-        };
-        let Some(id) = id else {
-            return Err(error::recoverable(error::code::ARG_MISSING, "YMVINFO missing ID"));
+            return Ok(Value::Int(0));
         };
 
-        let value = self
-            .nodes
-            .get(&path::normalize(&id, idno, false).path)
-            .and_then(|n| n.layer.movie.as_ref())
-            .map_or(0i64, |m| match flag {
-                "NUM" => i64::from(m.info.frames),
-                "SX" => i64::from(m.info.width),
-                "SY" => i64::from(m.info.height),
-                _ => i64::from(m.info.fps),
-            });
+        let value = self.ymv_info.map_or(0i64, |info| match flag {
+            "NUM" => i64::from(info.frames),
+            "SX" => i64::from(info.width),
+            "SY" => i64::from(info.height),
+            _ => i64::from(info.fps),
+        });
         Ok(Value::Int(value))
     }
 
     pub(crate) fn movie_layer(&mut self, command: &str, args: &[ArgValue]) -> Option<(LayerId, Vec<(String, Value)>)> {
         let mut id: Option<Vec<u8>> = None;
-        let mut idno: Option<i64> = None;
         let mut rest: Vec<(String, Value)> = Vec::new();
         for r in self.resolved_owned(command, args) {
             match r.name.as_deref() {
                 Some("ID") => match &r.value {
                     Value::Str(b) => id = Some(b.clone()),
                     _ => self.arg_type(command, "ID", "string", &r.value),
-                },
-                Some("IDNO") => match int_arg(&r.value) {
-                    Some(n) => idno = Some(n),
-                    None => self.arg_type(command, "IDNO", "integer", &r.value),
                 },
                 Some(name) => rest.push((name.to_string(), r.value.clone())),
                 None => self.arg_slot_missing(command, r.slot),
@@ -104,7 +78,7 @@ impl GfxState {
             );
             return None;
         };
-        Some((path::normalize(&id, idno, false).path, rest))
+        Some((path::normalize(&id, None, false).path, rest))
     }
 
     pub(crate) fn movie_value(
@@ -183,6 +157,7 @@ impl GfxState {
                 info,
                 frame: frame_idx,
             });
+            self.ymv_info = Some(info);
             layer.texture = TextureRef::Movie {
                 asset,
                 frame: frame_idx,
@@ -223,30 +198,24 @@ impl GfxState {
         self.reset_movie_surface(&path);
     }
 
-    pub(crate) fn apply_ymvend(&mut self, args: &[ArgValue]) {
-        let Some((path, _rest)) = self.movie_layer("YMVEND", args) else {
-            return;
-        };
-        let Some(node) = self.nodes.get_mut(&path) else {
-            self.push_diag(
-                "YMVEND",
-                error::recoverable(
-                    error::code::LAYER_MISSING,
-                    format!("YMVEND target layer `{}` does not exist", path.display()),
-                ),
-            );
-            return;
-        };
-        if node.layer.movie.is_none() {
-            return;
+    pub(crate) fn apply_ymvend(&mut self, _args: &[ArgValue]) {
+        self.ymv_info = None;
+        let paths: Vec<LayerId> = self
+            .nodes
+            .iter()
+            .filter(|(_, node)| node.layer.movie.is_some())
+            .map(|(path, _)| path.clone())
+            .collect();
+        for path in paths {
+            if let Some(node) = self.nodes.get_mut(&path) {
+                let layer = Rc::make_mut(&mut node.layer);
+                layer.movie = None;
+                layer.texture = TextureRef::None;
+                layer.fill = None;
+                layer.display_rect = None;
+                layer.reset_status();
+            }
+            self.reset_movie_surface(&path);
         }
-
-        let layer = Rc::make_mut(&mut node.layer);
-        layer.movie.take();
-        layer.texture = TextureRef::None;
-        layer.fill = None;
-        layer.display_rect = None;
-        layer.reset_status();
-        self.reset_movie_surface(&path);
     }
 }

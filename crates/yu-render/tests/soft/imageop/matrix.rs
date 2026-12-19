@@ -101,7 +101,7 @@ fn cgact_matrix_vectors_match_the_handler() {
             [9, 19, 29, 39],
         ]),
     };
-    let out = yu_gfx::surface::rotation::apply_new(&src, 90);
+    let out = yu_gfx::surface::rotation::rotated(&src, 90);
     assert_eq!((out.width, out.height), (3, 3));
     assert_eq!(pixels(&out.rgba), expected("rotation_90.state.pixels"));
 

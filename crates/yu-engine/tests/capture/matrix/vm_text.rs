@@ -4,7 +4,6 @@ use std::sync::Arc;
 
 use yu_engine::capture::GfxCapture;
 use yu_format::Codec;
-use yu_format::script::ystb::Layout;
 use yu_format::script::ystb::Segments;
 use yu_gfx::GfxConfig;
 use yu_gfx::GfxHost;
@@ -48,7 +47,6 @@ pub(super) fn variable(var: VarRef, op: u8) -> Vec<u8> {
 fn script(table: &YscmTable, id: u32, var: VarRef, target: VarRef) -> ScriptFile {
     let mut code = Segments {
         version: table.version,
-        layout: Layout::V5,
         count: 0,
         inst: vec![],
         args_index: vec![],
@@ -56,7 +54,6 @@ fn script(table: &YscmTable, id: u32, var: VarRef, target: VarRef) -> ScriptFile
         line_numbers: vec![],
         tail_word: 0,
         trailing: vec![],
-        code_offsets: vec![],
     };
     let mut emit = |name: &str, args: &[(&str, Vec<u8>)]| {
         let opcode = u8::try_from(table.index_of(name).unwrap()).unwrap();

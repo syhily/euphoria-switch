@@ -72,8 +72,7 @@ pub fn draw_image(
             image,
             left as i64,
             top as i64,
-            flip_x,
-            flip_y,
+            FlipMode::from_bools(flip_x, flip_y),
             layer_a,
             pixel_alpha,
             (clip_x0, clip_y0, clip_x1, clip_y1),
@@ -188,17 +187,45 @@ pub fn draw_image(
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FlipMode {
+    None,
+    Horizontal,
+    Vertical,
+    Both,
+}
+
+impl FlipMode {
+    pub const fn from_bools(flip_x: bool, flip_y: bool) -> Self {
+        match (flip_x, flip_y) {
+            (false, false) => Self::None,
+            (true, false) => Self::Horizontal,
+            (false, true) => Self::Vertical,
+            (true, true) => Self::Both,
+        }
+    }
+
+    pub const fn axes(self) -> (bool, bool) {
+        match self {
+            Self::None => (false, false),
+            Self::Horizontal => (true, false),
+            Self::Vertical => (false, true),
+            Self::Both => (true, true),
+        }
+    }
+}
+
 pub fn draw_direct_normal(
     dst: &mut Surface,
     image: ImageRef<'_>,
     left: i64,
     top: i64,
-    flip_x: bool,
-    flip_y: bool,
+    flip: FlipMode,
     layer_a: i16,
     pixel_alpha: bool,
     clip: (i64, i64, i64, i64),
 ) {
+    let (flip_x, flip_y) = flip.axes();
     let (clip_x0, clip_y0, clip_x1, clip_y1) = clip;
     let src_stride = image.width as usize;
     let dst_stride = dst.width as usize;

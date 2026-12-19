@@ -23,6 +23,7 @@ use crate::vm::plan::VarInfoKind;
 use crate::vm::plan::VarInfoPlan;
 use crate::vm::plan::wire::record;
 use crate::vm::plan::wire::variants;
+use crate::vm::plan::wire::variants_impl;
 
 #[derive(Default)]
 pub struct WindowPlans {
@@ -122,7 +123,7 @@ record!(ScriptBuilder {
     windows
 });
 variants!(ParamTy {0=>Int,1=>Float,2=>Str,3=>Raw});
-variants!(ExprRef {0=>Const(n),1=>Var(v),2=>Code{start,len}});
+variants_impl!(ExprRef {0=>Const(n),1=>Var(v),2=>Code{start,len}}; _ => panic!("non-wire expr ref"));
 variants!(StrPart {0=>Lit(n),1=>Var(v),2=>Arr1(v,i),3=>Pstr(i),4=>Rstr(i),5=>Tstr(i),6=>Int(i)});
 variants!(CallArgExpr {0=>Int(n),1=>StrLit(span),2=>StrVar(var),3=>StrParts{start,len}});
 variants!(LoopFillValue {0=>Int(n),1=>Str(span)});
@@ -138,7 +139,7 @@ variants!(ExprOp {
     23=>StrArr1EqLit{var,span,ne},24=>StrArr1EqVar{arr,var,ne},25=>StrArr1EqArr1{lhs,rhs,ne},
     26=>StrSysEqLit{which,span,ne},27=>StrSysEqVar{which,var,ne},
 });
-variants!(Plan {
+variants_impl!(Plan {
     0=>Generic,1=>Noop,2=>IfEnd,3=>IfBlend,4=>LoopEnd,5=>ElseAlways,
     6=>If{cond,else_pc,end_pc,fused_end_opcode},7=>ElseCond{cond,next_pc},8=>LoopInf{end_pc},9=>Loop{limit,end_pc},
     10=>LoopFill(index),11=>TransferRow{src,dst,src_row,dst_row,strings,count,assign,end},
@@ -148,13 +149,13 @@ variants!(Plan {
     22=>Cg{id_start,id_len,idno_start,idno_len,args_start,args_len,file_slot},23=>Go(label),24=>Gosub(index),
     25=>Return{rets_start,rets_len},26=>VarInfo(index),27=>Shift{var,pos,push},
     28=>CgAct(index),
-});
+}; _ => panic!("non-wire plan variant"));
 
 pub(super) fn abi(vm: &Vm) -> String {
     let boot = &vm.tables.boot;
     let mut data = format!(
         "YUIR3:{:?}:{:?}:{:?}:{:?}",
-        vm.script_codec, vm.semantics, boot.yscm.commands, boot.sysvars.decls
+        vm.script_codec, boot.yscm.version, boot.yscm.commands, boot.sysvars.decls
     )
     .into_bytes();
     for label in boot.labels.iter() {

@@ -57,18 +57,20 @@ fn copy2_freezes_the_copy_independently_of_the_source() {
         };
     }
     let slot = |n: &str| table.params("CGACT").unwrap().iter().position(|p| p.name == n).unwrap() as u8;
-    state.consume_events(&[VmEvent::DomainCall {
-        frame: 1,
-        domain: Domain::Graphics,
-        name: "CGACT".into(),
-        args: vec![
-            ArgValue::new(slot("ID"), Value::Str(b"A".to_vec())),
-            ArgValue::new(slot("ID2"), Value::Str(b"B".to_vec())),
-            ArgValue::new(slot("COPY2"), Value::Int(1)),
-        ],
-        script: None,
-        pc: None,
-    }]);
+    state.on_event(
+        &(VmEvent::DomainCall {
+            frame: 1,
+            domain: Domain::Graphics,
+            name: "CGACT".into(),
+            args: vec![
+                ArgValue::new(slot("ID"), Value::Str(b"A".to_vec())),
+                ArgValue::new(slot("ID2"), Value::Str(b"B".to_vec())),
+                ArgValue::new(slot("COPY2"), Value::Int(1)),
+            ],
+            script: None,
+            pc: None,
+        }),
+    );
     let TextureRef::Snapshot(id) = state.nodes[&b].layer.texture else {
         panic!(
             "COPY2 must leave ID2 on a frozen snapshot: {:?}",
@@ -157,14 +159,16 @@ fn copy2_region_boundaries_match_0474_vectors() {
             ev.push(ArgValue::new(slot("Y2"), Value::Int(*y2)));
         }
         ev.push(ArgValue::new(slot("COPY2"), Value::Int(1)));
-        state.consume_events(&[VmEvent::DomainCall {
-            frame: 1,
-            domain: Domain::Graphics,
-            name: "CGACT".into(),
-            args: ev,
-            script: None,
-            pc: None,
-        }]);
+        state.on_event(
+            &(VmEvent::DomainCall {
+                frame: 1,
+                domain: Domain::Graphics,
+                name: "CGACT".into(),
+                args: ev,
+                script: None,
+                pc: None,
+            }),
+        );
         state
     };
     for (key, region, same_layer) in [
@@ -200,18 +204,20 @@ fn copy2_region_boundaries_match_0474_vectors() {
         };
     }
     let slot = |n: &str| table.params("CGACT").unwrap().iter().position(|p| p.name == n).unwrap() as u8;
-    state.consume_events(&[VmEvent::DomainCall {
-        frame: 1,
-        domain: Domain::Graphics,
-        name: "CGACT".into(),
-        args: vec![
-            ArgValue::new(slot("ID"), Value::Str(b"A".to_vec())),
-            ArgValue::new(slot("ID2"), Value::Str(b"B".to_vec())),
-            ArgValue::new(slot("COPY2"), Value::Int(1)),
-        ],
-        script: None,
-        pc: None,
-    }]);
+    state.on_event(
+        &(VmEvent::DomainCall {
+            frame: 1,
+            domain: Domain::Graphics,
+            name: "CGACT".into(),
+            args: vec![
+                ArgValue::new(slot("ID"), Value::Str(b"A".to_vec())),
+                ArgValue::new(slot("ID2"), Value::Str(b"B".to_vec())),
+                ArgValue::new(slot("COPY2"), Value::Int(1)),
+            ],
+            script: None,
+            pc: None,
+        }),
+    );
     let TextureRef::Snapshot(id) = state.nodes[&b].layer.texture else {
         panic!("copy2_1x1 onto B: COPY2 leaves a frozen snapshot");
     };

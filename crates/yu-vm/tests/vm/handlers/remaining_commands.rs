@@ -31,7 +31,7 @@ const COMMANDS: [&str; 21] = [
     "YMVEND",
 ];
 
-fn table_for(version: u32) -> Vec<HandlerKind> {
+fn table_for_474() -> Vec<HandlerKind> {
     let commands = (0..121u8)
         .map(|i| Command {
             name: COMMANDS
@@ -43,13 +43,13 @@ fn table_for(version: u32) -> Vec<HandlerKind> {
         })
         .collect();
     let yscm = YscmTable::from_format(CommandTable {
-        version,
+        version: 474,
         commands,
         messages: vec![Vec::new(); 37],
         key_table: Box::new([0u8; 256]),
     })
     .expect("synthetic yscm");
-    build_handler_table(&yscm, &yu_vm::semantics::SemanticProfile::from_yscm_version(version))
+    build_handler_table(&yscm)
 }
 
 #[test]
@@ -132,21 +132,10 @@ fn remaining_commands_match_on_both_builds() {
         assert_eq!(get(&sdk, &format!("{base}external")), "null");
         assert_eq!(get(&sdk, &format!("{base}vars.0")), "-999");
     }
-    for version in [495, 555] {
-        let table = table_for(version);
-        for name in ["S_INT", "S_FLT", "S_STR"] {
-            let kind = table[COMMANDS.iter().position(|c| *c == name).unwrap()];
-            assert!(
-                matches!(kind, HandlerKind::Noop),
-                "v{version}: {name} is the runtime no-op"
-            );
-        }
-        for (i, name) in COMMANDS.iter().enumerate() {
-            assert!(
-                !matches!(table[i], HandlerKind::Unknown | HandlerKind::ScriptError),
-                "v{version}: {name} has a handler"
-            );
-        }
+    let table = table_for_474();
+    for name in ["S_INT", "S_FLT", "S_STR"] {
+        let kind = table[COMMANDS.iter().position(|c| *c == name).unwrap()];
+        assert!(matches!(kind, HandlerKind::Noop));
     }
     assert_eq!(get(&sdk, "END.(none).global_write_count"), "1");
     assert_eq!(get(&sdk, "END.(none).global_writes.0.addr"), "\"0x7e05e8\"");

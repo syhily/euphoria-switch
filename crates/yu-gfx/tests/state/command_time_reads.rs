@@ -112,8 +112,8 @@ fn cginfo_on_a_missing_layer_answers_zero_for_every_field() {
             .unwrap() as u8
     };
     for field in [
-        "EXIST", "E", "A", "T", "TID", "TA", "X", "Y", "Z", "MODE", "SX", "SY", "FX", "FY", "FBX", "FBY", "FEX", "FEY",
-        "FEZ", "TEX", "ONMOUSE", "ONMOUSE2", "ONMOUSE3", "COLOR", "TRIM", "LINT", "LINT2",
+        "EXIST", "E", "A", "T", "TA", "X", "Y", "Z", "MODE", "SX", "SY", "ONMOUSE", "ONMOUSE2", "ONMOUSE3", "COLOR",
+        "TRIM", "LINT", "LINT2",
     ] {
         let args = vec![
             ArgValue::new(slot("ID"), Value::Str(b":/W0/absent".to_vec())),

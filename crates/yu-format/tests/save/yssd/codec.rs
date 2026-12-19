@@ -1,10 +1,7 @@
 use yu_format::code;
-use yu_format::container::u32_at;
-use yu_format::save::yssd::BlockCodec;
 use yu_format::save::yssd::DEFAULT_OFFSET_TABLE_LEN;
 use yu_format::save::yssd::DEFAULT_TABLE_END;
-use yu_format::save::yssd::YssdLayout;
-use yu_format::save::yssd::YssdLegacyWriter;
+use yu_format::save::yssd::VERSION;
 use yu_format::save::yssd::YssdSave;
 use yu_format::save::yssd::YssdValue;
 use yu_format::save::yssd::YssdValueType;
@@ -12,21 +9,6 @@ use yu_format::save::yssd::YssdWriter;
 use yu_format::save::yssd::encode_block_body;
 use yu_format::save::yssd::zlib_compress_level1;
 use yu_format::save::yssd::zlib_decompress;
-
-#[test]
-fn block_codec_parses_host_value() {
-    assert_eq!(BlockCodec::parse("zlib"), Ok(BlockCodec::Zlib));
-    assert_eq!(BlockCodec::parse(" Snappy "), Ok(BlockCodec::Snappy));
-    let error = BlockCodec::parse("lz4").unwrap_err();
-    assert!(
-        error.contains("zlib|snappy"),
-        "the message must list all accepted values: {error}"
-    );
-
-    for codec in [BlockCodec::Zlib, BlockCodec::Snappy] {
-        assert_eq!(BlockCodec::parse(codec.as_str()), Ok(codec));
-    }
-}
 
 #[test]
 fn scalar_int_payload_compresses_to_pinned_zlib_level1() {
@@ -59,19 +41,19 @@ fn writer_roundtrips_a_synthetic_container() {
         dims: vec![3],
         data: vec![0u8; 24],
     };
-    let mut writer = YssdWriter::new(0x1234);
+    let mut writer = YssdWriter::new();
     writer.set_block(2, encode_block_body(0, 1, 0x0a43, &payload.to_bytes()));
     writer.set_block(1, encode_block_body(0, 1, 0x0a44, &payload.to_bytes()));
     let bytes = writer.build();
     let save = YssdSave::parse(&bytes, b"synthetic").expect("parse");
-    assert_eq!(save.version, 0x1234);
+    assert_eq!(u32::from_le_bytes(bytes[4..8].try_into().unwrap()), VERSION);
     assert_eq!(save.entries.len(), 2);
 
     assert_eq!(save.entries[0].dno, 1);
     assert_eq!(save.entries[1].dno, 2);
     assert_eq!(save.entry(2).expect("dno2").var_id, 0x0a43);
 
-    let mut again = YssdWriter::new(0x1234);
+    let mut again = YssdWriter::new();
     for entry in &save.entries {
         let raw = entry.decompress(b"synthetic").expect("decompress");
         again.set_block(
@@ -101,87 +83,47 @@ fn value_payload_rejects_bad_shapes() {
 }
 
 #[test]
-fn parse_accepts_any_version_but_checks_structure() {
+fn parse_enforces_magic_version_and_offset_table() {
     let mut bad_magic = vec![b'X', b'S', b'S', b'D'];
-    bad_magic.extend_from_slice(&0x1234u32.to_le_bytes());
+    bad_magic.extend_from_slice(&VERSION.to_le_bytes());
     bad_magic.extend_from_slice(&[0u8; 8]);
     bad_magic.resize(DEFAULT_TABLE_END, 0);
     assert_eq!(YssdSave::parse(&bad_magic, b"t").expect_err("magic").code, code::MAGIC);
 
-    for version in [0x138u32, 0x1e0, 0x1e1, 0x1ef] {
-        let mut bytes = Vec::new();
-        bytes.extend_from_slice(b"YSSD");
-        bytes.extend_from_slice(&version.to_le_bytes());
-        bytes.extend_from_slice(&0u32.to_le_bytes());
-
-        bytes.extend_from_slice(&DEFAULT_OFFSET_TABLE_LEN.to_le_bytes());
-        bytes.resize(DEFAULT_TABLE_END, 0);
-        let save = YssdSave::parse(&bytes, b"t").expect("a valid structure is accepted");
-        assert_eq!(save.version, version);
-        assert_eq!(save.entries, [] as [yu_format::save::yssd::YssdEntry; 0]);
-    }
-
-    let mut zero = Vec::new();
-    zero.extend_from_slice(b"YSSD");
-    zero.extend_from_slice(&0x1234u32.to_le_bytes());
-    zero.extend_from_slice(&0u32.to_le_bytes());
-    zero.extend_from_slice(&0u32.to_le_bytes());
-    let empty = YssdSave::parse(&zero, b"t").expect("empty legacy container");
-    assert_eq!(empty.layout, YssdLayout::Legacy);
-    assert_eq!(empty.entries, [] as [yu_format::save::yssd::YssdEntry; 0]);
-
-    let mut zero_with_count = zero.clone();
-    zero_with_count[8..12].copy_from_slice(&1u32.to_le_bytes());
+    let mut wrong_version = Vec::new();
+    wrong_version.extend_from_slice(b"YSSD");
+    wrong_version.extend_from_slice(&0x1e0u32.to_le_bytes());
+    wrong_version.extend_from_slice(&0u32.to_le_bytes());
+    wrong_version.extend_from_slice(&DEFAULT_OFFSET_TABLE_LEN.to_le_bytes());
+    wrong_version.resize(DEFAULT_TABLE_END, 0);
     assert_eq!(
-        YssdSave::parse(&zero_with_count, b"t")
-            .expect_err("truncated legacy")
-            .code,
-        code::TRUNCATED
+        YssdSave::parse(&wrong_version, b"t").expect_err("version").code,
+        code::VERSION
     );
-}
 
-#[test]
-fn parse_uses_header_capacity_not_a_constant() {
-    let mut bytes = Vec::new();
-    bytes.extend_from_slice(b"YSSD");
-    bytes.extend_from_slice(&0x1e1u32.to_le_bytes());
-    bytes.extend_from_slice(&1u32.to_le_bytes());
-
-    bytes.extend_from_slice(&4u32.to_le_bytes());
-
-    let table_at = bytes.len();
-    bytes.resize(table_at + 4 * 4, 0);
-    let block_at = bytes.len() as u32;
-    bytes[table_at + 4..table_at + 8].copy_from_slice(&block_at.to_le_bytes());
-    bytes.extend_from_slice(&2u32.to_le_bytes());
-
-    bytes.push(0);
-
-    bytes.push(1);
-
-    bytes.extend_from_slice(&0x1234u16.to_le_bytes());
-
-    bytes.extend_from_slice(&0u32.to_le_bytes());
-
-    bytes.extend_from_slice(&0u32.to_le_bytes());
-
-    let save = YssdSave::parse(&bytes, b"t").expect("parse");
-    assert_eq!(save.entry(2).expect("dno2").var_id, 0x1234);
-    assert!(save.entry(1).is_none());
-    assert!(save.entry(5).is_none(), "past the table capacity = None");
+    let mut zero_capacity = Vec::new();
+    zero_capacity.extend_from_slice(b"YSSD");
+    zero_capacity.extend_from_slice(&VERSION.to_le_bytes());
+    zero_capacity.extend_from_slice(&0u32.to_le_bytes());
+    zero_capacity.extend_from_slice(&0u32.to_le_bytes());
+    zero_capacity.resize(DEFAULT_TABLE_END, 0);
+    assert_eq!(
+        YssdSave::parse(&zero_capacity, b"t").expect_err("zero capacity").code,
+        code::COUNT
+    );
 }
 
 #[test]
 fn unused_offset_slots_may_contain_garbage() {
     let mut bytes = Vec::new();
     bytes.extend_from_slice(b"YSSD");
-    bytes.extend_from_slice(&0x138u32.to_le_bytes());
+    bytes.extend_from_slice(&VERSION.to_le_bytes());
     bytes.extend_from_slice(&1u32.to_le_bytes());
 
-    bytes.extend_from_slice(&4u32.to_le_bytes());
+    bytes.extend_from_slice(&DEFAULT_OFFSET_TABLE_LEN.to_le_bytes());
 
     let table_at = bytes.len();
-    bytes.resize(table_at + 4 * 4, 0);
+    bytes.resize(DEFAULT_TABLE_END, 0);
     let block_at = bytes.len() as u32;
     bytes[table_at..table_at + 4].copy_from_slice(&block_at.to_le_bytes());
     for slot in 1..4 {
@@ -203,84 +145,4 @@ fn unused_offset_slots_may_contain_garbage() {
     assert_eq!(save.entries.len(), 1);
     assert_eq!(save.entry(1).expect("dno1").var_id, 0x0a44);
     assert!(save.entry(2).is_none());
-}
-
-#[test]
-fn writer_preserves_requested_version() {
-    let mut writer = YssdWriter::new(0x1e1);
-    writer.set_block(1, encode_block_body(0, 1, 0x0a44, &[0u8; 8]));
-    let bytes = writer.build();
-    let save = YssdSave::parse(&bytes, b"t").expect("parse");
-    assert_eq!(save.version, 0x1e1);
-}
-
-#[test]
-fn legacy_writer_roundtrips_and_parses_by_structure() {
-    let first = YssdValue {
-        ty: YssdValueType::Int,
-        dims: vec![2],
-        data: vec![1u8; 16],
-    };
-    let second = YssdValue {
-        ty: YssdValueType::Str,
-        dims: Vec::new(),
-        data: {
-            let mut out = Vec::new();
-            out.extend_from_slice(&3u32.to_le_bytes());
-            out.extend_from_slice(b"abc");
-            out
-        },
-    };
-    let mut writer = YssdLegacyWriter::new(0x107);
-    writer.set_block(2010, 0, 0, 0, second.to_bytes());
-    writer.set_block(1, 0, 0, 0, first.to_bytes());
-    let bytes = writer.build();
-
-    assert_eq!(&bytes[..4], b"YSSD");
-    assert_eq!(u32_at(&bytes, 4), 0x107);
-    assert_eq!(u32_at(&bytes, 8), 2);
-    assert_eq!(u32_at(&bytes, 0x0c), 0);
-    let save = YssdSave::parse(&bytes, b"t").expect("parse legacy");
-    assert_eq!(save.layout, YssdLayout::Legacy);
-    assert_eq!(
-        save.entries.iter().map(|e| e.dno).collect::<Vec<_>>(),
-        vec![1, 2010],
-        "records are ascending by id"
-    );
-    assert_eq!(
-        save.entry(2010).expect("dno 2010").decompress(b"t").unwrap(),
-        second.to_bytes()
-    );
-
-    let mut again = YssdLegacyWriter::new(save.version);
-    for entry in &save.entries {
-        again.set_block(
-            entry.dno,
-            entry.btype,
-            entry.strict,
-            entry.var_id,
-            entry.decompress(b"t").unwrap(),
-        );
-    }
-    assert_eq!(again.build(), bytes);
-
-    let mut bad = bytes.clone();
-    let at = 0x10 + 8 + first.to_bytes().len();
-
-    bad[at..at + 4].copy_from_slice(&1u32.to_le_bytes());
-    assert!(YssdSave::parse(&bad, b"t").is_err());
-}
-
-#[test]
-fn legacy_record_with_unknown_btype_is_rejected() {
-    let payload = YssdValue {
-        ty: YssdValueType::Int,
-        dims: Vec::new(),
-        data: 7i64.to_le_bytes().to_vec(),
-    };
-    let mut writer = YssdLegacyWriter::new(0x107);
-    writer.set_block(1, 2, 0, 0, payload.to_bytes());
-    let bytes = writer.build();
-    let err = YssdSave::parse(&bytes, b"t").expect_err("btype 2 length unknown");
-    assert!(err.detail.contains("btype=2"), "{}", err.detail);
 }

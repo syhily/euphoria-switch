@@ -102,14 +102,16 @@ fn cgact_implicit_layers_match_the_engine() {
                     height: 768,
                 }),
             );
-            state.consume_events(&[VmEvent::DomainCall {
-                frame: 0,
-                domain: Domain::Graphics,
-                name: "CGACT".into(),
-                args: parse_args(get(&evidence, &format!("{case}.args"))),
-                script: None,
-                pc: None,
-            }]);
+            state.on_event(
+                &(VmEvent::DomainCall {
+                    frame: 0,
+                    domain: Domain::Graphics,
+                    name: "CGACT".into(),
+                    args: parse_args(get(&evidence, &format!("{case}.args"))),
+                    script: None,
+                    pc: None,
+                }),
+            );
             let new = LayerId::new(b":/W0/NEW");
             let created = get(&evidence, &format!("{case}.created")) == "true";
             assert_eq!(

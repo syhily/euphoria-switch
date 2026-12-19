@@ -2,7 +2,7 @@ use crate::core::Texture;
 use crate::soft::imagefilters::luma;
 
 pub fn apply_rotation(texture: &mut Texture, degrees: i64) {
-    *texture = yu_gfx::surface::rotation::apply_new(texture, degrees);
+    *texture = yu_gfx::surface::rotation::rotated(texture, degrees);
 }
 
 pub fn apply_saido(texture: &mut Texture, sat: i64) {

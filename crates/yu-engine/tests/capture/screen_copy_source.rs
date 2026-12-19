@@ -30,7 +30,7 @@ pub(super) fn screen_copy_state() -> GfxState {
     let mut config = GfxConfig::new(Viewport::new(800, 600));
     config.image_probe_order = vec![yu_gfx::ImageFormat::Png];
     let mut gfx = GfxState::new(table.clone(), config);
-    gfx.consume_events(&[
+    for ev in [
         VmEvent::FrameStart { frame: 1 },
         call(
             1,
@@ -51,7 +51,9 @@ pub(super) fn screen_copy_state() -> GfxState {
             ],
         ),
         VmEvent::FrameEnd { frame: 1 },
-    ]);
+    ] {
+        gfx.on_event(&ev);
+    }
     gfx
 }
 

@@ -101,14 +101,16 @@ fn screen_copy_reads_the_command_time_composition_after_the_flush() {
             .iter()
             .map(|(k, v)| ArgValue::new(slot("CGACT", k), v.clone()))
             .collect();
-        state.consume_events(&[VmEvent::DomainCall {
-            frame: 1,
-            domain: Domain::Graphics,
-            name: "CGACT".into(),
-            args,
-            script: None,
-            pc: None,
-        }]);
+        state.on_event(
+            &(VmEvent::DomainCall {
+                frame: 1,
+                domain: Domain::Graphics,
+                name: "CGACT".into(),
+                args,
+                script: None,
+                pc: None,
+            }),
+        );
     };
     let mut state = GfxState::new(table.clone(), GfxConfig::new(Viewport::new(16, 16)));
     let d = add(&mut state, "D", 256, -1);

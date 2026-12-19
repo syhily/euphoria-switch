@@ -42,7 +42,7 @@ fn reachability_vectors_match_the_kernels() {
             height: 2,
             rgba: to_rgba(&source),
         };
-        let out = yu_gfx::surface::rotation::apply_new(&src, angle);
+        let out = yu_gfx::surface::rotation::rotated(&src, angle);
         assert_eq!(
             out.rgba,
             to_rgba(&nested_u8(get(&evidence, &format!("rotation_kernel_{key}.pixels")))),

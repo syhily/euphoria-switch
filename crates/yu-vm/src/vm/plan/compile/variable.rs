@@ -5,8 +5,6 @@ use yu_model::value::Value;
 use yu_model::value::VarRef;
 use yu_model::value::VarSpace;
 
-use crate::semantics::RefIntParamMode;
-use crate::semantics::SjisCodeMode;
 use crate::vm::Vm;
 use crate::vm::plan::EVAL_STACK_CAP;
 use crate::vm::plan::ExprRef;
@@ -44,11 +42,6 @@ impl Vm {
                 }),
                 Some(w) => {
                     let instrs = self.decode_window_strict(script.window_payload(w))?;
-                    if self.semantics.ref_int_param == RefIntParamMode::SlotId
-                        && yu_model::expr::lvalue_plan(&instrs).is_some()
-                    {
-                        return None;
-                    }
                     let init = self.compile_expr_instrs(&instrs, builder)?;
                     Some(Plan::DeclareInt { var, init })
                 }
@@ -194,7 +187,7 @@ impl Vm {
         builder: &mut ScriptBuilder,
     ) -> Option<Plan> {
         let decl = self.tables.boot.yscm.command(opcode)?;
-        let sjis_inert = self.semantics.varinfo_sjis == SjisCodeMode::Inert;
+        let sjis_inert = true;
         let utf8_active = self.script_codec == yu_format::Codec::Utf8;
 
         let mut set: Option<VarRef> = None;

@@ -158,13 +158,7 @@ impl Vm {
     ) -> Result<(), VmError> {
         let index = to_script as usize;
         let count = match self.compiled.get(index).and_then(Option::as_ref) {
-            Some(table) => {
-                let count = table.ops.len();
-                if let Some(result) = self.extension_on_script_loaded(to_script) {
-                    result?;
-                }
-                count
-            }
+            Some(table) => table.ops.len(),
             None => {
                 self.ensure_script(to_script)?;
                 self.compiled[index].as_ref().expect("script compiled above").ops.len()

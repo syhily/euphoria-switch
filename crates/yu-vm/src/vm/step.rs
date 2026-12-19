@@ -44,13 +44,16 @@ impl Vm {
 
         if self.scheduler.text_waiting() {
             let (click, skip) = self.text_advance_buttons();
-            if let Some(bad) = self.text.advance_reveal(now_ms, click, skip) {
+            if let Some(bad) = self
+                .text
+                .advance_reveal(now_ms, yu_model::text::RevealInput { click, skip })
+            {
                 self.report(diag::recoverable(
                     code::rt::TEXT_FLAG,
                     Boundary::Script,
                     format!(
                         "`_TEXT_FLAG` contains an unknown control byte 0x{bad:02x};\
-                         official `FUN_00404914` reports error 0xdbbaa and stops the layout"
+                         the official text layout reports an unknown control byte error and stops the layout"
                     ),
                 ));
             }
@@ -151,7 +154,6 @@ impl Vm {
             }
         };
 
-        self.drain_extension_read_diags();
         if let Some(started) = profile_started {
             let ns = u64::try_from(started.elapsed().as_nanos()).unwrap_or(u64::MAX);
             if let Some(slot) = self.prof.ns.get_mut(opcode) {

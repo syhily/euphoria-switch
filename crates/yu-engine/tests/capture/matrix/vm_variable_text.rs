@@ -1,7 +1,6 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use yu_format::script::ystb::Layout;
 use yu_format::script::ystb::Segments;
 use yu_gfx::GfxConfig;
 use yu_gfx::GfxHost;
@@ -40,7 +39,6 @@ fn vm_variable_text_gpu() {
 fn cg_missing_asset_probe_script(table: &YscmTable, id: u32, sx: VarRef) -> ScriptFile {
     let mut code = Segments {
         version: table.version,
-        layout: Layout::V5,
         count: 0,
         inst: vec![],
         args_index: vec![],
@@ -48,7 +46,6 @@ fn cg_missing_asset_probe_script(table: &YscmTable, id: u32, sx: VarRef) -> Scri
         line_numbers: vec![],
         tail_word: 0,
         trailing: vec![],
-        code_offsets: vec![],
     };
     let mut emit = |name: &str, args: &[(&str, Vec<u8>)]| {
         let opcode = u8::try_from(table.index_of(name).unwrap()).unwrap();

@@ -114,28 +114,32 @@ fn resize_into_id2_matches_the_engine() {
             for pre in children(&evidence, &format!("{case}.pre")) {
                 let path = format!("{case}.pre.{pre}");
                 let name = get(&evidence, &format!("{path}.command")).trim_matches('"');
-                state.consume_events(&[VmEvent::DomainCall {
-                    frame: 0,
-                    domain: Domain::Graphics,
-                    name: name.into(),
-                    args: parse_args(get(&evidence, &format!("{path}.args"))),
-                    script: None,
-                    pc: None,
-                }]);
+                state.on_event(
+                    &(VmEvent::DomainCall {
+                        frame: 0,
+                        domain: Domain::Graphics,
+                        name: name.into(),
+                        args: parse_args(get(&evidence, &format!("{path}.args"))),
+                        script: None,
+                        pc: None,
+                    }),
+                );
             }
             assert_eq!(
                 state.nodes.contains_key(&new),
                 get(&evidence, &format!("{case}.existed_before")) == "true",
                 "{case}: existed before"
             );
-            state.consume_events(&[VmEvent::DomainCall {
-                frame: 0,
-                domain: Domain::Graphics,
-                name: "CGACT".into(),
-                args: parse_args(get(&evidence, &format!("{case}.args"))),
-                script: None,
-                pc: None,
-            }]);
+            state.on_event(
+                &(VmEvent::DomainCall {
+                    frame: 0,
+                    domain: Domain::Graphics,
+                    name: "CGACT".into(),
+                    args: parse_args(get(&evidence, &format!("{case}.args"))),
+                    script: None,
+                    pc: None,
+                }),
+            );
             assert!(
                 state
                     .diagnostics()

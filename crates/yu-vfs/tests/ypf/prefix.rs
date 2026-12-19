@@ -8,15 +8,12 @@ use yu_vfs::ypf::ENTRY_META_LEN;
 use yu_vfs::ypf::HEADER_LEN;
 use yu_vfs::ypf::YPF_MAGIC;
 use yu_vfs::ypf::YpfSource;
+use yu_vfs::ypf::adler32;
+use yu_vfs::ypf::crc32;
 use yu_vfs::ypf::decompress_payload;
-use yu_vfs::ypf::looks_like_zlib_header;
-use yu_vfs::ypf::murmur2;
 use yu_vfs::ypf::name_len_code;
 use yu_vfs::ypf::parse_index;
-use yu_vfs::ypf::xxh32;
 use yu_vfs::ypf::zlib_prefix;
-
-use crate::MODERN;
 
 #[test]
 fn compressed_open_prefix_inflates_small_stored_chunk() {
@@ -40,19 +37,19 @@ fn compressed_open_prefix_inflates_small_stored_chunk() {
     let data_start = HEADER_LEN + entry_len;
     let mut pack = Vec::new();
     pack.extend_from_slice(&YPF_MAGIC);
-    pack.extend_from_slice(&495u32.to_le_bytes());
+    pack.extend_from_slice(&474u32.to_le_bytes());
     pack.extend_from_slice(&1u32.to_le_bytes());
     pack.extend_from_slice(&(data_start as u32).to_le_bytes());
     pack.extend_from_slice(&[0u8; 16]);
-    pack.extend_from_slice(&murmur2(name, 0).to_le_bytes());
-    pack.push(name_len_code(name.len() as u8, 495));
+    pack.extend_from_slice(&crc32(name).to_le_bytes());
+    pack.push(name_len_code(name.len() as u8));
     pack.extend(name.iter().map(|b| !*b));
-    pack.push(2);
+    pack.push(0);
     pack.push(1);
     pack.extend_from_slice(&(raw.len() as u32).to_le_bytes());
     pack.extend_from_slice(&(compressed.len() as u32).to_le_bytes());
-    pack.extend_from_slice(&(data_start as u64).to_le_bytes());
-    pack.extend_from_slice(&murmur2(&compressed, 0).to_le_bytes());
+    pack.extend_from_slice(&(data_start as u32).to_le_bytes());
+    pack.extend_from_slice(&adler32(&compressed).to_le_bytes());
     pack.extend_from_slice(&compressed);
 
     let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -84,56 +81,7 @@ fn compressed_open_prefix_inflates_small_stored_chunk() {
 }
 
 #[test]
-fn decompress_payload_accepts_wz_marked_zlib() {
-    use std::io::Write as _;
-
-    let raw = b"wz payload";
-    let mut enc = flate2::write::ZlibEncoder::new(Vec::new(), flate2::Compression::new(1));
-    enc.write_all(raw).unwrap();
-    let packed = enc.finish().unwrap();
-    assert!(packed.len() >= 8);
-    let mut wz = packed.clone();
-    let d0 = u32::from_le_bytes(packed[0..4].try_into().unwrap()) ^ 0x0040_fb22;
-    let d1 = u32::from_le_bytes(packed[4..8].try_into().unwrap()) ^ wz.len() as u32;
-    wz[0..4].copy_from_slice(&d0.to_le_bytes());
-    wz[4..8].copy_from_slice(&d1.to_le_bytes());
-    assert_eq!(wz[0], 0x5a, "WZ marker");
-
-    let out = decompress_payload(&wz, raw.len() as u32, b"t", 0).expect("wz+zlib");
-    assert_eq!(out, raw);
-}
-
-#[test]
-fn decompress_payload_accepts_snappy_fallback() {
-    let raw = b"snappy fallback payload";
-    let packed = yu_format::snappy::compress(raw);
-    let out = decompress_payload(&packed, raw.len() as u32, b"t", 0).expect("snappy");
-    assert_eq!(out, raw);
-
-    let err = decompress_payload(&packed, raw.len() as u32 + 1, b"t", 0).unwrap_err();
-    assert_eq!(err.code, code::vfs::YPF_DECOMPRESS);
-}
-
-#[test]
-fn decompress_payload_accepts_zlib_header_without_adler() {
-    use std::io::Write as _;
-
-    let raw = b"no-adler zlib payload".repeat(64);
-    let mut enc = flate2::write::ZlibEncoder::new(Vec::new(), flate2::Compression::new(6));
-    enc.write_all(&raw).unwrap();
-    let mut packed = enc.finish().unwrap();
-    assert!(looks_like_zlib_header(&packed));
-    packed.truncate(packed.len() - 4);
-
-    let out = decompress_payload(&packed, raw.len() as u32, b"t", 0).expect("no-adler zlib");
-    assert_eq!(out, raw);
-
-    let err = decompress_payload(&packed, raw.len() as u32 + 1, b"t", 0).unwrap_err();
-    assert_eq!(err.code, code::vfs::YPF_DECOMPRESS);
-}
-
-#[test]
-fn decompress_payload_rejects_standard_zlib_with_bad_adler() {
+fn decompress_payload_rejects_non_zlib_and_bad_adler() {
     use std::io::Write as _;
 
     let raw = b"adler mismatch payload";
@@ -143,6 +91,7 @@ fn decompress_payload_rejects_standard_zlib_with_bad_adler() {
     let last = packed.len() - 1;
     packed[last] ^= 0xff;
     assert!(decompress_payload(&packed, raw.len() as u32, b"t", 0).is_err());
+    assert!(decompress_payload(b"plain uncompressed", 17, b"t", 0).is_err());
 }
 
 #[test]
@@ -174,16 +123,9 @@ fn decompress_payload_round_trips_zlib_across_sizes_and_levels() {
 }
 
 #[test]
-fn xxh32_matches_reference_vectors() {
-    assert_eq!(xxh32(b"", 0), 0x02cc_5d05);
-    assert_eq!(xxh32(b"a", 0), 0x550d_7456);
-    assert_eq!(xxh32(b"abc", 0), 0x32d1_53ff);
-}
-
-#[test]
 fn hostile_entry_count_does_not_allocate() {
     let block = vec![0u8; 16];
-    let candidate = parse_index(&block, 99_999, 0x30, 0x30, MODERN, false);
+    let candidate = parse_index(&block, 99_999, 0x30, 0x30, false);
     assert!(candidate.reject.is_some());
     assert!(candidate.entries.len() <= 1, "must not preallocate by entryCount");
 }

@@ -12,7 +12,13 @@ fn wrap_moves_to_next_line_before_drawing() {
     t.font.sy = 20;
 
     t.append_text(b"\x82\xa0\x82\xa0\x82\xa0");
-    t.advance_reveal(0, false, false);
+    t.advance_reveal(
+        0,
+        yu_model::text::RevealInput {
+            click: false,
+            skip: false,
+        },
+    );
     let pos: Vec<(i64, i64)> = t
         .steps
         .iter()
@@ -31,7 +37,13 @@ fn legacy_half_width_advances_half_but_wraps_at_full_sx() {
     t.font.sx = 16;
     t.font.sy = 16;
     t.append_text(b"ABC");
-    t.advance_reveal(0, false, false);
+    t.advance_reveal(
+        0,
+        yu_model::text::RevealInput {
+            click: false,
+            skip: false,
+        },
+    );
     let positions: Vec<_> = t
         .steps
         .iter()
@@ -50,7 +62,13 @@ fn line_end_prohibition_wraps_before_open_bracket() {
     t.font.sx = 20;
 
     t.append_text(b"A\x81\x75");
-    t.advance_reveal(0, false, false);
+    t.advance_reveal(
+        0,
+        yu_model::text::RevealInput {
+            click: false,
+            skip: false,
+        },
+    );
     let glyphs: Vec<(i64, i64)> = t
         .steps
         .iter()
@@ -69,7 +87,13 @@ fn hanging_punctuation_stays_on_line() {
     t.font.sx = 20;
     t.append_text(b"A\x81\x42");
 
-    t.advance_reveal(0, false, false);
+    t.advance_reveal(
+        0,
+        yu_model::text::RevealInput {
+            click: false,
+            skip: false,
+        },
+    );
     let glyphs: Vec<(i64, i64)> = t
         .steps
         .iter()
@@ -89,7 +113,13 @@ fn pair_kinsoku_draws_two_glyphs_with_one_flag() {
     t.wait_ms = 15;
 
     t.append_text(b"\x81\x49\x81\x48\x82\xa0");
-    t.advance_reveal(0, false, false);
+    t.advance_reveal(
+        0,
+        yu_model::text::RevealInput {
+            click: false,
+            skip: false,
+        },
+    );
     let glyphs: Vec<(i64, i64)> = t
         .steps
         .iter()
@@ -108,7 +138,13 @@ fn pair_kinsoku_draws_two_glyphs_with_one_flag() {
 fn switching_surface_epoch_clears_journal_but_not_buffer() {
     let mut t = with_window(800, 600);
     t.append_text(b"A");
-    t.advance_reveal(0, false, false);
+    t.advance_reveal(
+        0,
+        yu_model::text::RevealInput {
+            click: false,
+            skip: false,
+        },
+    );
     assert_eq!(t.steps.len(), 1);
     let seq = t.page_clear_seq;
     t.reset_surface_epoch();
@@ -125,7 +161,13 @@ fn no_target_layer_does_not_advance() {
     let mut t = TextState::default();
     t.append_text(b"A");
     t.push_flag(flag::END);
-    t.advance_reveal(1000, false, false);
+    t.advance_reveal(
+        1000,
+        yu_model::text::RevealInput {
+            click: false,
+            skip: false,
+        },
+    );
     assert_eq!(t.reveal_flags, 0, "state+0x00==0: official returns immediately");
     assert_eq!(t.steps, [] as [yu_model::text::TextStep; 0]);
 }
@@ -135,7 +177,13 @@ fn manual_mode_does_not_advance_reveal() {
     let mut t = with_window(800, 600);
     t.set_output_mode(0);
     t.append_text(b"A");
-    t.advance_reveal(1000, false, false);
+    t.advance_reveal(
+        1000,
+        yu_model::text::RevealInput {
+            click: false,
+            skip: false,
+        },
+    );
     assert_eq!(t.reveal_flags, 0, "manual mode has no engine auto-advance");
 }
 
@@ -143,7 +191,16 @@ fn manual_mode_does_not_advance_reveal() {
 fn unknown_flag_stops_and_reports() {
     let mut t = with_window(800, 600);
     t.push_flag(b'X');
-    assert_eq!(t.advance_reveal(0, false, false), Some(b'X'));
+    assert_eq!(
+        t.advance_reveal(
+            0,
+            yu_model::text::RevealInput {
+                click: false,
+                skip: false
+            }
+        ),
+        Some(b'X')
+    );
     assert_eq!(t.reveal_flags, 0);
 }
 
@@ -165,7 +222,16 @@ fn page_click_newline_and_full_page_match_0474_vectors() {
     t.output_mode = 1;
     t.push_flag(flag::PAGE);
     t.push_flag(flag::END);
-    assert_eq!(t.advance_reveal(0, false, true), None);
+    assert_eq!(
+        t.advance_reveal(
+            0,
+            yu_model::text::RevealInput {
+                click: false,
+                skip: true
+            }
+        ),
+        None
+    );
     assert_eq!(
         t.reveal_flags,
         int(get(&evidence, "page_clear.index")) as usize,
@@ -180,7 +246,16 @@ fn page_click_newline_and_full_page_match_0474_vectors() {
     t.output_mode = 1;
     t.push_flag(flag::CLICK);
     t.push_flag(flag::END);
-    assert_eq!(t.advance_reveal(0, false, false), None);
+    assert_eq!(
+        t.advance_reveal(
+            0,
+            yu_model::text::RevealInput {
+                click: false,
+                skip: false
+            }
+        ),
+        None
+    );
     assert_eq!(t.reveal_flags, int(get(&evidence, "click_wait.index")) as usize);
     assert!(t.click, "wait_flag");
     assert_eq!(int(get(&evidence, "click_wait.wait_flag")), 1);
@@ -192,7 +267,16 @@ fn page_click_newline_and_full_page_match_0474_vectors() {
     t.apply_font_param("SY", 6);
     t.push_flag_sized(flag::RETURN);
     t.push_flag_sized(flag::END);
-    assert_eq!(t.advance_reveal(0, false, true), None);
+    assert_eq!(
+        t.advance_reveal(
+            0,
+            yu_model::text::RevealInput {
+                click: false,
+                skip: true
+            }
+        ),
+        None
+    );
     assert_eq!(t.reveal_flags, int(get(&evidence, "newline.index")) as usize);
     assert_eq!(t.cursor_x, int(get(&evidence, "newline.x")));
     assert_eq!(t.cursor_y, int(get(&evidence, "newline.y")));
@@ -204,7 +288,16 @@ fn page_click_newline_and_full_page_match_0474_vectors() {
     t.append_text(b"A");
     t.push_flag(flag::HALF);
     t.push_flag(flag::END);
-    assert_eq!(t.advance_reveal(0, false, true), None);
+    assert_eq!(
+        t.advance_reveal(
+            0,
+            yu_model::text::RevealInput {
+                click: false,
+                skip: true
+            }
+        ),
+        None
+    );
     assert!(t.steps.is_empty(), "pixels unchanged by the page-full prepass");
     assert_eq!(
         get(&evidence, "page_full_prepass.return").trim_matches('"'),

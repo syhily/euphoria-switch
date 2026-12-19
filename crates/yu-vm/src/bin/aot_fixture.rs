@@ -1,10 +1,9 @@
 use std::path::Path;
 use std::path::PathBuf;
 
-use yu_format::script::ystb::Layout;
 use yu_format::script::ystb::Segments;
 
-const VERSION: u32 = 495;
+const VERSION: u32 = 474;
 const ENTRY_LABEL: &[u8] = b"SYSTEM_START";
 const SUB_LABEL: &[u8] = b"SUB";
 const SCRIPT_NAME: &[u8] = b"yst00000.ybn";
@@ -202,7 +201,6 @@ impl Script {
         Self {
             code: Segments {
                 version: VERSION,
-                layout: Layout::V5,
                 count: 0,
                 inst: vec![],
                 args_index: vec![],
@@ -210,7 +208,6 @@ impl Script {
                 line_numbers: vec![],
                 tail_word: 0,
                 trailing: vec![],
-                code_offsets: vec![],
             },
         }
     }

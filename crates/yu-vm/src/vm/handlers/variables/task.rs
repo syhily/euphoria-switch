@@ -44,38 +44,13 @@ impl Vm {
         Ok(StepOutcome::Continue)
     }
     pub(crate) fn decode_scriptpos(&self, blob: &[u8]) -> Result<scriptpos::ScriptPos, VmError> {
-        scriptpos::ScriptPos::decode_for_wire(blob, self.scriptpos_wire())
-            .map(|(sp, _)| sp)
+        scriptpos::ScriptPos::decode(blob)
             .map_err(|e| -> VmError { diag::fatal(code::rt::SCRIPT_POS, Boundary::Script, e).into() })
     }
     pub(crate) fn decode_scriptpos_compat(&self, bytes: &[u8]) -> Result<(scriptpos::ScriptPos, Option<u32>), VmError> {
-        if bytes.len() == 8 && bytes != scriptpos::MAGIC.as_slice() {
-            let sid = u32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]);
-            let pc = u32::from_le_bytes([bytes[4], bytes[5], bytes[6], bytes[7]]);
-            let known = u16::try_from(sid)
-                .ok()
-                .and_then(|s| self.tables().boot.scripts.path_of(s))
-                .is_some();
-            if !known {
-                return Err(diag::fatal(
-                    code::rt::SCRIPT_POS,
-                    Boundary::Script,
-                    format!("SCRIPTPOS: the legacy-kernel blob's script id {sid} is not in the yst_list manifest"),
-                )
-                .into());
-            }
-
-            return Ok((
-                scriptpos::ScriptPos {
-                    pc,
-                    ..Default::default()
-                },
-                Some(sid),
-            ));
-        }
         let sp = self.decode_scriptpos(bytes)?;
         let sid = self.script_id_by_path(&sp.script_name)?;
-        Ok((self.scriptpos_wire_to_pc(sp, sid), Some(sid)))
+        Ok((sp, Some(sid)))
     }
     pub(crate) fn script_id_by_path(&self, name: &[u8]) -> Result<u32, VmError> {
         self.tables()

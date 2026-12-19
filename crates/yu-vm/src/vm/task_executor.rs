@@ -44,7 +44,7 @@ impl TaskExecutor for Vm {
         }
 
         let (id, mut st) = self.exec_slot.take().expect("just filled");
-        let fast_mode = !self.unfused && !self.record_events && !self.prof.commands && self.extensions.is_none();
+        let fast_mode = !self.unfused && !self.record_events && !self.prof.commands;
         self.fused_commands = (fast_mode && limit == usize::MAX).then_some(0);
         if let Some(profile) = self.native_profile.as_deref_mut() {
             profile.capped_bursts += u64::from(limit != usize::MAX);
@@ -175,9 +175,6 @@ impl TaskExecutor for Vm {
     }
 
     fn text_reveal_complete(&self) -> bool {
-        if let Some(v) = self.extension_text_reveal_complete() {
-            return v;
-        }
         self.text.line_complete()
     }
 

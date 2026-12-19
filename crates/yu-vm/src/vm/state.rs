@@ -24,7 +24,6 @@ use crate::vm::MovieState;
 use crate::vm::NativeProfile;
 use crate::vm::TableSet;
 use crate::vm::decode::DecodedWindow;
-use crate::vm::decode::GlobalRestore;
 use crate::vm::plan::CompiledScript;
 
 pub(crate) type TextLayerProbe = Box<dyn FnMut(&[u8]) -> Option<(i64, i64)>>;
@@ -34,7 +33,6 @@ pub struct Vm {
     pub(super) aux: Option<Box<dyn yu_vfs::DataSource>>,
     pub(super) tables: TableSet,
 
-    pub(super) semantics: crate::semantics::SemanticProfile,
     pub(super) data_loose: bool,
 
     pub(crate) label_cache: rustc_hash::FxHashMap<(u32, u32), LabelTarget>,
@@ -54,8 +52,6 @@ pub struct Vm {
     pub(super) sound_host: Option<Box<dyn yu_model::event::SoundHost>>,
 
     pub(super) save_host: Option<Box<dyn yu_model::event::SaveHost>>,
-
-    pub(super) scriptpos_wire: yu_model::scriptpos::ScriptPosWire,
 
     pub(super) registry_host: Option<Box<dyn yu_model::event::RegistryHost>>,
     pub(super) events: Vec<VmEvent>,
@@ -125,8 +121,6 @@ pub struct Vm {
 
     pub(super) script_codec: yu_format::Codec,
 
-    pub(super) sjis_lead_remap: Option<u16>,
-
     pub(super) name_codec: yu_format::Codec,
 
     pub(super) display: DisplayConfig,
@@ -145,18 +139,11 @@ pub struct Vm {
     pub(super) command_hits: CommandHits,
     pub(super) unfused: bool,
 
-    pub(super) hit_mark: Vec<u64>,
     pub(super) fused_commands: Option<usize>,
     pub(super) aot_stats: AotStats,
     pub(super) native_profile: Option<Box<NativeProfile>>,
     #[cfg(yu_aot)]
     pub(super) archive_compatible: std::cell::OnceCell<bool>,
-
-    pub(super) globals_restore: Vec<GlobalRestore>,
-
-    pub(super) last_global_restore: Vec<Option<u64>>,
-    pub(super) restore_skips: u64,
-    pub(super) restore_rows: u64,
 
     pub(super) script_slot_hits: u64,
 
@@ -166,8 +153,6 @@ pub struct Vm {
     pub(super) next_dialog_id: u64,
 
     pub(super) clipboard: Vec<u8>,
-
-    pub(crate) extensions: Option<crate::extensions::State>,
 
     pub(super) drop_files: Vec<Vec<u8>>,
 

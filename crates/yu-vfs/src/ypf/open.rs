@@ -17,22 +17,24 @@ use crate::DirTree;
 use crate::LookupKey;
 use crate::ypf::HEADER_LEN;
 use crate::ypf::MAX_ENTRY_COUNT;
-use crate::ypf::VERIFIED_MAX_VERSION;
 use crate::ypf::YPF_MAGIC;
+use crate::ypf::YPF_PROFILE;
 use crate::ypf::candidate::find_embedded_ypf;
 use crate::ypf::candidate::io_error;
 use crate::ypf::candidate::path_bytes;
 use crate::ypf::header::ChecksumPolicy;
 use crate::ypf::header::YpfHeader;
 use crate::ypf::header::YpfParseStats;
-use crate::ypf::profile::YpfDialect;
-use crate::ypf::profile::candidate_profiles;
+use crate::ypf::parse::parse_index;
 use crate::ypf::profile::index_len_for;
-use crate::ypf::select::IndexRegion;
 use crate::ypf::select::select_layout;
 use crate::ypf::source::YpfSource;
 
 impl YpfSource {
+    pub fn open(path: impl AsRef<Path>, codec: Codec) -> Result<Self, Diag> {
+        Self::open_with_policy(path, codec, ChecksumPolicy::Strict)
+    }
+
     pub fn open_with_policy(
         path: impl AsRef<Path>,
         codec: Codec,
@@ -79,13 +81,10 @@ impl YpfSource {
 
         let version = u32::from_le_bytes(head[4..8].try_into().unwrap());
         let entry_count = u32::from_le_bytes(head[8..12].try_into().unwrap());
-
         let dir_or_index = u32::from_le_bytes(head[12..16].try_into().unwrap());
         let reserved: [u8; 16] = head[0x10..0x20].try_into().unwrap();
 
-        let _ = VERIFIED_MAX_VERSION;
         if entry_count == 0 {
-            let profile = candidate_profiles()[0];
             return Ok(Self {
                 path,
                 codec,
@@ -97,8 +96,6 @@ impl YpfSource {
                     reserved,
                     file_len,
                 },
-                dialect: YpfDialect::Empty,
-                profile,
                 stats: YpfParseStats {
                     declared_entries: 0,
                     parsed_entries: 0,
@@ -107,9 +104,8 @@ impl YpfSource {
                     consumed_bytes: 0,
                     closed: true,
                     name_hash_matches: 0,
-                    name_key: 0xff,
-                    profile,
-                    meta_len: profile.meta_len(),
+                    name_key: YPF_PROFILE.name_key,
+                    meta_len: YPF_PROFILE.meta_len(),
                     type_counts: Vec::new(),
                     compressed_entries: 0,
                 },
@@ -119,7 +115,6 @@ impl YpfSource {
                 tree: DirTree::new(),
                 file: Mutex::new(file),
                 payload_bytes_read: AtomicUsize::new(0),
-                warnings: Vec::new(),
                 checksum_policy,
                 loose_warned: AtomicBool::new(false),
             });
@@ -131,22 +126,20 @@ impl YpfSource {
                 .with_detail(format!("entryCount {entry_count} exceeds engine cap {MAX_ENTRY_COUNT}")));
         }
 
-        let profiles = candidate_profiles();
-        let max_index_len = profiles
-            .iter()
-            .filter_map(|p| index_len_for(p.index_size, dir_or_index, file_len))
-            .max()
-            .unwrap_or(0);
-        if max_index_len == 0 {
-            return Err(Diag::fatal(code::vfs::YPF_BAD_HEADER, Boundary::Data)
+        let index_len = index_len_for(dir_or_index, file_len).ok_or_else(|| {
+            Diag::fatal(code::vfs::YPF_BAD_HEADER, Boundary::Data)
                 .at_data(path_bytes(&path), 12)
                 .with_detail(format!(
-                    "+0x0c={dir_or_index:#x} fits neither an absolute dataStart nor a \
-                     relative index size within fileLen {file_len:#x}"
-                )));
+                    "+0x0c={dir_or_index:#x} is not an absolute dataStart within fileLen {file_len:#x}"
+                ))
+        })?;
+        if index_len / (YPF_PROFILE.meta_len() + 5) < entry_count as usize {
+            return Err(Diag::fatal(code::vfs::YPF_BAD_HEADER, Boundary::Data)
+                .at_data(path_bytes(&path), 12)
+                .with_detail(format!("{entry_count} entries cannot fit in {index_len} index bytes")));
         }
 
-        let mut block = vec![0u8; max_index_len];
+        let mut block = vec![0u8; index_len];
         file.seek(SeekFrom::Start(base_offset + HEADER_LEN as u64))
             .map_err(|e| io_error(&path, e))?;
         file.read_exact(&mut block).map_err(|e| {
@@ -156,28 +149,21 @@ impl YpfSource {
         })?;
 
         let loose = checksum_policy == ChecksumPolicy::Loose;
-        let region = IndexRegion {
-            bytes: &block,
-            entry_count,
-            dir_or_index,
-            file_len,
-        };
-        let (dialect, profile, data_start, mut entries, stats, warnings) =
-            select_layout(region, &profiles, codec, &path, loose)?;
+        let data_start = (HEADER_LEN + index_len) as u32;
+        let parsed = parse_index(&block, entry_count, data_start, file_len, loose);
+        let selected = select_layout(parsed, entry_count, index_len, codec, &path)?;
 
+        let mut entries = selected.entries;
         let mut lookup = HashMap::new();
         let mut tree = DirTree::new();
         for (idx, info) in entries.iter_mut().enumerate() {
             if info.normalized.is_root() && !info.name.is_empty() {
                 info.normalized = LookupKey::new(&info.name, codec)?;
             }
-
             if lookup.insert(info.normalized.clone(), idx).is_some() {
                 return Err(Diag::fatal(code::vfs::YPF_DUPLICATE_NAME, Boundary::Data)
                     .at_data(info.normalized.as_bytes().to_vec(), 0)
-                    .with_detail(format!(
-                        "duplicate normalized entry name (entry {idx});                          engine duplicate-name semantics are not verified"
-                    )));
+                    .with_detail(format!("duplicate normalized entry name (entry {idx})")));
             }
             tree.insert_file(&info.normalized, info.uncompressed_size as u64)?;
         }
@@ -200,20 +186,17 @@ impl YpfSource {
             header: YpfHeader {
                 version,
                 entry_count,
-                data_start,
+                data_start: selected.data_start,
                 reserved,
                 file_len,
             },
-            dialect,
-            profile,
-            stats,
+            stats: selected.stats,
             entries,
             lookup,
             lookup_ci,
             tree,
             file: Mutex::new(file),
             payload_bytes_read: AtomicUsize::new(0),
-            warnings,
             checksum_policy,
             loose_warned: AtomicBool::new(false),
         })

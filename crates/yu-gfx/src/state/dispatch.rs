@@ -7,27 +7,6 @@ use crate::error;
 use crate::layer::Layer;
 use crate::layer::LayerStatus;
 
-pub fn alias_legacy_layer_names(names: Vec<Option<std::rc::Rc<str>>>) -> Vec<Option<std::rc::Rc<str>>> {
-    let has = |target: &str| names.iter().flatten().any(|n| &**n == target);
-    let idno = has("IDNO");
-    let tidno = has("TIDNO");
-    names
-        .into_iter()
-        .map(|slot| {
-            slot.map(|name| {
-                let mapped = match &*name {
-                    "NO" if !idno => Some("IDNO"),
-                    "NO2" if !idno => Some("IDNO2"),
-                    "NO3" if !idno => Some("IDNO3"),
-                    "TNO" if !tidno => Some("TIDNO"),
-                    _ => None,
-                };
-                mapped.map_or(name, std::rc::Rc::from)
-            })
-        })
-        .collect()
-}
-
 pub(super) fn note_at(existing: &mut error::FrameDiag, script: &str, pc: u32, cmd: &str) {
     if existing
         .at

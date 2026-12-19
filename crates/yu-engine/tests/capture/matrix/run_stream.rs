@@ -102,7 +102,7 @@ impl Runner {
             }
         }
         let mut frame = 1;
-        gfx.consume_events(&[VmEvent::FrameStart { frame }]);
+        gfx.on_event(&(VmEvent::FrameStart { frame }));
         let mut cold = None;
         let mut text_page_seq = 0u64;
         for (n, step) in steps.into_iter().enumerate() {
@@ -239,7 +239,7 @@ impl Runner {
             }
             if matches!(step, Render) {
                 frame += 1;
-                gfx.consume_events(&[VmEvent::FrameStart { frame }]);
+                gfx.on_event(&(VmEvent::FrameStart { frame }));
             }
         }
         Ok(())

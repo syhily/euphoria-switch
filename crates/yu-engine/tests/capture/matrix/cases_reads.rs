@@ -61,14 +61,16 @@ fn last_reader_releases_copies_from_an_earlier_frame() {
         End(1),
         Render,
     ] {
-        gfx.consume_events(&[event(&table, 1, step)]);
+        gfx.on_event(&(event(&table, 1, step)));
     }
     assert_eq!(gfx.copies().len(), 2);
-    gfx.consume_events(&[
+    for ev in [
         VmEvent::FrameStart { frame: 2 },
         event(&table, 2, End(2)),
         event(&table, 2, Render),
-    ]);
+    ] {
+        gfx.on_event(&ev);
+    }
     assert!(gfx.copies().is_empty(), "orphaned copies: {}", gfx.copies().len());
 }
 
@@ -97,7 +99,7 @@ fn hidden_scaled_surface_uploads_only_when_read() {
         End(0),
         Render,
     ] {
-        gfx.consume_events(&[event(&table, 1, step)]);
+        gfx.on_event(&(event(&table, 1, step)));
     }
     let layer = gfx.layer(&yu_gfx::path::normalize(b"B", None, false).path).unwrap();
     let TextureRef::Snapshot(id) = layer.texture else {
@@ -105,11 +107,13 @@ fn hidden_scaled_surface_uploads_only_when_read() {
     };
     for (frame, visible) in [(1, false), (2, true), (3, false), (4, true)] {
         if frame > 1 {
-            gfx.consume_events(&[
+            for ev in [
                 VmEvent::FrameStart { frame },
                 event(&table, frame, Show(1, visible)),
                 event(&table, frame, Render),
-            ]);
+            ] {
+                gfx.on_event(&ev);
+            }
         }
         check_state(&gfx).unwrap();
         check_report(&gpu.render_frame_streaming(&gfx.frame()).unwrap().report).unwrap();
@@ -143,22 +147,21 @@ fn cross_scale_changes_pixels_but_preserves_target_file() {
         ScaleTo(1, 3, (6, 6), true, None),
     ];
     for step in steps {
-        gfx.consume_events(&[event(&table, 1, step)]);
+        gfx.on_event(&(event(&table, 1, step)));
         check_state(&gfx).unwrap();
     }
-    for (i, file) in [(1, b"B".as_slice()), (2, b"B"), (3, b"")] {
+    for name in &NAMES[1..=3] {
         let query = |key| {
             gfx.query_info_with(
                 "CGINFO",
                 &[
-                    arg(&table, "CGINFO", "ID", Value::Str(NAMES[i].to_vec())),
+                    arg(&table, "CGINFO", "ID", Value::Str((*name).to_vec())),
                     arg(&table, "CGINFO", key, Value::Int(1)),
                 ],
                 Some(&mut NoLookup),
             )
             .unwrap()
         };
-        assert_eq!(query("MFILE"), Value::Str(file.to_vec()));
         assert_eq!(query("COLOR"), Value::Int(0x2ab538));
     }
 }
@@ -170,14 +173,14 @@ fn paint_queries_follow_the_current_surface_before_render() {
     let mut store = empty_store();
     store.insert_rgba(b"A", 3, 3, fixture(3, 3, 42, 0));
     gfx.set_resident_assets(store.resident_assets());
-    for (create, file) in [(Create(0), b"A".to_vec()), (Canvas(0, (3, 3)), vec![])] {
-        gfx.consume_events(&[event(&table, 1, create)]);
+    for create in [Create(0), Canvas(0, (3, 3))] {
+        gfx.on_event(&(event(&table, 1, create)));
         for (change, expected) in [
             (Paint(3, 0x823591ec, None), 0x3591ec),
             (Paint(1, 0x090807, Some([0, 0, 0, 0])), 0x090807),
             (Paint(2, 12, Some([0, 0, 1, 1])), 0x090807),
         ] {
-            gfx.consume_events(&[event(&table, 1, Modify(0, change))]);
+            gfx.on_event(&(event(&table, 1, Modify(0, change))));
             check_state(&gfx).unwrap();
             let query = |key| {
                 gfx.query_info_with(
@@ -191,10 +194,9 @@ fn paint_queries_follow_the_current_surface_before_render() {
                 .unwrap()
             };
             assert_eq!(query("COLOR"), Value::Int(expected));
-            assert_eq!(query("MFILE"), Value::Str(file.clone()));
             assert_eq!(query("SX"), Value::Int(3));
         }
-        gfx.consume_events(&[event(&table, 1, End(0))]);
+        gfx.on_event(&(event(&table, 1, End(0))));
     }
 }
 

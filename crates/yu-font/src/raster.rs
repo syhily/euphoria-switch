@@ -110,7 +110,7 @@ impl Rasterizer {
     ) -> Result<GlyphBitmap, Diag> {
         if params.aa == AaMode::ClearType {
             return Err(Diag::unimplemented(code::font::UNIMPLEMENTED, Boundary::Domain)
-                .with_detail("ClearType is not used by the 0.495 engine and is not implemented"));
+                .with_detail("ClearType is not used by the 474 engine and is not implemented"));
         }
         if params.sx == 0 || params.sy == 0 {
             return Ok(GlyphBitmap::empty(0));

@@ -90,5 +90,3 @@ impl From<&str> for Failure {
 }
 
 pub type CliResult<T> = Result<T, Failure>;
-
-pub mod sjis_remap;

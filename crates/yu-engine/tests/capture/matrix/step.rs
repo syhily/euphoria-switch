@@ -33,16 +33,18 @@ pub(super) fn ensure_group(
     if gfx.layer(&path).is_some() {
         return false;
     }
-    gfx.consume_events(&[call(
-        frame,
-        "CG",
-        vec![
-            arg(table, "CG", "ID", Value::Str(name.to_vec())),
-            arg(table, "CG", "Z", Value::Int(0)),
-            arg(table, "CG", "SX", Value::Int(size.0 as i64)),
-            arg(table, "CG", "SY", Value::Int(size.1 as i64)),
-        ],
-    )]);
+    gfx.on_event(
+        &(call(
+            frame,
+            "CG",
+            vec![
+                arg(table, "CG", "ID", Value::Str(name.to_vec())),
+                arg(table, "CG", "Z", Value::Int(0)),
+                arg(table, "CG", "SX", Value::Int(size.0 as i64)),
+                arg(table, "CG", "SY", Value::Int(size.1 as i64)),
+            ],
+        )),
+    );
     true
 }
 
@@ -88,7 +90,7 @@ pub(super) fn prepare_step(
 
 pub(super) fn send_step(gfx: &mut GfxState, table: &ParamTable, frame: u64, size: (usize, usize), step: Step) {
     prepare_step(gfx, table, frame, size, step, None);
-    gfx.consume_events(&[event(table, frame, step)]);
+    gfx.on_event(&(event(table, frame, step)));
 }
 
 pub(super) fn send_step_model(
@@ -100,7 +102,7 @@ pub(super) fn send_step_model(
     step: Step,
 ) {
     prepare_step(gfx, table, frame, size, step, Some(model));
-    gfx.consume_events(&[event(table, frame, step)]);
+    gfx.on_event(&(event(table, frame, step)));
 }
 
 #[derive(Debug, PartialEq, Eq)]

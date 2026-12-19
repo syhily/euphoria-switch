@@ -42,39 +42,4 @@ impl Vm {
     pub(crate) fn read_lvalue(&self, lval: &yu_model::expr::LValue) -> Result<Value, yu_diag::Diag> {
         self.store.read(lval.var, &lval.indices)
     }
-
-    pub(crate) fn restore_globals(&mut self, st: &ExecState, masks: &[u8; 3]) -> Result<(), VmError> {
-        let _ = st;
-
-        let key = usize::from(masks[0]) | (usize::from(masks[1]) << 4) | (usize::from(masks[2]) << 8);
-        let generation = self.store.generation();
-        if self
-            .last_global_restore
-            .get(key)
-            .copied()
-            .flatten()
-            .is_some_and(|last| last == generation)
-        {
-            self.restore_skips = self.restore_skips.saturating_add(1);
-            return Ok(());
-        }
-        let mut rows = 0u64;
-
-        for g in &self.globals_restore {
-            if (1..=4).contains(&g.group) {
-                let bit = 1u8 << (g.group - 1);
-                if masks[g.family] & bit == 0 {
-                    continue;
-                }
-            }
-            rows += 1;
-
-            self.store.reset_declared(g.var, g.ty, &g.dims, &g.init);
-        }
-        self.restore_rows = self.restore_rows.saturating_add(rows);
-        if let Some(slot) = self.last_global_restore.get_mut(key) {
-            *slot = Some(self.store.generation());
-        }
-        Ok(())
-    }
 }

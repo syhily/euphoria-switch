@@ -168,20 +168,6 @@ fn prefix_index_uses_provided_rank() {
 }
 
 #[test]
-fn partial_index_store_is_opt_in() {
-    let mut store = VariableStore::new();
-    let r = VarRef::new(VarSpace::At, 1177);
-    store.declare(r, ElemType::Int, &[256, 256], &Value::Int(0));
-
-    assert!(store.write(r, &[129], &Value::Int(2)).is_err());
-    store.partial_index = true;
-    store.write(r, &[129], &Value::Int(2)).unwrap();
-    assert_eq!(store.read(r, &[129]).unwrap(), Value::Int(2));
-    assert_eq!(store.read(r, &[129, 0]).unwrap(), Value::Int(0));
-    assert_eq!(store.read(r, &[0, 129]).unwrap(), Value::Int(2));
-}
-
-#[test]
 fn array_write_fills_scalar_and_reads_zero_element() {
     let mut store = VariableStore::new();
     let r = VarRef::new(VarSpace::At, 1000);

@@ -101,23 +101,22 @@ macro_rules! record {
         }
     };
 }
-macro_rules! variants {
-    ($ty:ident { $($tag:literal => $name:ident $(($($arg:ident),+))? $({$($field:ident),+})?),+ $(,)? }) => {
+macro_rules! variants_impl {
+    ($ty:ident { $($tag:literal => $name:ident $(($($arg:ident),+))? $({$($field:ident),+})?),+ $(,)? } ; $($other:tt)*) => {
         impl Wire for $ty {
             fn put(&self, out:&mut Vec<u8>) {
-                #[allow(unreachable_patterns)]
                 match self {
                     $(Self::$name $(($($arg),+))? $({$($field),+})? => {
                         out.push($tag);
                         $($($arg.put(out);)+)?
                         $($($field.put(out);)+)?
                     },)+
-                    _=>panic!("runtime specialization in build-time IR"),
+                    $($other)*
                 }
             }
             fn get(input:&mut &[u8])->Option<Self> {
                 Some(match u8::get(input)? {
-                    $($tag => Self::$name $(($(variants!(@read $arg input)),+))? $({$($field:Wire::get(input)?),+})?,)+
+                    $($tag => Self::$name $(($(variants_impl!(@read $arg input)),+))? $({$($field:Wire::get(input)?),+})?,)+
                     _=>return None,
                 })
             }
@@ -126,5 +125,12 @@ macro_rules! variants {
     (@read $arg:ident $input:ident) => {Wire::get($input)?};
 }
 
+macro_rules! variants {
+    ($ty:ident { $($tag:literal => $name:ident $(($($arg:ident),+))? $({$($field:ident),+})?),+ $(,)? }) => {
+        variants_impl!($ty { $($tag => $name $(($($arg),+))? $({$($field),+})?),+ };);
+    };
+}
+
 pub(super) use record;
 pub(super) use variants;
+pub(super) use variants_impl;

@@ -152,7 +152,10 @@ fn save_restart_and_continue() {
             assert_eq!(stats.native, 0);
             assert_eq!(stats.native_chains, 0);
         }
-        assert_eq!(stats.logical_commands(), e.command_hits().iter().sum::<u64>());
+        assert_eq!(
+            stats.logical_commands(),
+            e.command_hits().unwrap_or(&[]).iter().sum::<u64>()
+        );
         e
     };
     let mut e = boot();

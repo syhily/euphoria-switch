@@ -63,7 +63,7 @@ pub(super) fn frozen_copy_chain_survives_self_copy_and_releases_dead_versions() 
             vec![arg(&table, "CGEND", "ID", Value::Str(name.to_vec()))],
         )
     };
-    gfx.consume_events(&[
+    for ev in [
         VmEvent::FrameStart { frame: 2 },
         copy(b"red", b"red", 0),
         copy(b"red", b"child", 0),
@@ -72,7 +72,9 @@ pub(super) fn frozen_copy_chain_survives_self_copy_and_releases_dead_versions() 
         end(2, b"blue"),
         end(2, b"source"),
         VmEvent::FrameEnd { frame: 2 },
-    ]);
+    ] {
+        gfx.on_event(&ev);
+    }
     let second = gfx.frame();
     assert!(gfx.copies().is_empty());
     assert_eq!(second.frozen_pixels.len(), 2);
@@ -86,7 +88,7 @@ pub(super) fn frozen_copy_chain_survives_self_copy_and_releases_dead_versions() 
     };
     assert_eq!(pixel(b"child"), Some([255, 0, 0, 255]));
     assert_eq!(pixel(b"blank"), Some([0, 0, 255, 255]));
-    gfx.consume_events(&[
+    for ev in [
         VmEvent::FrameStart { frame: 3 },
         call(
             3,
@@ -98,18 +100,22 @@ pub(super) fn frozen_copy_chain_survives_self_copy_and_releases_dead_versions() 
             ],
         ),
         VmEvent::FrameEnd { frame: 3 },
-    ]);
+    ] {
+        gfx.on_event(&ev);
+    }
     assert_eq!(
         gfx.layer_fill(&yu_gfx::path::normalize(b"blank", None, false).path)
             .map(|fill| fill.rgba),
         Some([255, 0, 0, 255])
     );
-    gfx.consume_events(&[
+    for ev in [
         VmEvent::FrameStart { frame: 4 },
         end(4, b"child"),
         end(4, b"blank"),
         VmEvent::FrameEnd { frame: 4 },
-    ]);
+    ] {
+        gfx.on_event(&ev);
+    }
     assert!(gfx.frame().frozen_pixels.is_empty());
     assert_eq!(gfx.snapshot_meta_len(), (0, 0));
 }

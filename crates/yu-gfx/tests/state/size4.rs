@@ -78,14 +78,16 @@ fn size4_value_selects_box_filter_or_supersampler() {
             ArgValue::new(slot("SY"), Value::Int(3)),
         ];
         let before = state.diagnostics().len();
-        state.consume_events(&[VmEvent::DomainCall {
-            frame: 1,
-            domain: Domain::Graphics,
-            name: "CGACT".into(),
-            args,
-            script: None,
-            pc: None,
-        }]);
+        state.on_event(
+            &(VmEvent::DomainCall {
+                frame: 1,
+                domain: Domain::Graphics,
+                name: "CGACT".into(),
+                args,
+                script: None,
+                pc: None,
+            }),
+        );
         state.diagnostics()[before..]
             .iter()
             .map(|d| (d.code.clone(), d.severity))

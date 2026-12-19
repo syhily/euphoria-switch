@@ -25,9 +25,6 @@ pub fn read(vm: &Vm, st: &ExecState, var: VarRef, indices: &[i64]) -> Result<Val
     };
     let name = decl.name.as_str();
 
-    if let Some(result) = vm.extension_sysvar_get(st, var, indices) {
-        return result;
-    }
     match name {
         "_LC" => Ok(Value::Int(st.loops.last().map(|l| l.counter).unwrap_or(0))),
 

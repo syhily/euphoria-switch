@@ -89,80 +89,34 @@ pub enum HandlerKind {
     Unknown,
 }
 
-const DEFAULT_SLOT_COMMANDS_0495: &[&str] = &[
-    "F_FLT",
-    "F_INT",
-    "F_STR",
-    "F_VAR",
+pub(crate) const DEFAULT_SLOT_COMMANDS: &[&str] = &[
     "G_FLT",
-    "G_FLT2",
-    "G_FLT3",
-    "G_FLT4",
     "G_INT",
-    "G_INT2",
-    "G_INT3",
-    "G_INT4",
     "G_STR",
-    "G_STR2",
-    "G_STR3",
-    "G_STR4",
     "G_VAR",
     "MACRO",
     "S_VAR",
     "_IFDEF",
     "_IFNDEF",
     "_IFEND",
-    ");",
     "SYSTEMMODE",
     "COMPILEMODE",
     "RELEASEMODE",
     "PROJECTFOLDER",
 ];
 
-const NOOP_COMMANDS_0495: &[&str] = &[
-    "DEBUGLIST",
-    "LABEL",
-    "PREP",
-    "RETURNBREAK",
-    "S_INT",
-    "S_FLT",
-    "S_STR",
+pub(crate) const NOOP_COMMANDS: &[&str] = &["DEBUGLIST", "LABEL", "PREP", "RETURNBREAK", "S_FLT", "S_INT", "S_STR"];
+
+pub(crate) const CHECK_NOOP_COMMANDS: &[&str] = &[
+    "CDDA",
+    "ERRORINFO",
+    "MIDI",
+    "MIDIEND",
+    "MIDIINFO",
+    "PLUG",
     "SAVEINFO",
     "VAR",
 ];
-
-const DEFAULT_SLOT_COMMANDS_0555: &[&str] = &[
-    "F_FLT",
-    "F_INT",
-    "F_STR",
-    "F_VAR",
-    "G_FLT",
-    "G_FLT2",
-    "G_FLT3",
-    "G_FLT4",
-    "G_INT",
-    "G_INT2",
-    "G_INT3",
-    "G_INT4",
-    "G_STR",
-    "G_STR2",
-    "G_STR3",
-    "G_STR4",
-    "G_VAR",
-    "MACRO",
-    "S_VAR",
-    "_IFDEF",
-    "_IFNDEF",
-    "_IFEND",
-    "SYSTEMMODE",
-    "COMPILEMODE",
-    "RELEASEMODE",
-    "PROJECTFOLDER",
-];
-
-const NOOP_COMMANDS_0555: &[&str] = &["ALIAS", "DEBUGLIST", "PREP", "RETURNBREAK", "S_INT", "S_FLT", "S_STR"];
-
-const GUARD_NOOP_COMMANDS_0555: &[&str] = &["LABEL", "SAVEINFO", "VAR"];
 
 const IMAGE_HEADER_PROBE: usize = 4096;
 

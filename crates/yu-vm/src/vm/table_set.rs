@@ -38,14 +38,11 @@ impl TableSet {
             yu_format::script::yscm::CommandTable::parse(&read(src, b"ysbin/ysc.ybn", "ysc")?, b"ysbin/ysc.ybn")
                 .map_err(|d| wrap_table("ysc.ybn", d))?,
         )?;
-        let mut labels = LabelTable::from_format(
+        let labels = LabelTable::from_format(
             yu_format::script::yslb::YslLabels::parse(&read(src, b"ysbin/ysl.ybn", "ysl")?, b"ysbin/ysl.ybn")
                 .map_err(|d| wrap_table("ysl.ybn", d))?,
         )?;
 
-        if yu_format::script::ystb::is_v2(labels.version) {
-            convert_v2_labels(src, &mut labels, &yscm.format, key)?;
-        }
         let vars = VarImage::from_format(
             yu_format::script::ysvr::VarDecls::parse(&read(src, b"ysbin/ysv.ybn", "ysv")?, b"ysbin/ysv.ybn")
                 .map_err(|d| wrap_table("ysv.ybn", d))?,
@@ -113,41 +110,6 @@ impl TableSet {
             .map(|p| String::from_utf8_lossy(p).into_owned())
             .unwrap_or_else(|| format!("yst{script_id:05}.ybn"))
     }
-}
-
-pub(super) fn convert_v2_labels(
-    src: &dyn yu_vfs::DataSource,
-    labels: &mut LabelTable,
-    table: &yu_format::script::yscm::CommandTable,
-    key: [u8; 4],
-) -> Result<(), yu_diag::Diag> {
-    use std::collections::BTreeMap;
-
-    let mut offsets_by_script: BTreeMap<u16, Vec<u32>> = BTreeMap::new();
-    for label in &mut labels.labels {
-        let script_id = label.script_id;
-        if let std::collections::btree_map::Entry::Vacant(e) = offsets_by_script.entry(script_id) {
-            let path = format!("ysbin/yst{script_id:05}.ybn");
-            let bytes = read(src, path.as_bytes(), "label target script")?;
-            let offsets = yu_format::script::ystb::v2_code_offsets(&bytes, &key, table, path.as_bytes())
-                .map_err(|d| wrap_table(&path, d))?;
-            e.insert(offsets);
-        }
-        let offsets = offsets_by_script.get(&script_id).expect("just inserted");
-        let pc = offsets.binary_search(&label.pc).map_err(|_| {
-            diag::fatal(
-                code::table::INCOMPLETE,
-                Boundary::Table,
-                format!(
-                    "ysl.ybn: label `{}`'s offset {:#x} is not an instruction start of script {}",
-                    label.name, label.pc, script_id
-                ),
-            )
-            .at_table("ysl.ybn")
-        })?;
-        label.pc = u32::try_from(pc).unwrap_or(u32::MAX);
-    }
-    Ok(())
 }
 
 fn read(src: &dyn yu_vfs::DataSource, path: &[u8], what: &str) -> Result<Vec<u8>, yu_diag::Diag> {

@@ -33,14 +33,6 @@ fn slot_num(flags: &[(u8, i64)], slot: Option<u8>) -> i64 {
 
 impl Vm {
     pub(crate) fn op_varact(&mut self, st: &ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
-        self.prof.varact_calls = self.prof.varact_calls.saturating_add(1);
-        if self.prof.commands {
-            *self
-                .prof
-                .varact_sites
-                .entry((self.cur_script, self.cur_pc))
-                .or_insert(0) += 1;
-        }
         let mut set: Option<yu_model::expr::LValue> = None;
         let mut letv: Option<yu_model::expr::LValue> = None;
         let mut flags: smallvec::SmallVec<[(u8, i64); 8]> = smallvec::SmallVec::new();
@@ -103,9 +95,6 @@ impl Vm {
         )? {
             return Ok(done);
         }
-        if let Some(done) = self.varact_init(st, plan, &flags)? {
-            return Ok(done);
-        }
         if set_missing {
             return Err(diag::fatal(
                 code::rt::CMD_SLOT,
@@ -144,7 +133,6 @@ impl Vm {
         if !flag_slot(flags, plan.type_slot) {
             return Ok(None);
         }
-        self.prof.varact_type_calls = self.prof.varact_type_calls.saturating_add(1);
 
         let target = letv
             .or(set_lvalue)
@@ -163,33 +151,6 @@ impl Vm {
             ElemType::Str => v.cast_to_str()?,
         };
         self.write_target(st, target, &converted)?;
-        Ok(Some(StepOutcome::Continue))
-    }
-
-    fn varact_init(
-        &mut self,
-        st: &ExecState,
-        plan: &VaractPlan,
-        flags: &[(u8, i64)],
-    ) -> Result<Option<StepOutcome>, VmError> {
-        let any_g = plan.g_slots.iter().any(|(slot, _)| slot_present(flags, *slot));
-        if !flag_slot(flags, plan.init_slot) && !any_g {
-            return Ok(None);
-        }
-        self.prof.varact_init_calls = self.prof.varact_init_calls.saturating_add(1);
-        if !flag_slot(flags, plan.init_slot) {
-            return Ok(Some(StepOutcome::Continue));
-        }
-        let mut masks = [0u8; 3];
-
-        for (slot, mask) in &plan.g_slots {
-            if let Some((family, bit)) = mask
-                && slot_present(flags, *slot)
-            {
-                masks[usize::from(*family)] |= 1 << bit;
-            }
-        }
-        self.restore_globals(st, &masks)?;
         Ok(Some(StepOutcome::Continue))
     }
 

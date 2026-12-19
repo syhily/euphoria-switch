@@ -82,16 +82,18 @@ pub(super) fn check_glyph_copy(
             vec![arg(&table, "CGEND", "ID", Value::Str(b"src".to_vec()))],
         )
     };
-    gfx.consume_events(&[
+    for ev in [
         VmEvent::FrameStart { frame: 1 },
         create(1, b"font", b"glyph", 0),
         create(1, b"saved", b"other", 0),
-    ]);
+    ] {
+        gfx.on_event(&ev);
+    }
     if base == "asset" {
-        gfx.consume_events(&[create(1, b"src", b"patch", 1)]);
+        gfx.on_event(&(create(1, b"src", b"patch", 1)));
     } else {
         let id = if base == "snapshot" { b"bg".as_slice() } else { b"src" };
-        gfx.consume_events(&[
+        for ev in [
             call(
                 1,
                 "CG",
@@ -113,9 +115,11 @@ pub(super) fn check_glyph_copy(
                     act("SET", Value::Int(0xff0c2436)),
                 ],
             ),
-        ]);
+        ] {
+            gfx.on_event(&ev);
+        }
         if base == "snapshot" {
-            gfx.consume_events(&[
+            for ev in [
                 create(1, b"src", b"other", 1),
                 call(
                     1,
@@ -126,10 +130,12 @@ pub(super) fn check_glyph_copy(
                         act("COPY2", Value::Int(1)),
                     ],
                 ),
-            ]);
+            ] {
+                gfx.on_event(&ev);
+            }
         }
     }
-    gfx.consume_events(&[
+    for ev in [
         call(
             1,
             "CGACT",
@@ -150,7 +156,9 @@ pub(super) fn check_glyph_copy(
             ],
         ),
         VmEvent::FrameEnd { frame: 1 },
-    ]);
+    ] {
+        gfx.on_event(&ev);
+    }
     let copy = &gfx.copies()[0];
     assert_eq!(copy.texts.len(), 1);
     assert!(copy.texts[0].image.is_some());
@@ -177,15 +185,17 @@ pub(super) fn check_glyph_copy(
         (3, vec![OTHER; 6]),
     ] {
         if frame > 1 {
-            gfx.consume_events(&[
+            for ev in [
                 VmEvent::FrameStart { frame },
                 remove(frame),
                 create(frame, b"src", b"other", 1),
-            ]);
-            if frame == 2 {
-                gfx.consume_events(&[draw(frame, 1)]);
+            ] {
+                gfx.on_event(&ev);
             }
-            gfx.consume_events(&[VmEvent::FrameEnd { frame }]);
+            if frame == 2 {
+                gfx.on_event(&(draw(frame, 1)));
+            }
+            gfx.on_event(&(VmEvent::FrameEnd { frame }));
         }
         let (screen, saved) = render(&gfx.frame(), id);
         let colours: Vec<u8> = expected.iter().flat_map(|px| [px[0], px[1], px[2], 255]).collect();

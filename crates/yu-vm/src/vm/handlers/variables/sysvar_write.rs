@@ -1,9 +1,6 @@
 use yu_diag::Boundary;
 use yu_model::code;
 use yu_model::diag;
-use yu_model::value::ElemType;
-use yu_model::value::Value;
-use yu_model::value::VarSpace;
 
 use crate::task::StepOutcome;
 use crate::vm::Cmd;
@@ -11,7 +8,6 @@ use crate::vm::ExecState;
 use crate::vm::Vm;
 use crate::vm::VmError;
 use crate::vm::handlers::char_ops::into_str_bytes;
-use crate::vm::handlers::variables::assign::compound;
 use crate::vm::handlers::variables::writable_pad_name;
 
 impl Vm {
@@ -34,7 +30,7 @@ impl Vm {
         if let Some(done) = self.assign_pad_or_text_sysvar(st, lval, cmd, &name)? {
             return Ok(Some(done));
         }
-        self.assign_extension_sysvar(st, lval, cmd, &name)
+        Ok(None)
     }
 
     fn assign_input_sysvar(
@@ -160,161 +156,6 @@ impl Vm {
             return Ok(Some(StepOutcome::Continue));
         }
         Ok(None)
-    }
-
-    fn assign_extension_sysvar(
-        &mut self,
-        st: &ExecState,
-        lval: &yu_model::expr::LValue,
-        cmd: &Cmd,
-        name: &str,
-    ) -> Result<Option<StepOutcome>, VmError> {
-        if self.extensions.is_none() {
-            return Ok(None);
-        }
-        if name == "_DROPFILE_NUM" {
-            let rhs = self.eval_window(st, &cmd.windows[1])?;
-
-            self.note_lossy_int_rhs("_DROPFILE_NUM", &rhs);
-            let v = rhs.to_int_lossy();
-            if let Some(state) = self.extensions.as_mut() {
-                state.drop_file_num = v as i32;
-            }
-            return Ok(Some(StepOutcome::Continue));
-        }
-
-        if name == "_INT" {
-            let (slot, index) = match lval.indices.as_slice() {
-                [slot] => (*slot, 0i64),
-                [slot, index] => (*slot, *index),
-                _ => {
-                    self.report(diag::recoverable(
-                        code::rt::SYSVAR_WRITE,
-                        Boundary::Script,
-                        format!(
-                            "_INT writes need 1..2 indices (slot[, element]); got {}",
-                            lval.indices.len()
-                        ),
-                    ));
-                    return Ok(Some(StepOutcome::Continue));
-                }
-            };
-
-            if !(0..=i64::from(u16::MAX)).contains(&slot) {
-                self.report(diag::recoverable(
-                    code::rt::SYSVAR_WRITE,
-                    Boundary::Script,
-                    format!("_INT target slot {slot} exceeds the variable id width 0..={}", u16::MAX),
-                ));
-                return Ok(Some(StepOutcome::Continue));
-            }
-            let Some(var) = self.store().find_by_id(slot as u16, VarSpace::At) else {
-                self.report(diag::recoverable(
-                    code::rt::VAR_UNDECLARED,
-                    Boundary::Script,
-                    format!("_INT target variable @{slot} is not declared (official 0x1a6c6)"),
-                ));
-                return Ok(Some(StepOutcome::Continue));
-            };
-            let Some(shape) = self.store().slot(var) else {
-                self.report(diag::recoverable(
-                    code::rt::VAR_UNDECLARED,
-                    Boundary::Script,
-                    format!("_INT target variable @{slot} is not declared (official 0x1a6c6)"),
-                ));
-                return Ok(Some(StepOutcome::Continue));
-            };
-            if shape.ty != ElemType::Int {
-                self.report(diag::recoverable(
-                    code::rt::VAR_TYPE,
-                    Boundary::Script,
-                    format!("_INT target @{slot} is not an int (official 0x1a6c6)"),
-                ));
-                return Ok(Some(StepOutcome::Continue));
-            }
-            let scalar = shape.dims.is_empty();
-
-            let write_index: &[i64] = if scalar {
-                if index != 0 {
-                    self.report(diag::recoverable(
-                        code::rt::VAR_SHAPE,
-                        Boundary::Script,
-                        format!("_INT target @{slot} is a scalar; element index {index} out of bounds"),
-                    ));
-                    return Ok(Some(StepOutcome::Continue));
-                }
-                &[]
-            } else {
-                core::slice::from_ref(&index)
-            };
-            let rhs = self.eval_window(st, &cmd.windows[1])?;
-            let cur = self.store().read(var, write_index).unwrap_or(Value::Int(0));
-            let value = self.compound_int_rhs(cmd, "_INT", &rhs, &cur)?;
-            self.store.write(var, write_index, &value)?;
-            return Ok(Some(StepOutcome::Continue));
-        }
-
-        if name == "_PINT" {
-            let Some(&n) = lval.indices.first() else {
-                self.report(diag::recoverable(
-                    code::rt::SYSVAR_WRITE,
-                    Boundary::Script,
-                    "_PINT write missing the parameter number (official missing-argument behavior not evidenced; no guessing)",
-                ));
-                return Ok(Some(StepOutcome::Continue));
-            };
-            if !(1..=16).contains(&n) {
-                self.report(diag::recoverable(
-                    code::rt::SYSVAR_WRITE,
-                    Boundary::Script,
-                    format!("_PINT parameter number {n} outside 1..16"),
-                ));
-                return Ok(Some(StepOutcome::Continue));
-            }
-            if lval.indices.len() > 1 {
-                self.report(diag::recoverable(
-                    code::rt::SYSVAR_WRITE,
-                    Boundary::Script,
-                    format!(
-                        "_PINT writes accept exactly one parameter number; got {} indices",
-                        lval.indices.len()
-                    ),
-                ));
-                return Ok(Some(StepOutcome::Continue));
-            }
-            let idx = (n - 1) as usize;
-            let task = self.current_task().to_string();
-            let frame = self
-                .extensions
-                .as_ref()
-                .and_then(|s| s.gosub_frames.get(&task))
-                .and_then(|f| f.last());
-            let Some(frame) = frame else {
-                self.report(diag::recoverable(
-                    code::rt::SYSVAR_WRITE,
-                    Boundary::Script,
-                    "_PINT write outside a GOSUB frame (official 0x18b1e)",
-                ));
-                return Ok(Some(StepOutcome::Continue));
-            };
-            let cur = frame.args_int[idx].clone().unwrap_or(Value::Int(0));
-            let rhs = self.eval_window(st, &cmd.windows[1])?;
-            let value = self.compound_int_rhs(cmd, "_PINT", &rhs, &cur)?;
-            if let Some(state) = self.extensions.as_mut()
-                && let Some(frame) = state.gosub_frames.get_mut(&task).and_then(|f| f.last_mut())
-            {
-                frame.args_int[idx] = Some(value);
-            }
-            return Ok(Some(StepOutcome::Continue));
-        }
-        Ok(None)
-    }
-
-    fn compound_int_rhs(&mut self, cmd: &Cmd, name: &str, rhs: &Value, cur: &Value) -> Result<Value, VmError> {
-        self.note_lossy_int_rhs(name, rhs);
-        let rhs = Value::Int(rhs.to_int_lossy());
-        let op = (cmd.windows[0].rec.slot >> 8) as u8;
-        if op == 0 { Ok(rhs) } else { Ok(compound(op, cur, &rhs)?) }
     }
 }
 

@@ -7,17 +7,12 @@ use crate::container::truncated;
 use crate::container::u16_at;
 use crate::container::u32_at;
 use crate::save::yssd::MAGIC;
-use crate::save::yssd::YssdLayout;
+use crate::save::yssd::VERSION;
 use crate::save::yssd::codec::limit;
 use crate::save::yssd::reader::YssdEntry;
-use crate::save::yssd::reader::legacy_image_end;
-use crate::save::yssd::reader::legacy_value_end;
-use crate::save::yssd::value::YssdValue;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct YssdSave {
-    pub version: u32,
-    pub layout: YssdLayout,
     pub entries: Vec<YssdEntry>,
     pub(crate) index: std::collections::BTreeMap<u32, u16>,
 }
@@ -25,10 +20,17 @@ pub struct YssdSave {
 impl YssdSave {
     pub fn parse(buf: &[u8], origin: &[u8]) -> Result<Self, Diag> {
         let header = read_header(buf, origin, &MAGIC)?;
+        if header.version != VERSION {
+            return Err(Diag::fatal(code::VERSION, Boundary::Format)
+                .at_data(origin, 0x04)
+                .with_detail(format!("YSSD version {:#x} != {VERSION:#x}", header.version)));
+        }
 
         let capacity = header.word0c as usize;
         if capacity == 0 {
-            return Self::parse_legacy(&header, buf, origin);
+            return Err(Diag::fatal(code::COUNT, Boundary::Format)
+                .at_data(origin, 0x0c)
+                .with_detail("YSSD offset table capacity is zero"));
         }
 
         if capacity > usize::from(u16::MAX) + 1 {
@@ -116,85 +118,7 @@ impl YssdSave {
                     buf.len() - at
                 )));
         }
-        Ok(Self {
-            version: header.version,
-            layout: YssdLayout::Modern,
-            entries,
-            index,
-        })
-    }
-
-    pub(crate) fn parse_legacy(header: &crate::container::Header, buf: &[u8], origin: &[u8]) -> Result<Self, Diag> {
-        let count = header.word08 as usize;
-        let mut entries = Vec::with_capacity(count);
-        let mut index: std::collections::BTreeMap<u32, u16> = Default::default();
-        let mut at = 0x10usize;
-        let mut prev_dno = 0u32;
-        for i in 0..count {
-            let head_end = at
-                .checked_add(8)
-                .ok_or_else(|| limit(origin, at as u64, "YSSD legacy record header"))?;
-            if head_end > buf.len() {
-                return Err(truncated(origin, head_end, buf.len(), "YSSD legacy record header"));
-            }
-            let dno = u32_at(buf, at);
-
-            if dno == 0 || dno <= prev_dno {
-                return Err(Diag::fatal(code::COUNT, Boundary::Format)
-                    .at_data(origin, at as u64)
-                    .with_detail(format!(
-                        "YSSD legacy record {i}: id={dno} not ascending (previous {prev_dno})"
-                    )));
-            }
-            prev_dno = dno;
-            let btype = buf[at + 4];
-            let strict = buf[at + 5];
-            let var_id = u16_at(buf, at + 6);
-            let payload_at = at + 8;
-
-            let raw_end = match btype {
-                0 => legacy_value_end(buf, payload_at, origin, dno)?,
-                1 => legacy_image_end(buf, payload_at, origin, dno)?,
-                other => {
-                    return Err(Diag::fatal(code::LIMIT, Boundary::Format)
-                        .at_data(origin, payload_at as u64)
-                        .with_detail(format!(
-                            "YSSD legacy record DNO={dno}: btype={other} payload length rule is not evidenced"
-                        )));
-                }
-            };
-            let raw = buf[payload_at..raw_end].to_vec();
-
-            if btype == 0 {
-                YssdValue::parse(&raw, origin, dno)?;
-            }
-            index.insert(dno, entries.len() as u16);
-            entries.push(YssdEntry {
-                dno,
-                btype,
-                strict,
-                var_id,
-                ulen: raw.len() as u32,
-                compressed: Vec::new(),
-                raw: Some(raw),
-            });
-            at = raw_end;
-        }
-
-        if buf[at..].iter().any(|&b| b != 0) {
-            return Err(Diag::fatal(code::COUNT, Boundary::Format)
-                .at_data(origin, at as u64)
-                .with_detail(format!(
-                    "{} non-zero trailing bytes after the YSSD legacy record region (record count {count})",
-                    buf.len() - at
-                )));
-        }
-        Ok(Self {
-            version: header.version,
-            layout: YssdLayout::Legacy,
-            entries,
-            index,
-        })
+        Ok(Self { entries, index })
     }
 
     #[must_use]

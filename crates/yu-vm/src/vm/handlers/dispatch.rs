@@ -62,11 +62,7 @@ impl Vm {
         }
 
         let script_id = st.script_id;
-        let result = if let Some(result) = self.extension_intercept_command(st, cmd) {
-            result
-        } else {
-            self.invoke_handler(kind, st, task, cmd, domain_args)
-        };
+        let result = self.invoke_handler(kind, st, task, cmd, domain_args);
         if self.record_command_state {
             self.emit_command_state(st, task, cmd, script_id);
         }
@@ -152,9 +148,9 @@ impl Vm {
                         code::rt::SCRIPT_ERROR,
                         Boundary::Script,
                         format!(
-                            "command `{}` is not covered by the official dispatch table and falls to the default slot 0x459e90:\
+                            "command `{}` is not covered by the official dispatch table and falls to the default slot:\
                              official reports [Internal Error] A script execution error occurred.\
-                             (yse 0xdbbd2) and returns -1 (yields this frame without terminating task; DIV-RT-043)",
+                             and returns -1 (yields this frame without terminating task)",
                             cmd.name
                         ),
                     ));
@@ -167,7 +163,7 @@ impl Vm {
                         "INPUT" => return self.op_input(st, cmd),
                         "MOUSE" => return self.op_mouse(st, cmd),
 
-                        "SYSTEM" if self.semantics().is_v555_family() => {
+                        "SYSTEM" => {
                             self.apply_system_screen(st, cmd);
                         }
                         _ => {}
@@ -226,13 +222,7 @@ impl Vm {
                         && matches!(cmd.name.as_str(), "SOUND" | "SOUNDEND"))
                     || (self.save_host.is_some() && matches!(cmd.name.as_str(), "FILEACT" | "FILEINFO"));
                 if !handled {
-                    if matches!(cmd.name.as_str(), "MIDI" | "MIDIEND" | "MIDIINFO" | "CDDA") {
-                        self.report_aligned_stub(
-                            &cmd.name,
-                            "the official 0.495 handler is an empty stub (0x44aa40/0x44aa60/0x44aa80,\
-                             CDDA 0x429fb0), same-shape alignment: emits domain event only, no media output (sound ledger N0-10)",
-                        );
-                    } else if domain == Domain::System {
+                    if domain == Domain::System {
                         self.report_aligned_stub(
                             &cmd.name,
                             "SYSTEM arguments are host window/process policy (screensaver, background execution, client-area size,\

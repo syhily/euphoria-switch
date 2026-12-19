@@ -22,7 +22,7 @@ use crate::screen_copy_table;
 pub(super) fn cgact_size_wins_regardless_of_parameter_order() {
     let table = screen_copy_table();
     let mut gfx = GfxState::new(table.clone(), GfxConfig::new(Viewport::new(4, 4)));
-    gfx.consume_events(&[
+    for ev in [
         ea_canvas(&table, b"page"),
         call(
             1,
@@ -46,7 +46,9 @@ pub(super) fn cgact_size_wins_regardless_of_parameter_order() {
                 arg(&table, "CGACT", "SET", Value::Int(0xff000000)),
             ],
         ),
-    ]);
+    ] {
+        gfx.on_event(&ev);
+    }
     let mut capture = GfxCapture::new(glyph_store(), SharedMem::new(Codec::Cp932));
     let image = capture.capture(&gfx, b"page").unwrap().unwrap();
     assert_eq!((image.width, image.height), (4, 4));
@@ -58,7 +60,7 @@ pub(super) fn cgact_size_wins_regardless_of_parameter_order() {
 pub(super) fn cgact_meido_wins_over_rectpaint() {
     let table = screen_copy_table();
     let mut gfx = GfxState::new(table.clone(), GfxConfig::new(Viewport::new(3, 2)));
-    gfx.consume_events(&[
+    for ev in [
         ea_canvas(&table, b"page"),
         call(
             1,
@@ -70,7 +72,9 @@ pub(super) fn cgact_meido_wins_over_rectpaint() {
                 arg(&table, "CGACT", "SET", Value::Int(0)),
             ],
         ),
-    ]);
+    ] {
+        gfx.on_event(&ev);
+    }
     assert!(gfx.images().len() <= 1);
     assert!(
         gfx.images()
@@ -92,7 +96,7 @@ pub(super) fn deferred_image_ops_execute_when_their_asset_arrives() {
     let act = |key, value| arg(&table, "CGACT", key, value);
     let id = |name: &[u8]| Value::Str(name.to_vec());
     let setup = |gfx: &mut GfxState, frame: u64| {
-        gfx.consume_events(&[
+        for ev in [
             VmEvent::FrameStart { frame },
             call(
                 1,
@@ -165,7 +169,9 @@ pub(super) fn deferred_image_ops_execute_when_their_asset_arrives() {
                     act("SET", Value::Int(0xff102030)),
                 ],
             ),
-        ]);
+        ] {
+            gfx.on_event(&ev);
+        }
     };
     let mut reference = TextureStore::new(Box::new(MemSource::new(Codec::Cp932)), Codec::Cp932, Vec::new());
     reference.insert_rgba(b"late.png", 2, 2, pixels.clone());
@@ -193,7 +199,9 @@ pub(super) fn deferred_image_ops_execute_when_their_asset_arrives() {
 
     store.insert_rgba(b"late.png", 2, 2, pixels.clone());
     gfx.set_asset_size(b"late.png", SizeU32 { width: 2, height: 2 });
-    gfx.consume_events(&[VmEvent::FrameStart { frame: 2 }, VmEvent::FrameEnd { frame: 2 }]);
+    for ev in [VmEvent::FrameStart { frame: 2 }, VmEvent::FrameEnd { frame: 2 }] {
+        gfx.on_event(&ev);
+    }
     let waiting = gfx.images();
     assert_eq!(waiting.len(), 2);
     assert_eq!(waiting[0].source, yu_gfx::path::normalize(b"never", None, false).path);
@@ -215,7 +223,9 @@ pub(super) fn deferred_image_ops_execute_when_their_asset_arrives() {
 
     store.insert_rgba(b"never.png", 2, 2, pixels.clone());
     gfx.set_asset_size(b"never.png", SizeU32 { width: 2, height: 2 });
-    gfx.consume_events(&[VmEvent::FrameStart { frame: 3 }, VmEvent::FrameEnd { frame: 3 }]);
+    for ev in [VmEvent::FrameStart { frame: 3 }, VmEvent::FrameEnd { frame: 3 }] {
+        gfx.on_event(&ev);
+    }
     assert!(gfx.images().is_empty());
     let got = capture.capture(&gfx, b"blocked").unwrap().unwrap();
     let want = capture.capture(&ready, b"blocked").unwrap().unwrap();

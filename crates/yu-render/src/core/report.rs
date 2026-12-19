@@ -26,35 +26,58 @@ pub(crate) fn detail_diag(code: &'static str, detail: impl Into<String>) -> Diag
 }
 
 #[cfg(any(feature = "backend-soft", feature = "backend-wgpu"))]
+pub(crate) struct SkipReason {
+    pub(crate) code: String,
+    pub(crate) detail: String,
+    pub(crate) diag: Option<Diag>,
+}
+
+#[cfg(any(feature = "backend-soft", feature = "backend-wgpu"))]
 pub(crate) trait IntoSkip {
-    fn into_skip(self) -> (String, String, Option<Diag>);
+    fn into_skip(self) -> SkipReason;
 }
 
 #[cfg(any(feature = "backend-soft", feature = "backend-wgpu"))]
 impl IntoSkip for Diag {
-    fn into_skip(self) -> (String, String, Option<Diag>) {
-        (self.code.to_string(), self.detail.clone(), Some(self))
+    fn into_skip(self) -> SkipReason {
+        SkipReason {
+            code: self.code.to_string(),
+            detail: self.detail.clone(),
+            diag: Some(self),
+        }
     }
 }
 
 #[cfg(any(feature = "backend-soft", feature = "backend-wgpu"))]
 impl IntoSkip for &Diag {
-    fn into_skip(self) -> (String, String, Option<Diag>) {
-        (self.code.to_string(), self.detail.clone(), Some(self.clone()))
+    fn into_skip(self) -> SkipReason {
+        SkipReason {
+            code: self.code.to_string(),
+            detail: self.detail.clone(),
+            diag: Some(self.clone()),
+        }
     }
 }
 
 #[cfg(any(feature = "backend-soft", feature = "backend-wgpu"))]
 impl IntoSkip for &str {
-    fn into_skip(self) -> (String, String, Option<Diag>) {
-        (self.to_string(), String::new(), None)
+    fn into_skip(self) -> SkipReason {
+        SkipReason {
+            code: self.to_string(),
+            detail: String::new(),
+            diag: None,
+        }
     }
 }
 
 #[cfg(any(feature = "backend-soft", feature = "backend-wgpu"))]
 impl IntoSkip for String {
-    fn into_skip(self) -> (String, String, Option<Diag>) {
-        (self, String::new(), None)
+    fn into_skip(self) -> SkipReason {
+        SkipReason {
+            code: self,
+            detail: String::new(),
+            diag: None,
+        }
     }
 }
 

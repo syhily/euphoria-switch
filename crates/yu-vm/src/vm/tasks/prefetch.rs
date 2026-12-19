@@ -3,25 +3,6 @@ use yu_model::value::Value;
 use crate::vm::Vm;
 
 impl Vm {
-    pub(crate) fn list_asset_dir(&self, prefix: &[u8]) -> Vec<Vec<u8>> {
-        let Ok(key) = yu_vfs::LookupKey::new(prefix, yu_format::Codec::Cp932) else {
-            return Vec::new();
-        };
-        let entries = match self.src.list(&key) {
-            Ok(entries) => entries,
-            Err(_) => match self.aux.as_ref().map(|aux| aux.list(&key)) {
-                Some(Ok(entries)) => entries,
-                _ => return Vec::new(),
-            },
-        };
-        entries
-            .into_iter()
-            .filter(|e| !matches!(e.kind, yu_vfs::EntryKind::Dir))
-            .map(|e| e.name)
-            .take(0x2000)
-            .collect()
-    }
-
     #[must_use]
     pub fn prefetch_declarations(&self, window: usize) -> Vec<Vec<u8>> {
         let mut out: Vec<Vec<u8>> = Vec::new();

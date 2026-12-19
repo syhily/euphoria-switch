@@ -4,7 +4,6 @@ use yu_model::value::Value;
 use yu_model::value::VarRef;
 use yu_model::value::VarSpace;
 
-use crate::semantics::WindowPayloadMode;
 use crate::vm::ExecState;
 use crate::vm::Vm;
 use crate::vm::plan::ExprRef;
@@ -35,7 +34,7 @@ impl Vm {
 
     pub(crate) fn decode_window_strict(&self, payload: Option<&[u8]>) -> Option<Vec<RawInstr>> {
         let bytes = payload?;
-        if (self.semantics.window_payload == WindowPayloadMode::RecordDelimited || self.data_loose)
+        if self.data_loose
             && bytes.first() == Some(&0x4d)
             && yu_model::expr::window_literal_unclosed(bytes, self.script_codec)
         {
@@ -118,9 +117,6 @@ impl Vm {
         let idx = (n - 1) as usize;
         match which {
             0 => {
-                if self.extensions.is_some() {
-                    return None;
-                }
                 let frame = st.frames.last()?;
                 match &frame.args[idx] {
                     None => Some(&[]),
@@ -129,9 +125,6 @@ impl Vm {
                 }
             }
             1 => {
-                if self.extensions.is_some() {
-                    return None;
-                }
                 let frame = st.frames.last()?;
                 match &frame.ret[idx] {
                     None => Some(&[]),

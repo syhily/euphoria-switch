@@ -5,12 +5,9 @@ use yu_vm::vm::handlers::char_ops::ascii_case;
 use yu_vm::vm::handlers::char_ops::copy_chars;
 use yu_vm::vm::handlers::char_ops::cut_chars;
 use yu_vm::vm::handlers::char_ops::fullwidth_case;
-use yu_vm::vm::handlers::char_ops::str_char_count_with;
+use yu_vm::vm::handlers::char_ops::str_char_count;
 use yu_vm::vm::handlers::file_io::csv::count_csv_cells;
-use yu_vm::vm::handlers::file_io::csv::count_csv_cells_0466;
-use yu_vm::vm::handlers::file_io::csv::csv_line_count_0466;
 use yu_vm::vm::handlers::file_io::csv::parse_csv_cells;
-use yu_vm::vm::handlers::file_io::csv::parse_csv_cells_lined;
 use yu_vm::vm::handlers::media_info::math3d::math3d_project;
 use yu_vm::vm::handlers::variables::assign::compound;
 
@@ -158,47 +155,15 @@ fn single_quote_state_persists_across_lines() {
 fn csvinfo_does_not_count_unterminated_last_cell() {
     assert_eq!(count_csv_cells(b"a,b\r\nc,d", Codec::Cp932), 3);
     assert_eq!(count_csv_cells(b"a,\"b,c\"\r\n", Codec::Cp932), 2);
-}
-
-#[test]
-fn lined_cells_carry_one_based_line_numbers() {
-    let cells = parse_csv_cells_lined(b"a,b\r\nc,d\r\n", Codec::Cp932);
-    assert_eq!(
-        cells,
-        vec![
-            (1, b"a".to_vec()),
-            (1, b"b".to_vec()),
-            (2, b"c".to_vec()),
-            (2, b"d".to_vec()),
-            (3, Vec::new()),
-        ]
-    );
-}
-
-#[test]
-fn csvinfo_0466_counts_eof_cell_and_filters_line() {
-    assert_eq!(count_csv_cells_0466(b"a,b\r\nc,d", Codec::Cp932, None), 4);
-    assert_eq!(count_csv_cells_0466(b"a,b\r\nc,d", Codec::Cp932, Some(1)), 2);
-    assert_eq!(count_csv_cells_0466(b"a,b\r\nc,d", Codec::Cp932, Some(2)), 2);
-    assert_eq!(count_csv_cells_0466(b"a,b\r\nc,d", Codec::Cp932, Some(3)), 0);
-
-    assert_eq!(count_csv_cells_0466(b"a\r\n\r\n", Codec::Cp932, None), 1);
-}
-
-#[test]
-fn csvinfo_0466_line_count_counts_all_newlines() {
-    assert_eq!(csv_line_count_0466(b""), 1);
-    assert_eq!(csv_line_count_0466(b"a,b"), 1);
-    assert_eq!(csv_line_count_0466(b"a,b\r\n"), 2);
-    assert_eq!(csv_line_count_0466(b"a,b\r\nc,d"), 2);
-    assert_eq!(csv_line_count_0466(b"a,\"b\nc\""), 2);
+    assert_eq!(count_csv_cells(b"a,b", Codec::Cp932), 1);
+    assert_eq!(count_csv_cells(b"\r\n", Codec::Cp932), 0);
 }
 
 const MIXED: &[u8] = b"A\x82\xa0B\x82\xa2C";
 
 #[test]
 fn varact_copy_cut_count_cp932_characters_from_one() {
-    assert_eq!(str_char_count_with(Codec::Cp932, MIXED), 5);
+    assert_eq!(str_char_count(Codec::Cp932, MIXED), 5);
     assert_eq!(copy_chars(MIXED, 2, 3, Codec::Cp932), b"\x82\xa0B\x82\xa2");
     assert_eq!(copy_chars(MIXED, 1, 2, Codec::Cp932), b"A\x82\xa0");
     assert_eq!(cut_chars(MIXED, 2, 2, Codec::Cp932), b"A\x82\xa2C");

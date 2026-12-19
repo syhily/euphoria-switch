@@ -48,7 +48,7 @@ impl GfxState {
                 return FastCg::Miss;
             };
             match name {
-                "ID" | "IDNO" => {}
+                "ID" => {}
                 "E" => {
                     let Some(n) = int_arg(&a.value) else {
                         return FastCg::Miss;

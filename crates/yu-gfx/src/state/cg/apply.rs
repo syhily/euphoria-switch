@@ -8,7 +8,6 @@ use crate::layer::TextureRef;
 use crate::path;
 use crate::state::GfxState;
 use crate::state::frame::FastCg;
-use crate::state::query::int_arg;
 use crate::state::take_file;
 
 impl GfxState {
@@ -52,7 +51,6 @@ impl GfxState {
 
     pub(crate) fn apply_cg(&mut self, args: &[ArgValue]) {
         let mut id: Option<&[u8]> = None;
-        let mut idno: Option<i64> = None;
 
         let mut params: smallvec::SmallVec<[(std::rc::Rc<str>, EngineValue, bool); 8]> = smallvec::SmallVec::new();
         let mut compound: smallvec::SmallVec<[(std::rc::Rc<str>, u8); 8]> = smallvec::SmallVec::new();
@@ -69,10 +67,6 @@ impl GfxState {
                     Value::Str(b) => id = Some(b.as_slice()),
                     _ => self.arg_type("CG", "ID", "string", &a.value),
                 },
-                "IDNO" => match int_arg(&a.value) {
-                    Some(n) => idno = Some(n),
-                    None => self.arg_type("CG", "IDNO", "integer", &a.value),
-                },
                 _ => params.push((name, EngineValue::from_value(&a.value), a.offset)),
             }
         }
@@ -83,7 +77,7 @@ impl GfxState {
             );
             return;
         };
-        self.apply_cg_resolved_with_compound(id, idno, &params, &compound);
+        self.apply_cg_resolved_with_compound(id, None, &params, &compound);
     }
 
     pub fn apply_cg_resolved(

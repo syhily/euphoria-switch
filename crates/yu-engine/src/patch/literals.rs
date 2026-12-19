@@ -1,11 +1,9 @@
 use std::path::Path;
-use std::path::PathBuf;
 
 use yu_format::Codec;
 
 use crate::Failure;
 use crate::patch::PatchProfile;
-use crate::patch::literal_probe::probe_codec_by_script_literals;
 use crate::project::Project;
 
 pub(super) fn attach_uif(profile: &mut PatchProfile, project: &Project) -> Result<(), Failure> {
@@ -80,72 +78,6 @@ pub fn is_helper_exe(path: &Path) -> bool {
             | "エンジン設定"
             | "セーブファイル設定"
     )
-}
-
-pub fn static_codec_for_v555(project: &Project) -> Option<(Codec, String)> {
-    let version = project.ysc_version()?;
-    if !yu_vm::semantics::SemanticProfile::from_yscm_version(version).is_v555() {
-        return None;
-    }
-    let entries = std::fs::read_dir(project.root()).ok()?;
-    let mut exes: Vec<PathBuf> = entries
-        .filter_map(Result::ok)
-        .map(|entry| entry.path())
-        .filter(|path| {
-            path.is_file()
-                && path
-                    .extension()
-                    .and_then(|ext| ext.to_str())
-                    .is_some_and(|ext| ext.eq_ignore_ascii_case("exe"))
-        })
-        .collect();
-    exes.sort_by_key(|path| std::fs::metadata(path).map(|m| m.len()).unwrap_or(0));
-    exes.reverse();
-
-    let mut evidence: Vec<(Codec, String)> = Vec::new();
-    for exe in exes {
-        if is_helper_exe(&exe) {
-            continue;
-        }
-        let Ok(bytes) = std::fs::read(&exe) else {
-            continue;
-        };
-        let Some(codec) = static_codec_in_bytes(&bytes) else {
-            continue;
-        };
-        if evidence.iter().any(|(known, _)| *known == codec) {
-            continue;
-        }
-        let name = exe
-            .file_name()
-            .map(|n| n.to_string_lossy().into_owned())
-            .unwrap_or_else(|| exe.display().to_string());
-        evidence.push((codec, name));
-    }
-    match evidence.as_slice() {
-        [] => None,
-        [(codec, name)] => Some((
-            *codec,
-            format!("heuristic: v555 static lead table in {name} = {}", codec.as_str()),
-        )),
-        _ => {
-            let candidates: Vec<Codec> = evidence.iter().map(|(codec, _)| *codec).collect();
-            let chosen = probe_codec_by_script_literals(project, &candidates)?;
-            let tables = evidence
-                .iter()
-                .map(|(codec, name)| format!("{name}={}", codec.as_str()))
-                .collect::<Vec<_>>()
-                .join(", ");
-            Some((
-                chosen,
-                format!(
-                    "heuristic: v555 static lead tables conflict ({tables}); \
-                     script literal self-check -> {}",
-                    chosen.as_str()
-                ),
-            ))
-        }
-    }
 }
 
 #[derive(Clone, Copy, Default)]

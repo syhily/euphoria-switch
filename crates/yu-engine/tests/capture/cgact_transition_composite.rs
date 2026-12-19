@@ -92,58 +92,66 @@ pub(super) fn cgact_transition_composite_state(set: i64, anchored: bool, source:
             create.push(arg(&table, "CG", "SY", Value::Int(1)));
         }
         if matches!(source, TransitionSource::Group) {
-            gfx.consume_events(&[call(
-                1,
-                "CG",
-                vec![
-                    arg(&table, "CG", "ID", Value::Str(b"GROUP/".to_vec())),
-                    arg(&table, "CG", "Z", Value::Int(0)),
-                    arg(&table, "CG", "E", Value::Int(1)),
-                    arg(&table, "CG", "SX", Value::Int(1)),
-                    arg(&table, "CG", "SY", Value::Int(1)),
-                ],
-            )]);
+            gfx.on_event(
+                &(call(
+                    1,
+                    "CG",
+                    vec![
+                        arg(&table, "CG", "ID", Value::Str(b"GROUP/".to_vec())),
+                        arg(&table, "CG", "Z", Value::Int(0)),
+                        arg(&table, "CG", "E", Value::Int(1)),
+                        arg(&table, "CG", "SX", Value::Int(1)),
+                        arg(&table, "CG", "SY", Value::Int(1)),
+                    ],
+                )),
+            );
         }
-        gfx.consume_events(&[call(1, "CG", create)]);
+        gfx.on_event(&(call(1, "CG", create)));
         if matches!(source, TransitionSource::Group) {
-            gfx.consume_events(&[call(
-                1,
-                "CGACT",
-                vec![
-                    arg(&table, "CGACT", "ID", Value::Str(create_id.to_vec())),
-                    arg(&table, "CGACT", "RECTPAINT3", Value::Int(1)),
-                    arg(
-                        &table,
-                        "CGACT",
-                        "SET",
-                        Value::Int(if byte == b"A" { 0xff0000ff } else { 0xffff0000 }),
-                    ),
-                ],
-            )]);
+            gfx.on_event(
+                &(call(
+                    1,
+                    "CGACT",
+                    vec![
+                        arg(&table, "CGACT", "ID", Value::Str(create_id.to_vec())),
+                        arg(&table, "CGACT", "RECTPAINT3", Value::Int(1)),
+                        arg(
+                            &table,
+                            "CGACT",
+                            "SET",
+                            Value::Int(if byte == b"A" { 0xff0000ff } else { 0xffff0000 }),
+                        ),
+                    ],
+                )),
+            );
         }
         match source {
             TransitionSource::Text => {
-                gfx.consume_events(&[call(
-                    1,
-                    "CGACT",
-                    vec![
-                        arg(&table, "CGACT", "ID", Value::Str(source_id.to_vec())),
-                        arg(&table, "CGACT", "TEXT", Value::Int(1)),
-                        arg(&table, "CGACT", "SETSTR", Value::Str(byte.to_vec())),
-                    ],
-                )]);
-                gfx.consume_events(&[call(
-                    1,
-                    "CGACT",
-                    vec![
-                        arg(&table, "CGACT", "ID", Value::Str(source_id.to_vec())),
-                        arg(&table, "CGACT", "ID2", Value::Str(dest.to_vec())),
-                        arg(&table, "CGACT", "COPY2", Value::Int(1)),
-                    ],
-                )]);
+                gfx.on_event(
+                    &(call(
+                        1,
+                        "CGACT",
+                        vec![
+                            arg(&table, "CGACT", "ID", Value::Str(source_id.to_vec())),
+                            arg(&table, "CGACT", "TEXT", Value::Int(1)),
+                            arg(&table, "CGACT", "SETSTR", Value::Str(byte.to_vec())),
+                        ],
+                    )),
+                );
+                gfx.on_event(
+                    &(call(
+                        1,
+                        "CGACT",
+                        vec![
+                            arg(&table, "CGACT", "ID", Value::Str(source_id.to_vec())),
+                            arg(&table, "CGACT", "ID2", Value::Str(dest.to_vec())),
+                            arg(&table, "CGACT", "COPY2", Value::Int(1)),
+                        ],
+                    )),
+                );
             }
             TransitionSource::Group => {
-                gfx.consume_events(&[
+                for ev in [
                     call(
                         1,
                         "CGACT",
@@ -161,10 +169,12 @@ pub(super) fn cgact_transition_composite_state(set: i64, anchored: bool, source:
                             arg(&table, "CG", "E", Value::Int(0)),
                         ],
                     ),
-                ]);
+                ] {
+                    gfx.on_event(&ev);
+                }
             }
             TransitionSource::Screen => {
-                gfx.consume_events(&[
+                for ev in [
                     call(
                         1,
                         "CGACT",
@@ -182,30 +192,36 @@ pub(super) fn cgact_transition_composite_state(set: i64, anchored: bool, source:
                             arg(&table, "CG", "E", Value::Int(0)),
                         ],
                     ),
-                ]);
+                ] {
+                    gfx.on_event(&ev);
+                }
             }
             _ => unreachable!(),
         }
-        gfx.consume_events(&[call(
+        gfx.on_event(
+            &(call(
+                1,
+                "CG",
+                vec![
+                    arg(&table, "CG", "ID", Value::Str(dest.to_vec())),
+                    arg(&table, "CG", "E", Value::Int(0)),
+                ],
+            )),
+        );
+    }
+    gfx.set_asset_size(b"transition-target", SizeU32 { width: 1, height: 1 });
+    gfx.on_event(
+        &(call(
             1,
             "CG",
             vec![
-                arg(&table, "CG", "ID", Value::Str(dest.to_vec())),
-                arg(&table, "CG", "E", Value::Int(0)),
+                arg(&table, "CG", "ID", Value::Str(b"OUT".to_vec())),
+                arg(&table, "CG", "Z", Value::Int(0)),
+                arg(&table, "CG", "FILE", Value::Str(b"transition-target".to_vec())),
+                arg(&table, "CG", "E", Value::Int(1)),
             ],
-        )]);
-    }
-    gfx.set_asset_size(b"transition-target", SizeU32 { width: 1, height: 1 });
-    gfx.consume_events(&[call(
-        1,
-        "CG",
-        vec![
-            arg(&table, "CG", "ID", Value::Str(b"OUT".to_vec())),
-            arg(&table, "CG", "Z", Value::Int(0)),
-            arg(&table, "CG", "FILE", Value::Str(b"transition-target".to_vec())),
-            arg(&table, "CG", "E", Value::Int(1)),
-        ],
-    )]);
+        )),
+    );
     let mut args = vec![
         arg(&table, "CGACT", "ID", Value::Str(b"A".to_vec())),
         arg(&table, "CGACT", "ID2", Value::Str(b"B".to_vec())),
@@ -217,10 +233,12 @@ pub(super) fn cgact_transition_composite_state(set: i64, anchored: bool, source:
         args.push(arg(&table, "CGACT", "X", Value::Int(0)));
         args.push(arg(&table, "CGACT", "Y", Value::Int(0)));
     }
-    gfx.consume_events(&[
+    for ev in [
         VmEvent::FrameStart { frame: 2 },
         call(2, "CGACT", args),
         VmEvent::FrameEnd { frame: 2 },
-    ]);
+    ] {
+        gfx.on_event(&ev);
+    }
     gfx
 }

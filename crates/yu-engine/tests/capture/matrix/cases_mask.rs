@@ -47,7 +47,7 @@ fn mismatched_mask_rejects_write_and_keeps_known_pixels() {
         Scale(1, (1, 3), false, None),
         Mask(1, 0),
     ] {
-        gfx.consume_events(&[event(&table, 1, step)]);
+        gfx.on_event(&(event(&table, 1, step)));
     }
     assert!(
         gfx.diagnostics()

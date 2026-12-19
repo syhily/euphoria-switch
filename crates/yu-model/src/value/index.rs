@@ -37,7 +37,7 @@ pub(super) fn array_index_bounds_error(
     } else if negative {
         format!(
             "{who} index [{k}] is negative: {idx} (dims {dims:?}); official reports 0x1a202 as an unsigned out-of-bounds\
-             (0.495 0x4284b9 cmp/ja; manual says negative value specified), ignoring this access (DIV-RT-002)"
+             (474 0x4284b9 cmp/ja; manual says negative value specified), ignoring this access (DIV-RT-002)"
         )
     } else {
         format!(

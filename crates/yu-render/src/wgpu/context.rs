@@ -198,10 +198,6 @@ impl WgpuRenderer {
         &self.ctx.adapter_info
     }
 
-    pub fn gpu(&self) -> &GpuContext {
-        &self.ctx
-    }
-
     pub fn backend(&self) -> &'static str {
         backend_name(self.ctx.backend)
     }

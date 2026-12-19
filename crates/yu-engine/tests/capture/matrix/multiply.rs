@@ -39,7 +39,7 @@ fn empty_multiply_group_does_not_clear_parent_alpha() {
     ] {
         super::send_step(&mut gfx, &runner.table, 1, (3, 3), step);
     }
-    gfx.consume_events(&[
+    for ev in [
         call(
             1,
             "CG",
@@ -49,7 +49,9 @@ fn empty_multiply_group_does_not_clear_parent_alpha() {
             ],
         ),
         event(&runner.table, 1, GroupCopy(3, false, None)),
-    ]);
+    ] {
+        gfx.on_event(&ev);
+    }
     check_state(&gfx).unwrap();
     let mut capture = GfxCapture::new(empty_store(), SharedMem::new(Codec::Cp932));
     let result = capture.capture(&gfx, b"D").unwrap().unwrap();

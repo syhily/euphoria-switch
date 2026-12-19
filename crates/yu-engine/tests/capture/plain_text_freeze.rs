@@ -86,12 +86,14 @@ pub(super) fn frozen_plain_text(copy: &str) -> (CompositorFrame, CopyId, Vec<u8>
             ],
         )
     };
-    gfx.consume_events(&[VmEvent::FrameStart { frame: 1 }, base(), fill(), text(b'A')]);
+    for ev in [VmEvent::FrameStart { frame: 1 }, base(), fill(), text(b'A')] {
+        gfx.on_event(&ev);
+    }
     let half = [230, 50, 90, 128];
     let expected = [PAPER, half, [0; 4], PAPER, INK, half].concat();
     let mut capture = GfxCapture::new(glyph_store(), SharedMem::new(Codec::Cp932));
     assert_eq!(capture.capture(&gfx, b"src").unwrap().unwrap().rgba, expected);
-    gfx.consume_events(&[
+    for ev in [
         call(
             1,
             "CGACT",
@@ -102,10 +104,12 @@ pub(super) fn frozen_plain_text(copy: &str) -> (CompositorFrame, CopyId, Vec<u8>
             ],
         ),
         text(b'B'),
-    ]);
+    ] {
+        gfx.on_event(&ev);
+    }
     let middle = [PAPER, OTHER, [0; 4], PAPER, INK, OTHER].concat();
     assert_eq!(capture.capture(&gfx, b"src").unwrap().unwrap().rgba, middle);
-    gfx.consume_events(&[
+    for ev in [
         call(
             1,
             "CGACT",
@@ -116,12 +120,14 @@ pub(super) fn frozen_plain_text(copy: &str) -> (CompositorFrame, CopyId, Vec<u8>
             ],
         ),
         text(b'A'),
-    ]);
+    ] {
+        gfx.on_event(&ev);
+    }
     assert_eq!(capture.capture(&gfx, b"src").unwrap().unwrap().rgba, expected);
     assert_eq!(capture.capture(&gfx, b"middle").unwrap().unwrap().rgba, middle);
     assert!(gfx.frame().text_draws.is_empty());
     assert_eq!(capture.capture(&gfx, b"saved").unwrap().unwrap().rgba, expected);
-    gfx.consume_events(&[
+    for ev in [
         call(
             1,
             "CGEND",
@@ -131,7 +137,9 @@ pub(super) fn frozen_plain_text(copy: &str) -> (CompositorFrame, CopyId, Vec<u8>
         fill(),
         text(b'B'),
         VmEvent::FrameEnd { frame: 1 },
-    ]);
+    ] {
+        gfx.on_event(&ev);
+    }
     assert_eq!(capture.capture(&gfx, b"saved").unwrap().unwrap().rgba, expected);
     assert!(gfx.copies().is_empty() && gfx.images().is_empty());
     let saved = gfx.layer(&yu_gfx::path::normalize(b"saved", None, false).path).unwrap();

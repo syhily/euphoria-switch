@@ -42,33 +42,7 @@ impl Vm {
         let target = self.decl_target(st, &cmd.windows[0])?;
         let dims: smallvec::SmallVec<[usize; 8]> = target.iter().map(|&d| d.max(0) as usize).collect();
         let init = match cmd.windows.get(1) {
-            Some(w) if !w.payload.is_empty() => {
-                let string_array_ref = ty == ElemType::Int
-                    && self.semantics().ref_int_param == crate::semantics::RefIntParamMode::SlotId
-                    && w.lvalue_plan.is_some();
-                if string_array_ref {
-                    let lv = self.eval_lvalue_window(st, w)?;
-                    let slot_ty = self.store.slot(lv.var).map(|s| s.ty);
-                    let is_str_array = slot_ty.is_some_and(|t| matches!(t, ElemType::Str));
-                    if !lv.indices.is_empty() && is_str_array {
-                        self.report(diag::verbose(
-                            code::rt::PARAM_SLOT_TRACE,
-                            Boundary::Script,
-                            format!(
-                                "INT declare reference -> slot: {} index{:?} -> id {}",
-                                lv.var.display(),
-                                lv.indices,
-                                lv.var.id
-                            ),
-                        ));
-                        Value::Int(i64::from(lv.var.id))
-                    } else {
-                        self.eval_window(st, w)?
-                    }
-                } else {
-                    self.eval_window(st, w)?
-                }
-            }
+            Some(w) if !w.payload.is_empty() => self.eval_window(st, w)?,
             _ => ty.default_value(),
         };
 
@@ -128,19 +102,6 @@ impl Vm {
         }
         self.store.write_owned(var, &target.indices, v)?;
         Ok(())
-    }
-
-    pub(crate) fn note_lossy_int_rhs(&mut self, name: &str, rhs: &Value) {
-        if matches!(rhs, Value::Str(_)) {
-            self.report(diag::recoverable(
-                code::rt::SYSVAR_WRITE,
-                Boundary::Script,
-                format!(
-                    "{name}: the string RHS is parsed as decimal and written to the int (official v555 string->int \
-                     branch not evidenced; DIV-RT-077)"
-                ),
-            ));
-        }
     }
 }
 

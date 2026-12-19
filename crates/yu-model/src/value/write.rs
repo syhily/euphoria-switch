@@ -94,7 +94,6 @@ impl VariableStore {
     }
 
     pub fn write(&mut self, r: VarRef, indices: &[i64], value: &Value) -> Result<(), yu_diag::Diag> {
-        let partial = self.partial_index;
         let slot = self.cell_mut(r).ok_or_else(|| {
             diag::fatal(
                 code::rt::VAR_UNDECLARED,
@@ -110,7 +109,7 @@ impl VariableStore {
             self.bump();
             return Ok(());
         }
-        let flat = Self::flat_offset(partial, r, &slot.dims, indices)?;
+        let flat = Self::flat_offset(r, &slot.dims, indices)?;
         slot.set_value(flat, value);
         slot.note_write(flat + 1);
         self.bump();
@@ -118,7 +117,6 @@ impl VariableStore {
     }
 
     pub fn write_owned(&mut self, r: VarRef, indices: &[i64], value: Value) -> Result<(), yu_diag::Diag> {
-        let partial = self.partial_index;
         let slot = self.cell_mut(r).ok_or_else(|| {
             diag::fatal(
                 code::rt::VAR_UNDECLARED,
@@ -134,7 +132,7 @@ impl VariableStore {
             self.bump();
             return Ok(());
         }
-        let flat = Self::flat_offset(partial, r, &slot.dims, indices)?;
+        let flat = Self::flat_offset(r, &slot.dims, indices)?;
         slot.set_value_owned(flat, value);
         slot.note_write(flat + 1);
         self.bump();

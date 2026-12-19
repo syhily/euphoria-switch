@@ -186,14 +186,16 @@ fn p3_dispatcher_vectors_match_0474_dispatcher() {
                 ArgValue::new(slot, value.clone())
             })
             .collect();
-        st.consume_events(&[VmEvent::DomainCall {
-            frame: 1,
-            domain: Domain::Graphics,
-            name: "CGACT".into(),
-            args: call_args,
-            script: None,
-            pc: None,
-        }]);
+        st.on_event(
+            &(VmEvent::DomainCall {
+                frame: 1,
+                domain: Domain::Graphics,
+                name: "CGACT".into(),
+                args: call_args,
+                script: None,
+                pc: None,
+            }),
+        );
         if matches!(kw, "COPY" | "COPY2") {
             let actual = st
                 .layer_surface(&b)

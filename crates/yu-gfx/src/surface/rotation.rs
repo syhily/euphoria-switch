@@ -119,7 +119,7 @@ pub fn apply(source: &Texture, target: &mut Texture, degrees: i64) {
     target.rgba = out;
 }
 
-pub fn apply_new(source: &Texture, degrees: i64) -> Texture {
+pub fn rotated(source: &Texture, degrees: i64) -> Texture {
     if degrees % 360 < 0 {
         return Texture {
             width: source.width,

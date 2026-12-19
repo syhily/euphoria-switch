@@ -47,16 +47,18 @@ pub(super) fn cgact_transition_state_sized(set: i64, anchored: bool, target_widt
                 height: 1,
             },
         );
-        gfx.consume_events(&[call(
-            1,
-            "CG",
-            vec![
-                arg(&table, "CG", "ID", Value::Str(id.to_vec())),
-                arg(&table, "CG", "Z", Value::Int(0)),
-                arg(&table, "CG", "FILE", Value::Str(file.to_vec())),
-                arg(&table, "CG", "E", Value::Int(e)),
-            ],
-        )]);
+        gfx.on_event(
+            &(call(
+                1,
+                "CG",
+                vec![
+                    arg(&table, "CG", "ID", Value::Str(id.to_vec())),
+                    arg(&table, "CG", "Z", Value::Int(0)),
+                    arg(&table, "CG", "FILE", Value::Str(file.to_vec())),
+                    arg(&table, "CG", "E", Value::Int(e)),
+                ],
+            )),
+        );
     }
     let mut args = vec![
         arg(&table, "CGACT", "ID", Value::Str(b"A".to_vec())),
@@ -69,11 +71,13 @@ pub(super) fn cgact_transition_state_sized(set: i64, anchored: bool, target_widt
         args.push(arg(&table, "CGACT", "X", Value::Int(0)));
         args.push(arg(&table, "CGACT", "Y", Value::Int(0)));
     }
-    gfx.consume_events(&[
+    for ev in [
         VmEvent::FrameStart { frame: 1 },
         call(1, "CGACT", args),
         VmEvent::FrameEnd { frame: 1 },
-    ]);
+    ] {
+        gfx.on_event(&ev);
+    }
     gfx
 }
 

@@ -141,7 +141,7 @@ fn reject_skips_unsupported_commands_and_pixel_corruption() {
         Err(Failure::Pixel { offset: 3, .. })
     ));
     let mut gfx = gfx;
-    gfx.consume_events(&[
+    for ev in [
         event(&runner.table, 1, Create(0)),
         call(
             1,
@@ -152,7 +152,9 @@ fn reject_skips_unsupported_commands_and_pixel_corruption() {
                 arg(&runner.table, "CGACT", "X", Value::Int(1)),
             ],
         ),
-    ]);
+    ] {
+        gfx.on_event(&ev);
+    }
     assert!(matches!(check_state(&gfx), Err(Failure::Unsupported(_))));
     assert_eq!(check_history(1), Err(Failure::History(1)));
 }

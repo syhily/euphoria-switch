@@ -43,7 +43,13 @@ pub fn preview(payload: &Value) -> Result<Value> {
     state.font.sy = leading;
     state.set_window(Some((width, 1_000_000)));
     state.append_text(text.as_bytes());
-    state.advance_reveal(0, false, true);
+    state.advance_reveal(
+        0,
+        yu_model::text::RevealInput {
+            click: false,
+            skip: true,
+        },
+    );
     let capacity = (height - 3) / i64::from(leading) * i64::from(leading);
     let mut pages = vec![Vec::new()];
     let mut count = 0;

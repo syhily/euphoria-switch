@@ -125,7 +125,7 @@ impl GfxState {
         }
 
         for c in &self.copy_log {
-            if matches!(c.kind, CopyKind::TexCopy | CopyKind::TexSsCopy) {
+            if matches!(c.kind, CopyKind::TexCopy) {
                 continue;
             }
             if skipped_copies.contains(&c.id) {

@@ -56,25 +56,29 @@ pub(super) fn ea_query(gfx: &GfxState, table: &ParamTable, id: &[u8], key: &str)
 pub(super) fn ea_defers_normal_operations_until_frame_end() {
     let table = screen_copy_table();
     let mut gfx = GfxState::new(table.clone(), GfxConfig::new(Viewport::new(3, 2)));
-    gfx.consume_events(&[ea_canvas(&table, b"page")]);
-    gfx.consume_events(&[call(
-        1,
-        "CG",
-        vec![
-            arg(&table, "CG", "ID", Value::Str(b"page".to_vec())),
-            arg(&table, "CG", "E", Value::Int(0)),
-            arg(&table, "CG", "A", Value::Int(128)),
-        ],
-    )]);
-    gfx.consume_events(&[call(
-        1,
-        "CGACT",
-        vec![
-            arg(&table, "CGACT", "ID", Value::Str(b"page".to_vec())),
-            arg(&table, "CGACT", "RECTPAINT2", Value::Int(1)),
-            arg(&table, "CGACT", "SET", Value::Int(64)),
-        ],
-    )]);
+    gfx.on_event(&(ea_canvas(&table, b"page")));
+    gfx.on_event(
+        &(call(
+            1,
+            "CG",
+            vec![
+                arg(&table, "CG", "ID", Value::Str(b"page".to_vec())),
+                arg(&table, "CG", "E", Value::Int(0)),
+                arg(&table, "CG", "A", Value::Int(128)),
+            ],
+        )),
+    );
+    gfx.on_event(
+        &(call(
+            1,
+            "CGACT",
+            vec![
+                arg(&table, "CGACT", "ID", Value::Str(b"page".to_vec())),
+                arg(&table, "CGACT", "RECTPAINT2", Value::Int(1)),
+                arg(&table, "CGACT", "SET", Value::Int(64)),
+            ],
+        )),
+    );
     assert_eq!(ea_query(&gfx, &table, b"page", "E"), 1);
     assert_eq!(ea_query(&gfx, &table, b"page", "A"), 256);
     let page = yu_gfx::path::normalize(b"page", None, false).path;
@@ -82,7 +86,7 @@ pub(super) fn ea_defers_normal_operations_until_frame_end() {
     assert!(layer.pending_visible_dirty && layer.pending_alpha_dirty);
     assert_eq!((layer.pending_visible, layer.pending_alpha), (false, 128));
 
-    gfx.consume_events(&[VmEvent::FrameEnd { frame: 1 }]);
+    gfx.on_event(&(VmEvent::FrameEnd { frame: 1 }));
     assert_eq!(ea_query(&gfx, &table, b"page", "E"), 0);
     assert_eq!(ea_query(&gfx, &table, b"page", "A"), 128);
     let layer = gfx.layer(&page).unwrap();
@@ -94,7 +98,7 @@ pub(super) fn ea_defers_normal_operations_until_frame_end() {
 pub(super) fn group_operations_flush_all_pending_ea() {
     let table = screen_copy_table();
     let mut gfx = GfxState::new(table.clone(), GfxConfig::new(Viewport::new(3, 2)));
-    gfx.consume_events(&[
+    for ev in [
         ea_canvas(&table, b"page"),
         ea_group(&table, b"panel/"),
         call(
@@ -111,11 +115,13 @@ pub(super) fn group_operations_flush_all_pending_ea() {
             "CGACT",
             vec![arg(&table, "CGACT", "ID", Value::Str(b"panel/".to_vec()))],
         ),
-    ]);
+    ] {
+        gfx.on_event(&ev);
+    }
     assert_eq!(ea_query(&gfx, &table, b"page", "E"), 0);
     assert_eq!(ea_query(&gfx, &table, b"page", "A"), 64);
 
-    gfx.consume_events(&[
+    for ev in [
         call(
             2,
             "CG",
@@ -133,7 +139,9 @@ pub(super) fn group_operations_flush_all_pending_ea() {
                 arg(&table, "CG", "SX", Value::Int(4)),
             ],
         ),
-    ]);
+    ] {
+        gfx.on_event(&ev);
+    }
     assert_eq!(ea_query(&gfx, &table, b"page", "E"), 1);
     assert_eq!(ea_query(&gfx, &table, b"page", "A"), 32);
 }
@@ -142,7 +150,7 @@ pub(super) fn group_operations_flush_all_pending_ea() {
 pub(super) fn copy_preserves_target_pending_visibility_and_copies_pending_alpha() {
     let table = screen_copy_table();
     let mut gfx = GfxState::new(table.clone(), GfxConfig::new(Viewport::new(3, 2)));
-    gfx.consume_events(&[
+    for ev in [
         ea_canvas(&table, b"source"),
         ea_canvas(&table, b"target"),
         call(
@@ -172,7 +180,9 @@ pub(super) fn copy_preserves_target_pending_visibility_and_copies_pending_alpha(
                 arg(&table, "CGACT", "COPY", Value::Int(1)),
             ],
         ),
-    ]);
+    ] {
+        gfx.on_event(&ev);
+    }
     let target = yu_gfx::path::normalize(b"target", None, false).path;
     let layer = gfx.layer(&target).unwrap();
     assert_eq!((layer.visible, layer.alpha), (true, 256));
@@ -184,9 +194,9 @@ pub(super) fn copy_preserves_target_pending_visibility_and_copies_pending_alpha(
 pub(super) fn fast_cg_relative_alpha_uses_live_value_for_every_write() {
     let table = screen_copy_table();
     let mut gfx = GfxState::new(table.clone(), GfxConfig::new(Viewport::new(3, 2)));
-    gfx.consume_events(&[ea_canvas(&table, b"page")]);
+    gfx.on_event(&(ea_canvas(&table, b"page")));
     gfx.apply_cg_parts(b"page", None, &[arg(&table, "CG", "A", Value::Int(200))], 1, None, None);
-    gfx.consume_events(&[VmEvent::FrameEnd { frame: 1 }]);
+    gfx.on_event(&(VmEvent::FrameEnd { frame: 1 }));
     let mut relative = arg(&table, "CG", "A", Value::Int(30));
     relative.offset = true;
     for _ in 0..2 {

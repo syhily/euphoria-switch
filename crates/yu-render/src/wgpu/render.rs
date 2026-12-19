@@ -271,7 +271,7 @@ impl WgpuRenderer {
             pipelines_created: self.pipelines.total_pipelines_created,
             bind_groups_created: self.pipelines.total_bind_groups_created,
             pipelines: self.pipelines.pipelines(),
-            bind_groups: self.pipelines.bind_groups(),
+            bind_groups: self.pipelines.bind_group_count(),
             cached_textures: self.gpu_textures.cached_textures(),
             offscreen_targets: self.targets.offscreen_count(),
             layer_composites: self.surfaces.stats().surface_passes as usize,

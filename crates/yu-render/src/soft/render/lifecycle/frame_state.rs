@@ -86,7 +86,7 @@ impl<'a> RenderState<'a> {
         if let Some(target) = texture_target_bytes(op) {
             self.failed_targets.insert(target.to_vec());
         }
-        let (code, detail, diag) = reason.into_skip();
+        let crate::core::report::SkipReason { code, detail, diag } = reason.into_skip();
         if let Some(diag) = diag {
             self.report.diags.push(diag);
         }

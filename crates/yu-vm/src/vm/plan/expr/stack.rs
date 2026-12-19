@@ -7,7 +7,6 @@ use crate::vm::Vm;
 use crate::vm::plan::EVAL_STACK_CAP;
 use crate::vm::plan::ExprOp;
 use crate::vm::plan::ExprRef;
-use crate::vm::plan::expr::DirectExpr;
 use crate::vm::plan::int_binary;
 
 impl Vm {
@@ -23,9 +22,6 @@ impl Vm {
         match expr {
             ExprRef::Direct(i) => {
                 let expr = self.compiled.get(script_id as usize)?.as_ref()?.direct[i as usize];
-                if self.extensions.is_some() && matches!(expr, DirectExpr::Arg { .. }) {
-                    return None;
-                }
                 expr.eval(&self.store, st)
             }
             ExprRef::Const(v) => Some(i64::from(v)),
@@ -102,9 +98,6 @@ impl Vm {
                     sp += 1;
                 }
                 ExprOp::LoadPint => {
-                    if self.extensions.is_some() {
-                        return None;
-                    }
                     let n = stack[sp - 1];
                     if !(1..=16).contains(&n) {
                         return None;
@@ -118,9 +111,6 @@ impl Vm {
                     stack[sp - 1] = v;
                 }
                 ExprOp::LoadRint => {
-                    if self.extensions.is_some() {
-                        return None;
-                    }
                     let n = stack[sp - 1];
                     if !(1..=16).contains(&n) {
                         return None;
@@ -134,9 +124,6 @@ impl Vm {
                     stack[sp - 1] = v;
                 }
                 ExprOp::LoadPflg => {
-                    if self.extensions.is_some() {
-                        return None;
-                    }
                     let n = stack[sp - 1];
                     if !(1..=16).contains(&n) {
                         return None;
@@ -144,9 +131,6 @@ impl Vm {
                     stack[sp - 1] = st.frames.last().map_or(0, |f| i64::from(f.arg_flags[(n - 1) as usize]));
                 }
                 ExprOp::LoadRflg => {
-                    if self.extensions.is_some() {
-                        return None;
-                    }
                     let n = stack[sp - 1];
                     if !(1..=16).contains(&n) {
                         return None;
@@ -165,9 +149,6 @@ impl Vm {
                     stack[sp - 1] = self.input.inp(idx).ok()?;
                 }
                 ExprOp::LoadSys(id) => {
-                    if self.extensions.is_some() {
-                        return None;
-                    }
                     let v = crate::sysvar::read(self, st, VarRef::new(VarSpace::At, id), &[])
                         .ok()?
                         .as_int()?;
@@ -175,9 +156,6 @@ impl Vm {
                     sp += 1;
                 }
                 ExprOp::LoadSysArr { id, dims } => {
-                    if self.extensions.is_some() {
-                        return None;
-                    }
                     let d = usize::from(dims);
                     let base = sp - d;
                     let v = crate::sysvar::read(self, st, VarRef::new(VarSpace::At, id), &stack[base..sp])

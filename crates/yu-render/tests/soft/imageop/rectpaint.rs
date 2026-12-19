@@ -130,7 +130,7 @@ fn boundary_vectors_match_the_handlers() {
         ("rotation_270_non_square", 270),
     ] {
         let src = ramp(2, 3);
-        let out = yu_gfx::surface::rotation::apply_new(&src, angle);
+        let out = yu_gfx::surface::rotation::rotated(&src, angle);
         assert_eq!((out.width, out.height), (2, 3), "{key}: the canvas size is kept");
         assert_eq!(pixels(&out.rgba), expected(&format!("{key}.state.pixels")), "{key}");
     }

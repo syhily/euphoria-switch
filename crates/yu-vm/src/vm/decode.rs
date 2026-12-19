@@ -4,25 +4,9 @@ mod window;
 
 use std::rc::Rc;
 
-use yu_model::value::ElemType;
-use yu_model::value::Value;
-use yu_model::value::VarRef;
-
 pub(super) struct DecodedWindow {
     pub(super) payload: Vec<u8>,
     pub(super) instrs: Rc<[yu_model::expr::RawInstr]>,
-}
-
-#[derive(Clone, Debug)]
-pub(crate) struct GlobalRestore {
-    pub(super) var: VarRef,
-    pub(super) ty: ElemType,
-    pub(super) dims: Vec<usize>,
-    pub(super) init: Value,
-
-    pub(super) group: u8,
-
-    pub(super) family: usize,
 }
 
 pub(super) fn window_hash(bytes: &[u8]) -> u64 {

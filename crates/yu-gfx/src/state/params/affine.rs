@@ -35,7 +35,7 @@ pub(super) fn apply_affine_param(
             )),
         },
 
-        "FBX" | "FBY" | "FCX" | "FCY" | "FEX" | "FEY" | "FEZ" | "FRX" | "FRY" | "FRZ" => {
+        "FBX" | "FBY" | "FCX" | "FCY" | "FRX" | "FRY" | "FRZ" => {
             let Some(v) = keyword_int(value).map(|n| n as f64) else {
                 diags.push(error::recoverable(
                     error::code::ARG_TYPE,

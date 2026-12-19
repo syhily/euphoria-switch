@@ -46,8 +46,8 @@ pub fn trunc_f64_to_i64(f: f64) -> i64 {
 }
 
 pub(super) const CGINFO_FLAG_ORDER: &[&str] = &[
-    "EXIST", "E", "A", "T", "TID", "TA", "X", "Y", "Z", "MODE", "SX", "SY", "FX", "FY", "FBX", "FBY", "FEX", "FEY",
-    "FEZ", "TEX", "ONMOUSE", "ONMOUSE2", "ONMOUSE3", "COLOR", "TRIM", "LINT", "LINT2", "MFILE",
+    "EXIST", "E", "A", "X", "Y", "Z", "T", "TID", "TA", "MODE", "SX", "SY", "ONMOUSE", "ONMOUSE2", "ONMOUSE3", "COLOR",
+    "TRIM", "LINT", "LINT2",
 ];
 
 pub(super) fn single_flag<'a>(flags: &BTreeMap<&'a str, i64>, command: &str) -> Result<Option<(&'a str, i64)>, Diag> {

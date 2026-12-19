@@ -45,8 +45,6 @@ pub struct BootConfig {
 
     pub math3d_position_scale: f64,
 
-    pub sjis_lead_remap: Option<u16>,
-
     pub yscf_lenient: bool,
 
     pub record_events: bool,
@@ -91,7 +89,6 @@ impl Default for BootConfig {
             rng_seed: 5489,
             math3d_position_scale: 1.0,
 
-            sjis_lead_remap: None,
             yscf_lenient: false,
             record_events: true,
             codecs: CodecConfig::default(),

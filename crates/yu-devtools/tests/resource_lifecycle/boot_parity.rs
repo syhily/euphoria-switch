@@ -13,7 +13,7 @@ fn capped_boot_matches_interpreter_at_every_yield() {
             frames.push((
                 engine.last_report().commands,
                 engine.task_positions(),
-                engine.command_hits().to_vec(),
+                engine.command_hits().unwrap_or(&[]).to_vec(),
             ));
         }
         assert!(engine.script_errors().is_empty());
@@ -62,7 +62,7 @@ fn native_profile_preserves_boot_and_accounts_for_each_interval() {
             frames.push((
                 engine.last_report().commands,
                 engine.task_positions(),
-                engine.command_hits().to_vec(),
+                engine.command_hits().unwrap_or(&[]).to_vec(),
                 after,
             ));
             let report = engine.last_report();

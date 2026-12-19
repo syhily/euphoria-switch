@@ -12,10 +12,6 @@ pub struct Affine {
     pub ry: f64,
     pub rz: f64,
 
-    pub ex: f64,
-    pub ey: f64,
-    pub ez: f64,
-
     pub sd: i32,
 
     pub md: i32,
@@ -35,9 +31,6 @@ impl Affine {
             rx: 0.0,
             ry: 0.0,
             rz: 0.0,
-            ex: 0.0,
-            ey: 0.0,
-            ez: 0.0,
             sd: 0x80,
             md: 0x0080_8080,
             qu: 0,
@@ -50,12 +43,7 @@ impl Affine {
     }
 
     pub fn has_unimplemented_effect_fields(&self) -> bool {
-        self.rz != 0.0
-            || self.ex != 0.0
-            || self.ey != 0.0
-            || self.sd != 0x80
-            || self.md != 0x0080_8080
-            || self.flags != 0
+        self.rz != 0.0 || self.sd != 0x80 || self.md != 0x0080_8080 || self.flags != 0
     }
 }
 

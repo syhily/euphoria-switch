@@ -37,7 +37,7 @@ pub(super) fn check_masked_transition(
         gfx.set_resident_assets(assets);
     }
     let cg = |key, value| arg(&table, "CG", key, value);
-    gfx.consume_events(&[
+    for ev in [
         call(
             0,
             "CG",
@@ -59,7 +59,9 @@ pub(super) fn check_masked_transition(
                 cg("TA", Value::Int(64)),
             ],
         ),
-    ]);
+    ] {
+        gfx.on_event(&ev);
+    }
     let evidence = evidence!("render_compositor_vectors_game.flat.tsv");
     let base = "r2_cg_tid_ta_mask_pixels";
     let names = ["t0", "t128", "t128_horizontal", "t128_vertical", "t128_reverse", "t256"];
@@ -84,25 +86,29 @@ pub(super) fn check_masked_transition(
             expected[6] = 97;
         }
         let frame = i as u64 + 1;
-        gfx.consume_events(&[
+        for ev in [
             VmEvent::FrameStart { frame },
             call(
                 frame,
                 "CG",
                 vec![cg("ID", Value::Str(b"src".to_vec())), cg("T", Value::Int(t))],
             ),
-        ]);
-        if let Some(action) = action {
-            gfx.consume_events(&[call(
-                frame,
-                "CGACT",
-                vec![
-                    arg(&table, "CGACT", "ID", Value::Str(b"hidden".to_vec())),
-                    arg(&table, "CGACT", action, Value::Int(1)),
-                ],
-            )]);
+        ] {
+            gfx.on_event(&ev);
         }
-        gfx.consume_events(&[VmEvent::FrameEnd { frame }]);
+        if let Some(action) = action {
+            gfx.on_event(
+                &(call(
+                    frame,
+                    "CGACT",
+                    vec![
+                        arg(&table, "CGACT", "ID", Value::Str(b"hidden".to_vec())),
+                        arg(&table, "CGACT", action, Value::Int(1)),
+                    ],
+                )),
+            );
+        }
+        gfx.on_event(&(VmEvent::FrameEnd { frame }));
         if resident {
             assert!(gfx.images().is_empty(), "resident mask replay at frame {frame}");
         }

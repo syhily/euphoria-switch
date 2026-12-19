@@ -153,19 +153,23 @@ fn deferred_composite_cases(runner: &mut Runner) {
                 assert_eq!(frozen.pending_depth(), 0);
                 assert!(source.upgrade().is_none(), "completed composition retained its input");
                 assert_eq!(&runner.soft.snapshot_surface(id).unwrap().rgba, expected);
-                gfx.consume_events(&[
+                for ev in [
                     VmEvent::FrameStart { frame: 2 },
                     event(&runner.table, 2, Show(2, true)),
                     VmEvent::FrameEnd { frame: 2 },
-                ]);
+                ] {
+                    gfx.on_event(&ev);
+                }
                 runner.render(&gfx.frame(), &model, &gfx).unwrap();
             }
             drop(frame);
-            gfx.consume_events(&[
+            for ev in [
                 VmEvent::FrameStart { frame: 3 },
                 event(&runner.table, 3, End(2)),
                 VmEvent::FrameEnd { frame: 3 },
-            ]);
+            ] {
+                gfx.on_event(&ev);
+            }
             let last = gfx.frame();
             assert!(last.frozen_pixels.is_empty());
             runner.soft.render_frame(&last);
@@ -178,7 +182,7 @@ fn deferred_composite_cases(runner: &mut Runner) {
 fn screen_contract_hashes_once_per_input_revision() {
     let runner = Runner::new(false);
     let mut gfx = GfxState::new(runner.table.clone(), GfxConfig::new(Viewport::new(3, 3)));
-    gfx.consume_events(&[event(&runner.table, 1, Canvas(0, (3, 3)))]);
+    gfx.on_event(&(event(&runner.table, 1, Canvas(0, (3, 3)))));
     let builds = gfx.screen_contract_key_builds();
     let first = gfx.frame();
     let second = gfx.frame();
@@ -189,7 +193,7 @@ fn screen_contract_hashes_once_per_input_revision() {
         gfx.frame();
     }
     assert_eq!(gfx.screen_contract_key_builds(), builds + 1);
-    gfx.consume_events(&[VmEvent::FrameStart { frame: 2 }]);
+    gfx.on_event(&(VmEvent::FrameStart { frame: 2 }));
     gfx.frame();
     assert_eq!(gfx.screen_contract_key_builds(), builds + 2);
 }
@@ -209,19 +213,19 @@ fn deferred_composite_bounds_unread_screen_feedback() {
         End(0),
     ] {
         model.execute(step).unwrap();
-        gfx.consume_events(&[event(&runner.table, 1, step)]);
+        gfx.on_event(&(event(&runner.table, 1, step)));
     }
     let path = yu_gfx::path::normalize(b"D", None, false).path;
     let mut checkpoints = 0;
     for _ in 0..40 {
-        gfx.consume_events(&[event(&runner.table, 1, ScreenCopy(false))]);
+        gfx.on_event(&(event(&runner.table, 1, ScreenCopy(false))));
         check_state(&gfx).unwrap();
         let depth = gfx.layer_surface(&path).unwrap().pending_depth();
         assert!(depth <= 16);
         checkpoints += usize::from(depth == 0);
     }
     assert_eq!(checkpoints, 2);
-    gfx.consume_events(&[VmEvent::FrameEnd { frame: 1 }]);
+    gfx.on_event(&(VmEvent::FrameEnd { frame: 1 }));
     let frame = gfx.frame();
     assert_eq!(frame.frozen_pixels.len(), 1);
     runner.render(&frame, &model, &gfx).unwrap();

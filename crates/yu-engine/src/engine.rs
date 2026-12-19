@@ -166,8 +166,6 @@ use trace::TraceSink;
 pub use trace::vm_store_text;
 
 mod boot;
-pub use boot::detect_save_container_version;
-pub use boot::first_version_cmp;
 
 mod input;
 pub use input::expire_input_pulses;
@@ -205,8 +203,6 @@ use crate::project::Project;
 type RenderOutputCache = Option<(Arc<Surface>, Arc<RenderReport>, Option<(u64, u32, u32)>)>;
 
 const SOUND_DIAG_CAP: usize = 8192;
-
-pub use yu_format::save::yssd::BlockCodec;
 
 const SUBTITLE_KEY: &[u8] = b":subtitle/current";
 

@@ -171,16 +171,6 @@ pub fn apply_layer_params(
                 }
             }
 
-            "TIDNO" => match keyword_int(value) {
-                Some(n) => {
-                    let t = layer.transition.get_or_insert_with(Transition::default);
-                    t.tid_no = Some(n);
-                }
-                None => diags.push(error::recoverable(
-                    error::code::ARG_TYPE,
-                    "argument `TIDNO` expects an integer",
-                )),
-            },
             "TID" => match value.as_bytes() {
                 Some([]) => {
                     let t = layer.transition.get_or_insert_with(Transition::default);
@@ -233,8 +223,7 @@ pub fn apply_layer_params(
                 layer.extra.insert(std::rc::Rc::clone(name), value.clone());
             }
 
-            "FX" | "FY" | "FBX" | "FBY" | "FCX" | "FCY" | "FEX" | "FEY" | "FEZ" | "FRX" | "FRY" | "FRZ" | "FSD"
-            | "FMD" | "FQU" | "F" => {
+            "FX" | "FY" | "FBX" | "FBY" | "FCX" | "FCY" | "FRX" | "FRY" | "FRZ" | "FSD" | "FMD" | "FQU" | "F" => {
                 affine_touched |= apply_affine_param(layer, name, value, *offset, &mut diags);
             }
             "FID" => {

@@ -22,12 +22,11 @@ fn main() {
     let header = source.header();
     let stats = source.stats();
     println!(
-        "{}: version={} entries={} dialect={} profile={}",
+        "{}: version={} entries={} profile={}",
         pack,
         header.version,
         header.entry_count,
-        source.dialect().as_str(),
-        stats.profile.describe()
+        yu_vfs::ypf::YPF_PROFILE.describe()
     );
     println!(
         "index bytes={} name-hash {}/{} compressed={}",

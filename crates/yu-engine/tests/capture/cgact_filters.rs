@@ -109,17 +109,21 @@ pub(super) fn cgact_pixels_against_vectors(gpu: bool) {
                 },
             );
         }
-        gfx.consume_events(&events);
-        gfx.consume_events(&[cgact]);
-        gfx.consume_events(&[call(
-            1,
-            "CGACT",
-            vec![
-                arg(&table, "CGACT", "ID", Value::Str(check.as_bytes().to_vec())),
-                arg(&table, "CGACT", "ID2", Value::Str(b"__probe".to_vec())),
-                arg(&table, "CGACT", "COPY2", Value::Int(1)),
-            ],
-        )]);
+        for ev in &events {
+            gfx.on_event(ev);
+        }
+        gfx.on_event(&(cgact));
+        gfx.on_event(
+            &(call(
+                1,
+                "CGACT",
+                vec![
+                    arg(&table, "CGACT", "ID", Value::Str(check.as_bytes().to_vec())),
+                    arg(&table, "CGACT", "ID2", Value::Str(b"__probe".to_vec())),
+                    arg(&table, "CGACT", "COPY2", Value::Int(1)),
+                ],
+            )),
+        );
         let probe = yu_gfx::path::normalize(b"__probe", None, false).path;
         let yu_gfx::TextureRef::Snapshot(id) = gfx.layer(&probe).unwrap().texture else {
             panic!("{name}: probe snapshot missing");
@@ -162,7 +166,7 @@ pub(super) fn size4_zero_ratio_has_no_result() {
     );
     gfx.set_resident_assets(store.resident_assets());
     gfx.set_asset_size(b"size4-input", SizeU32 { width: 3, height: 3 });
-    gfx.consume_events(&[
+    for ev in [
         call(
             1,
             "CG",
@@ -184,11 +188,13 @@ pub(super) fn size4_zero_ratio_has_no_result() {
             ],
         ),
         VmEvent::FrameEnd { frame: 1 },
-    ]);
+    ] {
+        gfx.on_event(&ev);
+    }
     assert!(gfx.images().is_empty());
     let path = yu_gfx::path::normalize(b"OUT", None, false).path;
     let before = gfx.layer_surface(&path);
-    gfx.consume_events(&[
+    for ev in [
         VmEvent::FrameStart { frame: 2 },
         call(
             2,
@@ -201,7 +207,9 @@ pub(super) fn size4_zero_ratio_has_no_result() {
             ],
         ),
         VmEvent::FrameEnd { frame: 2 },
-    ]);
+    ] {
+        gfx.on_event(&ev);
+    }
     assert!(gfx.images().is_empty());
     assert_eq!(gfx.layer_surface(&path), before);
     assert_eq!(
@@ -223,7 +231,7 @@ pub(super) fn cgact_saido_state(set: i64) -> GfxState {
     config.clear = yu_gfx::Clear::explicit([0; 4]);
     let mut gfx = GfxState::new(table.clone(), config);
     gfx.set_asset_size(b"saido-input", SizeU32 { width: 1, height: 1 });
-    gfx.consume_events(&[
+    for ev in [
         call(
             1,
             "CG",
@@ -244,7 +252,9 @@ pub(super) fn cgact_saido_state(set: i64) -> GfxState {
             ],
         ),
         VmEvent::FrameEnd { frame: 1 },
-    ]);
+    ] {
+        gfx.on_event(&ev);
+    }
     gfx
 }
 

@@ -39,9 +39,11 @@ pub(super) fn replace_before_render(store: &mut TextureStore) -> (GfxState, [Cop
         )
     };
     store.insert_rgba(b"patch", 2, 1, INK.repeat(2));
-    gfx.consume_events(&[VmEvent::FrameStart { frame: 1 }, copy(b"old", "COPY")]);
+    for ev in [VmEvent::FrameStart { frame: 1 }, copy(b"old", "COPY")] {
+        gfx.on_event(&ev);
+    }
     assert!(store.insert_rgba(b"patch", 2, 1, PAPER.repeat(2)).is_none());
-    gfx.consume_events(&[
+    for ev in [
         copy(b"new", "COPY2"),
         call(
             1,
@@ -49,7 +51,9 @@ pub(super) fn replace_before_render(store: &mut TextureStore) -> (GfxState, [Cop
             vec![arg(&table, "CGEND", "ID", Value::Str(b"src".to_vec()))],
         ),
         VmEvent::FrameEnd { frame: 1 },
-    ]);
+    ] {
+        gfx.on_event(&ev);
+    }
     let ids = [b"old", b"new"].map(|key| {
         let TextureRef::Snapshot(id) = gfx.layer(&layer(key)).unwrap().texture else {
             panic!("snapshot")
@@ -84,7 +88,6 @@ pub(super) fn resident_copy_before_render_info() {
         )
         .unwrap()
     };
-    assert_eq!(query("MFILE"), Value::Str(b"patch".to_vec()));
     assert_eq!(query("COLOR"), Value::Int(0xdcb428));
 }
 
@@ -138,21 +141,25 @@ pub(super) fn resident_crop_chain(store: &mut TextureStore) -> (GfxState, [CopyI
         }
         call(1, "CGACT", args)
     };
-    gfx.consume_events(&[
+    for ev in [
         VmEvent::FrameStart { frame: 1 },
         crop(b"src", b"left", "COPY", [1, -1, 4, 1]),
         crop(b"left", b"right", "COPY2", [1, 1, 2, 3]),
         crop(b"left", b"empty", "COPY2", [2, 0, 3, 1]),
-    ]);
+    ] {
+        gfx.on_event(&ev);
+    }
     store.insert_rgba(b"patch", 3, 2, [255; 4].repeat(6));
-    gfx.consume_events(&[
+    for ev in [
         call(
             1,
             "CGEND",
             vec![arg(&table, "CGEND", "ID", Value::Str(b"src".to_vec()))],
         ),
         VmEvent::FrameEnd { frame: 1 },
-    ]);
+    ] {
+        gfx.on_event(&ev);
+    }
     let ids = [b"left".as_slice(), b"right", b"empty"].map(|key| {
         let TextureRef::Snapshot(id) = gfx.layer(&layer(key)).unwrap().texture else {
             panic!("snapshot")
@@ -188,7 +195,7 @@ pub(super) fn transformed_crop(store: &mut TextureStore) -> (GfxState, [CopyId; 
             ],
         )
     };
-    gfx.consume_events(&[
+    for ev in [
         VmEvent::FrameStart { frame: 2 },
         copy(b"before"),
         change("HORIZONTAL"),
@@ -197,7 +204,9 @@ pub(super) fn transformed_crop(store: &mut TextureStore) -> (GfxState, [CopyId; 
         copy(b"both"),
         change("REVERSE"),
         VmEvent::FrameEnd { frame: 2 },
-    ]);
+    ] {
+        gfx.on_event(&ev);
+    }
     let ids = [b"before".as_slice(), b"across", b"both", b"left"].map(|key| {
         let layer = gfx.layer(&yu_gfx::path::normalize(key, None, false).path).unwrap();
         let TextureRef::Snapshot(id) = layer.texture else {

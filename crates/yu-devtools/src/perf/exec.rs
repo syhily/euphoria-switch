@@ -125,7 +125,7 @@ pub(super) fn run_scenario(root: &Path, def: &Scenario, opts: &Options) -> Scena
     if opts.native_profile {
         result.check_native_profiles();
     }
-    result.opcode_hits = engine.command_hits().to_vec();
+    result.opcode_hits = engine.command_hits().unwrap_or(&[]).to_vec();
     let logical = result.opcode_hits.iter().sum::<u64>();
     let classified = result.aot.logical_commands();
     if logical != classified {

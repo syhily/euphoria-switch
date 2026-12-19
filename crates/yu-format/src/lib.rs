@@ -7,7 +7,6 @@ pub mod key;
 pub mod movie;
 pub mod save;
 pub mod script;
-pub mod snappy;
 pub mod text;
 
 pub use codec::Codec;

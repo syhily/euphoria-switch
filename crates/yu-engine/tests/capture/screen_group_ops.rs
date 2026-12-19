@@ -21,7 +21,7 @@ pub(super) fn screen_group_image_op_state() -> GfxState {
     let table = screen_copy_table();
     let mut gfx = GfxState::new(table.clone(), GfxConfig::new(Viewport::new(1, 1)));
     gfx.set_asset_size(b"transition-a", SizeU32 { width: 1, height: 1 });
-    gfx.consume_events(&[
+    for ev in [
         call(
             1,
             "CG",
@@ -50,7 +50,9 @@ pub(super) fn screen_group_image_op_state() -> GfxState {
                 arg(&table, "CGACT", "SET", Value::Int(90)),
             ],
         ),
-    ]);
+    ] {
+        gfx.on_event(&ev);
+    }
     gfx
 }
 
@@ -91,7 +93,7 @@ pub(super) fn empty_visible_group_covers_its_parent_with_black() {
     let mut gfx = GfxState::new(table.clone(), GfxConfig::new(Viewport::new(2, 2)));
     gfx.set_resident_assets(store.resident_assets());
     gfx.set_asset_size(b"gray", SizeU32 { width: 2, height: 2 });
-    gfx.consume_events(&[
+    for ev in [
         call(
             1,
             "CG",
@@ -116,7 +118,9 @@ pub(super) fn empty_visible_group_covers_its_parent_with_black() {
             ],
         ),
         VmEvent::FrameEnd { frame: 1 },
-    ]);
+    ] {
+        gfx.on_event(&ev);
+    }
     let frame = gfx.frame();
     let group = yu_gfx::path::normalize(b"G/", None, false).path;
     assert!(

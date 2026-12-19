@@ -26,15 +26,17 @@ pub(super) fn cropped_copy(rect: [i64; 4], source: &[u8]) -> (GfxState, CopyId) 
     let mut gfx = GfxState::new(table.clone(), GfxConfig::new(Viewport::new(3, 2)));
     if source == b"src" {
         gfx.set_asset_size(b"patch", SizeU32 { width: 3, height: 2 });
-        gfx.consume_events(&[call(
-            0,
-            "CG",
-            vec![
-                arg(&table, "CG", "ID", Value::Str(source.to_vec())),
-                arg(&table, "CG", "Z", Value::Int(0)),
-                arg(&table, "CG", "FILE", Value::Str(b"patch".to_vec())),
-            ],
-        )]);
+        gfx.on_event(
+            &(call(
+                0,
+                "CG",
+                vec![
+                    arg(&table, "CG", "ID", Value::Str(source.to_vec())),
+                    arg(&table, "CG", "Z", Value::Int(0)),
+                    arg(&table, "CG", "FILE", Value::Str(b"patch".to_vec())),
+                ],
+            )),
+        );
     }
     let mut args = vec![
         arg(&table, "CGACT", "ID", Value::Str(source.to_vec())),
@@ -44,11 +46,13 @@ pub(super) fn cropped_copy(rect: [i64; 4], source: &[u8]) -> (GfxState, CopyId) 
     for (field, value) in ["X", "Y", "X2", "Y2"].into_iter().zip(rect) {
         args.push(arg(&table, "CGACT", field, Value::Int(value)));
     }
-    gfx.consume_events(&[
+    for ev in [
         VmEvent::FrameStart { frame: 1 },
         call(1, "CGACT", args),
         VmEvent::FrameEnd { frame: 1 },
-    ]);
+    ] {
+        gfx.on_event(&ev);
+    }
     let id = gfx.copies()[0].id;
     (gfx, id)
 }
@@ -106,7 +110,7 @@ pub(super) fn patch_frame(
     config.clear = yu_gfx::Clear::explicit([60, 120, 180, 255]);
     config.filter = yu_gfx::TextureFilter::engine_settings(filter, filter, yu_gfx::MipFilter::None);
     let mut gfx = GfxState::new(table.clone(), config);
-    gfx.consume_events(&[
+    for ev in [
         VmEvent::FrameStart { frame: 1 },
         call(
             1,
@@ -122,7 +126,9 @@ pub(super) fn patch_frame(
             ],
         ),
         VmEvent::FrameEnd { frame: 1 },
-    ]);
+    ] {
+        gfx.on_event(&ev);
+    }
     gfx.frame()
 }
 
@@ -152,7 +158,7 @@ pub(super) fn save_screen_copy_clamps_and_copies_compact_regions() {
 pub(super) fn save_applies_screen_and_layer_crops_in_command_order() {
     let (mut gfx, _) = cropped_screen([1, 0, 2, 1]);
     let table = screen_copy_table();
-    gfx.consume_events(&[
+    for ev in [
         VmEvent::FrameStart { frame: 2 },
         call(
             2,
@@ -168,7 +174,9 @@ pub(super) fn save_applies_screen_and_layer_crops_in_command_order() {
             ],
         ),
         VmEvent::FrameEnd { frame: 2 },
-    ]);
+    ] {
+        gfx.on_event(&ev);
+    }
     let mut screen = Surface::new(3, 2, [42, 42, 42, 255]);
     screen.set_pixel(2, 0, [255, 0, 0, 128]);
     screen.set_pixel(2, 1, [0, 0, 255, 255]);

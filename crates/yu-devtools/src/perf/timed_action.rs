@@ -37,8 +37,12 @@ pub(super) fn run_timed_action(
     run_input_action(engine, action, &mut stats, result, profiling, profile_frames);
     if profiling {
         engine.set_command_profile(false);
-        let (rows, total_ns) = engine.take_command_profile(10);
-        let sites = engine.take_profile_sites(if opts.aot_profile { usize::MAX } else { 12 });
+        let Some((rows, total_ns)) = engine.take_command_profile(10) else {
+            return;
+        };
+        let sites = engine
+            .take_profile_sites(if opts.aot_profile { usize::MAX } else { 12 })
+            .unwrap_or_default();
         result.profiles.push(VmProfile {
             step: stats.name,
             total_ns,

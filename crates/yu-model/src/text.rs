@@ -2,6 +2,7 @@ mod draw;
 mod layout;
 mod state;
 
+pub use state::RevealInput;
 pub use state::TextState;
 
 pub mod flag {

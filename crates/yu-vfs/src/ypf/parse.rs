@@ -1,122 +1,126 @@
 use std::collections::BTreeMap;
 
-use crate::ypf::HEADER_LEN;
-use crate::ypf::INDEX_START;
-use crate::ypf::LEGACY_ENTRY_META_LEN;
-use crate::ypf::LEGACY_REPACK_TAIL_PER_ENTRY;
-use crate::ypf::candidate::Candidate;
-use crate::ypf::candidate::RawEntry;
-use crate::ypf::candidate::detect_name_key;
-use crate::ypf::profile::YpfProfile;
+use crate::ypf::ENTRY_META_LEN;
+use crate::ypf::YPF_PROFILE;
+use crate::ypf::name::NAME_LEN_TABLE;
 
-pub fn parse_index(
-    block: &[u8],
-    entry_count: u32,
-    data_start: u32,
-    file_len: u64,
-    profile: YpfProfile,
-    loose: bool,
-) -> Candidate {
-    let table = profile.len_map.table();
-    let meta = profile.meta_len();
-    let step_extra = meta + 5;
-    let skip = INDEX_START - HEADER_LEN;
-    let mut pos = skip;
+#[derive(Clone, Debug)]
+pub struct RawEntry {
+    pub name: Vec<u8>,
+    pub name_hash: u32,
+    pub name_hash_ok: bool,
+    pub file_type: u8,
+    pub compressed: bool,
+    pub uncompressed_size: u32,
+    pub compressed_size: u32,
+    pub data_offset: u64,
+    pub payload_hash: u32,
+}
 
-    let capacity = (entry_count as usize).min(block.len() / step_extra + 1);
+#[derive(Debug)]
+pub struct ParsedIndex {
+    pub entries: Vec<RawEntry>,
+    pub consumed: usize,
+    pub closed: bool,
+    pub name_hash_matches: usize,
+    pub type_counts: Vec<(u8, usize)>,
+    pub compressed_entries: usize,
+    pub bad_compression: Option<(usize, u8)>,
+    pub reject: Option<(usize, String)>,
+}
+
+impl ParsedIndex {
+    pub fn full(&self) -> bool {
+        self.closed
+            && self.reject.is_none()
+            && self.bad_compression.is_none()
+            && self.name_hash_matches == self.entries.len()
+    }
+
+    pub fn reject_detail(&self) -> String {
+        match &self.reject {
+            Some((at, reason)) => format!("{reason} (at {at:#x})"),
+            None => format!(
+                "index closed but not usable (name hashes {}/{})",
+                self.name_hash_matches,
+                self.entries.len()
+            ),
+        }
+    }
+}
+
+pub fn parse_index(block: &[u8], entry_count: u32, data_start: u32, file_len: u64, loose: bool) -> ParsedIndex {
+    let key = YPF_PROFILE.name_key;
+    let mut pos = 0usize;
+    let capacity = (entry_count as usize).min(block.len() / (ENTRY_META_LEN + 5) + 1);
     let mut entries = Vec::with_capacity(capacity);
     let mut compressed_entries = 0;
     let mut type_counts: BTreeMap<u8, usize> = BTreeMap::new();
     let mut bad_compression = None;
     let mut reject: Option<(usize, String)> = None;
-    let mut zero_padded = false;
-    let mut legacy_tail_ignored = false;
-    let mut loose_tail_ignored = false;
 
     for i in 0..entry_count as usize {
-        let Some(head) = pos.checked_add(5) else {
-            reject = Some((pos, format!("entry {i} offset overflow")));
-            break;
-        };
-        if head > block.len() {
-            reject = Some((pos, format!("truncated at entry {i} (offset {pos:#x})")));
+        if pos.saturating_add(5) > block.len() {
+            reject = Some((pos, format!("truncated at entry {i}")));
             break;
         }
         let name_hash = u32::from_le_bytes(block[pos..pos + 4].try_into().unwrap());
         let len_enc = block[pos + 4];
-        let name_len = table[((0xffu16 - len_enc as u16) & 0xff) as usize] as usize;
-        let name_start = head;
-        let Some(name_end) = name_start.checked_add(name_len) else {
-            reject = Some((name_start, format!("entry {i} name length overflow")));
-            break;
-        };
-        let Some(meta_end) = name_end.checked_add(meta) else {
-            reject = Some((name_end, format!("entry {i} meta length overflow")));
-            break;
-        };
+        let name_len = usize::from(NAME_LEN_TABLE[0xffu8.wrapping_sub(len_enc) as usize]);
+        let name_start = pos + 5;
+        let meta_start = name_start + name_len;
+        let meta_end = meta_start + ENTRY_META_LEN;
         if meta_end > block.len() {
             reject = Some((
-                name_end,
+                pos,
                 format!(
-                    "entry {i} truncated: nameLen {name_len}, need {meta_end:#x}, block {}",
+                    "entry {i} truncated: nameLen {name_len}, meta end {meta_end:#x} > {:#x}",
                     block.len()
                 ),
             ));
             break;
         }
-        let name_enc = block[name_start..name_end].to_vec();
-        let file_type = block[name_end];
-        let compression = block[name_end + 1];
-        let uncompressed_size = u32::from_le_bytes(block[name_end + 2..name_end + 6].try_into().unwrap());
-        let compressed_size = u32::from_le_bytes(block[name_end + 6..name_end + 10].try_into().unwrap());
-        let (data_offset, unknown0, payload_hash) = if profile.offset_u64() {
-            let low = u32::from_le_bytes(block[name_end + 10..name_end + 14].try_into().unwrap());
-            let high = u32::from_le_bytes(block[name_end + 14..name_end + 18].try_into().unwrap());
-            let checksum = u32::from_le_bytes(block[name_end + 18..name_end + 22].try_into().unwrap());
-            ((u64::from(high) << 32) | u64::from(low), high, checksum)
-        } else {
-            let off = u32::from_le_bytes(block[name_end + 10..name_end + 14].try_into().unwrap());
-            let checksum = u32::from_le_bytes(block[name_end + 14..name_end + 18].try_into().unwrap());
-            (u64::from(off), 0, checksum)
-        };
+        let name_enc = &block[name_start..meta_start];
+        let file_type = block[meta_start];
+        let compression = block[meta_start + 1];
+        let uncompressed_size = u32::from_le_bytes(block[meta_start + 2..meta_start + 6].try_into().unwrap());
+        let compressed_size = u32::from_le_bytes(block[meta_start + 6..meta_start + 10].try_into().unwrap());
+        let data_offset = u64::from(u32::from_le_bytes(
+            block[meta_start + 10..meta_start + 14].try_into().unwrap(),
+        ));
+        let payload_hash = u32::from_le_bytes(block[meta_start + 14..meta_start + 18].try_into().unwrap());
         pos = meta_end;
 
-        if name_enc.is_empty() {
+        if name_len == 0 {
             reject = Some((name_start, format!("entry {i} has an empty name")));
             break;
         }
         *type_counts.entry(file_type).or_insert(0) += 1;
-
         if compression == 1 {
             compressed_entries += 1;
         }
+        let name: Vec<u8> = name_enc.iter().map(|b| b ^ key).collect();
+        let name_hash_ok = YPF_PROFILE.name_hash.hash(&name) == name_hash;
         entries.push(RawEntry {
-            name_enc,
-            name: Vec::new(),
+            name,
             name_hash,
-            name_hash_ok: false,
+            name_hash_ok,
             file_type,
             compressed: compression == 1,
             uncompressed_size,
             compressed_size,
             data_offset,
-            unknown0,
             payload_hash,
         });
 
         if compression > 1 {
-            if bad_compression.is_none() {
-                bad_compression = Some((i, compression));
-            }
+            bad_compression.get_or_insert((i, compression));
             continue;
         }
         if compression == 0 && compressed_size != uncompressed_size {
             reject = Some((
-                name_end,
-                format!(
-                    "entry {i}: stored sizes differ ({} != {})",
-                    compressed_size, uncompressed_size
-                ),
+                name_start,
+                format!("entry {i}: stored sizes differ ({compressed_size} != {uncompressed_size})"),
             ));
             break;
         }
@@ -124,72 +128,41 @@ pub fn parse_index(
             let end = data_offset.checked_add(u64::from(compressed_size));
             if data_offset < u64::from(data_start) || end.is_none_or(|e| e > file_len) {
                 reject = Some((
-                    name_end,
-                    format!(
-                        "entry {i}: payload {data_offset:#x}+{} outside data area",
-                        compressed_size
-                    ),
+                    name_start,
+                    format!("entry {i}: payload {data_offset:#x}+{compressed_size} outside data area"),
                 ));
                 break;
             }
         }
         if compressed_size == 0 && data_offset != 0 && data_offset < u64::from(data_start) {
-            reject = Some((name_end, format!("entry {i}: empty payload offset {data_offset:#x}")));
+            reject = Some((name_start, format!("entry {i}: empty payload offset {data_offset:#x}")));
             break;
         }
     }
 
-    if reject.is_none() && pos != block.len() {
-        let tail = &block[pos..];
-        let complete = entries.len() == entry_count as usize;
-        let zero_padding = complete && !tail.is_empty() && tail.len() <= 7 && tail.iter().all(|&b| b == 0);
-        let legacy_repack_tail = complete
-            && profile.meta_len() == LEGACY_ENTRY_META_LEN
-            && tail.len() == entry_count as usize * LEGACY_REPACK_TAIL_PER_ENTRY;
-        if zero_padding {
-            zero_padded = true;
-        } else if legacy_repack_tail {
-            legacy_tail_ignored = true;
-        } else if loose && complete {
-            loose_tail_ignored = true;
-        } else {
-            reject = Some((
-                pos,
-                format!(
-                    "index walk ended at {pos:#x}, expected {:#x} (delta {})",
-                    block.len(),
-                    block.len() as i64 - pos as i64
-                ),
-            ));
-        }
+    let zero_padding = reject.is_none()
+        && entries.len() == entry_count as usize
+        && pos < block.len()
+        && block.len() - pos <= 7
+        && block[pos..].iter().all(|&b| b == 0);
+    let loose_tail = loose && reject.is_none() && entries.len() == entry_count as usize && pos < block.len();
+    if reject.is_none() && pos != block.len() && !zero_padding && !loose_tail {
+        reject = Some((
+            pos,
+            format!(
+                "index walk ended at {pos:#x}, expected {:#x} (delta {})",
+                block.len(),
+                block.len() as i64 - pos as i64
+            ),
+        ));
     }
 
-    let exhaustive = reject.is_none() && entries.len() == entry_count as usize;
-    let mut name_hash_matches = 0usize;
-    let mut name_key = profile.name_key;
-    if !entries.is_empty() {
-        name_key = detect_name_key(&entries, profile.name_hash, profile.name_key, exhaustive);
-        for entry in &mut entries {
-            entry.name_hash_ok = profile.name_hash.hash_xor(&entry.name_enc, name_key) == entry.name_hash;
-            if entry.name_hash_ok {
-                name_hash_matches += 1;
-            }
-            let mut name = std::mem::take(&mut entry.name_enc);
-            for b in &mut name {
-                *b ^= name_key;
-            }
-            entry.name = name;
-        }
-    }
-
-    Candidate {
-        profile,
-        index_len: block.len(),
+    let name_hash_matches = entries.iter().filter(|e| e.name_hash_ok).count();
+    ParsedIndex {
         entries,
-        consumed: pos.saturating_sub(skip),
-        closed: (pos == block.len() || zero_padded || legacy_tail_ignored || loose_tail_ignored) && reject.is_none(),
+        consumed: pos,
+        closed: (pos == block.len() || zero_padding || loose_tail) && reject.is_none(),
         name_hash_matches,
-        name_key,
         type_counts: type_counts.into_iter().collect(),
         compressed_entries,
         bad_compression,

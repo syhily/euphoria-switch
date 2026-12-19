@@ -74,9 +74,9 @@ pub fn emit(out: &mut String, id: u32, pc: usize, body: &[Statement]) {
                 ),
                 Reg::Input(i) => format!("vm.input.inp(r{i}).ok()?"),
                 Reg::KeyCode(code) => format!("vm.input.counter_code({code}i64)"),
-                Reg::SysInt(sys) => format!(
-                    "{{if vm.extensions.is_some(){{return None;}}crate::sysvar::read(vm,st,VarRef::new(VarSpace::At,{sys}),&[]).ok()?.as_int()?}}"
-                ),
+                Reg::SysInt(sys) => {
+                    format!("{{crate::sysvar::read(vm,st,VarRef::new(VarSpace::At,{sys}),&[]).ok()?.as_int()?}}")
+                }
                 Reg::Counter => "st.loops.last().map_or(0,|l|l.counter)".into(),
                 Reg::Param(ret, slot) => format!(
                     "match &st.frames.last()?.{}[{slot}] {{None=>0,Some(Value::Int(v))=>*v,_=>return None}}",
@@ -97,7 +97,7 @@ pub fn emit(out: &mut String, id: u32, pc: usize, body: &[Statement]) {
             ),
             Sink::Shift(v, string, push) => {
                 let space = if *string { "Dollar" } else { "At" };
-                writeln!(out, "vm.store.shift_1d(VarRef::new(VarSpace::{space},{v}),r{val}.max(0) as usize,{push}).ok()?;vm.prof.varact_calls=vm.prof.varact_calls.saturating_add(1);")
+                writeln!(out, "vm.store.shift_1d(VarRef::new(VarSpace::{space},{v}),r{val}.max(0) as usize,{push}).ok()?;")
             }
             Sink::Array(v, op, indices) => {
                 let args = indices.iter().map(|&i| format!("r{}", ids[i])).collect::<Vec<_>>().join(",");

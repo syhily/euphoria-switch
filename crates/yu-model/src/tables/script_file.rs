@@ -15,8 +15,6 @@ pub struct ScriptFile {
 
     pub(super) part4: Vec<u8>,
 
-    pub(super) code_offsets: Vec<u32>,
-
     pub(super) window_offsets: Vec<u32>,
 }
 
@@ -63,7 +61,6 @@ impl ScriptFile {
             .iter()
             .map(|bytes| WindowRec::from_bytes(bytes))
             .collect();
-        let code_offsets = segs.code_offsets;
         let mut window_offsets: Vec<u32> = windows.iter().map(|w| w.offset).collect();
         window_offsets.sort_unstable();
         window_offsets.dedup();
@@ -77,7 +74,6 @@ impl ScriptFile {
             first_window,
             pool,
             part4: segs.line_numbers,
-            code_offsets,
             window_offsets,
         }
     }
@@ -139,32 +135,5 @@ impl ScriptFile {
         let off = pc * 4;
         let b = self.part4.get(off..off + 4)?;
         Some(u32::from_le_bytes([b[0], b[1], b[2], b[3]]))
-    }
-
-    #[must_use]
-    pub fn is_v2(&self) -> bool {
-        yu_format::script::ystb::is_v2(self.version)
-    }
-
-    #[must_use]
-    pub fn pc_for_code_offset(&self, offset: u32) -> Option<u32> {
-        self.code_offsets
-            .binary_search(&offset)
-            .ok()
-            .and_then(|pc| u32::try_from(pc).ok())
-    }
-
-    #[must_use]
-    pub fn code_offset_at(&self, pc: usize) -> Option<u32> {
-        self.code_offsets.get(pc).copied()
-    }
-
-    #[must_use]
-    pub fn pc_covering_code_offset(&self, offset: u32) -> Option<u32> {
-        match self.code_offsets.binary_search(&offset) {
-            Ok(pc) => u32::try_from(pc).ok(),
-            Err(0) => None,
-            Err(next) => u32::try_from(next - 1).ok(),
-        }
     }
 }

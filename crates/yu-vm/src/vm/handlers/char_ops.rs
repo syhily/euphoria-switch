@@ -1,6 +1,6 @@
 use yu_model::value::Value;
 
-pub fn str_char_count_with(codec: yu_format::Codec, bytes: &[u8]) -> usize {
+pub fn str_char_count(codec: yu_format::Codec, bytes: &[u8]) -> usize {
     let mut i = 0;
     let mut n = 0;
     while i < bytes.len() {
@@ -11,21 +11,21 @@ pub fn str_char_count_with(codec: yu_format::Codec, bytes: &[u8]) -> usize {
 }
 
 pub fn copy_chars(bytes: &[u8], pos: usize, len: usize, codec: yu_format::Codec) -> Vec<u8> {
-    let n = str_char_count_with(codec, bytes);
+    let n = str_char_count(codec, bytes);
     let start = pos.saturating_sub(1).min(n);
-    slice_chars_with(codec, bytes, start, start + len)
+    slice_chars(codec, bytes, start, start + len)
 }
 
 pub fn cut_chars(bytes: &[u8], pos: usize, len: usize, codec: yu_format::Codec) -> Vec<u8> {
-    let n = str_char_count_with(codec, bytes);
+    let n = str_char_count(codec, bytes);
     let start = pos.saturating_sub(1).min(n);
     let end = (start + len).min(n);
-    let mut out = slice_chars_with(codec, bytes, 0, start);
-    out.extend_from_slice(&slice_chars_with(codec, bytes, end, n));
+    let mut out = slice_chars(codec, bytes, 0, start);
+    out.extend_from_slice(&slice_chars(codec, bytes, end, n));
     out
 }
 
-pub(crate) fn slice_chars_with(codec: yu_format::Codec, bytes: &[u8], start: usize, end: usize) -> Vec<u8> {
+pub(crate) fn slice_chars(codec: yu_format::Codec, bytes: &[u8], start: usize, end: usize) -> Vec<u8> {
     if start >= end {
         return Vec::new();
     }
@@ -104,13 +104,6 @@ pub fn fullwidth_case(bytes: &[u8], upper: bool, codec: yu_format::Codec) -> Vec
         i += 1;
     }
     out
-}
-
-pub(crate) fn str_less_ci(a: &[u8], b: &[u8]) -> bool {
-    a.iter()
-        .map(u8::to_ascii_lowercase)
-        .cmp(b.iter().map(u8::to_ascii_lowercase))
-        .is_lt()
 }
 
 pub(crate) fn into_str_bytes(v: Value) -> Result<Vec<u8>, yu_diag::Diag> {

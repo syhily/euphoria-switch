@@ -1,3 +1,4 @@
+use yu_vm::VaractOpStats;
 use yu_vm::Vm;
 
 use crate::engine::Engine;
@@ -12,12 +13,8 @@ impl Engine {
         })
     }
 
-    pub fn top_commands(&self, limit: usize) -> Vec<(String, u64)> {
-        self.vm.as_ref().map(|vm| vm.top_commands(limit)).unwrap_or_default()
-    }
-
-    pub fn command_hits(&self) -> &[u64] {
-        self.vm.as_ref().map(Vm::command_hits).unwrap_or_default()
+    pub fn command_hits(&self) -> Option<&[u64]> {
+        self.vm.as_ref().map(Vm::command_hits)
     }
 
     pub fn aot_stats(&self) -> yu_vm::vm::AotStats {
@@ -36,20 +33,6 @@ impl Engine {
         }
     }
 
-    pub fn take_command_hit_deltas(&mut self) -> Vec<(u8, u64)> {
-        self.vm
-            .as_mut()
-            .map(|vm| vm.take_command_hit_deltas())
-            .unwrap_or_default()
-    }
-
-    pub fn command_name(&self, opcode: u8) -> String {
-        self.vm
-            .as_ref()
-            .map(|vm| vm.command_name(opcode))
-            .unwrap_or_else(|| format!("#{opcode}"))
-    }
-
     pub fn current_position(&self) -> Option<(String, u32, String)> {
         self.vm.as_ref().map(|vm| vm.current_position())
     }
@@ -60,15 +43,8 @@ impl Engine {
         }
     }
 
-    pub fn take_command_profile(&mut self, limit: usize) -> (Vec<(String, u64, u64)>, u64) {
-        self.vm
-            .as_mut()
-            .map(|vm| vm.take_command_profile(limit))
-            .unwrap_or_default()
-    }
-
-    pub fn varact_stats(&self) -> [u64; 6] {
-        self.vm.as_ref().map(|vm| vm.varact_stats()).unwrap_or([0; 6])
+    pub fn take_command_profile(&mut self, limit: usize) -> Option<yu_vm::CommandProfile> {
+        self.vm.as_mut().map(|vm| vm.take_command_profile(limit))
     }
 
     pub fn translation_stats(&self) -> Option<yu_vm::translation::TranslationStats> {
@@ -77,13 +53,6 @@ impl Engine {
 
     pub fn translation_counts(&self) -> Option<(usize, usize, usize)> {
         self.vm.as_ref().and_then(Vm::translation_counts)
-    }
-
-    pub fn take_varact_sites(&mut self, limit: usize) -> Vec<((u32, u32), u64)> {
-        self.vm
-            .as_mut()
-            .map(|vm| vm.take_varact_sites(limit))
-            .unwrap_or_default()
     }
 
     pub fn script_name(&self, script: u32) -> String {
@@ -124,18 +93,15 @@ impl Engine {
         self.vm.as_ref().and_then(|vm| vm.script_position(script, pc))
     }
 
-    pub fn take_profile_sites(&mut self, limit: usize) -> Vec<(String, u32, u32, u64)> {
-        self.vm
-            .as_mut()
-            .map(|vm| vm.take_profile_sites(limit))
-            .unwrap_or_default()
+    pub fn take_profile_sites(&mut self, limit: usize) -> Option<Vec<(String, u32, u32, u64)>> {
+        self.vm.as_mut().map(|vm| vm.take_profile_sites(limit))
     }
 
     pub fn task_positions(&self) -> Vec<(String, u32, u32)> {
         self.vm.as_ref().map(|vm| vm.task_positions()).unwrap_or_default()
     }
 
-    pub fn varact_op_stats(&self) -> ([u64; 8], u64) {
-        self.vm.as_ref().map(|vm| vm.varact_op_stats()).unwrap_or(([0; 8], 0))
+    pub fn varact_op_stats(&self) -> Option<VaractOpStats> {
+        self.vm.as_ref().map(|vm| vm.varact_op_stats())
     }
 }

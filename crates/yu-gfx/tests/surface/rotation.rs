@@ -35,7 +35,7 @@ fn rotation_4x4_45_under_crt_word_matches_fpcw_vector() {
     let evidence = evidence!("p0_fpcw_vectors.flat.tsv");
     let base = "dynamic.rotation_kernel_4x4_45.crt_word_0x027f";
     let input = source(4, 4);
-    let out = apply_new(&input, 45);
+    let out = rotated(&input, 45);
     assert_eq!((out.width, out.height), (4, 4));
     let pixels: Vec<&[u8]> = out.rgba.chunks_exact(4).collect();
     let drawn: Vec<i64> = pixels
@@ -90,7 +90,7 @@ fn matches_unicorn_vectors() {
         let height = fields.next().unwrap().parse::<u32>().unwrap();
         let angle = fields.next().unwrap().parse::<i64>().unwrap();
         let input = source(width, height);
-        let actual = apply_new(&input, angle);
+        let actual = rotated(&input, angle);
         let expected: Vec<_> = fields
             .next()
             .unwrap()

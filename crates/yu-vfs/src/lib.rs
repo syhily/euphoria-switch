@@ -21,7 +21,6 @@ pub use tree::DirTree;
 pub use tree::Entry;
 pub use tree::EntryKind;
 pub use ypf::ChecksumPolicy;
-pub use ypf::YpfDialect;
 pub use ypf::YpfEntryInfo;
 pub use ypf::YpfHeader;
 pub use ypf::YpfParseStats;

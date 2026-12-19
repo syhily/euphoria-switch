@@ -21,7 +21,6 @@ use crate::vm::BootConfig;
 use crate::vm::CommandHits;
 use crate::vm::DEFAULT_EVENT_CAPACITY;
 use crate::vm::ExecState;
-use crate::vm::GLOBAL_RESTORE_KEYS;
 use crate::vm::MovieState;
 use crate::vm::TableSet;
 use crate::vm::Vm;
@@ -50,8 +49,7 @@ impl Vm {
         } else {
             TableSet::load(src.as_ref(), cfg.script_key)?
         };
-        let semantics = crate::semantics::SemanticProfile::from_boot(&tables.boot);
-        let handler_of = crate::vm::handlers::build_handler_table(&tables.boot.yscm, &semantics);
+        let handler_of = crate::vm::handlers::build_handler_table(&tables.boot.yscm);
         let param_plans = build_param_plans(&tables.boot.yscm);
         let param_names = tables
             .boot
@@ -122,15 +120,10 @@ impl Vm {
             src,
             aux,
             tables,
-            semantics,
             data_loose: false,
             label_cache: rustc_hash::FxHashMap::default(),
             scheduler: Scheduler::new(),
-            store: {
-                let mut store = VariableStore::new();
-                store.partial_index = semantics.partial_index;
-                store
-            },
+            store: VariableStore::new(),
             exec: rustc_hash::FxHashMap::default(),
             exec_slot: None,
             exec_slot_seq: u64::MAX,
@@ -138,7 +131,6 @@ impl Vm {
             binding,
             graphics_host: None,
             sound_host: None,
-            scriptpos_wire: yu_model::scriptpos::WIRE_GOSUB_U8,
             save_host: None,
             registry_host: None,
             events: Vec::new(),
@@ -188,7 +180,6 @@ impl Vm {
             text: yu_model::text::TextState::with_codec(cfg.display.default),
             text_layer_probe: None,
             script_codec: cfg.codecs.script,
-            sjis_lead_remap: cfg.sjis_lead_remap,
             name_codec: cfg.codecs.name,
             display: cfg.display,
             translation: cfg.translation,
@@ -200,7 +191,6 @@ impl Vm {
             executed: 0,
             command_hits,
             unfused: false,
-            hit_mark: vec![0u64; handler_len],
 
             fused_commands: None,
             aot_stats: AotStats::default(),
@@ -208,32 +198,22 @@ impl Vm {
             #[cfg(yu_aot)]
             archive_compatible: Default::default(),
 
-            globals_restore: Vec::new(),
-            last_global_restore: vec![None; GLOBAL_RESTORE_KEYS],
-
             prof: crate::vm::profiler::VmProfiler {
                 commands: false,
                 ns: vec![0u64; handler_len],
                 calls: 0,
                 sample: 32,
                 hits: vec![0u64; handler_len],
-                varact_sites: BTreeMap::new(),
                 sites: rustc_hash::FxHashMap::default(),
-                varact_calls: 0,
-                varact_init_calls: 0,
-                varact_type_calls: 0,
                 varact_ops: [0; 8],
                 varact_bytes: 0,
             },
-            restore_skips: 0,
-            restore_rows: 0,
 
             script_slot_hits: 0,
             script_error_reported: false,
             dialogs: Vec::new(),
             next_dialog_id: 1,
             clipboard: Vec::new(),
-            extensions: None,
             drop_files: Vec::new(),
             last_text_lines: 0,
             command_enable: vec![1u8; 128],
@@ -255,8 +235,6 @@ impl Vm {
             movie_host: None,
         };
         vm.apply_global_initial_values();
-        let restore = vm.build_globals_restore();
-        vm.globals_restore = restore;
         vm.apply_script_locals(script_id);
 
         vm.exec

@@ -1,69 +1,50 @@
 mod container;
 mod fileact;
-mod load_block;
-mod load_pack;
+mod load;
 mod reserve;
 mod slots;
 mod write;
 
 use std::collections::BTreeMap;
-use std::collections::BTreeSet;
 use std::path::Path;
 use std::path::PathBuf;
 
 use yu_diag::Diag;
+use yu_format::Codec;
+use yu_model::event::CapturedImage;
 use yu_model::event::VarSnapshot;
 use yu_model::value::ElemType;
 use yu_model::value::Value;
-use yu_model::value::VarSpace;
 
+use crate::error;
 use crate::error::code;
-use crate::error::{self};
 use crate::fs::SaveFsHandle;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SlotFile {
     pub name: String,
-
     pub size: u64,
-
     pub blocks: u32,
-
-    pub dnos: BTreeMap<u32, u16>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
-pub struct ReservedFact {
-    pub dno: u32,
-
-    pub btype: u8,
-
-    pub var_id: u16,
-
-    pub snap: Option<VarSnapshot>,
-
-    pub subs: Vec<(u16, VarSnapshot)>,
-
-    pub image: Option<yu_model::event::CapturedImage>,
+pub enum ReservedFact {
+    Variable { dno: u32, snap: VarSnapshot },
+    Image { dno: u32, image: CapturedImage },
 }
 
-pub enum PreservedBlock {
-    Modern(Vec<u8>),
-
-    Legacy {
-        btype: u8,
-        strict: u8,
-        var_id: u16,
-        raw: Vec<u8>,
-    },
+impl ReservedFact {
+    pub fn dno(&self) -> u32 {
+        match self {
+            Self::Variable { dno, .. } | Self::Image { dno, .. } => *dno,
+        }
+    }
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct SaveSnapshot {
     pub slots: Vec<SlotFile>,
-
     pub reservations: Vec<ReservedFact>,
-
     pub save_calls: u64,
     pub load_calls: u64,
     pub saveend_calls: u64,
@@ -72,43 +53,10 @@ pub struct SaveSnapshot {
 
 pub struct SaveState {
     pub root: PathBuf,
-
     fs: SaveFsHandle,
-
     pub writable: bool,
-
     slots: BTreeMap<String, SlotFile>,
-
-    container_version: Option<u32>,
-
-    learned_version: Option<u32>,
-
-    learned_layout: Option<yu_format::save::yssd::YssdLayout>,
-
-    container_layout: Option<yu_format::save::yssd::YssdLayout>,
-
-    learned_image_layout: Option<crate::image_block::Layout>,
-
-    pub learned_btype0_var_id: Option<crate::profile::Btype0VarId>,
-
-    block_codec: Option<yu_format::save::yssd::BlockCodec>,
-
-    image_layout_override: Option<crate::image_block::Layout>,
-
-    duplicate_dno_error: bool,
-
     reservations: BTreeMap<u32, ReservedFact>,
-
-    staged_dnos: BTreeSet<u32>,
-
-    staged_blocks: BTreeSet<u32>,
-
-    pub mem_slots: BTreeMap<u32, Vec<u8>>,
-
-    packed_mem: Option<Vec<u8>>,
-
-    mem_pack_pending: bool,
-
     diags: std::collections::VecDeque<Diag>,
     diags_dropped: u64,
     save_calls: u64,
@@ -119,7 +67,7 @@ pub struct SaveState {
 
 pub const MAX_DIAGS: usize = 8192;
 
-pub const MAX_MEM_SLOT_BYTES: u32 = 64 * 1024 * 1024;
+pub const MAX_SAVE_DNO: u32 = 1024;
 
 fn has_absolute_root(path: &Path) -> bool {
     path.is_absolute()
@@ -164,52 +112,6 @@ fn snapshot_payload(snap: &VarSnapshot) -> yu_format::save::yssd::YssdValue {
         dims: snap.dims.clone(),
         data,
     }
-}
-
-fn elect_version(samples: &[(String, u32)]) -> Option<u32> {
-    if samples.is_empty() {
-        return None;
-    }
-    let is_slot_save = |name: &str| {
-        let bytes = name.as_bytes();
-        bytes.len() == 12
-            && bytes.starts_with(b"save")
-            && bytes[4..9].iter().all(u8::is_ascii_digit)
-            && bytes.ends_with(b".sd")
-    };
-    let mut system: Option<u32> = None;
-    let mut system_agree = true;
-    for (name, version) in samples {
-        if is_slot_save(name) {
-            continue;
-        }
-        match system {
-            None => system = Some(*version),
-            Some(v) if v == *version => {}
-            Some(_) => {
-                system_agree = false;
-                break;
-            }
-        }
-    }
-    if system_agree && let Some(version) = system {
-        return Some(version);
-    }
-    let mut counts: BTreeMap<u32, usize> = BTreeMap::new();
-    for (_, version) in samples {
-        *counts.entry(*version).or_default() += 1;
-    }
-    counts
-        .into_iter()
-        .max_by_key(|&(version, count)| (count, std::cmp::Reverse(version)))
-        .map(|(version, _)| version)
-}
-
-fn container_version_of(head: &[u8]) -> Option<u32> {
-    if head.len() < 8 || &head[..4] != b"YSSD" {
-        return None;
-    }
-    Some(u32::from_le_bytes([head[4], head[5], head[6], head[7]]))
 }
 
 fn payload_to_snapshot(value: &yu_format::save::yssd::YssdValue, origin: &[u8], dno: u32) -> Result<VarSnapshot, Diag> {
@@ -263,15 +165,8 @@ fn payload_to_snapshot(value: &yu_format::save::yssd::YssdValue, origin: &[u8], 
     })
 }
 
-fn space_for(ty: yu_format::save::yssd::YssdValueType) -> VarSpace {
-    match ty {
-        yu_format::save::yssd::YssdValueType::Int | yu_format::save::yssd::YssdValueType::Flt => VarSpace::At,
-        yu_format::save::yssd::YssdValueType::Str => VarSpace::Dollar,
-    }
-}
-
 fn decode_name(bytes: &[u8]) -> String {
-    match yu_format::Codec::Cp932.decode(bytes, b"save-name") {
+    match Codec::Cp932.decode(bytes, b"save-name") {
         Ok(text) => text,
         Err(_) => String::from_utf8_lossy(bytes).into_owned(),
     }

@@ -23,10 +23,9 @@ impl Vm {
             .take_while(|c| *c != 0)
             .collect();
         let order = if order.is_empty() { vec![1, 2, 3, 4] } else { order };
-        let v500 = self.tables().boot.yscm.version == 500;
         let mut exts: Vec<&'static str> = Vec::new();
         for code in order {
-            let Some(ext) = yu_format::image::ext::extension(code, v500) else {
+            let Some(ext) = yu_format::image::ext::extension(code) else {
                 continue;
             };
 

@@ -8,8 +8,6 @@ pub struct VariableStore {
     pub(super) overflow: rustc_hash::FxHashMap<(VarSpace, u16), VarSlot>,
 
     pub(super) generation: u64,
-
-    pub partial_index: bool,
 }
 
 pub(super) const DENSE_CAP: usize = u16::MAX as usize + 1;

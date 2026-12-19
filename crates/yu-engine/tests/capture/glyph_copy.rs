@@ -66,7 +66,7 @@ pub(super) fn plain_text_embedded_font_freezes_clamped_pixels_before_render() {
             ],
         )
     };
-    gfx.consume_events(&[
+    for ev in [
         VmEvent::FrameStart { frame: 1 },
         call(
             1,
@@ -90,7 +90,9 @@ pub(super) fn plain_text_embedded_font_freezes_clamped_pixels_before_render() {
                 act("COPY2", Value::Int(1)),
             ],
         ),
-    ]);
+    ] {
+        gfx.on_event(&ev);
+    }
     let draw = yu_gfx::TextDraw {
         target: yu_gfx::path::normalize(b"src", None, false).path,
         bytes: b"AB".to_vec(),
@@ -114,9 +116,11 @@ pub(super) fn plain_text_embedded_font_freezes_clamped_pixels_before_render() {
     let mut capture = GfxCapture::new(glyph_store(), SharedMem::new(Codec::Cp932));
     assert!(gfx.copies().is_empty() && gfx.frame().text_draws.is_empty());
     assert_eq!(capture.capture(&gfx, b"saved").unwrap().unwrap().rgba, expected);
-    gfx.consume_events(&[fill(), VmEvent::FrameEnd { frame: 1 }, VmEvent::FrameStart { frame: 2 }]);
+    for ev in [fill(), VmEvent::FrameEnd { frame: 1 }, VmEvent::FrameStart { frame: 2 }] {
+        gfx.on_event(&ev);
+    }
     assert_eq!(capture.capture(&gfx, b"src").unwrap().unwrap().rgba, base.rgba);
-    gfx.consume_events(&[text(2)]);
+    gfx.on_event(&(text(2)));
     assert_eq!(capture.capture(&gfx, b"src").unwrap().unwrap().rgba, expected);
     let replacement = CapturedImage {
         width: 24,
@@ -124,7 +128,7 @@ pub(super) fn plain_text_embedded_font_freezes_clamped_pixels_before_render() {
         rgba: base.rgba,
     };
     assert!(capture.restore(&mut gfx, b"src", &replacement).unwrap());
-    gfx.consume_events(&[text(2)]);
+    gfx.on_event(&(text(2)));
     let frame = gfx.frame();
     assert_eq!(frame.text_draws.len(), 1, "restored asset needs a fresh text draw");
     assert_eq!(capture.capture(&gfx, b"saved").unwrap().unwrap().rgba, expected);

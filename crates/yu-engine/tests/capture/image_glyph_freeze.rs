@@ -54,56 +54,68 @@ pub(super) fn frozen_image_glyph(
     let act = |key, value| arg(&table, "CGACT", key, value);
     let id = |name: &[u8]| act("ID", Value::Str(name.to_vec()));
     let dest = |name: &[u8]| act("ID2", Value::Str(name.to_vec()));
-    gfx.consume_events(&[
+    for ev in [
         VmEvent::FrameStart { frame: 1 },
         create(b"font", b"glyph"),
         create(b"src", b"patch"),
-    ]);
+    ] {
+        gfx.on_event(&ev);
+    }
     match base {
-        "fill" => gfx.consume_events(&[
-            call(
-                1,
-                "CG",
-                vec![
-                    arg(&table, "CG", "ID", Value::Str(b"src".to_vec())),
-                    arg(&table, "CG", "Z", Value::Int(0)),
-                    arg(&table, "CG", "FILE", Value::Str(Vec::new())),
-                    arg(&table, "CG", "SX", Value::Int(3)),
-                    arg(&table, "CG", "SY", Value::Int(2)),
-                ],
-            ),
-            call(
-                1,
-                "CGACT",
-                vec![
-                    id(b"src"),
-                    act("RECTPAINT3", Value::Int(1)),
-                    act("SET", Value::Int(0xff0c2436)),
-                ],
-            ),
-        ]),
-        "snapshot" => gfx.consume_events(&[
-            create(b"bg", b"patch"),
-            call(1, "CGACT", vec![id(b"bg"), dest(b"src"), act("COPY2", Value::Int(1))]),
-        ]),
+        "fill" => {
+            for ev in [
+                call(
+                    1,
+                    "CG",
+                    vec![
+                        arg(&table, "CG", "ID", Value::Str(b"src".to_vec())),
+                        arg(&table, "CG", "Z", Value::Int(0)),
+                        arg(&table, "CG", "FILE", Value::Str(Vec::new())),
+                        arg(&table, "CG", "SX", Value::Int(3)),
+                        arg(&table, "CG", "SY", Value::Int(2)),
+                    ],
+                ),
+                call(
+                    1,
+                    "CGACT",
+                    vec![
+                        id(b"src"),
+                        act("RECTPAINT3", Value::Int(1)),
+                        act("SET", Value::Int(0xff0c2436)),
+                    ],
+                ),
+            ] {
+                gfx.on_event(&ev);
+            }
+        }
+        "snapshot" => {
+            for ev in [
+                create(b"bg", b"patch"),
+                call(1, "CGACT", vec![id(b"bg"), dest(b"src"), act("COPY2", Value::Int(1))]),
+            ] {
+                gfx.on_event(&ev);
+            }
+        }
         "asset" => {}
         _ => unreachable!(),
     }
-    gfx.consume_events(&[call(
-        1,
-        "CGACT",
-        vec![
-            id(b"font"),
-            act("MEIDO", Value::Int(1)),
-            act("SET", Value::Int(0x4080ff)),
-        ],
-    )]);
+    gfx.on_event(
+        &(call(
+            1,
+            "CGACT",
+            vec![
+                id(b"font"),
+                act("MEIDO", Value::Int(1)),
+                act("SET", Value::Int(0x4080ff)),
+            ],
+        )),
+    );
     if let Some(source) = &cold {
         assert_eq!(source.0.borrow().soft.textures().decoded_count(), 1);
     }
     assert!(gfx.copies().is_empty() && gfx.images().is_empty());
     store.insert_rgba(b"glyph", 2, 2, OTHER.repeat(4));
-    gfx.consume_events(&[
+    for ev in [
         call(
             1,
             "CGACT",
@@ -115,17 +127,15 @@ pub(super) fn frozen_image_glyph(
             ],
         ),
         call(1, "CGACT", vec![id(b"src"), dest(b"saved"), act(copy, Value::Int(1))]),
-    ]);
+    ] {
+        gfx.on_event(&ev);
+    }
     let ink = [110, 180, 253, 255];
     let half = [61, 108, 154, 255];
     let expected = [PAPER, ink, PAPER, PAPER, half, ink].concat();
     let mut capture = GfxCapture::new(glyph_store(), SharedMem::new(Codec::Cp932));
     assert_eq!(capture.capture(&gfx, b"src").unwrap().unwrap().rgba, expected);
-    gfx.consume_events(&[call(
-        1,
-        "CGACT",
-        vec![id(b"font"), dest(b"src"), act("MERGE", Value::Int(1))],
-    )]);
+    gfx.on_event(&(call(1, "CGACT", vec![id(b"font"), dest(b"src"), act("MERGE", Value::Int(1))])));
     assert_eq!(
         capture.capture(&gfx, b"src").unwrap().unwrap().rgba,
         [ink, ink, PAPER, half, ink, ink].concat()
@@ -139,7 +149,7 @@ pub(super) fn frozen_image_glyph(
         capture.capture(&gfx, b"font").unwrap().unwrap().rgba,
         [ink, transparent, [110, 180, 253, 128], ink].concat()
     );
-    gfx.consume_events(&[
+    for ev in [
         create(b"font", b"glyph"),
         call(
             1,
@@ -160,34 +170,36 @@ pub(super) fn frozen_image_glyph(
                 act("X", Value::Int(1)),
             ],
         ),
-    ]);
+    ] {
+        gfx.on_event(&ev);
+    }
     assert_eq!(
         capture.capture(&gfx, b"src").unwrap().unwrap().rgba,
         [ink, OTHER, OTHER, half, OTHER, OTHER].concat()
     );
-    gfx.consume_events(&[
+    for ev in [
         call(
             1,
             "CGACT",
             vec![id(b"src"), act("RECTPAINT3", Value::Int(1)), act("SET", Value::Int(0))],
         ),
         call(1, "CGACT", vec![id(b"font"), dest(b"src"), act("MERGE", Value::Int(1))]),
-    ]);
+    ] {
+        gfx.on_event(&ev);
+    }
     assert_eq!(
         capture.capture(&gfx, b"src").unwrap().unwrap().rgba,
         [OTHER, OTHER, [0; 4], OTHER, OTHER, [0; 4]].concat()
     );
     assert!(gfx.copies().is_empty() && gfx.images().is_empty());
     for name in [b"src".as_slice(), b"font"] {
-        gfx.consume_events(&[call(
-            1,
-            "CGEND",
-            vec![arg(&table, "CGEND", "ID", Value::Str(name.to_vec()))],
-        )]);
+        gfx.on_event(&(call(1, "CGEND", vec![arg(&table, "CGEND", "ID", Value::Str(name.to_vec()))])));
     }
     store.insert_rgba(b"glyph", 2, 2, OTHER.repeat(4));
     store.insert_rgba(b"patch", 3, 2, OTHER.repeat(6));
-    gfx.consume_events(&[create(b"src", b"other"), VmEvent::FrameEnd { frame: 1 }]);
+    for ev in [create(b"src", b"other"), VmEvent::FrameEnd { frame: 1 }] {
+        gfx.on_event(&ev);
+    }
     assert_eq!(capture.capture(&gfx, b"saved").unwrap().unwrap().rgba, expected);
     assert!(gfx.copies().is_empty() && gfx.images().is_empty());
     let saved = gfx.layer(&yu_gfx::path::normalize(b"saved", None, false).path).unwrap();

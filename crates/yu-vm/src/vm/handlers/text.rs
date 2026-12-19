@@ -65,7 +65,7 @@ impl Vm {
                             Boundary::Script,
                             format!(
                                 "TEXT[ID] did not hit an existing layer {:?};\
-                                 official FUN_00414559 reports an error and returns -1 (keeps old layer,\
+                                 official TEXT reports an error and returns -1 (keeps old layer,\
                                  skips remaining parameters)",
                                 String::from_utf8_lossy(&id)
                             ),

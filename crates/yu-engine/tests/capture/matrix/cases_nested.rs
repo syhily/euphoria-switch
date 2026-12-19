@@ -105,7 +105,7 @@ fn nested_group_shares_static_versions_until_input_replacement() {
     assert_eq!(second.pending_depth(), 0);
     runner.publish_bitmap(0xed3f92);
     assert!(original.upgrade().is_none());
-    gfx.consume_events(&[event(&runner.table, 1, GroupCopy(3, false, None))]);
+    gfx.on_event(&(event(&runner.table, 1, GroupCopy(3, false, None))));
     check_state(&gfx).unwrap();
     assert_ne!(old.rgba, get(&gfx, b"D").to_texture().rgba);
     assert_eq!(old.rgba, get(&gfx, b"C").to_texture().rgba);

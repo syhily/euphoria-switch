@@ -107,7 +107,7 @@ pub type Entry<'a> = (usize, &'a str, Native, Option<(Link, &'a [usize])>);
 
 #[cfg(yu_aot)]
 pub(crate) fn load(vm: &Vm, id: u32) -> Option<(Vec<Op>, ScriptBuilder)> {
-    if vm.extensions.is_some() || vm.data_loose || !*vm.archive_compatible.get_or_init(|| archive::abi(vm) == ABI) {
+    if vm.data_loose || !*vm.archive_compatible.get_or_init(|| archive::abi(vm) == ABI) {
         return None;
     }
     let script = vm.tables.script(id)?;

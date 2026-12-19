@@ -1,7 +1,6 @@
 use yu_diag::Boundary;
 use yu_model::code;
 use yu_model::diag;
-use yu_model::value::ElemType;
 use yu_model::value::Value;
 use yu_model::value::VarRef;
 
@@ -35,17 +34,6 @@ impl Vm {
             dims: Vec::new(),
             data: vec![value.clone()],
         })
-    }
-
-    pub(crate) fn globals_of_group(&self, ty: ElemType, group: u8) -> Vec<(u16, yu_model::event::VarSnapshot)> {
-        self.globals_restore
-            .iter()
-            .filter(|g| g.group == group && g.ty == ty)
-            .filter_map(|g| {
-                let var = g.var;
-                self.var_snapshot(var).map(|snap| (var.id, snap))
-            })
-            .collect()
     }
 
     pub(crate) fn restore_snapshot(

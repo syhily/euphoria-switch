@@ -110,7 +110,7 @@ impl Vm {
                         code::rt::CMD_UNIMPLEMENTED,
                         Boundary::Script,
                         format!(
-                            "TASK argument `{}` (slot {}) is not implemented (DIV-RT-015; the 0.495 handler has no branch for that slot)",
+                            "TASK argument `{}` (slot {}) is not implemented (474 TASK handler has no branch for that slot)",
                             other.unwrap_or("<not in the project ysc table>"),
                             w.rec.kind
                         ),

@@ -9,7 +9,6 @@ use yu_gfx::GfxHost;
 use yu_gfx::GfxState;
 use yu_gfx::Viewport;
 use yu_gfx::probe_order_from_codes;
-use yu_gfx::probe_order_from_codes_v500;
 use yu_render::core::TextureStore;
 use yu_save::NativeSaveFs;
 use yu_vfs::ChecksumPolicy;
@@ -43,7 +42,7 @@ pub(crate) fn boot(project: &Project, opts: &EngineOptions) -> CliResult<BootBun
         Some(dir) => dir.clone(),
         None => project.root().join("save"),
     };
-    yu_save::ensure_save_root_with(&save_root, &NativeSaveFs)
+    yu_save::ensure_save_root(&save_root, &NativeSaveFs)
         .map_err(|e| Failure::runtime(format!("failed to create the save root {}: {e}", save_root.display())))?;
     let source = project.open_source()?;
     let aux = project.open_aux()?;
@@ -112,7 +111,6 @@ pub(crate) fn boot(project: &Project, opts: &EngineOptions) -> CliResult<BootBun
         display: display.clone(),
         translation,
         math3d_position_scale: resolve_math3d_scale(opts, project),
-        sjis_lead_remap: crate::sjis_remap::detect(project.root()).map(|(value, _)| value),
         yscf_lenient,
         ..BootConfig::default()
     };
@@ -135,9 +133,6 @@ pub(crate) fn boot(project: &Project, opts: &EngineOptions) -> CliResult<BootBun
         vm.set_command_state_recording(true);
     }
     crate::host_ui::report_boot_progress("vm", "initializing the VM…");
-    if vm.semantics().is_v555_family() {
-        vm.install_extension_runtime();
-    }
     let identity = crate::identity::Identity::from_boot(
         project,
         &vm.tables().boot.config.title,
@@ -157,23 +152,16 @@ pub(crate) fn boot(project: &Project, opts: &EngineOptions) -> CliResult<BootBun
         )));
     }
     let probe_order = {
-        let from_config = if vm.tables().boot.yscm.version == 500 {
-            probe_order_from_codes_v500(&vm.tables().boot.config.image_ext_order)
-        } else {
-            probe_order_from_codes(&vm.tables().boot.config.image_ext_order)
-        };
+        let from_config = probe_order_from_codes(&vm.tables().boot.config.image_ext_order);
         if from_config.is_empty() {
             yu_gfx::frame::default_probe_order()
         } else {
             from_config
         }
     };
-    let mut gfx_config = GfxConfig::new(viewport)
+    let gfx_config = GfxConfig::new(viewport)
         .with_display(display.clone())
-        .with_button_number_info(vm.semantics().is_v555_family());
-    if !vm.tables().boot.config.layout.has_image_ext_order() {
-        gfx_config = gfx_config.with_image_probe_order(probe_order.clone());
-    }
+        .with_button_number_info(false);
     crate::host_ui::report_boot_progress("render", "initializing rendering…");
     let mut gfx_state = GfxState::from_tables(&vm.tables().boot, gfx_config)
         .map_err(|d| Failure::runtime(format!("GfxState construction failed: {d}")))?;

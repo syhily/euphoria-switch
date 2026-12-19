@@ -62,14 +62,16 @@ fn cgact_command_vectors_match_0474_handler() {
     let slot = |n: &str| table.params("CGACT").unwrap().iter().position(|p| p.name == n).unwrap() as u8;
     let act = |state: &mut GfxState, args: &[(&str, Value)]| {
         let args: Vec<ArgValue> = args.iter().map(|(k, v)| ArgValue::new(slot(k), v.clone())).collect();
-        state.consume_events(&[VmEvent::DomainCall {
-            frame: 1,
-            domain: Domain::Graphics,
-            name: "CGACT".into(),
-            args,
-            script: None,
-            pc: None,
-        }]);
+        state.on_event(
+            &(VmEvent::DomainCall {
+                frame: 1,
+                domain: Domain::Graphics,
+                name: "CGACT".into(),
+                args,
+                script: None,
+                pc: None,
+            }),
+        );
     };
     let fill = nested_u8(get(&evidence, "rectpaint3_reversed_region.pixels"))[..4]
         .try_into()

@@ -36,18 +36,20 @@ pub(super) fn compositor_oracle_scenario() -> (TextureStore, CompositorFrame, Co
 
     let mut gfx_z = GfxState::new(table.clone(), GfxConfig::new(Viewport::new(2, 2)));
     for (id, file, z) in [("A", "red", 10), ("B", "green", 20), ("C", "blue", 20)] {
-        gfx_z.consume_events(&[call(
-            1,
-            "CG",
-            vec![
-                arg(&table, "CG", "ID", Value::Str(id.as_bytes().to_vec())),
-                arg(&table, "CG", "FILE", Value::Str(file.as_bytes().to_vec())),
-                arg(&table, "CG", "Z", Value::Int(z)),
-                arg(&table, "CG", "E", Value::Int(1)),
-            ],
-        )]);
+        gfx_z.on_event(
+            &(call(
+                1,
+                "CG",
+                vec![
+                    arg(&table, "CG", "ID", Value::Str(id.as_bytes().to_vec())),
+                    arg(&table, "CG", "FILE", Value::Str(file.as_bytes().to_vec())),
+                    arg(&table, "CG", "Z", Value::Int(z)),
+                    arg(&table, "CG", "E", Value::Int(1)),
+                ],
+            )),
+        );
     }
-    gfx_z.consume_events(&[
+    for ev in [
         call(
             1,
             "CG",
@@ -64,12 +66,14 @@ pub(super) fn compositor_oracle_scenario() -> (TextureStore, CompositorFrame, Co
                 arg(&table, "CG", "Z", Value::Int(20)),
             ],
         ),
-    ]);
-    gfx_z.consume_events(&[VmEvent::FrameEnd { frame: 1 }]);
+    ] {
+        gfx_z.on_event(&ev);
+    }
+    gfx_z.on_event(&(VmEvent::FrameEnd { frame: 1 }));
     let frame_z = gfx_z.frame();
 
     let mut gfx_g = GfxState::new(table.clone(), GfxConfig::new(Viewport::new(4, 4)));
-    gfx_g.consume_events(&[
+    for ev in [
         call(
             1,
             "CG",
@@ -138,8 +142,10 @@ pub(super) fn compositor_oracle_scenario() -> (TextureStore, CompositorFrame, Co
                 arg(&table, "CG", "A", Value::Int(0)),
             ],
         ),
-    ]);
-    gfx_g.consume_events(&[VmEvent::FrameEnd { frame: 1 }]);
+    ] {
+        gfx_g.on_event(&ev);
+    }
+    gfx_g.on_event(&(VmEvent::FrameEnd { frame: 1 }));
     let frame_g = gfx_g.frame();
     (store, frame_z, frame_g)
 }

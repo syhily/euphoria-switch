@@ -1,31 +1,21 @@
 use yu_model::event::Domain;
 
-use crate::vm::handlers::DEFAULT_SLOT_COMMANDS_0495;
-use crate::vm::handlers::DEFAULT_SLOT_COMMANDS_0555;
-use crate::vm::handlers::GUARD_NOOP_COMMANDS_0555;
+use crate::vm::handlers::CHECK_NOOP_COMMANDS;
+use crate::vm::handlers::DEFAULT_SLOT_COMMANDS;
 use crate::vm::handlers::HandlerKind;
-use crate::vm::handlers::NOOP_COMMANDS_0495;
-use crate::vm::handlers::NOOP_COMMANDS_0555;
+use crate::vm::handlers::NOOP_COMMANDS;
 
-pub fn build_handler_table(
-    yscm: &yu_model::tables::YscmTable,
-    semantics: &crate::semantics::SemanticProfile,
-) -> Vec<HandlerKind> {
-    let v555 = semantics.is_v555_family();
-    let v500 = semantics.ysc_version == 500;
-    let (default_slots, noop_slots) = if v555 {
-        (DEFAULT_SLOT_COMMANDS_0555, NOOP_COMMANDS_0555)
-    } else {
-        (DEFAULT_SLOT_COMMANDS_0495, NOOP_COMMANDS_0495)
-    };
+pub fn build_handler_table(yscm: &yu_model::tables::YscmTable) -> Vec<HandlerKind> {
     let mut table = Vec::with_capacity(yscm.len());
     for i in 0..yscm.len() {
         let name = yscm.command(i as u8).map(|c| c.name.as_str()).unwrap_or("");
 
-        let mut kind = if default_slots.contains(&name) {
+        let kind = if DEFAULT_SLOT_COMMANDS.contains(&name) {
             HandlerKind::ScriptError
-        } else if noop_slots.contains(&name) || (v555 && GUARD_NOOP_COMMANDS_0555.contains(&name)) {
+        } else if NOOP_COMMANDS.contains(&name) {
             HandlerKind::Noop
+        } else if CHECK_NOOP_COMMANDS.contains(&name) {
+            HandlerKind::NoopEval
         } else {
             match name {
                 "GOSUB" => HandlerKind::Gosub,
@@ -70,18 +60,7 @@ pub fn build_handler_table(
                 "CLIPACT" => HandlerKind::Clipact,
                 "CLIPINFO" => HandlerKind::Clipinfo,
 
-                "PLUG" | "ERRORINFO" => HandlerKind::NoopEval,
-
-                "CSV" => {
-                    let has_line = yscm
-                        .command(i as u8)
-                        .is_some_and(|c| c.params.iter().any(|p| p.name == "LINE"));
-                    if v555 || has_line || i != 7 {
-                        HandlerKind::Csv
-                    } else {
-                        HandlerKind::NoopEval
-                    }
-                }
+                "CSV" => HandlerKind::Csv,
                 "CSVINFO" => HandlerKind::Csvinfo,
                 "ERROR" => HandlerKind::ErrorTable,
 
@@ -106,9 +85,6 @@ pub fn build_handler_table(
             }
         };
 
-        if v500 && matches!(name, "MOVIE2" | "MOVIE2END" | "MOVIE2INFO" | "REGINFO") {
-            kind = HandlerKind::NoopEval;
-        }
         table.push(kind);
     }
     table
@@ -117,9 +93,9 @@ pub fn build_handler_table(
 fn domain_of(name: &str) -> Domain {
     if name.starts_with("CG") {
         Domain::Graphics
-    } else if name.starts_with("SOUND") || name == "CDDA" || name == "MIDI" || name == "MIDIEND" || name == "MIDIINFO" {
+    } else if name.starts_with("SOUND") {
         Domain::Sound
-    } else if name == "SAVE" || name == "LOAD" || name.starts_with("SAVEINFO") || name == "SAVEEND" {
+    } else if name == "SAVE" || name == "LOAD" || name == "SAVEEND" {
         Domain::Save
     } else if name.starts_with("FILE") {
         Domain::File

@@ -46,7 +46,7 @@ fn alpha_boundaries(gpu: bool) {
     let cg = |key, value| arg(&table, "CG", key, value);
     for (index, alpha) in ALPHAS.into_iter().enumerate() {
         let frame = index as u64 + 1;
-        gfx.consume_events(&[
+        for ev in [
             VmEvent::FrameStart { frame },
             event(&table, frame, Canvas(0, (1, 1))),
             event(&table, frame, Modify(0, Paint(1, 0xffffff, None))),
@@ -56,7 +56,9 @@ fn alpha_boundaries(gpu: bool) {
                 vec![cg("ID", Value::Str(b"A".to_vec())), cg("A", Value::Int(alpha))],
             ),
             VmEvent::FrameEnd { frame },
-        ]);
+        ] {
+            gfx.on_event(&ev);
+        }
         check_state(&gfx).unwrap();
         let id = yu_gfx::path::normalize(b"A", None, false).path;
         assert_eq!(i64::from(gfx.layer(&id).unwrap().alpha), alpha);

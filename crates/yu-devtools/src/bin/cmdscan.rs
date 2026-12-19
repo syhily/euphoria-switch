@@ -52,7 +52,28 @@ fn main() {
             if group.command.eq_ignore_ascii_case(&want)
                 || (!label.is_empty() && label.to_ascii_uppercase().contains(&want))
             {
-                println!("s{script_id:05}@{pc:<6} {} {}", group.command, label);
+                let cmd_args = ysc
+                    .index_of(&group.command)
+                    .map(|i| ysc.commands[usize::from(i)].args.as_slice())
+                    .unwrap_or(&[]);
+                let params: Vec<String> = group
+                    .windows
+                    .iter()
+                    .map(|w| yu_model::tables::WindowRec::from_bytes(&w.bytes))
+                    .filter(|r| r.length != 0)
+                    .map(|r| {
+                        cmd_args
+                            .get(usize::from(r.kind))
+                            .map(|p| p.name.to_string())
+                            .unwrap_or_else(|| format!("#{}", r.kind))
+                    })
+                    .collect();
+                println!(
+                    "s{script_id:05}@{pc:<6} {} [{}] {}",
+                    group.command,
+                    params.join(", "),
+                    label
+                );
             }
         }
     }

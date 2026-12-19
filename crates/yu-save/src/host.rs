@@ -2,11 +2,9 @@ use std::sync::Arc;
 use std::sync::Mutex;
 
 use yu_diag::Diag;
-use yu_model::event::LoadedBlock;
 use yu_model::event::VarSnapshot;
 use yu_model::event::VmEvent;
 use yu_model::tables::YscmTable;
-use yu_model::value::ElemType;
 use yu_model::value::VarRef;
 
 use crate::state::SaveState;
@@ -54,44 +52,16 @@ impl yu_model::event::SaveHost for SaveHost {
         self.lock().reserve(dno, var, snap)
     }
 
-    fn reserve_group(&mut self, dno: u32, ty: ElemType, group: u8, vars: &[(u16, VarSnapshot)]) -> Result<(), Diag> {
-        self.lock().reserve_group(dno, ty, group, vars)
-    }
-
     fn flush(&mut self, file: &str) -> Result<(), Diag> {
         self.lock().flush(file)
-    }
-
-    fn dno_limit(&self) -> u32 {
-        self.lock().dno_limit()
     }
 
     fn save_end(&mut self) {
         self.lock().save_end();
     }
 
-    fn load_block(&mut self, file: &str, dno: u32) -> Result<LoadedBlock, Diag> {
-        self.lock().load_block(file, dno)
-    }
-
-    fn load_mem_pack(&mut self, file: &str) -> Result<(), Diag> {
-        self.lock().load_mem_pack(file)
-    }
-
-    fn save_mem(&mut self, slot: u32) -> Result<(), Diag> {
-        self.lock().save_mem(slot)
-    }
-
-    fn pack_mem(&mut self) -> Result<(), Diag> {
-        self.lock().pack_mem()
-    }
-
-    fn load_block_mem(&mut self, slot: u32, dno: u32) -> Result<LoadedBlock, Diag> {
-        self.lock().load_block_mem(slot, dno)
-    }
-
-    fn load_image_mem(&mut self, slot: u32, dno: u32) -> Result<yu_model::event::CapturedImage, Diag> {
-        self.lock().load_image_mem(slot, dno)
+    fn load_var(&mut self, file: &str, dno: u32) -> Result<VarSnapshot, Diag> {
+        self.lock().load_var(file, dno)
     }
 
     fn reserve_image(&mut self, dno: u32, image: &yu_model::event::CapturedImage) -> Result<(), Diag> {

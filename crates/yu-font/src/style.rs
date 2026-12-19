@@ -64,22 +64,22 @@ pub const CAPABILITIES: &[Capability] = &[
     Capability {
         name: "ROTATION",
         support: Support::Unverified,
-        note: "engine stores 0..=8 (default 0) but 0.495 rendering use is not observed",
+        note: "engine stores 0..=8 (default 0) but 474 rendering use is not observed",
     },
     Capability {
         name: "italic",
         support: Support::Unverified,
-        note: "no FONT parameter in 0.495; API extension, italic face preferred, then fixed shear",
+        note: "no FONT parameter in 474; API extension, italic face preferred, then fixed shear",
     },
     Capability {
         name: "outline",
         support: Support::Unverified,
-        note: "no FONT parameter in 0.495; coverage dilation, round join, fixed AA",
+        note: "no FONT parameter in 474; coverage dilation, round join, fixed AA",
     },
     Capability {
         name: "shadow",
         support: Support::Unverified,
-        note: "no FONT parameter in 0.495; integer offset only, blur unimplemented",
+        note: "no FONT parameter in 474; integer offset only, blur unimplemented",
     },
     Capability {
         name: "kerning",
@@ -89,7 +89,7 @@ pub const CAPABILITIES: &[Capability] = &[
     Capability {
         name: "ClearType",
         support: Support::Unimplemented,
-        note: "no ClearType import/quality in the 0.495 engine",
+        note: "no ClearType import/quality in the 474 engine",
     },
 ];
 

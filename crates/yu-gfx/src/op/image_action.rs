@@ -6,6 +6,8 @@ pub enum ImageAction {
     Text,
     SizeNearest,
     SizeBilinear,
+    SizeBox,
+    SizeSupersample,
     Rotation,
     Resize,
     Trim,
@@ -29,6 +31,8 @@ impl ImageAction {
             Self::Text => "text",
             Self::SizeNearest => "size",
             Self::SizeBilinear => "size2",
+            Self::SizeBox => "size4",
+            Self::SizeSupersample => "size4supersample",
             Self::Rotation => "rotation",
             Self::Resize => "resize",
             Self::Trim => "trim",
@@ -44,7 +48,11 @@ impl ImageAction {
     pub fn is_scale(&self) -> bool {
         matches!(
             self,
-            Self::SizeNearest | Self::SizeBilinear | Self::Other("size3" | "size4" | "size4ss" | "size5")
+            Self::SizeNearest
+                | Self::SizeBilinear
+                | Self::SizeBox
+                | Self::SizeSupersample
+                | Self::Other("size3" | "size5")
         )
     }
 
@@ -114,7 +122,7 @@ impl ImageAction {
     pub fn is_bilinear_scale(&self) -> bool {
         matches!(
             self,
-            Self::SizeBilinear | Self::Other("size3" | "size4" | "size4ss" | "size5")
+            Self::SizeBilinear | Self::SizeBox | Self::SizeSupersample | Self::Other("size3" | "size5")
         )
     }
 }

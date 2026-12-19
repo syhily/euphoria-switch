@@ -23,7 +23,7 @@ use crate::screen_copy_table;
 pub(super) fn rectpaint_coordinates_clamp_to_last_source_pixel() {
     let table = screen_copy_table();
     let mut gfx = GfxState::new(table.clone(), GfxConfig::new(Viewport::new(2, 2)));
-    gfx.consume_events(&[
+    for ev in [
         call(
             1,
             "CG",
@@ -57,7 +57,9 @@ pub(super) fn rectpaint_coordinates_clamp_to_last_source_pixel() {
                 arg(&table, "CGACT", "SET", Value::Int(0xff462878)),
             ],
         ),
-    ]);
+    ] {
+        gfx.on_event(&ev);
+    }
     let mut capture = GfxCapture::new(glyph_store(), SharedMem::new(Codec::Cp932));
     assert_eq!(
         capture.capture(&gfx, b"page").unwrap().unwrap().rgba,
@@ -115,7 +117,7 @@ pub(super) fn frozen_group_versions(kind: &str, visible: bool) -> (CompositorFra
     let clear = [0; 4];
     let first = [red, blue, blue, red, red, clear].concat();
     let second = [green, green, clear, green, green, clear].concat();
-    gfx.consume_events(&[
+    for ev in [
         VmEvent::FrameStart { frame: 1 },
         layer(b"panel/", 1, 1, 0, visible),
         layer(b"panel/top", 1, -1, 2, true),
@@ -143,7 +145,9 @@ pub(super) fn frozen_group_versions(kind: &str, visible: bool) -> (CompositorFra
         layer(b"panel/", 0, 0, 0, true),
         layer(b"panel/base", 0, 0, 1, true),
         paint(b"panel/base", 0xffffffff),
-    ]);
+    ] {
+        gfx.on_event(&ev);
+    }
     let mut capture = GfxCapture::new(glyph_store(), SharedMem::new(Codec::Cp932));
     let mut check = |name: &[u8], expected: Vec<u8>| {
         let layer = gfx.layer(&yu_gfx::path::normalize(name, None, false).path).unwrap();
@@ -165,11 +169,13 @@ pub(super) fn frozen_group_versions(kind: &str, visible: bool) -> (CompositorFra
         check(b"crop", [blue, blue, red, clear].concat()),
     ];
     assert!(gfx.copies().is_empty() && gfx.images().is_empty());
-    gfx.consume_events(&[
+    for ev in [
         VmEvent::FrameEnd { frame: 1 },
         VmEvent::FrameStart { frame: 2 },
         VmEvent::FrameEnd { frame: 2 },
-    ]);
+    ] {
+        gfx.on_event(&ev);
+    }
     (gfx.frame(), versions)
 }
 

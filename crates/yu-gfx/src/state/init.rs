@@ -9,11 +9,9 @@ use crate::error;
 use crate::frame::Viewport;
 use crate::frame::WindowState;
 use crate::frame::probe_order_from_codes;
-use crate::frame::probe_order_from_codes_v500;
 use crate::layer::LayerId;
 use crate::state::GfxConfig;
 use crate::state::GfxState;
-use crate::state::dispatch::alias_legacy_layer_names;
 use crate::state::text::TextSurface;
 use crate::table::ParamTable;
 use crate::text::TextStyle;
@@ -23,11 +21,7 @@ impl GfxState {
         let params = ParamTable::from_tables(boot);
         params.validate()?;
 
-        let order = if boot.yscm.version == 500 {
-            probe_order_from_codes_v500(&boot.config.image_ext_order)
-        } else {
-            probe_order_from_codes(&boot.config.image_ext_order)
-        };
+        let order = probe_order_from_codes(&boot.config.image_ext_order);
 
         if !order.is_empty() {
             config.image_probe_order = order;
@@ -54,25 +48,14 @@ impl GfxState {
         main_win.caption.clone_from(&config.window_title);
         windows.insert(0, main_win);
 
-        let cg_names = alias_legacy_layer_names(match params.names_for("CG") {
-            Some(names) => names.to_vec(),
-            None => Vec::new(),
-        });
-        let cgact_names = alias_legacy_layer_names(match params.names_for("CGACT") {
-            Some(names) => names.to_vec(),
-            None => Vec::new(),
-        });
-        let cgend_names = alias_legacy_layer_names(match params.names_for("CGEND") {
-            Some(names) => names.to_vec(),
-            None => Vec::new(),
-        });
+        let names_of = |cmd: &str| params.names_for(cmd).map(<[_]>::to_vec).unwrap_or_default();
+        let cg_names = names_of("CG");
+        let cgact_names = names_of("CGACT");
+        let cgend_names = names_of("CGEND");
         let menu_names = match params.names_for("MENU") {
             Some(names) => names.to_vec(),
             None => Vec::new(),
         };
-        let idno_alias = params.names_for("CGINFO").is_some_and(|names| {
-            names.iter().flatten().any(|n| &**n == "NO") && !names.iter().flatten().any(|n| &**n == "IDNO")
-        });
         let text_codec = config.display.default;
         let mut s = Self {
             text_rasterizer: None,
@@ -124,11 +107,11 @@ impl GfxState {
             cgend_names,
             path_interner: Default::default(),
             menu_names,
-            idno_alias,
             menu: BTreeMap::new(),
             windows,
             asset_sizes: FxHashMap::default(),
             movie_metas: FxHashMap::default(),
+            ymv_info: None,
             movie_overlay: None,
             subtitle_overlay: None,
             font_families: Vec::new(),

@@ -6,7 +6,6 @@ pub mod cp932_text;
 pub mod diag;
 pub mod event;
 pub mod expr;
-pub mod hash;
 pub mod input;
 pub mod json;
 pub mod scriptpos;

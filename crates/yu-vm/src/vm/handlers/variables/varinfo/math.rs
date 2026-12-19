@@ -85,7 +85,7 @@ impl Vm {
                 };
                 Value::Int((lo as i128 + r) as i64)
             }
-            "HASH" => Value::Int(i64::from(yu_model::hash::crc32(setstr.as_deref().unwrap_or_default()))),
+            "HASH" => Value::Int(i64::from(yu_format::key::crc32(setstr.as_deref().unwrap_or_default()))),
             other => {
                 return Err(diag::fatal(
                     code::rt::CMD_SLOT,

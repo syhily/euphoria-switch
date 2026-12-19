@@ -218,15 +218,15 @@ impl TextState {
         self.reveal_flags >= self.flags.len()
     }
 
-    pub fn advance_reveal(&mut self, now_ms: u32, click: bool, skip: bool) -> Option<u8> {
+    pub fn advance_reveal(&mut self, now_ms: u32, input: RevealInput) -> Option<u8> {
         if self.output_mode != 1 {
             return None;
         }
 
         self.window?;
-        self.apply_advance(skip);
+        self.apply_advance(input.skip);
         let bad = self.layout(now_ms);
-        self.apply_advance(click || skip);
+        self.apply_advance(input.click || input.skip);
         if bad.is_none() && self.line_complete() && self.reveal_flags > 0 {
             self.clear_pending = true;
         }
@@ -286,4 +286,10 @@ impl TextState {
             _ => {}
         }
     }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct RevealInput {
+    pub click: bool,
+    pub skip: bool,
 }

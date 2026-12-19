@@ -32,7 +32,7 @@ pub(super) fn normal_runtime_prefetch_retries_deferred_image_op_without_preload(
     gfx.set_resident_assets(store.resident_assets());
     let cg = |key, value| arg(&table, "CG", key, value);
     let act = |key, value| arg(&table, "CGACT", key, value);
-    gfx.consume_events(&[
+    for ev in [
         VmEvent::FrameStart { frame: 1 },
         call(
             1,
@@ -65,7 +65,9 @@ pub(super) fn normal_runtime_prefetch_retries_deferred_image_op_without_preload(
                 act("SY", Value::Int(2)),
             ],
         ),
-    ]);
+    ] {
+        gfx.on_event(&ev);
+    }
     assert_eq!(gfx.images().len(), 1);
     source
         .insert(
@@ -84,7 +86,9 @@ pub(super) fn normal_runtime_prefetch_retries_deferred_image_op_without_preload(
     }
     store.resolve(b"late.png").expect("promoted asset");
     gfx.set_asset_size(b"late.png", SizeU32 { width: 2, height: 2 });
-    gfx.consume_events(&[VmEvent::FrameStart { frame: 2 }, VmEvent::FrameEnd { frame: 2 }]);
+    for ev in [VmEvent::FrameStart { frame: 2 }, VmEvent::FrameEnd { frame: 2 }] {
+        gfx.on_event(&ev);
+    }
     assert!(gfx.images().is_empty(), "deferred op ran after asset arrived");
     let scaled = gfx
         .layer_surface(&yu_gfx::path::normalize(b"scaled", None, false).path)
@@ -110,7 +114,7 @@ pub(super) fn normal_runtime_prefetch_missing_asset_recovery_without_preload() {
     let mut gfx = GfxState::new(table.clone(), GfxConfig::new(Viewport::new(4, 4)));
     gfx.set_resident_assets(store.resident_assets());
     let cg = |key, value| arg(&table, "CG", key, value);
-    gfx.consume_events(&[
+    for ev in [
         VmEvent::FrameStart { frame: 1 },
         call(
             1,
@@ -121,7 +125,9 @@ pub(super) fn normal_runtime_prefetch_missing_asset_recovery_without_preload() {
                 cg("FILE", Value::Str(b"late.png".to_vec())),
             ],
         ),
-    ]);
+    ] {
+        gfx.on_event(&ev);
+    }
     let id = yu_gfx::path::normalize(b"late", None, false).path;
     assert!(store.resolve(b"late.png").is_err());
     let fallback = gfx.layer_surface(&id).expect("missing asset fallback");

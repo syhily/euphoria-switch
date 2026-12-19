@@ -27,14 +27,6 @@ impl Vm {
         self.text.output_mode
     }
 
-    pub(crate) fn text_window_none(&self) -> bool {
-        self.text.window().is_none()
-    }
-
-    pub(crate) fn text_line_complete_now(&self) -> bool {
-        self.text.line_complete()
-    }
-
     pub fn text_state(&self) -> yu_model::text::TextSnapshot {
         yu_model::text::TextSnapshot::from(&self.text)
     }
@@ -105,10 +97,6 @@ impl Vm {
 
     pub(crate) fn set_text(&mut self, bytes: Vec<u8>) {
         self.text.bytes = bytes;
-    }
-
-    pub(crate) fn clear_text(&mut self) {
-        self.text.clear();
     }
 
     pub(crate) fn set_text_flags(&mut self, bytes: Vec<u8>) {

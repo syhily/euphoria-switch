@@ -12,18 +12,13 @@ use crate::keys::ScriptKey;
 use crate::keys::editor_vote_key;
 use crate::keys::has_extension;
 use crate::keys::is_script_name;
-use crate::keys::resolve_v2_key;
 use crate::keys::rx_yuris_key;
 use crate::keys::scan_one_exe;
 use crate::keys::validate_key;
 use crate::project::CODEC;
 use crate::project::Project;
 
-type KeySamples = (
-    Vec<Sample>,
-    Option<usize>,
-    Option<yu_format::script::yscm::CommandTable>,
-);
+type KeySamples = (Vec<Sample>, Option<usize>);
 impl Project {
     pub fn resolve_script_key(&self, explicit: Option<[u8; 4]>) -> Result<ScriptKey, Failure> {
         if let Some(bytes) = explicit {
@@ -33,32 +28,12 @@ impl Project {
             });
         }
 
-        let (samples, command_count, table) = self.load_key_samples()?;
+        let (samples, command_count) = self.load_key_samples()?;
         if samples.is_empty() {
             return Ok(ScriptKey {
                 bytes: DEFAULT_KEY_BYTES,
                 source: KeySource::Default,
             });
-        }
-
-        let v2 = samples
-            .iter()
-            .filter(|sample| yu_format::script::ystb::is_v2(sample.version))
-            .count();
-        if v2 > 0 {
-            if v2 != samples.len() {
-                return Err(Failure::runtime(format!(
-                    "the script samples mix V2/V5 versions ({v2}/{}); one key family cannot decide",
-                    samples.len()
-                )));
-            }
-            let Some(table) = table.as_ref() else {
-                return Err(Failure::runtime(
-                    "V2 key recovery needs the `ysbin/ysc.ybn` command table (RETURNCODE by name);\
-                     the table is missing or failed to parse",
-                ));
-            };
-            return resolve_v2_key(&samples, table);
         }
 
         if let Some(bytes) = rx_yuris_key(&samples).filter(|key| validate_key(*key, &samples, command_count)) {
@@ -127,10 +102,7 @@ impl Project {
         let command_count = ysc_bytes
             .as_ref()
             .map(|data| u32::from_le_bytes(data[8..12].try_into().unwrap()) as usize);
-        let table = ysc_bytes
-            .as_deref()
-            .and_then(|data| yu_format::script::yscm::CommandTable::parse(data, b"ysbin/ysc.ybn").ok());
-        Ok((samples, command_count, table))
+        Ok((samples, command_count))
     }
 
     pub(super) fn scan_exe_keys(&self, samples: &[Sample], command_count: Option<usize>) -> Option<ScriptKey> {

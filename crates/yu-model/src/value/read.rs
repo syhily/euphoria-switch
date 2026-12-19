@@ -6,7 +6,6 @@ use crate::value::SlotData;
 use crate::value::Value;
 use crate::value::index::array_index_bounds_error;
 use crate::value::index::linear_offset_for;
-use crate::value::index::linear_offset_prefix_for;
 use crate::value::store::DENSE_CAP;
 use crate::value::store::VariableStore;
 use crate::value::store::dense_index;
@@ -178,12 +177,7 @@ impl VariableStore {
         None
     }
 
-    pub(crate) fn flat_offset(
-        partial_index: bool,
-        r: VarRef,
-        dims: &[usize],
-        indices: &[i64],
-    ) -> Result<usize, yu_diag::Diag> {
+    pub(crate) fn flat_offset(r: VarRef, dims: &[usize], indices: &[i64]) -> Result<usize, yu_diag::Diag> {
         match (dims, indices) {
             ([dim], [idx]) => {
                 if *idx < 0 {
@@ -212,8 +206,6 @@ impl VariableStore {
         if indices.is_empty() {
             let zeros: smallvec::SmallVec<[i64; 4]> = smallvec::smallvec![0i64; dims.len()];
             linear_offset_for(Some(r), dims, &zeros)
-        } else if partial_index && indices.len() < dims.len() {
-            linear_offset_prefix_for(Some(r), dims, indices)
         } else {
             linear_offset_for(Some(r), dims, indices)
         }
@@ -235,7 +227,7 @@ impl VariableStore {
             return Ok(slot.get_value(0));
         }
 
-        let flat = Self::flat_offset(self.partial_index, r, &slot.dims, indices)?;
+        let flat = Self::flat_offset(r, &slot.dims, indices)?;
         Ok(slot.get_value(flat))
     }
 
@@ -253,7 +245,7 @@ impl VariableStore {
         if slot.is_scalar() && indices.is_empty() {
             return Ok(values.first().map(Vec::as_slice));
         }
-        let flat = Self::flat_offset(self.partial_index, r, &slot.dims, indices)?;
+        let flat = Self::flat_offset(r, &slot.dims, indices)?;
         Ok(values.get(flat).map(Vec::as_slice))
     }
 

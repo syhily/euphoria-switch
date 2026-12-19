@@ -104,7 +104,6 @@ fn refresh_flushed_slot_updates_incrementally_and_falls_back_on_uppercase() {
         list_calls: Arc::clone(&list_calls),
     };
     let mut state = SaveState::with_fs(Path::new("/save"), true, SaveFsHandle::new(fs));
-    state.set_container_version(0x1e0);
     state.reserve(1, VarRef::new(VarSpace::At, 1), &snap(10)).unwrap();
     state.flush("gsd.sd").unwrap();
     let initial_lists = list_calls.load(Ordering::Relaxed);

@@ -16,8 +16,6 @@ pub mod code {
 
     pub const FILE_MISSING: &str = "sv.file.missing";
 
-    pub const MEM_MISSING: &str = "sv.mem.missing";
-
     pub const FILE_READ: &str = "sv.file.read";
 
     pub const FILE_WRITE: &str = "sv.file.write";
@@ -27,8 +25,6 @@ pub mod code {
     pub const CONTAINER: &str = "sv.container";
 
     pub const IMAGE_SHAPE: &str = "sv.image.shape";
-
-    pub const IMAGE_LAYOUT: &str = "sv.image.layout";
 
     pub const PATH_ESCAPE: &str = "sv.path.escape";
 
@@ -48,13 +44,11 @@ pub const ALL_CODES: &[&str] = &[
     code::ARG_MISSING,
     code::ARG_RANGE,
     code::FILE_MISSING,
-    code::MEM_MISSING,
     code::FILE_READ,
     code::FILE_WRITE,
     code::FILE_DELETED,
     code::CONTAINER,
     code::IMAGE_SHAPE,
-    code::IMAGE_LAYOUT,
     code::PATH_ESCAPE,
     code::WRITE_REFUSED,
     code::EXEC_REFUSED,

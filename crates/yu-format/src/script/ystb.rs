@@ -1,64 +1,17 @@
 mod decode;
 mod segments;
-mod walk_v2;
 
 use std::borrow::Cow;
 
 pub use decode::decode;
 pub use segments::Segments;
-use walk_v2::walk_v2;
 use yu_diag::Boundary;
 use yu_diag::Diag;
 
 use crate::Codec;
 use crate::code;
-use crate::container::truncated;
 use crate::container::u32_at;
-use crate::key::xor_segment;
 use crate::script::yscm::CommandTable;
-
-const V2_MIN: u32 = 200;
-const V2_MAX: u32 = 300;
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct V2Raw {
-    pub code: Vec<u8>,
-    pub expr: Vec<u8>,
-    pub padding: [u32; 3],
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Layout {
-    V5,
-
-    V2(V2Raw),
-}
-
-impl Layout {
-    #[must_use]
-    pub fn is_v2(&self) -> bool {
-        matches!(self, Layout::V2(_))
-    }
-}
-
-fn encrypt_v2(segs: &Segments, raw: &V2Raw, key: &[u8; 4]) -> Vec<u8> {
-    let mut out = Vec::with_capacity(0x20 + raw.code.len() + raw.expr.len() + segs.trailing.len());
-    out.extend_from_slice(b"YSTB");
-    out.extend_from_slice(&segs.version.to_le_bytes());
-    out.extend_from_slice(&(raw.code.len() as u32).to_le_bytes());
-    out.extend_from_slice(&(raw.expr.len() as u32).to_le_bytes());
-    out.extend_from_slice(&((0x20 + raw.code.len()) as u32).to_le_bytes());
-    for word in raw.padding {
-        out.extend_from_slice(&word.to_le_bytes());
-    }
-    for seg in [&raw.code, &raw.expr] {
-        let mut copy = seg.clone();
-        xor_segment(&mut copy, key);
-        out.extend_from_slice(&copy);
-    }
-    out.extend_from_slice(&segs.trailing);
-    out
-}
 
 fn ystb_version(data: &[u8], origin: &[u8]) -> Result<u32, Diag> {
     if data.len() < 0x20 || &data[0..4] != b"YSTB" {
@@ -70,82 +23,6 @@ fn ystb_version(data: &[u8], origin: &[u8]) -> Result<u32, Diag> {
             )));
     }
     Ok(u32_at(data, 4))
-}
-
-#[must_use]
-pub fn is_v2(version: u32) -> bool {
-    V2_MIN < version && version < V2_MAX
-}
-
-fn v2_header(data: &[u8], origin: &[u8]) -> Result<(usize, usize, usize, [u32; 3]), Diag> {
-    let code_size = u32_at(data, 8) as usize;
-    let expr_size = u32_at(data, 0x0c) as usize;
-    let expr_offset = u32_at(data, 0x10) as usize;
-    let expected = checked_at(0x20, code_size, origin)?;
-    if expected != expr_offset {
-        return Err(Diag::fatal(code::YBN_LAYOUT, Boundary::Format)
-            .at_data(origin, 0x10)
-            .with_detail(format!(
-                "V2 header does not close: expr_offset {expr_offset:#x} != 0x20 + code_size {expected:#x}"
-            )));
-    }
-    Ok((
-        code_size,
-        expr_size,
-        expr_offset,
-        [u32_at(data, 0x14), u32_at(data, 0x18), u32_at(data, 0x1c)],
-    ))
-}
-
-struct V2Inst {
-    head: u32,
-    op: u8,
-    argc: u8,
-    line: u32,
-    args_at: usize,
-    args_len: usize,
-}
-
-fn control_ops(table: &CommandTable) -> Vec<u8> {
-    ["IF", "ELSE", "LOOP"]
-        .iter()
-        .filter_map(|name| table.index_of(name))
-        .filter_map(|index| u8::try_from(index).ok())
-        .collect()
-}
-
-fn returncode_op(table: &CommandTable, origin: &[u8]) -> Result<u8, Diag> {
-    table
-        .index_of("RETURNCODE")
-        .and_then(|index| u8::try_from(index).ok())
-        .ok_or_else(|| {
-            Diag::fatal(code::YBN_OPCODE, Boundary::Format)
-                .at_data(origin, 0)
-                .with_detail("V2 decoding requires `RETURNCODE` in the ysc table (by name; no hardcoding)")
-        })
-}
-
-pub fn v2_code_offsets(data: &[u8], key: &[u8; 4], table: &CommandTable, origin: &[u8]) -> Result<Vec<u32>, Diag> {
-    let version = ystb_version(data, origin)?;
-    if !is_v2(version) {
-        return Err(Diag::fatal(code::YBN_LAYOUT, Boundary::Format)
-            .at_data(origin, 4)
-            .with_detail(format!(
-                "v2_code_offsets got non-V2 version {version} (V5 labels are already instruction indices)"
-            )));
-    }
-    let (code_size, expr_size, expr_offset, _) = v2_header(data, origin)?;
-    let code_end = checked_at(0x20, code_size, origin)?;
-    let expr_end = checked_at(expr_offset, expr_size, origin)?;
-    if expr_end > data.len() {
-        return Err(truncated(origin, expr_end, data.len(), "YSTB V2 expr region"));
-    }
-    let mut code = data[0x20..code_end].to_vec();
-    xor_segment(&mut code, key);
-    Ok(walk_v2(&code, version, table, expr_size, origin)?
-        .iter()
-        .map(|i| i.head)
-        .collect())
 }
 
 fn collect_label_refs(

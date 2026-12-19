@@ -56,9 +56,9 @@ pub fn emit_fragmented_statement(
             ),
             Reg::Input(i) => format!("vm.input.inp(r{i}).ok()?"),
             Reg::KeyCode(code) => format!("vm.input.counter_code({code}i64)"),
-            Reg::SysInt(sys) => format!(
-                "{{if vm.extensions.is_some(){{return None;}}crate::sysvar::read(vm,st,VarRef::new(VarSpace::At,{sys}),&[]).ok()?.as_int()?}}"
-            ),
+            Reg::SysInt(sys) => {
+                format!("{{crate::sysvar::read(vm,st,VarRef::new(VarSpace::At,{sys}),&[]).ok()?.as_int()?}}")
+            }
             Reg::Counter => "st.loops.last().map_or(0,|l|l.counter)".into(),
             Reg::Param(ret, slot) => format!(
                 "match &st.frames.last()?.{}[{slot}] {{None=>0,Some(Value::Int(v))=>*v,_=>return None}}",
@@ -88,11 +88,21 @@ pub fn emit_fragmented_statement(
                 "if !vm.store.write_array_int_op(at({v}),&[{args}],{op},r{val}) {{return None;}}"
             )
         }
-        Sink::StrParts { var, start, len, declare } => writeln!(
-            out,
-            "str_parts(vm,st,{id},{var},{start},{len},{declare})?;"
-        ),
-        Sink::Cg { id_start, id_len, idno_start, idno_len, args_start, args_len, file_slot } => writeln!(
+        Sink::StrParts {
+            var,
+            start,
+            len,
+            declare,
+        } => writeln!(out, "str_parts(vm,st,{id},{var},{start},{len},{declare})?;"),
+        Sink::Cg {
+            id_start,
+            id_len,
+            idno_start,
+            idno_len,
+            args_start,
+            args_len,
+            file_slot,
+        } => writeln!(
             out,
             "cg(vm,st,{id},{here},{id_start},{id_len},{idno_start},{idno_len},{args_start},{args_len},{file_slot})?;"
         ),
@@ -108,7 +118,10 @@ pub fn emit_fragmented_statement(
         ),
         Sink::Shift(v, string, push) => {
             let space = if *string { "Dollar" } else { "At" };
-            writeln!(out, "vm.store.shift_1d(VarRef::new(VarSpace::{space},{v}),r{val}.max(0) as usize,{push}).ok()?;vm.prof.varact_calls=vm.prof.varact_calls.saturating_add(1);")
+            writeln!(
+                out,
+                "vm.store.shift_1d(VarRef::new(VarSpace::{space},{v}),r{val}.max(0) as usize,{push}).ok()?;"
+            )
         }
         Sink::Else(next) => {
             if *next == 0 {

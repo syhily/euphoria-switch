@@ -241,9 +241,11 @@ pub(super) fn glyph_snap(engine: &Engine) -> GlyphSnap {
 }
 
 pub(super) fn varact_snap(engine: &Engine) -> VaractSnap {
-    let (ops, bytes) = engine.varact_op_stats();
+    let Some(stats) = engine.varact_op_stats() else {
+        return VaractSnap::default();
+    };
     VaractSnap {
-        ops: ops.iter().sum(),
-        bytes,
+        ops: stats.ops.iter().sum(),
+        bytes: stats.bytes,
     }
 }

@@ -98,14 +98,14 @@ impl Vm {
                         if !ORDER.contains(&name) {
                             self.report_aligned_stub(
                                 &format!("TASKINFO[{name}]"),
-                                "the 0.495 handler 0x4523fc has no branch for that query slot; official no-op (no LET write)",
+                                "474 TASKINFO has no branch for this query slot; official no-op (no LET write)",
                             );
                         }
                     }
                     None => {
                         self.report_aligned_stub(
                             &format!("TASKINFO[#{slot}]"),
-                            "the 0.495 handler 0x4523fc has no branch for that query slot; official no-op (no LET write)",
+                            "474 TASKINFO has no branch for this query slot; official no-op (no LET write)",
                         );
                     }
                 }

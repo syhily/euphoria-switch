@@ -76,8 +76,6 @@ pub enum CopyKind {
     Copy2,
 
     TexCopy,
-
-    TexSsCopy,
 }
 
 impl CopyKind {
@@ -86,7 +84,6 @@ impl CopyKind {
             Self::Copy => "copy",
             Self::Copy2 => "copy2",
             Self::TexCopy => "texcopy",
-            Self::TexSsCopy => "texsscopy",
         }
     }
 }

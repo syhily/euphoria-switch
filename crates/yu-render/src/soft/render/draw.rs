@@ -4,6 +4,7 @@ mod op;
 
 use std::sync::Arc;
 
+pub use image::FlipMode;
 pub use image::draw_direct_normal;
 pub use image::draw_image;
 pub(super) use op::draw_op;

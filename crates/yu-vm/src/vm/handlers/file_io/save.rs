@@ -4,7 +4,6 @@ use yu_model::diag;
 use yu_model::event::ArgValue;
 use yu_model::event::Domain;
 use yu_model::expr::LValue;
-use yu_model::value::ElemType;
 use yu_model::value::Value;
 
 use crate::task::StepOutcome;
@@ -16,23 +15,11 @@ use crate::vm::VmError;
 impl Vm {
     pub(crate) fn op_save(&mut self, st: &ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
         let names: &[String] = &cmd.param_names;
-
-        let idno_name = if names.iter().any(|n| n == "IDNO") {
-            "IDNO"
-        } else {
-            "NO"
-        };
         let mut file: Option<String> = None;
-
-        let mut mem: Option<i64> = None;
         let mut dno: Option<i64> = None;
         let mut set: Option<(LValue, Value)> = None;
         let mut layer_id = false;
-
         let mut layer_id_bytes: Option<Vec<u8>> = None;
-        let mut layer_idno: Option<i64> = None;
-
-        let mut group_slot: Option<(ElemType, u8)> = None;
         let mut args: Vec<ArgValue> = Vec::new();
         for w in &cmd.windows {
             if w.rec.length == 0 {
@@ -59,12 +46,6 @@ impl Vm {
                         args.push(ArgValue::new(w.rec.kind, v));
                     }
                 }
-                "MEM" => {
-                    if let Ok(v) = self.eval_window(st, w) {
-                        mem = v.as_int();
-                        args.push(ArgValue::new(w.rec.kind, v));
-                    }
-                }
                 "DNO" => {
                     if let Ok(v) = self.eval_window(st, w) {
                         dno = v.as_int();
@@ -80,21 +61,6 @@ impl Vm {
                         args.push(ArgValue::new(w.rec.kind, v));
                     }
                 }
-                n if n == idno_name => {
-                    if let Ok(v) = self.eval_window(st, w) {
-                        layer_idno = v.as_int();
-                        args.push(ArgValue::new(w.rec.kind, v));
-                    }
-                }
-                "G_INT" | "G_INT2" | "G_INT3" | "G_INT4" | "G_FLT" | "G_FLT2" | "G_FLT3" | "G_FLT4" | "G_STR"
-                | "G_STR2" | "G_STR3" | "G_STR4" => {
-                    if group_slot.is_none()
-                        && let Ok(v) = self.eval_window(st, w)
-                    {
-                        group_slot = Some(Self::group_of_name(name));
-                        args.push(ArgValue::new(w.rec.kind, v));
-                    }
-                }
                 _ => {
                     if let Ok(v) = self.eval_window(st, w) {
                         args.push(ArgValue::new(w.rec.kind, v));
@@ -104,43 +70,30 @@ impl Vm {
         }
         self.emit_domain(Domain::Save, "SAVE", args);
 
-        if mem == Some(99_999) {
-            let failure = match self.save_host.as_mut() {
-                Some(host) => host.pack_mem().err(),
-                None => None,
-            };
-            if let Some(d) = failure {
-                return Err(VmError::from(self.locate(d)));
-            }
-            return Ok(StepOutcome::Continue);
-        }
-
         if let Some(dno) = dno {
-            let dno_min = if mem.is_some() { 0 } else { 1 };
-            let dno_max = i64::from(self.save_host.as_ref().map_or(1024, |h| h.dno_limit()));
-            if !(dno_min..=dno_max).contains(&dno) {
+            if !(1..=1024).contains(&dno) {
                 self.report(diag::recoverable(
                     code::rt::CMD_SLOT,
                     Boundary::Script,
-                    format!("SAVE DNO={dno} out of range ({dno_min}..={dno_max})"),
+                    format!("SAVE DNO={dno} out of range (1..=1024)"),
                 ));
                 return Ok(StepOutcome::Continue);
             }
             let dno = dno as u32;
 
             if layer_id {
-                let composed = layer_id_bytes
-                    .as_deref()
-                    .map(|id| Self::compose_layer_id(id, layer_idno));
-                let captured = match (self.graphics_host.as_mut(), composed.as_deref()) {
-                    (Some(host), Some(id)) => match host.capture_layer(id) {
+                let Some(id) = layer_id_bytes.as_deref() else {
+                    return Ok(StepOutcome::Continue);
+                };
+                let captured = match self.graphics_host.as_mut() {
+                    Some(host) => match host.capture_layer(id) {
                         Ok(img) => img,
                         Err(d) => {
                             self.report(d);
                             None
                         }
                     },
-                    _ => None,
+                    None => None,
                 };
                 match captured {
                     Some(image) => {
@@ -154,35 +107,12 @@ impl Vm {
                     }
                     None => self.report_unimplemented(
                         "SAVE",
-                        "SAVE[ID] layer snapshot: the graphics host provided no layer pixels (H-P4-02)",
+                        "SAVE[ID] layer snapshot: the graphics host provided no layer pixels",
                     ),
-                }
-            } else if let Some((ty, group)) = group_slot {
-                let vars = self.globals_of_group(ty, group);
-                let failure = match self.save_host.as_mut() {
-                    Some(host) => host.reserve_group(dno, ty, group, &vars).err(),
-                    None => None,
-                };
-                if let Some(d) = failure {
-                    return Err(VmError::from(self.locate(d)));
                 }
             } else if let Some((lv, v)) = set {
                 let var = self.canonical_var(lv.var);
-
-                let snap = self.var_snapshot_at(var, &lv.indices, &v).or_else(|| {
-                    (var.id < self.sys_count).then(|| {
-                        let ty = match &v {
-                            Value::Int(_) => ElemType::Int,
-                            Value::Float(_) => ElemType::Float,
-                            Value::Str(_) => ElemType::Str,
-                        };
-                        yu_model::event::VarSnapshot {
-                            ty,
-                            dims: Vec::new(),
-                            data: vec![v],
-                        }
-                    })
-                });
+                let snap = self.var_snapshot_at(var, &lv.indices, &v);
                 match snap {
                     Some(snap) => {
                         let failure = match self.save_host.as_mut() {
@@ -197,59 +127,32 @@ impl Vm {
                         self.report(diag::recoverable(
                             code::rt::VAR_UNDECLARED,
                             Boundary::Script,
-                            format!(
-                                "SAVE[SET] target not declared: {} (block content is not guessed)",
-                                var.display()
-                            ),
+                            format!("SAVE[SET] target not declared: {}", var.display()),
                         ));
                     }
                 }
-            } else if !layer_id {
-                self.report(diag::recoverable(
-                    code::rt::CMD_SLOT,
-                    Boundary::Script,
-                    "SAVE missing SET/G_* (nothing to reserve)",
-                ));
             }
-        }
-
-        if mem.is_some() && file.is_some() {
-            self.report(diag::verbose(
-                code::rt::MEM_TRACE,
-                Boundary::Script,
-                "SAVE given both FILE and MEM: MEM wins (official 0x44b874); FILE is ignored",
-            ));
-        }
-        if let Some(slot) = mem {
-            if !(0..=i64::from(u32::MAX)).contains(&slot) {
-                self.report(diag::recoverable(
-                    code::rt::CMD_SLOT,
-                    Boundary::Script,
-                    format!("SAVE MEM={slot} is invalid (memory slot numbers must be non-negative 32-bit integers)"),
-                ));
-                return Ok(StepOutcome::Continue);
-            }
-            let slot = slot as u32;
-            let failure = match self.save_host.as_mut() {
-                Some(host) => host.save_mem(slot).err(),
-                None => None,
-            };
-            if let Some(d) = failure {
-                return Err(VmError::from(self.locate(d)));
-            }
-            return Ok(StepOutcome::Continue);
         }
 
         if let Some(file) = file {
-            let name = Self::ensure_sd_ext(&file);
-            if name.len() > 32 {
+            let raw_name = file.replace('/', "\\");
+            if raw_name.contains('\\') {
                 self.report(diag::recoverable(
                     code::rt::CMD_SLOT,
                     Boundary::Script,
-                    format!("SAVE[FILE] name with .sd exceeds 32 bytes (manual file/save.html): {file}"),
+                    format!("SAVE[FILE] must not contain a path separator: {file}"),
                 ));
                 return Ok(StepOutcome::Continue);
             }
+            if yu_format::Codec::Cp932.encode_lossy(&raw_name).len() > 32 {
+                self.report(diag::recoverable(
+                    code::rt::CMD_SLOT,
+                    Boundary::Script,
+                    format!("SAVE[FILE] name exceeds 32 bytes: {file}"),
+                ));
+                return Ok(StepOutcome::Continue);
+            }
+            let name = Self::ensure_sd_ext(&raw_name);
             let failure = match self.save_host.as_mut() {
                 Some(host) => host.flush(&name).err(),
                 None => None,

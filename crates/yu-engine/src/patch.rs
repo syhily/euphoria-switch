@@ -1,6 +1,5 @@
 mod detect;
 mod hooks;
-mod literal_probe;
 mod literals;
 mod manifest;
 mod selection;
@@ -16,7 +15,6 @@ pub use literals::LiteralScore;
 pub use literals::is_helper_exe;
 pub use literals::lead_table;
 pub use literals::script_id_of_name;
-pub use literals::static_codec_for_v555;
 pub use literals::static_codec_in_bytes;
 pub use manifest::load_tunnel;
 pub use selection::PatchSelection;

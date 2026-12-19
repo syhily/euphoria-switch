@@ -18,7 +18,6 @@ impl Vm {
         let mut event_args: Vec<ArgValue> = Vec::new();
         let mut flags: smallvec::SmallVec<[&str; 8]> = smallvec::SmallVec::new();
 
-        let mut codec_file: Option<Vec<u8>> = None;
         for w in &cmd.windows {
             if w.rec.length == 0 {
                 continue;
@@ -36,11 +35,6 @@ impl Vm {
 
             flags.push(pname);
             if let Ok(v) = self.eval_window(st, w) {
-                if pname == "CODEC"
-                    && let Value::Str(bytes) = &v
-                {
-                    codec_file = Some(bytes.clone());
-                }
                 event_args.push(ArgValue::new(w.rec.kind, v));
             }
         }
@@ -54,10 +48,10 @@ impl Vm {
             return Ok(StepOutcome::Continue);
         }
 
-        let flag = ["PLAY", "X", "Y", "SX", "SY", "VOLUME", "CODEC"]
+        let Some(flag) = ["PLAY", "X", "Y", "SX", "SY", "VOLUME"]
             .into_iter()
-            .find(|name| flags.contains(name));
-        let Some(flag) = flag else {
+            .find(|name| flags.contains(name))
+        else {
             return Ok(StepOutcome::Continue);
         };
         let value = match flag {
@@ -66,14 +60,7 @@ impl Vm {
             "Y" => Value::Int(self.movie.geometry.y.round() as i64),
             "SX" => Value::Int(self.movie.geometry.sx.round() as i64),
             "SY" => Value::Int(self.movie.geometry.sy.round() as i64),
-            "VOLUME" => Value::Int(self.movie.volume),
-            _ => {
-                let code = match codec_file {
-                    Some(file) => self.probe_movie_codec(&file).official_code(),
-                    None => 0,
-                };
-                Value::Int(code)
-            }
+            _ => Value::Int(self.movie.volume),
         };
         for t in &targets {
             self.write_target(st, t, &value)?;

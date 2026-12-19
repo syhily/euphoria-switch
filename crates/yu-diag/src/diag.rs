@@ -1,5 +1,3 @@
-mod json;
-
 use std::borrow::Cow;
 use std::fmt;
 

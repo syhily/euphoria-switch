@@ -40,25 +40,12 @@ impl Vm {
         self.sound_host = Some(host);
     }
 
-    pub fn set_scriptpos_wire(&mut self, wire: yu_model::scriptpos::ScriptPosWire) {
-        self.scriptpos_wire = wire;
-    }
-
-    pub fn scriptpos_wire(&self) -> yu_model::scriptpos::ScriptPosWire {
-        self.scriptpos_wire
-    }
-
     pub fn take_sound_host(&mut self) -> Option<Box<dyn yu_model::event::SoundHost>> {
         self.sound_host.take()
     }
 
     pub fn set_save_host(&mut self, host: Box<dyn yu_model::event::SaveHost>) {
         self.save_host = Some(host);
-    }
-
-    pub fn install_extension_runtime(&mut self) {
-        crate::extensions::install(self);
-        crate::extensions::apply_initial_script_statics(self);
     }
 
     pub fn take_save_host(&mut self) -> Option<Box<dyn yu_model::event::SaveHost>> {

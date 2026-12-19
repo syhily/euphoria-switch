@@ -67,20 +67,18 @@ impl Vm {
             Box::default()
         };
         let mut direct = Vec::new();
-        if self.extensions.is_none() {
-            for op in &mut ops {
-                let expr = match &mut op.plan {
-                    Plan::LetScalar { value, .. } => value,
-                    Plan::DeclareInt { init, .. } => init,
-                    Plan::If { cond, .. } | Plan::ElseCond { cond, .. } => cond,
-                    _ => continue,
-                };
-                if let ExprRef::Code { start, len } = *expr {
-                    let start = start as usize;
-                    if let Some(simple) = DirectExpr::lower(&builder.exprs[start..start + len as usize]) {
-                        *expr = ExprRef::Direct(direct.len() as u32);
-                        direct.push(simple);
-                    }
+        for op in &mut ops {
+            let expr = match &mut op.plan {
+                Plan::LetScalar { value, .. } => value,
+                Plan::DeclareInt { init, .. } => init,
+                Plan::If { cond, .. } | Plan::ElseCond { cond, .. } => cond,
+                _ => continue,
+            };
+            if let ExprRef::Code { start, len } = *expr {
+                let start = start as usize;
+                if let Some(simple) = DirectExpr::lower(&builder.exprs[start..start + len as usize]) {
+                    *expr = ExprRef::Direct(direct.len() as u32);
+                    direct.push(simple);
                 }
             }
         }

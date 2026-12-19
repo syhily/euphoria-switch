@@ -46,7 +46,7 @@ pub(super) fn painted_canvas() -> (GfxState, [CopyId; 3]) {
             ],
         )
     };
-    gfx.consume_events(&[
+    for ev in [
         VmEvent::FrameStart { frame: 1 },
         call(
             1,
@@ -66,7 +66,9 @@ pub(super) fn painted_canvas() -> (GfxState, [CopyId; 3]) {
         copy(b"part", b"last", "COPY2", 1),
         paint("RECTPAINT3", 0xff0080ff),
         VmEvent::FrameEnd { frame: 1 },
-    ]);
+    ] {
+        gfx.on_event(&ev);
+    }
     assert!(
         gfx.images().is_empty() && gfx.copies().is_empty(),
         "solid canvas replay"
@@ -169,18 +171,22 @@ pub(super) fn same_frame_copies(recreate: bool) -> (GfxState, [CopyId; 2]) {
             ],
         )
     };
-    gfx.consume_events(&[
+    for ev in [
         VmEvent::FrameStart { frame: 1 },
         create(),
         paint(0xffff0000),
         copy("COPY", b"red"),
         paint(0xff0000ff),
         copy("COPY2", b"blue"),
-    ]);
-    if recreate {
-        gfx.consume_events(&[call(1, "CGEND", vec![source("CGEND")]), create(), paint(0xff00ff00)]);
+    ] {
+        gfx.on_event(&ev);
     }
-    gfx.consume_events(&[VmEvent::FrameEnd { frame: 1 }]);
+    if recreate {
+        for ev in [call(1, "CGEND", vec![source("CGEND")]), create(), paint(0xff00ff00)] {
+            gfx.on_event(&ev);
+        }
+    }
+    gfx.on_event(&(VmEvent::FrameEnd { frame: 1 }));
     let ids = [b"red".as_slice(), b"blue"].map(|id| {
         let layer = gfx.layer(&yu_gfx::path::normalize(id, None, false).path).unwrap();
         let TextureRef::Snapshot(id) = layer.texture else {

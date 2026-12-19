@@ -58,7 +58,7 @@ impl GfxState {
             return Ok(match flag {
                 "CAPTION" => Value::Str(Vec::new()),
                 "A" | "E" | "X" | "Y" | "SX" | "SY" | "WSX" | "WSY" | "DISPLAYNO" | "FULLSCREEN" | "FULLSCREEN2"
-                | "FULLSCREENBUTTON" | "MINIMIZE" | "CLOSEMODE" | "MAXMODE" | "MINMODE" | "ACTIVE" => Value::Int(0),
+                | "MINIMIZE" | "CLOSEMODE" | "MAXMODE" | "MINMODE" | "ACTIVE" => Value::Int(0),
                 other => {
                     return Err(error::unimplemented(
                         error::code::INFO_UNSUPPORTED,
@@ -87,7 +87,7 @@ impl GfxState {
             "DISPLAYNO" => Value::Int(window.display_no),
 
             "FULLSCREEN" => Value::Int(window.fullscreen),
-            "FULLSCREEN2" | "FULLSCREENBUTTON" => Value::Int(window.fullscreen_button),
+            "FULLSCREEN2" => Value::Int(window.fullscreen_button),
 
             "MINIMIZE" => Value::Int(i64::from(window.minimized)),
 

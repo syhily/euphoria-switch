@@ -61,7 +61,7 @@ fn reversible_operations_restore_the_original() {
             let mut capture = GfxCapture::new(empty_store(), SharedMem::new(Codec::Cp932));
             let mut apply = |steps: &[Step]| {
                 for &step in steps {
-                    gfx.consume_events(&[event(&table, 1, step)]);
+                    gfx.on_event(&(event(&table, 1, step)));
                     check_state(&gfx).unwrap();
                 }
                 capture.capture(&gfx, NAMES[1]).unwrap().unwrap().rgba

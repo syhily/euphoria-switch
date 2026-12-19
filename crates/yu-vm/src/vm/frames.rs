@@ -60,7 +60,6 @@ pub struct Cmd {
 #[derive(Clone, Debug, Default)]
 pub struct VaractPlan {
     pub type_slot: Option<u8>,
-    pub init_slot: Option<u8>,
     pub dimsize_slot: Option<u8>,
 
     pub dimsize_code: u8,
@@ -77,8 +76,6 @@ pub struct VaractPlan {
     pub lower2_slot: Option<u8>,
     pub hantozen_slot: Option<u8>,
     pub zentohan_slot: Option<u8>,
-
-    pub g_slots: Vec<(u8, Option<(u8, u8)>)>,
 }
 
 pub struct CmdWindow {

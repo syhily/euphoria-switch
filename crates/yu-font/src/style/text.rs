@@ -78,7 +78,7 @@ impl TextStyle {
         if self.aa == AaMode::ClearType {
             out.push(
                 Diag::unimplemented(code::font::UNIMPLEMENTED, Boundary::Domain)
-                    .with_detail("ClearType: 0.495 imports no ClearType quality/API; no evidence"),
+                    .with_detail("ClearType: 474 imports no ClearType quality/API; no evidence"),
             );
         }
         if let Some(o) = self.outline {
@@ -108,18 +108,18 @@ impl TextStyle {
         }
 
         if self.italic != Italic::None {
-            out.push(unverified("italic", "FONT has no italic parameter in 0.495"));
+            out.push(unverified("italic", "FONT has no italic parameter in 474"));
         }
         if self.outline.is_some() {
-            out.push(unverified("outline", "FONT has no outline parameter in 0.495"));
+            out.push(unverified("outline", "FONT has no outline parameter in 474"));
         }
         if self.shadow.is_some() {
-            out.push(unverified("shadow", "FONT has no shadow parameter in 0.495"));
+            out.push(unverified("shadow", "FONT has no shadow parameter in 474"));
         }
         if self.rotation != Rotation::None {
             out.push(unverified(
                 "ROTATION",
-                "parameter exists but no 0.495 text rendering use was observed",
+                "parameter exists but no 474 text rendering use was observed",
             ));
         }
         let visible_gradient = self.gradation != Gradation::None && self.color != self.color2;

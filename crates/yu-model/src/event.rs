@@ -145,17 +145,6 @@ pub struct VarSnapshot {
     pub data: Vec<Value>,
 }
 
-#[derive(Clone, Debug, PartialEq)]
-pub struct LoadedVar {
-    pub var: Option<VarRef>,
-    pub snap: VarSnapshot,
-}
-
-#[derive(Clone, Debug, PartialEq, Default)]
-pub struct LoadedBlock {
-    pub vars: Vec<LoadedVar>,
-}
-
 pub trait RegistryHost {
     fn read_value(&mut self, hive: &str, subkey: &[u8], name: Option<&[u8]>) -> Option<RegistryValue>;
 }
@@ -172,56 +161,11 @@ pub trait SaveHost {
 
     fn reserve(&mut self, dno: u32, var: VarRef, snap: &VarSnapshot) -> Result<(), Diag>;
 
-    fn reserve_group(&mut self, dno: u32, ty: ElemType, group: u8, vars: &[(u16, VarSnapshot)]) -> Result<(), Diag>;
-
     fn flush(&mut self, file: &str) -> Result<(), Diag>;
-
-    fn dno_limit(&self) -> u32 {
-        1024
-    }
 
     fn save_end(&mut self);
 
-    fn load_block(&mut self, file: &str, dno: u32) -> Result<LoadedBlock, Diag>;
-
-    fn load_mem_pack(&mut self, file: &str) -> Result<(), Diag> {
-        let _ = file;
-        Err(crate::diag::cmd_unimplemented(
-            "LOAD",
-            "the host does not implement the LOAD[FILE DNO=1024] memory pack slot",
-        ))
-    }
-
-    fn save_mem(&mut self, slot: u32) -> Result<(), Diag> {
-        let _ = slot;
-        Err(crate::diag::cmd_unimplemented(
-            "SAVE",
-            "the host does not implement the SAVE[MEM] memory save slot",
-        ))
-    }
-
-    fn pack_mem(&mut self) -> Result<(), Diag> {
-        Err(crate::diag::cmd_unimplemented(
-            "SAVE",
-            "the host does not implement SAVE[MEM=99999] memory slot packing",
-        ))
-    }
-
-    fn load_block_mem(&mut self, slot: u32, dno: u32) -> Result<LoadedBlock, Diag> {
-        let _ = (slot, dno);
-        Err(crate::diag::cmd_unimplemented(
-            "LOAD",
-            "the host does not implement the LOAD[MEM] memory save slot",
-        ))
-    }
-
-    fn load_image_mem(&mut self, slot: u32, dno: u32) -> Result<CapturedImage, Diag> {
-        let _ = (slot, dno);
-        Err(crate::diag::cmd_unimplemented(
-            "LOAD",
-            "the host does not implement the LOAD[MEM][ID] image block",
-        ))
-    }
+    fn load_var(&mut self, file: &str, dno: u32) -> Result<VarSnapshot, Diag>;
 
     fn reserve_image(&mut self, dno: u32, image: &CapturedImage) -> Result<(), Diag> {
         let _ = (dno, image);

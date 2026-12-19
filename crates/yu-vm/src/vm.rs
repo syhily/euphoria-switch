@@ -94,6 +94,8 @@ pub use frames::NativeProfile;
 pub use frames::VaractPlan;
 pub(crate) use frames::canonical_loop_limit;
 pub use frames::loop_continues;
+pub use profile::CommandProfile;
+pub use profile::VaractOpStats;
 pub use table_set::TableSet;
 
 mod decode;
@@ -116,8 +118,6 @@ pub mod plan;
 pub use handlers::HandlerKind;
 
 pub const DEFAULT_EVENT_CAPACITY: usize = 1 << 20;
-
-const GLOBAL_RESTORE_KEYS: usize = 1 << 12;
 
 const DECODE_CACHE_CAP: usize = 200_000;
 

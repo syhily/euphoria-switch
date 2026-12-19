@@ -53,14 +53,16 @@ fn ea_sequence_matches_0474_vectors() {
                 .iter()
                 .map(|(k, v)| ArgValue::new(slot("CGACT", k), v.clone()))
                 .collect();
-            state.consume_events(&[VmEvent::DomainCall {
-                frame: 1,
-                domain: Domain::Graphics,
-                name: "CGACT".into(),
-                args,
-                script: None,
-                pc: None,
-            }]);
+            state.on_event(
+                &(VmEvent::DomainCall {
+                    frame: 1,
+                    domain: Domain::Graphics,
+                    name: "CGACT".into(),
+                    args,
+                    script: None,
+                    pc: None,
+                }),
+            );
         };
         let cg = |state: &mut GfxState, id: &[u8], params: &[(&str, EngineValue, bool)]| {
             state.apply_cg_resolved(

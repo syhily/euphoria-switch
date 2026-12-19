@@ -123,8 +123,8 @@ impl GfxState {
                 };
                 if let Some(source) = self.layer_surface_size(source) {
                     let skipped = match image_action {
-                        ImageAction::Other("size4") => source.width / size.width == 0,
-                        ImageAction::Other("size4ss") => size.width > source.width || size.height > source.height,
+                        ImageAction::SizeBox => source.width / size.width == 0,
+                        ImageAction::SizeSupersample => size.width > source.width || size.height > source.height,
                         _ => false,
                     };
                     if skipped {
@@ -139,8 +139,8 @@ impl GfxState {
                     .map(|coords| coords.map(|v| (v.unwrap_or_default() * 100.0).round() as i64))
                     .filter(|[left, top, right, bottom]| left <= right && top <= bottom);
                 let edit = match image_action {
-                    ImageAction::Other("size4") => SurfaceEdit::Size4(source, size, region, false),
-                    ImageAction::Other("size4ss") => SurfaceEdit::Size4(source, size, region, true),
+                    ImageAction::SizeBox => SurfaceEdit::Size4(source, size, region, false),
+                    ImageAction::SizeSupersample => SurfaceEdit::Size4(source, size, region, true),
                     _ => {
                         if let Some(hundredths) = hundredths {
                             SurfaceEdit::ScaleHundredths(source, size, hundredths)
@@ -151,7 +151,10 @@ impl GfxState {
                 };
                 if matches!(
                     image_action,
-                    ImageAction::SizeNearest | ImageAction::SizeBilinear | ImageAction::Other("size4" | "size4ss")
+                    ImageAction::SizeNearest
+                        | ImageAction::SizeBilinear
+                        | ImageAction::SizeBox
+                        | ImageAction::SizeSupersample
                 ) && (region.is_some() || hundredths.is_some() || [x, y, x2, y2].iter().all(Option::is_none))
                     && (1..=8192).contains(&size.width)
                     && (1..=8192).contains(&size.height)

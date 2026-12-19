@@ -1,10 +1,8 @@
-mod resolve_v2_key;
 mod script_key;
 
 use std::collections::HashMap;
 use std::path::PathBuf;
 
-pub use resolve_v2_key::resolve_v2_key;
 use yu_format::key::crc32;
 
 const MAX_SAMPLE_BYTES: u64 = 4 * 1024 * 1024;
@@ -86,10 +84,6 @@ pub struct Sample {
     pub data: Vec<u8>,
 
     pub version: u32,
-}
-
-fn hex4(bytes: &[u8; 4]) -> String {
-    bytes.iter().map(|b| format!("{b:02X}")).collect::<Vec<_>>().join(" ")
 }
 
 pub fn rx_yuris_key(samples: &[Sample]) -> Option<[u8; 4]> {

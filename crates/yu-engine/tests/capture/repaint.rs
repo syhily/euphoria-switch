@@ -46,7 +46,7 @@ pub(super) fn repaint_crop(store: &mut TextureStore) -> (CompositorFrame, GfxSta
             ],
         )
     };
-    gfx.consume_events(&[
+    for ev in [
         VmEvent::FrameStart { frame: 2 },
         copy(b"original"),
         write("RECTPAINT", 0x102030),
@@ -55,7 +55,9 @@ pub(super) fn repaint_crop(store: &mut TextureStore) -> (CompositorFrame, GfxSta
         copy(b"faded"),
         write("RECTPAINT3", 0x80402010),
         VmEvent::FrameEnd { frame: 2 },
-    ]);
+    ] {
+        gfx.on_event(&ev);
+    }
     let ids = [b"original".as_slice(), b"opaque", b"faded"].map(|name| {
         let layer = gfx.layer(&yu_gfx::path::normalize(name, None, false).path).unwrap();
         let TextureRef::Snapshot(id) = layer.texture else {
@@ -106,7 +108,7 @@ pub(super) fn partial_repaint(store: &mut TextureStore) -> (GfxState, [CopyId; 3
             ],
         )
     };
-    gfx.consume_events(&[
+    for ev in [
         VmEvent::FrameStart { frame: 2 },
         copy(b"before"),
         write("RECTPAINT2", 96, None),
@@ -115,7 +117,9 @@ pub(super) fn partial_repaint(store: &mut TextureStore) -> (GfxState, [CopyId; 3
         write("RECTPAINT3", 0x80402010, Some([1, 1, 5, 2])),
         write("RECTPAINT2", 0, Some([1, 0, 1, 0])),
         VmEvent::FrameEnd { frame: 2 },
-    ]);
+    ] {
+        gfx.on_event(&ev);
+    }
     let ids = [b"before".as_slice(), b"alpha", b"left"].map(|key| {
         let layer = gfx.layer(&yu_gfx::path::normalize(key, None, false).path).unwrap();
         let TextureRef::Snapshot(id) = layer.texture else {
@@ -202,7 +206,6 @@ pub(super) fn repaint_crop_soft_and_save() {
         )
         .unwrap()
     };
-    assert_eq!(info("MFILE"), Value::Str(b"patch".to_vec()));
     assert_eq!(info("SX"), Value::Int(2));
 }
 

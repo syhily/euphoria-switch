@@ -28,17 +28,11 @@ impl Vm {
 
     pub(crate) fn ensure_script(&mut self, script_id: u32) -> Result<(), Diag> {
         if self.tables.script(script_id).is_some() {
-            if let Some(result) = self.extension_on_script_loaded(script_id) {
-                result?;
-            }
             self.ensure_compiled(script_id);
             return Ok(());
         }
         self.tables.load_script(self.src.as_ref(), script_id)?;
         self.apply_script_locals(script_id);
-        if let Some(result) = self.extension_on_script_loaded(script_id) {
-            result?;
-        }
         self.ensure_compiled(script_id);
         Ok(())
     }
@@ -106,8 +100,7 @@ impl Vm {
             }
         };
         cmd.windows.clear();
-        let record_delimited =
-            self.semantics.window_payload == crate::semantics::WindowPayloadMode::RecordDelimited || self.data_loose;
+        let record_delimited = self.data_loose;
         let window_codec = self.script_codec;
 
         let mut stale_windows: Vec<(u8, u32, u32)> = Vec::new();
@@ -246,13 +239,6 @@ impl Vm {
             }
         }
         Ok(())
-    }
-
-    #[inline]
-    pub(crate) fn script_is_v2(&self, script_id: u32) -> bool {
-        self.tables
-            .script(script_id)
-            .is_some_and(yu_model::tables::ScriptFile::is_v2)
     }
 
     pub fn script_name(&self, script_id: u32) -> String {

@@ -51,7 +51,6 @@ impl Vm {
         let mut found = None;
         let ext_order = self.tables.boot.config.image_ext_order;
 
-        let v500 = self.tables.boot.yscm.version == 500;
         let mut candidates: Vec<Vec<u8>> = Vec::new();
         if has_image_extension_with(key, self.name_text_codec()) {
             candidates.push(key.to_vec());
@@ -60,7 +59,7 @@ impl Vm {
             if code == 0 {
                 break;
             }
-            let Some(ext) = yu_format::image::ext::extension(code, v500) else {
+            let Some(ext) = yu_format::image::ext::extension(code) else {
                 continue;
             };
             let mut path = key.to_vec();

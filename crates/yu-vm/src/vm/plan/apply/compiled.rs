@@ -5,7 +5,7 @@ use yu_model::value::Value;
 
 use crate::vm::ExecState;
 use crate::vm::Vm;
-use crate::vm::handlers::char_ops::str_char_count_with;
+use crate::vm::handlers::char_ops::str_char_count;
 use crate::vm::plan::CallArgExpr;
 use crate::vm::plan::CgActPlan;
 use crate::vm::plan::CgArg;
@@ -75,7 +75,7 @@ impl Vm {
                 let Some(bytes) = self.store.scalar_str(plan.set) else {
                     return false;
                 };
-                str_char_count_with(self.script_codec, bytes) as i64
+                str_char_count(self.script_codec, bytes) as i64
             }
             VarInfoKind::StrType => {
                 let Some(bytes) = self.store.scalar_str(plan.set) else {
@@ -169,7 +169,7 @@ impl Vm {
         args_len: u8,
         file_slot: u8,
     ) -> bool {
-        if self.extensions.is_some() || self.graphics_host.is_none() {
+        if self.graphics_host.is_none() {
             return false;
         }
         let table = self.compiled[script_id as usize].as_ref().expect("script compiled");
@@ -212,7 +212,7 @@ impl Vm {
     }
 
     pub(crate) fn apply_compiled_cgact(&mut self, st: &ExecState, script_id: u32, pc: u32, index: u32) -> bool {
-        if self.extensions.is_some() || self.graphics_host.is_none() {
+        if self.graphics_host.is_none() {
             return false;
         }
         let Some(CgActPlan {

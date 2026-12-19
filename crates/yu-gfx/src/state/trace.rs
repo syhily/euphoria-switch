@@ -138,18 +138,6 @@ impl GfxState {
                 "ID2" => 1,
                 "ID3" => 2,
                 "ID4" => 3,
-                "IDNO" | "IDNO2" | "IDNO3" | "IDNO4" => {
-                    let i = match key.as_ref() {
-                        "IDNO" => 0,
-                        "IDNO2" => 1,
-                        "IDNO3" => 2,
-                        _ => 3,
-                    };
-                    if let Value::Int(n) = &a.value {
-                        idnos[i] = Some(*n);
-                    }
-                    continue;
-                }
                 _ => continue,
             };
             if index < count

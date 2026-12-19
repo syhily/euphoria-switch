@@ -9,7 +9,6 @@ use yu_model::value::VarSpace;
 
 use crate::vm::ExecState;
 use crate::vm::Vm;
-use crate::vm::decode::GlobalRestore;
 use crate::vm::vars::VmAccess;
 
 impl Vm {
@@ -62,38 +61,6 @@ impl Vm {
             self.store
                 .declare(VarRef::new(VarSpace::for_elem(ty), r.var_id), ty, &dims, &init);
         }
-    }
-
-    pub(crate) fn build_globals_restore(&mut self) -> Vec<GlobalRestore> {
-        let sys_count = self.sys_count;
-        let records: Vec<_> = self
-            .tables
-            .boot
-            .vars
-            .records
-            .iter()
-            .filter(|r| r.kind == 1 && r.var_id >= sys_count)
-            .cloned()
-            .collect();
-        let mut out = Vec::with_capacity(records.len());
-        for r in records {
-            let Some(ty) = r.elem_type() else { continue };
-            let init = self.ysv_init_value(&r, ty, 0);
-            let family = match r.value_type {
-                2 => 1,
-                3 => 2,
-                _ => 0,
-            };
-            out.push(GlobalRestore {
-                var: VarRef::new(VarSpace::for_elem(ty), r.var_id),
-                ty,
-                dims: r.dims.iter().map(|&d| d as usize).collect(),
-                init,
-                group: r.group,
-                family,
-            });
-        }
-        out
     }
 
     pub(crate) fn apply_script_locals(&mut self, script_id: u32) {

@@ -76,7 +76,9 @@ impl Vm {
                 Value::Float(value)
             };
 
-            let _ = self.store.write(flt_var, &[idx], &stored);
+            if let Err(d) = self.store.write(flt_var, &[idx], &stored) {
+                self.report(d);
+            }
         }
         Ok(StepOutcome::Continue)
     }

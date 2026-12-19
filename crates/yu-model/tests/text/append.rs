@@ -44,7 +44,13 @@ fn legacy_flags_and_delays_depend_on_leads_not_decodability() {
     t.append_text(b"\x82\x01A\x82");
     assert_eq!(t.flags, b"212");
     assert_eq!(t.cells.iter().map(|cell| cell.delay).collect::<Vec<_>>(), [15, 7, 15]);
-    t.advance_reveal(100, false, true);
+    t.advance_reveal(
+        100,
+        yu_model::text::RevealInput {
+            click: false,
+            skip: true,
+        },
+    );
     let glyphs: Vec<_> = t
         .steps
         .iter()
@@ -70,7 +76,13 @@ fn long_ascii_text_draws_every_byte() {
                     incluso cuando la linea supera el ancho visible y el motor la divide en \
                     varios tramos consecutivos.";
     t.append_text(text.as_bytes());
-    t.advance_reveal(1_000_000, false, true);
+    t.advance_reveal(
+        1_000_000,
+        yu_model::text::RevealInput {
+            click: false,
+            skip: true,
+        },
+    );
     let drawn: Vec<u8> = t
         .steps
         .iter()
@@ -90,11 +102,23 @@ fn legacy_draw_keeps_flag_width_after_pair_cursor_asymmetry() {
     t.font.sx = 11;
     t.wait_ms = 15;
     t.append_text(b"\x81\x49\x81\x48\x82\xa0AB\x82\xa0C");
-    t.advance_reveal(0, false, false);
+    t.advance_reveal(
+        0,
+        yu_model::text::RevealInput {
+            click: false,
+            skip: false,
+        },
+    );
     assert_eq!((t.reveal_bytes, t.reveal_flags), (4, 1));
 
     t.set_window(Some((800, 600)));
-    t.advance_reveal(1000, false, false);
+    t.advance_reveal(
+        1000,
+        yu_model::text::RevealInput {
+            click: false,
+            skip: false,
+        },
+    );
     let glyphs: Vec<_> = t
         .steps
         .iter()
@@ -131,7 +155,13 @@ fn utf8_fold_append_and_draw_keep_two_three_four_byte_characters() {
         t.cells.iter().map(|cell| cell.delay).collect::<Vec<_>>(),
         [7, 15, 15, 15, 7]
     );
-    t.advance_reveal(0, false, true);
+    t.advance_reveal(
+        0,
+        yu_model::text::RevealInput {
+            click: false,
+            skip: true,
+        },
+    );
     let glyphs: Vec<_> = t
         .steps
         .iter()
@@ -160,7 +190,13 @@ fn utf8_ascii_keeps_existing_wrap_behavior() {
     t.font.sx = 16;
     t.font.sy = 16;
     t.append_text(b"ABCDE");
-    t.advance_reveal(0, false, false);
+    t.advance_reveal(
+        0,
+        yu_model::text::RevealInput {
+            click: false,
+            skip: false,
+        },
+    );
     let positions: Vec<_> = t
         .steps
         .iter()
@@ -222,11 +258,29 @@ fn reveal_uses_full_half_delays_and_click_stops() {
     assert_eq!(t.cells[0].delay, 7);
     assert_eq!(t.cells[1].delay, 15);
 
-    t.advance_reveal(0, false, false);
+    t.advance_reveal(
+        0,
+        yu_model::text::RevealInput {
+            click: false,
+            skip: false,
+        },
+    );
     assert_eq!((t.reveal_flags, t.reveal_bytes), (1, 1));
-    t.advance_reveal(14, false, false);
+    t.advance_reveal(
+        14,
+        yu_model::text::RevealInput {
+            click: false,
+            skip: false,
+        },
+    );
     assert_eq!(t.reveal_bytes, 1, "full-width 15ms delay not reached");
-    t.advance_reveal(15, false, false);
+    t.advance_reveal(
+        15,
+        yu_model::text::RevealInput {
+            click: false,
+            skip: false,
+        },
+    );
     assert_eq!((t.reveal_flags, t.reveal_bytes), (2, 3));
     assert!(t.click, "on 'C' set click-wait and stop");
     assert_eq!(t.steps.len(), 2);
@@ -240,13 +294,25 @@ fn reveal_uses_full_half_delays_and_click_stops() {
     }
     assert_eq!(t.cursor_x, 30);
 
-    t.advance_reveal(15, true, false);
+    t.advance_reveal(
+        15,
+        yu_model::text::RevealInput {
+            click: true,
+            skip: false,
+        },
+    );
     assert!(!t.click);
     assert!(
         !t.line_complete(),
         "a click consumes only 'C'; R/E stay for the next frame"
     );
-    t.advance_reveal(15, false, false);
+    t.advance_reveal(
+        15,
+        yu_model::text::RevealInput {
+            click: false,
+            skip: false,
+        },
+    );
     assert_eq!(t.cursor_x, 0);
     assert_eq!(t.cursor_y, 20, "R uses that flag's line height (SY=20)");
     assert!(t.line_complete());
@@ -258,7 +324,13 @@ fn p_clears_cursor_and_pushes_page_clear() {
     let mut t = with_window(800, 600);
     t.append_text(b"AB");
     t.push_flag_sized(flag::PAGE);
-    t.advance_reveal(0, false, false);
+    t.advance_reveal(
+        0,
+        yu_model::text::RevealInput {
+            click: false,
+            skip: false,
+        },
+    );
 
     assert_eq!(t.steps, vec![TextStep::PageClear]);
     assert_eq!((t.cursor_x, t.cursor_y), (0, 0));

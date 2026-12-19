@@ -105,9 +105,6 @@ pub(super) fn transform(out: &mut String, t: &Transform) {
         ("FRX", a.rx),
         ("FRY", a.ry),
         ("FRZ", a.rz),
-        ("FEX", a.ex),
-        ("FEY", a.ey),
-        ("FEZ", a.ez),
     ]
     .into_iter()
     .enumerate()

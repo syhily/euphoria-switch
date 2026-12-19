@@ -25,19 +25,21 @@ pub(super) fn capture_blank_canvas_matches_transparent_origin_and_black_padding(
     let mut gfx = GfxState::new(table.clone(), GfxConfig::new(Viewport::new(7, 5)));
     let mut capture = GfxCapture::new(patch_store(&Surface::new(1, 1, [0; 4])), SharedMem::new(Codec::Cp932));
     for (w, h) in [(3, 3), (7, 5), (1, 4), (4, 1)] {
-        gfx.consume_events(&[call(
-            1,
-            "CG",
-            vec![
-                arg(&table, "CG", "ID", Value::Str(b"blank".to_vec())),
-                arg(&table, "CG", "FILE", Value::Str(Vec::new())),
-                arg(&table, "CG", "Z", Value::Int(1)),
-                arg(&table, "CG", "SX", Value::Int(w)),
-                arg(&table, "CG", "SY", Value::Int(h)),
-                arg(&table, "CG", "X", Value::Int(10)),
-                arg(&table, "CG", "Y", Value::Int(20)),
-            ],
-        )]);
+        gfx.on_event(
+            &(call(
+                1,
+                "CG",
+                vec![
+                    arg(&table, "CG", "ID", Value::Str(b"blank".to_vec())),
+                    arg(&table, "CG", "FILE", Value::Str(Vec::new())),
+                    arg(&table, "CG", "Z", Value::Int(1)),
+                    arg(&table, "CG", "SX", Value::Int(w)),
+                    arg(&table, "CG", "SY", Value::Int(h)),
+                    arg(&table, "CG", "X", Value::Int(10)),
+                    arg(&table, "CG", "Y", Value::Int(20)),
+                ],
+            )),
+        );
         let blank = yu_gfx::path::normalize(b"blank", None, false).path;
         let Some(yu_gfx::FrozenSurface::Fill(fill)) = gfx.layer_surface(&blank) else {
             panic!("empty files must stay compact until an edit materializes them");
@@ -61,15 +63,17 @@ pub(super) fn capture_blank_canvas_matches_transparent_origin_and_black_padding(
         assert_eq!((image.width, image.height), (w as u32, h as u32));
         assert_eq!(image.rgba, expected(255));
 
-        gfx.consume_events(&[call(
-            1,
-            "CGACT",
-            vec![
-                arg(&table, "CGACT", "ID", Value::Str(b"blank".to_vec())),
-                arg(&table, "CGACT", "RECTPAINT2", Value::Int(1)),
-                arg(&table, "CGACT", "SET", Value::Int(200)),
-            ],
-        )]);
+        gfx.on_event(
+            &(call(
+                1,
+                "CGACT",
+                vec![
+                    arg(&table, "CGACT", "ID", Value::Str(b"blank".to_vec())),
+                    arg(&table, "CGACT", "RECTPAINT2", Value::Int(1)),
+                    arg(&table, "CGACT", "SET", Value::Int(200)),
+                ],
+            )),
+        );
         let image = capture.capture(&gfx, b"blank").unwrap().unwrap();
         let mut painted = expected(200);
         painted[3] = 200;
@@ -115,7 +119,7 @@ pub(super) fn page_clear_scenario() -> (GfxState, CopyId) {
     let mut gfx = GfxState::new(table.clone(), GfxConfig::new(Viewport::new(3, 2)));
     let cg = |key, value| arg(&table, "CG", key, value);
     let act = |key, value| arg(&table, "CGACT", key, value);
-    gfx.consume_events(&[
+    for ev in [
         call(
             1,
             "CG",
@@ -136,7 +140,9 @@ pub(super) fn page_clear_scenario() -> (GfxState, CopyId) {
                 act("SET", Value::Int(0xff0c2436)),
             ],
         ),
-    ]);
+    ] {
+        gfx.on_event(&ev);
+    }
 
     gfx.apply_text_frame(&page_text_frame(0, Vec::new()));
     let mut capture = GfxCapture::new(glyph_store(), SharedMem::new(Codec::Cp932));
@@ -146,19 +152,27 @@ pub(super) fn page_clear_scenario() -> (GfxState, CopyId) {
         "selecting TEXT must not clear the existing image"
     );
 
-    gfx.consume_events(&[call(
-        1,
-        "CGACT",
-        vec![
-            act("ID", Value::Str(b"page".to_vec())),
-            act("TEXT", Value::Int(1)),
-            act("SETSTR", Value::Str(b"A".to_vec())),
-        ],
-    )]);
+    gfx.on_event(
+        &(call(
+            1,
+            "CGACT",
+            vec![
+                act("ID", Value::Str(b"page".to_vec())),
+                act("TEXT", Value::Int(1)),
+                act("SETSTR", Value::Str(b"A".to_vec())),
+            ],
+        )),
+    );
     let mut text = yu_model::text::TextState::default();
     text.set_window(Some((100, 100)));
     text.append_text(b"B");
-    text.advance_reveal(0, false, false);
+    text.advance_reveal(
+        0,
+        yu_model::text::RevealInput {
+            click: false,
+            skip: false,
+        },
+    );
     assert!(matches!(text.steps(), [yu_model::text::TextStep::Glyph(_)]));
     gfx.apply_text_frame(&page_text_frame(0, text.steps().to_vec()));
     let before = gfx.frame();
@@ -166,15 +180,17 @@ pub(super) fn page_clear_scenario() -> (GfxState, CopyId) {
     assert!(before.text_layout.is_some());
 
     gfx.apply_text_frame(&page_text_frame(1, vec![yu_model::text::TextStep::PageClear]));
-    gfx.consume_events(&[call(
-        1,
-        "CGACT",
-        vec![
-            act("ID", Value::Str(b"page".to_vec())),
-            act("ID2", Value::Str(b"saved".to_vec())),
-            act("COPY2", Value::Int(1)),
-        ],
-    )]);
+    gfx.on_event(
+        &(call(
+            1,
+            "CGACT",
+            vec![
+                act("ID", Value::Str(b"page".to_vec())),
+                act("ID2", Value::Str(b"saved".to_vec())),
+                act("COPY2", Value::Int(1)),
+            ],
+        )),
+    );
     let saved = yu_gfx::path::normalize(b"saved", None, false).path;
     let TextureRef::Snapshot(id) = gfx.layer(&saved).unwrap().texture else {
         panic!("PageClear COPY2 must freeze the zero surface")

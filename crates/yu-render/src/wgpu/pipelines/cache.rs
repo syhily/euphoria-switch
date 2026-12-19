@@ -10,10 +10,6 @@ impl PipelineCache {
         self.pipelines.len()
     }
 
-    pub fn bind_groups(&self) -> usize {
-        self.bind_groups.len()
-    }
-
     pub fn pipeline(&self, mode: BlendMode, opaque_tex: bool) -> Option<&wgpu::RenderPipeline> {
         self.pipelines.get(&(mode, opaque_tex))
     }

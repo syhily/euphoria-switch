@@ -44,19 +44,21 @@ fn zz_probe_es53back_z() {
         .unwrap(),
     );
     let mut state = GfxState::new(table, GfxConfig::new(Viewport::new(1024, 768)));
-    state.consume_events(&[VmEvent::DomainCall {
-        frame: 0,
-        domain: Domain::Graphics,
-        name: "CG".into(),
-        args: vec![
-            ArgValue::new(0, Value::Str(b"ES.53BACK".to_vec())),
-            ArgValue::new(5, Value::Int(1)),
-            ArgValue::new(1, Value::Int(1)),
-            ArgValue::new(29, Value::Str(Vec::new())),
-        ],
-        script: Some(9),
-        pc: Some(90),
-    }]);
+    state.on_event(
+        &(VmEvent::DomainCall {
+            frame: 0,
+            domain: Domain::Graphics,
+            name: "CG".into(),
+            args: vec![
+                ArgValue::new(0, Value::Str(b"ES.53BACK".to_vec())),
+                ArgValue::new(5, Value::Int(1)),
+                ArgValue::new(1, Value::Int(1)),
+                ArgValue::new(29, Value::Str(Vec::new())),
+            ],
+            script: Some(9),
+            pc: Some(90),
+        }),
+    );
     let before = state.layer(&LayerId::new(b":/W0/ES.53BACK")).unwrap().z;
     eprintln!("ZZ before={before}");
     let args = vec![
@@ -68,14 +70,16 @@ fn zz_probe_es53back_z() {
         ArgValue::new(7, Value::Int(768)),
         ArgValue::new(29, Value::Str(Vec::new())),
     ];
-    state.consume_events(&[VmEvent::DomainCall {
-        frame: 1,
-        domain: Domain::Graphics,
-        name: "CG".into(),
-        args,
-        script: Some(9),
-        pc: Some(100),
-    }]);
+    state.on_event(
+        &(VmEvent::DomainCall {
+            frame: 1,
+            domain: Domain::Graphics,
+            name: "CG".into(),
+            args,
+            script: Some(9),
+            pc: Some(100),
+        }),
+    );
     let layer = state.layer(&LayerId::new(b":/W0/ES.53BACK")).expect("layer");
     eprintln!(
         "ZZ z={} x={} y={} w={:?} alpha_aware={}",

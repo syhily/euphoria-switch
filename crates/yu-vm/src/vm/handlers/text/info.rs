@@ -144,25 +144,18 @@ impl Vm {
         st.text_line = i64::from(packed_line as i32);
         st.next_voice = i64::from(next_voice as i32);
 
-        match self.semantics().returncode {
-            crate::semantics::ReturnCodeMode::Legacy => {
-                if self.text.output_mode != 0 {
-                    if self.text.autoclick != 0 {
-                        self.text.push_flag_sized(tflag::CLICK);
-                    }
-                    if self.text.autoreturn != 0 {
-                        self.text.push_flag_sized(tflag::RETURN);
-                    }
-                    if self.text.autopage != 0 {
-                        self.text.push_flag(tflag::PAGE);
-                    }
-                } else {
-                    self.text.clear_pending = true;
-                }
+        if self.text.output_mode != 0 {
+            if self.text.autoclick != 0 {
+                self.text.push_flag_sized(tflag::CLICK);
             }
-            crate::semantics::ReturnCodeMode::EndOnly => {
-                self.text.clear_pending = true;
+            if self.text.autoreturn != 0 {
+                self.text.push_flag_sized(tflag::RETURN);
             }
+            if self.text.autopage != 0 {
+                self.text.push_flag(tflag::PAGE);
+            }
+        } else {
+            self.text.clear_pending = true;
         }
         self.text.push_flag(tflag::END);
         self.emit(VmEvent::ReturnCode {

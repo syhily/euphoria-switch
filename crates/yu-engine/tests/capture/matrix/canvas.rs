@@ -62,31 +62,37 @@ fn empty_canvas_composites_opaque_like_job_0x65() {
         )
     };
     let s = |b: &[u8]| Value::Str(b.to_vec());
-    gfx.consume_events(&[cg(vec![
-        ("ID", s(b"BG")),
-        ("FILE", s(b"")),
-        ("Z", Value::Int(0)),
-        ("SX", Value::Int(2)),
-        ("SY", Value::Int(2)),
-    ])]);
-    gfx.consume_events(&[call(
-        1,
-        "CGACT",
-        vec![
-            arg(&table, "CGACT", "ID", s(b"BG")),
-            arg(&table, "CGACT", "SET", Value::Int(0x00ff00)),
-            arg(&table, "CGACT", "RECTPAINT", Value::Int(1)),
-        ],
-    )]);
-    gfx.consume_events(&[cg(vec![
-        ("ID", s(b"L")),
-        ("FILE", s(b"")),
-        ("Z", Value::Int(1)),
-        ("SX", Value::Int(2)),
-        ("SY", Value::Int(2)),
-        ("A", Value::Int(128)),
-    ])]);
-    gfx.consume_events(&[VmEvent::FrameEnd { frame: 1 }]);
+    gfx.on_event(
+        &(cg(vec![
+            ("ID", s(b"BG")),
+            ("FILE", s(b"")),
+            ("Z", Value::Int(0)),
+            ("SX", Value::Int(2)),
+            ("SY", Value::Int(2)),
+        ])),
+    );
+    gfx.on_event(
+        &(call(
+            1,
+            "CGACT",
+            vec![
+                arg(&table, "CGACT", "ID", s(b"BG")),
+                arg(&table, "CGACT", "SET", Value::Int(0x00ff00)),
+                arg(&table, "CGACT", "RECTPAINT", Value::Int(1)),
+            ],
+        )),
+    );
+    gfx.on_event(
+        &(cg(vec![
+            ("ID", s(b"L")),
+            ("FILE", s(b"")),
+            ("Z", Value::Int(1)),
+            ("SX", Value::Int(2)),
+            ("SY", Value::Int(2)),
+            ("A", Value::Int(128)),
+        ])),
+    );
+    gfx.on_event(&(VmEvent::FrameEnd { frame: 1 }));
     let layer = gfx.layer(&yu_gfx::LayerId::new(b":/W0/L")).unwrap();
     assert!(!layer.alpha_aware, "FILE='' keeps the transparency flag clear");
     assert!(
@@ -103,15 +109,17 @@ fn empty_canvas_composites_opaque_like_job_0x65() {
         "A=128: the grey lands with the layer alpha"
     );
     assert_eq!(&px(1)[..3], &[0, 128, 0], "A=128: the opaque black at 50%");
-    gfx.consume_events(&[call(
-        2,
-        "CG",
-        vec![
-            arg(&table, "CG", "ID", s(b"L")),
-            arg(&table, "CG", "A", Value::Int(256)),
-        ],
-    )]);
-    gfx.consume_events(&[VmEvent::FrameEnd { frame: 2 }]);
+    gfx.on_event(
+        &(call(
+            2,
+            "CG",
+            vec![
+                arg(&table, "CG", "ID", s(b"L")),
+                arg(&table, "CG", "A", Value::Int(256)),
+            ],
+        )),
+    );
+    gfx.on_event(&(VmEvent::FrameEnd { frame: 2 }));
     assert_eq!(gfx.layer(&yu_gfx::LayerId::new(b":/W0/L")).unwrap().alpha, 256);
     let mut runner = Runner::new(false);
     let out = runner.soft.render_frame(&gfx.frame());

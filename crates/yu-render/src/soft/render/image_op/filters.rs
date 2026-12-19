@@ -134,7 +134,7 @@ pub(crate) fn apply_filters(
                     yu_gfx::surface::rotation::apply(&source, &mut target, deg);
                     texture = target;
                 } else {
-                    texture = yu_gfx::surface::rotation::apply_new(&texture, deg);
+                    texture = yu_gfx::surface::rotation::rotated(&texture, deg);
                 }
             }
             ImageAction::Other(

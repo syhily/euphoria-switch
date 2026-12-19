@@ -7,6 +7,7 @@ use crate::error;
 use crate::layer::EngineValue;
 use crate::layer::LayerId;
 use crate::op::CopyKind;
+use crate::op::ImageAction;
 use crate::path;
 use crate::state::GfxState;
 use crate::state::query::active_params;
@@ -15,12 +16,10 @@ use crate::state::query::find_int;
 use crate::state::query::find_str;
 use crate::state::query::find_value;
 use crate::state::query::flag;
-use crate::state::query::int_arg;
 
 impl GfxState {
     pub(crate) fn apply_cgact(&mut self, args: &[ArgValue]) {
         let mut ids: [Option<&[u8]>; 4] = [None, None, None, None];
-        let mut idnos: [Option<i64>; 4] = [None, None, None, None];
         let mut params: smallvec::SmallVec<[(std::rc::Rc<str>, EngineValue, bool); 8]> = smallvec::SmallVec::new();
         for a in args {
             let Some(name) = self.cgact_names.get(usize::from(a.slot)).cloned().flatten() else {
@@ -38,20 +37,6 @@ impl GfxState {
                 match &a.value {
                     Value::Str(b) => ids[i] = Some(b.as_slice()),
                     _ => self.arg_type("CGACT", &name, "string", &a.value),
-                }
-                continue;
-            }
-            let idx = match &*name {
-                "IDNO" => Some(0),
-                "IDNO2" => Some(1),
-                "IDNO3" => Some(2),
-                "IDNO4" => Some(3),
-                _ => None,
-            };
-            if let Some(i) = idx {
-                match int_arg(&a.value) {
-                    Some(n) => idnos[i] = Some(n),
-                    None => self.arg_type("CGACT", &name, "integer", &a.value),
                 }
                 continue;
             }
@@ -74,11 +59,7 @@ impl GfxState {
                     );
                     return;
                 }
-                paths[index] = Some(
-                    self.path_interner
-                        .normalize(bytes, idnos[index], bytes.ends_with(b"/"))
-                        .path,
-                );
+                paths[index] = Some(self.path_interner.normalize(bytes, None, bytes.ends_with(b"/")).path);
             }
         }
         let Some(source) = paths[0].clone() else {
@@ -119,17 +100,10 @@ impl GfxState {
             find_f64(&params, name_int).or_else(|| fixed_px(name_fixed))
         };
 
-        let edge_px = |name: &str| -> Option<f64> {
-            if selected == Some("RESIZE") {
-                find_f64(&params, name)
-            } else {
-                None
-            }
-        };
-        let mut x = px("X", "FX").or_else(|| edge_px("LEFT"));
-        let mut y = px("Y", "FY").or_else(|| edge_px("TOP"));
-        let mut x2 = px("X2", "FX2").or_else(|| edge_px("RIGHT"));
-        let mut y2 = px("Y2", "FY2").or_else(|| edge_px("BOTTOM"));
+        let mut x = px("X", "FX");
+        let mut y = px("Y", "FY");
+        let mut x2 = px("X2", "FX2");
+        let mut y2 = px("Y2", "FY2");
 
         let active = active_params(&params);
         let raw_region = [
@@ -161,12 +135,11 @@ impl GfxState {
         let sy = find_f64(&params, "SY").or_else(|| find_f64(&params, "FSY").map(|v| v / 100.0));
 
         match selected {
-            Some("COPY" | "COPY2" | "TEXCOPY" | "TEXSSCOPY") => {
+            Some("COPY" | "COPY2" | "TEXCOPY") => {
                 let kind = match selected.unwrap() {
                     "COPY" => CopyKind::Copy,
                     "COPY2" => CopyKind::Copy2,
-                    "TEXCOPY" => CopyKind::TexCopy,
-                    _ => CopyKind::TexSsCopy,
+                    _ => CopyKind::TexCopy,
                 };
                 self.cgact_copy(kind, &source, &dest, x, y, x2, y2);
                 return;
@@ -214,45 +187,44 @@ impl GfxState {
                 return;
             }
             Some(name) => {
-                let name = if name == "SIZE4" {
+                let action = if name == "SIZE4" {
                     match find_value(&params, "SIZE4").as_ref().and_then(EngineValue::as_int) {
-                        Some(1) => "SIZE4SS",
-                        Some(4) | None => name,
+                        Some(1) => ImageAction::SizeSupersample,
+                        Some(4) | None => ImageAction::SizeBox,
                         Some(other) => {
                             self.push_diag(
                                 "CGACT",
                                 error::unimplemented(
                                     error::code::IMAGEOP_UNSUPPORTED,
-                                    format!(
-                                        "SIZE4={other} selects an undocumented kernel; only SIZE4=4 and SIZE4=1 are implemented, command skipped"
-                                    ),
+                                    format!("SIZE4={other} is not implemented; supported values are 1 and 4"),
                                 ),
                             );
                             return;
                         }
                     }
                 } else {
-                    name
+                    match image_action(name) {
+                        Some(a) => a,
+                        None => return,
+                    }
                 };
-                if let Some(action) = image_action(name) {
-                    self.cgact_image(crate::op::ImageOpInput {
-                        name,
-                        action,
-                        source: source.clone(),
-                        target: paths[1].clone(),
-                        set,
-                        set2,
-                        set_str: set_str.map(|b| b.to_vec()),
-                        sx,
-                        sy,
-                        x,
-                        y,
-                        x2,
-                        y2,
-                        region_from_fixed: uses_fixed_region,
-                    });
-                    return;
-                }
+                self.cgact_image(crate::op::ImageOpInput {
+                    name,
+                    action,
+                    source: source.clone(),
+                    target: paths[1].clone(),
+                    set,
+                    set2,
+                    set_str: set_str.map(|b| b.to_vec()),
+                    sx,
+                    sy,
+                    x,
+                    y,
+                    x2,
+                    y2,
+                    region_from_fixed: uses_fixed_region,
+                });
+                return;
             }
             None => {}
         }

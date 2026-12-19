@@ -16,20 +16,11 @@ use crate::vm::VmError;
 impl Vm {
     pub(crate) fn op_load(&mut self, st: &ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
         let names: &[String] = &cmd.param_names;
-
-        let idno_name = if names.iter().any(|n| n == "IDNO") {
-            "IDNO"
-        } else {
-            "NO"
-        };
         let mut file: Option<String> = None;
-
-        let mut mem: Option<i64> = None;
         let mut dno: Option<i64> = None;
         let mut target: Option<LValue> = None;
         let mut layer_id = false;
         let mut layer_id_bytes: Option<Vec<u8>> = None;
-        let mut layer_idno: Option<i64> = None;
         let mut args: Vec<ArgValue> = Vec::new();
         for w in &cmd.windows {
             if w.rec.length == 0 {
@@ -57,12 +48,6 @@ impl Vm {
                         args.push(ArgValue::new(w.rec.kind, v));
                     }
                 }
-                "MEM" => {
-                    if let Ok(v) = self.eval_window(st, w) {
-                        mem = v.as_int();
-                        args.push(ArgValue::new(w.rec.kind, v));
-                    }
-                }
                 "DNO" => {
                     if let Ok(v) = self.eval_window(st, w) {
                         dno = v.as_int();
@@ -78,12 +63,6 @@ impl Vm {
                         args.push(ArgValue::new(w.rec.kind, v));
                     }
                 }
-                n if n == idno_name => {
-                    if let Ok(v) = self.eval_window(st, w) {
-                        layer_idno = v.as_int();
-                        args.push(ArgValue::new(w.rec.kind, v));
-                    }
-                }
                 _ => {
                     if let Ok(v) = self.eval_window(st, w) {
                         args.push(ArgValue::new(w.rec.kind, v));
@@ -92,25 +71,18 @@ impl Vm {
             }
         }
         self.emit_domain(Domain::Save, "LOAD", args);
-        if mem.is_some() && file.is_some() {
-            self.report(diag::verbose(
-                code::rt::MEM_TRACE,
-                Boundary::Script,
-                "LOAD given both FILE and MEM: MEM wins (official 0x4447c8); FILE is ignored",
-            ));
-        }
         if layer_id {
-            return self.op_load_layer(file.as_deref(), mem, dno, layer_id_bytes.as_deref(), layer_idno);
+            return self.op_load_layer(file.as_deref(), dno, layer_id_bytes.as_deref());
         }
 
-        if mem.is_none() && file.is_none() {
+        let Some(file) = file else {
             self.report(diag::recoverable(
                 code::rt::CMD_SLOT,
                 Boundary::Script,
                 "LOAD missing FILE",
             ));
             return Ok(StepOutcome::Continue);
-        }
+        };
         let Some(dno) = dno else {
             self.report(diag::recoverable(
                 code::rt::CMD_SLOT,
@@ -119,95 +91,31 @@ impl Vm {
             ));
             return Ok(StepOutcome::Continue);
         };
-
-        let dno_min = if mem.is_some() { 0 } else { 1 };
-        let dno_max = i64::from(self.save_host.as_ref().map_or(1024, |h| h.dno_limit()));
-        if !(dno_min..=dno_max).contains(&dno) {
+        if !(1..=1024).contains(&dno) {
             self.report(diag::recoverable(
                 code::rt::CMD_SLOT,
                 Boundary::Script,
-                format!("LOAD DNO={dno} out of range ({dno_min}..={dno_max})"),
+                format!("LOAD DNO={dno} out of range (1..=1024)"),
             ));
             return Ok(StepOutcome::Continue);
         }
 
-        let mem_slot = match mem {
-            Some(slot) if (0..=i64::from(u32::MAX)).contains(&slot) => Some(slot as u32),
-            Some(slot) => {
-                self.report(diag::recoverable(
-                    code::rt::CMD_SLOT,
-                    Boundary::Script,
-                    format!("LOAD MEM={slot} is invalid (memory slot numbers must be non-negative 32-bit integers)"),
-                ));
-                return Ok(StepOutcome::Continue);
-            }
-            None => None,
-        };
-        if mem_slot == Some(99_999) {
-            self.report(diag::recoverable(
-                code::rt::CMD_SLOT,
-                Boundary::Script,
-                "LOAD[MEM=99999]: official LOAD has no 99999 branch (only SAVE has 0..499 \
-                 packed); refusing to execute instead of guessing",
-            ));
-            return Ok(StepOutcome::Continue);
-        }
-
-        if self.semantics().save_mem_pack && mem_slot.is_none() && dno == 1024 {
-            let Some(file) = file.as_deref() else {
-                self.report(diag::recoverable(
-                    code::rt::CMD_SLOT,
-                    Boundary::Script,
-                    "LOAD[FILE DNO=1024] missing FILE",
-                ));
-                return Ok(StepOutcome::Continue);
-            };
-            let result = match self.save_host.as_mut() {
-                Some(host) => host.load_mem_pack(&Self::ensure_sd_ext(file)),
-                None => Ok(()),
-            };
-            if let Err(d) = result {
-                self.report(d);
-            }
-            return Ok(StepOutcome::Continue);
-        }
-        let (dno, target) = (dno as u32, target);
-
-        let loaded = match self.save_host.as_mut() {
-            Some(host) => match mem_slot {
-                Some(slot) => host.load_block_mem(slot, dno),
-                None => {
-                    let Some(file) = file else {
-                        self.report(diag::recoverable(
-                            code::rt::CMD_SLOT,
-                            Boundary::Script,
-                            "LOAD missing FILE/MEM (no save source)",
-                        ));
-                        return Ok(StepOutcome::Continue);
-                    };
-                    host.load_block(&Self::ensure_sd_ext(&file), dno)
+        let snap = match self.save_host.as_mut() {
+            Some(host) => match host.load_var(&Self::ensure_sd_ext(&file), dno as u32) {
+                Ok(snap) => snap,
+                Err(d) => {
+                    self.report(d);
+                    return Ok(StepOutcome::Continue);
                 }
             },
             None => return Ok(StepOutcome::Continue),
         };
-        let block = match loaded {
-            Ok(block) => block,
-            Err(d) => {
-                self.report(d);
-                return Ok(StepOutcome::Continue);
-            }
+        let Some(lv) = target else {
+            return Ok(StepOutcome::Continue);
         };
-        for item in block.vars {
-            let (var, indices) = match item.var {
-                Some(var) => (self.canonical_var(var), Vec::new()),
-                None => match &target {
-                    Some(lv) => (self.canonical_var(lv.var), lv.indices.to_vec()),
-                    None => continue,
-                },
-            };
-            if let Err(d) = self.restore_snapshot(var, &indices, &item.snap) {
-                self.report(d);
-            }
+        let var = self.canonical_var(lv.var);
+        if let Err(d) = self.restore_snapshot(var, &lv.indices, &snap) {
+            self.report(d);
         }
         Ok(StepOutcome::Continue)
     }

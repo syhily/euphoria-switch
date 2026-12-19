@@ -6,7 +6,6 @@ use yu_model::input::InputState;
 use yu_model::value::Value;
 use yu_model::value::VariableStore;
 
-use crate::task::MAIN_TASK_ID;
 use crate::task::Scheduler;
 use crate::task::TaskView;
 use crate::vm::ExecState;
@@ -21,10 +20,6 @@ use crate::vm::take_skip_flag;
 impl Vm {
     pub fn tables(&self) -> &TableSet {
         &self.tables
-    }
-
-    pub fn semantics(&self) -> crate::semantics::SemanticProfile {
-        self.semantics
     }
 
     pub fn set_data_loose(&mut self, loose: bool) {
@@ -43,10 +38,6 @@ impl Vm {
         &self.movie
     }
 
-    pub(crate) fn main_script_id(&self) -> Option<u32> {
-        self.exec.get(MAIN_TASK_ID).map(|st| st.script_id)
-    }
-
     pub fn scheduler(&self) -> &Scheduler {
         &self.scheduler
     }
@@ -57,10 +48,6 @@ impl Vm {
 
     pub fn store(&self) -> &VariableStore {
         &self.store
-    }
-
-    pub(crate) fn store_mut(&mut self) -> &mut VariableStore {
-        &mut self.store
     }
 
     pub fn write_variable(
@@ -128,17 +115,13 @@ impl Vm {
 
     pub fn debug_sysvar(&self, id: u16, indices: &[i64]) -> Result<Value, yu_diag::Diag> {
         let st = ExecState::new(0, 0);
-        let result = crate::sysvar::read(
+
+        crate::sysvar::read(
             self,
             &st,
             yu_model::value::VarRef::new(yu_model::value::VarSpace::At, id),
             indices,
-        );
-
-        if let Some(state) = self.extensions.as_ref() {
-            state.read_diags.borrow_mut().clear();
-        }
-        result
+        )
     }
 
     pub fn local_time(&self) -> Option<HostLocalTime> {
@@ -155,33 +138,22 @@ impl Vm {
 
     #[must_use]
     pub fn drop_files_len(&self) -> usize {
-        self.extensions
-            .as_ref()
-            .map_or(self.drop_files.len(), |state| state.drop_files.len())
+        self.drop_files.len()
     }
 
     #[must_use]
     pub fn drop_file(&self, index: usize) -> Option<&[u8]> {
-        match self.extensions.as_ref() {
-            Some(state) => state.drop_files.get(index).map(Vec::as_slice),
-            None => self.drop_files.get(index).map(Vec::as_slice),
-        }
+        self.drop_files.get(index).map(Vec::as_slice)
     }
 
     #[must_use]
     pub fn last_text_lines(&self) -> usize {
-        self.extensions
-            .as_ref()
-            .map_or(self.last_text_lines, |state| state.last_text_lines)
+        self.last_text_lines
     }
 
     #[must_use]
     pub fn live_tasks(&self) -> usize {
         self.scheduler.live_tasks()
-    }
-
-    pub(crate) fn current_task(&self) -> &str {
-        &self.cur_task
     }
 
     pub fn screen(&self) -> (u32, u32) {
@@ -253,7 +225,7 @@ impl Vm {
     }
 
     pub fn engine_version(&self) -> u32 {
-        self.semantics.ysc_version
+        self.tables.boot.yscm.version
     }
 
     pub fn sysvars(&self) -> &yu_model::sysvar_abi::SysVarTable {

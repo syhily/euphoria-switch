@@ -243,12 +243,3 @@ pub fn probe_order_from_codes(codes: &[u8; 8]) -> Vec<ImageFormat> {
         .map(ImageFormat::from_code)
         .collect()
 }
-
-pub fn probe_order_from_codes_v500(codes: &[u8; 8]) -> Vec<ImageFormat> {
-    codes
-        .iter()
-        .copied()
-        .take_while(|&c| c != 0)
-        .map(ImageFormat::from_code_v500)
-        .collect()
-}

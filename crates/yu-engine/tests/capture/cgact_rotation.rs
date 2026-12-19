@@ -87,7 +87,7 @@ pub(super) fn cgact_rotation_state(input: &Texture, angle: i64, assets: &yu_gfx:
             height: input.height,
         },
     );
-    gfx.consume_events(&[
+    for ev in [
         call(
             1,
             "CG",
@@ -108,7 +108,9 @@ pub(super) fn cgact_rotation_state(input: &Texture, angle: i64, assets: &yu_gfx:
             ],
         ),
         VmEvent::FrameEnd { frame: 1 },
-    ]);
+    ] {
+        gfx.on_event(&ev);
+    }
     assert!(gfx.images().is_empty(), "rotation must publish at command time");
     let layer = gfx.layer(&yu_gfx::path::normalize(b"OUT", None, false).path).unwrap();
     assert_eq!(layer.alpha_aware, angle % 180 != 0);

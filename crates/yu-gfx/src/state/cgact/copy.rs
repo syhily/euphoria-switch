@@ -79,7 +79,7 @@ impl GfxState {
         }
 
         let source_is_screen = source_is_group && self.is_main_group(source);
-        let texture_copy = matches!(kind, CopyKind::TexCopy | CopyKind::TexSsCopy);
+        let texture_copy = matches!(kind, CopyKind::TexCopy);
         let region = if x.is_some() || y.is_some() || x2.is_some() || y2.is_some() {
             CopyRegion::Partial {
                 x: x.map(|v| v.round() as i64),
@@ -221,7 +221,6 @@ impl GfxState {
         let status = match kind {
             CopyKind::Copy | CopyKind::Copy2 => OpStatus::Executable,
             CopyKind::TexCopy => OpStatus::Unimplemented("gfx.copy.texcopy.unsupported"),
-            CopyKind::TexSsCopy => OpStatus::Unimplemented("gfx.copy.texsscopy.unsupported"),
         };
 
         let dest_texture_before = self.nodes.get(dest).map(|n| n.layer.texture.clone());
@@ -251,16 +250,7 @@ impl GfxState {
                 "CGACT",
                 error::recoverable(
                     error::code::COPY_UNSUPPORTED,
-                    match kind {
-                        CopyKind::TexCopy => {
-                            "TEXCOPY = official PASTESPRITE (FUN_0043ccd8→FUN_0040af1c,\
-                             multi-part/tile paste); pixels not evidenced ⇒ the target layer keeps its texture and keeps drawing"
-                        }
-                        _ => {
-                            "TEXSSCOPY = official GETSS (FUN_0043cd6c, capturing the current surface);\
-                             pixels not evidenced ⇒ the target layer keeps its texture and keeps drawing"
-                        }
-                    },
+                    "TEXCOPY is a multi-part tile paste; pixels are not produced, so the target layer keeps its texture and keeps drawing",
                 ),
             );
             return;

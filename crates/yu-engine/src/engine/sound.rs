@@ -17,7 +17,7 @@ impl Engine {
             return Ok(());
         }
         let source = self.project.open_source().map_err(|error| error.to_string())?;
-        let probe_opus = self.vm.as_ref().is_some_and(|vm| vm.semantics().is_v555_family());
+        let probe_opus = false;
         let handle = std::thread::Builder::new()
             .name("yu-sound-prewarm".to_string())
             .spawn(move || {
