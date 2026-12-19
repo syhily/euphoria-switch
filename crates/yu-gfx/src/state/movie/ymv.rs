@@ -141,7 +141,7 @@ impl GfxState {
                         error::code::TEXTURE_MISSING,
                         format!(
                             "YMV movie `{}` metadata not injected (asset missing or not YSMV)",
-                            LayerId::new(asset.clone()).display()
+                            LayerId::new(asset).display()
                         ),
                     ),
                 );

@@ -148,8 +148,8 @@ impl TextComposer {
         };
         let blended = font_style.draw_mode == DrawMode::Blend;
         let (offsets, passes) = draw.composite_offsets();
-        let (chars, invalid) = self.decode_display(draw.codec, &draw.bytes);
-        if invalid > 0 {
+        let decoded = self.decode_display_cached(draw.codec, &draw.bytes);
+        if decoded.invalid > 0 {
             return Err("text.decode_invalid".to_string());
         }
         let mut pen_x = draw.x as i32;
@@ -157,7 +157,7 @@ impl TextComposer {
         let renderer = self.renderer.as_mut().expect("ensured above");
         let mut out = Vec::new();
         let mut missing = 0usize;
-        for ch in &chars {
+        for ch in &decoded.chars {
             let image = match renderer.render_glyph(*ch, &font_style, StylePolicy::Reference) {
                 Ok(image) => image,
 

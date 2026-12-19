@@ -5,7 +5,7 @@ mod window;
 use std::rc::Rc;
 
 pub(super) struct DecodedWindow {
-    pub(super) payload: Vec<u8>,
+    pub(super) payload: Box<[u8]>,
     pub(super) instrs: Rc<[yu_model::expr::RawInstr]>,
 }
 

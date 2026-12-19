@@ -1,5 +1,8 @@
+use std::borrow::Borrow;
 use std::collections::HashMap;
 use std::fs::File;
+use std::hash::Hash;
+use std::hash::Hasher;
 use std::io::Read;
 use std::io::Seek;
 use std::io::SeekFrom;
@@ -31,7 +34,7 @@ pub struct YpfSource {
     pub(crate) stats: YpfParseStats,
     pub(crate) entries: Vec<YpfEntryInfo>,
     pub(crate) lookup: HashMap<LookupKey, usize>,
-    pub(crate) lookup_ci: HashMap<Vec<u8>, Option<usize>>,
+    pub(crate) lookup_ci: HashMap<CiBytes, Option<usize>>,
     pub(crate) tree: DirTree,
     pub(crate) file: Mutex<File>,
     pub(crate) payload_bytes_read: AtomicUsize,
@@ -58,12 +61,10 @@ impl YpfSource {
     }
 
     pub(crate) fn entry_index(&self, path: &LookupKey) -> Option<usize> {
-        self.lookup.get(path).copied().or_else(|| {
-            self.lookup_ci
-                .get(&path.as_bytes().to_ascii_lowercase())
-                .copied()
-                .flatten()
-        })
+        self.lookup
+            .get(path)
+            .copied()
+            .or_else(|| self.lookup_ci.get(CiSlice::of(path.as_bytes())).copied().flatten())
     }
 
     pub fn base_offset(&self) -> u64 {
@@ -161,3 +162,51 @@ impl YpfSource {
         self.checksum_policy
     }
 }
+
+pub(crate) struct CiBytes(pub(crate) Vec<u8>);
+
+impl Hash for CiBytes {
+    fn hash<H: Hasher>(&self, state: &mut H) {
+        Hash::hash(&self.0, state);
+    }
+}
+
+impl PartialEq for CiBytes {
+    fn eq(&self, other: &Self) -> bool {
+        self.0 == other.0
+    }
+}
+
+impl Eq for CiBytes {}
+
+impl Borrow<CiSlice> for CiBytes {
+    fn borrow(&self) -> &CiSlice {
+        CiSlice::of(&self.0)
+    }
+}
+
+#[repr(transparent)]
+pub(crate) struct CiSlice([u8]);
+
+impl CiSlice {
+    pub(crate) fn of(bytes: &[u8]) -> &Self {
+        // SAFETY: CiSlice is a transparent wrapper over [u8] with identical layout.
+        unsafe { std::mem::transmute::<&[u8], &Self>(bytes) }
+    }
+}
+
+impl Hash for CiSlice {
+    fn hash<H: Hasher>(&self, state: &mut H) {
+        for &b in &self.0 {
+            b.to_ascii_lowercase().hash(state);
+        }
+    }
+}
+
+impl PartialEq for CiSlice {
+    fn eq(&self, other: &Self) -> bool {
+        self.0.eq_ignore_ascii_case(&other.0)
+    }
+}
+
+impl Eq for CiSlice {}

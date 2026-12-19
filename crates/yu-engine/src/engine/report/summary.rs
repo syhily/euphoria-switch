@@ -1,4 +1,5 @@
 use std::collections::BTreeMap;
+use std::fmt::Write;
 
 use yu_gfx::CompositorFrame;
 use yu_gfx::Op;
@@ -191,40 +192,35 @@ impl Engine {
                     Op::Image(image) => {
                         summary.image_ops += 1;
                         *image_actions.entry(image.action.name().to_string()).or_insert(0) += 1;
-                        image_chain.push(format!(
-                            "{}→{}{}{}{}{}",
-                            image.source.display(),
-                            image
-                                .target
-                                .as_ref()
-                                .map(|t| t.display())
-                                .unwrap_or_else(|| "(in-place)".to_string()),
-                            image.action.name(),
-                            image
-                                .source2
-                                .as_ref()
-                                .map(|t| format!(" ID2={}", t.display()))
-                                .unwrap_or_default(),
-                            image
-                                .set
-                                .as_ref()
-                                .and_then(|v| v.as_int())
-                                .map(|v| format!(" set={v}"))
-                                .unwrap_or_default(),
-                            match (image.sx, image.sy) {
-                                (Some(w), Some(h)) => format!(" sx={w:.0} sy={h:.0}"),
-                                (Some(w), None) => format!(" sx={w:.0}"),
-                                (None, Some(h)) => format!(" sy={h:.0}"),
-                                (None, None) => String::new(),
+                        let mut line = String::with_capacity(64);
+                        let target_id = image
+                            .target
+                            .as_ref()
+                            .map(|t| t.display())
+                            .unwrap_or_else(|| "(in-place)".to_string());
+                        let _ = write!(line, "{}→{}{}", image.source.display(), target_id, image.action.name());
+                        if let Some(t) = &image.source2 {
+                            let _ = write!(line, " ID2={}", t.display());
+                        }
+                        if let Some(v) = image.set.as_ref().and_then(|v| v.as_int()) {
+                            let _ = write!(line, " set={v}");
+                        }
+                        match (image.sx, image.sy) {
+                            (Some(w), Some(h)) => {
+                                let _ = write!(line, " sx={w:.0} sy={h:.0}");
                             }
-                            .to_string()
-                                + &match (image.x, image.y, image.x2, image.y2) {
-                                    (Some(x), Some(y), Some(x2), Some(y2)) => {
-                                        format!(" x={x:.1} y={y:.1} x2={x2:.1} y2={y2:.1}")
-                                    }
-                                    _ => String::new(),
-                                }
-                        ));
+                            (Some(w), None) => {
+                                let _ = write!(line, " sx={w:.0}");
+                            }
+                            (None, Some(h)) => {
+                                let _ = write!(line, " sy={h:.0}");
+                            }
+                            (None, None) => {}
+                        }
+                        if let (Some(x), Some(y), Some(x2), Some(y2)) = (image.x, image.y, image.x2, image.y2) {
+                            let _ = write!(line, " x={x:.1} y={y:.1} x2={x2:.1} y2={y2:.1}");
+                        }
+                        image_chain.push(line);
                         image.target.as_ref().unwrap_or(&image.source).display()
                     }
                 };

@@ -178,40 +178,32 @@ fn mix_layer(input: MixLayerInput<'_>) {
         let frac = (src_pos - i0 as f64) as f32;
         let i1 = (i0 + 1).min(total - 1);
 
-        let (l0, l1) = if allow_decode {
-            match (stream.sample(i0, 0), stream.sample(i1, 0)) {
-                (Some(a), Some(b)) => (a, b),
-                _ => {
-                    pos_ms += step_ms * pitch;
-                    continue;
-                }
-            }
+        if let Some((l0, l1)) = if allow_decode {
+            stream.sample_pair(i0, i1)
         } else {
-            match (stream.peek(i0, 0), stream.peek(i1, 0)) {
-                (Some(a), Some(b)) => (a, b),
-                _ => {
-                    note_rt_silence(rt_silence, 1, channels);
-                    pos_ms += step_ms * pitch;
-                    continue;
-                }
-            }
-        };
-        let o = f * channels;
-        if channels == 1 {
-            let s = lerp(l0, l1, frac);
-            out[o] += s * gain;
-        } else {
-            let l = lerp(l0, l1, frac);
-            let r = if src_channels >= 2 {
-                match (stream.peek(i0, 1), stream.peek(i1, 1)) {
-                    (Some(r0), Some(r1)) => lerp(r0, r1, frac),
-                    _ => l,
-                }
+            stream.peek_pair(i0, i1)
+        } {
+            let o = f * channels;
+            if channels == 1 {
+                out[o] += lerp(l0, l1, frac) * gain;
             } else {
-                l
-            };
-            out[o] += l * gain * left_gain;
-            out[o + 1] += r * gain * right_gain;
+                let (r0, r1) = if src_channels >= 2 {
+                    match stream.peek_pair_ch(i0, i1, 1) {
+                        Some(pair) => pair,
+                        None => (l0, l1),
+                    }
+                } else {
+                    (l0, l1)
+                };
+                out[o] += lerp(l0, l1, frac) * gain * left_gain;
+                out[o + 1] += lerp(r0, r1, frac) * gain * right_gain;
+            }
+        } else {
+            if !allow_decode {
+                note_rt_silence(rt_silence, 1, channels);
+            }
+            pos_ms += step_ms * pitch;
+            continue;
         }
         pos_ms += step_ms * pitch;
     }

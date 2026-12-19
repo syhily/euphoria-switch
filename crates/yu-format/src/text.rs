@@ -220,7 +220,11 @@ impl TextTransform {
             return chars;
         }
         if self.rules.iter().all(|rule| matches!(rule, TextRule::ReplaceChars(_))) {
-            return chars.into_iter().map(|ch| self.map_char(ch)).collect();
+            let mut chars = chars;
+            for ch in &mut chars {
+                *ch = self.map_char(*ch);
+            }
+            return chars;
         }
         let text: String = chars.into_iter().collect();
         self.apply(&text).chars().collect()

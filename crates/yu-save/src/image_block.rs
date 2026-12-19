@@ -5,10 +5,14 @@ const WH_OFFSET: usize = 0x78;
 
 pub fn swap_rb(pixels: &[u8]) -> Vec<u8> {
     let mut out = pixels.to_vec();
-    for px in out.as_chunks_mut::<4>().0 {
+    swap_rb_in_place(&mut out);
+    out
+}
+
+fn swap_rb_in_place(pixels: &mut [u8]) {
+    for px in pixels.as_chunks_mut::<4>().0 {
         px.swap(0, 2);
     }
-    out
 }
 
 pub fn encode(image: &CapturedImage) -> Vec<u8> {
@@ -21,7 +25,9 @@ pub fn encode(image: &CapturedImage) -> Vec<u8> {
     out.extend_from_slice(&(DESCRIPTOR_LEN as u32).to_le_bytes());
     out.extend_from_slice(&(image.rgba.len() as u32).to_le_bytes());
     out.extend_from_slice(&descriptor);
-    out.extend_from_slice(&swap_rb(&image.rgba));
+    let pixel_start = out.len();
+    out.extend_from_slice(&image.rgba);
+    swap_rb_in_place(&mut out[pixel_start..]);
     out
 }
 
@@ -56,6 +62,10 @@ pub fn decode(raw: &[u8]) -> Result<CapturedImage, String> {
     Ok(CapturedImage {
         width: w,
         height: h,
-        rgba: swap_rb(b),
+        rgba: {
+            let mut pixels = b.to_vec();
+            swap_rb_in_place(&mut pixels);
+            pixels
+        },
     })
 }

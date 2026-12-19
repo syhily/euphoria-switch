@@ -167,4 +167,71 @@ impl Stream {
             }
         }
     }
+
+    pub(crate) fn sample_pair(&mut self, frame0: u64, frame1: u64) -> Option<(i16, i16)> {
+        if frame0 >= self.total_frames {
+            return None;
+        }
+        if let Some(target) = self.pending_seek.take() {
+            self.apply_seek(target);
+        }
+        match &self.kind {
+            Kind::Pcm(pcm) => {
+                let channels = usize::from(self.channels);
+                let i0 = (frame0 as usize).checked_mul(channels)?;
+                let i1 = (frame1 as usize).checked_mul(channels)?;
+                Some((*pcm.samples.get(i0)?, *pcm.samples.get(i1)?))
+            }
+            Kind::Ogg { .. } | Kind::Opus { .. } => {
+                if !self.ensure(frame1.max(frame0)) {
+                    self.counters.add_underrun();
+                    self.note_underrun(frame1.max(frame0));
+                    return None;
+                }
+                let channels = usize::from(self.channels);
+                let a = self.window_index(frame0, 0, channels);
+                let b = self.window_index(frame1, 0, channels);
+                match (a, b) {
+                    (Some(a), Some(b)) => Some((a, b)),
+                    _ => {
+                        self.counters.add_underrun();
+                        self.note_underrun(frame0);
+                        None
+                    }
+                }
+            }
+        }
+    }
+
+    pub(crate) fn peek_pair(&self, frame0: u64, frame1: u64) -> Option<(i16, i16)> {
+        self.peek_pair_ch(frame0, frame1, 0)
+    }
+
+    pub(crate) fn peek_pair_ch(&self, frame0: u64, frame1: u64, ch: usize) -> Option<(i16, i16)> {
+        let channels = usize::from(self.channels);
+        if channels == 0 || ch >= channels || frame0 >= self.total_frames {
+            return None;
+        }
+        match &self.kind {
+            Kind::Pcm(pcm) => {
+                let i0 = (frame0 as usize).checked_mul(channels)?.checked_add(ch)?;
+                let i1 = (frame1 as usize).checked_mul(channels)?.checked_add(ch)?;
+                Some((*pcm.samples.get(i0)?, *pcm.samples.get(i1)?))
+            }
+            Kind::Ogg { .. } | Kind::Opus { .. } => {
+                let a = self.window_index(frame0, ch, channels)?;
+                let b = self.window_index(frame1, ch, channels)?;
+                Some((a, b))
+            }
+        }
+    }
+
+    #[inline]
+    fn window_index(&self, frame: u64, ch: usize, channels: usize) -> Option<i16> {
+        if frame < self.window_start || frame >= self.window_end() {
+            return None;
+        }
+        let idx = (frame - self.window_start) as usize * channels + ch + self.window_read;
+        self.window.get(idx).copied()
+    }
 }

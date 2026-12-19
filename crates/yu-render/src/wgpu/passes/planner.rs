@@ -166,11 +166,9 @@ impl Planner<'_> {
                 usage: wgpu::BufferUsages::UNIFORM,
             },
         );
-        let from_texture = from.4.clone();
-        let mask_texture = mask.4.clone();
-        let group =
-            self.pipelines
-                .create_transition_bind_group(self.ctx, &from_texture, &mask_texture, filter, &uniform)?;
+        let group = self
+            .pipelines
+            .create_transition_bind_group(self.ctx, &from.4, &mask.4, filter, &uniform)?;
         let bind_index = self.transition_bind_groups.len() as u32;
         self.transition_bind_groups.push(group);
         let (x, y) = (layer.transform.x, layer.transform.y);

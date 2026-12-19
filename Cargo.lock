@@ -2162,8 +2162,10 @@ dependencies = [
  "log",
  "opus-pure",
  "yu-diag",
+ "yu-format",
  "yu-model",
  "yu-test-support",
+ "yu-vfs",
 ]
 
 [[package]]

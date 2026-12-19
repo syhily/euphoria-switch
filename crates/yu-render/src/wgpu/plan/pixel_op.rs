@@ -159,8 +159,8 @@ pub(crate) fn apply_image_pixels(
         target,
         image,
         source.clone(),
-        source2.clone(),
-        source3.clone(),
+        source2,
+        source3,
         target_fallback,
     )? {
         return Ok(());
@@ -182,7 +182,7 @@ pub(crate) fn apply_image_pixels(
         },
         target,
         image,
-        source.clone(),
+        source,
         target_fallback,
     )? {
         return Ok(());

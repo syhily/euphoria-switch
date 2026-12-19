@@ -119,6 +119,6 @@ pub use handlers::HandlerKind;
 
 pub const DEFAULT_EVENT_CAPACITY: usize = 1 << 20;
 
-const DECODE_CACHE_CAP: usize = 200_000;
+const DECODE_CACHE_CAP: usize = 32_768;
 
 pub type NativeSite = (u32, u32);
