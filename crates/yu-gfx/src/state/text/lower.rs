@@ -7,7 +7,6 @@ use crate::state::GfxState;
 use crate::state::text::GlyphChain;
 use crate::text::TextDraw;
 impl GfxState {
-    #[allow(clippy::too_many_arguments)]
     pub(crate) fn lower_glyph_chain(
         &mut self,
         action: &ImageAction,
@@ -21,14 +20,16 @@ impl GfxState {
         y: Option<f64>,
     ) -> bool {
         if action.is_scale() {
-            if let (false, Some((w, h))) = (explicit_target, sx.zip(sy)) {
-                if let Some(chain) = self.glyph_chains.get_mut(source) {
-                    if w > 0.0 && h > 0.0 && w <= 4096.0 && h <= 4096.0 {
-                        chain.width = w.round() as u32;
-                        chain.height = h.round() as u32;
-                        return true;
-                    }
-                }
+            if let (false, Some((w, h))) = (explicit_target, sx.zip(sy))
+                && let Some(chain) = self.glyph_chains.get_mut(source)
+                && w > 0.0
+                && h > 0.0
+                && w <= 4096.0
+                && h <= 4096.0
+            {
+                chain.width = w.round() as u32;
+                chain.height = h.round() as u32;
+                return true;
             }
             let Some(t) = target else { return false };
 
@@ -82,21 +83,21 @@ impl GfxState {
                 return false;
             }
 
-            if let Some(TextureRef::Snapshot(id)) = self.layer(source).map(|l| &l.texture) {
-                if self.frozen_pixels.get(id).is_some_and(|v| v.tinted_glyph) {
-                    if self.layer(source).is_none_or(|l| l.alpha < 256) || self.layer(t).is_none_or(|l| l.alpha < 256) {
-                        return false;
-                    }
-                    let Some(crate::FrozenSurface::Asset(asset)) = self.layer_surface(source) else {
-                        return false;
-                    };
-                    let glyph = crate::surface::glyph::ImageGlyph::from_tinted(asset.pixels());
-                    let (x, y) = (
-                        x.unwrap_or_default().round() as i64,
-                        y.unwrap_or_default().round() as i64,
-                    );
-                    return self.draw_pixels(t, &glyph.at(x, y));
+            if let Some(TextureRef::Snapshot(id)) = self.layer(source).map(|l| &l.texture)
+                && self.frozen_pixels.get(id).is_some_and(|v| v.tinted_glyph)
+            {
+                if self.layer(source).is_none_or(|l| l.alpha < 256) || self.layer(t).is_none_or(|l| l.alpha < 256) {
+                    return false;
                 }
+                let Some(crate::FrozenSurface::Asset(asset)) = self.layer_surface(source) else {
+                    return false;
+                };
+                let glyph = crate::surface::glyph::ImageGlyph::from_tinted(asset.pixels());
+                let (x, y) = (
+                    x.unwrap_or_default().round() as i64,
+                    y.unwrap_or_default().round() as i64,
+                );
+                return self.draw_pixels(t, &glyph.at(x, y));
             }
             if !self.glyph_chains.contains_key(source) {
                 if let Some(chain) = self.derive_chain_from_layer_asset(source) {

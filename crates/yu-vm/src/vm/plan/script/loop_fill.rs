@@ -57,10 +57,10 @@ impl Vm {
         {
             return None;
         }
-        if let Some(table) = self.translation.as_ref() {
-            if table.has_literals(script_id, body_pc) || table.has_literals(script_id, end_pc) {
-                return None;
-            }
+        if let Some(table) = self.translation.as_ref()
+            && (table.has_literals(script_id, body_pc) || table.has_literals(script_id, end_pc))
+        {
+            return None;
         }
         let let_windows = script.group_windows(body_pc as usize);
         if let_windows.len() != 2 || (let_windows[0].slot >> 8) != 0 {
@@ -126,33 +126,31 @@ impl Vm {
         };
         if let (ExprRef::Const(count @ 1..), Some(ExprRef::Var(dst_row)), 0, [array, index, comma, column, close]) =
             (limit, row, lc_offset, rhs_instrs.as_slice())
+            && matches!(array.op, 0x56 | 0x76)
+            && index.op == 0x48
+            && comma.op == 0x2c
+            && self.is_lc_instr(column)
+            && close.op == 0x29
         {
-            if matches!(array.op, 0x56 | 0x76)
-                && index.op == 0x48
-                && comma.op == 0x2c
-                && self.is_lc_instr(column)
-                && close.op == 0x29
+            let src = var_of_instr(array)?;
+            let src_row = var_of_instr(index)?;
+            if src != var
+                && src.space == var.space
+                && self.plain_var(src)
+                && self.plain_var(src_row)
+                && src_row.space == VarSpace::At
+                && dst_row.space == VarSpace::At
             {
-                let src = var_of_instr(array)?;
-                let src_row = var_of_instr(index)?;
-                if src != var
-                    && src.space == var.space
-                    && self.plain_var(src)
-                    && self.plain_var(src_row)
-                    && src_row.space == VarSpace::At
-                    && dst_row.space == VarSpace::At
-                {
-                    return Some(Plan::TransferRow {
-                        src: src.id,
-                        dst: var.id,
-                        src_row: src_row.id,
-                        dst_row: dst_row.id,
-                        strings: var.space == VarSpace::Dollar,
-                        count,
-                        assign: let_group.opcode,
-                        end: end_group.opcode,
-                    });
-                }
+                return Some(Plan::TransferRow {
+                    src: src.id,
+                    dst: var.id,
+                    src_row: src_row.id,
+                    dst_row: dst_row.id,
+                    strings: var.space == VarSpace::Dollar,
+                    count,
+                    assign: let_group.opcode,
+                    end: end_group.opcode,
+                });
             }
         }
         let value = match var.space {

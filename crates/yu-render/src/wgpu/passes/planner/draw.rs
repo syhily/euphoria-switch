@@ -55,7 +55,6 @@ impl Planner<'_> {
         }
     }
 
-    #[allow(clippy::too_many_arguments)]
     pub(crate) fn draw(
         &mut self,
         out: &mut PlannedPass,
@@ -84,7 +83,6 @@ impl Planner<'_> {
         )
     }
 
-    #[allow(clippy::too_many_arguments)]
     pub(crate) fn draw_uv(
         &mut self,
         out: &mut PlannedPass,

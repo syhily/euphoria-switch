@@ -20,7 +20,7 @@ pub fn meido_channel(x: u8, v: u8) -> u8 {
 
 pub fn apply_meido(texture: &mut Texture, set: i64) {
     let [_, r, g, b] = (set as u32).to_be_bytes();
-    for pixel in texture.rgba.chunks_exact_mut(4) {
+    for pixel in texture.rgba.as_chunks_mut::<4>().0 {
         for (channel, target) in pixel.iter_mut().zip([r, g, b]) {
             *channel = meido_channel(*channel, target);
         }

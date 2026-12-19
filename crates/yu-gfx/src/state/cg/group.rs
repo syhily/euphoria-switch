@@ -1,4 +1,4 @@
-use std::sync::Arc;
+use std::rc::Rc;
 
 use crate::error;
 use crate::layer::EngineValue;
@@ -53,7 +53,7 @@ impl GfxState {
         let (diags, prev_z, new_z, alpha_changed) = {
             let node = self.nodes.get_mut(path).expect("group just ensured");
             let prev = (node.layer.alpha > 0, node.layer.z);
-            let diags = apply_layer_params(Arc::make_mut(&mut node.layer), params, compound, true, None);
+            let diags = apply_layer_params(Rc::make_mut(&mut node.layer), params, compound, true, None);
             (diags, prev.1, node.layer.z, (node.layer.alpha > 0) != prev.0)
         };
         let z_reordered = has_z && self.reinsert_z_tail(path, prev_z, new_z);
@@ -67,6 +67,5 @@ impl GfxState {
             self.flush_pending_ea();
         }
         self.record_mask_op(path, params);
-        return;
     }
 }

@@ -171,10 +171,10 @@ impl Vm {
     }
 
     pub(crate) fn exec_of(&self, id: &str) -> Option<&ExecState> {
-        if let Some((slot_id, st)) = &self.exec_slot {
-            if slot_id == id {
-                return Some(st);
-            }
+        if let Some((slot_id, st)) = &self.exec_slot
+            && slot_id == id
+        {
+            return Some(st);
         }
         self.exec.get(id).map(|st| &**st)
     }

@@ -67,7 +67,7 @@ impl PixelTransform {
             Self::Horizontal => {
                 for row in texture.rgba.chunks_exact_mut(stride) {
                     let (left, right) = row.split_at_mut(texture.width as usize / 2 * 4);
-                    for (a, b) in left.chunks_exact_mut(4).zip(right.rchunks_exact_mut(4)) {
+                    for (a, b) in left.as_chunks_mut::<4>().0.iter_mut().zip(right.rchunks_exact_mut(4)) {
                         a.swap_with_slice(b);
                     }
                 }
@@ -79,7 +79,7 @@ impl PixelTransform {
                 }
             }
             Self::Reverse => {
-                for px in texture.rgba.chunks_exact_mut(4) {
+                for px in texture.rgba.as_chunks_mut::<4>().0 {
                     for channel in &mut px[..3] {
                         *channel = !*channel;
                     }
@@ -124,8 +124,12 @@ impl Paint {
         for row in texture.rgba.chunks_exact_mut(stride).skip(y as usize).take(h as usize) {
             let span = &mut row[x as usize * 4..(x + w) as usize * 4];
             match self {
-                Self::Color(px) => span.chunks_exact_mut(4).for_each(|dst| dst.copy_from_slice(&px)),
-                Self::Alpha(a) => span.chunks_exact_mut(4).for_each(|dst| dst[3] = a),
+                Self::Color(px) => span
+                    .as_chunks_mut::<4>()
+                    .0
+                    .iter_mut()
+                    .for_each(|dst| dst.copy_from_slice(&px)),
+                Self::Alpha(a) => span.as_chunks_mut::<4>().0.iter_mut().for_each(|dst| dst[3] = a),
             }
         }
     }

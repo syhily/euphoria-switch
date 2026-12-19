@@ -80,7 +80,7 @@ pub(super) fn story_scenarios() -> Vec<Scenario> {
     ]
 }
 
-pub fn long_scenario() -> Scenario {
+pub(crate) fn long_scenario() -> Scenario {
     scenario(
         "story-scan",
         warm_game(),

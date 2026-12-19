@@ -18,10 +18,10 @@ impl Engine {
     }
 
     pub fn start_audio_capture(&self, samples: usize) {
-        if let Some(sound) = &self.sound {
-            if let Ok(state) = sound.lock() {
-                let _ = state.start_debug_capture(samples);
-            }
+        if let Some(sound) = &self.sound
+            && let Ok(state) = sound.lock()
+        {
+            state.start_debug_capture(samples);
         }
     }
 

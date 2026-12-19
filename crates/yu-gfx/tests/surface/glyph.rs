@@ -34,7 +34,7 @@ fn text_cell_paint_matches_the_0474_blits() {
             .flat_map(|i| if i == 0 { ink } else { background.unwrap_or([0; 4]) })
             .collect(),
     };
-    let destination = |fill: [u8; 4]| vec![fill[0], fill[1], fill[2], fill[3]].repeat(64);
+    let destination = |fill: [u8; 4]| [fill[0], fill[1], fill[2], fill[3]].repeat(64);
     let changed = |before: &[u8], after: &[u8]| -> usize {
         before
             .chunks_exact(4)

@@ -129,7 +129,7 @@ impl Engine {
                     })
                     .cloned()
                     .collect();
-                let _ = trace.write(yu_vm::json::to_jsonl(&rest).trim_end_matches('\n'));
+                trace.write(yu_vm::json::to_jsonl(&rest).trim_end_matches('\n'));
                 if dropped != self.trace_dropped {
                     trace.write(&format!(
                         "{{\"kind\":\"events_dropped\",\"frame\":{},\"dropped\":{}}}",

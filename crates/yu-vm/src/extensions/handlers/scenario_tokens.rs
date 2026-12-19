@@ -2,6 +2,8 @@ use crate::value::ElemType;
 use crate::value::VarRef;
 use crate::value::VarSpace;
 use crate::vm::Vm;
+
+type VarIdDims = (u16, Vec<u32>);
 impl Vm {
     pub(crate) fn scenario_token_vars(&mut self, pint: i64, pint2: i64, pint3: i64) -> Option<(VarRef, VarRef)> {
         let records = &self.tables().boot.vars.records;
@@ -11,7 +13,7 @@ impl Vm {
                 .find(|r| r.var_id == id && r.value_type == ty)
                 .map(|r| (r.var_id, r.dims.clone()))
         };
-        let mut pair: Option<((u16, Vec<u32>), (u16, Vec<u32>))> = None;
+        let mut pair: Option<(VarIdDims, VarIdDims)> = None;
         for cand in [pint, pint.saturating_sub(4)] {
             let Ok(sid) = u16::try_from(cand) else {
                 continue;
@@ -23,25 +25,24 @@ impl Vm {
                 continue;
             }
             for iid in [sid.saturating_add(1), sid.saturating_add(4), sid.saturating_add(5)] {
-                if let Some((i, idims)) = find(iid, 1) {
-                    if idims.as_slice() == [1024] {
-                        pair = Some(((s, sdims.clone()), (i, idims)));
-                        break;
-                    }
+                if let Some((i, idims)) = find(iid, 1)
+                    && idims.as_slice() == [1024]
+                {
+                    pair = Some(((s, sdims.clone()), (i, idims)));
+                    break;
                 }
             }
             if pair.is_some() {
                 break;
             }
         }
-        if pair.is_none() {
-            if let (Ok(sid), Ok(iid)) = (u16::try_from(pint2), u16::try_from(pint3)) {
-                if let (Some((s, sdims)), Some((i, idims))) = (find(sid, 3), find(iid, 1)) {
-                    if sdims.len() == 1 && idims.len() == 1 {
-                        pair = Some(((s, sdims), (i, idims)));
-                    }
-                }
-            }
+        if pair.is_none()
+            && let (Ok(sid), Ok(iid)) = (u16::try_from(pint2), u16::try_from(pint3))
+            && let (Some((s, sdims)), Some((i, idims))) = (find(sid, 3), find(iid, 1))
+            && sdims.len() == 1
+            && idims.len() == 1
+        {
+            pair = Some(((s, sdims), (i, idims)));
         }
         if pair.is_none() {
             for w in records.windows(2) {

@@ -98,7 +98,7 @@ impl Model {
                 self.tinted = false;
             }
             _ => {}
-        };
+        }
         Some(())
     }
 }

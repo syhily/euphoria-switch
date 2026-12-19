@@ -276,10 +276,10 @@ impl Vm {
                 let rhs = Value::Int(rhs.to_int_lossy());
                 let op = (cmd.windows[0].rec.slot >> 8) as u8;
                 let value = if op == 0 { rhs } else { compound(op, &cur, &rhs)? };
-                if let Some(state) = self.extensions.as_mut() {
-                    if let Some(frame) = state.gosub_frames.get_mut(&task).and_then(|f| f.last_mut()) {
-                        frame.args_int[idx] = Some(value);
-                    }
+                if let Some(state) = self.extensions.as_mut()
+                    && let Some(frame) = state.gosub_frames.get_mut(&task).and_then(|f| f.last_mut())
+                {
+                    frame.args_int[idx] = Some(value);
                 }
                 return Ok(Some(StepOutcome::Continue));
             }

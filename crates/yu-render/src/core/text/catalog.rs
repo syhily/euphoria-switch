@@ -43,11 +43,11 @@ impl TextComposer {
         let mut seen = std::collections::BTreeSet::new();
         let mut out = Vec::new();
         let mut faces = Vec::new();
-        if let (Some(bytes), Some(face)) = (&host_bytes, host_face) {
-            if seen.insert(bytes.clone()) {
-                out.push(bytes.clone());
-                faces.push(face);
-            }
+        if let (Some(bytes), Some(face)) = (&host_bytes, host_face)
+            && seen.insert(bytes.clone())
+        {
+            out.push(bytes.clone());
+            faces.push(face);
         }
         for entry in renderer.source().catalog() {
             let renamed = host_bytes.is_some() && renderer.source().is_engine_default_family(&entry.name);

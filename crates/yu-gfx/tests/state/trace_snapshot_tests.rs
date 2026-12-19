@@ -10,8 +10,8 @@ use yu_model::value::Value;
 #[test]
 fn trace_command_rows_follow_the_command_targets() {
     let mut state = crate::support::state();
-    let a = LayerId::new(b":/W0/A".to_vec());
-    let numbered = LayerId::new(b":/W0/es.BT.NO.7".to_vec());
+    let a = LayerId::new(b":/W0/A");
+    let numbered = LayerId::new(b":/W0/es.BT.NO.7");
     state.create_image(&a, TextureRef::SolidBlack1x1, None);
     state.create_image(&numbered, TextureRef::SolidBlack1x1, None);
     let arg = |slot: u8, text: &str| ArgValue::new(slot, Value::Str(text.as_bytes().to_vec()));
@@ -49,7 +49,7 @@ fn trace_state_snapshot_carries_layers_text_and_buffer_digest() {
     let mut state = crate::support::state();
     let id = path::normalize(b"A", None, false).path;
     state.create_image(&id, TextureRef::SolidBlack1x1, None);
-    let layer = std::sync::Arc::make_mut(&mut state.nodes.get_mut(&id).unwrap().layer);
+    let layer = std::rc::Rc::make_mut(&mut state.nodes.get_mut(&id).unwrap().layer);
     layer.kind = LayerKind::Image {
         size: Some(SizeU32 { width: 1, height: 1 }),
     };

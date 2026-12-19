@@ -43,25 +43,25 @@ pub fn scan_units(codec: Codec, line: &[u8], state: &mut LineState) -> Vec<UnitS
         if content_start.is_none() && !line[i].is_ascii_whitespace() {
             content_start = Some(i);
         }
-        if line[i] == b'\\' {
-            if let Some(call) = macro_call(codec, line, i) {
-                saw_command = true;
-                command_end = Some(call.end);
-                if is_dialogue_macro(&call.name) {
-                    if let Some((start, end, quote)) = call.first_quote {
-                        units.push(UnitSpan {
-                            seq: units.len() as u32,
-                            kind: UnitKind::Macro,
-                            name: uppercase_name(&call.name),
-                            text_start: start,
-                            text_end: end,
-                            quote: Some(quote),
-                        });
-                    }
-                }
-                i = call.end.max(i + 1);
-                continue;
+        if line[i] == b'\\'
+            && let Some(call) = macro_call(codec, line, i)
+        {
+            saw_command = true;
+            command_end = Some(call.end);
+            if is_dialogue_macro(&call.name)
+                && let Some((start, end, quote)) = call.first_quote
+            {
+                units.push(UnitSpan {
+                    seq: units.len() as u32,
+                    kind: UnitKind::Macro,
+                    name: uppercase_name(&call.name),
+                    text_start: start,
+                    text_end: end,
+                    quote: Some(quote),
+                });
             }
+            i = call.end.max(i + 1);
+            continue;
         }
         i += step(codec, line, i);
     }
@@ -81,11 +81,11 @@ pub fn scan_units(codec: Codec, line: &[u8], state: &mut LineState) -> Vec<UnitS
 
         loop {
             let next = skip_ascii_space(line, at);
-            if line.get(next) == Some(&b'\\') {
-                if let Some(call) = macro_call(codec, line, next) {
-                    at = call.end;
-                    continue;
-                }
+            if line.get(next) == Some(&b'\\')
+                && let Some(call) = macro_call(codec, line, next)
+            {
+                at = call.end;
+                continue;
             }
             at = next;
             break;

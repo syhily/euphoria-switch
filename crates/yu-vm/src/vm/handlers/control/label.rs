@@ -44,10 +44,8 @@ impl Vm {
         }
         let constant = w.label_const;
         let site = (st.script_id, cmd.pc);
-        if constant {
-            if let Some(hit) = self.label_cache.get(&site) {
-                return Ok(Some(*hit));
-            }
+        if constant && let Some(hit) = self.label_cache.get(&site) {
+            return Ok(Some(*hit));
         }
         let value = self.eval_window(st, w)?;
         let Value::Str(name) = value else {

@@ -62,7 +62,7 @@ fn merge_tables() -> &'static MergeTables {
 pub fn alpha_span(row: &[u8], width: usize) -> (usize, usize) {
     let mut first = usize::MAX;
     let mut last = 0usize;
-    for (x, px) in row.chunks_exact(4).take(width).enumerate() {
+    for (x, px) in row.as_chunks::<4>().0.iter().take(width).enumerate() {
         if px[3] != 0 {
             if first == usize::MAX {
                 first = x;
@@ -123,7 +123,7 @@ pub fn apply_merge_at_layers(
         let dx_col = (x_start as usize) + x0;
         let lrow = &mut lower.rgba[dy_row * lstride + dx_col * 4..dy_row * lstride + (dx_col + (x1 - x0) + 1) * 4];
         let urow = &urow[x0 * 4..(x1 + 1) * 4];
-        for (lp, up) in lrow.chunks_exact_mut(4).zip(urow.chunks_exact(4)) {
+        for (lp, up) in lrow.as_chunks_mut::<4>().0.iter_mut().zip(urow.chunks_exact(4)) {
             let la = i64::from(lp[3]);
             let ua = i64::from(up[3]);
             if ua == 0 && !merge2 {

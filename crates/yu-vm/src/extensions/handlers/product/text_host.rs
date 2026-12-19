@@ -21,50 +21,45 @@ impl Vm {
             23 => {
                 {
                     let mut count = self.last_text_lines() as i64;
-                    if let (Some(target_slot), Some(source_slot)) = (pints[0], pints[1]) {
-                        if let (Ok(target_slot), Ok(source_slot)) =
+                    if let (Some(target_slot), Some(source_slot)) = (pints[0], pints[1])
+                        && let (Ok(target_slot), Ok(source_slot)) =
                             (u16::try_from(target_slot), u16::try_from(source_slot))
-                        {
-                            let src = self.store().find_by_id(source_slot, VarSpace::Dollar);
-                            let dst = self.store().find_by_id(target_slot, VarSpace::At);
-                            if let (Some(src), Some(dst)) = (src, dst) {
-                                let src_shape = self.var_shape(src);
-                                let dst_shape = self.var_shape(dst);
-                                if let (Some((src_ty, src_dims)), Some((dst_ty, dst_dims))) = (src_shape, dst_shape) {
-                                    if src_ty == ElemType::Str && dst_ty == ElemType::Int {
-                                        let src_len = src_dims.first().copied().unwrap_or(0);
-                                        let dst_len = dst_dims.first().copied().unwrap_or(0);
-                                        let mut n = 0usize;
-                                        for i in 0..src_len.min(dst_len) {
-                                            let value = self.store().read(src, &[i as i64]);
-                                            let Ok(Value::Str(bytes)) = value else {
-                                                break;
-                                            };
-                                            if bytes.is_empty() {
-                                                break;
-                                            }
-                                            if let Err(d) = self.store_mut().write(
-                                                dst,
-                                                &[i as i64],
-                                                &Value::Int(bytes.len() as i64),
-                                            ) {
-                                                self.report(d);
-                                                break;
-                                            }
-                                            n += 1;
-                                        }
-                                        count = n as i64;
-                                        self.report(diag::verbose(
-                                            code::rt::PRODUCT_TRACE,
-                                            Boundary::Script,
-                                            format!(
-                                                "PRODUCT[COM=23] {} lines -> length array {} + LET",
-                                                n,
-                                                dst.display()
-                                            ),
-                                        ));
+                    {
+                        let src = self.store().find_by_id(source_slot, VarSpace::Dollar);
+                        let dst = self.store().find_by_id(target_slot, VarSpace::At);
+                        if let (Some(src), Some(dst)) = (src, dst) {
+                            let src_shape = self.var_shape(src);
+                            let dst_shape = self.var_shape(dst);
+                            if let (Some((src_ty, src_dims)), Some((dst_ty, dst_dims))) = (src_shape, dst_shape)
+                                && src_ty == ElemType::Str
+                                && dst_ty == ElemType::Int
+                            {
+                                let src_len = src_dims.first().copied().unwrap_or(0);
+                                let dst_len = dst_dims.first().copied().unwrap_or(0);
+                                let mut n = 0usize;
+                                for i in 0..src_len.min(dst_len) {
+                                    let value = self.store().read(src, &[i as i64]);
+                                    let Ok(Value::Str(bytes)) = value else {
+                                        break;
+                                    };
+                                    if bytes.is_empty() {
+                                        break;
                                     }
+                                    if let Err(d) =
+                                        self.store_mut()
+                                            .write(dst, &[i as i64], &Value::Int(bytes.len() as i64))
+                                    {
+                                        self.report(d);
+                                        break;
+                                    }
+                                    n += 1;
                                 }
+                                count = n as i64;
+                                self.report(diag::verbose(
+                                    code::rt::PRODUCT_TRACE,
+                                    Boundary::Script,
+                                    format!("PRODUCT[COM=23] {} lines -> length array {} + LET", n, dst.display()),
+                                ));
                             }
                         }
                     }

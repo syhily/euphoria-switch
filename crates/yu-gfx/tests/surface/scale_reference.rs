@@ -10,9 +10,9 @@ pub(super) fn reference_nearest(src: &Texture, size: SizeU32, region: [i64; 4]) 
     let step_y = (height << 16) / i64::from(size.height);
     let mut out = Vec::new();
     for y in 0..size.height {
-        let sy = top + (i64::from(y) * step_y >> 16);
+        let sy = top + ((i64::from(y) * step_y) >> 16);
         for x in 0..size.width {
-            let sx = left + (i64::from(x) * step_x >> 16);
+            let sx = left + ((i64::from(x) * step_x) >> 16);
             out.extend_from_slice(&texel(src, sx, sy));
         }
     }

@@ -11,19 +11,17 @@ use crate::vm::VmError;
 use crate::vm::handlers::helpers::compound;
 impl Vm {
     pub(crate) fn op_let(&mut self, st: &mut ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
-        if (cmd.windows[0].rec.slot >> 8) == 0 {
-            if let Some(plan) = &cmd.windows[0].lvalue_plan {
-                let space = plan.var.space;
-                if matches!(space, crate::value::VarSpace::At | crate::value::VarSpace::Dollar)
-                    && plan.var.id >= self.sys_count
-                {
-                    if let Some(value) = &cmd.windows[1].const_value {
-                        if let Some(indices) = self.lvalue_indices_fast(plan) {
-                            self.store.write_owned(plan.var, &indices, value.clone())?;
-                            return Ok(StepOutcome::Continue);
-                        }
-                    }
-                }
+        if (cmd.windows[0].rec.slot >> 8) == 0
+            && let Some(plan) = &cmd.windows[0].lvalue_plan
+        {
+            let space = plan.var.space;
+            if matches!(space, crate::value::VarSpace::At | crate::value::VarSpace::Dollar)
+                && plan.var.id >= self.sys_count
+                && let Some(value) = &cmd.windows[1].const_value
+                && let Some(indices) = self.lvalue_indices_fast(plan)
+            {
+                self.store.write_owned(plan.var, &indices, value.clone())?;
+                return Ok(StepOutcome::Continue);
             }
         }
         if cmd.windows.len() != 2 {
@@ -50,10 +48,10 @@ impl Vm {
             .into());
         }
 
-        if lval.var.id < self.sys_count {
-            if let Some(outcome) = self.assign_system_var(st, &lval, cmd)? {
-                return Ok(outcome);
-            }
+        if lval.var.id < self.sys_count
+            && let Some(outcome) = self.assign_system_var(st, &lval, cmd)?
+        {
+            return Ok(outcome);
         }
 
         if lval.var.id < self.sys_count {

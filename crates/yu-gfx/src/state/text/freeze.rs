@@ -26,10 +26,10 @@ impl GfxState {
         let meido_seq = chain.meido_seq;
         let snap = TextureRef::Snapshot(copy_id);
 
-        if let Some(seqs) = self.snapshot_reads.get(&copy_id) {
-            if seqs.iter().any(|(seq, _)| Some(*seq) != meido_seq) {
-                return;
-            }
+        if let Some(seqs) = self.snapshot_reads.get(&copy_id)
+            && seqs.iter().any(|(seq, _)| Some(*seq) != meido_seq)
+        {
+            return;
         }
         for (id, node) in &self.nodes {
             if id != dest && node.layer.texture == snap {
@@ -46,11 +46,11 @@ impl GfxState {
             let removed = self.copy_log.remove(pos);
             self.index_forget_copy(&removed);
         }
-        if let Some(seq) = meido_seq {
-            if let Ok(pos) = self.image_log.binary_search_by_key(&seq, |op| op.seq) {
-                let removed = self.image_log.remove(pos);
-                self.index_forget_image(&removed);
-            }
+        if let Some(seq) = meido_seq
+            && let Ok(pos) = self.image_log.binary_search_by_key(&seq, |op| op.seq)
+        {
+            let removed = self.image_log.remove(pos);
+            self.index_forget_image(&removed);
         }
 
         self.release_copy_metadata(copy_id);

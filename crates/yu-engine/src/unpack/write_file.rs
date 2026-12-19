@@ -8,7 +8,6 @@ use yu_vfs::LookupKey;
 
 use crate::unpack::Manifest;
 use crate::unpack::UnpackReport;
-#[allow(clippy::too_many_arguments)]
 pub(super) fn write_file(
     source: &dyn DataSource,
     key: &LookupKey,
@@ -34,21 +33,21 @@ pub(super) fn write_file(
         manifest.record(virtual_path, "file", Some(data.len() as u64), Some(target), "exists");
         return;
     }
-    if let Some(parent) = target.parent() {
-        if let Err(error) = fs::create_dir_all(parent) {
-            report.failed += 1;
-            if report.errors.len() < 100 {
-                report.errors.push(format!("{virtual_path}: mkdir failed: {error}"));
-            }
-            manifest.record(
-                virtual_path,
-                "file",
-                Some(data.len() as u64),
-                Some(target),
-                "mkdir-error",
-            );
-            return;
+    if let Some(parent) = target.parent()
+        && let Err(error) = fs::create_dir_all(parent)
+    {
+        report.failed += 1;
+        if report.errors.len() < 100 {
+            report.errors.push(format!("{virtual_path}: mkdir failed: {error}"));
         }
+        manifest.record(
+            virtual_path,
+            "file",
+            Some(data.len() as u64),
+            Some(target),
+            "mkdir-error",
+        );
+        return;
     }
     let mut options = OpenOptions::new();
     options.write(true).create(true);

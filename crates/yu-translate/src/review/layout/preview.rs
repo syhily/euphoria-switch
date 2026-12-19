@@ -76,19 +76,19 @@ fn inspect_breaks(pages: &[Value]) -> std::collections::BTreeSet<&'static str> {
         for glyph in page.as_array().unwrap() {
             let ch = glyph[0].as_str().unwrap();
             let pos = (n, glyph[2].as_i64().unwrap());
-            if let Some((prev, row)) = last {
-                if pos != row {
-                    if "，。！？、；：）】》”’".contains(ch) {
-                        warnings.insert("closing punctuation at line start");
-                    }
-                    if "（【《“‘".contains(prev) {
-                        warnings.insert("opening punctuation at line end");
-                    }
-                    if ch == prev && matches!(ch, "…" | "—") {
-                        warnings.insert("line break inside ellipsis or dash");
-                    }
-                    line_length = 0;
+            if let Some((prev, row)) = last
+                && pos != row
+            {
+                if "，。！？、；：）】》”’".contains(ch) {
+                    warnings.insert("closing punctuation at line start");
                 }
+                if "（【《“‘".contains(prev) {
+                    warnings.insert("opening punctuation at line end");
+                }
+                if ch == prev && matches!(ch, "…" | "—") {
+                    warnings.insert("line break inside ellipsis or dash");
+                }
+                line_length = 0;
             }
             last = Some((ch, pos));
             line_length += 1;
@@ -120,10 +120,10 @@ pub fn audit(root: &Path, request: &Value) -> Result<Value> {
         let layout = preview(&settings).with_context(|| format!("{k} layout failed"))?;
         let pages = layout["pages"].as_array().unwrap();
         let mut warnings = inspect_breaks(pages);
-        if let Some(prior) = counts.insert(k, pages.len()) {
-            if prior != pages.len() {
-                warnings.insert("dynamic address changes page count");
-            }
+        if let Some(prior) = counts.insert(k, pages.len())
+            && prior != pages.len()
+        {
+            warnings.insert("dynamic address changes page count");
         }
         if let Some(before) = row["before"].as_str().filter(|b| *b != full) {
             settings["text"] = json!(split_label(before).1);

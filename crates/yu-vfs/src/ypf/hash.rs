@@ -55,8 +55,8 @@ pub fn murmur2_xor(data: &[u8], key: u8, seed: u32) -> u32 {
     const R: u32 = 24;
 
     let mut h: u32 = seed ^ (data.len() as u32);
-    let mut chunks = data.chunks_exact(4);
-    for chunk in &mut chunks {
+    let (words, rem) = data.as_chunks::<4>();
+    for chunk in words {
         let mut k = u32::from_le_bytes([chunk[0] ^ key, chunk[1] ^ key, chunk[2] ^ key, chunk[3] ^ key]);
         k = k.wrapping_mul(M);
         k ^= k >> R;
@@ -64,7 +64,6 @@ pub fn murmur2_xor(data: &[u8], key: u8, seed: u32) -> u32 {
         h = h.wrapping_mul(M);
         h ^= k;
     }
-    let rem = chunks.remainder();
     match rem.len() {
         3 => {
             h ^= (u32::from(rem[2] ^ key)) << 16;
@@ -180,9 +179,7 @@ pub(super) const fn build_table<const N: usize>(swaps: &[(u8, u8); N]) -> [u8; 2
     let mut j = 0;
     while j < N {
         let (a, b) = swaps[j];
-        let tmp = table[a as usize];
-        table[a as usize] = table[b as usize];
-        table[b as usize] = tmp;
+        table.swap(a as usize, b as usize);
         j += 1;
     }
     table

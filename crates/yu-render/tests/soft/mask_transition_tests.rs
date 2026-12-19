@@ -14,12 +14,12 @@ fn mask_transition_tid_ta_matches_0474_compositor_vectors() {
     let base = "r2_mask_transition_tid_ta";
     let mut names: Vec<String> = Vec::new();
     for (path, _) in &evidence {
-        if let Some(rest) = path.strip_prefix(&format!("{base}.")) {
-            if let Some((name, tail)) = rest.split_once('.') {
-                if tail == "params.flag7e" && !names.iter().any(|n| n == name) {
-                    names.push(name.to_string());
-                }
-            }
+        if let Some(rest) = path.strip_prefix(&format!("{base}."))
+            && let Some((name, tail)) = rest.split_once('.')
+            && tail == "params.flag7e"
+            && !names.iter().any(|n| n == name)
+        {
+            names.push(name.to_string());
         }
     }
     assert_eq!(names.len(), 18);
@@ -158,12 +158,12 @@ fn mask_kernel_notes_match_0474_compositor_vectors() {
     let base = "r2_mask_kernel_notes";
     let mut names: Vec<String> = Vec::new();
     for (path, _) in &evidence {
-        if let Some(rest) = path.strip_prefix(&format!("{base}.")) {
-            if let Some((name, tail)) = rest.split_once('.') {
-                if tail == "params.flag7e" && !names.iter().any(|n| n == name) {
-                    names.push(name.to_string());
-                }
-            }
+        if let Some(rest) = path.strip_prefix(&format!("{base}."))
+            && let Some((name, tail)) = rest.split_once('.')
+            && tail == "params.flag7e"
+            && !names.iter().any(|n| n == name)
+        {
+            names.push(name.to_string());
         }
     }
     assert_eq!(names.len(), 5);

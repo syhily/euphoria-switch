@@ -1,4 +1,4 @@
-use std::sync::Arc;
+use std::rc::Rc;
 
 use yu_gfx::frame::Viewport;
 use yu_gfx::layer::LayerKind;
@@ -78,7 +78,7 @@ fn cgact_command_vectors_match_0474_handler() {
         let a = add(&mut state, "A", 256, 0);
         let b = add(&mut state, "B", 256, 1);
         for id in [&a, &b] {
-            let l = Arc::make_mut(&mut state.nodes.get_mut(id).expect("layer").layer);
+            let l = Rc::make_mut(&mut state.nodes.get_mut(id).expect("layer").layer);
             l.fill = Some(fill);
             l.kind = LayerKind::Image {
                 size: Some(SizeU32 { width: 2, height: 2 }),
@@ -208,8 +208,8 @@ fn cgact_command_vectors_match_0474_handler() {
         assert_eq!(target_flag, source_flag, "{case}");
         assert_eq!(ints(get(&evidence, &format!("{case}.size"))), vec![4, 4], "{case}");
         let (mut state, a, b) = fresh();
-        Arc::make_mut(&mut state.nodes.get_mut(&a).expect("source").layer).alpha_aware = source_flag;
-        Arc::make_mut(&mut state.nodes.get_mut(&b).expect("target").layer).alpha_aware = !source_flag;
+        Rc::make_mut(&mut state.nodes.get_mut(&a).expect("source").layer).alpha_aware = source_flag;
+        Rc::make_mut(&mut state.nodes.get_mut(&b).expect("target").layer).alpha_aware = !source_flag;
         act(
             &mut state,
             &[

@@ -14,8 +14,6 @@ pub(super) fn safe_name(path: &str) -> String {
     for ch in path.chars() {
         if ch.is_ascii_alphanumeric() || ch == '-' || ch == '_' || ch == '.' {
             out.push(ch);
-        } else if ch == '/' || ch == '\\' {
-            out.push('_');
         } else {
             out.push('_');
         }
@@ -38,11 +36,12 @@ pub fn summary(report: &ExportReport) -> String {
     } else {
         report.text_codec_source.clone()
     };
+    let literal_summary = format!("{}(skipped {})", report.literal_units, report.literal_skipped);
     format!(
         "export: scripts={} text={} literals={} scenario={}({} files) characters={}({} variants) codec={}({})",
         report.scripts,
         report.text_units,
-        format!("{}(skipped {})", report.literal_units, report.literal_skipped),
+        literal_summary,
         report.scenario_units,
         report.scenario_files,
         report.characters,

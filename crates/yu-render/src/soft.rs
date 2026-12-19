@@ -13,29 +13,17 @@ pub mod texture {
     pub use crate::core::texture::*;
 }
 
-#[allow(unused_imports)]
 pub use imagefilters::apply_akarusa;
-#[allow(unused_imports)]
 pub use imagefilters::apply_bitwise;
-#[allow(unused_imports)]
 pub use imagefilters::apply_blur;
-#[allow(unused_imports)]
 pub use imagefilters::apply_diffusion;
-#[allow(unused_imports)]
 pub use imagefilters::apply_merge;
-#[allow(unused_imports)]
 pub use imagefilters::apply_mono;
-#[allow(unused_imports)]
 pub use imagefilters::apply_mosaic;
-#[allow(unused_imports)]
 pub use imagefilters::apply_raster;
-#[allow(unused_imports)]
 pub use imagefilters::apply_rotation;
-#[allow(unused_imports)]
 pub use imagefilters::apply_saido;
-#[allow(unused_imports)]
 pub use imagefilters::apply_sepia;
-#[allow(unused_imports)]
 pub use imagefilters::apply_whirlpool;
 pub use imageop::apply_horizontal;
 pub use imageop::apply_meido;

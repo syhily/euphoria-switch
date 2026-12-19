@@ -78,10 +78,10 @@ impl Engine {
         }
         self.suspended = false;
         self.clock.reset(Instant::now());
-        if let Some(sound) = self.sound.clone() {
-            if let Some(audio) = self.audio.as_mut() {
-                audio.attach(sound);
-            }
+        if let Some(sound) = self.sound.clone()
+            && let Some(audio) = self.audio.as_mut()
+        {
+            audio.attach(sound);
         }
     }
 

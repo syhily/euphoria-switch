@@ -9,16 +9,28 @@ use crate::review::Options;
 use crate::review::documents;
 use crate::review::model::Scene;
 
-pub(crate) fn populate_review_metadata(
-    corpus: &Value,
-    docs: &documents::Index,
-    last: Option<&Value>,
-    opt: &Options,
-    public: &mut Value,
-    scenes: &BTreeMap<String, Scene>,
-    skipped: &[String],
-    views: Vec<Value>,
-) -> Result<()> {
+pub(crate) struct ReviewMetadataInput<'a> {
+    pub corpus: &'a Value,
+    pub docs: &'a documents::Index,
+    pub last: Option<&'a Value>,
+    pub opt: &'a Options,
+    pub public: &'a mut Value,
+    pub scenes: &'a BTreeMap<String, Scene>,
+    pub skipped: &'a [String],
+    pub views: Vec<Value>,
+}
+
+pub(crate) fn populate_review_metadata(input: ReviewMetadataInput<'_>) -> Result<()> {
+    let ReviewMetadataInput {
+        corpus,
+        docs,
+        last,
+        opt,
+        public,
+        scenes,
+        skipped,
+        views,
+    } = input;
     public["constraints"] = docs.metadata();
     let mut related = BTreeMap::<&str, BTreeSet<&str>>::new();
     for row in corpus.as_array().unwrap().iter().filter(|r| !r[2].is_null()) {
@@ -36,10 +48,10 @@ pub(crate) fn populate_review_metadata(
     let mut sites = BTreeMap::new();
     for scene in scenes.values() {
         for (k, jp) in &scene.jp {
-            if k.starts_with("word:") {
-                if let Some(name) = docs.contract.bindings.expected(k, jp) {
-                    sites.entry(name).or_insert_with(|| docs.contract.bindings.sites(jp));
-                }
+            if k.starts_with("word:")
+                && let Some(name) = docs.contract.bindings.expected(k, jp)
+            {
+                sites.entry(name).or_insert_with(|| docs.contract.bindings.sites(jp));
             }
         }
     }

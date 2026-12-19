@@ -23,3 +23,6 @@ required-features = ["compiler"]
 name = "dksh-check"
 path = "src/bin/dksh_check.rs"
 required-features = ["check"]
+
+[lints]
+workspace = true

@@ -4,7 +4,7 @@ mod step;
 use std::time::SystemTime;
 use std::time::UNIX_EPOCH;
 
-pub use scenario::overall;
+pub(super) use scenario::overall;
 pub use scenario::scenario_json;
 pub use step::step_json;
 use yu_format::json::Value as Json;
@@ -63,10 +63,10 @@ pub fn json_num(value: f64) -> Json {
     Json::Number(if value.is_finite() { value } else { 0.0 })
 }
 
-pub fn json_str(value: impl Into<String>) -> Json {
+pub(super) fn json_str(value: impl Into<String>) -> Json {
     Json::String(value.into())
 }
 
-pub fn json_obj(pairs: Vec<(&str, Json)>) -> Json {
+pub(super) fn json_obj(pairs: Vec<(&str, Json)>) -> Json {
     Json::Object(pairs.into_iter().map(|(key, value)| (key.to_string(), value)).collect())
 }

@@ -99,11 +99,15 @@ impl Vm {
         let shape = (shape_ty, shape_dims.as_slice());
 
         let query = varinfo_names.get(usize::from(slot)).map(String::as_str);
-        let mut result_val =
-            match self.compute_varinfo_query(st, &set, cmd, slot, shape, varinfo_names, &flags, query)? {
-                Some(value) => value,
-                None => return Ok(StepOutcome::Continue),
-            };
+        let ctx = super::compute::VarInfoQueryContext {
+            shape,
+            varinfo_names,
+            flags: &flags,
+        };
+        let mut result_val = match self.compute_varinfo_query(st, &set, cmd, slot, &ctx, query)? {
+            Some(value) => value,
+            None => return Ok(StepOutcome::Continue),
+        };
 
         if let (Value::Int(n), Some(t)) = (&result_val, &target) {
             let tvar = self.canonical_var(t.var);

@@ -49,7 +49,6 @@ impl Vm {
         out
     }
 
-    #[allow(clippy::too_many_arguments)]
     pub(crate) fn scan_prefetch(
         &self,
         script_id: u32,

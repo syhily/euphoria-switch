@@ -19,6 +19,8 @@ use crate::wgpu::plan;
 use crate::wgpu::surfaces;
 use crate::wgpu::textures::Vertex;
 
+type StreamOutput = Result<(WgpuRenderOutput, Option<(u64, u32, u32)>), Diag>;
+
 impl WgpuRenderer {
     pub fn render_frame(&mut self, frame: &CompositorFrame) -> Result<WgpuRenderOutput, Diag> {
         self.render_inner(frame, None, false).map(|(out, _)| out)
@@ -55,7 +57,7 @@ impl WgpuRenderer {
         frame: &CompositorFrame,
         scale: Option<(Viewport, ScaleFilter)>,
         streaming: bool,
-    ) -> Result<(WgpuRenderOutput, Option<(u64, u32, u32)>), Diag> {
+    ) -> StreamOutput {
         let timing = self.tuning.render_timing;
         let started = std::time::Instant::now();
 
@@ -104,25 +106,25 @@ impl WgpuRenderer {
                 self.targets.set_snapshot(id, tex);
             }
         }
-        let (plan, report, mut phases) = plan::plan(
-            &self.ctx,
+        let (plan, report, mut phases) = plan::plan(plan::PlanInput {
+            ctx: &self.ctx,
             frame,
-            &reads,
-            &mut self.textures,
-            &mut self.gpu_textures,
-            &mut self.pipelines,
-            &mut self.targets,
-            &mut self.surfaces,
-            &mut self.text_uploads,
-            &mut self.source_text_uploads,
-            self.backbuffer.as_deref(),
-            &mut self.backbuffer_gpu,
-            self.screen_surface.borrow().as_ref(),
-            &mut self.text,
-            &mut self.text_gpu,
-            self.force_bilinear_scale,
-            self.tuning,
-        )?;
+            reads: &reads,
+            textures: &mut self.textures,
+            gpu: &mut self.gpu_textures,
+            pipelines: &mut self.pipelines,
+            targets: &mut self.targets,
+            surfaces: &mut self.surfaces,
+            text_uploads: &mut self.text_uploads,
+            source_text_uploads: &mut self.source_text_uploads,
+            backbuffer: self.backbuffer.as_deref(),
+            backbuffer_gpu: &mut self.backbuffer_gpu,
+            screen_surface: self.screen_surface.borrow().as_ref(),
+            text: &mut self.text,
+            text_gpu: &mut self.text_gpu,
+            force_bilinear_scale: self.force_bilinear_scale,
+            tuning: self.tuning,
+        })?;
         if (!self.warm_uploads.is_empty() || self.warm_requests.len() > 0)
             && Self::warm_time_allowed(self.tuning.warm_upload_budget_us, started.elapsed())
         {

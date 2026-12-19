@@ -62,13 +62,12 @@ fn existing(p: &Project) -> Result<BTreeSet<PathBuf>> {
                 .file_name()
                 .and_then(|v| v.to_str())
                 .and_then(|v| v.strip_prefix('s'))
-            {
-                if VARIANTS.iter().any(|(s, _)| {
+                && VARIANTS.iter().any(|(s, _)| {
                     name.strip_suffix(&format!("{s}.jsonl"))
                         .is_some_and(|v| v.parse::<u32>().is_ok())
-                }) {
-                    files.insert(path);
-                }
+                })
+            {
+                files.insert(path);
             }
         }
     }

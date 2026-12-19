@@ -23,10 +23,12 @@ use crate::wgpu::passes::merge_text_stats;
 use crate::wgpu::pipelines::PipelineCache;
 use crate::wgpu::plan::PlanReads;
 use crate::wgpu::plan::base_token;
+use crate::wgpu::plan::copy::CopyPassInput;
 use crate::wgpu::plan::copy::backbuffer_content;
 use crate::wgpu::plan::copy::compose_copy_pass;
 use crate::wgpu::plan::copy::materialize_snapshot_copy;
 use crate::wgpu::plan::copy::screen_snapshot_content::screen_snapshot_content;
+use crate::wgpu::plan::image::SourceContext;
 use crate::wgpu::plan::image::resolve_source;
 use crate::wgpu::plan::merge::SnapshotDedupKey;
 use crate::wgpu::plan::resolve_ref;
@@ -40,30 +42,50 @@ use crate::wgpu::surfaces::TexRef;
 use crate::wgpu::textures::DeferredSnapshot;
 use crate::wgpu::textures::TargetSet;
 use crate::wgpu::textures::TextureCache;
-#[allow(clippy::too_many_arguments)]
-pub(crate) fn apply_copy(
-    ctx: &GpuContext,
-    frame: &CompositorFrame,
-    layers: &HashMap<&LayerId, &Layer>,
-    textures: &mut TextureStore,
-    gpu: &mut TextureCache,
-    pipelines: &mut PipelineCache,
-    targets: &mut TargetSet,
-    surfaces: &mut LayerSurfaces,
-    contents: &mut Contents,
-    bases: &mut BTreeMap<(LayerId, u64), Rc<TexRef>>,
-    writes: &mut SurfaceWrites<'_>,
-    backbuffer: Option<&Surface>,
-    backbuffer_gpu: &mut Option<(u64, u64)>,
-    screen_surface: Option<&TexRef>,
-    text: &mut TextComposer,
-    acc: &mut Accum,
-    pass_target: &LayerId,
-    copy: &CopyOp,
-    reads: &PlanReads,
-    dedup: &mut BTreeMap<SnapshotDedupKey, Rc<TexRef>>,
-    tuning: crate::core::RenderTuning,
-) -> Result<(), String> {
+pub(crate) struct CopyInput<'a, 'w> {
+    pub(crate) ctx: &'a GpuContext,
+    pub(crate) frame: &'a CompositorFrame,
+    pub(crate) layers: &'a HashMap<&'a LayerId, &'a Layer>,
+    pub(crate) textures: &'a mut TextureStore,
+    pub(crate) gpu: &'a mut TextureCache,
+    pub(crate) pipelines: &'a mut PipelineCache,
+    pub(crate) targets: &'a mut TargetSet,
+    pub(crate) surfaces: &'a mut LayerSurfaces,
+    pub(crate) contents: &'a mut Contents,
+    pub(crate) bases: &'a mut BTreeMap<(LayerId, u64), Rc<TexRef>>,
+    pub(crate) writes: &'a mut SurfaceWrites<'w>,
+    pub(crate) backbuffer: Option<&'a Surface>,
+    pub(crate) backbuffer_gpu: &'a mut Option<(u64, u64)>,
+    pub(crate) screen_surface: Option<&'a TexRef>,
+    pub(crate) text: &'a mut TextComposer,
+    pub(crate) acc: &'a mut Accum,
+    pub(crate) reads: &'a PlanReads,
+    pub(crate) dedup: &'a mut BTreeMap<SnapshotDedupKey, Rc<TexRef>>,
+    pub(crate) tuning: crate::core::RenderTuning,
+}
+
+pub(crate) fn apply_copy(input: CopyInput<'_, '_>, pass_target: &LayerId, copy: &CopyOp) -> Result<(), String> {
+    let CopyInput {
+        ctx,
+        frame,
+        layers,
+        textures,
+        gpu,
+        pipelines,
+        targets,
+        surfaces,
+        contents,
+        bases,
+        writes,
+        backbuffer,
+        backbuffer_gpu,
+        screen_surface,
+        text,
+        acc,
+        reads,
+        dedup,
+        tuning,
+    } = input;
     if &copy.dest != pass_target {
         return Err("gfx.copy.target.mismatch".to_string());
     }
@@ -102,15 +124,17 @@ pub(crate) fn apply_copy(
         }
         CopySource::Layer(id) => {
             let content = match resolve_source(
-                ctx,
-                frame,
-                layers,
-                textures,
-                gpu,
-                targets,
-                surfaces,
-                contents,
-                bases,
+                &mut SourceContext {
+                    ctx,
+                    frame,
+                    layers,
+                    textures: &mut *textures,
+                    gpu: &mut *gpu,
+                    targets: &*targets,
+                    surfaces: &*surfaces,
+                    contents: &*contents,
+                    bases: &mut *bases,
+                },
                 id,
                 copy.source_texture.as_ref(),
                 copy.seq,
@@ -180,8 +204,29 @@ pub(crate) fn apply_copy(
             if let Some(snapshot) = frame.screen_snapshots.get(&copy.id) {
                 Content::identity(
                     screen_snapshot_content(
-                        ctx, frame, layers, snapshot, textures, gpu, pipelines, targets, surfaces, contents, bases,
-                        writes, text, copy.id, tuning,
+                        &mut CopyInput {
+                            ctx,
+                            frame,
+                            layers,
+                            textures: &mut *textures,
+                            gpu: &mut *gpu,
+                            pipelines: &mut *pipelines,
+                            targets: &mut *targets,
+                            surfaces: &mut *surfaces,
+                            contents: &mut *contents,
+                            bases: &mut *bases,
+                            writes: &mut *writes,
+                            backbuffer,
+                            backbuffer_gpu: &mut *backbuffer_gpu,
+                            screen_surface,
+                            text: &mut *text,
+                            acc: &mut *acc,
+                            reads,
+                            dedup: &mut *dedup,
+                            tuning,
+                        },
+                        snapshot,
+                        copy.id,
                     )?,
                     0,
                 )
@@ -204,16 +249,18 @@ pub(crate) fn apply_copy(
             let tex = surfaces.acquire(ctx, width, height, "frozen group")?;
             let group_layers = frame.layers.iter().map(|layer| (&layer.id, layer.as_ref())).collect();
             compose_copy_pass(
-                ctx,
-                frame,
-                textures,
-                gpu,
-                pipelines,
-                targets,
-                &group_layers,
-                contents,
-                bases,
-                writes,
+                CopyPassInput {
+                    ctx,
+                    frame,
+                    textures: &mut *textures,
+                    gpu: &mut *gpu,
+                    pipelines: &mut *pipelines,
+                    targets: &mut *targets,
+                    layers: &group_layers,
+                    contents: &*contents,
+                    bases: &mut *bases,
+                    writes: &mut *writes,
+                },
                 &tex,
                 &pass.ops,
                 pass.clear.unwrap_or(Clear::explicit([0, 0, 0, 0])),

@@ -18,3 +18,6 @@ yu-vm = { path = "../yu-vm" }
 [dev-dependencies]
 yu-gfx = { path = "../yu-gfx", features = ["capture-probe"] }
 yu-test-support = { path = "../yu-test-support" }
+
+[lints]
+workspace = true

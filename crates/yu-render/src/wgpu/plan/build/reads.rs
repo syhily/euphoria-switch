@@ -93,10 +93,10 @@ pub(crate) fn plan_reads(frame: &CompositorFrame, targets: &TargetSet) -> PlanRe
         }
     }
     for layer in &frame.layers {
-        if reads.layers.contains(&layer.id) {
-            if let TextureRef::Snapshot(snapshot) = &layer.texture {
-                reads.snapshots.insert(*snapshot);
-            }
+        if reads.layers.contains(&layer.id)
+            && let TextureRef::Snapshot(snapshot) = &layer.texture
+        {
+            reads.snapshots.insert(*snapshot);
         }
     }
     reads

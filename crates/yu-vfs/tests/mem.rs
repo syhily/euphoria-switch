@@ -33,5 +33,5 @@ fn explicit_empty_dir_is_listable() {
     let mut src = MemSource::new(Codec::Cp932);
     src.insert_dir(b"empty").unwrap();
     let key = LookupKey::new(b"empty", Codec::Cp932).unwrap();
-    assert!(src.list(&key).unwrap().is_empty());
+    assert_eq!(src.list(&key).unwrap(), [] as [yu_vfs::Entry; 0]);
 }

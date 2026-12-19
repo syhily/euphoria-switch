@@ -85,7 +85,6 @@ pub enum SurfaceEdit<'a> {
     Repaint(crate::surface::Paint, Option<(i64, i64, i64, i64)>),
 }
 
-#[allow(clippy::too_many_arguments)]
 pub fn rect_paint_precheck(
     node: Option<&Node>,
     set: &Option<EngineValue>,
@@ -174,10 +173,10 @@ pub fn region_covers_whole(
         None => [x, y, x2, y2].iter().all(Option::is_none),
         Some(size) => {
             let last = |v: u32| f64::from(v.saturating_sub(1));
-            x.map_or(true, |v| v.round() <= 0.0)
-                && y.map_or(true, |v| v.round() <= 0.0)
-                && x2.map_or(true, |v| v.round() >= last(size.width))
-                && y2.map_or(true, |v| v.round() >= last(size.height))
+            x.is_none_or(|v| v.round() <= 0.0)
+                && y.is_none_or(|v| v.round() <= 0.0)
+                && x2.is_none_or(|v| v.round() >= last(size.width))
+                && y2.is_none_or(|v| v.round() >= last(size.height))
         }
     }
 }
@@ -185,7 +184,7 @@ pub fn region_covers_whole(
 pub fn paint_flag(action: &ImageAction, set: Option<&EngineValue>, whole_layer: bool) -> Option<bool> {
     let alpha = set.and_then(EngineValue::as_int);
     match action {
-        ImageAction::RectPaint3 => Some(alpha.map_or(true, |value| ((value as u32 >> 24) & 0xff) != 0xff)),
+        ImageAction::RectPaint3 => Some(alpha.is_none_or(|value| ((value as u32 >> 24) & 0xff) != 0xff)),
         ImageAction::RectPaint2 if alpha == Some(255) => Some(!whole_layer),
         ImageAction::RectPaint2 => Some(true),
 

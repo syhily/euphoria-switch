@@ -126,7 +126,7 @@ fn no_target_layer_does_not_advance() {
     t.push_flag(flag::END);
     t.advance_reveal(1000, false, false);
     assert_eq!(t.reveal_flags, 0, "state+0x00==0: official returns immediately");
-    assert!(t.steps.is_empty());
+    assert_eq!(t.steps, [] as [yu_model::text::TextStep; 0]);
 }
 
 #[test]

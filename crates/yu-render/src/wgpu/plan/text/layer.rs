@@ -29,29 +29,54 @@ use crate::wgpu::surfaces::LayerSurfaces;
 use crate::wgpu::surfaces::TexRef;
 use crate::wgpu::textures::TargetSet;
 use crate::wgpu::textures::TextureCache;
-pub(super) fn apply_text_for_layer(
-    id: LayerId,
-    frame: &CompositorFrame,
-    layers: &HashMap<&LayerId, &Layer>,
-    textures: &mut TextureStore,
-    gpu: &mut TextureCache,
-    pipelines: &mut PipelineCache,
-    surfaces: &mut LayerSurfaces,
-    contents: &mut Contents,
-    bases: &mut BTreeMap<(LayerId, u64), Rc<TexRef>>,
-    text_uploads: &mut TextUploads,
-    text: &mut TextComposer,
-    acc: &mut Accum,
-    targets: &TargetSet,
-    text_gpu: &mut Option<crate::wgpu::text_gpu::TextGpuRenderer>,
-    text_jobs: &mut Vec<crate::wgpu::text_gpu::TextGpuJob>,
-    tuning: crate::core::RenderTuning,
-    draws_by_target: &HashMap<&LayerId, Vec<&yu_gfx::TextDraw>>,
-    ctx: &GpuContext,
-    cpu_base_us: &mut u64,
-    cpu_info: &mut CpuBaseInfo,
-    gpu_stats: &mut TextGpuStats,
-) -> () {
+pub(super) struct TextLayerInput<'a> {
+    pub(super) id: LayerId,
+    pub(super) frame: &'a CompositorFrame,
+    pub(super) layers: &'a HashMap<&'a LayerId, &'a Layer>,
+    pub(super) textures: &'a mut TextureStore,
+    pub(super) gpu: &'a mut TextureCache,
+    pub(super) pipelines: &'a mut PipelineCache,
+    pub(super) surfaces: &'a mut LayerSurfaces,
+    pub(super) contents: &'a mut Contents,
+    pub(super) bases: &'a mut BTreeMap<(LayerId, u64), Rc<TexRef>>,
+    pub(super) text_uploads: &'a mut TextUploads,
+    pub(super) text: &'a mut TextComposer,
+    pub(super) acc: &'a mut Accum,
+    pub(super) targets: &'a TargetSet,
+    pub(super) text_gpu: &'a mut Option<crate::wgpu::text_gpu::TextGpuRenderer>,
+    pub(super) text_jobs: &'a mut Vec<crate::wgpu::text_gpu::TextGpuJob>,
+    pub(super) tuning: crate::core::RenderTuning,
+    pub(super) draws_by_target: &'a HashMap<&'a LayerId, Vec<&'a yu_gfx::TextDraw>>,
+    pub(super) ctx: &'a GpuContext,
+    pub(super) cpu_base_us: &'a mut u64,
+    pub(super) cpu_info: &'a mut CpuBaseInfo,
+    pub(super) gpu_stats: &'a mut TextGpuStats,
+}
+
+pub(super) fn apply_text_for_layer(input: TextLayerInput<'_>) {
+    let TextLayerInput {
+        id,
+        frame,
+        layers,
+        textures,
+        gpu,
+        pipelines,
+        surfaces,
+        contents,
+        bases,
+        text_uploads,
+        text,
+        acc,
+        targets,
+        text_gpu,
+        text_jobs,
+        tuning,
+        draws_by_target,
+        ctx,
+        cpu_base_us,
+        cpu_info,
+        gpu_stats,
+    } = input;
     let Some(layer) = layers.get(&id).copied() else {
         note_text_diag(acc, format!("text.layer_missing: {}", id.display()));
         return;
@@ -69,15 +94,17 @@ pub(super) fn apply_text_for_layer(
         Some(content) => content,
         None => {
             match resolve_source(
-                ctx,
-                frame,
-                layers,
-                textures,
-                gpu,
-                targets,
-                surfaces,
-                contents,
-                bases,
+                &mut crate::wgpu::plan::image::SourceContext {
+                    ctx,
+                    frame,
+                    layers,
+                    textures: &mut *textures,
+                    gpu: &mut *gpu,
+                    targets,
+                    surfaces: &*surfaces,
+                    contents: &*contents,
+                    bases: &mut *bases,
+                },
                 &id,
                 None,
                 u64::MAX,
@@ -91,21 +118,22 @@ pub(super) fn apply_text_for_layer(
             }
         }
     };
-    if matches!(layer.texture, yu_gfx::TextureRef::SolidBlack1x1) {
-        if let Some(size) = layer.image_size() {
-            if size.width > 0 && size.height > 0 && (raw.width != size.width || raw.height != size.height) {
-                raw.width = size.width;
-                raw.height = size.height;
-                raw.bilinear = false;
-            }
-        }
+    if matches!(layer.texture, yu_gfx::TextureRef::SolidBlack1x1)
+        && let Some(size) = layer.image_size()
+        && size.width > 0
+        && size.height > 0
+        && (raw.width != size.width || raw.height != size.height)
+    {
+        raw.width = size.width;
+        raw.height = size.height;
+        raw.bilinear = false;
     }
     if raw.width == 0 || raw.height == 0 {
         note_text_diag(acc, "text.layer_base: text.layer_size_unknown".to_string());
         return;
     }
     let dims = (raw.width, raw.height);
-    let signature = text_signature(&draws, layout, dims);
+    let signature = text_signature(draws, layout, dims);
     let (cached_rev, cached_sig, cached_raw) = surfaces.text_state(&id);
     if cached_sig == signature && cached_rev == revision && cached_raw == raw.hash {
         if let Some(content) = surfaces.content(&id) {
@@ -115,26 +143,26 @@ pub(super) fn apply_text_for_layer(
     }
     let base_key = surfaces.raw_identity(&id).unwrap_or(raw.hash);
     let has_image_glyph = draws.iter().any(|draw| draw.image.is_some());
-    let Some(()) = try_gpu_text_layer(
+    let Some(()) = try_gpu_text_layer(crate::wgpu::plan::text::layer_gpu::GpuTextLayerInput {
         acc,
-        &base_key,
+        base_key: &base_key,
         contents,
         ctx,
-        &dims,
+        dims: &dims,
         draws,
         gpu_stats,
-        &has_image_glyph,
-        &id,
-        &layout,
-        &raw,
-        &revision,
-        &signature,
+        has_image_glyph: &has_image_glyph,
+        id: &id,
+        layout: &layout,
+        raw: &raw,
+        revision: &revision,
+        signature: &signature,
         surfaces,
         text,
         text_gpu,
         text_jobs,
-        &tuning,
-    ) else {
+        tuning: &tuning,
+    }) else {
         return;
     };
 
@@ -167,7 +195,7 @@ pub(super) fn apply_text_for_layer(
         }
     };
     *cpu_base_us = cpu_base_us.saturating_add(u64::try_from(cpu_started.elapsed().as_micros()).unwrap_or(u64::MAX));
-    let images = text_images_for_draws(textures, &draws);
+    let images = text_images_for_draws(textures, draws);
     let image_missing = draws.iter().any(|draw| {
         draw.image
             .as_ref()
@@ -181,8 +209,7 @@ pub(super) fn apply_text_for_layer(
             draws.len(), image_draws, images.len()
         );
     }
-    let composed =
-        text.compose_layer_cached_assets(&id, revision, raw.hash, dims, &draws, layout, &images, || cpu_base);
+    let composed = text.compose_layer_cached_assets(&id, revision, raw.hash, dims, draws, layout, &images, || cpu_base);
     let (composed, stats) = match composed {
         Ok(value) => value,
         Err(reason) => {

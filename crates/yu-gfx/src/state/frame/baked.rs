@@ -55,22 +55,22 @@ impl GfxState {
             let max_seq = self.image_log.iter().map(|op| op.seq).max().unwrap_or(0);
 
             let baked = self.baked_images.borrow_mut().remove(&target);
-            self.cgact_image(
-                "CGACT",
-                op.action,
-                &op.source,
-                op.target.clone(),
-                op.set.clone(),
-                op.set2.clone(),
-                op.set_str.clone(),
-                op.sx,
-                op.sy,
-                op.x,
-                op.y,
-                op.x2,
-                op.y2,
-                op.region_from_fixed,
-            );
+            self.cgact_image(crate::op::ImageOpInput {
+                name: "CGACT",
+                action: op.action,
+                source: op.source.clone(),
+                target: op.target.clone(),
+                set: op.set.clone(),
+                set2: op.set2.clone(),
+                set_str: op.set_str.clone(),
+                sx: op.sx,
+                sy: op.sy,
+                x: op.x,
+                y: op.y,
+                x2: op.x2,
+                y2: op.y2,
+                region_from_fixed: op.region_from_fixed,
+            });
             let mut requeued = false;
             while self.image_log.last().is_some_and(|op| op.seq > max_seq) {
                 let requeued_op = self.image_log.pop().expect("re-queued operation");

@@ -16,7 +16,7 @@ impl Vm {
         target: Option<crate::expr::LValue>,
     ) -> Result<StepOutcome, VmError> {
         match com {
-            1 | 2 | 3 => {
+            1..=3 => {
                 {
                     let Some(target) = target else {
                         self.report(diag::recoverable(

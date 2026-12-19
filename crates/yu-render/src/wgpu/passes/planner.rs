@@ -31,7 +31,6 @@ use crate::wgpu::textures::TargetSet;
 use crate::wgpu::textures::TextureCache;
 use crate::wgpu::textures::Vertex;
 
-#[allow(clippy::too_many_arguments)]
 pub(crate) struct Planner<'a> {
     pub(crate) ctx: &'a GpuContext,
     pub(crate) frame: &'a CompositorFrame,

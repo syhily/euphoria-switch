@@ -57,10 +57,8 @@ impl Planner<'_> {
         fallback: Option<&TextureRef>,
     ) -> Result<(u64, u32, u32), String> {
         let identity_ok = fallback.is_none_or(|base| self.contents.base_matches(id, Some(base)));
-        if identity_ok {
-            if let Some(content) = self.contents.get(id) {
-                return Ok((content.tex.id, content.width, content.height));
-            }
+        if identity_ok && let Some(content) = self.contents.get(id) {
+            return Ok((content.tex.id, content.width, content.height));
         }
         let layer = self.layers.get(id).copied();
         if layer.is_some_and(|layer| layer.is_group()) {

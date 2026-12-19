@@ -23,3 +23,5 @@ yu-test-support = { path = "../yu-test-support" }
 name = "yu-aot"
 path = "src/bin/aot.rs"
 
+[lints]
+workspace = true

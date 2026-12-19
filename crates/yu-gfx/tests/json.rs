@@ -11,8 +11,8 @@ use yu_gfx::layer::Transform;
 
 fn sample() -> CompositorFrame {
     let mut f = CompositorFrame::new(3, Viewport::new(800, 600));
-    f.layers.push(std::sync::Arc::new(Layer {
-        id: LayerId::new(b":/W0/ABC".to_vec()),
+    f.layers.push(std::rc::Rc::new(Layer {
+        id: LayerId::new(b":/W0/ABC"),
         seq: 1,
         z: 10,
         alpha: 256,

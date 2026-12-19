@@ -14,6 +14,8 @@ use crate::core::texture::has_extension;
 use crate::core::texture::known_extension_format;
 use crate::core::texture::source_has_alpha_channel;
 
+type PreloadResult = (usize, Result<(usize, bool, Result<Texture, String>), Diag>);
+
 impl TextureStore {
     pub fn preload_parallel(&mut self, keys: &[Vec<u8>]) {
         self.drain_prefetch();
@@ -88,48 +90,47 @@ impl TextureStore {
             .min(jobs.len());
         let job_list = jobs.as_slice();
         let next = std::sync::atomic::AtomicUsize::new(0);
-        let mut decoded: Vec<(usize, Result<(usize, bool, Result<Texture, String>), Diag>)> =
-            std::thread::scope(|scope| {
-                let mut handles = Vec::new();
-                for _ in 0..workers {
-                    let source = std::sync::Arc::clone(&source);
-                    let next = &next;
-                    handles.push(scope.spawn(move || {
-                        let mut rows = Vec::new();
-                        loop {
-                            let index = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-                            let Some((_, _, lookup)) = job_list.get(index) else {
-                                break;
-                            };
-                            let outcome = match source.open(lookup) {
-                                Ok(bytes) => {
-                                    let len = bytes.len();
-                                    let has_alpha = source_has_alpha_channel(&bytes);
-                                    let result = std::panic::catch_unwind(|| decode_asset(&bytes, tuning))
-                                        .unwrap_or_else(|_| Err("PNG decode thread panicked".to_string()));
-                                    Ok((len, has_alpha, result))
-                                }
-                                Err(diag) => Err(diag),
-                            };
-                            rows.push((index, outcome));
-                        }
-                        rows
-                    }));
-                }
-                handles
-                    .into_iter()
-                    .flat_map(|handle| match handle.join() {
-                        Ok(rows) => rows,
-                        Err(_) => {
-                            log::error!(
-                                target: "yu-render",
-                                "[asset] preload worker panic; affected assets fall back to lazy decode"
-                            );
-                            Vec::new()
-                        }
-                    })
-                    .collect()
-            });
+        let mut decoded: Vec<PreloadResult> = std::thread::scope(|scope| {
+            let mut handles = Vec::new();
+            for _ in 0..workers {
+                let source = std::sync::Arc::clone(&source);
+                let next = &next;
+                handles.push(scope.spawn(move || {
+                    let mut rows = Vec::new();
+                    loop {
+                        let index = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                        let Some((_, _, lookup)) = job_list.get(index) else {
+                            break;
+                        };
+                        let outcome = match source.open(lookup) {
+                            Ok(bytes) => {
+                                let len = bytes.len();
+                                let has_alpha = source_has_alpha_channel(&bytes);
+                                let result = std::panic::catch_unwind(|| decode_asset(&bytes, tuning))
+                                    .unwrap_or_else(|_| Err("PNG decode thread panicked".to_string()));
+                                Ok((len, has_alpha, result))
+                            }
+                            Err(diag) => Err(diag),
+                        };
+                        rows.push((index, outcome));
+                    }
+                    rows
+                }));
+            }
+            handles
+                .into_iter()
+                .flat_map(|handle| match handle.join() {
+                    Ok(rows) => rows,
+                    Err(_) => {
+                        log::error!(
+                            target: "yu-render",
+                            "[asset] preload worker panic; affected assets fall back to lazy decode"
+                        );
+                        Vec::new()
+                    }
+                })
+                .collect()
+        });
         let elapsed_us = u64::try_from(started.elapsed().as_micros()).unwrap_or(u64::MAX);
         self.decode_us = self.decode_us.saturating_add(elapsed_us);
         let mut read_bytes = 0usize;

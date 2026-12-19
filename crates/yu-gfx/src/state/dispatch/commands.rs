@@ -73,10 +73,10 @@ impl GfxState {
                     let Some(pname) = self.menu_names.get(usize::from(a.slot)).cloned().flatten() else {
                         continue;
                     };
-                    if &*pname == "ID" {
-                        if let Value::Str(bytes) = &a.value {
-                            self.menu.remove(bytes);
-                        }
+                    if &*pname == "ID"
+                        && let Value::Str(bytes) = &a.value
+                    {
+                        self.menu.remove(bytes);
                     }
                 }
             }

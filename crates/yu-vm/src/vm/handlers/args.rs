@@ -39,13 +39,13 @@ impl Vm {
             if w.eval_fails {
                 continue;
             }
-            if ref_slots.contains(&w.rec.kind) {
-                if let Ok(lv) = self.eval_lvalue_window(st, w) {
-                    let var = self.canonical_var(lv.var);
-                    if let Ok(v) = self.read_var(st, var, &lv.indices) {
-                        args.push(ArgValue::with_ref(w.rec.kind, v, var));
-                        continue;
-                    }
+            if ref_slots.contains(&w.rec.kind)
+                && let Ok(lv) = self.eval_lvalue_window(st, w)
+            {
+                let var = self.canonical_var(lv.var);
+                if let Ok(v) = self.read_var(st, var, &lv.indices) {
+                    args.push(ArgValue::with_ref(w.rec.kind, v, var));
+                    continue;
                 }
             }
             if let Ok(v) = self.eval_window(st, w) {

@@ -245,7 +245,7 @@ impl Model {
                 self.pending_alpha_dirty[i] = false;
             }
             _ => {}
-        };
+        }
         Some(())
     }
 }

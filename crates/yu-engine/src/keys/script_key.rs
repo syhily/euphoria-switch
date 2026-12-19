@@ -18,6 +18,12 @@ use crate::keys::scan_one_exe;
 use crate::keys::validate_key;
 use crate::project::CODEC;
 use crate::project::Project;
+
+type KeySamples = (
+    Vec<Sample>,
+    Option<usize>,
+    Option<yu_format::script::yscm::CommandTable>,
+);
 impl Project {
     pub fn resolve_script_key(&self, explicit: Option<[u8; 4]>) -> Result<ScriptKey, Failure> {
         if let Some(bytes) = explicit {
@@ -82,16 +88,7 @@ impl Project {
         ))
     }
 
-    pub(super) fn load_key_samples(
-        &self,
-    ) -> Result<
-        (
-            Vec<Sample>,
-            Option<usize>,
-            Option<yu_format::script::yscm::CommandTable>,
-        ),
-        Failure,
-    > {
+    pub(super) fn load_key_samples(&self) -> Result<KeySamples, Failure> {
         let source = self.open_source()?;
         let dir = LookupKey::new(b"ysbin", CODEC)
             .map_err(|d| Failure::runtime(format!("failed to build the ysbin key: {d}")))?;
@@ -103,7 +100,7 @@ impl Project {
             .filter(|(size, _)| *size <= MAX_SAMPLE_BYTES)
             .collect();
 
-        scripts.sort_by(|a, b| b.0.cmp(&a.0));
+        scripts.sort_by_key(|entry| std::cmp::Reverse(entry.0));
         scripts.truncate(MAX_SAMPLES);
 
         let mut samples = Vec::with_capacity(scripts.len());

@@ -175,7 +175,6 @@ impl TextComposer {
         Ok((out, missing))
     }
 
-    #[allow(clippy::too_many_arguments)]
     pub(crate) fn paint_image(
         &mut self,
         dst: &mut [u8],

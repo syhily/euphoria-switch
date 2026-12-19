@@ -139,7 +139,6 @@ impl Codec {
         decode_one(encoding, pair).map(|ch| (ch, 2))
     }
 
-    #[must_use]
     pub fn from_name(name: &str) -> Result<Self, Diag> {
         match name {
             "cp932" | "sjis" | "shift_jis" => Ok(Codec::Cp932),
@@ -182,8 +181,6 @@ impl Codec {
         }
         (chars, invalid)
     }
-
-    #[must_use]
 
     pub fn decode(self, bytes: &[u8], origin: &[u8]) -> Result<String, Diag> {
         if self == Codec::Utf8 {

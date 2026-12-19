@@ -29,7 +29,7 @@ fn outline_pass_order_matches_the_0474_blits() {
         })
         .collect();
     let d = TextDraw {
-        target: LayerId::new(b"T".to_vec()),
+        target: LayerId::new(b"T"),
         bytes: vec![b'A'],
         codec: yu_format::Codec::Cp932,
         x: 0,
@@ -70,7 +70,7 @@ fn bno_command_vectors_are_identical_on_the_game_build() {
 #[test]
 fn composite_passes_follow_rea_branches() {
     let mut d = TextDraw {
-        target: LayerId::new(b"T".to_vec()),
+        target: LayerId::new(b"T"),
         bytes: vec![b'A'],
         codec: yu_format::Codec::Cp932,
         x: 0,

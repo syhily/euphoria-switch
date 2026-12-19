@@ -47,10 +47,10 @@ pub(crate) fn install(vm: &mut Vm) {
 }
 
 pub(crate) fn apply_initial_script_statics(vm: &mut Vm) {
-    if let Some(script_id) = vm.main_script_id() {
-        if let Some(Err(d)) = vm.extension_on_script_loaded(script_id) {
-            vm.report(d);
-        }
+    if let Some(script_id) = vm.main_script_id()
+        && let Some(Err(d)) = vm.extension_on_script_loaded(script_id)
+    {
+        vm.report(d);
     }
 }
 
@@ -60,9 +60,7 @@ impl Vm {
         st: &mut ExecState,
         cmd: &Cmd,
     ) -> Option<Result<StepOutcome, VmError>> {
-        if self.extensions.is_none() {
-            return None;
-        }
+        self.extensions.as_ref()?;
         handlers::dispatch(self, st, cmd)
     }
 
@@ -92,9 +90,7 @@ impl Vm {
     }
 
     pub(crate) fn extension_text_reveal_complete(&self) -> Option<bool> {
-        if self.extensions.is_none() {
-            return None;
-        }
+        self.extensions.as_ref()?;
         Some(self.text_window_none() || self.text_line_complete_now())
     }
 

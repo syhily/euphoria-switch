@@ -22,17 +22,17 @@ pub(super) fn attach_uif(profile: &mut PatchProfile, project: &Project) -> Resul
         }
         profile.font = Some(font);
     }
-    if let Some(tunnel) = uif.tunnel.clone() {
-        if profile.tunnel.is_none() {
-            if profile.execution == Codec::Cp932 {
-                profile.tunnel = Some(tunnel);
-            } else {
-                log::warn!(
-                    target: "yu-engine::uif",
-                    "[uif] tunnel_mapping exists, but the current runtime codec {} is not CP932; ignoring the tunnel",
-                    profile.execution.as_str()
-                );
-            }
+    if let Some(tunnel) = uif.tunnel.clone()
+        && profile.tunnel.is_none()
+    {
+        if profile.execution == Codec::Cp932 {
+            profile.tunnel = Some(tunnel);
+        } else {
+            log::warn!(
+                target: "yu-engine::uif",
+                "[uif] tunnel_mapping exists, but the current runtime codec {} is not CP932; ignoring the tunnel",
+                profile.execution.as_str()
+            );
         }
     }
     profile.evidence.extend(uif.evidence.clone());
@@ -222,7 +222,7 @@ pub fn static_codec_in_bytes(bytes: &[u8]) -> Option<Codec> {
             let Some(start) = position.checked_sub(SIGNATURE_AT) else {
                 continue;
             };
-            if start + 256 <= bytes.len() && &bytes[start..start + 256] == table {
+            if start + 256 <= bytes.len() && bytes[start..start + 256] == table {
                 found = true;
                 break;
             }

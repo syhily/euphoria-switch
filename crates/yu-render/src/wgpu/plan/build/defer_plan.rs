@@ -24,23 +24,42 @@ use crate::wgpu::surfaces::LayerSurfaces;
 use crate::wgpu::surfaces::TexRef;
 use crate::wgpu::textures::TargetSet;
 use crate::wgpu::textures::Vertex;
-pub(crate) fn prepare_deferred_targets(
-    aux: &mut Vec<BindGroup>,
-    contents: &mut Contents,
-    ctx: &GpuContext,
-    keepalive: &mut BTreeMap<u64, Rc<TexRef>>,
-    layer_index: &HashMap<&LayerId, &Layer>,
-    passes: &mut Vec<PlannedPass>,
-    pipelines: &mut PipelineCache,
-    reads: &PlanReads,
-    surfaces: &mut LayerSurfaces,
-    targets: &mut TargetSet,
-    textures_map: &mut BTreeMap<u64, Texture>,
-    transition_bind_groups: &mut Vec<BindGroup>,
-    transition_buffers: &mut Vec<Buffer>,
-    vertices: &mut Vec<Vertex>,
-    views: &mut BTreeMap<u64, TextureView>,
-) -> Result<(), Diag> {
+pub(crate) struct DeferredTargetsInput<'a> {
+    pub(crate) aux: &'a mut Vec<BindGroup>,
+    pub(crate) contents: &'a mut Contents,
+    pub(crate) ctx: &'a GpuContext,
+    pub(crate) keepalive: &'a mut BTreeMap<u64, Rc<TexRef>>,
+    pub(crate) layer_index: &'a HashMap<&'a LayerId, &'a Layer>,
+    pub(crate) passes: &'a mut Vec<PlannedPass>,
+    pub(crate) pipelines: &'a mut PipelineCache,
+    pub(crate) reads: &'a PlanReads,
+    pub(crate) surfaces: &'a mut LayerSurfaces,
+    pub(crate) targets: &'a mut TargetSet,
+    pub(crate) textures_map: &'a mut BTreeMap<u64, Texture>,
+    pub(crate) transition_bind_groups: &'a mut Vec<BindGroup>,
+    pub(crate) transition_buffers: &'a mut Vec<Buffer>,
+    pub(crate) vertices: &'a mut Vec<Vertex>,
+    pub(crate) views: &'a mut BTreeMap<u64, TextureView>,
+}
+
+pub(crate) fn prepare_deferred_targets(input: DeferredTargetsInput<'_>) -> Result<(), Diag> {
+    let DeferredTargetsInput {
+        aux,
+        contents,
+        ctx,
+        keepalive,
+        layer_index,
+        passes,
+        pipelines,
+        reads,
+        surfaces,
+        targets,
+        textures_map,
+        transition_bind_groups,
+        transition_buffers,
+        vertices,
+        views,
+    } = input;
     if targets.defer_enabled() {
         let pending = targets.deferred_ids();
         let mut crops = BTreeMap::new();

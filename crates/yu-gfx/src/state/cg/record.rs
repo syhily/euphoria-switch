@@ -1,4 +1,4 @@
-use std::sync::Arc;
+use std::rc::Rc;
 
 use crate::error;
 use crate::layer::EngineValue;
@@ -20,7 +20,7 @@ impl GfxState {
         if mask_raw.is_empty() {
             return;
         }
-        let mask_path = path::normalize(&mask_raw, None, false).path;
+        let mask_path = path::normalize(mask_raw, None, false).path;
         let Some(target_node) = self.nodes.get(target) else {
             return;
         };
@@ -56,7 +56,7 @@ impl GfxState {
                 .is_some_and(|m| self.update_surface(target, Some(true), SurfaceEdit::Mask(m)))
         {
             let node = self.nodes.get_mut(target).expect("mask target");
-            Arc::make_mut(&mut node.layer).mask = None;
+            Rc::make_mut(&mut node.layer).mask = None;
             if mismatch {
                 self.push_diag(
                     "CG",
@@ -77,7 +77,7 @@ impl GfxState {
         };
         let source_alpha = self.nodes.get(&mask_path).map(|n| n.layer.alpha).unwrap_or(256);
 
-        let target_base = self.image_target_base(&target);
+        let target_base = self.image_target_base(target);
         let snapshot_texts = self.source_text_snapshot(&mask_path);
 
         self.push_image_log(ImageOp {
@@ -113,7 +113,7 @@ impl GfxState {
         });
         if status == OpStatus::Executable {
             if let Some(node) = self.nodes.get_mut(target) {
-                Arc::make_mut(&mut node.layer).alpha_aware = true;
+                Rc::make_mut(&mut node.layer).alpha_aware = true;
             }
         } else if let OpStatus::Unimplemented(reason) = status {
             self.push_diag(

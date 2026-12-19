@@ -97,10 +97,10 @@ pub fn validate(p: &Project, corpus: &Corpus, mut args: Vec<String>) -> Result<R
                 "name plate display string is untranslated; keeping source text",
             ));
         }
-        if src.is_empty() {
-            if let Some(jp) = by_key.get(k) {
-                src = first(jp, &["match", "display"]);
-            }
+        if src.is_empty()
+            && let Some(jp) = by_key.get(k)
+        {
+            src = first(jp, &["match", "display"]);
         }
         if !src.is_empty() {
             for mark in &source_marks {
@@ -144,32 +144,32 @@ pub fn validate(p: &Project, corpus: &Corpus, mut args: Vec<String>) -> Result<R
         let k = key(r);
         let jp = get(&corpus.jp, k);
         let cn = val(r, "translation");
-        if !marks.is_empty() {
-            if let Some(&(src, target, ref prefix)) = matches.iter().find(|(_, _, prefix)| jp.starts_with(prefix)) {
-                checked += 1;
-                let marked = |name: &str, ms: &[String]| {
-                    cn.strip_prefix(name)
-                        .is_some_and(|rest| ms.iter().any(|m| rest.starts_with(m)))
+        if !marks.is_empty()
+            && let Some(&(src, target, ref prefix)) = matches.iter().find(|(_, _, prefix)| jp.starts_with(prefix))
+        {
+            checked += 1;
+            let marked = |name: &str, ms: &[String]| {
+                cn.strip_prefix(name)
+                    .is_some_and(|rest| ms.iter().any(|m| rest.starts_with(m)))
+            };
+            if !marked(target, &marks) {
+                let (severity, rule) = if cn.trim().is_empty() {
+                    (if src == target { "medium" } else { "hard" }, "speaker_prefix")
+                } else if marked(src, &source_marks) {
+                    ("hard", "speaker_prefix")
+                } else if marked(target, &source_marks) {
+                    ("hard", "recognition_mark")
+                } else if cn.starts_with(target) {
+                    ("hard", "speaker_prefix")
+                } else {
+                    ("hard", "speaker_prefix_omitted")
                 };
-                if !marked(target, &marks) {
-                    let (severity, rule) = if cn.trim().is_empty() {
-                        (if src == target { "medium" } else { "hard" }, "speaker_prefix")
-                    } else if marked(src, &source_marks) {
-                        ("hard", "speaker_prefix")
-                    } else if marked(target, &source_marks) {
-                        ("hard", "recognition_mark")
-                    } else if cn.starts_with(target) {
-                        ("hard", "speaker_prefix")
-                    } else {
-                        ("hard", "speaker_prefix_omitted")
-                    };
-                    issues.push(Issue::new(
-                        severity,
-                        k,
-                        rule,
-                        format!("prefix {prefix} should translate to {target} + {marks:?}"),
-                    ));
-                }
+                issues.push(Issue::new(
+                    severity,
+                    k,
+                    rule,
+                    format!("prefix {prefix} should translate to {target} + {marks:?}"),
+                ));
             }
         }
         if !open.is_empty() && !close.is_empty() {
@@ -224,15 +224,15 @@ pub fn validate(p: &Project, corpus: &Corpus, mut args: Vec<String>) -> Result<R
         ));
     }
     for (name, count) in &counts {
-        if let Some(expected) = meta["meta"]["counts"][*name].as_u64() {
-            if expected != *count as u64 {
-                issues.push(Issue::new(
-                    "hard",
-                    name,
-                    "metadata_count",
-                    format!("actual {count} != metadata {expected}"),
-                ));
-            }
+        if let Some(expected) = meta["meta"]["counts"][*name].as_u64()
+            && expected != *count as u64
+        {
+            issues.push(Issue::new(
+                "hard",
+                name,
+                "metadata_count",
+                format!("actual {count} != metadata {expected}"),
+            ));
         }
     }
     Ok(Report {

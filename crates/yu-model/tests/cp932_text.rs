@@ -29,6 +29,6 @@ fn truncated_trailing_lead_is_single() {
 #[test]
 fn out_of_range_slices_are_empty() {
     let s = vec![0x83, 0x54];
-    assert!(slice_chars(&s, 5, 9).is_empty());
-    assert!(slice_chars(&s, 2, 1).is_empty());
+    assert_eq!(slice_chars(&s, 5, 9), [] as [u8; 0]);
+    assert_eq!(slice_chars(&s, 2, 1), [] as [u8; 0]);
 }

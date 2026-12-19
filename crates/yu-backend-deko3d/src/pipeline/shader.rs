@@ -13,6 +13,13 @@ use crate::pipeline::LAST_UNIT;
 use crate::pipeline::SPLIT_GROUP;
 use crate::pipeline::Sampling;
 
+type ReusedUnit = (
+    usize,
+    naga::Handle<naga::Expression>,
+    naga::Handle<naga::GlobalVariable>,
+    naga::Handle<naga::GlobalVariable>,
+);
+
 pub(super) fn split_shared_images(
     module: &mut naga::Module,
     binding_map: &mut glsl::BindingMap,
@@ -21,12 +28,7 @@ pub(super) fn split_shared_images(
     use naga::Expression;
     use naga::Handle;
 
-    let mut uses: Vec<(
-        usize,
-        Handle<Expression>,
-        Handle<naga::GlobalVariable>,
-        Handle<naga::GlobalVariable>,
-    )> = Vec::new();
+    let mut uses: Vec<ReusedUnit> = Vec::new();
     let functions = module.functions.len();
     for (index, f) in module
         .functions

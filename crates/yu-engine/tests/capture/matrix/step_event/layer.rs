@@ -17,9 +17,6 @@ pub(super) fn layer_event(
     _bounds: &mut Option<[i64; 4]>,
 ) -> Option<VmEvent> {
     let id = |i: usize| Value::Str(NAMES[i].to_vec());
-    let _act = |key, value| arg(table, "CGACT", key, value);
-    let _child = |i: usize| Value::Str([b"panel/a", b"panel/b"][i].to_vec());
-    let _font = || Value::Str(b"font".to_vec());
     match step {
         Create(i) => Some(call(
             frame,
@@ -41,7 +38,7 @@ pub(super) fn layer_event(
                 arg(table, "CG", "SY", Value::Int(h as i64)),
             ],
         )),
-        End(i) => return Some(call(frame, "CGEND", vec![arg(table, "CGEND", "ID", id(i))])),
+        End(i) => Some(call(frame, "CGEND", vec![arg(table, "CGEND", "ID", id(i))])),
         Show(i, v) => Some(call(
             frame,
             "CG",

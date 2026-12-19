@@ -134,20 +134,18 @@ impl Vm {
                         Some(_) => crate::expr::window_literal_unclosed(strict, window_codec),
                         None => true,
                     };
-                if retry {
-                    if let Some((window, tail)) = script.window_payload_with_tail(rec) {
-                        if let Some((records, new_len)) = crate::expr::decode_self_delimited(window, tail, window_codec)
-                        {
-                            if new_len > window.len() {
-                                let start = rec.offset as usize;
-                                if let Some(bytes) = script.pool().get(start..start + new_len) {
-                                    extended = Some(bytes.to_vec());
-                                    stale_windows.push((rec.kind, rec.length, new_len as u32));
-                                }
-                            }
-                            instrs = Some(Rc::<[crate::expr::RawInstr]>::from(records));
+                if retry
+                    && let Some((window, tail)) = script.window_payload_with_tail(rec)
+                    && let Some((records, new_len)) = crate::expr::decode_self_delimited(window, tail, window_codec)
+                {
+                    if new_len > window.len() {
+                        let start = rec.offset as usize;
+                        if let Some(bytes) = script.pool().get(start..start + new_len) {
+                            extended = Some(bytes.to_vec());
+                            stale_windows.push((rec.kind, rec.length, new_len as u32));
                         }
                     }
+                    instrs = Some(Rc::<[crate::expr::RawInstr]>::from(records));
                 }
             }
             let mut payload: &[u8] = extended.as_deref().unwrap_or(strict);
@@ -223,10 +221,10 @@ impl Vm {
             .translation
             .as_ref()
             .is_some_and(|table| table.has_call(script_id, pc));
-        if literal_applied > 0 || literal_missing > 0 {
-            if let Some(table) = self.translation.as_mut() {
-                table.note_literal_rewrite(literal_applied, literal_missing);
-            }
+        if (literal_applied > 0 || literal_missing > 0)
+            && let Some(table) = self.translation.as_mut()
+        {
+            table.note_literal_rewrite(literal_applied, literal_missing);
         }
         for error in literal_errors {
             self.report(diag::verbose(code::rt::SCRIPT_ERROR, Boundary::Script, error));

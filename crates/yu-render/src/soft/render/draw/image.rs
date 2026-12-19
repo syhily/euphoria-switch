@@ -10,7 +10,6 @@ use crate::soft::render::ImageRef;
 use crate::soft::render::TransitionMask;
 use crate::soft::render::sample;
 use crate::soft::render::sample::sample_subpixel;
-#[allow(clippy::too_many_arguments)]
 pub fn draw_image(
     dst: &mut Surface,
     image: ImageRef<'_>,
@@ -142,8 +141,8 @@ pub fn draw_image(
                         sample_subpixel(mask.image, mask_dxf, mask_dyf, dest_width, dest_height, filter)
                     };
                     if mask.transform.reverse {
-                        for c in 0..3 {
-                            mask_px[c] = 255 - mask_px[c];
+                        for channel in mask_px.iter_mut().take(3) {
+                            *channel = 255 - *channel;
                         }
                     }
                     mask_pixel = mask_px;
@@ -188,7 +187,6 @@ pub fn draw_image(
     }
 }
 
-#[allow(clippy::too_many_arguments)]
 pub fn draw_direct_normal(
     dst: &mut Surface,
     image: ImageRef<'_>,

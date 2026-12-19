@@ -14,7 +14,7 @@ use super::stats::StepStats;
 use super::stats::glyph_snap;
 use super::stats::varact_snap;
 
-pub fn run_timed_action(
+pub(super) fn run_timed_action(
     engine: &mut Engine,
     def: &StepDef,
     result: &mut ScenarioResult,

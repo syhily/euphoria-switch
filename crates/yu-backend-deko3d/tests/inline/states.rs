@@ -7,8 +7,10 @@ fn resulting_words<T>(fill: u8, apply: impl FnOnce(*mut T)) -> Vec<u32> {
     let mut bytes = vec![fill; size_of::<T>()];
     apply(bytes.as_mut_ptr().cast());
     bytes
-        .chunks_exact(4)
-        .map(|chunk| u32::from_le_bytes(chunk.try_into().unwrap()))
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .map(|chunk| u32::from_le_bytes(*chunk))
         .collect()
 }
 

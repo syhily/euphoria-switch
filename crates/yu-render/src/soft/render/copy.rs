@@ -23,7 +23,6 @@ use crate::soft::render::text::merge_text_stats;
 use crate::soft::render::text::text_images_for_draws;
 use crate::soft::texture::Texture;
 use crate::soft::texture::TextureStore;
-#[allow(clippy::too_many_arguments)]
 pub(super) fn apply_copy_op(
     textures: &mut TextureStore,
     snapshots: &mut Snapshots,

@@ -19,10 +19,10 @@ impl GfxState {
 
         if !no_image_ops {
             for copy in &self.copy_log {
-                if let CopySource::Layer(id) = &copy.source {
-                    if removed.contains(id) {
-                        needed.insert(id.clone());
-                    }
+                if let CopySource::Layer(id) = &copy.source
+                    && removed.contains(id)
+                {
+                    needed.insert(id.clone());
                 }
             }
         }

@@ -1,45 +1,37 @@
-use std::sync::Arc;
+use std::rc::Rc;
 
-use super::EngineValue;
 use super::GfxState;
-use super::ImageAction;
 use super::ImageOp;
 use super::LayerId;
 use super::OpStatus;
-use super::SizeU32;
-use super::TextureRef;
 use super::error;
+use crate::op::ImageOpLogMeta;
 impl GfxState {
-    pub(crate) fn record_cgact_image_log(
-        &mut self,
-        seq: u64,
-        source: &LayerId,
-        target: &Option<LayerId>,
-        source_texture: Option<TextureRef>,
-        target_base: Option<crate::op::ImageTargetBase>,
-        action: ImageAction,
-        set: Option<EngineValue>,
-        set2: Option<EngineValue>,
-        set_str: Option<Vec<u8>>,
-        sx: Option<f64>,
-        sy: Option<f64>,
-        x: Option<f64>,
-        y: Option<f64>,
-        x2: Option<f64>,
-        y2: Option<f64>,
-        region_from_fixed: bool,
-        alpha_aware: bool,
-        source_layer_alpha: i16,
-        target_layer_alpha: i16,
-        resize_base: Option<(u32, u32)>,
-        status: OpStatus,
-        flag_effect: Option<bool>,
-        scaled_size: Option<SizeU32>,
-        scale_source_alpha: bool,
-        explicit_target: bool,
-        executable: bool,
-        image_action: &ImageAction,
-    ) {
+    pub(crate) fn record_cgact_image_log(&mut self, op: &ImageOp, meta: &ImageOpLogMeta) {
+        let seq = op.seq;
+        let source = &op.source;
+        let target = &op.target;
+        let action = &op.action;
+        let set = &op.set;
+        let set2 = &op.set2;
+        let set_str = &op.set_str;
+        let (sx, sy, x, y, x2, y2, region_from_fixed) = (op.sx, op.sy, op.x, op.y, op.x2, op.y2, op.region_from_fixed);
+        let (alpha_aware, source_layer_alpha, target_layer_alpha, resize_base, status) = (
+            op.alpha_aware,
+            op.source_alpha,
+            op.target_alpha,
+            op.resize_base,
+            op.status,
+        );
+        let ImageOpLogMeta {
+            explicit_target,
+            executable,
+            flag_effect,
+            scaled_size,
+            scale_source_alpha,
+        } = *meta;
+        let (source_texture, target_base) = (op.source_texture.clone(), op.target_base.clone());
+        let image_action = action;
         let (texts, texts_signature) =
             if executable && explicit_target && target.as_ref() != Some(source) && image_action.reads_source_pixels() {
                 self.source_text_snapshot(source)
@@ -56,10 +48,10 @@ impl GfxState {
             target: target.clone(),
             texts,
             texts_signature,
-            action,
-            set,
-            set2,
-            set_str,
+            action: action.clone(),
+            set: set.clone(),
+            set2: set2.clone(),
+            set_str: set_str.clone(),
             sx,
             sy,
             x,
@@ -74,21 +66,21 @@ impl GfxState {
             status,
         });
         if image_action.is_meido() {
-            let t = target.as_ref().unwrap_or(&source);
+            let t = target.as_ref().unwrap_or(source);
             if let Some(chain) = self.glyph_chains.get_mut(t) {
                 chain.meido_seq = Some(seq);
             }
         }
-        if let Some(value) = flag_effect {
-            if let Some(node) = self.nodes.get_mut(source) {
-                Arc::make_mut(&mut node.layer).alpha_aware = value;
-            }
+        if let Some(value) = flag_effect
+            && let Some(node) = self.nodes.get_mut(source)
+        {
+            Rc::make_mut(&mut node.layer).alpha_aware = value;
         }
         if let (Some(t), Some(size)) = (target.as_ref(), scaled_size) {
-            if image_action.is_scale() {
-                if let Some(node) = self.nodes.get_mut(t) {
-                    Arc::make_mut(&mut node.layer).alpha_aware = scale_source_alpha;
-                }
+            if image_action.is_scale()
+                && let Some(node) = self.nodes.get_mut(t)
+            {
+                Rc::make_mut(&mut node.layer).alpha_aware = scale_source_alpha;
             }
             self.set_scaled_size(t, size);
         }

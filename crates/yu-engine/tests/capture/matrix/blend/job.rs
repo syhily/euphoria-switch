@@ -10,7 +10,7 @@ fn sat(value: i64) -> u8 {
 }
 #[inline]
 fn lerp(d: i64, t: i64, eff: i64) -> i64 {
-    d + ((t - d) * eff >> 8)
+    d + (((t - d) * eff) >> 8)
 }
 #[inline]
 fn high(a: u64, b: u64) -> u64 {
@@ -41,7 +41,7 @@ fn pixel_eff(sa: i64, a: i64) -> i64 {
 }
 
 #[derive(Clone, Debug)]
-pub struct Job {
+pub(crate) struct Job {
     mode: i64,
     alpha: i64,
     pixel_alpha: bool,
@@ -53,7 +53,7 @@ pub struct Job {
 }
 
 impl Job {
-    pub fn new(mode: i64, alpha: i64, pixel_alpha: bool, dst_offset: usize, width: usize) -> Self {
+    pub(crate) fn new(mode: i64, alpha: i64, pixel_alpha: bool, dst_offset: usize, width: usize) -> Self {
         Self {
             mode,
             alpha,
@@ -66,16 +66,16 @@ impl Job {
         }
     }
 
-    pub fn with_mm3(mut self, mm3: [u32; 4]) -> Self {
+    pub(crate) fn with_mm3(mut self, mm3: [u32; 4]) -> Self {
         self.mm3 = mm3;
         self
     }
 
-    pub fn mm3(&self) -> [u32; 4] {
+    pub(crate) fn mm3(&self) -> [u32; 4] {
         self.mm3
     }
 
-    pub fn head(&self) -> bool {
+    pub(crate) fn head(&self) -> bool {
         self.mode == 0 && self.misaligned
     }
 
@@ -95,7 +95,7 @@ impl Job {
         }
     }
 
-    pub fn screen_full(&mut self, slot: usize, d: [i64; 4], s: [i64; 4]) -> [u8; 4] {
+    pub(crate) fn screen_full(&mut self, slot: usize, d: [i64; 4], s: [i64; 4]) -> [u8; 4] {
         let words = [
             ((d[0] << 8) as u64) | u64::from(self.screen[slot][1] & 0xff),
             (d[1] << 8) as u64,
@@ -108,7 +108,7 @@ impl Job {
         out
     }
 
-    pub fn blend(&mut self, dst: [u8; 4], src: [u8; 4]) -> [u8; 4] {
+    pub(crate) fn blend(&mut self, dst: [u8; 4], src: [u8; 4]) -> [u8; 4] {
         let path = self.path();
         let slot = self.index.saturating_sub(usize::from(self.head())) % 2;
         self.index += 1;
@@ -121,13 +121,13 @@ impl Job {
         let mmx = path == Path::Mmx;
         let mut out = dst;
         let per_pixel = |eff: i64, t: [i64; 4], out: &mut [u8; 4]| {
-            for c in 0..3 {
-                out[c] = sat(lerp(d[c], t[c], eff));
+            for ((o, &dv), &tv) in out.iter_mut().zip(d.iter()).zip(t.iter()).take(3) {
+                *o = sat(lerp(dv, tv, eff));
             }
         };
         let all = |f: &dyn Fn(usize) -> i64, out: &mut [u8; 4]| {
-            for c in 0..4 {
-                out[c] = sat(f(c));
+            for (c, o) in out.iter_mut().enumerate() {
+                *o = sat(f(c));
             }
         };
         match self.mode {
@@ -153,7 +153,7 @@ impl Job {
                     let words = std::array::from_fn::<u64, 4, _>(|c| ((d[c] << 8) as u64) | u64::from(self.mm3[c]));
                     let product = std::array::from_fn::<u32, 4, _>(|c| high(words[c], (256 - sa) as u64) as u32);
                     self.mm3 = [product[1] & 0xff, product[2] >> 8, product[2] & 0xff, product[1] >> 8];
-                    return std::array::from_fn(|c| sat((s[c] * (sa + 1) >> 8) + i64::from(product[c])));
+                    return std::array::from_fn(|c| sat(((s[c] * (sa + 1)) >> 8) + i64::from(product[c])));
                 }
                 let e = ((a * sa) >> 8) as u64;
                 return std::array::from_fn(|c| {
@@ -172,7 +172,7 @@ impl Job {
                             if full {
                                 d[c] + s[c]
                             } else if mmx {
-                                d[c] + (s[c] * a >> 8)
+                                d[c] + ((s[c] * a) >> 8)
                             } else {
                                 lerp(d[c], t[c], a)
                             }

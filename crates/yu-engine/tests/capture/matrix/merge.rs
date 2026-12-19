@@ -38,9 +38,9 @@ fn core(lower: &mut [u8], upper: &[u8], d: i64) {
 
 fn dual(lower: &mut [u8], upper: &[u8], src: i64, dst: i64) {
     let u = i64::from(upper[3]);
-    let a1 = i64::from(lower[3]) * dst >> 8;
-    let t = (u + 1) * a1 >> 8;
-    let w = (u - t) * src >> 8;
+    let a1 = (i64::from(lower[3]) * dst) >> 8;
+    let t = ((u + 1) * a1) >> 8;
+    let w = ((u - t) * src) >> 8;
     let alpha = (a1 + w) & 255;
     for c in 0..3 {
         let old = i64::from(lower[c]);
@@ -53,7 +53,7 @@ fn dual(lower: &mut [u8], upper: &[u8], src: i64, dst: i64) {
 fn blend(lower: &mut [u8], upper: &[u8], second: bool, src: i64, dst: i64) {
     if src == 256 {
         let d = if second {
-            i64::from(lower[3]) * dst >> 8
+            (i64::from(lower[3]) * dst) >> 8
         } else {
             i64::from(lower[3])
         };
@@ -63,7 +63,7 @@ fn blend(lower: &mut [u8], upper: &[u8], second: bool, src: i64, dst: i64) {
     } else {
         let u = i64::from(upper[3]);
         let d = i64::from(lower[3]);
-        let w = (u - t1(d, u)) * src >> 8;
+        let w = ((u - t1(d, u)) * src) >> 8;
         let alpha = (d + w) & 255;
         let weight = t2(alpha, u) * src;
         for c in 0..3 {

@@ -102,8 +102,7 @@ impl TextureStore {
                     .cached
                     .result
                     .as_ref()
-                    .ok()
-                    .is_some_and(|texture| std::rc::Rc::strong_count(texture) == 1)
+                    .is_ok_and(|texture| std::rc::Rc::strong_count(texture) == 1)
             })
             .min_by(|(ka, a), (kb, b)| a.used.cmp(&b.used).then_with(|| ka.cmp(kb)))
             .map(|(key, _)| key.clone())

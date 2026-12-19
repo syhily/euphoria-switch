@@ -103,12 +103,12 @@ pub fn segments(payload: &[u8], codec: Codec) -> Vec<(u32, &[u8])> {
         if end > payload.len() {
             break;
         }
-        if op == 0x4d {
-            if let Ok(spans) = quoted_spans(codec, &payload[pos + 3..end]) {
-                for (start, quote_end) in spans {
-                    out.push((segment, &payload[pos + 3 + start..pos + 3 + quote_end]));
-                    segment += 1;
-                }
+        if op == 0x4d
+            && let Ok(spans) = quoted_spans(codec, &payload[pos + 3..end])
+        {
+            for (start, quote_end) in spans {
+                out.push((segment, &payload[pos + 3 + start..pos + 3 + quote_end]));
+                segment += 1;
             }
         }
         pos = end;

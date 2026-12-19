@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 use std::collections::BTreeSet;
-use std::sync::Arc;
+use std::rc::Rc;
 
 use rustc_hash::FxHashMap;
 use yu_format::Codec;
@@ -141,7 +141,7 @@ pub struct GfxState {
 
     pub(super) font_engine_families: Vec<Vec<u8>>,
 
-    pub screen_snapshots: BTreeMap<CopyId, std::sync::Arc<crate::frame::ScreenSnapshot>>,
+    pub screen_snapshots: BTreeMap<CopyId, Rc<crate::frame::ScreenSnapshot>>,
 
     pub(super) snapshot_layers_rev: u64,
 
@@ -157,7 +157,7 @@ pub struct GfxState {
     pub(super) screen_contract_key_builds: std::cell::Cell<u64>,
     pub(super) screen_contract_key_cache_hits: std::cell::Cell<u64>,
 
-    pub(super) last_screen_capture: Option<(u64, std::sync::Arc<crate::frame::ScreenSnapshot>)>,
+    pub(super) last_screen_capture: Option<(u64, Rc<crate::frame::ScreenSnapshot>)>,
 
     pub(super) windows_rev: u64,
     pub(super) windows_cache: std::cell::RefCell<Option<(u64, Vec<WindowState>)>>,
@@ -200,7 +200,7 @@ impl GfxState {
         self.invalidate_frame();
         self.config.viewport = viewport;
         if let Some(w0) = self.nodes.get_mut(&Self::w0()) {
-            Arc::make_mut(&mut w0.layer).kind = LayerKind::Group {
+            Rc::make_mut(&mut w0.layer).kind = LayerKind::Group {
                 size: Some(viewport_to_size(viewport)),
             };
         }

@@ -12,10 +12,9 @@ impl Model {
             .filter(|&i| self.layers[i].is_some())
             .map(|i| (self.z[i], self.created[i], i))
             .collect();
-        let group = self.screen_group.map(|group| {
+        let group = self.screen_group.inspect(|group| {
             let created = self.group_created;
             order.push((group.z, created, 4));
-            group
         });
         order.sort();
         for &(_, _, i) in &order {

@@ -51,7 +51,7 @@ pub(super) fn prepare_step(
     frame: u64,
     size: (usize, usize),
     step: Step,
-    mut model: Option<&mut Model>,
+    model: Option<&mut Model>,
 ) {
     let mut created = false;
     match step {
@@ -80,10 +80,8 @@ pub(super) fn prepare_step(
         }
         _ => {}
     }
-    if created {
-        if let Some(model) = model.as_deref_mut() {
-            model.flush_ea();
-        }
+    if created && let Some(model) = model {
+        model.flush_ea();
     }
 }
 

@@ -28,7 +28,16 @@ fn sample(fill: impl Fn(&mut [f64])) -> Vec<f64> {
 #[test]
 fn background_is_centered_and_unscaled() {
     let f = sample(|_| {});
-    let (x, y, zx, zy) = math3d_project(2, 2, 0, 800.0, 600.0, 0, 1.0, &|n| f[n as usize]);
+    let (x, y, zx, zy) = math3d_project(yu_vm::vm::handlers::helpers::Math3dProjection {
+        lno: 2,
+        lbg: 2,
+        parent: 0,
+        wsx: 800.0,
+        wsy: 600.0,
+        tip: 0,
+        pos_scale: 1.0,
+        f: &|n| f[n as usize],
+    });
     assert_eq!((x, y), (0.0, 0.0));
     assert_eq!((zx, zy), (100.0, 100.0));
 }
@@ -44,7 +53,16 @@ fn sprite_uses_layer_offset_center_and_zoom() {
 
         f[19] = 150.0;
     });
-    let (x, y, zx, zy) = math3d_project(6, 2, 0, 800.0, 600.0, 0, 1.0, &|n| f[n as usize]);
+    let (x, y, zx, zy) = math3d_project(yu_vm::vm::handlers::helpers::Math3dProjection {
+        lno: 6,
+        lbg: 2,
+        parent: 0,
+        wsx: 800.0,
+        wsy: 600.0,
+        tip: 0,
+        pos_scale: 1.0,
+        f: &|n| f[n as usize],
+    });
 
     assert_eq!((x, y), (300.0, 200.0));
     assert_eq!((zx, zy), (100.0, 100.0));
@@ -58,7 +76,16 @@ fn tip_branch_skips_perspective() {
         f[18] = 200.0;
         f[19] = 150.0;
     });
-    let (x, y, zx, zy) = math3d_project(6, 2, 0, 800.0, 600.0, 1, 1.0, &|n| f[n as usize]);
+    let (x, y, zx, zy) = math3d_project(yu_vm::vm::handlers::helpers::Math3dProjection {
+        lno: 6,
+        lbg: 2,
+        parent: 0,
+        wsx: 800.0,
+        wsy: 600.0,
+        tip: 1,
+        pos_scale: 1.0,
+        f: &|n| f[n as usize],
+    });
     assert_eq!((x, y), (10.0 - 200.0, 20.0 - 150.0));
     assert_eq!((zx, zy), (100.0, 100.0));
 }
@@ -103,7 +130,16 @@ fn game_build_math3d_difference_is_the_1_28_position_scale() {
         f
     };
     let project = |scale: f64| {
-        let (x, y, zx, zy) = math3d_project(1, 2, 0, 1024.0, 768.0, 0, scale, &|n| f[n as usize]);
+        let (x, y, zx, zy) = math3d_project(yu_vm::vm::handlers::helpers::Math3dProjection {
+            lno: 1,
+            lbg: 2,
+            parent: 0,
+            wsx: 1024.0,
+            wsy: 768.0,
+            tip: 0,
+            pos_scale: scale,
+            f: &|n| f[n as usize],
+        });
         [x, y, zx, zy].map(|v| (v * 1e6).round() / 1e6)
     };
     let evidence =
@@ -120,7 +156,16 @@ fn hd_build_scales_positions_by_1_28() {
         f[18] = 512.0;
         f[19] = 384.0;
     });
-    let (x, y, zx, zy) = math3d_project(1, 2, 0, 1024.0, 768.0, 1, 1.28, &|n| f[n as usize]);
+    let (x, y, zx, zy) = math3d_project(yu_vm::vm::handlers::helpers::Math3dProjection {
+        lno: 1,
+        lbg: 2,
+        parent: 0,
+        wsx: 1024.0,
+        wsy: 768.0,
+        tip: 1,
+        pos_scale: 1.28,
+        f: &|n| f[n as usize],
+    });
     assert!((x - 0.0).abs() < 1e-9, "x={x}");
     assert!((y - 0.0).abs() < 1e-9, "y={y}");
     assert_eq!((zx, zy), (100.0, 100.0));

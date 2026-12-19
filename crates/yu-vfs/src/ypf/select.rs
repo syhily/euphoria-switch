@@ -18,16 +18,26 @@ use crate::ypf::header::YpfParseStats;
 use crate::ypf::parse::parse_index;
 use crate::ypf::profile::YpfProfile;
 use crate::ypf::profile::index_len_for;
+pub(super) struct IndexRegion<'a> {
+    pub bytes: &'a [u8],
+    pub entry_count: u32,
+    pub dir_or_index: u32,
+    pub file_len: u64,
+}
+
 pub(super) fn select_layout(
-    block: &[u8],
+    region: IndexRegion<'_>,
     profiles: &[YpfProfile],
-    entry_count: u32,
-    dir_or_index: u32,
-    file_len: u64,
     codec: Codec,
     path: &Path,
     loose: bool,
 ) -> Result<LayoutOutcome, Diag> {
+    let IndexRegion {
+        bytes: block,
+        entry_count,
+        dir_or_index,
+        file_len,
+    } = region;
     let mut best: Option<Candidate> = None;
     let mut failures: Vec<String> = Vec::new();
 

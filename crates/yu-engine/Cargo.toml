@@ -30,3 +30,6 @@ time = { version = "0.3", features = ["local-offset"] }
 
 [dev-dependencies]
 yu-test-support = { path = "../yu-test-support" }
+
+[lints]
+workspace = true

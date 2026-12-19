@@ -2,7 +2,7 @@ mod compositor_frame;
 mod filter;
 
 use std::collections::BTreeMap;
-use std::sync::Arc;
+use std::rc::Rc;
 
 pub use compositor_frame::CompositorFrame;
 pub use filter::FilterMode;
@@ -155,16 +155,16 @@ impl FrozenFill {
 }
 
 #[inline]
-fn layers_same(a: &[Arc<Layer>], b: &[Arc<Layer>]) -> bool {
-    a.len() == b.len() && a.iter().zip(b).all(|(x, y)| Arc::ptr_eq(x, y) || x == y)
+fn layers_same(a: &[Rc<Layer>], b: &[Rc<Layer>]) -> bool {
+    a.len() == b.len() && a.iter().zip(b).all(|(x, y)| Rc::ptr_eq(x, y) || x == y)
 }
 
 #[inline]
 fn op_same(a: &crate::op::Op, b: &crate::op::Op) -> bool {
     match (a, b) {
-        (crate::op::Op::Layer(x), crate::op::Op::Layer(y)) => Arc::ptr_eq(x, y) || x == y,
+        (crate::op::Op::Layer(x), crate::op::Op::Layer(y)) => Rc::ptr_eq(x, y) || x == y,
         (crate::op::Op::Group(x), crate::op::Op::Group(y)) => {
-            (Arc::ptr_eq(&x.layer, &y.layer) || x.layer == y.layer) && x.offscreen == y.offscreen
+            (Rc::ptr_eq(&x.layer, &y.layer) || x.layer == y.layer) && x.offscreen == y.offscreen
         }
         _ => a == b,
     }
@@ -181,18 +181,18 @@ fn passes_same(a: &[Pass], b: &[Pass]) -> bool {
 }
 
 fn snapshots_same(
-    a: &BTreeMap<crate::layer::CopyId, Arc<ScreenSnapshot>>,
-    b: &BTreeMap<crate::layer::CopyId, Arc<ScreenSnapshot>>,
+    a: &BTreeMap<crate::layer::CopyId, Rc<ScreenSnapshot>>,
+    b: &BTreeMap<crate::layer::CopyId, Rc<ScreenSnapshot>>,
 ) -> bool {
     a.len() == b.len()
         && a.iter()
             .zip(b)
-            .all(|((ka, va), (kb, vb))| ka == kb && (Arc::ptr_eq(va, vb) || va == vb))
+            .all(|((ka, va), (kb, vb))| ka == kb && (Rc::ptr_eq(va, vb) || va == vb))
 }
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct ScreenSnapshot {
-    pub layers: Vec<Arc<Layer>>,
+    pub layers: Vec<Rc<Layer>>,
 
     pub passes: Vec<Pass>,
 
@@ -212,7 +212,7 @@ pub struct ScreenSnapshot {
 }
 
 impl ScreenSnapshot {
-    pub fn replay_layers(&self) -> Vec<Arc<Layer>> {
+    pub fn replay_layers(&self) -> Vec<Rc<Layer>> {
         let referenced: rustc_hash::FxHashSet<_> = self.layer_ids.iter().collect();
         let mut layers = Vec::with_capacity(referenced.len());
         layers.extend(

@@ -30,7 +30,7 @@ fn display_transform_maps_carrier_chars_and_rules() {
 fn base_cache_hits_by_layer_and_hash_and_forgets() {
     let mut text = TextComposer::new();
     text.set_base_cache_enabled(true);
-    let layer = LayerId::new(b"L".to_vec());
+    let layer = LayerId::new(b"L");
     let texture = Rc::new(Texture {
         width: 2,
         height: 1,
@@ -54,7 +54,7 @@ fn layout_cache_incremental_matches_full_rebake() {
     fn layout_of(glyphs: &[(&[u8], i64)], visible: usize) -> TextLayoutFrame {
         let shown = glyphs.iter().take(visible).collect::<Vec<_>>();
         TextLayoutFrame {
-            target: Some(LayerId::new(b"T".to_vec())),
+            target: Some(LayerId::new(b"T")),
             origin: (0, 0),
             style: TextStyle::default(),
             glyphs: shown
@@ -79,7 +79,7 @@ fn layout_cache_incremental_matches_full_rebake() {
     }
 
     let mut text = misans_composer();
-    let layer = LayerId::new(b"T".to_vec());
+    let layer = LayerId::new(b"T");
     let base = Texture {
         width: 48,
         height: 24,
@@ -132,7 +132,7 @@ fn layout_cache_incremental_matches_full_rebake() {
     for y in 0..dims.1 {
         for x in 0..dims.0 {
             let i = ((y * dims.0 + x) * 4) as usize;
-            if &rel[i..i + 4] != &reveal1[i..i + 4] {
+            if rel[i..i + 4] != reveal1[i..i + 4] {
                 bx0 = bx0.min(x);
                 by0 = by0.min(y);
                 bx1 = bx1.max(x + 1);
@@ -172,7 +172,7 @@ fn draws_incremental_reports_dirty_rect_covering_changes() {
     use yu_gfx::TextStyle;
 
     let mut text = misans_composer();
-    let layer = LayerId::new(b"T".to_vec());
+    let layer = LayerId::new(b"T");
     let base = Texture {
         width: 64,
         height: 24,
@@ -220,7 +220,7 @@ fn draws_incremental_reports_dirty_rect_covering_changes() {
     for y in 0..dims.1 {
         for x in 0..dims.0 {
             let i = ((y * dims.0 + x) * 4) as usize;
-            if &inc.texture.rgba[i..i + 4] != &first.texture.rgba[i..i + 4] {
+            if inc.texture.rgba[i..i + 4] != first.texture.rgba[i..i + 4] {
                 bx0 = bx0.min(x);
                 by0 = by0.min(y);
                 bx1 = bx1.max(x + 1);

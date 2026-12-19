@@ -38,10 +38,10 @@ impl Engine {
     }
 
     pub(super) fn finish_sound_prewarm(&mut self) {
-        if let Some(handle) = self.sound_prewarm.take() {
-            if handle.join().is_err() {
-                log::warn!(target: "yu-engine", "sound prewarm thread panicked");
-            }
+        if let Some(handle) = self.sound_prewarm.take()
+            && handle.join().is_err()
+        {
+            log::warn!(target: "yu-engine", "sound prewarm thread panicked");
         }
     }
 

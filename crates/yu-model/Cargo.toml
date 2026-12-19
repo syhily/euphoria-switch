@@ -16,3 +16,6 @@ path = "src/lib.rs"
 
 [dev-dependencies]
 yu-test-support = { path = "../yu-test-support" }
+
+[lints]
+workspace = true

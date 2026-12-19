@@ -32,9 +32,7 @@ impl Engine {
             (pts, device_ms)
         };
 
-        let Some(raw_pts_ms) = raw_pts_ms.or(if audio_track { Some(0.0) } else { None }) else {
-            return None;
-        };
+        let raw_pts_ms = raw_pts_ms.or(if audio_track { Some(0.0) } else { None })?;
         let measured = (raw_pts_ms - device_ms as f64).max(0.0);
         let Some((pts, at, _raw)) = self.movie_clock else {
             self.movie_clock = Some((measured, now_ms, raw_pts_ms));
@@ -112,10 +110,10 @@ impl Engine {
             asset: MOVIE_KEY.to_vec(),
             rect,
         }));
-        if let Some(spare) = spare_frame {
-            if let Some(host) = vm.movie_host_mut() {
-                host.recycle_frame_buffer(spare);
-            }
+        if let Some(spare) = spare_frame
+            && let Some(host) = vm.movie_host_mut()
+        {
+            host.recycle_frame_buffer(spare);
         }
     }
 }

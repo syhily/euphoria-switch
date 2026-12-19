@@ -111,11 +111,11 @@ impl Vm {
         if let Some(play) = self.movie_int_arg(params, &args, "PLAY") {
             let playing = play != 0;
             self.movie.playing = playing;
-            if let Some(host) = self.movie_host.as_mut() {
-                if let Err(d) = host.set_playing(playing) {
-                    let d = self.locate(d);
-                    self.report(d);
-                }
+            if let Some(host) = self.movie_host.as_mut()
+                && let Err(d) = host.set_playing(playing)
+            {
+                let d = self.locate(d);
+                self.report(d);
             }
         }
         self.emit_domain(Domain::Movie, cmd.name.clone(), args);

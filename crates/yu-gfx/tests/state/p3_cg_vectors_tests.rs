@@ -1,4 +1,4 @@
-use std::sync::Arc;
+use std::rc::Rc;
 
 use yu_gfx::error;
 use yu_gfx::layer::EngineValue;
@@ -172,7 +172,7 @@ fn p3_cg_vectors_match_0474_handler() {
     assert_eq!(after.pending_visible_dirty, before.pending_visible_dirty);
     assert_eq!(after.pending_alpha, before.pending_alpha);
     assert_eq!(after.pending_alpha_dirty, before.pending_alpha_dirty);
-    assert_eq!(after.pending_visible, false);
+    assert!(!after.pending_visible);
     assert_eq!(after.pending_alpha, 128);
 
     let mut st = state();
@@ -207,7 +207,7 @@ fn p3_cg_vectors_match_0474_handler() {
         let mut st = state();
         let a = layer_path("A");
         st.create_image(&a, TextureRef::SolidBlack1x1, Some(SizeU32 { width: 4, height: 4 }));
-        let layer = Arc::make_mut(&mut st.nodes.get_mut(&a).unwrap().layer);
+        let layer = Rc::make_mut(&mut st.nodes.get_mut(&a).unwrap().layer);
         layer.alpha = 200;
         let mut arg = ArgValue::new(a_slot, Value::Int(if op == 2 { -30 } else { 30 }));
         arg.offset = matches!(op, 1 | 2);
@@ -219,7 +219,7 @@ fn p3_cg_vectors_match_0474_handler() {
     let mut st = state();
     let a = layer_path("A");
     st.create_image(&a, TextureRef::SolidBlack1x1, Some(SizeU32 { width: 4, height: 4 }));
-    Arc::make_mut(&mut st.nodes.get_mut(&a).unwrap().layer).alpha = 200;
+    Rc::make_mut(&mut st.nodes.get_mut(&a).unwrap().layer).alpha = 200;
     let mut arg = ArgValue::new(a_slot, Value::Int(0));
     arg.compound = 4;
     st.apply_cg_parts(b"A", None, &[arg], 1, None, None);
@@ -228,7 +228,7 @@ fn p3_cg_vectors_match_0474_handler() {
     let mut st = state();
     let a = layer_path("A");
     st.create_image(&a, TextureRef::SolidBlack1x1, Some(SizeU32 { width: 4, height: 4 }));
-    Arc::make_mut(&mut st.nodes.get_mut(&a).unwrap().layer).alpha = 200;
+    Rc::make_mut(&mut st.nodes.get_mut(&a).unwrap().layer).alpha = 200;
     let arg = ArgValue::new(a_slot, Value::Float(30.7));
     st.apply_cg_parts(b"A", None, &[arg], 1, None, None);
     assert_eq!(st.nodes[&a].layer.pending_alpha, 30);

@@ -1,5 +1,5 @@
 use std::collections::BTreeMap;
-use std::sync::Arc;
+use std::rc::Rc;
 
 use yu_model::event::ArgValue;
 use yu_model::value::Value;
@@ -35,7 +35,7 @@ impl GfxState {
                 tinted_glyph: false,
             },
         );
-        let layer = Arc::make_mut(&mut self.nodes.get_mut(path).expect("empty file layer exists").layer);
+        let layer = Rc::make_mut(&mut self.nodes.get_mut(path).expect("empty file layer exists").layer);
         layer.texture = TextureRef::Snapshot(id);
         layer.fill = None;
 
@@ -143,7 +143,7 @@ impl GfxState {
         }
         self.create_image(path, texture, size);
         if let Some(node) = self.nodes.get_mut(path) {
-            std::sync::Arc::make_mut(&mut node.layer).z = 1;
+            std::rc::Rc::make_mut(&mut node.layer).z = 1;
         }
         true
     }

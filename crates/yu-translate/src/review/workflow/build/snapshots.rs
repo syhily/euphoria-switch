@@ -11,6 +11,9 @@ use crate::review::progress;
 use crate::review::proposals;
 use crate::review::storage::Store;
 
+type FileSnapshots = BTreeMap<String, BTreeMap<String, Vec<u8>>>;
+type PathSnapshots = (bool, Vec<String>, Vec<String>, FileSnapshots);
+
 pub(crate) fn collect_paths_and_snapshots(
     base: &str,
     head: &str,
@@ -18,14 +21,9 @@ pub(crate) fn collect_paths_and_snapshots(
     proposal: Option<&str>,
     root: &Path,
     store: &Store,
-) -> Result<(
-    bool,
-    Vec<String>,
-    Vec<String>,
-    BTreeMap<String, BTreeMap<String, Vec<u8>>>,
-)> {
+) -> Result<PathSnapshots> {
     let skipped = vec![];
-    let mut paths = git::paths(&opt, &base)?;
+    let mut paths = git::paths(opt, base)?;
     paths.extend(store.paths());
     let aux = opt.paths.iter().chain(&paths).any(|s| AUX.contains(&s.as_str()));
     if aux {

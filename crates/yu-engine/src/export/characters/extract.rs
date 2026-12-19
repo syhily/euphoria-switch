@@ -3,7 +3,6 @@ use crate::export::quoted_segments;
 use crate::export::scenarios::decode_text;
 use crate::export::scenarios::group_literals;
 use crate::export::scenarios::window_payload;
-#[allow(clippy::too_many_arguments)]
 pub(crate) fn extract_character_rows(
     script: &yu_format::script::ystb::DecodedScript,
     args: &[u8],
@@ -94,18 +93,18 @@ pub(crate) fn extract_choice_rows(
         if window.bytes[4..8] == [0, 0, 0, 0] {
             continue;
         }
-        if let Some(payload) = window_payload(&window.bytes, args) {
-            if let Some(raw) = quoted_segments(codec, payload).first() {
-                let (text, _) = decode_text(codec, tunnel, raw);
-                if !text.trim().is_empty() {
-                    rows.push([
-                        sid.to_string(),
-                        pc.to_string(),
-                        arg.to_string(),
-                        text,
-                        codec.as_str().to_string(),
-                    ]);
-                }
+        if let Some(payload) = window_payload(&window.bytes, args)
+            && let Some(raw) = quoted_segments(codec, payload).first()
+        {
+            let (text, _) = decode_text(codec, tunnel, raw);
+            if !text.trim().is_empty() {
+                rows.push([
+                    sid.to_string(),
+                    pc.to_string(),
+                    arg.to_string(),
+                    text,
+                    codec.as_str().to_string(),
+                ]);
             }
         }
         arg += 1;

@@ -1,42 +1,18 @@
-use std::collections::BTreeMap;
-use std::collections::HashMap;
-use std::rc::Rc;
-
-use yu_gfx::CompositorFrame;
 use yu_gfx::ImageAction;
 use yu_gfx::ImageOp;
-use yu_gfx::Layer;
 use yu_gfx::LayerId;
 use yu_gfx::TextureRef;
 
-use crate::core::TextureStore;
-use crate::wgpu::LayerSurfaces;
-use crate::wgpu::PipelineCache;
-use crate::wgpu::device::GpuContext;
+use super::PixelOpEnv;
 use crate::wgpu::passes::AuxPipeline;
-use crate::wgpu::passes::SurfaceWrites;
+use crate::wgpu::plan::image::SourceContext;
 use crate::wgpu::plan::image::finish_content;
 use crate::wgpu::plan::image::materialize;
 use crate::wgpu::plan::image::resolve_target_base;
 use crate::wgpu::surfaces::Content;
-use crate::wgpu::surfaces::Contents;
-use crate::wgpu::surfaces::TexRef;
-use crate::wgpu::textures::TargetSet;
-use crate::wgpu::textures::TextureCache;
 
-#[allow(clippy::too_many_arguments)]
 pub(crate) fn apply_transition_ops(
-    ctx: &GpuContext,
-    frame: &CompositorFrame,
-    layers: &HashMap<&LayerId, &Layer>,
-    textures: &mut TextureStore,
-    gpu: &mut TextureCache,
-    pipelines: &mut PipelineCache,
-    targets: &mut TargetSet,
-    surfaces: &mut LayerSurfaces,
-    contents: &mut Contents,
-    bases: &mut BTreeMap<(LayerId, u64), Rc<TexRef>>,
-    writes: &mut SurfaceWrites<'_>,
+    env: &mut PixelOpEnv<'_, '_>,
     target: &LayerId,
     image: &ImageOp,
     source: Content,
@@ -44,6 +20,20 @@ pub(crate) fn apply_transition_ops(
     source3: Option<Content>,
     target_fallback: Option<&TextureRef>,
 ) -> Result<bool, String> {
+    let PixelOpEnv {
+        ctx,
+        frame,
+        layers,
+        textures,
+        gpu,
+        pipelines,
+        targets,
+        surfaces,
+        contents,
+        bases,
+        writes,
+        ..
+    } = env;
     {
         let is_t2 = matches!(&image.action, ImageAction::Other("transition2"));
         let anchored = is_t2
@@ -56,14 +46,18 @@ pub(crate) fn apply_transition_ops(
             let base_content = match contents.get(target).cloned() {
                 Some(content) => content,
                 None => resolve_target_base(
-                    ctx,
-                    frame,
-                    layers,
-                    textures,
-                    gpu,
-                    targets,
+                    &mut SourceContext {
+                        ctx,
+                        frame,
+                        layers,
+                        textures,
+                        gpu,
+                        targets,
+                        surfaces,
+                        contents,
+                        bases,
+                    },
                     target,
-                    bases,
                     target_fallback,
                     image.target_base.as_ref(),
                     None,
@@ -122,14 +116,18 @@ pub(crate) fn apply_transition_ops(
             let target_base = match contents.get(target).cloned() {
                 Some(content) => content,
                 None => resolve_target_base(
-                    ctx,
-                    frame,
-                    layers,
-                    textures,
-                    gpu,
-                    targets,
+                    &mut SourceContext {
+                        ctx,
+                        frame,
+                        layers,
+                        textures,
+                        gpu,
+                        targets,
+                        surfaces,
+                        contents,
+                        bases,
+                    },
                     target,
-                    bases,
                     target_fallback,
                     image.target_base.as_ref(),
                     None,

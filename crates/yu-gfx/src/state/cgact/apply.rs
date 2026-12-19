@@ -148,15 +148,13 @@ impl GfxState {
         ]
         .iter()
         .any(|name| active.contains(name));
-        if !raw_region {
-            if let Some(size) = self.layer_surface_size(&source) {
-                let max_x = f64::from(size.width.saturating_sub(1));
-                let max_y = f64::from(size.height.saturating_sub(1));
-                x = x.map(|v| v.round().clamp(0.0, max_x));
-                y = y.map(|v| v.round().clamp(0.0, max_y));
-                x2 = x2.map(|v| v.round().clamp(0.0, max_x));
-                y2 = y2.map(|v| v.round().clamp(0.0, max_y));
-            }
+        if !raw_region && let Some(size) = self.layer_surface_size(&source) {
+            let max_x = f64::from(size.width.saturating_sub(1));
+            let max_y = f64::from(size.height.saturating_sub(1));
+            x = x.map(|v| v.round().clamp(0.0, max_x));
+            y = y.map(|v| v.round().clamp(0.0, max_y));
+            x2 = x2.map(|v| v.round().clamp(0.0, max_x));
+            y2 = y2.map(|v| v.round().clamp(0.0, max_y));
         }
 
         let sx = find_f64(&params, "SX").or_else(|| find_f64(&params, "FSX").map(|v| v / 100.0));
@@ -237,32 +235,32 @@ impl GfxState {
                     name
                 };
                 if let Some(action) = image_action(name) {
-                    self.cgact_image(
+                    self.cgact_image(crate::op::ImageOpInput {
                         name,
                         action,
-                        &source,
-                        paths[1].clone(),
+                        source: source.clone(),
+                        target: paths[1].clone(),
                         set,
                         set2,
-                        set_str.map(|b| b.to_vec()),
+                        set_str: set_str.map(|b| b.to_vec()),
                         sx,
                         sy,
                         x,
                         y,
                         x2,
                         y2,
-                        uses_fixed_region,
-                    );
+                        region_from_fixed: uses_fixed_region,
+                    });
                     return;
                 }
             }
             None => {}
         }
-        if selected.is_none() {
-            if let Some(n) = bno {
-                self.select_style_slot(n);
-                return;
-            }
+        if selected.is_none()
+            && let Some(n) = bno
+        {
+            self.select_style_slot(n);
+            return;
         }
 
         if !params.is_empty() {

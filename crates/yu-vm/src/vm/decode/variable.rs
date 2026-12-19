@@ -39,7 +39,6 @@ impl Vm {
     }
 
     #[inline]
-
     pub(crate) fn var_shape_into(
         &self,
         var: VarRef,

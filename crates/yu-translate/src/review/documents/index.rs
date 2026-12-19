@@ -103,8 +103,10 @@ impl Index {
         Self::from_sources(sources, None)
     }
     pub(crate) fn from_sources(mut sources: BTreeMap<String, String>, checks_fallback: Option<&str>) -> Result<Self> {
-        let mut index = Self::default();
-        index.checks_fallback = checks_fallback.map(str::to_owned);
+        let mut index = Self {
+            checks_fallback: checks_fallback.map(str::to_owned),
+            ..Self::default()
+        };
         let legacy = sources.contains_key("docs/translate/style-guide.md");
         if legacy {
             for name in files() {
@@ -141,7 +143,7 @@ impl Index {
             ensure!(!index.scenes.is_empty(), "scenes.md is missing segment index");
         }
         let contract = index.sources.get(&source_path("checks.md")).map(String::as_str);
-        let Some(raw) = contract.or(checks_fallback.as_deref()) else {
+        let Some(raw) = contract.or(checks_fallback) else {
             bail!("checks.md is missing mechanical check contract");
         };
         index.contract.parse(raw)?;

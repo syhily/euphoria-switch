@@ -16,8 +16,10 @@ use crate::screen_copy_table;
 #[test]
 pub(super) fn normal_runtime_prefetch_retries_deferred_image_op_without_preload() {
     let source = SharedMem::new(Codec::Cp932);
-    let mut tuning = yu_render::core::RenderTuning::default();
-    tuning.prefetch = true;
+    let tuning = yu_render::core::RenderTuning {
+        prefetch: true,
+        ..yu_render::core::RenderTuning::default()
+    };
     let mut store = TextureStore::new_with_tuning(
         Box::new(source.clone()),
         Codec::Cp932,
@@ -93,8 +95,10 @@ pub(super) fn normal_runtime_prefetch_retries_deferred_image_op_without_preload(
 #[test]
 pub(super) fn normal_runtime_prefetch_missing_asset_recovery_without_preload() {
     let source = SharedMem::new(Codec::Cp932);
-    let mut tuning = yu_render::core::RenderTuning::default();
-    tuning.prefetch = true;
+    let tuning = yu_render::core::RenderTuning {
+        prefetch: true,
+        ..yu_render::core::RenderTuning::default()
+    };
     let mut store = TextureStore::new_with_tuning(
         Box::new(source.clone()),
         Codec::Cp932,

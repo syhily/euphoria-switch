@@ -50,7 +50,7 @@ impl SoundState {
             }
 
             let gain = volume_gain(self.effective_for_key(id));
-            mix_layer(
+            mix_layer(MixLayerInput {
                 layer,
                 gain,
                 out,
@@ -58,18 +58,17 @@ impl SoundState {
                 out_rate,
                 channels,
                 allow_decode,
-                &self.rt_silence_samples,
-            );
+                rt_silence: &self.rt_silence_samples,
+            });
         }
 
         self.movie.borrow_mut().render(out, out_rate, channels);
 
-        if self.capture_active.load(std::sync::atomic::Ordering::Relaxed) {
-            if let Ok(mut slot) = self.debug_capture.lock() {
-                if let Some(buffer) = slot.as_mut() {
-                    buffer.extend_from_slice(out);
-                }
-            }
+        if self.capture_active.load(std::sync::atomic::Ordering::Relaxed)
+            && let Ok(mut slot) = self.debug_capture.lock()
+            && let Some(buffer) = slot.as_mut()
+        {
+            buffer.extend_from_slice(out);
         }
 
         let mut clipped = 0u64;
@@ -93,16 +92,28 @@ fn note_rt_silence(counter: &std::sync::atomic::AtomicU64, frames: usize, channe
     );
 }
 
-fn mix_layer(
-    layer: &Layer,
+struct MixLayerInput<'a> {
+    layer: &'a Layer,
     gain: f32,
-    out: &mut [f32],
+    out: &'a mut [f32],
     frames: usize,
     out_rate: u32,
     channels: usize,
     allow_decode: bool,
-    rt_silence: &std::sync::atomic::AtomicU64,
-) {
+    rt_silence: &'a std::sync::atomic::AtomicU64,
+}
+
+fn mix_layer(input: MixLayerInput<'_>) {
+    let MixLayerInput {
+        layer,
+        gain,
+        out,
+        frames,
+        out_rate,
+        channels,
+        allow_decode,
+        rt_silence,
+    } = input;
     if !layer.state().audible() || layer.paused() {
         return;
     }

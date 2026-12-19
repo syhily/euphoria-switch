@@ -32,9 +32,9 @@ impl FilterKind {
 }
 
 pub fn blend_state(mode: BlendMode) -> Option<wgpu::BlendState> {
-    pub use wgpu::BlendComponent;
-    pub use wgpu::BlendFactor;
-    pub use wgpu::BlendOperation;
+    pub(crate) use wgpu::BlendComponent;
+    pub(crate) use wgpu::BlendFactor;
+    pub(crate) use wgpu::BlendOperation;
 
     let color = |src_factor, dst_factor, operation| BlendComponent {
         src_factor,

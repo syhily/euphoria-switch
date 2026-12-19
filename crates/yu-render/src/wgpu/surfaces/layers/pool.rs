@@ -27,13 +27,13 @@ impl LayerSurfaces {
         if bytes > MAX_SURFACE_BYTES {
             return Err(format!("gpu.surface.too_large {width}x{height}"));
         }
-        if let Some(list) = self.pool.get_mut(&(width, height)) {
-            if let Some(tex) = list.pop() {
-                self.pooled_bytes = self.pooled_bytes.saturating_sub(tex.bytes());
-                self.stats.reused += 1;
-                self.checked_out.push(Rc::clone(&tex));
-                return Ok(tex);
-            }
+        if let Some(list) = self.pool.get_mut(&(width, height))
+            && let Some(tex) = list.pop()
+        {
+            self.pooled_bytes = self.pooled_bytes.saturating_sub(tex.bytes());
+            self.stats.reused += 1;
+            self.checked_out.push(Rc::clone(&tex));
+            return Ok(tex);
         }
         if self.live_bytes() + bytes > MAX_SURFACE_TOTAL_BYTES {
             self.drop_pool();
@@ -44,10 +44,8 @@ impl LayerSurfaces {
                 ));
             }
         }
-        let ctx_checked = ctx
-            .check_dimensions(width, height, what)
+        ctx.check_dimensions(width, height, what)
             .map_err(|diag| diag.code.to_string())?;
-        let _ = ctx_checked;
         let descriptor = wgpu::TextureDescriptor {
             texture_binding_view_dimension: None,
             label: Some(what),

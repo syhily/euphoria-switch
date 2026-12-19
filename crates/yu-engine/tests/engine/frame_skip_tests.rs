@@ -6,9 +6,11 @@ use yu_test_support::evidence;
 fn skip_reuses_output_and_preserves_the_dirty_frame() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../game");
     let project = Project::discover(&root, None).unwrap();
-    let mut opts = EngineOptions::default();
-    opts.backend = Backend::Soft;
-    opts.render = true;
+    let opts = EngineOptions {
+        backend: Backend::Soft,
+        render: true,
+        ..EngineOptions::default()
+    };
     let mut engine = Engine::new(project, opts).unwrap();
     engine.tick().unwrap();
     let before_frame = engine.last_frame.as_ref().unwrap().frame;
@@ -83,9 +85,11 @@ fn decoder_table_matches_the_real_decoder_on_every_command() {
     };
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../game");
     let project = Project::discover(&root, None).unwrap();
-    let mut opts = EngineOptions::default();
-    opts.backend = Backend::Soft;
-    opts.render = false;
+    let opts = EngineOptions {
+        backend: Backend::Soft,
+        render: false,
+        ..EngineOptions::default()
+    };
     let engine = Engine::new(project, opts).unwrap();
     let table = engine.vm.as_ref().unwrap().tables().boot.yscm.format.clone();
     let commands = children(&sdk, "commands");

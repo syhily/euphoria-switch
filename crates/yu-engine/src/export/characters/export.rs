@@ -17,7 +17,8 @@ use crate::export::read_optional;
 use crate::export::scenarios::decode_text;
 use crate::export::text_quoted_segments;
 use crate::project::CODEC;
-#[allow(clippy::too_many_arguments)]
+
+type CharacterRows = (Vec<[String; 8]>, Vec<[String; 5]>);
 pub(crate) fn export_characters(
     source: &dyn DataSource,
     scripts: &[u32],
@@ -29,7 +30,7 @@ pub(crate) fn export_characters(
     out: &Path,
     report: &mut ExportReport,
     profile: Option<&TextProfile>,
-) -> Result<(Vec<[String; 8]>, Vec<[String; 5]>), Failure> {
+) -> Result<CharacterRows, Failure> {
     let origin = b"yu-cli export characters";
     let Some(profile) = profile else {
         return Ok((Vec::new(), Vec::new()));
@@ -50,76 +51,76 @@ pub(crate) fn export_characters(
     if let Some(path) = profile.char_def.as_deref() {
         let codec = profile.codec.unwrap_or(fallback_codec);
         let encoded = codec.encode_lossy(path);
-        if let Ok(key_bytes) = LookupKey::new(&encoded, CODEC) {
-            if source.exists(&key_bytes) {
-                let bytes = source
-                    .open(&key_bytes)
-                    .map_err(|e| Failure::runtime(format!("failed to read {path}: {e}")))?;
-                let mut rows = Vec::new();
-                let call_suffix = {
-                    let mut parts = name_api.rsplit('.');
-                    let last = parts.next().unwrap_or(name_api);
-                    parts
-                        .next()
-                        .map_or_else(|| last.to_string(), |prev| format!("{prev}.{last}"))
-                };
-                let call_needle = format!("{}(", call_suffix.to_ascii_uppercase());
-                let mut row_index = 0usize;
-                for raw in bytes.split(|b| *b == b'\n') {
-                    let raw = raw.strip_suffix(b"\r").unwrap_or(raw);
-                    if raw.is_empty() {
-                        continue;
-                    }
-                    let plain_tunnel = if codec == yu_format::Codec::Cp932 { tunnel } else { None };
-                    let (text, _) = decode_text(codec, plain_tunnel, raw);
-                    let trimmed = text.trim_start_matches('\u{feff}').trim_start();
-                    if trimmed.is_empty()
-                        || trimmed.starts_with("//")
-                        || trimmed.starts_with("/*")
-                        || trimmed.starts_with('*')
-                        || trimmed.starts_with('#')
-                    {
-                        continue;
-                    }
-                    let is_call = text.to_ascii_uppercase().contains(&call_needle);
-                    if !is_call
-                        && (trimmed.starts_with('\\')
-                            || trimmed.starts_with('@')
-                            || trimmed.contains('[')
-                            || trimmed.contains(']'))
-                    {
-                        continue;
-                    }
-                    let (display, name) = if is_call {
-                        let args = text_quoted_segments(raw);
-                        let decode = |index: usize| {
-                            args.get(index)
-                                .map(|part| decode_text(codec, plain_tunnel, part).0)
-                                .unwrap_or_default()
-                        };
-                        (decode(match_arg), decode(name_arg))
-                    } else {
-                        (text.clone(), text)
+        if let Ok(key_bytes) = LookupKey::new(&encoded, CODEC)
+            && source.exists(&key_bytes)
+        {
+            let bytes = source
+                .open(&key_bytes)
+                .map_err(|e| Failure::runtime(format!("failed to read {path}: {e}")))?;
+            let mut rows = Vec::new();
+            let call_suffix = {
+                let mut parts = name_api.rsplit('.');
+                let last = parts.next().unwrap_or(name_api);
+                parts
+                    .next()
+                    .map_or_else(|| last.to_string(), |prev| format!("{prev}.{last}"))
+            };
+            let call_needle = format!("{}(", call_suffix.to_ascii_uppercase());
+            let mut row_index = 0usize;
+            for raw in bytes.split(|b| *b == b'\n') {
+                let raw = raw.strip_suffix(b"\r").unwrap_or(raw);
+                if raw.is_empty() {
+                    continue;
+                }
+                let plain_tunnel = if codec == yu_format::Codec::Cp932 { tunnel } else { None };
+                let (text, _) = decode_text(codec, plain_tunnel, raw);
+                let trimmed = text.trim_start_matches('\u{feff}').trim_start();
+                if trimmed.is_empty()
+                    || trimmed.starts_with("//")
+                    || trimmed.starts_with("/*")
+                    || trimmed.starts_with('*')
+                    || trimmed.starts_with('#')
+                {
+                    continue;
+                }
+                let is_call = text.to_ascii_uppercase().contains(&call_needle);
+                if !is_call
+                    && (trimmed.starts_with('\\')
+                        || trimmed.starts_with('@')
+                        || trimmed.contains('[')
+                        || trimmed.contains(']'))
+                {
+                    continue;
+                }
+                let (display, name) = if is_call {
+                    let args = text_quoted_segments(raw);
+                    let decode = |index: usize| {
+                        args.get(index)
+                            .map(|part| decode_text(codec, plain_tunnel, part).0)
+                            .unwrap_or_default()
                     };
-                    if display.is_empty() {
-                        continue;
-                    }
-                    rows.push([
-                        "base".to_string(),
-                        path.to_string(),
-                        row_index.to_string(),
-                        display,
-                        name,
-                        "-1".into(),
-                        "-".into(),
-                        codec.as_str().to_string(),
-                    ]);
-                    row_index += 1;
+                    (decode(match_arg), decode(name_arg))
+                } else {
+                    (text.clone(), text)
+                };
+                if display.is_empty() {
+                    continue;
                 }
-                if !rows.is_empty() {
-                    variants.push("base".to_string());
-                    all_rows.extend(rows);
-                }
+                rows.push([
+                    "base".to_string(),
+                    path.to_string(),
+                    row_index.to_string(),
+                    display,
+                    name,
+                    "-1".into(),
+                    "-".into(),
+                    codec.as_str().to_string(),
+                ]);
+                row_index += 1;
+            }
+            if !rows.is_empty() {
+                variants.push("base".to_string());
+                all_rows.extend(rows);
             }
         }
     }

@@ -87,11 +87,11 @@ impl Vm {
                 }
                 "G_INT" | "G_INT2" | "G_INT3" | "G_INT4" | "G_FLT" | "G_FLT2" | "G_FLT3" | "G_FLT4" | "G_STR"
                 | "G_STR2" | "G_STR3" | "G_STR4" => {
-                    if group_slot.is_none() {
-                        if let Ok(v) = self.eval_window(st, w) {
-                            group_slot = Some(Self::group_of_name(name));
-                            args.push(ArgValue::new(w.rec.kind, v));
-                        }
+                    if group_slot.is_none()
+                        && let Ok(v) = self.eval_window(st, w)
+                    {
+                        group_slot = Some(Self::group_of_name(name));
+                        args.push(ArgValue::new(w.rec.kind, v));
                     }
                 }
                 _ => {

@@ -66,22 +66,6 @@ pub fn compose_window_arg(comp: u16, value: Value) -> (Value, bool) {
     (value, matches!(comp, 1 | 2))
 }
 
-#[allow(dead_code)]
-pub(crate) fn coerce_param(name: &str, v: Value) -> Value {
-    if name.starts_with("PFLT") || name.starts_with("RFLT") {
-        Value::Float(v.as_f64().unwrap_or(0.0))
-    } else if name.starts_with("PSTR") || name.starts_with("RSTR") {
-        match v {
-            Value::Str(_) => v,
-            other => Value::Str(other.to_event_repr().into_bytes()),
-        }
-    } else if name.starts_with("PINT") || name.starts_with("RINT") {
-        Value::Int(v.as_int().unwrap_or_else(|| v.as_f64().unwrap_or(0.0) as i64))
-    } else {
-        v
-    }
-}
-
 pub fn compound(code: u8, cur: &Value, rhs: &Value) -> Result<Value, yu_diag::Diag> {
     let converted;
     let rhs = match (cur, rhs) {
@@ -97,7 +81,7 @@ pub fn compound(code: u8, cur: &Value, rhs: &Value) -> Result<Value, yu_diag::Di
         2 => cur.sub(rhs)?,
         3 => cur.mul(rhs)?,
         4 | 5 => compound_div_rem(code, cur, rhs)?,
-        6 | 7 | 8 => compound_bitwise(code, cur, rhs)?,
+        6..=8 => compound_bitwise(code, cur, rhs)?,
         other => {
             return Err(diag::fatal(
                 code::rt::CMD_SLOT,
@@ -143,16 +127,16 @@ pub(super) fn compound_div_rem(code: u8, cur: &Value, rhs: &Value) -> Result<Val
 }
 
 pub(super) fn compound_bitwise(code: u8, cur: &Value, rhs: &Value) -> Result<Value, yu_diag::Diag> {
-    if let Value::Float(c) = cur {
-        if let Some(r) = rhs.as_f64() {
-            let (a, b) = (crate::value::trunc_f64_to_i64(*c), crate::value::trunc_f64_to_i64(r));
-            let v = match code {
-                6 => a & b,
-                7 => a | b,
-                _ => a ^ b,
-            };
-            return Ok(Value::Float(v as f64));
-        }
+    if let Value::Float(c) = cur
+        && let Some(r) = rhs.as_f64()
+    {
+        let (a, b) = (crate::value::trunc_f64_to_i64(*c), crate::value::trunc_f64_to_i64(r));
+        let v = match code {
+            6 => a & b,
+            7 => a | b,
+            _ => a ^ b,
+        };
+        return Ok(Value::Float(v as f64));
     }
     match code {
         6 => cur.bitand(rhs),

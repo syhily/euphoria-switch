@@ -98,7 +98,7 @@ impl Index {
             .fold(BTreeMap::<String, String>::new(), |mut out, (k, w)| {
                 out.entry(k)
                     .and_modify(|v| {
-                        v.push_str("；");
+                        v.push('；');
                         v.push_str(&w);
                     })
                     .or_insert(w);

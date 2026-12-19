@@ -152,9 +152,7 @@ impl Engine {
                     .filter_map(|item| item.trim().parse::<u64>().ok())
                     .collect::<HashSet<u64>>()
             }),
-            frame_dump_all: std::env::var("EUPHORIA_FRAME_DUMP_FRAMES")
-                .ok()
-                .is_some_and(|value| value.trim() == "all"),
+            frame_dump_all: std::env::var("EUPHORIA_FRAME_DUMP_FRAMES").is_ok_and(|value| value.trim() == "all"),
             trace_dropped: 0,
             main_finished: false,
             restart_requested: false,

@@ -13,7 +13,7 @@ pub struct IconImage {
 const MAX_EXE_BYTES: u64 = 64 * 1024 * 1024;
 
 #[must_use]
-pub fn load_icon(root: &Path) -> Option<IconImage> {
+pub(super) fn load_icon(root: &Path) -> Option<IconImage> {
     let mut exes: Vec<(u64, PathBuf)> = std::fs::read_dir(root)
         .ok()?
         .filter_map(Result::ok)
@@ -231,7 +231,7 @@ fn icon_from_pe(data: &[u8]) -> Option<IconImage> {
         return None;
     }
     let mut candidates: Vec<(u32, u16, u16)> = groups.iter().flat_map(|(_, bytes)| parse_icon_group(bytes)).collect();
-    candidates.sort_by(|a, b| icon_rank(*a).cmp(&icon_rank(*b)));
+    candidates.sort_by_key(|a| icon_rank(*a));
     for (_, _, id) in candidates {
         let Some((_, bytes)) = icons.iter().find(|(icon_id, _)| *icon_id == u32::from(id)) else {
             continue;

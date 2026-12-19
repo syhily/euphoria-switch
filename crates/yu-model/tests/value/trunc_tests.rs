@@ -12,7 +12,7 @@ fn trunc_f64_to_i64_follows_the_x87_integer_indefinite_rule() {
     assert_eq!(trunc_f64_to_i64(-1.9), -1);
     assert_eq!(trunc_f64_to_i64(9_223_372_036_854_775_808.0), i64::MIN);
     assert_eq!(trunc_f64_to_i64(-9_223_372_036_854_775_808.0), i64::MIN);
-    assert_eq!(trunc_f64_to_i64(-9_223_372_036_854_775_809.0e0), i64::MIN);
+    assert_eq!(trunc_f64_to_i64(-9.223_372_036_854_776e18), i64::MIN);
     assert_eq!(trunc_f64_to_i64(f64::NAN), i64::MIN);
     assert_eq!(trunc_f64_to_i64(f64::INFINITY), i64::MIN);
     assert_eq!(trunc_f64_to_i64(f64::NEG_INFINITY), i64::MIN);

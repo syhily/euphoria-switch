@@ -51,12 +51,12 @@ impl Project {
     }
 
     pub(crate) fn push_loose(&self, mount: &mut Mount) -> Result<(), Failure> {
-        if let Some(dir) = &self.loose {
-            if dir.is_dir() {
-                mount.push(Box::new(DirSource::open(dir, CODEC).map_err(|d| {
-                    Failure::runtime(format!("failed to open {}: {d}", dir.display()))
-                })?));
-            }
+        if let Some(dir) = &self.loose
+            && dir.is_dir()
+        {
+            mount.push(Box::new(DirSource::open(dir, CODEC).map_err(|d| {
+                Failure::runtime(format!("failed to open {}: {d}", dir.display()))
+            })?));
         }
         Ok(())
     }

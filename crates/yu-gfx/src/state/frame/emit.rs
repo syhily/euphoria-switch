@@ -1,4 +1,4 @@
-use std::sync::Arc;
+use std::rc::Rc;
 
 use crate::frame::Clear;
 use crate::layer::Layer;
@@ -97,7 +97,7 @@ impl GfxState {
                     out.push(op);
                 } else {
                     out.push(Op::Group(crate::op::GroupDraw {
-                        layer: Arc::clone(&node.layer),
+                        layer: Rc::clone(&node.layer),
                         offscreen: id.clone(),
                     }));
                 }
@@ -173,7 +173,7 @@ impl GfxState {
                             out.push(op);
                         } else {
                             out.push(Op::Group(crate::op::GroupDraw {
-                                layer: Arc::clone(&node.layer),
+                                layer: Rc::clone(&node.layer),
                                 offscreen: id.clone(),
                             }));
                         }
@@ -193,45 +193,45 @@ impl GfxState {
         }
     }
 
-    pub(crate) fn op_for_layer<'a>(&'a self, layer: &'a Arc<Layer>, cache: &mut ProbeCache<'a>) -> Op {
+    pub(crate) fn op_for_layer<'a>(&'a self, layer: &'a Rc<Layer>, cache: &mut ProbeCache<'a>) -> Op {
         if !layer.parts.is_empty() {
-            let mut l = Arc::clone(layer);
-            Arc::make_mut(&mut l).set_texture_status(LayerStatus::Unimplemented("gfx.parts.unsupported"));
+            let mut l = Rc::clone(layer);
+            Rc::make_mut(&mut l).set_texture_status(LayerStatus::Unimplemented("gfx.parts.unsupported"));
             return Op::Layer(l);
         }
 
-        if let Some(t) = &layer.transition {
-            if let (Some(fade), Some(tid)) = (t.fade_value(), t.tid.as_ref()) {
-                let from = layer.texture.clone();
-                let to = self.transition_pair(tid, cache);
-                if let Some(to) = to {
-                    let mut l = Arc::clone(layer);
-                    Arc::make_mut(&mut l).set_texture_status(LayerStatus::Executable);
+        if let Some(t) = &layer.transition
+            && let (Some(fade), Some(tid)) = (t.fade_value(), t.tid.as_ref())
+        {
+            let from = layer.texture.clone();
+            let to = self.transition_pair(tid, cache);
+            if let Some(to) = to {
+                let mut l = Rc::clone(layer);
+                Rc::make_mut(&mut l).set_texture_status(LayerStatus::Executable);
 
-                    let to_base = self.transition_mask_base(tid, cache);
+                let to_base = self.transition_mask_base(tid, cache);
 
-                    let mask_transform = if to_base.is_some() {
-                        self.transition_mask_transform(tid, cache)
-                    } else {
-                        MaskTransform::default()
-                    };
-                    return Op::Transition(TransitionDraw {
-                        from,
-                        to: Some(to),
-                        to_base,
-                        fade,
-                        t: t.t,
-                        ta: t.ta,
-                        tid: t.tid.clone(),
-                        from_layer: Some(layer.id.clone()),
-                        to_layer: Some(tid.clone()),
-                        mask_transform,
-                        layer: l,
-                    });
-                }
+                let mask_transform = if to_base.is_some() {
+                    self.transition_mask_transform(tid, cache)
+                } else {
+                    MaskTransform::default()
+                };
+                return Op::Transition(TransitionDraw {
+                    from,
+                    to: Some(to),
+                    to_base,
+                    fade,
+                    t: t.t,
+                    ta: t.ta,
+                    tid: t.tid.clone(),
+                    from_layer: Some(layer.id.clone()),
+                    to_layer: Some(tid.clone()),
+                    mask_transform,
+                    layer: l,
+                });
             }
         }
 
-        Op::Layer(Arc::clone(layer))
+        Op::Layer(Rc::clone(layer))
     }
 }

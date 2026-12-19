@@ -64,11 +64,11 @@ pub(crate) fn apply_scale_op(
                 },
                 region,
             });
-            if let Some(key) = &key {
-                if let Some(hit) = image_cache.get(key) {
-                    st.texture_overrides.insert(target.clone(), hit.clone());
-                    return Ok(true);
-                }
+            if let Some(key) = &key
+                && let Some(hit) = image_cache.get(key)
+            {
+                st.texture_overrides.insert(target.clone(), hit.clone());
+                return Ok(true);
             }
 
             let source = image_source_surface(

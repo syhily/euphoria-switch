@@ -14,3 +14,6 @@ opus-pure = { version = "0.2.5", default-features = false }
 
 [dev-dependencies]
 yu-test-support = { path = "../yu-test-support" }
+
+[lints]
+workspace = true

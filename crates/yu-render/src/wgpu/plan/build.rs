@@ -6,7 +6,7 @@ mod offscreen_ops;
 mod phases;
 mod screen_ops;
 mod texture_ops;
-use offscreen_ops::plan_offscreen_pass_ops;
+pub(crate) use offscreen_ops::plan_offscreen_pass_ops;
 use phases::build_frame_phases;
 use screen_ops::plan_screen_pass_ops;
 use texture_ops::plan_texture_pass_ops;
@@ -15,7 +15,6 @@ use std::collections::BTreeMap;
 use std::collections::BTreeSet;
 use std::collections::HashMap;
 use std::rc::Rc;
-use std::sync::Arc;
 
 use yu_diag::Diag;
 use yu_gfx::CompositorFrame;
@@ -39,6 +38,7 @@ use crate::wgpu::plan::TextUploads;
 use crate::wgpu::plan::merge::MergePatches;
 use crate::wgpu::plan::merge::SnapshotDedupKey;
 use crate::wgpu::plan::merge::dead_full_writes;
+use crate::wgpu::plan::text::TextPassInput;
 use crate::wgpu::plan::text::apply_text;
 use crate::wgpu::surfaces::Contents;
 use crate::wgpu::surfaces::LayerSurfaces;
@@ -46,30 +46,69 @@ use crate::wgpu::surfaces::TexRef;
 use crate::wgpu::textures::TargetSet;
 use crate::wgpu::textures::TextureCache;
 use crate::wgpu::textures::Vertex;
-#[allow(clippy::too_many_arguments)]
-pub(in crate::wgpu) fn plan(
-    ctx: &GpuContext,
-    frame: &CompositorFrame,
-    reads: &PlanReads,
-    textures: &mut TextureStore,
-    gpu: &mut TextureCache,
-    pipelines: &mut PipelineCache,
-    targets: &mut TargetSet,
-    surfaces: &mut LayerSurfaces,
-    text_uploads: &mut TextUploads,
-    source_text_uploads: &mut TextUploads,
-    backbuffer: Option<&Surface>,
-    backbuffer_gpu: &mut Option<(u64, u64)>,
-    screen_surface: Option<&TexRef>,
-    text: &mut TextComposer,
-    text_gpu: &mut Option<crate::wgpu::text_gpu::TextGpuRenderer>,
-    force_bilinear_scale: bool,
-    tuning: crate::core::RenderTuning,
-) -> Result<(FramePlan, RenderReport, RenderPhases), Diag> {
+pub(crate) struct PlanInput<'a> {
+    pub(crate) ctx: &'a GpuContext,
+    pub(crate) frame: &'a CompositorFrame,
+    pub(crate) reads: &'a PlanReads,
+    pub(crate) textures: &'a mut TextureStore,
+    pub(crate) gpu: &'a mut TextureCache,
+    pub(crate) pipelines: &'a mut PipelineCache,
+    pub(crate) targets: &'a mut TargetSet,
+    pub(crate) surfaces: &'a mut LayerSurfaces,
+    pub(crate) text_uploads: &'a mut TextUploads,
+    pub(crate) source_text_uploads: &'a mut TextUploads,
+    pub(crate) backbuffer: Option<&'a Surface>,
+    pub(crate) backbuffer_gpu: &'a mut Option<(u64, u64)>,
+    pub(crate) screen_surface: Option<&'a TexRef>,
+    pub(crate) text: &'a mut TextComposer,
+    pub(crate) text_gpu: &'a mut Option<crate::wgpu::text_gpu::TextGpuRenderer>,
+    pub(crate) force_bilinear_scale: bool,
+    pub(crate) tuning: crate::core::RenderTuning,
+}
+
+pub(crate) struct PassOpsInput<'a> {
+    pub(crate) acc: &'a mut Accum,
+    pub(crate) bases: &'a mut BTreeMap<(LayerId, u64), Rc<TexRef>>,
+    pub(crate) contents: &'a Contents,
+    pub(crate) ctx: &'a GpuContext,
+    pub(crate) frame: &'a CompositorFrame,
+    pub(crate) gpu: &'a mut TextureCache,
+    pub(crate) layer_index: &'a HashMap<&'a LayerId, &'a Layer>,
+    pub(crate) passes: &'a mut Vec<crate::wgpu::passes::PlannedPass>,
+    pub(crate) pipelines: &'a mut PipelineCache,
+    pub(crate) targets: &'a mut TargetSet,
+    pub(crate) textures: &'a mut TextureStore,
+    pub(crate) trace_geometry: &'a bool,
+    pub(crate) transition_bind_groups: &'a mut Vec<wgpu::BindGroup>,
+    pub(crate) transition_buffers: &'a mut Vec<wgpu::Buffer>,
+    pub(crate) vertices: &'a mut Vec<Vertex>,
+    pub(crate) views: &'a mut BTreeMap<u64, wgpu::TextureView>,
+}
+
+pub(crate) fn plan(input: PlanInput<'_>) -> Result<(FramePlan, RenderReport, RenderPhases), Diag> {
+    let PlanInput {
+        ctx,
+        frame,
+        reads,
+        textures,
+        gpu,
+        pipelines,
+        targets,
+        surfaces,
+        text_uploads,
+        source_text_uploads,
+        backbuffer,
+        backbuffer_gpu,
+        screen_surface,
+        text,
+        text_gpu,
+        force_bilinear_scale,
+        tuning,
+    } = input;
     let started = std::time::Instant::now();
     let mut vertices: Vec<Vertex> = Vec::new();
     let mut passes = Vec::new();
-    let plan_layers: &[Arc<Layer>] = frame.active_layers.as_deref().unwrap_or(frame.layers.as_slice());
+    let plan_layers: &[Rc<Layer>] = frame.active_layers.as_deref().unwrap_or(frame.layers.as_slice());
     let live_ids: rustc_hash::FxHashSet<&LayerId> = frame.layers.iter().map(|layer| &layer.id).collect();
     {
         targets.prune_composites(&live_ids, pipelines);
@@ -109,23 +148,23 @@ pub(in crate::wgpu) fn plan(
     let force_materialize =
         sync_layers_and_force_materialize(&mut chain_index, &mut contents, frame, plan_layers, surfaces, targets);
     let layer_index: HashMap<&LayerId, &Layer> = plan_layers.iter().map(|layer| (&layer.id, layer.as_ref())).collect();
-    prepare_deferred_targets(
-        &mut aux,
-        &mut contents,
+    prepare_deferred_targets(defer_plan::DeferredTargetsInput {
+        aux: &mut aux,
+        contents: &mut contents,
         ctx,
-        &mut keepalive,
-        &layer_index,
-        &mut passes,
+        keepalive: &mut keepalive,
+        layer_index: &layer_index,
+        passes: &mut passes,
         pipelines,
         reads,
         surfaces,
         targets,
-        &mut textures_map,
-        &mut transition_bind_groups,
-        &mut transition_buffers,
-        &mut vertices,
-        &mut views,
-    )?;
+        textures_map: &mut textures_map,
+        transition_bind_groups: &mut transition_bind_groups,
+        transition_buffers: &mut transition_buffers,
+        vertices: &mut vertices,
+        views: &mut views,
+    })?;
     let dead_writes = dead_full_writes(frame);
     let mut snapshot_dedup: BTreeMap<SnapshotDedupKey, Rc<TexRef>> = BTreeMap::new();
     let mut merge_patches = MergePatches::for_frame(frame);
@@ -133,44 +172,51 @@ pub(in crate::wgpu) fn plan(
     let mut copy_ops = 0;
     let mut copy_time = std::time::Duration::ZERO;
     let mark_ops = started.elapsed();
-    plan_texture_pass_ops(
-        &mut acc,
-        &mut aux,
-        backbuffer,
-        backbuffer_gpu,
-        &mut bases,
-        &mut chain_index,
-        &mut contents,
-        &mut copy_ops,
-        &mut copy_time,
-        ctx,
-        &dead_writes,
-        force_bilinear_scale,
-        &force_materialize,
-        frame,
-        gpu,
-        &mut image_ops,
-        &mut keepalive,
-        &layer_index,
-        &mut merge_patches,
-        &mut passes,
-        pipelines,
-        reads,
-        screen_surface,
-        &mut snapshot_dedup,
-        source_text_uploads,
-        surfaces,
-        targets,
-        text,
-        textures,
-        &mut textures_map,
-        &timing,
-        &mut transition_bind_groups,
-        &mut transition_buffers,
-        tuning,
-        &mut vertices,
-        &mut views,
-    );
+    {
+        let mut pass_writes = crate::wgpu::passes::SurfaceWrites {
+            passes: &mut passes,
+            vertices: &mut vertices,
+            aux: &mut aux,
+            transition: &mut transition_bind_groups,
+            transition_buffers: &mut transition_buffers,
+            views: &mut views,
+            textures: &mut textures_map,
+            keepalive: &mut keepalive,
+        };
+        plan_texture_pass_ops(
+            &mut texture_ops::TexturePassEnv {
+                acc: &mut acc,
+                backbuffer,
+                backbuffer_gpu,
+                bases: &mut bases,
+                chain_index: &mut chain_index,
+                contents: &mut contents,
+                copy_ops: &mut copy_ops,
+                copy_time: &mut copy_time,
+                ctx,
+                dead_writes: &dead_writes,
+                force_bilinear_scale,
+                force_materialize: &force_materialize,
+                frame,
+                gpu,
+                image_ops: &mut image_ops,
+                layer_index: &layer_index,
+                merge_patches: &mut merge_patches,
+                pipelines,
+                reads,
+                screen_surface,
+                snapshot_dedup: &mut snapshot_dedup,
+                source_text_uploads,
+                surfaces,
+                targets,
+                text,
+                textures,
+                timing,
+                tuning,
+            },
+            &mut pass_writes,
+        );
+    }
     let t_ops = started.elapsed() - mark_ops;
     let mark_text = started.elapsed();
     text.begin_frame_stats();
@@ -178,62 +224,62 @@ pub(in crate::wgpu) fn plan(
         gpu_text.begin_frame();
     }
     let mut text_jobs: Vec<crate::wgpu::text_gpu::TextGpuJob> = Vec::new();
-    let (text_cpu_base_us, text_cpu_info, text_gpu_stats) = apply_text(
+    let (text_cpu_base_us, text_cpu_info, text_gpu_stats) = apply_text(TextPassInput {
         ctx,
         frame,
-        &layer_index,
+        layers: &layer_index,
         textures,
         gpu,
         pipelines,
         surfaces,
-        &mut contents,
-        &mut bases,
+        contents: &mut contents,
+        bases: &mut bases,
         text_uploads,
         text,
-        &mut acc,
+        acc: &mut acc,
         targets,
         text_gpu,
-        &mut text_jobs,
+        text_jobs: &mut text_jobs,
         tuning,
-    );
+    });
     let text_stats = text.take_frame_stats();
     let mark_text_done = started.elapsed();
-    plan_offscreen_pass_ops(
-        &mut acc,
-        &mut bases,
-        &contents,
+    plan_offscreen_pass_ops(PassOpsInput {
+        acc: &mut acc,
+        bases: &mut bases,
+        contents: &contents,
         ctx,
         frame,
         gpu,
-        &layer_index,
-        &mut passes,
+        layer_index: &layer_index,
+        passes: &mut passes,
         pipelines,
         targets,
         textures,
-        &trace_geometry,
-        &mut transition_bind_groups,
-        &mut transition_buffers,
-        &mut vertices,
-        &views,
-    )?;
-    plan_screen_pass_ops(
-        &mut acc,
-        &mut bases,
-        &contents,
+        trace_geometry: &trace_geometry,
+        transition_bind_groups: &mut transition_bind_groups,
+        transition_buffers: &mut transition_buffers,
+        vertices: &mut vertices,
+        views: &mut views,
+    })?;
+    plan_screen_pass_ops(PassOpsInput {
+        acc: &mut acc,
+        bases: &mut bases,
+        contents: &contents,
         ctx,
         frame,
         gpu,
-        &layer_index,
-        &mut passes,
+        layer_index: &layer_index,
+        passes: &mut passes,
         pipelines,
         targets,
         textures,
-        &trace_geometry,
-        &mut transition_bind_groups,
-        &mut transition_buffers,
-        &mut vertices,
-        &mut views,
-    )?;
+        trace_geometry: &trace_geometry,
+        transition_bind_groups: &mut transition_bind_groups,
+        transition_buffers: &mut transition_buffers,
+        vertices: &mut vertices,
+        views: &mut views,
+    })?;
     let t_text = mark_text_done - mark_text;
     surfaces.retain_failed_image_prefixes(&acc.failed_targets);
     drop(merge_patches);
@@ -242,21 +288,21 @@ pub(in crate::wgpu) fn plan(
     let missing_assets = textures.issues();
     let total = started.elapsed();
     let stats = surfaces.stats();
-    let phases = build_frame_phases(
+    let phases = build_frame_phases(phases::FramePhasesInput {
         copy_ops,
         copy_time,
         image_ops,
-        &stats,
+        stats: &stats,
         t_ops,
         t_text,
         text_cpu_base_us,
-        &text_cpu_info,
-        &text_gpu_stats,
-        &text_stats,
+        text_cpu_info: &text_cpu_info,
+        text_gpu_stats: &text_gpu_stats,
+        text_stats: &text_stats,
         timing,
         total,
-        &textures,
-    );
+        textures,
+    });
     if timing {
         log::trace!(
             target : "yu-render",
@@ -281,4 +327,4 @@ pub(in crate::wgpu) fn plan(
         phases,
     ))
 }
-pub(in crate::wgpu) use reads::plan_reads;
+pub(crate) use reads::plan_reads;

@@ -14,13 +14,15 @@ impl FrozenSurface {
         profile: crate::surface::scale::ScaleProfile,
     ) -> Self {
         let src = self.canvas();
-        if let Self::Fill(fill) = &mut self {
-            if !linear && fill.covered == src && region.is_none() {
-                fill.canvas = size;
-                fill.covered = size;
-                fill.display = size;
-                return self;
-            }
+        if let Self::Fill(fill) = &mut self
+            && !linear
+            && fill.covered == src
+            && region.is_none()
+        {
+            fill.canvas = size;
+            fill.covered = size;
+            fill.display = size;
+            return self;
         }
         let full = [0, 0, i64::from(src.width) - 1, i64::from(src.height) - 1];
         let rect = region.map(|r| r.map(i64::from)).unwrap_or(full);

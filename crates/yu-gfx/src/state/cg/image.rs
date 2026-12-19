@@ -1,4 +1,4 @@
-use std::sync::Arc;
+use std::rc::Rc;
 
 use crate::error;
 use crate::layer::EngineValue;
@@ -8,22 +8,34 @@ use crate::layer::SizeU32;
 use crate::layer::TextureRef;
 use crate::state::GfxState;
 use crate::state::params::apply_layer_params;
+pub(super) struct CgImageRequest<'a> {
+    pub path: &'a LayerId,
+    pub existing: Option<bool>,
+    pub file: Option<TextureRef>,
+    pub empty_file: bool,
+    pub dir_shaped_file: bool,
+    pub params: &'a [(std::rc::Rc<str>, EngineValue, bool)],
+    pub compound: &'a [(std::rc::Rc<str>, u8)],
+}
+
 impl GfxState {
-    pub(super) fn apply_cg_image(
-        &mut self,
-        path: &LayerId,
-        existing: Option<bool>,
-        file: Option<TextureRef>,
-        empty_file: bool,
-        dir_shaped_file: bool,
-        params: &[(std::rc::Rc<str>, EngineValue, bool)],
-        compound: &[(std::rc::Rc<str>, u8)],
-    ) {
-        if let Some(TextureRef::Asset(key)) = &file {
-            if !key.is_empty() && !self.preloaded.contains(key) {
-                self.preloaded.insert(key.clone());
-                self.preload_pending.insert(key.clone());
-            }
+    pub(super) fn apply_cg_image(&mut self, input: CgImageRequest<'_>) {
+        let CgImageRequest {
+            path,
+            existing,
+            file,
+            empty_file,
+            dir_shaped_file,
+            params,
+            compound,
+        } = input;
+        let (empty_file, dir_shaped_file) = (empty_file, dir_shaped_file);
+        if let Some(TextureRef::Asset(key)) = &file
+            && !key.is_empty()
+            && !self.preloaded.contains(key)
+        {
+            self.preloaded.insert(key.clone());
+            self.preload_pending.insert(key.clone());
         }
 
         if existing.is_none() {
@@ -56,7 +68,7 @@ impl GfxState {
                 let texture = file.clone().expect("file checked above");
                 self.create_image(path, texture, None);
                 if empty_file {
-                    let layer = Arc::make_mut(
+                    let layer = Rc::make_mut(
                         &mut self
                             .nodes
                             .get_mut(path)
@@ -78,7 +90,7 @@ impl GfxState {
             };
             let resets_size = empty_file || matches!(&texture, TextureRef::Asset(_));
             if let Some(node) = self.nodes.get_mut(path) {
-                let layer = Arc::make_mut(&mut node.layer);
+                let layer = Rc::make_mut(&mut node.layer);
                 layer.texture = texture;
 
                 layer.display_rect = None;
@@ -117,7 +129,7 @@ impl GfxState {
         let (diags, prev_z, new_z, alpha_changed) = {
             let node = self.nodes.get_mut(path).expect("layer just ensured");
             let prev = (node.layer.alpha > 0, node.layer.z);
-            let diags = apply_layer_params(Arc::make_mut(&mut node.layer), params, compound, false, copy_rect);
+            let diags = apply_layer_params(Rc::make_mut(&mut node.layer), params, compound, false, copy_rect);
             (diags, prev.1, node.layer.z, (node.layer.alpha > 0) != prev.0)
         };
         let z_reordered = has_z && self.reinsert_z_tail(path, prev_z, new_z);
@@ -128,12 +140,10 @@ impl GfxState {
             self.push_diag("CG", d);
         }
 
-        if dir_shaped_file {
-            if let Some(node) = self.nodes.get_mut(path) {
-                let layer = Arc::make_mut(&mut node.layer);
-                if layer.fill.is_none() {
-                    layer.fill = Some([0, 0, 0, 0]);
-                }
+        if dir_shaped_file && let Some(node) = self.nodes.get_mut(path) {
+            let layer = Rc::make_mut(&mut node.layer);
+            if layer.fill.is_none() {
+                layer.fill = Some([0, 0, 0, 0]);
             }
         }
         if empty_file {

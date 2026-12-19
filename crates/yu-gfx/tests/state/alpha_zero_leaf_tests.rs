@@ -1,4 +1,4 @@
-use std::sync::Arc;
+use std::rc::Rc;
 
 use yu_gfx::layer::EngineValue;
 use yu_gfx::layer::LayerId;
@@ -64,9 +64,9 @@ fn root_order_tracks_removal_recreation_and_hidden_leaves() {
     state.remove_subtree(&root);
     assert_eq!(roots(&state), initial);
     state.create_image(&root, TextureRef::SolidBlack1x1, None);
-    Arc::make_mut(&mut state.nodes.get_mut(&root).unwrap().layer).alpha = 0;
+    Rc::make_mut(&mut state.nodes.get_mut(&root).unwrap().layer).alpha = 0;
     assert_eq!(roots(&state), initial);
-    Arc::make_mut(&mut state.nodes.get_mut(&root).unwrap().layer).alpha = 256;
+    Rc::make_mut(&mut state.nodes.get_mut(&root).unwrap().layer).alpha = 256;
     assert!(roots(&state).contains(&root));
 }
 
@@ -80,7 +80,7 @@ fn snapshot_replay_keeps_referenced_layers_in_draw_order() {
     assert!(snapshot.layers.iter().any(|l| l.id == hidden));
     let replay = snapshot.replay_layers();
     assert_eq!(replay.iter().map(|l| &l.id).collect::<Vec<_>>(), [&bottom, &top]);
-    assert!(replay.iter().all(|l| Arc::ptr_eq(l, &state.nodes[&l.id].layer)));
+    assert!(replay.iter().all(|l| Rc::ptr_eq(l, &state.nodes[&l.id].layer)));
 }
 
 #[test]
@@ -105,7 +105,7 @@ fn alpha_zero_leaf_is_not_drawn_until_revealed() {
     );
     assert!(frame.layers.iter().any(|l| l.id == shown));
 
-    Arc::make_mut(&mut state.nodes.get_mut(&hidden).expect("layer").layer).alpha = 256;
+    Rc::make_mut(&mut state.nodes.get_mut(&hidden).expect("layer").layer).alpha = 256;
     state.invalidate_order(&hidden);
     let frame = state.frame();
     let ops = screen_layer_ids(&frame);

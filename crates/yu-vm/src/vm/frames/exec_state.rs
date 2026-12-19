@@ -11,7 +11,9 @@ pub struct ExecState {
     pub text_line: i64,
 
     pub next_voice: i64,
+    #[allow(clippy::vec_box)]
     pub frames: Vec<Box<GosubFrame>>,
+    #[allow(clippy::vec_box)]
     pub(crate) free_frames: Vec<Box<GosubFrame>>,
     pub(crate) str_pool: Vec<Vec<u8>>,
     pub if_stack: Vec<IfFrame>,

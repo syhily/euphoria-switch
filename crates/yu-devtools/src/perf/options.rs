@@ -135,7 +135,7 @@ pub fn parse_args(mut args: impl Iterator<Item = String>) -> Options {
     opts
 }
 
-pub fn print_help() {
+pub(super) fn print_help() {
     println!(
         "euphoria-perf <game-root> [--scenario a,b] [--long] [--shots] [--vm-profile|--aot-profile|--native-profile] [--render-profile] [--graphics-profile]\n\
          \x20             [--out dir] [--baseline file] [--save-baseline file] [--strict]\n\

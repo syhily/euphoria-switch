@@ -1,7 +1,7 @@
+use std::rc::Rc;
 mod ymv;
 
 use std::collections::BTreeMap;
-use std::sync::Arc;
 
 use crate::frame::Clear;
 use crate::frame::ColorSpace;
@@ -60,9 +60,9 @@ impl GfxState {
         self.subtitle_overlay.as_ref()
     }
 
-    pub(crate) fn subtitle_layer_arc(overlay: &SubtitleOverlay) -> Arc<Layer> {
-        Arc::new(Layer {
-            id: LayerId::new(b":/SUBTITLE".to_vec()),
+    pub(crate) fn subtitle_layer_arc(overlay: &SubtitleOverlay) -> Rc<Layer> {
+        Rc::new(Layer {
+            id: LayerId::new(b":/SUBTITLE"),
             seq: 0,
             z: i64::MAX,
             alpha: 256,
@@ -107,8 +107,8 @@ impl GfxState {
         f.filter = self.config.filter;
         f.image_probe_order.clone_from(&self.config.image_probe_order);
         f.color_space = ColorSpace::GammaEncodedSrgb8;
-        let layer = Arc::new(Layer {
-            id: LayerId::new(b":/MOVIE".to_vec()),
+        let layer = Rc::new(Layer {
+            id: LayerId::new(b":/MOVIE"),
             seq: 0,
             z: 0,
             alpha: 256,
@@ -144,13 +144,13 @@ impl GfxState {
             param_status: LayerStatus::Executable,
             extra: BTreeMap::new(),
         });
-        f.layers.push(Arc::clone(&layer));
+        f.layers.push(Rc::clone(&layer));
         let mut pass = Pass::new(PassTarget::Screen);
         pass.ops.push(Op::Layer(layer));
 
         if let Some(sub) = &self.subtitle_overlay {
             let sub_layer = Self::subtitle_layer_arc(sub);
-            f.layers.push(Arc::clone(&sub_layer));
+            f.layers.push(Rc::clone(&sub_layer));
             pass.ops.push(Op::Layer(sub_layer));
         }
         f.passes.push(pass);

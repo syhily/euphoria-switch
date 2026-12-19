@@ -16,10 +16,10 @@ use crate::vm::vars::VmAccess;
 impl Vm {
     pub(crate) fn decoded_window(&mut self, payload: &[u8]) -> Result<Rc<[crate::expr::RawInstr]>, Diag> {
         let key = window_hash(payload);
-        if let Some(bucket) = self.decode_cache.get(&key) {
-            if let Some(hit) = bucket.iter().find(|entry| entry.payload == payload) {
-                return Ok(Rc::clone(&hit.instrs));
-            }
+        if let Some(bucket) = self.decode_cache.get(&key)
+            && let Some(hit) = bucket.iter().find(|entry| entry.payload == payload)
+        {
+            return Ok(Rc::clone(&hit.instrs));
         }
         let decoded: Rc<[crate::expr::RawInstr]> = crate::expr::decode(payload)?.into();
         if self.decode_cache_entries >= DECODE_CACHE_CAP {
@@ -38,10 +38,10 @@ impl Vm {
         if let Some(value) = &w.const_value {
             return Ok(value.clone());
         }
-        if let Some(expr) = w.int_expr {
-            if let Some(value) = self.eval_int_expr(expr) {
-                return Ok(Value::Int(value));
-            }
+        if let Some(expr) = w.int_expr
+            && let Some(value) = self.eval_int_expr(expr)
+        {
+            return Ok(Value::Int(value));
         }
         if let Some(simple) = w.simple {
             let codec = self.script_codec;
@@ -71,10 +71,10 @@ impl Vm {
         if let Some(value) = &w.const_value {
             return value.to_int_param();
         }
-        if let Some(expr) = w.int_expr {
-            if let Some(value) = self.eval_int_expr(expr) {
-                return Ok(value);
-            }
+        if let Some(expr) = w.int_expr
+            && let Some(value) = self.eval_int_expr(expr)
+        {
+            return Ok(value);
         }
         if let Some(simple) = w.simple {
             let codec = self.script_codec;

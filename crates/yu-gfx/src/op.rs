@@ -1,6 +1,5 @@
+use std::rc::Rc;
 mod image_action;
-
-use std::sync::Arc;
 
 pub use image_action::ImageAction;
 
@@ -15,14 +14,14 @@ use crate::transition::TransitionDraw;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct GroupDraw {
-    pub layer: Arc<Layer>,
+    pub layer: Rc<Layer>,
 
     pub offscreen: crate::layer::LayerId,
 }
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Op {
-    Layer(Arc<Layer>),
+    Layer(Rc<Layer>),
 
     Group(GroupDraw),
 
@@ -64,7 +63,7 @@ pub enum OpStatus {
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct MaskDraw {
-    pub layer: Arc<Layer>,
+    pub layer: Rc<Layer>,
 
     pub mask: LayerId,
 }
@@ -247,4 +246,31 @@ pub struct ImageOp {
 
     pub resize_base: Option<(u32, u32)>,
     pub status: OpStatus,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct ImageOpInput<'a> {
+    pub name: &'a str,
+    pub action: ImageAction,
+    pub source: LayerId,
+    pub target: Option<LayerId>,
+    pub set: Option<EngineValue>,
+    pub set2: Option<EngineValue>,
+    pub set_str: Option<Vec<u8>>,
+    pub sx: Option<f64>,
+    pub sy: Option<f64>,
+    pub x: Option<f64>,
+    pub y: Option<f64>,
+    pub x2: Option<f64>,
+    pub y2: Option<f64>,
+    pub region_from_fixed: bool,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct ImageOpLogMeta {
+    pub explicit_target: bool,
+    pub executable: bool,
+    pub flag_effect: Option<bool>,
+    pub scaled_size: Option<SizeU32>,
+    pub scale_source_alpha: bool,
 }

@@ -76,10 +76,11 @@ impl Vm {
                         let span = builder.add_str(&bytes)?;
                         return Some(Plan::DeclareStrLit { var, span });
                     }
-                    if let Some(src) = crate::expr::single_value_var(&instrs) {
-                        if src.space == VarSpace::Dollar && src.id >= self.sys_count {
-                            return Some(Plan::DeclareStrVar { dst: var, src });
-                        }
+                    if let Some(src) = crate::expr::single_value_var(&instrs)
+                        && src.space == VarSpace::Dollar
+                        && src.id >= self.sys_count
+                    {
+                        return Some(Plan::DeclareStrVar { dst: var, src });
                     }
                     if let Some((start, len)) = self.compile_str_expr_checked(&instrs, builder) {
                         return Some(Plan::DeclareStrParts { var, start, len });
@@ -121,10 +122,11 @@ impl Vm {
                     let span = builder.add_str(&bytes)?;
                     return Some(Plan::LetStrLit { var, span });
                 }
-                if let Some(src) = crate::expr::single_value_var(&rhs_instrs) {
-                    if src.space == VarSpace::Dollar && src.id >= self.sys_count {
-                        return Some(Plan::LetStrVar { dst: var, src });
-                    }
+                if let Some(src) = crate::expr::single_value_var(&rhs_instrs)
+                    && src.space == VarSpace::Dollar
+                    && src.id >= self.sys_count
+                {
+                    return Some(Plan::LetStrVar { dst: var, src });
                 }
                 if let Some((start, len)) = self.compile_str_expr_checked(&rhs_instrs, builder) {
                     return Some(Plan::LetStrParts { var, start, len });

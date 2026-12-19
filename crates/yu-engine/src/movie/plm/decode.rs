@@ -66,10 +66,10 @@ impl PlmMovieHost {
         }
         let mut used = 0u32;
         while used < budget {
-            if let Some(time) = self.frame_time {
-                if time + self.frame_interval > target {
-                    break;
-                }
+            if let Some(time) = self.frame_time
+                && time + self.frame_interval > target
+            {
+                break;
             }
             match plm.decode_video() {
                 Some(frame) => {

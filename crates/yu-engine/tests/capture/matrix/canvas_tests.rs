@@ -85,7 +85,7 @@ fn empty_canvas_composites_opaque_like_job_0x65() {
         ("A", Value::Int(128)),
     ])]);
     gfx.consume_events(&[VmEvent::FrameEnd { frame: 1 }]);
-    let layer = gfx.layer(&yu_gfx::LayerId::new(b":/W0/L".to_vec())).unwrap();
+    let layer = gfx.layer(&yu_gfx::LayerId::new(b":/W0/L")).unwrap();
     assert!(!layer.alpha_aware, "FILE='' keeps the transparency flag clear");
     assert!(
         matches!(layer.texture, yu_gfx::TextureRef::Snapshot(_)),
@@ -110,7 +110,7 @@ fn empty_canvas_composites_opaque_like_job_0x65() {
         ],
     )]);
     gfx.consume_events(&[VmEvent::FrameEnd { frame: 2 }]);
-    assert_eq!(gfx.layer(&yu_gfx::LayerId::new(b":/W0/L".to_vec())).unwrap().alpha, 256);
+    assert_eq!(gfx.layer(&yu_gfx::LayerId::new(b":/W0/L")).unwrap().alpha, 256);
     let mut runner = Runner::new(false);
     let out = runner.soft.render_frame(&gfx.frame());
     check_report(&out.report).unwrap();

@@ -11,7 +11,6 @@ use yu_engine::engine::FrameReport;
 use yu_format::json::Value as Json;
 use yu_render::core::RenderPhases;
 #[test]
-
 fn replay_clock_checks_time_fields() {
     assert_eq!(replay_clock("01:02:03").unwrap().minute, 2);
 
@@ -21,7 +20,6 @@ fn replay_clock_checks_time_fields() {
 }
 
 #[test]
-
 fn report_identifies_budget_and_backend_for_semantic_comparisons() {
     let defaults = build_report(&[], &parse_args(std::iter::empty()));
 
@@ -43,7 +41,6 @@ fn report_identifies_budget_and_backend_for_semantic_comparisons() {
 }
 
 #[test]
-
 fn native_profile_reports_mode_and_rejects_command_tracing() {
     let report = build_report(&[], &parse_args(["--native-profile".to_string()].into_iter()));
 
@@ -57,7 +54,6 @@ fn native_profile_reports_mode_and_rejects_command_tracing() {
 }
 
 #[test]
-
 fn native_report_ranks_sites_and_checks_chain_totals() {
     let mut sample = yu_vm::vm::NativeProfile::default();
 
@@ -101,7 +97,6 @@ fn native_report_ranks_sites_and_checks_chain_totals() {
 }
 
 #[test]
-
 fn tick_peak_uses_one_frame_and_excludes_post_tick_asset_sweep() {
     let mut stats = StepStats::new("close-0", false, false, 0);
 
@@ -151,7 +146,6 @@ fn tick_peak_uses_one_frame_and_excludes_post_tick_asset_sweep() {
 }
 
 #[test]
-
 fn render_phases_exclude_reused_frames_and_keep_peak_sample() {
     let mut stats = StepStats::new("test", false, false, 0);
 

@@ -1,4 +1,4 @@
-use std::sync::Arc;
+use std::rc::Rc;
 
 use yu_model::event::ArgValue;
 use yu_model::value::Value;
@@ -21,14 +21,12 @@ impl GfxState {
         if !node.accepts_fast_cg(is_dir) {
             return FastCg::Miss;
         }
-        if let [arg] = args {
-            if let Some(name) = self.cg_names.get(usize::from(arg.slot)).and_then(Option::as_ref) {
-                if matches!(&**name, "LINT" | "LINT2") {
-                    if let Value::Int(value) = arg.value {
-                        return node.set_number(name, value);
-                    }
-                }
-            }
+        if let [arg] = args
+            && let Some(name) = self.cg_names.get(usize::from(arg.slot)).and_then(Option::as_ref)
+            && matches!(&**name, "LINT" | "LINT2")
+            && let Value::Int(value) = arg.value
+        {
+            return node.set_number(name, value);
         }
         let prev_alpha = node.layer.alpha;
         let prev_pending_visible = (node.layer.pending_visible, node.layer.pending_visible_dirty);
@@ -104,7 +102,7 @@ impl GfxState {
         }
         let next_seq = needs_z_reinsert.then(|| self.next_seq());
         let node = self.nodes.get_mut(&layer_id).expect("node verified present above");
-        let layer = Arc::make_mut(&mut node.layer);
+        let layer = Rc::make_mut(&mut node.layer);
         (layer.pending_visible, layer.pending_visible_dirty) = pending_visible;
         (layer.pending_alpha, layer.pending_alpha_dirty) = pending_alpha;
         layer.transform.x = x;

@@ -1,5 +1,5 @@
 use std::collections::BTreeMap;
-use std::sync::Arc;
+use std::rc::Rc;
 
 use crate::layer::CopyId;
 use crate::layer::TextureRef;
@@ -12,7 +12,7 @@ impl GfxState {
     }
 
     pub(crate) fn indirect_readers<'a>(
-        screens: &'a BTreeMap<CopyId, Arc<crate::frame::ScreenSnapshot>>,
+        screens: &'a BTreeMap<CopyId, Rc<crate::frame::ScreenSnapshot>>,
         copies: &'a [CopyOp],
         images: &'a [ImageOp],
     ) -> impl Iterator<Item = CopyId> + 'a {

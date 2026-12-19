@@ -28,6 +28,7 @@ use crate::ypf::header::YpfParseStats;
 use crate::ypf::profile::YpfDialect;
 use crate::ypf::profile::candidate_profiles;
 use crate::ypf::profile::index_len_for;
+use crate::ypf::select::IndexRegion;
 use crate::ypf::select::select_layout;
 use crate::ypf::source::YpfSource;
 impl YpfSource {
@@ -154,16 +155,14 @@ impl YpfSource {
         })?;
 
         let loose = checksum_policy == ChecksumPolicy::Loose;
-        let (dialect, profile, data_start, mut entries, stats, warnings) = select_layout(
-            &block,
-            &profiles,
+        let region = IndexRegion {
+            bytes: &block,
             entry_count,
             dir_or_index,
             file_len,
-            codec,
-            &path,
-            loose,
-        )?;
+        };
+        let (dialect, profile, data_start, mut entries, stats, warnings) =
+            select_layout(region, &profiles, codec, &path, loose)?;
 
         let mut lookup = HashMap::new();
         let mut tree = DirTree::new();

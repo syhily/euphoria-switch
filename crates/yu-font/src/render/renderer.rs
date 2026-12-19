@@ -196,14 +196,15 @@ impl FontRenderer {
         let mut placed: Vec<(i64, &Arc<GlyphImage>)> = Vec::with_capacity(images.len());
         let mut prev_gid: Option<u16> = None;
         for (i, (ch, img)) in text.chars().zip(images.iter()).enumerate() {
-            if i > 0 && style.kerning == crate::style::Kerning::Font {
-                if let (Some(left), Ok(Some(right))) = (prev_gid, self.source.glyph_index(style.face, ch)) {
-                    let k = self.source.kerning_units(style.face, left, right)?;
-                    if k != 0 {
-                        let upem = self.source.units_per_em(style.face)?;
-                        if upem != 0 {
-                            pen += i64::from(k) * i64::from(style.sy) * 256 / i64::from(upem);
-                        }
+            if i > 0
+                && style.kerning == crate::style::Kerning::Font
+                && let (Some(left), Ok(Some(right))) = (prev_gid, self.source.glyph_index(style.face, ch))
+            {
+                let k = self.source.kerning_units(style.face, left, right)?;
+                if k != 0 {
+                    let upem = self.source.units_per_em(style.face)?;
+                    if upem != 0 {
+                        pen += i64::from(k) * i64::from(style.sy) * 256 / i64::from(upem);
                     }
                 }
             }

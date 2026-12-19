@@ -22,10 +22,10 @@ impl Vm {
             };
             let mut v = a.value.as_int().unwrap_or(0);
 
-            if a.offset {
-                if let Some(current) = self.text.font_param(name) {
-                    v = current.wrapping_add(v);
-                }
+            if a.offset
+                && let Some(current) = self.text.font_param(name)
+            {
+                v = current.wrapping_add(v);
             }
             self.text.apply_font_param(name, v);
         }

@@ -1,4 +1,3 @@
-use std::collections::BTreeMap;
 use std::collections::HashMap;
 use std::rc::Rc;
 
@@ -8,38 +7,33 @@ use yu_gfx::LayerId;
 use yu_gfx::PassTarget;
 use yu_gfx::ScreenSnapshot;
 
-use crate::core::TextComposer;
-use crate::core::TextureStore;
-use crate::wgpu::device::GpuContext;
 use crate::wgpu::passes::Accum;
-use crate::wgpu::passes::SurfaceWrites;
-use crate::wgpu::pipelines::PipelineCache;
 use crate::wgpu::plan::TextUploads;
 use crate::wgpu::plan::copy::compose_copy_pass;
+use crate::wgpu::plan::text::TextPassInput;
 use crate::wgpu::plan::text::apply_text;
-use crate::wgpu::surfaces::Contents;
-use crate::wgpu::surfaces::LayerSurfaces;
 use crate::wgpu::surfaces::TexRef;
-use crate::wgpu::textures::TargetSet;
-use crate::wgpu::textures::TextureCache;
-#[allow(clippy::too_many_arguments)]
 pub(crate) fn screen_snapshot_content(
-    ctx: &GpuContext,
-    frame: &CompositorFrame,
-    layers: &HashMap<&LayerId, &Layer>,
+    input: &mut super::CopyInput<'_, '_>,
     snapshot: &ScreenSnapshot,
-    textures: &mut TextureStore,
-    gpu: &mut TextureCache,
-    pipelines: &mut PipelineCache,
-    targets: &mut TargetSet,
-    surfaces: &mut LayerSurfaces,
-    contents: &mut Contents,
-    bases: &mut BTreeMap<(LayerId, u64), Rc<TexRef>>,
-    writes: &mut SurfaceWrites<'_>,
-    text: &mut TextComposer,
     copy_id: yu_gfx::CopyId,
-    tuning: crate::core::RenderTuning,
 ) -> Result<Rc<TexRef>, String> {
+    let super::CopyInput {
+        ctx,
+        frame,
+        layers,
+        textures,
+        gpu,
+        pipelines,
+        targets,
+        surfaces,
+        contents,
+        bases,
+        writes,
+        text,
+        tuning,
+        ..
+    } = input;
     let mut snap_frame = CompositorFrame::new(frame.frame, frame.viewport);
     snap_frame.dx_mode = frame.dx_mode;
     snap_frame.clear = frame.clear;
@@ -86,24 +80,24 @@ pub(crate) fn screen_snapshot_content(
         let mut no_gpu: Option<crate::wgpu::text_gpu::TextGpuRenderer> = None;
         let mut jobs = Vec::new();
 
-        apply_text(
+        apply_text(TextPassInput {
             ctx,
-            &snap_frame,
-            &snap_layers,
+            frame: &snap_frame,
+            layers: &snap_layers,
             textures,
             gpu,
             pipelines,
-            &mut snap_surfaces,
-            &mut snap_contents,
-            &mut snap_bases,
-            &mut uploads,
+            surfaces: &mut snap_surfaces,
+            contents: &mut snap_contents,
+            bases: &mut snap_bases,
+            text_uploads: &mut uploads,
             text,
-            &mut local,
+            acc: &mut local,
             targets,
-            &mut no_gpu,
-            &mut jobs,
-            tuning,
-        );
+            text_gpu: &mut no_gpu,
+            text_jobs: &mut jobs,
+            tuning: *tuning,
+        });
 
         for id in uploads.clear() {
             gpu.remove(id, pipelines);
@@ -111,16 +105,18 @@ pub(crate) fn screen_snapshot_content(
     }
     targets.put_snapshot_surfaces(copy_id, snap_surfaces);
     compose_copy_pass(
-        ctx,
-        &snap_frame,
-        textures,
-        gpu,
-        pipelines,
-        targets,
-        &snap_layers,
-        &mut snap_contents,
-        &mut snap_bases,
-        writes,
+        crate::wgpu::plan::copy::CopyPassInput {
+            ctx,
+            frame: &snap_frame,
+            textures,
+            gpu,
+            pipelines,
+            targets,
+            layers: &snap_layers,
+            contents: &snap_contents,
+            bases: &mut snap_bases,
+            writes,
+        },
         &target,
         &screen_pass.ops,
         frame.clear,

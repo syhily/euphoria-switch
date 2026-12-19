@@ -23,7 +23,7 @@ fn profile_counts_waits_across_extra_frames_and_resets_at_tick_boundary() {
     s.set_pump_profile(true);
     let r = s.tick_frame(&mut exec, 99);
     assert_eq!(
-        i64::try_from(r.logical_frames).unwrap(),
+        i64::from(r.logical_frames),
         int(get(&evidence, "rerun_flag_0x7e06c0.vm_runs")),
         "two scheduler passes in one frame"
     );

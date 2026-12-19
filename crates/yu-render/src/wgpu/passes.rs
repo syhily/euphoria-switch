@@ -41,24 +41,11 @@ pub(crate) enum DrawKind {
 
     GroupQuad,
 
-    TransitionPsc {
-        bind_index: u32,
-    },
+    TransitionPsc { bind_index: u32 },
 
-    TransitionMaskNormal {
-        bind_index: u32,
-        pass: usize,
-    },
+    TransitionMaskNormal { bind_index: u32, pass: usize },
 
-    #[allow(dead_code)]
-    TransitionPsd {
-        bind_index: u32,
-    },
-
-    Aux {
-        bind_index: u32,
-        pipeline: AuxPipeline,
-    },
+    Aux { bind_index: u32, pipeline: AuxPipeline },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -143,7 +130,6 @@ pub(crate) struct FramePlan {
     pub text_jobs: Vec<crate::wgpu::text_gpu::TextGpuJob>,
 }
 
-#[allow(clippy::too_many_arguments)]
 pub(crate) fn note_text_diag(acc: &mut Accum, why: String) {
     if !acc.text_diags.contains(&why) {
         acc.text_diags.push(why);
@@ -265,12 +251,12 @@ pub(crate) fn live_snapshots(frame: &CompositorFrame, materialized: &BTreeSet<Co
     }
     let mut pending: Vec<CopyId> = live.iter().copied().collect();
     while let Some(id) = pending.pop() {
-        if !materialized.contains(&id) {
-            if let Some(snapshot) = frame.screen_snapshots.get(&id) {
-                for texture in &snapshot.snapshot_textures {
-                    if live.insert(*texture) {
-                        pending.push(*texture);
-                    }
+        if !materialized.contains(&id)
+            && let Some(snapshot) = frame.screen_snapshots.get(&id)
+        {
+            for texture in &snapshot.snapshot_textures {
+                if live.insert(*texture) {
+                    pending.push(*texture);
                 }
             }
         }

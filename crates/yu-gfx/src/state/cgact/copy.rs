@@ -1,4 +1,4 @@
-use std::sync::Arc;
+use std::rc::Rc;
 
 use crate::error;
 use crate::layer::CopyId;
@@ -15,8 +15,17 @@ use crate::state::FrozenVersion;
 use crate::state::GfxState;
 use crate::state::cg::snapshot_region_display;
 
+struct SnapshotGeometry<'a> {
+    blank_if_source_missing: bool,
+    blank_size: Option<SizeU32>,
+    copy_id: CopyId,
+    region: CopyRegion,
+    source: &'a LayerId,
+    source_is_group: bool,
+    source_missing: bool,
+}
+
 impl GfxState {
-    #[allow(clippy::too_many_arguments)]
     pub fn cgact_copy(
         &mut self,
         kind: CopyKind,
@@ -32,7 +41,7 @@ impl GfxState {
             _ => None,
         });
         if let Some(flag) = source_flag {
-            let layer = Arc::make_mut(&mut self.nodes.get_mut(source).expect("source node").layer);
+            let layer = Rc::make_mut(&mut self.nodes.get_mut(source).expect("source node").layer);
             layer.alpha_aware = flag;
         }
         let source_missing = !self.nodes.contains_key(source);
@@ -131,10 +140,8 @@ impl GfxState {
                     Some(surface.copy_region(region, display))
                 })
         };
-        if !self.nodes.contains_key(dest) {
-            if !self.create_cgact_target(dest, TextureRef::None, None) {
-                return;
-            }
+        if !self.nodes.contains_key(dest) && !self.create_cgact_target(dest, TextureRef::None, None) {
+            return;
         }
         if self.nodes.get(dest).is_some_and(|n| n.layer.is_group()) {
             self.push_diag(
@@ -153,10 +160,11 @@ impl GfxState {
             self.reclaim_glyph_chain(dest);
             if let Some(surface) = frozen {
                 #[cfg(feature = "capture-probe")]
-                if let Some((watched, slot)) = self.screen_probe.get_mut() {
-                    if watched == dest && slot.is_none() {
-                        *slot = Some(surface.clone());
-                    }
+                if let Some((watched, slot)) = self.screen_probe.get_mut()
+                    && watched == dest
+                    && slot.is_none()
+                {
+                    *slot = Some(surface.clone());
                 }
                 self.glyph_chains.remove(dest);
                 self.prune_rebound_image_ops(dest, false);
@@ -258,19 +266,20 @@ impl GfxState {
             return;
         }
         if let Some(snapshot) = screen_snapshot {
-            self.last_screen_capture = Some((snapshot.contract_key, std::sync::Arc::clone(&snapshot)));
+            self.last_screen_capture = Some((snapshot.contract_key, Rc::clone(&snapshot)));
             self.screen_snapshots.insert(copy_id, snapshot);
             self.snapshot_layers_rev = self.snapshot_layers_rev.wrapping_add(1);
         }
-        self.record_snapshot_geometry(
-            &blank_if_source_missing,
-            &blank_size,
-            &copy_id,
-            &region,
+        let geometry = SnapshotGeometry {
+            blank_if_source_missing,
+            blank_size,
+            copy_id,
+            region,
             source,
-            &source_is_group,
-            &source_missing,
-        );
+            source_is_group,
+            source_missing,
+        };
+        self.record_snapshot_geometry(&geometry);
 
         self.bind_copy(kind, source, dest, copy_id, status);
         self.prune_replaced_copy(dest, copy_id);
@@ -278,16 +287,14 @@ impl GfxState {
 }
 
 impl GfxState {
-    pub(crate) fn record_snapshot_geometry(
-        &mut self,
-        blank_if_source_missing: &bool,
-        blank_size: &Option<SizeU32>,
-        copy_id: &CopyId,
-        region: &CopyRegion,
-        source: &LayerId,
-        source_is_group: &bool,
-        source_missing: &bool,
-    ) -> () {
+    fn record_snapshot_geometry(&mut self, g: &SnapshotGeometry<'_>) {
+        let blank_if_source_missing = &g.blank_if_source_missing;
+        let blank_size = &g.blank_size;
+        let copy_id = &g.copy_id;
+        let region = &g.region;
+        let source = g.source;
+        let source_is_group = &g.source_is_group;
+        let source_missing = &g.source_missing;
         let mut snap_size = None;
         let mut snap_file = None;
         let mut snap_source = None;

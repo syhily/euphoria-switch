@@ -14,6 +14,12 @@ use crate::vm::handlers::helpers::str_char_count_with;
 use crate::vm::handlers::helpers::str_less_ci;
 use crate::vm::handlers::helpers::varinfo_no_slot;
 use crate::vm::handlers::helpers::varinfo_slot;
+pub(super) struct VarInfoQueryContext<'a> {
+    pub shape: (ElemType, &'a [usize]),
+    pub varinfo_names: &'a [String],
+    pub flags: &'a [(u8, i64)],
+}
+
 impl Vm {
     pub(super) fn compute_varinfo_query(
         &mut self,
@@ -21,11 +27,14 @@ impl Vm {
         set: &crate::expr::LValue,
         cmd: &Cmd,
         slot: u8,
-        shape: (ElemType, &[usize]),
-        varinfo_names: &[String],
-        flags: &[(u8, i64)],
+        ctx: &VarInfoQueryContext<'_>,
         query: Option<&str>,
     ) -> Result<Option<Value>, VmError> {
+        let VarInfoQueryContext {
+            shape,
+            varinfo_names,
+            flags,
+        } = *ctx;
         let set_var = set.var;
         match query {
             Some("TYPE") => Ok(Some(Value::Int(match shape.0 {
@@ -122,7 +131,7 @@ impl Vm {
                 }
             })),
             Some("SEARCH") => Ok(Some({
-                let need = array_needle(&varinfo_names, self, cmd, st, set_var)?;
+                let need = array_needle(varinfo_names, self, cmd, st, set_var)?;
                 let (ty, dims) = shape;
                 let (ty, dims) = (ty, dims.to_vec());
                 if dims.len() != 1 {
@@ -136,8 +145,8 @@ impl Vm {
                     )
                     .into());
                 }
-                let no_slot = varinfo_no_slot(&varinfo_names);
-                let start = no_slot.and_then(|s| flags_get(&flags, s)).unwrap_or(0).max(0);
+                let no_slot = varinfo_no_slot(varinfo_names);
+                let start = no_slot.and_then(|s| flags_get(flags, s)).unwrap_or(0).max(0);
                 let found = match &need {
                     Some(want) => self
                         .store
@@ -167,12 +176,12 @@ impl Vm {
                 if len == 0 {
                     Value::Int(0)
                 } else {
-                    let start = varinfo_slot(&varinfo_names, "NO")
-                        .and_then(|s| flags_get(&flags, s))
+                    let start = varinfo_slot(varinfo_names, "NO")
+                        .and_then(|s| flags_get(flags, s))
                         .unwrap_or(0)
                         .max(0) as usize;
-                    let end = varinfo_slot(&varinfo_names, "NO2")
-                        .and_then(|s| flags_get(&flags, s))
+                    let end = varinfo_slot(varinfo_names, "NO2")
+                        .and_then(|s| flags_get(flags, s))
                         .unwrap_or(len as i64 - 1)
                         .max(0) as usize;
                     let end = end.min(len - 1);
@@ -196,17 +205,15 @@ impl Vm {
                     }
                 }
             })),
-            other => {
-                return Err(diag::unimplemented(
-                    code::rt::CMD_UNIMPLEMENTED,
-                    Boundary::Script,
-                    format!(
-                        "VARINFO argument `{}` (slot {slot}) is not implemented (no manual page / no REA evidence)",
-                        other.unwrap_or("<not in the project ysc table>")
-                    ),
-                )
-                .into());
-            }
+            other => Err(diag::unimplemented(
+                code::rt::CMD_UNIMPLEMENTED,
+                Boundary::Script,
+                format!(
+                    "VARINFO argument `{}` (slot {slot}) is not implemented (no manual page / no REA evidence)",
+                    other.unwrap_or("<not in the project ysc table>")
+                ),
+            )
+            .into()),
         }
     }
 }

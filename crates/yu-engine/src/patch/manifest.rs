@@ -143,10 +143,10 @@ pub(super) fn read_tunnel(project: &Project, path: Option<&str>) -> Result<Optio
 
 pub(super) fn read_any(project: &Project, key: &[u8], root_name: &str) -> Result<Option<Vec<u8>>, Failure> {
     let source = project.open_source()?;
-    if let Ok(key) = LookupKey::new(key, CODEC) {
-        if let Ok(bytes) = source.open(&key) {
-            return Ok(Some(bytes));
-        }
+    if let Ok(key) = LookupKey::new(key, CODEC)
+        && let Ok(bytes) = source.open(&key)
+    {
+        return Ok(Some(bytes));
     }
     let path = project.root().join(root_name);
     if path.is_file() {

@@ -13,7 +13,6 @@ use crate::wgpu::surfaces::Contents;
 use crate::wgpu::surfaces::TexRef;
 use crate::wgpu::textures::TextureCache;
 
-#[allow(clippy::too_many_arguments)]
 pub(crate) fn apply_scale_op(
     ctx: &GpuContext,
     frame: &CompositorFrame,
@@ -97,7 +96,6 @@ pub(crate) fn apply_scale_op(
             contents.remove(target);
             surfaces.set_sampled(target, content.clone());
             contents.insert(target.clone(), content);
-            surfaces.stats_mut().surface_passes += 0;
             return Ok(true);
         }
     }

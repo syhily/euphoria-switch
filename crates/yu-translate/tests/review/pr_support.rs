@@ -10,7 +10,7 @@ use crate::FILE;
 use crate::Fixture;
 use crate::rows;
 
-pub fn pr_fixture(f: &Fixture, remote: &Path) -> Result<Options> {
+pub(crate) fn pr_fixture(f: &Fixture, remote: &Path) -> Result<Options> {
     let mut opt = f.opt.clone();
     opt.base = git::head(f.root())?;
     let files = BTreeMap::from([

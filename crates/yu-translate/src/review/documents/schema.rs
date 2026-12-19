@@ -131,8 +131,7 @@ fn examples(raw: &str, speakers: &[&str], errors: &mut Vec<String>) {
         if !body.peek().is_some_and(|s| s.starts_with("  > "))
             || !body
                 .by_ref()
-                .skip_while(|l| l.starts_with("  >"))
-                .next()
+                .find(|l| !l.starts_with("  >"))
                 .is_some_and(|l| l.starts_with("  ——") && l.len() > 8)
             || body.next().is_some()
         {

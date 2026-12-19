@@ -84,7 +84,7 @@ fn screen_copy_is_the_composition_at_the_command_after_the_ea_flush() {
         for step in &steps {
             model.execute(*step).unwrap();
         }
-        let mut expected = vec![background; 9];
+        let mut expected = [background; 9];
         if !hide {
             for at in [0, 1, 3, 4] {
                 expected[at] = [0, 255, 0, 255];

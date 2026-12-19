@@ -1,4 +1,4 @@
-use std::sync::Arc;
+use std::rc::Rc;
 
 use yu_diag::Diag;
 use yu_model::event::ArgValue;
@@ -42,7 +42,7 @@ impl GfxState {
             if !node.layer.has_pending_ea() {
                 continue;
             }
-            let layer = Arc::make_mut(&mut node.layer);
+            let layer = Rc::make_mut(&mut node.layer);
             if layer.flush_pending_ea() {
                 changed.push(layer.id.clone());
             }
@@ -132,15 +132,15 @@ impl GfxState {
         if same_as_last {
             let cur = self.cur_call;
             let label = cur.map(|(script, _)| self.script_label(script));
-            if let Some(key) = self.last_diag_key.as_ref() {
-                if let Some(existing) = self.diags.get_mut(&**key) {
-                    existing.count = existing.count.saturating_add(1);
+            if let Some(key) = self.last_diag_key.as_ref()
+                && let Some(existing) = self.diags.get_mut(&**key)
+            {
+                existing.count = existing.count.saturating_add(1);
 
-                    if let (Some(label), Some((_, pc))) = (label, cur) {
-                        note_at(existing, &label, pc, &self.cur_call_cmd);
-                    }
-                    return;
+                if let (Some(label), Some((_, pc))) = (label, cur) {
+                    note_at(existing, &label, pc, &self.cur_call_cmd);
                 }
+                return;
             }
         }
         let at = self.diag_at();

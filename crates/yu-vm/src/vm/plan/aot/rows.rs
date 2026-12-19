@@ -179,8 +179,6 @@ pub(super) fn row_run(body: &[Statement]) -> usize {
 }
 
 #[cfg(yu_aot)]
-#[allow(clippy::too_many_arguments)]
-
 pub(super) fn move_rows(
     vm: &mut Vm,
     st: &ExecState,
@@ -210,7 +208,6 @@ pub(super) fn move_rows(
 }
 
 #[cfg(yu_aot)]
-
 pub(super) fn reset_rows(
     vm: &mut Vm,
     st: &ExecState,

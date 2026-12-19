@@ -116,8 +116,8 @@ impl SoundState {
 
     pub fn render_and_advance(&mut self, out: &mut [f32], out_rate: u32, channels: usize) {
         self.render_with(out, out_rate, channels, self.async_decode);
-        if channels > 0 {
-            self.advance_samples(out.len() / channels, out_rate);
+        if let Some(frames) = out.len().checked_div(channels) {
+            self.advance_samples(frames, out_rate);
         }
     }
 

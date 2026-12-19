@@ -157,7 +157,7 @@ fn open_zero_entry_pack_as_empty_mount() {
     assert_eq!(source.header().version, 486);
     assert_eq!(source.header().entry_count, 0);
     assert_eq!(source.header().data_start, HEADER_LEN as u32);
-    assert!(source.entries().is_empty());
+    assert_eq!(source.entries(), []);
     assert_eq!(source.stats().parsed_entries, 0);
     assert!(source.stats().closed);
     let key = LookupKey::new(br"ysbin\yst00001.ybn", Codec::Cp932).unwrap();

@@ -20,7 +20,7 @@ pub(crate) struct Bindings {
     pub choices: Vec<Vec<String>>,
 }
 impl Bindings {
-    pub fn load(dir: &Path) -> Result<Self> {
+    pub(crate) fn load(dir: &Path) -> Result<Self> {
         let mut result = Self::default();
         let read = |name: &str, suffix: &str| -> Result<Vec<Value>> {
             let file = dir.join(name).join(format!("{name}{suffix}.jsonl"));
@@ -33,17 +33,18 @@ impl Bindings {
         let choices = read("choices", ".jp")?;
         let mut groups = BTreeMap::<(u64, &str), Vec<String>>::new();
         for choice in &choices {
-            if let (Some(sid), Some(text)) = (choice["script_id"].as_u64(), choice["text"].as_str()) {
-                if !text.is_empty() && !text.chars().all(|c| c == '…') {
-                    groups.entry((sid, text)).or_default().push(key(choice).into());
-                }
+            if let (Some(sid), Some(text)) = (choice["script_id"].as_u64(), choice["text"].as_str())
+                && !text.is_empty()
+                && !text.chars().all(|c| c == '…')
+            {
+                groups.entry((sid, text)).or_default().push(key(choice).into());
             }
         }
         for row in &literals {
-            if let (Some(sid), Some(text)) = (row["script_id"].as_u64(), row["text"].as_str()) {
-                if let Some(group) = groups.get_mut(&(sid, text)) {
-                    group.push(key(row).into());
-                }
+            if let (Some(sid), Some(text)) = (row["script_id"].as_u64(), row["text"].as_str())
+                && let Some(group) = groups.get_mut(&(sid, text))
+            {
+                group.push(key(row).into());
             }
         }
         for (_, group) in groups {
@@ -106,12 +107,12 @@ impl Bindings {
             .min_by_key(|&(i, n)| (i, std::cmp::Reverse(n)))
             .map(|(i, n)| (&jp[..i], &jp[i..i + n]))
     }
-    pub fn sites(&self, jp: &str) -> &[String] {
+    pub(crate) fn sites(&self, jp: &str) -> &[String] {
         self.prefix(jp)
             .and_then(|(name, _)| self.sites.get(name))
             .map_or(&[], Vec::as_slice)
     }
-    pub fn mismatches(&self, choices: &[Value], literals: &[Value]) -> Vec<&Vec<String>> {
+    pub(crate) fn mismatches(&self, choices: &[Value], literals: &[Value]) -> Vec<&Vec<String>> {
         let values: BTreeMap<_, _> = choices
             .iter()
             .chain(literals)
@@ -125,7 +126,7 @@ impl Bindings {
             })
             .collect()
     }
-    pub fn expected(&self, key: &str, jp: &str) -> Option<&str> {
+    pub(crate) fn expected(&self, key: &str, jp: &str) -> Option<&str> {
         if key.starts_with("word:") {
             let (name, mark) = self.prefix(jp)?;
             self.prefixes.get(&jp[..name.len() + mark.len()]).map(String::as_str)
@@ -133,7 +134,7 @@ impl Bindings {
             self.registered.get(key).map(String::as_str)
         }
     }
-    pub fn violation(&self, key: &str, jp: &str, text: &str) -> Option<&'static str> {
+    pub(crate) fn violation(&self, key: &str, jp: &str, text: &str) -> Option<&'static str> {
         let target = self.expected(key, jp)?;
         if key.starts_with("word:") {
             (!text.starts_with(target)).then_some("speaker_prefix")

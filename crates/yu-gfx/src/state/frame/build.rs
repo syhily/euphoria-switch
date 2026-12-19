@@ -1,4 +1,4 @@
-use std::sync::Arc;
+use std::rc::Rc;
 
 use crate::frame::ColorSpace;
 use crate::frame::CompositorFrame;
@@ -101,7 +101,7 @@ impl GfxState {
         }
 
         if let Some(sub_layer) = &parts.subtitle_layer {
-            screen_ops.push(Op::Layer(Arc::clone(sub_layer)));
+            screen_ops.push(Op::Layer(Rc::clone(sub_layer)));
         }
         passes.push(Pass {
             target: PassTarget::Screen,

@@ -123,7 +123,7 @@ pub struct DiagReport {
     pub sound_diags_dropped: u64,
 }
 
-pub struct FrameDiagTotal {
+pub(crate) struct FrameDiagTotal {
     pub(in crate::engine) severity: &'static str,
     pub(in crate::engine) total: u64,
     pub(in crate::engine) at: Vec<yu_gfx::DiagAt>,

@@ -66,11 +66,9 @@ impl Vm {
         let keep = st.loops.len() - lv;
         let target = st.loops[keep];
         st.loops.truncate(keep + 1);
-        if !cont {
-            if let Some(f) = st.loops.last_mut() {
-                f.limit = 0;
-                f.counter = 0;
-            }
+        if !cont && let Some(f) = st.loops.last_mut() {
+            f.limit = 0;
+            f.counter = 0;
         }
 
         if st.if_stack.len() > target.if_depth {

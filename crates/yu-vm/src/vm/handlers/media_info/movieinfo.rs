@@ -35,10 +35,10 @@ impl Vm {
 
             flags.push(pname);
             if let Ok(v) = self.eval_window(st, w) {
-                if pname == "CODEC" {
-                    if let Value::Str(bytes) = &v {
-                        codec_file = Some(bytes.clone());
-                    }
+                if pname == "CODEC"
+                    && let Value::Str(bytes) = &v
+                {
+                    codec_file = Some(bytes.clone());
                 }
                 event_args.push(ArgValue::new(w.rec.kind, v));
             }

@@ -1,4 +1,4 @@
-use std::sync::Arc;
+use std::rc::Rc;
 
 use yu_gfx::frame::Viewport;
 use yu_gfx::layer::LayerId;
@@ -49,7 +49,7 @@ fn copy2_freezes_the_copy_independently_of_the_source() {
     let a = add(&mut state, "A", 256, 0);
     let b = add(&mut state, "B", 256, 1);
     for (id, fill) in [(&a, copied), (&b, [1, 2, 3, 4])] {
-        let l = Arc::make_mut(&mut state.nodes.get_mut(id).expect("layer").layer);
+        let l = Rc::make_mut(&mut state.nodes.get_mut(id).expect("layer").layer);
         l.fill = Some(fill);
         l.kind = LayerKind::Image {
             size: Some(SizeU32 { width: 4, height: 4 }),
@@ -78,7 +78,7 @@ fn copy2_freezes_the_copy_independently_of_the_source() {
     assert_eq!(frozen.chunks_exact(4).count(), 16);
     assert!(frozen.chunks_exact(4).all(|p| p == copied));
     let rebind = |state: &mut GfxState, texture: TextureRef, fill: Option<[u8; 4]>| {
-        let l = Arc::make_mut(&mut state.nodes.get_mut(&a).expect("A").layer);
+        let l = Rc::make_mut(&mut state.nodes.get_mut(&a).expect("A").layer);
         l.texture = texture;
         l.fill = fill;
     };
@@ -137,7 +137,7 @@ fn copy2_region_boundaries_match_0474_vectors() {
         let a = add(&mut state, "A", 256, 0);
         let b = add(&mut state, "B", 256, 1);
         for (id, fill) in [(&a, corner), (&b, [9; 4])] {
-            let l = Arc::make_mut(&mut state.nodes.get_mut(id).expect("layer").layer);
+            let l = Rc::make_mut(&mut state.nodes.get_mut(id).expect("layer").layer);
             l.fill = Some(fill);
             l.kind = LayerKind::Image {
                 size: Some(SizeU32 { width: 4, height: 4 }),
@@ -171,9 +171,9 @@ fn copy2_region_boundaries_match_0474_vectors() {
     ] {
         let state = copy(&region, same_layer);
         let target = if same_layer {
-            LayerId::new(b":/W0/A".to_vec())
+            LayerId::new(b":/W0/A")
         } else {
-            LayerId::new(b":/W0/B".to_vec())
+            LayerId::new(b":/W0/B")
         };
         let TextureRef::Snapshot(id) = state.nodes[&target].layer.texture else {
             panic!("{key}: COPY2 leaves a frozen snapshot");
@@ -191,7 +191,7 @@ fn copy2_region_boundaries_match_0474_vectors() {
     let a = add(&mut state, "A", 256, 0);
     let b = add(&mut state, "B", 256, 1);
     for (id, fill) in [(&a, source_one), (&b, [1, 2, 3, 4])] {
-        let l = Arc::make_mut(&mut state.nodes.get_mut(id).expect("layer").layer);
+        let l = Rc::make_mut(&mut state.nodes.get_mut(id).expect("layer").layer);
         l.fill = Some(fill);
         l.kind = LayerKind::Image {
             size: Some(SizeU32 { width: 1, height: 1 }),
@@ -227,7 +227,7 @@ fn copy2_region_boundaries_match_0474_vectors() {
         "the engine keeps the wrapped size; the port clamps to the corner pixel"
     );
     let state = copy(&[(3, 3, 0, 0)], false);
-    let TextureRef::Snapshot(id) = state.nodes[&LayerId::new(b":/W0/B".to_vec())].layer.texture else {
+    let TextureRef::Snapshot(id) = state.nodes[&LayerId::new(b":/W0/B")].layer.texture else {
         panic!("reversed region: COPY2 leaves a frozen snapshot");
     };
     let tex = state.frozen_surface(id).expect("frozen copy").to_texture();

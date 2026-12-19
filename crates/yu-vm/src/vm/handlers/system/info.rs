@@ -164,16 +164,6 @@ impl Vm {
         Ok(StepOutcome::Continue)
     }
 
-    #[allow(dead_code)]
-    pub(crate) fn param_names(&self, opcode: u8) -> Vec<String> {
-        self.tables()
-            .boot
-            .yscm
-            .command(opcode)
-            .map(|c| c.params.iter().map(|p| p.name.clone()).collect())
-            .unwrap_or_default()
-    }
-
     pub(crate) fn op_labelinfo(&mut self, st: &mut ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
         let mut target: Option<LValue> = None;
         let mut name: Option<Vec<u8>> = None;
@@ -194,11 +184,9 @@ impl Vm {
                 _ => {}
             }
         }
-        if exist {
-            if let (Some(name), Some(t)) = (name, target) {
-                let found = self.find_label_target(&name).is_some();
-                self.write_target(st, &t, &Value::Int(found as i64))?;
-            }
+        if exist && let (Some(name), Some(t)) = (name, target) {
+            let found = self.find_label_target(&name).is_some();
+            self.write_target(st, &t, &Value::Int(found as i64))?;
         }
         Ok(StepOutcome::Continue)
     }

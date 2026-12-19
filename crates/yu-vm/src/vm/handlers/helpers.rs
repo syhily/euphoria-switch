@@ -18,6 +18,7 @@ pub use csv::parse_csv_cells_lined;
 pub use domain::domain_of;
 pub use image::has_image_extension;
 pub(super) use image::has_image_extension_with;
+pub use math3d::Math3dProjection;
 pub use math3d::math3d_project;
 pub(super) use params::button_family_rest;
 pub(crate) use params::checked_param_index;

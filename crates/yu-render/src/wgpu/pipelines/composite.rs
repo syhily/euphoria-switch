@@ -89,7 +89,6 @@ impl PipelineCache {
         self.anchor_transition_pipeline.as_ref()
     }
 
-    #[allow(clippy::too_many_arguments)]
     pub fn create_anchor_transition_bind_group(
         &mut self,
         ctx: &GpuContext,

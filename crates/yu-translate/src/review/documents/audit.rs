@@ -9,7 +9,7 @@ use crate::review::documents::heading;
 use crate::review::documents::schema;
 
 #[derive(Default)]
-pub struct Signals {
+pub(crate) struct Signals {
     triggers: BTreeMap<String, Vec<String>>,
     addresses: BTreeMap<(String, String), String>,
     pub(super) negative: Vec<(String, String)>,

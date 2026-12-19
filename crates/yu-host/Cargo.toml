@@ -34,3 +34,6 @@ path = "src/main.rs"
 [lib]
 name = "yu_host"
 path = "src/lib.rs"
+
+[lints]
+workspace = true

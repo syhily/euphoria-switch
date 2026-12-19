@@ -109,11 +109,21 @@ pub fn emit_fragmented_statement(
             let space = if *string { "Dollar" } else { "At" };
             writeln!(out, "vm.store.shift_1d(VarRef::new(VarSpace::{space},{v}),r{val}.max(0) as usize,{push}).ok()?;vm.varact_calls=vm.varact_calls.saturating_add(1);")
         }
-        Sink::Else(next) => writeln!(
-            out,
-            "let end=st.if_stack.last()?.end_pc;st.pc=if r{val}!=0 {{{}}} else if {next}!=0 {{{next}}}else{{end}};",
-            here + 1
-        ),
+        Sink::Else(next) => {
+            if *next == 0 {
+                writeln!(
+                    out,
+                    "let end=st.if_stack.last()?.end_pc;st.pc=if r{val}!=0 {{{}}}else{{end}};",
+                    here + 1
+                )
+            } else {
+                writeln!(
+                    out,
+                    "let end=st.if_stack.last()?.end_pc;st.pc=if r{val}!=0 {{{}}}else{{{next}}};",
+                    here + 1
+                )
+            }
+        }
         Sink::Blend => writeln!(out, "st.pc=st.if_stack.last()?.end_pc;"),
         Sink::Loop(end) => writeln!(out, "start_loop(st,{here},{end},r{val})?;"),
         Sink::EndLoop => writeln!(out, "next_loop(st,{})?;", here + 1),

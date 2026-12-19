@@ -1,50 +1,33 @@
-use std::collections::BTreeMap;
-use std::collections::HashMap;
-use std::rc::Rc;
-
-use wgpu::BindGroup;
-use wgpu::Buffer;
-use wgpu::TextureView;
 use yu_diag::Diag;
 use yu_gfx::Clear;
-use yu_gfx::CompositorFrame;
-use yu_gfx::Layer;
-use yu_gfx::LayerId;
 use yu_gfx::PassTarget;
 
-use crate::core::TextureStore;
-use crate::wgpu::device::GpuContext;
-use crate::wgpu::passes::Accum;
+use super::PassOpsInput;
 use crate::wgpu::passes::PlannedPass;
 use crate::wgpu::passes::PlannedTarget;
 use crate::wgpu::passes::Planner;
 use crate::wgpu::passes::clear_color;
 use crate::wgpu::passes::group_surface_size;
-use crate::wgpu::pipelines::PipelineCache;
-use crate::wgpu::surfaces::Contents;
-use crate::wgpu::surfaces::TexRef;
-use crate::wgpu::textures::TargetSet;
-use crate::wgpu::textures::TextureCache;
-use crate::wgpu::textures::Vertex;
-#[allow(clippy::too_many_arguments)]
-pub(crate) fn plan_offscreen_pass_ops(
-    acc: &mut Accum,
-    bases: &mut BTreeMap<(LayerId, u64), Rc<TexRef>>,
-    contents: &Contents,
-    ctx: &GpuContext,
-    frame: &CompositorFrame,
-    gpu: &mut TextureCache,
-    layer_index: &HashMap<&LayerId, &Layer>,
-    passes: &mut Vec<PlannedPass>,
-    pipelines: &mut PipelineCache,
-    targets: &mut TargetSet,
-    textures: &mut TextureStore,
-    trace_geometry: &bool,
-    transition_bind_groups: &mut Vec<BindGroup>,
-    transition_buffers: &mut Vec<Buffer>,
-    vertices: &mut Vec<Vertex>,
-    views: &BTreeMap<u64, TextureView>,
-) -> Result<(), Diag> {
+
+pub(crate) fn plan_offscreen_pass_ops(input: PassOpsInput<'_>) -> Result<(), Diag> {
+    let PassOpsInput {
+        acc,
+        bases,
+        contents,
+        ctx,
+        frame,
+        gpu,
+        layer_index,
+        passes,
+        pipelines,
+        targets,
+        textures,
+        trace_geometry,
+        transition_bind_groups,
+        transition_buffers,
+        vertices,
+        views,
+    } = input;
     for pass in &frame.passes {
         let PassTarget::Offscreen(id) = &pass.target else {
             continue;
@@ -69,16 +52,16 @@ pub(crate) fn plan_offscreen_pass_ops(
             let mut planner = Planner {
                 ctx,
                 frame,
-                layers: &layer_index,
+                layers: layer_index,
                 textures,
                 gpu,
                 pipelines,
                 targets,
                 vertices: &mut *vertices,
                 acc: &mut *acc,
-                contents: &contents,
+                contents,
                 bases: &mut *bases,
-                views: &views,
+                views,
                 transition_bind_groups: &mut *transition_bind_groups,
                 transition_buffers: &mut *transition_buffers,
                 dst_width: width,

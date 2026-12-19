@@ -56,7 +56,7 @@ pub fn write_glsl(
     let options = glsl::Options {
         version: glsl::Version::Desktop(450),
         writer_flags: glsl::WriterFlags::FORCE_POINT_SIZE,
-        binding_map: binding_map,
+        binding_map,
         zero_initialize_workgroup_memory: zero_workgroup_memory,
     };
     let pipeline = glsl::PipelineOptions {

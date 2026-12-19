@@ -1,4 +1,4 @@
-use std::sync::Arc;
+use std::rc::Rc;
 
 use crate::layer::LayerId;
 use crate::state::GfxState;
@@ -87,7 +87,7 @@ impl GfxState {
         }
         let seq = self.next_seq();
         if let Some(node) = self.nodes.get_mut(id) {
-            Arc::make_mut(&mut node.layer).seq = seq;
+            Rc::make_mut(&mut node.layer).seq = seq;
             return true;
         }
         false

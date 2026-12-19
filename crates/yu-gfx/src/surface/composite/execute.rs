@@ -119,7 +119,7 @@ impl Composite {
                 let offset = ((y + row) as usize * dst.width as usize + x as usize) * 4;
                 let line = &mut dst.rgba[offset..offset + count];
                 if let Some(transition) = &transition {
-                    for (column, px) in line.chunks_exact_mut(4).enumerate() {
+                    for (column, px) in line.as_chunks_mut::<4>().0.iter_mut().enumerate() {
                         let src = sample(column as u32, row);
                         let mx = i64::from(x + column as u32) - origin.0;
                         let my = i64::from(y + row) - origin.1;
@@ -177,17 +177,17 @@ impl Composite {
                             line.copy_from_slice(&pixels.rgba[start..start + count]);
                         }
                         Source::Uniform(px) => {
-                            for d in line.chunks_exact_mut(4) {
+                            for d in line.as_chunks_mut::<4>().0 {
                                 d.copy_from_slice(px);
                             }
                         }
                         Source::Canvas(_) => {
-                            for (column, d) in line.chunks_exact_mut(4).enumerate() {
+                            for (column, d) in line.as_chunks_mut::<4>().0.iter_mut().enumerate() {
                                 d.copy_from_slice(&canvas_pixel(column));
                             }
                         }
                         Source::Sampled => {
-                            for (column, d) in line.chunks_exact_mut(4).enumerate() {
+                            for (column, d) in line.as_chunks_mut::<4>().0.iter_mut().enumerate() {
                                 d.copy_from_slice(&sample(column as u32, row));
                             }
                         }
@@ -201,21 +201,21 @@ impl Composite {
                         kernel.blend_row(line, src);
                     }
                     Source::Uniform(px) => {
-                        for d in line.chunks_exact_mut(4) {
-                            let out = kernel.blend((*d).try_into().unwrap(), *px);
+                        for d in line.as_chunks_mut::<4>().0 {
+                            let out = kernel.blend(*d, *px);
                             d.copy_from_slice(&out);
                         }
                     }
                     Source::Canvas(_) => {
-                        for (column, d) in line.chunks_exact_mut(4).enumerate() {
-                            let out = kernel.blend((*d).try_into().unwrap(), canvas_pixel(column));
+                        for (column, d) in line.as_chunks_mut::<4>().0.iter_mut().enumerate() {
+                            let out = kernel.blend(*d, canvas_pixel(column));
                             d.copy_from_slice(&out);
                         }
                     }
                     Source::Sampled => {
-                        for (column, px) in line.chunks_exact_mut(4).enumerate() {
+                        for (column, px) in line.as_chunks_mut::<4>().0.iter_mut().enumerate() {
                             let src = sample(column as u32, row);
-                            let out = kernel.blend((*px).try_into().unwrap(), src);
+                            let out = kernel.blend(*px, src);
                             px.copy_from_slice(&out);
                         }
                     }

@@ -247,7 +247,6 @@ impl ScriptPos {
         self.encode_with(WIRE_GOSUB_U8)
     }
 
-    #[must_use]
     pub fn encode_with_wire(&self, wire: ScriptPosWire) -> Result<Vec<u8>, String> {
         self.encode_with(wire)
     }

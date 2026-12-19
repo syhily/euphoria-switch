@@ -21,20 +21,35 @@ use crate::wgpu::surfaces::LayerSurfaces;
 use crate::wgpu::surfaces::TexRef;
 use crate::wgpu::textures::TargetSet;
 use crate::wgpu::textures::TextureCache;
-#[allow(clippy::too_many_arguments)]
+pub(crate) struct SourceContext<'a> {
+    pub(crate) ctx: &'a GpuContext,
+    pub(crate) frame: &'a CompositorFrame,
+    pub(crate) layers: &'a HashMap<&'a LayerId, &'a Layer>,
+    pub(crate) textures: &'a mut TextureStore,
+    pub(crate) gpu: &'a mut TextureCache,
+    pub(crate) targets: &'a TargetSet,
+    pub(crate) surfaces: &'a LayerSurfaces,
+    pub(crate) contents: &'a Contents,
+    pub(crate) bases: &'a mut BTreeMap<(LayerId, u64), Rc<TexRef>>,
+}
+
 pub(crate) fn resolve_target_base(
-    ctx: &GpuContext,
-    frame: &CompositorFrame,
-    layers: &HashMap<&LayerId, &Layer>,
-    textures: &mut TextureStore,
-    gpu: &mut TextureCache,
-    targets: &TargetSet,
+    env: &mut SourceContext<'_>,
     id: &LayerId,
-    bases: &mut BTreeMap<(LayerId, u64), Rc<TexRef>>,
     fallback: Option<&TextureRef>,
     recorded: Option<&ImageTargetBase>,
     solid_size: Option<(u32, u32)>,
 ) -> Result<Content, String> {
+    let SourceContext {
+        ctx,
+        frame,
+        layers,
+        textures,
+        gpu,
+        targets,
+        bases,
+        ..
+    } = env;
     let layer = layers.get(id).copied().or_else(|| {
         frame
             .screen_snapshots
@@ -43,10 +58,10 @@ pub(crate) fn resolve_target_base(
             .find_map(|snapshot| snapshot.layers.iter().find(|layer| &layer.id == id))
             .map(AsRef::as_ref)
     });
-    if let Some(layer) = layer {
-        if layer.is_group() {
-            return Err("gfx.imageop.target.group".to_string());
-        }
+    if let Some(layer) = layer
+        && layer.is_group()
+    {
+        return Err("gfx.imageop.target.group".to_string());
     }
 
     let recorded_texture = if layer.is_none() {
@@ -121,22 +136,24 @@ pub(crate) fn resolve_target_base(
     }
 }
 
-#[allow(clippy::too_many_arguments)]
 pub(crate) fn resolve_source(
-    ctx: &GpuContext,
-    frame: &CompositorFrame,
-    layers: &HashMap<&LayerId, &Layer>,
-    textures: &mut TextureStore,
-    gpu: &mut TextureCache,
-    targets: &TargetSet,
-    surfaces: &LayerSurfaces,
-    contents: &Contents,
-    bases: &mut BTreeMap<(LayerId, u64), Rc<TexRef>>,
+    env: &mut SourceContext<'_>,
     id: &LayerId,
     fallback: Option<&TextureRef>,
     consumer_seq: u64,
     missing: &'static str,
 ) -> Result<Content, String> {
+    let SourceContext {
+        ctx,
+        frame,
+        layers,
+        textures,
+        gpu,
+        targets,
+        surfaces,
+        contents,
+        bases,
+    } = env;
     let layer = layers.get(id).copied();
 
     let replaced = match (layer, fallback) {
@@ -162,10 +179,10 @@ pub(crate) fn resolve_source(
         (None, Some(fallback)) => fallback,
         (None, None) => return Err(missing.to_string()),
     };
-    if let TextureRef::Snapshot(copy_id) = texture {
-        if let Some(content) = targets.snapshot_content(*copy_id) {
-            return Ok(content.clone());
-        }
+    if let TextureRef::Snapshot(copy_id) = texture
+        && let Some(content) = targets.snapshot_content(*copy_id)
+    {
+        return Ok(content.clone());
     }
     let tex = resolve_ref(
         ctx,

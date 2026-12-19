@@ -24,5 +24,5 @@ path = "src/lib.rs"
 [target.'cfg(target_os = "horizon")'.dependencies]
 wgpu = "31"
 
-[lints.rust]
-unexpected_cfgs = { level = "warn", check-cfg = ['cfg(webgl)'] }
+[lints]
+workspace = true

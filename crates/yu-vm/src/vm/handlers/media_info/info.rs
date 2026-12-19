@@ -87,18 +87,18 @@ impl Vm {
                             .cloned()
                             .collect();
                         ask.push(ArgValue::new(mfile_slot, Value::Int(1)));
-                        if let Ok(Value::Str(key)) = host.query("CGINFO", &ask) {
-                            if !key.is_empty() {
-                                let (w, h) = self.resolve_asset_size(&key).unwrap_or((0, 0));
+                        if let Ok(Value::Str(key)) = host.query("CGINFO", &ask)
+                            && !key.is_empty()
+                        {
+                            let (w, h) = self.resolve_asset_size(&key).unwrap_or((0, 0));
 
-                                host.note_asset_size(&key, w, h);
-                                resolved = match wanted {
-                                    Some("SX") => Some(Value::Int(i64::from(w))),
-                                    Some("SY") => Some(Value::Int(i64::from(h))),
+                            host.note_asset_size(&key, w, h);
+                            resolved = match wanted {
+                                Some("SX") => Some(Value::Int(i64::from(w))),
+                                Some("SY") => Some(Value::Int(i64::from(h))),
 
-                                    _ => host.query(name, &query_args).ok(),
-                                };
-                            }
+                                _ => host.query(name, &query_args).ok(),
+                            };
                         }
                     }
                 }

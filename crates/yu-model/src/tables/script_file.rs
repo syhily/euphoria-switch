@@ -58,7 +58,13 @@ impl ScriptFile {
             acc += g.window_count as usize;
             groups.push(g);
         }
-        let windows: Vec<WindowRec> = segs.args_index.chunks_exact(12).map(WindowRec::from_bytes).collect();
+        let windows: Vec<WindowRec> = segs
+            .args_index
+            .as_chunks::<12>()
+            .0
+            .iter()
+            .map(|bytes| WindowRec::from_bytes(bytes))
+            .collect();
         let code_offsets = segs.code_offsets;
         let mut window_offsets: Vec<u32> = windows.iter().map(|w| w.offset).collect();
         window_offsets.sort_unstable();

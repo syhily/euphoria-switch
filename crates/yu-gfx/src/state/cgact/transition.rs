@@ -1,4 +1,4 @@
-use std::sync::Arc;
+use std::rc::Rc;
 
 use crate::error;
 use crate::layer::EngineValue;
@@ -10,7 +10,6 @@ use crate::op::ImageOp;
 use crate::op::OpStatus;
 use crate::state::GfxState;
 impl GfxState {
-    #[allow(clippy::too_many_arguments)]
     pub(crate) fn cgact_transition(
         &mut self,
         from: &LayerId,
@@ -83,10 +82,8 @@ impl GfxState {
                 return;
             }
         }
-        if !self.nodes.contains_key(&dst) {
-            if !self.create_cgact_target(&dst, TextureRef::None, None) {
-                return;
-            }
+        if !self.nodes.contains_key(&dst) && !self.create_cgact_target(&dst, TextureRef::None, None) {
+            return;
         }
         if self.nodes.get(&dst).is_some_and(|n| n.layer.is_group()) {
             self.push_diag(
@@ -118,7 +115,7 @@ impl GfxState {
             if !ok {
                 let why = "gfx.imageop.copy_source.unsupported";
                 if let Some(node) = self.nodes.get_mut(*id) {
-                    Arc::make_mut(&mut node.layer).set_texture_status(LayerStatus::Unimplemented(why));
+                    Rc::make_mut(&mut node.layer).set_texture_status(LayerStatus::Unimplemented(why));
                 }
                 self.push_diag(
                     "CGACT",

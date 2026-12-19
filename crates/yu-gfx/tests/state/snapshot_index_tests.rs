@@ -92,7 +92,7 @@ fn cgact_implicit_layers_match_the_engine() {
         assert_eq!(names.len(), 20, "{names:?}");
         for case in names {
             let mut state = GfxState::new(table.clone(), GfxConfig::new(Viewport::new(1024, 768)));
-            let src = LayerId::new(b":/W0/SRC".to_vec());
+            let src = LayerId::new(b":/W0/SRC");
             state.create_image(
                 &src,
                 TextureRef::SolidBlack1x1,
@@ -109,7 +109,7 @@ fn cgact_implicit_layers_match_the_engine() {
                 script: None,
                 pc: None,
             }]);
-            let new = LayerId::new(b":/W0/NEW".to_vec());
+            let new = LayerId::new(b":/W0/NEW");
             let created = get(&evidence, &format!("{case}.created")) == "true";
             assert_eq!(
                 state.nodes.contains_key(&new),

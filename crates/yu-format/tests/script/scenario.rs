@@ -55,10 +55,19 @@ fn gbk_trail_backslash_is_not_syntax() {
 #[test]
 fn block_comment_spans_lines() {
     let mut state = LineState::default();
-    assert!(scan_units(Codec::Cp932, b"/* open", &mut state).is_empty());
+    assert_eq!(
+        scan_units(Codec::Cp932, b"/* open", &mut state),
+        [] as [yu_format::script::scenario::UnitSpan; 0]
+    );
     assert!(state.in_block_comment);
-    assert!(scan_units(Codec::Cp932, b"still", &mut state).is_empty());
-    assert!(scan_units(Codec::Cp932, b"close */", &mut state).is_empty());
+    assert_eq!(
+        scan_units(Codec::Cp932, b"still", &mut state),
+        [] as [yu_format::script::scenario::UnitSpan; 0]
+    );
+    assert_eq!(
+        scan_units(Codec::Cp932, b"close */", &mut state),
+        [] as [yu_format::script::scenario::UnitSpan; 0]
+    );
     assert!(!state.in_block_comment);
     assert_eq!(scan_units(Codec::Cp932, b"text", &mut state).len(), 1);
 }

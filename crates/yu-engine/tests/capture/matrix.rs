@@ -34,6 +34,7 @@ mod vm_text;
 const SIZES: [(usize, usize); 3] = [(3, 3), (4, 4), (7, 5)];
 const NAMES: [&[u8]; 4] = [b"A", b"B", b"C", b"D"];
 type Rect = [i64; 4];
+type ScaleBase = (Vec<u8>, (usize, usize));
 #[derive(Clone, Copy, Debug)]
 enum Change {
     H,
@@ -106,7 +107,7 @@ struct Model {
     asset_seeds: [u64; 4],
     layers: [Option<Vec<u8>>; 4],
     sizes: [(usize, usize); 4],
-    scale_bases: [Option<(Vec<u8>, (usize, usize))>; 4],
+    scale_bases: [Option<ScaleBase>; 4],
     visible: [bool; 4],
     pending_visible: [bool; 4],
     pending_visible_dirty: [bool; 4],

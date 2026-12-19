@@ -5,12 +5,15 @@ use crate::vm::Cmd;
 use crate::vm::ExecState;
 use crate::vm::Vm;
 use crate::vm::VmError;
+
+pub(crate) type NamedCommandArgs<'a> = smallvec::SmallVec<[(u8, &'a str, crate::value::Value); 8]>;
+
 impl Vm {
     pub(crate) fn named_command_values<'a>(
         &mut self,
         st: &mut ExecState,
         cmd: &'a Cmd,
-    ) -> Result<smallvec::SmallVec<[(u8, &'a str, Value); 8]>, VmError> {
+    ) -> Result<NamedCommandArgs<'a>, VmError> {
         let names: &[String] = &cmd.param_names;
         let mut out = smallvec::SmallVec::new();
         for w in &cmd.windows {

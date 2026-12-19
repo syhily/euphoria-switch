@@ -32,10 +32,10 @@ impl TextComposer {
 
     pub(crate) fn decode_display_cached(&mut self, codec: Codec, bytes: &[u8]) -> Rc<DecodedDisplay> {
         let key = (codec, decode_fingerprint(bytes));
-        if let Some(hit) = self.decode_cache.get(&key) {
-            if hit.source == bytes {
-                return Rc::clone(hit);
-            }
+        if let Some(hit) = self.decode_cache.get(&key)
+            && hit.source == bytes
+        {
+            return Rc::clone(hit);
         }
         let (chars, invalid) = self.decode_display(codec, bytes);
         let decoded = Rc::new(DecodedDisplay {

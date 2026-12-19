@@ -15,7 +15,7 @@ use super::result::Level;
 use super::result::ScenarioResult;
 use super::result::display_label;
 
-pub fn host_call(engine: &mut Engine, label: &[u8], result: &mut ScenarioResult) {
+pub(super) fn host_call(engine: &mut Engine, label: &[u8], result: &mut ScenarioResult) {
     let title = engine.script_running("scenario_start.txt");
     let task = if title { "es.IDSubTask" } else { "es.IDBtnTask" };
     match engine.call_task_at_label(task, label) {
@@ -27,7 +27,7 @@ pub fn host_call(engine: &mut Engine, label: &[u8], result: &mut ScenarioResult)
     }
 }
 
-pub fn take_audit(
+pub(super) fn take_audit(
     engine: &mut Engine,
     name: &'static str,
     anchor: Option<&'static str>,
@@ -81,7 +81,7 @@ pub fn take_audit(
     }
 }
 
-pub fn run_scenario(root: &Path, def: &Scenario, opts: &Options) -> ScenarioResult {
+pub(super) fn run_scenario(root: &Path, def: &Scenario, opts: &Options) -> ScenarioResult {
     println!("\n== {} ==", def.name);
     let started = Instant::now();
     let save_dir = opts.out.join("save").join(def.name);

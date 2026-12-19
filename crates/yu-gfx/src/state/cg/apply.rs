@@ -168,15 +168,15 @@ impl GfxState {
             );
             return;
         }
-        self.apply_cg_image(
-            &parsed.path,
+        self.apply_cg_image(super::image::CgImageRequest {
+            path: &parsed.path,
             existing,
             file,
             empty_file,
             dir_shaped_file,
             params,
             compound,
-        );
+        });
     }
 
     pub fn apply_numbered_cg(&mut self, batch: yu_model::event::NumberedCg<'_>) {
@@ -205,13 +205,13 @@ impl GfxState {
             path.extend_from_slice(name);
             path.extend_from_slice(batch.suffix);
             let value = (i + 1) as i64;
-            if let Some(property) = &property {
-                if simple_prefix && !name.contains(&b'/') {
-                    if let Some(node) = self.nodes.get_mut(path.as_slice()).filter(|n| n.accepts_fast_cg(false)) {
-                        changed |= matches!(node.set_number(property, value), FastCg::Changed);
-                        continue;
-                    }
-                }
+            if let Some(property) = &property
+                && simple_prefix
+                && !name.contains(&b'/')
+                && let Some(node) = self.nodes.get_mut(path.as_slice()).filter(|n| n.accepts_fast_cg(false))
+            {
+                changed |= matches!(node.set_number(property, value), FastCg::Changed);
+                continue;
             }
             if changed {
                 self.invalidate_frame();

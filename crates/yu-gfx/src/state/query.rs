@@ -38,7 +38,7 @@ pub fn int_arg(v: &Value) -> Option<i64> {
 
 pub fn trunc_f64_to_i64(f: f64) -> i64 {
     const TWO63: f64 = 9_223_372_036_854_775_808.0;
-    if f.is_finite() && f < TWO63 && f >= -TWO63 {
+    if f.is_finite() && (-TWO63..TWO63).contains(&f) {
         f as i64
     } else {
         i64::MIN
@@ -92,7 +92,7 @@ pub fn clamp_frame(frame: i64, frames: u32) -> u32 {
 }
 
 pub(super) fn display_key(key: &[u8]) -> String {
-    LayerId::new(key.to_vec()).display()
+    LayerId::new(key).display()
 }
 
 pub fn find_str<'a>(params: &'a [(std::rc::Rc<str>, EngineValue, bool)], name: &str) -> Option<&'a [u8]> {

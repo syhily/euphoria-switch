@@ -12,6 +12,8 @@ use crate::core::texture::PrefetchWorker;
 use crate::core::texture::Prefetched;
 use crate::core::texture::Texture;
 use crate::core::tuning::RenderTuning;
+
+type TrimBounds = FxHashMap<Vec<u8>, FxHashMap<i64, Option<(u32, u32, u32, u32)>>>;
 pub struct TextureStore {
     pub(super) source: std::sync::Arc<dyn DataSource>,
     pub(super) codec: Codec,
@@ -35,7 +37,7 @@ pub struct TextureStore {
     pub(super) failed_entries: usize,
     pub(super) frame_load_attempts: FxHashSet<CacheKey>,
 
-    pub(super) trim_bounds: FxHashMap<Vec<u8>, FxHashMap<i64, Option<(u32, u32, u32, u32)>>>,
+    pub(super) trim_bounds: TrimBounds,
     pub(super) alpha_channel: FxHashSet<Vec<u8>>,
 
     pub(super) fresh: FxHashSet<CacheKey>,

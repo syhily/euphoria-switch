@@ -26,10 +26,10 @@ pub(super) fn pump_node(
         ctx.view_dirty = false;
     }
     loop {
-        if let Some(cap) = cap {
-            if pumped >= cap {
-                break;
-            }
+        if let Some(cap) = cap
+            && pumped >= cap
+        {
+            break;
         }
 
         let cur = match cur_index {
@@ -179,10 +179,8 @@ pub(super) fn pump_node(
             }
         }
     }
-    if finished {
-        if let Some(cur) = nodes.iter().position(|n| n.seq == seq) {
-            nodes[cur].finished = true;
-        }
+    if finished && let Some(cur) = nodes.iter().position(|n| n.seq == seq) {
+        nodes[cur].finished = true;
     }
     report.commands_pumped += pumped as u64;
 }

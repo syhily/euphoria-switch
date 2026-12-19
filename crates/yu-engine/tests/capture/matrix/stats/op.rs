@@ -6,7 +6,6 @@ use crate::matrix::Step;
 use crate::matrix::Step::*;
 use crate::matrix::campaign::OpName;
 
-#[allow(clippy::too_many_arguments)]
 pub(super) fn classify_op(
     step: Step,
     alpha: &[i64; 4],

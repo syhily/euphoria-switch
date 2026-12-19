@@ -1,4 +1,5 @@
 use crate::BlendMode;
+use crate::surface::kernels::BlendParams;
 use crate::surface::kernels::KernelBuild;
 use crate::surface::kernels::KernelPath;
 use crate::surface::kernels::Stage;
@@ -116,16 +117,16 @@ impl RowKernel {
         } else {
             &mut self.carry[slot]
         };
-        blend(
+        blend(BlendParams {
             dst,
             src,
-            self.mode,
-            self.layer_a,
-            self.pixel_alpha,
+            mode: self.mode,
+            layer_a: self.layer_a,
+            pixel_alpha: self.pixel_alpha,
             path,
             carry,
-            self.build,
-        )
+            build: self.build,
+        })
     }
 
     pub fn blend_row(&mut self, dst: &mut [u8], src: &[u8]) {
@@ -133,8 +134,8 @@ impl RowKernel {
             return;
         }
         if cpu_kernel_mode(self.mode) != BlendMode::Normal || self.build != KernelBuild::Game {
-            for (d, s) in dst.chunks_exact_mut(4).zip(src.chunks_exact(4)) {
-                let out = self.blend((*d).try_into().unwrap(), s.try_into().unwrap());
+            for (d, s) in dst.as_chunks_mut::<4>().0.iter_mut().zip(src.as_chunks::<4>().0.iter()) {
+                let out = self.blend(*d, *s);
                 d.copy_from_slice(&out);
             }
             return;
@@ -145,15 +146,20 @@ impl RowKernel {
             let pixels = dst.len() / 4;
             let head = usize::from(self.head && self.offset % 8 != 0) & usize::from(pixels > 0);
             let pairs = (pixels - head) & !1;
-            let (dst, src) = (&mut *dst, &*src);
+            let (dst, src) = (&mut *dst, src);
             if head == 1 {
                 let out = normal_pixel_scalar(dst[..4].try_into().unwrap(), src[..4].try_into().unwrap(), full, a);
                 dst[..4].copy_from_slice(&out);
             }
             let body = &mut dst[head * 4..(head + pairs) * 4];
             let body_src = &src[head * 4..(head + pairs) * 4];
-            for (d, s) in body.chunks_exact_mut(4).zip(body_src.chunks_exact(4)) {
-                let out = normal_pixel_mmx_full(d.try_into().unwrap(), s.try_into().unwrap(), &mut self.mm3);
+            for (d, s) in body
+                .as_chunks_mut::<4>()
+                .0
+                .iter_mut()
+                .zip(body_src.as_chunks::<4>().0.iter())
+            {
+                let out = normal_pixel_mmx_full(*d, *s, &mut self.mm3);
                 d.copy_from_slice(&out);
             }
             if pairs != pixels - head {
@@ -166,15 +172,15 @@ impl RowKernel {
                 );
                 dst[at..at + 4].copy_from_slice(&out);
             }
-            self.offset += 4 * pixels as usize;
+            self.offset += 4 * pixels;
             self.remaining = 0;
             self.stage = Stage::Tail;
             return;
         }
-        for (d, s) in dst.chunks_exact_mut(4).zip(src.chunks_exact(4)) {
+        for (d, s) in dst.as_chunks_mut::<4>().0.iter_mut().zip(src.as_chunks::<4>().0.iter()) {
             let path = self.step();
-            let dst: [u8; 4] = (*d).try_into().unwrap();
-            let src: [u8; 4] = s.try_into().unwrap();
+            let dst: [u8; 4] = *d;
+            let src: [u8; 4] = *s;
             let out = match (self.pixel_alpha, path) {
                 (true, KernelPath::Mmx) => normal_pixel_mmx_part(dst, src, a),
                 (true, KernelPath::Scalar) => normal_pixel_scalar(dst, src, full, a),

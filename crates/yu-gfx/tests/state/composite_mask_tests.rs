@@ -1,4 +1,4 @@
-use std::sync::Arc;
+use std::rc::Rc;
 
 use yu_gfx::frame::TextureFilter;
 use yu_gfx::layer::BlendMode;
@@ -94,20 +94,20 @@ fn composite_masked_transition_matches_compositor_evidence() {
         let background = path::normalize(b"G/D", None, false).path;
         image(&mut state, &background, [60, 40, 20, 255].repeat(4), "D");
         {
-            let layer = Arc::make_mut(&mut state.nodes.get_mut(&background).unwrap().layer);
+            let layer = Rc::make_mut(&mut state.nodes.get_mut(&background).unwrap().layer);
             layer.z = 10;
         }
         let mask = path::normalize(b"G/M", None, false).path;
         image(&mut state, &mask, mask_rgba.clone(), "M");
         {
-            let layer = Arc::make_mut(&mut state.nodes.get_mut(&mask).unwrap().layer);
+            let layer = Rc::make_mut(&mut state.nodes.get_mut(&mask).unwrap().layer);
             layer.z = 1;
             layer.visible = false;
         }
         let source = path::normalize(b"G/S", None, false).path;
         image(&mut state, &source, [180, 200, 220, sa].repeat(4), "S");
         {
-            let layer = Arc::make_mut(&mut state.nodes.get_mut(&source).unwrap().layer);
+            let layer = Rc::make_mut(&mut state.nodes.get_mut(&source).unwrap().layer);
             layer.z = 20;
             layer.alpha = la;
             layer.alpha_aware = flag7e;
@@ -159,16 +159,16 @@ fn non_normal_composite_uses_cropped_asset_origin() {
     );
     let mut composite = yu_gfx::surface::composite::Composite::new(SizeU32 { width: 1, height: 2 }, [0; 4]);
     composite
-        .push(
+        .push(yu_gfx::surface::composite::CompositeLayerInput {
             surface,
-            SizeU32 { width: 1, height: 2 },
-            0,
-            0,
-            &layer,
-            false,
-            TextureFilter::unknown(),
-            None,
-        )
+            extent: SizeU32 { width: 1, height: 2 },
+            x: 0,
+            y: 0,
+            layer: &layer,
+            pixel_alpha: false,
+            filters: TextureFilter::unknown(),
+            transition: None,
+        })
         .unwrap();
     let output = composite
         .finish(&yu_gfx::surface::composite::PendingCache::default())

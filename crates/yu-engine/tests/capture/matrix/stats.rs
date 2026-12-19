@@ -9,7 +9,7 @@ use crate::matrix::Step::*;
 use crate::matrix::campaign::OpName;
 
 #[derive(Default)]
-pub struct Stats {
+pub(super) struct Stats {
     pub sequences: u64,
     pub commands: u64,
     pub frames: u64,
@@ -163,10 +163,10 @@ impl Stats {
             }
             let op = op::classify_op(step, &alpha, &mut live, &mut visible, &mut rendered, &mut self.frames);
             let input = input::input_source(step, &sources);
-            if let CellDraw(_, dst, ..) = step {
-                if let Some(base) = sources[dst] {
-                    *self.consumers.entry((base, op)).or_default() += 1;
-                }
+            if let CellDraw(_, dst, ..) = step
+                && let Some(base) = sources[dst]
+            {
+                *self.consumers.entry((base, op)).or_default() += 1;
             }
             if let Some(source) = input {
                 *self.consumers.entry((source, op)).or_default() += 1;

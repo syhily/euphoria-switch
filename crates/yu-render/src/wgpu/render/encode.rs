@@ -135,10 +135,10 @@ impl WgpuRenderer {
             timestamp_writes: None,
             occlusion_query_set: None,
         });
-        if let Some(buffer) = vertex_buffer {
-            if !pass.draws.is_empty() {
-                render_pass.set_vertex_buffer(0, buffer.slice(..));
-            }
+        if let Some(buffer) = vertex_buffer
+            && !pass.draws.is_empty()
+        {
+            render_pass.set_vertex_buffer(0, buffer.slice(..));
         }
         let mut current_pipeline: Option<(BlendMode, u8)> = None;
         let mut current_bind = None;
@@ -153,7 +153,6 @@ impl WgpuRenderer {
                 passes::DrawKind::TransitionMaskNormal { pass, .. } => {
                     (pipelines.transition_mask_normal_pipeline(*pass), 12 + *pass as u8)
                 }
-                passes::DrawKind::TransitionPsd { .. } => (pipelines.psd_pipeline(draw.blend), 3),
                 passes::DrawKind::Aux { pipeline, .. } => match pipeline {
                     passes::AuxPipeline::LayerMerge => (pipelines.layer_merge_pipeline(), 10),
                     passes::AuxPipeline::Composite => (pipelines.composite_pipeline(), 6),
@@ -177,8 +176,9 @@ impl WgpuRenderer {
             }
             let bind = match &draw.kind {
                 passes::DrawKind::TransitionPsc { bind_index }
-                | passes::DrawKind::TransitionMaskNormal { bind_index, .. }
-                | passes::DrawKind::TransitionPsd { bind_index } => &plan.transition_bind_groups[*bind_index as usize],
+                | passes::DrawKind::TransitionMaskNormal { bind_index, .. } => {
+                    &plan.transition_bind_groups[*bind_index as usize]
+                }
                 passes::DrawKind::Aux { bind_index, .. } => &plan.aux_bind_groups[*bind_index as usize],
                 passes::DrawKind::Quad | passes::DrawKind::QuadPixel | passes::DrawKind::GroupQuad => {
                     pipelines.bind_group(draw.texture_id, draw.filter).ok_or_else(|| {
@@ -191,8 +191,9 @@ impl WgpuRenderer {
             };
             let bind_key = match &draw.kind {
                 passes::DrawKind::TransitionPsc { bind_index }
-                | passes::DrawKind::TransitionMaskNormal { bind_index, .. }
-                | passes::DrawKind::TransitionPsd { bind_index } => (u64::MAX - u64::from(*bind_index), draw.filter),
+                | passes::DrawKind::TransitionMaskNormal { bind_index, .. } => {
+                    (u64::MAX - u64::from(*bind_index), draw.filter)
+                }
                 passes::DrawKind::Aux { bind_index, .. } => (u64::MAX / 2 - u64::from(*bind_index), draw.filter),
                 passes::DrawKind::Quad | passes::DrawKind::QuadPixel | passes::DrawKind::GroupQuad => {
                     (draw.texture_id, draw.filter)
@@ -419,7 +420,7 @@ fn encode_command_pass(
         render_pass.set_bind_group(0, bind, &[]);
         render_pass.draw(paint.first_vertex..paint.first_vertex + 6, 0..1);
     }
-    return Ok(draw_calls);
+    Ok(draw_calls)
 }
 
 fn resolve_tex_in<'a>(

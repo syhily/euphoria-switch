@@ -22,13 +22,13 @@ impl GfxState {
         if layer.is_group() {
             return self.set_canvas_size(id, layer);
         }
-        if let (Ok(width), Ok(height)) = (self.query_layer_size(layer, true), self.query_layer_size(layer, false)) {
-            if width > 0 || height > 0 {
-                return SizeU32 {
-                    width: u32::try_from(width).unwrap_or(0),
-                    height: u32::try_from(height).unwrap_or(0),
-                };
-            }
+        if let (Ok(width), Ok(height)) = (self.query_layer_size(layer, true), self.query_layer_size(layer, false))
+            && (width > 0 || height > 0)
+        {
+            return SizeU32 {
+                width: u32::try_from(width).unwrap_or(0),
+                height: u32::try_from(height).unwrap_or(0),
+            };
         }
         match &layer.texture {
             TextureRef::Asset(key) => self
@@ -151,11 +151,11 @@ impl GfxState {
                 }
                 _ => continue,
             };
-            if index < count {
-                if let Value::Str(b) = &a.value {
-                    ids[index] = Some(b.as_slice());
-                    any = true;
-                }
+            if index < count
+                && let Value::Str(b) = &a.value
+            {
+                ids[index] = Some(b.as_slice());
+                any = true;
             }
         }
         if let Some((id, idno)) = direct {

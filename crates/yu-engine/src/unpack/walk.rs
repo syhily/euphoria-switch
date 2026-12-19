@@ -15,7 +15,6 @@ use crate::unpack::child_key;
 use crate::unpack::display_key;
 use crate::unpack::list_target_name;
 use crate::unpack::write_file::write_file;
-#[allow(clippy::too_many_arguments)]
 pub(super) fn walk(
     source: &dyn DataSource,
     key: &LookupKey,
@@ -48,22 +47,22 @@ pub(super) fn walk(
                 report.dirs += 1;
                 let target = out_dir.map(|root| root.join(&child_rel));
                 let mut status = if out_dir.is_some() { "ok" } else { "listed" };
-                if let Some(target) = target.as_deref() {
-                    if let Err(error) = fs::create_dir_all(target) {
-                        report.failed += 1;
-                        status = "mkdir-error";
-                        if report.errors.len() < 100 {
-                            report.errors.push(format!("{virtual_path}: mkdir failed: {error}"));
-                        }
+                if let Some(target) = target.as_deref()
+                    && let Err(error) = fs::create_dir_all(target)
+                {
+                    report.failed += 1;
+                    status = "mkdir-error";
+                    if report.errors.len() < 100 {
+                        report.errors.push(format!("{virtual_path}: mkdir failed: {error}"));
                     }
                 }
                 manifest.record(&virtual_path, "dir", None, target.as_deref(), status);
-                if status == "ok" || out_dir.is_none() {
-                    if let Err(error) = walk(source, &child, &child_rel, out_dir, codec, force, report, manifest) {
-                        report.failed += 1;
-                        if report.errors.len() < 100 {
-                            report.errors.push(error.message);
-                        }
+                if (status == "ok" || out_dir.is_none())
+                    && let Err(error) = walk(source, &child, &child_rel, out_dir, codec, force, report, manifest)
+                {
+                    report.failed += 1;
+                    if report.errors.len() < 100 {
+                        report.errors.push(error.message);
                     }
                 }
             }

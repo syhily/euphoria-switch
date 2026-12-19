@@ -45,7 +45,7 @@ fn escape(s: &str) -> String {
         .replace('\'', "&#x27;")
 }
 
-pub fn html(data: &Value) -> Result<Vec<u8>> {
+pub(super) fn html(data: &Value) -> Result<Vec<u8>> {
     let scenes = data["scenes"].as_array().context("missing scene list")?;
     let mut tabs = String::new();
     let mut total = 0;

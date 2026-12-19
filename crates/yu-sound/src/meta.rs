@@ -67,13 +67,13 @@ fn first_page(bytes: &[u8]) -> Option<FirstPage<'_>> {
     let search_end = bytes.len().min(64 * 1024);
     let mut off = 0usize;
     while off + 27 <= search_end {
-        if &bytes[off..off + 4] == b"OggS" {
-            if let Some(page) = parse_page(bytes, off) {
-                return Some(FirstPage {
-                    serial: page.serial,
-                    payload: &bytes[page.payload_start..page.payload_end],
-                });
-            }
+        if &bytes[off..off + 4] == b"OggS"
+            && let Some(page) = parse_page(bytes, off)
+        {
+            return Some(FirstPage {
+                serial: page.serial,
+                payload: &bytes[page.payload_start..page.payload_end],
+            });
         }
         off += 1;
     }
@@ -133,12 +133,12 @@ fn last_granule(bytes: &[u8], serial: u32, window: usize) -> Option<u64> {
         if i < start {
             return None;
         }
-        if &bytes[i..i + 4] == b"OggS" {
-            if let Some(page) = parse_page(bytes, i) {
-                let trailing = &bytes[page.payload_end..];
-                if page.serial == serial && page.granule >= 0 && trailing.iter().all(|&b| b == 0) {
-                    return Some(page.granule as u64);
-                }
+        if &bytes[i..i + 4] == b"OggS"
+            && let Some(page) = parse_page(bytes, i)
+        {
+            let trailing = &bytes[page.payload_end..];
+            if page.serial == serial && page.granule >= 0 && trailing.iter().all(|&b| b == 0) {
+                return Some(page.granule as u64);
             }
         }
         if i == 0 {

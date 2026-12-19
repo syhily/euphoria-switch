@@ -152,17 +152,17 @@ impl SaveState {
                             nonzero_var |= entry.var_id != 0;
                         }
 
-                        if entry.btype == 1 && self.learned_image_layout.is_none() {
-                            if let Ok(raw) = entry.decompress(name.as_bytes()) {
-                                if let Some(layout) = crate::image_block::detect_layout(&raw) {
-                                    self.learned_image_layout = Some(layout);
-                                    let detail = format!(
-                                        "image block layout learned from {name}: A={} w/h@+{:#x}",
-                                        layout.descriptor_len, layout.wh_offset
-                                    );
-                                    self.push_diag(error::info(code::CONTAINER, detail));
-                                }
-                            }
+                        if entry.btype == 1
+                            && self.learned_image_layout.is_none()
+                            && let Ok(raw) = entry.decompress(name.as_bytes())
+                            && let Some(layout) = crate::image_block::detect_layout(&raw)
+                        {
+                            self.learned_image_layout = Some(layout);
+                            let detail = format!(
+                                "image block layout learned from {name}: A={} w/h@+{:#x}",
+                                layout.descriptor_len, layout.wh_offset
+                            );
+                            self.push_diag(error::info(code::CONTAINER, detail));
                         }
                     }
                     if saw_btype0 {
@@ -232,19 +232,19 @@ impl SaveState {
                         saw_btype0 = true;
                         nonzero_var |= entry.var_id != 0;
                     }
-                    if entry.btype == 1 && self.learned_image_layout.is_none() {
-                        if let Ok(raw) = entry.decompress(name.as_bytes()) {
-                            if let Some(layout) = crate::image_block::detect_layout(&raw) {
-                                self.learned_image_layout = Some(layout);
-                                self.push_diag(error::info(
-                                    code::CONTAINER,
-                                    format!(
-                                        "image block layout learned from {name}: A={} w/h@+{:#x}",
-                                        layout.descriptor_len, layout.wh_offset
-                                    ),
-                                ));
-                            }
-                        }
+                    if entry.btype == 1
+                        && self.learned_image_layout.is_none()
+                        && let Ok(raw) = entry.decompress(name.as_bytes())
+                        && let Some(layout) = crate::image_block::detect_layout(&raw)
+                    {
+                        self.learned_image_layout = Some(layout);
+                        self.push_diag(error::info(
+                            code::CONTAINER,
+                            format!(
+                                "image block layout learned from {name}: A={} w/h@+{:#x}",
+                                layout.descriptor_len, layout.wh_offset
+                            ),
+                        ));
                     }
                 }
                 if saw_btype0 && self.learned_btype0_var_id.is_none() {

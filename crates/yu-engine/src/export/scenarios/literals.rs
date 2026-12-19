@@ -93,7 +93,7 @@ pub(in crate::export) fn group_literal_bytes<'a>(
     out
 }
 
-pub fn quoted_segments<'a>(codec: yu_format::Codec, payload: &'a [u8]) -> Vec<&'a [u8]> {
+pub fn quoted_segments(codec: yu_format::Codec, payload: &[u8]) -> Vec<&[u8]> {
     yu_format::script::literal::segments(payload, codec)
         .into_iter()
         .map(|(_, bytes)| bytes)

@@ -23,7 +23,6 @@ use crate::wgpu::surfaces::LayerSurfaces;
 use crate::wgpu::surfaces::TexRef;
 use crate::wgpu::textures::TargetSet;
 use crate::wgpu::textures::TextureCache;
-#[allow(clippy::too_many_arguments)]
 pub(in crate::wgpu) fn prepare_frozen(
     ctx: &GpuContext,
     frame: &CompositorFrame,

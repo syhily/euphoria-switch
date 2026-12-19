@@ -42,7 +42,7 @@ fn webp_size(bytes: &[u8]) -> Option<(u32, u32)> {
     }
     let chunk = &bytes[12..16];
     let (w, h) = if chunk == b"VP8 " {
-        if &bytes[23..26] != [0x9d, 0x01, 0x2a] {
+        if bytes[23..26] != [0x9d, 0x01, 0x2a] {
             return None;
         }
         let w = u32::from(u16::from_le_bytes([bytes[26], bytes[27]]) & 0x3fff);

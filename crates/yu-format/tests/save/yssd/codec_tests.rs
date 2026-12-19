@@ -117,7 +117,7 @@ fn parse_accepts_any_version_but_checks_structure() {
         bytes.resize(DEFAULT_TABLE_END, 0);
         let save = YssdSave::parse(&bytes, b"t").expect("a valid structure is accepted");
         assert_eq!(save.version, version);
-        assert!(save.entries.is_empty());
+        assert_eq!(save.entries, [] as [yu_format::save::yssd::YssdEntry; 0]);
     }
 
     let mut zero = Vec::new();
@@ -127,7 +127,7 @@ fn parse_accepts_any_version_but_checks_structure() {
     zero.extend_from_slice(&0u32.to_le_bytes());
     let empty = YssdSave::parse(&zero, b"t").expect("empty legacy container");
     assert_eq!(empty.layout, YssdLayout::Legacy);
-    assert!(empty.entries.is_empty());
+    assert_eq!(empty.entries, [] as [yu_format::save::yssd::YssdEntry; 0]);
 
     let mut zero_with_count = zero.clone();
     zero_with_count[8..12].copy_from_slice(&1u32.to_le_bytes());

@@ -100,10 +100,10 @@ impl Index {
         }
         for d in self.references(k).iter().chain(self.recommended(jp)) {
             rules.insert(self.citation(d));
-            if self.docs[d]["kind"] == "link" {
-                if let Some(link) = self.links.iter().find(|l| &l.doc == d) {
-                    rules.insert(link.keys.join("、"));
-                }
+            if self.docs[d]["kind"] == "link"
+                && let Some(link) = self.links.iter().find(|l| &l.doc == d)
+            {
+                rules.insert(link.keys.join("、"));
             }
         }
         for doc in address.into_iter().flatten().filter_map(|a| a["doc"].as_str()) {

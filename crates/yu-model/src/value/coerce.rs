@@ -101,7 +101,7 @@ pub(super) fn coerce_str_owned(v: Value) -> Vec<u8> {
 
 pub fn trunc_f64_to_i64(f: f64) -> i64 {
     const TWO63: f64 = 9_223_372_036_854_775_808.0;
-    if f.is_finite() && f < TWO63 && f >= -TWO63 {
+    if f.is_finite() && (-TWO63..TWO63).contains(&f) {
         f as i64
     } else {
         i64::MIN

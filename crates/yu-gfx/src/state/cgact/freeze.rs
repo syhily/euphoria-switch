@@ -91,9 +91,16 @@ impl GfxState {
                     let surface = current.composite.finish(current.cache)?;
                     let extent = surface.canvas();
                     let transition = self.freeze_transition(layer, &surface).ok()?;
-                    parent
-                        .composite
-                        .push(surface, extent, left, top, layer, false, self.config.filter, transition)?;
+                    parent.composite.push(crate::surface::composite::CompositeLayerInput {
+                        surface,
+                        extent,
+                        x: left,
+                        y: top,
+                        layer,
+                        pixel_alpha: false,
+                        filters: self.config.filter,
+                        transition,
+                    })?;
                     parent.visible = true;
                 }
                 current = parent;
@@ -158,16 +165,16 @@ impl GfxState {
                 surface.canvas()
             };
             let transition = self.freeze_transition(layer, &surface).ok()?;
-            current.composite.push(
+            current.composite.push(crate::surface::composite::CompositeLayerInput {
                 surface,
                 extent,
-                left,
-                top,
+                x: left,
+                y: top,
                 layer,
-                self.layer_pixel_alpha(layer),
-                self.config.filter,
+                pixel_alpha: self.layer_pixel_alpha(layer),
+                filters: self.config.filter,
                 transition,
-            )?;
+            })?;
             current.visible = true;
         }
         if screen && !current.visible {

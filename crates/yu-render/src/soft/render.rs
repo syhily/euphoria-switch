@@ -82,14 +82,14 @@ fn resolve_source_with_override(
     fill: Option<[u8; 4]>,
     texture: &TextureRef,
 ) -> Result<OwnedImage, String> {
-    if let Some(id) = layer {
-        if let Some(owned) = st.texture_overrides.get(id) {
-            return Ok(OwnedImage {
-                width: owned.width,
-                height: owned.height,
-                rgba: owned.rgba.clone(),
-            });
-        }
+    if let Some(id) = layer
+        && let Some(owned) = st.texture_overrides.get(id)
+    {
+        return Ok(OwnedImage {
+            width: owned.width,
+            height: owned.height,
+            rgba: owned.rgba.clone(),
+        });
     }
     resolve_source(textures, snapshots, st, fill, texture)
 }

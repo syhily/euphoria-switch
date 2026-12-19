@@ -62,8 +62,8 @@ fn size4_value_selects_box_filter_or_supersampler() {
         rgba: (0..20u8).flat_map(|i| [i, 10 + i, 20 + i, 30 + i]).collect(),
     });
     assets.publish(key.clone(), &pixels);
-    let a = LayerId::new(b":/W0/A".to_vec());
-    let b = LayerId::new(b":/W0/B".to_vec());
+    let a = LayerId::new(b":/W0/A");
+    let b = LayerId::new(b":/W0/B");
     let size = SizeU32 { width: 5, height: 4 };
     state.create_image(&a, TextureRef::Asset(key.to_vec()), Some(size));
     state.create_image(&b, TextureRef::SolidBlack1x1, Some(size));
@@ -127,7 +127,7 @@ fn diagnostic_cache_and_extra_image_diagnostics_remain_sorted() {
     let mut state = state();
     state.push_diag("ZTEST", error::verbose("zz.test", "last"));
     state.push_diag("ATEST", error::verbose("aa.test", "first"));
-    let id = LayerId::new(b"TEXT".to_vec());
+    let id = LayerId::new(b"TEXT");
     state
         .text_draws
         .entry(id.clone())
@@ -174,9 +174,9 @@ fn diagnostic_cache_and_extra_image_diagnostics_remain_sorted() {
 #[test]
 fn reusing_a_source_only_layer_prunes_mutable_image_reads() {
     let mut state = state();
-    let path = LayerId::new(b"tmp".to_vec());
+    let path = LayerId::new(b"tmp");
     let mut op = snapshot_image_op(571, &path, CopyId(551));
-    op.target = Some(LayerId::new(b"dest".to_vec()));
+    op.target = Some(LayerId::new(b"dest"));
     op.source_texture = None;
     state.push_image_log(op);
     state.frame_start_seq = 1000;
@@ -188,7 +188,7 @@ fn reusing_a_source_only_layer_prunes_mutable_image_reads() {
 #[test]
 fn create_image_rebuilds_snapshot_readers_after_pruning_old_layers() {
     let mut state = state();
-    let path = LayerId::new(b"tmp".to_vec());
+    let path = LayerId::new(b"tmp");
     state.push_image_log(snapshot_image_op(571, &path, CopyId(551)));
     state.push_image_log(snapshot_image_op(574, &path, CopyId(553)));
     state.frame_start_seq = 1_000;
@@ -222,11 +222,11 @@ fn deferred_image_op_retries_after_target_creation() {
 #[test]
 fn trace_snapshot_escapes_bytes_as_json() {
     let mut state = state();
-    let id = LayerId::new(b":/W0/a\"b\\c\x94\x5c\x01".to_vec());
-    let mask = LayerId::new(b"m\x81\x40".to_vec());
+    let id = LayerId::new(b":/W0/a\"b\\c\x94\x5c\x01");
+    let mask = LayerId::new(b"m\x81\x40");
     state.create_image(&id, TextureRef::Asset(b"cg/\x93\x5c\x01.png".to_vec()), None);
     let node = state.nodes.get_mut(&id).unwrap();
-    std::sync::Arc::make_mut(&mut node.layer).mask = Some(mask);
+    std::rc::Rc::make_mut(&mut node.layer).mask = Some(mask);
     let line = state.trace_snapshot();
     assert!(
         line.contains(":/W0/a\\\"b\\\\c\\u0094\\\\\\u0001\",\"image\","),

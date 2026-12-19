@@ -46,30 +46,30 @@ fn game_build_blend_modes_match_the_kernels_and_the_sdk_run() {
             [v[0] as u8, v[1] as u8, v[2] as u8, v[3] as u8]
         };
         assert_eq!(
-            blend(
-                px(dst.clone(), 255),
-                px(src.clone(), sa as u8),
-                mode(m),
-                a as i32,
-                f7e == 1,
-                KernelPath::Mmx,
-                &mut [0; 4],
-                KernelBuild::Game
-            ),
+            blend(yu_gfx::surface::kernels::BlendParams {
+                dst: px(dst.clone(), 255),
+                src: px(src.clone(), sa as u8),
+                mode: mode(m),
+                layer_a: a as i32,
+                pixel_alpha: f7e == 1,
+                path: KernelPath::Mmx,
+                carry: &mut [0; 4],
+                build: KernelBuild::Game,
+            },),
             rgba(&game),
             "{path}"
         );
         assert_eq!(
-            blend(
-                px(dst, 255),
-                px(src, sa as u8),
-                mode(m),
-                a as i32,
-                f7e == 1,
-                KernelPath::Mmx,
-                &mut [0; 4],
-                KernelBuild::Sdk
-            ),
+            blend(yu_gfx::surface::kernels::BlendParams {
+                dst: px(dst, 255),
+                src: px(src, sa as u8),
+                mode: mode(m),
+                layer_a: a as i32,
+                pixel_alpha: f7e == 1,
+                path: KernelPath::Mmx,
+                carry: &mut [0; 4],
+                build: KernelBuild::Sdk,
+            },),
             rgba(&sdk),
             "{path}"
         );

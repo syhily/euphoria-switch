@@ -21,7 +21,7 @@ pub(crate) struct Spec {
     pub doc: String,
 }
 impl Contract {
-    pub fn parse(&mut self, raw: &str) -> Result<()> {
+    pub(crate) fn parse(&mut self, raw: &str) -> Result<()> {
         let known = quality::checks("", "")
             .into_iter()
             .map(|(id, _)| id)
@@ -89,21 +89,21 @@ impl Contract {
         }
         Ok(())
     }
-    pub fn load_bindings(&mut self, input: &Path) -> Result<()> {
+    pub(crate) fn load_bindings(&mut self, input: &Path) -> Result<()> {
         self.bindings = crate::bindings::Bindings::load(input)?;
         Ok(())
     }
-    pub fn specs(&self) -> impl Iterator<Item = (&String, &Spec)> {
+    pub(crate) fn specs(&self) -> impl Iterator<Item = (&String, &Spec)> {
         self.rules.iter()
     }
-    pub fn check(&self, key: &str, text: &str, jp: &str) -> BTreeMap<&'static str, &Spec> {
+    pub(crate) fn check(&self, key: &str, text: &str, jp: &str) -> BTreeMap<&'static str, &Spec> {
         let mut hits = quality::issues(text, jp);
         if let Some(id) = self.bindings.violation(key, jp, text) {
             hits.insert(id);
         }
         hits.into_iter().map(|id| (id, &self.rules[id])).collect()
     }
-    pub fn enforce(&self, key: &str, jp: &str, text: &str) -> Result<()> {
+    pub(crate) fn enforce(&self, key: &str, jp: &str, text: &str) -> Result<()> {
         for (id, spec) in self.check(key, text, jp) {
             ensure!(
                 !spec.block,

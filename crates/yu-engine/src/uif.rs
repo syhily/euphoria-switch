@@ -171,44 +171,44 @@ pub fn strip_json_comments(text: &str) -> String {
 }
 
 fn warn_unsupported_features(object: &BTreeMap<String, Value>, evidence: &mut Vec<String>) {
-    if let Some(section) = object.get("file_monitor") {
-        if enabled(section) {
-            let actions = section
-                .get("actions")
-                .and_then(Value::as_array)
-                .map_or(0, |items| items.len());
-            if actions > 0 || section.get("log_all").and_then(Value::as_bool) == Some(true) {
-                log::warn!(
-                    target: "yu-engine::uif",
-                    "[uif] file_monitor has {actions} actions; the kernel does not emulate file redirection, so the patch may lack resources"
-                );
-                evidence.push(format!("uif: file_monitor actions={actions} (unsupported)"));
-            }
-        }
-    }
-    if let Some(section) = object.get("memory_patcher") {
-        if enabled(section) {
-            let patches = section
-                .get("patches")
-                .and_then(Value::as_object)
-                .map_or(0, |items| items.len());
-            if patches > 0 {
-                log::warn!(
-                    target: "yu-engine::uif",
-                    "[uif] memory_patcher has {patches} memory patches; the kernel does not rewrite process memory"
-                );
-                evidence.push(format!("uif: memory_patcher patches={patches} (unsupported)"));
-            }
-        }
-    }
-    if let Some(section) = object.get("custom_feature") {
-        if enabled(section) {
+    if let Some(section) = object.get("file_monitor")
+        && enabled(section)
+    {
+        let actions = section
+            .get("actions")
+            .and_then(Value::as_array)
+            .map_or(0, |items| items.len());
+        if actions > 0 || section.get("log_all").and_then(Value::as_bool) == Some(true) {
             log::warn!(
                 target: "yu-engine::uif",
-                "[uif] custom_feature needs custom DLL loading; the kernel performs no injection"
+                "[uif] file_monitor has {actions} actions; the kernel does not emulate file redirection, so the patch may lack resources"
             );
-            evidence.push("uif: custom_feature (unsupported)".to_string());
+            evidence.push(format!("uif: file_monitor actions={actions} (unsupported)"));
         }
+    }
+    if let Some(section) = object.get("memory_patcher")
+        && enabled(section)
+    {
+        let patches = section
+            .get("patches")
+            .and_then(Value::as_object)
+            .map_or(0, |items| items.len());
+        if patches > 0 {
+            log::warn!(
+                target: "yu-engine::uif",
+                "[uif] memory_patcher has {patches} memory patches; the kernel does not rewrite process memory"
+            );
+            evidence.push(format!("uif: memory_patcher patches={patches} (unsupported)"));
+        }
+    }
+    if let Some(section) = object.get("custom_feature")
+        && enabled(section)
+    {
+        log::warn!(
+            target: "yu-engine::uif",
+            "[uif] custom_feature needs custom DLL loading; the kernel performs no injection"
+        );
+        evidence.push("uif: custom_feature (unsupported)".to_string());
     }
     if object.get("locale_emulator").is_some_and(enabled) {
         log::info!(

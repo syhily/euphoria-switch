@@ -9,6 +9,7 @@ use std::collections::HashMap;
 use std::rc::Rc;
 
 pub(super) use signature::text_images_for_draws;
+pub(crate) use source::TextSourceInput;
 pub(super) use source::source_with_texts;
 use yu_gfx::CompositorFrame;
 use yu_gfx::ImageOp;
@@ -39,14 +40,14 @@ use crate::wgpu::textures::TargetSet;
 use crate::wgpu::textures::TextureCache;
 
 impl TextUploads {
-    pub fn clear(&mut self) -> Vec<u64> {
+    pub(crate) fn clear(&mut self) -> Vec<u64> {
         let mut removed = Vec::new();
         removed.extend(self.layers.values().map(|(_, tex)| tex.id));
         self.layers.clear();
         removed
     }
 
-    pub fn retain(&mut self, live: &rustc_hash::FxHashSet<&LayerId>) -> Vec<u64> {
+    pub(crate) fn retain(&mut self, live: &rustc_hash::FxHashSet<&LayerId>) -> Vec<u64> {
         let mut removed = Vec::new();
         self.layers.retain(|id, (_, tex)| {
             if live.contains(id) {
@@ -59,7 +60,7 @@ impl TextUploads {
         removed
     }
 
-    pub fn retain_derived(&mut self, live: &rustc_hash::FxHashSet<&LayerId>, suffix: &[u8]) -> Vec<u64> {
+    pub(crate) fn retain_derived(&mut self, live: &rustc_hash::FxHashSet<&LayerId>, suffix: &[u8]) -> Vec<u64> {
         let mut removed = Vec::new();
         self.layers
             .retain(|id, (_, tex)| match id.as_bytes().strip_suffix(suffix) {
@@ -73,11 +74,11 @@ impl TextUploads {
         removed
     }
 
-    pub fn live_texture_ids(&self, out: &mut BTreeSet<u64>) {
+    pub(crate) fn live_texture_ids(&self, out: &mut BTreeSet<u64>) {
         out.extend(self.layers.values().map(|(_, tex)| tex.id));
     }
 
-    pub fn visit_textures(&self, visit: &mut impl FnMut(u64, usize)) {
+    pub(crate) fn visit_textures(&self, visit: &mut impl FnMut(u64, usize)) {
         for (_, tex) in self.layers.values() {
             visit(tex.id, tex.bytes());
         }
@@ -292,33 +293,52 @@ pub(super) fn base_token_of(
     hash
 }
 
-#[allow(clippy::too_many_arguments)]
-pub(crate) fn apply_text(
-    ctx: &GpuContext,
-    frame: &CompositorFrame,
-    layers: &HashMap<&LayerId, &Layer>,
-    textures: &mut TextureStore,
-    gpu: &mut TextureCache,
-    pipelines: &mut PipelineCache,
-    surfaces: &mut LayerSurfaces,
-    contents: &mut Contents,
-    bases: &mut BTreeMap<(LayerId, u64), Rc<TexRef>>,
-    text_uploads: &mut TextUploads,
-    text: &mut TextComposer,
-    acc: &mut Accum,
-    targets: &TargetSet,
-    text_gpu: &mut Option<crate::wgpu::text_gpu::TextGpuRenderer>,
-    text_jobs: &mut Vec<crate::wgpu::text_gpu::TextGpuJob>,
-    tuning: crate::core::RenderTuning,
-) -> (u64, CpuBaseInfo, TextGpuStats) {
+pub(crate) struct TextPassInput<'a> {
+    pub(crate) ctx: &'a GpuContext,
+    pub(crate) frame: &'a CompositorFrame,
+    pub(crate) layers: &'a HashMap<&'a LayerId, &'a Layer>,
+    pub(crate) textures: &'a mut TextureStore,
+    pub(crate) gpu: &'a mut TextureCache,
+    pub(crate) pipelines: &'a mut PipelineCache,
+    pub(crate) surfaces: &'a mut LayerSurfaces,
+    pub(crate) contents: &'a mut Contents,
+    pub(crate) bases: &'a mut BTreeMap<(LayerId, u64), Rc<TexRef>>,
+    pub(crate) text_uploads: &'a mut TextUploads,
+    pub(crate) text: &'a mut TextComposer,
+    pub(crate) acc: &'a mut Accum,
+    pub(crate) targets: &'a TargetSet,
+    pub(crate) text_gpu: &'a mut Option<crate::wgpu::text_gpu::TextGpuRenderer>,
+    pub(crate) text_jobs: &'a mut Vec<crate::wgpu::text_gpu::TextGpuJob>,
+    pub(crate) tuning: crate::core::RenderTuning,
+}
+
+pub(crate) fn apply_text(input: TextPassInput<'_>) -> (u64, CpuBaseInfo, TextGpuStats) {
+    let TextPassInput {
+        ctx,
+        frame,
+        layers,
+        textures,
+        gpu,
+        pipelines,
+        surfaces,
+        contents,
+        bases,
+        text_uploads,
+        text,
+        acc,
+        targets,
+        text_gpu,
+        text_jobs,
+        tuning,
+    } = input;
     let mut cpu_base_us = 0u64;
     let mut cpu_info = CpuBaseInfo::default();
     let mut gpu_stats = TextGpuStats::default();
     let mut ids: BTreeSet<LayerId> = frame.text_draws.iter().map(|d| d.target.clone()).collect();
-    if let Some(layout) = &frame.text_layout {
-        if let Some(target) = &layout.target {
-            ids.insert(target.clone());
-        }
+    if let Some(layout) = &frame.text_layout
+        && let Some(target) = &layout.target
+    {
+        ids.insert(target.clone());
     }
 
     let mut draws_by_target: HashMap<&LayerId, Vec<&yu_gfx::TextDraw>> = HashMap::new();
@@ -326,29 +346,29 @@ pub(crate) fn apply_text(
         draws_by_target.entry(&draw.target).or_default().push(draw);
     }
     for id in ids {
-        apply_text_for_layer(
+        apply_text_for_layer(layer::TextLayerInput {
             id,
             frame,
             layers,
-            textures,
-            gpu,
-            pipelines,
-            surfaces,
-            contents,
-            bases,
-            text_uploads,
-            text,
-            acc,
+            textures: &mut *textures,
+            gpu: &mut *gpu,
+            pipelines: &mut *pipelines,
+            surfaces: &mut *surfaces,
+            contents: &mut *contents,
+            bases: &mut *bases,
+            text_uploads: &mut *text_uploads,
+            text: &mut *text,
+            acc: &mut *acc,
             targets,
-            text_gpu,
-            text_jobs,
+            text_gpu: &mut *text_gpu,
+            text_jobs: &mut *text_jobs,
             tuning,
-            &draws_by_target,
+            draws_by_target: &draws_by_target,
             ctx,
-            &mut cpu_base_us,
-            &mut cpu_info,
-            &mut gpu_stats,
-        );
+            cpu_base_us: &mut cpu_base_us,
+            cpu_info: &mut cpu_info,
+            gpu_stats: &mut gpu_stats,
+        });
     }
 
     (cpu_base_us, cpu_info, gpu_stats)

@@ -37,16 +37,16 @@ impl Review {
             self.opt.pr.is_some() || target == Target::Local,
             "unknown commit target"
         );
-        if let Some(pr) = &self.opt.pr {
-            if matches!(target, Target::Local | Target::Sync) {
-                let branch = git::text(&self.opt.root, &["symbolic-ref", "--quiet", "--short", "HEAD"])
-                    .context("switch away from detached HEAD before committing to main")?;
-                ensure!(
-                    branch == pr.info["baseRefName"].as_str().context("missing PR base branch")?,
-                    "switch to {} before committing to main; currently on {branch}",
-                    pr.info["baseRefName"].as_str().unwrap()
-                );
-            }
+        if let Some(pr) = &self.opt.pr
+            && matches!(target, Target::Local | Target::Sync)
+        {
+            let branch = git::text(&self.opt.root, &["symbolic-ref", "--quiet", "--short", "HEAD"])
+                .context("switch away from detached HEAD before committing to main")?;
+            ensure!(
+                branch == pr.info["baseRefName"].as_str().context("missing PR base branch")?,
+                "switch to {} before committing to main; currently on {branch}",
+                pr.info["baseRefName"].as_str().unwrap()
+            );
         }
         let msg = p["message"].as_str().unwrap_or_default().trim();
         ensure!(

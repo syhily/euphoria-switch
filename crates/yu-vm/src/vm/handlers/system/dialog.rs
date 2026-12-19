@@ -34,8 +34,6 @@ impl Vm {
         Ok(StepOutcome::Continue)
     }
 
-    #[allow(dead_code)]
-
     pub(crate) fn op_dialog(&mut self, st: &mut ExecState, cmd: &Cmd) -> Result<StepOutcome, VmError> {
         let params: &[String] = &cmd.param_names;
         let mut caption = Vec::new();

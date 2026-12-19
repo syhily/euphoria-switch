@@ -29,20 +29,23 @@ use crate::wgpu::surfaces::TexRef;
 use crate::wgpu::textures::TargetSet;
 use crate::wgpu::textures::TextureCache;
 
-#[allow(clippy::too_many_arguments)]
+pub(crate) struct PixelOpEnv<'a, 'w> {
+    pub(crate) ctx: &'a GpuContext,
+    pub(crate) frame: &'a CompositorFrame,
+    pub(crate) layers: &'a HashMap<&'a LayerId, &'a Layer>,
+    pub(crate) textures: &'a mut TextureStore,
+    pub(crate) gpu: &'a mut TextureCache,
+    pub(crate) pipelines: &'a mut PipelineCache,
+    pub(crate) targets: &'a mut TargetSet,
+    pub(crate) surfaces: &'a mut LayerSurfaces,
+    pub(crate) contents: &'a mut Contents,
+    pub(crate) bases: &'a mut BTreeMap<(LayerId, u64), Rc<TexRef>>,
+    pub(crate) writes: &'a mut SurfaceWrites<'w>,
+    pub(crate) merge_patches: &'a mut MergePatches,
+}
+
 pub(crate) fn apply_image_pixels(
-    ctx: &GpuContext,
-    frame: &CompositorFrame,
-    layers: &HashMap<&LayerId, &Layer>,
-    textures: &mut TextureStore,
-    gpu: &mut TextureCache,
-    pipelines: &mut PipelineCache,
-    targets: &mut TargetSet,
-    surfaces: &mut LayerSurfaces,
-    contents: &mut Contents,
-    bases: &mut BTreeMap<(LayerId, u64), Rc<TexRef>>,
-    writes: &mut SurfaceWrites<'_>,
-    merge_patches: &mut MergePatches,
+    env: &mut PixelOpEnv<'_, '_>,
     target: &LayerId,
     image: &ImageOp,
     source: Content,
@@ -50,6 +53,17 @@ pub(crate) fn apply_image_pixels(
     source3: Option<Content>,
     force_bilinear_scale: bool,
 ) -> Result<(), String> {
+    let PixelOpEnv {
+        ctx,
+        frame,
+        layers,
+        textures,
+        gpu,
+        surfaces,
+        contents,
+        writes,
+        ..
+    } = env;
     let target_fallback = if target == &image.source {
         image.source_texture.as_ref()
     } else {
@@ -122,17 +136,20 @@ pub(crate) fn apply_image_pixels(
         return Ok(());
     }
     if transition::apply_transition_ops(
-        ctx,
-        frame,
-        layers,
-        textures,
-        gpu,
-        pipelines,
-        targets,
-        surfaces,
-        contents,
-        bases,
-        writes,
+        &mut PixelOpEnv {
+            ctx,
+            frame,
+            layers,
+            textures,
+            gpu,
+            pipelines: &mut *env.pipelines,
+            targets: &mut *env.targets,
+            surfaces,
+            contents,
+            bases: &mut *env.bases,
+            writes,
+            merge_patches: &mut *env.merge_patches,
+        },
         target,
         image,
         source.clone(),
@@ -143,18 +160,20 @@ pub(crate) fn apply_image_pixels(
         return Ok(());
     }
     if composite::apply_composite_op(
-        ctx,
-        frame,
-        layers,
-        textures,
-        gpu,
-        pipelines,
-        targets,
-        surfaces,
-        contents,
-        bases,
-        writes,
-        merge_patches,
+        &mut PixelOpEnv {
+            ctx,
+            frame,
+            layers,
+            textures,
+            gpu,
+            pipelines: &mut *env.pipelines,
+            targets: &mut *env.targets,
+            surfaces,
+            contents,
+            bases: &mut *env.bases,
+            writes,
+            merge_patches: &mut *env.merge_patches,
+        },
         target,
         image,
         source.clone(),
@@ -163,17 +182,20 @@ pub(crate) fn apply_image_pixels(
         return Ok(());
     }
     if rect_paint::apply_rect_paint_ops(
-        ctx,
-        frame,
-        layers,
-        textures,
-        gpu,
-        pipelines,
-        targets,
-        surfaces,
-        contents,
-        bases,
-        writes,
+        &mut PixelOpEnv {
+            ctx,
+            frame,
+            layers,
+            textures,
+            gpu,
+            pipelines: &mut *env.pipelines,
+            targets: &mut *env.targets,
+            surfaces,
+            contents,
+            bases: &mut *env.bases,
+            writes,
+            merge_patches: &mut *env.merge_patches,
+        },
         target,
         image,
         target_fallback,
@@ -182,17 +204,20 @@ pub(crate) fn apply_image_pixels(
         return Ok(());
     }
     let Some(base) = filters::apply_filters_op(
-        ctx,
-        frame,
-        layers,
-        textures,
-        gpu,
-        pipelines,
-        targets,
-        surfaces,
-        contents,
-        bases,
-        writes,
+        &mut PixelOpEnv {
+            ctx,
+            frame,
+            layers,
+            textures,
+            gpu,
+            pipelines: &mut *env.pipelines,
+            targets: &mut *env.targets,
+            surfaces,
+            contents,
+            bases: &mut *env.bases,
+            writes,
+            merge_patches: &mut *env.merge_patches,
+        },
         target,
         image,
         target_fallback,

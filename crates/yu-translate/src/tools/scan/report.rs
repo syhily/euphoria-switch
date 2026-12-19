@@ -69,7 +69,7 @@ impl Report {
             }
             if !mechanical.is_empty() {
                 cats.push("contract");
-                for (_, spec) in &mechanical {
+                for spec in mechanical.values() {
                     hints.push(format!("{} · {}", spec.title, spec.doc));
                 }
             }

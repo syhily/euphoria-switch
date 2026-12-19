@@ -225,7 +225,7 @@ impl TextComposer {
             },
         );
         self.evict_compose_cache();
-        return Ok((
+        Ok((
             Some(ComposedLayer {
                 texture,
                 hash,
@@ -233,6 +233,6 @@ impl TextComposer {
                 prev_hash: None,
             }),
             stats,
-        ));
+        ))
     }
 }

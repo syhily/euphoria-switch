@@ -4,6 +4,8 @@ use yu_gfx::BlendMode;
 use yu_gfx::surface::kernels::*;
 use yu_test_support::repo_str;
 
+type CellsByRow = BTreeMap<(i32, i32, i32), BTreeMap<i32, Vec<Vec<i32>>>>;
+
 fn rgba(px: [u8; 4]) -> [u8; 4] {
     [px[2], px[1], px[0], px[3]]
 }
@@ -74,7 +76,7 @@ pub(super) fn check_rows(text: &str, build: KernelBuild, mm3: Option<&[(String, 
         }
         None => BTreeMap::new(),
     };
-    let mut cells: BTreeMap<(i32, i32, i32), BTreeMap<i32, Vec<Vec<i32>>>> = BTreeMap::new();
+    let mut cells: CellsByRow = BTreeMap::new();
     for row in parse(text) {
         let (head, _) = row.split_at(5);
         let [m, a, flag7e, _, y] = <[i32; 5]>::try_from(head.to_vec()).unwrap();

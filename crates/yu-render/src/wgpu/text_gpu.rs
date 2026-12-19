@@ -69,7 +69,7 @@ pub(super) const TEXT_GPU_BUDGET_BYTES: usize = 128 * 1024 * 1024;
 pub(super) const TEXT_GPU_MAX_ENTRIES: usize = 32;
 
 impl TextGpuRenderer {
-    pub fn new(ctx: &GpuContext) -> Result<Self, Diag> {
+    pub(crate) fn new(ctx: &GpuContext) -> Result<Self, Diag> {
         let error_scope = ctx.device.push_error_scope(wgpu::ErrorFilter::Validation);
         let shader = ctx.device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("yu-backend-wgpu text glyph"),
@@ -153,27 +153,27 @@ impl TextGpuRenderer {
         })
     }
 
-    pub fn begin_frame(&mut self) {
+    pub(crate) fn begin_frame(&mut self) {
         self.atlas.begin_frame();
         self.next_slot = 0;
     }
 
-    pub fn visit_textures(&self, visit: &mut impl FnMut(u64, usize)) {
+    pub(crate) fn visit_textures(&self, visit: &mut impl FnMut(u64, usize)) {
         for entry in self.cache.values() {
             visit(entry.target.id, entry.target.bytes());
         }
     }
 
-    pub fn atlas_usage(&self) -> (usize, usize) {
+    pub(crate) fn atlas_usage(&self) -> (usize, usize) {
         let pages = self.atlas.pages.len();
         (pages, pages * atlas_page_bytes())
     }
 
-    pub fn atlas_stats(&self) -> String {
+    pub(crate) fn atlas_stats(&self) -> String {
         self.atlas.stats()
     }
 
-    pub fn cached(&mut self, layer: &LayerId, identity: u64) -> Option<Rc<TexRef>> {
+    pub(crate) fn cached(&mut self, layer: &LayerId, identity: u64) -> Option<Rc<TexRef>> {
         let entry = self.cache.get_mut(layer)?;
         if entry.identity != identity {
             return None;
@@ -183,15 +183,14 @@ impl TextGpuRenderer {
         Some(Rc::clone(&entry.target))
     }
 
-    pub fn clear(&mut self) {
+    pub(crate) fn clear(&mut self) {
         self.cache.clear();
         self.job_slots.clear();
         self.next_slot = 0;
         self.atlas = GlyphAtlas::new();
     }
 
-    #[allow(clippy::too_many_arguments)]
-    pub fn build(
+    pub(crate) fn build(
         &mut self,
         ctx: &GpuContext,
         surfaces: &mut LayerSurfaces,
@@ -357,7 +356,7 @@ impl TextGpuRenderer {
         }
     }
 
-    pub fn encode(&self, jobs: &[TextGpuJob], encoder: &mut wgpu::CommandEncoder) {
+    pub(crate) fn encode(&self, jobs: &[TextGpuJob], encoder: &mut wgpu::CommandEncoder) {
         for job in jobs {
             if job.copy_base && job.base.id != job.target.id {
                 encoder.copy_texture_to_texture(

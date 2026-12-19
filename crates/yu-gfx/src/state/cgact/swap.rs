@@ -1,4 +1,4 @@
-use std::sync::Arc;
+use std::rc::Rc;
 
 use crate::error;
 use crate::layer::Layer;
@@ -7,10 +7,11 @@ use crate::layer::TextureRef;
 use crate::state::GfxState;
 impl GfxState {
     pub(crate) fn cgact_swap(&mut self, source: &LayerId, dest: &LayerId, image_only: bool) {
-        if self.nodes.contains_key(source) && !self.nodes.contains_key(dest) {
-            if !self.create_cgact_target(dest, TextureRef::None, None) {
-                return;
-            }
+        if self.nodes.contains_key(source)
+            && !self.nodes.contains_key(dest)
+            && !self.create_cgact_target(dest, TextureRef::None, None)
+        {
+            return;
         }
         if !self.nodes.contains_key(source) || !self.nodes.contains_key(dest) {
             self.push_diag(
@@ -37,8 +38,8 @@ impl GfxState {
             return;
         }
 
-        let src = Arc::clone(&self.nodes[source].layer);
-        let dst = Arc::clone(&self.nodes[dest].layer);
+        let src = Rc::clone(&self.nodes[source].layer);
+        let dst = Rc::clone(&self.nodes[dest].layer);
         {
             let Some(s) = self.nodes.get_mut(source) else {
                 self.push_diag(
@@ -50,7 +51,7 @@ impl GfxState {
                 );
                 return;
             };
-            let layer = Arc::make_mut(&mut s.layer);
+            let layer = Rc::make_mut(&mut s.layer);
             layer.texture = dst.texture.clone();
             layer.fill = dst.fill;
             layer.texture_status = dst.texture_status;
@@ -71,7 +72,7 @@ impl GfxState {
                 );
                 return;
             };
-            let layer = Arc::make_mut(&mut d.layer);
+            let layer = Rc::make_mut(&mut d.layer);
             layer.texture = src.texture.clone();
             layer.fill = src.fill;
             layer.texture_status = src.texture_status;
@@ -102,7 +103,7 @@ impl GfxState {
                 );
                 return;
             };
-            swap_attrs(Arc::make_mut(&mut s.layer), &dst);
+            swap_attrs(Rc::make_mut(&mut s.layer), &dst);
             let Some(d) = self.nodes.get_mut(dest) else {
                 self.push_diag(
                     "CGACT",
@@ -116,17 +117,17 @@ impl GfxState {
                 );
                 return;
             };
-            swap_attrs(Arc::make_mut(&mut d.layer), &src);
+            swap_attrs(Rc::make_mut(&mut d.layer), &src);
 
             self.invalidate_order(source);
             self.invalidate_order(dest);
         }
 
         for (texture, owner) in [(&src.texture, dest), (&dst.texture, source)] {
-            if let TextureRef::Snapshot(id) = texture {
-                if let Some(version) = self.frozen_pixels.get_mut(id) {
-                    version.owner = owner.clone();
-                }
+            if let TextureRef::Snapshot(id) = texture
+                && let Some(version) = self.frozen_pixels.get_mut(id)
+            {
+                version.owner = owner.clone();
             }
         }
         let src_texts = self.text_draws.remove(source);

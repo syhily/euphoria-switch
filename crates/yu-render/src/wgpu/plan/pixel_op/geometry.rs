@@ -15,7 +15,6 @@ use crate::wgpu::surfaces::Content;
 use crate::wgpu::surfaces::Contents;
 use crate::wgpu::textures::TextureCache;
 
-#[allow(clippy::too_many_arguments)]
 pub(crate) fn apply_geometry_ops(
     ctx: &GpuContext,
     frame: &CompositorFrame,

@@ -151,7 +151,6 @@ impl VariableStore {
     }
 
     #[inline]
-
     pub fn slot(&self, r: VarRef) -> Option<&VarSlot> {
         self.cell(r)
     }

@@ -126,12 +126,12 @@ pub(super) fn convert_v2_labels(
     let mut offsets_by_script: BTreeMap<u16, Vec<u32>> = BTreeMap::new();
     for label in &mut labels.labels {
         let script_id = label.script_id;
-        if !offsets_by_script.contains_key(&script_id) {
+        if let std::collections::btree_map::Entry::Vacant(e) = offsets_by_script.entry(script_id) {
             let path = format!("ysbin/yst{script_id:05}.ybn");
             let bytes = read(src, path.as_bytes(), "label target script")?;
             let offsets = yu_format::script::ystb::v2_code_offsets(&bytes, &key, table, path.as_bytes())
                 .map_err(|d| wrap_table(&path, d))?;
-            offsets_by_script.insert(script_id, offsets);
+            e.insert(offsets);
         }
         let offsets = offsets_by_script.get(&script_id).expect("just inserted");
         let pc = offsets.binary_search(&label.pc).map_err(|_| {

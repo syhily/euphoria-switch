@@ -1,38 +1,29 @@
 use super::EngineValue;
 use super::GfxState;
 use super::ImageAction;
-use super::LayerId;
 use super::SurfaceEdit;
 use super::TextureRef;
 use super::error;
+use crate::op::ImageOpInput;
 impl GfxState {
-    pub(crate) fn prepare_cgact_image_target(
-        &mut self,
-        action: &ImageAction,
-        source: &LayerId,
-        target: &Option<LayerId>,
-        set: &Option<EngineValue>,
-        set2: &Option<EngineValue>,
-        set_str: &Option<Vec<u8>>,
-        sx: Option<f64>,
-        sy: Option<f64>,
-        x: Option<f64>,
-        y: Option<f64>,
-        x2: Option<f64>,
-        y2: Option<f64>,
-    ) -> Option<()> {
+    pub(crate) fn prepare_cgact_image_target(&mut self, input: &ImageOpInput<'_>) -> Option<()> {
+        let action = &input.action;
+        let source = &input.source;
+        let target = &input.target;
+        let set = &input.set;
+        let set2 = &input.set2;
+        let set_str = &input.set_str;
+        let (sx, sy, x, y, x2, y2) = (input.sx, input.sy, input.x, input.y, input.x2, input.y2);
         let target = target.clone();
-        if !self.nodes.contains_key(source) {
-            if !self.nodes.contains_key(source) {
-                self.push_diag(
-                    "CGACT",
-                    error::recoverable(
-                        error::code::LAYER_MISSING,
-                        format!("image-op source `{}` does not exist", source.display()),
-                    ),
-                );
-                return None;
-            }
+        if !self.nodes.contains_key(source) && !self.nodes.contains_key(source) {
+            self.push_diag(
+                "CGACT",
+                error::recoverable(
+                    error::code::LAYER_MISSING,
+                    format!("image-op source `{}` does not exist", source.display()),
+                ),
+            );
+            return None;
         }
         let explicit_target = target.is_some();
         let target = target.or_else(|| Some(source.clone()));
@@ -73,16 +64,14 @@ impl GfxState {
                 }),
                 _ => false,
             })
+            && let Some(gain) = set.as_ref().and_then(EngineValue::as_int)
+            && self.update_surface(source, None, SurfaceEdit::Meido(gain))
         {
-            if let Some(gain) = set.as_ref().and_then(EngineValue::as_int) {
-                if self.update_surface(source, None, SurfaceEdit::Meido(gain)) {
-                    self.next_texture_seq();
-                    return None;
-                }
-            }
+            self.next_texture_seq();
+            return None;
         }
         if self.lower_glyph_chain(
-            &action,
+            action,
             source,
             target.as_ref(),
             explicit_target,

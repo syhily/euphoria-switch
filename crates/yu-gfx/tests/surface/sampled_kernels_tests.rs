@@ -166,7 +166,7 @@ fn size4_supersampler_matches_the_documented_vectors() {
     let uniform = Texture {
         width: 4,
         height: 4,
-        rgba: vec![7, 70, 140, 200].repeat(16),
+        rgba: [7, 70, 140, 200].repeat(16),
     };
     let out = size4_supersample(&uniform, SizeU32 { width: 4, height: 4 }, [0, 0, 3, 3]).unwrap();
     assert_eq!(px(&out, 1, 1, 4), [7, 70, 140, 200]);

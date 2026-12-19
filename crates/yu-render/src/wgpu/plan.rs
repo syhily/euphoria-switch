@@ -1,4 +1,5 @@
 mod build;
+pub(in crate::wgpu) use build::PlanInput;
 pub(in crate::wgpu) use build::plan;
 pub(in crate::wgpu) use build::plan_reads;
 mod merge;

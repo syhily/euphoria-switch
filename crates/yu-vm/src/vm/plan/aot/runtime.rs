@@ -49,7 +49,6 @@ pub(super) fn str_parts(
 }
 
 #[cfg(yu_aot)]
-#[allow(clippy::too_many_arguments)]
 pub(super) fn cg(
     vm: &mut Vm,
     st: &ExecState,
@@ -70,7 +69,6 @@ pub(super) fn cg(
 }
 
 #[cfg(yu_aot)]
-#[allow(clippy::too_many_arguments)]
 pub(super) fn cgact(vm: &mut Vm, st: &ExecState, id: u32, pc: u32, index: u32) -> Option<()> {
     vm.apply_compiled_cgact(st, id, pc, index).then_some(())
 }
@@ -228,7 +226,6 @@ pub fn scan_false_iterations(st: &mut ExecState, values: &[i64], op: u8, constan
 }
 
 #[cfg(yu_aot)]
-
 pub fn next_loop(st: &mut ExecState, next: u32) -> Option<()> {
     let top = st.loops.last_mut()?;
     let counter = top.counter.checked_add(1)?;

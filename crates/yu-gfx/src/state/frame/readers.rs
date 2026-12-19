@@ -12,10 +12,10 @@ impl GfxState {
             if copy.status != OpStatus::Executable {
                 continue;
             }
-            if let CopySource::Group(id) = &copy.source {
-                if self.nodes.get(id).is_some_and(|n| n.layer.is_group()) {
-                    read_groups.insert(id.clone());
-                }
+            if let CopySource::Group(id) = &copy.source
+                && self.nodes.get(id).is_some_and(|n| n.layer.is_group())
+            {
+                read_groups.insert(id.clone());
             }
         }
         for op in &self.image_log {

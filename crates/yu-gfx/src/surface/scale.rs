@@ -58,10 +58,10 @@ pub fn nearest(src: &Texture, size: SizeU32, region: [i64; 4]) -> Vec<u8> {
         return out;
     }
     for (y, line) in out.chunks_exact_mut(stride).enumerate() {
-        let sy = top + (y as i64 * step_y >> 16);
+        let sy = top + ((y as i64 * step_y) >> 16);
         let source = row(src, sy);
-        for (x, pixel) in line.chunks_exact_mut(4).enumerate() {
-            let sx = left + (x as i64 * step_x >> 16);
+        for (x, pixel) in line.as_chunks_mut::<4>().0.iter_mut().enumerate() {
+            let sx = left + ((x as i64 * step_x) >> 16);
             pixel.copy_from_slice(&in_row(source, sx));
         }
     }
@@ -117,7 +117,7 @@ pub fn bilinear_hundredths(src: &Texture, size: SizeU32, region: [i64; 4], profi
         if upper.is_none() && lower.is_none() {
             continue;
         }
-        for (x, pixel) in line.chunks_exact_mut(4).enumerate() {
+        for (x, pixel) in line.as_chunks_mut::<4>().0.iter_mut().enumerate() {
             let (ix, fx) = axis(left, right, size.width, x as u32);
             pixel.copy_from_slice(&bilinear_pixel(
                 in_row(upper, ix),
@@ -190,7 +190,7 @@ pub fn size4_supersample(src: &Texture, size: SizeU32, region: [i64; 4]) -> Opti
 }
 
 pub fn average(pair: (u32, u32)) -> u32 {
-    (u32::from(pair.0) + u32::from(pair.1) + 1) / 2
+    (pair.0 + pair.1).div_ceil(2)
 }
 
 pub fn size4(src: &Texture, size: SizeU32, region: [i64; 4], profile: ScaleProfile) -> Option<Vec<u8>> {
@@ -208,7 +208,7 @@ pub fn size4(src: &Texture, size: SizeU32, region: [i64; 4], profile: ScaleProfi
     for (y, line) in out.chunks_exact_mut(stride).enumerate() {
         let sy = top + y as i64 * ratio;
         let (upper, lower) = (row(src, sy), row(src, sy + 1));
-        for (x, pixel) in line.chunks_exact_mut(4).enumerate() {
+        for (x, pixel) in line.as_chunks_mut::<4>().0.iter_mut().enumerate() {
             let sx = left + x as i64 * ratio;
             if ratio == 1 {
                 pixel.copy_from_slice(&in_row(upper, sx));

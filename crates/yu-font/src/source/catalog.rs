@@ -7,11 +7,14 @@ use crate::face::FamilyEntry;
 use crate::source::ENGINE_DEFAULT_FAMILIES;
 use crate::source::FontSource;
 use crate::source::normalize_name;
+
+type FamilyScore = (u8, u8, u32);
+type CatalogScore = (u8, u8, u8, u32);
 impl FontSource {
     pub(crate) fn finish(mut self) -> Self {
-        let mut best_by_name: HashMap<String, (FaceId, (u8, u8, u8, u32))> = HashMap::new();
-        let mut family_index: HashMap<String, (FaceId, (u8, u8, u32))> = HashMap::new();
-        let mut embedded_family_index: HashMap<String, (FaceId, (u8, u8, u32))> = HashMap::new();
+        let mut best_by_name: HashMap<String, (FaceId, CatalogScore)> = HashMap::new();
+        let mut family_index: HashMap<String, (FaceId, FamilyScore)> = HashMap::new();
+        let mut embedded_family_index: HashMap<String, (FaceId, FamilyScore)> = HashMap::new();
         for (idx, f) in self.faces.iter().enumerate() {
             let id = FaceId(idx as u32);
             let score = (

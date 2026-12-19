@@ -30,10 +30,10 @@ impl Vm {
             if w.rec.length == 0 {
                 continue;
             }
-            if w.rec.kind == 0 {
-                if let Value::Str(bytes) = self.eval_window(st, w)? {
-                    id = Some(cp932_lossy(&bytes));
-                }
+            if w.rec.kind == 0
+                && let Value::Str(bytes) = self.eval_window(st, w)?
+            {
+                id = Some(cp932_lossy(&bytes));
             }
         }
         let target = id.unwrap_or_else(|| task.id.clone());

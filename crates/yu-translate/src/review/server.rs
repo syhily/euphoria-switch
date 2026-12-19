@@ -36,10 +36,10 @@ pub fn handle(mut req: Request, review: &mut Review) {
     };
     let json_response =
         |req, code, v: Value| respond(req, code, "application/json; charset=utf-8", v.to_string().as_bytes());
-    if let Some(origin) = header("origin") {
-        if origin != format!("http://{}", header("host").unwrap_or_default()) {
-            return json_response(req, 403, json!({"error":"request origin mismatch"}));
-        }
+    if let Some(origin) = header("origin")
+        && origin != format!("http://{}", header("host").unwrap_or_default())
+    {
+        return json_response(req, 403, json!({"error":"request origin mismatch"}));
     }
     if req.method() == &Method::Get {
         match path.as_str() {

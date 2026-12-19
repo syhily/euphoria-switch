@@ -1,4 +1,4 @@
-use std::sync::Arc;
+use std::rc::Rc;
 
 use yu_gfx::frame::Viewport;
 use yu_gfx::layer::CopyId;
@@ -13,10 +13,10 @@ use yu_gfx::table::ParamTable;
 use yu_model::tables::YscmTable;
 use yu_model::value::Value;
 
-pub const CGACT_KEYWORDS: &str = "ID ID2 ID3 ID4 Z2 SET SET2 SETSTR X Y X2 Y2 SX SY FX FY FX2 FY2 FSX FSY SIZE SIZE2 SIZE3 SIZE4 SIZE5 ROTATION ROTATION2 SAIDO MEIDO SEPIA MERGE MERGE2 TRANSITION TRANSITION2 XOR AND TRIM RESIZE AKARUSA MONO VERTICAL HORIZONTAL MOSAIC BLUR BLUR2 BLUR3 BLUR4 DIFFUSION RASTER RASTER2 RASTER3 REVERSE RECTPAINT RECTPAINT2 RECTPAINT3 WHIRLPOOL BNO TEXT COPY COPY2 SWAP SWAP2 TEXCOPY";
+pub(crate) const CGACT_KEYWORDS: &str = "ID ID2 ID3 ID4 Z2 SET SET2 SETSTR X Y X2 Y2 SX SY FX FY FX2 FY2 FSX FSY SIZE SIZE2 SIZE3 SIZE4 SIZE5 ROTATION ROTATION2 SAIDO MEIDO SEPIA MERGE MERGE2 TRANSITION TRANSITION2 XOR AND TRIM RESIZE AKARUSA MONO VERTICAL HORIZONTAL MOSAIC BLUR BLUR2 BLUR3 BLUR4 DIFFUSION RASTER RASTER2 RASTER3 REVERSE RECTPAINT RECTPAINT2 RECTPAINT3 WHIRLPOOL BNO TEXT COPY COPY2 SWAP SWAP2 TEXCOPY";
 const CG_KEYWORDS: &str = "ID E A X Y Z SX SY TSX TSY MIPMAP TEX DXBUF DXDRAW FX FY FBX FBY FRX FRY FRZ FCX FCY FSD FMD FQU FID F REMALLOC FILE RID MID MFILE T TID TA MODE CASH LINT LINT2";
 
-pub fn table() -> ParamTable {
+pub(crate) fn table() -> ParamTable {
     let command = |name: &str, words: &str| {
         let params: Vec<&str> = words.split(' ').collect();
         yu_format::script::yscm::Command {
@@ -43,18 +43,18 @@ pub fn table() -> ParamTable {
     )
 }
 
-pub fn state() -> GfxState {
+pub(crate) fn state() -> GfxState {
     let mut state = GfxState::new(table(), GfxConfig::new(Viewport::new(16, 16)));
     state.set_asset_size(b"img", SizeU32 { width: 2, height: 2 });
     state.set_asset_size(b"other", SizeU32 { width: 2, height: 2 });
     state
 }
 
-pub fn layer_path(name: &str) -> LayerId {
+pub(crate) fn layer_path(name: &str) -> LayerId {
     path::normalize(name.as_bytes(), None, false).path
 }
 
-pub fn parse_command(command: &str) -> Vec<(String, Value)> {
+pub(crate) fn parse_command(command: &str) -> Vec<(String, Value)> {
     command
         .split_whitespace()
         .map(|token| {
@@ -70,7 +70,7 @@ pub fn parse_command(command: &str) -> Vec<(String, Value)> {
         .collect()
 }
 
-pub fn setup_dispatch_state() -> (GfxState, LayerId, LayerId) {
+pub(crate) fn setup_dispatch_state() -> (GfxState, LayerId, LayerId) {
     let mut st = state();
     let a = layer_path("A");
     let b = layer_path("B");
@@ -98,11 +98,11 @@ pub fn setup_dispatch_state() -> (GfxState, LayerId, LayerId) {
     );
     st.create_image(&a, TextureRef::Snapshot(initial), Some(SizeU32 { width: 4, height: 4 }));
     st.create_image(&b, TextureRef::SolidBlack1x1, Some(SizeU32 { width: 4, height: 4 }));
-    Arc::make_mut(&mut st.nodes.get_mut(&b).unwrap().layer).fill = Some([50, 100, 200, 255]);
+    Rc::make_mut(&mut st.nodes.get_mut(&b).unwrap().layer).fill = Some([50, 100, 200, 255]);
     (st, a, b)
 }
 
-pub fn bgra(mut rgba: Vec<u8>) -> Vec<u8> {
+pub(crate) fn bgra(mut rgba: Vec<u8>) -> Vec<u8> {
     for px in rgba.chunks_exact_mut(4) {
         px.swap(0, 2);
     }

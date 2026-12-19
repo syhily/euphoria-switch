@@ -14,44 +14,44 @@ use crate::value::var_slot::VarSlot;
 impl VariableStore {
     #[inline]
     pub fn reset_scalar_int(&mut self, r: VarRef, value: i64) {
-        if let Some(slot) = self.cell_mut(r) {
-            if slot.ty == ElemType::Int && slot.dims.is_empty() {
-                if let SlotData::ScalarInt(slot) = &mut slot.storage {
-                    *slot = value;
-                    self.bump();
-                    return;
-                }
-            }
+        if let Some(slot) = self.cell_mut(r)
+            && slot.ty == ElemType::Int
+            && slot.dims.is_empty()
+            && let SlotData::ScalarInt(slot) = &mut slot.storage
+        {
+            *slot = value;
+            self.bump();
+            return;
         }
         self.declare(r, ElemType::Int, &[], &Value::Int(value));
     }
 
     #[inline]
     pub fn reset_scalar_float(&mut self, r: VarRef, value: f64) {
-        if let Some(slot) = self.cell_mut(r) {
-            if slot.ty == ElemType::Float && slot.dims.is_empty() {
-                if let SlotData::Float(values) = &mut slot.storage {
-                    values[0] = value;
-                    self.bump();
-                    return;
-                }
-            }
+        if let Some(slot) = self.cell_mut(r)
+            && slot.ty == ElemType::Float
+            && slot.dims.is_empty()
+            && let SlotData::Float(values) = &mut slot.storage
+        {
+            values[0] = value;
+            self.bump();
+            return;
         }
         self.declare(r, ElemType::Float, &[], &Value::Float(value));
     }
 
     #[inline]
     pub fn reset_scalar_str(&mut self, r: VarRef, bytes: &[u8]) {
-        if let Some(slot) = self.cell_mut(r) {
-            if slot.ty == ElemType::Str && slot.dims.is_empty() {
-                if let SlotData::Str(values) = &mut slot.storage {
-                    let dst = &mut values[0];
-                    dst.clear();
-                    dst.extend_from_slice(bytes);
-                    self.bump();
-                    return;
-                }
-            }
+        if let Some(slot) = self.cell_mut(r)
+            && slot.ty == ElemType::Str
+            && slot.dims.is_empty()
+            && let SlotData::Str(values) = &mut slot.storage
+        {
+            let dst = &mut values[0];
+            dst.clear();
+            dst.extend_from_slice(bytes);
+            self.bump();
+            return;
         }
         self.declare(r, ElemType::Str, &[], &Value::Str(bytes.to_vec()));
     }
@@ -83,13 +83,14 @@ impl VariableStore {
     }
 
     pub fn reset_declared(&mut self, r: VarRef, ty: ElemType, dims: &[usize], init: &Value) {
-        if let Some(slot) = self.cell_mut(r) {
-            if slot.ty == ty && slot.dims.as_slice() == dims {
-                slot.reset(init);
-                slot.note_write(usize::MAX);
-                self.bump();
-                return;
-            }
+        if let Some(slot) = self.cell_mut(r)
+            && slot.ty == ty
+            && slot.dims.as_slice() == dims
+        {
+            slot.reset(init);
+            slot.note_write(usize::MAX);
+            self.bump();
+            return;
         }
         self.declare(r, ty, dims, init);
     }

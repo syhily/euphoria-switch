@@ -148,7 +148,6 @@ pub fn v2_code_offsets(data: &[u8], key: &[u8; 4], table: &CommandTable, origin:
         .collect())
 }
 
-#[allow(clippy::too_many_arguments)]
 fn collect_label_refs(
     by_name: &std::collections::HashMap<&str, u16>,
     table: &CommandTable,

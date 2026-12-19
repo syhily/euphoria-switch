@@ -123,3 +123,9 @@ impl Layer {
         }
     }
 }
+
+impl Default for Layer {
+    fn default() -> Self {
+        Self::new()
+    }
+}

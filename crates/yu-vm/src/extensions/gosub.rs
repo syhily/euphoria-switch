@@ -94,7 +94,7 @@ impl Vm {
         }
 
         let base_a = st.base_a;
-        self.jump_to(st, label.script_id as u32, label.pc, base_a, JumpKind::Gosub, cmd.pc)?;
+        self.jump_to(st, label.script_id, label.pc, base_a, JumpKind::Gosub, cmd.pc)?;
         Ok(StepOutcome::Continue)
     }
 
@@ -129,15 +129,15 @@ impl Vm {
         st.loops.truncate(shared.loop_depth);
         st.recycle_frame(shared);
         let task = &self.cur_task;
-        if let Some(state) = self.extensions.as_mut() {
-            if let Some(frames) = state.gosub_frames.get_mut(task.as_str()) {
-                frames.pop();
-                if let Some(caller) = frames.last_mut() {
-                    caller.ret_int = ret_int;
-                    caller.ret_flt = ret_flt;
-                    caller.ret_str = ret_str;
-                    caller.ret_flags = flags;
-                }
+        if let Some(state) = self.extensions.as_mut()
+            && let Some(frames) = state.gosub_frames.get_mut(task.as_str())
+        {
+            frames.pop();
+            if let Some(caller) = frames.last_mut() {
+                caller.ret_int = ret_int;
+                caller.ret_flt = ret_flt;
+                caller.ret_str = ret_str;
+                caller.ret_flags = flags;
             }
         }
         self.jump_to(st, return_script, return_pc, base_a, JumpKind::Return, cmd.pc)?;

@@ -129,7 +129,7 @@ fn links_use_the_last_statements_static_if_end() {
         result: 0,
         sink,
     };
-    let selected = vec![
+    let selected = [
         (200_000, 0, 0, vec![stmt(Sink::Branch(2, 4, 0))]),
         (200_000, 0, 2, vec![stmt(Sink::Assign(1400, 0)), stmt(Sink::Blend)]),
         (200_000, 0, 4, vec![stmt(Sink::EndIf)]),

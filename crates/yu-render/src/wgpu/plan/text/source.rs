@@ -28,26 +28,43 @@ use crate::wgpu::surfaces::LayerSurfaces;
 use crate::wgpu::surfaces::TexRef;
 use crate::wgpu::textures::TargetSet;
 use crate::wgpu::textures::TextureCache;
-#[allow(clippy::too_many_arguments)]
+pub(crate) struct TextSourceInput<'a> {
+    pub(crate) ctx: &'a GpuContext,
+    pub(crate) frame: &'a CompositorFrame,
+    pub(crate) layers: &'a HashMap<&'a LayerId, &'a Layer>,
+    pub(crate) textures: &'a mut TextureStore,
+    pub(crate) gpu: &'a mut TextureCache,
+    pub(crate) pipelines: &'a mut PipelineCache,
+    pub(crate) targets: &'a TargetSet,
+    pub(crate) surfaces: &'a LayerSurfaces,
+    pub(crate) contents: &'a Contents,
+    pub(crate) text: &'a mut TextComposer,
+    pub(crate) uploads: &'a mut TextUploads,
+    pub(crate) acc: &'a mut Accum,
+}
+
 pub(crate) fn source_with_texts(
-    ctx: &GpuContext,
-    frame: &CompositorFrame,
-    layers: &HashMap<&LayerId, &Layer>,
-    textures: &mut TextureStore,
-    gpu: &mut TextureCache,
-    pipelines: &mut PipelineCache,
-    targets: &TargetSet,
-    surfaces: &LayerSurfaces,
-    contents: &Contents,
-    text: &mut TextComposer,
-    uploads: &mut TextUploads,
-    acc: &mut Accum,
+    input: TextSourceInput<'_>,
     id: &LayerId,
     fallback: Option<&TextureRef>,
     source: Content,
     texts: &[yu_gfx::TextDraw],
     signature: u64,
 ) -> Result<Content, String> {
+    let TextSourceInput {
+        ctx,
+        frame,
+        layers,
+        textures,
+        gpu,
+        pipelines,
+        targets,
+        surfaces,
+        contents,
+        text,
+        uploads,
+        acc,
+    } = input;
     let dims = (source.width, source.height);
     if dims.0 == 0 || dims.1 == 0 {
         note_text_diag(acc, "text.layer_base: text.layer_size_unknown".to_string());
@@ -117,7 +134,6 @@ pub(crate) fn source_with_texts(
     })
 }
 
-#[allow(clippy::too_many_arguments)]
 pub(crate) fn source_text_cpu_base(
     ctx: &GpuContext,
     layers: &HashMap<&LayerId, &Layer>,
@@ -129,20 +145,21 @@ pub(crate) fn source_text_cpu_base(
 ) -> Result<(Texture, CpuBaseInfo), String> {
     let layer = layers.get(id).copied();
     let replaced = matches!((layer, fallback), (Some(layer), Some(fallback)) if layer.texture != *fallback);
-    if !replaced && !contents.contains_key(id) && source.uv == [0.0, 0.0, 1.0, 1.0] {
-        if let Some(layer) = layer {
-            if matches!(layer.texture, TextureRef::SolidBlack1x1) {
-                let px = layer.fill.unwrap_or(SOLID_EMPTY);
-                return Ok((
-                    Texture {
-                        width: source.width,
-                        height: source.height,
-                        rgba: px.repeat(source.width as usize * source.height as usize),
-                    },
-                    CpuBaseInfo::default(),
-                ));
-            }
-        }
+    if !replaced
+        && !contents.contains_key(id)
+        && source.uv == [0.0, 0.0, 1.0, 1.0]
+        && let Some(layer) = layer
+        && matches!(layer.texture, TextureRef::SolidBlack1x1)
+    {
+        let px = layer.fill.unwrap_or(SOLID_EMPTY);
+        return Ok((
+            Texture {
+                width: source.width,
+                height: source.height,
+                rgba: px.repeat(source.width as usize * source.height as usize),
+            },
+            CpuBaseInfo::default(),
+        ));
     }
     content_cpu(ctx, layers, textures, contents, id, source)
 }

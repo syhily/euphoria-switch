@@ -103,7 +103,7 @@ impl GlyphImage {
 
     #[must_use]
     pub fn alpha_mass(&self) -> u64 {
-        self.rgba.chunks_exact(4).map(|p| u64::from(p[3])).sum()
+        self.rgba.as_chunks::<4>().0.iter().map(|p| u64::from(p[3])).sum()
     }
 
     #[must_use]

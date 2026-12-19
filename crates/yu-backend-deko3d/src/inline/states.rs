@@ -1,5 +1,7 @@
 use crate::ffi::*;
 
+/// # Safety
+/// `state` must be a non-null pointer to a valid, writable `DkRasterizerState`.
 pub unsafe fn dkRasterizerStateDefaults(state: *mut DkRasterizerState) {
     (*state).set_rasterizerEnable(1);
     (*state).set_depthClampEnable(0);
@@ -13,6 +15,8 @@ pub unsafe fn dkRasterizerStateDefaults(state: *mut DkRasterizerState) {
     (*state).set_depthBiasEnableMask(0);
 }
 
+/// # Safety
+/// `state` must be a non-null pointer to a valid, writable `DkMultisampleState`.
 pub unsafe fn dkMultisampleStateDefaults(state: *mut DkMultisampleState) {
     (*state).set_mode(DkMsMode::DkMsMode_1x);
     (*state).set_rasterizerMode(DkMsMode::DkMsMode_1x);
@@ -24,27 +28,37 @@ pub unsafe fn dkMultisampleStateDefaults(state: *mut DkMultisampleState) {
     (*state).sampleLocations = [0x88888888; 4];
 }
 
+/// # Safety
+/// `state` must be a non-null pointer to a valid, writable `DkColorState`.
 pub unsafe fn dkColorStateDefaults(state: *mut DkColorState) {
     (*state).set_blendEnableMask(0x00);
     (*state).set_logicOp(DkLogicOp::DkLogicOp_Copy);
     (*state).set_alphaCompareOp(DkCompareOp::DkCompareOp_Always);
 }
 
+/// # Safety
+/// `state` must be a non-null pointer to a valid, writable `DkColorState`.
 pub unsafe fn dkColorStateSetBlendEnable(state: *mut DkColorState, id: u32, enable: bool) {
     let mask = (*state).blendEnableMask();
     let bit = 1u32 << id;
     (*state).set_blendEnableMask(if enable { mask | bit } else { mask & !bit });
 }
 
+/// # Safety
+/// `state` must be a non-null pointer to a valid, writable `DkColorWriteState`.
 pub unsafe fn dkColorWriteStateDefaults(state: *mut DkColorWriteState) {
     (*state).masks = u32::MAX;
 }
 
+/// # Safety
+/// `state` must be a non-null pointer to a valid, writable `DkColorWriteState`.
 pub unsafe fn dkColorWriteStateSetMask(state: *mut DkColorWriteState, id: u32, colorWriteMask: u32) {
     let shift = id * 4;
     (*state).masks = ((*state).masks & !(0xfu32 << shift)) | ((colorWriteMask & 0xf) << shift);
 }
 
+/// # Safety
+/// `state` must be a non-null pointer to a valid, writable `DkBlendState`.
 pub unsafe fn dkBlendStateDefaults(state: *mut DkBlendState) {
     (*state).set_colorBlendOp(DkBlendOp::DkBlendOp_Add);
     (*state).set_srcColorBlendFactor(DkBlendFactor::DkBlendFactor_SrcAlpha);
@@ -54,11 +68,15 @@ pub unsafe fn dkBlendStateDefaults(state: *mut DkBlendState) {
     (*state).set_dstAlphaBlendFactor(DkBlendFactor::DkBlendFactor_Zero);
 }
 
+/// # Safety
+/// `state` must be a non-null pointer to a valid, writable `DkBlendState`.
 pub unsafe fn dkBlendStateSetOps(state: *mut DkBlendState, colorBlendOp: DkBlendOp, alphaBlendOp: DkBlendOp) {
     (*state).set_colorBlendOp(colorBlendOp);
     (*state).set_alphaBlendOp(alphaBlendOp);
 }
 
+/// # Safety
+/// `state` must be a non-null pointer to a valid, writable `DkBlendState`.
 pub unsafe fn dkBlendStateSetFactors(
     state: *mut DkBlendState,
     srcColorBlendFactor: DkBlendFactor,
@@ -72,6 +90,8 @@ pub unsafe fn dkBlendStateSetFactors(
     (*state).set_dstAlphaBlendFactor(dstAlphaBlendFactor);
 }
 
+/// # Safety
+/// `state` must be a non-null pointer to a valid, writable `DkDepthStencilState`.
 pub unsafe fn dkDepthStencilStateDefaults(state: *mut DkDepthStencilState) {
     (*state).set_depthTestEnable(1);
     (*state).set_depthWriteEnable(1);
@@ -87,10 +107,14 @@ pub unsafe fn dkDepthStencilStateDefaults(state: *mut DkDepthStencilState) {
     (*state).set_stencilBackCompareOp(DkCompareOp::DkCompareOp_Always);
 }
 
+/// # Safety
+/// Must follow the deko3d C inline API contract.
 pub unsafe fn dkTimestampToNs(ts: u64) -> u64 {
     ts.wrapping_mul(625) / 384
 }
 
+/// # Safety
+/// Must follow the deko3d C inline API contract.
 pub unsafe fn dkNsToTimestamp(ns: u64) -> u64 {
     ns.wrapping_mul(384) / 625
 }

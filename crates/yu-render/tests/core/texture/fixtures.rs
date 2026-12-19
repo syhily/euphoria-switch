@@ -8,7 +8,7 @@ use yu_vfs::DataSource;
 use yu_vfs::LookupKey;
 use yu_vfs::MemSource;
 
-pub fn png_2x1() -> Vec<u8> {
+pub(crate) fn png_2x1() -> Vec<u8> {
     let img = RgbaImage::from_fn(2, 1, |x, _| {
         if x == 0 {
             Rgba([255, 0, 0, 255])
@@ -19,7 +19,7 @@ pub fn png_2x1() -> Vec<u8> {
     encode_rgba8(2, 1, img.as_raw())
 }
 
-pub fn png_solid(rgba: [u8; 4]) -> Vec<u8> {
+pub(crate) fn png_solid(rgba: [u8; 4]) -> Vec<u8> {
     let img = RgbaImage::from_pixel(2, 1, Rgba(rgba));
     encode_rgba8(2, 1, img.as_raw())
 }
@@ -35,7 +35,7 @@ fn encode_rgba8(width: u32, height: u32, data: &[u8]) -> Vec<u8> {
     out
 }
 
-pub fn store(files: &[(&[u8], Vec<u8>)], order: Vec<ImageFormat>) -> TextureStore {
+pub(crate) fn store(files: &[(&[u8], Vec<u8>)], order: Vec<ImageFormat>) -> TextureStore {
     let mut source = MemSource::new(Codec::Cp932);
     for (path, bytes) in files {
         source.insert(path, bytes.clone()).expect("insert");
@@ -44,7 +44,7 @@ pub fn store(files: &[(&[u8], Vec<u8>)], order: Vec<ImageFormat>) -> TextureStor
 }
 
 #[derive(Clone)]
-pub struct CountingSource {
+pub(crate) struct CountingSource {
     pub inner: yu_vfs::SharedMem,
     pub opens: std::sync::Arc<std::sync::atomic::AtomicUsize>,
 }
@@ -68,7 +68,7 @@ impl DataSource for CountingSource {
     }
 }
 
-pub fn wait_prefetch_idle(store: &mut TextureStore) {
+pub(crate) fn wait_prefetch_idle(store: &mut TextureStore) {
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
     while std::time::Instant::now() < deadline {
         store.drain_prefetch();

@@ -231,12 +231,12 @@ fn math3d_project_matches_euphoria_hd_unicorn_vectors() {
     let ints = |path: &str| -> Vec<i64> { yu_test_support::evidence::ints(get(&evidence, path)) };
     let mut names: Vec<&str> = Vec::new();
     for (path, _) in &evidence {
-        if let Some(rest) = path.strip_prefix("euphoria_hd_math3d.") {
-            if let Some((name, tail)) = rest.split_once('.') {
-                if !tail.is_empty() && !names.contains(&name) {
-                    names.push(name);
-                }
-            }
+        if let Some(rest) = path.strip_prefix("euphoria_hd_math3d.")
+            && let Some((name, tail)) = rest.split_once('.')
+            && !tail.is_empty()
+            && !names.contains(&name)
+        {
+            names.push(name);
         }
     }
     let mut checked = 0;
@@ -250,16 +250,16 @@ fn math3d_project_matches_euphoria_hd_unicorn_vectors() {
         let scale = yu_test_support::evidence::float(get(&evidence, &format!("{case}.pos_scale")));
         let expected = array(&format!("{case}.exe_out_31_34"));
         let read = |n: i64| flt.get(n as usize).copied().unwrap_or(0.0);
-        let (x, y, zx, zy) = math3d_project(
-            int_in[1],
-            int_in[2],
-            int_in[4],
-            int_in[5] as f64,
-            int_in[6] as f64,
-            int_in[7],
-            scale,
-            &read,
-        );
+        let (x, y, zx, zy) = math3d_project(yu_vm::vm::handlers::helpers::Math3dProjection {
+            lno: int_in[1],
+            lbg: int_in[2],
+            parent: int_in[4],
+            wsx: int_in[5] as f64,
+            wsy: int_in[6] as f64,
+            tip: int_in[7],
+            pos_scale: scale,
+            f: &read,
+        });
         assert_eq!([x, y, zx, zy].to_vec(), expected, "{case}");
         checked += 1;
     }

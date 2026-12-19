@@ -104,15 +104,17 @@ impl Identity {
             Some(icon) => format!("\"icon\":\"{}x{}\"", icon.width, icon.height),
             None => "\"icon\":null".to_string(),
         };
+        let game = match &self.game_title {
+            Some(title) => format!("\"{}\"", json_escape(title)),
+            None => "null".to_string(),
+        };
+        let project = format!("\"{}\"", json_escape(&self.project_name));
         format!(
             "{{\"game\":{},\"project\":{},\"engine_version\":{},\
              \"engine_version_text\":\"{}\",\"kernel\":\"{}\",\
              \"kernel_version\":\"{}\",{icon}}}",
-            match &self.game_title {
-                Some(title) => format!("\"{}\"", json_escape(title)),
-                None => "null".to_string(),
-            },
-            format!("\"{}\"", json_escape(&self.project_name)),
+            game,
+            project,
             self.engine_version,
             self.engine_version_text(),
             KERNEL_NAME,

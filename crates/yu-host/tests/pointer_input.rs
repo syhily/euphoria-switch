@@ -179,12 +179,11 @@ fn frame_loop_cursor_vectors_drive_cursor_frame() {
     let ev = evidence!("p2_mouse_vectors.flat.tsv");
     let mut names: Vec<String> = Vec::new();
     for (path, _) in &ev {
-        if let Some(rest) = path.strip_prefix("frame_loop.") {
-            if let Some((name, _)) = rest.split_once('.') {
-                if names.last().map(String::as_str) != Some(name) {
-                    names.push(name.to_string());
-                }
-            }
+        if let Some(rest) = path.strip_prefix("frame_loop.")
+            && let Some((name, _)) = rest.split_once('.')
+            && names.last().map(String::as_str) != Some(name)
+        {
+            names.push(name.to_string());
         }
     }
     assert_eq!(names.len(), 36);

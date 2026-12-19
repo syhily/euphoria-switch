@@ -120,7 +120,7 @@ fn draw_image_matches_game_build_compositor_grid() {
         );
         enters_kernel += usize::from(entry[6] > 0);
         let mut surface = Surface::new(2, 2, [dst as u8, dst as u8, dst as u8, 255]);
-        let source = vec![src as u8, src as u8, src as u8, sa as u8].repeat(4);
+        let source = [src as u8, src as u8, src as u8, sa as u8].repeat(4);
         draw_image(
             &mut surface,
             ImageRef {
@@ -153,16 +153,16 @@ fn draw_image_matches_game_build_compositor_grid() {
         if entry[6] > 0 {
             let v = entry[6] as u32;
             let mut carry = [v & 0xff, (v >> 8) & 0xff, (v >> 16) & 0xff, (v >> 24) & 0xff];
-            let model = yu_gfx::surface::kernels::blend(
-                [dst as u8, dst as u8, dst as u8, 255],
-                [src as u8, src as u8, src as u8, sa as u8],
+            let model = yu_gfx::surface::kernels::blend(yu_gfx::surface::kernels::BlendParams {
+                dst: [dst as u8, dst as u8, dst as u8, 255],
+                src: [src as u8, src as u8, src as u8, sa as u8],
                 mode,
-                a,
+                layer_a: a,
                 pixel_alpha,
-                yu_gfx::surface::kernels::KernelPath::Mmx,
-                &mut carry,
-                yu_gfx::surface::kernels::KernelBuild::Game,
-            );
+                path: yu_gfx::surface::kernels::KernelPath::Mmx,
+                carry: &mut carry,
+                build: yu_gfx::surface::kernels::KernelBuild::Game,
+            });
             assert_eq!(model, recorded(6), "seeded first pixel {line}");
             seeded += 1;
         } else {

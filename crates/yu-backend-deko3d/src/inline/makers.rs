@@ -2,6 +2,8 @@ use core::ffi::c_void;
 
 use crate::ffi::*;
 
+/// # Safety
+/// `maker` must be a non-null pointer to a valid, writable `DkDeviceMaker`.
 pub unsafe fn dkDeviceMakerDefaults(maker: *mut DkDeviceMaker) {
     (*maker).userData = core::ptr::null_mut();
     (*maker).cbDebug = None;
@@ -10,6 +12,8 @@ pub unsafe fn dkDeviceMakerDefaults(maker: *mut DkDeviceMaker) {
     (*maker).flags = DkDeviceFlags_DepthZeroToOne | DkDeviceFlags_OriginUpperLeft;
 }
 
+/// # Safety
+/// `maker` must be a non-null pointer to a valid, writable `DkMemBlockMaker`.
 pub unsafe fn dkMemBlockMakerDefaults(maker: *mut DkMemBlockMaker, device: DkDevice, size: u32) {
     (*maker).device = device;
     (*maker).size = size;
@@ -17,12 +21,16 @@ pub unsafe fn dkMemBlockMakerDefaults(maker: *mut DkMemBlockMaker, device: DkDev
     (*maker).storage = core::ptr::null_mut();
 }
 
+/// # Safety
+/// `maker` must be a non-null pointer to a valid, writable `DkCmdBufMaker`.
 pub unsafe fn dkCmdBufMakerDefaults(maker: *mut DkCmdBufMaker, device: DkDevice) {
     (*maker).device = device;
     (*maker).userData = core::ptr::null_mut();
     (*maker).cbAddMem = None;
 }
 
+/// # Safety
+/// `maker` must be a non-null pointer to a valid, writable `DkQueueMaker`.
 pub unsafe fn dkQueueMakerDefaults(maker: *mut DkQueueMaker, device: DkDevice) {
     (*maker).device = device;
     (*maker).flags = DkQueueFlags_Graphics | DkQueueFlags_Compute | DkQueueFlags_MediumPrio | DkQueueFlags_EnableZcull;
@@ -32,6 +40,8 @@ pub unsafe fn dkQueueMakerDefaults(maker: *mut DkQueueMaker, device: DkDevice) {
     (*maker).maxConcurrentComputeJobs = DK_DEFAULT_MAX_COMPUTE_CONCURRENT_JOBS;
 }
 
+/// # Safety
+/// `maker` must be a non-null pointer to a valid, writable `DkShaderMaker`.
 pub unsafe fn dkShaderMakerDefaults(maker: *mut DkShaderMaker, codeMem: DkMemBlock, codeOffset: u32) {
     (*maker).codeMem = codeMem;
     (*maker).control = core::ptr::null();
@@ -39,6 +49,8 @@ pub unsafe fn dkShaderMakerDefaults(maker: *mut DkShaderMaker, codeMem: DkMemBlo
     (*maker).programId = 0;
 }
 
+/// # Safety
+/// `maker` must be a non-null pointer to a valid, writable `DkImageLayoutMaker`.
 pub unsafe fn dkImageLayoutMakerDefaults(maker: *mut DkImageLayoutMaker, device: DkDevice) {
     (*maker).device = device;
     (*maker).type_ = DkImageType::DkImageType_2D;
@@ -50,6 +62,9 @@ pub unsafe fn dkImageLayoutMakerDefaults(maker: *mut DkImageLayoutMaker, device:
     (*maker).__bindgen_anon_1.pitchStride = 0;
 }
 
+/// # Safety
+/// `obj` must be a non-null pointer to a valid, writable `DkImageView`.
+/// `pImage` must be a non-null pointer to a readable, initialized `DkImage`.
 pub unsafe fn dkImageViewDefaults(obj: *mut DkImageView, pImage: *const DkImage) {
     (*obj).pImage = pImage;
     (*obj).type_ = DkImageType::DkImageType_None;
@@ -67,6 +82,8 @@ pub unsafe fn dkImageViewDefaults(obj: *mut DkImageView, pImage: *const DkImage)
     (*obj).mipLevelCount = 0;
 }
 
+/// # Safety
+/// `obj` must be a non-null pointer to a valid, writable `DkSampler`.
 pub unsafe fn dkSamplerDefaults(obj: *mut DkSampler) {
     (*obj).minFilter = DkFilter::DkFilter_Nearest;
     (*obj).magFilter = DkFilter::DkFilter_Nearest;
@@ -83,6 +100,9 @@ pub unsafe fn dkSamplerDefaults(obj: *mut DkSampler) {
     (*obj).reductionMode = DkSamplerReduction::DkSamplerReduction_WeightedAverage;
 }
 
+/// # Safety
+/// `maker` must be a non-null pointer to a valid, writable `DkSwapchainMaker`.
+/// `nativeWindow` must be a non-null pointer to a valid, writable `c_void`.
 pub unsafe fn dkSwapchainMakerDefaults(
     maker: *mut DkSwapchainMaker,
     device: DkDevice,

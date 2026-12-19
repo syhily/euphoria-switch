@@ -1,5 +1,5 @@
 use std::collections::BTreeSet;
-use std::sync::Arc;
+use std::rc::Rc;
 
 use crate::Op;
 use crate::layer::CopyId;
@@ -22,11 +22,11 @@ impl GfxState {
                 base = Some(surface.size());
             } else if let Some(size) = self.snapshot_sizes.get(&current) {
                 base = Some(*size);
-            } else if let Some(file) = self.snapshot_files.get(&current) {
-                if let Some(size) = self.asset_sizes.get(file) {
-                    let region = self.snapshot_regions.get(&current).copied().unwrap_or(CopyRegion::Full);
-                    base = snapshot_region_display(*size, region).map(|(display, _)| display);
-                }
+            } else if let Some(file) = self.snapshot_files.get(&current)
+                && let Some(size) = self.asset_sizes.get(file)
+            {
+                let region = self.snapshot_regions.get(&current).copied().unwrap_or(CopyRegion::Full);
+                base = snapshot_region_display(*size, region).map(|(display, _)| display);
             }
             if let Some(mut size) = base {
                 for region in regions.iter().rev() {
@@ -65,7 +65,7 @@ impl GfxState {
         self.screen_contract_key_cache_hits.get()
     }
 
-    pub fn capture_screen_snapshot(&mut self) -> Option<std::sync::Arc<crate::frame::ScreenSnapshot>> {
+    pub fn capture_screen_snapshot(&mut self) -> Option<Rc<crate::frame::ScreenSnapshot>> {
         self.screen_snapshot_requests += 1;
         let mut passes = Vec::new();
         let mut emitted_groups = rustc_hash::FxHashSet::default();
@@ -98,12 +98,12 @@ impl GfxState {
         if self.last_screen_key.get() == Some(contract_key) {
             return None;
         }
-        if let Some((cached_key, cached)) = &self.last_screen_capture {
-            if *cached_key == contract_key {
-                return Some(std::sync::Arc::clone(cached));
-            }
+        if let Some((cached_key, cached)) = &self.last_screen_capture
+            && *cached_key == contract_key
+        {
+            return Some(Rc::clone(cached));
         }
-        let layers = self.nodes.values().map(|n| Arc::clone(&n.layer)).collect();
+        let layers = self.nodes.values().map(|n| Rc::clone(&n.layer)).collect();
 
         let mut snapshot_textures = BTreeSet::new();
         let mut add = |texture: &TextureRef| {
@@ -145,7 +145,7 @@ impl GfxState {
         if let Some(target) = text_layout.as_ref().and_then(|l| l.target.clone()) {
             layer_ids.insert(target);
         }
-        Some(std::sync::Arc::new(crate::frame::ScreenSnapshot {
+        Some(Rc::new(crate::frame::ScreenSnapshot {
             layers,
             passes,
             text_draws,
@@ -160,12 +160,12 @@ impl GfxState {
 
     pub(crate) fn cached_screen_contract_key(&self) -> u64 {
         let epoch = self.screen_contract_epoch.get();
-        if let Some((cached_epoch, key)) = *self.screen_contract_cache.borrow() {
-            if cached_epoch == epoch {
-                self.screen_contract_key_cache_hits
-                    .set(self.screen_contract_key_cache_hits.get() + 1);
-                return key;
-            }
+        if let Some((cached_epoch, key)) = *self.screen_contract_cache.borrow()
+            && cached_epoch == epoch
+        {
+            self.screen_contract_key_cache_hits
+                .set(self.screen_contract_key_cache_hits.get() + 1);
+            return key;
         }
         self.screen_contract_key_builds
             .set(self.screen_contract_key_builds.get() + 1);

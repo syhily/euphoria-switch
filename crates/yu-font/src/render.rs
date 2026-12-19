@@ -31,7 +31,6 @@ pub fn gradation_t(gradation: Gradation, u: f32, v: f32) -> f32 {
 }
 
 #[must_use]
-
 pub fn rotate_image(img: &GlyphImage, degrees: f32) -> GlyphImage {
     if degrees == 0.0 || img.is_empty() {
         return img.clone();

@@ -58,12 +58,12 @@ impl InputBinding {
                     } else if let Some(rest) = name.strip_prefix("_KEY_") {
                         b.key_ids.insert(format!("KEY_{rest}"), id);
                         b.key_code_by_id[id as usize] = button_code(rest);
-                    } else if let Some(rest) = name.strip_prefix("_MOUSE_") {
-                        if is_mouse_button(rest) {
-                            let button = format!("MOUSE_{rest}");
-                            b.key_ids.insert(button.clone(), id);
-                            b.key_code_by_id[id as usize] = button_code(&button);
-                        }
+                    } else if let Some(rest) = name.strip_prefix("_MOUSE_")
+                        && is_mouse_button(rest)
+                    {
+                        let button = format!("MOUSE_{rest}");
+                        b.key_ids.insert(button.clone(), id);
+                        b.key_code_by_id[id as usize] = button_code(&button);
                     }
                 }
             }

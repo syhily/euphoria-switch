@@ -1,5 +1,4 @@
 #![cfg(feature = "backend-wgpu")]
-use std::sync::Arc;
 
 use yu_gfx::Clear;
 use yu_gfx::CompositorFrame;
@@ -127,7 +126,7 @@ fn screen_copies_freeze_before_redraw_and_resize() {
     frame.passes = vec![copy(1), copy(2)];
     frame.screen_snapshots.insert(
         CopyId(2),
-        Arc::new(ScreenSnapshot {
+        std::rc::Rc::new(ScreenSnapshot {
             layers: Vec::new(),
             passes: vec![Pass {
                 target: PassTarget::Screen,

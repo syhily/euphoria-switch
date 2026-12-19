@@ -123,8 +123,8 @@ fn job_matches_game_build_evidence() {
         .chunks(4)
         .map(|e| ((e[0], e[1], e[2]), bytes(e[3])))
         .collect();
-    let mut cells: std::collections::BTreeMap<(i64, i64, i64), std::collections::BTreeMap<i64, Vec<Vec<i64>>>> =
-        Default::default();
+    type BlendRows = std::collections::BTreeMap<i64, Vec<Vec<i64>>>;
+    let mut cells: std::collections::BTreeMap<(i64, i64, i64), BlendRows> = Default::default();
     for row in parse(repo_str!("/reverse/evidence/cpu_blend_rows_game.tsv")) {
         let [m, a, flag7e, _x, y] = <[i64; 5]>::try_from(row[..5].to_vec()).unwrap();
         let rows = cells.entry((m, a, flag7e)).or_default().entry(y).or_default();

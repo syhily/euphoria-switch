@@ -153,15 +153,15 @@ impl TextComposer {
                         "[font] forced family \"{family}\" not installed; \
                          every FONT request will fail (drop --font to restore script semantics)"
                     );
-                } else if let Some(id) = hit {
-                    if !source.fullwidth_is_monospace(id) {
-                        log::warn!(
-                            target: "yu-font",
-                            "[font] forced family \"{family}\" has PROPORTIONAL metrics; \
-                             script-computed centering (X = box/2 - len*SX/2) assumes every \
-                             glyph is exactly SX wide, so forced-font text will look off-centre"
-                        );
-                    }
+                } else if let Some(id) = hit
+                    && !source.fullwidth_is_monospace(id)
+                {
+                    log::warn!(
+                        target: "yu-font",
+                        "[font] forced family \"{family}\" has PROPORTIONAL metrics; \
+                         script-computed centering (X = box/2 - len*SX/2) assumes every \
+                         glyph is exactly SX wide, so forced-font text will look off-centre"
+                    );
                 }
                 hit.map(|face| (face, FaceFallback::None))
             }

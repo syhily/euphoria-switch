@@ -51,8 +51,7 @@ impl TextureStore {
     pub fn resolve(&mut self, key: &[u8]) -> Result<&Texture, Diag> {
         self.ensure(key)?;
         let entry = Self::touched_entry(&mut self.cache, &mut self.clock, key);
-        if entry.cached.result.is_ok() {
-            let tex = entry.cached.result.as_ref().expect("checked above");
+        if let Ok(tex) = &entry.cached.result {
             return Ok(tex.as_ref());
         }
         let (diag, issue) = Self::failure_issue(entry, key);
@@ -98,8 +97,7 @@ impl TextureStore {
     pub fn resolve_shared(&mut self, key: &[u8]) -> Result<std::rc::Rc<Texture>, Diag> {
         self.ensure(key)?;
         let entry = Self::touched_entry(&mut self.cache, &mut self.clock, key);
-        if entry.cached.result.is_ok() {
-            let tex = entry.cached.result.as_ref().expect("checked above");
+        if let Ok(tex) = &entry.cached.result {
             return Ok(std::rc::Rc::clone(tex));
         }
         let (diag, issue) = Self::failure_issue(entry, key);

@@ -139,7 +139,7 @@ fn solid_black_and_other_refs() {
     for texture in [
         TextureRef::None,
         TextureRef::Snapshot(yu_gfx::CopyId(1)),
-        TextureRef::Offscreen(yu_gfx::LayerId::new(b":/W0/X".to_vec())),
+        TextureRef::Offscreen(yu_gfx::LayerId::new(b":/W0/X")),
     ] {
         let err = store.resolve_ref(&texture).expect_err("unsupported");
         assert_eq!(err.code, code::UNSUPPORTED);

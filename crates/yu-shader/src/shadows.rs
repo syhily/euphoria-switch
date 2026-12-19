@@ -9,13 +9,14 @@ pub(super) fn fold_dead_shadows(glsl: &mut String) {
         let body = line.trim_end_matches('\n');
         let trimmed = body.trim_start();
 
-        if trimmed.starts_with("float ") && trimmed.ends_with(SOFT) {
-            if let Some(eq) = body.find(" = ") {
-                out.push_str(&body[..eq]);
-                out.push_str(" = 0.0;");
-                out.push_str(&line[body.len()..]);
-                continue;
-            }
+        if trimmed.starts_with("float ")
+            && trimmed.ends_with(SOFT)
+            && let Some(eq) = body.find(" = ")
+        {
+            out.push_str(&body[..eq]);
+            out.push_str(" = 0.0;");
+            out.push_str(&line[body.len()..]);
+            continue;
         }
 
         let mut rest = body.to_string();

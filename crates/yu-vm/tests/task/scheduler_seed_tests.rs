@@ -42,10 +42,10 @@ fn fixed_seed_randomized_scheduler_matches_reference_order_and_wait_gates() {
             let now = 98 + frame * 2;
             for (_, _, _, wait, deadline) in nodes.iter_mut() {
                 *wait = wait.saturating_sub(1);
-                if let Some(at) = *deadline {
-                    if now >= at {
-                        *deadline = None;
-                    }
+                if let Some(at) = *deadline
+                    && now >= at
+                {
+                    *deadline = None;
                 }
             }
             let mut order: Vec<&(i64, usize, String, u32, Option<u32>)> = nodes.iter().collect();

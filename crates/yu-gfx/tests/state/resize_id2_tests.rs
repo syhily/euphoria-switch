@@ -1,4 +1,4 @@
-use std::sync::Arc;
+use std::rc::Rc;
 
 use yu_gfx::frame::Viewport;
 use yu_gfx::layer::LayerId;
@@ -86,8 +86,8 @@ fn resize_into_id2_matches_the_engine() {
                     .parse::<u32>()
                     .unwrap(),
             );
-            let src = LayerId::new(b":/W0/SRC".to_vec());
-            let new = LayerId::new(b":/W0/NEW".to_vec());
+            let src = LayerId::new(b":/W0/SRC");
+            let new = LayerId::new(b":/W0/NEW");
             let assets = yu_gfx::ResidentAssets::default();
             let key: std::rc::Rc<[u8]> = std::rc::Rc::from(b"tip_c01.png".as_slice());
             let pixels = std::rc::Rc::new(yu_gfx::surface::Texture {
@@ -107,7 +107,7 @@ fn resize_into_id2_matches_the_engine() {
             );
             {
                 let node = state.nodes.get_mut(&src).unwrap();
-                let layer = Arc::make_mut(&mut node.layer);
+                let layer = Rc::make_mut(&mut node.layer);
                 layer.z = 9;
             }
             for pre in children(&evidence, &format!("{case}.pre")) {

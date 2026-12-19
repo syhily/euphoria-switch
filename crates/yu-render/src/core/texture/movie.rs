@@ -95,23 +95,22 @@ impl TextureStore {
         if !self.cache.contains_key(key) {
             let cached = self.load_movie(asset, frame);
             self.insert_cached(std::rc::Rc::from(key), cached);
-            if let Some(previous) = self.movie_keeper.insert(asset.to_vec(), frame) {
-                if previous != frame {
-                    let stale = movie_cache_key(asset, previous);
-                    if let Some(entry) = self.cache.remove(stale.as_slice()) {
-                        self.resident_assets.forget(&stale);
-                        self.resident_bytes = self.resident_bytes.saturating_sub(entry.bytes);
-                        if entry.bytes == 0 {
-                            self.failed_entries = self.failed_entries.saturating_sub(1);
-                        }
+            if let Some(previous) = self.movie_keeper.insert(asset.to_vec(), frame)
+                && previous != frame
+            {
+                let stale = movie_cache_key(asset, previous);
+                if let Some(entry) = self.cache.remove(stale.as_slice()) {
+                    self.resident_assets.forget(&stale);
+                    self.resident_bytes = self.resident_bytes.saturating_sub(entry.bytes);
+                    if entry.bytes == 0 {
+                        self.failed_entries = self.failed_entries.saturating_sub(1);
                     }
-                    self.fresh.remove(stale.as_slice());
                 }
+                self.fresh.remove(stale.as_slice());
             }
         }
         let entry = Self::touched_entry(&mut self.cache, &mut self.clock, key);
-        if entry.cached.result.is_ok() {
-            let tex = entry.cached.result.as_ref().expect("checked above");
+        if let Ok(tex) = &entry.cached.result {
             return Ok(std::rc::Rc::clone(tex));
         }
 

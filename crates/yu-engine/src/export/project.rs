@@ -250,8 +250,9 @@ pub fn export_project(project: &Project, out: &Path, options: &ExportOptions) ->
         &mut report,
         options.text_profile.as_ref(),
     )?;
-    if options.runtime_characters && options.format == ExportFormat::Csv {
-        if let Err(e) = export_runtime_characters(
+    if options.runtime_characters
+        && options.format == ExportFormat::Csv
+        && let Err(e) = export_runtime_characters(
             project,
             &key.bytes,
             codec,
@@ -260,11 +261,11 @@ pub fn export_project(project: &Project, out: &Path, options: &ExportOptions) ->
             options.runtime_ticks,
             out,
             &mut report,
-        ) {
-            report.warnings.push(format!(
-                "runtime-characters: {e} (the static character table was still exported)"
-            ));
-        }
+        )
+    {
+        report.warnings.push(format!(
+            "runtime-characters: {e} (the static character table was still exported)"
+        ));
     }
 
     if options.format == ExportFormat::TranslateJson {

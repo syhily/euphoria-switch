@@ -79,12 +79,11 @@ pub fn run() -> Result<(), String> {
         log::info!(target: "yu-host", "true_names: on (replay shows true names)");
     }
 
-    if let Ok(text) = std::fs::read_to_string("sdmc:/switch/euphoria/pump_cap.txt") {
-        if let Ok(cap) = text.trim().parse::<usize>() {
-            if cap > 0 {
-                engine.set_pump_cap(Some(cap));
-            }
-        }
+    if let Ok(text) = std::fs::read_to_string("sdmc:/switch/euphoria/pump_cap.txt")
+        && let Ok(cap) = text.trim().parse::<usize>()
+        && cap > 0
+    {
+        engine.set_pump_cap(Some(cap));
     }
 
     let audio = audio::Audio::new(&display.sdl().audio()?)?;

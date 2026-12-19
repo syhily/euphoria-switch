@@ -61,7 +61,7 @@ impl Vm {
         &self.text.layer_id
     }
 
-    pub fn set_text_layer_probe(&mut self, probe: Option<Box<dyn FnMut(&[u8]) -> Option<(i64, i64)>>>) {
+    pub fn set_text_layer_probe(&mut self, probe: Option<crate::vm::state::TextLayerProbe>) {
         self.text_layer_probe = probe;
     }
 

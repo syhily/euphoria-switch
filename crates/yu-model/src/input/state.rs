@@ -84,7 +84,6 @@ impl InputState {
         }
     }
 
-    #[allow(clippy::too_many_arguments)]
     pub fn apply_mouse(
         &mut self,
         mode: Option<i64>,
@@ -99,10 +98,10 @@ impl InputState {
         hy: Option<i64>,
         id: Option<&[u8]>,
     ) {
-        if let Some(v) = mode {
-            if (0..=2).contains(&v) {
-                self.settings.mouse_mode = v as u8;
-            }
+        if let Some(v) = mode
+            && (0..=2).contains(&v)
+        {
+            self.settings.mouse_mode = v as u8;
         }
         if let Some(v) = time_ms {
             self.settings.mouse_time_ms = i64::from(v as i32);

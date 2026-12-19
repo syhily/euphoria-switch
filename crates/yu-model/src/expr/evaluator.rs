@@ -144,13 +144,13 @@ impl<'a, A: VarAccess + ?Sized> Evaluator<'a, A> {
             ));
         }
 
-        if instrs.len() == 1 {
-            if let Some(r) = var_of(&instrs[0]) {
-                return Ok(LValue {
-                    var: r,
-                    indices: smallvec::SmallVec::new(),
-                });
-            }
+        if instrs.len() == 1
+            && let Some(r) = var_of(&instrs[0])
+        {
+            return Ok(LValue {
+                var: r,
+                indices: smallvec::SmallVec::new(),
+            });
         }
 
         let body: &[RawInstr] = match instrs.last() {

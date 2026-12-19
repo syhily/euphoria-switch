@@ -138,10 +138,10 @@ impl Display {
         for event in self.event_pump.poll_iter() {
             match event {
                 Event::ControllerDeviceAdded { which, .. } => {
-                    if self.controllers.len() < MAX_CONTROLLERS {
-                        if let Ok(controller) = self.game_controllers.open(which) {
-                            self.controllers.push(controller);
-                        }
+                    if self.controllers.len() < MAX_CONTROLLERS
+                        && let Ok(controller) = self.game_controllers.open(which)
+                    {
+                        self.controllers.push(controller);
                     }
                 }
                 Event::ControllerDeviceRemoved { which, .. } => {
@@ -244,12 +244,12 @@ impl Display {
             self.scroll_direction = direction;
             self.scroll_repeat = now;
         }
-        if let Some(button) = wheel_button(direction) {
-            if now >= self.scroll_repeat {
-                engine.set_input(button, true);
-                self.scroll_release = Some(button);
-                self.scroll_repeat = now + Duration::from_millis(180);
-            }
+        if let Some(button) = wheel_button(direction)
+            && now >= self.scroll_repeat
+        {
+            engine.set_input(button, true);
+            self.scroll_release = Some(button);
+            self.scroll_repeat = now + Duration::from_millis(180);
         }
     }
 }

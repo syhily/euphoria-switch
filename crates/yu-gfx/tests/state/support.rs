@@ -1,4 +1,4 @@
-use std::sync::Arc;
+use std::rc::Rc;
 
 use yu_gfx::frame::CompositorFrame;
 use yu_gfx::frame::Viewport;
@@ -16,7 +16,7 @@ use yu_gfx::state::*;
 use yu_gfx::table::ParamTable;
 use yu_model::tables::YscmTable;
 
-pub fn state() -> GfxState {
+pub(crate) fn state() -> GfxState {
     let table = yu_format::script::yscm::CommandTable {
         version: 495,
         commands: Vec::new(),
@@ -27,17 +27,17 @@ pub fn state() -> GfxState {
     GfxState::new(params, GfxConfig::new(Viewport::new(1024, 768)))
 }
 
-pub fn add(state: &mut GfxState, name: &str, alpha: i16, z: i64) -> LayerId {
+pub(crate) fn add(state: &mut GfxState, name: &str, alpha: i16, z: i64) -> LayerId {
     let id = LayerId::new(format!(":/W0/{name}").into_bytes());
     state.create_image(&id, TextureRef::SolidBlack1x1, Some(SizeU32 { width: 8, height: 8 }));
-    let layer = Arc::make_mut(&mut state.nodes.get_mut(&id).expect("layer").layer);
+    let layer = Rc::make_mut(&mut state.nodes.get_mut(&id).expect("layer").layer);
     layer.alpha = alpha;
     layer.z = z;
     state.invalidate_order(&id);
     id
 }
 
-pub fn screen_layer_ids(frame: &CompositorFrame) -> Vec<String> {
+pub(crate) fn screen_layer_ids(frame: &CompositorFrame) -> Vec<String> {
     let screen = frame
         .passes
         .iter()
@@ -53,7 +53,7 @@ pub fn screen_layer_ids(frame: &CompositorFrame) -> Vec<String> {
         .collect()
 }
 
-pub fn snapshot_image_op(seq: u64, source: &LayerId, snapshot: CopyId) -> ImageOp {
+pub(crate) fn snapshot_image_op(seq: u64, source: &LayerId, snapshot: CopyId) -> ImageOp {
     ImageOp {
         seq,
         source: source.clone(),

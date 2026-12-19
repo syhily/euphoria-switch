@@ -159,11 +159,12 @@ pub fn slots(root: &Path, scenes: impl Iterator<Item = u32>) -> Result<Value> {
 }
 
 pub fn split_label(full: &str) -> (&str, &str) {
-    if let Some((speaker, body)) = full.split_once('：') {
-        if !speaker.is_empty() && speaker.chars().count() <= 16 && !speaker.contains(['“', '”', '，', '。', '！'])
-        {
-            return (speaker, body);
-        }
+    if let Some((speaker, body)) = full.split_once('：')
+        && !speaker.is_empty()
+        && speaker.chars().count() <= 16
+        && !speaker.contains(['“', '”', '，', '。', '！'])
+    {
+        return (speaker, body);
     }
     ("", full)
 }

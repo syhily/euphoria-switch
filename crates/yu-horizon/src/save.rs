@@ -10,13 +10,13 @@ const SAVE_DATA_SPACE_ID_USER: u8 = 1;
 
 #[repr(C)]
 #[derive(Clone, Copy, Default)]
-pub struct AccountUid {
+pub(crate) struct AccountUid {
     pub uid: [u64; 2],
 }
 
 #[repr(C)]
 #[derive(Default)]
-pub struct FsSaveDataAttribute {
+pub(crate) struct FsSaveDataAttribute {
     pub application_id: u64,
     pub uid: AccountUid,
     pub system_save_data_id: u64,
@@ -31,7 +31,7 @@ pub struct FsSaveDataAttribute {
 
 #[repr(C)]
 #[derive(Default)]
-pub struct FsSaveDataCreationInfo {
+pub(crate) struct FsSaveDataCreationInfo {
     pub save_data_size: i64,
     pub journal_size: i64,
     pub available_size: u64,

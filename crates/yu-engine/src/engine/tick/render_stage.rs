@@ -8,6 +8,17 @@ use crate::Failure;
 use crate::engine::Engine;
 use crate::engine::trace::dump_frame_surface;
 use crate::engine::trace::write_frame_digest;
+
+type StageRenderOutput = crate::CliResult<(
+    yu_gfx::CompositorFrame,
+    f64,
+    std::sync::Arc<yu_render::core::Surface>,
+    std::sync::Arc<yu_render::core::RenderReport>,
+    bool,
+    f64,
+    bool,
+)>;
+
 impl Engine {
     pub(crate) fn apply_text_and_render_frame(
         &mut self,
@@ -21,15 +32,7 @@ impl Engine {
         before_vm: std::time::Duration,
         pump_ms: f64,
         commands_pumped: u64,
-    ) -> crate::CliResult<(
-        yu_gfx::CompositorFrame,
-        f64,
-        std::sync::Arc<yu_render::core::Surface>,
-        std::sync::Arc<yu_render::core::RenderReport>,
-        bool,
-        f64,
-        bool,
-    )> {
+    ) -> StageRenderOutput {
         {
             let state = self
                 .state
@@ -79,10 +82,11 @@ impl Engine {
             {
                 let mut seen: std::collections::BTreeSet<&[u8]> = std::collections::BTreeSet::new();
                 for layer in &frame.layers {
-                    if let TextureRef::Asset(key) = &layer.texture {
-                        if !self.renderer.asset_cached(key) && seen.insert(key.as_slice()) {
-                            missing_assets.push(key.clone());
-                        }
+                    if let TextureRef::Asset(key) = &layer.texture
+                        && !self.renderer.asset_cached(key)
+                        && seen.insert(key.as_slice())
+                    {
+                        missing_assets.push(key.clone());
                     }
                 }
                 for draw in frame.text_draws.iter() {
@@ -115,7 +119,7 @@ impl Engine {
                     .as_ref()
                     .map(|out| Arc::clone(&out.1))
                     .ok_or_else(|| Failure::runtime("no cached render output"))?,
-                self.last_render_out.as_ref().and_then(|out| out.2.clone()),
+                self.last_render_out.as_ref().and_then(|out| out.2),
                 false,
             )
         };
@@ -126,13 +130,12 @@ impl Engine {
                 state.borrow().discard_baked();
             }
         }
-        if let Some(trace) = self.command_trace.clone() {
-            if let Some(frame) = trace.take_pending_snapshot() {
-                if let Some(state) = &self.state {
-                    let snapshot = state.borrow().trace_snapshot();
-                    trace.write_snapshot(frame, &snapshot);
-                }
-            }
+        if let Some(trace) = self.command_trace.clone()
+            && let Some(frame) = trace.take_pending_snapshot()
+            && let Some(state) = &self.state
+        {
+            let snapshot = state.borrow().trace_snapshot();
+            trace.write_snapshot(frame, &snapshot);
         }
         write_frame_digest(&mut self.frame_digest, self.frame, &surface);
         self.write_vm_digest(self.frame);

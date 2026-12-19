@@ -1,4 +1,4 @@
-use std::sync::Arc;
+use std::rc::Rc;
 
 use yu_gfx::frame::Viewport;
 use yu_gfx::layer::EngineValue;
@@ -56,7 +56,7 @@ fn zz_probe_es53back_z() {
         script: Some(9),
         pc: Some(90),
     }]);
-    let before = state.layer(&LayerId::new(b":/W0/ES.53BACK".to_vec())).unwrap().z;
+    let before = state.layer(&LayerId::new(b":/W0/ES.53BACK")).unwrap().z;
     eprintln!("ZZ before={before}");
     let args = vec![
         ArgValue::new(0, Value::Str(b"ES.53BACK".to_vec())),
@@ -75,7 +75,7 @@ fn zz_probe_es53back_z() {
         script: Some(9),
         pc: Some(100),
     }]);
-    let layer = state.layer(&LayerId::new(b":/W0/ES.53BACK".to_vec())).expect("layer");
+    let layer = state.layer(&LayerId::new(b":/W0/ES.53BACK")).expect("layer");
     eprintln!(
         "ZZ z={} x={} y={} w={:?} alpha_aware={}",
         layer.z,
@@ -115,7 +115,7 @@ fn z_change_reorders_cached_children() {
         vec![a.display(), b.display(), c.display()]
     );
 
-    Arc::make_mut(&mut state.nodes.get_mut(&b).expect("layer").layer).z = 10;
+    Rc::make_mut(&mut state.nodes.get_mut(&b).expect("layer").layer).z = 10;
     state.invalidate_order(&b);
     assert_eq!(
         screen_layer_ids(&state.frame()),

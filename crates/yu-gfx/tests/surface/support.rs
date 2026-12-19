@@ -1,6 +1,6 @@
 use yu_gfx::surface::Texture;
 
-pub fn generated(width: u32, height: u32) -> Texture {
+pub(crate) fn generated(width: u32, height: u32) -> Texture {
     Texture {
         width,
         height,

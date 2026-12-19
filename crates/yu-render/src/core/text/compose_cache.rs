@@ -88,24 +88,23 @@ impl TextComposer {
                 .is_some_and(|image| !images.contains_key(&image.asset))
         });
 
-        if let Some(hit) = self.compose_cache.get_mut(layer) {
-            if matches!(hit.kind, CachedKind::Draws { .. })
-                && hit.revision == revision
-                && hit.base_key == base_key
-                && hit.texture.width == base_dims.0
-                && hit.texture.height == base_dims.1
-            {
-                self.cache_clock += 1;
-                hit.last_use = self.cache_clock;
-                self.frame_stats.hits += 1;
-                let composed = ComposedLayer {
-                    texture: hit.texture.clone(),
-                    hash: hit.hash,
-                    dirty: None,
-                    prev_hash: None,
-                };
-                return Ok((Some(composed), TextPaintStats::default()));
-            }
+        if let Some(hit) = self.compose_cache.get_mut(layer)
+            && matches!(hit.kind, CachedKind::Draws { .. })
+            && hit.revision == revision
+            && hit.base_key == base_key
+            && hit.texture.width == base_dims.0
+            && hit.texture.height == base_dims.1
+        {
+            self.cache_clock += 1;
+            hit.last_use = self.cache_clock;
+            self.frame_stats.hits += 1;
+            let composed = ComposedLayer {
+                texture: hit.texture.clone(),
+                hash: hit.hash,
+                dirty: None,
+                prev_hash: None,
+            };
+            return Ok((Some(composed), TextPaintStats::default()));
         }
 
         let cached = self.compose_cache.remove(layer);

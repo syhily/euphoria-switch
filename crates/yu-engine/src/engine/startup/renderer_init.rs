@@ -32,7 +32,7 @@ pub(crate) fn init_renderer_and_fonts(
             let wgpu = match &opts.gpu_context {
                 Some(context) => WgpuRenderer::new_with_context_and_tuning(store, context.clone(), opts.tuning),
                 None => {
-                    let device = device_options(&opts);
+                    let device = device_options(opts);
                     WgpuRenderer::new_with_options_and_tuning(store, &device, opts.tuning)
                 }
             }
@@ -55,16 +55,16 @@ pub(crate) fn init_renderer_and_fonts(
             }
         }
     };
-    if let Some(path) = std::env::var_os("EUPHORIA_PRELOAD_FILE") {
-        if let Ok(raw) = std::fs::read(path) {
-            let keys: Vec<Vec<u8>> = raw
-                .split(|b| *b == 0)
-                .filter(|path| !path.is_empty())
-                .map(<[u8]>::to_vec)
-                .collect();
-            if !keys.is_empty() {
-                let _ = renderer.preload_assets(&keys);
-            }
+    if let Some(path) = std::env::var_os("EUPHORIA_PRELOAD_FILE")
+        && let Ok(raw) = std::fs::read(path)
+    {
+        let keys: Vec<Vec<u8>> = raw
+            .split(|b| *b == 0)
+            .filter(|path| !path.is_empty())
+            .map(<[u8]>::to_vec)
+            .collect();
+        if !keys.is_empty() {
+            let _ = renderer.preload_assets(&keys);
         }
     }
     if let Some(bridge) = capture_bridge.as_mut() {

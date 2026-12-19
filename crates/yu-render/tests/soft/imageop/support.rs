@@ -1,6 +1,6 @@
 use yu_render::soft::texture::Texture;
 
-pub fn tex(w: u32, h: u32, px: [u8; 4]) -> Texture {
+pub(super) fn tex(w: u32, h: u32, px: [u8; 4]) -> Texture {
     Texture {
         width: w,
         height: h,
@@ -8,6 +8,6 @@ pub fn tex(w: u32, h: u32, px: [u8; 4]) -> Texture {
     }
 }
 
-pub fn solid(w: u32, h: u32, px: [u8; 4]) -> Texture {
+pub(super) fn solid(w: u32, h: u32, px: [u8; 4]) -> Texture {
     tex(w, h, px)
 }

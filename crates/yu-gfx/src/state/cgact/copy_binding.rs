@@ -1,4 +1,4 @@
-use std::sync::Arc;
+use std::rc::Rc;
 
 use crate::error;
 use crate::layer::CopyId;
@@ -138,9 +138,9 @@ impl GfxState {
         status: OpStatus,
     ) {
         if kind == CopyKind::Copy && source != dest {
-            let attrs = Arc::clone(&self.nodes[source].layer);
+            let attrs = Rc::clone(&self.nodes[source].layer);
             if let Some(node) = self.nodes.get_mut(dest) {
-                copy_attributes(&attrs, Arc::make_mut(&mut node.layer));
+                copy_attributes(&attrs, Rc::make_mut(&mut node.layer));
             }
         }
         if status == OpStatus::Executable && dest != source {
@@ -150,7 +150,7 @@ impl GfxState {
         let copied_flag = (!matches!(kind, CopyKind::TexCopy | CopyKind::TexSsCopy))
             .then(|| self.nodes.get(source).is_some_and(|n| n.layer.alpha_aware));
         if let Some(node) = self.nodes.get_mut(dest) {
-            let layer = Arc::make_mut(&mut node.layer);
+            let layer = Rc::make_mut(&mut node.layer);
             layer.texture = TextureRef::Snapshot(copy_id);
             if let Some(flag) = copied_flag {
                 layer.alpha_aware = flag;

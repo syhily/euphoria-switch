@@ -17,12 +17,10 @@ impl Vm {
                 }
         );
         let mut consumed_by_host = false;
-        if graphics_relevant {
-            if let Some(host) = self.graphics_host.as_mut() {
-                host.apply_event(&ev);
+        if graphics_relevant && let Some(host) = self.graphics_host.as_mut() {
+            host.apply_event(&ev);
 
-                consumed_by_host = true;
-            }
+            consumed_by_host = true;
         }
 
         if !self.record_events
@@ -46,10 +44,8 @@ impl Vm {
                     ..
                 }
         );
-        if sound_relevant {
-            if let Some(host) = self.sound_host.as_mut() {
-                host.apply_event(&ev);
-            }
+        if sound_relevant && let Some(host) = self.sound_host.as_mut() {
+            host.apply_event(&ev);
         }
 
         let save_relevant = matches!(
@@ -59,10 +55,8 @@ impl Vm {
                 ..
             }
         );
-        if save_relevant {
-            if let Some(host) = self.save_host.as_mut() {
-                host.apply_event(&ev);
-            }
+        if save_relevant && let Some(host) = self.save_host.as_mut() {
+            host.apply_event(&ev);
         }
         if self.events.len() >= self.event_capacity {
             let batch = (self.event_capacity / 4).max(1);

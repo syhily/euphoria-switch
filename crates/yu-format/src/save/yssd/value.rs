@@ -72,7 +72,12 @@ impl YssdValue {
         if raw.len() < dlen_at + 4 {
             return Err(truncated(origin, dlen_at + 4, raw.len(), "YSSD value payload boundary"));
         }
-        let dims: Vec<u32> = raw[dims_at..dlen_at].chunks_exact(4).map(u32_at_nocopy).collect();
+        let dims: Vec<u32> = raw[dims_at..dlen_at]
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .map(|pair| u32::from_le_bytes(*pair))
+            .collect();
         let dlen = u32_at(raw, dlen_at) as usize;
         let data_at = dlen_at + 4;
         if dlen > raw.len().saturating_sub(data_at) {
@@ -144,8 +149,4 @@ impl YssdValue {
         out.extend_from_slice(&self.data);
         out
     }
-}
-
-pub(super) fn u32_at_nocopy(cell: &[u8]) -> u32 {
-    u32::from_le_bytes([cell[0], cell[1], cell[2], cell[3]])
 }

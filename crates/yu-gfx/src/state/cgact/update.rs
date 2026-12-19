@@ -1,4 +1,4 @@
-use std::sync::Arc;
+use std::rc::Rc;
 
 use crate::error;
 use crate::layer::CopyId;
@@ -129,11 +129,10 @@ impl GfxState {
                     && last.source == *source
                     && matches!(self.nodes.get(target).map(|n| &n.layer.texture), Some(TextureRef::Snapshot(id)) if *id == last.result)
             }) {
-                if let Some(value) = flag {
-                    if let Some(node) = self.nodes.get_mut(target) {
-                        Arc::make_mut(&mut node.layer).alpha_aware = value;
+                if let Some(value) = flag
+                    && let Some(node) = self.nodes.get_mut(target) {
+                        Rc::make_mut(&mut node.layer).alpha_aware = value;
                     }
-                }
                 return true;
             }
         }
@@ -206,18 +205,18 @@ impl GfxState {
             SurfaceEdit::Transform(transform) => surface.transform(transform),
             SurfaceEdit::Repaint(paint, region) => surface.repaint(paint, region),
         };
-        if solid {
-            if let crate::FrozenSurface::Fill(fill) = &next {
-                if fill.canvas == fill.covered && fill.source_file.is_none() {
-                    let layer = Arc::make_mut(&mut self.nodes.get_mut(target).expect("surface target").layer);
-                    layer.fill = Some(fill.rgba);
-                    if let Some(value) = flag {
-                        layer.alpha_aware = value;
-                    }
-                    self.clear_layer_texts(target);
-                    return true;
-                }
+        if solid
+            && let crate::FrozenSurface::Fill(fill) = &next
+            && fill.canvas == fill.covered
+            && fill.source_file.is_none()
+        {
+            let layer = Rc::make_mut(&mut self.nodes.get_mut(target).expect("surface target").layer);
+            layer.fill = Some(fill.rgba);
+            if let Some(value) = flag {
+                layer.alpha_aware = value;
             }
+            self.clear_layer_texts(target);
+            return true;
         }
         let id = CopyId(self.next_copy());
         self.frozen_pixels.insert(
@@ -228,7 +227,7 @@ impl GfxState {
                 tinted_glyph,
             },
         );
-        let layer = Arc::make_mut(&mut self.nodes.get_mut(target).expect("surface target").layer);
+        let layer = Rc::make_mut(&mut self.nodes.get_mut(target).expect("surface target").layer);
         if let TextureRef::Asset(key) = &layer.texture {
             layer.alpha_aware |= self.resident_assets.has_alpha_channel(key);
         }

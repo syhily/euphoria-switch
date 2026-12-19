@@ -50,12 +50,14 @@ fn main() {
         "original"
     })
     .unwrap();
-    let mut tuning = yu_render::core::RenderTuning::default();
-    tuning.prefetch = true;
-    tuning.prefetch_mb = 192;
-    tuning.asset_cache_mb = 384;
-    tuning.snapshot_defer = std::env::var_os("SNAPSHOT_DEFER").is_some();
-    tuning.bilinear_scale = true;
+    let tuning = yu_render::core::RenderTuning {
+        prefetch: true,
+        prefetch_mb: 192,
+        asset_cache_mb: 384,
+        snapshot_defer: std::env::var_os("SNAPSHOT_DEFER").is_some(),
+        bilinear_scale: true,
+        ..yu_render::core::RenderTuning::default()
+    };
     let fonts = ["MiSans.ttf", "OPPOSans.ttf", "OPPOSerif.ttf"]
         .iter()
         .map(|name| std::fs::read(format!("switch/fonts/{name}")).expect("font"))

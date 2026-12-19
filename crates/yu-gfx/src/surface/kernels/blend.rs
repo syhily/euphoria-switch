@@ -9,16 +9,28 @@ use crate::surface::kernels::pixel_eff;
 use crate::surface::kernels::sat;
 use crate::surface::kernels::screen_full_mmx;
 use crate::surface::kernels::table;
-pub fn blend(
-    dst: [u8; 4],
-    src: [u8; 4],
-    mode: BlendMode,
-    layer_a: i32,
-    pixel_alpha: bool,
-    path: KernelPath,
-    carry: &mut [u32; 4],
-    build: KernelBuild,
-) -> [u8; 4] {
+pub struct BlendParams<'a> {
+    pub dst: [u8; 4],
+    pub src: [u8; 4],
+    pub mode: BlendMode,
+    pub layer_a: i32,
+    pub pixel_alpha: bool,
+    pub path: KernelPath,
+    pub carry: &'a mut [u32; 4],
+    pub build: KernelBuild,
+}
+
+pub fn blend(input: BlendParams<'_>) -> [u8; 4] {
+    let BlendParams {
+        dst,
+        src,
+        mode,
+        layer_a,
+        pixel_alpha,
+        path,
+        carry,
+        build,
+    } = input;
     if layer_a <= 0 {
         return dst;
     }
@@ -58,7 +70,7 @@ pub fn blend(
                     out[c] = if full {
                         sat(d[c] + s[c])
                     } else if mmx {
-                        sat(d[c] + (s[c] * a >> 8))
+                        sat(d[c] + ((s[c] * a) >> 8))
                     } else {
                         sat(lerp(d[c], sum[c], a))
                     };
@@ -138,14 +150,14 @@ pub fn blend(
 }
 
 pub fn blend_pixel_isolated(dst: [u8; 4], src: [u8; 4], mode: BlendMode, layer_a: i16, pixel_alpha: bool) -> [u8; 4] {
-    blend(
+    blend(BlendParams {
         dst,
         src,
         mode,
-        i32::from(layer_a),
+        layer_a: i32::from(layer_a),
         pixel_alpha,
-        KernelPath::Mmx,
-        &mut [0; 4],
-        KernelBuild::Game,
-    )
+        path: KernelPath::Mmx,
+        carry: &mut [0; 4],
+        build: KernelBuild::Game,
+    })
 }

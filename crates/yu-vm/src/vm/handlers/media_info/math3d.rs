@@ -54,8 +54,15 @@ impl Vm {
         let wsx = rd_i(&self.store, 5) as f64;
         let wsy = rd_i(&self.store, 6) as f64;
         let tip = rd_i(&self.store, 7);
-        let (x, y, zx, zy) = math3d_project(i1, i2, i4, wsx, wsy, tip, self.math3d_position_scale, &|n| {
-            rd_f(&self.store, n)
+        let (x, y, zx, zy) = math3d_project(crate::vm::handlers::helpers::Math3dProjection {
+            lno: i1,
+            lbg: i2,
+            parent: i4,
+            wsx,
+            wsy,
+            tip,
+            pos_scale: self.math3d_position_scale,
+            f: &|n| rd_f(&self.store, n),
         });
         let out_ty = self
             .store

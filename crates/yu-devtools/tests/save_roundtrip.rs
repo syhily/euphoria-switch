@@ -57,9 +57,9 @@ fn reference_size4_half(scene: &yu_render::core::Surface) -> yu_render::core::Su
     for y in 0..height {
         for x in 0..width {
             for channel in 0..4 {
-                let left = (sample(2 * x, 2 * y, channel) + sample(2 * x, 2 * y + 1, channel) + 1) / 2;
-                let right = (sample(2 * x + 1, 2 * y, channel) + sample(2 * x + 1, 2 * y + 1, channel) + 1) / 2;
-                rgba.push(((left + right + 1) / 2) as u8);
+                let left = (sample(2 * x, 2 * y, channel) + sample(2 * x, 2 * y + 1, channel)).div_ceil(2);
+                let right = (sample(2 * x + 1, 2 * y, channel) + sample(2 * x + 1, 2 * y + 1, channel)).div_ceil(2);
+                rgba.push((left + right).div_ceil(2) as u8);
             }
         }
     }

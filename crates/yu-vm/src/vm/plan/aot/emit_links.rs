@@ -49,10 +49,10 @@ pub fn emit_links(
             }
             Sink::Call(..) => {
                 targets.clear();
-                if let Some(target) = call_targets.get(&(*id, *pc)) {
-                    if target.script_id == *id {
-                        targets.push(target.pc as usize);
-                    }
+                if let Some(target) = call_targets.get(&(*id, *pc))
+                    && target.script_id == *id
+                {
+                    targets.push(target.pc as usize);
                 }
             }
             Sink::Return(..) => {

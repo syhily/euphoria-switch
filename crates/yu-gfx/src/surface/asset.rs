@@ -9,6 +9,8 @@ use super::PixelStorage;
 use super::SizeU32;
 use super::Texture;
 
+type SharedPixels = Rc<RefCell<FxHashMap<Rc<[u8]>, Weak<Texture>>>>;
+
 #[derive(Clone)]
 pub struct FrozenAsset {
     pub key: Rc<[u8]>,
@@ -69,7 +71,7 @@ impl PartialEq for FrozenAsset {
 
 #[derive(Clone, Default)]
 pub struct ResidentAssets {
-    pub(super) pixels: Rc<RefCell<FxHashMap<Rc<[u8]>, Weak<Texture>>>>,
+    pub(super) pixels: SharedPixels,
     alpha_channels: Rc<RefCell<FxHashSet<Rc<[u8]>>>>,
     missing: Rc<RefCell<FxHashSet<Rc<[u8]>>>>,
 }

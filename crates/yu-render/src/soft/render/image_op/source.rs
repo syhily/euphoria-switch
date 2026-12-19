@@ -10,7 +10,6 @@ use crate::soft::render::text::layer_surface;
 use crate::soft::render::text::source_text_base_key;
 use crate::soft::texture::Texture;
 use crate::soft::texture::TextureStore;
-#[allow(clippy::too_many_arguments)]
 pub(crate) fn image_source_surface(
     textures: &mut TextureStore,
     snapshots: &Snapshots,

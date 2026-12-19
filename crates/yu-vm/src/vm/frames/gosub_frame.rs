@@ -52,11 +52,12 @@ impl GosubFrame {
         while mask != 0 {
             let i = mask.trailing_zeros() as usize;
             mask &= mask - 1;
-            if let Some(Value::Str(mut buf)) = self.args[i].take() {
-                if pool.len() < 32 && buf.capacity() <= 4096 {
-                    buf.clear();
-                    pool.push(buf);
-                }
+            if let Some(Value::Str(mut buf)) = self.args[i].take()
+                && pool.len() < 32
+                && buf.capacity() <= 4096
+            {
+                buf.clear();
+                pool.push(buf);
             }
             self.arg_flags[i] = false;
         }
@@ -72,11 +73,12 @@ impl GosubFrame {
         while mask != 0 {
             let i = mask.trailing_zeros() as usize;
             mask &= mask - 1;
-            if let Some(Value::Str(mut buf)) = self.ret[i].take() {
-                if pool.len() < 32 && buf.capacity() <= 4096 {
-                    buf.clear();
-                    pool.push(buf);
-                }
+            if let Some(Value::Str(mut buf)) = self.ret[i].take()
+                && pool.len() < 32
+                && buf.capacity() <= 4096
+            {
+                buf.clear();
+                pool.push(buf);
             }
             self.ret_flags[i] = false;
         }

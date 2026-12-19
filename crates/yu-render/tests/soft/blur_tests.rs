@@ -11,10 +11,10 @@ fn blur5_is_alpha_only_mask() {
         height: 3,
         rgba: vec![0; 36],
     };
-    t.rgba[(1 * 3 + 1) * 4] = 200;
-    t.rgba[(1 * 3 + 1) * 4 + 1] = 200;
-    t.rgba[(1 * 3 + 1) * 4 + 2] = 200;
-    t.rgba[(1 * 3 + 1) * 4 + 3] = 255;
+    t.rgba[(3 + 1) * 4] = 200;
+    t.rgba[(3 + 1) * 4 + 1] = 200;
+    t.rgba[(3 + 1) * 4 + 2] = 200;
+    t.rgba[(3 + 1) * 4 + 3] = 255;
     apply_blur_alpha_mask(&mut t, 1);
     let px = |x: usize, y: usize| &t.rgba[(y * 3 + x) * 4..(y * 3 + x) * 4 + 4];
     assert!(t.rgba.chunks_exact(4).all(|p| p[0] == 0 && p[1] == 0 && p[2] == 0));

@@ -53,10 +53,10 @@ impl GfxState {
                     let Some(v) = int_arg(r.value) else {
                         return Err(arg_type_diag("CGINFO", name, "integer"));
                     };
-                    if v != 0 || matches!(name, "ONMOUSE" | "ONMOUSE2" | "ONMOUSE3") {
-                        if let Some(pos) = CGINFO_FLAG_ORDER.iter().position(|f| *f == name) {
-                            flags |= 1u64 << pos;
-                        }
+                    if (v != 0 || matches!(name, "ONMOUSE" | "ONMOUSE2" | "ONMOUSE3"))
+                        && let Some(pos) = CGINFO_FLAG_ORDER.iter().position(|f| *f == name)
+                    {
+                        flags |= 1u64 << pos;
                     }
                 }
                 None => {

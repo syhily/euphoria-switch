@@ -40,10 +40,10 @@ fn undoc(name: &str) -> yu_diag::Diag {
 }
 
 fn read_button(vm: &Vm, name: &str, indices: &[i64], id: u16) -> Result<Value, yu_diag::Diag> {
-    if indices.is_empty() {
-        if let Some(code) = vm.binding().key_code_of_id(id) {
-            return Ok(Value::Int(vm.input().counter_code(i64::from(code))));
-        }
+    if indices.is_empty()
+        && let Some(code) = vm.binding().key_code_of_id(id)
+    {
+        return Ok(Value::Int(vm.input().counter_code(i64::from(code))));
     }
 
     match name {

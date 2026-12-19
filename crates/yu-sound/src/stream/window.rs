@@ -89,20 +89,16 @@ impl Stream {
         } else {
             self.window_read += samples;
 
-            if let Some(compact) = self.compact_if_needed() {
-                let _ = compact;
-            }
+            self.compact_if_needed();
         }
         self.window_start = keep_from;
     }
 
-    pub(crate) fn compact_if_needed(&mut self) -> Option<()> {
-        if self.window_read == 0 || self.window_read * 2 < self.window.len() {
-            return None;
+    pub(crate) fn compact_if_needed(&mut self) {
+        if self.window_read > 0 && self.window_read * 2 >= self.window.len() {
+            self.window.drain(..self.window_read);
+            self.window_read = 0;
         }
-        self.window.drain(..self.window_read);
-        self.window_read = 0;
-        Some(())
     }
 
     #[must_use]

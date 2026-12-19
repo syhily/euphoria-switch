@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 use std::collections::HashMap;
 use std::rc::Rc;
 
+pub(super) use apply::CopyInput;
 pub(super) use apply::apply_copy;
 use yu_gfx::Clear;
 use yu_gfx::CompositorFrame;
@@ -80,7 +81,6 @@ pub(super) fn crop_texture(
     Ok(out)
 }
 
-#[allow(clippy::too_many_arguments)]
 pub(super) fn backbuffer_content(
     ctx: &GpuContext,
     frame: &CompositorFrame,
@@ -117,20 +117,19 @@ pub(super) fn backbuffer_content(
         return Ok(Content::identity(tex, 0));
     };
     let hash = hash_rgba(buffer.width, buffer.height, &buffer.rgba);
-    if let Some((cached, id)) = *backbuffer_gpu {
-        if cached == hash {
-            if let Some(uploaded) = gpu.get(id) {
-                let tex = Rc::new(TexRef {
-                    id,
-                    width: uploaded.width,
-                    height: uploaded.height,
-                    texture: uploaded.texture.clone(),
-                    view: uploaded.view.clone(),
-                });
-                writes.remember(&tex);
-                return Ok(Content::identity(tex, hash));
-            }
-        }
+    if let Some((cached, id)) = *backbuffer_gpu
+        && cached == hash
+        && let Some(uploaded) = gpu.get(id)
+    {
+        let tex = Rc::new(TexRef {
+            id,
+            width: uploaded.width,
+            height: uploaded.height,
+            texture: uploaded.texture.clone(),
+            view: uploaded.view.clone(),
+        });
+        writes.remember(&tex);
+        return Ok(Content::identity(tex, hash));
     }
     let id = gpu
         .upload(ctx, buffer.width, buffer.height, &buffer.rgba, "backbuffer")
@@ -152,22 +151,37 @@ pub(super) fn backbuffer_content(
     Ok(Content::identity(tex, hash))
 }
 
-#[allow(clippy::too_many_arguments)]
+pub(super) struct CopyPassInput<'a, 'w> {
+    pub(super) ctx: &'a GpuContext,
+    pub(super) frame: &'a CompositorFrame,
+    pub(super) textures: &'a mut TextureStore,
+    pub(super) gpu: &'a mut TextureCache,
+    pub(super) pipelines: &'a mut PipelineCache,
+    pub(super) targets: &'a mut TargetSet,
+    pub(super) layers: &'a HashMap<&'a LayerId, &'a Layer>,
+    pub(super) contents: &'a Contents,
+    pub(super) bases: &'a mut BTreeMap<(LayerId, u64), Rc<TexRef>>,
+    pub(super) writes: &'a mut SurfaceWrites<'w>,
+}
+
 pub(super) fn compose_copy_pass(
-    ctx: &GpuContext,
-    frame: &CompositorFrame,
-    textures: &mut TextureStore,
-    gpu: &mut TextureCache,
-    pipelines: &mut PipelineCache,
-    targets: &mut TargetSet,
-    layers: &HashMap<&LayerId, &Layer>,
-    contents: &Contents,
-    bases: &mut BTreeMap<(LayerId, u64), Rc<TexRef>>,
-    writes: &mut SurfaceWrites<'_>,
+    input: CopyPassInput<'_, '_>,
     target: &Rc<TexRef>,
     ops: &[Op],
     clear: Clear,
 ) -> Result<(), String> {
+    let CopyPassInput {
+        ctx,
+        frame,
+        textures,
+        gpu,
+        pipelines,
+        targets,
+        layers,
+        contents,
+        bases,
+        writes,
+    } = input;
     let (width, height) = (target.width, target.height);
     writes.remember(target);
     let mut planned = PlannedPass {

@@ -4,7 +4,7 @@ mod save;
 mod screen;
 mod story;
 
-pub use story::long_scenario;
+pub(super) use story::long_scenario;
 
 use crate::perf::plan::Scenario;
 
@@ -27,7 +27,7 @@ const SCENARIO_ORDER: &[&str] = &[
     "idle",
 ];
 
-pub fn scenario_defs() -> Vec<Scenario> {
+pub(super) fn scenario_defs() -> Vec<Scenario> {
     let mut defs = story::story_scenarios();
     defs.extend(menu::menu_scenarios());
     defs.extend(screen::screen_scenarios());

@@ -42,13 +42,13 @@ pub(super) fn clamp_region([x, y, x2, y2]: Rect, w: usize, h: usize) -> Rect {
 
 pub(super) fn reference_tint(pixels: &mut [u8], gain: u32) {
     for pixel in pixels.chunks_exact_mut(4) {
-        for c in 0..3 {
+        for (c, ch) in pixel.iter_mut().take(3).enumerate() {
             let v = ((gain >> (16 - 8 * c)) & 255) as i32;
-            let x = i32::from(pixel[c]);
+            let x = i32::from(*ch);
             let hi = (v - 128).max(0);
             let lo = (128 - v).max(0);
             let delta = (((255 - x) * hi) >> 7) - ((x * lo) >> 7);
-            pixel[c] = ((x + delta) & 0xff) as u8;
+            *ch = ((x + delta) & 0xff) as u8;
         }
     }
 }
@@ -84,9 +84,9 @@ pub(super) fn reference_size4(
                 let c = texel(sx + 1, sy);
                 let d = texel(sx + 1, sy + 1);
                 for channel in 0..4 {
-                    let left = (u32::from(a[channel]) + u32::from(b[channel]) + 1) / 2;
-                    let right = (u32::from(c[channel]) + u32::from(d[channel]) + 1) / 2;
-                    pixel[channel] = ((left + right + 1) / 2) as u8;
+                    let left = (u32::from(a[channel]) + u32::from(b[channel])).div_ceil(2);
+                    let right = (u32::from(c[channel]) + u32::from(d[channel])).div_ceil(2);
+                    pixel[channel] = (left + right).div_ceil(2) as u8;
                 }
             } else {
                 for channel in 0..4 {

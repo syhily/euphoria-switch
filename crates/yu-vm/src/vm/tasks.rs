@@ -62,13 +62,13 @@ impl Vm {
                 .map_err(|d| self.locate(d))?;
         }
 
-        if request.input {
-            if let (Some(target), Some(bytes)) = (&request.letstr_target, text) {
-                let var = self.canonical_var(target.var);
-                self.store
-                    .write(var, &target.indices, &Value::Str(bytes.to_vec()))
-                    .map_err(|d| self.locate(d))?;
-            }
+        if request.input
+            && let (Some(target), Some(bytes)) = (&request.letstr_target, text)
+        {
+            let var = self.canonical_var(target.var);
+            self.store
+                .write(var, &target.indices, &Value::Str(bytes.to_vec()))
+                .map_err(|d| self.locate(d))?;
         }
 
         Ok(())
@@ -119,7 +119,6 @@ impl Vm {
     }
 
     #[must_use]
-
     pub(crate) fn static_label(&self, script: &crate::tables::ScriptFile, pc: usize) -> Option<crate::tables::Label> {
         let rec = script.group_windows(pc).first()?;
         let payload = script.window_payload(rec)?;

@@ -235,15 +235,14 @@ impl SoftRenderer {
         let mut surface =
             screen.unwrap_or_else(|| Surface::new(frame.viewport.width, frame.viewport.height, frame.clear.rgba));
 
-        if let Some(layout) = frame.text_layout.as_ref() {
-            if let Some(target) = &layout.target {
-                if !frame.layers.iter().any(|l| &l.id == target) {
-                    let why = format!("text.layout_target_missing: {}", target.display());
-                    if !st.report.text_diags.contains(&why) {
-                        st.report.text_diags.push(why);
-                        st.report.text_diags.sort();
-                    }
-                }
+        if let Some(layout) = frame.text_layout.as_ref()
+            && let Some(target) = &layout.target
+            && !frame.layers.iter().any(|l| &l.id == target)
+        {
+            let why = format!("text.layout_target_missing: {}", target.display());
+            if !st.report.text_diags.contains(&why) {
+                st.report.text_diags.push(why);
+                st.report.text_diags.sort();
             }
         }
 

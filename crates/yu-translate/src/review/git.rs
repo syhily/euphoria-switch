@@ -87,10 +87,10 @@ pub fn export_translation(root: &Path, rev: Option<&str>, dest: &Path) -> Result
     };
     args.extend(["--", documents::CONTRACTS, "switch/translate"]);
     let legacy: Vec<_> = documents::legacy_files().collect();
-    if let Some(id) = rev {
-        if bytes(root, &["ls-tree", id, "--", documents::CONTRACTS])?.is_empty() {
-            args.extend(legacy.iter().map(String::as_str));
-        }
+    if let Some(id) = rev
+        && bytes(root, &["ls-tree", id, "--", documents::CONTRACTS])?.is_empty()
+    {
+        args.extend(legacy.iter().map(String::as_str));
     }
     let mut names = vec![];
     let mut hashes = vec![];

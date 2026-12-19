@@ -203,7 +203,7 @@ fn unsized_set_is_never_composed() {
 
     let scene = |sized: bool| {
         let mut state = state();
-        let g = LayerId::new(b":/W0/G".to_vec());
+        let g = LayerId::new(b":/W0/G");
         state.create_group(&g);
         if sized {
             state.apply_cg_resolved(

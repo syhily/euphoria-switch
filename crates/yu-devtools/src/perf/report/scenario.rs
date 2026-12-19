@@ -239,7 +239,7 @@ pub fn scenario_json(result: &ScenarioResult) -> Json {
     ])
 }
 
-pub fn overall(result: &ScenarioResult) -> Overall {
+pub(crate) fn overall(result: &ScenarioResult) -> Overall {
     let mut sorted: Vec<f64> = result
         .times
         .iter()
@@ -259,7 +259,7 @@ pub fn overall(result: &ScenarioResult) -> Overall {
     }
 }
 
-pub struct Overall {
+pub(crate) struct Overall {
     pub frames: usize,
     pub p50: f64,
     pub p95: f64,

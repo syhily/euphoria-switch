@@ -14,7 +14,7 @@ use crate::review::documents::numbers;
 use crate::review::documents::schema;
 use crate::review::documents::source_path;
 #[derive(Default)]
-pub struct Voices {
+pub(crate) struct Voices {
     profiles: BTreeMap<String, String>,
     aliases: BTreeMap<String, String>,
     by_scene: BTreeMap<String, BTreeMap<String, Vec<String>>>,

@@ -1,4 +1,4 @@
-use std::sync::Arc;
+use std::rc::Rc;
 
 use crate::layer::Layer;
 use crate::layer::LayerId;
@@ -16,7 +16,7 @@ pub struct MaskTransform {
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct TransitionDraw {
-    pub layer: Arc<Layer>,
+    pub layer: Rc<Layer>,
 
     pub from: TextureRef,
 

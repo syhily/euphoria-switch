@@ -14,6 +14,8 @@ use crate::core::text::TextComposer;
 use crate::core::text::TextPaintStats;
 use crate::core::text::touch_rect;
 use crate::core::texture::Texture;
+
+type CachedFontStyle = ((u16, u16, bool, bool), FontStyle, i32);
 impl TextComposer {
     pub fn paint_draws(&mut self, dst: &mut [u8], w: u32, h: u32, draws: &[TextDraw]) -> TextPaintStats {
         let refs: Vec<&TextDraw> = draws.iter().collect();
@@ -102,7 +104,7 @@ impl TextComposer {
         let base_style = &layout.style;
 
         let mut prepared: Vec<(FontStyle, i32)> = Vec::with_capacity(to.saturating_sub(from));
-        let mut style_cache: Vec<((u16, u16, bool, bool), FontStyle, i32)> = Vec::new();
+        let mut style_cache: Vec<CachedFontStyle> = Vec::new();
         let mut fallback_noted = false;
         for glyph in layout.glyphs.iter().take(to).skip(from) {
             let key = (
@@ -112,7 +114,7 @@ impl TextComposer {
                 glyph.style.bold,
             );
             if let Some((_, font_style, ascent)) = style_cache.iter().find(|(cached, _, _)| *cached == key) {
-                prepared.push((font_style.clone(), *ascent));
+                prepared.push((*font_style, *ascent));
                 continue;
             }
             let mut style = base_style.clone();
@@ -141,7 +143,7 @@ impl TextComposer {
                 stats.note("text.metrics_unavailable");
                 return Err(stats);
             };
-            style_cache.push((key, font_style.clone(), ascent));
+            style_cache.push((key, font_style, ascent));
             prepared.push((font_style, ascent));
         }
 

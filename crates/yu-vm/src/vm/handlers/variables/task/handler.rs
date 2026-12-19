@@ -88,11 +88,10 @@ impl Vm {
                     }
                 }
                 Some(name) if name.starts_with("TSTR") => {
-                    if let Some(i) = family_index(name, "TSTR") {
-                        if let Value::Str(bytes) = self.eval_window(st, w)? {
+                    if let Some(i) = family_index(name, "TSTR")
+                        && let Value::Str(bytes) = self.eval_window(st, w)? {
                             tstrs[i] = bytes;
                         }
-                    }
                 }
 
                 Some("RESTART") => {

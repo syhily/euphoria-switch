@@ -1,5 +1,5 @@
 use std::collections::BTreeMap;
-use std::sync::Arc;
+use std::rc::Rc;
 
 use yu_diag::Diag;
 use yu_model::event::ArgValue;
@@ -113,9 +113,7 @@ impl GfxState {
         name: &str,
         want_str: bool,
     ) -> Option<Value> {
-        let Some((_, value)) = rest.iter().find(|(n, _)| n == name) else {
-            return None;
-        };
+        let (_, value) = rest.iter().find(|(n, _)| n == name)?;
         if want_str && !matches!(value, Value::Str(_)) {
             self.arg_type(command, name, "string", value);
             return None;
@@ -178,7 +176,7 @@ impl GfxState {
             let frame_idx = clamp_frame(frame.unwrap_or(0), info.frames);
 
             let node = self.nodes.get_mut(&path).expect("layer checked above");
-            let layer = Arc::make_mut(&mut node.layer);
+            let layer = Rc::make_mut(&mut node.layer);
             layer.movie = Some(MovieState {
                 asset: asset.clone(),
                 info,
@@ -208,7 +206,7 @@ impl GfxState {
             return;
         }
         let (idx, asset, has_alpha) = {
-            let layer = Arc::make_mut(&mut node.layer);
+            let layer = Rc::make_mut(&mut node.layer);
             let Some(movie) = layer.movie.as_mut() else {
                 return;
             };
@@ -216,7 +214,7 @@ impl GfxState {
             movie.frame = idx;
             (idx, movie.asset.clone(), movie.info.has_alpha)
         };
-        let layer = Arc::make_mut(&mut node.layer);
+        let layer = Rc::make_mut(&mut node.layer);
         layer.texture = TextureRef::Movie { asset, frame: idx };
         layer.fill = None;
         layer.display_rect = None;
@@ -242,7 +240,7 @@ impl GfxState {
             return;
         }
 
-        let layer = Arc::make_mut(&mut node.layer);
+        let layer = Rc::make_mut(&mut node.layer);
         layer.movie.take();
         layer.texture = TextureRef::None;
         layer.fill = None;

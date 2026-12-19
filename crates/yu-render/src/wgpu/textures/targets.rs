@@ -65,10 +65,10 @@ impl TargetSet {
     }
 
     pub fn view_by_id(&self, id: u64) -> Option<&wgpu::TextureView> {
-        if let Some(target) = &self.screen {
-            if target.id == id {
-                return Some(&target.view);
-            }
+        if let Some(target) = &self.screen
+            && target.id == id
+        {
+            return Some(&target.view);
         }
         for target in self.offscreen.values().chain(self.composites.values()) {
             if target.id == id {
@@ -84,10 +84,10 @@ impl TargetSet {
     }
 
     pub fn texture_by_id(&self, id: u64) -> Option<&wgpu::Texture> {
-        if let Some(target) = &self.screen {
-            if target.id == id {
-                return Some(&target.texture);
-            }
+        if let Some(target) = &self.screen
+            && target.id == id
+        {
+            return Some(&target.texture);
         }
         for target in self.offscreen.values().chain(self.composites.values()) {
             if target.id == id {

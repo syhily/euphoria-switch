@@ -1,7 +1,7 @@
 use std::path::Path;
 use std::path::PathBuf;
 
-pub fn game_root(repo: &Path) -> PathBuf {
+pub(crate) fn game_root(repo: &Path) -> PathBuf {
     let Some(path) = std::env::var_os("YU_SMOKE_GAME") else {
         return repo.join("game");
     };

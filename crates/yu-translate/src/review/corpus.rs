@@ -15,10 +15,10 @@ use crate::review::key;
 use crate::review::model::translation;
 use crate::review::parse_rows;
 
-pub type Snapshot = BTreeMap<String, Vec<u8>>;
+pub(super) type Snapshot = BTreeMap<String, Vec<u8>>;
 type MemoryRow = (String, String, Option<String>, Vec<[String; 2]>);
 
-pub fn load(
+pub(super) fn load(
     root: &Path,
     dirs: &[&str],
     head: &str,
@@ -37,10 +37,10 @@ pub fn load(
         for file in std::fs::read_dir(folder)? {
             let path = file?.path();
             let name = path.file_name().unwrap().to_string_lossy();
-            if let Some(num) = name.strip_prefix('s').and_then(|s| s.strip_suffix(".jp.jsonl")) {
-                if num.parse::<u32>().is_ok() {
-                    sources.insert(path);
-                }
+            if let Some(num) = name.strip_prefix('s').and_then(|s| s.strip_suffix(".jp.jsonl"))
+                && num.parse::<u32>().is_ok()
+            {
+                sources.insert(path);
             }
         }
     }

@@ -8,6 +8,7 @@ use anyhow::Context;
 use anyhow::Result;
 use anyhow::bail;
 use anyhow::ensure;
+use metadata::ReviewMetadataInput;
 use metadata::populate_review_metadata;
 use serde_json::Value;
 use serde_json::json;
@@ -252,7 +253,16 @@ impl Review {
                 .map(|&id| (format!("s{id}"), docs.route(id)))
                 .collect::<BTreeMap<_, _>>()
         );
-        populate_review_metadata(&corpus, &docs, last, &opt, &mut public, &scenes, &skipped, views)?;
+        populate_review_metadata(ReviewMetadataInput {
+            corpus: &corpus,
+            docs: &docs,
+            last,
+            opt: &opt,
+            public: &mut public,
+            scenes: &scenes,
+            skipped: &skipped,
+            views,
+        })?;
 
         progress::stage("restoring session progress");
         store.restore(&mut public, &docs, &scenes)?;

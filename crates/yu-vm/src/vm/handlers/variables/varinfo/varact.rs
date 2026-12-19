@@ -68,18 +68,18 @@ impl Vm {
         });
         let set_var = set.var;
 
-        if let Some(t) = &letv {
-            if t.var.id < self.sys_count {
-                return Err(diag::unimplemented(
-                    code::rt::SYSVAR_WRITE,
-                    Boundary::Script,
-                    format!(
-                        "VARACT target is the system variable {} (write semantics not evidenced; DIV-RT-007)",
-                        t.var.display()
-                    ),
-                )
-                .into());
-            }
+        if let Some(t) = &letv
+            && t.var.id < self.sys_count
+        {
+            return Err(diag::unimplemented(
+                code::rt::SYSVAR_WRITE,
+                Boundary::Script,
+                format!(
+                    "VARACT target is the system variable {} (write semantics not evidenced; DIV-RT-007)",
+                    t.var.display()
+                ),
+            )
+            .into());
         }
         if flag_slot(plan.type_slot) {
             self.varact_type_calls = self.varact_type_calls.saturating_add(1);
@@ -101,7 +101,7 @@ impl Vm {
                 ElemType::Float => Value::Float(v.as_f64().unwrap_or(0.0)),
                 ElemType::Str => v.cast_to_str()?,
             };
-            self.write_target(st, &target, &converted)?;
+            self.write_target(st, target, &converted)?;
             return Ok(StepOutcome::Continue);
         }
 
@@ -114,10 +114,10 @@ impl Vm {
             let mut masks = [0u8; 3];
 
             for (slot, mask) in &plan.g_slots {
-                if let Some((family, bit)) = mask {
-                    if present(*slot) {
-                        masks[usize::from(*family)] |= 1 << bit;
-                    }
+                if let Some((family, bit)) = mask
+                    && present(*slot)
+                {
+                    masks[usize::from(*family)] |= 1 << bit;
                 }
             }
             self.restore_globals(st, &masks)?;
@@ -221,38 +221,38 @@ impl Vm {
                 &owned_fallback
             }
         };
-        let out;
+
         self.varact_bytes = self.varact_bytes.saturating_add(bytes.len() as u64);
-        if flag_slot(plan.copy_slot) || flag_slot(plan.cut_slot) {
+        let out = if flag_slot(plan.copy_slot) || flag_slot(plan.cut_slot) {
             let pos = num(plan.pos_slot).max(1) as usize;
             let len = num(plan.length_slot).max(0) as usize;
-            out = if flag_slot(plan.copy_slot) {
+            if flag_slot(plan.copy_slot) {
                 self.varact_ops[0] = self.varact_ops[0].saturating_add(1);
-                copy_chars(&bytes, pos, len, codec)
+                copy_chars(bytes, pos, len, codec)
             } else {
                 self.varact_ops[1] = self.varact_ops[1].saturating_add(1);
-                cut_chars(&bytes, pos, len, codec)
-            };
+                cut_chars(bytes, pos, len, codec)
+            }
         } else if flag_slot(plan.upper_slot) {
             self.varact_ops[2] = self.varact_ops[2].saturating_add(1);
-            out = ascii_case(&bytes, true, codec);
+            ascii_case(bytes, true, codec)
         } else if flag_slot(plan.upper2_slot) {
             self.varact_ops[3] = self.varact_ops[3].saturating_add(1);
-            out = fullwidth_case(&bytes, true, codec);
+            fullwidth_case(bytes, true, codec)
         } else if flag_slot(plan.lower_slot) {
             self.varact_ops[4] = self.varact_ops[4].saturating_add(1);
-            out = ascii_case(&bytes, false, codec);
+            ascii_case(bytes, false, codec)
         } else if flag_slot(plan.lower2_slot) {
             self.varact_ops[5] = self.varact_ops[5].saturating_add(1);
-            out = fullwidth_case(&bytes, false, codec);
+            fullwidth_case(bytes, false, codec)
         } else if flag_slot(plan.hantozen_slot) {
             self.varact_ops[6] = self.varact_ops[6].saturating_add(1);
 
-            out = crate::case_tables::hantozen_with(&bytes, codec);
+            crate::case_tables::hantozen_with(bytes, codec)
         } else if flag_slot(plan.zentohan_slot) {
             self.varact_ops[7] = self.varact_ops[7].saturating_add(1);
 
-            out = crate::case_tables::zentohan_with(&bytes, codec);
+            crate::case_tables::zentohan_with(bytes, codec)
         } else {
             return Err(diag::unimplemented(
                 code::rt::CMD_UNIMPLEMENTED,
@@ -260,7 +260,7 @@ impl Vm {
                 "VARACT has no recognized operation item (INIT/G_* have no manual page; DIV-RT-011)",
             )
             .into());
-        }
+        };
         self.write_target_owned(st, &target, Value::Str(out))?;
         Ok(StepOutcome::Continue)
     }

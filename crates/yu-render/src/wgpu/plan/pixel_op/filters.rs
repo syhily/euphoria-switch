@@ -1,60 +1,54 @@
-use std::collections::BTreeMap;
-use std::collections::HashMap;
-use std::rc::Rc;
-
-use yu_gfx::CompositorFrame;
 use yu_gfx::ImageAction;
 use yu_gfx::ImageOp;
-use yu_gfx::Layer;
 use yu_gfx::LayerId;
 use yu_gfx::TextureRef;
 
-use crate::core::TextureStore;
-use crate::wgpu::LayerSurfaces;
-use crate::wgpu::PipelineCache;
-use crate::wgpu::device::GpuContext;
+use super::PixelOpEnv;
 use crate::wgpu::passes::AuxPipeline;
-use crate::wgpu::passes::SurfaceWrites;
+use crate::wgpu::plan::image::SourceContext;
 use crate::wgpu::plan::image::finish_content;
 use crate::wgpu::plan::image::materialize;
 use crate::wgpu::plan::image::resolve_target_base;
 use crate::wgpu::surfaces::Content;
-use crate::wgpu::surfaces::Contents;
-use crate::wgpu::surfaces::TexRef;
-use crate::wgpu::textures::TargetSet;
-use crate::wgpu::textures::TextureCache;
 
-#[allow(clippy::too_many_arguments)]
 pub(crate) fn apply_filters_op(
-    ctx: &GpuContext,
-    frame: &CompositorFrame,
-    layers: &HashMap<&LayerId, &Layer>,
-    textures: &mut TextureStore,
-    gpu: &mut TextureCache,
-    pipelines: &mut PipelineCache,
-    targets: &mut TargetSet,
-    surfaces: &mut LayerSurfaces,
-    contents: &mut Contents,
-    bases: &mut BTreeMap<(LayerId, u64), Rc<TexRef>>,
-    writes: &mut SurfaceWrites<'_>,
+    env: &mut PixelOpEnv<'_, '_>,
     target: &LayerId,
     image: &ImageOp,
     target_fallback: Option<&TextureRef>,
 ) -> Result<Option<Content>, String> {
+    let PixelOpEnv {
+        ctx,
+        frame,
+        layers,
+        textures,
+        gpu,
+        pipelines,
+        targets,
+        surfaces,
+        contents,
+        bases,
+        writes,
+        ..
+    } = env;
     let filter_from_source =
         image.target.as_ref().is_some_and(|t| t != &image.source) && image.action.is_in_place_filter();
     let current = if filter_from_source {
         match contents.get(&image.source).cloned() {
             Some(content) => content,
             None => resolve_target_base(
-                ctx,
-                frame,
-                layers,
-                textures,
-                gpu,
-                targets,
+                &mut SourceContext {
+                    ctx,
+                    frame,
+                    layers,
+                    textures,
+                    gpu,
+                    targets,
+                    surfaces,
+                    contents,
+                    bases,
+                },
                 &image.source,
-                bases,
                 image.source_texture.as_ref(),
                 None,
                 image.resize_base,
@@ -64,14 +58,18 @@ pub(crate) fn apply_filters_op(
         match contents.get(target).cloned() {
             Some(content) => content,
             None => resolve_target_base(
-                ctx,
-                frame,
-                layers,
-                textures,
-                gpu,
-                targets,
+                &mut SourceContext {
+                    ctx,
+                    frame,
+                    layers,
+                    textures,
+                    gpu,
+                    targets,
+                    surfaces,
+                    contents,
+                    bases,
+                },
                 target,
-                bases,
                 target_fallback,
                 image.target_base.as_ref(),
                 image.resize_base,

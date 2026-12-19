@@ -2,7 +2,7 @@ use yu_font::FontSource;
 use yu_render::core::text::TextComposer;
 use yu_test_support::repo_bytes;
 
-pub fn misans_source() -> FontSource {
+pub(crate) fn misans_source() -> FontSource {
     FontSource::from_bytes(
         repo_bytes!("/switch/fonts/MiSans.ttf").to_vec(),
         yu_font::FaceOrigin::Embedded,
@@ -10,7 +10,7 @@ pub fn misans_source() -> FontSource {
     .expect("bundled MiSans font")
 }
 
-pub fn misans_composer() -> TextComposer {
+pub(crate) fn misans_composer() -> TextComposer {
     let source = misans_source();
     let host = source.catalog()[0].name.clone();
     let mut text = TextComposer::with_source(source);

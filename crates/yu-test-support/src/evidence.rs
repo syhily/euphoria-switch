@@ -20,16 +20,13 @@ pub fn children(rows: &[(String, String)], prefix: &str) -> Vec<usize> {
     let mut out: Vec<usize> = Vec::new();
     let head = format!("{prefix}.");
     for (path, _) in rows {
-        if let Some(rest) = path.strip_prefix(&head) {
-            if let Some((index, tail)) = rest.split_once('.') {
-                if !tail.is_empty() {
-                    if let Ok(index) = index.parse::<usize>() {
-                        if out.last() != Some(&index) {
-                            out.push(index);
-                        }
-                    }
-                }
-            }
+        if let Some(rest) = path.strip_prefix(&head)
+            && let Some((index, tail)) = rest.split_once('.')
+            && !tail.is_empty()
+            && let Ok(index) = index.parse::<usize>()
+            && out.last() != Some(&index)
+        {
+            out.push(index);
         }
     }
     out

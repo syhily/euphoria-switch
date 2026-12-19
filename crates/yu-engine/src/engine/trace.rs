@@ -46,7 +46,7 @@ pub(super) fn dump_frame_surface(
 }
 
 #[derive(Clone)]
-pub struct TraceSink(Rc<RefCell<TraceSinkInner>>);
+pub(crate) struct TraceSink(Rc<RefCell<TraceSinkInner>>);
 
 pub(super) struct TraceSinkInner {
     pub(super) file: Option<std::io::BufWriter<std::fs::File>>,

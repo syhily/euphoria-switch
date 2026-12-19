@@ -24,10 +24,9 @@ pub fn fuse_if_end_ops(ops: &mut [Op]) {
             plan: Plan::IfEnd,
             opcode,
         }) = ops.get(end_pc as usize)
+            && let Plan::If { fused_end_opcode, .. } = &mut ops[pc].plan
         {
-            if let Plan::If { fused_end_opcode, .. } = &mut ops[pc].plan {
-                *fused_end_opcode = opcode;
-            }
+            *fused_end_opcode = opcode;
         }
     }
 }

@@ -29,10 +29,10 @@ impl Vm {
             match name {
                 "LET" => target = Some(self.eval_lvalue_window(st, w)?),
                 "FILE" => {
-                    if let Ok(v) = self.eval_window(st, w) {
-                        if let Value::Str(bytes) = v {
-                            file = Some(bytes);
-                        }
+                    if let Ok(v) = self.eval_window(st, w)
+                        && let Value::Str(bytes) = v
+                    {
+                        file = Some(bytes);
                     }
                 }
                 "LINE" => {
@@ -151,10 +151,10 @@ impl Vm {
             match name {
                 "LET" => target = Some(self.eval_lvalue_window(st, w)?),
                 "FILE" => {
-                    if let Ok(v) = self.eval_window(st, w) {
-                        if let Value::Str(bytes) = v {
-                            file = Some(bytes);
-                        }
+                    if let Ok(v) = self.eval_window(st, w)
+                        && let Value::Str(bytes) = v
+                    {
+                        file = Some(bytes);
                     }
                 }
                 "SIZE" => {

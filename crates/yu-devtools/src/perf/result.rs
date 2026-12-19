@@ -245,6 +245,6 @@ impl ScenarioResult {
     }
 }
 
-pub fn display_label(label: &[u8]) -> String {
+pub(super) fn display_label(label: &[u8]) -> String {
     String::from_utf8_lossy(label).into_owned()
 }

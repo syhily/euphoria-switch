@@ -164,22 +164,22 @@ pub(crate) struct Contents {
 }
 
 impl Contents {
-    pub fn new() -> Self {
+    pub(crate) fn new() -> Self {
         Self::default()
     }
 
-    pub fn set_base(&mut self, id: &LayerId, base: TextureRef) {
+    pub(crate) fn set_base(&mut self, id: &LayerId, base: TextureRef) {
         self.bases.insert(id.clone(), base);
     }
 
-    pub fn base_matches(&self, id: &LayerId, base: Option<&TextureRef>) -> bool {
+    pub(crate) fn base_matches(&self, id: &LayerId, base: Option<&TextureRef>) -> bool {
         match base {
             Some(base) => self.bases.get(id).is_none_or(|known| known == base),
             None => true,
         }
     }
 
-    pub fn for_layer(&self, id: &LayerId, texture: &TextureRef) -> Option<&Content> {
+    pub(crate) fn for_layer(&self, id: &LayerId, texture: &TextureRef) -> Option<&Content> {
         if !self.base_matches(id, Some(texture)) {
             return None;
         }

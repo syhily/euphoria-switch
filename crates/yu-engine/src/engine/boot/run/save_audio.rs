@@ -1,4 +1,3 @@
-use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::Mutex;
 
@@ -13,12 +12,14 @@ use crate::engine::boot::detect_block_codec;
 use crate::engine::boot::detect_save_container_version;
 use crate::engine::sound::VfsSoundLoader;
 use crate::project::Project;
+
+type SoundAndSave = (Option<SaveHost>, Option<Arc<Mutex<SoundState>>>);
 pub(crate) fn init_sound_and_save(
     opts: &EngineOptions,
     project: &Project,
-    save_root: &PathBuf,
+    save_root: &std::path::Path,
     vm: &mut Vm,
-) -> Result<(Option<SaveHost>, Option<Arc<Mutex<SoundState>>>), crate::Failure> {
+) -> crate::CliResult<SoundAndSave> {
     let sound_state = if opts.os_sound {
         let loader = VfsSoundLoader {
             source: project.open_source()?,
@@ -29,13 +30,13 @@ pub(crate) fn init_sound_and_save(
             sound
         }));
         let yscm = vm.tables().boot.yscm.clone();
-        vm.set_sound_host(Box::new(SoundHost::new(sound_state.clone(), yscm)));
+        vm.set_sound_host(Box::new(SoundHost::new(Arc::clone(&sound_state), yscm)));
         Some(sound_state)
     } else {
         None
     };
     let save_host = {
-        let save_state = Arc::new(Mutex::new(SaveState::new(save_root.clone(), true)));
+        let save_state = Arc::new(Mutex::new(SaveState::new(save_root, true)));
         if let Ok(mut state) = save_state.lock() {
             let codec = opts.save_codec.unwrap_or_else(|| detect_block_codec(project.root()));
             state.set_block_codec(codec);

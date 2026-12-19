@@ -1,4 +1,4 @@
-use std::sync::Arc;
+use std::rc::Rc;
 
 use crate::error;
 use crate::layer::CopyId;
@@ -70,7 +70,7 @@ impl GfxState {
         let Some(node) = self.nodes.get_mut(id) else {
             return false;
         };
-        let layer = Arc::make_mut(&mut node.layer);
+        let layer = Rc::make_mut(&mut node.layer);
         layer.texture = TextureRef::Asset(key);
 
         layer.display_rect = None;

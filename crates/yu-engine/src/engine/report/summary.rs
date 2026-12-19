@@ -46,11 +46,9 @@ impl Engine {
             );
             let _ = file.flush();
         }
-        if dump_selected {
-            if let Some(dir) = &self.vm_dump_dir {
-                let _ = std::fs::create_dir_all(dir);
-                let _ = std::fs::write(dir.join(format!("vm_{frame:06}.tsv")), &text);
-            }
+        if dump_selected && let Some(dir) = &self.vm_dump_dir {
+            let _ = std::fs::create_dir_all(dir);
+            let _ = std::fs::write(dir.join(format!("vm_{frame:06}.tsv")), &text);
         }
     }
 

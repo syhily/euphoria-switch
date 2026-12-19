@@ -167,10 +167,11 @@ pub fn detect(bytes: &[u8], preferred: Option<TextEncoding>) -> Decision {
 
     let mut chosen = top;
     if let Some(pref) = preferred {
-        if let Some(idx) = TextEncoding::CANDIDATES.iter().position(|e| *e == pref) {
-            if scores[idx].invalid == 0 && scores[top].points - scores[idx].points <= 100 {
-                chosen = idx;
-            }
+        if let Some(idx) = TextEncoding::CANDIDATES.iter().position(|e| *e == pref)
+            && scores[idx].invalid == 0
+            && scores[top].points - scores[idx].points <= 100
+        {
+            chosen = idx;
         }
     } else if scores[top].encoding != TextEncoding::Cp932 {
         let cp = TextEncoding::CANDIDATES

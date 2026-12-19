@@ -12,7 +12,7 @@ pub(super) const SCREEN_WIDTH: u32 = 1280;
 pub(super) const SCREEN_HEIGHT: u32 = 720;
 
 #[derive(Clone, Copy)]
-pub struct Viewport {
+pub(super) struct Viewport {
     pub x: i32,
     pub y: i32,
     pub width: i32,
@@ -20,7 +20,7 @@ pub struct Viewport {
 }
 
 impl Viewport {
-    pub fn new(game_width: u32, game_height: u32) -> Self {
+    pub(super) fn new(game_width: u32, game_height: u32) -> Self {
         let (x, y, width, height) = fit_viewport(SCREEN_WIDTH, SCREEN_HEIGHT, game_width, game_height);
         Self {
             x: x as i32,
@@ -38,7 +38,7 @@ impl Viewport {
     }
 }
 
-pub fn translate(event: Event, viewport: &Viewport, out: &mut Vec<YuEvent>) {
+pub(super) fn translate(event: Event, viewport: &Viewport, out: &mut Vec<YuEvent>) {
     match event {
         Event::Quit { .. } => out.push(YuEvent::quit()),
         Event::ControllerAxisMotion { axis, value, .. } => {

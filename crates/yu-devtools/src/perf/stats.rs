@@ -229,7 +229,7 @@ pub struct VaractSnap {
     pub bytes: u64,
 }
 
-pub fn glyph_snap(engine: &Engine) -> GlyphSnap {
+pub(super) fn glyph_snap(engine: &Engine) -> GlyphSnap {
     engine
         .glyph_cache_stats()
         .map_or_else(GlyphSnap::default, |stats| GlyphSnap {
@@ -240,7 +240,7 @@ pub fn glyph_snap(engine: &Engine) -> GlyphSnap {
         })
 }
 
-pub fn varact_snap(engine: &Engine) -> VaractSnap {
+pub(super) fn varact_snap(engine: &Engine) -> VaractSnap {
     let (ops, bytes) = engine.varact_op_stats();
     VaractSnap {
         ops: ops.iter().sum(),

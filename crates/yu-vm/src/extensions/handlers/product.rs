@@ -95,7 +95,7 @@ impl Vm {
             ),
         ));
         match com {
-            1 | 2 | 3 => self.product_com_array(st, com, target),
+            1..=3 => self.product_com_array(st, com, target),
             29 => self.product_com_array(st, com, target),
             12 => self.product_com_file_drop(com, pstr, pstr2),
             21 | 24 => self.product_com_file_drop(com, pstr, pstr2),

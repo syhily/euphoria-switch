@@ -85,21 +85,21 @@ impl Vm {
                             ));
                         }
                         for (i, tok) in tokens.iter().enumerate() {
-                            if offset + i < sdim {
-                                if let Err(d) = self.store_mut().write(
+                            if offset + i < sdim
+                                && let Err(d) = self.store_mut().write(
                                     str_var,
                                     &[(offset + i) as i64],
                                     &Value::Str(tok.text.clone()),
-                                ) {
-                                    self.report(d);
-                                    break;
-                                }
+                                )
+                            {
+                                self.report(d);
+                                break;
                             }
-                            if i < idim {
-                                if let Err(d) = self.store_mut().write(int_var, &[i as i64], &Value::Int(tok.code)) {
-                                    self.report(d);
-                                    break;
-                                }
+                            if i < idim
+                                && let Err(d) = self.store_mut().write(int_var, &[i as i64], &Value::Int(tok.code))
+                            {
+                                self.report(d);
+                                break;
                             }
                         }
                     } else {

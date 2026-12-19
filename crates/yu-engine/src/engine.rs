@@ -57,7 +57,7 @@ pub struct Engine {
     pub(crate) last_clock_drop_ms: u32,
     pub(crate) renderer: Renderer,
 
-    pub(crate) last_render_out: Option<(Arc<Surface>, Arc<RenderReport>, Option<(u64, u32, u32)>)>,
+    pub(crate) last_render_out: RenderOutputCache,
     pub(crate) prefetch_scripts: Vec<u32>,
     pub(crate) prefetch_scripts_scratch: Vec<u32>,
     pub(crate) viewport: Viewport,
@@ -195,6 +195,8 @@ pub use yu_vm::event::MovieHostFactory;
 use yu_vm::input::InputTimeline;
 
 use crate::project::Project;
+
+type RenderOutputCache = Option<(Arc<Surface>, Arc<RenderReport>, Option<(u64, u32, u32)>)>;
 
 const SOUND_DIAG_CAP: usize = 8192;
 

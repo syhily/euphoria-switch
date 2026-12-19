@@ -26,9 +26,9 @@ pub(super) fn table(
             begin + 1
         ));
     }
-    for i in begin..=last {
+    for (i, line) in lines.iter().enumerate().take(last + 1).skip(begin) {
         let at = format!("{file}:{}", i + 1);
-        let Some(values) = cells(lines[i]) else {
+        let Some(values) = cells(line) else {
             errors.push(format!(
                 "{at} [TR102] table rows must start and end with | and must not wrap inside a cell"
             ));
@@ -36,7 +36,7 @@ pub(super) fn table(
         };
         if values.len() != columns.len()
             || values.iter().any(|c| c.trim_matches('`').trim().is_empty())
-            || lines[i].contains("\\|")
+            || line.contains("\\|")
         {
             errors.push(format!(
                 "{at} [TR103] requires {} non-empty fields; use full-width ｜ inside cells: {header}",

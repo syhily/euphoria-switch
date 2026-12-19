@@ -12,3 +12,6 @@ encoding_rs = { version = "0.8", default-features = false, features = ["alloc"] 
 
 [dev-dependencies]
 yu-test-support = { path = "../yu-test-support" }
+
+[lints]
+workspace = true

@@ -137,7 +137,6 @@ fn row_span_rgba(row: &[u8], width: usize) -> (usize, usize) {
 pub use yu_gfx::surface::merge::alpha_span;
 
 #[inline]
-
 pub fn transition_pixel(from: [u8; 4], to: [u8; 4], weight: u32, scalar_tail: bool) -> [u8; 4] {
     let mut out = [0u8; 4];
     for (c, out) in out.iter_mut().enumerate() {

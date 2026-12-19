@@ -1,4 +1,4 @@
-use std::sync::Arc;
+use std::rc::Rc;
 
 use yu_gfx::frame::Viewport;
 use yu_gfx::layer::LayerKind;
@@ -57,7 +57,7 @@ fn cginfo_color_reads_packed_pixels_and_rejects_outside() {
     );
     let mut state = GfxState::new(table.clone(), GfxConfig::new(Viewport::new(16, 16)));
     let id = add(&mut state, "L", 256, 0);
-    let l = Arc::make_mut(&mut state.nodes.get_mut(&id).expect("layer").layer);
+    let l = Rc::make_mut(&mut state.nodes.get_mut(&id).expect("layer").layer);
     l.kind = LayerKind::Image {
         size: Some(SizeU32 { width: 2, height: 2 }),
     };

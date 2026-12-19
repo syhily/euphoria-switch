@@ -1,4 +1,4 @@
-use std::sync::Arc;
+use std::rc::Rc;
 
 use yu_gfx::error;
 use yu_gfx::frame::Viewport;
@@ -93,7 +93,7 @@ fn replacing_copy_keeps_readers_and_releases_unreferenced_metadata() {
 #[test]
 fn cgend_prunes_logs_once_at_frame_end() {
     let mut state = state();
-    let path = LayerId::new(b"tmp".to_vec());
+    let path = LayerId::new(b"tmp");
     state.create_image(&path, TextureRef::SolidBlack1x1, None);
     state.push_image_log(snapshot_image_op(10, &path, CopyId(9)));
     assert_eq!(state.image_log.len(), 1);
@@ -111,7 +111,7 @@ fn cgend_prunes_logs_once_at_frame_end() {
 #[test]
 fn recreated_layer_is_not_pruned_by_pending_removal() {
     let mut state = state();
-    let path = LayerId::new(b"tmp".to_vec());
+    let path = LayerId::new(b"tmp");
     state.create_image(&path, TextureRef::SolidBlack1x1, None);
     let removed = state.remove_subtree(&path);
     state.pending_removed.extend(removed.iter().cloned());
@@ -129,8 +129,8 @@ fn recreated_layer_is_not_pruned_by_pending_removal() {
 #[test]
 fn file_reset_forgets_cross_layer_ops_and_preserves_immutable_sources() {
     let mut state = state();
-    let dest = LayerId::new(b"dest".to_vec());
-    let target = LayerId::new(b"target".to_vec());
+    let dest = LayerId::new(b"dest");
+    let target = LayerId::new(b"target");
     let mut mutable = snapshot_image_op(10, &dest, CopyId(1));
     mutable.target = Some(target.clone());
     mutable.source_texture = None;
@@ -153,8 +153,8 @@ fn file_reset_forgets_cross_layer_ops_and_preserves_immutable_sources() {
 #[test]
 fn recreated_temporary_layer_keeps_old_immutable_cross_layer_merge() {
     let mut state = state();
-    let source = LayerId::new(b"tmp".to_vec());
-    let target = LayerId::new(b"target".to_vec());
+    let source = LayerId::new(b"tmp");
+    let target = LayerId::new(b"target");
     let mut immutable = snapshot_image_op(10, &source, CopyId(1));
     immutable.target = Some(target.clone());
     immutable.source_texture = Some(TextureRef::Asset(b"asset.png".to_vec()));
@@ -195,14 +195,14 @@ fn absent_cgend_diagnostic_dedupes_across_different_layer_names() {
 #[test]
 fn cross_layer_scale_freezes_hidden_source_text_at_command_time() {
     let mut state = state();
-    let source = LayerId::new(b":/W0/BUF".to_vec());
-    let dst = LayerId::new(b":/W0/DST".to_vec());
+    let source = LayerId::new(b":/W0/BUF");
+    let dst = LayerId::new(b":/W0/DST");
     state.create_image(
         &source,
         TextureRef::SolidBlack1x1,
         Some(SizeU32 { width: 64, height: 24 }),
     );
-    Arc::make_mut(&mut state.nodes.get_mut(&source).unwrap().layer).visible = false;
+    Rc::make_mut(&mut state.nodes.get_mut(&source).unwrap().layer).visible = false;
     let draw = TextDraw {
         target: source.clone(),
         bytes: b"A".to_vec(),
@@ -215,22 +215,22 @@ fn cross_layer_scale_freezes_hidden_source_text_at_command_time() {
         image: None,
     };
     state.push_text_draw(&source, draw.clone());
-    state.cgact_image(
-        "SIZE",
-        ImageAction::SizeBilinear,
-        &source,
-        Some(dst),
-        None,
-        None,
-        None,
-        Some(64.0),
-        Some(24.0),
-        None,
-        None,
-        None,
-        None,
-        false,
-    );
+    state.cgact_image(yu_gfx::op::ImageOpInput {
+        name: "SIZE",
+        action: ImageAction::SizeBilinear,
+        source: source.clone(),
+        target: Some(dst),
+        set: None,
+        set2: None,
+        set_str: None,
+        sx: Some(64.0),
+        sy: Some(24.0),
+        x: None,
+        y: None,
+        x2: None,
+        y2: None,
+        region_from_fixed: false,
+    });
     state.clear_layer_texts(&source);
     let image = state.image_log.last().unwrap();
     assert_eq!(image.texts, [draw]);

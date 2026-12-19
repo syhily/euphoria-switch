@@ -59,7 +59,7 @@ pub(super) fn decode_dib_icon(bytes: &[u8]) -> Option<IconImage> {
         Vec::new()
     };
 
-    let stride = ((width * usize::from(bpp) + 31) / 32) * 4;
+    let stride = (width * usize::from(bpp)).div_ceil(32) * 4;
     let pixel_end = pixel_offset.checked_add(stride.checked_mul(height)?)?;
     if pixel_end > bytes.len() {
         return None;
@@ -106,16 +106,16 @@ pub(super) fn decode_dib_icon(bytes: &[u8]) -> Option<IconImage> {
     let needs_mask = bpp != 32 || !any_alpha;
     if needs_mask {
         let mask_offset = pixel_end;
-        let mask_stride = ((width + 31) / 32) * 4;
-        if let Some(mask_end) = mask_offset.checked_add(mask_stride.checked_mul(height)?) {
-            if mask_end <= bytes.len() {
-                for y in 0..height {
-                    let source_y = if top_down { y } else { height - 1 - y };
-                    let row = mask_offset + source_y * mask_stride;
-                    for x in 0..width {
-                        if bytes[row + x / 8] & (0x80 >> (x % 8)) != 0 {
-                            rgba[(y * width + x) * 4 + 3] = 0;
-                        }
+        let mask_stride = width.div_ceil(32) * 4;
+        if let Some(mask_end) = mask_offset.checked_add(mask_stride.checked_mul(height)?)
+            && mask_end <= bytes.len()
+        {
+            for y in 0..height {
+                let source_y = if top_down { y } else { height - 1 - y };
+                let row = mask_offset + source_y * mask_stride;
+                for x in 0..width {
+                    if bytes[row + x / 8] & (0x80 >> (x % 8)) != 0 {
+                        rgba[(y * width + x) * 4 + 3] = 0;
                     }
                 }
             }

@@ -59,7 +59,7 @@ const WH_MIRROR_V555: usize = 0xf0;
 
 pub fn swap_rb(pixels: &[u8]) -> Vec<u8> {
     let mut out = pixels.to_vec();
-    for px in out.chunks_exact_mut(4) {
+    for px in out.as_chunks_mut::<4>().0 {
         px.swap(0, 2);
     }
     out

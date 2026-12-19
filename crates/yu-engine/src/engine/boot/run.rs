@@ -42,7 +42,7 @@ pub(crate) fn boot(project: &Project, opts: &EngineOptions) -> CliResult<BootBun
         Some(dir) => dir.clone(),
         None => project.root().join("save"),
     };
-    yu_save::ensure_save_root_with(&save_root, &NativeSaveFs::default())
+    yu_save::ensure_save_root_with(&save_root, &NativeSaveFs)
         .map_err(|e| Failure::runtime(format!("failed to create the save root {}: {e}", save_root.display())))?;
     let source = project.open_source()?;
     let aux = project.open_aux()?;

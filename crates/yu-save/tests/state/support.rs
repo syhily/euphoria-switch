@@ -5,13 +5,13 @@ use yu_vm::event::VarSnapshot;
 use yu_vm::value::ElemType;
 use yu_vm::value::Value;
 
-pub fn temp_root(name: &str) -> PathBuf {
+pub(crate) fn temp_root(name: &str) -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../target/tmp")
         .join(name)
 }
 
-pub fn int_snapshot(vals: &[i64], dims: &[u32]) -> VarSnapshot {
+pub(crate) fn int_snapshot(vals: &[i64], dims: &[u32]) -> VarSnapshot {
     VarSnapshot {
         ty: ElemType::Int,
         dims: dims.to_vec(),

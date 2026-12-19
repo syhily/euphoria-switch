@@ -26,14 +26,13 @@ impl TextureCache {
         let key = (asset.key.to_vec(), hash);
         self.frozen_clock = self.frozen_clock.saturating_add(1);
         let used = self.frozen_clock;
-        if let Some(entry) = self.frozen_assets.get_mut(&key) {
-            if entry.pixels.width == pixels.width
-                && entry.pixels.height == pixels.height
-                && entry.pixels.rgba == pixels.rgba
-            {
-                entry.used = used;
-                return Ok(Rc::clone(&entry.texture));
-            }
+        if let Some(entry) = self.frozen_assets.get_mut(&key)
+            && entry.pixels.width == pixels.width
+            && entry.pixels.height == pixels.height
+            && entry.pixels.rgba == pixels.rgba
+        {
+            entry.used = used;
+            return Ok(Rc::clone(&entry.texture));
         }
         let started = std::time::Instant::now();
         let id = self.upload(ctx, pixels.width, pixels.height, &pixels.rgba, "frozen asset")?;
@@ -130,10 +129,10 @@ impl TextureCache {
         frame: u32,
     ) -> Result<u64, Diag> {
         let index = (frame as usize) % MOVIE_SLOTS;
-        if let Some(slot) = self.movie_slots.get(asset).and_then(|s| s.get(index)) {
-            if slot.frame == Some(frame) {
-                return Ok(slot.id);
-            }
+        if let Some(slot) = self.movie_slots.get(asset).and_then(|s| s.get(index))
+            && slot.frame == Some(frame)
+        {
+            return Ok(slot.id);
         }
         let pixels = store.resolve_movie(asset, frame)?;
         let (width, height, bytes) = (pixels.width, pixels.height, pixels.rgba.as_slice());

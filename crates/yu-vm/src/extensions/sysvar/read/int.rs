@@ -17,7 +17,8 @@ pub(crate) fn read_pint(
 ) -> Result<Value, yu_diag::Diag> {
     let n = param_index(indices)?;
     let frame = frames.last();
-    let out = match name {
+
+    match name {
         "_PINT" => Ok(frame.and_then(|f| f.args_int[n].clone()).unwrap_or(Value::Int(0))),
         "_PFLT" => Ok(Value::Float(
             frame
@@ -28,8 +29,7 @@ pub(crate) fn read_pint(
         _ => Ok(frame
             .and_then(|f| f.args_str[n].clone())
             .unwrap_or_else(|| Value::Str(Vec::new()))),
-    };
-    out
+    }
 }
 pub(crate) fn read_rint(
     frames: &[super::super::super::gosub::GosubFrame],
@@ -39,7 +39,8 @@ pub(crate) fn read_rint(
 ) -> Result<Value, yu_diag::Diag> {
     let n = param_index(indices)?;
     let frame = frames.last();
-    let out = match name {
+
+    match name {
         "_RINT" => Ok(frame.and_then(|f| f.ret_int[n].clone()).unwrap_or(Value::Int(0))),
         "_RFLT" => Ok(Value::Float(
             frame
@@ -50,8 +51,7 @@ pub(crate) fn read_rint(
         _ => Ok(frame
             .and_then(|f| f.ret_str[n].clone())
             .unwrap_or_else(|| Value::Str(Vec::new()))),
-    };
-    out
+    }
 }
 pub(crate) fn read_int(vm: &Vm, state: &State, indices: &[i64]) -> Result<Value, yu_diag::Diag> {
     let Some((slot, index)) = dynamic_slot_index(indices)? else {

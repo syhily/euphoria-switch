@@ -91,7 +91,6 @@ impl Vm {
     }
 
     #[inline]
-
     pub(crate) fn eval_call_arg_value(&self, st: &mut ExecState, script_id: u32, arg: CallArg) -> Option<Value> {
         let table = self.compiled.get(script_id as usize)?.as_ref()?;
         let _ = arg.ty;

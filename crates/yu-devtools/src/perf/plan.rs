@@ -1,5 +1,5 @@
 #[derive(Clone)]
-pub enum Action {
+pub(super) enum Action {
     Wait {
         name: &'static str,
         frames: u32,
@@ -69,19 +69,19 @@ pub enum Action {
     },
 }
 
-pub struct StepDef {
+pub(super) struct StepDef {
     pub action: Action,
 
     pub transition: bool,
     pub warm: bool,
 }
 
-pub struct Scenario {
+pub(super) struct Scenario {
     pub name: &'static str,
     pub steps: Vec<StepDef>,
 }
 
-pub fn step(action: Action) -> StepDef {
+pub(super) fn step(action: Action) -> StepDef {
     let transition = matches!(action, Action::Call { .. });
     StepDef {
         action,
@@ -90,7 +90,7 @@ pub fn step(action: Action) -> StepDef {
     }
 }
 
-pub fn scenario(name: &'static str, warm: Vec<Action>, steps: Vec<Action>) -> Scenario {
+pub(super) fn scenario(name: &'static str, warm: Vec<Action>, steps: Vec<Action>) -> Scenario {
     let mut all = Vec::with_capacity(warm.len() + steps.len());
     all.extend(warm.into_iter().map(|action| {
         let transition = matches!(action, Action::Call { .. });
@@ -104,7 +104,7 @@ pub fn scenario(name: &'static str, warm: Vec<Action>, steps: Vec<Action>) -> Sc
     Scenario { name, steps: all }
 }
 
-pub fn warm_title() -> Vec<Action> {
+pub(super) fn warm_title() -> Vec<Action> {
     vec![
         Action::Wait {
             name: "warm-boot",
@@ -117,7 +117,7 @@ pub fn warm_title() -> Vec<Action> {
     ]
 }
 
-pub fn warm_game() -> Vec<Action> {
+pub(super) fn warm_game() -> Vec<Action> {
     let mut warm = warm_title();
     warm.push(Action::Click {
         name: "warm-start",
@@ -133,9 +133,9 @@ pub fn warm_game() -> Vec<Action> {
     warm
 }
 
-pub const ADVANCE: (i64, i64) = (820, 405);
-pub const CONFIG_TABS: &[(i64, i64)] = &[(240, 45), (392, 45), (548, 45), (724, 45)];
-pub const BOTTOM_BUTTONS: &[(i64, i64)] = &[
+pub(super) const ADVANCE: (i64, i64) = (820, 405);
+pub(super) const CONFIG_TABS: &[(i64, i64)] = &[(240, 45), (392, 45), (548, 45), (724, 45)];
+pub(super) const BOTTOM_BUTTONS: &[(i64, i64)] = &[
     (320, 740),
     (420, 740),
     (520, 740),
@@ -145,9 +145,9 @@ pub const BOTTOM_BUTTONS: &[(i64, i64)] = &[
     (920, 740),
 ];
 
-pub const SCAN_POINTS: &[(i64, i64)] = &[ADVANCE, (500, 287), (500, 363)];
+pub(super) const SCAN_POINTS: &[(i64, i64)] = &[ADVANCE, (500, 287), (500, 363)];
 
-pub const SAVE_SLOTS: &[(i64, i64)] = &[
+pub(super) const SAVE_SLOTS: &[(i64, i64)] = &[
     (130, 190),
     (610, 190),
     (130, 285),
@@ -159,7 +159,7 @@ pub const SAVE_SLOTS: &[(i64, i64)] = &[
     (130, 570),
     (610, 570),
 ];
-pub const CG_THUMBS: &[(i64, i64)] = &[
+pub(super) const CG_THUMBS: &[(i64, i64)] = &[
     (160, 190),
     (360, 190),
     (560, 190),
@@ -173,4 +173,4 @@ pub const CG_THUMBS: &[(i64, i64)] = &[
     (560, 530),
     (760, 530),
 ];
-pub const MENU_BUTTONS: &[(i64, i64)] = &[(760, 390), (760, 440), (760, 490), (760, 550), (760, 610)];
+pub(super) const MENU_BUTTONS: &[(i64, i64)] = &[(760, 390), (760, 440), (760, 490), (760, 550), (760, 610)];

@@ -4,10 +4,6 @@ use std::collections::HashMap;
 use std::rc::Rc;
 use std::time::Duration;
 
-use wgpu::BindGroup;
-use wgpu::Buffer;
-use wgpu::Texture;
-use wgpu::TextureView;
 use yu_gfx::CompositorFrame;
 use yu_gfx::Layer;
 use yu_gfx::LayerId;
@@ -20,60 +16,83 @@ use crate::core::TextComposer;
 use crate::core::TextureStore;
 use crate::wgpu::device::GpuContext;
 use crate::wgpu::passes::Accum;
-use crate::wgpu::passes::PlannedPass;
 use crate::wgpu::passes::SurfaceWrites;
 use crate::wgpu::pipelines::PipelineCache;
 use crate::wgpu::plan::PlanReads;
 use crate::wgpu::plan::TextUploads;
+use crate::wgpu::plan::copy::CopyInput;
 use crate::wgpu::plan::copy::apply_copy;
 use crate::wgpu::plan::merge::MergePatches;
 use crate::wgpu::plan::merge::SnapshotDedupKey;
+use crate::wgpu::plan::pixels::ImageApplyInput;
 use crate::wgpu::plan::pixels::apply_image;
 use crate::wgpu::surfaces::Contents;
 use crate::wgpu::surfaces::LayerSurfaces;
 use crate::wgpu::surfaces::TexRef;
 use crate::wgpu::textures::TargetSet;
 use crate::wgpu::textures::TextureCache;
-use crate::wgpu::textures::Vertex;
-#[allow(clippy::too_many_arguments)]
-pub(crate) fn plan_texture_pass_ops(
-    acc: &mut Accum,
-    aux: &mut Vec<BindGroup>,
-    backbuffer: Option<&Surface>,
-    backbuffer_gpu: &mut Option<(u64, u64)>,
-    bases: &mut BTreeMap<(LayerId, u64), Rc<TexRef>>,
-    chain_index: &mut BTreeMap<LayerId, usize>,
-    contents: &mut Contents,
-    copy_ops: &mut u64,
-    copy_time: &mut Duration,
-    ctx: &GpuContext,
-    dead_writes: &BTreeSet<(LayerId, u64)>,
-    force_bilinear_scale: bool,
-    force_materialize: &BTreeSet<LayerId>,
-    frame: &CompositorFrame,
-    gpu: &mut TextureCache,
-    image_ops: &mut u64,
-    keepalive: &mut BTreeMap<u64, Rc<TexRef>>,
-    layer_index: &HashMap<&LayerId, &Layer>,
-    merge_patches: &mut MergePatches,
-    passes: &mut Vec<PlannedPass>,
-    pipelines: &mut PipelineCache,
-    reads: &PlanReads,
-    screen_surface: Option<&TexRef>,
-    snapshot_dedup: &mut BTreeMap<SnapshotDedupKey, Rc<TexRef>>,
-    source_text_uploads: &mut TextUploads,
-    surfaces: &mut LayerSurfaces,
-    targets: &mut TargetSet,
-    text: &mut TextComposer,
-    textures: &mut TextureStore,
-    textures_map: &mut BTreeMap<u64, Texture>,
-    timing: &bool,
-    transition_bind_groups: &mut Vec<BindGroup>,
-    transition_buffers: &mut Vec<Buffer>,
-    tuning: crate::core::RenderTuning,
-    vertices: &mut Vec<Vertex>,
-    views: &mut BTreeMap<u64, TextureView>,
-) -> () {
+pub(crate) struct TexturePassEnv<'a> {
+    pub(crate) acc: &'a mut Accum,
+    pub(crate) backbuffer: Option<&'a Surface>,
+    pub(crate) backbuffer_gpu: &'a mut Option<(u64, u64)>,
+    pub(crate) bases: &'a mut BTreeMap<(LayerId, u64), Rc<TexRef>>,
+    pub(crate) chain_index: &'a mut BTreeMap<LayerId, usize>,
+    pub(crate) contents: &'a mut Contents,
+    pub(crate) copy_ops: &'a mut u64,
+    pub(crate) copy_time: &'a mut Duration,
+    pub(crate) ctx: &'a GpuContext,
+    pub(crate) dead_writes: &'a BTreeSet<(LayerId, u64)>,
+    pub(crate) force_bilinear_scale: bool,
+    pub(crate) force_materialize: &'a BTreeSet<LayerId>,
+    pub(crate) frame: &'a CompositorFrame,
+    pub(crate) gpu: &'a mut TextureCache,
+    pub(crate) image_ops: &'a mut u64,
+    pub(crate) layer_index: &'a HashMap<&'a LayerId, &'a Layer>,
+    pub(crate) merge_patches: &'a mut MergePatches,
+    pub(crate) pipelines: &'a mut PipelineCache,
+    pub(crate) reads: &'a PlanReads,
+    pub(crate) screen_surface: Option<&'a TexRef>,
+    pub(crate) snapshot_dedup: &'a mut BTreeMap<SnapshotDedupKey, Rc<TexRef>>,
+    pub(crate) source_text_uploads: &'a mut TextUploads,
+    pub(crate) surfaces: &'a mut LayerSurfaces,
+    pub(crate) targets: &'a mut TargetSet,
+    pub(crate) text: &'a mut TextComposer,
+    pub(crate) textures: &'a mut TextureStore,
+    pub(crate) timing: bool,
+    pub(crate) tuning: crate::core::RenderTuning,
+}
+
+pub(crate) fn plan_texture_pass_ops(env: &mut TexturePassEnv<'_>, writes: &mut SurfaceWrites<'_>) {
+    let TexturePassEnv {
+        acc,
+        backbuffer,
+        backbuffer_gpu,
+        bases,
+        chain_index,
+        contents,
+        copy_ops,
+        copy_time,
+        ctx,
+        dead_writes,
+        force_bilinear_scale,
+        force_materialize,
+        frame,
+        gpu,
+        image_ops,
+        layer_index,
+        merge_patches,
+        pipelines,
+        reads,
+        screen_surface,
+        snapshot_dedup,
+        source_text_uploads,
+        surfaces,
+        targets,
+        text,
+        textures,
+        timing,
+        tuning,
+    } = env;
     for pass in &frame.passes {
         let PassTarget::Texture(pass_target) = &pass.target else {
             continue;
@@ -83,40 +102,32 @@ pub(crate) fn plan_texture_pass_ops(
             match op {
                 Op::Image(image) if op.status() == OpStatus::Executable => {
                     acc.ops_total += 1;
-                    let mut writes = SurfaceWrites {
-                        passes: &mut *passes,
-                        vertices: &mut *vertices,
-                        aux: &mut *aux,
-                        transition: &mut *transition_bind_groups,
-                        transition_buffers: &mut *transition_buffers,
-                        views: &mut *views,
-                        textures: &mut *textures_map,
-                        keepalive: &mut *keepalive,
-                    };
-                    *image_ops += 1;
+                    **image_ops += 1;
                     let result = apply_image(
-                        ctx,
-                        frame,
-                        &layer_index,
-                        textures,
-                        gpu,
-                        pipelines,
-                        targets,
-                        surfaces,
-                        &mut *contents,
-                        &mut *bases,
-                        text,
-                        source_text_uploads,
-                        &mut *acc,
-                        &mut writes,
-                        &mut *merge_patches,
-                        &mut *chain_index,
+                        ImageApplyInput {
+                            ctx,
+                            frame,
+                            layers: layer_index,
+                            textures,
+                            gpu,
+                            pipelines,
+                            targets,
+                            surfaces,
+                            contents,
+                            bases,
+                            text,
+                            source_text_uploads,
+                            acc,
+                            writes: &mut *writes,
+                            merge_patches,
+                            chain_index,
+                            dead_writes,
+                            force_bilinear_scale: *force_bilinear_scale,
+                            tuning: *tuning,
+                        },
                         pass_target,
                         force_materialize.contains(pass_target),
                         image,
-                        &dead_writes,
-                        force_bilinear_scale,
-                        tuning,
                     );
                     match result {
                         Ok(()) => acc.ops_drawn += 1,
@@ -125,43 +136,35 @@ pub(crate) fn plan_texture_pass_ops(
                 }
                 Op::Copy(copy) if op.status() == OpStatus::Executable => {
                     acc.ops_total += 1;
-                    let mut writes = SurfaceWrites {
-                        passes: &mut *passes,
-                        vertices: &mut *vertices,
-                        aux: &mut *aux,
-                        transition: &mut *transition_bind_groups,
-                        transition_buffers: &mut *transition_buffers,
-                        views: &mut *views,
-                        textures: &mut *textures_map,
-                        keepalive: &mut *keepalive,
-                    };
-                    *copy_ops += 1;
-                    let copy_start = timing.then(std::time::Instant::now);
+                    **copy_ops += 1;
+                    let copy_start = (*timing).then(std::time::Instant::now);
                     let result = apply_copy(
-                        ctx,
-                        frame,
-                        &layer_index,
-                        textures,
-                        gpu,
-                        pipelines,
-                        targets,
-                        surfaces,
-                        &mut *contents,
-                        &mut *bases,
-                        &mut writes,
-                        backbuffer,
-                        backbuffer_gpu,
-                        screen_surface,
-                        text,
-                        &mut *acc,
+                        CopyInput {
+                            ctx,
+                            frame,
+                            layers: layer_index,
+                            textures,
+                            gpu,
+                            pipelines,
+                            targets,
+                            surfaces,
+                            contents,
+                            bases,
+                            writes: &mut *writes,
+                            backbuffer: *backbuffer,
+                            backbuffer_gpu,
+                            screen_surface: *screen_surface,
+                            text,
+                            acc,
+                            reads,
+                            dedup: snapshot_dedup,
+                            tuning: *tuning,
+                        },
                         pass_target,
                         copy,
-                        reads,
-                        &mut *snapshot_dedup,
-                        tuning,
                     );
                     if let Some(start) = copy_start {
-                        *copy_time += start.elapsed();
+                        **copy_time += start.elapsed();
                     }
                     match result {
                         Ok(()) => acc.ops_drawn += 1,

@@ -161,7 +161,7 @@ pub fn validate_key(key: [u8; 4], samples: &[Sample], command_count: Option<usiz
             return false;
         };
         let count = u32::from_le_bytes(data[8..12].try_into().unwrap()) as usize;
-        let args_index = header.args_index as usize;
+        let args_index = header.args_index;
         if count == 0 || header.inst_index < count * 4 || data.len() < 0x20 + count * 4 {
             return false;
         }
@@ -170,10 +170,10 @@ pub fn validate_key(key: [u8; 4], samples: &[Sample], command_count: Option<usiz
         for i in 0..count {
             let opcode = inst[i * 4] ^ key[0];
             let argc = inst[i * 4 + 1] ^ key[1];
-            if let Some(limit) = command_count {
-                if usize::from(opcode) >= limit {
-                    return false;
-                }
+            if let Some(limit) = command_count
+                && usize::from(opcode) >= limit
+            {
+                return false;
             }
             sum += usize::from(argc);
         }
@@ -214,7 +214,7 @@ pub fn scan_one_exe(path: &std::path::Path, samples: &[Sample], command_count: O
     None
 }
 
-fn ascii_runs<'a>(data: &'a [u8], max_text: usize, max_runs: usize) -> Vec<&'a [u8]> {
+fn ascii_runs(data: &[u8], max_text: usize, max_runs: usize) -> Vec<&[u8]> {
     let mut runs = Vec::new();
     let mut start = 0usize;
     for i in 0..data.len() {

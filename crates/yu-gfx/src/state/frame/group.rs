@@ -1,4 +1,4 @@
-use std::sync::Arc;
+use std::rc::Rc;
 
 use crate::layer::Layer;
 use crate::layer::LayerId;
@@ -50,15 +50,15 @@ impl GfxState {
     pub(crate) fn group_transition_op<'a>(
         &'a self,
         id: &'a LayerId,
-        layer: &'a Arc<Layer>,
+        layer: &'a Rc<Layer>,
         cache: &mut ProbeCache<'a>,
     ) -> Option<Op> {
         let t = layer.transition.as_ref()?;
         let fade = t.fade_value()?;
         let tid = t.tid.as_ref()?;
         let to = self.transition_pair(tid, cache)?;
-        let mut l = Arc::clone(layer);
-        Arc::make_mut(&mut l).set_texture_status(LayerStatus::Executable);
+        let mut l = Rc::clone(layer);
+        Rc::make_mut(&mut l).set_texture_status(LayerStatus::Executable);
         Some(Op::Transition(TransitionDraw {
             from: TextureRef::Offscreen(id.clone()),
             to: Some(to),

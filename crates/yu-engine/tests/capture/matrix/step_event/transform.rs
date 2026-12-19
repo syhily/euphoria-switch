@@ -22,8 +22,6 @@ pub(super) fn transform_event(
 ) -> Option<VmEvent> {
     let id = |i: usize| Value::Str(NAMES[i].to_vec());
     let act = |key, value| arg(table, "CGACT", key, value);
-    let _child = |i: usize| Value::Str([b"panel/a", b"panel/b"][i].to_vec());
-    let _font = || Value::Str(b"font".to_vec());
     match step {
         Merge(src, dst, second, x, y) | CellDraw(src, dst, second, x, y) => {
             args.extend([
@@ -113,7 +111,7 @@ pub(super) fn transform_event(
             args.push(act(name, Value::Int(1)));
             None
         }
-        Render => return Some(VmEvent::FrameEnd { frame }),
+        Render => Some(VmEvent::FrameEnd { frame }),
         _ => None,
     }
 }

@@ -2,7 +2,6 @@ use crate::matrix::Step;
 use crate::matrix::Step::*;
 use crate::matrix::campaign::OpName;
 
-#[allow(clippy::too_many_arguments)]
 pub(super) fn track_sources(
     step: Step,
     alpha: &[i64; 4],

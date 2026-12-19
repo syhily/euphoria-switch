@@ -37,7 +37,7 @@ impl GfxConfig {
 
             image_probe_order: Vec::new(),
             dx_mode: 0,
-            main_layer_set: LayerId::new(b":/W0".to_vec()),
+            main_layer_set: LayerId::new(b":/W0"),
             display: DisplayConfig::default(),
             button_number_info: false,
             scale_profile: crate::ScaleProfile::default(),

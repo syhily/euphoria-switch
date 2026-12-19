@@ -191,10 +191,8 @@ fn elect_version(samples: &[(String, u32)]) -> Option<u32> {
             }
         }
     }
-    if system_agree {
-        if let Some(version) = system {
-            return Some(version);
-        }
+    if system_agree && let Some(version) = system {
+        return Some(version);
     }
     let mut counts: BTreeMap<u32, usize> = BTreeMap::new();
     for (_, version) in samples {
@@ -223,11 +221,11 @@ fn payload_to_snapshot(value: &yu_format::save::yssd::YssdValue, origin: &[u8], 
     let mut data = Vec::with_capacity(count);
     match ty {
         ElemType::Int | ElemType::Float => {
-            for chunk in value.data.chunks_exact(8) {
+            for chunk in value.data.as_chunks::<8>().0 {
                 if ty == ElemType::Int {
-                    data.push(Value::Int(i64::from_le_bytes(chunk.try_into().expect("8B"))));
+                    data.push(Value::Int(i64::from_le_bytes(*chunk)));
                 } else {
-                    data.push(Value::Float(f64::from_le_bytes(chunk.try_into().expect("8B"))));
+                    data.push(Value::Float(f64::from_le_bytes(*chunk)));
                 }
             }
         }

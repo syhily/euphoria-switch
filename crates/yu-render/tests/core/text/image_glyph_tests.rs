@@ -15,7 +15,7 @@ fn image_draw(x: i64, y: i64, tint: Option<u32>) -> TextDraw {
 
 fn image_draw_with(x: i64, y: i64, tint: Option<u32>, cell: Option<(u32, u32, u32, u32)>) -> TextDraw {
     TextDraw {
-        target: LayerId::new(b"T".to_vec()),
+        target: LayerId::new(b"T"),
         bytes: Vec::new(),
         codec: yu_format::Codec::Cp932,
         x,
@@ -103,7 +103,7 @@ fn image_glyph_paints_and_tints() {
 #[test]
 fn mixed_layout_cache_preserves_image_prefix_across_replay() {
     let mut composer = TextComposer::new();
-    let layer = LayerId::new(b"T".to_vec());
+    let layer = LayerId::new(b"T");
     let base = Rc::new(Texture {
         width: 8,
         height: 4,
@@ -156,7 +156,7 @@ fn missing_image_is_not_cached_and_retries() {
         height: 8,
         rgba: vec![0; 8 * 8 * 4],
     });
-    let layer = LayerId::new(b"T".to_vec());
+    let layer = LayerId::new(b"T");
     let draw = image_draw(2, 2, None);
     let draws = [&draw];
 

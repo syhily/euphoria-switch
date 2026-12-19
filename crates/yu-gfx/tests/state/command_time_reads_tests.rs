@@ -16,7 +16,7 @@ use crate::p3_support::state;
 #[test]
 fn command_time_reads_load_an_asset_that_is_not_resident_yet() {
     let mut state = state();
-    let id = LayerId::new(b":/W0/late".to_vec());
+    let id = LayerId::new(b":/W0/late");
     state.create_image(
         &id,
         TextureRef::Asset(b"late.png".to_vec()),
@@ -41,7 +41,7 @@ fn command_time_reads_load_an_asset_that_is_not_resident_yet() {
     assert_eq!(asset.pixels().rgba, [1, 2, 3, 255, 4, 5, 6, 255]);
     assert!(state.layer_surface(&id).is_some());
     assert_eq!(loads.get(), 1, "the second read finds it resident");
-    let gone = LayerId::new(b":/W0/gone".to_vec());
+    let gone = LayerId::new(b":/W0/gone");
     state.resident_assets.mark_missing(b"gone.png");
     state.create_image(&gone, TextureRef::Asset(b"gone.png".to_vec()), None);
     assert_eq!(
@@ -54,7 +54,7 @@ fn command_time_reads_load_an_asset_that_is_not_resident_yet() {
 #[test]
 fn missing_asset_uses_engine_1x1_default_surface() {
     let mut state = state();
-    let id = LayerId::new(b":/W0/missing".to_vec());
+    let id = LayerId::new(b":/W0/missing");
     state.resident_assets.mark_missing(b"missing");
     state.create_image(&id, TextureRef::Asset(b"missing".to_vec()), None);
     let surface = state.layer_surface(&id).expect("missing asset fallback surface");
@@ -151,17 +151,17 @@ fn cginfo_onmouse_of_a_hidden_transparent_layer_answers_its_own_pixel() {
             .unwrap() as u8
     };
     let mut state = GfxState::new(table.clone(), GfxConfig::new(Viewport::new(100, 100)));
-    let below = LayerId::new(b":/W0/below".to_vec());
+    let below = LayerId::new(b":/W0/below");
     state.create_image(&below, TextureRef::SolidBlack1x1, None);
     {
-        let layer = std::sync::Arc::make_mut(&mut state.nodes.get_mut(&below).unwrap().layer);
+        let layer = std::rc::Rc::make_mut(&mut state.nodes.get_mut(&below).unwrap().layer);
         layer.fill = Some([1, 2, 3, 255]);
         layer.z = 1;
         layer.kind = LayerKind::Image {
             size: Some(SizeU32 { width: 10, height: 10 }),
         };
     }
-    let top = LayerId::new(b":/W0/top".to_vec());
+    let top = LayerId::new(b":/W0/top");
     state.set_asset_size(b"top", SizeU32 { width: 10, height: 10 });
     state.create_image(
         &top,
@@ -169,7 +169,7 @@ fn cginfo_onmouse_of_a_hidden_transparent_layer_answers_its_own_pixel() {
         Some(SizeU32 { width: 10, height: 10 }),
     );
     {
-        let layer = std::sync::Arc::make_mut(&mut state.nodes.get_mut(&top).unwrap().layer);
+        let layer = std::rc::Rc::make_mut(&mut state.nodes.get_mut(&top).unwrap().layer);
         layer.visible = false;
         layer.z = 2;
     }
@@ -212,12 +212,12 @@ fn cginfo_color_of_a_missing_asset_answers_the_default_gray() {
         state.query_info_with("CGINFO", &args, sampler).unwrap()
     };
     let mut state = GfxState::new(table.clone(), GfxConfig::new(Viewport::new(16, 16)));
-    let id = LayerId::new(b":/W0/miss".to_vec());
+    let id = LayerId::new(b":/W0/miss");
     state.resident_assets.mark_missing(b"missing.png");
     state.create_image(&id, TextureRef::Asset(b"missing.png".to_vec()), None);
     assert_eq!(color(&state, Some(&mut SizeOnlySampler)), Value::Int(0x808080));
     let mut state = GfxState::new(table.clone(), GfxConfig::new(Viewport::new(16, 16)));
-    let id = LayerId::new(b":/W0/miss".to_vec());
+    let id = LayerId::new(b":/W0/miss");
     state.create_image(&id, TextureRef::Asset(b"unfrozen.png".to_vec()), None);
     assert_eq!(color(&state, Some(&mut SizeOnlySampler)), Value::Int(0x808080));
 }

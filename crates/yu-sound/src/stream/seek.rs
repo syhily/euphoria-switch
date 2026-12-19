@@ -27,7 +27,7 @@ impl Stream {
                     self.counters.add_error();
                     return;
                 };
-                *reader = fresh;
+                **reader = fresh;
                 self.window.clear();
                 self.window_read = 0;
                 self.window_start = 0;

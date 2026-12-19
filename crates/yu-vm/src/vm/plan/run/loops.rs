@@ -35,28 +35,28 @@ impl Vm {
                     &mut self.fused_commands,
                     &mut self.graphics_host,
                     self.store.slot(plan.names),
-                ) {
-                    if let ([len], crate::value::SlotData::Str(values), Ok(count)) =
-                        (slot.dims.as_slice(), &slot.storage, usize::try_from(limit))
-                    {
-                        if count > 0 && count < *len && count < values.len() && st.loops.len() < NEST_LIMIT {
-                            host.apply_numbered_cg(crate::event::NumberedCg {
-                                prefix: table.str_bytes(plan.prefix),
-                                names: &values[1..=count],
-                                suffix: &plan.suffix,
-                                slot: plan.slot,
-                                frame: self.frame,
-                                script: script_id,
-                                pc: pc + 1,
-                            });
-                            for op in &table.ops[pc as usize + 1..=pc as usize + 2] {
-                                self.command_hits.add(op.opcode, count as u64);
-                            }
-                            *extra += count * 2;
-                            st.pc = pc + 3;
-                            return Ok(Some(StepOutcome::Continue));
-                        }
+                ) && let ([len], crate::value::SlotData::Str(values), Ok(count)) =
+                    (slot.dims.as_slice(), &slot.storage, usize::try_from(limit))
+                    && count > 0
+                    && count < *len
+                    && count < values.len()
+                    && st.loops.len() < NEST_LIMIT
+                {
+                    host.apply_numbered_cg(crate::event::NumberedCg {
+                        prefix: table.str_bytes(plan.prefix),
+                        names: &values[1..=count],
+                        suffix: &plan.suffix,
+                        slot: plan.slot,
+                        frame: self.frame,
+                        script: script_id,
+                        pc: pc + 1,
+                    });
+                    for op in &table.ops[pc as usize + 1..=pc as usize + 2] {
+                        self.command_hits.add(op.opcode, count as u64);
                     }
+                    *extra += count * 2;
+                    st.pc = pc + 3;
+                    return Ok(Some(StepOutcome::Continue));
                 }
                 enter_loop(st, pc, pc + 2, limit)
             }
@@ -101,16 +101,17 @@ impl Vm {
             Plan::RowCopy(index) => {
                 let table = self.compiled[script_id as usize].as_ref().expect("compiled loop");
                 let row = &table.row_copies[index as usize];
-                if let Some(extra) = &mut self.fused_commands {
-                    if st.loops.len() < NEST_LIMIT && row.apply(&mut self.store) {
-                        let body = &table.ops[pc as usize + 1..=row.end_pc as usize];
-                        for op in body {
-                            self.command_hits.add(op.opcode, row.count as u64);
-                        }
-                        *extra += body.len() * row.count as usize;
-                        st.pc = row.end_pc + 1;
-                        return Ok(Some(StepOutcome::Continue));
+                if let Some(extra) = &mut self.fused_commands
+                    && st.loops.len() < NEST_LIMIT
+                    && row.apply(&mut self.store)
+                {
+                    let body = &table.ops[pc as usize + 1..=row.end_pc as usize];
+                    for op in body {
+                        self.command_hits.add(op.opcode, row.count as u64);
                     }
+                    *extra += body.len() * row.count as usize;
+                    st.pc = row.end_pc + 1;
+                    return Ok(Some(StepOutcome::Continue));
                 }
                 enter_loop(st, pc, row.end_pc, i64::from(row.count))
             }

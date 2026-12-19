@@ -1,3 +1,4 @@
+use std::rc::Rc;
 use std::sync::Arc;
 
 use crate::PassTarget;
@@ -70,11 +71,11 @@ impl GfxState {
             keys.into_iter().map(|(_, _, id)| id).collect()
         });
         let project = |node: &Node| {
-            let mut layer = Arc::clone(&node.layer);
-            if let Some((skip_id, prev)) = parts.copy_overrides.get(&layer.id) {
-                if matches!(&layer.texture, TextureRef::Snapshot(x) if x == skip_id) {
-                    Arc::make_mut(&mut layer).texture = prev.clone();
-                }
+            let mut layer = Rc::clone(&node.layer);
+            if let Some((skip_id, prev)) = parts.copy_overrides.get(&layer.id)
+                && matches!(&layer.texture, TextureRef::Snapshot(x) if x == skip_id)
+            {
+                Rc::make_mut(&mut layer).texture = prev.clone();
             }
             layer
         };
@@ -88,10 +89,11 @@ impl GfxState {
             .chain(baked.keys())
             .chain(self.copy_log.iter().filter(|c| copies.contains(&c.id)).map(|c| &c.dest))
         {
-            if let Some(node) = self.nodes.get(id) {
-                if node.hidden_leaf() && extra.insert(id) {
-                    f.layers.push(project(node));
-                }
+            if let Some(node) = self.nodes.get(id)
+                && node.hidden_leaf()
+                && extra.insert(id)
+            {
+                f.layers.push(project(node));
             }
         }
         if let Some(sub_layer) = parts.subtitle_layer.take() {

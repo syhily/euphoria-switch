@@ -9,7 +9,7 @@ use super::plan::StepDef;
 use super::result::ScenarioResult;
 use super::stats::StepStats;
 
-pub fn tick_sample(engine: &mut Engine, stats: &mut StepStats, result: &mut ScenarioResult) {
+pub(super) fn tick_sample(engine: &mut Engine, stats: &mut StepStats, result: &mut ScenarioResult) {
     let wall = Instant::now();
     let out = engine.tick().expect("failed to run a game frame");
     let wall_ms = wall.elapsed().as_secs_f64() * 1000.0;
@@ -37,7 +37,7 @@ pub fn tick_sample(engine: &mut Engine, stats: &mut StepStats, result: &mut Scen
     );
 }
 
-pub fn run_action(engine: &mut Engine, def: &StepDef, result: &mut ScenarioResult, opts: &Options) {
+pub(super) fn run_action(engine: &mut Engine, def: &StepDef, result: &mut ScenarioResult, opts: &Options) {
     match &def.action {
         Action::Jump { script, pc, .. } => {
             let mut candidates: Vec<String> = Vec::new();

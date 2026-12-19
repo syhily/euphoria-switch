@@ -60,7 +60,7 @@ fn method1_two_zlib_streams_concatenate_in_order() {
     let image = decode(&bytes).expect("decode");
     let mut expect = Vec::new();
     for row in [row1, row2] {
-        for px in row.chunks_exact(4) {
+        for px in row.as_chunks::<4>().0 {
             expect.extend_from_slice(&[px[2], px[1], px[0], px[3]]);
         }
     }

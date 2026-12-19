@@ -26,13 +26,13 @@ impl FontSource {
                 stretch: fontdb::Stretch::Normal,
                 style: want_style,
             };
-            if let Some(id) = self.db.query(&query) {
-                if let Some(&fid) = self.by_db.get(&id) {
-                    let rec = &self.faces[fid.0 as usize];
-                    if rec.family_key == base.family_key {
-                        chosen = Some(rec);
-                        break 'outer;
-                    }
+            if let Some(id) = self.db.query(&query)
+                && let Some(&fid) = self.by_db.get(&id)
+            {
+                let rec = &self.faces[fid.0 as usize];
+                if rec.family_key == base.family_key {
+                    chosen = Some(rec);
+                    break 'outer;
                 }
             }
         }

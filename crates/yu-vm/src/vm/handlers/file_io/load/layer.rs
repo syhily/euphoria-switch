@@ -15,9 +15,7 @@ impl Vm {
         layer_id_bytes: Option<&[u8]>,
         layer_idno: Option<i64>,
     ) -> Result<StepOutcome, VmError> {
-        let composed = layer_id_bytes
-            .as_deref()
-            .map(|id| Self::compose_layer_id(id, layer_idno));
+        let composed = layer_id_bytes.map(|id| Self::compose_layer_id(id, layer_idno));
 
         if mem.is_none() && (file.is_none() || dno.is_none() || composed.is_none()) {
             self.report(diag::recoverable(
@@ -71,7 +69,7 @@ impl Vm {
         let loaded = match self.save_host.as_mut() {
             Some(host) => match mem_slot {
                 Some(slot) => host.load_image_mem(slot, dno as u32),
-                None => match file.as_deref() {
+                None => match file {
                     Some(file) => host.load_image(&Self::ensure_sd_ext(file), dno as u32),
                     None => {
                         self.report(diag::recoverable(

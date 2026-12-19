@@ -94,13 +94,13 @@ impl TextStyle {
                 );
             }
         }
-        if let Some(s) = self.shadow {
-            if s.blur != 0 {
-                out.push(
-                    Diag::unimplemented(code::font::UNIMPLEMENTED, Boundary::Domain)
-                        .with_detail("shadow blur has no engine evidence; only blur=0 is implemented"),
-                );
-            }
+        if let Some(s) = self.shadow
+            && s.blur != 0
+        {
+            out.push(
+                Diag::unimplemented(code::font::UNIMPLEMENTED, Boundary::Domain)
+                    .with_detail("shadow blur has no engine evidence; only blur=0 is implemented"),
+            );
         }
         if policy == StylePolicy::Reference {
             return out;

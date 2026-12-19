@@ -132,10 +132,10 @@ impl Model {
                             }
                         }
                         Paint(mode, v, rect) => {
-                            if let Some([l, t, r, b]) = rect.map(|rect| clamp_region(rect, w, h)) {
-                                if !(l..=r).contains(&(x as i64)) || !(t..=b).contains(&(y as i64)) {
-                                    continue;
-                                }
+                            if let Some([l, t, r, b]) = rect.map(|rect| clamp_region(rect, w, h))
+                                && (!(l..=r).contains(&(x as i64)) || !(t..=b).contains(&(y as i64)))
+                            {
+                                continue;
                             }
                             if mode == 2 {
                                 px[3] = v as u8;
@@ -156,7 +156,7 @@ impl Model {
                         l == 0 && t == 0 && r == w as i64 - 1 && b == h as i64 - 1
                     });
                     self.alpha_aware[i] = match mode {
-                        3 => ((value as u32 >> 24) & 0xff) != 0xff,
+                        3 => ((value >> 24) & 0xff) != 0xff,
                         2 if (value & 0xff) == 255 => !whole_layer,
                         2 => true,
                         _ => self.alpha_aware[i],
@@ -168,7 +168,7 @@ impl Model {
             }
             Render => self.flush_ea(),
             _ => {}
-        };
+        }
         Some(())
     }
 }

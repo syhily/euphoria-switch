@@ -30,7 +30,7 @@ fn segments_ignore_header_and_non_string_records() {
     let got = segments(&payload, Codec::Cp932);
     assert_eq!(got, vec![(0, &b"A"[..])]);
     let payload = vec![0x42, 0x22, 0x00, 1, b'"', b'B', b'"'];
-    assert!(segments(&payload, Codec::Cp932).is_empty());
+    assert_eq!(segments(&payload, Codec::Cp932), [] as [(u32, &[u8]); 0]);
 }
 
 #[test]

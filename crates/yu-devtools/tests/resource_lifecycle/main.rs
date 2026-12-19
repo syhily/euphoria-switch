@@ -58,7 +58,7 @@ struct Peak {
 }
 
 impl Peak {
-    pub fn tick(&mut self, e: &mut Engine, frames: usize) {
+    pub(crate) fn tick(&mut self, e: &mut Engine, frames: usize) {
         for _ in 0..frames {
             e.tick().unwrap();
             self.nodes = self.nodes.max(e.gfx_state().unwrap().logical_layer_count());
@@ -229,7 +229,7 @@ fn start_story(case: &str) -> (Saves, Engine) {
 }
 
 impl Peak {
-    pub fn click(&mut self, e: &mut Engine, x: i64, y: i64, wait: usize) {
+    pub(crate) fn click(&mut self, e: &mut Engine, x: i64, y: i64, wait: usize) {
         e.set_cursor(x, y);
         self.tick(e, 2);
         e.set_input("MOUSE_L", true);
@@ -238,7 +238,7 @@ impl Peak {
         self.tick(e, wait);
     }
 
-    pub fn call(&mut self, e: &mut Engine, label: &[u8], frames: usize) {
+    pub(crate) fn call(&mut self, e: &mut Engine, label: &[u8], frames: usize) {
         assert!(e.call_task_at_label("es.IDBtnTask", label).unwrap());
         self.tick(e, frames);
     }

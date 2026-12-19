@@ -1,13 +1,25 @@
-pub fn math3d_project(
-    lno: i64,
-    lbg: i64,
-    parent: i64,
-    wsx: f64,
-    wsy: f64,
-    tip: i64,
-    pos_scale: f64,
-    f: &dyn Fn(i64) -> f64,
-) -> (f64, f64, f64, f64) {
+pub struct Math3dProjection<'a> {
+    pub lno: i64,
+    pub lbg: i64,
+    pub parent: i64,
+    pub wsx: f64,
+    pub wsy: f64,
+    pub tip: i64,
+    pub pos_scale: f64,
+    pub f: &'a dyn Fn(i64) -> f64,
+}
+
+pub fn math3d_project(input: Math3dProjection<'_>) -> (f64, f64, f64, f64) {
+    let Math3dProjection {
+        lno,
+        lbg,
+        parent,
+        wsx,
+        wsy,
+        tip,
+        pos_scale,
+        f,
+    } = input;
     let cam_x = f(3) * pos_scale + f(28);
     let cam_y = f(4) * pos_scale + f(29);
     let cam_z = f(5) + f(30);

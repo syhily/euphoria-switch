@@ -20,7 +20,6 @@ impl ReadbackCache {
         Self::record_copy_region(encoder, texture, buffer, 0, 0, width, height, padded_row)
     }
 
-    #[allow(clippy::too_many_arguments)]
     pub(crate) fn record_copy_region(
         encoder: &mut wgpu::CommandEncoder,
         texture: &wgpu::Texture,
@@ -117,15 +116,15 @@ impl ReadbackCache {
             return Ok(None);
         }
 
-        if self.receiver.is_none() {
-            if let Some(buffer) = self.buffer.as_ref() {
-                let slice = buffer.slice(..);
-                let (sender, receiver) = mpsc::channel();
-                slice.map_async(wgpu::MapMode::Read, move |result| {
-                    let _ = sender.send(result);
-                });
-                self.receiver = Some(receiver);
-            }
+        if self.receiver.is_none()
+            && let Some(buffer) = self.buffer.as_ref()
+        {
+            let slice = buffer.slice(..);
+            let (sender, receiver) = mpsc::channel();
+            slice.map_async(wgpu::MapMode::Read, move |result| {
+                let _ = sender.send(result);
+            });
+            self.receiver = Some(receiver);
         }
         self.poll_wait(ctx)?;
         if let Some(receiver) = self.receiver.as_ref() {

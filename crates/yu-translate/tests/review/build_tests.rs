@@ -92,7 +92,8 @@ fn guides_follow_table_scope_and_local_coordinates() -> Result<()> {
     assert!(
         !docs
             .references("word:s2:pc3")
-            .contains(&"voice-decisions.md:L3".to_string())
+            .iter()
+            .any(|i: &String| i == "voice-decisions.md:L3")
     );
     assert_eq!(docs.speaker_names("？？？／甲同学「……」"), vec!["甲"]);
     let cards = |i: usize| scene["entries"][i]["constraints"].as_array().unwrap();

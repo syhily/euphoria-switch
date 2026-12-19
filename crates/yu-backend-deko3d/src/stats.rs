@@ -1,39 +1,39 @@
 use core::sync::atomic::AtomicU64;
 use core::sync::atomic::Ordering::Relaxed;
-pub static BLOCKS: AtomicU64 = AtomicU64::new(0);
-pub static RING_WAITS: AtomicU64 = AtomicU64::new(0);
-pub static SUBMITS: AtomicU64 = AtomicU64::new(0);
-pub static SUBMIT_TICKS: AtomicU64 = AtomicU64::new(0);
-pub static ACQUIRE_TICKS: AtomicU64 = AtomicU64::new(0);
-pub static FRAME_WAIT_TICKS: AtomicU64 = AtomicU64::new(0);
+pub(crate) static BLOCKS: AtomicU64 = AtomicU64::new(0);
+pub(crate) static RING_WAITS: AtomicU64 = AtomicU64::new(0);
+pub(crate) static SUBMITS: AtomicU64 = AtomicU64::new(0);
+pub(crate) static SUBMIT_TICKS: AtomicU64 = AtomicU64::new(0);
+pub(crate) static ACQUIRE_TICKS: AtomicU64 = AtomicU64::new(0);
+pub(crate) static FRAME_WAIT_TICKS: AtomicU64 = AtomicU64::new(0);
 static PIPELINES: AtomicU64 = AtomicU64::new(0);
 static PIPELINE_TICKS: AtomicU64 = AtomicU64::new(0);
 static PRESENTS: AtomicU64 = AtomicU64::new(0);
 static STARTED: AtomicU64 = AtomicU64::new(0);
-pub const FRAMES: u64 = 300;
+pub(crate) const FRAMES: u64 = 300;
 
 #[cfg(target_arch = "aarch64")]
-pub fn ticks() -> u64 {
+pub(crate) fn ticks() -> u64 {
     let t: u64;
     unsafe { core::arch::asm!("mrs {}, cntpct_el0", out(reg) t) };
     t
 }
 
 #[cfg(not(target_arch = "aarch64"))]
-pub fn ticks() -> u64 {
+pub(crate) fn ticks() -> u64 {
     0
 }
 
-pub fn ms(ticks: u64) -> f64 {
+pub(crate) fn ms(ticks: u64) -> f64 {
     ticks as f64 / 19_200.0
 }
 
-pub fn pipeline(started: u64) {
+pub(crate) fn pipeline(started: u64) {
     PIPELINES.fetch_add(1, Relaxed);
     PIPELINE_TICKS.fetch_add(ticks() - started, Relaxed);
 }
 
-pub fn present() {
+pub(crate) fn present() {
     let now = ticks();
     let n = PRESENTS.fetch_add(1, Relaxed) + 1;
     if n == 1 {

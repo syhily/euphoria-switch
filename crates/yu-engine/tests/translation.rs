@@ -19,9 +19,10 @@ fn characters_v2_separate_match_and_name_strings() {
     )
     .unwrap();
     let source = yu_vfs::MemSource::new(yu_vfs::Codec::Cp932);
-    let mut profile = yu_engine::patch::PatchProfile::default();
-    profile.text_default = Codec::Utf8;
-
+    let profile = yu_engine::patch::PatchProfile {
+        text_default: Codec::Utf8,
+        ..yu_engine::patch::PatchProfile::default()
+    };
     let mut loaded = load(&path, &profile, &source, None, [0; 4], false).unwrap();
     let arg = |loaded: &mut LoadedTranslation, pc: u32, which: u32| -> Vec<u8> {
         loaded
@@ -58,8 +59,10 @@ fn legacy_v1_character_translation_maps_display_to_match() {
     )
     .unwrap();
     let source = yu_vfs::MemSource::new(yu_vfs::Codec::Cp932);
-    let mut profile = yu_engine::patch::PatchProfile::default();
-    profile.text_default = Codec::Utf8;
+    let profile = yu_engine::patch::PatchProfile {
+        text_default: Codec::Utf8,
+        ..yu_engine::patch::PatchProfile::default()
+    };
     let mut loaded = load(&path, &profile, &source, None, [0; 4], false).unwrap();
     assert_eq!(
         loaded
@@ -83,8 +86,10 @@ fn load_keeps_two_segment_prefix_and_ruby_verbatim() {
     )
     .unwrap();
     let source = yu_vfs::MemSource::new(yu_vfs::Codec::Cp932);
-    let mut profile = yu_engine::patch::PatchProfile::default();
-    profile.text_default = Codec::Utf8;
+    let profile = yu_engine::patch::PatchProfile {
+        text_default: Codec::Utf8,
+        ..yu_engine::patch::PatchProfile::default()
+    };
     let mut loaded = load(&path, &profile, &source, None, [0; 4], false).unwrap();
     assert_eq!(
         loaded.table.lookup_word(1, 2).unwrap(),

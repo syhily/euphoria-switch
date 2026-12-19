@@ -16,7 +16,7 @@ pub(crate) fn boot_with_compat(project: &mut Project, opts: &mut EngineOptions) 
     let (boot_bundle, resolved_compat) = match requested_compat {
         CompatMode::Auto => {
             project.set_checksum_policy(CompatMode::Strict.checksum_policy());
-            match boot(&project, &opts) {
+            match boot(project, opts) {
                 Ok(bundle) => (bundle, CompatMode::Strict),
                 Err(strict_failure) => {
                     log::warn!(
@@ -24,7 +24,7 @@ pub(crate) fn boot_with_compat(project: &mut Project, opts: &mut EngineOptions) 
                         "[boot] compat-mode=auto: strict startup failed; retrying loose: {strict_failure}"
                     );
                     project.set_checksum_policy(CompatMode::Loose.checksum_policy());
-                    match boot(&project, &opts) {
+                    match boot(project, opts) {
                         Ok(bundle) => (bundle, CompatMode::Loose),
                         Err(loose_failure) => {
                             return Err(Failure::new(
@@ -42,7 +42,7 @@ pub(crate) fn boot_with_compat(project: &mut Project, opts: &mut EngineOptions) 
         }
         mode => {
             project.set_checksum_policy(mode.checksum_policy());
-            (boot(&project, &opts)?, mode)
+            (boot(project, opts)?, mode)
         }
     };
     opts.compat = resolved_compat;

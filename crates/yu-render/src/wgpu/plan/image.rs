@@ -2,6 +2,7 @@ mod resolve;
 
 use std::rc::Rc;
 
+pub(crate) use resolve::SourceContext;
 pub(super) use resolve::resolve_source;
 pub(super) use resolve::resolve_target_base;
 use yu_gfx::TextureRef;
@@ -102,7 +103,6 @@ pub(super) fn merge_patch_rect(
     (u64::from(w) * u64::from(h) <= area / 8).then_some(((x0 as u32, y0 as u32), (w, h)))
 }
 
-#[allow(clippy::too_many_arguments)]
 pub(super) fn push_blit(
     writes: &mut SurfaceWrites<'_>,
     label: &'static str,

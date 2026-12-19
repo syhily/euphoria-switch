@@ -57,17 +57,16 @@ pub(crate) fn parse_profile(path: &Path, root: &Path, value: &Value) -> Result<O
         .map(|v| parse_api_mask(Some(v), &custom_sets, &mut evidence))
         .unwrap_or(ApiMask::All);
 
-    if let Some(section) = object.get("character_substitution") {
-        if enabled(section) {
-            if let Some(map) = char_map_lenient(
-                section.get("source_characters").and_then(Value::as_str),
-                section.get("target_characters").and_then(Value::as_str),
-                "character_substitution",
-            ) {
-                evidence.push(format!("uif: character_substitution {} pairs", map.len()));
-                render.rules.push(TextRule::ReplaceChars(map));
-            }
-        }
+    if let Some(section) = object.get("character_substitution")
+        && enabled(section)
+        && let Some(map) = char_map_lenient(
+            section.get("source_characters").and_then(Value::as_str),
+            section.get("target_characters").and_then(Value::as_str),
+            "character_substitution",
+        )
+    {
+        evidence.push(format!("uif: character_substitution {} pairs", map.len()));
+        render.rules.push(TextRule::ReplaceChars(map));
     }
 
     let mut conversion_codepage = 932u32;
@@ -202,10 +201,8 @@ pub(crate) fn parse_profile(path: &Path, root: &Path, value: &Value) -> Result<O
         }
         table
     };
-    if use_tunnel {
-        if let Some(table) = tunnel.as_ref() {
-            evidence.push(format!("uif: text_processor tunnel {} chars", table.len()));
-        }
+    if use_tunnel && let Some(table) = tunnel.as_ref() {
+        evidence.push(format!("uif: text_processor tunnel {} chars", table.len()));
     }
 
     let font = parse_font_manager(root, object.get("font_manager"), &mut evidence)?;

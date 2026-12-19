@@ -38,10 +38,10 @@ fn repeated_cross_scale_reuse_follows_the_input_texture_not_a_buffer_address() {
         store.push(pixels);
         key.to_vec()
     };
-    let a = LayerId::new(b":/W0/A".to_vec());
-    let b = LayerId::new(b":/W0/B".to_vec());
-    let c = LayerId::new(b":/W0/C".to_vec());
-    let d = LayerId::new(b":/W0/D".to_vec());
+    let a = LayerId::new(b":/W0/A");
+    let b = LayerId::new(b":/W0/B");
+    let c = LayerId::new(b":/W0/C");
+    let d = LayerId::new(b":/W0/D");
     for (layer, name, base) in [(&a, b"a.png".as_slice(), 0), (&d, b"d.png".as_slice(), 40)] {
         state.create_image(
             layer,
@@ -62,22 +62,22 @@ fn repeated_cross_scale_reuse_follows_the_input_texture_not_a_buffer_address() {
         );
     };
     let size2 = |state: &mut GfxState, input: &LayerId| {
-        state.cgact_image(
-            "SIZE2",
-            ImageAction::SizeBilinear,
-            input,
-            Some(b.clone()),
-            None,
-            None,
-            None,
-            Some(2.0),
-            Some(1.0),
-            None,
-            None,
-            None,
-            None,
-            false,
-        );
+        state.cgact_image(yu_gfx::op::ImageOpInput {
+            name: "SIZE2",
+            action: ImageAction::SizeBilinear,
+            source: input.clone(),
+            target: Some(b.clone()),
+            set: None,
+            set2: None,
+            set_str: None,
+            sx: Some(2.0),
+            sy: Some(1.0),
+            x: None,
+            y: None,
+            x2: None,
+            y2: None,
+            region_from_fixed: false,
+        });
         clean(state);
     };
     let version = |state: &GfxState| match &state.nodes[&b].layer.texture {
@@ -112,10 +112,10 @@ fn identical_scales_of_one_input_share_pixels_across_targets() {
         rgba: (0..8u8).flat_map(|n| [n * 3, n, 255 - n, 255]).collect(),
     });
     assets.publish(key.clone(), &pixels);
-    let a = LayerId::new(b":/W0/A".to_vec());
-    let b = LayerId::new(b":/W0/B".to_vec());
-    let c = LayerId::new(b":/W0/C".to_vec());
-    let d = LayerId::new(b":/W0/D".to_vec());
+    let a = LayerId::new(b":/W0/A");
+    let b = LayerId::new(b":/W0/B");
+    let c = LayerId::new(b":/W0/C");
+    let d = LayerId::new(b":/W0/D");
     state.create_image(
         &a,
         TextureRef::Asset(key.to_vec()),
@@ -124,22 +124,22 @@ fn identical_scales_of_one_input_share_pixels_across_targets() {
     state.set_resident_assets(assets);
     let _ = pixels;
     let size2 = |state: &mut GfxState, target: &LayerId, width: f64, height: f64| {
-        state.cgact_image(
-            "SIZE2",
-            ImageAction::SizeBilinear,
-            &a,
-            Some(target.clone()),
-            None,
-            None,
-            None,
-            Some(width),
-            Some(height),
-            None,
-            None,
-            None,
-            None,
-            false,
-        );
+        state.cgact_image(yu_gfx::op::ImageOpInput {
+            name: "SIZE2",
+            action: ImageAction::SizeBilinear,
+            source: a.clone(),
+            target: Some(target.clone()),
+            set: None,
+            set2: None,
+            set_str: None,
+            sx: Some(width),
+            sy: Some(height),
+            x: None,
+            y: None,
+            x2: None,
+            y2: None,
+            region_from_fixed: false,
+        });
         assert!(
             state
                 .diagnostics()

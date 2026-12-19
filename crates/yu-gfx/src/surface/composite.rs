@@ -62,6 +62,18 @@ impl Deferred {
     }
 }
 
+#[derive(Debug)]
+pub struct CompositeLayerInput<'a> {
+    pub surface: FrozenSurface,
+    pub extent: SizeU32,
+    pub x: i64,
+    pub y: i64,
+    pub layer: &'a Layer,
+    pub pixel_alpha: bool,
+    pub filters: TextureFilter,
+    pub transition: Option<TransitionInput>,
+}
+
 #[derive(PartialEq)]
 pub struct Composite {
     pub(crate) size: SizeU32,
@@ -78,17 +90,17 @@ impl Composite {
         }
     }
 
-    pub fn push(
-        &mut self,
-        surface: FrozenSurface,
-        extent: SizeU32,
-        x: i64,
-        y: i64,
-        layer: &Layer,
-        pixel_alpha: bool,
-        filters: TextureFilter,
-        transition: Option<TransitionInput>,
-    ) -> Option<()> {
+    pub fn push(&mut self, input: CompositeLayerInput<'_>) -> Option<()> {
+        let CompositeLayerInput {
+            surface,
+            extent,
+            x,
+            y,
+            layer,
+            pixel_alpha,
+            filters,
+            transition,
+        } = input;
         let raw_alpha = layer.alpha;
         let mode = layer.blend.engine_effective();
         let ((sx, sy), covered) = match &surface {
@@ -130,14 +142,18 @@ impl Composite {
             height: (bottom - top) as u32,
         };
 
-        if transition.is_none() && size == self.size && mode == BlendMode::Normal && raw_alpha >= 256 && !pixel_alpha {
-            if let FrozenSurface::Fill(fill) = &surface {
-                if fill.covered == fill.canvas && fill.rgba[3] == 255 {
-                    self.inputs.clear();
-                    self.clear = fill.rgba;
-                    return Some(());
-                }
-            }
+        if transition.is_none()
+            && size == self.size
+            && mode == BlendMode::Normal
+            && raw_alpha >= 256
+            && !pixel_alpha
+            && let FrozenSurface::Fill(fill) = &surface
+            && fill.covered == fill.canvas
+            && fill.rgba[3] == 255
+        {
+            self.inputs.clear();
+            self.clear = fill.rgba;
+            return Some(());
         }
         self.inputs.push(Input {
             surface,
@@ -204,7 +220,7 @@ impl Composite {
     }
 }
 
-#[derive(PartialEq)]
+#[derive(Debug, PartialEq)]
 pub struct TransitionInput {
     pub(crate) mask: FrozenSurface,
     pub(crate) t: i16,
@@ -236,7 +252,6 @@ enum Source<'a> {
     Sampled,
 }
 
-#[allow(clippy::too_many_arguments)]
 fn row_slice_start(pixels: &Texture, sx: u32, sy: u32, x: u32, y: u32, row: u32, origin: (i64, i64)) -> usize {
     let source_x = sx + (i64::from(x) - origin.0) as u32;
     let source_y = sy + (i64::from(y + row) - origin.1) as u32;

@@ -182,7 +182,7 @@ fn emit_copy(out: &mut Vec<u8>, offset: usize, len: usize) {
     if offset < 2048 && len <= 11 {
         out.push(((offset >> 8) as u8) << 5 | ((len - 4) as u8) << 2 | 0x01);
         out.push((offset & 0xff) as u8);
-    } else if offset <= u16::MAX as usize {
+    } else if u16::try_from(offset).is_ok() {
         out.push(l << 2 | 0x02);
         out.extend_from_slice(&(offset as u16).to_le_bytes());
     } else {

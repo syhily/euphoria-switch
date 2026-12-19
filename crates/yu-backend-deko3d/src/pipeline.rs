@@ -59,7 +59,7 @@ impl PipelineLayout {
 }
 
 #[derive(Clone, Copy, Debug)]
-pub enum Kind {
+pub(crate) enum Kind {
     Uniform { gpu: DkGpuAddr, size: u32, dynamic: bool },
     Storage { gpu: DkGpuAddr, size: u32, dynamic: bool },
     SampledTexture { descriptor: u32 },

@@ -250,14 +250,14 @@ pub fn apply_layer_params(
         }
     }
 
-    if let Some(t) = &mut layer.transition {
-        if let Some(raw) = &t.tid_raw {
-            t.tid = if raw.is_empty() {
-                None
-            } else {
-                Some(path::normalize(raw, t.tid_no, false).path)
-            };
-        }
+    if let Some(t) = &mut layer.transition
+        && let Some(raw) = &t.tid_raw
+    {
+        t.tid = if raw.is_empty() {
+            None
+        } else {
+            Some(path::normalize(raw, t.tid_no, false).path)
+        };
     }
 
     if layer.extra.contains_key("MODE") {
@@ -276,8 +276,6 @@ pub fn apply_layer_params(
             "affine geometry is implemented; this layer carries main-window/filter fields (rz/ex/ey/sd/md/F), so ordinary draws are no-ops",
         ));
     }
-    if layer.mask.is_some() {}
-
     resolve_layer_size(layer, sx, sy, is_group, copy_rect, &mut diags);
 
     layer.refresh_status();

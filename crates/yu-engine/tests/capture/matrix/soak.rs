@@ -157,10 +157,10 @@ impl Monitor {
                 &runner.soft.snapshot_surface(id).ok_or(Failure::Missing(i))?.rgba,
                 expected,
             )?;
-            if n % 17 == 1 || n == cycles * 4 + 1 {
-                if let Some(gpu) = &mut runner.gpu {
-                    compare(i, &gpu.read_snapshot(id).ok_or(Failure::Missing(i))?.rgba, expected)?;
-                }
+            if (n % 17 == 1 || n == cycles * 4 + 1)
+                && let Some(gpu) = &mut runner.gpu
+            {
+                compare(i, &gpu.read_snapshot(id).ok_or(Failure::Missing(i))?.rgba, expected)?;
             }
         }
         if last {
@@ -170,7 +170,7 @@ impl Monitor {
                 assert!(!gpu.has_snapshot(reader));
             }
         }
-        if cycles >= 1000 && n > 1 && (n - 1) % (4 * (cycles / 20)) == 0 {
+        if cycles >= 1000 && n > 1 && (n - 1).is_multiple_of(4 * (cycles / 20)) {
             self.sample(runner.gpu.as_mut(), frame);
         }
         Ok(())

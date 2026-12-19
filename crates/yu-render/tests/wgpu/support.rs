@@ -14,12 +14,12 @@ use yu_render::wgpu::WgpuRenderer;
 use yu_vfs::Codec;
 use yu_vfs::MemSource;
 
-pub fn test_renderer() -> WgpuRenderer {
+pub(crate) fn test_renderer() -> WgpuRenderer {
     let textures = TextureStore::new(Box::new(MemSource::new(Codec::Cp932)), Codec::Cp932, Vec::new());
     WgpuRenderer::new(textures).unwrap()
 }
 
-pub fn copy(id: u64) -> Pass {
+pub(crate) fn copy(id: u64) -> Pass {
     let dest = LayerId::new(format!("copy-{id}"));
     Pass {
         target: PassTarget::Texture(dest.clone()),

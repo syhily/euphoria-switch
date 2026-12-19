@@ -73,7 +73,7 @@ pub(super) fn bitmap_event(
             ]);
             None
         }
-        BitmapEnd => return Some(call(frame, "CGEND", vec![arg(table, "CGEND", "ID", font())])),
+        BitmapEnd => Some(call(frame, "CGEND", vec![arg(table, "CGEND", "ID", font())])),
         NestedImage(screen, _, x, y) => {
             let name = if screen {
                 b"sub/pic".as_slice()

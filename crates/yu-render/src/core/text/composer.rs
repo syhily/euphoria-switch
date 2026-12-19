@@ -136,6 +136,6 @@ impl TextComposer {
 
     #[must_use]
     pub fn take_frame_stats(&mut self) -> ComposeFrameStats {
-        std::mem::replace(&mut self.frame_stats, ComposeFrameStats::default())
+        std::mem::take(&mut self.frame_stats)
     }
 }

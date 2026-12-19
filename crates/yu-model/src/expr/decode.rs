@@ -40,9 +40,7 @@ pub fn decode_self_delimited(window: &[u8], tail: &[u8], codec: yu_format::Codec
         let declared = u16::from_le_bytes([window[pos + 1], window[pos + 2]]) as usize;
         if op == 0x4d {
             let term = *window.get(pos + 3)?;
-            let Some(declared_end) = pos.checked_add(3 + declared) else {
-                return None;
-            };
+            let declared_end = pos.checked_add(3 + declared)?;
 
             if declared_end <= window.len()
                 && scan_literal_term(window, tail, pos + 4, term, declared_end, codec).is_some()
@@ -75,9 +73,7 @@ pub fn decode_self_delimited(window: &[u8], tail: &[u8], codec: yu_format::Codec
             consumed = end.max(consumed);
             continue;
         }
-        let Some(end) = pos.checked_add(3 + declared) else {
-            return None;
-        };
+        let end = pos.checked_add(3 + declared)?;
         if end > window.len() {
             return None;
         }
@@ -149,15 +145,14 @@ pub fn decode_string_literal_with(payload: &[u8], codec: yu_format::Codec) -> Re
             }
             continue;
         }
-        if codec.is_lead(b) {
-            if let Some(&next) = body.get(i + 1) {
-                if codec.is_trail(next) {
-                    out.push(b);
-                    out.push(next);
-                    i += 2;
-                    continue;
-                }
-            }
+        if codec.is_lead(b)
+            && let Some(&next) = body.get(i + 1)
+            && codec.is_trail(next)
+        {
+            out.push(b);
+            out.push(next);
+            i += 2;
+            continue;
         }
         out.push(b);
         i += 1;

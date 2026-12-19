@@ -1,4 +1,5 @@
 use std::collections::BTreeMap;
+use std::rc::Rc;
 use std::sync::Arc;
 
 use crate::error::FrameDiag;
@@ -33,9 +34,9 @@ pub struct CompositorFrame {
 
     pub windows: Vec<WindowState>,
 
-    pub layers: Vec<Arc<Layer>>,
+    pub layers: Vec<Rc<Layer>>,
 
-    pub active_layers: Option<Vec<Arc<Layer>>>,
+    pub active_layers: Option<Vec<Rc<Layer>>>,
 
     pub passes: Vec<Pass>,
 
@@ -52,7 +53,7 @@ pub struct CompositorFrame {
     pub diagnostics: Vec<FrameDiag>,
 
     pub frozen_pixels: BTreeMap<crate::layer::CopyId, crate::FrozenSurface>,
-    pub screen_snapshots: BTreeMap<crate::layer::CopyId, std::sync::Arc<ScreenSnapshot>>,
+    pub screen_snapshots: BTreeMap<crate::layer::CopyId, Rc<ScreenSnapshot>>,
 }
 
 impl CompositorFrame {

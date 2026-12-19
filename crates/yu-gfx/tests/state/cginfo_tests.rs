@@ -1,4 +1,4 @@
-use std::sync::Arc;
+use std::rc::Rc;
 
 use yu_gfx::frame::Viewport;
 use yu_gfx::layer::EngineValue;
@@ -199,7 +199,7 @@ fn cginfo_onmouse_accumulates_group_offset_checks_window_bounds_and_packs_rrggbb
     );
     assert_eq!(q(&state, "COLOR", 1, 1), Value::Int(0x665544));
     fn layer_of(state: &mut GfxState) -> &mut Layer {
-        Arc::make_mut(
+        Rc::make_mut(
             &mut state
                 .nodes
                 .get_mut(&path::normalize(b"G/L", None, false).path)

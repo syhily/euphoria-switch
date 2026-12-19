@@ -9,8 +9,8 @@ use yu_gfx::Layer;
 use yu_gfx::LayerId;
 use yu_gfx::TextureRef;
 
+use crate::core::TextComposer;
 use crate::core::TextureStore;
-use crate::soft::TextComposer;
 use crate::wgpu::LayerSurfaces;
 use crate::wgpu::PipelineCache;
 use crate::wgpu::device::GpuContext;
@@ -28,31 +28,55 @@ use crate::wgpu::surfaces::Contents;
 use crate::wgpu::surfaces::TexRef;
 use crate::wgpu::textures::TargetSet;
 use crate::wgpu::textures::TextureCache;
-#[allow(clippy::too_many_arguments)]
+pub(crate) struct ImageApplyInput<'a, 'w> {
+    pub(crate) ctx: &'a GpuContext,
+    pub(crate) frame: &'a CompositorFrame,
+    pub(crate) layers: &'a HashMap<&'a LayerId, &'a Layer>,
+    pub(crate) textures: &'a mut TextureStore,
+    pub(crate) gpu: &'a mut TextureCache,
+    pub(crate) pipelines: &'a mut PipelineCache,
+    pub(crate) targets: &'a mut TargetSet,
+    pub(crate) surfaces: &'a mut LayerSurfaces,
+    pub(crate) contents: &'a mut Contents,
+    pub(crate) bases: &'a mut BTreeMap<(LayerId, u64), Rc<TexRef>>,
+    pub(crate) text: &'a mut TextComposer,
+    pub(crate) source_text_uploads: &'a mut TextUploads,
+    pub(crate) acc: &'a mut Accum,
+    pub(crate) writes: &'a mut SurfaceWrites<'w>,
+    pub(crate) merge_patches: &'a mut MergePatches,
+    pub(crate) chain_index: &'a mut BTreeMap<LayerId, usize>,
+    pub(crate) dead_writes: &'a BTreeSet<(LayerId, u64)>,
+    pub(crate) force_bilinear_scale: bool,
+    pub(crate) tuning: crate::core::RenderTuning,
+}
+
 pub(crate) fn apply_image(
-    ctx: &GpuContext,
-    frame: &CompositorFrame,
-    layers: &HashMap<&LayerId, &Layer>,
-    textures: &mut TextureStore,
-    gpu: &mut TextureCache,
-    pipelines: &mut PipelineCache,
-    targets: &mut TargetSet,
-    surfaces: &mut LayerSurfaces,
-    contents: &mut Contents,
-    bases: &mut BTreeMap<(LayerId, u64), Rc<TexRef>>,
-    text: &mut TextComposer,
-    source_text_uploads: &mut TextUploads,
-    acc: &mut Accum,
-    writes: &mut SurfaceWrites<'_>,
-    merge_patches: &mut MergePatches,
-    chain_index: &mut BTreeMap<LayerId, usize>,
+    input: ImageApplyInput<'_, '_>,
     pass_target: &LayerId,
     force_materialize: bool,
     image: &ImageOp,
-    dead_writes: &BTreeSet<(LayerId, u64)>,
-    force_bilinear_scale: bool,
-    tuning: crate::core::RenderTuning,
 ) -> Result<(), String> {
+    let ImageApplyInput {
+        ctx,
+        frame,
+        layers,
+        textures,
+        gpu,
+        pipelines,
+        targets,
+        surfaces,
+        contents,
+        bases,
+        text,
+        source_text_uploads,
+        acc,
+        writes,
+        merge_patches,
+        chain_index,
+        dead_writes,
+        force_bilinear_scale,
+        tuning,
+    } = input;
     let target = image.target.as_ref().unwrap_or(&image.source);
     if target != pass_target {
         return Err("gfx.imageop.target.mismatch".to_string());
@@ -89,15 +113,17 @@ pub(crate) fn apply_image(
     }
     let resolve_started = std::time::Instant::now();
     let source = resolve_source(
-        ctx,
-        frame,
-        layers,
-        textures,
-        gpu,
-        targets,
-        surfaces,
-        contents,
-        bases,
+        &mut crate::wgpu::plan::image::SourceContext {
+            ctx,
+            frame,
+            layers,
+            textures: &mut *textures,
+            gpu: &mut *gpu,
+            targets,
+            surfaces: &*surfaces,
+            contents: &*contents,
+            bases: &mut *bases,
+        },
         &image.source,
         image.source_texture.as_ref(),
         image.seq,
@@ -111,18 +137,20 @@ pub(crate) fn apply_image(
         source
     } else {
         source_with_texts(
-            ctx,
-            frame,
-            layers,
-            textures,
-            gpu,
-            pipelines,
-            targets,
-            surfaces,
-            contents,
-            text,
-            source_text_uploads,
-            acc,
+            crate::wgpu::plan::text::TextSourceInput {
+                ctx,
+                frame,
+                layers,
+                textures: &mut *textures,
+                gpu: &mut *gpu,
+                pipelines: &mut *pipelines,
+                targets,
+                surfaces: &*surfaces,
+                contents: &*contents,
+                text: &mut *text,
+                uploads: &mut *source_text_uploads,
+                acc: &mut *acc,
+            },
             &image.source,
             image.source_texture.as_ref(),
             source,
@@ -132,15 +160,17 @@ pub(crate) fn apply_image(
     };
     let source2 = match &image.source2 {
         Some(id) => Some(resolve_source(
-            ctx,
-            frame,
-            layers,
-            textures,
-            gpu,
-            targets,
-            surfaces,
-            contents,
-            bases,
+            &mut crate::wgpu::plan::image::SourceContext {
+                ctx,
+                frame,
+                layers,
+                textures: &mut *textures,
+                gpu: &mut *gpu,
+                targets,
+                surfaces: &*surfaces,
+                contents: &*contents,
+                bases: &mut *bases,
+            },
             id,
             None,
             image.seq,
@@ -150,15 +180,17 @@ pub(crate) fn apply_image(
     };
     let source3 = match &image.source3 {
         Some(id) => Some(resolve_source(
-            ctx,
-            frame,
-            layers,
-            textures,
-            gpu,
-            targets,
-            surfaces,
-            contents,
-            bases,
+            &mut crate::wgpu::plan::image::SourceContext {
+                ctx,
+                frame,
+                layers,
+                textures: &mut *textures,
+                gpu: &mut *gpu,
+                targets,
+                surfaces: &*surfaces,
+                contents: &*contents,
+                bases: &mut *bases,
+            },
             id,
             None,
             image.seq,
@@ -209,18 +241,20 @@ pub(crate) fn apply_image(
     let cpu_before = surfaces.stats().cpu_fallbacks;
     let op_started = std::time::Instant::now();
     super::pixel_op::apply_image_pixels(
-        ctx,
-        frame,
-        layers,
-        textures,
-        gpu,
-        pipelines,
-        targets,
-        surfaces,
-        contents,
-        bases,
-        writes,
-        merge_patches,
+        &mut super::pixel_op::PixelOpEnv {
+            ctx,
+            frame,
+            layers,
+            textures: &mut *textures,
+            gpu: &mut *gpu,
+            pipelines: &mut *pipelines,
+            targets: &mut *targets,
+            surfaces: &mut *surfaces,
+            contents: &mut *contents,
+            bases: &mut *bases,
+            writes: &mut *writes,
+            merge_patches: &mut *merge_patches,
+        },
         target,
         image,
         source,

@@ -1,6 +1,7 @@
 mod blend;
 mod row_kernel;
 
+pub use blend::BlendParams;
 pub use blend::blend;
 pub use blend::blend_pixel_isolated;
 pub use row_kernel::RowKernel;
@@ -42,7 +43,7 @@ fn sat(v: i32) -> u8 {
 
 #[inline]
 fn lerp(d: i32, t: i32, eff: i32) -> i32 {
-    d + ((t - d) * eff >> 8)
+    d + (((t - d) * eff) >> 8)
 }
 
 #[inline]
@@ -74,7 +75,7 @@ pub fn table(mode: BlendMode, d: i32, s: i32) -> i32 {
 
 #[inline]
 fn pixel_eff(sa: i32, a: i32) -> i32 {
-    if a >= 256 { sa + 1 } else { (sa + 1) * a >> 8 }
+    if a >= 256 { sa + 1 } else { ((sa + 1) * a) >> 8 }
 }
 
 #[inline]
@@ -100,7 +101,7 @@ fn normal_pixel_mmx(dst: [u8; 4], src: [u8; 4], a: i32, build: KernelBuild, carr
             let words = std::array::from_fn::<u32, 4, _>(|c| (u32::from(dst[c]) << 8) | carry[c]);
             let product = std::array::from_fn::<u32, 4, _>(|c| hi(words[c], 256 - sa));
             *carry = mm3_thread(product);
-            return std::array::from_fn(|c| sat((u32::from(src[c]) * (sa + 1) >> 8) as i32 + product[c] as i32));
+            return std::array::from_fn(|c| sat(((u32::from(src[c]) * (sa + 1)) >> 8) as i32 + product[c] as i32));
         }
         let factor = (sa << 8) | u32::from(src[0]);
         return std::array::from_fn(|c| {
@@ -162,7 +163,7 @@ fn normal_pixel_mmx_full(dst: [u8; 4], src: [u8; 4], mm3: &mut [u32; 4]) -> [u8;
     let words = std::array::from_fn::<u32, 4, _>(|c| (u32::from(dst[c]) << 8) | mm3[c]);
     let product = std::array::from_fn::<u32, 4, _>(|c| hi(words[c], 256 - sa));
     *mm3 = mm3_thread(product);
-    std::array::from_fn(|c| sat((u32::from(src[c]) * (sa + 1) >> 8) as i32 + product[c] as i32))
+    std::array::from_fn(|c| sat(((u32::from(src[c]) * (sa + 1)) >> 8) as i32 + product[c] as i32))
 }
 
 #[inline(always)]

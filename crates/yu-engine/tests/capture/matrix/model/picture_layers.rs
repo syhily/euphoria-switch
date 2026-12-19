@@ -52,7 +52,7 @@ impl Model {
                     let mut pixels = [[0; 4]; 4];
                     for y in top..=bottom {
                         for x in left..=right {
-                            let source = (y as usize * old_size.0 + x as usize) as usize;
+                            let source = y as usize * old_size.0 + x as usize;
                             let dest = (y - top) as usize * size.0 + (x - left) as usize;
                             pixels[dest] = input[source];
                         }
@@ -207,7 +207,7 @@ impl Model {
                 self.alpha[3] = 256;
             }
             _ => {}
-        };
+        }
         Some(())
     }
 }

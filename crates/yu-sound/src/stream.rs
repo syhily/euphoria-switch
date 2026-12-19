@@ -30,20 +30,20 @@ impl Stream {
     pub fn ogg(name: Vec<u8>, bytes: Vec<u8>, meta: &AudioMeta, counters: Arc<StreamCounters>) -> Result<Self, Diag> {
         let bytes: Arc<[u8]> = Arc::from(bytes.into_boxed_slice());
         let kind = if crate::meta::ogg_is_opus(&bytes) {
-            let reader = OggOpusReader::new(Cursor::new(Arc::clone(&bytes))).map_err(|e| {
+            let reader = Box::new(OggOpusReader::new(Cursor::new(Arc::clone(&bytes))).map_err(|e| {
                 error::recoverable(
                     code::DECODE_FAILED,
                     format!("Ogg Opus header parse failed ({}): {e}", display(&name)),
                 )
-            })?;
+            })?);
             let head = reader.head().clone();
             let channels = usize::from(head.channel_count);
-            let decoder = head.decoder(48_000).map_err(|e| {
+            let decoder = Box::new(head.decoder(48_000).map_err(|e| {
                 error::recoverable(
                     code::DECODE_FAILED,
                     format!("Ogg Opus decoder init failed ({}): {e}", display(&name)),
                 )
-            })?;
+            })?);
             let trim = Trim::new(&head, 48_000, channels).map_err(|e| {
                 error::recoverable(
                     code::DECODE_FAILED,
@@ -59,12 +59,14 @@ impl Stream {
                 block: vec![0i16; opus_pure::MAX_PACKET_SAMPLES * channels],
             }
         } else {
-            let reader = lewton::inside_ogg::OggStreamReader::new(Cursor::new(Arc::clone(&bytes))).map_err(|e| {
-                error::recoverable(
-                    code::DECODE_FAILED,
-                    format!("OGG header parse failed ({}): {e}", display(&name)),
-                )
-            })?;
+            let reader = Box::new(
+                lewton::inside_ogg::OggStreamReader::new(Cursor::new(Arc::clone(&bytes))).map_err(|e| {
+                    error::recoverable(
+                        code::DECODE_FAILED,
+                        format!("OGG header parse failed ({}): {e}", display(&name)),
+                    )
+                })?,
+            );
             Kind::Ogg { bytes, reader }
         };
         Ok(Self {
@@ -225,13 +227,13 @@ impl StreamCounters {
 pub enum Kind {
     Ogg {
         bytes: Arc<[u8]>,
-        reader: lewton::inside_ogg::OggStreamReader<Cursor<Arc<[u8]>>>,
+        reader: Box<lewton::inside_ogg::OggStreamReader<Cursor<Arc<[u8]>>>>,
     },
 
     Opus {
-        reader: OggOpusReader<Cursor<Arc<[u8]>>>,
+        reader: Box<OggOpusReader<Cursor<Arc<[u8]>>>>,
         head: OpusHead,
-        decoder: OpusDecoder,
+        decoder: Box<OpusDecoder>,
         trim: Trim,
 
         packet: OggPacket,

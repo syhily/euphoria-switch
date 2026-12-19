@@ -32,10 +32,10 @@ impl<'a> TextCodec<'a> {
 
     #[must_use]
     pub fn char_len_at(self, bytes: &[u8], i: usize) -> usize {
-        if let (Some(tunnel), Some(&next)) = (self.tunnel, bytes.get(i + 1)) {
-            if tunnel.char_for([bytes[i], next]).is_some() {
-                return 2;
-            }
+        if let (Some(tunnel), Some(&next)) = (self.tunnel, bytes.get(i + 1))
+            && tunnel.char_for([bytes[i], next]).is_some()
+        {
+            return 2;
         }
         self.codec.char_len_at(bytes, i)
     }
@@ -45,10 +45,10 @@ impl<'a> TextCodec<'a> {
         match bytes {
             [] => None,
             [byte, next] => {
-                if let Some(tunnel) = self.tunnel {
-                    if let Some(ch) = tunnel.char_for([*byte, *next]) {
-                        return Some(ch);
-                    }
+                if let Some(tunnel) = self.tunnel
+                    && let Some(ch) = tunnel.char_for([*byte, *next])
+                {
+                    return Some(ch);
                 }
                 let (ch, width) = self.codec.next_char(bytes, 0)?;
                 (width == 2).then_some(ch)
@@ -67,12 +67,12 @@ impl<'a> TextCodec<'a> {
         let mut invalid = 0usize;
         let mut i = 0usize;
         while i < bytes.len() {
-            if let (Some(tunnel), Some(&next)) = (self.tunnel, bytes.get(i + 1)) {
-                if let Some(ch) = tunnel.char_for([bytes[i], next]) {
-                    chars.push(ch);
-                    i += 2;
-                    continue;
-                }
+            if let (Some(tunnel), Some(&next)) = (self.tunnel, bytes.get(i + 1))
+                && let Some(ch) = tunnel.char_for([bytes[i], next])
+            {
+                chars.push(ch);
+                i += 2;
+                continue;
             }
             if let Some((ch, width)) = self.codec.next_char(bytes, i) {
                 chars.push(ch);

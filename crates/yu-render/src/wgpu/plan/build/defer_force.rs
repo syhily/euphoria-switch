@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 use std::collections::BTreeSet;
-use std::sync::Arc;
+use std::rc::Rc;
 
 use yu_gfx::CompositorFrame;
 use yu_gfx::CopySource;
@@ -18,7 +18,7 @@ pub(crate) fn sync_layers_and_force_materialize(
     chain_index: &mut BTreeMap<LayerId, usize>,
     contents: &mut Contents,
     frame: &CompositorFrame,
-    plan_layers: &[Arc<Layer>],
+    plan_layers: &[Rc<Layer>],
     surfaces: &mut LayerSurfaces,
     targets: &mut TargetSet,
 ) -> BTreeSet<LayerId> {
@@ -57,17 +57,17 @@ pub(crate) fn sync_layers_and_force_materialize(
                         if &image.source != dest {
                             first_read.entry(image.source.clone()).or_insert(image.seq);
                         }
-                        if let Some(source2) = &image.source2 {
-                            if source2 != dest {
-                                first_read.entry(source2.clone()).or_insert(image.seq);
-                            }
+                        if let Some(source2) = &image.source2
+                            && source2 != dest
+                        {
+                            first_read.entry(source2.clone()).or_insert(image.seq);
                         }
                     }
                     Op::Copy(copy) => {
-                        if let CopySource::Layer(id) = &copy.source {
-                            if id != &copy.dest {
-                                first_read.entry(id.clone()).or_insert(copy.seq);
-                            }
+                        if let CopySource::Layer(id) = &copy.source
+                            && id != &copy.dest
+                        {
+                            first_read.entry(id.clone()).or_insert(copy.seq);
                         }
                     }
                     _ => {}
@@ -79,14 +79,13 @@ pub(crate) fn sync_layers_and_force_materialize(
             if applied == 0 {
                 continue;
             }
-            if let Some(&prefix) = frame.image_prefixes.get(&layer) {
-                if seqs.first().is_some_and(|&seq| seq > prefix) {
-                    if let Some((len, content)) = surfaces.prepare_image_suffix(&layer, prefix) {
-                        contents.insert(layer.clone(), content);
-                        chain_index.insert(layer, len);
-                        continue;
-                    }
-                }
+            if let Some(&prefix) = frame.image_prefixes.get(&layer)
+                && seqs.first().is_some_and(|&seq| seq > prefix)
+                && let Some((len, content)) = surfaces.prepare_image_suffix(&layer, prefix)
+            {
+                contents.insert(layer.clone(), content);
+                chain_index.insert(layer, len);
+                continue;
             }
             let mut common = 0usize;
             while common < applied

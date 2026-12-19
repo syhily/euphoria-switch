@@ -30,11 +30,11 @@ impl Vm {
                 Some(w) if w.payload.is_empty() => Some(ty.default_value()),
                 Some(w) => w.const_value.clone(),
             };
-            if plan.indices.is_empty() {
-                if let Some(init) = init {
-                    self.store.reset_declared(plan.var, ty, &[], &init);
-                    return Ok(StepOutcome::Continue);
-                }
+            if plan.indices.is_empty()
+                && let Some(init) = init
+            {
+                self.store.reset_declared(plan.var, ty, &[], &init);
+                return Ok(StepOutcome::Continue);
             }
         }
         let target = self.decl_target(st, &cmd.windows[0])?;

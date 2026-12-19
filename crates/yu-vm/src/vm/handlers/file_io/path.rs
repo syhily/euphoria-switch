@@ -3,8 +3,7 @@ impl Vm {
     pub(crate) fn cg_file_exists(&self, bytes: &[u8]) -> bool {
         let exists = |key: &[u8]| {
             yu_vfs::LookupKey::new(key, yu_vfs::Codec::Cp932)
-                .ok()
-                .is_some_and(|k| self.src.exists(&k) || self.aux.as_ref().is_some_and(|aux| aux.exists(&k)))
+                .is_ok_and(|k| self.src.exists(&k) || self.aux.as_ref().is_some_and(|aux| aux.exists(&k)))
         };
         if exists(bytes) {
             return true;

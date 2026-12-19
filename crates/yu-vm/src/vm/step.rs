@@ -124,7 +124,7 @@ impl Vm {
         st.pc = st.pc.wrapping_add(1);
 
         let rate = self.prof_sample;
-        let sample = self.prof_commands && self.prof_calls % rate == 0;
+        let sample = self.prof_commands && self.prof_calls.is_multiple_of(rate);
         self.prof_calls = self.prof_calls.wrapping_add(1);
         let opcode = usize::from(entry.opcode);
         if self.prof_commands {
@@ -223,12 +223,11 @@ impl Vm {
     }
 
     pub(super) fn restore_cmd(&mut self, script_id: u32, pc: u32, cmd: Box<Cmd>) {
-        if let Some(Some(table)) = self.compiled.get_mut(script_id as usize) {
-            if let Some(slot) = table.cmds.get_mut(pc as usize) {
-                if slot.is_none() {
-                    *slot = Some(cmd);
-                }
-            }
+        if let Some(Some(table)) = self.compiled.get_mut(script_id as usize)
+            && let Some(slot) = table.cmds.get_mut(pc as usize)
+            && slot.is_none()
+        {
+            *slot = Some(cmd);
         }
     }
 }

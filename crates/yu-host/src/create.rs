@@ -69,12 +69,14 @@ pub fn create_engine_at(
     } else {
         "original"
     })?;
-    let mut tuning = yu_render::core::RenderTuning::default();
-    tuning.prefetch = true;
-    tuning.prefetch_mb = 192;
-    tuning.asset_cache_mb = 384;
-    tuning.snapshot_defer = true;
-    tuning.bilinear_scale = true;
+    let tuning = yu_render::core::RenderTuning {
+        prefetch: true,
+        prefetch_mb: 192,
+        asset_cache_mb: 384,
+        snapshot_defer: true,
+        bilinear_scale: true,
+        ..yu_render::core::RenderTuning::default()
+    };
     let options = EngineOptions {
         backend: if cfg!(target_os = "horizon") || gpu_context.is_some() {
             Backend::Wgpu

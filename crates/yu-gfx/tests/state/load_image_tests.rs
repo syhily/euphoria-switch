@@ -1,4 +1,4 @@
-use std::sync::Arc;
+use std::rc::Rc;
 
 use yu_gfx::layer::SizeU32;
 use yu_test_support::evidence;
@@ -21,10 +21,10 @@ fn load_image_layer_matches_0474_vectors() {
     let a = add(&mut state, "A", 256, 0);
     let b = add(&mut state, "B", 256, 1);
     {
-        let la = Arc::make_mut(&mut state.nodes.get_mut(&a).expect("A").layer);
+        let la = Rc::make_mut(&mut state.nodes.get_mut(&a).expect("A").layer);
         la.set_pending_alpha(128, false);
         la.set_pending_visible(false);
-        let lb = Arc::make_mut(&mut state.nodes.get_mut(&b).expect("B").layer);
+        let lb = Rc::make_mut(&mut state.nodes.get_mut(&b).expect("B").layer);
         lb.fill = Some([5, 6, 7, 8]);
     }
     let before_b = (*state.nodes[&b].layer).clone();
@@ -32,16 +32,16 @@ fn load_image_layer_matches_0474_vectors() {
         &a,
         b"load:x.sd:0:A".to_vec(),
         SizeU32 {
-            width: u32::try_from(size[0]).unwrap(),
-            height: u32::try_from(size[1]).unwrap(),
+            width: u32::from(size[0]),
+            height: u32::from(size[1]),
         },
     ));
     let la = &state.nodes[&a].layer;
     assert_eq!(
         la.image_size(),
         Some(SizeU32 {
-            width: u32::try_from(size[0]).unwrap(),
-            height: u32::try_from(size[1]).unwrap(),
+            width: u32::from(size[0]),
+            height: u32::from(size[1]),
         })
     );
     assert_eq!(ints(get(&evidence, "image_load.size")), vec![2, 2]);

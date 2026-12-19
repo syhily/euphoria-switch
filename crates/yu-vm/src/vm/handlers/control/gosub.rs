@@ -116,7 +116,7 @@ impl Vm {
         let from_pc = cmd.pc;
 
         let base_a = st.base_a;
-        self.jump_to(st, label.script_id as u32, label.pc, base_a, JumpKind::Gosub, from_pc)?;
+        self.jump_to(st, label.script_id, label.pc, base_a, JumpKind::Gosub, from_pc)?;
         Ok(StepOutcome::Continue)
     }
 }

@@ -77,13 +77,12 @@ impl GfxState {
         }
 
         for copy in &self.copy_log {
-            if let Some(TextureRef::Snapshot(id)) = &copy.source_texture {
-                if (self.nodes.contains_key(&copy.dest) || parts.needed_snapshots.contains(&copy.id))
-                    && self.screen_snapshots.contains_key(id)
-                    && !baked_copies.contains(id)
-                {
-                    consumed_snapshots.insert(*id);
-                }
+            if let Some(TextureRef::Snapshot(id)) = &copy.source_texture
+                && (self.nodes.contains_key(&copy.dest) || parts.needed_snapshots.contains(&copy.id))
+                && self.screen_snapshots.contains_key(id)
+                && !baked_copies.contains(id)
+            {
+                consumed_snapshots.insert(*id);
             }
         }
         parts.snapshot_layers = if consumed_snapshots.is_empty() {

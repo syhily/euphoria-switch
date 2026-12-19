@@ -92,19 +92,18 @@ pub(super) fn layer_surface(
         (Some(layer), Some(fallback)) if layer.texture != *fallback
     );
 
-    if !replaced || matches!(fallback, Some(TextureRef::Snapshot(_))) {
-        if let Some(texture) = st
+    if (!replaced || matches!(fallback, Some(TextureRef::Snapshot(_))))
+        && let Some(texture) = st
             .texture_overrides
             .get(id)
             .filter(|_| !st.text_override_ids.contains(id))
-        {
-            let provenance_ok = match fallback {
-                Some(fallback) => st.override_bases.get(id).map_or(!replaced, |base| base == fallback),
-                None => true,
-            };
-            if provenance_ok {
-                return Ok(Surface::from_texture(texture));
-            }
+    {
+        let provenance_ok = match fallback {
+            Some(fallback) => st.override_bases.get(id).map_or(!replaced, |base| base == fallback),
+            None => true,
+        };
+        if provenance_ok {
+            return Ok(Surface::from_texture(texture));
         }
     }
     let texture = match (layer, fallback) {

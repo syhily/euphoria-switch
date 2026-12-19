@@ -68,16 +68,16 @@ impl GfxState {
                 yu_model::text::TextStep::PageClear => {
                     self.text_surface.glyphs.clear();
                     let layer = self.text_surface.layer.clone();
-                    if let Some(layer) = layer {
-                        if !self.update_surface(&layer, None, SurfaceEdit::PageClear) {
-                            self.push_diag(
-                                "TEXT",
-                                error::recoverable(
-                                    error::code::TEXTURE_MISSING,
-                                    format!("PageClear could not publish a zero surface for `{}`", layer.display()),
-                                ),
-                            );
-                        }
+                    if let Some(layer) = layer
+                        && !self.update_surface(&layer, None, SurfaceEdit::PageClear)
+                    {
+                        self.push_diag(
+                            "TEXT",
+                            error::recoverable(
+                                error::code::TEXTURE_MISSING,
+                                format!("PageClear could not publish a zero surface for `{}`", layer.display()),
+                            ),
+                        );
                     }
                 }
             }
@@ -119,10 +119,10 @@ impl GfxState {
             return None;
         }
         let rev = self.text_surface.rev;
-        if let Some((cached_rev, cached)) = self.text_layout_cache.borrow().as_ref() {
-            if *cached_rev == rev {
-                return Some(cached.clone());
-            }
+        if let Some((cached_rev, cached)) = self.text_layout_cache.borrow().as_ref()
+            && *cached_rev == rev
+        {
+            return Some(cached.clone());
         }
         let frame = TextLayoutFrame {
             target: Some(layer.clone()),
@@ -138,10 +138,10 @@ impl GfxState {
     }
 
     pub(crate) fn text_draws_now(&self) -> std::sync::Arc<[crate::text::TextDraw]> {
-        if let Some((rev, cached)) = self.text_draws_cache.borrow().as_ref() {
-            if *rev == self.text_draws_rev {
-                return std::sync::Arc::clone(cached);
-            }
+        if let Some((rev, cached)) = self.text_draws_cache.borrow().as_ref()
+            && *rev == self.text_draws_rev
+        {
+            return std::sync::Arc::clone(cached);
         }
         let draws: std::sync::Arc<[crate::text::TextDraw]> = self
             .text_draws

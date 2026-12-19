@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 use std::collections::BTreeSet;
-use std::sync::Arc;
+use std::rc::Rc;
 
 use yu_model::event::ArgValue;
 
@@ -18,7 +18,7 @@ use crate::state::node::OwnedArg;
 use crate::state::query::viewport_to_size;
 impl GfxState {
     pub(crate) fn w0() -> LayerId {
-        LayerId::new(b":/W0".to_vec())
+        LayerId::new(b":/W0")
     }
 
     pub(crate) fn is_main_group(&self, id: &LayerId) -> bool {
@@ -119,7 +119,7 @@ impl GfxState {
         self.nodes.insert(
             w0,
             Node {
-                layer: Arc::new(layer),
+                layer: Rc::new(layer),
                 parent: None,
                 children: rustc_hash::FxHashSet::default(),
                 order: std::cell::RefCell::new(None),
@@ -176,7 +176,7 @@ impl GfxState {
 
     pub(crate) fn resize_layer_record(&mut self, dest: &LayerId, new_w: i64, new_h: i64) {
         if let Some(node) = self.nodes.get_mut(dest) {
-            let layer = Arc::make_mut(&mut node.layer);
+            let layer = Rc::make_mut(&mut node.layer);
             layer.kind = LayerKind::Image {
                 size: Some(SizeU32 {
                     width: new_w as u32,
@@ -195,7 +195,7 @@ impl GfxState {
         self.nodes.insert(
             path.clone(),
             Node {
-                layer: Arc::new(layer),
+                layer: Rc::new(layer),
                 parent: parent.clone(),
                 children: rustc_hash::FxHashSet::default(),
                 order: std::cell::RefCell::new(None),

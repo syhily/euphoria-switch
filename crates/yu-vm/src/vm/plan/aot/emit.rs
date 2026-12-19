@@ -116,11 +116,21 @@ pub fn emit(out: &mut String, id: u32, pc: usize, body: &[Statement]) {
             Sink::CgAct(index) => writeln!(out, "cgact(vm,st,{id},{here},{index})?;"),
             Sink::VarInfo(index) => writeln!(out, "varinfo(vm,st,{id},{here},{index})?;"),
             Sink::Branch(alt, end, opcode) => writeln!(out, "branch(vm,st,{here},{alt},{end},{opcode},r{val})?;"),
-            Sink::Else(next) => writeln!(
-                out,
-                "let end=st.if_stack.last()?.end_pc;st.pc=if r{val}!=0 {{{}}} else if {next}!=0 {{{next}}}else{{end}};",
-                here + 1
-            ),
+            Sink::Else(next) => {
+                if *next == 0 {
+                    writeln!(
+                        out,
+                        "let end=st.if_stack.last()?.end_pc;st.pc=if r{val}!=0 {{{}}}else{{end}};",
+                        here + 1
+                    )
+                } else {
+                    writeln!(
+                        out,
+                        "let end=st.if_stack.last()?.end_pc;st.pc=if r{val}!=0 {{{}}}else{{{next}}};",
+                        here + 1
+                    )
+                }
+            }
             Sink::EndIf => writeln!(out, "st.if_stack.pop()?;st.base_a=st.if_stack.len() as u8;"),
             Sink::Blend => writeln!(out, "st.pc=st.if_stack.last()?.end_pc;"),
             Sink::Loop(end) => writeln!(out, "start_loop(st,{here},{end},r{val})?;"),

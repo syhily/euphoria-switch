@@ -1,6 +1,5 @@
 use crate::soft::imageop::transition_rect;
 use crate::soft::texture::Texture;
-#[allow(clippy::too_many_arguments)]
 pub fn transition2_into(
     base: Texture,
     from: &Texture,
@@ -55,10 +54,10 @@ pub fn transition2_into(
             let mut px_a = [0u8; 4];
             px_a.copy_from_slice(&frow[fi..fi + 4]);
             let mut px_b = [0u8; 4];
-            if let Some(row) = trow {
-                if fi + 4 <= row.len() {
-                    px_b.copy_from_slice(&row[fi..fi + 4]);
-                }
+            if let Some(row) = trow
+                && fi + 4 <= row.len()
+            {
+                px_b.copy_from_slice(&row[fi..fi + 4]);
             }
             let px = if copy_from {
                 px_a

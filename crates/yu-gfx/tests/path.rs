@@ -15,7 +15,7 @@ fn idno_paths_match_manual_joins() {
     assert_eq!(n("es.BT.NO", Some(0)), ":/W0/es.BT.NO.0");
     assert_eq!(n("es.BT.NO", None), ":/W0/es.BT.NO");
     assert_eq!(normalize(b":/a/../b//c/", None, false).path.display(), ":/b//c");
-    assert_eq!(normalize(b"layer", None, true).is_dir, true);
+    assert!(normalize(b"layer", None, true).is_dir);
     assert_eq!(normalize(b"", None, false).path.display(), ":/W0");
 }
 
@@ -70,7 +70,7 @@ fn parent_depth_leaf() {
     assert_eq!(parent(&p).unwrap().display(), ":/W0");
     assert_eq!(depth(&p), 2);
     assert_eq!(leaf(&p), b"ABC");
-    assert!(is_root(&LayerId::new(b":/".to_vec())));
+    assert!(is_root(&LayerId::new(b":/")));
 }
 
 #[test]

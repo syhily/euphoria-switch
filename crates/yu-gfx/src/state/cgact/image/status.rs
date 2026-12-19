@@ -7,23 +7,20 @@ use super::OpStatus;
 use super::SurfaceEdit;
 use super::TextureRef;
 use super::rect_paint_precheck;
+use crate::op::ImageOpInput;
 impl GfxState {
     pub(crate) fn compute_image_op_status(
         &mut self,
-        action: &ImageAction,
-        source: &LayerId,
+        input: &ImageOpInput<'_>,
         target: &Option<LayerId>,
         explicit_target: bool,
-        set: &Option<EngineValue>,
-        set2: &Option<EngineValue>,
-        set_str: &Option<Vec<u8>>,
-        sx: Option<f64>,
-        sy: Option<f64>,
-        x: Option<f64>,
-        y: Option<f64>,
-        x2: Option<f64>,
-        y2: Option<f64>,
     ) -> Option<OpStatus> {
+        let action = &input.action;
+        let source = &input.source;
+        let set = &input.set;
+        let set2 = &input.set2;
+        let set_str = &input.set_str;
+        let (sx, sy, x, y, x2, y2) = (input.sx, input.sy, input.x, input.y, input.x2, input.y2);
         let status = if matches!(
             action,
             ImageAction::RectPaint | ImageAction::RectPaint2 | ImageAction::RectPaint3
@@ -31,12 +28,12 @@ impl GfxState {
             if explicit_target && target.as_ref() != Some(source) {
                 OpStatus::Unimplemented("gfx.imageop.id2.unsupported")
             } else {
-                match rect_paint_precheck(self.nodes.get(source), &set, &set2, &set_str, sx, sy) {
+                match rect_paint_precheck(self.nodes.get(source), set, set2, set_str, sx, sy) {
                     Ok(()) => OpStatus::Executable,
                     Err(reason) => OpStatus::Unimplemented(reason),
                 }
             }
-        } else if let Some(transform) = crate::surface::PixelTransform::from_action(&action) {
+        } else if let Some(transform) = crate::surface::PixelTransform::from_action(action) {
             if explicit_target && target.as_ref() != Some(source) {
                 OpStatus::Unimplemented("gfx.imageop.id2.unsupported")
             } else if x.is_some() || y.is_some() || x2.is_some() || y2.is_some() {

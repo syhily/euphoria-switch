@@ -74,10 +74,11 @@ fn collect_scripts(source: &dyn DataSource) -> Result<Vec<u32>, Failure> {
         let Some(digits) = name.strip_prefix("yst").and_then(|rest| rest.strip_suffix(".ybn")) else {
             continue;
         };
-        if digits.len() == 5 && digits.bytes().all(|b| b.is_ascii_digit()) {
-            if let Ok(id) = digits.parse::<u32>() {
-                ids.push(id);
-            }
+        if digits.len() == 5
+            && digits.bytes().all(|b| b.is_ascii_digit())
+            && let Ok(id) = digits.parse::<u32>()
+        {
+            ids.push(id);
         }
     }
     ids.sort_unstable();

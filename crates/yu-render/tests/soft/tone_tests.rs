@@ -84,14 +84,14 @@ fn reference_saido(pixel: [u8; 4], set: i32) -> [u8; 4] {
     let mut out = pixel;
     let gray = (i32::from(pixel[0]) + i32::from(pixel[1]) + i32::from(pixel[2])) / 3;
     if set < 128 {
-        for c in 0..3 {
-            let delta = gray - i32::from(pixel[c]);
-            out[c] = (i32::from(pixel[c]) + ((delta * (128 - set)) >> 7)) as u8;
+        for (o, &p) in out.iter_mut().zip(pixel.iter()).take(3) {
+            let delta = gray - i32::from(p);
+            *o = (i32::from(p) + ((delta * (128 - set)) >> 7)) as u8;
         }
     } else {
         let mut gain = set - 128;
-        for c in 0..3 {
-            let value = i32::from(pixel[c]);
+        for &p in pixel.iter().take(3) {
+            let value = i32::from(p);
             let delta = value - gray;
             let trial = value + ((delta * (set - 128)) >> 7);
             if trial > 255 && delta != 0 {
@@ -218,8 +218,8 @@ fn blur2_is_horizontal_only() {
         height: 3,
         rgba: vec![0; 36],
     };
-    t.rgba[(1 * 3 + 1) * 4] = 90;
-    t.rgba[(1 * 3 + 1) * 4 + 3] = 200;
+    t.rgba[(3 + 1) * 4] = 90;
+    t.rgba[(3 + 1) * 4 + 3] = 200;
     apply_blur_h(&mut t, 1, false);
     let px = |x: usize, y: usize| &t.rgba[(y * 3 + x) * 4..(y * 3 + x) * 4 + 4];
     assert_eq!(
@@ -240,8 +240,8 @@ fn blur3_is_vertical_only_and_keeps_source_alpha() {
         height: 3,
         rgba: vec![0; 36],
     };
-    t.rgba[(1 * 3 + 1) * 4 + 1] = 90;
-    t.rgba[(1 * 3 + 1) * 4 + 3] = 200;
+    t.rgba[(3 + 1) * 4 + 1] = 90;
+    t.rgba[(3 + 1) * 4 + 3] = 200;
     apply_blur_v(&mut t, 1, false);
     let px = |x: usize, y: usize| &t.rgba[(y * 3 + x) * 4..(y * 3 + x) * 4 + 4];
     assert_eq!(
@@ -262,7 +262,7 @@ fn blur4_is_two_pass_box() {
         height: 3,
         rgba: vec![0; 36],
     };
-    t.rgba[(1 * 3 + 1) * 4] = 90;
+    t.rgba[(3 + 1) * 4] = 90;
     apply_blur(&mut t, 1, false);
     let r = |x: usize, y: usize| t.rgba[(y * 3 + x) * 4];
 

@@ -51,14 +51,12 @@ impl Engine {
     pub(crate) fn pick_subtitle_track(&self) -> Option<(Vec<u8>, u64)> {
         let store = self.subtitles.as_ref()?;
         let movie = self.vm.as_ref().map(|vm| vm.movie_state());
-        if let Some(state) = movie {
-            if state.playing {
-                if let (Some(file), Some(clock)) = (state.file.as_deref(), self.last_movie_av_clock) {
-                    if store.track_for_key(file).is_some() {
-                        return Some((file.to_vec(), clock));
-                    }
-                }
-            }
+        if let Some(state) = movie
+            && state.playing
+            && let (Some(file), Some(clock)) = (state.file.as_deref(), self.last_movie_av_clock)
+            && store.track_for_key(file).is_some()
+        {
+            return Some((file.to_vec(), clock));
         }
         let sound = self.sound.as_ref()?.lock().ok()?;
         let mut candidates: Vec<(Vec<u8>, i64)> = sound
@@ -112,10 +110,10 @@ impl Engine {
     }
 
     pub(crate) fn clear_subtitle_overlay(&mut self) {
-        if self.subtitle_current.take().is_some() {
-            if let Some(state) = &self.state {
-                state.borrow_mut().set_subtitle_overlay(None);
-            }
+        if self.subtitle_current.take().is_some()
+            && let Some(state) = &self.state
+        {
+            state.borrow_mut().set_subtitle_overlay(None);
         }
     }
 }

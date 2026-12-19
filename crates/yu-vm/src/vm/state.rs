@@ -26,6 +26,8 @@ use crate::vm::TableSet;
 use crate::vm::decode::DecodedWindow;
 use crate::vm::decode::GlobalRestore;
 use crate::vm::plan::CompiledScript;
+
+pub(crate) type TextLayerProbe = Box<dyn FnMut(&[u8]) -> Option<(i64, i64)>>;
 pub struct Vm {
     pub(super) src: Box<dyn yu_vfs::DataSource>,
 
@@ -119,7 +121,7 @@ pub struct Vm {
 
     pub(super) text: crate::text::TextState,
 
-    pub(super) text_layer_probe: Option<Box<dyn FnMut(&[u8]) -> Option<(i64, i64)>>>,
+    pub(super) text_layer_probe: Option<TextLayerProbe>,
 
     pub(super) script_codec: yu_format::Codec,
 

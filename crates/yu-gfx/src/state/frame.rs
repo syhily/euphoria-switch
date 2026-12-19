@@ -10,6 +10,7 @@ mod readers;
 mod texture_ops;
 mod transition;
 
+use std::rc::Rc;
 use std::sync::Arc;
 
 use crate::SizeU32;
@@ -84,5 +85,5 @@ struct FrameParts<'a> {
     active_ids: rustc_hash::FxHashSet<LayerId>,
     text_layout: Option<TextLayoutFrame>,
     text_draws: Arc<[TextDraw]>,
-    subtitle_layer: Option<Arc<Layer>>,
+    subtitle_layer: Option<Rc<Layer>>,
 }

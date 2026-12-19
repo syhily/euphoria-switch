@@ -53,7 +53,7 @@ impl Vm {
                 .map(|f| scriptpos::GosubEntry {
                     if_depth: f.if_depth as u8,
                     loop_depth: f.loop_depth as u8,
-                    return_pc: to_code(f.return_script as u32, f.return_pc),
+                    return_pc: to_code(f.return_script, f.return_pc),
                     return_script: f.return_script as u16,
                 })
                 .collect(),

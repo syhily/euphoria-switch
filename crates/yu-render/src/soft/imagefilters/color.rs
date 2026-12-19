@@ -10,9 +10,9 @@ pub fn apply_saido(texture: &mut Texture, sat: i64) {
         let l = (i32::from(px[0]) + i32::from(px[1]) + i32::from(px[2])) / 3;
         if set < 0x80 {
             let k = 0x80 - set;
-            for c in 0..3 {
-                let d = l - i32::from(px[c]);
-                px[c] = (i32::from(px[c]) + ((d * k) >> 7)) as u8;
+            for channel in px.iter_mut().take(3) {
+                let d = l - i32::from(*channel);
+                *channel = (i32::from(*channel) + ((d * k) >> 7)) as u8;
             }
         } else {
             let k0 = set - 0x80;
@@ -44,8 +44,8 @@ pub fn apply_saido(texture: &mut Texture, sat: i64) {
 pub fn apply_akarusa(texture: &mut Texture, value: i64) {
     let off = (value as i32) - 0x80;
     for px in texture.rgba.chunks_exact_mut(4) {
-        for c in 0..3 {
-            px[c] = (i32::from(px[c]) + off).clamp(0, 255) as u8;
+        for channel in px.iter_mut().take(3) {
+            *channel = (i32::from(*channel) + off).clamp(0, 255) as u8;
         }
     }
 }

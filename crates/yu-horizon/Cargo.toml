@@ -10,3 +10,6 @@ publish = false
 getrandom = { version = "0.2", features = ["custom"] }
 getrandom03 = { package = "getrandom", version = "0.3" }
 libc = "0.2"
+
+[lints]
+workspace = true

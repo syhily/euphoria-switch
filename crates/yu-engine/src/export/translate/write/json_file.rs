@@ -6,7 +6,6 @@ use super::Project;
 use super::TextProfile;
 use super::Value;
 use super::json;
-#[allow(clippy::too_many_arguments)]
 pub(crate) fn write_translate_json(
     project: &Project,
     out: &Path,

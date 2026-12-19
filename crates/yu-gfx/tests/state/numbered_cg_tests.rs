@@ -1,4 +1,4 @@
-use std::sync::Arc;
+use std::rc::Rc;
 
 use yu_gfx::frame::Viewport;
 use yu_gfx::layer::EngineValue;
@@ -119,7 +119,7 @@ fn numbered_cg_matches_individual_writes_including_aliases_and_missing_layers() 
         add(s, "BTN_B1", 256, 1);
     }
     let a = LayerId::new(b":/W0/BTN_A1");
-    let held = Arc::clone(&batch.nodes[&a].layer);
+    let held = Rc::clone(&batch.nodes[&a].layer);
     let names = [
         b"A".to_vec(),
         b"B".to_vec(),
@@ -169,9 +169,9 @@ fn button_number_rewrites_preserve_held_layers_and_skip_identical_values() {
     for (slot, name) in [(0, "LINT2"), (1, "LINT")] {
         let set = |value| ArgValue::new(slot, Value::Int(value));
         state.apply_cg_parts(b"BUTTON", None, &[set(17)], 1, None, None);
-        let snapshot = Arc::clone(&state.nodes[&id].layer);
+        let snapshot = Rc::clone(&state.nodes[&id].layer);
         state.apply_cg_parts(b"BUTTON", None, &[set(17)], 2, None, None);
-        assert!(Arc::ptr_eq(&snapshot, &state.nodes[&id].layer));
+        assert!(Rc::ptr_eq(&snapshot, &state.nodes[&id].layer));
         state.apply_cg_parts(b"BUTTON", None, &[set(18)], 3, None, None);
         assert_eq!(snapshot.extra.get(name), Some(&EngineValue::Int(17)));
         assert_eq!(state.nodes[&id].layer.extra.get(name), Some(&EngineValue::Int(18)));
@@ -190,9 +190,9 @@ fn cg_fast_path_skips_layer_clone_on_noop_and_applies_mutations() {
     let a = add(&mut state, "A", 0, 0);
     let b = add(&mut state, "B", 256, 1);
     state.apply_cg_parts(b"A", None, &[ArgValue::new(1, Value::Int(0))], 1, None, None);
-    let held = Arc::clone(&state.nodes.get(&a).expect("A").layer);
+    let held = Rc::clone(&state.nodes.get(&a).expect("A").layer);
     state.apply_cg_parts(b"A", None, &[ArgValue::new(1, Value::Int(0))], 1, None, None);
-    assert!(Arc::ptr_eq(&held, &state.nodes.get(&a).expect("A").layer));
+    assert!(Rc::ptr_eq(&held, &state.nodes.get(&a).expect("A").layer));
 
     state.apply_cg_parts(
         b"A",

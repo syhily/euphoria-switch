@@ -1,4 +1,4 @@
-use std::sync::Arc;
+use std::rc::Rc;
 
 use yu_gfx::frame::Viewport;
 use yu_gfx::layer::EngineValue;
@@ -111,7 +111,7 @@ fn screen_copy_reads_the_command_time_composition_after_the_flush() {
     };
     let mut state = GfxState::new(table.clone(), GfxConfig::new(Viewport::new(16, 16)));
     let d = add(&mut state, "D", 256, -1);
-    Arc::make_mut(&mut state.nodes.get_mut(&d).unwrap().layer).visible = false;
+    Rc::make_mut(&mut state.nodes.get_mut(&d).unwrap().layer).visible = false;
     let bg = add(&mut state, "BG", 256, 0);
     let fg = add(&mut state, "FG", 128, 1);
     state.apply_cg_resolved(b"FG", None, &[(std::rc::Rc::from("E"), EngineValue::Int(0), false)]);

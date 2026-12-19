@@ -29,7 +29,7 @@ impl FrozenSurface {
         let mut out = Texture {
             width: new_w as u32,
             height: new_h as u32,
-            rgba: vec![128, 128, 128, 0].repeat(new_w as usize * new_h as usize),
+            rgba: [128, 128, 128, 0].repeat(new_w as usize * new_h as usize),
         };
         let (sx0, sy0) = ((-x).max(0), (-y).max(0));
         let (dx0, dy0) = (x.max(0), y.max(0));
@@ -63,10 +63,10 @@ impl FrozenSurface {
 
     pub(crate) fn masked(self, mask: &Self) -> Self {
         debug_assert_eq!(self.canvas(), mask.canvas());
-        if let Self::Fill(fill) = mask {
-            if fill.covered == fill.canvas {
-                return self.repaint(Paint::Alpha(fill.rgba[2]), None);
-            }
+        if let Self::Fill(fill) = mask
+            && fill.covered == fill.canvas
+        {
+            return self.repaint(Paint::Alpha(fill.rgba[2]), None);
         }
         self.edit_pixels(|target| {
             let stride = target.width as usize * 4;

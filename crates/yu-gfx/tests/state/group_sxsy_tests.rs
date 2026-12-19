@@ -1,4 +1,4 @@
-use std::sync::Arc;
+use std::rc::Rc;
 
 use yu_gfx::frame::Viewport;
 use yu_gfx::layer::EngineValue;
@@ -62,7 +62,7 @@ fn group_sxsy_commits_pending_ea_before_compose() {
     );
     let child = path::normalize(b"G/C", None, false).path;
     {
-        let l = Arc::make_mut(&mut state.nodes.get_mut(&child).expect("child").layer);
+        let l = Rc::make_mut(&mut state.nodes.get_mut(&child).expect("child").layer);
         l.fill = Some([100, 100, 100, 255]);
         l.kind = LayerKind::Image {
             size: Some(SizeU32 { width: 2, height: 2 }),

@@ -28,8 +28,7 @@ impl TextureStore {
             let matched = yu_format::Codec::ALL.iter().any(|codec| {
                 codec
                     .decode(&entry.name, &entry.name)
-                    .ok()
-                    .is_some_and(|text| text.eq_ignore_ascii_case(&want))
+                    .is_ok_and(|text| text.eq_ignore_ascii_case(&want))
             });
             if matched {
                 if hit.is_some() {
@@ -114,21 +113,21 @@ impl TextureStore {
                 resolved = actual;
                 lookup = actual_key;
             }
-            if let Some(format) = format {
-                if format == ImageFormat::Psb || matches!(format, ImageFormat::Other(_)) {
-                    return Err(Cached {
-                        resolved: Some(std::rc::Rc::from(resolved.as_slice())),
-                        result: Err(unimplemented(
-                            code::UNSUPPORTED,
-                            key.to_vec(),
-                            format!(
-                                "hit {}: no decoder for engine format code {}",
-                                display_bytes(&resolved),
-                                format.as_str()
-                            ),
-                        )),
-                    });
-                }
+            if let Some(format) = format
+                && (format == ImageFormat::Psb || matches!(format, ImageFormat::Other(_)))
+            {
+                return Err(Cached {
+                    resolved: Some(std::rc::Rc::from(resolved.as_slice())),
+                    result: Err(unimplemented(
+                        code::UNSUPPORTED,
+                        key.to_vec(),
+                        format!(
+                            "hit {}: no decoder for engine format code {}",
+                            display_bytes(&resolved),
+                            format.as_str()
+                        ),
+                    )),
+                });
             }
             return Ok((resolved, lookup));
         }

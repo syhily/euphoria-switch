@@ -1,7 +1,6 @@
+use std::rc::Rc;
 mod prune;
 mod tree;
-
-use std::sync::Arc;
 
 use yu_model::value::Value;
 
@@ -21,7 +20,7 @@ pub(crate) struct OwnedArg {
 pub const MAX_OP_LOG: usize = 16_384;
 
 pub struct Node {
-    pub layer: Arc<Layer>,
+    pub layer: Rc<Layer>,
     pub parent: Option<LayerId>,
 
     pub(super) children: rustc_hash::FxHashSet<LayerId>,
@@ -49,7 +48,7 @@ impl Node {
         if self.layer.extra.get(name) == Some(&number) {
             return FastCg::NoOp;
         }
-        Arc::make_mut(&mut self.layer)
+        Rc::make_mut(&mut self.layer)
             .extra
             .insert(std::rc::Rc::clone(name), number);
         FastCg::Changed

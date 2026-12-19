@@ -16,10 +16,10 @@ impl Vm {
         query: &str,
     ) -> Result<std::borrow::Cow<'a, [u8]>, VmError> {
         let canon = self.canonical_var(var);
-        if canon.id >= self.sys_count {
-            if let Some(bytes) = self.store.read_str(canon, indices)? {
-                return Ok(std::borrow::Cow::Borrowed(bytes));
-            }
+        if canon.id >= self.sys_count
+            && let Some(bytes) = self.store.read_str(canon, indices)?
+        {
+            return Ok(std::borrow::Cow::Borrowed(bytes));
         }
         let idx: smallvec::SmallVec<[i64; 4]> = if indices.is_empty() {
             let rank = self.var_shape(var).map_or(0, |(_, dims)| dims.len());

@@ -1,4 +1,4 @@
-use std::sync::Arc;
+use std::rc::Rc;
 
 use crate::TextureRef;
 use crate::layer::Layer;
@@ -30,7 +30,7 @@ impl GfxState {
 
     pub(crate) fn set_scaled_size(&mut self, id: &LayerId, size: SizeU32) {
         if let Some(node) = self.nodes.get_mut(id) {
-            let layer = Arc::make_mut(&mut node.layer);
+            let layer = Rc::make_mut(&mut node.layer);
             layer.kind = LayerKind::Image { size: Some(size) };
             layer.display_rect = None;
             self.invalidate_order(id);

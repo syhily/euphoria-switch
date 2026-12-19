@@ -146,15 +146,14 @@ impl Vm {
                 found.map_or(-1, |i| i as i64)
             }
         };
-        if let Some(target) = plan.target {
-            if !self.store.write_scalar_int_op(target, 0, result) {
-                return false;
-            }
+        if let Some(target) = plan.target
+            && !self.store.write_scalar_int_op(target, 0, result)
+        {
+            return false;
         }
         true
     }
 
-    #[allow(clippy::too_many_arguments)]
     pub(crate) fn apply_compiled_cg(
         &mut self,
         st: &ExecState,
@@ -210,7 +209,6 @@ impl Vm {
         true
     }
 
-    #[allow(clippy::too_many_arguments)]
     pub(crate) fn apply_compiled_cgact(&mut self, st: &ExecState, script_id: u32, pc: u32, index: u32) -> bool {
         if self.extensions.is_some() || self.graphics_host.is_none() {
             return false;

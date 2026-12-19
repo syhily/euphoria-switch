@@ -13,3 +13,9 @@ repos:
         language: system
         pass_filenames: false
         files: \.rs$
+      - id: clippy
+        name: clippy
+        entry: cargo clippy --workspace --all-targets --locked --quiet -- -D warnings
+        language: system
+        pass_filenames: false
+        files: (\.rs$|^Cargo\.toml$|^clippy\.toml$|^rust-toolchain\.toml$)

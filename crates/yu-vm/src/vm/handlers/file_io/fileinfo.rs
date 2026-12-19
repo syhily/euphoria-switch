@@ -87,23 +87,24 @@ impl Vm {
 
         self.emit_domain(Domain::File, "FILEINFO", args);
 
-        if exist && target.is_some() {
-            if let Some(bytes) = cgfile {
-                let present = self.cg_file_exists(&bytes);
-                self.report(diag::verbose(
-                    code::rt::FILEINFO_TRACE,
-                    Boundary::Script,
-                    format!(
-                        "FILEINFO[CGFILE] {:?} -> {}",
-                        String::from_utf8_lossy(&bytes),
-                        i32::from(present)
-                    ),
-                ));
-                if let Some(target) = target {
-                    self.write_target(st, &target, &Value::Int(i64::from(present)))?;
-                }
-                return Ok(StepOutcome::Continue);
+        if exist
+            && target.is_some()
+            && let Some(bytes) = cgfile
+        {
+            let present = self.cg_file_exists(&bytes);
+            self.report(diag::verbose(
+                code::rt::FILEINFO_TRACE,
+                Boundary::Script,
+                format!(
+                    "FILEINFO[CGFILE] {:?} -> {}",
+                    String::from_utf8_lossy(&bytes),
+                    i32::from(present)
+                ),
+            ));
+            if let Some(target) = target {
+                self.write_target(st, &target, &Value::Int(i64::from(present)))?;
             }
+            return Ok(StepOutcome::Continue);
         }
 
         if let Some(folder) = folder {

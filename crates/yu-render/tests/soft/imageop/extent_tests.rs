@@ -3,7 +3,7 @@ use yu_render::soft::imageop::*;
 use yu_render::soft::texture::Texture;
 use yu_test_support::evidence;
 
-pub fn tex(w: u32, h: u32) -> Texture {
+pub(super) fn tex(w: u32, h: u32) -> Texture {
     let mut rgba = Vec::with_capacity((w * h * 4) as usize);
     for y in 0..h {
         for x in 0..w {

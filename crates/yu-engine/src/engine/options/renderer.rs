@@ -9,6 +9,8 @@ use yu_render::wgpu::WgpuRenderer;
 
 use crate::Failure;
 use crate::engine::boot::compare_reports;
+
+type RenderedFrame = (Arc<Surface>, Arc<RenderReport>, Option<(u64, u32, u32)>);
 pub(crate) enum Renderer {
     Soft(SoftRenderer),
     Wgpu {
@@ -94,7 +96,7 @@ impl Renderer {
         }
     }
 
-    pub fn warm_text(&mut self) {
+    pub(crate) fn warm_text(&mut self) {
         match self {
             Renderer::Soft(renderer) => renderer.warm_text(),
             Renderer::Wgpu { renderer, check, .. } => {
@@ -107,7 +109,7 @@ impl Renderer {
     }
 
     #[must_use]
-    pub fn font_summary(&self) -> Option<&str> {
+    pub(crate) fn font_summary(&self) -> Option<&str> {
         match self {
             Renderer::Soft(renderer) => renderer.font_summary(),
             Renderer::Wgpu { renderer, .. } => renderer.font_summary(),
@@ -115,7 +117,7 @@ impl Renderer {
     }
 
     #[must_use]
-    pub fn glyph_cache_stats(&self) -> Option<yu_font::CacheStats> {
+    pub(crate) fn glyph_cache_stats(&self) -> Option<yu_font::CacheStats> {
         match self {
             Renderer::Soft(renderer) => renderer.glyph_cache_stats(),
             Renderer::Wgpu { renderer, check, .. } => renderer
@@ -202,10 +204,7 @@ impl Renderer {
         }
     }
 
-    pub(crate) fn render(
-        &mut self,
-        frame: &CompositorFrame,
-    ) -> Result<(Arc<Surface>, Arc<RenderReport>, Option<(u64, u32, u32)>), Failure> {
+    pub(crate) fn render(&mut self, frame: &CompositorFrame) -> Result<RenderedFrame, Failure> {
         match self {
             Renderer::Soft(renderer) => {
                 let out = renderer.render_frame(frame);

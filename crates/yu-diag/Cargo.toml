@@ -6,3 +6,6 @@ license.workspace = true
 
 [dev-dependencies]
 yu-test-support = { path = "../yu-test-support" }
+
+[lints]
+workspace = true

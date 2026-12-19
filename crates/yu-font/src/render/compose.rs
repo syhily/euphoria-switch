@@ -74,23 +74,23 @@ pub fn compose_glyph(base: GlyphBitmap, style: &TextStyle, gradient_range: Optio
     .at(base_left - x0, base_top - y0);
 
     let mut outline_cov: Option<Vec<u8>> = None;
-    if let Some(o) = style.outline {
-        if o.width > 0 {
-            let (cov, _, _) = dilate(&base.coverage, base_w, base_h, o.width as i32);
-            let ow = base_w + outline_r * 2;
-            let oh = base_h + outline_r * 2;
-            let mut placed = vec![0u8; (width as usize) * (height as usize)];
-            Blit {
-                dst: &mut placed,
-                dw: width,
-                dh: height,
-                src: &cov,
-                sw: ow,
-                sh: oh,
-            }
-            .at(base_left - outline_r - x0, base_top - outline_r - y0);
-            outline_cov = Some(placed);
+    if let Some(o) = style.outline
+        && o.width > 0
+    {
+        let (cov, _, _) = dilate(&base.coverage, base_w, base_h, o.width as i32);
+        let ow = base_w + outline_r * 2;
+        let oh = base_h + outline_r * 2;
+        let mut placed = vec![0u8; (width as usize) * (height as usize)];
+        Blit {
+            dst: &mut placed,
+            dw: width,
+            dh: height,
+            src: &cov,
+            sw: ow,
+            sh: oh,
         }
+        .at(base_left - outline_r - x0, base_top - outline_r - y0);
+        outline_cov = Some(placed);
     }
 
     let shadow_cov = style.shadow.and_then(|s| {

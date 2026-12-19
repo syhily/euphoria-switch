@@ -1,4 +1,4 @@
-use std::sync::Arc;
+use std::rc::Rc;
 
 use crate::error;
 use crate::layer::EngineValue;
@@ -43,10 +43,10 @@ impl GfxState {
             op.y2,
         );
         let flag_effect = paint_flag(&op.action, op.set.as_ref(), whole_layer);
-        if let Some(value) = flag_effect {
-            if let Some(node) = self.nodes.get_mut(op.target.as_ref().unwrap_or(&op.source)) {
-                Arc::make_mut(&mut node.layer).alpha_aware = value;
-            }
+        if let Some(value) = flag_effect
+            && let Some(node) = self.nodes.get_mut(op.target.as_ref().unwrap_or(&op.source))
+        {
+            Rc::make_mut(&mut node.layer).alpha_aware = value;
         }
         self.supersede_image_op(&op);
         self.supersede_full_paint(&op);

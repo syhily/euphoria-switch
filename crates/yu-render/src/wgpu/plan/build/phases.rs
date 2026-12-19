@@ -6,21 +6,38 @@ use crate::core::text::ComposeFrameStats;
 use crate::wgpu::plan::CpuBaseInfo;
 use crate::wgpu::plan::TextGpuStats;
 use crate::wgpu::surfaces::SurfaceStats;
-pub(crate) fn build_frame_phases(
-    copy_ops: u64,
-    copy_time: Duration,
-    image_ops: u64,
-    stats: &SurfaceStats,
-    t_ops: Duration,
-    t_text: Duration,
-    text_cpu_base_us: u64,
-    text_cpu_info: &CpuBaseInfo,
-    text_gpu_stats: &TextGpuStats,
-    text_stats: &ComposeFrameStats,
-    timing: bool,
-    total: Duration,
-    textures: &TextureStore,
-) -> crate::core::RenderPhases {
+pub(crate) struct FramePhasesInput<'a> {
+    pub(crate) copy_ops: u64,
+    pub(crate) copy_time: Duration,
+    pub(crate) image_ops: u64,
+    pub(crate) stats: &'a SurfaceStats,
+    pub(crate) t_ops: Duration,
+    pub(crate) t_text: Duration,
+    pub(crate) text_cpu_base_us: u64,
+    pub(crate) text_cpu_info: &'a CpuBaseInfo,
+    pub(crate) text_gpu_stats: &'a TextGpuStats,
+    pub(crate) text_stats: &'a ComposeFrameStats,
+    pub(crate) timing: bool,
+    pub(crate) total: Duration,
+    pub(crate) textures: &'a TextureStore,
+}
+
+pub(crate) fn build_frame_phases(input: FramePhasesInput<'_>) -> crate::core::RenderPhases {
+    let FramePhasesInput {
+        copy_ops,
+        copy_time,
+        image_ops,
+        stats,
+        t_ops,
+        t_text,
+        text_cpu_base_us,
+        text_cpu_info,
+        text_gpu_stats,
+        text_stats,
+        timing,
+        total,
+        textures,
+    } = input;
     crate::core::RenderPhases {
         plan_us: total.as_micros() as u64,
         image_us: t_ops.as_micros() as u64,

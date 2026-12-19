@@ -58,7 +58,8 @@ fn font_changes_and_character_edits_never_reuse_a_glyph() {
     let first = GlyphKey::from_style('A', &base);
     assert_eq!(first, GlyphKey::from_style('A', &base.clone()));
     assert_ne!(first, GlyphKey::from_style('B', &base));
-    let changes: Vec<(&str, Box<dyn Fn(&mut TextStyle)>)> = vec![
+    type StyleChange = Box<dyn Fn(&mut TextStyle)>;
+    let changes: Vec<(&str, StyleChange)> = vec![
         ("face", Box::new(|s| s.face = FaceId(1))),
         ("width", Box::new(|s| s.sx = 24)),
         ("height", Box::new(|s| s.sy = 24)),
@@ -85,11 +86,11 @@ fn font_changes_and_character_edits_never_reuse_a_glyph() {
         ),
     ];
     for (name, change) in changes {
-        let mut style = base.clone();
+        let mut style = base;
         change(&mut style);
         assert_ne!(first, GlyphKey::from_style('A', &style), "{name}");
     }
-    let mut layout_only = base.clone();
+    let mut layout_only = base;
     layout_only.kerning = Kerning::Font;
     layout_only.gradation_scope = GradationScope::WholeRun;
     assert_eq!(first, GlyphKey::from_style('A', &layout_only));

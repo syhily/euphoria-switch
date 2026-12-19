@@ -55,16 +55,16 @@ fn blend_kernels_match_0474_compositor_grid() {
     let mut checked = 0;
     for row in parse(grid) {
         let [m, dst, src, a, sa, flag7e, r, g, b, al] = <[i32; 10]>::try_from(row.clone()).unwrap();
-        let got = blend(
-            [dst as u8, dst as u8, dst as u8, 255],
-            [src as u8, src as u8, src as u8, sa as u8],
-            mode(m),
-            a,
-            flag7e == 1,
-            KernelPath::Mmx,
-            &mut [0; 4],
-            KernelBuild::Sdk,
-        );
+        let got = blend(yu_gfx::surface::kernels::BlendParams {
+            dst: [dst as u8, dst as u8, dst as u8, 255],
+            src: [src as u8, src as u8, src as u8, sa as u8],
+            mode: mode(m),
+            layer_a: a,
+            pixel_alpha: flag7e == 1,
+            path: KernelPath::Mmx,
+            carry: &mut [0; 4],
+            build: KernelBuild::Sdk,
+        });
         assert_eq!(got, [r as u8, g as u8, b as u8, al as u8], "grid {row:?}");
         checked += 1;
     }
@@ -107,16 +107,16 @@ fn game_build_blend_grids_match_the_kernels_and_the_sdk_run() {
             ran,
             "only the per-pixel Normal A>=256 cells enter 0x4020f8"
         );
-        let got = blend(
-            [dst as u8, dst as u8, dst as u8, 255],
-            [src as u8, src as u8, src as u8, sa as u8],
-            mode(m),
-            a,
-            flag7e == 1,
-            KernelPath::Mmx,
-            &mut rgba_mm3(bytes(entry[6])),
-            KernelBuild::Game,
-        );
+        let got = blend(yu_gfx::surface::kernels::BlendParams {
+            dst: [dst as u8, dst as u8, dst as u8, 255],
+            src: [src as u8, src as u8, src as u8, sa as u8],
+            mode: mode(m),
+            layer_a: a,
+            pixel_alpha: flag7e == 1,
+            path: KernelPath::Mmx,
+            carry: &mut rgba_mm3(bytes(entry[6])),
+            build: KernelBuild::Game,
+        });
         assert_eq!(got, [r as u8, g as u8, b as u8, al as u8], "game grid {row:?}");
         checked += 1;
     }

@@ -37,20 +37,20 @@ pub(super) fn compare_baseline(results: &mut [ScenarioResult], baseline: &Json) 
             };
             let regression_level = if warm { Level::Info } else { Level::Warn };
             let mut checks: Vec<(&'static str, f64, Level)> = Vec::new();
-            if let Some(old) = base.get("p50_ms").and_then(Json::as_f64) {
-                if old > 0.01 {
-                    checks.push(("p50_ms", p50 / old, regression_level));
-                }
+            if let Some(old) = base.get("p50_ms").and_then(Json::as_f64)
+                && old > 0.01
+            {
+                checks.push(("p50_ms", p50 / old, regression_level));
             }
-            if let Some(old) = base.get("p99_ms").and_then(Json::as_f64) {
-                if old > 0.01 {
-                    checks.push(("p99_ms", p99 / old, regression_level));
-                }
+            if let Some(old) = base.get("p99_ms").and_then(Json::as_f64)
+                && old > 0.01
+            {
+                checks.push(("p99_ms", p99 / old, regression_level));
             }
-            if let Some(old) = base.get("max_ms").and_then(Json::as_f64) {
-                if old > 0.01 {
-                    checks.push(("max_ms", max / old, Level::Info));
-                }
+            if let Some(old) = base.get("max_ms").and_then(Json::as_f64)
+                && old > 0.01
+            {
+                checks.push(("max_ms", max / old, Level::Info));
             }
             for (field, ratio, level) in checks {
                 let old = base.get(field).and_then(Json::as_f64).unwrap_or(0.0);
