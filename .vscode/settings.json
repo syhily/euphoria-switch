@@ -197,6 +197,7 @@
         "inlines",
         "inputlimit",
         "insn",
+        "instrs",
         "interner",
         "interpunct",
         "inttostr",

@@ -253,7 +253,7 @@ writing a new evidence file is `expand_corpus_coverage.py`, and only with explic
 Repository `.pre-commit-config.yaml` runs:
 
 - **`markdownlint`** (`markdownlint-cli2` hook `DavidAnson/markdownlint-cli2` v0.25.0, with root
-  `.markdownlint-cli2.jsonc`): checks Markdown files passed by pre-commit. Never run markdownlint
+  `.markdownlint-cli2.yaml`): checks Markdown files passed by pre-commit. Never run markdownlint
   with `--all-files` in this repository; `docs/translate/` must not be linted or edited by this
   verification layer.
 - **`reverse-doc-consistency`** (local hook):
