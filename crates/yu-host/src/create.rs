@@ -6,9 +6,6 @@ use yu_engine::engine::EngineOptions;
 use yu_engine::engine::FontChoice;
 use yu_engine::project::Project;
 
-use crate::FONT_MISANS;
-use crate::FONT_OPPOSANS;
-use crate::FONT_OPPOSERIF;
 pub fn create_engine(data_root: &Path, save_root: &Path) -> Result<Engine, String> {
     create_engine_with_gpu(data_root, save_root, None, false)
 }
@@ -85,7 +82,7 @@ pub fn create_engine_at(
         },
         gpu_backend: yu_render::wgpu::GpuBackend::Gl,
         gpu_context,
-        font_bytes: vec![FONT_MISANS.to_vec(), FONT_OPPOSANS.to_vec(), FONT_OPPOSERIF.to_vec()],
+        font_bytes: crate::host_fonts().to_vec(),
         font: FontChoice::HostFont(0),
         font_lock: false,
         warm_text: true,

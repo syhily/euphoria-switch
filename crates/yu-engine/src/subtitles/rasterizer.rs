@@ -19,7 +19,7 @@ pub struct SubtitleRasterizer {
 }
 
 impl SubtitleRasterizer {
-    pub fn new(font_bytes: &[Vec<u8>], viewport_h: i64) -> Result<Self, String> {
+    pub fn new(font_bytes: &[std::sync::Arc<Vec<u8>>], viewport_h: i64) -> Result<Self, String> {
         let Some(bytes) = font_bytes.first() else {
             return Err("no host font bytes (not injected by the host); subtitles disabled".to_string());
         };

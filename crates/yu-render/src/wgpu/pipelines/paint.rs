@@ -10,7 +10,6 @@ use crate::wgpu::pipelines::blend_state;
 use crate::wgpu::pipelines::layout::primitive_state;
 use crate::wgpu::pipelines::layout::vertex_state;
 use crate::wgpu::pipelines::src_mode;
-use crate::wgpu::textures::Vertex;
 impl PipelineCache {
     pub fn ensure_paint_pipeline(&mut self, ctx: &GpuContext, alpha_only: bool) -> Result<(), Diag> {
         let index = usize::from(alpha_only);
@@ -78,62 +77,21 @@ impl PipelineCache {
         } else {
             "yu-backend-wgpu merge"
         };
+        let write_mask = if write_alpha {
+            wgpu::ColorWrites::ALL
+        } else {
+            wgpu::ColorWrites::COLOR
+        };
         let pipeline = ctx.checked(code::TARGET, "MERGE composite pipeline", || {
-            ctx.device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-                multiview_mask: None,
-                label: Some(label),
-                layout: Some(&self.layout),
-                vertex: wgpu::VertexState {
-                    module: &self.shader,
-                    entry_point: Some("vs_main"),
-                    compilation_options: wgpu::PipelineCompilationOptions {
-                        constants: &constants,
-                        ..Default::default()
-                    },
-                    buffers: &[Some(wgpu::VertexBufferLayout {
-                        array_stride: Vertex::SIZE,
-                        step_mode: wgpu::VertexStepMode::Vertex,
-                        attributes: &[
-                            wgpu::VertexAttribute {
-                                format: wgpu::VertexFormat::Float32x2,
-                                offset: 0,
-                                shader_location: 0,
-                            },
-                            wgpu::VertexAttribute {
-                                format: wgpu::VertexFormat::Float32x2,
-                                offset: 8,
-                                shader_location: 1,
-                            },
-                            wgpu::VertexAttribute {
-                                format: wgpu::VertexFormat::Float32,
-                                offset: 16,
-                                shader_location: 2,
-                            },
-                        ],
-                    })],
-                },
-                primitive: primitive_state(),
-                depth_stencil: None,
-                multisample: wgpu::MultisampleState::default(),
-                fragment: Some(wgpu::FragmentState {
-                    module: &self.shader,
-                    entry_point: Some("fs_main"),
-                    compilation_options: wgpu::PipelineCompilationOptions {
-                        constants: &constants,
-                        ..Default::default()
-                    },
-                    targets: &[Some(wgpu::ColorTargetState {
-                        format: TARGET_FORMAT,
-                        blend: Some(blend),
-                        write_mask: if write_alpha {
-                            wgpu::ColorWrites::ALL
-                        } else {
-                            wgpu::ColorWrites::COLOR
-                        },
-                    })],
-                }),
-                cache: None,
-            })
+            crate::wgpu::pipelines::layout::quad_render_pipeline(
+                &ctx.device,
+                label,
+                &self.layout,
+                &self.shader,
+                &constants,
+                Some(blend),
+                write_mask,
+            )
         })?;
         self.merge_pipelines[index] = Some(pipeline);
         self.total_pipelines_created += 1;

@@ -1,32 +1,10 @@
 use crate::layer::EngineValue;
 pub(super) fn esc_str(out: &mut String, s: &str) {
-    out.push('"');
-    for ch in s.chars() {
-        match ch {
-            '"' => out.push_str("\\\""),
-            '\\' => out.push_str("\\\\"),
-            '\n' => out.push_str("\\n"),
-            '\r' => out.push_str("\\r"),
-            '\t' => out.push_str("\\t"),
-            c if (c as u32) < 0x20 => out.push_str(&format!("\\u{:04x}", c as u32)),
-            c => out.push(c),
-        }
-    }
-    out.push('"');
+    yu_format::json::write_string(out, s);
 }
 
 pub(super) fn esc_bytes(out: &mut String, b: &[u8]) {
-    out.push('"');
-    for &x in b {
-        match x {
-            b'"' => out.push_str("\\\""),
-            b'\\' => out.push_str("\\\\"),
-            b'\n' => out.push_str("\\n"),
-            0x20..=0x7e => out.push(x as char),
-            _ => out.push_str(&format!("\\u{:04x}", x)),
-        }
-    }
-    out.push('"');
+    yu_model::json::push_json_bytes(out, b);
 }
 
 pub fn fmt_f64(v: f64) -> String {

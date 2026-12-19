@@ -16,7 +16,7 @@ use yu_vfs::Codec;
 use yu_vfs::MemSource;
 
 use crate::support::copy;
-use crate::support::test_renderer;
+use crate::support::try_test_renderer;
 
 #[test]
 fn warm_budget_covers_off_default_saturation_and_overflow() {
@@ -33,7 +33,9 @@ fn warm_budget_covers_off_default_saturation_and_overflow() {
 
 #[test]
 fn warm_upload_off_and_oversize_skip_real_requests() {
-    let mut renderer = test_renderer();
+    let Some(mut renderer) = try_test_renderer() else {
+        return;
+    };
     renderer.textures.set_prefetch_enabled(true);
     renderer.tuning.warm_upload_budget_us = 0;
     renderer.queue_warm_uploads(vec![b"asset".to_vec()]);
@@ -51,10 +53,9 @@ fn warm_upload_off_and_oversize_skip_real_requests() {
 
 #[test]
 fn copy_keeps_group_pixels_after_group_is_redrawn() {
-    if !yu_render::wgpu::gpu_adapter_available() {
+    let Some(mut renderer) = try_test_renderer() else {
         return;
-    }
-    let mut renderer = test_renderer();
+    };
     let mut frame = CompositorFrame::new(1, Viewport::new(4, 2));
     let group = LayerId::new("group");
     let red = [255, 0, 0, 255];
@@ -80,10 +81,9 @@ fn copy_keeps_group_pixels_after_group_is_redrawn() {
 
 #[test]
 fn copy_keeps_deferred_crop_after_same_size_asset_update() {
-    if !yu_render::wgpu::gpu_adapter_available() {
+    let Some(mut renderer) = try_test_renderer() else {
         return;
-    }
-    let mut renderer = test_renderer();
+    };
     renderer.set_defer_snapshots(true);
     let mut frame = CompositorFrame::new(1, Viewport::new(4, 2));
     let key = b"live";
@@ -123,10 +123,9 @@ fn copy_keeps_deferred_crop_after_same_size_asset_update() {
 
 #[test]
 fn copy_keeps_pixels_after_same_size_asset_update() {
-    if !yu_render::wgpu::gpu_adapter_available() {
+    let Some(mut renderer) = try_test_renderer() else {
         return;
-    }
-    let mut renderer = test_renderer();
+    };
     let mut frame = CompositorFrame::new(1, Viewport::new(4, 2));
     let key = b"live";
     let red = [255, 0, 0, 255];
@@ -152,9 +151,6 @@ fn copy_keeps_pixels_after_same_size_asset_update() {
 
 #[test]
 fn warm_uploads_refill_after_worker_queue_saturates() {
-    if !yu_render::wgpu::gpu_adapter_available() {
-        return;
-    }
     let mut png = Vec::new();
     let mut encoder = rusty_png::Encoder::new(&mut png, 1, 1);
     encoder.set_color(rusty_png::ColorType::Rgba);
@@ -169,7 +165,9 @@ fn warm_uploads_refill_after_worker_queue_saturates() {
     }
     let mut textures = TextureStore::new(Box::new(source), Codec::Cp932, vec![yu_gfx::ImageFormat::Png]);
     textures.set_prefetch_enabled(true);
-    let mut renderer = WgpuRenderer::new(textures).unwrap();
+    let Some(mut renderer) = crate::support::try_test_renderer_with(textures) else {
+        return;
+    };
     renderer.queue_warm_uploads(keys.clone());
     let mut frame = CompositorFrame::new(0, Viewport::new(4, 1));
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);

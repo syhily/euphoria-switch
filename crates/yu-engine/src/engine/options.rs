@@ -58,7 +58,7 @@ pub struct EngineOptions {
     pub save_root: Option<std::path::PathBuf>,
     pub math3d_position_scale: Option<f64>,
     pub gpu_context: Option<yu_render::wgpu::GpuContext>,
-    pub font_bytes: Vec<Vec<u8>>,
+    pub font_bytes: Vec<std::sync::Arc<Vec<u8>>>,
     pub warm_text: bool,
     pub render: bool,
     pub tuning: yu_render::core::RenderTuning,

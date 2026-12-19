@@ -1,4 +1,3 @@
-#![allow(clippy::result_large_err)]
 #![forbid(unsafe_code)]
 
 pub mod error;

@@ -174,6 +174,8 @@ impl Rasterizer {
                 let slot = face.glyph();
                 let outline = &slot.raw().outline as *const ffi::FT_Outline as *mut ffi::FT_Outline;
                 let strength = ffi::FT_Pos::from(params.sy) * 64 / 24;
+                // SAFETY: FreeType permits in-place outline emboldening on a freshly loaded outline glyph slot before
+                // rendering.
                 let error = unsafe { ffi::FT_Outline_Embolden(outline, strength) };
                 if error != ffi::FT_Err_Ok {
                     return Err(ft_error("embolden glyph", error.into()));
@@ -258,6 +260,7 @@ fn copy_gray_bitmap(bitmap: freetype::Bitmap) -> Result<(u32, u32, Vec<u8>), Dia
     }
     let mut coverage = vec![0; width as usize * height as usize];
     for y in 0..height as usize {
+        // SAFETY: FreeType renders width x height pixels into rows spaced by abs(pitch) bytes.
         let src = unsafe { std::slice::from_raw_parts(raw.buffer.offset(y as isize * pitch as isize), width as usize) };
         coverage[y * width as usize..(y + 1) * width as usize].copy_from_slice(src);
     }

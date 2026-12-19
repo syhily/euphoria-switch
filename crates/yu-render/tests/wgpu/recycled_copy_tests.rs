@@ -15,14 +15,13 @@ use yu_gfx::Viewport;
 use yu_render::wgpu::textures::Vertex;
 
 use crate::support::copy;
-use crate::support::test_renderer;
+use crate::support::try_test_renderer;
 
 #[test]
 fn recycled_copy_clears_uncovered_pixels() {
-    if !yu_render::wgpu::gpu_adapter_available() {
+    let Some(mut renderer) = try_test_renderer() else {
         return;
-    }
-    let mut renderer = test_renderer();
+    };
     renderer.set_defer_snapshots(false);
     let mut frame = CompositorFrame::new(0, Viewport::new(4, 1));
     frame.clear = Clear::explicit([255, 0, 0, 255]);
@@ -76,10 +75,9 @@ fn recycled_copy_clears_uncovered_pixels() {
 
 #[test]
 fn deferred_crops_share_only_identical_pixels() {
-    if !yu_render::wgpu::gpu_adapter_available() {
+    let Some(mut renderer) = try_test_renderer() else {
         return;
-    }
-    let mut renderer = test_renderer();
+    };
     renderer.set_defer_snapshots(true);
     let mut frame = CompositorFrame::new(0, Viewport::new(4, 1));
     frame.clear = Clear::explicit([255, 0, 0, 255]);
@@ -116,10 +114,9 @@ fn deferred_crops_share_only_identical_pixels() {
 
 #[test]
 fn screen_copies_freeze_before_redraw_and_resize() {
-    if !yu_render::wgpu::gpu_adapter_available() {
+    let Some(mut renderer) = try_test_renderer() else {
         return;
-    }
-    let mut renderer = test_renderer();
+    };
     let mut reader = renderer.snapshot_source();
     let mut frame = CompositorFrame::new(0, Viewport::new(8, 4));
     let red = [255, 0, 0, 255];

@@ -42,7 +42,7 @@ pub fn apply_patch_font(opts: &mut EngineOptions, font: &crate::patch::PatchFont
     })?;
     if !font.force {
         if !font_bytes_has_family(opts, &family) {
-            opts.font_bytes.push(bytes);
+            opts.font_bytes.push(std::sync::Arc::new(bytes));
         }
         log::info!(
             target: "yu-font",
@@ -54,7 +54,7 @@ pub fn apply_patch_font(opts: &mut EngineOptions, font: &crate::patch::PatchFont
     match host_font_family(opts) {
         None => {
             let index = opts.font_bytes.len();
-            opts.font_bytes.push(bytes);
+            opts.font_bytes.push(std::sync::Arc::new(bytes));
             opts.font = FontChoice::HostFont(index);
             opts.font_lock = true;
             log::info!(
@@ -65,7 +65,7 @@ pub fn apply_patch_font(opts: &mut EngineOptions, font: &crate::patch::PatchFont
         }
         Some(chosen) if same_font_family(&chosen, &family) => {
             if !font_bytes_has_family(opts, &family) {
-                opts.font_bytes.push(bytes);
+                opts.font_bytes.push(std::sync::Arc::new(bytes));
             }
             opts.font_lock = true;
             log::info!(
@@ -83,7 +83,7 @@ pub fn apply_patch_font(opts: &mut EngineOptions, font: &crate::patch::PatchFont
         }
         Some(chosen) => {
             let index = opts.font_bytes.len();
-            opts.font_bytes.push(bytes);
+            opts.font_bytes.push(std::sync::Arc::new(bytes));
             opts.font = FontChoice::HostFont(index);
             opts.font_lock = true;
             log::warn!(

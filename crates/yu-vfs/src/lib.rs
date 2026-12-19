@@ -1,12 +1,10 @@
-#![allow(clippy::result_large_err)]
-
 pub mod dir;
 pub mod disk;
 pub mod encoding;
 pub mod key;
 pub mod mem;
 pub mod mount;
-pub mod tree;
+mod tree;
 pub mod ypf;
 
 pub use dir::DirSource;

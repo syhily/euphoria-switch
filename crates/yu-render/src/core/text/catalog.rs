@@ -132,7 +132,7 @@ impl TextComposer {
         out
     }
 
-    pub fn add_font_bytes(&mut self, bytes: &[Vec<u8>]) {
+    pub fn add_font_bytes(&mut self, bytes: &[std::sync::Arc<Vec<u8>>]) {
         self.host_font_bytes.extend(bytes.iter().cloned());
         self.rebuild_source();
     }

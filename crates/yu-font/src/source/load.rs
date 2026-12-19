@@ -1,4 +1,5 @@
 use std::collections::HashMap;
+use std::sync::Arc;
 use std::sync::Mutex;
 
 use yu_diag::Boundary;
@@ -13,10 +14,11 @@ use crate::source::FontSource;
 use crate::source::normalize_name;
 use crate::source::source_path_of;
 impl FontSource {
-    pub fn from_bytes(bytes: Vec<u8>, origin: FaceOrigin) -> Result<Self, Diag> {
+    pub fn from_bytes(bytes: impl Into<Arc<Vec<u8>>>, origin: FaceOrigin) -> Result<Self, Diag> {
+        let bytes: Arc<Vec<u8>> = bytes.into();
         let mut db = fontdb::Database::new();
         let before = db.len();
-        db.load_font_data(bytes);
+        db.load_font_source(fontdb::Source::Binary(bytes));
         if db.len() == before {
             return Err(
                 Diag::fatal(code::font::BAD_FACE, Boundary::Data).with_detail("font bytes contain no sfnt/TTC face")
@@ -77,11 +79,11 @@ impl FontSource {
 }
 
 impl FontSource {
-    pub fn load_with_extra_bytes(extra: &[Vec<u8>]) -> Result<Self, Diag> {
+    pub fn load_with_extra_bytes(extra: &[Arc<Vec<u8>>]) -> Result<Self, Diag> {
         let mut db = fontdb::Database::new();
         db.load_system_fonts();
         for bytes in extra {
-            db.load_font_data(bytes.clone());
+            db.load_font_source(fontdb::Source::Binary(bytes.clone()));
         }
         if db.is_empty() {
             return Err(Self::empty_source_error());

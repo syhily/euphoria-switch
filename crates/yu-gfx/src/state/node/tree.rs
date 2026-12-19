@@ -1,16 +1,12 @@
-use std::collections::BTreeMap;
 use std::collections::BTreeSet;
 use std::rc::Rc;
 
 use yu_model::event::ArgValue;
 
-use crate::layer::BlendMode;
 use crate::layer::Layer;
 use crate::layer::LayerId;
 use crate::layer::LayerKind;
-use crate::layer::LayerStatus;
 use crate::layer::SizeU32;
-use crate::layer::TextureRef;
 use crate::path;
 use crate::state::GfxState;
 use crate::state::node::Node;
@@ -87,32 +83,10 @@ impl GfxState {
         let layer = Layer {
             id: w0.clone(),
             seq: self.next_seq(),
-            z: 0,
-            alpha: 256,
-            pending_alpha: 0,
-            pending_alpha_dirty: false,
-            blend: BlendMode::Normal,
-            visible: true,
-            pending_visible: false,
-            pending_visible_dirty: false,
             kind: LayerKind::Group {
                 size: Some(viewport_to_size(self.config.viewport)),
             },
-            texture: TextureRef::None,
-            display_rect: None,
-            fill: None,
-            parts: Vec::new(),
-            transform: Default::default(),
-            mask: None,
-            transition: None,
-            clip: None,
-            tex: 0,
-            alpha_aware: false,
-            movie: None,
-            status: LayerStatus::Executable,
-            texture_status: LayerStatus::Executable,
-            param_status: LayerStatus::Executable,
-            extra: BTreeMap::new(),
+            ..Default::default()
         };
         *self.frame_order.get_mut() = None;
         self.roots.insert(w0.clone());
@@ -146,30 +120,8 @@ impl GfxState {
         let layer = Layer {
             id: path.clone(),
             seq: self.next_seq(),
-            z: 0,
-            alpha: 256,
-            pending_alpha: 0,
-            pending_alpha_dirty: false,
-            blend: BlendMode::Normal,
-            visible: true,
-            pending_visible: false,
-            pending_visible_dirty: false,
             kind: LayerKind::Group { size: None },
-            texture: TextureRef::None,
-            display_rect: None,
-            fill: None,
-            parts: Vec::new(),
-            transform: Default::default(),
-            mask: None,
-            transition: None,
-            clip: None,
-            tex: 0,
-            alpha_aware: false,
-            movie: None,
-            status: LayerStatus::Executable,
-            texture_status: LayerStatus::Executable,
-            param_status: LayerStatus::Executable,
-            extra: BTreeMap::new(),
+            ..Default::default()
         };
         self.insert_node(path, layer);
     }

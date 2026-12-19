@@ -66,46 +66,8 @@ pub(crate) fn resolve_target_base(
         return Err(code_diag("gfx.imageop.target.group"));
     }
 
-    let recorded_texture = if layer.is_none() {
-        recorded.map(|base| &base.texture)
-    } else {
-        None
-    };
-    let live = layer
-        .map(|layer| &layer.texture)
-        .filter(|texture| !matches!(texture, TextureRef::None));
-    let texture = if let Some(recorded_texture) = recorded_texture {
-        recorded_texture
-    } else {
-        match (live, fallback) {
-            (Some(live), Some(fallback)) if *live != *fallback => fallback,
-            (Some(live), _) => live,
-            (None, Some(fallback)) => fallback,
-            (None, None) => {
-                return Err(if layer.is_some() {
-                    code_diag("gfx.imageop.texture.none")
-                } else {
-                    code_diag("gfx.imageop.target.unsupported")
-                });
-            }
-        }
-    };
-    let fill = if layer.is_some() {
-        layer.and_then(|layer| layer.fill)
-    } else {
-        recorded.and_then(|base| base.fill)
-    };
-    let explicit_size = solid_size.or_else(|| {
-        if layer.is_some() {
-            layer
-                .and_then(|layer| layer.image_size())
-                .map(|size| (size.width, size.height))
-        } else {
-            recorded
-                .and_then(|base| base.size)
-                .map(|size| (size.width, size.height))
-        }
-    });
+    let (texture, fill, explicit_size) =
+        crate::core::texture::select_base_texture(layer, fallback, recorded, solid_size)?;
     match texture {
         TextureRef::Snapshot(copy_id) if targets.snapshot(*copy_id).is_none() => {
             if let Some(content) = targets.snapshot_content(*copy_id) {

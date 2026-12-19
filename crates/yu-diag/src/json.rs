@@ -4,7 +4,7 @@ use std::fmt::Write as _;
 use parser::Parser;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Json {
+pub(crate) enum Json {
     Null,
     Bool(bool),
     Int(i64),
@@ -13,7 +13,7 @@ pub enum Json {
     Obj(Vec<(String, Json)>),
 }
 
-pub fn write_string(out: &mut String, s: &str) {
+pub(crate) fn write_string(out: &mut String, s: &str) {
     out.push('"');
     for ch in s.chars() {
         match ch {
@@ -33,7 +33,7 @@ pub fn write_string(out: &mut String, s: &str) {
     out.push('"');
 }
 
-pub fn write_bytes(out: &mut String, bytes: &[u8]) {
+pub(crate) fn write_bytes(out: &mut String, bytes: &[u8]) {
     out.push('"');
     for &b in bytes {
         match b {
@@ -48,7 +48,7 @@ pub fn write_bytes(out: &mut String, bytes: &[u8]) {
     out.push('"');
 }
 
-pub fn bytes_from_string(s: &str) -> Result<Vec<u8>, String> {
+pub(crate) fn bytes_from_string(s: &str) -> Result<Vec<u8>, String> {
     let mut out = Vec::with_capacity(s.len());
     for ch in s.chars() {
         let code = ch as u32;
@@ -60,7 +60,7 @@ pub fn bytes_from_string(s: &str) -> Result<Vec<u8>, String> {
     Ok(out)
 }
 
-pub fn parse(input: &str) -> Result<Json, String> {
+pub(crate) fn parse(input: &str) -> Result<Json, String> {
     let mut p = Parser {
         bytes: input.as_bytes(),
         src: input,
@@ -74,11 +74,11 @@ pub fn parse(input: &str) -> Result<Json, String> {
     Ok(v)
 }
 
-pub fn get<'a>(obj: &'a [(String, Json)], key: &str) -> Option<&'a Json> {
+pub(crate) fn get<'a>(obj: &'a [(String, Json)], key: &str) -> Option<&'a Json> {
     obj.iter().find(|(k, _)| k == key).map(|(_, v)| v)
 }
 
-pub fn as_obj(v: &Json) -> Result<&[(String, Json)], String> {
+pub(crate) fn as_obj(v: &Json) -> Result<&[(String, Json)], String> {
     match v {
         Json::Obj(o) => Ok(o),
         other => Err(format!("expected object, got {other:?}")),
@@ -92,7 +92,7 @@ pub(crate) fn as_arr(v: &Json) -> Result<&[Json], String> {
     }
 }
 
-pub fn as_str(v: &Json) -> Result<&str, String> {
+pub(crate) fn as_str(v: &Json) -> Result<&str, String> {
     match v {
         Json::Str(s) => Ok(s),
         other => Err(format!("expected string, got {other:?}")),

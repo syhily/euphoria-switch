@@ -14,9 +14,19 @@ use yu_render::wgpu::WgpuRenderer;
 use yu_vfs::Codec;
 use yu_vfs::MemSource;
 
-pub(crate) fn test_renderer() -> WgpuRenderer {
-    let textures = TextureStore::new(Box::new(MemSource::new(Codec::Cp932)), Codec::Cp932, Vec::new());
-    WgpuRenderer::new(textures).unwrap()
+pub(crate) fn try_test_renderer() -> Option<WgpuRenderer> {
+    try_test_renderer_with(TextureStore::new(
+        Box::new(MemSource::new(Codec::Cp932)),
+        Codec::Cp932,
+        Vec::new(),
+    ))
+}
+
+pub(crate) fn try_test_renderer_with(textures: TextureStore) -> Option<WgpuRenderer> {
+    if !yu_render::wgpu::gpu_adapter_available() {
+        return None;
+    }
+    WgpuRenderer::new(textures).ok()
 }
 
 pub(crate) fn copy(id: u64) -> Pass {

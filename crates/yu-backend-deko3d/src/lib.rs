@@ -1,4 +1,5 @@
 #![cfg(not(test))]
+#![allow(clippy::undocumented_unsafe_blocks)]
 
 use wgpu_hal as hal;
 use wgpu_types as wgt;

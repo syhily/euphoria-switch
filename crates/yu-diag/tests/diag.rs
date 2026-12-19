@@ -52,3 +52,27 @@ fn rejects_malformed_json() {
     assert!(Diag::from_json_line("{\"code\":\"x\"}").is_err());
     assert!(Diag::from_json_line("not json").is_err());
 }
+
+#[test]
+fn malformed_unicode_escapes_never_panic() {
+    let cases = [
+        r#"{"code":"x","severity":"Fatal","boundary":"Data","where":{"kind":"none"},"detail":"\u中文","causes":[]}"#,
+        r#"{"code":"x","severity":"Fatal","boundary":"Data","where":{"kind":"none"},"detail":"\uéX","causes":[]}"#,
+        r#"{"code":"x","severity":"Fatal","boundary":"Data","where":{"kind":"none"},"detail":"\ud800x","causes":[]}"#,
+        r#"{"code":"x","severity":"Fatal","boundary":"Data","where":{"kind":"none"},"detail":"\udc00","causes":[]}"#,
+    ];
+    for c in cases {
+        assert!(Diag::from_json_line(c).is_err(), "expected Err for {c}");
+    }
+}
+
+#[test]
+fn non_ascii_detail_and_data_path_roundtrip() {
+    let diag = Diag::recoverable("test.path", yu_diag::Boundary::Data)
+        .at_data(vec![0x00, 0x1f, b'"', b'\\', 0x7f, 0x80, 0xe9, 0xff], 42)
+        .with_detail("路径 テスト \"quoted\"\n\u{8}\u{c}\u{7f}");
+    let line = diag.to_json_line();
+    let back = Diag::from_json_line(&line).unwrap();
+    assert_eq!(diag, back);
+    assert_eq!(line, back.to_json_line());
+}

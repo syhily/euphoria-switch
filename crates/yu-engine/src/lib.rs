@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-#![allow(clippy::result_large_err)]
 
 pub mod capture;
 pub mod engine;
@@ -12,7 +11,7 @@ pub mod identity;
 pub mod keys;
 pub mod math3d_scale;
 pub mod movie;
-pub mod output;
+mod output;
 pub mod patch;
 pub mod project;
 pub mod sha;

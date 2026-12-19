@@ -20,7 +20,11 @@ extern "C" fn sysconf(name: c_int) -> c_long {
     }
     if PROCESSOR_COUNT_QUERIES.contains(&name) {
         let mut mask = 0u64;
-        return if unsafe { svcGetInfo(&mut mask, INFO_TYPE_CORE_MASK, CURRENT_PROCESS, 0) } != 0 {
+        return if unsafe {
+            // SAFETY: mask is valid u64 stack storage and svcGetInfo id0=InfoType_CoreMask is a read-only Horizon SVC.
+            svcGetInfo(&mut mask, INFO_TYPE_CORE_MASK, CURRENT_PROCESS, 0)
+        } != 0
+        {
             1
         } else {
             c_long::from(mask.count_ones())

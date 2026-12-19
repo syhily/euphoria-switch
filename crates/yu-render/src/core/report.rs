@@ -15,7 +15,7 @@ pub struct SkippedOp {
     pub count: u32,
 }
 
-#[cfg(feature = "backend-wgpu")]
+#[cfg(any(feature = "backend-soft", feature = "backend-wgpu"))]
 pub(crate) fn code_diag(code: &'static str) -> Diag {
     Diag::recoverable(code, yu_diag::Boundary::Domain)
 }

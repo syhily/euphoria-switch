@@ -26,8 +26,11 @@ struct Start {
 }
 
 fn set_thread_pointer() {
+    // SAFETY: // SAFETY: __aarch64_read_tp reads the current thread pointer in the caller thread context.
     let pointer = unsafe { __aarch64_read_tp() };
     unsafe {
+        // SAFETY: // SAFETY: libnx pthread wrapper sets tpidr_el0 to the thread TLS pointer so SVC/errno accessors use
+        // the right TLS.
         asm!(
             "msr tpidr_el0, {0}",
             in(reg) pointer,
@@ -37,6 +40,8 @@ fn set_thread_pointer() {
 }
 
 extern "C" fn trampoline(opaque: *mut c_void) -> *mut c_void {
+    // SAFETY: // SAFETY: opaque is the unique pointer from Box::into_raw in __wrap_pthread_create owned solely by this
+    // trampoline.
     let start = unsafe { Box::from_raw(opaque.cast::<Start>()) };
     set_thread_pointer();
     (start.start)(start.argument)
@@ -50,8 +55,10 @@ extern "C" fn __wrap_pthread_create(
     argument: *mut c_void,
 ) -> libc::c_int {
     let context = Box::into_raw(Box::new(Start { start, argument }));
+    // SAFETY: // SAFETY: context is heap-allocated and its ownership transfers to trampoline on success.
     let result = unsafe { __real_pthread_create(thread, attribute, trampoline, context.cast()) };
     if result != 0 {
+        // SAFETY: // SAFETY: pthread_create failed so trampoline will never run and context has not been reclaimed.
         unsafe { drop(Box::from_raw(context)) };
     }
     result
@@ -59,6 +66,7 @@ extern "C" fn __wrap_pthread_create(
 
 extern "C" fn exit_through_applet() {
     unsafe {
+        // SAFETY: __nx_applet_exit_mode is libnx global exit state set at process atexit teardown before __libnx_exit.
         __nx_applet_exit_mode = 1;
         __libnx_exit(0);
     }
@@ -66,6 +74,7 @@ extern "C" fn exit_through_applet() {
 
 extern "C" fn main_thread_pointer() {
     set_thread_pointer();
+    // SAFETY: exit_through_applet is an extern "C" function with static lifetime.
     unsafe { libc::atexit(exit_through_applet) };
 }
 

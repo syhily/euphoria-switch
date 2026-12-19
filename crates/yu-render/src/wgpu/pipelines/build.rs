@@ -9,10 +9,8 @@ use crate::wgpu::ScaleFilter;
 use crate::wgpu::device::GpuContext;
 use crate::wgpu::device::code;
 use crate::wgpu::pipelines::PipelineCache;
-use crate::wgpu::pipelines::TARGET_FORMAT;
 use crate::wgpu::pipelines::blend_state;
 use crate::wgpu::pipelines::src_mode;
-use crate::wgpu::textures::Vertex;
 impl PipelineCache {
     pub fn prewarm(&mut self, ctx: &GpuContext) {
         let mut failures = 0u32;
@@ -175,65 +173,15 @@ impl PipelineCache {
             format!("yu-backend-wgpu blend {}", mode.name())
         };
         let pipeline = ctx.checked(code::TARGET, "render pipeline", || {
-            ctx.device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-                multiview_mask: None,
-                label: Some(&label),
-                layout: Some(&self.layout),
-                vertex: wgpu::VertexState {
-                    module: &self.shader,
-                    entry_point: Some("vs_main"),
-                    compilation_options: wgpu::PipelineCompilationOptions {
-                        constants: &constants,
-                        ..Default::default()
-                    },
-                    buffers: &[Some(wgpu::VertexBufferLayout {
-                        array_stride: Vertex::SIZE,
-                        step_mode: wgpu::VertexStepMode::Vertex,
-                        attributes: &[
-                            wgpu::VertexAttribute {
-                                format: wgpu::VertexFormat::Float32x2,
-                                offset: 0,
-                                shader_location: 0,
-                            },
-                            wgpu::VertexAttribute {
-                                format: wgpu::VertexFormat::Float32x2,
-                                offset: 8,
-                                shader_location: 1,
-                            },
-                            wgpu::VertexAttribute {
-                                format: wgpu::VertexFormat::Float32,
-                                offset: 16,
-                                shader_location: 2,
-                            },
-                        ],
-                    })],
-                },
-                primitive: wgpu::PrimitiveState {
-                    topology: wgpu::PrimitiveTopology::TriangleList,
-                    strip_index_format: None,
-                    front_face: wgpu::FrontFace::Ccw,
-                    cull_mode: None,
-                    unclipped_depth: false,
-                    polygon_mode: wgpu::PolygonMode::Fill,
-                    conservative: false,
-                },
-                depth_stencil: None,
-                multisample: wgpu::MultisampleState::default(),
-                fragment: Some(wgpu::FragmentState {
-                    module: &self.shader,
-                    entry_point: Some("fs_main"),
-                    compilation_options: wgpu::PipelineCompilationOptions {
-                        constants: &constants,
-                        ..Default::default()
-                    },
-                    targets: &[Some(wgpu::ColorTargetState {
-                        format: TARGET_FORMAT,
-                        blend: Some(blend),
-                        write_mask: wgpu::ColorWrites::ALL,
-                    })],
-                }),
-                cache: None,
-            })
+            crate::wgpu::pipelines::layout::quad_render_pipeline(
+                &ctx.device,
+                &label,
+                &self.layout,
+                &self.shader,
+                &constants,
+                Some(blend),
+                wgpu::ColorWrites::ALL,
+            )
         })?;
         if src_override.is_some() {
             self.normal_pixel_pipeline = Some(pipeline);

@@ -1,11 +1,10 @@
 #![deny(unsafe_code)]
-#![allow(clippy::result_large_err)]
 
-pub mod acm;
+mod acm;
 pub mod decode;
 pub mod error;
-pub mod host;
-pub mod loader;
+mod host;
+mod loader;
 pub mod meta;
 pub mod mixer;
 pub mod movie;

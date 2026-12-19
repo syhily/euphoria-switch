@@ -1,7 +1,6 @@
 use crate::export::scenarios::clean_line;
 use crate::export::scenarios::literals::decode_text;
 use crate::export::scenarios::split_leading_command;
-#[allow(unused_assignments)]
 pub(crate) fn extract_scenario_lines(
     bytes: &[u8],
     codec: yu_format::Codec,
@@ -16,7 +15,7 @@ pub(crate) fn extract_scenario_lines(
     let mut label = String::new();
     for raw in bytes.split(|b| *b == b'\n') {
         line_no += 1;
-        let mut line_seq = 0u32;
+        let line_start = out.len();
         let raw = raw.strip_suffix(b"\r").unwrap_or(raw);
         let (line, invalid) = decode_text(codec, tunnel, raw);
         let cleaned = clean_line(&line, &mut in_block);
@@ -35,14 +34,13 @@ pub(crate) fn extract_scenario_lines(
             }
             out.push((
                 line_no,
-                line_seq,
+                (out.len() - line_start) as u32,
                 scene.clone(),
                 label.clone(),
                 "macro".to_string(),
                 upper,
                 text,
             ));
-            line_seq += 1;
             line_units += 1;
         }
         if line_units == 0 {
@@ -52,14 +50,13 @@ pub(crate) fn extract_scenario_lines(
                 if let Some(text) = text {
                     out.push((
                         line_no,
-                        line_seq,
+                        (out.len() - line_start) as u32,
                         scene.clone(),
                         label.clone(),
                         "text".to_string(),
                         command.unwrap_or_else(|| "-".to_string()),
                         text,
                     ));
-                    line_seq += 1;
                     line_units += 1;
                 }
             }

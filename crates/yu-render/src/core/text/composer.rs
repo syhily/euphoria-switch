@@ -58,7 +58,7 @@ pub struct TextComposer {
 
     pub(super) tuning: RenderTuning,
 
-    pub(super) host_font_bytes: Vec<Vec<u8>>,
+    pub(super) host_font_bytes: Vec<std::sync::Arc<Vec<u8>>>,
 
     pub(super) cache_clock: u64,
 

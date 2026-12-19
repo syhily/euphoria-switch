@@ -207,7 +207,7 @@ fn push_indent(out: &mut String, indent: usize) {
     }
 }
 
-fn write_string(out: &mut String, text: &str) {
+pub fn write_string(out: &mut String, text: &str) {
     out.push('"');
     for ch in text.chars() {
         match ch {

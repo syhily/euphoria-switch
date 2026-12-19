@@ -84,6 +84,8 @@ pub fn src_format(fmt_chunk: &[u8]) -> Vec<u8> {
 
 pub fn suggest_pcm_format(src: &[u8], name: &[u8]) -> Result<WinFormat, Diag> {
     let mut dst = WinFormat::PCM_ZEROED;
+    // SAFETY: src/dst point to valid WinFormat buffers of their declared byte sizes and driver handle is null for
+    // system search.
     let rc = unsafe {
         acmFormatSuggest(
             std::ptr::null_mut(),
@@ -107,6 +109,7 @@ pub fn suggest_pcm_format(src: &[u8], name: &[u8]) -> Result<WinFormat, Diag> {
 
 pub fn convert(src: &[u8], dst: &[u8], data: &[u8]) -> Result<Vec<u8>, Diag> {
     let mut has: Hacmstream = std::ptr::null_mut();
+    // SAFETY: src and dst format structs live through the call and has points to valid writable handle storage.
     let rc = unsafe {
         acmStreamOpen(
             &mut has,
@@ -128,6 +131,7 @@ pub fn convert(src: &[u8], dst: &[u8], data: &[u8]) -> Result<Vec<u8>, Diag> {
     let result = stream_convert(has, data);
 
     unsafe {
+        // SAFETY: has was successfully opened by acmStreamOpen above and is closed exactly once here.
         let _ = acmStreamClose(has, 0);
     }
     result
@@ -135,6 +139,7 @@ pub fn convert(src: &[u8], dst: &[u8], data: &[u8]) -> Result<Vec<u8>, Diag> {
 
 fn stream_convert(has: Hacmstream, data: &[u8]) -> Result<Vec<u8>, Diag> {
     let mut out_size: u32 = 0;
+    // SAFETY: has is a valid open ACM stream handle and out_size points to stack storage.
     let rc = unsafe { acmStreamSize(has, data.len() as u32, &mut out_size, 0) };
     if rc != 0 {
         return Err(error::recoverable(
@@ -157,6 +162,8 @@ fn stream_convert(has: Hacmstream, data: &[u8]) -> Result<Vec<u8>, Diag> {
         dw_dst_user: 0,
         dw_reserved_driver: [0; 10],
     };
+    // SAFETY: header references non-null src/data and out buffers sized to cb_src_length/cb_dst_length for the stream
+    // duration.
     let rc = unsafe { acmStreamPrepareHeader(has, &mut header, 0) };
     if rc != 0 {
         return Err(error::recoverable(
@@ -164,6 +171,8 @@ fn stream_convert(has: Hacmstream, data: &[u8]) -> Result<Vec<u8>, Diag> {
             format!("acmStreamPrepareHeader failed rc={rc}"),
         ));
     }
+    // SAFETY: header remains prepared and both source and destination buffers stay alive and unmodified during
+    // conversion.
     let rc = unsafe { acmStreamConvert(has, &mut header, 0) };
     let converted = if rc == 0 {
         let used = header.cb_dst_length_used as usize;
@@ -184,6 +193,7 @@ fn stream_convert(has: Hacmstream, data: &[u8]) -> Result<Vec<u8>, Diag> {
     };
 
     unsafe {
+        // SAFETY: header was successfully prepared on this stream handle above and is unprepared once here.
         let _ = acmStreamUnprepareHeader(has, &mut header, 0);
     }
     converted

@@ -1,3 +1,5 @@
+#[cfg(any(feature = "backend-soft", feature = "backend-wgpu"))]
+use yu_gfx::ImageTargetBase;
 mod budget;
 mod decode;
 mod frame;
@@ -274,4 +276,58 @@ pub fn trim_bounds_of(tex: &Texture, mask: i64) -> Option<(u32, u32, u32, u32)> 
         return None;
     }
     Some((left, top, left + new_w - 1, top + new_h - 1))
+}
+
+#[cfg(any(feature = "backend-soft", feature = "backend-wgpu"))]
+pub(crate) type BaseTextureSpec<'a> = (&'a TextureRef, Option<[u8; 4]>, Option<(u32, u32)>);
+
+#[cfg(any(feature = "backend-soft", feature = "backend-wgpu"))]
+pub(crate) fn select_base_texture<'a>(
+    layer: Option<&'a yu_gfx::Layer>,
+    fallback: Option<&'a TextureRef>,
+    recorded: Option<&'a ImageTargetBase>,
+    solid_size: Option<(u32, u32)>,
+) -> Result<BaseTextureSpec<'a>, Diag> {
+    use crate::core::report::code_diag;
+    let recorded_texture = if layer.is_none() {
+        recorded.map(|base| &base.texture)
+    } else {
+        None
+    };
+    let live = layer
+        .map(|layer| &layer.texture)
+        .filter(|texture| !matches!(texture, TextureRef::None));
+    let texture = if let Some(recorded_texture) = recorded_texture {
+        recorded_texture
+    } else {
+        match (live, fallback) {
+            (Some(live), Some(fallback)) if *live != *fallback => fallback,
+            (Some(live), _) => live,
+            (None, Some(fallback)) => fallback,
+            (None, None) => {
+                return Err(if layer.is_some() {
+                    code_diag("gfx.imageop.texture.none")
+                } else {
+                    code_diag("gfx.imageop.target.unsupported")
+                });
+            }
+        }
+    };
+    let fill = if layer.is_some() {
+        layer.and_then(|layer| layer.fill)
+    } else {
+        recorded.and_then(|base| base.fill)
+    };
+    let explicit_size = solid_size.or_else(|| {
+        if layer.is_some() {
+            layer
+                .and_then(|layer| layer.image_size())
+                .map(|size| (size.width, size.height))
+        } else {
+            recorded
+                .and_then(|base| base.size)
+                .map(|size| (size.width, size.height))
+        }
+    });
+    Ok((texture, fill, explicit_size))
 }

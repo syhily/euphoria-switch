@@ -60,7 +60,7 @@ fn main() {
     };
     let fonts = ["MiSans.ttf", "OPPOSans.ttf", "OPPOSerif.ttf"]
         .iter()
-        .map(|name| std::fs::read(format!("switch/fonts/{name}")).expect("font"))
+        .map(|name| std::sync::Arc::new(std::fs::read(format!("switch/fonts/{name}")).expect("font")))
         .collect();
     let options = EngineOptions {
         backend: Backend::Wgpu,

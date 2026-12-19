@@ -72,6 +72,39 @@ pub struct Layer {
     pub extra: BTreeMap<std::rc::Rc<str>, EngineValue>,
 }
 
+impl Default for Layer {
+    fn default() -> Self {
+        Self {
+            id: LayerId(std::sync::Arc::from(&[][..])),
+            seq: 0,
+            z: 0,
+            alpha: 256,
+            pending_alpha: 0,
+            pending_alpha_dirty: false,
+            blend: BlendMode::Normal,
+            visible: true,
+            pending_visible: false,
+            pending_visible_dirty: false,
+            kind: LayerKind::Image { size: None },
+            texture: TextureRef::None,
+            display_rect: None,
+            fill: None,
+            parts: Vec::new(),
+            transform: Transform::default(),
+            mask: None,
+            transition: None,
+            clip: None,
+            tex: 0,
+            alpha_aware: false,
+            movie: None,
+            status: LayerStatus::Executable,
+            texture_status: LayerStatus::Executable,
+            param_status: LayerStatus::Executable,
+            extra: BTreeMap::new(),
+        }
+    }
+}
+
 impl Layer {
     pub fn set_pending_alpha(&mut self, value: i64, relative: bool) {
         let base = if relative { i64::from(self.alpha) } else { 0 };

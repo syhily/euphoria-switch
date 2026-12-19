@@ -25,10 +25,8 @@ const MAX_SAMPLES: usize = RATE as usize * CHANNELS * 900 / 1000;
 
 struct Queue(AudioQueue<i16>);
 
-// rust-sdl2 makes every handle `!Send` so that `SDL_Quit` stays on the thread that called
-// `sdl2::init()`. An `AudioQueue` is only a device id plus a subsystem reference, and SDL's
-// queued-audio entry points (`SDL_QueueAudio`, `SDL_ClearQueuedAudio`, `SDL_CloseAudioDevice`)
-// take the device lock themselves and may be called from any thread.
+// SAFETY: rust-sdl2 marks handles !Send so SDL_Quit stays on the init thread; AudioQueue is a device id whose
+// queued-audio entry points (SDL_QueueAudio, SDL_ClearQueuedAudio, SDL_CloseAudioDevice) lock the device internally.
 unsafe impl Send for Queue {}
 
 struct Mixer {

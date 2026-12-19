@@ -84,7 +84,7 @@ impl Renderer {
         }
     }
 
-    pub(crate) fn add_font_bytes(&mut self, bytes: &[Vec<u8>]) {
+    pub(crate) fn add_font_bytes(&mut self, bytes: &[std::sync::Arc<Vec<u8>>]) {
         match self {
             Renderer::Soft(renderer) => renderer.text_composer().add_font_bytes(bytes),
             Renderer::Wgpu { renderer, check, .. } => {

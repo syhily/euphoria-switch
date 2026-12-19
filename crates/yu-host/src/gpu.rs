@@ -38,7 +38,10 @@ struct NxWindow;
 
 impl NxWindow {
     fn raw() -> Option<NonNull<core::ffi::c_void>> {
-        NonNull::new(unsafe { nwindowGetDefault() })
+        NonNull::new(unsafe {
+            // SAFETY: nwindowGetDefault returns the process singleton nwindow handle owned by libnx.
+            nwindowGetDefault()
+        })
     }
 
     fn size() -> (u32, u32) {
@@ -47,7 +50,10 @@ impl NxWindow {
         };
         let mut width = 1280;
         let mut height = 720;
-        let result = unsafe { nwindowGetDimensions(window.as_ptr(), &mut width, &mut height) };
+        let result = unsafe {
+            // SAFETY: window is a non-null live nwindow handle and width/height point to initialized stack storage.
+            nwindowGetDimensions(window.as_ptr(), &mut width, &mut height)
+        };
         if result == 0 {
             (width.max(1), height.max(1))
         } else {
@@ -60,14 +66,20 @@ impl HasWindowHandle for NxWindow {
     fn window_handle(&self) -> Result<WindowHandle<'_>, HandleError> {
         let window = Self::raw().ok_or(HandleError::Unavailable)?;
         let handle = RawWindowHandle::AndroidNdk(AndroidNdkWindowHandle::new(window));
-        Ok(unsafe { WindowHandle::borrow_raw(handle) })
+        Ok(unsafe {
+            // SAFETY: the underlying libnx nwindow lives for the entire process lifetime.
+            WindowHandle::borrow_raw(handle)
+        })
     }
 }
 
 impl HasDisplayHandle for NxWindow {
     fn display_handle(&self) -> Result<DisplayHandle<'_>, HandleError> {
         let handle = RawDisplayHandle::Android(AndroidDisplayHandle::new());
-        Ok(unsafe { DisplayHandle::borrow_raw(handle) })
+        Ok(unsafe {
+            // SAFETY: AndroidDisplayHandle carries no borrowed resources beyond the process display.
+            DisplayHandle::borrow_raw(handle)
+        })
     }
 }
 

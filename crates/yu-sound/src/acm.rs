@@ -4,9 +4,8 @@
 mod windows;
 
 #[cfg(windows)]
-pub use windows::convert;
 #[cfg(windows)]
-pub use windows::decode_acm_wave;
+pub(crate) use windows::decode_acm_wave;
 use yu_diag::Diag;
 
 #[cfg(windows)]
@@ -54,21 +53,13 @@ impl WinFormat {
 }
 
 #[cfg(not(windows))]
-pub fn decode_acm_wave(name: &[u8], _fmt: &[u8], _data: &[u8]) -> Result<Pcm, Diag> {
+pub(crate) fn decode_acm_wave(name: &[u8], _fmt: &[u8], _data: &[u8]) -> Result<Pcm, Diag> {
     Err(error::recoverable(
         code::DECODE_FAILED,
         format!(
             "non-PCM WAVE ({}) requires win32 ACM (the official 0x422e04 non-PCM branch); this platform has no MSACM32, aligned with the load-failure path",
             String::from_utf8_lossy(name)
         ),
-    ))
-}
-
-#[cfg(not(windows))]
-pub fn convert(_src: &[u8], _dst: &[u8], _data: &[u8]) -> Result<Vec<u8>, Diag> {
-    Err(error::recoverable(
-        code::DECODE_FAILED,
-        "win32 ACM is available on Windows hosts only".to_string(),
     ))
 }
 

@@ -62,16 +62,24 @@ pub struct SystemSave;
 
 impl SystemSave {
     pub fn mount() -> Result<Self, u32> {
+        // SAFETY: accountInitialize is a process-global libnx account service init paired with accountExit below.
         let result = unsafe { accountInitialize(ACCOUNT_SERVICE_APPLICATION) };
         if result != 0 {
             return Err(result);
         }
         let mut uid = AccountUid { uid: [0; 2] };
+        // SAFETY: uid is initialized stack storage and account service is initialized.
         let mut result = unsafe { accountGetPreselectedUser(&mut uid) };
         if result != 0 || uid.uid == [0; 2] {
-            result = unsafe { accountTrySelectUserWithoutInteraction(&mut uid, false) };
+            result = unsafe {
+                // SAFETY: uid is initialized stack storage and account service is initialized.
+                accountTrySelectUserWithoutInteraction(&mut uid, false)
+            };
         }
-        unsafe { accountExit() };
+        unsafe {
+            // SAFETY: balances the successful accountInitialize call above.
+            accountExit()
+        };
         if result != 0 {
             return Err(result);
         }
@@ -79,6 +87,7 @@ impl SystemSave {
     }
 
     fn open(uid: AccountUid) -> Result<Self, u32> {
+        // SAFETY: DEVICE is a static NUL-terminated mount point and uid was validated by account selection.
         let result = unsafe { fsdevMountSaveData(DEVICE.as_ptr(), TITLE_ID, uid) };
         if result == 0 {
             return Ok(Self);
@@ -97,10 +106,13 @@ impl SystemSave {
             save_data_space_id: SAVE_DATA_SPACE_ID_USER,
             ..Default::default()
         };
+        // SAFETY: attribute and creation are valid initialized libnx structs and optional value-limit pointer is null
+        // per spec.
         let result = unsafe { fsCreateSaveDataFileSystem(&attribute, &creation, core::ptr::null()) };
         if result != 0 {
             return Err(result);
         }
+        // SAFETY: DEVICE is a static NUL-terminated mount point and creation succeeded for uid above.
         match unsafe { fsdevMountSaveData(DEVICE.as_ptr(), TITLE_ID, uid) } {
             0 => Ok(Self),
             result => Err(result),
@@ -115,6 +127,7 @@ impl SystemSave {
 impl Drop for SystemSave {
     fn drop(&mut self) {
         unsafe {
+            // SAFETY: DEVICE is our mounted save-data mount point and Drop unmounts it once.
             fsdevCommitDevice(DEVICE.as_ptr());
             fsdevUnmountDevice(DEVICE.as_ptr());
         }
@@ -122,6 +135,7 @@ impl Drop for SystemSave {
 }
 
 pub fn commit_save_device() -> Result<(), i32> {
+    // SAFETY: DEVICE is a static NUL-terminated mount point owned by this process.
     let result = unsafe { fsdevCommitDevice(DEVICE.as_ptr()) };
     if result == 0 { Ok(()) } else { Err(result as i32) }
 }

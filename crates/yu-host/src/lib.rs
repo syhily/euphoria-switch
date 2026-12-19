@@ -18,9 +18,24 @@ pub use run::run;
 pub const SWITCH_DATA_ROOT: &str = "sdmc:/switch/euphoria/game";
 pub const SWITCH_ROMFS_DATA_ROOT: &str = "romfs:/game";
 pub const SWITCH_SAVE_ROOT: &str = "save:/";
-static FONT_MISANS: &[u8] = include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../switch/fonts/MiSans.ttf"));
-static FONT_OPPOSANS: &[u8] = include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../switch/fonts/OPPOSans.ttf"));
-static FONT_OPPOSERIF: &[u8] = include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../switch/fonts/OPPOSerif.ttf"));
+pub(crate) fn host_fonts() -> [std::sync::Arc<Vec<u8>>; 3] {
+    static FONTS: std::sync::OnceLock<[std::sync::Arc<Vec<u8>>; 3]> = std::sync::OnceLock::new();
+    FONTS
+        .get_or_init(|| {
+            [
+                std::sync::Arc::new(
+                    include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../switch/fonts/MiSans.ttf")).to_vec(),
+                ),
+                std::sync::Arc::new(
+                    include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../switch/fonts/OPPOSans.ttf")).to_vec(),
+                ),
+                std::sync::Arc::new(
+                    include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../switch/fonts/OPPOSerif.ttf")).to_vec(),
+                ),
+            ]
+        })
+        .clone()
+}
 
 #[cfg(target_os = "horizon")]
 pub fn report_error(error: &str) {

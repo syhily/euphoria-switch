@@ -165,8 +165,17 @@ impl Parser<'_> {
         if self.pos + 4 > self.bytes.len() {
             return Err("truncated \\u escape".to_string());
         }
-        let text = &self.src[self.pos..self.pos + 4];
-        let value = u16::from_str_radix(text, 16).map_err(|_| format!("invalid hex in \\u escape: {text}"))?;
+        let bytes = &self.bytes[self.pos..self.pos + 4];
+        let mut value = 0u16;
+        for &b in bytes {
+            let digit = match b {
+                b'0'..=b'9' => b - b'0',
+                b'a'..=b'f' => b - b'a' + 10,
+                b'A'..=b'F' => b - b'A' + 10,
+                _ => return Err(format!("invalid hex byte {b:#04x} in \\u escape at byte {}", self.pos)),
+            };
+            value = (value << 4) | u16::from(digit);
+        }
         self.pos += 4;
         Ok(value)
     }

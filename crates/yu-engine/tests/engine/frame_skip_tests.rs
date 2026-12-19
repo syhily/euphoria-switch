@@ -5,6 +5,9 @@ use yu_test_support::evidence;
 #[test]
 fn skip_reuses_output_and_preserves_the_dirty_frame() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../game");
+    if !root.join("yscfg.dat").is_file() && !root.join("pac").is_dir() {
+        return;
+    }
     let project = Project::discover(&root, None).unwrap();
     let opts = EngineOptions {
         backend: Backend::Soft,
@@ -84,6 +87,9 @@ fn decoder_table_matches_the_real_decoder_on_every_command() {
         }
     };
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../game");
+    if !root.join("yscfg.dat").is_file() && !root.join("pac").is_dir() {
+        return;
+    }
     let project = Project::discover(&root, None).unwrap();
     let opts = EngineOptions {
         backend: Backend::Soft,

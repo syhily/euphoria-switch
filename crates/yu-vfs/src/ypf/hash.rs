@@ -31,11 +31,7 @@ pub(super) fn adler32_xor(data: &[u8], key: u8) -> u32 {
 }
 
 pub fn crc32(data: &[u8]) -> u32 {
-    let mut crc = 0xffff_ffffu32;
-    for &byte in data {
-        crc = CRC32_TABLE[((crc ^ u32::from(byte)) & 0xff) as usize] ^ (crc >> 8);
-    }
-    !crc
+    yu_format::key::crc32(data)
 }
 
 pub(super) fn crc32_xor(data: &[u8], key: u8) -> u32 {

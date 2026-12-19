@@ -1,16 +1,12 @@
 use std::rc::Rc;
 mod ymv;
 
-use std::collections::BTreeMap;
-
 use crate::frame::Clear;
 use crate::frame::ColorSpace;
 use crate::frame::CompositorFrame;
-use crate::layer::BlendMode;
 use crate::layer::Layer;
 use crate::layer::LayerId;
 use crate::layer::LayerKind;
-use crate::layer::LayerStatus;
 use crate::layer::MovieInfo;
 use crate::layer::MovieOverlay;
 use crate::layer::SizeU32;
@@ -63,15 +59,7 @@ impl GfxState {
     pub(crate) fn subtitle_layer_arc(overlay: &SubtitleOverlay) -> Rc<Layer> {
         Rc::new(Layer {
             id: LayerId::new(b":/SUBTITLE"),
-            seq: 0,
             z: i64::MAX,
-            alpha: 256,
-            pending_alpha: 0,
-            pending_alpha_dirty: false,
-            blend: BlendMode::Normal,
-            visible: true,
-            pending_visible: false,
-            pending_visible_dirty: false,
             kind: LayerKind::Image {
                 size: Some(SizeU32 {
                     width: overlay.rect.width.max(1) as u32,
@@ -79,24 +67,12 @@ impl GfxState {
                 }),
             },
             texture: TextureRef::Asset(overlay.asset.clone()),
-            display_rect: None,
-            fill: None,
-            parts: Vec::new(),
             transform: crate::layer::Transform {
                 x: overlay.rect.x as f64,
                 y: overlay.rect.y as f64,
                 affine: Default::default(),
             },
-            mask: None,
-            transition: None,
-            clip: None,
-            tex: 0,
-            alpha_aware: false,
-            movie: None,
-            status: LayerStatus::Executable,
-            texture_status: LayerStatus::Executable,
-            param_status: LayerStatus::Executable,
-            extra: BTreeMap::new(),
+            ..Default::default()
         })
     }
 
@@ -109,15 +85,6 @@ impl GfxState {
         f.color_space = ColorSpace::GammaEncodedSrgb8;
         let layer = Rc::new(Layer {
             id: LayerId::new(b":/MOVIE"),
-            seq: 0,
-            z: 0,
-            alpha: 256,
-            pending_alpha: 0,
-            pending_alpha_dirty: false,
-            blend: BlendMode::Normal,
-            visible: true,
-            pending_visible: false,
-            pending_visible_dirty: false,
             kind: LayerKind::Image {
                 size: Some(SizeU32 {
                     width: overlay.rect.width.max(1) as u32,
@@ -125,24 +92,12 @@ impl GfxState {
                 }),
             },
             texture: TextureRef::Asset(overlay.asset.clone()),
-            display_rect: None,
-            fill: None,
-            parts: Vec::new(),
             transform: crate::layer::Transform {
                 x: overlay.rect.x as f64,
                 y: overlay.rect.y as f64,
                 affine: Default::default(),
             },
-            mask: None,
-            transition: None,
-            clip: None,
-            tex: 0,
-            alpha_aware: false,
-            movie: None,
-            status: LayerStatus::Executable,
-            texture_status: LayerStatus::Executable,
-            param_status: LayerStatus::Executable,
-            extra: BTreeMap::new(),
+            ..Default::default()
         });
         f.layers.push(Rc::clone(&layer));
         let mut pass = Pass::new(PassTarget::Screen);
