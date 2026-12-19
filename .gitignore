@@ -1,5 +1,6 @@
 target/
 /.translation-review/
+/.workbuddy/
 dist/
 .DS_Store
 
