@@ -135,7 +135,7 @@ impl Vm {
         if flag_slot(plan.dimsize_slot) {
             let code = plan.dimsize_code;
             let operand = num(plan.dimsize_slot);
-            let (ty, dims) = self.var_shape(set_var).ok_or_else(|| {
+            let (_ty, dims) = self.var_shape(set_var).ok_or_else(|| {
                 diag::unimplemented(
                     code::rt::VAR_UNDECLARED,
                     Boundary::Script,
@@ -174,13 +174,13 @@ impl Vm {
                     .into());
                 }
             };
-            self.resize_1d(set_var, ty, new_len.max(0) as usize)?;
+            self.store.resize_1d(set_var, new_len.max(0) as usize)?;
             return Ok(StepOutcome::Continue);
         }
         if flag_slot(plan.push_slot) || flag_slot(plan.pop_slot) {
             let push = flag_slot(plan.push_slot);
             let pos = num(if push { plan.push_slot } else { plan.pop_slot }).max(0) as usize;
-            self.shift_1d(set_var, pos, push)?;
+            self.store.shift_1d(set_var, pos, push)?;
             return Ok(StepOutcome::Continue);
         }
 

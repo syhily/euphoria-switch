@@ -20,7 +20,7 @@ case "${EUPHORIA_AOT:-auto}" in
   *) printf 'EUPHORIA_AOT must be auto, 0, or 1.\n' >&2; exit 2 ;;
 esac
 if [ "$AOT" = 1 ]; then
-  cargo run --locked --quiet -p yu-aot -- "$ROOT/game" "$ROOT/target/yu-native.rs"
+  cargo run --locked --quiet -p yu-vm --bin yu-aot -- "$ROOT/game" "$ROOT/target/yu-native.rs"
   export YU_AOT_RS="$ROOT/target/yu-native.rs"
 fi
 cargo build -p yu-host --bin euphoria-switch --release --no-default-features $BUILD_STD "$@"

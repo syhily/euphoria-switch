@@ -18,3 +18,8 @@ path = "src/lib.rs"
 
 [dev-dependencies]
 yu-test-support = { path = "../yu-test-support" }
+
+[[bin]]
+name = "yu-aot"
+path = "src/bin/aot.rs"
+

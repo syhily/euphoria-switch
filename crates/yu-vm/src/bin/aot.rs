@@ -27,7 +27,7 @@ fn main() -> Result<(), String> {
     let vm = Vm::boot(Box::new(source), cfg).map_err(|e| e.to_string())?;
     let profile = match args.next() {
         Some(path) => std::fs::read_to_string(path).map_err(|e| e.to_string())?,
-        None => include_str!("hot.tsv").to_owned(),
+        None => include_str!("aot/hot.tsv").to_owned(),
     };
     let mut counts = std::collections::BTreeMap::new();
     for (i, line) in profile.lines().enumerate() {

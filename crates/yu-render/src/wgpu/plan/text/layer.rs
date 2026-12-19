@@ -1,38 +1,35 @@
-mod gpu;
-
 use std::collections::BTreeMap;
 use std::collections::HashMap;
 use std::rc::Rc;
 
-use gpu::try_gpu_text_layer;
 use yu_gfx::CompositorFrame;
 use yu_gfx::Layer;
 use yu_gfx::LayerId;
 
-use super::Accum;
-use super::Contents;
-use super::CpuBaseInfo;
-use super::GpuContext;
-use super::LayerSurfaces;
-use super::PipelineCache;
-use super::TargetSet;
-use super::TexRef;
-use super::TextComposer;
-use super::TextGpuStats;
-use super::TextUploads;
-use super::Texture;
-use super::TextureCache;
-use super::TextureStore;
-use super::asset_identity_base;
-use super::content_cpu;
-use super::finish_content;
-use super::merge_text_stats;
-use super::note_text_diag;
-use super::resolve_source;
-use super::text_gpu_identity;
-use super::text_images_for_draws;
-use super::text_signature;
-pub(crate) fn apply_text_for_layer(
+use crate::core::TextComposer;
+use crate::core::Texture;
+use crate::core::TextureStore;
+use crate::wgpu::device::GpuContext;
+use crate::wgpu::passes::Accum;
+use crate::wgpu::passes::merge_text_stats;
+use crate::wgpu::passes::note_text_diag;
+use crate::wgpu::pipelines::PipelineCache;
+use crate::wgpu::plan::CpuBaseInfo;
+use crate::wgpu::plan::TextGpuStats;
+use crate::wgpu::plan::TextUploads;
+use crate::wgpu::plan::image::finish_content;
+use crate::wgpu::plan::image::resolve_source;
+use crate::wgpu::plan::text::asset_identity_base;
+use crate::wgpu::plan::text::content_cpu;
+use crate::wgpu::plan::text::layer_gpu::try_gpu_text_layer;
+use crate::wgpu::plan::text::signature::text_images_for_draws;
+use crate::wgpu::plan::text::signature::text_signature;
+use crate::wgpu::surfaces::Contents;
+use crate::wgpu::surfaces::LayerSurfaces;
+use crate::wgpu::surfaces::TexRef;
+use crate::wgpu::textures::TargetSet;
+use crate::wgpu::textures::TextureCache;
+pub(super) fn apply_text_for_layer(
     id: LayerId,
     frame: &CompositorFrame,
     layers: &HashMap<&LayerId, &Layer>,

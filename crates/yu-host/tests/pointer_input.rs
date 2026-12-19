@@ -1,5 +1,5 @@
+use yu_host::input::pointer::*;
 use yu_model::input::InputSettings;
-use yu_platform::input::*;
 use yu_test_support::evidence;
 use yu_test_support::evidence::get;
 use yu_test_support::evidence::int;

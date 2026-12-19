@@ -5,7 +5,7 @@ use std::path::Path;
 const SWITCH_LEGACY_SAVE_ROOT: &str = "sdmc:/switch/euphoria/save";
 
 #[cfg(target_os = "horizon")]
-fn migrate_legacy_saves(save: &yu_platform::horizon::SystemSave) {
+fn migrate_legacy_saves(save: &yu_horizon::SystemSave) {
     use crate::SWITCH_SAVE_ROOT;
 
     let system_has_saves = std::fs::read_dir(SWITCH_SAVE_ROOT)
@@ -37,8 +37,8 @@ fn migrate_legacy_saves(save: &yu_platform::horizon::SystemSave) {
 
 #[cfg(target_os = "horizon")]
 pub fn run() -> Result<(), String> {
-    use yu_platform::horizon::RomFs;
-    use yu_platform::horizon::SystemSave;
+    use yu_horizon::RomFs;
+    use yu_horizon::SystemSave;
 
     use crate::SWITCH_DATA_ROOT;
     use crate::SWITCH_ROMFS_DATA_ROOT;

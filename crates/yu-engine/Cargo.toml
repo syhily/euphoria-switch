@@ -11,6 +11,7 @@ path = "src/lib.rs"
 
 [dependencies]
 log = "0.4"
+southstar-codecs = { version = "1.0.5", default-features = false }
 memchr = "2"
 sha1 = "0.10"
 sha2 = "0.10"
@@ -18,7 +19,6 @@ yu-render = { path = "../yu-render", features = ["backend-soft", "backend-wgpu"]
 yu-font = { path = "../yu-font" }
 yu-format = { path = "../yu-format" }
 yu-gfx = { path = "../yu-gfx" }
-yu-platform = { path = "../yu-platform" }
 yu-diag = { path = "../yu-diag" }
 yu-vm = { path = "../yu-vm" }
 yu-save = { path = "../yu-save" }

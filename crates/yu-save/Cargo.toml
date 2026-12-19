@@ -11,7 +11,7 @@ yu-diag = { path = "../yu-diag" }
 yu-vm = { path = "../yu-vm" }
 
 [target.'cfg(target_os = "horizon")'.dependencies]
-yu-platform = { path = "../yu-platform" }
+yu-horizon = { path = "../yu-horizon" }
 
 [dev-dependencies]
 yu-test-support = { path = "../yu-test-support" }

@@ -1,3 +1,5 @@
+pub mod plm;
+
 use yu_diag::Boundary;
 use yu_diag::Diag;
 use yu_vm::event::MovieAudioInfo;
@@ -10,7 +12,7 @@ use crate::engine::EngineOptions;
 
 #[must_use]
 pub fn build_movie_host(opts: &EngineOptions) -> Box<dyn MovieHost> {
-    let builtin = || -> Box<dyn MovieHost> { Box::new(yu_platform::movie::PlmMovieHost::new()) };
+    let builtin = || -> Box<dyn MovieHost> { Box::new(plm::PlmMovieHost::new()) };
     match opts.movie_backend {
         MovieBackend::Builtin => builtin(),
         MovieBackend::External => match &opts.movie_external_factory {

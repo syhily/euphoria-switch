@@ -7,7 +7,7 @@ members = [
     "crates/yu-gfx",
     "crates/yu-host",
     "crates/yu-diag",
-    "crates/yu-platform",
+    "crates/yu-horizon",
     "crates/yu-render",
     "crates/yu-vm",
     "crates/yu-save",
@@ -18,7 +18,6 @@ members = [
     "crates/yu-vfs",
     "crates/yu-model",
     "crates/yu-backend-deko3d",
-    "crates/yu-aot",
     "crates/yu-shader",
 ]
 

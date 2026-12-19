@@ -106,7 +106,7 @@ pub(crate) fn boot(project: &Project, opts: &EngineOptions) -> CliResult<BootBun
         save_root: Some(save_root.clone()),
         system_root: Some(crate::host_paths::resolve_system_root(&save_root, &opts.path_overrides)),
         save_path_type: i64::from(read_save_path_type(project.root(), project.aux_root())),
-        disk_free_bytes: yu_platform::disk::free_bytes(&save_root),
+        disk_free_bytes: yu_vfs::disk::free_bytes(&save_root),
         codecs: patch_profile.codecs(),
         display: display.clone(),
         translation,

@@ -1,3 +1,5 @@
+pub mod pointer;
+
 #[derive(Clone, Copy)]
 pub struct YuEvent {
     pub kind: u8,

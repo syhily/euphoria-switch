@@ -1970,15 +1970,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e450f9b2ed1dff33c94c12589a87338689467b9c4f5d8a5710bd09a847d2c8a7"
 
 [[package]]
-name = "yu-aot"
-version = "2.0.0"
-dependencies = [
- "yu-format",
- "yu-vfs",
- "yu-vm",
-]
-
-[[package]]
 name = "yu-backend-deko3d"
 version = "2.0.0"
 dependencies = [
@@ -2025,13 +2016,13 @@ dependencies = [
  "memchr",
  "sha1",
  "sha2",
+ "southstar-codecs",
  "time",
  "wgpu",
  "yu-diag",
  "yu-font",
  "yu-format",
  "yu-gfx",
- "yu-platform",
  "yu-render",
  "yu-save",
  "yu-sound",
@@ -2078,6 +2069,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "yu-horizon"
+version = "2.0.0"
+dependencies = [
+ "getrandom 0.2.17",
+ "getrandom 0.3.4",
+ "libc",
+]
+
+[[package]]
 name = "yu-host"
 version = "2.0.0"
 dependencies = [
@@ -2089,8 +2089,8 @@ dependencies = [
  "yu-engine",
  "yu-format",
  "yu-gfx",
+ "yu-horizon",
  "yu-model",
- "yu-platform",
  "yu-render",
  "yu-sound",
  "yu-test-support",
@@ -2105,20 +2105,6 @@ dependencies = [
  "smallvec",
  "yu-diag",
  "yu-format",
- "yu-test-support",
-]
-
-[[package]]
-name = "yu-platform"
-version = "2.0.0"
-dependencies = [
- "getrandom 0.2.17",
- "getrandom 0.3.4",
- "libc",
- "southstar-codecs",
- "windows-sys",
- "yu-diag",
- "yu-model",
  "yu-test-support",
 ]
 
@@ -2150,7 +2136,7 @@ version = "2.0.0"
 dependencies = [
  "yu-diag",
  "yu-format",
- "yu-platform",
+ "yu-horizon",
  "yu-test-support",
  "yu-vm",
 ]
@@ -2207,7 +2193,9 @@ name = "yu-vfs"
 version = "2.0.0"
 dependencies = [
  "flate2",
+ "libc",
  "log",
+ "windows-sys",
  "yu-diag",
  "yu-format",
  "yu-test-support",

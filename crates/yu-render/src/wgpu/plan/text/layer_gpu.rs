@@ -4,17 +4,17 @@ use yu_gfx::LayerId;
 use yu_gfx::TextDraw;
 use yu_gfx::TextLayoutFrame;
 
-use super::Accum;
-use super::Contents;
-use super::GpuContext;
-use super::LayerSurfaces;
-use super::TextComposer;
-use super::TextGpuStats;
-use super::finish_content;
-use super::merge_text_stats;
-use super::text_gpu_identity;
+use crate::core::TextComposer;
+use crate::wgpu::device::GpuContext;
+use crate::wgpu::passes::Accum;
+use crate::wgpu::passes::merge_text_stats;
+use crate::wgpu::plan::TextGpuStats;
+use crate::wgpu::plan::image::finish_content;
+use crate::wgpu::plan::text_gpu_identity;
 use crate::wgpu::surfaces::Content;
-pub(crate) fn try_gpu_text_layer(
+use crate::wgpu::surfaces::Contents;
+use crate::wgpu::surfaces::LayerSurfaces;
+pub(super) fn try_gpu_text_layer(
     acc: &mut Accum,
     base_key: &u64,
     contents: &mut Contents,

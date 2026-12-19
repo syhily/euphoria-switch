@@ -3,7 +3,7 @@ mod playback;
 use std::rc::Rc;
 
 use southstar_codecs::plmpeg::Plm;
-use yu_model::event::MovieGeometry;
+use yu_vm::event::MovieGeometry;
 pub struct PlmMovieHost {
     pub(super) plm: Option<Plm>,
 

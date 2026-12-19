@@ -10,12 +10,12 @@ log = "0.4"
 yu-engine = { path = "../yu-engine" }
 yu-model = { path = "../yu-model" }
 yu-render = { path = "../yu-render", features = ["backend-wgpu"] }
-yu-platform = { path = "../yu-platform" }
 yu-sound = { path = "../yu-sound" }
 raw-window-handle = "0.6"
 wgpu = "31"
 
 [target.'cfg(target_os = "horizon")'.dependencies]
+yu-horizon = { path = "../yu-horizon" }
 sdl2 = { version = "0.39", features = ["static-link", "use-pkgconfig"] }
 
 [build-dependencies]

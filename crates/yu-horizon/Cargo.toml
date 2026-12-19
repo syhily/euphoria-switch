@@ -1,0 +1,12 @@
+[package]
+name = "yu-horizon"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Nintendo Switch (Horizon / libnx) OS bindings: save mount, RomFS, thread TLS, randomness, sysconf"
+publish = false
+
+[target.'cfg(target_os = "horizon")'.dependencies]
+getrandom = { version = "0.2", features = ["custom"] }
+getrandom03 = { package = "getrandom", version = "0.3" }
+libc = "0.2"

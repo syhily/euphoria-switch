@@ -134,7 +134,7 @@ impl SaveFs for NativeSaveFs {
 
 #[cfg(target_os = "horizon")]
 fn commit_save_device() -> io::Result<()> {
-    yu_platform::horizon::commit_save_device()
+    yu_horizon::commit_save_device()
         .map_err(|result| io::Error::other(format!("fsdevCommitDevice(save) failed: 0x{result:08x}")))
 }
 
