@@ -1,5 +1,14 @@
 mod face;
 mod hash;
+mod text_composer;
+
+use std::collections::BTreeMap;
+use std::hash::Hash;
+use std::hash::Hasher;
+use std::rc::Rc;
+use std::sync::Arc;
+use std::time::Instant;
+
 pub use face::FaceFallback;
 pub use face::FaceKey;
 use face::font_source_summary;
@@ -9,14 +18,6 @@ use hash::layout_header;
 use hash::layout_prefix;
 pub use hash::text_base_key;
 pub use hash::texture_content_hash;
-mod text_composer;
-use std::collections::BTreeMap;
-use std::hash::Hash;
-use std::hash::Hasher;
-use std::rc::Rc;
-use std::sync::Arc;
-use std::time::Instant;
-
 use rustc_hash::FxHashMap;
 pub use text_composer::TextComposer;
 use yu_font::AaMode;

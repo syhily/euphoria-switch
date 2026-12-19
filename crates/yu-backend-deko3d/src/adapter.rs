@@ -208,3 +208,6 @@ impl hal::Adapter for Adapter {
         wgt::PresentationTimestamp::INVALID_TIMESTAMP
     }
 }
+
+#[derive(Debug)]
+pub struct Adapter;

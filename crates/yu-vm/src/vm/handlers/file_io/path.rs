@@ -27,7 +27,7 @@ impl Vm {
         let v500 = self.tables().boot.yscm.version == 500;
         let mut exts: Vec<&'static str> = Vec::new();
         for code in order {
-            let Some(ext) = yu_format::image_ext::extension(code, v500) else {
+            let Some(ext) = yu_format::image::ext::extension(code, v500) else {
                 continue;
             };
 
@@ -82,5 +82,60 @@ impl Vm {
 
     pub(crate) fn file_association(&self, _path: &std::path::Path) -> Option<Vec<u8>> {
         Some(Vec::new())
+    }
+}
+
+impl Vm {
+    pub(crate) fn save_root_path(&self, path: &[u8]) -> Option<std::path::PathBuf> {
+        let prefixed = self
+            .paths
+            .save_path
+            .as_deref()
+            .is_some_and(|prefix| path.starts_with(prefix));
+
+        let save_prefixed = path.starts_with(b"save/") || path.starts_with(b"save\\");
+        let rel: &[u8] = match self.paths.save_path.as_deref() {
+            Some(prefix) if path.starts_with(prefix) => &path[prefix.len()..],
+            _ => {
+                if let Some(rest) = path.strip_prefix(b"save/").or_else(|| path.strip_prefix(b"save\\")) {
+                    rest
+                } else if !path.is_empty() && !path.contains(&b'/') && !path.contains(&b'\\') {
+                    path
+                } else {
+                    return None;
+                }
+            }
+        };
+        if rel.is_empty() {
+            return None;
+        }
+        let text = self.script_codec.decode(rel, rel).ok()?;
+
+        let mut text = text.replace('\\', "/");
+        while text.contains("//") {
+            text = text.replace("//", "/");
+        }
+        if prefixed || save_prefixed {
+            text = text.trim_start_matches('/').to_string();
+        }
+        if text.split('/').any(|c| c == "..") {
+            return None;
+        }
+
+        if text.starts_with('/') || (cfg!(windows) && text.contains(':')) {
+            return None;
+        }
+        let root = match self.save_root.as_deref() {
+            Some(root) => root.to_path_buf(),
+            None => {
+                let prefix = self.paths.save_path.as_deref()?;
+                std::path::PathBuf::from(self.script_codec.decode(prefix, prefix).ok()?)
+            }
+        };
+        Some(root.join(text))
+    }
+
+    pub(crate) fn save_root_fs_exists(&self, path: &[u8]) -> bool {
+        self.save_root_path(path).is_some_and(|p| p.exists())
     }
 }

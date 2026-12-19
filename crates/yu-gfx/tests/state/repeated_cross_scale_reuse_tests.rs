@@ -10,11 +10,11 @@ use yu_gfx::table::ParamTable;
 use yu_model::tables::YscmTable;
 
 pub(super) fn state() -> GfxState {
-    let table = yu_format::yscm::CommandTable {
+    let table = yu_format::script::yscm::CommandTable {
         version: 495,
         commands: Vec::new(),
         messages: Vec::new(),
-        key_table: Box::new([0; yu_format::yscm::KEY_TABLE_BYTES]),
+        key_table: Box::new([0; yu_format::script::yscm::KEY_TABLE_BYTES]),
     };
     let params = ParamTable::new(YscmTable::from_format(table).unwrap());
     GfxState::new(params, GfxConfig::new(Viewport::new(1024, 768)))

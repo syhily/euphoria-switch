@@ -1,4 +1,5 @@
 mod wide;
+
 use std::sync::OnceLock;
 
 use wide::WIDE_TO_NARROW;

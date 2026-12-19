@@ -19,7 +19,7 @@ impl Project {
 
         let v2 = samples
             .iter()
-            .filter(|sample| yu_format::ystb::is_v2(sample.version))
+            .filter(|sample| yu_format::script::ystb::is_v2(sample.version))
             .count();
         if v2 > 0 {
             if v2 != samples.len() {
@@ -66,7 +66,14 @@ impl Project {
 
     pub(super) fn load_key_samples(
         &self,
-    ) -> Result<(Vec<Sample>, Option<usize>, Option<yu_format::yscm::CommandTable>), Failure> {
+    ) -> Result<
+        (
+            Vec<Sample>,
+            Option<usize>,
+            Option<yu_format::script::yscm::CommandTable>,
+        ),
+        Failure,
+    > {
         let source = self.open_source()?;
         let dir = LookupKey::new(b"ysbin", CODEC)
             .map_err(|d| Failure::runtime(format!("failed to build the ysbin key: {d}")))?;
@@ -107,7 +114,7 @@ impl Project {
             .map(|data| u32::from_le_bytes(data[8..12].try_into().unwrap()) as usize);
         let table = ysc_bytes
             .as_deref()
-            .and_then(|data| yu_format::yscm::CommandTable::parse(data, b"ysbin/ysc.ybn").ok());
+            .and_then(|data| yu_format::script::yscm::CommandTable::parse(data, b"ysbin/ysc.ybn").ok());
         Ok((samples, command_count, table))
     }
 

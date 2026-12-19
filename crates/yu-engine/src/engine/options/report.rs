@@ -153,7 +153,7 @@ pub(in crate::engine) struct MovieAudioDelta {
 }
 
 pub fn frame_total_to_diag(frame_diag: &yu_gfx::FrameDiag) -> yu_diag::Diag {
-    let severity = yu_diag::Severity::parse_str(frame_diag.severity).unwrap_or(yu_diag::Severity::Recoverable);
+    let severity = yu_diag::Severity::parse(frame_diag.severity).unwrap_or(yu_diag::Severity::Recoverable);
     let where_ = match frame_diag.at.first() {
         Some(at) => yu_diag::Loc::script(at.script.clone(), None, at.pc, at.cmd.clone()),
         None => yu_diag::Loc::None,

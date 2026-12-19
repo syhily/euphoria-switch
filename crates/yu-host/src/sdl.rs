@@ -1,11 +1,11 @@
-use yu_engine::engine::Engine;
-
 #[cfg(target_os = "horizon")]
 mod display;
 #[cfg(target_os = "horizon")]
 mod events;
+
 #[cfg(target_os = "horizon")]
 pub use display::Display;
+use yu_engine::engine::Engine;
 
 pub trait CursorSink {
     fn set_cursor(&mut self, x: i64, y: i64);

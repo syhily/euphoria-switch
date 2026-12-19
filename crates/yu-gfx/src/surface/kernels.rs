@@ -1,7 +1,8 @@
 mod blend;
+mod row_kernel;
+
 pub use blend::blend;
 pub use blend::blend_pixel_isolated;
-mod row_kernel;
 pub use row_kernel::RowKernel;
 
 use crate::BlendMode;

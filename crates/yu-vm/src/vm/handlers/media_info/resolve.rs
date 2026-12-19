@@ -11,10 +11,10 @@ impl Vm {
         candidates.push(with_ext);
         let mut found = None;
         'probe: for path in candidates {
-            let Some(bytes) = self.open_asset_prefix(&path, yu_format::ymv::HEADER_BYTES) else {
+            let Some(bytes) = self.open_asset_prefix(&path, yu_format::movie::ymv::HEADER_BYTES) else {
                 continue;
             };
-            match yu_format::ymv::Ymv::parse_header(&bytes, &path) {
+            match yu_format::movie::ymv::Ymv::parse_header(&bytes, &path) {
                 Ok(info) => {
                     found = Some(crate::event::MovieInfo {
                         frames: info.frames,
@@ -55,7 +55,7 @@ impl Vm {
             if code == 0 {
                 break;
             }
-            let Some(ext) = yu_format::image_ext::extension(code, v500) else {
+            let Some(ext) = yu_format::image::ext::extension(code, v500) else {
                 continue;
             };
             let mut path = key.to_vec();

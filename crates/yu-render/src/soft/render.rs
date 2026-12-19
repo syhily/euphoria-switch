@@ -1,32 +1,32 @@
-mod sample;
-pub use sample::sample;
-use sample::sample_subpixel;
-
+mod copy;
 mod draw;
+mod image_op;
+mod lifecycle;
+mod sample;
+mod text;
+
+use std::collections::BTreeMap;
+use std::collections::BTreeSet;
+use std::rc::Rc;
+use std::sync::Arc;
+
+use copy::apply_copy_op;
+use copy::compose_group;
 use draw::OwnedImage;
 pub use draw::Snapshot;
 use draw::axis_sample;
 pub use draw::draw_direct_normal;
 pub use draw::draw_image;
 use draw::draw_op;
-mod lifecycle;
+pub use image_op::ImageRef;
+pub use image_op::TransitionMask;
+use image_op::apply_image_op;
 use lifecycle::RenderState;
 pub use lifecycle::SoftRenderer;
 pub use lifecycle::frame_has_drawable_output;
 use lifecycle::pick_filter;
-mod image_op;
-pub use image_op::ImageRef;
-pub use image_op::TransitionMask;
-use image_op::apply_image_op;
-mod copy;
-use copy::apply_copy_op;
-use copy::compose_group;
-mod text;
-use std::collections::BTreeMap;
-use std::collections::BTreeSet;
-use std::rc::Rc;
-use std::sync::Arc;
-
+pub use sample::sample;
+use sample::sample_subpixel;
 use text::apply_layer_text;
 use text::compose_source_texts;
 use text::layer_surface;

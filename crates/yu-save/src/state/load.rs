@@ -4,7 +4,7 @@ impl SaveState {
         self.load_calls += 1;
         let path = self.confined_path(file)?;
         let bytes = self.read_save_file(file, &path)?;
-        let save = yu_format::yssd::YssdSave::parse(&bytes, file.as_bytes())
+        let save = yu_format::save::yssd::YssdSave::parse(&bytes, file.as_bytes())
             .map_err(|d| error::recoverable(code::CONTAINER, format!("LOAD[FILE={file}] {d}")))?;
         let Some(entry) = save.entry(1024) else {
             return Err(error::recoverable(
@@ -71,7 +71,7 @@ impl SaveState {
                 ));
             };
             off += comp_len;
-            let raw = yu_format::yssd::zlib_decompress(comp, raw_len, file.as_bytes(), 1024).map_err(|d| {
+            let raw = yu_format::save::yssd::zlib_decompress(comp, raw_len, file.as_bytes(), 1024).map_err(|d| {
                 error::recoverable(code::CONTAINER, format!("LOAD[FILE={file} DNO=1024] slot {slot}: {d}"))
             })?;
             slots.insert(slot, raw);
@@ -103,7 +103,7 @@ impl SaveState {
     pub(crate) fn existing_blocks(
         &self,
         path: &Path,
-    ) -> Result<(Option<yu_format::yssd::YssdLayout>, BTreeMap<u32, PreservedBlock>), Diag> {
+    ) -> Result<(Option<yu_format::save::yssd::YssdLayout>, BTreeMap<u32, PreservedBlock>), Diag> {
         let bytes = match self.fs.read(path) {
             Ok(bytes) => bytes,
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok((None, BTreeMap::new())),
@@ -117,7 +117,7 @@ impl SaveState {
                 ));
             }
         };
-        let save = yu_format::yssd::YssdSave::parse(&bytes, b"existing").map_err(|d| {
+        let save = yu_format::save::yssd::YssdSave::parse(&bytes, b"existing").map_err(|d| {
             error::recoverable(
                 code::CONTAINER,
                 format!(

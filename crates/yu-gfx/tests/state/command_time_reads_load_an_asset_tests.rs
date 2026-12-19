@@ -67,12 +67,12 @@ fn missing_asset_uses_engine_1x1_default_surface() {
 }
 
 fn cginfo_table() -> ParamTable {
-    let command = |name: &str, params: &[&str]| yu_format::yscm::Command {
+    let command = |name: &str, params: &[&str]| yu_format::script::yscm::Command {
         name: name.into(),
         argc: params.len() as u8,
         args: params
             .iter()
-            .map(|n| yu_format::yscm::Arg {
+            .map(|n| yu_format::script::yscm::Arg {
                 name: (*n).into(),
                 flag: u8::from(matches!(*n, "ID" | "FILE")),
                 kind: 0,
@@ -80,7 +80,7 @@ fn cginfo_table() -> ParamTable {
             .collect(),
     };
     ParamTable::new(
-        YscmTable::from_format(yu_format::yscm::CommandTable {
+        YscmTable::from_format(yu_format::script::yscm::CommandTable {
             version: 474,
             commands: vec![
                 command("CG", &["ID", "FILE", "X", "Y"]),
@@ -94,7 +94,7 @@ fn cginfo_table() -> ParamTable {
                 ),
             ],
             messages: Vec::new(),
-            key_table: Box::new([0; yu_format::yscm::KEY_TABLE_BYTES]),
+            key_table: Box::new([0; yu_format::script::yscm::KEY_TABLE_BYTES]),
         })
         .unwrap(),
     )

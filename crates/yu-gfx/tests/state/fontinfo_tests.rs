@@ -13,12 +13,12 @@ fn fontinfo_and_windowinfo_match_0474_vectors() {
     use yu_test_support::evidence::get;
     use yu_test_support::evidence::int;
     let evidence = evidence!("p1_word_font_math_win_vectors.flat.tsv");
-    let command = |name: &str, params: &[&str]| yu_format::yscm::Command {
+    let command = |name: &str, params: &[&str]| yu_format::script::yscm::Command {
         name: name.into(),
         argc: params.len() as u8,
         args: params
             .iter()
-            .map(|n| yu_format::yscm::Arg {
+            .map(|n| yu_format::script::yscm::Arg {
                 name: (*n).into(),
                 flag: 0,
                 kind: 0,
@@ -26,7 +26,7 @@ fn fontinfo_and_windowinfo_match_0474_vectors() {
             .collect(),
     };
     let table = ParamTable::new(
-        YscmTable::from_format(yu_format::yscm::CommandTable {
+        YscmTable::from_format(yu_format::script::yscm::CommandTable {
             version: 474,
             commands: vec![
                 command(
@@ -49,7 +49,7 @@ fn fontinfo_and_windowinfo_match_0474_vectors() {
                 ),
             ],
             messages: Vec::new(),
-            key_table: Box::new([0; yu_format::yscm::KEY_TABLE_BYTES]),
+            key_table: Box::new([0; yu_format::script::yscm::KEY_TABLE_BYTES]),
         })
         .unwrap(),
     );

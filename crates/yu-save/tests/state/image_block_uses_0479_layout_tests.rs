@@ -36,7 +36,7 @@ fn image_block_uses_0479_layout_when_container_is_0138() {
         .expect("reserve int");
     state.flush("thumb0479.sd").expect("flush");
     let bytes = std::fs::read(root.join("thumb0479.sd")).unwrap();
-    let save = yu_format::yssd::YssdSave::parse(&bytes, b"thumb0479.sd").unwrap();
+    let save = yu_format::save::yssd::YssdSave::parse(&bytes, b"thumb0479.sd").unwrap();
     let entry = save.entry(3).expect("DNO3");
     assert_eq!(entry.btype, 1);
     let raw = entry.decompress(b"thumb0479.sd").unwrap();
@@ -73,7 +73,7 @@ fn image_block_is_skipped_for_unknown_container_version() {
         .expect("reserve int");
     state.flush("thumb-unknown.sd").expect("flush");
     let bytes = std::fs::read(root.join("thumb-unknown.sd")).unwrap();
-    let save = yu_format::yssd::YssdSave::parse(&bytes, b"thumb-unknown.sd").unwrap();
+    let save = yu_format::save::yssd::YssdSave::parse(&bytes, b"thumb-unknown.sd").unwrap();
     assert!(save.entry(1).is_some(), "variable blocks must still be written");
     assert!(
         save.entry(3).is_none(),
@@ -165,7 +165,7 @@ fn mem_99999_pack_matches_official_layout() {
     let _ = std::fs::remove_dir_all(&root);
     let mut state = SaveState::new(&root, false);
     state.set_container_version(0x1e0);
-    state.set_block_codec(yu_format::yssd::BlockCodec::Zlib);
+    state.set_block_codec(yu_format::save::yssd::BlockCodec::Zlib);
     let snap = |vals: &[i64], dims: &[u32]| VarSnapshot {
         ty: ElemType::Int,
         dims: dims.to_vec(),
@@ -208,7 +208,7 @@ fn mem_99999_pack_matches_official_layout() {
         }
         let comp = &packed[cursor..cursor + usize::try_from(comp_len).unwrap()];
         cursor += comp.len();
-        let raw = yu_format::yssd::zlib_decompress(comp, raw_len, b"mem-pack", slot).expect("zlib payload");
+        let raw = yu_format::save::yssd::zlib_decompress(comp, raw_len, b"mem-pack", slot).expect("zlib payload");
         assert_eq!(
             &raw,
             state.mem_slot(slot).expect("saved slot"),

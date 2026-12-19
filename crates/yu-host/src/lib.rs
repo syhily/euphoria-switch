@@ -1,11 +1,20 @@
+pub mod audio;
 mod create;
+pub mod cursor;
+pub mod emergency;
+pub mod gpu;
+pub mod input;
+mod run;
+pub mod sdl;
+pub mod viewport;
+
+use std::path::Path;
+
 pub use create::create_engine;
 pub use create::create_engine_at;
 pub use create::create_engine_with_gpu;
 pub use create::create_engine_with_gpu_and_patch;
-mod run;
-use std::path::Path;
-
+pub use emergency::enable_emergency_escape;
 pub use run::run;
 use yu_engine::engine::Backend;
 use yu_engine::engine::Engine;
@@ -14,16 +23,6 @@ use yu_engine::engine::FontChoice;
 use yu_engine::project::Project;
 #[cfg(target_os = "horizon")]
 use yu_platform::horizon::SystemSave;
-
-pub mod audio;
-pub mod cursor;
-pub mod emergency;
-pub mod gpu;
-pub mod input;
-pub mod sdl;
-pub mod viewport;
-
-pub use emergency::enable_emergency_escape;
 
 pub const SWITCH_DATA_ROOT: &str = "sdmc:/switch/euphoria/game";
 pub const SWITCH_ROMFS_DATA_ROOT: &str = "romfs:/game";

@@ -109,20 +109,12 @@ impl TextureStore {
         cached
     }
 
-    pub(crate) fn codec_as_format(codec: Codec) -> yu_format::Codec {
-        match codec {
-            Codec::Cp932 => yu_format::Codec::Cp932,
-            Codec::Gbk => yu_format::Codec::Gbk,
-            Codec::Big5 => yu_format::Codec::Big5,
-        }
-    }
-
     pub(crate) fn name_encoding_fallback(&self, candidate: &[u8]) -> Option<Vec<u8>> {
         if candidate.iter().all(|b| *b < 0x80) {
             return None;
         }
 
-        let script = Self::codec_as_format(self.codec);
+        let script = self.codec;
         let (dir, name) = split_dir_name(candidate, self.codec);
         let want = script.decode(name, name).ok()?;
         let dir_key = LookupKey::new(dir, self.codec).ok()?;
@@ -155,7 +147,7 @@ impl TextureStore {
         if key.iter().all(|b| *b < 0x80) {
             return None;
         }
-        let script = Self::codec_as_format(self.codec);
+        let script = self.codec;
         let key_text = script.decode(key, key).ok()?;
         let (dir, name) = split_dir_name(key, self.codec);
         let name_text = script.decode(name, name).ok()?;

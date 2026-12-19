@@ -19,16 +19,16 @@ fn official_style_save_teaches_image_layout_and_var_id() {
         height: 2,
         rgba: vec![0x40; 16],
     };
-    let value = yu_format::yssd::YssdValue {
-        ty: yu_format::yssd::YssdValueType::Int,
+    let value = yu_format::save::yssd::YssdValue {
+        ty: yu_format::save::yssd::YssdValueType::Int,
         dims: Vec::new(),
         data: 5i64.to_le_bytes().to_vec(),
     };
-    let mut writer = yu_format::yssd::YssdWriter::new(0x00c0);
-    writer.set_block(1, yu_format::yssd::encode_block_body(0, 1, 0, &value.to_bytes()));
+    let mut writer = yu_format::save::yssd::YssdWriter::new(0x00c0);
+    writer.set_block(1, yu_format::save::yssd::encode_block_body(0, 1, 0, &value.to_bytes()));
     writer.set_block(
         3,
-        yu_format::yssd::encode_block_body(
+        yu_format::save::yssd::encode_block_body(
             1,
             1,
             0,
@@ -56,7 +56,7 @@ fn official_style_save_teaches_image_layout_and_var_id() {
     state.reserve_image(3, &image).unwrap();
     state.flush("save00002.sd").unwrap();
     let bytes = std::fs::read(root.join("save00002.sd")).unwrap();
-    let save = yu_format::yssd::YssdSave::parse(&bytes, b"save00002.sd").unwrap();
+    let save = yu_format::save::yssd::YssdSave::parse(&bytes, b"save00002.sd").unwrap();
     assert_eq!(save.entry(1).expect("dno1").var_id, 0, "var_id policy");
     let raw = save.entry(3).expect("dno3").decompress(b"x").unwrap();
     assert_eq!(
@@ -68,13 +68,16 @@ fn official_style_save_teaches_image_layout_and_var_id() {
 
 #[test]
 fn refresh_slots_reads_container_facts() {
-    let payload = yu_format::yssd::YssdValue {
-        ty: yu_format::yssd::YssdValueType::Int,
+    let payload = yu_format::save::yssd::YssdValue {
+        ty: yu_format::save::yssd::YssdValueType::Int,
         dims: Vec::new(),
         data: 5i64.to_le_bytes().to_vec(),
     };
-    let mut writer = yu_format::yssd::YssdWriter::new(0x1e0);
-    writer.set_block(1, yu_format::yssd::encode_block_body(0, 1, 0x0a43, &payload.to_bytes()));
+    let mut writer = yu_format::save::yssd::YssdWriter::new(0x1e0);
+    writer.set_block(
+        1,
+        yu_format::save::yssd::encode_block_body(0, 1, 0x0a43, &payload.to_bytes()),
+    );
     let bytes = writer.build();
     let root = temp_root("sv-unit-4");
     std::fs::create_dir_all(&root).unwrap();
@@ -90,19 +93,22 @@ fn refresh_slots_reads_container_facts() {
 }
 
 fn write_minimal_sd(path: &Path, version: u32) {
-    let payload = yu_format::yssd::YssdValue {
-        ty: yu_format::yssd::YssdValueType::Int,
+    let payload = yu_format::save::yssd::YssdValue {
+        ty: yu_format::save::yssd::YssdValueType::Int,
         dims: Vec::new(),
         data: 400i64.to_le_bytes().to_vec(),
     };
-    let mut writer = yu_format::yssd::YssdWriter::new(version);
-    writer.set_block(1, yu_format::yssd::encode_block_body(0, 1, 0x0a43, &payload.to_bytes()));
+    let mut writer = yu_format::save::yssd::YssdWriter::new(version);
+    writer.set_block(
+        1,
+        yu_format::save::yssd::encode_block_body(0, 1, 0x0a43, &payload.to_bytes()),
+    );
     std::fs::write(path, writer.build()).unwrap();
 }
 
 fn sd_version(path: &Path) -> u32 {
     let bytes = std::fs::read(path).unwrap();
-    yu_format::yssd::YssdSave::parse(&bytes, b"t.sd").unwrap().version
+    yu_format::save::yssd::YssdSave::parse(&bytes, b"t.sd").unwrap().version
 }
 
 #[test]
@@ -143,8 +149,8 @@ fn system_slot_version_beats_poisoned_player_slot() {
 #[test]
 fn empty_dir_falls_back_to_codec_default_version() {
     for (tag, codec, want) in [
-        ("sv-default-zlib", yu_format::yssd::BlockCodec::Zlib, 0x1e0),
-        ("sv-default-snappy", yu_format::yssd::BlockCodec::Snappy, 0x1e1),
+        ("sv-default-zlib", yu_format::save::yssd::BlockCodec::Zlib, 0x1e0),
+        ("sv-default-snappy", yu_format::save::yssd::BlockCodec::Snappy, 0x1e1),
     ] {
         let root = temp_root(tag);
         let _ = std::fs::remove_dir_all(&root);
@@ -251,7 +257,7 @@ fn image_block_roundtrips_through_container() {
     state.flush("thumb.sd").expect("flush");
 
     let bytes = std::fs::read(root.join("thumb.sd")).unwrap();
-    let save = yu_format::yssd::YssdSave::parse(&bytes, b"thumb.sd").unwrap();
+    let save = yu_format::save::yssd::YssdSave::parse(&bytes, b"thumb.sd").unwrap();
     let entry = save.entry(3).expect("DNO3");
     assert_eq!(entry.btype, 1);
     let raw = entry.decompress(b"thumb.sd").unwrap();

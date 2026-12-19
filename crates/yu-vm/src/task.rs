@@ -1,11 +1,12 @@
-mod scheduler;
-pub use scheduler::Scheduler;
 mod pump;
+mod scheduler;
+
 use std::collections::BTreeMap;
 use std::time::Duration;
 use std::time::Instant;
 
 use pump::pump_node;
+pub use scheduler::Scheduler;
 use yu_diag::Boundary;
 
 use crate::code;

@@ -41,8 +41,8 @@ for `src/foo.rs` are in `tests/foo.rs`, the tests for `src/foo/bar.rs` are in `t
 with the test crate root at `tests/foo/main.rs`, and tests of the crate root go to
 `tests/<crate>.rs`. Every entry file is one integration test crate; the lib is built without
 `cfg(test)`, so items under test are `pub` and test-only helpers live in the test files. The one
-exception is `yu-devtools/src/bin/perf.rs`: a binary target cannot be imported by an
-integration test, so its unit tests stay in the file.
+exception is the `euphoria-perf` binary under `yu-devtools/src/bin/perf/`: a binary target cannot
+be imported by an integration test, so its unit tests stay in the files they cover.
 
 `yu-test-support` is the shared dev-dependency. `evidence!("name.flat.tsv")` reads
 `reverse/evidence/` rows, `repo_str!`/`repo_bytes!` include a repository-relative file, and
@@ -54,7 +54,13 @@ Large modules are split by responsibility into submodules (`yu-gfx/src/state/`, 
 working; members that only sibling modules need are `pub(super)` or `pub(crate)`. Name a split
 file after what it holds (`cg/apply.rs`, `frame/order.rs`, `handlers/control/loops.rs`), never
 after the type it implements (`vm.rs`, `gfx_state.rs`) or with a `_group` suffix; when a module
-only forwards to children, fold it into its parent instead of keeping an empty `impl` shell. Test
+only forwards to children, fold it into its parent instead of keeping an empty `impl` shell.
+Format-heavy sibling files (`ystb.rs`, `ycg.rs`, ...) are grouped under a namespace module that
+only declares them (`yu-format/src/script.rs`, `image.rs`, `movie.rs`, `save.rs`); a type that
+several sibling modules depend on (`FaceId`, `Clear`, `Entry`) lives in its own module so the
+dependents do not cycle. Files that are one generated table (`sysvar_abi/decls.rs`,
+`perf/scenario_defs.rs`), one bindgen dump (`yu-backend-deko3d/src/ffi.rs`) or one `hal` trait
+implementation stay whole and are listed with a reason in `tools/check_rust_layout.py`. Test
 crates follow the same rule: a large `tests/foo.rs` becomes `tests/foo/main.rs` plus themed
 `tests/foo/<topic>_tests.rs` files, and shared helpers stay in the crate root as `pub` items.
 

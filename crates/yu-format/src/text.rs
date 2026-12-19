@@ -1,10 +1,11 @@
-mod tunnel_table;
-pub use tunnel_table::TunnelTable;
 mod text_codec;
+mod tunnel_table;
+
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
 pub use text_codec::TextCodec;
+pub use tunnel_table::TunnelTable;
 use yu_diag::Boundary;
 use yu_diag::Diag;
 

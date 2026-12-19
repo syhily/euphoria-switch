@@ -5,7 +5,7 @@ use std::sync::mpsc;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[repr(i32)]
-pub enum Stage {
+pub enum StageKind {
     Vertex = 0,
     Fragment = 4,
     Compute = 5,
@@ -27,7 +27,7 @@ impl Drop for Compiler {
     }
 }
 
-type Job = (Stage, std::ffi::CString, mpsc::Sender<Result<Vec<u8>, String>>);
+type Job = (StageKind, std::ffi::CString, mpsc::Sender<Result<Vec<u8>, String>>);
 
 fn worker() -> &'static Mutex<mpsc::Sender<Job>> {
     static WORKER: OnceLock<Mutex<mpsc::Sender<Job>>> = OnceLock::new();
@@ -46,7 +46,7 @@ fn worker() -> &'static Mutex<mpsc::Sender<Job>> {
     })
 }
 
-unsafe fn compile_here(stage: Stage, glsl: &CStr) -> Result<Vec<u8>, String> {
+unsafe fn compile_here(stage: StageKind, glsl: &CStr) -> Result<Vec<u8>, String> {
     let compiler = Compiler(unsafe { uam_create_compiler(stage as i32) });
     if compiler.0.is_null() {
         return Err(String::from("uam_create_compiler failed"));
@@ -59,7 +59,7 @@ unsafe fn compile_here(stage: Stage, glsl: &CStr) -> Result<Vec<u8>, String> {
     Ok(dksh)
 }
 
-pub fn compile(stage: Stage, glsl: &str) -> Result<Vec<u8>, String> {
+pub fn compile(stage: StageKind, glsl: &str) -> Result<Vec<u8>, String> {
     let glsl = std::ffi::CString::new(glsl).map_err(|_| String::from("NUL in GLSL"))?;
     let (tx, rx) = mpsc::channel();
     worker()

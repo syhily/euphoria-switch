@@ -45,7 +45,7 @@ impl Vm {
             Box::default()
         };
         let mut direct = Vec::new();
-        if self.other.is_none() {
+        if self.extensions.is_none() {
             for op in &mut ops {
                 let expr = match &mut op.plan {
                     Plan::LetScalar { value, .. } => value,

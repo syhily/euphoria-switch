@@ -1,4 +1,5 @@
 mod run;
+
 pub(super) use run::boot;
 
 use super::*;
@@ -145,17 +146,17 @@ pub(super) fn host_paths(save_root: &std::path::Path, overrides: &HostPathOverri
 pub(super) fn read_save_path_type(root: &std::path::Path, aux: &std::path::Path) -> u32 {
     for dir in [root, aux] {
         if let Ok(bytes) = std::fs::read(dir.join("yssfs.dat")) {
-            return yu_format::yssfs::save_path_type(&bytes);
+            return yu_format::save::yssfs::save_path_type(&bytes);
         }
     }
     0
 }
 
-pub(super) fn detect_block_codec(root: &std::path::Path) -> yu_format::yssd::BlockCodec {
+pub(super) fn detect_block_codec(root: &std::path::Path) -> yu_format::save::yssd::BlockCodec {
     if root.join("YSSnp.dll").is_file() {
-        yu_format::yssd::BlockCodec::Snappy
+        yu_format::save::yssd::BlockCodec::Snappy
     } else {
-        yu_format::yssd::BlockCodec::Zlib
+        yu_format::save::yssd::BlockCodec::Zlib
     }
 }
 

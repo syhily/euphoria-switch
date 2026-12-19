@@ -36,14 +36,14 @@ fn cginfo_color_reads_packed_pixels_and_rejects_outside() {
     let evidence = evidence!("render_residual_vectors.flat.tsv");
     let params = ["ID", "COLOR", "SET", "SET2"];
     let table = ParamTable::new(
-        YscmTable::from_format(yu_format::yscm::CommandTable {
+        YscmTable::from_format(yu_format::script::yscm::CommandTable {
             version: 474,
-            commands: vec![yu_format::yscm::Command {
+            commands: vec![yu_format::script::yscm::Command {
                 name: "CGINFO".into(),
                 argc: params.len() as u8,
                 args: params
                     .iter()
-                    .map(|n| yu_format::yscm::Arg {
+                    .map(|n| yu_format::script::yscm::Arg {
                         name: (*n).into(),
                         flag: u8::from(*n == "ID"),
                         kind: 0,
@@ -51,7 +51,7 @@ fn cginfo_color_reads_packed_pixels_and_rejects_outside() {
                     .collect(),
             }],
             messages: Vec::new(),
-            key_table: Box::new([0; yu_format::yscm::KEY_TABLE_BYTES]),
+            key_table: Box::new([0; yu_format::script::yscm::KEY_TABLE_BYTES]),
         })
         .unwrap(),
     );

@@ -1,8 +1,9 @@
+mod font_manager;
+mod profile;
+
 pub(super) use profile::parse_profile;
 
 use super::*;
-mod font_manager;
-mod profile;
 
 pub fn parse_api_mask(
     value: Option<&Value>,

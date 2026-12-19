@@ -171,3 +171,23 @@ impl hal::Surface for Surface {
 
     unsafe fn discard_texture(&self, texture: Texture) {}
 }
+
+#[derive(Debug)]
+pub(crate) struct Swapchain {
+    pub(crate) dk: DkSwapchain,
+    pub(crate) memory: DkMemBlock,
+    pub(crate) _shared: Arc<Shared>,
+    pub(crate) images: Vec<DkImage>,
+    pub(crate) queue: DkQueue,
+    pub(crate) format: wgt::TextureFormat,
+    pub(crate) last_frame: Option<Box<DkFence>>,
+}
+
+#[derive(Debug)]
+pub struct Surface {
+    pub(crate) window: *mut c_void,
+    pub(crate) swapchain: Mutex<Option<Swapchain>>,
+}
+
+unsafe impl Send for Surface {}
+unsafe impl Sync for Surface {}

@@ -127,13 +127,13 @@ impl Vm {
             return Ok(Some(StepOutcome::Continue));
         }
 
-        if self.other.is_some() {
+        if self.extensions.is_some() {
             if name == "_DROPFILE_NUM" {
                 let rhs = self.eval_window(st, &cmd.windows[1])?;
 
                 self.note_lossy_int_rhs("_DROPFILE_NUM", &rhs);
                 let v = rhs.to_int_lossy();
-                if let Some(state) = self.other.as_mut() {
+                if let Some(state) = self.extensions.as_mut() {
                     state.drop_file_num = v as i32;
                 }
                 return Ok(Some(StepOutcome::Continue));
@@ -244,7 +244,7 @@ impl Vm {
                 let idx = (n - 1) as usize;
                 let task = self.current_task().to_string();
                 let frame = self
-                    .other
+                    .extensions
                     .as_ref()
                     .and_then(|s| s.gosub_frames.get(&task))
                     .and_then(|f| f.last());
@@ -262,7 +262,7 @@ impl Vm {
                 let rhs = Value::Int(rhs.to_int_lossy());
                 let op = (cmd.windows[0].rec.slot >> 8) as u8;
                 let value = if op == 0 { rhs } else { compound(op, &cur, &rhs)? };
-                if let Some(state) = self.other.as_mut() {
+                if let Some(state) = self.extensions.as_mut() {
                     if let Some(frame) = state.gosub_frames.get_mut(&task).and_then(|f| f.last_mut()) {
                         frame.args_int[idx] = Some(value);
                     }

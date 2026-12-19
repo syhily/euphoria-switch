@@ -1,11 +1,12 @@
-mod text_style;
-pub use text_style::TextStyle;
+mod text;
+
+pub use text::TextStyle;
 use yu_diag::Boundary;
 use yu_diag::Diag;
 
 use crate::code;
 use crate::color::Rgb;
-use crate::source::FaceId;
+use crate::face::FaceId;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Support {

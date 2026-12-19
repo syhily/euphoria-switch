@@ -47,8 +47,8 @@ fn transparent_pixels_normalise_to_grey_128_like_the_engine() {
 }
 
 fn ymv_fixture(frames: u32, color: [u8; 3], alpha: u8) -> Vec<u8> {
-    use yu_format::ymv::MAGIC;
-    use yu_format::ymv::decrypt_in_place;
+    use yu_format::movie::ymv::MAGIC;
+    use yu_format::movie::ymv::decrypt_in_place;
     let mut color_jpeg = Vec::new();
     image::codecs::jpeg::JpegEncoder::new_with_quality(&mut color_jpeg, 90)
         .encode(

@@ -329,3 +329,8 @@ impl hal::Device for Device {
         Ok(())
     }
 }
+
+#[derive(Debug)]
+pub struct Device {
+    pub(crate) shared: Arc<Shared>,
+}

@@ -21,8 +21,8 @@ pub struct ScriptFile {
 impl ScriptFile {
     pub fn parse(script_id: u32, data: &[u8], key: [u8; 4]) -> Result<Self, yu_diag::Diag> {
         let origin = format!("ysbin/yst{script_id:05}.ybn");
-        let segs =
-            yu_format::ystb::Segments::decrypt(data, &key, origin.as_bytes()).map_err(|d| wrap_table(&origin, d))?;
+        let segs = yu_format::script::ystb::Segments::decrypt(data, &key, origin.as_bytes())
+            .map_err(|d| wrap_table(&origin, d))?;
         Self::from_segments(script_id, segs)
     }
 
@@ -30,15 +30,18 @@ impl ScriptFile {
         script_id: u32,
         data: &[u8],
         key: [u8; 4],
-        table: &yu_format::yscm::CommandTable,
+        table: &yu_format::script::yscm::CommandTable,
     ) -> Result<Self, yu_diag::Diag> {
         let origin = format!("ysbin/yst{script_id:05}.ybn");
-        let segs = yu_format::ystb::Segments::decrypt_with_table(data, &key, table, origin.as_bytes())
+        let segs = yu_format::script::ystb::Segments::decrypt_with_table(data, &key, table, origin.as_bytes())
             .map_err(|d| wrap_table(&origin, d))?;
         Self::from_segments(script_id, segs)
     }
 
-    pub(super) fn from_segments(script_id: u32, segs: yu_format::ystb::Segments) -> Result<Self, yu_diag::Diag> {
+    pub(super) fn from_segments(
+        script_id: u32,
+        segs: yu_format::script::ystb::Segments,
+    ) -> Result<Self, yu_diag::Diag> {
         let count = segs.count as usize;
         let mut groups = Vec::with_capacity(count);
         let mut first_window = Vec::with_capacity(count);
@@ -135,7 +138,7 @@ impl ScriptFile {
 
     #[must_use]
     pub fn is_v2(&self) -> bool {
-        yu_format::ystb::is_v2(self.version)
+        yu_format::script::ystb::is_v2(self.version)
     }
 
     #[must_use]

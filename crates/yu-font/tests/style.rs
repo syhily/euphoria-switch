@@ -1,5 +1,5 @@
 use yu_font::color::Rgb;
-use yu_font::source::FaceId;
+use yu_font::face::FaceId;
 use yu_font::style::AaMode;
 use yu_font::style::DrawMode;
 use yu_font::style::Gradation;

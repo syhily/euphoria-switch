@@ -49,7 +49,7 @@ pub fn emit_fragmented_statement(
             Reg::Input(i) => format!("vm.input.inp(r{i}).ok()?"),
             Reg::KeyCode(code) => format!("vm.input.counter_code({code}i64)"),
             Reg::SysInt(sys) => format!(
-                "{{if vm.other.is_some(){{return None;}}crate::sysvar::read(vm,st,VarRef::new(VarSpace::At,{sys}),&[]).ok()?.as_int()?}}"
+                "{{if vm.extensions.is_some(){{return None;}}crate::sysvar::read(vm,st,VarRef::new(VarSpace::At,{sys}),&[]).ok()?.as_int()?}}"
             ),
             Reg::Counter => "st.loops.last().map_or(0,|l|l.counter)".into(),
             Reg::Param(ret, slot) => format!(

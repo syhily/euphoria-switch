@@ -1,4 +1,11 @@
 use super::*;
+use crate::path::load_candidates;
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LoadOutcome {
+    NotFound,
+
+    Loaded,
+}
 
 impl SoundState {
     pub fn load_file(&mut self, layer: &mut Layer, file: &[u8]) -> LoadOutcome {
@@ -177,4 +184,31 @@ impl SoundState {
         self.pcm_cache_bytes += bytes_len;
         self.pcm_cache.insert(key, pcm);
     }
+}
+
+fn install_stream(layer: &mut Layer, stream: Stream) {
+    layer.meta = Some(SoundMeta {
+        file_type: match stream.codec() {
+            Codec::Ogg => FileType::Ogg,
+            Codec::Wav | Codec::Acm => FileType::Wav,
+        },
+        codec: stream.codec(),
+        channels: stream.channels(),
+        bits: stream.bits(),
+        sample_rate: stream.sample_rate(),
+    });
+    layer.total_ms = stream.total_ms();
+    layer.end_ms = layer.total_ms;
+    layer.set_position(0);
+    layer.state = PlayState::Loaded;
+    layer.stream.replace(Some(Box::new(stream)));
+}
+
+fn fail_load(layer: &mut Layer, prev: (Option<SoundMeta>, i64)) {
+    layer.meta = prev.0;
+    layer.total_ms = prev.1;
+    layer.stream.replace(None);
+    layer.end_ms = 0;
+    layer.set_position(0);
+    layer.state = PlayState::Stopped;
 }

@@ -70,12 +70,12 @@ fn screen_copy_reads_the_command_time_composition_after_the_flush() {
     assert_eq!(int(get(&sdk, "hide_fg.fg_live_e")), 0);
     assert_eq!(ints(get(&sdk, "repaint_fg.copy")), [0, 128, 128, 255]);
 
-    let command = |name: &str, params: &[&str]| yu_format::yscm::Command {
+    let command = |name: &str, params: &[&str]| yu_format::script::yscm::Command {
         name: name.into(),
         argc: params.len() as u8,
         args: params
             .iter()
-            .map(|n| yu_format::yscm::Arg {
+            .map(|n| yu_format::script::yscm::Arg {
                 name: (*n).into(),
                 flag: u8::from(matches!(*n, "ID" | "ID2")),
                 kind: 0,
@@ -83,14 +83,14 @@ fn screen_copy_reads_the_command_time_composition_after_the_flush() {
             .collect(),
     };
     let table = ParamTable::new(
-        YscmTable::from_format(yu_format::yscm::CommandTable {
+        YscmTable::from_format(yu_format::script::yscm::CommandTable {
             version: 474,
             commands: vec![
                 command("CG", &["ID", "E", "A", "Z"]),
                 command("CGACT", &["ID", "ID2", "SET", "COPY2", "RECTPAINT"]),
             ],
             messages: Vec::new(),
-            key_table: Box::new([0; yu_format::yscm::KEY_TABLE_BYTES]),
+            key_table: Box::new([0; yu_format::script::yscm::KEY_TABLE_BYTES]),
         })
         .unwrap(),
     );

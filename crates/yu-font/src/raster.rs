@@ -10,10 +10,10 @@ use yu_diag::Boundary;
 use yu_diag::Diag;
 
 use crate::code;
+use crate::face::FaceId;
+use crate::face::ResolvedFace;
 use crate::image::GlyphBitmap;
-use crate::source::FaceId;
 use crate::source::FontSource;
-use crate::source::ResolvedFace;
 use crate::source::SharedFaceData;
 use crate::style::AaMode;
 use crate::style::Italic;

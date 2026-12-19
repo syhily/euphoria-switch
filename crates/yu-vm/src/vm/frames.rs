@@ -1,7 +1,8 @@
-mod gosub_frame;
-pub use gosub_frame::GosubFrame;
 mod exec_state;
+mod gosub_frame;
+
 pub use exec_state::ExecState;
+pub use gosub_frame::GosubFrame;
 
 use super::*;
 

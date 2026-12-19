@@ -1,6 +1,7 @@
 mod ymv;
 
 use super::*;
+
 impl GfxState {
     pub fn set_movie_meta(&mut self, key: &[u8], info: MovieInfo) {
         self.invalidate_frame();

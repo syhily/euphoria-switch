@@ -1,5 +1,5 @@
 use yu_font::code;
-use yu_font::source::FaceOrigin;
+use yu_font::face::FaceOrigin;
 use yu_font::source::FontSource;
 use yu_font::source::*;
 

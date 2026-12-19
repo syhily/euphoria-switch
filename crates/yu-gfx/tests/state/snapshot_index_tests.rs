@@ -23,11 +23,11 @@ use yu_test_support::evidence;
 use yu_test_support::repo_str;
 
 pub(super) fn state() -> GfxState {
-    let table = yu_format::yscm::CommandTable {
+    let table = yu_format::script::yscm::CommandTable {
         version: 495,
         commands: Vec::new(),
         messages: Vec::new(),
-        key_table: Box::new([0; yu_format::yscm::KEY_TABLE_BYTES]),
+        key_table: Box::new([0; yu_format::script::yscm::KEY_TABLE_BYTES]),
     };
     let params = ParamTable::new(YscmTable::from_format(table).unwrap());
     GfxState::new(params, GfxConfig::new(Viewport::new(1024, 768)))
@@ -154,13 +154,13 @@ fn cgact_implicit_layers_match_the_engine() {
     };
     let is_text = |slot: u8| slot < 4;
     let table = ParamTable::new(
-        YscmTable::from_format(yu_format::yscm::CommandTable {
+        YscmTable::from_format(yu_format::script::yscm::CommandTable {
             version: 474,
-            commands: vec![yu_format::yscm::Command {
+            commands: vec![yu_format::script::yscm::Command {
                 name: "CGACT".into(),
                 argc: 61,
                 args: (0..61u8)
-                    .map(|slot| yu_format::yscm::Arg {
+                    .map(|slot| yu_format::script::yscm::Arg {
                         name: named(slot),
                         flag: u8::from(is_text(slot)),
                         kind: 0,
@@ -168,7 +168,7 @@ fn cgact_implicit_layers_match_the_engine() {
                     .collect(),
             }],
             messages: Vec::new(),
-            key_table: Box::new([0; yu_format::yscm::KEY_TABLE_BYTES]),
+            key_table: Box::new([0; yu_format::script::yscm::KEY_TABLE_BYTES]),
         })
         .unwrap(),
     );
@@ -289,11 +289,11 @@ fn resize_into_id2_matches_the_engine() {
         ("RESIZE", 37),
     ];
     let cg_named: [(&str, u8); 6] = [("ID", 0), ("E", 1), ("Z", 5), ("SX", 6), ("SY", 7), ("FILE", 29)];
-    let command = |name: &str, argc: u8, named: &[(&str, u8)]| yu_format::yscm::Command {
+    let command = |name: &str, argc: u8, named: &[(&str, u8)]| yu_format::script::yscm::Command {
         name: name.into(),
         argc,
         args: (0..argc)
-            .map(|slot| yu_format::yscm::Arg {
+            .map(|slot| yu_format::script::yscm::Arg {
                 name: named
                     .iter()
                     .find(|(_, s)| *s == slot)
@@ -304,11 +304,11 @@ fn resize_into_id2_matches_the_engine() {
             .collect(),
     };
     let table = ParamTable::new(
-        YscmTable::from_format(yu_format::yscm::CommandTable {
+        YscmTable::from_format(yu_format::script::yscm::CommandTable {
             version: 474,
             commands: vec![command("CG", 38, &cg_named), command("CGACT", 61, &named)],
             messages: Vec::new(),
-            key_table: Box::new([0; yu_format::yscm::KEY_TABLE_BYTES]),
+            key_table: Box::new([0; yu_format::script::yscm::KEY_TABLE_BYTES]),
         })
         .unwrap(),
     );

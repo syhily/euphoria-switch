@@ -1,23 +1,22 @@
+mod budget;
+mod decode;
+mod frame;
+mod load;
+mod movie;
 mod paths;
+mod prefetch;
+mod store;
+
+pub use decode::decode_asset;
+pub use decode::decode_bmp32_bgra;
 pub use paths::has_extension;
 pub use paths::known_extension_format;
 pub use paths::last_component;
 use paths::split_dir_name;
 use paths::strip_image_ext;
-mod texture_store;
-pub use texture_store::TextureStore;
-mod decode;
-pub use decode::decode_asset;
-pub use decode::decode_bmp32_bgra;
-
-mod budget;
-mod frame;
-mod load;
-mod movie;
-mod prefetch;
-
 use rustc_hash::FxHashMap;
 use rustc_hash::FxHashSet;
+pub use store::TextureStore;
 use yu_diag::Boundary;
 use yu_diag::Diag;
 use yu_diag::Severity;
@@ -130,13 +129,13 @@ pub enum MovieSlot {
 
     Ready {
         path: Vec<u8>,
-        container: std::rc::Rc<yu_format::ymv::DecryptedYmv>,
+        container: std::rc::Rc<yu_format::movie::ymv::DecryptedYmv>,
     },
 
     Indexed {
         path: Vec<u8>,
         lookup: LookupKey,
-        index: std::rc::Rc<yu_format::ymv::YmvIndex>,
+        index: std::rc::Rc<yu_format::movie::ymv::YmvIndex>,
     },
 
     Broken {

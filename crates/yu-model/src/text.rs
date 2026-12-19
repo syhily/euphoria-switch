@@ -1,8 +1,9 @@
 mod draw;
 mod layout;
 mod output;
-mod text_state;
-pub use text_state::TextState;
+mod state;
+
+pub use state::TextState;
 
 pub mod flag {
 

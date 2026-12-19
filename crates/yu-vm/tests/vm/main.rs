@@ -34,3 +34,26 @@ mod guarded_array_scan_requires_a_tests;
 mod push_i64_decimal_matches_std_tests;
 mod scalar_forwarding_stops_after_a_tests;
 mod shift_block_reuses_position_and_tests;
+
+#[cfg(yu_aot)]
+use yu_vm::value::VarRef;
+#[cfg(yu_aot)]
+use yu_vm::value::VarSpace;
+#[cfg(yu_aot)]
+use yu_vm::vm::plan::ExprRef;
+#[cfg(yu_aot)]
+use yu_vm::vm::plan::Op;
+#[cfg(yu_aot)]
+use yu_vm::vm::plan::apply::Plan;
+
+#[cfg(yu_aot)]
+fn scalar(expr: ExprRef) -> Op {
+    Op {
+        opcode: 7,
+        plan: Plan::LetScalar {
+            var: VarRef::new(VarSpace::At, 1400),
+            op: 0,
+            value: expr,
+        },
+    }
+}

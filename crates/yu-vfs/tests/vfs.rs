@@ -1,5 +1,3 @@
-use codec::Codec;
-use key::LookupKey;
 use yu_diag::code;
 use yu_vfs::*;
 

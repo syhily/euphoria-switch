@@ -1,15 +1,15 @@
-mod layout;
-use layout::*;
 mod blend;
 mod build;
 mod cache;
 mod composite;
+mod layout;
 mod paint;
 mod scale;
 mod transform;
 
 use std::collections::BTreeMap;
 
+use layout::*;
 use yu_diag::Diag;
 use yu_gfx::BlendMode;
 use yu_gfx::FilterMode;

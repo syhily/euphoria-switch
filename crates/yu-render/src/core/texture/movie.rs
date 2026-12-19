@@ -33,13 +33,13 @@ impl TextureStore {
                 continue;
             }
             if let Some(file_len) = self.source.file_len(&lookup) {
-                let Ok(header) = self.source.open_prefix(&lookup, yu_format::ymv::HEADER_BYTES) else {
+                let Ok(header) = self.source.open_prefix(&lookup, yu_format::movie::ymv::HEADER_BYTES) else {
                     continue;
                 };
-                slot = match yu_format::ymv::Ymv::parse_header(&header, &candidate).and_then(|info| {
-                    let need = yu_format::ymv::YmvIndex::tables_len(info, &candidate)?;
+                slot = match yu_format::movie::ymv::Ymv::parse_header(&header, &candidate).and_then(|info| {
+                    let need = yu_format::movie::ymv::YmvIndex::tables_len(info, &candidate)?;
                     let tables = self.source.open_prefix(&lookup, need)?;
-                    yu_format::ymv::YmvIndex::parse_tables(&tables, file_len, &candidate)
+                    yu_format::movie::ymv::YmvIndex::parse_tables(&tables, file_len, &candidate)
                 }) {
                     Ok(index) => MovieSlot::Indexed {
                         path: candidate,
@@ -57,7 +57,7 @@ impl TextureStore {
             let Ok(bytes) = self.source.open(&lookup) else {
                 continue;
             };
-            slot = match yu_format::ymv::DecryptedYmv::from_vec(bytes, &candidate) {
+            slot = match yu_format::movie::ymv::DecryptedYmv::from_vec(bytes, &candidate) {
                 Ok(container) => MovieSlot::Ready {
                     path: candidate,
                     container: std::rc::Rc::new(container),
@@ -190,9 +190,9 @@ impl TextureStore {
                         };
                     }
                 };
-                yu_format::ymv::decrypt_in_place(&mut raw[..color_len]);
+                yu_format::movie::ymv::decrypt_in_place(&mut raw[..color_len]);
                 if alpha_len > 0 {
-                    yu_format::ymv::decrypt_in_place(&mut raw[color_len..color_len + alpha_len]);
+                    yu_format::movie::ymv::decrypt_in_place(&mut raw[color_len..color_len + alpha_len]);
                 }
                 owned_planes = Some((raw, color_len, alpha_len));
                 let (buf, color_len, alpha_len) = owned_planes.as_ref().expect("set above");

@@ -230,3 +230,14 @@ pub(super) fn pcm_data_sample_inner(layer: &Layer, right: bool) -> i64 {
     }
     stream.sample(next, 0).map(abs16).unwrap_or(-1)
 }
+
+fn div_round(num: i64, den: i64) -> i64 {
+    if den == 0 {
+        return 0;
+    }
+    if num >= 0 {
+        (num + den / 2) / den
+    } else {
+        -((-num + den / 2) / den)
+    }
+}

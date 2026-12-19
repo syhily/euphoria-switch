@@ -1,8 +1,7 @@
-mod write_file;
-use write_file::write_file;
-mod walk;
-use walk::walk;
 mod unpack_project;
+mod walk;
+mod write_file;
+
 use std::fs::File;
 use std::fs::OpenOptions;
 use std::fs::{self};
@@ -12,6 +11,8 @@ use std::path::Path;
 use std::path::PathBuf;
 
 pub use unpack_project::unpack_project;
+use walk::walk;
+use write_file::write_file;
 use yu_format::Codec as TextCodec;
 use yu_vfs::Codec as PathCodec;
 use yu_vfs::DataSource;

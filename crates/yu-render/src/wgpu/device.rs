@@ -1,5 +1,6 @@
-mod gpu_context;
-pub use gpu_context::GpuContext;
+mod context;
+
+pub use context::GpuContext;
 use yu_diag::Boundary;
 use yu_diag::Diag;
 

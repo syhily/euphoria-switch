@@ -1,30 +1,30 @@
+pub mod aot;
+pub mod apply;
+pub mod archive;
+pub mod compile;
 pub mod expr;
+pub mod run;
+pub mod script;
+mod wire;
+
+pub use apply::Plan;
+pub(super) use compile::CgActPlan;
+pub(super) use compile::LoopFillPlan;
 pub use expr::DirectExpr;
 pub use expr::ExprOp;
 pub use expr::StrPart;
-pub mod compile;
-pub(super) use compile::CgActPlan;
-pub(super) use compile::LoopFillPlan;
-pub mod apply;
-pub use apply::Plan;
-pub mod script;
+pub use run::fuse_if_end_ops;
+pub use run::int_binary;
+pub use run::push_i64_decimal;
+pub use run::skip_fused_if_end;
+use run::var_of_instr;
+use rustc_hash::FxHashMap;
 pub use script::CompiledScript;
 pub use script::RowCopy;
 pub use script::ScriptBuilder;
 pub use script::enter_loop;
 pub use script::numbered_layers;
 pub use script::row_copy_plan;
-pub mod run;
-pub use run::fuse_if_end_ops;
-pub use run::int_binary;
-pub use run::push_i64_decimal;
-pub use run::skip_fused_if_end;
-use run::var_of_instr;
-
-pub mod aot;
-pub mod archive;
-
-use rustc_hash::FxHashMap;
 use smallvec::SmallVec;
 use smallvec::smallvec;
 use yu_diag::Boundary;

@@ -41,7 +41,7 @@ impl SaveState {
         source: &str,
         dno: u32,
     ) -> Result<LoadedBlock, Diag> {
-        let save = yu_format::yssd::YssdSave::parse(bytes, origin)
+        let save = yu_format::save::yssd::YssdSave::parse(bytes, origin)
             .map_err(|d| error::recoverable(code::CONTAINER, format!("{source}] {d}")))?;
         let Some(entry) = save.entry(dno) else {
             return Err(error::recoverable(
@@ -57,7 +57,7 @@ impl SaveState {
                 let raw = entry
                     .decompress(origin)
                     .map_err(|d| error::recoverable(code::CONTAINER, format!("{d}")))?;
-                let value = yu_format::yssd::YssdValue::parse(&raw, origin, dno)
+                let value = yu_format::save::yssd::YssdValue::parse(&raw, origin, dno)
                     .map_err(|d| error::recoverable(code::CONTAINER, format!("{d}")))?;
                 Ok(LoadedBlock {
                     vars: vec![LoadedVar {
@@ -67,14 +67,14 @@ impl SaveState {
                 })
             }
             2 => {
-                let subs = yu_format::yssd::parse_multi_payload(&entry.compressed, origin, dno)
+                let subs = yu_format::save::yssd::parse_multi_payload(&entry.compressed, origin, dno)
                     .map_err(|d| error::recoverable(code::CONTAINER, format!("{d}")))?;
                 let mut vars = Vec::with_capacity(subs.len());
                 for sub in &subs {
                     let sraw = sub
                         .decompress(origin, dno)
                         .map_err(|d| error::recoverable(code::CONTAINER, format!("{d}")))?;
-                    let value = yu_format::yssd::YssdValue::parse(&sraw, origin, dno)
+                    let value = yu_format::save::yssd::YssdValue::parse(&sraw, origin, dno)
                         .map_err(|d| error::recoverable(code::CONTAINER, format!("{d}")))?;
                     vars.push(LoadedVar {
                         var: Some(VarRef::new(space_for(value.ty), sub.var_id)),
@@ -120,7 +120,7 @@ impl SaveState {
         source: &str,
         dno: u32,
     ) -> Result<yu_vm::event::CapturedImage, Diag> {
-        let save = yu_format::yssd::YssdSave::parse(bytes, origin)
+        let save = yu_format::save::yssd::YssdSave::parse(bytes, origin)
             .map_err(|d| error::recoverable(code::CONTAINER, format!("{source}] {d}")))?;
         let Some(entry) = save.entry(dno) else {
             return Err(error::recoverable(

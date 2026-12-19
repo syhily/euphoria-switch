@@ -30,30 +30,33 @@ impl TableSet {
         yscf_lenient: bool,
     ) -> Result<Self, yu_diag::Diag> {
         let yscm = YscmTable::from_format(
-            yu_format::yscm::CommandTable::parse(&read(src, b"ysbin/ysc.ybn", "ysc")?, b"ysbin/ysc.ybn")
+            yu_format::script::yscm::CommandTable::parse(&read(src, b"ysbin/ysc.ybn", "ysc")?, b"ysbin/ysc.ybn")
                 .map_err(|d| wrap_table("ysc.ybn", d))?,
         )?;
         let mut labels = LabelTable::from_format(
-            yu_format::yslb::YslLabels::parse(&read(src, b"ysbin/ysl.ybn", "ysl")?, b"ysbin/ysl.ybn")
+            yu_format::script::yslb::YslLabels::parse(&read(src, b"ysbin/ysl.ybn", "ysl")?, b"ysbin/ysl.ybn")
                 .map_err(|d| wrap_table("ysl.ybn", d))?,
         )?;
 
-        if yu_format::ystb::is_v2(labels.version) {
+        if yu_format::script::ystb::is_v2(labels.version) {
             convert_v2_labels(src, &mut labels, &yscm.format, key)?;
         }
         let vars = VarImage::from_format(
-            yu_format::ysvr::VarDecls::parse(&read(src, b"ysbin/ysv.ybn", "ysv")?, b"ysbin/ysv.ybn")
+            yu_format::script::ysvr::VarDecls::parse(&read(src, b"ysbin/ysv.ybn", "ysv")?, b"ysbin/ysv.ybn")
                 .map_err(|d| wrap_table("ysv.ybn", d))?,
         )?;
         let scripts = ScriptList::from_format(
-            yu_format::ystl::ScriptList::parse(&read(src, b"ysbin/yst_list.ybn", "yst_list")?, b"ysbin/yst_list.ybn")
-                .map_err(|d| wrap_table("yst_list.ybn", d))?,
+            yu_format::script::ystl::ScriptList::parse(
+                &read(src, b"ysbin/yst_list.ybn", "yst_list")?,
+                b"ysbin/yst_list.ybn",
+            )
+            .map_err(|d| wrap_table("yst_list.ybn", d))?,
         )?;
         let yscfg_bytes = read(src, b"ysbin/yscfg.ybn", "yscfg")?;
         let config = if yscf_lenient {
-            yu_format::yscf::Yscf::parse_lenient(&yscfg_bytes, b"ysbin/yscfg.ybn")
+            yu_format::script::yscf::Yscf::parse_lenient(&yscfg_bytes, b"ysbin/yscfg.ybn")
         } else {
-            yu_format::yscf::Yscf::parse(&yscfg_bytes, b"ysbin/yscfg.ybn")
+            yu_format::script::yscf::Yscf::parse(&yscfg_bytes, b"ysbin/yscfg.ybn")
         }
         .map_err(|d| wrap_table("yscfg.ybn", d))?;
 
@@ -110,7 +113,7 @@ impl TableSet {
 pub(super) fn convert_v2_labels(
     src: &dyn yu_vfs::DataSource,
     labels: &mut LabelTable,
-    table: &yu_format::yscm::CommandTable,
+    table: &yu_format::script::yscm::CommandTable,
     key: [u8; 4],
 ) -> Result<(), yu_diag::Diag> {
     use std::collections::BTreeMap;
@@ -120,7 +123,7 @@ pub(super) fn convert_v2_labels(
         if !offsets_by_script.contains_key(&script_id) {
             let path = format!("ysbin/yst{script_id:05}.ybn");
             let bytes = read(src, path.as_bytes(), "label target script")?;
-            let offsets = yu_format::ystb::v2_code_offsets(&bytes, &key, table, path.as_bytes())
+            let offsets = yu_format::script::ystb::v2_code_offsets(&bytes, &key, table, path.as_bytes())
                 .map_err(|d| wrap_table(&path, d))?;
             offsets_by_script.insert(script_id, offsets);
         }

@@ -1,10 +1,11 @@
 mod ass;
-pub use ass::parse_ass;
 mod subtitle_rasterizer;
+
 use std::collections::BTreeMap;
 use std::path::Path;
 use std::path::PathBuf;
 
+pub use ass::parse_ass;
 pub use subtitle_rasterizer::SubtitleRasterizer;
 use yu_font::CacheLimits;
 use yu_font::FaceOrigin;

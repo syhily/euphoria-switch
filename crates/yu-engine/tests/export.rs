@@ -64,7 +64,7 @@ fn gosub_arg_literals_keep_positions_for_empty_and_dynamic_params() {
         bytes[0..2].copy_from_slice(&1u16.to_le_bytes());
         bytes[4..8].copy_from_slice(&len.to_le_bytes());
         bytes[8..12].copy_from_slice(&offset.to_le_bytes());
-        yu_format::Window { bytes }
+        yu_format::script::ystb::Window { bytes }
     };
 
     let (label_len, label_off) = push("es.CHAR.NAME");
@@ -73,7 +73,7 @@ fn gosub_arg_literals_keep_positions_for_empty_and_dynamic_params() {
     let (cg_len, cg_off) = push("c01");
     let dynamic_off = u32::try_from(args.len()).unwrap();
     args.extend_from_slice(b"H\0\0\0");
-    let group = yu_format::Group {
+    let group = yu_format::script::ystb::Group {
         command: "GOSUB".into(),
         windows: vec![
             window(label_len, label_off),

@@ -1,10 +1,6 @@
 mod asset;
-mod frozen_surface;
-pub use asset::FrozenAsset;
-pub use asset::ResidentAssets;
-pub use frozen_surface::FrozenSurface;
-
 pub mod composite;
+mod frozen_surface;
 pub mod glyph;
 pub mod kernels;
 pub mod merge;
@@ -12,6 +8,10 @@ pub mod rotation;
 pub mod scale;
 
 use std::rc::Rc;
+
+pub use asset::FrozenAsset;
+pub use asset::ResidentAssets;
+pub use frozen_surface::FrozenSurface;
 
 use crate::FrozenFill;
 use crate::SizeU32;

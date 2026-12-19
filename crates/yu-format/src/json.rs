@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
+
 mod parser;
+
 use std::collections::BTreeMap;
 
 use parser::Parser;

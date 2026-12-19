@@ -1,5 +1,33 @@
 use super::*;
 
+#[derive(Clone, Debug)]
+pub struct SoundMeta {
+    pub(super) file_type: FileType,
+    pub(super) codec: Codec,
+    pub(super) channels: u16,
+    pub(super) bits: u16,
+    pub(super) sample_rate: u32,
+}
+
+#[derive(Clone, Debug)]
+pub struct SoundSnapshot {
+    pub id: Vec<u8>,
+    pub file: Vec<u8>,
+    pub state: PlayState,
+    pub time_ms: i64,
+    pub total_ms: i64,
+    pub loop_setting: i64,
+    pub loop_count: i64,
+    pub volume: i64,
+
+    pub effective_volume: i64,
+    pub pan: i64,
+    pub pitch: i64,
+    pub enabled: bool,
+    pub paused: bool,
+    pub container: bool,
+}
+
 impl SoundState {
     pub fn snapshot(&self) -> Vec<SoundSnapshot> {
         self.layers
@@ -116,4 +144,10 @@ impl SoundState {
             None => Ok(Value::Int(0)),
         }
     }
+}
+
+fn pcm_data_sample(layer: &Layer, right: bool) -> (i64, u64) {
+    let started = std::time::Instant::now();
+    let value = pcm_data_sample_inner(layer, right);
+    (value, u64::try_from(started.elapsed().as_micros()).unwrap_or(u64::MAX))
 }

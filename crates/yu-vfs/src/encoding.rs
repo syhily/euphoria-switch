@@ -1,10 +1,11 @@
 mod scan;
+
 use scan::scan_big5;
 use scan::scan_cp932;
 use scan::scan_gbk;
 use scan::scan_utf8;
 
-pub use crate::codec::Codec;
+pub use crate::Codec;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum TextEncoding {
@@ -37,16 +38,6 @@ impl TextEncoding {
             TextEncoding::Gbk => Some(Codec::Gbk),
             TextEncoding::Big5 => Some(Codec::Big5),
             TextEncoding::Utf8 => None,
-        }
-    }
-}
-
-impl From<Codec> for TextEncoding {
-    fn from(codec: Codec) -> Self {
-        match codec {
-            Codec::Cp932 => TextEncoding::Cp932,
-            Codec::Gbk => TextEncoding::Gbk,
-            Codec::Big5 => TextEncoding::Big5,
         }
     }
 }

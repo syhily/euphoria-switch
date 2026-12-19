@@ -37,9 +37,9 @@ fn file_flush_preserves_existing_blocks_not_reserved() {
     let root = std::path::PathBuf::from("target/tmp/sv-preserve-blocks");
     let _ = std::fs::remove_dir_all(&root);
     std::fs::create_dir_all(root.join("save")).expect("create save dir");
-    let old_dno4 = yu_format::yssd::encode_block_body(0, 1, 0x0a44, b"old-line");
-    let old_dno1001 = yu_format::yssd::encode_block_body(0, 1, 0x0a45, b"old-info");
-    let mut writer = yu_format::yssd::YssdWriter::new(0x1e0);
+    let old_dno4 = yu_format::save::yssd::encode_block_body(0, 1, 0x0a44, b"old-line");
+    let old_dno1001 = yu_format::save::yssd::encode_block_body(0, 1, 0x0a45, b"old-info");
+    let mut writer = yu_format::save::yssd::YssdWriter::new(0x1e0);
     writer.set_block(4, old_dno4.clone());
     writer.set_block(1001, old_dno1001);
     std::fs::write(root.join("save/kidoku.sd"), writer.build()).expect("seed");
@@ -51,12 +51,12 @@ fn file_flush_preserves_existing_blocks_not_reserved() {
     };
     let mut state = SaveState::new(root.join("save"), true);
     state.set_container_version(0x1e0);
-    state.set_block_codec(yu_format::yssd::BlockCodec::Zlib);
+    state.set_block_codec(yu_format::save::yssd::BlockCodec::Zlib);
     state.reserve(1001, VarRef::new(VarSpace::At, 0x0a45), &snap).unwrap();
     state.flush("kidoku.sd").expect("flush");
 
     let bytes = std::fs::read(root.join("save/kidoku.sd")).expect("read");
-    let save = yu_format::yssd::YssdSave::parse(&bytes, b"kidoku.sd").expect("parse");
+    let save = yu_format::save::yssd::YssdSave::parse(&bytes, b"kidoku.sd").expect("parse");
     assert_eq!(
         save.entry(4).expect("DNO4 preserved").compressed,
         old_dno4[12..],
@@ -65,7 +65,7 @@ fn file_flush_preserves_existing_blocks_not_reserved() {
     assert_eq!(save.entry(1001).expect("DNO1001").var_id, 0x0a45);
     assert_ne!(
         save.entry(1001).expect("DNO1001").compressed,
-        yu_format::yssd::encode_block_body(0, 1, 0x0a45, b"old-info")[12..],
+        yu_format::save::yssd::encode_block_body(0, 1, 0x0a45, b"old-info")[12..],
         "reserved blocks must be overwritten by the new snapshot"
     );
 }
@@ -82,7 +82,7 @@ fn mem_99999_pack_is_written_to_next_file_save_only() {
     };
     let mut state = SaveState::new(&root, true);
     state.set_container_version(0x1e0);
-    state.set_block_codec(yu_format::yssd::BlockCodec::Zlib);
+    state.set_block_codec(yu_format::save::yssd::BlockCodec::Zlib);
     state.reserve(1, VarRef::new(VarSpace::At, 0x0a43), &snap).unwrap();
     state.save_mem(0).expect("save mem");
     state.pack_mem().expect("pack");
@@ -90,7 +90,7 @@ fn mem_99999_pack_is_written_to_next_file_save_only() {
 
     state.flush("save50001.sd").expect("player flush");
     let bytes = std::fs::read(root.join("save50001.sd")).expect("read");
-    let save = yu_format::yssd::YssdSave::parse(&bytes, b"save50001").expect("parse");
+    let save = yu_format::save::yssd::YssdSave::parse(&bytes, b"save50001").expect("parse");
     let entry = save.entry(1024).expect("DNO=1024");
     assert_eq!((entry.btype, entry.strict, entry.var_id), (0, 1, 0));
     assert_eq!(
@@ -111,7 +111,7 @@ fn mem_99999_pack_is_written_to_next_file_save_only() {
 
     state.flush("config.sd").expect("system flush");
     let bytes = std::fs::read(root.join("config.sd")).expect("read");
-    let save = yu_format::yssd::YssdSave::parse(&bytes, b"config.sd").expect("parse");
+    let save = yu_format::save::yssd::YssdSave::parse(&bytes, b"config.sd").expect("parse");
     assert!(save.entry(1024).is_none(), "system saves must not carry a memory pack");
 
     assert_eq!(
@@ -150,7 +150,7 @@ fn mem_pack_after_ordinary_1024_overwrites_pack_block() {
     };
     let mut state = SaveState::new(&root, true);
     state.set_container_version(0x1e0);
-    state.set_block_codec(yu_format::yssd::BlockCodec::Zlib);
+    state.set_block_codec(yu_format::save::yssd::BlockCodec::Zlib);
     state.set_duplicate_dno_error(true);
     state
         .reserve(1024, VarRef::new(VarSpace::At, 0x0a43), &snap)
@@ -159,7 +159,7 @@ fn mem_pack_after_ordinary_1024_overwrites_pack_block() {
     let packed = state.packed_mem().expect("packed").to_vec();
     state.flush("save00002.sd").expect("flush");
     let bytes = std::fs::read(root.join("save00002.sd")).expect("read");
-    let save = yu_format::yssd::YssdSave::parse(&bytes, b"save00002").expect("parse");
+    let save = yu_format::save::yssd::YssdSave::parse(&bytes, b"save00002").expect("parse");
     let entry = save.entry(1024).expect("DNO=1024");
     assert_eq!(
         entry.compressed,
@@ -183,18 +183,18 @@ fn mem_save_consumes_staged_pack() {
     std::fs::create_dir_all(&root).expect("create root");
     let mut state = SaveState::new(&root, true);
     state.set_container_version(0x1e0);
-    state.set_block_codec(yu_format::yssd::BlockCodec::Zlib);
+    state.set_block_codec(yu_format::save::yssd::BlockCodec::Zlib);
     state.pack_mem().expect("pack");
     state.save_mem(5).expect("SAVE[MEM=5] consumes the staged buffer");
     let mem_bytes = state.mem_slot(5).expect("memory slot");
-    let mem_save = yu_format::yssd::YssdSave::parse(mem_bytes, b"mem5").expect("parse mem slot");
+    let mem_save = yu_format::save::yssd::YssdSave::parse(mem_bytes, b"mem5").expect("parse mem slot");
     assert!(
         mem_save.entry(1024).is_some(),
         "the memory slot container must carry the DNO=1024 pack from the current block buffer"
     );
     state.flush("save00003.sd").expect("flush");
     let bytes = std::fs::read(root.join("save00003.sd")).expect("read");
-    let save = yu_format::yssd::YssdSave::parse(&bytes, b"save00003").expect("parse");
+    let save = yu_format::save::yssd::YssdSave::parse(&bytes, b"save00003").expect("parse");
     assert!(
         save.entry(1024).is_none(),
         "MEM saves clear the block buffer; later file saves must not carry the pack"
@@ -208,12 +208,12 @@ fn save_end_discards_unflushed_pack() {
     std::fs::create_dir_all(&root).expect("create root");
     let mut state = SaveState::new(&root, true);
     state.set_container_version(0x1e0);
-    state.set_block_codec(yu_format::yssd::BlockCodec::Zlib);
+    state.set_block_codec(yu_format::save::yssd::BlockCodec::Zlib);
     state.pack_mem().expect("pack");
     state.save_end();
     state.flush("save00004.sd").expect("flush after SAVEEND");
     let bytes = std::fs::read(root.join("save00004.sd")).expect("read");
-    let save = yu_format::yssd::YssdSave::parse(&bytes, b"save00004").expect("parse");
+    let save = yu_format::save::yssd::YssdSave::parse(&bytes, b"save00004").expect("parse");
     assert!(
         save.entry(1024).is_none(),
         "SAVEEND released the block buffer; the pack must not reach the next file save"
@@ -227,7 +227,7 @@ fn empty_mem_pack_is_4000_zero_bytes() {
     std::fs::create_dir_all(&root).expect("create root");
     let mut state = SaveState::new(&root, true);
     state.set_container_version(0x1e0);
-    state.set_block_codec(yu_format::yssd::BlockCodec::Zlib);
+    state.set_block_codec(yu_format::save::yssd::BlockCodec::Zlib);
     state.pack_mem().expect("pack");
     assert!(
         state.packed_mem().expect("packed")[12..].iter().all(|&b| b == 0),
@@ -235,7 +235,7 @@ fn empty_mem_pack_is_4000_zero_bytes() {
     );
     state.flush("save50001.sd").expect("flush");
     let bytes = std::fs::read(root.join("save50001.sd")).expect("read");
-    let save = yu_format::yssd::YssdSave::parse(&bytes, b"save50001").expect("parse");
+    let save = yu_format::save::yssd::YssdSave::parse(&bytes, b"save50001").expect("parse");
     let entry = save.entry(1024).expect("DNO=1024");
     assert_eq!(entry.ulen, 4000);
     assert_eq!(entry.compressed.len(), 4000);

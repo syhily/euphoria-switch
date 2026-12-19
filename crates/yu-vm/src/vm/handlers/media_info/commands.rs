@@ -1,13 +1,13 @@
 use super::*;
 
 impl Vm {
-    pub(crate) fn probe_movie_codec(&mut self, file: &[u8]) -> yu_format::movie::MovieCodec {
-        match self.open_asset_prefix(file, yu_format::movie::PROBE_BYTES) {
+    pub(crate) fn probe_movie_codec(&mut self, file: &[u8]) -> yu_format::movie::mpeg::MovieCodec {
+        match self.open_asset_prefix(file, yu_format::movie::mpeg::PROBE_BYTES) {
             Some(bytes) => {
-                let head = &bytes[..bytes.len().min(yu_format::movie::PROBE_BYTES)];
-                yu_format::movie::probe_codec(head)
+                let head = &bytes[..bytes.len().min(yu_format::movie::mpeg::PROBE_BYTES)];
+                yu_format::movie::mpeg::probe_codec(head)
             }
-            None => yu_format::movie::MovieCodec::Missing,
+            None => yu_format::movie::mpeg::MovieCodec::Missing,
         }
     }
 

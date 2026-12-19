@@ -2,6 +2,7 @@ mod audio;
 mod subtitles;
 
 use super::*;
+
 impl Engine {
     pub fn movie_active(&self) -> bool {
         self.vm.as_ref().is_some_and(|vm| vm.movie_mode())

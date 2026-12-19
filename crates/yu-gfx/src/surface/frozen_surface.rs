@@ -2,6 +2,7 @@ mod edit;
 mod scale;
 
 use super::*;
+
 #[derive(Clone, Debug, PartialEq)]
 pub enum FrozenSurface {
     Fill(FrozenFill),

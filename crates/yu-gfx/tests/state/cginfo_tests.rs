@@ -57,12 +57,12 @@ fn cginfo_onmouse_accumulates_group_offset_checks_window_bounds_and_packs_rrggbb
         }
     }
     let params = ["ID", "ONMOUSE", "ONMOUSE2", "ONMOUSE3", "COLOR", "SET", "SET2"];
-    let cmd = yu_format::yscm::Command {
+    let cmd = yu_format::script::yscm::Command {
         name: "CGINFO".into(),
         argc: params.len() as u8,
         args: params
             .into_iter()
-            .map(|n| yu_format::yscm::Arg {
+            .map(|n| yu_format::script::yscm::Arg {
                 name: n.into(),
                 flag: u8::from(n == "ID"),
                 kind: 0,
@@ -70,11 +70,11 @@ fn cginfo_onmouse_accumulates_group_offset_checks_window_bounds_and_packs_rrggbb
             .collect(),
     };
     let table = ParamTable::new(
-        YscmTable::from_format(yu_format::yscm::CommandTable {
+        YscmTable::from_format(yu_format::script::yscm::CommandTable {
             version: 474,
             commands: vec![cmd],
             messages: Vec::new(),
-            key_table: Box::new([0; yu_format::yscm::KEY_TABLE_BYTES]),
+            key_table: Box::new([0; yu_format::script::yscm::KEY_TABLE_BYTES]),
         })
         .unwrap(),
     );

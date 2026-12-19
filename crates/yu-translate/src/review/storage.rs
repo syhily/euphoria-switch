@@ -1,3 +1,4 @@
+mod restore;
 mod store;
 use std::collections::HashSet;
 use std::fs;

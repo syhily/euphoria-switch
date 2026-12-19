@@ -1,4 +1,4 @@
-use yu_format::scenario::UnitKind;
+use yu_format::script::scenario::UnitKind;
 use yu_vm::translation::*;
 use yu_vm::value::Value;
 

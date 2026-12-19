@@ -291,7 +291,7 @@ impl Vm {
                 Ok(Some(StepOutcome::Continue))
             }
             Plan::Gosub(call_idx) => {
-                if self.other.is_some() {
+                if self.extensions.is_some() {
                     return Ok(None);
                 }
                 let plan = self.compiled[script_id as usize]
@@ -326,7 +326,7 @@ impl Vm {
                 Ok(Some(StepOutcome::Continue))
             }
             Plan::Return { rets_start, rets_len } => {
-                if self.other.is_some() {
+                if self.extensions.is_some() {
                     return Ok(None);
                 }
                 if st.frames.len() <= 1 {

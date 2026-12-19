@@ -17,12 +17,12 @@ fn group_sxsy_commits_pending_ea_before_compose() {
     use yu_test_support::evidence::int;
     use yu_test_support::evidence::nested_u8;
     let evidence = evidence!("render_frame_timing_vectors.flat.tsv");
-    let command = |name: &str, params: &[&str]| yu_format::yscm::Command {
+    let command = |name: &str, params: &[&str]| yu_format::script::yscm::Command {
         name: name.into(),
         argc: params.len() as u8,
         args: params
             .iter()
-            .map(|n| yu_format::yscm::Arg {
+            .map(|n| yu_format::script::yscm::Arg {
                 name: (*n).into(),
                 flag: u8::from(*n == "ID"),
                 kind: 0,
@@ -30,11 +30,11 @@ fn group_sxsy_commits_pending_ea_before_compose() {
             .collect(),
     };
     let table = ParamTable::new(
-        YscmTable::from_format(yu_format::yscm::CommandTable {
+        YscmTable::from_format(yu_format::script::yscm::CommandTable {
             version: 474,
             commands: vec![command("CG", &["ID", "E", "A", "X", "Y", "Z", "SX", "SY"])],
             messages: Vec::new(),
-            key_table: Box::new([0; yu_format::yscm::KEY_TABLE_BYTES]),
+            key_table: Box::new([0; yu_format::script::yscm::KEY_TABLE_BYTES]),
         })
         .unwrap(),
     );

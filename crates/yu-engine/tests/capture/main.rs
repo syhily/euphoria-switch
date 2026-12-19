@@ -48,9 +48,9 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use yu_engine::capture::*;
-use yu_format::yscm::Arg as FmtArg;
-use yu_format::yscm::Command as FmtCommand;
-use yu_format::yscm::CommandTable;
+use yu_format::script::yscm::Arg as FmtArg;
+use yu_format::script::yscm::Command as FmtCommand;
+use yu_format::script::yscm::CommandTable;
 use yu_gfx::GfxConfig;
 use yu_gfx::ParamTable;
 use yu_gfx::Viewport;
@@ -162,7 +162,7 @@ fn screen_copy_table() -> ParamTable {
             command("CGINFO", &["ID", "COLOR", "MFILE", "SX", "SY", "E", "A", "SET", "SET2"]),
         ],
         messages: Vec::new(),
-        key_table: Box::new([0u8; yu_format::yscm::KEY_TABLE_BYTES]),
+        key_table: Box::new([0u8; yu_format::script::yscm::KEY_TABLE_BYTES]),
     };
     ParamTable::new(YscmTable::from_format(fmt).expect("synthetic yscm"))
 }

@@ -54,11 +54,11 @@ pub struct YscmTable {
     pub commands: Vec<CommandDecl>,
     by_name: BTreeMap<String, usize>,
 
-    pub format: yu_format::yscm::CommandTable,
+    pub format: yu_format::script::yscm::CommandTable,
 }
 
 impl YscmTable {
-    pub fn from_format(fmt: yu_format::yscm::CommandTable) -> Result<Self, yu_diag::Diag> {
+    pub fn from_format(fmt: yu_format::script::yscm::CommandTable) -> Result<Self, yu_diag::Diag> {
         let mut by_name = BTreeMap::new();
         let mut commands = Vec::with_capacity(fmt.commands.len());
         for (i, c) in fmt.commands.iter().enumerate() {

@@ -1,7 +1,8 @@
-mod soft_renderer;
-pub use soft_renderer::SoftRenderer;
-mod render_state;
-pub(super) use render_state::RenderState;
+mod frame_state;
+mod renderer;
+
+pub(super) use frame_state::RenderState;
+pub use renderer::SoftRenderer;
 
 use super::*;
 

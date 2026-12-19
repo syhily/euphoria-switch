@@ -21,4 +21,4 @@ yu-test-support = { path = "../yu-test-support" }
 
 [[bin]]
 name = "euphoria-perf"
-path = "src/bin/perf.rs"
+path = "src/bin/perf/main.rs"

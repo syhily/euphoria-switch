@@ -115,7 +115,7 @@ fn true_name_data_flows_through_load_and_boot() {
     let tunnel = loaded.display.tunnel.clone();
     let decode = |bytes: &[u8]| -> String {
         let (chars, _) = match &tunnel {
-            Some(table) => yu_format::TextCodec::with_tunnel(codec, table).decode_lossy(bytes),
+            Some(table) => yu_format::text::TextCodec::with_tunnel(codec, table).decode_lossy(bytes),
             None => codec.decode_lossy(bytes),
         };
         chars.into_iter().collect()

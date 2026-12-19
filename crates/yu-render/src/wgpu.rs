@@ -2,18 +2,17 @@
 #![allow(clippy::result_large_err)]
 
 mod context;
-mod render;
-mod warm;
-
 pub mod device;
 pub mod passes;
 pub mod pipelines;
 pub(crate) mod plan;
 pub mod readback;
+mod render;
 mod shaders;
 pub mod surfaces;
 pub mod text_gpu;
 pub mod textures;
+mod warm;
 
 use std::cell::RefCell;
 use std::collections::BTreeMap;

@@ -77,3 +77,31 @@ impl hal::Queue for Queue {
         625.0 / 384.0
     }
 }
+
+#[derive(Debug)]
+pub struct Queue {
+    pub(crate) shared: Arc<Shared>,
+}
+
+#[derive(Debug)]
+pub struct Fence {
+    pub(crate) state: Mutex<Pending>,
+}
+
+unsafe impl Send for Fence {}
+unsafe impl Sync for Fence {}
+
+impl Fence {
+    pub(crate) fn poll(&self) -> hal::FenceValue {
+        let mut state = self.state.lock();
+        while let Some((value, fence)) = state.in_flight.first_mut() {
+            if unsafe { dkFenceWait(&mut **fence, 0) } != DkResult::DkResult_Success {
+                break;
+            }
+            let value = *value;
+            state.completed = state.completed.max(value);
+            state.in_flight.remove(0);
+        }
+        state.completed
+    }
+}

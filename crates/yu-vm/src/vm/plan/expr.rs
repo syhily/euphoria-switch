@@ -1,10 +1,11 @@
+mod compile;
 mod direct_expr;
+mod eval;
 mod rpn;
 mod stack;
-pub use direct_expr::DirectExpr;
-mod compile;
-mod eval;
 mod window;
+
+pub use direct_expr::DirectExpr;
 
 use super::*;
 

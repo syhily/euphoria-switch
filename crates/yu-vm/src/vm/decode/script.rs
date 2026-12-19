@@ -17,7 +17,7 @@ impl Vm {
 
     pub(crate) fn ensure_script(&mut self, script_id: u32) -> Result<(), Diag> {
         if self.tables.script(script_id).is_some() {
-            if let Some(result) = self.other_on_script_loaded(script_id) {
+            if let Some(result) = self.extension_on_script_loaded(script_id) {
                 result?;
             }
             self.ensure_compiled(script_id);
@@ -25,7 +25,7 @@ impl Vm {
         }
         self.tables.load_script(self.src.as_ref(), script_id)?;
         self.apply_script_locals(script_id);
-        if let Some(result) = self.other_on_script_loaded(script_id) {
+        if let Some(result) = self.extension_on_script_loaded(script_id) {
             result?;
         }
         self.ensure_compiled(script_id);
@@ -148,14 +148,14 @@ impl Vm {
                 .find(|(window, _)| usize::from(*window) == window_index)
                 .map(|(_, entries)| entries)
             {
-                let replacements: Vec<yu_format::literal::Replacement<'_>> = entries
+                let replacements: Vec<yu_format::script::literal::Replacement<'_>> = entries
                     .iter()
-                    .map(|entry| yu_format::literal::Replacement {
+                    .map(|entry| yu_format::script::literal::Replacement {
                         segment: entry.segment,
                         bytes: &entry.bytes,
                     })
                     .collect();
-                match yu_format::literal::rewrite_payload(window_codec, payload, &replacements) {
+                match yu_format::script::literal::rewrite_payload(window_codec, payload, &replacements) {
                     Ok(result) => {
                         literal_applied += result.applied;
                         literal_missing += result.missing;

@@ -42,7 +42,7 @@ pub struct EngineOptions {
 
     pub script_key: Option<[u8; 4]>,
 
-    pub save_codec: Option<yu_format::yssd::BlockCodec>,
+    pub save_codec: Option<yu_format::save::yssd::BlockCodec>,
 
     pub with_icon: bool,
 

@@ -31,8 +31,8 @@ pub struct VarImage {
 }
 
 impl VarImage {
-    pub fn from_format(fmt: yu_format::ysvr::VarDecls) -> Result<Self, yu_diag::Diag> {
-        use yu_format::Init;
+    pub fn from_format(fmt: yu_format::script::ysvr::VarDecls) -> Result<Self, yu_diag::Diag> {
+        use yu_format::script::ysvr::Init;
         let records = fmt
             .decls
             .iter()

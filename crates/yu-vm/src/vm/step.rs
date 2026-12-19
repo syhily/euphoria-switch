@@ -136,7 +136,7 @@ impl Vm {
             }
         };
 
-        self.drain_other_read_diags();
+        self.drain_extension_read_diags();
         if let Some(started) = profile_started {
             let ns = u64::try_from(started.elapsed().as_nanos()).unwrap_or(u64::MAX);
             if let Some(slot) = self.prof_ns.get_mut(opcode) {

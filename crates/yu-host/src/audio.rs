@@ -1,3 +1,6 @@
+#[cfg(target_os = "horizon")]
+mod output;
+
 use std::sync::Arc;
 use std::sync::Mutex;
 use std::sync::atomic::AtomicBool;
@@ -5,12 +8,9 @@ use std::sync::atomic::AtomicU32;
 use std::sync::atomic::Ordering;
 use std::thread::JoinHandle;
 
-use yu_sound::SoundState;
-
-#[cfg(target_os = "horizon")]
-mod output;
 #[cfg(target_os = "horizon")]
 pub use output::Audio;
+use yu_sound::SoundState;
 
 pub type Slot = Arc<Mutex<Option<Arc<Mutex<SoundState>>>>>;
 

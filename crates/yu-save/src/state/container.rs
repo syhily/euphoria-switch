@@ -7,21 +7,21 @@ impl SaveState {
     }
 
     #[must_use]
-    pub fn container_layout(&self) -> yu_format::yssd::YssdLayout {
+    pub fn container_layout(&self) -> yu_format::save::yssd::YssdLayout {
         self.container_layout
             .or(self.learned_layout)
-            .unwrap_or(yu_format::yssd::YssdLayout::Modern)
+            .unwrap_or(yu_format::save::yssd::YssdLayout::Modern)
     }
 
     #[must_use]
     pub fn dno_limit(&self) -> u32 {
         match self.container_layout() {
-            yu_format::yssd::YssdLayout::Modern => 1024,
-            yu_format::yssd::YssdLayout::Legacy => u32::MAX,
+            yu_format::save::yssd::YssdLayout::Modern => 1024,
+            yu_format::save::yssd::YssdLayout::Legacy => u32::MAX,
         }
     }
 
-    pub fn set_container_layout(&mut self, layout: yu_format::yssd::YssdLayout) {
+    pub fn set_container_layout(&mut self, layout: yu_format::save::yssd::YssdLayout) {
         self.container_layout = Some(layout);
     }
 
@@ -37,11 +37,11 @@ impl SaveState {
     }
 
     #[must_use]
-    pub fn block_codec(&self) -> Option<yu_format::yssd::BlockCodec> {
+    pub fn block_codec(&self) -> Option<yu_format::save::yssd::BlockCodec> {
         self.block_codec
     }
 
-    pub fn set_block_codec(&mut self, codec: yu_format::yssd::BlockCodec) {
+    pub fn set_block_codec(&mut self, codec: yu_format::save::yssd::BlockCodec) {
         self.block_codec = Some(codec);
     }
 
@@ -60,7 +60,7 @@ impl SaveState {
 
     pub(super) fn build_container(
         &mut self,
-        target_layout: Option<yu_format::yssd::YssdLayout>,
+        target_layout: Option<yu_format::save::yssd::YssdLayout>,
         target_version: Option<u32>,
         source: &str,
         diags: &mut Vec<Diag>,
@@ -87,11 +87,11 @@ impl SaveState {
             .container_layout
             .or(target_layout)
             .or(self.learned_layout)
-            .unwrap_or(yu_format::yssd::YssdLayout::Modern);
-        if layout == yu_format::yssd::YssdLayout::Legacy {
+            .unwrap_or(yu_format::save::yssd::YssdLayout::Modern);
+        if layout == yu_format::save::yssd::YssdLayout::Legacy {
             return self.build_legacy_container(version, source, diags, preserved, mem_pack_block);
         }
-        let mut writer = yu_format::yssd::YssdWriter::new(version);
+        let mut writer = yu_format::save::yssd::YssdWriter::new(version);
 
         let save_profile = crate::profile::profile_for(version);
 
@@ -123,7 +123,7 @@ impl SaveState {
                     };
                     writer.set_block(
                         fact.dno,
-                        yu_format::yssd::encode_block_body_with(codec, 0, 1, var_id, &payload.to_bytes()),
+                        yu_format::save::yssd::encode_block_body_with(codec, 0, 1, var_id, &payload.to_bytes()),
                     );
                 }
                 2 => {
@@ -132,11 +132,11 @@ impl SaveState {
                         let payload = snapshot_payload(snap)?;
                         raws.push((*var_id, payload.to_bytes()));
                     }
-                    let subs: Vec<yu_format::yssd::YssdSubBlockRaw<'_>> = raws
+                    let subs: Vec<yu_format::save::yssd::YssdSubBlockRaw<'_>> = raws
                         .iter()
-                        .map(|(var_id, raw)| yu_format::yssd::YssdSubBlockRaw { var_id: *var_id, raw })
+                        .map(|(var_id, raw)| yu_format::save::yssd::YssdSubBlockRaw { var_id: *var_id, raw })
                         .collect();
-                    writer.set_block(fact.dno, yu_format::yssd::encode_multi_body_with(codec, &subs));
+                    writer.set_block(fact.dno, yu_format::save::yssd::encode_multi_body_with(codec, &subs));
                 }
                 1 => {
                     let Some(image) = &fact.image else { continue };
@@ -154,9 +154,9 @@ impl SaveState {
                     let raw = crate::image_block::encode(image, layout);
 
                     let body = if layout.is_v555() {
-                        yu_format::yssd::encode_block_body_zlib9(1, 1, 0, &raw)
+                        yu_format::save::yssd::encode_block_body_zlib9(1, 1, 0, &raw)
                     } else {
-                        yu_format::yssd::encode_block_body_with(codec, 1, 1, 0, &raw)
+                        yu_format::save::yssd::encode_block_body_with(codec, 1, 1, 0, &raw)
                     };
                     writer.set_block(fact.dno, body);
                 }
@@ -182,7 +182,7 @@ impl SaveState {
         preserved: BTreeMap<u32, PreservedBlock>,
         mem_pack_block: Option<Vec<u8>>,
     ) -> Result<Vec<u8>, Diag> {
-        let mut writer = yu_format::yssd::YssdLegacyWriter::new(version);
+        let mut writer = yu_format::save::yssd::YssdLegacyWriter::new(version);
         for (dno, block) in preserved {
             match block {
                 PreservedBlock::Legacy {

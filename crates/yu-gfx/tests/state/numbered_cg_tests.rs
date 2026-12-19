@@ -19,12 +19,12 @@ use super::alpha_zero_leaf_tests::state;
 fn lint_and_lint2_queries_match_numbered_and_scalar_writes() {
     fn configured() -> (GfxState, ParamTable) {
         let params = ["ID", "LINT", "LINT2"];
-        let cmd = yu_format::yscm::Command {
+        let cmd = yu_format::script::yscm::Command {
             name: "CGINFO".into(),
             argc: params.len() as u8,
             args: params
                 .into_iter()
-                .map(|n| yu_format::yscm::Arg {
+                .map(|n| yu_format::script::yscm::Arg {
                     name: n.into(),
                     flag: u8::from(n == "ID"),
                     kind: 0,
@@ -32,11 +32,11 @@ fn lint_and_lint2_queries_match_numbered_and_scalar_writes() {
                 .collect(),
         };
         let table = ParamTable::new(
-            YscmTable::from_format(yu_format::yscm::CommandTable {
+            YscmTable::from_format(yu_format::script::yscm::CommandTable {
                 version: 474,
                 commands: vec![cmd],
                 messages: Vec::new(),
-                key_table: Box::new([0; yu_format::yscm::KEY_TABLE_BYTES]),
+                key_table: Box::new([0; yu_format::script::yscm::KEY_TABLE_BYTES]),
             })
             .unwrap(),
         );

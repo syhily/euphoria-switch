@@ -158,7 +158,7 @@ impl Vm {
         args_len: u8,
         file_slot: u8,
     ) -> bool {
-        if self.other.is_some() || self.graphics_host.is_none() {
+        if self.extensions.is_some() || self.graphics_host.is_none() {
             return false;
         }
         let table = self.compiled[script_id as usize].as_ref().expect("script compiled");
@@ -202,7 +202,7 @@ impl Vm {
 
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn apply_compiled_cgact(&mut self, st: &ExecState, script_id: u32, pc: u32, index: u32) -> bool {
-        if self.other.is_some() || self.graphics_host.is_none() {
+        if self.extensions.is_some() || self.graphics_host.is_none() {
             return false;
         }
         let Some(CgActPlan {

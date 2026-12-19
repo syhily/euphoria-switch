@@ -62,14 +62,14 @@ fn sample(key: [u8; 4]) -> Sample {
     }
 }
 
-fn v2_table(version: u32) -> yu_format::yscm::CommandTable {
-    use yu_format::yscm::Command;
+fn v2_table(version: u32) -> yu_format::script::yscm::CommandTable {
+    use yu_format::script::yscm::Command;
     let cmd = |name: &str| Command {
         name: name.into(),
         argc: 0,
         args: Vec::new(),
     };
-    yu_format::yscm::CommandTable {
+    yu_format::script::yscm::CommandTable {
         version,
         commands: vec![cmd("RETURNCODE"), cmd("IF"), cmd("GO")],
         messages: Vec::new(),

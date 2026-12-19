@@ -1,4 +1,5 @@
 mod decls;
+
 use decls::DECLS_0474;
 use yu_diag::Boundary;
 

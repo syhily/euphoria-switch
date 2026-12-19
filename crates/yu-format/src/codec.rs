@@ -5,6 +5,14 @@ mod encode;
 use std::collections::HashMap;
 use std::sync::OnceLock;
 
+use decode::decode_one;
+use encoding_rs::BIG5;
+use encoding_rs::DecoderResult;
+use encoding_rs::EUC_KR;
+use encoding_rs::Encoding;
+use encoding_rs::GBK;
+use encoding_rs::SHIFT_JIS;
+use encoding_rs::WINDOWS_1252;
 use yu_diag::Boundary;
 use yu_diag::Diag;
 
@@ -24,15 +32,6 @@ fn invalid(origin: &[u8], at: usize, detail: &str) -> Diag {
         .at_data(origin, at as u64)
         .with_detail(detail.to_string())
 }
-
-use decode::decode_one;
-use encoding_rs::BIG5;
-use encoding_rs::DecoderResult;
-use encoding_rs::EUC_KR;
-use encoding_rs::Encoding;
-use encoding_rs::GBK;
-use encoding_rs::SHIFT_JIS;
-use encoding_rs::WINDOWS_1252;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Codec {
@@ -149,7 +148,6 @@ impl Codec {
     }
 
     #[must_use]
-
     pub fn from_name(name: &str) -> Result<Self, Diag> {
         match name {
             "cp932" | "sjis" | "shift_jis" => Ok(Codec::Cp932),

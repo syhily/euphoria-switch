@@ -13,7 +13,7 @@ impl Vm {
         match expr {
             ExprRef::Direct(i) => {
                 let expr = self.compiled.get(script_id as usize)?.as_ref()?.direct[i as usize];
-                if self.other.is_some() && matches!(expr, DirectExpr::Arg { .. }) {
+                if self.extensions.is_some() && matches!(expr, DirectExpr::Arg { .. }) {
                     return None;
                 }
                 expr.eval(&self.store, st)
@@ -92,7 +92,7 @@ impl Vm {
                     sp += 1;
                 }
                 ExprOp::LoadPint => {
-                    if self.other.is_some() {
+                    if self.extensions.is_some() {
                         return None;
                     }
                     let n = stack[sp - 1];
@@ -108,7 +108,7 @@ impl Vm {
                     stack[sp - 1] = v;
                 }
                 ExprOp::LoadRint => {
-                    if self.other.is_some() {
+                    if self.extensions.is_some() {
                         return None;
                     }
                     let n = stack[sp - 1];
@@ -124,7 +124,7 @@ impl Vm {
                     stack[sp - 1] = v;
                 }
                 ExprOp::LoadPflg => {
-                    if self.other.is_some() {
+                    if self.extensions.is_some() {
                         return None;
                     }
                     let n = stack[sp - 1];
@@ -134,7 +134,7 @@ impl Vm {
                     stack[sp - 1] = st.frames.last().map_or(0, |f| i64::from(f.arg_flags[(n - 1) as usize]));
                 }
                 ExprOp::LoadRflg => {
-                    if self.other.is_some() {
+                    if self.extensions.is_some() {
                         return None;
                     }
                     let n = stack[sp - 1];
@@ -155,7 +155,7 @@ impl Vm {
                     stack[sp - 1] = self.input.inp(idx).ok()?;
                 }
                 ExprOp::LoadSys(id) => {
-                    if self.other.is_some() {
+                    if self.extensions.is_some() {
                         return None;
                     }
                     let v = crate::sysvar::read(self, st, VarRef::new(VarSpace::At, id), &[])
@@ -165,7 +165,7 @@ impl Vm {
                     sp += 1;
                 }
                 ExprOp::LoadSysArr { id, dims } => {
-                    if self.other.is_some() {
+                    if self.extensions.is_some() {
                         return None;
                     }
                     let d = usize::from(dims);

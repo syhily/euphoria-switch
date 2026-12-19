@@ -1,9 +1,10 @@
 mod apply;
 mod signature;
+mod source;
+
 pub(super) use apply::apply_text;
 pub(super) use signature::text_images_for_draws;
 pub(super) use signature::text_signature;
-mod source;
 pub(super) use source::source_with_texts;
 
 use super::*;

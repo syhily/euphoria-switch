@@ -16,9 +16,9 @@ fn main() -> Result<(), String> {
     let stages = stages::collect(&src)?;
     for stage in &stages {
         let uam_stage = match stage.stage {
-            naga::ShaderStage::Vertex => uam::Stage::Vertex,
-            naga::ShaderStage::Fragment => uam::Stage::Fragment,
-            naga::ShaderStage::Compute => uam::Stage::Compute,
+            naga::ShaderStage::Vertex => uam::StageKind::Vertex,
+            naga::ShaderStage::Fragment => uam::StageKind::Fragment,
+            naga::ShaderStage::Compute => uam::StageKind::Compute,
             _ => continue,
         };
         let dksh = uam::compile(uam_stage, &stage.glsl).map_err(|e| format!("{}: {e}", stage.source.display()))?;

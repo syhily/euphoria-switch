@@ -1,6 +1,7 @@
 mod apply;
-pub(super) use apply::apply_copy;
 mod screen_snapshot_content;
+
+pub(super) use apply::apply_copy;
 pub(super) use screen_snapshot_content::screen_snapshot_content;
 
 use super::*;

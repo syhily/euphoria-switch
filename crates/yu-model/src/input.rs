@@ -1,18 +1,20 @@
-mod input_binding;
-mod settings;
-pub use input_binding::InputBinding;
+mod binding;
 mod button_code_abi;
-use button_code_abi::BUTTON_CODE_ABI;
-mod input_state;
+mod counter;
+mod settings;
+mod state;
+
 use std::collections::BTreeMap;
 use std::collections::BTreeSet;
 use std::rc::Rc;
 
-pub use input_state::InputState;
+pub use binding::InputBinding;
+use button_code_abi::BUTTON_CODE_ABI;
 use rustc_hash::FxHashMap;
 pub use settings::InputSettings;
 pub use settings::InputSource;
 pub use settings::source_of_code;
+pub use state::InputState;
 
 pub type ButtonName = String;
 

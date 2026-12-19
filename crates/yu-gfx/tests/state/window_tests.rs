@@ -69,23 +69,23 @@ fn window_and_windowinfo_match_0474_unicorn_vectors() {
         "MINMODE",
         "CLOSEMODE",
     ];
-    let mk = |name: &str, args: &[&str]| yu_format::yscm::Command {
+    let mk = |name: &str, args: &[&str]| yu_format::script::yscm::Command {
         name: name.into(),
         argc: args.len() as u8,
         args: args
             .iter()
-            .map(|a| yu_format::yscm::Arg {
+            .map(|a| yu_format::script::yscm::Arg {
                 name: (*a).into(),
                 flag: 0,
                 kind: 0,
             })
             .collect(),
     };
-    let table = yu_format::yscm::CommandTable {
+    let table = yu_format::script::yscm::CommandTable {
         version: 474,
         commands: vec![mk("WINDOW", &win_params), mk("WINDOWINFO", &info_params)],
         messages: Vec::new(),
-        key_table: Box::new([0; yu_format::yscm::KEY_TABLE_BYTES]),
+        key_table: Box::new([0; yu_format::script::yscm::KEY_TABLE_BYTES]),
     };
     let params = ParamTable::new(YscmTable::from_format(table).unwrap());
     let init_caption = hex_bytes("window_caption_ae_flash.init_caption_hex");

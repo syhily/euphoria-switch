@@ -1,23 +1,24 @@
+mod blend_table;
+mod layer;
+mod op;
 mod primitives;
+mod text;
+
+pub use blend_table::blend_table_json;
+use layer::image_format;
+pub use layer::layer;
+use layer::size;
+use layer::texture;
+pub use op::op;
+pub use op::pass;
 use primitives::engine_value;
 use primitives::esc_bytes;
 use primitives::esc_str;
 pub use primitives::fmt_f64;
 use primitives::opt_f64;
 use primitives::opt_i64;
-mod layer;
-use layer::image_format;
-pub use layer::layer;
-use layer::size;
-use layer::texture;
-mod op;
-pub use op::op;
-pub use op::pass;
-mod text;
 use text::text;
 use text::text_frame_extras;
-mod blend_table;
-pub use blend_table::blend_table_json;
 
 use crate::frame::Clear;
 use crate::frame::CompositorFrame;

@@ -1,6 +1,3 @@
-mod sound_state;
-pub use sound_state::SoundState;
-
 mod layer;
 pub use layer::FileType;
 pub use layer::Layer;
@@ -10,7 +7,11 @@ use layer::pcm_data_sample_inner;
 use layer::start_play;
 use layer::stop_play;
 mod prewarm;
+pub use load_file::LoadOutcome;
+pub use loading::SoundCommand;
 pub use prewarm::PrewarmedStream;
+pub use query::SoundMeta;
+pub use query::SoundSnapshot;
 mod advance;
 mod clock;
 mod diagnostics;
@@ -38,6 +39,98 @@ use crate::meta;
 use crate::stream::LEAD_MS;
 use crate::stream::Stream;
 use crate::stream::StreamCounters;
+
+pub struct SoundState {
+    pub(super) layers: BTreeMap<Vec<u8>, Layer>,
+    pub(super) loader: Box<dyn SoundLoader>,
+
+    pub(super) prewarmed_streams: BTreeMap<Vec<u8>, Stream>,
+    pub(super) prewarm_hits: u64,
+
+    pub(super) pcm_cache: BTreeMap<Vec<u8>, std::sync::Arc<Pcm>>,
+    pub(super) pcm_cache_bytes: usize,
+
+    pub(super) resolve_cache: BTreeMap<Vec<u8>, Option<Vec<u8>>>,
+
+    pub(super) resolve_cache_hits: u64,
+
+    pub(super) pcm_cache_hits: u64,
+    pub(super) clock_ms: i64,
+
+    pub(super) external_clock: bool,
+    pub(super) async_decode: bool,
+    pub(super) diags: Vec<Diag>,
+    pub(super) frame: u64,
+
+    pub(super) stream_counters: Arc<StreamCounters>,
+
+    pub(crate) clipped_samples: std::sync::atomic::AtomicU64,
+
+    pub(crate) rt_silence_samples: std::sync::atomic::AtomicU64,
+
+    pub(crate) rt_miss_samples: std::sync::atomic::AtomicU64,
+
+    pub(crate) movie: std::cell::RefCell<crate::movie::MovieAudio>,
+
+    pub(crate) debug_capture: std::sync::Mutex<Option<Vec<f32>>>,
+
+    pub(crate) capture_active: std::sync::atomic::AtomicBool,
+
+    pub(super) full_decodes: u64,
+
+    pub(super) tick_decode_us: u64,
+
+    pub(super) probe_opus: bool,
+}
+
+impl SoundState {
+    pub fn new(loader: Box<dyn SoundLoader>) -> Self {
+        let mut layers = BTreeMap::new();
+        layers.insert(crate::path::SOUND_ROOT.to_vec(), Layer::container());
+        Self {
+            layers,
+            loader,
+            prewarmed_streams: BTreeMap::new(),
+            prewarm_hits: 0,
+            pcm_cache: BTreeMap::new(),
+            pcm_cache_bytes: 0,
+            resolve_cache: BTreeMap::new(),
+            resolve_cache_hits: 0,
+            pcm_cache_hits: 0,
+            clock_ms: 0,
+            external_clock: false,
+            async_decode: false,
+            diags: Vec::new(),
+            frame: 0,
+            stream_counters: Arc::new(StreamCounters::default()),
+            debug_capture: std::sync::Mutex::new(None),
+            capture_active: std::sync::atomic::AtomicBool::new(false),
+            clipped_samples: std::sync::atomic::AtomicU64::new(0),
+            rt_silence_samples: std::sync::atomic::AtomicU64::new(0),
+            rt_miss_samples: std::sync::atomic::AtomicU64::new(0),
+            movie: std::cell::RefCell::new(crate::movie::MovieAudio::new()),
+            full_decodes: 0,
+            tick_decode_us: 0,
+            probe_opus: false,
+        }
+    }
+    pub fn set_probe_opus(&mut self, on: bool) {
+        self.probe_opus = on;
+        if !on {
+            self.resolve_cache.clear();
+        }
+    }
+    pub fn layers_len(&self) -> usize {
+        self.layers.len()
+    }
+    pub fn layer(&self, id: &[u8]) -> Option<&Layer> {
+        let key = crate::path::normalize(id)?.key;
+        self.layers.get(&key)
+    }
+    pub(crate) fn layers_iter(&self) -> impl Iterator<Item = (&Vec<u8>, &Layer)> {
+        self.layers.iter()
+    }
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PlayState {
@@ -73,54 +166,6 @@ impl Fade {
             to: 0,
         }
     }
-}
-
-#[derive(Clone, Debug)]
-pub struct SoundMeta {
-    file_type: FileType,
-    codec: Codec,
-    channels: u16,
-    bits: u16,
-    sample_rate: u32,
-}
-
-#[derive(Clone, Debug)]
-pub struct SoundSnapshot {
-    pub id: Vec<u8>,
-    pub file: Vec<u8>,
-    pub state: PlayState,
-    pub time_ms: i64,
-    pub total_ms: i64,
-    pub loop_setting: i64,
-    pub loop_count: i64,
-    pub volume: i64,
-
-    pub effective_volume: i64,
-    pub pan: i64,
-    pub pitch: i64,
-    pub enabled: bool,
-    pub paused: bool,
-    pub container: bool,
-}
-
-#[derive(Clone, Debug, Default)]
-pub struct SoundCommand {
-    pub id: Vec<u8>,
-
-    pub file: Option<Vec<u8>>,
-
-    pub file_present: bool,
-    pub e: Option<i64>,
-    pub play: Option<i64>,
-    pub pause: Option<i64>,
-    pub fade: Option<i64>,
-    pub start: Option<i64>,
-    pub restart: Option<i64>,
-    pub end: Option<i64>,
-    pub loop_: Option<i64>,
-    pub volume: Option<i64>,
-    pub pan: Option<i64>,
-    pub pitch: Option<i64>,
 }
 
 pub const QUERY_FIELDS_IN_ORDER: [QueryField; 22] = [
@@ -176,29 +221,6 @@ const RESOLVE_CACHE_CAP: usize = 4096;
 
 const PREWARMED_STREAM_CAP: usize = 8;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum LoadOutcome {
-    NotFound,
-
-    Loaded,
-}
-
-fn release_layer(layers: &mut BTreeMap<Vec<u8>, Layer>, key: &[u8]) {
-    let Some(layer) = layers.get_mut(key) else {
-        return;
-    };
-    if layer.state == PlayState::Stopped {
-        return;
-    }
-    layer.file_arg.clear();
-    layer.resolved.clear();
-    layer.stream.replace(None);
-    layer.start_ms = 0;
-    layer.restart_ms = 0;
-    layer.fade = Fade::none();
-    layer.state = PlayState::Stopped;
-}
-
 fn reset_for_load(layer: &mut Layer) {
     layer.pan = 256;
     layer.pitch = 256;
@@ -210,125 +232,12 @@ fn reset_for_load(layer: &mut Layer) {
     layer.fade = Fade::none();
 }
 
-fn install_stream(layer: &mut Layer, stream: Stream) {
-    layer.meta = Some(SoundMeta {
-        file_type: match stream.codec() {
-            Codec::Ogg => FileType::Ogg,
-            Codec::Wav | Codec::Acm => FileType::Wav,
-        },
-        codec: stream.codec(),
-        channels: stream.channels(),
-        bits: stream.bits(),
-        sample_rate: stream.sample_rate(),
-    });
-    layer.total_ms = stream.total_ms();
-    layer.end_ms = layer.total_ms;
-    layer.set_position(0);
-    layer.state = PlayState::Loaded;
-    layer.stream.replace(Some(Box::new(stream)));
-}
-
-fn fail_load(layer: &mut Layer, prev: (Option<SoundMeta>, i64)) {
-    layer.meta = prev.0;
-    layer.total_ms = prev.1;
-    layer.stream.replace(None);
-    layer.end_ms = 0;
-    layer.set_position(0);
-    layer.state = PlayState::Stopped;
-}
-
-fn div_round(num: i64, den: i64) -> i64 {
-    if den == 0 {
-        return 0;
-    }
-    if num >= 0 {
-        (num + den / 2) / den
-    } else {
-        -((-num + den / 2) / den)
-    }
-}
-
-fn pcm_data_sample(layer: &Layer, right: bool) -> (i64, u64) {
-    let started = std::time::Instant::now();
-    let value = pcm_data_sample_inner(layer, right);
-    (value, u64::try_from(started.elapsed().as_micros()).unwrap_or(u64::MAX))
-}
-
-pub fn normalize_name(file: &[u8]) -> Vec<u8> {
-    let mut out = Vec::with_capacity(file.len());
-    let mut i = 0;
-    while i < file.len() {
-        let step = yu_model::cp932_text::char_len_at(file, i);
-        if step == 2 {
-            out.extend_from_slice(&file[i..i + step]);
-            i += step;
-            continue;
-        }
-        let b = file[i];
-        out.push(match b {
-            b'\\' => b'/',
-            b'A'..=b'Z' => b + 0x20,
-            other => other,
-        });
-        i += 1;
-    }
-    out
-}
-
-fn ends_with_ascii_ci(name: &[u8], suffix: &[u8]) -> bool {
-    name.len() >= suffix.len() && name[name.len() - suffix.len()..].eq_ignore_ascii_case(suffix)
-}
-
-pub fn probe_names(file: &[u8]) -> Vec<Vec<u8>> {
-    let mut out = vec![file.to_vec()];
-    if !(ends_with_ascii_ci(file, b".ogg") || ends_with_ascii_ci(file, b".wav") || ends_with_ascii_ci(file, b".opus")) {
-        let mut ogg = file.to_vec();
-        ogg.extend_from_slice(b".ogg");
-        out.push(ogg);
-        let mut wav = file.to_vec();
-        wav.extend_from_slice(b".wav");
-        out.push(wav);
-    }
-    out
-}
-
-pub fn probe_names_opus(file: &[u8]) -> Vec<Vec<u8>> {
-    let mut out = vec![file.to_vec()];
-    if !(ends_with_ascii_ci(file, b".ogg") || ends_with_ascii_ci(file, b".wav") || ends_with_ascii_ci(file, b".opus")) {
-        for ext in [b".wav".as_slice(), b".ogg", b".opus"] {
-            let mut name = file.to_vec();
-            name.extend_from_slice(ext);
-            out.push(name);
-        }
-    }
-    out
-}
-
-fn load_candidates(file: &[u8], opus: bool) -> Vec<Vec<u8>> {
-    let file = normalize_name(file);
-    if opus {
-        probe_names_opus(&file)
-    } else {
-        probe_names(&file)
-    }
-}
-
 fn prefetch_stream(layer: &Layer, position_ms: i64) -> u64 {
     let started = std::time::Instant::now();
     if let Some(stream) = layer.stream.borrow_mut().as_mut() {
         stream.prefetch(position_ms, LEAD_MS);
     }
     u64::try_from(started.elapsed().as_micros()).unwrap_or(u64::MAX)
-}
-
-fn normalize_start(value: i64, total_ms: i64) -> i64 {
-    if value < 0 {
-        value
-    } else if value >= total_ms {
-        0
-    } else {
-        value
-    }
 }
 
 fn display(bytes: &[u8]) -> String {

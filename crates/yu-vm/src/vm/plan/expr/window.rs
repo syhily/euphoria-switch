@@ -106,7 +106,7 @@ impl Vm {
         let idx = (n - 1) as usize;
         match which {
             0 => {
-                if self.other.is_some() {
+                if self.extensions.is_some() {
                     return None;
                 }
                 let frame = st.frames.last()?;
@@ -117,7 +117,7 @@ impl Vm {
                 }
             }
             1 => {
-                if self.other.is_some() {
+                if self.extensions.is_some() {
                     return None;
                 }
                 let frame = st.frames.last()?;

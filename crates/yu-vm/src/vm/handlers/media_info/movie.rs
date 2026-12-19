@@ -58,7 +58,7 @@ impl Vm {
                 });
             if let Some(file) = file {
                 match self.probe_movie_codec(file) {
-                    yu_format::movie::MovieCodec::Missing => {
+                    yu_format::movie::mpeg::MovieCodec::Missing => {
                         self.report(diag::recoverable(
                             code::rt::MOVIE_FILE,
                             Boundary::Script,

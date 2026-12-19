@@ -1,5 +1,6 @@
 mod blend_mode;
 mod fixed_pipeline;
+
 pub use blend_mode::BlendMode;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

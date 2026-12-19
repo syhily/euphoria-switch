@@ -1,5 +1,7 @@
 mod delete;
+
 use super::*;
+
 impl SaveState {
     pub fn apply_event(&mut self, ev: &VmEvent, yscm: &YscmTable) {
         let VmEvent::DomainCall {

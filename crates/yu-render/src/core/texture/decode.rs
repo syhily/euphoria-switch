@@ -12,8 +12,8 @@ pub fn decode_asset(bytes: &[u8], tuning: RenderTuning) -> Result<Texture, Strin
 }
 
 pub(super) fn decode_asset_unnormalized(bytes: &[u8], _tuning: RenderTuning) -> Result<Texture, String> {
-    if yu_format::ycg::is_ycg(bytes) {
-        let image = yu_format::ycg::decode(bytes).map_err(|diag| format!("{}: {}", diag.code, diag.detail))?;
+    if yu_format::image::ycg::is_ycg(bytes) {
+        let image = yu_format::image::ycg::decode(bytes).map_err(|diag| format!("{}: {}", diag.code, diag.detail))?;
         return Ok(Texture {
             width: image.width,
             height: image.height,
@@ -21,16 +21,16 @@ pub(super) fn decode_asset_unnormalized(bytes: &[u8], _tuning: RenderTuning) -> 
         });
     }
 
-    if yu_format::ydg::is_ydg(bytes) {
-        let ydg = yu_format::ydg::parse(bytes).map_err(|diag| format!("{}: {}", diag.code, diag.detail))?;
+    if yu_format::image::ydg::is_ydg(bytes) {
+        let ydg = yu_format::image::ydg::parse(bytes).map_err(|diag| format!("{}: {}", diag.code, diag.detail))?;
         let width = u32::from(ydg.width);
         let height = u32::from(ydg.height);
         let mut rgba = vec![0u8; (width * height * 4) as usize];
         let mut y = 0u32;
         for (index, frame) in ydg.frames.iter().enumerate() {
             let piece = match frame.codec {
-                yu_format::ydg::YdgCodec::Qoi => {
-                    let image = yu_format::ydg::decode_qoi(frame.bytes, (ydg.width, frame.height))
+                yu_format::image::ydg::YdgCodec::Qoi => {
+                    let image = yu_format::image::ydg::decode_qoi(frame.bytes, (ydg.width, frame.height))
                         .map_err(|diag| format!("{}: {}", diag.code, diag.detail))?;
                     Texture {
                         width: image.width,
@@ -39,10 +39,10 @@ pub(super) fn decode_asset_unnormalized(bytes: &[u8], _tuning: RenderTuning) -> 
                     }
                 }
 
-                yu_format::ydg::YdgCodec::WebP => {
+                yu_format::image::ydg::YdgCodec::WebP => {
                     decode_with_image(frame.bytes).map_err(|e| format!("YDG frame {index} WebP: {e}"))?
                 }
-                yu_format::ydg::YdgCodec::Other(code) => {
+                yu_format::image::ydg::YdgCodec::Other(code) => {
                     return Err(format!("YDG frame codec {code} has no decoder wired"));
                 }
             };
@@ -68,8 +68,8 @@ pub(super) fn decode_asset_unnormalized(bytes: &[u8], _tuning: RenderTuning) -> 
             .map_err(|_| "QOI width exceeds u16".to_string())?;
         let h = u16::try_from(u32::from_be_bytes([bytes[8], bytes[9], bytes[10], bytes[11]]))
             .map_err(|_| "QOI height exceeds u16".to_string())?;
-        let image =
-            yu_format::ydg::decode_qoi(bytes, (w, h)).map_err(|diag| format!("{}: {}", diag.code, diag.detail))?;
+        let image = yu_format::image::ydg::decode_qoi(bytes, (w, h))
+            .map_err(|diag| format!("{}: {}", diag.code, diag.detail))?;
         return Ok(Texture {
             width: image.width,
             height: image.height,

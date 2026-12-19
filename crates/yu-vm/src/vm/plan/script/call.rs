@@ -145,7 +145,7 @@ impl Vm {
         let count = match self.compiled.get(index).and_then(Option::as_ref) {
             Some(table) => {
                 let count = table.ops.len();
-                if let Some(result) = self.other_on_script_loaded(to_script) {
+                if let Some(result) = self.extension_on_script_loaded(to_script) {
                     result?;
                 }
                 count

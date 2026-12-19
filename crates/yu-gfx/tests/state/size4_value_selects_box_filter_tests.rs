@@ -16,11 +16,11 @@ use yu_model::tables::YscmTable;
 use yu_model::value::Value;
 
 pub(super) fn state() -> GfxState {
-    let table = yu_format::yscm::CommandTable {
+    let table = yu_format::script::yscm::CommandTable {
         version: 495,
         commands: Vec::new(),
         messages: Vec::new(),
-        key_table: Box::new([0; yu_format::yscm::KEY_TABLE_BYTES]),
+        key_table: Box::new([0; yu_format::script::yscm::KEY_TABLE_BYTES]),
     };
     let params = ParamTable::new(YscmTable::from_format(table).unwrap());
     GfxState::new(params, GfxConfig::new(Viewport::new(1024, 768)))
@@ -35,14 +35,14 @@ fn size4_value_selects_box_filter_or_supersampler() {
     use yu_model::event::VmEvent;
     let params = ["ID", "ID2", "SIZE4", "SX", "SY"];
     let table = ParamTable::new(
-        YscmTable::from_format(yu_format::yscm::CommandTable {
+        YscmTable::from_format(yu_format::script::yscm::CommandTable {
             version: 474,
-            commands: vec![yu_format::yscm::Command {
+            commands: vec![yu_format::script::yscm::Command {
                 name: "CGACT".into(),
                 argc: params.len() as u8,
                 args: params
                     .iter()
-                    .map(|n| yu_format::yscm::Arg {
+                    .map(|n| yu_format::script::yscm::Arg {
                         name: (*n).into(),
                         flag: u8::from(matches!(*n, "ID" | "ID2")),
                         kind: 0,
@@ -50,7 +50,7 @@ fn size4_value_selects_box_filter_or_supersampler() {
                     .collect(),
             }],
             messages: Vec::new(),
-            key_table: Box::new([0; yu_format::yscm::KEY_TABLE_BYTES]),
+            key_table: Box::new([0; yu_format::script::yscm::KEY_TABLE_BYTES]),
         })
         .unwrap(),
     );

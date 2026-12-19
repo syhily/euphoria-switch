@@ -16,14 +16,14 @@ fn float_typed_integer_keywords_truncate_toward_zero() {
     use yu_test_support::evidence::int;
     let evidence = evidence!("p0_arg_range_vectors.flat.tsv");
     let cg_params = ["ID", "E", "A", "X", "Y", "Z", "SX", "SY", "MODE", "FILE"];
-    let table = yu_format::yscm::CommandTable {
+    let table = yu_format::script::yscm::CommandTable {
         version: 474,
-        commands: vec![yu_format::yscm::Command {
+        commands: vec![yu_format::script::yscm::Command {
             name: "CG".into(),
             argc: cg_params.len() as u8,
             args: cg_params
                 .iter()
-                .map(|a| yu_format::yscm::Arg {
+                .map(|a| yu_format::script::yscm::Arg {
                     name: (*a).into(),
                     flag: 0,
                     kind: 0,
@@ -31,7 +31,7 @@ fn float_typed_integer_keywords_truncate_toward_zero() {
                 .collect(),
         }],
         messages: Vec::new(),
-        key_table: Box::new([0; yu_format::yscm::KEY_TABLE_BYTES]),
+        key_table: Box::new([0; yu_format::script::yscm::KEY_TABLE_BYTES]),
     };
     let params = ParamTable::new(YscmTable::from_format(table).unwrap());
     let cases: [(&str, &str, f64); 11] = [

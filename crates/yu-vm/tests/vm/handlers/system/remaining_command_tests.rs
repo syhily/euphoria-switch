@@ -1,6 +1,6 @@
-use yu_format::yscm::Arg;
-use yu_format::yscm::Command;
-use yu_format::yscm::CommandTable;
+use yu_format::script::yscm::Arg;
+use yu_format::script::yscm::Command;
+use yu_format::script::yscm::CommandTable;
 use yu_test_support::evidence;
 use yu_test_support::evidence::get;
 use yu_test_support::evidence::int;

@@ -25,7 +25,7 @@ fn load_mem_pack_reads_official_500_slot_layout() {
         let (raw_len, comp) = match raw {
             Some(raw) => (
                 u32::try_from(raw.len()).unwrap(),
-                yu_format::yssd::zlib_compress_level1(raw),
+                yu_format::save::yssd::zlib_compress_level1(raw),
             ),
             None => (0, Vec::new()),
         };
@@ -41,7 +41,7 @@ fn load_mem_pack_reads_official_500_slot_layout() {
     packed.extend_from_slice(&unpacked_total.to_le_bytes());
     packed.extend_from_slice(&body);
 
-    let mut writer = yu_format::yssd::YssdWriter::new(0x1e0);
+    let mut writer = yu_format::save::yssd::YssdWriter::new(0x1e0);
     writer.set_block(1024, packed);
     std::fs::write(root.join("save70000.sd"), writer.build()).expect("write pack");
 
@@ -74,7 +74,7 @@ fn official_player_save_pack_loads() {
         .to_string_lossy()
         .into_owned();
     let bytes = std::fs::read(&path).expect("read official save");
-    let save = yu_format::yssd::YssdSave::parse(&bytes, b"official").expect("parse");
+    let save = yu_format::save::yssd::YssdSave::parse(&bytes, b"official").expect("parse");
     let official = save.entry(1024).expect("DNO=1024").compressed.clone();
     let mut state = SaveState::new(root, false);
     state.load_mem_pack(&file).expect("official 500-slot pack");
@@ -117,7 +117,7 @@ fn official_save_flush_preserves_all_blocks() {
         .to_string_lossy()
         .into_owned();
     let bytes = std::fs::read(&path).expect("read official save");
-    let save = yu_format::yssd::YssdSave::parse(&bytes, b"official").expect("parse");
+    let save = yu_format::save::yssd::YssdSave::parse(&bytes, b"official").expect("parse");
     let tmp = std::path::PathBuf::from("target/tmp/sv-official-preserve");
     let _ = std::fs::remove_dir_all(&tmp);
     std::fs::create_dir_all(&tmp).expect("create tmp");
@@ -125,7 +125,7 @@ fn official_save_flush_preserves_all_blocks() {
     let mut state = SaveState::new(&tmp, true);
     state.flush(&file).expect("flush");
     let rewritten = std::fs::read(tmp.join(&file)).expect("read rewritten");
-    let rewritten = yu_format::yssd::YssdSave::parse(&rewritten, b"rewritten").expect("parse rewritten");
+    let rewritten = yu_format::save::yssd::YssdSave::parse(&rewritten, b"rewritten").expect("parse rewritten");
     assert_eq!(
         rewritten.entries.len(),
         save.entries.len(),
@@ -158,7 +158,7 @@ fn official_v555_thumbnail_recompresses_byte_exact() {
         return;
     };
     let bytes = std::fs::read(&path).expect("read official save");
-    let save = yu_format::yssd::YssdSave::parse(&bytes, b"official").expect("parse");
+    let save = yu_format::save::yssd::YssdSave::parse(&bytes, b"official").expect("parse");
     let Some(entry) = save.entry(3) else {
         eprintln!("skip: official save has no DNO=3 thumbnail");
         return;
@@ -169,7 +169,7 @@ fn official_v555_thumbnail_recompresses_byte_exact() {
         eprintln!("skip: DNO=3 descriptor A={a_len} is not v555 layout");
         return;
     }
-    let body = yu_format::yssd::encode_block_body_zlib9(entry.btype, entry.strict, entry.var_id, &raw);
+    let body = yu_format::save::yssd::encode_block_body_zlib9(entry.btype, entry.strict, entry.var_id, &raw);
     assert_eq!(
         &body[12..],
         entry.compressed.as_slice(),
@@ -200,7 +200,7 @@ fn mem_save_roundtrips_container_without_disk() {
     assert!(!root.exists() || std::fs::read_dir(&root).unwrap().next().is_none());
 
     let bytes = state.mem_slot(90_001).expect("slot").to_vec();
-    let save = yu_format::yssd::YssdSave::parse(&bytes, b"mem[90001]").expect("parse");
+    let save = yu_format::save::yssd::YssdSave::parse(&bytes, b"mem[90001]").expect("parse");
     assert_eq!(save.version, 0x1e0);
     assert_eq!(save.entries.len(), 1);
     assert_eq!(save.entry(7).expect("dno7").var_id, 0x0a43);

@@ -1,4 +1,5 @@
 mod globals;
+
 use super::*;
 
 impl Vm {
@@ -201,7 +202,7 @@ impl Vm {
             dialogs: Vec::new(),
             next_dialog_id: 1,
             clipboard: Vec::new(),
-            other: None,
+            extensions: None,
             drop_files: Vec::new(),
             last_text_lines: 0,
             command_enable: vec![1u8; 128],

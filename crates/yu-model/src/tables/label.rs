@@ -25,7 +25,7 @@ pub struct LabelTable {
 }
 
 impl LabelTable {
-    pub fn from_format(fmt: yu_format::yslb::YslLabels) -> Result<Self, yu_diag::Diag> {
+    pub fn from_format(fmt: yu_format::script::yslb::YslLabels) -> Result<Self, yu_diag::Diag> {
         let mut by_name = BTreeMap::new();
         let mut labels = Vec::with_capacity(fmt.entries.len());
         for (i, e) in fmt.entries.iter().enumerate() {

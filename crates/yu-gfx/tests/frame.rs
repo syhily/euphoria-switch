@@ -28,14 +28,14 @@ fn image_format_tables_match_shared_extension_table() {
     for code in 1..=9u8 {
         assert_eq!(
             ImageFormat::from_code_v500(code).extension(),
-            yu_format::image_ext::extension(code, true),
+            yu_format::image::ext::extension(code, true),
             "v500 code {code}"
         );
     }
     for code in 1..=5u8 {
         assert_eq!(
             ImageFormat::from_code(code).extension(),
-            yu_format::image_ext::extension(code, false),
+            yu_format::image::ext::extension(code, false),
             "legacy code {code}"
         );
     }

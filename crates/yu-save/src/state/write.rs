@@ -118,7 +118,7 @@ impl SaveState {
             let compressed = if raw.is_empty() {
                 Vec::new()
             } else {
-                yu_format::yssd::zlib_compress_level1(raw)
+                yu_format::save::yssd::zlib_compress_level1(raw)
             };
             let comp_len = u32::try_from(compressed.len()).map_err(|_| {
                 error::fatal(

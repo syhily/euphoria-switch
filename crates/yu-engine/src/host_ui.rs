@@ -1,5 +1,12 @@
 mod alert;
 mod dialog;
+mod host_alert_queue;
+
+use std::collections::BTreeMap;
+use std::collections::BTreeSet;
+use std::sync::Mutex;
+use std::sync::OnceLock;
+
 pub use alert::AlertSeverity;
 pub use alert::HOST_DIALOG_ID_BASE;
 pub use alert::HostAlert;
@@ -9,12 +16,6 @@ pub use dialog::HostDialog;
 pub use dialog::HostDialogAnswer;
 pub use dialog::HostDialogSource;
 pub use dialog::dialogs_json;
-mod host_alert_queue;
-use std::collections::BTreeMap;
-use std::collections::BTreeSet;
-use std::sync::Mutex;
-use std::sync::OnceLock;
-
 pub use host_alert_queue::HostAlertQueue;
 pub use yu_vm::dialog::DialogButtons;
 pub use yu_vm::dialog::DialogIcon;

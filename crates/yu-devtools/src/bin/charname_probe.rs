@@ -2,9 +2,9 @@ use std::path::Path;
 
 use yu_engine::project::Project;
 use yu_format::Codec;
-use yu_format::yscm;
-use yu_format::ystb;
-use yu_format::ystl;
+use yu_format::script::yscm;
+use yu_format::script::ystb;
+use yu_format::script::ystl;
 use yu_vfs::Codec as VfsCodec;
 use yu_vfs::LookupKey;
 
@@ -34,7 +34,7 @@ fn literal_segments<'a>(window: &[u8; 12], args: &'a [u8]) -> Vec<&'a [u8]> {
     if payload.first() != Some(&b'M') {
         return Vec::new();
     }
-    yu_format::literal::segments(payload, Codec::Cp932)
+    yu_format::script::literal::segments(payload, Codec::Cp932)
         .into_iter()
         .map(|(_, bytes)| bytes)
         .collect()

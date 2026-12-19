@@ -30,7 +30,7 @@ path = "src/main.rs"
 
 [[bin]]
 name = "pack-translation"
-path = "src/pack.rs"
+path = "src/bin/pack-translation.rs"
 
 [dev-dependencies]
 yu-test-support = { path = "../yu-test-support" }

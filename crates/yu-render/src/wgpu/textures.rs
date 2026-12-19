@@ -1,6 +1,6 @@
-mod texture_cache;
-pub use texture_cache::TextureCache;
-mod target_set;
+mod cache;
+mod targets;
+
 use std::collections::BTreeMap;
 use std::collections::BTreeSet;
 use std::rc::Rc;
@@ -8,7 +8,8 @@ use std::sync::atomic::AtomicU64;
 use std::sync::atomic::Ordering;
 
 use bytemuck::Pod;
-pub use target_set::TargetSet;
+pub use cache::TextureCache;
+pub use targets::TargetSet;
 use yu_diag::Diag;
 use yu_gfx::CopyId;
 use yu_gfx::LayerId;

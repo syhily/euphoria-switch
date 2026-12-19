@@ -1,4 +1,5 @@
 mod text_style;
+
 pub use text_style::TextStyle;
 use yu_format::Codec;
 

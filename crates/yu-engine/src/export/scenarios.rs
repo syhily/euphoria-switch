@@ -1,5 +1,9 @@
+mod extract;
 mod lines;
 mod literals;
+
+pub use extract::extract_macros;
+pub(super) use extract::extract_scenario_lines;
 pub use lines::clean_line;
 pub use lines::split_leading_command;
 pub(super) use literals::decode_text;
@@ -12,9 +16,6 @@ pub(super) use literals::scenario_text_samples;
 pub(super) use literals::text_literal_ok;
 pub use literals::text_quoted_segments;
 pub(super) use literals::window_payload;
-mod extract;
-pub use extract::extract_macros;
-pub(super) use extract::extract_scenario_lines;
 
 use super::*;
 

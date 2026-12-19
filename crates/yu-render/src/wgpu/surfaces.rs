@@ -1,4 +1,5 @@
-mod layer_surfaces;
+mod layers;
+
 use std::collections::BTreeMap;
 use std::collections::BTreeSet;
 use std::ops::Deref;
@@ -8,7 +9,7 @@ use std::sync::Arc;
 use std::sync::atomic::AtomicU64;
 use std::sync::atomic::Ordering;
 
-pub use layer_surfaces::LayerSurfaces;
+pub use layers::LayerSurfaces;
 use yu_gfx::LayerId;
 use yu_gfx::TextureRef;
 

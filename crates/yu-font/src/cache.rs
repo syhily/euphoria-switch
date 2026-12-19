@@ -3,8 +3,8 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use crate::color::Rgb;
+use crate::face::FaceId;
 use crate::image::GlyphImage;
-use crate::source::FaceId;
 use crate::style::AaMode;
 use crate::style::DrawMode;
 use crate::style::Gradation;

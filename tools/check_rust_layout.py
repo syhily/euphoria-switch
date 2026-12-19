@@ -9,36 +9,28 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 MAX_LINES = 300
+
+# bindgen output for deko3d; regenerate instead of editing.
 LINE_EXEMPT = [
-    "crates/yu-backend-deko3d/src/command/encoder.rs",
-    "crates/yu-backend-deko3d/src/command.rs",
-    "crates/yu-backend-deko3d/src/device.rs",
     "crates/yu-backend-deko3d/src/ffi.rs",
-    "crates/yu-backend-deko3d/src/lib.rs",
-    "crates/yu-devtools/src/bin/perf.rs",
+    # one hal trait impl per file; the impl cannot span files and the methods are already small
+    "crates/yu-backend-deko3d/src/command/encoder.rs",
+    "crates/yu-backend-deko3d/src/device.rs",
+    # data tables
+    "crates/yu-model/src/sysvar_abi/decls.rs",
+    "crates/yu-devtools/src/bin/perf/scenario_defs.rs",
+    # single long functions (command handlers, constructors, per-frame planner); split by phase when touched next
+    "crates/yu-devtools/src/bin/perf/json.rs",
+    "crates/yu-devtools/src/bin/perf/step.rs",
     "crates/yu-engine/src/engine/boot/run.rs",
     "crates/yu-engine/src/engine/startup.rs",
     "crates/yu-engine/src/engine/tick.rs",
-    "crates/yu-engine/src/engine.rs",
-    "crates/yu-engine/src/export/translate/write.rs",
-    "crates/yu-font/src/render.rs",
     "crates/yu-gfx/src/state/cgact/copy.rs",
     "crates/yu-gfx/src/state/cgact/image.rs",
-    "crates/yu-gfx/src/state/gfx_state.rs",
-    "crates/yu-host/src/gpu/gpu_presenter.rs",
-    "crates/yu-model/src/expr/evaluator.rs",
-    "crates/yu-model/src/input/input_state.rs",
-    "crates/yu-model/src/sysvar_abi/decls.rs",
-    "crates/yu-model/src/value/read.rs",
-    "crates/yu-model/src/value.rs",
-    "crates/yu-platform/src/movie.rs",
+    "crates/yu-render/src/core/text/text_composer.rs",
     "crates/yu-render/src/core/text/text_composer/fonts.rs",
     "crates/yu-render/src/core/text/text_composer/paint.rs",
-    "crates/yu-render/src/core/text/text_composer.rs",
-    "crates/yu-render/src/core/texture/load.rs",
-    "crates/yu-render/src/core/texture/movie.rs",
     "crates/yu-render/src/core/texture/prefetch.rs",
-    "crates/yu-render/src/soft/imageop.rs",
     "crates/yu-render/src/soft/render/image_op/apply.rs",
     "crates/yu-render/src/wgpu/passes.rs",
     "crates/yu-render/src/wgpu/pipelines/build.rs",
@@ -47,58 +39,34 @@ LINE_EXEMPT = [
     "crates/yu-render/src/wgpu/plan/text/apply.rs",
     "crates/yu-render/src/wgpu/readback.rs",
     "crates/yu-render/src/wgpu/render/encode_passes.rs",
-    "crates/yu-render/src/wgpu/render/frame.rs",
     "crates/yu-render/src/wgpu/text_gpu.rs",
-    "crates/yu-sound/src/acm.rs",
-    "crates/yu-sound/src/state.rs",
-    "crates/yu-translate/src/review/documents/audit/index.rs",
-    "crates/yu-translate/src/review/git.rs",
-    "crates/yu-translate/src/review/layout.rs",
-    "crates/yu-translate/src/review/storage/store.rs",
     "crates/yu-translate/src/review/workflow/build.rs",
     "crates/yu-translate/src/review/workflow/commit.rs",
-    "crates/yu-translate/src/review/workflow/preview.rs",
-    "crates/yu-vfs/src/ypf/ypf_source.rs",
-    "crates/yu-vm/src/case_tables/wide.rs",
-    "crates/yu-vm/src/other/handlers/product.rs",
-    "crates/yu-vm/src/other/sysvar/read.rs",
-    "crates/yu-vm/src/sysvar.rs",
-    "crates/yu-vm/src/vm/handlers/dispatch.rs",
-    "crates/yu-vm/src/vm/handlers/file_io/save.rs",
+    "crates/yu-vm/src/extensions/handlers/product.rs",
+    "crates/yu-vm/src/extensions/sysvar/read.rs",
     "crates/yu-vm/src/vm/handlers/variables/varinfo/query.rs",
-    "crates/yu-vm/src/vm/plan/aot/block_values.rs",
-    "crates/yu-vm/src/vm/plan/aot/chain.rs",
-    "crates/yu-vm/src/vm/plan/apply/compiled.rs",
-    "crates/yu-vm/src/vm/plan/archive.rs",
     "crates/yu-vm/src/vm/plan/compile/variable.rs",
     "crates/yu-vm/src/vm/plan/run/complex.rs",
-    "crates/yu-vm/src/vm.rs",
 ]
 
+# A binary target cannot be imported by an integration test, so euphoria-perf keeps its unit tests in-file.
 TEST_EXEMPT = [
-    "crates/yu-devtools/src/bin/perf.rs",
+    "crates/yu-devtools/src/bin/perf/",
+]
+
+TEST_LINE_EXEMPT = [
+    "crates/yu-engine/tests/capture/matrix/blend.rs",
+    "crates/yu-engine/tests/capture/matrix/explore_tests.rs",
+    "crates/yu-engine/tests/capture/matrix/mix_source.rs",
+    "crates/yu-engine/tests/capture/matrix/model.rs",
+    "crates/yu-engine/tests/capture/matrix/step_event.rs",
+    "crates/yu-gfx/tests/state/snapshot_index_tests.rs",
 ]
 
 
 def rust_files(*parts):
     for path in sorted(ROOT.joinpath(*parts).rglob("*.rs")):
         yield path
-
-
-TEST_LINE_EXEMPT = [
-    "crates/yu-engine/tests/capture/matrix/blend.rs",
-    "crates/yu-engine/tests/capture/matrix/explore_tests.rs",
-    "crates/yu-engine/tests/capture/matrix/merge.rs",
-    "crates/yu-engine/tests/capture/matrix/mix_source.rs",
-    "crates/yu-engine/tests/capture/matrix/model.rs",
-    "crates/yu-engine/tests/capture/matrix/step_event.rs",
-    "crates/yu-gfx/tests/state/cgact_vectors_tests.rs",
-    "crates/yu-gfx/tests/state/ea_sequence_tests.rs",
-    "crates/yu-gfx/tests/state/p3_cg_vectors_match_0474_handler_tests.rs",
-    "crates/yu-gfx/tests/state/snapshot_index_tests.rs",
-    "crates/yu-gfx/tests/state/unsized_set_tests.rs",
-    "crates/yu-vm/tests/task/vm_task_loop_vectors_match_port_tests.rs",
-]
 
 
 def oversized():
@@ -119,9 +87,11 @@ def tests_in_src():
     pattern = re.compile(r"#\[(test|cfg\(test\))\]|mod\s+tests\s*\{")
     for path in rust_files("crates"):
         rel = path.relative_to(ROOT).as_posix()
-        if "/src/" not in f"/{rel}/" or rel in TEST_EXEMPT or path.name == "test_evidence.rs":
+        if "/src/" not in f"/{rel}/" or path.name == "test_evidence.rs":
             if path.name == "test_evidence.rs":
                 out.append(rel)
+            continue
+        if any(rel.startswith(prefix) for prefix in TEST_EXEMPT):
             continue
         if pattern.search(path.read_text(encoding="utf-8")):
             out.append(rel)

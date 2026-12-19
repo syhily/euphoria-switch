@@ -1,19 +1,19 @@
-mod quads;
-pub(crate) use quads::SurfaceWrites;
-pub(crate) use quads::clear_color;
-pub(crate) use quads::push_quad;
-pub(crate) use quads::push_quad_uv;
-pub(crate) use quads::view_by_id;
-
-mod planner;
-pub(crate) use planner::Planner;
 mod accum;
+mod planner;
+mod quads;
+
 use std::collections::BTreeMap;
 use std::collections::BTreeSet;
 use std::collections::HashMap;
 use std::rc::Rc;
 
 pub(crate) use accum::Accum;
+pub(crate) use planner::Planner;
+pub(crate) use quads::SurfaceWrites;
+pub(crate) use quads::clear_color;
+pub(crate) use quads::push_quad;
+pub(crate) use quads::push_quad_uv;
+pub(crate) use quads::view_by_id;
 use yu_diag::Diag;
 use yu_gfx::BlendMode;
 use yu_gfx::Clear;

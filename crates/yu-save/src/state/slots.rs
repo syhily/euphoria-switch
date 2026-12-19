@@ -115,16 +115,16 @@ impl SaveState {
                 ));
                 continue;
             };
-            match yu_format::yssd::YssdSave::parse(&bytes, name.as_bytes()) {
+            match yu_format::save::yssd::YssdSave::parse(&bytes, name.as_bytes()) {
                 Ok(save) => {
                     versions.push((name.clone(), save.version));
                     match save.layout {
-                        yu_format::yssd::YssdLayout::Legacy => saw_legacy = true,
-                        yu_format::yssd::YssdLayout::Modern => saw_modern = true,
+                        yu_format::save::yssd::YssdLayout::Legacy => saw_legacy = true,
+                        yu_format::save::yssd::YssdLayout::Modern => saw_modern = true,
                     }
 
                     if self.block_codec.is_none() {
-                        self.block_codec = save.entries.iter().find_map(yu_format::yssd::BlockCodec::detect);
+                        self.block_codec = save.entries.iter().find_map(yu_format::save::yssd::BlockCodec::detect);
                     }
                     let mut dnos = BTreeMap::new();
                     let mut saw_btype0 = false;
@@ -180,9 +180,9 @@ impl SaveState {
             self.learned_version = elect_version(&versions);
         }
         if saw_legacy {
-            self.learned_layout = Some(yu_format::yssd::YssdLayout::Legacy);
+            self.learned_layout = Some(yu_format::save::yssd::YssdLayout::Legacy);
         } else if saw_modern {
-            self.learned_layout = Some(yu_format::yssd::YssdLayout::Modern);
+            self.learned_layout = Some(yu_format::save::yssd::YssdLayout::Modern);
         }
     }
 
@@ -203,10 +203,10 @@ impl SaveState {
         if !name.ends_with(".sd") {
             return;
         }
-        match yu_format::yssd::YssdSave::parse(bytes, name.as_bytes()) {
+        match yu_format::save::yssd::YssdSave::parse(bytes, name.as_bytes()) {
             Ok(save) => {
                 if self.block_codec.is_none() {
-                    self.block_codec = save.entries.iter().find_map(yu_format::yssd::BlockCodec::detect);
+                    self.block_codec = save.entries.iter().find_map(yu_format::save::yssd::BlockCodec::detect);
                 }
                 let mut dnos = BTreeMap::new();
                 let mut saw_btype0 = false;

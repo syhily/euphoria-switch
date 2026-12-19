@@ -65,7 +65,7 @@ pub(in crate::export) fn window_payload<'a>(window: &[u8; 12], args: &'a [u8]) -
 }
 
 pub(in crate::export) fn group_literal_bytes<'a>(
-    group: &yu_format::Group,
+    group: &yu_format::script::ystb::Group,
     args: &'a [u8],
     codec: yu_format::Codec,
 ) -> Vec<(usize, usize, &'a [u8])> {
@@ -85,7 +85,7 @@ pub(in crate::export) fn group_literal_bytes<'a>(
 }
 
 pub fn quoted_segments<'a>(codec: yu_format::Codec, payload: &'a [u8]) -> Vec<&'a [u8]> {
-    yu_format::literal::segments(payload, codec)
+    yu_format::script::literal::segments(payload, codec)
         .into_iter()
         .map(|(_, bytes)| bytes)
         .collect()
@@ -110,7 +110,7 @@ pub fn text_quoted_segments(bytes: &[u8]) -> Vec<&[u8]> {
 }
 
 pub(in crate::export) fn group_literals(
-    group: &yu_format::Group,
+    group: &yu_format::script::ystb::Group,
     args: &[u8],
     codec: yu_format::Codec,
     tunnel: Option<&yu_format::text::TunnelTable>,
@@ -122,7 +122,7 @@ pub(in crate::export) fn group_literals(
 }
 
 pub fn group_arg_literals(
-    group: &yu_format::Group,
+    group: &yu_format::script::ystb::Group,
     args: &[u8],
     codec: yu_format::Codec,
     tunnel: Option<&yu_format::text::TunnelTable>,
@@ -147,7 +147,7 @@ pub(in crate::export) fn decode_text(
     bytes: &[u8],
 ) -> (String, usize) {
     let (chars, invalid) = match tunnel {
-        Some(tunnel) => yu_format::TextCodec::with_tunnel(codec, tunnel).decode_lossy(bytes),
+        Some(tunnel) => yu_format::text::TextCodec::with_tunnel(codec, tunnel).decode_lossy(bytes),
         None => codec.decode_lossy(bytes),
     };
     (chars.into_iter().collect(), invalid)

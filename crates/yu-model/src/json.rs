@@ -1,4 +1,5 @@
 mod event;
+
 pub use event::event_line;
 
 use crate::event::ArgValue;

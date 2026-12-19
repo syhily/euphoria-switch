@@ -23,14 +23,14 @@ fn zz_probe_es53back_z() {
     use yu_model::event::VmEvent;
     let cg_args: Vec<&str> = "ID E A X Y Z SX SY TSX TSY MIPMAP TEX DXBUF DXDRAW FX FY FBX FBY FRX FRY FRZ FCX FCY FSD FMD FQU FID F REMALLOC FILE RID MID MFILE T TID TA MODE CASH LINT LINT2".split(' ').collect();
     let table = ParamTable::new(
-        YscmTable::from_format(yu_format::yscm::CommandTable {
+        YscmTable::from_format(yu_format::script::yscm::CommandTable {
             version: 474,
-            commands: vec![yu_format::yscm::Command {
+            commands: vec![yu_format::script::yscm::Command {
                 name: "CG".into(),
                 argc: cg_args.len() as u8,
                 args: cg_args
                     .iter()
-                    .map(|n| yu_format::yscm::Arg {
+                    .map(|n| yu_format::script::yscm::Arg {
                         name: (*n).into(),
                         flag: u8::from(*n == "ID" || *n == "FILE"),
                         kind: 0,
@@ -38,7 +38,7 @@ fn zz_probe_es53back_z() {
                     .collect(),
             }],
             messages: Vec::new(),
-            key_table: Box::new([0; yu_format::yscm::KEY_TABLE_BYTES]),
+            key_table: Box::new([0; yu_format::script::yscm::KEY_TABLE_BYTES]),
         })
         .unwrap(),
     );

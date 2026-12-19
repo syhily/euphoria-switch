@@ -2,7 +2,7 @@ use std::path::Path;
 
 use yu_engine::project::Project;
 use yu_format::Codec as TextCodec;
-use yu_format::yslb;
+use yu_format::script::yslb;
 
 fn cp932(bytes: &[u8]) -> String {
     TextCodec::Cp932.decode_lossy(bytes).0.into_iter().collect()

@@ -3,8 +3,8 @@
 
 pub mod case_tables;
 pub mod dialog;
+pub mod extensions;
 pub mod image;
-pub mod other;
 pub mod rng;
 pub mod scriptpos;
 pub mod semantics;

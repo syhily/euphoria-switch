@@ -1,11 +1,15 @@
+mod affine;
+pub mod blend;
 mod engine_value;
 mod texture;
-pub use engine_value::EngineValue;
-pub use texture::CopyId;
-pub use texture::ImageFormat;
-pub use texture::TextureRef;
 
-pub mod blend;
+use std::collections::BTreeMap;
+
+pub use affine::Affine;
+pub use affine::Transform;
+pub use affine::Transition;
+pub use affine::mask_transition_alpha;
+pub use affine::mask_transition_normal;
 pub use blend::BlendConfidence;
 pub use blend::BlendFactor;
 pub use blend::BlendMode;
@@ -15,14 +19,10 @@ pub use blend::StageArg;
 pub use blend::StageOp;
 pub use blend::StageState;
 pub use blend::TextureFactorRule;
-mod affine;
-use std::collections::BTreeMap;
-
-pub use affine::Affine;
-pub use affine::Transform;
-pub use affine::Transition;
-pub use affine::mask_transition_alpha;
-pub use affine::mask_transition_normal;
+pub use engine_value::EngineValue;
+pub use texture::CopyId;
+pub use texture::ImageFormat;
+pub use texture::TextureRef;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Layer {

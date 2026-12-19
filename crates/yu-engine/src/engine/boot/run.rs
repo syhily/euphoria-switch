@@ -125,7 +125,7 @@ pub(crate) fn boot(project: &Project, opts: &EngineOptions) -> CliResult<BootBun
     crate::host_ui::report_boot_progress("vm", "initializing the VM…");
 
     if vm.semantics().is_v555_family() {
-        vm.install_other_runtime();
+        vm.install_extension_runtime();
     }
 
     let identity = crate::identity::Identity::from_boot(

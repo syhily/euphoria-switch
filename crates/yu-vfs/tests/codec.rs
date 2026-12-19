@@ -1,4 +1,4 @@
-use yu_vfs::codec::Codec;
+use yu_vfs::Codec;
 
 #[test]
 fn cp932_halfwidth_kana_is_not_a_lead() {
@@ -34,5 +34,4 @@ fn big5_shares_gbk_lead_range_but_not_trail_holes() {
     assert!(!Codec::Big5.is_trail(0xa0));
     assert!(Codec::Big5.is_trail(0xa1));
     assert!(Codec::Big5.is_trail(0xfe));
-    assert_eq!(Codec::Big5.to_format(), yu_format::Codec::Big5);
 }

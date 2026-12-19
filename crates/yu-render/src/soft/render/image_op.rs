@@ -1,7 +1,8 @@
 mod apply;
-mod source;
-pub(super) use apply::apply_image_op;
 mod base_texture;
+mod source;
+
+pub(super) use apply::apply_image_op;
 pub(super) use base_texture::base_texture;
 
 use super::*;

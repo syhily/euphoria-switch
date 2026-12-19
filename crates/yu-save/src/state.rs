@@ -90,15 +90,15 @@ pub struct SaveState {
 
     learned_version: Option<u32>,
 
-    learned_layout: Option<yu_format::yssd::YssdLayout>,
+    learned_layout: Option<yu_format::save::yssd::YssdLayout>,
 
-    container_layout: Option<yu_format::yssd::YssdLayout>,
+    container_layout: Option<yu_format::save::yssd::YssdLayout>,
 
     learned_image_layout: Option<crate::image_block::Layout>,
 
     pub learned_btype0_var_id: Option<crate::profile::Btype0VarId>,
 
-    block_codec: Option<yu_format::yssd::BlockCodec>,
+    block_codec: Option<yu_format::save::yssd::BlockCodec>,
 
     image_layout_override: Option<crate::image_block::Layout>,
 
@@ -145,11 +145,11 @@ pub fn script_visible_root(root: &Path) -> PathBuf {
         .unwrap_or_else(|_| PathBuf::from(text))
 }
 
-fn snapshot_payload(snap: &VarSnapshot) -> Result<yu_format::yssd::YssdValue, Diag> {
+fn snapshot_payload(snap: &VarSnapshot) -> Result<yu_format::save::yssd::YssdValue, Diag> {
     let ty = match snap.ty {
-        ElemType::Int => yu_format::yssd::YssdValueType::Int,
-        ElemType::Float => yu_format::yssd::YssdValueType::Flt,
-        ElemType::Str => yu_format::yssd::YssdValueType::Str,
+        ElemType::Int => yu_format::save::yssd::YssdValueType::Int,
+        ElemType::Float => yu_format::save::yssd::YssdValueType::Flt,
+        ElemType::Str => yu_format::save::yssd::YssdValueType::Str,
     };
     let mut data = Vec::new();
     for value in &snap.data {
@@ -165,7 +165,7 @@ fn snapshot_payload(snap: &VarSnapshot) -> Result<yu_format::yssd::YssdValue, Di
             (ElemType::Str, _) => data.extend_from_slice(&0u32.to_le_bytes()),
         }
     }
-    Ok(yu_format::yssd::YssdValue {
+    Ok(yu_format::save::yssd::YssdValue {
         ty,
         dims: snap.dims.clone(),
         data,
@@ -220,11 +220,11 @@ fn container_version_of(head: &[u8]) -> Option<u32> {
     Some(u32::from_le_bytes([head[4], head[5], head[6], head[7]]))
 }
 
-fn payload_to_snapshot(value: &yu_format::yssd::YssdValue, origin: &[u8], dno: u32) -> Result<VarSnapshot, Diag> {
+fn payload_to_snapshot(value: &yu_format::save::yssd::YssdValue, origin: &[u8], dno: u32) -> Result<VarSnapshot, Diag> {
     let ty = match value.ty {
-        yu_format::yssd::YssdValueType::Int => ElemType::Int,
-        yu_format::yssd::YssdValueType::Flt => ElemType::Float,
-        yu_format::yssd::YssdValueType::Str => ElemType::Str,
+        yu_format::save::yssd::YssdValueType::Int => ElemType::Int,
+        yu_format::save::yssd::YssdValueType::Flt => ElemType::Float,
+        yu_format::save::yssd::YssdValueType::Str => ElemType::Str,
     };
     let count = value.element_count() as usize;
     let mut data = Vec::with_capacity(count);
@@ -271,10 +271,10 @@ fn payload_to_snapshot(value: &yu_format::yssd::YssdValue, origin: &[u8], dno: u
     })
 }
 
-fn space_for(ty: yu_format::yssd::YssdValueType) -> VarSpace {
+fn space_for(ty: yu_format::save::yssd::YssdValueType) -> VarSpace {
     match ty {
-        yu_format::yssd::YssdValueType::Int | yu_format::yssd::YssdValueType::Flt => VarSpace::At,
-        yu_format::yssd::YssdValueType::Str => VarSpace::Dollar,
+        yu_format::save::yssd::YssdValueType::Int | yu_format::save::yssd::YssdValueType::Flt => VarSpace::At,
+        yu_format::save::yssd::YssdValueType::Str => VarSpace::Dollar,
     }
 }
 

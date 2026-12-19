@@ -67,3 +67,49 @@ pub fn normalize(id: &[u8]) -> Option<NormalizedId> {
     }
     Some(NormalizedId { key, trailing_slash })
 }
+
+const KNOWN_EXTENSIONS: [&[u8]; 3] = [b".ogg", b".wav", b".opus"];
+
+pub fn normalize_name(file: &[u8]) -> Vec<u8> {
+    let mut out = Vec::with_capacity(file.len());
+    let mut i = 0;
+    while i < file.len() {
+        let step = yu_model::cp932_text::char_len_at(file, i);
+        if step == 2 {
+            out.extend_from_slice(&file[i..i + step]);
+            i += step;
+            continue;
+        }
+        let b = file[i];
+        out.push(match b {
+            b'\\' => b'/',
+            b'A'..=b'Z' => b + 0x20,
+            other => other,
+        });
+        i += 1;
+    }
+    out
+}
+
+fn ends_with_ascii_ci(name: &[u8], suffix: &[u8]) -> bool {
+    name.len() >= suffix.len() && name[name.len() - suffix.len()..].eq_ignore_ascii_case(suffix)
+}
+
+pub(crate) fn load_candidates(file: &[u8], opus: bool) -> Vec<Vec<u8>> {
+    let file = normalize_name(file);
+    let mut out = vec![file.clone()];
+    if KNOWN_EXTENSIONS.iter().any(|ext| ends_with_ascii_ci(&file, ext)) {
+        return out;
+    }
+    let extra: &[&[u8]] = if opus {
+        &[b".wav", b".ogg", b".opus"]
+    } else {
+        &[b".ogg", b".wav"]
+    };
+    out.extend(extra.iter().map(|ext| {
+        let mut name = file.clone();
+        name.extend_from_slice(ext);
+        name
+    }));
+    out
+}

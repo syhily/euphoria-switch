@@ -11,12 +11,12 @@ const CG_KEYWORDS: &str = "ID E A X Y Z SX SY TSX TSY MIPMAP TEX DXBUF DXDRAW FX
 pub fn table() -> ParamTable {
     let command = |name: &str, words: &str| {
         let params: Vec<&str> = words.split(' ').collect();
-        yu_format::yscm::Command {
+        yu_format::script::yscm::Command {
             name: name.into(),
             argc: params.len() as u8,
             args: params
                 .iter()
-                .map(|n| yu_format::yscm::Arg {
+                .map(|n| yu_format::script::yscm::Arg {
                     name: (*n).into(),
                     flag: u8::from(matches!(*n, "ID" | "FILE" | "RID" | "MID" | "TID")),
                     kind: 0,
@@ -25,11 +25,11 @@ pub fn table() -> ParamTable {
         }
     };
     ParamTable::new(
-        YscmTable::from_format(yu_format::yscm::CommandTable {
+        YscmTable::from_format(yu_format::script::yscm::CommandTable {
             version: 474,
             commands: vec![command("CG", CG_KEYWORDS), command("CGACT", CGACT_KEYWORDS)],
             messages: Vec::new(),
-            key_table: Box::new([0; yu_format::yscm::KEY_TABLE_BYTES]),
+            key_table: Box::new([0; yu_format::script::yscm::KEY_TABLE_BYTES]),
         })
         .unwrap(),
     )

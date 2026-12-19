@@ -130,3 +130,19 @@ impl SoundState {
         }
     }
 }
+
+fn release_layer(layers: &mut BTreeMap<Vec<u8>, Layer>, key: &[u8]) {
+    let Some(layer) = layers.get_mut(key) else {
+        return;
+    };
+    if layer.state == PlayState::Stopped {
+        return;
+    }
+    layer.file_arg.clear();
+    layer.resolved.clear();
+    layer.stream.replace(None);
+    layer.start_ms = 0;
+    layer.restart_ms = 0;
+    layer.fade = Fade::none();
+    layer.state = PlayState::Stopped;
+}

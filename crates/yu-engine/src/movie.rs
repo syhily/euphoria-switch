@@ -124,8 +124,8 @@ impl MovieHost for MovieHostSelector {
 
         if self.mode == MovieBackend::Auto
             && self.external.is_some()
-            && yu_format::movie::probe_codec(&bytes[..bytes.len().min(yu_format::movie::PROBE_BYTES)])
-                == yu_format::movie::MovieCodec::Mpeg1
+            && yu_format::movie::mpeg::probe_codec(&bytes[..bytes.len().min(yu_format::movie::mpeg::PROBE_BYTES)])
+                == yu_format::movie::mpeg::MovieCodec::Mpeg1
         {
             match self.open_builtin(file, bytes) {
                 Ok(()) => return Ok(()),

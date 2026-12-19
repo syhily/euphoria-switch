@@ -1,10 +1,11 @@
 mod export;
-mod runtime;
-pub(super) use export::export_characters;
-pub(super) use runtime::export_runtime_characters;
 mod extract;
+mod runtime;
+
+pub(super) use export::export_characters;
 pub(super) use extract::extract_character_rows;
 pub(super) use extract::extract_choice_rows;
+pub(super) use runtime::export_runtime_characters;
 
 use super::*;
 

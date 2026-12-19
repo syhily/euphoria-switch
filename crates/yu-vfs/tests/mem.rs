@@ -1,6 +1,6 @@
 use yu_diag::code;
+use yu_vfs::Codec;
 use yu_vfs::DataSource;
-use yu_vfs::codec::Codec;
 use yu_vfs::key::LookupKey;
 use yu_vfs::mem::MemSource;
 

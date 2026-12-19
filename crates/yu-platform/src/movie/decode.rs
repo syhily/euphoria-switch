@@ -1,0 +1,113 @@
+use super::*;
+
+impl PlmMovieHost {
+    pub(super) fn convert_frame(&mut self, frame: &PlmFrame<'_>) {
+        let (w, h) = (frame.width, frame.height);
+        if w == 0 || h == 0 {
+            return;
+        }
+        if self.size != (w as u32, h as u32) || self.rgba.len() != w * h * 4 {
+            self.size = (w as u32, h as u32);
+            self.rgba.resize(w * h * 4, 0);
+        }
+        let chroma_w = frame.cr.width;
+        let chroma_h = frame.cr.height;
+        for y in 0..h {
+            let row = y * w;
+            let cy = if chroma_h == 0 {
+                0
+            } else {
+                (y * chroma_h / h).min(chroma_h - 1)
+            };
+            for x in 0..w {
+                let cx = if chroma_w == 0 {
+                    0
+                } else {
+                    (x * chroma_w / w).min(chroma_w - 1)
+                };
+                let luma = frame.y.data[row + x] as i32;
+                let cb = frame.cb.data[cy * chroma_w + cx] as i32 - 128;
+                let cr = frame.cr.data[cy * chroma_w + cx] as i32 - 128;
+                let c = (luma - 16).max(0);
+                let r = ((298 * c + 409 * cr + 128) >> 8).clamp(0, 255) as u8;
+                let g = ((298 * c - 100 * cb - 208 * cr + 128) >> 8).clamp(0, 255) as u8;
+                let b = ((298 * c + 516 * cb + 128) >> 8).clamp(0, 255) as u8;
+                let o = (row + x) * 4;
+                self.rgba[o] = r;
+                self.rgba[o + 1] = g;
+                self.rgba[o + 2] = b;
+                self.rgba[o + 3] = 255;
+            }
+        }
+    }
+
+    pub(super) fn current(&self) -> Option<MovieFrame<'_>> {
+        let (w, h) = self.size;
+        if w == 0 || h == 0 || self.rgba.is_empty() {
+            return None;
+        }
+        Some(MovieFrame {
+            width: w,
+            height: h,
+            rgba: &self.rgba,
+        })
+    }
+
+    pub(super) fn advance_to(&mut self, target: f64, budget: u32) {
+        let Some(mut plm) = self.plm.take() else {
+            return;
+        };
+
+        let rate = plm.framerate();
+        if rate > 0.0 {
+            self.frame_interval = 1.0 / rate;
+        }
+        let mut used = 0u32;
+        while used < budget {
+            if let Some(time) = self.frame_time {
+                if time + self.frame_interval > target {
+                    break;
+                }
+            }
+            match plm.decode_video() {
+                Some(frame) => {
+                    let time = frame.time;
+                    self.convert_frame(&frame);
+                    self.frame_time = Some(time);
+                    used += 1;
+                }
+                None => {
+                    self.ended = true;
+                    break;
+                }
+            }
+        }
+        self.plm = Some(plm);
+    }
+
+    pub(super) fn pump_audio(&mut self, target: f64) {
+        if !self.has_audio || self.audio_rate == 0 {
+            return;
+        }
+        let Some(mut plm) = self.plm.take() else {
+            return;
+        };
+        let rate = f64::from(self.audio_rate);
+        let lead = 0.20;
+        let mut packets = 0u32;
+        while packets < 32 && self.audio_time <= target + lead {
+            let Some(samples) = plm.decode_audio() else {
+                break;
+            };
+            let frames = samples.interleaved.len() / 2;
+            self.audio_out.reserve(samples.interleaved.len());
+            for &sample in &samples.interleaved {
+                self.audio_out.push((sample * 32767.0) as i16);
+            }
+            self.audio_time = samples.time + frames as f64 / rate;
+            packets += 1;
+        }
+        self.audio_packets += u64::from(packets);
+        self.plm = Some(plm);
+    }
+}

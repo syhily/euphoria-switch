@@ -1,6 +1,6 @@
+use yu_font::face::FaceOrigin;
 use yu_font::raster::RasterParams;
 use yu_font::raster::Rasterizer;
-use yu_font::source::FaceOrigin;
 use yu_font::source::FontSource;
 use yu_test_support::repo_bytes;
 

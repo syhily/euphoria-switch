@@ -1,13 +1,9 @@
 #![cfg(yu_aot)]
 use yu_vm::value::VarRef;
 use yu_vm::value::VarSpace;
-use yu_vm::vm::ExecState;
-use yu_vm::vm::LabelTarget;
 use yu_vm::vm::plan::aot::*;
 use yu_vm::vm::plan::apply::Plan;
 use yu_vm::vm::plan::expr::ExprOp;
-use yu_vm::vm::plan::script::ScriptBuilder;
-use yu_vm::vm::plan::script::enter_loop;
 use yu_vm::vm::plan::*;
 
 use super::*;
@@ -99,7 +95,7 @@ fn string_array_literal_input_key_and_system_conditions_lower_natively() {
         assert!(generated.contains("array_str_1d(VarRef::new(VarSpace::Dollar,1193),r"));
         assert!(generated.contains("vm.input.inp(r"));
         assert!(generated.contains("vm.input.counter_code(18i64)"));
-        assert!(generated.contains("if vm.other.is_some(){return None;}crate::sysvar::read(vm,st,VarRef::new(VarSpace::At,91),&[]).ok()?.as_int()?"));
+        assert!(generated.contains("if vm.extensions.is_some(){return None;}crate::sysvar::read(vm,st,VarRef::new(VarSpace::At,91),&[]).ok()?.as_int()?"));
         let mut values = BlockValues::default();
         values.live.insert(Reg::StrArrLit(1193, 0, 4, true), 7);
         values.live.insert(Reg::SysInt(1194), 8);

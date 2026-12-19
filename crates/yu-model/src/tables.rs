@@ -2,6 +2,7 @@ mod label;
 mod script_file;
 mod var;
 mod yscm;
+
 use std::collections::BTreeMap;
 
 pub use label::Label;
@@ -56,7 +57,7 @@ pub struct ScriptList {
 }
 
 impl ScriptList {
-    pub fn from_format(fmt: yu_format::ystl::ScriptList) -> Result<Self, yu_diag::Diag> {
+    pub fn from_format(fmt: yu_format::script::ystl::ScriptList) -> Result<Self, yu_diag::Diag> {
         let entries = fmt
             .entries
             .iter()
@@ -127,7 +128,7 @@ pub struct BootTables {
     pub vars: VarImage,
     pub scripts: ScriptList,
 
-    pub config: yu_format::yscf::Yscf,
+    pub config: yu_format::script::yscf::Yscf,
 
     pub sysvars: crate::sysvar_abi::SysVarTable,
 }

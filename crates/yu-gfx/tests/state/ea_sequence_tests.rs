@@ -21,12 +21,12 @@ fn ea_sequence_matches_0474_vectors() {
         evidence!("ea_sequence_vectors.flat.tsv"),
         evidence!("ea_sequence_vectors_game.flat.tsv"),
     ] {
-        let command = |name: &str, params: &[&str]| yu_format::yscm::Command {
+        let command = |name: &str, params: &[&str]| yu_format::script::yscm::Command {
             name: name.into(),
             argc: params.len() as u8,
             args: params
                 .iter()
-                .map(|n| yu_format::yscm::Arg {
+                .map(|n| yu_format::script::yscm::Arg {
                     name: (*n).into(),
                     flag: u8::from(matches!(*n, "ID" | "ID2" | "FILE")),
                     kind: 0,
@@ -34,7 +34,7 @@ fn ea_sequence_matches_0474_vectors() {
                 .collect(),
         };
         let table = ParamTable::new(
-            YscmTable::from_format(yu_format::yscm::CommandTable {
+            YscmTable::from_format(yu_format::script::yscm::CommandTable {
                 version: 474,
                 commands: vec![
                     command("CG", &["ID", "E", "A", "FILE", "Z", "X", "Y"]),
@@ -42,7 +42,7 @@ fn ea_sequence_matches_0474_vectors() {
                     command("CGINFO", &["ID", "E", "A"]),
                 ],
                 messages: Vec::new(),
-                key_table: Box::new([0; yu_format::yscm::KEY_TABLE_BYTES]),
+                key_table: Box::new([0; yu_format::script::yscm::KEY_TABLE_BYTES]),
             })
             .unwrap(),
         );

@@ -1,10 +1,15 @@
 mod backend;
+mod engine_options;
+mod renderer;
 mod report;
+
 pub use backend::AudioOut;
 pub use backend::Backend;
 pub use backend::CompatMode;
 pub use backend::FontChoice;
 pub use backend::Lifecycle;
+pub use engine_options::EngineOptions;
+pub(super) use renderer::Renderer;
 pub use report::DiagReport;
 pub(super) use report::FrameDiagTotal;
 pub use report::FrameOpSummary;
@@ -14,10 +19,6 @@ pub(super) use report::Probe;
 pub use report::RenderedFrame;
 pub use report::WaitingTask;
 pub use report::frame_total_to_diag;
-mod engine_options;
-pub use engine_options::EngineOptions;
-mod renderer;
-pub(super) use renderer::Renderer;
 
 use super::*;
 

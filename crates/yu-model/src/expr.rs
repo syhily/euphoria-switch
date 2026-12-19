@@ -1,18 +1,19 @@
+mod decode;
 mod evaluator;
 mod instr;
 mod lvalue;
 mod simple;
 mod stack;
-pub use evaluator::Evaluator;
-mod decode;
+mod step;
+
 pub use decode::decode;
 pub use decode::decode_pooled;
 pub use decode::decode_self_delimited;
 pub use decode::decode_string_literal;
 pub use decode::decode_string_literal_with;
+pub use evaluator::Evaluator;
 pub use instr::const_value_instrs;
 pub use instr::instr_supported;
-use instr::malformed;
 use instr::read_i64;
 pub use instr::scan_literal_term;
 pub use instr::single_value_var;
@@ -25,10 +26,6 @@ pub use lvalue::lvalue_plan;
 pub use simple::simple_expr;
 pub use stack::VarAccess;
 pub use stack::binary;
-use stack::binary_int;
-use stack::int_of;
-use stack::pop_val;
-use stack::underflow;
 use yu_diag::Boundary;
 
 use crate::code;

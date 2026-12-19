@@ -1,7 +1,8 @@
-mod gpu_presenter;
+mod presenter;
+
 use std::ptr::NonNull;
 
-pub use gpu_presenter::GpuPresenter;
+pub use presenter::GpuPresenter;
 use raw_window_handle::AndroidDisplayHandle;
 use raw_window_handle::AndroidNdkWindowHandle;
 use raw_window_handle::DisplayHandle;

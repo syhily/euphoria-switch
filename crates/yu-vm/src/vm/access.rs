@@ -99,7 +99,7 @@ impl Vm {
             indices,
         );
 
-        if let Some(state) = self.other.as_ref() {
+        if let Some(state) = self.extensions.as_ref() {
             state.read_diags.borrow_mut().clear();
         }
         result
@@ -119,14 +119,14 @@ impl Vm {
 
     #[must_use]
     pub fn drop_files_len(&self) -> usize {
-        self.other
+        self.extensions
             .as_ref()
             .map_or(self.drop_files.len(), |state| state.drop_files.len())
     }
 
     #[must_use]
     pub fn drop_file(&self, index: usize) -> Option<&[u8]> {
-        match self.other.as_ref() {
+        match self.extensions.as_ref() {
             Some(state) => state.drop_files.get(index).map(Vec::as_slice),
             None => self.drop_files.get(index).map(Vec::as_slice),
         }
@@ -134,7 +134,7 @@ impl Vm {
 
     #[must_use]
     pub fn last_text_lines(&self) -> usize {
-        self.other
+        self.extensions
             .as_ref()
             .map_or(self.last_text_lines, |state| state.last_text_lines)
     }

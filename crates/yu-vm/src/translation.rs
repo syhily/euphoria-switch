@@ -1,6 +1,6 @@
 use rustc_hash::FxHashMap;
 use rustc_hash::FxHashSet;
-use yu_format::scenario::UnitKind;
+use yu_format::script::scenario::UnitKind;
 
 use crate::value::Value;
 

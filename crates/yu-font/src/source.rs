@@ -1,15 +1,25 @@
-mod font_source;
+mod catalog;
+mod data;
+mod load;
+mod query;
+mod resolve;
+
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::Mutex;
 use std::sync::PoisonError;
 
-pub use font_source::FontSource;
 use yu_diag::Boundary;
 use yu_diag::Diag;
 
 use crate::code;
+use crate::face::FaceId;
+use crate::face::FaceInfo;
+use crate::face::FaceOrigin;
+use crate::face::FaceStyle;
+use crate::face::FamilyEntry;
+use crate::face::ResolvedFace;
 use crate::style::Italic;
 
 fn source_path_of(source: &fontdb::Source) -> Option<PathBuf> {
@@ -27,50 +37,24 @@ pub const ENGINE_DEFAULT_FAMILIES: &[&str] = &[
     "標準明朝",
 ];
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum FaceOrigin {
-    Embedded,
+pub struct FontSource {
+    pub(crate) db: fontdb::Database,
+    pub(crate) faces: Vec<FaceRecord>,
+    pub(crate) by_db: HashMap<fontdb::ID, FaceId>,
+    pub(crate) origin: FaceOrigin,
 
-    System,
-}
+    pub(crate) catalog: Vec<FamilyEntry>,
 
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct FamilyEntry {
-    pub name: String,
-    pub face: FaceId,
-    pub origin: FaceOrigin,
-}
+    pub(crate) family_index: HashMap<String, (FaceId, (u8, u8, u32))>,
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum FaceStyle {
-    Normal,
-    Italic,
-    Oblique,
-}
+    pub(crate) embedded_family_index: HashMap<String, (FaceId, (u8, u8, u32))>,
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct FaceId(pub u32);
+    pub(crate) default_hit: Option<&'static str>,
+    pub(crate) default_face_id: Option<FaceId>,
 
-impl FaceId {
-    #[must_use]
-    pub const fn index(self) -> u32 {
-        self.0
-    }
-}
+    pub(crate) data_cache: Mutex<HashMap<PathBuf, Arc<Vec<u8>>>>,
 
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct FaceInfo {
-    pub id: FaceId,
-
-    pub families: Vec<String>,
-    pub post_script_name: String,
-    pub weight: u16,
-    pub style: FaceStyle,
-
-    pub index: u32,
-    pub origin: FaceOrigin,
-
-    pub source_path: Option<PathBuf>,
+    pub(crate) bold_cache: Mutex<HashMap<FaceId, bool>>,
 }
 
 #[derive(Clone, Debug)]
@@ -84,15 +68,6 @@ pub struct FaceRecord {
     index: u32,
     origin: FaceOrigin,
     source_path: Option<PathBuf>,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct ResolvedFace {
-    pub face: FaceId,
-
-    pub synthetic_bold: bool,
-
-    pub synthetic_italic: bool,
 }
 
 pub type SharedFaceData = Arc<dyn AsRef<[u8]> + Sync + Send>;

@@ -127,3 +127,21 @@ impl Default for MovieState {
         }
     }
 }
+
+impl From<Diag> for VmError {
+    fn from(d: Diag) -> Self {
+        if matches!(d.severity, yu_diag::Severity::Fatal) {
+            VmError::Fatal(d)
+        } else {
+            VmError::Diag(d)
+        }
+    }
+}
+
+impl std::fmt::Display for VmError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            VmError::Fatal(d) | VmError::Diag(d) => write!(f, "{d}"),
+        }
+    }
+}

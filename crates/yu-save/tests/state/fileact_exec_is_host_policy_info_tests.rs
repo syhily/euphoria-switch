@@ -114,7 +114,7 @@ fn flush_writes_official_container_and_load_roundtrips() {
     assert_eq!(block.vars[0].snap.data, vec![Value::Int(1), Value::Int(2)]);
 
     let bytes = std::fs::read(root.join("gsd-test.sd")).unwrap();
-    let save = yu_format::yssd::YssdSave::parse(&bytes, b"gsd-test.sd").expect("parse");
+    let save = yu_format::save::yssd::YssdSave::parse(&bytes, b"gsd-test.sd").expect("parse");
     assert_eq!(save.entries.len(), 3);
     assert_eq!(save.entry(1).expect("dno1").var_id, 2264);
     assert_eq!(save.entry(2).expect("dno2").var_id, 1112);
@@ -151,12 +151,12 @@ fn flush_releases_blocks_before_next_file() {
     state.flush("kidoku-test.sd").expect("flush kidoku");
 
     let bytes = std::fs::read(root.join("kidoku-test.sd")).expect("read kidoku");
-    let save = yu_format::yssd::YssdSave::parse(&bytes, b"kidoku-test.sd").expect("parse");
+    let save = yu_format::save::yssd::YssdSave::parse(&bytes, b"kidoku-test.sd").expect("parse");
     assert_eq!(save.entries.len(), 1, "kidoku must not take blocks from the main save");
     assert_eq!(save.entry(1).expect("dno1").var_id, 6686);
 
     let bytes = std::fs::read(root.join("main-test.sd")).expect("read main");
-    let save = yu_format::yssd::YssdSave::parse(&bytes, b"main-test.sd").expect("parse");
+    let save = yu_format::save::yssd::YssdSave::parse(&bytes, b"main-test.sd").expect("parse");
     assert_eq!(save.entries.len(), 1);
     assert_eq!(save.entry(5).expect("dno5").var_id, 1180);
 }
@@ -177,12 +177,12 @@ fn legacy_layout_learned_from_disk_allows_high_dno_and_rewrites_exactly() {
         let mut data = Vec::new();
         data.extend_from_slice(&3i64.to_le_bytes());
         data.extend_from_slice(&4i64.to_le_bytes());
-        let value = yu_format::yssd::YssdValue {
-            ty: yu_format::yssd::YssdValueType::Int,
+        let value = yu_format::save::yssd::YssdValue {
+            ty: yu_format::save::yssd::YssdValueType::Int,
             dims: vec![2],
             data,
         };
-        let mut writer = yu_format::yssd::YssdLegacyWriter::new(0x107);
+        let mut writer = yu_format::save::yssd::YssdLegacyWriter::new(0x107);
         writer.set_block(1, 0, 0, 0, value.to_bytes());
         writer.build()
     };
@@ -190,7 +190,7 @@ fn legacy_layout_learned_from_disk_allows_high_dno_and_rewrites_exactly() {
 
     let mut state = SaveState::new(&root, true);
     state.refresh_slots();
-    assert_eq!(state.container_layout(), yu_format::yssd::YssdLayout::Legacy);
+    assert_eq!(state.container_layout(), yu_format::save::yssd::YssdLayout::Legacy);
     assert_eq!(state.dno_limit(), u32::MAX);
 
     state.flush("gsd.sd").expect("rewrite gsd");
@@ -208,8 +208,8 @@ fn legacy_layout_learned_from_disk_allows_high_dno_and_rewrites_exactly() {
     state.flush("save002.sd").expect("flush legacy save");
     let bytes = std::fs::read(root.join("save002.sd")).unwrap();
     assert_eq!(&bytes[0x0c..0x10], &[0, 0, 0, 0], "legacy header +0x0C = 0");
-    let save = yu_format::yssd::YssdSave::parse(&bytes, b"save002.sd").unwrap();
-    assert_eq!(save.layout, yu_format::yssd::YssdLayout::Legacy);
+    let save = yu_format::save::yssd::YssdSave::parse(&bytes, b"save002.sd").unwrap();
+    assert_eq!(save.layout, yu_format::save::yssd::YssdLayout::Legacy);
     assert!(save.entry(2010).is_some(), "high DNO not written");
     assert_eq!(save.entry(2).expect("thumb").btype, 1, "thumbnail block type");
     let block = state.load_block("save002.sd", 2010).expect("load 2010");

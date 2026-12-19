@@ -2,7 +2,7 @@ use super::*;
 
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn extract_character_rows(
-    script: &yu_format::DecodedScript,
+    script: &yu_format::script::ystb::DecodedScript,
     args: &[u8],
     variant: &str,
     table: &str,
@@ -63,7 +63,7 @@ pub(crate) fn extract_character_rows(
 }
 
 pub(crate) fn extract_choice_rows(
-    group: &yu_format::Group,
+    group: &yu_format::script::ystb::Group,
     pc: usize,
     args: &[u8],
     codec: yu_format::Codec,

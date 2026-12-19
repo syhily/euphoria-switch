@@ -1,9 +1,8 @@
+mod cache;
+mod config;
 mod decode;
 mod fonts;
 mod paint;
-
-mod cache;
-mod config;
 
 use super::*;
 

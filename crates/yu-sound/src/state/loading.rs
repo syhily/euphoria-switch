@@ -1,5 +1,25 @@
 use super::*;
 
+#[derive(Clone, Debug, Default)]
+pub struct SoundCommand {
+    pub id: Vec<u8>,
+
+    pub file: Option<Vec<u8>>,
+
+    pub file_present: bool,
+    pub e: Option<i64>,
+    pub play: Option<i64>,
+    pub pause: Option<i64>,
+    pub fade: Option<i64>,
+    pub start: Option<i64>,
+    pub restart: Option<i64>,
+    pub end: Option<i64>,
+    pub loop_: Option<i64>,
+    pub volume: Option<i64>,
+    pub pan: Option<i64>,
+    pub pitch: Option<i64>,
+}
+
 impl SoundState {
     pub fn apply_sound(&mut self, cmd: &SoundCommand) {
         let Some(norm) = crate::path::normalize(&cmd.id) else {
@@ -162,5 +182,15 @@ impl SoundState {
             self.tick_decode_us = self.tick_decode_us.saturating_add(prefetch_stream(&layer, position));
         }
         self.layers.insert(key, layer);
+    }
+}
+
+fn normalize_start(value: i64, total_ms: i64) -> i64 {
+    if value < 0 {
+        value
+    } else if value >= total_ms {
+        0
+    } else {
+        value
     }
 }

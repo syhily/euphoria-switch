@@ -1,7 +1,7 @@
 use std::rc::Rc;
 
-use yu_format::ystb::Layout;
-use yu_format::ystb::Segments;
+use yu_format::script::ystb::Layout;
+use yu_format::script::ystb::Segments;
 use yu_gfx::GfxHost;
 use yu_gfx::GfxState;
 use yu_vm::BootConfig;

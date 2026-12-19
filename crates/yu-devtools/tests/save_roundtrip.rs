@@ -187,7 +187,7 @@ fn save_restart_and_continue() {
     drop(e);
 
     let bytes = std::fs::read(&player).expect("first player slot on disk");
-    let container = yu_format::yssd::YssdSave::parse(&bytes, SLOT.as_bytes()).unwrap();
+    let container = yu_format::save::yssd::YssdSave::parse(&bytes, SLOT.as_bytes()).unwrap();
     assert!(
         container
             .entry(3)

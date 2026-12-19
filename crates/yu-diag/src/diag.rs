@@ -1,7 +1,142 @@
-use super::*;
+mod json;
+
+use std::borrow::Cow;
+use std::fmt;
+
+use crate::code;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Severity {
+    Fatal,
+    Recoverable,
+    Unimplemented,
+    Info,
+    Verbose,
+}
+
+impl Severity {
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Severity::Fatal => "Fatal",
+            Severity::Recoverable => "Recoverable",
+            Severity::Unimplemented => "Unimplemented",
+            Severity::Info => "Info",
+            Severity::Verbose => "Verbose",
+        }
+    }
+
+    pub fn parse(s: &str) -> Option<Self> {
+        match s {
+            "Fatal" => Some(Severity::Fatal),
+            "Recoverable" => Some(Severity::Recoverable),
+            "Unimplemented" => Some(Severity::Unimplemented),
+            "Info" => Some(Severity::Info),
+            "Verbose" => Some(Severity::Verbose),
+            _ => None,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Boundary {
+    Data,
+    Format,
+    Table,
+    Script,
+    Domain,
+    Platform,
+}
+
+impl Boundary {
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Boundary::Data => "Data",
+            Boundary::Format => "Format",
+            Boundary::Table => "Table",
+            Boundary::Script => "Script",
+            Boundary::Domain => "Domain",
+            Boundary::Platform => "Platform",
+        }
+    }
+
+    pub fn parse(s: &str) -> Option<Self> {
+        match s {
+            "Data" => Some(Boundary::Data),
+            "Format" => Some(Boundary::Format),
+            "Table" => Some(Boundary::Table),
+            "Script" => Some(Boundary::Script),
+            "Domain" => Some(Boundary::Domain),
+            "Platform" => Some(Boundary::Platform),
+            _ => None,
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Loc {
+    Script {
+        file: String,
+        label: Option<String>,
+        pc: u32,
+        cmd: Option<String>,
+    },
+    Data {
+        path: Vec<u8>,
+        offset: u64,
+    },
+    Table {
+        name: String,
+    },
+    None,
+}
+
+impl Loc {
+    pub fn data(path: impl Into<Vec<u8>>, offset: u64) -> Self {
+        Loc::Data {
+            path: path.into(),
+            offset,
+        }
+    }
+
+    pub fn table(name: impl Into<String>) -> Self {
+        Loc::Table { name: name.into() }
+    }
+
+    pub fn script(file: impl Into<String>, label: Option<String>, pc: u32, cmd: Option<String>) -> Self {
+        Loc::Script {
+            file: file.into(),
+            label,
+            pc,
+            cmd,
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DiagFields {
+    pub code: Cow<'static, str>,
+    pub severity: Severity,
+    pub boundary: Boundary,
+    pub where_: Loc,
+    pub detail: String,
+    pub causes: Vec<Diag>,
+}
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Diag(pub(crate) Box<DiagFields>);
+
+impl std::ops::Deref for Diag {
+    type Target = DiagFields;
+    fn deref(&self) -> &DiagFields {
+        &self.0
+    }
+}
+
+impl std::ops::DerefMut for Diag {
+    fn deref_mut(&mut self) -> &mut DiagFields {
+        &mut self.0
+    }
+}
 
 impl Diag {
     pub fn new(code: &'static str, severity: Severity, boundary: Boundary) -> Self {
@@ -61,106 +196,35 @@ impl Diag {
     pub fn is_missing(&self) -> bool {
         self.code == code::vfs::MISSING
     }
+}
 
-    pub fn to_json_line(&self) -> String {
-        let mut out = String::new();
-        self.write_json(&mut out);
-        out
-    }
-
-    pub fn to_json_line_with_sub(&self, sub: &str) -> String {
-        let mut out = String::with_capacity(160);
-        out.push_str("{\"sub\":");
-        json::write_string(&mut out, sub);
-        out.push(',');
-        self.write_json_fields(&mut out);
-        out.push('}');
-        out
-    }
-
-    pub(super) fn write_json(&self, out: &mut String) {
-        out.push('{');
-        self.write_json_fields(out);
-        out.push('}');
-    }
-
-    pub(super) fn write_json_fields(&self, out: &mut String) {
-        out.push_str("\"code\":");
-        json::write_string(out, self.code.as_ref());
-        out.push_str(",\"severity\":");
-        json::write_string(out, self.severity.as_str());
-        out.push_str(",\"boundary\":");
-        json::write_string(out, self.boundary.as_str());
-        out.push_str(",\"where\":");
+impl fmt::Display for Diag {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}[{}] ", self.severity.as_str(), self.code.as_ref())?;
         match &self.where_ {
             Loc::Script { file, label, pc, cmd } => {
-                out.push_str("{\"kind\":\"script\",\"file\":");
-                json::write_string(out, file);
-                out.push_str(",\"label\":");
-                match label {
-                    Some(v) => json::write_string(out, v),
-                    None => out.push_str("null"),
+                write!(f, "Script({file}")?;
+                if let Some(label) = label {
+                    write!(f, "#{label}")?;
                 }
-                out.push_str(",\"pc\":");
-                out.push_str(&pc.to_string());
-                out.push_str(",\"cmd\":");
-                match cmd {
-                    Some(v) => json::write_string(out, v),
-                    None => out.push_str("null"),
+                write!(f, "@pc={pc}")?;
+                if let Some(cmd) = cmd {
+                    write!(f, " cmd={cmd}")?;
                 }
-                out.push('}');
+                write!(f, ")")?;
             }
             Loc::Data { path, offset } => {
-                out.push_str("{\"kind\":\"data\",\"path\":");
-                json::write_bytes(out, path);
-                out.push_str(",\"offset\":");
-                out.push_str(&offset.to_string());
-                out.push('}');
+                write!(f, "Data({:?}@{offset:#x})", String::from_utf8_lossy(path))?;
             }
-            Loc::Table { name } => {
-                out.push_str("{\"kind\":\"table\",\"name\":");
-                json::write_string(out, name);
-                out.push('}');
-            }
-            Loc::None => out.push_str("{\"kind\":\"none\"}"),
+            Loc::Table { name } => write!(f, "Table({name})")?,
+            Loc::None => write!(f, "None")?,
         }
-        out.push_str(",\"detail\":");
-        json::write_string(out, &self.detail);
-        out.push_str(",\"causes\":[");
-        for (i, cause) in self.causes.iter().enumerate() {
-            if i > 0 {
-                out.push(',');
-            }
-            cause.write_json(out);
+        if !self.detail.is_empty() {
+            write!(f, ": {}", self.detail)?;
         }
-        out.push(']');
-    }
-
-    pub fn from_json_line(line: &str) -> Result<Self, String> {
-        let value = json::parse(line)?;
-        Self::from_json(&value)
-    }
-
-    pub(super) fn from_json(value: &json::Json) -> Result<Self, String> {
-        let obj = json::as_obj(value)?;
-        let code = json::as_str(required(obj, "code")?)?.to_string();
-        let severity_text = json::as_str(required(obj, "severity")?)?;
-        let severity = Severity::parse(severity_text).ok_or_else(|| format!("unknown severity `{severity_text}`"))?;
-        let boundary_text = json::as_str(required(obj, "boundary")?)?;
-        let boundary = Boundary::parse(boundary_text).ok_or_else(|| format!("unknown boundary `{boundary_text}`"))?;
-        let where_ = parse_loc(required(obj, "where")?)?;
-        let detail = json::as_str(required(obj, "detail")?)?.to_string();
-        let causes = json::as_arr(required(obj, "causes")?)?
-            .iter()
-            .map(Self::from_json)
-            .collect::<Result<Vec<_>, _>>()?;
-        Ok(Self::from_fields(DiagFields {
-            code: Cow::Owned(code),
-            severity,
-            boundary,
-            where_,
-            detail,
-            causes,
-        }))
+        for cause in &self.causes {
+            write!(f, "\n  caused by: {cause}")?;
+        }
+        Ok(())
     }
 }

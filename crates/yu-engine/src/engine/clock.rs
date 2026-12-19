@@ -53,3 +53,56 @@ impl RealtimeClock {
         self.last_tick = now;
     }
 }
+
+impl Engine {
+    pub fn tick_realtime(&mut self) -> CliResult<RenderedFrame> {
+        self.tick_realtime_at(Instant::now())
+    }
+    pub fn tick_realtime_at(&mut self, now: Instant) -> CliResult<RenderedFrame> {
+        let (now_ms, delta_ms, dropped_ms) = self.clock.advance(now);
+        self.last_clock_drop_ms = dropped_ms;
+        if dropped_ms > 0 && (self.clock.dropped_frames <= 3 || self.clock.dropped_frames % 600 == 0) {
+            log::warn!(
+                target: "yu-cli::engine",
+                "[clock] explicit max_step cap dropped {dropped_ms}ms this frame; {}ms / {} frames total —— \
+                 this path lets animation fall behind real time; debug only",
+                self.clock.dropped_total_ms,
+                self.clock.dropped_frames
+            );
+        }
+
+        if let Some(vm) = self.vm.as_mut() {
+            vm.set_live_clock(Some(HostClock::new(now, now_ms)));
+        }
+        let result = self.tick_inner(now_ms, delta_ms);
+        self.timeline.prune_before(self.frame);
+        result
+    }
+    pub fn reset_realtime_clock(&mut self) {
+        self.clock.reset(Instant::now());
+    }
+    pub fn set_max_step_ms(&mut self, ms: u32) {
+        self.clock.cap_ms = Some(ms.max(1));
+    }
+    pub fn clear_max_step_ms(&mut self) {
+        self.clock.cap_ms = None;
+    }
+    pub fn max_step_ms(&self) -> u32 {
+        self.clock.cap_ms.unwrap_or(0)
+    }
+    pub fn clock_dropped_ms(&self) -> u64 {
+        self.clock.dropped_total_ms
+    }
+    pub fn set_pump_cap(&mut self, cap: Option<usize>) {
+        if let Some(vm) = self.vm.as_mut() {
+            vm.set_pump_cap(cap);
+        }
+    }
+    pub fn set_timeline(&mut self, timeline: InputTimeline) {
+        self.timeline = timeline;
+        self.held.clear();
+        self.pressed_for.clear();
+        self.deferred_release.clear();
+        self.pulses.clear();
+    }
+}
