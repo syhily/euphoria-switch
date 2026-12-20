@@ -1,7 +1,6 @@
 mod cache;
 mod targets;
 
-use std::rc::Rc;
 use std::sync::atomic::AtomicU64;
 use std::sync::atomic::Ordering;
 
@@ -37,8 +36,8 @@ const IDLE_TEXTURE_POOL_MAX_BYTES: usize = 64 * 1024 * 1024;
 const IDLE_TEXTURE_POOL_PER_SIZE: usize = 8;
 
 struct FrozenEntry {
-    source: yu_gfx::FrozenAsset,
-    texture: Rc<GpuTexture>,
+    source: yu_gfx::WeakStorageHandle,
+    texture: std::rc::Weak<GpuTexture>,
     used: u64,
 }
 

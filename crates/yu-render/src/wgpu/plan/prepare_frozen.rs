@@ -247,14 +247,59 @@ fn layer_source_tex(
     writes: &mut SurfaceWrites<'_>,
     preparing: &mut BTreeSet<usize>,
     crops: &mut HashMap<SubCropKey, Rc<TexRef>>,
-) -> Result<Option<Rc<TexRef>>, Diag> {
+) -> Result<Option<(Rc<TexRef>, bool)>, Diag> {
     if let Some(rgba) = layer.solid {
         let id = gpu.ensure_solid_color(ctx, rgba)?;
         let Some(tex) = gpu.shared(id) else {
             return Ok(None);
         };
         writes.remember(&tex);
-        return Ok(Some(tex));
+        return Ok(Some((tex, true)));
+    }
+    if let Some(fc) = &layer.fill_canvas {
+        let (width, height) = (layer.width, layer.height);
+        let out = surfaces.acquire(ctx, width.max(1), height.max(1), "frozen canvas fill")?;
+        writes.remember(&out);
+        let padding = fc.padding.map(|v| f32::from(v) / 255.0);
+        let rgba = fc.rgba.map(|v| f32::from(v) / 255.0);
+        let mut clear_pass = PlannedPass {
+            target: Some(PlannedTarget::Commands),
+            ..PlannedPass::default()
+        };
+        clear_pass.clear_colors.push((out.id, padding));
+        writes.passes.push(clear_pass);
+        let cw = fc.covered.width.min(width);
+        let ch = fc.covered.height.min(height);
+        if cw > 0 && ch > 0 {
+            pipelines.ensure_paint_pipeline(ctx, false)?;
+            pipelines.ensure_paint_bind_group(ctx, false, rgba)?;
+            let first_vertex = writes.vertices.len() as u32;
+            push_quad(
+                writes.vertices,
+                width,
+                height,
+                QuadRectU32 {
+                    x: 0.0,
+                    y: 0.0,
+                    width: cw,
+                    height: ch,
+                    alpha: 1.0,
+                },
+            );
+            let mut paint_pass = PlannedPass {
+                target: Some(PlannedTarget::Commands),
+                ..PlannedPass::default()
+            };
+            paint_pass.paints.push(PaintCmd {
+                target_id: out.id,
+                alpha_only: false,
+                color: rgba.map(f32::to_bits),
+                first_vertex,
+            });
+            writes.passes.push(paint_pass);
+        }
+        surfaces.stats_mut().surface_passes += 1;
+        return Ok(Some((out, false)));
     }
     let yu_gfx::FrozenSurface::Asset(src_asset) = &layer.source else {
         return Ok(None);
@@ -276,12 +321,12 @@ fn layer_source_tex(
         return Ok(None);
     }
     if layer.src_x == 0 && layer.src_y == 0 && layer.width == w && layer.height == h {
-        return Ok(Some(tex));
+        return Ok(Some((tex, false)));
     }
     let key = (tex.id, layer.src_x, layer.src_y, layer.width, layer.height);
     if let Some(cached) = crops.get(&key) {
         surfaces.stats_mut().snapshot_deduped += 1;
-        return Ok(Some(Rc::clone(cached)));
+        return Ok(Some((Rc::clone(cached), false)));
     }
     let cropped = crop_texture(
         ctx,
@@ -293,7 +338,7 @@ fn layer_source_tex(
         (layer.width, layer.height),
     )?;
     crops.insert(key, Rc::clone(&cropped));
-    Ok(Some(cropped))
+    Ok(Some((cropped, false)))
 }
 
 fn paint_axis(start: i64, end: i64, limit: u32) -> (u32, u32) {
@@ -340,7 +385,7 @@ fn build_gpu_composite(
         if layer.width == 0 || layer.height == 0 {
             continue;
         }
-        let Some(src_tex_ref) =
+        let Some((src_tex_ref, unit_solid)) =
             layer_source_tex(ctx, layer, gpu, pipelines, surfaces, sources, writes, preparing, crops)?
         else {
             return Ok(None);
@@ -352,11 +397,15 @@ fn build_gpu_composite(
         if right <= left || bottom <= top {
             continue;
         }
-        let src_w = src_tex_ref.width;
-        let src_h = src_tex_ref.height;
-        if src_w != layer.width || src_h != layer.height {
-            return Ok(None);
-        }
+        let (src_w, src_h) = if unit_solid {
+            (1, 1)
+        } else {
+            let (sw, sh) = (src_tex_ref.width, src_tex_ref.height);
+            if sw != layer.width || sh != layer.height {
+                return Ok(None);
+            }
+            (sw, sh)
+        };
         items.push(ExactBatchItem {
             params: ExactGpuParams {
                 dst_w: width,

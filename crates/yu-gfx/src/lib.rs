@@ -83,6 +83,7 @@ pub use state::TextureSampler;
 pub use surface::FrozenAsset;
 pub use surface::FrozenSurface;
 pub use surface::ResidentAssets;
+pub use surface::WeakStorageHandle;
 pub use surface::scale::ScaleProfile;
 pub use table::ParamTable;
 pub use table::ResolvedArg;

@@ -244,16 +244,21 @@ impl TextureCache {
 
     pub fn live_texture_ids(&self, out: &mut BTreeSet<u64>) {
         out.extend(self.textures.keys().copied());
-        out.extend(self.frozen_assets.values().map(|entry| entry.texture.id));
+        for entry in self.frozen_assets.values() {
+            if let Some(tex) = entry.texture.upgrade() {
+                out.insert(tex.id);
+            }
+        }
     }
 
     pub(crate) fn visit_textures(&self, visit: &mut impl FnMut(u64, usize)) {
-        for tex in self
-            .textures
-            .values()
-            .chain(self.frozen_assets.values().map(|entry| &entry.texture))
-        {
+        for tex in self.textures.values() {
             visit(tex.id, tex.bytes());
+        }
+        for entry in self.frozen_assets.values() {
+            if let Some(tex) = entry.texture.upgrade() {
+                visit(tex.id, tex.bytes());
+            }
         }
     }
 
@@ -271,8 +276,10 @@ impl TextureCache {
         self.solid_fills.clear();
         for (key, entry) in std::mem::take(&mut self.frozen_assets) {
             self.frozen_lru.remove(&(entry.used, key));
-            pipelines.forget_texture(entry.texture.id);
-            self.recycle_texture(entry.texture);
+            if let Some(texture) = entry.texture.upgrade() {
+                pipelines.forget_texture(texture.id);
+                self.recycle_texture(texture);
+            }
         }
         self.frozen_lru.clear();
         self.movie_slots.clear();

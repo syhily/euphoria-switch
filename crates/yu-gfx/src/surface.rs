@@ -10,6 +10,7 @@ pub mod rotation;
 pub mod scale;
 
 use std::rc::Rc;
+use std::rc::Weak;
 
 pub use asset::FrozenAsset;
 pub use asset::ResidentAssets;
@@ -216,7 +217,53 @@ pub enum PixelStorage {
     Composite(Rc<composite::Deferred>),
 }
 
+#[derive(Clone)]
+pub struct WeakStorageHandle {
+    inner: WeakStorageInner,
+    identity: usize,
+}
+
+#[derive(Clone)]
+enum WeakStorageInner {
+    Ready(Weak<Texture>),
+    Composite(Weak<composite::Deferred>),
+}
+
+impl WeakStorageHandle {
+    pub fn matches(&self, asset: &FrozenAsset) -> bool {
+        asset.storage.storage_identity() == self.identity && self.is_alive_for(&asset.storage)
+    }
+
+    pub fn is_alive(&self) -> bool {
+        match &self.inner {
+            WeakStorageInner::Ready(w) => w.strong_count() > 0,
+            WeakStorageInner::Composite(w) => w.strong_count() > 0,
+        }
+    }
+
+    fn is_alive_for(&self, storage: &PixelStorage) -> bool {
+        match (&self.inner, storage) {
+            (WeakStorageInner::Ready(w), PixelStorage::Ready(r)) => w.upgrade().is_some_and(|p| Rc::ptr_eq(&p, r)),
+            (WeakStorageInner::Composite(w), PixelStorage::Composite(op)) => {
+                w.upgrade().is_some_and(|p| Rc::ptr_eq(&p, op))
+            }
+            _ => false,
+        }
+    }
+}
+
 impl PixelStorage {
+    pub(crate) fn weak_handle(&self) -> WeakStorageHandle {
+        let inner = match self {
+            Self::Ready(r) => WeakStorageInner::Ready(Rc::downgrade(r)),
+            Self::Composite(op) => WeakStorageInner::Composite(Rc::downgrade(op)),
+        };
+        WeakStorageHandle {
+            inner,
+            identity: self.storage_identity(),
+        }
+    }
+
     pub(crate) fn storage_identity(&self) -> usize {
         match self {
             Self::Ready(r) => Rc::as_ptr(r) as usize,

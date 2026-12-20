@@ -54,6 +54,10 @@ impl FrozenAsset {
         }
     }
 
+    pub fn weak_storage_handle(&self) -> crate::surface::WeakStorageHandle {
+        self.storage.weak_handle()
+    }
+
     #[must_use]
     pub fn storage_identity(&self) -> usize {
         self.storage.storage_identity()

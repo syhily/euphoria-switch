@@ -402,3 +402,100 @@ fn gpu_composites_deferred_snapshot_with_paint_patches_without_cpu_bake() {
         }
     }
 }
+
+#[test]
+fn gpu_composites_empty_file_canvas_and_fills_match_cpu_without_retaining_assets() {
+    use yu_gfx::TextureFilter;
+    use yu_gfx::surface::composite::Composite;
+    use yu_gfx::surface::composite::CompositeLayerInput;
+    use yu_gfx::surface::composite::PendingCache;
+
+    let size = SizeU32 { width: 48, height: 32 };
+    let mut state = state(size);
+    state.apply_cg_resolved(
+        b"CANVAS",
+        None,
+        &[
+            (std::rc::Rc::from("FILE"), EngineValue::Str(Vec::new()), false),
+            (std::rc::Rc::from("SX"), EngineValue::Int(32), false),
+            (std::rc::Rc::from("SY"), EngineValue::Int(24), false),
+            (std::rc::Rc::from("E"), EngineValue::Int(1), false),
+            (std::rc::Rc::from("Z"), EngineValue::Int(1), false),
+        ],
+    );
+    let canvas_id = path::normalize(b"CANVAS", None, false).path;
+    let canvas_surface = state.layer_surface(&canvas_id).expect("FILE='' canvas surface");
+
+    for case_idx in 0..2 {
+        let Some(mut renderer) = renderer() else {
+            return;
+        };
+        let mut composite = Composite::new(size, [12, 34, 56, 255]);
+        let layer = yu_gfx::Layer {
+            alpha: 211,
+            blend: BlendMode::Normal,
+            ..Default::default()
+        };
+        composite
+            .push(CompositeLayerInput {
+                surface: canvas_surface.clone(),
+                extent: SizeU32 { width: 32, height: 24 },
+                x: 3,
+                y: 5,
+                layer: &layer,
+                pixel_alpha: false,
+                filters: TextureFilter::unknown(),
+                transition: None,
+            })
+            .unwrap();
+        let layer2 = yu_gfx::Layer {
+            alpha: 160,
+            blend: BlendMode::Normal,
+            ..Default::default()
+        };
+        composite
+            .push(CompositeLayerInput {
+                surface: {
+                    let fid = LayerId::new(b":/W0/SOLID_FILL2");
+                    state.create_image(&fid, TextureRef::SolidBlack1x1, Some(SizeU32 { width: 20, height: 16 }));
+                    Rc::make_mut(&mut state.nodes.get_mut(&fid).unwrap().layer).fill = Some([240, 30, 80, 255]);
+                    state.layer_surface(&fid).unwrap()
+                },
+                extent: SizeU32 { width: 20, height: 16 },
+                x: 15,
+                y: 9,
+                layer: &layer2,
+                pixel_alpha: false,
+                filters: TextureFilter::unknown(),
+                transition: None,
+            })
+            .unwrap();
+        let surface = composite.finish(&PendingCache::default()).unwrap();
+        if case_idx == 0 {
+            let yu_gfx::FrozenSurface::Asset(asset) = &surface else {
+                unreachable!()
+            };
+            assert!(asset.unmaterialized_composite_plan().is_some());
+            assert!(surface.pending_depth() > 0);
+        }
+        assert!(
+            surface.pending_depth() > 0,
+            "case {case_idx} stays deferred before render"
+        );
+        let outer_id = CopyId(state.next_copy());
+        state.frozen_pixels.insert(
+            outer_id,
+            FrozenVersion {
+                owner: LayerId::new(format!(":/W0/CANVAS_OUT_{case_idx}").into_bytes()),
+                surface: surface.clone(),
+                tinted_glyph: false,
+            },
+        );
+        render_and_check_deferred(&mut renderer, &state, outer_id, &surface);
+        let expected = surface.to_texture();
+        for _ in 0..3 {
+            render_and_check_surface(&mut renderer, &state, outer_id, &surface);
+        }
+        assert_eq!(surface.to_texture().rgba, expected.rgba);
+    }
+}

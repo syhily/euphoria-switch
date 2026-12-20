@@ -99,6 +99,7 @@ impl Deferred {
 #[derive(Debug, PartialEq)]
 pub struct GpuCompositeLayer {
     pub solid: Option<[u8; 4]>,
+    pub fill_canvas: Option<GpuCanvasFill>,
     pub source: FrozenSurface,
     pub src_x: u32,
     pub src_y: u32,
@@ -112,6 +113,13 @@ pub struct GpuCompositeLayer {
 }
 
 pub type GpuPaintPatch = (bool, [u8; 4], Option<(i64, i64, i64, i64)>);
+
+#[derive(Debug, PartialEq)]
+pub struct GpuCanvasFill {
+    pub rgba: [u8; 4],
+    pub padding: [u8; 4],
+    pub covered: SizeU32,
+}
 
 #[derive(Debug, PartialEq)]
 pub struct GpuCompositePlan {
@@ -163,6 +171,7 @@ impl Deferred {
                     let src_y = asset.origin.1.checked_add(local_y)?;
                     layers.push(GpuCompositeLayer {
                         solid: None,
+                        fill_canvas: None,
                         source: input.surface.clone(),
                         src_x,
                         src_y,
@@ -176,27 +185,46 @@ impl Deferred {
                     });
                 }
                 FrozenSurface::Fill(fill) => {
-                    if local_x != 0
-                        || local_y != 0
-                        || fill.padding != [0; 4]
-                        || fill.covered != input.size
-                        || fill.covered != fill.canvas
-                    {
+                    let uniform = fill.padding == [0; 4]
+                        && fill.covered.width == input.covered.width
+                        && fill.covered.height == input.covered.height;
+                    if uniform {
+                        layers.push(GpuCompositeLayer {
+                            solid: Some(fill.rgba),
+                            fill_canvas: None,
+                            source: input.surface.clone(),
+                            src_x: 0,
+                            src_y: 0,
+                            dst_x: input.dst.0,
+                            dst_y: input.dst.1,
+                            width: input.size.width,
+                            height: input.size.height,
+                            layer_a: input.raw_alpha,
+                            pixel_alpha: input.pixel_alpha,
+                            mode_code: input.mode.code(),
+                        });
+                    } else if local_x == 0 && local_y == 0 {
+                        layers.push(GpuCompositeLayer {
+                            solid: None,
+                            fill_canvas: Some(GpuCanvasFill {
+                                rgba: fill.rgba,
+                                padding: fill.padding,
+                                covered: fill.covered,
+                            }),
+                            source: input.surface.clone(),
+                            src_x: 0,
+                            src_y: 0,
+                            dst_x: input.dst.0,
+                            dst_y: input.dst.1,
+                            width: input.size.width,
+                            height: input.size.height,
+                            layer_a: input.raw_alpha,
+                            pixel_alpha: input.pixel_alpha,
+                            mode_code: input.mode.code(),
+                        });
+                    } else {
                         return None;
                     }
-                    layers.push(GpuCompositeLayer {
-                        solid: Some(fill.rgba),
-                        source: input.surface.clone(),
-                        src_x: 0,
-                        src_y: 0,
-                        dst_x: input.dst.0,
-                        dst_y: input.dst.1,
-                        width: input.size.width,
-                        height: input.size.height,
-                        layer_a: input.raw_alpha,
-                        pixel_alpha: input.pixel_alpha,
-                        mode_code: input.mode.code(),
-                    });
                 }
             }
         }

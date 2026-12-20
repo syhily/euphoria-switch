@@ -14,39 +14,57 @@ use crate::wgpu::textures::cache::TextureCache;
 impl TextureCache {
     pub(crate) fn cached_frozen(&mut self, asset: &yu_gfx::FrozenAsset) -> Option<Rc<TexRef>> {
         let key = asset.storage_identity();
-        let entry = self.frozen_assets.get_mut(&key)?;
-        if !entry.source.shares_storage_with(asset) {
-            return None;
-        }
-        self.frozen_lru.remove(&(entry.used, key));
+        let (used, texture) = {
+            let entry = self.frozen_assets.get(&key)?;
+            if !entry.source.matches(asset) {
+                return None;
+            }
+            let texture = entry.texture.upgrade()?;
+            (entry.used, texture)
+        };
+        self.frozen_lru.remove(&(used, key));
         self.frozen_clock = self.frozen_clock.saturating_add(1);
-        entry.used = self.frozen_clock;
-        self.frozen_lru.insert((entry.used, key));
-        Some(Rc::clone(&entry.texture))
+        if let Some(entry) = self.frozen_assets.get_mut(&key) {
+            entry.used = self.frozen_clock;
+            self.frozen_lru.insert((self.frozen_clock, key));
+        }
+        Some(texture)
+    }
+
+    fn evict_frozen_room(&mut self) {
+        let dead: Vec<(u64, usize)> = self
+            .frozen_assets
+            .iter()
+            .filter(|(_, entry)| !entry.source.is_alive() || entry.texture.strong_count() == 0)
+            .map(|(&key, entry)| (entry.used, key))
+            .collect();
+        for (used, key) in dead {
+            self.frozen_lru.remove(&(used, key));
+            self.frozen_assets.remove(&key);
+        }
+        while self.frozen_assets.len() >= FROZEN_CACHE_CAP {
+            let Some(&lru_entry) = self.frozen_lru.iter().next() else {
+                break;
+            };
+            self.frozen_lru.remove(&lru_entry);
+            self.frozen_assets.remove(&lru_entry.1);
+        }
     }
 
     pub(crate) fn insert_frozen_gpu(&mut self, asset: &yu_gfx::FrozenAsset, texture: &Rc<TexRef>) {
         let key = asset.storage_identity();
         self.frozen_clock = self.frozen_clock.saturating_add(1);
         let used = self.frozen_clock;
-        if self.frozen_assets.len() >= FROZEN_CACHE_CAP
-            && let Some(&lru_entry) = self.frozen_lru.iter().next()
-        {
-            self.frozen_lru.remove(&lru_entry);
-            if let Some(old) = self.frozen_assets.remove(&lru_entry.1) {
-                self.recycle_texture(old.texture);
-            }
-        }
+        self.evict_frozen_room();
         if let Some(old) = self.frozen_assets.insert(
             key,
             FrozenEntry {
-                source: asset.clone(),
-                texture: Rc::clone(texture),
+                source: asset.weak_storage_handle(),
+                texture: Rc::downgrade(texture),
                 used,
             },
         ) {
             self.frozen_lru.remove(&(old.used, key));
-            self.recycle_texture(old.texture);
         }
         self.frozen_lru.insert((used, key));
     }
@@ -55,13 +73,8 @@ impl TextureCache {
         let key = asset.storage_identity();
         self.frozen_clock = self.frozen_clock.saturating_add(1);
         let used = self.frozen_clock;
-        if let Some(entry) = self.frozen_assets.get_mut(&key)
-            && entry.source.shares_storage_with(asset)
-        {
-            self.frozen_lru.remove(&(entry.used, key));
-            entry.used = used;
-            self.frozen_lru.insert((used, key));
-            return Ok(Rc::clone(&entry.texture));
+        if let Some(cached) = self.cached_frozen(asset) {
+            return Ok(cached);
         }
         let pixels = asset.pixels();
         let started = std::time::Instant::now();
@@ -71,24 +84,16 @@ impl TextureCache {
             .saturating_add(started.elapsed().as_micros() as u64);
         self.asset_upload_bytes = self.asset_upload_bytes.saturating_add(pixels.rgba.len() as u64);
         let texture = self.textures.remove(&id).expect("uploaded frozen texture");
-        if self.frozen_assets.len() >= FROZEN_CACHE_CAP
-            && let Some(&lru_entry) = self.frozen_lru.iter().next()
-        {
-            self.frozen_lru.remove(&lru_entry);
-            if let Some(old) = self.frozen_assets.remove(&lru_entry.1) {
-                self.recycle_texture(old.texture);
-            }
-        }
+        self.evict_frozen_room();
         if let Some(old) = self.frozen_assets.insert(
             key,
             FrozenEntry {
-                source: asset.clone(),
-                texture: Rc::clone(&texture),
+                source: asset.weak_storage_handle(),
+                texture: Rc::downgrade(&texture),
                 used,
             },
         ) {
             self.frozen_lru.remove(&(old.used, key));
-            self.recycle_texture(old.texture);
         }
         self.frozen_lru.insert((used, key));
         Ok(texture)

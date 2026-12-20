@@ -515,3 +515,84 @@ fn unmaterialized_composite_plan_exposes_layers_without_cpu_bake() {
     assert_eq!(asset.unmaterialized_composite_plan(), None);
     assert_eq!(cpu.rgba, expected.rgba);
 }
+
+#[test]
+fn empty_file_canvas_layers_expose_gpu_plan_without_cpu_materialization() {
+    use yu_gfx::surface::composite::Composite;
+    use yu_gfx::surface::composite::CompositeLayerInput;
+    use yu_gfx::surface::composite::PendingCache;
+
+    let mut state = state();
+    state.apply_cg_resolved(
+        b"CANVAS",
+        None,
+        &[
+            (std::rc::Rc::from("FILE"), EngineValue::Str(Vec::new()), false),
+            (std::rc::Rc::from("SX"), EngineValue::Int(32), false),
+            (std::rc::Rc::from("SY"), EngineValue::Int(24), false),
+            (std::rc::Rc::from("E"), EngineValue::Int(1), false),
+            (std::rc::Rc::from("Z"), EngineValue::Int(1), false),
+        ],
+    );
+    let canvas_id = path::normalize(b"CANVAS", None, false).path;
+    let canvas_surface = state.layer_surface(&canvas_id).expect("FILE='' canvas surface");
+
+    let mut composite = Composite::new(SizeU32 { width: 64, height: 48 }, [0, 0, 0, 0]);
+    let layer = yu_gfx::Layer {
+        alpha: 173,
+        blend: BlendMode::Normal,
+        ..Default::default()
+    };
+    composite
+        .push(CompositeLayerInput {
+            surface: canvas_surface,
+            extent: SizeU32 { width: 32, height: 24 },
+            x: 4,
+            y: 6,
+            layer: &layer,
+            pixel_alpha: false,
+            filters: TextureFilter::unknown(),
+            transition: None,
+        })
+        .unwrap();
+
+    let solid_layer = yu_gfx::Layer {
+        alpha: 256,
+        blend: BlendMode::Normal,
+        ..Default::default()
+    };
+    composite
+        .push(CompositeLayerInput {
+            surface: {
+                let fid = LayerId::new(b":/W0/SOLID_FILL");
+                state.create_image(&fid, TextureRef::SolidBlack1x1, Some(SizeU32 { width: 32, height: 24 }));
+                Rc::make_mut(&mut state.nodes.get_mut(&fid).unwrap().layer).fill = Some([200, 50, 30, 255]);
+                state.layer_surface(&fid).unwrap()
+            },
+            extent: SizeU32 { width: 32, height: 24 },
+            x: 20,
+            y: 12,
+            layer: &solid_layer,
+            pixel_alpha: false,
+            filters: TextureFilter::unknown(),
+            transition: None,
+        })
+        .unwrap();
+
+    let surface = composite.finish(&PendingCache::default()).unwrap();
+    assert!(surface.pending_depth() > 0);
+    let yu_gfx::FrozenSurface::Asset(asset) = &surface else {
+        panic!("expected asset");
+    };
+    let plan = asset
+        .unmaterialized_composite_plan()
+        .expect("gpu plan covers FILE='' canvas and solid fills");
+    assert_eq!(plan.layers.len(), 2);
+    assert!(plan.layers[0].fill_canvas.is_some());
+    assert!(plan.layers[1].solid.is_some());
+    assert_eq!(
+        surface.pending_depth(),
+        1,
+        "building the GPU plan must not CPU-materialize"
+    );
+}
