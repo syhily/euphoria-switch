@@ -81,6 +81,8 @@ impl Vm {
                             | HandlerKind::Loopcontinue
                             | HandlerKind::Ifbreak
                             | HandlerKind::Ifcontinue
+                            | HandlerKind::Fontinfo
+                            | HandlerKind::Math
                     );
                     let graphics_domain = matches!(handler, HandlerKind::Domain(yu_model::event::Domain::Graphics));
                     if (!pure_query_or_info && !graphics_domain)
