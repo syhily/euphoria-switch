@@ -97,6 +97,7 @@ impl GfxState {
             snapshot_reads: rustc_hash::FxHashMap::default(),
             image_target_counts: rustc_hash::FxHashMap::default(),
             image_source_counts: Default::default(),
+            image_source2_3_counts: Default::default(),
             copy_dest_counts: rustc_hash::FxHashMap::default(),
             layer_tail: rustc_hash::FxHashMap::default(),
             chain_diag_budget: 8,

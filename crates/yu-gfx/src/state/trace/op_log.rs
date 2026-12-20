@@ -83,6 +83,9 @@ impl GfxState {
         let target = op.target.as_ref().unwrap_or(&op.source);
         *self.image_source_counts.entry(op.source.clone()).or_insert(0) += 1;
         *self.image_target_counts.entry(target.clone()).or_insert(0) += 1;
+        for extra in [&op.source2, &op.source3].into_iter().flatten() {
+            *self.image_source2_3_counts.entry(extra.clone()).or_insert(0) += 1;
+        }
         let tail = self.layer_tail.entry(target.clone()).or_default();
         if op.status != OpStatus::Executable || !op.action.is_meido() || target != &op.source {
             tail.last_non_meido_seq = op.seq;
@@ -111,6 +114,9 @@ impl GfxState {
         let target = op.target.as_ref().unwrap_or(&op.source);
         decrement_layer_count(&mut self.image_target_counts, target);
         decrement_layer_count(&mut self.image_source_counts, &op.source);
+        for extra in [&op.source2, &op.source3].into_iter().flatten() {
+            decrement_layer_count(&mut self.image_source2_3_counts, extra);
+        }
 
         if let Some(tail) = self.layer_tail.get_mut(target) {
             if tail.last_meido.is_some_and(|(seq, _)| seq == op.seq) {
@@ -173,6 +179,7 @@ impl GfxState {
         self.copy_dest_counts.clear();
         self.layer_tail.clear();
         self.image_source_counts.clear();
+        self.image_source2_3_counts.clear();
         for op in &image_log {
             self.index_note_image(op);
         }

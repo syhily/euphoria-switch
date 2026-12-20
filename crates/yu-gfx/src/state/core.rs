@@ -94,6 +94,7 @@ pub struct GfxState {
     pub snapshot_reads: rustc_hash::FxHashMap<CopyId, smallvec::SmallVec<[(u64, u32); 2]>>,
     pub image_target_counts: rustc_hash::FxHashMap<LayerId, u32>,
     pub image_source_counts: rustc_hash::FxHashMap<LayerId, u32>,
+    pub(crate) image_source2_3_counts: rustc_hash::FxHashMap<LayerId, u32>,
     pub copy_dest_counts: rustc_hash::FxHashMap<LayerId, u32>,
 
     pub(super) layer_tail: rustc_hash::FxHashMap<LayerId, LayerTail>,

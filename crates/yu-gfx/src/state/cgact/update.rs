@@ -86,10 +86,7 @@ impl GfxState {
             return false;
         }
         if u64::from(canvas.width) * u64::from(canvas.height) > 128 * 1024 * 1024 / 4
-            || self
-                .image_log
-                .iter()
-                .any(|op| op.source2.as_ref() == Some(target) || op.source3.as_ref() == Some(target))
+            || self.image_source2_3_counts.contains_key(target)
         {
             return false;
         }
