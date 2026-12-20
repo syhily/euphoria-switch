@@ -97,8 +97,7 @@ fn check_thumbnail(raw: &[u8], scene: &yu_render::core::Surface) {
     let word = |i| u32::from_le_bytes(raw[i..i + 4].try_into().unwrap());
     let descriptor_len = word(0) as usize;
     let wh_offset = match descriptor_len {
-        0x600 => 0x70,
-        0x640 => 0x78,
+        0x600 => 0x78,
         other => panic!("unexpected thumbnail descriptor length {other:#x}"),
     };
     assert_eq!(word(4), 112 * 84 * 4);
