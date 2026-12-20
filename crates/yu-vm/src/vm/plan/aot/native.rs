@@ -74,7 +74,11 @@ impl Vm {
                         .unwrap_or(HandlerKind::Unknown);
                     let pure_query_or_info = matches!(
                         handler,
-                        HandlerKind::Labelinfo | HandlerKind::Windowinfo | HandlerKind::Cginfo
+                        HandlerKind::Labelinfo
+                            | HandlerKind::Windowinfo
+                            | HandlerKind::Cginfo
+                            | HandlerKind::Loopbreak
+                            | HandlerKind::Loopcontinue
                     );
                     let graphics_domain = matches!(handler, HandlerKind::Domain(yu_model::event::Domain::Graphics));
                     if (!pure_query_or_info && !graphics_domain)
