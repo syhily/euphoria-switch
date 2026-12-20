@@ -167,9 +167,36 @@ pub(super) fn ret(vm: &mut Vm, st: &mut ExecState, id: usize, start: usize, len:
         .as_ref()?
         .ops
         .get(frame.return_pc as usize)?;
-    let mut values = smallvec::SmallVec::<[(u8, Value); 4]>::new();
-    for arg in &vm.compiled[id].as_ref()?.call_args[start..start + usize::from(len)] {
-        values.push((arg.idx, vm.eval_call_arg_value(st, id as u32, *arg)?));
+    if len == 0 {
+        let frame = st.frames.pop()?;
+        st.script_id = frame.return_script;
+        st.pc = frame.return_pc;
+        st.base_a = frame.base_a;
+        st.if_stack.truncate(frame.if_depth);
+        st.loops.truncate(frame.loop_depth);
+        st.clear_caller_ret();
+        st.recycle_frame(frame);
+        return Some(());
+    }
+    let mut values = std::mem::take(&mut vm.call_ret_scratch);
+    values.clear();
+    let mut ok = true;
+    for &arg in &vm.compiled[id].as_ref()?.call_args[start..start + usize::from(len)] {
+        if let Some(value) = vm.eval_call_arg_value(st, id as u32, arg) {
+            values.push((arg.idx, value));
+        } else {
+            ok = false;
+            break;
+        }
+    }
+    if !ok {
+        for (_, value) in values.drain(..) {
+            if let Value::Str(buf) = value {
+                st.recycle_str_buf(buf);
+            }
+        }
+        vm.call_ret_scratch = values;
+        return None;
     }
     let frame = st.frames.pop()?;
     st.script_id = frame.return_script;
@@ -178,10 +205,14 @@ pub(super) fn ret(vm: &mut Vm, st: &mut ExecState, id: usize, start: usize, len:
     st.if_stack.truncate(frame.if_depth);
     st.loops.truncate(frame.loop_depth);
     st.clear_caller_ret();
-    let caller = st.frames.last_mut().expect("caller");
-    for (idx, val) in values {
-        caller.set_ret(idx as usize, val);
+    if let Some(caller) = st.frames.last_mut() {
+        for (idx, val) in values.drain(..) {
+            caller.set_ret(usize::from(idx), val);
+        }
+    } else {
+        values.clear();
     }
+    vm.call_ret_scratch = values;
     st.recycle_frame(frame);
     Some(())
 }

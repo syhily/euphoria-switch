@@ -27,21 +27,25 @@ pub(in crate::state) struct FrameTree<'a, 's> {
 
 impl<'a, 's> FrameTree<'a, 's> {
     pub(in crate::state) fn build(state: &'a GfxState, scratch: &'s mut FrameTreeScratch) -> Self {
-        let entries: Vec<(&'a LayerId, &'a Node)> = state.nodes.iter().collect();
-        let mut order_keys: Vec<(i64, u64, u32)> = entries
+        let mut sortable: Vec<(i64, u64, &'a LayerId, &'a Node)> = state
+            .nodes
             .iter()
-            .enumerate()
-            .map(|(i, (_, n))| (n.layer.z, n.layer.seq, i as u32))
+            .map(|(id, n)| (n.layer.z, n.layer.seq, id, n))
             .collect();
-        order_keys.sort_unstable();
-        let ordered: Vec<(&'a LayerId, &'a Node)> = order_keys.iter().map(|&(_, _, i)| entries[i as usize]).collect();
-        let by_id: rustc_hash::FxHashMap<&'a LayerId, usize> =
-            ordered.iter().enumerate().map(|(i, (id, _))| (*id, i)).collect();
-
-        let count = ordered.len();
+        sortable.sort_unstable_by_key(|e| (e.0, e.1));
+        let mut keys: Vec<&'a LayerId> = Vec::with_capacity(sortable.len());
+        let mut entries: Vec<&'a Node> = Vec::with_capacity(sortable.len());
+        let mut by_id: rustc_hash::FxHashMap<&'a LayerId, usize> =
+            rustc_hash::FxHashMap::with_capacity_and_hasher(sortable.len(), Default::default());
+        for (i, (_, _, id, node)) in sortable.into_iter().enumerate() {
+            keys.push(id);
+            entries.push(node);
+            by_id.insert(id, i);
+        }
+        let count = entries.len();
         scratch.parents.clear();
         scratch.parents.resize(count, u32::MAX);
-        for (i, (_, node)) in ordered.iter().enumerate() {
+        for (i, node) in entries.iter().enumerate() {
             for child_id in node.children.iter() {
                 if let Some(&c_idx) = by_id.get(child_id)
                     && c_idx != i
@@ -53,7 +57,7 @@ impl<'a, 's> FrameTree<'a, 's> {
 
         scratch.spans.clear();
         scratch.spans.resize(count + 1, (0, 0));
-        for (i, (_, node)) in ordered.iter().enumerate() {
+        for (i, node) in entries.iter().enumerate() {
             if node.hidden_leaf() {
                 continue;
             }
@@ -79,7 +83,7 @@ impl<'a, 's> FrameTree<'a, 's> {
         scratch.pool.clear();
         scratch.pool.resize((root_start + root_total) as usize, 0);
         let mut root_written = 0u32;
-        for (i, (_, node)) in ordered.iter().enumerate() {
+        for (i, node) in entries.iter().enumerate() {
             if node.hidden_leaf() {
                 continue;
             }
@@ -103,12 +107,12 @@ impl<'a, 's> FrameTree<'a, 's> {
             .collect();
         while let Some((i, expanded)) = stack.pop() {
             if expanded {
-                if ordered[i].1.layer.is_group() {
+                if entries[i].layer.is_group() {
                     scratch.postorder.push(i);
                 }
                 continue;
             }
-            if ordered[i].1.layer.is_group() {
+            if entries[i].layer.is_group() {
                 stack.push((i, true));
             }
             let (start, len) = scratch.spans[i];
@@ -120,8 +124,6 @@ impl<'a, 's> FrameTree<'a, 's> {
         let FrameTreeScratch {
             spans, pool, postorder, ..
         } = scratch;
-        let keys: Vec<&'a LayerId> = ordered.iter().map(|(id, _)| *id).collect();
-        let entries: Vec<&'a Node> = ordered.into_iter().map(|(_, n)| n).collect();
         Self {
             state,
             entries,
