@@ -116,14 +116,22 @@ impl Vm {
         };
         self.graphics_host = Some(host);
         if let Some(v) = value.take() {
-            for t in &targets {
-                if name == "WINDOWINFO" && matches!(v, Value::Str(_)) {
+            let last_idx = targets.len().saturating_sub(1);
+            let mut owned = Some(v);
+            for (i, t) in targets.iter().enumerate() {
+                let current = owned.as_ref().unwrap();
+                if name == "WINDOWINFO" && matches!(current, Value::Str(_)) {
                     let var = self.canonical_var(t.var);
                     if !matches!(self.store.shape(var), Some((yu_model::value::ElemType::Str, _))) {
                         continue;
                     }
                 }
-                self.write_target(st, t, &v)?;
+                if i == last_idx {
+                    let v = owned.take().unwrap();
+                    self.write_target_owned(st, t, v)?;
+                } else {
+                    self.write_target(st, t, current)?;
+                }
             }
         }
         Ok(StepOutcome::Continue)

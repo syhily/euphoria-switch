@@ -1,5 +1,3 @@
-use std::collections::BTreeMap;
-
 use yu_diag::Diag;
 use yu_model::event::ArgValue;
 use yu_model::value::Value;
@@ -8,12 +6,11 @@ use crate::error;
 use crate::state::GfxState;
 use crate::state::dispatch::arg_type_diag;
 use crate::state::query::int_arg;
-use crate::state::query::single_flag;
 
 impl GfxState {
     pub(crate) fn query_windowinfo(&self, args: &[ArgValue]) -> Result<Value, Diag> {
         let resolved = self.params.resolve("WINDOWINFO", args);
-        let mut flags: BTreeMap<&str, i64> = BTreeMap::new();
+        let mut flags: smallvec::SmallVec<[(&str, i64); 2]> = smallvec::SmallVec::new();
         let mut no: Option<i64> = None;
         for r in resolved {
             match r.name {
@@ -24,7 +21,11 @@ impl GfxState {
                         return Err(arg_type_diag("WINDOWINFO", name, "integer"));
                     };
                     if v != 0 {
-                        flags.insert(name, v);
+                        if let Some(slot) = flags.iter_mut().find(|(k, _)| *k == name) {
+                            slot.1 = v;
+                        } else {
+                            flags.push((name, v));
+                        }
                     }
                 }
                 None => {
@@ -35,7 +36,16 @@ impl GfxState {
                 }
             }
         }
-        let Some((flag, _)) = single_flag(&flags, "WINDOWINFO")? else {
+        if flags.len() > 1 {
+            return Err(error::unimplemented(
+                error::code::INFO_MULTI,
+                format!(
+                    "WINDOWINFO sets {} query fields at once; multi-field LET write-back order is not evidenced",
+                    flags.len()
+                ),
+            ));
+        }
+        let Some(&(flag, _)) = flags.first() else {
             return Err(error::unimplemented(
                 error::code::INFO_MULTI,
                 "WINDOWINFO given no query field",
