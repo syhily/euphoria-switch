@@ -50,6 +50,26 @@ impl DirTree {
         if path.is_root() || self.dirs.contains(path) {
             return Ok(());
         }
+        let mut missing_ancestors = Vec::new();
+        let mut cur = path.clone();
+        while !cur.is_root() && !self.dirs.contains(&cur) {
+            missing_ancestors.push(cur.clone());
+            cur = cur.parent().unwrap_or_else(LookupKey::root);
+        }
+        for ancestor in missing_ancestors.iter().rev() {
+            if self.files.contains(ancestor) {
+                return Err(collision(
+                    ancestor,
+                    "dir-tree",
+                    "same normalized path is both file and directory",
+                ));
+            }
+            self.insert_dir_entry(ancestor)?;
+        }
+        Ok(())
+    }
+
+    fn insert_dir_entry(&mut self, path: &LookupKey) -> Result<(), Diag> {
         if self.files.contains(path) {
             return Err(collision(
                 path,
@@ -58,21 +78,12 @@ impl DirTree {
             ));
         }
         let parent = path.parent().unwrap_or_else(LookupKey::root);
-        self.insert_dir(&parent)?;
         let name = path
             .file_name()
             .map(|n| n.to_vec())
             .ok_or_else(|| collision(path, "dir-tree", "directory has no name"))?;
         self.dirs.insert(path.clone());
-        self.children.entry(parent.clone()).or_default().insert(
-            name.clone(),
-            Entry {
-                name: name.clone(),
-                kind: EntryKind::Dir,
-                size: None,
-            },
-        );
-        Self::note_child_order(&mut self.child_order, parent, name);
+        self.insert_child(&parent, name, EntryKind::Dir, None);
         Ok(())
     }
 
@@ -85,29 +96,31 @@ impl DirTree {
             ));
         }
         let parent = path.parent().unwrap_or_else(LookupKey::root);
-
-        self.insert_dir(&parent)?;
+        if !self.dirs.contains(&parent) {
+            self.insert_dir(&parent)?;
+        }
         let name = path
             .file_name()
             .map(|n| n.to_vec())
             .ok_or_else(|| collision(path, "dir-tree", "file has no name"))?;
         self.files.insert(path.clone());
-        self.children.entry(parent.clone()).or_default().insert(
-            name.clone(),
-            Entry {
-                name: name.clone(),
-                kind: EntryKind::File,
-                size: Some(size),
-            },
-        );
-        Self::note_child_order(&mut self.child_order, parent, name);
+        self.insert_child(&parent, name, EntryKind::File, Some(size));
         Ok(())
     }
 
-    fn note_child_order(order: &mut BTreeMap<LookupKey, Vec<Vec<u8>>>, parent: LookupKey, name: Vec<u8>) {
-        let names = order.entry(parent).or_default();
-        if !names.contains(&name) {
-            names.push(name);
+    fn insert_child(&mut self, parent: &LookupKey, name: Vec<u8>, kind: EntryKind, size: Option<u64>) {
+        let children = self.children.entry(parent.clone()).or_default();
+        let is_new = !children.contains_key(&name);
+        children.insert(
+            name.clone(),
+            Entry {
+                name: name.clone(),
+                kind,
+                size,
+            },
+        );
+        if is_new {
+            self.child_order.entry(parent.clone()).or_default().push(name);
         }
     }
 
