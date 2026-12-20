@@ -38,10 +38,10 @@ fn state(size: SizeU32) -> GfxState {
     GfxState::new(table, GfxConfig::new(Viewport::new(size.width, size.height)))
 }
 
-fn renderer() -> yu_render::wgpu::WgpuRenderer {
-    let mut renderer = try_test_renderer().expect("GPU adapter required when YU_REQUIRE_GPU=1");
+fn renderer() -> Option<yu_render::wgpu::WgpuRenderer> {
+    let mut renderer = try_test_renderer()?;
     renderer.set_defer_snapshots(false);
-    renderer
+    Some(renderer)
 }
 
 fn setup_group_copy(state: &mut GfxState, size: SizeU32, group_name: &str, dest_name: &str) -> LayerId {
@@ -233,7 +233,9 @@ fn gpu_composites_deferred_snapshot_with_paint_patches_without_cpu_bake() {
     let size = SizeU32 { width: 16, height: 12 };
 
     {
-        let mut renderer = renderer();
+        let Some(mut renderer) = renderer() else {
+            return;
+        };
         let mut state = state(size);
         let dest = setup_group_copy(&mut state, size, "SINGLE/", "SINGLE_DST");
         let (target_id, target_surface) = snapshot_of(&state, &dest);
@@ -250,7 +252,9 @@ fn gpu_composites_deferred_snapshot_with_paint_patches_without_cpu_bake() {
     }
 
     {
-        let mut renderer = renderer();
+        let Some(mut renderer) = renderer() else {
+            return;
+        };
         let mut state = state(size);
         let dest = setup_group_copy(&mut state, size, "PATCH/", "PATCH_DST");
 
@@ -295,7 +299,9 @@ fn gpu_composites_deferred_snapshot_with_paint_patches_without_cpu_bake() {
     }
 
     {
-        let mut renderer = renderer();
+        let Some(mut renderer) = renderer() else {
+            return;
+        };
         let mut state = state(size);
         let dest = setup_group_copy(&mut state, size, "COLOR/", "COLOR_DST");
         apply_mid(&mut state, size, "CMSK1", 37, &dest);
@@ -317,7 +323,9 @@ fn gpu_composites_deferred_snapshot_with_paint_patches_without_cpu_bake() {
     }
 
     {
-        let mut renderer = renderer();
+        let Some(mut renderer) = renderer() else {
+            return;
+        };
         let mut state = state(size);
         let dest = setup_group_copy(&mut state, size, "LOCAL/", "LOCAL_DST");
         cgact_paint(
@@ -339,7 +347,9 @@ fn gpu_composites_deferred_snapshot_with_paint_patches_without_cpu_bake() {
         use yu_gfx::surface::composite::PendingCache;
 
         for (case_idx, take_n) in [5usize].into_iter().enumerate() {
-            let mut renderer = renderer();
+            let Some(mut renderer) = renderer() else {
+                return;
+            };
             let mut state = state(size);
             let group_tag = format!("IN{case_idx}/");
             let inner_dest = setup_group_copy(&mut state, size, &group_tag, &format!("IN{case_idx}_DST"));
@@ -387,7 +397,6 @@ fn gpu_composites_deferred_snapshot_with_paint_patches_without_cpu_bake() {
                 },
             );
 
-            eprintln!("CASE nested case_idx={case_idx}");
             render_and_check_deferred(&mut renderer, &state, outer_id, &outer_surface);
             assert_eq!(outer_surface.pending_depth(), 0);
         }
