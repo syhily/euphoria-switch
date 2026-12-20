@@ -54,8 +54,13 @@ impl Vm {
                 let entry = *op;
                 let simple = matches!(
                     entry.plan,
-                    Plan::Noop | Plan::ElseAlways | Plan::IfEnd | Plan::LetScalar { .. } | Plan::LetArray { .. }
-                );
+                    Plan::Noop
+                        | Plan::ElseAlways
+                        | Plan::IfEnd
+                        | Plan::LetScalar { .. }
+                        | Plan::LetArray { .. }
+                        | Plan::ElseCond { .. }
+                ) || matches!(entry.plan, Plan::If { end_pc, .. } if end_pc != 0);
                 if !simple || self.command_limit.is_some_and(|limit| self.command_hits.total >= limit) {
                     break match entry.plan {
                         Plan::Generic => "handler",
