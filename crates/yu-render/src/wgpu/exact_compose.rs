@@ -410,7 +410,7 @@ impl ExactComposer {
         };
         let bg = self.get_bind_group(key, [&scratch_view, src_view, mask_view_ref, dst_view]);
 
-        let seg_workgroups = params.clip_w.div_ceil(16).div_ceil(64).max(1);
+        let seg_workgroups = params.clip_w.div_ceil(8).div_ceil(64).max(1);
         {
             let mut pass = encoder.begin_compute_pass(&wgpu::ComputePassDescriptor {
                 label: Some("yu-backend-wgpu exact compose pass"),
