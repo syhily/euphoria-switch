@@ -34,7 +34,7 @@ impl VariableStore {
             v
         };
         *cur = next;
-        self.bump();
+        self.bump(r);
         true
     }
 
@@ -78,7 +78,7 @@ impl VariableStore {
         };
         *cell = next;
         slot.note_write(u + 1);
-        self.bump();
+        self.bump(r);
         true
     }
 
@@ -114,7 +114,7 @@ impl VariableStore {
         };
         *cell = next;
         slot.note_write(flat + 1);
-        self.bump();
+        self.bump(r);
         true
     }
 
@@ -152,7 +152,7 @@ impl VariableStore {
         };
         *cell = next;
         slot.note_write(flat + 1);
-        self.bump();
+        self.bump(r);
         true
     }
 
@@ -176,13 +176,13 @@ impl VariableStore {
         })?;
         if slot.is_scalar() && indices.is_empty() {
             slot.set_value(0, value);
-            self.bump();
+            self.bump(r);
             return Ok(());
         }
         let flat = Self::flat_offset(r, &slot.dims, indices)?;
         slot.set_value(flat, value);
         slot.note_write(flat + 1);
-        self.bump();
+        self.bump(r);
         Ok(())
     }
 
@@ -198,7 +198,7 @@ impl VariableStore {
             cell.clear();
             cell.extend_from_slice(bytes);
             slot.note_write(flat + 1);
-            self.bump();
+            self.bump(r);
             return Ok(());
         }
         self.write(r, indices, &Value::Str(bytes.to_vec()))
@@ -217,13 +217,13 @@ impl VariableStore {
         })?;
         if slot.is_scalar() && indices.is_empty() {
             slot.set_value_owned(0, value);
-            self.bump();
+            self.bump(r);
             return Ok(());
         }
         let flat = Self::flat_offset(r, &slot.dims, indices)?;
         slot.set_value_owned(flat, value);
         slot.note_write(flat + 1);
-        self.bump();
+        self.bump(r);
         Ok(())
     }
 
@@ -257,7 +257,7 @@ impl VariableStore {
             ElemType::Str => SlotData::Str(data.into_iter().map(coerce_str_owned).collect()),
         };
         slot.note_write(usize::MAX);
-        self.bump();
+        self.bump(r);
         Ok(())
     }
 

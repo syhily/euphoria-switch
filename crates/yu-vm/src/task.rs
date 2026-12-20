@@ -13,6 +13,7 @@ pub type TaskId = String;
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct TaskView {
     pub id: TaskId,
+    pub seq: u64,
     pub script_id: u32,
     pub pc: u32,
 
@@ -231,6 +232,7 @@ fn view_of(nodes: &[TaskNode], pending: &[TaskNode]) -> Vec<TaskView> {
         .chain(pending.iter())
         .map(|n| TaskView {
             id: n.id.clone(),
+            seq: n.seq,
             script_id: n.script_id,
             pc: n.pc,
             enabled: n.enabled,

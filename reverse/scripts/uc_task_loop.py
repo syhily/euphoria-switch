@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
 from paths import extracted_ysbin, extracted_root
+from uc_fast_mem import ActiveSlots, install_fast_mem
+
 """Real-VM task-loop harness for phase-IV variable, scheduler, timer, and input parity.
 
 `TaskLoop` extends the replay `Oracle` with the engine's real scheduler loop (`0x404208`, game
@@ -13,6 +15,7 @@ exercise the same VM state as the engine rather than a direct per-command wrappe
 """
 
 import json
+import os
 import struct
 import sys
 
@@ -169,24 +172,42 @@ WIN_STUBS = (
     ("LoadCursorA", 0x56D2A0, 2),
     ("SetClassLongA", 0x56D29C, 3),
     ("DestroyIcon", 0x56D2A4, 1),
+    ("OpenIcon", 0x56D2AC, 1),
+    ("MoveWindow", 0x56D2D0, 6),
+    ("SetRect", 0x56D2D4, 5),
+    ("AdjustWindowRectEx", 0x56D2D8, 4),
+    ("SetWindowPos", 0x56D2F4, 7),
+    ("GetClientRect", 0x56D33C, 2),
+    ("GetWindowRect", 0x56D344, 2),
+    ("SetWindowLongA", 0x56D354, 3),
+    ("GetWindowLongA", 0x56D358, 2),
+    ("SendMessageA", 0x56D384, 4),
+    ("ShowWindow", 0x56D388, 2),
+    ("SetForegroundWindow", 0x56D390, 1),
+    ("PostMessageA", 0x56D3A8, 4),
+    ("LoadIconA", 0x56D320, 2),
 )
 LABEL_LOOKUP = game_map.game_function(0x4499C4) if GAME else 0x4499C4
 KW_TYPES_ADDR = G["kw_types"] if GAME else 0x7E04E8
 KW_KINDS_ADDR = G["kw_strs"] if GAME else 0x7E04EC
 STR3_EVAL = game_map.startup_eval_table()[0x7E0670][2] if GAME else 0x41D744
-SCREEN_COLOR_ADDR = (
-    game_map.displacement(0x442307, 0x7E0434) if GAME else 0x7E0434
+SCREEN_COLOR_ADDR = game_map.displacement(0x442307, 0x7E0434) if GAME else 0x7E0434
+SCREEN_W_ADDR = (
+    game_map.operand_pairs(0x404474, game_map.instruction(0x404474), 0x80)[0x7E042C][0]
+    if GAME
+    else 0x7E042C
+)
+SCREEN_H_ADDR = (
+    game_map.operand_pairs(0x404474, game_map.instruction(0x404474), 0x80)[0x7E0430][0]
+    if GAME
+    else 0x7E0430
 )
 LABELS_ADDR = (
-    game_map.union_displacement(0x7E073C, lambda c: True)
-    if GAME
-    else 0x7E073C
+    game_map.union_displacement(0x7E073C, lambda c: True) if GAME else 0x7E073C
 )
 ENSURE_SCRIPT = 0x44A75D if GAME else 0x4495BD
 SCRIPTS_ADDR = (
-    game_map.union_displacement(0x7E04D4, lambda c: True)
-    if GAME
-    else 0x7E04D4
+    game_map.union_displacement(0x7E04D4, lambda c: True) if GAME else 0x7E04D4
 )
 if GAME:
     _task_pairs = game_map.operand_pairs(0x4484F0, HANDLERS["TASK"][1], 0x1000)
@@ -204,6 +225,8 @@ else:
     ROOT_ADDR = 0x7E04AC
     TASK_LIST_ADDR = 0x7E04BC
     LINK_TASK = 0x457C44
+
+
 def _load_ysc_entries():
     ysc_file = extracted_ysbin(WORK_ROOT) / "ysc.ybn"
     if not ysc_file.is_file():
@@ -223,8 +246,10 @@ def _sdk_commands():
     import re
 
     text = (
-        EVIDENCE_ROOT.parent / "commands" / "YSCD-0474.txt"
-    ).read_bytes().decode("latin-1")
+        (EVIDENCE_ROOT.parent / "commands" / "YSCD-0474.txt")
+        .read_bytes()
+        .decode("latin-1")
+    )
     out = {}
     for line in text.splitlines()[1:]:
         m = re.match(r"\s*(\d+)\s+(\S+)\s+\(\s*(\d+)\)(.*)$", line)
@@ -329,6 +354,10 @@ class TaskLoop(Oracle):
         self.handler_addrs = set()
         self.current_command = {}
         self.trace_file = None
+        self.compact_trace_file = None
+        self.compact_chain = bytearray(32)
+        self.compact_count = 0
+        self.compact_sink = None
         self.trace_count = 0
         self.command_count = 0
         self.count_only = False
@@ -339,7 +368,8 @@ class TaskLoop(Oracle):
         self._row_hashes = {}
         self._store_fp = bytearray(32)
         self._dirty_slots = set()
-        self.active_store_slots = set()
+        self.active_store_slots = ActiveSlots(self)
+        self.excluded_store_slots = set()
         self.e.p32(TIME_IAT, CLOCK_STUB)
         self.e.p32(CURSOR_IAT, CURSOR_STUB)
         self._win_stubs = {}
@@ -352,16 +382,130 @@ class TaskLoop(Oracle):
             self._win_stubs[addr] = name
             self._win_nargs[name] = nargs
         self._hook_addresses(tuple(self._win_stubs))
-        self.u.mem_write(
-            SENTINEL_STUB, b"\xb8\xff\xff\xff\xff\xc2\x00\x00"
-        )
+        self._hwnd_styles = {0x10000: 0x02CB0000}
+        self.e.p32(self.win0 + 0x2A4, 0x10000)
+        self.u.mem_write(SENTINEL_STUB, b"\xb8\xff\xff\xff\xff\xc2\x00\x00")
         self.u.mem_write(CLOCK_STUB, b"\x90")
         self.u.mem_write(CURSOR_STUB, b"\x90")
-        self._stub_hook = self.u.hook_add(UC_HOOK_CODE, self._sched_stub)
+        self._stub_hook = self.u.hook_add(
+            UC_HOOK_CODE,
+            self._sched_stub,
+            begin=TEXT_STEP,
+            end=TEXT_STEP,
+        )
         self.u.mem_write(_G[0x596700], b"\x00")
         self.u.mem_write(_G[0x7E0288], b"\x01")
         self.u.mem_write(_G[0x7E05E8], b"\x00")
         self.u.mem_write(_G[0x7E0274], b"\x00")
+        self._init_engine_globals()
+        self._init_host_path_buffers()
+        install_fast_mem(self)
+
+    def _init_host_path_buffers(self):
+        fixed = os.environ.get(
+            "EUPHORIA_FIXED_HOST_PATHS_STR",
+            "/tmp/euphoria-vm-oracle",
+        )
+        paths = {
+            81: f"{fixed}/system/".encode("ascii"),
+            82: f"{fixed}/project/".encode("ascii"),
+            83: f"{fixed}/save/".encode("ascii"),
+            84: f"{fixed}/save/".encode("ascii"),
+            85: f"{fixed}/system/".encode("ascii"),
+        }
+        sdk_sites = {
+            81: 0x41DF15,
+            82: 0x41DF01,
+            83: 0x41DEED,
+            84: 0x41DED9,
+            85: 0x41DEC5,
+        }
+        for sid, raw in paths.items():
+            site = game_map.instruction(sdk_sites[sid]) if GAME else sdk_sites[sid]
+            insn = bytes(self.u.mem_read(site, 5))
+            if insn[0] != 0xBF:
+                raise RuntimeError(
+                    f"sysvar path {sid} expected mov edi, imm32 at {site:#x}"
+                )
+            dest = struct.unpack_from("<I", insn, 1)[0]
+            self.u.mem_write(dest, raw + b"\x00")
+
+    def _init_engine_globals(self):
+        buf = (extracted_ysbin(WORK_ROOT) / "yscfg.ybn").read_bytes()
+        width, height = struct.unpack_from("<II", buf, 0x10)
+        self.e.p32(SCREEN_W_ADDR, width)
+        self.e.p32(SCREEN_H_ADDR, height)
+        layered_ptr = 0x7E469C if GAME else 0x7E06E8
+        stub_va = WIN_STUB_BASE + 0x800
+        self._hook_addresses((stub_va,))
+        self._win_stubs[stub_va] = "SetLayeredWindowAttributes"
+        self._win_nargs["SetLayeredWindowAttributes"] = 4
+        self.e.p32(layered_ptr, stub_va)
+        code_block_dest = 0x6676E0 if GAME else 0x665940
+        ysc = (extracted_ysbin(WORK_ROOT) / "ysc.ybn").read_bytes()
+        self.u.mem_write(code_block_dest, ysc[-0x100:])
+        self._code_block_addr = code_block_dest
+        self._init_font_cache()
+        text_ctx = self.r32(
+            game_map.union_displacement(0x7E0584, lambda c: True) if GAME else 0x7E0584
+        )
+        self._text_str_bufs = (
+            self.alloc(0x10000, fill=0),
+            self.alloc(0x10000, fill=0),
+            self.alloc(0x10000, fill=0),
+        )
+        self.e.p32(text_ctx + 0x14, self._text_str_bufs[0])
+        self.e.p32(text_ctx + 0x38, self._text_str_bufs[1])
+        self.e.p32(text_ctx + 0x3C, self._text_str_bufs[2])
+
+    def _init_font_cache(self, families=None):
+        if families is None:
+            families = ("MS Gothic", "SimSun")
+        self.font_families = [name.encode("cp932") for name in families]
+        if self.u.mem_regions():
+            pass
+        stub_page = 0x0F100000
+        self.u.mem_map(stub_page, 0x10000)
+        get_dc = stub_page
+        release_dc = stub_page + 0x10
+        enum_cb = stub_page + 0x20
+        self.u.mem_write(get_dc, b"\xb8\x34\x12\x00\x00\xc2\x04\x00")
+        self.u.mem_write(release_dc, b"\xb8\x01\x00\x00\x00\xc2\x08\x00")
+        bufs = []
+        lang_tag = bytes.fromhex("93fa967b8cea") + b"\x00"
+        for name in self.font_families:
+            buf = self.raw_alloc(0x200)
+            raw = name + b"\x00"
+            self.u.mem_write(buf + 0x1C, raw)
+            self.u.mem_write(buf + 0x3C, raw)
+            self.u.mem_write(buf + 0x9C, lang_tag)
+            self.u.mem_write(buf + 0x1B, b"\x01")
+            bufs.append(buf)
+        code = bytearray(b"\x55\x89\xe5")
+        for buf in bufs:
+            code += b"\x8b\x45\x14\x50\x6a\x01"
+            code += b"\x68" + struct.pack("<I", buf)
+            code += b"\x68" + struct.pack("<I", buf)
+            code += b"\x8b\x45\x10\xff\xd0"
+        code += b"\xb8" + struct.pack("<I", len(bufs)) + b"\x5d\xc2\x14\x00"
+        self.u.mem_write(enum_cb, bytes(code))
+        iat_base = 0x56D000
+        enum_iat = game_map.iat_slot(0x56D068) if GAME else 0x56D068
+        dc_iat = game_map.iat_slot(0x56D35C) if GAME else 0x56D35C
+        rel_dc_iat = game_map.iat_slot(0x56D360) if GAME else 0x56D360
+        self.e.p32(enum_iat, enum_cb)
+        self.e.p32(dc_iat, get_dc)
+        self.e.p32(rel_dc_iat, release_dc)
+        init_fn = 0x40382C if GAME else 0x403788
+        tail_call = 0x403913 if GAME else 0x40386F
+        self.u.mem_write(tail_call, b"\x90" * 5)
+        self.e.cdecl(init_fn, [])
+        expected = len(self.font_families)
+        count = self.r32(0x5B4510 if GAME else 0x5B3510)
+        if count != expected:
+            raise RuntimeError(
+                f"native font cache build returned {count} fonts, expected {expected}"
+            )
 
     def _var_array_digest(self, desc, vtype, total):
         import hashlib
@@ -375,19 +519,30 @@ class TaskLoop(Oracle):
         elif vtype == 3:
             ptrs = self.r32(desc + 0x38)
             raw_ptrs = bytes(self.u.mem_read(ptrs, total * 4))
+            caps_ptr = self.r32(desc + 0x3C)
+            raw_caps = bytes(self.u.mem_read(caps_ptr, total * 2)) if caps_ptr else b""
             for i in range(total):
                 p = struct.unpack_from("<I", raw_ptrs, i * 4)[0]
                 if p == 0:
-                    cell = b""
-                elif self.u.mem_read(p, 1)[0] == 0:
-                    cell = b""
-                else:
-                    cell = self.cstr(p)
-                    if isinstance(cell, str):
-                        cell = cell.encode("latin-1")
+                    h.update(b"\x00\x00\x00\x00")
+                    continue
+                cap = (
+                    struct.unpack_from("<H", raw_caps, i * 2)[0]
+                    if raw_caps
+                    else self.alloc_sizes.get(p, 64)
+                )
+                size = min(max(cap, 1), 4096)
+                cell = bytes(self.u.mem_read(p, size)).split(b"\x00", 1)[0]
                 h.update(struct.pack("<I", len(cell)))
                 h.update(cell)
         return h.hexdigest()
+
+    def set_string_scalar_var(self, slot, text):
+        raw = text.encode("cp932") if isinstance(text, str) else bytes(text)
+        desc = self.decl_var(slot, 3, dims=(), init=[raw])
+        self.active_store_slots.add(slot)
+        self._dirty_slots.add(slot)
+        return desc
 
     def _store_row_text(self, slot):
         if slot not in self.active_store_slots:
@@ -398,35 +553,86 @@ class TaskLoop(Oracle):
         vtype = self.u.mem_read(desc, 1)[0]
         if vtype not in (1, 2, 3):
             return None
-        var = self.read_var(slot)
-        kind = {1: "I", 2: "F", 3: "S"}[vtype]
-        dims = "".join(f"{dim}x" for dim in var["dims"])
-        values = []
-        for value in var["values"]:
-            if vtype == 1:
-                values.append(str(value))
-            elif vtype == 2:
-                bits = struct.unpack("<Q", struct.pack("<d", value))[0]
-                values.append(f"{bits:016x}")
+        ndims = self.u.mem_read(desc + 1, 1)[0]
+        dims = "".join(f"{self.r32(desc + 4 + i * 4)}x" for i in range(ndims))
+        total = self.i64(desc + 0x28)
+        if vtype == 1:
+            buf = self.r32(desc + 0x30)
+            if total > 0 and buf:
+                vals = struct.unpack(
+                    f"<{total}q", bytes(self.u.mem_read(buf, total * 8))
+                )
+                values = " ".join(str(v) for v in vals)
             else:
-                values.append(value.hex())
-        return f"{slot}\t{kind}\t{dims}\t{var['total']}\t{' '.join(values)}"
+                values = " ".join("0" for _ in range(max(total, 0)))
+            return f"{slot}\tI\t{dims}\t{total}\t{values}"
+        if vtype == 2:
+            buf = self.r32(desc + 0x34)
+            values = ""
+            if total > 0 and buf:
+                raw = self.u.mem_read(buf, total * 8)
+                values = " ".join(
+                    f"{struct.unpack_from('<Q', raw, i * 8)[0]:016x}"
+                    for i in range(total)
+                )
+            return f"{slot}\tF\t{dims}\t{total}\t{values}"
+        ptrs = self.r32(desc + 0x38)
+        if not ptrs or total <= 0:
+            return f"{slot}\tS\t{dims}\t{total}\t"
+        raw_ptrs = bytes(self.u.mem_read(ptrs, total * 4))
+        caps_ptr = self.r32(desc + 0x3C)
+        raw_caps = bytes(self.u.mem_read(caps_ptr, total * 2)) if caps_ptr else b""
+        pages = {}
+        unpack_p = struct.Struct("<I").unpack_from
+        unpack_h = struct.Struct("<H").unpack_from
+        vals = []
+        for i in range(total):
+            p = unpack_p(raw_ptrs, i * 4)[0]
+            if not p:
+                vals.append("")
+                continue
+            cap = (
+                unpack_h(raw_caps, i * 2)[0]
+                if raw_caps
+                else self.alloc_sizes.get(p, 64)
+            )
+            size = min(cap if cap > 0 else 1, 4096)
+            page_no = p >> 12
+            off_in_page = p & 0xFFF
+            if page_no not in pages:
+                try:
+                    pages[page_no] = bytes(self.u.mem_read(page_no << 12, 4096))
+                except Exception:
+                    pages[page_no] = None
+            page = pages[page_no]
+            if page is not None and off_in_page < 4096:
+                if page[off_in_page] == 0:
+                    vals.append("")
+                    continue
+                end = page.find(b"\x00", off_in_page)
+                if end != -1:
+                    vals.append(page[off_in_page:end].hex())
+                    continue
+            raw = bytes(self.u.mem_read(p, size)).split(b"\x00", 1)[0]
+            vals.append(raw.hex())
+        return f"{slot}\tS\t{dims}\t{total}\t{' '.join(vals)}"
 
     def _store_text(self):
         rows = []
-        for slot in range(0x2000):
+        for slot in sorted(self.active_store_slots):
             row = self._store_row_text(slot)
             if row is not None:
                 rows.append(row)
         return "\n".join(rows) + ("\n" if rows else "")
 
+    def _slot_valid(self, slot):
+        desc = self.r32(self.VARS + slot * 4)
+        if not desc:
+            return False
+        return self.u.mem_read(desc, 1)[0] in (1, 2, 3)
+
     def _store_slots(self):
-        count = 0
-        for slot in self.active_store_slots:
-            desc = self.r32(self.VARS + slot * 4)
-            if desc and self.u.mem_read(desc, 1)[0] in (1, 2, 3):
-                count += 1
-        return count
+        return self.active_store_slots.valid_count
 
     def _store_digest(self):
         import hashlib
@@ -438,7 +644,9 @@ class TaskLoop(Oracle):
 
         self._row_hashes = {}
         self._store_fp = bytearray(32)
-        for slot in self.active_store_slots:
+        for slot in sorted(self.active_store_slots):
+            if slot in self.excluded_store_slots:
+                continue
             row = self._store_row_text(slot)
             if row is None:
                 continue
@@ -451,6 +659,9 @@ class TaskLoop(Oracle):
         import hashlib
 
         for slot in self._dirty_slots:
+            if slot in self.excluded_store_slots:
+                self._row_hashes.pop(slot, None)
+                continue
             old = self._row_hashes.pop(slot, None)
             if old is not None:
                 for index, byte in enumerate(old):
@@ -479,9 +690,6 @@ class TaskLoop(Oracle):
         if command is None:
             return
         name, script_id, pc, _node = command
-        if name not in COMMANDS and name != "LET":
-            return
-        targets = {"LET", "SET", "SET2", "SETSTR", "INT", "FLT", "STR"}
         declarations = {"INT", "STR", "FLT", "S_INT", "S_STR", "S_FLT"}
         script = self.script_registry.get(script_id, {})
         offsets = script.get("arg_offsets", [])
@@ -489,31 +697,42 @@ class TaskLoop(Oracle):
             return
         argc = script["inst"][pc * 4 + 1]
         records = self.r32(script["argptrs"] + pc * 4)
+        params = COMMANDS.get(name, ())
         for arg_index in range(argc):
-            if name in declarations and arg_index != 0:
-                continue
-            if name == "LET" and arg_index % 2:
-                continue
             record = records + arg_index * 12
             kw = struct.unpack_from("<H", self.u.mem_read(record, 2), 0)[0]
+            arg_name = (
+                "LET" if name == "LET" else (params[kw][0] if kw < len(params) else "")
+            )
+            is_target = False
             if name == "LET":
-                arg_name = "LET"
-            elif kw < len(COMMANDS.get(name, ())):
-                arg_name = COMMANDS[name][kw][0]
-            else:
+                is_target = arg_index % 2 == 0
+            elif name in declarations:
+                is_target = arg_index == 0
+                if is_target:
+                    length, offset = struct.unpack_from(
+                        "<II", self.u.mem_read(record + 4, 8), 0
+                    )
+                    t0 = self._expression_var_slot(
+                        script["args_data"][offset : offset + length]
+                    )
+                    if t0 is not None and 526 <= t0 < 0x2000:
+                        self.active_store_slots.add(t0)
+            elif arg_name in ("SET", "LET", "SET2", "SETSTR", "RET", "TO"):
+                is_target = True
+            elif name == "VARACT" and arg_index >= 2:
+                is_target = True
+            if not is_target:
                 continue
-            if arg_name not in targets and not (
-                arg_index == 0 and name in ("S_INT", "S_FLT", "S_STR")
-            ):
-                continue
-            length, offset = struct.unpack_from("<II", self.u.mem_read(record + 4, 8), 0)
+            length, offset = struct.unpack_from(
+                "<II", self.u.mem_read(record + 4, 8), 0
+            )
             payload = script["args_data"][offset : offset + length]
             target = self._expression_var_slot(payload)
-            if target is None:
+            if target is None or target < 526 or target >= 0x2000:
                 continue
-            if target < 0x2000:
-                if name in declarations:
-                    self.active_store_slots.add(target)
+            desc = self.r32(self.VARS + target * 4)
+            if desc and self.u.mem_read(desc, 1)[0] in (1, 2, 3):
                 self._dirty_slots.add(target)
 
     def _snap_var(self, slot):
@@ -589,8 +808,6 @@ class TaskLoop(Oracle):
                 }
             )
             self._skip_snapshot = True
-            if self.trace_file is not None or self.count_only:
-                self._write_trace_command(ctx)
             self._ret(0xFFFFFFFF)
             return
         if a in getattr(self, "handler_addrs", ()):
@@ -603,11 +820,7 @@ class TaskLoop(Oracle):
                 inst = script.get("inst", b"")
                 if pc * 4 < len(inst):
                     name = _SCRIPT_NAMES[inst[pc * 4]]
-            previous = self.current_command.get(ctx)
-            if previous is not None and previous[1:3] != (script_id, pc):
-                if self.trace_file is not None or self.count_only:
-                    self._write_trace_command(ctx)
-            if ctx not in self.current_command or previous[1:3] != (script_id, pc):
+            if ctx not in self.current_command:
                 node = self.r32(_G[0x7E04C8])
                 self.current_command[ctx] = (name, script_id, pc, node)
         if a in getattr(self, "_win_stubs", ()):
@@ -645,7 +858,7 @@ class TaskLoop(Oracle):
                     out.append(0x25)
                     i = j + 1
                     continue
-                spec = ("%" + fmt[i + 1 : j + 1].decode("latin-1"))
+                spec = "%" + fmt[i + 1 : j + 1].decode("latin-1")
                 conv = chr(fmt[j])
                 if conv in "fFeEgG":
                     raw = bytes(self.u.mem_read(esp + arg_off, 8))
@@ -692,7 +905,9 @@ class TaskLoop(Oracle):
                 new = self.alloc(size, fill=0)
                 old_size = self.alloc_sizes.get(old, 0)
                 if old_size:
-                    self.u.mem_write(new, bytes(self.u.mem_read(old, min(old_size, size))))
+                    self.u.mem_write(
+                        new, bytes(self.u.mem_read(old, min(old_size, size)))
+                    )
                 self.free_block(old)
                 self._ret(new)
             return
@@ -707,9 +922,7 @@ class TaskLoop(Oracle):
         if a == CURSOR_STUB:
             esp = u.reg_read(UC_X86_REG_ESP)
             dst = self.r32(esp + 4)
-            self.u.mem_write(
-                dst, struct.pack("<2i", self.cursor[0], self.cursor[1])
-            )
+            self.u.mem_write(dst, struct.pack("<2i", self.cursor[0], self.cursor[1]))
             self._ret(0)
             self.u.reg_write(UC_X86_REG_ESP, esp + 8)
             return
@@ -746,7 +959,15 @@ class TaskLoop(Oracle):
             return
         if a in (AFTER_HANDLER_FAST, AFTER_HANDLER_NORMAL):
             ctx = self.r32(_G[0x7E04C4])
-            if self.record_commands and not self._skip_snapshot:
+            if self.compact_trace_file is not None and not self._skip_snapshot:
+                self._write_compact_row(ctx)
+            elif (
+                self.trace_file is not None or self.count_only
+            ) and not self._skip_snapshot:
+                if self.trace_store_digest:
+                    self._collect_written_slots(ctx)
+                self._write_trace_command(ctx)
+            elif self.record_commands and not self._skip_snapshot:
                 self.command_snapshots.append(
                     {
                         "task": self.ctx_names.get(ctx, hex(ctx)),
@@ -757,13 +978,10 @@ class TaskLoop(Oracle):
                         "wait_deadline": self.r32(ctx + 0x800C),
                         "task_order": self._task_order(),
                         "vars": {
-                            str(slot): self._snap_var(slot)
-                            for slot in self.var_slots
+                            str(slot): self._snap_var(slot) for slot in self.var_slots
                         },
                     }
                 )
-            if self.trace_file is not None and self.trace_store_digest:
-                self._collect_written_slots(ctx)
             self._skip_snapshot = False
             return
         super()._hook_code(u, a, size, ud)
@@ -851,6 +1069,67 @@ class TaskLoop(Oracle):
                 count = min(len(raw), max(size - 1, 0))
                 self.u.mem_write(dest, raw[:count] + b"\x00")
             return len(raw)
+        if name == "SetRect":
+            prc, l, t, r, b = args
+            self.u.mem_write(prc, struct.pack("<4i", l, t, r, b))
+            return 1
+        if name == "AdjustWindowRectEx":
+            prc, style, menu, exstyle = args
+            l, t, r, b = struct.unpack("<4i", self.u.mem_read(prc, 16))
+            self.u.mem_write(prc, struct.pack("<4i", l - 8, t - 30, r + 8, b + 8))
+            return 1
+        if name in ("GetClientRect", "GetWindowRect"):
+            hwnd, prc = args
+            cw = self.r32(self.win0 + 0xC)
+            ch = self.r32(self.win0 + 0x10)
+            if name == "GetClientRect":
+                self.u.mem_write(prc, struct.pack("<4i", 0, 0, cw, ch))
+            else:
+                self.u.mem_write(prc, struct.pack("<4i", -8, -30, cw + 8, ch + 8))
+            return 1
+        if name == "MoveWindow":
+            hwnd, x, y, w, h, repaint = args
+            w = struct.unpack("<i", struct.pack("<I", w))[0]
+            h = struct.unpack("<i", struct.pack("<I", h))[0]
+            if w - 16 > 0:
+                self.e.p32(self.win0 + 0xC, w - 16)
+            if h - 38 > 0:
+                self.e.p32(self.win0 + 0x10, h - 38)
+            return 1
+        if name == "SetWindowPos":
+            hwnd, after, x, y, cx, cy, flags = args
+            cx = struct.unpack("<i", struct.pack("<I", cx))[0]
+            cy = struct.unpack("<i", struct.pack("<I", cy))[0]
+            if not (flags & 1) and cx > 16:
+                self.e.p32(self.win0 + 0xC, cx - 16)
+            if not (flags & 1) and cy > 38:
+                self.e.p32(self.win0 + 0x10, cy - 38)
+            return 1
+        if name == "GetWindowLongA":
+            hwnd, idx = args
+            if idx == 0xFFFFFFF0:
+                return self._hwnd_styles.get(hwnd, 0x02CB0000)
+            if idx == 0xFFFFFFEC:
+                return 0
+            return 0
+        if name == "SetWindowLongA":
+            hwnd, idx, val = args
+            old = self._hwnd_styles.get(hwnd, 0x02CB0000)
+            if idx == 0xFFFFFFF0:
+                self._hwnd_styles[hwnd] = val
+            return old
+        if name == "OpenIcon":
+            return 1
+        if name == "ShowWindow":
+            return 1
+        if name == "SetForegroundWindow":
+            return 1
+        if name == "PostMessageA":
+            return 1
+        if name == "SendMessageA":
+            return 0
+        if name == "LoadIconA":
+            return 0x10000
         return 0
 
     def _sched_stub(self, u, a, size, ud):
@@ -917,9 +1196,7 @@ class TaskLoop(Oracle):
         return [by_name.get(arg, i) for i, arg in enumerate(game_names)]
 
     def load_ysl(self):
-        image = uc_ysl.read_ysl(
-            extracted_ysbin(WORK_ROOT) / "ysl.ybn"
-        )
+        image = uc_ysl.read_ysl(extracted_ysbin(WORK_ROOT) / "ysl.ybn")
         entries = image["entries"]
         table = self.raw_alloc((len(entries) + 1) * 4)
         self.label_indices = {}
@@ -932,9 +1209,7 @@ class TaskLoop(Oracle):
             self.e.p32(rec, name_ptr)
             self.e.p32(rec + 4, entry["hash"])
             self.e.p32(rec + 8, entry["pc"])
-            self.u.mem_write(
-                rec + 0xC, struct.pack("<H", entry["script_id"])
-            )
+            self.u.mem_write(rec + 0xC, struct.pack("<H", entry["script_id"]))
             self.u.mem_write(
                 rec + 0xE,
                 bytes((entry["if_depth"], entry["loop_depth"])),
@@ -966,15 +1241,15 @@ class TaskLoop(Oracle):
         self.e.p32(desc + 0x10, script["expr"])
         self.e.p32(desc + 0x14, script["lines"])
         self.e.p32(self._script_table + script_id * 4, desc)
+        first_load = script_id not in self.script_registry
         self.script_registry[script_id] = script
-        self.declare_script_locals(script_id)
+        if first_load:
+            self.declare_script_locals(script_id)
         return desc
 
     def _ysv_decls(self):
         if not hasattr(self, "_ysv_cache"):
-            self._ysv_cache = uc_ysv.read_ysv(
-                extracted_ysbin(WORK_ROOT) / "ysv.ybn"
-            )
+            self._ysv_cache = uc_ysv.read_ysv(extracted_ysbin(WORK_ROOT) / "ysv.ybn")
         return self._ysv_cache
 
     def declare_blank_slots(self, limit=0x2000):
@@ -1064,17 +1339,20 @@ class TaskLoop(Oracle):
         for decl in image["decls"]:
             if decl["kind"] != 2 or decl["file_id"] != script_id:
                 continue
-            if decl["slot"] < 1000 or decl["ty"] not in (1, 2, 3):
+            if decl["slot"] < 526 or decl["ty"] not in (1, 2, 3):
                 continue
-            self.active_store_slots.add(decl["slot"])
-            self._dirty_slots.add(decl["slot"])
+            slot = decl["slot"]
+            self._dirty_slots.add(slot)
+            if slot in self.active_store_slots:
+                continue
             init = self._ysv_init_value(decl, evaluate=True)
             self.decl_var(
-                decl["slot"],
+                slot,
                 decl["ty"],
                 dims=tuple(decl["dims"]),
                 init=[init],
             )
+            self.active_store_slots.add(slot)
 
     def declare_all_ysv(self):
         image = self._ysv_decls()
@@ -1110,17 +1388,13 @@ class TaskLoop(Oracle):
         )
         vtype = decl["ty"] if decl["ty"] in (1, 2, 3) else 1
         init = self._ysv_init_value(decl)
-        desc = self.decl_var(
-            slot, vtype, dims=tuple(decl["dims"]), init=[init]
-        )
+        desc = self.decl_var(slot, vtype, dims=tuple(decl["dims"]), init=[init])
         if slot not in self.var_slots:
             self.var_slots.append(slot)
         return desc
 
     def load_ystb(self, script_id, path=None):
-        source = path or (
-            extracted_ysbin(WORK_ROOT) / f"yst{script_id:05d}.ybn"
-        )
+        source = path or (extracted_ysbin(WORK_ROOT) / f"yst{script_id:05d}.ybn")
         parsed = uc_ystb.read_ystb(source, _SCRIPT_NAMES)
         count = parsed["count"]
         inst = parsed["inst"]
@@ -1144,9 +1418,7 @@ class TaskLoop(Oracle):
             name = _SCRIPT_NAMES[opcode]
             if name in HANDLERS:
                 self._prepare_command(name)
-            handler = (
-                HANDLERS[name][1] if name in HANDLERS else self._noop_handler()
-            )
+            handler = HANDLERS[name][1] if name in HANDLERS else self._noop_handler()
             self.handler_addrs.add(handler)
             self._hook_addresses((handler,))
             self.e.p32(handlers + pc * 4, handler)
@@ -1168,9 +1440,7 @@ class TaskLoop(Oracle):
                     if kw != 0:
                         continue
                     self.u.mem_write(pool + at + 2, b"\x00\x00")
-                    _, _, _, ln, off = struct.unpack_from(
-                        "<BBHII", args_index, at
-                    )
+                    _, _, _, ln, off = struct.unpack_from("<BBHII", args_index, at)
                     payload = parsed["args_data"][off : off + ln]
                     if len(payload) < 3 or payload[0] != 0x4D:
                         continue
@@ -1188,9 +1458,7 @@ class TaskLoop(Oracle):
                     kw = struct.unpack_from("<H", args_index, at)[0]
                     if kw != 0:
                         continue
-                    _, _, _, ln, off = struct.unpack_from(
-                        "<BBHII", args_index, at
-                    )
+                    _, _, _, ln, off = struct.unpack_from("<BBHII", args_index, at)
                     payload = parsed["args_data"][off : off + ln]
                     if len(payload) < 3 or payload[0] != 0x4D:
                         continue
@@ -1240,9 +1508,7 @@ class TaskLoop(Oracle):
                         off = expr_at
                         self.u.mem_write(expr_base + expr_at, raw)
                         expr_at += len(raw)
-                        recs += struct.pack(
-                            "<BBBBII", 0, 0, typ, op, len(raw), off
-                        )
+                        recs += struct.pack("<BBBBII", 0, 0, typ, op, len(raw), off)
             else:
                 cmd_id, handler, _ = self._prepare_command(name)
                 recs = bytearray()
@@ -1251,9 +1517,7 @@ class TaskLoop(Oracle):
                     off = expr_at
                     self.u.mem_write(expr_base + expr_at, raw)
                     expr_at += len(raw)
-                    recs += struct.pack(
-                        "<BBBBII", kw, 0, vtype, op, len(raw), off
-                    )
+                    recs += struct.pack("<BBBBII", kw, 0, vtype, op, len(raw), off)
             rec = records_base + pc * 0x100
             self.u.mem_write(rec, bytes(recs))
             self.e.p32(argptrs + pc * 4, rec)
@@ -1293,13 +1557,9 @@ class TaskLoop(Oracle):
         self.e.p32(ctx + 0x8018, script["argc"])
         self.e.p32(ctx + 0x801C, script["argptrs"])
         self.e.p32(ctx + 0x8020, script["expr"])
-        self.e.p32(
-            ctx + 0x8024, script.get("lines", self.raw_alloc(0x100))
-        )
+        self.e.p32(ctx + 0x8024, script.get("lines", self.raw_alloc(0x100)))
         if "script_id" in script:
-            self.u.mem_write(
-                ctx + 0x8028, struct.pack("<H", script["script_id"])
-            )
+            self.u.mem_write(ctx + 0x8028, struct.pack("<H", script["script_id"]))
         self.u.mem_write(ctx + 0x8004, b"\x01\x01")
         self.e.p32(ctx + 0x8008, wait_frames)
         self.e.p32(ctx + 0x800C, wait_deadline)
@@ -1425,16 +1685,16 @@ class TaskLoop(Oracle):
             "priority": self.i64(task["node"] + 0x28),
             "enabled": bool(self.u.mem_read(ctx + 0x8004, 1)[0]),
             "active": bool(self.u.mem_read(ctx + 0x8005, 1)[0]),
-            "vars": {
-                str(slot): self._snap_var(slot) for slot in self.var_slots
-            },
+            "vars": {str(slot): self._snap_var(slot) for slot in self.var_slots},
         }
 
     def start_command_trace(
         self, path, max_commands=None, var_slots=None, store_digest=False, enabled=True
     ):
         self.stop_command_trace()
-        self.trace_file = open(path, "w", encoding="utf-8") if enabled else None
+        self.trace_file = (
+            open(path, "w", encoding="utf-8", buffering=1) if enabled else None
+        )
         self.trace_count = 0
         self.command_count = 0
         self.count_only = not enabled
@@ -1488,9 +1748,7 @@ class TaskLoop(Oracle):
             "script": script_id,
             "pc": pc,
             "name": name,
-            "post_script": struct.unpack(
-                "<H", self.u.mem_read(ctx + 0x8028, 2)
-            )[0],
+            "post_script": struct.unpack("<H", self.u.mem_read(ctx + 0x8028, 2))[0],
             "post_pc": self.r32(ctx + 0x8010),
             "clock": self.clock,
             "frame_ts": self.frame_ts,
@@ -1504,9 +1762,7 @@ class TaskLoop(Oracle):
             "loop_depth": self.u.mem_read(ctx + 0x550, 1)[0],
             "gosub_depth": self.u.mem_read(ctx + 0x24D, 1)[0],
             "task_order": self._task_order(),
-            "vars": {
-                str(slot): self._snap_var(slot) for slot in self.trace_var_slots
-            },
+            "vars": {str(slot): self._snap_var(slot) for slot in self.trace_var_slots},
         }
         if self.trace_store_digest:
             self._update_store_fingerprint()
@@ -1515,6 +1771,43 @@ class TaskLoop(Oracle):
         self.trace_file.write(json.dumps(record, ensure_ascii=False) + "\n")
         if self.trace_max is not None and self.trace_count >= self.trace_max:
             raise CommandBudgetExceeded(self.trace_count)
+
+    def _write_compact_row(self, ctx):
+        self._collect_written_slots(ctx)
+        command = self.current_command.pop(ctx, None)
+        if command is None:
+            return
+        name, script_id, pc, node = command
+        self.command_count += 1
+        self.trace_count += 1
+        self.last_command = {
+            "task": self.ctx_names.get(ctx, hex(ctx)),
+            "script": script_id,
+            "pc": pc,
+            "name": name,
+        }
+        self._update_store_fingerprint()
+        order = "|".join(self._task_order())
+        dl = self.r32(ctx + 0x800C)
+        en = self.u.mem_read(ctx + 0x8004, 1)[0]
+        ac = self.u.mem_read(ctx + 0x8005, 1)[0]
+        row = (
+            f"{script_id}\t{pc}\t{name}\t{self.ctx_names.get(ctx, hex(ctx))}"
+            f"\t{self.r32(ctx + 0x8008)}\t{dl}\t{self.i64(node + 0x28) if node else 0}"
+            f"\t{en}\t{ac}\t0\t{self.u.mem_read(ctx + 0xA, 1)[0]}"
+            f"\t{self.u.mem_read(ctx + 0x550, 1)[0]}\t{self.u.mem_read(ctx + 0x24D, 1)[0]}"
+            f"\t{self.clock}\t{self._store_slots()}\t{self._store_fingerprint()}\t{order}\n"
+        )
+        import hashlib
+
+        raw = row.encode("utf-8")
+        self.compact_chain[:] = hashlib.sha256(bytes(self.compact_chain) + raw).digest()
+        self.compact_count += 1
+        self.compact_trace_file.write(row)
+        if self.compact_count % 8192 == 0:
+            self.compact_trace_file.flush()
+        if self.trace_max is not None and self.compact_count >= self.trace_max:
+            raise CommandBudgetExceeded(self.compact_count)
 
     def step_frame(self, clock=None, record_commands=False):
         if clock is not None:
@@ -1534,7 +1827,10 @@ class TaskLoop(Oracle):
             self.e.p32(_G[0x7E015C], 0)
             self.e.custom(LOOP, self.manager, 0, 0, [])
             scheduler_passes += 1
-            if self.trace_file is not None or self.count_only:
+            if self.compact_trace_file is not None:
+                for ctx in list(self.current_command):
+                    self._write_compact_row(ctx)
+            elif self.trace_file is not None or self.count_only:
                 for ctx in list(self.current_command):
                     self._write_trace_command(ctx)
             self.frame_ts += 1

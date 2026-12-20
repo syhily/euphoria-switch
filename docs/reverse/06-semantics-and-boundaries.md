@@ -690,7 +690,12 @@ variable store, evaluator table). Where a `*_game.json` or `*_game_diff.json` is
 - `MATH` / `MATH3D` engine behavior and port mapping
 
   `MATH` (`0x440714` SDK / `0x4413f0` game, §3.1): `SIN`/`COS`/`TAN`/`ACOS`/`POW`/`ATAN2` return C
-  libm doubles bit-exact on probes; `ASIN(0.5)` within 1 ulp under `0x027F` (§15.7). **`SQRT` is
+  libm doubles bit-exact on probes (`POW(2,5)` = `32.0`); `POW` calls the statically linked Borland
+  x87 `pow` (`0x460b59` SDK, `fyl2x` then `frndint`/`f2xm1`/`fscale` expansion at `0x4666e0`) under
+  `0x027F` (53-bit significand), so non-exact `log2(10)*k` products such as `POW(10,15)` yield
+  `1000000000000003.5` and truncated `INT` `1000000000000003` instead of exact `10^15` on host `powf`
+  (boot array `1146` indices `15..18` in `vm_boot_task_loop.json`, SDK and game identical `[U]`); `ASIN(0.5)`
+  within 1 ulp under `0x027F` (§15.7). **`SQRT` is
   `MATH` keyword index `14`** (`kind = 3`, `ysc.ybn` confirmed). `RND[SET=a, SET2=b]` is MT19937
   (state `0x5c5040`, index `0x5966d8` on SDK): `min(a,b) + rand % (abs(b−a)+1)` (seed `5489` vector
   `rnd_mt19937_seed5489_10_20` → `16`). **`MATH3D` build difference `[S, U]`:** handler `0x440d50`

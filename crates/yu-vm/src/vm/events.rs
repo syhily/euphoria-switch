@@ -166,22 +166,19 @@ impl Vm {
         cmd: &Cmd,
         script_id: u32,
     ) {
+        if self.compact_trace.is_some() {
+            let excluded = self
+                .compact_trace
+                .as_ref()
+                .map_or(&[][..], |c| c.excluded_slots.as_slice());
+            let fp_ex = self.store.store_fingerprint_cached_excluding(excluded);
+            let task_order = self.current_task_order(task);
+            self.write_compact_command_state(st, task, cmd, script_id, &task_order, &fp_ex);
+            return;
+        }
+        let fingerprint = self.store.store_fingerprint_cached();
         let generation = self.store.generation();
-        let fingerprint = match &self.command_state_fingerprint {
-            Some((cached_generation, fingerprint)) if *cached_generation == generation => fingerprint.clone(),
-            _ => {
-                let fingerprint = self.store.store_fingerprint();
-                self.command_state_fingerprint = Some((generation, fingerprint.clone()));
-                fingerprint
-            }
-        };
-        let mut task_order: Vec<String> = self.scheduler.nodes().iter().map(|node| node.id.clone()).collect();
-        if task_order.is_empty() {
-            task_order = self.task_view.iter().map(|view| view.id.clone()).collect();
-        }
-        if task_order.is_empty() {
-            task_order.push(task.id.clone());
-        }
+        let task_order = self.current_task_order(task);
         self.emit(VmEvent::CommandState {
             frame: self.frame,
             script: script_id,
@@ -207,5 +204,95 @@ impl Vm {
 
     pub(crate) fn push_effect(&mut self, e: Effect) {
         self.pending_effects.push(e);
+    }
+
+    fn current_task_order(&self, current: &crate::task::TaskNode) -> Vec<String> {
+        use crate::task::Effect;
+
+        let mut entries: Vec<(i64, u64, String)> = Vec::new();
+        if !self.scheduler.nodes().is_empty() {
+            for node in self.scheduler.nodes() {
+                entries.push((node.priority, node.seq, node.id.clone()));
+            }
+        } else {
+            for view in &self.task_view {
+                entries.push((view.priority, view.seq, view.id.clone()));
+            }
+        }
+        if !entries.iter().any(|(_, _, id)| id == &current.id) {
+            entries.push((current.priority, current.seq, current.id.clone()));
+        }
+        let mut next_seq = self.scheduler.next_seq().max(
+            entries
+                .iter()
+                .map(|(_, seq, _)| *seq)
+                .max()
+                .unwrap_or(0)
+                .saturating_add(1),
+        );
+        for effect in &self.pending_effects {
+            match effect {
+                Effect::SpawnTask(seed) => {
+                    if let Some(entry) = entries.iter_mut().find(|(_, _, id)| id == &seed.id) {
+                        entry.0 = seed.priority;
+                    } else {
+                        entries.push((seed.priority, next_seq, seed.id.clone()));
+                        next_seq = next_seq.saturating_add(1);
+                    }
+                }
+                Effect::SetEnabled(_, _) | Effect::RequestExtraFrame => {}
+                Effect::SetActive(_, _) => {}
+                Effect::FinishTask(id) => entries.retain(|(_, _, existing)| existing != id),
+            }
+        }
+        entries.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.cmp(&b.1)));
+        entries.into_iter().map(|(_, _, id)| id).collect()
+    }
+
+    fn write_compact_command_state(
+        &mut self,
+        st: &ExecState,
+        task: &crate::task::TaskNode,
+        cmd: &Cmd,
+        script_id: u32,
+        task_order: &[String],
+        fingerprint: &str,
+    ) {
+        use std::io::Write;
+
+        let order = task_order.join("|");
+        let row = format!(
+            "{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\n",
+            script_id,
+            cmd.pc,
+            cmd.name,
+            task.id,
+            task.wait_frames,
+            task.deadline_ms.unwrap_or(0),
+            task.priority,
+            task.enabled as u8,
+            task.active as u8,
+            task.finished as u8,
+            st.if_stack.len(),
+            st.loops.len(),
+            st.frames.len().saturating_sub(1),
+            self.now_ms,
+            self.store.len(),
+            fingerprint,
+            order,
+        );
+        if let Some(compact) = self.compact_trace.as_mut() {
+            let mut next = Vec::with_capacity(32 + row.len());
+            next.extend_from_slice(&compact.chain);
+            next.extend_from_slice(row.as_bytes());
+            compact.chain = yu_model::sysvar_abi::sha256_digest(&next);
+            compact.count += 1;
+            if let Some(writer) = compact.writer.as_mut() {
+                let _ = writer.write_all(row.as_bytes());
+                if compact.count % 8192 == 0 {
+                    let _ = writer.flush();
+                }
+            }
+        }
     }
 }

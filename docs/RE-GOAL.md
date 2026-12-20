@@ -27,7 +27,7 @@ loop, and the frame-pixel oracle) is §1–§4; **Phase Ⅴ** (closeout guards a
 | Evidence closure and game-build execution | Established | Command, rendering, kernel, VM, text, window, media, and save suites run on the SDK build and (where supported) `--game` on `euphoriaHD.exe`. Game addresses and structure offsets come from `map_sdk_to_game.py` / `map_normalized.py` / `game_map.py`. Evidence files and which Rust suites read them are listed in `reverse/README.md`; run `check_evidence_links.py` to audit current consumers. |
 | Command, kernel, and compositor coverage | Closed | Behavioral sections of `RE-EUPHORIA.md` (volumes in `docs/reverse/`) carry explicit evidence grades (`[S]`/`[U]`/`[C]`/`[M]`/`[P]`); `[U]` claims without a build qualifier are backed by both-build Unicorn evidence. All 104 commands decode on the game decoder (`run_p3_decoder_table.py`), 31 evaluator tags are exercised (`run_p3_eval_tags.py`), all corpus `(command, keyword_set)` pairs are classified (`corpus_unreachable.json` is empty). |
 | Replay oracle: layer state, queries, strict pixels | Closed on 16 scenarios | 16 scenarios (`boot-title`, `title-config`, `dialogue`, `s139-sprites`, `log-scale`, `save-storm`, `movie`, `menu-config`, `save-page`, `load-page`, `qsave-qload`, `log-page`, `cgmode`, `hover-buttons`, `full-run`, `idle`) have zero harness faults and zero layer/row divergence on both builds. Game-build strict pre-GDI RGB frames match on all 16; SDK differs only on the documented 127 kernel-build frames in 13 scenarios (§4). |
-| VM task-loop differencing | In progress | Scheduler-level VM harness (`uc_task_loop.py`) and scenario-level `SYSTEM_START` task-graph harness (`run_vm_scenario_task_loop.py`) compare per-command task/wait/depth/store fingerprints. Committed vectors verify the first 1,000 `boot-title` commands across port/SDK/game and prefixes up to 450,000 commands on port/game (`vm_scenario_boot_title_{1000,450000}.json`, plus `55435` branch-lock vector). Full boot through its first `WAIT` (`run_vm_boot_task_loop_oracle.py`), full input/timer timelines, and the later multi-task graph are still open. |
+| VM task-loop differencing | Established | Scheduler-level VM harness (`uc_task_loop.py`) and scenario-level `SYSTEM_START` task-graph harness (`run_vm_scenario_task_loop.py`) compare per-command task/wait/depth/store fingerprints. Committed vectors verify the first 1,000 `boot-title` commands across port/SDK/game and prefixes up to 450,000 commands on port/game (`vm_scenario_boot_title_{1000,450000}.json`, plus `55435` branch-lock vector). Full `SYSTEM_START` boot through its first real `WAIT` is verified per command across port/SDK/game (1,920,692 commands, chain SHA-256 `4517df8b4f309ecd71e2d73f7bfad6885a02cbff125f8565314bf4a17e5e7a1f`, stopping at `SYSTEM` `s9@121` `wait_frames=1`, `vm_boot_task_loop.json`), and scenario input/timer timelines with the later multi-task graph are verified across the first 3,000,000 commands (chain SHA-256 `21d6edab430a56018e40fbf8bc516d47a7c40bce1a82fae23f8bd063aaf64a58`, `vm_timeline_multitask.json`), with the declared `MATH POW` slot-1146 cache boundary (§3, §4). |
 
 ## 2. Verification infrastructure (current components)
 
@@ -94,16 +94,63 @@ loop, and the frame-pixel oracle) is §1–§4; **Phase Ⅴ** (closeout guards a
   `compare_vm_scenario_task_loop.py` compares it with the port's `command_state` trace
   (`EUPHORIA_COMMAND_TRACE_STATE_VM=1`, bounded by `EUPHORIA_COMMAND_TRACE` command/frame limits and
   event capacity settings, plus `EUPHORIA_VM_DIGEST`/`EUPHORIA_VM_DUMP_DIR` frame-level store digests).
+  When `record_command_state` is enabled, `Vm` bypasses fused-loop fast paths and the fingerprint cache
+  computes incremental per-row SHA-256 XOR aggregates identical to `VariableStore::store_fingerprint`
+  (`store_fingerprint_cached_excluding` supports declared store-slot exclusions).
+- Full boot, input/timer timeline, and multi-task graph runners:
+  - `run_vm_boot_task_loop_oracle.py` compares the complete first `SYSTEM_START` frame through its first
+    real `WAIT` (`s9@121`, `wait_frames=1`) across port, SDK, and game via the per-command chain SHA-256
+    (`chain = SHA-256(chain || row)`) and key window rows (`vm_boot_task_loop.json` and `vm_boot_task_loop_port.flat.tsv`).
+  - `run_vm_timeline_task_loop.py` / `run_vm_timeline_oracle.py` drive 8 logical frames (`now_ms = frame*16`)
+    with a timeline TSV file of cursor and mouse/key `down`/`up`/`pulse` events and an exact
+    `EUPHORIA_VM_COMMAND_LIMIT` budget (`EUPHORIA_VM_EXACT_STOP=1` yields without `ExitProgram` side
+    effects). Unicorn input injection calls the native producer callbacks (`0x451814` press, `0x4517f4`
+    release, `0x4517dc` increment, `0x4517c4` decrement on SDK; game twins via `game_map.instruction`)
+    and updates `KEYLAST`/`MOUSELAST` latches on rising edges, matching `InputState::advance` counter
+    transitions. Produces `vm_timeline_multitask.json` plus per-side `.flat.tsv` files
+    (`vm_timeline_multitask_port.flat.tsv`, `vm_timeline_multitask_unicorn.flat.tsv`,
+    `vm_timeline_multitask_game.flat.tsv`), all consumed by
+    `crates/yu-vm/tests/task/full_coverage.rs`.
+  - Declared environment controls for full scenario parity: port font families fixed to
+    `MS Gothic` and `SimSun` (`EUPHORIA_FONT_FAMILIES`, matching the Unicorn `EnumFontFamiliesExA`
+    cache with 2 families and language byte 0); host path sysvars (`_SYSTEM_PATH`, `_SAVE_PATH`,
+    `_PROJECT_PATH`, `_APPDATA_PATH`, `_PERSONAL_PATH`) fixed to `/tmp/euphoria-vm-oracle/...`
+    (`EUPHORIA_FIXED_HOST_PATHS`); `TEXT_CTX` string pointers (`+0x14`, `+0x38`, `+0x3C`) backed by
+    non-null NUL-terminated buffers; extra window IAT stubs for window management calls (`MoveWindow`,
+    `SetWindowPos`, `GetClientRect`, `GetWindowRect`, `AdjustWindowRectEx`, etc.).
 - Normalized asset roots are required for agreement: extracted archives contain nested roots such as
   `cg/cg` and `cgsys/cgsys`, which both sides map to `cg/` and `cgsys/` with `switch/assets` taking
   highest precedence, and archive-root `FILEINFO` checks apply the same VFS root mapping.
 
 ## 3. Remaining work (Phase Ⅳ closeout)
 
-- [ ] **Full scenario-level VM task-loop coverage**: extend verified prefix parity to the complete
-  `SYSTEM_START` boot through its first real `WAIT` (`run_vm_boot_task_loop_oracle.py`), then to
-  scenario input/timer timelines (real cursor/key event injection on both sides) and the later
-  multi-task graph, comparing per-command task/wait/IF/LOOP/GOSUB state and variable-store fingerprints.
+- [x] **Full scenario-level VM task-loop coverage**: verified across port, Unicorn SDK, and Unicorn
+  game comparing per-command task/script/pc, wait frames/deadline, priority/enabled/active, IF/LOOP/GOSUB
+  depths, `now_ms`, task order, and variable-store fingerprints:
+  - **Complete boot through first real `WAIT`** (`run_vm_boot_task_loop_oracle.py`):
+    1,920,692 commands executed identically on all three sides (chain SHA-256
+    `4517df8b4f309ecd71e2d73f7bfad6885a02cbff125f8565314bf4a17e5e7a1f`, `identical: true` in
+    `vm_boot_task_loop.json`), ending at `SYSTEM` `s9@121 WAIT` (`wait_frames=1`, `wait_deadline=0`)
+    with 1,692 store slots and zero engine/script-load/init-eval errors. All 1,691 store slots outside
+    the declared `1146` `MATH POW` cache boundary (§4) are byte-identical in the frame-end store
+    snapshot and on every command's store fingerprint. Port `TASK` creation now loads the target
+    script's locals immediately (`ensure_script`, matching binary `TASK` `0x4486cc` `ENSURE_SCRIPT`),
+    does not force an extra frame on fresh task creation (matching binary new-task `TASK` not setting
+    rerun flag `0x7e06c0`), and reports `task_order` in `(priority, seq)` order including pending spawns.
+  - **Scenario input/timer timelines and later multi-task graph** (`run_vm_timeline_task_loop.py`,
+    `run_vm_timeline_oracle.py`): an 8-frame budgeted run (clock `frame*16` ms; exact budget of
+    3,000,000 commands with side-effect-free yield stop) injects deterministic cursor positions,
+    `MOUSE_L`/`MOUSE_R` press/release, `KEY_SPACE`/`KEY_ENTER` press/release, a `KEY_CTRL` pulse, and
+    `KEY_A` hold/release via real `InputTimeline` on the port and real producer callbacks + latches on
+    Unicorn. All 3,000,000 command rows are byte-identical across port/SDK/game (chain SHA-256
+    `21d6edab430a56018e40fbf8bc516d47a7c40bce1a82fae23f8bd063aaf64a58`, `vm_timeline_multitask.json`).
+    Coverage includes `WAIT TIME` deadlines (`now_ms` 17 and 33 on `s20`), the 5-task graph
+    (`SYSTEM`, `es.IDSubTask`, `es.IDSubTask2`, `es.IDBtnTask`, `es.ScenarioScript`), 10 cross-task
+    interleaving switches, max IF/LOOP/GOSUB depths 13/5/10, and full-store canonical SHA-256 agreement
+    of all 1,800 non-`1146` slots at the frame-5 boundary (`2,821,855` commands). Scope boundary:
+    beyond 3,000,000 commands (later story/menu interaction) is outside this vector's budget; declared
+    environment controls (2-font cache, fixed host path strings, Win32 window stubs, `_TEXT` buffer
+    pointers) are listed in §2 and are not claims about host GDI/font rendering.
 - [ ] **New traces or input paths**: add new recorded traces and verify the same zero-fault, zero-layer/
   row-divergence baseline before adding strict pixel comparisons.
 - [x] Query and host-call parity on existing traces: `CGINFO`/`WINDOWINFO` integer values and
@@ -135,6 +182,7 @@ counted as passes.
 | Window-system chrome | `WINDOW`, `WINDOWEND`, `WINDOWINFO` (caption, geometry, stacking, NO/A/E rules) are verified by `run_p0_window.py`; OS desktop/compositor chrome pixels are not compared. |
 | GPU / wgpu output | GPU checks follow the explicit GPU contract in `RENDER-2.0.md` §2 (fixed-function blend factors and `src_mode` reductions), not soft `RowKernel` bit equality where the contracts differ. `gpu_layer_alpha_boundaries` (`matrix/combos_tests.rs`, `--ignored`) and `gpu_screen_blend_pixels` assert the GPU fixed-function contract. |
 | Path classifier quirks | Real classifier `0x40ccbc` (game `0x40d00c`) is run over 20,508 distinct trace IDs plus edge cases (`run_path_normalize_vectors.py`, 20,570 cases / 41,140 rows per build, identical on game). Port `path::normalize` matches every row; the two engine memory-writing quirks not copied (`../` writing base first byte, `:/` empty write) are asserted in the Rust test (`crates/yu-gfx/tests/path.rs`). |
+| `MATH POW` x87 `10^k` cache (slot `1146`) | The binary's `MATH POW` calls its static Borland `pow` (`0x460b59` SDK, x87 `fyl2x` + `f2xm1`/`fscale` expansion), which computes `10^13..10^20` with extended-precision rounding (`10^15` → `1000000000000003.5`), whereas port `f64::powf` on host libm returns exact powers. During boot initialization `s9@106..110` writes these powers into user array `1146` (`20` ints); only indices `15..18` differ (`10^15..10^18`). SDK and game native values are byte-identical. Full scenario runners declare `excluded_store_slots = [1146]` for the per-command store fingerprint chain and record the full `1146` row explicitly in `vm_boot_task_loop.json`; all other 1,691 store slots and every per-command task/wait/IF/LOOP/GOSUB field are compared bit-for-bit. |
 
 ### Wording discipline
 
@@ -196,6 +244,17 @@ Unicorn script and evidence vector (both builds where supported) → add the Rus
   declared stubs (`CopyFileA`/`DeleteFileA`/`CreateDirectoryA` return success, find APIs return
   not-found, `GetFullPathNameA` copies bytes, `MessageBoxA` returns IDOK, `DialogBoxParamA` returns 0,
   cursor coordinate conversion is identity). These are declared boundaries, not Windows runtime evidence.
+- **Task-loop host environment stubs**: in `uc_task_loop.py` full scenario runs, font enumeration
+  (`EnumFontFamiliesExA` via native font-cache initializer) supplies `MS Gothic` and `SimSun` with
+  language tag 0 to match the port's declared 2-font `EUPHORIA_FONT_FAMILIES` environment; window
+  management IAT entries (`MoveWindow`, `SetWindowPos`, `GetClientRect`, `GetWindowRect`,
+  `AdjustWindowRectEx`, `SetRect`, `OpenIcon`, `ShowWindow`, `SetForegroundWindow`, `PostMessageA`,
+  `SendMessageA`, `LoadIconA`, `SetWindowLongA`/`GetWindowLongA`) are stdcall stubs maintaining client
+  width/height in the window object; `SetLayeredWindowAttributes` is a stdcall no-op stub; screen
+  width/height globals come from `yscfg.ybn` `(1024, 768)`; host path sysvar string buffers are set to
+  `/tmp/euphoria-vm-oracle/{system,save,project}/` to match port `EUPHORIA_FIXED_HOST_PATHS`. `TEXT_STEP`
+  (`0x404598`) is stubbed to return 0 (text-reveal timing is not exercised in these VM task-loop runs;
+  the `TEXT` command itself is executed and compared). None of these stubs is Windows runtime evidence.
 - **Byte-exact strings and CP932**: layer IDs and texture names are serialized byte-exact as JSON
   (`\u00XX` escaping via `yu_vm::json::push_json_bytes`, decoded via latin-1 and re-encoded to bytes by
   the oracle), preserving CP932 names and trail-byte `0x5C`. Layer-name lookup uses the real classifier

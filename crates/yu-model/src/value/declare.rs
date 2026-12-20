@@ -21,7 +21,7 @@ impl VariableStore {
             && let SlotData::ScalarInt(slot) = &mut slot.storage
         {
             *slot = value;
-            self.bump();
+            self.bump(r);
             return;
         }
         self.declare(r, ElemType::Int, &[], &Value::Int(value));
@@ -35,7 +35,7 @@ impl VariableStore {
             && let SlotData::Float(values) = &mut slot.storage
         {
             values[0] = value;
-            self.bump();
+            self.bump(r);
             return;
         }
         self.declare(r, ElemType::Float, &[], &Value::Float(value));
@@ -51,7 +51,7 @@ impl VariableStore {
             let dst = &mut values[0];
             dst.clear();
             dst.extend_from_slice(bytes);
-            self.bump();
+            self.bump(r);
             return;
         }
         self.declare(r, ElemType::Str, &[], &Value::Str(bytes.to_vec()));
@@ -80,7 +80,7 @@ impl VariableStore {
             }
             table[index] = Some(slot);
         }
-        self.bump();
+        self.bump(r);
     }
 
     pub fn reset_declared(&mut self, r: VarRef, ty: ElemType, dims: &[usize], init: &Value) {
@@ -90,7 +90,7 @@ impl VariableStore {
         {
             slot.reset(init);
             slot.note_write(usize::MAX);
-            self.bump();
+            self.bump(r);
             return;
         }
         self.declare(r, ty, dims, init);
@@ -100,8 +100,27 @@ impl VariableStore {
         self.generation
     }
 
-    pub(super) fn bump(&mut self) {
+    pub(super) fn bump(&mut self, r: VarRef) {
+        self.mark_dirty_id(r);
         self.generation = self.generation.wrapping_add(1);
+    }
+
+    pub fn enable_fingerprint_cache(&mut self) {
+        if self.fp_cache.is_none() {
+            self.fp_cache = Some(crate::value::store::FingerprintCache {
+                rows: rustc_hash::FxHashMap::default(),
+                dirty: rustc_hash::FxHashSet::default(),
+                fp: [0u8; 32],
+                len: 0,
+                initialized: false,
+            });
+        }
+    }
+
+    pub(super) fn mark_dirty_id(&mut self, r: VarRef) {
+        if let Some(cache) = self.fp_cache.as_mut() {
+            cache.dirty.insert((r.space, r.id));
+        }
     }
 
     pub fn resize_1d(&mut self, r: VarRef, new_len: usize) -> Result<(), yu_diag::Diag> {
@@ -141,7 +160,7 @@ impl VariableStore {
             ShiftEnd::Full => ShiftEnd::Full,
             ShiftEnd::End(end) => ShiftEnd::End(end.min(new_len)),
         };
-        self.bump();
+        self.bump(r);
         Ok(())
     }
 
@@ -165,7 +184,7 @@ impl VariableStore {
             let p = pos.min(n - 1);
             slot.shift(p, n, push);
         }
-        self.bump();
+        self.bump(r);
         Ok(())
     }
 
@@ -185,7 +204,7 @@ impl VariableStore {
             table.get_mut(index).and_then(Option::take)
         };
         if removed.is_some() {
-            self.bump();
+            self.bump(r);
         }
         removed
     }

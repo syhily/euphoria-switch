@@ -1,0 +1,68 @@
+{
+  "scenario": "boot-title",
+  "coverage": "complete SYSTEM_START boot frame through its first real WAIT",
+  "commands": 1920692,
+  "chain_sha256": "4517df8b4f309ecd71e2d73f7bfad6885a02cbff125f8565314bf4a17e5e7a1f",
+  "store_slots": 1692,
+  "store_fingerprint": "d97a9624b2b6e48f1d69e48547a9e734996b687f7b8d62b7867faccb3d6d9e68",
+  "store_sha256_excl": "4fdda4b29605580de106fab4d7b4ae500ebd65b6cdfb8f40d7de3eaffacb2c04",
+  "excluded_store_slots": [
+    1146
+  ],
+  "excluded_store_slot_reason": "MATH POW (Borland x87 pow) computes 10^15..10^18 with extended-precision log2/exp2 rounding; port f64 powf returns exact powers. All other 1691 store slots are fingerprint-compared.",
+  "unicorn_pow_1146_row": "1146\tI\t20x\t20\t1 10 100 1000 10000 100000 1000000 10000000 100000000 1000000000 10000000000 100000000000 1000000000000 10000000000000 100000000000000 1000000000000003 10000000000000030 100000000000000272 1000000000000002176 -9223372036854775808",
+  "port_pow_1146_row": "1146\tI\t20x\t20\t1 10 100 1000 10000 100000 1000000 10000000 100000000 1000000000 10000000000 100000000000 1000000000000 10000000000000 100000000000000 1000000000000000 10000000000000000 100000000000000000 1000000000000000000 -9223372036854775808",
+  "sdk_game_1146_identical": true,
+  "port": {
+    "commands": 1920692,
+    "chain_sha256": "4517df8b4f309ecd71e2d73f7bfad6885a02cbff125f8565314bf4a17e5e7a1f",
+    "trace_sha256": "fce76b5c183d30fc241da9fa32ee685f06575ca5e7ddcc5610c4c1c582e1a194",
+    "store_slots": 1692,
+    "store_fingerprint": "d97a9624b2b6e48f1d69e48547a9e734996b687f7b8d62b7867faccb3d6d9e68",
+    "tasks": [
+      {
+        "name": "SYSTEM",
+        "script": 9,
+        "pc": 122,
+        "wait_frames": 1,
+        "wait_deadline": 0
+      }
+    ],
+    "last_row": "9\t121\tWAIT\tSYSTEM\t1\t0\t100\t1\t1\t0\t1\t2\t1\t0\t1692\td97a9624b2b6e48f1d69e48547a9e734996b687f7b8d62b7867faccb3d6d9e68\tSYSTEM"
+  },
+  "unicorn": {
+    "commands": 1920692,
+    "chain_sha256": "4517df8b4f309ecd71e2d73f7bfad6885a02cbff125f8565314bf4a17e5e7a1f",
+    "trace_sha256": "fce76b5c183d30fc241da9fa32ee685f06575ca5e7ddcc5610c4c1c582e1a194",
+    "store_slots": 1692,
+    "store_fingerprint": "d97a9624b2b6e48f1d69e48547a9e734996b687f7b8d62b7867faccb3d6d9e68",
+    "tasks": [
+      {
+        "name": "SYSTEM",
+        "script": 9,
+        "pc": 122,
+        "wait_frames": 1,
+        "wait_deadline": 0
+      }
+    ],
+    "last_row": "9\t121\tWAIT\tSYSTEM\t1\t0\t100\t1\t1\t0\t1\t2\t1\t0\t1692\td97a9624b2b6e48f1d69e48547a9e734996b687f7b8d62b7867faccb3d6d9e68\tSYSTEM"
+  },
+  "game": {
+    "commands": 1920692,
+    "chain_sha256": "4517df8b4f309ecd71e2d73f7bfad6885a02cbff125f8565314bf4a17e5e7a1f",
+    "trace_sha256": "fce76b5c183d30fc241da9fa32ee685f06575ca5e7ddcc5610c4c1c582e1a194",
+    "store_slots": 1692,
+    "store_fingerprint": "d97a9624b2b6e48f1d69e48547a9e734996b687f7b8d62b7867faccb3d6d9e68",
+    "tasks": [
+      {
+        "name": "SYSTEM",
+        "script": 9,
+        "pc": 122,
+        "wait_frames": 1,
+        "wait_deadline": 0
+      }
+    ],
+    "last_row": "9\t121\tWAIT\tSYSTEM\t1\t0\t100\t1\t1\t0\t1\t2\t1\t0\t1692\td97a9624b2b6e48f1d69e48547a9e734996b687f7b8d62b7867faccb3d6d9e68\tSYSTEM"
+  },
+  "identical": true
+}

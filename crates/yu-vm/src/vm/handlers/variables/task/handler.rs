@@ -130,6 +130,9 @@ impl Vm {
         let decoded_sid = decoded.as_ref().and_then(|(_, sid)| *sid);
         match label {
             Some(label) => {
+                if target_id != task.id || label.script_id as u32 != st.script_id {
+                    self.ensure_script(label.script_id as u32)?;
+                }
                 let seed = TaskSeed {
                     id: target_id,
                     script_id: label.script_id as u32,
@@ -169,7 +172,6 @@ impl Vm {
                     main: false,
                 });
                 self.push_effect(Effect::SpawnTask(seed));
-                self.push_effect(Effect::RequestExtraFrame);
             }
             None => {
                 if let (Some(sp), Some(sid)) = (decoded_pos.take(), decoded_sid) {

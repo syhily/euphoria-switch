@@ -48,11 +48,17 @@ impl VariableStore {
                 text.clear();
             }
         }
+        self.mark_dirty_id(VarRef::new(crate::value::VarSpace::At, ids[0]));
+        self.mark_dirty_id(VarRef::new(crate::value::VarSpace::At, ids[1]));
+        self.mark_dirty_id(VarRef::new(crate::value::VarSpace::At, ids[2]));
+        self.mark_dirty_id(VarRef::new(crate::value::VarSpace::Dollar, ids[3]));
+        self.mark_dirty_id(VarRef::new(crate::value::VarSpace::At, row));
         self.generation = self.generation.wrapping_add(4 * rows as u64);
         true
     }
 
     pub fn transfer_row(&mut self, src: VarRef, src_row: usize, dst: VarRef, dst_row: usize, count: usize) -> bool {
+        self.mark_dirty_id(dst);
         if src.space != dst.space || count == 0 {
             return false;
         }
@@ -140,6 +146,9 @@ impl VariableStore {
             }
         }
         let writes = rows as u64 * (2 + (arrays.len() as u64 + 1) * count as u64);
+        for &id in arrays {
+            self.mark_dirty_id(id);
+        }
         self.generation = self.generation.wrapping_add(writes - 3);
         for (id, value) in indices.into_iter().zip([first, first + 1, end - 1]) {
             self.write_scalar_int_op(id, 0, value as i64);
@@ -186,6 +195,9 @@ impl VariableStore {
                 unreachable!()
             };
             values.copy_within(src * width + start..src * width + end, dst * width + start);
+        }
+        for &var in arrays {
+            self.mark_dirty_id(var);
         }
         self.generation = self
             .generation

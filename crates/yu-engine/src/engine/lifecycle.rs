@@ -41,6 +41,38 @@ impl Engine {
         self.vm.as_mut().map(|vm| vm.write_variable(var, indices, value))
     }
 
+    pub fn set_vm_compact_trace(&mut self, path: Option<&std::path::Path>, excluded_slots: &[u16]) {
+        if let Some(vm) = self.vm.as_mut() {
+            vm.set_compact_command_trace(path, excluded_slots.to_vec());
+        }
+    }
+
+    pub fn vm_compact_trace_summary(&self) -> (u64, String) {
+        self.vm
+            .as_ref()
+            .map_or((0, String::new()), |vm| vm.compact_command_trace_summary())
+    }
+
+    pub fn vm_task_debug_json(&self) -> Option<String> {
+        let vm = self.vm.as_ref()?;
+        let mut out = String::from("[");
+        for (i, n) in vm.scheduler().nodes().iter().enumerate() {
+            if i > 0 {
+                out.push(',');
+            }
+            out.push_str(&format!(
+                "{{\"name\":{:?},\"script\":{},\"pc\":{},\"wait_frames\":{},\"deadline_ms\":{},\"priority\":{},\"enabled\":{},\"active\":{},\"finished\":{}}}",
+                n.id, n.script_id, n.pc, n.wait_frames, n.deadline_ms.unwrap_or(0), n.priority, n.enabled, n.active, n.finished
+            ));
+        }
+        out.push(']');
+        Some(out)
+    }
+
+    pub fn vm_store_text(&self) -> String {
+        self.vm.as_ref().map_or_else(String::new, |vm| vm.store().store_text())
+    }
+
     #[must_use]
     pub fn lifecycle(&self) -> Lifecycle {
         if self.exited {

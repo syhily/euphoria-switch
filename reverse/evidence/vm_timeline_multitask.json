@@ -1,0 +1,160 @@
+{
+  "scenario": "boot-title",
+  "coverage": {
+    "input_timer_timeline": true,
+    "later_multi_task_graph": true,
+    "budget_commands": 3000000,
+    "logical_frames_compared": 7,
+    "timeline_tsv": "1\tcursor\t150\t120\n1\tdown\tMOUSE_L\t1\n2\tup\tMOUSE_L\t1\n2\tcursor\t480\t360\n2\tdown\tKEY_SPACE\t1\n3\tup\tKEY_SPACE\t1\n3\tdown\tKEY_ENTER\t1\n3\tup\tKEY_ENTER\t1\n4\tcursor\t600\t200\n4\tpulse\tKEY_CTRL\t1\n4\tdown\tMOUSE_R\t1\n5\tup\tMOUSE_R\t1\n5\tdown\tKEY_A\t1\n6\tup\tKEY_A\t1\n",
+    "clock_step_ms": 16
+  },
+  "commands": 3000000,
+  "chain_sha256": "21d6edab430a56018e40fbf8bc516d47a7c40bce1a82fae23f8bd063aaf64a58",
+  "store_slots": 1842,
+  "store_fingerprint": "f3841550ae8630e9437e7e490988799750e2ecaa961640a0cee1ba11d60e7b92",
+  "store_full_snapshot_parity": {
+    "frame5_boundary_commands": 2821855,
+    "frame5_store_sha256_excl_1146": {
+      "port": "186f51e81047364fd4673b551f361c97f68de9ae4af3b9461e7606ba4f296f94",
+      "sdk": "186f51e81047364fd4673b551f361c97f68de9ae4af3b9461e7606ba4f296f94",
+      "game": "186f51e81047364fd4673b551f361c97f68de9ae4af3b9461e7606ba4f296f94",
+      "identical": true
+    },
+    "at_3m_port_store_sha256_excl_1146": "92611ceb3f849a3a282d283770fe97cb057a6e5abd0632e4e6e5f363322a5fa8",
+    "at_3m_port_slots_excl_1146": 1841,
+    "at_3m_port_store_fingerprint_excl_1146": "f3841550ae8630e9437e7e490988799750e2ecaa961640a0cee1ba11d60e7b92",
+    "at_3m_store_fingerprint_matches_last_trace_row": true,
+    "identical": true
+  },
+  "excluded_store_slots": [
+    1146
+  ],
+  "excluded_store_slot_reason": "Slot 1146 caches MATH POW(10,15..18) computed by the binary's static Borland x87 pow (10^15=1000000000000003.5) vs host f64 powf; SDK and game produce identical values for 1146. All other store slots are compared per command.",
+  "task_counts": {
+    "SYSTEM": 2813707,
+    "es.IDSubTask": 1049,
+    "es.IDSubTask2": 16642,
+    "es.IDBtnTask": 2733,
+    "es.ScenarioScript": 165869
+  },
+  "task_first": {
+    "SYSTEM": {
+      "command_index": 1,
+      "script": 112,
+      "pc": 0,
+      "name": "GO",
+      "now_ms": 0
+    },
+    "es.IDSubTask": {
+      "command_index": 2804231,
+      "script": 18,
+      "pc": 195,
+      "name": "LOOP",
+      "now_ms": 64
+    },
+    "es.IDSubTask2": {
+      "command_index": 2804606,
+      "script": 18,
+      "pc": 279,
+      "name": "LOOP",
+      "now_ms": 64
+    },
+    "es.IDBtnTask": {
+      "command_index": 2821856,
+      "script": 18,
+      "pc": 188,
+      "name": "LOOP",
+      "now_ms": 96
+    },
+    "es.ScenarioScript": {
+      "command_index": 2834132,
+      "script": 19,
+      "pc": 0,
+      "name": "GOSUB",
+      "now_ms": 96
+    }
+  },
+  "task_switches": 10,
+  "now_ms_counts": {
+    "0": 1920692,
+    "16": 8338,
+    "32": 4,
+    "48": 875196,
+    "64": 8696,
+    "80": 8929,
+    "96": 178145
+  },
+  "max_depths": [
+    13,
+    5,
+    10
+  ],
+  "final_tasks": [
+    "SYSTEM",
+    "es.IDBtnTask",
+    "es.IDSubTask",
+    "es.IDSubTask2",
+    "es.ScenarioScript"
+  ],
+  "unmatched_rows": [],
+  "frames_summary": [
+    {
+      "frame": 0,
+      "commands": 1920692,
+      "chain_sha256": "4517df8b4f309ecd71e2d73f7bfad6885a02cbff125f8565314bf4a17e5e7a1f",
+      "slots": 1692
+    },
+    {
+      "frame": 1,
+      "commands": 1929030,
+      "chain_sha256": "c939f549ae1f623b33cef18ff3431a3a624ac2fcf3570b0743ff527ca989adf4",
+      "slots": 1722
+    },
+    {
+      "frame": 2,
+      "commands": 1929034,
+      "chain_sha256": "0665ba4b8a6653ebb388655fe5aff5125b0a2f0904aa63505e845bb56538f6d9",
+      "slots": 1722
+    },
+    {
+      "frame": 3,
+      "commands": 2804230,
+      "chain_sha256": "ab2ab821507f2aa248fb71f6c99608b252d4c527d6f294d6517bf479844e130d",
+      "slots": 1790
+    },
+    {
+      "frame": 4,
+      "commands": 2812926,
+      "chain_sha256": "6842882ae779a8fd9a87a59216e0d4596bdf7322ef0a3fe8df0394d73738684f",
+      "slots": 1793
+    },
+    {
+      "frame": 5,
+      "commands": 2821855,
+      "chain_sha256": "509aa62e94dbc571ba705a21a05b46febc66291a3ef8ced14e52c265cde18ae6",
+      "slots": 1801
+    },
+    {
+      "frame": 6,
+      "commands": 3000000,
+      "chain_sha256": "21d6edab430a56018e40fbf8bc516d47a7c40bce1a82fae23f8bd063aaf64a58",
+      "slots": 1842
+    }
+  ],
+  "port": {
+    "chain_sha256": "21d6edab430a56018e40fbf8bc516d47a7c40bce1a82fae23f8bd063aaf64a58",
+    "store_fingerprint": "f3841550ae8630e9437e7e490988799750e2ecaa961640a0cee1ba11d60e7b92",
+    "trace_sha256": "343db1798bdab18df7a859426dcbb51271461fb9418e0057b2f71d0c0a8b9896"
+  },
+  "unicorn": {
+    "chain_sha256": "21d6edab430a56018e40fbf8bc516d47a7c40bce1a82fae23f8bd063aaf64a58",
+    "store_fingerprint": "f3841550ae8630e9437e7e490988799750e2ecaa961640a0cee1ba11d60e7b92",
+    "trace_sha256": "343db1798bdab18df7a859426dcbb51271461fb9418e0057b2f71d0c0a8b9896"
+  },
+  "game": {
+    "chain_sha256": "21d6edab430a56018e40fbf8bc516d47a7c40bce1a82fae23f8bd063aaf64a58",
+    "store_fingerprint": "f3841550ae8630e9437e7e490988799750e2ecaa961640a0cee1ba11d60e7b92",
+    "trace_sha256": "343db1798bdab18df7a859426dcbb51271461fb9418e0057b2f71d0c0a8b9896"
+  },
+  "identical": true
+}

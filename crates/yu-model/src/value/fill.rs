@@ -21,7 +21,7 @@ impl VariableStore {
         }
         slot.fill_int_range(start, end, value);
         slot.note_write(end);
-        self.bump();
+        self.bump(r);
         true
     }
 
@@ -40,7 +40,7 @@ impl VariableStore {
         }
         slot.fill_str_range(start, end, bytes);
         slot.note_write(end);
-        self.bump();
+        self.bump(r);
         true
     }
 
@@ -63,7 +63,7 @@ impl VariableStore {
             return false;
         }
         slot.fill_int_range(base + start, base + end, value);
-        self.bump();
+        self.bump(r);
         true
     }
 
@@ -86,7 +86,7 @@ impl VariableStore {
             return false;
         }
         slot.fill_str_range(base + start, base + end, bytes);
-        self.bump();
+        self.bump(r);
         true
     }
 
@@ -105,7 +105,7 @@ impl VariableStore {
             }
             _ => return false,
         }
-        self.bump();
+        self.bump(r);
         true
     }
 
@@ -128,7 +128,7 @@ impl VariableStore {
             if !slot.is_scalar() || slot.ty != ElemType::Str {
                 return false;
             }
-            self.bump();
+            self.bump(dst);
             return true;
         }
         let (dst_slot, src_slot) = if d_idx < s_idx {
@@ -162,7 +162,7 @@ impl VariableStore {
         };
         dst_bytes.clear();
         dst_bytes.extend_from_slice(src_bytes);
-        self.bump();
+        self.bump(dst);
         true
     }
 }

@@ -149,7 +149,18 @@ pub(crate) fn init_renderer_and_fonts(
             }
         }
     }
-    {
+    if let Ok(override_list) = std::env::var("EUPHORIA_FONT_FAMILIES") {
+        let families: Vec<Vec<u8>> = override_list
+            .split(';')
+            .filter(|s| !s.is_empty())
+            .filter_map(|s| yu_format::Codec::Cp932.encode(s, b"fontinfo-env").ok())
+            .collect();
+        let default_name = families.first().cloned();
+        let engine_families = families.clone();
+        let mut state = state.borrow_mut();
+        state.set_font_families(families);
+        state.set_font_selection_meta(default_name, engine_families);
+    } else {
         let families = renderer.font_families();
         let default_name = renderer.host_default_cp932();
         let mut engine_families = renderer.engine_default_names_cp932();

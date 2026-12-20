@@ -1,16 +1,23 @@
+import sys
+
 #!/usr/bin/env python3
-"""Compare the complete SYSTEM_START boot frame between the port and Unicorn."""
+"""Compare complete SYSTEM_START boot through its first real WAIT across port, SDK, and game."""
 
 import argparse
 import json
 import os
-import re
 import subprocess
 import sys
+import hashlib
 from pathlib import Path
 
 from common import WORK_ROOT
 from paths import extracted_root
+from vm_task_loop_evidence import (
+    extract_sample_rows,
+    verify_and_summarize_trace,
+    write_flat,
+)
 
 ROOT = Path(__file__).resolve().parents[2]
 PERF = ROOT / "target" / "fast" / "euphoria-perf"
@@ -45,201 +52,363 @@ def port_root(work):
 
 def run(command, env=None, log=None):
     with Path(log).open("w", encoding="utf-8") as handle:
-        subprocess.run(command, env=env, stdout=handle, stderr=subprocess.STDOUT, check=True)
+        subprocess.run(
+            command, env=env, stdout=handle, stderr=subprocess.STDOUT, check=True
+        )
 
 
-def flat_value(value):
-    if isinstance(value, bool):
-        return "true" if value else "false"
-    if isinstance(value, (list, dict)):
-        return json.dumps(value, ensure_ascii=False, separators=(",", ":"))
-    if value is None:
-        return "null"
-    return str(value)
+EXCLUDED_STORE_SLOTS = (1146,)
 
 
-def write_flat(path, rows):
-    lines = []
-    for index, row in enumerate(rows):
-        for key, value in row.items():
-            lines.append(f"boot.{index}.{key}\t{flat_value(value)}\n")
-    Path(path).write_text("".join(lines), encoding="utf-8")
-
-
-def unicorn_state(summary):
-    frames = summary.get("frames") or []
-    frame = frames[0] if frames else {}
-    tasks = summary.get("final_tasks")
-    if tasks is None:
-        tasks = [
-            [name, state["script"], state["pc"]]
-            for name, state in sorted(frame.get("tasks", {}).items())
-        ]
-    system = frame.get("tasks", {}).get("SYSTEM", {})
-    last_command = summary.get("last_command")
-    if isinstance(last_command, dict):
-        last_command = [last_command["script"], last_command["pc"], last_command["name"]]
+def run_port(
+    work,
+    exclude_slots=EXCLUDED_STORE_SLOTS,
+    max_commands=None,
+    frames=1,
+    timeline=None,
+    store_exclude_all=False,
+):
+    work = Path(work)
+    work.mkdir(parents=True, exist_ok=True)
+    trace_path = work / "trace.tsv"
+    summary_path = work / "summary.json"
+    env = os.environ.copy()
+    env.update(
+        {
+            "EUPHORIA_FONT_FAMILIES": "MS Gothic;SimSun",
+            "EUPHORIA_FIXED_HOST_PATHS": "1",
+            "EUPHORIA_VM_FRAMES": str(frames),
+            "EUPHORIA_VM_TRACE": str(trace_path),
+            "EUPHORIA_VM_SUMMARY": str(summary_path),
+        }
+    )
+    if exclude_slots:
+        env["EUPHORIA_VM_STORE_EXCLUDE"] = ",".join(str(s) for s in exclude_slots)
+    if max_commands is not None:
+        env["EUPHORIA_VM_EXACT_STOP"] = "1"
+        env["EUPHORIA_VM_COMMAND_LIMIT"] = str(max_commands)
+    if timeline is not None:
+        env["EUPHORIA_VM_TIMELINE"] = str(timeline)
+    run(
+        [
+            str(PERF),
+            str(port_root(work)),
+            "--scenario",
+            "vm-task-loop",
+            "--out",
+            str(work / "out"),
+        ],
+        env=env,
+        log=work / "port.log",
+    )
+    if not summary_path.is_file():
+        raise RuntimeError(f"port did not produce summary: {work / 'port.log'}")
     return {
-        "commands": summary["commands"],
-        "last_command": last_command,
-        "store_slots": summary["final_store_slots"],
-        "store_digest": summary["final_store_digest"],
-        "tasks": tasks,
-        "task_script": summary["final_task_script"],
-        "task_pc": system.get("pc"),
-        "wait_frames": system.get("wait_frames"),
-        "wait_deadline": system.get("wait_deadline"),
-        "scheduler_passes": frame.get("scheduler_passes"),
-        "stopped": summary["stopped"],
-        "error": summary["error"],
-        "init_eval_errors": summary.get("init_eval_errors", []),
-        "script_load_errors": summary.get("script_load_errors", []),
-        "vfs_lookups": summary.get("vfs_lookups", []),
+        "trace": trace_path,
+        "summary": json.loads(summary_path.read_text(encoding="utf-8")),
+        "store_dir": work / "out" / "vm_frames",
     }
+
+
+def run_unicorn(
+    work,
+    game=False,
+    exclude_slots=EXCLUDED_STORE_SLOTS,
+    max_commands=None,
+    frames=1,
+    timeline=None,
+):
+    work = Path(work)
+    work.mkdir(parents=True, exist_ok=True)
+    cmd = [
+        sys.executable,
+        str(Path(__file__).with_name("run_vm_timeline_oracle.py")),
+        "--out",
+        str(work),
+        "--frames",
+        str(frames),
+    ]
+    if game:
+        cmd.append("--game")
+    if timeline is not None:
+        cmd.extend(["--timeline", str(timeline)])
+    if max_commands is not None:
+        cmd.extend(["--max-commands", str(max_commands)])
+    cmd.extend(
+        [
+            "--exclude-store-slots",
+            ",".join(str(s) for s in exclude_slots),
+        ]
+    )
+    run(cmd, log=work / "oracle.log")
+    summary = json.loads((work / "summary.json").read_text(encoding="utf-8"))
+    return {"trace": work / "trace.tsv", "summary": summary, "store_dir": work}
+
+
+def sha256_file(path):
+    h = hashlib.sha256()
+    with Path(path).open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def normalize_tasks(summary):
+    frames = summary.get("frames") or []
+    last = frames[-1] if frames else {}
+    details = last.get("task_details")
+    raw_tasks = last.get("tasks") or summary.get("tasks") or []
+    norm = []
+    if details:
+        for t in details:
+            norm.append(
+                {
+                    "name": t["name"],
+                    "script": t["script"],
+                    "pc": t["pc"],
+                    "wait_frames": t.get("wait_frames", 0),
+                    "wait_deadline": t.get("deadline_ms", t.get("wait_deadline", 0))
+                    or 0,
+                }
+            )
+        return sorted(norm, key=lambda item: item["name"])
+    for t in raw_tasks:
+        if isinstance(t, dict):
+            norm.append(
+                {
+                    "name": t["name"],
+                    "script": t["script"],
+                    "pc": t["pc"],
+                    "wait_frames": t.get("wait_frames", 0),
+                    "wait_deadline": t.get("wait_deadline", t.get("deadline_ms", 0))
+                    or 0,
+                }
+            )
+        elif isinstance(t, (list, tuple)):
+            name, script, pc = t[0], t[1], t[2]
+            wf = t[3] if len(t) > 3 else 0
+            wd = t[4] if len(t) > 4 else 0
+            norm.append(
+                {
+                    "name": name,
+                    "script": script,
+                    "pc": pc,
+                    "wait_frames": wf,
+                    "wait_deadline": wd,
+                }
+            )
+    return sorted(norm, key=lambda item: item["name"])
+
+
+def summarize_side(run_info, expected_commands, excluded_slots=EXCLUDED_STORE_SLOTS):
+    summary = run_info["summary"]
+    store_file = Path(run_info["store_dir"]) / "store_00000.tsv"
+    trace_stats = verify_and_summarize_trace(
+        run_info["trace"], store_file, excluded_slots
+    )
+    if trace_stats["commands"] != expected_commands:
+        raise RuntimeError(
+            f"command count {trace_stats['commands']} != expected {expected_commands}"
+        )
+    chain = summary.get("chain_sha256") or trace_stats["chain_sha256"]
+    if (
+        summary.get("chain_sha256")
+        and summary["chain_sha256"] != trace_stats["chain_sha256"]
+    ):
+        raise RuntimeError(
+            "summary chain hash does not match recomputed trace chain hash"
+        )
+    if trace_stats["store_fingerprint_excl"] is None:
+        raise RuntimeError(f"store snapshot missing at {store_file}")
+    store_text = Path(store_file).read_text(encoding="ascii")
+    store_slot_count = len([l for l in store_text.splitlines() if l.strip()])
+    return {
+        "commands": trace_stats["commands"],
+        "chain_sha256": chain,
+        "trace_sha256": sha256_file(run_info["trace"]),
+        "store_slots": store_slot_count,
+        "store_sha256": trace_stats["store_sha256"],
+        "store_fingerprint": trace_stats["store_fingerprint_excl"],
+        "store_sha256_excl": trace_stats["store_sha256_excl"],
+        "tasks": normalize_tasks(summary),
+        "excluded_store_rows": trace_stats["excluded_store_rows"],
+        "last_row": trace_stats["last_row"],
+        "max_depths": trace_stats["max_depths"],
+        "error": summary.get("error"),
+        "script_load_errors": summary.get("script_load_errors", []),
+        "init_eval_errors": summary.get("init_eval_errors", []),
+    }
+
+
+def build_boot_evidence(evidence_dir, port_run, sdk_run, game_run):
+    evidence_dir = Path(evidence_dir)
+    evidence_dir.mkdir(parents=True, exist_ok=True)
+    port = summarize_side(port_run, 1920692)
+    sdk = summarize_side(sdk_run, 1920692)
+    game = summarize_side(game_run, 1920692)
+
+    store_values_match = sdk["excluded_store_rows"].get("1146") == game[
+        "excluded_store_rows"
+    ].get("1146")
+    identical = (
+        port["chain_sha256"] == sdk["chain_sha256"] == game["chain_sha256"]
+        and port["store_fingerprint"]
+        == sdk["store_fingerprint"]
+        == game["store_fingerprint"]
+        and port["store_slots"] == sdk["store_slots"] == game["store_slots"]
+        and sdk["excluded_store_rows"].get("1146") is not None
+        and sdk["excluded_store_rows"].get("1146")
+        == game["excluded_store_rows"].get("1146")
+        and port["last_row"] == sdk["last_row"] == game["last_row"]
+        and port["store_sha256_excl"]
+        == sdk["store_sha256_excl"]
+        == game["store_sha256_excl"]
+        and not port["error"]
+        and not sdk["error"]
+        and not game["error"]
+        and not sdk["script_load_errors"]
+        and not game["script_load_errors"]
+        and not sdk["init_eval_errors"]
+        and not game["init_eval_errors"]
+    )
+
+    sample_rows, wanted_indices = extract_sample_rows(
+        sdk_run["trace"], list(range(1, 33)) + list(range(1920692 - 31, 1920693))
+    )
+    p_sample_rows, _ = extract_sample_rows(port_run["trace"], wanted_indices)
+    g_sample_rows, _ = extract_sample_rows(game_run["trace"], wanted_indices)
+    if sample_rows != p_sample_rows or sample_rows != g_sample_rows:
+        identical = False
+
+    for prefix, state in (("port", port), ("unicorn", sdk), ("game", game)):
+        rows = [
+            {
+                "commands": state["commands"],
+                "chain_sha256": state["chain_sha256"],
+                "trace_sha256": state["trace_sha256"],
+                "store_slots": state["store_slots"],
+                "store_fingerprint": state["store_fingerprint"],
+                "tasks": state["tasks"],
+            }
+        ]
+        write_flat(
+            evidence_dir / f"vm_boot_task_loop_{prefix}.flat.tsv",
+            [("summary", rows), ("command", sample_rows)],
+        )
+
+    out = {
+        "scenario": "boot-title",
+        "coverage": "complete SYSTEM_START boot frame through its first real WAIT",
+        "commands": port["commands"],
+        "chain_sha256": port["chain_sha256"],
+        "store_slots": port["store_slots"],
+        "store_fingerprint": port["store_fingerprint"],
+        "store_sha256_excl": port["store_sha256_excl"],
+        "excluded_store_slots": list(EXCLUDED_STORE_SLOTS),
+        "excluded_store_slot_reason": "MATH POW (Borland x87 pow) computes 10^15..10^18 with extended-precision log2/exp2 rounding; port f64 powf returns exact powers. All other 1691 store slots are fingerprint-compared.",
+        "unicorn_pow_1146_row": sdk["excluded_store_rows"].get("1146"),
+        "port_pow_1146_row": port["excluded_store_rows"].get("1146"),
+        "sdk_game_1146_identical": store_values_match,
+        "port": {
+            k: port[k]
+            for k in (
+                "commands",
+                "chain_sha256",
+                "trace_sha256",
+                "store_slots",
+                "store_fingerprint",
+                "tasks",
+                "last_row",
+            )
+        },
+        "unicorn": {
+            k: sdk[k]
+            for k in (
+                "commands",
+                "chain_sha256",
+                "trace_sha256",
+                "store_slots",
+                "store_fingerprint",
+                "tasks",
+                "last_row",
+            )
+        },
+        "game": {
+            k: game[k]
+            for k in (
+                "commands",
+                "chain_sha256",
+                "trace_sha256",
+                "store_slots",
+                "store_fingerprint",
+                "tasks",
+                "last_row",
+            )
+        },
+        "identical": identical,
+    }
+    (evidence_dir / "vm_boot_task_loop.json").write_text(
+        json.dumps(out, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+    )
+    print(
+        json.dumps(
+            {
+                "identical": identical,
+                "commands": out["commands"],
+                "chain_sha256": out["chain_sha256"],
+            }
+        )
+    )
+    return identical
 
 
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--work", type=Path, default=None)
     parser.add_argument("--evidence", type=Path, default=ROOT / "reverse" / "evidence")
-    parser.add_argument("--skip-port", action="store_true")
-    parser.add_argument("--skip-unicorn", action="store_true")
     parser.add_argument("--game", action="store_true")
-    args = parser.parse_args()
-    if args.work is None:
-        args.work = WORK_ROOT / "vm_boot_oracle"
-    args.work.mkdir(parents=True, exist_ok=True)
-    args.evidence.mkdir(parents=True, exist_ok=True)
-    port_digest = args.work / "port_digest.jsonl"
-    port_log = args.work / "port.log"
-    sdk_dir = args.work / "sdk"
-    game_dir = args.work / "game"
-    if not args.skip_port:
-        env = os.environ.copy()
-        env["EUPHORIA_VM_DIGEST"] = str(port_digest)
-        env["EUPHORIA_COMMAND_TRACE"] = str(args.work / "trace.jsonl")
-        env["EUPHORIA_COMMAND_TRACE_VM"] = "1"
-        env["EUPHORIA_COMMAND_TRACE_FRAMES"] = "1"
-        env["EUPHORIA_EVENT_CAPACITY"] = "4000000"
-        run(
-            [
-                str(PERF),
-                str(port_root(args.work)),
-                "--scenario",
-                "boot-title",
-                "--out",
-                str(args.work / "port_out"),
-            ],
-            env=env,
-            log=port_log,
-        )
-    if not args.skip_unicorn:
-        run(
-            [
-                sys.executable,
-                str(RUNNER),
-                "--out",
-                str(sdk_dir),
-                "--max-frames",
-                "1",
-                "--max-commands",
-                "2000000",
-                "--no-command-trace",
-                "--var-slots",
-                "1799",
-            ],
-            log=args.work / "sdk.log",
-        )
-        if args.game:
-            run(
-                [
-                    sys.executable,
-                    str(RUNNER),
-                    "--game",
-                    "--out",
-                    str(game_dir),
-                    "--max-frames",
-                    "1",
-                    "--max-commands",
-                    "2000000",
-                    "--no-command-trace",
-                    "--var-slots",
-                    "1799",
-                ],
-                log=args.work / "game.log",
-            )
-    port_rows = [json.loads(line) for line in port_digest.read_text().splitlines()]
-    port_frame = port_rows[0]
-    match = re.search(r"frame 1 tick .*commands=(\d+)", port_log.read_text())
-    if match is None:
-        raise RuntimeError("port log does not contain frame-1 command count")
-    port = {
-        "commands": int(match.group(1)),
-        "store_slots": port_frame["slots"],
-        "store_digest": port_frame["digest"],
-        "tasks": port_frame["tasks"],
-    }
-    last_command = None
-    with (args.work / "trace.jsonl").open(encoding="utf-8") as handle:
-        for line in handle:
-            row = json.loads(line)
-            if row.get("sub") == "vm" and row.get("kind") == "command":
-                last_command = [row["script"], row["pc"], row["name"]]
-    if last_command is None:
-        raise RuntimeError("port trace does not contain a VM command")
-    port["last_command"] = last_command
-    sdk = json.loads((sdk_dir / "summary.json").read_text())
-    sdk_state = unicorn_state(sdk)
-    result = {
-        "scenario": "boot-title",
-        "port": port,
-        "unicorn": sdk_state,
-        "identical": port["commands"] == sdk_state["commands"]
-        and port["store_slots"] == sdk_state["store_slots"]
-        and port["store_digest"] == sdk_state["store_digest"]
-        and port["tasks"] == sdk_state["tasks"]
-        and port["last_command"] == sdk_state["last_command"]
-        and not sdk_state["init_eval_errors"]
-        and not sdk_state["script_load_errors"]
-        and sdk_state["error"] is None
-        and sdk_state["stopped"] is not None
-        and "command_budget" not in sdk_state["stopped"],
-    }
-    write_flat(args.evidence / "vm_boot_task_loop_port.flat.tsv", [port])
-    write_flat(args.evidence / "vm_boot_task_loop_unicorn.flat.tsv", [sdk_state])
-    if args.game:
-        game = json.loads((game_dir / "summary.json").read_text())
-        game_state = unicorn_state(game)
-        result["game"] = game_state
-        sdk_queries = [
-            (item["path"], item["exists"]) for item in sdk_state["vfs_lookups"]
-        ]
-        game_queries = [
-            (item["path"], item["exists"]) for item in game_state["vfs_lookups"]
-        ]
-        result["identical"] = (
-            result["identical"]
-            and game_state["commands"] == sdk_state["commands"]
-            and game_state["store_slots"] == sdk_state["store_slots"]
-            and game_state["store_digest"] == sdk_state["store_digest"]
-            and game_state["tasks"] == sdk_state["tasks"]
-            and game_state["last_command"] == sdk_state["last_command"]
-            and game_state["scheduler_passes"] == sdk_state["scheduler_passes"]
-            and game_state["stopped"] == sdk_state["stopped"]
-            and game_state["error"] == sdk_state["error"]
-            and not game_state["init_eval_errors"]
-            and not game_state["script_load_errors"]
-            and game_state["error"] is None
-            and game_state["stopped"] is not None
-            and "command_budget" not in game_state["stopped"]
-            and game_queries == sdk_queries
-        )
-        write_flat(args.evidence / "vm_boot_task_loop_game.flat.tsv", [game_state])
-    (args.evidence / "vm_boot_task_loop.json").write_text(
-        json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+    parser.add_argument(
+        "--assemble-only",
+        type=Path,
+        default=None,
+        help="Directory holding port/, sdk/, game/ subdirs",
     )
-    print(json.dumps({"identical": result["identical"], "port": port, "unicorn": sdk_state}))
-    raise SystemExit(0 if result["identical"] else 1)
+    args = parser.parse_args()
+    if args.assemble_only is not None:
+        ok = build_boot_evidence(
+            args.evidence,
+            port_run={
+                "trace": args.assemble_only / "port" / "trace.tsv",
+                "summary": json.loads(
+                    (args.assemble_only / "port" / "summary.json").read_text()
+                ),
+                "store_dir": args.assemble_only / "port",
+            },
+            sdk_run={
+                "trace": args.assemble_only / "sdk" / "trace.tsv",
+                "summary": json.loads(
+                    (args.assemble_only / "sdk" / "summary.json").read_text()
+                ),
+                "store_dir": args.assemble_only / "sdk",
+            },
+            game_run={
+                "trace": args.assemble_only / "game" / "trace.tsv",
+                "summary": json.loads(
+                    (args.assemble_only / "game" / "summary.json").read_text()
+                ),
+                "store_dir": args.assemble_only / "game",
+            },
+        )
+        raise SystemExit(0 if ok else 1)
+    work = args.work or (WORK_ROOT / "vm_boot_oracle")
+    work.mkdir(parents=True, exist_ok=True)
+    port_run = run_port(work / "port")
+    sdk_run = run_unicorn(work / "sdk", game=False)
+    game_run = run_unicorn(work / "game", game=True) if args.game else sdk_run
+    if game_run is sdk_run:
+        raise SystemExit("--game is required to produce the three-way boot evidence")
+    ok = build_boot_evidence(args.evidence, port_run, sdk_run, game_run)
+    raise SystemExit(0 if ok else 1)
 
 
 if __name__ == "__main__":

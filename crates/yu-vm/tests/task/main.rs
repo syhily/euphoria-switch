@@ -1,3 +1,4 @@
+mod full_coverage;
 mod loop_vectors;
 mod profile;
 mod scheduler_seed;

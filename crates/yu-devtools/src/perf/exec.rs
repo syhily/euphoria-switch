@@ -113,8 +113,12 @@ pub(super) fn run_scenario(root: &Path, def: &Scenario, opts: &Options) -> Scena
         renderer.set_render_timing(opts.render_profile);
     }
     let mut result = ScenarioResult::new(def.name);
-    for def in &def.steps {
-        run_action(&mut engine, def, &mut result, opts);
+    if def.name == super::scenario::VM_TASK_LOOP_NAME {
+        run_vm_task_loop(&mut engine, opts, &mut result);
+    } else {
+        for def in &def.steps {
+            run_action(&mut engine, def, &mut result, opts);
+        }
     }
     result.wall_s = started.elapsed().as_secs_f64();
     result.aot = engine.aot_stats();
@@ -162,4 +166,144 @@ pub(super) fn run_scenario(root: &Path, def: &Scenario, opts: &Options) -> Scena
         );
     }
     result
+}
+
+fn run_vm_task_loop(engine: &mut Engine, opts: &Options, result: &mut ScenarioResult) {
+    use std::collections::BTreeMap;
+    use std::io::Write;
+
+    use super::action::tick_sample;
+    use super::stats::StepStats;
+
+    let frames: u64 = std::env::var("EUPHORIA_VM_FRAMES")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(1);
+    let excluded: Vec<u16> = std::env::var("EUPHORIA_VM_STORE_EXCLUDE").map_or_else(
+        |_| Vec::new(),
+        |s| s.split(',').filter_map(|p| p.trim().parse().ok()).collect(),
+    );
+    if std::env::var_os("EUPHORIA_VM_NO_CMD_TRACE").is_none() {
+        let trace_path = std::env::var_os("EUPHORIA_VM_TRACE")
+            .map_or_else(|| opts.out.join("vm_trace.jsonl"), std::path::PathBuf::from);
+        engine.set_vm_compact_trace(Some(&trace_path), &excluded);
+    }
+
+    let mut timeline: BTreeMap<u64, Vec<(String, String, String)>> = BTreeMap::new();
+    if let Some(path) = std::env::var_os("EUPHORIA_VM_TIMELINE") {
+        let text = std::fs::read_to_string(path).expect("read VM input timeline");
+        for line in text.lines() {
+            let line = line.trim();
+            if line.is_empty() || line.starts_with('#') {
+                continue;
+            }
+            let cols: Vec<&str> = line.split('\t').collect();
+            let frame: u64 = cols[0].parse().expect("timeline frame number");
+            timeline.entry(frame).or_default().push((
+                cols[1].to_string(),
+                cols.get(2).copied().unwrap_or("").to_string(),
+                cols.get(3).copied().unwrap_or("").to_string(),
+            ));
+        }
+    }
+    let frame_dir = opts.out.join("vm_frames");
+    std::fs::create_dir_all(&frame_dir).expect("create vm_frames directory");
+    let mut frames_meta = Vec::new();
+    let mut stopped_by_limit = false;
+    for frame in 0..frames {
+        if let Some(events) = timeline.get(&frame) {
+            for (op, a, b) in events {
+                match op.as_str() {
+                    "cursor" => {
+                        let x: i64 = a.parse().expect("cursor x");
+                        let y: i64 = b.parse().expect("cursor y");
+                        engine.set_cursor(x, y);
+                    }
+                    "down" => engine.set_input(a, true),
+                    "up" => engine.set_input(a, false),
+                    "pulse" => engine.pulse_input(a),
+                    other => panic!("unknown timeline op {other}"),
+                }
+            }
+        }
+        let mut stats = StepStats::new("vm-loop", true, false, frame);
+        tick_sample(engine, &mut stats, result);
+        let tasks = engine.task_positions();
+        let mut tj = String::from("[");
+        for (i, (name, script, pc)) in tasks.iter().enumerate() {
+            if i > 0 {
+                tj.push(',');
+            }
+            tj.push_str(&format!("[{name:?},{script},{pc}]"));
+        }
+        tj.push(']');
+        let last_frame = frame + 1 == frames;
+        if last_frame || std::env::var_os("EUPHORIA_VM_DUMP_EVERY_FRAME").is_some() {
+            let store_text = engine.vm_store_text();
+            std::fs::write(frame_dir.join(format!("store_{frame:05}.tsv")), &store_text)
+                .expect("write frame store text");
+        }
+        let store_text = engine.vm_store_text();
+        let digest = yu_model::sysvar_abi::sha256_hex(store_text.as_bytes());
+        let mut extra = String::from("[");
+        if let Some(tlist) = engine.vm_task_debug_json() {
+            extra = tlist;
+        } else {
+            extra.push(']');
+        }
+        let (trace_count, chain_hex) = engine.vm_compact_trace_summary();
+        let cmd_count = engine
+            .command_hits()
+            .map_or(trace_count, |hits| hits.iter().sum::<u64>());
+        frames_meta.push(format!(
+            "{{\"frame\":{frame},\"commands\":{cmd_count},\"chain_sha256\":\"{chain_hex}\",\"slots\":{},\"store_fingerprint\":\"{}\",\"store_sha256\":\"{digest}\",\"tasks\":{tj},\"task_details\":{extra}}}",
+            store_text.lines().count(),
+            excluded_store_fingerprint(&store_text, &excluded),
+        ));
+        if std::env::var_os("EUPHORIA_VM_EXACT_STOP").is_some()
+            && let Some(limit) = std::env::var("EUPHORIA_VM_COMMAND_LIMIT")
+                .ok()
+                .and_then(|v| v.parse::<u64>().ok())
+            && cmd_count >= limit
+        {
+            std::fs::write(frame_dir.join("store_final.tsv"), &store_text).expect("write final store text");
+            stopped_by_limit = true;
+            break;
+        }
+    }
+    if !stopped_by_limit
+        && let Ok(last_text) =
+            std::fs::read_to_string(frame_dir.join(format!("store_{:05}.tsv", frames.saturating_sub(1))))
+    {
+        std::fs::write(frame_dir.join("store_final.tsv"), last_text).expect("write final store text");
+    }
+    let (count, chain) = engine.vm_compact_trace_summary();
+    engine.set_vm_compact_trace(None, &[]);
+    let out_json = format!(
+        "{{\"commands\":{count},\"chain_sha256\":\"{chain}\",\"frames\":[{}]}}\n",
+        frames_meta.join(",")
+    );
+    let summary_path = std::env::var_os("EUPHORIA_VM_SUMMARY")
+        .map_or_else(|| opts.out.join("vm_summary.json"), std::path::PathBuf::from);
+    let mut file = std::fs::File::create(summary_path).expect("create vm summary");
+    file.write_all(out_json.as_bytes()).expect("write vm summary");
+}
+
+fn excluded_store_fingerprint(store_text: &str, excluded: &[u16]) -> String {
+    let mut fp = [0u8; 32];
+    for line in store_text.lines().filter(|l| !l.is_empty()) {
+        let id: u16 = line
+            .split('\t')
+            .next()
+            .and_then(|v| v.parse().ok())
+            .expect("store row variable id");
+        if excluded.contains(&id) {
+            continue;
+        }
+        let digest = yu_model::sysvar_abi::sha256_digest(line.as_bytes());
+        for i in 0..32 {
+            fp[i] ^= digest[i];
+        }
+    }
+    fp.iter().map(|b| format!("{b:02x}")).collect()
 }

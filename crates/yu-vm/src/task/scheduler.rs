@@ -98,6 +98,9 @@ impl Scheduler {
         self.nodes.iter().find(|n| n.id == id && !n.finished)
     }
 
+    pub fn next_seq(&self) -> u64 {
+        self.next_seq
+    }
     pub fn frame(&self) -> u64 {
         self.frame
     }

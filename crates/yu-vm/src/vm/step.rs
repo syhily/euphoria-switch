@@ -69,7 +69,11 @@ impl Vm {
     #[inline(always)]
     pub(super) fn step_one_fast(&mut self, st: &mut ExecState, task: &mut TaskNode) -> Result<StepOutcome, VmError> {
         if self.command_limit.is_some_and(|limit| self.command_hits.total >= limit) {
-            return Ok(StepOutcome::ExitProgram { restart: false });
+            return Ok(if self.exact_command_stop {
+                StepOutcome::Yield
+            } else {
+                StepOutcome::ExitProgram { restart: false }
+            });
         }
         let script_id = st.script_id;
         let pc = st.pc;
@@ -117,7 +121,11 @@ impl Vm {
 
     pub(super) fn step_one(&mut self, st: &mut ExecState, task: &mut TaskNode) -> Result<StepOutcome, VmError> {
         if self.command_limit.is_some_and(|limit| self.command_hits.total >= limit) {
-            return Ok(StepOutcome::ExitProgram { restart: false });
+            return Ok(if self.exact_command_stop {
+                StepOutcome::Yield
+            } else {
+                StepOutcome::ExitProgram { restart: false }
+            });
         }
         let site = (st.script_id, st.pc);
         let entry = self.op_at(site.0, site.1)?;
@@ -141,7 +149,7 @@ impl Vm {
         }
         let profile_started = sample.then(Instant::now);
 
-        let out = if self.record_events || self.unfused {
+        let out = if self.record_events || self.unfused || self.record_command_state {
             self.step_generic(st, task, site)
         } else {
             let before = self.command_hits.total;

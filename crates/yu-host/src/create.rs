@@ -46,6 +46,9 @@ pub fn create_engine_at(
 ) -> Result<Engine, String> {
     std::fs::create_dir_all(save_root)
         .map_err(|error| format!("failed to create the save directory {}: {error}", save_root.display()))?;
+    if std::env::var_os("EUPHORIA_FIXED_HOST_PATHS").is_some() {
+        std::fs::create_dir_all("/tmp/euphoria-vm-oracle/save").map_err(|error| error.to_string())?;
+    }
     let mut project = Project::discover(data_root, None).map_err(|error| error.to_string())?;
     if let Some(patch_root) = patch_root {
         project.set_patch_root(Some(patch_root.to_path_buf()));
@@ -85,6 +88,18 @@ pub fn create_engine_at(
     } else {
         FontChoice::HostFont(0)
     };
+    let fixed_paths = std::env::var_os("EUPHORIA_FIXED_HOST_PATHS").is_some();
+    let save_root = if fixed_paths {
+        Path::new("/tmp/euphoria-vm-oracle/save")
+    } else {
+        save_root
+    };
+    let sys_root = if fixed_paths {
+        Path::new("/tmp/euphoria-vm-oracle/system")
+    } else {
+        data_root
+    };
+    let app_root = save_root;
     let options = EngineOptions {
         backend: if cfg!(target_os = "horizon") || gpu_context.is_some() {
             Backend::Wgpu
@@ -99,10 +114,14 @@ pub fn create_engine_at(
         warm_text: true,
         save_root: Some(save_root.to_path_buf()),
         path_overrides: yu_engine::host_paths::HostPathOverrides {
-            system_path: Some(data_root.to_path_buf()),
-            appdata_path: Some(save_root.to_path_buf()),
-            personal_path: Some(data_root.to_path_buf()),
-            ..Default::default()
+            system_path: Some(sys_root.to_path_buf()),
+            appdata_path: Some(app_root.to_path_buf()),
+            personal_path: Some(sys_root.to_path_buf()),
+            project_path: if fixed_paths {
+                Some(b"/tmp/euphoria-vm-oracle/project/".to_vec())
+            } else {
+                None
+            },
         },
         math3d_position_scale: Some(1.28),
         movie_backend: yu_model::event::MovieBackend::Builtin,
