@@ -327,7 +327,7 @@ generator, reducer, and real follow-up consumption in the same change.
 
 All tests live in `tests/` integration targets (not `--lib`). Run from the repository root; AOT runs
 require `YU_AOT_RS` matching the RomFS, scripts, and translations (regenerate after changes via
-`cargo run --locked -p yu-aot -- game target/yu-native.rs`). Matrix failures and campaign logs go under
+`cargo run --locked -p yu-vm --bin yu-aot -- game target/yu-native.rs`). Matrix failures and campaign logs go under
 `target/render-failures/` and `target/render-campaigns/` (override with `YU_MATRIX_DIR`). Set
 `YU_MATRIX_GPU=1` for GPU comparison on non-fixed tiers.
 
@@ -345,7 +345,7 @@ YU_MATRIX_CYCLES=200000 cargo test --profile fast --locked -p yu-engine --test c
 
 # Game-data smoke / save / lifecycle / normal-runtime parity (in yu-devtools):
 export YU_AOT_RS="$PWD/target/yu-native.rs"
-cargo run --locked -p yu-aot -- game "$YU_AOT_RS"
+cargo run --locked -p yu-vm --bin yu-aot -- game "$YU_AOT_RS"
 cargo test --profile fast --locked -p yu-devtools --test save_roundtrip -- --ignored --test-threads=1
 cargo test --profile fast --locked -p yu-devtools --test resource_lifecycle -- --ignored --nocapture --test-threads=1
 YU_SMOKE_GAME=target/nsp/romfs/game cargo test --profile fast --locked -p yu-devtools --test save_roundtrip --test resource_lifecycle -- --ignored --test-threads=1

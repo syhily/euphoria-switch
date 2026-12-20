@@ -14,23 +14,24 @@ commit is `LIBUAM_COMMIT` in `tools/uam/Dockerfile`.
 ## The committed set
 
 `switch/shaders/manifest.tsv` has one line per stage mapping `SHA-256(generated GLSL)` to its `.dksh`
-filename: 44 stages from the 15 `.wgsl` files in `crates/yu-render/src/wgpu/shaders/`, backed by 28
+filename: 26 stages from the 14 `.wgsl` files in `crates/yu-render/src/wgpu/shaders/`, backed by 26
 distinct `.dksh` files. The runtime hashes the GLSL it generates and reports a miss in
 `sdmc:/switch/euphoria/error.txt`.
 
-Before compiling the game, `tools/build/build.sh` runs `dksh-check` (`yu-shader`, `check` feature).
-It regenerates every stage's GLSL with `naga` (no shader compiler needed) and fails if
-`switch/shaders/` does not contain exactly that manifest and file set:
+Before compiling the game, `tools/build/build.sh` runs `shader-dksh-check` (`yu-render`, `backend-wgpu`
+feature). It regenerates every stage's GLSL with `naga` (no shader compiler needed) and fails if any
+generated stage is missing from `switch/shaders/manifest.tsv` or any listed `.dksh` file is stale:
 
 ```text
-Error: "switch/shaders is out of date: 1 changed shader source file(s) (crates/yu-render/src/wgpu/shaders/lerp.wgsl)
-and 0 stale stage(s); run ./tools/uam/docker-build.sh"
+Error: "switch/shaders is out of date: 1 missing stage(s) (<key>) and 1 stale stage(s); run ./tools/uam/docker-build.sh"
 ```
 
-A stage is one entry point of one variant of a `.wgsl` file, expanded over the override domains in
-`crates/yu-shader/src/stages.rs`. An override declared without a domain there fails the check, so new
-shaders cannot be omitted silently. Regenerate after editing a `.wgsl` file, the GLSL adaptation in
-`crates/yu-shader/src/lib.rs`, `crates/yu-shader/src/stages.rs`, the `naga` version, or `LIBUAM_COMMIT`.
+A stage is one entry point of one pipeline variant. `pipeline_programs()` in
+`crates/yu-render/src/wgpu/shader_specs.rs` enumerates the variants and their override constants
+(e.g. `SRC_MODE` and `OPAQUE_TEX` for `quad`), and `collect_program_stages()` deduplicates them by GLSL
+hash. Per-stage GLSL generation lives in `crates/yu-shader/src/pipeline.rs`. Regenerate after editing a
+`.wgsl` file, `shader_specs.rs`, `crates/yu-shader/src/lib.rs` or `pipeline.rs`, the `naga` version, or
+`LIBUAM_COMMIT`.
 
 ## Regenerating the set
 
@@ -45,11 +46,13 @@ removes the container. Inside the container:
 1. The base layer has Debian, meson, bison, flex, `python3-mako`, and the Rust nightly from
    `rust-toolchain.toml`.
 2. `syhily/libuam` is cloned at `LIBUAM_COMMIT` (`LIBUAM_REPO` overrides the repository), built with
-   meson into `/opt/libuam/dist` (`lib/libuam.a`, `include/libuam/libuam.h`), and its build tree is
-   discarded.
-3. `tools/uam/build.sh` runs `cargo run -p yu-shader --features compiler --bin dksh -- <tmpdir> <wgsl_dir>`
-   with `LIBUAM_DIR=/opt/libuam/dist`. `dksh` compiles all stages in one process through the C API;
-   the script then replaces `switch/shaders/*.dksh` and `manifest.tsv` with the fresh output.
+   meson (`--prefix=/usr`) and installed with `DESTDIR=/opt/libuam/dist` (`usr/lib/libuam.a`,
+   `usr/include/libuam/libuam.h`), and its build tree is discarded.
+3. `tools/uam/build.sh` runs
+   `cargo run --locked --release -p yu-render --features shader-compiler --bin shader-dksh -- <tmpdir>`
+   with `LIBUAM_DIR` pointing at the libuam install prefix (`/opt/libuam/dist/usr` in the image).
+   `shader-dksh` compiles all stages in one process through the C API; the script then replaces
+   `switch/shaders/*.dksh` and `manifest.tsv` with the fresh output.
 
 `LIBUAM_REPO` and `LIBUAM_COMMIT` environment variables override the Dockerfile defaults. Repeated runs
 produce byte-identical files. Commit regenerated files together with the change that required them.
@@ -68,31 +71,30 @@ permanently, update `LIBUAM_COMMIT` in `tools/uam/Dockerfile` and regenerate onc
 environment overrides.
 
 `libuam.h` (C) and `uam_api.h` (C++) are single-threaded and need a large stack for deep parser and
-`nv50_ir` recursion, so `dksh` runs compiles on an 8 MB worker thread. Unpatched upstream uam is not
-usable here: without the SwitchWakerHD patches its scheduler reads uninitialized memory (non-deterministic
-output) and compiling multiple shaders in one process corrupts the heap.
+`nv50_ir` recursion, so `yu_shader::uam` runs compiles on an 8 MB worker thread. Unpatched upstream uam
+is not usable here: without the SwitchWakerHD patches its scheduler reads uninitialized memory
+(non-deterministic output) and compiling multiple shaders in one process corrupts the heap.
 
 ## Hardware check
 
 Install the NSP on a Switch and exercise, in order:
 
-1. Boot / title screen — quad blend variants (`SRC_MODE` 0..3, `OPAQUE_TEX` 0/1).
+1. Boot / title screen — quad blend variants (`SRC_MODE` 0..2, `OPAQUE_TEX` 0/1).
 2. Dialogue advance with text — `text_glyph`.
 3. CG / gallery and image scaling — `scale_psa`, `scale_psb`, `resample`.
-4. Transition effects — `transition`, `transition_psc`, `transition_psd`, `lerp`.
+4. Transition effects — `transition`, `transition_psc`, `transition_mask_normal`, `lerp`.
 5. Save / load (thumbnail capture) — `composite`, `merge`, `paint`, `transform`.
-6. Settings / menu screens with overlays — quad group-opaque variants.
+6. Settings / menu screens with overlays — quad blend and `SRC_MODE = 3` variants.
 
 Then inspect `sdmc:/switch/euphoria/error.txt` for `precompiled DKSH ... missing`. An empty or absent
 error log (and no crash) means every shader requested was precompiled. For a missing hash, use the
-GLSL recorded in the error to find the override combination, add its domain in
-`crates/yu-shader/src/stages.rs`, rerun `./tools/uam/docker-build.sh`, and rebuild the NSP.
+GLSL recorded in the error to find the pipeline variant, add its `StageProgram` entry or constants in
+`crates/yu-render/src/wgpu/shader_specs.rs`, rerun `./tools/uam/docker-build.sh`, and rebuild the NSP.
 
 ## Without Docker
 
-`dksh` links the static library under `LIBUAM_DIR` (a prefix holding `lib/libuam.a` and
-`include/libuam/libuam.h`). With git, meson, ninja, bison, flex, `python3-mako`, and the pinned Rust
-nightly installed:
+`shader-dksh` links the libuam prefix in `LIBUAM_DIR` (holding `lib/libuam.a` and `include/libuam/libuam.h`).
+With git, meson, ninja, bison, flex, `python3-mako`, and the pinned Rust nightly installed:
 
 ```bash
 git clone https://github.com/syhily/libuam /tmp/libuam
@@ -101,7 +103,7 @@ meson setup /tmp/libuam-build /tmp/libuam --buildtype=release --prefix=/usr --li
 ninja -C /tmp/libuam-build
 meson install -C /tmp/libuam-build --destdir=/tmp/libuam-dist --no-rebuild
 LIBUAM_DIR=/tmp/libuam-dist/usr \
-  cargo run --locked -p yu-shader --features compiler --bin dksh -- /tmp/dksh-out crates/yu-render/src/wgpu/shaders
+  cargo run --locked --release -p yu-render --features shader-compiler --bin shader-dksh -- /tmp/dksh-out
 ```
 
 Copy `/tmp/dksh-out/*.dksh` and `/tmp/dksh-out/manifest.tsv` into `switch/shaders/` after reviewing them.

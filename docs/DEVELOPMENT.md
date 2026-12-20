@@ -14,8 +14,7 @@ toolchain needs its `rustfmt` component (`rustup component add rustfmt --toolcha
 cargo fmt --all --check
 cargo check --workspace --all-targets --locked
 cargo test --workspace --tests
-python3 tools/check_rust_layout.py
-python3 tools/check_crate_layers.py
+tools/test.sh
 ```
 
 `--tests` skips doctests. Tests are integration tests under `crates/<crate>/tests/` (not `src/` unit
@@ -27,7 +26,7 @@ AOT tests in `yu-vm` are compiled only when `YU_AOT_RS` points at a `yu-aot` out
 the `yu_aot` cfg in `crates/yu-vm/build.rs`:
 
 ```bash
-cargo run --locked -p yu-aot -- game target/yu-native.rs
+cargo run --locked -p yu-vm --bin yu-aot -- game target/yu-native.rs
 YU_AOT_RS="$PWD/target/yu-native.rs" cargo test -p yu-vm
 ```
 
@@ -41,7 +40,7 @@ lifecycle cases) native AOT outputs and `ps`. They run from the repository root;
 `crates/yu-devtools/tests/`:
 
 ```bash
-cargo run --locked -p yu-aot -- game target/yu-native.rs
+cargo run --locked -p yu-vm --bin yu-aot -- game target/yu-native.rs
 export YU_AOT_RS="$PWD/target/yu-native.rs"
 cargo test --profile fast --locked -p yu-devtools --test save_roundtrip -- --ignored --test-threads=1
 cargo test --profile fast --locked -p yu-devtools --test resource_lifecycle -- --ignored --test-threads=1
@@ -59,8 +58,9 @@ concurrently (`--test-threads=1`).
 
 Install pre-commit once (`brew install pre-commit` or `pipx install pre-commit`), then enable it once
 per clone with `pre-commit install`. Hooks in `.pre-commit-config.yaml` run `cargo fmt --all --check`,
-`cargo clippy --workspace --all-targets --locked --quiet -- -D warnings`, `markdownlint-cli2` on all Markdown files
-(rules are configured in `.markdownlint-cli2.yaml`), and translation-contract checks when
+`cargo clippy --workspace --all-targets --locked --quiet -- -D warnings`, `tools/check_use_blank.awk`,
+`markdownlint-cli2` on all Markdown files (rules are configured in `.markdownlint-cli2.yaml`), reverse-doc
+consistency checks when reverse docs change, and translation-contract checks when
 `docs/translate/contracts/*.md` files are staged. Hooks only see staged content.
 
 ## Code and test layout
@@ -92,31 +92,25 @@ siblings get their own module to avoid cycles. Large top-level integration test 
 other (`*_tests`); shared fixtures and helpers live in a non-test support module (such as
 `tests/foo/support.rs` or `tests/foo/fixtures.rs`) or in `main.rs`.
 
-`python3 tools/check_rust_layout.py` enforces: no `#[test]`/`#[cfg(test)]` or `mod tests` code under `src/`,
-no direct `reverse/evidence` string in non-`yu-test-support` `src/` files, and a 300-line limit for every
-`.rs` file in `src/` and `tests/`. The only exemptions are the exact paths in `LINE_EXEMPT` (external
-constraints such as generated bindings and single trait implementations that cannot be split); keep the
-list unchanged unless an external constraint requires it.
-
-Every crate may depend only on strictly lower layers in `tools/check_crate_layers.py` (normal and
-target dependencies; dev-dependencies are exempt). `tools/check_crate_layers.py` is the source of
-truth for the layer table.
+Keep `#[test]` code and `mod tests` out of `src/`; `yu-test-support` is the shared home for
+`reverse/evidence` readers. Normal and target dependencies between workspace `yu-*` crates form an
+acyclic layering (dev-dependencies are exempt):
 
 | Layer | Crates |
 | --- | --- |
-| 0 | `yu-diag` (`Diag` records), `yu-test-support` (evidence readers) |
-| 1 | `yu-format` (YU-RIS formats, text codecs, JSON), `yu-font` (font loading/rasterization), `yu-shader` (GLSL and DKSH tools) |
+| 0 | `yu-diag` (`Diag` records), `yu-horizon` (Horizon / libnx OS bindings), `yu-shader` (GLSL generation and libuam bindings) |
+| 1 | `yu-backend-deko3d` (first-party wgpu-hal on deko3d), `yu-font` (font loading/rasterization), `yu-format` (YU-RIS formats, text codecs, JSON) |
 | 2 | `yu-model` (value, event, table, text, input, clock types), `yu-vfs` (archives, path lookup, encodings) |
-| 3 | `yu-platform` (Horizon glue, input translation, movie decode), `yu-sound` (audio decode and mixing), `yu-backend-deko3d` (first-party wgpu-hal on deko3d) |
-| 4 | `yu-vm` (script VM and AOT), `yu-gfx` (layer model and command semantics) |
-| 5 | `yu-save` (save data), `yu-render` (soft and wgpu backends) |
-| 6 | `yu-engine` (boot, frame scheduling, scenario flow) |
-| 7 | `yu-host` (Switch host: SDL window/events, presenter, audio, save wiring) |
-| 8 | `yu-translate`, `yu-aot`, `yu-devtools` (tools) |
+| 3 | `yu-gfx` (layer model and command semantics), `yu-save` (save data), `yu-sound` (audio decode and mixing), `yu-test-support` (shared test helpers), `yu-translate` (translation tools) |
+| 4 | `yu-render` (soft and wgpu backends), `yu-vm` (script VM and AOT, including the `yu-aot` and `aot-fixture` binaries) |
+| 5 | `yu-engine` (boot, frame scheduling, scenario flow) |
+| 6 | `yu-export` (offline text/translation exporter), `yu-host` (Switch host: SDL window/events, presenter, audio, save wiring) |
+| 7 | `yu-devtools` (host devtools and perf/smoke harnesses) |
 
-The `dksh` binary in `yu-shader` (`compiler` feature) compiles WGSL to DKSH via libuam and is run by
-`tools/uam/docker-build.sh` into `switch/shaders/`. The NSP build runs `dksh-check` (`check` feature)
-to verify that committed set ([UAM.md](UAM.md)); the game links only the GLSL generator library.
+The `shader-dksh` binary in `yu-render` (`shader-compiler` feature) compiles pipeline stages to DKSH via
+libuam and is run by `tools/uam/docker-build.sh` into `switch/shaders/`. The NSP build runs
+`shader-dksh-check` (`backend-wgpu` feature) to verify that committed set ([UAM.md](UAM.md)); the game
+links only the GLSL generator library.
 
 ## Performance suite
 

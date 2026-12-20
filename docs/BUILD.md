@@ -43,10 +43,12 @@ tools/decrypt/           Offline localization-patch decryption helpers (see DECR
    for `-Zbuild-std` ([PATCHES-libc.md](PATCHES-libc.md)), and sets `BUILD_STD` to
    `-Zbuild-std=std,panic_abort -Zjson-target-spec --target switch/aarch64-nintendo-switch-newlib.json`
    plus target `RUSTFLAGS`.
-2. **Shader check**: runs `dksh-check` (`yu-shader`, `check` feature) to regenerate the GLSL of every
-   stage and override variant and verify that `switch/shaders/` matches it exactly ([UAM.md](UAM.md)).
-3. **Script AOT** (when enabled): runs `yu-aot` with `game` and `target/yu-native.rs`, using
-   `crates/yu-aot/src/hot.tsv` unless a profile path is passed. This writes `target/yu-native.rs` and
+2. **Shader check**: runs `shader-dksh-check` (`yu-render`, `backend-wgpu` feature) to regenerate the
+   GLSL of every stage and override variant and verify that `switch/shaders/` matches it
+   ([UAM.md](UAM.md)).
+3. **Script AOT** (when enabled): runs `yu-aot` from the `yu-vm` crate
+   (`cargo run --locked -p yu-vm --bin yu-aot -- ...`) with `game` and `target/yu-native.rs`, using
+   `crates/yu-vm/src/bin/aot/hot.tsv` unless a profile path is passed. This writes `target/yu-native.rs` and
    `target/yu-native.yuir`; `YU_AOT_RS` points at the `.rs` file and enables the `yu_aot` cfg in
    `crates/yu-vm/build.rs`, which embeds and digest-checks both. Scripts that fail digest or command-ABI
    validation are lowered locally at runtime.

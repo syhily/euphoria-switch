@@ -32,7 +32,7 @@ and superseded measurements live in git history (`git log -- docs/GOAL-2.0.md`),
     interval `target/render-campaigns/` or `YU_MATRIX_DIR`) to completion with `status` = passed.
   - **Clean-checkout release build and same-package replay**: build default (`EUPHORIA_AOT=0`) and AOT
     (`EUPHORIA_AOT=1`) packages from a clean checkout, record SHA-256 of ELF, NSO, NSP, NPDM, NACP, and
-    verify the 44-stage DKSH manifest. Verify same-package agreement of normal, `--unfused`,
+    verify the 26-stage DKSH manifest. Verify same-package agreement of normal, `--unfused`,
     `--pump-cap`, and default builds on `opcode_hits`, audits, `logical_commands`, diagnostics, and
     zero critical findings, plus `save_roundtrip` and `resource_lifecycle` (§7 of `RENDER-2.0.md`).
   - **Switch hardware acceptance**: complete every item in the S1 checklist of `RENDER-2.0.md` §6 on
@@ -65,7 +65,7 @@ Four deep modules reuse existing crates; keep small stable interfaces and do not
 pipelines or move crates between layers:
 
 - **Script Compiler / Runtime**: build time decodes, prebinds parameters, validates control flow, and
-  emits native blocks plus portable IR archive (`yu-aot`). Runtime keeps 0.474 tasks, IF/LOOP/GOSUB,
+  emits native blocks plus portable IR archive (`yu-vm`, `yu-aot` binary). Runtime keeps 0.474 tasks, IF/LOOP/GOSUB,
   variables, scheduling, and command boundaries; native code updates the same observable state at the
   same command boundaries. Prebound `Plan::Cg`/`Plan::CgAct` share `apply_compiled_cg`/`apply_compiled_cgact`
   with runtime IR.
