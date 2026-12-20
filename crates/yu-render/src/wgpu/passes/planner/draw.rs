@@ -172,6 +172,7 @@ impl Planner<'_> {
                 )
             };
             let exact = exact_style.map(|es| crate::wgpu::passes::ExactDrawParams {
+                src_key: texture_id,
                 src_view: view.clone(),
                 layer_a: es.layer_a,
                 pixel_alpha: es.pixel_alpha,

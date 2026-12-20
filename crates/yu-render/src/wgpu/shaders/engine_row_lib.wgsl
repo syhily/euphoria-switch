@@ -1,6 +1,14 @@
 struct Mm {
-    b: array<u32, 8>,
-}
+    b0: u32,
+    b1: u32,
+    b2: u32,
+    b3: u32,
+    b4: u32,
+    b5: u32,
+    b6: u32,
+    b7: u32,
+};
+
 
 struct U64Pair {
     lo: u32,
@@ -10,64 +18,38 @@ struct U64Pair {
 var<private> row_len: u32;
 var<private> row_mm1: U64Pair;
 var<private> row_mm3: U64Pair;
-var<private> row_lut: array<i32, 256>;
+var<private> row_t: i32;
+var<private> row_ta: i32;
+var<private> row_layer_a: i32;
 
 fn mm_zero() -> Mm {
-    var m: Mm;
-    for (var i = 0u; i < 8u; i++) { m.b[i] = 0u; }
-    return m;
+    return Mm(0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u);
 }
 
 fn mm_from_u32(v: u32) -> Mm {
-    var m: Mm;
-    m.b[0] = v & 0xffu;
-    m.b[1] = (v >> 8u) & 0xffu;
-    m.b[2] = (v >> 16u) & 0xffu;
-    m.b[3] = (v >> 24u) & 0xffu;
-    for (var i = 4u; i < 8u; i++) { m.b[i] = 0u; }
-    return m;
+    return Mm(v & 0xffu, (v >> 8u) & 0xffu, (v >> 16u) & 0xffu, (v >> 24u) & 0xffu, 0u, 0u, 0u, 0u);
 }
 
 fn mm_from_pair(p: U64Pair) -> Mm {
-    var m: Mm;
-    for (var i = 0u; i < 4u; i++) {
-        m.b[i] = (p.lo >> (i * 8u)) & 0xffu;
-        m.b[i + 4u] = (p.hi >> (i * 8u)) & 0xffu;
-    }
-    return m;
+    return Mm((p.lo >> (0u)) & 0xffu, (p.lo >> (8u)) & 0xffu, (p.lo >> (16u)) & 0xffu, (p.lo >> (24u)) & 0xffu, (p.hi >> (0u)) & 0xffu, (p.hi >> (8u)) & 0xffu, (p.hi >> (16u)) & 0xffu, (p.hi >> (24u)) & 0xffu);
 }
 
 fn mm_as_pair(m: Mm) -> U64Pair {
-    var lo = 0u;
-    var hi = 0u;
-    for (var i = 0u; i < 4u; i++) {
-        lo |= m.b[i] << (i * 8u);
-        hi |= m.b[i + 4u] << (i * 8u);
-    }
-    return U64Pair(lo, hi);
+    return U64Pair((m.b0 << 0u) | (m.b1 << 8u) | (m.b2 << 16u) | (m.b3 << 24u), (m.b4 << 0u) | (m.b5 << 8u) | (m.b6 << 16u) | (m.b7 << 24u));
 }
 
 fn mm_splat_word(w: u32) -> Mm {
-    var m: Mm;
-    for (var i = 0u; i < 4u; i++) {
-        m.b[2u * i] = w & 0xffu;
-        m.b[2u * i + 1u] = (w >> 8u) & 0xffu;
-    }
-    return m;
+    return Mm(w & 0xffu, (w >> 8u) & 0xffu, w & 0xffu, (w >> 8u) & 0xffu, w & 0xffu, (w >> 8u) & 0xffu, w & 0xffu, (w >> 8u) & 0xffu);
 }
-
-
 
 fn dst_slice8(p: u32) -> Mm {
-    var m: Mm;
-    for (var i = 0u; i < 8u; i++) { m.b[i] = d_get(p + i); }
-    return m;
+    return Mm(d_get(p + 0u), d_get(p + 1u), d_get(p + 2u), d_get(p + 3u), d_get(p + 4u), d_get(p + 5u), d_get(p + 6u), d_get(p + 7u));
 }
+
 fn src_slice8(p: u32) -> Mm {
-    var m: Mm;
-    for (var i = 0u; i < 8u; i++) { m.b[i] = s_get(p + i); }
-    return m;
+    return Mm(s_get(p + 0u), s_get(p + 1u), s_get(p + 2u), s_get(p + 3u), s_get(p + 4u), s_get(p + 5u), s_get(p + 6u), s_get(p + 7u));
 }
+
 fn dst_u32(p: u32) -> u32 {
     return d_get(p) | (d_get(p + 1u) << 8u) | (d_get(p + 2u) << 16u) | (d_get(p + 3u) << 24u);
 }
@@ -77,179 +59,108 @@ fn src_u32(p: u32) -> u32 {
 }
 
 fn store_dst_mm(p: u32, m: Mm) {
-    for (var i = 0u; i < 8u; i++) { d_set(p + i, m.b[i]); }
+    d_set(p + 0u, m.b0);
+    d_set(p + 1u, m.b1);
+    d_set(p + 2u, m.b2);
+    d_set(p + 3u, m.b3);
+    d_set(p + 4u, m.b4);
+    d_set(p + 5u, m.b5);
+    d_set(p + 6u, m.b6);
+    d_set(p + 7u, m.b7);
 }
 
 fn unpacklbw(a: Mm, b: Mm) -> Mm {
-    var out: Mm;
-    for (var i = 0u; i < 4u; i++) {
-        out.b[2u * i] = a.b[i];
-        out.b[2u * i + 1u] = b.b[i];
-    }
-    return out;
+    return Mm(a.b0, b.b0, a.b1, b.b1, a.b2, b.b2, a.b3, b.b3);
 }
 
 fn punpckldq(a: Mm) -> Mm {
-    var out: Mm;
-    for (var i = 0u; i < 4u; i++) {
-        out.b[i] = a.b[i];
-        out.b[i + 4u] = a.b[i];
-    }
-    return out;
+    return Mm(a.b0, a.b1, a.b2, a.b3, a.b0, a.b1, a.b2, a.b3);
 }
 
 fn pshufw(m: Mm, imm: u32) -> Mm {
-    var w: array<u32, 4>;
-    for (var i = 0u; i < 4u; i++) {
-        w[i] = m.b[2u * i] | (m.b[2u * i + 1u] << 8u);
-    }
-    var out: Mm;
-    for (var i = 0u; i < 4u; i++) {
-        let sel = (imm >> (i * 2u)) & 3u;
-        let v = w[sel];
-        out.b[2u * i] = v & 0xffu;
-        out.b[2u * i + 1u] = (v >> 8u) & 0xffu;
-    }
-    return out;
+    let w0 = select(select((m.b0 | (m.b1 << 8u)), (m.b2 | (m.b3 << 8u)), ((imm >> 0u) & 3u) == 1u), select((m.b4 | (m.b5 << 8u)), (m.b6 | (m.b7 << 8u)), ((imm >> 0u) & 3u) == 3u), ((imm >> 0u) & 3u) >= 2u);
+    let w1 = select(select((m.b0 | (m.b1 << 8u)), (m.b2 | (m.b3 << 8u)), ((imm >> 2u) & 3u) == 1u), select((m.b4 | (m.b5 << 8u)), (m.b6 | (m.b7 << 8u)), ((imm >> 2u) & 3u) == 3u), ((imm >> 2u) & 3u) >= 2u);
+    let w2 = select(select((m.b0 | (m.b1 << 8u)), (m.b2 | (m.b3 << 8u)), ((imm >> 4u) & 3u) == 1u), select((m.b4 | (m.b5 << 8u)), (m.b6 | (m.b7 << 8u)), ((imm >> 4u) & 3u) == 3u), ((imm >> 4u) & 3u) >= 2u);
+    let w3 = select(select((m.b0 | (m.b1 << 8u)), (m.b2 | (m.b3 << 8u)), ((imm >> 6u) & 3u) == 1u), select((m.b4 | (m.b5 << 8u)), (m.b6 | (m.b7 << 8u)), ((imm >> 6u) & 3u) == 3u), ((imm >> 6u) & 3u) >= 2u);
+    return Mm((w0 & 0xffu), ((w0 >> 8u) & 0xffu), (w1 & 0xffu), ((w1 >> 8u) & 0xffu), (w2 & 0xffu), ((w2 >> 8u) & 0xffu), (w3 & 0xffu), ((w3 >> 8u) & 0xffu));
 }
 
 fn pmulhuw(a: Mm, b: Mm) -> Mm {
-    var out: Mm;
-    for (var i = 0u; i < 4u; i++) {
-        let x = a.b[2u * i] | (a.b[2u * i + 1u] << 8u);
-        let y = b.b[2u * i] | (b.b[2u * i + 1u] << 8u);
-        let r = (x * y) >> 16u;
-        out.b[2u * i] = r & 0xffu;
-        out.b[2u * i + 1u] = (r >> 8u) & 0xffu;
-    }
-    return out;
+    return Mm(((((a.b0 | (a.b1 << 8u)) * (b.b0 | (b.b1 << 8u))) >> 16u)) & 0xffu, (((((a.b0 | (a.b1 << 8u)) * (b.b0 | (b.b1 << 8u))) >> 16u)) >> 8u) & 0xffu, ((((a.b2 | (a.b3 << 8u)) * (b.b2 | (b.b3 << 8u))) >> 16u)) & 0xffu, (((((a.b2 | (a.b3 << 8u)) * (b.b2 | (b.b3 << 8u))) >> 16u)) >> 8u) & 0xffu, ((((a.b4 | (a.b5 << 8u)) * (b.b4 | (b.b5 << 8u))) >> 16u)) & 0xffu, (((((a.b4 | (a.b5 << 8u)) * (b.b4 | (b.b5 << 8u))) >> 16u)) >> 8u) & 0xffu, ((((a.b6 | (a.b7 << 8u)) * (b.b6 | (b.b7 << 8u))) >> 16u)) & 0xffu, (((((a.b6 | (a.b7 << 8u)) * (b.b6 | (b.b7 << 8u))) >> 16u)) >> 8u) & 0xffu);
 }
 
 fn pmullw(a: Mm, b: Mm) -> Mm {
-    var out: Mm;
-    for (var i = 0u; i < 4u; i++) {
-        let x = a.b[2u * i] | (a.b[2u * i + 1u] << 8u);
-        let y = b.b[2u * i] | (b.b[2u * i + 1u] << 8u);
-        let r = (x * y) & 0xffffu;
-        out.b[2u * i] = r & 0xffu;
-        out.b[2u * i + 1u] = (r >> 8u) & 0xffu;
-    }
-    return out;
+    return Mm(((((a.b0 | (a.b1 << 8u)) * (b.b0 | (b.b1 << 8u))) & 0xffffu)) & 0xffu, (((((a.b0 | (a.b1 << 8u)) * (b.b0 | (b.b1 << 8u))) & 0xffffu)) >> 8u) & 0xffu, ((((a.b2 | (a.b3 << 8u)) * (b.b2 | (b.b3 << 8u))) & 0xffffu)) & 0xffu, (((((a.b2 | (a.b3 << 8u)) * (b.b2 | (b.b3 << 8u))) & 0xffffu)) >> 8u) & 0xffu, ((((a.b4 | (a.b5 << 8u)) * (b.b4 | (b.b5 << 8u))) & 0xffffu)) & 0xffu, (((((a.b4 | (a.b5 << 8u)) * (b.b4 | (b.b5 << 8u))) & 0xffffu)) >> 8u) & 0xffu, ((((a.b6 | (a.b7 << 8u)) * (b.b6 | (b.b7 << 8u))) & 0xffffu)) & 0xffu, (((((a.b6 | (a.b7 << 8u)) * (b.b6 | (b.b7 << 8u))) & 0xffffu)) >> 8u) & 0xffu);
 }
 
 fn pmulhw(a: Mm, b: Mm) -> Mm {
-    var out: Mm;
-    for (var i = 0u; i < 4u; i++) {
-        let x = bitcast<i32>((a.b[2u * i] | (a.b[2u * i + 1u] << 8u)) << 16u) >> 16u;
-        let y = bitcast<i32>((b.b[2u * i] | (b.b[2u * i + 1u] << 8u)) << 16u) >> 16u;
-        let r = u32((x * y) >> 16) & 0xffffu;
-        out.b[2u * i] = r & 0xffu;
-        out.b[2u * i + 1u] = (r >> 8u) & 0xffu;
-    }
-    return out;
+    let x0 = bitcast<i32>((a.b0 | (a.b1 << 8u)) << 16u) >> 16;
+    let y0 = bitcast<i32>((b.b0 | (b.b1 << 8u)) << 16u) >> 16;
+    let x1 = bitcast<i32>((a.b2 | (a.b3 << 8u)) << 16u) >> 16;
+    let y1 = bitcast<i32>((b.b2 | (b.b3 << 8u)) << 16u) >> 16;
+    let x2 = bitcast<i32>((a.b4 | (a.b5 << 8u)) << 16u) >> 16;
+    let y2 = bitcast<i32>((b.b4 | (b.b5 << 8u)) << 16u) >> 16;
+    let x3 = bitcast<i32>((a.b6 | (a.b7 << 8u)) << 16u) >> 16;
+    let y3 = bitcast<i32>((b.b6 | (b.b7 << 8u)) << 16u) >> 16;
+    return Mm(((u32((x0 * y0) >> 16) & 0xffffu) & 0xffu), (((u32((x0 * y0) >> 16) & 0xffffu)) >> 8u) & 0xffu, ((u32((x1 * y1) >> 16) & 0xffffu) & 0xffu), (((u32((x1 * y1) >> 16) & 0xffffu)) >> 8u) & 0xffu, ((u32((x2 * y2) >> 16) & 0xffffu) & 0xffu), (((u32((x2 * y2) >> 16) & 0xffffu)) >> 8u) & 0xffu, ((u32((x3 * y3) >> 16) & 0xffffu) & 0xffu), (((u32((x3 * y3) >> 16) & 0xffffu)) >> 8u) & 0xffu);
 }
 
 fn psrlw(a: Mm, n: u32) -> Mm {
-    var out: Mm;
-    for (var i = 0u; i < 4u; i++) {
-        let x = a.b[2u * i] | (a.b[2u * i + 1u] << 8u);
-        let r = x >> n;
-        out.b[2u * i] = r & 0xffu;
-        out.b[2u * i + 1u] = (r >> 8u) & 0xffu;
-    }
-    return out;
+    return Mm((((a.b0 | (a.b1 << 8u)) >> n) & 0xffu), (((a.b0 | (a.b1 << 8u)) >> n) >> 8u) & 0xffu, (((a.b2 | (a.b3 << 8u)) >> n) & 0xffu), (((a.b2 | (a.b3 << 8u)) >> n) >> 8u) & 0xffu, (((a.b4 | (a.b5 << 8u)) >> n) & 0xffu), (((a.b4 | (a.b5 << 8u)) >> n) >> 8u) & 0xffu, (((a.b6 | (a.b7 << 8u)) >> n) & 0xffu), (((a.b6 | (a.b7 << 8u)) >> n) >> 8u) & 0xffu);
 }
 
 fn psllw_words(a: Mm, n: u32) -> Mm {
-    var out: Mm;
-    for (var i = 0u; i < 4u; i++) {
-        let x = a.b[2u * i] | (a.b[2u * i + 1u] << 8u);
-        let r = (x << n) & 0xffffu;
-        out.b[2u * i] = r & 0xffu;
-        out.b[2u * i + 1u] = (r >> 8u) & 0xffu;
-    }
-    return out;
+    return Mm(((((a.b0 | (a.b1 << 8u)) << n) & 0xffffu) & 0xffu), ((((a.b0 | (a.b1 << 8u)) << n) & 0xffffu) >> 8u) & 0xffu, ((((a.b2 | (a.b3 << 8u)) << n) & 0xffffu) & 0xffu), ((((a.b2 | (a.b3 << 8u)) << n) & 0xffffu) >> 8u) & 0xffu, ((((a.b4 | (a.b5 << 8u)) << n) & 0xffffu) & 0xffu), ((((a.b4 | (a.b5 << 8u)) << n) & 0xffffu) >> 8u) & 0xffu, ((((a.b6 | (a.b7 << 8u)) << n) & 0xffffu) & 0xffu), ((((a.b6 | (a.b7 << 8u)) << n) & 0xffffu) >> 8u) & 0xffu);
 }
 
 fn psllq(a: Mm, n: u32) -> Mm {
-    var out: Mm;
     let byte_shift = n / 8u;
-    for (var i = 0u; i < 8u; i++) {
-        if (i >= byte_shift) { out.b[i] = a.b[i - byte_shift]; }
-    }
-    return out;
+    if (n == 0u) { return a; }
+    if (n == 8u) { return Mm(0u, a.b0, a.b1, a.b2, a.b3, a.b4, a.b5, a.b6); }
+    if (n == 16u) { return Mm(0u, 0u, a.b0, a.b1, a.b2, a.b3, a.b4, a.b5); }
+    if (n == 24u) { return Mm(0u, 0u, 0u, a.b0, a.b1, a.b2, a.b3, a.b4); }
+    if (n == 32u) { return Mm(0u, 0u, 0u, 0u, a.b0, a.b1, a.b2, a.b3); }
+    let r0 = select(0u, a.b0, byte_shift == 0u);
+    let r1 = select(select(0u, a.b1, byte_shift == 0u), a.b0, byte_shift == 1u);
+    let r2 = select(select(select(0u, a.b2, byte_shift == 0u), a.b1, byte_shift == 1u), a.b0, byte_shift == 2u);
+    let r3 = select(select(select(select(0u, a.b3, byte_shift == 0u), a.b2, byte_shift == 1u), a.b1, byte_shift == 2u), a.b0, byte_shift == 3u);
+    let r4 = select(select(select(select(select(0u, a.b4, byte_shift == 0u), a.b3, byte_shift == 1u), a.b2, byte_shift == 2u), a.b1, byte_shift == 3u), a.b0, byte_shift == 4u);
+    let r5 = select(select(select(select(select(select(0u, a.b5, byte_shift == 0u), a.b4, byte_shift == 1u), a.b3, byte_shift == 2u), a.b2, byte_shift == 3u), a.b1, byte_shift == 4u), a.b0, byte_shift == 5u);
+    let r6 = select(select(select(select(select(select(select(0u, a.b6, byte_shift == 0u), a.b5, byte_shift == 1u), a.b4, byte_shift == 2u), a.b3, byte_shift == 3u), a.b2, byte_shift == 4u), a.b1, byte_shift == 5u), a.b0, byte_shift == 6u);
+    let r7 = select(select(select(select(select(select(select(select(0u, a.b7, byte_shift == 0u), a.b6, byte_shift == 1u), a.b5, byte_shift == 2u), a.b4, byte_shift == 3u), a.b3, byte_shift == 4u), a.b2, byte_shift == 5u), a.b1, byte_shift == 6u), a.b0, byte_shift == 7u);
+    return Mm(r0, r1, r2, r3, r4, r5, r6, r7);
 }
 
 fn psubw(a: Mm, b: Mm) -> Mm {
-    var out: Mm;
-    for (var i = 0u; i < 4u; i++) {
-        let x = a.b[2u * i] | (a.b[2u * i + 1u] << 8u);
-        let y = b.b[2u * i] | (b.b[2u * i + 1u] << 8u);
-        let r = (x - y) & 0xffffu;
-        out.b[2u * i] = r & 0xffu;
-        out.b[2u * i + 1u] = (r >> 8u) & 0xffu;
-    }
-    return out;
+    return Mm(((((a.b0 | (a.b1 << 8u)) - (b.b0 | (b.b1 << 8u))) & 0xffffu)) & 0xffu, (((((a.b0 | (a.b1 << 8u)) - (b.b0 | (b.b1 << 8u))) & 0xffffu)) >> 8u) & 0xffu, ((((a.b2 | (a.b3 << 8u)) - (b.b2 | (b.b3 << 8u))) & 0xffffu)) & 0xffu, (((((a.b2 | (a.b3 << 8u)) - (b.b2 | (b.b3 << 8u))) & 0xffffu)) >> 8u) & 0xffu, ((((a.b4 | (a.b5 << 8u)) - (b.b4 | (b.b5 << 8u))) & 0xffffu)) & 0xffu, (((((a.b4 | (a.b5 << 8u)) - (b.b4 | (b.b5 << 8u))) & 0xffffu)) >> 8u) & 0xffu, ((((a.b6 | (a.b7 << 8u)) - (b.b6 | (b.b7 << 8u))) & 0xffffu)) & 0xffu, (((((a.b6 | (a.b7 << 8u)) - (b.b6 | (b.b7 << 8u))) & 0xffffu)) >> 8u) & 0xffu);
 }
 
 fn paddw(a: Mm, b: Mm) -> Mm {
-    var out: Mm;
-    for (var i = 0u; i < 4u; i++) {
-        let x = a.b[2u * i] | (a.b[2u * i + 1u] << 8u);
-        let y = b.b[2u * i] | (b.b[2u * i + 1u] << 8u);
-        let r = (x + y) & 0xffffu;
-        out.b[2u * i] = r & 0xffu;
-        out.b[2u * i + 1u] = (r >> 8u) & 0xffu;
-    }
-    return out;
+    return Mm(((((a.b0 | (a.b1 << 8u)) + (b.b0 | (b.b1 << 8u))) & 0xffffu)) & 0xffu, (((((a.b0 | (a.b1 << 8u)) + (b.b0 | (b.b1 << 8u))) & 0xffffu)) >> 8u) & 0xffu, ((((a.b2 | (a.b3 << 8u)) + (b.b2 | (b.b3 << 8u))) & 0xffffu)) & 0xffu, (((((a.b2 | (a.b3 << 8u)) + (b.b2 | (b.b3 << 8u))) & 0xffffu)) >> 8u) & 0xffu, ((((a.b4 | (a.b5 << 8u)) + (b.b4 | (b.b5 << 8u))) & 0xffffu)) & 0xffu, (((((a.b4 | (a.b5 << 8u)) + (b.b4 | (b.b5 << 8u))) & 0xffffu)) >> 8u) & 0xffu, ((((a.b6 | (a.b7 << 8u)) + (b.b6 | (b.b7 << 8u))) & 0xffffu)) & 0xffu, (((((a.b6 | (a.b7 << 8u)) + (b.b6 | (b.b7 << 8u))) & 0xffffu)) >> 8u) & 0xffu);
 }
 
 fn paddusw(a: Mm, b: Mm) -> Mm {
-    var out: Mm;
-    for (var i = 0u; i < 4u; i++) {
-        let x = a.b[2u * i] | (a.b[2u * i + 1u] << 8u);
-        let y = b.b[2u * i] | (b.b[2u * i + 1u] << 8u);
-        let r = min(x + y, 65535u);
-        out.b[2u * i] = r & 0xffu;
-        out.b[2u * i + 1u] = (r >> 8u) & 0xffu;
-    }
-    return out;
+    return Mm((min((a.b0 | (a.b1 << 8u)) + (b.b0 | (b.b1 << 8u)), 65535u)) & 0xffu, ((min((a.b0 | (a.b1 << 8u)) + (b.b0 | (b.b1 << 8u)), 65535u)) >> 8u) & 0xffu, (min((a.b2 | (a.b3 << 8u)) + (b.b2 | (b.b3 << 8u)), 65535u)) & 0xffu, ((min((a.b2 | (a.b3 << 8u)) + (b.b2 | (b.b3 << 8u)), 65535u)) >> 8u) & 0xffu, (min((a.b4 | (a.b5 << 8u)) + (b.b4 | (b.b5 << 8u)), 65535u)) & 0xffu, ((min((a.b4 | (a.b5 << 8u)) + (b.b4 | (b.b5 << 8u)), 65535u)) >> 8u) & 0xffu, (min((a.b6 | (a.b7 << 8u)) + (b.b6 | (b.b7 << 8u)), 65535u)) & 0xffu, ((min((a.b6 | (a.b7 << 8u)) + (b.b6 | (b.b7 << 8u)), 65535u)) >> 8u) & 0xffu);
 }
 
 fn psubusw(a: Mm, b: Mm) -> Mm {
-    var out: Mm;
-    for (var i = 0u; i < 4u; i++) {
-        let x = a.b[2u * i] | (a.b[2u * i + 1u] << 8u);
-        let y = b.b[2u * i] | (b.b[2u * i + 1u] << 8u);
-        let r = select(x - y, 0u, x < y);
-        out.b[2u * i] = r & 0xffu;
-        out.b[2u * i + 1u] = (r >> 8u) & 0xffu;
-    }
-    return out;
+    return Mm((select((a.b0 | (a.b1 << 8u)) - (b.b0 | (b.b1 << 8u)), 0u, (a.b0 | (a.b1 << 8u)) < (b.b0 | (b.b1 << 8u)))) & 0xffu, ((select((a.b0 | (a.b1 << 8u)) - (b.b0 | (b.b1 << 8u)), 0u, (a.b0 | (a.b1 << 8u)) < (b.b0 | (b.b1 << 8u)))) >> 8u) & 0xffu, (select((a.b2 | (a.b3 << 8u)) - (b.b2 | (b.b3 << 8u)), 0u, (a.b2 | (a.b3 << 8u)) < (b.b2 | (b.b3 << 8u)))) & 0xffu, ((select((a.b2 | (a.b3 << 8u)) - (b.b2 | (b.b3 << 8u)), 0u, (a.b2 | (a.b3 << 8u)) < (b.b2 | (b.b3 << 8u)))) >> 8u) & 0xffu, (select((a.b4 | (a.b5 << 8u)) - (b.b4 | (b.b5 << 8u)), 0u, (a.b4 | (a.b5 << 8u)) < (b.b4 | (b.b5 << 8u)))) & 0xffu, ((select((a.b4 | (a.b5 << 8u)) - (b.b4 | (b.b5 << 8u)), 0u, (a.b4 | (a.b5 << 8u)) < (b.b4 | (b.b5 << 8u)))) >> 8u) & 0xffu, (select((a.b6 | (a.b7 << 8u)) - (b.b6 | (b.b7 << 8u)), 0u, (a.b6 | (a.b7 << 8u)) < (b.b6 | (b.b7 << 8u)))) & 0xffu, ((select((a.b6 | (a.b7 << 8u)) - (b.b6 | (b.b7 << 8u)), 0u, (a.b6 | (a.b7 << 8u)) < (b.b6 | (b.b7 << 8u)))) >> 8u) & 0xffu);
 }
 
 fn paddusb(a: Mm, b: Mm) -> Mm {
-    var out: Mm;
-    for (var i = 0u; i < 8u; i++) { out.b[i] = min(a.b[i] + b.b[i], 255u); }
-    return out;
+    return Mm(min(a.b0 + b.b0, 255u), min(a.b1 + b.b1, 255u), min(a.b2 + b.b2, 255u), min(a.b3 + b.b3, 255u), min(a.b4 + b.b4, 255u), min(a.b5 + b.b5, 255u), min(a.b6 + b.b6, 255u), min(a.b7 + b.b7, 255u));
 }
 
 fn psubusb(a: Mm, b: Mm) -> Mm {
-    var out: Mm;
-    for (var i = 0u; i < 8u; i++) { out.b[i] = select(a.b[i] - b.b[i], 0u, a.b[i] < b.b[i]); }
-    return out;
+    return Mm(select(a.b0 - b.b0, 0u, a.b0 < b.b0), select(a.b1 - b.b1, 0u, a.b1 < b.b1), select(a.b2 - b.b2, 0u, a.b2 < b.b2), select(a.b3 - b.b3, 0u, a.b3 < b.b3), select(a.b4 - b.b4, 0u, a.b4 < b.b4), select(a.b5 - b.b5, 0u, a.b5 < b.b5), select(a.b6 - b.b6, 0u, a.b6 < b.b6), select(a.b7 - b.b7, 0u, a.b7 < b.b7));
 }
 
 fn pavgb(a: Mm, b: Mm) -> Mm {
-    var out: Mm;
-    for (var i = 0u; i < 8u; i++) { out.b[i] = (a.b[i] + b.b[i] + 1u) >> 1u; }
-    return out;
+    return Mm(((a.b0 + b.b0 + 1u) >> 1u), ((a.b1 + b.b1 + 1u) >> 1u), ((a.b2 + b.b2 + 1u) >> 1u), ((a.b3 + b.b3 + 1u) >> 1u), ((a.b4 + b.b4 + 1u) >> 1u), ((a.b5 + b.b5 + 1u) >> 1u), ((a.b6 + b.b6 + 1u) >> 1u), ((a.b7 + b.b7 + 1u) >> 1u));
 }
 
 fn pxor(a: Mm, b: Mm) -> Mm {
-    var out: Mm;
-    for (var i = 0u; i < 8u; i++) { out.b[i] = a.b[i] ^ b.b[i]; }
-    return out;
+    return Mm((a.b0 ^ b.b0), (a.b1 ^ b.b1), (a.b2 ^ b.b2), (a.b3 ^ b.b3), (a.b4 ^ b.b4), (a.b5 ^ b.b5), (a.b6 ^ b.b6), (a.b7 ^ b.b7));
 }
 
 fn packus_one(v: u32) -> u32 {
@@ -260,12 +171,7 @@ fn packus_one(v: u32) -> u32 {
 }
 
 fn packuswb(a: Mm, b: Mm) -> Mm {
-    var out: Mm;
-    for (var i = 0u; i < 4u; i++) {
-        out.b[i] = packus_one(a.b[2u * i] | (a.b[2u * i + 1u] << 8u));
-        out.b[i + 4u] = packus_one(b.b[2u * i] | (b.b[2u * i + 1u] << 8u));
-    }
-    return out;
+    return Mm(packus_one((a.b0 | (a.b1 << 8u))), packus_one((a.b2 | (a.b3 << 8u))), packus_one((a.b4 | (a.b5 << 8u))), packus_one((a.b6 | (a.b7 << 8u))), packus_one((b.b0 | (b.b1 << 8u))), packus_one((b.b2 | (b.b3 << 8u))), packus_one((b.b4 | (b.b5 << 8u))), packus_one((b.b6 | (b.b7 << 8u))));
 }
 
 fn table_t(mode: u32, d: i32, s: i32) -> i32 {
@@ -599,7 +505,7 @@ fn k_mul_4026a0() {
         mm0 = psllq(mm0, 8u);
         mm0 = pmulhuw(mm0, mm1);
         let packed = packuswb(mm0, mm2);
-        for (var i = 0u; i < 4u; i++) { d_set(p + i, packed.b[i]); }
+        d_set(p, packed.b0); d_set(p + 1u, packed.b1); d_set(p + 2u, packed.b2); d_set(p + 3u, packed.b3);
     }
     let p = dwords * 4u;
     for (var i = p; i < p + tail; i++) {
@@ -784,14 +690,9 @@ fn mask_transition_lut_entry(t: i32, ta: i32, layer_a: i32, m: i32) -> i32 {
     return ((v + 1) * layer_a) >> 8;
 }
 
-fn bcast_pair_words(v: u32) -> array<u32, 2> {
-    let b = (v << 16u) + v;
-    return array<u32, 2>(b & 0xffffu, (b >> 16u) & 0xffffu);
-}
-
-fn mmx_w2_lane(m: u32, c16: u32, mm5w: array<u32, 2>, odd: bool) -> u32 {
+fn mmx_w2_lane(m: u32, c16: u32, w0: u32, w1: u32, odd: bool) -> u32 {
     let prod = (m * c16) & 0xffffu;
-    let base_w = mm5w[select(0u, 1u, odd)];
+    let base_w = select(w0, w1, odd);
     let raw = (prod + base_w) & 0xffffu;
     let signed = bitcast<i32>(raw << 16u) >> 16;
     var sat = 0u;
@@ -802,7 +703,7 @@ fn mmx_w2_lane(m: u32, c16: u32, mm5w: array<u32, 2>, odd: bool) -> u32 {
 fn k_4030e4_row() {
     for (var px = 0u; px < row_len / 4u; px++) {
         let off = px * 4u;
-        let w = row_lut[m_get(off)];
+        let w = mask_transition_lut_entry(row_t, row_ta, row_layer_a, i32(m_get(off)));
         if (w > 1) {
             for (var c = 0u; c < 3u; c++) {
                 let d = i32(d_get(off + c));
@@ -820,38 +721,59 @@ fn k_402f40_row(t: i32, ta: i32) {
     }
     let bc = row_len;
     let qwords = bc >> 3u;
-    let c16 = u32(ta >> 1) & 0xffffu;
-    let base32 = u32(t + t * (ta >> 1) - (ta << 7));
-    let mm5w = bcast_pair_words(base32);
-    let mm6w = bcast_pair_words(c16);
     var mm1 = mm_from_pair(row_mm1);
+    let b32_5 = (u32(t + t * (ta >> 1) - (ta << 7)) << 16u) + u32(t + t * (ta >> 1) - (ta << 7));
+    let mm5w0 = b32_5 & 0xffffu;
+    let mm5w1 = (b32_5 >> 16u) & 0xffffu;
+    let mm6w0 = u32(ta >> 1) & 0xffffu;
+    let mm6w1 = mm6w0;
     for (var q = 0u; q < qwords; q++) {
         let off_q = q * 8u;
-        var out8: array<u32, 8>;
-        for (var half = 0u; half < 2u; half++) {
-            let bi = half * 4u;
-            var w2: array<u32, 4>;
-            for (var j = 0u; j < 4u; j++) {
-                w2[j] = mmx_w2_lane(m_get(off_q + bi + j), mm6w[j % 2u], mm5w, (j % 2u) == 1u);
-            }
-            for (var j = 0u; j < 4u; j++) {
-                var s_eff = s_get(off_q + bi + j) << 8u;
-                if (half == 0u) {
-                    s_eff = mm1.b[j] | (s_get(off_q + j) << 8u);
-                }
-                let d = d_get(off_q + bi + j);
-                let v1 = ((s_eff * w2[j]) >> 16u) + d;
-                let v2 = ((d << 8u) * w2[j]) >> 16u;
-                let val = (v1 - v2) & 0xffffu;
-                out8[bi + j] = packus_one(val);
-            }
-        }
-        for (var j = 0u; j < 8u; j++) { d_set(off_q + j, out8[j]); }
-        mm1 = mm_new_from_arr(out8);
+        let c0 = mmx_w2_lane(m_get(off_q + 0u), mm6w0, mm5w0, mm5w1, false);
+        let c1 = mmx_w2_lane(m_get(off_q + 1u), mm6w1, mm5w0, mm5w1, true);
+        let c2 = mmx_w2_lane(m_get(off_q + 2u), mm6w0, mm5w0, mm5w1, false);
+        let c3 = mmx_w2_lane(m_get(off_q + 3u), mm6w1, mm5w0, mm5w1, true);
+        let c4 = mmx_w2_lane(m_get(off_q + 4u), mm6w0, mm5w0, mm5w1, false);
+        let c5 = mmx_w2_lane(m_get(off_q + 5u), mm6w1, mm5w0, mm5w1, true);
+        let c6 = mmx_w2_lane(m_get(off_q + 6u), mm6w0, mm5w0, mm5w1, false);
+        let c7 = mmx_w2_lane(m_get(off_q + 7u), mm6w1, mm5w0, mm5w1, true);
+        let v0_1 = (((mm1.b0 | (s_get(off_q + 0u) << 8u)) * c0) >> 16u) + d_get(off_q + 0u);
+        let v0_2 = ((d_get(off_q + 0u) << 8u) * c0) >> 16u;
+        let o0 = packus_one((v0_1 - v0_2) & 0xffffu);
+        d_set(off_q + 0u, o0);
+        let v1_1 = (((mm1.b1 | (s_get(off_q + 1u) << 8u)) * c1) >> 16u) + d_get(off_q + 1u);
+        let v1_2 = ((d_get(off_q + 1u) << 8u) * c1) >> 16u;
+        let o1 = packus_one((v1_1 - v1_2) & 0xffffu);
+        d_set(off_q + 1u, o1);
+        let v2_1 = (((mm1.b2 | (s_get(off_q + 2u) << 8u)) * c2) >> 16u) + d_get(off_q + 2u);
+        let v2_2 = ((d_get(off_q + 2u) << 8u) * c2) >> 16u;
+        let o2 = packus_one((v2_1 - v2_2) & 0xffffu);
+        d_set(off_q + 2u, o2);
+        let v3_1 = (((mm1.b3 | (s_get(off_q + 3u) << 8u)) * c3) >> 16u) + d_get(off_q + 3u);
+        let v3_2 = ((d_get(off_q + 3u) << 8u) * c3) >> 16u;
+        let o3 = packus_one((v3_1 - v3_2) & 0xffffu);
+        d_set(off_q + 3u, o3);
+        let v4_1 = (((s_get(off_q + 4u) << 8u) * c4) >> 16u) + d_get(off_q + 4u);
+        let v4_2 = ((d_get(off_q + 4u) << 8u) * c4) >> 16u;
+        let o4 = packus_one((v4_1 - v4_2) & 0xffffu);
+        d_set(off_q + 4u, o4);
+        let v5_1 = (((s_get(off_q + 5u) << 8u) * c5) >> 16u) + d_get(off_q + 5u);
+        let v5_2 = ((d_get(off_q + 5u) << 8u) * c5) >> 16u;
+        let o5 = packus_one((v5_1 - v5_2) & 0xffffu);
+        d_set(off_q + 5u, o5);
+        let v6_1 = (((s_get(off_q + 6u) << 8u) * c6) >> 16u) + d_get(off_q + 6u);
+        let v6_2 = ((d_get(off_q + 6u) << 8u) * c6) >> 16u;
+        let o6 = packus_one((v6_1 - v6_2) & 0xffffu);
+        d_set(off_q + 6u, o6);
+        let v7_1 = (((s_get(off_q + 7u) << 8u) * c7) >> 16u) + d_get(off_q + 7u);
+        let v7_2 = ((d_get(off_q + 7u) << 8u) * c7) >> 16u;
+        let o7 = packus_one((v7_1 - v7_2) & 0xffffu);
+        d_set(off_q + 7u, o7);
+        mm1 = Mm(o0, o1, o2, o3, o4, o5, o6, o7);
     }
     let start = qwords * 8u;
     for (var off = start; off < start + (bc & 7u); off++) {
-        let w = row_lut[m_get(off)];
+        let w = mask_transition_lut_entry(row_t, row_ta, row_layer_a, i32(m_get(off)));
         if (w > 1) {
             let d = i32(d_get(off));
             let s = i32(s_get(off));
@@ -861,10 +783,6 @@ fn k_402f40_row(t: i32, ta: i32) {
     row_mm1 = mm_as_pair(mm1);
 }
 
-fn mm_new_from_arr(b: array<u32, 8>) -> Mm {
-    var m: Mm;
-    m.b = b;
-    return m;
-}
+
 
 

@@ -26,6 +26,7 @@ struct ExactParams {
 };
 
 @group(0) @binding(0) var out_tex: texture_storage_2d<rgba8unorm, write>;
+@group(0) @binding(8) var dst_tex: texture_2d<f32>;
 @group(0) @binding(1) var src_tex: texture_2d<f32>;
 @group(0) @binding(2) var mask_tex: texture_2d<f32>;
 @group(0) @binding(3) var<uniform> u: ExactParams;
@@ -33,11 +34,6 @@ struct ExactParams {
 @group(0) @binding(5) var tbl1: texture_2d<u32>;
 @group(0) @binding(6) var tbl2: texture_2d<u32>;
 @group(0) @binding(7) var tbl3: texture_2d<u32>;
-@group(0) @binding(8) var<storage, read_write> buf_dst: array<u32>;
-@group(0) @binding(9) var<storage, read_write> buf_src: array<u32>;
-@group(0) @binding(10) var<storage, read_write> buf_mask: array<u32>;
-@group(0) @binding(11) var dst_tex: texture_2d<f32>;
-@group(0) @binding(12) var<storage, read_write> row_states: array<u32>;
 
 struct Pair64 {
     lo: u32,
@@ -323,58 +319,19 @@ fn sample_mask_exact(dxf: f32, dyf: f32, integral: bool) -> array<u32, 4> {
 }
 
 
-fn rgba_to_bgra4(rgba: array<u32, 4>) -> array<u32, 4> {
-    return array<u32, 4>(rgba[2], rgba[1], rgba[0], rgba[3]);
-}
 
-fn dst_clip_w_u() -> u32 {
-    return u.clip_w;
-}
 
-fn read_dst_rgba_from_tex(x: i32, y: i32) -> array<u32, 4> {
-    let cx = clamp(x, 0, i32(u.dst_w) - 1);
-    let cy = clamp(y, 0, i32(u.dst_h) - 1);
-    let v = textureLoad(dst_tex, vec2<i32>(cx, cy), 0);
-    return array<u32, 4>(
-        u32(round(v.x * 255.0)),
-        u32(round(v.y * 255.0)),
-        u32(round(v.z * 255.0)),
-        u32(round(v.w * 255.0)),
-    );
-}
-
-@compute @workgroup_size(64)
-fn sample_rows(@builtin(global_invocation_id) gid: vec3<u32>) {
-    let bc = dst_clip_w_u() * 4u;
-    let total = u.clip_h * dst_clip_w_u();
-    let idx = gid.x;
-    if (idx >= total) { return; }
-    let cw = dst_clip_w_u();
-    let ry = idx / cw;
-    let cx = idx % cw;
-    let py = u.clip_y0 + i32(ry);
-    let px = u.clip_x0 + i32(cx);
-    let integral = (u.flags & 512u) != 0u;
-    let d_rgba = read_dst_rgba_from_tex(px, py);
-    let dxf = select(f32(px) + 0.5 - u.left, u.left - (f32(px) + 0.5), (u.flags & 4u) != 0u);
-    let dyf = select(f32(py) + 0.5 - u.top, u.top - (f32(py) + 0.5), (u.flags & 8u) != 0u);
-    let s_rgba = sample_src_exact(dxf, dyf, integral);
-    let o = ry * bc + cx * 4u;
-    buf_dst[o] = d_rgba[2];
-    buf_dst[o + 1u] = d_rgba[1];
-    buf_dst[o + 2u] = d_rgba[0];
-    buf_dst[o + 3u] = d_rgba[3];
-    let sb = rgba_to_bgra4(s_rgba);
-    buf_src[o] = sb[0];
-    buf_src[o + 1u] = sb[1];
-    buf_src[o + 2u] = sb[2];
-    buf_src[o + 3u] = sb[3];
-    if ((u.flags & 2u) != 0u) {
-        let m_rgba = sample_mask_exact(dxf, dyf, integral);
-        let mb = rgba_to_bgra4(m_rgba);
-        buf_mask[o] = mb[0];
-        buf_mask[o + 1u] = mb[1];
-        buf_mask[o + 2u] = mb[2];
-        buf_mask[o + 3u] = mb[3];
+fn engine_table_lookup(mode: u32, d: u32, s: u32) -> u32 {
+    if (mode == 0u) { return s; }
+    if (mode == 1u) { return min(d + s, 255u); }
+    if (mode == 2u) { return select(s - d, 0u, s < d); }
+    if (mode >= 3u && mode <= 18u) {
+        let idx = s * 256u + d;
+        let coord = vec2<i32>(i32(idx & 255u), i32(idx >> 8u));
+        if (mode <= 6u) { return textureLoad(tbl0, coord, 0)[mode - 3u]; }
+        if (mode <= 10u) { return textureLoad(tbl1, coord, 0)[mode - 7u]; }
+        if (mode <= 14u) { return textureLoad(tbl2, coord, 0)[mode - 11u]; }
+        return textureLoad(tbl3, coord, 0)[mode - 15u];
     }
+    return s;
 }

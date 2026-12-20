@@ -63,6 +63,7 @@ pub(crate) enum AuxPipeline {
 
 #[derive(Clone, Debug)]
 pub(crate) struct ExactDrawParams {
+    pub src_key: u64,
     pub src_view: wgpu::TextureView,
     pub layer_a: i16,
     pub pixel_alpha: bool,

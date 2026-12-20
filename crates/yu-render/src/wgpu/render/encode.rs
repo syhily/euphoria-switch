@@ -21,6 +21,7 @@ impl WgpuRenderer {
         plan: &passes::FramePlan,
         encoder: &mut wgpu::CommandEncoder,
     ) -> Result<u64, Diag> {
+        self.exact_composer.begin_frame();
         let mut draw_calls = 0u64;
         for pass in &plan.passes {
             draw_calls += self.encode_planned_pass(plan, pass, encoder)?;
@@ -315,10 +316,24 @@ impl WgpuRenderer {
         if has_mask && exact.t == 0 {
             return Ok(0);
         }
-        let dst_tex = resolve_dst_texture(plan, targets, gpu, pass.target.as_ref()).ok_or_else(|| {
-            Diag::fatal(device::code::TARGET, yu_diag::Boundary::Platform)
-                .with_detail("exact draw target texture missing")
-        })?;
+        let dst_key = match pass.target.as_ref() {
+            Some(PlannedTarget::Screen) => targets.screen().map_or(0, |t| t.id),
+            Some(PlannedTarget::Offscreen(id)) => targets.offscreen(id).map_or(0, |t| t.id),
+            Some(PlannedTarget::Surface(id)) => *id,
+            Some(PlannedTarget::Commands) | None => 0,
+        };
+        let dst_view = resolve_view_in(plan, targets, gpu, dst_key).or_else(|| match pass.target.as_ref() {
+            Some(PlannedTarget::Screen) => targets.screen().map(|t| &t.view),
+            Some(PlannedTarget::Offscreen(id)) => targets.offscreen(id).map(|t| &t.view),
+            _ => None,
+        });
+        let (dst_tex, dst_view) = match (resolve_dst_texture(plan, targets, gpu, pass.target.as_ref()), dst_view) {
+            (Some(t), Some(v)) => (t, v),
+            _ => {
+                return Err(Diag::fatal(device::code::TARGET, yu_diag::Boundary::Platform)
+                    .with_detail("exact draw target texture missing"));
+            }
+        };
         let src_view = &exact.src_view;
         let mask_active = has_mask && exact.t != 0 && exact.t < 256;
         let mask_view = if mask_active {
@@ -403,8 +418,12 @@ impl WgpuRenderer {
             encoder,
             crate::wgpu::exact_compose::ExactDrawCall {
                 dst_tex,
+                dst_view,
+                dst_key,
                 src_view,
+                src_key: exact.src_key,
                 mask_view,
+                mask_key: exact.mask_tex_id.unwrap_or(0),
                 params,
             },
         );

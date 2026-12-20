@@ -449,3 +449,14 @@ fn wgsl_engine_row_matches_recorded_vectors_on_gpu() {
         assert_eq!(gpu_vs_rust_bad, 0, "{file} WGSL row kernel vs Rust");
     }
 }
+
+#[test]
+fn exact_compose_wgsl_parses_and_validates() {
+    let wgsl = yu_render::wgpu::shaders::exact_compose_wgsl();
+    let parsed = naga::front::wgsl::parse_str(wgsl).unwrap_or_else(|e| {
+        panic!("exact_compose WGSL parse failed:\n{}", e.emit_to_string(wgsl));
+    });
+    naga::valid::Validator::new(naga::valid::ValidationFlags::all(), naga::valid::Capabilities::all())
+        .validate(&parsed)
+        .unwrap_or_else(|e| panic!("exact_compose WGSL validation failed:\n{}", e.emit_to_string(wgsl)));
+}

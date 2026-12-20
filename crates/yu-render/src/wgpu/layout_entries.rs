@@ -185,7 +185,7 @@ pub fn text_glyph_entries() -> Vec<wgpu::BindGroupLayoutEntry> {
             binding: 0,
             visibility: wgpu::ShaderStages::COMPUTE,
             ty: wgpu::BindingType::StorageTexture {
-                access: wgpu::StorageTextureAccess::ReadWrite,
+                access: wgpu::StorageTextureAccess::WriteOnly,
                 format: wgpu::TextureFormat::Rgba8Unorm,
                 view_dimension: wgpu::TextureViewDimension::D2,
             },
@@ -329,16 +329,6 @@ pub fn exact_composite_entries() -> Vec<wgpu::BindGroupLayoutEntry> {
         },
         count: None,
     };
-    let storage_rw = |binding: u32| wgpu::BindGroupLayoutEntry {
-        binding,
-        visibility: wgpu::ShaderStages::COMPUTE,
-        ty: wgpu::BindingType::Buffer {
-            ty: wgpu::BufferBindingType::Storage { read_only: false },
-            has_dynamic_offset: false,
-            min_binding_size: None,
-        },
-        count: None,
-    };
     vec![
         wgpu::BindGroupLayoutEntry {
             binding: 0,
@@ -357,8 +347,8 @@ pub fn exact_composite_entries() -> Vec<wgpu::BindGroupLayoutEntry> {
             visibility: wgpu::ShaderStages::COMPUTE,
             ty: wgpu::BindingType::Buffer {
                 ty: wgpu::BufferBindingType::Uniform,
-                has_dynamic_offset: false,
-                min_binding_size: None,
+                has_dynamic_offset: true,
+                min_binding_size: wgpu::BufferSize::new(96),
             },
             count: None,
         },
@@ -366,10 +356,6 @@ pub fn exact_composite_entries() -> Vec<wgpu::BindGroupLayoutEntry> {
         tex_u(5),
         tex_u(6),
         tex_u(7),
-        storage_rw(8),
-        storage_rw(9),
-        storage_rw(10),
-        tex_f(11),
-        storage_rw(12),
+        tex_f(8),
     ]
 }

@@ -46,9 +46,9 @@ fn engine_masked_row(mode_code: u32, job68: bool, layer_a: i32, t: i32, ta: i32,
     row_len = bc;
     row_mm1 = mm1_in;
     row_mm3 = U64Pair(0u, 0u);
-    for (var i = 0u; i < 256u; i++) {
-        row_lut[i] = mask_transition_lut_entry(t, ta, layer_a, i32(i));
-    }
+    row_t = t;
+    row_ta = ta;
+    row_layer_a = layer_a;
     let mode = select(0u, mode_code, mode_code <= 18u);
     let slot = bitcast<i32>(u32(layer_a & 0xffff) << 16u) >> 24;
     if (!job68 && mode == 0u && slot == 1) {
@@ -57,7 +57,7 @@ fn engine_masked_row(mode_code: u32, job68: bool, layer_a: i32, t: i32, ta: i32,
     }
     for (var px = 0u; px < bc / 4u; px++) {
         let off = px * 4u;
-        let w = row_lut[m_get(off)];
+        let w = mask_transition_lut_entry(t, ta, layer_a, i32(m_get(off)));
         if (w <= 1) { continue; }
         if (job68) {
             let sa = i32(s_get(off + 3u));

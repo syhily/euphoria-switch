@@ -225,37 +225,15 @@ pub fn pipeline_programs() -> Vec<PipelineProgram> {
         "fs_main",
     ));
     programs.push(PipelineProgram {
-        name: "exact sample",
-        wgsl: crate::wgpu::shaders::exact_sample_wgsl(),
+        name: "exact compose",
+        wgsl: crate::wgpu::shaders::exact_compose_wgsl(),
         groups: vec![layout_entries::exact_composite_entries()],
         stages: vec![StageProgram {
             stage: naga::ShaderStage::Compute,
-            entry_point: "sample_rows",
+            entry_point: "exact_compose_main",
             constants: PipelineConstants::new(),
         }],
     });
-    for mode in 0..19u32 {
-        programs.push(PipelineProgram {
-            name: Box::leak(format!("exact prep m{mode}").into_boxed_str()),
-            wgsl: crate::wgpu::shaders::exact_prep_wgsl(mode),
-            groups: vec![layout_entries::exact_composite_entries()],
-            stages: vec![StageProgram {
-                stage: naga::ShaderStage::Compute,
-                entry_point: "prep_row_states",
-                constants: PipelineConstants::new(),
-            }],
-        });
-        programs.push(PipelineProgram {
-            name: Box::leak(format!("exact main m{mode}").into_boxed_str()),
-            wgsl: crate::wgpu::shaders::exact_main_wgsl(mode),
-            groups: vec![layout_entries::exact_composite_entries()],
-            stages: vec![StageProgram {
-                stage: naga::ShaderStage::Compute,
-                entry_point: "exact_row_main",
-                constants: PipelineConstants::new(),
-            }],
-        });
-    }
     programs.push(PipelineProgram {
         name: "text glyph",
         wgsl: TEXT_GLYPH_WGSL,
