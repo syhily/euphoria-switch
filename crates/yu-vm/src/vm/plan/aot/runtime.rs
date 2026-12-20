@@ -291,3 +291,112 @@ pub fn next_loop(st: &mut ExecState, next: u32) -> Option<()> {
     }
     Some(())
 }
+
+#[cfg(yu_aot)]
+#[allow(clippy::too_many_arguments)]
+pub fn loop_fill_native(
+    vm: &mut Vm,
+    st: &mut ExecState,
+    script_id: u32,
+    pc: u32,
+    var: u16,
+    strings: bool,
+    lc_offset: i32,
+    value_int: i64,
+    value_span: u16,
+    let_opcode: u8,
+    loopend_opcode: u8,
+    limit: i64,
+    row: Option<i64>,
+) -> Option<()> {
+    if vm.fused_commands.is_none() {
+        return enter_loop(st, pc, pc + 2, limit).ok().flatten().map(|_| ());
+    }
+    if st.loops.len() >= NEST_LIMIT {
+        return None;
+    }
+    let var = VarRef::new(if strings { VarSpace::Dollar } else { VarSpace::At }, var);
+    let limit = crate::vm::canonical_loop_limit(limit);
+    if limit < 0 {
+        // Fall back to loop stack semantics matching run_op's enter_loop? run_op LoopFill returns None on limit < 0,
+        // letting interpreter run.
+        return None;
+    }
+    if limit == 0 {
+        vm.command_hits.add(loopend_opcode, 1);
+        st.pc = pc + 3;
+        return Some(());
+    }
+    let first = 1i64.checked_add(i64::from(lc_offset))?;
+    let (Ok(start), Ok(count)) = (usize::try_from(first), usize::try_from(limit)) else {
+        return None;
+    };
+    let ok = if let Some(row_val) = row {
+        let Ok(row_idx) = usize::try_from(row_val) else {
+            return None;
+        };
+        if strings {
+            let text = vm.compiled[script_id as usize].as_ref()?.str_bytes(value_span).to_vec();
+            vm.store.fill_2d_row_str(var, row_idx, start, count, &text)
+        } else {
+            vm.store.fill_2d_row_int(var, row_idx, start, count, value_int)
+        }
+    } else if strings {
+        let text = vm.compiled[script_id as usize].as_ref()?.str_bytes(value_span).to_vec();
+        vm.store.fill_1d_str(var, start, count, &text)
+    } else {
+        vm.store.fill_1d_int(var, start, count, value_int)
+    };
+    if !ok {
+        return None;
+    }
+    vm.command_hits.add(let_opcode, count as u64);
+    vm.command_hits.add(loopend_opcode, count as u64);
+    st.pc = pc + 3;
+    Some(())
+}
+
+#[cfg(yu_aot)]
+#[allow(clippy::too_many_arguments)]
+pub fn transfer_row_native(
+    vm: &mut Vm,
+    st: &mut ExecState,
+    pc: u32,
+    src: u16,
+    dst: u16,
+    src_row: u16,
+    dst_row: u16,
+    strings: bool,
+    count: i32,
+    assign: u8,
+    end: u8,
+) -> Option<()> {
+    if count < 0 {
+        return None;
+    }
+    let index = |id| {
+        vm.store
+            .scalar_int(VarRef::new(VarSpace::At, id))
+            .and_then(|n| usize::try_from(n).ok())
+    };
+    if let (Some(from), Some(to)) = (index(src_row), index(dst_row)) {
+        let space = if strings { VarSpace::Dollar } else { VarSpace::At };
+        if st.loops.len() < NEST_LIMIT
+            && vm.store.transfer_row(
+                VarRef::new(space, src),
+                from,
+                VarRef::new(space, dst),
+                to,
+                count as usize,
+            )
+        {
+            for opcode in [assign, end] {
+                vm.command_hits.add(opcode, count as u64);
+            }
+            *vm.fused_commands.as_mut()? += count as usize * 2;
+            st.pc = pc + 3;
+            return Some(());
+        }
+    }
+    None
+}

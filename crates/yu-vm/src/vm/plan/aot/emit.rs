@@ -225,6 +225,31 @@ Sink::Noop => Ok(()),
                 }
             },
             Sink::EndLoop => writeln!(out, "next_loop(st,{})?;", here + 1),
+            Sink::LoopFill {
+                var,
+                strings,
+                lc_offset,
+                value_int,
+                value_span,
+                row_index,
+                let_opcode,
+                loopend_opcode,
+            } => {
+                let row_expr = match row_index {
+                    Some(idx) => format!("Some(r{})", ids[*idx]),
+                    None => "None".to_string(),
+                };
+                writeln!(
+                    out,
+                    "loop_fill_native(vm,st,{id},{here},{var},{strings},{lc_offset},{value_int}i64,{value_span},{let_opcode},{loopend_opcode},r{val},{row_expr})?;"
+                )
+            }
+            Sink::TransferRow { src, dst, src_row, dst_row, strings, count, assign, end } => {
+                writeln!(
+                    out,
+                    "transfer_row_native(vm,st,{here},{src},{dst},{src_row},{dst_row},{strings},{count},{assign},{end})?;"
+                )
+            }
             Sink::Barrier => unreachable!(),
             Sink::Call(index) => writeln!(out, "call(vm,st,{id},{here},{index})?;"),
             Sink::Return(start, len) => writeln!(out, "ret(vm,st,{id},{start},{len})?;"),

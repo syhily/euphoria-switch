@@ -235,3 +235,125 @@ pub(super) fn reset_rows(
     *vm.fused_commands.as_mut().expect("uncapped execution") += 5 * rows;
     Some(())
 }
+
+fn shift_reg_operand_indices(reg: Reg, base: usize) -> Reg {
+    use crate::vm::plan::aot::Reg::*;
+
+    match reg {
+        Index(v, a) => Index(v, a + base),
+        Cell(v, a, b) => Cell(v, a + base, b + base),
+        Binary(op, a, b) => Binary(op, a + base, b + base),
+        Negate(a) => Negate(a + base),
+        StrArgEq(w, i, span, ne) => StrArgEq(w, i + base, span, ne),
+        StrArrEq(arr, i, var, ne) => StrArrEq(arr, i + base, var, ne),
+        StrArrLit(arr, i, span, ne) => StrArrLit(arr, i + base, span, ne),
+        StrArr2Lit(arr, a, b, span, ne) => StrArr2Lit(arr, a + base, b + base, span, ne),
+        StrArr2Var(arr, a, b, var, ne) => StrArr2Var(arr, a + base, b + base, var, ne),
+        StrArrArr(l, a, r, b, ne) => StrArrArr(l, a + base, r, b + base, ne),
+        StrSysVar(w, i, var, ne) => StrSysVar(w, i + base, var, ne),
+        Input(i) => Input(i + base),
+        NdIndex(v, idx) => NdIndex(v, idx.into_iter().map(|i| i + base).collect()),
+        SysArr(v, idx) => SysArr(v, idx.into_iter().map(|i| i + base).collect()),
+        other => other,
+    }
+}
+
+pub(super) fn lower_loop_fill(op: Op, builder: &ScriptBuilder) -> Option<Statement> {
+    let Plan::LoopFill(index) = op.plan else {
+        return None;
+    };
+    let p = builder.loop_fills.get(index as usize)?;
+    let is_str = matches!(p.value, LoopFillValue::Str(_));
+    let space_ok = if is_str {
+        p.var.space == VarSpace::Dollar
+    } else {
+        p.var.space == VarSpace::At
+    };
+    if !space_ok {
+        return None;
+    }
+    let limit_stmt = lower(
+        Op {
+            plan: Plan::Loop {
+                limit: p.limit,
+                end_pc: 0,
+            },
+            opcode: op.opcode,
+        },
+        &builder.exprs,
+    )?;
+    let mut regs = limit_stmt.regs;
+    let result = limit_stmt.result;
+    let row_index = if let Some(row) = p.row {
+        let row_stmt = lower(
+            Op {
+                plan: Plan::LetScalar {
+                    var: p.var,
+                    op: 0,
+                    value: row,
+                },
+                opcode: op.opcode,
+            },
+            &builder.exprs,
+        )?;
+        let base = regs.len();
+        for reg in row_stmt.regs {
+            regs.push(shift_reg_operand_indices(reg, base));
+        }
+        Some(base + row_stmt.result)
+    } else {
+        None
+    };
+    Some(Statement {
+        opcode: op.opcode,
+        regs,
+        result,
+        sink: crate::vm::plan::aot::Sink::LoopFill {
+            var: p.var.id,
+            strings: is_str,
+            lc_offset: p.lc_offset,
+            value_int: match p.value {
+                LoopFillValue::Int(v) => v,
+                LoopFillValue::Str(_) => 0,
+            },
+            value_span: match p.value {
+                LoopFillValue::Str(s) => s,
+                LoopFillValue::Int(_) => 0,
+            },
+            row_index,
+            let_opcode: p.let_opcode,
+            loopend_opcode: p.loopend_opcode,
+        },
+    })
+}
+
+pub(super) fn lower_transfer_row(op: Op) -> Option<Statement> {
+    let Plan::TransferRow {
+        src,
+        dst,
+        src_row,
+        dst_row,
+        strings,
+        count,
+        assign,
+        end,
+    } = op.plan
+    else {
+        return None;
+    };
+    Some(Statement {
+        opcode: op.opcode,
+        regs: Vec::new(),
+        result: 0,
+        sink: crate::vm::plan::aot::Sink::TransferRow {
+            src,
+            dst,
+            src_row,
+            dst_row,
+            strings,
+            count,
+            assign,
+            end,
+        },
+    })
+}

@@ -70,7 +70,6 @@ pub use lower::lower;
 #[cfg(yu_aot)]
 pub use native::NativeChainRun;
 #[cfg(yu_aot)]
-#[cfg(yu_aot)]
 use rows::MoveRowsChunk;
 #[cfg(yu_aot)]
 use rows::move_rows;
@@ -89,6 +88,8 @@ use runtime::cgact;
 #[cfg(yu_aot)]
 use runtime::hit;
 #[cfg(yu_aot)]
+pub use runtime::loop_fill_native;
+#[cfg(yu_aot)]
 pub use runtime::next_loop;
 #[cfg(yu_aot)]
 use runtime::ret;
@@ -100,6 +101,8 @@ pub use runtime::start_loop;
 use runtime::str_array;
 #[cfg(yu_aot)]
 use runtime::str_parts;
+#[cfg(yu_aot)]
+pub use runtime::transfer_row_native;
 #[cfg(yu_aot)]
 use runtime::varinfo;
 
@@ -210,6 +213,26 @@ pub enum Sink {
         op: u8,
         constant: Option<i64>,
         hits: [u8; 3],
+    },
+    LoopFill {
+        var: u16,
+        strings: bool,
+        lc_offset: i32,
+        value_int: i64,
+        value_span: u16,
+        row_index: Option<usize>,
+        let_opcode: u8,
+        loopend_opcode: u8,
+    },
+    TransferRow {
+        src: u16,
+        dst: u16,
+        src_row: u16,
+        dst_row: u16,
+        strings: bool,
+        count: i32,
+        assign: u8,
+        end: u8,
     },
     EndLoop,
     Barrier,
