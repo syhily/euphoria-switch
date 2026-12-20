@@ -1,4 +1,5 @@
 mod alpha_zero_leaf;
+mod cgact_prebound_parity;
 mod cgact_vectors;
 mod cginfo;
 mod cginfo_color;

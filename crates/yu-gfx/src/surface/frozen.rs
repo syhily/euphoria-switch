@@ -49,6 +49,13 @@ impl FrozenSurface {
         }
     }
 
+    pub(crate) fn as_texture_cow(&self) -> std::borrow::Cow<'_, Texture> {
+        match self {
+            Self::Asset(asset) if asset.is_full() => std::borrow::Cow::Borrowed(asset.pixels()),
+            _ => std::borrow::Cow::Owned(self.to_texture()),
+        }
+    }
+
     pub fn to_texture(&self) -> Texture {
         let SizeU32 { width, height } = self.canvas();
         let stride = width as usize * 4;

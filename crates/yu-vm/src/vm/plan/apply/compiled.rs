@@ -1,5 +1,4 @@
 use yu_model::event::ArgValue;
-use yu_model::event::Domain;
 use yu_model::value::ElemType;
 use yu_model::value::Value;
 
@@ -247,65 +246,79 @@ impl Vm {
         else {
             return false;
         };
-        let mut ids: [Vec<u8>; 4] = Default::default();
-        for (index, (&start, &len)) in id_starts.iter().zip(&id_lens).enumerate() {
-            if len != 0 && !self.eval_str_parts_into(st, script_id, start, len as u8, &mut ids[index]) {
+        let mut id_bufs = std::mem::take(&mut self.cgact_id_scratch);
+        for i in 0..4 {
+            id_bufs[i].clear();
+            if id_lens[i] != 0
+                && !self.eval_str_parts_into(st, script_id, id_starts[i], id_lens[i] as u8, &mut id_bufs[i])
+            {
+                self.cgact_id_scratch = id_bufs;
                 return false;
             }
         }
+        let ids = std::array::from_fn(|i| (id_lens[i] != 0).then(|| id_bufs[i].as_slice()));
         let mut idnos = [None; 4];
-        for (index, (&start, &len)) in idno_starts.iter().zip(&idno_lens).enumerate() {
-            if len != 0 {
-                let Some(value) = self.eval_expr_stack_at(st, script_id, start, len) else {
+        for i in 0..4 {
+            if idno_lens[i] != 0 {
+                let Some(value) = self.eval_expr_stack_at(st, script_id, idno_starts[i], idno_lens[i]) else {
+                    self.cgact_id_scratch = id_bufs;
                     return false;
                 };
-                idnos[index] = Some(value);
+                idnos[i] = Some(value);
             }
         }
-        let mut args = std::mem::take(&mut self.domain_args_scratch);
+        let mut args = std::mem::take(&mut self.domain_args_small);
         args.clear();
         let ok = (|| -> Option<()> {
-            for index in 0..4 {
-                if id_lens[index] != 0 {
-                    args.push(ArgValue {
-                        slot: id_slots[index],
-                        value: Value::Str(std::mem::take(&mut ids[index])),
-                        reference: None,
-                        offset: false,
-                        compound: 0,
-                    });
-                }
-            }
-            for index in 0..4 {
-                if idno_lens[index] != 0 {
-                    args.push(ArgValue {
-                        slot: idno_slots[index],
-                        value: Value::Int(idnos[index]?),
-                        reference: None,
-                        offset: false,
-                        compound: 0,
-                    });
-                }
-            }
             let table = self.compiled.get(script_id as usize)?.as_ref()?;
             let start = args_start as usize;
             for arg in &table.cg_args[start..start + usize::from(args_len)] {
-                args.push(self.eval_compiled_cg_arg(st, script_id, arg)?);
+                let value = match arg.expr {
+                    CallArgExpr::Int(expr) => Value::Int(self.eval_expr_ref(st, script_id, expr)?),
+                    CallArgExpr::StrLit(span) => Value::Str(table.str_bytes(span).to_vec()),
+                    CallArgExpr::StrVar(var) => Value::Str(self.store.scalar_str(var)?.to_vec()),
+                    CallArgExpr::StrParts { start: ps, len: pl } => {
+                        let mut buf = Vec::new();
+                        self.eval_str_parts_into(st, script_id, ps, pl, &mut buf)
+                            .then_some(())?;
+                        Value::Str(buf)
+                    }
+                };
+                let (value, offset) = match (arg.comp, value) {
+                    (2, Value::Int(n)) => (Value::Int(n.wrapping_neg()), true),
+                    (2, Value::Float(f)) => (Value::Float(-f), true),
+                    (c, other) => (other, matches!(c, 1 | 2)),
+                };
+                args.push(ArgValue {
+                    slot: arg.slot,
+                    value,
+                    reference: None,
+                    offset,
+                    compound: arg.comp,
+                });
             }
             Some(())
         })()
         .is_some();
-        if !ok || args.iter().any(|arg| arg.compound > 2) {
-            args.clear();
-            self.domain_args_scratch = args;
-            return false;
-        }
-        let frame = self.frame;
-        if let Some(host) = self.graphics_host.as_mut() {
-            host.apply_domain(Domain::Graphics, "CGACT", &args, frame, Some(script_id), Some(pc));
+        let valid = ok && !args.iter().any(|arg| arg.compound > 2);
+        if valid {
+            let call = yu_model::event::CgActCall {
+                ids,
+                id_slots,
+                idnos,
+                idno_slots,
+                params: &args,
+                frame: self.frame,
+                script: Some(script_id),
+                pc: Some(pc),
+            };
+            if let Some(host) = self.graphics_host.as_mut() {
+                host.apply_cgact_prebound(&call);
+            }
         }
         args.clear();
-        self.domain_args_scratch = args;
-        true
+        self.domain_args_small = args;
+        self.cgact_id_scratch = id_bufs;
+        valid
     }
 }

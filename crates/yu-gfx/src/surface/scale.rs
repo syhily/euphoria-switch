@@ -197,49 +197,112 @@ pub fn average(pair: (u32, u32)) -> u32 {
 }
 
 pub fn size4(src: &impl RgbaView, size: SizeU32, region: [i64; 4], profile: ScaleProfile) -> Option<Vec<u8>> {
-    let ratio = src.rgba_width() / size.width;
+    let src_w = src.rgba_width();
+    let src_h = src.rgba_height();
+    let src_bytes = src.rgba_bytes();
+    let ratio = src_w / size.width;
     if ratio == 0 {
         return None;
     }
-    let ratio = ratio as i64;
+    let ratio = ratio as usize;
     let [left, top, _, _] = region;
     let mut out = vec![0u8; size.width as usize * size.height as usize * 4];
     let stride = size.width as usize * 4;
     if stride == 0 {
         return Some(out);
     }
-    for (y, line) in out.chunks_exact_mut(stride).enumerate() {
-        let sy = top + y as i64 * ratio;
-        let (upper, lower) = (row(src, sy), row(src, sy + 1));
-        for (x, pixel) in line.as_chunks_mut::<4>().0.iter_mut().enumerate() {
-            let sx = left + x as i64 * ratio;
-            if ratio == 1 {
-                pixel.copy_from_slice(&in_row(upper, sx));
-            } else if ratio == 2 && profile == ScaleProfile::Modern {
-                let p00 = in_row(upper, sx);
-                let p10 = in_row(lower, sx);
-                let p01 = in_row(upper, sx + 1);
-                let p11 = in_row(lower, sx + 1);
-                for c in 0..4 {
-                    pixel[c] = average((
-                        average((u32::from(p00[c]), u32::from(p10[c]))),
-                        average((u32::from(p01[c]), u32::from(p11[c]))),
-                    )) as u8;
-                }
-            } else {
-                let count = ratio * ratio;
-                for c in 0..4 {
-                    let mut sum = 0i16;
-                    for r in 0..ratio {
-                        for column in 0..ratio {
-                            let sample = texel(src, sx + column, sy + r);
-                            sum = sum.wrapping_add(i16::from(sample[c]));
+    if ratio == 2 && profile == ScaleProfile::Modern {
+        let full_row_bytes = src_w as usize * 4;
+        for (y, line) in out.chunks_exact_mut(stride).enumerate() {
+            let sy = top + (y as i64) * 2;
+            if sy >= 0 && sy + 1 < i64::from(src_h) {
+                let r0 = sy as usize * full_row_bytes;
+                let r1 = (sy + 1) as usize * full_row_bytes;
+                let row0 = &src_bytes[r0..r0 + full_row_bytes];
+                let row1 = &src_bytes[r1..r1 + full_row_bytes];
+                if left >= 0 && left + (size.width as i64) * 2 <= i64::from(src_w) {
+                    let start = left as usize * 4;
+                    let p0 = &row0[start..];
+                    let p1 = &row1[start..];
+                    for ((dst, pair0), pair1) in line
+                        .as_chunks_mut::<4>()
+                        .0
+                        .iter_mut()
+                        .zip(p0.as_chunks::<8>().0.iter())
+                        .zip(p1.as_chunks::<8>().0.iter())
+                    {
+                        for c in 0..4 {
+                            let a0 = u32::from(pair0[c]) + u32::from(pair1[c]) + 1;
+                            let a1 = u32::from(pair0[4 + c]) + u32::from(pair1[4 + c]) + 1;
+                            let lo = a0 >> 1;
+                            let hi = a1 >> 1;
+                            dst[c] = ((lo + hi + 1) >> 1) as u8;
                         }
                     }
-                    pixel[c] = (sum as i32 / count as i32) as u8;
+                    continue;
+                }
+            }
+            for (x, pixel) in line.as_chunks_mut::<4>().0.iter_mut().enumerate() {
+                let sx = left + (x as i64) * 2;
+                let p00 = sample_texel(src_bytes, src_w, src_h, sx, sy);
+                let p10 = sample_texel(src_bytes, src_w, src_h, sx, sy + 1);
+                let p01 = sample_texel(src_bytes, src_w, src_h, sx + 1, sy);
+                let p11 = sample_texel(src_bytes, src_w, src_h, sx + 1, sy + 1);
+                for c in 0..4 {
+                    let a0 = u32::from(p00[c]) + u32::from(p10[c]) + 1;
+                    let a1 = u32::from(p01[c]) + u32::from(p11[c]) + 1;
+                    pixel[c] = (((a0 >> 1) + (a1 >> 1) + 1) >> 1) as u8;
+                }
+            }
+        }
+        return Some(out);
+    }
+    for (y, line) in out.chunks_exact_mut(stride).enumerate() {
+        let sy = top + (y as i64) * ratio as i64;
+        let upper = if sy >= 0 && sy < i64::from(src_h) {
+            let s = sy as usize * src_w as usize * 4;
+            Some(&src_bytes[s..s + src_w as usize * 4])
+        } else {
+            None
+        };
+        for (x, pixel) in line.as_chunks_mut::<4>().0.iter_mut().enumerate() {
+            let sx = left + (x as i64) * ratio as i64;
+            if ratio == 1 {
+                pixel.copy_from_slice(&in_row(upper, sx));
+            } else {
+                let count = (ratio * ratio) as i32;
+                let mut sums = [0i16; 4];
+                for r in 0..ratio {
+                    let ry = sy + r as i64;
+                    if ry < 0 || ry >= i64::from(src_h) {
+                        continue;
+                    }
+                    let base = ry as usize * src_w as usize * 4;
+                    for column in 0..ratio {
+                        let cx = sx + column as i64;
+                        if cx < 0 || cx >= i64::from(src_w) {
+                            continue;
+                        }
+                        let off = base + cx as usize * 4;
+                        for c in 0..4 {
+                            sums[c] = sums[c].wrapping_add(i16::from(src_bytes[off + c]));
+                        }
+                    }
+                }
+                for c in 0..4 {
+                    pixel[c] = (sums[c] as i32 / count) as u8;
                 }
             }
         }
     }
     Some(out)
+}
+
+#[inline]
+fn sample_texel(bytes: &[u8], width: u32, height: u32, x: i64, y: i64) -> [u8; 4] {
+    if x < 0 || y < 0 || x >= i64::from(width) || y >= i64::from(height) {
+        return [0; 4];
+    }
+    let off = (y as usize * width as usize + x as usize) * 4;
+    [bytes[off], bytes[off + 1], bytes[off + 2], bytes[off + 3]]
 }

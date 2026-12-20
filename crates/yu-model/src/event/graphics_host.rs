@@ -8,6 +8,18 @@ use crate::event::movie::MovieInfo;
 use crate::event::movie::NumberedCg;
 use crate::value::Value;
 
+#[derive(Debug)]
+pub struct CgActCall<'a> {
+    pub ids: [Option<&'a [u8]>; 4],
+    pub id_slots: [u8; 4],
+    pub idnos: [Option<i64>; 4],
+    pub idno_slots: [u8; 4],
+    pub params: &'a [ArgValue],
+    pub frame: u64,
+    pub script: Option<u32>,
+    pub pc: Option<u32>,
+}
+
 pub trait GraphicsHost {
     fn apply_event(&mut self, ev: &VmEvent);
 
@@ -28,6 +40,34 @@ pub trait GraphicsHost {
             let arg = ArgValue::new(batch.slot, Value::Int(i as i64 + 1));
             self.apply_cg(&id, None, &[arg], batch.frame, Some(batch.script), Some(batch.pc));
         }
+    }
+
+    fn apply_cgact_prebound(&mut self, call: &CgActCall<'_>) {
+        let mut args = Vec::with_capacity(call.params.len() + 8);
+        for index in 0..4 {
+            if let Some(bytes) = call.ids[index] {
+                args.push(ArgValue {
+                    slot: call.id_slots[index],
+                    value: Value::Str(bytes.to_vec()),
+                    reference: None,
+                    offset: false,
+                    compound: 0,
+                });
+            }
+        }
+        for index in 0..4 {
+            if let Some(n) = call.idnos[index] {
+                args.push(ArgValue {
+                    slot: call.idno_slots[index],
+                    value: Value::Int(n),
+                    reference: None,
+                    offset: false,
+                    compound: 0,
+                });
+            }
+        }
+        args.extend_from_slice(call.params);
+        self.apply_domain(Domain::Graphics, "CGACT", &args, call.frame, call.script, call.pc);
     }
 
     fn apply_cg(

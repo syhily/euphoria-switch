@@ -7,6 +7,7 @@ use std::time::Instant;
 use yu_diag::Diag;
 use yu_model::event::ArgValue;
 use yu_model::event::CapturedImage;
+use yu_model::event::CgActCall;
 use yu_model::event::Domain;
 use yu_model::event::GraphicsHost;
 use yu_model::event::MovieInfo;
@@ -126,6 +127,10 @@ impl GraphicsHost for TimedHost<dyn GraphicsHost> {
 
     fn apply_numbered_cg(&mut self, batch: NumberedCg<'_>) {
         self.measure("numbered_cg", batch.names.len(), |host| host.apply_numbered_cg(batch));
+    }
+
+    fn apply_cgact_prebound(&mut self, call: &CgActCall<'_>) {
+        self.measure("cgact", 1, |host| host.apply_cgact_prebound(call));
     }
 
     fn apply_cg(

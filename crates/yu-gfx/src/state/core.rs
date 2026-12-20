@@ -115,6 +115,7 @@ pub struct GfxState {
     pub cg_names: Vec<Option<std::rc::Rc<str>>>,
 
     pub(super) cgact_names: Vec<Option<std::rc::Rc<str>>>,
+    pub(super) cgact_slot_plan: Vec<Option<crate::state::cgact::CgActSlot>>,
     pub cgend_names: Vec<Option<std::rc::Rc<str>>>,
 
     pub(super) path_interner: crate::path::PathInterner,

@@ -26,6 +26,23 @@ pub struct Texture {
     pub rgba: Vec<u8>,
 }
 
+impl<T: RgbaView + ToOwned> RgbaView for std::borrow::Cow<'_, T> {
+    #[inline]
+    fn rgba_width(&self) -> u32 {
+        (**self).rgba_width()
+    }
+
+    #[inline]
+    fn rgba_height(&self) -> u32 {
+        (**self).rgba_height()
+    }
+
+    #[inline]
+    fn rgba_bytes(&self) -> &[u8] {
+        (**self).rgba_bytes()
+    }
+}
+
 impl<T: RgbaView + ?Sized> RgbaView for Rc<T> {
     #[inline]
     fn rgba_width(&self) -> u32 {

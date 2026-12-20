@@ -51,6 +51,10 @@ impl GfxState {
         let names_of = |cmd: &str| params.names_for(cmd).map_or_default(<[_]>::to_vec);
         let cg_names = names_of("CG");
         let cgact_names = names_of("CGACT");
+        let cgact_slot_plan = cgact_names
+            .iter()
+            .map(|name| name.as_deref().map(crate::state::cgact::classify_cgact_slot))
+            .collect();
         let cgend_names = names_of("CGEND");
         let menu_names = match params.names_for("MENU") {
             Some(names) => names.to_vec(),
@@ -104,6 +108,7 @@ impl GfxState {
             cur_call_cmd: String::new(),
             cg_names,
             cgact_names,
+            cgact_slot_plan,
             cgend_names,
             path_interner: Default::default(),
             menu_names,

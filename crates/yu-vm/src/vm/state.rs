@@ -110,6 +110,8 @@ pub struct Vm {
     pub(super) call_ret_scratch: Vec<(u8, Value)>,
 
     pub(super) domain_args_scratch: Vec<yu_model::event::ArgValue>,
+    pub(super) domain_args_small: smallvec::SmallVec<[yu_model::event::ArgValue; 12]>,
+    pub(super) cgact_id_scratch: [Vec<u8>; 4],
 
     pub(super) decode_cache: rustc_hash::FxHashMap<u64, Vec<DecodedWindow>>,
     pub(super) decode_cache_entries: usize,

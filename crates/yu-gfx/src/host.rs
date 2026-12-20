@@ -4,6 +4,7 @@ use std::rc::Rc;
 use yu_diag::Diag;
 use yu_model::event::ArgValue;
 use yu_model::event::CapturedImage;
+use yu_model::event::CgActCall;
 use yu_model::event::Domain;
 use yu_model::event::GraphicsHost;
 use yu_model::event::VmEvent;
@@ -184,6 +185,43 @@ impl GraphicsHost for GfxHost {
         }
         if self.state_enabled(frame) {
             self.pending_state = Some(String::new());
+        }
+    }
+
+    fn apply_cgact_prebound(&mut self, call: &CgActCall<'_>) {
+        let frame = call.frame;
+        let trace_args = if self.rows_enabled() || self.state_enabled(frame) {
+            let mut args = smallvec::SmallVec::<[ArgValue; 12]>::new();
+            for index in 0..4 {
+                if let Some(bytes) = call.ids[index] {
+                    args.push(ArgValue {
+                        slot: call.id_slots[index],
+                        value: Value::Str(bytes.to_vec()),
+                        reference: None,
+                        offset: false,
+                        compound: 0,
+                    });
+                }
+            }
+            for index in 0..4 {
+                if let Some(n) = call.idnos[index] {
+                    args.push(ArgValue {
+                        slot: call.idno_slots[index],
+                        value: Value::Int(n),
+                        reference: None,
+                        offset: false,
+                        compound: 0,
+                    });
+                }
+            }
+            args.extend(call.params.iter().cloned());
+            Some(args)
+        } else {
+            None
+        };
+        self.state.borrow_mut().apply_cgact_prebound(call);
+        if let Some(args) = trace_args {
+            self.record_rows("CGACT", &args, None, frame);
         }
     }
 

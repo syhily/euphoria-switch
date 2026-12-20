@@ -1,3 +1,5 @@
+use yu_model::event::CgActCall;
+
 use crate::engine::trace::TraceHost;
 
 impl yu_model::event::GraphicsHost for TraceHost {
@@ -65,18 +67,59 @@ impl yu_model::event::GraphicsHost for TraceHost {
         script: Option<u32>,
         pc: Option<u32>,
     ) {
-        let mut all = Vec::with_capacity(args.len() + 2);
-        all.push(yu_model::event::ArgValue::new(
-            0,
-            yu_model::value::Value::Str(id.to_vec()),
-        ));
-        if let Some(n) = idno {
-            all.push(yu_model::event::ArgValue::new(1, yu_model::value::Value::Int(n)));
+        if self.sink.open() {
+            let mut all = Vec::with_capacity(args.len() + 2);
+            all.push(yu_model::event::ArgValue::new(
+                0,
+                yu_model::value::Value::Str(id.to_vec()),
+            ));
+            if let Some(n) = idno {
+                all.push(yu_model::event::ArgValue::new(1, yu_model::value::Value::Int(n)));
+            }
+            all.extend_from_slice(args);
+            self.log_domain(yu_model::event::Domain::Graphics, "CG", &all, frame, script, pc);
         }
-        all.extend_from_slice(args);
-        self.log_domain(yu_model::event::Domain::Graphics, "CG", &all, frame, script, pc);
         self.inner.apply_cg(id, idno, args, frame, script, pc);
         self.log_rows("CG", frame, false);
+    }
+
+    fn apply_cgact_prebound(&mut self, call: &CgActCall<'_>) {
+        if self.sink.open() {
+            let mut all = Vec::with_capacity(call.params.len() + 8);
+            for index in 0..4 {
+                if let Some(bytes) = call.ids[index] {
+                    all.push(yu_model::event::ArgValue {
+                        slot: call.id_slots[index],
+                        value: yu_model::value::Value::Str(bytes.to_vec()),
+                        reference: None,
+                        offset: false,
+                        compound: 0,
+                    });
+                }
+            }
+            for index in 0..4 {
+                if let Some(n) = call.idnos[index] {
+                    all.push(yu_model::event::ArgValue {
+                        slot: call.idno_slots[index],
+                        value: yu_model::value::Value::Int(n),
+                        reference: None,
+                        offset: false,
+                        compound: 0,
+                    });
+                }
+            }
+            all.extend_from_slice(call.params);
+            self.log_domain(
+                yu_model::event::Domain::Graphics,
+                "CGACT",
+                &all,
+                call.frame,
+                call.script,
+                call.pc,
+            );
+        }
+        self.inner.apply_cgact_prebound(call);
+        self.log_rows("CGACT", call.frame, false);
     }
 
     fn apply_domain(

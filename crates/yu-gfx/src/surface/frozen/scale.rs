@@ -34,7 +34,7 @@ impl FrozenSurface {
             }
             return self;
         }
-        let source = self.to_texture();
+        let source = self.as_texture_cow();
         let rgba = if linear {
             crate::surface::scale::bilinear(&source, size, rect, profile)
         } else {
@@ -68,7 +68,7 @@ impl FrozenSurface {
                 }
             };
         }
-        let source = self.to_texture();
+        let source = self.as_texture_cow();
         let rgba = crate::surface::scale::bilinear_hundredths(&source, size, region, profile);
         self.scaled_asset(rgba, size)
     }
@@ -106,9 +106,9 @@ impl FrozenSurface {
             i64::from(self.canvas().height) - 1,
         ];
         let rect = region.map_or(full, |r| r.map(i64::from));
-        let source = self.to_texture();
+        let source = self.as_texture_cow();
         let rgba = if rect == full && source.width == size.width && source.height == size.height {
-            source.rgba
+            source.rgba.clone()
         } else {
             crate::surface::scale::size4(&source, size, rect, profile)?
         };

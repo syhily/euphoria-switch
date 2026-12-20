@@ -2,6 +2,7 @@ mod graphics_host;
 mod message;
 mod movie;
 
+pub use graphics_host::CgActCall;
 pub use graphics_host::GraphicsHost;
 pub use message::VmEvent;
 pub use movie::MovieAudioInfo;

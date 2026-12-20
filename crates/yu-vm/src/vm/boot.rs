@@ -174,6 +174,8 @@ impl Vm {
             str_scratch: Vec::new(),
             call_ret_scratch: Vec::new(),
             domain_args_scratch: Vec::new(),
+            domain_args_small: smallvec::SmallVec::new(),
+            cgact_id_scratch: Default::default(),
             decode_cache: rustc_hash::FxHashMap::default(),
             decode_cache_entries: 0,
             texts: BTreeMap::new(),
