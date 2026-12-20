@@ -131,6 +131,14 @@ pub fn emit_fragmented_statement(
                 }
             }
         }
+        Sink::StrArray { var, parts_start, parts_len, indices } => {
+            let args: Vec<String> = indices.iter().map(|&i| format!("r{}", ids[i])).collect();
+            writeln!(
+                out,
+                "str_array(vm,st,{id},{var},&[{}],{parts_start},{parts_len})?;",
+                args.join(",")
+            )
+        }
         Sink::StrParts {
             var,
             start,
@@ -207,6 +215,7 @@ Sink::Noop => Ok(()),
         Sink::Declare(..)
             | Sink::Assign(..)
             | Sink::Array(..)
+            | Sink::StrArray { .. }
             | Sink::Shift(..)
             | Sink::DeclareFloat(..)
             | Sink::StrLit { .. }

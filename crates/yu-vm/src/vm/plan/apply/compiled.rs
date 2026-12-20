@@ -50,6 +50,7 @@ impl Vm {
         })
     }
 
+    #[inline]
     pub(crate) fn apply_compiled_varinfo(&mut self, st: &ExecState, script_id: u32, index: u32) -> bool {
         let plan = self.compiled[script_id as usize]
             .as_ref()
@@ -166,6 +167,7 @@ impl Vm {
         true
     }
 
+    #[inline]
     pub(crate) fn apply_compiled_cg(
         &mut self,
         st: &ExecState,
@@ -224,6 +226,7 @@ impl Vm {
         true
     }
 
+    #[inline]
     pub(crate) fn apply_compiled_cgact(&mut self, st: &ExecState, script_id: u32, pc: u32, index: u32) -> bool {
         if self.graphics_host.is_none() {
             return false;

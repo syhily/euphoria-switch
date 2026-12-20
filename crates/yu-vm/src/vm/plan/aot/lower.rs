@@ -149,6 +149,26 @@ pub fn lower(op: Op, exprs: &[ExprOp]) -> Option<Statement> {
                 dims as usize,
             )
         }
+        Plan::LetStrArray {
+            var,
+            dims,
+            code_start,
+            code_len,
+            parts_start,
+            parts_len,
+        } if var.space == VarSpace::Dollar => {
+            let start = code_start as usize;
+            (
+                exprs.get(start..start + code_len as usize)?,
+                Sink::StrArray {
+                    var: var.id,
+                    parts_start,
+                    parts_len,
+                    indices: Vec::new(),
+                },
+                dims as usize,
+            )
+        }
         plan => {
             let (expr, sink) = match plan {
                 Plan::Shift { var, pos, push } => (
@@ -268,6 +288,20 @@ pub fn lower(op: Op, exprs: &[ExprOp]) -> Option<Statement> {
             regs.len() - 1
         });
         stack.push(index);
+    }
+    if matches!(sink, Sink::StrArray { .. }) {
+        if stack.len() != dims || stack.is_empty() {
+            return None;
+        }
+        if let Sink::StrArray { indices, .. } = &mut sink {
+            *indices = stack;
+        }
+        return Some(Statement {
+            opcode: op.opcode,
+            regs,
+            result: 0,
+            sink,
+        });
     }
     let result = stack.pop()?;
     if stack.len() != dims {

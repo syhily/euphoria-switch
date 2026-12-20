@@ -67,6 +67,7 @@ pub fn emit_links(
             Sink::Declare(..)
             | Sink::Assign(..)
             | Sink::Array(..)
+            | Sink::StrArray { .. }
             | Sink::Shift(..)
             | Sink::DeclareFloat(..)
             | Sink::StrLit { .. }

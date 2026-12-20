@@ -23,11 +23,13 @@ use crate::vm::plan::enter_loop;
 use crate::vm::plan::int_binary;
 
 #[cfg(yu_aot)]
+#[inline]
 pub(super) fn at(id: u16) -> VarRef {
     VarRef::new(VarSpace::At, id)
 }
 
 #[cfg(yu_aot)]
+#[inline]
 pub(super) fn str_parts(
     vm: &mut Vm,
     st: &ExecState,
@@ -52,16 +54,40 @@ pub(super) fn str_parts(
 }
 
 #[cfg(yu_aot)]
+pub(super) fn str_array(
+    vm: &mut Vm,
+    st: &ExecState,
+    id: u32,
+    var: u16,
+    indices: &[i64],
+    parts_start: u32,
+    parts_len: u8,
+) -> Option<()> {
+    let mut scratch = std::mem::take(&mut vm.str_scratch);
+    let built = vm.eval_str_parts_into(st, id, parts_start, parts_len, &mut scratch);
+    let ok = built
+        && vm
+            .store
+            .write_array_str(VarRef::new(VarSpace::Dollar, var), indices, &scratch)
+            .is_ok();
+    vm.str_scratch = scratch;
+    ok.then_some(())
+}
+
+#[cfg(yu_aot)]
+#[inline]
 pub(super) fn cg(vm: &mut Vm, st: &ExecState, id: u32, pc: u32, spans: CompiledCgSpans) -> Option<()> {
     vm.apply_compiled_cg(st, id, pc, spans).then_some(())
 }
 
 #[cfg(yu_aot)]
+#[inline]
 pub(super) fn cgact(vm: &mut Vm, st: &ExecState, id: u32, pc: u32, index: u32) -> Option<()> {
     vm.apply_compiled_cgact(st, id, pc, index).then_some(())
 }
 
 #[cfg(yu_aot)]
+#[inline]
 pub(super) fn varinfo(vm: &mut Vm, st: &ExecState, id: u32, _pc: u32, index: u32) -> Option<()> {
     vm.apply_compiled_varinfo(st, id, index).then_some(())
 }
@@ -114,6 +140,7 @@ pub(super) fn branch(
 }
 
 #[cfg(yu_aot)]
+#[inline]
 pub fn start_loop(st: &mut ExecState, pc: u32, end: u32, limit: i64) -> Option<()> {
     if st.loops.len() >= NEST_LIMIT {
         return None;
@@ -250,6 +277,7 @@ pub fn scan_false_iterations(st: &mut ExecState, values: &[i64], op: u8, constan
 }
 
 #[cfg(yu_aot)]
+#[inline]
 pub fn next_loop(st: &mut ExecState, next: u32) -> Option<()> {
     let top = st.loops.last_mut()?;
     let counter = top.counter.checked_add(1)?;

@@ -97,6 +97,8 @@ pub use runtime::scan_false_iterations;
 #[cfg(yu_aot)]
 pub use runtime::start_loop;
 #[cfg(yu_aot)]
+use runtime::str_array;
+#[cfg(yu_aot)]
 use runtime::str_parts;
 #[cfg(yu_aot)]
 use runtime::varinfo;
@@ -143,6 +145,12 @@ pub enum Sink {
     Declare(u16),
     Assign(u16, u8),
     Array(u16, u8, Vec<usize>),
+    StrArray {
+        var: u16,
+        parts_start: u32,
+        parts_len: u8,
+        indices: Vec<usize>,
+    },
     Shift(u16, bool, bool),
     DeclareFloat(u16, u32),
     StrLit {

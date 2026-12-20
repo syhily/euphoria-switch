@@ -147,6 +147,14 @@ pub fn emit(out: &mut String, id: u32, pc: usize, body: &[Statement]) {
                     }
                 }
             }
+            Sink::StrArray { var, parts_start, parts_len, indices } => {
+                let args: Vec<String> = indices.iter().map(|&i| format!("r{}", ids[i])).collect();
+                writeln!(
+                    out,
+                    "str_array(vm,st,{id},{var},&[{}],{parts_start},{parts_len})?;",
+                    args.join(",")
+                )
+            }
             Sink::StrParts { var, start, len, declare } => writeln!(
                 out,
                 "str_parts(vm,st,{id},{var},{start},{len},{declare})?;"
@@ -221,6 +229,7 @@ Sink::Noop => Ok(()),
             Sink::Declare(..)
                 | Sink::Assign(..)
                 | Sink::Array(..)
+                | Sink::StrArray { .. }
                 | Sink::Shift(..)
                 | Sink::DeclareFloat(..)
                 | Sink::StrLit { .. }
