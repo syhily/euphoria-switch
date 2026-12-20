@@ -1052,7 +1052,14 @@ impl MaskedRowParams {
 }
 
 fn swap_rb_in_place(buf: &mut [u8]) {
-    for px in buf.as_chunks_mut::<4>().0 {
+    let (pairs, tail) = buf.as_chunks_mut::<8>();
+    for chunk in pairs {
+        let v = u64::from_le_bytes(*chunk);
+        let swapped =
+            ((v & 0x0000_00ff_0000_00ff) << 16) | ((v & 0x00ff_0000_00ff_0000) >> 16) | (v & 0xff00_ff00_ff00_ff00);
+        *chunk = swapped.to_le_bytes();
+    }
+    for px in tail.chunks_exact_mut(4) {
         px.swap(0, 2);
     }
 }
