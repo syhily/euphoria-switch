@@ -108,7 +108,14 @@ impl GfxState {
         if self.resident_assets.is_missing(key) {
             return None;
         }
-        let pixels = self.asset_loader.as_ref()?(key)?;
+        let loader = self.asset_loader.as_ref()?;
+        let pixels = match loader(key) {
+            Some(pixels) => pixels,
+            None => {
+                self.resident_assets.mark_missing(key);
+                return None;
+            }
+        };
         self.resident_assets.publish(std::rc::Rc::from(key), &pixels);
         self.resident_assets.freeze(key)
     }

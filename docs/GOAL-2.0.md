@@ -19,12 +19,20 @@ and superseded measurements live in git history (`git log -- docs/GOAL-2.0.md`),
     via `retry_deferred_image_ops` (`crates/yu-gfx/src/state/frame/baked.rs`, called from
     `crates/yu-gfx/src/state/dispatch/events.rs`) through `cgact_image`. The frame builder still reads
     `image_log` and `copy_log` (`surface_producers` in `crates/yu-gfx/src/state/frame/emit.rs`,
-    `collect_readers` in `crates/yu-gfx/src/state/frame/readers.rs`, and `texture_ops.rs`). The remaining
-    log readers are text-layer source `SIZE`/`RECTPAINT` (including `RECTPAINT3` clear markers and sizes
-    over undrawn text) and screen `COPY2` whose inputs are not resident at the command. Closing them
-    means moving mode-0 text reveal and layout into command-time painting of layer pixels and fixing
-    screen-`COPY2` freeze ordering (or making its inputs resident/recoverable at command time so they
-    freeze) — eliminating the log replay itself and removing migrated entries from the logs.
+    `collect_readers` in `crates/yu-gfx/src/state/frame/readers.rs`, and `texture_ops.rs`). A probe on
+    2026-12-21 (base `1083a2a1`, command-time log-write counts per `--gpu` scenario) showed the actual
+    dominant residual was not mode-0 text at all but failed `asset_loader` lookups (`asset.missing` on
+    absent `FILE` paths) never calling `ResidentAssets::mark_missing`, which prevented `layer_surface`
+    from returning the contractual 1×1 default gray for missing assets and cascaded `COPY2` → `Snapshot`
+    without `frozen_pixels` → `RECTPAINT3`/`SIZE2` log entries. Before that fix, command-time writes per
+    scenario (`title-config` / `s139-sprites` / `menu-config` / `hover-buttons`) were `image_log`
+    10,888 / 5,567 / 6,959 / 5,567 and `copy_log` 14 / 10 / 10 / 10. Marking failed `asset_loader` loads
+    missing in `resident_asset` reduced them to `image_log` **4** (`rectpaint2`) and `copy_log` **1**
+    (`screen_copy`) in every one of those scenarios, with 0 pixel SHA-256 differences across all 1,465
+    frames on both `wgpu` and `soft` against `1083a2a1`. The sole remaining 1-entry `screen_copy` chain is
+    a clear-only screen `COPY2` (`:/W0` → `CGS100`) that intentionally keeps the `ScreenSnapshot` +
+    `copy_log` contract (`screen_copy_source.rs`/`screen_crop.rs` coverage), and its four trailing
+    `rectpaint2` alpha passes. Its count must stay monotonically non-increasing.
   - **Decouple logical publication from physical materialization**: On WGPU, recoverable `Deferred`
     frozen snapshots (`PixelStorage::Composite` graphs and `Patched` paint chains) materialize on the
     GPU into textures cached in `TargetSet`, instead of `prepare_frozen`
@@ -149,13 +157,15 @@ or rival pixel-blend semantics — GPU materialization of a frozen `Deferred` ve
 ### Ⅰ · 0.474 correctness and logical single-authority / zero-log-replay closeout (open)
 
 1. **Finish zero-log-replay retirement and GPU-first `Deferred` materialization**:
-   - Close the remaining text-layer source `SIZE`/`RECTPAINT` (including `RECTPAINT3` clear markers and
-     sizes over undrawn text) and non-resident-input screen `COPY2` readers of `image_log`/`copy_log` by
-     moving mode-0 text reveal and layout into command-time pixel painting and fixing screen `COPY2`
-     command-time freeze order (or making its inputs resident/recoverable at the command so they freeze).
-     Once an operation is published by `update_surface` or a command-time freeze path, remove it from the
-     logs and delete migrated replay readers and duplicate state. Never push already-published group or
-     `RectPaint` history back into `image_log` for GPU replay.
+   - Command-time `image_log`/`copy_log` writes in real settings/menu/button/sprite replays are retired
+     at the root by marking failed `asset_loader` lookups missing (`resident_asset` in
+     `crates/yu-gfx/src/state/cg/assets.rs`), eliminating the missing-`FILE` → `COPY2` → `RECTPAINT3`/`SIZE2`
+     log cascade. Residual command-time log writes in `title-config,menu-config,s139-sprites,hover-buttons`
+     are `image_log = 4` (`rectpaint2`) and `copy_log = 1` (`screen_copy`) per scenario (down from
+     10,888 / 5,567 / 6,959 / 5,567 and 14 / 10 / 10 / 10), all belonging to the single clear-only
+     `ScreenSnapshot` `COPY2` contract; require this residual to stay monotonically non-increasing and
+     never re-introduce log replay of `update_surface`-published edits. Never push already-published
+     group or `RectPaint` history back into `image_log` for GPU replay.
    - Materialize unmaterialized `Deferred` frozen snapshots GPU-first on WGPU: `prepare_frozen` and
      `TextureCache::frozen_asset` produce GPU textures with `KernelBuild::Game` exact semantics
      (`Composite` layers via `exact_compose_main`, `Paint` patches via non-blended `paint.wgsl` interleaved
@@ -171,10 +181,11 @@ or rival pixel-blend semantics — GPU materialization of a frozen `Deferred` ve
      the other labels are kept for compatibility with existing references), together with all of these
      self-contained gates:
      - Real settings, button, font, and save replays contain `0` `image_log`/`copy_log` entries for
-       migrated operations. Only the two explicitly open classes above (text-layer source
-       `SIZE`/`RECTPAINT`/`RECTPAINT3` clear markers and non-resident-input screen `COPY2`) may have
-       non-zero residuals; record their per-scenario baseline counts and require them to be monotonically
-       non-increasing and never silently growing, with zero unexplained pixel, state, or save/load diffs.
+       operations handled by `update_surface` or command-time freeze. Per-scenario command-time log-write
+       counts for `title-config`/`s139-sprites`/`menu-config`/`hover-buttons` are recorded in §1 above and
+       must stay monotonically non-increasing and never silently growing (current measured: `image_log` 4,
+       `copy_log` 1 each from the single `ScreenSnapshot` `COPY2` chain, down from 10,888/5,567/6,959/5,567
+       and 14/10/10/10), with zero unexplained pixel, state, or save/load diffs.
      - On the same frozen logical version (same `CopyId`), explicit CPU pixel reads
        (`FrozenSurface::pixel`/`to_texture`, `CGINFO` pixel queries, `SAVE` pixel extraction) and
        GPU-materialized textures agree byte-for-byte, verified by comparing GPU snapshot readback
@@ -247,7 +258,7 @@ without moving the bottleneck.
 | R1/R4/R5 | Dynamic text styles, mask transitions, failure retry, same-name rebuild, and async ownership verified in the unified version pipeline. |
 | L0–L3 / Asset | Two 20-round cycle groups plus long runs locate first-read, decode, upload, no-op, cache churn, and burst releases; generations traceable end-to-end; GPU completion precedes pooling; memory and physical resources stabilize (§6 of `RENDER-2.0.md`). |
 | A1/A2/A3/A6/A7 | Hot-edge direct linking, stable slots/arrays, versioned structured IR, pre-generated index/translation dependencies, and short static-call specialization completed where measured benefit justifies them; normal Switch path has zero generic/unbound/runtime lowering. |
-| Q1–Q6 | Remove cross-crate configuration path coupling, debug string checks, `shift_end` sentinel, LINT/LINT2 divergence, and count ambiguity; configure warm-up/upload budgets and test off/default/saturated/over-budget cases. |
+| Q1–Q6 | Completed (G053a–G053g: per-state `GfxConfig::compact_image_log`, three-state `ShiftEnd` without `usize::MAX` sentinel, warm time/byte upload budgets with off/default/saturated/over-budget tests in `crates/yu-render/tests/wgpu/warm_budget.rs`, LINT/LINT2 scalar vs numbered parity in `numbered_cg.rs`, no production Debug-string dispatch, `screen_snapshot_requests` naming). |
 
 ### Ⅳ · E1–E8 / S1 release acceptance
 

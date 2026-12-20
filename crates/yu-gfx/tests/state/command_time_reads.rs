@@ -221,3 +221,64 @@ fn cginfo_color_of_a_missing_asset_answers_the_default_gray() {
     state.create_image(&id, TextureRef::Asset(std::sync::Arc::from(&b"unfrozen.png"[..])), None);
     assert_eq!(color(&state, Some(&mut SizeOnlySampler)), Value::Int(0x808080));
 }
+
+#[test]
+fn failed_asset_loader_marks_asset_missing_and_keeps_copy_paint_command_time() {
+    let table = cginfo_table();
+    let mut state = GfxState::new(table, GfxConfig::new(Viewport::new(32, 32)));
+    let src = LayerId::new(b":/W0/src");
+    let dst = LayerId::new(b":/W0/dst");
+    state.create_image(&src, TextureRef::Asset(std::sync::Arc::from(&b"absent.png"[..])), None);
+    state.create_image(&dst, TextureRef::SolidBlack1x1, Some(SizeU32 { width: 8, height: 8 }));
+    state.set_asset_loader(|_| None);
+    state.set_glyph_loader(|_| None);
+
+    let paint = |st: &mut GfxState, id: &LayerId, set: i64| {
+        st.cgact_image(yu_gfx::op::ImageOpInput {
+            name: "RECTPAINT3",
+            action: yu_gfx::ImageAction::RectPaint3,
+            source: id.clone(),
+            target: None,
+            set: Some(yu_gfx::EngineValue::Int(set)),
+            set2: None,
+            set_str: None,
+            sx: None,
+            sy: None,
+            x: None,
+            y: None,
+            x2: None,
+            y2: None,
+            region_from_fixed: false,
+        });
+    };
+    paint(&mut state, &dst, 0xff102030);
+
+    state.cgact_copy(
+        yu_gfx::CopyKind::Copy2,
+        &src,
+        &dst,
+        yu_gfx::state::CopyOffsetPair {
+            x: None,
+            y: None,
+            x2: None,
+            y2: None,
+        },
+    );
+    assert!(state.copies().is_empty(), "missing FILE asset copies at command time");
+    assert!(state.images().is_empty());
+
+    let copied = state.layer_surface(&dst).expect("destination frozen surface");
+    assert_eq!(copied.canvas(), SizeU32 { width: 1, height: 1 });
+    assert_eq!(copied.to_texture().rgba, [128, 128, 128, 0]);
+
+    paint(&mut state, &dst, 0xff405060);
+    assert!(
+        state.images().is_empty(),
+        "repaint after command-time copy must not enter image_log"
+    );
+    assert_eq!(state.layer_surface(&dst).unwrap().to_texture().rgba, [64, 80, 96, 255]);
+
+    let last = state.layer_surface(&dst).unwrap();
+    assert_eq!(last.pixel(0, 0), Some([64, 80, 96, 255]));
+    assert_eq!(last.to_texture().rgba, [64, 80, 96, 255]);
+}

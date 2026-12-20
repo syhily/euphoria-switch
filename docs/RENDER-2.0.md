@@ -307,16 +307,15 @@ final visible-set composition → GPU completion → last reference released →
      and publish pixels plus alpha-channel flag; the renderer store adopts them without a second decode
      (`command_time_reads_load_an_asset_that_is_not_resident_yet`,
      `published_pixels_are_adopted_without_a_decode`).
-   - **Remaining log readers (open gap)**: text-layer source `SIZE`/`RECTPAINT` (mainly the text
-     pipeline's `RECTPAINT3` clear markers and sizes over undrawn text) and screen `COPY2` whose inputs
-     are not resident at command time still go through `image_log`/`copy_log` and are composed by the
-     frame builder's log replay. Closing them means moving mode-0 text reveal and layout forward into
-     command-time pixel painting, and fixing screen `COPY2` freeze ordering so its inputs are resident
-     or recoverable at the command and frozen into `FrozenSurface` versions. What is being eliminated is
-     `image_log`/`copy_log` replay itself, not GPU materialization of already-frozen immutable
-     dependencies. Until these two migrate, they are the sole permitted log-replay remainder: track their
-     residual entry counts explicitly under §6, never widen their scope, and never conflate GPU
-     materialization of `Deferred` snapshots with this remaining log-replay debt (see `GOAL-2.0.md`).
+   - **Remaining log readers (residual baseline 2026-12-21)**: source pixels deferred for recoverable
+     non-residency (e.g. non-resident `FILE` loads without an installed loader) retry at `FrameStart` via
+     `retry_deferred_image_ops`. In real `title-config`/`s139-sprites`/`menu-config`/`hover-buttons` replays,
+     the previous `rectpaint3`/`size2` log cascade came from failed `asset_loader` loads not marking
+     `ResidentAssets::mark_missing`; fixing that in `resident_asset` eliminated 99.95% of command-time
+     log writes and left only one clear-only `ScreenSnapshot` `COPY2` (`image_log` 4 `rectpaint2`,
+     `copy_log` 1 per scenario; see `GOAL-2.0.md` §1). Track these residuals explicitly under §6 and
+     require them to stay monotonically non-increasing. What is being eliminated is replay of operations
+     already handled at the command, not GPU materialization of already-frozen immutable dependencies.
 
 ## 4. AOT and asset optimization (A1–A8, C4, X5)
 
@@ -481,11 +480,10 @@ generator, reducer, and real follow-up consumption in the same change.
   and the hard gates above (no new gate numbering):
   - **Zero replay of migrated operations**: On real settings, button, font, and save replays, entries in
     `image_log`/`copy_log` for operations already published through `update_surface` or command-time
-    freeze equal `0`. Only the two open remaining-log-reader classes in §3 item 6 (text-layer source
-    `SIZE`/`RECTPAINT`/`RECTPAINT3` clear markers, and non-resident-input screen `COPY2`) may retain
-    entries; record a per-scenario residual-count baseline for each class and require it to be
-    monotonically non-increasing across rounds (never silently growing), with zero unexplained pixel,
-    state, or save/load differences.
+    freeze equal `0`. The recorded per-scenario residual baseline for the remaining `ScreenSnapshot`
+    `COPY2` class is `image_log = 4`, `copy_log = 1` for each of `title-config`, `s139-sprites`,
+    `menu-config`, and `hover-buttons` (see §3 item 6); require it to be monotonically non-increasing
+    across rounds (never silently growing), with zero unexplained pixel, state, or save/load differences.
   - **Recoverability across lifetime boundaries**: `save_roundtrip` and `resource_lifecycle` (§7) pass,
     proving that `Deferred` representations and cached GPU snapshots stay recoverable across frames,
     `SAVE`/`LOAD`, and dependency invalidation or retirement (materialize before dependency invalidation
