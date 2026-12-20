@@ -38,6 +38,15 @@ impl Vm {
                 self.store.reset_declared(plan.var, ty, &[], &init);
                 return Ok(StepOutcome::Continue);
             }
+            if let Some(indices) = self.lvalue_indices_fast(plan) {
+                let init = match init {
+                    Some(init) => init,
+                    None => self.eval_window(st, &cmd.windows[1])?,
+                };
+                let dims: smallvec::SmallVec<[usize; 8]> = indices.iter().map(|&d| d.max(0) as usize).collect();
+                self.store.reset_declared(plan.var, ty, &dims, &init);
+                return Ok(StepOutcome::Continue);
+            }
         }
         let target = self.decl_target(st, &cmd.windows[0])?;
         let dims: smallvec::SmallVec<[usize; 8]> = target.iter().map(|&d| d.max(0) as usize).collect();
