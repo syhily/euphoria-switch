@@ -349,6 +349,22 @@ impl Wire for Plan {
                 out.push(28);
                 index.put(out)?;
             }
+            Self::LetStrArray {
+                var,
+                dims,
+                code_start,
+                code_len,
+                parts_start,
+                parts_len,
+            } => {
+                out.push(29);
+                var.put(out)?;
+                dims.put(out)?;
+                code_start.put(out)?;
+                code_len.put(out)?;
+                parts_start.put(out)?;
+                parts_len.put(out)?;
+            }
             #[cfg(yu_aot)]
             Self::Native(_) | Self::NumberedLayers(_) | Self::RowCopy(_) => return Err(WireError),
             #[cfg(not(yu_aot))]
@@ -461,6 +477,14 @@ impl Wire for Plan {
                 push: super::wire::Wire::get(input)?,
             },
             28 => Self::CgAct(super::wire::Wire::get(input)?),
+            29 => Self::LetStrArray {
+                var: super::wire::Wire::get(input)?,
+                dims: super::wire::Wire::get(input)?,
+                code_start: super::wire::Wire::get(input)?,
+                code_len: super::wire::Wire::get(input)?,
+                parts_start: super::wire::Wire::get(input)?,
+                parts_len: super::wire::Wire::get(input)?,
+            },
             _ => return None,
         })
     }

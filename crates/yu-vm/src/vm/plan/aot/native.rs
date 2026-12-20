@@ -123,6 +123,7 @@ impl Vm {
                         | Plan::ElseCond { .. }
                         | Plan::LetStrLit { .. }
                         | Plan::LetStrParts { .. }
+                        | Plan::LetStrArray { .. }
                         | Plan::DeclareStrLit { .. }
                         | Plan::DeclareStrParts { .. }
                         | Plan::LetStrVar { .. }
@@ -138,6 +139,7 @@ impl Vm {
                     }
                     Plan::LetStrLit { var, .. }
                     | Plan::LetStrParts { var, .. }
+                    | Plan::LetStrArray { var, .. }
                     | Plan::DeclareStrLit { var, .. }
                     | Plan::DeclareStrParts { var, .. }
                     | Plan::LetStrVar { dst: var, .. }

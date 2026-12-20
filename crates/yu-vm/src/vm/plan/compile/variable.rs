@@ -134,7 +134,10 @@ impl Vm {
             return None;
         }
         let var = var_of_instr(first)?;
-        if var.space != VarSpace::At || var.id < self.sys_count {
+        if (var.space != VarSpace::At && var.space != VarSpace::Dollar) || var.id < self.sys_count {
+            return None;
+        }
+        if var.space == VarSpace::Dollar && compound_op != 0 {
             return None;
         }
         let body = match rest.last() {
@@ -151,6 +154,31 @@ impl Vm {
                 return None;
             }
         };
+        if var.space == VarSpace::Dollar {
+            let Some((parts_start, parts_len)) = self.compile_str_expr_checked(&rhs_instrs, builder) else {
+                builder.rollback(mark);
+                return None;
+            };
+            let (Some(code_start), Some(code_len)) = (
+                u32::try_from(start).ok(),
+                u16::try_from(builder.exprs.len() - start).ok(),
+            ) else {
+                builder.rollback(mark);
+                return None;
+            };
+            if dims > EVAL_STACK_CAP {
+                builder.rollback(mark);
+                return None;
+            }
+            return Some(Plan::LetStrArray {
+                var,
+                dims: dims as u8,
+                code_start,
+                code_len,
+                parts_start,
+                parts_len,
+            });
+        }
         if self.compile_rpn_into(&rhs_instrs, builder, false).is_none() {
             builder.rollback(mark);
             return None;

@@ -49,6 +49,31 @@ impl Vm {
                 }
                 Ok(Some(StepOutcome::Continue))
             }
+            Plan::LetStrArray {
+                var,
+                dims,
+                code_start,
+                code_len,
+                parts_start,
+                parts_len,
+            } => {
+                let mut stack = [0i64; EVAL_STACK_CAP];
+                let Some(sp) = self.eval_expr_stack(st, script_id, code_start, code_len, &mut stack) else {
+                    return Ok(None);
+                };
+                let d = usize::from(dims);
+                if sp != d {
+                    return Ok(None);
+                }
+                let mut scratch = std::mem::take(&mut self.str_scratch);
+                let ok = self.eval_str_parts_into(st, script_id, parts_start, parts_len, &mut scratch)
+                    && self.store.write_array_str(var, &stack[..d], &scratch).is_ok();
+                self.str_scratch = scratch;
+                if !ok {
+                    return Ok(None);
+                }
+                Ok(Some(StepOutcome::Continue))
+            }
             Plan::LetStrParts { var, start, len } => {
                 let mut scratch = std::mem::take(&mut self.str_scratch);
                 let ok = self.eval_str_parts_into(st, script_id, start, len, &mut scratch)

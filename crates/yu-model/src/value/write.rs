@@ -186,6 +186,24 @@ impl VariableStore {
         Ok(())
     }
 
+    pub fn write_array_str(&mut self, r: VarRef, indices: &[i64], bytes: &[u8]) -> Result<(), yu_diag::Diag> {
+        if let Some(slot) = self.cell_mut(r)
+            && slot.ty == ElemType::Str
+            && slot.dims.len() == indices.len()
+            && !(slot.is_scalar() && indices.is_empty())
+            && let Ok(flat) = Self::flat_offset(r, &slot.dims, indices)
+            && let SlotData::Str(values) = &mut slot.storage
+            && let Some(cell) = values.get_mut(flat)
+        {
+            cell.clear();
+            cell.extend_from_slice(bytes);
+            slot.note_write(flat + 1);
+            self.bump();
+            return Ok(());
+        }
+        self.write(r, indices, &Value::Str(bytes.to_vec()))
+    }
+
     pub fn write_owned(&mut self, r: VarRef, indices: &[i64], value: Value) -> Result<(), yu_diag::Diag> {
         let slot = self.cell_mut(r).ok_or_else(|| {
             diag::fatal(

@@ -25,6 +25,7 @@ impl Vm {
             Plan::LetStrLit { .. } => self.run_assign_plan(st, script_id, op.plan),
             Plan::LetStrVar { .. } => self.run_assign_plan(st, script_id, op.plan),
             Plan::LetStrParts { .. } => self.run_assign_plan(st, script_id, op.plan),
+            Plan::LetStrArray { .. } => self.run_assign_plan(st, script_id, op.plan),
             Plan::DeclareFloat { .. } => self.run_assign_plan(st, script_id, op.plan),
             Plan::DeclareStrLit { .. } => self.run_assign_plan(st, script_id, op.plan),
             Plan::DeclareStrVar { .. } => self.run_assign_plan(st, script_id, op.plan),

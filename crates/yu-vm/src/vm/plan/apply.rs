@@ -71,6 +71,14 @@ pub enum Plan {
         start: u32,
         len: u8,
     },
+    LetStrArray {
+        var: VarRef,
+        dims: u8,
+        code_start: u32,
+        code_len: u16,
+        parts_start: u32,
+        parts_len: u8,
+    },
     DeclareInt {
         var: VarRef,
         init: ExprRef,
