@@ -12,10 +12,8 @@ pub struct ExecState {
     pub text_line: i64,
 
     pub next_voice: i64,
-    #[allow(clippy::vec_box)]
-    pub frames: Vec<Box<GosubFrame>>,
-    #[allow(clippy::vec_box)]
-    pub(crate) free_frames: Vec<Box<GosubFrame>>,
+    pub frames: Vec<GosubFrame>,
+    pub(crate) free_frames: Vec<GosubFrame>,
     pub(crate) str_pool: Vec<Vec<u8>>,
     pub if_stack: Vec<IfFrame>,
     pub loops: Vec<LoopFrame>,
@@ -32,7 +30,7 @@ impl ExecState {
             base_a: 0,
             text_line: 0,
             next_voice: 0,
-            frames: vec![Box::new(GosubFrame::new(script_id, pc, 0))],
+            frames: vec![GosubFrame::new(script_id, pc, 0)],
             free_frames: Vec::new(),
             str_pool: Vec::new(),
             if_stack: Vec::new(),
@@ -57,7 +55,7 @@ impl ExecState {
     }
 
     #[inline]
-    pub(crate) fn alloc_frame(&mut self, return_script: u32, return_pc: u32, base_a: u8) -> Box<GosubFrame> {
+    pub(crate) fn alloc_frame(&mut self, return_script: u32, return_pc: u32, base_a: u8) -> GosubFrame {
         if let Some(mut frame) = self.free_frames.pop() {
             frame.return_script = return_script;
             frame.return_pc = return_pc;
@@ -66,7 +64,7 @@ impl ExecState {
             frame.loop_depth = 0;
             frame
         } else {
-            Box::new(GosubFrame::new(return_script, return_pc, base_a))
+            GosubFrame::new(return_script, return_pc, base_a)
         }
     }
 
@@ -78,7 +76,7 @@ impl ExecState {
     }
 
     #[inline]
-    pub(crate) fn recycle_frame(&mut self, mut frame: Box<GosubFrame>) {
+    pub(crate) fn recycle_frame(&mut self, mut frame: GosubFrame) {
         if self.free_frames.len() < 16 {
             frame.clear_args_into(&mut self.str_pool);
             frame.clear_ret_into(&mut self.str_pool);

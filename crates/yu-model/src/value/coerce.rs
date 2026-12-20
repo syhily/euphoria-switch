@@ -77,15 +77,31 @@ pub(super) fn coerce_float(v: &Value) -> f64 {
 }
 
 #[inline]
-pub(super) fn coerce_str(v: &Value) -> Vec<u8> {
-    match v {
-        Value::Str(s) => s.clone(),
-        Value::Int(i) => i.to_string().into_bytes(),
-        Value::Float(f) => format!("{f:.6}").into_bytes(),
+pub(super) fn assign_str_slot(slot: &mut Vec<u8>, value: &Value) {
+    match value {
+        Value::Str(s) => {
+            slot.clear();
+            slot.extend_from_slice(s);
+        }
+        Value::Int(i) => {
+            slot.clear();
+            push_i64_bytes(slot, *i);
+        }
+        Value::Float(f) => {
+            slot.clear();
+            let mut buf = [0u8; 64];
+            let text = format_float_buf(*f, &mut buf);
+            slot.extend_from_slice(text);
+        }
     }
 }
 
-#[inline]
+pub(super) fn coerce_str(v: &Value) -> Vec<u8> {
+    let mut out = Vec::new();
+    assign_str_slot(&mut out, v);
+    out
+}
+
 pub(super) fn coerce_str_owned(v: Value) -> Vec<u8> {
     match v {
         Value::Str(s) => s,
@@ -121,4 +137,53 @@ pub(super) fn coerce_to(ty: ElemType, v: &Value) -> Value {
         (ElemType::Str, Value::Int(i)) => Value::Str(i.to_string().into_bytes()),
         (ElemType::Str, Value::Float(f)) => Value::Str(format!("{f:.6}").into_bytes()),
     }
+}
+
+fn push_i64_bytes(out: &mut Vec<u8>, value: i64) {
+    let mut digits = [0u8; 20];
+    let mut cur = value.unsigned_abs();
+    let mut n = 0;
+    loop {
+        digits[n] = b'0' + (cur % 10) as u8;
+        cur /= 10;
+        n += 1;
+        if cur == 0 {
+            break;
+        }
+    }
+    if value < 0 {
+        out.push(b'-');
+    }
+    for &d in digits[..n].iter().rev() {
+        out.push(d);
+    }
+}
+
+struct BufWriter<'a> {
+    buf: &'a mut [u8],
+    len: usize,
+}
+
+impl core::fmt::Write for BufWriter<'_> {
+    fn write_str(&mut self, s: &str) -> core::fmt::Result {
+        let bytes = s.as_bytes();
+        if self.len + bytes.len() > self.buf.len() {
+            return Err(core::fmt::Error);
+        }
+        self.buf[self.len..self.len + bytes.len()].copy_from_slice(bytes);
+        self.len += bytes.len();
+        Ok(())
+    }
+}
+
+fn format_float_buf(value: f64, buf: &mut [u8; 64]) -> &[u8] {
+    let len = {
+        let mut w = BufWriter {
+            buf: buf.as_mut_slice(),
+            len: 0,
+        };
+        let _ = core::fmt::write(&mut w, format_args!("{value:.6}"));
+        w.len
+    };
+    &buf[..len]
 }

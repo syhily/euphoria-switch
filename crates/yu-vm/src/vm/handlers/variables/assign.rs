@@ -16,13 +16,54 @@ impl Vm {
             && let Some(plan) = &cmd.windows[0].lvalue_plan
         {
             let space = plan.var.space;
-            if matches!(space, yu_model::value::VarSpace::At | yu_model::value::VarSpace::Dollar)
-                && plan.var.id >= self.sys_count
-                && let Some(value) = &cmd.windows[1].const_value
+            let var = if space.is_legacy() {
+                self.canonical_var(plan.var)
+            } else {
+                plan.var
+            };
+            if matches!(
+                var.space,
+                yu_model::value::VarSpace::At | yu_model::value::VarSpace::Dollar
+            ) && var.id >= self.sys_count
                 && let Some(indices) = self.lvalue_indices_fast(plan)
             {
-                self.store.write_owned(plan.var, &indices, value.clone())?;
-                return Ok(StepOutcome::Continue);
+                if let Some(value) = &cmd.windows[1].const_value {
+                    self.store.write_owned(var, &indices, value.clone())?;
+                    return Ok(StepOutcome::Continue);
+                }
+                if let Some(int_expr) = cmd.windows[1].int_expr
+                    && let Some(n) = self.eval_int_expr(int_expr)
+                {
+                    self.store.write_owned(var, &indices, Value::Int(n))?;
+                    return Ok(StepOutcome::Continue);
+                }
+                if let Some(yu_model::expr::SimpleExpr::Var(src)) = cmd.windows[1].simple {
+                    let src = if src.space.is_legacy() {
+                        self.canonical_var(src)
+                    } else {
+                        src
+                    };
+                    if matches!(
+                        src.space,
+                        yu_model::value::VarSpace::At | yu_model::value::VarSpace::Dollar
+                    ) && src.id >= self.sys_count
+                    {
+                        if src.space == yu_model::value::VarSpace::At {
+                            if let Some(n) = self.store.scalar_int(src) {
+                                self.store.write_owned(var, &indices, Value::Int(n))?;
+                                return Ok(StepOutcome::Continue);
+                            }
+                        } else if src.space == yu_model::value::VarSpace::Dollar {
+                            if self.store.copy_scalar_str(var, src) {
+                                return Ok(StepOutcome::Continue);
+                            }
+                            if let Some(bytes) = self.store.scalar_str(src).map(<[u8]>::to_vec) {
+                                self.store.write_owned(var, &indices, Value::Str(bytes))?;
+                                return Ok(StepOutcome::Continue);
+                            }
+                        }
+                    }
+                }
             }
         }
         if cmd.windows.len() != 2 {

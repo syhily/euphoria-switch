@@ -1,6 +1,7 @@
 use crate::value::Value;
 use crate::value::coerce::ShiftEnd;
 use crate::value::coerce::SlotData;
+use crate::value::coerce::assign_str_slot;
 use crate::value::coerce::coerce_float;
 use crate::value::coerce::coerce_int;
 use crate::value::coerce::coerce_str;
@@ -96,7 +97,7 @@ impl VarSlot {
             SlotData::ScalarInt(v) => *v = coerce_int(value),
             SlotData::Int(v) => v[flat] = coerce_int(value),
             SlotData::Float(v) => v[flat] = coerce_float(value),
-            SlotData::Str(v) => v[flat] = coerce_str(value),
+            SlotData::Str(v) => assign_str_slot(&mut v[flat], value),
         }
     }
 

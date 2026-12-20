@@ -67,12 +67,14 @@ pub(super) fn varinfo(vm: &mut Vm, st: &ExecState, id: u32, _pc: u32, index: u32
 }
 
 #[cfg(yu_aot)]
+#[inline(always)]
 pub(super) fn hit(vm: &mut Vm, opcode: u8) {
     vm.command_hits.add(opcode, 1);
     *vm.fused_commands.as_mut().expect("uncapped execution") += 1;
 }
 
 #[cfg(yu_aot)]
+#[inline(always)]
 pub(super) fn branch(
     vm: &mut Vm,
     st: &mut ExecState,
