@@ -197,9 +197,10 @@ CG / CGACT / WORD / SAVE
         ↓ command-time freeze of inputs, properties, parameters, and order
 publish immutable logical version ── no readers: keep recoverable representation, skip physical work
         ↓                                  small operations: execute directly on CPU by measurement
-local invalidation propagation             large surfaces: GPU batched encode and submit
-        ↓
-target readback / same-tick SAVE / CGINFO wait only for target dependency
+local invalidation propagation             WGPU deferred materialization (default): GPU batched exact pass → cached GPU texture
+        ↓                                  CPU deferred materialization (only): explicit CPU pixel read / soft / non-GPU case
+target readback / same-tick SAVE / CGINFO wait only for target dependency (CPU readback also forces materialization first)
+                                           large surfaces: GPU batched encode and submit
         ↓
 final visible-set composition → GPU completion → last reference released → resource to pool
 ```
@@ -208,24 +209,93 @@ final visible-set composition → GPU completion → last reference released →
    Surface Runtime resolves images, fills, copies, crops, text, groups, and screens into frozen
    versions. Names, paths, and texture IDs are never pixel versions.
 2. **Single authoritative write**: `SurfaceEdit` (defined in `crates/yu-gfx/src/state/cg.rs`) describes
-   operations and `GfxState::update_surface`
-   (`crates/yu-gfx/src/state/cgact/update.rs`, `pub(crate)`) owns read-before-write, copy-on-write, and
-   version publication. Physical storage may be reused only when exclusive and order-safe.
+   logical operations and `GfxState::update_surface`
+   (`crates/yu-gfx/src/state/cgact/update.rs`, `pub(crate)`) is the sole logical authority that accepts
+   surface edits, applies read-before-write and copy-on-write, and publishes immutable logical versions.
+   This authority governs logical state and version publication, not the CPU or GPU location of physical
+   pixel evaluation. Physical storage may be reused only when exclusive and order-safe.
 3. **Recoverable deferral**: A live version holds at least one of immutable CPU pixels, protected GPU
    resources, reloadable raw data at a fixed generation, or complete immutable dependencies. Materialize
    before dependency invalidation if that cannot be guaranteed. Hidden, 0×0, 1×1, and constant surfaces
-   use lightweight representations without changing `CGINFO`/`SAVE`/subsequent results.
+   use lightweight representations without changing `CGINFO`/`SAVE`/subsequent results. When WGPU reads
+   an unmaterialized `Deferred` snapshot — `PixelStorage::Composite`
+   (`crates/yu-gfx/src/surface.rs:214`) wrapping a `Deferred` graph of `Composite` nodes and `Patched`
+   paint chains (`crates/yu-gfx/src/surface/composite.rs`) — whose dependencies are complete and
+   recoverable, it materializes that snapshot on the GPU first into a GPU texture cached per frozen
+   version. Only explicit CPU pixel reads (`FrozenSurface::pixel`/`to_texture` in
+   `crates/yu-gfx/src/surface/frozen.rs`, `CGINFO` pixel queries, `SAVE` pixel extraction, and other
+   non-GPU local readers) or the `soft` reference backend trigger CPU materialization through
+   `FrozenAsset::pixels()` (`asset.pixels()`), which runs `Deferred` `pixels` (`Composite::execute` for
+   the graph plus `Paint::apply` for `Patched` chains). Render-driven texture preparation
+   (`prepare_frozen` in `crates/yu-render/src/wgpu/plan/prepare_frozen.rs` and
+   `TextureCache::frozen_asset` in `crates/yu-render/src/wgpu/textures/cache/assets.rs`) must not
+   default to calling `asset.pixels()` to software-compose full-screen `Deferred` graphs on the CPU and
+   upload whole bitmaps just to render them.
 4. **Local execution**: Content and property version bumps propagate invalidation to ancestors and
    cache static subtrees. Never build frame contract keys from full per-frame logs, text hashes, or
    Pass hashes.
 5. **Bounded dependencies**: Writes with no readers and fully overwritten targets may be eliminated.
    Bound dependency depth, in-flight resources, and cached bytes. Forbid per-command submission,
    full-texture readback for ordinary image operations, and repeated CPU/GPU transfers.
-6. **Single path and current state**: `update_surface` is the single execution authority for pixel
-   operations. Operations deferred because source pixels were not resident retry in log order at the
-   next `FrameStart` through the same `cgact_image` path (`retry_deferred_image_ops`); later operations
-   on a layer behind a still-deferred earlier operation stay ordered behind it. Success removes entries
-   from the log, and the renderer does not replay them.
+6. **Logical single authority and zero log replay**: Logical write authority, command-log retirement,
+   and physical execution location are three distinct contracts.
+   - **(a) Logical write and publication**: All script-command pixel edits and property-induced pixel
+     version changes enter through `SurfaceEdit` into `GfxState::update_surface` (or an existing
+     command-time freeze path such as `paint_command_text`) and publish a new immutable `FrozenSurface`
+     version. The CPU-side `FrozenSurface` graph is the sole logical pixel-state authority. GPU textures,
+     materialized CPU `Texture` buffers, and `TargetSet` snapshots are discardable, rebuildable physical
+     materialization caches of that logical version; none of them is an independent logical writer.
+   - **(b) Zero command-log replay**: Once `update_surface` (or the command-time freeze path) handles an
+     operation successfully, that operation must not remain in — or be re-inserted into — `image_log` or
+     `copy_log` for frame-time replay (retired via log pruning such as `prune_rebound_image_ops` in
+     `crates/yu-gfx/src/state/cgact/copy_binding.rs`). Neither the renderer nor the frame builder
+     (`surface_producers` in `crates/yu-gfx/src/state/frame/emit.rs`, `collect_readers` in
+     `crates/yu-gfx/src/state/frame/readers.rs`, and the emission paths in
+     `crates/yu-gfx/src/state/frame/texture_ops.rs` and
+     `crates/yu-render/src/wgpu/plan/build/texture_ops.rs`) may replay entries whose logical effect was
+     already published. The same logical operation must never execute twice — never "published on CPU,
+     then replayed from a log on GPU", and never the reverse. Operations deferred because source pixels
+     were not resident retry in log order at the next `FrameStart` through `cgact_image`
+     (`retry_deferred_image_ops` in `crates/yu-gfx/src/state/frame/baked.rs`); later operations on a layer
+     behind a still-deferred earlier operation stay ordered behind it. Success removes entries from the
+     log.
+   - **(c) Physical execution location and one pixel kernel**: Because `update_surface` alone publishes
+     logical versions, materializing a frozen `Deferred` snapshot (`Composite` layers and `Patched`
+     chains) into a GPU texture on the WGPU path is compliant with — and preferred under — this contract.
+     It adds no second logical writer and performs no command-log replay. CPU and GPU materialization of
+     `Deferred` must share one pixel semantics: the game-build exact integer kernels of `KernelBuild::Game`.
+     - CPU materialization runs the exact integer row kernels in
+       `crates/yu-gfx/src/surface/engine_row.rs` (`UnmaskedRowStream`/`MaskedRowStream`), as
+       `Composite::execute` (`crates/yu-gfx/src/surface/composite/execute.rs`) does.
+     - WGPU materialization of `Composite` layers in `Deferred` runs the exact integer composition path
+       (`exact_compose_main` / `qw_body_step` via `ExactComposer` in
+       `crates/yu-render/src/wgpu/exact_compose.rs`) with the same sampling, `layer_a` (CPU `raw_alpha`)
+       and `pixel_alpha`, mask-transition, and `MODE` rules as `Composite::execute`. `Paint` patches
+       (`Paint::Color` for `RECTPAINT`/`RECTPAINT3`, `Paint::Alpha` for `RECTPAINT2`) are overwrite
+       writes and may use the non-blended `paint.wgsl` / `ensure_paint_pipeline` path
+       (`crates/yu-render/src/wgpu/shaders/paint.wgsl`; `blend: None` with `ColorWrites::ALL` or
+       `ColorWrites::ALPHA` in `crates/yu-render/src/wgpu/pipelines/paint.rs`), only if layers and paint
+       patches execute in their original logical order — do not append all `pass.paints` after all
+       `pass.draws` when a patch precedes a later layer (`pass.paints` is currently encoded after the
+       draw loop in `crates/yu-render/src/wgpu/render/encode.rs`). Using the ordinary fixed-function
+       `quad.wgsl` blend pipelines (`crates/yu-render/src/wgpu/shaders/quad.wgsl`,
+       `crates/yu-render/src/wgpu/pipelines/blend.rs`) in place of `KernelBuild::Game` layer blending is
+       forbidden: fixed-function blending differs on `MODE=2` Subtract, `pixel_alpha` jobs, and alpha
+       channel handling, and non-exact `quad` draws must never silently stand in for exact `Deferred`
+       layers.
+     - **No per-layer full-screen copy amplification**: `ExactComposer::encode_draw` currently dispatches
+       a separate compute pass per `exact` draw and performs a `scratch → dst`
+       `copy_texture_to_texture` (`crates/yu-render/src/wgpu/exact_compose.rs` `encode_draw`, driven from
+       `crates/yu-render/src/wgpu/render/encode.rs`). Batched GPU materialization of multi-layer
+       `Deferred` snapshots must not turn that into unbounded per-layer full-screen scratch copies every
+       frame: batch or reuse intermediate state to bound redundant transfers while preserving exact
+       layer order and byte-exact output, and cache each materialized result as a version snapshot in
+       `TargetSet` (reused across frames for the same frozen version, never recomputed per frame). Switch
+       **27-stage** DKSH compatibility (`docs/UAM.md`) is a hard constraint: reusing `exact_compose_main`
+       adds no stage, whereas adding or modifying any compute entry point or pipeline variant requires
+       updating `pipeline_programs()` in `crates/yu-render/src/wgpu/shader_specs.rs` (the `"exact compose"`
+       program and its stage list), the 27-stage count and breakdown in `docs/UAM.md` (25 fragment stages
+       \+ `exact compose` + `text glyph` compute stages), and the regenerated `.dksh` manifest together.
    - `FX`/`FY`/`FX2`/`FY2` regions freeze at command time in hundredths of a pixel (`scaled_hundredths`).
    - Scaling reuse is keyed by the input's frozen version/asset key, never a raw pointer address.
    - `RESIZE` freezes at command time via `SurfaceEdit::Resize` → `FrozenSurface::resized`
@@ -237,11 +307,16 @@ final visible-set composition → GPU completion → last reference released →
      and publish pixels plus alpha-channel flag; the renderer store adopts them without a second decode
      (`command_time_reads_load_an_asset_that_is_not_resident_yet`,
      `published_pixels_are_adopted_without_a_decode`).
-   - **Remaining log readers**: text-layer source `SIZE`/`RECTPAINT` (mainly the text pipeline's
-     `RECTPAINT3` clear markers and sizes over undrawn text) and screen `COPY2` whose inputs are not
-     resident at command time. These still go through copy/image logs and are composed by the renderer.
-     Retiring them requires moving mode-0 reveal/layout into command-time painting plus fixing
-     screen-`COPY2` composition order — a text-pipeline design item (see `GOAL-2.0.md`).
+   - **Remaining log readers (open gap)**: text-layer source `SIZE`/`RECTPAINT` (mainly the text
+     pipeline's `RECTPAINT3` clear markers and sizes over undrawn text) and screen `COPY2` whose inputs
+     are not resident at command time still go through `image_log`/`copy_log` and are composed by the
+     frame builder's log replay. Closing them means moving mode-0 text reveal and layout forward into
+     command-time pixel painting, and fixing screen `COPY2` freeze ordering so its inputs are resident
+     or recoverable at the command and frozen into `FrozenSurface` versions. What is being eliminated is
+     `image_log`/`copy_log` replay itself, not GPU materialization of already-frozen immutable
+     dependencies. Until these two migrate, they are the sole permitted log-replay remainder: track their
+     residual entry counts explicitly under §6, never widen their scope, and never conflate GPU
+     materialization of `Deferred` snapshots with this remaining log-replay debt (see `GOAL-2.0.md`).
 
 ## 4. AOT and asset optimization (A1–A8, C4, X5)
 
@@ -402,13 +477,50 @@ generator, reducer, and real follow-up consumption in the same change.
   Plan ops now count into `archived_commands` and inline handlers into `runtime_commands` (not
   `aot_commands`), any measurement quoting this ratio must state which counter it uses and pair it
   with `generic_commands`/`unbound_commands`/`lowered_scripts` = 0.
+- **Logical single-authority / zero-replay invariants**: All of the following hold alongside C1–C4/E1–E8
+  and the hard gates above (no new gate numbering):
+  - **Zero replay of migrated operations**: On real settings, button, font, and save replays, entries in
+    `image_log`/`copy_log` for operations already published through `update_surface` or command-time
+    freeze equal `0`. Only the two open remaining-log-reader classes in §3 item 6 (text-layer source
+    `SIZE`/`RECTPAINT`/`RECTPAINT3` clear markers, and non-resident-input screen `COPY2`) may retain
+    entries; record a per-scenario residual-count baseline for each class and require it to be
+    monotonically non-increasing across rounds (never silently growing), with zero unexplained pixel,
+    state, or save/load differences.
+  - **Recoverability across lifetime boundaries**: `save_roundtrip` and `resource_lifecycle` (§7) pass,
+    proving that `Deferred` representations and cached GPU snapshots stay recoverable across frames,
+    `SAVE`/`LOAD`, and dependency invalidation or retirement (materialize before dependency invalidation
+    whenever that recoverability cannot otherwise be guaranteed).
+  - **CPU logical pixels = GPU materialized pixels**: On the same frozen logical version (same `CopyId`),
+    explicit CPU pixel reads (`FrozenSurface::pixel`/`to_texture`, `CGINFO` pixel queries, `SAVE` pixel
+    extraction) equal the GPU-materialized texture bytes, checked by comparing GPU `TargetSet` snapshot
+    readback against `FrozenSurface::to_texture()` on identical frozen versions. The suite-level gates
+    are the `capture` integration target (136 non-ignored tests; prefix with `YU_REQUIRE_GPU=1` whenever
+    GPU execution is claimed), `gpu_command_oracle` (non-ignored `#[test]` running wgpu against the
+    independent matrix oracle in `crates/yu-engine/tests/capture/matrix/cases_reads.rs`; invoke it
+    without `--ignored` and with `YU_REQUIRE_GPU=1` so missing GPU hardware panics in `test_gpu_context`
+    instead of early-returning as a false pass), the fixed 10,000 matrix
+    (`YU_MATRIX_TIER=fixed YU_MATRIX_GPU=1` with `unsupported=0` and `skipped=0` — note that
+    `matrix/campaign.rs` computes `gpu = tier != "fixed" && YU_MATRIX_GPU == "1"`, so `fixed` alone runs
+    the `soft` comparator and GPU matrix coverage additionally requires a non-`fixed` tier with
+    `YU_MATRIX_GPU=1`), and C4 agreement across normal, `--unfused`, and `--pump-cap` runs.
+  - **Zero render-driven CPU `Composite::execute`**: In formal `--gpu` `euphoria-perf` replays, the count
+    of full-screen CPU `Composite::execute` materializations triggered by render texture preparation
+    (`prepare_frozen`, `TextureCache::frozen_asset`, and their GPU materialization helpers) is `0`; only
+    synchronous CPU pixel reads (`pixel`/`CGINFO`/`SAVE` pixel extraction) or `soft` runs may trigger
+    them. Measurement rule: count calls to `Composite::execute` (or `Deferred::pixels` cache misses) that
+    originate on the render texture-preparation call stack, either with a temporary counter probe removed
+    after measurement or as a reported field alongside `render_phases` / step stats in
+    `crates/yu-devtools/src/perf/`; report the count per scenario next to `sum_render` rather than
+    inferring it from frame time.
 - **Formal optimization targets** (do not replace minimum hard gates): native dynamic share ≥95%,
   indirect dispatch reduced ≥70% from G040, and initialization / first exit / reopen `≤30/25/35 ms`.
   Measurements use the same RomFS/translations, GPU, `fast` profile, fixed clock `2026-11-12T12:34:20`,
   and inputs, running old-new-new-old-old-new serially; the first pair runs four scenarios with
   warmup/screenshots and the last two pairs run the two settings scenarios. Each round takes the max
   `max_ms` over open-0/1 and config-0/1/2, then the median of three rounds; keep raw samples and never
-  sum peaks from different frames.
+  sum peaks from different frames. Report `max_ms`, `wall_max_ms`, `max_render_ms`, and `p99_ms` /
+  `wall_p99_ms` from the same runs together with `sum_render` and `mean_render_phases_ms`: shifting time
+  from `pump` into `render` (or deferring work past the measured window) is not a reduction in total work.
 - **S1 (release and hardware)**: Per `DEVELOPMENT.md`, `BUILD.md`, and `UAM.md`, verify default and AOT
   workspaces, relevant `--ignored` tests, same-package replay (normal / `--unfused` / `--pump-cap` /
   default agreement on opcodes, audits, logical commands, and zero critical diagnostics), ARM64 ELF,
@@ -427,9 +539,10 @@ require `YU_AOT_RS` matching the RomFS, scripts, and translations (regenerate af
 ```sh
 cargo fmt --all --check && cargo check --workspace --all-targets --locked
 cargo test --profile fast --locked -p yu-engine --test capture -- --test-threads=1
+YU_REQUIRE_GPU=1 cargo test --profile fast --locked -p yu-engine --test capture -- --test-threads=1
 cargo test --profile fast --locked -p yu-gfx -p yu-render --tests --test-threads=1
 cargo test --profile fast --locked -p yu-render --features backend-soft,backend-wgpu --test soft --test wgpu -- --test-threads=1
-cargo test --profile fast --locked -p yu-engine --test capture gpu_command_oracle -- --ignored --test-threads=1
+YU_REQUIRE_GPU=1 cargo test --profile fast --locked -p yu-engine --test capture gpu_command_oracle -- --test-threads=1
 
 YU_MATRIX_TIER=fixed cargo test --profile fast --locked -p yu-engine --test capture matrix::explore::explore -- --ignored --nocapture --test-threads=1
 YU_MATRIX_SEED=42 cargo test --profile fast --locked -p yu-engine --test capture matrix::sequences::replay_seed -- --ignored --nocapture
@@ -448,3 +561,9 @@ cargo build --profile fast --locked -p yu-devtools --bin euphoria-perf
 out=$(mktemp -d target/perf/replay.XXXXXX)
 target/fast/euphoria-perf target/nsp/romfs/game --gpu --scenario title-config,menu-config,s139-sprites,hover-buttons --shots --out "$out"
 ```
+
+For the zero-`Composite::execute` render-preparation gate, run the `--gpu` `euphoria-perf` scenarios above
+with the render-preparation counter probe (or `render_phases` / frame-stat counter once added) and confirm
+the reported render-materialization count is `0` in every scenario. To exercise GPU matrix comparison
+with random seeds as well, run `matrix::explore::explore` or `matrix::sequences::replay_seed` with a
+non-`fixed` tier (for example `YU_MATRIX_TIER=quick YU_MATRIX_GPU=1`) and `YU_REQUIRE_GPU=1`.
