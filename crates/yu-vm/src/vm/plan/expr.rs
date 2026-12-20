@@ -38,6 +38,8 @@ pub enum ExprOp {
     StrArr1EqLit { var: u16, span: u16, ne: bool },
     StrArr1EqVar { arr: u16, var: u16, ne: bool },
     StrArr1EqArr1 { lhs: u16, rhs: u16, ne: bool },
+    StrArr2EqLit { var: u16, span: u16, ne: bool },
+    StrArr2EqVar { arr: u16, var: u16, ne: bool },
     StrSysEqLit { which: u8, span: u16, ne: bool },
     StrSysEqVar { which: u8, var: u16, ne: bool },
 }
@@ -47,6 +49,7 @@ pub enum StrPart {
     Lit(u16),
     Var(VarRef),
     Arr1(VarRef, ExprRef),
+    Arr2(VarRef, ExprRef, ExprRef),
     Pstr(ExprRef),
     Rstr(ExprRef),
     Tstr(ExprRef),
@@ -60,5 +63,6 @@ pub(super) enum SymVal {
     StrVar(u16),
     StrLit(u16),
     StrArr1(u16),
+    StrArr2(u16),
     StrSys(u8),
 }

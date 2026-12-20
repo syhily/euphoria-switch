@@ -205,6 +205,28 @@ impl Vm {
                     let b = self.store.array_str_1d(VarRef::new(VarSpace::Dollar, rhs), ridx)?;
                     stack[sp - 1] = i64::from((a == b) ^ ne);
                 }
+                ExprOp::StrArr2EqLit { var, span, ne } => {
+                    if sp < 2 {
+                        return None;
+                    }
+                    let i1 = stack[sp - 1];
+                    let i0 = stack[sp - 2];
+                    let a = self.store.array_str_2d(VarRef::new(VarSpace::Dollar, var), i0, i1)?;
+                    let eq = a == table.str_bytes(span);
+                    sp -= 1;
+                    stack[sp - 1] = i64::from(eq ^ ne);
+                }
+                ExprOp::StrArr2EqVar { arr, var, ne } => {
+                    if sp < 2 {
+                        return None;
+                    }
+                    let i1 = stack[sp - 1];
+                    let i0 = stack[sp - 2];
+                    let a = self.store.array_str_2d(VarRef::new(VarSpace::Dollar, arr), i0, i1)?;
+                    let b = self.store.scalar_str(VarRef::new(VarSpace::Dollar, var))?;
+                    sp -= 1;
+                    stack[sp - 1] = i64::from((a == b) ^ ne);
+                }
                 ExprOp::StrSysEqLit { which, span, ne } => {
                     let n = stack[sp - 1];
                     let a = self.str_sys_slice(st, which, n)?;

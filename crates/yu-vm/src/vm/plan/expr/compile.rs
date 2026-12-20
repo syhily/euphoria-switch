@@ -88,6 +88,25 @@ impl Vm {
                         return None;
                     }
                     if var.space == VarSpace::Dollar {
+                        if dims == 2 && var.id >= self.sys_count {
+                            let (Some(&StrTerm::IntSpan(s0, e0)), Some(&StrTerm::IntSpan(s1, e1))) =
+                                (stack.get(at + 1), stack.get(at + 2))
+                            else {
+                                builder.rollback(mark);
+                                return None;
+                            };
+                            let Some(i0_expr) = self.compile_expr_instrs(&instrs[s0..e0], builder) else {
+                                builder.rollback(mark);
+                                return None;
+                            };
+                            let Some(i1_expr) = self.compile_expr_instrs(&instrs[s1..e1], builder) else {
+                                builder.rollback(mark);
+                                return None;
+                            };
+                            stack.truncate(at);
+                            stack.push(StrTerm::Parts(smallvec![StrPart::Arr2(var, i0_expr, i1_expr)]));
+                            continue;
+                        }
                         if dims != 1 {
                             builder.rollback(mark);
                             return None;

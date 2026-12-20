@@ -54,6 +54,18 @@ impl Vm {
                     };
                     buf.extend_from_slice(bytes);
                 }
+                StrPart::Arr2(var, i0_expr, i1_expr) => {
+                    let Some(i0) = self.eval_expr_ref(st, script_id, i0_expr) else {
+                        return false;
+                    };
+                    let Some(i1) = self.eval_expr_ref(st, script_id, i1_expr) else {
+                        return false;
+                    };
+                    let Some(bytes) = self.store.array_str_2d(var, i0, i1) else {
+                        return false;
+                    };
+                    buf.extend_from_slice(bytes);
+                }
                 StrPart::Pstr(idx_expr) => {
                     let Some(n) = self.eval_expr_ref(st, script_id, idx_expr) else {
                         return false;

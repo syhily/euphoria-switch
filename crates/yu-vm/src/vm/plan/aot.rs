@@ -122,6 +122,8 @@ pub enum Reg {
     StrArgEq(u8, usize, u16, bool),
     StrArrEq(u16, usize, u16, bool),
     StrArrLit(u16, usize, u16, bool),
+    StrArr2Lit(u16, usize, usize, u16, bool),
+    StrArr2Var(u16, usize, usize, u16, bool),
     StrVarLit(u16, u16, bool),
     StrVarEqVar(u16, u16, bool),
     StrArrArr(u16, usize, u16, usize, bool),

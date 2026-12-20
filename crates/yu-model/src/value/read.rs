@@ -74,6 +74,25 @@ impl VariableStore {
     }
 
     #[inline]
+    pub fn array_str_2d(&self, r: VarRef, i0: i64, i1: i64) -> Option<&[u8]> {
+        let slot = self.cell(r)?;
+        if slot.dims.len() != 2 || i0 < 0 || i1 < 0 {
+            return None;
+        }
+        let d0 = slot.dims[0];
+        let d1 = slot.dims[1];
+        let u0 = i0 as usize;
+        let u1 = i1 as usize;
+        if u0 >= d0 || u1 >= d1 {
+            return None;
+        }
+        match &slot.storage {
+            SlotData::Str(v) => v.get(u0 * d1 + u1).map(Vec::as_slice),
+            _ => None,
+        }
+    }
+
+    #[inline]
     pub fn array_int_2d(&self, r: VarRef, i0: i64, i1: i64) -> Option<i64> {
         let slot = self.cell(r)?;
         if slot.dims.len() != 2 || i0 < 0 || i1 < 0 {

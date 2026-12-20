@@ -156,7 +156,7 @@ impl Wire for ExprRef {
         })
     }
 }
-variants!(StrPart {0=>Lit(n),1=>Var(v),2=>Arr1(v,i),3=>Pstr(i),4=>Rstr(i),5=>Tstr(i),6=>Int(i)});
+variants!(StrPart {0=>Lit(n),1=>Var(v),2=>Arr1(v,i),3=>Pstr(i),4=>Rstr(i),5=>Tstr(i),6=>Int(i),7=>Arr2(v,a,b)});
 variants!(CallArgExpr {0=>Int(n),1=>StrLit(span),2=>StrVar(var),3=>StrParts{start,len}});
 variants!(LoopFillValue {0=>Int(n),1=>Str(span)});
 variants!(VarInfoKind {
@@ -170,6 +170,7 @@ variants!(ExprOp {
     18=>LoadSysArr{id,dims},19=>Bin(op),20=>Neg,21=>StrVarEqLit{var,span,ne},22=>StrVarEqVar{lhs,rhs,ne},
     23=>StrArr1EqLit{var,span,ne},24=>StrArr1EqVar{arr,var,ne},25=>StrArr1EqArr1{lhs,rhs,ne},
     26=>StrSysEqLit{which,span,ne},27=>StrSysEqVar{which,var,ne},
+    28=>StrArr2EqLit{var,span,ne},29=>StrArr2EqVar{arr,var,ne},
 });
 impl Wire for Plan {
     fn put(&self, out: &mut Vec<u8>) -> Result<(), WireError> {

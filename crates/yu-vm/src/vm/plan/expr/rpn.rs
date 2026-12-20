@@ -138,6 +138,8 @@ impl Vm {
                         sym.push(SymVal::Int);
                     } else if var.space == VarSpace::Dollar && dims == 1 {
                         sym.push(SymVal::StrArr1(var.id));
+                    } else if var.space == VarSpace::Dollar && dims == 2 {
+                        sym.push(SymVal::StrArr2(var.id));
                     } else {
                         return None;
                     }
@@ -179,6 +181,20 @@ impl Vm {
                                 return None;
                             }
                             builder.exprs.push(ExprOp::StrArr1EqArr1 { lhs, rhs, ne });
+                            rt_depth -= 1;
+                        }
+                        (SymVal::StrArr2(var), SymVal::StrLit(span)) | (SymVal::StrLit(span), SymVal::StrArr2(var)) => {
+                            if rt_depth < 2 {
+                                return None;
+                            }
+                            builder.exprs.push(ExprOp::StrArr2EqLit { var, span, ne });
+                            rt_depth -= 1;
+                        }
+                        (SymVal::StrArr2(arr), SymVal::StrVar(var)) | (SymVal::StrVar(var), SymVal::StrArr2(arr)) => {
+                            if rt_depth < 2 {
+                                return None;
+                            }
+                            builder.exprs.push(ExprOp::StrArr2EqVar { arr, var, ne });
                             rt_depth -= 1;
                         }
                         (SymVal::StrSys(which), SymVal::StrLit(span))

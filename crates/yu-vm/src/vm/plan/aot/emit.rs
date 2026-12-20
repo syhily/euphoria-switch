@@ -77,6 +77,12 @@ pub fn emit(out: &mut String, id: u32, pc: usize, body: &[Statement]) {
                 Reg::SysInt(sys) => {
                     format!("{{crate::sysvar::read(vm,st,VarRef::new(VarSpace::At,{sys}),&[]).ok()?.as_int()?}}")
                 }
+                Reg::StrArr2Lit(arr, a, b, span, ne) => format!(
+                    "i64::from((vm.store.array_str_2d(VarRef::new(VarSpace::Dollar,{arr}),r{a},r{b})?==vm.compiled[{id}].as_ref()?.str_bytes({span}))^{ne})"
+                ),
+                Reg::StrArr2Var(arr, a, b, var, ne) => format!(
+                    "i64::from((vm.store.array_str_2d(VarRef::new(VarSpace::Dollar,{arr}),r{a},r{b})?==vm.store.scalar_str(VarRef::new(VarSpace::Dollar,{var}))?)^{ne})"
+                ),
                 Reg::StrVarLit(var, span, ne) => format!(
                     "i64::from((vm.store.scalar_str(VarRef::new(VarSpace::Dollar,{var}))?==vm.compiled[{id}].as_ref()?.str_bytes({span}))^{ne})"
                 ),

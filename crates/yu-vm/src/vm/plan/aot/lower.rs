@@ -220,6 +220,16 @@ pub fn lower(op: Op, exprs: &[ExprOp]) -> Option<Statement> {
             StrSysEqLit { which, span, ne } => Reg::StrArgEq(which, stack.pop()?, span, ne),
             StrArr1EqVar { arr, var, ne } => Reg::StrArrEq(arr, stack.pop()?, var, ne),
             StrArr1EqLit { var, span, ne } => Reg::StrArrLit(var, stack.pop()?, span, ne),
+            StrArr2EqLit { var, span, ne } => {
+                let b = stack.pop()?;
+                let a = stack.pop()?;
+                Reg::StrArr2Lit(var, a, b, span, ne)
+            }
+            StrArr2EqVar { arr, var, ne } => {
+                let b = stack.pop()?;
+                let a = stack.pop()?;
+                Reg::StrArr2Var(arr, a, b, var, ne)
+            }
             StrVarEqLit { var, span, ne } => Reg::StrVarLit(var, span, ne),
             StrVarEqVar { lhs, rhs, ne } => Reg::StrVarEqVar(lhs, rhs, ne),
             StrArr1EqArr1 { lhs, rhs, ne } => {

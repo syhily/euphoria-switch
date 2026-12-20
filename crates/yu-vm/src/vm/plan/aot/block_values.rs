@@ -19,6 +19,8 @@ impl BlockValues {
             Reg::StrArgEq(which, i, span, ne) => Reg::StrArgEq(*which, ids[*i], *span, *ne),
             Reg::StrArrEq(arr, i, var, ne) => Reg::StrArrEq(*arr, ids[*i], *var, *ne),
             Reg::StrArrLit(arr, i, span, ne) => Reg::StrArrLit(*arr, ids[*i], *span, *ne),
+            Reg::StrArr2Lit(arr, a, b, span, ne) => Reg::StrArr2Lit(*arr, ids[*a], ids[*b], *span, *ne),
+            Reg::StrArr2Var(arr, a, b, var, ne) => Reg::StrArr2Var(*arr, ids[*a], ids[*b], *var, *ne),
             Reg::StrArrArr(l, a, r, b, ne) => Reg::StrArrArr(*l, ids[*a], *r, ids[*b], *ne),
             Reg::StrSysVar(which, i, var, ne) => Reg::StrSysVar(*which, ids[*i], *var, *ne),
             Reg::Input(i) => Reg::Input(ids[*i]),
@@ -38,7 +40,7 @@ impl BlockValues {
                         key,
                         Reg::Load(id) | Reg::Index(id, _) | Reg::Cell(id, ..) | Reg::SysInt(id)
                             if *id == v
-                    ) && !matches!(key, Reg::StrArrEq(arr, ..) | Reg::StrArrLit(arr, ..) if *arr == v)
+                    ) && !matches!(key, Reg::StrArrEq(arr, ..) | Reg::StrArrLit(arr, ..) | Reg::StrArr2Lit(arr, ..) | Reg::StrArr2Var(arr, ..) if *arr == v)
                 });
                 let stored = match sink {
                     Sink::Declare(_) | Sink::Assign(_, 0) => Reg::Load(v),
