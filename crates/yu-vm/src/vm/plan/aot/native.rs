@@ -72,10 +72,14 @@ impl Vm {
                         .get(usize::from(entry.opcode))
                         .copied()
                         .unwrap_or(HandlerKind::Unknown);
-                    if !matches!(
+                    let pure_query_or_info = matches!(
                         handler,
                         HandlerKind::Labelinfo | HandlerKind::Windowinfo | HandlerKind::Cginfo
-                    ) || self.record_events
+                    );
+                    let graphics_domain = matches!(handler, HandlerKind::Domain(yu_model::event::Domain::Graphics));
+                    if (!pure_query_or_info && !graphics_domain)
+                        || self.record_events
+                        || self.bound_runtime(script, entry.opcode).is_none()
                     {
                         break "handler";
                     }
@@ -85,14 +89,12 @@ impl Vm {
                         break "cmd_error";
                     };
                     st.pc = pc.wrapping_add(1);
-                    let result = if let Some(run) = self.bound_runtime(script, entry.opcode) {
-                        self.aot_stats.runtime += 1;
-                        self.record_command(st, &cmd, Vec::new());
-                        run(self, st, task, &cmd)
-                    } else {
-                        self.aot_stats.generic += 1;
-                        self.dispatch(st, task, &cmd)
+                    let Some(run) = self.bound_runtime(script, entry.opcode) else {
+                        break "handler";
                     };
+                    self.aot_stats.runtime += 1;
+                    self.record_command(st, &cmd, Vec::new());
+                    let result = run(self, st, task, &cmd);
                     self.restore_cmd(script, pc, cmd);
                     inline_commands += 1;
                     inline_runtime_count += 1;
