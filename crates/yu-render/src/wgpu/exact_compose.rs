@@ -252,7 +252,8 @@ impl ExactComposer {
         width: u32,
         height: u32,
     ) -> (wgpu::Texture, wgpu::TextureView, u64) {
-        self.ensure_scratch(ctx, width, height)
+        let (tex, view, id) = self.ensure_scratch(ctx, width, height);
+        (tex, view, id | (1u64 << 63))
     }
 
     fn ensure_scratch(&self, ctx: &GpuContext, width: u32, height: u32) -> (wgpu::Texture, wgpu::TextureView, u64) {
