@@ -4,16 +4,20 @@
 </p>
 
 <h1 align="center">Euphoria Switch</h1>
-<!-- markdownlint-restore -->
 
-A native Nintendo Switch port of **Euphoria HD**, built on a self-maintained YU-RIS engine implementation
+<p align="center">A native Nintendo Switch port of **Euphoria HD**, built on a self-maintained YU-RIS engine implementation
 that lives entirely in this repository. Full Simplified Chinese localization, native controller and touch input,
-and Horizon system saves.
+and Horizon system saves.</p>
 
-![Platform: Nintendo Switch](https://img.shields.io/badge/platform-Nintendo%20Switch-e60012?style=for-the-badge)
-![Engine: Rust](https://img.shields.io/badge/engine-Rust-orange?style=for-the-badge&logo=rust&logoColor=white)
-[![License](https://img.shields.io/github/license/syhily/euphoria-switch?style=for-the-badge)](LICENSE)
-[![Release](https://img.shields.io/github/v/release/syhily/euphoria-switch?include_prereleases&style=for-the-badge&label=release)](https://github.com/syhily/euphoria-switch/releases)
+<p align="center">
+  <img src="https://img.shields.io/badge/platform-Nintendo%20Switch-e60012?style=for-the-badge" alt="Platform: Nintendo Switch">
+  <img src="https://img.shields.io/badge/engine-Rust-orange?style=for-the-badge&amp;logo=rust&amp;logoColor=white" alt="Engine: Rust">
+  <img src="https://img.shields.io/github/license/syhily/euphoria-switch?style=for-the-badge" alt="License">
+  <a href="https://github.com/syhily/euphoria-switch/releases">
+    <img src="https://img.shields.io/github/v/release/syhily/euphoria-switch?include_prereleases&amp;style=for-the-badge&amp;label=release" alt="Release">
+  </a>
+</p>
+<!-- markdownlint-restore -->
 
 ## Features
 
