@@ -40,7 +40,8 @@ Hit testing uses the game cursor position, independent of the overlay artwork.
 ## Emergency screen
 
 Minus presses `KEY_ESC`. The script's camouflage branch is entered when
-`(@1067 == 1 && _KEY_ESC == 1) || _WINDOW_EXEC_MIN == 1` (`docs/reverse/05-save-corpus-and-port.md` §13.1)
+`(@1067 == 1 && _KEY_ESC == 1) || _WINDOW_EXEC_MIN == 1` (`reverse/15-port-contracts-and-emergency-screen.md`,
+[`§13.1`](reverse/15-port-contracts-and-emergency-screen.md#131-emergency-camouflage-screen-verified-script-flow-and-port-mapping-c-p))
 and checks GSD setting `(1140, [115, 17])` (the ESC mode in game settings: `0` task-tray minimize,
 `1`–`3` built-in dummy picture, above `3` a random dummy picture). Opening the screen pauses sound, exits
 fullscreen, sets a decoy window caption, and draws the dummy picture over a black base; pressing Minus

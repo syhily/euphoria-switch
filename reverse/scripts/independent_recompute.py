@@ -719,102 +719,147 @@ def three_way(name, doc_value, audit_value, recomputed_value, source):
     }
 
 
+def extract_numbered_section(text, num):
+    pat = re.compile(r"^(#{2,6})\s+" + re.escape(num) + r"(?=[.\s])[^\n]*$", re.M)
+    in_code = False
+    for m in re.finditer(r"(?m)^.*$", text):
+        line = m.group(0)
+        if line.lstrip().startswith("```"):
+            in_code = not in_code
+            continue
+        if in_code:
+            continue
+        hm = pat.match(line)
+        if hm:
+            start = m.start()
+            level = len(hm.group(1))
+            end = len(text)
+            rest_in_code = in_code
+            for n in re.finditer(r"(?m)^.*$", text[m.end():]):
+                nl = n.group(0)
+                if nl.lstrip().startswith("```"):
+                    rest_in_code = not rest_in_code
+                    continue
+                if rest_in_code:
+                    continue
+                hm2 = re.match(r"^(#{1,6})\s+", nl)
+                if hm2 and len(hm2.group(1)) <= level:
+                    end = m.end() + n.start()
+                    break
+            return text[start:end]
+    return ""
+
+
+def read_sections_from_volumes(nums, doc_root):
+    rev_dir = Path(doc_root) / "docs" / "reverse"
+    volumes = sorted(rev_dir.glob("*.md")) if rev_dir.is_dir() else []
+    found = {}
+    for v in volumes:
+        text = v.read_text(encoding="utf-8")
+        rel = str(v.relative_to(doc_root))
+        for n in nums:
+            if n not in found:
+                sec = extract_numbered_section(text, n)
+                if sec:
+                    found[n] = (sec, rel)
+    return found
+
+
 def build_three_way_checks(corpus, repo_root):
-    doc05_path = Path(repo_root) / "docs" / "reverse" / "05-save-corpus-and-port.md"
-    doc02_path = Path(repo_root) / "docs" / "reverse" / "02-commands-and-vm.md"
+    secs = read_sections_from_volumes(("11", "3.2"), Path(repo_root))
     audit_path = Path(repo_root) / "reverse" / "evidence" / "corpus_coverage_audit.json"
-    doc05 = doc05_path.read_text(encoding="utf-8") if doc05_path.is_file() else ""
-    doc02 = doc02_path.read_text(encoding="utf-8") if doc02_path.is_file() else ""
+    doc05, rel05 = secs.get("11", ("", "docs/reverse"))
+    doc02, rel02 = secs.get("3.2", ("", "docs/reverse"))
     audit = json.loads(audit_path.read_text(encoding="utf-8")) if audit_path.is_file() else {}
     a_cmd = audit.get("commands", {})
-    src05 = "docs/reverse/05-save-corpus-and-port.md"
-    src02 = "docs/reverse/02-commands-and-vm.md"
+    src05 = rel05 + " section 11"
+    src02 = rel02 + " section 3.2"
 
     checks = [
         three_way("scripts_scanned",
                   doc_number(doc05, r"\*\*(588)\*\*"),
                   audit.get("scripts_scanned"),
-                  corpus["script_bodies"], src05 + " section 11"),
+                  corpus["script_bodies"], src05),
         three_way("total_commands",
                   doc_number(doc05, r"(182,233|([0-9]{1,3}(?:,[0-9]{3})+))\s+commands"),
                   audit.get("total_commands"),
-                  corpus["total_commands"], src05 + " section 11"),
+                  corpus["total_commands"], src05),
         three_way("distinct_commands",
                   doc_number(doc05, r"(\d+)\s+distinct commands"),
                   audit.get("distinct_commands"),
-                  corpus["distinct_commands"], src05 + " section 11"),
+                  corpus["distinct_commands"], src05),
         three_way("total_windows",
                   doc_number(doc05, r"(454,106)\s+argument windows"),
                   None,
-                  corpus["total_windows"], src05 + " section 11"),
+                  corpus["total_windows"], src05),
         three_way("yst_list_records",
                   doc_number(doc05, r"\*\*(594)\*\*\s+path entries"),
                   None,
-                  corpus["yst_list_records"], src05 + " section 11"),
+                  corpus["yst_list_records"], src05),
         three_way("yst_list_size",
                   doc_number(doc05, r"all\s+`(58,438)`\s+bytes"),
                   None,
-                  corpus["yst_list_size"], src05 + " section 11"),
+                  corpus["yst_list_size"], src05),
         three_way("no_script_indices",
                   [30, 31, 66, 69, 70, 113] if "30, 31, 66, 69, 70, 113" in doc05 else None,
                   None,
-                  corpus["no_script_indices"], src05 + " section 11"),
+                  corpus["no_script_indices"], src05),
         three_way("keyword_count",
                   doc_number(doc02, r"(925)\s+keywords"),
                   None,
-                  corpus["keyword_count"], src02 + " section 3.2"),
+                  corpus["keyword_count"], src02),
         three_way("lint2_cg_kw_index",
                   39 if "index 39" in doc02 else None,
                   None,
-                  corpus["lint2_cg_kw_index"], src02 + " section 3.2"),
+                  corpus["lint2_cg_kw_index"], src02),
         three_way("lint2_cginfo_kw_index",
                   20 if "added at index 20" in doc02 else None,
                   None,
-                  corpus["lint2_cginfo_kw_index"], src02 + " section 3.2"),
+                  corpus["lint2_cginfo_kw_index"], src02),
         three_way("cgact_total",
                   doc_number(doc05, r"(\d+)\s+`CGACT`\s+commands"),
                   a_cmd.get("CGACT", {}).get("count"),
-                  corpus["cgact_total"], src05 + " section 11"),
+                  corpus["cgact_total"], src05),
         three_way("cgact_distinct_kw_sets",
                   doc_number(doc05, r"(\d+)\s+distinct keyword sets"),
                   a_cmd.get("CGACT", {}).get("distinct_kw_sets"),
-                  corpus["cgact_distinct_kw_sets"], src05 + " section 11"),
+                  corpus["cgact_distinct_kw_sets"], src05),
         three_way("cgact_used_keyword_count",
                   doc_number(doc05, r"29\s*\+\s*(34)\s*=\s*63"),
                   len(a_cmd.get("CGACT", {}).get("keywords_used", {})) or None,
-                  len(corpus["cgact_used_counts"]), src05 + " section 11"),
+                  len(corpus["cgact_used_counts"]), src05),
         three_way("cgact_unused_keyword_count",
                   doc_number(doc05, r"\*\*exactly\s+(29)\*\*\s+unused keyword"),
                   None,
-                  len(corpus["cgact_unused_flat"]), src05 + " section 11"),
+                  len(corpus["cgact_unused_flat"]), src05),
         three_way("cg_total",
                   doc_number(doc05, r"`CG`\s+(765)\b"),
                   a_cmd.get("CG", {}).get("count"),
-                  corpus["cg_total"], src05 + " section 11"),
+                  corpus["cg_total"], src05),
         three_way("cg_distinct_kw_sets",
                   None,
                   a_cmd.get("CG", {}).get("distinct_kw_sets"),
-                  corpus["cg_distinct_kw_sets"], src05 + " section 11"),
+                  corpus["cg_distinct_kw_sets"], src05),
         three_way("cg_lint2_count",
                   doc_number(doc05, r"`LINT2`\*\*\s+(\d+)") or doc_number(doc05, r"`LINT2`\s+(\d+)\b"),
                   a_cmd.get("CG", {}).get("keywords_used", {}).get("LINT2"),
-                  corpus["cg_kw_counts"].get("LINT2", 0), src05 + " section 11"),
+                  corpus["cg_kw_counts"].get("LINT2", 0), src05),
         three_way("cg_rid_count",
                   0 if "`RID` and `MID` occur **0** times" in doc05 else None,
                   a_cmd.get("CG", {}).get("keywords_used", {}).get("RID", 0),
-                  corpus["cg_kw_counts"].get("RID", 0), src05 + " section 11"),
+                  corpus["cg_kw_counts"].get("RID", 0), src05),
         three_way("cg_mid_count",
                   0 if "`RID` and `MID` occur **0** times" in doc05 else None,
                   a_cmd.get("CG", {}).get("keywords_used", {}).get("MID", 0),
-                  corpus["cg_kw_counts"].get("MID", 0), src05 + " section 11"),
+                  corpus["cg_kw_counts"].get("MID", 0), src05),
         three_way("cg_a_without_file_or_rid_count",
                   doc_number(doc05, r"occurs at\s+\*\*(\d+)\*\*\s+static sites"),
                   None,
-                  corpus["cg_a_without_file_or_rid_count"], src05 + " section 11"),
+                  corpus["cg_a_without_file_or_rid_count"], src05),
         three_way("cg_lint2_site_count",
                   doc_number(doc05, r"appears at\s+(\d+)\s+corpus sites"),
                   None,
-                  corpus["cg_lint2_site_count"], src05 + " section 11"),
+                  corpus["cg_lint2_site_count"], src05),
         three_way("es_config_command_count",
                   doc_number(doc05, r"\*\*(1,633)\*\*\s+commands"),
                   None,
@@ -830,11 +875,11 @@ def build_three_way_checks(corpus, repo_root):
         three_way("gosub_total",
                   doc_number(doc05, r"`GOSUB`\s+(61,857)"),
                   a_cmd.get("GOSUB", {}).get("count"),
-                  corpus["command_counts"].get("GOSUB"), src05 + " section 11"),
+                  corpus["command_counts"].get("GOSUB"), src05),
         three_way("word_total",
                   doc_number(doc05, r"`WORD`\s+(37,774)"),
                   a_cmd.get("WORD", {}).get("count"),
-                  corpus["command_counts"].get("WORD"), src05 + " section 11"),
+                  corpus["command_counts"].get("WORD"), src05),
     ]
     for cmd in ("RETURNCODE", "LET", "IF", "IFEND", "GO", "RETURN", "CGACT",
                 "VARACT", "LOAD", "SAVE", "END", "STR"):
@@ -843,7 +888,7 @@ def build_three_way_checks(corpus, repo_root):
             "command_count_%s" % cmd,
             doc_number(doc05, doc_pat),
             a_cmd.get(cmd, {}).get("count"),
-            corpus["command_counts"].get(cmd), src05 + " section 11"))
+            corpus["command_counts"].get(cmd), src05))
     for kw in sorted(set(corpus["cgact_used_counts"]) | set(a_cmd.get("CGACT", {}).get("keywords_used", {}))):
         checks.append(three_way(
             "cgact_kw_%s" % kw,

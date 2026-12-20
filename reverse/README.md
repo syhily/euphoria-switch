@@ -6,8 +6,8 @@ Core reverse-engineering material for the Euphoria Switch port.
 
 | Path | Contents |
 | --- | --- |
-| `../docs/RE-EUPHORIA.md` and `../docs/reverse/*.md` | Semantic reference and SDK↔game address map: eight volumes in `../docs/reverse/` (`01`–`08`, global `§0`–`§17` numbering), indexed by `../docs/RE-EUPHORIA.md`. Evidence grades: static `[S]`, Unicorn `[U]`, corpus `[C]`, manual `[M]`, port source/contract `[P]`. |
-| `../docs/reverse/08-reproducing-and-verification.md` (`§17`) | **Single authoritative reproduction and verification guide** (setup, two-exe provisioning, extraction, `verify_doc_claims.py` modes, evidence write policy, pre-commit, external boundaries), indexed as a volume of `RE-EUPHORIA.md`. |
+| `../docs/RE-EUPHORIA.md` and `../docs/reverse/*.md` | Semantic reference and SDK↔game address map: 23 topical volumes in `../docs/reverse/` (global `§` section numbering), indexed by `../docs/RE-EUPHORIA.md`. Evidence grades: static `[S]`, Unicorn `[U]`, corpus `[C]`, manual `[M]`, port source/contract `[P]`. |
+| `../docs/reverse/` (volumes `21`–`23` for `§14` and `§17`) | **Reproduction and verification guide**: methodology and environment setup in `21-reproduction-setup-and-evidence.md` (`§14`, `§17.1`–`§17.7`), Docker Wine execution in `22-wine-cross-oracle.md` (`§17.8`), SMT/mutation/recompute audits and cross-oracle boundaries in `23-smt-mutation-and-verification-bounds.md` (`§17.9`–`§17.10`), all indexed by `../docs/RE-EUPHORIA.md`. |
 | `commands/` | 1-based/labelled command text tables used by guard checks (`TABLE-B-SDK.txt`, `TABLE-B-GAME.txt`, `YSC-GAME-0474.txt`, etc.); runtime schemas come from extracted `ysc.ybn`. |
 | `evidence/` | Committed validated pixel/state vectors, address maps (`sdk_game_map.json`), and corpus audits. Never modified by default suite runs or `--check`. |
 | `claims/` | Machine-checkable documentation-consistency baselines and deterministic cross-oracle summaries: `original_sections.json` (freezes the 80 original `§0`–`§15` section numbers, titles, and heading grades), `smt_summary.json`, `wine_trace_summary.json`, `mutation_summary.json`, `recompute_summary.json`, `blind_review_reconciliation.json`, `evidence_links_audit.json`, `rust_test_binding_plan.json`, `coverage_and_vm_trace.json`. All `claims/*.json` are listed in `SHA256SUMS` and checked by `verify_doc_claims.py --fast`. |
@@ -24,9 +24,16 @@ are never committed under `reverse/`.
 
 ## Reproduction
 
-Single authoritative reproduction guide (quick start, extraction, verification modes, Docker Wine,
-Z3 proofs, mutation audit, independent oracle, and cross-oracle boundaries): Volume `08` `§17` at
-[`08-reproducing-and-verification.md`](../docs/reverse/08-reproducing-and-verification.md#17-reproducing-and-verification-s-u-c-p).
+Reproduction and verification guides (indexed by `../docs/RE-EUPHORIA.md`):
+
+- Setup, bootstrap, `verify_doc_claims.py` modes, evidence write policy, and boundaries (`§14`,
+  `§17.1`–`§17.7`): [`21-reproduction-setup-and-evidence.md`](../docs/reverse/21-reproduction-setup-and-evidence.md),
+  especially [`§17.4`](../docs/reverse/21-reproduction-setup-and-evidence.md#174-verifying-the-documentation-against-the-engine)
+  and [`§17.5`](../docs/reverse/21-reproduction-setup-and-evidence.md#175-running-and-updating-evidence-suites-safely).
+- Docker Wine cross-oracle execution (`§17.8`):
+  [`22-wine-cross-oracle.md`](../docs/reverse/22-wine-cross-oracle.md#178-wine-in-docker-w1-w2-real-dialogboxparama-and-image-audit-s-u).
+- Z3 SMT proofs, mutation audit, independent oracle, and cross-oracle boundaries (`§17.9`–`§17.10`):
+  [`23-smt-mutation-and-verification-bounds.md`](../docs/reverse/23-smt-mutation-and-verification-bounds.md).
 
 ```sh
 python3 reverse/scripts/verify_doc_claims.py --fast
@@ -134,7 +141,7 @@ Evidence output rules:
 | Script | Purpose | Output |
 | --- | --- | --- |
 | `bootstrap.py` | Pure-stdlib `bn.ypf` (`YPF` v474) index parser and zlib/adler32 extractor for `ysbin/*.ybn` plus two-exe SHA-256 checks and `ysc`/`yse`/`yst_list` fingerprint assertions; `--check-only`, `--manual-dir` optional; idempotent | `reverse/.work/extracted/ysbin/*.ybn`, `reverse/.work/manifest.json` (or nothing with `--check-only`) |
-| `verify_doc_claims.py` | Bidirectional doc↔engine verifier: default/`--fast` pure stdlib (files/hashes, `§3.1` vs command tables and `sdk_game_map.json`, diff JSON counters, corpus counts and `.work` recomputation, README script registry, `SHA256SUMS`, frozen 80 `§0`–`§15` titles/grades and `§16` uniqueness, all links and `#` anchors, `08-reproducing-and-verification.md` (`§17`) command flags); `--with-binaries` (PE timestamps, range tables, rebuilt handler/tag tables vs `§3.1` and `§15.3`, evaluator starts, `yse` code pairs, `1.28` constants); `--with-unicorn` (read-only replays and `--check` suites) | Console report only (never writes `evidence/` or docs) |
+| `verify_doc_claims.py` | Bidirectional doc↔engine verifier: default/`--fast` pure stdlib (files/hashes, `§3.1` vs command tables and `sdk_game_map.json`, diff JSON counters, corpus counts and `.work` recomputation, README script registry, `SHA256SUMS`, frozen 80 `§0`–`§15` titles/grades and `§16` uniqueness, all links and `#` anchors, Prev/Next/Contents navigation, command flags across volumes); `--with-binaries` (PE timestamps, range tables, rebuilt handler/tag tables vs `§3.1` and `§15.3`, evaluator starts, `yse` code pairs, `1.28` constants); `--with-unicorn` (read-only replays and `--check` suites) | Console report only (never writes `evidence/` or docs) |
 | `run_scriptpos_ctx_replay.py` | Read-only Unicorn replay of §15.6.2 snapshot scope write intervals (VARS and parameter slots and `+0x450` untouched), four-reporter stop-byte matrix, and GOSUB `pre_D` `0/62/63/64` boundaries on SDK/game (`--build`, `--game`, `--sdk-exe`, `--game-exe`, `--check`, `--no-output`) | Optional `reverse/.work/results/scriptpos_ctx_replay.json` (unless `--no-output`) |
 | `audit_wine_image.py` | Triple check that the Wine Docker image has zero copyrighted game assets (history command text, container FS names/SHA-256, `docker save` layer blobs); exits non-zero on any hit | `.work/results/wine_image_copyright_audit.json` (`--out` override) |
 | `independent_recompute.py` | Stdlib-only YSCM/YSTB/YSTL and kernel formula re-implementation (no Unicorn imports); 3-way and kernel checks | `.work/results/independent_recompute.json`; `claims/recompute_summary.json` with `--write-claims` |
@@ -193,7 +200,7 @@ These modules are imported by the runner suites and are not standalone command-l
   tone-kernel, VARACT/VARINFO/SAVE-array, WORD/FONTINFO/MATH/MATH3D/WINDOWINFO, DIALOG/`_`, WINDOW multi-window,
   game-binary MATH3D, CPU blend modes, decoder range kinds/float-typed keywords, FLT compound operators, 0.474
   control-flow corrections, x87 control word, evaluator tags, `CG` creation/update, image-op dispatcher, and
-  system/media vectors are reconciled into `../docs/RE-EUPHORIA.md` and the eight volumes in `../docs/reverse/`.
+  system/media vectors are reconciled into `../docs/RE-EUPHORIA.md` and the 23 topical volumes in `../docs/reverse/`.
 - `scripts/uc_cgact_game.py` is the address-for-address twin of the CGACT harness for `game/euphoriaHD.exe`; its
   addresses come from `scripts/map_sdk_to_game.py`, `evidence/sdk_game_map.json`, and `scripts/eval_tags_game.json`.
 - Every harness creates its CPU through `scripts/common.py::new_uc()`, which installs the real process x87 control word

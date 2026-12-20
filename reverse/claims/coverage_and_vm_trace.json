@@ -209,9 +209,8 @@
     ]
   },
   "doc_locations_mentioning_baseline": [
-    "docs/RE-EUPHORIA.md:289",
-    "docs/reverse/05-save-corpus-and-port.md:201-203",
-    "docs/reverse/06-semantics-and-boundaries.md:615"
+    "docs/reverse/13-save-and-snapshots.md:205",
+    "docs/reverse/18-remaining-commands-and-audit.md:50"
   ],
   "vm_fingerprint_trace": {
     "all_builds_trace_identical": true,

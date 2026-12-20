@@ -120,6 +120,50 @@ class Checker:
     def read_doc(self, rel):
         return (self.doc_root / rel).read_text(encoding="utf-8")
 
+    def _reverse_volume_paths(self):
+        rev_dir = self.doc_root / "docs" / "reverse"
+        return sorted(rev_dir.glob("*.md")) if rev_dir.is_dir() else []
+
+    def _find_section(self, num):
+        pat = re.compile(r"^(#{2,6})\s+" + re.escape(num) + r"(?=[.\s])[^\n]*$", re.M)
+        for p in self._reverse_volume_paths():
+            t = p.read_text(encoding="utf-8")
+            in_code = False
+            for m in re.finditer(r"(?m)^.*$", t):
+                line = m.group(0)
+                if line.lstrip().startswith("```"):
+                    in_code = not in_code
+                    continue
+                if in_code:
+                    continue
+                hm = pat.match(line)
+                if hm:
+                    start = m.start()
+                    level = len(hm.group(1))
+                    end = len(t)
+                    rest_in_code = in_code
+                    for n in re.finditer(r"(?m)^.*$", t[m.end():]):
+                        nl = n.group(0)
+                        if nl.lstrip().startswith("```"):
+                            rest_in_code = not rest_in_code
+                            continue
+                        if rest_in_code:
+                            continue
+                        hm2 = re.match(r"^(#{1,6})\s+", nl)
+                        if hm2 and len(hm2.group(1)) <= level:
+                            end = m.end() + n.start()
+                            break
+                    rel = str(p.relative_to(self.doc_root))
+                    return t, rel, start, end
+        return None
+
+    def _require_section(self, num):
+        found = self._find_section(num)
+        if found is None:
+            self.check(False, "sections", "docs/reverse", 1, f"section-slice-{num}", f"section §{num} not found")
+            raise RuntimeError(f"section {num} not found")
+        return found
+
     def run_fast(self):
         self.check_files_and_hashes()
         self.check_table_b_and_section_31()
@@ -129,6 +173,7 @@ class Checker:
         self.check_sha256sums()
         self.check_section_numbers_and_grades()
         self.check_all_links()
+        self.check_volume_navigation()
         self.check_reproducing_commands()
         self.check_reporter_matrix_doc()
         self.check_yse_and_hex_decimal_pairs()
@@ -221,10 +266,8 @@ class Checker:
     # ---------------- fast checks ----------------
 
     def check_files_and_hashes(self):
-        t1 = self.read_doc("docs/reverse/01-binaries-and-layout.md")
-        sec02_start = t1.find("### 0.2 ")
-        sec02_end = t1.find("## 1.", sec02_start)
-        sec02 = t1[sec02_start:sec02_end if sec02_end > sec02_start else None]
+        t1, rel01, sec02_start, sec02_end = self._require_section("0.2")
+        sec02 = t1[sec02_start:sec02_end]
         hashes_declared = re.findall(r"\|\s*`[^`]+\.ybn[^`]*`\s*\|\s*`([0-9a-f]{64})`", sec02)
         exe_hashes = re.findall(r"\|\s*`(?:[0-9a-f]{64})`\s*\|", sec02)
         expected_sha = dict(_paths.EXPECTED_BINARY_SHA256)
@@ -233,8 +276,8 @@ class Checker:
             self.check(
                 expected_sha[kind] in found_exe_hashes,
                 "hashes",
-                "docs/reverse/01-binaries-and-layout.md",
-                self.line_of(t1, t1.find(found_exe_hashes[0]) if found_exe_hashes else sec02_start),
+                rel01,
+                self.line_of(t1, (sec02_start + sec02.find(found_exe_hashes[0])) if found_exe_hashes else sec02_start),
                 f"binary-sha256-in-§0.2:{kind}",
                 f"expected SHA-256 {expected_sha[kind]} for {kind} binary present in §0.2 table; found {found_exe_hashes[:2]}",
             )
@@ -243,12 +286,12 @@ class Checker:
         tg_m = re.search(r"`euphoriaHD\.exe`\s*=\s*`(\d+)`", sec02)
         self.check(
             bool(ts_m) and int(ts_m.group(1)) == _paths.EXPECTED_BINARY_TIMESTAMP["sdk"],
-            "hashes", "docs/reverse/01-binaries-and-layout.md", 45, "sdk-timestamp-doc",
+            "hashes", rel01, 45, "sdk-timestamp-doc",
             f"sdk TimeDateStamp expected {_paths.EXPECTED_BINARY_TIMESTAMP['sdk']} got {ts_m.group(1) if ts_m else None}",
         )
         self.check(
             bool(tg_m) and int(tg_m.group(1)) == _paths.EXPECTED_BINARY_TIMESTAMP["game"],
-            "hashes", "docs/reverse/01-binaries-and-layout.md", 45, "game-timestamp-doc",
+            "hashes", rel01, 45, "game-timestamp-doc",
             f"game TimeDateStamp expected {_paths.EXPECTED_BINARY_TIMESTAMP['game']} got {tg_m.group(1) if tg_m else None}",
         )
 
@@ -275,14 +318,11 @@ class Checker:
             self.check(p.stat().st_size > 0, "files", str(p.relative_to(self.repo_root)), 1, "nonempty", "empty file")
 
     def check_table_b_and_section_31(self):
-        t2_path = self.doc_root / "docs/reverse/02-commands-and-vm.md"
-        t2 = t2_path.read_text(encoding="utf-8")
-        s = t2.find("### 3.1 ")
-        e = t2.find("### 3.2 ", s)
-        rel_label = "docs/reverse/02-commands-and-vm.md"
-        if s < 0 or e < 0:
-            self.check(False, "section31", rel_label, 1, "sec-3.1-present", "missing ### 3.1 section")
+        found = self._find_section("3.1")
+        if found is None:
+            self.check(False, "section31", "docs/reverse", 1, "sec-3.1-present", "missing §3.1 section")
             return
+        t2, rel_label, s, e = found
         sec = t2[s:e]
         rows = []
         for l in sec.splitlines():
@@ -399,40 +439,38 @@ class Checker:
                     self.check(int(m.group(1)) == audit.get("scripts_scanned"), "corpus", rel, ln,
                                "scripts-scanned", f"expected {audit.get('scripts_scanned')} got {m.group(1)}")
 
-        t5 = self.read_doc("docs/reverse/05-save-corpus-and-port.md")
-        s11 = t5.index("## 11. ")
-        e11 = t5.index("## 12. ", s11)
+        t5, rel5, s11, e11 = self._require_section("11")
         sec11 = t5[s11:e11]
         lines11 = t5[:s11].count("\n") + 1
         self.check(audit.get("scripts_scanned") == 588 and "**588**" in sec11, "corpus",
-                   "docs/reverse/05-save-corpus-and-port.md", lines11, "sec11-scripts-588", "scripts_scanned != 588 or doc mismatch")
+                   rel5, lines11, "sec11-scripts-588", "scripts_scanned != 588 or doc mismatch")
         self.check(audit.get("total_commands") == 182233 and "182,233" in sec11, "corpus",
-                   "docs/reverse/05-save-corpus-and-port.md", lines11, "sec11-total-commands", "total_commands mismatch")
+                   rel5, lines11, "sec11-total-commands", "total_commands mismatch")
 
         m_cgact = re.search(r"\*\*`CGACT` keywords\*\*[^\n]*(\d+)\s+`CGACT` commands[^\n]*?(\d+)\s+distinct keyword sets", sec11)
         cgact = audit["commands"]["CGACT"]
         self.check(cgact["count"] == 357 and "`CGACT` 357" in sec11, "corpus",
-                   "docs/reverse/05-save-corpus-and-port.md", lines11, "cgact-count", f"audit CGACT={cgact['count']}")
+                   rel5, lines11, "cgact-count", f"audit CGACT={cgact['count']}")
         self.check(len(cgact["keywords_used"]) == 34 and cgact["distinct_kw_sets"] == 28, "corpus",
-                   "docs/reverse/05-save-corpus-and-port.md", lines11, "cgact-34-28",
+                   rel5, lines11, "cgact-34-28",
                    f"audit CGACT used={len(cgact['keywords_used'])} sets={cgact['distinct_kw_sets']}")
 
         if self.work_root and (Path(self.work_root) / "extracted" / "ysbin" / "ysc.ybn").is_file():
             rec = recompute_corpus(Path(self.work_root) / "extracted" / "ysbin")
             self.check(rec["script_bodies"] == 588 and rec["total_commands"] == 182233 and rec["total_windows"] == 454106,
-                       "corpus", "docs/reverse/05-save-corpus-and-port.md", lines11, "corpus-full-recalc-totals",
+                       "corpus", rel5, lines11, "corpus-full-recalc-totals",
                        f"recalc {rec['script_bodies']}/{rec['total_commands']}/{rec['total_windows']}")
             self.check(rec["cgact_total"] == 357 and rec["cgact_distinct_sets"] == 28
                        and len(rec["cgact_used_counts"]) == 34 and len(rec["cgact_unused_flat"]) == 29,
-                       "corpus", "docs/reverse/05-save-corpus-and-port.md", lines11, "corpus-full-recalc-cgact",
+                       "corpus", rel5, lines11, "corpus-full-recalc-cgact",
                        f"recalc CGACT {rec['cgact_total']} sets={rec['cgact_distinct_sets']} used={len(rec['cgact_used_counts'])} unused={len(rec['cgact_unused_flat'])}")
             for name, cnt in rec["cgact_used_counts"].items():
                 self.check(cgact["keywords_used"].get(name) == cnt, "corpus",
-                           "docs/reverse/05-save-corpus-and-port.md", lines11, f"cgact-kw-{name}",
+                           rel5, lines11, f"cgact-kw-{name}",
                            f"CGACT keyword {name} window count {cnt} != corpus_coverage_audit {cgact['keywords_used'].get(name)}")
             self.check(rec["cg_total"] == 765 and rec["cg_kw_counts"].get("LINT2") == 4 and rec["cg_kw_counts"].get("RID", 0) == 0
                        and rec["cg_kw_counts"].get("MID", 0) == 0 and rec["cg_kw_counts"].get("DXDRAW", 0) == 0,
-                       "corpus", "docs/reverse/05-save-corpus-and-port.md", lines11, "corpus-full-recalc-cg",
+                       "corpus", rel5, lines11, "corpus-full-recalc-cg",
                        f"recalc CG counts mismatch")
 
     def check_readme_script_registry(self):
@@ -558,25 +596,117 @@ class Checker:
                                f"§{num} heading grade {grade} not deeper than parent §{parent} grade {p_grade}")
 
         all_nums = set(sec_locs.keys())
+        canon_nums = {tuple(int(x) for x in n.split(".")): n for n in all_nums}
         for p in files:
             if not p.is_file():
                 continue
             t = p.read_text(encoding="utf-8")
-            for m in re.finditer(r"`§(\d+(?:\.\d+)+)`", t):
-                ref = m.group(1)
-                ln = self.line_of(t, m.start())
-                self.check(ref in all_nums, "sections", p.name, ln, f"ref-section-{ref}",
-                           f"backticked `§{ref}` does not match any existing numbered heading")
+            in_code_block = False
+            for ln_no, line in enumerate(t.splitlines(), 1):
+                if line.lstrip().startswith("```"):
+                    in_code_block = not in_code_block
+                    continue
+                if in_code_block:
+                    continue
+                for m in re.finditer(r"`§([^`\n]+)`", line):
+                    val = m.group(1)
+                    refs = re.findall(r"\d+(?:\.\d+)*", val)
+                    if not refs:
+                        continue
+                    for ref in refs:
+                        canon = tuple(int(x) for x in ref.split("."))
+                        self.check(canon in canon_nums, "sections", p.name, ln_no,
+                                   f"ref-section-{ref}-l{ln_no}",
+                                   f"backticked `§{val}` references non-existent section §{ref}")
+
+    def check_volume_navigation(self):
+        vols = self._reverse_volume_paths()
+        self.check(len(vols) > 0, "navigation", "docs/reverse", 1, "volumes-present",
+                   "no markdown volumes under docs/reverse")
+        ordered_names = [p.name for p in vols]
+        index_p = self.doc_root / "docs/RE-EUPHORIA.md"
+        if index_p.is_file():
+            it = index_p.read_text(encoding="utf-8")
+            table_links = re.findall(r"(?m)^\| \[`(\d{2}-[^`\s]+\.md)`\]\(reverse/\1#", it)
+            self.check(table_links == ordered_names, "navigation", "docs/RE-EUPHORIA.md", 1,
+                       "index-table-order-matches-volumes",
+                       f"index volume rows {table_links} != sorted volume files {ordered_names}")
+        for i, p in enumerate(vols):
+            t = p.read_text(encoding="utf-8")
+            rel = str(p.relative_to(self.doc_root))
+            h1_count = 0
+            in_c = False
+            for l in t.splitlines():
+                if l.lstrip().startswith("```"):
+                    in_c = not in_c
+                    continue
+                if not in_c and l.startswith("# "):
+                    h1_count += 1
+            self.check(h1_count == 1, "navigation", rel, 1, "single-h1", f"expected 1 H1, got {h1_count}")
+            self.check("](../RE-EUPHORIA.md)" in t or "](../RE-EUPHORIA.md#" in t,
+                       "navigation", rel, 1, "index-link-present", "volume missing Index link to ../RE-EUPHORIA.md")
+            toc_pos = t.find("\n## Contents\n")
+            self.check(toc_pos > 0, "navigation", rel, 1, "contents-block-present", "missing ## Contents block")
+            top_block = t[:toc_pos if toc_pos > 0 else 400]
+            bot_block = t[-1200:]
+            for label, block in (("top", top_block), ("bottom", bot_block)):
+                prev_line = next((l for l in block.splitlines() if l.startswith("← Previous:")), "")
+                next_line = next((l for l in block.splitlines() if "Next:" in l and "[Index]" in l), "")
+                prev_hits = re.findall(r"\]\((\d{2}-[^)\s]+\.md)\)", prev_line)
+                next_hits = re.findall(r"\]\((\d{2}-[^)\s]+\.md)\)", next_line)
+                if i == 0:
+                    self.check(not prev_hits, "navigation", rel, 1, f"{label}-prev-start",
+                               "first volume must not link a Previous volume")
+                else:
+                    self.check(prev_hits == [ordered_names[i - 1]], "navigation", rel, 1, f"{label}-prev-link",
+                               f"expected Previous link to {ordered_names[i - 1]}, got {prev_hits}")
+                if i == len(vols) - 1:
+                    self.check(not next_hits, "navigation", rel, 1, f"{label}-next-end",
+                               "last volume must not link a Next volume")
+                else:
+                    self.check(next_hits == [ordered_names[i + 1]], "navigation", rel, 1, f"{label}-next-link",
+                               f"expected Next link to {ordered_names[i + 1]}, got {next_hits}")
+            slugs = collect_slugs_for_file(t, return_set=True)
+            _, secs_map = collect_headings(t)
+            contents_block = t[toc_pos:] if toc_pos > 0 else ""
+            first_body_h2 = re.search(r"(?m)^## (?!Contents\b).+$", contents_block)
+            if first_body_h2:
+                contents_block = contents_block[:first_body_h2.start()]
+            missing_toc = []
+            for num in secs_map:
+                anchor = self.section_anchor(rel, num)
+                if anchor and f"(#{anchor})" not in contents_block:
+                    missing_toc.append(num)
+            self.check(not missing_toc, "navigation", rel, 1, "contents-covers-all-sections",
+                       f"Contents block missing sections: {missing_toc}")
 
     def check_all_links(self):
         files = [self.doc_root / "docs/RE-EUPHORIA.md"]
         files += sorted((self.doc_root / "docs/reverse").glob("*.md"))
         slug_cache = {}
 
+        heading_by_slug_cache = {}
+
         def slugs_of(target):
             if target not in slug_cache:
                 slug_cache[target] = collect_slugs_for_file(target.read_text(encoding="utf-8"), return_set=True)
             return slug_cache[target]
+
+        def headings_by_slug(target):
+            if target not in heading_by_slug_cache:
+                t_target = target.read_text(encoding="utf-8")
+                _, secs_map = collect_headings(t_target)
+                hmap = {}
+                for num in secs_map:
+                    try:
+                        rel_t = str(target.relative_to(self.doc_root.resolve()))
+                    except ValueError:
+                        rel_t = None
+                    sl = self.section_anchor(rel_t, num) if rel_t is not None else None
+                    if sl:
+                        hmap[sl] = num
+                heading_by_slug_cache[target] = hmap
+            return heading_by_slug_cache[target]
 
         for p in files:
             if not p.is_file():
@@ -606,14 +736,39 @@ class Checker:
                     self.check(ok_a, "links", rel, ln, f"link-anchor:{link}",
                                f"anchor `#{anchor}` not found in headings of {target.name}")
 
+
+        for p in files:
+            if not p.is_file():
+                continue
+            t = p.read_text(encoding="utf-8")
+            rel = str(p.relative_to(self.doc_root))
+            in_c = False
+            for ln_no, line in enumerate(t.splitlines(), 1):
+                if line.lstrip().startswith("```"):
+                    in_c = not in_c
+                    continue
+                if in_c:
+                    continue
+                for m in re.finditer(r"\[`?§(\d+(?:\.\d+)*)`?\]\(([^)]+)\)", line):
+                    lbl_num, link = m.group(1), m.group(2).strip()
+                    if link.startswith(("http://", "https://")):
+                        continue
+                    fpart, sep, anchor = link.partition("#")
+                    target = (p.parent / fpart).resolve() if fpart else p.resolve()
+                    if target.is_file() and anchor:
+                        tmap = headings_by_slug(target)
+                        if anchor in tmap:
+                            self.check(tmap[anchor] == lbl_num, "links", rel, ln_no,
+                                       f"link-label-section-{lbl_num}:{link}",
+                                       f"link label §{lbl_num} points to anchor for §{tmap[anchor]}")
+
     def check_reproducing_commands(self):
         scripts_root = self.repo_root / "reverse/scripts"
-        for rel_doc in ("docs/reverse/08-reproducing-and-verification.md",):
-            p = self.doc_root / rel_doc
+        docs_to_scan = [self.doc_root / "docs/RE-EUPHORIA.md"] + self._reverse_volume_paths()
+        for p in docs_to_scan:
             if not p.is_file():
-                if rel_doc.endswith("08-reproducing-and-verification.md"):
-                    self.check(False, "repro", rel_doc, 1, "reproducing-exists", f"{rel_doc} missing")
                 continue
+            rel_doc = str(p.relative_to(self.doc_root))
             t = p.read_text(encoding="utf-8")
             for m in re.finditer(r"\b(?:python3|python)[ \t]+(?:reverse/)?scripts/([A-Za-z0-9_]+\.py)((?:[ \t]+[^\n`]+)?)", t):
                 script_name = m.group(1)
@@ -633,7 +788,7 @@ class Checker:
                     unsupported = sorted(f for f in flags_in_doc if f not in combined_src)
                     self.check(not unsupported, "repro", rel_doc, ln, f"script-flags:{script_name}",
                                f"flags {unsupported} not found in {script_name} argument definitions")
-            self.check(True, "repro", rel_doc, 1, "commands-parsed", "checked script command references")
+        self.check(True, "repro", "docs/reverse", 1, "commands-parsed", "checked script command references across volumes")
 
     def check_reporter_matrix_doc(self):
         files = list((self.doc_root / "docs/reverse").glob("*.md"))
@@ -642,11 +797,12 @@ class Checker:
             t = p.read_text(encoding="utf-8")
             if "stop_byte_from_flag_matrix" in t or "unconditionally overwrite" in t or "flag byte is copied verbatim" in t:
                 found_table = True
-        p7 = self.doc_root / "docs/reverse/07-cross-build-and-error-reference.md"
-        t07 = p7.read_text(encoding="utf-8") if p7.is_file() else ""
+        found16 = self._find_section("16.2")
+        rel16 = found16[1] if found16 else "docs/reverse"
+        t07 = found16[0] if found16 else ""
         ok_matrix = all(s in t07 for s in ("`0`, `1`, `2`, `127`", "0x45cc60", "0x45ccba", "0x45f040", "0x45f09a")) and "unconditionally overwrite" in t07
-        self.check(ok_matrix, "reporter", "07-cross-build-and-error-reference.md", 1, "reporter-stop-matrix-table",
-                   "07 stop-byte matrix table or unconditional flag-copy statement missing")
+        self.check(ok_matrix, "reporter", rel16, 1, "reporter-stop-matrix-table",
+                   "§16.2 stop-byte matrix table or unconditional flag-copy statement missing")
 
     def check_wine_and_verification_assets(self):
         required_assets = (
@@ -1051,17 +1207,15 @@ class Checker:
         game_min = self._read_va(pefile, self.cli_game, 0x5975A0, 96)
         game_max = self._read_va(pefile, self.cli_game, 0x597600, 96)
         self.check(self.sdk_min == game_min and self.sdk_max == game_max, "range-table",
-                   "01-binaries-and-layout.md", 1, "minmax-96b-equal",
+                   "§4.1 range min/max", 1, "minmax-96b-equal",
                    "range min/max tables (96 bytes) differ between SDK and game")
         mins = struct.unpack("<24i", self.sdk_min)
         maxs = struct.unpack("<24i", self.sdk_max)
         self.check(len(mins) == 24 and mins[3] == 0 and maxs[3] == 1 and maxs[12] == 256, "range-table",
-                   "01-binaries-and-layout.md", 1, "minmax-values", f"unexpected min/max values {mins} {maxs}")
+                   "§4.1 range min/max", 1, "minmax-values", f"unexpected min/max values {mins} {maxs}")
 
     def check_static_handler_table(self, pefile, capstone):
-        t2 = self.read_doc("docs/reverse/02-commands-and-vm.md")
-        s = t2.index("### 3.1 ")
-        e = t2.index("### 3.2 ", s)
+        t2, rel_t2, s, e = self._require_section("3.1")
         rows = []
         for l in t2[s:e].splitlines():
             if l.startswith("| ") and not l.startswith("| ---") and "Game slot" not in l:
@@ -1070,18 +1224,18 @@ class Checker:
                     rows.append(cells)
         hs = self._simulate_table_init(capstone, self.cli_sdk, 0x454628, 0x4549A2, 0x788BA0, 103, 0x4514F0)
         hg = self._simulate_table_init(capstone, self.cli_game, 0x456006, 0x456394, 0x78A940, 104, 0x452D28)
-        self.check(len(hs) == 103 and len(hg) == 104, "handler-table-pe", "docs/reverse/02-commands-and-vm.md",
+        self.check(len(hs) == 103 and len(hg) == 104, "handler-table-pe", rel_t2,
                    self.line_of(t2, s), "handler-table-sizes", "table slot counts mismatch")
         for r in rows:
             gs = int(r[0])
             ssk, hs_c, hg_c = r[2], r[3], r[4]
             ln = self.line_of(t2, s + t2[s:e].find("| " + str(gs) + " |"))
             exp_g = 0x452D28 if hg_c == "default" else int(hg_c, 16)
-            self.check(hg[gs] == exp_g, "handler-table-pe", "docs/reverse/02-commands-and-vm.md", ln,
+            self.check(hg[gs] == exp_g, "handler-table-pe", rel_t2, ln,
                        f"game-handler-slot:{gs}", f"rebuilt game table slot {gs} = {hg[gs]:#x}, §3.1 says {exp_g:#x}")
             if ssk.isdigit():
                 exp_s = 0x4514F0 if hs_c == "default" or hs_c.startswith("—") else int(hs_c, 16)
-                self.check(hs[int(ssk)] == exp_s, "handler-table-pe", "docs/reverse/02-commands-and-vm.md", ln,
+                self.check(hs[int(ssk)] == exp_s, "handler-table-pe", rel_t2, ln,
                            f"sdk-handler-slot:{ssk}", f"rebuilt SDK table slot {ssk} = {hs[int(ssk)]:#x}, §3.1 says {exp_s:#x}")
 
     def _simulate_table_init(self, capstone, path, start_va, end_va, table_va, slot_count, default_handler):
@@ -1103,8 +1257,8 @@ class Checker:
     def check_tag_table(self, pefile, capstone):
         ts = self._simulate_tag_init(capstone, self.cli_sdk, 0x45AF90, 0x798E60)
         tg = self._simulate_tag_init(capstone, self.cli_game, 0x45CFB0, 0x79AC00)
-        t6 = self.read_doc("docs/reverse/06-semantics-and-boundaries.md")
-        rel = "docs/reverse/06-semantics-and-boundaries.md"
+        t6_full, rel, s6, e6 = self._require_section("15.3")
+        t6 = t6_full[s6:e6]
         matched = 0
         for l in t6.splitlines():
             m = re.match(r"^\| `(\d+)` \(`0x[0-9a-f]+`\) \| `0x([0-9a-f]+)`(?: \(SDK\))? / `0x([0-9a-f]+)`(?: \(game\))? \|", l)
@@ -1176,12 +1330,10 @@ class Checker:
         return [mem.get(table_va + 4 * i, 0) for i in range(256)]
 
     def check_evaluator_entries(self, pefile, capstone):
-        t6 = self.read_doc("docs/reverse/06-semantics-and-boundaries.md")
-        s = t6.index("### 15.3 ")
-        e = t6.index("#### 15.3.1 ", s)
-        sec = t6[s:e]
+        t6_full, rel6, s, e = self._require_section("15.3")
+        t6 = t6_full[s:e]
         rows = []
-        for l in sec.splitlines():
+        for l in t6.splitlines():
             m = re.match(r"^\| [^|]+ \| `0x([0-9a-f]+)` \| `0x([0-9a-f]+)` \|$", l.strip())
             if m:
                 rows.append((int(m.group(1), 16), int(m.group(2), 16)))
@@ -1193,10 +1345,10 @@ class Checker:
             ins_g = next(md.disasm(td_g[ga - tv_g:ga - tv_g + 15], ga, count=1), None)
             ok_s = ins_s is not None and ins_s.address == sa and ins_s.size > 0
             ok_g = ins_g is not None and ins_g.address == ga and ins_g.size > 0
-            self.check(ok_s and ok_g, "evaluator-entries", "docs/reverse/06-semantics-and-boundaries.md",
-                       self.line_of(t6, t6.find(f"0x{sa:x}")), f"eval-entry-{i}",
+            self.check(ok_s and ok_g, "evaluator-entries", rel6,
+                       self.line_of(t6_full, s + t6.find(f"0x{sa:x}")), f"eval-entry-{i}",
                        f"evaluator pair {sa:#x}/{ga:#x} not valid instruction starts ({ok_s}, {ok_g})")
-        self.check(len(rows) >= 7, "evaluator-entries", "docs/reverse/06-semantics-and-boundaries.md", 1,
+        self.check(len(rows) >= 7, "evaluator-entries", rel6, 1,
                    "eval-entry-count", f"parsed {len(rows)} evaluator rows (<7)")
 
     def check_yse_and_hex_decimal_pairs(self):
@@ -1239,20 +1391,23 @@ class Checker:
     def check_section_16_1_constants(self, pefile, capstone):
         b128 = self._read_va(pefile, self.cli_game, 0x572570, 8)
         dval = struct.unpack("<d", b128)[0]
-        self.check(dval == 1.28, "section16-pe", "docs/reverse/07-cross-build-and-error-reference.md", 1,
+        self.check(dval == 1.28, "section16-pe", "§16.1 MATH3D scale", 1,
                    "game-1.28-double", f"game [0x572570] double = {dval} != 1.28")
         tv_g, td_g = self._text_section(self.cli_game)
         md = capstone.Cs(capstone.CS_ARCH_X86, capstone.CS_MODE_32)
         hits = [ins for ins in md.disasm(td_g[0x441A2C - tv_g:0x442800 - tv_g], 0x441A2C) if "0x572570" in ins.op_str and ins.mnemonic == "fmul"]
-        self.check(len(hits) == 6, "section16-pe", "docs/reverse/07-cross-build-and-error-reference.md", 1,
+        self.check(len(hits) == 6, "section16-pe", "§16.1 MATH3D scale", 1,
                    "game-1.28-six-refs", f"found {len(hits)} fmul [0x572570] references in MATH3D != 6")
 
-        s16_files = list((self.doc_root / "docs/reverse").glob("07-*.md"))
-        if s16_files:
-            t7 = s16_files[0].read_text(encoding="utf-8")
-            self.check("1.28" in t7 and "0x572570" in t7, "section16-pe",
-                       "docs/reverse/07-cross-build-and-error-reference.md", 1, "doc-1.28-present",
-                       "§16 volume must cite 1.28 and 0x572570 matching PE bytes")
+        found161 = self._find_section("16.1")
+        if found161:
+            t7_full, rel7 = found161[0], found161[1]
+            t161 = t7_full[found161[2]:found161[3]]
+            self.check("1.28" in t161 and "0x572570" in t161, "section16-pe",
+                       rel7, 1, "doc-1.28-present",
+                       "§16.1 must cite 1.28 and 0x572570 matching PE bytes")
+        else:
+            self.check(False, "section16-pe", "docs/reverse", 1, "section-16.1-present", "missing §16.1")
 
         # Keyword positions in §3.2 vs ysc.ybn when extracted
         ysbin = _paths.extracted_ysbin(self.work_root)

@@ -69,7 +69,10 @@ and superseded measurements live in git history (`git log -- docs/GOAL-2.0.md`),
    a release gap. Formulas are verified with independent mathematical references and Unicorn vectors;
    the game is accepted with fixed inputs, keyframes, CGINFO, save/load, and long-run replay.
 3. Kernel reachability: RESIZE, BNO/FONT, both SIZE2 rounding paths, SIZE4, SAIDO, and ROTATION are closed
-   by static/Unicorn evidence (`reverse/03-graphics-commands.md` §7.5–§7.10). Only SAIDO `SET=32` and `RZ=0` are demonstrated
+   by static/Unicorn evidence
+   ([`§7.5`](reverse/08-cgact-dispatch-and-blending.md#75-merge-and-merge2-kernels-s-u)–
+   [`§7.10`](reverse/11-cgact-font-and-filters.md#710-cgacttext-and-font-s-u-c)). Only SAIDO `SET=32`
+   and `RZ=0` are demonstrated
    in normal compiled play, but SD and RZ are saved/restored without clamping, so high-gain SAIDO and
    nonzero ROTATION remain reachable-by-state and stay implemented. Port font layout/rasterization is
    an independent port contract, not Windows GDI pixel equality.
@@ -139,15 +142,19 @@ Deepen AOT by measured corpus benefit, not raw block count:
    dedicated `Sink` variants. Remaining native-block lowering work: loop break/continue depth snapshots
    directly in block code where profitable, `GO` label depth, induction variables and cross-fragment
    forwarding/CSE/DCE. Keep `LOOP` limits (`-1` infinite, `0` skip, `≤-2` once, `canonical_loop_limit`
-   in `crates/yu-vm/src/vm/frames.rs`) and numeric rules exact per `reverse/02-commands-and-vm.md` §6
-   and `reverse/06-semantics-and-boundaries.md` §15.3.1. Materialize before merges, aliases,
+   in `crates/yu-vm/src/vm/frames.rs`) and numeric rules exact per
+   [`§6`](reverse/05-main-loop-and-flow-vm.md#6-control-flow-and-task-scheduler-s-u-p) and
+   [`§15.3.1`](reverse/06-expression-evaluator.md#1531-aot-numeric-and-nesting-boundaries-s-u-c-p).
+   Materialize before merges, aliases,
    exceptions, yields, saves, and host barriers.
 4. **System variables and boundaries**: preserve the 24 dedicated stores and 51 generic input-counter
-   rules of `reverse/06-semantics-and-boundaries.md` §15.4–§15.4.1 (no window/menu side effects, state-dependent counter
+   rules of [`§15.4`](reverse/17-sysvars-dialog-window.md#154-system-variable-root-writes-24-dedicated-stores-s-u-c)–
+   [`§15.4.1`](reverse/17-sysvars-dialog-window.md#1541-generic-input-counter-writes-51-roots-s-u-c)
+   (no window/menu side effects, state-dependent counter
    write
    rule, no input injection). Integer wrap, `INT64_MIN / -1`, and NaN/Inf conversion follow §15.3.1.
    Variable LOAD bypasses LET side-effect dispatch; image LOAD rebuilds only `w/h`/pixels with default
-   image state (`reverse/05-save-corpus-and-port.md` §9.1).
+   image state ([`§9.1`](reverse/13-save-and-snapshots.md#91-load-restores-one-variable-or-one-layer-image-s-u-c)).
 5. **Cross-instruction constants**: constant pool, further string folding, borrowing, path/number
    concatenation, integer constant propagation, and dead-write elimination on top of existing
    lowering (`IntExpr`/`DirectExpr` and `push_i64_decimal` already provide basic constant/int-to-string

@@ -3,8 +3,9 @@
 [GOAL-2.0.md](GOAL-2.0.md) tracks the execution queue and open status. This document defines the
 target design, hard gates, and reproduction entry points. The semantic basis is
 [RE-EUPHORIA.md](RE-EUPHORIA.md) (rendering pipeline in
-[`reverse/04-rendering-and-compositor.md`](reverse/04-rendering-and-compositor.md) §8, graphics state tables in
-[`reverse/03-graphics-commands.md`](reverse/03-graphics-commands.md) §7). File and test paths below are relative to the
+[`§8`](reverse/12-rendering-and-compositor.md#8-rendering-dirty-rectangles-compositor-and-presentation-s-u-p),
+graphics state tables in [`§7`](reverse/07-cg-layer-operations.md#7-graphics-commands-s-u-c-p)). File and
+test paths below are relative to the
 repository root.
 
 ## 1. Semantic authority and 2.0.0 scope
@@ -24,7 +25,8 @@ repository root.
    the command position; physical buffer allocation may be optimized for this port as long as
    observable results match.
 4. RESIZE fill, BNO/FONT, both SIZE2 rounding paths, SIZE4, SAIDO, and ROTATION=1 are closed by static
-   and Unicorn evidence (`reverse/03-graphics-commands.md` §7.5–§7.10 — relative to `docs/`). Compiled
+   and Unicorn evidence ([`§7.5`](reverse/08-cgact-dispatch-and-blending.md#75-merge-and-merge2-kernels-s-u)–
+   [`§7.10`](reverse/11-cgact-font-and-filters.md#710-cgacttext-and-font-s-u-c) — relative to `docs/`). Compiled
    setter `es.CM.SD.SET` is called with `PINT = 32` or `PINT = 128` (43 each), while all 7 compiled
    `CGACT[SAIDO=1]` sites are guarded by `SD != 128`, so compiled play applies SAIDO strength `32`, and
    `RZ=0` is default (`§7.8`/`§7.9.5`). `SD` (slot 1084, initial 128) and `RZ` are saved and restored by
@@ -45,7 +47,7 @@ repository root.
 - Missing image layers without `FILE`/`RID` are not created by `CG` (whether or not `A` is set; only
   `FILE=''` creates the 1×1 `(128,128,128,0)` pixel with `alpha_aware=false`). Creation requires `Z` and
   an existing parent group. Groups (`ID` ending `/`) require `Z`, `SX`, `SY` to be created; zero-dimension
-  groups own no canvas and compose no children (`reverse/03-graphics-commands.md` §7.1).
+  groups own no canvas and compose no children ([`§7.1`](reverse/07-cg-layer-operations.md#71-cg-create--update-s-u)).
 - On an existing layer, `FILE` switches synchronously to a new logical content generation and resets
   dimensions, text association, and related state. Immutable decode caches may be shared; previous
   writable versions are never reused. `RID` (the only original image-object alias) is unused by Euphoria
@@ -54,7 +56,7 @@ repository root.
   normal `CGACT`, `FILE`, `RESIZE`, and `SIZE` do not commit. Frame boundaries, group-ID `CGACT` (before
   ID2/ID3 lookup and the operation), and group `SX`/`SY` flush the whole root tree. Relative `A` uses live
   `A` and clamps to `0..=256`. `CGINFO[E/A]` and frame composition read live state. `COPY` copies source
-  live E/A and pending A but preserves the target's pending E value and flag (`reverse/03-graphics-commands.md` §7.1.1).
+  live E/A and pending A but preserves the target's pending E value and flag ([`§7.1.1`](reverse/07-cg-layer-operations.md#711-ea-pending-to-live-state-machine-s-u)).
 - Layers with `E=0` are excluded from final draw passes (hidden-group dirty child refresh still applies).
   Hiding never skips `CGACT` writes. Zero-sized layers keep identity and attributes with no texture or
   Pass. Alpha=0 layers may skip an invisible final draw, but never a surface write readable later.
@@ -64,7 +66,8 @@ repository root.
 
 ### CGACT / text / SAVE / LOAD
 
-- `CGACT` selects at most one operation by fixed priority (`reverse/03-graphics-commands.md` §7.3). The
+- `CGACT` selects at most one operation by fixed priority
+  ([`§7.3`](reverse/08-cgact-dispatch-and-blending.md#73-cgact--fixed-priority-and-one-pixel-operation-s-u-c-p)). The
   engine's selection chain is `SIZE..SIZE5`, `ROTATION`, `SAIDO`, `MEIDO`, `SEPIA`, `AKARUSA`, `MONO`,
   `VERTICAL`, `HORIZONTAL`, `MOSAIC`, `BLUR..BLUR4`, `DIFFUSION`, `RASTER..RASTER3`, `WHIRLPOOL`,
   `REVERSE`, `RECTPAINT/2/3`, `TEXT` (with standalone `BNO` selecting the font slot after the pixel-op
@@ -75,7 +78,8 @@ repository root.
   §7.3 `[S]` proves the 0.474 `CGACT` handler itself never reads `kw 26 ROTATION2`, while the port maps it
   to `rotation2` and runs a rotation filter when no higher-priority op such as `ROTATION` is present — a
   divergence only on scripts that pass `ROTATION2` to `CGACT`, and Euphoria corpus `CGACT` sites pass
-  `ROTATION2` 0 times per `05-save-corpus-and-port.md` §11). `BNO` is not in `CGACT_PRIORITY` and only
+  `ROTATION2` 0 times per [`§11`](reverse/14-corpus-and-sdk-manual.md#11-euphoria-corpus-statistics-s-u-c-p)).
+  `BNO` is not in `CGACT_PRIORITY` and only
   selects a font slot.
   Port `apply_cgact` clamps non-`raw_region` `X/Y/X2/Y2` with `.round().clamp(0.0, max)` to `w−1`/`h−1`;
   the 12 `raw_region` names are `RESIZE`, `MERGE`, `MERGE2`, `TRANSITION`, `TRANSITION2`, `XOR`, `AND`,
@@ -85,12 +89,16 @@ repository root.
   deltas. `COPY` copies pixels plus attributes (live E/A, pending A, position, blend, mask, filenames; not
   pending E or Z); `COPY2` copies pixels and transparency flag only. Both output compact `w/h` frozen at
   command time, unaffected by later source rewrites or `CGEND`.
-- `MERGE`/`MERGE2` use the exact integer formulas of `reverse/03-graphics-commands.md` §7.5 (including dedicated `S=256`
+- `MERGE`/`MERGE2` use the exact integer formulas of
+  [`§7.5`](reverse/08-cgact-dispatch-and-blending.md#75-merge-and-merge2-kernels-s-u) (including dedicated `S=256`
   MERGE2 kernel, truncating `idiv` on `0x402340`, and low-byte wrap). Saturating substitutes are forbidden.
-- `TRANSITION` uses `f = min(SET, 255) + 1` with pair vs scalar-tail split (`reverse/03-graphics-commands.md` §7.6.1): MMX
+- `TRANSITION` uses `f = min(SET, 255) + 1` with pair vs scalar-tail split
+  ([`§7.6.1`](reverse/08-cgact-dispatch-and-blending.md#761-transition-0x436228-sdk--0x435d1c-game-s-u-p)): MMX
   pairs use `A+((B−A)·f>>8)` (`f<128`), `(A+B+1)>>1` (`f=128`), `B+((A−B)·(256−f)>>8)` (`f>128`); odd last
   pixel of a row always uses `A+((B−A)·f>>8)` (`SET=127` → `127` on tail, `128` on pair). Alpha is blended
-  like colour. `TRANSITION2` is specified in `reverse/03-graphics-commands.md` §7.6.2 (not scheduled for new 2.0.0 work).
+  like colour. `TRANSITION2` is specified in
+  [`§7.6.2`](reverse/08-cgact-dispatch-and-blending.md#762-transition2-0x4363f4-sdk--0x435eec-game-s-u-p)
+  (not scheduled for new 2.0.0 work).
 - `RESIZE` fills `(128,128,128,0)` and sets transparency flag if any delta is positive (`§7.9.1`). Default
   `ScaleProfile::default()` in `yu-gfx` is `#[default] Modern`
   (`crates/yu-gfx/src/surface/scale.rs`), where SIZE4 `r=2` uses the pavgb-style pairwise
@@ -136,7 +144,7 @@ repository root.
   Static subtrees may be cached; complex children are evaluated independently and merged at their
   original Z position. One unsupported child must not force the whole group back to historical replay.
 - Scene layer composition on **both** `soft` (CPU) and `wgpu` (single compute pass, deko3d on Switch)
-  executes the game-build exact integer row kernels of `reverse/04-rendering-and-compositor.md` §8.3
+  executes the game-build exact integer row kernels of [`§8.3`](reverse/12-rendering-and-compositor.md#83-cpu-scene-compositor-frame-timing-and-sampler-states-s-u-p)
   (`crates/yu-gfx/src/surface/engine_row.rs` on CPU via `UnmaskedRowStream`/`MaskedRowStream`, and WGSL
   `engine_row_lib.wgsl` + `engine_row_dispatch.wgsl` on GPU via
   `crates/yu-render/src/wgpu/exact_compose.rs`), covering all 19 `MODE` codes `0..18` and masked jobs
@@ -243,12 +251,14 @@ final visible-set composition → GPU completion → last reference released →
   non-resume-site eligibility window for covered PCs), and truncates to **1280 primary blocks plus 32
   leading-`Sink::CgAct` blocks** (1280+32 budget, raised from 960 in `9ec0592d`).
 - Native control flow preserves `(script, pc, task, if_depth, loop_depth, gosub_depth, counters/limits, return slots)`
-  (`reverse/01-binaries-and-layout.md` §2.1 and `reverse/02-commands-and-vm.md` §6). Loop rules: `-1` infinite, `0`
+  ([`§2.1`](reverse/02-data-structures-and-containers.md#21-task-context-ctx-s-u-c) and
+  [`§6`](reverse/05-main-loop-and-flow-vm.md#6-control-flow-and-task-scheduler-s-u-p)). Loop rules: `-1` infinite, `0`
   skip, `≤−2` runs once
   (`canonical_loop_limit`), `BREAK`/`CONTINUE` restore depth snapshots (`apply_if_break`), `GO` sets label
   depths, and `RETURN` not restoring IF/LOOP depths in engine matches valid flow (port truncates dangling
   frames on `RETURN`, observationally equivalent on well-formed flow).
-- Numeric rules (`reverse/06-semantics-and-boundaries.md` §15.3.1): expression `a / 0` and `a % 0` return `0`; integer arithmetic
+- Numeric rules ([`§15.3.1`](reverse/06-expression-evaluator.md#1531-aot-numeric-and-nesting-boundaries-s-u-c-p)):
+  expression `a / 0` and `a % 0` return `0`; integer arithmetic
   wraps in i64; `INT64_MIN / -1` → `INT64_MIN` with remainder `0`; float→int truncates toward zero and
   returns `INT64_MIN` on NaN/Inf/out-of-range (`trunc_f64_to_i64`). LET compound `/= 0` and `%= 0` keep the
   variable unchanged (and port also keeps value on the engine's `0.1 %= 0.2` #DE instead of crashing).
@@ -256,7 +266,9 @@ final visible-set composition → GPU completion → last reference released →
   corruption cases — strings ≥4096 bytes into 4 KiB adjacent slots and `BREAK`/`CONTINUE` with `n > depth+1`
   (`n = depth+1` is clean error `0x18bb4`) — use explicit safe port policies/diagnostics, never fake
   truncation or clean unwind.
-- System-variable root writes (`reverse/06-semantics-and-boundaries.md` §15.4–§15.4.1): 75 root writes = 24 dedicated stores
+- System-variable root writes ([`§15.4`](reverse/17-sysvars-dialog-window.md#154-system-variable-root-writes-24-dedicated-stores-s-u-c)–
+  [`§15.4.1`](reverse/17-sysvars-dialog-window.md#1541-generic-input-counter-writes-51-roots-s-u-c)):
+  75 root writes = 24 dedicated stores
   (clear empty strings, window event bytes, menu code, `KEYLAST`/`MOUSELAST` latches, or text context with
   no window/menu command, layer clear, or glyph rebuild) + 51 generic input-counter writes (state-dependent
   write rule, `_INP` index `0`/negative ignored, no input event injection, no latch aliasing). Variable LOAD

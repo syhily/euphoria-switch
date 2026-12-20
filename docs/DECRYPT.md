@@ -361,7 +361,8 @@ XOR    : 1e 03 00 00  27 02 00 00  27 02 00 00      # command 0x1E with 3 args, 
 ```
 
 Here `opcode` is the 0-based index into the game's `ysc.ybn` command list
-([`reverse/02-commands-and-vm.md`](reverse/02-commands-and-vm.md) §3 — relative to `docs/`).
+([`§3 Command slots and handler tables`](reverse/03-command-schema.md#3-command-slots-handler-tables-and-containers-s-u-c)
+— relative to `docs/`).
 
 ### 8.3 Argument data
 

@@ -1,13 +1,23 @@
-# 04 — Rendering, Dirty Rectangles, Blend Modes, and Compositors
+# Rendering, Blend Modes, and Compositor (Volume 12)
 
-YU-RIS 0.474 (`yu-ris.exe` 2012 SDK build and `game/euphoriaHD.exe` 2014 game build) reverse-engineering reference —
-sections §8 of the complete reference.
+Dirty-rect propagation, D3D9 presenter modes, CPU scene compositor and integer blend kernels, masked transitions
+(`T`/`TID`/`TA`), and `CGINFO` hit testing.
 
-- **Index and full section directory:** [`docs/RE-EUPHORIA.md`](../RE-EUPHORIA.md)
-- **Grades and binary artifacts:** §0.1–§0.2 in [`01-binaries-and-layout.md`](01-binaries-and-layout.md). Section
-  numbers (`§`) are global to the whole reference and are unchanged across volumes.
+← Previous: [11 — Font, Queries & Filters](11-cgact-font-and-filters.md)  
+[Index](../RE-EUPHORIA.md) · Next: [13 — SAVE, LOAD & Snapshots](13-save-and-snapshots.md) →
 
----
+## Contents
+
+- [§8 Rendering: dirty rectangles, compositor, and presentation](#8-rendering-dirty-rectangles-compositor-and-presentation-s-u-p)
+- [§8.1 Dirty-rect propagation](#81-dirty-rect-propagation-u)
+- [§8.2 D3D9 presenter blend modes (MODE)](#82-d3d9-presenter-blend-modes-mode-s-u)
+- [§8.3 CPU scene compositor, frame timing, and sampler states](#83-cpu-scene-compositor-frame-timing-and-sampler-states-s-u-p)
+- [§8.3.1 Real pipeline](#831-real-pipeline-s-u)
+- [§8.3.2 Composition rules, group canvases, and Z order](#832-composition-rules-group-canvases-and-z-order-u)
+- [§8.3.3 Integer CPU blend kernels and build differences](#833-integer-cpu-blend-kernels-and-build-differences-u)
+- [§8.3.4 Explicit port contracts vs closed items](#834-explicit-port-contracts-vs-closed-items-s-u-p)
+- [§8.4 Mask transitions CG[T/TID/TA] in CPU compositor](#84-mask-transitions-cgttidta-in-cpu-compositor-s-u-p)
+- [§8.5 CGINFO hit testing and keyword slots](#85-cginfo-hit-testing-and-keyword-slots-u)
 
 ## 8. Rendering: dirty rectangles, compositor, and presentation [S, U, P]
 
@@ -276,7 +286,7 @@ byte-identical round-trip for 2×2 and 112×84 (§7.9, §9). `p1_word_font_math_
 (`run_p1_word_font_math_win.py`) record the game-only `MATH3D` 1.28 scale difference (§15.6).
 
 **Replay oracle and 16-scenario frame matrix** (the maintained status and boundary are in
-[`RE-EUPHORIA.md`](../RE-EUPHORIA.md#current-verification-status-and-boundaries)): real CPU compositor root
+[`RE-EUPHORIA.md`](21-reproduction-setup-and-evidence.md)): real CPU compositor root
 `0x421904` (SDK) / `0x421ec0` (game) on root window with opaque-black prefill compares against soft
 `last_surface` RGB digests (`EUPHORIA_FRAME_DIGEST`). Across 16 scenarios game build strict RGB matches
 100% of non-GDI frames (`boot-title` 780/780, `title-config` 540/540, `full-run` 540/540, other 13
@@ -482,3 +492,8 @@ from keyword index slots below):
   `check_game_addresses.py` `keywords` 3/3 via `derived_displacement`). Port resolves keywords by name
   (unaffected). Harnesses must use game slots on game; `run_p4_replay_oracle.py` `oracle_args` maps
   trace 2014 slots `21/22/23` to SDK `20/21/22` for SDK replays.
+
+---
+
+← Previous: [11 — Font, Queries & Filters](11-cgact-font-and-filters.md)  
+[Index](../RE-EUPHORIA.md) · Next: [13 — SAVE, LOAD & Snapshots](13-save-and-snapshots.md) →
