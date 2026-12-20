@@ -32,7 +32,9 @@ pub type GpuTexture = TexRef;
 
 const MOVIE_SLOTS: usize = 4;
 
-const FROZEN_CACHE_CAP: usize = 48;
+const FROZEN_CACHE_CAP: usize = 192;
+const IDLE_TEXTURE_POOL_MAX_BYTES: usize = 64 * 1024 * 1024;
+const IDLE_TEXTURE_POOL_PER_SIZE: usize = 8;
 
 struct FrozenEntry {
     source: yu_gfx::FrozenAsset,

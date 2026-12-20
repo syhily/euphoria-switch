@@ -19,7 +19,9 @@ impl TextureCache {
         if let Some(entry) = self.frozen_assets.get_mut(&key)
             && entry.source.shares_storage_with(asset)
         {
+            self.frozen_lru.remove(&(entry.used, key));
             entry.used = used;
+            self.frozen_lru.insert((used, key));
             return Ok(Rc::clone(&entry.texture));
         }
         let pixels = asset.pixels();
@@ -30,24 +32,26 @@ impl TextureCache {
             .saturating_add(started.elapsed().as_micros() as u64);
         self.asset_upload_bytes = self.asset_upload_bytes.saturating_add(pixels.rgba.len() as u64);
         let texture = self.textures.remove(&id).expect("uploaded frozen texture");
-        if self.frozen_assets.len() >= FROZEN_CACHE_CAP {
-            let oldest = self
-                .frozen_assets
-                .iter()
-                .min_by_key(|(_, entry)| entry.used)
-                .map(|(&k, _)| k);
-            if let Some(oldest) = oldest {
-                self.frozen_assets.remove(&oldest);
+        if self.frozen_assets.len() >= FROZEN_CACHE_CAP
+            && let Some(&lru_entry) = self.frozen_lru.iter().next()
+        {
+            self.frozen_lru.remove(&lru_entry);
+            if let Some(old) = self.frozen_assets.remove(&lru_entry.1) {
+                self.recycle_texture(old.texture);
             }
         }
-        self.frozen_assets.insert(
+        if let Some(old) = self.frozen_assets.insert(
             key,
             FrozenEntry {
                 source: asset.clone(),
                 texture: Rc::clone(&texture),
                 used,
             },
-        );
+        ) {
+            self.frozen_lru.remove(&(old.used, key));
+            self.recycle_texture(old.texture);
+        }
+        self.frozen_lru.insert((used, key));
         Ok(texture)
     }
 
@@ -96,7 +100,9 @@ impl TextureCache {
             self.asset_texture_ids.remove(&id);
             self.asset_keys.remove(&id);
             self.asset_ids.remove(key);
-            self.textures.remove(&id);
+            if let Some(old_tex) = self.textures.remove(&id) {
+                self.recycle_texture(old_tex);
+            }
         }
         let bytes = texture.rgba.len();
         let started = std::time::Instant::now();

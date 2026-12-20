@@ -230,13 +230,7 @@ impl WgpuRenderer {
                 Arc::clone(&screen_surface)
             }
         };
-        let surface = {
-            let mut s = surface;
-            for px in Arc::make_mut(&mut s).rgba.chunks_exact_mut(4) {
-                px[3] = 255;
-            }
-            s
-        };
+        let surface = ensure_opaque_surface_alpha(surface);
         let screen_handle = if streaming {
             self.targets
                 .screen()
@@ -285,4 +279,16 @@ impl WgpuRenderer {
 
         Ok((WgpuRenderOutput { surface, report, stats }, screen_handle))
     }
+}
+
+fn ensure_opaque_surface_alpha(surface: Arc<Surface>) -> Arc<Surface> {
+    let already_opaque = surface.rgba.chunks_exact(4).all(|px| px[3] == 255);
+    if already_opaque {
+        return surface;
+    }
+    let mut owned = surface;
+    for px in Arc::make_mut(&mut owned).rgba.chunks_exact_mut(4) {
+        px[3] = 255;
+    }
+    owned
 }

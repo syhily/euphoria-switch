@@ -30,7 +30,10 @@ pub struct TextureCache {
 
     pub(super) solid_fills: BTreeMap<[u8; 4], u64>,
     pub(super) frozen_assets: BTreeMap<usize, FrozenEntry>,
+    pub(super) frozen_lru: BTreeSet<(u64, usize)>,
     pub(super) frozen_clock: u64,
+    pub(super) idle_textures: BTreeMap<(u32, u32), Vec<(wgpu::Texture, wgpu::TextureView)>>,
+    pub(super) idle_texture_bytes: usize,
 
     pub total_upload_bytes: u64,
 
@@ -51,7 +54,10 @@ impl TextureCache {
             solid_id: None,
             solid_fills: BTreeMap::new(),
             frozen_assets: BTreeMap::new(),
+            frozen_lru: BTreeSet::new(),
             frozen_clock: 0,
+            idle_textures: BTreeMap::new(),
+            idle_texture_bytes: 0,
             total_upload_bytes: 0,
             asset_upload_bytes: 0,
             asset_upload_us: 0,
@@ -76,7 +82,8 @@ impl TextureCache {
             self.asset_texture_ids.remove(&id);
             self.asset_keys.remove(&id);
 
-            if self.textures.remove(&id).is_some() {
+            if let Some(tex) = self.textures.remove(&id) {
+                self.recycle_texture(tex);
                 pipelines.forget_texture(id);
                 released += 1;
             }
@@ -104,6 +111,39 @@ impl TextureCache {
 
     pub fn asset_key_for_id(&self, id: u64) -> Option<&[u8]> {
         self.asset_keys.get(&id).map(Vec::as_slice)
+    }
+
+    pub(super) fn recycle_texture(&mut self, tex: Rc<GpuTexture>) {
+        let Ok(owned) = Rc::try_unwrap(tex) else {
+            return;
+        };
+        let (width, height) = (owned.width, owned.height);
+        if width == 0 || height == 0 {
+            return;
+        }
+        let bytes = (width as usize) * (height as usize) * 4;
+        if self.idle_texture_bytes + bytes > crate::wgpu::textures::IDLE_TEXTURE_POOL_MAX_BYTES {
+            return;
+        }
+        let slot = self.idle_textures.entry((width, height)).or_default();
+        if slot.len() >= crate::wgpu::textures::IDLE_TEXTURE_POOL_PER_SIZE {
+            return;
+        }
+        self.idle_texture_bytes += bytes;
+        slot.push((owned.texture, owned.view));
+    }
+
+    fn take_idle_texture(&mut self, width: u32, height: u32) -> Option<(wgpu::Texture, wgpu::TextureView)> {
+        let bytes = (width as usize) * (height as usize) * 4;
+        let list = self.idle_textures.get_mut(&(width, height))?;
+        let found = list.pop();
+        if list.is_empty() {
+            self.idle_textures.remove(&(width, height));
+        }
+        if found.is_some() {
+            self.idle_texture_bytes = self.idle_texture_bytes.saturating_sub(bytes);
+        }
+        found
     }
 
     pub(crate) fn upload(
@@ -146,13 +186,41 @@ impl TextureCache {
             usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST | wgpu::TextureUsages::COPY_SRC,
             view_formats: &[],
         };
-        let texture = ctx.checked_oom(&format!("{label} {width}x{height}"), || {
-            use wgpu::util::DeviceExt as _;
+        let (texture, view) = if let Some((texture, view)) = self.take_idle_texture(width, height) {
+            ctx.queue.write_texture(
+                wgpu::TexelCopyTextureInfo {
+                    texture: &texture,
+                    mip_level: 0,
+                    origin: wgpu::Origin3d::ZERO,
+                    aspect: wgpu::TextureAspect::All,
+                },
+                rgba,
+                wgpu::TexelCopyBufferLayout {
+                    offset: 0,
+                    bytes_per_row: Some(width * 4),
+                    rows_per_image: Some(height),
+                },
+                wgpu::Extent3d {
+                    width,
+                    height,
+                    depth_or_array_layers: 1,
+                },
+            );
+            (texture, view)
+        } else {
+            let texture = ctx.checked_oom(&format!("{label} {width}x{height}"), || {
+                use wgpu::util::DeviceExt as _;
 
-            ctx.device
-                .create_texture_with_data(&ctx.queue, &descriptor, wgpu::util::TextureDataOrder::LayerMajor, rgba)
-        })?;
-        let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
+                ctx.device.create_texture_with_data(
+                    &ctx.queue,
+                    &descriptor,
+                    wgpu::util::TextureDataOrder::LayerMajor,
+                    rgba,
+                )
+            })?;
+            let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
+            (texture, view)
+        };
 
         let id = allocate_texture_id();
         self.textures.insert(
@@ -193,17 +261,20 @@ impl TextureCache {
         if self.is_pinned(id) {
             return;
         }
-        if self.textures.remove(&id).is_some() {
+        if let Some(tex) = self.textures.remove(&id) {
+            self.recycle_texture(tex);
             pipelines.forget_texture(id);
         }
     }
 
     pub fn clear_transient(&mut self, pipelines: &mut PipelineCache) {
         self.solid_fills.clear();
-        for entry in self.frozen_assets.values() {
+        for (key, entry) in std::mem::take(&mut self.frozen_assets) {
+            self.frozen_lru.remove(&(entry.used, key));
             pipelines.forget_texture(entry.texture.id);
+            self.recycle_texture(entry.texture);
         }
-        self.frozen_assets.clear();
+        self.frozen_lru.clear();
         self.movie_slots.clear();
         let stale: Vec<u64> = self
             .textures
@@ -212,7 +283,8 @@ impl TextureCache {
             .copied()
             .collect();
         for id in stale {
-            if self.textures.remove(&id).is_some() {
+            if let Some(tex) = self.textures.remove(&id) {
+                self.recycle_texture(tex);
                 pipelines.forget_texture(id);
             }
         }
