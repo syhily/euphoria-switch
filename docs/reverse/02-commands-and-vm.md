@@ -653,8 +653,16 @@ range-checked integer keywords, 23 `CG` instructions on `A/T/Z` and 3 `CGACT` in
   `WINDOW NO` 4 → `0x18b5a`, −1 → `0x18b64`, `NO=3` passes decoder then handler reports `0x18bc8`.
 
 **Port policy:** the port converts floats with x87 truncation (`trunc_f64_to_i64`, `yu-gfx::int_arg`,
-`kw_int` in `apply_layer_params`; test `float_typed_integer_keywords_truncate_toward_zero`) but **does
-not enforce** range kinds (`ParamDecl.checker` has no enforcement consumer in `yu-vm`/`yu-gfx`).
+`kw_int` in `apply_layer_params`; test `float_typed_integer_keywords_truncate_toward_zero`) and stores
+each keyword's `kind` byte as `ParamDecl.checker` in `yu-model/src/tables/yscm.rs`. A pure range-table
+helper `keyword_range_check(kind, value, client_w, client_h)` is implemented in `yscm.rs` (kinds `1..=28`:
+kind 1/2 lower bound `0x18a92` = `101010`, kind 3..23 unsigned range check `0x18a88` = `101000`, kind 24
+`0x18a9c` = `101020`, kind 25 `0x18aa6` = `101030`, kind 26/27 client width/height − 1 `0x18a88`, kind 28
+`0x18b64` = `101220` negative / `0x18b5a` = `101210` when `>= 4`, and `0` error pass for kind `0` and `29..=255`),
+verified against `p0_arg_range_vectors.json` in `yu-model` range-check tests. However, **the production
+command decoder and dispatcher do not yet call `keyword_range_check` on every keyword** (it has no production
+caller in `yu-vm`/`yu-gfx`; `CGACT` separately enforces its handler-level `SET` range rules and `ID2`
+requirements via `reject_cgact_frontend_args` in `crates/yu-gfx/src/state/cgact/image/status.rs`, §7.3).
 
 Unified cross-build error, handler-return, and scheduler-stop semantics (and the four-reporter stop-byte matrix)
 are summarized in

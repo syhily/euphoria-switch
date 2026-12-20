@@ -111,20 +111,25 @@ repository root.
 - Groups and screens freeze ordered children, transforms, clipping, blending, and content versions.
   Static subtrees may be cached; complex children are evaluated independently and merged at their
   original Z position. One unsupported child must not force the whole group back to historical replay.
-- CPU composition (`soft` backend and GfxState group/screen frozen composition) executes the
-  game-build integer `RowKernel` row formulas of `reverse/04-rendering-and-compositor.md` §8.3 per row call
-  `kernel(dst_row, src_row, A, w*4)`. It is bit-exact against game-build Unicorn vectors for supported
-  modes, including the game kernel's `mm3` carry rule. The GPU fixed-function path has explicit
-  contracts and documented deviations:
-  - `MODE=2` (Subtract) on wgpu matches D3D9 (`ZERO / ONE_MINUS_SRC / REVERSE_SUBTRACT`, color
-    `dst·(1−src)`), while the CPU kernel computes `max(src−dst, 0)` (Euphoria uses `MODE=1`, never
-    literal `MODE=2`).
-  - `MODE=1` (Add, `alpha_aware`) uses GPU `SrcAlpha / One / Add` (`min(dst + src·a, 255)`) vs CPU's
-    `dst + ((min(dst+src,255) − dst)·a >> 8)` (explicit GPU contract to avoid per-draw ping-pong).
-  - Masked transitions on GPU use fixed-function coverage passes (alpha writes disabled on GPU),
-    whereas CPU Normal masked kernels are exact (`reverse/04-rendering-and-compositor.md` §8.4).
-- Euphoria literal `MODE` sites use `MODE=0` and `MODE=5` (Screen). Unused shader-only modes (4, 8,
-  10–18) keep explicit diagnostics and are not new adaptation work.
+- Scene layer composition on **both** `soft` (CPU) and `wgpu` (compute passes, deko3d on Switch)
+  executes the game-build exact integer row kernels of `reverse/04-rendering-and-compositor.md` §8.3
+  (`crates/yu-gfx/src/surface/engine_row.rs` and WGSL `engine_row_lib.wgsl` / `exact_compose.rs`), covering
+  all 19 `MODE` codes `0..18` and both masked jobs `0x66`/`0x68` and unmasked jobs `0x65`/`0x67`, including
+  cross-row `mm3`/`mm1` register carry (`mm3` for game `mode 0` `job67` `A >= 256`; `mm1` for masked `mode 0`
+  `!job68` `slot == 1 && ta != 256`).
+  There is no D3D9 fixed-function contract deviation on layer compositing:
+  - `MODE=2` (Subtract) computes `max(src−dst, 0)` on both `soft` and `wgpu` (D3D9's `dst·(1−src)` belongs
+    to the unused `DXDRAW` presenter, not the scene compositor).
+  - `MODE=1` (Add) and all `flag7e=0/1` modes execute the exact integer kernels with their recorded alpha
+    rules (`job67` writes alpha only for `mode 0` aligned MMX qword bodies; other `job67` modes keep `dst`
+    alpha).
+  - Masked transitions on both `soft` and `wgpu` run the exact `mask_transition_lut` and masked row kernels
+    (no coverage-pass approximation). Both backends force final screen alpha to `255` to match the opaque
+    presenter output.
+- Euphoria literal `MODE` sites use `MODE=0` and `MODE=5` (Screen), and the remaining `MODE` codes
+  `1–4, 6–18` also execute their exact recorded integer row kernels on both backends with 0 byte
+  mismatches against `row_kernel_vectors*.json` (54,720 rows per kernel path) and the 64K lookup tables
+  (`cpu_blend_mode_tables.bin`, 1,048,576 bytes).
 
 ## 3. Surface and GPU architecture (X1, X6, H1–H4)
 

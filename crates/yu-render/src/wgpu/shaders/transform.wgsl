@@ -2,7 +2,7 @@ struct Params {
     mode: u32,
     amount: i32,
     set2: i32,
-    _pad: u32,
+    flags: u32,
 
     m: vec4<f32>,
 
@@ -32,10 +32,6 @@ fn load(p: vec2<i32>) -> vec4<u32> {
         return vec4<u32>(0u, 0u, 0u, 0u);
     }
     return vec4<u32>(round(textureLoad(t_src, p, 0) * 255.0));
-}
-
-fn luma(rgb: vec3<u32>) -> u32 {
-    return (rgb.x * 77u + rgb.y * 150u + rgb.z * 29u) >> 8u;
 }
 
 const PERM: array<u32, 96> = array<u32, 96>(
@@ -75,6 +71,27 @@ fn trunc20(x: i32) -> i32 {
 
 fn pack(px: vec4<u32>) -> vec4<f32> {
     return vec4<f32>(f32(px.x) / 255.0, f32(px.y) / 255.0, f32(px.z) / 255.0, f32(px.w) / 255.0);
+}
+
+fn mosaic_axis_block(n: i32, s_param: i32, pos: i32) -> vec2<i32> {
+    let s = max(s_param, 1);
+    var ys = n >> 1;
+    loop {
+        if (ys < s) { break; }
+        ys = ys - s;
+    }
+    var cur = 0;
+    if (ys > 0) {
+        if (pos < ys) { return vec2<i32>(0, min(ys, n)); }
+        cur = ys;
+    }
+    loop {
+        if (cur >= n) { break; }
+        let nxt = min(cur + s, n);
+        if (pos < nxt) { return vec2<i32>(cur, nxt); }
+        cur = cur + s;
+    }
+    return vec2<i32>(0, n);
 }
 
 @fragment
@@ -153,7 +170,8 @@ fn fs_main(@builtin(position) frag: vec4<f32>) -> @location(0) vec4<f32> {
         return pack(vec4<u32>(vec3<u32>(out), px.w));
     }
     if (u.mode == 6u) {
-        let v = select(0u, 255u, luma(rgb) >= u32(clamp(u.amount, 0, 255)));
+        let sum = rgb.x + rgb.y + rgb.z;
+        let v = select(0u, 255u, sum >= 3u * u32(clamp(u.amount, 0, 256)));
         return pack(vec4<u32>(v, v, v, px.w));
     }
 
@@ -170,14 +188,25 @@ fn fs_main(@builtin(position) frag: vec4<f32>) -> @location(0) vec4<f32> {
         return pack(vec4<u32>(vec3<u32>(clamp(out, vec3<i32>(0), vec3<i32>(255))), px.w));
     }
     if (u.mode == 8u) {
-        let n = max(1u, u32(u.amount));
-        let q = vec2<i32>((p.x / i32(n)) * i32(n), (p.y / i32(n)) * i32(n));
-        return pack(load(q));
+        let bx = mosaic_axis_block(d.x, u.amount, p.x);
+        let by = mosaic_axis_block(d.y, u.amount, p.y);
+        var sum = vec3<u32>(0u, 0u, 0u);
+        var cnt = 0u;
+        for (var yy = by.x; yy < by.y; yy = yy + 1) {
+            for (var xx = bx.x; xx < bx.y; xx = xx + 1) {
+                let q = load(vec2<i32>(xx, yy));
+                sum = sum + vec3<u32>(q.x, q.y, q.z);
+                cnt = cnt + 1u;
+            }
+        }
+        let avg = sum / max(1u, cnt);
+        return pack(vec4<u32>(avg, px.w));
     }
 
     if (u.mode == 10u || u.mode == 11u) {
         let r = max(1, u.amount);
         var acc = vec3<u32>(0u, 0u, 0u);
+        var aacc = 0u;
         var cnt = 0u;
         if (u.mode == 10u) {
             let lo = max(0, p.x - r);
@@ -187,6 +216,7 @@ fn fs_main(@builtin(position) frag: vec4<f32>) -> @location(0) vec4<f32> {
                 if (k > hi) { break; }
                 let q = load(vec2<i32>(k, p.y));
                 acc = acc + vec3<u32>(q.x, q.y, q.z);
+                aacc = aacc + q.w;
                 cnt = cnt + 1u;
                 k = k + 1;
             }
@@ -198,12 +228,14 @@ fn fs_main(@builtin(position) frag: vec4<f32>) -> @location(0) vec4<f32> {
                 if (k > hi) { break; }
                 let q = load(vec2<i32>(p.x, k));
                 acc = acc + vec3<u32>(q.x, q.y, q.z);
+                aacc = aacc + q.w;
                 cnt = cnt + 1u;
                 k = k + 1;
             }
         }
         let n = max(1u, cnt);
-        return pack(vec4<u32>(acc / vec3<u32>(n), px.w));
+        let out_a = select(px.w, aacc / n, u.flags == 1u);
+        return pack(vec4<u32>(acc / vec3<u32>(n), out_a));
     }
 
     if (u.mode >= 16u && u.mode <= 18u) {
@@ -211,13 +243,14 @@ fn fs_main(@builtin(position) frag: vec4<f32>) -> @location(0) vec4<f32> {
         let phase = f32(u.set2);
         let horiz = (u.mode == 16u || u.mode == 18u);
         let vert = (u.mode == 17u || u.mode == 18u);
-        let row_angle = (f32(p.y) + phase) * 0.017453292;
-        let col_angle = (f32(p.x) + phase) * 0.017453292;
+        let row_angle = (f32(p.y) + phase) * 0.01745329238474369;
+        let col_angle = (f32(p.x) + phase) * 0.01745329238474369;
         var shift_x = 0;
         var shift_y = 0;
         if (horiz) { shift_x = i32(sin(row_angle) * amp); }
         if (vert) { shift_y = i32(cos(col_angle) * amp); }
-        let sx = clamp(p.x + shift_x, 0, max(0, d.x - 2));
+        let rx = p.x + shift_x;
+        let sx = select(rx, d.x - 2, rx > d.x - 1);
         let sy = clamp(p.y + shift_y, 0, d.y - 1);
         return pack(load(vec2<i32>(sx, sy)));
     }

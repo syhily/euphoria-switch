@@ -244,9 +244,20 @@ them (`run_wine_suite.py`, `run_vm_fingerprint_diff.py`) write only to `reverse/
 touch `reverse/claims/` only with `--write-claims`; the older unmigrated suites still write directly
 to `EVIDENCE_ROOT` when executed — do not run them just to read a value. All new cross-oracle scripts
 (`mutation_audit.py`, `verify_smt_equivalence.py`, `independent_recompute.py`, `audit_wine_image.py`,
-`plan_rust_evidence_bindings.py`) write by default only under gitignored `reverse/.work/` and write to
-`reverse/claims/` only when passed `--write-claims` (never to `reverse/evidence/`). The only script
-writing a new evidence file is `expand_corpus_coverage.py`, and only with explicit `--write-evidence`.
+`plan_rust_evidence_bindings.py`) write preview output by default only under gitignored `reverse/.work/`
+(`plan_rust_evidence_bindings.py` writes its preview test under `reverse/.work/rust_binding_preview/`).
+`plan_rust_evidence_bindings.py` writes `reverse/claims/` with `--write-claims` or `--apply` and, **only**
+with `--apply` (or default preview generation, which never touches `crates/`), with `--apply` additionally
+writes `crates/yu-gfx/tests/surface/evidence_plan_bindings.rs` and registers its `mod` line in
+`crates/yu-gfx/tests/surface/main.rs`; `--check` is read-only and verifies all claims and the generated
+Rust file are current. `expand_corpus_coverage.py` writes a new evidence file only with explicit
+`--write-evidence`. Among the four newer evidence generators, `run_cgact_subregion_survey.py` writes to
+`.work/results/` by default and to `reverse/evidence/` only with `--write-evidence` (`--check` is read-only);
+`run_cgact_full_filter_vectors.py` writes to `reverse/evidence/` by default (`--check` read-only, `--game`
+selects build); `run_cpu_blend_mode_tables.py` writes `cpu_blend_mode_tables.{bin,json}` by default unless
+`--check` is given (`--write-evidence` forces write); `run_row_kernel_vectors.py` writes
+`row_kernel_vectors[_game].json` via `emit_text` (so by default to `.work/results/` unless `--write-evidence`
+or `--update` is passed, and `--game` selects the game build).
 
 ### 17.6 What runs in pre-commit and public CI
 
@@ -296,18 +307,17 @@ Not every historical reverse-engineering input lives inside the two `.exe` files
   confirm presence; manual claims never override `[S]`/`[U]` machine-code evidence.
 - **Windows GDI glyph pixels and movie oracles:** `§0.1` and `§15.7` boundaries — Unicorn stubs GDI
   object calls and does not rasterize real Windows fonts; `common.new_uc()` sets FPCW `0x027F`.
-- **`check_doc_refs.py` pre-existing baseline debt from external `crates/` refactors:** with `pefile`
-  and both exes available via `YURIS_SDK_EXE`/`YURIS_GAME_EXE` (so `address check skipped` never
-  appears), `python3 reverse/scripts/check_doc_refs.py --reverse` and
-  `python3 reverse/scripts/check_doc_refs.py --reverse --strict-paths` report the same pre-existing
-  dangling Rust test references on clean `origin/main` and on this branch — `crates/yu-engine/tests/engine/frame_skip_tests.rs`,
-  `blend_transition_tests.rs`, `crates/yu-gfx/tests/state/snapshot_index_tests.rs`,
-  `crates/yu-render/tests/soft/imageop/reachability_tests.rs`, `extent_tests.rs`, `matrix_tests.rs`,
-  `transition2_tests.rs`, `crates/yu-devtools/tests/normal_runtime_parity/emergency_tests.rs`,
-  `emergency_tests.rs`, and symbol `frame_skip_tests` (10 entries across `01`, `03`, `05`, `06`).
-  This verification layer adds zero new dangling references. Full-tree scans (`docs/*.md` without
-  `--reverse`) also include external top-level docs such as `docs/REFACTOR-2.0.md` with their own
-  pre-existing external references.
+- **`check_doc_refs.py` Rust path and symbol reference check:** earlier revisions of `01`, `03`, `05`,
+  `06`, and `08` cited renamed `_tests.rs` files (`frame_skip_tests.rs`, `snapshot_index_tests.rs`,
+  `reachability_tests.rs`, `emergency_tests.rs`, `matrix_tests.rs`, `extent_tests.rs`,
+  `transition2_tests.rs`, `blend_transition_tests.rs`) and a non-existent `helpers/math3d.rs` path;
+  all have been corrected to the current files (`crates/yu-engine/tests/engine/frame_skip.rs`,
+  `crates/yu-gfx/tests/state/snapshot_index.rs`,
+  `crates/yu-render/tests/soft/imageop/{matrix,extent,blend_transition,transition2,reachability}.rs`,
+  `crates/yu-devtools/tests/normal_runtime_parity/emergency.rs`, and
+  `crates/yu-vm/src/vm/handlers/media_info/math3d.rs`), and `math3d_project` now points to
+  `media_info/math3d.rs`. Full-tree scans (`docs/*.md` without `--reverse`) can still include external
+  top-level docs such as `docs/REFACTOR-2.0.md` outside the reverse-documentation scope.
 - **Cross-oracle method boundaries:** Wine is not Microsoft Windows, whole-exe startup in bare Wine
   stops at in-engine error dialogs rather than first screen, and SMT proves integer/bit-vector models
   rather than x87 80-bit stack semantics — full details in `§17.10`.
@@ -500,21 +510,36 @@ python3 reverse/scripts/plan_rust_evidence_bindings.py --write-claims
   `expanded_executed_pairs` = 249, `expanded_new_pairs` = 37), 3 `VARACT` pairs with engine error
   `108010` (excluded from clean count), 1 `TASKINFO` external-dependency fault. Writes
   `reverse/evidence/corpus_coverage_expansion.json` only with `--write-evidence`; `--check` is
-  read-only. Rust binding consequence: that new JSON has no Rust consumer while `ALLOW_CRATES_CHANGES`
-  is `false`, so `check_evidence_links.py` truthfully reports `no-consumer` = 1 (`corpus_coverage_expansion`)
-  and exits `1` — it is not hidden in `SKIP_EVIDENCE`.
+  read-only. That JSON is now directly consumed and verified by Rust VM tests in
+  `crates/yu-vm/tests/vm/corpus_expansion.rs` (not listed in `SKIP_EVIDENCE`), so `check_evidence_links.py`
+  reports `no-consumer` = `0` for all evidence files including this one.
 - `run_vm_fingerprint_diff.py` traces 5 multi-instruction/multi-frame scenarios on SDK and game in
   separate subprocesses (per-handler `pc`, `script_id`, depths, `pc`/`script`, return byte, stop byte,
   variable-store SHA-256), compares against committed `vm_task_loop_vectors` evidence and Wine
   W1/W2 cross-checks (including `uc_task_loop.step_frame`'s reporter-stub zeroing of the stop byte
   explained in `§4`/`§16.2`), and writes traces only to `.work/results/`.
-- `check_evidence_links.py` (supports `--json-out` and `--write-claims`) and
-  `plan_rust_evidence_bindings.py` (supports `--preview-dir`, default
-  `reverse/.work/rust_binding_preview/`, and `--write-claims`) audit `crates/` read-only. With
-  `ALLOW_CRATES_CHANGES=false` (default), `crates/` and `Cargo.toml` are never modified; patch previews
-  go only to `.work/rust_binding_preview/`. Audit result (`claims/evidence_links_audit.json`):
-  182 evidence files, 181 read by Rust, `no-consumer` = 1, `hand-copied` = 0, `SKIP_EVIDENCE` untouched
-  (`claims/rust_test_binding_plan.json` has `hand_copied_total = 0`).
+- `check_evidence_links.py` (supports `--json-out`, `--write-claims`, `--exit-zero-audit`; exits `1` by
+  default when `no-consumer > 0` or `hand-copied > 0`) and `plan_rust_evidence_bindings.py` audit
+  `reverse/evidence/` consumers in `crates/`. `plan_rust_evidence_bindings.py` options:
+  - `--write-claims`: writes `claims/evidence_links_audit.json` and `claims/rust_test_binding_plan.json`.
+  - `--apply`: writes the generated golden assertions into
+    `crates/yu-gfx/tests/surface/evidence_plan_bindings.rs` (and registers `mod evidence_plan_bindings;`
+    in `crates/yu-gfx/tests/surface/main.rs`), and also refreshes the two claims files. Without `--apply`,
+    the generated test source is written only to `--preview-dir` (default
+    `reverse/.work/rust_binding_preview/evidence_plan_bindings.rs`), leaving `crates/` untouched.
+  - `--check`: read-only check that the claims files and `evidence_plan_bindings.rs` match freshly
+    generated content (exit `0` on match, `1` on stale output).
+  - Current measured audit result (`claims/evidence_links_audit.json`): **191** evidence files,
+    **191** read by Rust (`read_by_rust_count = 191`), `no-consumer` = **0**, `hand-copied` = **0**,
+    `SKIP_EVIDENCE` untouched (13 skip-listed entries), and `check_evidence_links.py` exits **`0`**.
+    `claims/rust_test_binding_plan.json` has `total_evidence = 191` (`engine_bound_count = 123`,
+    `cross_file_only_count = 68`, `unbound_count = 0`, `high = 123`, `medium = 68`, `low = 0`,
+    `unmatched = 0`), `generated_test_functions = 7` generated Rust test functions in
+    `evidence_plan_bindings.rs` (all passing under `cargo test -p yu-gfx --test surface`), and
+    `hand_copied_debt_count = 0` (`hand_copied_total` is a historical schema field equal to the total
+    audited evidence-stem count `191` and is cross-checked against `len(items)` by `verify_doc_claims.py`,
+    whereas the real hand-copied debt is `hand_copied_debt_count` and `evidence_links_audit.json`'s
+    `hand_copied_count`, both `0`).
 
 ### 17.10 Cross-oracle verification boundaries and unverified items [S, U]
 

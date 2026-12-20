@@ -866,6 +866,11 @@ class Checker:
                 "__parse_error__" not in rp
                 and rsum.get("high", 0) + rsum.get("medium", 0) + rsum.get("low", 0) + rsum.get("unmatched", 0) == rsum.get("hand_copied_total", -1)
                 and len(rp.get("items", [])) == rsum.get("hand_copied_total", -1)
+                and rsum.get("total_evidence", 0) == len(rp.get("items", []))
+                and rsum.get("engine_bound_count", 0) + rsum.get("cross_file_only_count", 0) + rsum.get("unbound_count", 0) == rsum.get("total_evidence", -1)
+                and rsum.get("engine_bound_count", 0) == sum(1 for i in rp.get("items", []) if i.get("status") == "engine_bound")
+                and rsum.get("cross_file_only_count", 0) == sum(1 for i in rp.get("items", []) if i.get("status") == "cross_file_only")
+                and rsum.get("unbound_count", 0) == sum(1 for i in rp.get("items", []) if i.get("status") == "unbound")
             )
             self.check(ok, "claims-rustplan", rp_rel or "rust_test_binding_plan.json", 1, "rust-plan-self-consistent",
                        "rust binding plan summary counts do not add up")

@@ -65,7 +65,6 @@ pub(in crate::wgpu) fn prepare_frozen(
         passes: &mut plan.passes,
         vertices: &mut plan.vertices,
         aux: &mut plan.aux_bind_groups,
-        transition: &mut plan.transition_bind_groups,
         views: &mut plan.views,
         textures: &mut plan.textures,
         keepalive: &mut keepalive,

@@ -18,7 +18,6 @@ use crate::matrix::Step::NestedImage;
 use crate::matrix::Step::PlaceGroup;
 use crate::matrix::Step::Tint;
 use crate::matrix::affine::cases;
-use crate::matrix::blend::Job;
 use crate::matrix::runner::Runner;
 use crate::matrix::step::check_state;
 use crate::matrix::step::empty_store;
@@ -71,26 +70,29 @@ fn parse(text: &str) -> Vec<Vec<i64>> {
         .collect()
 }
 
-fn bytes(value: i64) -> [u32; 4] {
-    let value = if value < 0 { 0 } else { value as u32 };
-    [
-        (value >> 16) & 0xff,
-        (value >> 8) & 0xff,
-        value & 0xff,
-        (value >> 24) & 0xff,
-    ]
+fn mm3_bits(value: i64) -> u64 {
+    u64::from(if value < 0 { 0 } else { value as u32 })
 }
 
-fn rgba(px: [u8; 4]) -> [u8; 4] {
-    [px[2], px[1], px[0], px[3]]
-}
-
-fn uses_mm3(mode: i64, alpha: i64, pixel_alpha: bool) -> bool {
-    mode == 0 && pixel_alpha && alpha >= 256
+fn run_bgra_row(m: i64, a: i64, flag7e: bool, offset: usize, dst: &mut [u8], src: &[u8], mm3: u64) -> u64 {
+    let mut state = yu_gfx::surface::engine_row::MmxRowState { mm3, mm1: 0 };
+    yu_gfx::surface::engine_row::blend_unmasked_engine_row(
+        &yu_gfx::surface::engine_row::UnmaskedRowParams {
+            mode_code: m as u8,
+            job67: flag7e,
+            layer_a: a as i32,
+            build: yu_gfx::surface::kernels::KernelBuild::Game,
+        },
+        dst,
+        src,
+        offset,
+        &mut state,
+    );
+    state.mm3
 }
 
 #[test]
-fn job_matches_game_build_evidence() {
+fn engine_row_matches_game_build_evidence() {
     use yu_test_support::evidence::get;
     use yu_test_support::evidence::ints;
 
@@ -103,18 +105,13 @@ fn job_matches_game_build_evidence() {
         .zip(entries.chunks(7))
     {
         let [m, dst, src, a, sa, flag7e, r, g, b, al] = <[i64; 10]>::try_from(row[..10].to_vec()).unwrap();
+        assert_eq!(entry[..6], [m, dst, src, a, sa, flag7e]);
+        let mut dst_bgra = [dst as u8, dst as u8, dst as u8, 255u8].repeat(2);
+        let src_bgra = [src as u8, src as u8, src as u8, sa as u8].repeat(2);
+        run_bgra_row(m, a, flag7e == 1, 0, &mut dst_bgra, &src_bgra, mm3_bits(entry[6]));
         assert_eq!(
-            entry[..6],
-            [m, dst, src, a, sa, flag7e],
-            "mm3 entries follow the grid order"
-        );
-        let mut job = Job::new(m, a, flag7e == 1, 0, 2).with_mm3(bytes(entry[6]));
-        assert_eq!(
-            job.blend(
-                [dst as u8, dst as u8, dst as u8, 255],
-                [src as u8, src as u8, src as u8, sa as u8]
-            ),
-            [r as u8, g as u8, b as u8, al as u8],
+            &dst_bgra[..4],
+            &[r as u8, g as u8, b as u8, al as u8],
             "game grid {row:?}"
         );
         checked += 1;
@@ -123,35 +120,41 @@ fn job_matches_game_build_evidence() {
 
     let row_entries = ints(get(&mm3, "rows"));
     assert_eq!(row_entries.len(), 60 * 4);
-    let row_states: std::collections::BTreeMap<(i64, i64, i64), [u32; 4]> = row_entries
+    let row_states: std::collections::BTreeMap<(i64, i64, i64), u64> = row_entries
         .chunks(4)
-        .map(|e| ((e[0], e[1], e[2]), bytes(e[3])))
+        .map(|e| ((e[0], e[1], e[2]), mm3_bits(e[3])))
         .collect();
-    type BlendRows = std::collections::BTreeMap<i64, Vec<Vec<i64>>>;
-    let mut cells: std::collections::BTreeMap<(i64, i64, i64), BlendRows> = Default::default();
+    type CellGrid = std::collections::BTreeMap<(i64, i64, i64), std::collections::BTreeMap<i64, Vec<Vec<i64>>>>;
+    let mut cells_by_y: CellGrid = Default::default();
     for row in parse(repo_str!("/reverse/evidence/cpu_blend_rows_game.tsv")) {
         let [m, a, flag7e, _x, y] = <[i64; 5]>::try_from(row[..5].to_vec()).unwrap();
-        let rows = cells.entry((m, a, flag7e)).or_default().entry(y).or_default();
-        rows.push(row);
-        rows.sort_by_key(|row| row[3]);
+        cells_by_y
+            .entry((m, a, flag7e))
+            .or_default()
+            .entry(y)
+            .or_default()
+            .push(row);
     }
     let mut checked = 0;
-    for ((m, a, flag7e), by_y) in &cells {
-        let mut state = row_states.get(&(*m, *a, *flag7e)).copied().unwrap_or([0; 4]);
+    for ((m, a, flag7e), by_y) in &cells_by_y {
+        let mut mm3_state = row_states.get(&(*m, *a, *flag7e)).copied().unwrap_or(0);
         for (y, pixels) in by_y {
-            let mut job = Job::new(*m, *a, *flag7e == 1, ((*y * 7 + 1) * 4) as usize, 5).with_mm3(state);
-            for row in pixels {
-                let px: Vec<u8> = row[5..13].iter().map(|v| *v as u8).collect();
-                let want: Vec<u8> = row[13..17].iter().map(|v| *v as u8).collect();
-                assert_eq!(
-                    job.blend(rgba(px[0..4].try_into().unwrap()), rgba(px[4..8].try_into().unwrap())),
-                    rgba(<[u8; 4]>::try_from(want).unwrap()),
-                    "game rows {row:?}"
-                );
+            let mut dst_bgra: Vec<u8> = pixels.iter().flat_map(|r| r[5..9].iter().map(|&v| v as u8)).collect();
+            let src_bgra: Vec<u8> = pixels.iter().flat_map(|r| r[9..13].iter().map(|&v| v as u8)).collect();
+            mm3_state = run_bgra_row(
+                *m,
+                *a,
+                *flag7e == 1,
+                ((*y * 7 + 1) * 4) as usize,
+                &mut dst_bgra,
+                &src_bgra,
+                mm3_state,
+            );
+            for (k, row) in pixels.iter().enumerate() {
+                let raw_want: [u8; 4] = [row[13] as u8, row[14] as u8, row[15] as u8, row[16] as u8];
+                let got: [u8; 4] = dst_bgra[k * 4..k * 4 + 4].try_into().unwrap();
+                assert_eq!(got, raw_want, "game rows {row:?}");
                 checked += 1;
-            }
-            if uses_mm3(*m, *a, *flag7e == 1) {
-                state = job.mm3();
             }
         }
     }
@@ -169,15 +172,16 @@ fn job_matches_game_build_evidence() {
     let mut checked = 0;
     for ((w, m, a, flag7e), pixels) in &capture_cells {
         assert_eq!(pixels.len(), *w as usize);
-        let mut job = Job::new(*m, *a, *flag7e == 1, 0, *w as usize);
+        let mut dst_bgra = Vec::new();
+        let mut src_bgra = Vec::new();
         for row in pixels {
-            let px: Vec<u8> = row[5..13].iter().map(|v| *v as u8).collect();
-            let want: Vec<u8> = row[13..17].iter().map(|v| *v as u8).collect();
-            assert_eq!(
-                job.blend(rgba(px[0..4].try_into().unwrap()), rgba(px[4..8].try_into().unwrap())),
-                rgba(<[u8; 4]>::try_from(want).unwrap()),
-                "game capture {row:?}"
-            );
+            dst_bgra.extend_from_slice(&row[5..9].iter().map(|&v| v as u8).collect::<Vec<_>>());
+            src_bgra.extend_from_slice(&row[9..13].iter().map(|&v| v as u8).collect::<Vec<_>>());
+        }
+        run_bgra_row(*m, *a, *flag7e == 1, 0, &mut dst_bgra, &src_bgra, 0);
+        for (k, row) in pixels.iter().enumerate() {
+            let raw_want: [u8; 4] = [row[13] as u8, row[14] as u8, row[15] as u8, row[16] as u8];
+            assert_eq!(&dst_bgra[k * 4..k * 4 + 4], &raw_want, "game capture {row:?}");
             checked += 1;
         }
     }

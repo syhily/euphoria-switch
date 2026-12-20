@@ -39,3 +39,21 @@ pub fn game_root(repo: &std::path::Path) -> std::path::PathBuf {
     );
     path
 }
+
+#[macro_export]
+macro_rules! evidence_json {
+    ($name:literal) => {
+        $crate::evidence::parse_json(include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../reverse/evidence/",
+            $name
+        )))
+    };
+}
+
+#[macro_export]
+macro_rules! repo_json {
+    ($name:literal) => {
+        $crate::evidence::parse_json($crate::repo_str!($name))
+    };
+}

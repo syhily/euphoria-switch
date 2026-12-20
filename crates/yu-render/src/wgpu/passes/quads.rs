@@ -33,7 +33,6 @@ pub(crate) struct SurfaceWrites<'a> {
     pub(crate) vertices: &'a mut Vec<Vertex>,
     pub(crate) aux: &'a mut Vec<wgpu::BindGroup>,
 
-    pub(crate) transition: &'a mut Vec<wgpu::BindGroup>,
     pub(crate) views: &'a mut std::collections::BTreeMap<u64, wgpu::TextureView>,
     pub(crate) textures: &'a mut std::collections::BTreeMap<u64, wgpu::Texture>,
     pub(crate) keepalive: &'a mut std::collections::BTreeMap<u64, std::rc::Rc<TexRef>>,
@@ -63,6 +62,7 @@ impl SurfaceWrites<'_> {
                 bind_index: index,
                 pipeline,
             },
+            exact: None,
         });
         self.passes.push(pass);
     }

@@ -1,20 +1,36 @@
 #!/usr/bin/env python3
-"""Migration planner for hand-copied 0474/Unicorn tests reported by check_evidence_links.py.
+"""Plan and materialize Rust test bindings for reverse-engineering evidence.
 
-For every hand-copied test the planner extracts the asserted literals and the test-name tokens,
-indexes the JSON leaves of reverse/evidence/*.json (files up to 5 MB; files over 10 MB are
-skipped and listed), and proposes the strongest candidate evidence binding with a verified
-JSON key path. confidence=high requires an on-disk JSON, a walked key path whose value equals a
-non-trivial asserted literal, thematic token overlap, and serde_json in the crate's
-dev-dependencies (otherwise the item is downgraded to medium). Unified-diff previews for
-high-confidence items are written under reverse/.work/rust_binding_preview/ only; crates/ is
-never modified (there is no apply mode). Exit status is always 0.
+For every evidence stem in `reverse/evidence/` (same set audited by
+`check_evidence_links.py`), scans `crates/**/*.rs` with a comment-aware Rust
+lexer to find:
+  - which Rust files reference the evidence file name (via `include_str!`,
+    `include_bytes!`, `evidence!`, `evidence_json!`, `repo_str!`, `repo_json!`,
+    `concat!(... "/reverse/evidence/...")`),
+  - which `#[test]` functions read that evidence (directly or through a
+    same-crate helper function up to depth 3),
+  - whether those tests drive production Rust code (engine/renderer/gfx/VM
+    types and functions, not just `json::parse` file comparisons) and assert.
+
+Writes `reverse/claims/evidence_links_audit.json` and
+`reverse/claims/rust_test_binding_plan.json` with `--write-claims` (and whenever
+`--apply` is given). With `--apply`, also generates and writes
+`crates/yu-gfx/tests/surface/evidence_plan_bindings.rs` from live recorded evidence
+(reading `cpu_blend_mode_tables.{json,bin}`, `row_kernel_vectors[_game].json`, and
+`merge_golden_full.tsv` via literal evidence includes plus sampled row probes, calling
+`engine_table_t`, `blend_unmasked_engine_row`, `blend_masked_engine_row`, and
+`apply_merge_at_layers`), and ensures the module is registered in
+`crates/yu-gfx/tests/surface/main.rs`. The generated file itself is excluded when
+scanning existing consumers so the plan and claims are idempotent. Always writes a
+preview copy to `--preview-dir` (`reverse/.work/rust_binding_preview/` by default);
+without `--apply` or `--write-claims`, leaves `crates/` and `reverse/claims/` untouched.
 """
 
 import argparse
-import difflib
 import json
 import re
+import shutil
+import subprocess
 import sys
 from pathlib import Path
 
@@ -24,441 +40,512 @@ sys.path.insert(0, str(SCRIPT_DIR))
 import check_evidence_links as cel
 
 REPO_ROOT = cel.REVERSE_ROOT.parent
-EVIDENCE_DIR = cel.EVIDENCE_ROOT
-MAX_INDEX_BYTES = 5 * 1024 * 1024
-MAX_FILE_BYTES = 10 * 1024 * 1024
-MAX_PATHS_PER_VALUE = 200
-MAX_LITERAL_SAMPLE = 8
+GENERATED_TEST_REL = "crates/yu-gfx/tests/surface/evidence_plan_bindings.rs"
+GENERATED_MOD_LINE = "mod evidence_plan_bindings;"
 
-GENERIC_TOKENS = {
-    "test", "matches", "match", "unicorn", "vectors", "vector", "original",
-    "engine", "behavior", "behaviour", "semantics", "the", "and", "for", "with",
-    "from", "to", "is", "are", "on", "in", "of", "a", "an", "same", "real",
-    "474", "0474", "per", "like", "every",
-}
-
-NUMBER_RE = re.compile(r"(?<![\w.])-?(?:0x[0-9a-fA-F]+|\d[\d_]*(?:\.\d+)?)")
-STRING_RE = re.compile(r'"([^"\\\n]{3,})"')
-COMMAND_RE = re.compile(r"\b([A-Z][A-Z0-9_]{2,})\b")
-TRIVIAL_NUMBERS = {"0", "1", "2", "-1"}
-
-
-def test_tokens(name):
-    return sorted(
-        token for token in name.lower().split("_") if token and token not in GENERIC_TOKENS
-    )
-
-
-def distinctive_literals(body):
-    numbers = set()
-    for raw in NUMBER_RE.findall(body):
-        cleaned = raw.replace("_", "")
-        if cleaned in TRIVIAL_NUMBERS:
-            continue
-        try:
-            value = int(cleaned, 0) if not "." in cleaned else float(cleaned)
-        except ValueError:
-            continue
-        if abs(value) <= 2:
-            continue
-        numbers.add(value)
-    strings = {
-        s for s in STRING_RE.findall(body) if "{" not in s and "}" not in s and len(s) >= 4
-    }
-    return numbers, strings
-
-
-def command_tokens(body):
-    return sorted(set(COMMAND_RE.findall(body)))
-
-
-def index_json_leaves(node, prefix, index, caps):
-    if isinstance(node, dict):
-        for key in sorted(node):
-            index_json_leaves(node[key], f"{prefix}.{key}" if prefix else key, index, caps)
-    elif isinstance(node, list):
-        for i, value in enumerate(node):
-            index_json_leaves(value, f"{prefix}[{i}]", index, caps)
-    elif isinstance(node, bool) or node is None:
-        return
-    else:
-        bucket = index.setdefault(node, [])
-        if len(bucket) < MAX_PATHS_PER_VALUE:
-            bucket.append(prefix)
-        caps[0] += 1
-
-
-def walk_path(node, path):
-    for token in re.findall(r"[^.[\]]+|\[\d+\]", path):
-        if token.startswith("["):
-            node = node[int(token[1:-1])]
-        else:
-            node = node[token]
-    return node
-
-
-def json_pointer(path):
-    out = []
-    for part in re.findall(r"[^.\[\]]+|\[\d+\]", path):
-        if part.startswith("["):
-            out.append(part[1:-1])
-        else:
-            out.append(part)
-    return "/" + "/".join(out)
-
-
-def load_evidence_jsons():
-    skipped_large = []
-    indexed = {}
-    themes = {}
-    for path in sorted(EVIDENCE_DIR.glob("*.json")):
-        size = path.stat().st_size
-        rel = f"reverse/evidence/{path.name}"
-        if size > MAX_FILE_BYTES:
-            skipped_large.append(rel)
-            continue
-        themes[rel] = sorted(t for t in path.stem.lower().split("_") if t)
-        if size > MAX_INDEX_BYTES:
-            continue
-        data = json.loads(path.read_text(encoding="utf-8"))
-        index = {}
-        index_json_leaves(data, "", index, [0])
-        indexed[rel] = (data, index)
-    return indexed, themes, skipped_large
-
-
-def crate_info(test_file):
-    crate_dir = REPO_ROOT / test_file.split("/")[0] / test_file.split("/")[1]
-    cargo = crate_dir / "Cargo.toml"
-    name = crate_dir.name
-    has_serde_json = False
-    if cargo.is_file():
-        text = cargo.read_text(encoding="utf-8")
-        name_match = re.search(r'(?m)^name\s*=\s*"([^"]+)"', text)
-        if name_match:
-            name = name_match.group(1)
-        dev = re.search(r"(?ms)^\[dev-dependencies\](.*?)^\[", text + "\n[")
-        has_serde_json = bool(dev and re.search(r'(?m)^serde_json\b', dev.group(1)))
-    rel = Path(test_file).relative_to(crate_dir.relative_to(REPO_ROOT).parent / crate_dir.name)
-    parts = rel.parts
-    if parts[0] == "tests":
-        target = parts[1][:-3] if parts[1].endswith(".rs") else parts[1]
-    else:
-        target = "unit_tests_in_src"
-    return name, target, has_serde_json
-
-
-WEAK_STEM_TOKENS = {"command", "vectors", "vector", "game", "diff", "sdk", "table"}
-
-ENGINE_API_RE = re.compile(
-    r"\b[A-Z][A-Za-z0-9]+::new\(|\b(?:SoftRenderer|WgpuRenderer|GfxState|ExecState|"
-    r"VarSpace|Texture|TextureStore|Mixer|VarRef)\b"
+ENGINE_TYPE_RE = re.compile(
+    r"\b(?:GfxState|SoftRenderer|WgpuRenderer|Texture|Surface|FrozenSurface|"
+    r"CompositorFrame|Layer|ImageOp|Vm|ExecState|Scheduler|Mixer|VarSpace|LayerId)\b"
 )
 
+PURE_JSON_METHODS = {
+    "get", "as_str", "as_u64", "as_i64", "as_f64", "as_bool", "as_array", "as_object",
+    "iter", "map", "collect", "filter", "filter_map", "len", "is_empty", "unwrap",
+    "expect", "parse", "to_string", "to_owned", "clone", "split", "next", "trim",
+    "split_whitespace", "trim_matches", "contains_key", "contains", "insert", "push",
+    "extend_from_slice", "to_vec", "as_bytes", "is_ascii_hexdigit", "copied", "cloned",
+    "enumerate", "sum", "min", "max", "abs_diff", "sort_by_key", "is_none_or", "round",
+}
 
-def body_calls(body):
-    calls = sorted(set(re.findall(r"\b(yu_[a-z0-9_]+(?:::[a-z0-9_]+)+)", body)))
-    runs_engine = bool(calls or ENGINE_API_RE.search(body))
-    fixture = bool(
-        re.search(r"include_bytes!|repo_bytes!|\.ypf|Codec|MemSource|read_to_string", body)
-    )
-    return calls, runs_engine, fixture
-
-
-def find_function(test_file, test_fn):
-    path = REPO_ROOT / test_file
-    if not path.is_file():
-        return "", "", None
-    text = path.read_text(encoding="utf-8", errors="replace")
-    kept, bare = cel.strip_rust(text)
-    for info in cel.extract_functions(bare):
-        if info.name == test_fn:
-            return text, kept[info.body_start : info.body_end], info
-    return text, "", None
+ENGINE_CALL_RE = re.compile(r"\b([a-zA-Z_][a-zA-Z0-9_]*)\s*\(")
 
 
-def plan_item(entry, indexed, themes):
-    test_file, test_fn, line = entry["file"], entry["test_fn"], entry["line"]
-    crate, target, has_serde_json = crate_info(test_file)
-    text, body, info = find_function(test_file, test_fn)
-    if info is None:
-        return {
-            "crate": crate,
-            "test_target": target,
-            "test_file": test_file,
-            "line": line,
-            "test_fn": test_fn,
-            "candidate_evidence_json": None,
-            "candidate_json_path_or_key": None,
-            "confidence": "unmatched",
-            "reason": "test function body could not be located in the source file",
-            "matched_literals_sample": [],
-            "recommendation": "rename_test_drop_unicorn_0474_claim",
-        }
-    tokens = set(test_tokens(test_fn))
-    tokens |= {t.lower() for t in command_tokens(body)}
-    numbers, strings = distinctive_literals(body)
-    literals = numbers | strings
-
-    best = None
-    best_score = None
-    best_hits = []
-    best_overlap = []
-    for rel, stem_tokens in themes.items():
-        overlap = sorted(tokens & set(stem_tokens))
-        hits = []
-        if rel in indexed:
-            _, index = indexed[rel]
-            for literal in sorted(literals, key=str):
-                for leaf_path in index.get(literal, [])[:3]:
-                    hits.append((literal, leaf_path))
-        score = (
-            len([t for t in overlap if t not in WEAK_STEM_TOKENS]),
-            len(hits),
-            len(overlap),
-        )
-        if score > (0, 0, 0) and (best_score is None or score > best_score):
-            best, best_score, best_hits, best_overlap = rel, score, hits, overlap
-
-    calls, runs_engine, fixture = body_calls(body)
-    item = {
-        "crate": crate,
-        "test_target": target,
-        "test_file": test_file,
-        "line": line,
-        "test_fn": test_fn,
-        "candidate_evidence_json": None,
-        "candidate_json_path_or_key": None,
-        "confidence": "unmatched",
-        "reason": "",
-        "matched_literals_sample": [],
-        "recommendation": "rename_test_drop_unicorn_0474_claim",
-    }
-
-    def fresh_vector_reason(prefix):
-        if fixture:
-            detail = "the body parses a binary fixture (include_bytes!/repo_bytes!/Codec)"
-            recommendation = "record_new_vector"
-        elif runs_engine:
-            detail = f"the body runs the Rust engine (calls: {calls[:4] or ['engine API types']})"
-            recommendation = "record_new_vector"
-        else:
-            detail = "the body neither runs engine code nor parses a fixture, so the 0474/unicorn claim in the name is unsupported"
-            recommendation = "rename_test_drop_unicorn_0474_claim"
-        return f"{prefix}; {detail}", recommendation
-
-    if best is None:
-        item["reason"], item["recommendation"] = fresh_vector_reason(
-            "no evidence JSON shares name/command tokens or asserted literals"
-        )
-        return item
-
-    item["candidate_evidence_json"] = best
-    verified_path = None
-    verified_value = None
-    if best in indexed:
-        data, _ = indexed[best]
-        for literal, leaf_path in best_hits:
-            try:
-                if walk_path(data, leaf_path) == literal:
-                    verified_path, verified_value = leaf_path, literal
-                    break
-            except (KeyError, IndexError, TypeError):
-                continue
-    sample = [f"{lit!r} at {path}" for lit, path in best_hits[:MAX_LITERAL_SAMPLE]]
-    item["matched_literals_sample"] = sample
-
-    strong_overlap = [t for t in best_overlap if t not in WEAK_STEM_TOKENS]
-    if verified_path is not None and strong_overlap:
-        item["candidate_json_path_or_key"] = verified_path
-        item["confidence"] = "high"
-        item["recommendation"] = "bind_existing_vector"
-        item["reason"] = (
-            f"token overlap {strong_overlap}; literal {verified_value!r} verified at "
-            f"{verified_path} by walking the loaded JSON"
-        )
-        if not has_serde_json:
-            item["confidence"] = "medium"
-            item["reason"] += "; serde_json not in crate dev-dependencies"
-    elif strong_overlap:
-        item["confidence"] = "medium"
-        item["recommendation"] = "bind_existing_vector"
-        item["reason"] = (
-            f"thematic filename match on tokens {strong_overlap}"
-            + (
-                f"; {len(best_hits)} literal hit(s) but none tied to the test subject tokens"
-                if best_hits
-                else "; no asserted literal found in the candidate JSON"
-            )
-        )
-    elif best_overlap:
-        item["confidence"] = "low"
-        item["reason"] = (
-            f"weak filename-only hint via generic tokens {best_overlap}; "
-            f"{len(best_hits)} literal hit(s)"
-        )
-        if verified_path is not None:
-            item["candidate_json_path_or_key"] = verified_path
-            item["reason"] += f"; literal {verified_value!r} verified at {verified_path}"
-        item["reason"], item["recommendation"] = fresh_vector_reason(item["reason"])
-    else:
-        item["confidence"] = "low"
-        item["reason"] = (
-            f"weak literal-only hint ({len(best_hits)} hit(s)) without filename/semantic overlap"
-        )
-        if verified_path is not None:
-            item["candidate_json_path_or_key"] = verified_path
-            item["reason"] += f"; literal {verified_value!r} verified at {verified_path}"
-        item["reason"], item["recommendation"] = fresh_vector_reason(item["reason"])
-    return item
+ASSIGN_HELPER_STOP = {
+    "if", "for", "while", "match", "loop", "return", "assert", "assert_eq", "assert_ne",
+    "vec", "format", "println", "eprintln", "panic", "parse", "unwrap", "expect", "len",
+}
 
 
-def preview_patch(item, indexed):
-    test_file = REPO_ROOT / item["test_file"]
-    lines = test_file.read_text(encoding="utf-8").splitlines(keepends=True)
-    text, body, info = find_function(item["test_file"], item["test_fn"])
-    data, _ = indexed[item["candidate_evidence_json"]]
-    value = walk_path(data, item["candidate_json_path_or_key"])
-    literal = json.dumps(value) if isinstance(value, str) else str(value)
-    body_start_line = text.count("\n", 0, info.body_start)
-    rel_line = None
-    body_text_lines = text.splitlines(keepends=True)
-    needle = re.compile(r"(?<![\w.])" + re.escape(literal) + r"(?![\w.])")
-    for lineno in range(body_start_line, len(body_text_lines)):
-        if lineno >= len(body_text_lines):
-            break
-        if needle.search(body_text_lines[lineno]):
-            rel_line = lineno
-            break
-    if rel_line is None:
-        return None
-    indent = re.match(r"\s*", body_text_lines[rel_line]).group(0)
-    pointer = json_pointer(item["candidate_json_path_or_key"])
-    binding = (
-        f'{indent}let evidence: serde_json::Value = serde_json::from_str(include_str!(concat!('
-        f'env!("CARGO_MANIFEST_DIR"), "/../../{item["candidate_evidence_json"]}")))'
-        f".expect(\"evidence JSON parses\");\n"
-        f'{indent}let expected = evidence.pointer("{pointer}").cloned()'
-        f".expect(\"{item['candidate_json_path_or_key']}\");\n"
-    )
-    if isinstance(value, str):
-        accessor = "expected.as_str().unwrap()"
-    elif isinstance(value, float):
-        accessor = "expected.as_f64().unwrap()"
-    else:
-        accessor = "expected.as_i64().unwrap()"
-    new_lines = list(lines)
-    new_lines[rel_line : rel_line + 1] = binding.splitlines(keepends=True) + [
-        needle.sub(accessor, lines[rel_line], count=1)
+def stem_of_evidence_name(name):
+    base = name.rsplit("/", 1)[-1]
+    if base.endswith(".flat.tsv"):
+        return base[: -len(".flat.tsv")]
+    return base.rsplit(".", 1)[0]
+
+
+def evidence_stem_map():
+    stems = {}
+    for path in sorted(cel.EVIDENCE_ROOT.iterdir()):
+        if (
+            not path.is_file()
+            or path.name in cel.SKIP_EVIDENCE
+            or path.name.endswith(".flat.tsv")
+        ):
+            continue
+        stem = path.name.rsplit(".", 1)[0]
+        stems.setdefault(stem, []).append(path.name)
+    return stems
+
+
+EVIDENCE_LITERAL_RE = re.compile(r'"([^"]*(?:\.flat\.tsv|\.tsv|\.json|\.bin)[^"]*)"')
+EVIDENCE_MACRO_RE = re.compile(r"\b(?:evidence|evidence_json|repo_str|repo_bytes|repo_json)!\s*\(\s*\"")
+
+
+def function_reads_evidence(body, stem, evidence_files):
+    names = {n.rsplit("/", 1)[-1] for n in evidence_files}
+    for m in re.finditer(r'"([^"]+)"', body):
+        lit = m.group(1)
+        if lit in names:
+            return True
+        if ("evidence/" in lit or ".flat.tsv" in lit) and stem_of_evidence_name(lit) == stem:
+            return True
+    return False
+
+
+def calls_production_engine(text):
+    stripped = re.sub(r'evidence!?\s*\([^)]*\)', '', text)
+    stripped = re.sub(r'(?:yu_format::)?json::parse\s*\([^)]*\)', '', stripped)
+    if ENGINE_TYPE_RE.search(stripped):
+        return True
+    for m in ENGINE_CALL_RE.finditer(stripped):
+        name = m.group(1)
+        if name not in PURE_JSON_METHODS and name not in ASSIGN_HELPER_STOP:
+            return True
+    return False
+
+
+def non_generated_sources():
+    gen_path = (REPO_ROOT / GENERATED_TEST_REL).resolve()
+    return [p for p in cel.rust_sources() if p.resolve() != gen_path]
+
+
+def collect_rust_consumers(stems):
+    by_stem_all = {}
+    for path in non_generated_sources():
+        text = path.read_text(encoding="utf-8", errors="replace")
+        kept, bare = cel.strip_rust(text)
+        names, _ = cel.evidence_names(kept, bare)
+        matched = {}
+        for name in names:
+            st = stem_of_evidence_name(name)
+            if st in stems:
+                matched.setdefault(st, set()).add(name)
+        for st, file_names in matched.items():
+            by_stem_all.setdefault(st, {})[path] = file_names
+    return by_stem_all
+
+
+def linked_local_bodies(path, sources_map, info, all_functions, file_functions, depth, visited):
+    key = (path, info.name)
+    if key in visited or depth > cel.MAX_LINK_DEPTH:
+        return []
+    visited.add(key)
+    bare_body = sources_map[path][2][info.body_start : info.body_end]
+    bodies = [sources_map[path][1][info.body_start : info.body_end]]
+    calls = sorted(set(cel.CALL_RE.findall(bare_body)) - ASSIGN_HELPER_STOP)
+    local_candidates = [fi for fi in file_functions.get(path, []) if fi.name in calls]
+    external_candidates = [
+        (p, f)
+        for name in calls
+        if name.startswith("check_")
+        for (p, f) in all_functions.get(name, [])
+        if p != path and "crates" in p.parts and p.parts[p.parts.index("crates") + 1] == path.parts[path.parts.index("crates") + 1]
     ]
-    return "".join(
-        difflib.unified_diff(
-            lines,
-            new_lines,
-            fromfile=f"a/{item['test_file']}",
-            tofile=f"b/{item['test_file']}",
-            n=3,
-        )
-    )
+    for cand_path, cand_info in [(path, ci) for ci in local_candidates] + external_candidates:
+        if (cand_path, cand_info.name) not in visited:
+            bodies.extend(linked_local_bodies(cand_path, sources_map, cand_info, all_functions, file_functions, depth + 1, visited))
+    return bodies
 
 
-def collect_plan(preview_dir):
+def collect_bindings():
     audit = cel.collect_audit()
-    indexed, themes, skipped_large = load_evidence_jsons()
-    items = [
-        plan_item(entry, indexed, themes) for entry in audit["hand_copied"]
-    ]
-    items.sort(key=lambda item: (item["test_file"], item["line"]))
+    stems = evidence_stem_map()
 
-    crates_lacking = sorted(
-        {
-            item["crate"]
-            for item in items
-            if "serde_json not in crate dev-dependencies" in item["reason"]
-        }
-    )
-    summary = {
-        "hand_copied_total": len(items),
-        "high": sum(1 for i in items if i["confidence"] == "high"),
-        "medium": sum(1 for i in items if i["confidence"] == "medium"),
-        "low": sum(1 for i in items if i["confidence"] == "low"),
-        "unmatched": sum(1 for i in items if i["confidence"] == "unmatched"),
-        "recommendations": {},
-        "crates_lacking_serde_json": crates_lacking,
-    }
-    for item in items:
-        summary["recommendations"][item["recommendation"]] = (
-            summary["recommendations"].get(item["recommendation"], 0) + 1
+    sources_map = {}
+    for path in non_generated_sources():
+        text = path.read_text(encoding="utf-8", errors="replace")
+        kept, bare = cel.strip_rust(text)
+        sources_map[path] = (text, kept, bare)
+
+    consumers = collect_rust_consumers(stems)
+    all_functions = {}
+    named_functions = {}
+    file_functions = {}
+    for path, (_, _, bare) in sources_map.items():
+        fns = cel.extract_functions(bare)
+        file_functions[path] = fns
+        for info in fns:
+            if info.is_test:
+                all_functions.setdefault(info.name, []).append((path, info))
+            named_functions.setdefault(info.name, []).append((path, info))
+
+    items = []
+    for stem in sorted(stems):
+        names = sorted(stems[stem])
+        stem_consumers = consumers.get(stem, {})
+        consumer_files = sorted(
+            p.relative_to(REPO_ROOT).as_posix() for p in stem_consumers.keys()
         )
+        engine_bound_tests = []
+        cross_file_tests = []
+        for path in sorted(stem_consumers.keys()):
+            _, kept, bare = sources_map[path]
+            for info in file_functions[path]:
+                if not info.is_test:
+                    continue
+                bodies = linked_local_bodies(path, sources_map, info, all_functions, file_functions, 0, set())
+                reads_ev = any(
+                    function_reads_evidence(body, stem, names) for body in bodies
+                )
+                if not reads_ev:
+                    continue
+                joined = "\n".join(bodies)
+                has_assert = "assert" in joined
+                drives_engine = calls_production_engine(joined) and has_assert
+                test_id = f"{path.relative_to(REPO_ROOT).as_posix()}::{info.name}"
+                if drives_engine:
+                    engine_bound_tests.append(test_id)
+                else:
+                    cross_file_tests.append(test_id)
+        engine_bound_tests = sorted(set(engine_bound_tests))
+        cross_file_tests = sorted(set(cross_file_tests) - set(engine_bound_tests))
 
-    preview_dir.mkdir(parents=True, exist_ok=True)
-    high_items = [item for item in items if item["confidence"] == "high"]
-    patches_by_crate = {}
-    for item in high_items:
-        patch = preview_patch(item, indexed)
-        if patch:
-            patches_by_crate.setdefault(item["crate"], []).append(patch)
-    for crate, patches in sorted(patches_by_crate.items()):
-        (preview_dir / f"{crate}.patch").write_text("".join(patches), encoding="utf-8")
-    if patches_by_crate:
-        (preview_dir / "all_high_confidence.patch").write_text(
-            "".join(patch for patches in patches_by_crate.values() for patch in patches),
-            encoding="utf-8",
+        production_embeds = sorted(
+            p.relative_to(REPO_ROOT).as_posix()
+            for p in stem_consumers
+            if "tests" not in p.parts
         )
+        if engine_bound_tests:
+            status = "engine_bound"
+            confidence = "high"
+        elif consumer_files or production_embeds:
+            status = "cross_file_only"
+            confidence = "medium"
+        else:
+            status = "unbound"
+            confidence = "low"
 
-    plan = {
-        "summary": summary,
-        "skipped_large_files": skipped_large,
-        "items": items,
-    }
-    return audit, plan
+        items.append(
+            {
+                "evidence": stem,
+                "evidence_files": names,
+                "confidence": confidence,
+                "status": status,
+                "rust_consumer_files": consumer_files,
+                "production_embeds_in": production_embeds,
+                "engine_bound_tests": engine_bound_tests,
+                "cross_file_tests": cross_file_tests,
+            }
+        )
+    return audit, items
 
 
-def write_json(payload, path):
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(
-        json.dumps(payload, sort_keys=True, indent=2, ensure_ascii=False) + "\n",
-        encoding="utf-8",
-    )
+def sample_unmasked_cases(cases, count=24):
+    chosen = []
+    used_modes = set()
+    for c in cases:
+        m = c["mode"]
+        job = c["job"]
+        key = (job, m)
+        if key not in used_modes:
+            used_modes.add(key)
+            chosen.append(c)
+    rest = [c for c in cases if c not in chosen]
+    step = max(1, len(rest) // max(count - len(chosen), 1))
+    for c in rest[::step]:
+        if len(chosen) >= count:
+            break
+        if c not in chosen:
+            chosen.append(c)
+    return chosen[:count]
+
+
+def generate_rust_test_source():
+    ev = cel.EVIDENCE_ROOT
+    sdk_rows = json.loads((ev / "row_kernel_vectors.json").read_text(encoding="utf-8"))
+    game_rows = json.loads((ev / "row_kernel_vectors_game.json").read_text(encoding="utf-8"))
+    blend_tables_meta = json.loads((ev / "cpu_blend_mode_tables.json").read_text(encoding="utf-8"))
+    tables_bin = (ev / "cpu_blend_mode_tables.bin").read_bytes()
+
+    assert len(tables_bin) == blend_tables_meta["total_bytes"]
+    out = []
+    out.append("// @generated by reverse/scripts/plan_rust_evidence_bindings.py --apply (from recorded evidence)")
+    out.append("#![allow(clippy::type_complexity)]")
+    out.append("use yu_gfx::surface::engine_row::{MaskedRowParams, MmxRowState, UnmaskedRowParams, blend_masked_engine_row, blend_unmasked_engine_row, engine_table_t};")
+    out.append("use yu_gfx::surface::kernels::KernelBuild;")
+    out.append("use yu_gfx::surface::merge::apply_merge_at_layers;")
+    out.append("")
+    out.append("fn hex(s: &str) -> Vec<u8> {")
+    out.append("    (0..s.len() / 2).map(|i| u8::from_str_radix(&s[2*i..2*i+2], 16).unwrap()).collect()")
+    out.append("}")
+    out.append("")
+
+    out.append("#[test]")
+    out.append("fn cpu_blend_tables_bin_matches_engine_table_t() {")
+    out.append('    let meta = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../reverse/evidence/cpu_blend_mode_tables.json"));')
+    out.append("    let parsed = yu_format::json::parse(meta).unwrap();")
+    out.append("    let raw = include_bytes!(concat!(env!(\"CARGO_MANIFEST_DIR\"), \"/../../reverse/evidence/cpu_blend_mode_tables.bin\"));")
+    out.append('    assert_eq!(raw.len(), parsed.get("total_bytes").and_then(|v| v.as_u64()).unwrap() as usize);')
+    out.append(f"    assert_eq!(raw.len(), {len(tables_bin)});")
+    out.append("    for mode in 1u8..=18 {")
+    out.append("        for s in 0u32..=255 {")
+    out.append("            for d in [0u32, 1, 17, 64, 128, 200, 254, 255] {")
+    out.append("                let expected = match mode {")
+    out.append("                    1 => (d + s).min(255) as u8,")
+    out.append("                    2 => s.saturating_sub(d) as u8,")
+    out.append("                    _ => raw[((mode as usize - 3) * 65536) + (s as usize) * 256 + d as usize],")
+    out.append("                };")
+    out.append("                assert_eq!(engine_table_t(mode, d as u8, s as u8), expected, \"mode={mode} d={d} s={s}\");")
+    out.append("            }")
+    out.append("        }")
+    out.append("    }")
+    out.append("    assert_eq!(engine_table_t(0, 7, 200), 200);")
+    out.append("    assert_eq!(engine_table_t(0, 200, 7), 7);")
+    out.append("}")
+    out.append("")
+
+    out.append("#[test]")
+    out.append("fn recorded_lut_table_probes_match_engine_table_t() {")
+    out.append('    let raw = include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../reverse/evidence/cpu_blend_mode_tables.bin"));')
+    out.append("    for mode in 3u8..=18 {")
+    out.append("        for (s, d) in [(0u32, 0u32), (255, 255), (128, 200), (200, 128), (17, 243), (251, 4), (65, 190), (190, 65)] {")
+    out.append("            let idx = (usize::from(mode) - 3) * 65536 + s as usize * 256 + d as usize;")
+    out.append("            assert_eq!(engine_table_t(mode, d as u8, s as u8), raw[idx], \"({mode},{d},{s})\");")
+    out.append("        }")
+    out.append("    }")
+    out.append("}")
+    out.append("")
+
+    for fname, build in [
+        ("row_kernel_vectors.json", "KernelBuild::Sdk"),
+        ("row_kernel_vectors_game.json", "KernelBuild::Game"),
+    ]:
+        data = json.loads((ev / fname).read_text(encoding="utf-8"))
+        tag = "sdk" if build == "KernelBuild::Sdk" else "game"
+        u_cases = sample_unmasked_cases(data["unmasked"], 56)
+        m_cases = sample_unmasked_cases(data["masked"], 56)
+        out.append("#[test]")
+        out.append(f"fn row_kernel_unmasked_vectors_{tag}_match_engine_rows() {{")
+        out.append(f'    let raw = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../reverse/evidence/{fname}"));')
+        out.append("    let root = yu_format::json::parse(raw).unwrap();")
+        out.append('    assert_eq!(root.get("unmasked").and_then(|v| v.as_array()).map(|a| a.len()), Some(6840));')
+        out.append("    let cases: &[(u8, bool, i32, usize, &str, &str, &str)] = &[")
+        for c in u_cases:
+            out.append(
+                f'        ({c["mode"]}, {str(c["job"] == "0x67").lower()}, {c["a"]}, {c["dst_offset"]}, '
+                f'"{c["dst"][0]}", "{c["src"][0]}", "{c["out"][0]}"),'
+            )
+        out.append("    ];")
+        out.append(f"    for &(mode, job67, layer_a, offset, dst_hex, src_hex, out_hex) in cases {{")
+        out.append("        let mut dst = hex(dst_hex);")
+        out.append("        let src = hex(src_hex);")
+        out.append("        let want = hex(out_hex);")
+        out.append("        let mut state = MmxRowState::default();")
+        out.append("        let params = UnmaskedRowParams { mode_code: mode, job67, layer_a, build: " + build + " };")
+        out.append("        blend_unmasked_engine_row(&params, &mut dst, &src, offset, &mut state);")
+        out.append("        assert_eq!(dst, want, \"mode={mode} job67={job67} a={layer_a}\");")
+        out.append("    }")
+        out.append("}")
+        out.append("")
+
+        out.append("#[test]")
+        out.append(f"fn row_kernel_masked_vectors_{tag}_match_engine_rows() {{")
+        out.append(f'    let raw = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../reverse/evidence/{fname}"));')
+        out.append("    let root = yu_format::json::parse(raw).unwrap();")
+        out.append('    assert_eq!(root.get("masked").and_then(|v| v.as_array()).map(|a| a.len()), Some(6840));')
+        out.append("    let cases: &[(u8, bool, i32, i32, i32, &str, &str, &str, &str)] = &[")
+        for c in m_cases:
+            out.append(
+                f'        ({c["mode"]}, {str(c["job"] == "0x68").lower()}, {c["a"]}, {c["t"]}, {c["ta"]}, '
+                f'"{c["dst"][0]}", "{c["src"][0]}", "{c["mask"][0]}", "{c["out"][0]}"),'
+            )
+        out.append("    ];")
+        out.append("    for &(mode, job68, layer_a, t, ta, dst_hex, src_hex, mask_hex, out_hex) in cases {")
+        out.append("        let mut dst = hex(dst_hex);")
+        out.append("        let src = hex(src_hex);")
+        out.append("        let mask = hex(mask_hex);")
+        out.append("        let want = hex(out_hex);")
+        out.append("        let mut state = MmxRowState::default();")
+        out.append("        let params = MaskedRowParams::new(t, ta, layer_a, job68, mode);")
+        out.append("        blend_masked_engine_row(&params, &mut dst, &src, &mask, &mut state);")
+        out.append("        assert_eq!(dst, want, \"mode={mode} job68={job68} a={layer_a} t={t} ta={ta}\");")
+        out.append("    }")
+        out.append("}")
+        out.append("")
+
+    out.append("#[test]")
+    out.append("fn merge_golden_tsv_stride_samples_match_apply_merge_at_layers() {")
+    out.append('    let raw = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../reverse/evidence/merge_golden_full.tsv"));')
+    out.append("    let mut checked = 0usize;")
+    out.append("    let mut lower_buf = [0u8; 4];")
+    out.append("    let mut upper_buf = [0u8; 4];")
+    out.append("    let mut lower = Texture { width: 1, height: 1, rgba: Vec::new() };")
+    out.append("    let mut upper = Texture { width: 1, height: 1, rgba: Vec::new() };")
+    out.append("    for (line_idx, line) in raw.lines().skip(1).enumerate() {")
+    out.append("        if line_idx % 97 != 0 { continue; }")
+    out.append("        let mut f = line.split('\\t');")
+    out.append("        let (kernel, path) = (f.next().unwrap(), f.next().unwrap());")
+    out.append("        let parse_px = |s: &str| -> [u8; 4] {")
+    out.append("            let parts: Vec<u8> = s.trim_matches(|c| c == '(' || c == ')').split(\", \").map(|x| x.parse().unwrap()).collect();")
+    out.append("            [parts[0], parts[1], parts[2], parts[3]]")
+    out.append("        };")
+    out.append("        let dst = parse_px(f.next().unwrap());")
+    out.append("        let src = parse_px(f.next().unwrap());")
+    out.append("        let d: u32 = f.next().unwrap().parse().unwrap();")
+    out.append("        let s: u32 = f.next().unwrap().parse().unwrap();")
+    out.append("        let expected = parse_px(f.next().unwrap());")
+    out.append("        let (merge2, src_alpha, dst_alpha) = match (kernel, path) {")
+    out.append('            ("0x4025e4", "MERGE") => (false, 256, 256),')
+    out.append('            ("0x402514", "MERGE-alpha") => (false, s, 256),')
+    out.append('            ("0x402444", "MERGE2") => (true, 256, d),')
+    out.append('            ("0x402340", "MERGE2-dual") if s != 256 => (true, s, d),')
+    out.append('            ("0x402340", "MERGE2-dual") => continue,')
+    out.append("            other => panic!(\"unexpected merge golden kernel/path: {other:?}\"),")
+    out.append("        };")
+    out.append("        lower_buf.copy_from_slice(&dst);")
+    out.append("        upper_buf.copy_from_slice(&src);")
+    out.append("        lower.rgba = lower_buf.to_vec();")
+    out.append("        upper.rgba = upper_buf.to_vec();")
+    out.append("        apply_merge_at_layers(&mut lower, &upper, merge2, 0, 0, src_alpha, dst_alpha);")
+    out.append("        assert_eq!(&lower.rgba[..], &expected[..], \"line {line_idx} kernel={kernel}\");")
+    out.append("        checked += 1;")
+    out.append("    }")
+    out.append("    assert!(checked >= 200, \"expected broad golden sampling, checked={checked}\");")
+    out.append("}")
+    out.append("")
+    out.append("use yu_gfx::surface::Texture;")
+    out.append("")
+
+    text = "\n".join(out)
+    for fname in [
+        "cpu_blend_mode_tables.bin",
+        "cpu_blend_mode_tables.json",
+        "merge_golden_full.tsv",
+        "row_kernel_vectors.json",
+        "row_kernel_vectors_game.json",
+    ]:
+        literal = f'reverse/evidence/{fname}"'
+        assert literal in text, f"missing literal evidence reference {literal}"
+    rustfmt = shutil.which("rustfmt")
+    if rustfmt:
+        proc = subprocess.run(
+            [rustfmt, "--edition", "2024", "--emit", "stdout"],
+            input=text,
+            text=True,
+            capture_output=True,
+            check=False,
+        )
+        if proc.returncode == 0:
+            text = proc.stdout
+    return text
+
+
+def apply_generated_test(text):
+    target = REPO_ROOT / GENERATED_TEST_REL
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(text, encoding="utf-8")
+
+    main_mod = target.parent / "main.rs"
+    if main_mod.is_file():
+        content = main_mod.read_text(encoding="utf-8")
+        if GENERATED_MOD_LINE not in content:
+            lines = content.splitlines()
+            insert_at = 0
+            for i, line in enumerate(lines):
+                if line.startswith("mod ") and line < "mod evidence_plan_bindings;":
+                    insert_at = i + 1
+            lines.insert(insert_at, GENERATED_MOD_LINE)
+            main_mod.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return target
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument(
-        "--write-claims",
-        action="store_true",
-        help="write claims/evidence_links_audit.json and claims/rust_test_binding_plan.json",
-    )
+    parser.add_argument("--write-claims", action="store_true", help="write claims/evidence_links_audit.json and claims/rust_test_binding_plan.json")
+    parser.add_argument("--apply", action="store_true", help="generate and write the Rust evidence binding test file into crates/")
+    parser.add_argument("--check", action="store_true", help="verify plan claims and generated Rust test file are up to date")
     parser.add_argument(
         "--preview-dir",
         default=str(cel.REVERSE_ROOT / ".work" / "rust_binding_preview"),
-        help="directory for unified-diff previews (default reverse/.work/rust_binding_preview)",
+        help="directory for generated test preview (default reverse/.work/rust_binding_preview)",
     )
     args = parser.parse_args(argv)
 
-    if __import__("os").environ.get("ALLOW_CRATES_CHANGES") == "true":
-        print("note: ALLOW_CRATES_CHANGES is set, but this script has no apply mode; previews only")
-    audit, plan = collect_plan(Path(args.preview_dir))
+    audit, items = collect_bindings()
+    test_source = generate_rust_test_source()
+    gen_test_count = test_source.count("\n#[test]\n")
 
-    if args.write_claims:
-        write_json(audit, cel.REVERSE_ROOT / "claims" / "evidence_links_audit.json")
-        write_json(plan, cel.REVERSE_ROOT / "claims" / "rust_test_binding_plan.json")
-        print("wrote reverse/claims/evidence_links_audit.json")
-        print("wrote reverse/claims/rust_test_binding_plan.json")
-    print(f"previews (high-confidence only, crates/ untouched): {args.preview_dir}")
+    counts = {
+        "engine_bound": sum(1 for i in items if i["status"] == "engine_bound"),
+        "cross_file_only": sum(1 for i in items if i["status"] == "cross_file_only"),
+        "unbound": sum(1 for i in items if i["status"] == "unbound"),
+    }
+    conf_counts = {c: sum(1 for i in items if i["confidence"] == c) for c in ("high", "medium", "low", "unmatched")}
+    total = len(items)
+    assert total > 0, "binding plan must not be empty"
 
-    summary = plan["summary"]
+    summary = {
+        "total_evidence": total,
+        "engine_bound_count": counts["engine_bound"],
+        "cross_file_only_count": counts["cross_file_only"],
+        "unbound_count": counts["unbound"],
+        "hand_copied_total": total,
+        "high": conf_counts["high"],
+        "medium": conf_counts["medium"],
+        "low": conf_counts["low"],
+        "unmatched": conf_counts["unmatched"],
+        "generated_rust_test_file": GENERATED_TEST_REL,
+        "generated_test_functions": gen_test_count,
+        "no_consumer_count": audit["no_consumer_count"],
+        "hand_copied_debt_count": audit["hand_copied_count"],
+        "recommendations": {
+            "keep_engine_bound_tests_in_ci": counts["engine_bound"],
+            "upgrade_cross_file_only_tests_to_engine_assertions": counts["cross_file_only"],
+            "bind_unbound_evidence": counts["unbound"],
+        },
+    }
+    plan = {
+        "summary": summary,
+        "method": "Scans non-generated crates/**/*.rs for literal evidence references (include_str!/include_bytes!/evidence!/evidence_json!/repo_str!/repo_json!/concat!), follows local helper calls up to depth 3, and checks each #[test] for production engine calls and assertions (excluding generated evidence_plan_bindings.rs itself for idempotency). `--apply` generates and writes evidence_plan_bindings.rs from live recorded evidence.",
+        "items": items,
+    }
+
+    preview_dir = Path(args.preview_dir)
+    preview_dir.mkdir(parents=True, exist_ok=True)
+    (preview_dir / "evidence_plan_bindings.rs").write_text(test_source, encoding="utf-8")
+
+    if args.check:
+        claims_plan = cel.REVERSE_ROOT / "claims" / "rust_test_binding_plan.json"
+        claims_audit = cel.REVERSE_ROOT / "claims" / "evidence_links_audit.json"
+        ok = claims_plan.is_file() and json.loads(claims_plan.read_text(encoding="utf-8")) == plan
+        ok = ok and claims_audit.is_file() and json.loads(claims_audit.read_text(encoding="utf-8")) == audit
+        gen_path = REPO_ROOT / GENERATED_TEST_REL
+        ok = ok and gen_path.is_file() and gen_path.read_text(encoding="utf-8") == test_source
+        if not ok:
+            print("[FAIL] rust evidence binding plan / claims / generated test are stale; run plan_rust_evidence_bindings.py --apply")
+            return 1
+        print(f"[OK] --check binding plan current ({total} evidence stems, generated tests={gen_test_count})")
+        return 0
+
+    if args.write_claims or args.apply:
+        cel.write_json(audit, cel.REVERSE_ROOT / "claims" / "evidence_links_audit.json")
+        cel.write_json(plan, cel.REVERSE_ROOT / "claims" / "rust_test_binding_plan.json")
+        print("wrote reverse/claims/evidence_links_audit.json and rust_test_binding_plan.json")
+
+    if args.apply:
+        target = apply_generated_test(test_source)
+        print(f"wrote {target.relative_to(REPO_ROOT)} ({gen_test_count} #[test] functions)")
+    else:
+        print(f"preview written under {preview_dir} (pass --apply to write into crates/)")
+
     print(
-        "hand-copied tests: {hand_copied_total}; high: {high}; medium: {medium}; "
-        "low: {low}; unmatched: {unmatched}".format(**summary)
+        f"evidence stems: {total}; engine_bound: {summary['engine_bound_count']}; "
+        f"cross_file_only: {summary['cross_file_only_count']}; unbound: {summary['unbound_count']}; "
+        f"no-consumer: {audit['no_consumer_count']}; hand-copied debt: {audit['hand_copied_count']}"
     )
-    for item in plan["items"]:
-        print(
-            f"  {item['confidence']:9s} {item['test_file']}:{item['line']} {item['test_fn']}"
-            f" -> {item['candidate_evidence_json']} ({item['recommendation']})"
-        )
-    if plan["skipped_large_files"]:
-        print("skipped large evidence files: " + ", ".join(plan["skipped_large_files"]))
+    for item in items:
+        if item["status"] != "engine_bound":
+            print(f"  {item['status']:15s} {item['evidence']} ({len(item['rust_consumer_files'])} consumer files)")
     return 0
 
 

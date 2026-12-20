@@ -31,6 +31,13 @@ impl FrozenAsset {
         self.canvas
     }
 
+    pub(crate) fn set_dimensions(&mut self, size: SizeU32) {
+        self.canvas = size;
+        self.covered = size;
+        self.display = size;
+        self.origin = (0, 0);
+    }
+
     pub fn is_full(&self) -> bool {
         self.origin == (0, 0)
             && self.covered == self.canvas

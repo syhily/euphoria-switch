@@ -1,6 +1,7 @@
 mod aot_lower;
 mod aot_rows;
 mod aot_scan;
+mod corpus_expansion;
 mod direct_filters;
 mod exec_state;
 mod handlers;

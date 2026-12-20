@@ -215,7 +215,6 @@ pub(super) fn compose_copy_pass(
             contents,
             bases,
             views: writes.views,
-            transition_bind_groups: writes.transition,
             dst_width: width,
             dst_height: height,
             counted: false,

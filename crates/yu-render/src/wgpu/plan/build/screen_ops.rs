@@ -21,7 +21,6 @@ pub(crate) fn plan_screen_pass_ops(input: PassOpsInput<'_>) -> Result<(), Diag> 
         targets,
         textures,
         trace_geometry,
-        transition_bind_groups,
         vertices,
         views,
     } = input;
@@ -56,7 +55,6 @@ pub(crate) fn plan_screen_pass_ops(input: PassOpsInput<'_>) -> Result<(), Diag> 
                 contents,
                 bases: &mut *bases,
                 views: &*views,
-                transition_bind_groups: &mut *transition_bind_groups,
                 dst_width: width,
                 dst_height: height,
                 counted: true,

@@ -43,8 +43,10 @@ impl GfxState {
             op.x2,
             op.y2,
         );
-        let flag_effect = paint_flag(&op.action, op.set.as_ref(), whole_layer);
-        if let Some(value) = flag_effect
+        let flag_effect = paint_flag(&op.action, op.set.as_ref(), whole_layer)
+            .or_else(|| (op.status == OpStatus::Executable && op.action.is_layer_composite()).then_some(true));
+        if op.status == OpStatus::Executable
+            && let Some(value) = flag_effect
             && let Some(node) = self.nodes.get_mut(op.target.as_ref().unwrap_or(&op.source))
         {
             Rc::make_mut(&mut node.layer).alpha_aware = value;

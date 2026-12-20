@@ -20,6 +20,14 @@ pub(crate) struct UvDrawDesc {
     pub alpha: f32,
     pub kind: DrawKind,
     pub uv: [f32; 4],
+    pub exact_style: Option<ExactLayerStyle>,
+}
+
+#[derive(Clone, Copy)]
+pub(crate) struct ExactLayerStyle {
+    pub layer_a: i16,
+    pub pixel_alpha: bool,
+    pub src_size: (u32, u32),
 }
 
 pub(crate) struct QuadDrawDesc<'p> {
@@ -32,6 +40,7 @@ pub(crate) struct QuadDrawDesc<'p> {
     pub height: f64,
     pub alpha: f32,
     pub kind: DrawKind,
+    pub exact_style: Option<ExactLayerStyle>,
 }
 
 impl Planner<'_> {
@@ -83,6 +92,7 @@ impl Planner<'_> {
             height,
             alpha,
             kind,
+            exact_style,
         } = params;
         self.draw_uv(
             out,
@@ -98,6 +108,7 @@ impl Planner<'_> {
                 alpha,
                 kind,
                 uv: [0.0, 0.0, 1.0, 1.0],
+                exact_style,
             },
         )
     }
@@ -119,10 +130,11 @@ impl Planner<'_> {
             alpha,
             kind,
             uv,
+            exact_style,
         } = params;
         let opaque_tex = matches!(kind, DrawKind::GroupQuad);
-        let ready = if matches!(kind, DrawKind::QuadPixel) {
-            self.pipelines.ensure_normal_pixel_pipeline(self.ctx)?
+        let ready = if exact_style.is_some() {
+            true
         } else {
             self.pipelines.ensure_pipeline(self.ctx, blend, opaque_tex)?
         };
@@ -132,11 +144,6 @@ impl Planner<'_> {
         }
         self.pipelines.ensure_bind_group(self.ctx, texture_id, view, filter)?;
         if width != 0.0 && height != 0.0 {
-            let alpha = if matches!(kind, DrawKind::QuadPixel) {
-                alpha.min(0.999_999) + self.dst_width as f32
-            } else {
-                alpha
-            };
             push_quad_uv(
                 self.vertices,
                 self.dst_width,
@@ -150,11 +157,48 @@ impl Planner<'_> {
                 },
                 uv,
             );
+            let clip_rect: (i32, i32, u32, u32) = {
+                let left = if width < 0.0 { x + width } else { x };
+                let top = if height < 0.0 { y + height } else { y };
+                let clip_x0 = (left.floor() as i64).max(0);
+                let clip_y0 = (top.floor() as i64).max(0);
+                let clip_x1 = ((left + width.abs()).ceil() as i64).min(i64::from(self.dst_width));
+                let clip_y1 = ((top + height.abs()).ceil() as i64).min(i64::from(self.dst_height));
+                (
+                    clip_x0.clamp(i64::from(i32::MIN), i64::from(i32::MAX)) as i32,
+                    clip_y0.clamp(i64::from(i32::MIN), i64::from(i32::MAX)) as i32,
+                    (clip_x1 - clip_x0).max(0).min(i64::from(u32::MAX)) as u32,
+                    (clip_y1 - clip_y0).max(0).min(i64::from(u32::MAX)) as u32,
+                )
+            };
+            let exact = exact_style.map(|es| crate::wgpu::passes::ExactDrawParams {
+                src_view: view.clone(),
+                layer_a: es.layer_a,
+                pixel_alpha: es.pixel_alpha,
+                mode_code: blend.code(),
+                t: 0,
+                ta: 0,
+                mask_tex_id: None,
+                mask_size: (0, 0),
+                mask_flags: 0,
+                linear_filter: filter == FilterKind::Linear,
+                x,
+                y,
+                draw_w: width,
+                draw_h: height,
+                src_size: es.src_size,
+                uv,
+                clip_x0: clip_rect.0,
+                clip_y0: clip_rect.1,
+                clip_w: clip_rect.2,
+                clip_h: clip_rect.3,
+            });
             out.draws.push(Draw {
                 blend,
                 texture_id,
                 filter,
                 kind,
+                exact,
             });
         }
         self.drawn();

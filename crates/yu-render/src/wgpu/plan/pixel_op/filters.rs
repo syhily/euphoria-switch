@@ -32,8 +32,9 @@ pub(crate) fn apply_filters_op(
         writes,
         ..
     } = env;
-    let filter_from_source =
-        image.target.as_ref().is_some_and(|t| t != &image.source) && image.action.is_in_place_filter();
+    let filter_from_source = image.target.as_ref().is_some_and(|t| t != &image.source)
+        && (image.action.is_in_place_filter()
+            || matches!(image.action, ImageAction::Horizontal | ImageAction::Vertical));
     let current = if filter_from_source {
         match contents.get(&image.source).cloned() {
             Some(content) => content,
@@ -84,6 +85,7 @@ pub(crate) fn apply_filters_op(
     let base = materialize(ctx, pipelines, surfaces, writes, &current, "image base")?;
     let mode = match &image.action {
         ImageAction::Reverse => Some(0i32),
+        ImageAction::Horizontal => Some(1),
         ImageAction::Vertical => Some(2),
         ImageAction::Other("meido") => Some(3),
         ImageAction::Other("saido") => Some(4),
@@ -148,22 +150,56 @@ pub(crate) fn apply_filters_op(
             return Ok(None);
         }
         let radius = image.set.as_ref().and_then(|v| v.as_int()).unwrap_or(0).max(1) as i32;
+        let alpha_flag = i32::from(image.alpha_aware);
+        let mode_name = image.action.name();
+        let horizontal_only = mode_name == "blur2";
+        let vertical_only = mode_name == "blur3";
         pipelines.ensure_transform_pipeline(ctx)?;
-        let mid = surfaces.acquire(ctx, width, height, "blur horizontal")?;
         let out = surfaces.acquire(ctx, width, height, "blur vertical")?;
-        let bind_x = pipelines.create_transform_bind_group(
-            ctx,
-            &base.tex.view,
-            [10, radius, 0, 0],
-            [0.0; 4],
-            [0; 4],
-            base.tex.id,
-        )?;
-        writes.fullscreen(&mid, bind_x, AuxPipeline::Transform);
-        let bind_y =
-            pipelines.create_transform_bind_group(ctx, &mid.view, [11, radius, 0, 0], [0.0; 4], [0; 4], mid.id)?;
-        writes.fullscreen(&out, bind_y, AuxPipeline::Transform);
-        surfaces.stats_mut().surface_passes += 2;
+        if horizontal_only {
+            let bind_x = pipelines.create_transform_bind_group(
+                ctx,
+                &base.tex.view,
+                [10, radius, 0, alpha_flag],
+                [0.0; 4],
+                [0; 4],
+                base.tex.id,
+            )?;
+            writes.fullscreen(&out, bind_x, AuxPipeline::Transform);
+            surfaces.stats_mut().surface_passes += 1;
+        } else if vertical_only {
+            let bind_y = pipelines.create_transform_bind_group(
+                ctx,
+                &base.tex.view,
+                [11, radius, 0, alpha_flag],
+                [0.0; 4],
+                [0; 4],
+                base.tex.id,
+            )?;
+            writes.fullscreen(&out, bind_y, AuxPipeline::Transform);
+            surfaces.stats_mut().surface_passes += 1;
+        } else {
+            let mid = surfaces.acquire(ctx, width, height, "blur horizontal")?;
+            let bind_x = pipelines.create_transform_bind_group(
+                ctx,
+                &base.tex.view,
+                [10, radius, 0, alpha_flag],
+                [0.0; 4],
+                [0; 4],
+                base.tex.id,
+            )?;
+            writes.fullscreen(&mid, bind_x, AuxPipeline::Transform);
+            let bind_y = pipelines.create_transform_bind_group(
+                ctx,
+                &mid.view,
+                [11, radius, 0, alpha_flag],
+                [0.0; 4],
+                [0; 4],
+                mid.id,
+            )?;
+            writes.fullscreen(&out, bind_y, AuxPipeline::Transform);
+            surfaces.stats_mut().surface_passes += 2;
+        }
         let content = finish_content(surfaces, out, width, height, base.display, None);
         surfaces.set_content(target, content.clone());
         contents.insert(target.clone(), content);

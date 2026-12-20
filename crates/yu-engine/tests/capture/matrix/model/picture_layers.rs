@@ -79,7 +79,7 @@ impl Model {
             NestedImage(screen, rgb, x, y) => {
                 let mut pixels = [[0; 4]; 4];
                 let image = bitmap_fixture(rgb);
-                let mut mm3 = [0; 4];
+                let mut mmx_state = yu_gfx::surface::engine_row::MmxRowState::default();
                 for j in 0..2i64 {
                     let row = y + j;
                     if !(0..2).contains(&row) {
@@ -93,13 +93,18 @@ impl Model {
                         continue;
                     };
                     let left = (x + first as i64) as usize;
-                    let mut job =
-                        blend::Job::new(0, 256, true, (row as usize * 2 + left) * 4, columns.len()).with_mm3(mm3);
+                    let start = (row as usize * 2 + left) * 4;
+                    let end = start + columns.len() * 4;
+                    let mut dst_flat = Vec::with_capacity(end - start);
+                    let mut src_line = Vec::with_capacity(end - start);
                     for (n, &i) in columns.iter().enumerate() {
-                        let at = row as usize * 2 + left + n;
-                        pixels[at] = job.blend(pixels[at], image[(j * 2 + i as i64) as usize]);
+                        dst_flat.extend_from_slice(&pixels[row as usize * 2 + left + n]);
+                        src_line.extend_from_slice(&image[(j * 2 + i as i64) as usize]);
                     }
-                    mm3 = job.mm3();
+                    blend::exact_row(0, 256, true, start, &mut dst_flat, &src_line, &mut mmx_state);
+                    for (n, chunk) in dst_flat.chunks_exact(4).enumerate() {
+                        pixels[row as usize * 2 + left + n].copy_from_slice(chunk);
+                    }
                 }
                 self.nested = Some((screen, pixels));
             }

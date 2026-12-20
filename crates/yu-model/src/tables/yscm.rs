@@ -112,3 +112,73 @@ impl YscmTable {
         self.command(index)?.params.get(slot as usize)
     }
 }
+
+pub const RANGE_MIN: [i64; 24] = [
+    0, 0, 1, 0, 0, 0, 1, 0, 0, 1, 0, 0, 0, 1, 0, 0, 1, 128, 0, 1, 0, 1, 16, 128,
+];
+
+pub const RANGE_MAX: [i64; 24] = [
+    0, 0, 0, 1, 2, 3, 3, 4, 8, 8, 15, 18, 256, 256, 512, 1024, 1024, 1024, 2048, 2048, 8192, 8192, 8192, 8192,
+];
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct RangeViolation {
+    pub error_code: u32,
+}
+
+pub fn keyword_range_check(kind: u8, value: i64, client_w: u32, client_h: u32) -> Result<(), RangeViolation> {
+    let err = |error_code: u32| Err(RangeViolation { error_code });
+    match kind {
+        0 | 29..=255 => Ok(()),
+        1 | 2 => {
+            let lo = RANGE_MIN[usize::from(kind)];
+            if value < lo { err(101_010) } else { Ok(()) }
+        }
+        3..=23 => {
+            let lo = RANGE_MIN[usize::from(kind)] as u32;
+            let hi = RANGE_MAX[usize::from(kind)] as u32;
+            if (value as u32).wrapping_sub(lo) > hi.wrapping_sub(lo) {
+                err(101_000)
+            } else {
+                Ok(())
+            }
+        }
+        24 => {
+            if (value as u32).wrapping_add(1) <= 0x100_0000 {
+                Ok(())
+            } else {
+                err(101_020)
+            }
+        }
+        25 => {
+            if (value as u32) <= 0x00ff_ffff {
+                Ok(())
+            } else {
+                err(101_030)
+            }
+        }
+        26 => {
+            if (value as u32) <= client_w.wrapping_sub(1) {
+                Ok(())
+            } else {
+                err(101_000)
+            }
+        }
+        27 => {
+            if (value as u32) <= client_h.wrapping_sub(1) {
+                Ok(())
+            } else {
+                err(101_000)
+            }
+        }
+        28 => {
+            if value < 0 {
+                err(101_220)
+            } else if value >= 4 {
+                err(101_210)
+            } else {
+                Ok(())
+            }
+        }
+    }
+}

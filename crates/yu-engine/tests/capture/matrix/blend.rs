@@ -1,6 +1,56 @@
-mod job;
+pub(super) fn exact_row(
+    mode: i64,
+    alpha: i64,
+    pixel_alpha: bool,
+    _dst_byte_offset: usize,
+    dst: &mut [u8],
+    src: &[u8],
+    state: &mut yu_gfx::surface::engine_row::MmxRowState,
+) {
+    let mut dst_b = Vec::with_capacity(dst.len());
+    let mut src_b = Vec::with_capacity(src.len());
+    for px in dst.chunks_exact(4) {
+        dst_b.extend_from_slice(&[px[2], px[1], px[0], px[3]]);
+    }
+    for px in src.chunks_exact(4) {
+        src_b.extend_from_slice(&[px[2], px[1], px[0], px[3]]);
+    }
+    yu_gfx::surface::engine_row::blend_unmasked_engine_row(
+        &yu_gfx::surface::engine_row::UnmaskedRowParams {
+            mode_code: mode as u8,
+            job67: pixel_alpha,
+            layer_a: i32::try_from(alpha).unwrap(),
+            build: yu_gfx::surface::kernels::KernelBuild::Game,
+        },
+        &mut dst_b,
+        &src_b,
+        _dst_byte_offset,
+        state,
+    );
+    for (px, bpx) in dst.chunks_exact_mut(4).zip(dst_b.chunks_exact(4)) {
+        px.copy_from_slice(&[bpx[2], bpx[1], bpx[0], bpx[3]]);
+    }
+}
 
-pub(super) use job::Job;
+pub(super) struct ExactMaskStream(yu_gfx::surface::engine_row::MaskedRowStream);
+
+impl ExactMaskStream {
+    pub(super) fn new(mode: i64, alpha: i64, pixel_alpha: bool, t: i64, ta: i64) -> Self {
+        Self(yu_gfx::surface::engine_row::MaskedRowStream::new(
+            yu_gfx::surface::engine_row::MaskedRowParams::new(
+                t as i32,
+                ta as i32,
+                alpha as i32,
+                pixel_alpha,
+                mode as u8,
+            ),
+        ))
+    }
+
+    pub(super) fn blend_row(&mut self, dst: &mut [u8], src: &[u8], mask: &[u8]) {
+        self.0.blend_row(dst, src, mask);
+    }
+}
 
 use crate::matrix::Change::Paint;
 use crate::matrix::Step;

@@ -36,7 +36,6 @@ pub(crate) struct DeferredTargetsInput<'a> {
     pub(crate) surfaces: &'a mut LayerSurfaces,
     pub(crate) targets: &'a mut TargetSet,
     pub(crate) textures_map: &'a mut BTreeMap<u64, Texture>,
-    pub(crate) transition_bind_groups: &'a mut Vec<BindGroup>,
     pub(crate) vertices: &'a mut Vec<Vertex>,
     pub(crate) views: &'a mut BTreeMap<u64, TextureView>,
 }
@@ -54,7 +53,6 @@ pub(crate) fn prepare_deferred_targets(input: DeferredTargetsInput<'_>) -> Resul
         surfaces,
         targets,
         textures_map,
-        transition_bind_groups,
         vertices,
         views,
     } = input;
@@ -76,7 +74,6 @@ pub(crate) fn prepare_deferred_targets(input: DeferredTargetsInput<'_>) -> Resul
                 passes: &mut *passes,
                 vertices: &mut *vertices,
                 aux: &mut *aux,
-                transition: &mut *transition_bind_groups,
                 views: &mut *views,
                 textures: &mut *textures_map,
                 keepalive: &mut *keepalive,

@@ -1,13 +1,3340 @@
 {
-  "items": [],
-  "skipped_large_files": [],
+  "items": [
+    {
+      "confidence": "high",
+      "cross_file_tests": [
+        "crates/yu-gfx/tests/text.rs::bno_command_vectors_are_identical_on_the_game_build"
+      ],
+      "engine_bound_tests": [
+        "crates/yu-gfx/tests/surface/glyph.rs::text_cell_paint_matches_the_0474_blits",
+        "crates/yu-gfx/tests/text.rs::outline_pass_order_matches_the_0474_blits"
+      ],
+      "evidence": "bno_command_vectors",
+      "evidence_files": [
+        "bno_command_vectors.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-gfx/tests/surface/glyph.rs",
+        "crates/yu-gfx/tests/text.rs"
+      ],
+      "status": "engine_bound"
+    },
+    {
+      "confidence": "medium",
+      "cross_file_tests": [
+        "crates/yu-gfx/tests/text.rs::bno_command_vectors_are_identical_on_the_game_build"
+      ],
+      "engine_bound_tests": [],
+      "evidence": "bno_command_vectors_game",
+      "evidence_files": [
+        "bno_command_vectors_game.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-gfx/tests/text.rs"
+      ],
+      "status": "cross_file_only"
+    },
+    {
+      "confidence": "medium",
+      "cross_file_tests": [
+        "crates/yu-gfx/tests/text.rs::bno_command_vectors_are_identical_on_the_game_build"
+      ],
+      "engine_bound_tests": [],
+      "evidence": "bno_command_vectors_game_diff",
+      "evidence_files": [
+        "bno_command_vectors_game_diff.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-gfx/tests/text.rs"
+      ],
+      "status": "cross_file_only"
+    },
+    {
+      "confidence": "high",
+      "cross_file_tests": [
+        "crates/yu-gfx/tests/state/cgact_vectors.rs::cgact_command_vectors_are_identical_on_the_game_build"
+      ],
+      "engine_bound_tests": [
+        "crates/yu-gfx/tests/state/cgact_vectors.rs::cgact_command_vectors_match_0474_handler"
+      ],
+      "evidence": "cgact_command_vectors",
+      "evidence_files": [
+        "cgact_command_vectors.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-gfx/tests/state/cgact_vectors.rs"
+      ],
+      "status": "engine_bound"
+    },
+    {
+      "confidence": "medium",
+      "cross_file_tests": [
+        "crates/yu-gfx/tests/state/cgact_vectors.rs::cgact_command_vectors_are_identical_on_the_game_build"
+      ],
+      "engine_bound_tests": [],
+      "evidence": "cgact_command_vectors_game",
+      "evidence_files": [
+        "cgact_command_vectors_game.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-gfx/tests/state/cgact_vectors.rs"
+      ],
+      "status": "cross_file_only"
+    },
+    {
+      "confidence": "medium",
+      "cross_file_tests": [
+        "crates/yu-gfx/tests/state/cgact_vectors.rs::cgact_command_vectors_are_identical_on_the_game_build"
+      ],
+      "engine_bound_tests": [],
+      "evidence": "cgact_command_vectors_game_diff",
+      "evidence_files": [
+        "cgact_command_vectors_game_diff.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-gfx/tests/state/cgact_vectors.rs"
+      ],
+      "status": "cross_file_only"
+    },
+    {
+      "confidence": "high",
+      "cross_file_tests": [],
+      "engine_bound_tests": [
+        "crates/yu-gfx/tests/surface/cgact_evidence.rs::cgact_full_filter_vectors_accepted_pixels_identical_between_builds",
+        "crates/yu-gfx/tests/surface/cgact_evidence.rs::cgact_full_filter_vectors_evidence_matches_exact_kernels_sdk"
+      ],
+      "evidence": "cgact_full_filter_vectors",
+      "evidence_files": [
+        "cgact_full_filter_vectors.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-gfx/tests/surface/cgact_evidence.rs"
+      ],
+      "status": "engine_bound"
+    },
+    {
+      "confidence": "high",
+      "cross_file_tests": [],
+      "engine_bound_tests": [
+        "crates/yu-gfx/tests/surface/cgact_evidence.rs::cgact_full_filter_vectors_accepted_pixels_identical_between_builds",
+        "crates/yu-gfx/tests/surface/cgact_evidence.rs::cgact_full_filter_vectors_evidence_matches_exact_kernels_game"
+      ],
+      "evidence": "cgact_full_filter_vectors_game",
+      "evidence_files": [
+        "cgact_full_filter_vectors_game.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-gfx/tests/surface/cgact_evidence.rs"
+      ],
+      "status": "engine_bound"
+    },
+    {
+      "confidence": "high",
+      "cross_file_tests": [],
+      "engine_bound_tests": [
+        "crates/yu-gfx/tests/state/snapshot_index.rs::cgact_implicit_layers_match_the_engine"
+      ],
+      "evidence": "cgact_implicit_vectors",
+      "evidence_files": [
+        "cgact_implicit_vectors.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-gfx/tests/state/snapshot_index.rs"
+      ],
+      "status": "engine_bound"
+    },
+    {
+      "confidence": "high",
+      "cross_file_tests": [],
+      "engine_bound_tests": [
+        "crates/yu-gfx/tests/state/snapshot_index.rs::cgact_implicit_layers_match_the_engine"
+      ],
+      "evidence": "cgact_implicit_vectors_game",
+      "evidence_files": [
+        "cgact_implicit_vectors_game.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-gfx/tests/state/snapshot_index.rs"
+      ],
+      "status": "engine_bound"
+    },
+    {
+      "confidence": "high",
+      "cross_file_tests": [],
+      "engine_bound_tests": [
+        "crates/yu-gfx/tests/state/snapshot_index.rs::cgact_implicit_layers_match_the_engine"
+      ],
+      "evidence": "cgact_implicit_vectors_game_diff",
+      "evidence_files": [
+        "cgact_implicit_vectors_game_diff.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-gfx/tests/state/snapshot_index.rs"
+      ],
+      "status": "engine_bound"
+    },
+    {
+      "confidence": "high",
+      "cross_file_tests": [
+        "crates/yu-render/tests/soft/imageop/matrix.rs::cgact_matrix_vectors_are_identical_on_the_game_build"
+      ],
+      "engine_bound_tests": [
+        "crates/yu-render/tests/soft/imageop/matrix.rs::cgact_matrix_vectors_match_the_handler"
+      ],
+      "evidence": "cgact_matrix_vectors",
+      "evidence_files": [
+        "cgact_matrix_vectors.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-render/tests/soft/imageop/matrix.rs"
+      ],
+      "status": "engine_bound"
+    },
+    {
+      "confidence": "medium",
+      "cross_file_tests": [
+        "crates/yu-render/tests/soft/imageop/matrix.rs::cgact_matrix_vectors_are_identical_on_the_game_build"
+      ],
+      "engine_bound_tests": [],
+      "evidence": "cgact_matrix_vectors_game",
+      "evidence_files": [
+        "cgact_matrix_vectors_game.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-render/tests/soft/imageop/matrix.rs"
+      ],
+      "status": "cross_file_only"
+    },
+    {
+      "confidence": "medium",
+      "cross_file_tests": [
+        "crates/yu-render/tests/soft/imageop/matrix.rs::cgact_matrix_vectors_are_identical_on_the_game_build"
+      ],
+      "engine_bound_tests": [],
+      "evidence": "cgact_matrix_vectors_game_diff",
+      "evidence_files": [
+        "cgact_matrix_vectors_game_diff.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-render/tests/soft/imageop/matrix.rs"
+      ],
+      "status": "cross_file_only"
+    },
+    {
+      "confidence": "high",
+      "cross_file_tests": [],
+      "engine_bound_tests": [
+        "crates/yu-engine/tests/capture/cgact_filters.rs::cgact_pixels_match_0474_unicorn_vectors",
+        "crates/yu-engine/tests/capture/cgact_filters.rs::gpu_cgact_pixels_match_0474_unicorn_vectors",
+        "crates/yu-gfx/tests/surface/default_paths.rs::hundredth_starts_match_the_0474_worker"
+      ],
+      "evidence": "cgact_pixels",
+      "evidence_files": [
+        "cgact_pixels.tsv"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-engine/tests/capture/cgact_filters.rs",
+        "crates/yu-gfx/tests/surface/default_paths.rs"
+      ],
+      "status": "engine_bound"
+    },
+    {
+      "confidence": "high",
+      "cross_file_tests": [],
+      "engine_bound_tests": [
+        "crates/yu-gfx/tests/state/cgact_filter_bake.rs::cgact_survey_gfx_state_bake_matches_engine_pixels_and_flags",
+        "crates/yu-gfx/tests/surface/cgact_evidence.rs::cgact_subregion_survey_evidence_matches_exact_pixel_kernels_sdk",
+        "crates/yu-gfx/tests/surface/cgact_evidence.rs::cgact_subregion_survey_two_builds_are_pixel_identical"
+      ],
+      "evidence": "cgact_subregion_survey",
+      "evidence_files": [
+        "cgact_subregion_survey.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-gfx/tests/state/cgact_filter_bake.rs",
+        "crates/yu-gfx/tests/surface/cgact_evidence.rs"
+      ],
+      "status": "engine_bound"
+    },
+    {
+      "confidence": "high",
+      "cross_file_tests": [],
+      "engine_bound_tests": [
+        "crates/yu-gfx/tests/surface/cgact_evidence.rs::cgact_subregion_survey_evidence_matches_exact_pixel_kernels_game",
+        "crates/yu-gfx/tests/surface/cgact_evidence.rs::cgact_subregion_survey_two_builds_are_pixel_identical"
+      ],
+      "evidence": "cgact_subregion_survey_game",
+      "evidence_files": [
+        "cgact_subregion_survey_game.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-gfx/tests/surface/cgact_evidence.rs"
+      ],
+      "status": "engine_bound"
+    },
+    {
+      "confidence": "high",
+      "cross_file_tests": [],
+      "engine_bound_tests": [
+        "crates/yu-vm/tests/vm/corpus_expansion.rs::corpus_expansion_accounting_matches_replay_baseline_and_audit",
+        "crates/yu-vm/tests/vm/corpus_expansion.rs::corpus_expansion_pairs_are_keyword_valid_and_cross_build_identical"
+      ],
+      "evidence": "corpus_coverage_expansion",
+      "evidence_files": [
+        "corpus_coverage_expansion.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-vm/tests/vm/corpus_expansion.rs"
+      ],
+      "status": "engine_bound"
+    },
+    {
+      "confidence": "high",
+      "cross_file_tests": [],
+      "engine_bound_tests": [
+        "crates/yu-host/tests/corpus_replay_coverage.rs::corpus_replay_coverage_report_matches_recorded_counts",
+        "crates/yu-vm/tests/vm/corpus_expansion.rs::corpus_expansion_accounting_matches_replay_baseline_and_audit"
+      ],
+      "evidence": "corpus_replay_coverage",
+      "evidence_files": [
+        "corpus_replay_coverage.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-host/tests/corpus_replay_coverage.rs",
+        "crates/yu-vm/tests/vm/corpus_expansion.rs"
+      ],
+      "status": "engine_bound"
+    },
+    {
+      "confidence": "high",
+      "cross_file_tests": [],
+      "engine_bound_tests": [
+        "crates/yu-host/tests/corpus_replay_coverage.rs::corpus_replay_coverage_report_matches_recorded_counts"
+      ],
+      "evidence": "corpus_unreachable",
+      "evidence_files": [
+        "corpus_unreachable.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-host/tests/corpus_replay_coverage.rs"
+      ],
+      "status": "engine_bound"
+    },
+    {
+      "confidence": "medium",
+      "cross_file_tests": [
+        "crates/yu-gfx/tests/surface/game_blend.rs::row_kernel_matches_0474_compositor_rows"
+      ],
+      "engine_bound_tests": [],
+      "evidence": "cpu_blend_capture",
+      "evidence_files": [
+        "cpu_blend_capture.json",
+        "cpu_blend_capture.tsv"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-gfx/tests/surface/blend_row.rs",
+        "crates/yu-gfx/tests/surface/game_blend.rs"
+      ],
+      "status": "cross_file_only"
+    },
+    {
+      "confidence": "high",
+      "cross_file_tests": [
+        "crates/yu-engine/tests/capture/screen_scale.rs::gpu_normal_mmx_matches_game_capture_within_fixed_pipeline_rounding"
+      ],
+      "engine_bound_tests": [
+        "crates/yu-engine/tests/capture/matrix/multiply.rs::engine_row_matches_game_build_evidence",
+        "crates/yu-render/tests/soft/compositor_exact.rs::soft_draw_image_matches_game_compositor_capture_exactly"
+      ],
+      "evidence": "cpu_blend_capture_game",
+      "evidence_files": [
+        "cpu_blend_capture_game.json",
+        "cpu_blend_capture_game.tsv"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-engine/tests/capture/blend_pixels.rs",
+        "crates/yu-engine/tests/capture/matrix/multiply.rs",
+        "crates/yu-engine/tests/capture/screen_scale.rs",
+        "crates/yu-gfx/tests/surface/blend_row.rs",
+        "crates/yu-render/tests/soft/compositor_exact.rs"
+      ],
+      "status": "engine_bound"
+    },
+    {
+      "confidence": "high",
+      "cross_file_tests": [],
+      "engine_bound_tests": [
+        "crates/yu-gfx/tests/surface/blend_row.rs::blend_kernels_match_0474_compositor_grid"
+      ],
+      "evidence": "cpu_blend_grid",
+      "evidence_files": [
+        "cpu_blend_grid.json",
+        "cpu_blend_grid.tsv"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-gfx/tests/surface/blend_row.rs"
+      ],
+      "status": "engine_bound"
+    },
+    {
+      "confidence": "high",
+      "cross_file_tests": [],
+      "engine_bound_tests": [
+        "crates/yu-engine/tests/capture/matrix/multiply.rs::engine_row_matches_game_build_evidence",
+        "crates/yu-render/tests/soft/blend_normal.rs::draw_image_matches_game_build_compositor_grid"
+      ],
+      "evidence": "cpu_blend_grid_game",
+      "evidence_files": [
+        "cpu_blend_grid_game.json",
+        "cpu_blend_grid_game.tsv"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-engine/tests/capture/matrix/multiply.rs",
+        "crates/yu-gfx/tests/surface/blend_row.rs",
+        "crates/yu-render/tests/soft/blend_normal.rs"
+      ],
+      "status": "engine_bound"
+    },
+    {
+      "confidence": "medium",
+      "cross_file_tests": [],
+      "engine_bound_tests": [],
+      "evidence": "cpu_blend_grid_game_diff",
+      "evidence_files": [
+        "cpu_blend_grid_game_diff.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-gfx/tests/surface/blend_row.rs"
+      ],
+      "status": "cross_file_only"
+    },
+    {
+      "confidence": "high",
+      "cross_file_tests": [],
+      "engine_bound_tests": [
+        "crates/yu-engine/tests/capture/matrix/multiply.rs::engine_row_matches_game_build_evidence",
+        "crates/yu-gfx/tests/surface/blend_row.rs::game_build_blend_grids_match_the_kernels_and_the_sdk_run",
+        "crates/yu-render/tests/soft/blend_normal.rs::draw_image_matches_game_build_compositor_grid"
+      ],
+      "evidence": "cpu_blend_mm3_game",
+      "evidence_files": [
+        "cpu_blend_mm3_game.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-engine/tests/capture/matrix/multiply.rs",
+        "crates/yu-gfx/tests/surface/blend_row.rs",
+        "crates/yu-render/tests/soft/blend_normal.rs"
+      ],
+      "status": "engine_bound"
+    },
+    {
+      "confidence": "high",
+      "cross_file_tests": [],
+      "engine_bound_tests": [
+        "crates/yu-render/tests/wgpu/engine_row_wgsl.rs::wgsl_engine_row_matches_recorded_vectors_on_gpu",
+        "crates/yu-render/tests/wgpu/exact_composite_test.rs::wgpu_exact_compositor_matches_soft_draw_image_pixel_for_pixel"
+      ],
+      "evidence": "cpu_blend_mode_tables",
+      "evidence_files": [
+        "cpu_blend_mode_tables.bin",
+        "cpu_blend_mode_tables.json"
+      ],
+      "production_embeds_in": [
+        "crates/yu-gfx/src/surface/engine_row.rs",
+        "crates/yu-render/src/wgpu/exact_compose.rs"
+      ],
+      "rust_consumer_files": [
+        "crates/yu-gfx/src/surface/engine_row.rs",
+        "crates/yu-render/src/wgpu/exact_compose.rs",
+        "crates/yu-render/tests/wgpu/engine_row_wgsl.rs",
+        "crates/yu-render/tests/wgpu/exact_composite_test.rs"
+      ],
+      "status": "engine_bound"
+    },
+    {
+      "confidence": "medium",
+      "cross_file_tests": [
+        "crates/yu-gfx/tests/surface/game_blend.rs::row_kernel_matches_0474_compositor_rows"
+      ],
+      "engine_bound_tests": [],
+      "evidence": "cpu_blend_rows",
+      "evidence_files": [
+        "cpu_blend_rows.json",
+        "cpu_blend_rows.tsv"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-gfx/tests/surface/blend_row.rs",
+        "crates/yu-gfx/tests/surface/game_blend.rs",
+        "crates/yu-gfx/tests/surface/kernels.rs"
+      ],
+      "status": "cross_file_only"
+    },
+    {
+      "confidence": "high",
+      "cross_file_tests": [],
+      "engine_bound_tests": [
+        "crates/yu-engine/tests/capture/matrix/multiply.rs::engine_row_matches_game_build_evidence",
+        "crates/yu-render/tests/soft/compositor_exact.rs::soft_draw_image_matches_game_compositor_rows_exactly",
+        "crates/yu-render/tests/soft/odd_surfaces.rs::draw_image_matches_game_build_compositor_rows"
+      ],
+      "evidence": "cpu_blend_rows_game",
+      "evidence_files": [
+        "cpu_blend_rows_game.json",
+        "cpu_blend_rows_game.tsv"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-engine/tests/capture/matrix/multiply.rs",
+        "crates/yu-gfx/tests/surface/blend_row.rs",
+        "crates/yu-render/tests/soft/compositor_exact.rs",
+        "crates/yu-render/tests/soft/odd_surfaces.rs"
+      ],
+      "status": "engine_bound"
+    },
+    {
+      "confidence": "high",
+      "cross_file_tests": [],
+      "engine_bound_tests": [
+        "crates/yu-engine/tests/capture/cgact_transition.rs::gpu_cgact_transition_matches_0474_vectors",
+        "crates/yu-engine/tests/capture/cgact_transition.rs::soft_cgact_transition_matches_0474_vectors",
+        "crates/yu-render/tests/soft/imageop/blend_transition.rs::transition_matches_0474_handler_for_every_t"
+      ],
+      "evidence": "cpu_blend_transition",
+      "evidence_files": [
+        "cpu_blend_transition.json",
+        "cpu_blend_transition.tsv"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-engine/tests/capture/cgact_transition.rs",
+        "crates/yu-gfx/tests/surface/blend_row.rs",
+        "crates/yu-render/tests/soft/imageop/blend_transition.rs"
+      ],
+      "status": "engine_bound"
+    },
+    {
+      "confidence": "high",
+      "cross_file_tests": [],
+      "engine_bound_tests": [
+        "crates/yu-render/tests/soft/imageop/blend_transition.rs::transition_matches_game_build_handler_for_every_t"
+      ],
+      "evidence": "cpu_blend_transition_game",
+      "evidence_files": [
+        "cpu_blend_transition_game.json",
+        "cpu_blend_transition_game.tsv"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-gfx/tests/surface/blend_row.rs",
+        "crates/yu-render/tests/soft/imageop/blend_transition.rs"
+      ],
+      "status": "engine_bound"
+    },
+    {
+      "confidence": "high",
+      "cross_file_tests": [
+        "crates/yu-gfx/tests/surface/default_paths.rs::default_paths_are_identical_on_the_game_build"
+      ],
+      "engine_bound_tests": [
+        "crates/yu-gfx/tests/surface/sampled_kernels.rs::profiles_match_the_startup_kernel_selection"
+      ],
+      "evidence": "default_paths",
+      "evidence_files": [
+        "default_paths.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-gfx/tests/surface/default_paths.rs",
+        "crates/yu-gfx/tests/surface/sampled_kernels.rs"
+      ],
+      "status": "engine_bound"
+    },
+    {
+      "confidence": "medium",
+      "cross_file_tests": [
+        "crates/yu-gfx/tests/surface/default_paths.rs::default_paths_are_identical_on_the_game_build"
+      ],
+      "engine_bound_tests": [],
+      "evidence": "default_paths_game",
+      "evidence_files": [
+        "default_paths_game.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-gfx/tests/surface/default_paths.rs"
+      ],
+      "status": "cross_file_only"
+    },
+    {
+      "confidence": "medium",
+      "cross_file_tests": [
+        "crates/yu-gfx/tests/surface/default_paths.rs::default_paths_are_identical_on_the_game_build"
+      ],
+      "engine_bound_tests": [],
+      "evidence": "default_paths_game_diff",
+      "evidence_files": [
+        "default_paths_game_diff.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-gfx/tests/surface/default_paths.rs"
+      ],
+      "status": "cross_file_only"
+    },
+    {
+      "confidence": "high",
+      "cross_file_tests": [],
+      "engine_bound_tests": [
+        "crates/yu-gfx/tests/state/ea_lifecycle.rs::ea_lifecycle_matches_0474_vectors"
+      ],
+      "evidence": "ea_lifecycle_vectors",
+      "evidence_files": [
+        "ea_lifecycle_vectors.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-gfx/tests/state/ea_lifecycle.rs"
+      ],
+      "status": "engine_bound"
+    },
+    {
+      "confidence": "high",
+      "cross_file_tests": [],
+      "engine_bound_tests": [
+        "crates/yu-gfx/tests/state/ea_lifecycle.rs::ea_lifecycle_matches_0474_vectors"
+      ],
+      "evidence": "ea_lifecycle_vectors_game",
+      "evidence_files": [
+        "ea_lifecycle_vectors_game.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-gfx/tests/state/ea_lifecycle.rs"
+      ],
+      "status": "engine_bound"
+    },
+    {
+      "confidence": "medium",
+      "cross_file_tests": [],
+      "engine_bound_tests": [],
+      "evidence": "ea_lifecycle_vectors_game_diff",
+      "evidence_files": [
+        "ea_lifecycle_vectors_game_diff.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-gfx/tests/state/ea_lifecycle.rs"
+      ],
+      "status": "cross_file_only"
+    },
+    {
+      "confidence": "high",
+      "cross_file_tests": [],
+      "engine_bound_tests": [
+        "crates/yu-gfx/tests/state/ea_sequence.rs::ea_sequence_matches_0474_vectors",
+        "crates/yu-vm/tests/vm/handlers/window_ops.rs::cg_compound_operator_matrix_matches_0474"
+      ],
+      "evidence": "ea_sequence_vectors",
+      "evidence_files": [
+        "ea_sequence_vectors.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-gfx/tests/state/ea_sequence.rs",
+        "crates/yu-vm/tests/vm/handlers/window_ops.rs"
+      ],
+      "status": "engine_bound"
+    },
+    {
+      "confidence": "high",
+      "cross_file_tests": [],
+      "engine_bound_tests": [
+        "crates/yu-gfx/tests/state/ea_sequence.rs::ea_sequence_matches_0474_vectors"
+      ],
+      "evidence": "ea_sequence_vectors_game",
+      "evidence_files": [
+        "ea_sequence_vectors_game.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-gfx/tests/state/ea_sequence.rs"
+      ],
+      "status": "engine_bound"
+    },
+    {
+      "confidence": "high",
+      "cross_file_tests": [],
+      "engine_bound_tests": [
+        "crates/yu-gfx/tests/state/ea_sequence.rs::ea_sequence_matches_0474_vectors"
+      ],
+      "evidence": "ea_sequence_vectors_game_diff",
+      "evidence_files": [
+        "ea_sequence_vectors_game_diff.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-gfx/tests/state/ea_sequence.rs"
+      ],
+      "status": "engine_bound"
+    },
+    {
+      "confidence": "high",
+      "cross_file_tests": [],
+      "engine_bound_tests": [
+        "crates/yu-engine/tests/capture/matrix/canvas.rs::empty_canvas_composites_opaque_like_job_0x65",
+        "crates/yu-gfx/tests/state/empty_canvas.rs::empty_canvas_vectors_are_engine_job_0x65_on_both_builds"
+      ],
+      "evidence": "empty_canvas_flag_vectors",
+      "evidence_files": [
+        "empty_canvas_flag_vectors.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-engine/tests/capture/matrix/canvas.rs",
+        "crates/yu-gfx/tests/state/empty_canvas.rs"
+      ],
+      "status": "engine_bound"
+    },
+    {
+      "confidence": "high",
+      "cross_file_tests": [],
+      "engine_bound_tests": [
+        "crates/yu-engine/tests/capture/matrix/canvas.rs::empty_canvas_composites_opaque_like_job_0x65",
+        "crates/yu-gfx/tests/state/empty_canvas.rs::empty_canvas_vectors_are_engine_job_0x65_on_both_builds"
+      ],
+      "evidence": "empty_canvas_flag_vectors_game",
+      "evidence_files": [
+        "empty_canvas_flag_vectors_game.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-engine/tests/capture/matrix/canvas.rs",
+        "crates/yu-gfx/tests/state/empty_canvas.rs"
+      ],
+      "status": "engine_bound"
+    },
+    {
+      "confidence": "high",
+      "cross_file_tests": [],
+      "engine_bound_tests": [
+        "crates/yu-engine/tests/capture/matrix/canvas.rs::empty_canvas_composites_opaque_like_job_0x65",
+        "crates/yu-gfx/tests/state/empty_canvas.rs::empty_canvas_vectors_are_engine_job_0x65_on_both_builds"
+      ],
+      "evidence": "empty_canvas_flag_vectors_game_diff",
+      "evidence_files": [
+        "empty_canvas_flag_vectors_game_diff.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-engine/tests/capture/matrix/canvas.rs",
+        "crates/yu-gfx/tests/state/empty_canvas.rs"
+      ],
+      "status": "engine_bound"
+    },
+    {
+      "confidence": "high",
+      "cross_file_tests": [
+        "crates/yu-vm/tests/vm/handlers/if_break.rs::flow_command_vectors_are_identical_on_the_game_build"
+      ],
+      "engine_bound_tests": [
+        "crates/yu-vm/tests/vm/handlers/if_break.rs::if_break_and_continue_match_0474_flow_vectors",
+        "crates/yu-vm/tests/vm/plan_ops.rs::loop_limit_below_minus_one_runs_once_like_the_0474_loopend"
+      ],
+      "evidence": "flow_command_vectors",
+      "evidence_files": [
+        "flow_command_vectors.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-vm/tests/vm/handlers/if_break.rs",
+        "crates/yu-vm/tests/vm/plan_ops.rs"
+      ],
+      "status": "engine_bound"
+    },
+    {
+      "confidence": "medium",
+      "cross_file_tests": [
+        "crates/yu-vm/tests/vm/handlers/if_break.rs::flow_command_vectors_are_identical_on_the_game_build"
+      ],
+      "engine_bound_tests": [],
+      "evidence": "flow_command_vectors_game",
+      "evidence_files": [
+        "flow_command_vectors_game.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-vm/tests/vm/handlers/if_break.rs"
+      ],
+      "status": "cross_file_only"
+    },
+    {
+      "confidence": "medium",
+      "cross_file_tests": [
+        "crates/yu-vm/tests/vm/handlers/if_break.rs::flow_command_vectors_are_identical_on_the_game_build"
+      ],
+      "engine_bound_tests": [],
+      "evidence": "flow_command_vectors_game_diff",
+      "evidence_files": [
+        "flow_command_vectors_game_diff.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-vm/tests/vm/handlers/if_break.rs"
+      ],
+      "status": "cross_file_only"
+    },
+    {
+      "confidence": "high",
+      "cross_file_tests": [
+        "crates/yu-vm/tests/task/profile.rs::flow_sequence_vectors_are_identical_on_the_game_build"
+      ],
+      "engine_bound_tests": [
+        "crates/yu-vm/tests/task/profile.rs::pump_order_is_the_tail_to_head_walk_of_the_ascending_z_list"
+      ],
+      "evidence": "flow_sequence_vectors",
+      "evidence_files": [
+        "flow_sequence_vectors.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-vm/tests/task/profile.rs"
+      ],
+      "status": "engine_bound"
+    },
+    {
+      "confidence": "medium",
+      "cross_file_tests": [
+        "crates/yu-vm/tests/task/profile.rs::flow_sequence_vectors_are_identical_on_the_game_build"
+      ],
+      "engine_bound_tests": [],
+      "evidence": "flow_sequence_vectors_game",
+      "evidence_files": [
+        "flow_sequence_vectors_game.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-vm/tests/task/profile.rs"
+      ],
+      "status": "cross_file_only"
+    },
+    {
+      "confidence": "medium",
+      "cross_file_tests": [
+        "crates/yu-vm/tests/task/profile.rs::flow_sequence_vectors_are_identical_on_the_game_build"
+      ],
+      "engine_bound_tests": [],
+      "evidence": "flow_sequence_vectors_game_diff",
+      "evidence_files": [
+        "flow_sequence_vectors_game_diff.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-vm/tests/task/profile.rs"
+      ],
+      "status": "cross_file_only"
+    },
+    {
+      "confidence": "high",
+      "cross_file_tests": [],
+      "engine_bound_tests": [
+        "crates/yu-vm/tests/vm/handlers/math3d.rs::font_slot_and_text_output_mode_match_both_builds"
+      ],
+      "evidence": "font_slot_vectors",
+      "evidence_files": [
+        "font_slot_vectors.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-vm/tests/vm/handlers/math3d.rs"
+      ],
+      "status": "engine_bound"
+    },
+    {
+      "confidence": "high",
+      "cross_file_tests": [],
+      "engine_bound_tests": [
+        "crates/yu-vm/tests/vm/handlers/math3d.rs::font_slot_and_text_output_mode_match_both_builds"
+      ],
+      "evidence": "font_slot_vectors_game",
+      "evidence_files": [
+        "font_slot_vectors_game.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-vm/tests/vm/handlers/math3d.rs"
+      ],
+      "status": "engine_bound"
+    },
+    {
+      "confidence": "medium",
+      "cross_file_tests": [],
+      "engine_bound_tests": [],
+      "evidence": "font_slot_vectors_game_diff",
+      "evidence_files": [
+        "font_slot_vectors_game_diff.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-vm/tests/vm/handlers/math3d.rs"
+      ],
+      "status": "cross_file_only"
+    },
+    {
+      "confidence": "high",
+      "cross_file_tests": [],
+      "engine_bound_tests": [
+        "crates/yu-gfx/tests/state/load_image.rs::group_canvas_history_vectors_match_the_game_build"
+      ],
+      "evidence": "group_canvas_history_vectors",
+      "evidence_files": [
+        "group_canvas_history_vectors.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-gfx/tests/state/load_image.rs"
+      ],
+      "status": "engine_bound"
+    },
+    {
+      "confidence": "high",
+      "cross_file_tests": [],
+      "engine_bound_tests": [
+        "crates/yu-gfx/tests/state/load_image.rs::group_canvas_history_vectors_match_the_game_build"
+      ],
+      "evidence": "group_canvas_history_vectors_game",
+      "evidence_files": [
+        "group_canvas_history_vectors_game.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-gfx/tests/state/load_image.rs"
+      ],
+      "status": "engine_bound"
+    },
+    {
+      "confidence": "high",
+      "cross_file_tests": [],
+      "engine_bound_tests": [
+        "crates/yu-gfx/tests/state/load_image.rs::group_canvas_history_vectors_match_the_game_build"
+      ],
+      "evidence": "group_canvas_history_vectors_game_diff",
+      "evidence_files": [
+        "group_canvas_history_vectors_game_diff.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-gfx/tests/state/load_image.rs"
+      ],
+      "status": "engine_bound"
+    },
+    {
+      "confidence": "high",
+      "cross_file_tests": [
+        "crates/yu-model/tests/input/frame_counter.rs::input_loop_vectors_are_identical_on_the_game_build"
+      ],
+      "engine_bound_tests": [
+        "crates/yu-model/tests/input/frame_counter.rs::counter_producers_and_writes_match_0474_vectors"
+      ],
+      "evidence": "input_loop_vectors",
+      "evidence_files": [
+        "input_loop_vectors.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-model/tests/input/frame_counter.rs"
+      ],
+      "status": "engine_bound"
+    },
+    {
+      "confidence": "medium",
+      "cross_file_tests": [
+        "crates/yu-model/tests/input/frame_counter.rs::input_loop_vectors_are_identical_on_the_game_build"
+      ],
+      "engine_bound_tests": [],
+      "evidence": "input_loop_vectors_game",
+      "evidence_files": [
+        "input_loop_vectors_game.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-model/tests/input/frame_counter.rs"
+      ],
+      "status": "cross_file_only"
+    },
+    {
+      "confidence": "medium",
+      "cross_file_tests": [
+        "crates/yu-model/tests/input/frame_counter.rs::input_loop_vectors_are_identical_on_the_game_build"
+      ],
+      "engine_bound_tests": [],
+      "evidence": "input_loop_vectors_game_diff",
+      "evidence_files": [
+        "input_loop_vectors_game_diff.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-model/tests/input/frame_counter.rs"
+      ],
+      "status": "cross_file_only"
+    },
+    {
+      "confidence": "high",
+      "cross_file_tests": [
+        "crates/yu-model/tests/input/frame_counter.rs::let_command_vectors_are_identical_on_the_game_build"
+      ],
+      "engine_bound_tests": [
+        "crates/yu-model/tests/input/frame_counter.rs::let_command_vectors_match_0474_stores"
+      ],
+      "evidence": "let_command_vectors",
+      "evidence_files": [
+        "let_command_vectors.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-model/tests/input/frame_counter.rs"
+      ],
+      "status": "engine_bound"
+    },
+    {
+      "confidence": "medium",
+      "cross_file_tests": [
+        "crates/yu-model/tests/input/frame_counter.rs::let_command_vectors_are_identical_on_the_game_build"
+      ],
+      "engine_bound_tests": [],
+      "evidence": "let_command_vectors_game",
+      "evidence_files": [
+        "let_command_vectors_game.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-model/tests/input/frame_counter.rs"
+      ],
+      "status": "cross_file_only"
+    },
+    {
+      "confidence": "medium",
+      "cross_file_tests": [
+        "crates/yu-model/tests/input/frame_counter.rs::let_command_vectors_are_identical_on_the_game_build"
+      ],
+      "engine_bound_tests": [],
+      "evidence": "let_command_vectors_game_diff",
+      "evidence_files": [
+        "let_command_vectors_game_diff.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-model/tests/input/frame_counter.rs"
+      ],
+      "status": "cross_file_only"
+    },
+    {
+      "confidence": "high",
+      "cross_file_tests": [
+        "crates/yu-gfx/tests/state/load_image.rs::load_command_vectors_are_identical_on_the_game_build"
+      ],
+      "engine_bound_tests": [
+        "crates/yu-gfx/tests/state/load_image.rs::load_image_layer_matches_0474_vectors"
+      ],
+      "evidence": "load_command_vectors",
+      "evidence_files": [
+        "load_command_vectors.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-gfx/tests/state/load_image.rs"
+      ],
+      "status": "engine_bound"
+    },
+    {
+      "confidence": "medium",
+      "cross_file_tests": [
+        "crates/yu-gfx/tests/state/load_image.rs::load_command_vectors_are_identical_on_the_game_build"
+      ],
+      "engine_bound_tests": [],
+      "evidence": "load_command_vectors_game",
+      "evidence_files": [
+        "load_command_vectors_game.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-gfx/tests/state/load_image.rs"
+      ],
+      "status": "cross_file_only"
+    },
+    {
+      "confidence": "medium",
+      "cross_file_tests": [
+        "crates/yu-gfx/tests/state/load_image.rs::load_command_vectors_are_identical_on_the_game_build"
+      ],
+      "engine_bound_tests": [],
+      "evidence": "load_command_vectors_game_diff",
+      "evidence_files": [
+        "load_command_vectors_game_diff.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-gfx/tests/state/load_image.rs"
+      ],
+      "status": "cross_file_only"
+    },
+    {
+      "confidence": "high",
+      "cross_file_tests": [
+        "crates/yu-gfx/tests/surface/merge.rs::merge_copy_vectors_are_identical_on_the_game_build"
+      ],
+      "engine_bound_tests": [
+        "crates/yu-gfx/tests/state/copy2.rs::copy2_freezes_the_copy_independently_of_the_source",
+        "crates/yu-gfx/tests/surface/merge.rs::merge2_region_and_dual_alpha_match_the_handler_vectors"
+      ],
+      "evidence": "merge_copy_vectors",
+      "evidence_files": [
+        "merge_copy_vectors.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-gfx/tests/state/copy2.rs",
+        "crates/yu-gfx/tests/surface/merge.rs"
+      ],
+      "status": "engine_bound"
+    },
+    {
+      "confidence": "medium",
+      "cross_file_tests": [
+        "crates/yu-gfx/tests/surface/merge.rs::merge_copy_vectors_are_identical_on_the_game_build"
+      ],
+      "engine_bound_tests": [],
+      "evidence": "merge_copy_vectors_game",
+      "evidence_files": [
+        "merge_copy_vectors_game.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-gfx/tests/surface/merge.rs"
+      ],
+      "status": "cross_file_only"
+    },
+    {
+      "confidence": "medium",
+      "cross_file_tests": [
+        "crates/yu-gfx/tests/surface/merge.rs::merge_copy_vectors_are_identical_on_the_game_build"
+      ],
+      "engine_bound_tests": [],
+      "evidence": "merge_copy_vectors_game_diff",
+      "evidence_files": [
+        "merge_copy_vectors_game_diff.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-gfx/tests/surface/merge.rs"
+      ],
+      "status": "cross_file_only"
+    },
+    {
+      "confidence": "high",
+      "cross_file_tests": [],
+      "engine_bound_tests": [
+        "crates/yu-gfx/tests/surface/merge.rs::matches_22540_unicorn_vectors"
+      ],
+      "evidence": "merge_golden_full",
+      "evidence_files": [
+        "merge_golden_full.tsv"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-engine/tests/capture/matrix/merge.rs",
+        "crates/yu-gfx/tests/surface/merge.rs"
+      ],
+      "status": "engine_bound"
+    },
+    {
+      "confidence": "high",
+      "cross_file_tests": [],
+      "engine_bound_tests": [
+        "crates/yu-engine/tests/capture/matrix/merge.rs::direct_dual_alpha_probe_is_not_the_opaque_source_dispatch",
+        "crates/yu-gfx/tests/surface/merge.rs::overflow_vectors_match_the_reachable_kernels"
+      ],
+      "evidence": "merge_overflow_vectors",
+      "evidence_files": [
+        "merge_overflow_vectors.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-engine/tests/capture/matrix/merge.rs",
+        "crates/yu-gfx/tests/surface/merge.rs"
+      ],
+      "status": "engine_bound"
+    },
+    {
+      "confidence": "high",
+      "cross_file_tests": [
+        "crates/yu-vm/tests/vm/handlers/if_break.rs::arg_range_vectors_are_identical_on_the_game_build"
+      ],
+      "engine_bound_tests": [
+        "crates/yu-gfx/tests/state/cgact_filter_bake.rs::cgact_frontend_set_ranges_and_flags_match_recorded_probes",
+        "crates/yu-gfx/tests/state/float_keyword.rs::float_typed_integer_keywords_truncate_toward_zero",
+        "crates/yu-model/tests/tables/range_checks.rs::p0_arg_range_recorded_cases_match_engine_codes_where_decoder_rejects",
+        "crates/yu-vm/tests/vm/handlers/if_break.rs::wait_outcome_matches_the_0474_handler_returns"
+      ],
+      "evidence": "p0_arg_range_vectors",
+      "evidence_files": [
+        "p0_arg_range_vectors.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-gfx/tests/state/cgact_filter_bake.rs",
+        "crates/yu-gfx/tests/state/float_keyword.rs",
+        "crates/yu-model/tests/tables/range_checks.rs",
+        "crates/yu-vm/tests/vm/handlers/if_break.rs"
+      ],
+      "status": "engine_bound"
+    },
+    {
+      "confidence": "medium",
+      "cross_file_tests": [
+        "crates/yu-vm/tests/vm/handlers/if_break.rs::arg_range_vectors_are_identical_on_the_game_build"
+      ],
+      "engine_bound_tests": [],
+      "evidence": "p0_arg_range_vectors_game",
+      "evidence_files": [
+        "p0_arg_range_vectors_game.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-vm/tests/vm/handlers/if_break.rs"
+      ],
+      "status": "cross_file_only"
+    },
+    {
+      "confidence": "medium",
+      "cross_file_tests": [
+        "crates/yu-vm/tests/vm/handlers/if_break.rs::arg_range_vectors_are_identical_on_the_game_build"
+      ],
+      "engine_bound_tests": [],
+      "evidence": "p0_arg_range_vectors_game_diff",
+      "evidence_files": [
+        "p0_arg_range_vectors_game_diff.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-vm/tests/vm/handlers/if_break.rs"
+      ],
+      "status": "cross_file_only"
+    },
+    {
+      "confidence": "high",
+      "cross_file_tests": [
+        "crates/yu-gfx/tests/state/cginfo.rs::cginfo_vectors_are_identical_on_the_game_build"
+      ],
+      "engine_bound_tests": [
+        "crates/yu-gfx/tests/state/cginfo.rs::cginfo_onmouse_accumulates_group_offset_checks_window_bounds_and_packs_rrggbb"
+      ],
+      "evidence": "p0_cginfo_vectors",
+      "evidence_files": [
+        "p0_cginfo_vectors.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-gfx/tests/state/cginfo.rs"
+      ],
+      "status": "engine_bound"
+    },
+    {
+      "confidence": "medium",
+      "cross_file_tests": [
+        "crates/yu-gfx/tests/state/cginfo.rs::cginfo_vectors_are_identical_on_the_game_build"
+      ],
+      "engine_bound_tests": [],
+      "evidence": "p0_cginfo_vectors_game",
+      "evidence_files": [
+        "p0_cginfo_vectors_game.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-gfx/tests/state/cginfo.rs"
+      ],
+      "status": "cross_file_only"
+    },
+    {
+      "confidence": "medium",
+      "cross_file_tests": [
+        "crates/yu-gfx/tests/state/cginfo.rs::cginfo_vectors_are_identical_on_the_game_build"
+      ],
+      "engine_bound_tests": [],
+      "evidence": "p0_cginfo_vectors_game_diff",
+      "evidence_files": [
+        "p0_cginfo_vectors_game_diff.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-gfx/tests/state/cginfo.rs"
+      ],
+      "status": "cross_file_only"
+    },
+    {
+      "confidence": "high",
+      "cross_file_tests": [
+        "crates/yu-vm/tests/dialog.rs::dialog_underscore_vectors_are_identical_on_the_game_build"
+      ],
+      "engine_bound_tests": [
+        "crates/yu-model/tests/text/out_fold.rs::text_out_fold_and_limits_match_0474_vectors",
+        "crates/yu-vm/tests/dialog.rs::messagebox_flags_and_let_values_match_0474"
+      ],
+      "evidence": "p0_dialog_underscore_vectors",
+      "evidence_files": [
+        "p0_dialog_underscore_vectors.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-model/tests/text/out_fold.rs",
+        "crates/yu-vm/tests/dialog.rs"
+      ],
+      "status": "engine_bound"
+    },
+    {
+      "confidence": "medium",
+      "cross_file_tests": [
+        "crates/yu-vm/tests/dialog.rs::dialog_underscore_vectors_are_identical_on_the_game_build"
+      ],
+      "engine_bound_tests": [],
+      "evidence": "p0_dialog_underscore_vectors_game",
+      "evidence_files": [
+        "p0_dialog_underscore_vectors_game.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-vm/tests/dialog.rs"
+      ],
+      "status": "cross_file_only"
+    },
+    {
+      "confidence": "medium",
+      "cross_file_tests": [
+        "crates/yu-vm/tests/dialog.rs::dialog_underscore_vectors_are_identical_on_the_game_build"
+      ],
+      "engine_bound_tests": [],
+      "evidence": "p0_dialog_underscore_vectors_game_diff",
+      "evidence_files": [
+        "p0_dialog_underscore_vectors_game_diff.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-vm/tests/dialog.rs"
+      ],
+      "status": "cross_file_only"
+    },
+    {
+      "confidence": "high",
+      "cross_file_tests": [
+        "crates/yu-vm/tests/vm/handlers/csv_parse.rs::flow_let_ops_vectors_are_identical_on_the_game_build"
+      ],
+      "engine_bound_tests": [
+        "crates/yu-vm/tests/vm/handlers/csv_parse.rs::let_compound_ops_match_the_0474_operator_table"
+      ],
+      "evidence": "p0_flow_let_ops_vectors",
+      "evidence_files": [
+        "p0_flow_let_ops_vectors.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-vm/tests/vm/handlers/csv_parse.rs"
+      ],
+      "status": "engine_bound"
+    },
+    {
+      "confidence": "medium",
+      "cross_file_tests": [
+        "crates/yu-vm/tests/vm/handlers/csv_parse.rs::flow_let_ops_vectors_are_identical_on_the_game_build"
+      ],
+      "engine_bound_tests": [],
+      "evidence": "p0_flow_let_ops_vectors_game",
+      "evidence_files": [
+        "p0_flow_let_ops_vectors_game.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-vm/tests/vm/handlers/csv_parse.rs"
+      ],
+      "status": "cross_file_only"
+    },
+    {
+      "confidence": "medium",
+      "cross_file_tests": [
+        "crates/yu-vm/tests/vm/handlers/csv_parse.rs::flow_let_ops_vectors_are_identical_on_the_game_build"
+      ],
+      "engine_bound_tests": [],
+      "evidence": "p0_flow_let_ops_vectors_game_diff",
+      "evidence_files": [
+        "p0_flow_let_ops_vectors_game_diff.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-vm/tests/vm/handlers/csv_parse.rs"
+      ],
+      "status": "cross_file_only"
+    },
+    {
+      "confidence": "high",
+      "cross_file_tests": [],
+      "engine_bound_tests": [
+        "crates/yu-model/tests/expr/arithmetic_matches_manual.rs::game_build_float_evaluator_and_rotation_kernel_match_the_sdk_under_every_control_word"
+      ],
+      "evidence": "p0_fpcw_game",
+      "evidence_files": [
+        "p0_fpcw_game.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-model/tests/expr/arithmetic_matches_manual.rs"
+      ],
+      "status": "engine_bound"
+    },
+    {
+      "confidence": "high",
+      "cross_file_tests": [],
+      "engine_bound_tests": [
+        "crates/yu-model/tests/expr/arithmetic_matches_manual.rs::game_build_float_evaluator_and_rotation_kernel_match_the_sdk_under_every_control_word"
+      ],
+      "evidence": "p0_fpcw_game_diff",
+      "evidence_files": [
+        "p0_fpcw_game_diff.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-model/tests/expr/arithmetic_matches_manual.rs"
+      ],
+      "status": "engine_bound"
+    },
+    {
+      "confidence": "high",
+      "cross_file_tests": [],
+      "engine_bound_tests": [
+        "crates/yu-gfx/tests/surface/rotation.rs::rotation_4x4_45_under_crt_word_matches_fpcw_vector",
+        "crates/yu-model/tests/expr/arithmetic_matches_manual.rs::float_packets_match_the_real_evaluator_under_the_crt_control_word",
+        "crates/yu-model/tests/expr/arithmetic_matches_manual.rs::game_build_float_evaluator_and_rotation_kernel_match_the_sdk_under_every_control_word"
+      ],
+      "evidence": "p0_fpcw_vectors",
+      "evidence_files": [
+        "p0_fpcw_vectors.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-gfx/tests/surface/rotation.rs",
+        "crates/yu-model/tests/expr/arithmetic_matches_manual.rs"
+      ],
+      "status": "engine_bound"
+    },
+    {
+      "confidence": "high",
+      "cross_file_tests": [],
+      "engine_bound_tests": [
+        "crates/yu-model/tests/value/trunc.rs::redeclaration_rewrites_type_clears_dims_and_applies_set_per_the_handlers",
+        "crates/yu-render/tests/core/texture/normalise.rs::transparent_pixels_normalise_to_grey_128_like_the_engine"
+      ],
+      "evidence": "p0_redeclare_vectors",
+      "evidence_files": [
+        "p0_redeclare_vectors.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-model/tests/value/trunc.rs",
+        "crates/yu-render/tests/core/texture/normalise.rs"
+      ],
+      "status": "engine_bound"
+    },
+    {
+      "confidence": "high",
+      "cross_file_tests": [],
+      "engine_bound_tests": [
+        "crates/yu-model/tests/value/trunc.rs::redeclaration_rewrites_type_clears_dims_and_applies_set_per_the_handlers",
+        "crates/yu-render/tests/core/texture/normalise.rs::transparent_pixels_normalise_to_grey_128_like_the_engine"
+      ],
+      "evidence": "p0_redeclare_vectors_game",
+      "evidence_files": [
+        "p0_redeclare_vectors_game.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-model/tests/value/trunc.rs",
+        "crates/yu-render/tests/core/texture/normalise.rs"
+      ],
+      "status": "engine_bound"
+    },
+    {
+      "confidence": "high",
+      "cross_file_tests": [],
+      "engine_bound_tests": [
+        "crates/yu-model/tests/value/trunc.rs::redeclaration_rewrites_type_clears_dims_and_applies_set_per_the_handlers"
+      ],
+      "evidence": "p0_redeclare_vectors_game_diff",
+      "evidence_files": [
+        "p0_redeclare_vectors_game_diff.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-model/tests/value/trunc.rs"
+      ],
+      "status": "engine_bound"
+    },
+    {
+      "confidence": "high",
+      "cross_file_tests": [
+        "crates/yu-render/tests/soft/tone.rs::tone_kernel_vectors_are_identical_on_the_game_build"
+      ],
+      "engine_bound_tests": [
+        "crates/yu-render/tests/soft/imageop/extent.rs::meido_matches_0474_unicorn_vectors",
+        "crates/yu-render/tests/soft/tone.rs::saido_matches_0474_real_kernel_vectors"
+      ],
+      "evidence": "p0_tone_kernel_vectors",
+      "evidence_files": [
+        "p0_tone_kernel_vectors.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-render/tests/soft/imageop/extent.rs",
+        "crates/yu-render/tests/soft/tone.rs"
+      ],
+      "status": "engine_bound"
+    },
+    {
+      "confidence": "medium",
+      "cross_file_tests": [
+        "crates/yu-render/tests/soft/tone.rs::tone_kernel_vectors_are_identical_on_the_game_build"
+      ],
+      "engine_bound_tests": [],
+      "evidence": "p0_tone_kernel_vectors_game",
+      "evidence_files": [
+        "p0_tone_kernel_vectors_game.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-render/tests/soft/tone.rs"
+      ],
+      "status": "cross_file_only"
+    },
+    {
+      "confidence": "medium",
+      "cross_file_tests": [
+        "crates/yu-render/tests/soft/tone.rs::tone_kernel_vectors_are_identical_on_the_game_build"
+      ],
+      "engine_bound_tests": [],
+      "evidence": "p0_tone_kernel_vectors_game_diff",
+      "evidence_files": [
+        "p0_tone_kernel_vectors_game_diff.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-render/tests/soft/tone.rs"
+      ],
+      "status": "cross_file_only"
+    },
+    {
+      "confidence": "medium",
+      "cross_file_tests": [],
+      "engine_bound_tests": [],
+      "evidence": "p0_transition2_vectors",
+      "evidence_files": [
+        "p0_transition2_vectors.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-render/tests/soft/imageop/transition2.rs"
+      ],
+      "status": "cross_file_only"
+    },
+    {
+      "confidence": "medium",
+      "cross_file_tests": [],
+      "engine_bound_tests": [],
+      "evidence": "p0_transition2_vectors_game",
+      "evidence_files": [
+        "p0_transition2_vectors_game.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-render/tests/soft/imageop/transition2.rs"
+      ],
+      "status": "cross_file_only"
+    },
+    {
+      "confidence": "medium",
+      "cross_file_tests": [],
+      "engine_bound_tests": [],
+      "evidence": "p0_transition2_vectors_game_diff",
+      "evidence_files": [
+        "p0_transition2_vectors_game_diff.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-render/tests/soft/imageop/transition2.rs"
+      ],
+      "status": "cross_file_only"
+    },
+    {
+      "confidence": "high",
+      "cross_file_tests": [
+        "crates/yu-gfx/tests/layer/mask_transition.rs::transition_mask_vectors_are_identical_on_the_game_build"
+      ],
+      "engine_bound_tests": [
+        "crates/yu-gfx/tests/layer/mask_transition.rs::transition_mask_lut_and_pixels_match_0474",
+        "crates/yu-gfx/tests/surface/row_kernel_evidence.rs::masked_row_kernel_matches_p0_transition_mask_vectors_and_lut_samples",
+        "crates/yu-render/tests/soft/mask_transition.rs::transition_mask_channel_reads_match_the_masked_jobs"
+      ],
+      "evidence": "p0_transition_mask_vectors",
+      "evidence_files": [
+        "p0_transition_mask_vectors.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-gfx/tests/layer/mask_transition.rs",
+        "crates/yu-gfx/tests/surface/row_kernel_evidence.rs",
+        "crates/yu-render/tests/soft/mask_transition.rs"
+      ],
+      "status": "engine_bound"
+    },
+    {
+      "confidence": "high",
+      "cross_file_tests": [
+        "crates/yu-gfx/tests/layer/mask_transition.rs::transition_mask_vectors_are_identical_on_the_game_build"
+      ],
+      "engine_bound_tests": [
+        "crates/yu-gfx/tests/layer/mask_transition.rs::mask_transition_normal_matches_kernel_edges_evidence"
+      ],
+      "evidence": "p0_transition_mask_vectors_game",
+      "evidence_files": [
+        "p0_transition_mask_vectors_game.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-gfx/tests/layer/mask_transition.rs"
+      ],
+      "status": "engine_bound"
+    },
+    {
+      "confidence": "medium",
+      "cross_file_tests": [
+        "crates/yu-gfx/tests/layer/mask_transition.rs::transition_mask_vectors_are_identical_on_the_game_build"
+      ],
+      "engine_bound_tests": [],
+      "evidence": "p0_transition_mask_vectors_game_diff",
+      "evidence_files": [
+        "p0_transition_mask_vectors_game_diff.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-gfx/tests/layer/mask_transition.rs"
+      ],
+      "status": "cross_file_only"
+    },
+    {
+      "confidence": "high",
+      "cross_file_tests": [
+        "crates/yu-gfx/tests/state/window.rs::window_and_windowinfo_are_identical_on_the_game_build"
+      ],
+      "engine_bound_tests": [
+        "crates/yu-gfx/tests/state/window.rs::window_and_windowinfo_match_0474_unicorn_vectors"
+      ],
+      "evidence": "p0_window_vectors",
+      "evidence_files": [
+        "p0_window_vectors.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-gfx/tests/state/window.rs"
+      ],
+      "status": "engine_bound"
+    },
+    {
+      "confidence": "medium",
+      "cross_file_tests": [
+        "crates/yu-gfx/tests/state/window.rs::window_and_windowinfo_are_identical_on_the_game_build"
+      ],
+      "engine_bound_tests": [],
+      "evidence": "p0_window_vectors_game",
+      "evidence_files": [
+        "p0_window_vectors_game.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-gfx/tests/state/window.rs"
+      ],
+      "status": "cross_file_only"
+    },
+    {
+      "confidence": "medium",
+      "cross_file_tests": [
+        "crates/yu-gfx/tests/state/window.rs::window_and_windowinfo_are_identical_on_the_game_build"
+      ],
+      "engine_bound_tests": [],
+      "evidence": "p0_window_vectors_game_diff",
+      "evidence_files": [
+        "p0_window_vectors_game_diff.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-gfx/tests/state/window.rs"
+      ],
+      "status": "cross_file_only"
+    },
+    {
+      "confidence": "high",
+      "cross_file_tests": [],
+      "engine_bound_tests": [
+        "crates/yu-gfx/tests/surface/game_blend.rs::game_build_blend_modes_match_the_kernels_and_the_sdk_run",
+        "crates/yu-vm/tests/vm/handlers/csv_parse.rs::math3d_project_matches_euphoria_hd_unicorn_vectors"
+      ],
+      "evidence": "p1_math3d_and_blends_vectors",
+      "evidence_files": [
+        "p1_math3d_and_blends_vectors.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-gfx/tests/surface/game_blend.rs",
+        "crates/yu-vm/tests/vm/handlers/csv_parse.rs"
+      ],
+      "status": "engine_bound"
+    },
+    {
+      "confidence": "high",
+      "cross_file_tests": [],
+      "engine_bound_tests": [
+        "crates/yu-gfx/tests/surface/game_blend.rs::game_build_blend_modes_match_the_kernels_and_the_sdk_run"
+      ],
+      "evidence": "p1_math3d_and_blends_vectors_game",
+      "evidence_files": [
+        "p1_math3d_and_blends_vectors_game.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-gfx/tests/surface/game_blend.rs"
+      ],
+      "status": "engine_bound"
+    },
+    {
+      "confidence": "high",
+      "cross_file_tests": [],
+      "engine_bound_tests": [
+        "crates/yu-gfx/tests/surface/game_blend.rs::game_build_blend_modes_match_the_kernels_and_the_sdk_run"
+      ],
+      "evidence": "p1_math3d_and_blends_vectors_game_diff",
+      "evidence_files": [
+        "p1_math3d_and_blends_vectors_game_diff.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-gfx/tests/surface/game_blend.rs"
+      ],
+      "status": "engine_bound"
+    },
+    {
+      "confidence": "high",
+      "cross_file_tests": [
+        "crates/yu-model/tests/value/fingerprint.rs::var_save_vectors_are_identical_on_the_game_build"
+      ],
+      "engine_bound_tests": [
+        "crates/yu-model/tests/value/fingerprint.rs::dimsize_grow_zero_fills_and_shrink_truncates_per_0474",
+        "crates/yu-model/tests/value/fingerprint.rs::push_pop_shift_and_zero_the_endpoint_per_0474"
+      ],
+      "evidence": "p1_var_save_vectors",
+      "evidence_files": [
+        "p1_var_save_vectors.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-model/tests/value/fingerprint.rs"
+      ],
+      "status": "engine_bound"
+    },
+    {
+      "confidence": "medium",
+      "cross_file_tests": [
+        "crates/yu-model/tests/value/fingerprint.rs::var_save_vectors_are_identical_on_the_game_build"
+      ],
+      "engine_bound_tests": [],
+      "evidence": "p1_var_save_vectors_game",
+      "evidence_files": [
+        "p1_var_save_vectors_game.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-model/tests/value/fingerprint.rs"
+      ],
+      "status": "cross_file_only"
+    },
+    {
+      "confidence": "medium",
+      "cross_file_tests": [
+        "crates/yu-model/tests/value/fingerprint.rs::var_save_vectors_are_identical_on_the_game_build"
+      ],
+      "engine_bound_tests": [],
+      "evidence": "p1_var_save_vectors_game_diff",
+      "evidence_files": [
+        "p1_var_save_vectors_game_diff.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-model/tests/value/fingerprint.rs"
+      ],
+      "status": "cross_file_only"
+    },
+    {
+      "confidence": "high",
+      "cross_file_tests": [],
+      "engine_bound_tests": [
+        "crates/yu-gfx/tests/state/fontinfo.rs::fontinfo_and_windowinfo_match_0474_vectors",
+        "crates/yu-vm/tests/rng.rs::math_functions_and_rnd_match_0474_vectors",
+        "crates/yu-vm/tests/vm/handlers/math3d.rs::game_build_math3d_difference_is_the_1_28_position_scale"
+      ],
+      "evidence": "p1_word_font_math_win_vectors",
+      "evidence_files": [
+        "p1_word_font_math_win_vectors.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-gfx/tests/state/fontinfo.rs",
+        "crates/yu-vm/tests/rng.rs",
+        "crates/yu-vm/tests/vm/handlers/math3d.rs"
+      ],
+      "status": "engine_bound"
+    },
+    {
+      "confidence": "high",
+      "cross_file_tests": [],
+      "engine_bound_tests": [
+        "crates/yu-vm/tests/vm/handlers/math3d.rs::game_build_math3d_difference_is_the_1_28_position_scale"
+      ],
+      "evidence": "p1_word_font_math_win_vectors_game",
+      "evidence_files": [
+        "p1_word_font_math_win_vectors_game.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-vm/tests/vm/handlers/math3d.rs"
+      ],
+      "status": "engine_bound"
+    },
+    {
+      "confidence": "high",
+      "cross_file_tests": [],
+      "engine_bound_tests": [
+        "crates/yu-vm/tests/vm/handlers/math3d.rs::game_build_math3d_difference_is_the_1_28_position_scale"
+      ],
+      "evidence": "p1_word_font_math_win_vectors_game_diff",
+      "evidence_files": [
+        "p1_word_font_math_win_vectors_game_diff.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-vm/tests/vm/handlers/math3d.rs"
+      ],
+      "status": "engine_bound"
+    },
+    {
+      "confidence": "high",
+      "cross_file_tests": [
+        "crates/yu-model/tests/input/mouse_parity.rs::mouse_vectors_are_identical_on_the_game_build"
+      ],
+      "engine_bound_tests": [
+        "crates/yu-host/tests/input/pointer.rs::frame_loop_cursor_vectors_drive_cursor_frame",
+        "crates/yu-model/tests/input/mouse_keywords.rs::mouse_keyword_vectors_drive_apply_mouse"
+      ],
+      "evidence": "p2_mouse_vectors",
+      "evidence_files": [
+        "p2_mouse_vectors.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-host/tests/input/pointer.rs",
+        "crates/yu-model/tests/input/mouse_keywords.rs",
+        "crates/yu-model/tests/input/mouse_parity.rs"
+      ],
+      "status": "engine_bound"
+    },
+    {
+      "confidence": "medium",
+      "cross_file_tests": [
+        "crates/yu-model/tests/input/mouse_parity.rs::mouse_vectors_are_identical_on_the_game_build"
+      ],
+      "engine_bound_tests": [],
+      "evidence": "p2_mouse_vectors_game",
+      "evidence_files": [
+        "p2_mouse_vectors_game.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-model/tests/input/mouse_parity.rs"
+      ],
+      "status": "cross_file_only"
+    },
+    {
+      "confidence": "medium",
+      "cross_file_tests": [
+        "crates/yu-model/tests/input/mouse_parity.rs::mouse_vectors_are_identical_on_the_game_build"
+      ],
+      "engine_bound_tests": [],
+      "evidence": "p2_mouse_vectors_game_diff",
+      "evidence_files": [
+        "p2_mouse_vectors_game_diff.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-model/tests/input/mouse_parity.rs"
+      ],
+      "status": "cross_file_only"
+    },
+    {
+      "confidence": "high",
+      "cross_file_tests": [],
+      "engine_bound_tests": [
+        "crates/yu-vm/tests/vm/handlers/remaining_commands.rs::remaining_commands_match_on_both_builds"
+      ],
+      "evidence": "p2_remaining_commands",
+      "evidence_files": [
+        "p2_remaining_commands.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-vm/tests/vm/handlers/remaining_commands.rs"
+      ],
+      "status": "engine_bound"
+    },
+    {
+      "confidence": "high",
+      "cross_file_tests": [],
+      "engine_bound_tests": [
+        "crates/yu-vm/tests/vm/handlers/remaining_commands.rs::remaining_commands_match_on_both_builds"
+      ],
+      "evidence": "p2_remaining_commands_game",
+      "evidence_files": [
+        "p2_remaining_commands_game.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-vm/tests/vm/handlers/remaining_commands.rs"
+      ],
+      "status": "engine_bound"
+    },
+    {
+      "confidence": "high",
+      "cross_file_tests": [],
+      "engine_bound_tests": [
+        "crates/yu-vm/tests/vm/handlers/remaining_commands.rs::remaining_commands_match_on_both_builds"
+      ],
+      "evidence": "p2_remaining_commands_game_diff",
+      "evidence_files": [
+        "p2_remaining_commands_game_diff.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-vm/tests/vm/handlers/remaining_commands.rs"
+      ],
+      "status": "engine_bound"
+    },
+    {
+      "confidence": "high",
+      "cross_file_tests": [
+        "crates/yu-sound/tests/mixer.rs::system_media_vectors_are_identical_on_the_game_build"
+      ],
+      "engine_bound_tests": [
+        "crates/yu-sound/tests/mixer.rs::pan_out_of_range_resets_to_center_per_0474",
+        "crates/yu-vm/tests/vm/handlers/fileinfo_relation.rs::fileinfo_relation_vectors_match_the_host_shell_boundary",
+        "crates/yu-vm/tests/vm/handlers/system_screen.rs::system_screen_vectors_match_the_screen_contract",
+        "crates/yu-vm/tests/vm/handlers/variables.rs::task_scriptpos_vectors_match_the_task_handler_contract"
+      ],
+      "evidence": "p2_system_media_vectors",
+      "evidence_files": [
+        "p2_system_media_vectors.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-sound/tests/mixer.rs",
+        "crates/yu-vm/tests/vm/handlers/fileinfo_relation.rs",
+        "crates/yu-vm/tests/vm/handlers/system_screen.rs",
+        "crates/yu-vm/tests/vm/handlers/variables.rs"
+      ],
+      "status": "engine_bound"
+    },
+    {
+      "confidence": "high",
+      "cross_file_tests": [
+        "crates/yu-sound/tests/mixer.rs::system_media_vectors_are_identical_on_the_game_build"
+      ],
+      "engine_bound_tests": [
+        "crates/yu-vm/tests/vm/handlers/fileinfo_relation.rs::fileinfo_relation_vectors_match_the_host_shell_boundary",
+        "crates/yu-vm/tests/vm/handlers/system_screen.rs::system_screen_vectors_match_the_screen_contract",
+        "crates/yu-vm/tests/vm/handlers/variables.rs::task_scriptpos_vectors_match_the_task_handler_contract"
+      ],
+      "evidence": "p2_system_media_vectors_game",
+      "evidence_files": [
+        "p2_system_media_vectors_game.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-sound/tests/mixer.rs",
+        "crates/yu-vm/tests/vm/handlers/fileinfo_relation.rs",
+        "crates/yu-vm/tests/vm/handlers/system_screen.rs",
+        "crates/yu-vm/tests/vm/handlers/variables.rs"
+      ],
+      "status": "engine_bound"
+    },
+    {
+      "confidence": "medium",
+      "cross_file_tests": [
+        "crates/yu-sound/tests/mixer.rs::system_media_vectors_are_identical_on_the_game_build"
+      ],
+      "engine_bound_tests": [],
+      "evidence": "p2_system_media_vectors_game_diff",
+      "evidence_files": [
+        "p2_system_media_vectors_game_diff.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-sound/tests/mixer.rs"
+      ],
+      "status": "cross_file_only"
+    },
+    {
+      "confidence": "high",
+      "cross_file_tests": [
+        "crates/yu-gfx/tests/state/p3_cg_parity.rs::p3_cg_vectors_are_identical_on_the_game_build"
+      ],
+      "engine_bound_tests": [
+        "crates/yu-gfx/tests/state/p3_cg_vectors.rs::p3_cg_vectors_match_0474_handler"
+      ],
+      "evidence": "p3_cg_vectors",
+      "evidence_files": [
+        "p3_cg_vectors.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-gfx/tests/state/p3_cg_parity.rs",
+        "crates/yu-gfx/tests/state/p3_cg_vectors.rs"
+      ],
+      "status": "engine_bound"
+    },
+    {
+      "confidence": "medium",
+      "cross_file_tests": [
+        "crates/yu-gfx/tests/state/p3_cg_parity.rs::p3_cg_vectors_are_identical_on_the_game_build"
+      ],
+      "engine_bound_tests": [],
+      "evidence": "p3_cg_vectors_game",
+      "evidence_files": [
+        "p3_cg_vectors_game.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-gfx/tests/state/p3_cg_parity.rs"
+      ],
+      "status": "cross_file_only"
+    },
+    {
+      "confidence": "medium",
+      "cross_file_tests": [
+        "crates/yu-gfx/tests/state/p3_cg_parity.rs::p3_cg_vectors_are_identical_on_the_game_build"
+      ],
+      "engine_bound_tests": [],
+      "evidence": "p3_cg_vectors_game_diff",
+      "evidence_files": [
+        "p3_cg_vectors_game_diff.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-gfx/tests/state/p3_cg_parity.rs"
+      ],
+      "status": "cross_file_only"
+    },
+    {
+      "confidence": "high",
+      "cross_file_tests": [],
+      "engine_bound_tests": [
+        "crates/yu-engine/tests/engine/frame_skip.rs::decoder_table_engine_boot_matches_evidence",
+        "crates/yu-engine/tests/engine/frame_skip.rs::decoder_table_matches_the_real_decoder_on_every_command",
+        "crates/yu-model/tests/tables/range_checks.rs::keyword_range_checks_match_all_195_recorded_range_probes",
+        "crates/yu-model/tests/tables/range_checks.rs::param_decl_flag_and_checker_match_ysc_keyword_table"
+      ],
+      "evidence": "p3_decoder_table_vectors",
+      "evidence_files": [
+        "p3_decoder_table_vectors.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-engine/tests/engine/frame_skip.rs",
+        "crates/yu-model/tests/tables/range_checks.rs"
+      ],
+      "status": "engine_bound"
+    },
+    {
+      "confidence": "high",
+      "cross_file_tests": [],
+      "engine_bound_tests": [
+        "crates/yu-engine/tests/engine/frame_skip.rs::decoder_table_matches_the_real_decoder_on_every_command",
+        "crates/yu-model/tests/tables/range_checks.rs::keyword_range_checks_match_all_195_recorded_range_probes"
+      ],
+      "evidence": "p3_decoder_table_vectors_game",
+      "evidence_files": [
+        "p3_decoder_table_vectors_game.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-engine/tests/engine/frame_skip.rs",
+        "crates/yu-model/tests/tables/range_checks.rs"
+      ],
+      "status": "engine_bound"
+    },
+    {
+      "confidence": "high",
+      "cross_file_tests": [],
+      "engine_bound_tests": [
+        "crates/yu-engine/tests/engine/frame_skip.rs::decoder_table_matches_the_real_decoder_on_every_command"
+      ],
+      "evidence": "p3_decoder_table_vectors_game_diff",
+      "evidence_files": [
+        "p3_decoder_table_vectors_game_diff.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-engine/tests/engine/frame_skip.rs"
+      ],
+      "status": "engine_bound"
+    },
+    {
+      "confidence": "high",
+      "cross_file_tests": [
+        "crates/yu-gfx/tests/state/p3_dispatcher.rs::p3_dispatcher_vectors_are_identical_on_the_game_build"
+      ],
+      "engine_bound_tests": [
+        "crates/yu-gfx/tests/state/p3_dispatcher.rs::p3_dispatcher_vectors_match_0474_dispatcher"
+      ],
+      "evidence": "p3_dispatcher_vectors",
+      "evidence_files": [
+        "p3_dispatcher_vectors.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-gfx/tests/state/p3_dispatcher.rs"
+      ],
+      "status": "engine_bound"
+    },
+    {
+      "confidence": "medium",
+      "cross_file_tests": [
+        "crates/yu-gfx/tests/state/p3_dispatcher.rs::p3_dispatcher_vectors_are_identical_on_the_game_build"
+      ],
+      "engine_bound_tests": [],
+      "evidence": "p3_dispatcher_vectors_game",
+      "evidence_files": [
+        "p3_dispatcher_vectors_game.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-gfx/tests/state/p3_dispatcher.rs"
+      ],
+      "status": "cross_file_only"
+    },
+    {
+      "confidence": "medium",
+      "cross_file_tests": [
+        "crates/yu-gfx/tests/state/p3_dispatcher.rs::p3_dispatcher_vectors_are_identical_on_the_game_build"
+      ],
+      "engine_bound_tests": [],
+      "evidence": "p3_dispatcher_vectors_game_diff",
+      "evidence_files": [
+        "p3_dispatcher_vectors_game_diff.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-gfx/tests/state/p3_dispatcher.rs"
+      ],
+      "status": "cross_file_only"
+    },
+    {
+      "confidence": "high",
+      "cross_file_tests": [
+        "crates/yu-model/tests/expr/p3_eval_tag.rs::eval_tag_vectors_are_identical_on_the_game_build"
+      ],
+      "engine_bound_tests": [
+        "crates/yu-model/tests/expr/p3_eval_tag.rs::int64_and_float_to_int_boundaries_match_evaluator",
+        "crates/yu-model/tests/expr/p3_eval_tag.rs::real_evaluator_tags_match_0474_vectors"
+      ],
+      "evidence": "p3_eval_tags_vectors",
+      "evidence_files": [
+        "p3_eval_tags_vectors.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-model/tests/expr/p3_eval_tag.rs"
+      ],
+      "status": "engine_bound"
+    },
+    {
+      "confidence": "medium",
+      "cross_file_tests": [
+        "crates/yu-model/tests/expr/p3_eval_tag.rs::eval_tag_vectors_are_identical_on_the_game_build"
+      ],
+      "engine_bound_tests": [],
+      "evidence": "p3_eval_tags_vectors_game",
+      "evidence_files": [
+        "p3_eval_tags_vectors_game.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-model/tests/expr/p3_eval_tag.rs"
+      ],
+      "status": "cross_file_only"
+    },
+    {
+      "confidence": "medium",
+      "cross_file_tests": [
+        "crates/yu-model/tests/expr/p3_eval_tag.rs::eval_tag_vectors_are_identical_on_the_game_build"
+      ],
+      "engine_bound_tests": [],
+      "evidence": "p3_eval_tags_vectors_game_diff",
+      "evidence_files": [
+        "p3_eval_tags_vectors_game_diff.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-model/tests/expr/p3_eval_tag.rs"
+      ],
+      "status": "cross_file_only"
+    },
+    {
+      "confidence": "medium",
+      "cross_file_tests": [],
+      "engine_bound_tests": [],
+      "evidence": "path_normalize_vectors",
+      "evidence_files": [
+        "path_normalize_vectors.tsv"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-gfx/tests/path.rs"
+      ],
+      "status": "cross_file_only"
+    },
+    {
+      "confidence": "medium",
+      "cross_file_tests": [],
+      "engine_bound_tests": [],
+      "evidence": "path_normalize_vectors_game",
+      "evidence_files": [
+        "path_normalize_vectors_game.tsv"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-gfx/tests/path.rs"
+      ],
+      "status": "cross_file_only"
+    },
+    {
+      "confidence": "medium",
+      "cross_file_tests": [
+        "crates/yu-gfx/tests/path.rs::classifier_vectors_are_identical_on_the_game_build"
+      ],
+      "engine_bound_tests": [],
+      "evidence": "path_normalize_vectors_game_diff",
+      "evidence_files": [
+        "path_normalize_vectors_game_diff.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-gfx/tests/path.rs"
+      ],
+      "status": "cross_file_only"
+    },
+    {
+      "confidence": "high",
+      "cross_file_tests": [
+        "crates/yu-render/tests/soft/imageop/matrix.rs::reachability_vectors_are_identical_on_the_game_build"
+      ],
+      "engine_bound_tests": [
+        "crates/yu-render/tests/soft/imageop/reachability.rs::reachability_vectors_match_the_kernels"
+      ],
+      "evidence": "reachability_vectors",
+      "evidence_files": [
+        "reachability_vectors.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-render/tests/soft/imageop/matrix.rs",
+        "crates/yu-render/tests/soft/imageop/reachability.rs"
+      ],
+      "status": "engine_bound"
+    },
+    {
+      "confidence": "medium",
+      "cross_file_tests": [
+        "crates/yu-render/tests/soft/imageop/matrix.rs::reachability_vectors_are_identical_on_the_game_build"
+      ],
+      "engine_bound_tests": [],
+      "evidence": "reachability_vectors_game",
+      "evidence_files": [
+        "reachability_vectors_game.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-render/tests/soft/imageop/matrix.rs"
+      ],
+      "status": "cross_file_only"
+    },
+    {
+      "confidence": "medium",
+      "cross_file_tests": [
+        "crates/yu-render/tests/soft/imageop/matrix.rs::reachability_vectors_are_identical_on_the_game_build"
+      ],
+      "engine_bound_tests": [],
+      "evidence": "reachability_vectors_game_diff",
+      "evidence_files": [
+        "reachability_vectors_game_diff.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-render/tests/soft/imageop/matrix.rs"
+      ],
+      "status": "cross_file_only"
+    },
+    {
+      "confidence": "high",
+      "cross_file_tests": [
+        "crates/yu-gfx/tests/state/rectpaint_flag.rs::rectpaint_flag_vectors_are_identical_on_the_game_build"
+      ],
+      "engine_bound_tests": [
+        "crates/yu-gfx/tests/state/rectpaint_flag.rs::paint_flag_matches_0474_rectpaint_vectors"
+      ],
+      "evidence": "rectpaint_flag_vectors",
+      "evidence_files": [
+        "rectpaint_flag_vectors.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-gfx/tests/state/rectpaint_flag.rs"
+      ],
+      "status": "engine_bound"
+    },
+    {
+      "confidence": "medium",
+      "cross_file_tests": [
+        "crates/yu-gfx/tests/state/rectpaint_flag.rs::rectpaint_flag_vectors_are_identical_on_the_game_build"
+      ],
+      "engine_bound_tests": [],
+      "evidence": "rectpaint_flag_vectors_game",
+      "evidence_files": [
+        "rectpaint_flag_vectors_game.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-gfx/tests/state/rectpaint_flag.rs"
+      ],
+      "status": "cross_file_only"
+    },
+    {
+      "confidence": "medium",
+      "cross_file_tests": [
+        "crates/yu-gfx/tests/state/rectpaint_flag.rs::rectpaint_flag_vectors_are_identical_on_the_game_build"
+      ],
+      "engine_bound_tests": [],
+      "evidence": "rectpaint_flag_vectors_game_diff",
+      "evidence_files": [
+        "rectpaint_flag_vectors_game_diff.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-gfx/tests/state/rectpaint_flag.rs"
+      ],
+      "status": "cross_file_only"
+    },
+    {
+      "confidence": "high",
+      "cross_file_tests": [],
+      "engine_bound_tests": [
+        "crates/yu-gfx/tests/state/copy2.rs::copy2_region_boundaries_match_0474_vectors",
+        "crates/yu-gfx/tests/state/rectpaint_flag.rs::boundary_vectors_are_identical_on_the_game_build",
+        "crates/yu-gfx/tests/state/rectpaint_flag.rs::paint_flag_boundary_regions_match_0474_vectors",
+        "crates/yu-render/tests/soft/imageop/rectpaint.rs::boundary_vectors_match_the_handlers"
+      ],
+      "evidence": "render_boundary_vectors",
+      "evidence_files": [
+        "render_boundary_vectors.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-gfx/tests/state/copy2.rs",
+        "crates/yu-gfx/tests/state/rectpaint_flag.rs",
+        "crates/yu-render/tests/soft/imageop/rectpaint.rs"
+      ],
+      "status": "engine_bound"
+    },
+    {
+      "confidence": "high",
+      "cross_file_tests": [],
+      "engine_bound_tests": [
+        "crates/yu-gfx/tests/state/rectpaint_flag.rs::boundary_vectors_are_identical_on_the_game_build"
+      ],
+      "evidence": "render_boundary_vectors_game",
+      "evidence_files": [
+        "render_boundary_vectors_game.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-gfx/tests/state/rectpaint_flag.rs"
+      ],
+      "status": "engine_bound"
+    },
+    {
+      "confidence": "high",
+      "cross_file_tests": [],
+      "engine_bound_tests": [
+        "crates/yu-gfx/tests/state/rectpaint_flag.rs::boundary_vectors_are_identical_on_the_game_build"
+      ],
+      "evidence": "render_boundary_vectors_game_diff",
+      "evidence_files": [
+        "render_boundary_vectors_game_diff.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-gfx/tests/state/rectpaint_flag.rs"
+      ],
+      "status": "engine_bound"
+    },
+    {
+      "confidence": "high",
+      "cross_file_tests": [],
+      "engine_bound_tests": [
+        "crates/yu-engine/tests/capture/screen_group_ops.rs::empty_visible_group_covers_its_parent_with_black",
+        "crates/yu-gfx/tests/state/layer_order.rs::cg_z_update_reinserts_at_tail_of_target_z_bucket",
+        "crates/yu-render/tests/soft/blend_normal.rs::game_build_compositor_vectors_diff_report_matches_the_evidence"
+      ],
+      "evidence": "render_compositor_vectors",
+      "evidence_files": [
+        "render_compositor_vectors.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-engine/tests/capture/screen_group_ops.rs",
+        "crates/yu-gfx/tests/state/layer_order.rs",
+        "crates/yu-render/tests/soft/blend_normal.rs"
+      ],
+      "status": "engine_bound"
+    },
+    {
+      "confidence": "high",
+      "cross_file_tests": [],
+      "engine_bound_tests": [
+        "crates/yu-engine/tests/capture/masked_transition.rs::gpu_masked_transition_pixels",
+        "crates/yu-engine/tests/capture/masked_transition.rs::soft_masked_transition_pixels",
+        "crates/yu-gfx/tests/state/composite_mask.rs::composite_masked_transition_matches_compositor_evidence",
+        "crates/yu-gfx/tests/state/layer_order.rs::cg_z_update_reinserts_at_tail_of_target_z_bucket",
+        "crates/yu-render/tests/soft/blend_normal.rs::game_build_compositor_vectors_diff_report_matches_the_evidence",
+        "crates/yu-render/tests/soft/mask_transition.rs::mask_kernel_notes_match_0474_compositor_vectors",
+        "crates/yu-render/tests/soft/mask_transition.rs::mask_transition_tid_ta_matches_0474_compositor_vectors",
+        "crates/yu-render/tests/soft/odd_surfaces.rs::odd_and_1d_surfaces_match_game_build_compositor_vectors"
+      ],
+      "evidence": "render_compositor_vectors_game",
+      "evidence_files": [
+        "render_compositor_vectors_game.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-engine/tests/capture/masked_transition.rs",
+        "crates/yu-gfx/tests/state/composite_mask.rs",
+        "crates/yu-gfx/tests/state/layer_order.rs",
+        "crates/yu-render/tests/soft/blend_normal.rs",
+        "crates/yu-render/tests/soft/mask_transition.rs",
+        "crates/yu-render/tests/soft/odd_surfaces.rs"
+      ],
+      "status": "engine_bound"
+    },
+    {
+      "confidence": "high",
+      "cross_file_tests": [],
+      "engine_bound_tests": [
+        "crates/yu-render/tests/soft/blend_normal.rs::game_build_compositor_vectors_diff_report_matches_the_evidence"
+      ],
+      "evidence": "render_compositor_vectors_game_diff",
+      "evidence_files": [
+        "render_compositor_vectors_game_diff.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-render/tests/soft/blend_normal.rs"
+      ],
+      "status": "engine_bound"
+    },
+    {
+      "confidence": "high",
+      "cross_file_tests": [],
+      "engine_bound_tests": [
+        "crates/yu-gfx/tests/state/dirty_rect.rs::dirty_rect_propagation_reference_matches_0474_and_the_game_build"
+      ],
+      "evidence": "render_dirty_vectors",
+      "evidence_files": [
+        "render_dirty_vectors.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-gfx/tests/state/dirty_rect.rs"
+      ],
+      "status": "engine_bound"
+    },
+    {
+      "confidence": "high",
+      "cross_file_tests": [],
+      "engine_bound_tests": [
+        "crates/yu-gfx/tests/state/dirty_rect.rs::dirty_rect_propagation_reference_matches_0474_and_the_game_build"
+      ],
+      "evidence": "render_dirty_vectors_game",
+      "evidence_files": [
+        "render_dirty_vectors_game.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-gfx/tests/state/dirty_rect.rs"
+      ],
+      "status": "engine_bound"
+    },
+    {
+      "confidence": "high",
+      "cross_file_tests": [],
+      "engine_bound_tests": [
+        "crates/yu-gfx/tests/state/dirty_rect.rs::dirty_rect_propagation_reference_matches_0474_and_the_game_build"
+      ],
+      "evidence": "render_dirty_vectors_game_diff",
+      "evidence_files": [
+        "render_dirty_vectors_game_diff.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-gfx/tests/state/dirty_rect.rs"
+      ],
+      "status": "engine_bound"
+    },
+    {
+      "confidence": "high",
+      "cross_file_tests": [
+        "crates/yu-gfx/tests/state/group_sxsy.rs::frame_timing_vectors_are_identical_on_the_game_build"
+      ],
+      "engine_bound_tests": [
+        "crates/yu-gfx/tests/state/group_sxsy.rs::group_sxsy_commits_pending_ea_before_compose",
+        "crates/yu-vm/tests/task/profile.rs::profile_counts_waits_across_extra_frames_and_resets_at_tick_boundary"
+      ],
+      "evidence": "render_frame_timing_vectors",
+      "evidence_files": [
+        "render_frame_timing_vectors.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-gfx/tests/state/group_sxsy.rs",
+        "crates/yu-vm/tests/task/profile.rs"
+      ],
+      "status": "engine_bound"
+    },
+    {
+      "confidence": "medium",
+      "cross_file_tests": [
+        "crates/yu-gfx/tests/state/group_sxsy.rs::frame_timing_vectors_are_identical_on_the_game_build"
+      ],
+      "engine_bound_tests": [],
+      "evidence": "render_frame_timing_vectors_game",
+      "evidence_files": [
+        "render_frame_timing_vectors_game.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-gfx/tests/state/group_sxsy.rs"
+      ],
+      "status": "cross_file_only"
+    },
+    {
+      "confidence": "medium",
+      "cross_file_tests": [
+        "crates/yu-gfx/tests/state/group_sxsy.rs::frame_timing_vectors_are_identical_on_the_game_build"
+      ],
+      "engine_bound_tests": [],
+      "evidence": "render_frame_timing_vectors_game_diff",
+      "evidence_files": [
+        "render_frame_timing_vectors_game_diff.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-gfx/tests/state/group_sxsy.rs"
+      ],
+      "status": "cross_file_only"
+    },
+    {
+      "confidence": "high",
+      "cross_file_tests": [],
+      "engine_bound_tests": [
+        "crates/yu-gfx/tests/state/cginfo_color.rs::cginfo_color_reads_packed_pixels_and_rejects_outside",
+        "crates/yu-gfx/tests/state/group_sxsy.rs::residual_vectors_on_the_game_build_differ_only_in_thumbnail_compression"
+      ],
+      "evidence": "render_residual_vectors",
+      "evidence_files": [
+        "render_residual_vectors.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-gfx/tests/state/cginfo_color.rs",
+        "crates/yu-gfx/tests/state/group_sxsy.rs"
+      ],
+      "status": "engine_bound"
+    },
+    {
+      "confidence": "high",
+      "cross_file_tests": [],
+      "engine_bound_tests": [
+        "crates/yu-gfx/tests/state/group_sxsy.rs::residual_vectors_on_the_game_build_differ_only_in_thumbnail_compression"
+      ],
+      "evidence": "render_residual_vectors_game",
+      "evidence_files": [
+        "render_residual_vectors_game.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-gfx/tests/state/group_sxsy.rs"
+      ],
+      "status": "engine_bound"
+    },
+    {
+      "confidence": "high",
+      "cross_file_tests": [],
+      "engine_bound_tests": [
+        "crates/yu-gfx/tests/state/group_sxsy.rs::residual_vectors_on_the_game_build_differ_only_in_thumbnail_compression"
+      ],
+      "evidence": "render_residual_vectors_game_diff",
+      "evidence_files": [
+        "render_residual_vectors_game_diff.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-gfx/tests/state/group_sxsy.rs"
+      ],
+      "status": "engine_bound"
+    },
+    {
+      "confidence": "high",
+      "cross_file_tests": [],
+      "engine_bound_tests": [
+        "crates/yu-gfx/tests/layer/blend_table.rs::sampler_vectors_are_identical_on_the_game_build",
+        "crates/yu-render/tests/wgpu/pipelines.rs::sampler_filters_match_the_presentation_vectors"
+      ],
+      "evidence": "render_sampler_vectors",
+      "evidence_files": [
+        "render_sampler_vectors.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-gfx/tests/layer/blend_table.rs",
+        "crates/yu-render/tests/wgpu/pipelines.rs"
+      ],
+      "status": "engine_bound"
+    },
+    {
+      "confidence": "high",
+      "cross_file_tests": [],
+      "engine_bound_tests": [
+        "crates/yu-gfx/tests/layer/blend_table.rs::sampler_vectors_are_identical_on_the_game_build"
+      ],
+      "evidence": "render_sampler_vectors_game",
+      "evidence_files": [
+        "render_sampler_vectors_game.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-gfx/tests/layer/blend_table.rs"
+      ],
+      "status": "engine_bound"
+    },
+    {
+      "confidence": "high",
+      "cross_file_tests": [],
+      "engine_bound_tests": [
+        "crates/yu-gfx/tests/layer/blend_table.rs::sampler_vectors_are_identical_on_the_game_build"
+      ],
+      "evidence": "render_sampler_vectors_game_diff",
+      "evidence_files": [
+        "render_sampler_vectors_game_diff.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-gfx/tests/layer/blend_table.rs"
+      ],
+      "status": "engine_bound"
+    },
+    {
+      "confidence": "high",
+      "cross_file_tests": [],
+      "engine_bound_tests": [
+        "crates/yu-gfx/tests/layer/blend_table.rs::blend_factors_match_0474_presenter_states"
+      ],
+      "evidence": "render_state_table",
+      "evidence_files": [
+        "render_state_table.tsv"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-gfx/tests/layer/blend_table.rs"
+      ],
+      "status": "engine_bound"
+    },
+    {
+      "confidence": "high",
+      "cross_file_tests": [],
+      "engine_bound_tests": [
+        "crates/yu-gfx/tests/layer/blend_table.rs::blend_factors_match_0474_presenter_states"
+      ],
+      "evidence": "render_state_table_game",
+      "evidence_files": [
+        "render_state_table_game.tsv"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-gfx/tests/layer/blend_table.rs"
+      ],
+      "status": "engine_bound"
+    },
+    {
+      "confidence": "high",
+      "cross_file_tests": [],
+      "engine_bound_tests": [
+        "crates/yu-gfx/tests/layer/blend_table.rs::fixed_pipeline_states_match_0474_presenter_vectors"
+      ],
+      "evidence": "render_state_vectors",
+      "evidence_files": [
+        "render_state_vectors.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-gfx/tests/layer/blend_table.rs"
+      ],
+      "status": "engine_bound"
+    },
+    {
+      "confidence": "high",
+      "cross_file_tests": [],
+      "engine_bound_tests": [
+        "crates/yu-gfx/tests/layer/blend_table.rs::fixed_pipeline_states_match_0474_presenter_vectors"
+      ],
+      "evidence": "render_state_vectors_game",
+      "evidence_files": [
+        "render_state_vectors_game.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-gfx/tests/layer/blend_table.rs"
+      ],
+      "status": "engine_bound"
+    },
+    {
+      "confidence": "high",
+      "cross_file_tests": [],
+      "engine_bound_tests": [
+        "crates/yu-gfx/tests/layer/blend_table.rs::fixed_pipeline_states_match_0474_presenter_vectors"
+      ],
+      "evidence": "render_state_vectors_game_diff",
+      "evidence_files": [
+        "render_state_vectors_game_diff.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-gfx/tests/layer/blend_table.rs"
+      ],
+      "status": "engine_bound"
+    },
+    {
+      "confidence": "high",
+      "cross_file_tests": [],
+      "engine_bound_tests": [
+        "crates/yu-gfx/tests/state/resize_id2.rs::resize_into_id2_matches_the_engine"
+      ],
+      "evidence": "resize_id2_vectors",
+      "evidence_files": [
+        "resize_id2_vectors.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-gfx/tests/state/resize_id2.rs"
+      ],
+      "status": "engine_bound"
+    },
+    {
+      "confidence": "high",
+      "cross_file_tests": [],
+      "engine_bound_tests": [
+        "crates/yu-gfx/tests/state/resize_id2.rs::resize_into_id2_matches_the_engine"
+      ],
+      "evidence": "resize_id2_vectors_game",
+      "evidence_files": [
+        "resize_id2_vectors_game.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-gfx/tests/state/resize_id2.rs"
+      ],
+      "status": "engine_bound"
+    },
+    {
+      "confidence": "high",
+      "cross_file_tests": [],
+      "engine_bound_tests": [
+        "crates/yu-gfx/tests/state/resize_id2.rs::resize_into_id2_matches_the_engine"
+      ],
+      "evidence": "resize_id2_vectors_game_diff",
+      "evidence_files": [
+        "resize_id2_vectors_game_diff.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-gfx/tests/state/resize_id2.rs"
+      ],
+      "status": "engine_bound"
+    },
+    {
+      "confidence": "high",
+      "cross_file_tests": [
+        "crates/yu-gfx/tests/surface/rotation.rs::game_build_table_is_identical"
+      ],
+      "engine_bound_tests": [
+        "crates/yu-engine/tests/capture/cgact_rotation.rs::gpu_cgact_rotation_matches_unicorn_vectors",
+        "crates/yu-engine/tests/capture/cgact_rotation.rs::soft_cgact_rotation_matches_unicorn_vectors",
+        "crates/yu-gfx/tests/surface/rotation.rs::matches_unicorn_vectors"
+      ],
+      "evidence": "rotation_vectors",
+      "evidence_files": [
+        "rotation_vectors.tsv"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-engine/tests/capture/cgact_rotation.rs",
+        "crates/yu-gfx/tests/surface/rotation.rs"
+      ],
+      "status": "engine_bound"
+    },
+    {
+      "confidence": "medium",
+      "cross_file_tests": [
+        "crates/yu-gfx/tests/surface/rotation.rs::game_build_table_is_identical"
+      ],
+      "engine_bound_tests": [],
+      "evidence": "rotation_vectors_game",
+      "evidence_files": [
+        "rotation_vectors_game.tsv"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-gfx/tests/surface/rotation.rs"
+      ],
+      "status": "cross_file_only"
+    },
+    {
+      "confidence": "medium",
+      "cross_file_tests": [
+        "crates/yu-gfx/tests/surface/rotation.rs::game_build_table_is_identical"
+      ],
+      "engine_bound_tests": [],
+      "evidence": "rotation_vectors_game_diff",
+      "evidence_files": [
+        "rotation_vectors_game_diff.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-gfx/tests/surface/rotation.rs"
+      ],
+      "status": "cross_file_only"
+    },
+    {
+      "confidence": "high",
+      "cross_file_tests": [],
+      "engine_bound_tests": [
+        "crates/yu-gfx/tests/surface/row_kernel_evidence.rs::masked_engine_row_matches_vectors",
+        "crates/yu-gfx/tests/surface/row_kernel_evidence.rs::unmasked_engine_row_matches_vectors",
+        "crates/yu-render/tests/wgpu/engine_row_wgsl.rs::wgsl_engine_row_matches_recorded_vectors_on_gpu"
+      ],
+      "evidence": "row_kernel_vectors",
+      "evidence_files": [
+        "row_kernel_vectors.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-gfx/tests/surface/row_kernel_evidence.rs",
+        "crates/yu-render/tests/wgpu/engine_row_wgsl.rs"
+      ],
+      "status": "engine_bound"
+    },
+    {
+      "confidence": "high",
+      "cross_file_tests": [],
+      "engine_bound_tests": [
+        "crates/yu-gfx/tests/surface/row_kernel_evidence.rs::masked_engine_row_matches_vectors",
+        "crates/yu-gfx/tests/surface/row_kernel_evidence.rs::unmasked_engine_row_matches_vectors",
+        "crates/yu-render/tests/wgpu/engine_row_wgsl.rs::wgsl_engine_row_matches_recorded_vectors_on_gpu"
+      ],
+      "evidence": "row_kernel_vectors_game",
+      "evidence_files": [
+        "row_kernel_vectors_game.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-gfx/tests/surface/row_kernel_evidence.rs",
+        "crates/yu-render/tests/wgpu/engine_row_wgsl.rs"
+      ],
+      "status": "engine_bound"
+    },
+    {
+      "confidence": "high",
+      "cross_file_tests": [],
+      "engine_bound_tests": [
+        "crates/yu-vm/tests/task/profile.rs::pump_order_is_the_tail_to_head_walk_of_the_ascending_z_list",
+        "crates/yu-vm/tests/task/scheduler_vectors.rs::scheduler_vectors_match_0474_pass_gates"
+      ],
+      "evidence": "scheduler_vectors",
+      "evidence_files": [
+        "scheduler_vectors.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-vm/tests/task/profile.rs",
+        "crates/yu-vm/tests/task/scheduler_vectors.rs"
+      ],
+      "status": "engine_bound"
+    },
+    {
+      "confidence": "high",
+      "cross_file_tests": [],
+      "engine_bound_tests": [
+        "crates/yu-vm/tests/task/scheduler_vectors.rs::scheduler_vectors_match_0474_pass_gates"
+      ],
+      "evidence": "scheduler_vectors_game",
+      "evidence_files": [
+        "scheduler_vectors_game.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-vm/tests/task/scheduler_vectors.rs"
+      ],
+      "status": "engine_bound"
+    },
+    {
+      "confidence": "high",
+      "cross_file_tests": [],
+      "engine_bound_tests": [
+        "crates/yu-vm/tests/task/scheduler_vectors.rs::scheduler_vectors_match_0474_pass_gates"
+      ],
+      "evidence": "scheduler_vectors_game_diff",
+      "evidence_files": [
+        "scheduler_vectors_game_diff.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-vm/tests/task/scheduler_vectors.rs"
+      ],
+      "status": "engine_bound"
+    },
+    {
+      "confidence": "high",
+      "cross_file_tests": [],
+      "engine_bound_tests": [
+        "crates/yu-gfx/tests/state/screen_copy_ea.rs::screen_copy_reads_the_command_time_composition_after_the_flush"
+      ],
+      "evidence": "screen_copy_timing_vectors",
+      "evidence_files": [
+        "screen_copy_timing_vectors.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-gfx/tests/state/screen_copy_ea.rs"
+      ],
+      "status": "engine_bound"
+    },
+    {
+      "confidence": "high",
+      "cross_file_tests": [],
+      "engine_bound_tests": [
+        "crates/yu-gfx/tests/state/screen_copy_ea.rs::screen_copy_reads_the_command_time_composition_after_the_flush"
+      ],
+      "evidence": "screen_copy_timing_vectors_game",
+      "evidence_files": [
+        "screen_copy_timing_vectors_game.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-gfx/tests/state/screen_copy_ea.rs"
+      ],
+      "status": "engine_bound"
+    },
+    {
+      "confidence": "high",
+      "cross_file_tests": [],
+      "engine_bound_tests": [
+        "crates/yu-gfx/tests/state/screen_copy_ea.rs::screen_copy_reads_the_command_time_composition_after_the_flush"
+      ],
+      "evidence": "screen_copy_timing_vectors_game_diff",
+      "evidence_files": [
+        "screen_copy_timing_vectors_game_diff.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-gfx/tests/state/screen_copy_ea.rs"
+      ],
+      "status": "engine_bound"
+    },
+    {
+      "confidence": "high",
+      "cross_file_tests": [
+        "crates/yu-gfx/tests/state/cgact_vectors.rs::cgact_command_vectors_are_identical_on_the_game_build",
+        "crates/yu-gfx/tests/state/cginfo.rs::cginfo_vectors_are_identical_on_the_game_build",
+        "crates/yu-gfx/tests/state/load_image.rs::load_command_vectors_are_identical_on_the_game_build",
+        "crates/yu-gfx/tests/state/p3_cg_parity.rs::p3_cg_vectors_are_identical_on_the_game_build",
+        "crates/yu-gfx/tests/state/p3_dispatcher.rs::p3_dispatcher_vectors_are_identical_on_the_game_build",
+        "crates/yu-gfx/tests/state/rectpaint_flag.rs::rectpaint_flag_vectors_are_identical_on_the_game_build",
+        "crates/yu-gfx/tests/state/window.rs::window_and_windowinfo_are_identical_on_the_game_build",
+        "crates/yu-gfx/tests/surface/merge.rs::merge_copy_vectors_are_identical_on_the_game_build",
+        "crates/yu-model/tests/expr/p3_eval_tag.rs::eval_tag_vectors_are_identical_on_the_game_build",
+        "crates/yu-model/tests/input/frame_counter.rs::let_command_vectors_are_identical_on_the_game_build",
+        "crates/yu-model/tests/value/fingerprint.rs::var_save_vectors_are_identical_on_the_game_build",
+        "crates/yu-render/tests/soft/imageop/matrix.rs::cgact_matrix_vectors_are_identical_on_the_game_build",
+        "crates/yu-sound/tests/mixer.rs::system_media_vectors_are_identical_on_the_game_build",
+        "crates/yu-vm/tests/dialog.rs::dialog_underscore_vectors_are_identical_on_the_game_build",
+        "crates/yu-vm/tests/task/profile.rs::flow_sequence_vectors_are_identical_on_the_game_build",
+        "crates/yu-vm/tests/vm/handlers/if_break.rs::arg_range_vectors_are_identical_on_the_game_build",
+        "crates/yu-vm/tests/vm/handlers/if_break.rs::flow_command_vectors_are_identical_on_the_game_build"
+      ],
+      "engine_bound_tests": [
+        "crates/yu-gfx/tests/state/ea_sequence.rs::ea_sequence_matches_0474_vectors",
+        "crates/yu-gfx/tests/state/screen_copy_ea.rs::screen_copy_reads_the_command_time_composition_after_the_flush",
+        "crates/yu-gfx/tests/state/unsized_set.rs::unsized_set_is_never_composed",
+        "crates/yu-model/tests/expr/arithmetic_matches_manual.rs::game_build_float_evaluator_and_rotation_kernel_match_the_sdk_under_every_control_word",
+        "crates/yu-model/tests/tables/harness.rs::game_harness_addresses_are_generator_backed",
+        "crates/yu-vm/tests/vm/handlers/math3d.rs::game_build_math3d_difference_is_the_1_28_position_scale"
+      ],
+      "evidence": "sdk_game_address_check",
+      "evidence_files": [
+        "sdk_game_address_check.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-engine/tests/engine/frame_skip.rs",
+        "crates/yu-gfx/tests/state/cgact_vectors.rs",
+        "crates/yu-gfx/tests/state/cginfo.rs",
+        "crates/yu-gfx/tests/state/ea_sequence.rs",
+        "crates/yu-gfx/tests/state/empty_canvas.rs",
+        "crates/yu-gfx/tests/state/group_sxsy.rs",
+        "crates/yu-gfx/tests/state/load_image.rs",
+        "crates/yu-gfx/tests/state/p3_cg_parity.rs",
+        "crates/yu-gfx/tests/state/p3_dispatcher.rs",
+        "crates/yu-gfx/tests/state/rectpaint_flag.rs",
+        "crates/yu-gfx/tests/state/screen_copy_ea.rs",
+        "crates/yu-gfx/tests/state/unsized_set.rs",
+        "crates/yu-gfx/tests/state/window.rs",
+        "crates/yu-gfx/tests/surface/merge.rs",
+        "crates/yu-model/tests/expr/arithmetic_matches_manual.rs",
+        "crates/yu-model/tests/expr/p3_eval_tag.rs",
+        "crates/yu-model/tests/input/frame_counter.rs",
+        "crates/yu-model/tests/tables/harness.rs",
+        "crates/yu-model/tests/value/fingerprint.rs",
+        "crates/yu-render/tests/soft/imageop/matrix.rs",
+        "crates/yu-render/tests/soft/imageop/transition2.rs",
+        "crates/yu-sound/tests/mixer.rs",
+        "crates/yu-vm/tests/dialog.rs",
+        "crates/yu-vm/tests/task/profile.rs",
+        "crates/yu-vm/tests/vm/handlers/csv_parse.rs",
+        "crates/yu-vm/tests/vm/handlers/if_break.rs",
+        "crates/yu-vm/tests/vm/handlers/math3d.rs",
+        "crates/yu-vm/tests/vm/handlers/remaining_commands.rs"
+      ],
+      "status": "engine_bound"
+    },
+    {
+      "confidence": "high",
+      "cross_file_tests": [],
+      "engine_bound_tests": [
+        "crates/yu-gfx/tests/state/screen_copy_ea.rs::screen_copy_reads_the_command_time_composition_after_the_flush",
+        "crates/yu-model/tests/tables/projection.rs::game_build_function_pairs_come_from_the_generator"
+      ],
+      "evidence": "sdk_game_map_normalized",
+      "evidence_files": [
+        "sdk_game_map_normalized.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-gfx/tests/state/screen_copy_ea.rs",
+        "crates/yu-model/tests/tables/projection.rs",
+        "crates/yu-render/tests/soft/imageop/transition2.rs"
+      ],
+      "status": "engine_bound"
+    },
+    {
+      "confidence": "high",
+      "cross_file_tests": [
+        "crates/yu-model/tests/text/wrap.rs::text_state_vectors_are_identical_on_the_game_build"
+      ],
+      "engine_bound_tests": [
+        "crates/yu-model/tests/text/wrap.rs::page_click_newline_and_full_page_match_0474_vectors"
+      ],
+      "evidence": "text_state_vectors",
+      "evidence_files": [
+        "text_state_vectors.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-model/tests/text/wrap.rs"
+      ],
+      "status": "engine_bound"
+    },
+    {
+      "confidence": "medium",
+      "cross_file_tests": [
+        "crates/yu-model/tests/text/wrap.rs::text_state_vectors_are_identical_on_the_game_build"
+      ],
+      "engine_bound_tests": [],
+      "evidence": "text_state_vectors_game",
+      "evidence_files": [
+        "text_state_vectors_game.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-model/tests/text/wrap.rs"
+      ],
+      "status": "cross_file_only"
+    },
+    {
+      "confidence": "medium",
+      "cross_file_tests": [
+        "crates/yu-model/tests/text/wrap.rs::text_state_vectors_are_identical_on_the_game_build"
+      ],
+      "engine_bound_tests": [],
+      "evidence": "text_state_vectors_game_diff",
+      "evidence_files": [
+        "text_state_vectors_game_diff.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-model/tests/text/wrap.rs"
+      ],
+      "status": "cross_file_only"
+    },
+    {
+      "confidence": "high",
+      "cross_file_tests": [],
+      "engine_bound_tests": [
+        "crates/yu-gfx/tests/state/unsized_set.rs::unsized_set_is_never_composed"
+      ],
+      "evidence": "unsized_set_vectors",
+      "evidence_files": [
+        "unsized_set_vectors.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-gfx/tests/state/unsized_set.rs"
+      ],
+      "status": "engine_bound"
+    },
+    {
+      "confidence": "high",
+      "cross_file_tests": [],
+      "engine_bound_tests": [
+        "crates/yu-gfx/tests/state/unsized_set.rs::unsized_set_is_never_composed"
+      ],
+      "evidence": "unsized_set_vectors_game",
+      "evidence_files": [
+        "unsized_set_vectors_game.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-gfx/tests/state/unsized_set.rs"
+      ],
+      "status": "engine_bound"
+    },
+    {
+      "confidence": "high",
+      "cross_file_tests": [],
+      "engine_bound_tests": [
+        "crates/yu-gfx/tests/state/unsized_set.rs::unsized_set_is_never_composed"
+      ],
+      "evidence": "unsized_set_vectors_game_diff",
+      "evidence_files": [
+        "unsized_set_vectors_game_diff.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-gfx/tests/state/unsized_set.rs"
+      ],
+      "status": "engine_bound"
+    },
+    {
+      "confidence": "high",
+      "cross_file_tests": [],
+      "engine_bound_tests": [
+        "crates/yu-vm/tests/task/full_coverage.rs::vm_boot_complete_boot_parity_fields_and_samples"
+      ],
+      "evidence": "vm_boot_task_loop",
+      "evidence_files": [
+        "vm_boot_task_loop.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-vm/tests/task/full_coverage.rs"
+      ],
+      "status": "engine_bound"
+    },
+    {
+      "confidence": "medium",
+      "cross_file_tests": [
+        "crates/yu-vm/tests/task/scheduler_seed.rs::vm_scenario_boot_title_1000_matches_port_and_game"
+      ],
+      "engine_bound_tests": [],
+      "evidence": "vm_scenario_boot_title_1000",
+      "evidence_files": [
+        "vm_scenario_boot_title_1000.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-vm/tests/task/scheduler_seed.rs"
+      ],
+      "status": "cross_file_only"
+    },
+    {
+      "confidence": "medium",
+      "cross_file_tests": [
+        "crates/yu-vm/tests/task/scheduler_seed.rs::vm_scenario_boot_title_450000_matches_after_fileinfo_vfs_fix"
+      ],
+      "engine_bound_tests": [],
+      "evidence": "vm_scenario_boot_title_450000",
+      "evidence_files": [
+        "vm_scenario_boot_title_450000.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-vm/tests/task/scheduler_seed.rs"
+      ],
+      "status": "cross_file_only"
+    },
+    {
+      "confidence": "medium",
+      "cross_file_tests": [
+        "crates/yu-vm/tests/task/scheduler_seed.rs::vm_scenario_boot_title_55435_matches_real_asset_branch"
+      ],
+      "engine_bound_tests": [],
+      "evidence": "vm_scenario_boot_title_55435",
+      "evidence_files": [
+        "vm_scenario_boot_title_55435.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-vm/tests/task/scheduler_seed.rs"
+      ],
+      "status": "cross_file_only"
+    },
+    {
+      "confidence": "high",
+      "cross_file_tests": [],
+      "engine_bound_tests": [
+        "crates/yu-vm/tests/task/loop_vectors.rs::vm_task_loop_vectors_match_port_let_wait_and_pump_order"
+      ],
+      "evidence": "vm_task_loop_vectors",
+      "evidence_files": [
+        "vm_task_loop_vectors.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-vm/tests/task/loop_vectors.rs"
+      ],
+      "status": "engine_bound"
+    },
+    {
+      "confidence": "high",
+      "cross_file_tests": [],
+      "engine_bound_tests": [
+        "crates/yu-vm/tests/task/loop_vectors.rs::vm_task_loop_vectors_match_port_let_wait_and_pump_order"
+      ],
+      "evidence": "vm_task_loop_vectors_game",
+      "evidence_files": [
+        "vm_task_loop_vectors_game.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-vm/tests/task/loop_vectors.rs"
+      ],
+      "status": "engine_bound"
+    },
+    {
+      "confidence": "high",
+      "cross_file_tests": [],
+      "engine_bound_tests": [
+        "crates/yu-vm/tests/task/loop_vectors.rs::vm_task_loop_vectors_match_port_let_wait_and_pump_order"
+      ],
+      "evidence": "vm_task_loop_vectors_game_diff",
+      "evidence_files": [
+        "vm_task_loop_vectors_game_diff.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-vm/tests/task/loop_vectors.rs"
+      ],
+      "status": "engine_bound"
+    },
+    {
+      "confidence": "high",
+      "cross_file_tests": [],
+      "engine_bound_tests": [
+        "crates/yu-vm/tests/task/full_coverage.rs::vm_timeline_input_and_multitask_graph_match_port_sdk_and_game"
+      ],
+      "evidence": "vm_timeline_multitask",
+      "evidence_files": [
+        "vm_timeline_multitask.json"
+      ],
+      "production_embeds_in": [],
+      "rust_consumer_files": [
+        "crates/yu-vm/tests/task/full_coverage.rs"
+      ],
+      "status": "engine_bound"
+    }
+  ],
+  "method": "Scans non-generated crates/**/*.rs for literal evidence references (include_str!/include_bytes!/evidence!/evidence_json!/repo_str!/repo_json!/concat!), follows local helper calls up to depth 3, and checks each #[test] for production engine calls and assertions (excluding generated evidence_plan_bindings.rs itself for idempotency). `--apply` generates and writes evidence_plan_bindings.rs from live recorded evidence.",
   "summary": {
-    "crates_lacking_serde_json": [],
-    "hand_copied_total": 0,
-    "high": 0,
+    "cross_file_only_count": 68,
+    "engine_bound_count": 123,
+    "generated_rust_test_file": "crates/yu-gfx/tests/surface/evidence_plan_bindings.rs",
+    "generated_test_functions": 7,
+    "hand_copied_debt_count": 0,
+    "hand_copied_total": 191,
+    "high": 123,
     "low": 0,
-    "medium": 0,
-    "recommendations": {},
+    "medium": 68,
+    "no_consumer_count": 0,
+    "recommendations": {
+      "bind_unbound_evidence": 0,
+      "keep_engine_bound_tests_in_ci": 123,
+      "upgrade_cross_file_only_tests_to_engine_assertions": 68
+    },
+    "total_evidence": 191,
+    "unbound_count": 0,
     "unmatched": 0
   }
 }

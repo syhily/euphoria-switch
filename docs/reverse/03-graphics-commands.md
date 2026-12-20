@@ -222,6 +222,22 @@ ID (kw 0) / ID2 (kw 1) / ID3 (kw 2) / ID4 (kw 3) lookups and common coordinate l
     `0x428753`/`0x428756`). Note `CGINFO` `TRIM` is a *different* keyword on `CGINFO` with decoder `kind = 7`
     (`0..4`); `CGACT` `TRIM` has decoder `kind = 3` (`0..1` on `TRIM` switch value itself) plus this internal
     `SET <= 15` check on its `SET` parameter.
+  - `VERTICAL` (kw 40), `HORIZONTAL` (kw 41), and `REVERSE` (kw 51): if `SET` is supplied, check `SET` unsigned
+    `<= 1` (`0x428140`/`0x4281c3`/`0x4286a4`; `0..1` branch). `SET` omitted defaults to `0` (local slot
+    `[esp+0x54]` initialised to `0` at `0x427aa7`–`0x427ab8`), and `SET=0` behaves identically to `SET=1` for
+    these three kernels (the `SET` argument is not read by the flip/invert kernels after validation).
+  - `MOSAIC` (kw 42) additionally rejects **any supplied** `X`/`Y`/`X2`/`Y2` keyword (`kw 8, 9, 10, 11` table
+    bytes non-zero at `0x428255`–`0x42828b`), reporting `0x18ba3` (`101283`, message-table slot `+0xa8`) and
+    returning `-1`. `DIFFUSION` (kw 47) similarly checks `X/Y/X2/Y2` and rejects with `0x18ba4` (`0x42962e`).
+  - `MERGE` (30), `MERGE2` (31), `TRANSITION` (32), `TRANSITION2` (33), `XOR` (34), and `AND` (35) require
+    `ID2` to be present (`ebx != 0` target image pointer at `0x428a62` etc.) and otherwise report `0x18bb2`
+    (`101298`, `0x429759`..`0x429855`) and return `-1` without touching layers. Passing `ID2` equal to `ID`
+    (explicit same-layer name) is **accepted** (`ebx != 0`); only omitted `ID2` fails.
+  - Port `[P]`: these handler front-end rules are enforced at the start of `GfxState::cgact_image` via
+    `reject_cgact_frontend_args` (`crates/yu-gfx/src/state/cgact/image/status.rs`) before glyph-tint or
+    other fast paths run. Rejected calls push a recoverable `IMAGEOP_UNSUPPORTED` diagnostic containing the
+    exact engine hex code and leave all layer pixels and `flag7e` untouched (the Rust renderer does not
+    execute a failed script's operation; game scripts observe the engine's `ret = -1`).
 
 **Regions and clamping** `[S, U]`: ordinary `X/Y/X2/Y2` clamp to `[0, w−1]`/`[0, h−1]`; regions are inclusive
 and default to whole layer. **Exactly 12 keywords suppress clamping** (checked for `X/Y/X2/Y2` at
@@ -242,7 +258,7 @@ both builds** in `cgact_implicit_vectors_game_diff.json`) `[U]`:
   game**) `[U]`: omitted deltas default to `(X, X2, Y, Y2) = (0, w−1, 0, h−1)`, so `575×768` source (with or
   without `SX/SY` — `RESIZE` ignores `SX/SY`) yields `1149×1535`; explicit `X=10, X2=-3, Y=0, Y2=5` yields
   `582×773`. Port freezes at command time via `FrozenSurface::resized`
-  (`resize_into_id2_matches_the_engine` in `crates/yu-gfx/tests/state/snapshot_index_tests.rs`) `[P]`. No
+  (`resize_into_id2_matches_the_engine` in `crates/yu-gfx/tests/state/snapshot_index.rs`) `[P]`. No
   corpus site resizes into `ID2` (`[C]`, `corpus_coverage_audit.json` `RESIZE` sites pass `ID` only).
 
 **`CGINFO` on missing layer vs missing asset:**
@@ -341,6 +357,26 @@ core(dst, src, d'):
            Aout = (a1 + w) & 0xFF ; den = Aout + 1 ; delta = ((Cs − Cd) * S) >> 8
            Cout = (Cd + trunc(delta * As / den)) & 0xFF      # signed idiv, truncates toward zero
 ```
+
+**`ID2` requirement, region placement, target dimensions, and `flag7e` `[U]`** (verified with Unicorn and
+in `cgact_subregion_survey.json` / `cgact_full_filter_vectors.json`):
+
+- Omitting `ID2` (`target == source` implicit fallback is **not** performed by the engine) returns `-1` with
+  `0x18bb2` (`101298`); all layers stay byte-identical (`rejected_cases` in the survey and the 8 rejected
+  `MERGE`/`MERGE2` cases in `full_filter` all show untouched initial pixels and `flag7e`). Supplying
+  `ID2` equal to `ID` succeeds and blends the layer with itself in place.
+- `X/Y` is the placement offset of the source's `(0, 0)` on the target (`raw_region`: `X/Y` are **not**
+  clamped). Explicit `X2/Y2` and `SET` are **ignored** by the `MERGE`/`MERGE2` pixel kernels (Unicorn probe:
+  adding `X2, Y2, SET` to `MERGE` changes no pixel and no flag). Source pixels outside the target bounds are
+  clipped; target pixels outside the overlap keep their original target-buffer pixels.
+- Target buffer is never reallocated or resized by `MERGE`/`MERGE2`: it keeps its pre-existing width/height.
+  In `cgact_subregion_survey.json`, initial `B` is `4×4` and stays `4×4` after `MERGE.sub`/`MERGE2.sub` (with
+  source `5×4`), whereas non-`MERGE` sub-region filters generally resize `B` (see §7.11). Source layer `A`
+  is never modified when `ID2` is present (`source A must be untouched` asserted in `cgact_evidence.rs` and
+  `cgact_filter_bake.rs`).
+- Target `flag7e` is set to `1` after a successful `MERGE`/`MERGE2` regardless of source `flag7e` and target's
+  initial `flag7e` (when source and target are the same layer, `1` is still written). Layer alpha `S` and `D`
+  in the table below are the layer alpha words `A` (`+0x78`/`+0x80`), **not** the per-pixel alpha bytes.
 
 Port implementation `[P]`: `apply_merge_at_layers` in `crates/yu-gfx/src/surface/merge.rs` (tables built
 with `floor` formulas; loop skips transparent upper pixels when `ua == 0 && !merge2` — matching the engine
@@ -490,8 +526,8 @@ Not used by the Euphoria corpus (`[C]` 0 sites in YSTB scan); verified by `p0_tr
 both builds. All **1,440** rows of `grid` (**10** `SET` values `[-50, -1, 0, 1, 7, 64, 128, 199, 255, 256]` ×
 **8** `SET2` choices `[None, 0, 3, 64, 128, 255, 256, 300]` × **6** mask bytes `[0, 5, 64, 128, 200, 255]` ×
 **3** A/B colour pairs — factorization verified from JSON) match the full composition model above with
-**0 mismatches**. Port tests `transition2_sweeps_match_the_kernel_on_both_builds` (`transition2_tests.rs`)
-and `blend_transition_tests.rs` check the Rust implementation against these vectors `[P]`.
+**0 mismatches**. Port tests `transition2_sweeps_match_the_kernel_on_both_builds` (`transition2.rs`)
+and `blend_transition.rs` check the Rust implementation against these vectors `[P]`.
 
 ### 7.7 `RECTPAINT` family [S, U]
 
@@ -504,23 +540,37 @@ Kernel `0x42ba64` (SDK) / `0x42b528` (game), in place over inclusive region `X..
 on game in `rectpaint_flag_vectors_game_diff.json` with `differing_leaves: 0`, covering all 14 case rows in
 `cases`; port `paint_flag` in `crates/yu-gfx/src/state/cg.rs` and `crates/yu-gfx/src/state/cgact/image.rs` `[P]`):
 
-| Action | Flag condition | Resulting `flag7e` |
+| Action | Flag condition (for target layer of the operation) | Resulting `flag7e` |
 | --- | --- | --- |
-| `RECTPAINT` (52) | Always | Unchanged (`0` stays `0`, `1` stays `1`) |
-| `RECTPAINT2` (53) | `alpha == 255` AND region covers whole layer | `0` |
-| `RECTPAINT2` (53) | `alpha == 255` on partial region (e.g. `[0,0,0,0]` on 4×4) | `1` |
-| `RECTPAINT2` (53) | Any `alpha != 255` (even reversed region painting nothing) | `1` |
-| `RECTPAINT3` (54) | Alpha byte `== 255` (even if region writes no pixels) | `0` |
-| `RECTPAINT3` (54) | Alpha byte `!= 255` (even if region writes no pixels) | `1` |
+| `RECTPAINT` (52), in place (no `ID2`) | Always | Unchanged (`0` stays `0`, `1` stays `1`) |
+| `RECTPAINT` (52), with `ID2` | Always | Copies **source** `flag7e` onto target `ID2` |
+| `RECTPAINT2` (53) | `alpha` (`SET` low byte) `== 255` AND region covers whole layer | `0` |
+| `RECTPAINT2` (53) | `alpha` `< 255`, or partial region (even when region writes 0 pixels) | `1` |
+| `RECTPAINT3` (54) | Alpha byte `((SET >> 24) & 0xff) == 255` AND region covers whole layer | `0` |
+| `RECTPAINT3` (54) | Alpha byte `!= 255`, or partial region (even when `b3 == 255` or region writes 0 pixels) | `1` |
 
-Verified vector rows: `RECTPAINT2 set=255 region=[-1,-1,-1,-1]` → `flag=0` (`region [-1,-1,-1,-1]` is
-whole-layer default); `set=255 region=[0,0,0,0]` → `flag=1`; `RECTPAINT3 set=0xff030236` (`4278985782`)
-→ `flag=0`; `set=0x000c2200` (`795702`, alpha `0`) → `flag=1` with `pixel0` unchanged.
+Here `alpha` for `RECTPAINT2` is `SET & 0xff` (`0x80123456` → alpha `0x56` = 86). Whole-layer coverage is
+tested on the **original requested coordinates before clamping** (`X <= 0`, `Y <= 0`, `X2 >= w-1`,
+`Y2 >= h-1`, with omitted edges defaulting to the bounds): e.g. `(X, Y, X2, Y2) = (0, 0, 10, 2)` on `4×4`
+covers the whole 4×4 pixel area when painted but has `X2 = 10 > w-1 = 3`, which is still accepted as whole
+(`x2 >= w-1` holds), whereas `(0, 0, 3, -1)` has `Y2 = -1 < h-1` and counts as partial (`flag = 1`). Reversed
+clamped regions such as `(X, Y, X2, Y2) = (0, 0, 3, -1)` write only row 0 (y clamped `0..0`) and set `flag = 1`.
+
+Verified vector rows: `RECTPAINT2 set=255 region=[-1,-1,-1,-1]` → `flag=0`; `set=255 region=[0,0,0,0]` →
+`flag=1`; `RECTPAINT3 set=0xff030236` (`4278985782`) with whole region → `flag=0` (even when `X2/Y2` is
+clipped back from `10` to `w-1`, whole coverage is preserved); the same `RECTPAINT3` with partial region
+`(1,1,2,2)` on `4×4` → `flag=1` (Unicorn re-verified); `set=0x000c2200` (`795702`, alpha `0`) → `flag=1`.
+`SET` omitted defaults to `0` (`RECTPAINT` paints black opaque, `RECTPAINT2` paints alpha `0`, `RECTPAINT3`
+paints all zeros).
+With `ID2` present, target layer `B` is first filled with **source layer `A`'s pixels** (and resized to
+source `W×H`), then the rectangle region is painted; outside the painted region `B` therefore holds source
+pixels, not `B`'s previous pixels (`cgact_subregion_survey.json` `RECTPAINT*.sub.id2_1` all match this with
+100% deterministic bytes).
 
 **Partial and boundary regions** (`cgact_pixels.tsv` non-comment rows — 98 data rows — are byte-identical to
 `cgact_pixels_game.tsv` row for
 row `[S, U]`; `render_boundary_vectors.json` has `identical_cases: 21` in `render_boundary_vectors_game_diff.json`;
-port `rect_paint_precheck`, `paint_axis` and `region_covers_whole` in `yu-gfx` `[P]`):
+port `Paint::apply` (`paint_axis`) and `region_covers_whole` in `yu-gfx` `[P]`):
 
 - Absent edge defaults to bound (`X→0`, `X2→w−1`, `Y→0`, `Y2→h−1`), then each endpoint is clamped to
   `0..size−1`, then loop runs inclusive.
@@ -556,12 +606,16 @@ scan). Corpus `CGACT` tone keyword counts from direct YSTB scan (`[C]`): `MEIDO=
   (1,036 pixels verified on both builds; `SET = 128` is identity). Sub-region quirk on original when
   `x0 = 1 > 0`: alpha in output comes from column `x0 − 1` (`subregion_x0_1_set128` on 2×2 input alphas
   `11, 22, 33, 44` returns `[[40,50,60,11], [100,110,120,33]]` — alpha `11` and `33` instead of `22` and `44`;
-  `subregion_x0_1_set64` likewise keeps `11, 33`). Port keeps alpha from the correct column `[P]`. All 7
-  corpus `AKARUSA` sites pass `AKARUSA=1` (`[C]`).
+  `subregion_x0_1_set64` likewise keeps `11, 33`; general rule verified for `x0=1,2,3`: alpha comes from source
+  `(ox, Y0+oy)` with `ox` relative to `0` (so source column `x0-1` for pixel `ox=0`, and column `ox` in
+  general). Port `apply_cgact_filter_rgba` reproduces this exact quirk (§7.11) `[P]`. All 7 corpus
+  `AKARUSA` sites pass `AKARUSA=1` (`[C]`).
 - **`REVERSE`** (kernel `0x42fc00` / `0x42f6d0`): `out[c] = 255 − c` (`255 − B, 255 − G, 255 − R`) with alpha
   preserved on full region (1,000 pixels verified on both builds). Same sub-region alpha quirk on original
-  (`subregion_x0_1` yields `[[215,205,195,11], [155,145,135,33]]`); port inverts channels and uses
-  correct-column alpha `[P]`. All 4 corpus `REVERSE` sites pass `REVERSE=1` (`[C]`).
+  (`subregion_x0_1` yields `[[215,205,195,11], [155,145,135,33]]`; general alpha source is `(ox, Y0+oy)`
+  just like `AKARUSA` and `SAIDO`); port `apply_cgact_filter_rgba` reproduces the same rule `[P]`.
+  All 4 corpus `REVERSE` sites pass `REVERSE=1` (`[C]`). Also `VERTICAL` (kw 40) and `HORIZONTAL` (kw 41)
+  are exact mirrors on RGBA with source alpha (§7.11).
 
 #### 7.8.1 `SAIDO` kernel formula [S, U]
 
@@ -653,7 +707,7 @@ Outputs on input BGRA `(10, 100, 250, 7)` from `saido.boundary` (identical on ga
 
 `reachability_vectors.json` and `reachability_vectors_game.json` (`run_reachability_vectors.py`,
 **10/10 cases identical on both builds** in `reachability_vectors_game_diff.json`; Rust consumer
-`reachability_vectors_match_the_kernels` in `crates/yu-render/tests/soft/imageop/reachability_tests.rs` `[P]`):
+`reachability_vectors_match_the_kernels` in `crates/yu-render/tests/soft/imageop/reachability.rs` `[P]`):
 
 - `SAIDO` kernel on `[(10,100,250,7),(200,50,0,200),(0,128,255,255),(255,255,255,1)]` (`saido_kernel_32` etc.
   in JSON): `SET=32` → `[(92,115,152,7),(112,74,62,200),(95,127,159,255),(255,255,255,1)]`; `SET=128` →
@@ -695,7 +749,7 @@ instruction/function starts in respective PEs):
   both builds, args `(dst, byte_count, value)` at stack `+4/+8/+0xc`) writes `byte_count/8` qword pairs
   via `movq` plus one dword when `(byte_count/4) & 1` — fills every added pixel with **BGRA
   `(128,128,128,0)`**. Port `apply_resize` and wgpu resize pass fill `0x00808080` (BGRA), verified by
-  `cgact_pixels_match_0474_unicorn_vectors` and `extent_tests.rs`.
+  `cgact_pixels_match_0474_unicorn_vectors` and `extent.rs`.
 - Copy geometry (`0x437280`): source starts at `(max(−X, 0), max(−Y, 0))`, destination at
   `(max(X, 0), max(Y, 0))`, old right/bottom clipped by X2/Y2. Verified 2×2→4×3 `X=0, X2=2, Y=0, Y2=1`:
 
@@ -705,8 +759,15 @@ instruction/function starts in respective PEs):
   (128,128,128,0)   (128,128,128,0)   (128,128,128,0) (128,128,128,0)
   ```
 
-- **Flag:** if any delta is positive (`X`/`X2`/`Y`/`Y2` > 0) sets `flag7e`; all-nonpositive crop inherits
-  source flag (`paint_flag` / `apply_resize` handling in port).
+- **Flag (`flag7e`):** target `flag7e` becomes `1` if any delta is positive (`X`/`X2`/`Y`/`Y2` > 0), otherwise
+  it inherits source `flag7e` (`source_flag7e || any_positive` verified in Unicorn on both `ID` and `ID2`
+  cases; `apply_resize` / `image.rs` use this exact formula). Non-positive output dimensions reject the
+  operation (engine returns `-1`, port keeps previous surface and emits `IMAGEOP_UNSUPPORTED`).
+
+Port `apply_cgact_filter_rgba` and `resize_rgba` (`crates/yu-gfx/src/surface/cgact_filter.rs`) share the exact
+BGRA→RGBA and resize formulas with §7.11 and are verified against both recorded JSON evidence and
+`GfxState` end-to-end layer baking (`crates/yu-gfx/tests/state/cgact_filter_bake.rs`).
+
 - **`img+0x99` single writer:** written only by `CG[REMALLOC]` (kw 28, store at `0x42121f` SDK / `0x42171b`
   game, value via `0x4217e0`), and only read by SIZE-family entry (`cmp byte [ebx+0x99], 1` at `0x43094a`
   SDK / `0x43041a` game). `RESIZE` never touches it. When `0x99 == 1` with `ID2` and both dimensions
@@ -730,7 +791,7 @@ decoder `kind = 2` `>= 1` and the `CGACT` handler also checks `SX−1 <= 0x1FFF`
 - With `ID2` (`ID` input → `ID2` output): equal output dims reuse `ID2`'s own buffer (in-place overwrite);
   different dims allocate and replace — **except** `ID2` `img+0x99 == 1` and both dimensions shrinking →
   reuse `ID2` allocation and still run kernel, then update `w/h`.
-- Unicorn vector: In `size2_remalloc_reuse` (`cgact_matrix_vectors.json`, verified in `matrix_tests.rs` `[P]`):
+- Unicorn vector: In `size2_remalloc_reuse` (`cgact_matrix_vectors.json`, verified in `matrix.rs` `[P]`):
   2×2 input scaled by `SIZE2` into a 4×4 `REMALLOC` target reuses the same buffer pointer
   (`ptr_before == ptr_after`), updates target logical size to `2×2` (`B.w = 2, B.h = 2`), and writes the
   sampled pixels (`[[0,10,20,200],[3,13,23,203],[12,22,32,212],[15,25,35,215]]` into the reused layout).
@@ -1177,3 +1238,162 @@ pipeline: `TRIM` values `-1` and `5` fail decoder `kind = 7` and return `-1` wit
     reports `trim` (and `basic_queries`, `onmouse`) `identical: true` on game (`[U]`).
 
 For `CGINFO[ONMOUSE*]` hit testing and `CGINFO` window-table addresses, see §8.5.
+
+### 7.11 Other `CGACT` pixel filters and sub-region rules (`MONO`, `MOSAIC`, `TRIM`, `BLUR`, `RASTER`, flips) [S, U, P]
+
+Evidence: `cgact_subregion_survey.json` and `cgact_subregion_survey_game.json`
+(`run_cgact_subregion_survey.py [--game] [--check] [--write-evidence]`) run **23** filter keywords × full/sub
+`(1,1,2,2)` region × with/without `ID2` = **92** cases per build on source `5×4` (`B` initially `4×4` filled
+with BGRA `[9,19,29,39]` when `ID2` is given), each executed **twice** with `malloc` fill `0x00` and `0xAB` to
+distinguish deterministic pixel bytes from uninitialised/out-of-bounds memory: each case stores a per-byte
+`pixel_mask` (`1` where the two `malloc` fills produce identical bytes, `0` otherwise). Per build there are
+**86** accepted (`ret = 0`) cases and **6** rejected cases (`MOSAIC.sub.id2_0`, `MOSAIC.sub.id2_1`, and
+`MERGE`/`MERGE2` without `ID2`), all with unchanged layer pixels on rejection
+(`all_rejected_layers_untouched: true`). Accepted `cases` maps and `unchanged_layers` are **identical**
+between SDK and game; only the `errors` representation differs (SDK stores `"0x18ba3"` strings via a logger
+hook while game stores decimal numbers from `c.errors`). Without `--check` and without `--write-evidence`,
+`run_cgact_subregion_survey.py` emits text to `.work/results/` via `emit_text` (`--check` compares the
+recorded file under `reverse/evidence/`).
+
+Additional evidence: `cgact_full_filter_vectors.json` and `cgact_full_filter_vectors_game.json`
+(`run_cgact_full_filter_vectors.py [--game] [--check]`) execute **744** cases per build across 24 keywords
+over 4 sizes `(w,h) ∈ {(7,5), (4,6), (8,4), (6,7)}`, `f7e ∈ {0,1}` (source alpha `((x*53 + y*37) & 255)` when
+`f7e=1` else `255`), and multiple `SET`/`SET2` values with `ID2` present/absent (initial `B` is `(w+1)×h` filled
+with `[9,19,29,39]`, initial `B` `flag7e` = 0): **736 accepted + 8 rejected**, with
+`harness_unmapped_fault_cases` empty on both builds. The recording script writes `img + FLAG` using the
+build-specific `FLAG` offset (`0x7e` SDK, game `GameCGAct.FLAG`) and sets SDK string-table pointers
+`0x7E04E0`/`0x7E04E4` to a mapped scratch buffer so rejection paths never dereference null
+(`run_cgact_full_filter_vectors.py` `get_instance` / `run_once`). Without `--check`, it writes to
+`reverse/evidence/` (or pass `--check` for read-only verification). Accepted pixels, `pixel_mask`, and
+`out_flag7e` for all **736** accepted cases are **byte-for-byte identical** between SDK and game (asserted by
+`cgact_full_filter_vectors_accepted_pixels_identical_between_builds`).
+
+Early `p0_tone_kernel_vectors*.json` entries `subregion_x0_1_set128`/`subregion_x0_1` invoked kernels directly
+with a hand-built stack frame; `run_cgact_subregion_survey.py` and `run_cgact_full_filter_vectors.py` go
+through the full `0x426fd4` command handler, so their recorded shapes, target-layer writes, and `flag7e`
+include the complete command-level behaviour.
+
+**Common region, `ID2`, and `flag7e` rules `[U, P]`** (`apply_cgact_filter_rgba` and `cgact_filter_bake.rs`):
+
+- Coordinates `X/Y/X2/Y2` clamp to `[0, W-1]`/`[0, H-1]` (default `0` for `X/Y` and `W-1`/`H-1` for `X2/Y2`),
+  inclusive. Whole-layer mode is used when the **unclamped** requested box covers the whole layer; otherwise
+  `SAIDO`, `AKARUSA`, `REVERSE`, `MEIDO`, `SEPIA`, `HORIZONTAL`, `VERTICAL`, `RASTER*`, `MOSAIC`, and `BLUR*`
+  write a **compact `ow×oh` result** (`ow = x1-x0+1`, `oh = y1-y0+1`) containing the filtered sub-region
+  (they do **not** leave region-exterior pixels in place). Explicit full-coverage region `X=0,Y=0,X2=W-1,Y2=H-1`
+  produces the same full-layer output as omitting the region.
+- With `ID2` given (different layer): source layer `A` and its pixels and `flag7e` remain **unchanged**; result
+  pixels go into `B`, and `B`'s dimensions become the output dimensions (compact `ow×oh` for sub-region
+  filters, full `W×H` for full-layer filters, `W×H` kept for `MONO`/`RECTPAINT*`).
+- `flag7e` (`alpha_aware` on port layers): non-paint filters copy **source `flag7e`** to `B` when `ID2` is
+  present (and leave it unchanged in place). `RECTPAINT*` and `RESIZE` follow §7.7 / §7.9.1;
+  `MERGE`/`MERGE2` set target `flag7e = 1` (§7.5). Per-pixel alpha byte `p[3]` below is separate from layer
+  `flag7e`.
+
+**Exact per-filter pixel formulas `[U, P]`** (BGRA memory byte indices `0=B, 1=G, 2=R, 3=A`; port
+`apply_cgact_filter_rgba` takes RGBA slices and computes the equivalent RGB-mapped output with identical
+channel weights):
+
+- **`MONO`** (op `0x11`, runs with no allocation for in-place): first **copies the whole source buffer** into
+  the destination (hence with `ID2` output is `W×H` including source pixels outside the region), then for
+  each pixel inside `[X0..=X1] × [Y0..=Y1]` computes `v = 255` if `R+G+B >= 3*SET` else `0` and writes
+  `(v, v, v, src_alpha)` (alpha kept from source pixel; `SET` in `0..=256`). Output `W×H`. Earlier port code
+  used luma thresholding; corrected and verified 0 mismatch on all deterministic `MONO` bytes.
+- **`MOSAIC`** (kernel `0x42f238`, block size `s = max(SET, 1)`; rejects region with `0x18ba3` so accepted
+  calls have `ow=W`, `oh=H`): 1-D blocks along an axis of length `n` are **centre-aligned** via
+  `mosaic_axis_blocks(n, s)`: compute `ys = n >> 1`, repeatedly subtract `s` while `ys >= s` (i.e.
+  `ys = (n >> 1) % s`); if `ys > 0` emit block `(0, min(ys, n))`, then starting at `cur = ys` emit
+  `(cur, min(cur+s, n))` stepping `cur += s` until `cur >= n`. Examples: `n=4, s=4` → `[(0,2), (2,4)]`
+  (`ys = 2 % 4 = 2`), `n=5, s=2` → `[(0,2), (2,4), (4,5)]`, `n=7, s=3` → `[(0,3), (3,6), (6,7)]`. Each block
+  writes the **RGB block mean** `floor(sum / count)` for all pixels in the block and **keeps each source
+  pixel's own alpha**. Verified 0 mismatch on all deterministic `MOSAIC` bytes in both evidence files.
+- **`SAIDO`** (`0x42fce8` / `0x42f7b8`), **`AKARUSA`** (`0x42bdd8` / `0x42b8a8`), **`REVERSE`** (`0x42fc00` /
+  `0x42f6d0`), **`MEIDO`** (`0x42ef58` / `0x42ea28`), **`SEPIA`**: colour formula for `MEIDO` is per-channel
+  `meido_channel(c, target)` with `target = (SET>>16)&0xFF` for R, `(SET>>8)&0xFF` for G, `SET&0xFF` for B, and
+  for `SEPIA` is `base = (117*B + 601*G + 306*R) << 10`, `B_out = clamp(trunc_div(base - 0x2c33311, 2^20))`,
+  `G_out = clamp(trunc_div(base - 0x46361, 2^20))`, `R_out = clamp(trunc_div(base + 0x11e1400, 2^20))`
+  (`0x11e1400 = 18,748,416`, exact constant also in `soft/imagefilters/merge.rs` and `transform.wgsl` mode 7).
+  `SAIDO`, `AKARUSA`, and `REVERSE` alpha on **sub-region** comes from source **`(ox, y0+oy)`** (column `ox`
+  without adding `x0`); `MEIDO` and `SEPIA` sub-region alpha comes from the colour source pixel
+  `(x0+ox, y0+oy)` (alpha = `p[3]` of the colour sample).
+- **`HORIZONTAL`** (kw 41, `SET` `0..=1` ignored after validation): full-region source `(W-1-ox, oy)`;
+  sub-region source colour **and alpha** at `(W-1-x0-ox, y0+oy)` (horizontal flip within the compact
+  `ow×oh` window: for `W=6, reg=(2,1,4,3)` output columns `ox=0..2` read source x `3,2,1`).
+- **`VERTICAL`** (kw 40): full-region source `(ox, H-1-oy)`; sub-region source colour **and alpha** at
+  `(x0+ox, y1-y0-oy)` (vertical flip within the window: for `y0=1, y1=3` output rows `oy=0..2` read source
+  y `2,1,0` at source x `x0+ox`). Port takes `p[3]` from the colour sample `(sx, sy)` for both flips, which
+  matches Unicorn on both `(x, y)` coordinate probes and alpha probes.
+- **`RASTER` / `RASTER2` / `RASTER3`** (kw `48/49/50`; `SET`/`SET2` are unbounded `int` parameters, no
+  `0..=256` check on `RASTER*` `SET`): `cdeg = f32(0.01745329238474369)`,
+  `shx = trunc_i64(f32(sin(f32(y0 + oy + SET2) * cdeg)) * f32(amp_sin))`, and
+  `shy = trunc_i64(f32(cos(f32(x0 + ox + SET2) * cdeg) * f32(amp_cos)))`, where amplitudes are
+  `RASTER` `(amp_sin, amp_cos) = (SET, 0)`, `RASTER2` `(0, SET)`, `RASTER3` `(SET, SET)`.
+  Then `rx = ox + shx` (**relative `ox`, no `x0` offset**): `sx = 0` if `rx < 0`, else `x1 - 1` if `rx > x1`
+  (`x1` = clamped `X2`; `x1` itself is reachable and overshoot goes to `x1-1`), else `sx = rx`. And
+  `ry = (y0 + oy) + shy`, `sy = clamp(ry, y0, y1)`. Output compact `ow×oh`, all 4 bytes including alpha from
+  source `(sx, sy)`. Verified 0 mismatch on all deterministic `RASTER*` bytes.
+- **`TRIM`** (kw 36, `SET` mask `0..=15`): bits mean `1` = right, `2` = left, `4` = bottom, `8` = top. A border
+  row/column is empty when every pixel in it has `alpha == 0` (RGB values do not matter). `2` advances `left`
+  from `0` while column `left` is empty across full `0..H`; `1` moves `right` down from `W` while column
+  `right-1` is empty over `left..right`; `8` advances `top` while row `top` has all alpha `0` over
+  `left..right`; `4` moves `bot` down similarly. Output is compact `(right-left)×(bot-top)` (copies cropped
+  pixels with alpha preserved), ignores `X/Y/X2/Y2` for crop bounds, and copies source `flag7e` to `ID2`.
+  All-transparent edge cases on the original exhibit bounds-loop quirks (e.g. `mask=2` on an all-transparent
+  `4×4` reported `5×4` with uninitialised content, `mask=15` reported `1×1`); port clamps counts non-negative
+  and never reads or writes out of allocation bounds.
+- **`BLUR` / `BLUR2` / `BLUR3` / `BLUR4`** (kw `43..46`, `SET` `0..=256`): full-region output keeps source `W×H`;
+  **sub-region output is compact `ow×oh`** (`2×2` for `(1,1,2,2)` on `5×4`), copying source `flag7e` to target.
+  - `BLUR` (Box) is a two-pass box mean (horizontal radius `r = max(SET, 1)` clamped to row bounds, then
+    vertical radius `r` clamped to column bounds). When source `flag7e = 0` (`alpha_aware == false`), alpha is
+    preserved from the source pixel on full-region runs; when `flag7e = 1`, alpha is averaged along with RGB.
+    Verified **0 mismatch** on all `BLUR.full` deterministic bytes in both evidence files.
+  - **`BLUR2` / `BLUR3` / `BLUR4` non-determinism and original memory-safety quirks (important):**
+    - `BLUR2` with source `flag7e = 0` **writes only RGB 3 bytes and leaves the freshly allocated buffer's alpha
+      byte uninitialised** (`B` alpha `pixel_mask` = 0: `BLUR2.full.id2_0` target `B` has `60/80` deterministic
+      bytes, and the source `A` `80` bytes account for the total `140/160`).
+    - For `BLUR2`/`BLUR3`/`BLUR4`, when `2*SET` approaches or exceeds the row width `W`, the original sliding
+      window is **not** a standard clamped symmetric box blur (e.g. `BLUR3` on `7×5` `SET=3,4` matches radius
+      1 and 2 but not any simple vertical box radius; window spans cross rows and the divisor count behaves
+      non-standardly, and very large `SET` on direct kernel calls can read unmapped memory).
+    - On **sub-region** runs (`(1,1,2,2)` on `5×4`), target `B` is resized to compact `2×2`, but the target
+      `B` `pixel_mask` has only **0/16** deterministic bytes for `BLUR.sub` and `BLUR2.sub` and **4/16** for
+      `BLUR3.sub` and `BLUR4.sub` (the aggregate `80/96` or `84/96` counts in earlier notes summed the
+      untouched source layer `A`'s `80/80` deterministic bytes plus target `B`'s `0` or `4` deterministic
+      bytes; target `B` itself has 16 channel bytes, of which `0` or `4` are `malloc`-fill-independent). The
+      original sub-region blur writes out of the compact allocation or reads heap-dependent bytes, so its
+      target pixels are **not a deterministic function of the input image**.
+    - Because those sub-region outputs and the non-reset-window `BLUR2/3/4` cases are **not deterministic
+      functions of the input pixels**, the Rust port implements memory-safe box-blur kernels for `BLUR*` and
+      tests assert their output dimensions (`W×H` full, `ow×oh` sub), source-layer immutability with `ID2`,
+      and `flag7e` propagation (`cgact_evidence.rs` asserts all 14 survey non-exact blur cases and all 96
+      `BLUR2/3/4` full-filter cases structurally, while asserting exact deterministic bytes for every other
+      filter). This is an explicit, evidenced boundary of original determinism, not an omitted formula.
+
+**Rust tests directly consuming these evidence files `[P]`:**
+
+- `crates/yu-gfx/tests/surface/cgact_evidence.rs`:
+  - `cgact_subregion_survey_evidence_matches_exact_pixel_kernels_sdk` / `_game`: verifies all 86 accepted
+    dimensions, `pixel_mask` coverage structure, source-`A` immutability with `ID2`, target `flag7e` values,
+    and **all 5,048 deterministic target bytes** (`pixel_mask == 1`) across the exact modelled filters,
+    `MERGE`/`MERGE2` (`apply_merge_at_layers` into original target `B` base pixels), and `resize_rgba`, with
+    **0 mismatches**; verifies all 6 rejected cases return `-1` with error `0x18ba3` (`MOSAIC`) or `0x18bb2`
+    (`MERGE`/`MERGE2`) and untouched layers.
+  - `cgact_subregion_survey_two_builds_are_pixel_identical`: asserts `cases` maps and rejected return/layer
+    state are identical between SDK and game JSON and error codes match numerically (`0x18ba3`, `0x18bb2`).
+  - `cgact_full_filter_vectors_evidence_matches_exact_kernels_sdk` / `_game`: verifies all 744 cases
+    (736 accepted + 8 rejected with `0x18bb2`), source-`A` immutability, exact output dimensions, target
+    `flag7e` (both kernel-override and source `flag7e` propagation rules), and **all 75,696 deterministic
+    target bytes** across 632 exact-kernel cases and 8 `MERGE` cases, with **0 mismatches**.
+  - `cgact_full_filter_vectors_accepted_pixels_identical_between_builds`: asserts all 736 accepted cases have
+    identical `layers`, `pixel_mask`, and `out_flag7e` between builds.
+- `crates/yu-gfx/tests/state/cgact_filter_bake.rs`: end-to-end `GfxState` `CGACT` command dispatch using
+  `SAIDO`/`MEIDO`/`SEPIA`/`AKARUSA`/`MONO`/`MOSAIC`/`HORIZONTAL`/`VERTICAL`/`REVERSE`/`RASTER*`/`RECTPAINT*`
+  across full/sub/`ID2` combinations, asserting `GfxState` layer pixels (RGBA internal surfaces compared
+  per BGRA channel) and `flag7e` match the survey evidence for the **53** cases that are baked synchronously
+  at command time (`2,960` deterministic bytes verified 0 mismatch) and logical size/`flag7e` on the rest,
+  plus front-end `SET` range rejections and flag propagation rules.
+- `cgact_filter.rs` (`apply_cgact_filter_rgba`) is shared by `FrozenSurface::apply_cgact_filter` (`GfxState`
+  baking) and `soft` `imagefilters`; `wgpu` deferred filters run the matching integer formulas in
+  `transform.wgsl` (`mono` `R+G+B >= 3*SET` keeping alpha, centre-aligned block-mean `mosaic`, `blur` alpha
+  flags, and `raster` `sx` upper-bound `x1` reachability). Full-frame `soft` vs `wgpu` comparison
+  `wgpu_cgact_filters_match_soft_on_full_frame` (`crates/yu-render/tests/wgpu/filter_exactness.rs`) checks
+  **23 filter cases × 2 `flag7e` states** (full and sub-region, `ID` and `ID2`) for **0 RGBA difference**.

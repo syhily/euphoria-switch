@@ -329,7 +329,7 @@ class GamePixels:
             n = self.r32(esp + 4)
             p = self.next_alloc
             self.next_alloc = (self.next_alloc + max(n, 1) + 15) & ~15
-            u.mem_write(p, b"\xcc" * max(n, 1))
+            u.mem_write(p, bytes([getattr(self, "malloc_fill", 0xCC)]) * max(n, 1))
             self.calls.append(("malloc", n, p))
             self.ret(p)
         elif a == G["dirty"]:

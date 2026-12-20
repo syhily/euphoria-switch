@@ -1,22 +1,22 @@
-use crate::BlendMode;
 use crate::FilterMode;
 use crate::FrozenSurface;
-use crate::SizeU32;
 use crate::surface::Texture;
 use crate::surface::composite::Composite;
 use crate::surface::composite::Input;
 use crate::surface::composite::Source;
-use crate::surface::composite::blend_channel_shader;
-use crate::surface::composite::mul255;
 use crate::surface::composite::row_slice_start;
-use crate::surface::kernels::RowKernel;
+use crate::surface::engine_row::MaskedRowParams;
+use crate::surface::engine_row::MaskedRowStream;
+use crate::surface::engine_row::UnmaskedRowParams;
+use crate::surface::engine_row::UnmaskedRowStream;
+use crate::surface::kernels::KernelBuild;
 
 impl Composite {
     pub(crate) fn execute(self) -> Texture {
         let mut dst = Texture {
             width: self.size.width,
             height: self.size.height,
-            rgba: self.clear.repeat(self.size.width as usize * self.size.height as usize),
+            rgba: self.clear.repeat((self.size.width * self.size.height) as usize),
         };
         for Input {
             surface,
@@ -26,17 +26,18 @@ impl Composite {
             raw_alpha,
             pixel_alpha,
             mode,
-            flip,
             filter,
             covered,
-            origin,
             extent,
+            flip,
+            origin,
             transition,
         } in self.inputs
         {
-            if transition.as_ref().is_some_and(|mask| mask.t <= 0) {
+            if raw_alpha <= 0 || (transition.is_some() && transition.as_ref().is_some_and(|m| m.t == 0)) {
                 continue;
             }
+            let active_transition = transition.as_ref().filter(|mask| mask.t < 256);
             let count = size.width as usize * 4;
             let sample = |column: u32, row: u32| {
                 if covered.width == 0 || covered.height == 0 || extent.width == 0 || extent.height == 0 {
@@ -89,139 +90,93 @@ impl Composite {
                 })
             };
 
-            let unscaled = transition.is_none() && flip == (false, false) && extent == covered;
+            let (source_covered_w, source_covered_h) = match &surface {
+                FrozenSurface::Fill(fill) => (fill.covered.width, fill.covered.height),
+                _ => (0, 0),
+            };
+            let unscaled = active_transition.is_none() && flip == (false, false) && extent == covered;
             let source = match &surface {
                 FrozenSurface::Asset(asset) if unscaled && asset.origin == (0, 0) && asset.canvas == asset.covered => {
                     Source::Rows(asset.pixels())
                 }
-                FrozenSurface::Fill(fill)
-                    if unscaled
-                        && !matches!(filter, FilterMode::Linear | FilterMode::Anisotropic)
-                        && fill.padding == [0; 4] =>
-                {
-                    Source::Uniform(fill.rgba)
+                FrozenSurface::Fill(fill) if fill.padding != [0; 4] || fill.covered != fill.canvas => {
+                    Source::Canvas(fill)
                 }
                 FrozenSurface::Fill(fill)
-                    if unscaled && !matches!(filter, FilterMode::Linear | FilterMode::Anisotropic) =>
+                    if covered.width == fill.covered.width && covered.height == fill.covered.height =>
                 {
-                    Source::Canvas(fill)
+                    Source::Uniform(fill.rgba)
                 }
                 _ => Source::Sampled,
             };
 
-            let copy = mode == BlendMode::Normal && !pixel_alpha && raw_alpha >= 256;
-            let (source_rgba, source_padding, source_covered) = match &source {
-                Source::Canvas(fill) => (fill.rgba, fill.padding, fill.covered),
-                Source::Uniform(px) => (*px, [0; 4], covered),
-                _ => ([0; 4], [0; 4], SizeU32 { width: 0, height: 0 }),
-            };
-            let mut mm3 = [0; 4];
-            for row in 0..size.height {
-                let offset = ((y + row) as usize * dst.width as usize + x as usize) * 4;
-                let line = &mut dst.rgba[offset..offset + count];
-                if let Some(transition) = &transition {
-                    for (column, px) in line.as_chunks_mut::<4>().0.iter_mut().enumerate() {
-                        let src = sample(column as u32, row);
-                        let mx = i64::from(x + column as u32) - origin.0;
+            let row_offset_base = ((y as usize) * (dst.width as usize) + (x as usize)) * 4;
+            if let Some(transition) = active_transition {
+                let mut stream = MaskedRowStream::new(MaskedRowParams::new(
+                    i32::from(transition.t),
+                    i32::from(transition.ta),
+                    i32::from(transition.layer_a),
+                    pixel_alpha,
+                    mode.code(),
+                ));
+                for row in 0..size.height {
+                    let offset = row_offset_base + (row as usize) * (dst.width as usize) * 4;
+                    let line = &mut dst.rgba[offset..offset + count];
+                    let mut src_line = Vec::with_capacity(count);
+                    let mut mask_line = Vec::with_capacity(count);
+                    for column in 0..size.width {
+                        src_line.extend_from_slice(&sample(column, row));
+                        let mx = i64::from(x + column) - origin.0;
                         let my = i64::from(y + row) - origin.1;
-                        let mask = transition.mask.pixel(mx, my).unwrap_or([0; 4]);
-
-                        let per_channel = transition.layer_a >= 256 && transition.ta > 0 && transition.ta < 256;
-
-                        let exact = if mode.engine_effective() == BlendMode::Normal {
-                            crate::layer::mask_transition_normal(
-                                [px[0], px[1], px[2], px[3]],
-                                src,
-                                mask,
-                                transition.t,
-                                transition.ta,
-                                transition.layer_a,
-                                pixel_alpha,
-                            )
-                        } else {
-                            None
-                        };
-                        if let Some(result) = exact {
-                            px.copy_from_slice(&result);
-                        } else {
-                            let mut result = [px[0], px[1], px[2], px[3]];
-                            for c in 0..3 {
-                                let mask_byte = if per_channel { c } else { 2 };
-                                let eff = crate::layer::mask_transition_alpha(
-                                    mask[mask_byte],
-                                    transition.t,
-                                    transition.ta,
-                                    transition.layer_a,
-                                );
-                                let coverage = mul255(src[3], eff);
-                                result[c] = blend_channel_shader(px[c], src[c], coverage, mode);
-                            }
-                            px.copy_from_slice(&result);
-                        }
+                        mask_line.extend_from_slice(&transition.mask.pixel(mx, my).unwrap_or([0; 4]));
                     }
-                    continue;
+                    stream.blend_row(line, &src_line, &mask_line);
                 }
+                continue;
+            }
 
-                let canvas_pixel = |column: usize| {
-                    if row < source_covered.height && (column as u32) < source_covered.width {
-                        source_rgba
-                    } else {
-                        source_padding
-                    }
-                };
-                let mut kernel =
-                    RowKernel::new(mode, raw_alpha, pixel_alpha, offset, size.width as usize).with_mm3(mm3);
-                if copy {
-                    match &source {
-                        Source::Rows(pixels) => {
-                            let start = row_slice_start(pixels, sx, sy, x, y, row, origin);
-                            line.copy_from_slice(&pixels.rgba[start..start + count]);
-                        }
-                        Source::Uniform(px) => {
-                            for d in line.as_chunks_mut::<4>().0 {
-                                d.copy_from_slice(px);
-                            }
-                        }
-                        Source::Canvas(_) => {
-                            for (column, d) in line.as_chunks_mut::<4>().0.iter_mut().enumerate() {
-                                d.copy_from_slice(&canvas_pixel(column));
-                            }
-                        }
-                        Source::Sampled => {
-                            for (column, d) in line.as_chunks_mut::<4>().0.iter_mut().enumerate() {
-                                d.copy_from_slice(&sample(column as u32, row));
-                            }
-                        }
-                    }
-                    continue;
-                }
+            let mut stream = UnmaskedRowStream::new(UnmaskedRowParams {
+                mode_code: mode.code(),
+                job67: pixel_alpha,
+                layer_a: i32::from(raw_alpha),
+                build: KernelBuild::Game,
+            });
+            let unscaled = flip == (false, false) && extent == covered;
+            for row in 0..size.height {
+                let offset = row_offset_base + (row as usize) * (dst.width as usize) * 4;
+                let line = &mut dst.rgba[offset..offset + count];
+                let mut src_line = Vec::with_capacity(count);
                 match &source {
-                    Source::Rows(pixels) => {
+                    Source::Rows(pixels)
+                        if unscaled
+                            && matches!(&surface, FrozenSurface::Asset(a) if a.origin == (0, 0) && a.canvas == a.covered) =>
+                    {
                         let start = row_slice_start(pixels, sx, sy, x, y, row, origin);
-                        let src = &pixels.rgba[start..start + count];
-                        kernel.blend_row(line, src);
+                        src_line.extend_from_slice(&pixels.rgba[start..start + count]);
                     }
-                    Source::Uniform(px) => {
-                        for d in line.as_chunks_mut::<4>().0 {
-                            let out = kernel.blend(*d, *px);
-                            d.copy_from_slice(&out);
+                    Source::Uniform(px) if unscaled => {
+                        src_line.resize(count, 0);
+                        for d in src_line.as_chunks_mut::<4>().0 {
+                            d.copy_from_slice(px);
                         }
                     }
-                    Source::Canvas(_) => {
-                        for (column, d) in line.as_chunks_mut::<4>().0.iter_mut().enumerate() {
-                            let out = kernel.blend(*d, canvas_pixel(column));
-                            d.copy_from_slice(&out);
+                    Source::Canvas(fill) if unscaled => {
+                        for column in 0..size.width {
+                            let px = if row < source_covered_h && column < source_covered_w {
+                                fill.rgba
+                            } else {
+                                fill.padding
+                            };
+                            src_line.extend_from_slice(&px);
                         }
                     }
-                    Source::Sampled => {
-                        for (column, px) in line.as_chunks_mut::<4>().0.iter_mut().enumerate() {
-                            let src = sample(column as u32, row);
-                            let out = kernel.blend(*px, src);
-                            px.copy_from_slice(&out);
+                    _ => {
+                        for column in 0..size.width {
+                            src_line.extend_from_slice(&sample(column, row));
                         }
                     }
                 }
-                mm3 = kernel.mm3();
+                stream.blend_row(line, &src_line, offset);
             }
         }
         dst

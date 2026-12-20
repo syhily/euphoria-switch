@@ -161,6 +161,8 @@ Every numbered section and subsection in its containing volume (all links carry 
       — FONT slots, glyph metrics, and cache invalidation
     - [`§7.10.2`](reverse/03-graphics-commands.md#7102-cginfo-pixel-queries-color-and-trim-s-u) — CGINFO
       pixel queries (COLOR and TRIM)
+  - [`§7.11`](reverse/03-graphics-commands.md#711-other-cgact-pixel-filters-and-sub-region-rules-mono-mosaic-trim-blur-raster-flips-s-u-p)
+    — Other CGACT pixel filters and sub-region rules
 
 ### §8 — [`04-rendering-and-compositor.md`](reverse/04-rendering-and-compositor.md#8-rendering-dirty-rectangles-compositor-and-presentation-s-u-p)
 

@@ -1,5 +1,7 @@
 mod asset;
+pub mod cgact_filter;
 pub mod composite;
+pub mod engine_row;
 mod frozen;
 pub mod glyph;
 pub mod kernels;

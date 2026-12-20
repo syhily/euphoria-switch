@@ -39,7 +39,7 @@ pub(crate) fn draw_op(
                 st.skip_op(op, why);
                 return;
             }
-            let mode = group.layer.blend.engine_effective();
+            let mode = group.layer.blend;
             let Some(surface) = st.offscreens.get(&group.offscreen) else {
                 st.skip_op(op, "offscreen.missing");
                 return;
@@ -106,7 +106,7 @@ pub(crate) fn draw_transition(
         st.skip_op(op, why);
         return;
     }
-    let mode = layer.blend.engine_effective();
+    let mode = layer.blend;
 
     let Some(to) = transition.to.as_ref() else {
         draw_layer(textures, snapshots, frame, op, layer, dst, st);

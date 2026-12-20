@@ -145,7 +145,7 @@ def match_parens(text, open_index):
 def evidence_names(kept, bare):
     names = set()
     notes = set()
-    for match in re.finditer(r"\bevidence!\s*\(", bare):
+    for match in re.finditer(r"\b(?:evidence|evidence_json|repo_str|repo_bytes|repo_json)!\s*\(", bare):
         open_index = bare.index("(", match.start())
         close_index = match_parens(bare, open_index)
         block = kept[open_index + 1 : close_index]
@@ -154,9 +154,9 @@ def evidence_names(kept, bare):
             names.add(literals[0])
         elif literals:
             names.add("".join(literals))
-            notes.add("evidence! with concat!-joined literal argument")
+            notes.add("evidence macro with concat!-joined literal argument")
         else:
-            notes.add("evidence! call without a string literal argument (unresolved)")
+            notes.add("evidence macro call without a string literal argument (unresolved)")
     for match in re.finditer(r"\bconcat!\s*\(", bare):
         open_index = bare.index("(", match.start())
         close_index = match_parens(bare, open_index)
@@ -305,7 +305,7 @@ def collect_audit():
 
     def body_reads_evidence(path, info):
         body = sources[path][1][info.body_start : info.body_end]
-        return "evidence!" in body or "evidence/" in body
+        return any(tok in body for tok in ("evidence!", "evidence_json!", "repo_json!", "evidence/"))
 
     def linked(path, name, depth, visited):
         if (path, name) in visited or depth > MAX_LINK_DEPTH:

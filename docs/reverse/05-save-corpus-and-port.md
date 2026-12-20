@@ -495,7 +495,7 @@ always wins.
       In `ysv.ybn` global **slot 1140** has `kind = 1, type = 1`, **`dims = (256, 128)`**, and **initial value
       `0` for all elements** (parsed from `YSVR` directly) — this is the script's GSD settings array in
       which index `(115, 17)` is the ESC/camouflage mode, default **`0`** (independently asserted by
-      `emergency_tests.rs` reading `VarRef(VarSpace::At, 0x0474)` at indices `[115, 17]` and expecting `0`).
+      `emergency.rs` reading `VarRef(VarSpace::At, 0x0474)` at indices `[115, 17]` and expecting `0`).
     - **`mode == 0` path** (`pc219` then-branch through `pc226` / L544): calls `GOSUB "es.WindowMinimumTasktray"`
       (after optional `ES.AUTO.LOOP` handling on slots 1121/1120). Label `es.WindowMinimumTasktray` in `ysl.ybn`
       is **script 20 (`es_screenchange.yst`), `pc = 23` / L64**: builds task-tray menu (`MENU` `ID="MIN/"`,
@@ -559,7 +559,7 @@ always wins.
     artwork/behavior comes from game/script data rather than hardcoded Rust images.
   - Tests (files and function names verified present): unit assertions in `crates/yu-host/tests/emergency.rs`
     and ignored local-game-data integration test `minus_escape_toggles_the_emergency_screen` in
-    `crates/yu-devtools/tests/normal_runtime_parity/emergency_tests.rs` (marked `#[ignore = "requires local game data"]`),
+    `crates/yu-devtools/tests/normal_runtime_parity/emergency.rs` (marked `#[ignore = "requires local game data"]`),
     which asserts initial setting `0`, port switch to `1`, and that pressing `KEY_ESC` creates
     `LayerId(":/W0/CAMOUFLAGE")` and `LayerId(":/W0/CAMOUFLAGE_BASE")` and a second `KEY_ESC` removes both with
     `e.script_errors().is_empty()`.

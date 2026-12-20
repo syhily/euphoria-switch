@@ -43,7 +43,8 @@ fn image_log_compaction_is_explicit_per_state_config() {
             .borrow_mut()
             .insert(source.clone(), (TextureRef::SolidBlack1x1, 256, 1));
         for _ in 0..4_096 {
-            let op = snapshot_image_op(1, &source, CopyId(1));
+            let mut op = snapshot_image_op(1, &source, CopyId(1));
+            op.target = Some(source.clone());
             state.push_image_log(op);
         }
         state.on_event(&VmEvent::FrameStart { frame: 60 });

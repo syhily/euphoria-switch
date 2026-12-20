@@ -1,13 +1,13 @@
 {
   "engine_dir": "crates",
-  "evidence_files_count": 182,
+  "evidence_files_count": 191,
   "hand_copied": [],
   "hand_copied_count": 0,
-  "no_consumer": [
-    "corpus_coverage_expansion"
+  "no_consumer": [],
+  "no_consumer_count": 0,
+  "parser_notes": [
+    "evidence macro call without a string literal argument (unresolved)"
   ],
-  "no_consumer_count": 1,
-  "parser_notes": [],
-  "read_by_rust_count": 181,
+  "read_by_rust_count": 191,
   "skip_evidence_count": 13
 }

@@ -32,7 +32,7 @@ pub(crate) fn draw_layer(
         st.skip_op(op, why);
         return;
     }
-    let mode = layer.blend.engine_effective();
+    let mode = layer.blend;
     let (scale_x, scale_y) = layer.affine_scale();
 
     let pixel_alpha = layer.alpha_aware

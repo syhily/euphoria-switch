@@ -25,52 +25,6 @@ use crate::matrix::rng::Rng;
 use crate::matrix::rng::consume_source;
 use crate::matrix::runner::Runner;
 
-pub(super) fn reference(dst: &mut [u8], src: &[u8], mask: &[u8], t: i64, ta: i64, layer_alpha: i64, pixel_alpha: bool) {
-    if let Some(out) = yu_gfx::mask_transition_normal(
-        [dst[0], dst[1], dst[2], dst[3]],
-        [src[0], src[1], src[2], src[3]],
-        [mask[0], mask[1], mask[2], mask[3]],
-        t as i16,
-        ta as i16,
-        layer_alpha as i16,
-        pixel_alpha,
-    ) {
-        dst.copy_from_slice(&out);
-        return;
-    }
-    let per_channel = layer_alpha >= 256 && ta > 0 && ta < 256;
-    let weight = |m: i32| -> f64 {
-        let t = t.clamp(0, 256) as i32;
-        let raw = if t <= 0 {
-            0
-        } else if t >= 256 {
-            256
-        } else {
-            let ta = ta.clamp(0, 256) as i32;
-            if ta >= 256 {
-                if m < 256 - t { 0 } else { 256 }
-            } else {
-                let v = ((m * ta) >> 1) + (ta >> 1) * t - 128 * ta + t;
-                (v.min(255) + 1).max(0)
-            }
-        };
-        if raw <= 1 {
-            0.0
-        } else {
-            (f64::from(raw.min(256)) / 256.0 * 255.0).round() / 255.0
-        }
-    };
-    for i in 0..3 {
-        let m = if per_channel { i } else { 2 };
-        let eff = weight(i32::from(mask[m]));
-        let a = (f64::from(src[3]) * eff).round() / 255.0;
-        let d = &mut dst[i];
-        *d = (f64::from(*d) * (1.0 - a) + f64::from(src[i]) * a)
-            .round()
-            .clamp(0.0, 255.0) as u8;
-    }
-}
-
 fn sequence(size: (usize, usize), screen: bool, t: i64, ta: i64, attrs: bool, rgb: u32) -> Vec<Step> {
     let mut steps = if screen {
         vec![

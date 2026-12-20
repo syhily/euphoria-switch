@@ -12,17 +12,14 @@ use yu_gfx::CompositorFrame;
 use yu_gfx::Layer;
 use yu_gfx::LayerId;
 use yu_gfx::Op;
-use yu_gfx::shader_alpha;
 
 use crate::core::TextureStore;
 use crate::wgpu::device::GpuContext;
 use crate::wgpu::passes::Accum;
-use crate::wgpu::passes::Draw;
 use crate::wgpu::passes::DrawKind;
 use crate::wgpu::passes::PlannedPass;
 use crate::wgpu::passes::pick_filter;
-use crate::wgpu::passes::push_quad_uv;
-use crate::wgpu::passes::quads::QuadRectF;
+use crate::wgpu::passes::planner::draw::UvDrawDesc;
 use crate::wgpu::passes::status_reason;
 use crate::wgpu::pipelines::PipelineCache;
 use crate::wgpu::surfaces::Contents;
@@ -48,7 +45,6 @@ pub(crate) struct Planner<'a> {
     pub(crate) bases: &'a mut BTreeMap<(LayerId, u64), Rc<TexRef>>,
 
     pub(crate) views: &'a BTreeMap<u64, wgpu::TextureView>,
-    pub(crate) transition_bind_groups: &'a mut Vec<wgpu::BindGroup>,
     pub(crate) dst_width: u32,
     pub(crate) dst_height: u32,
 
@@ -83,7 +79,7 @@ impl Planner<'_> {
             self.skip(op, why);
             return Ok(());
         }
-        let blend = layer.blend.engine_effective();
+        let blend = layer.blend;
 
         let from = match self.transition_source(transition.from_layer.as_ref(), &transition.from) {
             Ok(value) => value,
@@ -119,18 +115,7 @@ impl Planner<'_> {
         };
         let filter = pick_filter(self.frame, from.1, from.2, width, height);
 
-        let per_channel = !layer.alpha_aware && layer.alpha >= 256 && transition.ta > 0 && transition.ta < 256;
-        let ok = if per_channel {
-            self.pipelines.ensure_transition_mask_normal_pipeline(self.ctx, 0)?
-                && self.pipelines.ensure_transition_mask_normal_pipeline(self.ctx, 1)?
-        } else {
-            self.pipelines.ensure_psc_pipeline(self.ctx, blend)?
-        };
-        if !ok {
-            self.skip(op, format!("blend.{}", layer.blend.name()));
-            return Ok(());
-        }
-        let sa = shader_alpha(layer.alpha) as f32;
+        let sa = yu_gfx::fixed_pipeline_alpha(layer.alpha) as f32;
 
         let (draw_w, draw_h) = match self.contents.for_layer(&layer.id, &layer.texture) {
             Some(content) => match content.display {
@@ -144,72 +129,44 @@ impl Planner<'_> {
         let mask_flags = i32::from(transition.mask_transform.reverse)
             | (i32::from(transition.mask_transform.flip_h) << 1)
             | (i32::from(transition.mask_transform.flip_v) << 2);
-        let uniform_values: Vec<f32> = vec![
-            f32::from(transition.t),
-            f32::from(transition.ta),
-            sa,
-            mask_flags as f32,
-            draw_uv[0],
-            draw_uv[1],
-            draw_uv[2],
-            draw_uv[3],
-            mask_uv[0],
-            mask_uv[1],
-            mask_uv[2],
-            mask_uv[3],
-        ];
-        let group = self.pipelines.create_transition_bind_group(
-            self.ctx,
-            &from.4,
-            &mask.4,
-            filter,
-            crate::wgpu::pipelines::FadeBindParams {
-                values: &uniform_values,
-                from_id: from.0,
-                mask_id: mask.0,
-            },
-        )?;
-        let bind_index = self.transition_bind_groups.len() as u32;
-        self.transition_bind_groups.push(group);
         let (x, y) = (layer.transform.x, layer.transform.y);
         let (scale_x, scale_y) = layer.affine_scale();
         let draw_w = draw_w * scale_x;
         let draw_h = draw_h * scale_y;
-        if draw_w != 0.0 && draw_h != 0.0 {
-            for _ in 0..usize::from(per_channel) + 1 {
-                push_quad_uv(
-                    self.vertices,
-                    self.dst_width,
-                    self.dst_height,
-                    QuadRectF {
-                        x,
-                        y,
-                        width: draw_w,
-                        height: draw_h,
-                        alpha: sa,
-                    },
-                    draw_uv,
-                );
-            }
-            if per_channel {
-                for pass in 0..2 {
-                    out.draws.push(Draw {
-                        blend,
-                        texture_id: from.0,
-                        filter,
-                        kind: DrawKind::TransitionMaskNormal { bind_index, pass },
-                    });
-                }
-            } else {
-                out.draws.push(Draw {
-                    blend,
-                    texture_id: from.0,
-                    filter,
-                    kind: DrawKind::TransitionPsc { bind_index },
-                });
+        if draw_w != 0.0 && draw_h != 0.0 && layer.alpha > 0 {
+            let (mask_w, mask_h) = (mask.1, mask.2);
+            let _ = mask_uv;
+            self.draw_uv(
+                out,
+                blend,
+                from.0,
+                &from.4,
+                filter,
+                UvDrawDesc {
+                    x,
+                    y,
+                    width: draw_w,
+                    height: draw_h,
+                    alpha: sa,
+                    kind: DrawKind::Quad,
+                    uv: draw_uv,
+                    exact_style: Some(crate::wgpu::passes::planner::draw::ExactLayerStyle {
+                        layer_a: layer.alpha,
+                        pixel_alpha: layer.alpha_aware,
+                        src_size: (from.1, from.2),
+                    }),
+                },
+            )?;
+            if let Some(last) = out.draws.last_mut()
+                && let Some(ex) = last.exact.as_mut()
+            {
+                ex.t = i32::from(transition.t);
+                ex.ta = i32::from(transition.ta);
+                ex.mask_tex_id = Some(mask.0);
+                ex.mask_size = (mask_w, mask_h);
+                ex.mask_flags = mask_flags as u32;
             }
         }
-        self.drawn();
         Ok(())
     }
 }

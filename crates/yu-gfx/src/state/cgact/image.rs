@@ -17,9 +17,13 @@ use crate::state::GfxState;
 use crate::state::cg::SurfaceEdit;
 use crate::state::paint_flag;
 use crate::state::region_covers_whole;
+use crate::surface::cgact_filter::CgactFilterOp;
 
 impl GfxState {
     pub fn cgact_image(&mut self, input: ImageOpInput<'_>) {
+        if self.reject_cgact_frontend_args(&input) {
+            return;
+        }
         if self.prepare_cgact_image_target(&input).is_none() {
             return;
         }
@@ -32,7 +36,12 @@ impl GfxState {
         let name = input.name;
         let (sx, sy, region_from_fixed) = (input.sx, input.sy, input.region_from_fixed);
         let (mut x, mut y, mut x2, mut y2) = (input.x, input.y, input.x2, input.y2);
-        let region_whole = region_covers_whole(self.nodes.get(source).and_then(|n| n.layer.image_size()), x, y, x2, y2);
+        let whole_size = target
+            .as_ref()
+            .and_then(|t| self.nodes.get(t))
+            .and_then(|n| n.layer.image_size())
+            .or_else(|| self.nodes.get(source).and_then(|n| n.layer.image_size()));
+        let region_whole = region_covers_whole(whole_size, x, y, x2, y2);
         let explicit_target = target.is_some();
         let target = target.or_else(|| Some(source.clone()));
         let Some(()) = self.try_fast_rotation(&input, &target) else {
@@ -57,7 +66,8 @@ impl GfxState {
         );
         let seq = self.next_texture_seq();
         let image_action = action.clone();
-        let flag_effect = paint_flag(&image_action, set.as_ref(), region_whole);
+        let flag_effect = paint_flag(&image_action, set.as_ref(), region_whole)
+            .or_else(|| action.is_layer_composite().then_some(true));
 
         let source_texture = self
             .nodes
@@ -87,6 +97,7 @@ impl GfxState {
                 .nodes
                 .get(source)
                 .is_some_and(|node| self.layer_pixel_alpha(&node.layer));
+        let source_flag7e = self.nodes.get(source).is_some_and(|n| n.layer.alpha_aware);
         if executable {
             if matches!(image_action, ImageAction::Merge | ImageAction::Merge2)
                 && [sx, sy, x2, y2].iter().all(Option::is_none)
@@ -104,7 +115,7 @@ impl GfxState {
                     src_alpha: source_layer_alpha.clamp(0, 256) as u32,
                     dst_alpha: target_layer_alpha.clamp(0, 256) as u32,
                 };
-                if self.update_surface(dest, None, SurfaceEdit::Merge(&upper, blend)) {
+                if self.update_surface(dest, Some(true), SurfaceEdit::Merge(&upper, blend)) {
                     self.glyph_chains.remove(dest);
                     return;
                 }
@@ -167,6 +178,44 @@ impl GfxState {
                     return;
                 }
             }
+            let has_region_args = [x, y, x2, y2].iter().any(Option::is_some);
+            let cross_target = target.as_ref().is_some_and(|t| t != source);
+            let use_exact_bake = cross_target
+                || (has_region_args && !matches!(image_action, ImageAction::Resize | ImageAction::Rotation));
+            if use_exact_bake
+                && let Some(fop) = exact_cgact_filter_op(
+                    &image_action,
+                    set.as_ref().and_then(EngineValue::as_int),
+                    set2.as_ref().and_then(EngineValue::as_int),
+                    source_flag7e,
+                )
+            {
+                let src_dims = self.layer_surface_size(source);
+                let def_x2 = src_dims.map_or(i64::MAX, |s| i64::from(s.width) - 1) as f64;
+                let def_y2 = src_dims.map_or(i64::MAX, |s| i64::from(s.height) - 1) as f64;
+                let region = if [x, y, x2, y2].iter().all(Option::is_none) {
+                    None
+                } else {
+                    let rx = x.unwrap_or(0.0).round() as i64;
+                    let ry = y.unwrap_or(0.0).round() as i64;
+                    let rx2 = x2.unwrap_or(def_x2).round() as i64;
+                    let ry2 = y2.unwrap_or(def_y2).round() as i64;
+                    Some((rx, ry, rx2, ry2))
+                };
+                let dst = target.clone().unwrap_or_else(|| source.clone());
+                let dst_flag = match &fop {
+                    CgactFilterOp::RectPaint3(_) | CgactFilterOp::RectPaint2(_) => {
+                        paint_flag(&image_action, set.as_ref(), region_whole)
+                    }
+                    _ => Some(source_flag7e),
+                };
+                if self.update_surface(&dst, dst_flag, SurfaceEdit::Filter(source, region, fop)) {
+                    self.glyph_chains.remove(&dst);
+                    self.next_texture_seq();
+                    return;
+                }
+            }
+
             if let Some(paint) = set
                 .as_ref()
                 .filter(|_| target.as_ref() == Some(source))
@@ -218,8 +267,8 @@ impl GfxState {
             let new_w = i64::from(base_w) + dx + dx2;
             let new_h = i64::from(base_h) + dy + dy2;
             let dest = target.clone().unwrap_or_else(|| source.clone());
-            if new_w >= 1 && new_h >= 1 && new_w <= 0x2000 {
-                let flag = (dx > 0 || dy > 0 || dx2 > 0 || dy2 > 0).then_some(true);
+            if new_w >= 1 && new_h >= 1 && new_w <= 0x2000 && new_h <= 0x2000 {
+                let flag = Some(source_flag7e || dx > 0 || dy > 0 || dx2 > 0 || dy2 > 0);
                 if !self.nodes.contains_key(&dest) && !self.create_cgact_target(&dest, TextureRef::SolidBlack1x1, None)
                 {
                     return;
@@ -270,4 +319,67 @@ impl GfxState {
 
         self.finish_cgact_image(name, executable, color_only, keeps_text_on_composite, target, status);
     }
+}
+
+fn exact_cgact_filter_op(
+    action: &ImageAction,
+    set: Option<i64>,
+    set2: Option<i64>,
+    source_alpha_aware: bool,
+) -> Option<CgactFilterOp> {
+    use crate::surface::cgact_filter::CgactBlurKind;
+
+    let s = set.unwrap_or(0);
+    let s2 = set2.unwrap_or(0);
+    Some(match action {
+        ImageAction::Other("saido") => CgactFilterOp::Saido(s),
+        ImageAction::Other("meido") => CgactFilterOp::Meido(s),
+        ImageAction::Other("sepia") => CgactFilterOp::Sepia,
+        ImageAction::Other("akarusa") => CgactFilterOp::Akarusa(s),
+        ImageAction::Other("mono") => CgactFilterOp::Mono(s),
+        ImageAction::Other("mosaic") => CgactFilterOp::Mosaic(s),
+        ImageAction::Horizontal => CgactFilterOp::Horizontal,
+        ImageAction::Vertical => CgactFilterOp::Vertical,
+        ImageAction::Reverse => CgactFilterOp::Reverse,
+        ImageAction::Other("raster") => CgactFilterOp::Raster {
+            sin_amp: s,
+            cos_amp: 0,
+            phase: s2,
+        },
+        ImageAction::Other("raster2") => CgactFilterOp::Raster {
+            sin_amp: 0,
+            cos_amp: s,
+            phase: s2,
+        },
+        ImageAction::Other("raster3") => CgactFilterOp::Raster {
+            sin_amp: s,
+            cos_amp: s,
+            phase: s2,
+        },
+        ImageAction::RectPaint => CgactFilterOp::RectPaint(s),
+        ImageAction::RectPaint2 => CgactFilterOp::RectPaint2(s),
+        ImageAction::RectPaint3 => CgactFilterOp::RectPaint3(s),
+        ImageAction::Trim => CgactFilterOp::Trim(s),
+        ImageAction::Other("blur") => CgactFilterOp::Blur {
+            kind: CgactBlurKind::Box,
+            set: s,
+            alpha_aware: source_alpha_aware,
+        },
+        ImageAction::Other("blur2") => CgactFilterOp::Blur {
+            kind: CgactBlurKind::HorizontalSliding,
+            set: s,
+            alpha_aware: source_alpha_aware,
+        },
+        ImageAction::Other("blur3") => CgactFilterOp::Blur {
+            kind: CgactBlurKind::VerticalSliding,
+            set: s,
+            alpha_aware: source_alpha_aware,
+        },
+        ImageAction::Other("blur4") => CgactFilterOp::Blur {
+            kind: CgactBlurKind::MultiScale,
+            set: s,
+            alpha_aware: source_alpha_aware,
+        },
+        _ => return None,
+    })
 }

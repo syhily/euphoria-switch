@@ -10,12 +10,10 @@ mod record;
 use crate::layer::CopyId;
 use crate::layer::EngineValue;
 use crate::layer::LayerId;
-use crate::layer::LayerStatus;
 use crate::layer::SizeU32;
 use crate::layer::TextureRef;
 use crate::op::CopyRegion;
 use crate::op::ImageAction;
-use crate::state::Node;
 use crate::state::PixelPaint;
 use crate::state::query::active_params;
 
@@ -76,41 +74,12 @@ pub enum SurfaceEdit<'a> {
     Rotation(&'a LayerId, i64, bool),
     Resize(&'a LayerId, i64, i64, i64, i64),
     Transform(crate::surface::PixelTransform),
+    Filter(
+        &'a LayerId,
+        Option<(i64, i64, i64, i64)>,
+        crate::surface::cgact_filter::CgactFilterOp,
+    ),
     Repaint(crate::surface::Paint, Option<(i64, i64, i64, i64)>),
-}
-
-pub fn rect_paint_precheck(
-    node: Option<&Node>,
-    set: &Option<EngineValue>,
-    set2: &Option<EngineValue>,
-    set_str: &Option<Vec<u8>>,
-    sx: Option<f64>,
-    sy: Option<f64>,
-) -> Result<(), &'static str> {
-    if set.as_ref().and_then(EngineValue::as_int).is_none() {
-        return Err("gfx.imageop.set.missing");
-    }
-    if set2.is_some() {
-        return Err("gfx.imageop.set2.unsupported");
-    }
-    if set_str.is_some() {
-        return Err("gfx.imageop.setstr.unsupported");
-    }
-    if sx.is_some() || sy.is_some() {
-        return Err("gfx.imageop.sx.unsupported");
-    }
-
-    let node = node.ok_or("gfx.imageop.target.unsupported")?;
-    match &node.layer.texture {
-        TextureRef::Asset(_) | TextureRef::SolidBlack1x1 | TextureRef::Snapshot(_) | TextureRef::Movie { .. } => {}
-        TextureRef::Offscreen(_) => return Err("gfx.imageop.target.group"),
-        TextureRef::None => return Err("gfx.imageop.texture.none"),
-    }
-
-    if node.layer.texture_status != LayerStatus::Executable {
-        return Err("gfx.imageop.target.unsupported");
-    }
-    Ok(())
 }
 
 pub(super) static IMAGE_ACTIONS: &[(&str, ImageAction)] = &[
@@ -173,11 +142,10 @@ pub fn region_covers_whole(
 }
 
 pub fn paint_flag(action: &ImageAction, set: Option<&EngineValue>, whole_layer: bool) -> Option<bool> {
-    let alpha = set.and_then(EngineValue::as_int);
+    let alpha = set.and_then(EngineValue::as_int).unwrap_or(0) as u32;
     match action {
-        ImageAction::RectPaint3 => Some(alpha.is_none_or(|value| ((value as u32 >> 24) & 0xff) != 0xff)),
-        ImageAction::RectPaint2 if alpha == Some(255) => Some(!whole_layer),
-        ImageAction::RectPaint2 => Some(true),
+        ImageAction::RectPaint3 => Some((alpha >> 24) as u8 != 0xff || !whole_layer),
+        ImageAction::RectPaint2 => Some(alpha as u8 != 0xff || !whole_layer),
 
         ImageAction::Other("transition" | "transition2") => Some(true),
         _ if action.is_resize() => Some(true),

@@ -92,67 +92,52 @@ fn transition_mask_channel_reads_match_the_masked_jobs() {
         ("t128_ta256_a256", 128, 256, 256),
         ("t192_ta64_a256", 192, 64, 256),
     ];
-    let mask = [(0u8, 0u8, 255u8), (64, 0, 191), (128, 0, 127), (255, 0, 0)];
-    let mut exact = 0;
+    let mask_bgra: [u8; 16] = [0, 0, 255, 255, 64, 0, 191, 255, 128, 0, 127, 255, 255, 0, 0, 255];
+    let to_rgba = |bgra: &[u8]| -> Vec<u8> { bgra.chunks_exact(4).flat_map(|p| [p[2], p[1], p[0], p[3]]).collect() };
+    let mask_rgba = to_rgba(&mask_bgra);
     for (name, t, ta, la) in cases {
-        let want: Vec<[u8; 4]> = nested_u8(get(
+        let want_bgra: Vec<u8> = nested_u8(get(
             &evidence,
             &format!("lut_and_polarity.samples.{name}.pixels_b_0_64_128_255"),
-        ))
-        .chunks(4)
-        .map(|c| [c[0], c[1], c[2], c[3]])
-        .collect();
-        for (i, (b, g, r)) in mask.iter().enumerate() {
-            let mut dst = Surface::new(1, 1, [60, 40, 20, 255]);
-            let source = [180u8, 200, 220, 255];
-            let mask_px = [*r, *g, *b, 255];
-            draw_image(
-                &mut dst,
-                ImageRef {
-                    width: 1,
+        ));
+        let want_rgba = to_rgba(&want_bgra);
+        let mut dst = Surface::new(4, 1, [60, 40, 20, 255]);
+        let source = [180u8, 200, 220, 255].repeat(4);
+        draw_image(
+            &mut dst,
+            ImageRef {
+                width: 4,
+                height: 1,
+                rgba: &source,
+            },
+            DrawImageStyle {
+                x: 0.0,
+                y: 0.0,
+                dest_width: 4.0,
+                dest_height: 1.0,
+                layer_a: la as i16,
+                blend: BlendMode::Normal,
+                filter: FilterMode::Point,
+                pixel_alpha: false,
+            },
+            Some(TransitionMask {
+                image: ImageRef {
+                    width: 4,
                     height: 1,
-                    rgba: &source,
+                    rgba: &mask_rgba,
                 },
-                DrawImageStyle {
-                    x: 0.0,
-                    y: 0.0,
-                    dest_width: 1.0,
-                    dest_height: 1.0,
-                    layer_a: la as i16,
-                    blend: BlendMode::Normal,
-                    filter: FilterMode::Point,
-                    pixel_alpha: false,
+                t: t as i16,
+                ta: ta as i16,
+                layer_a: la as i16,
+                transform: yu_gfx::MaskTransform {
+                    reverse: false,
+                    flip_h: false,
+                    flip_v: false,
                 },
-                Some(TransitionMask {
-                    image: ImageRef {
-                        width: 1,
-                        height: 1,
-                        rgba: &mask_px,
-                    },
-                    t: t as i16,
-                    ta: ta as i16,
-                    layer_a: la as i16,
-                    transform: yu_gfx::MaskTransform {
-                        reverse: false,
-                        flip_h: false,
-                        flip_v: false,
-                    },
-                }),
-            );
-            let got = [dst.rgba[2], dst.rgba[1], dst.rgba[0], dst.rgba[3]];
-            let delta: Vec<i32> = (0..4).map(|c| i32::from(got[c]) - i32::from(want[i][c])).collect();
-            if got == want[i] {
-                exact += 1;
-            } else {
-                assert!(
-                    delta[..3].iter().all(|d| d.abs() <= 1),
-                    "{name} mask b={b}: {got:?} vs {:?} ({delta:?})",
-                    want[i]
-                );
-            }
-        }
+            }),
+        );
+        assert_eq!(dst.rgba, want_rgba, "{name}");
     }
-    assert!(exact >= 14, "most masked pixels are exact (exact={exact})");
 }
 
 #[test]

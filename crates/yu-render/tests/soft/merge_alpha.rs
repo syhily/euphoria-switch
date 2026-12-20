@@ -261,7 +261,11 @@ fn raster_horizontal_shifts_row_by_sin() {
     assert_eq!(px_at(&t, 0, 0), px_at(&base, 1, 0));
     assert_eq!(px_at(&t, 1, 0), px_at(&base, 2, 0));
     assert_eq!(px_at(&t, 2, 0), px_at(&base, 3, 0));
-    assert_eq!(px_at(&t, 3, 0), px_at(&base, 3, 0), "clamped to x1-1");
+    assert_eq!(
+        px_at(&t, 3, 0),
+        px_at(&base, 4, 0),
+        "inclusive x1 edge stays inside source"
+    );
     assert_eq!(
         px_at(&t, 4, 0),
         px_at(&base, 3, 0),

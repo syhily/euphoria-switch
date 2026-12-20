@@ -1,12 +1,14 @@
 use std::sync::Arc;
 
+use yu_format::Codec;
 use yu_gfx::CompositorFrame;
 use yu_render::soft::SoftRenderer;
 use yu_render::soft::Surface;
+use yu_render::soft::TextureStore;
 use yu_test_support::repo_str;
+use yu_vfs::MemSource;
 
 use crate::blend_pixels::check_blend_pixels_file;
-use crate::blend_pixels::check_blend_pixels_gpu_contract;
 use crate::blend_pixels::check_blend_pixels_soft;
 use crate::screen_crop::patch_frame;
 use crate::screen_crop::patch_store;
@@ -29,7 +31,7 @@ pub(super) fn gpu_normal_mmx_matches_game_capture_within_fixed_pipeline_rounding
         Some(0),
         Some(true),
         Some(4),
-        1,
+        0,
         |frame, store, pixels| {
             let _ = pixels;
             yu_render::wgpu::WgpuRenderer::new_with_context(
@@ -80,16 +82,42 @@ pub(super) fn gpu_screen_blend_pixels() {
     if !yu_render::wgpu::gpu_adapter_available() {
         return;
     }
-    check_blend_pixels_gpu_contract(|frame, pixels| {
-        yu_render::wgpu::WgpuRenderer::new_with_context(
-            patch_store(pixels),
-            yu_render::wgpu::test_gpu_context().expect("gpu adapter available"),
-        )
-        .unwrap()
-        .render_frame(frame)
-        .unwrap()
-        .surface
-    });
+    let alphas = [0u8, 85, 128, 255];
+    let pixels = Surface {
+        width: 4,
+        height: 1,
+        rgba: alphas.map(|a| [180, 90, 90, a]).concat(),
+    };
+    for mode in 0..19i64 {
+        for layer_alpha in [1i64, 85, 128, 200, 255, 256] {
+            for flag7e in [false, true] {
+                let file = b"patch.png";
+                let encoded = crate::blend_pixels::png(4, 1, &pixels.rgba, flag7e);
+                let frame = patch_frame(4, 1, file, mode, layer_alpha, yu_gfx::FilterMode::Point);
+                let make_store = || {
+                    let mut source = MemSource::new(Codec::Cp932);
+                    source.insert(file, encoded.clone()).unwrap();
+                    let mut store = TextureStore::new(Box::new(source), Codec::Cp932, Vec::new());
+                    store.resolve(file).unwrap();
+                    store
+                };
+                let expected = SoftRenderer::new(make_store()).render_frame(&frame).surface;
+                let got = yu_render::wgpu::WgpuRenderer::new_with_context(
+                    make_store(),
+                    yu_render::wgpu::test_gpu_context().expect("gpu adapter available"),
+                )
+                .unwrap()
+                .render_frame(&frame)
+                .unwrap()
+                .surface;
+                assert_eq!(
+                    got.rgba, expected.rgba,
+                    "GPU vs soft mismatch MODE={mode} A={layer_alpha} flag7e={flag7e}: gpu={:?} soft={:?}",
+                    got.rgba, expected.rgba
+                );
+            }
+        }
+    }
 }
 
 pub(super) fn check_scale_pixels(mut render: impl FnMut(&CompositorFrame, &Surface) -> Arc<Surface>) {

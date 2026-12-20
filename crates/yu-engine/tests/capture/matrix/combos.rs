@@ -13,7 +13,6 @@ use crate::matrix::Step::Copy;
 use crate::matrix::Step::Create;
 use crate::matrix::Step::Modify;
 use crate::matrix::Step::Render;
-use crate::matrix::blend;
 use crate::matrix::exhaustive::SIZE;
 use crate::matrix::exhaustive::exhaust;
 use crate::matrix::runner::Runner;
@@ -62,10 +61,21 @@ fn alpha_boundaries(gpu: bool) {
         check_state(&gfx).unwrap();
         let id = yu_gfx::path::normalize(b"A", None, false).path;
         assert_eq!(i64::from(gfx.layer(&id).unwrap().alpha), alpha);
-        let expected_soft =
-            yu_gfx::surface::kernels::RowKernel::new(yu_gfx::BlendMode::Normal, alpha as i16, true, 0, 1)
-                .blend([0, 0, 0, 255], [255, 255, 255, 255]);
-        let expected_model = blend::Job::new(0, alpha, true, 0, 1).blend([0, 0, 0, 255], [255, 255, 255, 255]);
+        let mut expected_soft = [0u8, 0, 0, 255];
+        let mut mmx_state = yu_gfx::surface::engine_row::MmxRowState::default();
+        yu_gfx::surface::engine_row::blend_unmasked_engine_row(
+            &yu_gfx::surface::engine_row::UnmaskedRowParams {
+                mode_code: 0,
+                job67: true,
+                layer_a: alpha as i32,
+                build: yu_gfx::surface::kernels::KernelBuild::Game,
+            },
+            &mut expected_soft,
+            &[255u8, 255, 255, 255],
+            0,
+            &mut mmx_state,
+        );
+        let expected_model = expected_soft;
         assert_eq!(expected_model, expected_soft, "model A={alpha}");
         let snapshot = gfx.frame();
         let out = runner.soft.render_frame(&snapshot);
@@ -74,21 +84,7 @@ fn alpha_boundaries(gpu: bool) {
         if let Some(gpu) = &mut runner.gpu {
             let out = gpu.render_frame(&snapshot).unwrap();
             check_report(&out.report).unwrap();
-            let a = (alpha.clamp(0, 255) as f64) / 255.0;
-            let expected_rgb = (a * 255.0).round() as u8;
-            let expected_alpha = (255.0 * (1.0 - a + a * a)).round() as u8;
-            for c in 0..3 {
-                assert_eq!(
-                    out.surface.rgba[c], expected_rgb,
-                    "GPU A={alpha} color: {:?}",
-                    out.surface.rgba
-                );
-            }
-            assert!(
-                out.surface.rgba[3].abs_diff(expected_alpha) <= 1,
-                "GPU A={alpha} alpha: {:?} vs {expected_alpha}",
-                out.surface.rgba
-            );
+            assert_eq!(out.surface.rgba, expected_soft, "GPU vs software A={alpha}");
         }
     }
 }

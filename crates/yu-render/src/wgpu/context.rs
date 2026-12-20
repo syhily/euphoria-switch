@@ -14,6 +14,7 @@ use crate::wgpu::TextureInventory;
 use crate::wgpu::TextureStore;
 use crate::wgpu::WgpuRenderer;
 use crate::wgpu::device::backend_name;
+use crate::wgpu::exact_compose;
 use crate::wgpu::pipelines::PipelineCache;
 use crate::wgpu::plan;
 use crate::wgpu::surfaces::LayerSurfaces;
@@ -78,11 +79,13 @@ impl WgpuRenderer {
         let gpu_textures = TextureCache::new();
         let mut targets = TargetSet::new();
         targets.set_defer_enabled(tuning.snapshot_defer);
+        let exact_composer = exact_compose::ExactComposer::new(&ctx)?;
         Ok(Self {
             ctx,
             textures,
             gpu_textures,
             pipelines,
+            exact_composer,
             targets,
             vertex_buffer: None,
             readback: ReadbackCache::new(),

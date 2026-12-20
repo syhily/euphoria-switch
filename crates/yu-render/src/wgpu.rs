@@ -2,6 +2,7 @@
 
 mod context;
 pub mod device;
+mod exact_compose;
 pub mod layout_entries;
 pub mod passes;
 pub mod pipelines;
@@ -9,7 +10,7 @@ pub(crate) mod plan;
 pub mod readback;
 mod render;
 pub mod shader_specs;
-mod shaders;
+pub mod shaders;
 pub mod surfaces;
 pub mod text_gpu;
 pub mod textures;
@@ -158,6 +159,7 @@ pub struct WgpuRenderer {
     pub textures: TextureStore,
     pub gpu_textures: TextureCache,
     pipelines: PipelineCache,
+    exact_composer: exact_compose::ExactComposer,
     pub targets: TargetSet,
     vertex_buffer: Option<VertexBufferSlot>,
     readback: ReadbackCache,

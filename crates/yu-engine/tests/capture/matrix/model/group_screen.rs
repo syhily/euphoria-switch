@@ -4,7 +4,6 @@ use crate::matrix::Step::*;
 use crate::matrix::affine;
 use crate::matrix::blend;
 use crate::matrix::fixtures::*;
-use crate::matrix::transition;
 
 impl Model {
     pub(super) fn execute_group_and_screen(&mut self, step: Step) -> Option<()> {
@@ -104,8 +103,19 @@ impl Model {
                     if !child.visible {
                         continue;
                     }
+                    if flip && self.mask.is_some() && self.transition.is_some_and(|(t, _)| t == 0) {
+                        continue;
+                    }
                     let extent = if child.nested || mode != 0 { scale } else { (1, 1) };
-                    let mut mm3 = [0; 4];
+                    let mut mmx_state = yu_gfx::surface::engine_row::MmxRowState::default();
+                    let mut mask_stream = if flip {
+                        self.transition
+                            .filter(|(t, _)| *t != 0 && *t < 256)
+                            .filter(|_| self.mask.is_some())
+                            .map(|(t, ta)| blend::ExactMaskStream::new(mode, alpha, child.alpha_aware, t, ta))
+                    } else {
+                        None
+                    };
                     for y in top..=bottom {
                         let Some(x0) = (left..=right)
                             .find(|&x| affine::contains_sized(child.x, child.y, x, y, child.size, extent))
@@ -115,47 +125,84 @@ impl Model {
                         let x1 = (x0..=right)
                             .find(|&x| !affine::contains_sized(child.x, child.y, x, y, child.size, extent))
                             .unwrap_or(right + 1);
-                        let mut job = None;
-                        for x in x0..x1 {
-                            let source = affine::sample_sized(
-                                child.pixels.as_ref()?,
-                                child.size,
-                                affine::SamplePos {
-                                    x: child.x,
-                                    y: child.y,
-                                    dx: x,
-                                    dy: y,
-                                },
-                                if flip { scale } else { (1, 1) },
-                                self.linear,
-                            );
-                            let at = ((y - top) as usize * width + (x - left) as usize) * 4;
-                            let dst: [u8; 4] = buffer[at / 4];
-                            if let (Some((t, ta)), Some(mask), true) =
-                                (self.transition.filter(|(t, _)| *t < 256), self.mask, flip)
-                            {
-                                let mask = affine::sample(
-                                    &mask,
+                        if let (Some((t, ta)), Some(mask_px), true) =
+                            (self.transition.filter(|(t, _)| *t != 0 && *t < 256), self.mask, flip)
+                        {
+                            let row_start = ((y - top) as usize * width + (x0 - left) as usize) * 4;
+                            let row_end = ((y - top) as usize * width + (x1 - left) as usize) * 4;
+                            let mut src_line = Vec::with_capacity(row_end - row_start);
+                            let mut mask_line = Vec::with_capacity(row_end - row_start);
+                            for x in x0..x1 {
+                                let source = affine::sample_sized(
+                                    child.pixels.as_ref()?,
+                                    child.size,
+                                    affine::SamplePos {
+                                        x: child.x,
+                                        y: child.y,
+                                        dx: x,
+                                        dy: y,
+                                    },
+                                    if flip { scale } else { (1, 1) },
+                                    self.linear,
+                                );
+                                src_line.extend_from_slice(&source);
+                                mask_line.extend_from_slice(&affine::sample(
+                                    &mask_px,
                                     child.x,
                                     child.y,
                                     x,
                                     y,
                                     if flip { scale } else { (1, 1) },
                                     self.linear,
-                                );
-                                let mut pixel = dst;
-                                transition::reference(&mut pixel, &source, &mask, t, ta, alpha, child.alpha_aware);
-                                buffer[at / 4] = pixel;
-                            } else {
-                                let job = job.get_or_insert_with(|| {
-                                    blend::Job::new(mode, alpha, child.alpha_aware, at, (x1 - x0) as usize)
-                                        .with_mm3(mm3)
-                                });
-                                buffer[at / 4] = job.blend(dst, source);
+                                ));
                             }
-                        }
-                        if let Some(job) = job {
-                            mm3 = job.mm3();
+                            let mut dst_flat = Vec::with_capacity(row_end - row_start);
+                            for px in &buffer[row_start / 4..row_end / 4] {
+                                dst_flat.extend_from_slice(px);
+                            }
+                            let _ = (t, ta);
+                            mask_stream
+                                .as_mut()
+                                .unwrap()
+                                .blend_row(&mut dst_flat, &src_line, &mask_line);
+                            for (slot, chunk) in dst_flat.chunks_exact(4).enumerate() {
+                                buffer[row_start / 4 + slot].copy_from_slice(chunk);
+                            }
+                        } else {
+                            let row_start = ((y - top) as usize * width + (x0 - left) as usize) * 4;
+                            let row_end = ((y - top) as usize * width + (x1 - left) as usize) * 4;
+                            let mut src_line = Vec::with_capacity(row_end - row_start);
+                            for x in x0..x1 {
+                                let source = affine::sample_sized(
+                                    child.pixels.as_ref()?,
+                                    child.size,
+                                    affine::SamplePos {
+                                        x: child.x,
+                                        y: child.y,
+                                        dx: x,
+                                        dy: y,
+                                    },
+                                    if flip { scale } else { (1, 1) },
+                                    self.linear,
+                                );
+                                src_line.extend_from_slice(&source);
+                            }
+                            let mut dst_flat = Vec::with_capacity(row_end - row_start);
+                            for px in &buffer[row_start / 4..row_end / 4] {
+                                dst_flat.extend_from_slice(px);
+                            }
+                            blend::exact_row(
+                                mode,
+                                alpha,
+                                child.alpha_aware,
+                                row_start,
+                                &mut dst_flat,
+                                &src_line,
+                                &mut mmx_state,
+                            );
+                            for (slot, chunk) in dst_flat.chunks_exact(4).enumerate() {
+                                buffer[row_start / 4 + slot].copy_from_slice(chunk);
+                            }
                         }
                     }
                 }

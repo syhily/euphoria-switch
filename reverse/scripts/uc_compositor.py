@@ -118,11 +118,20 @@ class Compositor:
 
         self.u.mem_write(0x59604C, bytes([1 if cpu_level >= 2 else 0]))
         self.u.mem_write(0x596050, bytes([1 if cpu_level >= 3 else 0]))
-        self.e.cdecl(0x403254, [])
-        self.e.cdecl(0x453650, [])
-        esp = self.e.STACK + 0x1E000
-        self.e.p32(esp, self.e.RET)
-        self.e.run(0x458CD5, esp)
+        saved_cap = self.e.max_instructions
+        self.e.max_instructions = max(saved_cap, 100_000_000)
+        try:
+            self.e.cdecl(0x403254, [])
+            assert not self.e.truncated, "0x403254 truncated"
+            self.e.cdecl(0x453650, [])
+            assert not self.e.truncated, "0x453650 truncated"
+            esp = self.e.STACK + 0x1E000
+            self.e.p32(esp, 0x458DA9)
+            self.u.reg_write(UC_X86_REG_ESP, esp)
+            self.u.emu_start(0x458CD5, 0x458DA9, count=100_000_000)
+            assert self.u.reg_read(UC_X86_REG_EIP) == 0x458DA9, "0x458CD5 table segment did not reach stop"
+        finally:
+            self.e.max_instructions = saved_cap
         try:
             vars_ptr = self.r32(0x7E04CC)
             self.startup_var_ptrs = [

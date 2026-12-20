@@ -5,7 +5,8 @@ use yu_gfx::fixed_pipeline_alpha;
 use crate::wgpu::passes::DrawKind;
 use crate::wgpu::passes::PlannedPass;
 use crate::wgpu::passes::planner::Planner;
-use crate::wgpu::passes::planner::draw::QuadDrawDesc;
+use crate::wgpu::passes::planner::draw::ExactLayerStyle;
+use crate::wgpu::passes::planner::draw::UvDrawDesc;
 use crate::wgpu::passes::status_reason;
 use crate::wgpu::pipelines::FilterKind;
 
@@ -30,7 +31,7 @@ impl Planner<'_> {
                     self.skip(op, why);
                     return Ok(());
                 }
-                let blend = group.layer.blend.engine_effective();
+                let blend = group.layer.blend;
                 let Some(target) = self.targets.offscreen(&group.offscreen) else {
                     self.skip(op, "offscreen.missing");
                     return Ok(());
@@ -45,19 +46,25 @@ impl Planner<'_> {
                 let (scale_x, scale_y) = group.layer.affine_scale();
                 let alpha = fixed_pipeline_alpha(group.layer.alpha) as f32;
                 let filter = FilterKind::from_mode(self.frame.filter.mag);
-                self.draw(
+                self.draw_uv(
                     out,
                     blend,
-                    QuadDrawDesc {
-                        texture_id: target.id,
-                        view: &view,
-                        filter,
+                    target.id,
+                    &view,
+                    filter,
+                    UvDrawDesc {
                         x,
                         y,
                         width: f64::from(width) * scale_x,
                         height: f64::from(height) * scale_y,
                         alpha,
                         kind: DrawKind::GroupQuad,
+                        uv: [0.0, 0.0, 1.0, 1.0],
+                        exact_style: Some(ExactLayerStyle {
+                            layer_a: group.layer.alpha,
+                            pixel_alpha: group.layer.alpha_aware,
+                            src_size: (width, height),
+                        }),
                     },
                 )
             }

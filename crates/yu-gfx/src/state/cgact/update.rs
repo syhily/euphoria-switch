@@ -43,7 +43,8 @@ impl GfxState {
                 | SurfaceEdit::ScaleHundredths(input, ..)
                 | SurfaceEdit::Size4(input, ..)
                 | SurfaceEdit::Rotation(input, ..)
-                | SurfaceEdit::Resize(input, ..),
+                | SurfaceEdit::Resize(input, ..)
+                | SurfaceEdit::Filter(input, ..),
             ) => self.layer_surface(input),
             (_, _, SurfaceEdit::Meido(_)) => match self.freeze_glyph_input(target, CopyRegion::Full) {
                 Ok(surface) => surface,
@@ -149,6 +150,8 @@ impl GfxState {
                 self.frozen_pixels.remove(&previous);
             }
         }
+        let mut filter_new_size = None;
+        let mut filter_flag = None;
         let next = match edit {
             SurfaceEdit::PageClear => surface,
             SurfaceEdit::Meido(gain) => surface.tint_glyph(gain),
@@ -202,7 +205,17 @@ impl GfxState {
             SurfaceEdit::Merge(upper, blend) => surface.merged(upper, blend),
             SurfaceEdit::Transform(transform) => surface.transform(transform),
             SurfaceEdit::Repaint(paint, region) => surface.repaint(paint, region),
+            SurfaceEdit::Filter(_, region, op) => {
+                let (res, new_size, fflag) = surface.apply_cgact_filter(region, op);
+                filter_new_size = Some(new_size);
+                filter_flag = fflag;
+                res
+            }
         };
+        if let Some(new_size) = filter_new_size {
+            self.set_scaled_size(target, new_size);
+        }
+        let flag = filter_flag.or(flag);
         if solid
             && let crate::FrozenSurface::Fill(fill) = &next
             && fill.canvas == fill.covered

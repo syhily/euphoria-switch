@@ -1,9 +1,5 @@
 use yu_gfx::BlendMode;
 use yu_gfx::FilterMode;
-use yu_gfx::surface::composite::blend_pixel_shader;
-use yu_gfx::surface::composite::layer_alpha;
-use yu_gfx::surface::composite::mul255;
-use yu_gfx::surface::kernels::RowKernel;
 
 use crate::core::Surface;
 use crate::soft::render::ImageRef;
@@ -46,20 +42,18 @@ pub fn draw_image(
         filter,
         pixel_alpha,
     } = params;
-    if layer_a == 0 {
+    if layer_a <= 0 {
         return;
     }
 
-    if transition.as_ref().is_some_and(|mask| mask.t <= 0) {
+    let has_mask_name = transition
+        .as_ref()
+        .is_some_and(|mask| mask.image.width > 0 && mask.image.height > 0);
+    if has_mask_name && transition.as_ref().is_some_and(|mask| mask.t == 0) {
         return;
     }
-    let transition = transition.filter(|mask| mask.t < 256);
+    let transition = transition.filter(|mask| has_mask_name && mask.t < 256);
 
-    let alpha = if transition.is_some() {
-        ((f64::from(layer_a.clamp(0, 256)) * 255.0) / 256.0).round() as u8
-    } else {
-        layer_alpha(layer_a)
-    };
     if dest_width == 0.0
         || dest_height == 0.0
         || image.width == 0
@@ -104,18 +98,30 @@ pub fn draw_image(
         return;
     }
 
-    let shader_stage = transition.is_some();
-
-    let mut mm3 = [0; 4];
-    for py in clip_y0..clip_y1 {
-        let mut kernel = RowKernel::new(
-            blend,
-            layer_a,
+    let mode_code = blend.code();
+    let mut unmasked_stream =
+        yu_gfx::surface::engine_row::UnmaskedRowStream::new(yu_gfx::surface::engine_row::UnmaskedRowParams {
+            mode_code,
+            job67: pixel_alpha,
+            layer_a: i32::from(layer_a),
+            build: yu_gfx::surface::kernels::KernelBuild::Game,
+        });
+    let mut masked_stream = transition.map(|mask| {
+        yu_gfx::surface::engine_row::MaskedRowStream::new(yu_gfx::surface::engine_row::MaskedRowParams::new(
+            i32::from(mask.t),
+            i32::from(mask.ta),
+            i32::from(mask.layer_a),
             pixel_alpha,
-            ((py * i64::from(dst.width) + clip_x0) * 4) as usize,
-            (clip_x1 - clip_x0) as usize,
-        )
-        .with_mm3(mm3);
+            mode_code,
+        ))
+    });
+
+    for py in clip_y0..clip_y1 {
+        let row_start = (py * i64::from(dst.width) + clip_x0) as usize * 4;
+        let row_len = (clip_x1 - clip_x0) as usize * 4;
+        let dst_line = &mut dst.rgba[row_start..row_start + row_len];
+        let mut src_line = Vec::with_capacity(row_len);
+        let mut mask_line = Vec::with_capacity(row_len);
         for px in clip_x0..clip_x1 {
             let dxf = if flip_x {
                 x - (px as f64 + 0.5)
@@ -143,71 +149,41 @@ pub fn draw_image(
             } else {
                 sample_subpixel(image, dxf, dyf, dest_width, dest_height, filter)
             };
-            let mut mask_pixel = [0u8; 4];
-            let alpha = match transition {
-                Some(mask) => {
-                    let mask_dxf = if mask.transform.flip_h { dest_width - dxf } else { dxf };
-                    let mask_dyf = if mask.transform.flip_v { dest_height - dyf } else { dyf };
-                    let mut mask_px = if integral && dest_w_u == mask.image.width && dest_h_u == mask.image.height {
-                        let mx = (mask_dxf.max(0.0) as u32).min(mask.image.width - 1);
-                        let my = (mask_dyf.max(0.0) as u32).min(mask.image.height - 1);
-                        mask.image.pixel(mx, my)
-                    } else if integral {
-                        sample(
-                            mask.image,
-                            mask_dxf.max(0.0) as u32,
-                            mask_dyf.max(0.0) as u32,
-                            dest_w_u,
-                            dest_h_u,
-                            filter,
-                        )
-                    } else {
-                        sample_subpixel(mask.image, mask_dxf, mask_dyf, dest_width, dest_height, filter)
-                    };
-                    if mask.transform.reverse {
-                        for channel in mask_px.iter_mut().take(3) {
-                            *channel = 255 - *channel;
-                        }
-                    }
-                    mask_pixel = mask_px;
+            src_line.extend_from_slice(&src);
 
-                    yu_gfx::mask_transition_alpha(mask_px[2], mask.t, mask.ta, mask.layer_a)
-                }
-                None => alpha,
-            };
-            let src_alpha = mul255(src[3], alpha);
-            let dst_x = px as u32;
-            let dst_y = py as u32;
-            let dst_px = dst.pixel(dst_x, dst_y).expect("clipped destination is inside surface");
-            let out = if let Some(mask) = &transition {
-                let per_channel = !pixel_alpha && mask.layer_a >= 256 && mask.ta > 0 && mask.ta < 256;
-                let exact = if blend.engine_effective() == BlendMode::Normal {
-                    yu_gfx::mask_transition_normal(dst_px, src, mask_pixel, mask.t, mask.ta, mask.layer_a, pixel_alpha)
+            if let (Some(mask), Some(_)) = (&transition, &masked_stream) {
+                let mask_dxf = if mask.transform.flip_h { dest_width - dxf } else { dxf };
+                let mask_dyf = if mask.transform.flip_v { dest_height - dyf } else { dyf };
+                let mut mask_px = if integral && dest_w_u == mask.image.width && dest_h_u == mask.image.height {
+                    let mx = (mask_dxf.max(0.0) as u32).min(mask.image.width - 1);
+                    let my = (mask_dyf.max(0.0) as u32).min(mask.image.height - 1);
+                    mask.image.pixel(mx, my)
+                } else if integral {
+                    sample(
+                        mask.image,
+                        mask_dxf.max(0.0) as u32,
+                        mask_dyf.max(0.0) as u32,
+                        dest_w_u,
+                        dest_h_u,
+                        filter,
+                    )
                 } else {
-                    None
+                    sample_subpixel(mask.image, mask_dxf, mask_dyf, dest_width, dest_height, filter)
                 };
-                if let Some(out) = exact {
-                    out
-                } else {
-                    let mut out = dst_px;
-                    for c in 0..3 {
-                        let engine_byte = if per_channel { c } else { 2 };
-                        let coverage = mul255(
-                            src[3],
-                            yu_gfx::mask_transition_alpha(mask_pixel[engine_byte], mask.t, mask.ta, mask.layer_a),
-                        );
-                        out[c] = yu_gfx::surface::composite::blend_channel_shader(dst_px[c], src[c], coverage, blend);
+                if mask.transform.reverse {
+                    for channel in mask_px.iter_mut().take(3) {
+                        *channel = 255 - *channel;
                     }
-                    out
                 }
-            } else if shader_stage {
-                blend_pixel_shader(dst_px, src, src_alpha, blend)
-            } else {
-                kernel.blend(dst_px, src)
-            };
-            dst.set_pixel(dst_x, dst_y, out);
+                mask_line.extend_from_slice(&mask_px);
+            }
         }
-        mm3 = kernel.mm3();
+
+        if let (Some(stream), Some(_)) = (masked_stream.as_mut(), transition.as_ref()) {
+            stream.blend_row(dst_line, &src_line, &mask_line);
+        } else {
+            unmasked_stream.blend_row(dst_line, &src_line, row_start);
+        }
     }
 }
 
@@ -247,40 +223,44 @@ pub fn draw_direct_normal(dst: &mut Surface, image: ImageRef<'_>, params: Direct
         pixel_alpha,
         clip,
     } = params;
+    if layer_a <= 0 {
+        return;
+    }
     let (flip_x, flip_y) = flip.axes();
     let (clip_x0, clip_y0, clip_x1, clip_y1) = clip;
+    if clip_x1 <= clip_x0 || clip_y1 <= clip_y0 {
+        return;
+    }
     let src_stride = image.width as usize;
     let dst_stride = dst.width as usize;
-    let mut mm3 = [0; 4];
+    let mut stream =
+        yu_gfx::surface::engine_row::UnmaskedRowStream::new(yu_gfx::surface::engine_row::UnmaskedRowParams {
+            mode_code: 0,
+            job67: pixel_alpha,
+            layer_a: i32::from(layer_a),
+            build: yu_gfx::surface::kernels::KernelBuild::Game,
+        });
     for py in clip_y0..clip_y1 {
         let sy = if flip_y {
             image.height as i64 - 1 - (py - top)
         } else {
             py - top
         };
-        let mut kernel = RowKernel::new(
-            BlendMode::Normal,
-            layer_a,
-            pixel_alpha,
-            ((py * i64::from(dst.width) + clip_x0) * 4) as usize,
-            (clip_x1 - clip_x0) as usize,
-        )
-        .with_mm3(mm3);
+        let dst_index = ((py as usize * dst_stride) + clip_x0 as usize) * 4;
+        let count = (clip_x1 - clip_x0) as usize * 4;
+        let dst_line = &mut dst.rgba[dst_index..dst_index + count];
         if flip_x {
+            let mut src_line = Vec::with_capacity(count);
             for px in clip_x0..clip_x1 {
                 let sx = image.width as i64 - 1 - (px - left);
                 let src_index = ((sy as usize * src_stride) + sx as usize) * 4;
-                let dst_index = ((py as usize * dst_stride) + px as usize) * 4;
-                let src = image.rgba[src_index..src_index + 4].try_into().unwrap();
-                let out = kernel.blend(dst.rgba[dst_index..dst_index + 4].try_into().unwrap(), src);
-                dst.rgba[dst_index..dst_index + 4].copy_from_slice(&out);
+                src_line.extend_from_slice(&image.rgba[src_index..src_index + 4]);
             }
+            stream.blend_row(dst_line, &src_line, dst_index);
         } else {
             let src_index = ((sy as usize * src_stride) + (clip_x0 - left) as usize) * 4;
-            let src = &image.rgba[src_index..src_index + (clip_x1 - clip_x0) as usize * 4];
-            let dst_index = ((py as usize * dst_stride) + clip_x0 as usize) * 4;
-            kernel.blend_row(&mut dst.rgba[dst_index..dst_index + src.len()], src);
+            let src = &image.rgba[src_index..src_index + count];
+            stream.blend_row(dst_line, src, dst_index);
         }
-        mm3 = kernel.mm3();
     }
 }

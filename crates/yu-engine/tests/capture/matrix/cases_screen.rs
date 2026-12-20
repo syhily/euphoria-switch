@@ -148,8 +148,8 @@ fn reject_skips_unsupported_commands_and_pixel_corruption() {
             "CGACT",
             vec![
                 arg(&runner.table, "CGACT", "ID", Value::Str(b"A".to_vec())),
-                arg(&runner.table, "CGACT", "HORIZONTAL", Value::Int(1)),
-                arg(&runner.table, "CGACT", "X", Value::Int(1)),
+                arg(&runner.table, "CGACT", "SAIDO", Value::Int(1)),
+                arg(&runner.table, "CGACT", "SET", Value::Int(-1)),
             ],
         ),
     ] {

@@ -48,32 +48,41 @@ pub(super) fn sample_sized(
         return [0; 4];
     }
     if !linear {
+        let ix = (((2 * sx + 1) * source_size.0 as i64) / (2 * dw)) as u32;
+        let iy = (((2 * sy + 1) * source_size.1 as i64) / (2 * dh)) as u32;
         return source
-            [(sy * source_size.1 as i64 / dh * source_size.0 as i64 + sx * source_size.0 as i64 / dw) as usize];
+            [iy.min(source_size.1 as u32 - 1) as usize * source_size.0 + ix.min(source_size.0 as u32 - 1) as usize];
     }
     let axis = |d: i64, extent: i64, source_len: usize| {
-        let position = ((d as f64 + 0.5) / extent as f64 - 0.5).clamp(0.0, 1.0);
-        let base = position.floor();
-        ((base as usize).min(source_len - 1), position - base)
+        let t = ((2 * d + 1) * source_len as i64 * 32768 / extent - 32768).max(0);
+        let index = (t >> 16) as u32;
+        if index >= source_len as u32 {
+            (source_len - 1, 0u32)
+        } else {
+            (index as usize, (t & 0xffff) as u32)
+        }
     };
-    let (x0, fx) = axis(sx, scale.0.abs(), source_size.0);
-    let (y0, fy) = axis(sy, scale.1.abs(), source_size.1);
+    let (x0, fx) = axis(sx, dw, source_size.0);
+    let (y0, fy) = axis(sy, dh, source_size.1);
     let x1 = (x0 + 1).min(source_size.0 - 1);
     let y1 = (y0 + 1).min(source_size.1 - 1);
-    let weights = [(1.0 - fx) * (1.0 - fy), fx * (1.0 - fy), (1.0 - fx) * fy, fx * fy];
     let taps = [
         source[y0 * source_size.0 + x0],
         source[y0 * source_size.0 + x1],
         source[y1 * source_size.0 + x0],
         source[y1 * source_size.0 + x1],
     ];
+    let fx = u64::from(fx);
+    let fy = u64::from(fy);
+    let weights = [
+        (65536 - fx) * (65536 - fy),
+        fx * (65536 - fy),
+        (65536 - fx) * fy,
+        fx * fy,
+    ];
     std::array::from_fn(|c| {
-        let value = taps
-            .iter()
-            .zip(weights)
-            .map(|(px, w)| f64::from(px[c]) * w)
-            .sum::<f64>();
-        value.round().clamp(0.0, 255.0) as u8
+        let sum: u64 = taps.iter().zip(weights).map(|(px, w)| u64::from(px[c]) * w).sum();
+        ((sum + (1 << 31)) >> 32).min(255) as u8
     })
 }
 

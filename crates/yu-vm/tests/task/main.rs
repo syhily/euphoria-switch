@@ -4,5 +4,6 @@ mod profile;
 mod scheduler_seed;
 mod scheduler_vectors;
 mod support;
+mod wine_trace;
 
 pub(crate) use support::*;

@@ -230,6 +230,13 @@ impl WgpuRenderer {
                 Arc::clone(&screen_surface)
             }
         };
+        let surface = {
+            let mut s = surface;
+            for px in Arc::make_mut(&mut s).rgba.chunks_exact_mut(4) {
+                px[3] = 255;
+            }
+            s
+        };
         let screen_handle = if streaming {
             self.targets
                 .screen()

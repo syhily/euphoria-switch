@@ -25,7 +25,6 @@ pub(super) fn masked_transition_store() -> TextureStore {
 
 pub(super) fn check_masked_transition(
     assets: Option<yu_gfx::ResidentAssets>,
-    exact: bool,
     mut render: impl FnMut(&CompositorFrame) -> Arc<Surface>,
 ) {
     let table = screen_copy_table();
@@ -77,14 +76,10 @@ pub(super) fn check_masked_transition(
             &format!("{base}.{name}.progress"),
         ));
         let action = action_of(name);
-        let mut expected = yu_test_support::evidence::nested_u8(yu_test_support::evidence::get(
+        let expected = yu_test_support::evidence::nested_u8(yu_test_support::evidence::get(
             &evidence,
             &format!("{base}.{name}.pixels"),
         ));
-        if !exact && name == "t128_reverse" {
-            assert_eq!(expected[6], 96, "GPU residual vector moved; update the note");
-            expected[6] = 97;
-        }
         let frame = i as u64 + 1;
         for ev in [
             VmEvent::FrameStart { frame },
@@ -121,7 +116,7 @@ pub(super) fn check_masked_transition(
 pub(super) fn soft_masked_transition_pixels() {
     let mut renderer = SoftRenderer::new(masked_transition_store());
     for assets in [None, Some(renderer.textures().resident_assets())] {
-        check_masked_transition(assets, true, |frame| renderer.render_frame(frame).surface);
+        check_masked_transition(assets, |frame| renderer.render_frame(frame).surface);
     }
 }
 
@@ -137,6 +132,6 @@ pub(super) fn gpu_masked_transition_pixels() {
     .unwrap();
     renderer.set_defer_snapshots(true);
     for assets in [None, Some(renderer.textures_mut().resident_assets())] {
-        check_masked_transition(assets, false, |frame| renderer.render_frame(frame).unwrap().surface);
+        check_masked_transition(assets, |frame| renderer.render_frame(frame).unwrap().surface);
     }
 }

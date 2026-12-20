@@ -2,6 +2,7 @@
 mod blend_normal;
 mod blend_pixel;
 mod blur;
+mod compositor_exact;
 mod diag_report;
 mod imageop;
 mod mask_transition;

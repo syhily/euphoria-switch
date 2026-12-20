@@ -127,7 +127,7 @@ and 1,470 `kind=2` script-locals; §2.3) and `ysl.ybn` (`YSLB` v474: 3,222 label
 (`YSTB`, version field 474, four-region V5 layout) use repeating 4-byte XOR key `78 1B 73 30` from key
 byte 0 (§3.3). Port schema `YscmTable` (`crates/yu-model/src/tables/yscm.rs`) matches all 104 game
 `ysc.ybn` keyword lists (`[P]`, tested by
-`decoder_table_matches_the_real_decoder_on_every_command` in `crates/yu-engine/tests/engine/frame_skip_tests.rs`);
+`decoder_table_matches_the_real_decoder_on_every_command` in `crates/yu-engine/tests/engine/frame_skip.rs`);
 the port's 0474 system-variable ABI is `crates/yu-model/src/sysvar_abi.rs` (re-exported by `yu-vm`).
 
 **Address-map verification `[S]`.** Game addresses come from `reverse/scripts/map_sdk_to_game.py`

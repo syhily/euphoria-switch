@@ -103,7 +103,7 @@ impl Composite {
             transition,
         } = input;
         let raw_alpha = layer.alpha;
-        let mode = layer.blend.engine_effective();
+        let mode = layer.blend;
         let ((sx, sy), covered) = match &surface {
             FrozenSurface::Fill(fill) if fill.covered == fill.canvas => ((0, 0), extent),
             FrozenSurface::Fill(fill) if fill.padding != [0; 4] && extent == fill.canvas => ((0, 0), extent),

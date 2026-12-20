@@ -1,9 +1,6 @@
 from pathlib import Path
 import os
 
-from unicorn import Uc, UC_ARCH_X86, UC_MODE_32
-from unicorn.x86_const import UC_X86_REG_FPCW
-
 from paths import (
     REVERSE_ROOT as _REVERSE_ROOT,
     extracted_ysbin as _extracted_ysbin,
@@ -32,6 +29,9 @@ def game_exe(work=None):
 
 
 def new_uc():
+    from unicorn import Uc, UC_ARCH_X86, UC_MODE_32
+    from unicorn.x86_const import UC_X86_REG_FPCW
+
     uc = Uc(UC_ARCH_X86, UC_MODE_32)
     uc.reg_write(UC_X86_REG_FPCW, X87_CW_RUNTIME)
     return uc

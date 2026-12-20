@@ -1,5 +1,8 @@
 #![cfg(feature = "backend-wgpu")]
 mod device;
+mod engine_row_wgsl;
+mod exact_composite_test;
+mod filter_exactness;
 mod param_cache;
 mod pipelines;
 mod readback;

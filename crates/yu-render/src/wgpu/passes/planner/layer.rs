@@ -10,6 +10,7 @@ use crate::wgpu::passes::PlannedPass;
 use crate::wgpu::passes::TextureRef;
 use crate::wgpu::passes::pick_filter;
 use crate::wgpu::passes::planner::Planner;
+use crate::wgpu::passes::planner::draw::ExactLayerStyle;
 use crate::wgpu::passes::planner::draw::QuadDrawDesc;
 use crate::wgpu::passes::planner::draw::UvDrawDesc;
 use crate::wgpu::passes::status_reason;
@@ -28,21 +29,27 @@ struct LayerDrawStyle {
     alpha: f32,
     scale_x: f64,
     scale_y: f64,
+    exact: ExactLayerStyle,
 }
 
 impl LayerDrawStyle {
-    fn of(layer: &Layer, blend: BlendMode) -> Self {
+    fn of(textures: &crate::core::TextureStore, layer: &Layer, blend: BlendMode) -> Self {
         let (scale_x, scale_y) = layer.affine_scale();
         Self {
             blend,
-            kind: if layer.alpha_aware && blend == BlendMode::Normal {
-                DrawKind::QuadPixel
-            } else {
-                DrawKind::Quad
-            },
+            kind: DrawKind::Quad,
             alpha: fixed_pipeline_alpha(layer.alpha) as f32,
             scale_x,
             scale_y,
+            exact: ExactLayerStyle {
+                layer_a: layer.alpha,
+                pixel_alpha: layer.alpha_aware
+                    || match &layer.texture {
+                        TextureRef::Asset(key) => textures.has_alpha_channel(key),
+                        _ => false,
+                    },
+                src_size: (0, 0),
+            },
         }
     }
 }
@@ -57,10 +64,10 @@ impl Planner<'_> {
             self.skip(op, why);
             return Ok(());
         }
-        let blend = layer.blend.engine_effective();
+        let blend = layer.blend;
         let explicit_size = layer.image_size();
         let (x, y) = (layer.transform.x, layer.transform.y);
-        let style = LayerDrawStyle::of(layer, blend);
+        let style = LayerDrawStyle::of(self.textures, layer, blend);
         self.trace_layer_geometry(layer, explicit_size, x, y);
 
         if let Some(content) = self.contents.for_layer(&layer.id, &layer.texture).cloned() {
@@ -133,6 +140,8 @@ impl Planner<'_> {
                 let (width, height) = (target.width, target.height);
                 let view = target.view.clone();
                 let filter = FilterKind::from_mode(self.frame.filter.mag);
+                let mut exact = style.exact;
+                exact.src_size = (width, height);
                 self.draw(
                     out,
                     style.blend,
@@ -146,6 +155,7 @@ impl Planner<'_> {
                         height: f64::from(height) * style.scale_y,
                         alpha: style.alpha,
                         kind: style.kind.clone(),
+                        exact_style: Some(exact),
                     },
                 )
             }
@@ -230,6 +240,8 @@ impl Planner<'_> {
                 draw_h.round() as u32,
             )
         };
+        let mut exact = style.exact;
+        exact.src_size = (content.tex.width, content.tex.height);
         self.draw_uv(
             out,
             style.blend,
@@ -244,6 +256,7 @@ impl Planner<'_> {
                 alpha: style.alpha,
                 kind: style.kind.clone(),
                 uv: content.uv,
+                exact_style: Some(exact),
             },
         )
     }
@@ -270,6 +283,8 @@ impl Planner<'_> {
                 let width = explicit_size.map_or(natural_width, |size| size.width);
                 let height = explicit_size.map_or(natural_height, |size| size.height);
                 let filter = pick_filter(self.frame, natural_width, natural_height, width, height);
+                let mut exact = style.exact;
+                exact.src_size = (texture.width, texture.height);
                 self.draw(
                     out,
                     style.blend,
@@ -283,6 +298,7 @@ impl Planner<'_> {
                         height: f64::from(height) * style.scale_y,
                         alpha: style.alpha,
                         kind: style.kind.clone(),
+                        exact_style: Some(exact),
                     },
                 )
             }
@@ -312,6 +328,8 @@ impl Planner<'_> {
                 Some(size) => (f64::from(size.width), f64::from(size.height)),
                 None => (f64::from(content.width), f64::from(content.height)),
             };
+            let mut exact = style.exact;
+            exact.src_size = (content.tex.width, content.tex.height);
             return self.draw_uv(
                 out,
                 style.blend,
@@ -326,6 +344,7 @@ impl Planner<'_> {
                     alpha: style.alpha,
                     kind: style.kind.clone(),
                     uv: content.uv,
+                    exact_style: Some(exact),
                 },
             );
         }
@@ -340,6 +359,8 @@ impl Planner<'_> {
         };
         let view = target.view.clone();
         let filter = pick_filter(self.frame, natural_width, natural_height, width, height);
+        let mut exact = style.exact;
+        exact.src_size = (natural_width, natural_height);
         self.draw(
             out,
             style.blend,
@@ -353,6 +374,7 @@ impl Planner<'_> {
                 height: f64::from(height) * style.scale_y,
                 alpha: style.alpha,
                 kind: style.kind.clone(),
+                exact_style: Some(exact),
             },
         )
     }

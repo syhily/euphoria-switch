@@ -50,22 +50,25 @@ Constants: `SRCBLEND=0x13`, `DESTBLEND=0x14`, `BLENDOP=0xab` (`ADD=1`, `SUBTRACT
 `INVDESTCOLOR=10`. Recorded fixed-function triples (`SRCBLEND, DESTBLEND, BLENDOP`):
 modes `0, 1, 2, 3, 5, 6, 7, 9` → `(5,6,1), (5,2,1), (1,4,3), (1,3,1), (10,2,1), (2,2,5), (2,2,4), (10,4,1)`.
 
-| `MODE` | Manual name | SRCBLEND | DESTBLEND | BLENDOP | D3D9 colour result | Port CPU `RowKernel` / GPU handling |
+| `MODE` | Manual name | SRCBLEND | DESTBLEND | BLENDOP | D3D9 presenter colour result | Port `soft` and `wgpu` layer-compositor handling (§8.3) |
 | --- | --- | --- | --- | --- | --- | --- |
-| 0 | Normal (`通常`) | SRCALPHA (5) | INVSRCALPHA (6) | ADD (1) | Standard alpha blend | CPU `RowKernel` exact Normal |
-| 1 | Add (`加算`) | SRCALPHA (5) | ONE (2) | ADD (1) | `dst + src·src_alpha` | CPU exact Add kernel; GPU `SrcAlpha/One/Add` (`RENDER-2.0.md` §2) |
-| 2 | Subtract (`減算`) | ZERO (1) | INVSRCCOLOR (4) | REVSUBTRACT (3) | `dst*(1 − src)` | **CPU kernel differs from D3D9**: CPU worker computes `max(src−dst,0)` (§8.3); GPU `wgpu` matches D3D9 (`ZERO / ONE_MINUS_SRC / REVERSE_SUBTRACT`) |
-| 3 | Multiply (`乗算`) | ZERO (1) | SRCCOLOR (3) | ADD (1) | `dst*src` | CPU `lerp(dst, d*s, eff)` |
-| 5 | Screen (`スクリーン`) | INVDESTCOLOR (10) | ONE (2) | ADD (1) | Screen blend | CPU Screen kernel (`Game` full-effect kernel) |
-| 6 | Lighten (`比較(明)`) | ONE (2) | ONE (2) | MAX (5) | `max(dst, src)` | CPU `lerp(dst, max(d,s), eff)` |
-| 7 | Darken (`比較(暗)`) | ONE (2) | ONE (2) | MIN (4) | `min(dst, src)` | CPU `lerp(dst, min(d,s), eff)` |
-| 9 | Exclusion (`除外`) | INVDESTCOLOR (10) | INVSRCCOLOR (4) | ADD (1) | `src*(1−dst) + dst*(1−src)` | CPU Exclusion kernel |
-| 4, 8, 10–18 | Shader-only modes | — (set none of these states) | — | — | Pixel shader path (CreatePixelShader `0x414614` / `0x414970`) | 0 literal corpus sites; explicit diagnostics per mode |
+| 0 | Normal (`通常`) | SRCALPHA (5) | INVSRCALPHA (6) | ADD (1) | Standard alpha blend | Exact integer Normal row kernel (`blend_unmasked_engine_row` / `blend_masked_engine_row`) |
+| 1 | Add (`加算`) | SRCALPHA (5) | ONE (2) | ADD (1) | `dst + src·src_alpha` | Exact integer Add row kernel (`min(d+s,255)` scalar / MMX rule), not D3D9 `SrcAlpha/One/Add` |
+| 2 | Subtract (`減算`) | ZERO (1) | INVSRCCOLOR (4) | REVSUBTRACT (3) | `dst*(1 − src)` | Exact CPU row kernel `max(src−dst,0)` (same on `soft` and `wgpu`; differs from D3D9 presenter) |
+| 3 | Multiply (`乗算`) | ZERO (1) | SRCCOLOR (3) | ADD (1) | `dst*src` | Exact CPU Multiply row kernel (scalar table or `k_mul_4026a0`) |
+| 5 | Screen (`スクリーン`) | INVDESTCOLOR (10) | ONE (2) | ADD (1) | Screen blend | Exact CPU Screen kernel (SDK `d+s−(d*s>>8)` / game `0x4028c4` `d+s−(d*(s+1)>>8)`) |
+| 6 | Lighten (`比較(明)`) | ONE (2) | ONE (2) | MAX (5) | `max(dst, src)` | Exact CPU Lighten row kernel (`pmaxub` on full path, `max` table on scalar path) |
+| 7 | Darken (`比較(暗)`) | ONE (2) | ONE (2) | MIN (4) | `min(dst, src)` | Exact CPU Darken row kernel (`pminub` on full path, `min` table on scalar path) |
+| 9 | Exclusion (`除外`) | INVDESTCOLOR (10) | INVSRCCOLOR (4) | ADD (1) | `src*(1−dst) + dst*(1−src)` | Exact CPU Exclusion row kernel (`d+s−2*floor(d*s/255)` target) |
+| 4, 8, 10–18 | D3D9 shader-only modes (in CPU compositor: integer modes) | — (set none of these states) | — | — | Pixel shader path on `DXDRAW` (CreatePixelShader `0x414614` / `0x414970`) | Have exact 64K integer LUT tables in CPU compositor (`cpu_blend_mode_tables.bin`); 0 literal corpus sites; fully modelled on `soft` and `wgpu` |
 | Other (incl. 100, 98) | Fallback | SRCALPHA (5) | ONE (2) | ADD (1) | Add blend; vertex alpha forced `0xFF000000` for shader modes and 100/98 per mode switch | — |
 
-`render_state_table.tsv` holds the exact `(SRCBLEND, DESTBLEND, BLENDOP)` triples above. In `yu-gfx`
-(`layer.rs`), modes `4` and `8` issue no fixed-pipeline states and are handled with explicit
-status/diagnostics rather than silently treated as exact fixed-pipeline modes.
+`render_state_table.tsv` holds the exact `(SRCBLEND, DESTBLEND, BLENDOP)` triples above. These triples
+describe only the optional D3D9 `DXDRAW` presenter (`0x40d040`); normal scene composition runs on the CPU
+compositor (`0x421911` / `0x421ecd`), whose row kernels implement all 19 `MODE` codes `0..18` (§8.3.3).
+Port `soft` and `wgpu` scene layer compositing both execute those exact integer row kernels rather than
+the D3D9 fixed-function triples (`yu-render` still keeps `blend_state`/`src_mode` in `pipelines.rs` for
+presenter/auxiliary pipelines).
 
 When shader mode selected, `0x40d040` picks vertex/pixel shader variants by `mode` range switch (`2–3`,
 `4–7`, `8–15`, `16–31`, `32–63`, `64–127`, `128–255`). Each draw is
@@ -132,8 +135,10 @@ identical across builds, 7 differing pixel leaves confined to the two kernels ch
   `cg_z_update_reinserts_at_tail_of_target_z_bucket`).
 - **Occluder cull:** `0x421911` scans tail-to-head for a topmost full-cover opaque Normal occluder
   (`MODE=0`, `A=256`, `flag7e=0`); if found, skips dirty-rect zeroing and lower siblings.
-- **Skipped layers:** skips `E=0`, `A=0`, `0×0` (including unsized/zero-dim groups and their children),
-  and `TA=0` masked layers.
+- **Skipped layers:** skips `E=0`, `A<=0` (`A` clamped `0..=256` in jobs, job not dispatched when `A==0`), `0×0`
+  (including unsized/zero-dim groups and their children), and layers with a non-empty mask string (`img+0x4c`)
+  whose `T` (`+0x7a`/`+0x82`) equals `0` (`T < 0` is not skipped by the `T==0` test; `T >= 256` ignores the mask
+  and uses unmasked job `0x65`/`0x67`).
 - **Groups:** recurse in **post-order** with `in_DL = 1`, forcing `child_group->img+0x7e = 0` — child
   group composites into parent as **opaque** surface ignoring per-pixel alpha (modulated by group `A`
   and optional `T/TID/TA` mask). Empty visible groups clear their canvas and cover parent in black
@@ -154,7 +159,8 @@ Synchronous Unicorn compositor harness `reverse/scripts/uc_compositor.py` (and g
 No D3D/GDI calls occur in `0x421911`.
 
 Out-of-scope D3D details: texture tiling (`0x40b438`), `D3DFORMAT`/mip chains/`LockRect`, `DXDRAW`
-(`0x40d040`), `FX..FPY`, `TSX/TSY`, `RID`, shader blend modes 4/8/10–18.
+(`0x40d040`), `FX..FPY`, `TSX/TSY`, `RID`. D3D9-only shader blend modes `4`, `8`, `10–18` do have integer CPU
+kernels in `0x421911` (§8.3.3), even though normal scene composition never uses `DXDRAW`.
 
 #### 8.3.3 Integer CPU blend kernels and build differences [U]
 
@@ -162,21 +168,30 @@ Evidence: `cpu_blend_grid.tsv` / `cpu_blend_rows.tsv` / `cpu_blend_capture.tsv` 
 (`run_cpu_blend_grid.py`, reference model `blend_reference.py` with 0 mismatches on 24,316 pixels; game
 `cpu_blend_grid_game_diff.json` and `cpu_blend_mm3_game.json`), plus `p1_math3d_and_blends_vectors.json`.
 
-Per row call `kernel(dst_row, src_row, A, w*4)` with slot `A>>8` and `A=0` scheduling no job. Port surfaces
-are RGBA; evidence rows are BGRA converted before reaching kernels. Port `RowKernel` in
-`crates/yu-gfx/src/surface/kernels/row_kernel.rs` and `crates/yu-gfx/src/surface/kernels/blend.rs` models
-`KernelBuild::{Sdk, Game}` and **ships `KernelBuild::Game`** (`crates/yu-render/src/soft/render.rs` and
-GfxState `crates/yu-gfx/src/surface/composite.rs`).
+Per row call `kernel(dst_row, src_row, A, w*4)` with slot `A>>8` and `A=0` scheduling no job. Evidence
+rows are BGRA memory bytes (4 bytes per pixel: B, G, R, A). The production port (`engine_row.rs`, used by
+both `soft` and `wgpu`) operates on BGRA-converted rows with `KernelBuild::Game` (and `KernelBuild::Sdk`
+where selected), while legacy `kernels/row_kernel.rs` and `kernels/blend.rs` remain as reference-only
+`RowKernel` models.
 
-**Scalar kernels** (`d + ((T[d][s] − d) * eff >> 8)` with `sarl`):
+**Scalar lookup kernels** (`0x65` table functions such as `0x415014` for mode 3, and `0x67` scalar
+functions such as `0x415120`/`0x41506c`, verified by disassembly and 54,720 row vectors):
 
-- Targets `T`: Multiply `floor(d*s/255)`, Screen `d+s−T`, Exclusion `d+s−2T`, Lighten/Darken `max`/`min`,
-  Difference `|d−s|`, Divide `min(255, s*255/d)` with `d=0 → 255`. Add target `min(d+s, 255)`; Subtract
-  target `max(s−d, 0)` (CPU kernel `0x414cc4` SDK / `0x415020` game).
-- `eff = ((sa + 1) * A) >> 8` (`sa + 1` when `A >= 256`) for per-pixel path (`flag7e=1`).
-- Opaque kernels (`flag7e=0`) write all 4 bytes; per-pixel kernels (`flag7e=1`) write B/G/R only and
-  leave alpha untouched (`full` scalar per-pixel `eff = sa + 1`). Identical in both builds for scalar
-  formulas except where MMX path is selected.
+- Formula per byte `b`: `out[b] = (d[b] + ((T[d_b][s_b] − d[b]) * eff >> 8)) & 0xFF` (`imul`, `sar 8`).
+- Targets `T` in table index `(s << 8) | d` (base `0x666060` for mode 3 SDK): Multiply `floor(s*d/255)`
+  (`s` is the source byte shifted by 8 in `shl reg, 8`), Screen `d+s−T`, Exclusion `d+s−2T`,
+  Lighten/Darken `max`/`min`, Difference `|d−s|`, Divide `min(255, s*255/d)` with `d=0 → 255`. Add target
+  `min(d+s, 255)`; Subtract target `max(s−d, 0)` (`0x414cc4` SDK / `0x415020` game).
+- **Job `0x65` (`flag7e != 1`, unmasked opaque job) scalar kernels** loop `i` from `0` to `byte_count − 1`
+  (`w*4` bytes, **including byte `+3` of each pixel**) with `eff = A` (or `eff = 256` when `A >= 256` in the
+  full-effect table wrapper `k_op_scalar_table_row`), stepping **1 byte per iteration** (`inc eax` at
+  `0x415056`).
+- **Job `0x67` (`flag7e == 1`, per-pixel alpha job) scalar kernels** (`k_px_scalar_table_row`, e.g.
+  `0x415120` for `A < 256` and `0x41506c` for `A >= 256`) read `src[3]` alpha `sa` and compute
+  `eff = ((sa * A + A) >> 8)` (for `A < 256`, algebraically `((sa+1)*A)>>8`) or `sa + 1` (for `A >= 256`),
+  and write **only the 3 colour bytes** (`+0, +1, +2`), leaving byte `+3` (`dst` alpha) untouched.
+- **`job67` with `mode == 0`** uses the Normal MMX kernels described below (8-byte aligned qword body
+  writes alpha via `mm3` chain; scalar head/tail write 3 colour bytes only).
 
 **MMX kernels (what the game runs) and SDK vs game differences:**
 
@@ -194,9 +209,9 @@ GfxState `crates/yu-gfx/src/surface/composite.rs`).
     with `[dB,dG,dR,dA]`, putting `(dB<<8)|lo(pB_prev)` in the B word and `(dR<<8)|lo(pG_prev)` in the R
     word (B/R ±1 carry from second pixel of pair on; G/A carry zero high bytes; `mm3` threads across a
     job's row calls and starts from prior kernel state — recorded job-entry state in
-    `cpu_blend_mm3_game.json` is `0` for every cell). Port `RowKernel` applies this carry per physical
-    channel on RGBA surfaces (mapping verified against `cpu_blend_rows_game.tsv` via both `RowKernel`
-    and `draw_image`).
+    `cpu_blend_mm3_game.json` is `0` for every cell). Exact port `engine_row.rs` reproduces this `mm3`
+    chain across row calls in `MmxRowState` on BGRA rows (verified bit-exact on `row_kernel_vectors_game.json`
+    and `cpu_blend_rows_game.tsv`); legacy `RowKernel` also models a per-channel approximation of it.
 - **Full-effect Screen:** SDK `d+s−(d*s>>8)` → **game `0x4028c4`** `d+s−(d*(s+1)>>8)` (`paddusw` before
   `pmulhuw`/`psubusw`), both with previous-pair product leakage in B/R (`mm0/mm2` never cleared).
 - **Other MMX:** opaque Add `min(255, d + (s*A >> 8))`; full-effect Multiply `d*(s+1) >> 8`;
@@ -204,6 +219,43 @@ GfxState `crates/yu-gfx/src/surface/composite.rs`).
   `max(src−dst, 0)` zeroing dst alpha.
 - **Row shape:** Normal kernels run scalar head pixels until dst pointer 8-byte aligned and a scalar
   tail when `w` odd; Multiply full runs one pixel per iteration.
+
+**Exact integer row-kernel evidence and 19-mode coverage `[U]`:**
+
+- **Job tables:** compositor dispatches unmasked `flag7e == 0` via job `0x65` (table `0x787560` SDK /
+  `0x789300` game), unmasked `flag7e == 1` via job `0x67` (`0x787600` / `0x7893a0`), masked `flag7e != 1`
+  via job `0x66` (table `0x7876a0` / `0x789440`, indexed by `mode*8 + (A>>8)*4`), and masked `flag7e == 1`
+  via job `0x68` (`0x787740` / `0x7894e0`).
+- **64K lookup tables** (`cpu_blend_mode_tables.bin` and `.json`, `run_cpu_blend_mode_tables.py`): 16 tables ×
+  65,536 bytes = 1,048,576 bytes covering `mode` `3..18` in ascending order, indexed by `(src << 8) | dst`
+  (the `(src, dst)` probe wrappers are verified separately). SDK table addresses start at `0x666060`
+  (`mode 3`) and game at `0x667e00` (full per-mode address map in `sdk_table_addresses` and
+  `game_table_addresses`); `sdk_game_tables_identical: true` and SHA-256
+  `75234a14…` recorded in the JSON.
+- **Full machine-code row vectors:** `row_kernel_vectors.json` (SDK) and `row_kernel_vectors_game.json`
+  (`run_row_kernel_vectors.py`) each record `6,840` unmasked + `6,840` masked = `13,680` cases × 2 rows,
+  i.e. `27,360` rows per build and **54,720 rows** across both builds, executed on the live PEs.
+  Port `crates/yu-gfx/src/surface/engine_row.rs` (`blend_unmasked_engine_row`,
+  `blend_masked_engine_row`, `UnmaskedRowStream`, `MaskedRowStream`) matches all **54,720** rows with
+  **0 byte mismatches** on `KernelBuild::{Sdk, Game}` (`row_kernel_evidence.rs`), and the same row kernels
+  in WGSL (`engine_row_lib.wgsl` / `engine_row_dispatch.wgsl`) match all 54,720 rows on a real GPU compute
+  device (`wgsl_engine_row_matches_recorded_vectors_on_gpu`). `engine_row_matches_game_build_evidence`
+  additionally checks `cpu_blend_grid_game.tsv` (23,040 pixels), `cpu_blend_rows_game.tsv` (1,200 pixels),
+  and `cpu_blend_capture_game.tsv` (76 pixels) with 0 mismatches.
+- **`flag7e` / job `0x65`/`0x67` alpha behaviour:** `0x65` scalar/lookup kernels step 1 byte at a time and
+  write 4-byte RGBA/BGRA chunks including alpha; `job67` (`0x67`) writes pixel alpha **only** for `mode 0`
+  inside the 8-byte-aligned MMX qword body (via `mm3`/`src` chain); scalar head/tail of `job67` (including
+  `width_bytes == 4` tails) and **all `job67` runs with `mode != 0` write only the 3 colour bytes and keep
+  `dst` alpha**. In particular `0x4020f8` (game `Normal` per-pixel `A >= 256`) blends `src` alpha into the
+  4th byte of each qword in the MMX body (not preserving `dst` alpha), whereas its scalar tail
+  `0x402239`–`0x40229c` writes 3 bytes only. Cross-row register carry is confined to two cases:
+  `unmasked mode 0 job67 layer_a >= 256` on `KernelBuild::Game` (`state.mm3`), and masked `!job68 mode 0`
+  `slot == 1 && ta != 256` (`state.mm1`, where `slot = (((layer_a as u16 as u32) << 16) as i32) >> 24`).
+- **Legacy `RowKernel` vs exact `engine_row.rs`:** `kernels/row_kernel.rs`, `kernels/blend.rs`, and
+  `blend_reference.py` remain as early evidence/probe tools (the `blend_reference.py` grid model covers
+  24,316 sampled pixels); the exact runtime compositor path for both `soft` (`draw_image`) and `wgpu`
+  uses `engine_row.rs` and the `MODE` integer row kernels for all `0..18`, including `mode 4`, `8`, and
+  `10–18`. `engine_row.rs` also guards `layer_a <= 0` at entry (no job dispatched when `A == 0`).
 
 `render_compositor_vectors_game_diff.json` records 7 pixel leaves differing between SDK and game runs
 (attributable to these changed kernels; game `r2_cpu_blend_modes` matches `KernelBuild::Game`).
@@ -227,20 +279,21 @@ root `0x421904` (SDK) / `0x421ec0` (game) on root window with opaque-black prefi
 100% of non-GDI frames (`boot-title` 780/780, `title-config` 540/540, `full-run` 540/540, other 13
 917/917 each); SDK matches `boot-title`/`title-config`/`full-run` and has the documented 127-frame
 kernel-build delta (frames 621–747, max delta 1) in the other 13. Post-`CGACT TEXT` frames are
-`pixel_not_comparable["gdi-text"]`. Port CPU rendering is verified exact against game vectors; GPU
-keeps its explicit contract (§8.3.4 and `RENDER-2.0.md` §2).
+`pixel_not_comparable["gdi-text"]`. Both `soft` and `wgpu` layer compositing now run the exact CPU row
+kernel semantics (§8.3.3, §8.3.4), so GPU layer output matches `soft` and the recorded game vectors with
+0 tolerance.
 
 #### 8.3.4 Explicit port contracts vs closed items [S, U, P]
 
 | Item | Engine 0.474 (both builds unless noted) | Port status / contract |
 | --- | --- | --- |
-| CPU Normal/Add/Screen/Lighten/Darken/Subtract kernels | Integer `RowKernel` rules above (`KernelBuild::Game`) | **Closed** in soft and `GfxState` composites |
-| wgpu fixed-function blend | Uses fixed-function `blend_state` (`pipelines.rs`) + `src_mode` reduction | Explicit GPU contract (`RENDER-2.0.md` §2) |
-| GPU `MODE=2` Subtract | D3D9 `dst*(1−src)` vs CPU `max(src−dst,0)` | wgpu matches D3D9 (`Zero / OneMinusSrc / ReverseSubtract`); CPU paths use `RowKernel` |
-| GPU `MODE=1` Add (`flag7e=1`) | CPU `dst + ((min(dst+src,255)−dst)*a >> 8)` | wgpu uses `SrcAlpha / One / Add` (avoids dst ping-pong; explicit contract) |
-| `MEIDO`, `MID`, mask transitions Normal | §7.10/§7.8/§8.4 integer formulas | Exact on CPU (`meido_channel`, `FrozenSurface::masked`, `mask_transition_normal`); GPU Normal masked keeps coverage passes (§8.4) |
-| Screen mapping | Windows `0x41127c` modes 0–3 | Switch contract `fit_viewport` (4:3 centered, linear) |
-| Transparent flag plumbing | `TextureStore::has_alpha_channel` + `Layer::alpha_aware`; `FILE=''` clear | Verified by `soft_screen_blend_pixels`, `empty_canvas_composites_opaque_like_job_0x65`, `soft_glyph_copy_pixels` |
+| Scene layer blend `MODE` 0–18 (`soft` and `wgpu`) | Integer row kernels of `job 0x65`/`0x66`/`0x67`/`0x68` above (`KernelBuild::Game` in port) | **Closed**: both `soft` (`draw_image` → `UnmaskedRowStream` / `MaskedRowStream`) and `wgpu` (`exact_compose.rs` compute passes) run the exact integer row kernels with **0** pixel tolerance |
+| `wgpu` exact compositor implementation | Compositor CPU row kernels + linear/point sampling | `exact_compose.rs` samples rows (`exact_sample_body.wgsl` `sample_rows`), precomputes cross-row `mm3`/`mm1` carry on a working copy when needed, runs mode-specialised `exact_unmasked_row` / `exact_masked_row` (`build.rs` from `engine_row_lib.wgsl`), and copies the scratch storage texture back to the target texture. Layer draws do not use fixed-function `blend_state`. `transition_psc.wgsl` and `transition_mask_normal.wgsl` remain in the repository shader manifest but are no longer selected for scene `Op::Transition` layer draws |
+| GPU `MODE=2` Subtract | CPU `max(src−dst,0)` (unlike D3D9 presenter `dst*(1−src)`) | Both `soft` and `wgpu` compute `max(src−dst,0)` |
+| GPU `MODE=1` Add (`flag7e=1`) | Integer `0x65`/`0x67` Add kernels (not D3D9 `SrcAlpha/One/Add`) | Both `soft` and `wgpu` run the exact integer Add kernels |
+| `MEIDO`, `MID`, mask transitions | §7.10/§7.8/§8.4 integer formulas and LUT | `soft` and `wgpu` both use `mask_transition_lut` + exact masked row kernels (`MaskedRowStream` / `exact_masked_row`), and `MEIDO` uses `meido_channel` (§7.7–§7.8) |
+| Screen mapping | Windows `0x41127c` modes 0–3 | Switch contract `fit_viewport` (4:3 centered, linear); final screen alpha forced to `255` on both `soft` and `wgpu` (matching presenter opaque output) |
+| Transparent flag plumbing | `Layer::alpha_aware` (`flag7e`) and asset alpha channel | `pixel_alpha` in layer drawing matches `soft` (`layer.alpha_aware` or asset alpha channel); verified by `gpu_screen_blend_pixels` (19 modes × 6 `A` values × 2 `flag7e` states, 0 mismatch vs `soft`), `gpu_normal_mmx_matches_game_capture_within_fixed_pipeline_rounding` (0 tolerance), and `wgpu_exact_compositor_matches_soft_draw_image_pixel_for_pixel` (972 cases, 0 mismatch vs `soft::draw_image`) |
 
 ### 8.4 Mask transitions `CG[T/TID/TA]` in CPU compositor [S, U, P]
 
@@ -259,14 +312,23 @@ at indices `[0, 64, 128, 255]` with **0 mismatches** (the values stored in the L
 layer `A`):
 
 ```text
-t = clamp(T, 0, 256);  la = clamp(A, 0, 256)
-raw(m) = 0                                                            if t <= 0 or la <= 0
-       = 256                                                          if t >= 256
-       = (0 if m < 256 - t else 256)                                  if TA >= 256
-       = min(((m*TA)>>1) + ((TA>>1)*t) - 128*TA + t, 255) + 1         otherwise
-       # `min(v, 255)` only clamps above: negative v stays negative (e.g. raw(0) = -8063 for T=128, TA=128)
-eff(m) = (raw(m) * la) >> 8                                           # arithmetic >> 8 (`sar` at 0x421f9d)
+# Exact port function: mask_transition_lut(t, ta, layer_a) in crates/yu-gfx/src/surface/engine_row.rs
+# Inputs are live T (word +0x7a/+0x82), TA (word +0x7c/+0x84), and layer A (word +0x78/+0x80).
+# Compositor normally dispatches masked jobs only when 0 < T < 256; the LUT function itself
+# evaluates the machine-code arithmetic for any integer t/ta/layer_a without pre-saturating t.
+if TA == 256:                                                         # exact == 256, not >= 256
+    raw(m) = 0 if m < 256 - t else 256
+    eff(m) = (raw(m) * layer_a) >> 8                                  # arithmetic >> 8 (`sar`)
+else:                                                                 # TA != 256
+    base = (TA >> 1) * t - (TA << 7) + t                              # arithmetic TA >> 1, wrapping i32 mul/sub/add
+    v(m) = min(((m * TA) >> 1) + base, 255)                           # min clamps above only; negatives stay negative
+    eff(m) = ((v(m) + 1) * layer_a) >> 8                              # wrapping i32 mul, then arithmetic >> 8
 ```
+
+This exact formula matches all 7 `lut_samples_0_64_128_255` vectors in `p0_transition_mask_vectors.json`
+(e.g. `t64_ta64_a256` gives `[-6079, -4031, -1983, 256]`, `t128_ta128_a256` gives `[-8063, -3967, 129, 256]`,
+and `t128_ta256_a256` gives `[0, 0, 256, 256]`) and is verified on all 17,920 recorded LUT entries by the
+evidence generator and on `kernel_edges` by `masked_row_kernel_matches_p0_transition_mask_vectors_and_lut_samples`.
 
 **Layer skip and job selection in compositor `[S]`** (`0x421b13`–`0x4225cf`, `job` IDs stored to job slot
 `[0x791464 + stride]`):
@@ -320,12 +382,14 @@ directly in Unicorn and matching all 6 `kernel_edges` rows pixel-for-pixel on SD
         `packuswb` saturates signed 16-bit `w_raw` to `0..255` (`w_sat`); unpacked `w_sat` is incremented
         by `1` (`paddw mm2, mm4`) giving **`w2 = w_sat + 1`** (`1..256`).
       - First 4 pixels of each MMX block pair use `punpcklbw mm1, mm3` (`0x402fec`) where `mm1` is **not
-        zeroed inside the kernel**: its low 4 bytes before unpack form bits `0..7` of `s_eff` while
-        `src` byte goes to bits `8..15` (`s_eff = (mm1_byte | (src_byte << 8)) & 0xFFFF`). The next 4
-        bytes of the block pair use `movd mm3, src` (zero-extended `mm3`) with clean `s_eff = src_byte << 8`.
-        In job `0x66` caller `0x41cdc4` (game `0x41d290`), `mm1` is not loaded with a constant before
-        `call eax` (`0x41cedb`), so those first 4 byte lanes depend on prior MMX register contents
-        (`[S]` machine-code fact).
+        zeroed at row entry**: on entry its low 4 bytes form bits `0..7` of `s_eff` while `src` byte goes
+        to bits `8..15` (`s_eff = (mm1_byte | (src_byte << 8)) & 0xFFFF`), and the next 4 bytes of the block
+        pair use `movd mm3, src` (zero-extended `mm3`) with clean `s_eff = src_byte << 8`. Within a row,
+        each qword iteration updates `mm1` to the value just produced so subsequent qwords chain on the
+        preceding qword's output; across rows, job `0x66` caller `0x41cdc4` (game `0x41d290`) does not load
+        a constant into `mm1` before `call eax` (`0x41cedb`), so the chain carries across rows. Port
+        `MaskedRowStream` holds this `mm1` in `MmxRowState` across rows, and `row_kernel_vectors*.json`
+        records 2 consecutive rows per case with fresh MMX reset before row 0.
       - Output per byte lane: `out = sat_u8(dst + ((s_eff * w2) >> 16) − ((dst << 8) * w2 >> 16))`
         (`pmulhuw`, `paddw`/`psubw`, `packuswb` — written to all **4 bytes including alpha**). When
         `mm1` low bytes are zero (`s_eff = src << 8`), this simplifies to
@@ -345,8 +409,11 @@ directly in Unicorn and matching all 6 `kernel_edges` rows pixel-for-pixel on SD
       (nonzero LUT path) and for `w > 1` computes for **3 colour bytes only** (`c = 0, 1, 2`):
       `out[c] = dst[c] − (((dst[c] − src[c]) * w) >> 8)` (identical algebra to `dst + ((src − dst)*w)>>8`),
       **leaving byte `+3` (alpha) untouched** (`0x40311c`–`0x403166` never writes `+3` in the `TA == 256`
-      branch).All four bytes **including alpha** are written (verified: `t128_ta65_a256_op_alpha` with `dst alpha=200`,
-    `src alpha=128` outputs alpha `128` on all 4 pixels — alpha is written from the blend, not preserved!).
+      branch), leaving alpha untouched on this `TA == 256` scalar path. By contrast, when `TA != 256` the
+      MMX path `0x402f40` (SDK) / `0x402fe4` (game) writes all **4 bytes including alpha**: in
+      `t128_ta65_a256_op_alpha` (`TA = 65 != 256`, `dst alpha = 200`, `src alpha = 128`), the output alpha is
+      `128` on pixels where the blend is active, while skipped pixels keep `dst` alpha or write blended
+      values per lane (`src` bytes map through `s_eff` across the 4 lanes of the packed block).
   - **Job `0x68` worker (`0x41cb9c`)** (`MODE = 0` → table `[0x787740]` = **`0x4148f8`**, game reads LUT at
     `0x768e00`): per-pixel path (`flag7e = 1`), disassembly `0x4148f8`–`0x4149a1`: reads `w = LUT[mask_blue]`
     (`0x414924`–`0x414928`, mask Blue byte), skips when `w <= 1` (`cmp ecx, 1; jle` at `0x414932`/`0x414935`),
@@ -378,11 +445,17 @@ game): image constructor sets `live_e = 1, live_a = 256, t(+0x7a) = 256, ta(+0x7
 formula gives `min(0 + 0 − 0 + 128, 255) + 1 = 129`, matching `t128_ta0_a256` sample `[129, 129, 129, 129]`).
 Also `mid_sets_flag7e: 1` (`CG[MID]` sets `flag7e = 1` and copies mask bytes).
 
-Port `[P]`: `mask_transition_normal` implements the Normal masked CPU behavior in soft `draw_image` /
-`GfxState` composites (`mask_transition_normal_matches_kernel_edges_evidence`,
-`mask_transition_tid_ta_matches_0474_compositor_vectors`, `composite_masked_transition_matches_compositor_evidence`,
-`soft_masked_transition_pixels`); GPU `transition_mask_normal.wgsl` uses fixed-function coverage passes
-(alpha writes disabled on GPU — explicit GPU contract, §8.3.4).
+Port `[P]`: `soft` `draw_image` uses `MaskedRowStream` (`blend_masked_engine_row` with
+`MaskedRowParams::new(t, ta, layer_a, pixel_alpha, mode_code)`), which implements both job `0x66` and job
+`0x68` for all 19 `MODE` codes and preserves the `mm1` chain across rows. `wgpu` uses the identical masked
+row kernel via `exact_masked_row` in `exact_compose.rs` (with `prep_row_states` computing the cross-row
+`mm1` chain on a scratch `dst` copy when `job68 == false`, `mode == 0`, `slot == 1`, and `ta != 256`).
+Verified by `masked_row_kernel_matches_p0_transition_mask_vectors_and_lut_samples`,
+`mask_transition_tid_ta_matches_0474_compositor_vectors`,
+`composite_masked_transition_matches_compositor_evidence`, `gpu_masked_transition_pixels` (matches the
+recorded `96` evidence value with 0 tolerance on GPU), and
+`wgpu_exact_compositor_matches_soft_draw_image_pixel_for_pixel` (masked cases with `T`, `TA`, `flag7e`,
+`reverse`/`flip` combinations).
 
 ### 8.5 `CGINFO` hit testing and keyword slots [U]
 

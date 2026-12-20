@@ -93,7 +93,6 @@ pub(crate) struct PassOpsInput<'a> {
     pub(crate) targets: &'a mut TargetSet,
     pub(crate) textures: &'a mut TextureStore,
     pub(crate) trace_geometry: &'a bool,
-    pub(crate) transition_bind_groups: &'a mut Vec<wgpu::BindGroup>,
     pub(crate) vertices: &'a mut Vec<Vertex>,
     pub(crate) views: &'a mut BTreeMap<u64, wgpu::TextureView>,
 }
@@ -157,7 +156,6 @@ pub(crate) fn plan(input: PlanInput<'_>) -> Result<(FramePlan, RenderReport, Ren
     let mut bases = std::mem::take(&mut scratch.bases);
     let mut contents = std::mem::take(&mut scratch.contents);
     let mut chain_index = std::mem::take(&mut scratch.chain_index);
-    let mut transition_bind_groups: Vec<wgpu::BindGroup> = Vec::new();
     let force_materialize =
         sync_layers_and_force_materialize(&mut chain_index, &mut contents, frame, plan_layers, surfaces, targets);
     let layer_index: HashMap<&LayerId, &Layer> = plan_layers.iter().map(|layer| (&layer.id, layer.as_ref())).collect();
@@ -173,7 +171,6 @@ pub(crate) fn plan(input: PlanInput<'_>) -> Result<(FramePlan, RenderReport, Ren
         surfaces,
         targets,
         textures_map: &mut textures_map,
-        transition_bind_groups: &mut transition_bind_groups,
         vertices: &mut vertices,
         views: &mut views,
     })?;
@@ -190,7 +187,6 @@ pub(crate) fn plan(input: PlanInput<'_>) -> Result<(FramePlan, RenderReport, Ren
             passes: &mut passes,
             vertices: &mut vertices,
             aux: &mut aux,
-            transition: &mut transition_bind_groups,
             views: &mut views,
             textures: &mut textures_map,
             keepalive: &mut keepalive,
@@ -267,7 +263,6 @@ pub(crate) fn plan(input: PlanInput<'_>) -> Result<(FramePlan, RenderReport, Ren
         targets,
         textures,
         trace_geometry: &trace_geometry,
-        transition_bind_groups: &mut transition_bind_groups,
         vertices: &mut vertices,
         views: &mut views,
     })?;
@@ -284,7 +279,6 @@ pub(crate) fn plan(input: PlanInput<'_>) -> Result<(FramePlan, RenderReport, Ren
         targets,
         textures,
         trace_geometry: &trace_geometry,
-        transition_bind_groups: &mut transition_bind_groups,
         vertices: &mut vertices,
         views: &mut views,
     })?;
@@ -331,7 +325,6 @@ pub(crate) fn plan(input: PlanInput<'_>) -> Result<(FramePlan, RenderReport, Ren
         FramePlan {
             passes,
             vertices,
-            transition_bind_groups,
             aux_bind_groups: aux,
             views,
             textures: textures_map,

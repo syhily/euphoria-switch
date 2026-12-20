@@ -72,8 +72,9 @@ impl GfxState {
                 chain.meido_seq = Some(seq);
             }
         }
-        if let Some(value) = flag_effect
-            && let Some(node) = self.nodes.get_mut(source)
+        if executable
+            && let Some(value) = flag_effect
+            && let Some(node) = self.nodes.get_mut(target.as_ref().unwrap_or(source))
         {
             Rc::make_mut(&mut node.layer).alpha_aware = value;
         }

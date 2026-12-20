@@ -200,10 +200,10 @@ fn mosaic_fills_blocks_uniformly() {
         rgba: (0..16u8).flat_map(|i| [i * 10, 0, 0, 255]).collect(),
     };
     apply_mosaic(&mut t, 4);
-    let first = t.rgba[0];
-    for x in 0..4 {
-        assert_eq!(t.rgba[x * 4], first, "the whole block should be one color");
-    }
+    let row0: Vec<u8> = t.rgba[0..16].chunks_exact(4).map(|p| p[0]).collect();
+    assert_eq!(row0, [25, 25, 45, 45]);
+    assert_eq!(&t.rgba[0..4], &t.rgba[4..8]);
+    assert_eq!(&t.rgba[8..12], &t.rgba[12..16]);
 }
 
 #[test]

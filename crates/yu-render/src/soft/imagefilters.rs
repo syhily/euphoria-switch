@@ -32,10 +32,6 @@ fn texel(src: &[u8], w: i64, h: i64, x: i64, y: i64) -> [u8; 4] {
     [src[i], src[i + 1], src[i + 2], src[i + 3]]
 }
 
-fn luma(px: &[u8]) -> u32 {
-    (u32::from(px[0]) * 77 + u32::from(px[1]) * 150 + u32::from(px[2]) * 29) >> 8
-}
-
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum BlurChannels {
     Rgb,

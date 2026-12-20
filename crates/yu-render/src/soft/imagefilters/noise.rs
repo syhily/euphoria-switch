@@ -148,35 +148,21 @@ pub enum RasterAxis {
 }
 
 pub fn apply_raster(texture: &mut Texture, amplitude: i64, phase: i64, axis: RasterAxis) {
-    let width = texture.width as i64;
-    let height = texture.height as i64;
-    if width == 0 || height == 0 {
-        return;
-    }
-
-    const DEG2RAD_F32: f32 = 0.017_453_292;
-    let (x0, y0) = (0i64, 0i64);
-    let (x1, y1) = (width - 1, height - 1);
-    let amp = amplitude as f64;
-    let amp_x = if axis == RasterAxis::Vertical { 0.0 } else { amp };
-    let amp_y = if axis == RasterAxis::Horizontal { 0.0 } else { amp };
-    let sx_max = (x1 - 1).max(0);
-    let src = std::mem::take(&mut texture.rgba);
-    let mut out = vec![0u8; src.len()];
-    let stride = width as usize;
-    for y in y0..=y1 {
-        let angle_y = (y + phase) as f32 * DEG2RAD_F32;
-
-        let shift_x = (f64::from(angle_y).sin() * amp_x) as i64;
-        for x in x0..=x1 {
-            let angle_x = (x + phase) as f32 * DEG2RAD_F32;
-            let shift_y = (f64::from(angle_x).cos() * amp_y) as i64;
-            let sx = ((x - x0) + shift_x).clamp(0, sx_max);
-            let sy = (y + shift_y).clamp(y0, y1);
-            let from = (sy as usize * stride + sx as usize) * 4;
-            let to = (y as usize * stride + x as usize) * 4;
-            out[to..to + 4].copy_from_slice(&src[from..from + 4]);
-        }
-    }
-    texture.rgba = out;
+    let (sin_amp, cos_amp) = match axis {
+        RasterAxis::Horizontal => (amplitude, 0),
+        RasterAxis::Vertical => (0, amplitude),
+        RasterAxis::Both => (amplitude, amplitude),
+    };
+    let out = yu_gfx::surface::cgact_filter::apply_cgact_filter_rgba(
+        &texture.rgba,
+        i64::from(texture.width),
+        i64::from(texture.height),
+        None,
+        yu_gfx::surface::cgact_filter::CgactFilterOp::Raster {
+            sin_amp,
+            cos_amp,
+            phase,
+        },
+    );
+    texture.rgba = out.rgba;
 }

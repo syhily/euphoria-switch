@@ -41,13 +41,7 @@ pub enum PlannedTarget {
 pub(crate) enum DrawKind {
     Quad,
 
-    QuadPixel,
-
     GroupQuad,
-
-    TransitionPsc { bind_index: u32 },
-
-    TransitionMaskNormal { bind_index: u32, pass: usize },
 
     Aux { bind_index: u32, pipeline: AuxPipeline },
 }
@@ -68,11 +62,36 @@ pub(crate) enum AuxPipeline {
 }
 
 #[derive(Clone, Debug)]
+pub(crate) struct ExactDrawParams {
+    pub src_view: wgpu::TextureView,
+    pub layer_a: i16,
+    pub pixel_alpha: bool,
+    pub mode_code: u8,
+    pub t: i32,
+    pub ta: i32,
+    pub mask_tex_id: Option<u64>,
+    pub mask_size: (u32, u32),
+    pub mask_flags: u32,
+    pub linear_filter: bool,
+    pub x: f64,
+    pub y: f64,
+    pub draw_w: f64,
+    pub draw_h: f64,
+    pub src_size: (u32, u32),
+    pub uv: [f32; 4],
+    pub clip_x0: i32,
+    pub clip_y0: i32,
+    pub clip_w: u32,
+    pub clip_h: u32,
+}
+
+#[derive(Clone, Debug)]
 pub(crate) struct Draw {
     pub blend: BlendMode,
     pub texture_id: u64,
     pub filter: FilterKind,
     pub kind: DrawKind,
+    pub exact: Option<ExactDrawParams>,
 }
 
 #[derive(Clone, Debug)]
@@ -119,8 +138,6 @@ pub(crate) struct BlitCmd {
 pub(crate) struct FramePlan {
     pub passes: Vec<PlannedPass>,
     pub vertices: Vec<Vertex>,
-
-    pub transition_bind_groups: Vec<wgpu::BindGroup>,
 
     pub aux_bind_groups: Vec<wgpu::BindGroup>,
 

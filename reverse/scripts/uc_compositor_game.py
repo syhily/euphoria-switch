@@ -102,11 +102,20 @@ class Compositor:
 
         self.u.mem_write(G["sw1"], bytes([1 if cpu_level >= 2 else 0]))
         self.u.mem_write(G["sw2"], bytes([1 if cpu_level >= 3 else 0]))
-        self.e.cdecl(G["init"], [])
-        self.e.cdecl(BLEND_INIT, [])
-        esp = self.e.STACK + 0x1E000
-        self.e.p32(esp, self.e.RET)
-        self.e.run(STARTUP_LOOP, esp)
+        saved_cap = self.e.max_instructions
+        self.e.max_instructions = max(saved_cap, 100_000_000)
+        try:
+            self.e.cdecl(G["init"], [])
+            assert not self.e.truncated, "G[init] truncated"
+            self.e.cdecl(BLEND_INIT, [])
+            assert not self.e.truncated, "BLEND_INIT truncated"
+            esp = self.e.STACK + 0x1E000
+            self.e.p32(esp, 0x45ADC9)
+            self.u.reg_write(UC_X86_REG_ESP, esp)
+            self.u.emu_start(STARTUP_LOOP, 0x45ADC9, count=100_000_000)
+            assert self.u.reg_read(UC_X86_REG_EIP) == 0x45ADC9, "STARTUP_LOOP table segment did not reach stop"
+        finally:
+            self.e.max_instructions = saved_cap
         try:
             import game_map
 

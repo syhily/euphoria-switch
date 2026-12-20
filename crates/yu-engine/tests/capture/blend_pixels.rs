@@ -9,78 +9,6 @@ use yu_vfs::MemSource;
 
 use crate::screen_crop::patch_frame;
 
-pub(super) fn gpu_contract_alpha(mode: i64, src_alpha: u8, layer_alpha: i64) -> u8 {
-    let layer8 = layer_alpha.clamp(0, 255) as f64;
-    let a = if mode == 0 {
-        let eff = if layer_alpha >= 256 {
-            i32::from(src_alpha) + 1
-        } else {
-            ((i32::from(src_alpha) * layer8 as i32) >> 8 & 0xff) + 1
-        };
-        f64::from(eff) / 256.0
-    } else {
-        f64::from((f64::from(src_alpha) * layer8 / 255.0).round() as u8) / 255.0
-    };
-    let value = match mode {
-        0 => 255.0 * (1.0 - a + a * a),
-        2 => 255.0 * (1.0 - a),
-        _ => 255.0,
-    };
-    value.round().clamp(0.0, 255.0) as u8
-}
-
-pub(super) fn check_blend_pixels_gpu_contract(mut render: impl FnMut(&CompositorFrame, &Surface) -> Arc<Surface>) {
-    let alphas = [0u8, 85, 128, 255];
-    let pixels = Surface {
-        width: 4,
-        height: 1,
-        rgba: alphas.map(|a| [180, 90, 90, a]).concat(),
-    };
-    let bg = [60, 120, 180, 255];
-    for (mode, expected) in [
-        (0, [bg, [100, 110, 150, 255], [120, 105, 135, 255], [180, 90, 90, 255]]),
-        (
-            1,
-            [bg, [120, 150, 210, 255], [150, 165, 225, 255], [240, 210, 255, 255]],
-        ),
-        (2, [bg, [46, 106, 159, 255], [39, 99, 148, 255], [18, 78, 116, 255]]),
-        (
-            5,
-            [bg, [106, 136, 189, 255], [129, 144, 193, 255], [198, 168, 206, 255]],
-        ),
-    ] {
-        let frame = patch_frame(4, 1, b"patch", mode, 256, yu_gfx::FilterMode::Point);
-        let screen = render(&frame, &pixels);
-        for (x, rgba) in expected.into_iter().enumerate() {
-            let got = screen.pixel(x as u32, 0).expect("pixel");
-            assert_eq!(&got[..3], &rgba[..3], "MODE={mode}, x={x}");
-            let alpha = gpu_contract_alpha(mode, alphas[x], 256);
-            assert!(
-                got[3].abs_diff(alpha) <= 1,
-                "MODE={mode}, x={x}: alpha {} vs contract {alpha}",
-                got[3]
-            );
-        }
-    }
-    let opaque = Surface::new(1, 1, [180, 90, 90, 255]);
-    for (mode, alpha, expected) in [
-        (0, 0, bg),
-        (0, 85, [100, 110, 150, 255]),
-        (1, 85, [120, 150, 210, 255]),
-        (2, 85, [46, 106, 159, 255]),
-    ] {
-        let frame = patch_frame(1, 1, b"patch", mode, alpha, yu_gfx::FilterMode::Point);
-        let got = render(&frame, &opaque).pixel(0, 0).expect("pixel");
-        assert_eq!(&got[..3], &expected[..3], "MODE={mode}, A={alpha}");
-        let want = gpu_contract_alpha(mode, 255, alpha);
-        assert!(
-            got[3].abs_diff(want) <= 1,
-            "MODE={mode}, A={alpha}: alpha {} vs contract {want}",
-            got[3]
-        );
-    }
-}
-
 pub(super) fn png_chunk(out: &mut Vec<u8>, kind: &[u8; 4], data: &[u8]) {
     out.extend_from_slice(&(data.len() as u32).to_be_bytes());
     let start = out.len();
@@ -199,7 +127,7 @@ pub(super) fn check_blend_pixels_file(
         let mut store = TextureStore::new(Box::new(source), Codec::Cp932, Vec::new());
         store.resolve(file).expect("fixture png decodes");
         assert_eq!(store.has_alpha_channel(file), flag7e, "the 0.474 PNG decoder rule");
-        let frame = patch_frame(
+        let mut frame = patch_frame(
             width,
             1,
             file,
@@ -207,6 +135,7 @@ pub(super) fn check_blend_pixels_file(
             i64::from(alpha),
             yu_gfx::FilterMode::Point,
         );
+        frame.clear = yu_gfx::Clear::explicit([head[5] as u8, head[6] as u8, head[7] as u8, head[8] as u8]);
         let screen = render(&frame, store, &Surface::new(width, 1, [0, 0, 0, 0]));
         for row in cell {
             let x = row[4] as u32;

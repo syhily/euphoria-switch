@@ -13,7 +13,11 @@ pub use var::decode_str_init;
 pub use yscm::CommandDecl;
 pub use yscm::ParamDecl;
 pub use yscm::ParamKind;
+pub use yscm::RANGE_MAX;
+pub use yscm::RANGE_MIN;
+pub use yscm::RangeViolation;
 pub use yscm::YscmTable;
+pub use yscm::keyword_range_check;
 use yu_diag::Boundary;
 
 use crate::code;

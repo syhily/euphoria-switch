@@ -1,6 +1,5 @@
 mod composite;
 mod filters;
-mod flip;
 mod geometry;
 mod rect_paint;
 mod scale;
@@ -19,7 +18,6 @@ use yu_gfx::LayerId;
 use yu_gfx::TextureRef;
 
 use crate::core::TextureStore;
-use crate::core::report::code_diag;
 use crate::wgpu::LayerSurfaces;
 use crate::wgpu::PipelineCache;
 use crate::wgpu::device::GpuContext;
@@ -113,7 +111,16 @@ pub(crate) fn apply_image_pixels(
                 }
             }
             (None, None, None, None) => None,
-            _ => return Err(code_diag("gfx.imageop.region.partial")),
+            _ => {
+                let fw = f64::from(source.width.saturating_sub(1));
+                let fh = f64::from(source.height.saturating_sub(1));
+                Some((
+                    image.x.unwrap_or(0.0).round().clamp(0.0, fw),
+                    image.y.unwrap_or(0.0).round().clamp(0.0, fh),
+                    image.x2.unwrap_or(fw).round().clamp(0.0, fw),
+                    image.y2.unwrap_or(fh).round().clamp(0.0, fh),
+                ))
+            }
         }
     } else {
         None
@@ -136,9 +143,6 @@ pub(crate) fn apply_image_pixels(
             region,
         },
     )? {
-        return Ok(());
-    }
-    if flip::apply_flip_op(surfaces, contents, target, image, source.clone()) {
         return Ok(());
     }
     if transition::apply_transition_ops(
