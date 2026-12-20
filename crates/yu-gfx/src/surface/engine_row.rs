@@ -1006,24 +1006,22 @@ impl MaskedRowParams {
     }
 }
 
-fn rgba_to_bgra_bytes(src: &[u8], out: &mut Vec<u8>) {
-    out.clear();
-    out.reserve(src.len());
-    for p in src.as_chunks::<4>().0 {
-        out.extend_from_slice(&[p[2], p[1], p[0], p[3]]);
+fn swap_rb_in_place(buf: &mut [u8]) {
+    for px in buf.as_chunks_mut::<4>().0 {
+        px.swap(0, 2);
     }
 }
 
-fn bgra_to_rgba_copy(bgra: &[u8], dst: &mut [u8]) {
-    for (d, b) in dst.chunks_exact_mut(4).zip(bgra.chunks_exact(4)) {
-        d.copy_from_slice(&[b[2], b[1], b[0], b[3]]);
-    }
+fn rgba_to_bgra_buf(src: &[u8], out: &mut Vec<u8>) {
+    out.clear();
+    out.resize(src.len(), 0);
+    out.copy_from_slice(src);
+    swap_rb_in_place(out);
 }
 
 pub struct UnmaskedRowStream {
     params: UnmaskedRowParams,
     state: MmxRowState,
-    dst_b: Vec<u8>,
     src_b: Vec<u8>,
 }
 
@@ -1032,29 +1030,22 @@ impl UnmaskedRowStream {
         Self {
             params,
             state: MmxRowState::default(),
-            dst_b: Vec::new(),
             src_b: Vec::new(),
         }
     }
 
     pub fn blend_row(&mut self, dst: &mut [u8], src: &[u8], dst_byte_offset: usize) {
-        rgba_to_bgra_bytes(dst, &mut self.dst_b);
-        rgba_to_bgra_bytes(src, &mut self.src_b);
-        blend_unmasked_engine_row(
-            &self.params,
-            &mut self.dst_b,
-            &self.src_b,
-            dst_byte_offset,
-            &mut self.state,
-        );
-        bgra_to_rgba_copy(&self.dst_b, dst);
+        debug_assert_eq!(dst.len(), src.len());
+        rgba_to_bgra_buf(src, &mut self.src_b);
+        swap_rb_in_place(dst);
+        blend_unmasked_engine_row(&self.params, dst, &self.src_b, dst_byte_offset, &mut self.state);
+        swap_rb_in_place(dst);
     }
 }
 
 pub struct MaskedRowStream {
     params: MaskedRowParams,
     state: MmxRowState,
-    dst_b: Vec<u8>,
     src_b: Vec<u8>,
     mask_b: Vec<u8>,
 }
@@ -1064,23 +1055,18 @@ impl MaskedRowStream {
         Self {
             params,
             state: MmxRowState::default(),
-            dst_b: Vec::new(),
             src_b: Vec::new(),
             mask_b: Vec::new(),
         }
     }
 
     pub fn blend_row(&mut self, dst: &mut [u8], src: &[u8], mask: &[u8]) {
-        rgba_to_bgra_bytes(dst, &mut self.dst_b);
-        rgba_to_bgra_bytes(src, &mut self.src_b);
-        rgba_to_bgra_bytes(mask, &mut self.mask_b);
-        blend_masked_engine_row(
-            &self.params,
-            &mut self.dst_b,
-            &self.src_b,
-            &self.mask_b,
-            &mut self.state,
-        );
-        bgra_to_rgba_copy(&self.dst_b, dst);
+        debug_assert_eq!(dst.len(), src.len());
+        debug_assert_eq!(dst.len(), mask.len());
+        rgba_to_bgra_buf(src, &mut self.src_b);
+        rgba_to_bgra_buf(mask, &mut self.mask_b);
+        swap_rb_in_place(dst);
+        blend_masked_engine_row(&self.params, dst, &self.src_b, &self.mask_b, &mut self.state);
+        swap_rb_in_place(dst);
     }
 }

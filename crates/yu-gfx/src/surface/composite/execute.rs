@@ -119,11 +119,13 @@ impl Composite {
                     pixel_alpha,
                     mode.code(),
                 ));
+                let mut src_line = Vec::with_capacity(count);
+                let mut mask_line = Vec::with_capacity(count);
                 for row in 0..size.height {
                     let offset = row_offset_base + (row as usize) * (dst.width as usize) * 4;
                     let line = &mut dst.rgba[offset..offset + count];
-                    let mut src_line = Vec::with_capacity(count);
-                    let mut mask_line = Vec::with_capacity(count);
+                    src_line.clear();
+                    mask_line.clear();
                     for column in 0..size.width {
                         src_line.extend_from_slice(&sample(column, row));
                         let mx = i64::from(x + column) - origin.0;
@@ -142,10 +144,11 @@ impl Composite {
                 build: KernelBuild::Game,
             });
             let unscaled = flip == (false, false) && extent == covered;
+            let mut src_line = Vec::with_capacity(count);
             for row in 0..size.height {
                 let offset = row_offset_base + (row as usize) * (dst.width as usize) * 4;
                 let line = &mut dst.rgba[offset..offset + count];
-                let mut src_line = Vec::with_capacity(count);
+                src_line.clear();
                 match &source {
                     Source::Rows(pixels)
                         if unscaled
