@@ -82,9 +82,17 @@ impl GfxState {
             }
             _ => None,
         };
-        let texture_size = frozen
-            .map(crate::FrozenSurface::size)
-            .or_else(|| sampler.size(&texture));
+        let mut texture_size_slot: Option<Option<SizeU32>> = None;
+        let mut get_texture_size = || -> Option<SizeU32> {
+            if texture_size_slot.is_none() {
+                texture_size_slot = Some(
+                    frozen
+                        .map(crate::FrozenSurface::size)
+                        .or_else(|| sampler.size(&texture)),
+                );
+            }
+            texture_size_slot.flatten()
+        };
 
         let display = if let Some(id) = layer.display_rect {
             match self.snapshot_display_size(id) {
@@ -100,14 +108,17 @@ impl GfxState {
                 }
             }
         } else {
-            layer
+            let mut d = layer
                 .image_size()
-                .or_else(|| snapshot.and_then(|id| self.snapshot_sizes.get(&id).copied()))
-                .or(texture_size)
-                .or_else(|| match &texture {
+                .or_else(|| snapshot.and_then(|id| self.snapshot_sizes.get(&id).copied()));
+            if d.is_none() {
+                let cached_asset_size = match &texture {
                     TextureRef::Asset(key) => self.asset_sizes.get(key.as_ref()).copied(),
                     _ => None,
-                })
+                };
+                d = cached_asset_size.or_else(&mut get_texture_size);
+            }
+            d
         };
         let Some(display) = display else {
             if matches!(texture, TextureRef::Asset(_)) {
@@ -167,7 +178,7 @@ impl GfxState {
                 let ty = oy + ly * i64::from(region.height) / i64::from(display.height);
                 (tx, ty)
             }
-            _ => match texture_size {
+            _ => match get_texture_size() {
                 Some(size) if size.width > 0 && size.height > 0 => {
                     let tx = lx * i64::from(size.width) / i64::from(display.width);
                     let ty = ly * i64::from(size.height) / i64::from(display.height);

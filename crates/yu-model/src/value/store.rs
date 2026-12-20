@@ -12,7 +12,7 @@ pub struct VariableStore {
 
     pub(super) generation: u64,
 
-    pub(super) fp_cache: Option<FingerprintCache>,
+    pub(super) fp_cache: Option<Box<FingerprintCache>>,
 }
 
 #[derive(Debug, Clone)]
@@ -180,13 +180,13 @@ impl VariableStore {
             rows.insert((var.space, var.id), digest);
             len += 1;
         }
-        self.fp_cache = Some(crate::value::store::FingerprintCache {
+        self.fp_cache = Some(Box::new(crate::value::store::FingerprintCache {
             rows,
             dirty: FxHashSet::default(),
             fp,
             len,
             initialized: true,
-        });
+        }));
     }
 
     fn row_bytes_for(&self, r: crate::value::VarRef, slot: &VarSlot) -> Vec<u8> {

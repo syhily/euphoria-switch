@@ -22,32 +22,55 @@ pub(crate) struct CompiledCgSpans {
 }
 
 impl Vm {
-    pub(crate) fn eval_compiled_cg_arg(&self, st: &ExecState, script_id: u32, arg: &CgArg) -> Option<ArgValue> {
+    fn eval_compiled_cg_arg_into(&self, st: &ExecState, script_id: u32, arg: &CgArg, dst: &mut ArgValue) -> Option<()> {
         let table = self.compiled.get(script_id as usize)?.as_ref()?;
-        let value = match arg.expr {
-            CallArgExpr::Int(expr) => Value::Int(self.eval_expr_ref(st, script_id, expr)?),
-            CallArgExpr::StrLit(span) => Value::Str(table.str_bytes(span).to_vec()),
-            CallArgExpr::StrVar(var) => Value::Str(self.store.scalar_str(var)?.to_vec()),
-            CallArgExpr::StrParts { start: ps, len: pl } => {
-                let mut buf = Vec::new();
-                self.eval_str_parts_into(st, script_id, ps, pl, &mut buf)
-                    .then_some(())
-                    .or(None)?;
-                Value::Str(buf)
+        macro_rules! reuse_str_buf {
+            ($bytes:expr) => {{
+                let bytes = $bytes;
+                match &mut dst.value {
+                    Value::Str(existing) => {
+                        existing.clear();
+                        existing.extend_from_slice(bytes);
+                    }
+                    other => *other = Value::Str(bytes.to_vec()),
+                }
+            }};
+        }
+        match arg.expr {
+            CallArgExpr::Int(expr) => {
+                let n = self.eval_expr_ref(st, script_id, expr)?;
+                dst.value = Value::Int(n);
             }
-        };
-        let (value, offset) = match (arg.comp, value) {
-            (2, Value::Int(n)) => (Value::Int(n.wrapping_neg()), true),
-            (2, Value::Float(f)) => (Value::Float(-f), true),
-            (c, other) => (other, matches!(c, 1 | 2)),
-        };
-        Some(ArgValue {
-            slot: arg.slot,
-            value,
-            reference: None,
-            offset,
-            compound: arg.comp,
-        })
+            CallArgExpr::StrLit(span) => reuse_str_buf!(table.str_bytes(span)),
+            CallArgExpr::StrVar(var) => {
+                let bytes = self.store.scalar_str(var)?;
+                reuse_str_buf!(bytes);
+            }
+            CallArgExpr::StrParts { start: ps, len: pl } => match &mut dst.value {
+                Value::Str(buf) => {
+                    if !self.eval_str_parts_into(st, script_id, ps, pl, buf) {
+                        return None;
+                    }
+                }
+                other => {
+                    let mut tmp = Vec::new();
+                    if !self.eval_str_parts_into(st, script_id, ps, pl, &mut tmp) {
+                        return None;
+                    }
+                    *other = Value::Str(tmp);
+                }
+            },
+        }
+        match (arg.comp, &dst.value) {
+            (2, Value::Int(n)) => dst.value = Value::Int(n.wrapping_neg()),
+            (2, Value::Float(f)) => dst.value = Value::Float(-*f),
+            _ => {}
+        }
+        dst.slot = arg.slot;
+        dst.reference = None;
+        dst.offset = matches!(arg.comp, 1 | 2);
+        dst.compound = arg.comp;
+        Some(())
     }
 
     #[inline]
@@ -196,13 +219,19 @@ impl Vm {
             self.eval_expr_stack_at(st, script_id, idno_start, idno_len).map(Some)
         };
         let mut args = std::mem::take(&mut self.domain_args_scratch);
-        args.clear();
-        let start = args_start as usize;
+        let count = usize::from(args_len);
         let ok = built
             && idno_value.is_some()
             && (|| -> Option<()> {
-                for arg in &table.cg_args[start..start + usize::from(args_len)] {
-                    args.push(self.eval_compiled_cg_arg(st, script_id, arg)?);
+                let start = args_start as usize;
+                for (i, arg) in table.cg_args[start..start + count].iter().enumerate() {
+                    if i < args.len() {
+                        self.eval_compiled_cg_arg_into(st, script_id, arg, &mut args[i])?;
+                    } else {
+                        let mut tmp = ArgValue::new(arg.slot, Value::Int(0));
+                        self.eval_compiled_cg_arg_into(st, script_id, arg, &mut tmp)?;
+                        args.push(tmp);
+                    }
                 }
                 Some(())
             })()
@@ -210,18 +239,17 @@ impl Vm {
         if !ok {
             id_buf.clear();
             self.str_scratch = id_buf;
-            args.clear();
             self.domain_args_scratch = args;
             return false;
         }
-        self.note_cg_asset_size_slot(file_slot, &args);
+        let used = &args[..count];
+        self.note_cg_asset_size_slot(file_slot, used);
         let frame = self.frame;
         if let Some(host) = self.graphics_host.as_mut() {
-            host.apply_cg(&id_buf, idno_value.flatten(), &args, frame, Some(script_id), Some(pc));
+            host.apply_cg(&id_buf, idno_value.flatten(), used, frame, Some(script_id), Some(pc));
         }
         id_buf.clear();
         self.str_scratch = id_buf;
-        args.clear();
         self.domain_args_scratch = args;
         true
     }
@@ -271,46 +299,31 @@ impl Vm {
             }
         }
         let mut args = std::mem::take(&mut self.domain_args_small);
-        args.clear();
+        let count = usize::from(args_len);
         let ok = (|| -> Option<()> {
             let table = self.compiled.get(script_id as usize)?.as_ref()?;
             let start = args_start as usize;
-            for arg in &table.cg_args[start..start + usize::from(args_len)] {
-                let value = match arg.expr {
-                    CallArgExpr::Int(expr) => Value::Int(self.eval_expr_ref(st, script_id, expr)?),
-                    CallArgExpr::StrLit(span) => Value::Str(table.str_bytes(span).to_vec()),
-                    CallArgExpr::StrVar(var) => Value::Str(self.store.scalar_str(var)?.to_vec()),
-                    CallArgExpr::StrParts { start: ps, len: pl } => {
-                        let mut buf = Vec::new();
-                        self.eval_str_parts_into(st, script_id, ps, pl, &mut buf)
-                            .then_some(())?;
-                        Value::Str(buf)
-                    }
-                };
-                let (value, offset) = match (arg.comp, value) {
-                    (2, Value::Int(n)) => (Value::Int(n.wrapping_neg()), true),
-                    (2, Value::Float(f)) => (Value::Float(-f), true),
-                    (c, other) => (other, matches!(c, 1 | 2)),
-                };
-                args.push(ArgValue {
-                    slot: arg.slot,
-                    value,
-                    reference: None,
-                    offset,
-                    compound: arg.comp,
-                });
+            for (i, arg) in table.cg_args[start..start + count].iter().enumerate() {
+                if i < args.len() {
+                    self.eval_compiled_cg_arg_into(st, script_id, arg, &mut args[i])?;
+                } else {
+                    let mut tmp = ArgValue::new(arg.slot, Value::Int(0));
+                    self.eval_compiled_cg_arg_into(st, script_id, arg, &mut tmp)?;
+                    args.push(tmp);
+                }
             }
             Some(())
         })()
         .is_some();
-        let valid = ok && !args.iter().any(|arg| arg.compound > 2);
+        let used = &args[..count.min(args.len())];
+        let valid = ok && count <= args.len() && !used.iter().any(|arg| arg.compound > 2);
         if valid {
             let call = yu_model::event::CgActCall {
                 ids,
                 id_slots,
                 idnos,
                 idno_slots,
-                params: &args,
+                params: used,
                 frame: self.frame,
                 script: Some(script_id),
                 pc: Some(pc),
@@ -319,7 +332,6 @@ impl Vm {
                 host.apply_cgact_prebound(&call);
             }
         }
-        args.clear();
         self.domain_args_small = args;
         self.cgact_id_scratch = id_bufs;
         valid

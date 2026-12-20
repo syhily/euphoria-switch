@@ -100,20 +100,31 @@ impl VariableStore {
         self.generation
     }
 
+    #[inline]
     pub(super) fn bump(&mut self, r: VarRef) {
-        self.mark_dirty_id(r);
         self.generation = self.generation.wrapping_add(1);
+        if self.fp_cache.is_some() {
+            self.mark_dirty_fp(r);
+        }
+    }
+
+    #[cold]
+    #[inline(never)]
+    fn mark_dirty_fp(&mut self, r: VarRef) {
+        if let Some(cache) = self.fp_cache.as_mut() {
+            cache.dirty.insert((r.space, r.id));
+        }
     }
 
     pub fn enable_fingerprint_cache(&mut self) {
         if self.fp_cache.is_none() {
-            self.fp_cache = Some(crate::value::store::FingerprintCache {
+            self.fp_cache = Some(Box::new(crate::value::store::FingerprintCache {
                 rows: rustc_hash::FxHashMap::default(),
                 dirty: rustc_hash::FxHashSet::default(),
                 fp: [0u8; 32],
                 len: 0,
                 initialized: false,
-            });
+            }));
         }
     }
 
