@@ -60,6 +60,13 @@ impl Vm {
                         | Plan::LetScalar { .. }
                         | Plan::LetArray { .. }
                         | Plan::ElseCond { .. }
+                        | Plan::LetStrLit { .. }
+                        | Plan::LetStrParts { .. }
+                        | Plan::DeclareStrLit { .. }
+                        | Plan::DeclareStrParts { .. }
+                        | Plan::LetStrVar { .. }
+                        | Plan::DeclareStrVar { .. }
+                        | Plan::DeclareFloat { .. }
                 ) || matches!(entry.plan, Plan::If { end_pc, .. } if end_pc != 0);
                 if !simple || self.command_limit.is_some_and(|limit| self.command_hits.total >= limit) {
                     break match entry.plan {
@@ -71,6 +78,12 @@ impl Vm {
                     Plan::LetScalar { var, .. } | Plan::LetArray { var, .. } => {
                         var.space == yu_model::value::VarSpace::At
                     }
+                    Plan::LetStrLit { var, .. }
+                    | Plan::LetStrParts { var, .. }
+                    | Plan::DeclareStrLit { var, .. }
+                    | Plan::DeclareStrParts { var, .. }
+                    | Plan::LetStrVar { dst: var, .. }
+                    | Plan::DeclareStrVar { dst: var, .. } => var.space == yu_model::value::VarSpace::Dollar,
                     _ => true,
                 };
                 if !var_ok {
