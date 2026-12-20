@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Link check between reverse/evidence and the Rust tests (RE-GOAL.md phase Ⅴ guard, used as the
+"""Link check between reverse/evidence and the Rust tests (the RE-EUPHORIA verification guard, used as the
 phase Ⅰ worklist).
 
 Debt classes:

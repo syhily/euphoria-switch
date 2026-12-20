@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Flatten every JSON evidence file into `<name>.flat.tsv` (`path<TAB>value`) so Rust tests can
-read them without a JSON parser (RE-GOAL.md phase Ⅰ). `path` is the dotted route to the leaf,
+read them without a JSON parser. `path` is the dotted route to the leaf,
 `value` the compact JSON of the scalar or list (lists parse with the small `ints`/`floats` helpers
 in the Rust test modules). Run after the suites; SHA256SUMS covers the output.
 """

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 from paths import extracted_ysbin, extracted_root
-"""The phase-IV replay oracle (RE-GOAL.md phase IV): the real engine code keeps the whole layer tree.
+"""The replay oracle keeps the real engine code's whole layer tree.
 
 `Oracle` is a `CmdHarness` whose layer lookup / creation (`0x422b61`), insertion (`0x457c44`), CG /
 CGACT / CGEND handlers and E/A flush all run for real over the super-root node the compositor

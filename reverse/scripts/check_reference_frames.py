@@ -2,7 +2,7 @@
 """Validate the optional external Windows/Wine reference-frame anchor set.
 
 External captures are supplementary evidence for the GDI glyph/GPU pixel boundary documented in
-RE-GOAL.md Phase IV extension; they are never part of the pure-Unicorn replay loop. The manifest
+RE-EUPHORIA replay verification extension; they are never part of the pure-Unicorn replay loop. The manifest
 lives at `<root>/manifest.json` (default root `reverse/evidence/reference_frames`). Each frame
 entry must carry: file, sha256, scene, frame, width, height, format (`png` or `raw_bgra`), alpha
 (`opaque` or `straight`), source (`windows` or `wine`), os_version, locale, font_files (name plus

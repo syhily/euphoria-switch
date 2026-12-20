@@ -37,8 +37,9 @@ unreachable/malformed inputs that fault in the original are stated as boundaries
 
 **Validation boundary.** Unicorn runs real engine machine code without Windows. GDI stubs verify
 calls, metrics, layout, and structure only — never Windows GDI glyph pixels. Windows/Wine GDI
-reference frames and decoded movie pixel oracles are excluded (`RE-GOAL.md` Backlog). CPU composition
-is pixel-exact under Unicorn against the matching build's kernel model; GPU differences are explicit
+reference frames and decoded movie pixel oracles are excluded by the maintained verification boundary in
+[`RE-EUPHORIA.md`](../RE-EUPHORIA.md#current-verification-status-and-boundaries). CPU composition is
+pixel-exact under Unicorn against the matching build's kernel model; GPU differences are explicit
 port contracts (`RENDER-2.0.md` §2).
 
 **Probe hygiene rules (`[U]` evidence discipline).** Probes used to support `[U]` claims must be able

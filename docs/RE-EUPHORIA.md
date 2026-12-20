@@ -274,3 +274,89 @@ Every numbered section and subsection in its containing volume (all links carry 
     — SMT proofs, mutation audit, independent oracle, coverage, and binding audits
   - [`§17.10`](reverse/08-reproducing-and-verification.md#1710-cross-oracle-verification-boundaries-and-unverified-items-s-u)
     — Cross-oracle verification boundaries and unverified items
+
+## Current verification status and boundaries
+
+This section records the maintained closeout status for the reverse-engineering reference. It does not
+introduce another section-numbering scheme; semantic claims belong in the numbered volumes above, while
+Switch execution priorities belong in [`GOAL-2.0.md`](GOAL-2.0.md).
+
+### Status
+
+| Area | Status | Current fact |
+| --- | --- | --- |
+| Evidence closure and game-build execution | Established | Command, rendering, kernel, VM, text, window, media, and save suites run on the SDK build and, where supported, `--game` on `euphoriaHD.exe`. Game addresses and structure offsets come from `map_sdk_to_game.py`, `map_normalized.py`, and `game_map.py`. Evidence files and Rust consumers are listed in [`reverse/README.md`](../reverse/README.md); `check_evidence_links.py` audits current consumers. |
+| Command, kernel, and compositor coverage | Closed | The volumes above carry explicit evidence grades (`[S]`/`[U]`/`[C]`/`[M]`/`[P]`). All 104 commands decode on the game decoder, 31 evaluator tags are exercised, and all corpus `(command, keyword_set)` pairs are classified (`corpus_unreachable.json` is empty). |
+| Replay oracle: layer state, queries, strict pixels | Closed on 16 scenarios | The 16 recorded scenarios have zero harness faults and zero layer/row divergence on both builds. Game-build strict pre-GDI RGB frames match on all 16; SDK differs only on the documented 127 kernel-build frames in 13 scenarios. |
+| VM task-loop differencing | Established | Scheduler-level and scenario-level harnesses compare per-command task/wait/depth/store fingerprints. The first `SYSTEM_START` frame through its first real `WAIT` is verified across port, SDK, and game for 1,920,692 commands; the input/timer timeline and later multi-task graph are verified for the first 3,000,000 commands. |
+
+### Verification rules
+
+- Rust tests read committed evidence through `yu-test-support`; production sources do not read direct
+  `reverse/evidence` paths or use hand-copied expected numbers.
+- When SDK and game outputs agree, tests assert exact parity against the base evidence. Legitimate
+  build-specific differences use explicit `*_game` and `*_game_diff.*` files.
+- `reverse/SHA256SUMS` tracks curated reverse-engineering sources and evidence. Update it whenever
+  intentionally changing tracked files under `reverse/`, then run `cd reverse && shasum -a 256 -c SHA256SUMS`.
+- New traces or input paths must first establish zero harness faults and zero layer/row divergence before
+  strict pixel comparisons are added.
+- Faulted runs, exception-continued runs, skipped commands, and stubbed commands are never valid passes.
+
+### Verified closeout details
+
+- Full `SYSTEM_START` boot through `SYSTEM` `s9@121 WAIT` is identical across port, SDK, and game for
+  1,920,692 commands. The chain SHA-256 is
+  `4517df8b4f309ecd71e2d73f7bfad6885a02cbff125f8565314bf4a17e5e7a1f`.
+- The eight-frame input/timer timeline and five-task graph are identical across all 3,000,000 command
+  rows. The chain SHA-256 is
+  `21d6edab430a56018e40fbf8bc516d47a7c40bce1a82fae23f8bd063aaf64a58`.
+- The declared `MATH POW` cache boundary is user array slot `1146`; only indices `15..18` differ because
+  the native Borland x87 `pow` and host `f64::powf` round differently. All other 1,691 store slots and
+  task/flow fields are compared bit-for-bit.
+- Query parity is exact for integer `CGINFO`/`WINDOWINFO` values and `WINDOWINFO[CAPTION]`; `FONTINFO`
+  environment fields, window focus, and string results remain explicitly classified environment-dependent.
+- Fixed-seed kernel, scheduler, navigation/input differential tests and delta-debugging minimization are
+  committed as deterministic regression vectors.
+
+### Remaining closeout work
+
+- Add new recorded traces or input paths only after establishing the same zero-fault, zero-layer/row-
+  divergence baseline, then add strict pixel comparisons for the newly covered frames.
+
+### Reachable scope and non-comparable categories
+
+Strict pixel comparison applies only to fault-free frames with identical layer tables and rows, before
+Windows GDI text pixels make the frame non-comparable. Categories outside strict pixel acceptance remain
+explicitly classified as `pixel_not_comparable` or `structural-only`:
+
+- GDI text and font pixels: real handlers, metrics, cache, layout, call order, and glyph blit rules run
+  with declared GDI stubs; Windows GDI glyph rasterization is not compared.
+- Video and movie pixels: `MOVIE`, `YMV`, metadata, queries, and layer structure are covered; decoded
+  video frames are structural-only.
+- Window-system chrome: window commands and queries are verified; OS desktop/compositor chrome pixels
+  are not compared.
+- GPU output: `wgpu` uses the exact integer row kernels and is checked against `soft` and game capture
+  evidence with the documented fixed-pipeline rounding contract.
+
+External Windows/Wine GDI reference frames and decoded movie pixel oracles are outside acceptance
+criteria. The port contract, independent formulas, Unicorn vectors, and real game replay define the
+maintained verification boundary.
+
+### Validation and change order
+
+After changing evidence, harness scripts, or documentation, run the relevant checks from the repository
+root or from `reverse/` as indicated by each command:
+
+```sh
+python3 reverse/scripts/check_evidence_links.py
+python3 reverse/scripts/check_doc_refs.py --reverse
+python3 reverse/scripts/check_game_addresses.py
+(cd reverse && shasum -a 256 -c SHA256SUMS)
+cargo check --profile fast --locked --tests --workspace
+cargo test --profile fast --locked --workspace --tests
+```
+
+For each semantic change, update the relevant volume with evidence grades and addresses, add or update
+both-build Unicorn evidence where supported, add the Rust consumer through `yu-test-support`, fix the port
+when behavior differs, record any 2.0 impact in [`GOAL-2.0.md`](GOAL-2.0.md) §Ⅰ, update `reverse/SHA256SUMS`,
+and run the guards above. Large traces and raw dumps remain outside version control.

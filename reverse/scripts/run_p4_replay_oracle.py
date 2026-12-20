@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 from paths import extracted_ysbin, extracted_root
-"""Phase IV: replay a recorded `EUPHORIA_COMMAND_TRACE` stream (RE-GOAL.md phase IV) through the real
+"""Replay a recorded `EUPHORIA_COMMAND_TRACE` stream through the real
 engine code and compare the layer table with the port's per-frame snapshot.
 
     python reverse/scripts/run_p4_replay_oracle.py --trace reverse/.work/trace_title.jsonl --scenario title-config [--max-frames N] [--game]

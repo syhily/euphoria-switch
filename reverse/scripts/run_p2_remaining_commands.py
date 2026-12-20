@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""P2 vectors for the commands Euphoria executes that had no dynamic evidence (RE-GOAL.md phase
-III): every corpus keyword set of each command is run through the real decoder and handler on the
-SDK and - with `--game` - on game/euphoriaHD.exe. Recorded per case: the return value, the engine
+"""Vectors for commands Euphoria executes that had no dynamic evidence; the results feed the
+RE-EUPHORIA reference. Every corpus keyword set of each command is run through the real decoder and
+handler on the SDK and - with `--game` - on game/euphoriaHD.exe. Recorded per case: the return value, the engine
 errors (0.474 labels), the engine-global writes (a diff of the globals block), the LET variable
 values, and the external boundary - the engine call site and stack arguments at the first call
 into an unmodelled subsystem (Win32 IAT slot, COM vtable, media player), where the run stops.

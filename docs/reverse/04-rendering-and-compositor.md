@@ -273,8 +273,9 @@ centered letterbox/pillarbox to 1280×720 / 1920×1080 with linear filtering, no
 byte-identical round-trip for 2×2 and 112×84 (§7.9, §9). `p1_word_font_math_win_vectors.json` and game counterpart files
 (`run_p1_word_font_math_win.py`) record the game-only `MATH3D` 1.28 scale difference (§15.6).
 
-**Replay oracle and 16-scenario frame matrix** (`RE-GOAL.md` holds harness detail): real CPU compositor
-root `0x421904` (SDK) / `0x421ec0` (game) on root window with opaque-black prefill compares against soft
+**Replay oracle and 16-scenario frame matrix** (the maintained status and boundary are in
+[`RE-EUPHORIA.md`](../RE-EUPHORIA.md#current-verification-status-and-boundaries)): real CPU compositor root
+`0x421904` (SDK) / `0x421ec0` (game) on root window with opaque-black prefill compares against soft
 `last_surface` RGB digests (`EUPHORIA_FRAME_DIGEST`). Across 16 scenarios game build strict RGB matches
 100% of non-GDI frames (`boot-title` 780/780, `title-config` 540/540, `full-run` 540/540, other 13
 917/917 each); SDK matches `boot-title`/`title-config`/`full-run` and has the documented 127-frame
