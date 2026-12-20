@@ -116,9 +116,22 @@ pub enum Reg {
     StrArgEq(u8, usize, u16, bool),
     StrArrEq(u16, usize, u16, bool),
     StrArrLit(u16, usize, u16, bool),
+    StrVarLit(u16, u16, bool),
+    StrVarEqVar(u16, u16, bool),
+    StrArrArr(u16, usize, u16, usize, bool),
+    StrSysVar(u8, usize, u16, bool),
     Input(usize),
     KeyCode(u16),
+    CountCode(u16),
     SysInt(u16),
+    MouseX,
+    MouseY,
+    NdIndex(u16, Vec<usize>),
+    SysArr(u16, Vec<usize>),
+    ConstPool(u32),
+    ArgFlag(usize),
+    RetFlag(usize),
+    TaskInt(usize),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

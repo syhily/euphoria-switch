@@ -11,21 +11,26 @@ use crate::vm::plan::aot::runtime::scan_false_iterations;
 
 impl BlockValues {
     pub(super) fn operand(reg: &Reg, ids: &[usize]) -> Reg {
-        match *reg {
-            Reg::Index(v, a) => Reg::Index(v, ids[a]),
-            Reg::Cell(v, a, b) => Reg::Cell(v, ids[a], ids[b]),
-            Reg::Binary(op, a, b) => Reg::Binary(op, ids[a], ids[b]),
-            Reg::Negate(a) => Reg::Negate(ids[a]),
-            Reg::StrArgEq(which, i, span, ne) => Reg::StrArgEq(which, ids[i], span, ne),
-            Reg::StrArrEq(arr, i, var, ne) => Reg::StrArrEq(arr, ids[i], var, ne),
-            Reg::StrArrLit(arr, i, span, ne) => Reg::StrArrLit(arr, ids[i], span, ne),
-            Reg::Input(i) => Reg::Input(ids[i]),
+        match reg {
+            Reg::Index(v, a) => Reg::Index(*v, ids[*a]),
+            Reg::Cell(v, a, b) => Reg::Cell(*v, ids[*a], ids[*b]),
+            Reg::Binary(op, a, b) => Reg::Binary(*op, ids[*a], ids[*b]),
+            Reg::Negate(a) => Reg::Negate(ids[*a]),
+            Reg::StrArgEq(which, i, span, ne) => Reg::StrArgEq(*which, ids[*i], *span, *ne),
+            Reg::StrArrEq(arr, i, var, ne) => Reg::StrArrEq(*arr, ids[*i], *var, *ne),
+            Reg::StrArrLit(arr, i, span, ne) => Reg::StrArrLit(*arr, ids[*i], *span, *ne),
+            Reg::StrArrArr(l, a, r, b, ne) => Reg::StrArrArr(*l, ids[*a], *r, ids[*b], *ne),
+            Reg::StrSysVar(which, i, var, ne) => Reg::StrSysVar(*which, ids[*i], *var, *ne),
+            Reg::Input(i) => Reg::Input(ids[*i]),
+            Reg::NdIndex(v, idx) => Reg::NdIndex(*v, idx.iter().map(|&i| ids[i]).collect()),
+            Reg::SysArr(v, idx) => Reg::SysArr(*v, idx.iter().map(|&i| ids[i]).collect()),
             _ => reg.clone(),
         }
     }
 
     pub fn commit(&mut self, sink: &Sink, ids: &[usize], result: usize) {
-        self.live.retain(|key, _| !matches!(key, Reg::SysInt(_)));
+        self.live
+            .retain(|key, _| !matches!(key, Reg::SysInt(_) | Reg::SysArr(..) | Reg::ConstPool(_)));
         match *sink {
             Sink::Declare(v) | Sink::Assign(v, _) | Sink::Array(v, ..) | Sink::Shift(v, false, _) => {
                 self.live.retain(|key, _| {

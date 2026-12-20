@@ -1,5 +1,4 @@
 use crate::value::Value;
-use crate::value::coerce::SearchIndex;
 use crate::value::coerce::ShiftEnd;
 use crate::value::coerce::SlotData;
 use crate::value::coerce::coerce_float;
@@ -15,8 +14,6 @@ pub struct VarSlot {
     pub dims: Vec<usize>,
     pub storage: SlotData,
     pub(super) shift_end: ShiftEnd,
-    pub(super) search_hits: u16,
-    pub(super) search_index: Option<Box<SearchIndex>>,
 }
 
 impl Clone for VarSlot {
@@ -26,8 +23,6 @@ impl Clone for VarSlot {
             dims: self.dims.clone(),
             storage: self.storage.clone(),
             shift_end: ShiftEnd::Uninitialized,
-            search_hits: 0,
-            search_index: None,
         }
     }
 }
@@ -52,8 +47,6 @@ impl VarSlot {
             dims: dims.to_vec(),
             storage,
             shift_end: ShiftEnd::Uninitialized,
-            search_hits: 0,
-            search_index: None,
         }
     }
 
@@ -223,63 +216,5 @@ impl VarSlot {
                 ShiftEnd::End(current) => ShiftEnd::End(current.max(end)),
             }
         };
-        self.invalidate_search();
-    }
-
-    pub(super) fn invalidate_search(&mut self) {
-        self.search_hits = 0;
-        self.search_index = None;
-    }
-
-    pub(super) fn ensure_str_index(&mut self) -> Option<&rustc_hash::FxHashMap<Box<[u8]>, usize>> {
-        let SlotData::Str(values) = &self.storage else {
-            return None;
-        };
-        if self.search_index.is_none() {
-            if values.len() < 16 {
-                return None;
-            }
-            self.search_hits = self.search_hits.saturating_add(1);
-            if self.search_hits < 4 {
-                return None;
-            }
-            let mut map = rustc_hash::FxHashMap::with_capacity_and_hasher(values.len(), Default::default());
-            for (index, bytes) in values.iter().enumerate() {
-                if !map.contains_key(bytes.as_slice()) {
-                    map.insert(bytes.as_slice().into(), index);
-                }
-            }
-            self.search_index = Some(Box::new(SearchIndex::Str(map)));
-        }
-        match self.search_index.as_deref() {
-            Some(SearchIndex::Str(map)) => Some(map),
-            _ => None,
-        }
-    }
-
-    pub(super) fn ensure_int_index(&mut self) -> Option<&rustc_hash::FxHashMap<i64, usize>> {
-        let values = match &self.storage {
-            SlotData::ScalarInt(value) => std::slice::from_ref(value),
-            SlotData::Int(values) => values,
-            _ => return None,
-        };
-        if self.search_index.is_none() {
-            if values.len() < 16 {
-                return None;
-            }
-            self.search_hits = self.search_hits.saturating_add(1);
-            if self.search_hits < 4 {
-                return None;
-            }
-            let mut map = rustc_hash::FxHashMap::with_capacity_and_hasher(values.len(), Default::default());
-            for (index, value) in values.iter().enumerate() {
-                map.entry(*value).or_insert(index);
-            }
-            self.search_index = Some(Box::new(SearchIndex::Int(map)));
-        }
-        match self.search_index.as_deref() {
-            Some(SearchIndex::Int(map)) => Some(map),
-            _ => None,
-        }
     }
 }

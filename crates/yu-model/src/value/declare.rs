@@ -141,7 +141,6 @@ impl VariableStore {
             ShiftEnd::Full => ShiftEnd::Full,
             ShiftEnd::End(end) => ShiftEnd::End(end.min(new_len)),
         };
-        slot.invalidate_search();
         self.bump();
         Ok(())
     }
@@ -166,7 +165,6 @@ impl VariableStore {
             let p = pos.min(n - 1);
             slot.shift(p, n, push);
         }
-        slot.invalidate_search();
         self.bump();
         Ok(())
     }

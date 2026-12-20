@@ -71,6 +71,7 @@ impl GfxState {
             nodes: FxHashMap::default(),
             roots: Default::default(),
             frame_order: Default::default(),
+            tree_scratch: Default::default(),
             seq: 0,
             copy_seq: 0,
             texture_seq: 0,

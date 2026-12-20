@@ -102,7 +102,7 @@ fn hidden_setting_layers_reuse_order_and_remain_addressable() {
     let order = state.child_order(&state.nodes[&parent]);
     let mut probe = ProbeCache::default();
     let children = state.sorted_children(Some(&parent), &mut probe);
-    assert_eq!(children.as_ref(), &[&shown]);
+    assert_eq!(children.as_ref(), std::slice::from_ref(&shown));
     assert!(std::rc::Rc::ptr_eq(&order, &state.child_order(&state.nodes[&parent])));
     state.set_layer_asset(&hidden, b"test".to_vec(), SizeU32 { width: 8, height: 8 });
     assert!(state.child_order(&state.nodes[&parent]).contains(&hidden));

@@ -63,7 +63,6 @@ impl VariableStore {
             return false;
         }
         slot.fill_int_range(base + start, base + end, value);
-        slot.invalidate_search();
         self.bump();
         true
     }
@@ -87,7 +86,6 @@ impl VariableStore {
             return false;
         }
         slot.fill_str_range(base + start, base + end, bytes);
-        slot.invalidate_search();
         self.bump();
         true
     }

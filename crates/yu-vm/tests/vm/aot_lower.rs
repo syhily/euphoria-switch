@@ -2,6 +2,7 @@
 
 use yu_model::value::VarRef;
 use yu_model::value::VarSpace;
+use yu_vm::vm::plan::ExprOp;
 use yu_vm::vm::plan::ExprRef;
 use yu_vm::vm::plan::Op;
 use yu_vm::vm::plan::aot::Sink;
@@ -64,4 +65,73 @@ fn scalar_string_and_float_assignments_lower_for_matching_spaces_only() {
     ] {
         assert!(lower(op(plan), &[]).is_none());
     }
+}
+
+#[test]
+fn extra_expression_operands_lower_into_native_registers() {
+    let at = |id| VarRef::new(VarSpace::At, id);
+    let cases: Vec<Vec<ExprOp>> = vec![
+        vec![ExprOp::LoadMouseX, ExprOp::LoadMouseY, ExprOp::Bin(0x2b)],
+        vec![ExprOp::LoadCountCode(7), ExprOp::ConstI32(1), ExprOp::Bin(0x3d)],
+        vec![ExprOp::StrVarEqLit {
+            var: 30,
+            span: 2,
+            ne: false,
+        }],
+        vec![ExprOp::StrVarEqVar {
+            lhs: 30,
+            rhs: 31,
+            ne: true,
+        }],
+        vec![
+            ExprOp::ConstI32(0),
+            ExprOp::StrSysEqVar {
+                which: 3,
+                var: 32,
+                ne: false,
+            },
+            ExprOp::ConstI32(1),
+            ExprOp::Bin(0x3d),
+        ],
+        vec![ExprOp::ConstPool(1), ExprOp::LoadVar(at(5)), ExprOp::Bin(0x2a)],
+        vec![
+            ExprOp::ConstI32(1),
+            ExprOp::LoadSysArr { id: 4, dims: 1 },
+            ExprOp::ConstI32(1),
+            ExprOp::LoadPflg,
+            ExprOp::Bin(0x26),
+        ],
+    ];
+    for (ci, code) in cases.iter().enumerate() {
+        let stmt = yu_vm::vm::plan::aot::lower(
+            yu_vm::vm::plan::Op {
+                opcode: 5,
+                plan: Plan::LetScalar {
+                    var: at(99),
+                    op: 0,
+                    value: ExprRef::Code {
+                        start: 0,
+                        len: code.len() as u16,
+                    },
+                },
+            },
+            code,
+        );
+        let stmt = stmt.unwrap_or_else(|| panic!("case {ci} failed"));
+        assert_eq!(stmt.sink, Sink::Assign(99, 0));
+        assert!(stmt.result < stmt.regs.len());
+    }
+
+    let underflow = yu_vm::vm::plan::aot::lower(
+        yu_vm::vm::plan::Op {
+            opcode: 5,
+            plan: Plan::LetScalar {
+                var: at(99),
+                op: 0,
+                value: ExprRef::Code { start: 0, len: 1 },
+            },
+        },
+        &[ExprOp::LoadArrN { var: at(10), dims: 2 }],
+    );
+    assert!(underflow.is_none());
 }

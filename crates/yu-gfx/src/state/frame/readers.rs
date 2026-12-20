@@ -8,7 +8,7 @@ impl GfxState {
     pub(super) fn collect_readers<'a>(&'a self, parts: &mut FrameParts<'a>) {
         parts.needed_sources = parts.copy_reads.clone();
 
-        let mut read_groups: rustc_hash::FxHashSet<LayerId> = rustc_hash::FxHashSet::default();
+        let mut read_groups: rustc_hash::FxHashSet<&'a LayerId> = rustc_hash::FxHashSet::default();
         for copy in &self.copy_log {
             if copy.status != OpStatus::Executable {
                 continue;
@@ -16,7 +16,7 @@ impl GfxState {
             if let CopySource::Group(id) = &copy.source
                 && self.nodes.get(id).is_some_and(|n| n.layer.is_group())
             {
-                read_groups.insert(id.clone());
+                read_groups.insert(id);
             }
         }
         for op in &self.image_log {
@@ -28,23 +28,23 @@ impl GfxState {
                 .chain(op.source3.iter())
             {
                 if self.nodes.get(source).is_some_and(|n| n.layer.is_group()) {
-                    read_groups.insert(source.clone());
+                    read_groups.insert(source);
                 }
             }
         }
-        for id in &parts.snapshot_layers {
+        for id in parts.snapshot_layers.iter().copied() {
             if self.nodes.get(id).is_some_and(|n| n.layer.is_group()) {
-                read_groups.insert(id.clone());
+                read_groups.insert(id);
             }
         }
 
-        let mut window_roots: Vec<LayerId> = Vec::new();
+        let mut window_roots: Vec<&'a LayerId> = Vec::new();
         if self.windows.get(&0).is_none_or(|w| w.visible) {
             let main = self
                 .windows
                 .get(&0)
-                .and_then(|w| w.layer_set.clone())
-                .unwrap_or_else(|| self.config.main_layer_set.clone());
+                .and_then(|w| w.layer_set.as_ref())
+                .unwrap_or(&self.config.main_layer_set);
             window_roots.push(main);
         }
         for (no, window) in &self.windows {
@@ -52,46 +52,41 @@ impl GfxState {
                 continue;
             }
             if let Some(set) = &window.layer_set {
-                window_roots.push(set.clone());
+                window_roots.push(set);
             }
         }
 
-        let mut readers = self.collect_composited(&window_roots, &mut parts.probe);
-        readers.extend(parts.copy_reads.iter().cloned());
-        readers.extend(parts.snapshot_layers.iter().cloned());
-        for id in self.text_draws.keys() {
-            readers.insert(id.clone());
-        }
-        if let Some(target) = parts.text_layout.as_ref().and_then(|l| l.target.clone()) {
-            readers.insert(target);
-        }
+        let mut readers = self.collect_composited(window_roots.into_iter(), &mut parts.probe);
+        readers.extend(parts.copy_reads.iter().copied());
+        readers.extend(parts.snapshot_layers.iter().copied());
+        readers.extend(self.text_draws.keys());
+        if let Some(target) = parts.text_layout.as_ref().and_then(|l| l.target.as_ref())
+            && let Some((key, _)) = self.nodes.get_key_value(target)
         {
-            let roots: Vec<LayerId> = read_groups.iter().cloned().collect();
-            readers.extend(self.collect_composited(&roots, &mut parts.probe));
+            readers.insert(key);
         }
+        readers.extend(self.collect_composited(read_groups.iter().copied(), &mut parts.probe));
 
-        let mut queue: Vec<LayerId> = readers.iter().cloned().collect();
+        let mut queue: Vec<&'a LayerId> = readers.iter().copied().collect();
         while let Some(id) = queue.pop() {
-            let Some(node) = self.nodes.get(&id) else {
+            let Some(node) = self.nodes.get(id) else {
                 continue;
             };
-            let mut cross: Vec<LayerId> = Vec::new();
-            if let Some(tid) = node.layer.transition.as_ref().and_then(|t| t.tid.as_ref()) {
-                cross.push(tid.clone());
-            }
-            if let Some(mask) = &node.layer.mask {
-                cross.push(mask.clone());
-            }
-            for other in cross {
-                let is_group = self.nodes.get(&other).is_some_and(|n| n.layer.is_group());
-                if readers.insert(other.clone()) {
-                    queue.push(other.clone());
+            for other in [
+                node.layer.transition.as_ref().and_then(|t| t.tid.as_ref()),
+                node.layer.mask.as_ref(),
+            ]
+            .into_iter()
+            .flatten()
+            {
+                let is_group = self.nodes.get(other).is_some_and(|n| n.layer.is_group());
+                if readers.insert(other) {
+                    queue.push(other);
                 }
-                if is_group && read_groups.insert(other.clone()) {
-                    let more = self.collect_composited(std::slice::from_ref(&other), &mut parts.probe);
-                    for id in more {
-                        if readers.insert(id.clone()) {
-                            queue.push(id);
+                if is_group && read_groups.insert(other) {
+                    for more in self.collect_composited(std::iter::once(other), &mut parts.probe) {
+                        if readers.insert(more) {
+                            queue.push(more);
                         }
                     }
                 }

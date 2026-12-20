@@ -14,32 +14,50 @@ use crate::state::frame::FrameParts;
 
 impl GfxState {
     pub(super) fn collect_active_layers<'a>(&'a self, parts: &mut FrameParts<'a>, f: &CompositorFrame) {
-        let mut active_ids = std::mem::take(&mut parts.readers);
+        let mut active_ids: rustc_hash::FxHashSet<&'a LayerId> = rustc_hash::FxHashSet::default();
+        for id in parts.readers.iter().copied() {
+            active_ids.insert(id);
+        }
         for pass in &f.passes {
-            if let PassTarget::Offscreen(id) = &pass.target {
-                active_ids.insert(id.clone());
+            if let PassTarget::Offscreen(id) = &pass.target
+                && let Some((key, _)) = self.nodes.get_key_value(id)
+            {
+                active_ids.insert(key);
             }
             for op in &pass.ops {
                 Self::for_each_op_layer(op, |id| {
-                    active_ids.insert(id.clone());
+                    if let Some((key, _)) = self.nodes.get_key_value(id) {
+                        active_ids.insert(key);
+                    }
                 });
             }
         }
         for draw in parts.text_draws.iter() {
-            active_ids.insert(draw.target.clone());
+            if let Some((key, _)) = self.nodes.get_key_value(&draw.target) {
+                active_ids.insert(key);
+            }
         }
-        if let Some(target) = parts.text_layout.as_ref().and_then(|l| l.target.clone()) {
-            active_ids.insert(target);
+        if let Some(target) = parts.text_layout.as_ref().and_then(|l| l.target.as_ref())
+            && let Some((key, _)) = self.nodes.get_key_value(target)
+        {
+            active_ids.insert(key);
         }
-        active_ids.insert(self.current_text.clone());
+        if let Some((key, _)) = self.nodes.get_key_value(&self.current_text) {
+            active_ids.insert(key);
+        }
 
-        let mut pending: Vec<LayerId> = active_ids.iter().cloned().collect();
+        let mut pending: Vec<&'a LayerId> = active_ids.iter().copied().collect();
         while let Some(id) = pending.pop() {
-            let Some(parent) = self.nodes.get(&id).and_then(|n| n.parent.clone()) else {
+            let Some((key, _)) = self
+                .nodes
+                .get(id)
+                .and_then(|n| n.parent.as_ref())
+                .and_then(|p| self.nodes.get_key_value(p))
+            else {
                 continue;
             };
-            if active_ids.insert(parent.clone()) {
-                pending.push(parent);
+            if active_ids.insert(key) {
+                pending.push(key);
             }
         }
         parts.active_ids = active_ids;
@@ -87,6 +105,7 @@ impl GfxState {
         for id in parts
             .active_ids
             .iter()
+            .copied()
             .chain(baked.keys())
             .chain(self.copy_log.iter().filter(|c| copies.contains(&c.id)).map(|c| &c.dest))
         {

@@ -69,10 +69,12 @@ impl GfxState {
     pub fn capture_screen_snapshot(&mut self) -> Option<Rc<crate::frame::ScreenSnapshot>> {
         self.screen_snapshot_requests += 1;
         let mut passes = Vec::new();
-        let mut emitted_groups = rustc_hash::FxHashSet::default();
         let produced = self.surface_producers();
         let mut probe = ProbeCache::default();
-        self.build_group_passes(&mut passes, &mut emitted_groups, &produced, &mut probe);
+        let mut scratch = crate::state::frame::tree::FrameTreeScratch::default();
+        let tree = crate::state::frame::tree::FrameTree::build(self, &mut scratch);
+        let mut emitted_flags = Vec::new();
+        tree.build_group_passes(&mut passes, &mut emitted_flags, &produced, &mut probe);
         let mut screen_ops = Vec::new();
         if self.windows.get(&0).is_none_or(|w| w.visible) {
             let main = self
@@ -80,10 +82,12 @@ impl GfxState {
                 .get(&0)
                 .and_then(|w| w.layer_set.as_ref())
                 .unwrap_or(&self.config.main_layer_set);
-            if self.nodes.get(main).is_some_and(|n| n.layer.is_group()) {
-                self.emit_children_ops(main, &mut screen_ops, &emitted_groups, &produced, &mut probe);
-            } else {
-                self.emit_node_ops(main, &mut screen_ops, &emitted_groups, &produced, &mut probe);
+            if let Some(main_idx) = tree.index_of(main) {
+                if tree.node_at(main_idx).layer.is_group() {
+                    tree.emit_children_ops(main_idx, &mut screen_ops, &emitted_flags, &produced, &mut probe);
+                } else {
+                    tree.emit_node_ops(main_idx, &mut screen_ops, &emitted_flags, &produced, &mut probe);
+                }
             }
         }
         passes.push(Pass {

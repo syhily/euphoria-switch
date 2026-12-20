@@ -92,7 +92,7 @@ impl GfxState {
             consumed_snapshots
                 .iter()
                 .filter_map(|id| self.screen_snapshots.get(id))
-                .flat_map(|snap| snap.layer_ids.iter().cloned())
+                .flat_map(|snap| snap.layer_ids.iter())
                 .collect()
         };
     }
@@ -175,7 +175,7 @@ impl GfxState {
 
             match &c.source {
                 CopySource::Layer(id) | CopySource::Group(id) => {
-                    parts.copy_reads.insert(id.clone());
+                    parts.copy_reads.insert(id);
                 }
                 CopySource::Screen(_) => {}
             }
@@ -226,9 +226,9 @@ impl GfxState {
             let base_ok = target_live || i.target_base.is_some() || (target == &i.source && i.source_texture.is_some());
             if replayable && base_ok && (target_live || parts.needed_sources.contains(target)) {
                 emit_flags[idx] = true;
-                parts.needed_sources.insert(i.source.clone());
+                parts.needed_sources.insert(&i.source);
                 if let Some(source2) = &i.source2 {
-                    parts.needed_sources.insert(source2.clone());
+                    parts.needed_sources.insert(source2);
                 }
             }
         }

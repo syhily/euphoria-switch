@@ -55,7 +55,11 @@ impl TaskExecutor for Vm {
 
         let res = loop {
             #[cfg(yu_aot)]
-            if self.fused_commands.is_some() {
+            if self.fused_commands.is_some()
+                && self
+                    .op_at_fast(st.script_id, st.pc)
+                    .is_some_and(|op| matches!(op.plan, crate::vm::plan::Plan::Native(_)))
+            {
                 let blocks = self.run_native_chain(&mut st);
                 ran += blocks;
                 if blocks != 0 && !self.pending_effects.is_empty() {

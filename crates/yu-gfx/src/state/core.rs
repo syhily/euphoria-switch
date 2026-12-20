@@ -52,6 +52,7 @@ pub struct GfxState {
     pub nodes: FxHashMap<LayerId, Node>,
     pub(super) roots: rustc_hash::FxHashSet<LayerId>,
     pub(super) frame_order: std::cell::RefCell<Option<Vec<LayerId>>>,
+    pub(super) tree_scratch: std::cell::RefCell<crate::state::frame::tree::FrameTreeScratch>,
     pub(super) seq: u64,
     pub(super) copy_seq: u64,
 

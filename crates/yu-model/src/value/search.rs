@@ -6,64 +6,42 @@ use crate::value::var_ref::VarRef;
 
 impl VariableStore {
     #[inline]
-    pub fn search_1d_int(&mut self, r: VarRef, start: usize, needle: i64) -> Option<Option<usize>> {
-        let slot = self.cell_mut(r)?;
+    pub fn search_1d_int(&self, r: VarRef, start: usize, needle: i64) -> Option<Option<usize>> {
+        let slot = self.cell(r)?;
         if slot.dims.len() != 1 || slot.ty != ElemType::Int {
             return None;
         }
-        if !matches!(slot.storage, SlotData::Int(_)) {
-            return None;
-        }
-        let indexed = slot.ensure_int_index().map(|map| map.get(&needle).copied());
-        if let Some(first) = indexed {
-            match first {
-                None => return Some(None),
-                Some(first) if first >= start => return Some(Some(first)),
-                Some(_) => {}
-            }
-        }
         let SlotData::Int(values) = &slot.storage else {
-            unreachable!()
+            return None;
         };
         Some(
             values
+                .get(start..)?
                 .iter()
-                .enumerate()
-                .skip(start)
-                .find_map(|(index, value)| (*value == needle).then_some(index)),
+                .position(|&value| value == needle)
+                .map(|offset| start + offset),
         )
     }
 
     #[inline]
-    pub fn search_1d_str(&mut self, r: VarRef, start: usize, needle: &[u8]) -> Option<Option<usize>> {
-        let slot = self.cell_mut(r)?;
+    pub fn search_1d_str(&self, r: VarRef, start: usize, needle: &[u8]) -> Option<Option<usize>> {
+        let slot = self.cell(r)?;
         if slot.dims.len() != 1 || slot.ty != ElemType::Str {
             return None;
         }
-        if !matches!(slot.storage, SlotData::Str(_)) {
-            return None;
-        }
-        let indexed = slot.ensure_str_index().map(|map| map.get(needle).copied());
-        if let Some(first) = indexed {
-            match first {
-                None => return Some(None),
-                Some(first) if first >= start => return Some(Some(first)),
-                Some(_) => {}
-            }
-        }
         let SlotData::Str(values) = &slot.storage else {
-            unreachable!()
+            return None;
         };
         Some(
             values
+                .get(start..)?
                 .iter()
-                .enumerate()
-                .skip(start)
-                .find_map(|(index, value)| (value.as_slice() == needle).then_some(index)),
+                .position(|value| value.as_slice() == needle)
+                .map(|offset| start + offset),
         )
     }
 
-    pub fn search_1d(&mut self, r: VarRef, start: usize, needle: &Value, ty: ElemType) -> Option<usize> {
+    pub fn search_1d(&self, r: VarRef, start: usize, needle: &Value, ty: ElemType) -> Option<usize> {
         match (ty, needle) {
             (ElemType::Str, Value::Str(bytes)) => {
                 return self.search_1d_str(r, start, bytes).flatten();

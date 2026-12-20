@@ -43,12 +43,6 @@ pub(super) fn type_mix(op: &str, a: &Value, b: &Value) -> yu_diag::Diag {
     )
 }
 
-#[derive(Debug)]
-pub(super) enum SearchIndex {
-    Str(rustc_hash::FxHashMap<Box<[u8]>, usize>),
-    Int(rustc_hash::FxHashMap<i64, usize>),
-}
-
 #[derive(Clone, Debug, PartialEq)]
 pub enum SlotData {
     ScalarInt(i64),

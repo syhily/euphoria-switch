@@ -15,22 +15,14 @@ impl GfxState {
         sorted
     }
 
-    pub fn sorted_children<'a>(
-        &'a self,
-        parent: Option<&'a LayerId>,
-        cache: &mut ProbeCache<'a>,
-    ) -> std::rc::Rc<[&'a LayerId]> {
-        if let Some(hit) = cache.sorted.get(&parent) {
+    pub fn sorted_children(&self, parent: Option<&LayerId>, cache: &mut ProbeCache<'_>) -> std::rc::Rc<[LayerId]> {
+        if let Some(parent) = parent {
+            return self.nodes.get(parent).map_or_default(|node| self.child_order(node));
+        }
+        if let Some(hit) = &cache.root_order {
             return std::rc::Rc::clone(hit);
         }
-        let sorted: std::rc::Rc<[&'a LayerId]> = if let Some(parent) = parent {
-            self.nodes.get(parent).map_or_default(|node| {
-                self.child_order(node)
-                    .iter()
-                    .map(|id| &self.nodes[id].layer.id)
-                    .collect()
-            })
-        } else {
+        let sorted: std::rc::Rc<[LayerId]> = {
             let mut roots: Vec<_> = self
                 .roots
                 .iter()
@@ -39,9 +31,9 @@ impl GfxState {
                 .map(|node| (node.layer.z, node.layer.seq, &node.layer.id))
                 .collect();
             roots.sort_unstable();
-            roots.into_iter().map(|(_, _, id)| id).collect()
+            roots.into_iter().map(|(_, _, id)| id.clone()).collect()
         };
-        cache.sorted.insert(parent, std::rc::Rc::clone(&sorted));
+        cache.root_order = Some(std::rc::Rc::clone(&sorted));
         sorted
     }
 

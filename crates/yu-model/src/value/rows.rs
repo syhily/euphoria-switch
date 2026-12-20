@@ -48,9 +48,6 @@ impl VariableStore {
                 text.clear();
             }
         }
-        flags.invalidate_search();
-        ints.invalidate_search();
-        strs.invalidate_search();
         self.generation = self.generation.wrapping_add(4 * rows as u64);
         true
     }
@@ -84,7 +81,6 @@ impl VariableStore {
             (SlotData::Str(a), SlotData::Str(b)) => b[to].clone_from_slice(&a[from]),
             _ => return false,
         }
-        dst.invalidate_search();
         self.generation = self.generation.wrapping_add(count as u64);
         true
     }
@@ -142,7 +138,6 @@ impl VariableStore {
                     values.copy_within(offset..offset + count, offset + width);
                 }
             }
-            slot.invalidate_search();
         }
         let writes = rows as u64 * (2 + (arrays.len() as u64 + 1) * count as u64);
         self.generation = self.generation.wrapping_add(writes - 3);
@@ -191,7 +186,6 @@ impl VariableStore {
                 unreachable!()
             };
             values.copy_within(src * width + start..src * width + end, dst * width + start);
-            slot.invalidate_search();
         }
         self.generation = self
             .generation

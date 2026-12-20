@@ -9,6 +9,7 @@ mod projection;
 mod readers;
 mod texture_ops;
 mod transition;
+pub(in crate::state) mod tree;
 
 use std::rc::Rc;
 use std::sync::Arc;
@@ -57,7 +58,7 @@ pub enum FastCg {
 
 #[derive(Default)]
 pub struct ProbeCache<'a> {
-    pub(super) sorted: rustc_hash::FxHashMap<Option<&'a LayerId>, std::rc::Rc<[&'a LayerId]>>,
+    pub(super) root_order: Option<Rc<[LayerId]>>,
 
     pub(super) visible: rustc_hash::FxHashMap<&'a LayerId, bool>,
 
@@ -76,13 +77,13 @@ pub trait TextureSampler {
 struct FrameParts<'a> {
     probe: ProbeCache<'a>,
     needed_snapshots: rustc_hash::FxHashSet<CopyId>,
-    snapshot_layers: rustc_hash::FxHashSet<LayerId>,
+    snapshot_layers: rustc_hash::FxHashSet<&'a LayerId>,
     copy_overrides: rustc_hash::FxHashMap<LayerId, (CopyId, TextureRef)>,
-    copy_reads: rustc_hash::FxHashSet<LayerId>,
-    needed_sources: rustc_hash::FxHashSet<LayerId>,
-    readers: rustc_hash::FxHashSet<LayerId>,
+    copy_reads: rustc_hash::FxHashSet<&'a LayerId>,
+    needed_sources: rustc_hash::FxHashSet<&'a LayerId>,
+    readers: rustc_hash::FxHashSet<&'a LayerId>,
     texture_ops: Vec<(u64, Op)>,
-    active_ids: rustc_hash::FxHashSet<LayerId>,
+    active_ids: rustc_hash::FxHashSet<&'a LayerId>,
     text_layout: Option<TextLayoutFrame>,
     text_draws: Arc<[TextDraw]>,
     subtitle_layer: Option<Rc<Layer>>,

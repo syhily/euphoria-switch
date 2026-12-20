@@ -151,7 +151,7 @@ fn row_window_stops_at_row_end_and_rechecks_storage_after_restore() {
 }
 
 #[test]
-fn bulk_array_fill_respects_bounds_and_invalidates_search_index() {
+fn bulk_array_fill_respects_bounds_and_keeps_search_consistent() {
     let mut store = VariableStore::new();
     let a1 = VarRef::new(VarSpace::At, 1300);
     let a2 = VarRef::new(VarSpace::At, 1301);

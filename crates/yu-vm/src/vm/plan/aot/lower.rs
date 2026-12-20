@@ -200,6 +200,43 @@ pub fn lower(op: Op, exprs: &[ExprOp]) -> Option<Statement> {
             StrSysEqLit { which, span, ne } => Reg::StrArgEq(which, stack.pop()?, span, ne),
             StrArr1EqVar { arr, var, ne } => Reg::StrArrEq(arr, stack.pop()?, var, ne),
             StrArr1EqLit { var, span, ne } => Reg::StrArrLit(var, stack.pop()?, span, ne),
+            StrVarEqLit { var, span, ne } => Reg::StrVarLit(var, span, ne),
+            StrVarEqVar { lhs, rhs, ne } => Reg::StrVarEqVar(lhs, rhs, ne),
+            StrArr1EqArr1 { lhs, rhs, ne } => {
+                let ridx = stack.pop()?;
+                Reg::StrArrArr(lhs, stack.pop()?, rhs, ridx, ne)
+            }
+            StrSysEqVar { which, var, ne } => Reg::StrSysVar(which, stack.pop()?, var, ne),
+            ConstPool(idx) => Reg::ConstPool(idx),
+            LoadMouseX => Reg::MouseX,
+            LoadMouseY => Reg::MouseY,
+            LoadCountCode(code) => Reg::CountCode(code),
+            LoadArrN { var, dims } if var.space == VarSpace::At => {
+                let d = usize::from(dims);
+                if stack.len() < d {
+                    return None;
+                }
+                let indices = stack.split_off(stack.len() - d);
+                Reg::NdIndex(var.id, indices)
+            }
+            LoadSysArr { id, dims } => {
+                let d = usize::from(dims);
+                if stack.len() < d {
+                    return None;
+                }
+                let indices = stack.split_off(stack.len() - d);
+                Reg::SysArr(id, indices)
+            }
+            LoadPflg | LoadRflg | LoadTint => {
+                let Reg::Imm(n @ 1..=16) = regs[stack.pop()?] else {
+                    return None;
+                };
+                match ins {
+                    LoadPflg => Reg::ArgFlag(n as usize - 1),
+                    LoadRflg => Reg::RetFlag(n as usize - 1),
+                    _ => Reg::TaskInt(n as usize - 1),
+                }
+            }
             LoadInp => Reg::Input(stack.pop()?),
             LoadKeyCode(code) => Reg::KeyCode(code),
             LoadSys(id) => Reg::SysInt(id),

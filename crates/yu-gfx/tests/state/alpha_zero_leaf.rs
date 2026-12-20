@@ -52,12 +52,7 @@ fn empty_file_still_creates_a_layer() {
 fn root_order_tracks_removal_recreation_and_hidden_leaves() {
     let mut state = state();
     let root = LayerId::new(b":/OVERLAY");
-    let roots = |s: &GfxState| {
-        s.sorted_children(None, &mut ProbeCache::default())
-            .iter()
-            .map(|id| (*id).clone())
-            .collect::<Vec<_>>()
-    };
+    let roots = |s: &GfxState| s.sorted_children(None, &mut ProbeCache::default()).to_vec();
     let initial = roots(&state);
     state.create_group(&root);
     assert!(roots(&state).contains(&root));

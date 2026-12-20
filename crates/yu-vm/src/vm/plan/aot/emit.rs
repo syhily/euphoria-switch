@@ -77,6 +77,41 @@ pub fn emit(out: &mut String, id: u32, pc: usize, body: &[Statement]) {
                 Reg::SysInt(sys) => {
                     format!("{{crate::sysvar::read(vm,st,VarRef::new(VarSpace::At,{sys}),&[]).ok()?.as_int()?}}")
                 }
+                Reg::StrVarLit(var, span, ne) => format!(
+                    "i64::from((vm.store.scalar_str(VarRef::new(VarSpace::Dollar,{var}))?==vm.compiled[{id}].as_ref()?.str_bytes({span}))^{ne})"
+                ),
+                Reg::StrVarEqVar(lhs, rhs, ne) => format!(
+                    "i64::from((vm.store.scalar_str(VarRef::new(VarSpace::Dollar,{lhs}))?==vm.store.scalar_str(VarRef::new(VarSpace::Dollar,{rhs}))?)^{ne})"
+                ),
+                Reg::StrArrArr(l, a, r, b, ne) => format!(
+                    "i64::from((vm.store.array_str_1d(VarRef::new(VarSpace::Dollar,{l}),r{a})?==vm.store.array_str_1d(VarRef::new(VarSpace::Dollar,{r}),r{b})?)^{ne})"
+                ),
+                Reg::StrSysVar(which, i, var, ne) => format!(
+                    "i64::from((vm.str_sys_slice(st,{which},r{i})?==vm.store.scalar_str(VarRef::new(VarSpace::Dollar,{var}))?)^{ne})"
+                ),
+                Reg::CountCode(code) => format!("vm.input.count_code({code})"),
+                Reg::MouseX => "vm.input.cursor().0".into(),
+                Reg::MouseY => "vm.input.cursor().1".into(),
+                Reg::NdIndex(v, idx) => {
+                    let args = idx
+                        .iter()
+                        .map(|i| format!("r{}", ids[*i]))
+                        .collect::<Vec<_>>()
+                        .join(",");
+                    format!("vm.store.array_int_nd(at({v}),&[{args}])?")
+                }
+                Reg::SysArr(sys, idx) => {
+                    let args = idx
+                        .iter()
+                        .map(|i| format!("r{}", ids[*i]))
+                        .collect::<Vec<_>>()
+                        .join(",");
+                    format!("{{crate::sysvar::read(vm,st,at({sys}),&[{args}]).ok()?.as_int()?}}")
+                }
+                Reg::ConstPool(idx) => format!("vm.compiled[{id}].as_ref()?.ints[{idx}]"),
+                Reg::ArgFlag(slot) => format!("i64::from(st.frames.last().map_or(0,|f|f.arg_flags[{slot}]))"),
+                Reg::RetFlag(slot) => format!("i64::from(st.frames.last().map_or(0,|f|f.ret_flags[{slot}]))"),
+                Reg::TaskInt(slot) => format!("st.task_ints[{slot}]"),
                 Reg::Counter => "st.loops.last().map_or(0,|l|l.counter)".into(),
                 Reg::Param(ret, slot) => format!(
                     "match &st.frames.last()?.{}[{slot}] {{None=>0,Some(Value::Int(v))=>*v,_=>return None}}",
@@ -115,14 +150,14 @@ pub fn emit(out: &mut String, id: u32, pc: usize, body: &[Statement]) {
                 "cg(vm,st,{id},{here},CompiledCgSpans{{id_start:{id_start},id_len:{id_len},idno_start:{idno_start},idno_len:{idno_len},args_start:{args_start},args_len:{args_len},file_slot:{file_slot}}})?;"
             ),
                         Sink::DeclareFloat(var, pool_idx) => {
-                writeln!(out, "{{let bits=u64::try_from(*vm.compiled[{id}].as_ref()?.ints.get({pool_idx})?).ok()?;vm.store.reset_scalar_float(at({var}),f64::from_bits(bits));}}")
+                writeln!(out, "vm.store.reset_scalar_float(at({var}),f64::from_bits(vm.compiled[{id}].as_ref()?.ints[{pool_idx}] as u64));")
             }
             Sink::StrLit { var, span, declare } => {
                 writeln!(out, "{{let b=vm.compiled[{id}].as_ref()?.str_bytes({span});let v=VarRef::new(VarSpace::Dollar,{var});if {declare} {{vm.store.reset_scalar_str(v,b);}}else if !vm.store.write_scalar_str(v,b) {{return None;}}}}")
             }
             Sink::StrVar { dst, src, declare } => {
                 let func = if *declare { "reset_scalar_str_from" } else { "copy_scalar_str" };
-                writeln!(out, "{{if !vm.store.{func}(VarRef::new(VarSpace::Dollar,{dst}),VarRef::new(VarSpace::Dollar,{src})) {{return None;}}}}")
+                writeln!(out, "if !vm.store.{func}(VarRef::new(VarSpace::Dollar,{dst}),VarRef::new(VarSpace::Dollar,{src})) {{return None;}}")
             }
 Sink::Noop => Ok(()),
             Sink::ElseAlways => writeln!(out, "st.if_stack.last()?;"),

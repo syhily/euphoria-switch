@@ -7,6 +7,7 @@ use crate::pass::Pass;
 use crate::pass::PassTarget;
 use crate::state::GfxState;
 use crate::state::frame::FrameParts;
+use crate::state::frame::ProbeCache;
 
 impl GfxState {
     pub fn frame(&self) -> CompositorFrame {
@@ -81,11 +82,24 @@ impl GfxState {
     }
 
     fn build_screen_passes<'a>(&'a self, parts: &mut FrameParts<'a>, passes: &mut Vec<Pass>) {
-        let mut emitted_groups = rustc_hash::FxHashSet::default();
+        let mut scratch = std::mem::take(&mut *self.tree_scratch.borrow_mut());
+        {
+            let tree = super::tree::FrameTree::build(self, &mut scratch);
+            self.emit_screen_passes_with_tree(&tree, passes, &mut parts.probe, parts.subtitle_layer.clone());
+        }
+        *self.tree_scratch.borrow_mut() = scratch;
+    }
 
+    fn emit_screen_passes_with_tree<'a>(
+        &'a self,
+        tree: &super::tree::FrameTree<'a, '_>,
+        passes: &mut Vec<Pass>,
+        probe: &mut ProbeCache<'a>,
+        subtitle_layer: Option<Rc<crate::layer::Layer>>,
+    ) {
+        let mut emitted_groups = Vec::new();
         let produced = self.surface_producers();
-
-        self.build_group_passes(passes, &mut emitted_groups, &produced, &mut parts.probe);
+        tree.build_group_passes(passes, &mut emitted_groups, &produced, probe);
 
         let mut screen_ops = Vec::new();
         if self.windows.get(&0).is_none_or(|w| w.visible) {
@@ -94,14 +108,16 @@ impl GfxState {
                 .get(&0)
                 .and_then(|w| w.layer_set.as_ref())
                 .unwrap_or(&self.config.main_layer_set);
-            if self.nodes.get(main).is_some_and(|n| n.layer.is_group()) {
-                self.emit_children_ops(main, &mut screen_ops, &emitted_groups, &produced, &mut parts.probe);
-            } else {
-                self.emit_node_ops(main, &mut screen_ops, &emitted_groups, &produced, &mut parts.probe);
+            if let Some(main_idx) = tree.index_of(main) {
+                if tree.node_at(main_idx).layer.is_group() {
+                    tree.emit_children_ops(main_idx, &mut screen_ops, &emitted_groups, &produced, probe);
+                } else {
+                    tree.emit_node_ops(main_idx, &mut screen_ops, &emitted_groups, &produced, probe);
+                }
             }
         }
 
-        if let Some(sub_layer) = &parts.subtitle_layer {
+        if let Some(sub_layer) = &subtitle_layer {
             screen_ops.push(Op::Layer(Rc::clone(sub_layer)));
         }
         passes.push(Pass {

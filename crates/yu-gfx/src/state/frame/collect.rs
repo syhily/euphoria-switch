@@ -5,15 +5,15 @@ use crate::state::GfxState;
 use crate::state::frame::ProbeCache;
 
 impl GfxState {
-    pub(crate) fn collect_composited(
-        &self,
-        roots: &[LayerId],
-        _cache: &mut ProbeCache,
-    ) -> rustc_hash::FxHashSet<LayerId> {
+    pub(crate) fn collect_composited<'a>(
+        &'a self,
+        roots: impl Iterator<Item = &'a LayerId>,
+        _cache: &mut ProbeCache<'_>,
+    ) -> rustc_hash::FxHashSet<&'a LayerId> {
         let mut out = rustc_hash::FxHashSet::default();
-        let mut stack: Vec<(LayerId, bool)> = roots.iter().cloned().map(|id| (id, true)).collect();
+        let mut stack: Vec<(&'a LayerId, bool)> = roots.map(|id| (id, true)).collect();
         while let Some((id, is_root)) = stack.pop() {
-            let Some(node) = self.nodes.get(&id) else {
+            let Some(node) = self.nodes.get(id) else {
                 continue;
             };
             let keep = if node.layer.is_group() {
@@ -22,8 +22,11 @@ impl GfxState {
                 node.layer.visible && node.layer.alpha > 0
             };
             if !node.children.is_empty() {
-                for child in self.child_order(node).iter() {
-                    stack.push((child.clone(), false));
+                let children = self.child_order(node);
+                for child in children.iter() {
+                    if let Some((key, _)) = self.nodes.get_key_value(child) {
+                        stack.push((key, false));
+                    }
                 }
             }
             if keep {
