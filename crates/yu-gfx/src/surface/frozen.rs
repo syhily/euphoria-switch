@@ -111,6 +111,20 @@ impl FrozenSurface {
                 });
             }
         }
+        if let Self::Asset(asset) = &self
+            && asset.is_full()
+            && let Some(storage) = asset.storage.with_paints(&[(paint, region)])
+        {
+            return Self::Asset(FrozenAsset {
+                source_file: asset.source_file.clone(),
+                key: asset.key.clone(),
+                storage,
+                canvas,
+                origin: asset.origin,
+                covered: asset.covered,
+                display,
+            });
+        }
         self.edit_pixels(|texture| paint.apply(texture, region))
     }
 

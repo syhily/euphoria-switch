@@ -23,6 +23,7 @@ use crate::FrozenFill;
 use crate::Layer;
 use crate::SizeU32;
 use crate::TextureFilter;
+use crate::surface::PaintPatch;
 use crate::surface::frozen::FrozenSurface;
 
 const MAX_PENDING_DEPTH: u8 = 16;
@@ -32,8 +33,16 @@ pub struct PendingCache(RefCell<Weak<Deferred>>);
 
 pub struct Deferred {
     depth: u8,
-    operation: RefCell<Option<Box<Composite>>>,
-    result: OnceCell<Rc<Texture>>,
+    kind: DeferredKind,
+    pub(super) result: OnceCell<Rc<Texture>>,
+}
+
+enum DeferredKind {
+    Composite(RefCell<Option<Box<Composite>>>),
+    Patched {
+        base: Rc<Deferred>,
+        paints: Vec<PaintPatch>,
+    },
 }
 
 impl Deferred {
@@ -41,10 +50,34 @@ impl Deferred {
         if self.result.get().is_some() { 0 } else { self.depth }
     }
 
+    pub(crate) fn with_paints(self: &Rc<Self>, paints: &[PaintPatch]) -> Rc<Self> {
+        let (base, prior): (Rc<Deferred>, &[PaintPatch]) = match &self.kind {
+            DeferredKind::Composite(_) => (Rc::clone(self), &[]),
+            DeferredKind::Patched { base, paints: prior } => (Rc::clone(base), prior.as_slice()),
+        };
+        let mut merged = Vec::with_capacity(prior.len() + paints.len());
+        merged.extend_from_slice(prior);
+        merged.extend_from_slice(paints);
+        Rc::new(Self {
+            depth: base.depth,
+            kind: DeferredKind::Patched { base, paints: merged },
+            result: OnceCell::new(),
+        })
+    }
+
     pub(super) fn pixels(&self) -> &Rc<Texture> {
-        self.result.get_or_init(|| {
-            let op = self.operation.take().expect("acyclic composite");
-            Rc::new(op.execute())
+        self.result.get_or_init(|| match &self.kind {
+            DeferredKind::Composite(op) => {
+                let op = op.borrow_mut().take().expect("acyclic composite");
+                Rc::new(op.execute())
+            }
+            DeferredKind::Patched { base, paints } => {
+                let mut texture = (**base.pixels()).clone();
+                for &(paint, region) in paints {
+                    paint.apply(&mut texture, region);
+                }
+                Rc::new(texture)
+            }
         })
     }
 
@@ -55,11 +88,10 @@ impl Deferred {
                 height: pixels.height,
             };
         }
-        self.operation
-            .borrow()
-            .as_ref()
-            .map(|op| op.size)
-            .expect("acyclic composite")
+        match &self.kind {
+            DeferredKind::Composite(op) => op.borrow().as_ref().map(|op| op.size).expect("acyclic composite"),
+            DeferredKind::Patched { base, .. } => base.size(),
+        }
     }
 }
 
@@ -194,15 +226,13 @@ impl Composite {
         let storage = if depth >= MAX_PENDING_DEPTH {
             PixelStorage::Ready(Rc::new(self.execute()))
         } else {
-            let hit = cache
-                .0
-                .borrow()
-                .upgrade()
-                .filter(|op| op.operation.borrow().as_deref() == Some(&self));
+            let hit = cache.0.borrow().upgrade().filter(
+                |op| matches!(&op.kind, DeferredKind::Composite(slot) if slot.borrow().as_deref() == Some(&self)),
+            );
             PixelStorage::Composite(hit.unwrap_or_else(|| {
                 let op = Rc::new(Deferred {
                     depth: depth + 1,
-                    operation: RefCell::new(Some(Box::new(self))),
+                    kind: DeferredKind::Composite(RefCell::new(Some(Box::new(self)))),
                     result: OnceCell::new(),
                 });
                 cache.0.replace(Rc::downgrade(&op));

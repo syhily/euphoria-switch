@@ -177,3 +177,124 @@ fn non_normal_composite_uses_cropped_asset_origin() {
     assert_eq!(output.pixel(0, 0), Some([40, 50, 60, 255]));
     assert_eq!(output.pixel(0, 1), Some([100, 110, 120, 255]));
 }
+
+#[test]
+fn deferred_repaint_patches_preserve_pixels_and_share_base_across_edits() {
+    use yu_gfx::op::CopyKind;
+    use yu_gfx::op::ImageAction;
+
+    let mut state = state();
+    let group = path::normalize(b"G/", None, false).path;
+    state.create_group(&group);
+    {
+        let node = state.nodes.get_mut(&group).unwrap();
+        Rc::make_mut(&mut node.layer).status = yu_gfx::LayerStatus::Executable;
+        Rc::make_mut(&mut node.layer).kind = yu_gfx::layer::LayerKind::Group {
+            size: Some(SizeU32 { width: 4, height: 3 }),
+        };
+    }
+    let s1 = path::normalize(b"G/S1", None, false).path;
+    let s2 = path::normalize(b"G/S2", None, false).path;
+    let mk_img = |st: &mut GfxState, id: &LayerId, rgba: Vec<u8>, tag: &str, size: SizeU32| {
+        let texture = Rc::new(yu_gfx::surface::Texture {
+            width: size.width,
+            height: size.height,
+            rgba,
+        });
+        let frozen = CopyId(st.next_copy());
+        let surface =
+            yu_gfx::FrozenSurface::Asset(yu_gfx::FrozenAsset::from_pixels(Rc::from(tag.as_bytes()), texture).unwrap());
+        st.frozen_pixels.insert(
+            frozen,
+            FrozenVersion {
+                owner: id.clone(),
+                surface,
+                tinted_glyph: false,
+            },
+        );
+        st.create_image(id, TextureRef::Snapshot(frozen), Some(size));
+    };
+    mk_img(
+        &mut state,
+        &s1,
+        [10, 20, 30, 200].repeat(12),
+        "S1",
+        SizeU32 { width: 4, height: 3 },
+    );
+    mk_img(
+        &mut state,
+        &s2,
+        [100, 110, 120, 180].repeat(12),
+        "S2",
+        SizeU32 { width: 4, height: 3 },
+    );
+    for (id, z) in [(&s1, 10), (&s2, 20)] {
+        let node = state.nodes.get_mut(id).unwrap();
+        Rc::make_mut(&mut node.layer).status = yu_gfx::LayerStatus::Executable;
+        Rc::make_mut(&mut node.layer).z = z;
+    }
+
+    let dest = LayerId::new(b":/W0/DST");
+    state.create_image(&dest, TextureRef::None, Some(SizeU32 { width: 4, height: 3 }));
+    state.cgact_copy(
+        CopyKind::Copy,
+        &group,
+        &dest,
+        yu_gfx::state::CopyOffsetPair {
+            x: None,
+            y: None,
+            x2: None,
+            y2: None,
+        },
+    );
+
+    let expected_initial = state.freeze_composite(&group, CopyRegion::Full).expect("group freeze");
+    let dest_surface = |st: &GfxState| match st.layer(&dest).unwrap().texture {
+        TextureRef::Snapshot(id) => st.frozen_surface(id).unwrap().clone(),
+        ref other => panic!("expected snapshot, got {other:?}"),
+    };
+
+    let snapshot0 = dest_surface(&state);
+    assert_eq!(snapshot0.pending_depth(), expected_initial.pending_depth());
+    assert_eq!(snapshot0.to_texture().rgba, expected_initial.to_texture().rgba);
+
+    let rp2 = |st: &mut GfxState, region: [Option<f64>; 4], set: i64| {
+        st.cgact_image(yu_gfx::op::ImageOpInput {
+            name: "RECTPAINT2",
+            action: ImageAction::RectPaint2,
+            source: dest.clone(),
+            target: None,
+            set: Some(EngineValue::Int(set)),
+            set2: None,
+            set_str: None,
+            sx: None,
+            sy: None,
+            x: region[0],
+            y: region[1],
+            x2: region[2],
+            y2: region[3],
+            region_from_fixed: false,
+        });
+    };
+
+    let mut expected = expected_initial.to_texture();
+    for (reg, alpha) in [
+        ([Some(1.0), Some(1.0), Some(2.0), Some(2.0)], 17i64),
+        ([None, None, None, None], 91),
+        ([Some(0.0), Some(0.0), Some(1.0), Some(2.0)], 203),
+    ] {
+        let region_i64 = match reg {
+            [Some(x), Some(y), Some(x2), Some(y2)] => Some((x as i64, y as i64, x2 as i64, y2 as i64)),
+            _ => None,
+        };
+        yu_gfx::surface::Paint::Alpha(alpha as u8).apply(&mut expected, region_i64);
+        rp2(&mut state, reg, alpha);
+        let current = dest_surface(&state);
+        assert_eq!(
+            current.to_texture().rgba,
+            expected.rgba,
+            "repaint patch mismatch for {reg:?}"
+        );
+        assert_eq!(current.canvas(), SizeU32 { width: 4, height: 3 });
+    }
+}

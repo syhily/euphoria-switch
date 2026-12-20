@@ -9,14 +9,16 @@ use crate::surface::engine_row::MaskedRowParams;
 use crate::surface::engine_row::MaskedRowStream;
 use crate::surface::engine_row::UnmaskedRowParams;
 use crate::surface::engine_row::UnmaskedRowStream;
+use crate::surface::engine_row::bgra_swap_rb_in_place;
 use crate::surface::kernels::KernelBuild;
 
 impl Composite {
     pub(crate) fn execute(self) -> Texture {
+        let clear_bgra = [self.clear[2], self.clear[1], self.clear[0], self.clear[3]];
         let mut dst = Texture {
             width: self.size.width,
             height: self.size.height,
-            rgba: self.clear.repeat((self.size.width * self.size.height) as usize),
+            rgba: clear_bgra.repeat((self.size.width * self.size.height) as usize),
         };
         for Input {
             surface,
@@ -132,7 +134,7 @@ impl Composite {
                         let my = i64::from(y + row) - origin.1;
                         mask_line.extend_from_slice(&transition.mask.pixel(mx, my).unwrap_or([0; 4]));
                     }
-                    stream.blend_row(line, &src_line, &mask_line);
+                    stream.blend_row_bgra_target(line, &src_line, &mask_line);
                 }
                 continue;
             }
@@ -148,6 +150,14 @@ impl Composite {
             for row in 0..size.height {
                 let offset = row_offset_base + (row as usize) * (dst.width as usize) * 4;
                 let line = &mut dst.rgba[offset..offset + count];
+                if let Source::Rows(pixels) = &source
+                    && unscaled
+                    && matches!(&surface, FrozenSurface::Asset(a) if a.origin == (0, 0) && a.canvas == a.covered)
+                {
+                    let start = row_slice_start(pixels, sx, sy, x, y, row, origin);
+                    stream.blend_row_bgra_target(line, &pixels.rgba[start..start + count], offset);
+                    continue;
+                }
                 src_line.clear();
                 match &source {
                     Source::Rows(pixels)
@@ -179,9 +189,10 @@ impl Composite {
                         }
                     }
                 }
-                stream.blend_row(line, &src_line, offset);
+                stream.blend_row_bgra_target(line, &src_line, offset);
             }
         }
+        bgra_swap_rb_in_place(&mut dst.rgba);
         dst
     }
 }

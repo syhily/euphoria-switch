@@ -168,6 +168,8 @@ pub enum Paint {
     Alpha(u8),
 }
 
+pub(crate) type PaintPatch = (Paint, Option<(i64, i64, i64, i64)>);
+
 impl Paint {
     pub fn new(action: &crate::ImageAction, set: i64) -> Option<Self> {
         let [b, g, r, a] = (set as u32).to_le_bytes();
@@ -234,9 +236,33 @@ impl PixelStorage {
         }
     }
 
+    pub(crate) fn with_paints(&self, paints: &[PaintPatch]) -> Option<PixelStorage> {
+        match self {
+            Self::Composite(op) if op.result.get().is_none() => Some(Self::Composite(op.with_paints(paints))),
+            _ => None,
+        }
+    }
+
     fn make_mut(&mut self) -> &mut Texture {
-        if let Self::Composite(op) = self {
-            *self = Self::Ready(op.pixels().clone());
+        if matches!(self, Self::Composite(_)) {
+            let Self::Composite(mut op) = std::mem::replace(
+                self,
+                Self::Ready(Rc::new(Texture {
+                    width: 0,
+                    height: 0,
+                    rgba: Vec::new(),
+                })),
+            ) else {
+                unreachable!()
+            };
+            let pixels = match Rc::get_mut(&mut op) {
+                Some(deferred) => {
+                    let _ = deferred.pixels();
+                    deferred.result.take().expect("pixels initialized")
+                }
+                None => op.pixels().clone(),
+            };
+            *self = Self::Ready(pixels);
         }
         let Self::Ready(pixels) = self else { unreachable!() };
         Rc::make_mut(pixels)

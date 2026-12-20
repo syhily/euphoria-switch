@@ -498,21 +498,32 @@ impl FrozenSurface {
         region: Option<(i64, i64, i64, i64)>,
         op: CgactFilterOp,
     ) -> (Self, SizeU32, Option<bool>) {
-        let tex = self.to_texture();
+        let key = match &self {
+            FrozenSurface::Asset(asset) => asset.key.clone(),
+            FrozenSurface::Fill(_) => Default::default(),
+        };
+        let source_file = self.source_file().cloned();
+        let tex = self.as_texture_cow();
         let out = apply_cgact_filter_rgba(&tex.rgba, i64::from(tex.width), i64::from(tex.height), region, op);
         let new_size = SizeU32 {
             width: out.width,
             height: out.height,
         };
         let flag = out.flag7e;
-        let mut result = self.edit_pixels(|t| {
-            t.width = out.width;
-            t.height = out.height;
-            t.rgba = out.rgba;
-        });
-        if let FrozenSurface::Asset(asset) = &mut result {
-            asset.set_dimensions(new_size);
-        }
+        let asset = crate::surface::FrozenAsset {
+            key,
+            source_file,
+            storage: crate::surface::PixelStorage::Ready(std::rc::Rc::new(crate::surface::Texture {
+                width: out.width,
+                height: out.height,
+                rgba: out.rgba,
+            })),
+            canvas: new_size,
+            origin: (0, 0),
+            covered: new_size,
+            display: new_size,
+        };
+        let result = FrozenSurface::Asset(asset);
         (result, new_size, flag)
     }
 }

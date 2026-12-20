@@ -211,3 +211,48 @@ fn game_build_blend_grids_match_the_kernels_and_the_sdk_run() {
     }
     assert_eq!(shown, 8, "the report lists its first eight differences");
 }
+
+#[test]
+fn bgra_target_stream_matches_rgba_stream_byte_for_byte() {
+    use yu_gfx::surface::engine_row::UnmaskedRowParams;
+    use yu_gfx::surface::engine_row::UnmaskedRowStream;
+    use yu_gfx::surface::engine_row::bgra_swap_rb_in_place;
+
+    let mut seed = 0x1234_5678_9abc_def0u64;
+    let mut next = || {
+        seed ^= seed << 13;
+        seed ^= seed >> 7;
+        seed ^= seed << 17;
+        seed
+    };
+    for mode_code in [0u8, 1, 3, 5, 6, 13, 20] {
+        for job67 in [false, true] {
+            for layer_a in [0i32, 1, 127, 255, 256] {
+                let params = UnmaskedRowParams {
+                    mode_code,
+                    job67,
+                    layer_a,
+                    build: KernelBuild::Game,
+                };
+                let mut rgba_stream = UnmaskedRowStream::new(params);
+                let mut bgra_stream = UnmaskedRowStream::new(params);
+                let mut rgba_canvas = vec![0x55u8; 64 * 5 * 4];
+                let mut bgra_canvas = rgba_canvas.clone();
+                bgra_swap_rb_in_place(&mut bgra_canvas);
+                for row in 0..64 {
+                    let src: Vec<u8> = (0..5 * 4).map(|_| (next() & 0xff) as u8).collect();
+                    let mut dst_a = rgba_canvas[row * 20..(row + 1) * 20].to_vec();
+                    let off = row * 20 + if row % 2 == 0 { 0 } else { 4 };
+                    rgba_stream.blend_row(&mut dst_a, &src, off);
+                    rgba_canvas[row * 20..(row + 1) * 20].copy_from_slice(&dst_a);
+                    bgra_stream.blend_row_bgra_target(&mut bgra_canvas[row * 20..(row + 1) * 20], &src, off);
+                }
+                bgra_swap_rb_in_place(&mut bgra_canvas);
+                assert_eq!(
+                    rgba_canvas, bgra_canvas,
+                    "mode={mode_code} job67={job67} layer_a={layer_a}"
+                );
+            }
+        }
+    }
+}

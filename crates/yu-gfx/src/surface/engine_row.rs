@@ -12,181 +12,220 @@ pub struct MmxRowState {
 }
 
 #[derive(Clone, Copy, Debug)]
-struct Mm([u8; 8]);
+struct Mm(u64);
+
+#[inline(always)]
+fn pack_lanes(w: [u16; 4]) -> u64 {
+    u64::from(w[0]) | (u64::from(w[1]) << 16) | (u64::from(w[2]) << 32) | (u64::from(w[3]) << 48)
+}
+
+#[inline(always)]
+fn word(v: u64, i: u32) -> u32 {
+    ((v >> (i * 16)) & 0xffff) as u32
+}
 
 impl Mm {
     fn zero() -> Self {
-        Self([0; 8])
+        Self(0)
     }
     fn from_u32(v: u32) -> Self {
-        Self([v as u8, (v >> 8) as u8, (v >> 16) as u8, (v >> 24) as u8, 0, 0, 0, 0])
+        Self(u64::from(v))
     }
     fn from_u64(v: u64) -> Self {
-        Self(v.to_le_bytes())
+        Self(v)
     }
     fn from_slice8(b: &[u8]) -> Self {
-        Self(b[..8].try_into().unwrap())
+        Self(u64::from_le_bytes(b[..8].try_into().unwrap()))
     }
     fn as_u64(&self) -> u64 {
-        u64::from_le_bytes(self.0)
+        self.0
     }
     fn words(&self) -> [u16; 4] {
         [
-            u16::from_le_bytes([self.0[0], self.0[1]]),
-            u16::from_le_bytes([self.0[2], self.0[3]]),
-            u16::from_le_bytes([self.0[4], self.0[5]]),
-            u16::from_le_bytes([self.0[6], self.0[7]]),
+            word(self.0, 0) as u16,
+            word(self.0, 1) as u16,
+            word(self.0, 2) as u16,
+            word(self.0, 3) as u16,
         ]
     }
     fn set_words(&mut self, w: [u16; 4]) {
-        for i in 0..4 {
-            let b = w[i].to_le_bytes();
-            self.0[2 * i] = b[0];
-            self.0[2 * i + 1] = b[1];
-        }
+        self.0 = pack_lanes(w);
     }
 }
 
+#[inline(always)]
 fn unpacklbw(a: Mm, b: Mm) -> Mm {
-    let mut out = [0u8; 8];
-    for i in 0..4 {
-        out[2 * i] = a.0[i];
-        out[2 * i + 1] = b.0[i];
-    }
-    Mm(out)
+    let (a, b) = (a.0, b.0);
+    Mm((a & 0xff)
+        | ((b & 0xff) << 8)
+        | ((a & 0xff00) << 8)
+        | ((b & 0xff00) << 16)
+        | ((a & 0xff_0000) << 16)
+        | ((b & 0xff_0000) << 24)
+        | ((a & 0xff00_0000) << 24)
+        | ((b & 0xff00_0000) << 32))
 }
 
+#[inline(always)]
 fn punpckldq(a: Mm) -> Mm {
-    Mm([a.0[0], a.0[1], a.0[2], a.0[3], a.0[0], a.0[1], a.0[2], a.0[3]])
+    Mm((a.0 & 0xffff_ffff) | ((a.0 & 0xffff_ffff) << 32))
 }
 
+#[inline(always)]
 fn pshufw(m: Mm, imm: u8) -> Mm {
-    let w = m.words();
-    let sel = [imm & 3, (imm >> 2) & 3, (imm >> 4) & 3, (imm >> 6) & 3];
-    let mut out = Mm::zero();
-    out.set_words([
-        w[sel[0] as usize],
-        w[sel[1] as usize],
-        w[sel[2] as usize],
-        w[sel[3] as usize],
-    ]);
-    out
+    let imm = u32::from(imm);
+    Mm(pack_lanes([
+        word(m.0, imm & 3) as u16,
+        word(m.0, (imm >> 2) & 3) as u16,
+        word(m.0, (imm >> 4) & 3) as u16,
+        word(m.0, (imm >> 6) & 3) as u16,
+    ]))
 }
 
+#[inline(always)]
 fn pmulhuw(a: Mm, b: Mm) -> Mm {
-    let (x, y) = (a.words(), b.words());
-    let mut out = Mm::zero();
-    out.set_words(std::array::from_fn(|i| (((x[i] as u32) * (y[i] as u32)) >> 16) as u16));
-    out
+    Mm(pack_lanes([
+        ((word(a.0, 0) * word(b.0, 0)) >> 16) as u16,
+        ((word(a.0, 1) * word(b.0, 1)) >> 16) as u16,
+        ((word(a.0, 2) * word(b.0, 2)) >> 16) as u16,
+        ((word(a.0, 3) * word(b.0, 3)) >> 16) as u16,
+    ]))
 }
 
+#[inline(always)]
 fn pmullw(a: Mm, b: Mm) -> Mm {
-    let (x, y) = (a.words(), b.words());
-    let mut out = Mm::zero();
-    out.set_words(std::array::from_fn(|i| ((x[i] as u32) * (y[i] as u32)) as u16));
-    out
+    Mm(pack_lanes([
+        ((word(a.0, 0) * word(b.0, 0)) & 0xffff) as u16,
+        ((word(a.0, 1) * word(b.0, 1)) & 0xffff) as u16,
+        ((word(a.0, 2) * word(b.0, 2)) & 0xffff) as u16,
+        ((word(a.0, 3) * word(b.0, 3)) & 0xffff) as u16,
+    ]))
 }
 
+#[inline(always)]
 fn pmulhw(a: Mm, b: Mm) -> Mm {
-    let (x, y) = (a.words(), b.words());
-    let mut out = Mm::zero();
-    out.set_words(std::array::from_fn(|i| {
-        (((x[i] as i16 as i32) * (y[i] as i16 as i32)) >> 16) as i16 as u16
-    }));
-    out
+    Mm(pack_lanes([
+        (((word(a.0, 0) as i16 as i32) * (word(b.0, 0) as i16 as i32)) >> 16) as u16,
+        (((word(a.0, 1) as i16 as i32) * (word(b.0, 1) as i16 as i32)) >> 16) as u16,
+        (((word(a.0, 2) as i16 as i32) * (word(b.0, 2) as i16 as i32)) >> 16) as u16,
+        (((word(a.0, 3) as i16 as i32) * (word(b.0, 3) as i16 as i32)) >> 16) as u16,
+    ]))
 }
 
+#[inline(always)]
 fn psrlw(a: Mm, n: u16) -> Mm {
-    let w = a.words();
-    let mut out = Mm::zero();
-    out.set_words([w[0] >> n, w[1] >> n, w[2] >> n, w[3] >> n]);
-    out
+    Mm(pack_lanes([
+        (word(a.0, 0) >> n) as u16,
+        (word(a.0, 1) >> n) as u16,
+        (word(a.0, 2) >> n) as u16,
+        (word(a.0, 3) >> n) as u16,
+    ]))
 }
 
+#[inline(always)]
 fn psllq(a: Mm, n: u32) -> Mm {
-    Mm::from_u64(a.as_u64() << n)
+    Mm(a.0 << n)
 }
 
+#[inline(always)]
 fn psubw(a: Mm, b: Mm) -> Mm {
-    let (x, y) = (a.words(), b.words());
-    let mut out = Mm::zero();
-    out.set_words(std::array::from_fn(|i| x[i].wrapping_sub(y[i])));
-    out
+    Mm(pack_lanes([
+        (word(a.0, 0).wrapping_sub(word(b.0, 0))) as u16,
+        (word(a.0, 1).wrapping_sub(word(b.0, 1))) as u16,
+        (word(a.0, 2).wrapping_sub(word(b.0, 2))) as u16,
+        (word(a.0, 3).wrapping_sub(word(b.0, 3))) as u16,
+    ]))
 }
 
+#[inline(always)]
 fn paddw(a: Mm, b: Mm) -> Mm {
-    let (x, y) = (a.words(), b.words());
-    let mut out = Mm::zero();
-    out.set_words(std::array::from_fn(|i| x[i].wrapping_add(y[i])));
-    out
+    Mm(pack_lanes([
+        (word(a.0, 0).wrapping_add(word(b.0, 0))) as u16,
+        (word(a.0, 1).wrapping_add(word(b.0, 1))) as u16,
+        (word(a.0, 2).wrapping_add(word(b.0, 2))) as u16,
+        (word(a.0, 3).wrapping_add(word(b.0, 3))) as u16,
+    ]))
 }
 
+#[inline(always)]
 fn paddusw(a: Mm, b: Mm) -> Mm {
-    let (x, y) = (a.words(), b.words());
-    let mut out = Mm::zero();
-    out.set_words(std::array::from_fn(|i| (x[i] as u32 + y[i] as u32).min(65535) as u16));
-    out
+    Mm(pack_lanes([
+        (word(a.0, 0) + word(b.0, 0)).min(65535) as u16,
+        (word(a.0, 1) + word(b.0, 1)).min(65535) as u16,
+        (word(a.0, 2) + word(b.0, 2)).min(65535) as u16,
+        (word(a.0, 3) + word(b.0, 3)).min(65535) as u16,
+    ]))
 }
 
+#[inline(always)]
 fn psubusw(a: Mm, b: Mm) -> Mm {
-    let (x, y) = (a.words(), b.words());
-    let mut out = Mm::zero();
-    out.set_words(std::array::from_fn(|i| x[i].saturating_sub(y[i])));
-    out
+    Mm(pack_lanes([
+        word(a.0, 0).saturating_sub(word(b.0, 0)) as u16,
+        word(a.0, 1).saturating_sub(word(b.0, 1)) as u16,
+        word(a.0, 2).saturating_sub(word(b.0, 2)) as u16,
+        word(a.0, 3).saturating_sub(word(b.0, 3)) as u16,
+    ]))
 }
 
+#[inline(always)]
 fn paddusb(a: Mm, b: Mm) -> Mm {
-    let mut out = Mm::zero();
-    for i in 0..8 {
-        out.0[i] = (u32::from(a.0[i]) + u32::from(b.0[i])).min(255) as u8;
+    let mut r = 0u64;
+    let mut i = 0;
+    while i < 8 {
+        let s = (((a.0 >> (i * 8)) & 0xff) + ((b.0 >> (i * 8)) & 0xff)).min(255) as u8;
+        r |= u64::from(s) << (i * 8);
+        i += 1;
     }
-    out
+    Mm(r)
 }
 
+#[inline(always)]
 fn psubusb(a: Mm, b: Mm) -> Mm {
-    let mut out = Mm::zero();
-    for i in 0..8 {
-        out.0[i] = a.0[i].saturating_sub(b.0[i]);
+    let mut r = 0u64;
+    let mut i = 0;
+    while i < 8 {
+        let s = ((a.0 >> (i * 8)) & 0xff).saturating_sub((b.0 >> (i * 8)) & 0xff) as u8;
+        r |= u64::from(s) << (i * 8);
+        i += 1;
     }
-    out
+    Mm(r)
 }
 
+#[inline(always)]
 fn pavgb(a: Mm, b: Mm) -> Mm {
-    let mut out = Mm::zero();
-    for i in 0..8 {
-        out.0[i] = ((u32::from(a.0[i]) + u32::from(b.0[i]) + 1) >> 1) as u8;
+    let mut r = 0u64;
+    let mut i = 0;
+    while i < 8 {
+        let s = (((a.0 >> (i * 8)) & 0xff) + ((b.0 >> (i * 8)) & 0xff) + 1) >> 1;
+        r |= (s & 0xff) << (i * 8);
+        i += 1;
     }
-    out
+    Mm(r)
 }
 
+#[inline(always)]
 fn pxor(a: Mm, b: Mm) -> Mm {
-    let mut out = Mm::zero();
-    for i in 0..8 {
-        out.0[i] = a.0[i] ^ b.0[i];
-    }
-    out
+    Mm(a.0 ^ b.0)
 }
 
+#[inline(always)]
 fn packuswb(a: Mm, b: Mm) -> Mm {
-    let (x, y) = (a.words(), b.words());
-    let mut out = Mm::zero();
-    for i in 0..4 {
-        out.0[i] = packus_one(x[i]);
-        out.0[i + 4] = packus_one(y[i]);
-    }
-    out
-}
-
-#[inline]
-fn packus_one(v: u16) -> u8 {
-    let s = v as i16;
-    if s < 0 {
-        0
-    } else if s > 255 {
-        255
-    } else {
-        s as u8
-    }
+    let pack = |w: u64| -> u32 {
+        let mut out = 0u32;
+        for i in 0..4 {
+            let s = ((w >> (i * 16)) as u16) as i16;
+            let v: u8 = if s < 0 {
+                0
+            } else if s > 255 {
+                255
+            } else {
+                s as u8
+            };
+            out |= u32::from(v) << (i * 8);
+        }
+        out
+    };
+    Mm(u64::from(pack(a.0)) | (u64::from(pack(b.0)) << 32))
 }
 
 #[inline]
@@ -255,9 +294,11 @@ fn k_normal_op_a_lt256(dst: &mut [u8], src: &[u8], a: i32, ptr_off: usize) {
             mm3 = pmulhw(mm3, mm6);
             mm0 = paddw(mm0, mm1);
             mm2 = paddw(mm2, mm3);
-            dst[p..p + 8].copy_from_slice(&packuswb(mm0, mm2).0);
+            dst[p..p + 8].copy_from_slice(&packuswb(mm0, mm2).as_u64().to_le_bytes());
         } else if a == 128 {
-            let r = pavgb(Mm::from_slice8(&dst[p..]), Mm::from_slice8(&src[p..])).0;
+            let r = pavgb(Mm::from_slice8(&dst[p..]), Mm::from_slice8(&src[p..]))
+                .as_u64()
+                .to_le_bytes();
             dst[p..p + 8].copy_from_slice(&r);
         } else {
             let ebx = (256i32 - a) as u32;
@@ -273,7 +314,7 @@ fn k_normal_op_a_lt256(dst: &mut [u8], src: &[u8], a: i32, ptr_off: usize) {
             mm2 = pmulhw(mm2, mm6);
             mm1 = paddw(mm1, mm0);
             mm3 = paddw(mm3, mm2);
-            dst[p..p + 8].copy_from_slice(&packuswb(mm1, mm3).0);
+            dst[p..p + 8].copy_from_slice(&packuswb(mm1, mm3).as_u64().to_le_bytes());
         }
     }
     let p = pos + qwords * 8;
@@ -330,7 +371,7 @@ fn k_normal_px_a_lt256(dst: &mut [u8], src: &[u8], a: i32, ptr_off: usize, game:
             m3 = psllq(m3, 8);
             m3 = pmulhuw(m3, n2);
             m3 = paddusb(m3, n1);
-            dst[p..p + 8].copy_from_slice(&packuswb(mm0, m3).0);
+            dst[p..p + 8].copy_from_slice(&packuswb(mm0, m3).as_u64().to_le_bytes());
         }
     } else {
         let v = (((a as u32) << 16).wrapping_add(a as u32)) << 8;
@@ -358,7 +399,7 @@ fn k_normal_px_a_lt256(dst: &mut [u8], src: &[u8], a: i32, ptr_off: usize, game:
             m1b = pxor(m1b, mm5);
             m3 = pmulhuw(m3, m1b);
             m3 = paddusb(m3, n4);
-            dst[p..p + 8].copy_from_slice(&packuswb(mm0, m3).0);
+            dst[p..p + 8].copy_from_slice(&packuswb(mm0, m3).as_u64().to_le_bytes());
         }
     }
     if tail != 0 {
@@ -407,7 +448,7 @@ fn k_normal_px_a_ge256_sdk(dst: &mut [u8], src: &[u8], ptr_off: usize) {
         mm5 = pmulhuw(mm5, mm2b);
         mm0 = paddusb(mm0, mm1);
         mm5 = paddusb(mm5, mm3);
-        dst[p..p + 8].copy_from_slice(&packuswb(mm0, mm5).0);
+        dst[p..p + 8].copy_from_slice(&packuswb(mm0, mm5).as_u64().to_le_bytes());
     }
     if tail != 0 {
         let idx0 = pos + qwords * 8;
@@ -457,7 +498,7 @@ fn k_normal_px_a_ge256_game(dst: &mut [u8], src: &[u8], ptr_off: usize, mm3_bits
         let m4b = psubusw(mm6, m2b);
         mm3 = pmulhuw(mm3, m4b);
         m7 = paddusb(m7, mm3);
-        dst[p..p + 8].copy_from_slice(&packuswb(mm1, m7).0);
+        dst[p..p + 8].copy_from_slice(&packuswb(mm1, m7).as_u64().to_le_bytes());
     }
     *mm3_bits = mm3.as_u64();
     if tail != 0 {
@@ -488,7 +529,7 @@ fn k_add_401124(dst: &mut [u8], src: &[u8], a: i32) {
         mm1 = psrlw(mm1, 8);
         mm2 = psrlw(mm2, 8);
         let packed = packuswb(mm1, mm2);
-        dst[p..p + 8].copy_from_slice(&paddusb(mm0, packed).0);
+        dst[p..p + 8].copy_from_slice(&paddusb(mm0, packed).as_u64().to_le_bytes());
     }
     let p = qwords * 8;
     for i in p..p + tail {
@@ -510,7 +551,9 @@ fn k_add_4011e4(dst: &mut [u8], src: &[u8], ptr_off: usize) {
     let tail = rem & 7;
     for q in 0..qwords {
         let p = pos + q * 8;
-        let r = paddusb(Mm::from_slice8(&dst[p..]), Mm::from_slice8(&src[p..])).0;
+        let r = paddusb(Mm::from_slice8(&dst[p..]), Mm::from_slice8(&src[p..]))
+            .as_u64()
+            .to_le_bytes();
         dst[p..p + 8].copy_from_slice(&r);
     }
     let p = pos + qwords * 8;
@@ -530,7 +573,9 @@ fn k_sub_4029d0(dst: &mut [u8], src: &[u8]) {
     let tail = dst.len() & 7;
     for q in 0..qwords {
         let p = q * 8;
-        let r = psubusb(Mm::from_slice8(&src[p..]), Mm::from_slice8(&dst[p..])).0;
+        let r = psubusb(Mm::from_slice8(&src[p..]), Mm::from_slice8(&dst[p..]))
+            .as_u64()
+            .to_le_bytes();
         dst[p..p + 8].copy_from_slice(&r);
     }
     let p = qwords * 8;
@@ -550,8 +595,8 @@ fn k_mul_4026a0(dst: &mut [u8], src: &[u8]) {
         let mut mm0 = unpacklbw(Mm::from_u32(u32_le(&dst[p..])), Mm::zero());
         mm0 = psllq(mm0, 8);
         mm0 = pmulhuw(mm0, mm1);
-        let packed = packuswb(mm0, mm2);
-        dst[p..p + 4].copy_from_slice(&packed.0[..4]);
+        let packed = packuswb(mm0, mm2).as_u64().to_le_bytes();
+        dst[p..p + 4].copy_from_slice(&packed[..4]);
     }
     let p = dwords * 4;
     for i in p..p + tail {
@@ -608,7 +653,7 @@ fn k_linearburn_401b4c(dst: &mut [u8], src: &[u8]) {
         mm0 = psubusw(mm0, mm6);
         mm2 = paddusw(mm2, mm3);
         mm2 = psubusw(mm2, mm6);
-        dst[p..p + 8].copy_from_slice(&packuswb(mm0, mm2).0);
+        dst[p..p + 8].copy_from_slice(&packuswb(mm0, mm2).as_u64().to_le_bytes());
     }
     let start = qwords * 8;
     for i in start..start + tail {
@@ -630,7 +675,7 @@ fn k_linearlight_401ccc(dst: &mut [u8], src: &[u8]) {
         let out_lo = psubusw(paddusw(mm0, psllw_words(mm1, 1)), mm6);
         mm2 = paddusw(mm2, psllw_words(mm3, 1));
         mm2 = psubusw(mm2, mm6);
-        dst[p..p + 8].copy_from_slice(&packuswb(out_lo, mm2).0);
+        dst[p..p + 8].copy_from_slice(&packuswb(out_lo, mm2).as_u64().to_le_bytes());
     }
     let start = qwords * 8;
     for i in start..start + tail {
@@ -670,7 +715,7 @@ fn screen_full_840(dst: &mut [u8], src: &[u8], game: bool) {
             mm3 = psubusw(mm3, mm2);
             mm1 = paddusw(mm1, mm4);
             mm3 = paddusw(mm3, mm5);
-            dst[p..p + 8].copy_from_slice(&packuswb(mm1, mm3).0);
+            dst[p..p + 8].copy_from_slice(&packuswb(mm1, mm3).as_u64().to_le_bytes());
             loop_mm0 = mm0;
             loop_mm2 = mm2;
         }
@@ -710,7 +755,7 @@ fn mmx_screen_4028c4_loop(dst: &mut [u8], src: &[u8]) {
         mm3 = psubusw(mm3, mm6);
         mm1 = paddusw(mm1, mm4b);
         mm3 = paddusw(mm3, mm5);
-        dst[p..p + 8].copy_from_slice(&packuswb(mm1, mm3).0);
+        dst[p..p + 8].copy_from_slice(&packuswb(mm1, mm3).as_u64().to_le_bytes());
     }
     let p = qwords * 8;
     for i in p..p + tail {
@@ -1013,10 +1058,14 @@ fn swap_rb_in_place(buf: &mut [u8]) {
 }
 
 fn rgba_to_bgra_buf(src: &[u8], out: &mut Vec<u8>) {
-    out.clear();
     out.resize(src.len(), 0);
     out.copy_from_slice(src);
     swap_rb_in_place(out);
+}
+
+#[doc(hidden)]
+pub fn bgra_swap_rb_in_place(buf: &mut [u8]) {
+    swap_rb_in_place(buf);
 }
 
 pub struct UnmaskedRowStream {
@@ -1040,6 +1089,13 @@ impl UnmaskedRowStream {
         swap_rb_in_place(dst);
         blend_unmasked_engine_row(&self.params, dst, &self.src_b, dst_byte_offset, &mut self.state);
         swap_rb_in_place(dst);
+    }
+
+    #[doc(hidden)]
+    pub fn blend_row_bgra_target(&mut self, dst_bgra: &mut [u8], src_rgba: &[u8], dst_byte_offset: usize) {
+        debug_assert_eq!(dst_bgra.len(), src_rgba.len());
+        rgba_to_bgra_buf(src_rgba, &mut self.src_b);
+        blend_unmasked_engine_row(&self.params, dst_bgra, &self.src_b, dst_byte_offset, &mut self.state);
     }
 }
 
@@ -1068,5 +1124,14 @@ impl MaskedRowStream {
         swap_rb_in_place(dst);
         blend_masked_engine_row(&self.params, dst, &self.src_b, &self.mask_b, &mut self.state);
         swap_rb_in_place(dst);
+    }
+
+    #[doc(hidden)]
+    pub fn blend_row_bgra_target(&mut self, dst_bgra: &mut [u8], src_rgba: &[u8], mask_rgba: &[u8]) {
+        debug_assert_eq!(dst_bgra.len(), src_rgba.len());
+        debug_assert_eq!(dst_bgra.len(), mask_rgba.len());
+        rgba_to_bgra_buf(src_rgba, &mut self.src_b);
+        rgba_to_bgra_buf(mask_rgba, &mut self.mask_b);
+        blend_masked_engine_row(&self.params, dst_bgra, &self.src_b, &self.mask_b, &mut self.state);
     }
 }
