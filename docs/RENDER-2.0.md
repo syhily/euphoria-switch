@@ -145,19 +145,32 @@ repository root.
   original Z position. One unsupported child must not force the whole group back to historical replay.
 - Scene layer composition on **both** `soft` (CPU) and `wgpu` (single compute pass, deko3d on Switch)
   executes the game-build exact integer row kernels of [`§8.3`](reverse/12-rendering-and-compositor.md#83-cpu-scene-compositor-frame-timing-and-sampler-states-s-u-p)
-  (`crates/yu-gfx/src/surface/engine_row.rs` on CPU via `UnmaskedRowStream`/`MaskedRowStream`, and WGSL
-  `engine_row_lib.wgsl` + `engine_row_dispatch.wgsl` on GPU via
-  `crates/yu-render/src/wgpu/exact_compose.rs`), covering all 19 `MODE` codes `0..18` and masked jobs
-  `0x66`/`0x68` and unmasked jobs `0x65`/`0x67`, including `mm3`/`mm1` cross-row/cross-qword carry
-  (`mm3` for game `mode 0` `job67` `A >= 256`; `mm1` for masked `mode 0` `!job68` `slot == 1 && ta != 256`)
-  and `loop_mm0`/`loop_mm2` loop-carried registers. The legacy `RowKernel`
-  (`crates/yu-gfx/src/surface/kernels/row_kernel.rs`) is not used by the soft render path — only by
-  reference/tests. Since `5a141520`, `wgpu` `ExactComposer` runs **one parallel compute pipeline**
-  (`exact_compose_main` in the concatenated `exact_compose.wgsl` built by `crates/yu-render/build.rs`,
-  which is 1 DKSH stage of the 27-stage manifest): each thread processes a 64-byte body segment with a
-  32-byte warmup on private arrays (carry converges after 2 qwords, no workgroup barriers, no serial
-  `prep_row_states` pass), and copies the clipped rect from a pooled write-only scratch texture back
-  to `dst_tex` while reading initial `dst` pixels from an immutable texture view.
+  (`crates/yu-gfx/src/surface/engine_row.rs` on CPU via `UnmaskedRowStream`/`MaskedRowStream` with
+  `KernelBuild::Game`, and the qword kernels in `exact_qword_kernels.wgsl` (`qw_body_step`) called from
+  `exact_compose_tail.wgsl` on GPU via `crates/yu-render/src/wgpu/exact_compose.rs`), covering all 19
+  `MODE` codes `0..18` and masked jobs `0x66`/`0x68` and unmasked jobs `0x65`/`0x67`, including `mm3`/`mm1`
+  cross-row carry (`mm3` via `Carry.mm3` for unmasked `game` `mode 0` `pixel_alpha` (`job67`) `full`
+  (`A >= 256`); `mm1` via `Carry.mm1` for masked `!job68` (`!pixel_alpha`) `mode 0` `slot == 1` where
+  `ta != 256` steps `qw_k402f40` and `ta == 256` runs `k4030_px_bgra` without advancing carry; `slot`
+  is `(i32(layer_a & 0xffff) << 16) >> 24`, i.e. the signed low byte of `layer_a`). `Carry` also holds
+  `l0`/`l2` for `mode == 5` Screen (`qw_screen_game`/`qw_screen_sdk`), which do not cross rows (CPU
+  `MmxRowState` likewise only carries `mm1`/`mm3` across rows). The legacy `RowKernel`
+  (`crates/yu-gfx/src/surface/kernels/row_kernel.rs`) is not used by the soft or wgpu render path — only
+  by reference/tests (as is the WGSL `engine_row_lib.wgsl`/`engine_row_dispatch.wgsl` pair used by
+  `tests/wgpu/engine_row_wgsl.rs`). Since `5a141520`, `wgpu` `ExactComposer` runs **one parallel compute
+  pipeline** (`exact_compose_main` in the concatenated `OUT_DIR/exact_compose.wgsl` built by
+  `crates/yu-render/build.rs` from `exact_compose_head.wgsl` + `exact_qword_kernels.wgsl` +
+  `exact_compose_tail.wgsl`, which is 1 DKSH stage of the 27-stage manifest): each thread
+  (`s = wid.x * 64u + tid`, workgroup size 64) processes one body segment of `seg_q = 4` qwords (32
+  bytes, `seg_a = pro + s * 32`, `seg_b = min(body_end, seg_a + 32)`), preceded by a `warm_q = 4` qword
+  (32-byte) warmup run into its own register-local `Carry` to converge carry state, with no workgroup
+  barriers and no serial prep_row_states pass. `Carry` starts zeroed; for `ry > 0` and segments
+  `s == 0` (which also write the prologue and scalar tail), initial `Carry` is recovered before the
+  warmup by replaying the previous row's last 32 body bytes (or full preceding rows when the previous
+  row's aligned body is shorter than 32 bytes) when `masked_carry` or the `mm3` condition holds. It
+  copies the clipped rect
+  from a pooled write-only scratch texture back to `dst_tex` while reading initial `dst` pixels from an
+  immutable texture view.
   There is no D3D9 fixed-function contract deviation on scene layer compositing:
   - `MODE=2` (Subtract) computes `max(src−dst, 0)` on both `soft` and `wgpu` (D3D9's `dst·(1−src)` belongs
     to the unused `DXDRAW` presenter, not the scene compositor).
@@ -170,9 +183,12 @@ repository root.
 - Euphoria literal `MODE` sites use `MODE=0` and `MODE=5` (Screen), and the remaining `MODE` codes
   `1–4, 6–18` also execute their exact recorded integer row kernels on both backends with 0 byte
   mismatches against `row_kernel_vectors.json` / `row_kernel_vectors_game.json` (13,680 cases = 27,360
-  rows per build, **54,720 rows total across both builds**, verified on both `engine_row.rs` CPU and
-  WGSL `engine_unmasked_row`/`engine_masked_row` GPU) and the 64K lookup tables
-  (`cpu_blend_mode_tables.bin`, 1,048,576 bytes).
+  rows per build, **54,720 rows total across both builds**). Those vectors are verified on `engine_row.rs`
+  CPU and on the test-only WGSL `engine_unmasked_row`/`engine_masked_row` GPU reference
+  (`engine_row_wgsl_test.wgsl` + `engine_row_lib.wgsl` + `engine_row_dispatch.wgsl`, concatenated in that order by `tests/wgpu/engine_row_wgsl.rs`);
+  the production `exact_compose.wgsl` is separately checked against `soft` by `wgpu_exact_compositor_matches_soft_*`.
+  The 64K lookup tables (`cpu_blend_mode_tables.bin`, 1,048,576 bytes, uploaded into `tbl0`–`tbl3` in
+  `ExactComposer`) serve `MODE` 3–18 on GPU.
 
 ## 3. Surface and GPU architecture (X1, X6, H1–H4)
 

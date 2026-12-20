@@ -133,7 +133,7 @@ def main(argv=None):
     parser.add_argument("--game-exe", type=Path)
     parser.add_argument("--build", choices=("both", "sdk", "game"), default="both")
     parser.add_argument("--game", action="store_true")
-    parser.add_argument("--check", action="store_true")
+    parser.add_argument("--check", action="store_true", help="accepted for compatibility; never writes reverse/evidence/ (writes .work/results/ unless --no-output is also given)")
     parser.add_argument("--no-output", action="store_true")
     parser.add_argument("--allow-unverified-binary", action="store_true")
     args = parser.parse_args(argv)

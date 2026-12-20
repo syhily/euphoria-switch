@@ -241,3 +241,66 @@ fn failed_second_write_restores_first_file() {
     assert!(changes(vec![(path.clone(), vec![]), (path.join("impossible"), vec![])]).is_err());
     assert_eq!(fs::read(&path).unwrap(), original);
 }
+
+#[test]
+fn rules_check_and_strict_return_one_for_violations() -> Result<()> {
+    let (tmp, mut p) = fixture();
+    let staged_input = tmp.path().join("switch/translate");
+    std::fs::create_dir_all(staged_input.parent().unwrap()).unwrap();
+    std::fs::rename(&p.input, &staged_input).unwrap();
+    p.input = staged_input;
+    for suffix in ["", ".jp"] {
+        let lit = if suffix.is_empty() {
+            vec![json!({"key":"literal","translation":"："})]
+        } else {
+            vec![json!({"key":"literal","text":"："})]
+        };
+        put(p.group("literals", suffix), &lit);
+    }
+    for sid in [1, 2] {
+        put(
+            p.scene(sid, ""),
+            &[
+                json!({"key":format!("k{sid}"),"script_id":sid,"pc":42,"line":3,"source":"word","translation":"小花：“你好。”"}),
+            ],
+        );
+    }
+    let root = tmp.path();
+    let git = |args: &[&str]| {
+        let st = std::process::Command::new("git")
+            .args(["-c", "user.email=test@example.invalid", "-c", "user.name=Test"])
+            .args(args)
+            .current_dir(root)
+            .status()
+            .unwrap();
+        assert!(st.success(), "git {args:?} failed");
+    };
+    git(&["init", "-q"]);
+    git(&["add", "docs", "switch/translate"]);
+    git(&["commit", "-q", "-m", "fixture"]);
+
+    assert_eq!(yu_translate::tools::gate::run(&p, args("--check"))?, 0);
+    assert_eq!(yu_translate::tools::gate::run(&p, args("--check --strict"))?, 0);
+
+    let mut jp = read(&p.scene(1, ".jp"))?;
+    jp[0]["japanese"] = json!("花子「解錠者よ」");
+    put(p.scene(1, ".jp"), &jp);
+    let mut row = read(&p.scene(1, ""))?;
+    row[0]["translation"] = json!("小花：“解錠者。”");
+    put(p.scene(1, ""), &row);
+    assert_eq!(yu_translate::tools::gate::run(&p, args("--check"))?, 1);
+    assert_eq!(yu_translate::tools::gate::run(&p, args("--check --strict"))?, 1);
+
+    row[0]["translation"] = json!("小花：“你好，解锁者。”");
+    put(p.scene(1, ""), &row);
+    assert_eq!(yu_translate::tools::gate::run(&p, args("--check"))?, 0);
+    assert_eq!(yu_translate::tools::gate::run(&p, args("--check --strict"))?, 0);
+
+    save(
+        &root.join("docs/translate/contracts/glossary.md"),
+        "## 词表\n| 日文 | 译法 | 级别 | 说明 |\n| --- | --- | --- | --- |\n",
+    )?;
+    assert_eq!(yu_translate::tools::gate::run(&p, args("--check"))?, 0);
+    assert_eq!(yu_translate::tools::gate::run(&p, args("--check --strict"))?, 1);
+    Ok(())
+}

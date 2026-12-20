@@ -4,7 +4,7 @@
 
 | Path | Purpose |
 | --- | --- |
-| `sdmc:/switch/euphoria/error.txt` | Error and panic diagnostics. Each write replaces the file (not appended), so only the latest error is kept. |
+| `sdmc:/switch/euphoria/error.txt` | Panic and fatal/uncaptured error diagnostics. Written by the panic hook, `report_error` on startup/run failure, and wgpu uncaptured or `checked`/`checked_oom` creation errors. Each write replaces the file (not appended), so only the latest error is kept. Ordinary `log::warn!`/`log::error!` messages are not written here. |
 | `romfs:/game/` | Bundled game data in the NSP (`EUPHORIA_BUNDLE_GAME=1`). At startup (`crates/yu-host/src/run.rs`), if `romfs:/game/pac` is a directory it becomes the data root. |
 | `sdmc:/switch/euphoria/game/` | Fallback game data root when `romfs:/game/pac` is absent (program-only `EUPHORIA_BUNDLE_GAME=0`, or missing bundled `pac`). In that fallback case `romfs:/game` is passed as `patch_root`; when `romfs:/game/pac` is the data root, `patch_root` is `None`. |
 | `romfs:/fonts/`, `sdmc:/switch/euphoria/fonts/`, `switch/fonts/` | Font search roots, checked in this order for `MiSans.ttf`, `OPPOSans.ttf`, and `OPPOSerif.ttf` (`host_fonts` in `crates/yu-host/src/lib.rs`). |

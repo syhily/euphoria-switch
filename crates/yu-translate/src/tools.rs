@@ -16,7 +16,7 @@ use crate::review::key;
 use crate::review::parse_rows;
 use crate::review::write;
 
-mod gate;
+pub mod gate;
 mod layout;
 pub mod merge;
 pub mod names;
@@ -204,7 +204,7 @@ pub fn run(cmd: &str, args: impl Iterator<Item = String>) -> Result<i32> {
             }
             "sync-names" => "validate external name tags first, then sync from characters.jsonl",
             "rules" => {
-                "--staged reads the Git staging area and compares with HEAD; --strict blocks violations and unconfirmed rule relaxations"
+                "--check compares the working tree with rules (all violations exit 1); --staged checks the Git staging area against HEAD and only fails on new violations; --strict (implied by --staged --check) also requires YU_TRANSLATE_CONFIRM for relaxed or removed rules"
             }
             "layout" => "--check [--output DIR] [--font NAME] [--size PX --width PX --height PX --leading PX]",
             "qa" => "[--strict] [--output DIR]",

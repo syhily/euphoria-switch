@@ -455,10 +455,11 @@
     },
     {
       "confidence": "high",
-      "cross_file_tests": [],
+      "cross_file_tests": [
+        "crates/yu-render/tests/wgpu/engine_row_wgsl.rs::exact_compose_wgsl_parses_and_validates"
+      ],
       "engine_bound_tests": [
-        "crates/yu-render/tests/wgpu/engine_row_wgsl.rs::wgsl_engine_row_matches_recorded_vectors_on_gpu",
-        "crates/yu-render/tests/wgpu/exact_composite_test.rs::wgpu_exact_compositor_matches_soft_draw_image_pixel_for_pixel"
+        "crates/yu-render/tests/wgpu/engine_row_wgsl.rs::wgsl_engine_row_matches_recorded_vectors_on_gpu"
       ],
       "evidence": "cpu_blend_mode_tables",
       "evidence_files": [
@@ -472,8 +473,7 @@
       "rust_consumer_files": [
         "crates/yu-gfx/src/surface/engine_row.rs",
         "crates/yu-render/src/wgpu/exact_compose.rs",
-        "crates/yu-render/tests/wgpu/engine_row_wgsl.rs",
-        "crates/yu-render/tests/wgpu/exact_composite_test.rs"
+        "crates/yu-render/tests/wgpu/engine_row_wgsl.rs"
       ],
       "status": "engine_bound"
     },

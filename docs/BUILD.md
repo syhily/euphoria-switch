@@ -93,8 +93,10 @@ image contains no shader compiler; shader regeneration uses the separate `tools/
   `[patch.crates-io]`. See [PATCHES-libc.md](PATCHES-libc.md).
 - **uam (shaders)**: `syhily/libuam` at `LIBUAM_COMMIT` in `tools/uam/Dockerfile`; DKSH outputs are
   committed under `switch/shaders/`. See [UAM.md](UAM.md).
-- **wgpu / deko3d**: `wgpu` 31 (`default-features = false` on Switch via `yu-render` feature selection) and
-  `wgpu-hal` 31 are crates.io dependencies; the workspace member `yu-backend-deko3d` is the first-party
+- **wgpu / deko3d**: `wgpu` 31 and `wgpu-hal` 31 are crates.io dependencies. `wgpu` is pulled by
+  `yu-render`'s `backend-wgpu` feature (and by `yu-host`/`yu-engine`) with default features on;
+  `yu-backend-deko3d` uses `wgpu-hal` and `wgpu-types` with `default-features = false` (and `wgpu` with
+  default features under target Horizon dependency); the workspace member `yu-backend-deko3d` is the first-party
   `wgpu-hal` backend on deko3d. On Horizon, `yu-render` depends on `yu-backend-deko3d` and
   `crates/yu-render/src/wgpu/device/context.rs` builds its wgpu `Instance` from
   `yu_backend_deko3d::into_wgpu_instance`. `yu-backend-deko3d` itself depends on `yu-shader` for GLSL-to-DKSH
@@ -102,4 +104,5 @@ image contains no shader compiler; shader regeneration uses the separate `tools/
 - **SDL2**: `sdl2` 0.39 (`static-link`, `use-pkgconfig`, Horizon-only target dependency of `yu-host`) links
   devkitPro's `switch-sdl2` through `PKG_CONFIG_aarch64_nintendo_switch_newlib` from `env.sh`. SDL2 only
   delivers touch events while an SDL window exists, so `yu-host` creates a 1280×720 `opengl` SDL window
-  (`crates/yu-host/src/sdl/display.rs`) alongside its deko3d surface.
+  (`crates/yu-host/src/sdl/display.rs:69`) alongside its deko3d surface; `run()` passes 1024×768 as the
+game viewport size to `Display::new` (`crates/yu-host/src/run.rs:61`) for aspect-fit viewport mapping.

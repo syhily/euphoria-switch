@@ -43,20 +43,37 @@ bash reverse/wine/run-in-docker.sh --sdk-exe /path/to/yu-ris.exe --game-exe game
 python3 reverse/scripts/verify_smt_equivalence.py   # venv with scripts/requirements-verify.txt
 ```
 
-Evidence output rules:
+Evidence output rules (for the **71** `run_*.py` scripts in `reverse/scripts/`):
 
-- **Default runs of migrated suites** write to gitignored `reverse/.work/results/` — never to `reverse/evidence/`.
-- **`--check`** is read-only and supported by 7 migrated `evidence_io.py` suites (`run_flow_vectors.py`,
-  `run_flow_sequences.py`, `run_p3_eval_tags.py`, `run_p3_decoder_table.py`, `run_p0_arg_ranges.py`,
-  `run_p2_remaining_commands.py`, `run_let_vectors.py`); the replay scripts
-  `run_scriptpos_ctx_replay.py` and `run_mm3_initial_replay.py` also support `--check` as a read-only
-  no-op (`--no-output` skips even their `.work/results/` summary).
-- **`--write-evidence` or `--update`** explicitly writes to `reverse/evidence/` (regenerate `SHA256SUMS` afterward).
-- **The other 56 `run_*.py` scripts** are not part of the 7-suite `evidence_io` `--check` group: many
-  older suites still write `EVIDENCE_ROOT` directly when run (inspect before running), while the new
-  orchestrators `run_wine_suite.py` (runs inside the Wine container; writes under `YURIS_RE_WORK` and
-  `reverse/claims/` only with `--write-claims`) and `run_vm_fingerprint_diff.py` write only under
-  `reverse/.work/results/` by default.
+- **9 `evidence_io.py` suites route through `emit_json`/`emit_text` defaults** and therefore write to
+  gitignored `reverse/.work/results/` (never `reverse/evidence/`) by default, support read-only `--check`
+  comparison against `reverse/evidence/`, and write `reverse/evidence/` only with `--write-evidence` or
+  `--update`: `run_flow_vectors.py`, `run_flow_sequences.py`, `run_p3_eval_tags.py`,
+  `run_p3_decoder_table.py`, `run_p0_arg_ranges.py`, `run_p2_remaining_commands.py`, `run_let_vectors.py`,
+  `run_cgact_subregion_survey.py`, and `run_row_kernel_vectors.py`. `expand_corpus_coverage.py` (not a
+  `run_*.py`) also routes its final output through `emit_json` (`--check` is read-only on evidence, though it
+  still writes its intermediate plan into `.work/results/`).
+- **2 `evidence_io` users handle `--check` themselves and write `reverse/evidence/` by default:**
+  `run_cgact_full_filter_vectors.py` and `run_cpu_blend_mode_tables.py` (`--check` is read-only;
+  `--write-evidence`/`--update` writes committed files).
+- **`--write-evidence` or `--update`** on `evidence_io` suites explicitly writes to `reverse/evidence/`
+  (regenerate `SHA256SUMS` afterward).
+- **Of the other 60 `run_*.py` scripts** (none of which imports `evidence_io`): **48** write directly to
+  `reverse/evidence/` (`EVIDENCE_ROOT`) on a normal run — including `run_cpu_blend_grid.py`, where
+  `--check N` only sets an internal recheck sample count (`sys.argv[2]`) and **still overwrites**
+  `evidence/` files. The remaining **12** default to paths outside `reverse/evidence/`:
+  - `run_scriptpos_ctx_replay.py` and `run_mm3_initial_replay.py` never write `reverse/evidence/`; they
+    accept `--check` for CLI compatibility, but **still write their summary JSON to
+    `reverse/.work/results/` unless `--no-output` is passed** (`--check` is not a no-output switch).
+  - `run_p4_replay_oracle.py` (writes under `WORK_ROOT` unless `--evidence` is passed, which switches
+    its output to `EVIDENCE_ROOT`), `run_vm_fingerprint_diff.py` and `run_wine_suite.py` (write under
+    `.work/results/` / `YURIS_RE_WORK`; touch `reverse/claims/` only with `--write-claims`),
+    `run_reference_frame_validator.py` (uses a temp directory only), and the six VM oracle/task-loop
+    scripts `run_vm_boot_task_loop_oracle.py`, `run_vm_timeline_oracle.py`,
+    `run_vm_timeline_task_loop.py`, `run_vm_scenario_task_loop.py`,
+    `run_vm_scenario_task_loop_oracle.py`, and `run_vm_scenario_prefix_oracle.py` (write to their
+    `.work`/explicit output paths, not `reverse/evidence/`).
+  Always inspect a script's `open`/`write_text`/`emit_*` target before running it on a clean checkout.
   `common.py` and `paths.py` locate exes via `YURIS_SDK_EXE` / `YURIS_GAME_EXE` / `reverse/local.json` / defaults;
   `bootstrap.py` extracts `ysbin` from `game/pac/bn.ypf` into `reverse/.work/extracted/ysbin/`.
 
@@ -134,7 +151,6 @@ Evidence output rules:
 | `run_p3_dispatcher.py` | Image-op dispatcher `0x429f19`/`0x4299a1`: all 27 cases, allocation formula, in-place MONO/RECTPAINT, COPY/COPY2 regions | `p3_dispatcher_vectors.json` |
 | `run_p3_eval_tags.py` | All 31 evaluator tag handlers: nesting, OOB, int64/x87 boundaries, casts 105/115, 4 KiB string boundary; supports `--check` and default `.work/results/` output | `p3_eval_tags_vectors.json` |
 | `run_screen_copy_timing.py` | Layer-set CGACT flushes E/A and composes synchronously (`in_dl=1`) before COPY2; records handler steps | `screen_copy_timing_vectors.json` |
-| `run_unsized_set.py` | CG group creation requires Z/SX/SY; a zero-dimension set owns no canvas and is never composed (children included), CGINFO 0, COPY2 a no-op; a child of a missing set is rejected | `unsized_set_vectors.json` |
 
 ### Bootstrap, verification, and read-only replay scripts
 
@@ -142,7 +158,7 @@ Evidence output rules:
 | --- | --- | --- |
 | `bootstrap.py` | Pure-stdlib `bn.ypf` (`YPF` v474) index parser and zlib/adler32 extractor for `ysbin/*.ybn` plus two-exe SHA-256 checks and `ysc`/`yse`/`yst_list` fingerprint assertions; `--check-only`, `--manual-dir` optional; idempotent | `reverse/.work/extracted/ysbin/*.ybn`, `reverse/.work/manifest.json` (or nothing with `--check-only`) |
 | `verify_doc_claims.py` | Bidirectional doc↔engine verifier: default/`--fast` pure stdlib (files/hashes, `§3.1` vs command tables and `sdk_game_map.json`, diff JSON counters, corpus counts and `.work` recomputation, README script registry, `SHA256SUMS`, frozen 80 `§0`–`§15` titles/grades and `§16` uniqueness, all links and `#` anchors, Prev/Next/Contents navigation, command flags across volumes); `--with-binaries` (PE timestamps, range tables, rebuilt handler/tag tables vs `§3.1` and `§15.3`, evaluator starts, `yse` code pairs, `1.28` constants); `--with-unicorn` (read-only replays and `--check` suites) | Console report only (never writes `evidence/` or docs) |
-| `run_scriptpos_ctx_replay.py` | Read-only Unicorn replay of §15.6.2 snapshot scope write intervals (VARS and parameter slots and `+0x450` untouched), four-reporter stop-byte matrix, and GOSUB `pre_D` `0/62/63/64` boundaries on SDK/game (`--build`, `--game`, `--sdk-exe`, `--game-exe`, `--check`, `--no-output`) | Optional `reverse/.work/results/scriptpos_ctx_replay.json` (unless `--no-output`) |
+| `run_scriptpos_ctx_replay.py` | Unicorn replay of §15.6.2 snapshot scope write intervals (VARS and parameter slots and `+0x450` untouched), four-reporter stop-byte matrix, and GOSUB `pre_D` `0/62/63/64` boundaries on SDK/game (`--build`, `--game`, `--sdk-exe`, `--game-exe`; never writes `reverse/evidence/`) | `reverse/.work/results/scriptpos_ctx_replay.json` by default; `--no-output` writes nothing (`--check` does not suppress output) |
 | `audit_wine_image.py` | Triple check that the Wine Docker image has zero copyrighted game assets (history command text, container FS names/SHA-256, `docker save` layer blobs); exits non-zero on any hit | `.work/results/wine_image_copyright_audit.json` (`--out` override) |
 | `independent_recompute.py` | Stdlib-only YSCM/YSTB/YSTL and kernel formula re-implementation (no Unicorn imports); 3-way and kernel checks | `.work/results/independent_recompute.json`; `claims/recompute_summary.json` with `--write-claims` |
 | `verify_smt_equivalence.py` | Z3 bit-vector proofs of SCRIPTPOS/GOSUB/LOOP/blend/tag models vs closed formulas, with negative `sat` controls and x87 scope notes | `.work/results/smt_summary.json`; `claims/smt_summary.json` with `--write-claims` |
@@ -155,7 +171,7 @@ Evidence output rules:
 | `expand_corpus_coverage.py` | Targeted execution of extra corpus `(command, keyword_set)` pairs on both builds via real decoder | `.work/results/`; `evidence/corpus_coverage_expansion.json` only with `--write-evidence` (`--check` read-only) |
 | `run_vm_fingerprint_diff.py` | Per-instruction VM state-hash traces for 5 scenarios on both builds, diffed and cross-checked | `.work/results/`; updates `vm_fingerprint_trace` in `claims/coverage_and_vm_trace.json` with `--write-claims` |
 | `plan_rust_evidence_bindings.py` | Rust test evidence-binding audit and golden binding test generator (`--preview-dir` preview only by default; `--apply` writes `crates/yu-gfx/tests/surface/evidence_plan_bindings.rs` and registers its `mod` line; `--check` verifies plan claims and generated Rust file are current). Current result: 191 evidence stems (`123` `engine_bound`, `68` `cross_file_only`, `0` `unbound`), `7` generated tests in `evidence_plan_bindings.rs` | Preview `evidence_plan_bindings.rs` under `.work/rust_binding_preview/`; `claims/evidence_links_audit.json` and `claims/rust_test_binding_plan.json` with `--write-claims` (also with `--apply`) |
-| `run_mm3_initial_replay.py` | Read-only Unicorn replay of §8.4 initial `mm1` dependence in kernel `0x402f40` (SDK) / `0x402fe4` (game): verifies `mm1` pass-through to first `punpcklbw` and exact 32-byte outputs across `TA ∈ {0, 65, 128, 255}` on both builds | Optional `reverse/.work/results/mm3_initial_replay.json` (unless `--no-output`) |
+| `run_mm3_initial_replay.py` | Unicorn replay of §8.4 initial `mm1` dependence in kernel `0x402f40` (SDK) / `0x402fe4` (game): verifies `mm1` pass-through to first `punpcklbw` and exact 32-byte outputs across `TA ∈ {0, 65, 128, 255}` on both builds (never writes `reverse/evidence/`) | `reverse/.work/results/mm3_initial_replay.json` by default; `--no-output` writes nothing (`--check` does not suppress output) |
 | `run_resize_id2.py` | Unsized/`ID2` resize boundary suite (pre-existing script registered here; unmigrated output behavior — inspect before running) | Writes evidence JSON on execution (unmigrated) |
 
 ### Mapping, reporting, and guard tools
@@ -171,7 +187,7 @@ Evidence output rules:
 | `check_reference_frames.py` / `run_reference_frame_validator.py` | Validates the optional external Windows/Wine reference-frame manifest (`reverse/evidence/reference_frames/manifest.json`): required format/provenance fields, font/game/data hashes, approvals, and per-file SHA-256; exits 0 with a boundary notice when no external anchors are recorded; `run_reference_frame_validator.py` self-tests the empty/valid/tampered cases | — (optional supplementary evidence) |
 | `flatten_evidence.py` | Flattens JSON evidence to `<name>.flat.tsv` (`path<TAB>value`) for `include_str!` readers | `evidence/*.flat.tsv` |
 | `check_evidence_links.py` | Audits evidence consumers against `crates/` (reads `include_str!`/`include_bytes!`, `concat!(...)` evidence paths, `evidence!`, `evidence_json!` and `repo_str!`/`repo_bytes!` macros) and checks `0474`/`unicorn`-named tests for evidence links; exits `1` on `no-consumer > 0` or `hand-copied > 0` unless `--exit-zero-audit` is passed (`--json-out` and `--write-claims` also supported). Current result: **191/191** evidence files read by Rust (`no-consumer` = **0**), `hand-copied` = **0**, exit code `0` (see `claims/evidence_links_audit.json`) — not in pre-commit | — |
-| `check_doc_refs.py` | Checks file refs, Rust/Python symbols, and PE addresses in backticks (`--reverse` scopes to `RE-EUPHORIA.md` plus all `docs/reverse/*.md`; `--strict-paths` or `DOC_REFS_STRICT_PATHS=1` requires exact repository-relative `.rs` paths and `crate::` symbol resolution). Default scans `docs/*.md` (top-level external docs `REFACTOR-2.0.md`/`DEVELOPMENT.md` etc. carry pre-existing dangling refs from external refactors) | — |
+| `check_doc_refs.py` | Checks backticked file and symbol refs (and PE address spans when `pefile` and the two `.exe` files are available; without `pefile` it prints `address check skipped` and continues without address validation). `--reverse` scopes to `RE-EUPHORIA.md` plus all `docs/reverse/*.md`; `--strict-paths` (or `DOC_REFS_STRICT_PATHS=1`) requires exact repository-relative `.rs` paths. Default scans `docs/*.md`; not run by pre-commit or `--fast` | — |
 
 ### Core harness modules
 
@@ -190,6 +206,11 @@ These modules are imported by the runner suites and are not standalone command-l
 | `uc_let.py`, `uc_let_game.py`, `uc_flow.py`, `uc_ctrl.py`, `uc_if_ret.py` | LET/control-flow/IF/RETURN VM harnesses (including game twins). |
 | `uc_load.py`, `uc_load_game.py`, `uc_text.py`, `uc_bno.py`, `uc_scheduler.py` | LOAD, text/BNO, and scheduler harnesses. |
 | `uc_full.py`, `uc_aot.py` | Full-run and AOT-oriented Unicorn helpers. |
+| `uc_ystb.py`, `uc_ysv.py`, `uc_ysl.py` | YSTB script reader, YSVR variable-image reader, and YSLB label-table reader used by `uc_task_loop.py` to load real scenario script/variable/label records. |
+| `uc_fast_mem.py` | Fast Unicorn slot allocator (`ActiveSlots`, `install_fast_mem`) used by `uc_task_loop.py`. |
+| `vm_task_loop_evidence.py` | Trace/flat-TSV formatting and summary helpers shared by the VM boot/timeline task-loop oracles. |
+| `review_resize2.py`, `review_size.py` | Ad-hoc Unicorn probe scripts for `RESIZE`/`ID2` (`set99`/`REMALLOC` flag) and bilinear scaling edge cases; execute probes at module level and print results (no files written). |
+| `strict_review.py` | Static corpus bytecode scanner: writes `target_sites.tsv`, `system_lets.tsv`, `target_commands.tsv`, `font_commands.tsv`, `sd_calls.tsv`, and `strict-review-summary.json` into `results_dir()` (`reverse/.work/results/`) when run. |
 | `eval_tags.json`, `eval_tags_game.json` | Evaluator tag tables for SDK and game builds. |
 
 ### Notes on evidence coverage
@@ -206,5 +227,5 @@ These modules are imported by the runner suites and are not standalone command-l
 - Every harness creates its CPU through `scripts/common.py::new_uc()`, which installs the real process x87 control word
   (`0x027F`, set by the CRT FP initializer before `WinMain`); Unicorn's reset word `0x0000` rounds every x87 result to
   float and is an artefact (`run_p0_fpcw.py`, `RE-EUPHORIA.md §15.7`).
-- The command/state suites cover 63 checked scenarios plus the boundary, integration, and render suites listed above;
+- The 71 `run_*.py` suites cover the command, VM, graphics, pixel-kernel, and render/compositor scenarios listed above;
   host stubs and controlled-input boundaries are stated in the document and JSON evidence.

@@ -235,3 +235,57 @@ fn int_compound_div_and_rem_by_zero_keep_the_value() {
     assert_eq!(int_compound_op(5, -7, 2), Some(-1));
     assert_eq!(int_compound_op(5, i64::MIN, -1), Some(0));
 }
+
+#[test]
+fn incremental_fingerprint_matches_uncached_across_mutations() -> Result<(), yu_diag::Diag> {
+    let mut store = VariableStore::new();
+    let vars = [
+        VarRef::new(VarSpace::At, 1000),
+        VarRef::new(VarSpace::Dollar, 1000),
+        VarRef::new(VarSpace::At, 1421),
+        VarRef::new(VarSpace::Dollar, 1421),
+    ];
+    store.enable_fingerprint_cache();
+    for step in 0..32u32 {
+        for (i, &r) in vars.iter().enumerate() {
+            if step % 3 == 0 {
+                store.declare(r, ElemType::Int, &[], &Value::Int(i64::from(step) + i as i64));
+            } else if step % 3 == 1 {
+                let _ = store.write(r, &[], &Value::Int(i64::from(step) * 7));
+            } else if i % 2 == 1 {
+                let _ = store.write(r, &[], &Value::Str(format!("s{step}").into_bytes()));
+            }
+        }
+        assert_eq!(
+            store.store_fingerprint_cached(),
+            store.store_fingerprint(),
+            "step {step}"
+        );
+    }
+    let plain_fp = store.store_fingerprint();
+    assert_eq!(store.store_fingerprint_cached_excluding(&[9999]), plain_fp);
+    store.remove(vars[0]);
+    store.remove(vars[1]);
+    assert_eq!(store.store_fingerprint_cached(), store.store_fingerprint());
+
+    let mut arr_store = VariableStore::new();
+    let a0 = VarRef::new(VarSpace::At, 2000);
+    let a1 = VarRef::new(VarSpace::At, 2001);
+    let a2 = VarRef::new(VarSpace::At, 2002);
+    arr_store.declare(a0, ElemType::Int, &[4, 4], &Value::Int(3));
+    arr_store.declare(a1, ElemType::Int, &[4, 4], &Value::Int(5));
+    arr_store.declare(a2, ElemType::Int, &[16], &Value::Int(7));
+    arr_store.enable_fingerprint_cache();
+    assert_eq!(arr_store.store_fingerprint_cached(), arr_store.store_fingerprint());
+    for step in 0..16u32 {
+        arr_store.transfer_row(a0, step as usize % 3, a1, (step as usize + 1) % 3, 3);
+        arr_store.fill_1d_int(a2, 1, 4, i64::from(step));
+        arr_store.copy_int_rows(&[a1], step as usize % 3, (step as usize + 1) % 3, a2, 1, 2);
+        assert_eq!(
+            arr_store.store_fingerprint_cached(),
+            arr_store.store_fingerprint(),
+            "array step {step}"
+        );
+    }
+    Ok(())
+}

@@ -223,113 +223,106 @@ arithmetically and (when `yse.ybn` is extracted) for membership in the 121 `yse.
 python3 reverse/scripts/verify_doc_claims.py --with-unicorn --sdk-exe /path/to/yu-ris.exe --game-exe game/euphoriaHD.exe
 ```
 
-Runs `run_scriptpos_ctx_replay.py --no-output` (which also runs the 7 augmented mutation-probe suites
-on both builds), `run_mm3_initial_replay.py --no-output`, and `--check` runs of
-`run_flow_vectors.py`, `run_p3_eval_tags.py`, `run_flow_sequences.py`, and `run_p3_decoder_table.py`
-on SDK and game.
+Runs `run_scriptpos_ctx_replay.py --no-output` (which also runs the augmented mutation-probe suites
+on both builds), `run_mm3_initial_replay.py --no-output`, and `--check` runs of `run_flow_vectors.py`
+and `run_p3_eval_tags.py` on both SDK and game, plus `run_flow_sequences.py` and
+`run_p3_decoder_table.py` on SDK (`--check`) and game (`--game --check`).
 
-**Read-only replay scripts (usable standalone, never write `reverse/evidence/`):**
+**Replay scripts (never write `reverse/evidence/`, write `.work/results/` by default):**
 
 ```sh
 python3 reverse/scripts/run_scriptpos_ctx_replay.py
 python3 reverse/scripts/run_scriptpos_ctx_replay.py --build sdk
 python3 reverse/scripts/run_scriptpos_ctx_replay.py --game
-python3 reverse/scripts/run_mm3_initial_replay.py --sdk-exe /path/to/yu-ris.exe --game-exe game/euphoriaHD.exe
+python3 reverse/scripts/run_scriptpos_ctx_replay.py --no-output
+python3 reverse/scripts/run_mm3_initial_replay.py --no-output --sdk-exe /path/to/yu-ris.exe --game-exe game/euphoriaHD.exe
 ```
 
 `run_scriptpos_ctx_replay.py` accepts `--build {both,sdk,game}`, `--game`, `--sdk-exe`, `--game-exe`,
-`--check` (read-only), `--no-output` (skip writing the summary JSON to `reverse/.work/results/`), and
-`--allow-unverified-binary`. `run_mm3_initial_replay.py` accepts the same flags.
+`--check` (compatibility flag only — does not suppress writing its summary JSON), `--no-output` (skips
+writing the summary JSON to `reverse/.work/results/`), and `--allow-unverified-binary`.
+`run_mm3_initial_replay.py` accepts the same flags (`--check` likewise still writes `.work/results/`
+unless `--no-output` is given).
 
 ### 17.5 Running and updating evidence suites safely
 
-Evidence outputs are governed by `reverse/scripts/evidence_io.py`:
+Evidence outputs of migrated suites are governed by `reverse/scripts/evidence_io.py`:
 
 - **`--check` (read-only comparison):** computes the suite's result in memory and compares it through
-  `evidence_io.py` (`emit_json` / `emit_text` with `check_mode_enabled`) against
-  `reverse/evidence/<name>.json` (`emit_json`: JSON round-trip canonicalisation then leaf-by-leaf diff
-  with `1e-12` float tolerance; `emit_text`: full text equality) — or exits `1` immediately when the
-  reference file is missing. Prints `[OK] --check ...` and exits `0` on match, exits `1` on mismatch,
-  and writes no file under `reverse/evidence/`.
-- **Default run (no flags):** writes outputs to `reverse/.work/results/` (gitignored), never to
-  `reverse/evidence/`.
+  `evidence_io.py` against `reverse/evidence/<name>` (`emit_json`: JSON round-trip canonicalisation then
+  leaf-by-leaf diff with `1e-12` float tolerance; `emit_text`: full text equality; `check_mode_enabled`
+  disables check mode if `--write-evidence` or `--update` is also passed) — or exits `1` when the
+  reference file is missing or differs. Prints `[OK] --check ...` and exits `0` on match, and writes no
+  file when `emit_json`/`emit_text` is used (the two custom `--check` scripts also only compare).
+- **Default run (no flags) on the 9 default-routed `evidence_io` suites:** writes outputs to
+  `reverse/.work/results/` (gitignored), never to `reverse/evidence/`.
 - **`--write-evidence` or `--update`:** explicitly writes to `reverse/evidence/` (intentional evidence
   regeneration only; regenerate `reverse/SHA256SUMS` afterward and review `git diff`).
 
-**The 7 migrated `evidence_io.py` suites supporting `--check`** (both SDK and game):
-`run_flow_vectors.py`, `run_flow_sequences.py`, `run_p3_eval_tags.py`, `run_p3_decoder_table.py`,
-`run_p0_arg_ranges.py`, `run_p2_remaining_commands.py`, and `run_let_vectors.py`.
-`run_p3_decoder_table.py` needs `bootstrap.py` to have extracted `ysc.ybn` first. The read-only replay
-scripts `run_scriptpos_ctx_replay.py` and `run_mm3_initial_replay.py` also support `--check`.
+There are **71** `run_*.py` scripts in `reverse/scripts/`. Group them by actual write behavior, never
+by script name or by assuming `--check` means read-only:
 
-```sh
-python3 reverse/scripts/run_flow_vectors.py --check
-python3 reverse/scripts/run_flow_vectors.py --game --check
-python3 reverse/scripts/run_p3_decoder_table.py --check
-python3 reverse/scripts/run_p3_eval_tags.py --game --check
-```
+1. **9 `evidence_io` suites with default `.work/results/` output and read-only `--check`:**
+   `run_flow_vectors.py`, `run_flow_sequences.py`, `run_p3_eval_tags.py`, `run_p3_decoder_table.py`,
+   `run_p0_arg_ranges.py`, `run_p2_remaining_commands.py`, `run_let_vectors.py`,
+   `run_cgact_subregion_survey.py`, and `run_row_kernel_vectors.py`. (For these, bare `emit_json`/`emit_text`
+   calls also check `sys.argv` via `check_mode_enabled`, so `--check` works even without an explicit
+   `check=` argument.) `run_p3_decoder_table.py` needs `bootstrap.py` to have extracted `ysc.ybn` first.
 
-**Harness and consumer conventions (`[P]`):**
+   ```sh
+   python3 reverse/scripts/run_flow_vectors.py --check
+   python3 reverse/scripts/run_flow_vectors.py --game --check
+   python3 reverse/scripts/run_p3_decoder_table.py --check
+   python3 reverse/scripts/run_p3_eval_tags.py --game --check
+   ```
 
-- **x87 control word:** every Unicorn CPU created via `common.new_uc()` installs FPCW `0x027F` before engine
-  code runs (see `§15.7`); Unicorn's reset control word `0x0000` is a harness artifact.
-- **Rust consumers:** integration tests under `crates/*/tests/` (run with `cargo test -p <crate> --tests` or
-  `--test <target>`, not `--lib`) read committed evidence through `yu-test-support` (`evidence!`, `repo_str!`,
-  `repo_bytes!`). VM harness readers in `reverse/scripts/` include `uc_ystb.py`, `uc_ysv.py`, and `uc_ysl.py`.
+   Non-`run_*` script `expand_corpus_coverage.py` also ends with `emit_json(EVIDENCE_NAME, doc,
+   write_evidence=args.write_evidence)`: its final evidence write goes to `.work/results/` by default
+   and only to `reverse/evidence/` with `--write-evidence`, and `--check` is read-only on evidence
+   (`args.check` itself is unread in the script, but `sys.argv` carries `--check` to `emit_json`).
+   However, `expand_corpus_coverage.py` still writes corpus_coverage_expansion_plan.json to
+   `.work/results/` and runs full Unicorn executions on both builds.
+2. **2 `evidence_io` users that write `reverse/evidence/` by default (`--check` is read-only):**
+   `run_cgact_full_filter_vectors.py` and `run_cpu_blend_mode_tables.py` both branch on
+   `check_mode_enabled(sys.argv)`; without `--check` they write directly into `EVIDENCE_ROOT`
+   (`run_cpu_blend_mode_tables.py` writes `cpu_blend_mode_tables.{bin,json}`; `--write-evidence` forces
+   writing). `run_cgact_full_filter_vectors.py` also ignores `--update`/`--write-evidence` as a *switch
+   off* default evidence writes because its non-check path always writes `EVIDENCE_ROOT`.
+3. **2 replay scripts (`run_scriptpos_ctx_replay.py` and `run_mm3_initial_replay.py`):** never write
+   `reverse/evidence/`, but write summary JSON to `.work/results/` by default. Their `--check` flag is
+   accepted for compatibility and is not acted upon — only `--no-output` suppresses the `.work/results/`
+   summary file.
+4. **The remaining 58 `run_*.py` scripts are neither the 11 `evidence_io` users nor the 2 replay scripts**
+   (`9 + 2 + 2 + 58 = 71` in total):
+   - **48** write directly to `reverse/evidence/` (`EVIDENCE_ROOT`) on normal runs (inspect before running;
+     running them rewrites tracked `evidence/` files and requires regenerating `reverse/SHA256SUMS` if
+     anything changes). `run_cpu_blend_grid.py --check N` is especially misleading: it parses
+     `sys.argv[2]` as an internal sample-recheck count and still overwrites `cpu_blend_grid*.json`/`*.tsv`
+     in `reverse/evidence/`.
+   - **10** default to outputs outside `reverse/evidence/`: `run_vm_fingerprint_diff.py` and
+     `run_wine_suite.py` (write to `.work/results/` / `YURIS_RE_WORK` respectively, and to `reverse/claims/`
+     only with `--write-claims`), `run_p4_replay_oracle.py` (writes under `WORK_ROOT` unless `--evidence`
+     is passed, which switches its target to `EVIDENCE_ROOT`), `run_reference_frame_validator.py`
+     (temporary directory only), and the six VM oracle/task-loop scripts (`run_vm_boot_task_loop_oracle.py`,
+     `run_vm_timeline_oracle.py`, `run_vm_timeline_task_loop.py`, `run_vm_scenario_task_loop.py`,
+     `run_vm_scenario_task_loop_oracle.py`, `run_vm_scenario_prefix_oracle.py`) which write to their
+     `.work`/explicit output paths.
 
-The other **64** `run_*.py` scripts (there are **71** `run_*.py` files in `reverse/scripts/`, minus the 7
-`evidence_io` suites) are not part of the 7-suite `evidence_io` group, and they differ sharply in
-safety — do not assume `--check` or a script name means read-only:
-
-- **Never trust `--check` to mean read-only on unmigrated suites:**
-  `python3 reverse/scripts/run_cpu_blend_grid.py --check N` uses `--check N` only to set an internal
-  re-check sample count (`int(sys.argv[2])`) and then **overwrites** `cpu_blend_grid*.json` and
-  `cpu_blend_grid*.tsv` directly in `reverse/evidence/` (`EVIDENCE_ROOT`) — never pass it as a read-only
-  check. `run_cgact_full_filter_vectors.py` and `run_cpu_blend_mode_tables.py` use `evidence_io` and
-  write directly to `EVIDENCE_ROOT` by default, writing read-only only when `--check` is passed
-  (whereas `run_cgact_subregion_survey.py` and `run_row_kernel_vectors.py` use `evidence_io` and default
-  to `.work/results/`). All other older unmigrated suites that reference `common.EVIDENCE_ROOT` also
-  write straight into `reverse/evidence/` on every run — never run them just to read a value.
-- **Scripts in the 64 that default to `.work` or explicit output paths (do not touch `evidence/` by
-  default):** `run_cgact_subregion_survey.py`, `run_row_kernel_vectors.py` (both via `evidence_io`);
-  `run_scriptpos_ctx_replay.py` and `run_mm3_initial_replay.py` (read-only replay, summary in
-  `.work/results/` unless `--no-output`); `run_vm_fingerprint_diff.py` (reads `EVIDENCE_ROOT` reference
-  vectors, writes traces and `vm_fingerprint_diff.json` to `.work/results/`, `claims/` only with
-  `--write-claims`); `run_wine_suite.py` (writes under `YURIS_RE_WORK` default
-  `reverse/.work/wine-work/`, `claims/` only with `--write-claims`); `run_p4_replay_oracle.py` (writes to
-  `WORK_ROOT` unless `--evidence` is passed, which switches its target to `EVIDENCE_ROOT`); the VM oracle
-  and task-loop harnesses (`run_vm_boot_task_loop_oracle.py`, `run_vm_timeline_oracle.py`,
-  `run_vm_timeline_task_loop.py`, `run_vm_scenario_task_loop.py`, `run_vm_scenario_task_loop_oracle.py`,
-  and `run_vm_scenario_prefix_oracle.py` which requires and writes only to its `--port`/`--unicorn` inputs
-  and `--out`/`--flat` output paths); `run_reference_frame_validator.py` (self-test of
-  `check_reference_frames.validate` using a temporary directory only — never writes to `reverse/`). Always
-  inspect a script's `open`/`write_text`/`emit_*` target before running it on a clean checkout.
-
-Cross-oracle scripts `mutation_audit.py`, `verify_smt_equivalence.py`, `independent_recompute.py`,
-`audit_wine_image.py`, and `plan_rust_evidence_bindings.py` write full results under gitignored
-`reverse/.work/` by default (`plan_rust_evidence_bindings.py` writes its preview test to
-`--preview-dir`, default `reverse/.work/rust_binding_preview/evidence_plan_bindings.rs`, and creates that
-directory even in `--check` mode — so `--check` is read-only with respect to `claims/`, `crates/`, and
-`reverse/evidence/`, not with respect to `reverse/.work/`). `plan_rust_evidence_bindings.py` writes
-`reverse/claims/` with `--write-claims` or `--apply`, and **only** `--apply` additionally writes
+Cross-oracle scripts `mutation_audit.py`, `verify_smt_equivalence.py`, `independent_recompute.py`, and
+`audit_wine_image.py` write results under gitignored `reverse/.work/` by default and write
+`reverse/claims/` only with `--write-claims`. `plan_rust_evidence_bindings.py` writes its preview test to
+`--preview-dir` (default `reverse/.work/rust_binding_preview/evidence_plan_bindings.rs`) even in `--check`
+mode — so `--check` leaves `claims/`, `crates/`, and `reverse/evidence/` untouched, while creating that
+preview directory under `.work/`. `plan_rust_evidence_bindings.py` writes `reverse/claims/` with
+`--write-claims` or `--apply`, and **only** `--apply` additionally writes
 `crates/yu-gfx/tests/surface/evidence_plan_bindings.rs` and registers its `mod` line in
-`crates/yu-gfx/tests/surface/main.rs`. Note that on the current checkout
-`plan_rust_evidence_bindings.py --check` exits `1` (`stale`): `5a141520` added the
-`exact_compose_wgsl_parses_and_validates` consumer of `cpu_blend_mode_tables` in
-`crates/yu-render/tests/wgpu/engine_row_wgsl.rs` after the committed
-`claims/rust_test_binding_plan.json` was generated, so the plan item's consumer/test lists and
-`engine_row_wgsl.rs` hash differ from the committed snapshot even though the summary counts
-(`191`, `123`, `68`, `7`, `0` hand-copied/no-consumer) are unchanged (CI's `--fast` and `check_evidence_links.py`
-do not run `plan_rust_evidence_bindings.py --check`). Run `--apply` only when intentionally regenerating
-claims and the generated test file, then update `reverse/SHA256SUMS`.
-`expand_corpus_coverage.py` writes a new evidence file only with explicit `--write-evidence`.
-Among the newer evidence generators, `run_cgact_subregion_survey.py` writes to `.work/results/` by default
-and to `reverse/evidence/` only with `--write-evidence` (`--check` is read-only on `reverse/evidence/`);
-`run_cgact_full_filter_vectors.py` writes to `reverse/evidence/` by default (`--check` read-only, `--game`
-selects build); `run_cpu_blend_mode_tables.py` writes `cpu_blend_mode_tables.{bin,json}` by default unless
-`--check` is given (`--write-evidence` forces write); `run_row_kernel_vectors.py` writes
-`row_kernel_vectors[_game].json` via `emit_text` (so by default to `.work/results/` unless `--write-evidence`
-or `--update` is passed, and `--game` selects the game build).
+`crates/yu-gfx/tests/surface/main.rs`. `--check` exits `0` when `claims/evidence_links_audit.json`,
+`claims/rust_test_binding_plan.json`, and `evidence_plan_bindings.rs` all match freshly generated content
+(currently passing with 191 evidence stems and 7 generated tests), and exits `1` (`[FAIL] ... stale`)
+when any consumer/test reference list has drifted; refresh with `--write-claims` (claims only, when
+`evidence_plan_bindings.rs` is unchanged) or `--apply`, then regenerate `reverse/SHA256SUMS`. CI's
+`verify_doc_claims.py --fast` checks summary counts and SHA256SUMS, not `plan_rust_evidence_bindings.py
+--check`, so run that `--check` after changing evidence consumer tests.
 
 ### 17.6 What runs in pre-commit and public CI
 
@@ -441,7 +434,8 @@ Not every historical reverse-engineering input lives inside the two `.exe` files
   snapshot index, reachability, emergency, matrix, extent, transition2, and blend transition) and a
   non-existent `helpers/math3d.rs` path; those citations have been corrected to the current files
   (`crates/yu-engine/tests/engine/frame_skip.rs`, `crates/yu-gfx/tests/state/snapshot_index.rs`,
-  `crates/yu-render/tests/soft/imageop/{matrix,extent,blend_transition,transition2,reachability}.rs`,
+  `crates/yu-render/tests/soft/imageop/matrix.rs` and sibling `extent.rs`/`blend_transition.rs`/
+  `transition2.rs`/`reachability.rs` files under `crates/yu-render/tests/soft/imageop/`,
   `crates/yu-devtools/tests/normal_runtime_parity/emergency.rs`, and
   `crates/yu-vm/src/vm/handlers/media_info/math3d.rs`), and `math3d_project` now points to
   `media_info/math3d.rs`. Historical non-existent filenames are intentionally kept in plain text (not
@@ -449,10 +443,10 @@ Not every historical reverse-engineering input lives inside the two `.exe` files
   an extension in its file regex as a live file lookup. Current caveats of `check_doc_refs.py`
   (`reverse/scripts/check_doc_refs.py`):
   - It is **not** run by pre-commit or `verify_doc_claims.py` (`reverse/SHA256SUMS` tracks its hash, but
-    `--fast` does not invoke it). When `import pefile` fails (no `pefile` installed), `check_documents` raises
-    `UnboundLocalError: local variable 'work_root' referenced before assignment` because
-    `from paths import ... work_root ...` sits inside the `try` block that failed while
-    `work = work_root()` runs after the `except`.
+    `--fast` does not invoke it). Without `pefile` installed (or without the two `.exe` files), it prints
+    `address check skipped` and skips the PE address-span check while still checking file and symbol
+    references (`work_root`/`extracted_root` are imported from stdlib-only `paths.py` outside the
+    `try` block).
   - Each unique filename and symbol spawns `find`/`grep` subprocesses, so full runs are slow.
   - Without `--strict-paths` it falls back to basename search (`find <basename>`), so any `.rs` path
     string containing `/` that does not exist verbatim under the repo root, `reverse/`, `docs/`,
@@ -460,8 +454,10 @@ Not every historical reverse-engineering input lives inside the two `.exe` files
     exact `.rs` repo-relative paths (no `/` basenames fail strict mode) and `yu_*::...` symbols via
     `strict_rust_symbol_ok` (which looks in `<pkg>/src/<mods>.rs`, `<pkg>/src/<mods>/mod.rs`, or
     `<pkg>/src/lib.rs` for the leaf identifier — it does not follow `#[path]` re-export chains across
-    crates). Top-level `docs/*.md` without `--reverse` also scans `BUILD.md`, `GOAL-2.0.md`, etc. (the
-    removed `docs/REFACTOR-2.0.md` no longer exists in the repository).
+    crates, nor resolve `.wgsl` module paths). Non-strict symbol matching searches `*.rs` and `*.py`
+    files plus `crates/**/*.wgsl` shader sources (so `qw_body_step` and other production WGSL function
+    names resolve). Top-level `docs/*.md` without `--reverse` scans all top-level Markdown under `docs/`
+    (such as `BUILD.md`, `GOAL-2.0.md`, and `DEVELOPMENT.md`).
 - **Cross-oracle method boundaries:** Wine is not Microsoft Windows, whole-exe startup in bare Wine
   stops at in-engine error dialogs rather than first screen, and SMT proves integer/bit-vector models
   rather than x87 80-bit stack semantics — full details in `§17.10`.

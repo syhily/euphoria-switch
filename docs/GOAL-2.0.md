@@ -106,11 +106,14 @@ pipelines or move crates between layers:
 - **GPU Renderer**: consumes frozen versions and ordered composite work — local invalidation, batched
   encoding, final composition, readback, and post-completion reclamation — while the frame builder
   still resolves non-command-time `image_log`/`copy_log` entries into `CompositorFrame` ops until
-  single-path closeout (Ⅰ) finishes. Scene layer composition on both `soft` (`draw_image`) and `wgpu`
-  (`ExactComposer` compute pass) uses the exact integer row kernels in
-  `crates/yu-gfx/src/surface/engine_row.rs` and `engine_row_lib.wgsl`/`engine_row_dispatch.wgsl`, not
-  the legacy CPU `RowKernel` (`crates/yu-gfx/src/surface/kernels/row_kernel.rs`), which remains for
-  reference/tests only. The independent CPU reference model lives in tests.
+  single-path closeout (Ⅰ) finishes. Scene layer composition on `soft` (`draw_image`) runs the exact
+  integer row kernels in `crates/yu-gfx/src/surface/engine_row.rs` (`UnmaskedRowStream`/`MaskedRowStream`);
+  on `wgpu` (`ExactComposer` compute pass) it runs the qword kernels in
+  `exact_qword_kernels.wgsl`/`exact_compose_tail.wgsl` (concatenated into `OUT_DIR/exact_compose.wgsl`).
+  Both use `KernelBuild::Game` semantics, not the legacy CPU `RowKernel`
+  (`crates/yu-gfx/src/surface/kernels/row_kernel.rs`), which remains for reference/tests only (and
+  `engine_row_lib.wgsl`/`engine_row_dispatch.wgsl`, which are test-only row-vector reference WGSL). The
+  independent CPU reference model lives in tests.
 
 ## 4. Execution queue
 

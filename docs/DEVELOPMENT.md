@@ -9,8 +9,11 @@ the rustup proxies in `~/.cargo/bin` (a Homebrew Rust earlier in `PATH` shadows 
 lists `components = ["rust-src", "clippy"]` (without `rustfmt`), so if your local toolchain was installed
 from that file without rustfmt, add it once with
 `rustup component add rustfmt --toolchain nightly-2026-11-25` (CI's `host` job installs `rustfmt` explicitly
-via `rustup toolchain install ... --component rustfmt,clippy,rust-src`). Project comment rules are in
-`AGENTS.md` (code explains itself; comments only for external systems or machine directives).
+via `rustup toolchain install ... --component rustfmt,clippy,rust-src`). Project comment rules and file-write
+rules (never run parallel writes to
+one file or mix source edits with concurrent builds of that file) are in
+`AGENTS.md` (code explains itself; comments only for external systems or
+machine directives).
 
 ## Checks
 
@@ -121,7 +124,9 @@ split by responsibility (`cg/apply.rs`, `frame/order.rs`, `handlers/control/loop
 types from the crate that defines them (`yu_model`, `yu_format`, `yu_diag`) rather than through
 re-exports on `yu-vm` or `yu-engine`; within a crate, module files still re-export child items where that
 keeps call sites short (`pub use state::TextState` in `yu-model/src/text.rs`). Child modules avoid
-`use super::*` (only one occurrence remains in `src/`, prefer explicit or `super::name` imports). Per-format
+`use super::*` (zero occurrences remain under `crates/*/src/`, including `mod tests` — the former unit test
+in `yu-model/src/value/store.rs` now lives in `crates/yu-model/tests/value/fingerprint.rs`; prefer
+explicit or `super::name` imports). Per-format
 siblings sit under namespace modules (`crates/yu-format/src/script.rs`, `image.rs`, `movie.rs`,
 `save.rs`). Soft `src`/`tests` size guidelines (~450/~500 lines) exist but generated files such as
 `yu-backend-deko3d/src/ffi.rs` exceed them.
@@ -130,16 +135,16 @@ Keep `#[test]` code and `mod tests` out of `src/`. Normal and target dependencie
 `yu-*` crates form an acyclic layering (dev-dependencies are exempt; target-specific Horizon dependencies
 are included below):
 
-| Layer | Crates |
+| Layer | Crate and direct `yu-*` normal dependencies (target- or feature-gated ones noted; dev-dependencies omitted here except where noted) |
 | --- | --- |
-| 0 | `yu-diag` (`Diag` records), `yu-horizon` (Horizon / libnx OS bindings; `getrandom`/`libc` external deps only), `yu-shader` (GLSL generation and libuam bindings) |
-| 1 | `yu-backend-deko3d` (first-party wgpu-hal on deko3d; depends on `yu-shader`), `yu-font` (font loading/rasterization), `yu-format` (YU-RIS formats, text codecs, JSON) |
-| 2 | `yu-model` (value, expr, event, table, text, input, scriptpos, clock types; depends on `yu-diag` and `yu-format`), `yu-vfs` (archives, path lookup, encodings; depends on `yu-diag` and `yu-format`) |
-| 3 | `yu-gfx` (layer model and command semantics), `yu-save` (save data; depends on `yu-horizon` on Horizon), `yu-sound` (audio decode and mixing), `yu-test-support` (evidence readers and synthetic fixtures; depends on `yu-format`, `yu-model`, `yu-vfs`), `yu-translate` (translation tools; depends on `yu-format`, `yu-model`, `yu-vfs`) |
-| 4 | `yu-render` (soft and wgpu backends; depends on `yu-backend-deko3d` on Horizon, plus `yu-shader` with `backend-wgpu`), `yu-vm` (script VM and AOT, including the `yu-aot` and `aot-fixture` binaries; normal dependency on `yu-test-support`) |
-| 5 | `yu-engine` (boot, frame scheduling, scenario flow; depends on `yu-vm`, `yu-gfx`, `yu-render` with `backend-soft,backend-wgpu`, `yu-save`, `yu-sound`, `yu-font`, `yu-format`, `yu-vfs`, `yu-model`, `yu-diag`) |
-| 6 | `yu-export` (offline text/translation exporter; bins `yu-export` and `yu-unpack`; depends on `yu-engine`, `yu-vm`, `yu-vfs`, `yu-format`, `yu-model`), `yu-host` (Switch host: SDL window/events, presenter, audio, save wiring; depends on `yu-engine`, `yu-model`, `yu-render` with `backend-wgpu`, `yu-sound`, and `yu-horizon` on Horizon; bin `euphoria-switch` at `src/main.rs`) |
-| 7 | `yu-devtools` (host devtools and perf/smoke harnesses; depends on `yu-engine`, `yu-host`, `yu-render` with `backend-wgpu`, `yu-vm`, `yu-gfx` with `capture-probe`, `yu-format`, `yu-model`, `yu-vfs`) |
+| 0 | `yu-diag` (`Diag` records; none), `yu-horizon` (Horizon / libnx OS bindings; no `yu-*` deps, `getrandom`/`libc` only on Horizon), `yu-shader` (GLSL generation and libuam bindings; none) |
+| 1 | `yu-backend-deko3d` (`yu-shader`), `yu-font` (`yu-diag`), `yu-format` (`yu-diag`) |
+| 2 | `yu-model` (`yu-diag`, `yu-format`), `yu-vfs` (`yu-diag`, `yu-format`) |
+| 3 | `yu-gfx` (`yu-diag`, `yu-format`, `yu-model`), `yu-save` (`yu-diag`, `yu-format`, `yu-model`, plus `yu-horizon` on Horizon), `yu-sound` (`yu-diag`, `yu-model`), `yu-test-support` (`yu-format`, `yu-model`, `yu-vfs`), `yu-translate` (`yu-format`, `yu-model`, `yu-vfs`) |
+| 4 | `yu-render` (`yu-diag`, `yu-font`, `yu-format`, `yu-gfx`, `yu-vfs`, plus `yu-shader` via `backend-wgpu` and `yu-backend-deko3d` on Horizon; bins `shader-dksh`/`shader-dksh-check`), `yu-vm` (`yu-diag`, `yu-format`, `yu-model`, `yu-test-support`, `yu-vfs`; bins `yu-aot` and `aot-fixture`) |
+| 5 | `yu-engine` (`yu-diag`, `yu-font`, `yu-format`, `yu-gfx`, `yu-model`, `yu-render` with `backend-soft,backend-wgpu`, `yu-save`, `yu-sound`, `yu-vfs`, `yu-vm`) |
+| 6 | `yu-export` (`yu-engine`, `yu-format`, `yu-model`, `yu-vfs`, `yu-vm`; bins `yu-export` and `yu-unpack`), `yu-host` (`yu-engine`, `yu-model`, `yu-render` with `backend-wgpu`, `yu-sound`, plus `yu-horizon` on Horizon; bin `euphoria-switch` at `src/main.rs`) |
+| 7 | `yu-devtools` (`yu-engine`, `yu-format`, `yu-host`, `yu-model`, `yu-render` with `backend-wgpu`, `yu-vfs`, `yu-vm`; `yu-gfx` with `capture-probe` and `yu-test-support` are dev-dependencies) |
 
 The `shader-dksh` binary in `yu-render` (`shader-compiler` feature) compiles pipeline stages to DKSH via
 libuam and is run by `tools/uam/docker-build.sh` into `switch/shaders/`. The NSP build runs

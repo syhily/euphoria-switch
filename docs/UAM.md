@@ -40,14 +40,16 @@ Shader sources sit in `crates/yu-render/src/wgpu/shaders/`. Fourteen are standal
 `shaders.rs`/`shader_specs.rs` (`quad`, `transition_psc`, `transition_mask_normal`, `scale_psb`,
 `scale_psa`, `paint`, `lerp`, `transition`, `merge`, `composite`, `transform`, `resample`, `present`,
 `text_glyph`), plus one compute stage `"exact compose"` whose WGSL is concatenated by
-`crates/yu-render/build.rs` from four fragments in the same directory
-(`exact_compose_head.wgsl` + `engine_row_lib.wgsl` + `engine_row_dispatch.wgsl` +
-`exact_compose_tail.wgsl`) into `OUT_DIR/exact_compose.wgsl`, compiled with `naga` and run by the single
-entry point `exact_compose_main` (25 pipeline/fragment stages + `exact compose` + `text glyph` compute
-stages = 27 stages; `engine_row_dispatch.wgsl` is also included directly by
-`crates/yu-render/tests/wgpu/engine_row_wgsl.rs` for row-kernel tests). Regenerate after editing any of
-these `.wgsl` files, `crates/yu-render/build.rs`, `shader_specs.rs`, `crates/yu-shader/src/lib.rs` or
-`pipeline.rs`, the `naga` version, or `LIBUAM_COMMIT`.
+`crates/yu-render/build.rs` from three fragments in the same directory
+(`exact_compose_head.wgsl` + `exact_qword_kernels.wgsl` + `exact_compose_tail.wgsl`) into
+`OUT_DIR/exact_compose.wgsl`, compiled with `naga` and run by the single entry point `exact_compose_main`
+(25 pipeline/fragment stages + `exact compose` + `text glyph` compute stages = 27 stages).
+`engine_row_lib.wgsl` and `engine_row_dispatch.wgsl` are separate row-kernel reference fragments not
+linked into `exact_compose.wgsl`; they are concatenated after `engine_row_wgsl_test.wgsl` by
+`crates/yu-render/tests/wgpu/engine_row_wgsl.rs` for GPU row-kernel vector tests. Regenerate after editing
+any `.wgsl` file (including the three `exact_compose_*` and `exact_qword_kernels.wgsl` fragments),
+`crates/yu-render/build.rs`, `shader_specs.rs`,
+`crates/yu-shader/src/lib.rs` or `pipeline.rs`, the `naga` version, or `LIBUAM_COMMIT`.
 
 ## Regenerating the set
 
@@ -114,8 +116,10 @@ Install the NSP on a Switch and exercise, in order:
 Afterward inspect `sdmc:/switch/euphoria/error.txt` for `precompiled DKSH ... missing` (the message
 contains the 64-hex-character stage hash key, not the GLSL text). An absent `error.txt` and no crash mean
 every pipeline built during the run found its precompiled shader. For a missing hash, reproduce the same
-path with `./target/fast/shader-dksh-check switch/shaders` (or `cargo run --locked -p yu-render --features
-backend-wgpu --bin shader-dksh-check -- switch/shaders`) to identify the missing stage, check its
+path with `./target/release/shader-dksh-check switch/shaders` (matching the release binary built by
+`tools/build/build.sh`; `./target/debug/shader-dksh-check switch/shaders` also works right after running
+`cargo run --locked -p yu-render --features backend-wgpu --bin shader-dksh-check -- switch/shaders`, which
+builds into `target/debug/`) to identify the missing stage, check its
 `PipelineProgram` / `StageProgram` entry and override constants in
 `crates/yu-render/src/wgpu/shader_specs.rs`, rerun `./tools/uam/docker-build.sh`, and rebuild the NSP.
 

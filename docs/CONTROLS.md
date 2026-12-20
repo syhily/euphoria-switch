@@ -22,8 +22,13 @@ pointer (`crates/yu-host/src/input.rs`, `crates/yu-host/src/sdl/display.rs`,
 `Display::new` registers `SWITCH_CONTROLLER_MAPPING` (`crates/yu-host/src/sdl/display.rs`) to override
 devkitPro's Xbox-style controller mapping with printed Nintendo button labels. SDL then delivers logical
 `ControllerButton` values (`A=0, B=1, X=2, Y=3, Back=4, Start=6, LeftShoulder=9, RightShoulder=10`,
-`DPadUp..DPadRight=11..14`), which `pad_button_code` maps to internal input codes (`0, 1, 2, 3, 4, 6, 9,
-10, 11, 12, 13, 14` are handled; code `5`/`Guide` and triggers map to `0` and are ignored). Host actions
+`DPadUp..DPadRight=11..14`), which `pad_button_code` maps to internal input codes (`A=0→1` `MOUSE_L`,
+`B=1→2` `MOUSE_R`, `X=2→16` SaveMenu, `Y=3→17` LoadMenu, `Back=4→6` `KEY_ESC`, `Start=6→18` Config,
+`LeftShoulder=9→15` `KEY_CTRL`, `RightShoulder=10→19` QuickSave, and `DPadUp..DPadRight=11..14`→`7`–`10`
+`KEY_UP`/`KEY_DOWN`/`KEY_LEFT`/`KEY_RIGHT`). Codes `13` (touch/mouse left click), `14` (touch/mouse right
+click: `button_names(14)` = `["MOUSE_R", "KEY_ESC"]`) and `5` (`KEY_ESC` via `button_names(5)`) exist in
+`button_names`, while unmapped SDL buttons (Guide `5`, stick clicks, triggers `4`/`5` physical indices,
+etc.) return `0` from `pad_button_code` and are ignored. Host actions
 (`SaveMenu`/`LoadMenu`/`Config`/`QuickSave`/`CloseConfig`) call task labels via `Engine::call_task_at_label`
 instead of `set_input`; other buttons set the named inputs in `button_names`.
 
@@ -40,7 +45,7 @@ Hit testing uses the game cursor position, independent of the overlay artwork.
 ## Emergency screen
 
 Minus presses `KEY_ESC`. The script's camouflage branch is entered when
-`(@1067 == 1 && _KEY_ESC == 1) || _WINDOW_EXEC_MIN == 1` (`reverse/15-port-contracts-and-emergency-screen.md`,
+`(@1067 == 1 && _KEY_ESC == 1) || _WINDOW_EXEC_MIN == 1` (`docs/reverse/15-port-contracts-and-emergency-screen.md`,
 [`§13.1`](reverse/15-port-contracts-and-emergency-screen.md#131-emergency-camouflage-screen-verified-script-flow-and-port-mapping-c-p))
 and checks GSD setting `(1140, [115, 17])` (the ESC mode in game settings: `0` task-tray minimize,
 `1`–`3` built-in dummy picture, above `3` a random dummy picture). Opening the screen pauses sound, exits

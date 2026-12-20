@@ -1,7 +1,7 @@
 # Assessment: Removing `std` and Building a Runtime on libnx / aarch64-switch-rs
 
 Assessment date: 2026-12-16 (baseline paths and counts refreshed against the current workspace on
-2026-12-20; `no_std` recommendation unchanged).
+2026-12-21; `no_std` recommendation unchanged).
 
 ## 1. Conclusion
 
@@ -36,10 +36,11 @@ The Switch target today is:
   constructs its `wgpu::Instance` via `yu_backend_deko3d::into_wgpu_instance` in
   `crates/yu-render/src/wgpu/device/context.rs`; `pollster` 0.4 blocks on wgpu futures. `yu-shader` builds
   GLSL with `naga` (`glsl-out` in `yu-backend-deko3d`), and runtime pipeline stages load precompiled DKSH
-  from `romfs:/shaders/`.
+  from `romfs:/shaders/`. (`wgpu-hal` and `wgpu-types` set `default-features = false` in `yu-backend-deko3d`;
+  `wgpu` itself currently uses workspace default features.)
 
-Across `crates/*/src/` there are ~1,759 `std::` occurrences (1,455 when excluding the host-only
-`yu-translate` and `yu-devtools` crates, which can keep `std` on desktop; note the `aot` and `aot_fixture`
+Across `crates/*/src/` there are ~1,760 `std::` occurrences (1,456 when excluding the host-only
+`yu-translate` and `yu-devtools` crates, which can keep `std` on desktop; note the `aot.rs` and `aot_fixture.rs`
 bin targets under `yu-vm/src/bin/` also use `std::env`/`std::fs`). Runtime `std` capabilities that would
 need replacing on Switch:
 
@@ -60,9 +61,9 @@ Third-party `std` dependencies on Switch:
 | `wgpu` 31 / `wgpu-hal` 31 / `naga` 31 | GPU abstraction, GLSL generation, `yu-backend-deko3d` HAL | Crates are `#![no_std]`-capable in upstream builds; `yu-render` enables `backend-wgpu` (pulling `wgpu`, `naga` `wgsl-in`, `pollster`, `bytemuck`) and `yu-backend-deko3d` uses `naga` `glsl-out` | Disable default `std`/desktop features, verify `wgpu-core`/`wgpu-hal` `no_std` combination with `yu-backend-deko3d` and `yu-shader`'s `naga` GLSL output |
 | `pollster` 0.4 | Blocking wgpu futures in `yu-render` (`device/context.rs`, `device.rs`, `exact_compose.rs`, `text_gpu.rs`) | Uses `std` | Small: write a small `block_on` |
 | `image` 0.25 (`bmp`, `gif`, `jpeg`, `webp`) and `rusty_png` 0.3 | Image decoding in `yu-render` (`rusty_png` is also a `build-dependency` of `yu-host` for pointer baking) | Uses `std` (host `build-dependency` can keep `std`) | Medium–large: pure-Rust `no_std` decoders or keep behind an FFI boundary |
-| `freetype-rs` 0.38 + C FreeType, `fontdb` 0.24 | Font loading and rasterization in `yu-font` (`fontdb` also used in `yu-engine`) | `fontdb` uses `std`/`fs`; FreeType is a C library | Medium–large: pure-Rust rasterizer or keep FreeType behind FFI; replace `fontdb` with `ttf-parser` index (`ttf-parser` already supports `no_std`) |
+| `freetype-rs` 0.38 + C FreeType, `fontdb` 0.24 | Font loading and rasterization in `yu-font` (`fontdb` is a direct dependency of `yu-font` only (`yu-engine` reaches it via `yu-font`; the name only appears in `yu-engine` log strings)) | `fontdb` uses `std`/`fs`; FreeType is a C library | Medium–large: pure-Rust rasterizer or keep FreeType behind FFI; replace `fontdb` with `ttf-parser` index (`ttf-parser` already supports `no_std`) |
 | `hound`, `lewton`, `opus-pure` | WAV / Vorbis / Opus decoding in `yu-sound` | Use `std::io` | Medium: hand-write WAV; fork or replace Vorbis/Opus for `no_std` |
-| `southstar-codecs` 1.0.5 (`plmpeg`) | PLM video decoding in `crates/yu-engine/src/movie/plm.rs` and `plm/decode.rs` | Uses `std` | Medium: fork or FFI boundary |
+| `southstar-codecs` (manifest `1.0.5`, locked `1.0.12` in `Cargo.lock`; `plmpeg`) | PLM video decoding in `crates/yu-engine/src/movie/plm.rs` and `plm/decode.rs` | Uses `std` | Medium: fork or FFI boundary |
 | `flate2` (C zlib) | YPF decompression (`yu-vfs`), save blocks and YCG (`yu-format`) | Needs C FFI or `no_std` backend | Small–medium: C zlib FFI works in B2; `miniz_oxide` backend in B1 |
 | `time` 0.3 (`local-offset`) | `crates/yu-engine/src/host_clock.rs` and `yu-vm` `sysvar/time.rs` local clock fields | Local offset feature needs `std`/libc | Small: newlib `localtime_r` or Horizon RTC/settings services |
 | `parking_lot` | Locks inside `yu-backend-deko3d` | Depends on `std` | Small: platform locks or `spin`/`lock_api` |

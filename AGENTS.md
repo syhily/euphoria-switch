@@ -46,3 +46,27 @@ If a comment hides a genuine surprise in our code, prefer a clearer name,
 extracted variable, or type over keeping the comment. Only reshape code when it
 is a trivial, local change; otherwise delete the comment and mention the
 surprise in the report.
+
+## File writes and parallel tool calls
+
+Mutate files sequentially. Never issue two calls in the same response that
+write to the same file, and never pair an Edit/Write to a file with a Bash
+command (build, test, script) that reads or compiles that file — parallel
+tool calls run concurrently and read partially-applied or stale state. Avoid
+running multiple `cargo` invocations in parallel at all (they contend on the
+build lock and slow each other down).
+
+Rules:
+
+- Edits to one file go in separate turns (or a single script that applies
+  all of that file's changes at once and finishes before compiling/testing).
+- Prefer `Edit` with a unique `old_string` after reading the current text;
+  when a Python script rewrites a file, write it once and do not run another
+  write to the same path in parallel.
+- Keep edits to code you are actively changing separate from concurrent
+  benchmark/experiment scripts. Never overwrite a source file with content
+  fetched from elsewhere (toolchain library sources, generated output)
+  without verifying the destination path.
+- After any `Edit`, `Write`, or scripted rewrite, finish all writes to
+  affected files before invoking `cargo build`/`cargo test`/`cargo fmt`
+  or formatters/linters on them.

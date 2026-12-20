@@ -176,11 +176,13 @@ def check_documents(docs, strict_paths=False):
         "SetVertexDeclaration",
         "UpdateSurface",
     }
+    from paths import extracted_root, work_root
+
     spans = []
     try:
         import pefile
 
-        from paths import game_exe_path, sdk_exe_path, work_root, extracted_root
+        from paths import game_exe_path, sdk_exe_path
 
         for exe in (sdk_exe_path(verify=False), game_exe_path(verify=False)):
             if exe.is_file():
@@ -195,10 +197,7 @@ def check_documents(docs, strict_paths=False):
                 ]
     except Exception as e:
         print(f"address check skipped: {e}")
-    work = work_root()
-    from paths import extracted_root
-
-    extracted = extracted_root(work)
+    extracted = extracted_root(work_root())
     for doc_path in docs:
         doc = doc_path.read_text(encoding="utf-8")
         doc_bad = []
@@ -252,6 +251,7 @@ def check_documents(docs, strict_paths=False):
             if not (
                 find_symbol(leaf)
                 or find_symbol(leaf, "--include=*.py", SEARCH[1])
+                or find_symbol(leaf, "--include=*.wgsl", SEARCH[0])
                 or find_symbol(leaf, where=str(REPO / "third_party"))
             ):
                 doc_bad.append(f"symbol {sym}")

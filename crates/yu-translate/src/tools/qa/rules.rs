@@ -5,7 +5,6 @@ use anyhow::ensure;
 use crate::review::field;
 use crate::review::key;
 use crate::tools::Project;
-use crate::tools::flag;
 use crate::tools::gate;
 use crate::tools::get;
 use crate::tools::option;
@@ -14,16 +13,10 @@ use crate::tools::read;
 use crate::tools::val;
 
 pub(crate) fn rules(p: &Project, mut args: Vec<String>) -> Result<i32> {
-    if args
-        .iter()
-        .any(|s| matches!(s.as_str(), "--strict" | "--staged" | "--diff"))
-    {
-        return gate::run(p, args);
-    }
-    let docs = p.documents()?;
-    let catalog = &docs.catalog;
     if let Some(k) = option(&mut args, "--explain")? {
         ensure!(args.is_empty(), "rules --explain KEY");
+        let docs = p.documents()?;
+        let catalog = &docs.catalog;
         let mut c = p.all()?;
         for group in ["choices", "literals"] {
             c.text.extend(read(&p.group(group, ""))?);
@@ -68,15 +61,10 @@ pub(crate) fn rules(p: &Project, mut args: Vec<String>) -> Result<i32> {
         }
         return Ok(0);
     }
-    let query = option(&mut args, "--related")?;
-    let check = flag(&mut args, "--check");
-    ensure!(
-        args.is_empty() && !(check && query.is_some()),
-        "rules [--check | --related JAPANESE]"
-    );
-    let corpus = p.all()?;
-    if let Some(q) = query {
-        ensure!(!q.trim().is_empty(), "Japanese text cannot be empty");
+    if let Some(q) = option(&mut args, "--related")? {
+        ensure!(!q.trim().is_empty() && args.is_empty(), "rules --related JAPANESE");
+        let catalog = &p.documents()?.catalog;
+        let corpus = p.all()?;
         let groups = catalog.query_groups(&q);
         let mut count = 0;
         for row in &corpus.text {
@@ -101,22 +89,35 @@ pub(crate) fn rules(p: &Project, mut args: Vec<String>) -> Result<i32> {
             count += 1;
         }
         println!("related translations: {count}");
-    } else {
-        docs.check_samples(&corpus.text)?;
-        println!("{}", docs.scene_summary());
-        catalog.audit(&corpus.jp)?;
-        let mut choices = read(&p.group("choices", ""))?;
-        let literals = read(&p.group("literals", ""))?;
-        let mismatches = docs.contract.bindings.mismatches(&choices, &literals);
-        ensure!(
-            mismatches.is_empty(),
-            "option and match-point translations mismatch: {mismatches:?}"
-        );
-        choices.extend(literals);
-        choices.extend(read(&p.group("characters", ""))?);
-        docs.audit(&corpus.text, &corpus.jp, &choices)?;
-        let (examples, addresses) = reports(&docs, &corpus);
-        print!("{examples}{addresses}");
+        return Ok(0);
     }
+    if args
+        .iter()
+        .any(|s| matches!(s.as_str(), "--check" | "--strict" | "--staged" | "--diff"))
+    {
+        return gate::run(p, args);
+    }
+    ensure!(
+        args.is_empty(),
+        "rules [--check [--strict] [--staged] | --diff REV [--staged]]"
+    );
+    let docs = p.documents()?;
+    let catalog = &docs.catalog;
+    let corpus = p.all()?;
+    docs.check_samples(&corpus.text)?;
+    println!("{}", docs.scene_summary());
+    catalog.audit(&corpus.jp)?;
+    let mut choices = read(&p.group("choices", ""))?;
+    let literals = read(&p.group("literals", ""))?;
+    let mismatches = docs.contract.bindings.mismatches(&choices, &literals);
+    ensure!(
+        mismatches.is_empty(),
+        "option and match-point translations mismatch: {mismatches:?}"
+    );
+    choices.extend(literals);
+    choices.extend(read(&p.group("characters", ""))?);
+    docs.audit(&corpus.text, &corpus.jp, &choices)?;
+    let (examples, addresses) = reports(&docs, &corpus);
+    print!("{examples}{addresses}");
     Ok(0)
 }
