@@ -268,6 +268,9 @@ impl GpuRunner {
 
 #[test]
 fn wgsl_engine_row_matches_recorded_vectors_on_gpu() {
+    if !yu_render::wgpu::gpu_adapter_available() {
+        return;
+    }
     let wgsl = format!(
         "{}\n{}\n{}",
         include_str!("engine_row_wgsl_test.wgsl"),

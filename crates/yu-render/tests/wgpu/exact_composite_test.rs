@@ -572,6 +572,9 @@ fn pseudo_rng(state: &mut u32) -> u32 {
 
 #[test]
 fn wgpu_exact_compositor_matches_soft_draw_image_pixel_for_pixel() {
+    if !yu_render::wgpu::gpu_adapter_available() {
+        return;
+    }
     let gpu = ExactGpu::new();
     let mut rng = 0x1234_5678u32;
 

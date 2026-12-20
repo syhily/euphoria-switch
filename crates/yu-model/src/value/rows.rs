@@ -52,7 +52,6 @@ impl VariableStore {
         self.mark_dirty_id(VarRef::new(crate::value::VarSpace::At, ids[1]));
         self.mark_dirty_id(VarRef::new(crate::value::VarSpace::At, ids[2]));
         self.mark_dirty_id(VarRef::new(crate::value::VarSpace::Dollar, ids[3]));
-        self.mark_dirty_id(VarRef::new(crate::value::VarSpace::At, row));
         self.generation = self.generation.wrapping_add(4 * rows as u64);
         true
     }
