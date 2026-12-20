@@ -3,5 +3,5 @@
 {"codec": "cp932", "key": "word:s306:pc8", "line": 3, "pc": 8, "script_id": 306, "source": "word", "translation": "合成声：“‘解锁者’与‘钥匙孔’，请从主房间移动至对应房间。”", "unit": 2}
 {"codec": "cp932", "key": "word:s306:pc11", "line": 4, "pc": 11, "script_id": 306, "source": "word", "translation": "合成声：“门即将打开。解除锁定。”", "unit": 3}
 {"codec": "cp932", "key": "word:s306:pc14", "line": 5, "pc": 14, "script_id": 306, "source": "word", "translation": "门开了。", "unit": 4}
-{"codec": "cp932", "key": "word:s306:pc16", "line": 6, "pc": 16, "script_id": 306, "source": "word", "translation": "怀着按捺不住的心情，我握住白夜同学的手，", "unit": 5}
-{"codec": "cp932", "key": "word:s306:pc18", "line": 6, "pc": 18, "script_id": 306, "source": "word", "translation": "快步走向房间。", "unit": 6}
+{"codec": "cp932", "key": "word:s306:pc16", "line": 6, "pc": 16, "script_id": 306, "source": "word", "translation": "我心急得很，拉起白夜同学的手，", "unit": 5}
+{"codec": "cp932", "key": "word:s306:pc18", "line": 6, "pc": 18, "script_id": 306, "source": "word", "translation": "快步往房间走去。", "unit": 6}
