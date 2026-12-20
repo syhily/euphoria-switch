@@ -247,24 +247,7 @@ pub fn block(ops: &[Op], exprs: &[ExprOp], pc: usize) -> Vec<Statement> {
             break;
         }
         let Some(stmt) = lower(op, exprs) else { break };
-        let end = !matches!(
-            stmt.sink,
-            Sink::Declare(..)
-                | Sink::Assign(..)
-                | Sink::Array(..)
-                | Sink::StrArray { .. }
-                | Sink::Shift(..)
-                | Sink::DeclareFloat(..)
-                | Sink::StrLit { .. }
-                | Sink::StrVar { .. }
-                | Sink::Noop
-                | Sink::ElseAlways
-                | Sink::StrParts { .. }
-                | Sink::Cg { .. }
-                | Sink::CgAct(_)
-                | Sink::VarInfo(_)
-                | Sink::EndIf
-        );
+        let end = !stmt.sink.advances_pc_implicitly();
         out.push(stmt);
         if end {
             break;

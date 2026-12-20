@@ -224,24 +224,7 @@ Sink::Noop => Ok(()),
             Sink::Return(start, len) => writeln!(out, "ret(vm,st,{id},{start},{len})?;"),
         }
         .unwrap();
-        if matches!(
-            stmt.sink,
-            Sink::Declare(..)
-                | Sink::Assign(..)
-                | Sink::Array(..)
-                | Sink::StrArray { .. }
-                | Sink::Shift(..)
-                | Sink::DeclareFloat(..)
-                | Sink::StrLit { .. }
-                | Sink::StrVar { .. }
-                | Sink::Noop
-                | Sink::ElseAlways
-                | Sink::StrParts { .. }
-                | Sink::Cg { .. }
-                | Sink::CgAct(_)
-                | Sink::VarInfo(_)
-                | Sink::EndIf
-        ) {
+        if stmt.sink.advances_pc_implicitly() {
             writeln!(out, "st.pc={};", here + 1).unwrap();
         }
         if i > 0 {

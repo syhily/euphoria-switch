@@ -215,6 +215,30 @@ pub enum Sink {
     Return(u32, u8),
 }
 
+impl Sink {
+    #[inline]
+    pub fn advances_pc_implicitly(&self) -> bool {
+        matches!(
+            self,
+            Self::Declare(..)
+                | Self::Assign(..)
+                | Self::Array(..)
+                | Self::StrArray { .. }
+                | Self::Shift(..)
+                | Self::DeclareFloat(..)
+                | Self::StrLit { .. }
+                | Self::StrVar { .. }
+                | Self::Noop
+                | Self::ElseAlways
+                | Self::StrParts { .. }
+                | Self::Cg { .. }
+                | Self::CgAct(_)
+                | Self::VarInfo(_)
+                | Self::EndIf
+        )
+    }
+}
+
 #[cfg(yu_aot)]
 pub type Native = fn(&mut Vm, &mut ExecState) -> Option<()>;
 #[cfg(yu_aot)]

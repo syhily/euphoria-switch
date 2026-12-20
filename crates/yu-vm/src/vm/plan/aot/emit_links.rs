@@ -64,21 +64,7 @@ pub fn emit_links(
                     targets.extend(sites.iter().copied());
                 }
             }
-            Sink::Declare(..)
-            | Sink::Assign(..)
-            | Sink::Array(..)
-            | Sink::StrArray { .. }
-            | Sink::Shift(..)
-            | Sink::DeclareFloat(..)
-            | Sink::StrLit { .. }
-            | Sink::StrVar { .. }
-            | Sink::Noop
-            | Sink::ElseAlways
-            | Sink::StrParts { .. }
-            | Sink::Cg { .. }
-            | Sink::CgAct(_)
-            | Sink::VarInfo(_)
-            | Sink::EndIf => {}
+            _ if last.sink.advances_pc_implicitly() => {}
             _ => targets.clear(),
         }
         targets.dedup();
