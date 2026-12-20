@@ -213,6 +213,17 @@ pub enum PixelStorage {
 }
 
 impl PixelStorage {
+    pub(crate) fn storage_identity(&self) -> usize {
+        match self {
+            Self::Ready(r) => Rc::as_ptr(r) as usize,
+            Self::Composite(op) => Rc::as_ptr(op) as usize,
+        }
+    }
+
+    pub(crate) fn same_storage(&self, other: &Self) -> bool {
+        self.same_version(other)
+    }
+
     fn same_version(&self, other: &Self) -> bool {
         match (self, other) {
             (Self::Ready(a), Self::Ready(b)) => Rc::ptr_eq(a, b),

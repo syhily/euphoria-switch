@@ -29,7 +29,7 @@ pub struct TextureCache {
     pub(super) solid_id: Option<u64>,
 
     pub(super) solid_fills: BTreeMap<[u8; 4], u64>,
-    pub(super) frozen_assets: BTreeMap<(Vec<u8>, u64), FrozenEntry>,
+    pub(super) frozen_assets: BTreeMap<usize, FrozenEntry>,
     pub(super) frozen_clock: u64,
 
     pub total_upload_bytes: u64,

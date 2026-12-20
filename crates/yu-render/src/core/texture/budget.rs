@@ -31,14 +31,6 @@ impl TextureStore {
         self.resident_assets.clone()
     }
 
-    #[cfg(feature = "backend-wgpu")]
-    pub(crate) fn is_current(&self, asset: &yu_gfx::FrozenAsset) -> bool {
-        self.cache
-            .get(&asset.key)
-            .and_then(|entry| entry.cached.result.as_ref().ok())
-            .is_some_and(|pixels| std::rc::Rc::ptr_eq(pixels, asset.pixels()))
-    }
-
     pub(super) fn insert_cached(&mut self, key: CacheKey, cached: Cached) {
         match &cached.result {
             Ok(pixels) => self.resident_assets.publish(key.clone(), pixels),

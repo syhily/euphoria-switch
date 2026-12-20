@@ -32,10 +32,10 @@ pub type GpuTexture = TexRef;
 
 const MOVIE_SLOTS: usize = 4;
 
-const FROZEN_CACHE_CAP: usize = 8;
+const FROZEN_CACHE_CAP: usize = 48;
 
 struct FrozenEntry {
-    pixels: Rc<yu_gfx::surface::Texture>,
+    source: yu_gfx::FrozenAsset,
     texture: Rc<GpuTexture>,
     used: u64,
 }

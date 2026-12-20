@@ -77,7 +77,6 @@ impl WgpuRenderer {
             &self.ctx,
             frame,
             &reads,
-            &mut self.textures,
             FrozenPrepareCaches {
                 gpu: &mut self.gpu_textures,
                 pipelines: &mut self.pipelines,

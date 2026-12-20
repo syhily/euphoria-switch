@@ -12,29 +12,17 @@ use crate::wgpu::textures::MovieSlot;
 use crate::wgpu::textures::cache::TextureCache;
 
 impl TextureCache {
-    pub(crate) fn frozen_asset(
-        &mut self,
-        ctx: &GpuContext,
-        store: &mut TextureStore,
-        asset: &yu_gfx::FrozenAsset,
-    ) -> Result<Rc<TexRef>, Diag> {
-        if store.is_current(asset) {
-            let id = self.ensure_asset(ctx, store, &asset.key)?;
-            return Ok(self.shared(id).expect("resident texture"));
-        }
-        let pixels = asset.pixels();
-        let hash = crate::core::content_hash_rgba(pixels.width, pixels.height, &pixels.rgba);
-        let key = (asset.key.to_vec(), hash);
+    pub(crate) fn frozen_asset(&mut self, ctx: &GpuContext, asset: &yu_gfx::FrozenAsset) -> Result<Rc<TexRef>, Diag> {
+        let key = asset.storage_identity();
         self.frozen_clock = self.frozen_clock.saturating_add(1);
         let used = self.frozen_clock;
         if let Some(entry) = self.frozen_assets.get_mut(&key)
-            && entry.pixels.width == pixels.width
-            && entry.pixels.height == pixels.height
-            && entry.pixels.rgba == pixels.rgba
+            && entry.source.shares_storage_with(asset)
         {
             entry.used = used;
             return Ok(Rc::clone(&entry.texture));
         }
+        let pixels = asset.pixels();
         let started = std::time::Instant::now();
         let id = self.upload(ctx, pixels.width, pixels.height, &pixels.rgba, "frozen asset")?;
         self.asset_upload_us = self
@@ -47,7 +35,7 @@ impl TextureCache {
                 .frozen_assets
                 .iter()
                 .min_by_key(|(_, entry)| entry.used)
-                .map(|(key, _)| key.clone());
+                .map(|(&k, _)| k);
             if let Some(oldest) = oldest {
                 self.frozen_assets.remove(&oldest);
             }
@@ -55,7 +43,7 @@ impl TextureCache {
         self.frozen_assets.insert(
             key,
             FrozenEntry {
-                pixels: Rc::clone(pixels),
+                source: asset.clone(),
                 texture: Rc::clone(&texture),
                 used,
             },

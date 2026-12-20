@@ -6,7 +6,6 @@ use yu_diag::Diag;
 use yu_gfx::CompositorFrame;
 use yu_gfx::CopyId;
 
-use crate::core::TextureStore;
 use crate::wgpu::device::GpuContext;
 use crate::wgpu::passes::FramePlan;
 use crate::wgpu::passes::PaintCmd;
@@ -35,7 +34,6 @@ pub(in crate::wgpu) fn prepare_frozen(
     ctx: &GpuContext,
     frame: &CompositorFrame,
     reads: &PlanReads,
-    store: &mut TextureStore,
     params: FrozenPrepareCaches<'_>,
     prepared: &mut Vec<(CopyId, Rc<TexRef>)>,
 ) -> Result<FramePlan, Diag> {
@@ -78,10 +76,10 @@ pub(in crate::wgpu) fn prepare_frozen(
         }
         let fill = match surface {
             yu_gfx::FrozenSurface::Asset(asset) => {
-                let source = match sources.entry(Rc::as_ptr(asset.pixels())) {
+                let source = match sources.entry(asset.storage_identity()) {
                     std::collections::hash_map::Entry::Occupied(entry) => Rc::clone(entry.get()),
                     std::collections::hash_map::Entry::Vacant(entry) => {
-                        Rc::clone(entry.insert(gpu.frozen_asset(ctx, store, asset)?))
+                        Rc::clone(entry.insert(gpu.frozen_asset(ctx, asset)?))
                     }
                 };
                 if asset.is_full() {
