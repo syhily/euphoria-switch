@@ -60,9 +60,9 @@ impl TaskExecutor for Vm {
                     .op_at_fast(st.script_id, st.pc)
                     .is_some_and(|op| matches!(op.plan, crate::vm::plan::Plan::Native(_)))
             {
-                let blocks = self.run_native_chain(&mut st);
-                ran += blocks;
-                if blocks != 0 && !self.pending_effects.is_empty() {
+                let (blocks, inline_ran) = self.run_native_chain(&mut st);
+                ran += blocks + inline_ran;
+                if (blocks != 0 || inline_ran != 0) && !self.pending_effects.is_empty() {
                     last_site = (self.cur_script, self.cur_pc);
                     break Ok(StepOutcome::Continue);
                 }

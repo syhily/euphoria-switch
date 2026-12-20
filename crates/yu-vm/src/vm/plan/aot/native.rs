@@ -18,7 +18,7 @@ use crate::vm::plan::aot::Runtime;
 #[cfg(yu_aot)]
 impl Vm {
     #[inline]
-    pub(crate) fn run_native_chain(&mut self, st: &mut ExecState) -> usize {
+    pub(crate) fn run_native_chain(&mut self, st: &mut ExecState) -> (usize, usize) {
         if let Some(mut profile) = self.native_profile.take() {
             let blocks = self.native_chain(st, Some(&mut profile));
             self.native_profile = Some(profile);
@@ -33,7 +33,7 @@ impl Vm {
         &mut self,
         st: &mut ExecState,
         mut profile: Option<&mut crate::vm::NativeProfile>,
-    ) -> usize {
+    ) -> (usize, usize) {
         debug_assert!(self.fused_commands.is_some());
         let before = self.command_hits.total;
         let mut chain = Chain {
@@ -41,6 +41,7 @@ impl Vm {
             ..Chain::default()
         };
         let mut indirect = 0u64;
+        let mut inline_planned = 0usize;
         let exit = loop {
             let (script, pc) = (st.script_id, st.pc);
             let Some(Some(table)) = self.compiled.get(script as usize) else {
@@ -50,10 +51,39 @@ impl Vm {
                 break "outside_script";
             };
             let Plan::Native(index) = op.plan else {
-                break match op.plan {
-                    Plan::Generic => "handler",
-                    _ => "planned",
+                let entry = *op;
+                let simple = matches!(
+                    entry.plan,
+                    Plan::Noop | Plan::ElseAlways | Plan::IfEnd | Plan::LetScalar { .. } | Plan::LetArray { .. }
+                );
+                if !simple || self.command_limit.is_some_and(|limit| self.command_hits.total >= limit) {
+                    break match entry.plan {
+                        Plan::Generic => "handler",
+                        _ => "planned",
+                    };
+                }
+                let var_ok = match entry.plan {
+                    Plan::LetScalar { var, .. } | Plan::LetArray { var, .. } => {
+                        var.space == yu_model::value::VarSpace::At
+                    }
+                    _ => true,
                 };
+                if !var_ok {
+                    break "planned";
+                }
+                st.pc = pc.wrapping_add(1);
+                match self.run_op(st, script, pc, entry) {
+                    Ok(Some(crate::task::StepOutcome::Continue)) if self.pending_effects.is_empty() => {
+                        self.command_hits.add(entry.opcode, 1);
+                        inline_planned += 1;
+                        continue;
+                    }
+                    _ => {
+                        st.script_id = script;
+                        st.pc = pc;
+                        break "planned_inline";
+                    }
+                }
             };
             let opcode = op.opcode;
             indirect += 1;
@@ -79,11 +109,12 @@ impl Vm {
                 *p.lengths.entry(blocks).or_default() += 1;
                 *p.exits.entry(((st.script_id, st.pc), exit)).or_default() += 1;
             }
-            self.aot_stats.native += self.command_hits.total - before;
+            self.aot_stats.native += (self.command_hits.total - before) - inline_planned as u64;
             self.aot_stats.native_blocks += blocks as u64;
             self.aot_stats.native_chains += 1;
         }
-        blocks
+        self.aot_stats.archived += inline_planned as u64;
+        (blocks, inline_planned)
     }
 
     pub(crate) fn bound_runtime(&self, id: u32, opcode: u8) -> Option<Runtime> {
