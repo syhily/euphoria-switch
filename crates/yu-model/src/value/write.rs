@@ -48,6 +48,76 @@ impl VariableStore {
     }
 
     #[inline]
+    pub fn write_array_1d_int_op(&mut self, r: VarRef, idx: i64, op: u8, rhs: i64) -> bool {
+        let Some(slot) = self.cell_mut(r) else {
+            return false;
+        };
+        if slot.ty != ElemType::Int {
+            return false;
+        }
+        let [dim] = slot.dims.as_slice() else {
+            return false;
+        };
+        let u = idx as usize;
+        if idx < 0 || u >= *dim {
+            return false;
+        }
+        let SlotData::Int(values) = &mut slot.storage else {
+            return false;
+        };
+        let Some(cell) = values.get_mut(u) else {
+            return false;
+        };
+        let next = if op == 0 {
+            rhs
+        } else {
+            let Some(v) = int_compound_op(op, *cell, rhs) else {
+                return false;
+            };
+            v
+        };
+        *cell = next;
+        slot.note_write(u + 1);
+        self.bump();
+        true
+    }
+
+    #[inline]
+    pub fn write_array_2d_int_op(&mut self, r: VarRef, i0: i64, i1: i64, op: u8, rhs: i64) -> bool {
+        let Some(slot) = self.cell_mut(r) else {
+            return false;
+        };
+        if slot.ty != ElemType::Int {
+            return false;
+        }
+        let [d0, d1] = slot.dims.as_slice() else {
+            return false;
+        };
+        let (u0, u1) = (i0 as usize, i1 as usize);
+        if i0 < 0 || i1 < 0 || u0 >= *d0 || u1 >= *d1 {
+            return false;
+        }
+        let flat = u0 * *d1 + u1;
+        let SlotData::Int(values) = &mut slot.storage else {
+            return false;
+        };
+        let Some(cell) = values.get_mut(flat) else {
+            return false;
+        };
+        let next = if op == 0 {
+            rhs
+        } else {
+            let Some(v) = int_compound_op(op, *cell, rhs) else {
+                return false;
+            };
+            v
+        };
+        *cell = next;
+        slot.note_write(flat + 1);
+        self.bump();
+        true
+    }
+
     pub fn write_array_int_op(&mut self, r: VarRef, indices: &[i64], op: u8, rhs: i64) -> bool {
         let Some(slot) = self.cell_mut(r) else {
             return false;

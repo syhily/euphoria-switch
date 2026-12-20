@@ -138,14 +138,14 @@ impl VarSlot {
         if matches!(self.storage, SlotData::ScalarInt(_)) {
             return;
         }
-        let last = match &self.storage {
-            SlotData::Int(v) => v.iter().rposition(|&x| x != 0),
-            SlotData::Float(v) => v.iter().rposition(|x| x.to_bits() != 0),
-            SlotData::Str(v) => v.iter().rposition(|x| !x.is_empty()),
-            SlotData::ScalarInt(_) => unreachable!(),
-        };
         let end = match self.shift_end {
             ShiftEnd::Uninitialized => {
+                let last = match &self.storage {
+                    SlotData::Int(v) => v.iter().rposition(|&x| x != 0),
+                    SlotData::Float(v) => v.iter().rposition(|x| x.to_bits() != 0),
+                    SlotData::Str(v) => v.iter().rposition(|x| !x.is_empty()),
+                    SlotData::ScalarInt(_) => unreachable!(),
+                };
                 let end = last.map_or(0, |i| i + 1);
                 self.shift_end = ShiftEnd::End(end);
                 end

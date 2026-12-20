@@ -113,15 +113,23 @@ pub fn emit_fragmented_statement(
             "if !vm.store.write_scalar_int_op(at({v}),{op},r{val}) {{return None;}}"
         ),
         Sink::Array(v, op, indices) => {
-            let args = indices
-                .iter()
-                .map(|&i| format!("r{}", ids[i]))
-                .collect::<Vec<_>>()
-                .join(",");
-            writeln!(
-                out,
-                "if !vm.store.write_array_int_op(at({v}),&[{args}],{op},r{val}) {{return None;}}"
-            )
+            let args: Vec<String> = indices.iter().map(|&i| format!("r{}", ids[i])).collect();
+            match args.as_slice() {
+                [a] => {
+                    writeln!(out, "if !vm.store.write_array_1d_int_op(at({v}),{a},{op},r{val}) {{return None;}}")
+                }
+                [a, b] => writeln!(
+                    out,
+                    "if !vm.store.write_array_2d_int_op(at({v}),{a},{b},{op},r{val}) {{return None;}}"
+                ),
+                _ => {
+                    let args = args.join(",");
+                    writeln!(
+                        out,
+                        "if !vm.store.write_array_int_op(at({v}),&[{args}],{op},r{val}) {{return None;}}"
+                    )
+                }
+            }
         }
         Sink::StrParts {
             var,
