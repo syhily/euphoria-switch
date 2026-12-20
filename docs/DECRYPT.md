@@ -92,8 +92,11 @@ CBC-encrypted and zlib-compressed with the same container key.
 
 `tools/decrypt/emulate_stub.py` runs the stub's S-box generator, key schedule, CBC, and LZ in Unicorn
 and writes `sbox_runtime.bin`, `header_sched.bin` (60-byte schedule), and `protection_module.bin` next
-to itself. `tools/decrypt/blockcipher.py` is the Python block cipher built from it; it reads the
-captured S-box and takes the schedule file as an argument.
+to itself (it needs `unicorn` and takes the input exe path as `sys.argv[1]`, default `乐园.exe`).
+`tools/decrypt/blockcipher.py` is the Python block cipher built from it; it loads `sbox_runtime.bin` from
+its own directory at import time and is used as a stdin/stdout filter:
+`python3 tools/decrypt/blockcipher.py SCHEDULE_FILE < ENCRYPTED > DECRYPTED` (e.g.
+`.../header_sched.bin`).
 
 ## 4. The protection module: cryptographic primitives
 
@@ -318,7 +321,14 @@ index is obfuscated:
 - Payload hash is Adler-32 with a 32-bit offset in the 18-byte metadata layout (version < 479), and
   MurmurHash2 with a 64-bit offset in the 22-byte layout.
 
-`tools/decrypt/extract_ypf.py` unpacks and verifies them.
+`tools/decrypt/extract_ypf.py` (`archive` positional, optional `output` positional or `--check` to verify
+without writing) unpacks and verifies them. Note that this offline unpacker supports both the 18-byte
+and 22-byte index metadata layouts, whereas the Switch port's runtime `yu-vfs` parser was narrowed to
+the single observed 474 `Meta18` profile (`ENTRY_META_LEN = 18` in `crates/yu-vfs/src/ypf.rs`, CRC32 name
+hash XOR `0xff` key, Adler-32 payload hash, `u32` offset, zlib compression only; see
+`crates/yu-vfs/src/ypf/profile.rs` and `crates/yu-vfs/src/ypf/parse.rs`). The patch's YPF files are
+version 292 (18-byte layout), so their layout matches `yu-vfs`, but `yu-vfs` also enforces Adler-32/name-CRC
+checks with its own `ChecksumPolicy` rather than MurmurHash2.
 
 ## 8. Scripts: YSTB (engine 0.474, V5 layout)
 
@@ -350,7 +360,8 @@ stored : 66 18 73 30  5f 19 73 30  5f 19 73 30 ...
 XOR    : 1e 03 00 00  27 02 00 00  27 02 00 00      # command 0x1E with 3 args, 0x27 with 2, ...
 ```
 
-Here `opcode` is the 0-based index into the game's `ysc.ybn` command list (`reverse/02-commands-and-vm.md` §3).
+Here `opcode` is the 0-based index into the game's `ysc.ybn` command list
+([`reverse/02-commands-and-vm.md`](reverse/02-commands-and-vm.md) §3 — relative to `docs/`).
 
 ### 8.3 Argument data
 
@@ -430,10 +441,10 @@ the Python 3 standard library; `emulate_stub.py` needs `unicorn`. The minimal sn
 
 | File | Function |
 | --- | --- |
-| `tools/decrypt/stelpack_extract.py` | `乐园.exe` → all 17 VFS files → unpacked YPF archives |
-| `tools/decrypt/ystb_text.py` | `.ybn` scripts → UTF-8 text |
-| `tools/decrypt/modcipher.py` | Pure-Python Blowfish transcribed from the module (key schedule and CBC) |
-| `tools/decrypt/extract_ypf.py` | YPF unpacker with payload-hash verification |
+| `tools/decrypt/stelpack_extract.py` | `乐园.exe [OUT] [--names FILE]` → VFS files under `OUT/vfs/` (manifest at `OUT/vfs_manifest.json`) plus unpacked YPF archives (e.g. `OUT/ysbin/ysbin/*.ybn`) |
+| `tools/decrypt/ystb_text.py` | `SCRIPTS_DIR OUTPUT_DIR [--key HEX]` (default key `781b7330`) → UTF-8 text (`scenario_text.txt`, `scenario_text.jsonl`, `strings.jsonl`, `by_script/*.txt`) |
+| `tools/decrypt/modcipher.py` | Pure-Python Blowfish transcribed from the module (`expand_key`, `ModCipher`, `cbc`) |
+| `tools/decrypt/extract_ypf.py` | `ARCHIVE [OUTPUT] [--check]` YPF unpacker with payload-hash verification |
 | `tools/decrypt/emulate_stub.py`, `tools/decrypt/blockcipher.py` | SteelBox container decryption (`emulate_stub.py` writes the three `.bin` files of §3) |
 
 With `OUT` as the output directory:

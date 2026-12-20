@@ -24,11 +24,13 @@ repository root.
    the command position; physical buffer allocation may be optimized for this port as long as
    observable results match.
 4. RESIZE fill, BNO/FONT, both SIZE2 rounding paths, SIZE4, SAIDO, and ROTATION=1 are closed by static
-   and Unicorn evidence (`reverse/03-graphics-commands.md` §7.5–§7.10). Compiled setters pass only SAIDO
-   `SET=32/128` (and the `SAIDO` sites guard `SD != 128`) and default `RZ=0`, but SD/RZ are saved and restored by `LOAD`
-   without range clamping, so high
-   SAIDO gain and nonzero ROTATION remain reachable-by-state and must be implemented. Proving absolute
-   unreachability would require a complete official execution trace.
+   and Unicorn evidence (`reverse/03-graphics-commands.md` §7.5–§7.10 — relative to `docs/`). Compiled
+   setter `es.CM.SD.SET` is called with `PINT = 32` or `PINT = 128` (43 each), while all 7 compiled
+   `CGACT[SAIDO=1]` sites are guarded by `SD != 128`, so compiled play applies SAIDO strength `32`, and
+   `RZ=0` is default (`§7.8`/`§7.9.5`). `SD` (slot 1084, initial 128) and `RZ` are saved and restored by
+   `LOAD` without range clamping, so other SAIDO strengths in `0..=256` (outside values are rejected by
+   the handler's unsigned `SET <= 256` check) and nonzero ROTATION remain reachable-by-state and must be
+   implemented. Proving absolute unreachability would require a complete official execution trace.
 5. The original has no pre-baked bitmap font atlas. This port's proportional/bitmap font layout and
    rasterization are a port-owned contract, verified by layout properties and manually approved
    keyframes rather than Windows GDI pixel equality.
@@ -62,14 +64,23 @@ repository root.
 
 ### CGACT / text / SAVE / LOAD
 
-- `CGACT` uses the fixed 0.474 priority order (`reverse/03-graphics-commands.md` §7.3): `SIZE..SIZE5` first, then `ROTATION`,
-  `SAIDO`, `MEIDO`, other tone/filter ops, `WHIRLPOOL`, `REVERSE`, `RECTPAINT/2/3`, `BNO`, `TEXT`, `MERGE`,
-  `MERGE2`, `TRANSITION/2`, `XOR`, `AND`, `TRIM`, `RESIZE`, `COPY`, `COPY2`, `SWAP/SWAP2`, `TEXCOPY`. A
-  command performs at most one pixel operation (`BNO` only selects font slot). IDs are resolved once.
-  Ordinary `X/Y/X2/Y2` clamp to `w−1`/`h−1`; only the 12 keywords `RESIZE`, `MERGE`, `MERGE2`,
-  `TRANSITION`, `TRANSITION2`, `XOR`, `AND`, `SIZE..SIZE5` keep raw signed regions (`RECTPAINT` and `TEXT`
-  clamp). Empty/reversed regions follow per-operation rules: reversed `RECTPAINT2/3` writes nothing but
-  still applies its flag rule, while reversed `MERGE2` does neither.
+- `CGACT` selects at most one operation by fixed priority (`reverse/03-graphics-commands.md` §7.3). The
+  engine's selection chain is `SIZE..SIZE5`, `ROTATION`, `SAIDO`, `MEIDO`, `SEPIA`, `AKARUSA`, `MONO`,
+  `VERTICAL`, `HORIZONTAL`, `MOSAIC`, `BLUR..BLUR4`, `DIFFUSION`, `RASTER..RASTER3`, `WHIRLPOOL`,
+  `REVERSE`, `RECTPAINT/2/3`, `TEXT` (with standalone `BNO` selecting the font slot after the pixel-op
+  chain and returning `0`), then `MERGE`, `MERGE2`, `TRANSITION`, `TRANSITION2`, `XOR`, `AND`, `TRIM`,
+  `RESIZE`, `COPY`, `COPY2`, `SWAP`, `SWAP2`, `TEXCOPY`. The port's `CGACT_PRIORITY`
+  (`crates/yu-gfx/src/state/cg.rs:156`, 42 entries) has the identical relative order on those 41 shared
+  pixel-op names plus the `ysc.ybn` keyword `ROTATION2` placed between `ROTATION` and `SAIDO` (note that
+  §7.3 `[S]` proves the 0.474 `CGACT` handler itself never reads `kw 26 ROTATION2`, while the port maps it
+  to `rotation2` and runs a rotation filter when no higher-priority op such as `ROTATION` is present — a
+  divergence only on scripts that pass `ROTATION2` to `CGACT`, and Euphoria corpus `CGACT` sites pass
+  `ROTATION2` 0 times per `05-save-corpus-and-port.md` §11). `BNO` is not in `CGACT_PRIORITY` and only
+  selects a font slot.
+  Port `apply_cgact` clamps non-`raw_region` `X/Y/X2/Y2` with `.round().clamp(0.0, max)` to `w−1`/`h−1`;
+  the 12 `raw_region` names are `RESIZE`, `MERGE`, `MERGE2`, `TRANSITION`, `TRANSITION2`, `XOR`, `AND`,
+  and `SIZE..SIZE5`. Empty/reversed regions follow per-operation rules: reversed `RECTPAINT2/3` writes
+  nothing but still applies its flag rule, while reversed `MERGE2` does neither.
 - Ordinary regions include `X2`/`Y2` endpoints; `RESIZE` treats `X/X2/Y/Y2` as left/right/top/bottom border
   deltas. `COPY` copies pixels plus attributes (live E/A, pending A, position, blend, mask, filenames; not
   pending E or Z); `COPY2` copies pixels and transparency flag only. Both output compact `w/h` frozen at
@@ -81,13 +92,26 @@ repository root.
   pixel of a row always uses `A+((B−A)·f>>8)` (`SET=127` → `127` on tail, `128` on pair). Alpha is blended
   like colour. `TRANSITION2` is specified in `reverse/03-graphics-commands.md` §7.6.2 (not scheduled for new 2.0.0 work).
 - `RESIZE` fills `(128,128,128,0)` and sets transparency flag if any delta is positive (`§7.9.1`). Default
-  `ScaleProfile` uses threaded SIZE2 and pavgb SIZE4 `r=2` (Modern Windows behavior), with direct/divide
-  only in Legacy profile. `SIZE4` value selects kernel: `4` box filter, `1` mode-41 supersampler (last
-  column and last two rows unwritten); other values report `IMAGEOP_UNSUPPORTED` and leave target
-  untouched. Generic `SIZE4` wraps signed 16-bit sums and stores low byte. `SAIDO` (`SAIDO=1` switch,
-  strength `SET`) accepts unsigned `SET` `0..=256` (outside reports `0x18a88` in engine; port keeps full
-  implemented domain). `ROTATION` freezes an immutable snapshot at command time (quadrant scanline spans
-  and exact write order per `§7.9.5`); `REMALLOC` reuses allocation on shrink but still runs the kernel.
+  `ScaleProfile::default()` in `yu-gfx` is `#[default] Modern`
+  (`crates/yu-gfx/src/surface/scale.rs`), where SIZE4 `r=2` uses the pavgb-style pairwise
+  average and SIZE2 uses the Modern profile; other ratios sum into wrapping `i16` lanes and divide by
+  `ratio*ratio` storing the low byte (`crates/yu-gfx/src/surface/scale.rs` `size4`). `SIZE4` value selects
+  the typed `ImageAction`: `4` or omitted `SIZE4` maps to `ImageAction::SizeBox` (`SurfaceEdit::Size4(...,
+  false)`), `1` maps to `ImageAction::SizeSupersample` (`SurfaceEdit::Size4(..., true)`); both the legacy
+  `SIZE4SS` action string and `BLUR5`/`BLUR6`/`TEXSSCOPY` extras were removed by `50018179`. Before
+  applying either, `cgact_image` skips and publishes a new texture seq (`next_texture_seq`) without
+  writing target pixels when `SizeBox` has `source.width / size.width == 0` or `SizeSupersample` has
+  `size.width > source.width || size.height > source.height`
+  (`crates/yu-gfx/src/state/cgact/image.rs`). Any other `SIZE4` value pushes an `IMAGEOP_UNSUPPORTED`
+  diagnostic (`supported values are 1 and 4`) and returns without touching the target. `SAIDO`
+  (`SAIDO=1` switch, strength `SET`) checks unsigned `SET` `0..=256` in `reject_cgact_frontend_args`
+  (`0x18a88` outside), and the kernel itself is implemented over that domain. `ROTATION` freezes an
+  immutable snapshot at command time (`SurfaceEdit::Rotation`, quadrant scanline spans per `§7.9.5`).
+  `REMALLOC` is a `CG` parameter, not a `CGACT` pixel-op keyword: in the engine it sets `img+0x99` and
+  SIZE allocation on a shrinking `ID2` reuses the buffer while still running the SIZE kernel and
+  updating `w/h`. In the port today `CG[REMALLOC]` is only stored in `layer.extra`
+  (`crates/yu-gfx/src/state/params.rs`) and is not read by SIZE allocation; `update_surface` publishes
+  `FrozenSurface` values and physical texture allocation/reuse is handled separately.
 - Decode exits normalize alpha-0 pixels to `(128,128,128,0)`. `FILE=''` with `SX`/`SY` keeps that gray at
   `(0,0)` and fills remaining pixels with `(0,0,0,255)`, published as an immutable snapshot. `RECTPAINT2`
   changes only alpha (`SET` low byte), preserving transparent RGB for later reads.
@@ -111,13 +135,22 @@ repository root.
 - Groups and screens freeze ordered children, transforms, clipping, blending, and content versions.
   Static subtrees may be cached; complex children are evaluated independently and merged at their
   original Z position. One unsupported child must not force the whole group back to historical replay.
-- Scene layer composition on **both** `soft` (CPU) and `wgpu` (compute passes, deko3d on Switch)
+- Scene layer composition on **both** `soft` (CPU) and `wgpu` (single compute pass, deko3d on Switch)
   executes the game-build exact integer row kernels of `reverse/04-rendering-and-compositor.md` §8.3
-  (`crates/yu-gfx/src/surface/engine_row.rs` and WGSL `engine_row_lib.wgsl` / `exact_compose.rs`), covering
-  all 19 `MODE` codes `0..18` and both masked jobs `0x66`/`0x68` and unmasked jobs `0x65`/`0x67`, including
-  cross-row `mm3`/`mm1` register carry (`mm3` for game `mode 0` `job67` `A >= 256`; `mm1` for masked `mode 0`
-  `!job68` `slot == 1 && ta != 256`).
-  There is no D3D9 fixed-function contract deviation on layer compositing:
+  (`crates/yu-gfx/src/surface/engine_row.rs` on CPU via `UnmaskedRowStream`/`MaskedRowStream`, and WGSL
+  `engine_row_lib.wgsl` + `engine_row_dispatch.wgsl` on GPU via
+  `crates/yu-render/src/wgpu/exact_compose.rs`), covering all 19 `MODE` codes `0..18` and masked jobs
+  `0x66`/`0x68` and unmasked jobs `0x65`/`0x67`, including `mm3`/`mm1` cross-row/cross-qword carry
+  (`mm3` for game `mode 0` `job67` `A >= 256`; `mm1` for masked `mode 0` `!job68` `slot == 1 && ta != 256`)
+  and `loop_mm0`/`loop_mm2` loop-carried registers. The legacy `RowKernel`
+  (`crates/yu-gfx/src/surface/kernels/row_kernel.rs`) is not used by the soft render path — only by
+  reference/tests. Since `5a141520`, `wgpu` `ExactComposer` runs **one parallel compute pipeline**
+  (`exact_compose_main` in the concatenated `exact_compose.wgsl` built by `crates/yu-render/build.rs`,
+  which is 1 DKSH stage of the 27-stage manifest): each thread processes a 64-byte body segment with a
+  32-byte warmup on private arrays (carry converges after 2 qwords, no workgroup barriers, no serial
+  `prep_row_states` pass), and copies the clipped rect from a pooled write-only scratch texture back
+  to `dst_tex` while reading initial `dst` pixels from an immutable texture view.
+  There is no D3D9 fixed-function contract deviation on scene layer compositing:
   - `MODE=2` (Subtract) computes `max(src−dst, 0)` on both `soft` and `wgpu` (D3D9's `dst·(1−src)` belongs
     to the unused `DXDRAW` presenter, not the scene compositor).
   - `MODE=1` (Add) and all `flag7e=0/1` modes execute the exact integer kernels with their recorded alpha
@@ -128,7 +161,9 @@ repository root.
     presenter output.
 - Euphoria literal `MODE` sites use `MODE=0` and `MODE=5` (Screen), and the remaining `MODE` codes
   `1–4, 6–18` also execute their exact recorded integer row kernels on both backends with 0 byte
-  mismatches against `row_kernel_vectors*.json` (54,720 rows per kernel path) and the 64K lookup tables
+  mismatches against `row_kernel_vectors.json` / `row_kernel_vectors_game.json` (13,680 cases = 27,360
+  rows per build, **54,720 rows total across both builds**, verified on both `engine_row.rs` CPU and
+  WGSL `engine_unmasked_row`/`engine_masked_row` GPU) and the 64K lookup tables
   (`cpu_blend_mode_tables.bin`, 1,048,576 bytes).
 
 ## 3. Surface and GPU architecture (X1, X6, H1–H4)
@@ -148,9 +183,10 @@ final visible-set composition → GPU completion → last reference released →
 1. **Single resolution**: Asset Runtime resolves `FILE` to an immutable content key and generation;
    Surface Runtime resolves images, fills, copies, crops, text, groups, and screens into frozen
    versions. Names, paths, and texture IDs are never pixel versions.
-2. **Single authoritative write**: `SurfaceEdit` describes operations and `update_surface`
-   (`crates/yu-gfx/src/state/cgact/update.rs`) owns read-before-write, copy-on-write, and version publication.
-   Physical storage may be reused only when exclusive and order-safe.
+2. **Single authoritative write**: `SurfaceEdit` (defined in `crates/yu-gfx/src/state/cg.rs`) describes
+   operations and `GfxState::update_surface`
+   (`crates/yu-gfx/src/state/cgact/update.rs`, `pub(crate)`) owns read-before-write, copy-on-write, and
+   version publication. Physical storage may be reused only when exclusive and order-safe.
 3. **Recoverable deferral**: A live version holds at least one of immutable CPU pixels, protected GPU
    resources, reloadable raw data at a fixed generation, or complete immutable dependencies. Materialize
    before dependency invalidation if that cannot be guaranteed. Hidden, 0×0, 1×1, and constant surfaces
@@ -168,9 +204,11 @@ final visible-set composition → GPU completion → last reference released →
    from the log, and the renderer does not replay them.
    - `FX`/`FY`/`FX2`/`FY2` regions freeze at command time in hundredths of a pixel (`scaled_hundredths`).
    - Scaling reuse is keyed by the input's frozen version/asset key, never a raw pointer address.
-   - `RESIZE` freezes at command time via `FrozenSurface::resized` (`resize_into_id2_matches_the_engine`).
-   - Text draws freeze at command time through the host rasterizer (`paint_command_text`) and carry
-     the source's transparency flag.
+   - `RESIZE` freezes at command time via `SurfaceEdit::Resize` → `FrozenSurface::resized`
+     (`pub(crate)` in `crates/yu-gfx/src/surface/frozen/edit.rs`; test `resize_into_id2_matches_the_engine`
+     in `crates/yu-gfx/tests/state/resize_id2.rs`).
+   - Text draws freeze at command time through `GfxState::paint_command_text`
+     (`crates/yu-gfx/src/state/text/paint.rs`) and carry the source's transparency flag.
    - Command-time reads of non-resident `FILE` assets load them through the graphics sampler's store
      and publish pixels plus alpha-channel flag; the renderer store adopts them without a second decode
      (`command_time_reads_load_an_asset_that_is_not_resident_yet`,
@@ -185,13 +223,25 @@ final visible-set composition → GPU completion → last reference released →
 
 ### Compilation and execution
 
-- Build time performs parameter prebinding, control-flow and IR validation, and AArch64 code generation.
-  Normal Switch scripts run 100% build-time AOT with zero generic/unbound/runtime lowering on the normal
-  path and no JIT or runtime native re-lowering. Missing archives, corruption, or ABI/digest mismatch report
-  diagnostics and fall back safely. Prebound `Plan::Cg` and `Plan::CgAct` share `apply_compiled_cg` and
-  `apply_compiled_cgact` with runtime IR, so PC does not advance on failure and successful commands never
-  execute twice (`GfxState` still owns keyword priority, single ID lookup, freezing, and kernels). PGO
-  requires ≥100 hits and separate cost weighting for direct CGACT so new sites do not crowd out hot blocks.
+- Build time performs parameter prebinding, control-flow and IR validation, and AArch64 code generation
+  (`yu-aot` CLI in `crates/yu-vm/src/bin/aot.rs` → `Vm::generate_aot` in
+  `crates/yu-vm/src/vm/plan/aot/generate.rs`, emitting native Rust source `target/yu-native.rs` compiled
+  by `rustc` plus portable IR archive `target/yu-native.yuir` embedded via `include_bytes!` and indexed
+  by `archive_slot`). Normal Switch scripts are designed to run on AOT/native chains with zero generic
+  and unbound commands and zero `lowered_scripts` fallbacks on the normal path; there is no JIT or
+  runtime machine-code generation (fallback at runtime is lowering to portable IR `Plan` ops and running
+  the interpreter / inline chain, never native re-lowering). Archive loading (`chain::load` in
+  `crates/yu-vm/src/vm/plan/aot/chain.rs`) returns `None` (causing `compile_script` to increment
+  `lowered_scripts` and fall back to `lower_script`) when `data_loose` is set, `archive::abi(vm) != ABI`,
+  the archive slot is out of bounds, script `fingerprint` or archive `sha256_hex` mismatches, decoded
+  `window` count mismatches, or the archive fails decode/round-trip checks. Prebound `Plan::Cg` and
+  `Plan::CgAct` share `apply_compiled_cg` and `apply_compiled_cgact`
+  (`crates/yu-vm/src/vm/plan/apply/compiled.rs`) with runtime IR, so PC does not advance on failure and
+  successful commands never execute twice (`GfxState` still owns keyword priority, ID lookup, freezing,
+  and kernels). PGO (`generate.rs`) selects candidate blocks with `hits >= 2000 || (cgact && hits >= 100)`,
+  scores them by `hits * shifts.max(1) * (if cgact { 32 } else { 1 })` (with an inner `10000`-hit
+  non-resume-site eligibility window for covered PCs), and truncates to **1280 primary blocks plus 32
+  leading-`Sink::CgAct` blocks** (1280+32 budget, raised from 960 in `9ec0592d`).
 - Native control flow preserves `(script, pc, task, if_depth, loop_depth, gosub_depth, counters/limits, return slots)`
   (`reverse/01-binaries-and-layout.md` §2.1 and `reverse/02-commands-and-vm.md` §6). Loop rules: `-1` infinite, `0`
   skip, `≤−2` runs once
@@ -211,10 +261,16 @@ final visible-set composition → GPU completion → last reference released →
   no window/menu command, layer clear, or glyph rebuild) + 51 generic input-counter writes (state-dependent
   write rule, `_INP` index `0`/negative ignored, no input event injection, no latch aliasing). Variable LOAD
   bypasses LET setters; image LOAD restores only `w/h`/pixels and default live state.
-- Each fused/linked prefix executes once. `--unfused`, `--pump-cap 200000`, and combinations compare PC,
-  variables, stacks, returns, events, waits, scheduling, and first divergence, with no extra allocation
-  when `--native-profile` is off. `LetStrParts`/`DeclareStrParts` share `eval_str_parts_into` and work in
-  ordinary and split loops; committed prefixes are not repeated on resume.
+- Each fused/linked prefix executes once (`Sink::advances_pc_implicitly` in
+  `crates/yu-vm/src/vm/plan/aot.rs` is the single classification helper for whether a sink advances PC
+  implicitly, shared by block construction, emission, and link generation). `--unfused`,
+  `--pump-cap 200000`, and combinations compare PC, variables, stacks, returns, events, waits,
+  scheduling, and first divergence; `fused_commands` accounting runs only in `fast_mode` (and only
+  enables unbounded native chains when `limit == usize::MAX`, see `task_executor.rs`). Plan variants
+  `LetStrParts`/`DeclareStrParts` share `eval_str_parts_into`
+  (`crates/yu-vm/src/vm/plan/expr/eval.rs`) and `LetStrArray` handles string-array stores; on guard
+  failure the inline chain rolls `st.script_id`/`st.pc` back to the failing instruction before
+  `step_one_fast` re-executes it cleanly (`native.rs`).
 - `CGACT` path normalization interns `ParsedPath` values via `PathInterner`
   (`crates/yu-gfx/src/path.rs`, bounded by `PATH_INTERN_LIMIT = 4096` with whole-cache clear on overflow).
   `IDNO` and trailing-slash paths bypass cache for full normalization. Cache holds parsed paths only
@@ -292,7 +348,7 @@ generator, reducer, and real follow-up consumption in the same change.
   physical textures, bytes, or owners; RSS growth limit is max(5%, 4 MiB). E7b covers real game and
   Switch long runs.
 - **E8**: 100% of source matrices, legal double-operation, and triple-operation classes proven for
-  0.474 and used by the game (`matrix::combos_tests::all_ordered_pairs_and_triples`); all attributes and
+  0.474 and used by the game (`matrix::combos::all_ordered_pairs_and_triples`); all attributes and
   permanent cases pass; unexplained static-frame, skip, freeze, or independent pixel differences are
   zero. Manually approved keyframes (title, settings, menu, story, save/load, CG gallery, transition)
   use a fixed clock/input/frame number; baseline updates require manual approval.
@@ -311,9 +367,13 @@ generator, reducer, and real follow-up consumption in the same change.
 - **R5/L3**: Verify rebuild before async completion, failure retry, hidden references, low-memory
   recovery, and no reuse before GPU completion.
 - **Correctness hard gates**: All applicable C/X/H/E items pass; unexplained pixel, state, or save/load
-  differences are zero; normal scripts are 100% AOT on Switch; native dynamic share ≥70%; initialization
-  reduced ≥50% from `1.1.0` (`c145a33`). Native dynamic share is defined uniformly as
-  `sum(aot_commands) / sum(logical_commands)` over the measured scenarios.
+  differences are zero; normal scripts run on AOT on Switch with zero `generic_commands`/`unbound_commands`
+  (and `lowered_scripts` = 0); native dynamic share ≥70%; initialization reduced ≥50% from `1.1.0`
+  (`c145a33`). Native dynamic share was defined uniformly as
+  `sum(aot_commands) / sum(logical_commands)` over the measured scenarios. Because native-chain inline
+  Plan ops now count into `archived_commands` and inline handlers into `runtime_commands` (not
+  `aot_commands`), any measurement quoting this ratio must state which counter it uses and pair it
+  with `generic_commands`/`unbound_commands`/`lowered_scripts` = 0.
 - **Formal optimization targets** (do not replace minimum hard gates): native dynamic share ≥95%,
   indirect dispatch reduced ≥70% from G040, and initialization / first exit / reopen `≤30/25/35 ms`.
   Measurements use the same RomFS/translations, GPU, `fast` profile, fixed clock `2026-11-12T12:34:20`,
@@ -343,14 +403,14 @@ cargo test --profile fast --locked -p yu-gfx -p yu-render --tests --test-threads
 cargo test --profile fast --locked -p yu-render --features backend-soft,backend-wgpu --test soft --test wgpu -- --test-threads=1
 cargo test --profile fast --locked -p yu-engine --test capture gpu_command_oracle -- --ignored --test-threads=1
 
-YU_MATRIX_TIER=fixed cargo test --profile fast --locked -p yu-engine --test capture matrix::explore_tests::explore -- --ignored --nocapture --test-threads=1
+YU_MATRIX_TIER=fixed cargo test --profile fast --locked -p yu-engine --test capture matrix::explore::explore -- --ignored --nocapture --test-threads=1
 YU_MATRIX_SEED=42 cargo test --profile fast --locked -p yu-engine --test capture matrix::sequences::replay_seed -- --ignored --nocapture
-cargo test --profile fast --locked -p yu-engine --test capture matrix::combos_tests::all_ordered_pairs_and_triples -- --test-threads=1
+cargo test --profile fast --locked -p yu-engine --test capture matrix::combos::all_ordered_pairs_and_triples -- --test-threads=1
 YU_MATRIX_CYCLES=200000 cargo test --profile fast --locked -p yu-engine --test capture matrix::soak::continuous -- --ignored --test-threads=1
 
 # Game-data smoke / save / lifecycle / normal-runtime parity (in yu-devtools):
+cargo run --locked -p yu-vm --bin yu-aot -- game target/yu-native.rs
 export YU_AOT_RS="$PWD/target/yu-native.rs"
-cargo run --locked -p yu-vm --bin yu-aot -- game "$YU_AOT_RS"
 cargo test --profile fast --locked -p yu-devtools --test save_roundtrip -- --ignored --test-threads=1
 cargo test --profile fast --locked -p yu-devtools --test resource_lifecycle -- --ignored --nocapture --test-threads=1
 YU_SMOKE_GAME=target/nsp/romfs/game cargo test --profile fast --locked -p yu-devtools --test save_roundtrip --test resource_lifecycle -- --ignored --test-threads=1

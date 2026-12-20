@@ -91,10 +91,13 @@ zlib compress via 0x482b04 (SDK) / 0x484eb0 (game); error -4 (Z_STREAM_ERROR) �
     1, 0, ...)` / `encode_block_body(1, 1, 0, ...)` (`strict = 1`, `var_id = 0`) and compressed at zlib level
     1 (`zlib_compress_level1`), whereas 474 uses its embedded zlib 1.2.3 default stream parameters. Preserved
     blocks from an existing container keep their parsed `btype`/`strict`/`var_id` and raw compressed bytes
-    (`crates/yu-save/src/state/container.rs`). `image_block::encode` writes a zero-initialized `0x600`
-    descriptor containing only `w`, `h`, `alpha = 256`, and `E = 1` (rather than 474 `SAVE`'s `memcpy` of the
-    live `0x600` image object header with its `x/y` and other fields), and `image_block::decode` checks
-    `a_len == 0x600`, `b_end == raw.len()`, and `b_len == w*h*4` with `w, h != 0`.
+    (`crates/yu-save/src/state/container.rs` `existing_blocks` + `build_container` via
+    `YssdWriter::set_block`). `image_block::encode` writes a zero-initialized `0x600`
+    descriptor containing `w`, `h` (`WH_OFFSET = 0x78`, `u32` each), `alpha = 256u16` (`+0x80`, 2 bytes),
+    and `E = 1` (`+0x89`, 1 byte), swaps R/B in place to BGRA pixel bytes (rather than 474 `SAVE`'s
+    `memcpy` of the live `0x600` image object header with its `x/y` and other fields), and
+    `image_block::decode` checks `a_len == 0x600`, `b_end == raw.len()`, and `b_len == w*h*4` with
+    `w, h != 0` and converts BGRA back to RGBA via `swap_rb_in_place`.
 
 ### 9.1 `LOAD` restores one variable or one layer image [S, U, C]
 
@@ -162,26 +165,31 @@ scene with variable loads and ordinary `CG`/control flow.
   - **Variable `LOAD`:** `SaveState::load_var` parses and inflates via `YssdSave` (`btype` must be `0`),
     and `restore_snapshot` (`crates/yu-vm/src/vm/handlers/file_io/snapshot.rs`) requires a declared `LET`
     variable of matching type; whole-variable restore requires exact dimension equality and writes via
-    `VarSpace::restore_elements` (bypassing the LET setter side-effect dispatcher, matching engine).
+    `self.store.restore_elements` (`VariableStore::restore_elements` in
+    `crates/yu-model/src/value/write.rs`, bypassing the LET setter side-effect dispatcher, matching engine).
     Unlike engine `LOAD` (which compares the saved dimensions and total element count against the whole
-    variable declaration), Port also accepts an indexed `LET` target (`indices` matching the variable's
-    dimension count) and writes just that single element via `store.write` — element-level restore that
-    474 `LOAD` does not perform. `DNO` is restricted to `1..=1024` and `FILE` to a bare file name
-    (`ensure_sd_ext` appends `.sd`).
+    variable declaration), Port also accepts an indexed `LET` target (`indices` length equal to the
+    variable's dimension count and saved block scalar `snap.dims` empty, `snap.data.len() == 1`) and
+    writes just that single element via `self.store.write` — element-level restore that 474 `LOAD` does
+    not perform. `DNO` is restricted to `1..=1024` and `FILE` to a bare file name (`ensure_sd_ext` in
+    `crates/yu-vm/src/vm/handlers/file_io/saveend.rs` appends `.sd`).
   - **Image `LOAD`:** `SaveState::load_image` (`btype` must be `1`) decodes `w`, `h` and BGRA pixels into an
-    RGBA `CapturedImage` via `image_block::decode`, then `op_load_layer` calls `GfxCapture::restore`
-    (`crates/yu-engine/src/capture/layer_capture.rs`), which encodes those pixels to PNG in the composite
-    asset overlay and rebinds the layer texture via `GfxState::set_layer_asset`
-    (`crates/yu-gfx/src/state/cg/assets.rs`) instead of allocating a fresh `0x38` tree node and `0x600`
-    image object. It resets `alpha = 256`, `visible = true`, and pending alpha/visibility flags on the
-    existing node, but preserves the node's `Z`, position, and tree membership rather than performing
-    474's tree release-and-reinsert (`layer.reset_status()` clears status flags). If the target layer or
-    its parent group does not exist, `set_layer_asset` does not create a rootless node.
+    RGBA `CapturedImage` via `image_block::decode`, then `op_load_layer`
+    (`crates/yu-vm/src/vm/handlers/file_io/load/layer.rs`) calls `host.restore_layer` → `GfxCapture::restore`
+    (`crates/yu-engine/src/capture/layer_capture.rs` and `crates/yu-engine/src/capture.rs`), which encodes
+    those pixels to PNG in the composite asset overlay and rebinds the layer texture via
+    `GfxState::set_layer_asset` (`crates/yu-gfx/src/state/cg/assets.rs`) instead of allocating a fresh
+    `0x38` tree node and `0x600` image object. It sets `layer.texture`/`layer.kind`, resets `alpha = 256`,
+    `visible = true`, and pending alpha/visibility flags on the existing node, and clears `display_rect`/
+    `fill` and status flags, but preserves the node's `Z`, position, and tree membership rather than
+    performing 474's tree release-and-reinsert. If the target node is missing, `set_layer_asset` creates
+    an image when its parent group exists (`parent_group_exists`); otherwise it reports a recoverable
+    `LAYER_MISSING` diagnostic (`0x18786`) and returns `false`.
 
 ### 9.2 Port-owned full-game snapshot contract [P]
 
-Port's same-version snapshot (`yu-save` `SaveState`/`SaveSnapshot` + `VarSpace` restore) explicitly
-saves what engine `LOAD` leaves alone:
+Port's same-version snapshot (`yu-save` `SaveState`/`SaveSnapshot` plus engine/VM snapshot state and
+`VariableStore` restore) explicitly saves what engine `LOAD` leaves alone:
 
 1. Every task's script/`pc`, scheduling state, IF/LOOP stacks (counters/limits/snapshots), GOSUB frames,
    and typed arg/return slots.
@@ -550,9 +558,14 @@ always wins.
     for `Some(0)` and `None` otherwise (unit-tested in `crates/yu-host/tests/emergency.rs` for inputs
     `0, 1, 2, 3, 4, None`). `enable_emergency_escape(engine)` reads that variable and writes `1` via
     `Engine::write_variable` when current mode is `0`.
-  - Input/startup wiring: `crates/yu-host/src/input.rs:231` maps input button code `14` to `&["MOUSE_R", "KEY_ESC"]`
-    (`14 => &["MOUSE_R", "KEY_ESC"]` exact source line); `crates/yu-host/src/run.rs:95` calls
-    `enable_emergency_escape(&mut engine)`.
+  - Input/startup wiring: `crates/yu-host/src/input.rs:233` maps internal button code `14` to
+    `&["MOUSE_R", "KEY_ESC"]` (`14 => &["MOUSE_R", "KEY_ESC"]` exact source line in `button_names`).
+    Note the SDL controller path: `SWITCH_CONTROLLER_MAPPING` maps physical `back` (`b11`) to SDL
+    `Button::Back` (enum index `4`), and `pad_button_code(4)` (`crates/yu-host/src/input.rs`) returns `6`,
+    which `button_names` maps to `&["KEY_ESC"]`; code `14` is reached by SDL `MouseButton::Right` (or
+    SDL controller slot `5`/`Guide` if mapped, which `pad_button_code` does not map — so controller Minus
+    normally arrives via code `6` `KEY_ESC`, while `14` also carries `KEY_ESC`). `crates/yu-host/src/run.rs:93`
+    calls `enable_emergency_escape(&mut engine)` each loop iteration.
   - Effect: shipped default mode `0` would minimize the Switch window to a nonexistent taskbar tray, so port
     rewrites setting `(1140, [115, 17])` from `0` to `1`, making ESC follow the `es.WindowCamouflage` dummy
     screen branch instead. Since port maps mode `1` to dummy `1` (`"緊急回避用ダミー画像/dummy1"`), dummy

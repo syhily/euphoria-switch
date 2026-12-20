@@ -206,8 +206,10 @@ ID (kw 0) / ID2 (kw 1) / ID3 (kw 2) / ID4 (kw 3) lookups and common coordinate l
   §7.9.2). `ROTATION` calls wrapper `0x4337f4` (SDK) / `0x4332cc` (game) rather than `0x430838`, passing
   mode = `ROTATION` switch value `+ 10` (`mov ebx, [eax*8 + 0x660280]; add ebx, 0xa` at `0x429b28`–`0x429b32`,
   so `ROTATION=1` → mode `11`) and angle `SET` in its stack arguments. Port `ScaleProfile` and `SIZE4`
-  handling `[P]`: port implements `SIZE4=4` (box filter) and maps `SIZE4=1` to its `SIZE4SS` supersampler,
-  and reports `IMAGEOP_UNSUPPORTED` leaving target untouched for other `SIZE4` values.
+  handling `[P]` (in `crates/yu-gfx/src/state/cgact/apply.rs` and `prebound.rs`): `SIZE4=4` or omitted `SIZE4`
+  maps to `ImageAction::SizeBox` (`SurfaceEdit::Size4(..., false)`), `SIZE4=1` maps to
+  `ImageAction::SizeSupersample` (`SurfaceEdit::Size4(..., true)`), and any other value reports
+  `IMAGEOP_UNSUPPORTED` leaving target pixels untouched (`SIZE4SS` was retired in `50018179`).
 - **Front-end `SET` checks inside handler** `[S, U]` (after decoding, before calling the kernel — these run
   even though `SET` itself has decoder `kind = 0`):
   - `SAIDO` (`SAIDO=1` switch): checks `SET` **unsigned `<= 256`** (`cmp eax, 0x100; ja 0x429338` at
@@ -267,8 +269,8 @@ both builds** in `cgact_implicit_vectors_game_diff.json`) `[U]`:
   test `cginfo_on_a_missing_layer_answers_zero_for_every_field` `[P]`).
 - Missing `FILE` asset → `CGINFO[SX]/[SY]` and `CGINFO[COLOR]` values from port
   (`cginfo_color_of_a_missing_asset_answers_the_default_gray` `[P]`): size `1×1` and default gray
-  `(128,128,128,0)` → the packed value `8421504` (port `note_cg_asset_size` / `resolve_asset_size` defaults
-  `crates/yu-vm/src/vm/handlers/media_info.rs:36`). Engine-side `CGINFO[COLOR]` pixel packing is in §7.10.2.
+  `(128,128,128,0)` → the packed value `8421504` (port `resolve_asset_size` default `(1, 1)` at
+  `crates/yu-vm/src/vm/handlers/media_info.rs:37`). Engine-side `CGINFO[COLOR]` pixel packing is in §7.10.2.
 - `CGINFO[ONMOUSE*]` on hidden `E=0` layer reads its own pixel, not layers beneath (§8.5) `[U]`.
 
 Core command vectors (`cgact_command_vectors.json`, **8/8 identical on game**) `[U]`:
@@ -282,17 +284,25 @@ Core command vectors (`cgact_command_vectors.json`, **8/8 identical on game**) `
 | `rectpaint3_reversed_region` | Pixels unchanged; `flag7e` set to `1` |
 | `size_flag_copy_set` / `size_flag_copy_clear` | Target `flag7e` copies source (`1` / `0`) |
 
-Port `CGACT_PRIORITY` contract `[P]` (`crates/yu-gfx/src/state/cg.rs:198`): the Rust slice has **45 entries**
-and is **not identical** to the engine's selection chain:
+Port `CGACT_PRIORITY` contract `[P]` (`crates/yu-gfx/src/state/cg.rs:156`): the Rust slice has **42 entries**.
+After `50018179` removed the non-474 `BLUR5`, `BLUR6`, and `TEXSSCOPY` extras, it contains exactly the **41
+pixel-operation names** that the 0.474 engine's selection chain reads plus `ROTATION2` (`ysc.ybn` `CGACT`
+keyword index `26`, which `[S]` above proves is **never read** by the engine's `CGACT` handler):
 
-- It adds `ROTATION2` (between `ROTATION` and `SAIDO`), `BLUR5` and `BLUR6` (between `BLUR4` and `DIFFUSION`),
-  and `TEXSSCOPY` (after `TEXCOPY`) — four names that do not appear as `CGACT` pixel-op selectors in the
-  0.474 handler (`TEXSSCOPY` is a port command action handling `GETSS`-style capture in
-  `crates/yu-gfx/src/state/cgact/copy.rs`, not a 0.474 `ysc.ybn` `CGACT` keyword).
-- It omits `BNO` (engine `BNO` alone only sets font slot) and places `TEXT` *after* `RECTPAINT3` and
-  immediately before `MERGE` — which matches engine order (`RECTPAINT3` → `TEXT` → `MERGE`) once `BNO` is
-  removed. On the **41 shared pixel-operation names** (`SIZE`..`TEXCOPY` excluding the 4 port-only extras),
-  the relative order of `CGACT_PRIORITY` is identical to the engine order listed above.
+- `ROTATION2` is placed between `ROTATION` and `SAIDO` in `CGACT_PRIORITY` and maps to
+  `ImageAction::Other("rotation2")` (`crates/yu-gfx/src/state/cg.rs` `IMAGE_ACTIONS`), which the port
+  executes as a rotation filter (`crates/yu-render/src/soft/render/image_op/filters.rs` calls
+  `crate::soft::imagefilters::apply_rotation(&mut texture, set)`; wgpu maps it to transform mode `9` in
+  `crates/yu-render/src/wgpu/plan/pixel_op/filters.rs`). So when `ROTATION` and `ROTATION2` are both
+  supplied `ROTATION` still wins, but when `ROTATION2` is supplied alone (with no higher-priority op) the
+  port rotates the target whereas the 0.474 engine's `CGACT` handler ignores `kw 26` and either runs
+  `BNO` or returns `0` (`CGACT` `ysc.ybn` 63-keyword test table: `KW_NAMES` in
+  `crates/yu-gfx/tests/state/cgact_filter_bake.rs`).
+- It omits `BNO` (engine `BNO` alone only sets font slot; port handles standalone `BNO` after `selected`
+  returns `None` in `crates/yu-gfx/src/state/cgact/apply.rs` and `prebound.rs` via `select_style_slot`) and
+  places `TEXT` *after* `RECTPAINT3` and immediately before `MERGE` — matching engine order
+  (`RECTPAINT3` → `TEXT` → `MERGE`) once `BNO` is handled outside pixel selection. On the **41 shared
+  pixel-operation names**, the relative order of `CGACT_PRIORITY` is identical to the engine order listed above.
 
 ### 7.4 Image-op dispatcher `0x429f19` (SDK) / `0x4299a1` (game) [S, U]
 
@@ -452,7 +462,7 @@ widths `1, 2, 3` × all `SET` values `0..256`) is matched by this model with **0
 into `ID3` with `flag7e` set (`0x4362b8`). `cpu_blend_transition_game.tsv` data rows are byte-identical to
 SDK. Used once in the corpus (`es_sprite.yst` pc5301/L7612, `[C]` verified by direct YSTB scan).
 
-Port `[P]` (`transition_pixel` / `blend_transition` in `crates/yu-render/src/soft/imageop.rs:141`):
+Port `[P]` (`transition_pixel` / `blend_transition` in `crates/yu-render/src/soft/imageop.rs:142`):
 `if scalar_tail || weight < 128` → linear form, `else if weight == 128` → `(a + b + 1) >> 1` (`pavgb` form),
 else third form (plus `clamp(0, 255)` which is a no-op for valid weights); `blend_transition` sets
 `scalar_tail` at `ww % 2 == 1 && x == ww - 1` — matching the engine's level-2/3 kernel on odd-width rows.
@@ -508,7 +518,7 @@ Not used by the Euphoria corpus (`[C]` 0 sites in YSTB scan); verified by `p0_tr
   Both builders were executed directly in Unicorn over `f ∈ {−50, −10, −1, 0, 1, 50, 128, 200, 255, 256, 306}`
   × `SET2 ∈ {256, 0, 3, 128, 300, −5}`: SDK and game outputs are **identical (0 differing entries)** and match
   the exact loop model above. Port `transition2_weight_table`
-  (`crates/yu-render/src/soft/imageop/transition2.rs:80` `[P]`) implements `SET2 == 256` as `j < (256 − f)`
+  (`crates/yu-render/src/soft/imageop/transition2.rs:102` `[P]`) implements `SET2 == 256` as `j < (256 − f)`
   (exact for `0 <= f <= 256`; outside that range the engine's `f > 255` zero-loop skip is not reproduced)
   and the `SET2 != 256` formula with running `acc.wrapping_add(set2)` after each entry, so entry `j` computes
   `v = (j*set2 >> 1) + base` with `i32` wrapping — algebraically identical to the machine accumulator loop.
@@ -538,7 +548,8 @@ Kernel `0x42ba64` (SDK) / `0x42b528` (game), in place over inclusive region `X..
 
 **Transparency flag (`flag7e`) rule** — `rectpaint_flag_vectors.json` (`cases` group is `identical: true`
 on game in `rectpaint_flag_vectors_game_diff.json` with `differing_leaves: 0`, covering all 14 case rows in
-`cases`; port `paint_flag` in `crates/yu-gfx/src/state/cg.rs` and `crates/yu-gfx/src/state/cgact/image.rs` `[P]`):
+`cases`; port `paint_flag` (`crates/yu-gfx/src/state/cg.rs:144`, re-exported as `yu_gfx::state::paint_flag`) and its
+call sites in `crates/yu-gfx/src/state/cgact/image.rs` `[P]`):
 
 | Action | Flag condition (for target layer of the operation) | Resulting `flag7e` |
 | --- | --- | --- |
@@ -570,7 +581,9 @@ pixels, not `B`'s previous pixels (`cgact_subregion_survey.json` `RECTPAINT*.sub
 **Partial and boundary regions** (`cgact_pixels.tsv` non-comment rows — 98 data rows — are byte-identical to
 `cgact_pixels_game.tsv` row for
 row `[S, U]`; `render_boundary_vectors.json` has `identical_cases: 21` in `render_boundary_vectors_game_diff.json`;
-port `Paint::apply` (`paint_axis`) and `region_covers_whole` in `yu-gfx` `[P]`):
+port `Paint::apply` (`crates/yu-gfx/src/surface.rs:171`) and private `paint_axis`
+(`crates/yu-gfx/src/surface.rs:246`) plus `yu_gfx::state::cg::region_covers_whole`
+(`crates/yu-gfx/src/state/cg.rs:125`, re-exported in `yu_gfx::state`) `[P]`):
 
 - Absent edge defaults to bound (`X→0`, `X2→w−1`, `Y→0`, `Y2→h−1`), then each endpoint is clamped to
   `0..size−1`, then loop runs inclusive.
@@ -791,12 +804,18 @@ decoder `kind = 2` `>= 1` and the `CGACT` handler also checks `SX−1 <= 0x1FFF`
 - With `ID2` (`ID` input → `ID2` output): equal output dims reuse `ID2`'s own buffer (in-place overwrite);
   different dims allocate and replace — **except** `ID2` `img+0x99 == 1` and both dimensions shrinking →
   reuse `ID2` allocation and still run kernel, then update `w/h`.
-- Unicorn vector: In `size2_remalloc_reuse` (`cgact_matrix_vectors.json`, verified in `matrix.rs` `[P]`):
+- Unicorn vector `[U]` (engine behavior): In `size2_remalloc_reuse` (`cgact_matrix_vectors.json`):
   2×2 input scaled by `SIZE2` into a 4×4 `REMALLOC` target reuses the same buffer pointer
-  (`ptr_before == ptr_after`), updates target logical size to `2×2` (`B.w = 2, B.h = 2`), and writes the
-  sampled pixels (`[[0,10,20,200],[3,13,23,203],[12,22,32,212],[15,25,35,215]]` into the reused layout).
+  (`ptr_before == ptr_after` in the recorded engine run), updates target logical size to `2×2`
+  (`B.w = 2, B.h = 2`), and writes the sampled pixels
+  (`[[0,10,20,200],[3,13,23,203],[12,22,32,212],[15,25,35,215]]` into the reused layout).
   `cgact_matrix_vectors_game_diff.json` reports **41/41 groups identical on game, 0 differing leaves**.
-  So "`REMALLOC` leaves pixels untouched" is false.
+  So "`REMALLOC` leaves pixels untouched" is false. **Port `[P]` boundary:** Rust's
+  `crates/yu-render/tests/soft/imageop/matrix.rs` tests only the `size2_remalloc_reuse.B.pixels` bytes via
+  `scale::bilinear(..., ScaleProfile::Legacy)` — it does not assert buffer-pointer reuse. In current
+  `yu-gfx`, `CG[REMALLOC]` is parsed only into `layer.extra` (`crates/yu-gfx/src/state/params.rs`) and is
+  never read by SIZE/`update_surface` allocation (`SurfaceEdit` publication swaps `FrozenSurface`
+  textures rather than `ID2`'s `img+0x99` C++ buffer).
 - `SIZE` family copies source `flag7e` transparency flag to target (or leaves unchanged if source==target).
 
 **`SIZE` nearest kernel** (`0x40fc74` / game `0x40ffcc`; worker `0x41d5ec` / `0x41dad0`):
@@ -847,8 +866,9 @@ matches 36 boundary-weight vectors + 500 random 4-pixel cases; threaded matches 
 differential.
 
 **Port deterministic profile `[P]`:** port configuration field `scale_profile` in `GfxState` config
-(`crates/yu-gfx/src/state/config.rs:43`, initialized to `crate::ScaleProfile::default()`) defaults to
-`ScaleProfile::Modern` (`crates/yu-gfx/src/surface/scale.rs`), avoiding dependence on x86 `cpuid` dispatch.
+(`crates/yu-gfx/src/state/config.rs:25`, `GfxConfig::default()` at `config.rs:44` sets
+`crate::ScaleProfile::default()`) defaults to `ScaleProfile::Modern` (`#[default]` on `ScaleProfile` in
+`crates/yu-gfx/src/surface/scale.rs`), avoiding dependence on x86 `cpuid` dispatch.
 
 Direct sample vectors (`p00=(10,20,30,40), p01=(50,60,70,80), p10=(90,100,110,120), p11=(130,140,150,160)`):
 
@@ -901,7 +921,9 @@ out channel = sum(block channels) / (r*r)       # signed division truncating tow
 - `X2`/`Y2` and source height do not determine ratio. No clipping, boundary clamp, or zero fill: leftover
   rows/cols ignored when output smaller; excessive output reads beyond source allocation.
 - `r = 0` (upscale such as 3×3→5×4) reaches **division by zero (#DE)** — not an upscaler. Port skips
-  `SIZE4` when `source.width / size.width == 0` (`size4` branch in `crates/yu-gfx/src/state/cgact/image.rs`).
+  `ImageAction::SizeBox` when `source.width / size.width == 0` and skips `ImageAction::SizeSupersample`
+  when `size.width > source.width || size.height > source.height` (advancing `next_texture_seq()` without
+  running the kernel, in `crates/yu-gfx/src/state/cgact/image.rs` `image.rs:134–141`).
 - `r = 1` (including same size) copies top-left-aligned 1×1 grid.
 - Generic `r != 2` accumulation wraps as **signed 16-bit** before division and stores low byte; alpha
   averaged like RGB.
@@ -914,10 +936,12 @@ Special `r = 2` path calls four-pixel row helper `[0x5b34cc]`:
 ```
 
 For channel `(0,0,0,3)` divide gives `0` and pavgb gives `1`; 999 of 1,000 random 2×2 BGRA inputs differ on
-at least one channel. In port `size4` (`crates/yu-gfx/src/surface/scale.rs`), `ratio == 2 && profile ==
-ScaleProfile::Modern` computes `average(average(p00,p10), average(p01,p11))` with Rust `average(a,b) = (a+b+1)/2` (same
-nested round-up structure as `0x4016d8`), while other ratios and `ScaleProfile::Legacy` use `sum / (ratio*ratio)`
-integer division (the `0x40171c` divide structure).
+at least one channel. In port `size4` (`crates/yu-gfx/src/surface/scale.rs:199`), `ratio == 2 && profile ==
+ScaleProfile::Modern` computes the pairwise average `avg_up(avg_up(p00,p10), avg_up(p01,p11))` with
+`a0 = p00 + p10 + 1`, `a1 = p01 + p11 + 1`, `out = ((a0>>1) + (a1>>1) + 1) >> 1` (the exact `0x4016d8`
+expression with cross-row pairing `p00,p10` and `p01,p11`; the `average` helper `(a+b).div_ceil(2)` is
+written inline in this loop), while other ratios and `ScaleProfile::Legacy` use wrapping `i16` `sums[c]`
+and `(sums[c] as i32 / count) as u8` (low byte of `sum / (ratio*ratio)`).
 
 Worker-level vectors with `p(i) = (i, 10+i, 20+i, 30+i)`:
 
@@ -934,7 +958,8 @@ Allocation/reuse decisions are those of §7.9.2.
 #### 7.9.4 `SIZE4=1` (mode 41) partial supersampler [S, U]
 
 Kernel `0x4325f4` (SDK) / `0x4320cc` (game), both instruction starts verified; selected when
-`SIZE4=1` (port maps to `SIZE4SS` / `SurfaceEdit::Size4(..., true)` calling `size4_supersample`).
+`SIZE4=1` (port maps to `ImageAction::SizeSupersample` / `SurfaceEdit::Size4(..., true)` calling
+`size4_supersample`).
 
 - Executes only when `out_w <= region_w && out_h <= region_h`; upscale returns **without writing
   destination**. For `k = 0…2*out_n − 1`:
@@ -1108,11 +1133,13 @@ signed remainder).
     recorded order (`outline.coordinates` in `bno_command_vectors.json`): `(1,−1), (1,0), (1,1), (0,−1), (0,0), (0,1),
     (−1,−1), (−1,0), (−1,1)` — outer loop `dx = +1, 0, −1`, inner loop `dy = −1, 0, +1`
     (`4294967295` in the JSON dump is unsigned `−1`). Fill `(0,0)` is the **5th pass**, followed by
-    `(0,+1), (−1,−1), (−1,0), (−1,+1)`. Port `TextDraw::composite_offsets` follows this order.
+    `(0,+1), (−1,−1), (−1,0), (−1,+1)`. Port `TextDraw::composite_offsets` (`crates/yu-gfx/src/text.rs:130`)
+    follows this order.
   - Whole-cell bounds: blitter `0x405d88` (`0x4060d0` game) rejects a cell when `x + size − 1 > w − 1` (or
     y) — **no partial right/bottom edge write** (`right_edge_rejects_whole_cell`: `unchanged=true` even
-    though raster and blit entry were reached). Port `ImageGlyph::paint` and `GlyphImage::draw_onto`
-    check right/bottom endpoints and reject whole cell.
+    though raster and blit entry were reached). Port `ImageGlyph::paint`
+    (`crates/yu-gfx/src/surface/glyph.rs:65`, checks `end_x > w || end_y > h` before painting) and
+    `GlyphImage::draw_onto` (`crates/yu-font/src/image.rs:109`) check right/bottom endpoints.
 
 #### 7.10.1 `FONT` slots, glyph metrics, and cache invalidation [S, U, C]
 

@@ -8,33 +8,53 @@ and superseded measurements live in git history (`git log -- docs/GOAL-2.0.md`),
 
 ## 1. Open items
 
-- **Single-path closeout (Ⅰ)**: `update_surface` is the single pixel-operation authority, and deferred
-  image ops retry at `FrameStart` through the same `cgact_image` path (`RENDER-2.0.md` §3 item 6). The
-  remaining readers of image/copy logs are text-layer source `SIZE`/`RECTPAINT` and screen `COPY2`
-  whose inputs are not resident at the command. These are dominated by mode-0 text pipeline work
-  (`RECTPAINT3` clear markers, `SIZE2`/`SIZE4` on text-bearing layers, and screen `COPY2` of composed
-  text). Closing them means moving mode-0 text reveal and layout into command-time painting of layer
-  pixels and fixing screen-`COPY2` composition order — a text-pipeline task, not an asset-residency one.
+- **Single-path closeout (Ⅰ)**: `GfxState::update_surface`
+  (`crates/yu-gfx/src/state/cgact/update.rs`, `pub(crate)` on `GfxState`, with the `SurfaceEdit` enum
+  defined in `crates/yu-gfx/src/state/cg.rs`) is the central pixel-surface edit authority for frozen
+  versions, and deferred image ops still recorded in `image_log` retry at `FrameStart`
+  (`retry_deferred_image_ops` in `crates/yu-gfx/src/state/frame/baked.rs`, called from
+  `crates/yu-gfx/src/state/dispatch/events.rs`) through the same `cgact_image` path (`RENDER-2.0.md`
+  §3 item 6). The renderer's frame builder still reads `image_log` and `copy_log` (for example
+  `surface_producers`, `collect_readers`, `crates/yu-gfx/src/state/frame/emit.rs` and `texture_ops.rs`),
+  and the remaining non-command-time work is dominated by mode-0 text pipeline cases (text-layer
+  source `SIZE`/`RECTPAINT`, `RECTPAINT3` clear markers, and screen `COPY2` whose inputs are not
+  resident at the command). Closing them means moving mode-0 text reveal and layout into command-time
+  painting of layer pixels and fixing screen-`COPY2` composition order — a text-pipeline task, not an
+  asset-residency one.
 - **Performance closeout (A4/A5/A8 and initialization)**:
-  - Native dynamic share (`sum(aot_commands) / sum(logical_commands)` per `RENDER-2.0.md` §6) and
-    `generic_commands`/`unbound_commands`/`lowered_scripts` = 0 on normal replay scenarios have been
-    demonstrated in local runs, but must be re-verified on the final tree and final Switch package.
+  - Zero `generic_commands`/`unbound_commands` and `lowered_scripts` = 0 on normal replay scenarios
+    have been demonstrated in local runs (see recent commit measurements below), but must be
+    re-verified on the final tree and final Switch package. Recent native-chain commits (`b494c1f3`,
+    `ce8b0f47`, `084ecd79`, `8ccd7aca`, `21df184a`, `164ef719`, `19fae657`, `b86fc221`, `79140260`,
+    `8ffb2439`) inlined Plan simple ops and string LET/DECLARE/array stores plus pure
+    INFO/`LOOPBREAK`/`LOOPCONTINUE`/`IFBREAK`/`IFCONTINUE`/`FONTINFO`/`MATH`/graphics-domain handlers
+    into native chains. Those inline commands are counted in `aot_stats.archived` (Plan) or
+    `aot_stats.runtime` (handlers), **not** `aot_stats.native` — so the legacy metric
+    `sum(aot_commands) / sum(logical_commands)` (`aot_commands` = `native` = emitted native-block
+    commands only) now measures emitted-block share rather than total native-chain coverage. Local
+    settings benchmarks in those commits report `native` dynamic share around 94.77% (commit `8ffb2439`),
+    indirect dispatch dropping from 12.74M to 12.66M, and `generic`/`unbound` = 0. Re-baseline both
+    native-block share and total non-generic share on the release candidate and Switch hardware.
   - The formal optimization target of initialization / first exit / reopen `≤30/25/35 ms` is **not yet
-    met** (last local settings benchmark was ~73 ms median-of-three max `max_ms` across open/config
-    scenarios, dominated by interpreter `IF`/`LOOPEND`/`LET` loops in settings scripts and remaining
-    CGACT image operations on reopen). Both the hard gate (≥50% initialization reduction vs `1.1.0`
-    `c145a33`) and the `≤30/25/35 ms` stage targets require fresh measurements on the current tree and
-    on Switch hardware.
+    met** on the formal three-round protocol (recent local settings benchmarks report median-of-three
+    peak `max_ms` around 48.5–52 ms after `79140260`/`8ffb2439`, with open-1 as low as ~35.8–37.4 ms and
+    baseline `1.1.0` ~101.8 ms in local comparisons, down from ~73 ms before the inline-chain work).
+    Both the hard gate (≥50% initialization reduction vs `1.1.0` `c145a33`) and the `≤30/25/35 ms`
+    stage targets require fresh measurements under the formal protocol on the current tree and on
+    Switch hardware.
   - The ≥95% native dynamic share and ≥70% indirect-dispatch reduction stage targets must be re-measured
-    on the release candidate with the formal protocol.
+    on the release candidate with the formal protocol and an explicit counter definition.
 - **Release verification (S1)**:
   - **Release random replay**: run a clean-tree `release` tier campaign (10,000,000 cases, reserved
-    interval `target/render-campaigns/` or `YU_MATRIX_DIR`) to completion with `status` = passed.
+    interval under `target/render-campaigns/` by default — `YU_MATRIX_DIR` overrides the campaign root
+    in `crates/yu-engine/tests/capture/matrix/campaign.rs`) to completion with `status` = passed.
   - **Clean-checkout release build and same-package replay**: build default (`EUPHORIA_AOT=0`) and AOT
     (`EUPHORIA_AOT=1`) packages from a clean checkout, record SHA-256 of ELF, NSO, NSP, NPDM, NACP, and
-    verify the 26-stage DKSH manifest. Verify same-package agreement of normal, `--unfused`,
-    `--pump-cap`, and default builds on `opcode_hits`, audits, `logical_commands`, diagnostics, and
-    zero critical findings, plus `save_roundtrip` and `resource_lifecycle` (§7 of `RENDER-2.0.md`).
+    verify the **27-stage** DKSH manifest (26 non-exact stages + 1 `exact compose` compute stage; see
+    `UAM.md`). Verify same-package agreement of normal, `--unfused`, `--pump-cap`, and default builds
+    on `opcode_hits`, audits, `logical_commands`, diagnostics, and zero critical findings, plus
+    `save_roundtrip` and `resource_lifecycle` (§7 of `RENDER-2.0.md` — §7 lists the reproduction
+    commands, not numbered items).
   - **Switch hardware acceptance**: complete every item in the S1 checklist of `RENDER-2.0.md` §6 on
     physical Switch hardware (cold boot, frame distribution, P95/P99, pointer acceleration, click
     latency, deko3d sync, instruction-cache/code size effects, memory, sleep/wake, long soak, save/load).
@@ -65,22 +85,29 @@ Four deep modules reuse existing crates; keep small stable interfaces and do not
 pipelines or move crates between layers:
 
 - **Script Compiler / Runtime**: build time decodes, prebinds parameters, validates control flow, and
-  emits native blocks plus portable IR archive (`yu-vm`, `yu-aot` binary). Runtime keeps 0.474 tasks, IF/LOOP/GOSUB,
+  emits native blocks plus a portable IR archive via the `yu-aot` binary of crate `yu-vm`
+  (`crates/yu-vm/src/bin/aot.rs`, output pair `.rs` + `.yuir`). Runtime keeps 0.474 tasks, IF/LOOP/GOSUB,
   variables, scheduling, and command boundaries; native code updates the same observable state at the
   same command boundaries. Prebound `Plan::Cg`/`Plan::CgAct` share `apply_compiled_cg`/`apply_compiled_cgact`
-  with runtime IR.
-- **Asset Runtime**: immutable RGBA, dimensions, and load state keyed by content key and generation;
-  read, decode, and upload measured separately. `FILE` always publishes a new layer generation and
-  resets required state; immutable decode results may be shared, writable layers never.
-- **Surface Runtime**: one current logical version per layer; commands freeze inputs, parameters, and
-  order and publish through `update_surface`/`SurfaceEdit`. Copy-on-write, immutable old versions,
-  text/group dependencies, and synchronous reads share one ownership model. Physical allocation is
-  separate from logical publication; deferred results must be recoverable.
-- **GPU Renderer**: consumes frozen versions and ordered composite work only — local invalidation,
-  batched encoding, final composition, readback, and post-completion reclamation. It never reinterprets
-  `CG` semantics, looks up live sources by layer name, or replays old logs. The independent CPU
-  reference model is for tests only; CPU `RowKernel` is used by the soft path and frozen-surface
-  composition.
+  (`crates/yu-vm/src/vm/plan/apply/compiled.rs`) with runtime IR.
+- **Asset Runtime**: immutable RGBA, dimensions, and load state keyed by content key and generation
+  (`ResidentAssets` / `FrozenAsset` in `yu-gfx`); read, decode, and upload measured separately. `FILE`
+  always publishes a new layer generation and resets required state; immutable decode results may be
+  shared, writable layers never.
+- **Surface Runtime**: one current logical version per layer (`FrozenSurface` / `FrozenVersion`);
+  commands freeze inputs, parameters, and order and publish through `GfxState::update_surface` with
+  `SurfaceEdit` (`crates/yu-gfx/src/state/cg.rs`, `crates/yu-gfx/src/state/cgact/update.rs`).
+  Copy-on-write, immutable old versions, text/group dependencies, and synchronous reads share one
+  ownership model. Physical allocation is separate from logical publication; deferred results must
+  be recoverable.
+- **GPU Renderer**: consumes frozen versions and ordered composite work — local invalidation, batched
+  encoding, final composition, readback, and post-completion reclamation — while the frame builder
+  still resolves non-command-time `image_log`/`copy_log` entries into `CompositorFrame` ops until
+  single-path closeout (Ⅰ) finishes. Scene layer composition on both `soft` (`draw_image`) and `wgpu`
+  (`ExactComposer` compute pass) uses the exact integer row kernels in
+  `crates/yu-gfx/src/surface/engine_row.rs` and `engine_row_lib.wgsl`/`engine_row_dispatch.wgsl`, not
+  the legacy CPU `RowKernel` (`crates/yu-gfx/src/surface/kernels/row_kernel.rs`), which remains for
+  reference/tests only. The independent CPU reference model lives in tests.
 
 ## 4. Execution queue
 
@@ -102,22 +129,31 @@ Deepen AOT by measured corpus benefit, not raw block count:
    and duplicate lookups.
 2. **Initialization and resources**: build-time scene resource sets and first-use order, pre-read and
    pre-decode before first use, time/byte-budgeted GPU upload, lightweight empty/solid representations,
-   batched CGEND, and local invalidation.
-3. **Complete native control flow**: break/continue depth restoration, nested backedges, static
-   GOSUB/RETURN, GO label depth, and task yields; then induction variables and cross-fragment
-   forwarding/CSE/DCE. Keep `LOOP` limits (`-1` infinite, `0` skip, `≤-2` once) and numeric rules exact
-   per `reverse/02-commands-and-vm.md` §6 and `reverse/06-semantics-and-boundaries.md` §15.3.1. Materialize before
-   merges, aliases, exceptions, yields, saves,
-   and host barriers.
+   batched CGEND, and local invalidation. (In-chain inline dispatch for pure INFO queries, break/continue,
+   `FONTINFO`/`MATH`, and graphics-domain commands such as `CGEND` is already implemented in
+   `crates/yu-vm/src/vm/plan/aot/native.rs`; measure what remains on the current tree.)
+3. **Complete native control flow inside emitted blocks**: `Plan::Gosub`/`Plan::Return` are already
+   lowered to `Sink::Call`/`Sink::Return` (`crates/yu-vm/src/vm/plan/aot/lower.rs`) with local-return
+   site linking (`generate.rs`, `control_flow.rs`, `emit_links.rs`), and `LOOPBREAK`/`LOOPCONTINUE`/
+   `IFBREAK`/`IFCONTINUE` currently run via the inline bound-runtime path in `native.rs` rather than as
+   dedicated `Sink` variants. Remaining native-block lowering work: loop break/continue depth snapshots
+   directly in block code where profitable, `GO` label depth, induction variables and cross-fragment
+   forwarding/CSE/DCE. Keep `LOOP` limits (`-1` infinite, `0` skip, `≤-2` once, `canonical_loop_limit`
+   in `crates/yu-vm/src/vm/frames.rs`) and numeric rules exact per `reverse/02-commands-and-vm.md` §6
+   and `reverse/06-semantics-and-boundaries.md` §15.3.1. Materialize before merges, aliases,
+   exceptions, yields, saves, and host barriers.
 4. **System variables and boundaries**: preserve the 24 dedicated stores and 51 generic input-counter
    rules of `reverse/06-semantics-and-boundaries.md` §15.4–§15.4.1 (no window/menu side effects, state-dependent counter
    write
    rule, no input injection). Integer wrap, `INT64_MIN / -1`, and NaN/Inf conversion follow §15.3.1.
    Variable LOAD bypasses LET side-effect dispatch; image LOAD rebuilds only `w/h`/pixels with default
    image state (`reverse/05-save-corpus-and-port.md` §9.1).
-5. **Cross-instruction constants**: constant pool, string folding, borrowing, path/number concatenation,
-   integer constant propagation, and dead-write elimination on top of existing lowering. Remove
-   dispatch and variable accesses replaced by native code; keep no duplicate shadow counters.
+5. **Cross-instruction constants**: constant pool, further string folding, borrowing, path/number
+   concatenation, integer constant propagation, and dead-write elimination on top of existing
+   lowering (`IntExpr`/`DirectExpr` and `push_i64_decimal` already provide basic constant/int-to-string
+   lowering in `yu-vm/src/vm/plan`). Remove dispatch and variable accesses replaced by native code;
+   keep no duplicate shadow counters (`command_hits` must stay exact; `perf/exec.rs` checks
+   `sum(opcode_hits) == logical_commands` and flags a critical finding on mismatch).
 
 Exit of Ⅱ: stepwise diff of normal/unfused/capped combinations (C4/X5) passes; native dynamic share,
 direct/indirect dispatch, VM overhead, string/path allocations, decode/upload, frame distributions,

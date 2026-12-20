@@ -335,8 +335,13 @@ explicitly classified as `pixel_not_comparable` or `structural-only`:
   video frames are structural-only.
 - Window-system chrome: window commands and queries are verified; OS desktop/compositor chrome pixels
   are not compared.
-- GPU output: `wgpu` uses the exact integer row kernels and is checked against `soft` and game capture
-  evidence with the documented fixed-pipeline rounding contract.
+- GPU output: `wgpu` runs the exact integer row kernels (`exact compose` compute pass in
+  `crates/yu-render/src/wgpu/exact_compose.rs` with `engine_row_lib.wgsl` / `engine_row_dispatch.wgsl`)
+  and is checked against `soft` (`SoftRenderer`) with **0 pixel tolerance** on scene layer composition
+  (`wgpu_exact_compositor_matches_soft_composited_frames`,
+  `wgpu_exact_compositor_matches_soft_on_carry_and_subpixel_stress`), plus recorded game capture evidence
+  (`gpu_screen_blend_pixels`, `gpu_normal_mmx_matches_game_capture_within_fixed_pipeline_rounding` — the
+  latter's test name is historical, its comparison tolerance is `0` as well).
 
 External Windows/Wine GDI reference frames and decoded movie pixel oracles are outside acceptance
 criteria. The port contract, independent formulas, Unicorn vectors, and real game replay define the
@@ -344,14 +349,34 @@ maintained verification boundary.
 
 ### Validation and change order
 
-After changing evidence, harness scripts, or documentation, run the relevant checks from the repository
+After changing evidence, harness scripts, or documentation, run the standard checks from the repository
 root or from `reverse/` as indicated by each command:
 
 ```sh
+python3 reverse/scripts/verify_doc_claims.py --fast
 python3 reverse/scripts/check_evidence_links.py
-python3 reverse/scripts/check_doc_refs.py --reverse
-python3 reverse/scripts/check_game_addresses.py
-(cd reverse && shasum -a 256 -c SHA256SUMS)
+(cd reverse && shasum -a 256 -c SHA256SUMS)  # on Linux: (cd reverse && sha256sum -c SHA256SUMS)
+```
+
+The two older helpers below are hash-tracked in `reverse/SHA256SUMS` but are **not** run by pre-commit or
+CI `--fast`, and have extra prerequisites or side effects — inspect before running:
+
+- `python3 reverse/scripts/check_doc_refs.py --reverse` (add `--strict-paths` for strict `.rs` repo
+  paths): requires `pefile` in practice — without `pefile` it crashes with `UnboundLocalError` on
+  `work_root` (`reverse/scripts/check_doc_refs.py` line 198) because `from paths import work_root` is
+  inside the `try` block guarded by `import pefile`. Even with `pefile`, it spawns one `find` and one
+  `grep` per referenced name and treats backticked historical filenames (e.g. `helpers/math3d.rs`, which
+  now points to `crates/yu-vm/src/vm/handlers/media_info/math3d.rs`) as live lookups; see `§17.7` for
+  its exact path-resolution rules.
+- `python3 reverse/scripts/check_game_addresses.py` (requires `pefile` via `uc_cgact_game` and
+  `unicorn`): **writes** `reverse/evidence/sdk_game_address_check.json` (tracked by `SHA256SUMS`), so
+  running it modifies `reverse/evidence/` and requires regenerating `SHA256SUMS` afterward if its output
+  changed. It is not a read-only documentation guard.
+
+For code changes, also run (Rust checks read evidence through `yu-test-support` and do not write
+`reverse/evidence/`):
+
+```sh
 cargo check --profile fast --locked --tests --workspace
 cargo test --profile fast --locked --workspace --tests
 ```

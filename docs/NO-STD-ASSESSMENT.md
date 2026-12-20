@@ -1,6 +1,7 @@
 # Assessment: Removing `std` and Building a Runtime on libnx / aarch64-switch-rs
 
-Assessment date: 2026-12-16 (conclusions unchanged as of 2026-12-19 review).
+Assessment date: 2026-12-16 (baseline paths and counts refreshed against the current workspace on
+2026-12-20; `no_std` recommendation unchanged).
 
 ## 1. Conclusion
 
@@ -23,40 +24,49 @@ The Switch target today is:
 - Custom target `switch/aarch64-nintendo-switch-newlib.json`, linked against devkitA64 newlib, libnx,
   deko3d, zlib, and static `switch-sdl2`.
 - `nightly-2026-11-25` with `-Zbuild-std=std,panic_abort` and the `syhily/rust-libc` `switch` branch.
-- Platform glue (`sysconf`/`getrandom`, RomFS, system SaveData, thread-pointer wrapper around
-  `__real_pthread_create`, and applet exit hook) lives in `crates/yu-platform/src/horizon.rs` and
-  `crates/yu-platform/src/horizon/` and calls libnx/newlib directly via FFI. SDL2 events, touch,
-  controllers, and audio queue go through the `sdl2` crate. There are no project-owned `.c` sources.
-- Rendering uses `wgpu` 31 with default features, a first-party `wgpu-hal` backend on deko3d in
-  `yu-backend-deko3d`, and `pollster` for blocking on futures.
+- Platform glue lives in `crates/yu-horizon/` (`src/romfs.rs` `RomFs`, `src/save.rs` `SystemSave` and
+  `commit_save_device`, `src/random.rs` `getrandom` custom backends, `src/sysconf.rs`, and
+  `src/thread.rs` the `__wrap_pthread_create` / `__real_pthread_create` wrapper, `tpidr_el0` thread-pointer
+  trampoline, and applet exit hook via `libnx`/`libc` FFI). `yu-horizon` is `#![cfg(target_os = "horizon")]`
+  and depends only on `getrandom` 0.2/0.3 and `libc`. SDL2 events, touch, controllers, and audio queue go
+  through the `sdl2` 0.39 crate (Horizon-only dependency of `yu-host`). There are no project-owned `.c`
+  sources in `crates/`.
+- Rendering uses `wgpu` 31 and `naga` 31. On Horizon, `yu-render` depends on `yu-backend-deko3d` (the
+  first-party `wgpu-hal` 31 backend on deko3d, with `default-features = false` for `wgpu`/`wgpu-hal`) and
+  constructs its `wgpu::Instance` via `yu_backend_deko3d::into_wgpu_instance` in
+  `crates/yu-render/src/wgpu/device/context.rs`; `pollster` 0.4 blocks on wgpu futures. `yu-shader` builds
+  GLSL with `naga` (`glsl-out` in `yu-backend-deko3d`), and runtime pipeline stages load precompiled DKSH
+  from `romfs:/shaders/`.
 
-Across `crates/*/src/` there are ~1,600 `std::` occurrences (including tests embedded in modules and
-host-only tools such as `yu-translate` and `yu-devtools`, which can keep `std` on desktop). Runtime `std`
-capabilities that would need replacing on Switch:
+Across `crates/*/src/` there are ~1,759 `std::` occurrences (1,455 when excluding the host-only
+`yu-translate` and `yu-devtools` crates, which can keep `std` on desktop; note the `aot` and `aot_fixture`
+bin targets under `yu-vm/src/bin/` also use `std::env`/`std::fs`). Runtime `std` capabilities that would
+need replacing on Switch:
 
 | Capability | Typical locations | Runtime use |
 | --- | --- | --- |
-| `std::thread` / `scope` | `crates/yu-host/src/audio.rs`, `crates/yu-engine/src/engine.rs`, texture decode code | Audio mixer thread, sound prewarm, asset prefetch, parallel decode |
-| `std::sync` | All runtime crates | `Arc`, `Mutex`, `OnceLock`, `LazyLock`, `mpsc`, atomics |
-| `std::fs` / `std::path` | `crates/yu-engine/src/project.rs`, `patch.rs`, `keys.rs`, `uif.rs`, `yu-vfs`, `yu-save` | Directory scanning, patches, save I/O, asset reads, error log output |
-| `std::time` | `yu-engine`, `yu-render`, `yu-host`, `yu-sound` | `Instant` frame timing/profiling |
-| `std::env` / `std::io` | `yu-engine`, `yu-host` | Debug switches (e.g. `EUPHORIA_COMMAND_TRACE`), logging output |
-| Floating-point math | `yu-render`, `yu-vm`, `yu-font`, `yu-gfx` | ~230 `.sqrt/.sin/.cos/.round/.floor` calls; needs `libm` or C libm FFI |
-| Hash maps/sets | `yu-gfx`, `yu-vm`, `yu-render`, `yu-font`, `yu-format` | Move to `hashbrown` + `alloc` |
+| `std::thread` / `scope` | `crates/yu-host/src/audio.rs`, `crates/yu-host/src/audio/output.rs`, `crates/yu-engine/src/engine.rs`, `crates/yu-render/src/core/texture/preload.rs` | Audio mixer/output thread, sound prewarm, parallel preload decode |
+| `std::sync` | All runtime crates | `Arc`, `Mutex`, `OnceLock`, `LazyLock`, atomics, channels (`std::sync::mpsc` in `yu-shader/src/uam.rs` is compile-time only) |
+| `std::fs` / `std::path` | `crates/yu-engine/src/project.rs`, `patch.rs`, `keys.rs`, `uif.rs`, `crates/yu-host/src/lib.rs`, `run.rs`, `crates/yu-render/src/wgpu/device.rs`, `yu-vfs`, `yu-save` | Directory scanning, patches, save I/O, asset reads, font and `error.txt` file output |
+| `std::time` | `yu-engine`, `yu-render`, `yu-host`, `yu-sound` | `Instant` frame timing/profiling, audio pacing |
+| `std::env` / `std::io` | `yu-engine` (`engine/options/trace.rs`, `host_paths.rs`, `engine/startup/renderer_init.rs`), `yu-gfx/src/host.rs`, `yu-vm/src/vm/hosts.rs` | Debug and trace switches (`EUPHORIA_COMMAND_TRACE`, `EUPHORIA_FIXED_HOST_PATHS`, `EUPHORIA_FONT_FAMILIES`, etc.), logging output |
+| Floating-point math | `yu-gfx`, `yu-vm`, `yu-model`, `yu-engine`, `yu-render` | ~159 `.sqrt/.sin/.cos/.round/.floor(...)` calls across `crates/*/src` (some math uses inherent `f64` methods that need `libm` on `no_std`); needs `libm` or C libm FFI |
+| Hash maps/sets | `yu-gfx`, `yu-vm`, `yu-render`, `yu-model`, `yu-format` | Uses `std` collections plus `rustc-hash` (`FxHashMap`/`FxHashSet`); move to `hashbrown` + `alloc` |
 
 Third-party `std` dependencies on Switch:
 
 | Dependency | Where used | `no_std` status | Work required |
 | --- | --- | --- | --- |
-| `wgpu` 31 / `wgpu-hal` 31 / `naga` 31 | GPU abstraction, shaders, first-party HAL | Crates are `#![no_std]`-capable; default features enable `std` and desktop backends | Disable default features, enable only needed features, verify `wgpu-core` `no_std` combination with the deko3d HAL |
-| `pollster` | Blocking wgpu futures | Uses `std` | Small: write a small `block_on` |
-| `image` 0.25 (`bmp`, `gif`, `jpeg`, `webp`) | Image decoding in `yu-render` | Uses `std` (PNG uses `rusty_png`) | Medium–large: pure-Rust `no_std` decoders or keep behind an FFI boundary |
-| `freetype-rs` + C FreeType, `fontdb` 0.24 | Font loading and rasterization in `yu-font` | `fontdb` uses `std`/`fs`; FreeType is a C library | Medium–large: pure-Rust rasterizer or keep FreeType behind FFI; replace `fontdb` with `ttf-parser` index (`ttf-parser` already supports `no_std`) |
+| `wgpu` 31 / `wgpu-hal` 31 / `naga` 31 | GPU abstraction, GLSL generation, `yu-backend-deko3d` HAL | Crates are `#![no_std]`-capable in upstream builds; `yu-render` enables `backend-wgpu` (pulling `wgpu`, `naga` `wgsl-in`, `pollster`, `bytemuck`) and `yu-backend-deko3d` uses `naga` `glsl-out` | Disable default `std`/desktop features, verify `wgpu-core`/`wgpu-hal` `no_std` combination with `yu-backend-deko3d` and `yu-shader`'s `naga` GLSL output |
+| `pollster` 0.4 | Blocking wgpu futures in `yu-render` (`device/context.rs`, `device.rs`, `exact_compose.rs`, `text_gpu.rs`) | Uses `std` | Small: write a small `block_on` |
+| `image` 0.25 (`bmp`, `gif`, `jpeg`, `webp`) and `rusty_png` 0.3 | Image decoding in `yu-render` (`rusty_png` is also a `build-dependency` of `yu-host` for pointer baking) | Uses `std` (host `build-dependency` can keep `std`) | Medium–large: pure-Rust `no_std` decoders or keep behind an FFI boundary |
+| `freetype-rs` 0.38 + C FreeType, `fontdb` 0.24 | Font loading and rasterization in `yu-font` (`fontdb` also used in `yu-engine`) | `fontdb` uses `std`/`fs`; FreeType is a C library | Medium–large: pure-Rust rasterizer or keep FreeType behind FFI; replace `fontdb` with `ttf-parser` index (`ttf-parser` already supports `no_std`) |
 | `hound`, `lewton`, `opus-pure` | WAV / Vorbis / Opus decoding in `yu-sound` | Use `std::io` | Medium: hand-write WAV; fork or replace Vorbis/Opus for `no_std` |
+| `southstar-codecs` 1.0.5 (`plmpeg`) | PLM video decoding in `crates/yu-engine/src/movie/plm.rs` and `plm/decode.rs` | Uses `std` | Medium: fork or FFI boundary |
 | `flate2` (C zlib) | YPF decompression (`yu-vfs`), save blocks and YCG (`yu-format`) | Needs C FFI or `no_std` backend | Small–medium: C zlib FFI works in B2; `miniz_oxide` backend in B1 |
-| `time` 0.3 (`local-offset`) | `crates/yu-engine/src/host_clock.rs` `local_now` | Local offset feature needs `std`/libc | Small: newlib `localtime_r` or Horizon RTC/settings services |
+| `time` 0.3 (`local-offset`) | `crates/yu-engine/src/host_clock.rs` and `yu-vm` `sysvar/time.rs` local clock fields | Local offset feature needs `std`/libc | Small: newlib `localtime_r` or Horizon RTC/settings services |
 | `parking_lot` | Locks inside `yu-backend-deko3d` | Depends on `std` | Small: platform locks or `spin`/`lock_api` |
-| `log`, `sha1`, `sha2`, `memchr`, `bytemuck`, `hashbrown`, `smallvec` | General utilities | Support `no_std`/`alloc` | Small: feature selection |
+| `log`, `sha2` (replacing the removed `sha1`), `memchr`, `bytemuck`, `rustc-hash`, `arrayvec`, `smallvec` | General utilities | Mostly support `no_std`/`alloc` with feature flags (`rustc-hash` needs its `std` default disabled) | Small: feature selection (`sha2`/`sha2::Sha256` is also used for DKSH keys in `yu-shader`) |
 
 ## 3. `aarch64-switch-rs` (`nx` 0.6.0) assessment
 
@@ -105,7 +115,7 @@ Inspected sources: `nx` tag `0.6.0`, `cargo-nx` 0.2.0, `examples`, and `setup-gu
     `#[panic_handler]` and `GlobalAlloc`, **without linking Rust `std` or the `libc` crate**, while still
     linking devkitA64 newlib, libnx, deko3d, FreeType, zlib, and SDL2.
   - Bridges: allocator over `malloc`/`free`/`memalign` or `svcSetHeapSize`; threads via pthread/libnx
-    (reusing the thread-pointer logic in `yu-platform::horizon::thread`) and futex/atomics for Mutex;
+    (reusing the thread-pointer logic in `crates/yu-horizon/src/thread.rs`) and futex/atomics for Mutex;
     files/time via narrow C ABI wrappers over newlib POSIX calls.
   - Eliminates Rust `std` and the `libc` crate, avoids the biggest B1 risks (nx/deko3d conflict, replacing
     C rendering/fonts/audio stack), and allows crate-by-crate migration. Est. 8–14 person-weeks.
@@ -141,8 +151,9 @@ Inspected sources: `nx` tag `0.6.0`, `cargo-nx` 0.2.0, `examples`, and `setup-gu
      partial seam).
    - Abstract font/image/audio decoders; route float math through `libm`.
 3. **Phase 2 — platform layer and engine core (3–5 weeks)**
-   - Extend `yu-platform` to own threads, channels, mutexes/condvars, time, randomness, and config/env
-     switches; remove direct `std::thread`/`std::fs`/`std::time` from `yu-engine` and `yu-render`.
+   - Extend `yu-horizon` (currently OS bindings only, `#![cfg(target_os = "horizon")]`) to own threads,
+     channels, mutexes/condvars, time, randomness, and config/env switches; remove direct
+     `std::thread`/`std::fs`/`std::time` from `yu-engine` and `yu-render`.
    - Migrate prefetch, parallel decode, prewarm, and audio mixer threads. Verify `no_std` target builds
      with `cargo check` in CI/container alongside host `std` tests.
 4. **Phase 3 — rendering stack and host entry (3–5 weeks)**
@@ -162,7 +173,7 @@ Inspected sources: `nx` tag `0.6.0`, `cargo-nx` 0.2.0, `examples`, and `setup-gu
 | --- | --- | --- |
 | `nx` conflicts with deko3d/libnx startup or services | High | Phase 0 gate before any production migration; fall back to B2 or A |
 | `wgpu` 31 with default features disabled breaks custom HAL integration | Medium–high | Standalone `cargo check` + on-device triangle PoC early; carry minimal patches or evaluate direct deko3d wrapper |
-| Thread/TLS/panic/allocator crashes on Horizon | Medium–high | Reuse proven thread-pointer trampoline (`crates/yu-platform/src/horizon/thread.rs`); stress-test in Phase 0; preserve `error.txt` panic reporting |
+| Thread/TLS/panic/allocator crashes on Horizon | Medium–high | Reuse proven thread-pointer trampoline (`crates/yu-horizon/src/thread.rs`); stress-test in Phase 0; preserve `error.txt` panic reporting |
 | FreeType / SDL2 / audio decoder behavior or performance changes after replacement | Medium–high | Keep C libraries via FFI in B2; for B1 replacements, gate on decode/render fixture comparisons |
 | Underestimated scope (`std::fs`/`Path` and channel blast radius) | Medium | `BytePath`/FS trait first, crate-by-crate merge, Phase 0 gate controls go/no-go |
 | Nightly / `nx` API churn | Medium | Pin toolchain and `nx` commit in Docker/CI; never track floating `main` |

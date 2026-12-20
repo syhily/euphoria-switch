@@ -80,12 +80,19 @@ the `*_game_diff.json` files); port column is `[P]` throughout.
 | Compound `*=`/`/=` on `CG` (`/=0` keeps) | §7.1 | `ea_sequence_vectors_game.json` (`cg_alpha_operator_matrix` `identical: true`) | Closed for `CG` |
 | Whole-cell glyph bounds, `X<0` clamp | §7.10 | `bno_command_vectors_game.json` (6/6 `identical`, incl. `right_edge_rejects_whole_cell`) | Closed (`ImageGlyph::paint`, `GlyphImage::draw_onto`) |
 | `FPS[SKIP]` frame skip | §8.3.1 | `render_frame_timing_vectors_game.json` (`frame_skip_0x5b3600` `identical: true`, 4/4 groups identical) | Closed (`Vm::take_skip`, test module `frame_skip` in `crates/yu-engine/tests/engine/frame_skip.rs`) |
-| Masked transition reads and alpha | §8.4 | `p0_transition_mask_vectors_game.json` (3/3 `identical`); compositor `r2_mask_transition_tid_ta` in `render_compositor_vectors_game_diff.json` differs on 3 pixel leaves (`[69,79,89,222]` SDK vs `[70,80,90,223]` game etc., alpha-blend rounding — §8.3.3) | Exact masked row kernels on both `soft` (`MaskedRowStream`) and `wgpu` (`exact_masked_row`) with 0 tolerance (§8.4) |
+| Masked transition reads and alpha | §8.4 | `p0_transition_mask_vectors_game.json` (3/3 `identical`); compositor `r2_mask_transition_tid_ta` in `render_compositor_vectors_game_diff.json` differs on 3 pixel leaves (`[69,79,89,222]` SDK vs `[70,80,90,223]` game etc., alpha-blend rounding — §8.3.3) | Exact masked row kernels on both `soft` (`MaskedRowStream`) and `wgpu` (`engine_masked_row` in WGSL `engine_row_dispatch.wgsl`) with 0 tolerance (§8.4) |
 
 `SIZE4` value selects kernel (`4` box filter, `1` mode-41 supersampler, §7.9.3/§7.9.4): port maps `1` to
-`SIZE4SS` and `4` to `SIZE4` and reports `IMAGEOP_UNSUPPORTED` for other values leaving target untouched
-(`[P]`). `default_paths_game.json` and the `size2_remalloc_reuse` matrix case pin CPU-level selection
-and `REMALLOC` semantics (`[U]`).
+`ImageAction::SizeSupersample` and `4` (or omitted `SIZE4`) to `ImageAction::SizeBox`, reporting
+`IMAGEOP_UNSUPPORTED` for other values and leaving target untouched (`[P]`, pinned by
+`size4_value_selects_box_filter_or_supersampler` in `crates/yu-gfx/tests/state/size4.rs`, plus skip-on-
+upscale conditions in `cgact_image`). `default_paths_game.json` (checked by
+`default_paths_are_identical_on_the_game_build` in `crates/yu-gfx/tests/surface/default_paths.rs` and
+`profiles_match_the_startup_kernel_selection` in `crates/yu-gfx/tests/surface/sampled_kernels.rs`)
+pins engine `SIZE2`/`SIZE4` profile selection; `size2_remalloc_reuse` in
+`crates/yu-render/tests/soft/imageop/matrix.rs` compares only `scale::bilinear` output pixels against the
+recorded engine pixels (it does not test buffer-pointer reuse, and `CG[REMALLOC]` in the port is stored
+in `layer.extra` without a SIZE allocator reader, §7.9.1–§7.9.2) (`[U]`).
 
 ### 15.3 Expression evaluator and tag machine [S, U, C, P]
 
@@ -299,8 +306,11 @@ Additional tag-machine facts `[S, U]`:
   - `string_concat_4096`: `result_length: 4096`, `next_slot_first_byte: 0`, `overflowed_slot: true`,
     `errors: []` — the terminating NUL lands one byte past the 4,096-byte allocation into the adjacent
     slot's first byte. Longer strings overwrite adjacent heap progressively.
-- Port evaluator (`yu-vm::expr`, `[P]`) replays the 63 vectors and applies an explicit safe-output
-  policy for oversized strings rather than emulating heap overflow.
+- Port evaluator (`yu_model::expr` in `crates/yu-model/src/expr/`, used by `yu-vm` via `yu_model::expr`,
+  `[P]`) replays all 63 vectors in `real_evaluator_tags_match_0474_vectors`
+  (`crates/yu-model/tests/expr/p3_eval_tag.rs`): for `string_concat_4095`/`4096` it asserts the full
+  concatenated byte length (4,095 or 4,096 bytes, `"the port keeps the full length"`) with no adjacent-slot
+  overflow, rather than emulating heap corruption.
 
 #### 15.3.1 AOT numeric and nesting boundaries [S, U, C, P]
 
@@ -328,8 +338,10 @@ Float→int (`fistpll` after OR-ing control word with `0xC00`):
 
 `INT64_MIN` is the **x87 integer-indefinite** result, not saturation. AArch64 `fcvtzs` differs on
 NaN/Inf and `INT64_MIN / −1`, so AOT must implement this explicitly: port routes script-visible
-float→int conversions through `trunc_f64_to_i64` (`crates/yu-model/src/value/coerce.rs`, re-exported
-via `yu_model::value`, pinned by `trunc_f64_to_i64_follows_the_x87_integer_indefinite_rule` — `[P]`).
+float→int conversions through `trunc_f64_to_i64` (`crates/yu-model/src/value/coerce.rs`, re-exported as
+`yu_model::value::trunc_f64_to_i64` in `crates/yu-model/src/value.rs`, pinned by
+`trunc_f64_to_i64_follows_the_x87_integer_indefinite_rule` in `crates/yu-model/tests/value/trunc.rs` —
+`[P]`; note `yu-gfx` `state/query.rs` also defines its own `pub fn trunc_f64_to_i64` for `EngineValue`).
 
 **`LET` compound operators** (`[S, U]`): operator byte indexes `0x7e09f8[op]` for INT targets and
 `0x7e0a1c[op]` for FLT targets on SDK; game tables `0x7e49b0` and `0x7e49d4`, initialized at `0x45ab74`
@@ -649,7 +661,7 @@ variable store, evaluator table). Where a `*_game.json` or `*_game_diff.json` is
 | **`VARINFO`** (114 corpus sites `[C]`) | `LENGTH` counts CP932 characters; `STRTYPE` returns `1` (single-byte first char) or `2` (double-byte), with empty string raising `0x18c4a`; `SEARCH` with `STR`/`NO` scans 1-D string array from 0-based `NO` returning index or `−1`. | `p1_var_save_vectors.json`, `p1_var_save_vectors_game.json` (`differing_leaves: 0` — `[U]` both builds; game `varinfo` twin `0x44ed04`). |
 | **SAVE arrays** | Slot header `[0,1,0,0]` + `u32(comp_len)` + `u32(raw_len)` followed by zlib stream over `u32(vtype) u32(ndims) u32 dims[] u32(payload_len) payload` (SDK serializer `0x445b34` + zlib `0x482b04`; game serializer `0x446a6c` (`save_serializer` twin) + zlib `0x484eb0` — all four verified as exact instruction starts in their respective PE `[S]`). 2-D `INT`, 1-D `FLT`, 1-D `STR` (CP932 and empty) round-trip exactly. | `p1_var_save_vectors.json`, `p1_var_save_vectors_game.json` (`differing_leaves: 0` — `[U]` both builds; thumbnail `.sd` slot header difference is separate, §9). |
 | **`WORD` / `FONTINFO`** | `WORD` appends raw argument bytes with per-char style snapshot via lead-byte table `0x5960a0` (SDK) / `0x5970a0` (game); advance is **`requested_width / (2 − lead)`** — `width/2` for 1-byte (`lead = 0`), **full `width`** for 2-byte (`lead = 1`) (§5); overflow `cur_len + len − 1 >= 0x1ffe` raises `0x18e70` (`102000`). `FONTINFO` reads live style fields `SX`/`SY` (`text_ctx+0x20/+0x24`), `COLOR`/`COLOR2` (`+0x28/+0x2c`), `ANTIALIASING` (`+0x34`). | `p1_word_font_math_win_vectors.json`, `p1_word_font_math_win_vectors_game.json`; diff `p1_3_word_style_snapshot` and `p1_3_fontinfo` both `identical: true` (`[U]` both builds). |
-| **`MATH` / `MATH3D`** | `MATH` trig/`SQRT`/`RND` (MT19937) and **`MATH3D` position-scale difference** (SDK `1.0` vs game `1.28` `fmul`, sole differing leaf `math3d_out_31_34`). Full engine, evidence, and port details below. | `p1_word_font_math_win_vectors.json`, `p1_word_font_math_win_vectors_game.json`, `p1_word_font_math_win_vectors_game_diff.json` (`[U]` both builds); `p1_math3d_and_blends_vectors.json` (`euphoria_hd_math3d` model-vs-exe on game). Port `math3d_project` (`crates/yu-vm/src/vm/handlers/media_info/math3d.rs`) takes `pos_scale` and `op_math3d` (`crates/yu-vm/src/vm/handlers/media_info/math3d.rs`) passes `self.math3d_position_scale`, writing `31..34` (as `Float`, or `trunc_f64_to_i64` for `Int` targets). `yu-engine::math3d_scale::detect` auto-detects the unique `1.28` double constant with exactly 6 VA references in game-style exes (`REFS = 6` in `crates/yu-engine/src/math3d_scale.rs`), default scale `1.0` (`[P]`). |
+| **`MATH` / `MATH3D`** | `MATH` trig/`SQRT`/`RND` (MT19937) and **`MATH3D` position-scale difference** (SDK `1.0` vs game `1.28` `fmul`, sole differing leaf `math3d_out_31_34`). Full engine, evidence, and port details below. | `p1_word_font_math_win_vectors.json`, `p1_word_font_math_win_vectors_game.json`, `p1_word_font_math_win_vectors_game_diff.json` (`[U]` both builds); `p1_math3d_and_blends_vectors.json` (`euphoria_hd_math3d` model-vs-exe on game). Port `math3d_project` (`crates/yu-vm/src/vm/handlers/media_info/math3d.rs`) takes `pos_scale` and `op_math3d` (`crates/yu-vm/src/vm/handlers/media_info/math3d.rs`) passes `self.math3d_position_scale`, writing `31..34` (as `Float`, or `trunc_f64_to_i64` for `Int` targets). `crates/yu-engine/src/math3d_scale.rs` `detect` auto-detects the unique `1.28` double constant with exactly 6 VA references in game-style exes (`REFS = 6` in `crates/yu-engine/src/math3d_scale.rs`, entry points `math3d_scale::detect` and `math3d_scale::detect_in_exe`), default scale `1.0` (`BootConfig::default()` `math3d_position_scale: 1.0` in `crates/yu-vm/src/vm/config.rs`) (`[P]`). |
 | **Sound / movie volume and pan** | Volume `v` (`0..256`) → `round(log10(v/256)*4000)` clamped `[-10000, 0]`, `v=0` → `-10000` (amplitude gain `(v/256)^2`). Pan `p` (`0..512`): `gauge = p` for `p ≤ 256` else `512 − p`, dB scaled by `log10(gauge/256)` to left/right; `p<0` or `p>512` resets centre (`0` dB). Port `pan_hundredths_db` matches (`[P]`). Game twin helpers `0x41c8d0` (volume), `0x41ca40` (pan), `0x444f70` (movie volume). | `p2_system_media_vectors.json` and game diff (`p2_system_media_vectors_game_diff.json` `identical_cases: 9, compared_cases: 9, differing_leaves: 0` — `[U]` both builds). |
 | **`FPS` / `INPUT`** | `FPS[SET=n]` stores `[0x5966d0]` (`0x5976d0` game); `FPS[SKIP=1]` sets `[0x5966d4]` (`0x5976d4` game) consumed by frame pacing (§8.3.1 — skips compose/present/dirty-clear while running VM/flush and pacing/menu updates, then updates skip flag for next frame). `INPUT[KEY/PAD/MOUSE]` writes device-enable bytes; enabling MOUSE from `0` shows cursor. Handlers `FPS` `0x43dba0`/`0x43e87c` and `INPUT` `0x43ea14`/`0x43f6f0` (`§3.1`, slots 23 and 35). | `p2_system_media_vectors.json` + `_game` diff (`9/9 identical` — `[U]` both builds). |
 | **`MOUSE`** (never waits; stores window/global state only) | Writes mouse mode, timing, and cursor state globals only (never waits). `MODE` range, exact `CURSOR` `1..13` IDC mapping, and handler addresses below. | `p2_mouse_vectors.json` and `p2_mouse_vectors_game_diff.json` (`identical_cases: 6, compared_cases: 6, differing_leaves: 0` — 6/6 groups identical on game, `[U]` both builds; `CURSOR` mapping table above is `[S]` from `0x443580`–`0x443933`). |
@@ -1421,9 +1433,12 @@ Representative mutants that **survived the pre-augmentation probes and were kill
 
 - **Decoder store displacement `disp_minus1` (SDK `0x41ffca`, `mov [ebx*4+0x65fda0], edi` -> `0x65fd9f`):**
   the pre-augmentation probe checked only one `arg_int` slot and `dlg_calls`, so corrupting the `len`
-  array destination passed. The augmented `assert_dec_state` checks all `kw_arr`, `type_arr`, `op_arr`,
-  `len_arr`, `off_arr`, `kw_table` (all 100 bytes), and `arg_int` slots against non-zero distinct
-  sentinels and kills `disp_minus1` on every array store.
+  array destination passed. The augmented decoder full-state checks in `suite_decoder_range` (inline in
+  `reverse/scripts/mutation_probes.py` — the `dec full-state` block plus its `assert_undisturbed` and
+  `assert_kw_table` helpers; there is no function named `assert_dec_state` in the script) check `kw_arr`,
+  `type_arr`, `op_arr`, `len_arr`, `off_arr`, `arg_int`, `arg_str`, `lvalue_a`/`lvalue_b`/`lvalue_flag`,
+  `arg_flt`, and `kw_table` (`assert_kw_table({3: 1, 0: 2}, "dec full-state")`) against non-zero distinct
+  sentinels and kill `disp_minus1` on every array store.
 - **Stop-byte store forced to constant `1` (`reporter_stores` `const1` at `0x45cc60`/`0x45ccba`):**
   the pre-augmentation reporter test only checked that a `flag = 1` call sets `stop = 1`. Adding the
   full `init ∈ {0, 7}` × `flag ∈ {0, 1, 2, 127}` bidirectional matrix killed both `const1` (because
@@ -1579,7 +1594,9 @@ Handlers (`§3.1`): `DIALOG` `0x438b9c` (SDK) / `0x438ad0` (game) — slot **10*
     `< 0x20` or `>= 0x7f` (including half-width katakana `0xA1..0xDF`) to space `0x20` (`flag = '1'`,
     half pitch). Fold instructions verified on SDK at **`0x44e244`** (`cmp eax, 0x20`), **`0x44e249`**
     (`cmp eax, 0x7f`), **`0x44e265`** (`mov byte ptr [edi+ecx], 0x20`) — all exact instruction starts
-    `[S]`. Port `yu-vm::text::TextState::fold_text_out_bytes` and `op_text_out` match (`[P]`).
+    `[S]`. Port `yu_model::text::TextState::fold_text_out_bytes`
+    (`crates/yu-model/src/text/state.rs`, re-exported in `crates/yu-model/src/text.rs`) and `op_text_out`
+    (`crates/yu-vm/src/vm/handlers/text/info.rs`) match (`[P]`).
 
 ### 15.9 `WINDOW` and `WINDOWINFO` [S, U, C, P]
 
@@ -1622,5 +1639,12 @@ Handlers (`§3.1` `[S]`): `WINDOW` `0x44e4f0` (SDK, slot **87**) / `0x44f814` (g
     `0x18bc8` when window `3` lacks required caption/setup (`p0_window_vectors.json`).
   - Exact decimal codes from `yse.ybn` (`[S]`): `0x18bc8` = **`101320`** (missing-window attribute
     message) and `0x18bbe` = **`101310`** (`%s[%s=%I64d]` main-window allowed range `0`–`2` message).
-- Port `[P]`: `yu-gfx` (`frame.rs`, `state.rs`) and `yu-vm` (`crates/yu-vm/src/vm/handlers/media_info.rs`) implement
-  these rules, pinned by `window_and_windowinfo_match_0474_unicorn_vectors`.
+- Port `[P]`: `yu-gfx` (`crates/yu-gfx/src/state/window.rs` `apply_window`, `parse_window_args` in
+  `crates/yu-gfx/src/state/window/args.rs`,
+  `crates/yu-gfx/src/state/window/args.rs`, `crates/yu-gfx/src/state/dispatch/events.rs` routing
+  `Domain::Window` → `dispatch_window`, `crates/yu-gfx/src/frame.rs`, and
+  `crates/yu-gfx/src/state/query/windowinfo.rs`) and `yu-vm` (`WINDOW` routed as `Domain::Window` in
+  `crates/yu-vm/src/vm/handlers/build_handler_table.rs` / `dispatch.rs`, `WINDOWINFO` dispatched via
+  `HandlerKind::Windowinfo` → `op_info(st, cmd, "WINDOWINFO")` in
+  `crates/yu-vm/src/vm/handlers/media_info/info.rs`) implement these rules, pinned by
+  `window_and_windowinfo_match_0474_unicorn_vectors` (`crates/yu-gfx/tests/state/window.rs`).

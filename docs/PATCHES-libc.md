@@ -13,12 +13,20 @@ Because the build uses `-Zbuild-std=std,panic_abort`, `std`'s own `libc` depende
 The patch changes (all gated on `target_os = "horizon"` and `target_arch = "aarch64"`, so host builds are
 unaffected, and without changing the crate version):
 
-- `src/unix/newlib/mod.rs`: aarch64-Horizon `blkcnt_t`, `blksize_t`, `dev_t`, `ino_t`, `off_t`,
-  `suseconds_t`, `struct stat` / `struct dirent` layouts, and pthread mutex, rwlock, attribute, and condition-variable
-  opaque type alignment (8-byte pthread mutex/attr, 4-byte others on devkitA64). devkitA64 newlib uses
-  64-bit `off_t`, whereas the 3DS sizes put `st_size` at the wrong offset and break `std::fs`,
-  `std::time`, and synchronization types.
-- `src/new/mod.rs` and `src/new/horizon/mod.rs`: export the `horizon` module and `BUFSIZ`.
+- `src/unix/newlib/mod.rs`: under `all(target_os = "horizon", target_arch = "aarch64")` cfg branches:
+  - `blkcnt_t = c_long`, `blksize_t = c_long`, `suseconds_t = c_long`;
+  - `dev_t = c_short` (`i16`), `ino_t = c_ushort` (`u16`), `off_t = i64`;
+  - `sa_family_t = u8` (also on `target_os = "horizon"` in general; `u16` on non-aarch64 Horizon);
+  - `struct stat` (104 bytes with `st_size` at offset 16, `st_blocks: crate::blkcnt_t`) and
+    `struct dirent` (`d_name` at offset 3).
+  Pthread opaque-type alignments on aarch64 Horizon: `repr(align(4))` via `cfg_attr` on
+  `pthread_mutex_t`, `pthread_rwlock_t`, and `pthread_mutexattr_t`; `repr(align(8))` via `cfg_attr` on
+  `pthread_attr_t` and `pthread_condattr_t` plus an unconditional `#[repr(align(8))]` on `pthread_cond_t`;
+  and `pthread_rwlockattr_t` has no `repr(align)` attribute (natural alignment of its byte array). Read
+  the `cfg_attr` lines directly in `newlib/mod.rs` when rebasing.
+- `src/new/mod.rs` (`cfg(target_os = "horizon")` → `mod horizon; pub use horizon::*;`) and
+  `src/new/horizon/mod.rs` (`pub const BUFSIZ: c_uint = 1024;`): export the `horizon` module and `BUFSIZ`
+  so `libc::BUFSIZ` and the new module layout resolve on Switch.
 
 The wotlk-nx socket-layout patch is omitted on purpose: the engine never uses `std::net`.
 

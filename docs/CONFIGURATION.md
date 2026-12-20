@@ -4,9 +4,11 @@
 
 | Path | Purpose |
 | --- | --- |
-| `sdmc:/switch/euphoria/error.txt` | Crash and error diagnostics, including precompiled-shader misses. |
-| `sdmc:/switch/euphoria/game/` | Game data root for a program-only build (`EUPHORIA_BUNDLE_GAME=0`). Bundled builds read `romfs:/game` instead. |
-| `save:/` (Horizon system SaveData) | Save files, mounted through the system SaveData interface. Legacy saves under `sdmc:/switch/euphoria/save` are migrated on startup when system SaveData is empty. |
+| `sdmc:/switch/euphoria/error.txt` | Error and panic diagnostics. Each write replaces the file (not appended), so only the latest error is kept. |
+| `romfs:/game/` | Bundled game data in the NSP (`EUPHORIA_BUNDLE_GAME=1`). At startup (`crates/yu-host/src/run.rs`), if `romfs:/game/pac` is a directory it becomes the data root. |
+| `sdmc:/switch/euphoria/game/` | Fallback game data root when `romfs:/game/pac` is absent (program-only `EUPHORIA_BUNDLE_GAME=0`, or missing bundled `pac`). In that fallback case `romfs:/game` is passed as `patch_root`; when `romfs:/game/pac` is the data root, `patch_root` is `None`. |
+| `romfs:/fonts/`, `sdmc:/switch/euphoria/fonts/`, `switch/fonts/` | Font search roots, checked in this order for `MiSans.ttf`, `OPPOSans.ttf`, and `OPPOSerif.ttf` (`host_fonts` in `crates/yu-host/src/lib.rs`). |
+| `save:/` (Horizon system SaveData) | Save files (`16 MiB` account save data, title ID `05E0F0A100000000`, device name `save` in `crates/yu-horizon/src/save.rs`). On startup, if `save:/` contains no `*.sd` files, top-level `*.sd` files in `sdmc:/switch/euphoria/save` are copied over and the save device is committed (`crates/yu-host/src/run.rs`). |
 
 ## Optional tuning files
 

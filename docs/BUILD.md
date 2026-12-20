@@ -34,6 +34,10 @@ tools/uam/               libuam image and shader regeneration (see UAM.md)
 tools/decrypt/           Offline localization-patch decryption helpers (see DECRYPT.md)
 ```
 
+`tools/build/build.sh` passes extra command-line arguments (`"$@"`) to `cargo build`; `docker-build.sh`
+forwards its arguments to `build.sh`. `docker-build.sh` requires a readable `SWITCH_KEYSET` before starting
+Docker.
+
 ## Build steps
 
 `tools/build/build.sh` runs in this order:
@@ -47,26 +51,33 @@ tools/decrypt/           Offline localization-patch decryption helpers (see DECR
    GLSL of every stage and override variant and verify that `switch/shaders/` matches it
    ([UAM.md](UAM.md)).
 3. **Script AOT** (when enabled): runs `yu-aot` from the `yu-vm` crate
-   (`cargo run --locked -p yu-vm --bin yu-aot -- ...`) with `game` and `target/yu-native.rs`, using
-   `crates/yu-vm/src/bin/aot/hot.tsv` unless a profile path is passed. This writes `target/yu-native.rs` and
-   `target/yu-native.yuir`; `YU_AOT_RS` points at the `.rs` file and enables the `yu_aot` cfg in
-   `crates/yu-vm/build.rs`, which embeds and digest-checks both. Scripts that fail digest or command-ABI
-   validation are lowered locally at runtime.
-4. **Compile**: `cargo build -p yu-host --bin euphoria-switch --release --no-default-features $BUILD_STD`.
+   (`cargo run --locked -p yu-vm --bin yu-aot -- game target/yu-native.rs`), which reads the built-in
+   `crates/yu-vm/src/bin/aot/hot.tsv` profile (an optional third argument overrides the profile path). This writes
+   `target/yu-native.rs` and `target/yu-native.yuir`; `YU_AOT_RS` points at the `.rs` file and enables the
+   `yu_aot` cfg in both `crates/yu-vm/build.rs` and `crates/yu-model/build.rs`, which embed and digest-check
+   the archive and native code. At runtime each script's archive is checked against its fingerprint, SHA-256,
+   window count, and ABI before use; scripts that fail validation or are marked `data_loose` are lowered at
+   runtime through the portable IR plan path instead.
+4. **Compile**: `cargo build -p yu-host --bin euphoria-switch --release --no-default-features $BUILD_STD`
+   (unsetting `YU_AOT_RS` afterwards).
 5. **Package**:
    - `nacptool` writes `dist/euphoria-switch.nacp` (title `euphoria HDリマスター`, author `CLOCKUP`,
      version `2.0.0`, title ID `05E0F0A100000000`).
    - `elf2nso` and `npdmtool` populate `exefs/`; `switch/icon.jpg` becomes the control icon.
-   - RomFS staging: `switch/shaders/` → `shaders/`, `LICENSE`/`NOTICE`/`switch/licenses/` → `licenses/`,
-     `switch/assets/` → `game/resources/`, `switch/subtitles/` → `game/subtitles/`, `switch/ysbin/` (if
-     present) → `game/ysbin/`, `switch/sjis_ext.bin` → `game/sjis_ext.bin`, and packed
-     `switch/translate/` → `game/translate.json` (via `pack-translation`). With `EUPHORIA_BUNDLE_GAME=1`,
-     `game/pac/` (excluding `*.bak`) and `game/yscfg.dat`/`game/yssfs.dat` (if present) go to `game/`.
+   - RomFS staging: `switch/shaders/` (`manifest.tsv` and `*.dksh`) → `shaders/`,
+     `LICENSE`/`NOTICE`/`switch/licenses/` → `licenses/`, `switch/fonts/*.ttf` → `fonts/`,
+     `switch/assets/` (if present) → `game/resources/`, `switch/subtitles/` (if present) →
+     `game/subtitles/`, `switch/ysbin/` (if present) → `game/ysbin/`, `switch/sjis_ext.bin` →
+     `game/sjis_ext.bin`, and packed `switch/translate/` → `game/translate.json` (via `pack-translation`).
+     With `EUPHORIA_BUNDLE_GAME=1`, `game/pac/` (excluding `.DS_Store` and `*.bak`) and
+     `game/yscfg.dat`/`game/yssfs.dat` (if present) go to `game/`. Bundling requires `game/pac/` to exist.
    - `hacbrewpack` assembles the NSP and moves it to `dist/euphoria-switch.nsp`.
 
-At runtime the renderer looks up each shader by the SHA-256 of its generated GLSL. A missing entry is
-reported in `sdmc:/switch/euphoria/error.txt`; there is no runtime shader compiler fallback
-([UAM.md](UAM.md#hardware-check)).
+At runtime the renderer looks up each shader by the SHA-256 of its generated GLSL in
+`romfs:/shaders/manifest.tsv` (`crates/yu-backend-deko3d/src/pipeline/shader.rs`). There is no runtime shader
+compiler fallback: a missing DKSH entry fails pipeline linkage, which wgpu reports as a validation/pipeline
+creation error; pipeline-creation and uncaptured wgpu errors are written to
+`sdmc:/switch/euphoria/error.txt` on Horizon ([UAM.md](UAM.md#hardware-check)).
 
 ## Container
 
@@ -82,8 +93,13 @@ image contains no shader compiler; shader regeneration uses the separate `tools/
   `[patch.crates-io]`. See [PATCHES-libc.md](PATCHES-libc.md).
 - **uam (shaders)**: `syhily/libuam` at `LIBUAM_COMMIT` in `tools/uam/Dockerfile`; DKSH outputs are
   committed under `switch/shaders/`. See [UAM.md](UAM.md).
-- **wgpu / deko3d**: `wgpu` is a crates.io dependency; the workspace's first-party `wgpu-hal` crate
-  provides the deko3d backend.
-- **SDL2**: `sdl2` (`static-link`, `use-pkgconfig`) links devkitPro's `switch-sdl2` through
-  `PKG_CONFIG_aarch64_nintendo_switch_newlib` from `env.sh`. SDL2 only delivers touch events while an
-  SDL window exists, so `yu-host` keeps a 1280×720 SDL window alongside its deko3d surface.
+- **wgpu / deko3d**: `wgpu` 31 (`default-features = false` on Switch via `yu-render` feature selection) and
+  `wgpu-hal` 31 are crates.io dependencies; the workspace member `yu-backend-deko3d` is the first-party
+  `wgpu-hal` backend on deko3d. On Horizon, `yu-render` depends on `yu-backend-deko3d` and
+  `crates/yu-render/src/wgpu/device/context.rs` builds its wgpu `Instance` from
+  `yu_backend_deko3d::into_wgpu_instance`. `yu-backend-deko3d` itself depends on `yu-shader` for GLSL-to-DKSH
+  stage keys and sampling metadata.
+- **SDL2**: `sdl2` 0.39 (`static-link`, `use-pkgconfig`, Horizon-only target dependency of `yu-host`) links
+  devkitPro's `switch-sdl2` through `PKG_CONFIG_aarch64_nintendo_switch_newlib` from `env.sh`. SDL2 only
+  delivers touch events while an SDL window exists, so `yu-host` creates a 1280×720 `opengl` SDL window
+  (`crates/yu-host/src/sdl/display.rs`) alongside its deko3d surface.
