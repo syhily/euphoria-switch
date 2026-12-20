@@ -241,7 +241,7 @@ pub fn block(ops: &[Op], exprs: &[ExprOp], pc: usize) -> Vec<Statement> {
         return body;
     }
     let mut out = Vec::new();
-    for &op in ops.iter().skip(pc).take(12) {
+    for &op in ops.iter().skip(pc).take(24) {
         if !out.is_empty() && matches!(op.plan, Plan::Loop { .. }) {
             break;
         }

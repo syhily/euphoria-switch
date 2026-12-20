@@ -13,8 +13,8 @@ pub fn emit_links(
 ) -> std::collections::BTreeMap<(u32, usize), Vec<usize>> {
     use std::collections::BTreeMap;
 
-    const MAX_DEPTH: usize = 8;
-    const MIN_LINK_SCORE: u64 = 20_000;
+    const MAX_DEPTH: usize = 12;
+    const MIN_LINK_SCORE: u64 = 5_000;
     let entry_ops: BTreeMap<_, _> = selected
         .iter()
         .map(|(_, id, pc, body)| ((*id, *pc), body[0].opcode))

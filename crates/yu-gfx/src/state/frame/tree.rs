@@ -27,8 +27,14 @@ pub(in crate::state) struct FrameTree<'a, 's> {
 
 impl<'a, 's> FrameTree<'a, 's> {
     pub(in crate::state) fn build(state: &'a GfxState, scratch: &'s mut FrameTreeScratch) -> Self {
-        let mut ordered: Vec<(&'a LayerId, &'a Node)> = state.nodes.iter().collect();
-        ordered.sort_unstable_by(|a, b| (a.1.layer.z, a.1.layer.seq, a.0).cmp(&(b.1.layer.z, b.1.layer.seq, b.0)));
+        let entries: Vec<(&'a LayerId, &'a Node)> = state.nodes.iter().collect();
+        let mut order_keys: Vec<(i64, u64, u32)> = entries
+            .iter()
+            .enumerate()
+            .map(|(i, (_, n))| (n.layer.z, n.layer.seq, i as u32))
+            .collect();
+        order_keys.sort_unstable();
+        let ordered: Vec<(&'a LayerId, &'a Node)> = order_keys.iter().map(|&(_, _, i)| entries[i as usize]).collect();
         let by_id: rustc_hash::FxHashMap<&'a LayerId, usize> =
             ordered.iter().enumerate().map(|(i, (id, _))| (*id, i)).collect();
 
