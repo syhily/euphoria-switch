@@ -10,11 +10,10 @@ A native Nintendo Switch port of **Euphoria HD**, built on a self-maintained YU-
 that lives entirely in this repository. Full Simplified Chinese localization, native controller and touch input,
 and Horizon system saves.
 
-[![Release](https://img.shields.io/github/v/release/syhily/euphoria-switch?include_prereleases&style=for-the-badge&label=release)](https://github.com/syhily/euphoria-switch/releases)
-[![License](https://img.shields.io/github/license/syhily/euphoria-switch?style=for-the-badge)](LICENSE)
 ![Platform: Nintendo Switch](https://img.shields.io/badge/platform-Nintendo%20Switch-e60012?style=for-the-badge)
-![Build: Docker](https://img.shields.io/badge/build-Docker-2496ED?style=for-the-badge&logo=docker&logoColor=white)
 ![Engine: Rust](https://img.shields.io/badge/engine-Rust-orange?style=for-the-badge&logo=rust&logoColor=white)
+[![License](https://img.shields.io/github/license/syhily/euphoria-switch?style=for-the-badge)](LICENSE)
+[![Release](https://img.shields.io/github/v/release/syhily/euphoria-switch?include_prereleases&style=for-the-badge&label=release)](https://github.com/syhily/euphoria-switch/releases)
 
 ## Features
 
