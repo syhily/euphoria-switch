@@ -105,10 +105,10 @@ impl TableSet {
     }
 
     pub fn script_path(&self, script_id: u32) -> String {
-        self.script_paths
-            .get(&script_id)
-            .map(|p| String::from_utf8_lossy(p).into_owned())
-            .unwrap_or_else(|| format!("yst{script_id:05}.ybn"))
+        self.script_paths.get(&script_id).map_or_else(
+            || format!("yst{script_id:05}.ybn"),
+            |p| String::from_utf8_lossy(p).into_owned(),
+        )
     }
 }
 

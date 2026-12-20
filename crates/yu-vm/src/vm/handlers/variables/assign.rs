@@ -59,8 +59,7 @@ impl Vm {
             let name = self
                 .sysvars()
                 .get(lval.var.id)
-                .map(|d| d.name.clone())
-                .unwrap_or_else(|| lval.var.display());
+                .map_or_else(|| lval.var.display(), |d| d.name.clone());
             return Err(diag::unimplemented(
                 code::rt::SYSVAR_WRITE,
                 Boundary::Script,

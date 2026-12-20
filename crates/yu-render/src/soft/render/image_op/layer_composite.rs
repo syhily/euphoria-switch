@@ -53,60 +53,56 @@ pub(crate) fn apply_layer_composite(
                     None,
                 )?,
             };
-            let upper_owned;
-            let upper_tex: &crate::soft::texture::Texture = match &upper {
-                SharedSourceImage::Texture(rc) => rc,
+
+            match &upper {
+                SharedSourceImage::Texture(rc) => {
+                    blend_into_lower(&mut lower, rc.as_ref(), image, dx, dy)?;
+                }
                 SharedSourceImage::Surface(arc) => {
-                    upper_owned = crate::soft::texture::Texture {
-                        width: arc.width,
-                        height: arc.height,
-                        rgba: arc.rgba.clone(),
-                    };
-                    &upper_owned
+                    blend_into_lower(&mut lower, arc.as_ref(), image, dx, dy)?;
                 }
-            };
-
-            let src_layer_alpha = u32::from(image.source_alpha.clamp(0, 256) as u16);
-            let dst_layer_alpha = u32::from(image.target_alpha.clamp(0, 256) as u16);
-            match &image.action {
-                ImageAction::Merge => crate::soft::imagefilters::apply_merge_at_layers(
-                    &mut lower,
-                    upper_tex,
-                    false,
-                    dx,
-                    dy,
-                    src_layer_alpha,
-                    256,
-                ),
-                ImageAction::Merge2 => crate::soft::imagefilters::apply_merge_at_layers(
-                    &mut lower,
-                    upper_tex,
-                    true,
-                    dx,
-                    dy,
-                    src_layer_alpha,
-                    dst_layer_alpha,
-                ),
-                ImageAction::Other("xor") => {
-                    crate::soft::imagefilters::apply_bitwise_at(&mut lower, upper_tex, true, dx, dy)
-                }
-                ImageAction::Other("and") => {
-                    crate::soft::imagefilters::apply_bitwise_at(&mut lower, upper_tex, false, dx, dy)
-                }
-
-                ImageAction::Other("mask_alpha") => {
-                    if lower.width != upper_tex.width || lower.height != upper_tex.height {
-                        return Err("gfx.mask.size.mismatch".to_string());
-                    }
-                    for i in 0..(lower.width as usize * lower.height as usize) {
-                        lower.rgba[i * 4 + 3] = upper_tex.rgba[i * 4 + 2];
-                    }
-                }
-                _ => return Err(code::IMAGEOP_UNSUPPORTED.to_string()),
             }
             st.texture_overrides.insert(target.clone(), Rc::new(lower));
             return Ok(true);
         }
     }
     Ok(false)
+}
+
+fn blend_into_lower(
+    lower: &mut crate::soft::texture::Texture,
+    upper: &impl yu_gfx::surface::RgbaView,
+    image: &ImageOp,
+    dx: i64,
+    dy: i64,
+) -> Result<(), String> {
+    let src_layer_alpha = u32::from(image.source_alpha.clamp(0, 256) as u16);
+    let dst_layer_alpha = u32::from(image.target_alpha.clamp(0, 256) as u16);
+    match &image.action {
+        ImageAction::Merge => {
+            crate::soft::imagefilters::apply_merge_at_layers(lower, upper, false, dx, dy, src_layer_alpha, 256)
+        }
+        ImageAction::Merge2 => crate::soft::imagefilters::apply_merge_at_layers(
+            lower,
+            upper,
+            true,
+            dx,
+            dy,
+            src_layer_alpha,
+            dst_layer_alpha,
+        ),
+        ImageAction::Other("xor") => crate::soft::imagefilters::apply_bitwise_at(lower, upper, true, dx, dy),
+        ImageAction::Other("and") => crate::soft::imagefilters::apply_bitwise_at(lower, upper, false, dx, dy),
+        ImageAction::Other("mask_alpha") => {
+            let (uw, uh, urgba) = (upper.rgba_width(), upper.rgba_height(), upper.rgba_bytes());
+            if lower.width != uw || lower.height != uh {
+                return Err("gfx.mask.size.mismatch".to_string());
+            }
+            for (lpx, upx) in lower.rgba.chunks_exact_mut(4).zip(urgba.chunks_exact(4)) {
+                lpx[3] = upx[2];
+            }
+        }
+        _ => return Err(code::IMAGEOP_UNSUPPORTED.to_string()),
+    }
+    Ok(())
 }

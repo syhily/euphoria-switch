@@ -48,7 +48,7 @@ impl Layer {
     }
 
     pub fn file_type(&self) -> FileType {
-        self.meta.as_ref().map(|m| m.file_type).unwrap_or(FileType::None)
+        self.meta.as_ref().map_or(FileType::None, |m| m.file_type)
     }
 
     pub fn state(&self) -> PlayState {

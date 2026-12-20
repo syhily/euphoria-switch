@@ -22,7 +22,7 @@ impl Vm {
             if w.rec.length == 0 {
                 continue;
             }
-            let pname = params.get(usize::from(w.rec.kind)).map(String::as_str).unwrap_or("");
+            let pname = params.get(usize::from(w.rec.kind)).map_or("", String::as_str);
             if pname == "LET" {
                 let lv = self.eval_lvalue_window(st, w)?;
                 let var = self.canonical_var(lv.var);

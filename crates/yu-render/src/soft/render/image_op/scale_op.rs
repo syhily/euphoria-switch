@@ -109,35 +109,9 @@ pub(crate) fn apply_scale_op(
                 st.texture_overrides.insert(target.clone(), shared);
                 return Ok(true);
             }
-            let img = source.image();
-            let owned;
-            let src_tex: &Texture = match &source {
-                SharedSourceImage::Texture(rc) => rc,
-                SharedSourceImage::Surface(_) => {
-                    owned = Texture {
-                        width: img.width,
-                        height: img.height,
-                        rgba: img.rgba.to_vec(),
-                    };
-                    &owned
-                }
-            };
-            let scaled = Rc::new(if image.region_from_fixed {
-                let hundredths = |value: f64| (value * 100.0).round() as i64;
-                crate::core::scale_region_hundredths(
-                    src_tex,
-                    dw,
-                    dh,
-                    [
-                        hundredths(image.x.unwrap_or(0.0)),
-                        hundredths(image.y.unwrap_or(0.0)),
-                        hundredths(image.x2.unwrap_or(0.0)),
-                        hundredths(image.y2.unwrap_or(0.0)),
-                    ],
-                    yu_gfx::ScaleProfile::default(),
-                )
-            } else {
-                crate::core::scale_region(src_tex, dw, dh, region, image.action.is_bilinear_scale())
+            let scaled = Rc::new(match &source {
+                SharedSourceImage::Texture(rc) => scale_source(rc.as_ref(), dw, dh, region, image),
+                SharedSourceImage::Surface(arc) => scale_source(arc.as_ref(), dw, dh, region, image),
             });
             if let Some(key) = key {
                 image_cache.insert(key, scaled.clone());
@@ -147,4 +121,30 @@ pub(crate) fn apply_scale_op(
         }
     }
     Ok(false)
+}
+
+fn scale_source(
+    src: &impl yu_gfx::surface::RgbaView,
+    dw: u32,
+    dh: u32,
+    region: Option<(i64, i64, i64, i64)>,
+    image: &ImageOp,
+) -> Texture {
+    if image.region_from_fixed {
+        let hundredths = |value: f64| (value * 100.0).round() as i64;
+        crate::core::scale_region_hundredths(
+            src,
+            dw,
+            dh,
+            [
+                hundredths(image.x.unwrap_or(0.0)),
+                hundredths(image.y.unwrap_or(0.0)),
+                hundredths(image.x2.unwrap_or(0.0)),
+                hundredths(image.y2.unwrap_or(0.0)),
+            ],
+            yu_gfx::ScaleProfile::default(),
+        )
+    } else {
+        crate::core::scale_region(src, dw, dh, region, image.action.is_bilinear_scale())
+    }
 }

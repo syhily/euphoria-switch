@@ -3,7 +3,6 @@ use yu_diag::Diag;
 use crate::container::find_nul;
 use crate::container::read_build_header;
 use crate::container::truncated;
-use crate::container::u32_at;
 
 pub const MESSAGE_COUNT: usize = 37;
 
@@ -83,7 +82,6 @@ impl CommandTable {
         }
         let mut key_table = Box::new([0u8; KEY_TABLE_BYTES]);
         key_table.copy_from_slice(&buf[at..at + KEY_TABLE_BYTES]);
-        let _ = u32_at(buf, 0x0c);
 
         Ok(Self {
             version: header.version,

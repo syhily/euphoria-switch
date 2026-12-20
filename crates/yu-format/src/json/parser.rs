@@ -183,12 +183,12 @@ impl<'a> Parser<'a> {
         if self.peek() == Some(b'-') {
             self.at += 1;
         }
-        while self.peek().map(|b| b.is_ascii_digit()).unwrap_or(false) {
+        while self.peek().is_some_and(|b| b.is_ascii_digit()) {
             self.at += 1;
         }
         if self.peek() == Some(b'.') {
             self.at += 1;
-            while self.peek().map(|b| b.is_ascii_digit()).unwrap_or(false) {
+            while self.peek().is_some_and(|b| b.is_ascii_digit()) {
                 self.at += 1;
             }
         }
@@ -197,7 +197,7 @@ impl<'a> Parser<'a> {
             if matches!(self.peek(), Some(b'+') | Some(b'-')) {
                 self.at += 1;
             }
-            while self.peek().map(|b| b.is_ascii_digit()).unwrap_or(false) {
+            while self.peek().is_some_and(|b| b.is_ascii_digit()) {
                 self.at += 1;
             }
         }

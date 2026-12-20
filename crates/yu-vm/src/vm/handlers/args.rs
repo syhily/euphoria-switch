@@ -15,23 +15,16 @@ impl Vm {
     pub(crate) fn eval_arg_windows_into(&mut self, st: &ExecState, cmd: &Cmd, args: &mut Vec<ArgValue>) {
         args.clear();
         let ref_name = Self::reference_slot_names(&cmd.name);
-        let ref_slots: smallvec::SmallVec<[u8; 4]> = ref_name
-            .map(|want| {
-                self.tables()
-                    .boot
-                    .yscm
-                    .command(cmd.opcode)
-                    .map(|c| {
-                        c.params
-                            .iter()
-                            .enumerate()
-                            .filter(|(_, p)| p.name == want)
-                            .map(|(i, _)| i as u8)
-                            .collect()
-                    })
-                    .unwrap_or_default()
+        let ref_slots: smallvec::SmallVec<[u8; 4]> = ref_name.map_or_default(|want| {
+            self.tables().boot.yscm.command(cmd.opcode).map_or_default(|c| {
+                c.params
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, p)| p.name == want)
+                    .map(|(i, _)| i as u8)
+                    .collect()
             })
-            .unwrap_or_default();
+        });
 
         for w in &cmd.windows {
             if w.rec.length == 0 {

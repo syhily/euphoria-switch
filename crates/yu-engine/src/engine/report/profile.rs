@@ -18,7 +18,7 @@ impl Engine {
     }
 
     pub fn aot_stats(&self) -> yu_vm::vm::AotStats {
-        self.vm.as_ref().map(Vm::aot_stats).unwrap_or_default()
+        self.vm.as_ref().map_or_default(Vm::aot_stats)
     }
 
     pub fn set_command_profile_sample(&mut self, sample: u64) {
@@ -58,8 +58,7 @@ impl Engine {
     pub fn script_name(&self, script: u32) -> String {
         self.vm
             .as_ref()
-            .map(|vm| vm.script_name(script))
-            .unwrap_or_else(|| format!("s{script}"))
+            .map_or_else(|| format!("s{script}"), |vm| vm.script_name(script))
     }
 
     pub fn script_running(&self, script_file: &str) -> bool {
@@ -78,15 +77,13 @@ impl Engine {
     pub fn call_task_at_label(&mut self, task: &str, label: &[u8]) -> Result<bool, yu_vm::VmError> {
         self.vm
             .as_mut()
-            .map(|vm| vm.call_task_at_label(task, label))
-            .unwrap_or(Ok(false))
+            .map_or(Ok(false), |vm| vm.call_task_at_label(task, label))
     }
 
     pub fn debug_jump_task(&mut self, task: &str, script_id: u32, pc: u32) -> Result<bool, yu_vm::VmError> {
         self.vm
             .as_mut()
-            .map(|vm| vm.debug_jump_task(task, script_id, pc))
-            .unwrap_or(Ok(false))
+            .map_or(Ok(false), |vm| vm.debug_jump_task(task, script_id, pc))
     }
 
     pub fn script_position(&self, script: u32, pc: u32) -> Option<u32> {
@@ -98,7 +95,7 @@ impl Engine {
     }
 
     pub fn task_positions(&self) -> Vec<(String, u32, u32)> {
-        self.vm.as_ref().map(|vm| vm.task_positions()).unwrap_or_default()
+        self.vm.as_ref().map_or_default(|vm| vm.task_positions())
     }
 
     pub fn varact_op_stats(&self) -> Option<VaractOpStats> {

@@ -1967,7 +1967,6 @@ dependencies = [
  "naga",
  "parking_lot",
  "raw-window-handle",
- "sha2",
  "wgpu",
  "wgpu-hal",
  "wgpu-types",
@@ -1994,9 +1993,6 @@ dependencies = [
 [[package]]
 name = "yu-diag"
 version = "2.0.0"
-dependencies = [
- "yu-test-support",
-]
 
 [[package]]
 name = "yu-engine"
@@ -2025,7 +2021,6 @@ dependencies = [
 name = "yu-export"
 version = "2.0.0"
 dependencies = [
- "yu-diag",
  "yu-engine",
  "yu-format",
  "yu-model",
@@ -2053,7 +2048,6 @@ dependencies = [
  "encoding_rs",
  "flate2",
  "yu-diag",
- "yu-test-support",
 ]
 
 [[package]]
@@ -2061,7 +2055,6 @@ name = "yu-gfx"
 version = "2.0.0"
 dependencies = [
  "rustc-hash 2.1.4",
- "sha2",
  "smallvec",
  "yu-diag",
  "yu-format",
@@ -2095,7 +2088,6 @@ dependencies = [
  "yu-render",
  "yu-sound",
  "yu-test-support",
- "yu-vm",
 ]
 
 [[package]]
@@ -2142,7 +2134,6 @@ dependencies = [
  "yu-format",
  "yu-horizon",
  "yu-model",
- "yu-test-support",
 ]
 
 [[package]]
@@ -2172,6 +2163,11 @@ dependencies = [
 [[package]]
 name = "yu-test-support"
 version = "2.0.0"
+dependencies = [
+ "yu-format",
+ "yu-model",
+ "yu-vfs",
+]
 
 [[package]]
 name = "yu-translate"
@@ -2192,7 +2188,6 @@ dependencies = [
  "ttf-parser",
  "yu-format",
  "yu-model",
- "yu-test-support",
  "yu-vfs",
 ]
 
@@ -2206,7 +2201,6 @@ dependencies = [
  "windows-sys",
  "yu-diag",
  "yu-format",
- "yu-test-support",
 ]
 
 [[package]]

@@ -36,9 +36,9 @@ fn pr_sync_updates_main_and_pr_together_and_clears_committed_choices() -> Result
     request(
         &mut r,
         "session",
-        json!({"state":{"choices":choices.clone(),"drafts":{"word:s1:pc3:old":"草稿"}},"preferences":{},"revision":0}),
+        json!({"state":{"choices":choices,"drafts":{"word:s1:pc3:old":"草稿"}},"preferences":{},"revision":0}),
     )?;
-    let preview = request(&mut r, "preview", json!({"choices":choices.clone(),"target":"sync"}))?;
+    let preview = request(&mut r, "preview", json!({"choices":choices,"target":"sync"}))?;
     assert_eq!(preview["scenes"]["s1"][0][1], "远甲");
     assert_eq!(preview["scenes"]["s1"][1][1], "原乙");
     assert_eq!(preview["scenes"]["s1"][2][1], "手改丙");

@@ -65,10 +65,7 @@ pub fn layer_base_dims(
             .resolve(key)
             .map(|t| (t.width, t.height))
             .map_err(|d| d.code.to_string()),
-        yu_gfx::TextureRef::SolidBlack1x1 => Ok(layer
-            .image_size()
-            .map(|size| (size.width, size.height))
-            .unwrap_or((1, 1))),
+        yu_gfx::TextureRef::SolidBlack1x1 => Ok(layer.image_size().map_or((1, 1), |size| (size.width, size.height))),
         yu_gfx::TextureRef::None => layer
             .image_size()
             .map(|size| (size.width, size.height))

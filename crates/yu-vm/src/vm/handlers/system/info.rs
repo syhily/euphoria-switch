@@ -45,8 +45,7 @@ impl Vm {
                     .boot
                     .scripts
                     .text_count((n - 1) as u16)
-                    .map(|c| c as i64)
-                    .unwrap_or(0),
+                    .map_or(0, |c| c as i64),
                 _ => 0,
             };
             answers.push(Value::Int(n));
@@ -58,8 +57,7 @@ impl Vm {
                     .boot
                     .scripts
                     .path_of((n - 1) as u16)
-                    .map(|p| p.to_vec())
-                    .unwrap_or_default(),
+                    .map_or_default(|p| p.to_vec()),
                 _ => Vec::new(),
             };
             answers.push(Value::Str(name));
@@ -84,7 +82,7 @@ impl Vm {
             if w.rec.length == 0 {
                 continue;
             }
-            let pname = params.get(usize::from(w.rec.kind)).map(String::as_str).unwrap_or("");
+            let pname = params.get(usize::from(w.rec.kind)).map_or("", String::as_str);
 
             match pname {
                 "KEY" => {
@@ -106,7 +104,7 @@ impl Vm {
         let Some(target) = target else {
             return Ok(StepOutcome::Continue);
         };
-        let ty = self.var_shape(target.var).map(|(t, _)| t).unwrap_or(ElemType::Int);
+        let ty = self.var_shape(target.var).map_or(ElemType::Int, |(t, _)| t);
 
         let default = match ty {
             ElemType::Int => Value::Int(0),
@@ -200,7 +198,7 @@ impl Vm {
             if w.rec.length == 0 {
                 continue;
             }
-            let name = names.get(usize::from(w.rec.kind)).map(String::as_str).unwrap_or("");
+            let name = names.get(usize::from(w.rec.kind)).map_or("", String::as_str);
             if name != "SX" && name != "SY" {
                 continue;
             }

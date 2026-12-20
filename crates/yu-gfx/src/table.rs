@@ -21,13 +21,12 @@ impl ParamTable {
             let row = u8::try_from(i)
                 .ok()
                 .and_then(|i| inner.command(i))
-                .map(|cmd| {
+                .map_or_default(|cmd| {
                     cmd.params
                         .iter()
                         .map(|p| (!p.name.is_empty()).then(|| Rc::from(p.name.as_str())))
                         .collect()
-                })
-                .unwrap_or_default();
+                });
             names.push(row);
         }
         Self { inner, names }

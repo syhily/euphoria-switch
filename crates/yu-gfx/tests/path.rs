@@ -109,7 +109,7 @@ fn interner_stays_bounded_under_unique_names() {
 fn borrow_slice_lookup_matches_layer_id() {
     let mut map = rustc_hash::FxHashMap::default();
     let long = normalize(b"BT.MASKES.CONFIG.ALWAYSTOP=0=1", None, false).path;
-    map.insert(long.clone(), 42u32);
+    map.insert(long, 42u32);
     let mut buf = smallvec::SmallVec::<[u8; 64]>::new();
     assert!(!normalize_into(
         b"BT.MASKES.CONFIG.ALWAYSTOP=0=1",

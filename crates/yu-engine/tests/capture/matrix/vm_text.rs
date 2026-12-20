@@ -157,14 +157,12 @@ fn script(table: &YscmTable, id: u32, var: VarRef, target: VarRef) -> ScriptFile
 }
 
 pub(super) fn run(unfused: bool, gpu: bool) {
-    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/nsp/romfs/game");
-    let project = yu_engine::project::Project::discover(&root, None).unwrap();
     let mut vm = Vm::boot_with_aux(
-        project.open_source().unwrap(),
-        Some(project.open_aux().unwrap()),
+        Box::new(yu_test_support::synthetic::engine_vm_source()),
+        None,
         BootConfig {
             record_events: false,
-            script_key: project.resolve_script_key(None).unwrap().bytes,
+            script_key: yu_test_support::synthetic::SCRIPT_KEY,
             ..Default::default()
         },
     )

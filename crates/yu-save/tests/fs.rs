@@ -5,9 +5,10 @@ use yu_save::fs::NativeSaveFs;
 use yu_save::fs::SaveFs;
 
 fn temp_root(tag: &str) -> PathBuf {
-    let base = std::env::var_os("YURIS_TEST_TMP")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/test-tmp"));
+    let base = std::env::var_os("YURIS_TEST_TMP").map_or_else(
+        || PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/test-tmp"),
+        PathBuf::from,
+    );
     base.join(tag)
 }
 

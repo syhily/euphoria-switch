@@ -78,8 +78,7 @@ impl TraceConfig {
             frame_dump_dir: std::env::var_os("EUPHORIA_FRAME_DUMP_DIR").map(PathBuf::from),
             frame_dump_selection: std::env::var("EUPHORIA_FRAME_DUMP_FRAMES")
                 .ok()
-                .map(|value| FrameSelection::from_env_value(&value))
-                .unwrap_or_default(),
+                .map_or_default(|value| FrameSelection::from_env_value(&value)),
             event_capacity: std::env::var("EUPHORIA_EVENT_CAPACITY")
                 .ok()
                 .and_then(|value| value.trim().parse().ok()),

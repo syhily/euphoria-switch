@@ -86,7 +86,7 @@ fn messagebox_flags_and_let_values_match_0474() {
                 _ => None,
             },
         };
-        assert_eq!(mapped.map(i64::from).unwrap_or(-99), let_int, "{mode} ret {ret}");
+        assert_eq!(mapped.map_or(-99, i64::from), let_int, "{mode} ret {ret}");
     }
     for (slot, flag) in [("1", "0x0"), ("2", "0x100"), ("3", "0x200"), ("4", "0x0")] {
         assert_eq!(

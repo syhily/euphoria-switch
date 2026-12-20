@@ -205,7 +205,7 @@ fn transition_into_writes_only_anchored_rect() {
     );
     assert_eq!(px(3, 3), &[10, 20, 30, 255]);
 
-    let out = transition_into(base.clone(), &from, &to, -1, -1, 255);
+    let out = transition_into(base, &from, &to, -1, -1, 255);
     let px = |x: usize, y: usize| {
         let i = (y * 4 + x) * 4;
         &out.rgba[i..i + 4]
@@ -234,7 +234,7 @@ fn transition2_endpoints_copy_sources() {
     );
     assert_eq!(&a.rgba[0..4], &[200, 0, 0, 255]);
     let b = transition2_into(
-        base.clone(),
+        base,
         &from,
         &to,
         &mask,
@@ -260,7 +260,7 @@ fn transition2_hard_threshold_uses_mask_blue() {
         rgba: vec![0, 0, 0, 255, 0, 0, 255, 255],
     };
     let out = transition2_into(
-        base.clone(),
+        base,
         &from,
         &to,
         &mask,

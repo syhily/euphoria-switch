@@ -39,7 +39,7 @@ fn group_sxsy_commits_pending_ea_before_compose() {
         })
         .unwrap(),
     );
-    let mut state = GfxState::new(table.clone(), GfxConfig::new(Viewport::new(16, 16)));
+    let mut state = GfxState::new(table, GfxConfig::new(Viewport::new(16, 16)));
     let cg = |state: &mut GfxState, id: &[u8], params: &[(&str, i64)]| {
         state.apply_cg_resolved(
             id,

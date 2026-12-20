@@ -8,7 +8,6 @@ description = "Offline scenario/character/translation text exporter and virtual-
 [dependencies]
 yu-engine = { path = "../yu-engine" }
 yu-format = { path = "../yu-format" }
-yu-diag = { path = "../yu-diag" }
 yu-vfs = { path = "../yu-vfs" }
 yu-model = { path = "../yu-model" }
 yu-vm = { path = "../yu-vm" }

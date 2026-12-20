@@ -27,7 +27,7 @@ pub(super) fn select_layout(
     path: &Path,
 ) -> Result<SelectedLayout, Diag> {
     if !parsed.full() {
-        let at = parsed.reject.as_ref().map(|(at, _)| *at).unwrap_or(parsed.consumed);
+        let at = parsed.reject.as_ref().map_or(parsed.consumed, |(at, _)| *at);
         if parsed.name_hash_matches > 0 {
             if let Some((i, value)) = parsed.bad_compression {
                 return Err(Diag::unimplemented(code::vfs::YPF_UNSUPPORTED, Boundary::Data)

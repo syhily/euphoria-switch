@@ -18,7 +18,7 @@ impl Vm {
             if w.rec.length == 0 {
                 continue;
             }
-            let name = names.get(usize::from(w.rec.kind)).map(String::as_str).unwrap_or("");
+            let name = names.get(usize::from(w.rec.kind)).map_or("", String::as_str);
 
             match name {
                 "LET" => target = Some(self.eval_lvalue_window(st, w)?),
@@ -128,7 +128,7 @@ impl Vm {
             if w.rec.length == 0 {
                 continue;
             }
-            let name = names.get(usize::from(w.rec.kind)).map(String::as_str).unwrap_or("");
+            let name = names.get(usize::from(w.rec.kind)).map_or("", String::as_str);
 
             match name {
                 "LET" => target = Some(self.eval_lvalue_window(st, w)?),
@@ -141,7 +141,7 @@ impl Vm {
                 }
                 "SIZE" => {
                     if let Ok(v) = self.eval_window(st, w) {
-                        size = v.as_f64().map(|n| n != 0.0).unwrap_or(false);
+                        size = v.as_f64().is_some_and(|n| n != 0.0);
                     }
                 }
                 _ => {

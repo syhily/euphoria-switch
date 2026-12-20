@@ -61,7 +61,7 @@ impl FontSource {
         let mut by_db = HashMap::new();
         for info in db.faces() {
             let families: Vec<String> = info.families.iter().map(|(n, _)| n.clone()).collect();
-            let family_key = families.first().map(|n| normalize_name(n)).unwrap_or_default();
+            let family_key = families.first().map_or_else(String::new, |n| normalize_name(n));
             let origin = if force_system_origin {
                 FaceOrigin::System
             } else if default_origin == FaceOrigin::Embedded {

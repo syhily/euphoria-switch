@@ -76,13 +76,12 @@ fn read_button(vm: &Vm, name: &str, indices: &[i64], id: u16) -> Result<Value, y
             format!("{name} is a scalar but got {} indices", indices.len()),
         ));
     }
-    let id = vm.binding().key_id(button).ok_or_else(|| {
+    vm.binding().key_id(button).ok_or_else(|| {
         diag::fatal(
             code::rt::SYSVAR_UNIMPLEMENTED,
             Boundary::Script,
             format!("{name}: the project's ycd does not declare this button (input binding missing)"),
         )
     })?;
-    let _ = id;
     Ok(Value::Int(vm.input().counter(button)))
 }

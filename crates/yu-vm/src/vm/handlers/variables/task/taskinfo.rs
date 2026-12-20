@@ -31,12 +31,8 @@ impl Vm {
                     }
                 }
                 Some("LET") => target = Some(self.eval_lvalue_window(st, w)?),
-                Some(_) => {
-                    let _ = self.eval_window(st, w)?;
-                    present.push(w.rec.kind);
-                }
-                None => {
-                    let _ = self.eval_window(st, w)?;
+                _ => {
+                    self.eval_window(st, w)?;
                     present.push(w.rec.kind);
                 }
             }
@@ -124,8 +120,7 @@ impl Vm {
                     origin: exec
                         .frames
                         .get(1)
-                        .map(|f| (f.return_script, f.return_pc))
-                        .unwrap_or((exec.script_id, exec.pc)),
+                        .map_or((exec.script_id, exec.pc), |f| (f.return_script, f.return_pc)),
                     text_line: exec.text_line,
                     next_voice: exec.next_voice,
                     if_nest: exec.if_stack.len() as i64,

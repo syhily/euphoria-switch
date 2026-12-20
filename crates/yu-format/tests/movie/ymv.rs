@@ -129,7 +129,7 @@ fn rejects_frame_span_outside_file() {
 #[test]
 fn rejects_zero_frames() {
     let bytes = build(1, true, 1, 1, 24);
-    let mut b = bytes.clone();
+    let mut b = bytes;
     b[8..12].copy_from_slice(&0u32.to_le_bytes());
     assert_eq!(Ymv::parse(&b, b"x").expect_err("zero").code, code::COUNT);
 }

@@ -8,20 +8,19 @@ use crate::state::GfxState;
 
 impl GfxState {
     pub(crate) fn retry_deferred_image_ops(&mut self) {
-        let touches = |op: &ImageOp| {
-            let mut reads = vec![op.source.clone()];
-            reads.extend(op.source2.iter().cloned());
-            reads.extend(op.source3.iter().cloned());
-            let writes = vec![op.target.clone().unwrap_or_else(|| op.source.clone())];
-            (reads, writes)
-        };
-        let overlaps = |a: &(Vec<LayerId>, Vec<LayerId>), b: (Vec<LayerId>, Vec<LayerId>)| {
-            a.0.iter()
-                .chain(&a.1)
-                .any(|layer| b.0.contains(layer) || b.1.contains(layer))
-        };
+        fn touches(op: &ImageOp) -> [Option<LayerId>; 4] {
+            [
+                Some(op.source.clone()),
+                op.source2.clone(),
+                op.source3.clone(),
+                Some(op.target.clone().unwrap_or_else(|| op.source.clone())),
+            ]
+        }
+        fn overlaps(a: &[Option<LayerId>; 4], b: &[Option<LayerId>; 4]) -> bool {
+            a.iter().flatten().any(|x| b.iter().flatten().any(|y| x == y))
+        }
 
-        let mut blocked: Vec<(Vec<LayerId>, Vec<LayerId>)> = Vec::new();
+        let mut blocked: Vec<[Option<LayerId>; 4]> = Vec::new();
         let mut index = 0;
         while index < self.image_log.len() {
             let op = self.image_log[index].clone();
@@ -33,7 +32,7 @@ impl GfxState {
                 continue;
             }
             let layers = touches(&op);
-            if blocked.iter().any(|earlier| overlaps(earlier, touches(&op))) {
+            if blocked.iter().any(|earlier| overlaps(earlier, &layers)) {
                 blocked.push(layers);
                 index += 1;
                 continue;
@@ -43,7 +42,7 @@ impl GfxState {
             let mut position = index + 1;
             while position < self.image_log.len() {
                 let candidate = touches(&self.image_log[position]);
-                if overlaps(&layers, candidate) {
+                if overlaps(&layers, &candidate) {
                     let deferred = self.image_log.remove(position);
                     self.index_forget_image(&deferred);
                     later.push(deferred);

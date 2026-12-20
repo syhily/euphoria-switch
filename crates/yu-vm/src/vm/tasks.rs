@@ -150,8 +150,7 @@ impl Vm {
                     .boot
                     .yscm
                     .command(opcode)
-                    .map(|decl| decl.name.clone())
-                    .unwrap_or_else(|| format!("#{opcode}"));
+                    .map_or_else(|| format!("#{opcode}"), |decl| decl.name.clone());
                 (name, script, pc, hits)
             })
             .collect();

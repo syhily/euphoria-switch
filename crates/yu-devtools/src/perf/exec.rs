@@ -118,10 +118,7 @@ pub(super) fn run_scenario(root: &Path, def: &Scenario, opts: &Options) -> Scena
     }
     result.wall_s = started.elapsed().as_secs_f64();
     result.aot = engine.aot_stats();
-    result.path_intern = engine
-        .gfx_state()
-        .map(|state| state.path_intern_stats())
-        .unwrap_or_default();
+    result.path_intern = engine.gfx_state().map_or_default(|state| state.path_intern_stats());
     if opts.native_profile {
         result.check_native_profiles();
     }

@@ -14,7 +14,6 @@ yu-model = { path = "../yu-model" }
 yu-horizon = { path = "../yu-horizon" }
 
 [dev-dependencies]
-yu-test-support = { path = "../yu-test-support" }
 
 [lints]
 workspace = true

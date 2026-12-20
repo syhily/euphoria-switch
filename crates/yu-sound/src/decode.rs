@@ -1,3 +1,6 @@
+use crate::meta::display;
+use crate::meta::wav_chunk;
+
 mod ogg;
 mod opus;
 mod wav;
@@ -50,43 +53,9 @@ impl Pcm {
     }
 }
 
-fn wav_chunk(bytes: &[u8], want: &[u8; 4]) -> Option<(usize, usize)> {
-    if bytes.len() < 12 || &bytes[0..4] != b"RIFF" || &bytes[8..12] != b"WAVE" {
-        return None;
-    }
-    let mut off = 12usize;
-    while off + 8 <= bytes.len() {
-        let id = &bytes[off..off + 4];
-        let size = u32::from_le_bytes([bytes[off + 4], bytes[off + 5], bytes[off + 6], bytes[off + 7]]) as usize;
-        let data = off + 8;
-        if id == want && data + size <= bytes.len() {
-            return Some((data, size));
-        }
-
-        if size == 0 && id != want {
-            off += 8;
-        } else {
-            off = data.saturating_add(size).saturating_add(size & 1);
-        }
-    }
-    None
-}
-
 fn scale_to_i16(v: f64) -> i16 {
     let clamped = v.clamp(-1.0, 1.0);
     (clamped * 32767.0).round() as i16
-}
-
-fn display(bytes: &[u8]) -> String {
-    let mut s = String::new();
-    for &b in bytes {
-        if (0x20..0x7f).contains(&b) {
-            s.push(b as char);
-        } else {
-            s.push_str(&format!("\\x{b:02x}"));
-        }
-    }
-    s
 }
 
 pub fn decode(name: &[u8], bytes: &[u8]) -> Result<Pcm, Diag> {

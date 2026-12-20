@@ -232,13 +232,11 @@ pub(super) fn image_signature(image: &ImageOp, source: u64, source2: u64, source
 }
 
 pub(super) fn base_token_of(
-    frame: &CompositorFrame,
     targets: &TargetSet,
     id: &LayerId,
     layer: Option<&yu_gfx::Layer>,
     fallback: Option<&TextureRef>,
 ) -> u64 {
-    let _ = frame;
     let mut hash = 0xcbf2_9ce4_8422_2325u64;
     fnv_bytes(&mut hash, id.as_bytes());
 

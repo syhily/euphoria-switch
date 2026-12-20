@@ -33,8 +33,7 @@ fn frame_loop_cursor_vectors_drive_cursor_frame() {
         let counter = |code: usize| -> i64 {
             ev.iter()
                 .find(|(p, _)| p == &format!("{prefix}.state.counters.{code}"))
-                .map(|(_, v)| int(v))
-                .unwrap_or(0)
+                .map_or(0, |(_, v)| int(v))
         };
         let settings = InputSettings {
             mouse_mode: if int(row("state.autohide")) != 0 { 1 } else { 0 },

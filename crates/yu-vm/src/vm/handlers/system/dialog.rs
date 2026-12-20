@@ -19,7 +19,7 @@ impl Vm {
             if w.rec.length == 0 {
                 continue;
             }
-            let pname = params.get(usize::from(w.rec.kind)).map(String::as_str).unwrap_or("");
+            let pname = params.get(usize::from(w.rec.kind)).map_or("", String::as_str);
             let v = self.eval_window(st, w)?;
             let Some(rest) = pname.strip_prefix("COM_") else {
                 continue;
@@ -56,7 +56,7 @@ impl Vm {
             if w.rec.length == 0 {
                 continue;
             }
-            let pname = params.get(usize::from(w.rec.kind)).map(String::as_str).unwrap_or("");
+            let pname = params.get(usize::from(w.rec.kind)).map_or("", String::as_str);
             match pname {
                 "CAPTION" | "STR" | "DEFSTR" => {
                     let v = self.eval_window(st, w)?;

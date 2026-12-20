@@ -26,7 +26,7 @@ impl InputState {
     }
 
     pub fn any_counter(&self) -> i64 {
-        self.counters.get(&0).map(|c| c.value).unwrap_or(0)
+        self.counters.get(&0).map_or(0, |c| c.value)
     }
 
     pub fn inp(&self, index: i64) -> Result<i64, yu_diag::Diag> {
@@ -65,7 +65,7 @@ impl InputState {
         if is_num {
             self.counts.get(&code).copied().unwrap_or(0)
         } else {
-            self.counters.get(&code).map(|c| c.value).unwrap_or(0)
+            self.counters.get(&code).map_or(0, |c| c.value)
         }
     }
 

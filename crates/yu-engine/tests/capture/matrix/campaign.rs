@@ -49,9 +49,10 @@ pub(super) fn run(tier: &str) {
     use sha2::Digest;
     use sha2::Sha256;
 
-    let root = std::env::var_os("YU_MATRIX_DIR")
-        .map(std::path::PathBuf::from)
-        .unwrap_or_else(|| Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/render-campaigns"));
+    let root = std::env::var_os("YU_MATRIX_DIR").map_or_else(
+        || Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/render-campaigns"),
+        std::path::PathBuf::from,
+    );
     fs::create_dir_all(&root).unwrap();
     let seeds = match tier {
         "quick" => 0..1_000,
@@ -148,6 +149,8 @@ pub(super) fn git(args: &[&str]) -> String {
         .output()
         .ok()
         .filter(|out| out.status.success())
-        .map(|out| String::from_utf8_lossy(&out.stdout).trim().to_owned())
-        .unwrap_or_else(|| "unknown".into())
+        .map_or_else(
+            || "unknown".into(),
+            |out| String::from_utf8_lossy(&out.stdout).trim().to_owned(),
+        )
 }

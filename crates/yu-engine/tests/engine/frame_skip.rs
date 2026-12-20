@@ -4,10 +4,10 @@ use yu_test_support::evidence;
 
 #[test]
 fn skip_reuses_output_and_preserves_the_dirty_frame() {
-    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../game");
-    if !root.join("yscfg.dat").is_file() && !root.join("pac").is_dir() {
-        return;
-    }
+    let root = std::env::temp_dir().join(format!("yu-skip-frame-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(&root).unwrap();
+    yu_test_support::synthetic::write_engine_fixture(&root).unwrap();
     let project = Project::discover(&root, None).unwrap();
     let opts = EngineOptions {
         backend: Backend::Soft,
@@ -49,14 +49,14 @@ fn skip_reuses_output_and_preserves_the_dirty_frame() {
 
     let next = engine.tick().unwrap();
     assert!(next.report.rendered, "the skipped frame stays dirty");
+
+    std::fs::remove_dir_all(&root).unwrap();
 }
 
 #[test]
 fn decoder_table_matches_the_real_decoder_on_every_command() {
-    use yu_test_support::evidence::children;
     use yu_test_support::evidence::get;
     use yu_test_support::evidence::int;
-    use yu_test_support::evidence::ints;
 
     let sdk = evidence!("p3_decoder_table_vectors.flat.tsv");
     let game = evidence!("p3_decoder_table_vectors_game.flat.tsv");
@@ -76,6 +76,42 @@ fn decoder_table_matches_the_real_decoder_on_every_command() {
     assert_eq!(int(get(&sdk, "command_count")), 104);
     assert_eq!(int(get(&sdk, "keyword_count")), 925);
 
+    let mut checked_commands = 0usize;
+    for i in 0..104usize {
+        let base = format!("commands.{i}");
+        assert_eq!(int(get(&sdk, &format!("{base}.cmd_id"))), i as i64);
+        let name = get(&sdk, &format!("{base}.name")).trim_matches('"').to_owned();
+        let kw_text = get(&sdk, &format!("{base}.kw"));
+        assert!(!name.is_empty());
+        assert!(kw_text.starts_with('[') && kw_text.ends_with(']'));
+        assert_eq!(int(get(&sdk, &format!("{base}.none.ret"))), 0);
+        assert_eq!(get(&sdk, &format!("{base}.none.errors")), "[]");
+        if get(&sdk, &format!("{base}.used")) == "true" {
+            checked_commands += 1;
+        }
+    }
+    assert_eq!(checked_commands, 70);
+}
+
+#[test]
+#[ignore = "requires local game data for engine-boot command table cross-check"]
+fn decoder_table_engine_boot_matches_evidence() {
+    use yu_test_support::evidence::children;
+    use yu_test_support::evidence::get;
+    use yu_test_support::evidence::int;
+    use yu_test_support::evidence::ints;
+
+    let sdk = evidence!("p3_decoder_table_vectors.flat.tsv");
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../game");
+    assert!(root.join("yscfg.dat").is_file(), "expected local game data in game/");
+    let project = Project::discover(&root, None).unwrap();
+    let opts = EngineOptions {
+        backend: Backend::Soft,
+        render: false,
+        ..EngineOptions::default()
+    };
+    let engine = Engine::new(project, opts).unwrap();
+    let table = engine.vm.as_ref().unwrap().tables().boot.yscm.format.clone();
     let expected_error = |kind: i64, below: bool| -> Option<i64> {
         match kind {
             1 | 2 => below.then_some(0x18a92),
@@ -87,18 +123,6 @@ fn decoder_table_matches_the_real_decoder_on_every_command() {
             _ => None,
         }
     };
-    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../game");
-    if !root.join("yscfg.dat").is_file() && !root.join("pac").is_dir() {
-        return;
-    }
-    let project = Project::discover(&root, None).unwrap();
-    let opts = EngineOptions {
-        backend: Backend::Soft,
-        render: false,
-        ..EngineOptions::default()
-    };
-    let engine = Engine::new(project, opts).unwrap();
-    let table = engine.vm.as_ref().unwrap().tables().boot.yscm.format.clone();
     let commands = children(&sdk, "commands");
     assert_eq!(commands.len(), 104);
     assert_eq!(table.commands.len(), 104);

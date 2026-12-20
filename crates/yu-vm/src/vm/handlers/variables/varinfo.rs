@@ -29,8 +29,7 @@ pub(crate) fn build_varact_plan(names: &[String], windows: &[CmdWindow]) -> Vara
         plan.dimsize_code = windows
             .iter()
             .find(|w| w.rec.kind == slot)
-            .map(|w| (w.rec.slot >> 8) as u8)
-            .unwrap_or(0);
+            .map_or(0, |w| (w.rec.slot >> 8) as u8);
     }
     plan
 }

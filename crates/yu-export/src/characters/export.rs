@@ -112,8 +112,7 @@ pub(crate) fn export_characters(
                     let args = text_quoted_segments(raw);
                     let decode = |index: usize| {
                         args.get(index)
-                            .map(|part| decode_text(codec, plain_tunnel, part).0)
-                            .unwrap_or_default()
+                            .map_or_default(|part| decode_text(codec, plain_tunnel, part).0)
                     };
                     (decode(match_arg), decode(name_arg))
                 } else {
@@ -212,7 +211,7 @@ pub(crate) fn export_characters(
             continue;
         }
         if !variants.contains(&variant) {
-            variants.push(variant.clone());
+            variants.push(variant);
         }
         all_rows.extend(rows);
         marks.extend(variant_marks);

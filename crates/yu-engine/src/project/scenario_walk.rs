@@ -50,10 +50,7 @@ pub fn find_scenario_dirs(
 
         let mut marker = child.clone();
         marker.extend_from_slice(b"/manifest.json");
-        if LookupKey::new(&marker, CODEC)
-            .map(|key| source.exists(&key))
-            .unwrap_or(false)
-        {
+        if LookupKey::new(&marker, CODEC).is_ok_and(|key| source.exists(&key)) {
             continue;
         }
         if is_scenario_dir(&name) {

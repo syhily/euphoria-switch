@@ -169,9 +169,7 @@ impl Counter {
     }
 }
 pub fn run(p: &Project, mut args: Vec<String>) -> Result<i32> {
-    let out = option(&mut args, "--output")?
-        .map(PathBuf::from)
-        .unwrap_or_else(|| p.reports.join("special"));
+    let out = option(&mut args, "--output")?.map_or_else(|| p.reports.join("special"), PathBuf::from);
     let rules = rules(&p.root)?;
     let catalog = p.documents()?;
     let mut report = Report::default();

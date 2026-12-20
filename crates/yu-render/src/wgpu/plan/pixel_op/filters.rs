@@ -118,7 +118,7 @@ pub(crate) fn apply_filters_op(
             for dir in 0..2u32 {
                 let out = surfaces.acquire(ctx, width, height, "diffusion pass")?;
                 let base_k = surfaces.diffusion_blocks();
-                let bind = pipelines.create_transform_bind_group_n(
+                let bind = pipelines.create_transform_bind_group(
                     ctx,
                     &current.view,
                     [20, 0, 0, 0],
@@ -151,10 +151,17 @@ pub(crate) fn apply_filters_op(
         pipelines.ensure_transform_pipeline(ctx)?;
         let mid = surfaces.acquire(ctx, width, height, "blur horizontal")?;
         let out = surfaces.acquire(ctx, width, height, "blur vertical")?;
-        let bind_x =
-            pipelines.create_transform_bind_group(ctx, &base.tex.view, [10, radius, 0, 0], [0.0; 4], base.tex.id)?;
+        let bind_x = pipelines.create_transform_bind_group(
+            ctx,
+            &base.tex.view,
+            [10, radius, 0, 0],
+            [0.0; 4],
+            [0; 4],
+            base.tex.id,
+        )?;
         writes.fullscreen(&mid, bind_x, AuxPipeline::Transform);
-        let bind_y = pipelines.create_transform_bind_group(ctx, &mid.view, [11, radius, 0, 0], [0.0; 4], mid.id)?;
+        let bind_y =
+            pipelines.create_transform_bind_group(ctx, &mid.view, [11, radius, 0, 0], [0.0; 4], [0; 4], mid.id)?;
         writes.fullscreen(&out, bind_y, AuxPipeline::Transform);
         surfaces.stats_mut().surface_passes += 2;
         let content = finish_content(surfaces, out, width, height, base.display, None);
@@ -189,7 +196,7 @@ pub(crate) fn apply_filters_op(
             [0.0, 0.0, 0.0, 0.0]
         };
         let bind =
-            pipelines.create_transform_bind_group_n(ctx, &base.tex.view, [mode, set, set2, 0], m, n, base.tex.id)?;
+            pipelines.create_transform_bind_group(ctx, &base.tex.view, [mode, set, set2, 0], m, n, base.tex.id)?;
         writes.fullscreen(&out, bind, AuxPipeline::Transform);
         surfaces.stats_mut().surface_passes += 1;
         let content = finish_content(surfaces, out, width, height, base.display, None);

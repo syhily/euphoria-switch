@@ -34,7 +34,7 @@ impl Device {
         let entries: Vec<Vec<wgt::BindGroupLayoutEntry>> = desc
             .bind_group_layouts
             .iter()
-            .map(|bgl| bgl.map(|b| b.entries.to_vec()).unwrap_or_default())
+            .map(|bgl| bgl.map_or_default(|b| b.entries.to_vec()))
             .collect();
         let groups: Vec<GroupLayout> = entries
             .iter()

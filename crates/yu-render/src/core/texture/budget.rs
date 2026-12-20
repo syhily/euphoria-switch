@@ -48,7 +48,7 @@ impl TextureStore {
             }
         }
         self.clock = self.clock.wrapping_add(1);
-        let bytes = cached.result.as_ref().map(|texture| texture.rgba.len()).unwrap_or(0);
+        let bytes = cached.result.as_ref().map_or(0, |texture| texture.rgba.len());
         let entry = Entry {
             cached,
             bytes,

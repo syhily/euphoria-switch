@@ -30,8 +30,7 @@ impl Identity {
         let project_name = project
             .root()
             .file_name()
-            .map(|name| name.to_string_lossy().into_owned())
-            .unwrap_or_default();
+            .map_or_default(|name| name.to_string_lossy().into_owned());
         let game_title = decode_title(title_bytes);
         let icon = if with_icon { load_icon(project.root()) } else { None };
         Self {

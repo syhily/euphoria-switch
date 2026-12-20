@@ -44,22 +44,16 @@ impl Planner<'_> {
                 let t = gpu.get(id).expect("uploaded movie frame exists");
                 Ok((id, t.width, t.height))
             }
-            TextureRef::Asset(_) | TextureRef::SolidBlack1x1 => {
-                let layer_like = TextureRef::SolidBlack1x1;
-                let _ = layer_like;
-                match texture {
-                    TextureRef::Asset(key) => {
-                        let gpu = &mut *self.gpu;
-                        let textures = &mut *self.textures;
-                        let id = gpu.ensure_asset(self.ctx, textures, key)?;
-                        let t = gpu.get(id).expect("uploaded asset exists");
-                        Ok((id, t.width, t.height))
-                    }
-                    _ => {
-                        let id = self.gpu.ensure_solid_black(self.ctx)?;
-                        Ok((id, 1, 1))
-                    }
-                }
+            TextureRef::Asset(key) => {
+                let gpu = &mut *self.gpu;
+                let textures = &mut *self.textures;
+                let id = gpu.ensure_asset(self.ctx, textures, key)?;
+                let t = gpu.get(id).expect("uploaded asset exists");
+                Ok((id, t.width, t.height))
+            }
+            TextureRef::SolidBlack1x1 => {
+                let id = self.gpu.ensure_solid_black(self.ctx)?;
+                Ok((id, 1, 1))
             }
             TextureRef::Offscreen(id) => self.group_image(id),
             TextureRef::Snapshot(copy_id) => {

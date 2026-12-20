@@ -89,9 +89,10 @@ fn exe_scan_finds_crc32_of_string() {
     let key = crc32(text).to_be_bytes();
     let samples = vec![sample(key)];
 
-    let dir = std::env::var_os("YURIS_TEST_TMP")
-        .map(std::path::PathBuf::from)
-        .unwrap_or_else(|| std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/test-tmp"));
+    let dir = std::env::var_os("YURIS_TEST_TMP").map_or_else(
+        || std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/test-tmp"),
+        std::path::PathBuf::from,
+    );
     std::fs::create_dir_all(&dir).unwrap();
     let exe = dir.join(format!(
         "fake-key-{}-{}.exe",

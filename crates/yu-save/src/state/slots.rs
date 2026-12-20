@@ -91,7 +91,7 @@ impl SaveState {
             if entry.is_dir || !entry.name.ends_with(".sd") {
                 continue;
             }
-            let name = entry.name.clone();
+            let name = entry.name;
             let path = self.root.join(&name);
             let Ok(bytes) = self.fs.read(&path) else {
                 self.push_diag(error::recoverable(

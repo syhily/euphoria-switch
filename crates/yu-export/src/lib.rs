@@ -101,8 +101,7 @@ fn trim_ascii(bytes: &[u8]) -> &[u8] {
     let end = bytes
         .iter()
         .rposition(|b| !b.is_ascii_whitespace())
-        .map(|i| i + 1)
-        .unwrap_or(start);
+        .map_or(start, |i| i + 1);
     &bytes[start..end]
 }
 

@@ -62,7 +62,6 @@ impl TextComposer {
 
         let timing = self.tuning.p8_timing;
         let renderer = self.renderer.as_mut().expect("ensured above");
-        let mut drew_any = false;
         let mut dbg_glyph_ns: u128 = 0;
         let mut dbg_draw_ns: u128 = 0;
         for ch in chars {
@@ -94,7 +93,6 @@ impl TextComposer {
                     let step = ((image.advance as f32) / 256.0).round() as i32;
                     pen_x += step.max(0);
                     stats.glyphs += 1;
-                    drew_any = true;
                 }
                 Err(diag) => {
                     stats.missing += 1;
@@ -102,7 +100,6 @@ impl TextComposer {
                 }
             }
         }
-        let _ = drew_any;
         if timing && dbg_glyph_ns + dbg_draw_ns > 500_000 {
             log::trace!(
                 target: "yu-render",

@@ -160,9 +160,7 @@ pub fn detect(bytes: &[u8], preferred: Option<TextEncoding>) -> Decision {
 
     let top = ranked[0];
     let runner_up = ranked.get(1).copied();
-    let margin = runner_up
-        .map(|i| scores[top].points - scores[i].points)
-        .unwrap_or(i64::MAX);
+    let margin = runner_up.map_or(i64::MAX, |i| scores[top].points - scores[i].points);
 
     let mut chosen = top;
     if let Some(pref) = preferred {

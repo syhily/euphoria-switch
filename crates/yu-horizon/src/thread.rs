@@ -26,10 +26,10 @@ struct Start {
 }
 
 fn set_thread_pointer() {
-    // SAFETY: // SAFETY: __aarch64_read_tp reads the current thread pointer in the caller thread context.
+    // SAFETY: __aarch64_read_tp reads the current thread pointer in the caller thread context.
     let pointer = unsafe { __aarch64_read_tp() };
     unsafe {
-        // SAFETY: // SAFETY: libnx pthread wrapper sets tpidr_el0 to the thread TLS pointer so SVC/errno accessors use
+        // SAFETY: libnx pthread wrapper sets tpidr_el0 to the thread TLS pointer so SVC/errno accessors use
         // the right TLS.
         asm!(
             "msr tpidr_el0, {0}",
@@ -40,7 +40,7 @@ fn set_thread_pointer() {
 }
 
 extern "C" fn trampoline(opaque: *mut c_void) -> *mut c_void {
-    // SAFETY: // SAFETY: opaque is the unique pointer from Box::into_raw in __wrap_pthread_create owned solely by this
+    // SAFETY: opaque is the unique pointer from Box::into_raw in __wrap_pthread_create owned solely by this
     // trampoline.
     let start = unsafe { Box::from_raw(opaque.cast::<Start>()) };
     set_thread_pointer();
@@ -55,10 +55,10 @@ extern "C" fn __wrap_pthread_create(
     argument: *mut c_void,
 ) -> libc::c_int {
     let context = Box::into_raw(Box::new(Start { start, argument }));
-    // SAFETY: // SAFETY: context is heap-allocated and its ownership transfers to trampoline on success.
+    // SAFETY: context is heap-allocated and its ownership transfers to trampoline on success.
     let result = unsafe { __real_pthread_create(thread, attribute, trampoline, context.cast()) };
     if result != 0 {
-        // SAFETY: // SAFETY: pthread_create failed so trampoline will never run and context has not been reclaimed.
+        // SAFETY: pthread_create failed so trampoline will never run and context has not been reclaimed.
         unsafe { drop(Box::from_raw(context)) };
     }
     result

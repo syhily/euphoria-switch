@@ -13,11 +13,68 @@ pub use asset::FrozenAsset;
 pub use asset::ResidentAssets;
 pub use frozen::FrozenSurface;
 
+pub trait RgbaView {
+    fn rgba_width(&self) -> u32;
+    fn rgba_height(&self) -> u32;
+    fn rgba_bytes(&self) -> &[u8];
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Texture {
     pub width: u32,
     pub height: u32,
     pub rgba: Vec<u8>,
+}
+
+impl<T: RgbaView + ?Sized> RgbaView for Rc<T> {
+    #[inline]
+    fn rgba_width(&self) -> u32 {
+        (**self).rgba_width()
+    }
+
+    #[inline]
+    fn rgba_height(&self) -> u32 {
+        (**self).rgba_height()
+    }
+
+    #[inline]
+    fn rgba_bytes(&self) -> &[u8] {
+        (**self).rgba_bytes()
+    }
+}
+
+impl<T: RgbaView + ?Sized> RgbaView for std::sync::Arc<T> {
+    #[inline]
+    fn rgba_width(&self) -> u32 {
+        (**self).rgba_width()
+    }
+
+    #[inline]
+    fn rgba_height(&self) -> u32 {
+        (**self).rgba_height()
+    }
+
+    #[inline]
+    fn rgba_bytes(&self) -> &[u8] {
+        (**self).rgba_bytes()
+    }
+}
+
+impl RgbaView for Texture {
+    #[inline]
+    fn rgba_width(&self) -> u32 {
+        self.width
+    }
+
+    #[inline]
+    fn rgba_height(&self) -> u32 {
+        self.height
+    }
+
+    #[inline]
+    fn rgba_bytes(&self) -> &[u8] {
+        &self.rgba
+    }
 }
 
 impl Texture {

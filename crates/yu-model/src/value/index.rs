@@ -28,7 +28,7 @@ pub(super) fn array_index_bounds_error(
     dims: &[usize],
     negative: bool,
 ) -> yu_diag::Diag {
-    let who = var.map(|v| format!("{} ", v.display())).unwrap_or_default();
+    let who = var.map_or_default(|v| format!("{} ", v.display()));
     let detail = if negative && dim == 0 {
         format!(
             "{who} index [{k}] is negative: {idx} (dims {dims:?}); official 0x4284b9's unsigned comparison underflows and lets it pass when a dim is 0,\

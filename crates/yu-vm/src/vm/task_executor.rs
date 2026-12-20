@@ -91,7 +91,7 @@ impl TaskExecutor for Vm {
                         yu_diag::Severity::Unimplemented | yu_diag::Severity::Recoverable
                     );
                     if matches!(d.severity, yu_diag::Severity::Unimplemented) {
-                        let name = self.current_cmd().map(|cmd| cmd.name.clone()).unwrap_or_default();
+                        let name = self.current_cmd().map_or_default(|cmd| cmd.name.clone());
                         self.note_unimplemented(&name);
                     }
                     let positioned = self.locate(d.clone());
@@ -126,18 +126,12 @@ impl TaskExecutor for Vm {
                 if !finishing {
                     self.exec_slot = Some((id, st));
                 } else {
-                    self.emit(VmEvent::TaskFinish {
-                        frame: self.frame,
-                        id: id.clone(),
-                    });
+                    self.emit(VmEvent::TaskFinish { frame: self.frame, id });
                 }
                 (ran, Ok(out))
             }
             Err(msg) => {
-                self.events.push(VmEvent::TaskFinish {
-                    frame: self.frame,
-                    id: id.clone(),
-                });
+                self.events.push(VmEvent::TaskFinish { frame: self.frame, id });
                 (ran, Err(msg))
             }
         }

@@ -179,8 +179,7 @@ impl LayerSurfaces {
     pub fn text_state(&self, id: &LayerId) -> (u64, u64, u64) {
         self.layers
             .get(id)
-            .map(|state| (state.text_rev, state.text_sig, state.raw_hash))
-            .unwrap_or((0, 0, 0))
+            .map_or((0, 0, 0), |state| (state.text_rev, state.text_sig, state.raw_hash))
     }
 
     pub fn note_text_baked(&mut self, id: &LayerId, rev: u64, sig: u64, raw_hash: u64) {

@@ -13,10 +13,7 @@ use crate::perf::options::Options;
 use crate::perf::result::ScenarioResult;
 
 pub fn build_report(results: &[ScenarioResult], opts: &Options) -> Json {
-    let timestamp = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_secs())
-        .unwrap_or(0);
+    let timestamp = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs());
     let mut counts = [0u64; 3];
     for result in results {
         for finding in &result.findings {
@@ -31,10 +28,7 @@ pub fn build_report(results: &[ScenarioResult], opts: &Options) -> Json {
         ("native_profile", Json::Bool(opts.native_profile)),
         ("graphics_profile", Json::Bool(opts.graphics_profile)),
         ("gpu", Json::Bool(opts.gpu)),
-        (
-            "pump_cap",
-            opts.pump_cap.map(|cap| json_num(cap as f64)).unwrap_or(Json::Null),
-        ),
+        ("pump_cap", opts.pump_cap.map_or(Json::Null, |cap| json_num(cap as f64))),
         (
             "script_clock",
             json_str(format!(

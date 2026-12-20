@@ -136,15 +136,15 @@ impl Vm {
             HandlerKind::Ifend => Plan::IfEnd,
             HandlerKind::Ifblend => Plan::IfBlend,
             HandlerKind::Loopend => Plan::LoopEnd,
-            HandlerKind::If if windows.len() >= 3 => self
-                .compile_expr_payload(payload(&windows[0]), builder)
-                .map(|cond| Plan::If {
-                    cond,
-                    else_pc: windows[1].length,
-                    end_pc: windows[2].length,
-                    fused_end_opcode: 0,
-                })
-                .unwrap_or(Plan::Generic),
+            HandlerKind::If if windows.len() >= 3 => {
+                self.compile_expr_payload(payload(&windows[0]), builder)
+                    .map_or(Plan::Generic, |cond| Plan::If {
+                        cond,
+                        else_pc: windows[1].length,
+                        end_pc: windows[2].length,
+                        fused_end_opcode: 0,
+                    })
+            }
             HandlerKind::Else => {
                 if windows.is_empty() {
                     Plan::Noop
@@ -153,11 +153,10 @@ impl Vm {
                         Plan::ElseAlways
                     } else {
                         self.compile_expr_payload(payload(&windows[0]), builder)
-                            .map(|cond| Plan::ElseCond {
+                            .map_or(Plan::Generic, |cond| Plan::ElseCond {
                                 cond,
                                 next_pc: windows[1].length,
                             })
-                            .unwrap_or(Plan::Generic)
                     }
                 } else {
                     Plan::Generic

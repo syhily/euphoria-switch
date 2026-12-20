@@ -12,7 +12,7 @@ use crate::perf::sample::TickSample;
 fn audit_json(audit: &Audit) -> Json {
     json_obj(vec![
         ("name", json_str(audit.name)),
-        ("anchor", audit.anchor.map(json_str).unwrap_or(Json::Null)),
+        ("anchor", audit.anchor.map_or(Json::Null, json_str)),
         ("frame", json_num(audit.frame as f64)),
         ("layers", json_num(f64::from(audit.layers))),
         ("nodes", json_num(audit.nodes as f64)),
@@ -25,7 +25,7 @@ fn audit_json(audit: &Audit) -> Json {
         ("textures", json_num(audit.textures as f64)),
         ("image_log", json_num(audit.image_log as f64)),
         ("copy_log", json_num(audit.copy_log as f64)),
-        ("position", audit.position.clone().map(json_str).unwrap_or(Json::Null)),
+        ("position", audit.position.clone().map_or(Json::Null, json_str)),
     ])
 }
 
@@ -112,22 +112,20 @@ pub fn scenario_json(result: &ScenarioResult) -> Json {
                 ("sweep_ms", json_num(sample.sweep_ms)),
                 ("build_ms", json_num(frame.build_ms)),
                 ("preload_ms", json_num(frame.preload_ms)),
-                ("position", frame.position.clone().map(json_str).unwrap_or(Json::Null)),
+                ("position", frame.position.clone().map_or(Json::Null, json_str)),
                 (
                     "image_log",
                     frame
                         .op_summary
                         .as_ref()
-                        .map(|s| json_num(s.image_log_len as f64))
-                        .unwrap_or(Json::Null),
+                        .map_or(Json::Null, |s| json_num(s.image_log_len as f64)),
                 ),
                 (
                     "copy_log",
                     frame
                         .op_summary
                         .as_ref()
-                        .map(|s| json_num(s.copy_log_len as f64))
-                        .unwrap_or(Json::Null),
+                        .map_or(Json::Null, |s| json_num(s.copy_log_len as f64)),
                 ),
             ])
         })

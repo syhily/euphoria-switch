@@ -1,3 +1,4 @@
+use super::RgbaView;
 use super::Texture;
 use crate::SizeU32;
 
@@ -19,12 +20,13 @@ pub fn axis(start: i64, end: i64, output: u32, index: u32) -> (i64, i64) {
 }
 
 #[inline]
-fn row(src: &Texture, y: i64) -> Option<&[u8]> {
-    if y < 0 || y >= i64::from(src.height) {
+fn row(src: &impl RgbaView, y: i64) -> Option<&[u8]> {
+    let (width, height, rgba) = (src.rgba_width(), src.rgba_height(), src.rgba_bytes());
+    if y < 0 || y >= i64::from(height) {
         return None;
     }
-    let start = y as usize * src.width as usize * 4;
-    Some(&src.rgba[start..start + src.width as usize * 4])
+    let start = y as usize * width as usize * 4;
+    Some(&rgba[start..start + width as usize * 4])
 }
 
 #[inline]
@@ -38,15 +40,16 @@ fn in_row(row: Option<&[u8]>, x: i64) -> [u8; 4] {
     }
 }
 
-pub fn texel(src: &Texture, x: i64, y: i64) -> [u8; 4] {
-    if x < 0 || y < 0 || x >= i64::from(src.width) || y >= i64::from(src.height) {
+pub fn texel(src: &impl RgbaView, x: i64, y: i64) -> [u8; 4] {
+    let (width, height, rgba) = (src.rgba_width(), src.rgba_height(), src.rgba_bytes());
+    if x < 0 || y < 0 || x >= i64::from(width) || y >= i64::from(height) {
         return [0; 4];
     }
-    let at = (y as usize * src.width as usize + x as usize) * 4;
-    [src.rgba[at], src.rgba[at + 1], src.rgba[at + 2], src.rgba[at + 3]]
+    let at = (y as usize * width as usize + x as usize) * 4;
+    [rgba[at], rgba[at + 1], rgba[at + 2], rgba[at + 3]]
 }
 
-pub fn nearest(src: &Texture, size: SizeU32, region: [i64; 4]) -> Vec<u8> {
+pub fn nearest(src: &impl RgbaView, size: SizeU32, region: [i64; 4]) -> Vec<u8> {
     let [left, top, right, bottom] = region;
     let width = (right - left + 1).max(1);
     let height = (bottom - top + 1).max(1);
@@ -98,12 +101,12 @@ pub fn bilinear_pixel(
     })
 }
 
-pub fn bilinear(src: &Texture, size: SizeU32, region: [i64; 4], profile: ScaleProfile) -> Vec<u8> {
+pub fn bilinear(src: &impl RgbaView, size: SizeU32, region: [i64; 4], profile: ScaleProfile) -> Vec<u8> {
     let [left, top, right, bottom] = region.map(|v| v * 100);
     bilinear_hundredths(src, size, [left, top, right, bottom], profile)
 }
 
-pub fn bilinear_hundredths(src: &Texture, size: SizeU32, region: [i64; 4], profile: ScaleProfile) -> Vec<u8> {
+pub fn bilinear_hundredths(src: &impl RgbaView, size: SizeU32, region: [i64; 4], profile: ScaleProfile) -> Vec<u8> {
     let [left, top, right, bottom] = region;
     let mut out = vec![0u8; size.width as usize * size.height as usize * 4];
     let stride = size.width as usize * 4;
@@ -193,8 +196,8 @@ pub fn average(pair: (u32, u32)) -> u32 {
     (pair.0 + pair.1).div_ceil(2)
 }
 
-pub fn size4(src: &Texture, size: SizeU32, region: [i64; 4], profile: ScaleProfile) -> Option<Vec<u8>> {
-    let ratio = src.width / size.width;
+pub fn size4(src: &impl RgbaView, size: SizeU32, region: [i64; 4], profile: ScaleProfile) -> Option<Vec<u8>> {
+    let ratio = src.rgba_width() / size.width;
     if ratio == 0 {
         return None;
     }

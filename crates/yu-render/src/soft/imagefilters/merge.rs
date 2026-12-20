@@ -4,8 +4,12 @@ pub fn apply_bitwise(lower: &mut Texture, upper: &Texture, xor: bool) {
     apply_bitwise_at(lower, upper, xor, 0, 0);
 }
 
-pub fn apply_bitwise_at(lower: &mut Texture, upper: &Texture, xor: bool, dx: i64, dy: i64) {
-    let (uw, uh) = (upper.width as i64, upper.height as i64);
+pub fn apply_bitwise_at(lower: &mut Texture, upper: &impl yu_gfx::surface::RgbaView, xor: bool, dx: i64, dy: i64) {
+    let (uw, uh, urgba) = (
+        upper.rgba_width() as i64,
+        upper.rgba_height() as i64,
+        upper.rgba_bytes(),
+    );
     if uw == 0 || uh == 0 || lower.width == 0 || lower.height == 0 {
         return;
     }
@@ -21,13 +25,13 @@ pub fn apply_bitwise_at(lower: &mut Texture, upper: &Texture, xor: bool, dx: i64
         for x in 0..w {
             let tx = x_start as u32 + x;
             let ty = y_start as u32 + y;
-            let ui = (((uy0 + y) * upper.width + (ux0 + x)) * 4) as usize;
+            let ui = (((uy0 + y) * (uw as u32) + (ux0 + x)) * 4) as usize;
             let li = ((ty * lower.width + tx) * 4) as usize;
             for c in 0..3 {
                 lower.rgba[li + c] = if xor {
-                    lower.rgba[li + c] ^ upper.rgba[ui + c]
+                    lower.rgba[li + c] ^ urgba[ui + c]
                 } else {
-                    lower.rgba[li + c] & upper.rgba[ui + c]
+                    lower.rgba[li + c] & urgba[ui + c]
                 };
             }
         }

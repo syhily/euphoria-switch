@@ -11,8 +11,8 @@ fn main() {
     let mut args = std::env::args().skip(1);
     let root = args.next().expect("usage: cmdscan <game-root> <command> [start] [end]");
     let want = args.next().expect("command").to_ascii_uppercase();
-    let from: u32 = args.next().map(|v| v.parse().expect("start")).unwrap_or(0);
-    let to: u32 = args.next().map(|v| v.parse().expect("end")).unwrap_or(160);
+    let from: u32 = args.next().map_or(0, |v| v.parse().expect("start"));
+    let to: u32 = args.next().map_or(160, |v| v.parse().expect("end"));
 
     let project = Project::discover(Path::new(&root), None).expect("project");
     let source = project.open_source().expect("source");
@@ -54,8 +54,7 @@ fn main() {
             {
                 let cmd_args = ysc
                     .index_of(&group.command)
-                    .map(|i| ysc.commands[usize::from(i)].args.as_slice())
-                    .unwrap_or(&[]);
+                    .map_or(&[][..], |i| ysc.commands[usize::from(i)].args.as_slice());
                 let params: Vec<String> = group
                     .windows
                     .iter()
@@ -64,8 +63,7 @@ fn main() {
                     .map(|r| {
                         cmd_args
                             .get(usize::from(r.kind))
-                            .map(|p| p.name.to_string())
-                            .unwrap_or_else(|| format!("#{}", r.kind))
+                            .map_or_else(|| format!("#{}", r.kind), |p| p.name.to_string())
                     })
                     .collect();
                 println!(

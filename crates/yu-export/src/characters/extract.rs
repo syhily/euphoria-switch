@@ -98,8 +98,7 @@ pub(crate) fn extract_choice_rows(
         .find(|window| window.bytes[4..8] != [0, 0, 0, 0])
         .and_then(|window| window_payload(&window.bytes, args))
         .and_then(|payload| quoted_segments(codec, payload).first().copied())
-        .map(|bytes| decode_text(codec, tunnel, bytes).0)
-        .unwrap_or_default();
+        .map_or_default(|bytes| decode_text(codec, tunnel, bytes).0);
     let upper = label.trim().to_ascii_uppercase();
     if upper != "ES.SEL.SET" && upper != "ES.CSEL.SET" {
         return Vec::new();

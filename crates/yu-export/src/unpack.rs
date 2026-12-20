@@ -77,9 +77,10 @@ impl Manifest {
         let Some(writer) = self.writer.as_mut() else {
             return;
         };
-        let target = target
-            .map(|path| format!("\"{}\"", json_escape(&path.to_string_lossy())))
-            .unwrap_or_else(|| "null".to_string());
+        let target = target.map_or_else(
+            || "null".to_string(),
+            |path| format!("\"{}\"", json_escape(&path.to_string_lossy())),
+        );
         let size = size.map_or_else(|| "null".to_string(), |value| value.to_string());
         let _ = writeln!(
             writer,

@@ -84,7 +84,7 @@ pub(super) fn apply_text_for_layer(input: TextLayerInput<'_>) {
     if !layer.visible {
         return;
     }
-    let draws: &[&yu_gfx::TextDraw] = draws_by_target.get(&id).map(Vec::as_slice).unwrap_or(&[]);
+    let draws: &[&yu_gfx::TextDraw] = draws_by_target.get(&id).map_or(&[], Vec::as_slice);
     let layout = frame.text_layout.as_ref().filter(|l| l.target.as_ref() == Some(&id));
     let revision = frame.text_revisions.get(&id).copied().unwrap_or(0);
     let mut raw = match surfaces

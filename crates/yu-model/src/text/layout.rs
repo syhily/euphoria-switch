@@ -102,8 +102,8 @@ impl TextState {
                     && self.flags.get(idx + 2) == Some(&flag::FULL)
                     && self.bytes_at(self.reveal_bytes + 2) == KINSOKU_PAIR_TAIL
                 {
-                    let _ = self.draw_span(2, idx);
-                    let _ = self.draw_span(2, idx);
+                    self.draw_span(2, idx);
+                    self.draw_span(2, idx);
                     return true;
                 }
                 if KINSOKU_LINE_END.contains(&self.bytes_at(self.reveal_bytes)) {
@@ -114,7 +114,7 @@ impl TextState {
         }
 
         if self.flags[idx] == flag::FULL && KINSOKU_LINE_START.contains(&self.bytes_at(self.reveal_bytes)) {
-            let _ = self.draw_span(2, idx);
+            self.draw_span(2, idx);
             return true;
         }
         self.wrap_line(idx)

@@ -24,8 +24,7 @@ impl SaveState {
         };
         let args: Vec<(String, &Value)> = ev
             .domain_args(yscm)
-            .map(|list| list.into_iter().map(|a| (a.name.into_owned(), a.value)).collect())
-            .unwrap_or_default();
+            .map_or_default(|list| list.into_iter().map(|a| (a.name.into_owned(), a.value)).collect());
         let command = name.as_str();
         match command {
             "SAVE" | "LOAD" | "SAVEEND" => {}
@@ -57,7 +56,7 @@ impl SaveState {
         let mut exec = false;
         let mut layer_export = false;
         for (name, value) in args {
-            let flag = |v: &Value| v.as_int().map(|n| n != 0).unwrap_or(false);
+            let flag = |v: &Value| v.as_int().is_some_and(|n| n != 0);
             match name.as_str() {
                 "FILE" => {
                     if let Value::Str(bytes) = value {

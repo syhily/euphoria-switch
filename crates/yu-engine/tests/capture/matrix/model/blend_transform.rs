@@ -53,9 +53,7 @@ impl Model {
                     self.pending_alpha[dst] = 0;
                     self.pending_alpha_dirty[dst] = false;
                 }
-                let [x0, y0, x1, y1] =
-                    rect.map(|rect| clamp_region(rect, w, h))
-                        .unwrap_or([0, 0, w as i64 - 1, h as i64 - 1]);
+                let [x0, y0, x1, y1] = rect.map_or([0, 0, w as i64 - 1, h as i64 - 1], |rect| clamp_region(rect, w, h));
                 let out_w = (x1 - x0 + 1).max(0) as usize;
                 let out_h = (y1 - y0 + 1).max(0) as usize;
                 self.sizes[dst] = (out_w, out_h);

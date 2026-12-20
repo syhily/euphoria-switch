@@ -26,7 +26,7 @@ pub fn read(vm: &Vm, st: &ExecState, var: VarRef, indices: &[i64]) -> Result<Val
     let name = decl.name.as_str();
 
     match name {
-        "_LC" => Ok(Value::Int(st.loops.last().map(|l| l.counter).unwrap_or(0))),
+        "_LC" => Ok(Value::Int(st.loops.last().map_or(0, |l| l.counter))),
 
         "_PINT" | "_PFLT" | "_PSTR" => {
             let n = param_index(indices)?;
@@ -47,7 +47,7 @@ pub fn read(vm: &Vm, st: &ExecState, var: VarRef, indices: &[i64]) -> Result<Val
         }
         "_PFLG" => {
             let n = param_index(indices)?;
-            Ok(Value::Int(st.frames.last().map(|f| f.arg_flags[n] as i64).unwrap_or(0)))
+            Ok(Value::Int(st.frames.last().map_or(0, |f| f.arg_flags[n] as i64)))
         }
         "_RINT" | "_RFLT" | "_RSTR" => {
             let n = param_index(indices)?;
@@ -68,7 +68,7 @@ pub fn read(vm: &Vm, st: &ExecState, var: VarRef, indices: &[i64]) -> Result<Val
         }
         "_RFLG" => {
             let n = param_index(indices)?;
-            Ok(Value::Int(st.frames.last().map(|f| f.ret_flags[n] as i64).unwrap_or(0)))
+            Ok(Value::Int(st.frames.last().map_or(0, |f| f.ret_flags[n] as i64)))
         }
 
         "_TINT" | "_TFLT" | "_TSTR" => {
@@ -197,8 +197,7 @@ pub fn read(vm: &Vm, st: &ExecState, var: VarRef, indices: &[i64]) -> Result<Val
             let count = vm
                 .binding()
                 .count_code_of_id(var.id)
-                .map(|code| vm.input().count_code(code))
-                .unwrap_or(0);
+                .map_or(0, |code| vm.input().count_code(code));
             Ok(Value::Int(count))
         }
 

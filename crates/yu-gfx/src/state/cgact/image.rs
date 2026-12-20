@@ -67,14 +67,13 @@ impl GfxState {
 
         let alpha_aware = self.nodes.get(source).is_some_and(|n| n.layer.alpha_aware);
 
-        let source_layer_alpha = self.nodes.get(source).map(|n| n.layer.alpha).unwrap_or(256);
+        let source_layer_alpha = self.nodes.get(source).map_or(256, |n| n.layer.alpha);
 
         let target_layer_alpha = target
             .as_ref()
             .or(Some(source))
             .and_then(|id| self.nodes.get(id))
-            .map(|n| n.layer.alpha)
-            .unwrap_or(256);
+            .map_or(256, |n| n.layer.alpha);
 
         let scaled_size = sx
             .zip(sy)

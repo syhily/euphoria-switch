@@ -1,4 +1,4 @@
-pub(super) fn fold_dead_shadows(glsl: &mut String) {
+pub(crate) fn fold_dead_shadows(glsl: &mut String) {
     const SOFT: &str = ".soft_shadow_size;";
     const FLAG: &str = "_LIGHT_FLAGS_SHADOWS_ENABLED_BIT";
     if !glsl.contains(SOFT) && !glsl.contains(FLAG) {
@@ -37,7 +37,7 @@ pub(super) fn fold_dead_shadows(glsl: &mut String) {
     *glsl = out;
 }
 
-pub(super) fn drop_shadow_lod(glsl: &mut String) {
+pub(crate) fn drop_shadow_lod(glsl: &mut String) {
     const EXT: &str = "#extension GL_EXT_texture_shadow_lod : require\n";
     if !glsl.contains(EXT) {
         return;
@@ -102,7 +102,7 @@ pub(super) fn drop_shadow_lod(glsl: &mut String) {
     }
 }
 
-pub(super) fn unshadow_uncompared(glsl: &mut String) {
+pub(crate) fn unshadow_uncompared(glsl: &mut String) {
     const KINDS: [(&str, &str); 3] = [
         ("sampler2DArrayShadow ", "sampler2DArray "),
         ("samplerCubeShadow ", "samplerCube "),
@@ -161,7 +161,7 @@ pub(super) fn unshadow_uncompared(glsl: &mut String) {
                             _ => {}
                         }
                     }
-                    let arg = end.map(|e| glsl[last..e].trim().to_string()).unwrap_or_default();
+                    let arg = end.map_or_else(String::new, |e| glsl[last..e].trim().to_string());
                     if arg.is_empty() || !arg.chars().all(|c| c.is_ascii_digit()) {
                         all_plain = false;
                         break;

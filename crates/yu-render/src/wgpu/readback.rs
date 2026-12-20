@@ -158,7 +158,6 @@ impl ReadbackCache {
     fn fallback(&self, width: u32, height: u32) -> Arc<Surface> {
         self.last
             .as_ref()
-            .map(Arc::clone)
-            .unwrap_or_else(|| Arc::new(Surface::new(width, height, [0, 0, 0, 255])))
+            .map_or_else(|| Arc::new(Surface::new(width, height, [0, 0, 0, 255])), Arc::clone)
     }
 }

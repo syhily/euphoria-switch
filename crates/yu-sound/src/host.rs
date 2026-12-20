@@ -32,8 +32,7 @@ impl SoundHost {
 
     fn args_of<'a>(&'a self, ev: &'a VmEvent) -> Vec<(std::borrow::Cow<'a, str>, &'a Value)> {
         ev.domain_args(&self.yscm)
-            .map(|args| args.into_iter().map(|a| (a.name, a.value)).collect())
-            .unwrap_or_default()
+            .map_or_default(|args| args.into_iter().map(|a| (a.name, a.value)).collect())
     }
 }
 
@@ -132,7 +131,7 @@ impl SoundHostTrait for SoundHost {
                 "LET" => {}
                 other => {
                     if let Some(f) = QueryField::from_name(other) {
-                        let on = a.value.as_f64().map(|n| n != 0.0).unwrap_or(false);
+                        let on = a.value.as_f64().is_some_and(|n| n != 0.0);
                         if on {
                             fields.push(f);
                         }

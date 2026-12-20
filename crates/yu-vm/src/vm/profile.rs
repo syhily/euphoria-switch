@@ -44,8 +44,7 @@ impl Vm {
                 let name = u8::try_from(index)
                     .ok()
                     .and_then(|index| self.tables.boot.yscm.command(index))
-                    .map(|decl| decl.name.clone())
-                    .unwrap_or_else(|| format!("#{index}"));
+                    .map_or_else(|| format!("#{index}"), |decl| decl.name.clone());
                 let hits = self.prof.hits.get(index).copied().unwrap_or(0);
                 (name, hits, *ns)
             })

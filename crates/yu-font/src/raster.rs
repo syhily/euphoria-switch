@@ -175,7 +175,7 @@ impl Rasterizer {
             }
             if resolved.synthetic_bold && face.glyph().outline().is_some() {
                 let slot = face.glyph();
-                let outline = &slot.raw().outline as *const ffi::FT_Outline as *mut ffi::FT_Outline;
+                let outline = (&raw const slot.raw().outline).cast_mut();
                 let strength = ffi::FT_Pos::from(params.sy) * 64 / 24;
                 // SAFETY: FreeType permits in-place outline emboldening on a freshly loaded outline glyph slot before
                 // rendering.

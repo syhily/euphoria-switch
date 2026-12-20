@@ -84,8 +84,7 @@ impl TextureStore {
         }
 
         let workers = std::thread::available_parallelism()
-            .map(|n| n.get())
-            .unwrap_or(3)
+            .map_or(3, |n| n.get())
             .clamp(1, 8)
             .min(jobs.len());
         let job_list = jobs.as_slice();

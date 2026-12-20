@@ -12,7 +12,6 @@ yu-diag = { path = "../yu-diag" }
 yu-model = { path = "../yu-model" }
 yu-format = { path = "../yu-format" }
 rustc-hash.workspace = true
-sha2.workspace = true
 smallvec.workspace = true
 
 [lib]

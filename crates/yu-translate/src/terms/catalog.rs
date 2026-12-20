@@ -101,9 +101,7 @@ impl Catalog {
                 continue;
             }
             let scoped = self.resolve(word, key, jp);
-            let rules = scoped
-                .map(std::slice::from_ref)
-                .unwrap_or_else(|| self.rules[word].as_slice());
+            let rules = scoped.map_or_else(|| self.rules[word].as_slice(), std::slice::from_ref);
             for rule in rules {
                 let verdict = if rule.expected.starts_with('→') {
                     "跨条译出"

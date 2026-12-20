@@ -104,9 +104,8 @@ pub fn export_project(project: &Project, out: &Path, options: &ExportOptions) ->
             }
         };
         let entry = list.entries.iter().find(|e| e.index == *sid);
-        let source_path: String = entry
-            .map(|e| yu_format::Codec::Cp932.decode_lossy(&e.name).0.into_iter().collect())
-            .unwrap_or_default();
+        let source_path: String =
+            entry.map_or_default(|e| yu_format::Codec::Cp932.decode_lossy(&e.name).0.into_iter().collect());
         report.scripts += 1;
 
         let mut line = 1u32;
@@ -176,10 +175,10 @@ pub fn export_project(project: &Project, out: &Path, options: &ExportOptions) ->
         if options.include_literals {
             for (pc, group) in script.groups.iter().enumerate() {
                 let context = if group.command.as_ref() == "GOSUB" {
-                    group_literal_bytes(group, &segs.args_data, codec)
-                        .first()
-                        .map(|(_, _, raw)| decode_text(codec, tunnel, raw).0)
-                        .unwrap_or_else(|| group.command.to_string())
+                    group_literal_bytes(group, &segs.args_data, codec).first().map_or_else(
+                        || group.command.to_string(),
+                        |(_, _, raw)| decode_text(codec, tunnel, raw).0,
+                    )
                 } else {
                     group.command.to_string()
                 };

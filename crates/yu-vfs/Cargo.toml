@@ -11,7 +11,6 @@ flate2 = { workspace = true, features = ["zlib"] }
 log.workspace = true
 
 [dev-dependencies]
-yu-test-support = { path = "../yu-test-support" }
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Storage_FileSystem"] }

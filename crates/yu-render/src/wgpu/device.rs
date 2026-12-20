@@ -211,7 +211,7 @@ pub fn test_gpu_context() -> Option<GpuContext> {
 #[cfg(not(target_os = "horizon"))]
 pub fn test_gpu_context() -> Option<GpuContext> {
     static CONTEXT: std::sync::OnceLock<Option<GpuContext>> = std::sync::OnceLock::new();
-    CONTEXT
+    let ctx = CONTEXT
         .get_or_init(|| {
             GpuContext::new(&DeviceOptions {
                 backends: None,
@@ -219,7 +219,11 @@ pub fn test_gpu_context() -> Option<GpuContext> {
             })
             .ok()
         })
-        .clone()
+        .clone();
+    if ctx.is_none() && std::env::var_os("YU_REQUIRE_GPU").is_some_and(|v| v == "1") {
+        panic!("YU_REQUIRE_GPU=1 but no wgpu adapter is available for tests");
+    }
+    ctx
 }
 
 #[cfg(not(target_os = "horizon"))]

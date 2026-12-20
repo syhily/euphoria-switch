@@ -1,7 +1,7 @@
 use yu_model::clock::HostLocalTime;
 
 pub fn local_now() -> Option<HostLocalTime> {
-    let now = time::OffsetDateTime::now_local().ok()?;
+    let now = time::OffsetDateTime::now_local().unwrap_or_else(|_| time::OffsetDateTime::now_utc());
     HostLocalTime::new(
         now.year() as i64,
         u8::from(now.month()) as i64,

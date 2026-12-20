@@ -82,9 +82,7 @@ impl Model {
             }
             GroupCopy(dst, attrs, region) => {
                 let [left, top, right, bottom] =
-                    region
-                        .map(|region| clamp_region(region, w, h))
-                        .unwrap_or([0, 0, w as i64 - 1, h as i64 - 1]);
+                    region.map_or([0, 0, w as i64 - 1, h as i64 - 1], |region| clamp_region(region, w, h));
                 let [Some(a), Some(b)] = self.children else {
                     return None;
                 };

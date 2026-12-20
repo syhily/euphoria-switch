@@ -8,7 +8,7 @@ use crate::vm::handlers::NOOP_COMMANDS;
 pub fn build_handler_table(yscm: &yu_model::tables::YscmTable) -> Vec<HandlerKind> {
     let mut table = Vec::with_capacity(yscm.len());
     for i in 0..yscm.len() {
-        let name = yscm.command(i as u8).map(|c| c.name.as_str()).unwrap_or("");
+        let name = yscm.command(i as u8).map_or("", |c| c.name.as_str());
 
         let kind = if DEFAULT_SLOT_COMMANDS.contains(&name) {
             HandlerKind::ScriptError

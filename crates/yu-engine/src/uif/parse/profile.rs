@@ -49,13 +49,10 @@ pub(crate) fn parse_profile(path: &Path, root: &Path, value: &Value) -> Result<O
     let mut ui = TextTransform::default();
 
     let text_processor = object.get("text_processor").filter(|s| enabled(s));
-    let custom_sets = text_processor
-        .map(|tp| parse_custom_api_sets(tp, &mut evidence))
-        .unwrap_or_default();
+    let custom_sets = text_processor.map_or_default(|tp| parse_custom_api_sets(tp, &mut evidence));
     let enabled_apis = text_processor
         .and_then(|tp| tp.get("enabled_apis"))
-        .map(|v| parse_api_mask(Some(v), &custom_sets, &mut evidence))
-        .unwrap_or(ApiMask::All);
+        .map_or(ApiMask::All, |v| parse_api_mask(Some(v), &custom_sets, &mut evidence));
 
     if let Some(section) = object.get("character_substitution")
         && enabled(section)

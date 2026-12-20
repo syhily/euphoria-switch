@@ -1,4 +1,3 @@
-use super::Texture;
 use crate::surface::frozen::FrozenSurface;
 
 pub struct Blend {
@@ -74,8 +73,8 @@ pub fn alpha_span(row: &[u8], width: usize) -> (usize, usize) {
 }
 
 pub fn apply_merge_at_layers(
-    lower: &mut Texture,
-    upper: &Texture,
+    lower: &mut crate::surface::Texture,
+    upper: &impl super::RgbaView,
     merge2: bool,
     dx: i64,
     dy: i64,
@@ -84,7 +83,11 @@ pub fn apply_merge_at_layers(
 ) {
     let src_la = src_layer_alpha.min(256);
     let dst_la = if merge2 { dst_layer_alpha.min(256) } else { 256 };
-    let (uw, uh) = (upper.width as i64, upper.height as i64);
+    let (uw, uh, urgba) = (
+        upper.rgba_width() as i64,
+        upper.rgba_height() as i64,
+        upper.rgba_bytes(),
+    );
     if uw == 0 || uh == 0 || lower.width == 0 || lower.height == 0 {
         return;
     }
@@ -99,7 +102,7 @@ pub fn apply_merge_at_layers(
         return;
     }
     let lstride = lower.width as usize * 4;
-    let ustride = upper.width as usize * 4;
+    let ustride = upper.rgba_width() as usize * 4;
     let ux0 = (x_start - dx) as usize;
     let uy0 = (y_start - dy) as usize;
 
@@ -108,7 +111,7 @@ pub fn apply_merge_at_layers(
     let tb = merge_tables();
     for y in 0..h {
         let uy = uy0 + y;
-        let urow = &upper.rgba[uy * ustride + ux0 * 4..uy * ustride + (ux0 + w) * 4];
+        let urow = &urgba[uy * ustride + ux0 * 4..uy * ustride + (ux0 + w) * 4];
 
         let (x0, x1) = if skip_transparent_upper {
             let span = alpha_span(urow, w);

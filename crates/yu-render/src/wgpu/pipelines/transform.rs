@@ -36,17 +36,6 @@ impl PipelineCache {
         view: &wgpu::TextureView,
         params: [i32; 4],
         m: [f32; 4],
-        texture_id: u64,
-    ) -> Result<wgpu::BindGroup, Diag> {
-        self.create_transform_bind_group_n(ctx, view, params, m, [0; 4], texture_id)
-    }
-
-    pub fn create_transform_bind_group_n(
-        &mut self,
-        ctx: &GpuContext,
-        view: &wgpu::TextureView,
-        params: [i32; 4],
-        m: [f32; 4],
         n: [u32; 4],
         texture_id: u64,
     ) -> Result<wgpu::BindGroup, Diag> {

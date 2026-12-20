@@ -93,7 +93,7 @@ pub(crate) fn apply_image(
     } else {
         image.target_base.as_ref().map(|base| &base.texture)
     };
-    let token = base_token(frame, targets, layers, target, target_fallback);
+    let token = base_token(targets, layers, target, target_fallback);
     if surfaces.sync_base(target, token) {
         contents.remove(target);
         chain_index.insert(target.clone(), 0);
@@ -101,7 +101,7 @@ pub(crate) fn apply_image(
 
     {
         let mut sync = |id: &LayerId, fallback: Option<&TextureRef>| {
-            let token = base_token(frame, targets, layers, id, fallback);
+            let token = base_token(targets, layers, id, fallback);
             if surfaces.sync_base(id, token) {
                 contents.remove(id);
                 chain_index.insert(id.clone(), 0);
@@ -143,7 +143,6 @@ pub(crate) fn apply_image(
         source_with_texts(
             crate::wgpu::plan::text::TextSourceInput {
                 ctx,
-                frame,
                 layers,
                 textures: &mut *textures,
                 gpu: &mut *gpu,

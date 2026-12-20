@@ -66,7 +66,7 @@ impl Engine {
             RendererInitAssets {
                 boot_ms,
                 boot_started,
-                probe_order: probe_order.clone(),
+                probe_order,
                 state: &state,
                 capture_bridge: &mut capture_bridge,
                 display: &display,

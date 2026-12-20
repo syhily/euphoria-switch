@@ -24,15 +24,12 @@ impl GfxState {
             return std::rc::Rc::clone(hit);
         }
         let sorted: std::rc::Rc<[&'a LayerId]> = if let Some(parent) = parent {
-            self.nodes
-                .get(parent)
-                .map(|node| {
-                    self.child_order(node)
-                        .iter()
-                        .map(|id| &self.nodes[id].layer.id)
-                        .collect()
-                })
-                .unwrap_or_default()
+            self.nodes.get(parent).map_or_default(|node| {
+                self.child_order(node)
+                    .iter()
+                    .map(|id| &self.nodes[id].layer.id)
+                    .collect()
+            })
         } else {
             let mut roots: Vec<_> = self
                 .roots

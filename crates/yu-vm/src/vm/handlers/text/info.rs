@@ -91,7 +91,7 @@ impl Vm {
             }
             let codec = self.display.codec();
             let folded = yu_model::text::TextState::fold_text_out_bytes(codec, &bytes);
-            self.append_text_for_script(st.script_id, &folded);
+            self.append_text_for_script(&folded);
             self.emit(VmEvent::Text {
                 frame: self.frame(),
                 id: self.text.layer_id.clone(),
@@ -122,7 +122,7 @@ impl Vm {
             ));
             return Ok(StepOutcome::Yield);
         }
-        self.append_text_for_script(st.script_id, &payload);
+        self.append_text_for_script(&payload);
         self.emit(VmEvent::Text {
             frame: self.frame(),
             id: self.text.layer_id.clone(),

@@ -101,9 +101,13 @@ jobs:
             ~/.cargo/git
           key: ${{ runner.os }}-cargo-${{ hashFiles('Cargo.lock') }}
       - name: Test yu-render wgpu backend on Lavapipe
+        env:
+          YU_REQUIRE_GPU: "1"
         run: cargo test -p yu-render --features backend-wgpu --profile fast --locked --test wgpu -- --test-threads=2
-      - name: Test yu-engine capture GPU cases on Lavapipe
-        run: cargo test -p yu-engine --profile fast --locked --test capture -- gpu_ --test-threads=2
+      - name: Test yu-engine capture suite on Lavapipe (all GPU cases must run)
+        env:
+          YU_REQUIRE_GPU: "1"
+        run: cargo test -p yu-engine --profile fast --locked --test capture -- --test-threads=2
 
   windows-check:
     runs-on: windows-latest

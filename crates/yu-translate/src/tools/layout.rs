@@ -20,9 +20,7 @@ use crate::tools::val;
 
 pub(super) fn run(p: &Project, mut args: Vec<String>) -> Result<i32> {
     let check = flag(&mut args, "--check");
-    let out = option(&mut args, "--output")?
-        .map(PathBuf::from)
-        .unwrap_or_else(|| p.reports.join("layout"));
+    let out = option(&mut args, "--output")?.map_or_else(|| p.reports.join("layout"), PathBuf::from);
     let font = option(&mut args, "--font")?.unwrap_or_else(|| "MiSans".into());
     let mut settings = json!({"font":font,"size":20,"leading":24,"width":704,"height":100});
     for field in ["size", "leading", "width", "height"] {

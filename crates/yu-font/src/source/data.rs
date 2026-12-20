@@ -39,9 +39,7 @@ impl FontSource {
         }
         let declared = self
             .with_face_data(face, |bytes, index| {
-                ttf_parser::Face::parse(bytes, index)
-                    .map(|f| f.is_bold())
-                    .unwrap_or(false)
+                ttf_parser::Face::parse(bytes, index).is_ok_and(|f| f.is_bold())
             })
             .unwrap_or(false);
         self.bold_cache

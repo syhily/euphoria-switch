@@ -1,7 +1,9 @@
+use yu_gfx::surface::RgbaView;
+
 use crate::core::texture::Texture;
 
 pub fn scale_region(
-    src: &Texture,
+    src: &impl RgbaView,
     dst_w: u32,
     dst_h: u32,
     region: Option<(i64, i64, i64, i64)>,
@@ -11,13 +13,13 @@ pub fn scale_region(
 }
 
 pub fn scale_region_hundredths(
-    src: &Texture,
+    src: &impl RgbaView,
     dst_w: u32,
     dst_h: u32,
     region: [i64; 4],
     profile: yu_gfx::ScaleProfile,
 ) -> Texture {
-    if dst_w == 0 || dst_h == 0 || src.width == 0 || src.height == 0 {
+    if dst_w == 0 || dst_h == 0 || src.rgba_width() == 0 || src.rgba_height() == 0 {
         return Texture {
             width: dst_w,
             height: dst_h,
@@ -36,31 +38,34 @@ pub fn scale_region_hundredths(
 }
 
 pub fn scale_region_display(
-    src: &Texture,
+    src: &impl RgbaView,
     dst_w: u32,
     dst_h: u32,
     region: Option<(i64, i64, i64, i64)>,
     bilinear: bool,
 ) -> Texture {
-    if dst_w == 0 || dst_h == 0 || src.width == 0 || src.height == 0 {
+    if dst_w == 0 || dst_h == 0 || src.rgba_width() == 0 || src.rgba_height() == 0 {
         return Texture {
             width: dst_w,
             height: dst_h,
             rgba: Vec::new(),
         };
     }
-    let (x0, y0, x1, y1) = region.unwrap_or_else(|| (0, 0, i64::from(src.width) - 1, i64::from(src.height) - 1));
+    let (x0, y0, x1, y1) =
+        region.unwrap_or_else(|| (0, 0, i64::from(src.rgba_width()) - 1, i64::from(src.rgba_height()) - 1));
     let cw = (x1 - x0 + 1).max(1);
     let ch = (y1 - y0 + 1).max(1);
     let mut out = vec![0u8; (dst_w as usize) * (dst_h as usize) * 4];
-    let sw = i64::from(src.width);
-    let sh = i64::from(src.height);
+    let sw = i64::from(src.rgba_width());
+    let sh = i64::from(src.rgba_height());
+    let srgba = src.rgba_bytes();
+    let swidth = src.rgba_width();
     let texel = |x: i64, y: i64| -> [u8; 4] {
         if x < 0 || y < 0 || x >= sw || y >= sh {
             return [0, 0, 0, 0];
         }
-        let i = ((y as usize) * (src.width as usize) + x as usize) * 4;
-        [src.rgba[i], src.rgba[i + 1], src.rgba[i + 2], src.rgba[i + 3]]
+        let i = ((y as usize) * (swidth as usize) + x as usize) * 4;
+        [srgba[i], srgba[i + 1], srgba[i + 2], srgba[i + 3]]
     };
     for dy in 0..dst_h as i64 {
         for dx in 0..dst_w as i64 {
@@ -95,23 +100,24 @@ pub fn scale_region_display(
 }
 
 pub fn scale_region_with_profile(
-    src: &Texture,
+    src: &impl RgbaView,
     dst_w: u32,
     dst_h: u32,
     region: Option<(i64, i64, i64, i64)>,
     bilinear: bool,
     profile: yu_gfx::ScaleProfile,
 ) -> Texture {
-    if dst_w == 0 || dst_h == 0 || src.width == 0 || src.height == 0 {
+    if dst_w == 0 || dst_h == 0 || src.rgba_width() == 0 || src.rgba_height() == 0 {
         return Texture {
             width: dst_w,
             height: dst_h,
             rgba: Vec::new(),
         };
     }
-    let rect = region
-        .map(|(x, y, x2, y2)| [x, y, x2, y2])
-        .unwrap_or_else(|| [0, 0, i64::from(src.width) - 1, i64::from(src.height) - 1]);
+    let rect = region.map_or_else(
+        || [0, 0, i64::from(src.rgba_width()) - 1, i64::from(src.rgba_height()) - 1],
+        |(x, y, x2, y2)| [x, y, x2, y2],
+    );
     let size = yu_gfx::SizeU32 {
         width: dst_w,
         height: dst_h,

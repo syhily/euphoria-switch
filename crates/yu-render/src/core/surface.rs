@@ -121,3 +121,20 @@ pub fn blit_rgba(src_width: u32, src_height: u32, src_rgba: &[u8], dst: &mut Sur
         dst_row.copy_from_slice(&src_rgba[src_start..src_start + bytes]);
     }
 }
+
+impl yu_gfx::surface::RgbaView for Surface {
+    #[inline]
+    fn rgba_width(&self) -> u32 {
+        self.width
+    }
+
+    #[inline]
+    fn rgba_height(&self) -> u32 {
+        self.height
+    }
+
+    #[inline]
+    fn rgba_bytes(&self) -> &[u8] {
+        &self.rgba
+    }
+}

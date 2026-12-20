@@ -149,7 +149,7 @@ impl GfxState {
         self.push_image_log(ImageOp {
             seq,
             source: from.clone(),
-            source2: Some(to.clone()),
+            source2: Some(to),
             source3: mask.clone(),
             source_texture: None,
             target_base,

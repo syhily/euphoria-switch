@@ -124,7 +124,7 @@ fn pr_review_commits_accepted_changes_to_main_and_discards_to_pr() -> Result<()>
     let main = request(
         &mut r,
         "commit",
-        json!({"message":"accept reviewed translations","choices":selected.clone(),"target":"local"}),
+        json!({"message":"accept reviewed translations","choices":selected,"target":"local"}),
     )?;
     assert_eq!(main["target"], "local");
     assert_eq!(git::head(f.root())?, main["commit"].as_str().unwrap());
@@ -134,7 +134,7 @@ fn pr_review_commits_accepted_changes_to_main_and_discards_to_pr() -> Result<()>
     );
     assert_eq!(git::text(bare.path(), &["rev-parse", "review"])?, original_pr);
 
-    let preview = request(&mut r, "preview", json!({"choices":selected.clone(),"target":"source"}))?;
+    let preview = request(&mut r, "preview", json!({"choices":selected,"target":"source"}))?;
     assert_eq!(preview["scenes"]["s1"][0][1], "远甲");
     assert_eq!(preview["scenes"]["s1"][1][1], "本地保留");
     let discarded = request(

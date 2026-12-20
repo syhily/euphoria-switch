@@ -178,7 +178,7 @@ fn scan_forward<'a>(bytes: &'a [u8], first_payload: Option<&'a [u8]>) -> Option<
     })
 }
 
-fn wav_chunk(bytes: &[u8], want: &[u8; 4]) -> Option<(usize, usize)> {
+pub(crate) fn wav_chunk(bytes: &[u8], want: &[u8; 4]) -> Option<(usize, usize)> {
     if bytes.len() < 12 || &bytes[0..4] != b"RIFF" || &bytes[8..12] != b"WAVE" {
         return None;
     }
@@ -199,7 +199,7 @@ fn wav_chunk(bytes: &[u8], want: &[u8; 4]) -> Option<(usize, usize)> {
     None
 }
 
-fn display(bytes: &[u8]) -> String {
+pub(crate) fn display(bytes: &[u8]) -> String {
     let mut s = String::new();
     for &b in bytes {
         if (0x20..0x7f).contains(&b) {

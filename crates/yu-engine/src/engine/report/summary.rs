@@ -170,11 +170,7 @@ impl Engine {
                             transition.fade,
                             transition.t,
                             transition.ta,
-                            transition
-                                .tid
-                                .as_ref()
-                                .map(|t| t.display())
-                                .unwrap_or_else(|| "<none>".into()),
+                            transition.tid.as_ref().map_or_else(|| "<none>".into(), |t| t.display()),
                             transition.from_layer.as_ref().map(|l| l.display()),
                             transition.to_layer.as_ref().map(|l| l.display()),
                         ));
@@ -196,8 +192,7 @@ impl Engine {
                         let target_id = image
                             .target
                             .as_ref()
-                            .map(|t| t.display())
-                            .unwrap_or_else(|| "(in-place)".to_string());
+                            .map_or_else(|| "(in-place)".to_string(), |t| t.display());
                         let _ = write!(line, "{}→{}{}", image.source.display(), target_id, image.action.name());
                         if let Some(t) = &image.source2 {
                             let _ = write!(line, " ID2={}", t.display());
@@ -244,38 +239,31 @@ impl Engine {
             summary.copy_log_len = state.copies().len();
             summary.layer_nodes = state.logical_layer_count();
         }
-        summary.image_log_all = self
-            .state
-            .as_ref()
-            .map(|state| {
-                state
-                    .borrow()
-                    .images()
-                    .iter()
-                    .map(|op| {
-                        format!(
-                            "seq={} {}→{} {} set={:?} set2={:?} sx={:?} sy={:?} region=({:?},{:?},{:?},{:?}) status={:?}",
-                            op.seq,
-                            op.source.display(),
-                            op.target
-                                .as_ref()
-                                .map(|t| t.display())
-                                .unwrap_or_else(|| "(in-place)".into()),
-                            op.action.name(),
-                            op.set.as_ref().and_then(|v| v.as_int()),
-                            op.set2.as_ref().and_then(|v| v.as_int()),
-                            op.sx,
-                            op.sy,
-                            op.x,
-                            op.y,
-                            op.x2,
-                            op.y2,
-                            op.status
-                        )
-                    })
-                    .collect()
-            })
-            .unwrap_or_default();
+        summary.image_log_all = self.state.as_ref().map_or_default(|state| {
+            state
+                .borrow()
+                .images()
+                .iter()
+                .map(|op| {
+                    format!(
+                        "seq={} {}→{} {} set={:?} set2={:?} sx={:?} sy={:?} region=({:?},{:?},{:?},{:?}) status={:?}",
+                        op.seq,
+                        op.source.display(),
+                        op.target.as_ref().map_or_else(|| "(in-place)".into(), |t| t.display()),
+                        op.action.name(),
+                        op.set.as_ref().and_then(|v| v.as_int()),
+                        op.set2.as_ref().and_then(|v| v.as_int()),
+                        op.sx,
+                        op.sy,
+                        op.x,
+                        op.y,
+                        op.x2,
+                        op.y2,
+                        op.status
+                    )
+                })
+                .collect()
+        });
         Some(summary)
     }
 }

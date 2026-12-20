@@ -1,4 +1,6 @@
 pub mod evidence;
+pub mod synthetic;
+mod synthetic_tables;
 
 #[macro_export]
 macro_rules! evidence {

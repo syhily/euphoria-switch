@@ -8,13 +8,11 @@ const SWITCH_LEGACY_SAVE_ROOT: &str = "sdmc:/switch/euphoria/save";
 fn migrate_legacy_saves(save: &yu_horizon::SystemSave) {
     use crate::SWITCH_SAVE_ROOT;
 
-    let system_has_saves = std::fs::read_dir(SWITCH_SAVE_ROOT)
-        .map(|entries| {
-            entries
-                .flatten()
-                .any(|entry| entry.path().extension().is_some_and(|ext| ext == "sd"))
-        })
-        .unwrap_or(false);
+    let system_has_saves = std::fs::read_dir(SWITCH_SAVE_ROOT).is_ok_and(|entries| {
+        entries
+            .flatten()
+            .any(|entry| entry.path().extension().is_some_and(|ext| ext == "sd"))
+    });
     if system_has_saves {
         return;
     }
@@ -65,8 +63,7 @@ pub fn run() -> Result<(), String> {
     let mut presenter = gpu::GpuPresenter::new(&context)?;
 
     let true_names = std::fs::read_to_string("sdmc:/switch/euphoria/true_names.txt")
-        .map(|text| matches!(text.trim().to_ascii_lowercase().as_str(), "1" | "true" | "on" | "yes"))
-        .unwrap_or(false);
+        .is_ok_and(|text| matches!(text.trim().to_ascii_lowercase().as_str(), "1" | "true" | "on" | "yes"));
     let engine_result = create_engine_with_gpu_and_patch(
         Path::new(data_root),
         Path::new(SWITCH_SAVE_ROOT),
@@ -87,7 +84,7 @@ pub fn run() -> Result<(), String> {
     }
 
     let audio = audio::Audio::new(&display.sdl().audio()?)?;
-    engine.attach_audio(Box::new(audio.clone()));
+    engine.attach_audio(Box::new(audio));
     let frame_interval = std::time::Duration::from_secs_f64(1.0 / 60.0);
     let mut next_frame = std::time::Instant::now();
     let started = std::time::Instant::now();

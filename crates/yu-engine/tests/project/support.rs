@@ -9,9 +9,10 @@ use yu_vfs::ypf::crc32;
 use yu_vfs::ypf::name_len_code;
 
 pub(crate) fn temp_root(tag: &str) -> PathBuf {
-    let base = std::env::var_os("YURIS_TEST_TMP")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/test-tmp"));
+    let base = std::env::var_os("YURIS_TEST_TMP").map_or_else(
+        || PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/test-tmp"),
+        PathBuf::from,
+    );
     let unique = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .unwrap()

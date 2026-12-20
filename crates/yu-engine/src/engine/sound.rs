@@ -57,8 +57,7 @@ impl Engine {
     pub fn sound_layers(&self) -> usize {
         self.sound
             .as_ref()
-            .map(|state| yu_sound::SoundState::lock(state).layers_len())
-            .unwrap_or(0)
+            .map_or(0, |state| yu_sound::SoundState::lock(state).layers_len())
     }
 }
 

@@ -3,11 +3,16 @@ use yu_vfs::ChecksumPolicy;
 
 #[test]
 fn real_patch_font_is_detected_and_forced() {
-    let Some(root) = std::env::var_os("YURIS_SAMPLE_FONT_PATCH") else {
-        eprintln!("skip: YURIS_SAMPLE_FONT_PATCH not set (no font patch sample; skipping explicitly)");
-        return;
-    };
-    let font = yu_engine::patch::detect_patch_font_in(std::path::Path::new(&root))
+    let root = std::env::temp_dir().join(format!("yu-patch-font-engine-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(&root).unwrap();
+    std::fs::write(root.join("hook.ini"), b"[FONT]\nFONTFILENAME=patch.ttf\n").unwrap();
+    std::fs::write(
+        root.join("patch.ttf"),
+        yu_test_support::repo_bytes!("/switch/fonts/MiSans.ttf"),
+    )
+    .unwrap();
+    let font = yu_engine::patch::detect_patch_font_in(&root)
         .unwrap()
         .expect("the patch font should be detected");
     let actual = yu_font::families_from_bytes(&font.load().unwrap())
@@ -25,7 +30,7 @@ fn real_patch_font_is_detected_and_forced() {
     assert!(matches!(opts.font, FontChoice::HostFont(0)));
 
     let mut opts = EngineOptions {
-        font: FontChoice::Family(actual.clone()),
+        font: FontChoice::Family(actual),
         ..EngineOptions::default()
     };
     apply_patch_font(&mut opts, &font).unwrap();
@@ -55,6 +60,8 @@ fn real_patch_font_is_detected_and_forced() {
     apply_patch_font(&mut opts, &font).unwrap();
     assert!(opts.font_lock);
     assert!(opts.font_bytes.is_empty(), "an explicitly locked host font wins");
+
+    std::fs::remove_dir_all(&root).unwrap();
 }
 
 #[test]

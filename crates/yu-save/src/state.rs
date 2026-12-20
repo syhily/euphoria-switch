@@ -83,8 +83,7 @@ pub fn script_visible_root(root: &Path) -> PathBuf {
     let bytes = Codec::Cp932.encode_lossy(&text);
     Codec::Cp932
         .decode(&bytes, b"save-root")
-        .map(PathBuf::from)
-        .unwrap_or_else(|_| PathBuf::from(text))
+        .map_or_else(|_| PathBuf::from(text), PathBuf::from)
 }
 
 fn snapshot_payload(snap: &VarSnapshot) -> yu_format::save::yssd::YssdValue {

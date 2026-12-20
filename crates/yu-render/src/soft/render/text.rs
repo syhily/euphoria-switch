@@ -241,24 +241,21 @@ pub(super) fn apply_layer_text(
     };
     let images = text_images_for_draws(textures, &draws);
     let composed = match dims {
-        Ok(dims) => {
-            let override_rc = override_rc.clone();
-            st.text.compose_layer_cached_assets(
-                &layer.id,
-                revision,
-                LayerComposeInput {
-                    base_key,
-                    base_dims: dims,
-                    draws: &draws,
-                    layout,
-                },
-                &images,
-                || match &override_rc {
-                    Some(t) => Ok(t.clone()),
-                    None => layer_base(textures, snapshots, layer).map(Rc::new),
-                },
-            )
-        }
+        Ok(dims) => st.text.compose_layer_cached_assets(
+            &layer.id,
+            revision,
+            LayerComposeInput {
+                base_key,
+                base_dims: dims,
+                draws: &draws,
+                layout,
+            },
+            &images,
+            || match &override_rc {
+                Some(t) => Ok(t.clone()),
+                None => layer_base(textures, snapshots, layer).map(Rc::new),
+            },
+        ),
         Err(reason) => Err(reason),
     };
     let composed = match composed {

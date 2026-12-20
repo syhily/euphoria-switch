@@ -170,9 +170,7 @@ impl FontSource {
             return Ok(record.units_per_em);
         }
         self.with_face_data(face, |bytes, index| {
-            ttf_parser::Face::parse(bytes, index)
-                .map(|font| font.units_per_em())
-                .unwrap_or(0)
+            ttf_parser::Face::parse(bytes, index).map_or(0, |font| font.units_per_em())
         })
     }
 
@@ -185,16 +183,14 @@ impl FontSource {
             return Ok(f32::from(record.ascender) * f32::from(sy) / f32::from(record.units_per_em));
         }
         self.with_face_data(face, |bytes, index| {
-            ttf_parser::Face::parse(bytes, index)
-                .map(|font| {
-                    let units_per_em = font.units_per_em();
-                    if units_per_em == 0 {
-                        0.0
-                    } else {
-                        f32::from(font.ascender()) * f32::from(sy) / f32::from(units_per_em)
-                    }
-                })
-                .unwrap_or(0.0)
+            ttf_parser::Face::parse(bytes, index).map_or(0.0, |font| {
+                let units_per_em = font.units_per_em();
+                if units_per_em == 0 {
+                    0.0
+                } else {
+                    f32::from(font.ascender()) * f32::from(sy) / f32::from(units_per_em)
+                }
+            })
         })
     }
 

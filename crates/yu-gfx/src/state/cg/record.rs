@@ -76,7 +76,7 @@ impl GfxState {
         } else {
             OpStatus::Unimplemented("gfx.mask.source.unsupported")
         };
-        let source_alpha = self.nodes.get(&mask_path).map(|n| n.layer.alpha).unwrap_or(256);
+        let source_alpha = self.nodes.get(&mask_path).map_or(256, |n| n.layer.alpha);
 
         let target_base = self.image_target_base(target);
         let snapshot_texts = self.source_text_snapshot(&mask_path);

@@ -21,7 +21,7 @@ impl Vm {
         Ok(StepOutcome::Continue)
     }
     pub(super) fn go_to_target(&mut self, st: &mut ExecState, label: LabelTarget, from_pc: u32) -> Result<(), VmError> {
-        let (frame_if_depth, frame_loop_depth) = st.frames.last().map(|f| (f.if_depth, f.loop_depth)).unwrap_or((0, 0));
+        let (frame_if_depth, frame_loop_depth) = st.frames.last().map_or((0, 0), |f| (f.if_depth, f.loop_depth));
         let if_depth = usize::from(label.base_a) + frame_if_depth;
         let loop_depth = usize::from(label.base_b) + frame_loop_depth;
         if if_depth >= NEST_LIMIT {

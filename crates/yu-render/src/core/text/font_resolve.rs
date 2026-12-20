@@ -76,8 +76,7 @@ impl TextComposer {
         if self.renderer.is_some() {
             return true;
         }
-        if let Some(why) = &self.failure {
-            let _ = why;
+        if self.failure.is_some() {
             return false;
         }
         let started = Instant::now();

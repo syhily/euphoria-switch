@@ -27,9 +27,9 @@ fn encode_png(width: u32, height: u32, rgba: &[u8]) -> Vec<u8> {
 }
 
 fn fixture() -> (Option<yu_render::wgpu::WgpuRenderer>, GfxState) {
-    if !yu_render::wgpu::gpu_adapter_available() {
+    let Some(ctx) = yu_render::wgpu::test_gpu_context() else {
         return (None, empty_state());
-    }
+    };
     let a_rgba: Vec<u8> = (0..16u8)
         .flat_map(|i| [i * 12 + 40, 200 - i * 8, 90 + i * 5, 220])
         .collect();
@@ -40,7 +40,6 @@ fn fixture() -> (Option<yu_render::wgpu::WgpuRenderer>, GfxState) {
     source.insert(b"a.png", encode_png(4, 4, &a_rgba)).unwrap();
     source.insert(b"b.png", encode_png(4, 4, &b_rgba)).unwrap();
     let textures = TextureStore::new(Box::new(source), Codec::Cp932, vec![yu_gfx::ImageFormat::Png]);
-    let ctx = yu_render::wgpu::test_gpu_context().expect("gpu adapter available");
     let renderer = yu_render::wgpu::WgpuRenderer::new_with_context(textures, ctx).ok();
 
     let mut state = empty_state();

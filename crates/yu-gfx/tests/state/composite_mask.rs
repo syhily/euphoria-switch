@@ -99,7 +99,7 @@ fn composite_masked_transition_matches_compositor_evidence() {
             layer.z = 10;
         }
         let mask = path::normalize(b"G/M", None, false).path;
-        image(&mut state, &mask, mask_rgba.clone(), "M");
+        image(&mut state, &mask, mask_rgba, "M");
         {
             let layer = Rc::make_mut(&mut state.nodes.get_mut(&mask).unwrap().layer);
             layer.z = 1;

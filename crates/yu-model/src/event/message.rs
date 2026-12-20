@@ -131,10 +131,10 @@ impl VmEvent {
         Some(
             args.iter()
                 .map(|a| {
-                    let pname = opcode
-                        .and_then(|i| yscm.param(i as u8, a.slot))
-                        .map(|p| std::borrow::Cow::Borrowed(p.name.as_str()))
-                        .unwrap_or_else(|| std::borrow::Cow::Owned(format!("@{}", a.slot)));
+                    let pname = opcode.and_then(|i| yscm.param(i as u8, a.slot)).map_or_else(
+                        || std::borrow::Cow::Owned(format!("@{}", a.slot)),
+                        |p| std::borrow::Cow::Borrowed(p.name.as_str()),
+                    );
                     DomainArg {
                         name: pname,
                         slot: a.slot,

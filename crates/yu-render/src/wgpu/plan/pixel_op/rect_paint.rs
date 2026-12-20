@@ -78,8 +78,7 @@ pub(crate) fn apply_rect_paint_ops(
             };
             let (width, height) = base
                 .as_ref()
-                .map(|base| (base.width, base.height))
-                .unwrap_or((current.width, current.height));
+                .map_or((current.width, current.height), |base| (base.width, base.height));
             let out = surfaces.acquire(ctx, width, height, "paint surface")?;
             writes.remember(&out);
             if !replaces {

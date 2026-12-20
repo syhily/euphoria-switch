@@ -68,14 +68,11 @@ impl Engine {
     }
 
     pub fn script_errors(&self) -> Vec<String> {
-        self.vm
-            .as_ref()
-            .map(|vm| vm.script_errors().to_vec())
-            .unwrap_or_default()
+        self.vm.as_ref().map_or_default(|vm| vm.script_errors().to_vec())
     }
 
     pub fn take_diags(&mut self) -> Vec<yu_diag::Diag> {
-        self.vm.as_mut().map(|vm| vm.take_diags()).unwrap_or_default()
+        self.vm.as_mut().map_or_default(|vm| vm.take_diags())
     }
 
     pub fn set_registry_host(&mut self, host: Box<dyn yu_model::event::RegistryHost>) {

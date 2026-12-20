@@ -76,15 +76,13 @@ impl Vm {
         self.tables
             .script(sid)
             .and_then(|s| s.source_position(pc.saturating_sub(1) as usize))
-            .map(|v| v as i64)
-            .unwrap_or(-1)
+            .map_or(-1, |v| v as i64)
     }
     pub(crate) fn script_path_bytes(&self, sid: u32) -> Vec<u8> {
         u16::try_from(sid)
             .ok()
             .and_then(|s| self.tables().boot.scripts.path_of(s))
-            .map(|p| p.to_vec())
-            .unwrap_or_default()
+            .map_or_default(|p| p.to_vec())
     }
     pub(crate) fn write_taskinfo_value(
         &mut self,

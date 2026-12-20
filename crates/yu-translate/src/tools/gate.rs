@@ -132,7 +132,7 @@ fn compare(current: &Draft, base: Option<&Draft>, strict: bool) -> Result<()> {
             continue;
         }
         let (errors, rules) = current.verdict(r);
-        let (prior, old_rules) = base.zip(prev).map(|(b, row)| b.verdict(row)).unwrap_or_default();
+        let (prior, old_rules) = base.zip(prev).map_or_default(|(b, row)| b.verdict(row));
         if rules != old_rules {
             affected.push(k);
         }

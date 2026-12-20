@@ -221,7 +221,7 @@ pub(super) fn deferred_image_ops_execute_when_their_asset_arrives() {
         yu_gfx::TextureRef::SolidBlack1x1
     ));
 
-    store.insert_rgba(b"never.png", 2, 2, pixels.clone());
+    store.insert_rgba(b"never.png", 2, 2, pixels);
     gfx.set_asset_size(b"never.png", SizeU32 { width: 2, height: 2 });
     for ev in [VmEvent::FrameStart { frame: 3 }, VmEvent::FrameEnd { frame: 3 }] {
         gfx.on_event(&ev);

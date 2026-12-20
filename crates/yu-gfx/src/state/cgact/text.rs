@@ -56,8 +56,8 @@ impl GfxState {
             bytes,
             codec,
 
-            x: x.map(|v| v.round() as i64).unwrap_or(0),
-            y: y.map(|v| v.round() as i64).unwrap_or(0),
+            x: x.map_or(0, |v| v.round() as i64),
+            y: y.map_or(0, |v| v.round() as i64),
 
             style: self.style.clone(),
             set,

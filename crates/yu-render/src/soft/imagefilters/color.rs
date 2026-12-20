@@ -67,7 +67,8 @@ pub fn apply_mosaic(texture: &mut Texture, block: i64) {
         return;
     }
     let (w, h) = (texture.width, texture.height);
-    let src = texture.rgba.clone();
+    let src = std::mem::take(&mut texture.rgba);
+    let mut out = vec![0u8; src.len()];
     for by in (0..h).step_by(n as usize) {
         for bx in (0..w).step_by(n as usize) {
             let si = ((by * w + bx) * 4) as usize;
@@ -75,9 +76,10 @@ pub fn apply_mosaic(texture: &mut Texture, block: i64) {
             for y in by..(by + n).min(h) {
                 for x in bx..(bx + n).min(w) {
                     let di = ((y * w + x) * 4) as usize;
-                    texture.rgba[di..di + 4].copy_from_slice(&p);
+                    out[di..di + 4].copy_from_slice(&p);
                 }
             }
         }
     }
+    texture.rgba = out;
 }

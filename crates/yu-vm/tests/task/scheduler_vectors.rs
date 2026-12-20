@@ -100,7 +100,7 @@ fn scheduler_vectors_match_0474_pass_gates() {
         three(&mut s);
         assert!(s.finish_by_id("B"));
         let remaining: Vec<String> = s.nodes().iter().map(|n| n.id.clone()).collect();
-        let mut head_to_tail = remaining.clone();
+        let mut head_to_tail = remaining;
         head_to_tail.reverse();
         assert_eq!(
             head_to_tail,

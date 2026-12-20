@@ -28,7 +28,7 @@ impl Vm {
             if w.rec.length == 0 {
                 continue;
             }
-            let name = names.get(usize::from(w.rec.kind)).map(String::as_str).unwrap_or("");
+            let name = names.get(usize::from(w.rec.kind)).map_or("", String::as_str);
 
             match name {
                 "LET" => {
@@ -62,19 +62,19 @@ impl Vm {
                 }
                 "EXIST" => {
                     if let Ok(v) = self.eval_window(st, w) {
-                        exist = v.as_f64().map(|n| n != 0.0).unwrap_or(false);
+                        exist = v.as_f64().is_some_and(|n| n != 0.0);
                         args.push(ArgValue::new(w.rec.kind, v));
                     }
                 }
                 "SIZE" => {
                     if let Ok(v) = self.eval_window(st, w) {
-                        size = v.as_f64().map(|n| n != 0.0).unwrap_or(false);
+                        size = v.as_f64().is_some_and(|n| n != 0.0);
                         args.push(ArgValue::new(w.rec.kind, v));
                     }
                 }
                 "RELATION" => {
                     if let Ok(v) = self.eval_window(st, w) {
-                        relation = v.as_f64().map(|n| n != 0.0).unwrap_or(false);
+                        relation = v.as_f64().is_some_and(|n| n != 0.0);
                         args.push(ArgValue::new(w.rec.kind, v));
                     }
                 }
@@ -122,7 +122,7 @@ impl Vm {
                 return Ok(StepOutcome::Continue);
             }
             if relation {
-                let ty = self.var_shape(target.var).map(|(t, _)| t).unwrap_or(ElemType::Int);
+                let ty = self.var_shape(target.var).map_or(ElemType::Int, |(t, _)| t);
 
                 let v = match ty {
                     ElemType::Int => Value::Int(0),
@@ -158,8 +158,7 @@ impl Vm {
                 .resolve_file_path(&bytes)
                 .and_then(|path| std::fs::metadata(&path).ok())
                 .filter(|m| m.is_file())
-                .map(|m| m.len())
-                .unwrap_or(0);
+                .map_or(0, |m| m.len());
             if let Some(target) = target {
                 self.write_target(st, &target, &Value::Int(len as i64))?;
             }

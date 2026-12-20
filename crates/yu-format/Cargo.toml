@@ -10,7 +10,6 @@ flate2 = { workspace = true, features = ["zlib"] }
 encoding_rs = { workspace = true, default-features = false, features = ["alloc"] }
 
 [dev-dependencies]
-yu-test-support = { path = "../yu-test-support" }
 
 [lints]
 workspace = true

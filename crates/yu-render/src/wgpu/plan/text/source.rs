@@ -2,7 +2,6 @@ use std::collections::HashMap;
 use std::rc::Rc;
 
 use yu_diag::Diag;
-use yu_gfx::CompositorFrame;
 use yu_gfx::Layer;
 use yu_gfx::LayerId;
 use yu_gfx::TextureRef;
@@ -34,7 +33,6 @@ use crate::wgpu::textures::TextureCache;
 
 pub(crate) struct TextSourceInput<'a> {
     pub(crate) ctx: &'a GpuContext,
-    pub(crate) frame: &'a CompositorFrame,
     pub(crate) layers: &'a HashMap<&'a LayerId, &'a Layer>,
     pub(crate) textures: &'a mut TextureStore,
     pub(crate) gpu: &'a mut TextureCache,
@@ -57,7 +55,6 @@ pub(crate) fn source_with_texts(
 ) -> Result<Content, Diag> {
     let TextSourceInput {
         ctx,
-        frame,
         layers,
         textures,
         gpu,
@@ -75,7 +72,7 @@ pub(crate) fn source_with_texts(
         return Ok(source);
     }
     let key = LayerId::new([id.as_bytes(), SOURCE_TEXT_SUFFIX].concat());
-    let mut base_key = base_token(frame, targets, layers, id, fallback);
+    let mut base_key = base_token(targets, layers, id, fallback);
     fnv_mix(&mut base_key, surfaces.raw_identity(id).unwrap_or(source.hash));
     let refs: Vec<&yu_gfx::TextDraw> = texts.iter().collect();
     let images = text_images_for_draws(textures, &refs);

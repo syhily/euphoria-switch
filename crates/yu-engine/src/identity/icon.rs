@@ -43,8 +43,7 @@ pub(super) fn load_icon(root: &Path) -> Option<IconImage> {
 
 fn has_exe_extension(path: &Path) -> bool {
     path.extension()
-        .map(|ext| ext.to_string_lossy().eq_ignore_ascii_case("exe"))
-        .unwrap_or(false)
+        .is_some_and(|ext| ext.to_string_lossy().eq_ignore_ascii_case("exe"))
 }
 
 struct Pe<'a> {

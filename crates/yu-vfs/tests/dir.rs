@@ -9,9 +9,10 @@ use yu_vfs::dir::DirSource;
 use yu_vfs::key::LookupKey;
 
 fn temp_root(tag: &str) -> PathBuf {
-    let base = std::env::var_os("YURIS_TEST_TMP")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/test-tmp"));
+    let base = std::env::var_os("YURIS_TEST_TMP").map_or_else(
+        || PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/test-tmp"),
+        PathBuf::from,
+    );
     let unique = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos();
     let dir = base.join(format!("yu-vfs-{tag}-{}-{unique}", std::process::id()));
     fs::create_dir_all(&dir).unwrap_or_else(|e| panic!("create_dir_all({}) failed: {e}", dir.display()));

@@ -229,12 +229,8 @@ pub fn run(cmd: &str, args: impl Iterator<Item = String>) -> Result<i32> {
     let project = Project {
         root: root.into(),
         checks_fallback: None,
-        input: option(&mut args, "--input")?
-            .map(PathBuf::from)
-            .unwrap_or_else(|| root.join("switch/translate")),
-        reports: option(&mut args, "--reports")?
-            .map(PathBuf::from)
-            .unwrap_or_else(|| root.join("target/review")),
+        input: option(&mut args, "--input")?.map_or_else(|| root.join("switch/translate"), PathBuf::from),
+        reports: option(&mut args, "--reports")?.map_or_else(|| root.join("target/review"), PathBuf::from),
     };
     match cmd {
         "validate" => validate::run(&project, args),

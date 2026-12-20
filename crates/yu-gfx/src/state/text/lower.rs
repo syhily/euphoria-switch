@@ -136,8 +136,8 @@ impl GfxState {
                 return false;
             };
 
-            let src_alpha = self.nodes.get(source).map(|n| n.layer.alpha).unwrap_or(256);
-            let dst_alpha = self.nodes.get(t).map(|n| n.layer.alpha).unwrap_or(256);
+            let src_alpha = self.nodes.get(source).map_or(256, |n| n.layer.alpha);
+            let dst_alpha = self.nodes.get(t).map_or(256, |n| n.layer.alpha);
             if src_alpha < 256 || dst_alpha < 256 {
                 return false;
             }
@@ -145,8 +145,8 @@ impl GfxState {
                 target: t.clone(),
                 bytes: Vec::new(),
                 codec: self.current_text_codec(),
-                x: x.map(|v| v.round() as i64).unwrap_or(0),
-                y: y.map(|v| v.round() as i64).unwrap_or(0),
+                x: x.map_or(0, |v| v.round() as i64),
+                y: y.map_or(0, |v| v.round() as i64),
                 style: self.style.clone(),
                 set: 0,
                 bno: None,

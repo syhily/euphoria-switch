@@ -7,11 +7,9 @@ impl Engine {
         let mut buf = std::mem::take(&mut self.movie_audio_buf);
         buf.clear();
 
-        let audio_free = self
-            .sound
-            .as_ref()
-            .map(|sound| yu_sound::SoundState::lock(sound).movie_audio_free_frames())
-            .unwrap_or(usize::MAX);
+        let audio_free = self.sound.as_ref().map_or(usize::MAX, |sound| {
+            yu_sound::SoundState::lock(sound).movie_audio_free_frames()
+        });
         let probe = {
             let Some(vm) = self.vm.as_mut() else {
                 self.movie_audio_buf = buf;
@@ -158,8 +156,7 @@ impl Engine {
         let (src_rate, out_rate) = self
             .sound
             .as_ref()
-            .map(|sound| yu_sound::SoundState::lock(sound).movie_audio_rates())
-            .unwrap_or((0, 0));
+            .map_or((0, 0), |sound| yu_sound::SoundState::lock(sound).movie_audio_rates());
         let ended = if let Some(sound) = &self.sound {
             let mut guard = yu_sound::SoundState::lock(sound);
             let state = &mut *guard;

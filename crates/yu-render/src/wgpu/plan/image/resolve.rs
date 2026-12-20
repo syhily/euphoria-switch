@@ -122,7 +122,7 @@ pub(crate) fn resolve_source(
 ) -> Result<Content, Diag> {
     let SourceContext {
         ctx,
-        frame,
+        frame: _,
         layers,
         textures,
         gpu,
@@ -144,7 +144,7 @@ pub(crate) fn resolve_source(
             return Ok(content.clone());
         }
 
-        let base = base_token(frame, targets, layers, id, fallback);
+        let base = base_token(targets, layers, id, fallback);
         if let Some(content) = surfaces.applied_content_before(id, base, consumer_seq) {
             return Ok(content.clone());
         }
@@ -181,8 +181,7 @@ pub(crate) fn resolve_source(
     let (width, height) = match texture {
         TextureRef::SolidBlack1x1 => layer
             .and_then(|layer| layer.image_size())
-            .map(|size| (size.width, size.height))
-            .unwrap_or((tex.width, tex.height)),
+            .map_or((tex.width, tex.height), |size| (size.width, size.height)),
         _ => (tex.width, tex.height),
     };
     Ok(Content {

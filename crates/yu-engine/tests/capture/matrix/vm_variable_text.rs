@@ -23,7 +23,6 @@ use crate::matrix::vm_text::run;
 use crate::matrix::vm_text::variable;
 
 #[test]
-#[ignore = "requires the local RomFS command and variable tables"]
 fn vm_variable_text() {
     for unfused in [true, false] {
         run(unfused, false);
@@ -31,8 +30,10 @@ fn vm_variable_text() {
 }
 
 #[test]
-#[ignore = "requires local RomFS and a GPU adapter"]
 fn vm_variable_text_gpu() {
+    if !yu_render::wgpu::gpu_adapter_available() {
+        return;
+    }
     run(false, true);
 }
 
@@ -90,14 +91,12 @@ fn cg_missing_asset_probe_script(table: &YscmTable, id: u32, sx: VarRef) -> Scri
 }
 
 fn run_cg_missing_asset_probe(unfused: bool) -> i64 {
-    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/nsp/romfs/game");
-    let project = yu_engine::project::Project::discover(&root, None).unwrap();
     let mut vm = Vm::boot_with_aux(
-        project.open_source().unwrap(),
-        Some(project.open_aux().unwrap()),
+        Box::new(yu_test_support::synthetic::engine_vm_source()),
+        None,
         BootConfig {
             record_events: false,
-            script_key: project.resolve_script_key(None).unwrap().bytes,
+            script_key: yu_test_support::synthetic::SCRIPT_KEY,
             ..Default::default()
         },
     )
@@ -119,7 +118,6 @@ fn run_cg_missing_asset_probe(unfused: bool) -> i64 {
 }
 
 #[test]
-#[ignore = "requires the local RomFS command and variable tables"]
 fn vm_compiled_cg_records_missing_asset_size() {
     assert_eq!(run_cg_missing_asset_probe(true), 1);
     assert_eq!(run_cg_missing_asset_probe(false), 1);

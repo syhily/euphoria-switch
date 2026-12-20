@@ -111,7 +111,8 @@ pub fn apply_whirlpool(texture: &mut Texture, progress: i64) {
         sin_tab.push((radians.sin() * 256.0) as i32);
         angle += step;
     }
-    let src = texture.rgba.clone();
+    let src = std::mem::take(&mut texture.rgba);
+    let mut out = vec![0u8; src.len()];
     let stride = width as usize;
     for y in 0..height {
         for x in 0..width {
@@ -126,9 +127,10 @@ pub fn apply_whirlpool(texture: &mut Texture, progress: i64) {
             sy = sy.clamp(0, height - 1);
             let from = (sy as usize * stride + sx as usize) * 4;
             let to = (y as usize * stride + x as usize) * 4;
-            texture.rgba[to..to + 4].copy_from_slice(&src[from..from + 4]);
+            out[to..to + 4].copy_from_slice(&src[from..from + 4]);
         }
     }
+    texture.rgba = out;
 }
 
 fn whirlpool_maxr(width: i64, height: i64) -> i64 {
@@ -159,7 +161,8 @@ pub fn apply_raster(texture: &mut Texture, amplitude: i64, phase: i64, axis: Ras
     let amp_x = if axis == RasterAxis::Vertical { 0.0 } else { amp };
     let amp_y = if axis == RasterAxis::Horizontal { 0.0 } else { amp };
     let sx_max = (x1 - 1).max(0);
-    let src = texture.rgba.clone();
+    let src = std::mem::take(&mut texture.rgba);
+    let mut out = vec![0u8; src.len()];
     let stride = width as usize;
     for y in y0..=y1 {
         let angle_y = (y + phase) as f32 * DEG2RAD_F32;
@@ -172,7 +175,8 @@ pub fn apply_raster(texture: &mut Texture, amplitude: i64, phase: i64, axis: Ras
             let sy = (y + shift_y).clamp(y0, y1);
             let from = (sy as usize * stride + sx as usize) * 4;
             let to = (y as usize * stride + x as usize) * 4;
-            texture.rgba[to..to + 4].copy_from_slice(&src[from..from + 4]);
+            out[to..to + 4].copy_from_slice(&src[from..from + 4]);
         }
     }
+    texture.rgba = out;
 }

@@ -67,8 +67,7 @@ impl Vm {
         let out_ty = self
             .store
             .shape(flt_var)
-            .map(|(t, _)| t)
-            .unwrap_or(yu_model::value::ElemType::Float);
+            .map_or(yu_model::value::ElemType::Float, |(t, _)| t);
         for (idx, value) in [(31i64, x), (32, y), (33, zx), (34, zy)] {
             let stored = if out_ty == yu_model::value::ElemType::Int {
                 Value::Int(yu_model::value::trunc_f64_to_i64(value))

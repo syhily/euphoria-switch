@@ -82,8 +82,8 @@ impl Inventory {
         let mut risky = vec![];
         let mut counts = [0; 3];
         for key in self.0.keys().chain(prior.0.keys()).collect::<BTreeSet<_>>() {
-            let old = prior.0.get(key).map(Vec::as_slice).unwrap_or_default();
-            let new = self.0.get(key).map(Vec::as_slice).unwrap_or_default();
+            let old = prior.0.get(key).map_or_default(Vec::as_slice);
+            let new = self.0.get(key).map_or_default(Vec::as_slice);
             if old == new {
                 continue;
             }

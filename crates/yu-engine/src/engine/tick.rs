@@ -308,8 +308,7 @@ impl Engine {
         let preloads = self
             .state
             .as_ref()
-            .map(|state| state.borrow_mut().take_preloads())
-            .unwrap_or_default();
+            .map_or_default(|state| state.borrow_mut().take_preloads());
         if preloads.is_empty() {
             self.last_preload_ms = 0.0;
             self.last_preload_assets = 0;

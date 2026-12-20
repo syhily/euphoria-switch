@@ -40,9 +40,10 @@ fn build_single_entry_pack(name: &[u8], payload: &[u8], compression: u8, payload
 fn loose_policy_ignores_arbitrary_index_tail_end_to_end() {
     use std::fs;
 
-    let base = std::env::var_os("YURIS_TEST_TMP")
-        .map(std::path::PathBuf::from)
-        .unwrap_or_else(|| std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/test-tmp"));
+    let base = std::env::var_os("YURIS_TEST_TMP").map_or_else(
+        || std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/test-tmp"),
+        std::path::PathBuf::from,
+    );
     let dir = base.join(format!("yu-vfs-loose-tail-{}", std::process::id()));
     fs::create_dir_all(&dir).unwrap();
     let path = dir.join("loose-tail.ypf");
@@ -75,9 +76,10 @@ fn loose_policy_ignores_arbitrary_index_tail_end_to_end() {
 fn open_474_pack_end_to_end() {
     use std::fs;
 
-    let base = std::env::var_os("YURIS_TEST_TMP")
-        .map(std::path::PathBuf::from)
-        .unwrap_or_else(|| std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/test-tmp"));
+    let base = std::env::var_os("YURIS_TEST_TMP").map_or_else(
+        || std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/test-tmp"),
+        std::path::PathBuf::from,
+    );
     let dir = base.join(format!("yu-vfs-474-{}", std::process::id()));
     fs::create_dir_all(&dir).unwrap();
     let path = dir.join("bn.ypf");
@@ -104,9 +106,10 @@ fn open_474_pack_end_to_end() {
 fn open_zero_entry_pack_as_empty_mount() {
     use std::fs;
 
-    let base = std::env::var_os("YURIS_TEST_TMP")
-        .map(std::path::PathBuf::from)
-        .unwrap_or_else(|| std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/test-tmp"));
+    let base = std::env::var_os("YURIS_TEST_TMP").map_or_else(
+        || std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/test-tmp"),
+        std::path::PathBuf::from,
+    );
     let dir = base.join(format!("yu-vfs-empty-{}", std::process::id()));
     fs::create_dir_all(&dir).unwrap();
     let path = dir.join("config.ypf");
@@ -137,9 +140,10 @@ fn open_zero_entry_pack_as_empty_mount() {
 fn loose_policy_accepts_patched_payload_hash() {
     use std::fs;
 
-    let base = std::env::var_os("YURIS_TEST_TMP")
-        .map(std::path::PathBuf::from)
-        .unwrap_or_else(|| std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/test-tmp"));
+    let base = std::env::var_os("YURIS_TEST_TMP").map_or_else(
+        || std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/test-tmp"),
+        std::path::PathBuf::from,
+    );
     let dir = base.join(format!("yu-vfs-loose-hash-{}", std::process::id()));
     fs::create_dir_all(&dir).unwrap();
     let path = dir.join("patched.ypf");
@@ -172,9 +176,10 @@ fn embedded_ypf_after_yser_is_opened() {
     exe[0x104..0x108].copy_from_slice(&0x10u32.to_le_bytes());
     exe.extend_from_slice(&pack);
 
-    let base = std::env::var_os("YURIS_TEST_TMP")
-        .map(std::path::PathBuf::from)
-        .unwrap_or_else(|| std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/test-tmp"));
+    let base = std::env::var_os("YURIS_TEST_TMP").map_or_else(
+        || std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/test-tmp"),
+        std::path::PathBuf::from,
+    );
     let dir = base.join(format!("yu-vfs-embedded-{}", std::process::id()));
     fs::create_dir_all(&dir).unwrap();
     let path = dir.join("inst.exe");

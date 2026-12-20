@@ -24,7 +24,7 @@ pub(crate) fn sync_layers_and_force_materialize(
     targets: &TargetSet,
 ) -> BTreeSet<LayerId> {
     for layer in plan_layers {
-        let token = base_token_of(frame, targets, &layer.id, Some(layer), None);
+        let token = base_token_of(targets, &layer.id, Some(layer), None);
         if surfaces.sync_base(&layer.id, token) {
             contents.remove(&layer.id);
             continue;

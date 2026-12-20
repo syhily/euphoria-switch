@@ -36,7 +36,7 @@ impl TextureStore {
                 if hit.is_some() {
                     return None;
                 }
-                hit = Some(entry.name.clone());
+                hit = Some(entry.name);
             }
         }
         let entry = hit?;

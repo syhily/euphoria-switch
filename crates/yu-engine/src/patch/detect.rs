@@ -177,8 +177,7 @@ pub fn detect_patch_font_in(root: &Path) -> Result<Option<PatchFont>, Failure> {
         parsed
             .name
             .as_deref()
-            .map(|name| format!(" FONTNAME={name}"))
-            .unwrap_or_default()
+            .map_or_default(|name| format!(" FONTNAME={name}"))
     );
     Ok(Some(PatchFont {
         path,

@@ -18,11 +18,7 @@ impl Vm {
         cmd: &Cmd,
     ) -> Result<Option<StepOutcome>, VmError> {
         let key_code = self.binding().key_code_of_id(lval.var.id);
-        let name: String = self
-            .sysvars()
-            .get(lval.var.id)
-            .map(|d| d.name.clone())
-            .unwrap_or_default();
+        let name: String = self.sysvars().get(lval.var.id).map_or_default(|d| d.name.clone());
 
         if let Some(done) = self.assign_input_sysvar(st, lval, cmd, &name, key_code)? {
             return Ok(Some(done));
@@ -164,8 +160,7 @@ fn button_family_rest(name: &str) -> Option<&str> {
     let excluded = matches!(rest, "LAST" | "X" | "Y")
         || rest
             .strip_suffix(['0', '1', '2', '3'])
-            .map(|base| matches!(base, "X" | "Y"))
-            .unwrap_or(false)
-        || rest.chars().next().map(|c| c.is_ascii_digit()).unwrap_or(true);
+            .is_some_and(|base| matches!(base, "X" | "Y"))
+        || rest.chars().next().is_none_or(|c| c.is_ascii_digit());
     (!excluded).then_some(rest)
 }

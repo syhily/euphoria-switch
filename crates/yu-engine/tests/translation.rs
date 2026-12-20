@@ -99,13 +99,14 @@ fn load_keeps_two_segment_prefix_and_ruby_verbatim() {
 }
 
 #[test]
+#[ignore = "requires local game scripts (game/pac) and packed translation (target/translate/translate.json)"]
 fn true_name_data_flows_through_load_and_boot() {
     let repo_root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let packed = repo_root.join("target/translate/translate.json");
-    if !repo_root.join("game/yscfg.dat").is_file() || !packed.is_file() {
-        println!("SKIP true_name_data_flows_through_load_and_boot: 缺 game/ 样例或打包产物");
-        return;
-    }
+    assert!(
+        repo_root.join("game/yscfg.dat").is_file() && packed.is_file(),
+        "requires local game data and packed translation (pack-translation first)"
+    );
     let project = yu_engine::project::Project::discover(&repo_root.join("game"), None).unwrap();
     let key = project.resolve_script_key(None).unwrap();
     let profile = yu_engine::patch::PatchSelection::parse("tunnel")

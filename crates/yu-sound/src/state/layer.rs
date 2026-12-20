@@ -220,20 +220,20 @@ pub(super) fn pcm_data_sample_inner(layer: &Layer, right: bool) -> i64 {
 
     let abs16 = |v: i16| -> i64 { i64::from(i32::from(v).wrapping_abs() as i16) };
     if !right {
-        return stream.sample(frame as u64, 0).map(abs16).unwrap_or(-1);
+        return stream.sample(frame as u64, 0).map_or(-1, abs16);
     }
     if meta.channels == 1 {
         return -1;
     }
     if meta.bits == 8 {
-        return stream.sample(frame as u64, 1).map(abs16).unwrap_or(-1);
+        return stream.sample(frame as u64, 1).map_or(-1, abs16);
     }
 
     let next = frame as u64 + 1;
     if next >= total {
         return -1;
     }
-    stream.sample(next, 0).map(abs16).unwrap_or(-1)
+    stream.sample(next, 0).map_or(-1, abs16)
 }
 
 fn div_round(num: i64, den: i64) -> i64 {

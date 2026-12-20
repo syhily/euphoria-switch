@@ -95,7 +95,7 @@ fn layer_alpha_256_is_bit_identical_to_plain_merge() {
             };
             let mut plain = lower.clone();
             apply_merge(&mut plain, &upper, merge2);
-            let mut layered = lower.clone();
+            let mut layered = lower;
             apply_merge_layers(&mut layered, &upper, merge2, 256, 256);
             assert_eq!(
                 plain.rgba, layered.rgba,

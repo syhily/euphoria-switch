@@ -119,7 +119,7 @@ impl GfxState {
             .text_pending
             .as_ref()
             .filter(|b| !b.bytes.is_empty())
-            .map(|b| {
+            .map_or_default(|b| {
                 vec![TextRun {
                     id: self.current_text.clone(),
                     bytes: b.bytes.clone(),
@@ -129,8 +129,7 @@ impl GfxState {
                     atlas: None,
                     frame: b.frame,
                 }]
-            })
-            .unwrap_or_default();
+            });
 
         f.text_layout.clone_from(&parts.text_layout);
         f.text_draws = Arc::clone(&parts.text_draws);

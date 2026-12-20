@@ -143,8 +143,7 @@ pub(super) fn cgact_pixels_against_vectors(gpu: bool) {
             renderer.render_frame(&gfx.frame());
             renderer
                 .snapshot_surface_arc(id)
-                .map(|surface| (*surface).clone())
-                .unwrap_or_else(|| panic!("{name}: probe pixels"))
+                .map_or_else(|| panic!("{name}: probe pixels"), |surface| (*surface).clone())
         };
         assert_eq!((image.width, image.height), (width, height), "{name}");
         assert_eq!(image.rgba, expected, "{name}");

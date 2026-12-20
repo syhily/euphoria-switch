@@ -91,19 +91,15 @@ impl TextProfile {
                 .filter(|value| !value.is_empty())
                 .map(str::to_string)
         };
-        let marks = object
-            .get("marks")
-            .and_then(Value::as_array)
-            .map(|items| {
-                items
-                    .iter()
-                    .filter_map(Value::as_str)
-                    .map(str::trim)
-                    .filter(|mark| !mark.is_empty())
-                    .map(str::to_string)
-                    .collect()
-            })
-            .unwrap_or_default();
+        let marks = object.get("marks").and_then(Value::as_array).map_or_default(|items| {
+            items
+                .iter()
+                .filter_map(Value::as_str)
+                .map(str::trim)
+                .filter(|mark| !mark.is_empty())
+                .map(str::to_string)
+                .collect()
+        });
         let ruby = object.get("ruby").and_then(Value::as_object).and_then(|ruby| {
             let open = ruby.get("open").and_then(Value::as_str)?.to_string();
             let mid = ruby.get("mid").and_then(Value::as_str)?.to_string();

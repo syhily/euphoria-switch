@@ -11,7 +11,7 @@ use crate::style::Gradation;
 const FALLBACK_MEMO_CAP: usize = 4096;
 
 #[must_use]
-pub(crate) fn gradation_t(gradation: Gradation, u: f32, v: f32) -> f32 {
+fn gradation_t(gradation: Gradation, u: f32, v: f32) -> f32 {
     let octant = match gradation {
         Gradation::None => 0,
         Gradation::Direction { octant } => octant,
@@ -30,7 +30,7 @@ pub(crate) fn gradation_t(gradation: Gradation, u: f32, v: f32) -> f32 {
 }
 
 #[must_use]
-pub(crate) fn rotate_image(img: &GlyphImage, degrees: f32) -> GlyphImage {
+fn rotate_image(img: &GlyphImage, degrees: f32) -> GlyphImage {
     if degrees == 0.0 || img.is_empty() {
         return img.clone();
     }

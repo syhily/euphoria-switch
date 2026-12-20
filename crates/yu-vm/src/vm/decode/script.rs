@@ -53,8 +53,7 @@ impl Vm {
         let literal_entries = self
             .translation
             .as_ref()
-            .map(|table| table.literals_for(script_id, pc))
-            .unwrap_or_default();
+            .map_or_default(|table| table.literals_for(script_id, pc));
         let mut literal_applied = 0usize;
         let mut literal_missing = 0usize;
         let mut literal_errors: Vec<String> = Vec::new();

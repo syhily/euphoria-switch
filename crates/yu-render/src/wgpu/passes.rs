@@ -17,10 +17,13 @@ use yu_gfx::CompositorFrame;
 use yu_gfx::CopyId;
 use yu_gfx::LayerId;
 use yu_gfx::Op;
-use yu_gfx::OpStatus;
 use yu_gfx::TextureRef;
 
 use crate::core::TextPaintStats;
+use crate::core::report::op_kind;
+use crate::core::report::op_target;
+use crate::core::report::status_reason;
+use crate::core::report::texture_target_bytes;
 use crate::wgpu::pipelines::FilterKind;
 use crate::wgpu::textures::Vertex;
 
@@ -155,13 +158,6 @@ pub(crate) fn group_surface_size(frame: &CompositorFrame, id: &LayerId) -> (u32,
         })
 }
 
-pub(crate) fn status_reason(op: &Op) -> Option<&'static str> {
-    match op.status() {
-        OpStatus::Executable => None,
-        OpStatus::Unimplemented(why) => Some(why),
-    }
-}
-
 pub(crate) fn pick_filter(
     frame: &CompositorFrame,
     source_width: u32,
@@ -175,36 +171,6 @@ pub(crate) fn pick_filter(
         frame.filter.min
     };
     FilterKind::from_mode(mode)
-}
-
-fn op_kind(op: &Op) -> &'static str {
-    match op {
-        Op::Layer(_) => "layer",
-        Op::Group(_) => "group",
-        Op::Transition(_) => "transition",
-        Op::Mask(_) => "mask",
-        Op::Copy(_) => "copy",
-        Op::Image(_) => "image",
-    }
-}
-
-fn op_target(op: &Op) -> String {
-    match op {
-        Op::Layer(layer) => layer.id.display(),
-        Op::Group(group) => group.layer.id.display(),
-        Op::Transition(transition) => transition.layer.id.display(),
-        Op::Mask(mask) => mask.layer.id.display(),
-        Op::Copy(copy) => copy.dest.display(),
-        Op::Image(image) => image.target.as_ref().unwrap_or(&image.source).display(),
-    }
-}
-
-fn texture_target_bytes(op: &Op) -> Option<&[u8]> {
-    match op {
-        Op::Copy(copy) => Some(copy.dest.as_bytes()),
-        Op::Image(image) => Some(image.target.as_ref().unwrap_or(&image.source).as_bytes()),
-        _ => None,
-    }
 }
 
 pub(crate) fn hash_rgba(width: u32, height: u32, rgba: &[u8]) -> u64 {

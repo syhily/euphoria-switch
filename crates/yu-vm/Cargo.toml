@@ -11,6 +11,7 @@ yu-diag = { path = "../yu-diag" }
 yu-vfs = { path = "../yu-vfs" }
 yu-format = { path = "../yu-format" }
 yu-model = { path = "../yu-model" }
+yu-test-support = { path = "../yu-test-support" }
 
 [lib]
 name = "yu_vm"

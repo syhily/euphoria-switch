@@ -171,3 +171,44 @@ pub struct RenderReport {
     pub filter_source: &'static str,
     pub color_space: &'static str,
 }
+
+#[cfg(any(feature = "backend-soft", feature = "backend-wgpu"))]
+pub(crate) fn status_reason(op: &yu_gfx::Op) -> Option<&'static str> {
+    match op.status() {
+        yu_gfx::OpStatus::Executable => None,
+        yu_gfx::OpStatus::Unimplemented(why) => Some(why),
+    }
+}
+
+#[cfg(any(feature = "backend-soft", feature = "backend-wgpu"))]
+pub(crate) fn op_kind(op: &yu_gfx::Op) -> &'static str {
+    match op {
+        yu_gfx::Op::Layer(_) => "layer",
+        yu_gfx::Op::Group(_) => "group",
+        yu_gfx::Op::Transition(_) => "transition",
+        yu_gfx::Op::Mask(_) => "mask",
+        yu_gfx::Op::Copy(_) => "copy",
+        yu_gfx::Op::Image(_) => "image",
+    }
+}
+
+#[cfg(any(feature = "backend-soft", feature = "backend-wgpu"))]
+pub(crate) fn op_target(op: &yu_gfx::Op) -> String {
+    match op {
+        yu_gfx::Op::Layer(layer) => layer.id.display(),
+        yu_gfx::Op::Group(group) => group.layer.id.display(),
+        yu_gfx::Op::Transition(transition) => transition.layer.id.display(),
+        yu_gfx::Op::Mask(mask) => mask.layer.id.display(),
+        yu_gfx::Op::Copy(copy) => copy.dest.display(),
+        yu_gfx::Op::Image(image) => image.target.as_ref().unwrap_or(&image.source).display(),
+    }
+}
+
+#[cfg(any(feature = "backend-soft", feature = "backend-wgpu"))]
+pub(crate) fn texture_target_bytes(op: &yu_gfx::Op) -> Option<&[u8]> {
+    match op {
+        yu_gfx::Op::Copy(copy) => Some(copy.dest.as_bytes()),
+        yu_gfx::Op::Image(image) => Some(image.target.as_ref().unwrap_or(&image.source).as_bytes()),
+        _ => None,
+    }
+}

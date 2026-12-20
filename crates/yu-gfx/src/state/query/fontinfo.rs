@@ -44,7 +44,7 @@ impl GfxState {
         Ok(match flag {
             "COLOR" => Value::Int(i64::from(self.style.color)),
 
-            "COLOR2" => Value::Int(self.style.color2.map(i64::from).unwrap_or(-1)),
+            "COLOR2" => Value::Int(self.style.color2.map_or(-1, i64::from)),
             "SX" => Value::Int(self.style.size_x),
             "SY" => Value::Int(self.style.size_y),
 

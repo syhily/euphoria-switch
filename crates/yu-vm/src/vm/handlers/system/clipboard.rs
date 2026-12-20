@@ -21,7 +21,7 @@ impl Vm {
             if w.rec.length == 0 {
                 continue;
             }
-            let pname = params.get(usize::from(w.rec.kind)).map(String::as_str).unwrap_or("");
+            let pname = params.get(usize::from(w.rec.kind)).map_or("", String::as_str);
             match pname {
                 "TEXT" => {
                     text_present = true;
@@ -71,7 +71,7 @@ impl Vm {
             if w.rec.length == 0 {
                 continue;
             }
-            let pname = params.get(usize::from(w.rec.kind)).map(String::as_str).unwrap_or("");
+            let pname = params.get(usize::from(w.rec.kind)).map_or("", String::as_str);
             match pname {
                 "TEXT" => {
                     text_present = true;

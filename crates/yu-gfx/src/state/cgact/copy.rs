@@ -211,8 +211,7 @@ impl GfxState {
         } else {
             self.text_draws
                 .get(source)
-                .map(|t| t.draws.iter().cloned().collect())
-                .unwrap_or_default()
+                .map_or_default(|t| t.draws.iter().cloned().collect())
         };
         if !texture_copy {
             self.prune_rebound_image_ops(dest, false);

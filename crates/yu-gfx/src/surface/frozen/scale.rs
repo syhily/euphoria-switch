@@ -26,7 +26,7 @@ impl FrozenSurface {
             return self;
         }
         let full = [0, 0, i64::from(src.width) - 1, i64::from(src.height) - 1];
-        let rect = region.map(|r| r.map(i64::from)).unwrap_or(full);
+        let rect = region.map_or(full, |r| r.map(i64::from));
         if src == size && rect == full {
             match &mut self {
                 Self::Fill(fill) => fill.display = size,
@@ -105,7 +105,7 @@ impl FrozenSurface {
             i64::from(self.canvas().width) - 1,
             i64::from(self.canvas().height) - 1,
         ];
-        let rect = region.map(|r| r.map(i64::from)).unwrap_or(full);
+        let rect = region.map_or(full, |r| r.map(i64::from));
         let source = self.to_texture();
         let rgba = if rect == full && source.width == size.width && source.height == size.height {
             source.rgba
@@ -122,7 +122,7 @@ impl FrozenSurface {
             i64::from(self.canvas().width) - 1,
             i64::from(self.canvas().height) - 1,
         ];
-        let rect = region.map(|r| r.map(i64::from)).unwrap_or(full);
+        let rect = region.map_or(full, |r| r.map(i64::from));
         let rgba = crate::surface::scale::size4_supersample(&self.to_texture(), size, rect)?;
         Some(self.clone().scaled_asset(rgba, size))
     }

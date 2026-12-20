@@ -6,7 +6,7 @@ use yu_render::wgpu::shader_specs::pipeline_programs;
 
 fn main() -> Result<(), String> {
     let args: Vec<String> = std::env::args().collect();
-    let dir = PathBuf::from(args.get(1).map(String::as_str).unwrap_or("switch/shaders"));
+    let dir = PathBuf::from(args.get(1).map_or("switch/shaders", String::as_str));
     let index = dir.join("manifest.tsv");
     let manifest = std::fs::read_to_string(&index).map_err(|e| format!("{}: {e}", index.display()))?;
     let mut shipped = BTreeSet::new();

@@ -18,7 +18,7 @@ fn render_sample_json(sample: RenderSample) -> Json {
         ("readback_us", num(p.timing.readback_us)),
         ("tail_us", num(p.timing.tail_us)),
         ("image_and_copy_us", num(p.timing.image_us)),
-        ("apply_copy_us", p.timing.apply_copy_us.map(num).unwrap_or(Json::Null)),
+        ("apply_copy_us", p.timing.apply_copy_us.map_or(Json::Null, num)),
         ("image_ops", num(p.image_ops)),
         ("copy_ops", num(p.copy_ops)),
         ("text_us", num(p.timing.text_us)),
@@ -66,23 +66,20 @@ pub fn step_json(step: &StepResult) -> Json {
         ("max_tick_ms", json_num(step.max_tick_ms)),
         (
             "peak_tick",
-            step.peak_tick
-                .as_ref()
-                .map(|p| {
-                    json_obj(vec![
-                        ("graphics_host", p.graphics_json()),
-                        ("frame", json_num(p.frame as f64)),
-                        ("commands", json_num(p.commands as f64)),
-                        ("tick_ms", json_num(p.tick_ms)),
-                        ("pump_ms", json_num(p.pump_ms)),
-                        ("outside_pump_ms", json_num(p.outside_pump_ms)),
-                        ("tick_preload_ms", json_num(p.tick_preload_ms)),
-                        ("build_ms", json_num(p.build_ms)),
-                        ("sweep_ms", json_num(p.sweep_ms)),
-                        ("render_ms", json_num(p.render_ms)),
-                    ])
-                })
-                .unwrap_or(Json::Null),
+            step.peak_tick.as_ref().map_or(Json::Null, |p| {
+                json_obj(vec![
+                    ("graphics_host", p.graphics_json()),
+                    ("frame", json_num(p.frame as f64)),
+                    ("commands", json_num(p.commands as f64)),
+                    ("tick_ms", json_num(p.tick_ms)),
+                    ("pump_ms", json_num(p.pump_ms)),
+                    ("outside_pump_ms", json_num(p.outside_pump_ms)),
+                    ("tick_preload_ms", json_num(p.tick_preload_ms)),
+                    ("build_ms", json_num(p.build_ms)),
+                    ("sweep_ms", json_num(p.sweep_ms)),
+                    ("render_ms", json_num(p.render_ms)),
+                ])
+            }),
         ),
         ("max_vm_ms", json_num(step.max_vm_ms)),
         ("mean_vm_ms", json_num(step.mean_vm_ms)),
@@ -91,14 +88,8 @@ pub fn step_json(step: &StepResult) -> Json {
         ("max_render_ms", json_num(step.max_render_ms)),
         ("mean_render_ms", json_num(step.mean_render_ms)),
         ("rendered_frames", json_num(f64::from(step.rendered_frames))),
-        (
-            "peak_render",
-            step.peak_render.map(render_sample_json).unwrap_or(Json::Null),
-        ),
-        (
-            "peak_submit",
-            step.peak_submit.map(render_sample_json).unwrap_or(Json::Null),
-        ),
+        ("peak_render", step.peak_render.map_or(Json::Null, render_sample_json)),
+        ("peak_submit", step.peak_submit.map_or(Json::Null, render_sample_json)),
         (
             "mean_render_phases_ms",
             Json::Array(step.mean_phase_ms.iter().map(|v| json_num(*v)).collect()),

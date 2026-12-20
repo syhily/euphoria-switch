@@ -91,7 +91,7 @@ fn gosub_ret_script_ignores_upper_u32_groups_on_decode() {
     };
     let blob = sp.encode().expect("encode");
     assert_eq!(blob.len(), 62);
-    let mut tampered = blob.clone();
+    let mut tampered = blob;
     tampered[14 + 12..14 + 16].copy_from_slice(b"bbbb");
     assert_eq!(
         ScriptPos::decode(&tampered).unwrap().gosub_entries[0].return_script,

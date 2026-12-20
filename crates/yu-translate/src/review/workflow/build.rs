@@ -198,16 +198,13 @@ impl Review {
             ensure!(scenes.insert(id.clone(), scene).is_none(), "duplicate scene ID {id}");
             views.push(data);
         }
-        let literal_translations: BTreeMap<String, String> = scenes
-            .get("literals")
-            .map(|scene| {
-                scene
-                    .work
-                    .iter()
-                    .filter_map(|row| Some((key(row).to_owned(), translation(row)?.to_owned())))
-                    .collect()
-            })
-            .unwrap_or_default();
+        let literal_translations: BTreeMap<String, String> = scenes.get("literals").map_or_default(|scene| {
+            scene
+                .work
+                .iter()
+                .filter_map(|row| Some((key(row).to_owned(), translation(row)?.to_owned())))
+                .collect()
+        });
         let address_forms = layout::addresses(&opt.project, &literal_translations).unwrap_or_else(|e| {
             eprintln!("failed to derive dynamic address forms: {e}");
             Vec::new()
@@ -245,8 +242,7 @@ impl Review {
         let pipeline = std::fs::read(opt.project.join("switch/translate/metadata.json"))
             .ok()
             .and_then(|bytes| serde_json::from_slice::<Value>(&bytes).ok())
-            .map(|meta| meta["meta"]["text_pipeline"].clone())
-            .unwrap_or(Value::Null);
+            .map_or(Value::Null, |meta| meta["meta"]["text_pipeline"].clone());
         let mut public = json!({"schema":1,"full":full,"startFull":opt.full||total==0,"reviewId":id,"title":"Euphoria 译文审校","headCommit":head,"base":opt.base,"baseCommit":base,"generatedAt":now()?,"stages":stages,"terms":docs.catalog.terms(),"slots":slots,"addresses":address_forms,"textPipeline":pipeline,"engineLayout":true});
         public["routes"] = json!(
             docs.scenes
@@ -270,9 +266,7 @@ impl Review {
         progress::stage("rendering page");
         let page = render::html(&public)?;
         storage::write(&opt.output, Some(&page))?;
-        let took = progress::seconds()
-            .map(|secs| format!(" (took {secs:.1}s)"))
-            .unwrap_or_default();
+        let took = progress::seconds().map_or_default(|secs| format!(" (took {secs:.1}s)"));
         println!(
             "generated {} scenes, {total} changes{took}: {}",
             scenes.len(),

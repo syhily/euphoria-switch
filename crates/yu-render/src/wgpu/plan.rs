@@ -187,11 +187,10 @@ fn fnv_bytes(hash: &mut u64, bytes: &[u8]) {
 }
 
 fn base_token(
-    frame: &CompositorFrame,
     targets: &TargetSet,
     layers: &HashMap<&LayerId, &Layer>,
     id: &LayerId,
     fallback: Option<&TextureRef>,
 ) -> u64 {
-    base_token_of(frame, targets, id, layers.get(id).copied(), fallback)
+    base_token_of(targets, id, layers.get(id).copied(), fallback)
 }

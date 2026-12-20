@@ -130,7 +130,7 @@ impl GfxState {
             }
             if skipped_copies.contains(&c.id) {
                 let source = match &c.source {
-                    CopySource::Layer(id) | CopySource::Group(id) | CopySource::Screen(id) => id.display().to_string(),
+                    CopySource::Layer(id) | CopySource::Group(id) | CopySource::Screen(id) => id.display(),
                 };
                 f.diagnostics.push(crate::error::FrameDiag::new(
                     error::code::COPY_SNAPSHOT_MISSING,

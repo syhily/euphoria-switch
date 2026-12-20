@@ -181,12 +181,10 @@ impl Planner<'_> {
             y,
             explicit_size.map(|s| (s.width, s.height)),
             self.contents
-                .get(&layer.id)
-                .map(|c| format!(
+                .get(&layer.id).map_or_else(|| "base".to_string(), |c| format!(
                     "{}x{} uv=[{:.3},{:.3},{:.3},{:.3}] display={:?}",
                     c.width, c.height, c.uv[0], c.uv[1], c.uv[2], c.uv[3], c.display
-                ))
-                .unwrap_or_else(|| "base".to_string()),
+                )),
             alpha,
         );
     }

@@ -68,11 +68,9 @@ impl WgpuRenderer {
             return;
         }
         if self.textures.try_promote_for_upload(&key) {
-            let within_budget = self
-                .textures
-                .resolve_shared(&key)
-                .map(|texture| Self::warm_bytes_allowed(self.tuning.warm_upload_max_bytes, texture.rgba.len()))
-                .unwrap_or(true);
+            let within_budget = self.textures.resolve_shared(&key).map_or(true, |texture| {
+                Self::warm_bytes_allowed(self.tuning.warm_upload_max_bytes, texture.rgba.len())
+            });
             if !within_budget {
                 log::debug!(target:"yu-render", "warm upload skipped: byte budget exceeded");
                 return;

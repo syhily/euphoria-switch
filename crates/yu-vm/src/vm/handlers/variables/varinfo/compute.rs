@@ -103,8 +103,7 @@ impl Vm {
                     Some(want) => self
                         .store
                         .search_1d(set_var, start as usize, want, ty)
-                        .map(|index| index as i64)
-                        .unwrap_or(-1),
+                        .map_or(-1, |index| index as i64),
                     None => -1,
                 };
                 Value::Int(found)
@@ -145,7 +144,6 @@ fn array_needle(
         }
         return Ok(Some(vm.eval_window(st, w)?));
     }
-    let _ = cmd;
     Ok(None)
 }
 

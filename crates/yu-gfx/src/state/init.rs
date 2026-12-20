@@ -48,7 +48,7 @@ impl GfxState {
         main_win.caption.clone_from(&config.window_title);
         windows.insert(0, main_win);
 
-        let names_of = |cmd: &str| params.names_for(cmd).map(<[_]>::to_vec).unwrap_or_default();
+        let names_of = |cmd: &str| params.names_for(cmd).map_or_default(<[_]>::to_vec);
         let cg_names = names_of("CG");
         let cgact_names = names_of("CGACT");
         let cgend_names = names_of("CGEND");

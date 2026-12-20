@@ -124,7 +124,6 @@ impl Vm {
             frame: self.frame(),
             restart,
         });
-        let _ = st;
         Ok(StepOutcome::ExitProgram { restart })
     }
 }

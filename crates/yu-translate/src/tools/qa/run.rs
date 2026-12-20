@@ -24,9 +24,7 @@ use crate::tools::validate::Issue;
 
 pub fn run(p: &Project, mut args: Vec<String>) -> Result<i32> {
     let strict = flag(&mut args, "--strict");
-    let out = option(&mut args, "--output")?
-        .map(PathBuf::from)
-        .unwrap_or_else(|| p.reports.join("qa"));
+    let out = option(&mut args, "--output")?.map_or_else(|| p.reports.join("qa"), PathBuf::from);
     ensure!(args.is_empty(), "qa [--strict] [--output DIR]");
     let c = p.all()?;
     let pipeline = validate::validate(p, &c, vec![])?;

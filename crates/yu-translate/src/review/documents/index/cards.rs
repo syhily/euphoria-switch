@@ -67,11 +67,11 @@ impl Index {
         include_refs: bool,
     ) -> Vec<Value> {
         let jp = scene.jp.get(key).map_or("", String::as_str);
-        let a = before.map(|t| self.contract.check(key, t, jp)).unwrap_or_default();
+        let a = before.map_or_default(|t| self.contract.check(key, t, jp));
         let b = if before == after {
             a.clone()
         } else {
-            after.map(|t| self.contract.check(key, t, jp)).unwrap_or_default()
+            after.map_or_default(|t| self.contract.check(key, t, jp))
         };
         let mut cards = vec![];
         for rule in a.keys().chain(b.keys()).copied().collect::<BTreeSet<_>>() {

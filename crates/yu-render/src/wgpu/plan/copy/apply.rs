@@ -151,7 +151,7 @@ pub(crate) fn apply_copy(input: CopyInput<'_, '_>, pass_target: &LayerId, copy: 
 
     let tex = if (reusable || frozen_screen) && full && snapshot.source.is_identity() && out_w == sw && out_h == sh {
         input.surfaces.note_alias_hit();
-        snapshot.source.tex.clone()
+        snapshot.source.tex
     } else if let Some(hit) = dedup_key.as_ref().and_then(|key| input.dedup.get(key).cloned()) {
         input.surfaces.note_alias_hit();
         input.surfaces.stats_mut().snapshot_deduped += 1;
@@ -192,13 +192,7 @@ fn sync_layer_source_base(input: &mut CopyInput<'_, '_>, copy: &CopyOp) {
     let current_content =
         input.contents.contains_key(id) && input.contents.base_matches(id, copy.source_texture.as_ref());
     if input.layers.contains_key(id) || !current_content {
-        let token = base_token(
-            input.frame,
-            input.targets,
-            input.layers,
-            id,
-            copy.source_texture.as_ref(),
-        );
+        let token = base_token(input.targets, input.layers, id, copy.source_texture.as_ref());
         if input.surfaces.sync_base(id, token) {
             input.contents.remove(id);
         }

@@ -1,0 +1,176 @@
+use crate::synthetic::header;
+
+type ArgSpec = (&'static str, u8, u8);
+type CommandSpec = (&'static str, Vec<ArgSpec>);
+
+pub(crate) fn engine_commands() -> Vec<CommandSpec> {
+    vec![
+        ("GOSUB", vec![("#", 1, 0)]),
+        (
+            "RETURN",
+            vec![("RINT", 0, 0), ("RINT2", 0, 0), ("RFLT", 0, 2), ("RSTR", 1, 0)],
+        ),
+        ("GO", vec![("#", 2, 0)]),
+        ("IF", vec![]),
+        ("ELSE", vec![]),
+        ("IFBLEND", vec![]),
+        ("IFEND", vec![]),
+        ("LOOP", vec![("SET", 3, 0)]),
+        ("LOOPEND", vec![]),
+        ("WAIT", vec![("FRAME", 0, 1), ("TIME", 0, 1)]),
+        ("LET", vec![]),
+        ("INT", vec![("SET", 3, 0)]),
+        ("FLT", vec![("SET", 3, 0)]),
+        ("STR", vec![("SET", 3, 0)]),
+        ("END", vec![("RESTART", 0, 3)]),
+        (
+            "VARACT",
+            vec![("SET", 0, 0), ("B", 0, 0), ("PUSH", 0, 1), ("POP", 0, 1)],
+        ),
+        ("VARINFO", vec![("SET", 0, 0), ("DST", 0, 0), ("TYPE", 0, 3)]),
+        (
+            "CG",
+            vec![
+                ("ID", 1, 0),
+                ("E", 0, 3),
+                ("A", 0, 12),
+                ("X", 0, 0),
+                ("Y", 0, 0),
+                ("Z", 0, 2),
+                ("SX", 0, 20),
+                ("SY", 0, 20),
+                ("TSX", 0, 21),
+                ("TSY", 0, 21),
+                ("MIPMAP", 0, 10),
+                ("TEX", 0, 3),
+                ("DXBUF", 0, 3),
+                ("DXDRAW", 0, 3),
+                ("FX", 0, 0),
+                ("FY", 0, 0),
+                ("FBX", 0, 0),
+                ("FBY", 0, 0),
+                ("FRX", 0, 0),
+                ("FRY", 0, 0),
+                ("FRZ", 0, 0),
+                ("FCX", 0, 0),
+                ("FCY", 0, 0),
+                ("FSD", 0, 12),
+                ("FMD", 0, 25),
+                ("FQU", 0, 5),
+                ("FID", 1, 0),
+                ("F", 0, 12),
+                ("REMALLOC", 0, 3),
+                ("FILE", 1, 0),
+                ("RID", 1, 0),
+                ("MID", 1, 0),
+                ("MFILE", 1, 0),
+                ("T", 0, 12),
+                ("TID", 1, 0),
+                ("TA", 0, 12),
+                ("MODE", 0, 11),
+                ("CASH", 0, 3),
+                ("LINT", 0, 0),
+                ("LINT2", 0, 0),
+            ],
+        ),
+        (
+            "CGACT",
+            vec![
+                ("ID", 1, 0),
+                ("ID2", 1, 0),
+                ("ID3", 1, 0),
+                ("ID4", 1, 0),
+                ("Z2", 0, 2),
+                ("SET", 2, 0),
+                ("SET2", 2, 0),
+                ("SETSTR", 1, 0),
+                ("X", 0, 0),
+                ("Y", 0, 0),
+                ("X2", 0, 0),
+                ("Y2", 0, 0),
+                ("SX", 0, 2),
+                ("SY", 0, 2),
+                ("FX", 0, 0),
+                ("FY", 0, 0),
+                ("FX2", 0, 0),
+                ("FY2", 0, 0),
+                ("FSX", 0, 2),
+                ("FSY", 0, 2),
+                ("SIZE", 0, 5),
+                ("SIZE2", 0, 5),
+                ("SIZE3", 0, 5),
+                ("SIZE4", 0, 7),
+                ("SIZE5", 0, 3),
+                ("ROTATION", 0, 5),
+                ("ROTATION2", 0, 3),
+                ("SAIDO", 0, 3),
+                ("MEIDO", 0, 3),
+                ("SEPIA", 0, 3),
+                ("MERGE", 0, 3),
+                ("MERGE2", 0, 3),
+                ("TRANSITION", 0, 3),
+                ("TRANSITION2", 0, 3),
+                ("XOR", 0, 3),
+                ("AND", 0, 3),
+                ("TRIM", 0, 3),
+                ("RESIZE", 0, 3),
+                ("AKARUSA", 0, 3),
+                ("MONO", 0, 3),
+                ("VERTICAL", 0, 3),
+                ("HORIZONTAL", 0, 3),
+                ("MOSAIC", 0, 3),
+                ("BLUR", 0, 0),
+                ("BLUR2", 0, 0),
+                ("BLUR3", 0, 0),
+                ("BLUR4", 0, 0),
+                ("DIFFUSION", 0, 3),
+                ("RASTER", 0, 3),
+                ("RASTER2", 0, 3),
+                ("RASTER3", 0, 3),
+                ("REVERSE", 0, 3),
+                ("RECTPAINT", 0, 3),
+                ("RECTPAINT2", 0, 3),
+                ("RECTPAINT3", 0, 3),
+                ("WHIRLPOOL", 0, 3),
+                ("BNO", 0, 3),
+                ("TEXT", 0, 3),
+                ("COPY", 0, 3),
+                ("COPY2", 0, 3),
+                ("SWAP", 0, 3),
+                ("SWAP2", 0, 3),
+                ("TEXCOPY", 0, 3),
+            ],
+        ),
+        ("CGEND", vec![("ID", 1, 0)]),
+        (
+            "CGINFO",
+            vec![
+                ("ID", 1, 0),
+                ("SX", 0, 2),
+                ("SY", 0, 2),
+                ("LET", 0, 0),
+                ("A", 0, 2),
+                ("Z", 0, 2),
+            ],
+        ),
+    ]
+}
+
+pub(crate) fn ysc_engine() -> Vec<u8> {
+    let table = engine_commands();
+    let mut out = header(b"YSCM", table.len() as u32);
+    for (name, args) in &table {
+        out.extend_from_slice(name.as_bytes());
+        out.push(0);
+        out.push(u8::try_from(args.len()).expect("argc fits u8"));
+        for (arg, flag, kind) in args {
+            out.extend_from_slice(arg.as_bytes());
+            out.extend_from_slice(&[0, *flag, *kind]);
+        }
+    }
+    out.resize(
+        out.len() + yu_format::script::yscm::MESSAGE_COUNT + yu_format::script::yscm::KEY_TABLE_BYTES,
+        0,
+    );
+    out
+}

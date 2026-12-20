@@ -26,7 +26,7 @@ impl Vm {
             if w.rec.length == 0 {
                 continue;
             }
-            let name = names.get(usize::from(w.rec.kind)).map(String::as_str).unwrap_or("");
+            let name = names.get(usize::from(w.rec.kind)).map_or("", String::as_str);
             match name {
                 "LET" => {
                     let lv = self.eval_lvalue_window(st, w)?;
