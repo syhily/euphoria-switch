@@ -1,10 +1,8 @@
 #[cfg(yu_aot)]
 use super::RUNTIME;
-#[cfg(yu_aot)]
 use crate::vm::ExecState;
-#[cfg(yu_aot)]
+use crate::vm::HandlerKind;
 use crate::vm::Vm;
-#[cfg(yu_aot)]
 use crate::vm::plan::Plan;
 #[cfg(yu_aot)]
 use crate::vm::plan::aot::Chain;
@@ -16,15 +14,22 @@ use crate::vm::plan::aot::Flow;
 use crate::vm::plan::aot::Runtime;
 
 #[cfg(yu_aot)]
+pub struct NativeChainRun {
+    pub blocks: usize,
+    pub inline_commands: usize,
+    pub early: Option<Result<crate::task::StepOutcome, String>>,
+}
+
+#[cfg(yu_aot)]
 impl Vm {
     #[inline]
-    pub(crate) fn run_native_chain(&mut self, st: &mut ExecState) -> (usize, usize) {
+    pub(crate) fn run_native_chain(&mut self, st: &mut ExecState, task: &mut crate::task::TaskNode) -> NativeChainRun {
         if let Some(mut profile) = self.native_profile.take() {
-            let blocks = self.native_chain(st, Some(&mut profile));
+            let run = self.native_chain(st, task, Some(&mut profile));
             self.native_profile = Some(profile);
-            blocks
+            run
         } else {
-            self.native_chain(st, None)
+            self.native_chain(st, task, None)
         }
     }
 
@@ -32,8 +37,11 @@ impl Vm {
     pub(super) fn native_chain(
         &mut self,
         st: &mut ExecState,
+        task: &mut crate::task::TaskNode,
         mut profile: Option<&mut crate::vm::NativeProfile>,
-    ) -> (usize, usize) {
+    ) -> NativeChainRun {
+        use crate::task::StepOutcome;
+
         debug_assert!(self.fused_commands.is_some());
         let before = self.command_hits.total;
         let mut chain = Chain {
@@ -41,9 +49,15 @@ impl Vm {
             ..Chain::default()
         };
         let mut indirect = 0u64;
-        let mut inline_planned = 0usize;
+        let mut inline_commands = 0usize;
+        let mut inline_planned_count = 0u64;
+        let mut inline_runtime_count = 0u64;
+        let mut early = None;
         let exit = loop {
             let (script, pc) = (st.script_id, st.pc);
+            if self.command_limit.is_some_and(|limit| self.command_hits.total >= limit) {
+                break "limit";
+            }
             let Some(Some(table)) = self.compiled.get(script as usize) else {
                 break "missing_script";
             };
@@ -52,6 +66,53 @@ impl Vm {
             };
             let Plan::Native(index) = op.plan else {
                 let entry = *op;
+                if matches!(entry.plan, Plan::Generic) {
+                    let handler = self
+                        .handler_of
+                        .get(usize::from(entry.opcode))
+                        .copied()
+                        .unwrap_or(HandlerKind::Unknown);
+                    if !matches!(
+                        handler,
+                        HandlerKind::Labelinfo | HandlerKind::Windowinfo | HandlerKind::Cginfo
+                    ) || self.record_events
+                    {
+                        break "handler";
+                    }
+                    let Ok(cmd) = self.command(script, pc) else {
+                        st.script_id = script;
+                        st.pc = pc;
+                        break "cmd_error";
+                    };
+                    st.pc = pc.wrapping_add(1);
+                    let result = if let Some(run) = self.bound_runtime(script, entry.opcode) {
+                        self.aot_stats.runtime += 1;
+                        self.record_command(st, &cmd, Vec::new());
+                        run(self, st, task, &cmd)
+                    } else {
+                        self.aot_stats.generic += 1;
+                        self.dispatch(st, task, &cmd)
+                    };
+                    self.restore_cmd(script, pc, cmd);
+                    inline_commands += 1;
+                    inline_runtime_count += 1;
+                    match result {
+                        Ok(StepOutcome::Continue) if self.pending_effects.is_empty() => continue,
+                        Ok(StepOutcome::Continue) => break "inline_effect",
+                        Ok(other) => {
+                            early = Some(Ok(other));
+                            break "inline_yield";
+                        }
+                        Err(e) => {
+                            let (done, out) = self.handle_burst_error((script, pc), e, inline_commands, usize::MAX);
+                            if done {
+                                early = Some(out);
+                                break "inline_error";
+                            }
+                            continue;
+                        }
+                    }
+                }
                 let simple = matches!(
                     entry.plan,
                     Plan::Noop
@@ -68,11 +129,8 @@ impl Vm {
                         | Plan::DeclareStrVar { .. }
                         | Plan::DeclareFloat { .. }
                 ) || matches!(entry.plan, Plan::If { end_pc, .. } if end_pc != 0);
-                if !simple || self.command_limit.is_some_and(|limit| self.command_hits.total >= limit) {
-                    break match entry.plan {
-                        Plan::Generic => "handler",
-                        _ => "planned",
-                    };
+                if !simple {
+                    break "planned";
                 }
                 let var_ok = match entry.plan {
                     Plan::LetScalar { var, .. } | Plan::LetArray { var, .. } => {
@@ -91,9 +149,10 @@ impl Vm {
                 }
                 st.pc = pc.wrapping_add(1);
                 match self.run_op(st, script, pc, entry) {
-                    Ok(Some(crate::task::StepOutcome::Continue)) if self.pending_effects.is_empty() => {
+                    Ok(Some(StepOutcome::Continue)) if self.pending_effects.is_empty() => {
                         self.command_hits.add(entry.opcode, 1);
-                        inline_planned += 1;
+                        inline_commands += 1;
+                        inline_planned_count += 1;
                         continue;
                     }
                     _ => {
@@ -122,17 +181,23 @@ impl Vm {
             self.aot_stats.native_direct += blocks as u64 + guards - indirect;
             self.aot_stats.native_guards += guards;
         }
+        let native_delta =
+            (self.command_hits.total - before).saturating_sub(inline_planned_count + inline_runtime_count);
+        self.aot_stats.native += native_delta;
+        self.aot_stats.archived += inline_planned_count;
         if blocks != 0 {
             if let Some(p) = profile {
                 *p.lengths.entry(blocks).or_default() += 1;
                 *p.exits.entry(((st.script_id, st.pc), exit)).or_default() += 1;
             }
-            self.aot_stats.native += (self.command_hits.total - before) - inline_planned as u64;
             self.aot_stats.native_blocks += blocks as u64;
             self.aot_stats.native_chains += 1;
         }
-        self.aot_stats.archived += inline_planned as u64;
-        (blocks, inline_planned)
+        NativeChainRun {
+            blocks,
+            inline_commands,
+            early,
+        }
     }
 
     pub(crate) fn bound_runtime(&self, id: u32, opcode: u8) -> Option<Runtime> {

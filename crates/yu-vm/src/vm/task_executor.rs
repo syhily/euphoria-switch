@@ -56,13 +56,20 @@ impl TaskExecutor for Vm {
         let res = loop {
             #[cfg(yu_aot)]
             if self.fused_commands.is_some()
-                && self
-                    .op_at_fast(st.script_id, st.pc)
-                    .is_some_and(|op| matches!(op.plan, crate::vm::plan::Plan::Native(_)))
+                && self.op_at_fast(st.script_id, st.pc).is_some_and(|op| {
+                    matches!(
+                        op.plan,
+                        crate::vm::plan::Plan::Native(_) | crate::vm::plan::Plan::Generic
+                    )
+                })
             {
-                let (blocks, inline_ran) = self.run_native_chain(&mut st);
-                ran += blocks + inline_ran;
-                if (blocks != 0 || inline_ran != 0) && !self.pending_effects.is_empty() {
+                let run = self.run_native_chain(&mut st, task);
+                ran += run.blocks + run.inline_commands;
+                if let Some(outcome) = run.early {
+                    last_site = (self.cur_script, self.cur_pc);
+                    break outcome;
+                }
+                if (run.blocks != 0 || run.inline_commands != 0) && !self.pending_effects.is_empty() {
                     last_site = (self.cur_script, self.cur_pc);
                     break Ok(StepOutcome::Continue);
                 }
@@ -85,35 +92,12 @@ impl TaskExecutor for Vm {
                     break Ok(other);
                 }
                 Err(e) => {
-                    self.cur_script = last_site.0;
-                    self.cur_pc = last_site.1;
-                    let (VmError::Fatal(d) | VmError::Diag(d)) = &e;
-                    let code = d.code.to_string();
-                    let detail = d.detail.clone();
-                    let recoverable = matches!(
-                        d.severity,
-                        yu_diag::Severity::Unimplemented | yu_diag::Severity::Recoverable
-                    );
-                    if matches!(d.severity, yu_diag::Severity::Unimplemented) {
-                        let name = self.current_cmd().map_or_default(|cmd| cmd.name.clone());
-                        self.note_unimplemented(&name);
+                    let (done, out) = self.handle_burst_error(last_site, e, ran, limit);
+                    ran += 1;
+                    if done {
+                        break out;
                     }
-                    let positioned = self.locate(d.clone());
-                    self.events.push(VmEvent::Diag {
-                        frame: self.frame,
-                        code,
-                        detail,
-                    });
-                    self.emit_diag(positioned);
-                    if recoverable {
-                        ran += 1;
-                        if ran >= limit || !self.pending_effects.is_empty() {
-                            break Ok(StepOutcome::Continue);
-                        }
-                    } else {
-                        ran += 1;
-                        break Err(e.to_string());
-                    }
+                    let _ = out;
                 }
             }
         };
@@ -182,5 +166,44 @@ impl TaskExecutor for Vm {
 
     fn sync_task_view(&mut self, view: Vec<TaskView>) {
         self.task_view = view;
+    }
+}
+
+impl Vm {
+    pub(super) fn handle_burst_error(
+        &mut self,
+        last_site: (u32, u32),
+        e: VmError,
+        ran: usize,
+        limit: usize,
+    ) -> (bool, Result<StepOutcome, String>) {
+        self.cur_script = last_site.0;
+        self.cur_pc = last_site.1;
+        let (crate::vm::VmError::Fatal(d) | crate::vm::VmError::Diag(d)) = &e;
+        let code = d.code.to_string();
+        let detail = d.detail.clone();
+        let recoverable = matches!(
+            d.severity,
+            yu_diag::Severity::Unimplemented | yu_diag::Severity::Recoverable
+        );
+        if matches!(d.severity, yu_diag::Severity::Unimplemented) {
+            let name = self.current_cmd().map_or_default(|cmd| cmd.name.clone());
+            self.note_unimplemented(&name);
+        }
+        let positioned = self.locate(d.clone());
+        self.events.push(VmEvent::Diag {
+            frame: self.frame,
+            code,
+            detail,
+        });
+        self.emit_diag(positioned);
+        if recoverable {
+            if ran + 1 >= limit || !self.pending_effects.is_empty() {
+                return (true, Ok(StepOutcome::Continue));
+            }
+            (false, Ok(StepOutcome::Continue))
+        } else {
+            (true, Err(e.to_string()))
+        }
     }
 }

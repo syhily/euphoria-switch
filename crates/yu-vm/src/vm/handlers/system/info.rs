@@ -184,8 +184,16 @@ impl Vm {
             }
         }
         if exist && let (Some(name), Some(t)) = (name, target) {
-            let found = self.find_label_target(&name).is_some();
-            self.write_target(st, &t, &Value::Int(found as i64))?;
+            let found = i64::from(self.find_label_target(&name).is_some());
+            let var = self.canonical_var(t.var);
+            if t.indices.is_empty()
+                && var.id >= self.sys_count
+                && var.space == yu_model::value::VarSpace::At
+                && self.store.write_scalar_int_op(var, 0, found)
+            {
+                return Ok(StepOutcome::Continue);
+            }
+            self.write_target(st, &t, &Value::Int(found))?;
         }
         Ok(StepOutcome::Continue)
     }

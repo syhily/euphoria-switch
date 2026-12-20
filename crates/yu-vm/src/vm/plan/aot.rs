@@ -30,6 +30,7 @@ mod emit_links;
 mod fragmented;
 mod generate;
 mod lower;
+#[cfg(yu_aot)]
 mod native;
 mod rows;
 mod runtime;
@@ -66,6 +67,9 @@ pub use emit_links::emit_links;
 pub use fragmented::emit_fragmented_statement;
 pub use fragmented::is_fragmented_loop;
 pub use lower::lower;
+#[cfg(yu_aot)]
+pub use native::NativeChainRun;
+#[cfg(yu_aot)]
 #[cfg(yu_aot)]
 use rows::MoveRowsChunk;
 #[cfg(yu_aot)]
