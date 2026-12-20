@@ -3,6 +3,7 @@ mod device;
 mod engine_row_wgsl;
 mod exact_composite_test;
 mod filter_exactness;
+mod frozen_gpu_composite;
 mod param_cache;
 mod pipelines;
 mod readback;

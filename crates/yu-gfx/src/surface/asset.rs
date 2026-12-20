@@ -40,6 +40,13 @@ impl FrozenAsset {
             }
     }
 
+    pub fn unmaterialized_composite_plan(&self) -> Option<super::composite::GpuCompositePlan> {
+        match &self.storage {
+            PixelStorage::Composite(op) if op.depth() > 0 => op.gpu_plan(),
+            _ => None,
+        }
+    }
+
     pub fn pixels(&self) -> &Rc<Texture> {
         match &self.storage {
             PixelStorage::Ready(pixels) => pixels,

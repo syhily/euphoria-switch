@@ -128,7 +128,40 @@ impl WgpuRenderer {
         } else {
             wgpu::LoadOp::Clear(pass.clear)
         };
-        if pass.draws.is_empty() {
+        if !pass.batch_exact.is_empty() {
+            let dst_key = match planned_target {
+                PlannedTarget::Surface(id) => *id,
+                _ => 0,
+            };
+            let dst_tex = resolve_dst_texture(plan, targets, gpu, pass.target.as_ref()).ok_or_else(|| {
+                Diag::fatal(device::code::TARGET, yu_diag::Boundary::Platform)
+                    .with_detail("batch exact target texture missing")
+            })?;
+            let (scratch_tex, scratch_view, scratch_key) =
+                self.exact_composer
+                    .ensure_sequence_scratch(&self.ctx, dst_tex.width(), dst_tex.height());
+            let clear = if pass.load { None } else { Some(pass.clear) };
+            draw_calls += self
+                .exact_composer
+                .encode_sequence(
+                    &self.ctx,
+                    encoder,
+                    &crate::wgpu::exact_compose::ExactSequenceSurface {
+                        tex: dst_tex,
+                        view: target_view,
+                        key: dst_key,
+                    },
+                    &crate::wgpu::exact_compose::ExactSequenceSurface {
+                        tex: &scratch_tex,
+                        view: &scratch_view,
+                        key: scratch_key,
+                    },
+                    clear,
+                    &pass.batch_exact,
+                )
+                .0;
+        }
+        if pass.draws.is_empty() && pass.batch_exact.is_empty() {
             let attachments = [Some(wgpu::RenderPassColorAttachment {
                 view: target_view,
                 depth_slice: None,
@@ -147,7 +180,11 @@ impl WgpuRenderer {
                 occlusion_query_set: None,
             }));
         }
-        let mut next_load = load;
+        let mut next_load = if !pass.batch_exact.is_empty() {
+            wgpu::LoadOp::Load
+        } else {
+            load
+        };
         let mut index = 0usize;
         while index < pass.draws.len() {
             if pass.draws[index].exact.is_some() {
@@ -343,76 +380,7 @@ impl WgpuRenderer {
         } else {
             None
         };
-        let (mask_w, mask_h) = if mask_view.is_some() { exact.mask_size } else { (0, 0) };
-
-        let mut flags = 0u32;
-        if exact.pixel_alpha {
-            flags |= 1;
-        }
-        if mask_view.is_some() {
-            flags |= 2;
-        }
-        if exact.draw_w < 0.0 {
-            flags |= 4;
-        }
-        if exact.draw_h < 0.0 {
-            flags |= 8;
-        }
-        if exact.linear_filter {
-            flags |= 16;
-        }
-        if exact.mask_flags & 1 != 0 {
-            flags |= 32;
-        }
-        if exact.mask_flags & 2 != 0 {
-            flags |= 64;
-        }
-        if exact.mask_flags & 4 != 0 {
-            flags |= 128;
-        }
-        let left = if exact.draw_w < 0.0 {
-            exact.x + exact.draw_w
-        } else {
-            exact.x
-        };
-        let top = if exact.draw_h < 0.0 {
-            exact.y + exact.draw_h
-        } else {
-            exact.y
-        };
-        let integral = left.fract() == 0.0
-            && top.fract() == 0.0
-            && exact.draw_w.abs().fract() == 0.0
-            && exact.draw_h.abs().fract() == 0.0;
-        if integral {
-            flags |= 512;
-        }
-        let params = crate::wgpu::exact_compose::ExactGpuParams {
-            dst_w: dst_tex.width(),
-            dst_h: dst_tex.height(),
-            src_tex_w: exact.src_size.0,
-            src_tex_h: exact.src_size.1,
-            mask_tex_w: mask_w,
-            mask_tex_h: mask_h,
-            clip_x0: exact.clip_x0,
-            clip_y0: exact.clip_y0,
-            clip_w: exact.clip_w,
-            clip_h: exact.clip_h,
-            layer_a: i32::from(exact.layer_a),
-            mode_code: u32::from(exact.mode_code),
-            flags,
-            t: exact.t,
-            ta: exact.ta,
-            pad0: 0,
-            left: exact.x as f32,
-            top: exact.y as f32,
-            dest_w: exact.draw_w as f32,
-            dest_h: exact.draw_h as f32,
-            uv0: exact.uv[0],
-            uv1: exact.uv[1],
-            uv2: exact.uv[2],
-            uv3: exact.uv[3],
-        };
+        let params = crate::wgpu::exact_compose::exact_gpu_params(dst_tex.width(), dst_tex.height(), exact, mask_view);
         exact_composer.encode_draw(
             ctx,
             encoder,

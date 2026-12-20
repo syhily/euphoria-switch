@@ -12,6 +12,45 @@ use crate::wgpu::textures::MovieSlot;
 use crate::wgpu::textures::cache::TextureCache;
 
 impl TextureCache {
+    pub(crate) fn cached_frozen(&mut self, asset: &yu_gfx::FrozenAsset) -> Option<Rc<TexRef>> {
+        let key = asset.storage_identity();
+        let entry = self.frozen_assets.get_mut(&key)?;
+        if !entry.source.shares_storage_with(asset) {
+            return None;
+        }
+        self.frozen_lru.remove(&(entry.used, key));
+        self.frozen_clock = self.frozen_clock.saturating_add(1);
+        entry.used = self.frozen_clock;
+        self.frozen_lru.insert((entry.used, key));
+        Some(Rc::clone(&entry.texture))
+    }
+
+    pub(crate) fn insert_frozen_gpu(&mut self, asset: &yu_gfx::FrozenAsset, texture: &Rc<TexRef>) {
+        let key = asset.storage_identity();
+        self.frozen_clock = self.frozen_clock.saturating_add(1);
+        let used = self.frozen_clock;
+        if self.frozen_assets.len() >= FROZEN_CACHE_CAP
+            && let Some(&lru_entry) = self.frozen_lru.iter().next()
+        {
+            self.frozen_lru.remove(&lru_entry);
+            if let Some(old) = self.frozen_assets.remove(&lru_entry.1) {
+                self.recycle_texture(old.texture);
+            }
+        }
+        if let Some(old) = self.frozen_assets.insert(
+            key,
+            FrozenEntry {
+                source: asset.clone(),
+                texture: Rc::clone(texture),
+                used,
+            },
+        ) {
+            self.frozen_lru.remove(&(old.used, key));
+            self.recycle_texture(old.texture);
+        }
+        self.frozen_lru.insert((used, key));
+    }
+
     pub(crate) fn frozen_asset(&mut self, ctx: &GpuContext, asset: &yu_gfx::FrozenAsset) -> Result<Rc<TexRef>, Diag> {
         let key = asset.storage_identity();
         self.frozen_clock = self.frozen_clock.saturating_add(1);

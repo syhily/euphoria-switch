@@ -113,6 +113,8 @@ pub(crate) struct PlannedPass {
     pub first_vertex: u32,
     pub draws: Vec<Draw>,
 
+    pub batch_exact: Vec<crate::wgpu::exact_compose::ExactBatchItem>,
+
     pub blits: Vec<BlitCmd>,
 
     pub paints: Vec<PaintCmd>,

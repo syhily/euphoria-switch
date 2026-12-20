@@ -23,6 +23,7 @@ use crate::FrozenFill;
 use crate::Layer;
 use crate::SizeU32;
 use crate::TextureFilter;
+use crate::surface::Paint;
 use crate::surface::PaintPatch;
 use crate::surface::frozen::FrozenSurface;
 
@@ -95,7 +96,127 @@ impl Deferred {
     }
 }
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
+pub struct GpuCompositeLayer {
+    pub solid: Option<[u8; 4]>,
+    pub source: FrozenSurface,
+    pub src_x: u32,
+    pub src_y: u32,
+    pub dst_x: u32,
+    pub dst_y: u32,
+    pub width: u32,
+    pub height: u32,
+    pub layer_a: i16,
+    pub pixel_alpha: bool,
+    pub mode_code: u8,
+}
+
+pub type GpuPaintPatch = (bool, [u8; 4], Option<(i64, i64, i64, i64)>);
+
+#[derive(Debug, PartialEq)]
+pub struct GpuCompositePlan {
+    pub size: SizeU32,
+    pub clear: [u8; 4],
+    pub layers: Vec<GpuCompositeLayer>,
+    pub paints: Vec<GpuPaintPatch>,
+}
+
+impl Deferred {
+    pub fn gpu_plan(&self) -> Option<GpuCompositePlan> {
+        if self.result.get().is_some() {
+            return None;
+        }
+        let (root_op, patch_paints) = match &self.kind {
+            DeferredKind::Composite(op) => (op, &[][..]),
+            DeferredKind::Patched { base, paints } => match &base.kind {
+                DeferredKind::Composite(op) => (op, paints.as_slice()),
+                DeferredKind::Patched { .. } => return None,
+            },
+        };
+        let borrowed = root_op.borrow();
+        let op = borrowed.as_deref()?;
+        let mut layers = Vec::with_capacity(op.inputs.len());
+        for input in &op.inputs {
+            if input.transition.is_some()
+                || input.flip != (false, false)
+                || input.extent != input.covered
+                || input.filter == crate::FilterMode::Anisotropic
+                || input.raw_alpha <= 0
+            {
+                return None;
+            }
+            let local_x = i64::from(input.dst.0) - input.origin.0;
+            let local_y = i64::from(input.dst.1) - input.origin.1;
+            if local_x < 0 || local_y < 0 {
+                return None;
+            }
+            let local_x = u32::try_from(local_x).ok()?;
+            let local_y = u32::try_from(local_y).ok()?;
+            match &input.surface {
+                FrozenSurface::Asset(asset) => {
+                    let end_x = local_x.checked_add(input.size.width)?;
+                    let end_y = local_y.checked_add(input.size.height)?;
+                    if end_x > asset.covered.width || end_y > asset.covered.height {
+                        return None;
+                    }
+                    let src_x = asset.origin.0.checked_add(local_x)?;
+                    let src_y = asset.origin.1.checked_add(local_y)?;
+                    layers.push(GpuCompositeLayer {
+                        solid: None,
+                        source: input.surface.clone(),
+                        src_x,
+                        src_y,
+                        dst_x: input.dst.0,
+                        dst_y: input.dst.1,
+                        width: input.size.width,
+                        height: input.size.height,
+                        layer_a: input.raw_alpha,
+                        pixel_alpha: input.pixel_alpha,
+                        mode_code: input.mode.code(),
+                    });
+                }
+                FrozenSurface::Fill(fill) => {
+                    if local_x != 0
+                        || local_y != 0
+                        || fill.padding != [0; 4]
+                        || fill.covered != input.size
+                        || fill.covered != fill.canvas
+                    {
+                        return None;
+                    }
+                    layers.push(GpuCompositeLayer {
+                        solid: Some(fill.rgba),
+                        source: input.surface.clone(),
+                        src_x: 0,
+                        src_y: 0,
+                        dst_x: input.dst.0,
+                        dst_y: input.dst.1,
+                        width: input.size.width,
+                        height: input.size.height,
+                        layer_a: input.raw_alpha,
+                        pixel_alpha: input.pixel_alpha,
+                        mode_code: input.mode.code(),
+                    });
+                }
+            }
+        }
+        let mut paints_out = Vec::with_capacity(patch_paints.len());
+        for &(paint, region) in patch_paints {
+            let entry = match paint {
+                Paint::Alpha(a) => (true, [0, 0, 0, a], region),
+                Paint::Color(rgba) => (false, rgba, region),
+            };
+            paints_out.push(entry);
+        }
+        Some(GpuCompositePlan {
+            size: op.size,
+            clear: op.clear,
+            layers,
+            paints: paints_out,
+        })
+    }
+}
+
 pub struct CompositeLayerInput<'a> {
     pub surface: FrozenSurface,
     pub extent: SizeU32,

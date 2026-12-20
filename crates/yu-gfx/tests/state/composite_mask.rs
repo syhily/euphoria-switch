@@ -298,3 +298,220 @@ fn deferred_repaint_patches_preserve_pixels_and_share_base_across_edits() {
         assert_eq!(current.canvas(), SizeU32 { width: 4, height: 3 });
     }
 }
+
+#[test]
+fn unmaterialized_composite_plan_exposes_layers_without_cpu_bake() {
+    use yu_gfx::op::CopyKind;
+    use yu_gfx::op::ImageAction;
+    use yu_gfx::surface::composite::Composite;
+    use yu_gfx::surface::composite::CompositeLayerInput;
+    use yu_gfx::surface::composite::PendingCache;
+
+    let size = SizeU32 { width: 4, height: 3 };
+    let pixels = Rc::new(yu_gfx::surface::Texture {
+        width: 4,
+        height: 3,
+        rgba: (0..12u32).flat_map(|i| [(i * 10) as u8, 50, 100, 255]).collect(),
+    });
+    let base_surface = yu_gfx::FrozenSurface::Asset(
+        yu_gfx::FrozenAsset::from_pixels(Rc::from(b"plan-base".as_slice()), pixels).unwrap(),
+    );
+
+    let mut composite = Composite::new(size, [1, 2, 3, 255]);
+    let layer_a = yu_gfx::Layer {
+        alpha: 200,
+        blend: BlendMode::Normal,
+        ..Default::default()
+    };
+    composite
+        .push(CompositeLayerInput {
+            surface: base_surface.clone(),
+            extent: size,
+            x: 0,
+            y: 0,
+            layer: &layer_a,
+            pixel_alpha: true,
+            filters: TextureFilter::unknown(),
+            transition: None,
+        })
+        .unwrap();
+    let layer_b = yu_gfx::Layer {
+        alpha: 128,
+        blend: BlendMode::Add,
+        ..Default::default()
+    };
+    composite
+        .push(CompositeLayerInput {
+            surface: base_surface,
+            extent: size,
+            x: 0,
+            y: 0,
+            layer: &layer_b,
+            pixel_alpha: false,
+            filters: TextureFilter::unknown(),
+            transition: None,
+        })
+        .unwrap();
+    let surface = composite.finish(&PendingCache::default()).unwrap();
+    assert!(surface.pending_depth() > 0);
+    let asset = match &surface {
+        yu_gfx::FrozenSurface::Asset(asset) => asset,
+        _ => panic!("expected composite asset"),
+    };
+    let plan = asset
+        .unmaterialized_composite_plan()
+        .expect("gpu plan available before materialization");
+    assert_eq!(plan.layers.len(), 2);
+    assert_eq!(plan.clear, [1, 2, 3, 255]);
+    assert_eq!(
+        (plan.layers[0].layer_a, plan.layers[1].mode_code),
+        (200, BlendMode::Add.code())
+    );
+    assert!(plan.paints.is_empty());
+    assert!(surface.pending_depth() > 0);
+
+    let mut state = state();
+    let group = path::normalize(b"PG/", None, false).path;
+    state.create_group(&group);
+    {
+        let node = state.nodes.get_mut(&group).unwrap();
+        let layer = Rc::make_mut(&mut node.layer);
+        layer.status = yu_gfx::LayerStatus::Executable;
+        layer.texture_status = yu_gfx::LayerStatus::Executable;
+        layer.kind = yu_gfx::layer::LayerKind::Group { size: Some(size) };
+    }
+    let mut child_texs = Vec::new();
+    for (idx, rgba) in [[40, 90, 160, 255], [120, 30, 60, 200]].into_iter().enumerate() {
+        let child = path::normalize(format!("PG/C{idx}").as_bytes(), None, false).path;
+        let child_tex = Rc::new(yu_gfx::surface::Texture {
+            width: size.width,
+            height: size.height,
+            rgba: rgba.repeat((size.width * size.height) as usize),
+        });
+        child_texs.push(child_tex.clone());
+        let child_frozen = CopyId(state.next_copy());
+        state.frozen_pixels.insert(
+            child_frozen,
+            FrozenVersion {
+                owner: child.clone(),
+                surface: yu_gfx::FrozenSurface::Asset(
+                    yu_gfx::FrozenAsset::from_pixels(Rc::from(format!("PG/C{idx}").as_bytes()), child_tex).unwrap(),
+                ),
+                tinted_glyph: false,
+            },
+        );
+        state.create_image(&child, TextureRef::Snapshot(child_frozen), Some(size));
+        let node = state.nodes.get_mut(&child).unwrap();
+        let child_layer = Rc::make_mut(&mut node.layer);
+        child_layer.status = yu_gfx::LayerStatus::Executable;
+        child_layer.texture_status = yu_gfx::LayerStatus::Executable;
+        child_layer.z = 10 + idx as i64;
+    }
+
+    let dest = LayerId::new(b":/W0/PLAN_DST");
+    state.create_image(&dest, TextureRef::None, Some(size));
+    state.cgact_copy(
+        CopyKind::Copy,
+        &group,
+        &dest,
+        yu_gfx::state::CopyOffsetPair {
+            x: None,
+            y: None,
+            x2: None,
+            y2: None,
+        },
+    );
+
+    let dest_surface = |st: &GfxState| match st.layer(&dest).unwrap().texture {
+        TextureRef::Snapshot(id) => st.frozen_surface(id).unwrap().clone(),
+        ref other => panic!("expected snapshot, got {other:?}"),
+    };
+    assert!(dest_surface(&state).pending_depth() > 0);
+
+    let mut reference = Composite::new(size, [0; 4]);
+    for (idx, tex) in child_texs.iter().enumerate() {
+        let l = yu_gfx::Layer {
+            alpha: 256,
+            ..Default::default()
+        };
+        reference
+            .push(CompositeLayerInput {
+                surface: yu_gfx::FrozenSurface::Asset(
+                    yu_gfx::FrozenAsset::from_pixels(Rc::from(format!("ref-{idx}").as_bytes()), tex.clone()).unwrap(),
+                ),
+                extent: size,
+                x: 0,
+                y: 0,
+                layer: &l,
+                pixel_alpha: false,
+                filters: TextureFilter::unknown(),
+                transition: None,
+            })
+            .unwrap();
+    }
+    let mut expected = reference.finish(&PendingCache::default()).unwrap().to_texture();
+
+    let mut expected_paints = Vec::new();
+    for (tag, blue_alpha) in [("MSK1", 17u8), ("MSK2", 91u8)] {
+        let mask_id = path::normalize(tag.as_bytes(), None, false).path;
+        state.create_image(&mask_id, TextureRef::SolidBlack1x1, Some(size));
+        {
+            let node = state.nodes.get_mut(&mask_id).unwrap();
+            let l = Rc::make_mut(&mut node.layer);
+            l.fill = Some([0, 0, blue_alpha, 255]);
+            l.texture_status = yu_gfx::LayerStatus::Executable;
+        }
+        state.apply_cg_resolved(
+            dest.as_bytes(),
+            None,
+            &[(
+                std::rc::Rc::from("MID"),
+                EngineValue::Str(tag.as_bytes().to_vec()),
+                false,
+            )],
+        );
+        yu_gfx::surface::Paint::Alpha(blue_alpha).apply(&mut expected, None);
+        expected_paints.push((true, [0, 0, 0, blue_alpha], None));
+        let current = dest_surface(&state);
+        assert!(current.pending_depth() > 0, "MID mask patch must stay deferred");
+        let yu_gfx::FrozenSurface::Asset(asset) = &current else {
+            panic!("expected asset");
+        };
+        assert_eq!(asset.unmaterialized_composite_plan().unwrap().paints, expected_paints);
+        assert!(current.pending_depth() > 0);
+    }
+
+    state.cgact_image(yu_gfx::op::ImageOpInput {
+        name: "RECTPAINT2",
+        action: ImageAction::RectPaint2,
+        source: dest.clone(),
+        target: None,
+        set: Some(EngineValue::Int(201)),
+        set2: None,
+        set_str: None,
+        sx: None,
+        sy: None,
+        x: None,
+        y: None,
+        x2: None,
+        y2: None,
+        region_from_fixed: false,
+    });
+    yu_gfx::surface::Paint::Alpha(201).apply(&mut expected, None);
+    expected_paints.push((true, [0, 0, 0, 201], None));
+    let current = dest_surface(&state);
+    assert!(
+        current.pending_depth() > 0,
+        "full RectPaint2 alpha patch must stay deferred"
+    );
+    let yu_gfx::FrozenSurface::Asset(asset) = &current else {
+        panic!("expected asset");
+    };
+    assert_eq!(asset.unmaterialized_composite_plan().unwrap().paints, expected_paints);
+    assert!(current.pending_depth() > 0);
+
+    let cpu = current.to_texture();
+    assert_eq!(current.pending_depth(), 0);
+    assert_eq!(asset.unmaterialized_composite_plan(), None);
+    assert_eq!(cpu.rgba, expected.rgba);
+}
