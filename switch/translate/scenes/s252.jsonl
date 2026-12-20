@@ -8,4 +8,4 @@
 {"codec": "cp932", "key": "word:s252:pc17", "line": 7, "pc": 17, "script_id": 252, "source": "word", "translation": "连哪里不正常，都渐渐分不清了。", "unit": 7}
 {"codec": "cp932", "key": "word:s252:pc20", "line": 8, "pc": 20, "script_id": 252, "source": "word", "translation": "合成声：“‘解锁者’与‘钥匙孔’，请从主房间移动至对应房间。”", "unit": 8}
 {"codec": "cp932", "key": "word:s252:pc23", "line": 9, "pc": 23, "script_id": 252, "source": "word", "translation": "合成声：“门即将打开。解除锁定。”", "unit": 9}
-{"codec": "cp932", "key": "word:s252:pc26", "line": 10, "pc": 26, "script_id": 252, "source": "word", "translation": "两人并肩，朝单间走去。", "unit": 10}
+{"codec": "cp932", "key": "word:s252:pc26", "line": 10, "pc": 26, "script_id": 252, "source": "word", "translation": "两人并肩，朝房间走去。", "unit": 10}

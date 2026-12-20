@@ -1,4 +1,4 @@
-{"codec": "cp932", "key": "word:s277:pc3", "line": 1, "pc": 3, "script_id": 277, "source": "word", "translation": "确认入室的“声音”在单间里回响。", "unit": 0}
+{"codec": "cp932", "key": "word:s277:pc3", "line": 1, "pc": 3, "script_id": 277, "source": "word", "translation": "确认入室的“声音”在房间里回响。", "unit": 0}
 {"codec": "cp932", "key": "word:s277:pc5", "line": 2, "pc": 5, "script_id": 277, "source": "word", "translation": "很快就明白是和之前相同的内容。", "unit": 1}
 {"codec": "cp932", "key": "word:s277:pc7", "line": 3, "pc": 7, "script_id": 277, "source": "word", "translation": "我静静等待“声音”讲完说明。", "unit": 2}
 {"codec": "cp932", "key": "word:s277:pc16", "line": 4, "pc": 16, "script_id": 277, "source": "word", "translation": "照明熄灭了。", "unit": 3}

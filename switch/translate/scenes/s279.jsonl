@@ -108,4 +108,4 @@
 {"codec": "cp932", "key": "word:s279:pc315", "line": 93, "pc": 315, "script_id": 279, "source": "word", "translation": "凛音：“你的野兽给予我的所有痛楚，对我而言都是无比珍贵之物，你要知道。”", "unit": 107}
 {"codec": "cp932", "key": "word:s279:pc321", "line": 94, "pc": 321, "script_id": 279, "source": "word", "translation": "……", "unit": 108}
 {"codec": "cp932", "key": "word:s279:pc323", "line": 95, "pc": 323, "script_id": 279, "source": "word", "translation": "门被设计成随时都能打开。", "unit": 109}
-{"codec": "cp932", "key": "word:s279:pc325", "line": 96, "pc": 325, "script_id": 279, "source": "word", "translation": "话告一段落，我和白夜同学走向连接单间与主房间的门。", "unit": 110}
+{"codec": "cp932", "key": "word:s279:pc325", "line": 96, "pc": 325, "script_id": 279, "source": "word", "translation": "话告一段落，我和白夜同学走向连接房间与主房间的门。", "unit": 110}

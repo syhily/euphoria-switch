@@ -22,7 +22,7 @@
 {"codec": "cp932", "key": "word:s151:pc130", "line": 18, "pc": 130, "script_id": 151, "source": "word", "translation": "合成声：“读取‘钥匙孔’的体能、精神值。”", "unit": 21}
 {"codec": "cp932", "key": "word:s151:pc137", "line": 19, "pc": 137, "script_id": 151, "source": "word", "translation": "合成声：“读取完毕。”", "unit": 22}
 {"codec": "cp932", "key": "word:s151:pc140", "line": 20, "pc": 140, "script_id": 151, "source": "word", "translation": "合成声：“将为‘解锁者’提供钥匙。”", "unit": 23}
-{"codec": "cp932", "key": "word:s151:pc143", "line": 21, "pc": 143, "script_id": 151, "source": "word", "translation": "合成声：“将向单间内所有人显示解锁条件。”", "unit": 24}
+{"codec": "cp932", "key": "word:s151:pc143", "line": 21, "pc": 143, "script_id": 151, "source": "word", "translation": "合成声：“将向房间内所有人显示解锁条件。”", "unit": 24}
 {"codec": "cp932", "key": "word:s151:pc150", "line": 22, "pc": 150, "script_id": 151, "source": "word", "translation": "合成声：“转入下一阶段。”", "unit": 25}
 {"codec": "cp932", "key": "word:s151:pc153", "line": 23, "pc": 153, "script_id": 151, "source": "word", "translation": "合成声：“解锁条件判定阶段。”", "unit": 26}
 {"codec": "cp932", "key": "word:s151:pc156", "line": 24, "pc": 156, "script_id": 151, "source": "word", "translation": "合成声：“将判定解锁条件。”", "unit": 27}

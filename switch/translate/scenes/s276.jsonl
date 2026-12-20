@@ -16,8 +16,8 @@
 {"codec": "cp932", "key": "word:s276:pc65", "line": 15, "pc": 65, "script_id": 276, "source": "word", "translation": "合成声：“‘解锁者’与‘钥匙孔’，请从主房间移动至对应房间。”", "unit": 15}
 {"codec": "cp932", "key": "word:s276:pc68", "line": 16, "pc": 68, "script_id": 276, "source": "word", "translation": "合成声：“门即将打开。解除锁定。”", "unit": 16}
 {"codec": "cp932", "key": "word:s276:pc72", "line": 17, "pc": 72, "script_id": 276, "source": "word", "translation": "门开了。", "unit": 17}
-{"codec": "cp932", "key": "word:s276:pc74", "line": 18, "pc": 74, "script_id": 276, "source": "word", "translation": "我和白夜同学朝单间走去。", "unit": 18}
-{"codec": "cp932", "key": "word:s276:pc77", "line": 19, "pc": 77, "script_id": 276, "source": "word", "translation": "各自分散走去的我们，到最后几乎同时，踏进了单间。", "unit": 19}
+{"codec": "cp932", "key": "word:s276:pc74", "line": 18, "pc": 74, "script_id": 276, "source": "word", "translation": "我和白夜同学朝房间走去。", "unit": 18}
+{"codec": "cp932", "key": "word:s276:pc77", "line": 19, "pc": 77, "script_id": 276, "source": "word", "translation": "各自分散走去的我们，到最后几乎同时，踏进了房间。", "unit": 19}
 {"codec": "cp932", "key": "word:s276:pc80", "line": 20, "pc": 80, "script_id": 276, "source": "word", "translation": "凛音：“谢谢你，选择了我。”", "unit": 20}
 {"codec": "cp932", "key": "word:s276:pc82", "line": 21, "pc": 82, "script_id": 276, "source": "word", "translation": "在倒计时的回响中，传入耳中的那个细小的声音，", "unit": 21}
 {"codec": "cp932", "key": "word:s276:pc84", "line": 21, "pc": 84, "script_id": 276, "source": "word", "translation": "我能确信，那绝不是错觉。", "unit": 22}

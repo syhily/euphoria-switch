@@ -35,7 +35,7 @@
 {"codec": "cp932", "key": "word:s202:pc97", "line": 33, "pc": 97, "script_id": 202, "source": "word", "translation": "叶：“好想早点出去呢。”", "unit": 34}
 {"codec": "cp932", "key": "word:s202:pc99", "line": 34, "pc": 99, "script_id": 202, "source": "word", "translation": "惠辅：“嗯。”", "unit": 35}
 {"codec": "cp932", "key": "word:s202:pc105", "line": 35, "pc": 105, "script_id": 202, "source": "word", "translation": "叶：“小惠。”", "unit": 36}
-{"codec": "cp932", "key": "word:s202:pc107", "line": 36, "pc": 107, "script_id": 202, "source": "word", "translation": "叶凝视着我。我忽然涌起想移开视线的冲动。真尴尬。主房间里，正播放着各单间中的情形。", "unit": 37}
+{"codec": "cp932", "key": "word:s202:pc107", "line": 36, "pc": 107, "script_id": 202, "source": "word", "translation": "叶凝视着我。我忽然涌起想移开视线的冲动。真尴尬。主房间里，正播放着各房间中的情形。", "unit": 37}
 {"codec": "cp932", "key": "word:s202:pc109", "line": 37, "pc": 109, "script_id": 202, "source": "word", "translation": "我侵犯合欢的样子，叶是不是也看到了。这种事……实在问不出口。", "unit": 38}
 {"codec": "cp932", "key": "word:s202:pc112", "line": 38, "pc": 112, "script_id": 202, "source": "word", "translation": "叶：“明天，还会再选真中同学吗？”", "unit": 39}
 {"codec": "cp932", "key": "word:s202:pc114", "line": 39, "pc": 114, "script_id": 202, "source": "word", "translation": "惠辅：“……不知道。”", "unit": 40}

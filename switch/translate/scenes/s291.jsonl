@@ -7,4 +7,4 @@
 {"codec": "cp932", "key": "word:s291:pc16", "line": 6, "pc": 16, "script_id": 291, "source": "word", "translation": "合成声：“‘解锁者’与‘钥匙孔’，请从主房间移动至对应房间。”", "unit": 6}
 {"codec": "cp932", "key": "word:s291:pc19", "line": 7, "pc": 19, "script_id": 291, "source": "word", "translation": "合成声：“门即将打开。解除锁定。”", "unit": 7}
 {"codec": "cp932", "key": "word:s291:pc22", "line": 8, "pc": 22, "script_id": 291, "source": "word", "translation": "门开了。我们不约而同地并排，", "unit": 8}
-{"codec": "cp932", "key": "word:s291:pc24", "line": 8, "pc": 24, "script_id": 291, "source": "word", "translation": "朝单间走去。", "unit": 9}
+{"codec": "cp932", "key": "word:s291:pc24", "line": 8, "pc": 24, "script_id": 291, "source": "word", "translation": "朝房间走去。", "unit": 9}

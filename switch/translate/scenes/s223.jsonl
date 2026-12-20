@@ -9,7 +9,7 @@
 {"codec": "cp932", "key": "word:s223:pc20", "line": 8, "pc": 20, "script_id": 223, "source": "word", "translation": "合成声：“‘解锁者’与‘钥匙孔’，请从主房间移动至对应房间。”", "unit": 8}
 {"codec": "cp932", "key": "word:s223:pc23", "line": 9, "pc": 23, "script_id": 223, "source": "word", "translation": "合成声：“门即将打开。解除锁定。”", "unit": 9}
 {"codec": "cp932", "key": "word:s223:pc26", "line": 10, "pc": 26, "script_id": 223, "source": "word", "translation": "门开了。", "unit": 10}
-{"codec": "cp932", "key": "word:s223:pc28", "line": 11, "pc": 28, "script_id": 223, "source": "word", "translation": "我没有抓合欢的手腕，没有招呼一声，也没有避开视线，独自走向解锁的单间。", "unit": 11}
+{"codec": "cp932", "key": "word:s223:pc28", "line": 11, "pc": 28, "script_id": 223, "source": "word", "translation": "我没有抓合欢的手腕，没有招呼一声，也没有避开视线，独自走向解锁的房间。", "unit": 11}
 {"codec": "cp932", "key": "word:s223:pc34", "line": 12, "pc": 34, "script_id": 223, "source": "word", "translation": "在一如既往的“声音”回响之中，", "unit": 12}
 {"codec": "cp932", "key": "word:s223:pc36", "line": 12, "pc": 36, "script_id": 223, "source": "word", "translation": "合欢对我低声耳语。", "unit": 13}
 {"codec": "cp932", "key": "word:s223:pc46", "line": 13, "pc": 46, "script_id": 223, "source": "word", "translation": "合欢：“从头到尾都选了我呢。”", "unit": 14}

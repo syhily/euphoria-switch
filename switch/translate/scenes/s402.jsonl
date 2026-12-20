@@ -7,8 +7,8 @@
 {"codec": "cp932", "key": "word:s402:pc30", "line": 6, "pc": 30, "script_id": 402, "source": "word", "translation": "菜月：“高远君，从这片房间群里，你联想到的是什么设施呢？”", "unit": 6}
 {"codec": "cp932", "key": "word:s402:pc32", "line": 7, "pc": 32, "script_id": 402, "source": "word", "translation": "惠辅：“让我想想……”", "unit": 7}
 {"codec": "cp932", "key": "word:s402:pc34", "line": 8, "pc": 34, "script_id": 402, "source": "word", "translation": "视线环视一圈。高墙。没有窗户。", "unit": 8}
-{"codec": "cp932", "key": "word:s402:pc36", "line": 8, "pc": 36, "script_id": 402, "source": "word", "translation": "中央是监视器。四周一圈排着单间。", "unit": 9}
-{"codec": "cp932", "key": "word:s402:pc38", "line": 9, "pc": 38, "script_id": 402, "source": "word", "translation": "通向外面的出入口严密得反常。就连连接主房间和单间的门，也相当厚重。", "unit": 10}
+{"codec": "cp932", "key": "word:s402:pc36", "line": 8, "pc": 36, "script_id": 402, "source": "word", "translation": "中央是监视器。四周一圈排着房间。", "unit": 9}
+{"codec": "cp932", "key": "word:s402:pc38", "line": 9, "pc": 38, "script_id": 402, "source": "word", "translation": "通向外面的出入口严密得反常。就连连接主房间和房间的门，也相当厚重。", "unit": 10}
 {"codec": "cp932", "key": "word:s402:pc40", "line": 10, "pc": 40, "script_id": 402, "source": "word", "translation": "惠辅：“……实验室，或者监狱，还有就是……”", "unit": 11}
 {"codec": "cp932", "key": "word:s402:pc42", "line": 11, "pc": 42, "script_id": 402, "source": "word", "translation": "惠辅：“核掩体。”", "unit": 12}
 {"codec": "cp932", "key": "word:s402:pc45", "line": 12, "pc": 45, "script_id": 402, "source": "word", "translation": "菜月：“是啊。我也觉得这样的联想比较妥当。”", "unit": 13}

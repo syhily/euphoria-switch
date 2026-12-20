@@ -33,7 +33,7 @@
 {"codec": "cp932", "key": "word:s155:pc84", "line": 27, "pc": 84, "script_id": 155, "source": "word", "translation": "到主房间去。", "unit": 32}
 {"codec": "cp932", "key": "word:s155:pc86", "line": 28, "pc": 86, "script_id": 155, "source": "word", "translation": "可我刚才却从主房间直接进了“电椅室”。", "unit": 33}
 {"codec": "cp932", "key": "word:s155:pc88", "line": 29, "pc": 88, "script_id": 155, "source": "word", "translation": "和用来解锁的房间不同，", "unit": 34}
-{"codec": "cp932", "key": "word:s155:pc90", "line": 29, "pc": 90, "script_id": 155, "source": "word", "translation": "这边的单间有好几扇门。", "unit": 35}
+{"codec": "cp932", "key": "word:s155:pc90", "line": 29, "pc": 90, "script_id": 155, "source": "word", "translation": "这边的房间有好几扇门。", "unit": 35}
 {"codec": "cp932", "key": "word:s155:pc92", "line": 30, "pc": 92, "script_id": 155, "source": "word", "translation": "身后那扇半开的门，就是我刚从主房间过来的那扇……", "unit": 36}
 {"codec": "cp932", "key": "word:s155:pc94", "line": 31, "pc": 94, "script_id": 155, "source": "word", "translation": "那边的门大概通往我和叶她们碰面的房间。不过现在门上亮着红灯，过不去。", "unit": 37}
 {"codec": "cp932", "key": "word:s155:pc96", "line": 32, "pc": 96, "script_id": 155, "source": "word", "translation": "……", "unit": 38}

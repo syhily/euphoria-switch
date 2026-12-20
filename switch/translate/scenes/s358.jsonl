@@ -18,7 +18,7 @@
 {"codec": "cp932", "key": "word:s358:pc102", "line": 16, "pc": 102, "script_id": 358, "source": "word", "translation": "也就是说，游戏主办者有办法在我们毫无察觉的情况下把那个箱子放进房间。", "unit": 17}
 {"codec": "cp932", "key": "word:s358:pc105", "line": 17, "pc": 105, "script_id": 358, "source": "word", "translation": "合成声：“请‘解锁者’打开箱子。”", "unit": 18}
 {"codec": "cp932", "key": "word:s358:pc107", "line": 18, "pc": 107, "script_id": 358, "source": "word", "translation": "我什么也没说，依照“声音”的指示朝箱子走去。", "unit": 19}
-{"codec": "cp932", "key": "word:s358:pc110", "line": 19, "pc": 110, "script_id": 358, "source": "word", "translation": "合成声：“另外，单间内的情况将实时转播至主房间的监视器。”", "unit": 20}
+{"codec": "cp932", "key": "word:s358:pc110", "line": 19, "pc": 110, "script_id": 358, "source": "word", "translation": "合成声：“另外，房间内的情况将实时转播至主房间的监视器。”", "unit": 20}
 {"codec": "cp932", "key": "word:s358:pc113", "line": 20, "pc": 113, "script_id": 358, "source": "word", "translation": "合成声：“此外，解锁后的影像与声音均不予转播。”", "unit": 21}
 {"codec": "cp932", "key": "word:s358:pc115", "line": 21, "pc": 115, "script_id": 358, "source": "word", "translation": "箱子只有小号纸箱那么大。", "unit": 22}
 {"codec": "cp932", "key": "word:s358:pc117", "line": 21, "pc": 117, "script_id": 358, "source": "word", "translation": "是一个约三十厘米见方的白色箱子。", "unit": 23}

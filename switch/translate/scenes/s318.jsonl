@@ -28,7 +28,7 @@
 {"codec": "cp932", "key": "word:s318:pc139", "line": 25, "pc": 139, "script_id": 318, "source": "word", "translation": "也就是说，游戏主办者有办法在我们毫无察觉的情况下把那个箱子放进房间。", "unit": 27}
 {"codec": "cp932", "key": "word:s318:pc142", "line": 26, "pc": 142, "script_id": 318, "source": "word", "translation": "合成声：“请‘解锁者’打开箱子。”", "unit": 28}
 {"codec": "cp932", "key": "word:s318:pc144", "line": 27, "pc": 144, "script_id": 318, "source": "word", "translation": "我一言不发，按照“声音”的指示朝箱子走去。", "unit": 29}
-{"codec": "cp932", "key": "word:s318:pc147", "line": 28, "pc": 147, "script_id": 318, "source": "word", "translation": "合成声：“另外，单间内的情况将实时转播至主房间的监视器。”", "unit": 30}
+{"codec": "cp932", "key": "word:s318:pc147", "line": 28, "pc": 147, "script_id": 318, "source": "word", "translation": "合成声：“另外，房间内的情况将实时转播至主房间的监视器。”", "unit": 30}
 {"codec": "cp932", "key": "word:s318:pc150", "line": 29, "pc": 150, "script_id": 318, "source": "word", "translation": "合成声：“此外，解锁后的影像与声音均不予转播。”", "unit": 31}
 {"codec": "cp932", "key": "word:s318:pc152", "line": 30, "pc": 152, "script_id": 318, "source": "word", "translation": "一只很大的箱子摆在眼前。", "unit": 32}
 {"codec": "cp932", "key": "word:s318:pc154", "line": 30, "pc": 154, "script_id": 318, "source": "word", "translation": "我按下箱子的开合开关。", "unit": 33}

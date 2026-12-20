@@ -2,7 +2,7 @@
 {"codec": "cp932", "key": "word:s162:pc3", "line": 2, "pc": 3, "script_id": 162, "source": "word", "translation": "这里就是奖励游戏室啊……", "unit": 1}
 {"codec": "cp932", "key": "word:s162:pc5", "line": 3, "pc": 5, "script_id": 162, "source": "word", "translation": "房间正中偏一点，地上放着个小箱子。白色的。多半跟奖励游戏有关。", "unit": 2}
 {"codec": "cp932", "key": "word:s162:pc7", "line": 4, "pc": 7, "script_id": 162, "source": "word", "translation": "跟之前的房间没什么两样。不对，里头……少了扇通往淋浴间的门。", "unit": 3}
-{"codec": "cp932", "key": "word:s162:pc9", "line": 5, "pc": 9, "script_id": 162, "source": "word", "translation": "从主房间能去的单间，都是这样的吗？", "unit": 4}
+{"codec": "cp932", "key": "word:s162:pc9", "line": 5, "pc": 9, "script_id": 162, "source": "word", "translation": "从主房间能去的房间，都是这样的吗？", "unit": 4}
 {"codec": "cp932", "key": "word:s162:pc11", "line": 6, "pc": 11, "script_id": 162, "source": "word", "translation": "不对，还有 VIP 室。那间跟其他屋子差得可远了。", "unit": 5}
 {"codec": "cp932", "key": "word:s162:pc13", "line": 7, "pc": 13, "script_id": 162, "source": "word", "translation": "那里豪华得叫人不太自在，可好歹有顿像样的饭吃，还有床睡。要是能让大家都进去就好了。", "unit": 6}
 {"codec": "cp932", "key": "word:s162:pc17", "line": 8, "pc": 17, "script_id": 162, "source": "word", "translation": "合成声：“下面开始说明。奖励游戏的目的，是解锁 VIP 室。”", "unit": 7}

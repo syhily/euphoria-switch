@@ -69,10 +69,10 @@
 {"codec": "cp932", "key": "word:s570:pc222", "line": 54, "pc": 222, "script_id": 570, "source": "word", "translation": "本以为又是一间一模一样的房间，细看却稍有不同。", "unit": 68}
 {"codec": "cp932", "key": "word:s570:pc224", "line": 54, "pc": 224, "script_id": 570, "source": "word", "translation": "几乎完全一样，唯独门的形状不同。", "unit": 69}
 {"codec": "cp932", "key": "word:s570:pc227", "line": 55, "pc": 227, "script_id": 570, "source": "word", "translation": "叶在门边的操作面板上滑动手指。", "unit": 70}
-{"codec": "cp932", "key": "word:s570:pc229", "line": 56, "pc": 229, "script_id": 570, "source": "word", "translation": "门开了。门后是一间小小的单间。", "unit": 71}
+{"codec": "cp932", "key": "word:s570:pc229", "line": 56, "pc": 229, "script_id": 570, "source": "word", "translation": "门开了。门后是一间小小的房间。", "unit": 71}
 {"codec": "cp932", "key": "word:s570:pc231", "line": 56, "pc": 231, "script_id": 570, "source": "word", "translation": "理所当然没有窗，门也只有一扇。", "unit": 72}
 {"codec": "cp932", "key": "word:s570:pc234", "line": 57, "pc": 234, "script_id": 570, "source": "word", "translation": "叶：“进来。”", "unit": 73}
-{"codec": "cp932", "key": "word:s570:pc236", "line": 58, "pc": 236, "script_id": 570, "source": "word", "translation": "叶先走进去，我也跟着进了那间小单间。", "unit": 74}
+{"codec": "cp932", "key": "word:s570:pc236", "line": 58, "pc": 236, "script_id": 570, "source": "word", "translation": "叶先走进去，我也跟着进了那间小房间。", "unit": 74}
 {"codec": "cp932", "key": "word:s570:pc238", "line": 58, "pc": 238, "script_id": 570, "source": "word", "translation": "一进去，立刻就明白它是做什么用的了。", "unit": 75}
 {"codec": "cp932", "key": "word:s570:pc240", "line": 59, "pc": 240, "script_id": 570, "source": "word", "translation": "是电梯。", "unit": 76}
 {"codec": "cp932", "key": "word:s570:pc242", "line": 60, "pc": 242, "script_id": 570, "source": "word", "translation": "我们进去后，门自动关上了。", "unit": 77}

@@ -12,4 +12,4 @@
 {"codec": "cp932", "key": "word:s286:pc36", "line": 9, "pc": 36, "script_id": 286, "source": "word", "translation": "合成声：“‘钥匙孔’设定：白夜凛音。”", "unit": 11}
 {"codec": "cp932", "key": "word:s286:pc39", "line": 10, "pc": 39, "script_id": 286, "source": "word", "translation": "合成声：“‘解锁者’与‘钥匙孔’，请从主房间移动至对应房间。”", "unit": 12}
 {"codec": "cp932", "key": "word:s286:pc42", "line": 11, "pc": 42, "script_id": 286, "source": "word", "translation": "合成声：“门即将打开。解除锁定。”", "unit": 13}
-{"codec": "cp932", "key": "word:s286:pc46", "line": 12, "pc": 46, "script_id": 286, "source": "word", "translation": "门开了。我们毫不犹豫地走向单间。", "unit": 14}
+{"codec": "cp932", "key": "word:s286:pc46", "line": 12, "pc": 46, "script_id": 286, "source": "word", "translation": "门开了。我们毫不犹豫地走向房间。", "unit": 14}

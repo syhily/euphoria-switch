@@ -73,4 +73,4 @@
 {"codec": "cp932", "key": "word:s197:pc262", "line": 69, "pc": 262, "script_id": 197, "source": "word", "translation": "我背对走近的合欢，迈开步子。", "unit": 72}
 {"codec": "cp932", "key": "word:s197:pc264", "line": 70, "pc": 264, "script_id": 197, "source": "word", "translation": "这扇门随时都能打开。", "unit": 73}
 {"codec": "cp932", "key": "word:s197:pc266", "line": 71, "pc": 266, "script_id": 197, "source": "word", "translation": "我一次也没有回头去看身后的合欢，", "unit": 74}
-{"codec": "cp932", "key": "word:s197:pc268", "line": 71, "pc": 268, "script_id": 197, "source": "word", "translation": "打开了从单间通往主房间的门。", "unit": 75}
+{"codec": "cp932", "key": "word:s197:pc268", "line": 71, "pc": 268, "script_id": 197, "source": "word", "translation": "打开了从房间通往主房间的门。", "unit": 75}

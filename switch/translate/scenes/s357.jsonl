@@ -19,4 +19,4 @@
 {"codec": "cp932", "key": "word:s357:pc88", "line": 16, "pc": 88, "script_id": 357, "source": "word", "translation": "惠辅：“老师，我们走吧。”", "unit": 18}
 {"codec": "cp932", "key": "word:s357:pc90", "line": 17, "pc": 90, "script_id": 357, "source": "word", "translation": "我一招呼，老师虽然露出受惊般的神情，却没有陷入恐慌。", "unit": 19}
 {"codec": "cp932", "key": "word:s357:pc92", "line": 18, "pc": 92, "script_id": 357, "source": "word", "translation": "在倒计时的鸣响中，我抢在老师前面", "unit": 20}
-{"codec": "cp932", "key": "word:s357:pc94", "line": 18, "pc": 94, "script_id": 357, "source": "word", "translation": "穿过了单间的门。", "unit": 21}
+{"codec": "cp932", "key": "word:s357:pc94", "line": 18, "pc": 94, "script_id": 357, "source": "word", "translation": "穿过了房间的门。", "unit": 21}

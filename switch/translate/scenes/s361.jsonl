@@ -11,4 +11,4 @@
 {"codec": "cp932", "key": "word:s361:pc35", "line": 10, "pc": 35, "script_id": 361, "source": "word", "translation": "合成声：“‘解锁者’与‘钥匙孔’，请从主房间移动至对应房间。”", "unit": 10}
 {"codec": "cp932", "key": "word:s361:pc38", "line": 11, "pc": 38, "script_id": 361, "source": "word", "translation": "合成声：“门即将打开。解除锁定。”", "unit": 11}
 {"codec": "cp932", "key": "word:s361:pc42", "line": 12, "pc": 42, "script_id": 361, "source": "word", "translation": "门开了。", "unit": 12}
-{"codec": "cp932", "key": "word:s361:pc44", "line": 13, "pc": 44, "script_id": 361, "source": "word", "translation": "老师和我两个人，一同走向单间。", "unit": 13}
+{"codec": "cp932", "key": "word:s361:pc44", "line": 13, "pc": 44, "script_id": 361, "source": "word", "translation": "老师和我两个人，一同走向房间。", "unit": 13}

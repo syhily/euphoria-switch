@@ -23,9 +23,9 @@
 {"codec": "cp932", "key": "word:s195:pc76", "line": 19, "pc": 76, "script_id": 195, "source": "word", "translation": "正如合欢所说，监视器上的数字正一分一秒地减少。", "unit": 22}
 {"codec": "cp932", "key": "word:s195:pc78", "line": 20, "pc": 78, "script_id": 195, "source": "word", "translation": "而且，在这种地方当众和合欢起冲突，总觉得不太妥当。", "unit": 23}
 {"codec": "cp932", "key": "word:s195:pc84", "line": 21, "pc": 84, "script_id": 195, "source": "word", "translation": "最终拗不过合欢，", "unit": 24}
-{"codec": "cp932", "key": "word:s195:pc86", "line": 21, "pc": 86, "script_id": 195, "source": "word", "translation": "两人挽着手臂，一同走进了单间。", "unit": 25}
+{"codec": "cp932", "key": "word:s195:pc86", "line": 21, "pc": 86, "script_id": 195, "source": "word", "translation": "两人挽着手臂，一同走进了房间。", "unit": 25}
 {"codec": "cp932", "key": "word:s195:pc94", "line": 22, "pc": 94, "script_id": 195, "source": "word", "translation": "——我感觉背后有一道和接吻时一样的视线。", "unit": 26}
-{"codec": "cp932", "key": "word:s195:pc103", "line": 23, "pc": 103, "script_id": 195, "source": "word", "translation": "确认入室的“声音”在单间里回响。", "unit": 27}
+{"codec": "cp932", "key": "word:s195:pc103", "line": 23, "pc": 103, "script_id": 195, "source": "word", "translation": "确认入室的“声音”在房间里回响。", "unit": 27}
 {"codec": "cp932", "key": "word:s195:pc105", "line": 24, "pc": 105, "script_id": 195, "source": "word", "translation": "分毫未变的声调，分毫未变的内容。", "unit": 28}
 {"codec": "cp932", "key": "word:s195:pc107", "line": 25, "pc": 107, "script_id": 195, "source": "word", "translation": "正因如此，才从容地开口说话。", "unit": 29}
 {"codec": "cp932", "key": "word:s195:pc109", "line": 26, "pc": 109, "script_id": 195, "source": "word", "translation": "我刻意没有甩开合欢的手臂，视线望向前方的墙壁，压低声音抛出警告。", "unit": 30}
@@ -58,7 +58,7 @@
 {"codec": "cp932", "key": "word:s195:pc192", "line": 48, "pc": 192, "script_id": 195, "source": "word", "translation": "惠辅：“……做得到。”", "unit": 57}
 {"codec": "cp932", "key": "word:s195:pc198", "line": 49, "pc": 198, "script_id": 195, "source": "word", "translation": "如果在这里喊出做不到，我和合欢会死吗？还是只有我会死？", "unit": 58}
 {"codec": "cp932", "key": "word:s195:pc200", "line": 50, "pc": 200, "script_id": 195, "source": "word", "translation": "要是“解锁者”死了，锁就永远不会打开，被留在主房间里的成员就会一直被困在设施里，水耗尽之后，活活饿死吧。", "unit": 59}
-{"codec": "cp932", "key": "word:s195:pc202", "line": 51, "pc": 202, "script_id": 195, "source": "word", "translation": "我不认为装在单间里的监视摄像头拍下的画面，只会传到主房间的监视器上。", "unit": 60}
+{"codec": "cp932", "key": "word:s195:pc202", "line": 51, "pc": 202, "script_id": 195, "source": "word", "translation": "我不认为装在房间里的监视摄像头拍下的画面，只会传到主房间的监视器上。", "unit": 60}
 {"codec": "cp932", "key": "word:s195:pc204", "line": 52, "pc": 204, "script_id": 195, "source": "word", "translation": "“声音”背后的游戏主办者，正用沾满恶意与嘲笑的视线，欣赏着我们丑态百出的样子。", "unit": 61}
 {"codec": "cp932", "key": "word:s195:pc206", "line": 53, "pc": 206, "script_id": 195, "source": "word", "translation": "说不定就连我此刻的思绪，也正通过项圈被转化成数据。", "unit": 62}
 {"codec": "cp932", "key": "word:s195:pc208", "line": 54, "pc": 208, "script_id": 195, "source": "word", "translation": "是妄想。全是妄想。可，也不是不可能。我展开这场以可能性为名的妄想。", "unit": 63}
