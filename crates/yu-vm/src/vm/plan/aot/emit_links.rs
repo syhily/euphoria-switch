@@ -68,6 +68,11 @@ pub fn emit_links(
             | Sink::Assign(..)
             | Sink::Array(..)
             | Sink::Shift(..)
+            | Sink::DeclareFloat(..)
+            | Sink::StrLit { .. }
+            | Sink::StrVar { .. }
+            | Sink::Noop
+            | Sink::ElseAlways
             | Sink::StrParts { .. }
             | Sink::Cg { .. }
             | Sink::CgAct(_)

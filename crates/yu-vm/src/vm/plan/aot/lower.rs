@@ -69,6 +69,52 @@ pub fn lower(op: Op, exprs: &[ExprOp]) -> Option<Statement> {
             sink: Sink::VarInfo(index),
         });
     }
+    let simple = match op.plan {
+        Plan::Noop => Some(Sink::Noop),
+        Plan::ElseAlways => Some(Sink::ElseAlways),
+        Plan::LoopInf { end_pc } => {
+            return Some(Statement {
+                opcode: op.opcode,
+                regs: vec![Reg::Imm(-1)],
+                result: 0,
+                sink: Sink::Loop(end_pc),
+            });
+        }
+        Plan::LetStrLit { var, span } if var.space == VarSpace::Dollar => Some(Sink::StrLit {
+            var: var.id,
+            span,
+            declare: false,
+        }),
+        Plan::DeclareStrLit { var, span } if var.space == VarSpace::Dollar => Some(Sink::StrLit {
+            var: var.id,
+            span,
+            declare: true,
+        }),
+        Plan::LetStrVar { dst, src } if dst.space == VarSpace::Dollar && src.space == VarSpace::Dollar => {
+            Some(Sink::StrVar {
+                dst: dst.id,
+                src: src.id,
+                declare: false,
+            })
+        }
+        Plan::DeclareStrVar { dst, src } if dst.space == VarSpace::Dollar && src.space == VarSpace::Dollar => {
+            Some(Sink::StrVar {
+                dst: dst.id,
+                src: src.id,
+                declare: true,
+            })
+        }
+        Plan::DeclareFloat { var, pool_idx } if var.space == VarSpace::At => Some(Sink::DeclareFloat(var.id, pool_idx)),
+        _ => None,
+    };
+    if let Some(sink) = simple {
+        return Some(Statement {
+            opcode: op.opcode,
+            regs: Vec::new(),
+            result: 0,
+            sink,
+        });
+    }
     let string = match op.plan {
         Plan::LetStrParts { var, start, len } if var.space == VarSpace::Dollar => Some((var.id, start, len, false)),
         Plan::DeclareStrParts { var, start, len } if var.space == VarSpace::Dollar => Some((var.id, start, len, true)),

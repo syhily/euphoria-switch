@@ -127,6 +127,19 @@ pub enum Sink {
     Assign(u16, u8),
     Array(u16, u8, Vec<usize>),
     Shift(u16, bool, bool),
+    DeclareFloat(u16, u32),
+    StrLit {
+        var: u16,
+        span: u16,
+        declare: bool,
+    },
+    StrVar {
+        dst: u16,
+        src: u16,
+        declare: bool,
+    },
+    Noop,
+    ElseAlways,
     StrParts {
         var: u16,
         start: u32,

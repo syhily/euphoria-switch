@@ -61,6 +61,11 @@ pub(super) fn structured_loop(ops: &[Op], exprs: &[ExprOp], pc: usize) -> Option
             | Sink::Assign(..)
             | Sink::Array(..)
             | Sink::Shift(..)
+            | Sink::DeclareFloat(..)
+            | Sink::StrLit { .. }
+            | Sink::StrVar { .. }
+            | Sink::Noop
+            | Sink::ElseAlways
             | Sink::StrParts { .. }
             | Sink::Cg { .. }
             | Sink::CgAct(_)
@@ -247,6 +252,11 @@ pub fn block(ops: &[Op], exprs: &[ExprOp], pc: usize) -> Vec<Statement> {
                 | Sink::Assign(..)
                 | Sink::Array(..)
                 | Sink::Shift(..)
+                | Sink::DeclareFloat(..)
+                | Sink::StrLit { .. }
+                | Sink::StrVar { .. }
+                | Sink::Noop
+                | Sink::ElseAlways
                 | Sink::StrParts { .. }
                 | Sink::Cg { .. }
                 | Sink::CgAct(_)

@@ -114,6 +114,18 @@ pub fn emit(out: &mut String, id: u32, pc: usize, body: &[Statement]) {
                 out,
                 "cg(vm,st,{id},{here},CompiledCgSpans{{id_start:{id_start},id_len:{id_len},idno_start:{idno_start},idno_len:{idno_len},args_start:{args_start},args_len:{args_len},file_slot:{file_slot}}})?;"
             ),
+                        Sink::DeclareFloat(var, pool_idx) => {
+                writeln!(out, "{{let bits=u64::try_from(*vm.compiled[{id}].as_ref()?.ints.get({pool_idx})?).ok()?;vm.store.reset_scalar_float(at({var}),f64::from_bits(bits));}}")
+            }
+            Sink::StrLit { var, span, declare } => {
+                writeln!(out, "{{let b=vm.compiled[{id}].as_ref()?.str_bytes({span});let v=VarRef::new(VarSpace::Dollar,{var});if {declare} {{vm.store.reset_scalar_str(v,b);}}else if !vm.store.write_scalar_str(v,b) {{return None;}}}}")
+            }
+            Sink::StrVar { dst, src, declare } => {
+                let func = if *declare { "reset_scalar_str_from" } else { "copy_scalar_str" };
+                writeln!(out, "{{if !vm.store.{func}(VarRef::new(VarSpace::Dollar,{dst}),VarRef::new(VarSpace::Dollar,{src})) {{return None;}}}}")
+            }
+Sink::Noop => Ok(()),
+            Sink::ElseAlways => writeln!(out, "st.if_stack.last()?;"),
             Sink::CgAct(index) => writeln!(out, "cgact(vm,st,{id},{here},{index})?;"),
             Sink::VarInfo(index) => writeln!(out, "varinfo(vm,st,{id},{here},{index})?;"),
             Sink::Branch(alt, end, opcode) => writeln!(out, "branch(vm,st,{here},{alt},{end},{opcode},r{val})?;"),
@@ -169,6 +181,11 @@ pub fn emit(out: &mut String, id: u32, pc: usize, body: &[Statement]) {
                 | Sink::Assign(..)
                 | Sink::Array(..)
                 | Sink::Shift(..)
+                | Sink::DeclareFloat(..)
+                | Sink::StrLit { .. }
+                | Sink::StrVar { .. }
+                | Sink::Noop
+                | Sink::ElseAlways
                 | Sink::StrParts { .. }
                 | Sink::Cg { .. }
                 | Sink::CgAct(_)

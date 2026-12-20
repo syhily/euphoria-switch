@@ -1,3 +1,4 @@
+mod aot_lower;
 mod aot_rows;
 mod aot_scan;
 mod direct_filters;

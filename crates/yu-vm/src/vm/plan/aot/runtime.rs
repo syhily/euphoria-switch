@@ -117,7 +117,10 @@ pub fn start_loop(st: &mut ExecState, pc: u32, end: u32, limit: i64) -> Option<(
         return None;
     }
     st.pc = pc + 1;
-    enter_loop(st, pc, end, limit).ok()?;
+    if enter_loop(st, pc, end, limit).is_err() {
+        st.pc = pc;
+        return None;
+    }
     Some(())
 }
 
