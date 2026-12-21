@@ -11,6 +11,8 @@ use crate::wgpu::pipelines::layout::primitive_state;
 use crate::wgpu::pipelines::layout::vertex_state;
 use crate::wgpu::pipelines::src_mode;
 
+pub(super) const MAX_PAINT_GROUPS: usize = 512;
+
 impl PipelineCache {
     pub fn ensure_paint_pipeline(&mut self, ctx: &GpuContext, alpha_only: bool) -> Result<(), Diag> {
         let index = usize::from(alpha_only);
@@ -109,9 +111,6 @@ impl PipelineCache {
             return Ok(());
         }
 
-        if self.paint_groups.len() >= 512 {
-            self.paint_groups.clear();
-        }
         let uniform = wgpu::util::DeviceExt::create_buffer_init(
             &ctx.device,
             &wgpu::util::BufferInitDescriptor {

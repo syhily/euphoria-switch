@@ -7,6 +7,8 @@ use crate::wgpu::pipelines::FilterKind;
 use crate::wgpu::pipelines::PipelineCache;
 use crate::wgpu::pipelines::ScaleVariant;
 use crate::wgpu::pipelines::TARGET_FORMAT;
+
+pub(super) const MAX_SCALE_GROUPS: usize = 1024;
 use crate::wgpu::pipelines::layout::fullscreen_pipeline;
 use crate::wgpu::pipelines::layout::primitive_state;
 

@@ -83,7 +83,7 @@ impl PipelineCache {
             samplers,
             pipelines: BTreeMap::new(),
             normal_pixel_pipeline: None,
-            bind_groups: BTreeMap::new(),
+            bind_groups: crate::wgpu::pipelines::BoundedGroupCache::new(4096),
             param_groups: crate::wgpu::pipelines::ParamGroupCache::default(),
             transition_pipeline_layout,
             transition_psc_shader,
@@ -92,7 +92,9 @@ impl PipelineCache {
             scale_pipeline_layout,
             scale_shaders: [scale_psb_shader, scale_psa_shader],
             scale_pipelines: [None, None],
-            scale_groups: BTreeMap::new(),
+            scale_groups: crate::wgpu::pipelines::BoundedGroupCache::new(
+                crate::wgpu::pipelines::scale::MAX_SCALE_GROUPS,
+            ),
             paint_layout,
             paint_pipeline_layout,
             paint_shader,
@@ -122,7 +124,9 @@ impl PipelineCache {
             anchor_transition_layout: transition_anchor_layout,
             anchor_transition_pipeline_layout: transition_anchor_pipeline_layout,
             anchor_transition_pipeline: None,
-            paint_groups: BTreeMap::new(),
+            paint_groups: crate::wgpu::pipelines::BoundedGroupCache::new(
+                crate::wgpu::pipelines::paint::MAX_PAINT_GROUPS,
+            ),
             total_pipelines_created: 0,
             total_bind_groups_created: 0,
         })

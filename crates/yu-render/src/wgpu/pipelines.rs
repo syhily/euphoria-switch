@@ -2,6 +2,7 @@ mod blend;
 mod build;
 mod cache;
 mod composite;
+mod group_cache;
 mod layout;
 mod paint;
 mod param_groups;
@@ -13,6 +14,7 @@ use std::collections::BTreeMap;
 pub(crate) use composite::AnchorTransitionParams;
 pub(crate) use composite::CompositeBindParams;
 pub(crate) use composite::LayerMergeBindParams;
+pub(crate) use group_cache::BoundedGroupCache;
 pub(crate) use param_groups::ParamGroupCache;
 pub(crate) use param_groups::ParamKind;
 pub(crate) use param_groups::create_group;
@@ -24,7 +26,7 @@ use crate::wgpu::ScaleFilter;
 
 pub const TARGET_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum FilterKind {
     Point = 0,
     Linear = 1,
@@ -88,7 +90,7 @@ const SHADER: &str = crate::wgpu::shaders::QUAD;
 
 const PAINT_SHADER: &str = crate::wgpu::shaders::PAINT;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub(crate) enum ScaleVariant {
     PsB,
 
@@ -125,7 +127,7 @@ pub struct PipelineCache {
     samplers: [wgpu::Sampler; 2],
     pipelines: BTreeMap<(BlendMode, bool), wgpu::RenderPipeline>,
     normal_pixel_pipeline: Option<wgpu::RenderPipeline>,
-    bind_groups: BTreeMap<(u64, FilterKind), wgpu::BindGroup>,
+    bind_groups: BoundedGroupCache<(u64, FilterKind)>,
     param_groups: ParamGroupCache,
 
     transition_pipeline_layout: wgpu::PipelineLayout,
@@ -138,7 +140,7 @@ pub struct PipelineCache {
     scale_shaders: [wgpu::ShaderModule; 2],
     scale_pipelines: [Option<wgpu::RenderPipeline>; 2],
 
-    scale_groups: BTreeMap<(u64, ScaleVariant, [u32; 4]), wgpu::BindGroup>,
+    scale_groups: BoundedGroupCache<(u64, ScaleVariant, [u32; 4])>,
 
     paint_layout: wgpu::BindGroupLayout,
     paint_pipeline_layout: wgpu::PipelineLayout,
@@ -157,7 +159,7 @@ pub struct PipelineCache {
     layer_merge_pipeline_layout: wgpu::PipelineLayout,
     layer_merge_pipeline: Option<wgpu::RenderPipeline>,
 
-    paint_groups: BTreeMap<(bool, [u32; 4]), wgpu::BindGroup>,
+    paint_groups: BoundedGroupCache<(bool, [u32; 4])>,
 
     composite_shader: wgpu::ShaderModule,
     composite_layout: wgpu::BindGroupLayout,

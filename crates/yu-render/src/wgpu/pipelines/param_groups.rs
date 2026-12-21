@@ -1,5 +1,3 @@
-use std::collections::BTreeMap;
-
 use yu_diag::Diag;
 
 use crate::wgpu::device::GpuContext;
@@ -7,8 +5,7 @@ use crate::wgpu::device::code;
 
 const MAX_PARAM_GROUPS: usize = 1024;
 
-#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-#[repr(u8)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub(crate) enum ParamKind {
     Transform = 0,
     Composite = 1,
@@ -17,14 +14,23 @@ pub(crate) enum ParamKind {
     Lerp = 4,
 }
 
-#[derive(Default)]
+type ParamKey = (ParamKind, u64, [u64; 4], [u32; 12]);
+
 pub(crate) struct ParamGroupCache {
-    groups: BTreeMap<(ParamKind, u64, [u64; 4], [u32; 12]), wgpu::BindGroup>,
+    groups: crate::wgpu::pipelines::BoundedGroupCache<ParamKey>,
+}
+
+impl Default for ParamGroupCache {
+    fn default() -> Self {
+        Self {
+            groups: crate::wgpu::pipelines::BoundedGroupCache::new(MAX_PARAM_GROUPS),
+        }
+    }
 }
 
 impl ParamGroupCache {
     pub(crate) fn get(&self, kind: ParamKind, tag: u64, ids: [u64; 4], words: [u32; 12]) -> Option<wgpu::BindGroup> {
-        self.groups.get(&(kind, tag, ids, words)).cloned()
+        self.groups.get_cloned(&(kind, tag, ids, words))
     }
 
     pub(crate) fn insert(
@@ -35,14 +41,6 @@ impl ParamGroupCache {
         words: [u32; 12],
         group: wgpu::BindGroup,
     ) {
-        if self.groups.len() >= MAX_PARAM_GROUPS && !self.groups.contains_key(&(kind, tag, ids, words)) {
-            let keep_from = MAX_PARAM_GROUPS / 2;
-            let mut index = 0usize;
-            self.groups.retain(|_, _| {
-                index += 1;
-                index > keep_from
-            });
-        }
         self.groups.insert((kind, tag, ids, words), group);
     }
 
