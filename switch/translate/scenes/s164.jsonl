@@ -27,7 +27,7 @@
 {"codec": "cp932", "key": "word:s164:pc143", "line": 27, "pc": 143, "script_id": 164, "source": "word", "translation": "和解锁用的房间一样，屋里头还有扇门。我走过去看了看。", "unit": 26}
 {"codec": "cp932", "key": "word:s164:pc147", "line": 28, "pc": 147, "script_id": 164, "source": "word", "translation": "果然，是一样的淋浴间。", "unit": 27}
 {"codec": "cp932", "key": "word:s164:pc149", "line": 29, "pc": 149, "script_id": 164, "source": "word", "translation": "我试着拧了拧水龙头。", "unit": 28}
-{"codec": "cp932", "key": "word:s164:pc152", "line": 30, "pc": 152, "script_id": 164, "source": "word", "translation": "……花洒不出水。", "unit": 29}
+{"codec": "cp932", "key": "word:s164:pc152", "line": 30, "pc": 152, "script_id": 164, "source": "word", "translation": "……淋浴不出水。", "unit": 29}
 {"codec": "cp932", "key": "word:s164:pc154", "line": 31, "pc": 154, "script_id": 164, "source": "word", "translation": "我又检查了其他设备。", "unit": 30}
 {"codec": "cp932", "key": "word:s164:pc157", "line": 32, "pc": 157, "script_id": 164, "source": "word", "translation": "洗手台……也不出水。", "unit": 31}
 {"codec": "cp932", "key": "word:s164:pc159", "line": 33, "pc": 159, "script_id": 164, "source": "word", "translation": "那么，厕所呢？", "unit": 32}
@@ -79,7 +79,7 @@
 {"codec": "cp932", "key": "word:s164:pc449", "line": 76, "pc": 449, "script_id": 164, "source": "word", "translation": "菜月：“这有什么好道歉的。来，吃吧。”", "unit": 78}
 {"codec": "cp932", "key": "word:s164:pc455", "line": 77, "pc": 455, "script_id": 164, "source": "word", "translation": "叶：“老师，我可以去取水吗？”", "unit": 79}
 {"codec": "cp932", "key": "word:s164:pc461", "line": 78, "pc": 461, "script_id": 164, "source": "word", "translation": "菜月：“嗯，也对。饼干干巴巴的，就这么吃可不好咽。”", "unit": 80}
-{"codec": "cp932", "key": "word:s164:pc467", "line": 79, "pc": 467, "script_id": 164, "source": "word", "translation": "菜月：“要是有个杯子就好了……唉，咱们也不能太讲究。”", "unit": 81}
+{"codec": "cp932", "key": "word:s164:pc467", "line": 79, "pc": 467, "script_id": 164, "source": "word", "translation": "菜月：“要是有个杯子就好了……唉，我们也不能太讲究。”", "unit": 81}
 {"codec": "cp932", "key": "word:s164:pc473", "line": 80, "pc": 473, "script_id": 164, "source": "word", "translation": "凛音：“老师，请用这个。”", "unit": 82}
 {"codec": "cp932", "key": "word:s164:pc482", "line": 81, "pc": 482, "script_id": 164, "source": "word", "translation": "菜月：“……哎呀。”", "unit": 83}
 {"codec": "cp932", "key": "word:s164:pc484", "line": 82, "pc": 484, "script_id": 164, "source": "word", "translation": "大家都看向白夜同学递来的东西。好像是个纸杯，拿饼干盒折的。", "unit": 84}
@@ -101,7 +101,7 @@
 {"codec": "cp932", "key": "word:s164:pc577", "line": 97, "pc": 577, "script_id": 164, "source": "word", "translation": "惠辅：“走吧。老师她们还在等呢。”", "unit": 100}
 {"codec": "cp932", "key": "word:s164:pc583", "line": 98, "pc": 583, "script_id": 164, "source": "word", "translation": "叶：“那……就这样。”", "unit": 101}
 {"codec": "cp932", "key": "word:s164:pc597", "line": 99, "pc": 597, "script_id": 164, "source": "word", "translation": "我和叶一左一右，一人拎着水桶的一边。", "unit": 102}
-{"codec": "cp932", "key": "word:s164:pc599", "line": 100, "pc": 599, "script_id": 164, "source": "word", "translation": "惠辅：“也对……”", "unit": 103}
+{"codec": "cp932", "key": "word:s164:pc599", "line": 100, "pc": 599, "script_id": 164, "source": "word", "translation": "惠辅：“是啊……”", "unit": 103}
 {"codec": "cp932", "key": "word:s164:pc601", "line": 101, "pc": 601, "script_id": 164, "source": "word", "translation": "我们抬着桶并肩往前走。我比叶高出不少。", "unit": 104}
 {"codec": "cp932", "key": "word:s164:pc603", "line": 102, "pc": 603, "script_id": 164, "source": "word", "translation": "怕桶歪了，我把手往下放了放。谁知——", "unit": 105}
 {"codec": "cp932", "key": "word:s164:pc615", "line": 103, "pc": 615, "script_id": 164, "source": "word", "translation": "叶：“呀！”", "unit": 106}
@@ -115,7 +115,7 @@
 {"codec": "cp932", "key": "word:s164:pc638", "line": 111, "pc": 638, "script_id": 164, "source": "word", "translation": "惠辅：“哈哈。”", "unit": 114}
 {"codec": "cp932", "key": "word:s164:pc640", "line": 112, "pc": 640, "script_id": 164, "source": "word", "translation": "原来我想迁就叶，把手放低了些。叶也想迁就我，把手抬高了些。", "unit": 115}
 {"codec": "cp932", "key": "word:s164:pc642", "line": 113, "pc": 642, "script_id": 164, "source": "word", "translation": "两个人都这么一动，桶反倒歪了。", "unit": 116}
-{"codec": "cp932", "key": "word:s164:pc644", "line": 114, "pc": 644, "script_id": 164, "source": "word", "translation": "惠辅：“真拿你没办法……还是照老规矩吧。”", "unit": 117}
+{"codec": "cp932", "key": "word:s164:pc644", "line": 114, "pc": 644, "script_id": 164, "source": "word", "translation": "惠辅：“真拿你没办法……老是这样。”", "unit": 117}
 {"codec": "cp932", "key": "word:s164:pc650", "line": 115, "pc": 650, "script_id": 164, "source": "word", "translation": "叶：“嗯。”", "unit": 118}
 {"codec": "cp932", "key": "word:s164:pc656", "line": 116, "pc": 656, "script_id": 164, "source": "word", "translation": "我们点点头，抬平了水桶继续走。反正我和叶谁也不肯让对方多出力。从小到大，这一点谁都没变。", "unit": 119}
 {"codec": "cp932", "key": "word:s164:pc658", "line": 117, "pc": 658, "script_id": 164, "source": "word", "translation": "碰上这种事，就一人分担一半——我稍微放低一点，叶稍微抬高一点。这样水桶就平了。", "unit": 120}
@@ -161,8 +161,8 @@
 {"codec": "cp932", "key": "word:s164:pc838", "line": 154, "pc": 838, "script_id": 164, "source": "word", "translation": "菜月：“你不用把责任往自己身上揽，也不用内疚。你也是受害者。”", "unit": 160}
 {"codec": "cp932", "key": "word:s164:pc840", "line": 155, "pc": 840, "script_id": 164, "source": "word", "translation": "惠辅：“……”", "unit": 161}
 {"codec": "cp932", "key": "word:s164:pc846", "line": 156, "pc": 846, "script_id": 164, "source": "word", "translation": "凛音：“老师说得对。你不必为此烦恼。我不介意。老师不介意，你的青梅竹马也不介意。”", "unit": 162}
-{"codec": "cp932", "key": "word:s164:pc852", "line": 157, "pc": 852, "script_id": 164, "source": "word", "translation": "凛音：“既然如此，你一个人瞎操心也是白费力气。这一点，我希望你明白。”", "unit": 163}
-{"codec": "cp932", "key": "word:s164:pc854", "line": 158, "pc": 854, "script_id": 164, "source": "word", "translation": "惠辅：“什么叫瞎操心啊。”", "unit": 164}
+{"codec": "cp932", "key": "word:s164:pc852", "line": 157, "pc": 852, "script_id": 164, "source": "word", "translation": "凛音：“既然如此，担心也是白担心。这一点，我希望你明白。”", "unit": 163}
+{"codec": "cp932", "key": "word:s164:pc854", "line": 158, "pc": 854, "script_id": 164, "source": "word", "translation": "惠辅：“白担心啊……”", "unit": 164}
 {"codec": "cp932", "key": "word:s164:pc856", "line": 159, "pc": 856, "script_id": 164, "source": "word", "translation": "我忍不住苦笑。白夜同学说话是冲，可奇怪的是，我一点也不生气。", "unit": 165}
 {"codec": "cp932", "key": "word:s164:pc861", "line": 160, "pc": 861, "script_id": 164, "source": "word", "translation": "惠辅：“那至少让我睡角落里那张床吧。”", "unit": 166}
 {"codec": "cp932", "key": "word:s164:pc867", "line": 161, "pc": 867, "script_id": 164, "source": "word", "translation": "菜月：“那，就这么定了。”", "unit": 167}

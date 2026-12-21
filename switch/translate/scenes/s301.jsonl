@@ -38,7 +38,7 @@
 {"codec": "cp932", "key": "word:s301:pc115", "line": 34, "pc": 115, "script_id": 301, "source": "word", "translation": "凛音：“不吃吗？”", "unit": 37}
 {"codec": "cp932", "key": "word:s301:pc117", "line": 35, "pc": 117, "script_id": 301, "source": "word", "translation": "惠辅：“……昨天我们吃的……就只有应急用的压缩饼干。喝的也只有那桶水。”", "unit": 38}
 {"codec": "cp932", "key": "word:s301:pc119", "line": 36, "pc": 119, "script_id": 301, "source": "word", "translation": "惠辅：“一想到这儿，我就……”", "unit": 39}
-{"codec": "cp932", "key": "word:s301:pc122", "line": 37, "pc": 122, "script_id": 301, "source": "word", "translation": "凛音：“这么好的饭菜，没人吃也怪可怜的。吃点吧。”", "unit": 40}
+{"codec": "cp932", "key": "word:s301:pc122", "line": 37, "pc": 122, "script_id": 301, "source": "word", "translation": "凛音：“做这顿饭的人也挺可怜的，不吃多浪费。吃吧。”", "unit": 40}
 {"codec": "cp932", "key": "word:s301:pc124", "line": 38, "pc": 124, "script_id": 301, "source": "word", "translation": "惠辅：“……好吧。”", "unit": 41}
 {"codec": "cp932", "key": "word:s301:pc126", "line": 39, "pc": 126, "script_id": 301, "source": "word", "translation": "白夜同学还真有自己的一套规矩啊……", "unit": 42}
 {"codec": "cp932", "key": "word:s301:pc129", "line": 40, "pc": 129, "script_id": 301, "source": "word", "translation": "凛音：“你为吃饭发过愁吗？”", "unit": 43}
@@ -166,7 +166,7 @@
 {"codec": "cp932", "key": "word:s301:pc472", "line": 144, "pc": 472, "script_id": 301, "source": "word", "translation": "原来……这话是修女说的啊。", "unit": 165}
 {"codec": "cp932", "key": "word:s301:pc475", "line": 145, "pc": 475, "script_id": 301, "source": "word", "translation": "凛音：“你选的可以不是我。选我的人，也可以不是你。”", "unit": 166}
 {"codec": "cp932", "key": "word:s301:pc477", "line": 146, "pc": 477, "script_id": 301, "source": "word", "translation": "惠辅：“可后来，慢慢就变了。”", "unit": 167}
-{"codec": "cp932", "key": "word:s301:pc483", "line": 147, "pc": 483, "script_id": 301, "source": "word", "translation": "凛音：“嗯。我们不愿再各想各的了。我们都希望，对方是你、是我，这件事本身就有意义。我想换一种方式和你相处。”", "unit": 168}
+{"codec": "cp932", "key": "word:s301:pc483", "line": 147, "pc": 483, "script_id": 301, "source": "word", "translation": "凛音：“嗯。不再是各过各的关系，而是让彼此在对方心里都有意义。我想建立一种新的关系。”", "unit": 168}
 {"codec": "cp932", "key": "word:s301:pc489", "line": 148, "pc": 489, "script_id": 301, "source": "word", "translation": "凛音：“我想，和你一起，也许就能做到……”", "unit": 169}
 {"codec": "cp932", "key": "word:s301:pc491", "line": 149, "pc": 491, "script_id": 301, "source": "word", "translation": "惠辅：“白夜同学……”", "unit": 170}
 {"codec": "cp932", "key": "word:s301:pc494", "line": 150, "pc": 494, "script_id": 301, "source": "word", "translation": "凛音：“你不再只把我当成一个肉穴，", "unit": 171}
@@ -187,7 +187,7 @@
 {"codec": "cp932", "key": "word:s301:pc548", "line": 162, "pc": 548, "script_id": 301, "source": "word", "translation": "惠辅：“现在……跟游戏一点关系也没有……正因为这样，我才想碰你，白夜同学。”", "unit": 186}
 {"codec": "cp932", "key": "word:s301:pc550", "line": 163, "pc": 550, "script_id": 301, "source": "word", "translation": "我慢慢把脸凑过去。都到这一步了，我居然还怕她拒绝我。", "unit": 187}
 {"codec": "cp932", "key": "word:s301:pc552", "line": 164, "pc": 552, "script_id": 301, "source": "word", "translation": "是啊……现在我和她之间，已经没了游戏规则的束缚……", "unit": 188}
-{"codec": "cp932", "key": "word:s301:pc554", "line": 164, "pc": 554, "script_id": 301, "source": "word", "translation": "或者该说，没了它的保护。", "unit": 189}
+{"codec": "cp932", "key": "word:s301:pc554", "line": 164, "pc": 554, "script_id": 301, "source": "word", "translation": "或者说，不再受它保护的关系。", "unit": 189}
 {"codec": "cp932", "key": "word:s301:pc560", "line": 165, "pc": 560, "script_id": 301, "source": "word", "translation": "凛音：“……”", "unit": 190}
 {"codec": "cp932", "key": "word:s301:pc562", "line": 166, "pc": 562, "script_id": 301, "source": "word", "translation": "一直沉默的白夜同学朝我伸出了手。", "unit": 191}
 {"codec": "cp932", "key": "word:s301:pc564", "line": 166, "pc": 564, "script_id": 301, "source": "word", "translation": "她轻轻抚摸着我的脸颊，一遍又一遍。", "unit": 192}

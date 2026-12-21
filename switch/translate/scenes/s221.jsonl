@@ -40,7 +40,7 @@
 {"codec": "cp932", "key": "word:s221:pc117", "line": 37, "pc": 117, "script_id": 221, "source": "word", "translation": "在叶看来，我大概也是受害者，是这场疯狂的游戏逼我去凌辱别人的。她也会这么安慰我。", "unit": 39}
 {"codec": "cp932", "key": "word:s221:pc119", "line": 38, "pc": 119, "script_id": 221, "source": "word", "translation": "可事实怎么样，我自己清楚。怎么能不心虚？", "unit": 40}
 {"codec": "cp932", "key": "word:s221:pc121", "line": 39, "pc": 121, "script_id": 221, "source": "word", "translation": "这一切也都只是暂时的。逃出去以后，慢慢把一切都忘了就好。", "unit": 41}
-{"codec": "cp932", "key": "word:s221:pc123", "line": 40, "pc": 123, "script_id": 221, "source": "word", "translation": "我不会忘记自己对合欢做过的事。可我不需要合欢这个人。不管什么东西，只要会毁了我原来的生活，我都不要。", "unit": 42}
+{"codec": "cp932", "key": "word:s221:pc123", "line": 40, "pc": 123, "script_id": 221, "source": "word", "translation": "我对合欢做过的那些事，我忘不了。可我不需要合欢这个人。凡是会毁了我原本生活的人，我都不需要。", "unit": 42}
 {"codec": "cp932", "key": "word:s221:pc125", "line": 41, "pc": 125, "script_id": 221, "source": "word", "translation": "梦里越是舒服，醒来就越受不了自己这副鬼样子。好在再过一会儿，一切就都结束了。", "unit": 43}
 {"codec": "cp932", "key": "word:s221:pc129", "line": 42, "pc": 129, "script_id": 221, "source": "word", "translation": "淋浴声停了，合欢走了出来。", "unit": 44}
 {"codec": "cp932", "key": "word:s221:pc139", "line": 43, "pc": 139, "script_id": 221, "source": "word", "translation": "合欢：“早饭总要吃吧？”", "unit": 45}
@@ -80,7 +80,7 @@
 {"codec": "cp932", "key": "word:s221:pc248", "line": 76, "pc": 248, "script_id": 221, "source": "word", "translation": "合欢：“你管刚才那一连串的事叫‘现象’，心里多少有点猜测了吧？”", "unit": 79}
 {"codec": "cp932", "key": "word:s221:pc254", "line": 77, "pc": 254, "script_id": 221, "source": "word", "translation": "合欢：“一般人嘛，总得先慌上一阵子，才能理清头绪。可你呢，差不多也该有答案了吧？”", "unit": 80}
 {"codec": "cp932", "key": "word:s221:pc256", "line": 78, "pc": 256, "script_id": 221, "source": "word", "translation": "惠辅：“……”", "unit": 81}
-{"codec": "cp932", "key": "word:s221:pc258", "line": 79, "pc": 258, "script_id": 221, "source": "word", "translation": "这话也太不近人情了。就像恐怖片里的人撞了鬼，突然有人对他说：“别叫啊，你应该比这冷静才对。”", "unit": 82}
+{"codec": "cp932", "key": "word:s221:pc258", "line": 79, "pc": 258, "script_id": 221, "source": "word", "translation": "这话也太不近人情了。就像恐怖片里的人撞了鬼，旁边却突然有人跟他说：“别叫啊，你应该冷静一点才对。”", "unit": 82}
 {"codec": "cp932", "key": "word:s221:pc260", "line": 80, "pc": 260, "script_id": 221, "source": "word", "translation": "可她这话确实让我冷静下来了。刚才的慌乱倒不是装的。只是我比自己以为的要冷静些。", "unit": 83}
 {"codec": "cp932", "key": "word:s221:pc262", "line": 81, "pc": 262, "script_id": 221, "source": "word", "translation": "人一害怕就放声尖叫，听见自己的叫声，又会更害怕。", "unit": 84}
 {"codec": "cp932", "key": "word:s221:pc264", "line": 82, "pc": 264, "script_id": 221, "source": "word", "translation": "恐惧靠自己的尖叫喂养，越养越大。", "unit": 85}
@@ -109,7 +109,7 @@
 {"codec": "cp932", "key": "word:s221:pc334", "line": 105, "pc": 334, "script_id": 221, "source": "word", "translation": "刚才那番话连我自己听了都反胃。", "unit": 108}
 {"codec": "cp932", "key": "word:s221:pc336", "line": 105, "pc": 336, "script_id": 221, "source": "word", "translation": "合欢再怎么夸我，我也高兴不起来。", "unit": 109}
 {"codec": "cp932", "key": "word:s221:pc338", "line": 106, "pc": 338, "script_id": 221, "source": "word", "translation": "我打了个寒战。我们的身体和精神都任凭主办方摆布。也就是说，我们完全在他们的掌控之下。", "unit": 110}
-{"codec": "cp932", "key": "word:s221:pc340", "line": 107, "pc": 340, "script_id": 221, "source": "word", "translation": "主办方只要像用电视遥控器那样按一下“关”，我们就会像假人一样僵在原地。", "unit": 111}
+{"codec": "cp932", "key": "word:s221:pc340", "line": 107, "pc": 340, "script_id": 221, "source": "word", "translation": "主办方只要像拿电视遥控器那样，把开关按到“关”，我们就会像人体模型一样僵在原地。", "unit": 111}
 {"codec": "cp932", "key": "word:s221:pc342", "line": 108, "pc": 342, "script_id": 221, "source": "word", "translation": "关掉意识的开关。这个说法再贴切不过了……真想吐。", "unit": 112}
 {"codec": "cp932", "key": "word:s221:pc344", "line": 109, "pc": 344, "script_id": 221, "source": "word", "translation": "惠辅：“那我们不就是遥控机器人吗？要是主办方真能把我们摆布到这种地步，我们还有自己的意志吗……？”", "unit": 113}
 {"codec": "cp932", "key": "word:s221:pc350", "line": 110, "pc": 350, "script_id": 221, "source": "word", "translation": "合欢：“那倒不可能。”", "unit": 114}
@@ -118,7 +118,7 @@
 {"codec": "cp932", "key": "word:s221:pc360", "line": 113, "pc": 360, "script_id": 221, "source": "word", "translation": "惠辅：“……那是……”", "unit": 117}
 {"codec": "cp932", "key": "word:s221:pc362", "line": 114, "pc": 362, "script_id": 221, "source": "word", "translation": "惠辅：“……”", "unit": 118}
 {"codec": "cp932", "key": "word:s221:pc364", "line": 115, "pc": 364, "script_id": 221, "source": "word", "translation": "我稍一动脑筋就想到了。", "unit": 119}
-{"codec": "cp932", "key": "word:s221:pc366", "line": 116, "pc": 366, "script_id": 221, "source": "word", "translation": "惠辅：“因为那样就‘不好玩’了。”", "unit": 120}
+{"codec": "cp932", "key": "word:s221:pc366", "line": 116, "pc": 366, "script_id": 221, "source": "word", "translation": "惠辅：“因为那样就‘没意思’了。”", "unit": 120}
 {"codec": "cp932", "key": "word:s221:pc368", "line": 117, "pc": 368, "script_id": 221, "source": "word", "translation": "我真讨厌自己，居然这么快就想到了答案。", "unit": 121}
 {"codec": "cp932", "key": "word:s221:pc374", "line": 118, "pc": 374, "script_id": 221, "source": "word", "translation": "合欢：“是呀，答对了。剥夺了我们的自由意志，这游戏就少了一半乐趣呢。”", "unit": 122}
 {"codec": "cp932", "key": "word:s221:pc376", "line": 119, "pc": 376, "script_id": 221, "source": "word", "translation": "合欢笑眯了眼，越发高兴了。", "unit": 123}
@@ -132,7 +132,7 @@
 {"codec": "cp932", "key": "word:s221:pc410", "line": 127, "pc": 410, "script_id": 221, "source": "word", "translation": "合欢拿着白箱子站了起来，径直走到我跟前，把箱子递给我。", "unit": 131}
 {"codec": "cp932", "key": "word:s221:pc412", "line": 128, "pc": 412, "script_id": 221, "source": "word", "translation": "我接过来一掂，轻得出奇。", "unit": 132}
 {"codec": "cp932", "key": "word:s221:pc420", "line": 129, "pc": 420, "script_id": 221, "source": "word", "translation": "惠辅：“这是……”", "unit": 133}
-{"codec": "cp932", "key": "word:s221:pc423", "line": 130, "pc": 423, "script_id": 221, "source": "word", "translation": "合欢：“看你怕得连盖子都不敢掀，我就破例告诉你吧。那是午饭。三明治哦。”", "unit": 134}
+{"codec": "cp932", "key": "word:s221:pc423", "line": 130, "pc": 423, "script_id": 221, "source": "word", "translation": "合欢：“看你吓得连盖子都不敢掀，我就破例告诉你吧。那是午饭，三明治。”", "unit": 134}
 {"codec": "cp932", "key": "word:s221:pc425", "line": 131, "pc": 425, "script_id": 221, "source": "word", "translation": "惠辅：“你还没打开，怎么就知道了？”", "unit": 135}
 {"codec": "cp932", "key": "word:s221:pc428", "line": 132, "pc": 428, "script_id": 221, "source": "word", "translation": "合欢：“因为和昨天一样呀。”", "unit": 136}
 {"codec": "cp932", "key": "word:s221:pc430", "line": 133, "pc": 430, "script_id": 221, "source": "word", "translation": "惠辅：“昨天？”", "unit": 137}
@@ -153,9 +153,9 @@
 {"codec": "cp932", "key": "word:s221:pc480", "line": 148, "pc": 480, "script_id": 221, "source": "word", "translation": "莳羽会大哭一场，往后只会更黏合欢。", "unit": 152}
 {"codec": "cp932", "key": "word:s221:pc482", "line": 149, "pc": 482, "script_id": 221, "source": "word", "translation": "到头来莳羽还是得落单。我不想看她被孤立。反正也没剩多少时间了。", "unit": 153}
 {"codec": "cp932", "key": "word:s221:pc488", "line": 150, "pc": 488, "script_id": 221, "source": "word", "translation": "合欢：“你真温柔呢。”", "unit": 154}
-{"codec": "cp932", "key": "word:s221:pc490", "line": 151, "pc": 490, "script_id": 221, "source": "word", "translation": "惠辅：“亏你说得出口。你明明不觉得我温柔。”", "unit": 155}
-{"codec": "cp932", "key": "word:s221:pc492", "line": 152, "pc": 492, "script_id": 221, "source": "word", "translation": "就连我自己也不觉得这样做有多温柔。我只是不想看。", "unit": 156}
-{"codec": "cp932", "key": "word:s221:pc494", "line": 153, "pc": 494, "script_id": 221, "source": "word", "translation": "那一幕我不想看见，所以才闭口不提。", "unit": 157}
+{"codec": "cp932", "key": "word:s221:pc490", "line": 151, "pc": 490, "script_id": 221, "source": "word", "translation": "惠辅：“亏你说得出口。你心里明明不觉得我温柔。”", "unit": 155}
+{"codec": "cp932", "key": "word:s221:pc492", "line": 152, "pc": 492, "script_id": 221, "source": "word", "translation": "连我自己都没觉得这样做有多温柔。我只是不想看。", "unit": 156}
+{"codec": "cp932", "key": "word:s221:pc494", "line": 153, "pc": 494, "script_id": 221, "source": "word", "translation": "那一幕我不想看见，所以才闭着嘴不提。", "unit": 157}
 {"codec": "cp932", "key": "word:s221:pc496", "line": 154, "pc": 496, "script_id": 221, "source": "word", "translation": "说到底，我是为了自己。这一点我绝不能搞错，不能把它当成是我对莳羽的温柔。", "unit": 158}
 {"codec": "cp932", "key": "word:s221:pc502", "line": 155, "pc": 502, "script_id": 221, "source": "word", "translation": "合欢：“呵呵。”", "unit": 159}
 {"codec": "cp932", "key": "word:s221:pc508", "line": 156, "pc": 508, "script_id": 221, "source": "word", "translation": "我转过身，背对着还在笑的合欢，拿着箱子走向出口。", "unit": 160}

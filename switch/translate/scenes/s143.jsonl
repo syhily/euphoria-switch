@@ -2,7 +2,7 @@
 {"codec": "cp932", "key": "word:s143:pc19", "line": 2, "pc": 19, "script_id": 143, "source": "word", "translation": "菜月：“我们过去吧……来，大家快点！”", "unit": 1}
 {"codec": "cp932", "key": "word:s143:pc28", "line": 3, "pc": 28, "script_id": 143, "source": "word", "translation": "叶浑身瘫软，两眼发直。葵老师半搂半扶着她，招呼其他人过去。", "unit": 2}
 {"codec": "cp932", "key": "word:s143:pc30", "line": 4, "pc": 30, "script_id": 143, "source": "word", "translation": "听到葵老师急切的呼唤，我猛然回过神来。", "unit": 3}
-{"codec": "cp932", "key": "word:s143:pc32", "line": 5, "pc": 32, "script_id": 143, "source": "word", "translation": "对啊。不能让叶她们就这样留在这种地方。老师说得对。必须赶紧过去！", "unit": 4}
+{"codec": "cp932", "key": "word:s143:pc32", "line": 5, "pc": 32, "script_id": 143, "source": "word", "translation": "对。不能让叶她们留在这种地方。老师说得没错。不离开这里不行！", "unit": 4}
 {"codec": "cp932", "key": "word:s143:pc41", "line": 6, "pc": 41, "script_id": 143, "source": "word", "translation": "菜月：“别慌，不用跑，没事的……慢慢来……来，大家走过去吧。”", "unit": 5}
 {"codec": "cp932", "key": "word:s143:pc47", "line": 7, "pc": 47, "script_id": 143, "source": "word", "translation": "我朝老师点点头，往门口走去。", "unit": 6}
 {"codec": "cp932", "key": "word:s143:pc49", "line": 8, "pc": 49, "script_id": 143, "source": "word", "translation": "就在这时——", "unit": 7}
@@ -36,7 +36,7 @@
 {"codec": "cp932", "key": "word:s143:pc155", "line": 34, "pc": 155, "script_id": 143, "source": "word", "translation": "惠辅：“——”", "unit": 35}
 {"codec": "cp932", "key": "word:s143:pc157", "line": 35, "pc": 157, "script_id": 143, "source": "word", "translation": "忽然，我的目光落到了门那头的两个人身上。", "unit": 36}
 {"codec": "cp932", "key": "word:s143:pc170", "line": 36, "pc": 170, "script_id": 143, "source": "word", "translation": "是真中同学，还有隔壁班的女生。", "unit": 37}
-{"codec": "cp932", "key": "word:s143:pc172", "line": 37, "pc": 172, "script_id": 143, "source": "word", "translation": "她们俩这么镇定，谁能想到她们刚刚才亲眼看着班长被处以电刑？", "unit": 38}
+{"codec": "cp932", "key": "word:s143:pc172", "line": 37, "pc": 172, "script_id": 143, "source": "word", "translation": "两人镇定得简直让人看不出，她们刚刚才亲眼目睹班长被处以电刑。", "unit": 38}
 {"codec": "cp932", "key": "word:s143:pc178", "line": 38, "pc": 178, "script_id": 143, "source": "word", "translation": "合欢：“……”", "unit": 39}
 {"codec": "cp932", "key": "word:s143:pc187", "line": 39, "pc": 187, "script_id": 143, "source": "word", "translation": "咦，她刚才好像……冲我笑了一下……", "unit": 40}
 {"codec": "cp932", "key": "word:s143:pc189", "line": 40, "pc": 189, "script_id": 143, "source": "word", "translation": "我重新看向真中同学。", "unit": 41}

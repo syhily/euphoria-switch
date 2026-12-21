@@ -13,8 +13,8 @@
 {"codec": "cp932", "key": "word:s215:pc62", "line": 12, "pc": 62, "script_id": 215, "source": "word", "translation": "我硬把合欢的手从胯下扯开。", "unit": 12}
 {"codec": "cp932", "key": "word:s215:pc71", "line": 13, "pc": 71, "script_id": 215, "source": "word", "translation": "合欢：“可惜呀。还以为趁你不备就能得手呢。”", "unit": 13}
 {"codec": "cp932", "key": "word:s215:pc73", "line": 14, "pc": 73, "script_id": 215, "source": "word", "translation": "惠辅：“你这不是犯规吗！”", "unit": 14}
-{"codec": "cp932", "key": "word:s215:pc75", "line": 15, "pc": 75, "script_id": 215, "source": "word", "translation": "我背过身去，不再看她。", "unit": 15}
-{"codec": "cp932", "key": "word:s215:pc77", "line": 15, "pc": 77, "script_id": 215, "source": "word", "translation": "真是的……早知道就不特意等她了！", "unit": 16}
+{"codec": "cp932", "key": "word:s215:pc75", "line": 15, "pc": 75, "script_id": 215, "source": "word", "translation": "我转过身背对她。", "unit": 15}
+{"codec": "cp932", "key": "word:s215:pc77", "line": 15, "pc": 77, "script_id": 215, "source": "word", "translation": "真是的……就不该特意在这儿等她！", "unit": 16}
 {"codec": "cp932", "key": "word:s215:pc83", "line": 16, "pc": 83, "script_id": 215, "source": "word", "translation": "惠辅：“我先走了啊！”", "unit": 17}
 {"codec": "cp932", "key": "word:s215:pc85", "line": 17, "pc": 85, "script_id": 215, "source": "word", "translation": "我迈开大步，气冲冲地走出白色的房间。", "unit": 18}
 {"codec": "cp932", "key": "word:s215:pc88", "line": 18, "pc": 88, "script_id": 215, "source": "word", "translation": "合欢：“嘻嘻……是啊，这回我可输得够彻底的。”", "unit": 19}

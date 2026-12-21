@@ -16,8 +16,8 @@
 {"codec": "cp932", "key": "word:s222:pc59", "line": 14, "pc": 59, "script_id": 222, "source": "word", "translation": "我没有再多说什么。", "unit": 15}
 {"codec": "cp932", "key": "word:s222:pc65", "line": 15, "pc": 65, "script_id": 222, "source": "word", "translation": "莳羽又不笨。说这么一句就够了。", "unit": 16}
 {"codec": "cp932", "key": "word:s222:pc67", "line": 16, "pc": 67, "script_id": 222, "source": "word", "translation": "我不想闹得大家不愉快。", "unit": 17}
-{"codec": "cp932", "key": "word:s222:pc69", "line": 17, "pc": 69, "script_id": 222, "source": "word", "translation": "就算我动过那种念头，真干出了那种事，", "unit": 18}
-{"codec": "cp932", "key": "word:s222:pc71", "line": 17, "pc": 71, "script_id": 222, "source": "word", "translation": "对我来说，这样就够了。", "unit": 19}
+{"codec": "cp932", "key": "word:s222:pc69", "line": 17, "pc": 69, "script_id": 222, "source": "word", "translation": "就算我动过那种心思、干出了那种事，", "unit": 18}
+{"codec": "cp932", "key": "word:s222:pc71", "line": 17, "pc": 71, "script_id": 222, "source": "word", "translation": "对我来说，做到这里也够了。", "unit": 19}
 {"codec": "cp932", "key": "word:s222:pc85", "line": 18, "pc": 85, "script_id": 222, "source": "word", "translation": "菜月：“大家早上好。咦，这箱子是哪儿来的？”", "unit": 20}
 {"codec": "cp932", "key": "word:s222:pc87", "line": 19, "pc": 87, "script_id": 222, "source": "word", "translation": "老师温声问莳羽。", "unit": 21}
 {"codec": "cp932", "key": "word:s222:pc89", "line": 20, "pc": 89, "script_id": 222, "source": "word", "translation": "惠辅：“我在 VIP 室里找到的。里面是三明治，大家分着吃吧。”", "unit": 22}

@@ -1,4 +1,4 @@
-{"codec": "cp932", "key": "word:s170:pc2", "line": 1, "pc": 2, "script_id": 170, "source": "word", "translation": "我站到隔断门前。前面已经开了三扇。", "unit": 0}
+{"codec": "cp932", "key": "word:s170:pc2", "line": 1, "pc": 2, "script_id": 170, "source": "word", "translation": "我站到隔断门前。五扇里头，已经开了四扇。", "unit": 0}
 {"codec": "cp932", "key": "word:s170:pc5", "line": 2, "pc": 5, "script_id": 170, "source": "word", "translation": "合成声：“已确认‘解锁者’与已解锁的‘钥匙孔’。”", "unit": 1}
 {"codec": "cp932", "key": "word:s170:pc8", "line": 3, "pc": 8, "script_id": 170, "source": "word", "translation": "门开了。", "unit": 2}
 {"codec": "cp932", "key": "word:s170:pc10", "line": 4, "pc": 10, "script_id": 170, "source": "word", "translation": "这是第四扇了。还剩一扇。", "unit": 3}

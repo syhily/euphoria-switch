@@ -127,7 +127,7 @@
 {"codec": "cp932", "key": "word:s437:pc273", "line": 91, "pc": 273, "script_id": 437, "source": "word", "translation": "有了……就是这张。", "unit": 126}
 {"codec": "cp932", "key": "word:s437:pc275", "line": 92, "pc": 275, "script_id": 437, "source": "word", "translation": "洞窟的地图。", "unit": 127}
 {"codec": "cp932", "key": "word:s437:pc277", "line": 93, "pc": 277, "script_id": 437, "source": "word", "translation": "原来是用字母和数字给房间编号的……可惜，光看编号还不知道每间屋子是干什么的。", "unit": 128}
-{"codec": "cp932", "key": "word:s437:pc279", "line": 94, "pc": 279, "script_id": 437, "source": "word", "translation": "没法抄近路，就多跑几趟好了。", "unit": 129}
+{"codec": "cp932", "key": "word:s437:pc279", "line": 94, "pc": 279, "script_id": 437, "source": "word", "translation": "没法走最近的路，多走点路绕过去就是了。", "unit": 129}
 {"codec": "cp932", "key": "word:s437:pc281", "line": 95, "pc": 281, "script_id": 437, "source": "word", "translation": "我把地图牢牢记在脑子里。", "unit": 130}
 {"codec": "cp932", "key": "word:s437:pc283", "line": 96, "pc": 283, "script_id": 437, "source": "word", "translation": "现在可不能让人起疑。", "unit": 131}
 {"codec": "cp932", "key": "word:s437:pc285", "line": 97, "pc": 285, "script_id": 437, "source": "word", "translation": "我抱起刚才那几个纸箱，", "unit": 132}

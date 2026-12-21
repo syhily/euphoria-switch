@@ -8,7 +8,7 @@
 {"codec": "cp932", "key": "word:s139:pc23", "line": 6, "pc": 23, "script_id": 139, "source": "word", "translation": "没错。不会错。绝不可能认错。", "unit": 7}
 {"codec": "cp932", "key": "word:s139:pc25", "line": 6, "pc": 25, "script_id": 139, "source": "word", "translation": "帆刈叶。我的青梅竹马。", "unit": 8}
 {"codec": "cp932", "key": "word:s139:pc31", "line": 7, "pc": 31, "script_id": 139, "source": "word", "translation": "叶：“小惠……”", "unit": 9}
-{"codec": "cp932", "key": "word:s139:pc33", "line": 8, "pc": 33, "script_id": 139, "source": "word", "translation": "叶一脸担忧地唤着我的名字。", "unit": 10}
+{"codec": "cp932", "key": "word:s139:pc33", "line": 8, "pc": 33, "script_id": 139, "source": "word", "translation": "叶担忧地叫着我的名字。", "unit": 10}
 {"codec": "cp932", "key": "word:s139:pc35", "line": 9, "pc": 35, "script_id": 139, "source": "word", "translation": "我叫惠辅，所以她叫我小惠。", "unit": 11}
 {"codec": "cp932", "key": "word:s139:pc37", "line": 9, "pc": 37, "script_id": 139, "source": "word", "translation": "叶从小就这么叫我。", "unit": 12}
 {"codec": "cp932", "key": "word:s139:pc39", "line": 10, "pc": 39, "script_id": 139, "source": "word", "translation": "为什么叶会在这种地方？", "unit": 13}
@@ -21,7 +21,7 @@
 {"codec": "cp932", "key": "word:s139:pc73", "line": 17, "pc": 73, "script_id": 139, "source": "word", "translation": "光是我也就算了，居然连叶都给卷进这种莫名其妙的事里……真让人火大……！", "unit": 20}
 {"codec": "cp932", "key": "word:s139:pc79", "line": 18, "pc": 79, "script_id": 139, "source": "word", "translation": "叶：“小惠，你没事吧？”", "unit": 21}
 {"codec": "cp932", "key": "word:s139:pc81", "line": 19, "pc": 81, "script_id": 139, "source": "word", "translation": "叶一脸担心地看着我。", "unit": 22}
-{"codec": "cp932", "key": "word:s139:pc83", "line": 20, "pc": 83, "script_id": 139, "source": "word", "translation": "她自己应该也很害怕……可一开口，先问的却是我有没有事。……叶就是这样的人。", "unit": 23}
+{"codec": "cp932", "key": "word:s139:pc83", "line": 20, "pc": 83, "script_id": 139, "source": "word", "translation": "她自己明明也不安……却先想着担心我。……叶就是这样的人。", "unit": 23}
 {"codec": "cp932", "key": "word:s139:pc85", "line": 21, "pc": 85, "script_id": 139, "source": "word", "translation": "叶很温柔。", "unit": 24}
 {"codec": "cp932", "key": "word:s139:pc87", "line": 21, "pc": 87, "script_id": 139, "source": "word", "translation": "叶总是先担心我，再担心自己。", "unit": 25}
 {"codec": "cp932", "key": "word:s139:pc89", "line": 22, "pc": 89, "script_id": 139, "source": "word", "translation": "正因如此，我才更放心不下她。", "unit": 26}

@@ -10,9 +10,9 @@
 {"codec": "cp932", "key": "word:s141:pc50", "line": 8, "pc": 50, "script_id": 141, "source": "word", "translation": "叶伸出手，想让班长冷静下来，", "unit": 9}
 {"codec": "cp932", "key": "word:s141:pc52", "line": 8, "pc": 52, "script_id": 141, "source": "word", "translation": "却被班长一把甩开了。", "unit": 10}
 {"codec": "cp932", "key": "word:s141:pc74", "line": 9, "pc": 74, "script_id": 141, "source": "word", "translation": "菜月：“安、安藤同学……先冷静一下……”", "unit": 11}
-{"codec": "cp932", "key": "word:s141:pc77", "line": 10, "pc": 77, "script_id": 141, "source": "word", "translation": "都子：“老师，怎么连您也这么说！这叫我怎么冷静得下来！”", "unit": 12}
+{"codec": "cp932", "key": "word:s141:pc77", "line": 10, "pc": 77, "script_id": 141, "source": "word", "translation": "都子：“老师，您怎么也跟着说这种话！这叫我怎么冷静！”", "unit": 12}
 {"codec": "cp932", "key": "word:s141:pc83", "line": 11, "pc": 83, "script_id": 141, "source": "word", "translation": "都子：“你们都怎么回事！发什么呆啊！！”", "unit": 13}
-{"codec": "cp932", "key": "word:s141:pc85", "line": 12, "pc": 85, "script_id": 141, "source": "word", "translation": "班长又抬起头，冲着“声音”传来的大致方向一通怒吼。", "unit": 14}
+{"codec": "cp932", "key": "word:s141:pc85", "line": 12, "pc": 85, "script_id": 141, "source": "word", "translation": "班长又朝“声音”大致传来的方向仰起脸，歇斯底里地破口大骂。", "unit": 14}
 {"codec": "cp932", "key": "word:s141:pc98", "line": 13, "pc": 98, "script_id": 141, "source": "word", "translation": "都子：“谁允许你们搞这种荒唐的游戏的！少说废话，马上放我们出去！听见没有？！你们知不知道，这是犯罪！”", "unit": 15}
 {"codec": "cp932", "key": "word:s141:pc100", "line": 14, "pc": 100, "script_id": 141, "source": "word", "translation": "惠辅：“别喊了！班长！冷静点！”", "unit": 16}
 {"codec": "cp932", "key": "word:s141:pc108", "line": 15, "pc": 108, "script_id": 141, "source": "word", "translation": "我一把抓住班长的胳膊，想让她镇定下来。", "unit": 17}
@@ -22,7 +22,7 @@
 {"codec": "cp932", "key": "word:s141:pc128", "line": 19, "pc": 128, "script_id": 141, "source": "word", "translation": "班长像躲猛兽一样拼命跑开，背贴着墙冲我大喊。", "unit": 21}
 {"codec": "cp932", "key": "word:s141:pc137", "line": 20, "pc": 137, "script_id": 141, "source": "word", "translation": "都子：“别过来！你要是打算参加，就跟想出这游戏的那帮罪犯没两样！！你跟他们同罪！”", "unit": 22}
 {"codec": "cp932", "key": "word:s141:pc139", "line": 21, "pc": 139, "script_id": 141, "source": "word", "translation": "惠辅：“我怎么会……！”", "unit": 23}
-{"codec": "cp932", "key": "word:s141:pc141", "line": 22, "pc": 141, "script_id": 141, "source": "word", "translation": "班长捂着耳朵，把两条辫子甩得乱七八糟，尖声喊叫。", "unit": 24}
+{"codec": "cp932", "key": "word:s141:pc141", "line": 22, "pc": 141, "script_id": 141, "source": "word", "translation": "班长捂住耳朵，甩得两条辫子乱飞，尖声大叫。", "unit": 24}
 {"codec": "cp932", "key": "word:s141:pc147", "line": 23, "pc": 147, "script_id": 141, "source": "word", "translation": "都子：“别说了！我不想听你辩解！我、我……", "unit": 25}
 {"codec": "cp932", "key": "word:s141:pc149", "line": 23, "pc": 149, "script_id": 141, "source": "word", "translation": "我才不要参加这种游戏！！不要！！绝对不要！！”", "unit": 26}
 {"codec": "cp932", "key": "word:s141:pc151", "line": 24, "pc": 151, "script_id": 141, "source": "word", "translation": "班长的尖叫在白色房间里回荡。", "unit": 27}
@@ -63,7 +63,7 @@
 {"codec": "cp932", "key": "word:s141:pc255", "line": 52, "pc": 255, "script_id": 141, "source": "word", "translation": "像是看准了我们正着急，偏偏就在这时，", "unit": 62}
 {"codec": "cp932", "key": "word:s141:pc257", "line": 52, "pc": 257, "script_id": 141, "source": "word", "translation": "门锁开了。", "unit": 63}
 {"codec": "cp932", "key": "word:s141:pc259", "line": 53, "pc": 259, "script_id": 141, "source": "word", "translation": "门朝旁边滑开。", "unit": 64}
-{"codec": "cp932", "key": "word:s141:pc261", "line": 53, "pc": 261, "script_id": 141, "source": "word", "translation": "是让我们去下一个房间吧。", "unit": 65}
+{"codec": "cp932", "key": "word:s141:pc261", "line": 53, "pc": 261, "script_id": 141, "source": "word", "translation": "这是要我们去下一个房间吧。", "unit": 65}
 {"codec": "cp932", "key": "word:s141:pc263", "line": 54, "pc": 263, "script_id": 141, "source": "word", "translation": "门后的房间似乎没开灯，一片漆黑，", "unit": 66}
 {"codec": "cp932", "key": "word:s141:pc265", "line": 54, "pc": 265, "script_id": 141, "source": "word", "translation": "什么都看不见。", "unit": 67}
 {"codec": "cp932", "key": "word:s141:pc268", "line": 55, "pc": 268, "script_id": 141, "source": "word", "translation": "合成声：“门将在十秒后关闭。", "unit": 68}

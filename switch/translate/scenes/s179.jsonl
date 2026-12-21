@@ -26,10 +26,10 @@
 {"codec": "cp932", "key": "word:s179:pc61", "line": 21, "pc": 61, "script_id": 179, "source": "word", "translation": "只有我……能活下来……吗？", "unit": 25}
 {"codec": "cp932", "key": "word:s179:pc64", "line": 22, "pc": 64, "script_id": 179, "source": "word", "translation": "合成声：“第一回合，救出对象：葵菜月。”", "unit": 26}
 {"codec": "cp932", "key": "word:s179:pc104", "line": 23, "pc": 104, "script_id": 179, "source": "word", "translation": "老师？！是老师吗！！", "unit": 27}
-{"codec": "cp932", "key": "word:s179:pc106", "line": 24, "pc": 106, "script_id": 179, "source": "word", "translation": "后背一下子冒出了冷汗。会死的。", "unit": 28}
-{"codec": "cp932", "key": "word:s179:pc108", "line": 24, "pc": 108, "script_id": 179, "source": "word", "translation": "老师她……", "unit": 29}
+{"codec": "cp932", "key": "word:s179:pc106", "line": 24, "pc": 106, "script_id": 179, "source": "word", "translation": "一股冷汗唰地冒遍后背。会死的。", "unit": 28}
+{"codec": "cp932", "key": "word:s179:pc108", "line": 24, "pc": 108, "script_id": 179, "source": "word", "translation": "老师她，会死。", "unit": 29}
 {"codec": "cp932", "key": "word:s179:pc110", "line": 25, "pc": 110, "script_id": 179, "source": "word", "translation": "不行。怎么能这样。绝对不行！！", "unit": 30}
-{"codec": "cp932", "key": "word:s179:pc112", "line": 26, "pc": 112, "script_id": 179, "source": "word", "translation": "我还什么都没跟老师说。我明明想好了，等游戏一结束，就去当面跟老师把话说清楚……", "unit": 31}
+{"codec": "cp932", "key": "word:s179:pc112", "line": 26, "pc": 112, "script_id": 179, "source": "word", "translation": "我还什么都没跟老师说。我明明想过，等这场游戏一结束，就要跟她好好把话说开……", "unit": 31}
 {"codec": "cp932", "key": "word:s179:pc119", "line": 27, "pc": 119, "script_id": 179, "source": "word", "translation": "开什么玩笑！老师！！老师！！！", "unit": 32}
 {"codec": "cp932", "key": "word:s179:pc125", "line": 28, "pc": 125, "script_id": 179, "source": "word", "translation": "老师——", "unit": 33}
 {"codec": "cp932", "key": "word:s179:pc127", "line": 29, "pc": 127, "script_id": 179, "source": "word", "translation": "老师是有点靠不住，", "unit": 34}
@@ -38,8 +38,8 @@
 {"codec": "cp932", "key": "word:s179:pc133", "line": 30, "pc": 133, "script_id": 179, "source": "word", "translation": "都不该死……", "unit": 37}
 {"codec": "cp932", "key": "word:s179:pc138", "line": 31, "pc": 138, "script_id": 179, "source": "word", "translation": "可是，一开始，就已经，有一个人——", "unit": 38}
 {"codec": "cp932", "key": "word:s179:pc143", "line": 32, "pc": 143, "script_id": 179, "source": "word", "translation": "一瞬间，呼吸停住了。", "unit": 39}
-{"codec": "cp932", "key": "word:s179:pc145", "line": 33, "pc": 145, "script_id": 179, "source": "word", "translation": "眼前似乎突然黑了一下。", "unit": 40}
-{"codec": "cp932", "key": "word:s179:pc147", "line": 33, "pc": 147, "script_id": 179, "source": "word", "translation": "有什么冰凉的东西顺着脊背滑下去。", "unit": 41}
+{"codec": "cp932", "key": "word:s179:pc145", "line": 33, "pc": 145, "script_id": 179, "source": "word", "translation": "眼前蓦地一黑。", "unit": 40}
+{"codec": "cp932", "key": "word:s179:pc147", "line": 33, "pc": 147, "script_id": 179, "source": "word", "translation": "有什么冰凉的东西顺着脊背滑了下去。", "unit": 41}
 {"codec": "cp932", "key": "word:s179:pc149", "line": 34, "pc": 149, "script_id": 179, "source": "word", "translation": "我呆立当场。", "unit": 42}
 {"codec": "cp932", "key": "word:s179:pc151", "line": 34, "pc": 151, "script_id": 179, "source": "word", "translation": "刚才，我到底……", "unit": 43}
 {"codec": "cp932", "key": "word:s179:pc154", "line": 35, "pc": 154, "script_id": 179, "source": "word", "translation": "在想什么——？", "unit": 44}
@@ -61,7 +61,7 @@
 {"codec": "cp932", "key": "word:s179:pc201", "line": 47, "pc": 201, "script_id": 179, "source": "word", "translation": "水声。水正哗哗地往里灌。游戏已经开始了。", "unit": 60}
 {"codec": "cp932", "key": "word:s179:pc203", "line": 48, "pc": 203, "script_id": 179, "source": "word", "translation": "一直压在心里的感情一下子全涌了上来，", "unit": 61}
 {"codec": "cp932", "key": "word:s179:pc205", "line": 48, "pc": 205, "script_id": 179, "source": "word", "translation": "我放声大喊，几乎喊破了嗓子。", "unit": 62}
-{"codec": "cp932", "key": "word:s179:pc207", "line": 49, "pc": 207, "script_id": 179, "source": "word", "translation": "惠辅：“可恶啊啊啊啊啊啊啊啊啊啊啊！！！”", "unit": 63}
+{"codec": "cp932", "key": "word:s179:pc207", "line": 49, "pc": 207, "script_id": 179, "source": "word", "translation": "惠辅：“混账啊啊啊啊啊啊啊啊啊啊啊！！！”", "unit": 63}
 {"codec": "cp932", "key": "word:s179:pc210", "line": 50, "pc": 210, "script_id": 179, "source": "word", "translation": "合成声：“重复一遍。”", "unit": 64}
 {"codec": "cp932", "key": "word:s179:pc213", "line": 51, "pc": 213, "script_id": 179, "source": "word", "translation": "合成声：“第一回合，救出对象：葵菜月。”", "unit": 65}
 {"codec": "cp932", "key": "word:s179:pc216", "line": 52, "pc": 216, "script_id": 179, "source": "word", "translation": "合成声：“救出条件。”", "unit": 66}
@@ -73,7 +73,7 @@
 {"codec": "cp932", "key": "word:s179:pc229", "line": 57, "pc": 229, "script_id": 179, "source": "word", "translation": "水槽旁有根大得吓人的", "unit": 72}
 {"codec": "cp932", "key": "word:s179:pc231", "line": 57, "pc": 231, "script_id": 179, "source": "word", "translation": "调整杆。我拔腿冲了过去。", "unit": 73}
 {"codec": "cp932", "key": "word:s179:pc233", "line": 58, "pc": 233, "script_id": 179, "source": "word", "translation": "调整杆斜向右边。底座上有个仪表，指针停在红色区域。", "unit": 74}
-{"codec": "cp932", "key": "word:s179:pc235", "line": 59, "pc": 235, "script_id": 179, "source": "word", "translation": "只要把它推到蓝色区域——！！！", "unit": 75}
+{"codec": "cp932", "key": "word:s179:pc235", "line": 59, "pc": 235, "script_id": 179, "source": "word", "translation": "只要把它推回蓝色那侧——！！！", "unit": 75}
 {"codec": "cp932", "key": "word:s179:pc239", "line": 60, "pc": 239, "script_id": 179, "source": "word", "translation": "惠辅：“咕嘎呃？！！”", "unit": 76}
 {"codec": "cp932", "key": "word:s179:pc241", "line": 61, "pc": 241, "script_id": 179, "source": "word", "translation": "一抓住调整杆，眼前竟真的迸出了火花。", "unit": 77}
 {"codec": "cp932", "key": "word:s179:pc243", "line": 62, "pc": 243, "script_id": 179, "source": "word", "translation": "惠辅：“咕、咿……嘎、啊啊咕！！！”", "unit": 78}
@@ -92,7 +92,7 @@
 {"codec": "cp932", "key": "word:s179:pc310", "line": 75, "pc": 310, "script_id": 179, "source": "word", "translation": "惠辅：“咕、呃呃咕咕呜呜呜呜呜呜呜呜呜呜呜呜嘿咕咕呜呜呜呜呜呜啊咕咕呜呜呜呜咕咕咕咕呜呜呜呜呜！！”", "unit": 91}
 {"codec": "cp932", "key": "word:s179:pc312", "line": 76, "pc": 312, "script_id": 179, "source": "word", "translation": "绝不能松手……！！我还要道歉……好好向老师道歉。然后，从那一刻起，才算真正开始。我要亲口告诉老师——！！", "unit": 92}
 {"codec": "cp932", "key": "word:s179:pc318", "line": 77, "pc": 318, "script_id": 179, "source": "word", "translation": "调整杆不断放电。手本能地想往回缩，我强忍住恐惧，拼尽全力握紧它。", "unit": 93}
-{"codec": "cp932", "key": "word:s179:pc320", "line": 78, "pc": 320, "script_id": 179, "source": "word", "translation": "怎么能、认输……！谁会……再做……那种事……我……再也不会……！！！再也不会像班长、那次一样……见死不救……绝不……会了！！！", "unit": 94}
+{"codec": "cp932", "key": "word:s179:pc320", "line": 78, "pc": 320, "script_id": 179, "source": "word", "translation": "怎么能、认输……！那种……眼睁睁看着……我不干了……！！！像班长……那次一样……见死不救……我绝对……不干！！！", "unit": 94}
 {"codec": "cp932", "key": "word:s179:pc326", "line": 79, "pc": 326, "script_id": 179, "source": "word", "translation": "惠辅：“咕呜呜呜……呜咕呜呜咕呜呜呜呜呜呜呜呜呜！！”", "unit": 95}
 {"codec": "cp932", "key": "word:s179:pc328", "line": 80, "pc": 328, "script_id": 179, "source": "word", "translation": "我用尽全身力气拉起偏向右边的调整杆。拉得越高，电击就越强。", "unit": 96}
 {"codec": "cp932", "key": "word:s179:pc330", "line": 81, "pc": 330, "script_id": 179, "source": "word", "translation": "惠辅：“呜、呜、呜哦哦哦哦哦哦哦哦哦哦哦！！！”", "unit": 97}
@@ -108,10 +108,10 @@
 {"codec": "cp932", "key": "word:s179:pc350", "line": 91, "pc": 350, "script_id": 179, "source": "word", "translation": "再一点，就差一点……！！电击一阵接着一阵，我嘴角溢出了白沫。噗的一下，嘴唇被我咬破了。满嘴都是铁锈味。", "unit": 107}
 {"codec": "cp932", "key": "word:s179:pc352", "line": 92, "pc": 352, "script_id": 179, "source": "word", "translation": "我忍着电击，使出全身的力气继续推。竖直的调整杆一点点往左……倾斜……还差一点……再一点……就……！！！", "unit": 108}
 {"codec": "cp932", "key": "word:s179:pc355", "line": 93, "pc": 355, "script_id": 179, "source": "word", "translation": "惠辅：“咕呜呜呜呜呜呜呜呜呜呜呜呜呜呜呜呜！！呜呜呜呜呜啊啊啊啊啊啊啊啊啊啊啊啊啊啊！！”", "unit": 109}
-{"codec": "cp932", "key": "word:s179:pc357", "line": 94, "pc": 357, "script_id": 179, "source": "word", "translation": "滚烫的金属杆灼烧着掌心。掌心的皮一片片剥落，露出下面的肉。我顾不上了，拼命把调整杆往左推……对，就差一点……来啊……给我——扳过去！！！", "unit": 110}
+{"codec": "cp932", "key": "word:s179:pc357", "line": 94, "pc": 357, "script_id": 179, "source": "word", "translation": "滚烫的金属杆灼烧着掌心。掌心的皮被烧得一块块脱落，露出里面的肉。我全顾不上了，拼命把调整杆往左……对，就差一点……来……给我——扳过去！！！", "unit": 110}
 {"codec": "cp932", "key": "word:s179:pc360", "line": 95, "pc": 360, "script_id": 179, "source": "word", "translation": "好！！这样水就会停——……！", "unit": 111}
 {"codec": "cp932", "key": "word:s179:pc364", "line": 96, "pc": 364, "script_id": 179, "source": "word", "translation": "——噼啪噼啪！！", "unit": 112}
-{"codec": "cp932", "key": "word:s179:pc366", "line": 97, "pc": 366, "script_id": 179, "source": "word", "translation": "惠辅：“啊嘎啊啊啊啊啊啊啊啊啊啊啊啊？！！哦哦哦咕哦哦哦哦哦哦哦嘎嘎嘎咕咕哦哦哦哦哦！！”", "unit": 113}
+{"codec": "cp932", "key": "word:s179:pc366", "line": 97, "pc": 366, "script_id": 179, "source": "word", "translation": "惠辅：“啊嘎啊啊啊啊啊啊啊啊啊啊啊？！！哦哦哦咕哦哦哦哦哦哦哦嘎嘎嘎咕咕哦哦哦哦哦！！”", "unit": 113}
 {"codec": "cp932", "key": "word:s179:pc368", "line": 98, "pc": 368, "script_id": 179, "source": "word", "translation": "眼前火花一炸，整个世界白得刺眼。紧接着，全身像是挨了一记闷棍。", "unit": 114}
 {"codec": "cp932", "key": "word:s179:pc370", "line": 99, "pc": 370, "script_id": 179, "source": "word", "translation": "我的背向后弯成了弓，浑身一阵阵发麻。心脏要炸了！！要死了！！！", "unit": 115}
 {"codec": "cp932", "key": "word:s179:pc373", "line": 100, "pc": 373, "script_id": 179, "source": "word", "translation": "合成声：“由于调整杆的角度超过了一定数值，将实施最大功率的电击。”", "unit": 116}

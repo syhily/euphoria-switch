@@ -12,7 +12,7 @@
 {"codec": "cp932", "key": "word:s198:pc35", "line": 12, "pc": 35, "script_id": 198, "source": "word", "translation": "合成声：“要参加吗？”", "unit": 11}
 {"codec": "cp932", "key": "word:s198:pc53", "line": 13, "pc": 53, "script_id": 198, "source": "word", "translation": "梨香：“梨香嘛……要是可以的话，还是希望你们俩能参加……”", "unit": 12}
 {"codec": "cp932", "key": "word:s198:pc55", "line": 14, "pc": 55, "script_id": 198, "source": "word", "translation": "莳羽怯生生地看了合欢一眼。", "unit": 13}
-{"codec": "cp932", "key": "word:s198:pc57", "line": 15, "pc": 57, "script_id": 198, "source": "word", "translation": "她没少被合欢捉弄，大概也不敢把话说得太死。", "unit": 14}
+{"codec": "cp932", "key": "word:s198:pc57", "line": 15, "pc": 57, "script_id": 198, "source": "word", "translation": "她没少被合欢捉弄，哪还敢把话说得太满。", "unit": 14}
 {"codec": "cp932", "key": "word:s198:pc63", "line": 16, "pc": 63, "script_id": 198, "source": "word", "translation": "合欢：“……”", "unit": 15}
 {"codec": "cp932", "key": "word:s198:pc65", "line": 17, "pc": 65, "script_id": 198, "source": "word", "translation": "合欢瞥了莳羽一眼。", "unit": 16}
 {"codec": "cp932", "key": "word:s198:pc73", "line": 18, "pc": 73, "script_id": 198, "source": "word", "translation": "梨香：“咿！”", "unit": 17}
@@ -24,7 +24,7 @@
 {"codec": "cp932", "key": "word:s198:pc93", "line": 24, "pc": 93, "script_id": 198, "source": "word", "translation": "“声音”又问了一遍，要不要参加。", "unit": 23}
 {"codec": "cp932", "key": "word:s198:pc99", "line": 25, "pc": 99, "script_id": 198, "source": "word", "translation": "合欢：“我参加。”", "unit": 24}
 {"codec": "cp932", "key": "word:s198:pc101", "line": 26, "pc": 101, "script_id": 198, "source": "word", "translation": "合欢当即回答。", "unit": 25}
-{"codec": "cp932", "key": "word:s198:pc103", "line": 27, "pc": 103, "script_id": 198, "source": "word", "translation": "莳羽眼巴巴地望着我，几乎是在求我了。", "unit": 26}
+{"codec": "cp932", "key": "word:s198:pc103", "line": 27, "pc": 103, "script_id": 198, "source": "word", "translation": "莳羽朝我们投来近乎哀求的目光。", "unit": 26}
 {"codec": "cp932", "key": "word:s198:pc105", "line": 28, "pc": 105, "script_id": 198, "source": "word", "translation": "惠辅：“我也参加。”", "unit": 27}
 {"codec": "cp932", "key": "word:s198:pc108", "line": 29, "pc": 108, "script_id": 198, "source": "word", "translation": "合成声：“已确认参加。”", "unit": 28}
 {"codec": "cp932", "key": "word:s198:pc114", "line": 30, "pc": 114, "script_id": 198, "source": "word", "translation": "梨香：“哇啊……！”", "unit": 29}
@@ -47,7 +47,7 @@
 {"codec": "cp932", "key": "word:s198:pc194", "line": 47, "pc": 194, "script_id": 198, "source": "word", "translation": "合欢：“等这场奖励游戏通关了，那间屋里就只有我们俩了。多好呀。”", "unit": 46}
 {"codec": "cp932", "key": "word:s198:pc196", "line": 48, "pc": 196, "script_id": 198, "source": "word", "translation": "合欢心情很好。", "unit": 47}
 {"codec": "cp932", "key": "word:s198:pc198", "line": 49, "pc": 198, "script_id": 198, "source": "word", "translation": "惠辅：“……”", "unit": 48}
-{"codec": "cp932", "key": "word:s198:pc200", "line": 50, "pc": 200, "script_id": 198, "source": "word", "translation": "照这架势，合欢搞不好真会说，那间屋子归我们俩独享。", "unit": 49}
+{"codec": "cp932", "key": "word:s198:pc200", "line": 50, "pc": 200, "script_id": 198, "source": "word", "translation": "照这架势，合欢搞不好真会提出，那间屋子只归我和她两个人用。", "unit": 49}
 {"codec": "cp932", "key": "word:s198:pc202", "line": 51, "pc": 202, "script_id": 198, "source": "word", "translation": "惠辅：“还是让大家一起用吧。”", "unit": 50}
 {"codec": "cp932", "key": "word:s198:pc208", "line": 52, "pc": 208, "script_id": 198, "source": "word", "translation": "合欢：“哎呀，为什么呢？”", "unit": 51}
 {"codec": "cp932", "key": "word:s198:pc210", "line": 53, "pc": 210, "script_id": 198, "source": "word", "translation": "惠辅：“还用问吗……莫名其妙地被卷进这种事，大家也都累坏了。”", "unit": 52}

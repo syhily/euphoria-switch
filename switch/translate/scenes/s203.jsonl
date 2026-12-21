@@ -9,7 +9,7 @@
 {"codec": "cp932", "key": "word:s203:pc20", "line": 8, "pc": 20, "script_id": 203, "source": "word", "translation": "惠辅：“……”", "unit": 8}
 {"codec": "cp932", "key": "word:s203:pc22", "line": 9, "pc": 22, "script_id": 203, "source": "word", "translation": "我放轻脚步，", "unit": 9}
 {"codec": "cp932", "key": "word:s203:pc24", "line": 9, "pc": 24, "script_id": 203, "source": "word", "translation": "慢慢靠近监视装置。", "unit": 10}
-{"codec": "cp932", "key": "word:s203:pc26", "line": 10, "pc": 26, "script_id": 203, "source": "word", "translation": "我隔着一段距离偷偷张望，生怕被发现。", "unit": 11}
+{"codec": "cp932", "key": "word:s203:pc26", "line": 10, "pc": 26, "script_id": 203, "source": "word", "translation": "我又悄悄退远了些，躲在暗处偷看，生怕被她发现。", "unit": 11}
 {"codec": "cp932", "key": "word:s203:pc31", "line": 11, "pc": 31, "script_id": 203, "source": "word", "translation": "是合欢。", "unit": 12}
 {"codec": "cp932", "key": "word:s203:pc33", "line": 12, "pc": 33, "script_id": 203, "source": "word", "translation": "她在小声唱着歌。", "unit": 13}
 {"codec": "cp932", "key": "word:s203:pc35", "line": 13, "pc": 35, "script_id": 203, "source": "word", "translation": "这曲子我听过。", "unit": 14}
@@ -71,7 +71,7 @@
 {"codec": "cp932", "key": "word:s203:pc221", "line": 55, "pc": 221, "script_id": 203, "source": "word", "translation": "她哪有那么意外，哪有那么吃惊。", "unit": 70}
 {"codec": "cp932", "key": "word:s203:pc227", "line": 56, "pc": 227, "script_id": 203, "source": "word", "translation": "合欢：“不就亲了一下嘛……呵呵。”", "unit": 71}
 {"codec": "cp932", "key": "word:s203:pc229", "line": 57, "pc": 229, "script_id": 203, "source": "word", "translation": "合欢笑着，眼神勾人。我移开了视线。", "unit": 72}
-{"codec": "cp932", "key": "word:s203:pc231", "line": 58, "pc": 231, "script_id": 203, "source": "word", "translation": "可她的目光还是缠着我不放，比嘴里这颗糖还要甜腻得多。", "unit": 73}
+{"codec": "cp932", "key": "word:s203:pc231", "line": 58, "pc": 231, "script_id": 203, "source": "word", "translation": "可移开视线也没用。那道目光还是缠着我，比嘴里的糖还要甜腻。", "unit": 73}
 {"codec": "cp932", "key": "word:s203:pc237", "line": 59, "pc": 237, "script_id": 203, "source": "word", "translation": "合欢：“初吻给了你，连第二个吻也给了你。还不快谢谢我，乖乖收下？”", "unit": 74}
 {"codec": "cp932", "key": "word:s203:pc239", "line": 60, "pc": 239, "script_id": 203, "source": "word", "translation": "惠辅：“……你越这么说，我越觉得你在打什么主意。”", "unit": 75}
 {"codec": "cp932", "key": "word:s203:pc245", "line": 61, "pc": 245, "script_id": 203, "source": "word", "translation": "合欢：“打主意？呵呵……你这人说话真有意思。瞧你那副疑神疑鬼、越想越糊涂的样子，真可爱。”", "unit": 76}
@@ -81,7 +81,7 @@
 {"codec": "cp932", "key": "word:s203:pc270", "line": 65, "pc": 270, "script_id": 203, "source": "word", "translation": "合欢：“其实呢，刚才那颗糖啊……”", "unit": 80}
 {"codec": "cp932", "key": "word:s203:pc276", "line": 66, "pc": 276, "script_id": 203, "source": "word", "translation": "合欢：“里面加了迷情药哦……所以我才非得让你吃下去，哪怕要嘴对嘴喂你呢……呵呵……”", "unit": 81}
 {"codec": "cp932", "key": "word:s203:pc278", "line": 67, "pc": 278, "script_id": 203, "source": "word", "translation": "惠辅：“怎么可能，哪有这种……”", "unit": 82}
-{"codec": "cp932", "key": "word:s203:pc280", "line": 68, "pc": 280, "script_id": 203, "source": "word", "translation": "一个“事”字到了嘴边，我又咽了回去。合欢干的啊……该不会……还真有可能……", "unit": 83}
+{"codec": "cp932", "key": "word:s203:pc280", "line": 68, "pc": 280, "script_id": 203, "source": "word", "translation": "“事”字还没出口，我就把话咽了回去。那是合欢干出来的事……万一……真有呢……", "unit": 83}
 {"codec": "cp932", "key": "word:s203:pc287", "line": 69, "pc": 287, "script_id": 203, "source": "word", "translation": "合欢：“——”", "unit": 84}
 {"codec": "cp932", "key": "word:s203:pc289", "line": 70, "pc": 289, "script_id": 203, "source": "word", "translation": "我们四目相对。不知怎么……身上好像渐渐热起来了。难道……是真的……？", "unit": 85}
 {"codec": "cp932", "key": "word:s203:pc295", "line": 71, "pc": 295, "script_id": 203, "source": "word", "translation": "合欢：“……噗。”", "unit": 86}

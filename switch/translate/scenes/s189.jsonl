@@ -68,8 +68,8 @@
 {"codec": "cp932", "key": "word:s189:pc348", "line": 62, "pc": 348, "script_id": 189, "source": "word", "translation": "啊——是地面啊。", "unit": 67}
 {"codec": "cp932", "key": "word:s189:pc350", "line": 63, "pc": 350, "script_id": 189, "source": "word", "translation": "真奇怪，明明是我一头栽下去，脸撞在地上，想起来却像是别人的事。", "unit": 68}
 {"codec": "cp932", "key": "word:s189:pc352", "line": 64, "pc": 352, "script_id": 189, "source": "word", "translation": "怎么会倒在这儿……偏偏就在眼前……", "unit": 69}
-{"codec": "cp932", "key": "word:s189:pc354", "line": 65, "pc": 354, "script_id": 189, "source": "word", "translation": "我可真够傻的……", "unit": 70}
-{"codec": "cp932", "key": "word:s189:pc356", "line": 65, "pc": 356, "script_id": 189, "source": "word", "translation": "早不倒，晚不倒，怎么偏偏……", "unit": 71}
+{"codec": "cp932", "key": "word:s189:pc354", "line": 65, "pc": 354, "script_id": 189, "source": "word", "translation": "我真傻……真是的。", "unit": 70}
+{"codec": "cp932", "key": "word:s189:pc356", "line": 65, "pc": 356, "script_id": 189, "source": "word", "translation": "倒在哪儿不好，偏偏倒在……", "unit": 71}
 {"codec": "cp932", "key": "word:s189:pc358", "line": 66, "pc": 358, "script_id": 189, "source": "word", "translation": "叶会担心的啊……", "unit": 72}
 {"codec": "cp932", "key": "word:s189:pc361", "line": 67, "pc": 361, "script_id": 189, "source": "word", "translation": "叶：“……惠……惠……！！！”", "unit": 73}
 {"codec": "cp932", "key": "word:s189:pc363", "line": 68, "pc": 363, "script_id": 189, "source": "word", "translation": "听，叶的声音……", "unit": 74}
@@ -77,7 +77,7 @@
 {"codec": "cp932", "key": "word:s189:pc419", "line": 70, "pc": 419, "script_id": 189, "source": "word", "translation": "她已经先出去了吧……", "unit": 76}
 {"codec": "cp932", "key": "word:s189:pc421", "line": 71, "pc": 421, "script_id": 189, "source": "word", "translation": "也许吧……", "unit": 77}
 {"codec": "cp932", "key": "word:s189:pc423", "line": 72, "pc": 423, "script_id": 189, "source": "word", "translation": "对啊，把我这种人丢下就好……", "unit": 78}
-{"codec": "cp932", "key": "word:s189:pc425", "line": 73, "pc": 425, "script_id": 189, "source": "word", "translation": "你有权这么做……", "unit": 79}
+{"codec": "cp932", "key": "word:s189:pc425", "line": 73, "pc": 425, "script_id": 189, "source": "word", "translation": "你有那个资格……", "unit": 79}
 {"codec": "cp932", "key": "word:s189:pc431", "line": 74, "pc": 431, "script_id": 189, "source": "word", "translation": "……凛音……凛音她……？", "unit": 80}
 {"codec": "cp932", "key": "word:s189:pc434", "line": 75, "pc": 434, "script_id": 189, "source": "word", "translation": "凛音：“……我在……”", "unit": 81}
 {"codec": "cp932", "key": "word:s189:pc436", "line": 76, "pc": 436, "script_id": 189, "source": "word", "translation": "脸颊上有什么……是凛音……吗……？", "unit": 82}

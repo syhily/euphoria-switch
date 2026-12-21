@@ -23,8 +23,8 @@
 {"codec": "cp932", "key": "word:s438:pc65", "line": 19, "pc": 65, "script_id": 438, "source": "word", "translation": "惠辅：“——”", "unit": 22}
 {"codec": "cp932", "key": "word:s438:pc67", "line": 20, "pc": 67, "script_id": 438, "source": "word", "translation": "我愣了一下，随即反应过来，心里猛地一沉。", "unit": 23}
 {"codec": "cp932", "key": "word:s438:pc69", "line": 21, "pc": 69, "script_id": 438, "source": "word", "translation": "难道……已经……怎么会……！", "unit": 24}
-{"codec": "cp932", "key": "word:s438:pc71", "line": 22, "pc": 71, "script_id": 438, "source": "word", "translation": "——机会不多，可总还有。", "unit": 25}
-{"codec": "cp932", "key": "word:s438:pc73", "line": 22, "pc": 73, "script_id": 438, "source": "word", "translation": "时间也还剩一点。", "unit": 26}
+{"codec": "cp932", "key": "word:s438:pc71", "line": 22, "pc": 71, "script_id": 438, "source": "word", "translation": "——剩下的机会不多了。", "unit": 25}
+{"codec": "cp932", "key": "word:s438:pc73", "line": 22, "pc": 73, "script_id": 438, "source": "word", "translation": "剩下的时间也没多少了。", "unit": 26}
 {"codec": "cp932", "key": "word:s438:pc75", "line": 23, "pc": 75, "script_id": 438, "source": "word", "translation": "刚才我居然还这么想，一点也不着急。", "unit": 27}
 {"codec": "cp932", "key": "word:s438:pc77", "line": 23, "pc": 77, "script_id": 438, "source": "word", "translation": "真想狠狠揍自己一拳。", "unit": 28}
 {"codec": "cp932", "key": "word:s438:pc79", "line": 24, "pc": 79, "script_id": 438, "source": "word", "translation": "闯进来的人早就动手了。", "unit": 29}
@@ -78,10 +78,10 @@
 {"codec": "cp932", "key": "word:s438:pc197", "line": 60, "pc": 197, "script_id": 438, "source": "word", "translation": "惠辅：“白夜同学……！！！”", "unit": 77}
 {"codec": "cp932", "key": "word:s438:pc200", "line": 61, "pc": 200, "script_id": 438, "source": "word", "translation": "凛音：“呼、唔……呜啊……”", "unit": 78}
 {"codec": "cp932", "key": "word:s438:pc202", "line": 62, "pc": 202, "script_id": 438, "source": "word", "translation": "怎么回事……白夜同学的两条胳膊、两条腿……从肩头和大腿根儿起就软软地耷拉着……断了？还是脱臼了？", "unit": 79}
-{"codec": "cp932", "key": "word:s438:pc204", "line": 63, "pc": 204, "script_id": 438, "source": "word", "translation": "太惨了。她的胳膊和腿像是全断了，软得跟章鱼的触手似的。她嘴里塞着口枷，校服胸前还用皮带牢牢绑着一台笨重的对讲机。", "unit": 80}
+{"codec": "cp932", "key": "word:s438:pc204", "line": 63, "pc": 204, "script_id": 438, "source": "word", "translation": "太惨了。她的胳膊和腿像是全断了，软得跟章鱼的触手似的。她嘴里塞着口塞，校服胸前还用皮带牢牢绑着一台笨重的对讲机。", "unit": 80}
 {"codec": "cp932", "key": "word:s438:pc206", "line": 64, "pc": 206, "script_id": 438, "source": "word", "translation": "惠辅：“白夜同学，听得见吗？！”", "unit": 81}
 {"codec": "cp932", "key": "word:s438:pc209", "line": 65, "pc": 209, "script_id": 438, "source": "word", "translation": "凛音：“呜、呜唔……”", "unit": 82}
-{"codec": "cp932", "key": "word:s438:pc211", "line": 66, "pc": 211, "script_id": 438, "source": "word", "translation": "惠辅：“等一下……我这就把口枷给你摘了！”", "unit": 83}
+{"codec": "cp932", "key": "word:s438:pc211", "line": 66, "pc": 211, "script_id": 438, "source": "word", "translation": "惠辅：“等一下……我这就把口塞给你摘了！”", "unit": 83}
 {"codec": "cp932", "key": "word:s438:pc214", "line": 67, "pc": 214, "script_id": 438, "source": "word", "translation": "对讲机里的声音／合欢：“不行。”", "unit": 84}
 {"codec": "cp932", "key": "word:s438:pc216", "line": 68, "pc": 216, "script_id": 438, "source": "word", "translation": "一听到对讲机里传来的声音，我浑身的汗毛都竖了起来。", "unit": 85}
 {"codec": "cp932", "key": "word:s438:pc218", "line": 69, "pc": 218, "script_id": 438, "source": "word", "translation": "惠辅：“合欢！！”", "unit": 86}
@@ -107,7 +107,7 @@
 {"codec": "cp932", "key": "word:s438:pc295", "line": 88, "pc": 295, "script_id": 438, "source": "word", "translation": "白夜同学伤得很重。不光是肩关节和髋关节，她四肢所有的关节都被人弄脱臼了。", "unit": 106}
 {"codec": "cp932", "key": "word:s438:pc297", "line": 89, "pc": 297, "script_id": 438, "source": "word", "translation": "她的胳膊和腿就像没了骨头似的，软绵绵地来回晃。合欢不许我给她治伤。", "unit": 107}
 {"codec": "cp932", "key": "word:s438:pc299", "line": 90, "pc": 299, "script_id": 438, "source": "word", "translation": "我把白夜同学绑在临时做的背架上，背着她往前走……", "unit": 108}
-{"codec": "cp932", "key": "word:s438:pc301", "line": 91, "pc": 301, "script_id": 438, "source": "word", "translation": "不过，合欢倒是准我把口枷摘了。", "unit": 109}
+{"codec": "cp932", "key": "word:s438:pc301", "line": 91, "pc": 301, "script_id": 438, "source": "word", "translation": "不过，合欢倒是准我把口塞摘了。", "unit": 109}
 {"codec": "cp932", "key": "word:s438:pc303", "line": 92, "pc": 303, "script_id": 438, "source": "word", "translation": "可她胸前还绑着对讲机。我和她说什么，合欢都听得一清二楚。", "unit": 110}
 {"codec": "cp932", "key": "word:s438:pc305", "line": 93, "pc": 305, "script_id": 438, "source": "word", "translation": "说话得小心……我只要说错一句，叶就有危险……我就像让人捆住了手脚，连动都动不了。", "unit": 111}
 {"codec": "cp932", "key": "word:s438:pc308", "line": 94, "pc": 308, "script_id": 438, "source": "word", "translation": "凛音：“……唔。”", "unit": 112}

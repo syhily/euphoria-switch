@@ -28,7 +28,7 @@
 {"codec": "cp932", "key": "word:s225:pc72", "line": 26, "pc": 72, "script_id": 225, "source": "word", "translation": "……", "unit": 27}
 {"codec": "cp932", "key": "word:s225:pc76", "line": 27, "pc": 76, "script_id": 225, "source": "word", "translation": "门开了，合欢穿着校服走了出来。", "unit": 28}
 {"codec": "cp932", "key": "word:s225:pc78", "line": 28, "pc": 78, "script_id": 225, "source": "word", "translation": "她走到我面前，慢慢张开嘴给我看。", "unit": 29}
-{"codec": "cp932", "key": "word:s225:pc88", "line": 29, "pc": 88, "script_id": 225, "source": "word", "translation": "合欢：“里面有刷牙的东西。”", "unit": 30}
+{"codec": "cp932", "key": "word:s225:pc88", "line": 29, "pc": 88, "script_id": 225, "source": "word", "translation": "合欢：“里面有牙刷牙膏呢。”", "unit": 30}
 {"codec": "cp932", "key": "word:s225:pc90", "line": 30, "pc": 90, "script_id": 225, "source": "word", "translation": "一口牙白得发亮，舌头又红又湿。", "unit": 31}
 {"codec": "cp932", "key": "word:s225:pc93", "line": 31, "pc": 93, "script_id": 225, "source": "word", "translation": "合欢：“我刷干净了。”", "unit": 32}
 {"codec": "cp932", "key": "word:s225:pc100", "line": 32, "pc": 100, "script_id": 225, "source": "word", "translation": "合欢：“所以，吻我。”", "unit": 33}
@@ -66,7 +66,7 @@
 {"codec": "cp932", "key": "word:s225:pc210", "line": 57, "pc": 210, "script_id": 225, "source": "word", "translation": "惠辅：“——”", "unit": 65}
 {"codec": "cp932", "key": "word:s225:pc212", "line": 58, "pc": 212, "script_id": 225, "source": "word", "translation": "一个便器，还在那儿胡说八道。", "unit": 66}
 {"codec": "cp932", "key": "word:s225:pc214", "line": 58, "pc": 214, "script_id": 225, "source": "word", "translation": "这便器说起话来，倒真像个人。", "unit": 67}
-{"codec": "cp932", "key": "word:s225:pc216", "line": 59, "pc": 216, "script_id": 225, "source": "word", "translation": "你以为你是谁？你以为你……非得做到那一步，你才会明白吗？", "unit": 68}
+{"codec": "cp932", "key": "word:s225:pc216", "line": 59, "pc": 216, "script_id": 225, "source": "word", "translation": "你算什么东西？你算……非得到那一步，你才会明白吗？", "unit": 68}
 {"codec": "cp932", "key": "word:s225:pc222", "line": 60, "pc": 222, "script_id": 225, "source": "word", "translation": "惠辅：“……呃……”", "unit": 69}
 {"codec": "cp932", "key": "word:s225:pc224", "line": 61, "pc": 224, "script_id": 225, "source": "word", "translation": "我按住额头，摇了摇头。", "unit": 70}
 {"codec": "cp932", "key": "word:s225:pc226", "line": 62, "pc": 226, "script_id": 225, "source": "word", "translation": "……我刚才在想什么？", "unit": 71}
@@ -93,7 +93,7 @@
 {"codec": "cp932", "key": "word:s225:pc279", "line": 78, "pc": 279, "script_id": 225, "source": "word", "translation": "合成声：“已确认‘解锁者’与已解锁的‘钥匙孔’。”", "unit": 92}
 {"codec": "cp932", "key": "word:s225:pc281", "line": 79, "pc": 281, "script_id": 225, "source": "word", "translation": "已经结束了。谁还管合欢啊。", "unit": 93}
 {"codec": "cp932", "key": "word:s225:pc283", "line": 80, "pc": 283, "script_id": 225, "source": "word", "translation": "往后我就当不认识她。", "unit": 94}
-{"codec": "cp932", "key": "word:s225:pc285", "line": 81, "pc": 285, "script_id": 225, "source": "word", "translation": "就当这一切都没发生过。", "unit": 95}
+{"codec": "cp932", "key": "word:s225:pc285", "line": 81, "pc": 285, "script_id": 225, "source": "word", "translation": "就当作没这回事。", "unit": 95}
 {"codec": "cp932", "key": "word:s225:pc287", "line": 82, "pc": 287, "script_id": 225, "source": "word", "translation": "就当这世上从来没有过那个女人，", "unit": 96}
 {"codec": "cp932", "key": "word:s225:pc289", "line": 82, "pc": 289, "script_id": 225, "source": "word", "translation": "照样过我的日子……！！！", "unit": 97}
 {"codec": "cp932", "key": "word:s225:pc291", "line": 83, "pc": 291, "script_id": 225, "source": "word", "translation": "所以快开啊。快给我开门。", "unit": 98}

@@ -1,13 +1,13 @@
 {"codec": "cp932", "key": "word:s187:pc55", "line": 1, "pc": 55, "script_id": 187, "source": "word", "translation": "梨香：“呀！怎么这么黑？！”", "unit": 0}
 {"codec": "cp932", "key": "word:s187:pc57", "line": 2, "pc": 57, "script_id": 187, "source": "word", "translation": "莳羽尖叫了一声。", "unit": 1}
-{"codec": "cp932", "key": "word:s187:pc59", "line": 3, "pc": 59, "script_id": 187, "source": "word", "translation": "惠辅：“没事……仔细看，还能看见一点……”", "unit": 2}
+{"codec": "cp932", "key": "word:s187:pc59", "line": 3, "pc": 59, "script_id": 187, "source": "word", "translation": "惠辅：“没事，别怕……等眼睛适应了……”", "unit": 2}
 {"codec": "cp932", "key": "word:s187:pc61", "line": 4, "pc": 61, "script_id": 187, "source": "word", "translation": "从一片雪白的房间里猛地走进暗处，", "unit": 3}
 {"codec": "cp932", "key": "word:s187:pc63", "line": 4, "pc": 63, "script_id": 187, "source": "word", "translation": "起初什么也看不见，过了一会儿，才渐渐看清了周围。", "unit": 4}
 {"codec": "cp932", "key": "word:s187:pc65", "line": 5, "pc": 65, "script_id": 187, "source": "word", "translation": "这里好像是条混凝土隧道。", "unit": 5}
 {"codec": "cp932", "key": "word:s187:pc67", "line": 6, "pc": 67, "script_id": 187, "source": "word", "translation": "跟之前那些房间完全不同。", "unit": 6}
 {"codec": "cp932", "key": "word:s187:pc69", "line": 6, "pc": 69, "script_id": 187, "source": "word", "translation": "可是，这点光亮……到底是从哪儿来的？", "unit": 7}
 {"codec": "cp932", "key": "word:s187:pc71", "line": 7, "pc": 71, "script_id": 187, "source": "word", "translation": "惠辅：“！！”", "unit": 8}
-{"codec": "cp932", "key": "word:s187:pc73", "line": 8, "pc": 73, "script_id": 187, "source": "word", "translation": "里面，是从里面照过来的！！！远远能看见一盏应急灯。就靠那点光，才勉强看得清——", "unit": 9}
+{"codec": "cp932", "key": "word:s187:pc73", "line": 8, "pc": 73, "script_id": 187, "source": "word", "translation": "从里面，光是从里面来的！！！远远能看见一盏应急灯，就靠那点光，勉强照出了点东西——", "unit": 9}
 {"codec": "cp932", "key": "word:s187:pc75", "line": 9, "pc": 75, "script_id": 187, "source": "word", "translation": "一看清那是什么，我就再也挪不开眼了。", "unit": 10}
 {"codec": "cp932", "key": "word:s187:pc77", "line": 10, "pc": 77, "script_id": 187, "source": "word", "translation": "惠辅：“快看那头！”", "unit": 11}
 {"codec": "cp932", "key": "word:s187:pc79", "line": 11, "pc": 79, "script_id": 187, "source": "word", "translation": "混凝土隧道最里头……远远看去，隐约有个轮廓。错不了，那是扇门！！！", "unit": 12}
@@ -65,7 +65,7 @@
 {"codec": "cp932", "key": "word:s187:pc331", "line": 55, "pc": 331, "script_id": 187, "source": "word", "translation": "我点了点头。", "unit": 64}
 {"codec": "cp932", "key": "word:s187:pc337", "line": 56, "pc": 337, "script_id": 187, "source": "word", "translation": "叶：“嗯，太好了。”", "unit": 65}
 {"codec": "cp932", "key": "word:s187:pc339", "line": 57, "pc": 339, "script_id": 187, "source": "word", "translation": "惠辅：“咦……？”", "unit": 66}
-{"codec": "cp932", "key": "word:s187:pc342", "line": 58, "pc": 342, "script_id": 187, "source": "word", "translation": "叶：“小惠总算肯回头关照我了。”", "unit": 67}
+{"codec": "cp932", "key": "word:s187:pc342", "line": 58, "pc": 342, "script_id": 187, "source": "word", "translation": "叶：“小惠肯好好听我说话了。”", "unit": 67}
 {"codec": "cp932", "key": "word:s187:pc344", "line": 59, "pc": 344, "script_id": 187, "source": "word", "translation": "惠辅：“……”", "unit": 68}
 {"codec": "cp932", "key": "word:s187:pc351", "line": 60, "pc": 351, "script_id": 187, "source": "word", "translation": "叶喘匀了气，站起身。我们还牵着手。", "unit": 69}
 {"codec": "cp932", "key": "word:s187:pc424", "line": 61, "pc": 424, "script_id": 187, "source": "word", "translation": "合欢：“……”", "unit": 70}
@@ -82,10 +82,10 @@
 {"codec": "cp932", "key": "word:s187:pc676", "line": 71, "pc": 676, "script_id": 187, "source": "word", "translation": "和莳羽一块儿赶了过来。", "unit": 81}
 {"codec": "cp932", "key": "word:s187:pc690", "line": 72, "pc": 690, "script_id": 187, "source": "word", "translation": "凛音：“……呃……”", "unit": 82}
 {"codec": "cp932", "key": "word:s187:pc692", "line": 73, "pc": 692, "script_id": 187, "source": "word", "translation": "……？咦，好像有什么不对……", "unit": 83}
-{"codec": "cp932", "key": "word:s187:pc695", "line": 74, "pc": 695, "script_id": 187, "source": "word", "translation": "走路时好像有点拖着脚……是不是在救出游戏里伤着了……？", "unit": 84}
+{"codec": "cp932", "key": "word:s187:pc695", "line": 74, "pc": 695, "script_id": 187, "source": "word", "translation": "的脚步……好像有点拖……是刚才救人时伤着了……？", "unit": 84}
 {"codec": "cp932", "key": "word:s187:pc734", "line": 75, "pc": 734, "script_id": 187, "source": "word", "translation": "梨香：“出口！！能出去了！能到外面去了啊啊！！”", "unit": 85}
 {"codec": "cp932", "key": "word:s187:pc747", "line": 76, "pc": 747, "script_id": 187, "source": "word", "translation": "梨香：“学长！！是出口！！从这儿就能出去了吧！快，快开门啊！！”", "unit": 86}
-{"codec": "cp932", "key": "word:s187:pc749", "line": 77, "pc": 749, "script_id": 187, "source": "word", "translation": "莳羽几乎是在欢呼。我这才回过神来。", "unit": 87}
+{"codec": "cp932", "key": "word:s187:pc749", "line": 77, "pc": 749, "script_id": 187, "source": "word", "translation": "莳羽这一嗓子跟欢呼似的，让我猛地回过神来。", "unit": 87}
 {"codec": "cp932", "key": "word:s187:pc815", "line": 78, "pc": 815, "script_id": 187, "source": "word", "translation": "大家都聚到了出口那扇门前。", "unit": 88}
 {"codec": "cp932", "key": "word:s187:pc817", "line": 79, "pc": 817, "script_id": 187, "source": "word", "translation": "惠辅：“好，开门吧！”", "unit": 89}
 {"codec": "cp932", "key": "word:s187:pc819", "line": 80, "pc": 819, "script_id": 187, "source": "word", "translation": "“声音”一直没再响起。", "unit": 90}
@@ -97,7 +97,7 @@
 {"codec": "cp932", "key": "word:s187:pc831", "line": 85, "pc": 831, "script_id": 187, "source": "word", "translation": "我把全身的力气都使在手上。肌肉绷得发痛，掌心的伤也疼得钻心。管不了那么多了，我一心只想拧动手轮。", "unit": 96}
 {"codec": "cp932", "key": "word:s187:pc842", "line": 86, "pc": 842, "script_id": 187, "source": "word", "translation": "叶：“咕嗯呜呜呜呜呜呜呜呜呜呜呜呜！！！”", "unit": 97}
 {"codec": "cp932", "key": "word:s187:pc883", "line": 87, "pc": 883, "script_id": 187, "source": "word", "translation": "梨香：“呼呜呜呜呜呜呜咕嗯……呜咿呜嗯……！！！”", "unit": 98}
-{"codec": "cp932", "key": "word:s187:pc889", "line": 88, "pc": 889, "script_id": 187, "source": "word", "translation": "每个人都在拼命。手轮拧得死紧，像是生了锈，纹丝不动。", "unit": 99}
+{"codec": "cp932", "key": "word:s187:pc889", "line": 88, "pc": 889, "script_id": 187, "source": "word", "translation": "每个人都在拼命。手轮拧得死紧，像是锈死了一样，纹丝不动。", "unit": 99}
 {"codec": "cp932", "key": "word:s187:pc908", "line": 89, "pc": 908, "script_id": 187, "source": "word", "translation": "合欢：“咕、呜……呜呜呜嗯！！！”", "unit": 100}
 {"codec": "cp932", "key": "word:s187:pc949", "line": 90, "pc": 949, "script_id": 187, "source": "word", "translation": "凛音：“呼、呜……咕呜……呜呜呜呜呜呜呜呜呜呜呜呜呜！！”", "unit": 101}
 {"codec": "cp932", "key": "word:s187:pc955", "line": 91, "pc": 955, "script_id": 187, "source": "word", "translation": "我们正咬着牙一起使劲，手轮动了……只动了那么一点点……", "unit": 102}

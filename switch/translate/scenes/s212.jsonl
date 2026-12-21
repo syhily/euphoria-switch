@@ -13,7 +13,7 @@
 {"codec": "cp932", "key": "word:s212:pc46", "line": 11, "pc": 46, "script_id": 212, "source": "word", "translation": "再就是最后一次解锁。", "unit": 12}
 {"codec": "cp932", "key": "word:s212:pc48", "line": 12, "pc": 48, "script_id": 212, "source": "word", "translation": "就凭这三次机会，我能把合欢逼到绝境吗？", "unit": 13}
 {"codec": "cp932", "key": "word:s212:pc50", "line": 13, "pc": 50, "script_id": 212, "source": "word", "translation": "会不会反倒又栽在她手里？", "unit": 14}
-{"codec": "cp932", "key": "word:s212:pc52", "line": 13, "pc": 52, "script_id": 212, "source": "word", "translation": "到现在为止，我赢过几次？一次也没有。", "unit": 15}
+{"codec": "cp932", "key": "word:s212:pc52", "line": 13, "pc": 52, "script_id": 212, "source": "word", "translation": "之前的战绩如何？全败。", "unit": 15}
 {"codec": "cp932", "key": "word:s212:pc54", "line": 13, "pc": 54, "script_id": 212, "source": "word", "translation": "再不甘心也得认。", "unit": 16}
 {"codec": "cp932", "key": "word:s212:pc56", "line": 14, "pc": 56, "script_id": 212, "source": "word", "translation": "我想支配合欢。", "unit": 17}
 {"codec": "cp932", "key": "word:s212:pc58", "line": 15, "pc": 58, "script_id": 212, "source": "word", "translation": "合欢也想支配我。", "unit": 18}
@@ -39,8 +39,8 @@
 {"codec": "cp932", "key": "word:s212:pc98", "line": 31, "pc": 98, "script_id": 212, "source": "word", "translation": "要牺牲的就只有这女人——合欢。", "unit": 38}
 {"codec": "cp932", "key": "word:s212:pc100", "line": 31, "pc": 100, "script_id": 212, "source": "word", "translation": "我要利用合欢的身体，结束这场游戏。", "unit": 39}
 {"codec": "cp932", "key": "word:s212:pc102", "line": 32, "pc": 102, "script_id": 212, "source": "word", "translation": "什么都不失去，什么都不改变……", "unit": 40}
-{"codec": "cp932", "key": "word:s212:pc104", "line": 33, "pc": 104, "script_id": 212, "source": "word", "translation": "不，老实承认吧。要是只有我一个人，恐怕还是摆脱不了。", "unit": 41}
-{"codec": "cp932", "key": "word:s212:pc106", "line": 33, "pc": 106, "script_id": 212, "source": "word", "translation": "这场游戏有多痛快、多叫人兴奋，我忘不了。往后有我受的。", "unit": 42}
+{"codec": "cp932", "key": "word:s212:pc104", "line": 33, "pc": 104, "script_id": 212, "source": "word", "translation": "不，老实说，只有我一个人撑，恐怕还是甩不掉它。", "unit": 41}
+{"codec": "cp932", "key": "word:s212:pc106", "line": 33, "pc": 106, "script_id": 212, "source": "word", "translation": "这场游戏有多痛快、多让人兴奋，我都忘不了。往后，有的受了。", "unit": 42}
 {"codec": "cp932", "key": "word:s212:pc108", "line": 34, "pc": 108, "script_id": 212, "source": "word", "translation": "可我身边还有人陪着我。", "unit": 43}
 {"codec": "cp932", "key": "word:s212:pc110", "line": 35, "pc": 110, "script_id": 212, "source": "word", "translation": "还有叶。", "unit": 44}
 {"codec": "cp932", "key": "word:s212:pc112", "line": 36, "pc": 112, "script_id": 212, "source": "word", "translation": "有叶在就没事。我就还是我。", "unit": 45}

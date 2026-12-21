@@ -52,7 +52,7 @@
 {"codec": "cp932", "key": "word:s166:pc417", "line": 50, "pc": 417, "script_id": 166, "source": "word", "translation": "合欢：“那条毛毯，是帆刈同学给你盖的？你睡在这间屋里？怎么，碰上什么尴尬事了？”", "unit": 51}
 {"codec": "cp932", "key": "word:s166:pc419", "line": 51, "pc": 419, "script_id": 166, "source": "word", "translation": "什么事都想刨根问底。……真烦。", "unit": 52}
 {"codec": "cp932", "key": "word:s166:pc421", "line": 52, "pc": 421, "script_id": 166, "source": "word", "translation": "惠辅：“跟你没关系吧。”", "unit": 53}
-{"codec": "cp932", "key": "word:s166:pc423", "line": 53, "pc": 423, "script_id": 166, "source": "word", "translation": "明知道我越不高兴，她就越开心，可我一开口，语气还是硬邦邦的。", "unit": 54}
+{"codec": "cp932", "key": "word:s166:pc423", "line": 53, "pc": 423, "script_id": 166, "source": "word", "translation": "明知道这样甩脸子只会让她更开心，我还是硬邦邦地顶了回去。", "unit": 54}
 {"codec": "cp932", "key": "word:s166:pc429", "line": 54, "pc": 429, "script_id": 166, "source": "word", "translation": "合欢：“呵呵。”", "unit": 55}
 {"codec": "cp932", "key": "word:s166:pc431", "line": 55, "pc": 431, "script_id": 166, "source": "word", "translation": "看吧，果然。我板着脸，合欢却笑得格外开心，眼睛眯得像只猫。", "unit": 56}
 {"codec": "cp932", "key": "word:s166:pc434", "line": 56, "pc": 434, "script_id": 166, "source": "word", "translation": "合欢：“出什么事了吧？偏偏是现在最让你头疼的那种事……我说错了吗？”", "unit": 57}
@@ -79,7 +79,7 @@
 {"codec": "cp932", "key": "word:s166:pc534", "line": 76, "pc": 534, "script_id": 166, "source": "word", "translation": "惠辅：“你听到了？”", "unit": 78}
 {"codec": "cp932", "key": "word:s166:pc536", "line": 77, "pc": 536, "script_id": 166, "source": "word", "translation": "在 VIP 室里，主房间这边说什么都听得见？", "unit": 79}
 {"codec": "cp932", "key": "word:s166:pc538", "line": 78, "pc": 538, "script_id": 166, "source": "word", "translation": "难不成她从那间豪华的 VIP 室里，把一切都看在眼里？真是恶趣味。", "unit": 80}
-{"codec": "cp932", "key": "word:s166:pc544", "line": 79, "pc": 544, "script_id": 166, "source": "word", "translation": "合欢：“没有呀。我可什么都没听见。”", "unit": 81}
+{"codec": "cp932", "key": "word:s166:pc544", "line": 79, "pc": 544, "script_id": 166, "source": "word", "translation": "合欢：“没有啊。我可什么都没看见哦？”", "unit": 81}
 {"codec": "cp932", "key": "word:s166:pc546", "line": 80, "pc": 546, "script_id": 166, "source": "word", "translation": "……谁知道合欢说的是不是真话。", "unit": 82}
 {"codec": "cp932", "key": "word:s166:pc548", "line": 81, "pc": 548, "script_id": 166, "source": "word", "translation": "可是……啊，感觉真是糟透了。", "unit": 83}
 {"codec": "cp932", "key": "word:s166:pc550", "line": 82, "pc": 550, "script_id": 166, "source": "word", "translation": "怎么会这样？那时候——", "unit": 84}
@@ -111,7 +111,7 @@
 {"codec": "cp932", "key": "word:s166:pc651", "line": 104, "pc": 651, "script_id": 166, "source": "word", "translation": "我怎么能让这种游戏改变我的人生。", "unit": 110}
 {"codec": "cp932", "key": "word:s166:pc653", "line": 105, "pc": 653, "script_id": 166, "source": "word", "translation": "怎么能让合欢改变我的人生。", "unit": 111}
 {"codec": "cp932", "key": "word:s166:pc655", "line": 106, "pc": 655, "script_id": 166, "source": "word", "translation": "出去以后，我就当什么都没发生过，", "unit": 112}
-{"codec": "cp932", "key": "word:s166:pc657", "line": 106, "pc": 657, "script_id": 166, "source": "word", "translation": "照样没心没肺，笑着过我的日子。", "unit": 113}
+{"codec": "cp932", "key": "word:s166:pc657", "line": 106, "pc": 657, "script_id": 166, "source": "word", "translation": "若无其事、心安理得地笑着活下去。", "unit": 113}
 {"codec": "cp932", "key": "word:s166:pc659", "line": 107, "pc": 659, "script_id": 166, "source": "word", "translation": "我知道这样做有多卑鄙。不，我大概根本没弄明白。可那又怎样？", "unit": 114}
 {"codec": "cp932", "key": "word:s166:pc661", "line": 108, "pc": 661, "script_id": 166, "source": "word", "translation": "我要把原来的日子找回来。一定要。", "unit": 115}
 {"codec": "cp932", "key": "word:s166:pc663", "line": 109, "pc": 663, "script_id": 166, "source": "word", "translation": "回到学园，和叶一起，平平静静地过日子。", "unit": 116}

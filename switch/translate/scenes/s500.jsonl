@@ -173,7 +173,7 @@
 {"codec": "cp932", "key": "word:s500:pc415", "line": 170, "pc": 415, "script_id": 500, "source": "word", "translation": "这机会说什么也不能错过。", "unit": 172}
 {"codec": "cp932", "key": "word:s500:pc418", "line": 171, "pc": 418, "script_id": 500, "source": "word", "translation": "凛音：“你……”", "unit": 173}
 {"codec": "cp932", "key": "word:s500:pc430", "line": 172, "pc": 430, "script_id": 500, "source": "word", "translation": "凛音：“……！”", "unit": 174}
-{"codec": "cp932", "key": "word:s500:pc432", "line": 173, "pc": 432, "script_id": 500, "source": "word", "translation": "凛音刚把脸凑过来，我就把手枷上的链子缠在了她脖子上。", "unit": 175}
+{"codec": "cp932", "key": "word:s500:pc432", "line": 173, "pc": 432, "script_id": 500, "source": "word", "translation": "凛音刚把脸凑过来，我就把手铐上的链子缠在了她脖子上。", "unit": 175}
 {"codec": "cp932", "key": "word:s500:pc447", "line": 174, "pc": 447, "script_id": 500, "source": "word", "translation": "凛音：“呃……！”", "unit": 176}
 {"codec": "cp932", "key": "word:s500:pc449", "line": 175, "pc": 449, "script_id": 500, "source": "word", "translation": "凛音瞪大双眼，发出一声刺耳的叫喊。", "unit": 177}
 {"codec": "cp932", "key": "word:s500:pc451", "line": 176, "pc": 451, "script_id": 500, "source": "word", "translation": "注射器从她手里滑落，她就这么晕了过去。", "unit": 178}
@@ -182,14 +182,14 @@
 {"codec": "cp932", "key": "word:s500:pc468", "line": 179, "pc": 468, "script_id": 500, "source": "word", "translation": "男信徒 B：“你怎么敢干出这种事！！”", "unit": 181}
 {"codec": "cp932", "key": "word:s500:pc470", "line": 180, "pc": 470, "script_id": 500, "source": "word", "translation": "我抢在他们前头喊了那一声，镇住了周围的信徒。", "unit": 182}
 {"codec": "cp932", "key": "word:s500:pc472", "line": 181, "pc": 472, "script_id": 500, "source": "word", "translation": "他们压根儿没想到我已经能动得这么自如了。这帮人太大意了。", "unit": 183}
-{"codec": "cp932", "key": "word:s500:pc474", "line": 182, "pc": 474, "script_id": 500, "source": "word", "translation": "惠辅：“把手枷的钥匙拿来。”", "unit": 184}
+{"codec": "cp932", "key": "word:s500:pc474", "line": 182, "pc": 474, "script_id": 500, "source": "word", "translation": "惠辅：“把手铐的钥匙拿来。”", "unit": 184}
 {"codec": "cp932", "key": "word:s500:pc479", "line": 183, "pc": 479, "script_id": 500, "source": "word", "translation": "男信徒 A：“唔……！”", "unit": 185}
 {"codec": "cp932", "key": "word:s500:pc481", "line": 184, "pc": 481, "script_id": 500, "source": "word", "translation": "惠辅：“快点！你们想让凛音断了脖子吗？！”", "unit": 186}
 {"codec": "cp932", "key": "word:s500:pc486", "line": 185, "pc": 486, "script_id": 500, "source": "word", "translation": "男信徒 B：“等、等等！你先等等！”", "unit": 187}
 {"codec": "cp932", "key": "word:s500:pc488", "line": 186, "pc": 488, "script_id": 500, "source": "word", "translation": "男信徒 C：“我这就去拿！”", "unit": 188}
 {"codec": "cp932", "key": "word:s500:pc497", "line": 187, "pc": 497, "script_id": 500, "source": "word", "translation": "信徒们慌忙跑出了房间。", "unit": 189}
 {"codec": "cp932", "key": "word:s500:pc499", "line": 188, "pc": 499, "script_id": 500, "source": "word", "translation": "对他们来说，放不放我走，当然没有凛音的命重要。", "unit": 190}
-{"codec": "cp932", "key": "word:s500:pc501", "line": 189, "pc": 501, "script_id": 500, "source": "word", "translation": "钥匙很快就送来了。过了这么久，我总算解开了手枷。", "unit": 191}
+{"codec": "cp932", "key": "word:s500:pc501", "line": 189, "pc": 501, "script_id": 500, "source": "word", "translation": "钥匙很快就送来了。过了这么久，我总算解开了手铐。", "unit": 191}
 {"codec": "cp932", "key": "word:s500:pc514", "line": 190, "pc": 514, "script_id": 500, "source": "word", "translation": "男信徒 A：“快、快放了凛音大人！”", "unit": 192}
 {"codec": "cp932", "key": "word:s500:pc516", "line": 191, "pc": 516, "script_id": 500, "source": "word", "translation": "男信徒 B：“说话要算话啊！”", "unit": 193}
 {"codec": "cp932", "key": "word:s500:pc518", "line": 192, "pc": 518, "script_id": 500, "source": "word", "translation": "惠辅：“还不行。我还没出去，不能放她。”", "unit": 194}

@@ -2,8 +2,8 @@
 {"codec": "cp932", "key": "word:s178:pc2", "line": 2, "pc": 2, "script_id": 178, "source": "word", "translation": "话一出口，我才意识到自己说了什么，顿时背上一凉。", "unit": 1}
 {"codec": "cp932", "key": "word:s178:pc4", "line": 3, "pc": 4, "script_id": 178, "source": "word", "translation": "还没……还不能这么断定……", "unit": 2}
 {"codec": "cp932", "key": "word:s178:pc6", "line": 3, "pc": 6, "script_id": 178, "source": "word", "translation": "我一边在心里反复念叨，一边在房间里四处查看。", "unit": 3}
-{"codec": "cp932", "key": "word:s178:pc8", "line": 4, "pc": 8, "script_id": 178, "source": "word", "translation": "单调的电子音响个不停。我绕着主房间走了一圈……", "unit": 4}
-{"codec": "cp932", "key": "word:s178:pc12", "line": 5, "pc": 12, "script_id": 178, "source": "word", "translation": "每间开着门的屋子都找了找……", "unit": 5}
+{"codec": "cp932", "key": "word:s178:pc8", "line": 4, "pc": 8, "script_id": 178, "source": "word", "translation": "单调的电子音在背景里响个不停。我绕着主房间走了一圈……", "unit": 4}
+{"codec": "cp932", "key": "word:s178:pc12", "line": 5, "pc": 12, "script_id": 178, "source": "word", "translation": "开着门的地方都找了个遍……", "unit": 5}
 {"codec": "cp932", "key": "word:s178:pc16", "line": 6, "pc": 16, "script_id": 178, "source": "word", "translation": "没有人……", "unit": 6}
 {"codec": "cp932", "key": "word:s178:pc20", "line": 7, "pc": 20, "script_id": 178, "source": "word", "translation": "这里也没有……", "unit": 7}
 {"codec": "cp932", "key": "word:s178:pc24", "line": 8, "pc": 24, "script_id": 178, "source": "word", "translation": "这里也……", "unit": 8}
@@ -16,10 +16,10 @@
 {"codec": "cp932", "key": "word:s178:pc42", "line": 12, "pc": 42, "script_id": 178, "source": "word", "translation": "焦躁就像一大群细小的虫子，在全身爬来爬去。难受得要命，可无论怎么甩都甩不掉。", "unit": 15}
 {"codec": "cp932", "key": "word:s178:pc44", "line": 13, "pc": 44, "script_id": 178, "source": "word", "translation": "这里又白又冷，像个停尸间。我一个人朝最后那扇门走去，心里七上八下，总觉得要出事。", "unit": 16}
 {"codec": "cp932", "key": "word:s178:pc46", "line": 14, "pc": 46, "script_id": 178, "source": "word", "translation": "惠辅：“——”", "unit": 17}
-{"codec": "cp932", "key": "word:s178:pc48", "line": 15, "pc": 48, "script_id": 178, "source": "word", "translation": "我忽然意识到了什么，抬头一看。", "unit": 18}
+{"codec": "cp932", "key": "word:s178:pc48", "line": 15, "pc": 48, "script_id": 178, "source": "word", "translation": "我猛地一怔，抬头望去。", "unit": 18}
 {"codec": "cp932", "key": "word:s178:pc50", "line": 16, "pc": 50, "script_id": 178, "source": "word", "translation": "中央监视器上显示着红色的数字。", "unit": 19}
 {"codec": "cp932", "key": "word:s178:pc75", "line": 17, "pc": 75, "script_id": 178, "source": "word", "translation": "二十分三十九秒、四十秒、四十一秒——", "unit": 20}
-{"codec": "cp932", "key": "word:s178:pc81", "line": 18, "pc": 81, "script_id": 178, "source": "word", "translation": "我浑身一激灵，汗毛都竖了起来。", "unit": 21}
+{"codec": "cp932", "key": "word:s178:pc81", "line": 18, "pc": 81, "script_id": 178, "source": "word", "translation": "我一瞬间汗毛倒竖。", "unit": 21}
 {"codec": "cp932", "key": "word:s178:pc83", "line": 19, "pc": 83, "script_id": 178, "source": "word", "translation": "末尾的数字在往上跳。", "unit": 22}
 {"codec": "cp932", "key": "word:s178:pc85", "line": 19, "pc": 85, "script_id": 178, "source": "word", "translation": "这不是倒计时。", "unit": 23}
 {"codec": "cp932", "key": "word:s178:pc87", "line": 20, "pc": 87, "script_id": 178, "source": "word", "translation": "我拔腿奔向最后那扇门。", "unit": 24}

@@ -5,7 +5,7 @@
 {"codec": "cp932", "key": "word:s518:pc9", "line": 3, "pc": 9, "script_id": 518, "source": "word", "translation": "叶怎么样了……", "unit": 4}
 {"codec": "cp932", "key": "word:s518:pc11", "line": 4, "pc": 11, "script_id": 518, "source": "word", "translation": "梨香呢……？", "unit": 5}
 {"codec": "cp932", "key": "word:s518:pc13", "line": 5, "pc": 13, "script_id": 518, "source": "word", "translation": "在林子里分开后，我就再没见过她们俩。听完合欢那番话，我彻底绝望了。那些人不由分说就把我塞进袋子，弄昏了过去。", "unit": 6}
-{"codec": "cp932", "key": "word:s518:pc15", "line": 6, "pc": 15, "script_id": 518, "source": "word", "translation": "醒来时，我眼睛上蒙着布，手上戴着手枷，腰间缠着绳子。", "unit": 7}
+{"codec": "cp932", "key": "word:s518:pc15", "line": 6, "pc": 15, "script_id": 518, "source": "word", "translation": "醒来时，我眼睛上蒙着布，手上戴着手铐，腰间缠着绳子。", "unit": 7}
 {"codec": "cp932", "key": "word:s518:pc17", "line": 6, "pc": 17, "script_id": 518, "source": "word", "translation": "整个人都被绑在椅子上。", "unit": 8}
 {"codec": "cp932", "key": "word:s518:pc19", "line": 7, "pc": 19, "script_id": 518, "source": "word", "translation": "他们一看我醒了，就把我从椅子上解下来，", "unit": 9}
 {"codec": "cp932", "key": "word:s518:pc21", "line": 7, "pc": 21, "script_id": 518, "source": "word", "translation": "让我站起来。", "unit": 10}
@@ -36,7 +36,7 @@
 {"codec": "cp932", "key": "word:s518:pc75", "line": 30, "pc": 75, "script_id": 518, "source": "word", "translation": "我看见了天空。", "unit": 35}
 {"codec": "cp932", "key": "word:s518:pc77", "line": 31, "pc": 77, "script_id": 518, "source": "word", "translation": "这儿是——对了，是天台。", "unit": 36}
 {"codec": "cp932", "key": "word:s518:pc79", "line": 32, "pc": 79, "script_id": 518, "source": "word", "translation": "刚才一直有人按着我的头，逼我仰着脸。现在，那只手总算松开了。", "unit": 37}
-{"codec": "cp932", "key": "word:s518:pc81", "line": 33, "pc": 81, "script_id": 518, "source": "word", "translation": "手枷摘了，腰上的绳子也解了。身上总算没了束缚。", "unit": 38}
+{"codec": "cp932", "key": "word:s518:pc81", "line": 33, "pc": 81, "script_id": 518, "source": "word", "translation": "手铐摘了，腰上的绳子也解了。身上总算没了束缚。", "unit": 38}
 {"codec": "cp932", "key": "word:s518:pc83", "line": 34, "pc": 83, "script_id": 518, "source": "word", "translation": "押送者：“慢慢把头低下来。”", "unit": 39}
 {"codec": "cp932", "key": "word:s518:pc85", "line": 35, "pc": 85, "script_id": 518, "source": "word", "translation": "我慢慢低下头，目光从天空移向天台。", "unit": 40}
 {"codec": "cp932", "key": "word:s518:pc88", "line": 36, "pc": 88, "script_id": 518, "source": "word", "translation": "惠辅：“叶……梨香……”", "unit": 41}

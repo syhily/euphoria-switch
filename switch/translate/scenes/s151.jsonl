@@ -17,9 +17,9 @@
 {"codec": "cp932", "key": "word:s151:pc91", "line": 14, "pc": 91, "script_id": 151, "source": "word", "translation": "都给我们戴上这么合用的东西了，", "unit": 16}
 {"codec": "cp932", "key": "word:s151:pc93", "line": 14, "pc": 93, "script_id": 151, "source": "word", "translation": "哪有不用的道理。", "unit": 17}
 {"codec": "cp932", "key": "word:s151:pc96", "line": 15, "pc": 96, "script_id": 151, "source": "word", "translation": "合成声：“开始读取。”", "unit": 18}
-{"codec": "cp932", "key": "word:s151:pc99", "line": 16, "pc": 99, "script_id": 151, "source": "word", "translation": "合成声：“读取‘解锁者’的体能、精神值。”", "unit": 19}
+{"codec": "cp932", "key": "word:s151:pc99", "line": 16, "pc": 99, "script_id": 151, "source": "word", "translation": "合成声：“读取‘解锁者’的体能值和精神值。”", "unit": 19}
 {"codec": "cp932", "key": "word:s151:pc127", "line": 17, "pc": 127, "script_id": 151, "source": "word", "translation": "应该已经在读了吧……可我一点感觉也没有，实在搞不懂它是怎么读的……", "unit": 20}
-{"codec": "cp932", "key": "word:s151:pc130", "line": 18, "pc": 130, "script_id": 151, "source": "word", "translation": "合成声：“读取‘钥匙孔’的体能、精神值。”", "unit": 21}
+{"codec": "cp932", "key": "word:s151:pc130", "line": 18, "pc": 130, "script_id": 151, "source": "word", "translation": "合成声：“读取‘钥匙孔’的体能值和精神值。”", "unit": 21}
 {"codec": "cp932", "key": "word:s151:pc137", "line": 19, "pc": 137, "script_id": 151, "source": "word", "translation": "合成声：“读取完毕。”", "unit": 22}
 {"codec": "cp932", "key": "word:s151:pc140", "line": 20, "pc": 140, "script_id": 151, "source": "word", "translation": "合成声：“将为‘解锁者’提供钥匙。”", "unit": 23}
 {"codec": "cp932", "key": "word:s151:pc143", "line": 21, "pc": 143, "script_id": 151, "source": "word", "translation": "合成声：“将向房间内所有人显示解锁条件。”", "unit": 24}

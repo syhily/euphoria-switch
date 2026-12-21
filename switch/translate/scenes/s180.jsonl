@@ -7,7 +7,7 @@
 {"codec": "cp932", "key": "word:s180:pc14", "line": 7, "pc": 14, "script_id": 180, "source": "word", "translation": "贴着脸颊的是白色瓷砖。", "unit": 6}
 {"codec": "cp932", "key": "word:s180:pc16", "line": 7, "pc": 16, "script_id": 180, "source": "word", "translation": "白色瓷砖……我正躺在……地板上吗……？", "unit": 7}
 {"codec": "cp932", "key": "word:s180:pc18", "line": 8, "pc": 18, "script_id": 180, "source": "word", "translation": "惠辅：“……”", "unit": 8}
-{"codec": "cp932", "key": "word:s180:pc21", "line": 9, "pc": 21, "script_id": 180, "source": "word", "translation": "这叫什么事儿……现在可不是躺在这儿的时候……吧？", "unit": 9}
+{"codec": "cp932", "key": "word:s180:pc21", "line": 9, "pc": 21, "script_id": 180, "source": "word", "translation": "干什么啊……现在哪有工夫躺在这儿……", "unit": 9}
 {"codec": "cp932", "key": "word:s180:pc23", "line": 10, "pc": 23, "script_id": 180, "source": "word", "translation": "得赶紧起来……可我……为什么……非起来……不可呢——……", "unit": 10}
 {"codec": "cp932", "key": "word:s180:pc25", "line": 11, "pc": 25, "script_id": 180, "source": "word", "translation": "惠辅：“！！！”", "unit": 11}
 {"codec": "cp932", "key": "word:s180:pc31", "line": 12, "pc": 31, "script_id": 180, "source": "word", "translation": "刚一撑起身，浑身一阵剧痛，我忍不住哼了一声。两条腿一点力气也没有。地板滑得跟溜冰场的冰面一样。我硬撑着想跑，结果一头栽倒，脸结结实实撞在了地上。", "unit": 12}
@@ -17,8 +17,8 @@
 {"codec": "cp932", "key": "word:s180:pc39", "line": 16, "pc": 39, "script_id": 180, "source": "word", "translation": "我用还在抽搐的双腿蹬着地往前爬。掌心结着黑色的血块，脱了皮的地方露出鲜红的肉。", "unit": 16}
 {"codec": "cp932", "key": "word:s180:pc41", "line": 17, "pc": 41, "script_id": 180, "source": "word", "translation": "惠辅：“……什么……”", "unit": 17}
 {"codec": "cp932", "key": "word:s180:pc43", "line": 18, "pc": 43, "script_id": 180, "source": "word", "translation": "惠辅：“为什么……为什么啊……”", "unit": 18}
-{"codec": "cp932", "key": "word:s180:pc45", "line": 19, "pc": 45, "script_id": 180, "source": "word", "translation": "我往前爬着，脸上的泪水", "unit": 19}
-{"codec": "cp932", "key": "word:s180:pc47", "line": 19, "pc": 47, "script_id": 180, "source": "word", "translation": "一滴一滴落到地板上。", "unit": 20}
+{"codec": "cp932", "key": "word:s180:pc45", "line": 19, "pc": 45, "script_id": 180, "source": "word", "translation": "我往前爬着，泪水模糊了脸颊，", "unit": 19}
+{"codec": "cp932", "key": "word:s180:pc47", "line": 19, "pc": 47, "script_id": 180, "source": "word", "translation": "一滴滴落在地板上。", "unit": 20}
 {"codec": "cp932", "key": "word:s180:pc49", "line": 20, "pc": 49, "script_id": 180, "source": "word", "translation": "是因为不甘心，因为疼，还是因为别的什么，我也不知道。", "unit": 21}
 {"codec": "cp932", "key": "word:s180:pc51", "line": 21, "pc": 51, "script_id": 180, "source": "word", "translation": "只知道眼泪一个劲地往外涌，怎么也止不住。", "unit": 22}
 {"codec": "cp932", "key": "word:s180:pc54", "line": 22, "pc": 54, "script_id": 180, "source": "word", "translation": "惠辅：“老师……”", "unit": 23}
@@ -29,7 +29,7 @@
 {"codec": "cp932", "key": "word:s180:pc96", "line": 26, "pc": 96, "script_id": 180, "source": "word", "translation": "老师死了，我一点也不高兴。再没什么能让我高兴了……！！", "unit": 28}
 {"codec": "cp932", "key": "word:s180:pc98", "line": 27, "pc": 98, "script_id": 180, "source": "word", "translation": "惠辅：“老师……对不起……老师……我没能……我没能救你……我没做到……”", "unit": 29}
 {"codec": "cp932", "key": "word:s180:pc100", "line": 28, "pc": 100, "script_id": 180, "source": "word", "translation": "就算游戏结束了，我也……再也见不到老师了……老师……老师……", "unit": 30}
-{"codec": "cp932", "key": "word:s180:pc102", "line": 29, "pc": 102, "script_id": 180, "source": "word", "translation": "——……不要放……", "unit": 31}
+{"codec": "cp932", "key": "word:s180:pc102", "line": 29, "pc": 102, "script_id": 180, "source": "word", "translation": "——……别放弃……", "unit": 31}
 {"codec": "cp932", "key": "word:s180:pc104", "line": 30, "pc": 104, "script_id": 180, "source": "word", "translation": "老师在我失去意识前说的那句话，又在耳边响起。", "unit": 32}
 {"codec": "cp932", "key": "word:s180:pc106", "line": 31, "pc": 106, "script_id": 180, "source": "word", "translation": "我抬起头。", "unit": 33}
 {"codec": "cp932", "key": "word:s180:pc108", "line": 32, "pc": 108, "script_id": 180, "source": "word", "translation": "水里的老师真美。", "unit": 34}
@@ -61,9 +61,9 @@
 {"codec": "cp932", "key": "word:s180:pc171", "line": 54, "pc": 171, "script_id": 180, "source": "word", "translation": "没能救出老师，你就想拿这几滴眼泪当免罪符？", "unit": 60}
 {"codec": "cp932", "key": "word:s180:pc173", "line": 55, "pc": 173, "script_id": 180, "source": "word", "translation": "既然一开始就坏了，怎么不干脆坏个彻底，坏到连眼泪都流不出来呢。", "unit": 61}
 {"codec": "cp932", "key": "word:s180:pc176", "line": 56, "pc": 176, "script_id": 180, "source": "word", "translation": "啊，是啊……真的……是啊。", "unit": 62}
-{"codec": "cp932", "key": "word:s180:pc178", "line": 57, "pc": 178, "script_id": 180, "source": "word", "translation": "一边为一个人的死伤心，一边又从那个人的死里尝到快感。", "unit": 63}
+{"codec": "cp932", "key": "word:s180:pc178", "line": 57, "pc": 178, "script_id": 180, "source": "word", "translation": "一边为一条人命哀悼，一边又从她的死中尝到快感。", "unit": 63}
 {"codec": "cp932", "key": "word:s180:pc180", "line": 58, "pc": 180, "script_id": 180, "source": "word", "translation": "老师死了，我明明那么难过。可看着她死去的样子，我又打心底里觉得美。", "unit": 64}
-{"codec": "cp932", "key": "word:s180:pc182", "line": 59, "pc": 182, "script_id": 180, "source": "word", "translation": "我还是那个无可救药的我。忽而装好人，忽而故意把丑态摆给人看，就这么在人与非人的界线上来回徘徊。", "unit": 65}
+{"codec": "cp932", "key": "word:s180:pc182", "line": 59, "pc": 182, "script_id": 180, "source": "word", "translation": "无可救药的我，还是老样子。在做人与做鬼的界线之间，在伪善与自甘堕落之间，来回摇摆。", "unit": 65}
 {"codec": "cp932", "key": "word:s180:pc184", "line": 60, "pc": 184, "script_id": 180, "source": "word", "translation": "……算了。现在想什么都觉得空洞。", "unit": 66}
 {"codec": "cp932", "key": "word:s180:pc186", "line": 61, "pc": 186, "script_id": 180, "source": "word", "translation": "惠辅：“……老师，对不起。”", "unit": 67}
 {"codec": "cp932", "key": "word:s180:pc188", "line": 62, "pc": 188, "script_id": 180, "source": "word", "translation": "我把额头抵在地板上。", "unit": 68}
@@ -77,7 +77,7 @@
 {"codec": "cp932", "key": "word:s180:pc211", "line": 69, "pc": 211, "script_id": 180, "source": "word", "translation": "合成声：“规定时间已结束。”", "unit": 76}
 {"codec": "cp932", "key": "word:s180:pc214", "line": 70, "pc": 214, "script_id": 180, "source": "word", "translation": "合成声：“救出对象：死亡。”", "unit": 77}
 {"codec": "cp932", "key": "word:s180:pc216", "line": 71, "pc": 216, "script_id": 180, "source": "word", "translation": "“声音”语调毫无起伏地报出了这残酷的结果。", "unit": 78}
-{"codec": "cp932", "key": "word:s180:pc219", "line": 72, "pc": 219, "script_id": 180, "source": "word", "translation": "合成声：“很遗憾。请在下个回合继续努力。”", "unit": 79}
+{"codec": "cp932", "key": "word:s180:pc219", "line": 72, "pc": 219, "script_id": 180, "source": "word", "translation": "合成声：“很遗憾。接下来，也请继续努力。”", "unit": 79}
 {"codec": "cp932", "key": "word:s180:pc221", "line": 73, "pc": 221, "script_id": 180, "source": "word", "translation": "这“声音”平板呆滞，听不出一丝感情，我却从中听出了无尽的恶意。", "unit": 80}
 {"codec": "cp932", "key": "word:s180:pc223", "line": 73, "pc": 223, "script_id": 180, "source": "word", "translation": "和先前那机械的“声音”分明不一样了。", "unit": 81}
 {"codec": "cp932", "key": "word:s180:pc226", "line": 74, "pc": 226, "script_id": 180, "source": "word", "translation": "合成声：“转入下一回合。", "unit": 82}

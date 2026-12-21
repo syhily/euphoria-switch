@@ -86,7 +86,7 @@
 {"codec": "cp932", "key": "word:s392:pc302", "line": 81, "pc": 302, "script_id": 392, "source": "word", "translation": "菜月：“总之，电脑那些东西我是弄不来的。拆项圈也好，当黑客也好，可别指望我啊。”", "unit": 85}
 {"codec": "cp932", "key": "word:s392:pc304", "line": 82, "pc": 304, "script_id": 392, "source": "word", "translation": "惠辅：“您也别指望我啊。”", "unit": 86}
 {"codec": "cp932", "key": "word:s392:pc313", "line": 83, "pc": 313, "script_id": 392, "source": "word", "translation": "菜月：“哎呀，你也不行啊。”", "unit": 87}
-{"codec": "cp932", "key": "word:s392:pc315", "line": 84, "pc": 315, "script_id": 392, "source": "word", "translation": "惠辅：“这话谁说都行，您可没资格说我。”", "unit": 88}
+{"codec": "cp932", "key": "word:s392:pc315", "line": 84, "pc": 315, "script_id": 392, "source": "word", "translation": "惠辅：“我还不想被您这么说呢。”", "unit": 88}
 {"codec": "cp932", "key": "word:s392:pc322", "line": 85, "pc": 322, "script_id": 392, "source": "word", "translation": "菜月：“你呀……咦？”", "unit": 89}
 {"codec": "cp932", "key": "word:s392:pc324", "line": 86, "pc": 324, "script_id": 392, "source": "word", "translation": "惠辅：“怎么了？”", "unit": 90}
 {"codec": "cp932", "key": "word:s392:pc326", "line": 87, "pc": 326, "script_id": 392, "source": "word", "translation": "老师的脸色变了。", "unit": 91}
@@ -265,7 +265,7 @@
 {"codec": "cp932", "key": "word:s392:pc808", "line": 240, "pc": 808, "script_id": 392, "source": "word", "translation": "惠辅：“等到了那时候……老师，至少我希望您能原谅我。”", "unit": 264}
 {"codec": "cp932", "key": "word:s392:pc815", "line": 241, "pc": 815, "script_id": 392, "source": "word", "translation": "菜月：“傻孩子。”", "unit": 265}
 {"codec": "cp932", "key": "word:s392:pc817", "line": 242, "pc": 817, "script_id": 392, "source": "word", "translation": "老师轻轻抱住我。我鼻子一酸。亏我还有脸开口求她原谅。真没出息。我怎么还跟个小孩子似的。", "unit": 266}
-{"codec": "cp932", "key": "word:s392:pc823", "line": 243, "pc": 823, "script_id": 392, "source": "word", "translation": "菜月：“老师会原谅你的，帆刈同学也会。一定会的。你只要记住这一点，好吗？”", "unit": 267}
+{"codec": "cp932", "key": "word:s392:pc823", "line": 243, "pc": 823, "script_id": 392, "source": "word", "translation": "菜月：“我和帆刈同学，都会原谅你的。一定会的。你只要记住这一点，好吗？”", "unit": 267}
 {"codec": "cp932", "key": "word:s392:pc825", "line": 244, "pc": 825, "script_id": 392, "source": "word", "translation": "惠辅：“……谢谢您。”", "unit": 268}
 {"codec": "cp932", "key": "word:s392:pc827", "line": 245, "pc": 827, "script_id": 392, "source": "word", "translation": "可我还是怕。她们对我这么温柔，这么信任我，往后哪怕多了一点点失望，一点点轻视，我都害怕。", "unit": 269}
 {"codec": "cp932", "key": "word:s392:pc829", "line": 246, "pc": 829, "script_id": 392, "source": "word", "translation": "我真软弱。又软弱又孩子气，简直没救了。", "unit": 270}

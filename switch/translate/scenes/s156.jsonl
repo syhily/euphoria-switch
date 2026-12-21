@@ -4,7 +4,7 @@
 {"codec": "cp932", "key": "word:s156:pc15", "line": 4, "pc": 15, "script_id": 156, "source": "word", "translation": "又是合欢。", "unit": 3}
 {"codec": "cp932", "key": "word:s156:pc17", "line": 5, "pc": 17, "script_id": 156, "source": "word", "translation": "我完全没察觉到。", "unit": 4}
 {"codec": "cp932", "key": "word:s156:pc19", "line": 6, "pc": 19, "script_id": 156, "source": "word", "translation": "她走过来时怎么一点动静都没有？", "unit": 5}
-{"codec": "cp932", "key": "word:s156:pc21", "line": 7, "pc": 21, "script_id": 156, "source": "word", "translation": "真是神出鬼没……要多难缠有多难缠。", "unit": 6}
+{"codec": "cp932", "key": "word:s156:pc21", "line": 7, "pc": 21, "script_id": 156, "source": "word", "translation": "真是神出鬼没……太难应付了。", "unit": 6}
 {"codec": "cp932", "key": "word:s156:pc27", "line": 8, "pc": 27, "script_id": 156, "source": "word", "translation": "合欢：“哦……”", "unit": 7}
 {"codec": "cp932", "key": "word:s156:pc29", "line": 9, "pc": 29, "script_id": 156, "source": "word", "translation": "合欢朝屋里扫了一圈。", "unit": 8}
 {"codec": "cp932", "key": "word:s156:pc35", "line": 10, "pc": 35, "script_id": 156, "source": "word", "translation": "合欢：“就是这儿吧？安藤同学受刑的地方。”", "unit": 9}
@@ -35,5 +35,5 @@
 {"codec": "cp932", "key": "word:s156:pc162", "line": 32, "pc": 162, "script_id": 156, "source": "word", "translation": "合欢：“呵呵……我会替你保密的。尤其是那孩子……你最不想让她知道，对吧？”", "unit": 34}
 {"codec": "cp932", "key": "word:s156:pc165", "line": 33, "pc": 165, "script_id": 156, "source": "word", "translation": "合欢：“怎么样，我对你好吧？呵呵……嘻嘻……”", "unit": 35}
 {"codec": "cp932", "key": "word:s156:pc168", "line": 34, "pc": 168, "script_id": 156, "source": "word", "translation": "合欢：“谢谢你，让我看了场好戏。”", "unit": 36}
-{"codec": "cp932", "key": "word:s156:pc170", "line": 35, "pc": 170, "script_id": 156, "source": "word", "translation": "这家伙……！！她惹人火大，简直跟呼吸一样自然……！！", "unit": 37}
+{"codec": "cp932", "key": "word:s156:pc170", "line": 35, "pc": 170, "script_id": 156, "source": "word", "translation": "这家伙……！！她故意惹人生气，简直跟呼吸一样自然……！！", "unit": 37}
 {"codec": "cp932", "key": "word:s156:pc176", "line": 36, "pc": 176, "script_id": 156, "source": "word", "translation": "合欢：“不过……刚才那个‘愿望’，你没帮我实现。那我换个‘愿望’，总可以吧？……呵呵。”", "unit": 38}

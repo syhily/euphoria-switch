@@ -4,7 +4,7 @@
 {"codec": "cp932", "key": "word:s149:pc10", "line": 4, "pc": 10, "script_id": 149, "source": "word", "translation": "我也不例外。", "unit": 3}
 {"codec": "cp932", "key": "word:s149:pc12", "line": 4, "pc": 12, "script_id": 149, "source": "word", "translation": "拳头不知不觉攥得更紧了。", "unit": 4}
 {"codec": "cp932", "key": "word:s149:pc14", "line": 5, "pc": 14, "script_id": 149, "source": "word", "translation": "广播来得突然，", "unit": 5}
-{"codec": "cp932", "key": "word:s149:pc16", "line": 5, "pc": 16, "script_id": 149, "source": "word", "translation": "语调却一如既往地平板。游戏就这么继续了下去。", "unit": 6}
+{"codec": "cp932", "key": "word:s149:pc16", "line": 5, "pc": 16, "script_id": 149, "source": "word", "translation": "游戏却还在按原样推进。", "unit": 6}
 {"codec": "cp932", "key": "word:s149:pc19", "line": 6, "pc": 19, "script_id": 149, "source": "word", "translation": "合成声：“下面确认现状。”", "unit": 7}
 {"codec": "cp932", "key": "word:s149:pc22", "line": 7, "pc": 22, "script_id": 149, "source": "word", "translation": "合成声：“玩家总数：六。”", "unit": 8}
 {"codec": "cp932", "key": "word:s149:pc24", "line": 8, "pc": 24, "script_id": 149, "source": "word", "translation": "就好像从来没有班长这个人一样，", "unit": 9}
@@ -72,7 +72,7 @@
 {"codec": "cp932", "key": "word:s149:pc331", "line": 58, "pc": 331, "script_id": 149, "source": "word", "translation": "游戏结束=死", "unit": 71}
 {"codec": "cp932", "key": "word:s149:pc333", "line": 58, "pc": 333, "script_id": 149, "source": "word", "translation": "合欢说得没错。", "unit": 72}
 {"codec": "cp932", "key": "word:s149:pc335", "line": 59, "pc": 335, "script_id": 149, "source": "word", "translation": "不管是我不肯选，还是选中的人不肯答应，", "unit": 73}
-{"codec": "cp932", "key": "word:s149:pc337", "line": 59, "pc": 337, "script_id": 149, "source": "word", "translation": "拒绝的那个人也好，其他人也好，全都得死。", "unit": 74}
+{"codec": "cp932", "key": "word:s149:pc337", "line": 59, "pc": 337, "script_id": 149, "source": "word", "translation": "到头来，连同拒绝的人在内，所有人都得死。", "unit": 74}
 {"codec": "cp932", "key": "word:s149:pc339", "line": 60, "pc": 339, "script_id": 149, "source": "word", "translation": "像班长那样？还是死得更惨？", "unit": 75}
 {"codec": "cp932", "key": "word:s149:pc341", "line": 60, "pc": 341, "script_id": 149, "source": "word", "translation": "怎么死，我不知道。可有一点错不了。", "unit": 76}
 {"codec": "cp932", "key": "word:s149:pc343", "line": 61, "pc": 343, "script_id": 149, "source": "word", "translation": "我们一定会死。", "unit": 77}
@@ -107,7 +107,7 @@
 {"codec": "cp932", "key": "word:s149:pc448", "line": 86, "pc": 448, "script_id": 149, "source": "word", "translation": "嗯，也是。", "unit": 106}
 {"codec": "cp932", "key": "word:s149:pc450", "line": 87, "pc": 450, "script_id": 149, "source": "word", "translation": "可都到这个节骨眼上了，", "unit": 107}
 {"codec": "cp932", "key": "word:s149:pc452", "line": 87, "pc": 452, "script_id": 149, "source": "word", "translation": "我居然还等着你开口……", "unit": 108}
-{"codec": "cp932", "key": "word:s149:pc454", "line": 88, "pc": 454, "script_id": 149, "source": "word", "translation": "说到底，我还是想依赖你。", "unit": 109}
+{"codec": "cp932", "key": "word:s149:pc454", "line": 88, "pc": 454, "script_id": 149, "source": "word", "translation": "说穿了，不过是自己心存侥幸罢了。", "unit": 109}
 {"codec": "cp932", "key": "word:s149:pc456", "line": 89, "pc": 456, "script_id": 149, "source": "word", "translation": "能晚一点再选，哪怕就一会儿也好。", "unit": 110}
 {"codec": "cp932", "key": "word:s149:pc458", "line": 90, "pc": 458, "script_id": 149, "source": "word", "translation": "明知道这么拖下去，连我自己在内，", "unit": 111}
 {"codec": "cp932", "key": "word:s149:pc460", "line": 90, "pc": 460, "script_id": 149, "source": "word", "translation": "所有人都会有性命之忧，我却还是——", "unit": 112}

@@ -1,5 +1,5 @@
 {"codec": "cp932", "key": "word:s152:pc2", "line": 1, "pc": 2, "script_id": 152, "source": "word", "translation": "走出房间。", "unit": 0}
-{"codec": "cp932", "key": "word:s152:pc4", "line": 2, "pc": 4, "script_id": 152, "source": "word", "translation": "我感觉留在主房间的人都在往这边看。我装作没注意，把那些目光抛到脑后。", "unit": 1}
+{"codec": "cp932", "key": "word:s152:pc4", "line": 2, "pc": 4, "script_id": 152, "source": "word", "translation": "留在主房间的人好像都在往这边看。我装作没察觉，不去理会那些目光。", "unit": 1}
 {"codec": "cp932", "key": "word:s152:pc6", "line": 3, "pc": 6, "script_id": 152, "source": "word", "translation": "我找了找通往出口的门。", "unit": 2}
 {"codec": "cp932", "key": "word:s152:pc8", "line": 4, "pc": 8, "script_id": 152, "source": "word", "translation": "……“声音”所说的指定位置在哪里？", "unit": 3}
 {"codec": "cp932", "key": "word:s152:pc10", "line": 5, "pc": 10, "script_id": 152, "source": "word", "translation": "每扇门看上去都一个样。", "unit": 4}
@@ -13,7 +13,7 @@
 {"codec": "cp932", "key": "word:s152:pc27", "line": 11, "pc": 27, "script_id": 152, "source": "word", "translation": "“声音”响了。", "unit": 12}
 {"codec": "cp932", "key": "word:s152:pc30", "line": 12, "pc": 30, "script_id": 152, "source": "word", "translation": "门上的指示灯不再闪烁，绿灯常亮。", "unit": 13}
 {"codec": "cp932", "key": "word:s152:pc32", "line": 13, "pc": 32, "script_id": 152, "source": "word", "translation": "门就这么开了。", "unit": 14}
-{"codec": "cp932", "key": "word:s152:pc34", "line": 14, "pc": 34, "script_id": 152, "source": "word", "translation": "身后不知是谁松了口气。", "unit": 15}
+{"codec": "cp932", "key": "word:s152:pc34", "line": 14, "pc": 34, "script_id": 152, "source": "word", "translation": "不知是谁从背后发出了一声如释重负的呼气声。", "unit": 15}
 {"codec": "cp932", "key": "word:s152:pc36", "line": 15, "pc": 36, "script_id": 152, "source": "word", "translation": "……这下可以确定了。游戏确实会按“声音”说的那样进行。", "unit": 16}
 {"codec": "cp932", "key": "word:s152:pc38", "line": 16, "pc": 38, "script_id": 152, "source": "word", "translation": "望着打开的第一扇隔断门，我也悄悄松了口气，没让任何人听见。", "unit": 17}
 {"codec": "cp932", "key": "word:s152:pc42", "line": 17, "pc": 42, "script_id": 152, "source": "word", "translation": "合成声：“第一回合结束。”", "unit": 18}

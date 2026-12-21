@@ -135,7 +135,7 @@
 {"codec": "cp932", "key": "word:s246:pc372", "line": 120, "pc": 372, "script_id": 246, "source": "word", "translation": "叶：“……”", "unit": 134}
 {"codec": "cp932", "key": "word:s246:pc378", "line": 121, "pc": 378, "script_id": 246, "source": "word", "translation": "叶：“不，让我说完。”", "unit": 135}
 {"codec": "cp932", "key": "word:s246:pc380", "line": 122, "pc": 380, "script_id": 246, "source": "word", "translation": "惠辅：“不行。”", "unit": 136}
-{"codec": "cp932", "key": "word:s246:pc386", "line": 123, "pc": 386, "script_id": 246, "source": "word", "translation": "叶：“不，我要说。”", "unit": 137}
+{"codec": "cp932", "key": "word:s246:pc386", "line": 123, "pc": 386, "script_id": 246, "source": "word", "translation": "叶：“不行。”", "unit": 137}
 {"codec": "cp932", "key": "word:s246:pc388", "line": 124, "pc": 388, "script_id": 246, "source": "word", "translation": "惠辅：“求你了，别说。”", "unit": 138}
 {"codec": "cp932", "key": "word:s246:pc394", "line": 125, "pc": 394, "script_id": 246, "source": "word", "translation": "叶：“我要说。”", "unit": 139}
 {"codec": "cp932", "key": "word:s246:pc396", "line": 126, "pc": 396, "script_id": 246, "source": "word", "translation": "惠辅：“叶！”", "unit": 140}

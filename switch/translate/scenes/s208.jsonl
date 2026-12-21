@@ -5,7 +5,7 @@
 {"codec": "cp932", "key": "word:s208:pc9", "line": 3, "pc": 9, "script_id": 208, "source": "word", "translation": "……好累。", "unit": 4}
 {"codec": "cp932", "key": "word:s208:pc11", "line": 4, "pc": 11, "script_id": 208, "source": "word", "translation": "我走到中央的监视装置前，", "unit": 5}
 {"codec": "cp932", "key": "word:s208:pc13", "line": 4, "pc": 13, "script_id": 208, "source": "word", "translation": "打开规则界面。", "unit": 6}
-{"codec": "cp932", "key": "word:s208:pc21", "line": 5, "pc": 21, "script_id": 208, "source": "word", "translation": "我又看了看游戏要到第几回合才结束。", "unit": 7}
+{"codec": "cp932", "key": "word:s208:pc21", "line": 5, "pc": 21, "script_id": 208, "source": "word", "translation": "我想再确认一遍，这场游戏到底打到第几回合结束。", "unit": 7}
 {"codec": "cp932", "key": "word:s208:pc23", "line": 6, "pc": 23, "script_id": 208, "source": "word", "translation": "游戏一共几个回合，我当然记得。", "unit": 8}
 {"codec": "cp932", "key": "word:s208:pc25", "line": 6, "pc": 25, "script_id": 208, "source": "word", "translation": "可我还是想对着屏幕再确认一遍。", "unit": 9}
 {"codec": "cp932", "key": "word:s208:pc27", "line": 7, "pc": 27, "script_id": 208, "source": "word", "translation": "总共五回合。", "unit": 10}
@@ -39,8 +39,8 @@
 {"codec": "cp932", "key": "word:s208:pc89", "line": 32, "pc": 89, "script_id": 208, "source": "word", "translation": "莳羽正一脸高兴地朝合欢跑去。", "unit": 38}
 {"codec": "cp932", "key": "word:s208:pc104", "line": 33, "pc": 104, "script_id": 208, "source": "word", "translation": "梨香：“合欢学姐，真的真的辛苦啦！没事吧？”", "unit": 39}
 {"codec": "cp932", "key": "word:s208:pc106", "line": 34, "pc": 106, "script_id": 208, "source": "word", "translation": "……还真有点意外。", "unit": 40}
-{"codec": "cp932", "key": "word:s208:pc108", "line": 35, "pc": 108, "script_id": 208, "source": "word", "translation": "莳羽……之前明明那么怕合欢，", "unit": 41}
-{"codec": "cp932", "key": "word:s208:pc110", "line": 35, "pc": 110, "script_id": 208, "source": "word", "translation": "怎么突然就这么亲了？", "unit": 42}
+{"codec": "cp932", "key": "word:s208:pc108", "line": 35, "pc": 108, "script_id": 208, "source": "word", "translation": "莳羽明明先前那么怕合欢，", "unit": 41}
+{"codec": "cp932", "key": "word:s208:pc110", "line": 35, "pc": 110, "script_id": 208, "source": "word", "translation": "怎么一下子就黏上她了？", "unit": 42}
 {"codec": "cp932", "key": "word:s208:pc112", "line": 36, "pc": 112, "script_id": 208, "source": "word", "translation": "昨晚在 VIP 室里，是不是发生了什么事，才让莳羽这么黏合欢？", "unit": 43}
 {"codec": "cp932", "key": "word:s208:pc115", "line": 37, "pc": 115, "script_id": 208, "source": "word", "translation": "合欢：“没事呀。他对我可温柔了。”", "unit": 44}
 {"codec": "cp932", "key": "word:s208:pc121", "line": 38, "pc": 121, "script_id": 208, "source": "word", "translation": "梨香：“诶！是、是吗……梨香倒觉得有点……”", "unit": 45}
@@ -82,7 +82,7 @@
 {"codec": "cp932", "key": "word:s208:pc273", "line": 73, "pc": 273, "script_id": 208, "source": "word", "translation": "惠辅：“谁迷上你了？”", "unit": 81}
 {"codec": "cp932", "key": "word:s208:pc279", "line": 74, "pc": 279, "script_id": 208, "source": "word", "translation": "合欢：“哎呀，不是吗？”", "unit": 82}
 {"codec": "cp932", "key": "word:s208:pc281", "line": 75, "pc": 281, "script_id": 208, "source": "word", "translation": "惠辅：“不是。”", "unit": 83}
-{"codec": "cp932", "key": "word:s208:pc287", "line": 76, "pc": 287, "script_id": 208, "source": "word", "translation": "合欢：“真薄情呢，明明抱我的时候那么热情。你那样毫不犹豫地抱我，我也很喜——”", "unit": 84}
+{"codec": "cp932", "key": "word:s208:pc287", "line": 76, "pc": 287, "script_id": 208, "source": "word", "translation": "合欢：“真薄情呀。刚才抱我的时候那么热情。我明明那么喜欢你这样毫不犹豫地抱我——”", "unit": 84}
 {"codec": "cp932", "key": "word:s208:pc289", "line": 77, "pc": 289, "script_id": 208, "source": "word", "translation": "惠辅：“那是为了通关！要不然，谁会对你这种人——！！”", "unit": 85}
 {"codec": "cp932", "key": "word:s208:pc296", "line": 78, "pc": 296, "script_id": 208, "source": "word", "translation": "我赶紧闭嘴。晚了。", "unit": 86}
 {"codec": "cp932", "key": "word:s208:pc298", "line": 78, "pc": 298, "script_id": 208, "source": "word", "translation": "话已经说得差不多了。", "unit": 87}
@@ -130,7 +130,7 @@
 {"codec": "cp932", "key": "word:s208:pc429", "line": 116, "pc": 429, "script_id": 208, "source": "word", "translation": "合欢朝我伸出手。", "unit": 129}
 {"codec": "cp932", "key": "word:s208:pc431", "line": 117, "pc": 431, "script_id": 208, "source": "word", "translation": "我一把甩开她的手。她却一点也不怯。", "unit": 130}
 {"codec": "cp932", "key": "word:s208:pc433", "line": 118, "pc": 433, "script_id": 208, "source": "word", "translation": "她反倒笑得更迷人了，轻声细语，甜得像要把我的魂勾走。", "unit": 131}
-{"codec": "cp932", "key": "word:s208:pc436", "line": 119, "pc": 436, "script_id": 208, "source": "word", "translation": "合欢：“我能给你的快乐，过去那种日子怎么比得上呢？”", "unit": 132}
+{"codec": "cp932", "key": "word:s208:pc436", "line": 119, "pc": 436, "script_id": 208, "source": "word", "translation": "合欢：“我能给你的快乐，什么日常都比不上，浓得化不开。”", "unit": 132}
 {"codec": "cp932", "key": "word:s208:pc438", "line": 120, "pc": 438, "script_id": 208, "source": "word", "translation": "那声音像一团浓雾，缠着我的思绪不放。我快被她迷住了。", "unit": 133}
 {"codec": "cp932", "key": "word:s208:pc440", "line": 121, "pc": 440, "script_id": 208, "source": "word", "translation": "不，不行。别让她迷了心窍。合欢说的那些，我一样也不想要。", "unit": 134}
 {"codec": "cp932", "key": "word:s208:pc442", "line": 122, "pc": 442, "script_id": 208, "source": "word", "translation": "惠辅：“我不要。”", "unit": 135}
