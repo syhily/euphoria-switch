@@ -82,7 +82,9 @@ creation error; pipeline-creation and uncaptured wgpu errors are written to
 ## Container
 
 `tools/build/Dockerfile` extends `devkitpro/devkita64:20260219`, installs
-`deko3d`, builds `hacBrewPack` at `HACBREWPACK_COMMIT`, and installs the pinned nightly with `rust-src`.
+`deko3d`, host `libfreetype-dev`/`pkg-config` (needed when host-side build helpers such as
+`pack-translation` link `freetype-sys` during `build.sh`), builds `hacBrewPack` at `HACBREWPACK_COMMIT`, and
+installs the pinned nightly with `rust-src`.
 `docker-build.sh` mounts the repository at `/work`, keeps the cargo registry cache in
 `target/cargo-home`, and passes `SWITCH_KEYSET` read-only at `/run/euphoria-switch/prod.keys`. The build
 image contains no shader compiler; shader regeneration uses the separate `tools/uam/Dockerfile` image.
