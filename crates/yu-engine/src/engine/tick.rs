@@ -151,12 +151,12 @@ impl Engine {
         let Some(vm) = self.vm.as_mut() else {
             return;
         };
-        let layer = vm.text_layer_id().to_vec();
+        let layer = vm.text_layer_id();
         let size = self.state.as_ref().and_then(|state| {
             if layer.is_empty() {
                 None
             } else {
-                state.borrow().text_layer_surface(&layer)
+                state.borrow().text_layer_surface(layer)
             }
         });
         vm.set_text_window(size);
@@ -214,7 +214,6 @@ impl Engine {
             if self.sound_diags.len() > SOUND_DIAG_CAP {
                 let drop = self.sound_diags.len() / 2;
                 self.sound_diags.drain(..drop);
-                self.sound_diags_dropped += drop as u64;
             }
         }
         sound_stats
@@ -336,7 +335,6 @@ impl Engine {
         if let Some(bridge) = &self.capture_bridge {
             bridge.set_last_screen(Some(Arc::clone(surface)));
         }
-        let capture_started = Instant::now();
         if let Some(bridge) = &self.capture_bridge {
             let fresh = bridge.0.borrow_mut().observe(frame);
             if !fresh.is_empty() {
@@ -361,6 +359,5 @@ impl Engine {
                 }
             }
         }
-        self.last_capture_ms = capture_started.elapsed().as_secs_f64() * 1000.0;
     }
 }

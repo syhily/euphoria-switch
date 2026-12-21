@@ -156,7 +156,6 @@ impl SoundState {
     ) {
         if let Some(hit) = self.pcm_cache.get(&key) {
             let pcm = Arc::clone(hit);
-            self.pcm_cache_hits = self.pcm_cache_hits.saturating_add(1);
             install_stream(layer, Stream::pcm(key, pcm, Arc::clone(&self.stream_counters)));
             return;
         }

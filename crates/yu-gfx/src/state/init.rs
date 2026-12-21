@@ -102,7 +102,6 @@ impl GfxState {
             layer_tail: rustc_hash::FxHashMap::default(),
             chain_diag_budget: 8,
             copy_log_dropped: 0,
-            image_log_dropped: 0,
             diags: BTreeMap::new(),
             last_diag_key: None,
             script_labels: rustc_hash::FxHashMap::default(),

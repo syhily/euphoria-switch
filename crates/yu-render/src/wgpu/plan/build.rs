@@ -124,7 +124,6 @@ pub(crate) fn plan(input: PlanInput<'_>) -> Result<(FramePlan, RenderReport, Ren
     let plan_layers: &[Rc<Layer>] = frame.active_layers.as_deref().unwrap_or(frame.layers.as_slice());
     let live_ids: rustc_hash::FxHashSet<&LayerId> = frame.layers.iter().map(|layer| &layer.id).collect();
     {
-        targets.prune_composites(&live_ids, pipelines);
         let mut live_offscreen: BTreeSet<LayerId> = frame
             .passes
             .iter()

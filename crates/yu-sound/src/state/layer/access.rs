@@ -19,7 +19,6 @@ impl Layer {
             paused: false,
             loop_setting: 0,
             loop_count: 0,
-            fade_ms: 0,
             start_ms: 0,
             restart_ms: 0,
             end_ms: 0,

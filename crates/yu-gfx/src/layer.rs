@@ -104,6 +104,14 @@ impl Default for Layer {
 }
 
 impl Layer {
+    pub(crate) fn set_extra(&mut self, key: &str, value: EngineValue) {
+        if let Some(slot) = self.extra.get_mut(key) {
+            *slot = value;
+        } else {
+            self.extra.insert(std::rc::Rc::from(key), value);
+        }
+    }
+
     pub fn set_pending_alpha(&mut self, value: i64, relative: bool) {
         let base = if relative { i64::from(self.alpha) } else { 0 };
         self.pending_alpha = base.saturating_add(value).clamp(0, 256) as i16;
@@ -256,10 +264,6 @@ pub struct MovieState {
 
 pub fn fixed_pipeline_alpha(a: i16) -> f64 {
     f64::from(crate::surface::composite::layer_alpha(a)) / 255.0
-}
-
-pub fn shader_alpha(a: i16) -> f64 {
-    f64::from(a) / 256.0
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

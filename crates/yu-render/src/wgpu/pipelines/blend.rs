@@ -1,53 +1,14 @@
 use yu_diag::Diag;
-use yu_gfx::BlendMode;
 
 use crate::wgpu::device::GpuContext;
 use crate::wgpu::device::code;
 use crate::wgpu::pipelines::ParamKind;
 use crate::wgpu::pipelines::PipelineCache;
 use crate::wgpu::pipelines::TARGET_FORMAT;
-use crate::wgpu::pipelines::blend_state;
 use crate::wgpu::pipelines::create_uniform_buffer;
 use crate::wgpu::pipelines::layout::primitive_state;
-use crate::wgpu::pipelines::layout::vertex_state;
 
 impl PipelineCache {
-    pub fn ensure_psc_pipeline(&mut self, ctx: &GpuContext, mode: BlendMode) -> Result<bool, Diag> {
-        if self.transition_psc_pipelines.contains_key(&mode) {
-            return Ok(true);
-        }
-        let Some(blend) = blend_state(mode) else {
-            return Ok(false);
-        };
-        let shader = &self.transition_psc_shader;
-        let label = format!("yu-backend-wgpu transition psC {}", mode.name());
-        let pipeline = ctx.checked(code::TARGET, "transition pipeline", || {
-            ctx.device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-                multiview_mask: None,
-                label: Some(&label),
-                layout: Some(&self.transition_pipeline_layout),
-                vertex: vertex_state(shader),
-                primitive: primitive_state(),
-                depth_stencil: None,
-                multisample: wgpu::MultisampleState::default(),
-                fragment: Some(wgpu::FragmentState {
-                    module: shader,
-                    entry_point: Some("fs_main"),
-                    compilation_options: wgpu::PipelineCompilationOptions::default(),
-                    targets: &[Some(wgpu::ColorTargetState {
-                        format: TARGET_FORMAT,
-                        blend: Some(blend),
-                        write_mask: wgpu::ColorWrites::ALL,
-                    })],
-                }),
-                cache: None,
-            })
-        })?;
-        self.transition_psc_pipelines.insert(mode, pipeline);
-        self.total_pipelines_created += 1;
-        Ok(true)
-    }
-
     pub fn ensure_lerp_pipeline(&mut self, ctx: &GpuContext) -> Result<(), Diag> {
         if self.lerp_pipeline.is_some() {
             return Ok(());

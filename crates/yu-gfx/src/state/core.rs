@@ -102,7 +102,6 @@ pub struct GfxState {
     pub(super) chain_diag_budget: u8,
 
     pub(super) copy_log_dropped: u64,
-    pub(super) image_log_dropped: u64,
 
     pub diags: BTreeMap<std::rc::Rc<(String, String, String)>, error::FrameDiag>,
 
@@ -195,9 +194,6 @@ pub struct GfxState {
 }
 
 impl GfxState {
-    pub fn config(&self) -> &GfxConfig {
-        &self.config
-    }
     pub fn set_viewport(&mut self, viewport: Viewport) {
         self.invalidate_frame();
         self.config.viewport = viewport;

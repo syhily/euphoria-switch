@@ -7,7 +7,6 @@ mod stack;
 mod step;
 
 pub use decode::decode;
-pub use decode::decode_pooled;
 pub use decode::decode_self_delimited;
 pub use decode::decode_string_literal;
 pub use decode::decode_string_literal_with;

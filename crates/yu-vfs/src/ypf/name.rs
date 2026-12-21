@@ -17,10 +17,6 @@ pub(super) const NAME_LEN_SWAPS: [(u8, u8); 12] = [
 
 pub const NAME_LEN_TABLE: [u8; 256] = build_table(&NAME_LEN_SWAPS);
 
-pub fn name_len_table() -> &'static [u8; 256] {
-    &NAME_LEN_TABLE
-}
-
 pub fn name_len_from_code(len_enc: u8) -> u8 {
     NAME_LEN_TABLE[0xffu8.wrapping_sub(len_enc) as usize]
 }

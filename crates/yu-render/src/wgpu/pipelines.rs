@@ -126,14 +126,8 @@ pub struct PipelineCache {
     shader: wgpu::ShaderModule,
     samplers: [wgpu::Sampler; 2],
     pipelines: BTreeMap<(BlendMode, bool), wgpu::RenderPipeline>,
-    normal_pixel_pipeline: Option<wgpu::RenderPipeline>,
     bind_groups: BoundedGroupCache<(u64, FilterKind)>,
     param_groups: ParamGroupCache,
-
-    transition_pipeline_layout: wgpu::PipelineLayout,
-
-    transition_psc_shader: wgpu::ShaderModule,
-    transition_psc_pipelines: BTreeMap<BlendMode, wgpu::RenderPipeline>,
 
     scale_layout: wgpu::BindGroupLayout,
     scale_pipeline_layout: wgpu::PipelineLayout,
@@ -146,8 +140,6 @@ pub struct PipelineCache {
     paint_pipeline_layout: wgpu::PipelineLayout,
     paint_shader: wgpu::ShaderModule,
     paint_pipelines: [Option<wgpu::RenderPipeline>; 2],
-
-    merge_pipelines: [Option<wgpu::RenderPipeline>; 2],
 
     lerp_shader: wgpu::ShaderModule,
     lerp_layout: wgpu::BindGroupLayout,

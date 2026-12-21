@@ -122,11 +122,6 @@ impl Vm {
     }
 
     #[must_use]
-    pub fn last_text_lines(&self) -> usize {
-        self.last_text_lines
-    }
-
-    #[must_use]
     pub fn live_tasks(&self) -> usize {
         self.scheduler.live_tasks()
     }

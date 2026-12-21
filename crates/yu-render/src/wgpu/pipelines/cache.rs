@@ -18,12 +18,8 @@ impl PipelineCache {
         self.bind_groups.get(&(texture_id, filter))
     }
 
-    pub fn normal_pixel_pipeline(&self) -> Option<&wgpu::RenderPipeline> {
-        self.normal_pixel_pipeline.as_ref()
-    }
-
     pub fn ensure_pipeline(&mut self, ctx: &GpuContext, mode: BlendMode, opaque_tex: bool) -> Result<bool, Diag> {
-        self.ensure_pipeline_inner(ctx, mode, opaque_tex, None)
+        self.ensure_pipeline_inner(ctx, mode, opaque_tex)
     }
 
     pub fn forget_texture(&mut self, texture_id: u64) {

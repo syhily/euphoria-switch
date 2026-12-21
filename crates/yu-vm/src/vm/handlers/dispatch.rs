@@ -141,7 +141,6 @@ impl Vm {
             HandlerKind::Noop => Ok(StepOutcome::Continue),
 
             HandlerKind::ScriptError => {
-                self.note_script_slot();
                 if !self.script_error_reported() {
                     self.mark_script_error_reported();
                     self.report(diag::recoverable(

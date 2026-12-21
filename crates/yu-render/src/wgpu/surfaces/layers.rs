@@ -25,7 +25,6 @@ pub struct LayerSurfaces {
     pub(super) frame: u64,
     pub(super) next_revision: u64,
     pub(super) pooled_bytes: usize,
-    pub(super) dropped_pooled: u64,
     pub(super) stats: SurfaceStats,
     pub(super) diffusion_blocks: u32,
 }
@@ -48,7 +47,6 @@ impl LayerSurfaces {
             frame: 0,
             next_revision: 1,
             pooled_bytes: 0,
-            dropped_pooled: 0,
             stats: SurfaceStats::default(),
             diffusion_blocks: 0,
         }
@@ -127,9 +125,7 @@ impl LayerSurfaces {
     pub fn total_bytes(&self) -> usize {
         self.live_bytes() + self.pooled_bytes + self.pending_bytes
     }
-    pub fn dropped_pooled(&self) -> u64 {
-        self.dropped_pooled
-    }
+
     pub fn compose_uv(inner: [f32; 4], outer: [f32; 4]) -> [f32; 4] {
         [
             inner[0] + outer[0] * (inner[2] - inner[0]),

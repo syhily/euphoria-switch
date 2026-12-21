@@ -148,10 +148,6 @@ impl Diag {
         }))
     }
 
-    pub fn from_fields(fields: DiagFields) -> Self {
-        Self(Box::new(fields))
-    }
-
     pub fn fatal(code: &'static str, boundary: Boundary) -> Self {
         Self::new(code, Severity::Fatal, boundary)
     }

@@ -1,5 +1,3 @@
-use std::path::Path;
-
 use yu_format::Codec;
 
 use crate::Failure;
@@ -55,29 +53,6 @@ pub(super) fn strip_terminator(content: &[u8]) -> &[u8] {
         }
     }
     content
-}
-
-pub fn is_helper_exe(path: &Path) -> bool {
-    let Some(stem) = path.file_stem().and_then(|stem| stem.to_str()) else {
-        return false;
-    };
-    matches!(
-        stem.to_ascii_lowercase().as_str(),
-        "inst"
-            | "install"
-            | "setup"
-            | "uninst"
-            | "uninstall"
-            | "settings"
-            | "setting"
-            | "ysicon"
-            | "yu-cli"
-            | "yu-serve"
-            | "yu-engine"
-            | "游戏设置"
-            | "エンジン設定"
-            | "セーブファイル設定"
-    )
 }
 
 #[derive(Clone, Copy, Default)]

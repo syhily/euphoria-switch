@@ -12,7 +12,6 @@ pub use detect::detect_patch_font_in;
 pub use hooks::HookFont;
 pub use hooks::parse_hook_font;
 pub use literals::LiteralScore;
-pub use literals::is_helper_exe;
 pub use literals::lead_table;
 pub use literals::script_id_of_name;
 pub use literals::static_codec_in_bytes;

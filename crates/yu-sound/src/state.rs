@@ -43,7 +43,6 @@ pub struct SoundState {
 
     pub(super) resolve_cache_hits: u64,
 
-    pub(super) pcm_cache_hits: u64,
     pub(super) clock_ms: i64,
 
     pub(super) external_clock: bool,
@@ -91,7 +90,6 @@ impl SoundState {
             pcm_cache_bytes: 0,
             resolve_cache: BTreeMap::new(),
             resolve_cache_hits: 0,
-            pcm_cache_hits: 0,
             clock_ms: 0,
             external_clock: false,
             async_decode: false,
@@ -113,9 +111,7 @@ impl SoundState {
             self.resolve_cache.clear();
         }
     }
-    pub fn layers_len(&self) -> usize {
-        self.layers.len()
-    }
+
     pub fn layer(&self, id: &[u8]) -> Option<&Layer> {
         let key = crate::path::normalize(id)?.key;
         self.layers.get(&key)

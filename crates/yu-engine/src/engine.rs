@@ -24,10 +24,6 @@ pub struct Engine {
 
     pub(crate) sound_diags: Vec<yu_diag::Diag>,
 
-    pub(crate) sound_diags_dropped: u64,
-
-    pub(crate) drained_diags: u64,
-
     pub(crate) frame_diag_totals: BTreeMap<(String, String, String), FrameDiagTotal>,
 
     pub(crate) audio: Option<Box<dyn AudioOut>>,
@@ -78,8 +74,6 @@ pub struct Engine {
     pub(crate) last_report: FrameReport,
     pub(crate) last_render: Option<Arc<RenderReport>>,
 
-    pub(crate) last_capture_ms: f64,
-
     pub(crate) last_frame_build_ms: f64,
 
     pub(crate) last_preload_ms: f64,
@@ -87,7 +81,6 @@ pub struct Engine {
     pub(crate) last_preload_errors: u64,
     pub(crate) tick_history: VecDeque<f64>,
     pub(crate) render_history: VecDeque<f64>,
-    pub(crate) boot_ms: f64,
     pub(crate) events_drained: u64,
 
     pub(crate) command_trace: Option<TraceSink>,
@@ -151,7 +144,6 @@ use options::Renderer;
 pub use options::TraceConfig;
 pub use options::WaitingTask;
 pub use options::connect_command_text;
-pub use options::frame_total_to_diag;
 pub use options::text_paint;
 
 mod clock;

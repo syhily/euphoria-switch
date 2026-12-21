@@ -27,10 +27,6 @@ impl SoundState {
         stats
     }
 
-    pub fn pcm_cache_hits(&self) -> u64 {
-        self.pcm_cache_hits
-    }
-
     pub fn prewarm_file(&mut self, file: &[u8]) -> Option<PrewarmedStream> {
         let mut layer = Layer::new();
         if self.load_file(&mut layer, file) != LoadOutcome::Loaded {

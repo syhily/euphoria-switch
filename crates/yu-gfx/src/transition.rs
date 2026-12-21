@@ -38,8 +38,4 @@ pub struct TransitionDraw {
     pub mask_transform: MaskTransform,
 }
 
-impl TransitionDraw {
-    pub fn complete(&self) -> bool {
-        self.t >= 256
-    }
-}
+impl TransitionDraw {}

@@ -15,10 +15,6 @@ use crate::engine::boot::boot;
 use crate::engine::connect_command_text;
 
 impl Engine {
-    pub fn main_finished(&self) -> bool {
-        self.main_finished
-    }
-
     #[must_use]
     pub fn live_tasks(&self) -> usize {
         self.vm.as_ref().map_or(0, Vm::live_tasks)
@@ -148,10 +144,6 @@ impl Engine {
         self.vm.as_ref().map(|vm| (vm.text_bytes().to_vec(), vm.text_flags()))
     }
 
-    pub fn sound_diags_dropped(&self) -> u64 {
-        self.sound_diags_dropped
-    }
-
     pub fn restart(&mut self) -> CliResult<()> {
         self.vm = None;
         self.state = None;
@@ -170,7 +162,6 @@ impl Engine {
         self.last_surface = None;
         self.last_report = FrameReport::empty(0);
         self.last_render = None;
-        self.last_capture_ms = 0.0;
         self.last_frame_build_ms = 0.0;
         self.last_preload_ms = 0.0;
         self.last_preload_assets = 0;
@@ -181,13 +172,10 @@ impl Engine {
         self.render_history.clear();
         self.events_drained = 0;
         self.sound_diags.clear();
-        self.sound_diags_dropped = 0;
-        self.drained_diags = 0;
         self.frame_diag_totals.clear();
         if let Some(audio) = &mut self.audio {
             audio.detach();
         }
-        let started = Instant::now();
 
         let mut restart_opts = self.opts.clone();
         restart_opts.with_icon = false;
@@ -200,7 +188,6 @@ impl Engine {
             capture_bridge,
             ..
         } = boot(&self.project, &restart_opts)?;
-        self.boot_ms = started.elapsed().as_secs_f64() * 1000.0;
         self.vm = Some(vm);
         if self.graphics_profile.take().is_some() {
             self.enable_graphics_profile();

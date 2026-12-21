@@ -1,15 +1,12 @@
 use yu_diag::Diag;
-use yu_gfx::BlendMode;
 
 use crate::wgpu::device::GpuContext;
 use crate::wgpu::device::code;
 use crate::wgpu::pipelines::FilterKind;
 use crate::wgpu::pipelines::PipelineCache;
 use crate::wgpu::pipelines::TARGET_FORMAT;
-use crate::wgpu::pipelines::blend_state;
 use crate::wgpu::pipelines::layout::primitive_state;
 use crate::wgpu::pipelines::layout::vertex_state;
-use crate::wgpu::pipelines::src_mode;
 
 pub(super) const MAX_PAINT_GROUPS: usize = 512;
 
@@ -51,52 +48,6 @@ impl PipelineCache {
             })
         })?;
         self.paint_pipelines[index] = Some(pipeline);
-        self.total_pipelines_created += 1;
-        Ok(())
-    }
-
-    pub fn ensure_merge_pipeline(&mut self, ctx: &GpuContext, write_alpha: bool) -> Result<(), Diag> {
-        let index = usize::from(write_alpha);
-        if self.merge_pipelines[index].is_some() {
-            return Ok(());
-        }
-        let Some(mut blend) = blend_state(BlendMode::Normal) else {
-            return Ok(());
-        };
-        let Some(src_mode) = src_mode(BlendMode::Normal) else {
-            return Ok(());
-        };
-
-        if !write_alpha {
-            blend.alpha = wgpu::BlendComponent {
-                src_factor: wgpu::BlendFactor::One,
-                dst_factor: wgpu::BlendFactor::Zero,
-                operation: wgpu::BlendOperation::Add,
-            };
-        }
-        let constants = [("SRC_MODE", f64::from(src_mode))];
-        let label = if write_alpha {
-            "yu-backend-wgpu merge2"
-        } else {
-            "yu-backend-wgpu merge"
-        };
-        let write_mask = if write_alpha {
-            wgpu::ColorWrites::ALL
-        } else {
-            wgpu::ColorWrites::COLOR
-        };
-        let pipeline = ctx.checked(code::TARGET, "MERGE composite pipeline", || {
-            crate::wgpu::pipelines::layout::quad_render_pipeline(
-                &ctx.device,
-                label,
-                &self.layout,
-                &self.shader,
-                &constants,
-                Some(blend),
-                write_mask,
-            )
-        })?;
-        self.merge_pipelines[index] = Some(pipeline);
         self.total_pipelines_created += 1;
         Ok(())
     }

@@ -212,12 +212,10 @@ impl Vm {
                 varact_bytes: 0,
             },
 
-            script_slot_hits: 0,
             script_error_reported: false,
             dialogs: Vec::new(),
             next_dialog_id: 1,
             clipboard: Vec::new(),
-            last_text_lines: 0,
             command_enable: vec![1u8; 128],
             unimplemented_cmds: BTreeMap::new(),
             unimplemented_reported: std::collections::BTreeSet::new(),

@@ -57,7 +57,6 @@ impl GfxState {
             let drop = self.image_log.len() / 2;
             self.image_log.drain(..drop);
             self.baked_images.borrow_mut().clear();
-            self.image_log_dropped += drop as u64;
             self.rebuild_log_indices();
             self.push_diag(
                 "CGACT",

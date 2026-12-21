@@ -77,16 +77,8 @@ impl Vm {
         self.unfused = enabled;
     }
 
-    pub fn script_slot_hits(&self) -> u64 {
-        self.script_slot_hits
-    }
-
     pub fn script_error_reported(&self) -> bool {
         self.script_error_reported
-    }
-
-    pub(crate) fn note_script_slot(&mut self) {
-        self.script_slot_hits = self.script_slot_hits.saturating_add(1);
     }
 
     pub(crate) fn mark_script_error_reported(&mut self) {

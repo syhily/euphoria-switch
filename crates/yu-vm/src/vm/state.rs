@@ -148,16 +148,12 @@ pub struct Vm {
     #[cfg(yu_aot)]
     pub(super) archive_compatible: std::cell::OnceCell<bool>,
 
-    pub(super) script_slot_hits: u64,
-
     pub(super) script_error_reported: bool,
 
     pub(super) dialogs: Vec<crate::dialog::DialogRequest>,
     pub(super) next_dialog_id: u64,
 
     pub(super) clipboard: Vec<u8>,
-
-    pub(super) last_text_lines: usize,
 
     pub(super) command_enable: Vec<u8>,
     pub(super) unimplemented_cmds: BTreeMap<String, u64>,

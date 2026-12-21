@@ -116,11 +116,6 @@ impl WgpuRenderer {
         })
     }
 
-    pub fn with_text_source(mut self, source: yu_font::FontSource) -> Self {
-        self.text = crate::core::TextComposer::with_source(source);
-        self
-    }
-
     pub fn text_composer(&mut self) -> &mut crate::core::TextComposer {
         &mut self.text
     }

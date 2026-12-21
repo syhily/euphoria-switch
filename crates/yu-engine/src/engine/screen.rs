@@ -1,4 +1,3 @@
-use yu_render::core::Surface;
 use yu_render::core::png;
 
 use crate::CliResult;
@@ -7,10 +6,6 @@ use crate::engine::Engine;
 use crate::engine::Renderer;
 
 impl Engine {
-    pub fn last_surface(&self) -> Option<&Surface> {
-        self.last_surface.as_deref()
-    }
-
     pub fn write_png(&self, path: &std::path::Path) -> CliResult<usize> {
         let surface = self
             .last_surface
@@ -62,9 +57,5 @@ impl Engine {
 
     pub fn snapshot_count(&self) -> Option<usize> {
         self.gpu_resource_counts().map(|(_, _, snapshots)| snapshots)
-    }
-
-    pub fn screen_handle(&self) -> Option<(u64, u32, u32)> {
-        self.last_screen
     }
 }

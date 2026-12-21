@@ -49,12 +49,6 @@ impl Engine {
         }
         self.audio = Some(audio);
     }
-
-    pub fn sound_layers(&self) -> usize {
-        self.sound
-            .as_ref()
-            .map_or(0, |state| yu_sound::SoundState::lock(state).layers_len())
-    }
 }
 
 pub(super) struct VfsSoundLoader {

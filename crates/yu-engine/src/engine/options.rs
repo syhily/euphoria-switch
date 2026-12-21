@@ -20,7 +20,6 @@ pub(super) use report::MovieAudioDelta;
 pub(super) use report::Probe;
 pub use report::RenderedFrame;
 pub use report::WaitingTask;
-pub use report::frame_total_to_diag;
 pub use trace::FrameSelection;
 pub use trace::TraceConfig;
 use yu_gfx::GfxState;

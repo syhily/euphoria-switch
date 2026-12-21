@@ -83,11 +83,6 @@ impl SoftRenderer {
         self.textures.prefetch_enabled()
     }
 
-    pub fn with_text_source(mut self, source: yu_font::FontSource) -> Self {
-        self.text = TextComposer::with_source(source);
-        self
-    }
-
     pub fn text_composer(&mut self) -> &mut TextComposer {
         &mut self.text
     }

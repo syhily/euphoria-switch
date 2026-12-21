@@ -338,14 +338,14 @@ pub fn loop_fill_native(
             return None;
         };
         if strings {
-            let text = vm.compiled[script_id as usize].as_ref()?.str_bytes(value_span).to_vec();
-            vm.store.fill_2d_row_str(var, row_idx, start, count, &text)
+            let text = vm.compiled[script_id as usize].as_ref()?.str_bytes(value_span);
+            vm.store.fill_2d_row_str(var, row_idx, start, count, text)
         } else {
             vm.store.fill_2d_row_int(var, row_idx, start, count, value_int)
         }
     } else if strings {
-        let text = vm.compiled[script_id as usize].as_ref()?.str_bytes(value_span).to_vec();
-        vm.store.fill_1d_str(var, start, count, &text)
+        let text = vm.compiled[script_id as usize].as_ref()?.str_bytes(value_span);
+        vm.store.fill_1d_str(var, start, count, text)
     } else {
         vm.store.fill_1d_int(var, start, count, value_int)
     };

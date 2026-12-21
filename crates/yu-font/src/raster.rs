@@ -131,10 +131,10 @@ impl Rasterizer {
         }
 
         let trace = self.trace;
-        let t_total = std::time::Instant::now();
+        let t_total = trace.then(std::time::Instant::now);
         let result = (|| {
             let face = self.face(source, resolved.face)?;
-            let t0 = std::time::Instant::now();
+            let t0 = trace.then(std::time::Instant::now);
             let gid = if ch == '\0' {
                 0
             } else {
@@ -146,7 +146,7 @@ impl Rasterizer {
                     ))
                 })?
             };
-            let t1 = t0.elapsed();
+            let t1 = t0.map_or(std::time::Duration::ZERO, |s| s.elapsed());
 
             face.set_pixel_sizes(u32::from(params.sx), u32::from(params.sy))
                 .map_err(|error| ft_error("set pixel sizes", error))?;
@@ -165,7 +165,7 @@ impl Rasterizer {
             face.set_transform(&mut matrix, &mut delta);
             face.load_glyph(gid, LoadFlag::NO_BITMAP)
                 .map_err(|error| ft_error("load glyph", error))?;
-            let t2 = t0.elapsed();
+            let t2 = t0.map_or(std::time::Duration::ZERO, |s| s.elapsed());
 
             let linear_advance = face.glyph().linear_hori_advance();
             let advance: i32 = ((linear_advance + 128) >> 8) as _;
@@ -184,7 +184,7 @@ impl Rasterizer {
                     return Err(ft_error("embolden glyph", error.into()));
                 }
             }
-            let t3 = t0.elapsed();
+            let t3 = t0.map_or(std::time::Duration::ZERO, |s| s.elapsed());
 
             let slot = face.glyph();
             slot.render_glyph(RenderMode::Normal)
@@ -193,16 +193,16 @@ impl Rasterizer {
             let (width, height, mut coverage) = copy_gray_bitmap(bitmap)?;
             let bearing_x = slot.bitmap_left();
             let bearing_y = slot.bitmap_top();
-            let t4 = t0.elapsed();
+            let t4 = t0.map_or(std::time::Duration::ZERO, |s| s.elapsed());
             if trace {
                 log::trace!(
                     target: "yu-font",
                     "[ft] ch={:#x} charmap={t1:?} load={:?} embolden={:?} render={:?} total={:?}",
                     ch as u32,
-                    t2 - t1,
-                    t3 - t2,
-                    t4 - t3,
-                    t_total.elapsed()
+                    t2.saturating_sub(t1),
+                    t3.saturating_sub(t2),
+                    t4.saturating_sub(t3),
+                    t_total.map_or(std::time::Duration::ZERO, |s| s.elapsed())
                 );
             }
             if params.aa == AaMode::None {

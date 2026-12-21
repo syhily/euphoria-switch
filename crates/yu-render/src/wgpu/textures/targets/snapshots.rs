@@ -160,13 +160,9 @@ impl TargetSet {
     }
 
     pub fn clear_offscreen(&mut self, pipelines: &mut crate::wgpu::pipelines::PipelineCache) -> usize {
-        let mut removed = self.offscreen.len();
+        let removed = self.offscreen.len();
         for (_, target) in std::mem::take(&mut self.offscreen) {
             pipelines.forget_texture(target.id);
-        }
-        for (_, target) in std::mem::take(&mut self.composites) {
-            pipelines.forget_texture(target.id);
-            removed += 1;
         }
         removed
     }

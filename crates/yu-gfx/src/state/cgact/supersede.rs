@@ -118,7 +118,6 @@ impl GfxState {
                 }
             });
             if dropped > 0 {
-                self.image_log_dropped += dropped as u64;
                 self.rebuild_log_indices();
             }
         }

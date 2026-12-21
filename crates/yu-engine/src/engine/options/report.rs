@@ -153,24 +153,3 @@ pub(in crate::engine) struct MovieAudioDelta {
     pub(in crate::engine) dropped: u64,
     pub(in crate::engine) underrun: u64,
 }
-
-pub fn frame_total_to_diag(frame_diag: &yu_gfx::FrameDiag) -> yu_diag::Diag {
-    let severity = yu_diag::Severity::parse(frame_diag.severity).unwrap_or(yu_diag::Severity::Recoverable);
-    let where_ = match frame_diag.at.first() {
-        Some(at) => yu_diag::Loc::script(at.script.clone(), None, at.pc, at.cmd.clone()),
-        None => yu_diag::Loc::None,
-    };
-    let detail = if frame_diag.command.is_empty() {
-        frame_diag.detail.clone()
-    } else {
-        format!("{}: {}", frame_diag.command, frame_diag.detail)
-    };
-    yu_diag::Diag::from_fields(yu_diag::DiagFields {
-        code: std::borrow::Cow::Owned(frame_diag.code.clone()),
-        severity,
-        boundary: yu_diag::Boundary::Domain,
-        where_,
-        detail,
-        causes: Vec::new(),
-    })
-}

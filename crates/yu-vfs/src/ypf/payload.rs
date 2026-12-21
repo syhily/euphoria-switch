@@ -7,14 +7,6 @@ use yu_diag::code;
 
 use crate::ypf::MAX_INFLATE_BYTES;
 
-pub fn looks_like_zlib_header(raw: &[u8]) -> bool {
-    raw.len() >= 2
-        && raw[0] & 0x0f == 8
-        && raw[0] >> 4 <= 7
-        && raw[1] & 0x20 == 0
-        && u16::from_be_bytes([raw[0], raw[1]]) % 31 == 0
-}
-
 pub fn zlib_prefix(raw: &[u8], want: usize) -> Option<Vec<u8>> {
     let mut out = vec![0u8; want];
     let mut decoder = Decompress::new(true);

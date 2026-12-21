@@ -111,7 +111,6 @@ impl SoundState {
             let target = v.clamp(0, 256);
             layer.volume_target = target;
             if cmd.play.is_some() {
-                layer.fade_ms = cmd.fade.unwrap_or(0).max(0);
             } else {
                 layer.volume_current = target;
                 if layer.state == PlayState::Playing {
@@ -171,7 +170,6 @@ impl SoundState {
 
         if let Some(play) = cmd.play {
             let fade = cmd.fade.unwrap_or(0).max(0);
-            layer.fade_ms = fade;
             if play != 0 {
                 start_play(&mut layer, fade);
             } else {

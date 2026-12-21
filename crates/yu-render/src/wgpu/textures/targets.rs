@@ -12,7 +12,6 @@ use crate::wgpu::device::code;
 use crate::wgpu::surfaces::Content;
 use crate::wgpu::surfaces::LayerSurfaces;
 use crate::wgpu::surfaces::TexRef;
-use crate::wgpu::textures::COMPOSITE_TARGET_CAP;
 use crate::wgpu::textures::DeferredSnapshot;
 use crate::wgpu::textures::MAX_TARGET_BYTES;
 use crate::wgpu::textures::MAX_TOTAL_TARGET_BYTES;
@@ -22,8 +21,6 @@ use crate::wgpu::textures::create_target;
 pub struct TargetSet {
     pub(super) screen: Option<RenderTarget>,
     pub(super) offscreen: BTreeMap<LayerId, RenderTarget>,
-
-    pub(super) composites: BTreeMap<(LayerId, u8), RenderTarget>,
 
     pub(super) snapshots: BTreeMap<CopyId, std::rc::Rc<TexRef>>,
 
@@ -44,7 +41,6 @@ impl TargetSet {
         Self {
             screen: None,
             offscreen: BTreeMap::new(),
-            composites: BTreeMap::new(),
             snapshots: BTreeMap::new(),
             snapshot_rev: 0,
             snapshot_contents: BTreeMap::new(),
@@ -70,7 +66,7 @@ impl TargetSet {
         {
             return Some(&target.view);
         }
-        for target in self.offscreen.values().chain(self.composites.values()) {
+        for target in self.offscreen.values() {
             if target.id == id {
                 return Some(&target.view);
             }
@@ -89,7 +85,7 @@ impl TargetSet {
         {
             return Some(&target.texture);
         }
-        for target in self.offscreen.values().chain(self.composites.values()) {
+        for target in self.offscreen.values() {
             if target.id == id {
                 return Some(&target.texture);
             }
@@ -171,7 +167,7 @@ impl TargetSet {
     }
 
     pub fn resource_counts(&self) -> (usize, usize, usize) {
-        (self.composites.len(), self.offscreen.len(), self.snapshots.len())
+        (0, self.offscreen.len(), self.snapshots.len())
     }
 
     pub fn live_texture_ids(&self, out: &mut BTreeSet<u64>) {
@@ -185,7 +181,6 @@ impl TargetSet {
             .screen
             .iter()
             .chain(self.offscreen.values())
-            .chain(self.composites.values())
             .chain(self.scale.iter())
         {
             visit(target.id, target.width as usize * target.height as usize * 4);
@@ -209,7 +204,6 @@ impl TargetSet {
             .screen
             .iter()
             .chain(self.offscreen.values())
-            .chain(self.composites.values())
             .chain(self.scale.iter())
         {
             total += (target.width as usize) * (target.height as usize) * 4;
@@ -223,29 +217,6 @@ impl TargetSet {
     pub(super) fn budget_ok(&self, width: u32, height: u32) -> bool {
         let bytes = (width as usize) * (height as usize) * 4;
         bytes <= MAX_TARGET_BYTES && self.allocated_bytes() + bytes <= MAX_TOTAL_TARGET_BYTES
-    }
-
-    pub fn prune_composites(
-        &mut self,
-        live: &rustc_hash::FxHashSet<&LayerId>,
-        pipelines: &mut crate::wgpu::pipelines::PipelineCache,
-    ) {
-        let stale: Vec<(LayerId, u8)> = self
-            .composites
-            .keys()
-            .filter(|(id, _)| !live.contains(id))
-            .cloned()
-            .collect();
-        for key in stale {
-            if let Some(target) = self.composites.remove(&key) {
-                pipelines.forget_texture(target.id);
-            }
-        }
-        if self.composites.len() > COMPOSITE_TARGET_CAP {
-            for (_, target) in std::mem::take(&mut self.composites) {
-                pipelines.forget_texture(target.id);
-            }
-        }
     }
 }
 

@@ -58,9 +58,6 @@ pub(crate) struct TextGpuRenderer {
     job_slots: Vec<TextJobSlot>,
     next_slot: usize,
     clock: u64,
-    pub total_jobs: u64,
-    pub total_glyphs: u64,
-    pub total_draws: u64,
 }
 
 pub(super) const TEXT_GPU_BUDGET_BYTES: usize = 128 * 1024 * 1024;
@@ -106,9 +103,6 @@ impl TextGpuRenderer {
             job_slots: Vec::new(),
             next_slot: 0,
             clock: 0,
-            total_jobs: 0,
-            total_glyphs: 0,
-            total_draws: 0,
         })
     }
 
@@ -279,9 +273,6 @@ impl TextGpuRenderer {
             },
         );
         self.evict();
-        self.total_jobs += jobs.len() as u64;
-        self.total_glyphs += glyph_keys.unique_len() as u64;
-        self.total_draws += placements.len() as u64;
         Ok((target, jobs))
     }
 

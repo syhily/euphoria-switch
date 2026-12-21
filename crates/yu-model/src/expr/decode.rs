@@ -6,17 +6,6 @@ use crate::expr::RawInstr;
 use crate::expr::instr::scan_literal_term;
 use crate::expr::instr::split_record;
 
-pub fn decode_pooled(window: &[u8], out: &mut Vec<RawInstr>) -> Result<(), yu_diag::Diag> {
-    out.clear();
-    let mut p = 0usize;
-    while p < window.len() {
-        let (next, ins) = split_record(window, p)?;
-        out.push(ins);
-        p = next;
-    }
-    Ok(())
-}
-
 pub fn decode(window: &[u8]) -> Result<Vec<RawInstr>, yu_diag::Diag> {
     let mut out = Vec::new();
     let mut p = 0usize;

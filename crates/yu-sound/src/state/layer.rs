@@ -23,7 +23,6 @@ pub struct Layer {
     pub(crate) paused: bool,
     pub(crate) loop_setting: i64,
     pub(crate) loop_count: i64,
-    pub(crate) fade_ms: i64,
     pub(crate) start_ms: i64,
     pub(crate) restart_ms: i64,
     pub(crate) end_ms: i64,

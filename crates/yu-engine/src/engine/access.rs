@@ -47,9 +47,7 @@ impl Engine {
     pub fn frame(&self) -> u64 {
         self.frame
     }
-    pub fn boot_ms(&self) -> f64 {
-        self.boot_ms
-    }
+
     pub fn events_drained(&self) -> u64 {
         self.events_drained
     }
@@ -58,9 +56,6 @@ impl Engine {
     }
     pub fn last_report(&self) -> &FrameReport {
         &self.last_report
-    }
-    pub fn restart_requested(&self) -> bool {
-        self.restart_requested
     }
 
     pub fn gfx_state(&self) -> Option<std::cell::Ref<'_, yu_gfx::GfxState>> {

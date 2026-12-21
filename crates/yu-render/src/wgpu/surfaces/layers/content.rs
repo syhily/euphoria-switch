@@ -25,18 +25,6 @@ impl LayerSurfaces {
             .collect()
     }
 
-    pub fn materialized_layer_logical(&self) -> Vec<(LayerId, u32, u32)> {
-        self.layers
-            .iter()
-            .filter_map(|(id, state)| {
-                state
-                    .content
-                    .as_ref()
-                    .map(|content| (id.clone(), content.width, content.height))
-            })
-            .collect()
-    }
-
     pub fn live_texture_ids(&self, out: &mut BTreeSet<u64>) {
         self.visit_textures(&mut |id, _| {
             out.insert(id);
@@ -187,11 +175,6 @@ impl LayerSurfaces {
         state.text_rev = rev;
         state.text_sig = sig;
         state.raw_hash = raw_hash;
-    }
-
-    pub fn set_raw(&mut self, id: &LayerId, content: Content) {
-        let state = self.layers.entry(id.clone()).or_default();
-        state.raw = Some(content);
     }
 
     pub fn raw_identity(&self, id: &LayerId) -> Option<u64> {

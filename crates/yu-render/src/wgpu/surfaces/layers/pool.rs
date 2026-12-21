@@ -135,7 +135,6 @@ impl LayerSurfaces {
         self.stats.last_recycled = serial;
     }
     pub(crate) fn drop_pool(&mut self) {
-        self.dropped_pooled += self.pool.values().map(|list| list.len() as u64).sum::<u64>();
         self.pool.clear();
         self.pooled_bytes = 0;
     }

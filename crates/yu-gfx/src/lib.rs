@@ -61,7 +61,6 @@ pub use layer::Transition;
 pub use layer::fixed_pipeline_alpha;
 pub use layer::mask_transition_alpha;
 pub use layer::mask_transition_normal;
-pub use layer::shader_alpha;
 pub use op::CopyKind;
 pub use op::CopyOp;
 pub use op::CopyRegion;

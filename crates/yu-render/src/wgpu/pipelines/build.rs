@@ -32,9 +32,6 @@ impl PipelineCache {
         warm!(self.ensure_scale_pipeline(ctx, ScaleFilter::Bicubic));
         warm!(self.ensure_paint_pipeline(ctx, false));
         warm!(self.ensure_paint_pipeline(ctx, true));
-        warm!(self.ensure_merge_pipeline(ctx, false));
-        warm!(self.ensure_merge_pipeline(ctx, true));
-        warm!(self.ensure_psc_pipeline(ctx, BlendMode::Normal));
         if failures > 0 {
             log::debug!(
                 target : "yu-render",
@@ -47,8 +44,6 @@ impl PipelineCache {
             shader,
             bind_group_layout,
             layout,
-            transition_psc_shader,
-            transition_pipeline_layout,
             paint_shader,
             paint_layout,
             paint_pipeline_layout,
@@ -82,12 +77,8 @@ impl PipelineCache {
             shader,
             samplers,
             pipelines: BTreeMap::new(),
-            normal_pixel_pipeline: None,
             bind_groups: crate::wgpu::pipelines::BoundedGroupCache::new(4096),
             param_groups: crate::wgpu::pipelines::ParamGroupCache::default(),
-            transition_pipeline_layout,
-            transition_psc_shader,
-            transition_psc_pipelines: BTreeMap::new(),
             scale_layout,
             scale_pipeline_layout,
             scale_shaders: [scale_psb_shader, scale_psa_shader],
@@ -99,7 +90,6 @@ impl PipelineCache {
             paint_pipeline_layout,
             paint_shader,
             paint_pipelines: [None, None],
-            merge_pipelines: [None, None],
             lerp_shader,
             lerp_layout,
             lerp_pipeline_layout,
@@ -136,32 +126,14 @@ impl PipelineCache {
         ctx: &GpuContext,
         mode: BlendMode,
         opaque_tex: bool,
-        src_override: Option<u32>,
     ) -> Result<bool, Diag> {
-        if src_override.is_some() {
-            if self.normal_pixel_pipeline.is_some() {
-                return Ok(true);
-            }
-        } else if self.pipelines.contains_key(&(mode, opaque_tex)) {
+        if self.pipelines.contains_key(&(mode, opaque_tex)) {
             return Ok(true);
         }
-        let blend = if src_override.is_some() {
-            let component = wgpu::BlendComponent {
-                src_factor: wgpu::BlendFactor::One,
-                dst_factor: wgpu::BlendFactor::OneMinusSrcAlpha,
-                operation: wgpu::BlendOperation::Add,
-            };
-            wgpu::BlendState {
-                color: component,
-                alpha: component,
-            }
-        } else {
-            let Some(blend) = blend_state(mode) else {
-                return Ok(false);
-            };
-            blend
+        let Some(blend) = blend_state(mode) else {
+            return Ok(false);
         };
-        let Some(src_mode) = src_override.or_else(|| src_mode(mode)) else {
+        let Some(src_mode) = src_mode(mode) else {
             return Ok(false);
         };
         let constants = [
@@ -184,11 +156,7 @@ impl PipelineCache {
                 wgpu::ColorWrites::ALL,
             )
         })?;
-        if src_override.is_some() {
-            self.normal_pixel_pipeline = Some(pipeline);
-        } else {
-            self.pipelines.insert((mode, opaque_tex), pipeline);
-        }
+        self.pipelines.insert((mode, opaque_tex), pipeline);
         self.total_pipelines_created += 1;
         Ok(true)
     }

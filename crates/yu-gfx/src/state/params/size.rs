@@ -33,10 +33,10 @@ pub(super) fn resolve_layer_size(
         }
     } else {
         if let Some(v) = sx {
-            layer.extra.insert(std::rc::Rc::from("SX"), EngineValue::Int(v));
+            layer.set_extra("SX", EngineValue::Int(v));
         }
         if let Some(v) = sy {
-            layer.extra.insert(std::rc::Rc::from("SY"), EngineValue::Int(v));
+            layer.set_extra("SY", EngineValue::Int(v));
         }
 
         let current = if sx.is_some() || sy.is_some() {

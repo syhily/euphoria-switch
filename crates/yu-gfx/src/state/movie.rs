@@ -37,20 +37,12 @@ impl GfxState {
         self.invalidate_frame();
     }
 
-    pub fn movie_overlay(&self) -> Option<&MovieOverlay> {
-        self.movie_overlay.as_ref()
-    }
-
     pub fn set_subtitle_overlay(&mut self, overlay: Option<SubtitleOverlay>) {
         if self.subtitle_overlay == overlay {
             return;
         }
         self.subtitle_overlay = overlay;
         self.invalidate_frame();
-    }
-
-    pub fn subtitle_overlay(&self) -> Option<&SubtitleOverlay> {
-        self.subtitle_overlay.as_ref()
     }
 
     pub(crate) fn subtitle_layer_arc(overlay: &SubtitleOverlay) -> Rc<Layer> {

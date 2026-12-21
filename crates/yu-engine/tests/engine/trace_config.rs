@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 
-use yu_engine::engine::TraceConfig;
 use yu_engine::engine::FrameSelection;
+use yu_engine::engine::TraceConfig;
 
 #[test]
 fn default_env_trace_config_is_disabled() {

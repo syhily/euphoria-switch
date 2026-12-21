@@ -69,8 +69,6 @@ pub(crate) struct DeferredSnapshot {
     pub clip_h: u32,
 }
 
-const COMPOSITE_TARGET_CAP: usize = 32;
-
 const MAX_TARGET_BYTES: usize = 128 * 1024 * 1024;
 
 const MAX_TOTAL_TARGET_BYTES: usize = 2 * 1024 * 1024 * 1024;

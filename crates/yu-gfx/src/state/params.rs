@@ -101,7 +101,7 @@ pub fn apply_layer_params(
 
             "TEX" => match keyword_int(value) {
                 Some(n) => {
-                    layer.extra.insert(std::rc::Rc::from("TEX"), EngineValue::Int(n));
+                    layer.set_extra("TEX", EngineValue::Int(n));
                     layer.tex = n;
                 }
                 None => diags.push(error::recoverable(
@@ -135,7 +135,7 @@ pub fn apply_layer_params(
                             }
                         }
                         None => {
-                            layer.extra.insert(std::rc::Rc::from("MODE"), EngineValue::Int(n));
+                            layer.set_extra("MODE", EngineValue::Int(n));
                             mark_param_unimplemented(layer, code::BLEND_UNSUPPORTED);
                             diags.push(error::unimplemented(
                                 error::code::BLEND_UNSUPPORTED,
