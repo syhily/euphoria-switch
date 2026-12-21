@@ -136,6 +136,22 @@ impl ResidentAssets {
 }
 
 impl FrozenAsset {
+    pub(crate) fn from_full_pixels(key: Rc<[u8]>, source_file: Option<Rc<[u8]>>, pixels: Rc<Texture>) -> Self {
+        let size = SizeU32 {
+            width: pixels.width,
+            height: pixels.height,
+        };
+        Self {
+            key,
+            source_file,
+            storage: PixelStorage::Ready(pixels),
+            canvas: size,
+            origin: (0, 0),
+            covered: size,
+            display: size,
+        }
+    }
+
     pub fn from_pixels(key: Rc<[u8]>, pixels: Rc<Texture>) -> Option<Self> {
         let len = u64::from(pixels.width) * u64::from(pixels.height);
         if len == 0 || len.checked_mul(4)? != pixels.rgba.len() as u64 {

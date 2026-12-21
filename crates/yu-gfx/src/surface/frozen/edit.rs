@@ -1,9 +1,7 @@
 use std::rc::Rc;
 
-use crate::SizeU32;
 use crate::surface::FrozenAsset;
 use crate::surface::Paint;
-use crate::surface::PixelStorage;
 use crate::surface::PixelTransform;
 use crate::surface::Texture;
 use crate::surface::frozen::FrozenSurface;
@@ -24,29 +22,15 @@ impl FrozenSurface {
         let (w, h) = (i64::from(self.canvas().width), i64::from(self.canvas().height));
         let source = self.to_texture();
         let (rgba, new_w, new_h) = crate::surface::cgact_filter::resize_rgba(&source.rgba, w, h, x, y, x2, y2)?;
-        let out = Texture {
-            width: new_w,
-            height: new_h,
-            rgba,
-        };
-        Some(Self::Asset(FrozenAsset {
-            key: Rc::default(),
-            source_file: self.source_file().cloned(),
-            storage: PixelStorage::Ready(Rc::new(out)),
-            canvas: SizeU32 {
+        Some(Self::Asset(FrozenAsset::from_full_pixels(
+            Rc::default(),
+            self.source_file().cloned(),
+            Rc::new(Texture {
                 width: new_w,
                 height: new_h,
-            },
-            origin: (0, 0),
-            covered: SizeU32 {
-                width: new_w,
-                height: new_h,
-            },
-            display: SizeU32 {
-                width: new_w,
-                height: new_h,
-            },
-        }))
+                rgba,
+            }),
+        )))
     }
 
     pub(crate) fn masked(self, mask: &Self) -> Self {

@@ -510,20 +510,15 @@ impl FrozenSurface {
             height: out.height,
         };
         let flag = out.flag7e;
-        let asset = crate::surface::FrozenAsset {
+        let result = FrozenSurface::Asset(crate::surface::FrozenAsset::from_full_pixels(
             key,
             source_file,
-            storage: crate::surface::PixelStorage::Ready(std::rc::Rc::new(crate::surface::Texture {
+            std::rc::Rc::new(crate::surface::Texture {
                 width: out.width,
                 height: out.height,
                 rgba: out.rgba,
-            })),
-            canvas: new_size,
-            origin: (0, 0),
-            covered: new_size,
-            display: new_size,
-        };
-        let result = FrozenSurface::Asset(asset);
+            }),
+        ));
         (result, new_size, flag)
     }
 }

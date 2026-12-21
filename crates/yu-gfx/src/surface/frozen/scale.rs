@@ -2,7 +2,6 @@ use std::rc::Rc;
 
 use crate::SizeU32;
 use crate::surface::FrozenAsset;
-use crate::surface::PixelStorage;
 use crate::surface::Texture;
 use crate::surface::frozen::FrozenSurface;
 
@@ -78,19 +77,15 @@ impl FrozenSurface {
             Self::Asset(asset) => (asset.key, asset.source_file),
             Self::Fill(fill) => (Rc::default(), fill.source_file),
         };
-        Self::Asset(FrozenAsset {
+        Self::Asset(FrozenAsset::from_full_pixels(
             key,
             source_file,
-            storage: PixelStorage::Ready(Rc::new(Texture {
+            Rc::new(Texture {
                 width: size.width,
                 height: size.height,
                 rgba,
-            })),
-            canvas: size,
-            origin: (0, 0),
-            covered: size,
-            display: size,
-        })
+            }),
+        ))
     }
 
     pub fn size4(

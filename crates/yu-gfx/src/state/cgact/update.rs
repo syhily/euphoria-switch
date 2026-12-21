@@ -12,6 +12,14 @@ use crate::state::GfxState;
 use crate::state::cg::ImageResult;
 use crate::state::cg::SurfaceEdit;
 
+enum InputSurface {
+    Ready(Option<crate::FrozenSurface>),
+    Abort,
+    Handled,
+}
+
+type AppliedEdit = (crate::FrozenSurface, Option<SizeU32>, Option<bool>);
+
 impl GfxState {
     pub(crate) fn update_surface(&mut self, target: &LayerId, flag: Option<bool>, edit: SurfaceEdit<'_>) -> bool {
         let Some(layer) = self.layer(target) else {
@@ -23,61 +31,19 @@ impl GfxState {
         {
             return false;
         }
-        let solid = matches!(layer.texture, TextureRef::SolidBlack1x1);
-        let previous = match layer.texture {
+        let layer_texture = layer.texture.clone();
+        let solid = matches!(layer_texture, TextureRef::SolidBlack1x1);
+        let previous = match layer_texture {
             TextureRef::Snapshot(id) if self.frozen_surface(id).is_some() => Some(id),
             TextureRef::Snapshot(_) | TextureRef::Movie { .. } | TextureRef::Offscreen(_) => {
                 return false;
             }
             _ => None,
         };
-        let surface = match (previous, solid, &edit) {
-            (_, _, SurfaceEdit::PageClear) => self
-                .layer_surface_size(target)
-                .and_then(|size| crate::FrozenFill::new(size, [0; 4]))
-                .map(crate::FrozenSurface::Fill),
-            (
-                _,
-                _,
-                SurfaceEdit::Scale(input, ..)
-                | SurfaceEdit::ScaleHundredths(input, ..)
-                | SurfaceEdit::Size4(input, ..)
-                | SurfaceEdit::Rotation(input, ..)
-                | SurfaceEdit::Resize(input, ..)
-                | SurfaceEdit::Filter(input, ..),
-            ) => self.layer_surface(input),
-            (_, _, SurfaceEdit::Meido(_)) => match self.freeze_glyph_input(target, CopyRegion::Full) {
-                Ok(surface) => surface,
-                Err(()) if self.layer_surface(target).is_some() => {
-                    return false;
-                }
-                Err(()) => {
-                    self.push_diag(
-                        "CGACT",
-                        error::recoverable(
-                            error::code::TEXTURE_MISSING,
-                            format!("MEIDO could not freeze `{}`", target.display()),
-                        ),
-                    );
-                    return true;
-                }
-            },
-            (_, _, SurfaceEdit::Draw(_) | SurfaceEdit::Merge(..)) => self.layer_surface_with(target, Some(&edit)),
-            (_, _, SurfaceEdit::Mask(_)) => self.layer_surface(target),
-            (Some(id), _, _) => self.frozen_surface(id).cloned(),
-            (_, true, SurfaceEdit::Repaint(_, None)) => crate::FrozenFill::new(
-                layer.image_size().unwrap_or(SizeU32 { width: 1, height: 1 }),
-                layer.fill.unwrap_or_default(),
-            )
-            .map(crate::FrozenSurface::Fill),
-            _ => self.layer_surface(target),
-        };
-        let Some(surface) = surface else {
-            return false;
-        };
-        let rotation_source = match &edit {
-            SurfaceEdit::Rotation(input, ..) => self.layer_surface(input),
-            _ => None,
+        let surface = match self.edit_input_surface(target, previous, solid, &edit) {
+            InputSurface::Ready(Some(surface)) => surface,
+            InputSurface::Ready(None) | InputSurface::Abort => return false,
+            InputSurface::Handled => return true,
         };
         let canvas = surface.canvas();
         if matches!(edit, SurfaceEdit::Meido(_)) && !surface.can_tint_glyph() {
@@ -93,7 +59,7 @@ impl GfxState {
         }
         let cross_file = match edit {
             SurfaceEdit::Scale(input, ..) | SurfaceEdit::ScaleHundredths(input, ..) if input != target => {
-                Some(match &layer.texture {
+                Some(match &layer_texture {
                     TextureRef::Asset(key) => Some(std::rc::Rc::<[u8]>::from(&key[..])),
                     TextureRef::Snapshot(id) => self.frozen_surface(*id).and_then(|s| s.source_file().cloned()),
                     _ => None,
@@ -150,68 +116,11 @@ impl GfxState {
                 self.frozen_pixels.remove(&previous);
             }
         }
-        let mut filter_new_size = None;
-        let mut filter_flag = None;
-        let next = match edit {
-            SurfaceEdit::PageClear => surface,
-            SurfaceEdit::Meido(gain) => surface.tint_glyph(gain),
-            SurfaceEdit::Draw(paint) => surface.edit_pixels(|dst| paint(&mut dst.rgba, dst.width, dst.height)),
-            SurfaceEdit::Rotation(_, degrees, reuse) => {
-                let Some(source) = rotation_source else {
-                    return false;
-                };
-                surface.rotated(&source, degrees, reuse)
-            }
-            SurfaceEdit::Resize(_, x, y, x2, y2) => match surface.resized(x, y, x2, y2) {
-                Some(resized) => resized,
-                None => {
-                    self.push_diag(
-                        "CGACT",
-                        error::recoverable(
-                            error::code::IMAGEOP_UNSUPPORTED,
-                            "RESIZE result dimensions out of range",
-                        ),
-                    );
-                    return false;
-                }
-            },
-            SurfaceEdit::Scale(_, size, linear, region) => {
-                let mut result = match shared {
-                    Some(id) => self.frozen_pixels[&id].surface.clone(),
-                    None => surface.scaled(size, linear, region, self.config.scale_profile),
-                };
-                if let Some(file) = cross_file {
-                    self.glyph_chains.remove(target);
-                    result.set_source_file(file);
-                }
-                result
-            }
-            SurfaceEdit::ScaleHundredths(_, size, region) => match shared {
-                Some(id) => self.frozen_pixels[&id].surface.clone(),
-                None => surface.scaled_hundredths(size, region, self.config.scale_profile),
-            },
-            SurfaceEdit::Size4(_, size, region, supersample) => match shared {
-                Some(id) => self.frozen_pixels[&id].surface.clone(),
-                None if supersample => match surface.size4_supersample(size, region) {
-                    Some(next) => next,
-                    None => return false,
-                },
-                None => match surface.size4(size, region, self.config.scale_profile) {
-                    Some(next) => next,
-                    None => return false,
-                },
-            },
-            SurfaceEdit::Mask(mask) => surface.masked(mask),
-            SurfaceEdit::Merge(upper, blend) => surface.merged(upper, blend),
-            SurfaceEdit::Transform(transform) => surface.transform(transform),
-            SurfaceEdit::Repaint(paint, region) => surface.repaint(paint, region),
-            SurfaceEdit::Filter(_, region, op) => {
-                let (res, new_size, fflag) = surface.apply_cgact_filter(region, op);
-                filter_new_size = Some(new_size);
-                filter_flag = fflag;
-                res
-            }
-        };
+        let (next, filter_new_size, filter_flag) =
+            match self.apply_surface_edit(target, surface, &edit, shared, cross_file) {
+                Some(parts) => parts,
+                None => return false,
+            };
         if let Some(new_size) = filter_new_size {
             self.set_scaled_size(target, new_size);
         }
@@ -262,5 +171,122 @@ impl GfxState {
         }
         self.clear_layer_texts(target);
         true
+    }
+
+    fn edit_input_surface(
+        &mut self,
+        target: &LayerId,
+        previous: Option<CopyId>,
+        solid: bool,
+        edit: &SurfaceEdit<'_>,
+    ) -> InputSurface {
+        let surface = match (previous, solid, edit) {
+            (_, _, SurfaceEdit::PageClear) => self
+                .layer_surface_size(target)
+                .and_then(|size| crate::FrozenFill::new(size, [0; 4]))
+                .map(crate::FrozenSurface::Fill),
+            (
+                _,
+                _,
+                SurfaceEdit::Scale(input, ..)
+                | SurfaceEdit::ScaleHundredths(input, ..)
+                | SurfaceEdit::Size4(input, ..)
+                | SurfaceEdit::Rotation(input, ..)
+                | SurfaceEdit::Resize(input, ..)
+                | SurfaceEdit::Filter(input, ..),
+            ) => self.layer_surface(input),
+            (_, _, SurfaceEdit::Meido(_)) => match self.freeze_glyph_input(target, CopyRegion::Full) {
+                Ok(surface) => surface,
+                Err(()) if self.layer_surface(target).is_some() => return InputSurface::Abort,
+                Err(()) => {
+                    self.push_diag(
+                        "CGACT",
+                        error::recoverable(
+                            error::code::TEXTURE_MISSING,
+                            format!("MEIDO could not freeze `{}`", target.display()),
+                        ),
+                    );
+                    return InputSurface::Handled;
+                }
+            },
+            (_, _, SurfaceEdit::Draw(_) | SurfaceEdit::Merge(..)) => self.layer_surface_with(target, Some(edit)),
+            (_, _, SurfaceEdit::Mask(_)) => self.layer_surface(target),
+            (Some(id), _, _) => self.frozen_surface(id).cloned(),
+            (_, true, SurfaceEdit::Repaint(_, None)) => {
+                let layer = self.layer(target).expect("checked above");
+                crate::FrozenFill::new(
+                    layer.image_size().unwrap_or(SizeU32 { width: 1, height: 1 }),
+                    layer.fill.unwrap_or_default(),
+                )
+                .map(crate::FrozenSurface::Fill)
+            }
+            _ => self.layer_surface(target),
+        };
+        InputSurface::Ready(surface)
+    }
+
+    fn apply_surface_edit(
+        &mut self,
+        target: &LayerId,
+        surface: crate::FrozenSurface,
+        edit: &SurfaceEdit<'_>,
+        shared: Option<CopyId>,
+        cross_file: Option<Option<std::rc::Rc<[u8]>>>,
+    ) -> Option<AppliedEdit> {
+        let mut filter_new_size = None;
+        let mut filter_flag = None;
+        let next = match edit {
+            SurfaceEdit::PageClear => surface,
+            SurfaceEdit::Meido(gain) => surface.tint_glyph(*gain),
+            SurfaceEdit::Draw(paint) => surface.edit_pixels(|dst| paint(&mut dst.rgba, dst.width, dst.height)),
+            SurfaceEdit::Rotation(input, degrees, reuse) => {
+                let source = self.layer_surface(input)?;
+                surface.rotated(&source, *degrees, *reuse)
+            }
+            SurfaceEdit::Resize(_, x, y, x2, y2) => match surface.resized(*x, *y, *x2, *y2) {
+                Some(resized) => resized,
+                None => {
+                    self.push_diag(
+                        "CGACT",
+                        error::recoverable(
+                            error::code::IMAGEOP_UNSUPPORTED,
+                            "RESIZE result dimensions out of range",
+                        ),
+                    );
+                    return None;
+                }
+            },
+            SurfaceEdit::Scale(_, size, linear, region) => {
+                let mut result = match shared {
+                    Some(id) => self.frozen_pixels[&id].surface.clone(),
+                    None => surface.scaled(*size, *linear, *region, self.config.scale_profile),
+                };
+                if let Some(file) = cross_file {
+                    self.glyph_chains.remove(target);
+                    result.set_source_file(file);
+                }
+                result
+            }
+            SurfaceEdit::ScaleHundredths(_, size, region) => match shared {
+                Some(id) => self.frozen_pixels[&id].surface.clone(),
+                None => surface.scaled_hundredths(*size, *region, self.config.scale_profile),
+            },
+            SurfaceEdit::Size4(_, size, region, supersample) => match shared {
+                Some(id) => self.frozen_pixels[&id].surface.clone(),
+                None if *supersample => surface.size4_supersample(*size, *region)?,
+                None => surface.size4(*size, *region, self.config.scale_profile)?,
+            },
+            SurfaceEdit::Mask(mask) => surface.masked(mask),
+            SurfaceEdit::Merge(upper, blend) => surface.merged(upper, *blend),
+            SurfaceEdit::Transform(transform) => surface.transform(*transform),
+            SurfaceEdit::Repaint(paint, region) => surface.repaint(*paint, *region),
+            SurfaceEdit::Filter(_, region, op) => {
+                let (res, new_size, fflag) = surface.apply_cgact_filter(*region, *op);
+                filter_new_size = Some(new_size);
+                filter_flag = fflag;
+                res
+            }
+        };
+        Some((next, filter_new_size, filter_flag))
     }
 }

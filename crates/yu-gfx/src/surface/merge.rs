@@ -1,5 +1,6 @@
 use crate::surface::frozen::FrozenSurface;
 
+#[derive(Clone, Copy)]
 pub struct Blend {
     pub second: bool,
     pub offset: (i64, i64),
