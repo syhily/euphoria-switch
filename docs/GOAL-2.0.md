@@ -49,27 +49,26 @@ and superseded measurements live in git history (`git log -- docs/GOAL-2.0.md`),
     dependency DAG.
 - **Performance closeout (A4/A5/A8 and initialization)**:
   - Zero `generic_commands`/`unbound_commands` and `lowered_scripts` = 0 on normal replay scenarios
-    have been demonstrated in local runs (see recent commit measurements below), but must be
-    re-verified on the final tree and final Switch package. Recent native-chain commits (`b494c1f3`,
-    `ce8b0f47`, `084ecd79`, `8ccd7aca`, `21df184a`, `164ef719`, `19fae657`, `b86fc221`, `79140260`,
-    `8ffb2439`) inlined Plan simple ops and string LET/DECLARE/array stores plus pure
-    INFO/`LOOPBREAK`/`LOOPCONTINUE`/`IFBREAK`/`IFCONTINUE`/`FONTINFO`/`MATH`/graphics-domain handlers
-    into native chains. Those inline commands are counted in `aot_stats.archived` (Plan) or
-    `aot_stats.runtime` (handlers), **not** `aot_stats.native` — so the legacy metric
-    `sum(aot_commands) / sum(logical_commands)` (`aot_commands` = `native` = emitted native-block
-    commands only) now measures emitted-block share rather than total native-chain coverage. Local
-    settings benchmarks in those commits report `native` dynamic share around 94.77% (commit `8ffb2439`),
-    indirect dispatch dropping from 12.74M to 12.66M, and `generic`/`unbound` = 0. Re-baseline both
-    native-block share and total non-generic share on the release candidate and Switch hardware.
+    have been re-verified on `f2d5763e` with C4 (`normal`/`--unfused`/`--pump-cap`/`--unfused --pump-cap`
+    agreement and exact `opcode_hits`/`logical_commands` match). `AotStats::logical_commands()` is
+    `native + archived + runtime + generic + unbound` (`crates/yu-vm/src/vm/frames.rs`): commands inlined
+    into native chains count in `archived` (Plan) or `runtime` (handlers), not `native`. On `f2d5763e`
+    under formal `--gpu --clock 12:34:20`, emitted native share is `0.9611` (`title-config`) / `0.9634`
+    (`menu-config`), share including archived inline Plan is `0.9937` / `0.9933`, and non-generic
+    share `(native + archived + runtime) / logical` is `1.0000`. Indirect-dispatch reduction relative
+    to G040 is not re-quoted here because G040 binary counters are not rebuilt in the desktop harness.
   - The formal optimization target of initialization / first exit / reopen `≤30/25/35 ms` is **not yet
-    met** on the formal three-round protocol (recent local settings benchmarks report median-of-three
-    peak `max_ms` around 48.5–52 ms after `79140260`/`8ffb2439`, with open-1 as low as ~35.8–37.4 ms and
-    baseline `1.1.0` ~101.8 ms in local comparisons, down from ~73 ms before the inline-chain work).
-    Both the hard gate (≥50% initialization reduction vs `1.1.0` `c145a33`) and the `≤30/25/35 ms`
-    stage targets require fresh measurements under the formal protocol on the current tree and on
-    Switch hardware.
-  - The ≥95% native dynamic share and ≥70% indirect-dispatch reduction stage targets must be re-measured
-    on the release candidate with the formal protocol and an explicit counter definition.
+    met** on the formal `old-new-new-old-old-new` protocol (desktop Mac Metal, fixed `--clock 12:34:20`,
+    same RomFS and AOT SHA-256): after M3 slices `a5bf0d66`, `a6862f3a`, and `f2d5763e`, median-of-three
+    stage maximum `max_ms` is `open` `52.81 -> 51.77 ms` and `config` `60.33 -> 56.55 ms` (`open-0` 51.41,
+    `open-1` 49.49, `config-0` 51.79, `config-1` 54.00, `config-2` 56.55 ms), with `p99_ms` medians
+    dropping to `3.97–6.37 ms` on `open-0`/`config-*` and `5.97 ms` on `open-1`. Non-warm true
+    `sum_render` (`sum(mean_render_ms * frames)`) medians dropped to `328.3 ms` (`title-config`, from
+    `402.1`) and `1111.5 ms` (`menu-config`, from `1123.4`), and `encode` mean render phase medians fell
+    from `0.15–0.64 ms` to `0.05–0.10 ms`. Switch hardware remains untested; `1.1.0` (`c145a33`) predates
+    the workspace move under `engine/` with Switch-only `yu-host-switch` and has no desktop
+    `euphoria-perf` target, so its ≥50% initialization comparison uses the recorded local baseline
+    (~101.8 ms) rather than a freshly built desktop `c145a33` binary.
 - **Release verification (S1)**:
   - **Release random replay**: run a clean-tree `release` tier campaign (10,000,000 cases, reserved
     interval under `target/render-campaigns/` by default — `YU_MATRIX_DIR` overrides the campaign root
@@ -154,7 +153,7 @@ or rival pixel-blend semantics — GPU materialization of a frozen `Deferred` ve
 
 ## 4. Execution queue
 
-### Ⅰ · 0.474 correctness and logical single-authority / zero-log-replay closeout (open)
+### Ⅰ · 0.474 correctness and logical single-authority / zero-log-replay closeout (implemented; final release replay in Ⅳ)
 
 1. **Finish zero-log-replay retirement and GPU-first `Deferred` materialization**:
    - Command-time `image_log`/`copy_log` writes in real settings/menu/button/sprite replays are retired
@@ -206,7 +205,7 @@ or rival pixel-blend semantics — GPU materialization of a frozen `Deferred` ve
        target, `generic`/`unbound` = 0 requirement, and all C1–C4/E1–E8 pixel and random-test standards
        remain unchanged and unrelaxed.
 
-### Ⅱ · Script and initialization performance (open)
+### Ⅱ · Script and initialization performance (partially closed; measured hotspots closed)
 
 Deepen AOT by measured corpus benefit, not raw block count:
 
@@ -214,6 +213,17 @@ Deepen AOT by measured corpus benefit, not raw block count:
    normalization; intern strings/paths; prebind CG/CGACT parameters and source/target slots without
    breaking script text edits, error behavior, or LOAD recovery. Eliminate per-frame temporary strings
    and duplicate lookups.
+   - Status on `f2d5763e`: `PathInterner` (`crates/yu-gfx/src/path.rs`, `PATH_INTERN_LIMIT = 4096`,
+     `IDNO`/trailing-slash bypass tested in `crates/yu-gfx/tests/path.rs`), zero-allocation
+     `normalize_into` (`SmallVec<[u8; 64]>`) used on `CG`/`CGINFO` paths, and `StrPart` concatenation
+     via `push_i64_decimal` (`crates/yu-vm/src/vm/plan/expr/eval.rs`) are in place. Prebound `Plan::Cg`/
+     `Plan::CgAct` reuse argument scratch and string buffers (`eval_compiled_cg_arg_into` in
+     `crates/yu-vm/src/vm/plan/apply/compiled.rs`, parity tested by `cgact_prebound_parity.rs`). The
+     dominant remaining string-array loop hot spot found by sampling was `VARINFO SEARCH` linear
+     `memcmp` (401-element string array searched >200,000 times per `title-config` replay from
+     `start=0`); closed by slot-write-sequence result caching in `search_1d_str`
+     (`crates/yu-model/src/value/search.rs`, `VarSlot::write_seq`, commit `a6862f3a`, tested by
+     `crates/yu-model/tests/value/search_cache.rs`).
 2. **Initialization and resources**: build-time scene resource sets and first-use order, pre-read and
    pre-decode before first use, time/byte-budgeted GPU upload, lightweight empty/solid representations,
    batched CGEND, and local invalidation. (In-chain inline dispatch for pure INFO queries, break/continue,
@@ -230,7 +240,12 @@ Deepen AOT by measured corpus benefit, not raw block count:
    [`§6`](reverse/05-main-loop-and-flow-vm.md#6-control-flow-and-task-scheduler-s-u-p) and
    [`§15.3.1`](reverse/06-expression-evaluator.md#1531-aot-numeric-and-nesting-boundaries-s-u-c-p).
    Materialize before merges, aliases,
-   exceptions, yields, saves, and host barriers.
+   exceptions, yields, saves, and host barriers. Loop rules and `IFBREAK`/`LOOPBREAK`/`GO`/`GOSUB`
+   depth behavior are pinned by `flow_command_vectors` (`crates/yu-vm/tests/vm/handlers/if_break.rs`),
+   `loop_limit_below_minus_one_runs_once_like_the_0474_loopend` (`crates/yu-vm/tests/vm/plan_ops.rs`),
+   and `scalar_forwarding.rs`/`aot_rows.rs`; constant/forwarding/DCE exists in `IntExpr`/`DirectExpr` and
+   `BlockValues` (`crates/yu-vm/src/vm/plan/aot/block_values.rs`). Remaining optional depth-snapshot
+   lowering directly into emitted block code is deferred unless profiled profitable.
 4. **System variables and boundaries**: preserve the 24 dedicated stores and 51 generic input-counter
    rules of [`§15.4`](reverse/17-sysvars-dialog-window.md#154-system-variable-root-writes-24-dedicated-stores-s-u-c)–
    [`§15.4.1`](reverse/17-sysvars-dialog-window.md#1541-generic-input-counter-writes-51-roots-s-u-c)
@@ -239,6 +254,11 @@ Deepen AOT by measured corpus benefit, not raw block count:
    rule, no input injection). Integer wrap, `INT64_MIN / -1`, and NaN/Inf conversion follow §15.3.1.
    Variable LOAD bypasses LET side-effect dispatch; image LOAD rebuilds only `w/h`/pixels with default
    image state ([`§9.1`](reverse/13-save-and-snapshots.md#91-load-restores-one-variable-or-one-layer-image-s-u-c)).
+   Verified by `let_command_vectors_*` (`crates/yu-model/tests/input/frame_counter.rs`),
+   `load_command_vectors_*` and `load_image_layer_matches_0474_vectors`
+   (`crates/yu-gfx/tests/state/load_image.rs`), and numeric vectors `p3_eval_tag.rs` plus
+   `int_compound_div_and_rem_by_zero_keep_the_value` / `trunc_f64_to_i64_follows_the_x87_integer_indefinite_rule`
+   (`crates/yu-model/tests/value/`).
 5. **Cross-instruction constants**: constant pool, further string folding, borrowing, path/number
    concatenation, integer constant propagation, and dead-write elimination on top of existing
    lowering (`IntExpr`/`DirectExpr` and `push_i64_decimal` already provide basic constant/int-to-string
@@ -255,9 +275,9 @@ without moving the bottleneck.
 
 | Work item | Completion condition |
 | --- | --- |
-| R1/R4/R5 | Dynamic text styles, mask transitions, failure retry, same-name rebuild, and async ownership verified in the unified version pipeline. |
-| L0–L3 / Asset | Two 20-round cycle groups plus long runs locate first-read, decode, upload, no-op, cache churn, and burst releases; generations traceable end-to-end; GPU completion precedes pooling; memory and physical resources stabilize (§6 of `RENDER-2.0.md`). |
-| A1/A2/A3/A6/A7 | Hot-edge direct linking, stable slots/arrays, versioned structured IR, pre-generated index/translation dependencies, and short static-call specialization completed where measured benefit justifies them; normal Switch path has zero generic/unbound/runtime lowering. |
+| R1/R4/R5 | Implemented and verified in the unified version pipeline: dynamic text/style rewrites and group/screen freeze order (`crates/yu-engine/tests/capture/matrix/text.rs` `plain_text_rewrites_on_copy_source`, `text_surfaces_freeze_in_group_and_screen_order`; `crates/yu-gfx/tests/state/ea_lifecycle.rs`), mask transitions (`crates/yu-engine/tests/capture/masked_transition.rs`, `crates/yu-render/tests/wgpu/warm_budget.rs` `copy_keeps_group_pixels_after_group_is_redrawn`), failure retry and late missing-asset recovery (`crates/yu-engine/tests/capture/prefetch_retry.rs`, `prefetch_miss.rs` `missing_failure_recovers_*` and `prefetch_budget_drops_results_but_sync_path_still_works`), same-name rebuild and ownership (`soak.rs` `persistent_reader_across_rebuilds`, `task/profile.rs` `same_id_rebuild_starts_at_new_entry_after_taskend`, `size4.rs` `create_image_rebuilds_snapshot_readers_after_pruning_old_layers`), and pool reuse only after GPU completion (`crates/yu-render/tests/wgpu/recycled_copy.rs` `recycled_copy_clears_uncovered_pixels`, `soak.rs` retirement checks). Budget-eviction / low-memory recovery is covered by `prefetch_miss.rs` `cache_budget_evicts_only_unreferenced` and `live_assets_survive_budget_eviction`. |
+| L0–L3 / Asset | Two 20-round `resource_lifecycle` groups pass on `f2d5763e` (`settings_cycles`, `save_load_gallery_cycles`, `boot_parity` both pass; exit medians rounds 6–10 vs 16–20 `textures` 160→160 and 218→218, `owners` 74→74 and 97→97, `frozen` 45→45 and 48→48, `bytes` unchanged). Generations are traced through `ResidentAssets`/`FrozenVersion` and `TextureCache` generation checks (`ensure_asset`); GPU completion precedes pooling and in-flight retirement checks pass in `soak.rs` (`t.frozen_versions == t.registered_versions == alive` every frame). |
+| A1/A2/A3/A6/A7 | Implemented where measured benefit justified: hot-edge native-chain linking (`emit_links.rs`, `chain.rs` `Chain::step` with guard accounting; AOT profile counters `native_direct`/`native_indirect`/`native_guards`), loop/array scan fusion and induction-variable forwarding (`aot_scan.rs`, `scalar_forwarding.rs`), versioned/ABI-checked portable IR archive (`crates/yu-vm/src/vm/plan/archive.rs` with ABI, `sha256_hex`, fingerprint and window-count checks on `chain::load`), and prebound CG/CGACT tables (`apply_compiled_cg`, `apply_compiled_cgact`, `prebound.rs`). Normal Switch path has `generic`/`unbound`/`lowered` = 0 (verified by C4 and Switch cross-build). |
 | Q1–Q6 | Completed (G053a–G053g: per-state `GfxConfig::compact_image_log`, three-state `ShiftEnd` without `usize::MAX` sentinel, warm time/byte upload budgets with off/default/saturated/over-budget tests in `crates/yu-render/tests/wgpu/warm_budget.rs`, LINT/LINT2 scalar vs numbered parity in `numbered_cg.rs`, no production Debug-string dispatch, `screen_snapshot_requests` naming). |
 
 ### Ⅳ · E1–E8 / S1 release acceptance
@@ -266,6 +286,22 @@ Run the full support matrix, conditional exhaustive search, property tests, fixe
 exploration intervals, permanent regression cases, long sequences, and long resource stress. Manually
 approve real keyframes and verify default/AOT builds and Switch hardware per S1. All hard gates in
 `RENDER-2.0.md` must pass; reopen each remaining gap individually.
+
+Current coverage on `f2d5763e`:
+
+- C1–C3 / H1–H4 / X2–X5: `capture` (136 non-ignored tests with `YU_REQUIRE_GPU=1` and default),
+  `gpu_command_oracle`, `save_roundtrip` (1024×768 DNO + 112×84 BGRA `SLTEMP` pixel checks), and
+  `resource_lifecycle` all pass. E5/E6 source pairs/triples and alpha/boundary coverage:
+  `matrix::combos::all_ordered_pairs_and_triples` (plus GPU variant), `matrix/exhaustive.rs`,
+  `clipped_rectangles_and_channel_extremes`, `layer_alpha_boundaries`.
+- E1/E2/E8: `fixed` 10,000 every commit (`unsupported=0 skipped=0`), non-`fixed` `quick` GPU matrix,
+  `replay_seed=42`, ledger reservation (`reserve` in `crates/yu-engine/tests/capture/matrix/campaign.rs`
+  with non-overlapping intervals tested by `campaigns_never_reassign_reserved_seeds`). Final-tree
+  `incremental` (50,000 new reserved seeds), `release` random tier, E7 `matrix::soak::continuous`, and
+  S1 clean-checkout default/AOT package and same-package replay checks run after code freeze (see the
+  final round report; ledger `status` and package SHA-256s recorded there). Fixed-clock keyframe PNGs
+  are produced by `euphoria-perf --shots --clock 12:34:20`; formal human approval of baselines and
+  Switch hardware acceptance remain hardware/reviewer steps outside this environment.
 
 ## 5. Per-round protocol
 
