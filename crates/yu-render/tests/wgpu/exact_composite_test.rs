@@ -349,3 +349,84 @@ fn wgpu_exact_compositor_matches_soft_on_carry_and_subpixel_stress() {
     }
     assert_eq!(checked, 48);
 }
+
+#[test]
+fn wgpu_exact_compositor_matches_soft_on_overlapping_multi_pass_sequences() {
+    if !yu_render::wgpu::gpu_adapter_available() {
+        return;
+    }
+    let (w, h) = (97u32, 61u32);
+    let mut rng = 0x9e37_79b9u32;
+    let base: Vec<u8> = (0..w * h)
+        .flat_map(|_| {
+            [
+                (lcg(&mut rng) % 256) as u8,
+                (lcg(&mut rng) % 256) as u8,
+                (lcg(&mut rng) % 256) as u8,
+                255u8,
+            ]
+        })
+        .collect();
+    let keys: Vec<Arc<[u8]>> = (0..4)
+        .map(|i| Arc::from(format!("seq_tex_{i}.png").into_bytes()))
+        .collect();
+    let make_store = || {
+        let mut source = MemSource::new(Codec::Cp932);
+        for k in &keys {
+            source.insert(&k[..], encode_png(w, h, &base)).unwrap();
+        }
+        let mut store = TextureStore::new(Box::new(source), Codec::Cp932, vec![yu_gfx::ImageFormat::Png]);
+        for k in &keys {
+            store.resolve(k).unwrap();
+        }
+        store
+    };
+    let layers_for_pass = |p: usize| -> Vec<Rc<Layer>> {
+        (0..10)
+            .map(|k| {
+                Rc::new(Layer {
+                    id: LayerId::new(format!("seq-{p}-{k}")),
+                    seq: (p * 32 + k) as u64,
+                    z: k as i64,
+                    alpha: [256, 200, 128, 64, 255, 32, 180, 220, 150, 90][k],
+                    blend: [BlendMode::Normal, BlendMode::Multiply, BlendMode::Screen][(p + k) % 3],
+                    visible: true,
+                    texture: TextureRef::Asset(keys[(p * 2 + k) % keys.len()].clone()),
+                    alpha_aware: true,
+                    transform: yu_gfx::Transform {
+                        x: ((k * 11 + p * 7) % 60) as f64 - 12.0,
+                        y: ((k * 5 + p * 13) % 44) as f64 - 9.0,
+                        ..Default::default()
+                    },
+                    ..Layer::default()
+                })
+            })
+            .collect()
+    };
+
+    for frame_no in 1..=10u64 {
+        let mut soft = SoftRenderer::new(make_store());
+        let ctx = yu_render::wgpu::test_gpu_context().expect("gpu adapter");
+        let mut wgpu_r = yu_render::wgpu::WgpuRenderer::new_with_context(make_store(), ctx).unwrap();
+        wgpu_r.set_defer_snapshots(false);
+        let mut frame = CompositorFrame::new(frame_no, Viewport::new(w, h));
+        frame.clear = Clear::explicit([0, 0, 0, 255]);
+        frame.filter.min = yu_gfx::FilterMode::Point;
+        frame.filter.mag = yu_gfx::FilterMode::Point;
+        let layers = layers_for_pass(frame_no as usize);
+        frame.passes.push(Pass {
+            target: PassTarget::Screen,
+            ops: layers.iter().map(|l| Op::Layer(l.clone())).collect(),
+            clear: None,
+        });
+        frame.passes.push(Pass {
+            target: PassTarget::Screen,
+            ops: layers.iter().rev().take(4).map(|l| Op::Layer(l.clone())).collect(),
+            clear: None,
+        });
+        frame.layers = layers;
+        let expected = soft.render_frame(&frame);
+        let got = wgpu_r.render_frame(&frame).expect("wgpu render");
+        assert_eq!(expected.surface.rgba, got.surface.rgba, "frame {frame_no} mismatch");
+    }
+}

@@ -568,15 +568,15 @@ impl SeqRect {
         u64::from(self.x1.saturating_sub(self.x0)) * u64::from(self.y1.saturating_sub(self.y0))
     }
 
-    fn minus(&self, hole: SeqRect) -> Vec<SeqRect> {
+    fn minus_into(&self, hole: SeqRect, out: &mut Vec<SeqRect>) {
         let ix0 = self.x0.max(hole.x0);
         let iy0 = self.y0.max(hole.y0);
         let ix1 = self.x1.min(hole.x1);
         let iy1 = self.y1.min(hole.y1);
         if ix1 <= ix0 || iy1 <= iy0 {
-            return vec![*self];
+            out.push(*self);
+            return;
         }
-        let mut out = Vec::with_capacity(4);
         if self.y0 < iy0 {
             out.push(SeqRect {
                 x0: self.x0,
@@ -609,26 +609,29 @@ impl SeqRect {
                 y1: iy1,
             });
         }
-        out
     }
 }
 
 fn seq_diff(rect: SeqRect, covered: &[SeqRect]) -> Vec<SeqRect> {
+    if covered.is_empty() {
+        return vec![rect];
+    }
     let mut pieces = vec![rect];
+    let mut spare: Vec<SeqRect> = Vec::new();
     for c in covered {
-        let mut next = Vec::new();
-        for p in pieces {
-            next.extend(p.minus(*c));
+        spare.clear();
+        for p in &pieces {
+            p.minus_into(*c, &mut spare);
         }
-        pieces = next;
+        std::mem::swap(&mut pieces, &mut spare);
     }
     pieces
 }
 
 fn seq_valid_after_write(prev_valid_on_out: &[SeqRect], written: SeqRect) -> Vec<SeqRect> {
-    let mut out: Vec<SeqRect> = Vec::new();
+    let mut out = Vec::with_capacity(prev_valid_on_out.len() * 4 + 1);
     for r in prev_valid_on_out {
-        out.extend(r.minus(written));
+        r.minus_into(written, &mut out);
     }
     out.push(written);
     out
@@ -811,9 +814,9 @@ impl ExactComposer {
             } else {
                 (&valid_t, &valid_s)
             };
-            let mut next_in_valid = Vec::new();
+            let mut next_in_valid = Vec::with_capacity(in_valid.len() * 4);
             for r in in_valid {
-                next_in_valid.extend(r.minus(clip));
+                r.minus_into(clip, &mut next_in_valid);
             }
             let next_out_valid = seq_valid_after_write(out_valid, clip);
             if read_scratch {
