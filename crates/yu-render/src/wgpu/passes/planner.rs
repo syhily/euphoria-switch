@@ -44,7 +44,7 @@ pub(crate) struct Planner<'a> {
 
     pub(crate) bases: &'a mut BTreeMap<(LayerId, u64), Rc<TexRef>>,
 
-    pub(crate) views: &'a BTreeMap<u64, wgpu::TextureView>,
+    pub(crate) views: &'a rustc_hash::FxHashMap<u64, wgpu::TextureView>,
     pub(crate) dst_width: u32,
     pub(crate) dst_height: u32,
 

@@ -1,4 +1,3 @@
-use std::collections::BTreeMap;
 use std::collections::HashMap;
 use std::rc::Rc;
 
@@ -28,16 +27,16 @@ pub(crate) struct DeferredTargetsInput<'a> {
     pub(crate) aux: &'a mut Vec<BindGroup>,
     pub(crate) contents: &'a mut Contents,
     pub(crate) ctx: &'a GpuContext,
-    pub(crate) keepalive: &'a mut BTreeMap<u64, Rc<TexRef>>,
+    pub(crate) keepalive: &'a mut rustc_hash::FxHashMap<u64, Rc<TexRef>>,
     pub(crate) layer_index: &'a HashMap<&'a LayerId, &'a Layer>,
     pub(crate) passes: &'a mut Vec<PlannedPass>,
     pub(crate) pipelines: &'a mut PipelineCache,
     pub(crate) reads: &'a PlanReads,
     pub(crate) surfaces: &'a mut LayerSurfaces,
     pub(crate) targets: &'a mut TargetSet,
-    pub(crate) textures_map: &'a mut BTreeMap<u64, Texture>,
+    pub(crate) textures_map: &'a mut rustc_hash::FxHashMap<u64, Texture>,
     pub(crate) vertices: &'a mut Vec<Vertex>,
-    pub(crate) views: &'a mut BTreeMap<u64, TextureView>,
+    pub(crate) views: &'a mut rustc_hash::FxHashMap<u64, TextureView>,
 }
 
 pub(crate) fn prepare_deferred_targets(input: DeferredTargetsInput<'_>) -> Result<(), Diag> {

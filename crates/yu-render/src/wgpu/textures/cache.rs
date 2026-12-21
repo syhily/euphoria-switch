@@ -17,19 +17,19 @@ use crate::wgpu::textures::MovieSlot;
 use crate::wgpu::textures::allocate_texture_id;
 
 pub struct TextureCache {
-    pub(super) textures: BTreeMap<u64, Rc<GpuTexture>>,
+    pub(super) textures: rustc_hash::FxHashMap<u64, Rc<GpuTexture>>,
 
     pub(super) asset_ids: BTreeMap<Vec<u8>, (u64, u64)>,
 
     pub(super) asset_texture_ids: std::collections::BTreeSet<u64>,
 
-    pub(super) asset_keys: BTreeMap<u64, Vec<u8>>,
+    pub(super) asset_keys: rustc_hash::FxHashMap<u64, Vec<u8>>,
 
     pub(super) movie_slots: BTreeMap<Vec<u8>, Vec<MovieSlot>>,
     pub(super) solid_id: Option<u64>,
 
     pub(super) solid_fills: BTreeMap<[u8; 4], u64>,
-    pub(super) frozen_assets: BTreeMap<usize, FrozenEntry>,
+    pub(super) frozen_assets: rustc_hash::FxHashMap<usize, FrozenEntry>,
     pub(super) frozen_lru: BTreeSet<(u64, usize)>,
     pub(super) frozen_clock: u64,
     pub(super) idle_textures: BTreeMap<(u32, u32), Vec<(wgpu::Texture, wgpu::TextureView)>>,
@@ -46,14 +46,14 @@ pub struct TextureCache {
 impl TextureCache {
     pub fn new() -> Self {
         Self {
-            textures: BTreeMap::new(),
+            textures: rustc_hash::FxHashMap::default(),
             asset_ids: BTreeMap::new(),
             asset_texture_ids: std::collections::BTreeSet::new(),
-            asset_keys: BTreeMap::new(),
+            asset_keys: rustc_hash::FxHashMap::default(),
             movie_slots: BTreeMap::new(),
             solid_id: None,
             solid_fills: BTreeMap::new(),
-            frozen_assets: BTreeMap::new(),
+            frozen_assets: rustc_hash::FxHashMap::default(),
             frozen_lru: BTreeSet::new(),
             frozen_clock: 0,
             idle_textures: BTreeMap::new(),

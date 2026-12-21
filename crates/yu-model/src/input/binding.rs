@@ -10,7 +10,7 @@ pub struct InputBinding {
 
     pub(super) count_ids: BTreeMap<ButtonName, u16>,
 
-    pub(super) code_ids: BTreeMap<u16, u16>,
+    pub(super) code_ids: rustc_hash::FxHashMap<u16, u16>,
 
     pub(super) key_code_by_id: Vec<Option<u16>>,
 

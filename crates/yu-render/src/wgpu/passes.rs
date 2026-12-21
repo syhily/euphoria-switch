@@ -144,9 +144,9 @@ pub(crate) struct FramePlan {
 
     pub aux_bind_groups: Vec<wgpu::BindGroup>,
 
-    pub views: std::collections::BTreeMap<u64, wgpu::TextureView>,
+    pub views: rustc_hash::FxHashMap<u64, wgpu::TextureView>,
 
-    pub textures: std::collections::BTreeMap<u64, wgpu::Texture>,
+    pub textures: rustc_hash::FxHashMap<u64, wgpu::Texture>,
 
     pub text_jobs: Vec<crate::wgpu::text_gpu::TextGpuJob>,
 }

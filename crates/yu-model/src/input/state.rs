@@ -44,7 +44,7 @@ pub struct InputState {
     pub(crate) keylast: i64,
     pub(crate) mouselast: i64,
 
-    pub(crate) code_overrides: BTreeMap<u16, i64>,
+    pub(crate) code_overrides: rustc_hash::FxHashMap<u16, i64>,
 }
 
 impl Default for InputState {
@@ -76,7 +76,7 @@ impl InputState {
             button_codes: FxHashMap::default(),
             keylast: 0,
             mouselast: 0,
-            code_overrides: BTreeMap::new(),
+            code_overrides: rustc_hash::FxHashMap::default(),
         }
     }
 

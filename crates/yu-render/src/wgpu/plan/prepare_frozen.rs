@@ -1,4 +1,3 @@
-use std::collections::BTreeMap;
 use std::collections::BTreeSet;
 use std::collections::HashMap;
 use std::rc::Rc;
@@ -76,7 +75,7 @@ pub(in crate::wgpu) fn prepare_frozen(
     targets.prune_snapshots(&live, pipelines);
     surfaces.begin_frame(frame.frame);
     let mut plan = FramePlan::default();
-    let mut keepalive = BTreeMap::new();
+    let mut keepalive = rustc_hash::FxHashMap::default();
     {
         let mut writes = SurfaceWrites {
             passes: &mut plan.passes,

@@ -51,7 +51,7 @@ use crate::wgpu::textures::Vertex;
 
 #[derive(Default)]
 pub(crate) struct PlanScratch {
-    keepalive: BTreeMap<u64, Rc<TexRef>>,
+    keepalive: rustc_hash::FxHashMap<u64, Rc<TexRef>>,
     bases: BTreeMap<(LayerId, u64), Rc<TexRef>>,
     contents: Contents,
     chain_index: BTreeMap<LayerId, usize>,
@@ -94,7 +94,7 @@ pub(crate) struct PassOpsInput<'a> {
     pub(crate) textures: &'a mut TextureStore,
     pub(crate) trace_geometry: &'a bool,
     pub(crate) vertices: &'a mut Vec<Vertex>,
-    pub(crate) views: &'a mut BTreeMap<u64, wgpu::TextureView>,
+    pub(crate) views: &'a mut rustc_hash::FxHashMap<u64, wgpu::TextureView>,
 }
 
 pub(crate) fn plan(input: PlanInput<'_>) -> Result<(FramePlan, RenderReport, RenderPhases), Diag> {
@@ -149,8 +149,8 @@ pub(crate) fn plan(input: PlanInput<'_>) -> Result<(FramePlan, RenderReport, Ren
     let trace_geometry = tuning.render_trace_geometry;
     let mut acc = Accum::new(frame);
     let mut aux: Vec<wgpu::BindGroup> = Vec::new();
-    let mut views: BTreeMap<u64, wgpu::TextureView> = BTreeMap::new();
-    let mut textures_map: BTreeMap<u64, wgpu::Texture> = BTreeMap::new();
+    let mut views: rustc_hash::FxHashMap<u64, wgpu::TextureView> = rustc_hash::FxHashMap::default();
+    let mut textures_map: rustc_hash::FxHashMap<u64, wgpu::Texture> = rustc_hash::FxHashMap::default();
     let mut keepalive = std::mem::take(&mut scratch.keepalive);
     let mut bases = std::mem::take(&mut scratch.bases);
     let mut contents = std::mem::take(&mut scratch.contents);
