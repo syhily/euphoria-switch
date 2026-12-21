@@ -23,7 +23,7 @@
 {"codec": "cp932", "key": "word:s138:pc95", "line": 21, "pc": 95, "script_id": 138, "source": "word", "translation": "……听人说，当一个人开始想着“要冷静”时，就说明他已经不冷静了。照这么说，我早就不冷静了。", "unit": 22}
 {"codec": "cp932", "key": "word:s138:pc97", "line": 22, "pc": 97, "script_id": 138, "source": "word", "translation": "不过，一觉醒来，发现自己身处于完全陌生的房间里，又有几个人能冷静得下来？", "unit": 23}
 {"codec": "cp932", "key": "word:s138:pc99", "line": 23, "pc": 99, "script_id": 138, "source": "word", "translation": "再一次扫视四周，还是一整片白。静悄悄的，什么都没有，空荡荡的房间。", "unit": 24}
-{"codec": "cp932", "key": "word:s138:pc101", "line": 24, "pc": 101, "script_id": 138, "source": "word", "translation": "这是哪儿？不知道，不过不重要。此刻，“不知道”才是唯一答案。", "unit": 25}
+{"codec": "cp932", "key": "word:s138:pc101", "line": 24, "pc": 101, "script_id": 138, "source": "word", "translation": "这是哪儿？不知道，不过眼下，“不知道”才是正确答案。这样就好。", "unit": 25}
 {"codec": "cp932", "key": "word:s138:pc103", "line": 25, "pc": 103, "script_id": 138, "source": "word", "translation": "不知道这是哪儿。", "unit": 26}
 {"codec": "cp932", "key": "word:s138:pc105", "line": 25, "pc": 105, "script_id": 138, "source": "word", "translation": "也不知道自己为什么会在这里。", "unit": 27}
 {"codec": "cp932", "key": "word:s138:pc107", "line": 26, "pc": 107, "script_id": 138, "source": "word", "translation": "昨天发生了什么？", "unit": 28}
@@ -32,7 +32,7 @@
 {"codec": "cp932", "key": "word:s138:pc114", "line": 28, "pc": 114, "script_id": 138, "source": "word", "translation": "跟平常一样。没什么不对劲的。", "unit": 31}
 {"codec": "cp932", "key": "word:s138:pc116", "line": 29, "pc": 116, "script_id": 138, "source": "word", "translation": "照常起床，照常去学园，照常回宿舍，睡下——", "unit": 32}
 {"codec": "cp932", "key": "word:s138:pc119", "line": 30, "pc": 119, "script_id": 138, "source": "word", "translation": "一觉醒来就在这里了。", "unit": 33}
-{"codec": "cp932", "key": "word:s138:pc121", "line": 31, "pc": 121, "script_id": 138, "source": "word", "translation": "我可没来到这里，是谁把我搬进了这个房间？", "unit": 34}
+{"codec": "cp932", "key": "word:s138:pc121", "line": 31, "pc": 121, "script_id": 138, "source": "word", "translation": "我可没主动来这里，是有人把我带进了这个房间。", "unit": 34}
 {"codec": "cp932", "key": "word:s138:pc123", "line": 32, "pc": 123, "script_id": 138, "source": "word", "translation": "谁？到底图什么？理由呢？目的呢？不知道，我完全都搞不清楚。", "unit": 35}
 {"codec": "cp932", "key": "word:s138:pc125", "line": 33, "pc": 125, "script_id": 138, "source": "word", "translation": "一点头绪都没有。我不由得低头看了看脚下。白色的地板，还有那双熟悉的运动鞋。", "unit": 36}
 {"codec": "cp932", "key": "word:s138:pc127", "line": 34, "pc": 127, "script_id": 138, "source": "word", "translation": "……啊，对了。我穿的是什么？身上都带了些什么？让我先确认一下。", "unit": 37}

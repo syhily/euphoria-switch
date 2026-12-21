@@ -9,7 +9,7 @@
 {"codec": "cp932", "key": "word:s193:pc25", "line": 8, "pc": 25, "script_id": 193, "source": "word", "translation": "那当然。这样还不算通关，怎么算？都到这份上了，叫我怎么下更狠的手啊！", "unit": 8}
 {"codec": "cp932", "key": "word:s193:pc28", "line": 9, "pc": 28, "script_id": 193, "source": "word", "translation": "合成声：“即将解除本房间的门锁。”", "unit": 9}
 {"codec": "cp932", "key": "word:s193:pc32", "line": 10, "pc": 32, "script_id": 193, "source": "word", "translation": "门上的灯转成绿色。", "unit": 10}
-{"codec": "cp932", "key": "word:s193:pc35", "line": 11, "pc": 35, "script_id": 193, "source": "word", "translation": "合成声：“‘解锁者’与‘钥匙孔’移动到主房间并在指定位置站定后，正面的隔断门将开启一扇。”", "unit": 11}
+{"codec": "cp932", "key": "word:s193:pc35", "line": 11, "pc": 35, "script_id": 193, "source": "word", "translation": "合成声：“‘解锁者’与‘钥匙孔’移动到主房间并在指定位置站定后，正面将开启一扇隔断门。”", "unit": 11}
 {"codec": "cp932", "key": "word:s193:pc38", "line": 12, "pc": 38, "script_id": 193, "source": "word", "translation": "合成声：“‘解锁者’与‘钥匙孔’可自行决定离开时间。”", "unit": 12}
 {"codec": "cp932", "key": "word:s193:pc40", "line": 13, "pc": 40, "script_id": 193, "source": "word", "translation": "交代完这些，“声音”就没再响起。", "unit": 13}
 {"codec": "cp932", "key": "word:s193:pc42", "line": 13, "pc": 42, "script_id": 193, "source": "word", "translation": "白色房间里一片寂静。", "unit": 14}

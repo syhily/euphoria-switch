@@ -1,6 +1,6 @@
 {"codec": "cp932", "key": "word:s415:pc1", "line": 1, "pc": 1, "script_id": 415, "source": "word", "translation": "叶：“……小……惠……”", "unit": 0}
 {"codec": "cp932", "key": "word:s415:pc3", "line": 2, "pc": 3, "script_id": 415, "source": "word", "translation": "……是谁……", "unit": 1}
-{"codec": "cp932", "key": "word:s415:pc6", "line": 3, "pc": 6, "script_id": 415, "source": "word", "translation": "叶：“……小惠……醒醒……”", "unit": 2}
+{"codec": "cp932", "key": "word:s415:pc6", "line": 3, "pc": 6, "script_id": 415, "source": "word", "translation": "叶：“……小惠……过来……”", "unit": 2}
 {"codec": "cp932", "key": "word:s415:pc8", "line": 4, "pc": 8, "script_id": 415, "source": "word", "translation": "……怎么了……？叫我醒醒……？", "unit": 3}
 {"codec": "cp932", "key": "word:s415:pc18", "line": 5, "pc": 18, "script_id": 415, "source": "word", "translation": "叶：“小惠，你醒了……太好了。”", "unit": 4}
 {"codec": "cp932", "key": "word:s415:pc20", "line": 6, "pc": 20, "script_id": 415, "source": "word", "translation": "惠辅：“叶？怎么了？”", "unit": 5}

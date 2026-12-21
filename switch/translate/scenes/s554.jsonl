@@ -118,8 +118,8 @@
 {"codec": "cp932", "key": "word:s554:pc444", "line": 94, "pc": 444, "script_id": 554, "source": "word", "translation": "惠辅：“回答我，莳羽。”", "unit": 117}
 {"codec": "cp932", "key": "word:s554:pc450", "line": 95, "pc": 450, "script_id": 554, "source": "word", "translation": "梨香：“梨香是学长的后辈呀？我们还在同一个社团呢。”", "unit": 118}
 {"codec": "cp932", "key": "word:s554:pc452", "line": 96, "pc": 452, "script_id": 554, "source": "word", "translation": "惠辅：“这样啊……”", "unit": 119}
-{"codec": "cp932", "key": "word:s554:pc454", "line": 97, "pc": 454, "script_id": 554, "source": "word", "translation": "这么说，不管是在游戏里还是在现实里，", "unit": 120}
-{"codec": "cp932", "key": "word:s554:pc456", "line": 97, "pc": 456, "script_id": 554, "source": "word", "translation": "莳羽都是我的后辈？", "unit": 121}
+{"codec": "cp932", "key": "word:s554:pc454", "line": 97, "pc": 454, "script_id": 554, "source": "word", "translation": "这么说，莳羽是我的后辈，", "unit": 120}
+{"codec": "cp932", "key": "word:s554:pc456", "line": 97, "pc": 456, "script_id": 554, "source": "word", "translation": "不管是在游戏里还是在现实里，都一样吗？", "unit": 121}
 {"codec": "cp932", "key": "word:s554:pc463", "line": 98, "pc": 463, "script_id": 554, "source": "word", "translation": "可是……", "unit": 122}
 {"codec": "cp932", "key": "word:s554:pc476", "line": 99, "pc": 476, "script_id": 554, "source": "word", "translation": "在眼前这个现实里，老师和叶都跟我毫无关系……她们是……游戏开发方的人……", "unit": 123}
 {"codec": "cp932", "key": "word:s554:pc490", "line": 100, "pc": 490, "script_id": 554, "source": "word", "translation": "真的是这样吗？", "unit": 124}

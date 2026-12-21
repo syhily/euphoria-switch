@@ -124,8 +124,8 @@
 {"codec": "cp932", "key": "word:s312:pc438", "line": 108, "pc": 438, "script_id": 312, "source": "word", "translation": "凛音：“我想继续上学……就拼命读书，后来拿到了奖学金……进了六庆馆学园。”", "unit": 123}
 {"codec": "cp932", "key": "word:s312:pc441", "line": 109, "pc": 441, "script_id": 312, "source": "word", "translation": "凛音：“然后，就到了这里。”", "unit": 124}
 {"codec": "cp932", "key": "word:s312:pc444", "line": 110, "pc": 444, "script_id": 312, "source": "word", "translation": "凛音：“我想……成为像那位修女一样的人。”", "unit": 125}
-{"codec": "cp932", "key": "word:s312:pc447", "line": 111, "pc": 447, "script_id": 312, "source": "word", "translation": "凛音：“可我还是被过去困住了。明知如此，我又觉得，那份心愿是真的。”", "unit": 126}
-{"codec": "cp932", "key": "word:s312:pc449", "line": 112, "pc": 449, "script_id": 312, "source": "word", "translation": "惠辅：“什么心愿？”", "unit": 127}
+{"codec": "cp932", "key": "word:s312:pc447", "line": 111, "pc": 447, "script_id": 312, "source": "word", "translation": "凛音：“可我还是被过去困住了。想到自己被困住的同时，我又觉得，这就是真实。”", "unit": 126}
+{"codec": "cp932", "key": "word:s312:pc449", "line": 112, "pc": 449, "script_id": 312, "source": "word", "translation": "惠辅：“真实？”", "unit": 127}
 {"codec": "cp932", "key": "word:s312:pc452", "line": 113, "pc": 452, "script_id": 312, "source": "word", "translation": "凛音：“我想受苦。这是我的心愿。我相信，痛苦能带来净化。”", "unit": 128}
 {"codec": "cp932", "key": "word:s312:pc454", "line": 114, "pc": 454, "script_id": 312, "source": "word", "translation": "惠辅：“是受了那些给你驱魔的修女的影响吗？那可就错了。凛音，你根本不用那样……！”", "unit": 129}
 {"codec": "cp932", "key": "word:s312:pc460", "line": 115, "pc": 460, "script_id": 312, "source": "word", "translation": "凛音：“不。是母亲的影响。”", "unit": 130}
