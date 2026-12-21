@@ -46,7 +46,7 @@ calls, metrics, layout, and structure only — never Windows GDI glyph pixels. W
 reference frames and decoded movie pixel oracles are excluded by the maintained verification boundary in
 [`RE-EUPHORIA.md`](21-reproduction-setup-and-evidence.md#176-what-runs-in-pre-commit-and-public-ci). CPU composition is
 pixel-exact under Unicorn against the matching build's kernel model; GPU differences are explicit
-port contracts (`RENDER-2.0.md` §2).
+port contracts documented under `[P]` in the relevant sections of this reference.
 
 **Probe hygiene rules (`[U]` evidence discipline).** Probes used to support `[U]` claims must be able
 to distinguish field order, slot identity, and omission from a coincidence:

@@ -33,8 +33,13 @@ struct LayerDrawStyle {
 }
 
 impl LayerDrawStyle {
-    fn of(textures: &crate::core::TextureStore, layer: &Layer, blend: BlendMode) -> Self {
+    fn of(textures: &mut crate::core::TextureStore, layer: &Layer, blend: BlendMode) -> Self {
         let (scale_x, scale_y) = layer.affine_scale();
+        let pixel_alpha = layer.alpha_aware
+            || match &layer.texture {
+                TextureRef::Asset(key) => textures.resolved_alpha_channel(key),
+                _ => false,
+            };
         Self {
             blend,
             kind: DrawKind::Quad,
@@ -43,11 +48,7 @@ impl LayerDrawStyle {
             scale_y,
             exact: ExactLayerStyle {
                 layer_a: layer.alpha,
-                pixel_alpha: layer.alpha_aware
-                    || match &layer.texture {
-                        TextureRef::Asset(key) => textures.has_alpha_channel(key),
-                        _ => false,
-                    },
+                pixel_alpha,
                 src_size: (0, 0),
             },
         }
@@ -67,7 +68,7 @@ impl Planner<'_> {
         let blend = layer.blend;
         let explicit_size = layer.image_size();
         let (x, y) = (layer.transform.x, layer.transform.y);
-        let style = LayerDrawStyle::of(self.textures, layer, blend);
+        let style = LayerDrawStyle::of(&mut *self.textures, layer, blend);
         self.trace_layer_geometry(layer, explicit_size, x, y);
 
         if let Some(content) = self.contents.for_layer(&layer.id, &layer.texture).cloned() {

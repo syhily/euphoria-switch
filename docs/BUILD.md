@@ -4,108 +4,150 @@
 
 | Command | Result |
 | --- | --- |
-| `./tools/build/docker-build.sh` | Builds the `euphoria-switch-devkit` image and runs `tools/build/build.sh` inside it. |
-| `./tools/build/build.sh` | Actual build and packaging steps, run inside the container or a devkitPro shell. |
-| `./tools/build/review.sh` | Builds `yu-translate` into `target/fast/` when stale and runs `yu-translate review`. |
+| `./tools/build/build-switch.sh` | Builds the `euphoria-switch-devkit` Docker image and runs the Switch build and NSP packaging inside it. |
+| `./tools/build/build-switch.sh --in-container` | Runs the build and packaging directly in a devkitPro shell (skips the Docker wrapper). Extra args after this are forwarded to `cargo build`. |
+| `./tools/build/build-windows.sh` | Cross-builds the Windows host from `windows/` and packages `dist/windows/`. |
+| `./tools/build/build-macos.sh` | Builds the Universal macOS binary and `.app` bundle from `macos/`. |
+| `./tools/build/review.sh` | Builds `yu-translate` into `target/fast/` when stale and runs `yu-translate review` (localization review). |
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
-| `SWITCH_KEYSET` | `$HOME/.switch/prod.keys` | Path to `prod.keys`; mounted read-only into Docker. |
+| `SWITCH_KEYSET` | `$PWD/prod.keys`, then `$HOME/.switch/prod.keys` | Path to `prod.keys`; mounted read-only into Docker. |
 | `EUPHORIA_BUNDLE_GAME` | `auto` | `1` embeds `game/pac` and `ys*.dat` in the NSP, `0` omits them, `auto` bundles when `game/pac` exists. |
 | `EUPHORIA_AOT` | `auto` | `1` builds native script plans (requires `game/pac/bn.ypf`), `0` builds the interpreter-only binary, `auto` enables AOT when `game/pac/bn.ypf` exists. |
 
-Output: `dist/euphoria-switch.nsp` and `dist/euphoria-switch.nacp`.
+Output: `dist/switch/euphoria-switch-<version>.nsp` (for example
+`dist/switch/euphoria-switch-2.0.0.nsp`) and `dist/switch/euphoria-switch.nacp`. The shared release
+version lives in `tools/build/version.sh` (`APP_VERSION`), sourced by all three platform build scripts
+(`build-switch.sh`, `build-macos.sh`, `build-windows.sh`).
 
 For a program-only build (`EUPHORIA_BUNDLE_GAME=0`), copy `game/` to
 `sdmc:/switch/euphoria/game/` on the SD card.
 
 ## Repository layout
 
-The repository root is the Cargo workspace. `tools/build/` holds the container definition and build
-scripts; `switch/` holds the inputs they package:
+The repository separates platform-neutral core crates from per-platform host code and packaging:
 
 ```text
-crates/                  Cargo workspace members (`yu-*` crates)
-switch/                  application.json, icon.jpg, assets/, fonts/, licenses/, subtitles/,
-                         translate/, sjis_ext.bin, aarch64-nintendo-switch-newlib.json,
-                         shaders/ (committed DKSH set and manifest.tsv)
-tools/build/             Dockerfile, env.sh, build.sh, docker-build.sh, review.sh
-tools/uam/               libuam image and shader regeneration (see UAM.md)
+crates/                  Platform-neutral shared Cargo workspace (`yu-*` crates only: engine, VM,
+                         renderer core, sound, save, font, format, gfx, etc., plus the pure host
+                         helpers in `yu-host`; no SDL2, deko3d, libnx, or desktop window code)
+licenses/                Shared third-party license texts packaged by Switch, Windows, and macOS
+localization/            Shared Simplified Chinese localization resources used by Switch, Windows,
+                         and macOS packages: translate/ (JSONL sources), fonts/ (TTFs), subtitles/
+                         (.ASS), assets/ (localization UI images and assets/pointers/ cursor PNGs),
+                         sjis_ext.bin, icon.jpg (app icon)
+switch/                  Nintendo Switch platform package `euphoria-switch` (own single-member Cargo
+                         workspace with Cargo.toml and Cargo.lock): src/ (main.rs, lib.rs, app.rs,
+                         display.rs, input.rs, gpu.rs, presenter.rs, audio.rs, viewport.rs),
+                         src/deko3d.rs and src/deko3d/ (the deko3d wgpu-hal backend module inside the
+                         package), tests/inline/main.rs (host-runnable inline helper tests), build.rs
+                         (cursor overlay baking and Horizon deko3d link flags), shaders/,
+                         application.json, aarch64-nintendo-switch-newlib.json, uam/ (Switch-only
+                         libuam image and shader regeneration scripts, see UAM.md)
+windows/                 Windows platform module (own Cargo workspace and packaging inputs)
+macos/                   macOS platform module (own Cargo workspace; built by tools/build/build-macos.sh)
+tools/build/             Build scripts (build-switch.sh, build-windows.sh, build-macos.sh, review.sh,
+                         env-switch.sh, version.sh, Dockerfile)
 tools/decrypt/           Offline localization-patch decryption helpers (see DECRYPT.md)
 ```
 
-`tools/build/build.sh` passes extra command-line arguments (`"$@"`) to `cargo build`; `docker-build.sh`
-forwards its arguments to `build.sh`. `docker-build.sh` requires a readable `SWITCH_KEYSET` before starting
-Docker.
+`switch/Cargo.lock` is generated/kept for the `switch/` workspace (`[patch.crates-io]` in
+`switch/Cargo.toml` points `libc` to the `switch` branch of `syhily/rust-libc`). Host helper binaries
+invoked during packaging (`shader-dksh-check`, `yu-aot`, `pack-translation`) build from the root
+`Cargo.toml` workspace; the Switch executable builds from `switch/Cargo.toml` with `-Zbuild-std`.
+The `switch/` package's Horizon-only modules (`app`, `display`, `gpu`, `presenter`) and `yu-horizon`
+dependency are gated on `target_os = "horizon"`, so `switch::deko3d` and the `tests/inline` suite also
+build and run on a host target (`cargo test --manifest-path switch/Cargo.toml --test inline`).
 
 ## Build steps
 
-`tools/build/build.sh` runs in this order:
+`tools/build/build-switch.sh` (in `--in-container` mode) runs in this order:
 
-1. **Environment** (`tools/build/env.sh`): pins `nightly-2026-11-25`, exports devkitA64 `CC`/`CXX`/`AR`/
-   `PKG_CONFIG` and `CFLAGS`/`CXXFLAGS`, prepares the patched `libc` copy of the toolchain's `library/`
-   for `-Zbuild-std` ([PATCHES-libc.md](PATCHES-libc.md)), and sets `BUILD_STD` to
+1. **Environment** (`tools/build/env-switch.sh`): pins `nightly-2026-11-25`, exports devkitA64 `CC`/`CXX`/
+   `AR`/`PKG_CONFIG` and `CFLAGS`/`CXXFLAGS`, prepares the patched `libc` copy of the toolchain's
+   `library/` for `-Zbuild-std` ([PATCHES-libc.md](PATCHES-libc.md)), and sets `BUILD_STD` to
    `-Zbuild-std=std,panic_abort -Zjson-target-spec --target switch/aarch64-nintendo-switch-newlib.json`
    plus target `RUSTFLAGS`.
 2. **Shader check**: runs `shader-dksh-check` (`yu-render`, `backend-wgpu` feature) to regenerate the
    GLSL of every stage and override variant and verify that `switch/shaders/` matches it
    ([UAM.md](UAM.md)).
 3. **Script AOT** (when enabled): runs `yu-aot` from the `yu-vm` crate
-   (`cargo run --locked -p yu-vm --bin yu-aot -- game target/yu-native.rs`), which reads the built-in
-   `crates/yu-vm/src/bin/aot/hot.tsv` profile (an optional third argument overrides the profile path). This writes
-   `target/yu-native.rs` and `target/yu-native.yuir`; `YU_AOT_RS` points at the `.rs` file and enables the
-   `yu_aot` cfg in both `crates/yu-vm/build.rs` and `crates/yu-model/build.rs`, which embed and digest-check
-   the archive and native code. At runtime each script's archive is checked against its fingerprint, SHA-256,
-   window count, and ABI before use; scripts that fail validation or are marked `data_loose` are lowered at
-   runtime through the portable IR plan path instead.
-4. **Compile**: `cargo build -p yu-host --bin euphoria-switch --release --no-default-features $BUILD_STD`
-   (unsetting `YU_AOT_RS` afterwards).
+   (`cargo run -p yu-vm --bin yu-aot -- game target/yu-native.rs`), which reads the built-in
+   `crates/yu-vm/src/bin/aot/hot.tsv` profile. This writes `target/yu-native.rs` and
+   `target/yu-native.yuir`; `YU_AOT_RS` points at the `.rs` file and enables the `yu_aot` cfg in
+   `crates/yu-vm/build.rs` and `crates/yu-model/build.rs`.
+4. **Compile**: runs `cargo build` against `switch/Cargo.toml` with `--locked -p euphoria-switch
+   --bin euphoria-switch --release $BUILD_STD` (unsetting `YU_AOT_RS` afterwards). Output ELF:
+   `target/aarch64-nintendo-switch-newlib/release/euphoria-switch.elf`.
 5. **Package**:
-   - `nacptool` writes `dist/euphoria-switch.nacp` (title `euphoria HDリマスター`, author `CLOCKUP`,
-     version `2.0.0`, title ID `05E0F0A100000000`).
-   - `elf2nso` and `npdmtool` populate `exefs/`; `switch/icon.jpg` becomes the control icon.
+   - Before any build step, `build-switch.sh` computes the Switch NPDM `Version` bitfield
+     `(major << 26) | (minor << 20) | patch << 16` from `APP_VERSION` and writes it (as a hex string)
+     into `switch/application.json` `"version"` on the host so Docker sees the updated file.
+   - `nacptool` writes `dist/switch/euphoria-switch.nacp` (title `euphoria HD`, author `CLOCKUP`,
+     version `APP_VERSION` such as `2.0.0`, title ID `05E0F0A100000000`).
+   - `elf2nso` and `npdmtool` populate `exefs/`; `localization/icon.jpg` becomes the control icon.
    - RomFS staging: `switch/shaders/` (`manifest.tsv` and `*.dksh`) → `shaders/`,
-     `LICENSE`/`NOTICE`/`switch/licenses/` → `licenses/`, `switch/fonts/*.ttf` → `fonts/`,
-     `switch/assets/` (if present) → `game/resources/`, `switch/subtitles/` (if present) →
-     `game/subtitles/`, `switch/ysbin/` (if present) → `game/ysbin/`, `switch/sjis_ext.bin` →
-     `game/sjis_ext.bin`, and packed `switch/translate/` → `game/translate.json` (via `pack-translation`).
+     `LICENSE`/`NOTICE`/`licenses/` → `licenses/`, `localization/fonts/*.ttf` → `fonts/`,
+     `localization/assets/` → `game/resources/`, `localization/subtitles/` → `game/subtitles/`,
+     `localization/sjis_ext.bin` → `game/sjis_ext.bin`, and packed `localization/translate/` →
+     `game/translate.json` (via `pack-translation`).
      With `EUPHORIA_BUNDLE_GAME=1`, `game/pac/` (excluding `.DS_Store` and `*.bak`) and
      `game/yscfg.dat`/`game/yssfs.dat` (if present) go to `game/`. Bundling requires `game/pac/` to exist.
-   - `hacbrewpack` assembles the NSP and moves it to `dist/euphoria-switch.nsp`.
+   - `hacbrewpack` assembles the NSP under `target/nsp/out/` and `build-switch.sh` moves it to
+     `dist/switch/euphoria-switch-${APP_VERSION}.nsp`.
 
 At runtime the renderer looks up each shader by the SHA-256 of its generated GLSL in
-`romfs:/shaders/manifest.tsv` (`crates/yu-backend-deko3d/src/pipeline/shader.rs`). There is no runtime shader
-compiler fallback: a missing DKSH entry fails pipeline linkage, which wgpu reports as a validation/pipeline
-creation error; pipeline-creation and uncaptured wgpu errors, Rust panics, and fatal CPU
-exceptions (`crates/yu-horizon/src/exception.rs`) are written to
+`romfs:/shaders/manifest.tsv` (`switch/src/deko3d/pipeline/shader.rs`). There is no
+runtime shader compiler fallback: a missing DKSH entry fails pipeline linkage, which wgpu reports as
+a validation/pipeline creation error; pipeline-creation and uncaptured wgpu errors, Rust panics, and
+fatal CPU exceptions (`crates/yu-horizon/src/exception.rs`) are written to
 `sdmc:/switch/euphoria/error.txt` on Horizon ([UAM.md](UAM.md#hardware-check)).
 
 ## Container
 
-`tools/build/Dockerfile` extends `devkitpro/devkita64:20260219`, installs
-`deko3d`, host `libfreetype-dev`/`pkg-config` (needed when host-side build helpers such as
-`pack-translation` link `freetype-sys` during `build.sh`), builds `hacBrewPack` at `HACBREWPACK_COMMIT`, and
-installs the pinned nightly with `rust-src`.
-`docker-build.sh` mounts the repository at `/work`, keeps the cargo registry cache in
+`tools/build/Dockerfile` extends `devkitpro/devkita64:20260219`, installs `deko3d`, host
+`libfreetype-dev`/`pkg-config` (needed when host-side build helpers such as `pack-translation` link
+`freetype-sys`), builds `hacBrewPack` at `HACBREWPACK_COMMIT`, and installs the pinned nightly with
+`rust-src`. `build-switch.sh` mounts the repository at `/work`, keeps the cargo registry cache in
 `target/cargo-home`, and passes `SWITCH_KEYSET` read-only at `/run/euphoria-switch/prod.keys`. The build
-image contains no shader compiler; shader regeneration uses the separate `tools/uam/Dockerfile` image.
+image contains no shader compiler; shader regeneration uses the separate `switch/uam/Dockerfile`
+image via `./switch/uam/docker-build.sh`.
+
+## Platform integration between `crates/` and `switch/`
+
+Platform-specific pieces inside shared crates use Rust target cfg gating (the same pattern `yu-vfs` uses for Windows):
+
+- `crates/yu-horizon` is the libnx OS binding crate (analogous to `windows-sys` on Windows;
+  `#![cfg(target_os = "horizon")]`),
+  exporting `SystemSave`/`commit_save_device`, `RomFs`, `install_exception_handler`, and `InputDevices`
+  (pad + touch + `appletMainLoop` polling). `crates/yu-save` and `switch/` declare it under
+  `[target.'cfg(target_os = "horizon")'.dependencies]`; `yu-save` calls
+  `yu_horizon::commit_save_device()` from a `#[cfg(target_os = "horizon")]` helper so `SAVE`/`FILEACT`
+  writes flush Horizon SaveData via `fsdevCommitDevice("save")` without unsafe code in `yu-save` and
+  without runtime hooks. Switch pad/touch polling lives in `crates/yu-horizon/src/pad.rs` and `touch.rs`,
+  driven from `switch/src/display.rs` via `InputDevices::poll()`.
+- `crates/yu-render` `DeviceOptions` accepts an optional `instance: Option<wgpu::Instance>` and
+  `error_file: Option<PathBuf>`. `switch/src/gpu.rs` passes
+  `crate::deko3d::into_wgpu_instance(crate::deko3d::Instance)` as the wgpu `Instance` and
+  `sdmc:/switch/euphoria/error.txt` as `error_file` (used by uncaptured wgpu errors and `checked`/`checked_oom`).
+- `switch/src/app.rs` passes embedded fonts (`host_fonts` in `switch/src/lib.rs`, `localization/fonts/*.ttf`
+  via `include_bytes!`, ~79 MiB uncompressed in total) and prefetch/cache budgets (`64` / `128` MiB)
+  into `yu_host::create_engine_configured`.
 
 ## Third-party dependencies
 
-- **libc**: `switch` branch of `syhily/rust-libc`, pinned in `Cargo.lock` and patched via
-  `[patch.crates-io]`. See [PATCHES-libc.md](PATCHES-libc.md).
-- **uam (shaders)**: `syhily/libuam` at `LIBUAM_COMMIT` in `tools/uam/Dockerfile`; DKSH outputs are
+- **libc**: `switch` branch of `syhily/rust-libc`, patched via `[patch.crates-io]` in both
+  `Cargo.toml` and `switch/Cargo.toml`. See [PATCHES-libc.md](PATCHES-libc.md).
+- **uam (shaders)**: `syhily/libuam` at `LIBUAM_COMMIT` in `switch/uam/Dockerfile`; DKSH outputs are
   committed under `switch/shaders/`. See [UAM.md](UAM.md).
-- **wgpu / deko3d**: `wgpu` 31 and `wgpu-hal` 31 are crates.io dependencies. `wgpu` is pulled by
-  `yu-render`'s `backend-wgpu` feature (and by `yu-host`/`yu-engine`) with default features on;
-  `yu-backend-deko3d` uses `wgpu-hal` and `wgpu-types` with `default-features = false` (and `wgpu` with
-  default features under target Horizon dependency); the workspace member `yu-backend-deko3d` is the first-party
-  `wgpu-hal` backend on deko3d. On Horizon, `yu-render` depends on `yu-backend-deko3d` and
-  `crates/yu-render/src/wgpu/device/context.rs` builds its wgpu `Instance` from
-  `yu_backend_deko3d::into_wgpu_instance`. `yu-backend-deko3d` itself depends on `yu-shader` for GLSL-to-DKSH
-  stage keys and sampling metadata.
-- **SDL2**: `sdl2` 0.39 (`static-link`, `use-pkgconfig`, Horizon-only target dependency of `yu-host`) links
-  devkitPro's `switch-sdl2` through `PKG_CONFIG_aarch64_nintendo_switch_newlib` from `env.sh`. SDL2 only
-  delivers touch events while an SDL window exists, so `yu-host` creates a 1280×720 `opengl` SDL window
-  (`crates/yu-host/src/sdl/display.rs:69`) alongside its deko3d surface; `run()` passes 1024×768 as the
-game viewport size to `Display::new` (`crates/yu-host/src/run.rs:61`) for aspect-fit viewport mapping.
+- **wgpu / deko3d**: `wgpu` 31 and `wgpu-hal` 31 are crates.io dependencies. The `deko3d` module of
+  `euphoria-switch` (`switch/src/deko3d.rs`, `switch/src/deko3d/`) is the first-party `wgpu-hal` backend
+  on deko3d and uses `yu-shader` for GLSL-to-DKSH stage keys and sampling metadata.
+- **SDL2**: `sdl2` 0.39 (`static-link`, `use-pkgconfig`, dependency of the `switch/` package) links
+  devkitPro's `switch-sdl2` through `PKG_CONFIG_aarch64_nintendo_switch_newlib` from
+  `tools/build/env-switch.sh`. The Switch host creates no SDL window (switch-sdl2 binds every SDL
+  window to an EGL surface on `nwindowGetDefault()`, conflicting with the deko3d presentation surface).
+  SDL is used for audio only; gamepad input (`crates/yu-horizon/src/pad.rs`) and touch input
+  (`crates/yu-horizon/src/touch.rs`) use libnx directly. Fonts are embedded via `include_bytes!`
+  on Horizon so startup does not read ~79 MiB of TTFs from RomFS into heap memory.

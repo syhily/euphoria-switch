@@ -24,6 +24,10 @@ impl Project {
         self.source_order = order;
     }
 
+    pub fn clear_update_packs(&mut self) {
+        self.packs.updates.clear();
+    }
+
     pub(crate) fn push_sources(&self, mount: &mut Mount) -> Result<(), Failure> {
         match self.source_order {
             SourceOrder::LooseFirst => {

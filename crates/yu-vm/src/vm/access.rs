@@ -101,6 +101,10 @@ impl Vm {
         self.live_clock.map_or(self.now_ms, |clock| clock.now_ms())
     }
 
+    pub fn logical_now_ms(&self) -> u32 {
+        self.now_ms
+    }
+
     pub fn set_live_clock(&mut self, clock: Option<HostClock>) {
         self.live_clock = clock;
     }

@@ -6,7 +6,7 @@ use crate::wgpu::device::DeviceOptions;
 use crate::wgpu::device::backend_name;
 use crate::wgpu::device::backends_name;
 use crate::wgpu::device::code;
-use crate::wgpu::device::record_horizon_error;
+use crate::wgpu::device::record_device_error;
 use crate::wgpu::device::select_adapter_by_name;
 
 #[derive(Clone)]
@@ -20,18 +20,25 @@ pub struct GpuContext {
     pub backend: wgpu::Backend,
 
     pub text_storage: bool,
+
+    pub metallib_dir: Option<std::path::PathBuf>,
+
+    pub dxil_dir: Option<std::path::PathBuf>,
+
+    pub(crate) precompiled_modules: std::sync::Arc<std::sync::Mutex<Vec<PrecompiledEntry>>>,
+    pub error_file: Option<std::path::PathBuf>,
 }
 
 impl GpuContext {
     pub fn new(options: &DeviceOptions) -> Result<Self, Diag> {
         let backends = options.backends.unwrap_or(wgpu::Backends::PRIMARY);
-        #[cfg(target_os = "horizon")]
-        let instance = yu_backend_deko3d::into_wgpu_instance(yu_backend_deko3d::Instance);
-        #[cfg(not(target_os = "horizon"))]
-        let instance = {
-            let mut descriptor = wgpu::InstanceDescriptor::new_without_display_handle();
-            descriptor.backends = backends;
-            wgpu::Instance::new(descriptor)
+        let instance = match &options.instance {
+            Some(instance) => instance.clone(),
+            None => {
+                let mut descriptor = wgpu::InstanceDescriptor::new_without_display_handle();
+                descriptor.backends = backends;
+                wgpu::Instance::new(descriptor)
+            }
         };
 
         let adapter = if let Some(wanted) = options.adapter_name.as_deref() {
@@ -58,11 +65,14 @@ impl GpuContext {
             .get_texture_format_features(wgpu::TextureFormat::Rgba8Unorm)
             .flags;
         let text_storage = format_flags.contains(wgpu::TextureFormatFeatureFlags::STORAGE_READ_WRITE);
-        let features = if text_storage {
+        let mut features = if text_storage {
             adapter.features() & wgpu::Features::TEXTURE_ADAPTER_SPECIFIC_FORMAT_FEATURES
         } else {
             wgpu::Features::empty()
         };
+        if cfg!(not(target_os = "horizon")) && adapter.features().contains(wgpu::Features::PASSTHROUGH_SHADERS) {
+            features |= wgpu::Features::PASSTHROUGH_SHADERS;
+        }
         let (device, queue) = pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
             label: Some("yu-backend-wgpu device"),
             default_queue: wgpu::QueueDescriptor { label: None },
@@ -80,13 +90,10 @@ impl GpuContext {
             ))
         })?;
 
-        device.on_uncaptured_error(std::sync::Arc::new(|error: wgpu::Error| {
+        let uncaptured_error_file = options.error_file.clone();
+        device.on_uncaptured_error(std::sync::Arc::new(move |error: wgpu::Error| {
             log::error!(target: "yu-render", "[wgpu] uncaptured error: {error:?}");
-            #[cfg(target_os = "horizon")]
-            {
-                let _ = std::fs::create_dir_all("sdmc:/switch/euphoria");
-                let _ = std::fs::write("sdmc:/switch/euphoria/error.txt", format!("{error:?}"));
-            }
+            record_device_error(uncaptured_error_file.as_deref(), &format!("{error:?}"));
         }));
 
         Ok(Self {
@@ -97,6 +104,10 @@ impl GpuContext {
             queue,
             backend: info.backend,
             text_storage,
+            metallib_dir: None,
+            dxil_dir: None,
+            precompiled_modules: std::sync::Arc::new(std::sync::Mutex::new(Vec::new())),
+            error_file: options.error_file.clone(),
         })
     }
 
@@ -129,13 +140,13 @@ impl GpuContext {
         if let Some(error) = validation_error {
             let detail = format!("{what}: {error}");
             log::warn!(target: "yu-render", "[wgpu] creation failed: {detail}");
-            record_horizon_error(&detail);
+            record_device_error(self.error_file.as_deref(), &detail);
             return Err(Diag::fatal(code::TARGET, Boundary::Platform).with_detail(detail));
         }
         if let Some(error) = oom_error {
             let detail = format!("{what}: {error}");
             log::warn!(target: "yu-render", "[wgpu] allocation failed: {detail}");
-            record_horizon_error(&detail);
+            record_device_error(self.error_file.as_deref(), &detail);
             return Err(Diag::fatal(code::TARGET, Boundary::Platform).with_detail(detail));
         }
         Ok(value)
@@ -148,10 +159,230 @@ impl GpuContext {
             Some(err) => {
                 let detail = format!("{what} rejected by wgpu: {err}");
                 log::warn!(target: "yu-render", "[wgpu] {detail}");
-                record_horizon_error(&detail);
+                record_device_error(self.error_file.as_deref(), &detail);
                 Err(Diag::fatal(code, Boundary::Platform).with_detail(detail))
             }
             None => Ok(value),
         }
+    }
+}
+
+#[derive(Clone)]
+pub(crate) struct PrecompiledEntry {
+    pub base: wgpu::ShaderModule,
+    pub key_suffix: Option<(u32, bool)>,
+    pub entry_name: String,
+    pub module: wgpu::ShaderModule,
+}
+
+impl GpuContext {
+    pub fn create_shader_module(&self, label: &str, wgsl: &str) -> wgpu::ShaderModule {
+        self.create_shader_module_inner(label, wgsl, None)
+    }
+
+    fn create_shader_module_inner(
+        &self,
+        label: &str,
+        wgsl: &str,
+        key_suffix: Option<(u32, bool)>,
+    ) -> wgpu::ShaderModule {
+        let base = self.device.create_shader_module(wgpu::ShaderModuleDescriptor {
+            label: Some(label),
+            source: wgpu::ShaderSource::Wgsl(wgsl.into()),
+        });
+        if let Some(dir) = self.dxil_dir.as_ref().filter(|_| self.backend == wgpu::Backend::Dx12) {
+            let hash = crate::metal_precompiled::fnv1a_hex(wgsl);
+            let stem = match key_suffix {
+                Some((src_mode, opaque_tex)) => format!("{hash}_src{src_mode}_op{}", u8::from(opaque_tex)),
+                None => hash.clone(),
+            };
+            let mut stems = vec![(stem, key_suffix)];
+            if key_suffix.is_none() && label.contains("quad") {
+                for mode in [0u32, 1, 2] {
+                    for opaque in [false, true] {
+                        stems.push((format!("{hash}_src{mode}_op{}", u8::from(opaque)), Some((mode, opaque))));
+                    }
+                }
+            }
+            for (stem, ks) in stems {
+                if let Ok(list) = std::fs::read_to_string(dir.join(format!("{stem}.entries"))) {
+                    let mut collected = Vec::new();
+                    for line in list.lines().map(str::trim).filter(|l| !l.is_empty()) {
+                        let parts: Vec<&str> = line.split_whitespace().collect();
+                        let Some(name) = parts.first().copied() else { continue };
+                        let wg = if parts.len() >= 4 {
+                            (
+                                parts[1].parse::<u32>().unwrap_or(1),
+                                parts[2].parse::<u32>().unwrap_or(1),
+                                parts[3].parse::<u32>().unwrap_or(1),
+                            )
+                        } else {
+                            (1, 1, 1)
+                        };
+                        if let Some(module) =
+                            crate::dxil_precompiled::load_entry_module(&self.device, dir, label, &stem, name, wg)
+                        {
+                            collected.push((name.to_string(), module));
+                        }
+                    }
+                    if !collected.is_empty() {
+                        log::debug!(target: "yu-render", "loaded precompiled DXIL shader {stem} ({})", collected.len());
+                        let mut guard = self.precompiled_modules.lock().unwrap_or_else(|e| e.into_inner());
+                        for (entry_name, module) in collected {
+                            guard.push(PrecompiledEntry {
+                                base: base.clone(),
+                                key_suffix: ks,
+                                entry_name,
+                                module,
+                            });
+                        }
+                    }
+                }
+            }
+        }
+        if let Some(dir) = self.metallib_dir.as_ref() {
+            let hash = crate::metal_precompiled::fnv1a_hex(wgsl);
+            let stem = match key_suffix {
+                Some((src_mode, opaque_tex)) => format!("{hash}_src{src_mode}_op{}", u8::from(opaque_tex)),
+                None => hash.clone(),
+            };
+            let mut stems = vec![(stem, key_suffix)];
+            if key_suffix.is_none() && label.contains("quad") {
+                for mode in [0u32, 1, 2] {
+                    for opaque in [false, true] {
+                        stems.push((format!("{hash}_src{mode}_op{}", u8::from(opaque)), Some((mode, opaque))));
+                    }
+                }
+            }
+            for (stem, ks) in stems {
+                if let Ok(list) = std::fs::read_to_string(dir.join(format!("{stem}.entries"))) {
+                    let mut collected = Vec::new();
+                    for line in list.lines().map(str::trim).filter(|l| !l.is_empty()) {
+                        let parts: Vec<&str> = line.split_whitespace().collect();
+                        let Some(name) = parts.first().copied() else { continue };
+                        let wg = if parts.len() >= 4 {
+                            (
+                                parts[1].parse::<u32>().unwrap_or(1),
+                                parts[2].parse::<u32>().unwrap_or(1),
+                                parts[3].parse::<u32>().unwrap_or(1),
+                            )
+                        } else {
+                            (1, 1, 1)
+                        };
+                        if let Some(module) =
+                            crate::metal_precompiled::load_entry_module(&self.device, dir, label, &stem, name, wg)
+                        {
+                            collected.push((name.to_string(), module));
+                        }
+                    }
+                    if !collected.is_empty() {
+                        log::debug!(target: "yu-render", "loaded precompiled Metal shader {stem} ({})", collected.len());
+                        let mut guard = self.precompiled_modules.lock().unwrap_or_else(|e| e.into_inner());
+                        for (entry_name, module) in collected {
+                            guard.push(PrecompiledEntry {
+                                base: base.clone(),
+                                key_suffix: ks,
+                                entry_name,
+                                module,
+                            });
+                        }
+                    }
+                }
+            }
+        }
+        base
+    }
+
+    fn remap_module(
+        &self,
+        module: &wgpu::ShaderModule,
+        entry_point: &str,
+        constants: &[(&str, f64)],
+    ) -> wgpu::ShaderModule {
+        let src_mode = constants.iter().find(|(k, _)| *k == "SRC_MODE").map(|(_, v)| *v as u32);
+        let opaque_tex = constants
+            .iter()
+            .find(|(k, _)| *k == "OPAQUE_TEX")
+            .map(|(_, v)| *v as u32 != 0);
+        let key_suffix = src_mode.map(|mode| (mode, opaque_tex.unwrap_or(false)));
+        let guard = self.precompiled_modules.lock().unwrap_or_else(|e| e.into_inner());
+        for entry in guard.iter() {
+            if &entry.base == module && entry.entry_name == entry_point && entry.key_suffix == key_suffix {
+                return entry.module.clone();
+            }
+        }
+        module.clone()
+    }
+
+    pub fn create_render_pipeline(&self, desc: &wgpu::RenderPipelineDescriptor<'_>) -> wgpu::RenderPipeline {
+        self.with_remap_render(desc, |d| self.device.create_render_pipeline(d))
+    }
+
+    pub fn create_compute_pipeline(&self, desc: &wgpu::ComputePipelineDescriptor<'_>) -> wgpu::ComputePipeline {
+        self.with_remap_compute(desc, |d| self.device.create_compute_pipeline(d))
+    }
+
+    fn with_remap_render<R>(
+        &self,
+        desc: &wgpu::RenderPipelineDescriptor<'_>,
+        f: impl FnOnce(&wgpu::RenderPipelineDescriptor<'_>) -> R,
+    ) -> R {
+        let v_mod = self.remap_module(
+            desc.vertex.module,
+            desc.vertex.entry_point.unwrap_or(""),
+            desc.vertex.compilation_options.constants,
+        );
+        let f_mod = desc.fragment.as_ref().map(|frag| {
+            self.remap_module(
+                frag.module,
+                frag.entry_point.unwrap_or(""),
+                frag.compilation_options.constants,
+            )
+        });
+        let new_desc = wgpu::RenderPipelineDescriptor {
+            label: desc.label,
+            layout: desc.layout,
+            vertex: wgpu::VertexState {
+                module: &v_mod,
+                entry_point: desc.vertex.entry_point,
+                compilation_options: desc.vertex.compilation_options.clone(),
+                buffers: desc.vertex.buffers,
+            },
+            primitive: desc.primitive,
+            depth_stencil: desc.depth_stencil.clone(),
+            multisample: desc.multisample,
+            fragment: desc.fragment.as_ref().and_then(|frag| {
+                f_mod.as_ref().map(|m| wgpu::FragmentState {
+                    module: m,
+                    entry_point: frag.entry_point,
+                    compilation_options: frag.compilation_options.clone(),
+                    targets: frag.targets,
+                })
+            }),
+            multiview_mask: desc.multiview_mask,
+            cache: desc.cache,
+        };
+        f(&new_desc)
+    }
+
+    fn with_remap_compute<R>(
+        &self,
+        desc: &wgpu::ComputePipelineDescriptor<'_>,
+        f: impl FnOnce(&wgpu::ComputePipelineDescriptor<'_>) -> R,
+    ) -> R {
+        let c_mod = self.remap_module(
+            desc.module,
+            desc.entry_point.unwrap_or(""),
+            desc.compilation_options.constants,
+        );
+        let new_desc = wgpu::ComputePipelineDescriptor {
+            label: desc.label,
+            layout: desc.layout,
+            module: &c_mod,
+            entry_point: desc.entry_point,
+            compilation_options: desc.compilation_options.clone(),
+            cache: desc.cache,
+        };
+        f(&new_desc)
     }
 }

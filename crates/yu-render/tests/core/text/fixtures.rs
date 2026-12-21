@@ -4,7 +4,7 @@ use yu_test_support::repo_bytes;
 
 pub(crate) fn misans_source() -> FontSource {
     FontSource::from_bytes(
-        repo_bytes!("/switch/fonts/MiSans.ttf").to_vec(),
+        repo_bytes!("/localization/fonts/MiSans.ttf").to_vec(),
         yu_font::FaceOrigin::Embedded,
     )
     .expect("bundled MiSans font")

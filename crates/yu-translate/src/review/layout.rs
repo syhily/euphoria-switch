@@ -24,7 +24,7 @@ fn window_raw<'a>(args: &'a [u8], window: &yu_format::script::ystb::Window) -> O
 }
 
 fn metadata_separator(root: &Path) -> String {
-    std::fs::read(root.join("switch/translate/metadata.json"))
+    std::fs::read(root.join("localization/translate/metadata.json"))
         .ok()
         .and_then(|bytes| serde_json::from_slice::<Value>(&bytes).ok())
         .and_then(|meta| {

@@ -58,27 +58,49 @@ pub(crate) fn boot(project: &Project, opts: &EngineOptions) -> CliResult<BootBun
         patch_profile.evidence
     );
     let mut display = patch_profile.display();
-    let translation = match &opts.translate {
-        Some(path) => {
-            let loaded = crate::translation::load(
-                path,
-                &patch_profile,
-                source.as_ref(),
-                Some(aux.as_ref()),
-                script_key.bytes,
-                opts.true_names,
-            )?;
-            for warning in &loaded.report.warnings {
-                log::warn!(target : "yu-cli::engine", "translate: {warning}");
-            }
-            log::info!(
-                target : "yu-cli::engine", "translate: {} (source={})", loaded.report
-                .summary(), path.display()
-            );
-            display = loaded.display;
-            Some(loaded.table)
+    let translation = if let Some(bytes) = opts.translate_bytes.as_deref() {
+        let loaded = crate::translation::load_bytes(
+            bytes,
+            "embedded translate.json",
+            &patch_profile,
+            source.as_ref(),
+            Some(aux.as_ref()),
+            script_key.bytes,
+            opts.true_names,
+        )?;
+        for warning in &loaded.report.warnings {
+            log::warn!(target: "yu-cli::engine", "translate: {warning}");
         }
-        None => None,
+        log::info!(
+            target: "yu-cli::engine",
+            "translate: {} (source=embedded bytes)",
+            loaded.report.summary()
+        );
+        display = loaded.display;
+        Some(loaded.table)
+    } else {
+        match &opts.translate {
+            Some(path) => {
+                let loaded = crate::translation::load(
+                    path,
+                    &patch_profile,
+                    source.as_ref(),
+                    Some(aux.as_ref()),
+                    script_key.bytes,
+                    opts.true_names,
+                )?;
+                for warning in &loaded.report.warnings {
+                    log::warn!(target : "yu-cli::engine", "translate: {warning}");
+                }
+                log::info!(
+                    target : "yu-cli::engine", "translate: {} (source={})", loaded.report
+                    .summary(), path.display()
+                );
+                display = loaded.display;
+                Some(loaded.table)
+            }
+            None => None,
+        }
     };
     let patch_font = patch_profile.font.clone();
     let uif = patch_profile.uif.clone();
@@ -173,19 +195,18 @@ pub(crate) fn boot(project: &Project, opts: &EngineOptions) -> CliResult<BootBun
     }
     let mut gfx_host = GfxHost::with_trace_config(state.clone(), opts.trace.gfx.clone());
     if let Ok(source) = project.open_source() {
-        let sampler = Rc::new(RefCell::new(TextureStore::new_with_tuning(
-            source,
-            CODEC,
-            probe_order.clone(),
-            opts.tuning,
-        )));
+        let mut sampler_store = TextureStore::new_with_tuning(source, CODEC, probe_order.clone(), opts.tuning);
+        sampler_store.set_resident_assets(state.borrow().resident_assets());
+        let sampler = Rc::new(RefCell::new(sampler_store));
         {
             let loader = Rc::clone(&sampler);
             let decoded = sampler.borrow().resident_assets();
             let shared = state.borrow().resident_assets();
             state.borrow_mut().set_asset_loader(move |key| {
                 let pixels = loader.borrow_mut().load_shared(key)?;
-                shared.set_alpha_channel(Rc::from(key), decoded.has_alpha_channel(key));
+                if decoded.has_alpha_channel(key) {
+                    shared.set_alpha_channel(Rc::from(key), true);
+                }
                 Some(pixels)
             });
         }

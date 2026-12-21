@@ -1,3 +1,4 @@
+mod controls;
 mod emergency;
 mod navigation;
 mod save_load;

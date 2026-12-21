@@ -244,8 +244,8 @@ Handlers (`§3.1`): `DIALOG` `0x438b9c` (SDK) / `0x438ad0` (game) — slot **10*
     `< 0x20` or `>= 0x7f` (including half-width katakana `0xA1..0xDF`) to space `0x20` (`flag = '1'`,
     half pitch). Fold instructions verified on SDK at **`0x44e244`** (`cmp eax, 0x20`), **`0x44e249`**
     (`cmp eax, 0x7f`), **`0x44e265`** (`mov byte ptr [edi+ecx], 0x20`) — all exact instruction starts
-    `[S]`. Port `yu_model::text::TextState::fold_text_out_bytes`
-    (`crates/yu-model/src/text/state.rs`, re-exported in `crates/yu-model/src/text.rs`) and `op_text_out`
+    `[S]`. Port `TextState::fold_text_out_bytes` (associated function on `yu_model::text::TextState`,
+    defined in `crates/yu-model/src/text/state.rs:119`, re-exported in `crates/yu-model/src/text.rs`) and `op_text_out`
     (`crates/yu-vm/src/vm/handlers/text/info.rs`) match (`[P]`).
 
 ### 15.9 `WINDOW` and `WINDOWINFO` [S, U, C, P]

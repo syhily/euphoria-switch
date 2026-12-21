@@ -156,6 +156,9 @@ impl Drop for SystemSave {
 }
 
 pub fn commit_save_device() -> Result<(), i32> {
+    if !std::path::Path::new("save:/").exists() {
+        return Ok(());
+    }
     // SAFETY: DEVICE is a static NUL-terminated mount point owned by this process.
     let result = unsafe { fsdevCommitDevice(DEVICE.as_ptr()) };
     if result == 0 { Ok(()) } else { Err(result as i32) }

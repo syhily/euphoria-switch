@@ -25,7 +25,7 @@ impl Vm {
             return false;
         };
         match domain {
-            Domain::System if matches!(cmd.name.as_str(), "INPUT" | "MOUSE") => false,
+            Domain::System if matches!(cmd.name.as_str(), "INPUT" | "MOUSE" | "SYSTEM") => false,
             Domain::Sound if cmd.name == "SOUNDINFO" && self.sound_host.is_some() => false,
             Domain::Save if self.save_host.is_some() && matches!(cmd.name.as_str(), "SAVE" | "LOAD" | "SAVEEND") => {
                 false
@@ -109,6 +109,7 @@ impl Vm {
             HandlerKind::Cginfo => self.op_info(st, cmd, "CGINFO"),
             HandlerKind::Fontinfo => self.op_info(st, cmd, "FONTINFO"),
             HandlerKind::Windowinfo => self.op_info(st, cmd, "WINDOWINFO"),
+            HandlerKind::Menuinfo => self.op_info(st, cmd, "MENUINFO"),
             HandlerKind::Ymvinfo => self.op_info(st, cmd, "YMVINFO"),
             HandlerKind::Ymv => self.op_ymv(st, cmd),
             HandlerKind::Movie => self.op_movie(st, cmd),
@@ -191,7 +192,9 @@ impl Vm {
 
                 if domain_args.is_none()
                     && !self.record_events
-                    && matches!(domain, Domain::Graphics | Domain::Window)
+                    && (matches!(domain, Domain::Graphics | Domain::Window | Domain::Menu)
+                        || (domain == Domain::System
+                            && matches!(cmd.name.as_str(), "SYSTEM" | "MOUSE" | "INPUT" | "TRAY")))
                     && self.graphics_host.is_some()
                 {
                     let mut scratch = std::mem::take(&mut self.domain_args_scratch);
@@ -212,9 +215,10 @@ impl Vm {
                 self.emit_domain_borrowed(domain, &cmd.name, args);
 
                 let handled = (self.graphics_host.is_some() && matches!(domain, Domain::Graphics | Domain::Window))
+                    || (self.graphics_host.is_some() && domain == Domain::Menu)
                     || (self.graphics_host.is_some()
-                        && domain == Domain::Menu
-                        && matches!(cmd.name.as_str(), "MENU" | "MENUEND"))
+                        && domain == Domain::System
+                        && matches!(cmd.name.as_str(), "SYSTEM" | "MOUSE" | "INPUT" | "TRAY"))
                     || (self.graphics_host.is_some() && domain == Domain::Movie && cmd.name == "YMVEND")
                     || (self.sound_host.is_some()
                         && domain == Domain::Sound

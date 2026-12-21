@@ -38,7 +38,7 @@ fn main() {
                 .ok()
                 .and_then(|cwd| {
                     cwd.ancestors()
-                        .find(|p| p.join("switch/translate/metadata.json").exists())
+                        .find(|p| p.join("localization/translate/metadata.json").exists())
                         .map(PathBuf::from)
                 })
                 .unwrap_or_default();

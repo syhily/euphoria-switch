@@ -18,15 +18,19 @@ impl TextureStore {
         (self.decode_us, self.decode_bytes)
     }
     pub(crate) fn set_alpha_channel(&mut self, key: &[u8], present: bool) {
-        if present {
-            self.alpha_channel.insert(key.to_vec());
-        } else {
-            self.alpha_channel.remove(key);
-        }
         self.resident_assets.set_alpha_channel(std::rc::Rc::from(key), present);
     }
     pub fn has_alpha_channel(&self, key: &[u8]) -> bool {
-        self.alpha_channel.contains(key)
+        self.resident_assets.has_alpha_channel(key)
+    }
+    pub fn resolved_alpha_channel(&mut self, key: &[u8]) -> bool {
+        if self.resident_assets.has_alpha_channel(key) {
+            return true;
+        }
+        if !self.cache.contains_key(key) {
+            self.ensure(key);
+        }
+        self.resident_assets.has_alpha_channel(key)
     }
     pub fn set_name_fallback(&mut self, enabled: bool) {
         self.name_fallback = enabled;

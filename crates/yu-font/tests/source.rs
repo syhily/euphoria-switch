@@ -50,9 +50,15 @@ fn bad_font_bytes_are_a_diag_not_a_panic() {
 #[test]
 fn families_from_bytes_matches_fontdb_and_reads_ttf_names_without_copying() {
     let fonts: [(&str, &[u8]); 3] = [
-        ("MiSans", yu_test_support::repo_bytes!("/switch/fonts/MiSans.ttf")),
-        ("OPPOSans", yu_test_support::repo_bytes!("/switch/fonts/OPPOSans.ttf")),
-        ("OPPOSerif", yu_test_support::repo_bytes!("/switch/fonts/OPPOSerif.ttf")),
+        ("MiSans", yu_test_support::repo_bytes!("/localization/fonts/MiSans.ttf")),
+        (
+            "OPPOSans",
+            yu_test_support::repo_bytes!("/localization/fonts/OPPOSans.ttf"),
+        ),
+        (
+            "OPPOSerif",
+            yu_test_support::repo_bytes!("/localization/fonts/OPPOSerif.ttf"),
+        ),
     ];
     for (label, bytes) in fonts {
         let from_ttf = yu_font::families_from_bytes(bytes);

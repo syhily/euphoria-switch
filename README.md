@@ -1,11 +1,11 @@
 <!-- markdownlint-disable -->
 <p align="center">
-  <img src="switch/icon.jpg" width="256" height="256" alt="Euphoria Switch icon">
+  <img src="localization/icon.jpg" width="256" height="256" alt="Euphoria Switch icon">
 </p>
 
 <h1 align="center">Euphoria Switch</h1>
 
-<p align="center">A native Nintendo Switch port of **Euphoria HD**, built on a self-maintained YU-RIS engine implementation
+<p align="center">A native Nintendo Switch port of <strong>Euphoria HD</strong>, built on a self-maintained YU-RIS engine implementation
 that lives entirely in this repository. Full Simplified Chinese localization, native controller and touch input,
 and Horizon system saves.</p>
 
@@ -24,7 +24,7 @@ and Horizon system saves.</p>
 - **Native Switch output** — centered, aspect-preserving rendering in handheld and docked modes.
 - **Multiple input methods** — Joy-Con, the native Horizon touch screen, and an on-screen pointer overlay.
 - **System saves** — uses Horizon system SaveData; panics, hardware exceptions, and fatal/uncaptured errors go to `sdmc:/switch/euphoria/error.txt`.
-- **Simplified Chinese localization** — bundled fonts with editable JSONL sources under `switch/translate/`.
+- **Simplified Chinese localization** — bundled fonts with editable JSONL sources under `localization/translate/`.
 
 ## Requirements
 
@@ -38,11 +38,11 @@ and Horizon system saves.</p>
 2. Build the NSP with Docker:
 
    ```bash
-   SWITCH_KEYSET="$PWD/prod.keys" EUPHORIA_BUNDLE_GAME=1 ./tools/build/docker-build.sh
+   SWITCH_KEYSET="$PWD/prod.keys" EUPHORIA_BUNDLE_GAME=1 ./tools/build/build-switch.sh
    ```
 
-3. Grab `dist/euphoria-switch.nsp` and install it on your Switch with a homebrew installer, then launch it from the HOME
-   Menu.
+3. Grab `dist/switch/euphoria-switch-2.0.0.nsp` (version comes from `tools/build/version.sh`) and install it
+   on your Switch with a homebrew installer, then launch it from the HOME Menu.
 
 `EUPHORIA_BUNDLE_GAME=1` embeds the game data in the NSP. Set it to `0` for a smaller program-only NSP; in that case
 copy `game/` to `sdmc:/switch/euphoria/game/` on your SD card.
@@ -113,6 +113,6 @@ integrity. Use at your own risk.
 GPL-3.0-or-later. This codebase originated from `yuris-kernel` (see [NOTICE](NOTICE) for the original upstream
   commit and third-party attributions) and is now maintained independently in this repository. See [LICENSE](LICENSE).
 
-Third-party license texts are collected in [switch/licenses/](switch/licenses/) and packaged as `romfs:/licenses/`.
+Third-party license texts are collected in [licenses/](licenses/) and packaged as `romfs:/licenses/`.
 
-The bundled localization carries its own redistribution notice in [switch/licenses/Euphoria-Localization-License.txt](switch/licenses/Euphoria-Localization-License.txt).
+The bundled localization carries its own redistribution notice in [licenses/Euphoria-Localization-License.txt](licenses/Euphoria-Localization-License.txt).

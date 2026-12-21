@@ -36,8 +36,9 @@ into `target/yu-native.rs`, and runs clippy (`yu-vm`, `yu-model`, `yu-engine`) a
 tests (`#[test]` and `mod tests` are kept out of `src/`), so run package tests without `--lib` unless you
 specifically intend to filter to the library target.
 
-Optional sample-dependent tests in `yu-engine` (`tests/movie/plm.rs`) and `yu-format` (`tests/movie/ymv.rs`)
-read `YURIS_SAMPLE_SDK0495` / `YURIS_SAMPLE_MOVIE_MP2` and skip when unset unless `YURIS_REQUIRE_SAMPLES=1`;
+Optional sample-dependent tests in `yu-engine` (`tests/movie/plm.rs`, in the `movie` test target) and
+`yu-format` (`tests/movie/ymv.rs`, in the `movie` test target) read `YURIS_SAMPLE_SDK0495` /
+`YURIS_SAMPLE_MOVIE_MP2` and skip when unset unless `YURIS_REQUIRE_SAMPLES=1`;
 `YURIS_TEST_TMP` overrides the temp root used by several tests. AOT tests in `yu-vm` (and some
 `yu-model` cases) are compiled only when `YU_AOT_RS` points at a `yu-aot` output `.rs` file (paired with
 `.yuir` next to it), which enables `cfg(yu_aot)` in both `crates/yu-vm/build.rs` and
@@ -57,9 +58,10 @@ four feature combinations of `backend-soft`/`backend-wgpu`):
 ### Game-data smoke tests
 
 Ignored smoke tests live in `crates/yu-devtools/tests/`. Their hardware prerequisites differ by target:
-`normal_runtime_parity` boots with `create_engine_at(..., None, ...)` (no wgpu device) and needs local
-game data only; `save_roundtrip` needs local game data and a Metal or GL/Vulkan adapter (AOT optional);
-`resource_lifecycle` has both GPU-only and AOT+GPU cases and reads RSS via `ps` in its cycle cases:
+`normal_runtime_parity` (`tests/normal_runtime_parity/main.rs` grouping `controls.rs`, `emergency.rs`,
+`navigation.rs`, `save_load.rs`) boots without a wgpu device and needs local game data only; `save_roundtrip`
+needs local game data and a Metal or GL/Vulkan adapter (AOT optional); `resource_lifecycle` has both
+GPU-only and AOT+GPU cases and reads RSS via `ps` in its cycle cases:
 
 ```bash
 cargo run --locked -p yu-vm --bin yu-aot -- game target/yu-native.rs
@@ -88,25 +90,28 @@ consistency checks when reverse docs change, and translation-contract checks whe
 
 ## Code and test layout
 
-Tests live in `crates/<crate>/tests/`, never under `src/`. Cargo integration-test targets are laid out
-either as flat `<name>.rs` files (which get automatic `#[path]` submodules or `mod` children in matching
-subdirectories, e.g. `tests/save_roundtrip.rs`) or as `<name>/main.rs` directories that produce one test
-crate named `<name>`:
+Tests live in `crates/<crate>/tests/` (and `switch/tests/` for the Switch package), never under `src/`.
+Cargo integration-test targets are either a flat top-level `tests/<name>.rs` file or a directory entry
+`tests/<name>/main.rs` producing one test crate named `<name>` (Cargo also honors explicit `[[test]]` paths):
 
-- A flat test target is `tests/<name>.rs`, e.g. `yu-gfx/tests/path.rs` or `yu-devtools/tests/save_roundtrip.rs`.
+- A flat test target is `tests/<name>.rs`, e.g. `crates/yu-gfx/tests/path.rs` or
+  `crates/yu-devtools/tests/save_roundtrip.rs`. Child modules declared with `mod child;` in
+  `tests/<name>.rs` live in `tests/<name>/child.rs` (Rust module directory rules), never alongside it in
+  top-level `tests/`.
 - A grouped test target is `tests/<name>/main.rs` (Cargo target name = directory name), with child
-  modules in sibling `.rs` files or subdirectories. For example `yu-engine/tests/capture/main.rs` defines
-  the `capture` target (`mod matrix;` in `tests/capture/matrix.rs` declares `mod explore;`, etc.), so
-  matrix test paths are `matrix::explore::explore`, `matrix::combos::all_ordered_pairs_and_triples`,
+  modules in sibling `.rs` files or subdirectories. For example `crates/yu-engine/tests/capture/main.rs`
+  defines the `capture` target (`mod matrix;` in `tests/capture/main.rs` resolves to
+  `tests/capture/matrix.rs`, which declares `mod explore;` resolving to `tests/capture/matrix/explore.rs`),
+  so test paths are `matrix::explore::explore`, `matrix::combos::all_ordered_pairs_and_triples`,
   `matrix::soak::continuous`, `matrix::sequences::replay_seed`.
-- Test files in the same target are submodules of `main.rs` (or of a subdirectory's module file), never
-  standalone test targets. Shared fixtures and helpers live in a non-test submodule such as
+- Test files in the same target are submodules of `main.rs` (or of a child module such as `matrix.rs`),
+  never standalone test targets. Shared fixtures and helpers live in a non-test submodule such as
   `support.rs`/`fixtures.rs` or in `main.rs` (`pub(crate) use` where needed).
-- Subdirectories without a `main.rs` (such as `tests/soft/imageop/` inside `tests/soft/main.rs`, or
-  `tests/capture/matrix/` inside `tests/capture/matrix.rs`) are compiled as submodules of their parent
-  module, not as separate Cargo targets.
-- Every top-level entry file (`tests/foo.rs` or `tests/foo/main.rs`) is its own integration test crate,
-  compiled against the library built without `cfg(test)`. Items under test are `pub` and test-only
+- Subdirectories without a `main.rs` (such as `crates/yu-render/tests/soft/imageop/` reached through
+  `tests/soft/imageop.rs` from `soft/main.rs`, or `tests/capture/matrix/` inside `tests/capture/matrix.rs`)
+  are compiled as submodules of their parent module, not as separate Cargo targets.
+- Every top-level entry file (`tests/<name>.rs` or `tests/<name>/main.rs`) is its own integration test
+  crate, compiled against the library built without `cfg(test)`. Items under test are `pub` and test-only
   helpers live in the test tree (or behind an explicit feature like `yu-gfx`'s `capture-probe`, which
   `yu-devtools` enables as a dependency feature).
 
@@ -114,9 +119,8 @@ crate named `<name>`:
 `$crate::evidence::rows`), `evidence_json!`, `repo_str!`, `repo_bytes!`, `repo_json!`,
 `yu_test_support::evidence` row/JSON decoders, `synthetic` AOT fixture generators, and
 `game_root(repo)` (`YU_SMOKE_GAME` override). All macros resolve relative to `CARGO_MANIFEST_DIR`, so
-moving a test never breaks paths. Most crates use it as a `dev-dependency`; `yu-vm` also lists it under
-normal `[dependencies]` because the `aot-fixture` binary (`src/bin/aot_fixture.rs`) calls
-`yu_test_support::synthetic::write_aot_fixture`.
+moving a test never breaks paths. Crates that use it list it as a `dev-dependency` (including `yu-vm`,
+whose `aot-fixture` binary is built by Cargo with dev-dependencies available).
 
 Modules use `foo.rs` alongside a `foo/` directory for children (not `foo/mod.rs`). Large modules are
 split by responsibility (`cg/apply.rs`, `frame/order.rs`, `handlers/control/loops.rs`), not by type name
@@ -129,7 +133,7 @@ in `yu-model/src/value/store.rs` now lives in `crates/yu-model/tests/value/finge
 explicit or `super::name` imports). Per-format
 siblings sit under namespace modules (`crates/yu-format/src/script.rs`, `image.rs`, `movie.rs`,
 `save.rs`). Soft `src`/`tests` size guidelines (~450/~500 lines) exist but generated files such as
-`yu-backend-deko3d/src/ffi.rs` exceed them.
+`switch/src/deko3d/ffi.rs` exceed them.
 
 Keep `#[test]` code and `mod tests` out of `src/`. Normal and target dependencies between workspace
 `yu-*` crates form an acyclic layering (dev-dependencies are exempt; target-specific Horizon dependencies
@@ -137,19 +141,23 @@ are included below):
 
 | Layer | Crate and direct `yu-*` normal dependencies (target- or feature-gated ones noted; dev-dependencies omitted here except where noted) |
 | --- | --- |
-| 0 | `yu-diag` (`Diag` records; none), `yu-horizon` (Horizon / libnx OS bindings; no `yu-*` deps, `getrandom`/`libc` only on Horizon), `yu-shader` (GLSL generation and libuam bindings; none) |
-| 1 | `yu-backend-deko3d` (`yu-shader`), `yu-font` (`yu-diag`), `yu-format` (`yu-diag`) |
+| 0 | `yu-diag` (`Diag` records; none), `yu-horizon` (libnx bindings, `#![cfg(target_os = "horizon")]`; no `yu-*` dependencies), `yu-shader` (GLSL generation and libuam bindings; none) |
+| 1 | `yu-font` (`yu-diag`), `yu-format` (`yu-diag`) |
 | 2 | `yu-model` (`yu-diag`, `yu-format`), `yu-vfs` (`yu-diag`, `yu-format`) |
-| 3 | `yu-gfx` (`yu-diag`, `yu-format`, `yu-model`), `yu-save` (`yu-diag`, `yu-format`, `yu-model`, plus `yu-horizon` on Horizon), `yu-sound` (`yu-diag`, `yu-model`), `yu-test-support` (`yu-format`, `yu-model`, `yu-vfs`), `yu-translate` (`yu-format`, `yu-model`, `yu-vfs`) |
-| 4 | `yu-render` (`yu-diag`, `yu-font`, `yu-format`, `yu-gfx`, `yu-vfs`, plus `yu-shader` via `backend-wgpu` and `yu-backend-deko3d` on Horizon; bins `shader-dksh`/`shader-dksh-check`), `yu-vm` (`yu-diag`, `yu-format`, `yu-model`, `yu-test-support`, `yu-vfs`; bins `yu-aot` and `aot-fixture`) |
+| 3 | `yu-gfx` (`yu-diag`, `yu-format`, `yu-model`), `yu-save` (`yu-diag`, `yu-format`, `yu-model`, plus `yu-horizon` under `target_os = "horizon"`), `yu-sound` (`yu-diag`, `yu-model`), `yu-test-support` (`yu-format`, `yu-model`, `yu-vfs`), `yu-translate` (`yu-format`, `yu-model`, `yu-vfs`) |
+| 4 | `yu-render` (`yu-diag`, `yu-font`, `yu-format`, `yu-gfx`, `yu-vfs`, plus `yu-shader` via `backend-wgpu`; bins `shader-dksh`/`shader-dksh-check`), `yu-vm` (`yu-diag`, `yu-format`, `yu-model`, `yu-test-support`, `yu-vfs`; bins `yu-aot` and `aot-fixture`) |
 | 5 | `yu-engine` (`yu-diag`, `yu-font`, `yu-format`, `yu-gfx`, `yu-model`, `yu-render` with `backend-soft,backend-wgpu`, `yu-save`, `yu-sound`, `yu-vfs`, `yu-vm`) |
-| 6 | `yu-export` (`yu-engine`, `yu-format`, `yu-model`, `yu-vfs`, `yu-vm`; bins `yu-export` and `yu-unpack`), `yu-host` (`yu-engine`, `yu-model`, `yu-render` with `backend-wgpu`, `yu-sound`, plus `yu-horizon` on Horizon; bin `euphoria-switch` at `src/main.rs`) |
+| 6 | `yu-export` (`yu-engine`, `yu-format`, `yu-model`, `yu-vfs`, `yu-vm`; bins `yu-export` and `yu-unpack`), `yu-host` (`yu-engine`, `yu-model`, `yu-render` with `backend-wgpu`, `yu-sound`; pure platform-neutral helpers only) |
 | 7 | `yu-devtools` (`yu-engine`, `yu-format`, `yu-host`, `yu-model`, `yu-render` with `backend-wgpu`, `yu-vfs`, `yu-vm`; `yu-gfx` with `capture-probe` and `yu-test-support` are dev-dependencies) |
 
 The `shader-dksh` binary in `yu-render` (`shader-compiler` feature) compiles pipeline stages to DKSH via
-libuam and is run by `tools/uam/docker-build.sh` into `switch/shaders/`. The NSP build runs
-`shader-dksh-check` (`backend-wgpu` feature) to verify that committed set ([UAM.md](UAM.md)); the game
-itself links `yu-shader` for GLSL generation and `yu-backend-deko3d` loads the precompiled `.dksh` files.
+libuam and is run by `switch/uam/docker-build.sh` into `switch/shaders/`. The Switch platform package
+`euphoria-switch` lives in its own single-member workspace under `switch/` rather than `crates/`; its
+deko3d `wgpu-hal` backend is the in-package module `switch/src/deko3d.rs` (`switch/src/deko3d/`), not a
+separate crate. Its dependencies on `yu-horizon` (Horizon target only), `yu-engine`, `yu-host`, `yu-model`,
+`yu-render`, `yu-save`, `yu-shader`, and `yu-sound` mirror the shared crates above.
+The NSP build runs `shader-dksh-check` (`backend-wgpu` feature) to verify that committed set ([UAM.md](UAM.md));
+`switch/` links `yu-shader` (for GLSL generation) and loads the precompiled `.dksh` files.
 
 ## Performance suite
 
@@ -180,26 +188,31 @@ formatting (`--clock` changes the time on that date). Frame timings use the host
 In each scenario's `report.json` entry (written under `--out`, default `target/perf`):
 
 - `logical_commands = native + archived + runtime + generic + unbound` counts every executed command
-  (including fused-loop iterations); `scheduled_commands` sums scheduler step counts.
+  (`AotStats::logical_commands` in `crates/yu-vm/src/vm/frames.rs`); `scheduled_commands` sums per-step
+  `commands` counts reported by the engine's frame report (`crates/yu-devtools/src/perf/report/scenario.rs`).
 - `aot_commands` is `AotStats.native` (commands executed inside emitted native blocks, i.e. native-chain
-  commands not lowered to inline Plan steps or inline runtime handlers); `archived_commands` is
-  `AotStats.archived` (commands lowered to `Plan` ops and executed from the compiled/archive plan table,
-  both inline inside native chains via `inline_planned_count` and via `step_plan` / `record_planned`
-  when `from_archive` is set). `aot_blocks` and `aot_chains` count native blocks and runs of consecutive
-  blocks. Keep the project-wide `sum(aot_commands) / sum(logical_commands)` definition in mind when
-  comparing with `RENDER-2.0.md` gates, and also report `aot_commands + archived_commands` when measuring
-  total lowered coverage, since most plan-inlined commands sit in `archived`.
-- `generic_commands` (`step_generic`), `unbound_commands` (`Plan` execution when `from_archive` is
-  false), `runtime_commands` (unlowered commands dispatched through `bound_runtime` outside the inline
-  native-chain list), and `lowered_scripts` (scripts falling back to local lowering because `aot::load`
-  rejected the archive or `data_loose` is set) expose remaining non-native or non-archive execution.
+  commands not lowered to inline Plan ops or inline runtime handlers); `archived_commands` is
+  `AotStats.archived` (commands executed from a compiled/archive `Plan`, both inline inside native chains
+  via `inline_planned_count` in `crates/yu-vm/src/vm/plan/aot/native.rs` and via `record_planned` in
+  `crates/yu-vm/src/vm/step.rs` when `from_archive` is set). `aot_blocks` and `aot_chains` count native
+  blocks and runs of consecutive blocks. Report `aot_commands + archived_commands` when measuring total
+  lowered coverage, since most plan-inlined commands sit in `archived`.
+- `generic_commands` (`step_generic`), `unbound_commands` (`Plan` ops counted by `record_planned` when
+  `from_archive` is false), `runtime_commands` (unlowered commands dispatched through `bound_runtime`
+  outside the inline native-chain list, `crates/yu-vm/src/vm/step.rs` `step_one_fast`), and `lowered_scripts`
+  (scripts lowered locally instead of loaded from the AOT archive — when `cfg(yu_aot)` is off, or when
+  `aot::load` returns `None` under `cfg(yu_aot)` because `data_loose` is set, the archive ABI mismatches,
+  or script bytes/digests do not match; `crates/yu-vm/src/vm/plan/script/lower.rs` `compile_script`,
+  `crates/yu-vm/src/vm/plan/aot/chain.rs` `load`) expose remaining non-native or non-archive execution.
   Run with `--unfused` to route commands through the unfused/interpreter path (`fast_mode` disabled in
   `crates/yu-vm/src/vm/task_executor.rs`) and compare `opcode_hits`, diagnostics, and screenshots.
-- With `--gpu`, each step records `rendered_frames` plus `peak_render` and `peak_submit` (slowest render
-  and longest submission without readback). `mean_render_phases_ms` averages plan, encode, submit or
-  readback, and tail over ticks (reused frames count as zero). `--render-profile` enables per-`COPY`
-  timing (`apply_copy_us` inside `image_and_copy_us`); submit and readback measure host time including
-  waits.
+- With `--gpu`, each step records `rendered_frames` plus `peak_render` (slowest `render_ms` among rendered
+  frames with phase data) and `peak_submit` (largest `submit_us`, excluding readback, among samples with
+  `submit_us > 0`) in `crates/yu-devtools/src/perf/stats.rs`. `mean_render_phases_ms` averages
+  `[plan, encode, submit + readback, tail]` in ms over all ticks of the step (`n = frames`, so non-rendered
+  ticks count as zero). `--render-profile` enables per-`COPY` timing (`apply_copy_us` alongside
+  `image_and_copy_us` in `crates/yu-devtools/src/perf/report/step.rs`); submit and readback measure host
+  time including waits.
 
 ## Switch smoke
 

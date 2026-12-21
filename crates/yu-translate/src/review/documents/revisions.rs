@@ -38,7 +38,7 @@ impl Index {
                 return Ok(true);
             }
         }
-        Ok(self.contract.bindings != crate::bindings::Bindings::load(&root.join("switch/translate"))?)
+        Ok(self.contract.bindings != crate::bindings::Bindings::load(&root.join("localization/translate"))?)
     }
     pub fn verify_files(&self, root: &Path) -> Result<()> {
         ensure!(!self.files_changed(root)?, "契约、角色表或绑定已更新，请重新生成审校页");

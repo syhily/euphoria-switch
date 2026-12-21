@@ -9,7 +9,7 @@ fn real_patch_font_is_detected_and_forced() {
     std::fs::write(root.join("hook.ini"), b"[FONT]\nFONTFILENAME=patch.ttf\n").unwrap();
     std::fs::write(
         root.join("patch.ttf"),
-        yu_test_support::repo_bytes!("/switch/fonts/MiSans.ttf"),
+        yu_test_support::repo_bytes!("/localization/fonts/MiSans.ttf"),
     )
     .unwrap();
     let font = yu_engine::patch::detect_patch_font_in(&root)

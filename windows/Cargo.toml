@@ -1,0 +1,69 @@
+[workspace]
+resolver = "2"
+members = ["."]
+
+[package]
+name = "euphoria-windows"
+version = "2.0.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+publish = false
+build = "build.rs"
+
+[lib]
+name = "euphoria_windows"
+path = "src/lib.rs"
+
+[[bin]]
+name = "Euphoria_HD"
+path = "src/main.rs"
+
+[build-dependencies]
+flate2 = "1"
+cc = "1"
+
+[dependencies]
+yu-engine = { path = "../crates/yu-engine" }
+yu-host = { path = "../crates/yu-host" }
+yu-render = { path = "../crates/yu-render", features = ["backend-wgpu", "backend-soft"] }
+yu-sound = { path = "../crates/yu-sound" }
+yu-font = { path = "../crates/yu-font" }
+yu-model = { path = "../crates/yu-model" }
+yu-format = { path = "../crates/yu-format" }
+yu-gfx = { path = "../crates/yu-gfx" }
+yu-vfs = { path = "../crates/yu-vfs" }
+yu-vm = { path = "../crates/yu-vm" }
+yu-save = { path = "../crates/yu-save" }
+log = "0.4"
+wgpu = { version = "31", default-features = false, features = ["std", "dx12", "vulkan", "gles", "wgsl"] }
+pollster = "0.4"
+raw-window-handle = "0.6"
+flate2 = "1"
+windows-sys = { version = "0.59", features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Gdi",
+    "Win32_Media",
+    "Win32_Media_Audio",
+    "Win32_Media_Multimedia",
+    "Win32_System_LibraryLoader",
+    "Win32_System_SystemServices",
+    "Win32_System_Threading",
+    "Win32_UI_HiDpi",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_Controls",
+    "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging",
+] }
+
+[lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+unexpected_cfgs = { level = "deny", check-cfg = ["cfg(yu_aot)"] }
+
+[lints.clippy]
+undocumented_unsafe_blocks = "deny"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 16
+strip = true

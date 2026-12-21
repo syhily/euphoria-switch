@@ -43,9 +43,9 @@ fn write_ypf(path: &Path, entries: &[(&[u8], &[u8])]) {
 fn derives_address_forms_from_script_assignments() -> Result<()> {
     let root = std::env::temp_dir().join(format!("yu-layout-addresses-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
-    std::fs::create_dir_all(root.join("switch/translate")).unwrap();
+    std::fs::create_dir_all(root.join("localization/translate")).unwrap();
     std::fs::write(
-        root.join("switch/translate/metadata.json"),
+        root.join("localization/translate/metadata.json"),
         r#"{"meta":{"text_pipeline":{"two_part_separator":"／"}}}"#.as_bytes(),
     )?;
 

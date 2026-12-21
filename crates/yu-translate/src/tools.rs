@@ -224,12 +224,12 @@ pub fn run(cmd: &str, args: impl Iterator<Item = String>) -> Result<i32> {
     let here = std::env::current_dir()?;
     let root = here
         .ancestors()
-        .find(|p| p.join("switch/translate").is_dir())
+        .find(|p| p.join("localization/translate").is_dir())
         .unwrap_or(&here);
     let project = Project {
         root: root.into(),
         checks_fallback: None,
-        input: option(&mut args, "--input")?.map_or_else(|| root.join("switch/translate"), PathBuf::from),
+        input: option(&mut args, "--input")?.map_or_else(|| root.join("localization/translate"), PathBuf::from),
         reports: option(&mut args, "--reports")?.map_or_else(|| root.join("target/review"), PathBuf::from),
     };
     match cmd {

@@ -9,7 +9,7 @@ pub(super) fn fullscreen_pipeline(
     shader: &wgpu::ShaderModule,
     layout: &wgpu::PipelineLayout,
 ) -> wgpu::RenderPipeline {
-    ctx.device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+    ctx.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
         multiview_mask: None,
         label: Some(label),
         layout: Some(layout),
@@ -100,7 +100,7 @@ pub(super) fn make_sampler(ctx: &GpuContext, kind: FilterKind) -> wgpu::Sampler 
 }
 
 pub(super) fn quad_render_pipeline(
-    device: &wgpu::Device,
+    ctx: &crate::wgpu::device::GpuContext,
     label: &str,
     layout: &wgpu::PipelineLayout,
     shader: &wgpu::ShaderModule,
@@ -108,7 +108,7 @@ pub(super) fn quad_render_pipeline(
     blend: Option<wgpu::BlendState>,
     write_mask: wgpu::ColorWrites,
 ) -> wgpu::RenderPipeline {
-    device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+    ctx.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
         multiview_mask: None,
         label: Some(label),
         layout: Some(layout),

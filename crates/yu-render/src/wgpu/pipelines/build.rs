@@ -32,6 +32,12 @@ impl PipelineCache {
         warm!(self.ensure_scale_pipeline(ctx, ScaleFilter::Bicubic));
         warm!(self.ensure_paint_pipeline(ctx, false));
         warm!(self.ensure_paint_pipeline(ctx, true));
+        for mode in yu_gfx::BlendMode::ALL {
+            if src_mode(mode).is_some() && blend_state(mode).is_some() {
+                warm!(self.ensure_pipeline_inner(ctx, mode, false));
+                warm!(self.ensure_pipeline_inner(ctx, mode, true));
+            }
+        }
         if failures > 0 {
             log::debug!(
                 target : "yu-render",
@@ -40,8 +46,8 @@ impl PipelineCache {
         }
     }
     pub fn new(ctx: &GpuContext) -> Result<Self, Diag> {
+        let quad_shader = ctx.create_shader_module("yu-backend-wgpu quad", crate::wgpu::shaders::QUAD);
         let PipelineResources {
-            shader,
             bind_group_layout,
             layout,
             paint_shader,
@@ -72,9 +78,9 @@ impl PipelineCache {
             scale_pipeline_layout,
         } = PipelineResources::build(ctx);
         Ok(Self {
+            quad_shader,
             bind_group_layout,
             layout,
-            shader,
             samplers,
             pipelines: BTreeMap::new(),
             bind_groups: crate::wgpu::pipelines::BoundedGroupCache::new(4096),
@@ -136,21 +142,21 @@ impl PipelineCache {
         let Some(src_mode) = src_mode(mode) else {
             return Ok(false);
         };
-        let constants = [
-            ("SRC_MODE", f64::from(src_mode)),
-            ("OPAQUE_TEX", if opaque_tex { 1.0 } else { 0.0 }),
-        ];
+
         let label = if opaque_tex {
             format!("yu-backend-wgpu group-opaque blend {}", mode.name())
         } else {
             format!("yu-backend-wgpu blend {}", mode.name())
         };
+        let src_const = f64::from(src_mode);
+        let op_const = if opaque_tex { 1.0 } else { 0.0 };
+        let constants = [("SRC_MODE", src_const), ("OPAQUE_TEX", op_const)];
         let pipeline = ctx.checked(code::TARGET, "render pipeline", || {
             crate::wgpu::pipelines::layout::quad_render_pipeline(
-                &ctx.device,
+                ctx,
                 &label,
                 &self.layout,
-                &self.shader,
+                &self.quad_shader,
                 &constants,
                 Some(blend),
                 wgpu::ColorWrites::ALL,

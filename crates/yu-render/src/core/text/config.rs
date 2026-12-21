@@ -36,6 +36,7 @@ impl TextComposer {
             tuning,
             cache_clock: 0,
             host_font_bytes: Vec::new(),
+            host_fonts_only: false,
         }
     }
 
@@ -71,7 +72,23 @@ impl TextComposer {
             tuning,
             cache_clock: 0,
             host_font_bytes: Vec::new(),
+            host_fonts_only: false,
         }
+    }
+
+    pub fn set_host_fonts_only(&mut self, only: bool) {
+        if self.host_fonts_only == only {
+            return;
+        }
+        self.host_fonts_only = only;
+        if only {
+            self.failure = None;
+            self.rebuild_source();
+        }
+    }
+
+    pub fn host_fonts_only(&self) -> bool {
+        self.host_fonts_only
     }
 
     pub fn available(&mut self) -> bool {

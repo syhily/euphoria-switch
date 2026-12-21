@@ -81,6 +81,53 @@ impl GfxState {
                     }
                 }
             }
+            "MENUACT" => {
+                let names = self.params.names_for("MENUACT").map_or(&[][..], |s| s);
+                let mut id: Option<Vec<u8>> = None;
+                let mut context = 0i64;
+                for a in args {
+                    let Some(Some(pname)) = names.get(usize::from(a.slot)) else {
+                        continue;
+                    };
+                    match &**pname {
+                        "ID" => {
+                            if let Value::Str(b) = &a.value {
+                                id = Some(b.clone());
+                            }
+                        }
+                        "CONTEXT" => context = int_arg(&a.value).unwrap_or(0),
+                        _ => {}
+                    }
+                }
+                self.menu_popup_requests.push((id, context));
+            }
+            "TRAY" => {
+                let names = self.params.names_for("TRAY").map_or(&[][..], |s| s);
+                for a in args {
+                    let Some(Some(pname)) = names.get(usize::from(a.slot)) else {
+                        continue;
+                    };
+                    match &**pname {
+                        "E" => self.tray.enabled = int_arg(&a.value).unwrap_or(0) != 0,
+                        "NAME" => {
+                            if let Value::Str(b) = &a.value {
+                                self.tray.name.clone_from(b);
+                            }
+                        }
+                        "ID" => {
+                            if let Value::Str(b) = &a.value {
+                                self.tray.icon_id.clone_from(b);
+                            }
+                        }
+                        "MENUID" => {
+                            if let Value::Str(b) = &a.value {
+                                self.tray.menu_id.clone_from(b);
+                            }
+                        }
+                        _ => {}
+                    }
+                }
+            }
             other => self.push_diag(
                 other,
                 error::unimplemented(
@@ -125,6 +172,7 @@ impl GfxState {
 
     pub(crate) fn dispatch_window(&mut self, name: &str, args: &[ArgValue]) {
         match name {
+            "TRAY" => self.dispatch_menu("TRAY", args),
             "WINDOW" => self.apply_window(args),
             "WINDOWEND" => self.apply_windowend(args),
 
@@ -171,6 +219,142 @@ impl GfxState {
                     error::unimplemented(error::code::COMMAND_UNIMPLEMENTED, "movie domain command not wired"),
                 );
             }
+        }
+    }
+}
+
+impl GfxState {
+    pub(crate) fn apply_system_host_command(&mut self, name: &str, args: &[ArgValue]) {
+        match name {
+            "TRAY" => self.dispatch_menu("TRAY", args),
+            "SYSTEM" => {
+                let names: Vec<Option<String>> = self
+                    .params
+                    .names_for("SYSTEM")
+                    .map_or(&[][..], |s| s)
+                    .iter()
+                    .map(|n| n.as_ref().map(|s| s.to_string()))
+                    .collect();
+                for a in args {
+                    let Some(pname_str) = names.get(usize::from(a.slot)).and_then(|n| n.as_deref()) else {
+                        continue;
+                    };
+                    match pname_str {
+                        "SX" | "SY" => {
+                            if let Value::Int(v) = &a.value
+                                && *v > 0
+                            {
+                                let mut vp = self.config.viewport;
+                                if pname_str == "SX" {
+                                    vp.width = *v as u32;
+                                } else {
+                                    vp.height = *v as u32;
+                                }
+                                self.set_viewport(vp);
+                                if let Some(w0) = self.windows.get_mut(&0) {
+                                    w0.size = Some(crate::layer::SizeU32 {
+                                        width: vp.width,
+                                        height: vp.height,
+                                    });
+                                }
+                                self.windows_rev = self.windows_rev.wrapping_add(1);
+                            }
+                        }
+                        "BACKGROUNDEXEC" => {
+                            if let Value::Int(v) = &a.value {
+                                self.background_exec = *v != 0;
+                            }
+                        }
+                        _ => {}
+                    }
+                }
+            }
+            "MOUSE" => {
+                let names: Vec<Option<String>> = self
+                    .params
+                    .names_for("MOUSE")
+                    .map_or(&[][..], |s| s)
+                    .iter()
+                    .map(|n| n.as_ref().map(|s| s.to_string()))
+                    .collect();
+                let mut hx: Option<i64> = None;
+                let mut hy: Option<i64> = None;
+                for a in args {
+                    let Some(pname) = names.get(usize::from(a.slot)).and_then(|n| n.as_deref()) else {
+                        continue;
+                    };
+                    match pname {
+                        "CURSOR" => {
+                            if let Value::Int(v) = &a.value {
+                                self.mouse_cursor_kind = *v;
+                                self.mouse_cursor_asset.clear();
+                                self.custom_cursor_bitmap = None;
+                                self.custom_cursor_dirty = true;
+                            }
+                        }
+                        "ID" => {
+                            if let Value::Str(b) = &a.value {
+                                self.mouse_cursor_asset.clone_from(b);
+                            }
+                        }
+                        "HX" => hx = int_arg(&a.value),
+                        "HY" => hy = int_arg(&a.value),
+                        "X" => {
+                            if let Value::Int(v) = &a.value {
+                                self.mouse_warp_req.0 = Some(*v);
+                            }
+                        }
+                        "Y" => {
+                            if let Value::Int(v) = &a.value {
+                                self.mouse_warp_req.1 = Some(*v);
+                            }
+                        }
+                        _ => {}
+                    }
+                }
+                if hx.is_some() || hy.is_some() {
+                    self.mouse_cursor_hotspot = (hx.unwrap_or(0).max(0) as u32, hy.unwrap_or(0).max(0) as u32);
+                }
+                if self.mouse_cursor_asset.is_empty() {
+                    self.custom_cursor_bitmap = None;
+                    self.custom_cursor_dirty = true;
+                } else {
+                    let key = crate::path::normalize(&self.mouse_cursor_asset, None, false).path;
+                    let tex = self
+                        .nodes
+                        .get(&key)
+                        .and_then(|node| match &node.layer.texture {
+                            crate::layer::TextureRef::Asset(k) => self.resident_assets.shared(k),
+                            _ => self.resident_assets.shared(key.as_bytes()),
+                        })
+                        .or_else(|| self.resident_assets.shared(key.as_bytes()));
+                    let mut rgb = None;
+                    if let Some(tex) = tex {
+                        let (tw, th) = (tex.width.max(1), tex.height.max(1));
+                        let w = tw.min(256);
+                        let h = th.min(256);
+                        let mut rgba = Vec::with_capacity((w * h * 4) as usize);
+                        for y in 0..h {
+                            for x in 0..w {
+                                let tx = x * tw / w;
+                                let ty = y * th / h;
+                                let idx = ((ty * tw + tx) as usize) * 4;
+                                if idx + 4 <= tex.rgba.len() {
+                                    rgba.extend_from_slice(&tex.rgba[idx..idx + 4]);
+                                } else {
+                                    rgba.extend_from_slice(&[0, 0, 0, 0]);
+                                }
+                            }
+                        }
+                        let hx = self.mouse_cursor_hotspot.0.min(w.saturating_sub(1));
+                        let hy = self.mouse_cursor_hotspot.1.min(h.saturating_sub(1));
+                        rgb = Some((w, h, rgba, hx, hy));
+                    }
+                    self.custom_cursor_bitmap = rgb;
+                    self.custom_cursor_dirty = true;
+                }
+            }
+            _ => {}
         }
     }
 }

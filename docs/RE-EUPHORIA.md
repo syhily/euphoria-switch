@@ -125,4 +125,3 @@ official Windows kernel
   `docs/RE-EUPHORIA.md`, `docs/reverse/*.md`, and `reverse/README.md`. Full verification modes, evidence
   write safety, CI rules, and end-to-end replay / VM differencing status are in
   [§17.4](reverse/21-reproduction-setup-and-evidence.md#174-verifying-the-documentation-against-the-engine)–[§17.6](reverse/21-reproduction-setup-and-evidence.md#176-what-runs-in-pre-commit-and-public-ci).
-  Switch port execution priorities belong in [`GOAL-2.0.md`](GOAL-2.0.md).

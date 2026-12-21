@@ -284,7 +284,7 @@ functions such as `0x415120`/`0x41506c`, verified by disassembly and 54,720 row 
 Windows desktop policies. Switch port uses `fit_viewport` (`crates/yu-host/src/viewport.rs`, 4:3
 centered letterbox/pillarbox to 1280×720 / 1920×1080 with linear filtering, no `-0.5` bias) and
 `gfx_state.set_filter(yu_gfx::TextureFilter::engine_settings(Linear, Linear, Point))`
-(`crates/yu-engine/src/engine/boot/run.rs:162`).
+(`crates/yu-engine/src/engine/boot/run.rs:184–188`).
 
 **Residuals (`render_residual_vectors.json`):** `CGINFO[COLOR]` local-coordinate bounds and
 `B | G<<8 | R<<16` packing and `SAVE` thumbnail serializer (`0x445b34` + real zlib `0x482b04`) verified

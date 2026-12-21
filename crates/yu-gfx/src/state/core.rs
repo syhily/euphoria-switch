@@ -124,6 +124,9 @@ pub struct GfxState {
     pub(super) menu_names: Vec<Option<std::rc::Rc<str>>>,
 
     pub(super) menu: BTreeMap<Vec<u8>, MenuEntry>,
+    pub(super) menu_popup_requests: Vec<(Option<Vec<u8>>, i64)>,
+
+    pub(super) tray: crate::frame::TrayState,
 
     pub windows: BTreeMap<u8, WindowState>,
 
@@ -161,6 +164,16 @@ pub struct GfxState {
     pub(super) last_screen_capture: Option<(u64, Rc<crate::frame::ScreenSnapshot>)>,
 
     pub(super) windows_rev: u64,
+    pub(super) script_windows_rev: u64,
+
+    pub(super) window_active: bool,
+    pub(super) background_exec: bool,
+    pub(super) mouse_cursor_kind: i64,
+    pub(super) mouse_cursor_asset: Vec<u8>,
+    pub(super) mouse_cursor_hotspot: (u32, u32),
+    pub(super) custom_cursor_bitmap: Option<(u32, u32, Vec<u8>, u32, u32)>,
+    pub(super) custom_cursor_dirty: bool,
+    pub(super) mouse_warp_req: (Option<i64>, Option<i64>),
     pub(super) windows_cache: std::cell::RefCell<Option<(u64, Vec<WindowState>)>>,
 
     pub(super) diags_rev: u64,

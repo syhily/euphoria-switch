@@ -1,0 +1,13 @@
+[workspace]
+
+[package]
+name = "metallib-pack"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+naga = { version = "31.0.1", features = ["wgsl-in", "msl-out"] }
+naga-types = "31.0.1"
+wgpu-types = { version = "31.0.1", default-features = false }
+

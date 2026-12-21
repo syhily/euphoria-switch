@@ -37,6 +37,39 @@ pub struct SubtitleStore {
 
 impl SubtitleStore {
     #[must_use]
+    pub fn from_files<'a, I>(files: I) -> Option<Self>
+    where
+        I: IntoIterator<Item = (&'a [u8], &'a [u8])>,
+    {
+        let mut tracks = BTreeMap::new();
+        for (name, bytes) in files {
+            let name = String::from_utf8_lossy(name);
+            let stem = std::path::Path::new(name.as_ref())
+                .file_stem()
+                .map_or_default(|s| s.to_string_lossy().to_ascii_lowercase());
+            if stem.is_empty() {
+                continue;
+            }
+            if let Ok(track) = parse_ass(bytes)
+                && !track.lines.is_empty()
+            {
+                tracks.insert(stem, track);
+            }
+        }
+        if tracks.is_empty() {
+            None
+        } else {
+            log::info!(
+                target: "yu-engine::subtitles",
+                "[subtitles] loaded {} embedded subtitle tracks: {:?}",
+                tracks.len(),
+                tracks.keys().collect::<Vec<_>>()
+            );
+            Some(Self { tracks })
+        }
+    }
+
+    #[must_use]
     pub fn load_dir(dir: &Path) -> Option<Self> {
         let entries = std::fs::read_dir(dir).ok()?;
         let mut tracks = BTreeMap::new();

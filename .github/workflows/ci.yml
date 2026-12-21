@@ -180,7 +180,6 @@ jobs:
             euphoria-switch-devkit bash -c '
               set -e
               export ROOT="$GITHUB_WORKSPACE"
-              . tools/build/env.sh
-              cargo clippy --locked --target "$TARGET_SPEC" $BUILD_STD --workspace -- -D warnings
-              YU_AOT_RS="$GITHUB_WORKSPACE/target/yu-native.rs" cargo clippy --locked -p yu-host --bin euphoria-switch --no-default-features $BUILD_STD -- -D warnings
+              . tools/build/env-switch.sh
+              cargo clippy --manifest-path switch/Cargo.toml --locked --target "$TARGET_SPEC" $BUILD_STD --workspace --all-targets -- -D warnings
             '

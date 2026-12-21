@@ -36,9 +36,6 @@ naga = { workspace = true, features = ["wgsl-in"] }
 name = "yu_render"
 path = "src/lib.rs"
 
-[target.'cfg(target_os = "horizon")'.dependencies]
-yu-backend-deko3d = { path = "../yu-backend-deko3d" }
-
 [lints]
 workspace = true
 

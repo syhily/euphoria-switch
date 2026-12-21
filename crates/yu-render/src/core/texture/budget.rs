@@ -31,6 +31,10 @@ impl TextureStore {
         self.resident_assets.clone()
     }
 
+    pub fn set_resident_assets(&mut self, assets: yu_gfx::ResidentAssets) {
+        self.resident_assets = assets;
+    }
+
     pub(super) fn insert_cached(&mut self, key: CacheKey, cached: Cached) {
         match &cached.result {
             Ok(pixels) => self.resident_assets.publish(key.clone(), pixels),

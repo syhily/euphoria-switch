@@ -85,18 +85,20 @@ pub fn export_translation(root: &Path, rev: Option<&str>, dest: &Path) -> Result
         None => vec!["ls-files", "--stage", "-z"],
         Some(id) => vec!["ls-tree", "-rz", id],
     };
-    args.extend(["--", documents::CONTRACTS, "switch/translate"]);
+    args.extend(["--", documents::CONTRACTS, "localization/translate", "switch/translate"]);
     let legacy: Vec<_> = documents::legacy_files().collect();
     if let Some(id) = rev
         && bytes(root, &["ls-tree", id, "--", documents::CONTRACTS])?.is_empty()
     {
         args.extend(legacy.iter().map(String::as_str));
     }
-    let mut names = vec![];
+    let mut entries = vec![];
     let mut hashes = vec![];
     for record in std::str::from_utf8(&bytes(root, &args)?)?.split_terminator('\0') {
         let (info, path) = record.split_once('\t').context("invalid Git entry")?;
-        if path.starts_with("switch/translate/") && path.ends_with(".md") {
+        if (path.starts_with("localization/translate/") || path.starts_with("switch/translate/"))
+            && path.ends_with(".md")
+        {
             continue;
         }
         let fields: Vec<_> = info.split_whitespace().collect();
@@ -107,11 +109,20 @@ pub fn export_translation(root: &Path, rev: Option<&str>, dest: &Path) -> Result
             "only regular files are supported: {path}"
         );
         ensure!(rev.is_some() || fields[2] == "0", "unmerged path: {path}");
-        names.push(path.to_owned());
+        let out_rel = path
+            .strip_prefix("switch/translate/")
+            .map_or_else(|| path.to_owned(), |rest| format!("localization/translate/{rest}"));
+        entries.push((path.to_owned(), out_rel));
         writeln!(hashes, "{}", fields[if rev.is_some() { 2 } else { 1 }])?;
     }
-    for (path, data) in blobs(root, rev.unwrap_or("staging area"), names, hashes)? {
-        let file = dest.join(path);
+    entries.sort_by(|a, b| a.0.cmp(&b.0));
+    let src_paths: Vec<_> = entries.iter().map(|(src, _)| src.clone()).collect();
+    let mut files = blobs(root, rev.unwrap_or("staging area"), src_paths, hashes)?;
+    for (src, out_rel) in entries {
+        let data = files
+            .remove(&src)
+            .with_context(|| format!("missing exported blob for {src}"))?;
+        let file = dest.join(out_rel);
         std::fs::create_dir_all(file.parent().unwrap())?;
         std::fs::write(file, data)?;
     }
@@ -202,6 +213,7 @@ pub(super) fn touched_review(root: &Path, from: &str, to: &str) -> Result<bool> 
             from,
             to,
             "--",
+            "localization/translate",
             "switch/translate",
             documents::CONTRACTS,
         ],

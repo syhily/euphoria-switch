@@ -87,6 +87,10 @@ impl Project {
         self.patch_root = root;
     }
 
+    pub fn set_aux_root(&mut self, root: std::path::PathBuf) {
+        self.aux_root = root;
+    }
+
     pub fn entry(&self) -> DataEntry {
         if self.packs.is_empty() {
             DataEntry::Loose(self.loose.clone().unwrap_or_else(|| self.data_root.clone()))

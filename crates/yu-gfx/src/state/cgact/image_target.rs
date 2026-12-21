@@ -14,11 +14,18 @@ use crate::state::cg::SurfaceEdit;
 
 impl GfxState {
     pub(crate) fn layer_pixel_alpha(&self, layer: &Layer) -> bool {
-        layer.alpha_aware
-            || match &layer.texture {
-                TextureRef::Asset(key) => self.resident_assets.has_alpha_channel(key),
-                _ => false,
+        if layer.alpha_aware {
+            return true;
+        }
+        match &layer.texture {
+            TextureRef::Asset(key) => {
+                if !self.resident_assets.has_alpha_channel(key) && !self.resident_assets.is_missing(key) {
+                    self.resident_asset(key);
+                }
+                self.resident_assets.has_alpha_channel(key)
             }
+            _ => false,
+        }
     }
 
     pub(crate) fn image_target_base(&self, target: &LayerId) -> Option<ImageTargetBase> {

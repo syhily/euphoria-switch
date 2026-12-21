@@ -28,6 +28,19 @@ impl FontSource {
         })
     }
 
+    pub fn from_embedded_bytes_list(extra: &[Arc<Vec<u8>>]) -> Result<Self, Diag> {
+        let mut db = fontdb::Database::new();
+        for bytes in extra {
+            db.load_font_source(fontdb::Source::Binary(bytes.clone()));
+        }
+        if db.is_empty() {
+            return Err(Self::empty_source_error());
+        }
+        Self::from_db(db, FaceOrigin::Embedded, false).ok_or_else(|| {
+            Diag::fatal(code::font::BAD_FACE, Boundary::Data).with_detail("embedded fonts exposed no usable face")
+        })
+    }
+
     pub fn load_with_extra_bytes(extra: &[Arc<Vec<u8>>]) -> Result<Self, Diag> {
         let mut db = fontdb::Database::new();
         db.load_system_fonts();

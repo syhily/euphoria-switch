@@ -9,6 +9,10 @@ impl Vm {
         self.menu_code
     }
 
+    pub fn menu_code_value(&self) -> i64 {
+        self.menu_code
+    }
+
     pub fn set_menu_code(&mut self, code: i64) {
         self.menu_code = code;
     }
@@ -37,6 +41,10 @@ impl Vm {
         self.set_window_exec("CLOSE", 1);
     }
 
+    pub fn set_window_exec_pub(&mut self, which: &str, value: i64) {
+        self.set_window_exec(which, value);
+    }
+
     pub fn request_window_minimize(&mut self) {
         self.set_window_exec("MIN", 1);
     }
@@ -47,6 +55,22 @@ impl Vm {
 
     pub fn clipboard(&self) -> &[u8] {
         &self.clipboard
+    }
+
+    pub fn set_clipboard_bytes(&mut self, bytes: Vec<u8>) {
+        self.clipboard = bytes;
+    }
+
+    pub fn text_tunnel(&self) -> Option<&yu_format::text::TunnelTable> {
+        self.display.tunnel.as_ref()
+    }
+
+    pub fn background_exec_enabled(&self) -> bool {
+        self.background_exec
+    }
+
+    pub fn screensaver_allowed(&self) -> bool {
+        self.screensaver_allowed
     }
 
     pub fn command_enable(&self) -> &[u8] {

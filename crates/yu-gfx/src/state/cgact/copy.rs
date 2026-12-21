@@ -36,13 +36,12 @@ struct SnapshotGeometry<'a> {
 impl GfxState {
     pub fn cgact_copy(&mut self, kind: CopyKind, source: &LayerId, dest: &LayerId, params: CopyOffsetPair) {
         let CopyOffsetPair { x, y, x2, y2 } = params;
-        let source_flag = self.nodes.get(source).and_then(|node| match &node.layer.texture {
-            TextureRef::Asset(key) => Some(self.resident_assets.has_alpha_channel(key)),
-            _ => None,
-        });
-        if let Some(flag) = source_flag {
-            let layer = Rc::make_mut(&mut self.nodes.get_mut(source).expect("source node").layer);
-            layer.alpha_aware = flag;
+        if let Some(node) = self.nodes.get(source) {
+            let flag = self.layer_pixel_alpha(&node.layer);
+            if flag {
+                let layer = Rc::make_mut(&mut self.nodes.get_mut(source).expect("source node").layer);
+                layer.alpha_aware = true;
+            }
         }
         let source_missing = !self.nodes.contains_key(source);
         let source_is_group = self.nodes.get(source).is_some_and(|n| n.layer.is_group());

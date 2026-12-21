@@ -275,7 +275,7 @@ Complete-handler `merge_copy_vectors.json` (`run_merge_copy_vectors.py`, 3/3 ide
 `X=1,Y=1,X2=2,Y2=2`, opaque MERGE2 writes pixels `5..15` leaving `0..4` unchanged (reaches target edges);
 source alpha 128 with `D=256` calls `0x402340` per row giving `(87,70,65,254)` first pixel; `COPY2` result
 survives source overwrite, source refcount 0, and same-name `FILE` rebind. Transparent source pixels in
-`MERGE` leave target unchanged (`ua == 0 && !merge2` skip in `merge.rs:129` `[P]` and kernel).
+`MERGE` leave target unchanged (`ua == 0 && !merge2` skip in `merge.rs:133` `[P]` and kernel).
 
 ### 7.6 `TRANSITION` and `TRANSITION2` [S, U, P]
 

@@ -43,7 +43,7 @@
 
 ## 译稿位置与游戏预览
 
-[译稿目录](../../switch/translate/)使用 [`yuris-translate-2` 格式](https://github.com/NotFaceGUI/yuris-kernel/blob/44a0f459138a0f62c5bf8e5fcfa1dec1f3b760f4/.agents/skills/yuris-translation/references/schema.md)。游戏使用 `scenes/s<场号>.jsonl` 的主稿，`.jp.jsonl` 是日文原文，`.human.jsonl` 是真人参考。选项、匹配片段和角色表分别在 `choices/`、`literals/`、`characters/`。Switch 构建时用 `pack-translation` 把译稿打包进 NSP。
+[译稿目录](../../localization/translate/)使用 [`yuris-translate-2` 格式](https://github.com/NotFaceGUI/yuris-kernel/blob/44a0f459138a0f62c5bf8e5fcfa1dec1f3b760f4/.agents/skills/yuris-translation/references/schema.md)。游戏使用 `scenes/s<场号>.jsonl` 的主稿，`.jp.jsonl` 是日文原文，`.human.jsonl` 是真人参考。选项、匹配片段和角色表分别在 `choices/`、`literals/`、`characters/`。Switch 构建时用 `pack-translation` 把译稿打包进 NSP。
 
 Review 的游戏预览可调整窗口尺寸和字体。本机服务用 `yu_vm::TextState` 计算字形位置，离线页由浏览器估算。读取到 `game/pac/bn.ypf` 时，预览会显示脚本中的动态称呼插入位置。
 

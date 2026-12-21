@@ -96,11 +96,8 @@ impl ExactComposer {
         });
 
         let scope = ctx.device.push_error_scope(wgpu::ErrorFilter::Validation);
-        let shader = ctx.device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("yu-backend-wgpu exact compose"),
-            source: wgpu::ShaderSource::Wgsl(exact_compose_wgsl().into()),
-        });
-        let pipeline = ctx.device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+        let shader = ctx.create_shader_module("yu-backend-wgpu exact compose", exact_compose_wgsl());
+        let pipeline = ctx.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
             label: Some("yu-backend-wgpu exact compose"),
             layout: Some(&pipeline_layout),
             module: &shader,

@@ -36,7 +36,7 @@ fn main() -> Result<(), String> {
     if !missing.is_empty() || stale > 0 {
         return Err(format!(
             "{} is out of date: {} missing stage(s) ({}) and {stale} stale stage(s); \
-             run ./tools/uam/docker-build.sh",
+             run ./switch/uam/docker-build.sh",
             dir.display(),
             missing.len(),
             missing.into_iter().collect::<Vec<_>>().join(", ")

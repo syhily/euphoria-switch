@@ -16,6 +16,7 @@ use crate::engine::SOUND_DIAG_CAP;
 use crate::engine::boot::push_history;
 use crate::engine::expire_input_pulses;
 use crate::engine::tick::render_stage::TickTimingMarks;
+use crate::engine::write_input_timeline;
 
 struct PumpOutcome {
     graphics_host: Option<Arc<crate::graphics_profile::GraphicsProfile>>,
@@ -300,6 +301,15 @@ impl Engine {
                 self.pressed_for.remove(&name);
             }
             self.sync_input();
+        }
+        if self.deferred_release.is_empty() {
+            write_input_timeline(
+                &mut self.timeline,
+                self.frame.saturating_add(1),
+                &self.held,
+                &std::collections::BTreeSet::new(),
+                self.cursor,
+            );
         }
     }
 

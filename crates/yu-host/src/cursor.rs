@@ -5,9 +5,9 @@ use yu_engine::RectI;
 use yu_engine::SizeU32;
 use yu_model::input::InputSettings;
 
-use crate::input::pointer::CursorInput;
-use crate::input::pointer::CursorState;
-use crate::input::pointer::cursor_frame;
+use crate::pointer::CursorInput;
+use crate::pointer::CursorState;
+use crate::pointer::cursor_frame;
 
 pub fn pointer_is_hand(frame: Option<&CompositorFrame>, cursor: (i64, i64)) -> bool {
     let Some(frame) = frame else {

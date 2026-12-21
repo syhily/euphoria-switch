@@ -60,6 +60,8 @@ pub struct TextComposer {
 
     pub(super) host_font_bytes: Vec<std::sync::Arc<Vec<u8>>>,
 
+    pub(super) host_fonts_only: bool,
+
     pub(super) cache_clock: u64,
 }
 

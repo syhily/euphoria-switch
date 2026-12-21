@@ -33,7 +33,7 @@ impl Snapshot {
         let project = Project {
             root: dir.path().into(),
             checks_fallback,
-            input: dir.path().join("switch/translate"),
+            input: dir.path().join("localization/translate"),
             reports: dir.path().join("reports"),
         };
         Ok(Self { _dir: dir, project })
@@ -192,7 +192,7 @@ pub fn run(p: &Project, mut args: Vec<String>) -> Result<i32> {
     let staged = flag(&mut args, "--staged");
     let diff = option(&mut args, "--diff")?;
     ensure!(
-        args.is_empty() && (check || diff.is_some()) && !(staged && p.input != p.root.join("switch/translate")),
+        args.is_empty() && (check || diff.is_some()) && !(staged && p.input != p.root.join("localization/translate")),
         "rules --check [--strict] [--staged] or rules --diff REV [--staged]"
     );
     let index = staged

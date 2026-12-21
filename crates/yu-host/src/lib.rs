@@ -1,49 +1,41 @@
-pub mod audio;
-mod create;
+pub mod create;
 pub mod cursor;
+pub mod cursor_sync;
 pub mod emergency;
-pub mod gpu;
 pub mod input;
-mod run;
-pub mod sdl;
+pub mod pointer;
 pub mod viewport;
 
+pub use create::EngineFactoryConfig;
 pub use create::create_engine;
 pub use create::create_engine_at;
+pub use create::create_engine_configured;
 pub use create::create_engine_with_gpu;
 pub use create::create_engine_with_gpu_and_patch;
 pub use emergency::enable_emergency_escape;
-pub use run::run;
 
-pub const SWITCH_DATA_ROOT: &str = "sdmc:/switch/euphoria/game";
-pub const SWITCH_ROMFS_DATA_ROOT: &str = "romfs:/game";
-pub const SWITCH_SAVE_ROOT: &str = "save:/";
+pub const CURSOR_SRC_W: u32 = 46;
+pub const CURSOR_SRC_H: u32 = 48;
+pub const ARROW_BASE_HEIGHT: f32 = 26.0;
+pub const HAND_BASE_HEIGHT: f32 = 30.0;
+pub const ARROW_HOTSPOT_X: f32 = 4.0;
+pub const ARROW_HOTSPOT_Y: f32 = 4.0;
+pub const HAND_HOTSPOT_X: f32 = 9.0;
+pub const HAND_HOTSPOT_Y: f32 = 9.0;
+pub const ARROW_SRC_W: u32 = 46;
+pub const ARROW_SRC_H: u32 = 48;
+pub const HAND_SRC_W: u32 = 64;
+pub const HAND_SRC_H: u32 = 64;
 
-pub(crate) fn host_fonts() -> Vec<std::sync::Arc<Vec<u8>>> {
-    const FONT_NAMES: [&str; 3] = ["MiSans.ttf", "OPPOSans.ttf", "OPPOSerif.ttf"];
-    const ROOTS: [&str; 3] = ["romfs:/fonts", "sdmc:/switch/euphoria/fonts", "switch/fonts"];
-    let mut fonts = Vec::new();
-    for name in FONT_NAMES {
-        let found = ROOTS
-            .iter()
-            .map(|root| std::path::Path::new(root).join(name))
-            .find(|path| path.is_file())
-            .and_then(|path| std::fs::read(path).ok());
-        if let Some(bytes) = found {
-            fonts.push(std::sync::Arc::new(bytes));
-        }
-    }
-    fonts
-}
-
-#[cfg(target_os = "horizon")]
-pub fn report_error(error: &str) {
-    eprintln!("euphoria-switch: {error}");
-    let _ = std::fs::create_dir_all("sdmc:/switch/euphoria");
-    let _ = std::fs::write("sdmc:/switch/euphoria/error.txt", error);
-}
-
-#[cfg(not(target_os = "horizon"))]
-pub fn report_error(error: &str) {
-    eprintln!("euphoria-switch: {error}");
+pub fn config_visible(engine: &yu_engine::engine::Engine) -> bool {
+    engine.last_frame().is_some_and(|frame| {
+        frame.layers.iter().any(|layer| {
+            layer.visible
+                && layer
+                    .id
+                    .as_bytes()
+                    .windows(b"ES.CONFIG.".len())
+                    .any(|part| part == b"ES.CONFIG.")
+        })
+    })
 }

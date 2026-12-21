@@ -1,0 +1,76 @@
+[workspace]
+resolver = "2"
+members = ["."]
+
+[package]
+name = "euphoria-macos"
+version = "2.0.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+publish = false
+build = "build.rs"
+
+[lib]
+name = "euphoria_macos"
+path = "src/lib.rs"
+
+[[bin]]
+name = "euphoria-macos"
+path = "src/main.rs"
+
+[dependencies]
+flate2 = "1"
+yu-engine = { path = "../crates/yu-engine" }
+yu-host = { path = "../crates/yu-host" }
+yu-font = { path = "../crates/yu-font" }
+yu-render = { path = "../crates/yu-render", features = ["backend-wgpu", "backend-soft"] }
+yu-sound = { path = "../crates/yu-sound" }
+yu-model = { path = "../crates/yu-model" }
+yu-format = { path = "../crates/yu-format" }
+yu-gfx = { path = "../crates/yu-gfx" }
+yu-vfs = { path = "../crates/yu-vfs" }
+yu-vm = { path = "../crates/yu-vm" }
+yu-save = { path = "../crates/yu-save" }
+log = "0.4"
+wgpu = { version = "31", default-features = false, features = ["std", "metal", "wgsl"] }
+pollster = "0.4"
+raw-window-handle = "0.6"
+objc2 = "0.6"
+objc2-foundation = { version = "0.3", features = ["NSString", "NSGeometry", "NSDate", "NSThread", "NSNotification", "NSBundle", "NSRunLoop", "NSData"] }
+objc2-app-kit = { version = "0.3", features = [
+    "NSApplication",
+    "NSWindow",
+    "NSView",
+    "NSEvent",
+    "NSColor",
+    "NSCursor",
+    "NSGraphics",
+    "NSScreen",
+    "NSAlert",
+    "NSOpenPanel",
+    "NSButton",
+    "NSStatusItem",
+    "NSStatusBar",
+    "NSImage",
+    "NSTextField",
+    "NSControl",
+    "NSResponder",
+    "NSMenu",
+    "NSBitmapImageRep",
+    "NSTrackingArea",
+] }
+objc2-quartz-core = { version = "0.3", features = ["CAMetalLayer"] }
+
+[build-dependencies]
+flate2 = "1"
+
+[lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+
+[lints.clippy]
+undocumented_unsafe_blocks = "deny"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 16

@@ -40,7 +40,12 @@ impl TextComposer {
         if self.host_font_bytes.is_empty() {
             return;
         }
-        match yu_font::FontSource::load_with_extra_bytes(&self.host_font_bytes) {
+        let loaded = if self.host_fonts_only {
+            yu_font::FontSource::from_embedded_bytes_list(&self.host_font_bytes)
+        } else {
+            yu_font::FontSource::load_with_extra_bytes(&self.host_font_bytes)
+        };
+        match loaded {
             Ok(source) => {
                 let summary = font_source_summary(&source, 0);
                 log::info!(target: "yu-font", "{}", summary);
@@ -75,6 +80,10 @@ impl TextComposer {
     pub(crate) fn ensure(&mut self) -> bool {
         if self.renderer.is_some() {
             return true;
+        }
+        if self.host_fonts_only {
+            self.rebuild_source();
+            return self.renderer.is_some();
         }
         if self.failure.is_some() {
             return false;
@@ -127,7 +136,18 @@ impl TextComposer {
         if !self.ensure() {
             return None;
         }
-        let forced = self.force_font.clone();
+        let forced = if self.host_fonts_only {
+            self.force_font.clone().filter(|family| {
+                self.renderer.as_ref().is_some_and(|renderer| {
+                    renderer
+                        .source()
+                        .find_family_prefer(family, yu_font::FaceOrigin::Embedded)
+                        .is_some()
+                })
+            })
+        } else {
+            self.force_font.clone()
+        };
         let no_face = if forced.is_none() {
             match key {
                 FaceKey::No(no) if *no >= 0 => self.catalog_face_at(*no as usize),

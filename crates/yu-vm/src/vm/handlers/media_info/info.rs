@@ -44,10 +44,10 @@ impl Vm {
             }
         }
 
-        let domain = if name == "WINDOWINFO" {
-            Domain::Window
-        } else {
-            Domain::Graphics
+        let domain = match name {
+            "WINDOWINFO" => Domain::Window,
+            "MENUINFO" => Domain::Menu,
+            _ => Domain::Graphics,
         };
         if let Some(event_args) = event_args {
             self.emit_domain(domain, name.to_string(), event_args);
@@ -120,7 +120,7 @@ impl Vm {
             let mut owned = Some(v);
             for (i, t) in targets.iter().enumerate() {
                 let current = owned.as_ref().unwrap();
-                if name == "WINDOWINFO" && matches!(current, Value::Str(_)) {
+                if (name == "WINDOWINFO" || name == "MENUINFO") && matches!(current, Value::Str(_)) {
                     let var = self.canonical_var(t.var);
                     if !matches!(self.store.shape(var), Some((yu_model::value::ElemType::Str, _))) {
                         continue;

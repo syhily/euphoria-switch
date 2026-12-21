@@ -77,7 +77,7 @@ pub(crate) fn parse_profile(path: &Path, root: &Path, value: &Value) -> Result<O
         if conversion_codepage != 932 {
             log::warn!(
                 target: "yu-engine::uif",
-                "[uif] text_processor.conversion_codepage={conversion_codepage}; the kernel auto-detects decoding via the current --switch/assets/,\
+                "[uif] text_processor.conversion_codepage={conversion_codepage}; the kernel auto-detects decoding via the current --localization/assets/,\
                  ensure the encoding path matches this code page (e.g. use --patch gbk for 936)"
             );
             evidence.push(format!("uif: conversion_codepage={conversion_codepage}"));

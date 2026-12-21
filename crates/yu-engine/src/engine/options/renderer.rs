@@ -82,6 +82,10 @@ impl Renderer {
         }
     }
 
+    pub(crate) fn set_host_fonts_only(&mut self, only: bool) {
+        self.text_composer().set_host_fonts_only(only);
+    }
+
     pub(crate) fn add_font_bytes(&mut self, bytes: &[std::sync::Arc<Vec<u8>>]) {
         match self {
             Renderer::Soft(renderer) => renderer.text_composer().add_font_bytes(bytes),

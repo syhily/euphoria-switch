@@ -1,14 +1,14 @@
-use yu_host::gpu::ARROW_HOTSPOT_X;
-use yu_host::gpu::ARROW_HOTSPOT_Y;
-use yu_host::gpu::ARROW_SRC_H;
-use yu_host::gpu::ARROW_SRC_W;
-use yu_host::gpu::HAND_HOTSPOT_X;
-use yu_host::gpu::HAND_HOTSPOT_Y;
-use yu_host::gpu::HAND_SRC_H;
-use yu_host::gpu::HAND_SRC_W;
-use yu_host::gpu::PointerRectParams;
-use yu_host::gpu::pointer_rect;
+use yu_host::ARROW_HOTSPOT_X;
+use yu_host::ARROW_HOTSPOT_Y;
+use yu_host::ARROW_SRC_H;
+use yu_host::ARROW_SRC_W;
+use yu_host::HAND_HOTSPOT_X;
+use yu_host::HAND_HOTSPOT_Y;
+use yu_host::HAND_SRC_H;
+use yu_host::HAND_SRC_W;
+use yu_host::viewport::PointerRectParams;
 use yu_host::viewport::pointer_origin;
+use yu_host::viewport::pointer_rect;
 
 const SHAPES: [(u32, u32, f32, (f32, f32)); 2] = [
     (ARROW_SRC_W, ARROW_SRC_H, 26.0, (ARROW_HOTSPOT_X, ARROW_HOTSPOT_Y)),

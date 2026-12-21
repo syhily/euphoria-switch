@@ -48,6 +48,7 @@ pub fn build_handler_table(yscm: &yu_model::tables::YscmTable) -> Vec<HandlerKin
                 "CGINFO" => HandlerKind::Cginfo,
                 "FONTINFO" => HandlerKind::Fontinfo,
                 "WINDOWINFO" => HandlerKind::Windowinfo,
+                "MENUINFO" => HandlerKind::Menuinfo,
                 "TEXT" => HandlerKind::Text,
                 "_" => HandlerKind::TextOut,
                 "WORD" => HandlerKind::Word,
@@ -56,7 +57,7 @@ pub fn build_handler_table(yscm: &yu_model::tables::YscmTable) -> Vec<HandlerKin
                 "LABELINFO" => HandlerKind::Labelinfo,
                 "DIALOG" => HandlerKind::Dialog,
 
-                "TRAY" => HandlerKind::Domain(Domain::System),
+                "TRAY" => HandlerKind::Domain(Domain::Window),
                 "CLIPACT" => HandlerKind::Clipact,
                 "CLIPINFO" => HandlerKind::Clipinfo,
 

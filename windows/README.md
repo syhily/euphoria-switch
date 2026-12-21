@@ -1,0 +1,90 @@
+# euphoria-windows
+
+Standalone Windows host for euphoria (Win32 + wgpu + WinMM), structured as an independent Cargo workspace like `macos/`.
+It reuses the platform-neutral crates (`yu-engine`, `yu-render`, `yu-sound`, `yu-font`, `yu-gfx`, `yu-vm`, `yu-format`,
+`yu-vfs`) and implements the Windows platform layer natively with Win32.
+
+## Building
+
+Run from the repository root on macOS:
+
+```sh
+./tools/build/build-windows.sh
+```
+
+Prerequisites: `rustup` (installs `nightly-2026-11-25` and the `x86_64-pc-windows-gnu` target automatically), `zig`,
+`cmake`, `python3`, and `sips`.
+
+Outputs under `dist/windows/`:
+
+- `Euphoria/Euphoria HD.exe` — 64-bit Windows GUI executable
+- `Euphoria/licenses/` — license files
+- `Euphoria-2.0.0-Windows-x86_64.zip` — distributable archive containing only `Euphoria HD.exe` and `licenses/`
+
+Optional environment variables:
+
+- `EUPHORIA_WINDOWS_AOT=0|1|auto` — script AOT compilation (default `auto`)
+- `EUPHORIA_WINDOWS_DIST=<dir>` — output directory (default `dist/windows`)
+- `EUPHORIA_WINDOWS_DXIL=0` — skip offline DX12 shader (DXIL) precompilation (default `auto`, precompiled via `dxc` in
+  Docker when available)
+
+## Bundled Resources
+
+Fonts, Switch-standard translations, Chinese UI image overrides, movie subtitles,
+and precompiled DX12 shaders are embedded into `Euphoria HD.exe` at build time.
+Only the three bundled Chinese fonts are loaded (`host_fonts_only`); system fonts are never enumerated or used.
+External `update*.ypf` packs from older Windows Chinese patches are ignored.
+
+## Running on Windows
+
+Extract the zip and either place `Euphoria HD.exe` in the game directory (containing `pac/*.ypf`) or pass the directory
+explicitly:
+
+```powershell
+& ".\Euphoria HD.exe" --data D:\path\to\game
+```
+
+The original `euphoriaHD.exe` / `乐园.exe` executables are not needed. Saves and logs are written to `%APPDATA%\Euphoria\`
+(`save\`, `euphoria.log`, `boot.txt`, `error.txt`).
+
+### CLI Options
+
+```text
+--data <dir>      Game data directory (containing pac/*.ypf)
+--save <dir>      Save directory (default: %APPDATA%\Euphoria\save)
+--true-names      Show true character names in backlog
+--no-audio        Disable audio output
+--self-test <n>   Run n deterministic frames and exit
+--screenshot <p>  Save a PNG screenshot of the GPU screen target
+--help            Show help dialog
+```
+
+## Controls
+
+Physical keys and mouse buttons are passed directly to the engine and handled by the original game scripts. The window
+title is `Euphoria HD` (script camouflage titles appear only while the camouflage screen is active).
+
+- `Esc` — emergency evasion. By default (`ESCMODE = 0`), minimizes the window and hides it to the system tray. If
+  `ESCMODE` is set to 1–3 in game settings, toggles the camouflage screen.
+- Tray menu — double-click (left) or right-click the tray icon to open the script menu: restore window size
+  (`CODE = 1001`, with in-game confirmation) or close (`CODE = 1003`, with in-game confirmation). Left-click alone
+  activates the window per the original tray callback.
+- Title-bar minimize — enters the tray through `_WINDOW_EXEC_MIN` (same path as `Esc` in `ESCMODE = 0`).
+- Title-bar close / `Alt+F4` — sets `_WINDOW_EXEC_CLOSE` and opens the game's exit confirmation dialog.
+- `Alt + Enter` — toggle windowed / fullscreen (handled by the script).
+- Window resizing — dragging any border or corner keeps the current aspect ratio (original `WM_SIZING` behavior).
+- System menu → initialize window size — sends the original command code `0x7531` so the script resets the window size.
+- `Enter` / `Space` / left click — advance text; right click / `Delete` — close message window; `Backspace` — backlog;
+  hold `Ctrl` — skip; `A` auto, `S` quick-save, `L` quick-load, `Shift+S`/`Shift+L` save/load screens, `C` config
+  (right-click to close), `H`/`F12` shortcut help, `T` title, `V` repeat voice, `W` virtual auto, `N` skip mode, `E`
+  quit, `M` BGM mute, `P` previous choice, `Home` reset message window position.
+
+## Tests
+
+```sh
+# Unit tests (key mapping and viewport math; no game data needed)
+cargo test --manifest-path windows/Cargo.toml --lib
+
+# Runtime behavior tests against original scripts (requires local game data)
+cargo test --manifest-path windows/Cargo.toml --test runtime_behavior -- --ignored
+```

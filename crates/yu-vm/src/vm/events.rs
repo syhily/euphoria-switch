@@ -62,7 +62,10 @@ impl Vm {
         if !self.record_events
             && matches!(
                 domain,
-                yu_model::event::Domain::Graphics | yu_model::event::Domain::Window
+                yu_model::event::Domain::Graphics
+                    | yu_model::event::Domain::Window
+                    | yu_model::event::Domain::Menu
+                    | yu_model::event::Domain::System
             )
             && self.graphics_host.is_some()
         {

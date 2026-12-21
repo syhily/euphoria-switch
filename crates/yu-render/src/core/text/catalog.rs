@@ -44,6 +44,26 @@ impl TextComposer {
         let mut seen = std::collections::BTreeSet::new();
         let mut out = Vec::new();
         let mut faces = Vec::new();
+        if self.host_fonts_only {
+            for (face, name) in renderer.source().embedded_families() {
+                let renamed = host_face == Some(face);
+                let target_name = if renamed {
+                    host_name.as_deref().unwrap_or(name)
+                } else {
+                    name
+                };
+                if let Ok(bytes) = yu_format::Codec::Cp932.encode(target_name, b"fontlist")
+                    && !bytes.is_empty()
+                    && seen.insert(bytes.clone())
+                {
+                    out.push(bytes);
+                    faces.push(face);
+                }
+            }
+            self.catalog_cache = Some(out.clone());
+            self.catalog_faces = Some(faces);
+            return out;
+        }
         if let (Some(bytes), Some(face)) = (&host_bytes, host_face)
             && seen.insert(bytes.clone())
         {
@@ -76,6 +96,10 @@ impl TextComposer {
     }
 
     pub(crate) fn catalog_face_at(&mut self, no: usize) -> Option<yu_font::FaceId> {
+        if self.host_fonts_only {
+            let _ = self.catalog_cp932();
+            return self.catalog_faces.as_ref()?.get(no).copied();
+        }
         if self.catalog_faces.is_none() {
             let _ = self.catalog_cp932();
         }
@@ -104,6 +128,9 @@ impl TextComposer {
     }
 
     pub fn font_families(&mut self) -> Vec<Vec<u8>> {
+        if self.host_fonts_only {
+            return self.catalog_cp932();
+        }
         if !self.ensure() {
             return Vec::new();
         }

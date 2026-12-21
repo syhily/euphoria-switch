@@ -33,10 +33,10 @@ use sha2::Sha256;
 pub use storage::serialize;
 pub use storage::write;
 
-pub const SCENES: &str = "switch/translate/scenes";
+pub const SCENES: &str = "localization/translate/scenes";
 pub const AUX: [&str; 2] = [
-    "switch/translate/choices/choices.jsonl",
-    "switch/translate/literals/literals.jsonl",
+    "localization/translate/choices/choices.jsonl",
+    "localization/translate/literals/literals.jsonl",
 ];
 const HELP: &str = "yu-translate review [OPTIONS] [PATH ...]
   --full           review full manuscript (including unchanged scenes)
@@ -48,7 +48,7 @@ const HELP: &str = "yu-translate review [OPTIONS] [PATH ...]
   --host HOST      local listen address, default 127.0.0.1
   --port PORT      listen port, auto-assigned by default
   --no-browser     do not open the browser automatically
-Paths are relative to the repository root; default switch/translate/scenes";
+Paths are relative to the repository root; default localization/translate/scenes";
 
 #[derive(Clone)]
 pub struct Options {

@@ -17,7 +17,7 @@ from collections import defaultdict
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-OUT = ROOT / "switch/licenses/Cargo-Dependencies-License.txt"
+OUT = ROOT / "licenses/Cargo-Dependencies-License.txt"
 CACHE = ROOT / "target/spdx-texts"
 
 SPDX_IDS = {

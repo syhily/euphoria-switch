@@ -112,7 +112,7 @@ fn inspect_breaks(pages: &[Value]) -> std::collections::BTreeSet<&'static str> {
 pub fn audit(root: &Path, request: &Value) -> Result<Value> {
     let font = request["font"].as_str().context("missing font")?;
     ensure!(matches!(font, "MiSans" | "OPPOSans" | "OPPOSerif"), "unknown font");
-    let bytes = std::fs::read(root.join(format!("switch/fonts/{font}.ttf"))).context("game font not found")?;
+    let bytes = std::fs::read(root.join(format!("localization/fonts/{font}.ttf"))).context("game font not found")?;
     let face = ttf_parser::Face::parse(&bytes, 0).map_err(|_| anyhow::anyhow!("font parse failed"))?;
     let mut coverage = BTreeMap::new();
     let items = request["items"].as_array().context("missing layout paragraph")?;

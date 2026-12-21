@@ -8,7 +8,7 @@ use yu_translate::review::storage::serialize;
 use yu_translate::review::workflow::Review;
 use yu_translate::review::*;
 
-pub(crate) const FILE: &str = "switch/translate/scenes/s1.jsonl";
+pub(crate) const FILE: &str = "localization/translate/scenes/s1.jsonl";
 
 pub(crate) struct Fixture {
     pub(crate) dir: tempfile::TempDir,

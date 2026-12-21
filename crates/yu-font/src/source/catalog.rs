@@ -77,7 +77,14 @@ impl FontSource {
             .find(|name| family_index.contains_key(&normalize_name(name)));
         self.default_face_id = self
             .default_hit
-            .and_then(|name| family_index.get(&normalize_name(name)).map(|(face, _)| *face));
+            .and_then(|name| family_index.get(&normalize_name(name)).map(|(face, _)| *face))
+            .or_else(|| {
+                self.catalog
+                    .iter()
+                    .find(|entry| entry.origin == FaceOrigin::Embedded)
+                    .or_else(|| self.catalog.first())
+                    .map(|entry| entry.face)
+            });
         self.family_index = family_index;
         self.embedded_family_index = embedded_family_index;
         self

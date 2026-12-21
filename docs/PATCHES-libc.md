@@ -4,7 +4,7 @@
 release `0.2.191` (matching the pinned nightly's `std`) plus one Switch patch commit. `Cargo.toml`
 applies it through
 `[patch.crates-io] libc = { git = "https://github.com/syhily/rust-libc", branch = "switch" }`,
-`Cargo.lock` pins the exact commit, and no libc source is stored in this repository.
+`Cargo.lock` and `switch/Cargo.lock` pin the exact commit, and no libc source is stored in this repository.
 
 Upstream rust-libc cannot compile for `aarch64` Horizon newlib: its newlib module fails with
 `compile_error!("unsupported target")` on aarch64, and its Horizon module describes 32-bit 3DS layouts.
@@ -30,12 +30,12 @@ unaffected, and without changing the crate version):
 
 The wotlk-nx socket-layout patch is omitted on purpose: the engine never uses `std::net`.
 
-## How `env.sh` wires it into `std`
+## How `env-switch.sh` wires it into `std`
 
-`tools/build/env.sh` rebuilds `std` from a copy of the pinned nightly's `library/` directory in
+`tools/build/env-switch.sh` rebuilds `std` from a copy of the pinned nightly's `library/` directory in
 `target/switch-rust-src`:
 
-1. It reads the `libc` version and git source from the repository's `Cargo.lock` and requires the source
+1. It reads the `libc` version and git source from `switch/Cargo.lock` and requires the source
    to be `git+$LIBC_GIT?branch=switch#...` (`LIBC_GIT` defaults to `https://github.com/syhily/rust-libc`).
 2. On a fresh copy (or when the stamped source changes, recorded in
    `target/switch-rust-src/library/.euphoria-switch-libc`), it appends the fork's `libc` dependency to
@@ -59,6 +59,9 @@ git push --force-with-lease origin switch
 ```
 
 Back in this repository, update the base version reference above if it changed, run
-`cargo update -p libc`, and rebuild. `env.sh` rejects a libc version older than the pinned nightly's
-`std` lockfile or from a different `0.2.x` minor series. `LIBC_GIT=<url>` points `env.sh` at a different
-fork with the same branch layout; keep `Cargo.toml` and `Cargo.lock` consistent with it.
+`cargo update -p libc` and `cargo update --manifest-path switch/Cargo.toml -p libc`, and rebuild. `env-switch.sh`
+rejects a libc version older than the pinned nightly's `std` lockfile or from a different `0.2.x` minor
+series, and rejects a lock entry whose git source is not `git+$LIBC_GIT?branch=switch#...`. `LIBC_GIT=<url>`
+points `env-switch.sh` (and the `std` patch it writes into `target/switch-rust-src/library/Cargo.toml`)
+at a different fork with the same branch layout; keep `[patch.crates-io]` in `Cargo.toml` and
+`switch/Cargo.toml` and both `Cargo.lock` files consistent with it.

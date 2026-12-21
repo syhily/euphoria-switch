@@ -92,6 +92,21 @@ pub struct ResidentAssets {
     missing: Rc<RefCell<FxHashSet<Rc<[u8]>>>>,
 }
 
+fn alpha_key_stem(key: &[u8]) -> &[u8] {
+    for ext in [
+        b".png".as_slice(),
+        b".bmp".as_slice(),
+        b".jpg".as_slice(),
+        b".jpeg".as_slice(),
+        b".gif".as_slice(),
+    ] {
+        if key.len() > ext.len() && key[key.len() - ext.len()..].eq_ignore_ascii_case(ext) {
+            return &key[..key.len() - ext.len()];
+        }
+    }
+    key
+}
+
 impl ResidentAssets {
     pub fn publish(&self, key: Rc<[u8]>, pixels: &Rc<Texture>) {
         self.missing.borrow_mut().remove(&key);
@@ -99,6 +114,8 @@ impl ResidentAssets {
     }
 
     pub fn set_alpha_channel(&self, key: Rc<[u8]>, present: bool) {
+        let stem = alpha_key_stem(&key);
+        let key: Rc<[u8]> = if stem.len() == key.len() { key } else { Rc::from(stem) };
         if present {
             self.missing.borrow_mut().remove(&key);
             self.alpha_channels.borrow_mut().insert(key);
@@ -108,12 +125,12 @@ impl ResidentAssets {
     }
 
     pub fn has_alpha_channel(&self, key: &[u8]) -> bool {
-        self.alpha_channels.borrow().contains(key)
+        self.alpha_channels.borrow().contains(alpha_key_stem(key))
     }
 
     pub fn forget(&self, key: &[u8]) {
         self.pixels.borrow_mut().remove(key);
-        self.alpha_channels.borrow_mut().remove(key);
+        self.alpha_channels.borrow_mut().remove(alpha_key_stem(key));
     }
 
     pub fn mark_missing(&self, key: &[u8]) {

@@ -97,7 +97,7 @@ impl GfxState {
             "DISPLAYNO" => Value::Int(window.display_no),
 
             "FULLSCREEN" => Value::Int(window.fullscreen),
-            "FULLSCREEN2" => Value::Int(window.fullscreen_button),
+            "FULLSCREEN2" => Value::Int(i64::from(window.maximized) | i64::from(window.fullscreen_button != 0)),
 
             "MINIMIZE" => Value::Int(i64::from(window.minimized)),
 
@@ -105,16 +105,61 @@ impl GfxState {
 
             "MAXMODE" => Value::Int(window.max_mode),
             "MINMODE" => Value::Int(window.min_mode),
+            "Z" => Value::Int(window.z),
 
             "CAPTION" => Value::Str(window.caption.clone()),
 
-            "ACTIVE" => Value::Int(1),
+            "ACTIVE" => Value::Int(i64::from(self.window_active)),
             other => {
                 return Err(error::unimplemented(
                     error::code::INFO_UNSUPPORTED,
                     format!("WINDOWINFO[{other}] semantics not evidenced (beyond host window state)"),
                 ));
             }
+        })
+    }
+}
+
+impl GfxState {
+    pub(crate) fn query_menuinfo(&self, args: &[ArgValue]) -> Result<Value, Diag> {
+        let resolved = self.params.resolve("MENUINFO", args);
+        let mut id: Option<Vec<u8>> = None;
+        let mut flag: Option<&str> = None;
+        for r in resolved {
+            match r.name {
+                Some("LET") => {}
+                Some("ID") => {
+                    if let Value::Str(b) = r.value {
+                        id = Some(b.clone());
+                    }
+                }
+                Some(name) => {
+                    if int_arg(r.value).unwrap_or(0) != 0 {
+                        flag = Some(name);
+                    }
+                }
+                None => {}
+            }
+        }
+        let key = id.unwrap_or_default();
+        let entry = self.menu.get(&key);
+        if flag == Some("EXIST") {
+            return Ok(Value::Int(i64::from(entry.is_some())));
+        }
+        let Some(entry) = entry else {
+            return Ok(match flag {
+                Some("NAME") => Value::Str(Vec::new()),
+                _ => Value::Int(0),
+            });
+        };
+        Ok(match flag {
+            Some("NAME") => Value::Str(entry.name.clone().unwrap_or_default()),
+            Some("Z") => Value::Int(entry.z.unwrap_or(0)),
+            Some("E") => Value::Int(entry.enabled.unwrap_or(1)),
+            Some("A") => Value::Int(entry.alpha.unwrap_or(256)),
+            Some("CHECK") => Value::Int(entry.check.unwrap_or(0)),
+            Some("CODE") => Value::Int(entry.code.unwrap_or(0)),
+            _ => Value::Int(0),
         })
     }
 }

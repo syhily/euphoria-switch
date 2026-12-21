@@ -7,10 +7,7 @@ pub(super) struct PaintResources {
     pub paint_pipeline_layout: wgpu::PipelineLayout,
 }
 pub(super) fn build_paint(ctx: &GpuContext) -> PaintResources {
-    let paint_shader = ctx.device.create_shader_module(wgpu::ShaderModuleDescriptor {
-        label: Some("yu-backend-wgpu paint"),
-        source: wgpu::ShaderSource::Wgsl(PAINT_SHADER.into()),
-    });
+    let paint_shader = ctx.create_shader_module("yu-backend-wgpu paint", PAINT_SHADER);
     let paint_layout = crate::wgpu::layout_entries::create_layout(
         &ctx.device,
         "yu-backend-wgpu paint layout",
@@ -33,10 +30,7 @@ pub(super) struct LerpResources {
     pub lerp_pipeline_layout: wgpu::PipelineLayout,
 }
 pub(super) fn build_lerp(ctx: &GpuContext) -> LerpResources {
-    let lerp_shader = ctx.device.create_shader_module(wgpu::ShaderModuleDescriptor {
-        label: Some("yu-backend-wgpu lerp"),
-        source: wgpu::ShaderSource::Wgsl(crate::wgpu::shaders::LERP.into()),
-    });
+    let lerp_shader = ctx.create_shader_module("yu-backend-wgpu lerp", crate::wgpu::shaders::LERP);
     let lerp_layout = crate::wgpu::layout_entries::create_layout(
         &ctx.device,
         "yu-backend-wgpu lerp layout",
@@ -59,10 +53,7 @@ pub(super) struct LayerMergeResources {
     pub layer_merge_pipeline_layout: wgpu::PipelineLayout,
 }
 pub(super) fn build_layer_merge(ctx: &GpuContext) -> LayerMergeResources {
-    let layer_merge_shader = ctx.device.create_shader_module(wgpu::ShaderModuleDescriptor {
-        label: Some("yu-backend-wgpu merge"),
-        source: wgpu::ShaderSource::Wgsl(crate::wgpu::shaders::MERGE.into()),
-    });
+    let layer_merge_shader = ctx.create_shader_module("yu-backend-wgpu merge", crate::wgpu::shaders::MERGE);
     let layer_merge_layout = crate::wgpu::layout_entries::create_layout(
         &ctx.device,
         "yu-backend-wgpu merge layout",
@@ -85,10 +76,7 @@ pub(super) struct CompositeResources {
     pub composite_pipeline_layout: wgpu::PipelineLayout,
 }
 pub(super) fn build_composite(ctx: &GpuContext) -> CompositeResources {
-    let composite_shader = ctx.device.create_shader_module(wgpu::ShaderModuleDescriptor {
-        label: Some("yu-backend-wgpu composite"),
-        source: wgpu::ShaderSource::Wgsl(crate::wgpu::shaders::COMPOSITE.into()),
-    });
+    let composite_shader = ctx.create_shader_module("yu-backend-wgpu composite", crate::wgpu::shaders::COMPOSITE);
     let composite_layout = crate::wgpu::layout_entries::create_layout(
         &ctx.device,
         "yu-backend-wgpu composite layout",

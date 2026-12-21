@@ -75,7 +75,10 @@ impl GfxState {
             .map(|n| n.layer.texture.clone())
             .filter(|t| !matches!(t, TextureRef::None));
 
-        let alpha_aware = self.nodes.get(source).is_some_and(|n| n.layer.alpha_aware);
+        let alpha_aware = self
+            .nodes
+            .get(source)
+            .is_some_and(|node| self.layer_pixel_alpha(&node.layer));
 
         let source_layer_alpha = self.nodes.get(source).map_or(256, |n| n.layer.alpha);
 
@@ -97,7 +100,10 @@ impl GfxState {
                 .nodes
                 .get(source)
                 .is_some_and(|node| self.layer_pixel_alpha(&node.layer));
-        let source_flag7e = self.nodes.get(source).is_some_and(|n| n.layer.alpha_aware);
+        let source_flag7e = self
+            .nodes
+            .get(source)
+            .is_some_and(|node| self.layer_pixel_alpha(&node.layer));
         if executable {
             if matches!(image_action, ImageAction::Merge | ImageAction::Merge2)
                 && [sx, sy, x2, y2].iter().all(Option::is_none)
@@ -207,7 +213,8 @@ impl GfxState {
                     CgactFilterOp::RectPaint3(_) | CgactFilterOp::RectPaint2(_) => {
                         paint_flag(&image_action, set.as_ref(), region_whole)
                     }
-                    _ => Some(source_flag7e),
+                    _ if &dst != source => Some(source_flag7e),
+                    _ => None,
                 };
                 if self.update_surface(&dst, dst_flag, SurfaceEdit::Filter(source, region, fop)) {
                     self.glyph_chains.remove(&dst);

@@ -41,7 +41,7 @@ impl PipelineCache {
             return Ok(());
         }
         let pipeline = ctx.checked(code::TARGET, "merge pipeline", || {
-            ctx.device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            ctx.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
                 multiview_mask: None,
                 label: Some("yu-backend-wgpu merge"),
                 layout: Some(&self.layer_merge_pipeline_layout),

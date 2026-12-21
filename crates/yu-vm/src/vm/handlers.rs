@@ -46,6 +46,7 @@ pub enum HandlerKind {
     Cginfo,
     Fontinfo,
     Windowinfo,
+    Menuinfo,
 
     Movie,
 

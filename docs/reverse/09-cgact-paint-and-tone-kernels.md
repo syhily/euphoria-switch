@@ -57,8 +57,8 @@ pixels, not `B`'s previous pixels (`cgact_subregion_survey.json` `RECTPAINT*.sub
 **Partial and boundary regions** (`cgact_pixels.tsv` non-comment rows — 98 data rows — are byte-identical to
 `cgact_pixels_game.tsv` row for
 row `[S, U]`; `render_boundary_vectors.json` has `identical_cases: 21` in `render_boundary_vectors_game_diff.json`;
-port `Paint::apply` (`crates/yu-gfx/src/surface.rs:171`) and private `paint_axis`
-(`crates/yu-gfx/src/surface.rs:246`) plus `yu_gfx::state::cg::region_covers_whole`
+port `Paint::apply` (`crates/yu-gfx/src/surface.rs:192`) and private `paint_axis`
+(`crates/yu-gfx/src/surface.rs:315`) plus `yu_gfx::state::cg::region_covers_whole`
 (`crates/yu-gfx/src/state/cg.rs:125`, re-exported in `yu_gfx::state`) `[P]`):
 
 - Absent edge defaults to bound (`X→0`, `X2→w−1`, `Y→0`, `Y2→h−1`), then each endpoint is clamped to

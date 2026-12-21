@@ -32,6 +32,7 @@ impl GfxState {
             Domain::Window => self.dispatch_window(name, args),
             Domain::Movie => self.dispatch_movie(name, args),
             Domain::Menu => self.dispatch_menu(name, args),
+            Domain::System => self.apply_system_host_command(name, args),
             _ => {}
         }
         self.cur_call = None;
@@ -105,6 +106,8 @@ impl GfxState {
                     Domain::Graphics => self.dispatch(name, args),
                     Domain::Window => self.dispatch_window(name, args),
                     Domain::Movie => self.dispatch_movie(name, args),
+                    Domain::Menu => self.dispatch_menu(name, args),
+                    Domain::System => self.apply_system_host_command(name, args),
 
                     _ => {}
                 }

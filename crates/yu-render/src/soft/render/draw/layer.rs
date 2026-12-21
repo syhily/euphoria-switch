@@ -37,7 +37,7 @@ pub(crate) fn draw_layer(
 
     let pixel_alpha = layer.alpha_aware
         || match &layer.texture {
-            TextureRef::Asset(key) => textures.has_alpha_channel(key),
+            TextureRef::Asset(key) => textures.resolved_alpha_channel(key),
             _ => false,
         };
 

@@ -41,6 +41,8 @@ impl GfxState {
 
         let src = Rc::clone(&self.nodes[source].layer);
         let dst = Rc::clone(&self.nodes[dest].layer);
+        let src_alpha_aware = self.layer_pixel_alpha(&src);
+        let dst_alpha_aware = self.layer_pixel_alpha(&dst);
         {
             let Some(s) = self.nodes.get_mut(source) else {
                 self.push_diag(
@@ -56,7 +58,7 @@ impl GfxState {
             layer.texture = dst.texture.clone();
             layer.fill = dst.fill;
             layer.texture_status = dst.texture_status;
-            layer.alpha_aware = dst.alpha_aware;
+            layer.alpha_aware = dst_alpha_aware;
             layer.kind = dst.kind.clone();
             layer.transform.x = dst.transform.x;
             layer.transform.y = dst.transform.y;
@@ -77,7 +79,7 @@ impl GfxState {
             layer.texture = src.texture.clone();
             layer.fill = src.fill;
             layer.texture_status = src.texture_status;
-            layer.alpha_aware = src.alpha_aware;
+            layer.alpha_aware = src_alpha_aware;
             layer.kind = src.kind.clone();
             layer.transform.x = src.transform.x;
             layer.transform.y = src.transform.y;

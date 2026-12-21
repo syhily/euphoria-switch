@@ -11,8 +11,11 @@ fn zero_size_draws_nothing_without_touching_font() {
 
 #[test]
 fn renders_cjk_outline_and_synthetic_bold() {
-    let source =
-        FontSource::from_bytes(repo_bytes!("/switch/fonts/MiSans.ttf").to_vec(), FaceOrigin::Embedded).unwrap();
+    let source = FontSource::from_bytes(
+        repo_bytes!("/localization/fonts/MiSans.ttf").to_vec(),
+        FaceOrigin::Embedded,
+    )
+    .unwrap();
     let face = source.face_by_no(0).unwrap();
     let mut rasterizer = Rasterizer::new();
     let regular = rasterizer
@@ -42,8 +45,11 @@ fn renders_cjk_outline_and_synthetic_bold() {
 #[test]
 fn variable_fonts_render_default_and_bold_instances() {
     for (bytes, family) in [
-        (repo_bytes!("/switch/fonts/MiSans.ttf").as_slice(), "MiSans VF"),
-        (repo_bytes!("/switch/fonts/OPPOSerif.ttf").as_slice(), "OPPO Serif SC"),
+        (repo_bytes!("/localization/fonts/MiSans.ttf").as_slice(), "MiSans VF"),
+        (
+            repo_bytes!("/localization/fonts/OPPOSerif.ttf").as_slice(),
+            "OPPO Serif SC",
+        ),
     ] {
         let source = FontSource::from_bytes(bytes.to_vec(), FaceOrigin::Embedded).unwrap();
         assert_eq!(source.catalog()[0].name, family);

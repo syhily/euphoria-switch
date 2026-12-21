@@ -28,6 +28,10 @@ pub struct DeviceOptions {
     pub force_fallback_adapter: bool,
 
     pub limits: wgpu::Limits,
+
+    pub instance: Option<wgpu::Instance>,
+
+    pub error_file: Option<std::path::PathBuf>,
 }
 
 impl Default for DeviceOptions {
@@ -38,6 +42,8 @@ impl Default for DeviceOptions {
             adapter_name: None,
             force_fallback_adapter: false,
             limits: wgpu::Limits::default(),
+            instance: None,
+            error_file: None,
         }
     }
 }
@@ -129,11 +135,12 @@ impl std::fmt::Debug for GpuContext {
     }
 }
 
-fn record_horizon_error(_detail: &str) {
-    #[cfg(target_os = "horizon")]
-    {
-        let _ = std::fs::create_dir_all("sdmc:/switch/euphoria");
-        let _ = std::fs::write("sdmc:/switch/euphoria/error.txt", _detail);
+pub(crate) fn record_device_error(error_file: Option<&std::path::Path>, detail: &str) {
+    if let Some(path) = error_file {
+        if let Some(parent) = path.parent() {
+            let _ = std::fs::create_dir_all(parent);
+        }
+        let _ = std::fs::write(path, detail);
     }
 }
 
@@ -203,12 +210,6 @@ fn backends_name(backends: wgpu::Backends) -> &'static str {
     }
 }
 
-#[cfg(target_os = "horizon")]
-pub fn test_gpu_context() -> Option<GpuContext> {
-    None
-}
-
-#[cfg(not(target_os = "horizon"))]
 pub fn test_gpu_context() -> Option<GpuContext> {
     static CONTEXT: std::sync::OnceLock<Option<GpuContext>> = std::sync::OnceLock::new();
     let ctx = CONTEXT
@@ -226,12 +227,6 @@ pub fn test_gpu_context() -> Option<GpuContext> {
     ctx
 }
 
-#[cfg(not(target_os = "horizon"))]
 pub fn gpu_adapter_available() -> bool {
     test_gpu_context().is_some()
-}
-
-#[cfg(target_os = "horizon")]
-pub fn gpu_adapter_available() -> bool {
-    false
 }

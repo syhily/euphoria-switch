@@ -201,7 +201,7 @@ out channel = sum(block channels) / (r*r)       # signed division truncating tow
 - `r = 0` (upscale such as 3×3→5×4) reaches **division by zero (#DE)** — not an upscaler. Port skips
   `ImageAction::SizeBox` when `source.width / size.width == 0` and skips `ImageAction::SizeSupersample`
   when `size.width > source.width || size.height > source.height` (advancing `next_texture_seq()` without
-  running the kernel, in `crates/yu-gfx/src/state/cgact/image.rs` `image.rs:134–141`).
+  running the kernel, in `crates/yu-gfx/src/state/cgact/image.rs` `image.rs:141–148`).
 - `r = 1` (including same size) copies top-left-aligned 1×1 grid.
 - Generic `r != 2` accumulation wraps as **signed 16-bit** before division and stores low byte; alpha
   averaged like RGB.
@@ -214,7 +214,8 @@ Special `r = 2` path calls four-pixel row helper `[0x5b34cc]`:
 ```
 
 For channel `(0,0,0,3)` divide gives `0` and pavgb gives `1`; 999 of 1,000 random 2×2 BGRA inputs differ on
-at least one channel. In port `size4` (`crates/yu-gfx/src/surface/scale.rs:199`), `ratio == 2 && profile ==
+at least one channel. In port `size4` (`crates/yu-gfx/src/surface/scale.rs:233`, branch at line `248`),
+  `ratio == 2 && profile ==
 ScaleProfile::Modern` computes the pairwise average `avg_up(avg_up(p00,p10), avg_up(p01,p11))` with
 `a0 = p00 + p10 + 1`, `a1 = p01 + p11 + 1`, `out = ((a0>>1) + (a1>>1) + 1) >> 1` (the exact `0x4016d8`
 expression with cross-row pairing `p00,p10` and `p01,p11`; the `average` helper `(a+b).div_ceil(2)` is

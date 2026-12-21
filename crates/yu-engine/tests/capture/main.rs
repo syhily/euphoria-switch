@@ -15,6 +15,7 @@ mod matrix;
 mod page_clear;
 mod pending_ea;
 mod plain_text_freeze;
+mod png_alpha_flag;
 mod prefetch_retry;
 mod repaint;
 mod resident_copy;

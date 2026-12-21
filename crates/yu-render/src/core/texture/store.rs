@@ -38,7 +38,6 @@ pub struct TextureStore {
     pub(super) frame_load_attempts: FxHashSet<CacheKey>,
 
     pub(super) trim_bounds: TrimBounds,
-    pub(super) alpha_channel: FxHashSet<Vec<u8>>,
 
     pub(super) fresh: FxHashSet<CacheKey>,
 
@@ -114,7 +113,6 @@ impl TextureStore {
             failed_entries: 0,
             frame_load_attempts: FxHashSet::default(),
             trim_bounds: FxHashMap::default(),
-            alpha_channel: FxHashSet::default(),
             fresh: FxHashSet::default(),
             evicted: 0,
             evicted_keys: Vec::new(),

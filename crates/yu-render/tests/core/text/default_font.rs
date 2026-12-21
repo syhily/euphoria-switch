@@ -74,9 +74,9 @@ fn host_default_font_maps_defaults_and_invalidates_cache() {
 #[test]
 fn bundled_fonts_prefers_misans_and_lists_backups() {
     let source = yu_font::FontSource::load_with_extra_bytes(&[
-        std::sync::Arc::new(repo_bytes!("/switch/fonts/MiSans.ttf").to_vec()),
-        std::sync::Arc::new(repo_bytes!("/switch/fonts/OPPOSans.ttf").to_vec()),
-        std::sync::Arc::new(repo_bytes!("/switch/fonts/OPPOSerif.ttf").to_vec()),
+        std::sync::Arc::new(repo_bytes!("/localization/fonts/MiSans.ttf").to_vec()),
+        std::sync::Arc::new(repo_bytes!("/localization/fonts/OPPOSans.ttf").to_vec()),
+        std::sync::Arc::new(repo_bytes!("/localization/fonts/OPPOSerif.ttf").to_vec()),
     ])
     .unwrap();
     let mut text = TextComposer::with_source(source);

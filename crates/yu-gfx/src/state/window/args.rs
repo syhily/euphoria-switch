@@ -22,7 +22,13 @@ pub(super) struct WindowArgs {
     pub wsx: Option<i64>,
     pub wsy: Option<i64>,
     pub minimized: Option<i64>,
+    pub maximized: Option<i64>,
     pub close_mode: Option<i64>,
+    pub flash: Option<i64>,
+    pub flash_time: Option<i64>,
+    pub active: Option<i64>,
+    pub menu_id: Option<Vec<u8>>,
+    pub resize_flag: Option<i64>,
     pub unknown: Vec<String>,
 }
 
@@ -46,7 +52,13 @@ impl GfxState {
             wsx: None,
             wsy: None,
             minimized: None,
+            maximized: None,
             close_mode: None,
+            flash: None,
+            flash_time: None,
+            active: None,
+            menu_id: None,
+            resize_flag: None,
             unknown: Vec::new(),
         };
         for r in resolved {
@@ -90,14 +102,23 @@ impl GfxState {
 
                 "CLOSEMODE" => args.close_mode = int_arg(&r.value),
 
-                "ACTIVE" => {}
+                "ACTIVE" => args.active = int_arg(&r.value),
+                "MAXIMIZE" => args.maximized = int_arg(&r.value),
 
                 "MAXMODE" => args.max_mode = int_arg(&r.value),
                 "MINMODE" => args.min_mode = int_arg(&r.value),
 
                 "WSX" => args.wsx = int_arg(&r.value),
                 "WSY" => args.wsy = int_arg(&r.value),
-                "FLASH" | "FLASHTIME" | "MENUID" | "REGIONID" | "DRAGID" | "RESIZE" | "MAXIMIZE" => {}
+                "FLASH" => args.flash = int_arg(&r.value),
+                "FLASHTIME" => args.flash_time = int_arg(&r.value),
+                "MENUID" => {
+                    if let Value::Str(b) = &r.value {
+                        args.menu_id = Some(b.clone());
+                    }
+                }
+                "RESIZE" => args.resize_flag = int_arg(&r.value),
+                "REGIONID" | "DRAGID" => {}
                 other => args.unknown.push(other.to_string()),
             }
         }

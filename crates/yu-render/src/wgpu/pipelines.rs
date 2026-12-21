@@ -86,8 +86,6 @@ pub fn src_mode(mode: BlendMode) -> Option<u32> {
     })
 }
 
-const SHADER: &str = crate::wgpu::shaders::QUAD;
-
 const PAINT_SHADER: &str = crate::wgpu::shaders::PAINT;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -121,9 +119,9 @@ impl ScaleVariant {
 }
 
 pub struct PipelineCache {
+    quad_shader: wgpu::ShaderModule,
     bind_group_layout: wgpu::BindGroupLayout,
     layout: wgpu::PipelineLayout,
-    shader: wgpu::ShaderModule,
     samplers: [wgpu::Sampler; 2],
     pipelines: BTreeMap<(BlendMode, bool), wgpu::RenderPipeline>,
     bind_groups: BoundedGroupCache<(u64, FilterKind)>,

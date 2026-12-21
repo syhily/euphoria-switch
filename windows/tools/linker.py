@@ -1,0 +1,25 @@
+#!/usr/bin/env python3
+import subprocess
+import sys
+
+DROP_EXACT = {
+    "-nodefaultlibs",
+    "-lmsvcrt",
+    "-lmingw32",
+    "-lmingwex",
+    "-lgcc",
+    "-lgcc_eh",
+    "-l:libpthread.a",
+    "-lpthread",
+    "-lsynchronization",
+}
+
+out = ["zig", "cc", "-target", "x86_64-windows-gnu"]
+for a in sys.argv[1:]:
+    if a in DROP_EXACT or a == "-Wl,-Bdynamic" or a == "-Wl,--disable-auto-image-base" or a.startswith("--target="):
+        continue
+    out.append(a)
+
+out.extend(["-lunwind"])
+
+sys.exit(subprocess.run(out).returncode)

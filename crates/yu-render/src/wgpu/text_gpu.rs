@@ -67,10 +67,7 @@ pub(super) const TEXT_GPU_MAX_ENTRIES: usize = 32;
 impl TextGpuRenderer {
     pub(crate) fn new(ctx: &GpuContext) -> Result<Self, Diag> {
         let error_scope = ctx.device.push_error_scope(wgpu::ErrorFilter::Validation);
-        let shader = ctx.device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("yu-backend-wgpu text glyph"),
-            source: wgpu::ShaderSource::Wgsl(include_str!("shaders/text_glyph.wgsl").into()),
-        });
+        let shader = ctx.create_shader_module("yu-backend-wgpu text glyph", include_str!("shaders/text_glyph.wgsl"));
         let layout = crate::wgpu::layout_entries::create_layout(
             &ctx.device,
             "yu-backend-wgpu text glyph layout",
@@ -81,7 +78,7 @@ impl TextGpuRenderer {
             bind_group_layouts: &[Some(&layout)],
             immediate_size: 0,
         });
-        let pipeline = ctx.device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+        let pipeline = ctx.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
             label: Some("yu-backend-wgpu text glyph pipeline"),
             layout: Some(&pipeline_layout),
             module: &shader,

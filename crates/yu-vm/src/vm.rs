@@ -15,7 +15,9 @@ impl Vm {
                 | VmEvent::DomainCall {
                     domain: yu_model::event::Domain::Graphics
                         | yu_model::event::Domain::Window
-                        | yu_model::event::Domain::Movie,
+                        | yu_model::event::Domain::Menu
+                        | yu_model::event::Domain::Movie
+                        | yu_model::event::Domain::System,
                     ..
                 }
         );
@@ -31,7 +33,10 @@ impl Vm {
             && matches!(
                 &ev,
                 VmEvent::DomainCall {
-                    domain: yu_model::event::Domain::Graphics | yu_model::event::Domain::Window,
+                    domain: yu_model::event::Domain::Graphics
+                        | yu_model::event::Domain::Window
+                        | yu_model::event::Domain::Menu
+                        | yu_model::event::Domain::System,
                     ..
                 }
             )

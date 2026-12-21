@@ -10,11 +10,9 @@ use paint_families::build_paint;
 
 use crate::wgpu::device::GpuContext;
 use crate::wgpu::pipelines::FilterKind;
-use crate::wgpu::pipelines::SHADER;
 use crate::wgpu::pipelines::layout::make_sampler;
 
 pub(super) struct PipelineResources {
-    pub shader: wgpu::ShaderModule,
     pub bind_group_layout: wgpu::BindGroupLayout,
     pub layout: wgpu::PipelineLayout,
     pub paint_shader: wgpu::ShaderModule,
@@ -66,10 +64,6 @@ impl PipelineResources {
             composite_layout,
             composite_pipeline_layout,
         } = build_composite(ctx);
-        let shader = ctx.device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("yu-backend-wgpu quad"),
-            source: wgpu::ShaderSource::Wgsl(SHADER.into()),
-        });
         let bind_group_layout = crate::wgpu::layout_entries::create_layout(
             &ctx.device,
             "yu-backend-wgpu texture+sampler",
@@ -80,10 +74,7 @@ impl PipelineResources {
             bind_group_layouts: &[Some(&bind_group_layout)],
             immediate_size: 0,
         });
-        let transform_shader = ctx.device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("yu-backend-wgpu transform"),
-            source: wgpu::ShaderSource::Wgsl(crate::wgpu::shaders::TRANSFORM.into()),
-        });
+        let transform_shader = ctx.create_shader_module("yu-backend-wgpu transform", crate::wgpu::shaders::TRANSFORM);
         let transform_layout = crate::wgpu::layout_entries::create_layout(
             &ctx.device,
             "yu-backend-wgpu transform layout",
@@ -94,10 +85,7 @@ impl PipelineResources {
             bind_group_layouts: &[Some(&transform_layout)],
             immediate_size: 0,
         });
-        let resample_shader = ctx.device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("yu-backend-wgpu resample"),
-            source: wgpu::ShaderSource::Wgsl(crate::wgpu::shaders::RESAMPLE.into()),
-        });
+        let resample_shader = ctx.create_shader_module("yu-backend-wgpu resample", crate::wgpu::shaders::RESAMPLE);
         let resample_layout = crate::wgpu::layout_entries::create_layout(
             &ctx.device,
             "yu-backend-wgpu resample layout",
@@ -108,10 +96,8 @@ impl PipelineResources {
             bind_group_layouts: &[Some(&resample_layout)],
             immediate_size: 0,
         });
-        let transition_anchor_shader = ctx.device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("yu-backend-wgpu transition anchored"),
-            source: wgpu::ShaderSource::Wgsl(crate::wgpu::shaders::TRANSITION.into()),
-        });
+        let transition_anchor_shader =
+            ctx.create_shader_module("yu-backend-wgpu transition anchored", crate::wgpu::shaders::TRANSITION);
         let transition_anchor_layout = crate::wgpu::layout_entries::create_layout(
             &ctx.device,
             "yu-backend-wgpu transition anchored layout",
@@ -126,14 +112,8 @@ impl PipelineResources {
             make_sampler(ctx, FilterKind::Point),
             make_sampler(ctx, FilterKind::Linear),
         ];
-        let scale_psb_shader = ctx.device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("yu-backend-wgpu scale psB"),
-            source: wgpu::ShaderSource::Wgsl(crate::wgpu::shaders::SCALE_PSB.into()),
-        });
-        let scale_psa_shader = ctx.device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("yu-backend-wgpu scale psA"),
-            source: wgpu::ShaderSource::Wgsl(crate::wgpu::shaders::SCALE_PSA.into()),
-        });
+        let scale_psb_shader = ctx.create_shader_module("yu-backend-wgpu scale psB", crate::wgpu::shaders::SCALE_PSB);
+        let scale_psa_shader = ctx.create_shader_module("yu-backend-wgpu scale psA", crate::wgpu::shaders::SCALE_PSA);
         let scale_layout = crate::wgpu::layout_entries::create_layout(
             &ctx.device,
             "yu-backend-wgpu scale layout",
@@ -145,7 +125,6 @@ impl PipelineResources {
             immediate_size: 0,
         });
         Self {
-            shader,
             bind_group_layout,
             layout,
             paint_shader,

@@ -72,11 +72,23 @@ impl GfxState {
                 chain.meido_seq = Some(seq);
             }
         }
-        if executable
-            && let Some(value) = flag_effect
-            && let Some(node) = self.nodes.get_mut(target.as_ref().unwrap_or(source))
-        {
-            Rc::make_mut(&mut node.layer).alpha_aware = value;
+        if executable {
+            let flag = flag_effect.or_else(|| {
+                let copies_source_filter_flag = matches!(
+                    image_action,
+                    crate::op::ImageAction::Horizontal
+                        | crate::op::ImageAction::Vertical
+                        | crate::op::ImageAction::Reverse
+                        | crate::op::ImageAction::Trim
+                ) || (image_action.is_in_place_filter()
+                    && !matches!(image_action, crate::op::ImageAction::Rotation));
+                (explicit_target && target.as_ref() != Some(source) && copies_source_filter_flag).then_some(alpha_aware)
+            });
+            if let Some(value) = flag
+                && let Some(node) = self.nodes.get_mut(target.as_ref().unwrap_or(source))
+            {
+                Rc::make_mut(&mut node.layer).alpha_aware = value;
+            }
         }
         if let (Some(t), Some(size)) = (target.as_ref(), scaled_size) {
             if image_action.is_scale()

@@ -403,8 +403,8 @@ python3 reverse/scripts/check_evidence_links.py
 
 **Change order for semantic claims:** for each semantic change, update the relevant volume with evidence
 grades and addresses, add or update both-build Unicorn evidence where supported, add the Rust consumer
-through `yu-test-support`, fix the port when behavior differs, record any 2.0 impact in `GOAL-2.0.md`
-(`§4` group `Ⅰ`), update `reverse/SHA256SUMS`, and run the doc-consistency checks above
+through `yu-test-support`, fix the port when behavior differs, update `reverse/SHA256SUMS` if a tracked
+file changed, and run the doc-consistency checks above
 (`verify_doc_claims.py --fast` and `check_evidence_links.py`). Coverage of engine decoding is
 closed (all 104 commands decode on the game decoder, all 31 evaluator tags are exercised, and all corpus
 `(command, keyword_set)` pairs are classified with `corpus_unreachable.json` = `{}`); task-loop
@@ -448,16 +448,20 @@ Not every historical reverse-engineering input lives inside the two `.exe` files
     references (`work_root`/`extracted_root` are imported from stdlib-only `paths.py` outside the
     `try` block).
   - Each unique filename and symbol spawns `find`/`grep` subprocesses, so full runs are slow.
-  - Without `--strict-paths` it falls back to basename search (`find <basename>`), so any `.rs` path
-    string containing `/` that does not exist verbatim under the repo root, `reverse/`, `docs/`,
-    `crates/`, or `switch/` still fails unless its basename exists elsewhere; `--strict-paths` checks
-    exact `.rs` repo-relative paths (no `/` basenames fail strict mode) and `yu_*::...` symbols via
-    `strict_rust_symbol_ok` (which looks in `<pkg>/src/<mods>.rs`, `<pkg>/src/<mods>/mod.rs`, or
-    `<pkg>/src/lib.rs` for the leaf identifier — it does not follow `#[path]` re-export chains across
-    crates, nor resolve `.wgsl` module paths). Non-strict symbol matching searches `*.rs` and `*.py`
-    files plus `crates/**/*.wgsl` shader sources (so `qw_body_step` and other production WGSL function
-    names resolve). Top-level `docs/*.md` without `--reverse` scans all top-level Markdown under `docs/`
-    (such as `BUILD.md`, `GOAL-2.0.md`, and `DEVELOPMENT.md`).
+  - Without `--strict-paths` it falls back to basename search (`find <basename>`, which also finds files
+    under `game/` or `reverse/.work/` unless `git check-ignore` matches), so any `.rs` path string
+    containing `/` that does not exist verbatim under the repo root, `reverse/`, `docs/`, `crates/`, or
+    `switch/` still passes if its basename exists somewhere non-ignored in the repo; `--strict-paths`
+    requires any `.rs` path containing `/` to exist at that exact repo-relative path (paths without `/`,
+    like `foo.rs`, skip that strict check and use basename search) and checks `yu_*::...` symbols via
+    `strict_rust_symbol_ok` (which looks for the leaf identifier word in `<pkg>/src/<mods>.rs`,
+    `<pkg>/src/<mods>/mod.rs`, or, for `<crate>::<sym>` without module segments, `<pkg>/src/lib.rs` plus all
+    `<pkg>/src/**/*.rs` files — so it works for `pub use` re-exports on `lib.rs` or `mod.rs` only when the
+    module path matches a file or `mod.rs`, does not treat `Type::method` as an associated function, and
+    does not resolve `.wgsl` module paths). Non-strict symbol matching searches `*.rs` and `*.py` files
+    plus `crates/**/*.wgsl` shader sources (so `qw_body_step` and other production WGSL function names
+    resolve). Top-level `docs/*.md` without `--reverse` scans every top-level Markdown file under `docs/`
+    (such as `BUILD.md` and `DEVELOPMENT.md`).
 - **Cross-oracle method boundaries:** Wine is not Microsoft Windows, whole-exe startup in bare Wine
   stops at in-engine error dialogs rather than first screen, and SMT proves integer/bit-vector models
   rather than x87 80-bit stack semantics — full details in `§17.10`.

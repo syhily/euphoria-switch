@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 use std::collections::BTreeSet;
 
 pub use load::load;
+pub use load::load_bytes;
 use yu_format::Codec;
 use yu_format::json::Value;
 use yu_format::script::scenario::UnitKind;

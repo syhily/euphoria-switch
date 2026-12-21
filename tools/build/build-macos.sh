@@ -1,0 +1,297 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+ROOT=$(cd "$SCRIPT_DIR/../.." && pwd)
+MACOS_DIR="$ROOT/macos"
+
+TOOLCHAIN="nightly-2026-11-25"
+TARGET_X86="x86_64-apple-darwin"
+TARGET_ARM="aarch64-apple-darwin"
+APP_NAME="Euphoria HD"
+CARGO_BIN="euphoria-macos"
+EXECUTABLE="Euphoria HD"
+BUNDLE_ID="org.syhily.euphoria"
+source "$SCRIPT_DIR/version.sh"
+VERSION="$APP_VERSION"
+MIN_MACOS="11.0"
+
+DEPLOYMENT_TARGET_X86="${EUPHORIA_MACOS_MIN_VERSION_X86:-10.15}"
+DEPLOYMENT_TARGET_ARM="${EUPHORIA_MACOS_MIN_VERSION_ARM:-11.0}"
+
+DIST_DIR="${EUPHORIA_MACOS_DIST:-$ROOT/dist/macos}"
+BUILD_ROOT="$ROOT/target/macos-build"
+WORKSPACE_TARGET="$MACOS_DIR/target"
+APP_DIR="$DIST_DIR/${APP_NAME}.app"
+CONTENTS_DIR="$APP_DIR/Contents"
+RESOURCES_DIR="$CONTENTS_DIR/Resources"
+GAME_RESOURCE_DIR="$RESOURCES_DIR/game"
+FRAMWORKS_DIR="$CONTENTS_DIR/Frameworks"
+
+log() {
+    printf '[build-macos] %s\n' "$*"
+}
+
+die() {
+    printf '[build-macos] error: %s\n' "$*" >&2
+    exit 1
+}
+
+require_cmd() {
+    command -v "$1" >/dev/null 2>&1 || die "required command not found: $1"
+}
+
+for cmd in rustup cargo cmake lipo codesign sips iconutil otool xcrun hdiutil ditto; do
+    require_cmd "$cmd"
+done
+
+SDK_PATH=$(xcrun --sdk macosx --show-sdk-path)
+[ -n "$SDK_PATH" ] && [ -d "$SDK_PATH" ] || die "macOS SDK not found (install Xcode or Command Line Tools)"
+
+for target in "$TARGET_X86" "$TARGET_ARM"; do
+    rustup target add "$target" --toolchain "$TOOLCHAIN" >/dev/null 2>&1 \
+        || die "failed to install Rust target $target for $TOOLCHAIN"
+done
+
+export RUSTUP_TOOLCHAIN="$TOOLCHAIN"
+export CARGO_NET_GIT_FETCH_WITH_CLI=true
+
+FREETYPE_SRC=$(python3 -c '
+import glob, os
+matches = sorted(glob.glob(os.path.expanduser("~/.cargo/registry/src/*/freetype-sys-0.23.*/freetype2")))
+print(matches[-1] if matches else "")
+')
+if [ -z "$FREETYPE_SRC" ] || [ ! -f "$FREETYPE_SRC/CMakeLists.txt" ]; then
+    log "locating freetype-sys sources via cargo metadata"
+    cargo fetch --manifest-path "$MACOS_DIR/Cargo.toml" >/dev/null
+    FREETYPE_SRC=$(python3 -c '
+import glob, os
+matches = sorted(glob.glob(os.path.expanduser("~/.cargo/registry/src/*/freetype-sys-0.23.*/freetype2")))
+print(matches[-1] if matches else "")
+')
+fi
+[ -n "$FREETYPE_SRC" ] && [ -f "$FREETYPE_SRC/CMakeLists.txt" ] \
+    || die "could not locate freetype-sys-0.23 sources in Cargo registry cache"
+
+build_freetype_static() {
+    local arch="$1"
+    local deployment="$2"
+    local dest="$BUILD_ROOT/freetype-$arch"
+    local stamp="$dest/.stamp-$arch-$deployment"
+
+    if [ -f "$stamp" ] && [ -f "$dest/lib/libfreetype.a" ]; then
+        return 0
+    fi
+    log "building static FreeType for $arch (deployment target $deployment)"
+    rm -rf "$dest" "$BUILD_ROOT/freetype-cmake-$arch"
+    cmake -S "$FREETYPE_SRC" -B "$BUILD_ROOT/freetype-cmake-$arch" \
+        -DCMAKE_BUILD_TYPE=Release \
+        -DCMAKE_OSX_ARCHITECTURES="$arch" \
+        -DCMAKE_OSX_DEPLOYMENT_TARGET="$deployment" \
+        -DBUILD_SHARED_LIBS=OFF \
+        -DFT_DISABLE_ZLIB=TRUE \
+        -DFT_DISABLE_BZIP2=TRUE \
+        -DFT_DISABLE_PNG=TRUE \
+        -DFT_DISABLE_HARFBUZZ=TRUE \
+        -DFT_DISABLE_BROTLI=TRUE \
+        -DCMAKE_INSTALL_PREFIX="$dest" >/dev/null
+    cmake --build "$BUILD_ROOT/freetype-cmake-$arch" -j "${CMAKE_BUILD_PARALLEL_LEVEL:-8}" >/dev/null
+    cmake --install "$BUILD_ROOT/freetype-cmake-$arch" >/dev/null
+    local arch_name
+    arch_name=$([ "$arch" = "arm64" ] && printf 'arm64' || printf 'x86_64')
+    lipo -archs "$dest/lib/libfreetype.a" | tr ' ' '\n' | grep -qx "$arch_name" \
+        || die "FreeType archive $dest/lib/libfreetype.a does not contain $arch_name"
+    touch "$stamp"
+}
+
+build_freetype_static arm64 "$DEPLOYMENT_TARGET_ARM"
+build_freetype_static x86_64 "$DEPLOYMENT_TARGET_X86"
+
+AOT=${EUPHORIA_MACOS_AOT:-auto}
+case "$AOT" in
+    auto) if [ -f "$ROOT/game/pac/bn.ypf" ]; then AOT=1; else AOT=0; fi ;;
+    0|1) ;;
+    *) die "EUPHORIA_MACOS_AOT must be auto, 0, or 1" ;;
+esac
+
+unset YU_AOT_RS
+AOT_CARGO_FLAGS=()
+if [ "$AOT" = "1" ]; then
+    mkdir -p "$BUILD_ROOT/aot"
+    if [ ! -f "$BUILD_ROOT/aot/yu-native.rs" ] || [ "$ROOT/game/pac/bn.ypf" -nt "$BUILD_ROOT/aot/yu-native.rs" ]; then
+        log "generating script AOT Rust source"
+        (cd "$ROOT" && cargo run --locked --release --quiet -p yu-vm --bin yu-aot -- \
+            "$ROOT/game" "$BUILD_ROOT/aot/yu-native.rs")
+    else
+        log "reusing script AOT cache at $BUILD_ROOT/aot/yu-native.rs"
+    fi
+    export YU_AOT_RS="$BUILD_ROOT/aot/yu-native.rs"
+    log "AOT enabled via YU_AOT_RS"
+fi
+
+export LIBZ_SYS_STATIC=0
+export PKG_CONFIG_ALLOW_CROSS=1
+export CARGO_TARGET_DIR="$WORKSPACE_TARGET"
+export MACOSX_DEPLOYMENT_TARGET="$MIN_MACOS"
+
+build_slice() {
+    local target="$1"
+    local env_arch="$2"
+    local deployment="$3"
+    local prefix="$BUILD_ROOT/freetype-$env_arch"
+    local pc_dir="$prefix/lib/pkgconfig"
+
+    export PKG_CONFIG_PATH="$pc_dir"
+    export "PKG_CONFIG_PATH_${target//-/_}=$pc_dir"
+    export "MACOSX_DEPLOYMENT_TARGET_${target//-/_}=$deployment"
+    if [ "$deployment" != "$MIN_MACOS" ]; then
+        export CFLAGS="-mmacosx-version-min=$deployment"
+        export CXXFLAGS="-mmacosx-version-min=$deployment"
+    else
+        unset CFLAGS CXXFLAGS || true
+    fi
+
+    log "cargo build --release --target $target"
+    cargo build --release --manifest-path "$MACOS_DIR/Cargo.toml" \
+        --target "$target" --bin "$CARGO_BIN" --locked
+
+    local bin="$WORKSPACE_TARGET/$target/release/$CARGO_BIN"
+    [ -f "$bin" ] || die "expected binary missing: $bin"
+    lipo -archs "$bin" | tr ' ' '\n' | grep -qx "$env_arch" || die "slice $bin is not $env_arch"
+}
+
+build_slice "$TARGET_X86" x86_64 "$DEPLOYMENT_TARGET_X86"
+build_slice "$TARGET_ARM" arm64 "$DEPLOYMENT_TARGET_ARM"
+unset YU_AOT_RS
+
+mkdir -p "$BUILD_ROOT/universal"
+UNIVERSAL_BIN="$BUILD_ROOT/universal/$EXECUTABLE"
+lipo -create \
+    "$WORKSPACE_TARGET/$TARGET_X86/release/$CARGO_BIN" \
+    "$WORKSPACE_TARGET/$TARGET_ARM/release/$CARGO_BIN" \
+    -output "$UNIVERSAL_BIN"
+lipo -info "$UNIVERSAL_BIN"
+
+log "packing Chinese translations for embedded binary resource"
+mkdir -p "$BUILD_ROOT"
+(cd "$ROOT" && cargo run --release --quiet -p yu-translate --bin pack-translation -- \
+    --input "$ROOT/localization/translate" \
+    --output "$BUILD_ROOT/localization_translate.json")
+
+log "assembling ${APP_DIR}"
+rm -rf "$APP_DIR" "$DIST_DIR/Euphoria.app"
+rm -f "$DIST_DIR/Euphoria-${VERSION}-macOS-universal.zip" "$DIST_DIR/Euphoria HD-${VERSION}-macOS-universal.zip" "$DIST_DIR/${APP_NAME}-${VERSION}-macOS-universal.dmg"
+mkdir -p "$CONTENTS_DIR/MacOS" "$RESOURCES_DIR/licenses" "$GAME_RESOURCE_DIR"
+cp "$UNIVERSAL_BIN" "$CONTENTS_DIR/MacOS/$EXECUTABLE"
+chmod 755 "$CONTENTS_DIR/MacOS/$EXECUTABLE"
+
+cp "$ROOT/LICENSE" "$ROOT/NOTICE" "$RESOURCES_DIR/licenses/"
+cp -R "$ROOT/licenses/." "$RESOURCES_DIR/licenses/"
+
+PRECOMPILE_SHADERS=${EUPHORIA_MACOS_PRECOMPILE_SHADERS:-1}
+if [ "$PRECOMPILE_SHADERS" = "1" ]; then
+    log "precompiling Metal shader libraries (.metallib) into Resources/metallib"
+    if ! xcrun -sdk macosx metal --version >/dev/null 2>&1; then
+        die "Metal command-line toolchain not found. Run: xcodebuild -downloadComponent MetalToolchain"
+    fi
+    mkdir -p "$RESOURCES_DIR/metallib"
+    (cd "$MACOS_DIR/tools/metallib-pack" && RUSTUP_TOOLCHAIN="$TOOLCHAIN" cargo run --release --quiet -- \
+        "$ROOT/crates/yu-render/src/wgpu/shaders" "$RESOURCES_DIR/metallib")
+fi
+
+for name in yscfg.dat yssfs.dat; do
+    if [ -f "$ROOT/game/$name" ]; then
+        cp "$ROOT/game/$name" "$GAME_RESOURCE_DIR/$name"
+    fi
+done
+
+BUNDLE=${EUPHORIA_MACOS_BUNDLE_GAME:-1}
+case "$BUNDLE" in
+    auto) if [ -d "$ROOT/game/pac" ]; then BUNDLE=1; else BUNDLE=0; fi ;;
+    0|1) ;;
+    *) die "EUPHORIA_MACOS_BUNDLE_GAME must be auto, 0, or 1" ;;
+esac
+if [ "$BUNDLE" = "1" ]; then
+    [ -d "$ROOT/game/pac" ] || die "EUPHORIA_MACOS_BUNDLE_GAME=1 requires local game/pac"
+    log "bundling game/pac into the app bundle (several GB)"
+    mkdir -p "$GAME_RESOURCE_DIR/pac"
+    rsync -a --exclude='.DS_Store' --exclude='*.bak' "$ROOT/game/pac/" "$GAME_RESOURCE_DIR/pac/"
+fi
+
+if [ -f "$ROOT/localization/icon.jpg" ]; then
+    log "generating icon.icns"
+    ICONSET="$BUILD_ROOT/icon.iconset"
+    ICON_PNG="$BUILD_ROOT/icon-src.png"
+    rm -rf "$ICONSET"
+    mkdir -p "$ICONSET"
+    sips -s format png "$ROOT/localization/icon.jpg" --out "$ICON_PNG" >/dev/null
+    for size in 16 32 128 256 512; do
+        sips -s format png -z "$size" "$size" "$ICON_PNG" --out "$ICONSET/icon_${size}x${size}.png" >/dev/null
+        double=$((size * 2))
+        sips -s format png -z "$double" "$double" "$ICON_PNG" --out "$ICONSET/icon_${size}x${size}@2x.png" >/dev/null
+    done
+    iconutil -c icns "$ICONSET" -o "$RESOURCES_DIR/icon.icns"
+    [ -f "$RESOURCES_DIR/icon.icns" ] || die "iconutil failed to produce icon.icns"
+fi
+rmdir "$FRAMWORKS_DIR" 2>/dev/null || true
+
+cat > "$CONTENTS_DIR/Info.plist" <<EOF
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleDevelopmentRegion</key>
+    <string>ja</string>
+    <key>CFBundleExecutable</key>
+    <string>${EXECUTABLE}</string>
+    <key>CFBundleIconFile</key>
+    <string>icon.icns</string>
+    <key>CFBundleIdentifier</key>
+    <string>${BUNDLE_ID}</string>
+    <key>CFBundleInfoDictionaryVersion</key>
+    <string>6.0</string>
+    <key>CFBundleName</key>
+    <string>${APP_NAME}</string>
+    <key>CFBundleDisplayName</key>
+    <string>Euphoria HD</string>
+    <key>CFBundlePackageType</key>
+    <string>APPL</string>
+    <key>CFBundleShortVersionString</key>
+    <string>${VERSION}</string>
+    <key>CFBundleVersion</key>
+    <string>${VERSION}</string>
+    <key>LSMinimumSystemVersion</key>
+    <string>${MIN_MACOS}</string>
+    <key>NSHighResolutionCapable</key>
+    <true/>
+    <key>NSSupportsAutomaticGraphicsSwitching</key>
+    <true/>
+</dict>
+</plist>
+EOF
+plutil -lint "$CONTENTS_DIR/Info.plist" >/dev/null || die "Info.plist is invalid"
+
+codesign --force --deep --sign - --timestamp=none "$APP_DIR" >/dev/null
+codesign --verify --deep --strict "$APP_DIR" >/dev/null 2>&1 || log "ad-hoc codesign verification warning (non-fatal locally)"
+
+if [ "${EUPHORIA_MACOS_DMG:-1}" = "1" ]; then
+    DMG_OUT="$DIST_DIR/${APP_NAME}-${VERSION}-macOS-universal.dmg"
+    STAGE_DIR="$BUILD_ROOT/dmg-stage"
+    rm -rf "$STAGE_DIR"
+    mkdir -p "$STAGE_DIR"
+    ditto "$APP_DIR" "$STAGE_DIR/$APP_NAME.app"
+    ln -s /Applications "$STAGE_DIR/Applications"
+    rm -f "$DMG_OUT"
+    log "creating compressed DMG image: $DMG_OUT"
+    hdiutil create -quiet -fs HFS+ -format UDZO -srcfolder "$STAGE_DIR" -volname "$APP_NAME" "$DMG_OUT"
+    rm -rf "$STAGE_DIR"
+    hdiutil verify -quiet "$DMG_OUT"
+    log "archive: $DMG_OUT"
+fi
+
+log "done: $APP_DIR"
+lipo -info "$CONTENTS_DIR/MacOS/$EXECUTABLE"
+NON_SYSTEM_DEPS=$(otool -L "$CONTENTS_DIR/MacOS/$EXECUTABLE" | tail -n +2 | awk '{print $1}' | grep -v '^/System/Library/' | grep -v '^/usr/lib/' || true)
+if [ -n "$NON_SYSTEM_DEPS" ]; then
+    die "unexpected non-system dynamic library dependencies:\n$NON_SYSTEM_DEPS"
+fi

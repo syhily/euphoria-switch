@@ -187,6 +187,8 @@ impl Vm {
             display: cfg.display,
             translation: cfg.translation,
             menu_code: 0,
+            background_exec: true,
+            screensaver_allowed: true,
             window_exec_max: 0,
             window_exec_min: 0,
             window_exec_close: 0,

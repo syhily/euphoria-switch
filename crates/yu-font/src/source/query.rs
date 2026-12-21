@@ -117,6 +117,16 @@ impl FontSource {
         })
     }
 
+    pub fn embedded_families(&self) -> Vec<(FaceId, &str)> {
+        let mut out: Vec<(FaceId, &str)> = Vec::new();
+        for entry in &self.catalog {
+            if entry.origin == FaceOrigin::Embedded && !out.iter().any(|(_, name)| *name == entry.name) {
+                out.push((entry.face, entry.name.as_str()));
+            }
+        }
+        out
+    }
+
     pub fn glyph_index(&self, face: FaceId, ch: char) -> Result<Option<u16>, Diag> {
         if let Some(hit) = self
             .glyph_index_cache

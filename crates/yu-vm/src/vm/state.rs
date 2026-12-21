@@ -132,6 +132,9 @@ pub struct Vm {
 
     pub(super) menu_code: i64,
 
+    pub(super) background_exec: bool,
+    pub(super) screensaver_allowed: bool,
+
     pub(super) window_exec_max: i64,
     pub(super) window_exec_min: i64,
     pub(super) window_exec_close: i64,

@@ -14,7 +14,7 @@ impl PipelineCache {
             return Ok(());
         }
         let pipeline = ctx.checked(code::TARGET, "lerp pipeline", || {
-            ctx.device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            ctx.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
                 multiview_mask: None,
                 label: Some("yu-backend-wgpu lerp"),
                 layout: Some(&self.lerp_pipeline_layout),

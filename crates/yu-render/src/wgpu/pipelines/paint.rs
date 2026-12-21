@@ -22,7 +22,7 @@ impl PipelineCache {
             "yu-backend-wgpu paint rgba"
         };
         let pipeline = ctx.checked(code::TARGET, "snapshot fill pipeline", || {
-            ctx.device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            ctx.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
                 multiview_mask: None,
                 label: Some(label),
                 layout: Some(&self.paint_pipeline_layout),

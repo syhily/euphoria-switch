@@ -74,7 +74,7 @@ impl Review {
             Some(fallback) => documents::Index::load_partial(root, fallback)?,
             None => documents::Index::load(root)?,
         };
-        docs.contract.load_bindings(&root.join("switch/translate"))?;
+        docs.contract.load_bindings(&root.join("localization/translate"))?;
         let mut starts = BTreeMap::new();
         let mut first = 1;
         if root.join(SCENES).is_dir() {
@@ -239,7 +239,7 @@ impl Review {
         if slots.is_null() {
             eprintln!("script address interpolation not loaded; preview shows manuscript text only");
         }
-        let pipeline = std::fs::read(opt.project.join("switch/translate/metadata.json"))
+        let pipeline = std::fs::read(opt.project.join("localization/translate/metadata.json"))
             .ok()
             .and_then(|bytes| serde_json::from_slice::<Value>(&bytes).ok())
             .map_or(Value::Null, |meta| meta["meta"]["text_pipeline"].clone());

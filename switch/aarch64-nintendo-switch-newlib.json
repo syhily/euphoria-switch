@@ -30,7 +30,8 @@
       "-fPIE",
       "-L/opt/devkitpro/libnx/lib",
       "-Wl,--allow-multiple-definition",
-      "-Wl,--wrap=pthread_create"
+      "-Wl,--wrap=pthread_create",
+      "-Wl,--wrap=svcBreak"
     ]
   },
   "late-link-args": {

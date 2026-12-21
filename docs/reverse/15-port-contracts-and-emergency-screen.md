@@ -39,7 +39,7 @@ Corpus micro-test locations (verified directly from compiled YSTB `pc`/line tabl
 ## 13. Implications for the Switch port, including the emergency screen [S, U, C, P]
 
 - **Command-time single surface `[P]`:** matches the engine (§7, §9); frozen versions and copy-on-write are
-  valid port optimizations only while preserving `CGINFO`/`SAVE`/image results (`RENDER-2.0.md` §2–§3).
+  valid port optimizations only while preserving `CGINFO`/`SAVE`/image results.
 - **Bare `CG` on missing layer `[S, U]`:** missing image layer without `FILE`/`RID` creates nothing (returns `0`,
   §7.1; verified in `Oracle` Unicorn runs on both builds), eliminating the settings-close missing-layer spike
   described in §11.1. `RID` is unused by the corpus (`0` sites `[C]`) and reported as `gfx.image.rid.unsupported`
@@ -138,14 +138,11 @@ Corpus micro-test locations (verified directly from compiled YSTB `pc`/line tabl
     for `Some(0)` and `None` otherwise (unit-tested in `crates/yu-host/tests/emergency.rs` for inputs
     `0, 1, 2, 3, 4, None`). `enable_emergency_escape(engine)` reads that variable and writes `1` via
     `Engine::write_variable` when current mode is `0`.
-  - Input/startup wiring: `crates/yu-host/src/input.rs:233` maps internal button code `14` to
-    `&["MOUSE_R", "KEY_ESC"]` (`14 => &["MOUSE_R", "KEY_ESC"]` exact source line in `button_names`).
-    Note the SDL controller path: `SWITCH_CONTROLLER_MAPPING` maps physical `back` (`b11`) to SDL
-    `Button::Back` (enum index `4`), and `pad_button_code(4)` (`crates/yu-host/src/input.rs`) returns `6`,
-    which `button_names` maps to `&["KEY_ESC"]`; code `14` is reached by SDL `MouseButton::Right` (or
-    SDL controller slot `5`/`Guide` if mapped, which `pad_button_code` does not map — so controller Minus
-    normally arrives via code `6` `KEY_ESC`, while `14` also carries `KEY_ESC`). `crates/yu-host/src/run.rs:93`
-    calls `enable_emergency_escape(&mut engine)` each loop iteration.
+  - Input/startup wiring: controller Minus (`HidNpadButton_Minus`, bit `11`) is slot `4` in
+    `crates/yu-horizon/src/pad.rs` (`PHYSICAL_BUTTONS`), and `pad_button_code(4)` returns `6`, which
+    `button_names` (`switch/src/input.rs`) maps to `&["KEY_ESC"]`. `button_names` also keeps
+    `14 => &["MOUSE_R", "KEY_ESC"]` for compatibility, although no Horizon button slot maps to `14`.
+    `switch/src/app.rs` calls `enable_emergency_escape(&mut engine)` each loop iteration.
   - Effect: shipped default mode `0` would minimize the Switch window to a nonexistent taskbar tray, so port
     rewrites setting `(1140, [115, 17])` from `0` to `1`, making ESC follow the `es.WindowCamouflage` dummy
     screen branch instead. Since port maps mode `1` to dummy `1` (`"緊急回避用ダミー画像/dummy1"`), dummy

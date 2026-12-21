@@ -56,7 +56,7 @@ impl Vm {
                 Ok(StepOutcome::Yield)
             }
             WaitOutcome::Deadline(ms) => {
-                task.deadline_ms = Some(self.now_ms().wrapping_add(ms));
+                task.deadline_ms = Some(self.logical_now_ms().wrapping_add(ms));
                 self.emit(VmEvent::Wait {
                     frame: self.frame(),
                     task: task.id.clone(),

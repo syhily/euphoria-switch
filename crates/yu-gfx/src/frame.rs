@@ -70,6 +70,7 @@ pub struct WindowState {
     pub fullscreen_button: i64,
 
     pub minimized: bool,
+    pub minimize: i64,
 
     pub close_mode: i64,
 
@@ -77,6 +78,15 @@ pub struct WindowState {
 
     pub min_mode: i64,
 
+    pub maximized: bool,
+    pub resize_enabled: i64,
+    pub menu_id: Vec<u8>,
+    pub minimize_req: Option<i64>,
+    pub maximize_req: Option<bool>,
+    pub client_resize_req: Option<(Option<u32>, Option<u32>)>,
+    pub pos_req: Option<(i64, i64)>,
+    pub focus_req: bool,
+    pub flash_req: Option<(i64, i64)>,
     pub caption: Vec<u8>,
 }
 
@@ -96,9 +106,19 @@ impl WindowState {
             fullscreen: 0,
             fullscreen_button: 0,
             minimized: false,
+            minimize: 0,
             close_mode: 1,
             max_mode: if number == 0 { 1 } else { 0 },
             min_mode: 1,
+            maximized: false,
+            resize_enabled: if number == 0 { 1 } else { 0 },
+            menu_id: Vec::new(),
+            minimize_req: None,
+            maximize_req: None,
+            client_resize_req: None,
+            pos_req: None,
+            focus_req: false,
+            flash_req: None,
             caption: Vec::new(),
         }
     }
@@ -242,4 +262,35 @@ pub fn probe_order_from_codes(codes: &[u8; 8]) -> Vec<ImageFormat> {
         .take_while(|&c| c != 0)
         .map(ImageFormat::from_code)
         .collect()
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct TrayState {
+    pub enabled: bool,
+    pub name: Vec<u8>,
+    pub icon_id: Vec<u8>,
+    pub menu_id: Vec<u8>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct MenuItemInfo {
+    pub id: Vec<u8>,
+    pub name: Vec<u8>,
+    pub z: i64,
+    pub enabled: bool,
+    pub check: bool,
+    pub code: i64,
+    pub is_separator: bool,
+    pub has_children: bool,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct WindowHostState {
+    pub minimized: Option<bool>,
+    pub maximized: Option<bool>,
+    pub fullscreen: Option<i64>,
+    pub caption: Option<Vec<u8>>,
+    pub active: Option<bool>,
+    pub client_size: Option<SizeU32>,
+    pub pos: Option<(i64, i64)>,
 }

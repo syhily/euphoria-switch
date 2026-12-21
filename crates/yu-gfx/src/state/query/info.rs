@@ -26,6 +26,7 @@ impl GfxState {
             "CGINFO" => self.query_cginfo(args, sampler),
             "FONTINFO" => self.query_fontinfo(args),
             "WINDOWINFO" => self.query_windowinfo(args),
+            "MENUINFO" => self.query_menuinfo(args),
             "YMVINFO" => self.query_ymvinfo(args),
             other => Err(error::unimplemented(
                 error::code::INFO_UNSUPPORTED,

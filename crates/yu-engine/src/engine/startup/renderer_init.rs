@@ -37,8 +37,8 @@ pub(crate) fn init_renderer_and_fonts(
         display,
     } = params;
     let renderer_started = Instant::now();
-    let store = TextureStore::new_with_tuning(Box::new(project.mount()?), CODEC, probe_order.clone(), opts.tuning);
-    state.borrow_mut().set_resident_assets(store.resident_assets());
+    let mut store = TextureStore::new_with_tuning(Box::new(project.mount()?), CODEC, probe_order.clone(), opts.tuning);
+    store.set_resident_assets(state.borrow().resident_assets());
     let mut renderer = match opts.backend {
         Backend::Soft => Renderer::Soft(SoftRenderer::new_with_tuning(store, opts.tuning)),
         Backend::Wgpu => {
@@ -55,7 +55,9 @@ pub(crate) fn init_renderer_and_fonts(
                 ))
             })?;
             let check = if opts.reconcile {
-                let store = TextureStore::new_with_tuning(Box::new(project.mount()?), CODEC, probe_order, opts.tuning);
+                let mut store =
+                    TextureStore::new_with_tuning(Box::new(project.mount()?), CODEC, probe_order, opts.tuning);
+                store.set_resident_assets(state.borrow().resident_assets());
                 Some(SoftRenderer::new_with_tuning(store, opts.tuning))
             } else {
                 None
@@ -92,6 +94,9 @@ pub(crate) fn init_renderer_and_fonts(
     }
     if let Some(transform) = display.transform.clone() {
         renderer.set_text_transform(transform);
+    }
+    if opts.host_fonts_only {
+        renderer.set_host_fonts_only(true);
     }
     if !opts.font_bytes.is_empty() {
         renderer.add_font_bytes(&opts.font_bytes);
@@ -149,7 +154,14 @@ pub(crate) fn init_renderer_and_fonts(
             }
         }
     }
-    if let Ok(override_list) = std::env::var("EUPHORIA_FONT_FAMILIES") {
+    if opts.host_fonts_only {
+        let families = renderer.font_families();
+        let default_name = renderer.host_default_cp932().or_else(|| families.first().cloned());
+        let engine_families = families.clone();
+        let mut state = state.borrow_mut();
+        state.set_font_families(families);
+        state.set_font_selection_meta(default_name, engine_families);
+    } else if let Ok(override_list) = std::env::var("EUPHORIA_FONT_FAMILIES") {
         let families: Vec<Vec<u8>> = override_list
             .split(';')
             .filter(|s| !s.is_empty())

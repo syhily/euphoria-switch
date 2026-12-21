@@ -90,3 +90,9 @@ impl Engine {
         }
     }
 }
+
+impl Engine {
+    pub fn reset_realtime_clock(&mut self) {
+        self.clock.reset(Instant::now());
+    }
+}

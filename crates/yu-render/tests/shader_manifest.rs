@@ -29,7 +29,7 @@ fn every_pipeline_stage_key_is_precompiled_in_shipped_manifest() {
     let stale: Vec<_> = shipped.difference(&current).collect();
     assert!(
         missing.is_empty() && stale.is_empty(),
-        "precompiled shader manifest out of sync: missing={} stale={}; run tools/uam/docker-build.sh",
+        "precompiled shader manifest out of sync: missing={} stale={}; run switch/uam/docker-build.sh",
         missing.len(),
         stale.len()
     );

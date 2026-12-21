@@ -235,7 +235,8 @@ to byte **`0x1765d` = 95,837** = file size.
     4-byte-aligned words at `0x597308` (`{u16 0, u16 0}`) and subsequent tables are not part of
     `WIDE_TO_NARROW` (its 126-entry extent and `{src u8, span u8, dst u16}` layout are verified by code
     at `0x461626`–`0x4616ca` and by exact equality with Rust's `WIDE_TO_NARROW` above). The `0xDC` → `0x838F` rule in Rust
-    `crates/yu-vm/src/case_tables.rs:60` is **not** present in machine code as an immediate comparison (full
+    `crates/yu-vm/src/case_tables.rs:60–62` (`if c == 0xdc { return 0x838f; }`) is **not** present in
+    machine code as an immediate comparison (full
     `.text` scan found no `0x838F` immediate in code — it exists in data/table context); treat it as a
     port/source-level special case verified in Rust tests rather than a cited machine-code instruction.
     - **Keyboard input:** address `0x5720f5` is ASCII string data (`"ea\0south africa..."`, part of a

@@ -151,10 +151,18 @@ impl GfxState {
                 tinted_glyph,
             },
         );
+        let asset_alpha = match &self.nodes.get(target).expect("surface target").layer.texture {
+            TextureRef::Asset(key) => {
+                let key = key.clone();
+                if !self.resident_assets.has_alpha_channel(&key) {
+                    self.resident_asset(&key);
+                }
+                self.resident_assets.has_alpha_channel(&key)
+            }
+            _ => false,
+        };
         let layer = Rc::make_mut(&mut self.nodes.get_mut(target).expect("surface target").layer);
-        if let TextureRef::Asset(key) = &layer.texture {
-            layer.alpha_aware |= self.resident_assets.has_alpha_channel(key);
-        }
+        layer.alpha_aware |= asset_alpha;
         layer.texture = TextureRef::Snapshot(id);
         layer.fill = None;
         if previous.is_some() && layer.display_rect == previous {

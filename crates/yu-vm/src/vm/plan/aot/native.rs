@@ -76,6 +76,7 @@ impl Vm {
                         handler,
                         HandlerKind::Labelinfo
                             | HandlerKind::Windowinfo
+                            | HandlerKind::Menuinfo
                             | HandlerKind::Cginfo
                             | HandlerKind::Loopbreak
                             | HandlerKind::Loopcontinue

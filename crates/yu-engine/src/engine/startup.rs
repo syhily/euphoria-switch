@@ -73,6 +73,16 @@ impl Engine {
             },
         )?;
         let command_text = Rc::new(RefCell::new(yu_render::core::TextComposer::new()));
+        {
+            let mut ct = command_text.borrow_mut();
+            if let Some(tunnel) = display.tunnel {
+                ct.set_tunnel(Some(tunnel));
+            }
+            if opts.host_fonts_only {
+                ct.set_host_fonts_only(true);
+                ct.add_font_bytes(&opts.font_bytes);
+            }
+        }
         connect_command_text(&mut state.borrow_mut(), command_text.clone());
         let trace_cfg = opts.trace.clone();
         Ok(Self {

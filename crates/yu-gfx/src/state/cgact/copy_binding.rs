@@ -148,8 +148,8 @@ impl GfxState {
             self.clear_layer_texts(dest);
         }
 
-        let copied_flag =
-            (!matches!(kind, CopyKind::TexCopy)).then(|| self.nodes.get(source).is_some_and(|n| n.layer.alpha_aware));
+        let copied_flag = (!matches!(kind, CopyKind::TexCopy))
+            .then(|| self.nodes.get(source).is_some_and(|n| self.layer_pixel_alpha(&n.layer)));
         if let Some(node) = self.nodes.get_mut(dest) {
             let layer = Rc::make_mut(&mut node.layer);
             layer.texture = TextureRef::Snapshot(copy_id);

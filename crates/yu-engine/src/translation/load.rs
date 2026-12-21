@@ -33,22 +33,37 @@ pub fn load(
     script_key: [u8; 4],
     true_names: bool,
 ) -> Result<LoadedTranslation, Failure> {
-    let bytes = std::fs::read(path)
-        .map_err(|e| Failure::runtime(format!("failed to read the translation file {}: {e}", path.display())))?;
-    let text = std::str::from_utf8(&bytes)
-        .map_err(|e| Failure::runtime(format!("the translation file {} is not UTF-8: {e}", path.display())))?;
-    let document = json::parse(text).map_err(|e| {
-        Failure::runtime(format!(
-            "the translation file {} failed JSON parsing: {e}",
-            path.display()
-        ))
-    })?;
+    load_bytes(
+        &std::fs::read(path)
+            .map_err(|e| Failure::runtime(format!("failed to read the translation file {}: {e}", path.display())))?,
+        path.display().to_string().as_str(),
+        profile,
+        source,
+        _aux,
+        script_key,
+        true_names,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn load_bytes(
+    bytes: &[u8],
+    label: &str,
+    profile: &PatchProfile,
+    source: &dyn DataSource,
+    _aux: Option<&dyn DataSource>,
+    script_key: [u8; 4],
+    true_names: bool,
+) -> Result<LoadedTranslation, Failure> {
+    let text = std::str::from_utf8(bytes)
+        .map_err(|e| Failure::runtime(format!("the translation file {label} is not UTF-8: {e}")))?;
+    let document = json::parse(text)
+        .map_err(|e| Failure::runtime(format!("the translation file {label} failed JSON parsing: {e}")))?;
 
     let schema = document.get("schema").and_then(Value::as_str).unwrap_or("");
     if schema != "yuris-translate-1" && schema != "yuris-translate-2" {
         return Err(Failure::runtime(format!(
-            "the schema of translation file {} is not `yuris-translate-1` or `yuris-translate-2`",
-            path.display()
+            "the schema of translation file {label} is not `yuris-translate-1` or `yuris-translate-2`",
         )));
     }
 

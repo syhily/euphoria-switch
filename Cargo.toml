@@ -6,9 +6,9 @@ members = [
     "crates/yu-font",
     "crates/yu-format",
     "crates/yu-gfx",
+    "crates/yu-horizon",
     "crates/yu-host",
     "crates/yu-diag",
-    "crates/yu-horizon",
     "crates/yu-render",
     "crates/yu-vm",
     "crates/yu-save",
@@ -18,7 +18,6 @@ members = [
     "crates/yu-test-support",
     "crates/yu-vfs",
     "crates/yu-model",
-    "crates/yu-backend-deko3d",
     "crates/yu-shader",
 ]
 
@@ -29,19 +28,16 @@ license = "GPL-3.0-or-later"
 
 [workspace.dependencies]
 flate2 = "1"
-arrayvec = "0.7"
 encoding_rs = "0.8"
 log = "0.4"
 memchr = "2"
 naga = "31"
-parking_lot = "0.12"
 raw-window-handle = "0.6"
 rustc-hash = "2"
 sha2 = "0.10"
 smallvec = "1"
 time = "0.3"
 wgpu = "31"
-wgpu-hal = "31"
 wgpu-types = "31"
 
 [patch.crates-io]

@@ -207,18 +207,32 @@ impl Vm {
                 continue;
             }
             let name = names.get(usize::from(w.rec.kind)).map_or("", String::as_str);
-            if name != "SX" && name != "SY" {
-                continue;
-            }
-            match self.eval_window(st, w) {
-                Ok(v) => {
-                    if name == "SX" {
-                        sx = v.as_int();
-                    } else {
-                        sy = v.as_int();
+            match name {
+                "SX" | "SY" => match self.eval_window(st, w) {
+                    Ok(v) => {
+                        if name == "SX" {
+                            sx = v.as_int();
+                        } else {
+                            sy = v.as_int();
+                        }
+                    }
+                    Err(d) => self.report(d),
+                },
+                "BACKGROUNDEXEC" => {
+                    if let Ok(v) = self.eval_window(st, w)
+                        && let Some(n) = v.as_int()
+                    {
+                        self.background_exec = n != 0;
                     }
                 }
-                Err(d) => self.report(d),
+                "SCREENSAVER" => {
+                    if let Ok(v) = self.eval_window(st, w)
+                        && let Some(n) = v.as_int()
+                    {
+                        self.screensaver_allowed = n != 0;
+                    }
+                }
+                _ => {}
             }
         }
         let (Some(sx), Some(sy)) = (sx, sy) else {

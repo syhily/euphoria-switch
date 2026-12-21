@@ -1,10 +1,18 @@
 use std::path::Path;
+use std::sync::Arc;
 
 use yu_engine::engine::Backend;
 use yu_engine::engine::Engine;
 use yu_engine::engine::EngineOptions;
 use yu_engine::engine::FontChoice;
 use yu_engine::project::Project;
+
+#[derive(Clone, Default)]
+pub struct EngineFactoryConfig {
+    pub font_bytes: Vec<Arc<Vec<u8>>>,
+    pub prefetch_mb: Option<usize>,
+    pub asset_cache_mb: Option<usize>,
+}
 
 pub fn create_engine(data_root: &Path, save_root: &Path) -> Result<Engine, String> {
     create_engine_with_gpu(data_root, save_root, None, false)
@@ -44,6 +52,26 @@ pub fn create_engine_at(
     true_names: bool,
     local_time: Option<yu_model::HostLocalTime>,
 ) -> Result<Engine, String> {
+    create_engine_configured(
+        data_root,
+        save_root,
+        patch_root,
+        gpu_context,
+        true_names,
+        local_time,
+        &EngineFactoryConfig::default(),
+    )
+}
+
+pub fn create_engine_configured(
+    data_root: &Path,
+    save_root: &Path,
+    patch_root: Option<&Path>,
+    gpu_context: Option<yu_render::wgpu::GpuContext>,
+    true_names: bool,
+    local_time: Option<yu_model::HostLocalTime>,
+    config: &EngineFactoryConfig,
+) -> Result<Engine, String> {
     std::fs::create_dir_all(save_root)
         .map_err(|error| format!("failed to create the save directory {}: {error}", save_root.display()))?;
     if std::env::var_os("EUPHORIA_FIXED_HOST_PATHS").is_some() {
@@ -69,20 +97,15 @@ pub fn create_engine_at(
     } else {
         "original"
     })?;
-    let (prefetch_mb, asset_cache_mb) = if cfg!(target_os = "horizon") {
-        (64, 128)
-    } else {
-        (192, 384)
-    };
     let tuning = yu_render::core::RenderTuning {
         prefetch: true,
-        prefetch_mb,
-        asset_cache_mb,
+        prefetch_mb: config.prefetch_mb.unwrap_or(192),
+        asset_cache_mb: config.asset_cache_mb.unwrap_or(384),
         snapshot_defer: true,
         bilinear_scale: true,
         ..yu_render::core::RenderTuning::default()
     };
-    let font_bytes = crate::host_fonts();
+    let font_bytes = config.font_bytes.clone();
     let font = if font_bytes.is_empty() {
         FontChoice::Script
     } else {
@@ -101,7 +124,7 @@ pub fn create_engine_at(
     };
     let app_root = save_root;
     let options = EngineOptions {
-        backend: if cfg!(target_os = "horizon") || gpu_context.is_some() {
+        backend: if gpu_context.is_some() {
             Backend::Wgpu
         } else {
             Backend::Soft

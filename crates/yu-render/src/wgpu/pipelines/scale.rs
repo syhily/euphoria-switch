@@ -21,7 +21,7 @@ impl PipelineCache {
         let label = format!("yu-backend-wgpu {}", variant.label());
         let shader = &self.scale_shaders[variant.index()];
         let pipeline = ctx.checked(code::TARGET, "display scale pipeline", || {
-            ctx.device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            ctx.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
                 multiview_mask: None,
                 label: Some(&label),
                 layout: Some(&self.scale_pipeline_layout),

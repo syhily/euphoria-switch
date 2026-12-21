@@ -245,7 +245,7 @@ fn failed_second_write_restores_first_file() {
 #[test]
 fn rules_check_and_strict_return_one_for_violations() -> Result<()> {
     let (tmp, mut p) = fixture();
-    let staged_input = tmp.path().join("switch/translate");
+    let staged_input = tmp.path().join("localization/translate");
     std::fs::create_dir_all(staged_input.parent().unwrap()).unwrap();
     std::fs::rename(&p.input, &staged_input).unwrap();
     p.input = staged_input;
@@ -276,7 +276,7 @@ fn rules_check_and_strict_return_one_for_violations() -> Result<()> {
         assert!(st.success(), "git {args:?} failed");
     };
     git(&["init", "-q"]);
-    git(&["add", "docs", "switch/translate"]);
+    git(&["add", "docs", "localization/translate"]);
     git(&["commit", "-q", "-m", "fixture"]);
 
     assert_eq!(yu_translate::tools::gate::run(&p, args("--check"))?, 0);

@@ -1,8 +1,10 @@
+use core::cell::UnsafeCell;
 use core::ffi::c_char;
 use core::ffi::c_int;
 use core::ffi::c_void;
+use core::sync::atomic::AtomicBool;
+use core::sync::atomic::Ordering;
 
-// libnx ThreadExceptionDump ABI; fields are positioned by hardware exception layout, not all read.
 #[allow(dead_code)]
 #[repr(C)]
 pub(crate) struct ThreadExceptionDump {
@@ -27,19 +29,17 @@ pub(crate) struct ThreadExceptionDump {
 const _: () = assert!(core::mem::size_of::<ThreadExceptionDump>() == 832);
 const _: () = assert!(core::mem::offset_of!(ThreadExceptionDump, far) == 816);
 
-#[link(name = "nx")]
-unsafe extern "C" {
-    fn svcExitProcess() -> !;
-}
-
 unsafe extern "C" {
     fn mkdir(path: *const c_char, mode: u32) -> c_int;
     fn open(path: *const c_char, flags: c_int, ...) -> c_int;
     fn write(fd: c_int, buf: *const c_void, len: usize) -> isize;
     fn close(fd: c_int) -> c_int;
+    fn signal(sig: c_int, handler: usize) -> usize;
+    fn _exit(status: c_int) -> !;
 }
 
 const O_WRONLY_CREAT_TRUNC: c_int = libc::O_WRONLY | libc::O_CREAT | libc::O_TRUNC;
+const O_WRONLY_CREAT_APPEND: c_int = libc::O_WRONLY | libc::O_CREAT | libc::O_APPEND;
 
 struct Buffer {
     bytes: [u8; 4096],
@@ -47,6 +47,13 @@ struct Buffer {
 }
 
 impl Buffer {
+    const fn new() -> Self {
+        Self {
+            bytes: [0u8; 4096],
+            len: 0,
+        }
+    }
+
     fn push_bytes(&mut self, data: &[u8]) {
         for &b in data {
             if self.len < self.bytes.len() {
@@ -67,11 +74,7 @@ impl Buffer {
         for shift in (0..16).rev() {
             let nibble = ((value >> (shift * 4)) & 0xf) as usize;
             if nibble != 0 || shift == 0 {
-                let b = DIGITS[nibble];
-                if self.len < self.bytes.len() {
-                    self.bytes[self.len] = b;
-                    self.len += 1;
-                }
+                self.push_bytes(&[DIGITS[nibble]]);
                 started = true;
             }
         }
@@ -98,28 +101,141 @@ impl Buffer {
     }
 }
 
+struct StaticBuffer(UnsafeCell<Buffer>);
+// SAFETY: access is confined to fatal termination handlers that never return to caller code.
+unsafe impl Sync for StaticBuffer {}
+
+static BUFFER: StaticBuffer = StaticBuffer(UnsafeCell::new(Buffer::new()));
+static HANDLER_ENTERED: AtomicBool = AtomicBool::new(false);
+
+// libnx defaults __nx_exception_stack to 0x400 bytes and __nx_exception_stack_size to 0x400;
+// override both together so exception.s computes sp = base + size within the same allocation.
+#[repr(C, align(16))]
+pub(crate) struct ExceptionStackBytes(pub [u8; 0x8000]);
+
+#[unsafe(no_mangle)]
+pub(crate) static mut __nx_exception_stack: ExceptionStackBytes = ExceptionStackBytes([0u8; 0x8000]);
+
+#[unsafe(no_mangle)]
+pub(crate) static __nx_exception_stack_size: usize = 0x8000;
+
 pub fn install_exception_handler() {
-    let handler = __libnx_exception_handler as *const core::ffi::c_void;
-    core::hint::black_box(handler);
+    unsafe {
+        // SAFETY: sigaction-compatible signal registration for synchronous fatal signals (SIGABRT=6,
+        // SIGSEGV=11, SIGBUS=7, SIGILL=4, SIGFPE=8); handler is a valid extern "C" fn pointer.
+        for &sig in &[4, 7, 8, 11] {
+            signal(sig, __libc_signal_abort as *const () as usize);
+        }
+    }
+    core::hint::black_box(__libnx_exception_handler as *const core::ffi::c_void);
+    core::hint::black_box(diagAbortWithResult as *const core::ffi::c_void);
+    core::hint::black_box(abort as *const core::ffi::c_void);
+    core::hint::black_box(__wrap_svcBreak as *const core::ffi::c_void);
+    core::hint::black_box(core::ptr::addr_of!(__nx_exception_stack_size));
+    core::hint::black_box(core::ptr::addr_of!(__nx_exception_stack));
+}
+
+fn write_and_exit(buf: &Buffer, append: bool) -> ! {
+    unsafe {
+        // SAFETY: string literals are NUL-terminated, fd is checked before writing, and the static
+        // buffer lives for the whole process. Exit through libnx's __libnx_exit so the OS applet layer
+        // sees a normal process exit rather than an abnormal process termination.
+        mkdir(c"sdmc:/switch".as_ptr(), 0o777);
+        mkdir(c"sdmc:/switch/euphoria".as_ptr(), 0o777);
+        let flags = if append {
+            O_WRONLY_CREAT_APPEND
+        } else {
+            O_WRONLY_CREAT_TRUNC
+        };
+        let fd = open(c"sdmc:/switch/euphoria/error.txt".as_ptr(), flags, 0o666u32);
+        if fd >= 0 {
+            write(fd, buf.bytes.as_ptr().cast(), buf.len);
+            close(fd);
+        }
+        _exit(0);
+    }
+}
+
+fn exit_cleanly() -> ! {
+    unsafe {
+        // SAFETY: _exit routes through libnx __libnx_exit and applet SelfExit (normal process exit).
+        _exit(0)
+    }
+}
+
+extern "C" fn __libc_signal_abort(_sig: c_int) -> ! {
+    if HANDLER_ENTERED.swap(true, Ordering::SeqCst) {
+        exit_cleanly();
+    }
+    // SAFETY: process terminates inside write_and_exit, so the static buffer has exclusive lifetime.
+    let buf = unsafe { &mut *BUFFER.0.get() };
+    *buf = Buffer::new();
+    buf.push_str("fatal signal caught\n");
+    write_and_exit(buf, false);
+}
+
+#[unsafe(no_mangle)]
+pub(crate) unsafe extern "C" fn diagAbortWithResult(result: u32) -> ! {
+    // SAFETY: process terminates inside write_and_exit, so the static buffer has exclusive lifetime.
+    let buf = unsafe { &mut *BUFFER.0.get() };
+    *buf = Buffer::new();
+    buf.push_str("diagAbortWithResult\nresult=");
+    buf.push_hex(u64::from(result));
+    buf.push_str("\nmodule=");
+    buf.push_usize_decimal((result & 0x1ff) as usize);
+    buf.push_str("\ndescription=");
+    buf.push_usize_decimal(((result >> 9) & 0x1fff) as usize);
+    buf.push_str("\n");
+    write_and_exit(buf, false);
+}
+
+#[unsafe(no_mangle)]
+pub(crate) unsafe extern "C" fn abort() -> ! {
+    // SAFETY: process terminates inside write_and_exit, so the static buffer has exclusive lifetime.
+    let buf = unsafe { &mut *BUFFER.0.get() };
+    *buf = Buffer::new();
+    buf.push_str("abort() called\n");
+    write_and_exit(buf, true);
+}
+
+#[unsafe(no_mangle)]
+pub(crate) unsafe extern "C" fn __wrap_svcBreak(reason: u32, addr: usize, size: usize) -> ! {
+    let lr: u64;
+    unsafe {
+        // SAFETY: reading the link register to record the svcBreak call site before exiting.
+        core::arch::asm!("mov {}, x30", out(reg) lr, options(nostack, preserves_flags));
+    }
+    // SAFETY: process terminates inside write_and_exit, so the static buffer has exclusive lifetime.
+    let buf = unsafe { &mut *BUFFER.0.get() };
+    *buf = Buffer::new();
+    buf.push_str("svcBreak\nreason=");
+    buf.push_hex(u64::from(reason));
+    buf.push_str("\naddr=");
+    buf.push_hex(addr as u64);
+    buf.push_str("\nsize=");
+    buf.push_usize_decimal(size);
+    buf.push_str("\nlr=");
+    buf.push_hex(lr);
+    buf.push_str("\n");
+    write_and_exit(buf, false);
 }
 
 #[unsafe(no_mangle)]
 pub(super) unsafe extern "C" fn __libnx_exception_handler(dump: *const ThreadExceptionDump) {
-    if dump.is_null() {
-        unsafe {
-            // SAFETY: terminating the process is the only safe recovery without a valid exception dump.
-            svcExitProcess()
-        };
+    if HANDLER_ENTERED.swap(true, Ordering::SeqCst) {
+        exit_cleanly();
     }
-    // SAFETY: libnx calls __libnx_exception_handler with a pointer to __nx_exceptiondump.
-    let dump = unsafe { &*dump };
-    let mut buf = Buffer {
-        bytes: [0u8; 4096],
-        len: 0,
-    };
+    // SAFETY: process terminates inside write_and_exit, so the static buffer has exclusive lifetime
+    // and is not allocated on the small CPU exception stack.
+    let buf = unsafe { &mut *BUFFER.0.get() };
+    *buf = Buffer::new();
+    // SAFETY: zeroed value is a valid ThreadExceptionDump; libnx passes & __nx_exceptiondump.
+    let empty: ThreadExceptionDump = unsafe { core::mem::zeroed() };
+    // SAFETY: dump is provided by libnx's exception entry and outlives this non-returning call.
+    let d: &ThreadExceptionDump = unsafe { dump.as_ref().unwrap_or(&empty) };
     buf.push_str("fatal cpu exception\nerror_desc=");
-    buf.push_hex(u64::from(dump.error_desc));
-    buf.push_str(match dump.error_desc {
+    buf.push_hex(u64::from(d.error_desc));
+    let kind = match d.error_desc {
         0x100 => " (instruction_abort)\n",
         0x101 => " (instruction_abort_other)\n",
         0x102 => " (misaligned_pc)\n",
@@ -128,42 +244,25 @@ pub(super) unsafe extern "C" fn __libnx_exception_handler(dump: *const ThreadExc
         0x106 => " (data_abort)\n",
         0x301 => " (bad_svc)\n",
         _ => " (unknown)\n",
-    });
+    };
+    buf.push_str(kind);
     buf.push_str("pc=");
-    buf.push_hex(dump.pc);
+    buf.push_hex(d.pc);
     buf.push_str("\nlr=");
-    buf.push_hex(dump.lr);
+    buf.push_hex(d.lr);
     buf.push_str("\nsp=");
-    buf.push_hex(dump.sp);
+    buf.push_hex(d.sp);
     buf.push_str("\nfar=");
-    buf.push_hex(dump.far);
+    buf.push_hex(d.far);
     buf.push_str("\nesr=");
-    buf.push_hex(u64::from(dump.esr));
-    buf.push_str("\npstate=");
-    buf.push_hex(u64::from(dump.pstate));
+    buf.push_hex(u64::from(d.esr));
     buf.push_str("\n");
-    for (index, &value) in dump.cpu_gprs.iter().enumerate() {
+    for (index, &value) in d.cpu_gprs.iter().enumerate() {
         buf.push_str("x");
         buf.push_usize_decimal(index);
         buf.push_str("=");
         buf.push_hex(value);
         buf.push_str("\n");
     }
-
-    unsafe {
-        // SAFETY: string literals are NUL-terminated, fd is checked, buffer slice covers buf.len bytes,
-        // and the handler exits via svcExitProcess without touching Rust runtime state.
-        mkdir(c"sdmc:/switch".as_ptr(), 0o777);
-        mkdir(c"sdmc:/switch/euphoria".as_ptr(), 0o777);
-        let fd = open(
-            c"sdmc:/switch/euphoria/error.txt".as_ptr(),
-            O_WRONLY_CREAT_TRUNC,
-            0o666u32,
-        );
-        if fd >= 0 {
-            write(fd, buf.bytes.as_ptr().cast(), buf.len);
-            close(fd);
-        }
-        svcExitProcess();
-    }
+    write_and_exit(buf, false);
 }

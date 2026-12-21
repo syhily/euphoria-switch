@@ -188,7 +188,11 @@ fn paired_choices_check_work_and_head_separately() -> Result<()> {
     }
     git::text(
         f.root(),
-        &["add", "switch/translate/choices", "switch/translate/literals"],
+        &[
+            "add",
+            "localization/translate/choices",
+            "localization/translate/literals",
+        ],
     )?;
     git::text(f.root(), &["commit", "-qm", "choices"])?;
     f.opt.paths = vec![AUX[0].into()];

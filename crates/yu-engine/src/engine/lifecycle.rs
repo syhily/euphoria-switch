@@ -121,6 +121,100 @@ impl Engine {
         }
     }
 
+    pub fn menu_code(&self) -> i64 {
+        self.vm.as_ref().map_or(0, |vm| vm.menu_code_value())
+    }
+
+    pub fn set_window_exec_var(&mut self, which: &str, value: i64) {
+        if let Some(vm) = self.vm.as_mut() {
+            vm.set_window_exec_pub(which, value);
+        }
+    }
+
+    pub fn set_menu_code(&mut self, code: i64) {
+        if let Some(vm) = self.vm.as_mut() {
+            vm.set_menu_code(code);
+        }
+    }
+
+    pub fn set_window_host_state(&self, no: u8, host: yu_gfx::WindowHostState) {
+        if let Some(state) = &self.state {
+            state.borrow_mut().set_window_host_state(no, host);
+        }
+    }
+
+    pub fn take_window_host_requests(&mut self) -> Vec<yu_gfx::WindowState> {
+        self.state
+            .as_ref()
+            .map_or_default(|s| s.borrow_mut().take_window_host_requests(255))
+    }
+
+    pub fn take_menu_popup_requests(&mut self) -> Vec<(Option<Vec<u8>>, i64)> {
+        self.state
+            .as_ref()
+            .map_or_default(|s| s.borrow_mut().take_menu_popup_requests())
+    }
+
+    pub fn background_exec_enabled(&self) -> bool {
+        self.vm.as_ref().is_some_and(|vm| vm.background_exec_enabled())
+    }
+
+    pub fn mouse_cursor_command(&self) -> (i64, Vec<u8>, (u32, u32)) {
+        self.state.as_ref().map_or((0, Vec::new(), (0, 0)), |s| {
+            let b = s.borrow();
+            let (kind, asset, hx, hy) = {
+                let (k, a, (hx, hy)) = b.mouse_cursor_info();
+                (k, a.to_vec(), hx, hy)
+            };
+            (kind, asset, (hx, hy))
+        })
+    }
+
+    pub fn custom_cursor_snapshot(&self) -> Option<(u32, u32, Vec<u8>, u32, u32)> {
+        let state = self.state.as_ref()?;
+        let mut b = state.borrow_mut();
+        b.clear_custom_cursor_dirty();
+        b.custom_cursor_snapshot()
+    }
+
+    pub fn text_tunnel(&self) -> Option<yu_format::text::TunnelTable> {
+        self.vm.as_ref().and_then(|vm| vm.text_tunnel()).cloned()
+    }
+
+    pub fn clipboard_bytes(&self) -> &[u8] {
+        self.vm.as_ref().map_or(&[][..], |vm| vm.clipboard())
+    }
+
+    pub fn set_clipboard_bytes(&mut self, bytes: Vec<u8>) {
+        if let Some(vm) = self.vm.as_mut() {
+            vm.set_clipboard_bytes(bytes);
+        }
+    }
+
+    pub fn main_window_state(&self) -> Option<yu_gfx::WindowState> {
+        self.state.as_ref().and_then(|s| s.borrow().windows.get(&0).cloned())
+    }
+
+    pub fn script_windows_rev(&self) -> u64 {
+        self.state.as_ref().map_or(0, |s| s.borrow().script_windows_rev())
+    }
+
+    pub fn set_window_minimize_flag(&self, no: u8, minimized: bool) {
+        if let Some(state) = &self.state {
+            state.borrow_mut().request_window_minimize_flag(no, minimized);
+        }
+    }
+
+    pub fn tray_state(&self) -> Option<yu_gfx::TrayState> {
+        self.state.as_ref().map(|s| s.borrow().tray_state().clone())
+    }
+
+    pub fn menu_items_for(&self, root_id: &[u8]) -> Vec<yu_gfx::MenuItemInfo> {
+        self.state
+            .as_ref()
+            .map_or_default(|s| s.borrow().menu_items_for(root_id))
+    }
+
     pub fn pending_dialogs(&self) -> &[yu_vm::dialog::DialogRequest] {
         match self.vm.as_ref() {
             Some(vm) => vm.pending_dialogs(),
@@ -186,16 +280,21 @@ impl Engine {
             save_host,
             viewport,
             capture_bridge,
+            display,
             ..
         } = boot(&self.project, &restart_opts)?;
+        {
+            let mut ct = self.command_text.borrow_mut();
+            ct.set_tunnel(display.tunnel);
+        }
         self.vm = Some(vm);
         if self.graphics_profile.take().is_some() {
             self.enable_graphics_profile();
         }
         connect_command_text(&mut state.borrow_mut(), self.command_text.clone());
-        state
-            .borrow_mut()
-            .set_resident_assets(self.renderer.textures_mut().resident_assets());
+        self.renderer
+            .textures_mut()
+            .set_resident_assets(state.borrow().resident_assets());
         self.state = Some(state);
         self.sound = sound;
         self.movie_audio_file = None;
