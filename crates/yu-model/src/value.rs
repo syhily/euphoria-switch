@@ -5,7 +5,7 @@ mod index;
 mod ops;
 mod read;
 mod rows;
-mod search;
+pub(crate) mod search;
 mod store;
 mod var_ref;
 mod var_slot;

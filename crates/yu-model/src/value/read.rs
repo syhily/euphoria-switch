@@ -26,11 +26,16 @@ impl VariableStore {
 
     #[inline]
     pub(crate) fn cell_mut(&mut self, r: VarRef) -> Option<&mut VarSlot> {
+        self.write_clock = self.write_clock.wrapping_add(1);
+        let seq = self.write_clock;
         let index = usize::from(r.id);
-        if index >= DENSE_CAP {
-            return self.overflow.get_mut(&(r.space, r.id));
-        }
-        self.dense[dense_index(r.space)].get_mut(index).and_then(Option::as_mut)
+        let slot = if index >= DENSE_CAP {
+            self.overflow.get_mut(&(r.space, r.id))
+        } else {
+            self.dense[dense_index(r.space)].get_mut(index).and_then(Option::as_mut)
+        }?;
+        slot.write_seq = seq;
+        Some(slot)
     }
 
     #[inline]

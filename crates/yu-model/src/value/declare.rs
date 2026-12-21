@@ -69,7 +69,9 @@ impl VariableStore {
     }
 
     pub fn declare(&mut self, r: VarRef, ty: ElemType, dims: &[usize], init: &Value) {
-        let slot = VarSlot::new(ty, dims, init);
+        self.write_clock = self.write_clock.wrapping_add(1);
+        let mut slot = VarSlot::new(ty, dims, init);
+        slot.write_seq = self.write_clock;
         let index = usize::from(r.id);
         if index >= DENSE_CAP {
             self.overflow.insert((r.space, r.id), slot);

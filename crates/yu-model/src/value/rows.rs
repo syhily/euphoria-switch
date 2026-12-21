@@ -53,10 +53,19 @@ impl VariableStore {
         self.mark_dirty_id(VarRef::new(crate::value::VarSpace::At, ids[2]));
         self.mark_dirty_id(VarRef::new(crate::value::VarSpace::Dollar, ids[3]));
         self.generation = self.generation.wrapping_add(4 * rows as u64);
+        for (i, id) in ids.into_iter().enumerate() {
+            let space = if i == 3 {
+                crate::value::VarSpace::Dollar
+            } else {
+                crate::value::VarSpace::At
+            };
+            self.touch_slot_seq_after_rows_write(VarRef::new(space, id));
+        }
         true
     }
 
     pub fn transfer_row(&mut self, src: VarRef, src_row: usize, dst: VarRef, dst_row: usize, count: usize) -> bool {
+        let dst_ref = dst;
         self.mark_dirty_id(dst);
         if src.space != dst.space || count == 0 {
             return false;
@@ -87,6 +96,7 @@ impl VariableStore {
             _ => return false,
         }
         self.generation = self.generation.wrapping_add(count as u64);
+        self.touch_slot_seq_after_rows_write(dst_ref);
         true
     }
 
@@ -149,6 +159,9 @@ impl VariableStore {
             self.mark_dirty_id(id);
         }
         self.generation = self.generation.wrapping_add(writes - 3);
+        for &id in arrays {
+            self.touch_slot_seq_after_rows_write(id);
+        }
         for (id, value) in indices.into_iter().zip([first, first + 1, end - 1]) {
             self.write_scalar_int_op(id, 0, value as i64);
         }
@@ -201,6 +214,23 @@ impl VariableStore {
         self.generation = self
             .generation
             .wrapping_add((count as u64).wrapping_mul(arrays.len() as u64 + 1) - 1);
+        for &var in arrays {
+            self.touch_slot_seq_after_rows_write(var);
+        }
         self.write_scalar_int_op(column, 0, (end - 1) as i64)
+    }
+
+    fn touch_slot_seq_after_rows_write(&mut self, r: VarRef) {
+        self.write_clock = self.write_clock.wrapping_add(1);
+        let seq = self.write_clock;
+        let index = usize::from(r.id);
+        let slot = if index >= super::store::DENSE_CAP {
+            self.overflow.get_mut(&(r.space, r.id))
+        } else {
+            self.dense[dense_index(r.space)].get_mut(index).and_then(Option::as_mut)
+        };
+        if let Some(slot) = slot {
+            slot.write_seq = seq;
+        }
     }
 }

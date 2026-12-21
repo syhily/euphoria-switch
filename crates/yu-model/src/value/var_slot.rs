@@ -15,6 +15,7 @@ pub struct VarSlot {
     pub dims: Vec<usize>,
     pub storage: SlotData,
     pub(super) shift_end: ShiftEnd,
+    pub(crate) write_seq: u64,
 }
 
 impl Clone for VarSlot {
@@ -24,6 +25,7 @@ impl Clone for VarSlot {
             dims: self.dims.clone(),
             storage: self.storage.clone(),
             shift_end: ShiftEnd::Uninitialized,
+            write_seq: self.write_seq,
         }
     }
 }
@@ -48,6 +50,7 @@ impl VarSlot {
             dims: dims.to_vec(),
             storage,
             shift_end: ShiftEnd::Uninitialized,
+            write_seq: 0,
         }
     }
 
