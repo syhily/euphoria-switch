@@ -108,6 +108,10 @@ impl GfxState {
                 .map(|result| result.result)
                 .filter(|id| Some(*id) != previous && self.frozen_pixels.contains_key(id))
         });
+        let rotation_source = match &edit {
+            SurfaceEdit::Rotation(input, ..) => self.layer_surface(input),
+            _ => None,
+        };
         if let Some(previous) = previous {
             let pinned = self.snapshot_reads.contains_key(&previous)
                 || Self::indirect_readers(&self.screen_snapshots, &self.copy_log, &self.image_log)
@@ -117,7 +121,7 @@ impl GfxState {
             }
         }
         let (next, filter_new_size, filter_flag) =
-            match self.apply_surface_edit(target, surface, &edit, shared, cross_file) {
+            match self.apply_surface_edit(target, surface, &edit, shared, cross_file, rotation_source) {
                 Some(parts) => parts,
                 None => return false,
             };
@@ -232,6 +236,7 @@ impl GfxState {
         edit: &SurfaceEdit<'_>,
         shared: Option<CopyId>,
         cross_file: Option<Option<std::rc::Rc<[u8]>>>,
+        rotation_source: Option<crate::FrozenSurface>,
     ) -> Option<AppliedEdit> {
         let mut filter_new_size = None;
         let mut filter_flag = None;
@@ -239,10 +244,7 @@ impl GfxState {
             SurfaceEdit::PageClear => surface,
             SurfaceEdit::Meido(gain) => surface.tint_glyph(*gain),
             SurfaceEdit::Draw(paint) => surface.edit_pixels(|dst| paint(&mut dst.rgba, dst.width, dst.height)),
-            SurfaceEdit::Rotation(input, degrees, reuse) => {
-                let source = self.layer_surface(input)?;
-                surface.rotated(&source, *degrees, *reuse)
-            }
+            SurfaceEdit::Rotation(_, degrees, reuse) => surface.rotated(&rotation_source?, *degrees, *reuse),
             SurfaceEdit::Resize(_, x, y, x2, y2) => match surface.resized(*x, *y, *x2, *y2) {
                 Some(resized) => resized,
                 None => {
