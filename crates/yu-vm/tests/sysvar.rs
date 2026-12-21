@@ -75,3 +75,84 @@ fn host_local_time_rejects_out_of_range() {
     assert!(HostLocalTime::new(2026, 1, 1, 0, 0, 0, 1000).is_none());
     assert!(HostLocalTime::new(2026, 1, 1, 0, 0, 0, 0).is_some());
 }
+
+#[test]
+fn scalar_and_text_sysvars_read_back_their_own_values_by_id() {
+    use yu_format::Codec;
+    use yu_model::value::VarRef;
+    use yu_model::value::VarSpace;
+    use yu_vfs::DirSource;
+    use yu_vm::BootConfig;
+    use yu_vm::Vm;
+    use yu_vm::vm::ExecState;
+
+    struct TempDir(std::path::PathBuf);
+    impl Drop for TempDir {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
+
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .expect("clock")
+        .as_nanos();
+    let dir = TempDir(std::env::temp_dir().join(format!("yu-sysvar-id-{}-{nanos}", std::process::id())));
+    yu_test_support::synthetic::write_aot_fixture(&dir.0).expect("write fixture");
+    let source = DirSource::open(&dir.0, Codec::Cp932).expect("open fixture dir");
+    let cfg = BootConfig {
+        script_key: yu_format::key::SCRIPT_KEY,
+        record_events: false,
+        ..BootConfig::default()
+    };
+    let mut vm = Vm::boot(Box::new(source), cfg).expect("boot vm");
+    vm.set_screen(1280, 720);
+    vm.set_menu_code(4242);
+
+    let st = ExecState::new(0, 0);
+    let read_named = |space: VarSpace, name: &str| {
+        let id = vm.sysvars().id(name).unwrap_or_else(|| panic!("{name} in sysvar ABI"));
+        yu_vm::sysvar::read(&vm, &st, VarRef::new(space, id), &[])
+            .unwrap_or_else(|e| panic!("read {name} (id {id}): {e}"))
+    };
+
+    assert_eq!(read_named(VarSpace::Dollar, "_TEXT_FLAG"), Value::Str(vm.text_flags()));
+    assert_eq!(read_named(VarSpace::Dollar, "_TEXT"), Value::Str(vm.current_text()));
+    assert_eq!(read_named(VarSpace::At, "_TEXT_NUM"), Value::Int(vm.text_total()));
+    assert_eq!(read_named(VarSpace::At, "_MENUCODE"), Value::Int(4242));
+    assert_eq!(
+        read_named(VarSpace::At, "_SYSTEM_VERSION"),
+        Value::Int(i64::from(vm.engine_version()) * 1000)
+    );
+    assert_eq!(read_named(VarSpace::At, "_SCREEN_SIZE_X"), Value::Int(1280));
+    assert_eq!(read_named(VarSpace::At, "_SCREEN_SIZE_Y"), Value::Int(720));
+    assert_eq!(
+        read_named(VarSpace::At, "_SCREEN_COLOR"),
+        Value::Int(i64::from(vm.screen_color()))
+    );
+    assert_eq!(read_named(VarSpace::At, "_DXMODE"), Value::Int(i64::from(vm.dx_mode())));
+    assert_eq!(
+        read_named(VarSpace::At, "_SAVE_PATH_TYPE"),
+        Value::Int(vm.save_path_type())
+    );
+    assert_eq!(
+        read_named(VarSpace::At, "_DEBUGMODE"),
+        Value::Int(i64::from(vm.debug_mode()))
+    );
+    assert_eq!(
+        read_named(VarSpace::At, "_MEDIA_READONLY"),
+        Value::Int(i64::from(vm.media_readonly()))
+    );
+    assert_eq!(
+        read_named(VarSpace::At, "_OS_SOUND"),
+        Value::Int(i64::from(vm.os_sound()))
+    );
+    assert_eq!(read_named(VarSpace::At, "_RET"), Value::Int(999));
+    let project_id = vm.sysvars().id("_PROJECT_PATH").expect("_PROJECT_PATH");
+    if let Ok(value) = yu_vm::sysvar::read(&vm, &st, VarRef::new(VarSpace::Dollar, project_id), &[]) {
+        assert!(
+            matches!(value, Value::Str(_)),
+            "_PROJECT_PATH must read as a string, got {value:?}"
+        );
+    }
+}

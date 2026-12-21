@@ -25,25 +25,6 @@ pub fn read(vm: &Vm, st: &ExecState, var: VarRef, indices: &[i64]) -> Result<Val
         ));
     };
     let name = decl.name.as_str();
-    if indices.is_empty() {
-        match var.id {
-            48 => return Ok(Value::Int(st.loops.last().map_or(0, |l| l.counter))),
-            49 => return Ok(Value::Int(999)),
-            11 => return Ok(Value::Int(vm.debug_mode() as i64)),
-            9 => return Ok(Value::Int(vm.media_readonly() as i64)),
-            4 => return Ok(Value::Int(vm.os_sound() as i64)),
-            66 => return Ok(Value::Int(vm.engine_version() as i64 * 1000)),
-            73 => return Ok(Value::Int(vm.screen().0 as i64)),
-            74 => return Ok(Value::Int(vm.screen().1 as i64)),
-            72 => return Ok(Value::Int(vm.screen_color() as i64)),
-            71 => return Ok(Value::Int(vm.dx_mode() as i64)),
-            101 => return Ok(Value::Int(0)),
-            90 => return Ok(Value::Int(vm.menu_code())),
-            82 => return Ok(Value::Int(vm.text_total())),
-            _ => {}
-        }
-    }
-
     match name {
         "_LC" => Ok(Value::Int(st.loops.last().map_or(0, |l| l.counter))),
 
