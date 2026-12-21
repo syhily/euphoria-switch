@@ -282,13 +282,36 @@ impl WgpuRenderer {
 }
 
 fn ensure_opaque_surface_alpha(surface: Arc<Surface>) -> Arc<Surface> {
-    let already_opaque = surface.rgba.chunks_exact(4).all(|px| px[3] == 255);
-    if already_opaque {
+    if opaque_alpha(&surface.rgba) {
         return surface;
     }
     let mut owned = surface;
-    for px in Arc::make_mut(&mut owned).rgba.chunks_exact_mut(4) {
+    let rgba = &mut Arc::make_mut(&mut owned).rgba;
+    let full_end = rgba.len() & !7;
+    for block in rgba[..full_end].chunks_exact_mut(8) {
+        let word = u64::from_ne_bytes(block.try_into().expect("eight-byte block"));
+        if word & OPAQUE_ALPHA_MASK != OPAQUE_ALPHA_MASK {
+            block.copy_from_slice(&(word | OPAQUE_ALPHA_MASK).to_ne_bytes());
+        }
+    }
+    for px in rgba[full_end..].chunks_exact_mut(4) {
         px[3] = 255;
     }
     owned
+}
+
+const OPAQUE_ALPHA_MASK: u64 = 0xff00_0000_ff00_0000;
+
+fn opaque_alpha(rgba: &[u8]) -> bool {
+    let full_end = rgba.len() & !15;
+    for chunk in rgba[..full_end].chunks_exact(16) {
+        let a: [u8; 8] = chunk[..8].try_into().expect("eight-byte half");
+        let b: [u8; 8] = chunk[8..].try_into().expect("eight-byte half");
+        if (u64::from_ne_bytes(a) & OPAQUE_ALPHA_MASK) != OPAQUE_ALPHA_MASK
+            || (u64::from_ne_bytes(b) & OPAQUE_ALPHA_MASK) != OPAQUE_ALPHA_MASK
+        {
+            return false;
+        }
+    }
+    rgba[full_end..].chunks_exact(4).all(|px| px[3] == 255)
 }

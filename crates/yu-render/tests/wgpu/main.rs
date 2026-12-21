@@ -9,5 +9,6 @@ mod pipelines;
 mod readback;
 mod recycled_copy;
 mod support;
+mod surface_alpha;
 mod text_gpu;
 mod warm_budget;
