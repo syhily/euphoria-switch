@@ -12,8 +12,8 @@
 {"codec": "cp932", "key": "word:s358:pc89", "line": 11, "pc": 89, "script_id": 358, "source": "word", "translation": "灯亮了。", "unit": 11}
 {"codec": "cp932", "key": "word:s358:pc91", "line": 12, "pc": 91, "script_id": 358, "source": "word", "translation": "白光又照满了整个房间。", "unit": 12}
 {"codec": "cp932", "key": "word:s358:pc94", "line": 13, "pc": 94, "script_id": 358, "source": "word", "translation": "——眼前多了个箱子。", "unit": 13}
-{"codec": "cp932", "key": "word:s358:pc96", "line": 14, "pc": 96, "script_id": 358, "source": "word", "translation": "箱子就那么端端正正地摆着，", "unit": 14}
-{"codec": "cp932", "key": "word:s358:pc98", "line": 14, "pc": 98, "script_id": 358, "source": "word", "translation": "箱子稳稳当当地摆在那里。", "unit": 15}
+{"codec": "cp932", "key": "word:s358:pc96", "line": 14, "pc": 96, "script_id": 358, "source": "word", "translation": "箱子端然摆在那儿，", "unit": 14}
+{"codec": "cp932", "key": "word:s358:pc98", "line": 14, "pc": 98, "script_id": 358, "source": "word", "translation": "仿佛从一开始就在那儿。", "unit": 15}
 {"codec": "cp932", "key": "word:s358:pc100", "line": 15, "pc": 100, "script_id": 358, "source": "word", "translation": "没听见有人进来。连一点声响都没有。", "unit": 16}
 {"codec": "cp932", "key": "word:s358:pc102", "line": 16, "pc": 102, "script_id": 358, "source": "word", "translation": "办这场游戏的人，竟然有办法神不知鬼不觉地把箱子送进来？", "unit": 17}
 {"codec": "cp932", "key": "word:s358:pc105", "line": 17, "pc": 105, "script_id": 358, "source": "word", "translation": "合成声：“请‘解锁者’打开箱子。”", "unit": 18}

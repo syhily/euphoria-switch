@@ -82,7 +82,7 @@
 {"codec": "cp932", "key": "word:s554:pc247", "line": 61, "pc": 247, "script_id": 554, "source": "word", "translation": "莳羽正在屋里转来转去。我一看见她就忍不住喊出了声。", "unit": 81}
 {"codec": "cp932", "key": "word:s554:pc266", "line": 62, "pc": 266, "script_id": 554, "source": "word", "translation": "叶？／叶：“莳羽同学，负责照顾你的老师不是叮嘱过你，别到处乱跑吗？”", "unit": 82}
 {"codec": "cp932", "key": "word:s554:pc272", "line": 63, "pc": 272, "script_id": 554, "source": "word", "translation": "梨香：“嘿嘿……对不起啦——”", "unit": 83}
-{"codec": "cp932", "key": "word:s554:pc274", "line": 64, "pc": 274, "script_id": 554, "source": "word", "translation": "莳羽眨了下眼，俏皮地吐了吐舌头。", "unit": 84}
+{"codec": "cp932", "key": "word:s554:pc274", "line": 64, "pc": 274, "script_id": 554, "source": "word", "translation": "莳羽俏皮地冲我挤了挤一只眼，吐了吐舌头。", "unit": 84}
 {"codec": "cp932", "key": "word:s554:pc282", "line": 65, "pc": 282, "script_id": 554, "source": "word", "translation": "看她这副样子，谁能想到她经历过那么惨的事？", "unit": 85}
 {"codec": "cp932", "key": "word:s554:pc284", "line": 65, "pc": 284, "script_id": 554, "source": "word", "translation": "她还是从前那个开朗的莳羽。", "unit": 86}
 {"codec": "cp932", "key": "word:s554:pc292", "line": 66, "pc": 292, "script_id": 554, "source": "word", "translation": "梨香：“学长也是‘游戏结束’吗？还是已经通关了呀？”", "unit": 87}
@@ -92,7 +92,7 @@
 {"codec": "cp932", "key": "word:s554:pc308", "line": 70, "pc": 308, "script_id": 554, "source": "word", "translation": "梨香：“咦？梨香吗？梨香有‘保密义务’，不能说哦。学长不也一样吗？”", "unit": 91}
 {"codec": "cp932", "key": "word:s554:pc310", "line": 71, "pc": 310, "script_id": 554, "source": "word", "translation": "惠辅：“啊、嗯。也是啊。”", "unit": 92}
 {"codec": "cp932", "key": "word:s554:pc316", "line": 72, "pc": 316, "script_id": 554, "source": "word", "translation": "梨香：“不过，梨香跟学长玩的应该不是同一个游戏吧？", "unit": 93}
-{"codec": "cp932", "key": "word:s554:pc318", "line": 72, "pc": 318, "script_id": 554, "source": "word", "translation": "咱们又不在同一个区嘛。”", "unit": 94}
+{"codec": "cp932", "key": "word:s554:pc318", "line": 72, "pc": 318, "script_id": 554, "source": "word", "translation": "我和学长又不在同一个区嘛。”", "unit": 94}
 {"codec": "cp932", "key": "word:s554:pc320", "line": 73, "pc": 320, "script_id": 554, "source": "word", "translation": "“区”这个说法我没听过。可看莳羽对我的态度，我至少能肯定，她玩的游戏跟我的不一样。", "unit": 95}
 {"codec": "cp932", "key": "word:s554:pc322", "line": 74, "pc": 322, "script_id": 554, "source": "word", "translation": "……想想也是。那游戏做得那么精细，就算内容一样，换个玩家，剧情走向和结局也会不一样吧。", "unit": 96}
 {"codec": "cp932", "key": "word:s554:pc324", "line": 75, "pc": 324, "script_id": 554, "source": "word", "translation": "这么一想，我和莳羽在游戏里的经历就不可能完全一样。", "unit": 97}

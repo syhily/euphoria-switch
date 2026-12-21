@@ -139,7 +139,7 @@
 {"codec": "cp932", "key": "word:s184:pc718", "line": 117, "pc": 718, "script_id": 184, "source": "word", "translation": "合欢：“答对了哦。”", "unit": 138}
 {"codec": "cp932", "key": "word:s184:pc720", "line": 118, "pc": 720, "script_id": 184, "source": "word", "translation": "惠辅：“这样的话……”", "unit": 139}
 {"codec": "cp932", "key": "word:s184:pc722", "line": 119, "pc": 722, "script_id": 184, "source": "word", "translation": "我弄懂了怎么算，心里却直发毛。", "unit": 140}
-{"codec": "cp932", "key": "word:s184:pc724", "line": 120, "pc": 724, "script_id": 184, "source": "word", "translation": "进门之前，我们就听过了救出法 A。可从那时算起，也没过去多久。", "unit": 141}
+{"codec": "cp932", "key": "word:s184:pc724", "line": 120, "pc": 724, "script_id": 184, "source": "word", "translation": "进这房间之前，系统就提示过救出法 A。可从那时算起，也还没过去几十分钟。", "unit": 141}
 {"codec": "cp932", "key": "word:s184:pc726", "line": 121, "pc": 726, "script_id": 184, "source": "word", "translation": "就这么点工夫，合欢居然能把这么长一串字母，按数值等价法一路算到只剩一位数？还是心算？", "unit": 142}
 {"codec": "cp932", "key": "word:s184:pc728", "line": 122, "pc": 728, "script_id": 184, "source": "word", "translation": "我知道合欢回回考试都拿第一，听说连全国模拟考都名列前茅……可这感觉，简直像面对一台配置高出好几个档次的电脑。", "unit": 143}
 {"codec": "cp932", "key": "word:s184:pc734", "line": 123, "pc": 734, "script_id": 184, "source": "word", "translation": "现在不是想这些的时候。", "unit": 144}
@@ -152,13 +152,13 @@
 {"codec": "cp932", "key": "word:s184:pc777", "line": 129, "pc": 777, "script_id": 184, "source": "word", "translation": "凛音：“那就马上开始吧。”", "unit": 151}
 {"codec": "cp932", "key": "word:s184:pc780", "line": 130, "pc": 780, "script_id": 184, "source": "word", "translation": "叶：“诶、呃、O……”", "unit": 152}
 {"codec": "cp932", "key": "word:s184:pc783", "line": 131, "pc": 783, "script_id": 184, "source": "word", "translation": "凛音：“O 是 14。”", "unit": 153}
-{"codec": "cp932", "key": "word:s184:pc785", "line": 132, "pc": 785, "script_id": 184, "source": "word", "translation": "m 是 12、n 是 13，e 是 4、s 是 18……", "unit": 154}
+{"codec": "cp932", "key": "word:s184:pc785", "line": 132, "pc": 785, "script_id": 184, "source": "word", "translation": "m 是 12、n 是 13、e 是 4、s 是 18……", "unit": 154}
 {"codec": "cp932", "key": "word:s184:pc787", "line": 133, "pc": 787, "script_id": 184, "source": "word", "translation": "我挨个写下每个字母对应的数字。", "unit": 155}
 {"codec": "cp932", "key": "word:s184:pc790", "line": 134, "pc": 790, "script_id": 184, "source": "word", "translation": "叶：“啊、就差一点点了……！”", "unit": 156}
-{"codec": "cp932", "key": "word:s184:pc800", "line": 135, "pc": 800, "script_id": 184, "source": "word", "translation": "凛音：“后面不用念了。你看着就好。”", "unit": 157}
+{"codec": "cp932", "key": "word:s184:pc800", "line": 135, "pc": 800, "script_id": 184, "source": "word", "translation": "凛音：“后面不用念了。你在旁边看着就行。”", "unit": 157}
 {"codec": "cp932", "key": "word:s184:pc803", "line": 136, "pc": 803, "script_id": 184, "source": "word", "translation": "叶：“诶？”", "unit": 158}
 {"codec": "cp932", "key": "word:s184:pc809", "line": 137, "pc": 809, "script_id": 184, "source": "word", "translation": "凛音：“paradisum。”", "unit": 159}
-{"codec": "cp932", "key": "word:s184:pc812", "line": 138, "pc": 812, "script_id": 184, "source": "word", "translation": "凛音：“p，15。a，0。r，17。a，0。d，3。i，8。s，18。u，20。m，12。句点，27。”", "unit": 160}
+{"codec": "cp932", "key": "word:s184:pc812", "line": 138, "pc": 812, "script_id": 184, "source": "word", "translation": "凛音：“p，15。a，0。r，17。a，0。d，3。i，8。s，18。u，20。m，12。点，27。”", "unit": 160}
 {"codec": "cp932", "key": "word:s184:pc814", "line": 139, "pc": 814, "script_id": 184, "source": "word", "translation": "等我记完", "unit": 161}
 {"codec": "cp932", "key": "word:s184:pc816", "line": 139, "pc": 816, "script_id": 184, "source": "word", "translation": "一口气报出的那串数字，", "unit": 162}
 {"codec": "cp932", "key": "word:s184:pc818", "line": 139, "pc": 818, "script_id": 184, "source": "word", "translation": "就叫了叶一声。", "unit": 163}
@@ -196,7 +196,7 @@
 {"codec": "cp932", "key": "word:s184:pc928", "line": 169, "pc": 928, "script_id": 184, "source": "word", "translation": "叶：“好、好的，我知道了。”", "unit": 195}
 {"codec": "cp932", "key": "word:s184:pc931", "line": 170, "pc": 931, "script_id": 184, "source": "word", "translation": "叶：“诶、呃、O……”", "unit": 196}
 {"codec": "cp932", "key": "word:s184:pc933", "line": 171, "pc": 933, "script_id": 184, "source": "word", "translation": "惠辅：“O 是……14 吧。”", "unit": 197}
-{"codec": "cp932", "key": "word:s184:pc935", "line": 172, "pc": 935, "script_id": 184, "source": "word", "translation": "m 是 12、n 是 13，e 是 4、s 是 18……", "unit": 198}
+{"codec": "cp932", "key": "word:s184:pc935", "line": 172, "pc": 935, "script_id": 184, "source": "word", "translation": "m 是 12、n 是 13、e 是 4、s 是 18……", "unit": 198}
 {"codec": "cp932", "key": "word:s184:pc937", "line": 173, "pc": 937, "script_id": 184, "source": "word", "translation": "我挨个写下每个字母对应的数字。", "unit": 199}
 {"codec": "cp932", "key": "word:s184:pc940", "line": 174, "pc": 940, "script_id": 184, "source": "word", "translation": "叶：“啊、就差一点点了……！”", "unit": 200}
 {"codec": "cp932", "key": "word:s184:pc943", "line": 175, "pc": 943, "script_id": 184, "source": "word", "translation": "叶：“p、a、r、a、d、i、s、u、m、句点！”", "unit": 201}

@@ -23,7 +23,7 @@
 {"codec": "cp932", "key": "word:s157:pc195", "line": 22, "pc": 195, "script_id": 157, "source": "word", "translation": "可合欢那番话，听得我心里直发痒。", "unit": 22}
 {"codec": "cp932", "key": "word:s157:pc197", "line": 23, "pc": 197, "script_id": 157, "source": "word", "translation": "惠辅：“……我考虑考虑。”", "unit": 23}
 {"codec": "cp932", "key": "word:s157:pc203", "line": 24, "pc": 203, "script_id": 157, "source": "word", "translation": "合欢：“也是，我不过是许个‘愿望’，又不能逼你答应，对吧？”", "unit": 24}
-{"codec": "cp932", "key": "word:s157:pc205", "line": 25, "pc": 205, "script_id": 157, "source": "word", "translation": "那她干嘛还要许这个“愿望”？自己都说了不能逼我答应，那还有什么意义？", "unit": 25}
+{"codec": "cp932", "key": "word:s157:pc205", "line": 25, "pc": 205, "script_id": 157, "source": "word", "translation": "那她为什么还要许这个没意义的“愿望”？连她自己都说了不能逼我答应，岂不一点用也没有？", "unit": 25}
 {"codec": "cp932", "key": "word:s157:pc207", "line": 26, "pc": 207, "script_id": 157, "source": "word", "translation": "搞不懂……越跟合欢说话，我就越猜不透她到底想干什么……", "unit": 26}
 {"codec": "cp932", "key": "word:s157:pc213", "line": 27, "pc": 213, "script_id": 157, "source": "word", "translation": "合欢：“啊，对了。要是不开口也能互相传话就好了。你懂摩尔斯电码吗？”", "unit": 27}
 {"codec": "cp932", "key": "word:s157:pc215", "line": 28, "pc": 215, "script_id": 157, "source": "word", "translation": "惠辅：“……嗯。”", "unit": 28}
@@ -31,7 +31,7 @@
 {"codec": "cp932", "key": "word:s157:pc223", "line": 30, "pc": 223, "script_id": 157, "source": "word", "translation": "惠辅：“不是。以前身边有人懂这个……我跟着学过一点，只懂点皮毛。”", "unit": 30}
 {"codec": "cp932", "key": "word:s157:pc229", "line": 31, "pc": 229, "script_id": 157, "source": "word", "translation": "合欢：“那就好办了。我们用眨眼的长短来传信吧。”", "unit": 31}
 {"codec": "cp932", "key": "word:s157:pc231", "line": 32, "pc": 231, "script_id": 157, "source": "word", "translation": "说完，合欢当场示范起来。", "unit": 32}
-{"codec": "cp932", "key": "word:s157:pc233", "line": 33, "pc": 233, "script_id": 157, "source": "word", "translation": "眨得短是“嘀”，长是“嗒”……嗯，看得懂。", "unit": 33}
+{"codec": "cp932", "key": "word:s157:pc233", "line": 33, "pc": 233, "script_id": 157, "source": "word", "translation": "短眨眼是“嘀”，长眨眼是“嗒”……嗯，看得懂。", "unit": 33}
 {"codec": "cp932", "key": "word:s157:pc235", "line": 34, "pc": 235, "script_id": 157, "source": "word", "translation": "惠辅：“明白了。”", "unit": 34}
 {"codec": "cp932", "key": "word:s157:pc241", "line": 35, "pc": 241, "script_id": 157, "source": "word", "translation": "合欢：“那我考考你。”", "unit": 35}
 {"codec": "cp932", "key": "word:s157:pc247", "line": 36, "pc": 247, "script_id": 157, "source": "word", "translation": "合欢轻快地眨起了眼睛。", "unit": 36}

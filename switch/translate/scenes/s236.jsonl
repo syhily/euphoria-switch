@@ -5,7 +5,7 @@
 {"codec": "cp932", "key": "word:s236:pc16", "line": 5, "pc": 16, "script_id": 236, "source": "word", "translation": "合欢：“你就没想过，要对她再狠一点？”", "unit": 4}
 {"codec": "cp932", "key": "word:s236:pc18", "line": 6, "pc": 18, "script_id": 236, "source": "word", "translation": "惠辅：“……”", "unit": 5}
 {"codec": "cp932", "key": "word:s236:pc24", "line": 7, "pc": 24, "script_id": 236, "source": "word", "translation": "合欢：“你从刚才起就一直在岔开话题。我想听听你的真心话。”", "unit": 6}
-{"codec": "cp932", "key": "word:s236:pc30", "line": 8, "pc": 30, "script_id": 236, "source": "word", "translation": "合欢：“谁都没在听。只有我在听。呐，惠辅。跟我说说心里话，好吗？”", "unit": 7}
+{"codec": "cp932", "key": "word:s236:pc30", "line": 8, "pc": 30, "script_id": 236, "source": "word", "translation": "合欢：“谁都没在听。只有我在听。哎，惠辅。跟我说说心里话，好吗？”", "unit": 7}
 {"codec": "cp932", "key": "word:s236:pc32", "line": 9, "pc": 32, "script_id": 236, "source": "word", "translation": "惠辅：“……”", "unit": 8}
 {"codec": "cp932", "key": "word:s236:pc34", "line": 10, "pc": 34, "script_id": 236, "source": "word", "translation": "我……", "unit": 9}
 {"codec": "cp932", "key": "word:s236:pc50", "line": 11, "pc": 50, "script_id": 236, "source": "word", "translation": "惠辅：“嗯，没错。”", "unit": 10}

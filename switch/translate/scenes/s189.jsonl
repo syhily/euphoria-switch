@@ -67,7 +67,7 @@
 {"codec": "cp932", "key": "word:s189:pc345", "line": 61, "pc": 345, "script_id": 189, "source": "word", "translation": "这是什么……？", "unit": 66}
 {"codec": "cp932", "key": "word:s189:pc348", "line": 62, "pc": 348, "script_id": 189, "source": "word", "translation": "啊——是地面啊。", "unit": 67}
 {"codec": "cp932", "key": "word:s189:pc350", "line": 63, "pc": 350, "script_id": 189, "source": "word", "translation": "真奇怪，明明是我一头栽下去，脸撞在地上，想起来却像是别人的事。", "unit": 68}
-{"codec": "cp932", "key": "word:s189:pc352", "line": 64, "pc": 352, "script_id": 189, "source": "word", "translation": "怎么……偏偏倒在这儿啊……明明出口就在眼前……", "unit": 69}
+{"codec": "cp932", "key": "word:s189:pc352", "line": 64, "pc": 352, "script_id": 189, "source": "word", "translation": "怎么会倒在这儿……偏偏就在眼前……", "unit": 69}
 {"codec": "cp932", "key": "word:s189:pc354", "line": 65, "pc": 354, "script_id": 189, "source": "word", "translation": "我可真够傻的……", "unit": 70}
 {"codec": "cp932", "key": "word:s189:pc356", "line": 65, "pc": 356, "script_id": 189, "source": "word", "translation": "早不倒，晚不倒，怎么偏偏……", "unit": 71}
 {"codec": "cp932", "key": "word:s189:pc358", "line": 66, "pc": 358, "script_id": 189, "source": "word", "translation": "叶会担心的啊……", "unit": 72}

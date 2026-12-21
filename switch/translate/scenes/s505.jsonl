@@ -12,7 +12,7 @@
 {"codec": "cp932", "key": "word:s505:pc35", "line": 12, "pc": 35, "script_id": 505, "source": "word", "translation": "凛音：“这是你和我的房间。”", "unit": 11}
 {"codec": "cp932", "key": "word:s505:pc37", "line": 13, "pc": 37, "script_id": 505, "source": "word", "translation": "对啊，这是我和凛音的房间。我们俩当然都在这儿……", "unit": 12}
 {"codec": "cp932", "key": "word:s505:pc39", "line": 14, "pc": 39, "script_id": 505, "source": "word", "translation": "惠辅：“对啊……是这样没错。”", "unit": 13}
-{"codec": "cp932", "key": "word:s505:pc41", "line": 15, "pc": 41, "script_id": 505, "source": "word", "translation": "惠辅：“这就是咱们俩一起生活的家啊。”", "unit": 14}
+{"codec": "cp932", "key": "word:s505:pc41", "line": 15, "pc": 41, "script_id": 505, "source": "word", "translation": "惠辅：“这就是我们俩一起生活的家啊。”", "unit": 14}
 {"codec": "cp932", "key": "word:s505:pc47", "line": 16, "pc": 47, "script_id": 505, "source": "word", "translation": "凛音：“你脸色不太好……没事吧？”", "unit": 15}
 {"codec": "cp932", "key": "word:s505:pc49", "line": 17, "pc": 49, "script_id": 505, "source": "word", "translation": "惠辅：“不……”", "unit": 16}
 {"codec": "cp932", "key": "word:s505:pc51", "line": 18, "pc": 51, "script_id": 505, "source": "word", "translation": "我心里好像堵着什么。", "unit": 17}

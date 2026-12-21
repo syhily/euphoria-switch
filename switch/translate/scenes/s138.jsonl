@@ -7,14 +7,14 @@
 {"codec": "cp932", "key": "word:s138:pc63", "line": 6, "pc": 63, "script_id": 138, "source": "word", "translation": "天花板、墙壁、地板，全都一片雪白。", "unit": 6}
 {"codec": "cp932", "key": "word:s138:pc65", "line": 7, "pc": 65, "script_id": 138, "source": "word", "translation": "只有门上方那盏灯亮着红光。", "unit": 7}
 {"codec": "cp932", "key": "word:s138:pc67", "line": 8, "pc": 67, "script_id": 138, "source": "word", "translation": "没有窗。门关得严严实实。没有声音。什么都听不见。很安静。", "unit": 8}
-{"codec": "cp932", "key": "word:s138:pc69", "line": 9, "pc": 69, "script_id": 138, "source": "word", "translation": "白色，整个世界都是白色。眼前的白，让脑子里都快成了一片空白。", "unit": 9}
+{"codec": "cp932", "key": "word:s138:pc69", "line": 9, "pc": 69, "script_id": 138, "source": "word", "translation": "一片白。白色的世界。连思绪都像要被这片白色涂满了。", "unit": 9}
 {"codec": "cp932", "key": "word:s138:pc71", "line": 10, "pc": 71, "script_id": 138, "source": "word", "translation": "房间里不冷不热，但离舒服可差得远。整个房间空荡荡的，一点人气都没有。", "unit": 10}
 {"codec": "cp932", "key": "word:s138:pc73", "line": 11, "pc": 73, "script_id": 138, "source": "word", "translation": "也许是这刺眼的白色房间让人压抑，我的呼吸也不知不觉浅了下来。胸口感到发闷，我下意识地摸了摸脖子。", "unit": 11}
 {"codec": "cp932", "key": "word:s138:pc75", "line": 12, "pc": 75, "script_id": 138, "source": "word", "translation": "指尖碰到了什么硬物，像是金属。", "unit": 12}
 {"codec": "cp932", "key": "word:s138:pc77", "line": 13, "pc": 77, "script_id": 138, "source": "word", "translation": "——……", "unit": 13}
 {"codec": "cp932", "key": "word:s138:pc79", "line": 14, "pc": 79, "script_id": 138, "source": "word", "translation": "这是——什么东西？", "unit": 14}
 {"codec": "cp932", "key": "word:s138:pc81", "line": 15, "pc": 81, "script_id": 138, "source": "word", "translation": "摸着薄薄的，光滑冰凉，是金属的触感。仔细一摸，这条金属带还有点厚，绕了脖子整整一圈。", "unit": 15}
-{"codec": "cp932", "key": "word:s138:pc83", "line": 16, "pc": 83, "script_id": 138, "source": "word", "translation": "用金属做的，带子一样，套在脖子上。我只能想到一样东西。", "unit": 16}
+{"codec": "cp932", "key": "word:s138:pc83", "line": 16, "pc": 83, "script_id": 138, "source": "word", "translation": "金属做成的带状物体，缠在脖子上。能联想到的东西只有一个。", "unit": 16}
 {"codec": "cp932", "key": "word:s138:pc85", "line": 17, "pc": 85, "script_id": 138, "source": "word", "translation": "——……！", "unit": 17}
 {"codec": "cp932", "key": "word:s138:pc87", "line": 18, "pc": 87, "script_id": 138, "source": "word", "translation": "我差点叫出声来，硬是在最后一刻忍住了。", "unit": 18}
 {"codec": "cp932", "key": "word:s138:pc89", "line": 18, "pc": 89, "script_id": 138, "source": "word", "translation": "我深吸一口气，再慢慢吐出来。", "unit": 19}
@@ -36,7 +36,7 @@
 {"codec": "cp932", "key": "word:s138:pc123", "line": 32, "pc": 123, "script_id": 138, "source": "word", "translation": "谁？到底图什么？理由呢？目的呢？不知道，我完全都搞不清楚。", "unit": 35}
 {"codec": "cp932", "key": "word:s138:pc125", "line": 33, "pc": 125, "script_id": 138, "source": "word", "translation": "一点头绪都没有。我不由得低头看了看脚下。白色的地板，还有那双熟悉的运动鞋。", "unit": 36}
 {"codec": "cp932", "key": "word:s138:pc127", "line": 34, "pc": 127, "script_id": 138, "source": "word", "translation": "……啊，对了。我穿的是什么？身上都带了些什么？让我先确认一下。", "unit": 37}
-{"codec": "cp932", "key": "word:s138:pc129", "line": 35, "pc": 129, "script_id": 138, "source": "word", "translation": "身上穿的是……校服！", "unit": 38}
+{"codec": "cp932", "key": "word:s138:pc129", "line": 35, "pc": 129, "script_id": 138, "source": "word", "translation": "身上穿的……是校服。", "unit": 38}
 {"codec": "cp932", "key": "word:s138:pc131", "line": 36, "pc": 131, "script_id": 138, "source": "word", "translation": "奇怪。我明明回了宿舍，洗了澡，只穿着内衣就睡下了。", "unit": 39}
 {"codec": "cp932", "key": "word:s138:pc133", "line": 37, "pc": 133, "script_id": 138, "source": "word", "translation": "这么说，把我搬到这里的人，还特意趁我睡着给我换上了校服？", "unit": 40}
 {"codec": "cp932", "key": "word:s138:pc135", "line": 38, "pc": 135, "script_id": 138, "source": "word", "translation": "……我睡着的时候，有个陌生人摸过我的身体？想想就不舒服。", "unit": 41}

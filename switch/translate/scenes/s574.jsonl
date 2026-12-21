@@ -28,7 +28,7 @@
 {"codec": "cp932", "key": "word:s574:pc57", "line": 20, "pc": 57, "script_id": 574, "source": "word", "translation": "又过了几年，有位研究员", "unit": 27}
 {"codec": "cp932", "key": "word:s574:pc59", "line": 20, "pc": 59, "script_id": 574, "source": "word", "translation": "成功地把女孩的梦变成了影像。", "unit": 28}
 {"codec": "cp932", "key": "word:s574:pc61", "line": 21, "pc": 61, "script_id": 574, "source": "word", "translation": "那位研究员叫帆刈英一。", "unit": 29}
-{"codec": "cp932", "key": "word:s574:pc63", "line": 21, "pc": 63, "script_id": 574, "source": "word", "translation": "带我出去的帆刈阿姨就是他的妻子。", "unit": 30}
+{"codec": "cp932", "key": "word:s574:pc63", "line": 21, "pc": 63, "script_id": 574, "source": "word", "translation": "他就是带我出去的帆刈阿姨的丈夫。", "unit": 30}
 {"codec": "cp932", "key": "word:s574:pc65", "line": 22, "pc": 65, "script_id": 574, "source": "word", "translation": "他现在已经不在这里了。听说，他是在那场骚乱中失踪的。也是因为那场骚乱，我才有机会到外面去。", "unit": 31}
 {"codec": "cp932", "key": "word:s574:pc67", "line": 23, "pc": 67, "script_id": 574, "source": "word", "translation": "我和帆刈博士没说过几句话。倒是见过他几次，他看起来有点吓人。", "unit": 32}
 {"codec": "cp932", "key": "word:s574:pc69", "line": 24, "pc": 69, "script_id": 574, "source": "word", "translation": "帆刈博士是个天才。教了我好多东西的那位研究员是这么说的。", "unit": 33}
@@ -116,7 +116,7 @@
 {"codec": "cp932", "key": "word:s574:pc240", "line": 90, "pc": 240, "script_id": 574, "source": "word", "translation": "这样，你腹中的孩子就会以长大后的模样现身。", "unit": 115}
 {"codec": "cp932", "key": "word:s574:pc242", "line": 91, "pc": 242, "script_id": 574, "source": "word", "translation": "教团之母相信了使者的话，", "unit": 116}
 {"codec": "cp932", "key": "word:s574:pc244", "line": 91, "pc": 244, "script_id": 574, "source": "word", "translation": "把原先那个孩子交给了研究员。", "unit": 117}
-{"codec": "cp932", "key": "word:s574:pc246", "line": 92, "pc": 246, "script_id": 574, "source": "word", "translation": "母亲，孩子，还有母亲腹中的受精卵……", "unit": 118}
+{"codec": "cp932", "key": "word:s574:pc246", "line": 92, "pc": 246, "script_id": 574, "source": "word", "translation": "母亲，那个孩子，还有母亲腹中的受精卵……", "unit": 118}
 {"codec": "cp932", "key": "word:s574:pc248", "line": 93, "pc": 248, "script_id": 574, "source": "word", "translation": "研究员取出了受精卵，用作基因治疗的材料。", "unit": 119}
 {"codec": "cp932", "key": "word:s574:pc250", "line": 93, "pc": 250, "script_id": 574, "source": "word", "translation": "教团之母却一无所知……", "unit": 120}
 {"codec": "cp932", "key": "word:s574:pc252", "line": 94, "pc": 252, "script_id": 574, "source": "word", "translation": "经过这场基因治疗……不，经过这场实验，", "unit": 121}

@@ -6,8 +6,8 @@
 {"codec": "cp932", "key": "word:s183:pc46", "line": 5, "pc": 46, "script_id": 183, "source": "word", "translation": "动弹不得。", "unit": 5}
 {"codec": "cp932", "key": "word:s183:pc50", "line": 6, "pc": 50, "script_id": 183, "source": "word", "translation": "凛音：“……唔。”", "unit": 6}
 {"codec": "cp932", "key": "word:s183:pc52", "line": 7, "pc": 52, "script_id": 183, "source": "word", "translation": "嘴被口枷堵住，说不出话的", "unit": 7}
-{"codec": "cp932", "key": "word:s183:pc54", "line": 7, "pc": 54, "script_id": 183, "source": "word", "translation": "把目光", "unit": 8}
-{"codec": "cp932", "key": "word:s183:pc56", "line": 7, "pc": 56, "script_id": 183, "source": "word", "translation": "转向了我们。", "unit": 9}
+{"codec": "cp932", "key": "word:s183:pc54", "line": 7, "pc": 54, "script_id": 183, "source": "word", "translation": "目光", "unit": 8}
+{"codec": "cp932", "key": "word:s183:pc56", "line": 7, "pc": 56, "script_id": 183, "source": "word", "translation": "投向了我们。", "unit": 9}
 {"codec": "cp932", "key": "word:s183:pc58", "line": 8, "pc": 58, "script_id": 183, "source": "word", "translation": "她吓得脸色发白，", "unit": 10}
 {"codec": "cp932", "key": "word:s183:pc60", "line": 8, "pc": 60, "script_id": 183, "source": "word", "translation": "却还没慌了神。", "unit": 11}
 {"codec": "cp932", "key": "word:s183:pc63", "line": 9, "pc": 63, "script_id": 183, "source": "word", "translation": "合成声：“十秒后，将切断系留绳。”", "unit": 12}
@@ -223,10 +223,10 @@
 {"codec": "cp932", "key": "word:s183:pc774", "line": 161, "pc": 774, "script_id": 183, "source": "word", "translation": "惠辅：“嘿……咻！”", "unit": 222}
 {"codec": "cp932", "key": "word:s183:pc776", "line": 162, "pc": 776, "script_id": 183, "source": "word", "translation": "我没用手撑，从地上一跃而起。", "unit": 223}
 {"codec": "cp932", "key": "word:s183:pc778", "line": 163, "pc": 778, "script_id": 183, "source": "word", "translation": "惠辅：“去门前吧。”", "unit": 224}
-{"codec": "cp932", "key": "word:s183:pc781", "line": 164, "pc": 781, "script_id": 183, "source": "word", "translation": "那边，我招呼了一声。", "unit": 225}
+{"codec": "cp932", "key": "word:s183:pc781", "line": 164, "pc": 781, "script_id": 183, "source": "word", "translation": "，我招呼了她一声", "unit": 225}
 {"codec": "cp932", "key": "word:s183:pc783", "line": 165, "pc": 783, "script_id": 183, "source": "word", "translation": "惠辅：“我们还得去救叶和莳羽。你能走吗？”", "unit": 226}
 {"codec": "cp932", "key": "word:s183:pc792", "line": 166, "pc": 792, "script_id": 183, "source": "word", "translation": "凛音：“嗯。我没事。”", "unit": 227}
-{"codec": "cp932", "key": "word:s183:pc794", "line": 167, "pc": 794, "script_id": 183, "source": "word", "translation": "听这平淡如常的回答，简直不敢相信", "unit": 228}
+{"codec": "cp932", "key": "word:s183:pc794", "line": 167, "pc": 794, "script_id": 183, "source": "word", "translation": "听那语气，谁能想到", "unit": 228}
 {"codec": "cp932", "key": "word:s183:pc796", "line": 167, "pc": 796, "script_id": 183, "source": "word", "translation": "刚才还被绑在断头台上。", "unit": 229}
 {"codec": "cp932", "key": "word:s183:pc798", "line": 168, "pc": 798, "script_id": 183, "source": "word", "translation": "惠辅：“站到门前，就能听到下一轮的指示。”", "unit": 230}
 {"codec": "cp932", "key": "word:s183:pc800", "line": 169, "pc": 800, "script_id": 183, "source": "word", "translation": "惠辅：“走吧。”", "unit": 231}
@@ -292,7 +292,7 @@
 {"codec": "cp932", "key": "word:s183:pc974", "line": 218, "pc": 974, "script_id": 183, "source": "word", "translation": "合成声：“解除门锁。”", "unit": 291}
 {"codec": "cp932", "key": "word:s183:pc978", "line": 219, "pc": 978, "script_id": 183, "source": "word", "translation": "指示灯变绿了。", "unit": 292}
 {"codec": "cp932", "key": "word:s183:pc980", "line": 220, "pc": 980, "script_id": 183, "source": "word", "translation": "……我，还要走吗？", "unit": 293}
-{"codec": "cp932", "key": "word:s183:pc983", "line": 221, "pc": 983, "script_id": 183, "source": "word", "translation": "……我就这么丢下不管……从这里……出去……", "unit": 294}
+{"codec": "cp932", "key": "word:s183:pc983", "line": 221, "pc": 983, "script_id": 183, "source": "word", "translation": "，我就这么丢下不管……自己从这里……出去……", "unit": 294}
 {"codec": "cp932", "key": "word:s183:pc989", "line": 222, "pc": 989, "script_id": 183, "source": "word", "translation": "合欢：“你不走，我可要走了。你想留在这里陪那个女人殉情，我也不介意。”", "unit": 295}
 {"codec": "cp932", "key": "word:s183:pc991", "line": 223, "pc": 991, "script_id": 183, "source": "word", "translation": "惠辅：“……走就是了。”", "unit": 296}
 {"codec": "cp932", "key": "word:s183:pc994", "line": 224, "pc": 994, "script_id": 183, "source": "word", "translation": "……对不起……", "unit": 297}

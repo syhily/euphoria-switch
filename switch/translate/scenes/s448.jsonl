@@ -60,8 +60,8 @@
 {"codec": "cp932", "key": "word:s448:pc200", "line": 44, "pc": 200, "script_id": 448, "source": "word", "translation": "就一头栽倒，昏了过去。", "unit": 59}
 {"codec": "cp932", "key": "word:s448:pc202", "line": 45, "pc": 202, "script_id": 448, "source": "word", "translation": "是白夜同学和叶", "unit": 60}
 {"codec": "cp932", "key": "word:s448:pc204", "line": 45, "pc": 204, "script_id": 448, "source": "word", "translation": "把我抬进了半地下室。", "unit": 61}
-{"codec": "cp932", "key": "word:s448:pc206", "line": 46, "pc": 206, "script_id": 448, "source": "word", "translation": "叶说，她们就是从那扇门把我抬进去的。", "unit": 62}
-{"codec": "cp932", "key": "word:s448:pc208", "line": 46, "pc": 208, "script_id": 448, "source": "word", "translation": "我醒来时，那扇门已经关得严严实实了。", "unit": 63}
+{"codec": "cp932", "key": "word:s448:pc206", "line": 46, "pc": 206, "script_id": 448, "source": "word", "translation": "她们是从那扇关着的门那边把我抬进去的，", "unit": 62}
+{"codec": "cp932", "key": "word:s448:pc208", "line": 46, "pc": 208, "script_id": 448, "source": "word", "translation": "叶是这么跟我说的。", "unit": 63}
 {"codec": "cp932", "key": "word:s448:pc210", "line": 47, "pc": 210, "script_id": 448, "source": "word", "translation": "白夜同学在半地下室里没待多久。", "unit": 64}
 {"codec": "cp932", "key": "word:s448:pc212", "line": 48, "pc": 212, "script_id": 448, "source": "word", "translation": "她说有事要办，", "unit": 65}
 {"codec": "cp932", "key": "word:s448:pc214", "line": 48, "pc": 214, "script_id": 448, "source": "word", "translation": "留下我和叶，自己先走了。", "unit": 66}

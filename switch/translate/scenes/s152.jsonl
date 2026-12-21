@@ -5,7 +5,7 @@
 {"codec": "cp932", "key": "word:s152:pc10", "line": 5, "pc": 10, "script_id": 152, "source": "word", "translation": "每扇门看上去都一个样。", "unit": 4}
 {"codec": "cp932", "key": "word:s152:pc12", "line": 6, "pc": 12, "script_id": 152, "source": "word", "translation": "有扇门上方的指示灯在闪。", "unit": 5}
 {"codec": "cp932", "key": "word:s152:pc14", "line": 6, "pc": 14, "script_id": 152, "source": "word", "translation": "……是那扇吗？", "unit": 6}
-{"codec": "cp932", "key": "word:s152:pc16", "line": 7, "pc": 16, "script_id": 152, "source": "word", "translation": "我们一起朝亮着闪灯的那扇门走去。", "unit": 7}
+{"codec": "cp932", "key": "word:s152:pc16", "line": 7, "pc": 16, "script_id": 152, "source": "word", "translation": "我们一起朝指示灯闪烁的那扇门走去。", "unit": 7}
 {"codec": "cp932", "key": "word:s152:pc18", "line": 8, "pc": 18, "script_id": 152, "source": "word", "translation": "站到门前，等着看接下来会怎么样。", "unit": 8}
 {"codec": "cp932", "key": "word:s152:pc20", "line": 9, "pc": 20, "script_id": 152, "source": "word", "translation": "是“声音”先开口……", "unit": 9}
 {"codec": "cp932", "key": "word:s152:pc22", "line": 9, "pc": 22, "script_id": 152, "source": "word", "translation": "还是门就这么开了呢……", "unit": 10}

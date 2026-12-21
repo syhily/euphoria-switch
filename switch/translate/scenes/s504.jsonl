@@ -16,7 +16,7 @@
 {"codec": "cp932", "key": "word:s504:pc33", "line": 16, "pc": 33, "script_id": 504, "source": "word", "translation": "能出去。", "unit": 15}
 {"codec": "cp932", "key": "word:s504:pc35", "line": 17, "pc": 35, "script_id": 504, "source": "word", "translation": "一定能出去。", "unit": 16}
 {"codec": "cp932", "key": "word:s504:pc37", "line": 18, "pc": 37, "script_id": 504, "source": "word", "translation": "我要和凛音一起回到地上。叶应该已经先出去了，等跟她会合，我们就能从头再来。", "unit": 17}
-{"codec": "cp932", "key": "word:s504:pc39", "line": 19, "pc": 39, "script_id": 504, "source": "word", "translation": "我们要在一个没有“乐园”、没有救世主这些荒唐玩意儿的世界里活下去。", "unit": 18}
+{"codec": "cp932", "key": "word:s504:pc39", "line": 19, "pc": 39, "script_id": 504, "source": "word", "translation": "我们要在一个没有“乐园”、没有救世主这些荒唐事的世界里活下去。", "unit": 18}
 {"codec": "cp932", "key": "word:s504:pc41", "line": 20, "pc": 41, "script_id": 504, "source": "word", "translation": "惠辅：“唔……唔……”", "unit": 19}
 {"codec": "cp932", "key": "word:s504:pc44", "line": 21, "pc": 44, "script_id": 504, "source": "word", "translation": "凛音：“呜……”", "unit": 20}
 {"codec": "cp932", "key": "word:s504:pc46", "line": 22, "pc": 46, "script_id": 504, "source": "word", "translation": "惠辅：“凛音？你醒了？”", "unit": 21}

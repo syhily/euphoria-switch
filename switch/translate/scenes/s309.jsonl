@@ -14,7 +14,7 @@
 {"codec": "cp932", "key": "word:s309:pc40", "line": 13, "pc": 40, "script_id": 309, "source": "word", "translation": "我抱着她去了淋浴间。", "unit": 13}
 {"codec": "cp932", "key": "word:s309:pc45", "line": 14, "pc": 45, "script_id": 309, "source": "word", "translation": "她还没醒。我帮她脱掉衣服，", "unit": 14}
 {"codec": "cp932", "key": "word:s309:pc47", "line": 14, "pc": 47, "script_id": 309, "source": "word", "translation": "把身子洗干净。", "unit": 15}
-{"codec": "cp932", "key": "word:s309:pc49", "line": 15, "pc": 49, "script_id": 309, "source": "word", "translation": "白夜同学浑身雪白，像个真人大小的人偶。", "unit": 16}
+{"codec": "cp932", "key": "word:s309:pc49", "line": 15, "pc": 49, "script_id": 309, "source": "word", "translation": "白夜同学浑身雪白，像个真人大小的人偶。我给她", "unit": 16}
 {"codec": "cp932", "key": "word:s309:pc51", "line": 15, "pc": 51, "script_id": 309, "source": "word", "translation": "换上新校服。", "unit": 17}
 {"codec": "cp932", "key": "word:s309:pc55", "line": 16, "pc": 55, "script_id": 309, "source": "word", "translation": "我抱着白夜同学在地上坐了下来。", "unit": 18}
 {"codec": "cp932", "key": "word:s309:pc58", "line": 17, "pc": 58, "script_id": 309, "source": "word", "translation": "……", "unit": 19}
@@ -39,7 +39,7 @@
 {"codec": "cp932", "key": "word:s309:pc106", "line": 31, "pc": 106, "script_id": 309, "source": "word", "translation": "白夜同学在我怀里摇了摇头。", "unit": 38}
 {"codec": "cp932", "key": "word:s309:pc112", "line": 32, "pc": 112, "script_id": 309, "source": "word", "translation": "凛音：“别这样责怪自己。”", "unit": 39}
 {"codec": "cp932", "key": "word:s309:pc114", "line": 33, "pc": 114, "script_id": 309, "source": "word", "translation": "白夜同学把手放在我脑后。她的手指轻轻抚过我的头发，我又不争气地呜咽起来。", "unit": 40}
-{"codec": "cp932", "key": "word:s309:pc117", "line": 34, "pc": 117, "script_id": 309, "source": "word", "translation": "凛音：“不管你想要什么，是什么样的人，我都不介意……因为你也有一颗会痛的心。”", "unit": 41}
+{"codec": "cp932", "key": "word:s309:pc117", "line": 34, "pc": 117, "script_id": 309, "source": "word", "translation": "凛音：“不管你想要什么，是什么样的人，我都不介意……因为你心里还有感情。”", "unit": 41}
 {"codec": "cp932", "key": "word:s309:pc119", "line": 35, "pc": 119, "script_id": 309, "source": "word", "translation": "我什么也说不出来，只能把她搂得更紧了些。", "unit": 42}
 {"codec": "cp932", "key": "word:s309:pc121", "line": 36, "pc": 121, "script_id": 309, "source": "word", "translation": "我的肩膀在发抖，白夜同学就一直抚摸着我的头。", "unit": 43}
 {"codec": "cp932", "key": "word:s309:pc127", "line": 37, "pc": 127, "script_id": 309, "source": "word", "translation": "……", "unit": 44}
@@ -62,7 +62,7 @@
 {"codec": "cp932", "key": "word:s309:pc174", "line": 51, "pc": 174, "script_id": 309, "source": "word", "translation": "惠辅：“刚要开门，倒计时的警报就响了。我连那门能不能打开都没来得及试。”", "unit": 61}
 {"codec": "cp932", "key": "word:s309:pc176", "line": 52, "pc": 176, "script_id": 309, "source": "word", "translation": "早上那会儿真悬。", "unit": 62}
 {"codec": "cp932", "key": "word:s309:pc179", "line": 53, "pc": 179, "script_id": 309, "source": "word", "translation": "凛音：“这样啊……”", "unit": 63}
-{"codec": "cp932", "key": "word:s309:pc181", "line": 54, "pc": 181, "script_id": 309, "source": "word", "translation": "惠辅：“等第五扇门开了，要是咱们还能自由走动，", "unit": 64}
+{"codec": "cp932", "key": "word:s309:pc181", "line": 54, "pc": 181, "script_id": 309, "source": "word", "translation": "惠辅：“等第五扇门开了，要是我们还能自由走动，", "unit": 64}
 {"codec": "cp932", "key": "word:s309:pc183", "line": 54, "pc": 183, "script_id": 309, "source": "word", "translation": "要不要去看看？”", "unit": 65}
 {"codec": "cp932", "key": "word:s309:pc186", "line": 55, "pc": 186, "script_id": 309, "source": "word", "translation": "凛音：“……也好。”", "unit": 66}
 {"codec": "cp932", "key": "word:s309:pc188", "line": 56, "pc": 188, "script_id": 309, "source": "word", "translation": "……？", "unit": 67}

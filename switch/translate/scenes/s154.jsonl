@@ -18,10 +18,10 @@
 {"codec": "cp932", "key": "word:s154:pc163", "line": 17, "pc": 163, "script_id": 154, "source": "word", "translation": "惠辅：“……”", "unit": 17}
 {"codec": "cp932", "key": "word:s154:pc165", "line": 18, "pc": 165, "script_id": 154, "source": "word", "translation": "就是那种随处可见的浅蓝色水桶。", "unit": 18}
 {"codec": "cp932", "key": "word:s154:pc167", "line": 19, "pc": 167, "script_id": 154, "source": "word", "translation": "正因为随处可见，它才在这间毫无生气的主房间里显得格外扎眼。", "unit": 19}
-{"codec": "cp932", "key": "word:s154:pc169", "line": 20, "pc": 169, "script_id": 154, "source": "word", "translation": "桶上像是有人用记号笔写了两个大字，", "unit": 20}
-{"codec": "cp932", "key": "word:s154:pc171", "line": 20, "pc": 171, "script_id": 154, "source": "word", "translation": "“厕所”。", "unit": 21}
+{"codec": "cp932", "key": "word:s154:pc169", "line": 20, "pc": 169, "script_id": 154, "source": "word", "translation": "桶上像是有人用记号笔写的字，", "unit": 20}
+{"codec": "cp932", "key": "word:s154:pc171", "line": 20, "pc": 171, "script_id": 154, "source": "word", "translation": "大大地写着“厕所”两个字。", "unit": 21}
 {"codec": "cp932", "key": "word:s154:pc173", "line": 21, "pc": 173, "script_id": 154, "source": "word", "translation": "惠辅：“这就是厕所吗……”", "unit": 22}
-{"codec": "cp932", "key": "word:s154:pc175", "line": 22, "pc": 175, "script_id": 154, "source": "word", "translation": "……这白色房间里什么高科技都有，", "unit": 23}
+{"codec": "cp932", "key": "word:s154:pc175", "line": 22, "pc": 175, "script_id": 154, "source": "word", "translation": "……在这间凝聚着现代科学精华的白色房间里，", "unit": 23}
 {"codec": "cp932", "key": "word:s154:pc177", "line": 22, "pc": 177, "script_id": 154, "source": "word", "translation": "上个厕所却得找地方躲起来，对着水桶解决？", "unit": 24}
 {"codec": "cp932", "key": "word:s154:pc179", "line": 23, "pc": 179, "script_id": 154, "source": "word", "translation": "不对，这主房间里连个遮挡都没有。真要躲，也就中间那排监视器后面，勉强算个死角。", "unit": 25}
 {"codec": "cp932", "key": "word:s154:pc181", "line": 24, "pc": 181, "script_id": 154, "source": "word", "translation": "大概是听见了“厕所”两个字，", "unit": 26}

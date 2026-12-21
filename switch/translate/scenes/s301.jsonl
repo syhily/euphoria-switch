@@ -36,7 +36,7 @@
 {"codec": "cp932", "key": "word:s301:pc104", "line": 32, "pc": 104, "script_id": 301, "source": "word", "translation": "我没什么兴致，还是和她一起坐下来吃饭了。", "unit": 35}
 {"codec": "cp932", "key": "word:s301:pc106", "line": 33, "pc": 106, "script_id": 301, "source": "word", "translation": "这么丰盛的饭菜，别说吃了，我连见都没见过。可我一点胃口也没有。", "unit": 36}
 {"codec": "cp932", "key": "word:s301:pc115", "line": 34, "pc": 115, "script_id": 301, "source": "word", "translation": "凛音：“不吃吗？”", "unit": 37}
-{"codec": "cp932", "key": "word:s301:pc117", "line": 35, "pc": 117, "script_id": 301, "source": "word", "translation": "惠辅：“……昨天咱们吃的……就只有应急用的压缩饼干。喝的也只有那桶水。”", "unit": 38}
+{"codec": "cp932", "key": "word:s301:pc117", "line": 35, "pc": 117, "script_id": 301, "source": "word", "translation": "惠辅：“……昨天我们吃的……就只有应急用的压缩饼干。喝的也只有那桶水。”", "unit": 38}
 {"codec": "cp932", "key": "word:s301:pc119", "line": 36, "pc": 119, "script_id": 301, "source": "word", "translation": "惠辅：“一想到这儿，我就……”", "unit": 39}
 {"codec": "cp932", "key": "word:s301:pc122", "line": 37, "pc": 122, "script_id": 301, "source": "word", "translation": "凛音：“这么好的饭菜，没人吃也怪可怜的。吃点吧。”", "unit": 40}
 {"codec": "cp932", "key": "word:s301:pc124", "line": 38, "pc": 124, "script_id": 301, "source": "word", "translation": "惠辅：“……好吧。”", "unit": 41}

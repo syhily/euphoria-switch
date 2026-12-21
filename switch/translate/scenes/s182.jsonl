@@ -166,7 +166,7 @@
 {"codec": "cp932", "key": "word:s182:pc533", "line": 140, "pc": 533, "script_id": 182, "source": "word", "translation": "合成声：“须将装置所附绳子上的标记向上拉至蓝线处。”", "unit": 165}
 {"codec": "cp932", "key": "word:s182:pc536", "line": 141, "pc": 536, "script_id": 182, "source": "word", "translation": "合成声：“另外，禁止直接触碰绳子以外的装置部分及救出对象。”", "unit": 166}
 {"codec": "cp932", "key": "word:s182:pc539", "line": 142, "pc": 539, "script_id": 182, "source": "word", "translation": "合成声：“此外，标记若低于红线，救出即告失败。”", "unit": 167}
-{"codec": "cp932", "key": "word:s182:pc548", "line": 143, "pc": 548, "script_id": 182, "source": "word", "translation": "合欢：“呐。”", "unit": 168}
+{"codec": "cp932", "key": "word:s182:pc548", "line": 143, "pc": 548, "script_id": 182, "source": "word", "translation": "合欢：“哎……”", "unit": 168}
 {"codec": "cp932", "key": "word:s182:pc551", "line": 144, "pc": 551, "script_id": 182, "source": "word", "translation": "合欢：“你也非要救白夜同学不可吗？就像救我一样。”", "unit": 169}
 {"codec": "cp932", "key": "word:s182:pc553", "line": 145, "pc": 553, "script_id": 182, "source": "word", "translation": "惠辅：“……”", "unit": 170}
 {"codec": "cp932", "key": "word:s182:pc555", "line": 146, "pc": 555, "script_id": 182, "source": "word", "translation": "惠辅：“‘就像救你一样’这句多余了。”", "unit": 171}

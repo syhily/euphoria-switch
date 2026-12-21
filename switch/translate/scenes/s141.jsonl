@@ -29,7 +29,7 @@
 {"codec": "cp932", "key": "word:s141:pc153", "line": 24, "pc": 153, "script_id": 141, "source": "word", "translation": "班长喊得那么绝望，大家都僵在了原地。", "unit": 28}
 {"codec": "cp932", "key": "word:s141:pc156", "line": 25, "pc": 156, "script_id": 141, "source": "word", "translation": "合成声：“2-B，安藤都子。”", "unit": 29}
 {"codec": "cp932", "key": "word:s141:pc158", "line": 26, "pc": 158, "script_id": 141, "source": "word", "translation": "冰冷而平淡的声音在白色房间里回响。", "unit": 30}
-{"codec": "cp932", "key": "word:s141:pc161", "line": 27, "pc": 161, "script_id": 141, "source": "word", "translation": "合成声：“是否可以视为放弃游戏？”", "unit": 31}
+{"codec": "cp932", "key": "word:s141:pc161", "line": 27, "pc": 161, "script_id": 141, "source": "word", "translation": "合成声：“是否视为放弃游戏？”", "unit": 31}
 {"codec": "cp932", "key": "word:s141:pc167", "line": 28, "pc": 167, "script_id": 141, "source": "word", "translation": "都子：“这种游戏我怎么可能参加！！", "unit": 32}
 {"codec": "cp932", "key": "word:s141:pc169", "line": 28, "pc": 169, "script_id": 141, "source": "word", "translation": "要判我游戏结束还是怎么样，随你们，快点啊！”", "unit": 33}
 {"codec": "cp932", "key": "word:s141:pc171", "line": 29, "pc": 171, "script_id": 141, "source": "word", "translation": "惠辅：“别说了！安藤！这种话不能随便说——！”", "unit": 34}
