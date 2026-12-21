@@ -58,7 +58,7 @@ pub(crate) fn prepare_deferred_targets(input: DeferredTargetsInput<'_>) -> Resul
     } = input;
     if targets.defer_enabled() {
         let pending = targets.deferred_ids();
-        let mut crops = BTreeMap::new();
+        let mut crops = rustc_hash::FxHashMap::default();
         for id in pending {
             let needed = reads.snapshots.contains(&id)
                 || targets

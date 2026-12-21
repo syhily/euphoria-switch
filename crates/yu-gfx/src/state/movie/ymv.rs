@@ -1,4 +1,3 @@
-use std::collections::BTreeMap;
 use std::rc::Rc;
 
 use yu_diag::Diag;
@@ -18,7 +17,7 @@ use crate::state::query::int_arg;
 impl GfxState {
     pub(crate) fn query_ymvinfo(&self, args: &[ArgValue]) -> Result<Value, Diag> {
         let resolved = self.params.resolve("YMVINFO", args);
-        let mut flags: BTreeMap<&str, i64> = BTreeMap::new();
+        let mut flags: rustc_hash::FxHashMap<&str, i64> = rustc_hash::FxHashMap::default();
         for r in resolved {
             match r.name {
                 Some("LET") => {}
