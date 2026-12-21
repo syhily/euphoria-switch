@@ -26,7 +26,7 @@ fi
 cargo build -p yu-host --bin euphoria-switch --release --no-default-features $BUILD_STD "$@"
 unset YU_AOT_RS
 mkdir -p "$DIST"
-"$TOOLS/nacptool" --create "euphoria HDリマスター" "CLOCKUP" "2.0.0" "$DIST/euphoria-switch.nacp" --titleid="$TITLE_ID"
+"$TOOLS/nacptool" --create "euphoria HD" "CLOCKUP" "2.0.0" "$DIST/euphoria-switch.nacp" --titleid="$TITLE_ID"
 
 KEYSET=${SWITCH_KEYSET:-"$HOME/.switch/prod.keys"}
 if [ ! -r "$KEYSET" ]; then

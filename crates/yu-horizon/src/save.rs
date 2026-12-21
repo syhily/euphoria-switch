@@ -1,9 +1,12 @@
 use core::ffi::c_char;
-use core::ffi::c_void;
 
 const DEVICE: &core::ffi::CStr = c"save";
 const TITLE_ID: u64 = 0x05e0f0a100000000;
-const SAVE_DATA_SIZE: i64 = 16 * 1024 * 1024;
+const SAVE_DATA_SIZE: i64 = 0x3e0_0000;
+const SAVE_DATA_JOURNAL_SIZE: i64 = 0x18_0000;
+const SAVE_DATA_BLOCK_SIZE: u64 = 0x4000;
+const SAVE_DATA_META_SIZE: u32 = 0x40060;
+const SAVE_DATA_META_TYPE_THUMBNAIL: u8 = 1;
 const ACCOUNT_SERVICE_APPLICATION: u32 = 0;
 const SAVE_DATA_TYPE_ACCOUNT: u8 = 1;
 const SAVE_DATA_SPACE_ID_USER: u8 = 1;
@@ -29,17 +32,26 @@ pub(crate) struct FsSaveDataAttribute {
     pub unk_x38: u64,
 }
 
+// Horizon FsSaveDataCreationInfo layout: offset 0x10 is block_size (0x4000), not free space.
 #[repr(C)]
 #[derive(Default)]
 pub(crate) struct FsSaveDataCreationInfo {
     pub save_data_size: i64,
     pub journal_size: i64,
-    pub available_size: u64,
+    pub block_size: u64,
     pub owner_id: u64,
     pub flags: u32,
     pub save_data_space_id: u8,
     pub unk: u8,
     pub padding: [u8; 0x1a],
+}
+
+#[repr(C)]
+#[derive(Default)]
+pub(crate) struct FsSaveDataMetaInfo {
+    pub size: u32,
+    pub meta_type: u8,
+    pub reserved: [u8; 0x0b],
 }
 
 #[link(name = "nx")]
@@ -51,7 +63,7 @@ unsafe extern "C" {
     fn fsCreateSaveDataFileSystem(
         attribute: *const FsSaveDataAttribute,
         creation: *const FsSaveDataCreationInfo,
-        meta: *const c_void,
+        meta: *const FsSaveDataMetaInfo,
     ) -> u32;
     fn fsdevCommitDevice(name: *const c_char) -> u32;
     fn fsdevMountSaveData(name: *const c_char, application_id: u64, uid: AccountUid) -> u32;
@@ -100,20 +112,29 @@ impl SystemSave {
         };
         let creation = FsSaveDataCreationInfo {
             save_data_size: SAVE_DATA_SIZE,
-            journal_size: SAVE_DATA_SIZE,
-            available_size: SAVE_DATA_SIZE as u64,
+            journal_size: SAVE_DATA_JOURNAL_SIZE,
+            block_size: SAVE_DATA_BLOCK_SIZE,
             owner_id: TITLE_ID,
             save_data_space_id: SAVE_DATA_SPACE_ID_USER,
             ..Default::default()
         };
-        // SAFETY: attribute and creation are valid initialized libnx structs and optional value-limit pointer is null
-        // per spec.
-        let result = unsafe { fsCreateSaveDataFileSystem(&attribute, &creation, core::ptr::null()) };
-        if result != 0 {
-            return Err(result);
+        let meta = FsSaveDataMetaInfo {
+            size: SAVE_DATA_META_SIZE,
+            meta_type: SAVE_DATA_META_TYPE_THUMBNAIL,
+            ..Default::default()
+        };
+        let create_result = unsafe {
+            // SAFETY: libnx fsCreateSaveDataFileSystem dereferences meta unconditionally; all three
+            // pointers must stay non-null for the duration of the call.
+            fsCreateSaveDataFileSystem(&attribute, &creation, &meta)
+        };
+        if create_result != 0 {
+            return Err(create_result);
         }
-        // SAFETY: DEVICE is a static NUL-terminated mount point and creation succeeded for uid above.
-        match unsafe { fsdevMountSaveData(DEVICE.as_ptr(), TITLE_ID, uid) } {
+        match unsafe {
+            // SAFETY: DEVICE is our static NUL-terminated mount point and creation succeeded for uid above.
+            fsdevMountSaveData(DEVICE.as_ptr(), TITLE_ID, uid)
+        } {
             0 => Ok(Self),
             result => Err(result),
         }

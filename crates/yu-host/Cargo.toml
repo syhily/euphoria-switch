@@ -15,6 +15,7 @@ raw-window-handle.workspace = true
 wgpu.workspace = true
 
 [target.'cfg(target_os = "horizon")'.dependencies]
+libc = "0.2"
 yu-horizon = { path = "../yu-horizon" }
 sdl2 = { version = "0.39", features = ["static-link", "use-pkgconfig"] }
 

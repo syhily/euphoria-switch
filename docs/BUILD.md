@@ -76,7 +76,8 @@ Docker.
 At runtime the renderer looks up each shader by the SHA-256 of its generated GLSL in
 `romfs:/shaders/manifest.tsv` (`crates/yu-backend-deko3d/src/pipeline/shader.rs`). There is no runtime shader
 compiler fallback: a missing DKSH entry fails pipeline linkage, which wgpu reports as a validation/pipeline
-creation error; pipeline-creation and uncaptured wgpu errors are written to
+creation error; pipeline-creation and uncaptured wgpu errors, Rust panics, and fatal CPU
+exceptions (`crates/yu-horizon/src/exception.rs`) are written to
 `sdmc:/switch/euphoria/error.txt` on Horizon ([UAM.md](UAM.md#hardware-check)).
 
 ## Container

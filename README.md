@@ -23,7 +23,7 @@ and Horizon system saves.</p>
 
 - **Native Switch output** — centered, aspect-preserving rendering in handheld and docked modes.
 - **Multiple input methods** — Joy-Con, the native Horizon touch screen, and an on-screen pointer overlay.
-- **System saves** — uses Horizon system SaveData; panics and fatal/uncaptured errors go to `sdmc:/switch/euphoria/error.txt`.
+- **System saves** — uses Horizon system SaveData; panics, hardware exceptions, and fatal/uncaptured errors go to `sdmc:/switch/euphoria/error.txt`.
 - **Simplified Chinese localization** — bundled fonts with editable JSONL sources under `switch/translate/`.
 
 ## Requirements

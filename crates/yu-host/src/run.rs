@@ -48,6 +48,9 @@ pub fn run() -> Result<(), String> {
     use crate::gpu;
     use crate::sdl;
 
+    yu_horizon::install_exception_handler();
+    let _ = std::fs::create_dir_all("sdmc:/switch/euphoria");
+
     let system_save =
         SystemSave::mount().map_err(|result| format!("failed to mount the system save data: 0x{result:08x}"))?;
     migrate_legacy_saves(&system_save);

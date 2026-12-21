@@ -2075,6 +2075,7 @@ dependencies = [
 name = "yu-host"
 version = "2.0.0"
 dependencies = [
+ "libc",
  "log",
  "raw-window-handle",
  "rusty_png",
