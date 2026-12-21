@@ -271,10 +271,6 @@ impl PixelStorage {
         }
     }
 
-    pub(crate) fn same_storage(&self, other: &Self) -> bool {
-        self.same_version(other)
-    }
-
     fn same_version(&self, other: &Self) -> bool {
         match (self, other) {
             (Self::Ready(a), Self::Ready(b)) => Rc::ptr_eq(a, b),

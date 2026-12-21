@@ -77,58 +77,6 @@ pub fn parse_json(text: &str) -> yu_format::json::Value {
     yu_format::json::parse(text).expect("evidence JSON parses")
 }
 
-pub fn json_at<'a>(root: &'a yu_format::json::Value, path: &str) -> &'a yu_format::json::Value {
-    let mut cur = root;
-    if path.is_empty() {
-        return cur;
-    }
-    for part in path.split('.') {
-        if part.is_empty() {
-            continue;
-        }
-        cur = match cur {
-            yu_format::json::Value::Object(map) => map
-                .get(part)
-                .unwrap_or_else(|| panic!("missing JSON object key `{part}` at path `{path}`")),
-            yu_format::json::Value::Array(items) => {
-                let idx: usize = part
-                    .parse()
-                    .unwrap_or_else(|_| panic!("non-numeric array index `{part}` in `{path}`"));
-                items
-                    .get(idx)
-                    .unwrap_or_else(|| panic!("array index {idx} out of bounds at `{path}`"))
-            }
-            other => panic!("cannot descend into `{other:?}` with `{part}` at path `{path}`"),
-        };
-    }
-    cur
-}
-
-pub fn json_ints(v: &yu_format::json::Value) -> Vec<i64> {
-    v.as_array()
-        .expect("integer array")
-        .iter()
-        .map(|x| {
-            x.as_f64()
-                .map(|n| n as i64)
-                .or_else(|| x.as_str().and_then(|s| s.parse::<i64>().ok()))
-                .expect("integer value")
-        })
-        .collect()
-}
-
-pub fn json_u8s(v: &yu_format::json::Value) -> Vec<u8> {
-    json_ints(v).into_iter().map(|n| n as u8).collect()
-}
-
-pub fn json_f64s(v: &yu_format::json::Value) -> Vec<f64> {
-    v.as_array()
-        .expect("float array")
-        .iter()
-        .map(|x| x.as_f64().expect("number"))
-        .collect()
-}
-
 pub fn hex_bytes(text: &str) -> Vec<u8> {
     let text = text.strip_prefix("0x").unwrap_or(text);
     assert_eq!(text.len() % 2, 0, "hex string length must be even");

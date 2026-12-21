@@ -64,13 +64,6 @@ impl SoundState {
 
         self.movie.borrow_mut().render(out, out_rate, channels);
 
-        if self.capture_active.load(std::sync::atomic::Ordering::Relaxed)
-            && let Ok(mut slot) = self.debug_capture.lock()
-            && let Some(buffer) = slot.as_mut()
-        {
-            buffer.extend_from_slice(out);
-        }
-
         let mut clipped = 0u64;
         for v in out.iter_mut() {
             if *v > 1.0 || *v < -1.0 {

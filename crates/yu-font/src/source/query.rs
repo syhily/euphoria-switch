@@ -9,7 +9,6 @@ use crate::source::ENGINE_DEFAULT_FAMILIES;
 use crate::source::FaceRecord;
 use crate::source::FontSource;
 use crate::source::normalize_name;
-use crate::source::parse_kern_format0;
 
 impl FontSource {
     pub(crate) fn empty_source_error() -> Diag {
@@ -191,18 +190,6 @@ impl FontSource {
                     f32::from(font.ascender()) * f32::from(sy) / f32::from(units_per_em)
                 }
             })
-        })
-    }
-
-    pub fn kerning_units(&self, face: FaceId, left: u16, right: u16) -> Result<i16, Diag> {
-        self.with_face_data(face, |bytes, index| {
-            let Ok(font) = ttf_parser::Face::parse(bytes, index) else {
-                return 0;
-            };
-            let Some(table) = font.raw_face().table(ttf_parser::Tag::from_bytes(b"kern")) else {
-                return 0;
-            };
-            parse_kern_format0(table, left, right).unwrap_or(0)
         })
     }
 

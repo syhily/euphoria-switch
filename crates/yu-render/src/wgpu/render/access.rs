@@ -3,11 +3,9 @@ use std::rc::Rc;
 use yu_diag::Diag;
 use yu_gfx::CopyId;
 
-use crate::core::texture::PrefetchStats;
 use crate::wgpu::Surface;
 use crate::wgpu::VertexBufferSlot;
 use crate::wgpu::WgpuRenderer;
-use crate::wgpu::device;
 
 impl WgpuRenderer {
     #[must_use]
@@ -29,73 +27,6 @@ impl WgpuRenderer {
             .read_now(&self.ctx, &texture, width, height, encoder)
             .ok()?;
         Some(surface)
-    }
-
-    pub fn read_screen_now(&mut self) -> Result<Surface, Diag> {
-        let (width, height, texture) = {
-            let target = self.targets.screen().ok_or_else(|| {
-                Diag::fatal(device::code::TARGET, yu_diag::Boundary::Platform).with_detail("no screen target to read")
-            })?;
-            (target.width, target.height, target.texture.clone())
-        };
-        let encoder = self.ctx.device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
-            label: Some("yu-backend-wgpu read screen now"),
-        });
-        let surface = self.readback.read_now(&self.ctx, &texture, width, height, encoder)?;
-        Ok(surface)
-    }
-
-    pub fn materialized_layer_sizes(&self) -> Vec<(String, u32, u32)> {
-        self.surfaces
-            .materialized_layer_logical()
-            .into_iter()
-            .map(|(id, w, h)| (id.display(), w, h))
-            .collect()
-    }
-
-    pub fn resource_snapshot(&self) -> String {
-        let s = self.surfaces.stats();
-        let (composites, offscreen, snapshots) = self.targets.resource_counts();
-        let atlas = self
-            .text_gpu
-            .as_ref()
-            .map_or_else(|| "-".to_string(), |text| text.atlas_stats());
-        let PrefetchStats {
-            hits: pf_hits,
-            errors: pf_errors,
-            bytes: pf_bytes,
-            pending: pf_pending,
-            ..
-        } = self.textures.prefetch_stats();
-        format!(
-            "created={} reused={} released={} mat={} passes={} blits={} dd={} dfr={} \
-             dsw={} tel={} live={}/{}MB pooled={}/{}MB comps={} off={} snap={} \
-             bg={} atlas={} pf={}h/{}e/{}MB/{}p vram={}MB",
-            s.created,
-            s.reused,
-            s.released,
-            s.materialized,
-            s.surface_passes,
-            s.blits,
-            s.snapshot_deduped,
-            s.snapshots_deferred,
-            s.dead_writes,
-            s.transitions_elided,
-            s.live_surfaces,
-            s.live_bytes / (1024 * 1024),
-            s.pooled,
-            s.pooled_bytes / (1024 * 1024),
-            composites,
-            offscreen,
-            snapshots,
-            self.pipelines.bind_group_count(),
-            atlas,
-            pf_hits,
-            pf_errors,
-            pf_bytes / (1024 * 1024),
-            pf_pending,
-            self.target_bytes() / (1024 * 1024),
-        )
     }
 
     pub fn bind_group_count(&self) -> usize {

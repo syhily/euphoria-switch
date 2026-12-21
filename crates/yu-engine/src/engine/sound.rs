@@ -50,10 +50,6 @@ impl Engine {
         self.audio = Some(audio);
     }
 
-    pub fn take_sound_diags(&mut self) -> Vec<yu_diag::Diag> {
-        std::mem::take(&mut self.sound_diags)
-    }
-
     pub fn sound_layers(&self) -> usize {
         self.sound
             .as_ref()

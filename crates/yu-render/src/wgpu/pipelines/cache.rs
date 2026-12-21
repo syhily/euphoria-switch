@@ -22,10 +22,6 @@ impl PipelineCache {
         self.normal_pixel_pipeline.as_ref()
     }
 
-    pub fn ensure_normal_pixel_pipeline(&mut self, ctx: &GpuContext) -> Result<bool, Diag> {
-        self.ensure_pipeline_inner(ctx, BlendMode::Normal, false, Some(3))
-    }
-
     pub fn ensure_pipeline(&mut self, ctx: &GpuContext, mode: BlendMode, opaque_tex: bool) -> Result<bool, Diag> {
         self.ensure_pipeline_inner(ctx, mode, opaque_tex, None)
     }

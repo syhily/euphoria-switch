@@ -15,7 +15,6 @@ pub(crate) enum ParamKind {
     LayerMerge = 2,
     AnchorTransition = 3,
     Lerp = 4,
-    Fade = 5,
 }
 
 #[derive(Default)]

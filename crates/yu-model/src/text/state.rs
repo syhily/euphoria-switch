@@ -88,11 +88,6 @@ impl TextState {
     }
 
     #[must_use]
-    pub fn steps_len(&self) -> usize {
-        self.steps.len()
-    }
-
-    #[must_use]
     pub fn steps(&self) -> &[TextStep] {
         &self.steps
     }

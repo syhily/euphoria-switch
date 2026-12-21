@@ -105,23 +105,8 @@ impl Vm {
         self.live_clock = clock;
     }
 
-    pub fn tick_now_ms(&self) -> u32 {
-        self.now_ms
-    }
-
     pub fn start_ms(&self) -> u32 {
         self.start_ms
-    }
-
-    pub fn debug_sysvar(&self, id: u16, indices: &[i64]) -> Result<Value, yu_diag::Diag> {
-        let st = ExecState::new(0, 0);
-
-        crate::sysvar::read(
-            self,
-            &st,
-            yu_model::value::VarRef::new(yu_model::value::VarSpace::At, id),
-            indices,
-        )
     }
 
     pub fn local_time(&self) -> Option<HostLocalTime> {

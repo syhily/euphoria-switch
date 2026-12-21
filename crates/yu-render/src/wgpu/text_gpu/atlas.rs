@@ -98,9 +98,6 @@ pub(super) struct GlyphAtlas {
     pub(super) pages: Vec<AtlasPage>,
     entries: BTreeMap<GlyphAtlasKey, AtlasEntry>,
     generation: u64,
-    hits: u64,
-    misses: u64,
-    evictions: u64,
 }
 
 impl GlyphAtlas {
@@ -109,9 +106,6 @@ impl GlyphAtlas {
             pages: Vec::new(),
             entries: BTreeMap::new(),
             generation: 0,
-            hits: 0,
-            misses: 0,
-            evictions: 0,
         }
     }
 
@@ -154,18 +148,6 @@ impl GlyphAtlas {
                 entry.page -= 1;
             }
         }
-        self.evictions += 1;
-    }
-
-    pub(super) fn stats(&self) -> String {
-        format!(
-            "{}p/{}g/{}h/{}m/{}e",
-            self.pages.len(),
-            self.entries.len(),
-            self.hits,
-            self.misses,
-            self.evictions
-        )
     }
 
     pub(super) fn ensure(
@@ -181,7 +163,6 @@ impl GlyphAtlas {
         );
         if let Some(entry) = self.entries.get(&key) {
             self.pages[entry.page].generation = self.generation;
-            self.hits += 1;
             return Ok((entry.page, entry.x, entry.y, entry.width, entry.height));
         }
         let (width, height) = (image.width, image.height);
@@ -223,7 +204,6 @@ impl GlyphAtlas {
                 height,
             },
         );
-        self.misses += 1;
         Ok((page_index, x, y, width, height))
     }
 

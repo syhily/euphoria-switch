@@ -6,28 +6,6 @@ pub enum MovieCodec {
     Other,
 }
 
-impl MovieCodec {
-    #[must_use]
-    pub fn official_code(self) -> i64 {
-        match self {
-            Self::Missing => 0,
-            Self::Mpeg1 => 1,
-            Self::Mpeg2 => 2,
-            Self::Other => 0xff,
-        }
-    }
-
-    #[must_use]
-    pub fn from_official(code: i64) -> Self {
-        match code {
-            0 => Self::Missing,
-            1 => Self::Mpeg1,
-            2 => Self::Mpeg2,
-            _ => Self::Other,
-        }
-    }
-}
-
 pub const PACK_START_CODE: [u8; 4] = [0x00, 0x00, 0x01, 0xba];
 
 #[must_use]

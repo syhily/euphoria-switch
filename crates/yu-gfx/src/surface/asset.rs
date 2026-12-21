@@ -62,11 +62,6 @@ impl FrozenAsset {
     pub fn storage_identity(&self) -> usize {
         self.storage.storage_identity()
     }
-
-    #[must_use]
-    pub fn shares_storage_with(&self, other: &Self) -> bool {
-        self.storage.same_storage(&other.storage)
-    }
 }
 
 impl std::fmt::Debug for FrozenAsset {

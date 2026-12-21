@@ -10,7 +10,6 @@ mod transform;
 
 use std::collections::BTreeMap;
 
-pub(crate) use blend::FadeBindParams;
 pub(crate) use composite::AnchorTransitionParams;
 pub(crate) use composite::CompositeBindParams;
 pub(crate) use composite::LayerMergeBindParams;
@@ -129,13 +128,10 @@ pub struct PipelineCache {
     bind_groups: BTreeMap<(u64, FilterKind), wgpu::BindGroup>,
     param_groups: ParamGroupCache,
 
-    transition_layout: wgpu::BindGroupLayout,
     transition_pipeline_layout: wgpu::PipelineLayout,
 
     transition_psc_shader: wgpu::ShaderModule,
     transition_psc_pipelines: BTreeMap<BlendMode, wgpu::RenderPipeline>,
-    transition_mask_normal_shader: wgpu::ShaderModule,
-    transition_mask_normal_pipelines: [Option<wgpu::RenderPipeline>; 2],
 
     scale_layout: wgpu::BindGroupLayout,
     scale_pipeline_layout: wgpu::PipelineLayout,

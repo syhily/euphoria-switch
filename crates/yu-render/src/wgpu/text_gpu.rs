@@ -128,10 +128,6 @@ impl TextGpuRenderer {
         (pages, pages * atlas_page_bytes())
     }
 
-    pub(crate) fn atlas_stats(&self) -> String {
-        self.atlas.stats()
-    }
-
     pub(crate) fn cached(&mut self, layer: &LayerId, identity: u64) -> Option<Rc<TexRef>> {
         let entry = self.cache.get_mut(layer)?;
         if entry.identity != identity {

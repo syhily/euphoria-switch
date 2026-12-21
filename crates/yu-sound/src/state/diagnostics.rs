@@ -41,25 +41,6 @@ impl SoundState {
         self.diags.push(error::at_command(d, self.frame, "SOUND"));
     }
 
-    pub fn start_debug_capture(&self, samples: usize) {
-        if let Ok(mut slot) = self.debug_capture.lock() {
-            *slot = Some(Vec::with_capacity(samples.min(1 << 22)));
-
-            self.capture_active.store(true, std::sync::atomic::Ordering::Relaxed);
-        }
-    }
-
-    #[must_use]
-    pub fn take_debug_capture(&self) -> Option<Vec<f32>> {
-        let taken = match self.debug_capture.lock() {
-            Ok(mut slot) => slot.take(),
-            Err(_) => None,
-        };
-
-        self.capture_active.store(false, std::sync::atomic::Ordering::Relaxed);
-        taken
-    }
-
     pub fn clipped_samples(&self) -> u64 {
         self.clipped_samples.load(std::sync::atomic::Ordering::Relaxed)
     }

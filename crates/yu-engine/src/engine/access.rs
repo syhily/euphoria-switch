@@ -62,14 +62,7 @@ impl Engine {
     pub fn restart_requested(&self) -> bool {
         self.restart_requested
     }
-    pub fn take_save_diags(&mut self) -> Vec<yu_diag::Diag> {
-        self.save_host.as_ref().map_or_default(|host| {
-            host.state()
-                .lock()
-                .unwrap_or_else(|poisoned| poisoned.into_inner())
-                .take_diags()
-        })
-    }
+
     pub fn gfx_state(&self) -> Option<std::cell::Ref<'_, yu_gfx::GfxState>> {
         self.state.as_ref().map(|state| state.borrow())
     }

@@ -61,10 +61,6 @@ pub struct SoundState {
 
     pub(crate) movie: std::cell::RefCell<crate::movie::MovieAudio>,
 
-    pub(crate) debug_capture: std::sync::Mutex<Option<Vec<f32>>>,
-
-    pub(crate) capture_active: std::sync::atomic::AtomicBool,
-
     pub(super) full_decodes: u64,
 
     pub(super) tick_decode_us: u64,
@@ -102,8 +98,6 @@ impl SoundState {
             diags: Vec::new(),
             frame: 0,
             stream_counters: Arc::new(StreamCounters::default()),
-            debug_capture: std::sync::Mutex::new(None),
-            capture_active: std::sync::atomic::AtomicBool::new(false),
             clipped_samples: std::sync::atomic::AtomicU64::new(0),
             rt_silence_samples: std::sync::atomic::AtomicU64::new(0),
             rt_miss_samples: std::sync::atomic::AtomicU64::new(0),

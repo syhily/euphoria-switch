@@ -18,8 +18,6 @@ pub(super) struct PipelineResources {
     pub bind_group_layout: wgpu::BindGroupLayout,
     pub layout: wgpu::PipelineLayout,
     pub transition_psc_shader: wgpu::ShaderModule,
-    pub transition_mask_normal_shader: wgpu::ShaderModule,
-    pub transition_layout: wgpu::BindGroupLayout,
     pub transition_pipeline_layout: wgpu::PipelineLayout,
     pub paint_shader: wgpu::ShaderModule,
     pub paint_layout: wgpu::BindGroupLayout,
@@ -87,10 +85,6 @@ impl PipelineResources {
         let transition_psc_shader = ctx.device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("yu-backend-wgpu transition psC"),
             source: wgpu::ShaderSource::Wgsl(crate::wgpu::shaders::TRANSITION_PSC.into()),
-        });
-        let transition_mask_normal_shader = ctx.device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("yu-backend-wgpu transition mask normal"),
-            source: wgpu::ShaderSource::Wgsl(crate::wgpu::shaders::TRANSITION_MASK_NORMAL.into()),
         });
         let transition_layout = crate::wgpu::layout_entries::create_layout(
             &ctx.device,
@@ -171,8 +165,6 @@ impl PipelineResources {
             bind_group_layout,
             layout,
             transition_psc_shader,
-            transition_mask_normal_shader,
-            transition_layout,
             transition_pipeline_layout,
             paint_shader,
             paint_layout,
