@@ -118,6 +118,7 @@ impl VariableStore {
         true
     }
 
+    #[inline]
     pub fn write_array_int_op(&mut self, r: VarRef, indices: &[i64], op: u8, rhs: i64) -> bool {
         let Some(slot) = self.cell_mut(r) else {
             return false;
@@ -186,6 +187,7 @@ impl VariableStore {
         Ok(())
     }
 
+    #[inline]
     pub fn write_array_str(&mut self, r: VarRef, indices: &[i64], bytes: &[u8]) -> Result<(), yu_diag::Diag> {
         if let Some(slot) = self.cell_mut(r)
             && slot.ty == ElemType::Str

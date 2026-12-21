@@ -106,6 +106,26 @@ impl<'a, A: VarAccess + ?Sized> Evaluator<'a, A> {
             0x2c => {}
             0x21 | 0x25 | 0x26 | 0x2a | 0x2b | 0x2d | 0x2f | 0x3c | 0x3d | 0x3e | 0x41 | 0x4f | 0x53 | 0x5a | 0x5e
             | 0x7c => {
+                let mut concat_done = false;
+                if ins.op == 0x2b {
+                    let n = stack.len();
+                    if n >= 2 {
+                        let (left, right) = stack.split_at_mut(n - 1);
+                        if let (Slot::Val(Value::Str(lhs)), Slot::Val(Value::Str(rhs_bytes))) =
+                            (&mut left[n - 2], &right[0])
+                        {
+                            lhs.reserve(rhs_bytes.len());
+                            lhs.extend_from_slice(rhs_bytes);
+                            concat_done = true;
+                        }
+                    }
+                    if concat_done {
+                        stack.pop();
+                    }
+                }
+                if concat_done {
+                    return Ok(());
+                }
                 let rhs = match stack.pop() {
                     Some(Slot::Val(v)) => v,
                     Some(Slot::Ref(r)) => self.access.read(r, &[])?,
@@ -157,7 +177,11 @@ impl<'a, A: VarAccess + ?Sized> Evaluator<'a, A> {
             }
             0x73 => {
                 let v = pop_val(stack, ins, self.access)?;
-                stack.push(Slot::Val(v.cast_to_str()?));
+                let out = match v {
+                    Value::Str(bytes) => Value::Str(bytes),
+                    other => other.cast_to_str()?,
+                };
+                stack.push(Slot::Val(out));
             }
             other => {
                 return Err(diag::unimplemented(

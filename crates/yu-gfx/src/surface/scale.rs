@@ -55,17 +55,46 @@ pub fn nearest(src: &impl RgbaView, size: SizeU32, region: [i64; 4]) -> Vec<u8> 
     let height = (bottom - top + 1).max(1);
     let step_x = (width << 16) / i64::from(size.width);
     let step_y = (height << 16) / i64::from(size.height);
-    let mut out = vec![0u8; size.width as usize * size.height as usize * 4];
     let stride = size.width as usize * 4;
-    if stride == 0 {
+    let mut out = vec![0u8; stride * size.height as usize];
+    if stride == 0 || size.height == 0 {
         return out;
     }
-    for (y, line) in out.chunks_exact_mut(stride).enumerate() {
+    let src_w = i64::from(src.rgba_width());
+    let src_h = i64::from(src.rgba_height());
+    let src_bytes = src.rgba_bytes();
+    let src_stride = src_w as usize * 4;
+    let x_offsets: Vec<usize> = (0..size.width)
+        .map(|x| {
+            let sx = left + ((i64::from(x) * step_x) >> 16);
+            if sx >= 0 && sx < src_w {
+                (sx as usize) * 4
+            } else {
+                usize::MAX
+            }
+        })
+        .collect();
+    let mut prev_sy: Option<i64> = None;
+    for y in 0..size.height as usize {
         let sy = top + ((y as i64 * step_y) >> 16);
-        let source = row(src, sy);
-        for (x, pixel) in line.as_chunks_mut::<4>().0.iter_mut().enumerate() {
-            let sx = left + ((x as i64 * step_x) >> 16);
-            pixel.copy_from_slice(&in_row(source, sx));
+        if prev_sy == Some(sy) && y > 0 {
+            let (done, cur) = out.split_at_mut(y * stride);
+            cur[..stride].copy_from_slice(&done[(y - 1) * stride..y * stride]);
+            continue;
+        }
+        prev_sy = Some(sy);
+        let line = &mut out[y * stride..(y + 1) * stride];
+        if sy >= 0 && sy < src_h {
+            let sbase = sy as usize * src_stride;
+            for (pixel, &off) in line.as_chunks_mut::<4>().0.iter_mut().zip(&x_offsets) {
+                if off != usize::MAX {
+                    pixel.copy_from_slice(&src_bytes[sbase + off..sbase + off + 4]);
+                } else {
+                    pixel.copy_from_slice(&[0; 4]);
+                }
+            }
+        } else {
+            line.fill(0);
         }
     }
     out
@@ -113,6 +142,12 @@ pub fn bilinear_hundredths(src: &impl RgbaView, size: SizeU32, region: [i64; 4],
     if stride == 0 {
         return out;
     }
+    let xs: Vec<(i64, u32)> = (0..size.width)
+        .map(|x| {
+            let (ix, fx) = axis(left, right, size.width, x);
+            (ix, fx as u32)
+        })
+        .collect();
     for (y, line) in out.chunks_exact_mut(stride).enumerate() {
         let (iy, fy) = axis(top, bottom, size.height, y as u32);
         let upper = row(src, iy);
@@ -120,14 +155,13 @@ pub fn bilinear_hundredths(src: &impl RgbaView, size: SizeU32, region: [i64; 4],
         if upper.is_none() && lower.is_none() {
             continue;
         }
-        for (x, pixel) in line.as_chunks_mut::<4>().0.iter_mut().enumerate() {
-            let (ix, fx) = axis(left, right, size.width, x as u32);
+        for (pixel, &(ix, fx)) in line.as_chunks_mut::<4>().0.iter_mut().zip(&xs) {
             pixel.copy_from_slice(&bilinear_pixel(
                 in_row(upper, ix),
                 in_row(upper, ix + 1),
                 in_row(lower, ix),
                 in_row(lower, ix + 1),
-                fx as u32,
+                fx,
                 fy as u32,
                 profile,
             ));
@@ -257,6 +291,7 @@ pub fn size4(src: &impl RgbaView, size: SizeU32, region: [i64; 4], profile: Scal
         }
         return Some(out);
     }
+    let xs: Vec<i64> = (0..size.width).map(|x| left + (x as i64) * ratio as i64).collect();
     for (y, line) in out.chunks_exact_mut(stride).enumerate() {
         let sy = top + (y as i64) * ratio as i64;
         let upper = if sy >= 0 && sy < i64::from(src_h) {
@@ -265,33 +300,34 @@ pub fn size4(src: &impl RgbaView, size: SizeU32, region: [i64; 4], profile: Scal
         } else {
             None
         };
-        for (x, pixel) in line.as_chunks_mut::<4>().0.iter_mut().enumerate() {
-            let sx = left + (x as i64) * ratio as i64;
-            if ratio == 1 {
+        if ratio == 1 {
+            for (pixel, &sx) in line.as_chunks_mut::<4>().0.iter_mut().zip(&xs) {
                 pixel.copy_from_slice(&in_row(upper, sx));
-            } else {
-                let count = (ratio * ratio) as i32;
-                let mut sums = [0i16; 4];
-                for r in 0..ratio {
-                    let ry = sy + r as i64;
-                    if ry < 0 || ry >= i64::from(src_h) {
+            }
+            continue;
+        }
+        for (pixel, &sx) in line.as_chunks_mut::<4>().0.iter_mut().zip(&xs) {
+            let count = (ratio * ratio) as i32;
+            let mut sums = [0i16; 4];
+            for r in 0..ratio {
+                let ry = sy + r as i64;
+                if ry < 0 || ry >= i64::from(src_h) {
+                    continue;
+                }
+                let base = ry as usize * src_w as usize * 4;
+                for column in 0..ratio {
+                    let cx = sx + column as i64;
+                    if cx < 0 || cx >= i64::from(src_w) {
                         continue;
                     }
-                    let base = ry as usize * src_w as usize * 4;
-                    for column in 0..ratio {
-                        let cx = sx + column as i64;
-                        if cx < 0 || cx >= i64::from(src_w) {
-                            continue;
-                        }
-                        let off = base + cx as usize * 4;
-                        for c in 0..4 {
-                            sums[c] = sums[c].wrapping_add(i16::from(src_bytes[off + c]));
-                        }
+                    let off = base + cx as usize * 4;
+                    for c in 0..4 {
+                        sums[c] = sums[c].wrapping_add(i16::from(src_bytes[off + c]));
                     }
                 }
-                for c in 0..4 {
-                    pixel[c] = (sums[c] as i32 / count) as u8;
-                }
+            }
+            for c in 0..4 {
+                pixel[c] = (sums[c] as i32 / count) as u8;
             }
         }
     }

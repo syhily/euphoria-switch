@@ -58,24 +58,7 @@ pub fn skip_fused_if_end(
 
 #[inline]
 pub fn push_i64_decimal(buf: &mut Vec<u8>, value: i64) {
-    if value == 0 {
-        buf.push(b'0');
-        return;
-    }
-    let mut tmp = [0u8; 24];
-    let mut pos = tmp.len();
-    let neg = value < 0;
-    let mut n = value.unsigned_abs();
-    while n > 0 {
-        pos -= 1;
-        tmp[pos] = b'0' + (n % 10) as u8;
-        n /= 10;
-    }
-    if neg {
-        pos -= 1;
-        tmp[pos] = b'-';
-    }
-    buf.extend_from_slice(&tmp[pos..]);
+    yu_model::value::push_i64_decimal(buf, value);
 }
 
 #[inline]

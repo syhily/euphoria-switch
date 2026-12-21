@@ -269,6 +269,7 @@ impl VariableStore {
         Ok(values.get(flat).map(Vec::as_slice))
     }
 
+    #[inline]
     pub fn shape(&self, r: VarRef) -> Option<(ElemType, &[usize])> {
         self.cell(r).map(|s| (s.ty, s.dims.as_slice()))
     }

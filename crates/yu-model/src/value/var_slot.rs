@@ -54,6 +54,7 @@ impl VarSlot {
         }
     }
 
+    #[inline]
     pub fn is_scalar(&self) -> bool {
         self.dims.is_empty()
     }
@@ -137,6 +138,7 @@ impl VarSlot {
         }
     }
 
+    #[inline]
     pub(super) fn shift(&mut self, pos: usize, capacity: usize, push: bool) {
         if matches!(self.storage, SlotData::ScalarInt(_)) {
             return;

@@ -57,6 +57,7 @@ impl VariableStore {
         self.declare(r, ElemType::Str, &[], &Value::Str(bytes.to_vec()));
     }
 
+    #[inline]
     pub fn reset_scalar_str_from(&mut self, dst: VarRef, src: VarRef) -> bool {
         if self.copy_scalar_str(dst, src) {
             return true;
@@ -68,6 +69,7 @@ impl VariableStore {
         true
     }
 
+    #[inline]
     pub fn declare(&mut self, r: VarRef, ty: ElemType, dims: &[usize], init: &Value) {
         self.write_clock = self.write_clock.wrapping_add(1);
         let mut slot = VarSlot::new(ty, dims, init);

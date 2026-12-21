@@ -12,6 +12,7 @@ use crate::sysvar::undoc;
 use crate::vm::ExecState;
 use crate::vm::Vm;
 
+#[inline]
 pub fn read(vm: &Vm, st: &ExecState, var: VarRef, indices: &[i64]) -> Result<Value, yu_diag::Diag> {
     let Some(decl) = vm.sysvars().get(var.id) else {
         return Err(diag::fatal(

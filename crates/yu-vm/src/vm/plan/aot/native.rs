@@ -139,6 +139,11 @@ impl Vm {
                         | Plan::LetStrVar { .. }
                         | Plan::DeclareStrVar { .. }
                         | Plan::DeclareFloat { .. }
+                        | Plan::DeclareInt { .. }
+                        | Plan::LoopEnd
+                        | Plan::LoopInf { .. }
+                        | Plan::Loop { .. }
+                        | Plan::IfBlend
                 ) || matches!(entry.plan, Plan::If { end_pc, .. } if end_pc != 0);
                 if !simple {
                     break "planned";

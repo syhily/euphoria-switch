@@ -145,10 +145,15 @@ impl Value {
         }
     }
 
+    #[inline]
     pub fn cast_to_str(&self) -> Result<Value, yu_diag::Diag> {
         Ok(match self {
             Value::Str(_) => self.clone(),
-            Value::Int(v) => Value::Str(v.to_string().into_bytes()),
+            Value::Int(v) => {
+                let mut bytes = Vec::with_capacity(20);
+                push_i64_decimal(&mut bytes, *v);
+                Value::Str(bytes)
+            }
             Value::Float(v) => Value::Str(format!("{v:.6}").into_bytes()),
         })
     }
@@ -182,4 +187,43 @@ impl Value {
             }
         }
     }
+}
+
+#[inline]
+pub fn push_i64_decimal(buf: &mut Vec<u8>, value: i64) {
+    const PAIRS: [[u8; 2]; 100] = {
+        let mut table = [[0u8; 2]; 100];
+        let mut i = 0;
+        while i < 100 {
+            table[i] = [b'0' + (i / 10) as u8, b'0' + (i % 10) as u8];
+            i += 1;
+        }
+        table
+    };
+    if value == 0 {
+        buf.push(b'0');
+        return;
+    }
+    let mut tmp = [0u8; 20];
+    let mut pos = tmp.len();
+    let neg = value < 0;
+    let mut n = value.unsigned_abs();
+    while n >= 100 {
+        let r = (n % 100) as usize;
+        n /= 100;
+        pos -= 2;
+        tmp[pos..pos + 2].copy_from_slice(&PAIRS[r]);
+    }
+    if n < 10 {
+        pos -= 1;
+        tmp[pos] = b'0' + n as u8;
+    } else {
+        pos -= 2;
+        tmp[pos..pos + 2].copy_from_slice(&PAIRS[n as usize]);
+    }
+    if neg {
+        pos -= 1;
+        tmp[pos] = b'-';
+    }
+    buf.extend_from_slice(&tmp[pos..]);
 }

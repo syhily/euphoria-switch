@@ -18,6 +18,7 @@ pub use coerce::trunc_f64_to_i64;
 pub use index::linear_offset;
 pub use index::linear_offset_for;
 pub use index::linear_offset_prefix_for;
+pub use ops::push_i64_decimal;
 pub use store::VariableStore;
 pub use store::int_compound_op;
 pub use var_ref::ElemType;

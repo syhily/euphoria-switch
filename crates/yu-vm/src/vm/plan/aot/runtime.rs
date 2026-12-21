@@ -154,6 +154,7 @@ pub fn start_loop(st: &mut ExecState, pc: u32, end: u32, limit: i64) -> Option<(
 }
 
 #[cfg(yu_aot)]
+#[inline]
 pub(super) fn call(vm: &mut Vm, st: &mut ExecState, id: usize, pc: u32, index: usize) -> Option<()> {
     if st.frames.len() > GOSUB_MAX_CALLS {
         return None;
@@ -184,6 +185,7 @@ pub(super) fn call(vm: &mut Vm, st: &mut ExecState, id: usize, pc: u32, index: u
 }
 
 #[cfg(yu_aot)]
+#[inline]
 pub(super) fn ret(vm: &mut Vm, st: &mut ExecState, id: usize, start: usize, len: u8) -> Option<()> {
     if st.frames.len() <= 1 {
         return None;
