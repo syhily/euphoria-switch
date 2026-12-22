@@ -49,12 +49,38 @@ impl Project {
     }
 
     pub(crate) fn push_packs(&self, mount: &mut Mount) -> Result<(), Failure> {
-        for path in &self.packs.base {
-            mount.push(Box::new(open_ypf(path, self.checksum_policy)?));
+        let key = (
+            self.packs.base.clone(),
+            self.packs.updates.clone(),
+            self.checksum_policy,
+        );
+        {
+            let guard = self
+                .pack_cache
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            if let Some(entry) = guard.as_ref()
+                && entry.key == key
+            {
+                for source in &entry.sources {
+                    mount.push_shared(std::sync::Arc::clone(source));
+                }
+                return Ok(());
+            }
         }
-        for path in &self.packs.updates {
-            mount.push(Box::new(open_ypf(path, self.checksum_policy)?));
+        let mut sources: Vec<std::sync::Arc<dyn DataSource>> =
+            Vec::with_capacity(self.packs.base.len() + self.packs.updates.len());
+        for path in self.packs.base.iter().chain(self.packs.updates.iter()) {
+            sources.push(std::sync::Arc::new(open_ypf(path, self.checksum_policy)?));
         }
+        for source in &sources {
+            mount.push_shared(std::sync::Arc::clone(source));
+        }
+        let mut guard = self
+            .pack_cache
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        *guard = Some(crate::project::PackCacheEntry { key, sources });
         Ok(())
     }
 

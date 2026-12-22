@@ -114,29 +114,48 @@ fn stick_full_deflection_including_negative_32768_does_not_overflow_or_panic() {
 }
 
 #[test]
-fn stick_deadzone_threshold_boundaries_are_exact() {
-    assert_eq!(
-        axis_events(&[
-            HidAnalogStickState { x: 7999, y: -7999 },
-            HidAnalogStickState::default()
-        ])[0]
-            .1,
-        0.0
-    );
-    assert_eq!(
-        axis_events(&[
-            HidAnalogStickState { x: 7999, y: -7999 },
-            HidAnalogStickState::default()
-        ])[1]
-            .1,
-        0.0
-    );
-    let pos_8000 = axis_events(&[
-        HidAnalogStickState { x: 8000, y: -8000 },
+fn pointer_stick_deadzone_and_wheel_deadzone_are_independent() {
+    use euphoria_switch::gamepad::POINTER_DEADZONE_RAW;
+
+    let inside = axis_events(&[
+        HidAnalogStickState {
+            x: POINTER_DEADZONE_RAW - 1,
+            y: -POINTER_DEADZONE_RAW + 1,
+        },
         HidAnalogStickState::default(),
     ]);
-    assert!((pos_8000[0].1 - 8000.0 / 32767.0).abs() < 1e-6);
-    assert!((pos_8000[1].1 - (8000.0 / 32767.0)).abs() < 1e-6);
+    assert_eq!(inside[0].1, 0.0);
+    assert_eq!(inside[1].1, 0.0);
+
+    let at_edge = axis_events(&[
+        HidAnalogStickState {
+            x: POINTER_DEADZONE_RAW + 1,
+            y: -(POINTER_DEADZONE_RAW + 1),
+        },
+        HidAnalogStickState::default(),
+    ]);
+    assert!(at_edge[0].1 > 0.0 && at_edge[0].1 < 0.01);
+    assert!(at_edge[1].1 > 0.0 && at_edge[1].1 < 0.01);
+
+    let full = axis_events(&[
+        HidAnalogStickState { x: 32767, y: -32768 },
+        HidAnalogStickState::default(),
+    ]);
+    assert_eq!(full[0].1, 1.0);
+    assert!((full[1].1 - 1.0).abs() < 1e-4);
+
+    let right_centered = axis_events(&[
+        HidAnalogStickState::default(),
+        HidAnalogStickState { x: 7999, y: -7999 },
+    ]);
+    assert_eq!(right_centered[2].1, 0.0);
+    assert_eq!(right_centered[3].1, 0.0);
+    let right_on = axis_events(&[
+        HidAnalogStickState::default(),
+        HidAnalogStickState { x: 8000, y: -8000 },
+    ]);
+    assert!((right_on[2].1 - (8000.0 / 32767.0)).abs() < 1e-6);
+    assert!((right_on[3].1 - (8000.0 / 32767.0)).abs() < 1e-6);
 }
 
 #[test]

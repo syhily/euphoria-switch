@@ -26,10 +26,16 @@ pub struct Project {
     pub(crate) checksum_policy: ChecksumPolicy,
     pub(crate) overlay: yu_vfs::SharedMem,
     pub(crate) extra_overlay: Option<std::sync::Arc<dyn ProjectOverlaySource>>,
+    pub(crate) pack_cache: std::sync::Arc<std::sync::Mutex<Option<PackCacheEntry>>>,
 }
 
 pub trait ProjectOverlaySource: yu_vfs::DataSource + Send + Sync {
     fn label(&self) -> &str;
+}
+
+pub(crate) struct PackCacheEntry {
+    pub(crate) key: (Vec<PathBuf>, Vec<PathBuf>, yu_vfs::ChecksumPolicy),
+    pub(crate) sources: Vec<std::sync::Arc<dyn yu_vfs::DataSource>>,
 }
 
 impl std::fmt::Debug for Project {

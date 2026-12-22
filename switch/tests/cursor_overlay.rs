@@ -46,3 +46,28 @@ fn cursor_out_of_bounds_is_clamped_inside_output_rect() {
     assert!(x + h < 1280.0 + 20.0 && x >= 0.0);
     assert!((0.0..=720.0 - 19.0).contains(&y));
 }
+
+#[test]
+fn switch_pointer_motion_responds_immediately_without_dead_start() {
+    use euphoria_switch::display_flow::SwitchPointerMotion;
+
+    let mut motion = SwitchPointerMotion::default();
+    let first = motion.step((1.0, 0.0), 1.0 / 50.0).0;
+    assert!(
+        first > 10.0,
+        "full stick moves noticeably on the very first frame: {first}"
+    );
+
+    let mut motion = SwitchPointerMotion::default();
+    for _ in 0..50 {
+        motion.step((1.0, 0.0), 1.0 / 50.0);
+    }
+    let steady = motion.step((1.0, 0.0), 1.0 / 50.0).0 * 50.0;
+    assert!((steady - 1500.0).abs() < 1e-3);
+
+    let (light, _) = euphoria_switch::display_flow::pointer_switch_velocity((0.3, 0.0), 1.0, 1.0);
+    assert!(
+        light > 200.0,
+        "30% deflection must give useful micro-movement speed: {light}"
+    );
+}

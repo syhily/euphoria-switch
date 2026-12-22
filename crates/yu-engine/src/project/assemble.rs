@@ -140,6 +140,7 @@ impl Project {
             checksum_policy: ChecksumPolicy::Strict,
             overlay,
             extra_overlay: None,
+            pack_cache: std::sync::Arc::new(std::sync::Mutex::new(None)),
         })
     }
 }

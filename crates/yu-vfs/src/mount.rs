@@ -7,9 +7,25 @@ use crate::LookupKey;
 use crate::missing;
 use crate::not_dir;
 
+enum MountSource {
+    Owned(Box<dyn DataSource>),
+    Shared(std::sync::Arc<dyn DataSource>),
+}
+
+impl std::ops::Deref for MountSource {
+    type Target = dyn DataSource + 'static;
+
+    fn deref(&self) -> &Self::Target {
+        match self {
+            Self::Owned(source) => source.as_ref(),
+            Self::Shared(source) => source.as_ref(),
+        }
+    }
+}
+
 pub struct Mount {
     codec: Codec,
-    sources: Vec<Box<dyn DataSource>>,
+    sources: Vec<MountSource>,
 }
 
 impl Mount {
@@ -21,15 +37,15 @@ impl Mount {
     }
 
     pub fn push(&mut self, source: Box<dyn DataSource>) {
-        self.sources.push(source);
+        self.sources.push(MountSource::Owned(source));
+    }
+
+    pub fn push_shared(&mut self, source: std::sync::Arc<dyn DataSource>) {
+        self.sources.push(MountSource::Shared(source));
     }
 
     pub fn codec(&self) -> Codec {
         self.codec
-    }
-
-    pub fn sources(&self) -> &[Box<dyn DataSource>] {
-        &self.sources
     }
 
     pub fn is_empty(&self) -> bool {
