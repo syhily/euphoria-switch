@@ -59,15 +59,15 @@ fn main() {
         println!("cargo:rerun-if-changed={}", src.display());
         let zpath = compress_to(&out_dir, sym, &src);
         codegen.push_str(&format!(
-            "pub static {sym}: &[u8] = include_bytes!(\"{}\");\n",
-            zpath.display()
+            "pub static {sym}: &[u8] = include_bytes!({});\n",
+            rust_string_literal(&zpath)
         ));
     }
     for (sym, path) in &fonts {
         let zpath = compress_to(&out_dir, sym, path);
         codegen.push_str(&format!(
-            "pub static {sym}: &[u8] = include_bytes!(\"{}\");\n",
-            zpath.display()
+            "pub static {sym}: &[u8] = include_bytes!({});\n",
+            rust_string_literal(&zpath)
         ));
     }
     let translate_z = compress_bytes_to(&out_dir, "TRANSLATE_JSON_Z", &fs::read(&translate_src).unwrap());
@@ -75,12 +75,12 @@ fn main() {
     println!("cargo:rerun-if-changed={}", sjis_src.display());
     let sjis_z = compress_to(&out_dir, "SJIS_EXT_Z", &sjis_src);
     codegen.push_str(&format!(
-        "pub static SJIS_EXT_Z: &[u8] = include_bytes!(\"{}\");\n",
-        sjis_z.display()
+        "pub static SJIS_EXT_Z: &[u8] = include_bytes!({});\n",
+        rust_string_literal(&sjis_z)
     ));
     codegen.push_str(&format!(
-        "pub static TRANSLATE_JSON_Z: &[u8] = include_bytes!(\"{}\");\n",
-        translate_z.display()
+        "pub static TRANSLATE_JSON_Z: &[u8] = include_bytes!({});\n",
+        rust_string_literal(&translate_z)
     ));
 
     let assets_root = root.join("localization/assets");
@@ -94,7 +94,10 @@ fn main() {
             continue;
         }
         let zpath = compress_to(&out_dir, &format!("asset_{}", assets_hash(rel)), path);
-        codegen.push_str(&format!("    ({rel:?}, include_bytes!(\"{}\")),\n", zpath.display()));
+        codegen.push_str(&format!(
+            "    ({rel:?}, include_bytes!({})),\n",
+            rust_string_literal(&zpath)
+        ));
     }
     codegen.push_str("];\n");
 
@@ -109,11 +112,18 @@ fn main() {
             continue;
         }
         let zpath = compress_to(&out_dir, &format!("sub_{}", assets_hash(rel)), path);
-        codegen.push_str(&format!("    ({rel:?}, include_bytes!(\"{}\")),\n", zpath.display()));
+        codegen.push_str(&format!(
+            "    ({rel:?}, include_bytes!({})),\n",
+            rust_string_literal(&zpath)
+        ));
     }
     codegen.push_str("];\n");
 
     fs::write(out_dir.join("embedded_assets.rs"), codegen).expect("write embedded_assets.rs");
+}
+
+fn rust_string_literal(path: impl AsRef<Path>) -> String {
+    format!("{:?}", path.as_ref().to_string_lossy().replace('\\', "/"))
 }
 
 fn assets_hash(s: &str) -> u64 {

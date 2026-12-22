@@ -54,8 +54,8 @@ fn main() {
     for (sym, path) in &fonts {
         let zpath = compress_to(&out_dir, sym, path);
         codegen.push_str(&format!(
-            "pub static {sym}: &[u8] = include_bytes!(\"{}\");\n",
-            zpath.display()
+            "pub static {sym}: &[u8] = include_bytes!({});\n",
+            rust_string_literal(&zpath)
         ));
     }
     let translate_z = compress_bytes_to(&out_dir, "TRANSLATE_JSON_Z", &fs::read(&translate_src).unwrap());
@@ -63,12 +63,12 @@ fn main() {
     println!("cargo:rerun-if-changed={}", sjis_src.display());
     let sjis_z = compress_to(&out_dir, "SJIS_EXT_Z", &sjis_src);
     codegen.push_str(&format!(
-        "pub static SJIS_EXT_Z: &[u8] = include_bytes!(\"{}\");\n",
-        sjis_z.display()
+        "pub static SJIS_EXT_Z: &[u8] = include_bytes!({});\n",
+        rust_string_literal(&sjis_z)
     ));
     codegen.push_str(&format!(
-        "pub static TRANSLATE_JSON_Z: &[u8] = include_bytes!(\"{}\");\n",
-        translate_z.display()
+        "pub static TRANSLATE_JSON_Z: &[u8] = include_bytes!({});\n",
+        rust_string_literal(&translate_z)
     ));
     for (sym, rel) in [
         ("POINTER_NORMAL_Z", "localization/assets/pointers/pointer.png"),
@@ -78,8 +78,8 @@ fn main() {
         println!("cargo:rerun-if-changed={}", path.display());
         let z = compress_to(&out_dir, sym, &path);
         codegen.push_str(&format!(
-            "pub static {sym}: &[u8] = include_bytes!(\"{}\");\n",
-            z.display()
+            "pub static {sym}: &[u8] = include_bytes!({});\n",
+            rust_string_literal(&z)
         ));
     }
 
@@ -93,7 +93,10 @@ fn main() {
         if !rel.to_ascii_lowercase().ends_with(".png") || rel.starts_with("pointers/") {
             continue;
         }
-        codegen.push_str(&format!("    ({rel:?}, include_bytes!(\"{}\")),\n", path.display()));
+        codegen.push_str(&format!(
+            "    ({rel:?}, include_bytes!({})),\n",
+            rust_string_literal(path)
+        ));
     }
     codegen.push_str("];\n");
 
@@ -108,7 +111,10 @@ fn main() {
             continue;
         }
         let zpath = compress_to(&out_dir, &format!("sub_{}", assets_hash(rel)), path);
-        codegen.push_str(&format!("    ({rel:?}, include_bytes!(\"{}\")),\n", zpath.display()));
+        codegen.push_str(&format!(
+            "    ({rel:?}, include_bytes!({})),\n",
+            rust_string_literal(&zpath)
+        ));
     }
     codegen.push_str("];\n");
 
@@ -118,8 +124,8 @@ fn main() {
             println!("cargo:rerun-if-changed={}", path.display());
             let z = compress_to(&out_dir, sym, &path);
             codegen.push_str(&format!(
-                "pub static {sym}: &[u8] = include_bytes!(\"{}\");\n",
-                z.display()
+                "pub static {sym}: &[u8] = include_bytes!({});\n",
+                rust_string_literal(&z)
             ));
         } else {
             codegen.push_str(&format!("pub static {sym}: &[u8] = &[];\n"));
@@ -130,8 +136,8 @@ fn main() {
     println!("cargo:rerun-if-changed={}", icon_src.display());
     let icon_z = compress_to(&out_dir, "ICON_JPG_Z", &icon_src);
     codegen.push_str(&format!(
-        "pub static ICON_JPG_Z: &[u8] = include_bytes!(\"{}\");\n",
-        icon_z.display()
+        "pub static ICON_JPG_Z: &[u8] = include_bytes!({});\n",
+        rust_string_literal(&icon_z)
     ));
 
     let dxil_dir = root.join("target/windows-build/dxil");
@@ -149,7 +155,10 @@ fn main() {
             stamp_hash = stamp_hash.wrapping_mul(0x100000001b3);
         }
         let zpath = compress_to(&out_dir, &format!("dxil_{}", assets_hash(rel)), path);
-        codegen.push_str(&format!("    ({rel:?}, include_bytes!(\"{}\")),\n", zpath.display()));
+        codegen.push_str(&format!(
+            "    ({rel:?}, include_bytes!({})),\n",
+            rust_string_literal(&zpath)
+        ));
     }
     codegen.push_str("];\n");
     codegen.push_str(&format!(
@@ -160,6 +169,10 @@ fn main() {
     fs::write(out_dir.join("embedded_assets.rs"), codegen).expect("write embedded_assets.rs");
     build_av_link_stubs();
     build_native_helpers();
+}
+
+fn rust_string_literal(path: impl AsRef<Path>) -> String {
+    format!("{:?}", path.as_ref().to_string_lossy().replace('\\', "/"))
 }
 
 fn assets_hash(s: &str) -> u64 {

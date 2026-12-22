@@ -16,7 +16,7 @@ MANIFESTS=(
 HOST_OS=$(uname -s)
 
 clippy_root() {
-  cargo clippy --workspace --all-targets --locked -- -D warnings
+  cargo clippy --workspace --all-targets --locked "$@" -- -D warnings
 }
 
 clippy_yu_render_matrix() {
@@ -26,13 +26,13 @@ clippy_yu_render_matrix() {
 }
 
 clippy_macos() {
-  cargo clippy --manifest-path macos/Cargo.toml --all-targets --locked -- -D warnings
+  cargo clippy --manifest-path macos/Cargo.toml --all-targets --locked "$@" -- -D warnings
 }
 
 clippy_windows() {
   cargo clippy --manifest-path windows/Cargo.toml --all-targets --locked \
     --config 'target.x86_64-pc-windows-msvc.freetype.rustc-link-lib=["freetype"]' \
-    -- -D warnings
+    "$@" -- -D warnings
 }
 
 mode=${1:-all}
@@ -47,22 +47,26 @@ case "$mode" in
     awk -f tools/check_use_blank.awk $files
     ;;
   clippy-root)
-    clippy_root
+    shift
+    clippy_root "$@"
     clippy_yu_render_matrix
     ;;
   clippy-local)
-    clippy_root
+    shift
+    clippy_root "$@"
     if [[ "$HOST_OS" == "Darwin" ]]; then
-      clippy_macos
+      clippy_macos "$@"
     elif [[ "$HOST_OS" == "MINGW"* || "$HOST_OS" == "MSYS"* || "$HOST_OS" == "CYGWIN"* ]]; then
-      clippy_windows
+      clippy_windows "$@"
     fi
     ;;
   clippy-macos)
-    clippy_macos
+    shift
+    clippy_macos "$@"
     ;;
   clippy-windows)
-    clippy_windows
+    shift
+    clippy_windows "$@"
     ;;
   all)
     "$0" fmt
