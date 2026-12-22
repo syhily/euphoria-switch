@@ -31,7 +31,11 @@
       "-L/opt/devkitpro/libnx/lib",
       "-Wl,--allow-multiple-definition",
       "-Wl,--wrap=pthread_create",
-      "-Wl,--wrap=svcBreak"
+      "-Wl,--wrap=svcBreak",
+      "-Wl,-u,__wrap_pthread_create",
+      "-Wl,-u,__wrap_svcBreak",
+      "-Wl,-u,getrandom",
+      "-Wl,-u,sysconf"
     ]
   },
   "late-link-args": {

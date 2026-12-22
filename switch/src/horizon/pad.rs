@@ -1,15 +1,17 @@
 use crate::gamepad::HidAnalogStickState;
 use crate::gamepad::axis_events;
 use crate::gamepad::button_transitions;
-use crate::horizon::focus::FocusMonitor;
+use crate::horizon::focus::FocusStateMachine;
 use crate::horizon::touch::TouchScreen;
 
+#[cfg(target_os = "horizon")]
 const HID_NPAD_STYLE_SET_STANDARD: u32 = 0x1f;
+#[cfg(target_os = "horizon")]
 const PAD_ANY_SINGLE_PLAYER_MASK: u64 = (1u64 << 0) | (1u64 << 32);
 
 #[repr(C)]
 #[derive(Clone, Copy, Default)]
-pub(crate) struct PadState {
+pub struct PadState {
     pub id_mask: u8,
     pub active_id_mask: u8,
     pub read_handheld: bool,
@@ -26,48 +28,33 @@ const _: () = assert!(core::mem::size_of::<PadState>() == 56);
 const _: () = assert!(core::mem::offset_of!(PadState, buttons_cur) == 16);
 const _: () = assert!(core::mem::offset_of!(PadState, sticks) == 32);
 
-#[link(name = "nx")]
-unsafe extern "C" {
-    fn padConfigureInput(max_players: u32, style_set: u32);
-    fn padInitializeWithMask(pad: *mut PadState, mask: u64);
-    fn padUpdate(pad: *mut PadState);
-    fn appletMainLoop() -> bool;
+pub trait PadIo {
+    fn update(&mut self, state: &mut PadState);
 }
 
-pub(crate) struct PadInput {
-    pad: PadState,
+pub struct PadInput {
+    pub(crate) state: PadState,
+    io: Box<dyn PadIo>,
 }
 
 impl PadInput {
-    pub(crate) fn new() -> Self {
-        let mut pad = PadState::default();
-        unsafe {
-            // SAFETY: matches the original C host configuration: single player, standard controller style.
-            padConfigureInput(1, HID_NPAD_STYLE_SET_STANDARD);
-            padInitializeWithMask(&mut pad, PAD_ANY_SINGLE_PLAYER_MASK);
+    pub fn with_io(io: Box<dyn PadIo>) -> Self {
+        Self {
+            state: PadState::default(),
+            io,
         }
-        Self { pad }
     }
 
-    pub(crate) fn update(&mut self) -> InputFrame {
-        unsafe {
-            // SAFETY: pad is initialized via padInitializeWithMask and owned by self.
-            padUpdate(&mut self.pad);
-        }
-        InputFrame {
-            buttons: button_transitions(self.pad.buttons_cur, self.pad.buttons_old),
-            axes: axis_events(&self.pad.sticks),
+    pub fn update(&mut self) -> PadFrame {
+        self.io.update(&mut self.state);
+        PadFrame {
+            buttons: button_transitions(self.state.buttons_cur, self.state.buttons_old),
+            axes: axis_events(&self.state.sticks),
         }
     }
 }
 
-impl Default for PadInput {
-    fn default() -> Self {
-        Self::new()
-    }
-}
-
-pub(crate) struct InputFrame {
+pub struct PadFrame {
     pub buttons: Vec<(u8, bool)>,
     pub axes: Vec<(u8, f32)>,
 }
@@ -83,26 +70,43 @@ pub struct InputSnapshot {
 pub struct InputDevices {
     touch: TouchScreen,
     pad: PadInput,
-    focus: FocusMonitor,
+    focus: FocusStateMachine,
+    #[cfg(target_os = "horizon")]
+    focus_monitor: crate::horizon::focus::FocusMonitor,
+    platform_poll: Box<dyn FnMut() -> bool>,
 }
 
 impl InputDevices {
-    pub fn new() -> Self {
+    pub fn with_parts(
+        touch: TouchScreen,
+        pad: PadInput,
+        initial_focused: bool,
+        applet_main_loop: impl FnMut() -> bool + 'static,
+    ) -> Self {
         Self {
-            touch: TouchScreen::new(),
-            pad: PadInput::new(),
-            focus: FocusMonitor::new(),
+            touch,
+            pad,
+            focus: FocusStateMachine::new(initial_focused),
+            #[cfg(target_os = "horizon")]
+            focus_monitor: crate::horizon::focus::FocusMonitor::new(),
+            platform_poll: Box::new(applet_main_loop),
         }
     }
 
+    pub fn focus_machine(&self) -> &FocusStateMachine {
+        &self.focus
+    }
+
     pub fn poll(&mut self) -> InputSnapshot {
-        let quit = !unsafe {
-            // SAFETY: polls libnx applet message loop once per frame; safe on the main thread.
-            appletMainLoop()
-        };
-        let focused = self.focus.is_focused();
-        if !focused {
-            self.pad.pad.buttons_old = 0;
+        #[cfg(target_os = "horizon")]
+        self.focus.set_focused(self.focus_monitor.is_focused());
+        let quit = !(self.platform_poll)();
+        self.poll_with(quit)
+    }
+
+    pub fn poll_with(&mut self, quit: bool) -> InputSnapshot {
+        if !self.focus.is_focused() {
+            self.pad.state.buttons_old = self.pad.state.buttons_cur;
             return InputSnapshot {
                 buttons: Vec::new(),
                 axes: Vec::new(),
@@ -122,8 +126,62 @@ impl InputDevices {
     }
 }
 
-impl Default for InputDevices {
-    fn default() -> Self {
-        Self::new()
+#[cfg(target_os = "horizon")]
+mod platform {
+    use crate::horizon::pad::HID_NPAD_STYLE_SET_STANDARD;
+    use crate::horizon::pad::PAD_ANY_SINGLE_PLAYER_MASK;
+    use crate::horizon::pad::PadInput;
+    use crate::horizon::pad::PadIo;
+    use crate::horizon::pad::PadState;
+    use crate::horizon::touch::TouchScreen;
+
+    #[link(name = "nx")]
+    unsafe extern "C" {
+        fn padConfigureInput(max_players: u32, style_set: u32);
+        fn padInitializeWithMask(pad: *mut PadState, mask: u64);
+        fn padUpdate(pad: *mut PadState);
+        fn appletMainLoop() -> bool;
+    }
+
+    pub struct LibnxPadIo;
+
+    impl PadIo for LibnxPadIo {
+        fn update(&mut self, state: &mut PadState) {
+            // SAFETY: state is a live PadState initialized via padInitializeWithMask.
+            unsafe { padUpdate(state) };
+        }
+    }
+
+    impl crate::horizon::pad::InputDevices {
+        pub fn new() -> Self {
+            let mut pad = PadState::default();
+            // SAFETY: matches the original C host configuration: single player, standard controller style.
+            unsafe {
+                padConfigureInput(1, HID_NPAD_STYLE_SET_STANDARD);
+                padInitializeWithMask(&mut pad, PAD_ANY_SINGLE_PLAYER_MASK);
+            }
+            Self {
+                touch: TouchScreen::new(),
+                pad: PadInput {
+                    state: pad,
+                    io: Box::new(LibnxPadIo),
+                },
+                focus: crate::horizon::focus::FocusStateMachine::new(true),
+                focus_monitor: crate::horizon::focus::FocusMonitor::new(),
+                platform_poll: Box::new(|| unsafe {
+                    // SAFETY: polls libnx applet message loop once per frame; safe on the main thread.
+                    appletMainLoop()
+                }),
+            }
+        }
+    }
+
+    impl Default for crate::horizon::pad::InputDevices {
+        fn default() -> Self {
+            Self::new()
+        }
     }
 }
+
+#[cfg(target_os = "horizon")]
+pub use platform::LibnxPadIo;

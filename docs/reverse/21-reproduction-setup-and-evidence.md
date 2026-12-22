@@ -308,9 +308,9 @@ by script name or by assuming `--check` means read-only:
      `run_vm_scenario_task_loop_oracle.py`, `run_vm_scenario_prefix_oracle.py`) which write to their
      `.work`/explicit output paths.
 
-Cross-oracle scripts `mutation_audit.py`, `verify_smt_equivalence.py`, `independent_recompute.py`, and
-`audit_wine_image.py` write results under gitignored `reverse/.work/` by default and write
-`reverse/claims/` only with `--write-claims`. `plan_rust_evidence_bindings.py` writes its preview test to
+Cross-oracle scripts `mutation_audit.py`, `verify_smt_equivalence.py`, and `independent_recompute.py`
+write results under gitignored `reverse/.work/` by default and write `reverse/claims/` only with
+`--write-claims`. `plan_rust_evidence_bindings.py` writes its preview test to
 `--preview-dir` (default `reverse/.work/rust_binding_preview/evidence_plan_bindings.rs`) even in `--check`
 mode — so `--check` leaves `claims/`, `crates/`, and `reverse/evidence/` untouched, while creating that
 preview directory under `.work/`. `plan_rust_evidence_bindings.py` writes `reverse/claims/` with

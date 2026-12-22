@@ -82,6 +82,9 @@ Notes on specific buttons:
 - **Plus (`HostAction::Config`)**:
   - Title screen (`scenario_start.txt` running): calls `es.IDSubTask` label `ES.TITLE.BTN.CONFIG.ON`, which
     runs `es.S.GOSUB.OVER "ES.CONFIG"`. Verified on local game data: settings open (`config_visible` true).
+    While `scenario_start.txt` is running and settings are not open, the gameplay-only host actions X
+    (`SaveMenu`), Y (`LoadMenu`), R (`QuickSave`), and ZL (`QuickLoad`) are suppressed so they do not jump
+    `es.IDSubTask` into `es_gamemain.yst` labels from the title screen.
   - In-game (`scenario_start.txt` not running): calls `es.IDBtnTask` label `ES.GAMEMAIN.BTN.MENU.ON`, which
     calls `ES.SCENARIO.SS` and `es.S.GOSUB "ES.MENU"` and opens the right-side System Menu (`環境設定` /
     `タイトルに戻る` / `ゲームを終了する` / `ゲームに戻る`).
@@ -149,8 +152,10 @@ These use the game's own keyboard/button hotkeys (verified in `es_gamemain.yst` 
 
 ## Sticks, D-pad, and pointer movement
 
-- **Left stick** (`self.pad.sticks[0]` inside `PadInput::update` in `pad.rs`): emits axis `(5, x)` (computed in `gamepad.rs` `axis_events`) and
-  `(6, -y)` in `InputSnapshot.axes` (dispatched by `Display` as kind `5` and kind `6` axis events).
+- **Left stick** (`self.pad.sticks[0]` inside `PadInput::update` in `pad.rs`): emits axis `(5, x)`
+  (computed in `gamepad.rs` `axis_events`) and
+  `(6, -y)` in `InputSnapshot.axes` (dispatched by `DisplayFlow::apply_snapshot` as kind `5` and kind `6` axis events;
+  `DisplayFlow` is the platform-independent logic used by the Horizon `Display` shell).
   libnx reports positive stick Y upward; SDL's Switch backend negates stick Y for `LeftY`/`RightY`, and
   `pad.rs` applies the same negation so screen Y (downward positive) moves in the expected direction:
   pushing the left stick up makes `pointer_stick.1 < 0` and moves the cursor up. Values with
@@ -263,9 +268,34 @@ stays at the same script/PC over 120 frames; holding `KEY_CTRL` for 180 frames k
 which would also gate `KEY_CTRL` because its engine source is `Keyboard` (`source_of_code` in
 `crates/yu-model/src/input/settings.rs`); in normal story scenes `keyboard` is enabled (`true`).
 
-## Text input
+## Text input and engine dialogs
 
-The Switch host currently handles text-field input through its controller/pointer and script paths only:
-the Switch host (`switch/`) does not call libnx `swkbd`, and there is no SDL text-input event path on Horizon.
+Script `DIALOG` commands enqueue `DialogRequest` entries on `Engine::pending_dialogs()`. The Switch host
+drains them at the start of each main-loop iteration in `handle_engine_dialogs` (`switch/src/app.rs`)
+through `decide_dialog_answer` (`switch/src/dialogs.rs`, tested with mock `KeyboardProvider`
+implementations in `switch/tests/modules_coverage.rs` and `switch/tests/regression_fixes.rs`):
+
+- Non-input requests (`input == false`) are answered immediately with the clamped `default_button` so
+  scripts never block waiting for a desktop message box.
+- Text-input requests (`input == true`) launch the libnx software keyboard via `swkbdShow` (pure Rust
+  FFI in `switch/src/horizon/swkbd.rs` over the `SwkbdConfig` layout in
+  `switch/src/horizon/swkbd_abi.rs`), pre-filled with `default_input`
+  decoded through the script codec/tunnel, with `stringLenMax` bounded by `input_limit` (default 64, max
+  500) and newline input disabled. The keyboard supports touch and controller navigation natively. On
+  confirmation the entered UTF-8 text is re-encoded to the request's `request.codec` (falling back to
+  `encode_lossy` for unmappable characters) and passed to `Engine::answer_dialog` with button `1`. On
+  cancel (any non-`R_SUCCEEDED` result from `swkbdShow`, such as cancel code `0x5d59`) it answers with
+  button `cancel_button` (the last button when more than one exists, otherwise the clamped
+  `default_button`) and the original `default_input`
+  bytes so `requires_text` dialog contracts are respected and the bound string variable keeps its prior
+  value.
+- `swkbd::run_keyboard` (`SwkbdApi` trait, injectable on hosts) encapsulates the create/configure/show/close
+  sequence and is exercised with mock `SwkbdApi` implementations in `switch/tests/horizon_flow.rs`.
+- `switch/src/horizon/swkbd_abi.rs` defines `SwkbdConfig` and its nested libnx `swkbd.h` structs with compile-time
+  `size_of`/`align_of`/`offset_of` assertions; `swkbdConfigSetStringLenMax` and
+  `swkbdConfigSetReturnButtonFlag` (`static inline` in C) are set through those Rust fields, while the
+  non-inline libnx entry points (`swkbdCreate`, `swkbdConfigMakePresetDefault`, `swkbdConfigSetHeaderText`,
+  `swkbdConfigSetGuideText`, `swkbdConfigSetInitialText`, `swkbdShow`, `swkbdClose`) are linked from
+  `libnx.a` via `unsafe extern "C"`. No C source file is built; there is no SDL text-input path on Horizon.
 
 [emergency-ref]: reverse/15-port-contracts-and-emergency-screen.md#131-emergency-camouflage-screen-verified-script-flow-and-port-mapping-c-p

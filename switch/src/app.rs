@@ -1,5 +1,4 @@
 use std::path::Path;
-use std::time::Duration;
 use std::time::Instant;
 
 use yu_engine::engine::Engine;
@@ -10,6 +9,9 @@ use crate::SWITCH_DATA_ROOT;
 use crate::SWITCH_LEGACY_SAVE_ROOT;
 use crate::SWITCH_ROMFS_DATA_ROOT;
 use crate::SWITCH_SAVE_ROOT;
+use crate::app_flow::AppLoop;
+use crate::app_flow::FramePace;
+use crate::app_flow::LoopAction;
 use crate::audio::Audio;
 use crate::display::Display;
 use crate::gpu;
@@ -71,32 +73,33 @@ pub fn run() -> Result<(), String> {
         (SWITCH_DATA_ROOT, mounted.then_some(Path::new(SWITCH_ROMFS_DATA_ROOT)))
     };
     let mut display = Display::new(1024, 768)?;
+    log::info!("display and input initialized; opening GPU context");
     let context = gpu::context()?;
     let mut presenter = GpuPresenter::new(&context)?;
 
     let mut engine = create_switch_engine(Path::new(data_root), Path::new(save_root), patch_root, &context)?;
+    log::info!("engine created and entering main loop");
     let audio = Audio::new(&display.sdl().audio()?)?;
     engine.attach_audio(Box::new(audio));
-    let frame_interval = Duration::from_secs_f64(1.0 / 60.0);
-    let mut next_frame = Instant::now();
     let started = Instant::now();
+    let mut app_loop = AppLoop::new(started);
     let mut visibility = PointerVisibility::new(display.cursor_position());
     while !display.quit_requested() && !engine.lifecycle().is_terminal() {
         enable_emergency_escape(&mut engine);
+        crate::dialogs::handle_engine_dialogs_with(&mut engine, &mut crate::dialogs::SwitchKeyboard);
         display.poll_events(&mut engine);
-        if engine.lifecycle().is_terminal() || display.quit_requested() {
-            break;
-        }
-        if display.suspended() {
-            if !engine.is_suspended() {
-                engine.set_host_suspended(true);
+        match app_loop.pre_tick(
+            &mut engine,
+            display.suspended(),
+            display.quit_requested(),
+            Instant::now(),
+        ) {
+            LoopAction::Break => break,
+            LoopAction::Sleep(duration) => {
+                std::thread::sleep(duration);
+                continue;
             }
-            std::thread::sleep(Duration::from_millis(50));
-            continue;
-        }
-        if engine.is_suspended() {
-            engine.set_host_suspended(false);
-            next_frame = Instant::now();
+            LoopAction::Tick => {}
         }
 
         let frame = engine.tick_realtime().map_err(|error| error.to_string())?;
@@ -108,20 +111,13 @@ pub fn run() -> Result<(), String> {
             |code| engine.input_counter(i64::from(code)).unwrap_or(0),
             started.elapsed().as_millis() as u64,
         );
-        if frame.report.rendered || presenter.needs_resize() {
-            let hand = yu_host::cursor::pointer_hand(engine.input_settings(), engine.last_frame(), cursor);
-            presenter.present(&context, &engine, cursor, hand, visible)?;
+        let hand = yu_host::cursor::pointer_hand(engine.input_settings(), engine.last_frame(), cursor);
+        if let Err(error) = presenter.present(&context, &engine, cursor, hand, visible) {
+            log::warn!("present failed: {error}");
         }
-        if presenter.requires_frame_pacing() {
-            next_frame += frame_interval;
-            let now = Instant::now();
-            if next_frame > now {
-                std::thread::sleep(next_frame - now);
-            } else {
-                next_frame = now;
-            }
-        } else {
-            std::thread::yield_now();
+        match app_loop.pace_after_present(presenter.requires_frame_pacing(), Instant::now()) {
+            FramePace::Sleep(duration) => std::thread::sleep(duration),
+            FramePace::Yield => std::thread::yield_now(),
         }
     }
     Ok(())

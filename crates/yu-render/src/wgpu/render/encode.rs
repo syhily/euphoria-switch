@@ -21,7 +21,9 @@ impl WgpuRenderer {
         plan: &passes::FramePlan,
         encoder: &mut wgpu::CommandEncoder,
     ) -> Result<u64, Diag> {
-        self.exact_composer.begin_frame();
+        if let Some(composer) = &self.exact_composer {
+            composer.begin_frame();
+        }
         let mut draw_calls = 0u64;
         for pass in &plan.passes {
             draw_calls += self.encode_planned_pass(plan, pass, encoder)?;

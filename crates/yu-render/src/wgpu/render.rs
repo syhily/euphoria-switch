@@ -81,6 +81,7 @@ impl WgpuRenderer {
                 pipelines: &mut self.pipelines,
                 targets: &mut self.targets,
                 surfaces: &mut self.surfaces,
+                exact_compute: self.tuning.exact_compute,
             },
             &mut prepared,
         )?;

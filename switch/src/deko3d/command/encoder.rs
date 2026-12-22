@@ -149,6 +149,8 @@ impl hal::CommandEncoder for CommandEncoder {
         self.commands = 0;
         self.entries = 0;
         self.barrier_pending = false;
+        self.empty = true;
+        self.state = DrawState::default();
     }
     unsafe fn end_encoding(&mut self) -> DeviceResult<CommandBuffer> {
         if self.barrier_pending {

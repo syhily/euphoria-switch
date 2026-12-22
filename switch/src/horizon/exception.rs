@@ -213,17 +213,9 @@ pub(super) unsafe extern "C" fn __libnx_exception_handler(dump: *const ThreadExc
     let d: &ThreadExceptionDump = unsafe { dump.as_ref().unwrap_or(&empty) };
     buf.push_str("fatal cpu exception\nerror_desc=");
     buf.push_hex(u64::from(d.error_desc));
-    let kind = match d.error_desc {
-        0x100 => " (instruction_abort)\n",
-        0x101 => " (instruction_abort_other)\n",
-        0x102 => " (misaligned_pc)\n",
-        0x103 => " (misaligned_sp)\n",
-        0x104 => " (uncategorized_trap)\n",
-        0x106 => " (data_abort)\n",
-        0x301 => " (bad_svc)\n",
-        _ => " (unknown)\n",
-    };
-    buf.push_str(kind);
+    buf.push_str(" (");
+    buf.push_str(crate::exception_kind_label(d.error_desc));
+    buf.push_str(")\n");
     buf.push_str("pc=");
     buf.push_hex(d.pc);
     buf.push_str("\nlr=");

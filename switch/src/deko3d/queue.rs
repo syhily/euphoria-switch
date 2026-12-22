@@ -12,6 +12,7 @@ use crate::deko3d::ffi::DkFence;
 use crate::deko3d::ffi::DkResult;
 use crate::deko3d::ffi::dkFenceWait;
 use crate::deko3d::ffi::dkQueueFlush;
+use crate::deko3d::ffi::dkQueueIsInErrorState;
 use crate::deko3d::ffi::dkQueuePresentImage;
 use crate::deko3d::ffi::dkQueueSignalFence;
 use crate::deko3d::ffi::dkQueueSubmitCommands;
@@ -23,6 +24,9 @@ use crate::deko3d::shared::Shared;
 use crate::deko3d::stats;
 use crate::deko3d::surface::Surface;
 use crate::deko3d::texture::Texture;
+
+const BUDGET_FENCE_WAIT_ROUNDS: u32 = 8;
+const BUDGET_FENCE_WAIT_NS: i64 = 2_000_000;
 
 // External constraint: wgpu-hal trait signatures include parameters that deko3d does not consume.
 #[allow(unused_variables)]
@@ -36,17 +40,31 @@ impl hal::Queue for Queue {
         (fence, fence_value): (&Fence, hal::FenceValue),
     ) -> DeviceResult<()> {
         let queue = self.shared.queue;
+        if unsafe { dkQueueIsInErrorState(queue) } {
+            return Err(hal::DeviceError::Lost);
+        }
         let mut q = self.shared.lock_queue();
         let started = stats::ticks();
         q.reclaim();
 
         for cb in command_buffers {
             for &(list, entries) in &cb.lists {
-                if q.exceeds_budget(entries, FLUSH_ENTRIES, RING_BUDGET) {
-                    unsafe { dkQueueWaitIdle(queue) };
-                    q.idle();
-                    stats::RING_WAITS.fetch_add(1, core::sync::atomic::Ordering::Relaxed);
+                let mut rounds = 0u32;
+                while q.exceeds_budget(entries, FLUSH_ENTRIES, RING_BUDGET) {
+                    if rounds < BUDGET_FENCE_WAIT_ROUNDS {
+                        rounds += 1;
+                        q.reclaim_blocking(BUDGET_FENCE_WAIT_NS);
+                        if unsafe { dkQueueIsInErrorState(queue) } {
+                            q.idle();
+                            return Err(hal::DeviceError::Lost);
+                        }
+                    } else {
+                        unsafe { dkQueueWaitIdle(queue) };
+                        q.idle();
+                        break;
+                    }
                 }
+                stats::RING_WAITS.fetch_add(rounds.into(), core::sync::atomic::Ordering::Relaxed);
                 q.add(entries);
                 unsafe { dkQueueSubmitCommands(queue, list) };
             }
@@ -82,10 +100,19 @@ impl hal::Queue for Queue {
         let mut guard = surface.swapchain.lock();
         let c = guard.as_mut().ok_or(hal::SurfaceError::Outdated)?;
         let slot = texture.slot.ok_or(hal::SurfaceError::Other("not a surface texture"))?;
-        {
+        let previous = {
             let mut q = c._shared.lock_queue();
             q.add(FLUSH_ENTRIES);
             unsafe { dkQueuePresentImage(c.queue, c.dk, slot) };
+            q.add(FLUSH_ENTRIES);
+            let mut done = Box::new(unsafe { core::mem::zeroed::<DkFence>() });
+            unsafe { dkQueueSignalFence(c.queue, &mut *done, true) };
+            c.last_frame.replace(done)
+        };
+        if let Some(mut before) = previous {
+            let started = stats::ticks();
+            unsafe { dkFenceWait(&mut *before, -1) };
+            stats::FRAME_WAIT_TICKS.fetch_add(stats::ticks() - started, core::sync::atomic::Ordering::Relaxed);
         }
         let mut acquired_slot = surface.acquired_slot.lock();
         if acquired_slot.as_ref() == Some(&slot) {

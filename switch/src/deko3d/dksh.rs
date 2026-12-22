@@ -94,13 +94,13 @@ pub fn parse_dksh(bytes: &[u8]) -> Result<DkshLayout, DkshError> {
 }
 
 pub fn aligned_code_offset(used: u32) -> u32 {
-    align_up(u64::from(used), u64::from(DK_SHADER_CODE_ALIGNMENT)) as u32
+    u32::try_from(align_up(u64::from(used), u64::from(DK_SHADER_CODE_ALIGNMENT))).unwrap_or(u32::MAX)
 }
 
 pub fn code_fits_in_budget(used: u32, code_size: u32) -> bool {
-    let offset = u64::from(aligned_code_offset(used));
+    let aligned = align_up(u64::from(used), u64::from(DK_SHADER_CODE_ALIGNMENT));
     let limit = u64::from(CODE_MEMORY_SIZE - DK_SHADER_CODE_UNUSABLE_SIZE);
-    offset + u64::from(code_size) <= limit
+    aligned.saturating_add(u64::from(code_size)) <= limit
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

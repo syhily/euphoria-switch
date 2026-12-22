@@ -44,6 +44,7 @@ pub(crate) struct Planner<'a> {
     pub(crate) dst_width: u32,
     pub(crate) dst_height: u32,
     pub(crate) counted: bool,
+    pub(crate) exact_compute: bool,
 }
 
 impl Planner<'_> {

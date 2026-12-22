@@ -269,8 +269,16 @@ fn looks_like_data_root(dir: &Path) -> bool {
 }
 
 fn open_ypf(path: &Path, checksum_policy: ChecksumPolicy) -> Result<YpfSource, Failure> {
-    YpfSource::open_with_policy(path, CODEC, checksum_policy)
-        .map_err(|d| Failure::runtime(format!("failed to open {}: {d}", path.display())))
+    let started = std::time::Instant::now();
+    let source = YpfSource::open_with_policy(path, CODEC, checksum_policy)
+        .map_err(|d| Failure::runtime(format!("failed to open {}: {d}", path.display())))?;
+    log::info!(
+        target: "yu-cli::engine",
+        "startup: open ypf {} took {:.1}ms",
+        path.file_name().map_or_else(|| path.display().to_string(), |n| n.to_string_lossy().into_owned()),
+        started.elapsed().as_secs_f64() * 1000.0
+    );
+    Ok(source)
 }
 
 pub fn json_escape(value: &str) -> String {

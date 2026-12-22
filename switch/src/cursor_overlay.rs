@@ -9,8 +9,20 @@ pub struct CursorGeometry {
     pub hotspot: (f32, f32),
 }
 
+pub const SWITCH_ARROW_BASE_HEIGHT: f32 = 44.0;
+pub const SWITCH_HAND_BASE_HEIGHT: f32 = 48.0;
+
 pub fn pointer_height(output_height: u32, base_height: f32) -> f32 {
-    (output_height as f32 * base_height / 720.0).clamp(20.0, 34.0)
+    (output_height as f32 * base_height / 720.0).clamp(20.0, 56.0)
+}
+
+pub fn cursor_upload_rows_in_bounds(pixel_len: usize, row_bytes: u32, width: u32, height: u32) -> bool {
+    if width == 0 || height == 0 {
+        return false;
+    }
+    let tight_row = u64::from(width) * 4;
+    let row = u64::from(row_bytes);
+    row >= tight_row && row * u64::from(height) <= pixel_len as u64
 }
 
 pub fn overlay_viewport(

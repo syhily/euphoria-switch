@@ -18,6 +18,7 @@ use crate::deko3d::ffi::DK_MEMBLOCK_ALIGNMENT;
 use crate::deko3d::ffi::DkCmdBufMaker;
 use crate::deko3d::ffi::DkColorMask_RGBA;
 use crate::deko3d::ffi::DkColorWriteState;
+use crate::deko3d::ffi::DkFence;
 use crate::deko3d::ffi::DkImage;
 use crate::deko3d::ffi::DkImageFlags_HwCompression;
 use crate::deko3d::ffi::DkImageFlags_UsagePresent;
@@ -188,6 +189,7 @@ impl hal::Surface for Surface {
             images,
             queue: device.shared.queue,
             format: config.format,
+            last_frame: None,
         });
         Ok(())
     }
@@ -266,6 +268,7 @@ pub(crate) struct Swapchain {
     pub(crate) images: Vec<DkImage>,
     pub(crate) queue: DkQueue,
     pub(crate) format: wgt::TextureFormat,
+    pub(crate) last_frame: Option<Box<DkFence>>,
 }
 
 #[derive(Debug)]

@@ -31,6 +31,7 @@ pub(crate) struct FrozenPrepareCaches<'p> {
     pub pipelines: &'p mut PipelineCache,
     pub targets: &'p mut TargetSet,
     pub surfaces: &'p mut LayerSurfaces,
+    pub exact_compute: bool,
 }
 
 type SubCropKey = (u64, u32, u32, u32, u32);
@@ -45,6 +46,7 @@ struct FrozenPreparer<'a, 'w> {
     sources: HashMap<usize, Rc<TexRef>>,
     crops: HashMap<SubCropKey, Rc<TexRef>>,
     preparing: BTreeSet<usize>,
+    exact_compute: bool,
 }
 
 pub(in crate::wgpu) fn prepare_frozen(
@@ -59,6 +61,7 @@ pub(in crate::wgpu) fn prepare_frozen(
         pipelines,
         targets,
         surfaces,
+        exact_compute,
     } = params;
     let materialized = targets.materialized_ids();
     let mut live = live_snapshots(frame, &materialized);
@@ -95,6 +98,7 @@ pub(in crate::wgpu) fn prepare_frozen(
             sources: HashMap::new(),
             crops: HashMap::new(),
             preparing: BTreeSet::new(),
+            exact_compute,
         };
         prep.prepare_frame_snapshots(frame, &live, prepared)?;
     }
@@ -239,6 +243,9 @@ impl FrozenPreparer<'_, '_> {
     }
 
     fn prepare_deferred_asset(&mut self, asset: &yu_gfx::FrozenAsset) -> Result<Option<Rc<TexRef>>, Diag> {
+        if !self.exact_compute {
+            return Ok(None);
+        }
         if let Some(cached) = self.gpu.cached_frozen(asset) {
             return Ok(Some(cached));
         }

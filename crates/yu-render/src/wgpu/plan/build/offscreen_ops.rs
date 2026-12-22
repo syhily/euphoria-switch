@@ -24,6 +24,7 @@ pub(crate) fn plan_offscreen_pass_ops(input: PassOpsInput<'_>) -> Result<(), Dia
         textures,
         vertices,
         views,
+        exact_compute,
     } = input;
     for pass in &frame.passes {
         let PassTarget::Offscreen(id) = &pass.target else {
@@ -62,6 +63,7 @@ pub(crate) fn plan_offscreen_pass_ops(input: PassOpsInput<'_>) -> Result<(), Dia
                 dst_width: width,
                 dst_height: height,
                 counted: true,
+                exact_compute,
             };
             for op in &pass.ops {
                 planner.plan_op(op, &mut planned)?;

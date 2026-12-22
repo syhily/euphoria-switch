@@ -29,41 +29,65 @@ use crate::deko3d::ffi::dkQueueDestroy;
 use crate::deko3d::ffi::dkQueueWaitIdle;
 use crate::deko3d::ffi::dkSamplerDescriptorInitialize;
 use crate::deko3d::ffi::dkShaderInitialize;
+use crate::deko3d::ffi::dkShaderIsValid;
 use crate::deko3d::slots::SlotPool;
 
 #[derive(Debug)]
 pub(crate) struct CodeMemory {
     pub(crate) mem_block: DkMemBlock,
     pub(crate) used: u32,
-    pub(crate) loaded: std::collections::HashMap<String, std::sync::Arc<DkShader>>,
+    pub(crate) queue_scratch_per_warp: u32,
+    pub(crate) loaded: std::collections::HashMap<String, (std::sync::Arc<DkShader>, crate::deko3d::dksh::DkshCost)>,
 }
 
 impl CodeMemory {
-    pub(crate) fn load(&mut self, key: &str, dksh: &[u8]) -> Option<std::sync::Arc<DkShader>> {
-        if let Some(cached) = self.loaded.get(key) {
-            return Some(std::sync::Arc::clone(cached));
+    pub(crate) fn get(&self, key: &str) -> Option<(std::sync::Arc<DkShader>, crate::deko3d::dksh::DkshCost)> {
+        self.loaded.get(key).cloned()
+    }
+
+    pub(crate) fn load(
+        &mut self,
+        key: &str,
+        dksh: &[u8],
+        stage: naga::ShaderStage,
+    ) -> Result<std::sync::Arc<DkShader>, String> {
+        if let Some((cached, _)) = self.loaded.get(key) {
+            return Ok(std::sync::Arc::clone(cached));
         }
-        let layout = match parse_dksh(dksh) {
-            Ok(layout) => layout,
-            Err(error) => {
-                log::error!("deko3d: invalid DKSH ({} bytes): {error}", dksh.len());
-                return None;
+        let layout = parse_dksh(dksh).map_err(|error| {
+            log::error!("deko3d: invalid DKSH ({} bytes): {error}", dksh.len());
+            format!("invalid DKSH {key}: {error}")
+        })?;
+        if stage == naga::ShaderStage::Compute {
+            let scratch = crate::deko3d::dksh::program_cost(&layout, dksh)
+                .map_err(|error| format!("missing compute program cost for {key}: {error}"))?
+                .per_warp_scratch_bytes;
+            if !crate::deko3d::budget::scratch_within_budget(scratch, self.queue_scratch_per_warp) {
+                let message = format!(
+                    "compute shader {key} requires {scratch} bytes scratch per warp, queue budget is {}",
+                    self.queue_scratch_per_warp
+                );
+                log::error!("deko3d: {message}");
+                return Err(message);
             }
-        };
+        }
         let offset = aligned_code_offset(self.used);
         if !code_fits_in_budget(self.used, layout.code_size) {
-            log::error!(
-                "deko3d: shader code memory full ({} bytes needed, {} used)",
-                layout.code_size,
-                self.used
+            let message = format!(
+                "shader code memory full ({} bytes needed, {} used)",
+                layout.code_size, self.used
             );
-            return None;
+            log::error!("deko3d: {message}");
+            return Err(message);
         }
         unsafe {
-            let dst = dkMemBlockGetCpuAddr(self.mem_block).cast::<u8>().add(offset as usize);
+            let base = core::ptr::NonNull::new(dkMemBlockGetCpuAddr(self.mem_block)).ok_or_else(|| {
+                log::error!("deko3d: code memory block has no CPU address");
+                "code memory block has no CPU address".to_string()
+            })?;
             ptr::copy_nonoverlapping(
                 dksh.as_ptr().add(layout.code_offset as usize),
-                dst,
+                base.as_ptr().cast::<u8>().add(offset as usize),
                 layout.code_size as usize,
             );
         }
@@ -71,11 +95,21 @@ impl CodeMemory {
         maker.control = dksh.as_ptr().cast();
         maker.programId = 0;
         let mut shader = DkShader::default();
-        unsafe { dkShaderInitialize(&mut shader, &maker) };
+        unsafe {
+            dkShaderInitialize(&mut shader, &maker);
+        }
+        if !unsafe { dkShaderIsValid(&shader) } {
+            let message = format!("dkShaderInitialize produced an invalid shader for {key}");
+            log::error!("deko3d: {message}");
+            return Err(message);
+        }
+        let cost = crate::deko3d::dksh::program_cost(&layout, dksh)
+            .map_err(|error| format!("missing program cost for {key}: {error}"))?;
         let shader = std::sync::Arc::new(shader);
         self.used = offset + layout.code_size;
-        self.loaded.insert(key.to_string(), std::sync::Arc::clone(&shader));
-        Some(shader)
+        self.loaded
+            .insert(key.to_string(), (std::sync::Arc::clone(&shader), cost));
+        Ok(shader)
     }
 }
 
@@ -90,20 +124,28 @@ pub(crate) struct Descriptors {
 impl Descriptors {
     pub(crate) fn new_image(&mut self, view: &DkImageView, load_store: bool) -> Option<u32> {
         let i = self.free_images.allocate()?;
+        // SAFETY: self.images is an initialized descriptor MemBlock owned by Descriptors.
+        let base = unsafe { dkMemBlockGetCpuAddr(self.images) };
+        if base.is_null() {
+            self.free_images.release(i);
+            return None;
+        }
         unsafe {
-            let d = dkMemBlockGetCpuAddr(self.images)
-                .cast::<DkImageDescriptor>()
-                .add(i as usize);
+            let d = (base as *mut DkImageDescriptor).add(i as usize);
             dkImageDescriptorInitialize(d, view, load_store, false);
         }
         Some(i)
     }
     pub(crate) fn new_sampler(&mut self, m: &DkSampler) -> Option<u32> {
         let i = self.free_samplers.allocate()?;
+        // SAFETY: self.samplers is an initialized descriptor MemBlock owned by Descriptors.
+        let base = unsafe { dkMemBlockGetCpuAddr(self.samplers) };
+        if base.is_null() {
+            self.free_samplers.release(i);
+            return None;
+        }
         unsafe {
-            let d = dkMemBlockGetCpuAddr(self.samplers)
-                .cast::<DkSamplerDescriptor>()
-                .add(i as usize);
+            let d = (base as *mut DkSamplerDescriptor).add(i as usize);
             dkSamplerDescriptorInitialize(d, m);
         }
         Some(i)
@@ -179,17 +221,25 @@ impl QueueState {
         self.ledger.exceeds_budget(incoming_entries, reserve_flush, budget)
     }
 
-    pub(crate) fn reclaim(&mut self) {
+    pub(crate) fn reclaim(&mut self) -> u32 {
+        self.reclaim_blocking(0)
+    }
+
+    pub(crate) fn reclaim_blocking(&mut self, timeout_ns: i64) -> u32 {
+        let mut reclaimed = 0u32;
+        let mut first = true;
         while let Some(front) = self.fence_handles.front_mut() {
-            // SAFETY: front is a live heap-allocated DkFence polled with zero timeout and handle order matches ledger
-            // order.
-            let done = unsafe { dkFenceWait(front.as_mut(), 0) } == DkResult::DkResult_Success;
+            let wait_ns = if first { timeout_ns } else { 0 };
+            first = false;
+            // SAFETY: front is a live heap-allocated DkFence polled and handle order matches ledger order.
+            let done = unsafe { dkFenceWait(front.as_mut(), wait_ns) } == DkResult::DkResult_Success;
             if !done {
                 break;
             }
             self.fence_handles.pop_front();
-            self.ledger.pop_front();
+            reclaimed = reclaimed.saturating_add(self.ledger.pop_front().unwrap_or(0));
         }
+        reclaimed
     }
 
     pub(crate) fn idle(&mut self) {

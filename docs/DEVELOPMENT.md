@@ -33,13 +33,15 @@ clippy and feature matrix) and `cargo test --workspace --tests --profile fast --
 into `target/yu-native.rs`, and runs clippy (`yu-vm`, `yu-model`, `yu-engine`) and `yu-vm` tests with
 `YU_AOT_RS` set.
 
-`--tests` skips doctests but includes both library unit tests (`#[cfg(test)]` modules in `src/`) and
-integration tests (`crates/<crate>/tests/`). Run package tests without `--lib` unless you specifically
-intend to filter to the library target.
+`--tests` skips doctests and runs the package test targets, including every integration test under
+`crates/<crate>/tests/` (plus the library test target, which is empty when `src/` has no `#[cfg(test)]`
+modules). All tests live in `tests/`; do not write `#[cfg(test)]` unit tests in `src/`. Run package tests
+without `--lib` so integration tests are included.
 
 `clippy::unwrap_used = "deny"` applies in every workspace (`Cargo.toml` and the `macos/`, `windows/`,
-and `switch/` manifests). Test crate roots, `src/bin/` entry points, `build.rs`, `yu-test-support`, and
-`#[cfg(test)]` modules in `src/` carry `#[allow(clippy::unwrap_used)]`; production `src/` code must avoid
+and `switch/` manifests). Integration test crate roots (`tests/<name>.rs` and `tests/<name>/main.rs`,
+applying to their child modules), `src/bin/` entry points, `build.rs`, and `yu-test-support` carry
+`#[allow(clippy::unwrap_used)]`; production `src/` code must avoid
 `.unwrap()` and instead propagate errors with `?`, handle `Option` via `let ... else`, or use a specific
 `.expect("invariant")` only for provable invariants. Data, format, and codec parsers return `yu_diag::Diag`
 or typed errors implementing `Display` and `std::error::Error` (never `Result<_, String>`), and public
@@ -116,7 +118,9 @@ crates and their shader packing tools) share one formatting and clippy policy:
   `macos-check` (cross `clippy-macos-cross` on Linux, avoiding scarce `macos-latest` runners),
   `windows-check` (on `windows-latest`: workspace and `windows/` clippy with the
   `rustc-link-lib` override plus `cargo test` built with `--features bundled-freetype-test`),
-  and `switch-cross-check` in devkit. On Windows, clippy uses Cargo's
+  and `switch-cross-check` in devkit (Horizon clippy with synthetic `YU_AOT_RS`, release binary linking,
+  `cargo test --no-run --tests` Horizon ELF linking, release binary linking, and `elf2nso` NSO0 magic
+  verification, plus host Switch `clippy` and `cargo test` on Linux). On Windows, clippy uses Cargo's
   `target.*.freetype.rustc-link-lib` override (which skips `freetype-sys` build scripts), while
   `bundled-freetype-test` enables `freetype-sys`'s `bundled` build to statically compile and link
   FreeType for tests (CI passes the `libz-sys` source `zlib` header directory via `CFLAGS`).
@@ -131,12 +135,12 @@ staged content.
 
 ## Code and test layout
 
-Integration tests exercising public APIs live in `crates/<crate>/tests/` (and `switch/tests/` for the
-Switch package). Unit tests for private or `pub(crate)` internals may live in a `#[cfg(test)] mod tests`
-block at the bottom of the source file that owns them; inside `#[cfg(test)] mod` you may use
-`use super::name;` (or `super::name`) to reach private items without widening them to `pub` (and never
-use `#[doc(hidden)] pub` hooks just to expose them to integration tests). Cargo integration-test
-targets are either a flat top-level
+All tests live in `tests/` (`crates/<crate>/tests/`, and `switch/tests/`, `macos/tests/`, `windows/tests/`
+for those packages), never in `src/` `#[cfg(test)]` modules. Private or `pub(crate)` internals are
+exercised indirectly through public APIs from `tests/`, using shared helpers in the test tree or
+test-only helpers behind an explicit feature (such as `yu-gfx`'s `capture-probe`); never widen a
+private item to `pub` or use `#[doc(hidden)] pub` hooks just to expose them to integration tests.
+Cargo integration-test targets are either a flat top-level
 `tests/<name>.rs` file or a directory entry `tests/<name>/main.rs` producing one test crate named `<name>`
 (Cargo also honors explicit `[[test]]` paths):
 
@@ -190,11 +194,10 @@ Separate struct fields, enum variants, and adjacent `const` items by a single ne
 genuinely distinct groups (convention only; not checked by the style script).
 
 Non-test code never uses `super::` paths (`use super::...` or bare `super::...`): write `crate::...` paths
-everywhere in `src/` outside `#[cfg(test)] mod` blocks, in `build.rs`, and in `src/bin/`. Child modules
-can reach private items of ancestor modules through `crate::...` without widening visibility to `pub`.
-`super` paths are permitted only inside `#[cfg(test)] mod` blocks in `src/` (to test private functions
-in the same file) and inside child modules under `tests/` (to share parent-module test helpers via
-`use super::helper;`). `super::super::` is forbidden even in tests; `pub(super)` visibility qualifiers
+everywhere in `src/`, in `build.rs`, and in `src/bin/`. Child modules can reach private items of
+ancestor modules through `crate::...` without widening visibility to `pub`.
+`super` paths are permitted only inside child modules under `tests/` (to share parent-module test
+helpers via `use super::helper;`). `super::super::` is forbidden even in tests; `pub(super)` visibility qualifiers
 and Objective-C `super(...)` calls are unrelated and allowed. Since `3a600fbf`, cross-crate callers
 import types from the crate that defines them (`yu_model`, `yu_format`, `yu_diag`) rather than through
 re-exports on `yu-vm` or `yu-engine`; within a crate, module files still re-export child items where
@@ -218,9 +221,9 @@ The `shader-dksh` binary in `yu-render` (`shader-compiler` feature) compiles pip
 libuam and is run by `switch/uam/docker-build.sh` into `switch/shaders/`. The Switch platform package
 `euphoria-switch` lives in its own single-member workspace under `switch/` rather than `crates/`; its
 deko3d `wgpu-hal` backend is the in-package module `switch/src/deko3d.rs` (`switch/src/deko3d/`), not a
-separate crate. Its dependencies on `yu-engine`, `yu-host`, `yu-model`, `yu-render`, `yu-save`, `yu-shader`,
+separate crate. Its dependencies on `yu-engine`, `yu-format`, `yu-host`, `yu-model`, `yu-render`, `yu-save`, `yu-shader`,
 and `yu-sound` mirror the shared crates above; libnx OS bindings live in `switch/src/horizon.rs`
-(`switch/src/horizon/`) behind `cfg(target_os = "horizon")`.
+(`switch/src/horizon/`) with pure logic compiled everywhere and libnx FFI behind `cfg(target_os = "horizon")`.
 The NSP build runs `shader-dksh-check` (`backend-wgpu` feature) to verify that committed set ([UAM.md](UAM.md));
 `switch/` links `yu-shader` (for GLSL generation) and loads the precompiled `.dksh` files.
 

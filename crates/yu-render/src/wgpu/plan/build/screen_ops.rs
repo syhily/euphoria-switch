@@ -22,6 +22,7 @@ pub(crate) fn plan_screen_pass_ops(input: PassOpsInput<'_>) -> Result<(), Diag> 
         textures,
         vertices,
         views,
+        exact_compute,
     } = input;
     let mut screen_planned = false;
     for pass in &frame.passes {
@@ -57,6 +58,7 @@ pub(crate) fn plan_screen_pass_ops(input: PassOpsInput<'_>) -> Result<(), Diag> 
                 dst_width: width,
                 dst_height: height,
                 counted: true,
+                exact_compute,
             };
             for op in &pass.ops {
                 planner.plan_op(op, &mut planned)?;

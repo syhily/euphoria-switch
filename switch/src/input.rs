@@ -277,6 +277,9 @@ pub fn button_actions(
             return ButtonOutcome::single(action, b_backspace);
         }
         if let Some(action) = host_action(code) {
+            if title && action != HostAction::Config {
+                return ButtonOutcome::none(b_backspace);
+            }
             let resolved = match action {
                 HostAction::QuickLoad if ui.quick_load_dialog => {
                     return ButtonOutcome::single(ButtonAction::ActivateLabel(quick_load_confirm_label()), b_backspace);
@@ -291,13 +294,12 @@ pub fn button_actions(
             } else {
                 resolved.label()
             };
-            return ButtonOutcome::single(
-                ButtonAction::ActivateTaskLabel {
-                    task: config_task(title),
-                    label,
-                },
-                b_backspace,
-            );
+            let task = if resolved == HostAction::Config {
+                config_task(title)
+            } else {
+                "es.IDBtnTask"
+            };
+            return ButtonOutcome::single(ButtonAction::ActivateTaskLabel { task, label }, b_backspace);
         }
         if code == CODE_QUICK_LOAD || code == CODE_PREV_SELECT {
             return ButtonOutcome::none(b_backspace);

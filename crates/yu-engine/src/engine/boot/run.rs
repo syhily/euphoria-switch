@@ -42,8 +42,15 @@ pub(crate) fn boot(project: &Project, opts: &EngineOptions) -> CliResult<BootBun
     };
     yu_save::ensure_save_root(&save_root, &NativeSaveFs)
         .map_err(|e| Failure::runtime(format!("failed to create the save root {}: {e}", save_root.display())))?;
+    let mount_started = Instant::now();
     let source = project.open_source()?;
     let aux = project.open_aux()?;
+    log::info!(
+        target: "yu-cli::engine",
+        "startup: mount sources={:.1}ms",
+        mount_started.elapsed().as_secs_f64() * 1000.0
+    );
+    let translate_started = Instant::now();
     crate::host_ui::report_boot_progress("mount", "mounting game data…");
     let script_key = project.resolve_script_key(opts.script_key)?;
     log::info!(
@@ -134,6 +141,11 @@ pub(crate) fn boot(project: &Project, opts: &EngineOptions) -> CliResult<BootBun
         yscf_lenient,
         ..BootConfig::default()
     };
+    log::info!(
+        target: "yu-cli::engine",
+        "startup: patch+translate done in {:.1}ms",
+        translate_started.elapsed().as_secs_f64() * 1000.0
+    );
     crate::host_ui::report_boot_progress("tables", "loading scripts and tables…");
     let mut vm =
         Vm::boot_with_aux(source, Some(aux), boot).map_err(|d| Failure::runtime(format!("boot failed: {d}")))?;
@@ -182,6 +194,7 @@ pub(crate) fn boot(project: &Project, opts: &EngineOptions) -> CliResult<BootBun
             gfx.try_borrow().ok().and_then(|g| g.text_layer_surface(id))
         })));
     }
+    let gfx_mount_started = Instant::now();
     let mut gfx_host = GfxHost::new(state.clone());
     if let Ok(source) = project.open_source() {
         let mut sampler_store = TextureStore::new_with_tuning(source, CODEC, probe_order.clone(), opts.tuning);
@@ -215,11 +228,17 @@ pub(crate) fn boot(project: &Project, opts: &EngineOptions) -> CliResult<BootBun
     } else {
         None
     };
+    log::info!(
+        target: "yu-cli::engine",
+        "startup: gfx hosts (extra mounts + capture)={:.1}ms",
+        gfx_mount_started.elapsed().as_secs_f64() * 1000.0
+    );
     vm.set_graphics_host(Box::new(gfx_host));
     vm.set_movie_host(crate::movie::build_movie_host(opts));
     let (save_host, sound_state) = init_sound_and_save(opts, project, &save_root, &mut vm)?;
     log::info!(
-        target : "yu-cli::engine", "startup: boot rest (gfx/sound/save)={:.1}ms",
+        target : "yu-cli::engine", "startup: boot rest (gfx hosts/sound/save)={:.1}ms total_boot={:.1}ms",
+        gfx_mount_started.elapsed().as_secs_f64() * 1000.0,
         boot_started.elapsed().as_secs_f64() * 1000.0
     );
     Ok(BootBundle {

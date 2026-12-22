@@ -87,17 +87,16 @@ The contracts below apply to every Rust edit:
   on a clean branch with `python3 tools/euphoria_rust_style_check.py --fix-header-order`, then run
   `bash tools/rust-lints.sh fmt` (`cargo fmt`) to normalize import ordering and grouping.
 - **No glob imports**: never write `*` inside any `use` or `pub use` statement — no `use foo::*;`,
-  `pub use foo::*;`, `use super::*;`, `use Enum::*;`, or `use foo::{bar::*};`, in `src/`, `tests/`, or
-  `mod tests` alike. Always list explicit names (`use crate::state::GfxState;`, `use Enum::Variant;`,
+  `pub use foo::*;`, `use super::*;`, `use Enum::*;`, or `use foo::{bar::*};`, in `src/` or `tests/`
+  alike. Always list explicit names (`use crate::state::GfxState;`, `use Enum::Variant;`,
   `pub use self::sub::Item;`) or qualify paths inline. Enforced by `bash tools/rust-lints.sh style`
   (also runs in `all`, CI, and pre-commit).
-- **No `super::` paths outside tests**: non-test code (all of `src/` outside `#[cfg(test)] mod` blocks,
-  plus `build.rs` and `src/bin/`) never uses `use super::` or `super::` path segments. Write `crate::...`
-  paths instead (`use crate::state::cg::image_action;`); private items remain visible to descendant
-  modules through `crate::...`, so never widen visibility to `pub` for imports. `super::super::` is
-  disallowed everywhere, including tests. `super` paths are allowed only in two test contexts:
-  inside `#[cfg(test)] mod` blocks in `src/` (`use super::name;` to test private items in the file)
-  and in child modules under `tests/` (`use super::helper;` for parent test fixtures/helpers).
+- **No `super::` paths outside `tests/`**: non-test code (all of `src/`, plus `build.rs`) never uses
+  `use super::` or `super::` path segments. Write `crate::...` paths instead
+  (`use crate::state::cg::image_action;`); private items remain visible to descendant modules
+  through `crate::...`, so never widen visibility to `pub` for imports. `super::super::` is
+  disallowed everywhere, including `tests/`. `super` paths are allowed only in child modules
+  under `tests/` (`use super::helper;` for parent test fixtures/helpers).
   Visibility qualifiers (`pub(super)`) and Objective-C calls (`#[unsafe(super(NSObject))]`,
   `msg_send![super(this), ...]`) are not module paths and stay fine. Enforced by
   `bash tools/rust-lints.sh style` (also runs in `all`, CI, and pre-commit).
@@ -121,18 +120,21 @@ The contracts below apply to every Rust edit:
   (Style convention only; `rustfmt` does not remove field/variant blank lines and the style script does not
   check this rule.)
 - **Visibility and tests**:
-  - Put integration tests for public APIs in `tests/`: either flat `tests/<name>.rs` or grouped
-    `tests/<name>/main.rs` with child modules in sibling files.
-  - Put unit tests for private or `pub(crate)` internals in a `#[cfg(test)] mod tests` block at the bottom
-    of the owning source file, using explicit `use super::name;` imports (allowed here, disallowed in
-    business code above). Prefer an in-file unit test over widening private items to `pub` for tests.
-  - `cargo test --tests` runs both `src/` unit tests and `tests/` integration tests (it skips only
-    doctests), so `#[cfg(test)] mod tests` in `src/` runs in the normal suite.
+  - Put all tests in `tests/` — never in `src/` (`#[cfg(test)]` modules and `#[test]` functions in
+    source files are disallowed).
+  - Use either flat `tests/<name>.rs` or grouped `tests/<name>/main.rs` with child modules in
+    sibling files.
+  - Exercise private or `pub(crate)` internals indirectly through public APIs from `tests/` (or via
+    test-only helpers in the test tree or behind an explicit test feature). Never add in-file unit
+    tests and never widen a private item to `pub` or add `#[doc(hidden)] pub` hooks solely for tests.
+  - `cargo test --tests` skips doctests and runs the package test targets, including all `tests/`
+    integration tests.
 - **Errors and unwrap policy**: `clippy::unwrap_used = "deny"` is set in every workspace's
   `[workspace.lints.clippy]`. Production `src/` code never calls `.unwrap()` — handle `Result`/`Option`
   explicitly (`?`, `let ... else`, `unwrap_or*`) or, only for provable invariants and static regex
-  literals, call `.expect("specific invariant")`. Tests, `src/bin/` roots, `build.rs`, `mod tests` in
-  `src/`, and `yu-test-support` carry explicit `#[allow(clippy::unwrap_used)]` scopes. Never handle
+  literals, call `.expect("specific invariant")`. Integration test crate roots (`tests/<name>.rs`,
+  `tests/<name>/main.rs`, applying to their child modules), `src/bin/` roots, `build.rs`, and
+  `yu-test-support` carry explicit `#[allow(clippy::unwrap_used)]` scopes. Never handle
   malformed file data, untrusted JSON/BSON, or I/O failures with `expect` or `panic!`.
   Domain, container, and codec parsers return `Result<_, Diag>` (`yu_diag::Diag`) or typed errors
   implementing `Display` + `std::error::Error` (e.g. `JsonError`), never `Result<_, String>`.

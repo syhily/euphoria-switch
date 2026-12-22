@@ -93,6 +93,7 @@ pub(crate) struct PassOpsInput<'a> {
     pub(crate) textures: &'a mut TextureStore,
     pub(crate) vertices: &'a mut Vec<Vertex>,
     pub(crate) views: &'a mut rustc_hash::FxHashMap<u64, wgpu::TextureView>,
+    pub(crate) exact_compute: bool,
 }
 
 pub(crate) fn plan(input: PlanInput<'_>) -> Result<(FramePlan, RenderReport, RenderPhases), Diag> {
@@ -256,6 +257,7 @@ pub(crate) fn plan(input: PlanInput<'_>) -> Result<(FramePlan, RenderReport, Ren
         textures,
         vertices: &mut vertices,
         views: &mut views,
+        exact_compute: tuning.exact_compute,
     })?;
     plan_screen_pass_ops(PassOpsInput {
         acc: &mut acc,
@@ -271,6 +273,7 @@ pub(crate) fn plan(input: PlanInput<'_>) -> Result<(FramePlan, RenderReport, Ren
         textures,
         vertices: &mut vertices,
         views: &mut views,
+        exact_compute: tuning.exact_compute,
     })?;
     let t_text = mark_text_done - mark_text;
     surfaces.retain_failed_image_prefixes(&acc.failed_targets);

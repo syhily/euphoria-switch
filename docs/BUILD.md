@@ -77,9 +77,35 @@ tools/decrypt/           Offline localization-patch decryption helpers (see DECR
 `switch/Cargo.toml` points `libc` to the `switch` branch of `syhily/rust-libc`). Host helper binaries
 invoked during packaging (`shader-dksh-check`, `yu-aot`, `pack-translation`) build from the root
 `Cargo.toml` workspace; the Switch executable builds from `switch/Cargo.toml` with `-Zbuild-std`.
-The `switch/` package's Horizon-only modules (`app`, `display`, `gpu`, `presenter`) and the in-crate `horizon` module (`switch/src/horizon/`)
-dependency are gated on `target_os = "horizon"`, so `switch::deko3d` and its `tests/` suites also
-build and run on a host target (`cargo test --manifest-path switch/Cargo.toml --tests`).
+The `switch/` package's Horizon-only modules (`app`, `display`, `gpu`, `presenter`) and libnx FFI
+implementations inside `switch/src/horizon/` (`FocusMonitor`, `LibnxPadIo`, `LibnxTouchIo`,
+`LibnxSwkbdApi`, `InputDevices::new()`) are gated on `target_os = "horizon"`. The pure logic in
+`horizon::{focus,pad,touch,swkbd,swkbd_abi}`, `display_flow::DisplayFlow`, `dialogs`, and the in-package
+`switch::deko3d` backend compile and run on a host target:
+
+- `cargo test --manifest-path switch/Cargo.toml --tests --locked --no-fail-fast` runs all host-runnable
+  Switch tests (Linux needs `libsdl2-dev libfreetype-dev pkg-config` because `sdl2` uses
+  `static-link` + `use-pkgconfig`). This includes `tests/deko3d_flow/` (host-only `suite.rs`), which drives the real
+  `hal::Instance` / `Adapter` / `Device` / `CommandEncoder` / `Queue` production code against a mock
+  deko3d C ABI (all 72 `dk*` entry points) for end-to-end command-stream recording, command-list
+  splitting, discard/submit, and allocation/address/queue fault injection, plus
+  `tests/horizon_flow.rs` and `tests/switch_real_game_input.rs` driving `InputDevices` +
+  `DisplayFlow` into real `Engine` scripts.
+- The real-game-data test is `#[ignore = "requires local game data"]` and runs explicitly with
+  `cargo test --manifest-path switch/Cargo.toml --test switch_real_game_input --locked -- --ignored --test-threads=1`
+  from a checkout containing `game/pac/bn.ypf`. It uses Switch input distribution (`InputDevices` ->
+  `DisplayFlow`) to press Plus/B/X and touch-click title START into gameplay and open the System Menu.
+- At runtime `EUPHORIA_SWITCH_SHADER_DIR` overrides the precompiled shader directory (default
+  `romfs:/shaders`). `ShaderStore::shared()` and `default_romfs_open_plan()` read it on first use, so
+  tests and hosts must set it before the first pipeline open/compile.
+
+Horizon cross builds also link every integration test executable with
+`cargo test --manifest-path switch/Cargo.toml --target "$TARGET_SPEC" $BUILD_STD --no-run --tests`
+(in CI's `switch-cross-check` job). The target JSON `pre-link-args` carry `-Wl,-u,<symbol>` for
+`__wrap_pthread_create`, `__wrap_svcBreak`, `getrandom`, and `sysconf` so the linker extracts those
+object files from `libeuphoria_switch.rlib` whenever the rlib participates in the link (`-u` only adds
+undefined references; a test binary must still reference `euphoria_switch` so rustc keeps the rlib on
+the linker command line — `tests/deko3d_flow/main.rs` therefore keeps a small Horizon smoke test).
 
 ## Build steps
 
@@ -119,11 +145,38 @@ build and run on a host target (`cargo test --manifest-path switch/Cargo.toml --
      `dist/switch/euphoria-switch-${APP_VERSION}.nsp`.
 
 At runtime the renderer looks up each shader by the SHA-256 of its generated GLSL in
-`romfs:/shaders/manifest.tsv` (`switch/src/deko3d/pipeline/shader.rs`). There is no
-runtime shader compiler fallback: a missing DKSH entry fails pipeline linkage, which wgpu reports as
-a validation/pipeline creation error; pipeline-creation and uncaptured wgpu errors, Rust panics, and
-fatal CPU exceptions (`switch/src/horizon/exception.rs`) are written to
-`sdmc:/switch/euphoria/error.txt` on Horizon ([UAM.md](UAM.md#hardware-check)).
+`romfs:/shaders/manifest.tsv` (or `EUPHORIA_SWITCH_SHADER_DIR` when set; `switch/src/deko3d/store.rs` caches
+the manifest index and parsed DKSH bytes, and `switch/src/deko3d/shared.rs` caches loaded `DkShader`
+objects). There is no
+runtime shader compiler fallback: a missing or invalid DKSH entry fails pipeline linkage, which wgpu
+reports as a validation/pipeline creation error. Compute shaders are also checked against the queue's
+configured `perWarpScratchMemorySize` (selected by `open_plan.rs` from the max compute
+`per_warp_scratch_sz` in the shipped DKSH manifest, clamped to `MAX_PER_WARP_SCRATCH_BYTES` = 64 KiB in
+`budget.rs`) and enforced by `CodeMemory::load` via `scratch_within_budget`, so an over-budget compute
+shader fails pipeline linkage instead of aborting inside deko3d `ComputeQueue::bindShader` (deko3d's
+`SetShaderLocalMemoryWindow` is fixed at 16 MiB). On Horizon, `yu_host::create_engine_configured` sets
+`RenderTuning::exact_compute = false` so scene layers use the fragment quad compositor (the path verified
+on hardware in 1.0.0) rather than the stack-heavy `exact_compose` kernel; `text_glyph` (2 KiB/warp) remains
+within the queue budget.
+
+Pipeline-creation and uncaptured wgpu errors, Rust panics, and fatal CPU exceptions
+(`switch/src/horizon/exception.rs`) are written to `sdmc:/switch/euphoria/error.txt` on Horizon
+([UAM.md](UAM.md#hardware-check)). A `log` logger (`switch/src/logger.rs`, `FileLogger`) is registered at
+process start and appends formatted records (including deko3d `cbDebug` errors and input/queue warnings)
+to `sdmc:/switch/euphoria/switch.log` (override with `EUPHORIA_SWITCH_LOG`); the panic hook flushes it
+before writing `error.txt` and exiting.
+
+### History: 1.0.0 dynamic compilation vs 2.0.0 precompiled DKSH
+
+Tag `1.0.0` ran on real Switch hardware using the `benilla-uam` runtime shader compiler embedded from
+`third_party/wgpu-nx` (compiling naga GLSL to DKSH on console, cached on SD card) and wgpu 27 with only
+fragment/vertex graphics compositing (`composite.wgsl` etc.). It had neither a `placeholder_mem` image
+block (descriptor slot `0` came from the regular descriptor pool) nor the compute `exact compose`
+shader (whose `per_warp_scratch_sz` of ~326 KiB/warp far exceeds deko3d's default 2 KiB/warp queue
+scratch budget). Version `2.0.0` replaced runtime compilation with precompiled `switch/shaders/*.dksh`
+loaded by the in-package `switch/src/deko3d` backend (wgpu 31) and added `exact_compose` plus reserved
+descriptor slot `0`. Precompiled shaders keep runtime startup fast and avoid console-side compilation
+cost, but require the queue scratch budget and descriptor memory flags configured explicitly as above.
 
 ## Container
 

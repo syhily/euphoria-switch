@@ -79,7 +79,7 @@ pub struct Sampler {
 #[derive(Debug)]
 pub(crate) struct CompiledStage {
     pub(crate) shader: std::sync::Arc<DkShader>,
-    pub(crate) cost: (u32, u32, u32),
+    pub(crate) cost: crate::deko3d::dksh::DkshCost,
 }
 
 const LAST_UNIT: u8 = DK_NUM_TEXTURE_BINDINGS as u8 - 1;

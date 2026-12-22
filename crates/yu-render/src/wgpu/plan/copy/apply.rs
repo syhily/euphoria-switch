@@ -356,6 +356,7 @@ fn resolve_copy_source(input: &mut CopyInput<'_, '_>, copy: &CopyOp) -> Result<C
                 &tex,
                 &pass.ops,
                 pass.clear.unwrap_or(Clear::explicit([0, 0, 0, 0])),
+                input.tuning.exact_compute,
             )?;
             Ok(Content::identity(tex, 0))
         }

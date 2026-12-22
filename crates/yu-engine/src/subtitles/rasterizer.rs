@@ -1,5 +1,4 @@
 use yu_font::CacheLimits;
-use yu_font::FaceOrigin;
 use yu_font::FontRenderer;
 use yu_font::FontSource;
 use yu_font::Outline;
@@ -23,11 +22,12 @@ impl SubtitleRasterizer {
         let Some(bytes) = font_bytes.first() else {
             return Err("no host font bytes (not injected by the host); subtitles disabled".to_string());
         };
-        let source = FontSource::from_bytes(bytes.clone(), FaceOrigin::Embedded)
+        let source = FontSource::from_embedded_bytes_list(std::slice::from_ref(bytes))
             .map_err(|d| format!("font parse failed: {d}"))?;
         let face = source
             .default_face()
-            .map_err(|d| format!("the font has no default face: {d}"))?;
+            .or_else(|_| source.catalog().first().map(|entry| entry.face).ok_or(()))
+            .map_err(|()| "the font source has no faces".to_string())?;
         let scale = viewport_h.max(1) as f64 / 806.0;
         let sy = ((30.0 * scale).round() as i64).clamp(16, 64) as u16;
         let outline_px = ((3.0 * scale).round() as i64).clamp(1, 6) as u8;

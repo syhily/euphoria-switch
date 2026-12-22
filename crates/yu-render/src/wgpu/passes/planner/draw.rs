@@ -133,6 +133,7 @@ impl Planner<'_> {
             exact_style,
         } = params;
         let opaque_tex = matches!(kind, DrawKind::GroupQuad);
+        let exact_style = if self.exact_compute { exact_style } else { None };
         let ready = if exact_style.is_some() {
             true
         } else {

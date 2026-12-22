@@ -198,7 +198,10 @@ impl CommandEncoder {
     fn finish_list(&mut self) {
         let list = unsafe { dkCmdBufFinishList(self.cmdbuf) };
         if list != 0 {
-            self.lists.push((list, self.entries + LIST_ENTRIES));
+            self.lists.push((
+                list,
+                self.commands.saturating_add(self.entries).saturating_add(LIST_ENTRIES),
+            ));
         }
         self.commands = 0;
         self.entries = 0;

@@ -179,6 +179,7 @@ pub(super) fn compose_copy_pass(
     target: &Rc<TexRef>,
     ops: &[Op],
     clear: Clear,
+    exact_compute: bool,
 ) -> Result<(), Diag> {
     let CopyPassInput {
         ctx,
@@ -218,6 +219,7 @@ pub(super) fn compose_copy_pass(
             dst_width: width,
             dst_height: height,
             counted: false,
+            exact_compute,
         };
         for op in ops {
             planner.plan_op(op, &mut planned)?;

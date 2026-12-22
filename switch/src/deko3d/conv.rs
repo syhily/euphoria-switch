@@ -81,8 +81,7 @@ pub fn image_type(desc: &hal::TextureDescriptor) -> DkImageType {
 
     let layers = desc.size.depth_or_array_layers;
     match desc.dimension {
-        wgt::TextureDimension::D1 if layers > 1 => I::DkImageType_2DArray,
-        wgt::TextureDimension::D1 => I::DkImageType_2D,
+        wgt::TextureDimension::D1 => I::DkImageType_1D,
         wgt::TextureDimension::D3 => I::DkImageType_3D,
         wgt::TextureDimension::D2 => match (desc.sample_count > 1, layers > 1) {
             (true, true) => I::DkImageType_2DMSArray,
@@ -98,7 +97,7 @@ pub fn view_type(dim: wgt::TextureViewDimension, multisample: bool) -> DkImageTy
     use wgt::TextureViewDimension as V;
 
     match dim {
-        V::D1 => I::DkImageType_2D,
+        V::D1 => I::DkImageType_1D,
         V::D2 if multisample => I::DkImageType_2DMS,
         V::D2 => I::DkImageType_2D,
         V::D2Array if multisample => I::DkImageType_2DMSArray,

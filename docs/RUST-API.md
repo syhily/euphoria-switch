@@ -46,8 +46,8 @@ precondition, or behavior contract changes.
   decoding that can fail on malformed data.
 - The following contexts explicitly allow `.unwrap()` via `#[allow(clippy::unwrap_used)]` because
   failure there is a test assertion or build/CLI abort: integration test crate roots (`tests/<name>.rs`
-  and `tests/<name>/main.rs`, which apply to their child modules), `#[cfg(test)]` modules in `src/`,
-  `src/bin/` entry points, `build.rs` scripts, and `yu-test-support`.
+  and `tests/<name>/main.rs`, which apply to their child modules), `src/bin/` entry points, `build.rs`
+  scripts, and `yu-test-support`.
 
 ## Core crate contracts
 
@@ -95,13 +95,136 @@ precondition, or behavior contract changes.
 - `Engine` text and render state getters that borrow active VM or graphics state return `Option` and
   are `None` before boot or after shutdown.
 
+### `euphoria-switch` (`switch/`)
+
+- `deko3d::budget`:
+  - `PLACEHOLDER_MEM_FLAGS` always includes `DkMemBlockFlags_CpuUncached` (CPU-visible) plus
+    `DkMemBlockFlags_GpuCached | DkMemBlockFlags_Image`; `memblock_has_cpu_access` tests for either CPU
+    access bit.
+  - `align_per_warp_scratch(bytes)` rounds up to 512-byte alignment and returns `None` on overflow or
+    values above `MAX_PER_WARP_SCRATCH_BYTES` (64 KiB, keeping the queue's local-memory footprint inside
+    deko3d's fixed 16 MiB `SetShaderLocalMemoryWindow` on Tegra X1).
+  - `select_queue_per_warp_scratch(&[u32])` returns at least `MIN_PER_WARP_SCRATCH_BYTES` (2048), falls
+    back to that minimum if the maximum requirement exceeds the cap, and is consumed by `CodeMemory::load`
+    via `scratch_within_budget(required, budget)`, which rejects any compute shader whose
+    `per_warp_scratch_sz` exceeds the queue budget (returning `Err(String)` that becomes
+    `PipelineError::Linkage` instead of reaching deko3d `ComputeQueue::bindShader`).
+  - `max_compute_scratch_in_dksh_files` ignores non-compute or unparsable entries and never returns less
+    than `MIN_PER_WARP_SCRATCH_BYTES`.
+- `deko3d::store`:
+  - `ShaderStore::new(dir)` trims trailing `/` from `dir`; `dir()` returns the normalized directory.
+  - `load(key)` caches parsed DKSH bytes in memory, validates `parse_dksh` and `program_cost` before
+    caching, rejects manifest filenames containing `/` or `\` or equal to `".."` (or empty keys/names),
+    and never caches transient I/O or parse failures, so a later call retries disk reads. A failed
+    or empty manifest read is not cached.
+  - `shader_root()` returns `EUPHORIA_SWITCH_SHADER_DIR` when set (non-Unicode or unset values fall
+    back to `romfs:/shaders`), used both by `open_plan_from_manifest_dir` and `ShaderStore::shared()`
+    (process-wide `OnceLock` bound on first use). In `Device::compile`, a missing key fails with
+    `PipelineError::Linkage` naming `store.dir()`'s `manifest.tsv` and key; a cached `DkShader` is
+    returned from `CodeMemory` before touching `ShaderStore`.
+- `deko3d::open_plan`:
+  - `build_open_plan(required_compute_scratch) -> Result<OpenPlan, String>` chooses
+    `queue_scratch_per_warp` via `select_queue_per_warp_scratch`, returning `Err` when
+    `scratch_within_budget(required_compute_scratch, selected)` is false. On success, `queue_flags` is
+    `Graphics | Compute | HighPrio` and `blocks` always lists six `OpenBlockSpec` entries in order
+    `Zeros`, `Code`, `Images`, `Samplers`, `Ubo`, `Placeholder` with the exact sizes and flags
+    consumed by `hal::Adapter::open` (placeholder uses `PLACEHOLDER_MEM_FLAGS`, including CPU access
+    and `Image` flags).
+  - `open_plan_from_manifest_dir(dir)` computes the scratch budget from `<dir>/manifest.tsv` via
+    `queue_scratch_budget_from_manifest_dir` (which clamps the manifest's maximum compute
+    `per_warp_scratch_sz` to `MAX_PER_WARP_SCRATCH_BYTES` so oversized bundled compute kernels do not
+    force an oversized queue local-memory allocation) and delegates to `build_open_plan`;
+    `default_romfs_open_plan()` calls it on `shader_root()`. Compute pipelines whose own
+    `per_warp_scratch_sz` exceeds the selected queue budget are still rejected by `CodeMemory::load`.
+  - `blocks_to_destroy_on_failure(&[Option<T>])` returns references to the present `Some` handles in
+    reverse slice order (for partial-allocation teardown, never duplicating handles);
+    `block_at(&plan, kind)` returns the matching `OpenBlockSpec` or `None` (only `None` for a kind
+    outside `OpenBlockKind`'s six variants).
+- `cursor_baked` and `cursor_overlay::cursor_upload_rows_in_bounds`:
+  - `cursor_baked` re-exports the `OUT_DIR/pointer_meta.rs` constants (`ARROW_SRC_W`,
+    `ARROW_SRC_H`, `ARROW_ROW_BYTES`, `ARROW_HOTSPOT_X`, `ARROW_HOTSPOT_Y` and `HAND_*` counterparts).
+  - `cursor_upload_rows_in_bounds(pixel_len, row_bytes, width, height) -> bool` returns `false` if
+    `width == 0` or `height == 0`, and otherwise iff `row_bytes >= width * 4` and
+    `row_bytes * height <= pixel_len` (computed without 32-bit overflow).
+  - `SWITCH_ARROW_BASE_HEIGHT` (44.0) and `SWITCH_HAND_BASE_HEIGHT` (48.0) are the Switch pointer base
+    heights at 720p; `pointer_height(output_height, base_height)` scales them by `output_height / 720`
+    and clamps to `[20.0, 56.0]`.
+- `display_flow::DisplayFlow`:
+  - Platform-independent input distribution shared by the Horizon `Display` shell and host tests:
+    `new(width, height)` initializes pointer/focus state at screen center; `apply_snapshot(snapshot,
+    screen, engine)` applies `InputSnapshot` (`buttons` as `(slot, pressed)` physical slots, `axes`,
+    `touch`, `quit`, `suspended`) against `engine.viewport()` logical size and the given output
+    `(width, height)` letterbox viewport. `snapshot.quit` sets `quit_requested()`. When
+    `snapshot.suspended` is true, it marks `suspended()`, releases active pointer/button controls,
+    and returns without dispatching new hotkeys.
+- Horizon modules testable on hosts (`switch/src/horizon.rs`):
+  - `focus`, `pad`, `touch`, `swkbd`, and `swkbd_abi` compile on non-Horizon targets; libnx FFI
+    implementations (`FocusMonitor`, `LibnxPadIo`, `LibnxTouchIo`, `LibnxSwkbdApi`,
+    `show_text_keyboard`, and `InputDevices::new()`) are gated behind `cfg(target_os = "horizon")`.
+  - `focus::FocusStateMachine` is thread-safe: `apply_hook(HOOK_ON_RESUME, _)` forces focused;
+    `apply_hook(HOOK_ON_FOCUS_STATE, state)` sets focused iff `state == FOCUS_STATE_IN_FOCUS` (`1`);
+    any other hook leaves the state unchanged; all three return the resulting focus flag.
+  - `pad::InputDevices::with_parts(touch, pad, initial_focused, applet_main_loop)` injects IO on any
+    target. `poll_with(quit)` returns `suspended = true` with empty `buttons`/`axes` and `None` touch
+    when unfocused, syncing `pad.state.buttons_old = buttons_cur` so held buttons do not retrigger on
+    resume. `poll()` uses the focus monitor on Horizon and `applet_main_loop()` to set `quit`.
+  - `touch::extract_first_touch(&HidTouchScreenState)` returns `Some((x, y))` only when `count >= 1`;
+    `TouchScreen::with_io` and `poll()` work on any target (`TouchScreen::default()` has no IO and
+    returns `None`).
+  - `swkbd::run_keyboard(api, header, guide, initial, max_chars) -> Result<Option<String>, String>`:
+    on `create` error returns `Err` without calling `close` or `show`; after a successful `create`,
+    always calls `close` exactly once. Applies `preset_default`, `set_header`, `set_guide`,
+    `set_initial`, sets `string_len_max` (`0 -> 64`, else `max_chars`) and
+    `return_button_flag = 0`, then calls `show`. Returns `Ok(Some(text))` when `show` returns `0`
+    (`SwkbdResult` success), reading `out` up to its first NUL byte (or the full slice if no NUL is
+    present), and `Ok(None)` otherwise. Embedded NULs in `header`/`guide`/`initial` are replaced by
+    spaces.
+- `dialogs` (`src/dialogs.rs`, `decide_dialog_answer`, `build_answer`):
+  - Non-input dialogs never call `KeyboardProvider::prompt_text` and always answer with
+    `non_input_answer(buttons_count, default_button)` and `text = None`.
+  - Input dialogs call `prompt_text` with decoded `header`/`guide`/`initial` and `swkbd_max_chars(input_limit)`
+    (`0 -> 64`, otherwise `min(input_limit, 500)`). Confirmation re-encodes text with `request.codec`
+    (falling back to `encode_lossy`) truncated to `input_limit` characters (`0` = unlimited) and answers
+    button `1`. Cancellation answers `cancel_button` (`buttons_count` when >= 2, else clamped
+    `default_button`) and `text = Some(request.default_input.to_vec())` so
+    `DialogRequest::requires_text()` is satisfied and cancelling preserves the initial string rather
+    than clearing the bound `LETSTR` target.
+- `app_flow::AppLoop` (shared by the Horizon `app::run` main loop and host tests):
+  - `pre_tick(engine, display_suspended, quit_requested, now)` returns `LoopAction::Break` when
+    `quit_requested` or `engine.lifecycle().is_terminal()`; otherwise on `display_suspended` sets
+    `engine.set_host_suspended(true)` (idempotently) and returns `Sleep(50ms)` without ticking; on
+    resume clears `engine.set_host_suspended(false)`, resets the frame pacing deadline to `now`, and
+    returns `Tick`.
+  - `pace_after_present(requires_frame_pacing, now)` returns `Yield` when frame pacing is disabled;
+    when enabled advances `next_frame` by `FRAME_INTERVAL_60HZ` (~16.667 ms) and returns
+    `Sleep(next_frame - now)` if in the future, or resets `next_frame = now` and returns `Yield` when
+    behind schedule (never accumulates negative sleep debt, and `pre_tick`'s resume path resets the deadline
+    to the resume timestamp).
+- Switch main loop (`switch/src/app.rs` on Horizon) and `yu-render` `RenderTuning`:
+  - `app::run` presents every loop tick (not gated on `frame.report.rendered`), so the pointer overlay
+    moves even when the engine skips redrawing an unchanged scene frame; the deko3d `Surface` queue
+    present signals a fence after each `dkQueuePresentImage` and waits on the previous frame's fence
+    (one frame in flight) to bound GPU queue depth.
+  - `RenderTuning::exact_compute` (default `true`) controls the compute `exact_compose` scene compositor.
+    `create_engine_configured` sets it to `false` on `target_os = "horizon"` because the precompiled
+    `exact_compose` kernel spills to ~10 KiB of thread-local stack per thread (~326 KiB/warp). When `false`,
+    scene layers are planned as fragment quad passes and deferred frozen composites materialize on the
+    CPU via `FrozenAsset::pixels()`, and `ExactComposer` is not constructed.
+- `logger`: `FileLogger` (`log::Log` implementation, thread-safe via `Mutex<File>`) appends flushed lines
+  `[LEVEL][target] message` to its file, creates parent directories on `create`, and respects its level
+  filter. `init_default()` sets the global logger once and sets `LevelFilter::Off` if creation or
+  registration fails.
+- `exception_kind_label(u32) -> &'static str`: maps libnx `ThreadExceptionDesc` values (`0x100`,
+  `0x101`, `0x102`, `0x103`, `0x104`, `0x106`, `0x301`) to `"instruction_abort"`, `"other"`,
+  `"misaligned_pc"`, `"misaligned_sp"`, `"trap"`, `"serror"`, `"bad_svc"`, and `"unknown"` for all others.
+
 ## API contract checklist when editing code
 
 - Changing a return type, error variant, `Diag` code, or panic/fallback behavior requires updating the
   matching section of this file in the same change.
 - Do not reintroduce `///` or `//!` comments to document contracts; put contracts in this document and
   encode invariants in types, `Result` types, and tests. Never widen a private item to `pub` solely to
-  test it; write a `#[cfg(test)] mod` unit test with `use super::name;` or extend an integration test
-  against the public API.
+  test it; put all tests in `tests/` (never in `#[cfg(test)]` modules under `src/`) and extend
+  integration tests against the public API.
 - Do not add `.unwrap()` to production `src/` code; if a case genuinely cannot return `Result`, use
   `.expect("specific invariant")` and ensure tests cover the reachable failure paths.

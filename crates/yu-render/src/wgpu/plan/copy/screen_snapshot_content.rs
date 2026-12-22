@@ -121,6 +121,7 @@ pub(crate) fn screen_snapshot_content(
         &target,
         &screen_pass.ops,
         frame.clear,
+        input.tuning.exact_compute,
     )?;
     Ok(target)
 }

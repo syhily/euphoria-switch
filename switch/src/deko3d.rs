@@ -1,13 +1,16 @@
 #![allow(clippy::undocumented_unsafe_blocks)]
 
 mod adapter;
+pub mod budget;
 mod buffer;
 mod command;
 pub mod conv;
 mod device;
 pub mod dksh;
+pub mod open_plan;
 pub mod ring;
 pub mod slots;
+pub mod store;
 
 pub mod ffi;
 

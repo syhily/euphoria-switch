@@ -19,7 +19,7 @@ jobs:
       - name: Install system packages
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libfreetype-dev pkg-config
+          sudo apt-get install -y --no-install-recommends libfreetype-dev libsdl2-dev pkg-config
       - name: Install Rust toolchain
         run: |
           rustup toolchain install nightly-2026-11-25 --profile minimal --component rustfmt,clippy,rust-src
@@ -48,6 +48,10 @@ jobs:
           cargo test --locked -p yu-render --features backend-wgpu --test shader_manifest
       - name: Test workspace (fast profile, deterministic seeds)
         run: cargo test --workspace --tests --profile fast --locked --no-fail-fast
+      - name: Lint and test Switch package on host (mock deko3d, Horizon pure logic, input E2E)
+        run: |
+          cargo clippy --manifest-path switch/Cargo.toml --locked --workspace --all-targets -- -D warnings
+          cargo test --manifest-path switch/Cargo.toml --tests --locked --no-fail-fast
 
   aot:
     runs-on: ubuntu-latest
@@ -188,7 +192,7 @@ jobs:
           path: |
             ~/.cargo/registry
             ~/.cargo/git
-          key: ${{ runner.os }}-cargo-${{ hashFiles('Cargo.lock') }}
+          key: ${{ runner.os }}-cargo-${{ hashFiles('Cargo.lock', 'switch/Cargo.lock') }}
       - name: Generate AOT code for Horizon build
         run: |
           cargo run --locked -p yu-vm --bin aot-fixture -- "$RUNNER_TEMP/aot-game"
@@ -211,5 +215,14 @@ jobs:
               set -e
               export ROOT="$GITHUB_WORKSPACE"
               . tools/build/env-switch.sh
+              export CARGO_TARGET_DIR=/tmp/switch-target
+              export YU_AOT_RS="$GITHUB_WORKSPACE/target/yu-native.rs"
               cargo clippy --manifest-path switch/Cargo.toml --locked --target "$TARGET_SPEC" $BUILD_STD --workspace --all-targets -- -D warnings
+              cargo test --manifest-path switch/Cargo.toml --locked --target "$TARGET_SPEC" $BUILD_STD --no-run --tests
+              cargo build --manifest-path switch/Cargo.toml --locked -p euphoria-switch --bin euphoria-switch --release $BUILD_STD
+              ELF="$CARGO_TARGET_DIR/aarch64-nintendo-switch-newlib/release/euphoria-switch.elf"
+              test -s "$ELF"
+              mkdir -p /tmp/switch-exefs
+              elf2nso "$ELF" /tmp/switch-exefs/main
+              python3 -c 'd = open("/tmp/switch-exefs/main", "rb").read(4); assert d == b"NSO0", d; print("elf2nso NSO0 magic verified")'
             '

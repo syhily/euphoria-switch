@@ -79,7 +79,11 @@ impl WgpuRenderer {
         let gpu_textures = TextureCache::new();
         let mut targets = TargetSet::new();
         targets.set_defer_enabled(tuning.snapshot_defer);
-        let exact_composer = exact_compose::ExactComposer::new(&ctx)?;
+        let exact_composer = if tuning.exact_compute {
+            Some(exact_compose::ExactComposer::new(&ctx)?)
+        } else {
+            None
+        };
         Ok(Self {
             ctx,
             textures,

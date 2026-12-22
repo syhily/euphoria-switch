@@ -71,9 +71,15 @@ pub fn create_engine_configured(
     local_time: Option<yu_model::HostLocalTime>,
     config: &EngineFactoryConfig,
 ) -> Result<Engine, String> {
+    let started = std::time::Instant::now();
     std::fs::create_dir_all(save_root)
         .map_err(|error| format!("failed to create the save directory {}: {error}", save_root.display()))?;
     let mut project = Project::discover(data_root, None).map_err(|error| error.to_string())?;
+    log::info!(
+        target: "yu-cli::engine",
+        "startup: project discover={:.1}ms",
+        started.elapsed().as_secs_f64() * 1000.0
+    );
     if let Some(patch_root) = patch_root {
         project.set_patch_root(Some(patch_root.to_path_buf()));
         if patch_root.join("ysbin").is_dir() {
@@ -106,6 +112,7 @@ pub fn create_engine_configured(
         prefetch_mb: config.prefetch_mb.unwrap_or(192),
         asset_cache_mb: config.asset_cache_mb.unwrap_or(384),
         snapshot_defer: true,
+        exact_compute: !cfg!(target_os = "horizon"),
         ..yu_render::core::RenderTuning::default()
     };
     let font_bytes = config.font_bytes.clone();
@@ -141,7 +148,13 @@ pub fn create_engine_configured(
         local_time,
         ..EngineOptions::default()
     };
+    let engine_started = std::time::Instant::now();
     let mut engine = Engine::new(project, options).map_err(|error| error.to_string())?;
+    log::info!(
+        target: "yu-cli::engine",
+        "startup: Engine::new (boot+renderer+fonts)={:.1}ms",
+        engine_started.elapsed().as_secs_f64() * 1000.0
+    );
     prewarm_engine_assets(&mut engine)?;
     Ok(engine)
 }

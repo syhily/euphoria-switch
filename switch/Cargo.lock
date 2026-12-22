@@ -303,12 +303,14 @@ dependencies = [
  "wgpu-hal",
  "wgpu-types",
  "yu-engine",
+ "yu-format",
  "yu-host",
  "yu-model",
  "yu-render",
  "yu-save",
  "yu-shader",
  "yu-sound",
+ "yu-test-support",
 ]
 
 [[package]]

@@ -62,17 +62,17 @@ impl Device {
             Some(f) => {
                 log::info!(
                     "deko3d: pipeline {label}: fragment {} registers, {} scratch, {} code; vertex {} registers, {} code",
-                    f.cost.0,
-                    f.cost.1,
-                    f.cost.2,
-                    vs.cost.0,
-                    vs.cost.2
+                    f.cost.num_gprs,
+                    f.cost.per_warp_scratch_bytes,
+                    f.cost.code_size_bytes,
+                    vs.cost.num_gprs,
+                    vs.cost.code_size_bytes
                 )
             }
             None => log::info!(
                 "deko3d: pipeline {label}: vertex {} registers, {} code",
-                vs.cost.0,
-                vs.cost.2
+                vs.cost.num_gprs,
+                vs.cost.code_size_bytes
             ),
         }
 

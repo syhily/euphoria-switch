@@ -2,9 +2,11 @@
 
 use std::path::Path;
 
+use yu_engine::subtitles::SubtitleRasterizer;
 use yu_engine::subtitles::SubtitleStore;
 use yu_engine::subtitles::normalize_stem;
 use yu_engine::subtitles::parse_ass;
+use yu_test_support::repo_bytes;
 
 const SAMPLE: &str = "\u{feff}[Script Info]\r\nTitle: t\r\n\r\n\
         [Aegisub Project Garbage]\r\nAudio File: miy_comment.ogg\r\n\r\n\
@@ -82,4 +84,25 @@ fn load_dir_maps_by_file_stem() {
 #[test]
 fn missing_dir_is_none() {
     assert!(SubtitleStore::load_dir(Path::new("/nonexistent-dir-for-test")).is_none());
+}
+
+#[test]
+fn rasterizer_falls_back_to_first_face_without_installed_engine_default_fonts() {
+    let fonts = vec![
+        std::sync::Arc::new(repo_bytes!("/localization/fonts/OPPOSans.ttf").to_vec()),
+        std::sync::Arc::new(repo_bytes!("/localization/fonts/MiSans.ttf").to_vec()),
+    ];
+    let mut raster = SubtitleRasterizer::new(&fonts, 768).unwrap();
+    let bitmap = raster.render("各位好");
+    assert!(bitmap.width > 10 && bitmap.height > 10);
+    assert!(bitmap.rgba.chunks_exact(4).any(|px| px[3] > 0));
+}
+
+#[test]
+fn rasterizer_rejects_missing_font_bytes() {
+    let err = match SubtitleRasterizer::new(&[], 720) {
+        Ok(_) => panic!("empty font list must be rejected"),
+        Err(err) => err,
+    };
+    assert!(err.contains("no host font bytes"));
 }

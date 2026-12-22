@@ -23,16 +23,15 @@ python3 -m pip install -r reverse/scripts/requirements-verify.txt
 python3 reverse/scripts/verify_smt_equivalence.py
 python3 reverse/scripts/verify_smt_equivalence.py --with-binaries --sdk-exe /path/to/yu-ris.exe
 python3 reverse/scripts/independent_recompute.py
-python3 reverse/scripts/audit_wine_image.py
 python3 reverse/scripts/mutation_audit.py --build both
 python3 reverse/scripts/run_vm_fingerprint_diff.py
 python3 reverse/scripts/check_evidence_links.py
 ```
 
 The commands above all keep generated outputs under `reverse/.work/` and do not modify
-`reverse/evidence/` (nor `reverse/claims/` without `--write-claims`), though `audit_wine_image.py` needs
-Docker/Wine access and `mutation_audit.py` is long-running. Other tools in this section write to
-`reverse/claims/` or execute Unicorn evidence runs and must be run deliberately:
+`reverse/evidence/` (nor `reverse/claims/` without `--write-claims`), though `mutation_audit.py` is
+long-running. Other tools in this section write to `reverse/claims/` or execute Unicorn evidence runs
+and must be run deliberately:
 
 - `python3 reverse/scripts/expand_corpus_coverage.py --check`: despite the flag, `expand_corpus_coverage.py`
   parses `args.check` into `argparse` but never reads `args.check` — its `emit_json` call only sees

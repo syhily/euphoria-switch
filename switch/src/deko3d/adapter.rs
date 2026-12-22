@@ -1,3 +1,4 @@
+use core::ptr::NonNull;
 use std::string::String;
 use std::sync::Arc;
 use std::vec::Vec;
@@ -7,36 +8,23 @@ use wgpu_hal as hal;
 use wgpu_types as wgt;
 
 use crate::deko3d::Api;
-use crate::deko3d::CODE_MEMORY_SIZE;
 use crate::deko3d::DeviceResult;
 use crate::deko3d::MAX_IMAGES;
 use crate::deko3d::MAX_SAMPLERS;
-use crate::deko3d::ZEROS_SIZE;
-use crate::deko3d::align_up;
 use crate::deko3d::buffer;
 use crate::deko3d::conv;
 use crate::deko3d::debug_callback;
 use crate::deko3d::device::Device;
-use crate::deko3d::ffi::DK_MEMBLOCK_ALIGNMENT;
 use crate::deko3d::ffi::DkDevice;
 use crate::deko3d::ffi::DkDeviceMaker;
 use crate::deko3d::ffi::DkImage;
-use crate::deko3d::ffi::DkImageDescriptor;
 use crate::deko3d::ffi::DkImageFormat;
 use crate::deko3d::ffi::DkImageLayout;
 use crate::deko3d::ffi::DkImageLayoutMaker;
 use crate::deko3d::ffi::DkImageView;
 use crate::deko3d::ffi::DkMemBlock;
-use crate::deko3d::ffi::DkMemBlockFlags_Code;
-use crate::deko3d::ffi::DkMemBlockFlags_CpuUncached;
-use crate::deko3d::ffi::DkMemBlockFlags_GpuCached;
-use crate::deko3d::ffi::DkMemBlockFlags_ZeroFillInit;
-use crate::deko3d::ffi::DkQueueFlags_Compute;
-use crate::deko3d::ffi::DkQueueFlags_Graphics;
-use crate::deko3d::ffi::DkQueueFlags_HighPrio;
 use crate::deko3d::ffi::DkQueueMaker;
 use crate::deko3d::ffi::DkSampler;
-use crate::deko3d::ffi::DkSamplerDescriptor;
 use crate::deko3d::ffi::dkDeviceCreate;
 use crate::deko3d::ffi::dkDeviceDestroy;
 use crate::deko3d::ffi::dkImageDescriptorInitialize;
@@ -48,6 +36,8 @@ use crate::deko3d::ffi::dkQueueCreate;
 use crate::deko3d::ffi::dkQueueDestroy;
 use crate::deko3d::ffi::dkSamplerDescriptorInitialize;
 use crate::deko3d::mem_block;
+use crate::deko3d::open_plan::OpenPlan;
+use crate::deko3d::open_plan::blocks_to_destroy_on_failure;
 use crate::deko3d::queue::Queue;
 use crate::deko3d::shared::CodeMemory;
 use crate::deko3d::shared::Descriptors;
@@ -122,6 +112,116 @@ pub(crate) fn capabilities() -> hal::Capabilities {
 
 const SURFACE_FORMATS: [wgt::TextureFormat; 2] = [wgt::TextureFormat::Rgba8UnormSrgb, wgt::TextureFormat::Rgba8Unorm];
 
+impl Adapter {
+    unsafe fn open_plan(&self, plan: &OpenPlan) -> DeviceResult<hal::OpenDevice<Api>> {
+        unsafe {
+            let mut dm = DkDeviceMaker::defaults();
+            dm.cbDebug = Some(debug_callback);
+            let device = dkDeviceCreate(&dm);
+            if device.is_null() {
+                return Err(hal::DeviceError::Lost);
+            }
+            let mut qm = DkQueueMaker::defaults(device);
+            qm.flags = plan.queue_flags;
+            qm.perWarpScratchMemorySize = plan.queue_scratch_per_warp;
+            let queue = dkQueueCreate(&qm);
+            if queue.is_null() {
+                dkDeviceDestroy(device);
+                return Err(hal::DeviceError::OutOfMemory);
+            }
+
+            let mut handles: [Option<DkMemBlock>; 6] = [None, None, None, None, None, None];
+            for (index, spec) in plan.blocks.iter().enumerate() {
+                match mem_block(device, spec.size, spec.flags) {
+                    Some(block) => handles[index] = Some(block),
+                    None => {
+                        for block in blocks_to_destroy_on_failure(&handles) {
+                            dkMemBlockDestroy(*block);
+                        }
+                        dkQueueDestroy(queue);
+                        dkDeviceDestroy(device);
+                        return Err(hal::DeviceError::OutOfMemory);
+                    }
+                }
+            }
+            let [
+                Some(zeros),
+                Some(code),
+                Some(images),
+                Some(samplers),
+                Some(ubo),
+                Some(placeholder_mem),
+            ] = handles
+            else {
+                return Err(hal::DeviceError::OutOfMemory);
+            };
+            if init_placeholder_descriptors(device, images, samplers, placeholder_mem).is_err() {
+                for block in blocks_to_destroy_on_failure(&handles) {
+                    dkMemBlockDestroy(*block);
+                }
+                dkQueueDestroy(queue);
+                dkDeviceDestroy(device);
+                return Err(hal::DeviceError::Unexpected);
+            }
+            Ok(build_open_device(
+                device,
+                queue,
+                plan.queue_scratch_per_warp,
+                AllocatedBlocks {
+                    zeros,
+                    code,
+                    images,
+                    samplers,
+                    ubo,
+                    placeholder_mem,
+                },
+            ))
+        }
+    }
+}
+
+struct AllocatedBlocks {
+    zeros: DkMemBlock,
+    code: DkMemBlock,
+    images: DkMemBlock,
+    samplers: DkMemBlock,
+    ubo: DkMemBlock,
+    placeholder_mem: DkMemBlock,
+}
+
+fn build_open_device(
+    device: DkDevice,
+    queue: crate::deko3d::ffi::DkQueue,
+    queue_scratch_per_warp: u32,
+    blocks: AllocatedBlocks,
+) -> hal::OpenDevice<Api> {
+    let shared = Arc::new(Shared {
+        device,
+        queue,
+        queue_lock: Mutex::new(QueueState::default()),
+        zeros: blocks.zeros,
+        code: Mutex::new(CodeMemory {
+            mem_block: blocks.code,
+            used: 0,
+            queue_scratch_per_warp,
+            loaded: std::collections::HashMap::new(),
+        }),
+        descriptors: Mutex::new(Descriptors {
+            images: blocks.images,
+            samplers: blocks.samplers,
+            free_images: crate::deko3d::slots::SlotPool::new(MAX_IMAGES, true),
+            free_samplers: crate::deko3d::slots::SlotPool::new(MAX_SAMPLERS, true),
+        }),
+        ubo: blocks.ubo,
+        placeholder_mem: blocks.placeholder_mem,
+        buffers: Mutex::new(buffer::Pool::default()),
+    });
+    hal::OpenDevice {
+        device: Device { shared: shared.clone() },
+        queue: Queue { shared },
+    }
+}
+
 // External constraint: wgpu-hal trait signatures include parameters that deko3d does not consume.
 #[allow(unused_variables)]
 impl hal::Adapter for Adapter {
@@ -137,96 +237,15 @@ impl hal::Adapter for Adapter {
 
     unsafe fn open(
         &self,
-        features: wgt::Features,
+        _features: wgt::Features,
         _limits: &wgt::Limits,
         _memory_hints: &wgt::MemoryHints,
     ) -> DeviceResult<hal::OpenDevice<Api>> {
-        let mut dm = DkDeviceMaker::defaults();
-        dm.cbDebug = Some(debug_callback);
-        let device = unsafe { dkDeviceCreate(&dm) };
-        if device.is_null() {
-            return Err(hal::DeviceError::Lost);
-        }
-        let mut qm = DkQueueMaker::defaults(device);
-        qm.flags = DkQueueFlags_Graphics | DkQueueFlags_Compute | DkQueueFlags_HighPrio;
-        let queue = unsafe { dkQueueCreate(&qm) };
-        let zeros = unsafe {
-            mem_block(
-                device,
-                ZEROS_SIZE,
-                DkMemBlockFlags_CpuUncached | DkMemBlockFlags_GpuCached | DkMemBlockFlags_ZeroFillInit,
-            )
-        };
-        let plain = DkMemBlockFlags_CpuUncached | DkMemBlockFlags_GpuCached;
-        let code = unsafe { mem_block(device, CODE_MEMORY_SIZE, plain | DkMemBlockFlags_Code) };
-        let size_of_set = |n: u32, t: usize| align_up(n as u64 * t as u64, DK_MEMBLOCK_ALIGNMENT as u64) as u32;
-        let images = unsafe {
-            mem_block(
-                device,
-                size_of_set(MAX_IMAGES, core::mem::size_of::<DkImageDescriptor>()),
-                plain,
-            )
-        };
-        let samplers = unsafe {
-            mem_block(
-                device,
-                size_of_set(MAX_SAMPLERS, core::mem::size_of::<DkSamplerDescriptor>()),
-                plain,
-            )
-        };
-        let ubo = unsafe { mem_block(device, DK_MEMBLOCK_ALIGNMENT, plain) };
-        let (false, Some(zeros), Some(code), Some(images), Some(samplers), Some(ubo)) =
-            (queue.is_null(), zeros, code, images, samplers, ubo)
-        else {
-            unsafe { dkDeviceDestroy(device) };
-            return Err(hal::DeviceError::OutOfMemory);
-        };
-        let placeholder_mem = unsafe {
-            mem_block(
-                device,
-                DK_MEMBLOCK_ALIGNMENT,
-                DkMemBlockFlags_GpuCached | crate::deko3d::ffi::DkMemBlockFlags_Image,
-            )
-        };
-        let Some(placeholder_mem) = placeholder_mem else {
-            unsafe {
-                dkMemBlockDestroy(ubo);
-                dkMemBlockDestroy(samplers);
-                dkMemBlockDestroy(images);
-                dkMemBlockDestroy(code);
-                dkMemBlockDestroy(zeros);
-                dkQueueDestroy(queue);
-                dkDeviceDestroy(device);
-            }
-            return Err(hal::DeviceError::OutOfMemory);
-        };
-        unsafe {
-            init_placeholder_descriptors(device, images, samplers, placeholder_mem);
-        }
-        let shared = Arc::new(Shared {
-            device,
-            queue,
-            queue_lock: Mutex::new(QueueState::default()),
-            zeros,
-            code: Mutex::new(CodeMemory {
-                mem_block: code,
-                used: 0,
-                loaded: std::collections::HashMap::new(),
-            }),
-            descriptors: Mutex::new(Descriptors {
-                images,
-                samplers,
-                free_images: crate::deko3d::slots::SlotPool::new(MAX_IMAGES, true),
-                free_samplers: crate::deko3d::slots::SlotPool::new(MAX_SAMPLERS, true),
-            }),
-            ubo,
-            placeholder_mem,
-            buffers: Mutex::new(buffer::Pool::default()),
-        });
-        Ok(hal::OpenDevice {
-            device: Device { shared: shared.clone() },
-            queue: Queue { shared },
-        })
+        let plan = crate::deko3d::open_plan::default_romfs_open_plan().map_err(|message| {
+            log::error!("{message}");
+            hal::DeviceError::OutOfMemory
+        })?;
+        unsafe { self.open_plan(&plan) }
     }
 
     unsafe fn texture_format_capabilities(&self, format: wgt::TextureFormat) -> hal::TextureFormatCapabilities {
@@ -297,8 +316,12 @@ unsafe fn init_placeholder_descriptors(
     images: DkMemBlock,
     samplers: DkMemBlock,
     placeholder_mem: DkMemBlock,
-) {
+) -> Result<(), hal::DeviceError> {
     unsafe {
+        let pixel = NonNull::new(dkMemBlockGetCpuAddr(placeholder_mem)).ok_or(hal::DeviceError::Unexpected)?;
+        let img_desc_mem = NonNull::new(dkMemBlockGetCpuAddr(images)).ok_or(hal::DeviceError::Unexpected)?;
+        let smp_desc_mem = NonNull::new(dkMemBlockGetCpuAddr(samplers)).ok_or(hal::DeviceError::Unexpected)?;
+
         let mut maker = DkImageLayoutMaker::defaults(device);
         maker.format = DkImageFormat::DkImageFormat_RGBA8_Unorm;
         maker.dimensions = [1, 1, 1];
@@ -306,15 +329,13 @@ unsafe fn init_placeholder_descriptors(
         dkImageLayoutInitialize(&mut layout, &maker);
         let mut image = DkImage::default();
         dkImageInitialize(&mut image, &layout, placeholder_mem, 0);
-        let cpu = dkMemBlockGetCpuAddr(placeholder_mem).cast::<u32>();
-        *cpu = 0;
+        pixel.as_ptr().cast::<u32>().write(0);
 
         let view = DkImageView::defaults(&image);
-        let img_desc = dkMemBlockGetCpuAddr(images).cast::<DkImageDescriptor>();
-        dkImageDescriptorInitialize(img_desc, &view, false, false);
+        dkImageDescriptorInitialize(img_desc_mem.as_ptr().cast(), &view, false, false);
 
         let sampler = DkSampler::default();
-        let smp_desc = dkMemBlockGetCpuAddr(samplers).cast::<DkSamplerDescriptor>();
-        dkSamplerDescriptorInitialize(smp_desc, &sampler);
+        dkSamplerDescriptorInitialize(smp_desc_mem.as_ptr().cast(), &sampler);
+        Ok(())
     }
 }

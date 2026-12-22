@@ -143,7 +143,7 @@ pub struct WgpuRenderer {
     pub textures: TextureStore,
     pub gpu_textures: TextureCache,
     pipelines: PipelineCache,
-    exact_composer: exact_compose::ExactComposer,
+    exact_composer: Option<exact_compose::ExactComposer>,
     pub targets: TargetSet,
     vertex_buffer: Option<VertexBufferSlot>,
     readback: ReadbackCache,

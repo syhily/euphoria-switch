@@ -84,10 +84,6 @@ bash reverse/wine/run-in-docker.sh --no-build \
   `wine_worker.dll`, `smoke32.exe`) live only under `.work` inside the container or host `.work`
   (`reverse/.work/wine-bin/`, gitignored). They are never committed. Docker outputs copied back to
   `reverse/.work/wine-results/` exclude prefixes and extracted game data.
-- Zero-copyright image audit: `python3 reverse/scripts/audit_wine_image.py` checks `docker history`
-  text, a live container filesystem scan (names, `.ypf` suffixes, SHA-256 blacklist of SDK exe, game
-  exe, and `bn.ypf`), and every tar layer blob from `docker save`. Any hit exits `1`; results go to
-  `reverse/.work/results/wine_image_copyright_audit.json` (`--out` override).
 
 **CPU execution class labels (`execution_class`):** each Wine summary records `macos_arch` (host
 `uname -m`), `container_uname_m`, `rosetta_detected` (`/run/rosetta` or `/proc/sys/abi/rosetta`),

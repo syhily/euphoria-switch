@@ -41,21 +41,26 @@ impl Device {
         stage: &StageOutput,
         naga_stage: naga::ShaderStage,
     ) -> Result<CompiledStage, hal::PipelineError> {
-        let dksh = load_precompiled(&stage.key).ok_or_else(|| {
-            let message = format!("precompiled DKSH {} missing (romfs:/shaders/manifest.tsv)", stage.key);
+        let store = crate::deko3d::store::ShaderStore::shared();
+        if let Some((shader, cost)) = self.shared.code.lock().get(&stage.key) {
+            return Ok(CompiledStage { shader, cost });
+        }
+        let dksh = store.load(&stage.key).ok_or_else(|| {
+            let message = format!("precompiled DKSH {} missing ({}/manifest.tsv)", stage.key, store.dir());
             log::error!("{message}");
             hal::PipelineError::Linkage(wgt_stage(naga_stage), message)
         })?;
+        let cost = crate::deko3d::dksh::parse_dksh(&dksh)
+            .and_then(|layout| crate::deko3d::dksh::program_cost(&layout, &dksh))
+            .map_err(|error| {
+                hal::PipelineError::Linkage(wgt_stage(naga_stage), format!("invalid DKSH {}: {error}", stage.key))
+            })?;
         let shader = self
             .shared
             .code
             .lock()
-            .load(&stage.key, &dksh)
-            .ok_or_else(|| hal::PipelineError::Linkage(wgt_stage(naga_stage), "code memory full".into()))?;
-
-        let cost = crate::deko3d::dksh::parse_dksh(&dksh)
-            .and_then(|layout| crate::deko3d::dksh::program_cost(&layout, &dksh))
-            .map_or((0, 0, 0), |c| (c.num_gprs, c.per_warp_scratch_bytes, c.code_size_bytes));
+            .load(&stage.key, &dksh, naga_stage)
+            .map_err(|error| hal::PipelineError::Linkage(wgt_stage(naga_stage), error))?;
         Ok(CompiledStage { shader, cost })
     }
 }
@@ -66,25 +71,4 @@ pub(super) fn wgt_stage(e: naga::ShaderStage) -> wgt::ShaderStages {
         naga::ShaderStage::Fragment => wgt::ShaderStages::FRAGMENT,
         _ => wgt::ShaderStages::COMPUTE,
     }
-}
-
-pub(super) fn load_precompiled(key: &str) -> Option<Vec<u8>> {
-    use std::sync::OnceLock;
-
-    static INDEX: OnceLock<std::collections::HashMap<String, String>> = OnceLock::new();
-    let index = INDEX.get_or_init(|| {
-        let mut map = std::collections::HashMap::new();
-        let Ok(text) = std::fs::read_to_string("romfs:/shaders/manifest.tsv") else {
-            return map;
-        };
-        for line in text.lines() {
-            let mut parts = line.split('\t');
-            if let (Some(k), Some(name)) = (parts.next(), parts.next()) {
-                map.insert(k.to_string(), name.to_string());
-            }
-        }
-        map
-    });
-    let name = index.get(key)?;
-    std::fs::read(format!("romfs:/shaders/{name}")).ok()
 }

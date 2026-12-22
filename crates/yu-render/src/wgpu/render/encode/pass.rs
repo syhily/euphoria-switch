@@ -206,7 +206,9 @@ impl WgpuRenderer {
             Diag::fatal(device::code::TARGET, yu_diag::Boundary::Platform)
                 .with_detail("batch exact target texture missing")
         })?;
-        let composer = &self.exact_composer;
+        let composer = self.exact_composer.as_ref().ok_or_else(|| {
+            Diag::fatal(device::code::TARGET, yu_diag::Boundary::Platform).with_detail("exact composer disabled")
+        })?;
         let (scratch_tex, scratch_view, scratch_key) =
             composer.ensure_sequence_scratch(&self.ctx, dst_tex.width(), dst_tex.height());
         let clear = if pass.load { None } else { Some(pass.clear) };
@@ -260,7 +262,9 @@ impl WgpuRenderer {
         } else {
             None
         };
-        let composer = &self.exact_composer;
+        let composer = self.exact_composer.as_ref().ok_or_else(|| {
+            Diag::fatal(device::code::TARGET, yu_diag::Boundary::Platform).with_detail("exact composer disabled")
+        })?;
         let (scratch_tex, scratch_view, scratch_key) =
             composer.ensure_sequence_scratch(&self.ctx, dst_tex.width(), dst_tex.height());
         let (encoded, _, _) = composer.encode_sequence(

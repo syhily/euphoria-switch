@@ -12,18 +12,24 @@ use raw_window_handle::WindowHandle;
 use yu_render::wgpu::DeviceOptions;
 use yu_render::wgpu::GpuContext;
 
-pub(crate) const ARROW_BASE_HEIGHT: f32 = yu_host::ARROW_BASE_HEIGHT;
-pub(crate) const HAND_BASE_HEIGHT: f32 = yu_host::HAND_BASE_HEIGHT;
-pub(crate) const ARROW_HOTSPOT_X: f32 = yu_host::ARROW_HOTSPOT_X;
-pub(crate) const ARROW_HOTSPOT_Y: f32 = yu_host::ARROW_HOTSPOT_Y;
-pub(crate) const HAND_HOTSPOT_X: f32 = yu_host::HAND_HOTSPOT_X;
-pub(crate) const HAND_HOTSPOT_Y: f32 = yu_host::HAND_HOTSPOT_Y;
-pub(crate) const ARROW_SRC_W: u32 = yu_host::ARROW_SRC_W;
-pub(crate) const ARROW_SRC_H: u32 = yu_host::ARROW_SRC_H;
-pub(crate) const HAND_SRC_W: u32 = yu_host::HAND_SRC_W;
-pub(crate) const HAND_SRC_H: u32 = yu_host::HAND_SRC_H;
-pub(crate) const ARROW_ROW_BYTES: u32 = ARROW_SRC_W * 4;
-pub(crate) const HAND_ROW_BYTES: u32 = HAND_SRC_W * 4;
+pub(crate) use crate::cursor_baked::ARROW_HOTSPOT_X;
+pub(crate) use crate::cursor_baked::ARROW_HOTSPOT_Y;
+pub(crate) use crate::cursor_baked::ARROW_ROW_BYTES;
+pub(crate) use crate::cursor_baked::ARROW_SRC_H;
+pub(crate) use crate::cursor_baked::ARROW_SRC_W;
+pub(crate) use crate::cursor_baked::HAND_HOTSPOT_X;
+pub(crate) use crate::cursor_baked::HAND_HOTSPOT_Y;
+pub(crate) use crate::cursor_baked::HAND_ROW_BYTES;
+pub(crate) use crate::cursor_baked::HAND_SRC_H;
+pub(crate) use crate::cursor_baked::HAND_SRC_W;
+
+pub(crate) const ARROW_BASE_HEIGHT: f32 = crate::cursor_overlay::SWITCH_ARROW_BASE_HEIGHT;
+pub(crate) const HAND_BASE_HEIGHT: f32 = crate::cursor_overlay::SWITCH_HAND_BASE_HEIGHT;
+
+const _: () = assert!(ARROW_SRC_W == yu_host::ARROW_SRC_W);
+const _: () = assert!(ARROW_SRC_H == yu_host::ARROW_SRC_H);
+const _: () = assert!(HAND_SRC_W == yu_host::HAND_SRC_W);
+const _: () = assert!(HAND_SRC_H == yu_host::HAND_SRC_H);
 pub(crate) const SHADER: &str = include_str!("../../crates/yu-render/src/wgpu/shaders/present.wgsl");
 const ARROW_PIXELS_RAW: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/arrow.rgba"));
 const HAND_PIXELS_RAW: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/hand.rgba"));
@@ -138,6 +144,13 @@ pub(crate) fn pointer_texture(
     size: (u32, u32),
     row_bytes: u32,
 ) -> (wgpu::Texture, wgpu::TextureView, wgpu::BindGroup) {
+    assert!(
+        crate::cursor_overlay::cursor_upload_rows_in_bounds(pixels.len(), row_bytes, size.0, size.1),
+        "{label}: cursor buffer of {} bytes cannot supply {} rows of {} bytes at stride {row_bytes}",
+        pixels.len(),
+        size.1,
+        size.0 * 4
+    );
     let texture = ctx.device.create_texture(&wgpu::TextureDescriptor {
         label: Some(label),
         texture_binding_view_dimension: None,
